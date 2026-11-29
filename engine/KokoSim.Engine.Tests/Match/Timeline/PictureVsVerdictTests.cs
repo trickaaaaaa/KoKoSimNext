@@ -114,6 +114,8 @@ public sealed class PictureVsVerdictTests
             if (batter is null || batter.OutAtEnd) continue;
             // フライを捕られて塁へ戻る走者への戻し送球（飛び出し・ハーフウェー, issue #1130）は打者走者との勝負ではない。
             if (tl.Runners.Any(l => l.Returning && l.Label != "打")) continue;
+            // 受け手（一塁手）の捕球ミスは、送球が先に届いてから弾く絵（エラー表示が送球到達と同時）＝先着が正しい（issue #1836）。
+            if (tl.Judgements.Any(j => j.Kind == JudgementKind.Error && Math.Abs(j.T - ta) < 1e-3)) continue;
 
             infieldHits++;
             if (ta < batter.T1 - 1e-6)

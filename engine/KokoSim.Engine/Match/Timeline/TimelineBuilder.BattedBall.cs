@@ -481,7 +481,11 @@ public static partial class TimelineBuilder
                     else
                     {
                         var flight = LegSeconds(Distance(fieldPoint, firstBase), FirstThrowSpeedOf(play));
-                        arrive = GuardAgainstVerdict(physicalArrive, fieldedAt + flight, runnerAnchor, firstOut);
+                        // 一塁手の捕球ミス（Receive, issue #810）は送球が先に正しく届き、その後に弾く＝セーフの理由は受け手のミス。
+                        // 先着を後ろへ寄せると「届く前に弾いた」ことになり、エラー表示の時刻（物理の到達）とも割れる（issue #1836）。
+                        arrive = play.ErrorKind == FieldingErrorKind.Receive
+                            ? physicalArrive
+                            : GuardAgainstVerdict(physicalArrive, fieldedAt + flight, runnerAnchor, firstOut, FirstBaseSafeLagSeconds);
                         // 受け手が一塁へ着くまで送球を持って待つ（issue #672）。「間」で吸収＝送球の見た目の速度は
                         // 肩どおりのまま（T0 を後ろへずらすだけ）。アウトは判定の「走者到達の0.60秒前以前」を
                         // 破らないよう走者到達の少し前を上限にする（それでも受け手が間に合わないほど遅い走者は、

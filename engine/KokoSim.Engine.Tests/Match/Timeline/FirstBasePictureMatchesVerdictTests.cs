@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
@@ -38,6 +39,7 @@ public sealed class FirstBasePictureMatchesVerdictTests
         foreach (var e in Plays())
         {
             if (e.Timeline is null) continue;
+            if (e.Result == PlateAppearanceResult.ReachedOnError) continue;   // 受け手の捕球ミスは送球が先着してから弾く＝先着と判定は食い違わない（issue #1836）
             // 打者走者の一塁レッグ（"打" の最初のレッグ）と、一塁への送球
             var leg = e.Timeline.Runners.FirstOrDefault(r => r.Label == "打");
             var throwToFirst = e.Timeline.Ball.FirstOrDefault(
@@ -66,21 +68,30 @@ public sealed class FirstBasePictureMatchesVerdictTests
     /// セーフの際どさが一様でない（案B＝表示側のガードでは、境界の帯が一律 0.2 秒差へ潰れていた）。
     /// もたつきが実際の秒として払われるので、走者が勝つ量はプレーごとに散る。
     /// </summary>
-    [Fact(Skip = "issue #1836: 内野安打の絵の勝ち幅の半分以上が 0.20s にそろう（main でも p10=p50=0.20）。#1802 で裾が消えて基準を割った。ガードを直したら外す")]
+    [Fact]
     public void SafeMargins_AreNotAllTheSame()
     {
-        var margins = new List<double>();
-        foreach (var e in Plays())
+        // 内野安打（失策を除く）は 50 試合で 7 件前後しか採れない。分位を見るには足りないので、シードを増やして並列に回す
+        // （issue #1836。同じシードは同じ試合＝並列でも結果は決まる）。
+        var perSeed = new List<double>[300];
+        Parallel.For(1, perSeed.Length + 1, seed =>
         {
-            if (e.Timeline is null || e.Result == PlateAppearanceResult.InPlayOut) continue;
-            var leg = e.Timeline.Runners.FirstOrDefault(r => r.Label == "打");
-            var throwToFirst = e.Timeline.Ball.FirstOrDefault(
-                b => b.Kind == BallSegmentKind.Throw && b.ToBase == "first");
-            if (leg is null || throwToFirst is null) continue;
-            margins.Add(throwToFirst.T1 - leg.T1);   // 正＝走者が勝った量
-        }
+            var list = new List<double>();
+            var r = GameEngine.Play(BuildTeam("A"), BuildTeam("H"),
+                new GameContext { CaptureTimelines = true }, new Xoshiro256Random((ulong)seed));
+            foreach (var e in r.Log)
+            {
+                if (e.Timeline is null || e.Result is PlateAppearanceResult.InPlayOut or PlateAppearanceResult.ReachedOnError) continue;
+                var leg = e.Timeline.Runners.FirstOrDefault(x => x.Label == "打");
+                var throwToFirst = e.Timeline.Ball.FirstOrDefault(
+                    b => b.Kind == BallSegmentKind.Throw && b.ToBase == "first");
+                if (leg is null || throwToFirst is null) continue;
+                list.Add(throwToFirst.T1 - leg.T1);   // 正＝走者が勝った量
+            }
+            perSeed[seed - 1] = list;
+        });
+        var margins = perSeed.SelectMany(l => l).ToList();
 
-        // issue #1789 で内野安打をゴロの約9%→約3.3%へ締めたので、40試合で採れる件数が 50 前後→34 に減った（下限 50→30）。
         Assert.True(margins.Count >= 30, $"内野安打が {margins.Count} 件しか採れていない");
         margins.Sort();
         var p10 = margins[margins.Count / 10];

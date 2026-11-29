@@ -2083,6 +2083,13 @@ public static partial class TimelineBuilder
     private const double VerdictGuardLagSeconds = 0.20;
 
     /// <summary>
+    /// 一塁の内野安打で、物理の送球到達が走者より後ろならそのまま描き、前へ出てしまうときだけ寄せる最小の間[s]（issue #1836）。
+    /// 0.20 のままだと、走者の勝ち幅が 0.20 秒未満のプレーが全部 0.20 秒へ丸まり、際どさの濃淡が絵から消える。
+    /// 送球到達 ≦ 走者到達 を「送球が先着」と読む照合（<c>ThrowArrivalOrder_NeverContradictsTheCall</c>）が割れない最小の値。
+    /// </summary>
+    private const double FirstBaseSafeLagSeconds = 0.02;
+
+    /// <summary>
     /// 送球到達時刻を「物理どおり」を基本に、**エンジンの確定判定と矛盾するときだけ**ずらす
     /// （Issue #301③ で選択した方針）。判定はロジスティック抽選なので、物理レースの勝敗と
     /// 確定結果が食い違うことがある（＝際どい場面で運が動いた）。そのときだけ絵を譲る。
@@ -2091,7 +2098,8 @@ public static partial class TimelineBuilder
     /// どちらも <paramref name="earliestArrive"/>（「間」ゼロで飛ばしきった最速）より前には詰めない。
     /// </summary>
     private static double GuardAgainstVerdict(
-        double physicalArrive, double earliestArrive, double runnerArriveAnchor, bool runnerOut)
+        double physicalArrive, double earliestArrive, double runnerArriveAnchor, bool runnerOut,
+        double safeLagSeconds = VerdictGuardLagSeconds)
     {
         if (runnerOut)
         {
@@ -2101,7 +2109,7 @@ public static partial class TimelineBuilder
                 : Math.Max(earliestArrive, runnerArriveAnchor);
         }
         // セーフなのに送球が先着して見える → 走者到達の直後へ回す。
-        return Math.Max(physicalArrive, runnerArriveAnchor + VerdictGuardLagSeconds);
+        return Math.Max(physicalArrive, runnerArriveAnchor + safeLagSeconds);
     }
 
     /// <summary>
