@@ -140,6 +140,10 @@ public sealed record LiveLineScore(
 /// その試合の球場名（<see cref="GameContext.StadiumName"/> の写し、Issue #803）。未配線の大会は null
 /// ＝電光掲示板は球場名欄を出さない（UIで推測で埋めない）。
 /// </param>
+/// <param name="Wind">
+/// その試合に実際に効いた風（<see cref="GameContext.ResolvedWind"/> の写し、issue #1810）。屋内・風/天気が無効なら null。
+/// </param>
 public sealed record MatchLiveSnapshot(
     LiveTeamSnapshot Away, LiveTeamSnapshot Home, bool OffenseIsTop, int CurrentBatterOrder,
-    LiveLineScore AwayLine, LiveLineScore HomeLine, WeatherSample? Weather = null, string? StadiumName = null);
+    LiveLineScore AwayLine, LiveLineScore HomeLine, WeatherSample? Weather = null, string? StadiumName = null,
+    WindSample? Wind = null);

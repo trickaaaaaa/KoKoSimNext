@@ -36,10 +36,14 @@ namespace KokoSim.Unity.Components
         /// その試合に実際に効いた天気（<see cref="GameContext.ResolvedWeather"/> の写し）。null なら
         /// 天気欄を隠す（Weather 無効の試合・観測データ未着のフレーム）。ここで抽選し直さない。
         /// </param>
+        /// <param name="wind">
+        /// その試合に実際に効いた風（issue #1810）。<b>「強い」のときだけ</b>矢印＋m/s を出し、無風・弱いは何も出さない
+        /// （2026-11-28 オーナー決定＝試合中は画面を静かに保ち、打球が流れる理由になる強い風の日だけ見せる）。
+        /// </param>
         public static void Fill(
             VisualElement root, LiveLineScore away, LiveLineScore home,
             int inning, bool isTop, bool finished,
-            string venueName = null, WeatherSample? weather = null)
+            string venueName = null, WeatherSample? weather = null, KokoSim.Unity.Shell.MatchWindView wind = null)
         {
             if (root == null || away == null || home == null) return;
 
@@ -76,6 +80,28 @@ namespace KokoSim.Unity.Components
                     weatherGroup.style.display = DisplayStyle.None;
                 }
             }
+            FillWind(root, wind);
+        }
+
+        private static void FillWind(VisualElement root, KokoSim.Unity.Shell.MatchWindView wind)
+        {
+            var group = root.Q("lsc-venue-wind");
+            if (group == null) return;
+            if (wind == null || wind.Strength != KokoSim.Engine.Match.Game.WindStrength.Strong)
+            {
+                group.style.display = DisplayStyle.None;
+                return;
+            }
+            group.style.display = DisplayStyle.Flex;
+            var icon = group.Q<KokoSim.Unity.Shell.LineIcon>("lsc-venue-wind-icon");
+            if (icon == null)
+            {
+                icon = new KokoSim.Unity.Shell.LineIcon(KokoSim.Unity.Shell.LineIcon.Kind.WindArrow) { name = "lsc-venue-wind-icon" };
+                icon.AddToClassList("lsc-venue__wind-icon");
+                group.Insert(0, icon);
+            }
+            icon.style.rotate = new Rotate(new Angle(wind.ArrowDegrees, AngleUnit.Degree));
+            SetLabel(group.Q<Label>("lsc-venue-wind-num"), wind.Text);
         }
 
         private static void SetLabel(Label label, string text)

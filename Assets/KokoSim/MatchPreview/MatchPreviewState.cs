@@ -40,17 +40,6 @@ namespace KokoSim.Unity.MatchPreview
         public MatchPreviewSlotView StartingPitcher;
     }
 
-    /// <summary>
-    /// 風（issue #1614 で engine に入るまでは常に null＝欄ごと隠す。2026-11-25 オーナー決定）。
-    /// 見せ方は「矢印＋m/s」（例: 矢印＋「右翼へ 3m/s」）。
-    /// </summary>
-    public sealed class MatchPreviewWindView
-    {
-        /// <summary>矢印の向き[度]。0＝本塁→中堅（打者から見て真っ直ぐ外野へ）、時計回り。</summary>
-        public float ArrowDegrees;
-        public string Text = "";
-    }
-
     /// <summary>試合開始前画面に表示する一式（スナップショット）。</summary>
     public sealed class MatchPreviewView
     {
@@ -69,7 +58,7 @@ namespace KokoSim.Unity.MatchPreview
         /// <summary>気温の表示（「24℃」。空＝欄を出さない）。</summary>
         public string Temperature = "";
         /// <summary>風（null＝欄を出さない）。</summary>
-        public MatchPreviewWindView Wind;
+        public MatchWindView Wind;
     }
 
     /// <summary>
@@ -89,6 +78,14 @@ namespace KokoSim.Unity.MatchPreview
         /// <summary>レーダーの頂点・棒グラフの行の並び（真上から時計回り）。</summary>
         public static readonly string[] FactorLabels =
             { "打撃力", "投手力", "守備力", "機動力", "選手層", "精神力" };
+
+        /// <summary>【開発用・エディタ限定】撮影が風の見え方を作るための差し替え口（issue #1810）。既定 null＝先読みした風そのまま。</summary>
+        private static WindSample _forcedWindForCapture;
+
+        public static void ForceWindForCapture(double speedMps, double bearingDeg)
+            => _forcedWindForCapture = new WindSample(bearingDeg * Math.PI / 180.0, speedMps);
+
+        public static void ClearForcedWindForCapture() => _forcedWindForCapture = null;
 
         public MatchPreviewView BuildView()
         {
@@ -128,6 +125,9 @@ namespace KokoSim.Unity.MatchPreview
 
             if (practice) FillPracticeConditions(v, gs, opponent, managerIsAway);
             else FillTournamentConditions(v, gs);
+#if UNITY_EDITOR
+            if (_forcedWindForCapture != null && !v.Indoor) v.Wind = MatchWindView.From(_forcedWindForCapture);
+#endif
             return v;
         }
 
@@ -150,8 +150,13 @@ namespace KokoSim.Unity.MatchPreview
                 v.Indoor = true;
                 return;
             }
-            if (runner.PeekNextMatchWeather(PlayerMatchResolver.CurrentWeatherCoefficients()) is { } w)
+            var weather = PlayerMatchResolver.CurrentWeatherCoefficients();
+            if (runner.PeekNextMatchWeather(weather) is { } w)
                 SetWeather(v, w);
+            // 風は実試合に渡る球場の寸法（甲子園だけ向きの癖）で引く＝表示と実際の風が一致する（issue #1810）。
+            var field = stadium?.ToFieldGeometry() ?? new FieldGeometry();
+            if (runner.PeekNextMatchWind(weather, WindModel.Base, field) is { } wind)
+                v.Wind = MatchWindView.From(wind);
         }
 
         /// <summary>
@@ -169,6 +174,11 @@ namespace KokoSim.Unity.MatchPreview
             var matchRng = PracticeMatchScheduler.MatchRngAfterAcceptance(
                 GameSession.PracticeMatchRng(opponent.Id, gs.PracticeWeek));
             SetWeather(v, WeatherModel.SampleForMatch(matchRng.Fork(2), coefficients));
+            // 練習試合の球場寸法も実試合と同じ入口（StadiumFor＝rng を Fork するだけ）で引く。
+            var field = PlayerMatchResolver.StadiumFor(null, matchRng, NationService.PrefectureId)?.ToFieldGeometry()
+                        ?? new FieldGeometry();
+            if (WindModel.PeekForMatch(matchRng.Fork(2), coefficients, WindModel.Base, field) is { } wind)
+                v.Wind = MatchWindView.From(wind);
         }
 
         private static void SetWeather(MatchPreviewView v, WeatherSample w)

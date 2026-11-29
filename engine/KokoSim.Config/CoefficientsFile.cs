@@ -1560,6 +1560,8 @@ public static class CoefficientsLoader
         public double SpeedStdDevMps { get; set; } = D.SpeedStdDevMps;
         public double MaxSpeedMps { get; set; } = D.MaxSpeedMps;
         public double BiasBearingSpreadDeg { get; set; } = D.BiasBearingSpreadDeg;
+        public double CalmBelowMps { get; set; } = D.CalmBelowMps;
+        public double StrongFromMps { get; set; } = D.StrongFromMps;
 
         public WindCoefficients ToModel() => new()
         {
@@ -1567,6 +1569,8 @@ public static class CoefficientsLoader
             SpeedStdDevMps = SpeedStdDevMps,
             MaxSpeedMps = MaxSpeedMps,
             BiasBearingSpreadDeg = BiasBearingSpreadDeg,
+            CalmBelowMps = CalmBelowMps,
+            StrongFromMps = StrongFromMps,
         };
     }
 

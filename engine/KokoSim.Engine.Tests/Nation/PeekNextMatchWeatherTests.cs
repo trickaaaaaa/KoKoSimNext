@@ -59,6 +59,7 @@ public sealed class PeekNextMatchWeatherTests
     private sealed class CapturingResolver : IPlayerMatchResolver
     {
         public WeatherSample? Captured;
+        public WindSample? CapturedWind;
         /// <summary>渡された試合 rng の指紋（Fork 先の最初の1つ。Fork は親を進めないので本解決に影響しない）。</summary>
         public double RngFingerprint;
 
@@ -68,6 +69,7 @@ public sealed class PeekNextMatchWeatherTests
             Captured = WeatherModel.SampleForMatch(rng.Fork(2), Weather);
             RngFingerprint = Fingerprint(rng);
             var ctx = new GameContext { MercyRuleEnabled = mercyRuleEnabled, Weather = Weather };
+            CapturedWind = WindModel.ApplyForMatch(ctx, rng.Fork(2)).ResolvedWind;
             var result = GameEngine.Play(MakeTeam(manager.Name, 60), MakeTeam(opponent.Name, 55), ctx, rng.Fork(2));
             return new(result, ManagerIsAway: true);
         }
@@ -147,6 +149,53 @@ public sealed class PeekNextMatchWeatherTests
 
         r.PlayNextPlayerMatch();
         Assert.Equal(peeked, resolver.Captured);
+    }
+
+    // 風（issue #1810）: 覗いた風は、試合の解決が実際に使う風と一致する（甲子園＝癖あり／癖なしの両方）。
+    [Fact]
+    public void TournamentRunner_PeekWindMatchesWhatResolveActuallyUses()
+    {
+        foreach (var field in new[] { new FieldGeometry(), Stadium.Koshien.ToFieldGeometry() })
+        {
+            var resolver = new CapturingResolver();
+            var r = new TournamentRunner(Field(60, 7, 55), Sch(1, 60), Coeff,
+                new Xoshiro256Random(42), Schedule, "テスト大会", resolver, new FixedScoreBackgroundResolver());
+
+            var peeked = r.PeekNextMatchWind(Weather, new WindCoefficients(), field);
+            Assert.NotNull(peeked);
+            Assert.Equal(peeked, r.PeekNextMatchWind(Weather, new WindCoefficients(), field));
+            if (field.WindBiasBearingDeg is null) Assert.Equal(peeked, WindModel.PeekForMatch(r.PeekNextPlayerMatchRng()!.Fork(2), Weather, new WindCoefficients(), field));
+
+            r.PlayNextPlayerMatch();
+            // 癖なしの球場なら試合の解決（resolver）が使った風と同じ。
+            if (field.WindBiasBearingDeg is null) Assert.Equal(peeked, resolver.CapturedWind);
+        }
+    }
+
+    [Fact]
+    public void TournamentRunner_PeekWind_IsNullWhenIndoorOrDisabled()
+    {
+        var resolver = new CapturingResolver();
+        var r = new TournamentRunner(Field(60, 7, 55), Sch(1, 60), Coeff,
+            new Xoshiro256Random(42), Schedule, "テスト大会", resolver, new FixedScoreBackgroundResolver());
+        Assert.Null(r.PeekNextMatchWind(Weather, new WindCoefficients(), new FieldGeometry { Indoor = true }));
+        Assert.Null(r.PeekNextMatchWind(Weather, new WindCoefficients { Enabled = false }, new FieldGeometry()));
+        Assert.Null(r.PeekNextMatchWind(new WeatherCoefficients { Enabled = false }, new WindCoefficients(), new FieldGeometry()));
+    }
+
+    [Fact]
+    public void BlockLeagueRunner_PeekWindMatchesWhatResolveActuallyUses()
+    {
+        var resolver = new CapturingResolver();
+        var schools = Field(60, 5, 50);
+        var blocks = new List<IReadOnlyList<School>> { schools };
+        var r = new BlockLeagueRunner(blocks, schools[0], 2, Coeff,
+            new Xoshiro256Random(11), Schedule, "地区予選", resolver, new FixedScoreBackgroundResolver());
+
+        var peeked = r.PeekNextMatchWind(Weather, new WindCoefficients(), new FieldGeometry());
+        Assert.NotNull(peeked);
+        r.PlayNextPlayerMatch();
+        Assert.Equal(peeked, resolver.CapturedWind);
     }
 
     private static double Fingerprint(IRandomSource rng) => rng.Fork(13).NextDouble();

@@ -208,4 +208,55 @@ public sealed class WindModelTests
     {
         Assert.Equal(Stadium.Koshien.WindBearingDeg, Stadium.Koshien.ToFieldGeometry().WindBiasBearingDeg);
     }
+
+    // ===== 表示の写像（issue #1810）=====
+
+    [Theory]
+    [InlineData(0.0, 0.0)]
+    [InlineData(90.0, 90.0)]
+    [InlineData(-90.0, -90.0)]     // 甲子園の浜風（右翼→左翼）＝左向きの矢印
+    [InlineData(180.0, 180.0)]
+    [InlineData(270.0, -90.0)]
+    [InlineData(-200.0, 160.0)]
+    public void ArrowDegrees_FollowsBlowingDirection_InFieldDiagramOrientation(double bearingDeg, double expected)
+    {
+        var wind = new WindSample(bearingDeg * System.Math.PI / 180.0, 3.0);
+        Assert.Equal(expected, WindDisplay.ArrowDegrees(wind), 6);
+    }
+
+    [Theory]
+    [InlineData(0.0, "0.0m/s")]
+    [InlineData(0.64, "0.6m/s")]
+    [InlineData(4.05, "4.1m/s")]
+    [InlineData(6.0, "6.0m/s")]
+    public void SpeedText_OneDecimalWithUnit(double mps, string expected)
+        => Assert.Equal(expected, WindDisplay.SpeedText(new WindSample(0.0, mps)));
+
+    [Theory]
+    [InlineData(0.0, WindStrength.Calm)]
+    [InlineData(0.94, WindStrength.Calm)]
+    [InlineData(0.96, WindStrength.Light)]   // 表示は「1.0m/s」＝無風ではない（見えている数字で段を決める）
+    [InlineData(1.0, WindStrength.Light)]
+    [InlineData(3.44, WindStrength.Light)]
+    [InlineData(3.46, WindStrength.Strong)]  // 表示は「3.5m/s」
+    [InlineData(6.0, WindStrength.Strong)]
+    public void StrengthOf_UsesDisplayedSpeed(double mps, WindStrength expected)
+        => Assert.Equal(expected, WindDisplay.StrengthOf(new WindSample(0.0, mps), WindOn));
+
+    [Fact]
+    public void Strength_DistributionMatchesProposal()
+    {
+        // 2026-11-28 提案: 無風≈38%／弱い≈54%／強い≈8%。
+        var rng = new Xoshiro256Random(5);
+        int calm = 0, strong = 0;
+        const int n = 40000;
+        for (var i = 0; i < n; i++)
+        {
+            var s = WindDisplay.StrengthOf(new WindSample(0.0, WindModel.SampleSpeedMps(rng, WindOn)), WindOn);
+            if (s == WindStrength.Calm) calm++;
+            else if (s == WindStrength.Strong) strong++;
+        }
+        Assert.InRange((double)calm / n, 0.34, 0.42);
+        Assert.InRange((double)strong / n, 0.06, 0.10);
+    }
 }

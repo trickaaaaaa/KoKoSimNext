@@ -100,6 +100,12 @@ namespace KokoSim.Unity.Match
         public static ulong? GameSeedOverrideForCapture;
 
         /// <summary>
+        /// 【開発用・エディタ限定】電光掲示板に出す風の差し替え口（issue #1810）。デモ試合には天気が無く風が引かれないので、
+        /// 掲示板の風（強いときだけ出る）の絵を撮るときだけ風速[m/s]・向き[度]を与える。既定 null＝試合の風そのまま。
+        /// </summary>
+        public static double? WindSpeedOverrideForCapture, WindBearingDegOverrideForCapture;
+
+        /// <summary>
         /// 【開発用・エディタ限定】デモ試合で監督が持つ側の差し替え口。バント・盗塁は**監督側の采配**なので、
         /// 監督側が塁に出ない試合では一度も撮れない（実測: 自校が3回で0-18のとき走者が出ずじまい）。
         /// 撮影ハーネスだけが強い側へ回って絵を作る。既定 null＝後攻(home)＝従来と完全一致。
@@ -4086,8 +4092,14 @@ namespace KokoSim.Unity.Match
             // 球場（Stadium）の名前（PR #883 レビュー指摘。大会タイトルの流用を撤回）。天気と同じく
             // ここで抽選し直さない（issue #803）。球場割当が未配線の大会（地区・神宮）・練習試合は null＝空欄。
             var venueName = snap.StadiumName ?? "";
-            LineScorePanel.Fill(_inningBreak, snap.AwayLine, snap.HomeLine, inning, isTop, finished, venueName, snap.Weather);
-            LineScorePanel.Fill(_fastModeBoard, snap.AwayLine, snap.HomeLine, inning, isTop, finished, venueName, snap.Weather);
+            var windSample = snap.Wind;
+#if UNITY_EDITOR
+            if (WindSpeedOverrideForCapture is { } overrideMps)
+                windSample = new WindSample((WindBearingDegOverrideForCapture ?? 0.0) * System.Math.PI / 180.0, overrideMps);
+#endif
+            var wind = windSample is { } w ? MatchWindView.From(w) : null;   // 掲示板に出すのは強い風のときだけ（LineScorePanel が判定・issue #1810）
+            LineScorePanel.Fill(_inningBreak, snap.AwayLine, snap.HomeLine, inning, isTop, finished, venueName, snap.Weather, wind);
+            LineScorePanel.Fill(_fastModeBoard, snap.AwayLine, snap.HomeLine, inning, isTop, finished, venueName, snap.Weather, wind);
             ScoreBug.Fill(_root, snap.AwayLine, snap.HomeLine, inning, isTop, finished);
             // 掲げた点を控える（issue #628）。次に掲げるときの「まだ出していない点」の基準になる。
             _postedAwayRuns = snap.AwayLine.Runs;
@@ -6232,15 +6244,18 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public void ShowInningBreakForCapture()
         {
-            if (_inningBreak == null || _current == null) return;
+            if (_inningBreak == null) return;
+            // 最初の采配窓（まだ打席が1つも確定していない）でも出せる＝掲示板の風などを撮る用（issue #1810）。この場合は1回表を指す。
+            var inning = _current == null ? 1 : _current.Inning;
+            var isTop = _current == null || _current.IsTop;
             if (_ibCaption != null)
             {
                 // 直前に終わった半回＝いまの打席のひとつ前。表裏を反転して見出しにする。
-                var inning = _current.IsTop ? _current.Inning - 1 : _current.Inning;
-                if (inning < 1) inning = 1;
-                _ibCaption.text = inning + "回" + (_current.IsTop ? "裏" : "表") + " 終了";
+                var ended = _current != null && isTop ? inning - 1 : inning;
+                if (ended < 1) ended = 1;
+                _ibCaption.text = ended + "回" + (isTop ? "裏" : "表") + " 終了";
             }
-            PostLineScore(_current.Inning, _current.IsTop, finished: false);
+            PostLineScore(inning, isTop, finished: false);
             SetVisible(_inningBreak, true);
         }
 

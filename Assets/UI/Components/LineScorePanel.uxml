@@ -17,6 +17,10 @@
                 <ui:Label name="lsc-venue-temp-num" class="lsc-venue__temp-num f-num-bd" text="" />
                 <ui:Label name="lsc-venue-temp-unit" class="lsc-venue__temp-unit f-body" text="" />
             </ui:VisualElement>
+            <!-- 風（issue #1810）。強い風（3.5m/s 以上）のときだけ C# 側が出す（矢印は LineIcon を Fill が足す）。 -->
+            <ui:VisualElement name="lsc-venue-wind" class="lsc-venue__wind" style="display: none;">
+                <ui:Label name="lsc-venue-wind-num" class="lsc-venue__wind-num f-num-bd" text="" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:VisualElement name="lsc-root" class="lsc">

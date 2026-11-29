@@ -2475,3 +2475,30 @@ screens:
       - wait: 3
       - read: =GameSession.Current.UniformNumbersLocked
       - shot: 03-after-tournament
+
+  # ── 試合前画面の風（球場俯瞰図の上の矢印＋m/s）。issue #1810 ──
+  # 風は実試合と同じ Fork 鎖で先読みした値（何も差し替えない 01）と、撮影用に風速・向きを与えた値（02〜04）を撮る。
+  # ForceWindForCapture(風速m/s, 向き°)＝向きは 0＝中堅方向・+90＝右翼側・−90＝左翼側（矢印は風が吹いていく向き）
+  - id: match-preview-wind-1810
+    name: "試合前画面の風：先読みそのまま／強い風（浜風）／弱い風／1.0未満の無風（issue #1810）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_weeks: 20
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - show: MatchPreview
+      - wait: 10
+      - shot: 01-as-peeked
+      - call: MatchPreviewState.ForceWindForCapture(4.1, -90)
+      - show: MatchPreview
+      - wait: 10
+      - shot: 02-strong-hamakaze
+      - call: MatchPreviewState.ForceWindForCapture(2.3, 40)
+      - show: MatchPreview
+      - wait: 10
+      - shot: 03-light-right
+      - call: MatchPreviewState.ForceWindForCapture(0.6, 160)
+      - show: MatchPreview
+      - wait: 10
+      - shot: 04-calm
+      - call: MatchPreviewState.ClearForcedWindForCapture()

@@ -129,9 +129,13 @@ namespace KokoSim.Unity.MatchPreview
 
             if (v.Wind != null)
             {
-                var wind = CondItem(LineIcon.Kind.WindArrow, "wind", "風", v.Wind.Text);
-                var icon = wind.Q(className: "mp-cond__icon");
-                if (icon != null) icon.style.rotate = new Rotate(new Angle(v.Wind.ArrowDegrees, AngleUnit.Degree));
+                // 風＝球場の小さな俯瞰図に矢印を重ねる＋m/s（issue #1810）。段の言葉は出さず、矢印の長さで段を表す。
+                var wind = Classed(new VisualElement(), "mp-cond__item");
+                var field = Classed(new WindFieldElement(), "mp-cond__wind");
+                field.SetWind(v.Wind.ArrowDegrees, v.Wind.Strength);
+                wind.Add(field);
+                wind.Add(Text("風", "mp-cond__k", "f-body"));
+                wind.Add(Text(v.Wind.Text, "mp-cond__v", "f-body-bd"));
                 items.Add(wind);
             }
 
