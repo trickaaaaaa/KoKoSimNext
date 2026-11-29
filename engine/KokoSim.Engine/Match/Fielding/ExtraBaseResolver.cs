@@ -239,17 +239,17 @@ public static class ExtraBaseResolver
         foreach (var f in fielders)
         {
             if (f.Position is FieldPosition.Catcher) continue;
-            var t = ReachTime(f, stop);
+            var t = FieldingResolver.ReachTime(f, stop, c, airCatch: false);
             if (t < nearestToStop) { nearestToStop = t; nearest = f; }
         }
         var outfieldOnly = IsOutfield(nearest.Position);
         var chosen = nearest;
-        var chosenAt = InterceptSeconds(nearest, path, stop, lo0);
+        var chosenAt = InterceptSeconds(nearest, path, stop, lo0, c);
         foreach (var f in fielders)
         {
             if (f.Position is FieldPosition.Catcher || ReferenceEquals(f, nearest)) continue;
             if (outfieldOnly && !IsOutfield(f.Position)) continue;
-            var at = InterceptSeconds(f, path, stop, lo0);
+            var at = InterceptSeconds(f, path, stop, lo0, c);
             if (at < chosenAt) { chosenAt = at; chosen = f; }
         }
         return (chosen, WithCarom(path, chosenAt, c));
@@ -258,14 +258,14 @@ public static class ExtraBaseResolver
     private static bool IsOutfield(FieldPosition pos)
         => pos is FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField;
 
-    private static double InterceptSeconds(Fielder f, in RollPath path, Vector3D stop, double lo)
+    private static double InterceptSeconds(Fielder f, in RollPath path, Vector3D stop, double lo, FieldingCoefficients c)
     {
-        if (ReachTime(f, path.PositionAt(lo)) - lo <= 0) return lo;
-        var hi = Math.Max(Math.Max(ReachTime(f, stop), path.SettleAtSeconds), lo);
+        if (FieldingResolver.ReachTime(f, path.PositionAt(lo), c, airCatch: false) - lo <= 0) return lo;
+        var hi = Math.Max(Math.Max(FieldingResolver.ReachTime(f, stop, c, airCatch: false), path.SettleAtSeconds), lo);
         for (var i = 0; i < 24; i++)
         {
             var mid = 0.5 * (lo + hi);
-            if (ReachTime(f, path.PositionAt(mid)) - mid <= 0) hi = mid; else lo = mid;
+            if (FieldingResolver.ReachTime(f, path.PositionAt(mid), c, airCatch: false) - mid <= 0) hi = mid; else lo = mid;
         }
         return hi;
     }
@@ -362,6 +362,4 @@ public static class ExtraBaseResolver
         return BattedBallResult.Triple;
     }
 
-    private static double ReachTime(Fielder f, Vector3D target)
-        => (target - f.Location).Length / f.Attributes.SprintSpeedMps + f.Attributes.ReactionDelaySeconds;
 }

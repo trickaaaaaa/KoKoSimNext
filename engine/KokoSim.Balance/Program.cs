@@ -50,6 +50,7 @@ internal static class CommandLine
             "corner-line-profile" => RunCornerLineProfile(args[1..]),
             "corner-line-games" => RunCornerLineGames(args[1..]),
             "grounder-gap-profile" => RunGrounderGapProfile(args[1..]),
+            "outfield-reach-profile" => RunOutfieldReachProfile(args[1..]),
             "error-kinds" => RunErrorKinds(args[1..]),
             "grounder-advance" => RunGrounderAdvance(args[1..]),
             "trace" => RunTrace(args[1..]),
@@ -790,6 +791,47 @@ internal static class CommandLine
 
         var p = AtBatSimulation.RunGrounderGapProfile(atBats, seed, coefficientsPath, ResolveStadium(stadiumId));
         Console.WriteLine($"# 内野ゴロの向き別：止まった/抜けた（seed {seed}・{atBats}打席）");
+        Console.WriteLine();
+        Console.Write(p.ToMarkdown());
+        return 0;
+    }
+
+    /// <summary>外野手の到達の実測（issue #1802）: 距離×滞空時間の捕球率格子を向き別に出す。</summary>
+    private static int RunOutfieldReachProfile(string[] args)
+    {
+        var atBats = 60000;
+        var seed = 42UL;
+        string? coefficientsPath = null;
+        string? stadiumId = null;
+        string? csvPath = null;
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--at-bats":
+                case "--games":
+                    atBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    break;
+                case "--seed":
+                    seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    break;
+                case "--coefficients":
+                    coefficientsPath = RequireValue(args, ref i);
+                    break;
+                case "--stadium":
+                    stadiumId = RequireValue(args, ref i);
+                    break;
+                case "--csv":
+                    csvPath = RequireValue(args, ref i);
+                    break;
+                default:
+                    return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+
+        var p = AtBatSimulation.RunOutfieldReachProfile(atBats, seed, coefficientsPath, ResolveStadium(stadiumId), csvPath);
+        Console.WriteLine($"# 外野手の到達：距離×滞空時間の捕球率（seed {seed}・{atBats}打席）");
         Console.WriteLine();
         Console.Write(p.ToMarkdown());
         return 0;

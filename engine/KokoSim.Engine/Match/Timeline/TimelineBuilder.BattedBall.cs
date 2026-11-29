@@ -778,7 +778,7 @@ public static partial class TimelineBuilder
                     // 猶予ぶんだけ出足を早める（打った瞬間の読み＝接触の少し前まで）。判定は不変・表示専用。
                     if (isBallFielder && play.IsFly && play.Result == BattedBallResult.Out && fieldingCoeff is { } fc)
                     {
-                        var routeBudget = Math.Min(play.HangTimeSeconds * fc.CatchReachFactor, fc.CatchReachCapSeconds);
+                        var routeBudget = Math.Min(play.HangTimeSeconds * fc.CatchReachFactorFor(a.Position), fc.CatchReachCapSeconds);
                         var routeBonus = routeBudget * (fielder.Attributes.Fielding - 50) * fc.CatchReachFieldingSlope;
                         if (routeBonus > 0) reaction = Math.Max(-FlyJumpAnticipationSeconds, reaction - routeBonus);
                     }

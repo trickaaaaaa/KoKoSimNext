@@ -1195,7 +1195,7 @@ public static class FieldingResolver
                 var f = infield[best];
                 if (!double.IsPositiveInfinity(bodyTime[best]))
                     return (f, bodyTime[best], bodyPoint[best], 0.0);
-                var knockedDownAt = Math.Max(cutTime[best], ReachTime(f, cutPoint[best]));
+                var knockedDownAt = Math.Max(cutTime[best], ReachTime(f, cutPoint[best], coeff));
                 return (f, knockedDownAt, cutPoint[best], 0.0);
             }
 
@@ -1211,11 +1211,11 @@ public static class FieldingResolver
         {
             // 内野内をグラブの届く高さで通る点が皆無（想定外）→ 従来どおり着地点の最寄り内野手。
             var fallback = NearestInfielder(fielders, path.Landing);
-            return (fallback, ReachTime(fallback, path.Landing), path.Landing, 0.0);
+            return (fallback, ReachTime(fallback, path.Landing, coeff), path.Landing, 0.0);
         }
 
         var chosen = infield[best];
-        var reachToZone = ReachTime(chosen, zonePoint[best]);
+        var reachToZone = ReachTime(chosen, zonePoint[best], coeff);
         // 打球到達に間に合う＝待つ余裕がある。緩い打球はその余裕で前へ出る（issue #630）。
         if (reachToZone <= zoneBallTime[best])
         {
@@ -1233,7 +1233,7 @@ public static class FieldingResolver
         var time = reachToZone;
         for (var i = 0; i < CatchUpIterations; i++)
         {
-            var next = ReachTime(chosen, path.PositionAt(time));
+            var next = ReachTime(chosen, path.PositionAt(time), coeff);
             if (next <= time + CatchUpToleranceSeconds) break;
             time = next;
         }
@@ -1438,7 +1438,7 @@ public static class FieldingResolver
         // 守備の巧さは上乗せだけ（issue #740）。守備50未満で予算を滞空時間より短くすると、反応＋脚力で走る絵では
         // 落下点に先着しているのに安打になる。下手さは反応遅延（ReactionDelaySeconds）で判定にも絵にも既に出ている。
         var routeFactor = Math.Max(1.0, 1.0 + (fielder.Attributes.Fielding - 50) * coeff.CatchReachFieldingSlope);
-        return Math.Min(hangTime * coeff.CatchReachFactor, coeff.CatchReachCapSeconds) * routeFactor;
+        return Math.Min(hangTime * coeff.CatchReachFactorFor(fielder.Position), coeff.CatchReachCapSeconds) * routeFactor;
     }
 
     /// <summary>捕球エラー（Catching）ロール。実際に捕った野手 <paramref name="f"/> の Catching で引く（issue #985）。rng を1回消費（守備力連動, issue #123）。
@@ -1611,10 +1611,44 @@ public static class FieldingResolver
         return new BattedBall { ExitVelocityMps = kmh / 3.6, LaunchAngleDeg = la, BearingDeg = sign * abs };
     }
 
-    private static double ReachTime(Fielder f, Vector3D target)
+    /// <summary>
+    /// 野手が <paramref name="target"/> へ着くまでの時間[s]（反応遅延込み）。空中捕球の着地点判定・内野ゴロの追いかけ・
+    /// 外野の打球回収（<see cref="ExtraBaseResolver.Retrieve"/>）が共有する1つの式（issue #1802 で2つあった式をまとめた）。
+    /// 内野手・投手・捕手は 距離÷脚力（内野ゴロの到達は <see cref="FielderReachSeconds"/> が別に持つ）。
+    /// 外野手の空中捕球（<paramref name="airCatch"/>=true）は <see cref="RunSeconds"/>（加速・背走の割引）。
+    /// <para>外野の打球回収（<paramref name="airCatch"/>=false）は加速を掛けない。回収へ加速を入れると二塁打・三塁打が
+    /// 跳ねる（実測 200,000打席: 三塁打 1.05%→4.34%・二塁打 4.56→7.02%）。長打の帯は回収の旧式で校正されているので、
+    /// 回収の見直しは別に測ってから行う（issue #1802）。</para>
+    /// </summary>
+    internal static double ReachTime(Fielder f, Vector3D target, FieldingCoefficients coeff, bool airCatch = true)
     {
-        var dist = (target - f.Location).Length;
-        return dist / f.Attributes.SprintSpeedMps + f.Attributes.ReactionDelaySeconds;
+        var d = target - f.Location;
+        var run = airCatch ? RunSeconds(f, d.Length, d.X, d.Z, coeff) : d.Length / f.Attributes.SprintSpeedMps;
+        return run + f.Attributes.ReactionDelaySeconds;
+    }
+
+    /// <summary>
+    /// 空中捕球で、距離 <paramref name="dist"/>（変位の水平成分 <paramref name="dx"/>,<paramref name="dz"/>）を走る時間[s]
+    /// （反応遅延は含まない）。外野手だけ加速（<see cref="FieldingCoefficients.OutfielderAccelMps2"/>）と背走の割引
+    /// （<see cref="FieldingCoefficients.OutfielderBackSpeedFactor"/>）を掛ける（issue #1802）。どちらも無効値なら距離÷脚力と一致。
+    /// </summary>
+    internal static double RunSeconds(Fielder f, double dist, double dx, double dz, FieldingCoefficients coeff)
+    {
+        if (f.Position is not (FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField))
+            return dist / f.Attributes.SprintSpeedMps;
+        var vmax = f.Attributes.SprintSpeedMps;
+        if (coeff.OutfielderBackSpeedFactor < 1.0)
+        {
+            // 本塁→定位置の向き（外向き）への成分の割合。前・横は0、真後ろで1。
+            var radial = Math.Sqrt(f.Location.X * f.Location.X + f.Location.Z * f.Location.Z);
+            var horiz = Math.Sqrt(dx * dx + dz * dz);
+            if (radial > 1e-9 && horiz > 1e-9)
+            {
+                var backFrac = Math.Max(0.0, (dx * f.Location.X + dz * f.Location.Z) / (radial * horiz));
+                vmax *= 1.0 - backFrac * (1.0 - coeff.OutfielderBackSpeedFactor);
+            }
+        }
+        return RunUpSeconds(dist, vmax, coeff.OutfielderAccelMps2);
     }
 
     /// <summary>
@@ -1678,7 +1712,7 @@ public static class FieldingResolver
                 var dx = s.Position.X - f.Location.X;
                 var dz = s.Position.Z - f.Location.Z;
                 var dist = Math.Sqrt(dx * dx + dz * dz);
-                var reach = dist / f.Attributes.SprintSpeedMps + f.Attributes.ReactionDelaySeconds;
+                var reach = RunSeconds(f, dist, dx, dz, coeff) + f.Attributes.ReactionDelaySeconds;
                 if (f.Position == FieldPosition.Pitcher) reach += coeff.PitcherFieldingReactionPenaltySeconds;
                 var budget = CatchTimeBudget(s.TimeSeconds, f, coeff) - wallPenaltySeconds;
                 if (reach <= budget && reach < bestReach)
@@ -1728,7 +1762,7 @@ public static class FieldingResolver
         var found = false;
         foreach (var f in fielders)
         {
-            var reach = ReachTime(f, target)
+            var reach = ReachTime(f, target, coeff)
                         + (f.Position == FieldPosition.Pitcher ? coeff.PitcherFieldingReactionPenaltySeconds : 0.0);
             var budget = CatchTimeBudget(hangTimeSeconds, f, coeff) - wallPenaltySeconds;
             var inBudget = reach <= budget;
