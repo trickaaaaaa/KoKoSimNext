@@ -93,6 +93,26 @@ captures:
     shots: [release-0.1, release+0.15, release+0.3, release+0.45, end]
     probes: [BallHoldDiag]
 
+  - id: squeeze-home-out-1841
+    name: "スクイズで本塁へ投げてアウト（issue #1841）。捕手の捕球・タッチ・本塁のアウト判定"
+    scenario: squeeze-home-lab
+    manager: away
+    force: SqueezeHomeOut
+    sign: Squeeze
+    shots: [release, judgement, result, end]
+    video: {from: release-0.6, to: result+0.6, fps: 30}
+    attempts: 8
+
+  - id: squeeze-home-safe-1841
+    name: "スクイズで本塁へ投げてセーフ（issue #1841）。走者が送球より先に生還"
+    scenario: squeeze-home-lab
+    manager: away
+    force: SqueezeHomeSafe
+    sign: Squeeze
+    shots: [release, result, result+0.8, end]
+    video: {from: release-0.6, to: result+0.6, fps: 30}
+    attempts: 8
+
   - id: bunt-runner-slip-1734
     name: "バントのあとの打者走者の足の滑りの実測（issue #1734）"
     scenario: steal-sign-lab

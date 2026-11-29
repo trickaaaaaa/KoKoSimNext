@@ -712,11 +712,12 @@ public static class GameEngine
                 : ctx.Baserunning;
             var forcedPaResult = Debugging.ForcedOutcomes.ToPlateAppearance(force);
             // バントの解決は打席の中（AtBatSession→BuntResolver）で打席文脈の走塁係数を読むので、
-            // BuntInPlay だけは強制した係数を打席文脈へ渡す。それ以外は従来どおり同一参照＝乱数順・結果は不変。
+            // BuntInPlay とスクイズの本塁送球（SqueezeHome*）だけは強制した係数を打席文脈へ渡す。それ以外は従来どおり同一参照＝乱数順・結果は不変。
             // FieldingError は捕球の失策確率だけを寄せた守備係数を打席文脈へ渡す（打球の物理は通す）。
             var paCtx = force switch
             {
-                Debugging.ForcedOutcome.BuntInPlay => ctx with { Baserunning = paBaserunning },
+                Debugging.ForcedOutcome.BuntInPlay or Debugging.ForcedOutcome.SqueezeHomeOut or Debugging.ForcedOutcome.SqueezeHomeSafe
+                    => ctx with { Baserunning = paBaserunning },
                 Debugging.ForcedOutcome.FieldingError => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyFielding(ctx.Fielding, force) },
                 Debugging.ForcedOutcome.SlowHandleGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding) },
                 Debugging.ForcedOutcome.RecoveredWildThrowGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyRecoveredWildThrow(ctx.Fielding) },
@@ -2018,11 +2019,11 @@ public static class GameEngine
                         bases.First, bases.Second, bases.Third,
                         paBaserunning, ctx.Field, isSqueeze: true,
                         batterSide: batter.Bats.EffectiveBats(currentPitcher.Throws),
-                        fielding: sq.BuntFielding)
+                        fielding: sq.BuntFielding, homeThrow: sq.ThrewHome)
                     : null;
                 sqTimeline = WithThrowScatter(sqTimeline,
                     sq.BuntThrowScatter is { } sqThrow
-                        ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(BuntThrowBase(sq.Bunt), sqThrow) }
+                        ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(sq.ThrewHome ? 4 : BuntThrowBase(sq.Bunt), sqThrow) }
                         : System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(),
                     defense, ctx, rng, (ulong)log.Count * 16 + 4);
                 FinishPlateAppearance(offense, defense, currentPitcher, batter,

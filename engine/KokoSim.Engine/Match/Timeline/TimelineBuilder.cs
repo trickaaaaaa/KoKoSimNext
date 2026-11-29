@@ -979,6 +979,12 @@ public static partial class TimelineBuilder
     /// null＝未指定（ランナー進塁の配線だけを見るテスト等の便宜）: <see cref="DefaultFielding"/> の投手処理で代用する。
     /// </param>
     /// <param name="safetyBunt">セーフティバントか。打者の一塁への走り出し（<see cref="BuntResolver.BatterToFirstSeconds"/>）を判定と揃える。</param>
+    /// <param name="homeThrow">
+    /// スクイズで守備が本塁へ投げたか（issue #1841。<see cref="SqueezeOutcome.ThrewHome"/>）。true なら一塁へは投げず、
+    /// 三塁走者との本塁のタッチプレーを描く: <see cref="BuntResult.ForceOutAtHome"/>＝刺した（タッチアウト）、
+    /// <see cref="BuntResult.FieldersChoice"/>/<see cref="BuntResult.InfieldHit"/>＝走者が先に生還（打者は一塁で生きる）。
+    /// 走者の出足は判定と同じ <see cref="BaserunningCoefficients.SqueezeThirdRunnerStartDelaySeconds"/>。
+    /// </param>
     /// <summary><see cref="BuildBunt"/> の <c>fielding</c> 省略時の既定値（テスト便宜。issue #1092）。
     /// 投手がマウンドとホームの中間あたりで平均的な肩・守備で処理したとみなす代表値＝新しい判定式は発明しない
     /// （BuntResolver.RollFielding を呼ばない固定点なので、本番経路では必ず実レースの値を渡すこと）。</summary>
@@ -993,7 +999,7 @@ public static partial class TimelineBuilder
         Player? preFirst, Player? preSecond, Player? preThird,
         Player? postFirst, Player? postSecond, Player? postThird,
         BaserunningCoefficients c, FieldGeometry field, bool isSqueeze = false, Handedness? batterSide = null,
-        BuntResolver.BuntFielding? fielding = null, bool safetyBunt = false)
+        BuntResolver.BuntFielding? fielding = null, bool safetyBunt = false, bool homeThrow = false)
     {
         var side = batterSide ?? batter.Bats;
         var resolvedFielding = fielding ?? DefaultFielding(c);
@@ -1206,11 +1212,13 @@ public static partial class TimelineBuilder
             captions.Add(new TimelineCaption(resolvedAt, "封殺——三塁で刺した"));
             judgements.Add(new JudgementEvent { Label = "走2", T = resolvedAt, Kind = JudgementKind.Out });
         }
-        else if (result == BuntResult.ForceOutAtHome)
+        else if (result == BuntResult.ForceOutAtHome || homeThrow)
         {
             // 三塁走者の封殺（満塁の真のフォースのみ）: 一塁・二塁走者の封殺と同じ処理点・処理時刻
             // （物理レースの結果 resolvedFielding, issue #1092）＋送球経路の単一ソース（HomePlayResolver.ResolveThrowPath）を
             // 本塁向けに使う＝判定と絵を食い違わせない（design-18の「判定＝絵」原則と同型）。
+            // homeThrow（issue #1841）は同じ処理点・送球経路で本塁へ投げるスクイズのタッチプレー（走者が三塁だけなら
+            // フォースではない）で、アウト／セーフの両方をここで描く。
             var situation = resolvedFielding.Situation;
             var fieldPt = new TimelinePoint(situation.BallFieldedPoint.X, situation.BallFieldedPoint.Z);
             var fieldAt = ContactAt + situation.BallFieldedAtSeconds;
@@ -1224,9 +1232,26 @@ public static partial class TimelineBuilder
             var batterArrive = ContactAt + battingTime;
             var r3ArriveRaw = preThird is null
                 ? throwArrive
-                : ContactAt + HomePlayResolver.RunnerTimeSeconds(preThird, 3, 4, field, c, c.BuntForceR3StartDelaySeconds);
-            // 矛盾ガード（BuildDropThirdStrikeと同じ考え方）: 判定はアウトなので送球が先着する絵にする。
-            var r3Arrive = Math.Max(r3ArriveRaw, throwArrive + BuntThrowGuardSeconds);
+                : ContactAt + HomePlayResolver.RunnerTimeSeconds(
+                    preThird, 3, 4, field, c, homeThrow ? c.SqueezeThirdRunnerStartDelaySeconds : c.BuntForceR3StartDelaySeconds);
+            // セーフの際どさは判定が使った秒（走者の到達 vs 送球＋タッチ）の差で決める（盗塁の判定オーバーレイと同じ表示条件）。
+            var homeSafe = homeThrow && result != BuntResult.ForceOutAtHome;
+            var homeCloseCall = homeSafe && preThird is not null
+                && Math.Abs(throwArrive + c.HomeTagSeconds - r3ArriveRaw) < c.CloseCallMarginSeconds;
+            // 矛盾ガード（BuildDropThirdStrikeと同じ考え方）: 判定がアウトなら送球が先着する絵に（走者の出足を遅らせる）、
+            // セーフなら走者が先着する絵にする（走者を速めず、送球の持ち替えを遅らせる＝受け手の取りこぼし）。
+            double r3Arrive;
+            if (homeSafe)
+            {
+                var late = Math.Max(0.0, r3ArriveRaw + BuntThrowGuardSeconds - throwArrive);
+                throwArrive += late;
+                throwRelease += late;
+                r3Arrive = r3ArriveRaw;
+            }
+            else
+            {
+                r3Arrive = Math.Max(r3ArriveRaw, throwArrive + BuntThrowGuardSeconds);
+            }
 
             ball.Add(new BallSegment { Kind = BallSegmentKind.Roll, T0 = ContactAt, T1 = fieldAt, From = Home, To = fieldPt });
             moves.Add(new FielderMove
@@ -1275,13 +1300,36 @@ public static partial class TimelineBuilder
                 runners.Add(new RunnerLeg
                 {
                     Label = "走3", T0 = ContactAt, T1 = r3Arrive, From = BasePoint(field, "third"), To = Home,
-                    OutAtEnd = true, Force = true, Runner = preThird,
+                    OutAtEnd = !homeSafe, Force = !homeThrow, CloseCall = homeSafe && homeCloseCall, Runner = preThird,
                 });
             }
-            resolvedAt = throwArrive;
-            resultText = "三塁封殺";
-            captions.Add(new TimelineCaption(resolvedAt, "封殺——本塁で刺した"));
-            judgements.Add(new JudgementEvent { Label = "走3", T = resolvedAt, Kind = JudgementKind.Out });
+            if (homeThrow)
+            {
+                // タッチプレー（フォースではない）: アウトは走者が着いて触られた瞬間、セーフは走者が着いた瞬間。
+                resolvedAt = r3Arrive;
+                if (homeSafe)
+                {
+                    var safeText = result == BuntResult.InfieldHit ? "内野安打" : "野選";
+                    resultText = safeText;
+                    captions.Add(new TimelineCaption(resolvedAt, $"生還！ {safeText}"));
+                    // セーフは際どいときだけ判定を出す（他の本塁の勝負と同じ表示条件, Issue #59）。
+                    if (homeCloseCall)
+                        judgements.Add(new JudgementEvent { Label = "走3", T = resolvedAt, Kind = JudgementKind.Safe, CloseCall = true });
+                }
+                else
+                {
+                    resultText = "本塁タッチアウト";
+                    captions.Add(new TimelineCaption(resolvedAt, "タッチアウト！ 本塁で刺した"));
+                    judgements.Add(new JudgementEvent { Label = "走3", T = resolvedAt, Kind = JudgementKind.Out });
+                }
+            }
+            else
+            {
+                resolvedAt = throwArrive;
+                resultText = "三塁封殺";
+                captions.Add(new TimelineCaption(resolvedAt, "封殺——本塁で刺した"));
+                judgements.Add(new JudgementEvent { Label = "走3", T = resolvedAt, Kind = JudgementKind.Out });
+            }
         }
         else
         {
@@ -1361,7 +1409,7 @@ public static partial class TimelineBuilder
         if (result is not (BuntResult.ForceOutAtSecond or BuntResult.PopOutDoubledOff))
             AddAdvance(preFirst, postFirst, 1, 2, "走1");
         if (result != BuntResult.ForceOutAtThird) AddAdvance(preSecond, postSecond, 2, 3, "走2");
-        if (result != BuntResult.ForceOutAtHome) AddAdvance(preThird, postThird, 3, 4, "走3");
+        if (result != BuntResult.ForceOutAtHome && !homeThrow) AddAdvance(preThird, postThird, 3, 4, "走3");
 
         // 封殺の確定（送球の到達）は打者の一塁到達より早いので、尺は走者・球の最後まで覆う。
         var endAt = resolvedAt;

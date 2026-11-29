@@ -54,6 +54,14 @@ public enum ForcedOutcome
     /// </summary>
     BuntInPlay,
     /// <summary>
+    /// スクイズのバントが転がり、守備が本塁へ投げて走者を刺す（本塁タッチアウト）。<see cref="BuntInPlay"/> と同じくバント
+    /// 指示（<c>PitchBattingOverride.Squeeze</c>）は別に出す。送球先は必ず本塁に寄せ、本塁の勝負は走者が負ける側へ寄せる
+    /// （issue #1841 の撮影用。残る約1%・転がしそこね・ウエストは撮影側で撮り直す）。
+    /// </summary>
+    SqueezeHomeOut,
+    /// <summary>スクイズで守備が本塁へ投げるが、走者が間に合う（野選／内野安打で生還）。<see cref="SqueezeHomeOut"/> の裏（issue #1841）。</summary>
+    SqueezeHomeSafe,
+    /// <summary>
     /// 打席の初球を「野手が追ったがあと一歩届かなかったファウルフライ」にする（issue #1074 の撮影用）。
     /// 初球は必ず振り、実際の守備位置で届かない打球を決まった順で探して当てる（乱数を引かない）。打席は続く。
     /// </summary>
@@ -218,20 +226,26 @@ public static class ForcedOutcomes
             PickoffPitcherSenseSlope = 0.0,
         },
         ForcedOutcome.DoubleSteal => c with { DoubleStealThirdBreakProb = 1.0 },
-        ForcedOutcome.BuntInPlay => c with
-        {
-            BuntTakeBase = 0.0, BuntTakeCap = 0.0,
-            BuntMissShare = 0.0, BuntMissFloor = 0.0, BuntMissSkillSlope = 0.0,
-            BuntMissVelocitySlope = 0.0, BuntMissStuffSlope = 0.0,
-            BuntFoulShare = 0.0, BuntFoulFloor = 0.0, BuntFoulSkillSlope = 0.0,
-            BuntPopShare = 0.0, BuntPopFloor = 0.0, BuntPopSkillSlope = 0.0,
-            BuntPopVelocitySlope = 0.0, BuntPopStuffSlope = 0.0,
-            // 転がしそこねをファウルに振り分けない（issue #1092）＝残る2%の転がしそこねは小フライのまま
-            BuntMisrollFoulShare = 0.0,
-            // 転がしの成功率（SuccessRate）は Clamp(…, 0.05, 0.98)。基準を上げて上限へ張り付かせる
-            BuntBase = 1.0,
-        },
+        ForcedOutcome.BuntInPlay => BuntInPlay(c),
+        // 本塁へ投げる（threshold 超＝走者が間に合う見込みでも投げる）。勝負の側は到達バイアスを大きく振って固定する
+        // （HomeSuccessBias は margin に足す秒＝負へ振れば走者が負け、正へ振れば勝つ。確率は 0.01/0.99 に張り付く）。
+        ForcedOutcome.SqueezeHomeOut => BuntInPlay(c) with { SqueezeHomeThrowSafeThreshold = 2.0, HomeSuccessBias = -50.0 },
+        ForcedOutcome.SqueezeHomeSafe => BuntInPlay(c) with { SqueezeHomeThrowSafeThreshold = 2.0, HomeSuccessBias = 50.0 },
         _ => c,
+    };
+
+    private static Match.Game.BaserunningCoefficients BuntInPlay(Match.Game.BaserunningCoefficients c) => c with
+    {
+        BuntTakeBase = 0.0, BuntTakeCap = 0.0,
+        BuntMissShare = 0.0, BuntMissFloor = 0.0, BuntMissSkillSlope = 0.0,
+        BuntMissVelocitySlope = 0.0, BuntMissStuffSlope = 0.0,
+        BuntFoulShare = 0.0, BuntFoulFloor = 0.0, BuntFoulSkillSlope = 0.0,
+        BuntPopShare = 0.0, BuntPopFloor = 0.0, BuntPopSkillSlope = 0.0,
+        BuntPopVelocitySlope = 0.0, BuntPopStuffSlope = 0.0,
+        // 転がしそこねをファウルに振り分けない（issue #1092）＝残る2%の転がしそこねは小フライのまま
+        BuntMisrollFoulShare = 0.0,
+        // 転がしの成功率（SuccessRate）は Clamp(…, 0.05, 0.98)。基準を上げて上限へ張り付かせる
+        BuntBase = 1.0,
     };
 
     /// <summary>

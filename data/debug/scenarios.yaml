@@ -360,6 +360,17 @@ scenarios:
     bases: [1]
     seed: 20260736
 
+  # スクイズで守備が本塁へ投げる場面（5回表1死三塁・自分でスクイズのサイン）。本塁のアウト／セーフの絵の撮影用（issue #1841）
+  - id: squeeze-home-lab
+    name: スクイズで本塁へ投げる（5回表1死三塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 5
+    top: true
+    outs: 1
+    bases: [3]
+    seed: 20260737
+
   # DH制の守備（1回表無死・自校が守る）。交代パネルの「指⇄投」＝DHの登板の撮影用（issue #1725）
   - id: dh-mound-lab
     name: DH制で守備・交代パネルでDHを登板させる（1回表無死）
