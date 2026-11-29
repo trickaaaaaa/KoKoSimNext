@@ -193,6 +193,89 @@ public sealed class CameraPlanBuilderRealOutputTests
         Assert.True(checkedPlays >= 3, $"検証できたプレーが少ない: {checkedPlays}");
     }
 
+    // ---- issue #1842: 内野手が空中の打球を捕って終わるプレーで、捕った野手のアップにならない ------------
+
+    private const double DesignHeightM = 520.0 / 3.35;
+    private const double InfieldCatchMinH = 12.0;
+
+    private static CameraFraming FieldFraming(double infieldCatchMinFrameH) => new(
+        40.0, 2.0, CameraFraming.Default.PitchZoom, ThrowFollowsBall: true, HeldBallFollowsRunner: true,
+        LooseBallFollowsChaser: true, ThrowBoxGrowsWithBall: true, KeepSubjectFramed: true, ReturnsToWide: false,
+        InfieldCatchMinFrameH: infieldCatchMinFrameH);
+
+    private static (List<PlaybackPlay> InfieldAirCatches, List<PlaybackPlay> Others) CollectOutsByKind()
+    {
+        var air = new List<PlaybackPlay>();
+        var others = new List<PlaybackPlay>();
+        for (var seed = 1UL; seed <= 80; seed++)
+        {
+            var r = GameEngine.Play(BuildTeam("A"), BuildTeam("H"),
+                new GameContext { CaptureTimelines = true }, new Xoshiro256Random(seed));
+            foreach (var e in r.Log)
+            {
+                if (e.Timeline is null || e.Result != PlateAppearanceResult.InPlayOut) continue;
+                var play = PlayTimelineAdapter.ToPlaybackPlay(e.Timeline);
+                var segs = play.Ball.OfType<EndpointBallSegment>().Where(b => b.Kind != BallSegmentKind.Pitch).ToList();
+                if (segs.Count == 0) continue;
+                var last = segs.OrderBy(b => b.T1).Last();
+                var end = last.At(last.T1 - last.T0);
+                var inField = Math.Sqrt(end.X * end.X + end.Y * end.Y) <= 45.0;
+                if (segs.All(b => b.Kind == BallSegmentKind.Flight) && inField) air.Add(play);
+                else others.Add(play);
+            }
+        }
+        return (air, others);
+    }
+
+    private static double MinFrameH(PlaybackPlay play, IReadOnlyList<CameraKeyframe> plan, double from)
+    {
+        var min = double.MaxValue;
+        for (var t = from; t <= CameraPlanBuilder.WideStartTime(play); t += 0.05)
+            min = Math.Min(min, DesignHeightM / CameraEvaluator.ViewportAt(plan, t).ZoomMult);
+        return min;
+    }
+
+    [Fact]
+    public void Build_KeepsInfieldAirCatch_AtOrAboveTheMinimumFrameHeight()
+    {
+        var (air, _) = CollectOutsByKind();
+        Assert.True(air.Count >= 10, $"内野の空中捕球が少ない: {air.Count}");
+
+        var baselineTightest = double.MaxValue;
+        foreach (var play in air)
+        {
+            var pitch = play.Ball.OfType<EndpointBallSegment>().First(b => b.Kind == BallSegmentKind.Pitch);
+            baselineTightest = Math.Min(baselineTightest, MinFrameH(play, CameraPlanBuilder.Build(play, FieldFraming(0.0), pitch.T1), pitch.T1));
+
+            var plan = CameraPlanBuilder.Build(play, FieldFraming(InfieldCatchMinH), pitch.T1);
+            var min = MinFrameH(play, plan, pitch.T1);
+            Assert.True(min >= InfieldCatchMinH - 0.01, $"枠の縦が下限を割った: {min:F1}m（下限 {InfieldCatchMinH}m）");
+        }
+        // 下限なしでは寄りすぎるプレーがある（＝このテストが効いている）
+        Assert.True(baselineTightest < InfieldCatchMinH - 1.0, $"下限なしでも寄っていない: {baselineTightest:F1}m");
+    }
+
+    [Fact]
+    public void Build_InfieldCatchMinimum_DoesNotChangeOtherPlays()
+    {
+        var (_, others) = CollectOutsByKind();
+        Assert.True(others.Count >= 10, $"検証できたプレーが少ない: {others.Count}");
+
+        foreach (var play in others.Take(60))
+        {
+            var pitch = play.Ball.OfType<EndpointBallSegment>().First(b => b.Kind == BallSegmentKind.Pitch);
+            var off = CameraPlanBuilder.Build(play, FieldFraming(0.0), pitch.T1);
+            var on = CameraPlanBuilder.Build(play, FieldFraming(InfieldCatchMinH), pitch.T1);
+            Assert.Equal(off, on);
+        }
+    }
+
+    [Fact]
+    public void Build_InfieldCatchMinimum_IsOffByDefault()
+    {
+        Assert.Equal(0.0, CameraFraming.Default.InfieldCatchMinFrameH);
+    }
+
     private static void AssertWithinViewport(CameraViewport vp, double x, double y)
     {
         const double designWidthM = 760.0 / 3.35;

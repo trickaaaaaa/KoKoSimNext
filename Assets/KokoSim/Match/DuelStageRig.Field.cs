@@ -5119,7 +5119,8 @@ namespace KokoSim.Unity.Match
                 LooseBallFollowsChaser: true,
                 ThrowBoxGrowsWithBall: DuelTuning.FieldThrowBoxGrows,
                 KeepSubjectFramed: DuelTuning.FieldKeepSubjectFramed && !IsHomeRun(play),
-                ReturnsToWide: DuelTuning.FieldReturnsToWide);
+                ReturnsToWide: DuelTuning.FieldReturnsToWide,
+                InfieldCatchMinFrameH: DuelTuning.InfieldFollowFrameH ?? 0f);
 
         /// <summary>
         /// 本塁打（誰にも処理されない打球）か（issue fence-camera-zoom-and-outfielder-facing）。

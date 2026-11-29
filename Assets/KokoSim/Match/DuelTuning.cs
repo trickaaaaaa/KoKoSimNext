@@ -163,6 +163,8 @@ namespace KokoSim.Unity.Match
         /// （打球中＝球と捕りに行く野手／保持中＝球を持つ野手＝併殺なら捕球した野手→二塁のピボット／送球中＝送球の終点）
         /// のまま、縦の実寸だけこの値に据える。既定 12m（監督決定 2026-11-03・案B。比較撮影で 44m固定／12m／18m を見比べた）。
         /// パンの遅れで被写体が枠から外れそうなときは <see cref="FieldKeepSubjectFramed"/> が枠を広げる（広げる方向だけ）。
+        /// 内野手が空中の打球（ライナー・内野フライ）をそのまま捕って終わるプレーは、この値を枠の縦の下限にする
+        /// （捕った野手のアップにならない・issue #1842。<c>CameraFraming.InfieldCatchMinFrameH</c>）。
         /// </summary>
         public static float? InfieldFollowFrameH = 12f;
 
