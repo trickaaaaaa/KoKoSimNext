@@ -35,6 +35,56 @@ public sealed record WindCoefficients
     /// （一様乱数 [0, 360°) で引く＝向きが打ち消し合い平均すると無風と同じになる）。
     /// </summary>
     public double BiasBearingSpreadDeg { get; init; } = 35.0;
+
+    // ===== 表示の段（2026-11-28 オーナー決定・issue #1810）。解決式には効かない＝表示専用 =====
+    /// <summary>これ未満[m/s]なら「無風」の段（0.1m/s刻みに丸めた表示値で比べる）。</summary>
+    public double CalmBelowMps { get; init; } = 1.0;
+
+    /// <summary>これ以上[m/s]なら「強い」の段（試合中の掲示板に風を出す境目・矢印が長くなる境目）。</summary>
+    public double StrongFromMps { get; init; } = 3.5;
+}
+
+/// <summary>風の強さの段（表示専用・issue #1810）。画面には言葉で出さず、試合中の掲示に出すか・矢印の長さの切り替えにだけ使う。</summary>
+public enum WindStrength
+{
+    Calm,
+    Light,
+    Strong,
+}
+
+/// <summary>
+/// 風の表示用の写像（issue #1810）。<see cref="WindSample"/> → 画面の矢印の向き・m/s の文字・段を1か所で決める。
+/// 試合前画面（球場俯瞰図の矢印）と試合中の掲示板が同じ値を使う。
+/// </summary>
+public static class WindDisplay
+{
+    /// <summary>
+    /// 矢印の向き[度]。俯瞰図の向き（上＝本塁→中堅・右＝右翼側）で、風が<b>吹いていく</b>向きを時計回りに測る
+    /// （0＝中堅方向、+90＝右翼側、−90＝左翼側。甲子園の浜風 −90°＝右翼→左翼は左向きの矢印）。
+    /// </summary>
+    public static double ArrowDegrees(WindSample wind)
+    {
+        var deg = wind.BearingRad * 180.0 / Math.PI;
+        deg %= 360.0;
+        if (deg > 180.0) deg -= 360.0;
+        else if (deg <= -180.0) deg += 360.0;
+        return deg;
+    }
+
+    /// <summary>風速の表示値[m/s]（小数1桁に丸めたもの）。段の判定も文字もこの値を使う＝見えている数字と段が食い違わない。</summary>
+    public static double DisplaySpeedMps(WindSample wind) => Math.Round(wind.SpeedMps, 1, MidpointRounding.AwayFromZero);
+
+    /// <summary>「4.1m/s」（小数1桁・単位つき）。</summary>
+    public static string SpeedText(WindSample wind)
+        => DisplaySpeedMps(wind).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "m/s";
+
+    /// <summary>風の強さの段。</summary>
+    public static WindStrength StrengthOf(WindSample wind, WindCoefficients c)
+    {
+        var v = DisplaySpeedMps(wind);
+        if (v < c.CalmBelowMps) return WindStrength.Calm;
+        return v >= c.StrongFromMps ? WindStrength.Strong : WindStrength.Light;
+    }
 }
 
 /// <summary>
@@ -108,11 +158,21 @@ public static class WindModel
     /// </summary>
     public static GameContext ApplyForMatch(GameContext ctx, IRandomSource matchRng)
     {
-        if (ctx.Weather is not { Enabled: true }) return ctx;
-        if (ctx.Wind is not { Enabled: true } c) return ctx;
-        if (ctx.Field.Indoor) return ctx;
-        var sample = SampleForMatch(matchRng, c, ctx.Field);
+        if (PeekForMatch(matchRng, ctx.Weather, ctx.Wind, ctx.Field) is not { } sample) return ctx;
         return ApplyTo(ctx, sample) with { ResolvedWind = sample };
+    }
+
+    /// <summary>
+    /// 試合前画面用の先読み（issue #1810）。<see cref="ApplyForMatch"/> と同じ有効条件（天気が有効・風が有効・屋外）で、
+    /// 同じ専用ストリームから引く＝画面に出す風と試合に効く風が必ず一致する。無風扱い（条件外）は null。
+    /// <paramref name="matchRng"/> は Fork のみで消費しない（不変条件#2）。
+    /// </summary>
+    public static WindSample? PeekForMatch(IRandomSource matchRng, WeatherCoefficients? weather, WindCoefficients? wind, FieldGeometry field)
+    {
+        if (weather is not { Enabled: true }) return null;
+        if (wind is not { Enabled: true } c) return null;
+        if (field.Indoor) return null;
+        return SampleForMatch(matchRng, c, field);
     }
 
     /// <summary>

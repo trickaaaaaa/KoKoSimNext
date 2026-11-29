@@ -1,4 +1,5 @@
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 
 namespace KokoSim.Engine.Nation.Tournaments;
@@ -849,6 +850,10 @@ public sealed class TournamentRunner : ITournamentRunner
     /// <inheritdoc/>
     public WeatherSample? PeekNextMatchWeather(WeatherCoefficients coefficients)
         => PeekNextPlayerMatchRng() is { } rng ? WeatherModel.SampleForMatch(rng.Fork(2), coefficients) : null;
+
+    /// <inheritdoc/>
+    public WindSample? PeekNextMatchWind(WeatherCoefficients weather, WindCoefficients wind, FieldGeometry field)
+        => PeekNextPlayerMatchRng() is { } rng ? WindModel.PeekForMatch(rng.Fork(2), weather, wind, field) : null;
 
     /// <inheritdoc/>
     public IRandomSource? PeekNextPlayerMatchRng()

@@ -140,6 +140,23 @@ public sealed class MatchLiveSnapshotTests
                 : null;
     }
 
+    // 風（issue #1810）: 掲示板が引く風は、試合に実際に効いた風（ResolvedWind）そのもの。無効・屋内なら null。
+    [Fact]
+    public void Snapshot_Wind_IsTheWindThatActuallyAppliedToTheMatch()
+    {
+        var ctx = new GameContext { Weather = new WeatherCoefficients { Enabled = true } };
+        var withWind = new MatchProgression(Team("A", false, false), Team("H", true, false), ctx, 7UL);
+        Assert.NotNull(withWind.Snapshot().Wind);
+        Assert.Equal(withWind.Snapshot().Wind, withWind.Snapshot().Wind);
+
+        var calm = new MatchProgression(Team("A", false, false), Team("H", true, false), new GameContext(), 7UL);
+        Assert.Null(calm.Snapshot().Wind);
+
+        var indoor = new MatchProgression(Team("A", false, false), Team("H", true, false),
+            ctx with { Field = new FieldGeometry { Indoor = true } }, 7UL);
+        Assert.Null(indoor.Snapshot().Wind);
+    }
+
     // 打者の帯に出す今日の本塁打・盗塁（issue #1743）がエンジン集計から引け、打席ごとに増える。
     [Fact]
     public void Snapshot_TodaysHomeRunsAndStolenBases_MatchBoxScoreAndGrowPerPlateAppearance()

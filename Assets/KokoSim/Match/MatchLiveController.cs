@@ -4086,8 +4086,9 @@ namespace KokoSim.Unity.Match
             // 球場（Stadium）の名前（PR #883 レビュー指摘。大会タイトルの流用を撤回）。天気と同じく
             // ここで抽選し直さない（issue #803）。球場割当が未配線の大会（地区・神宮）・練習試合は null＝空欄。
             var venueName = snap.StadiumName ?? "";
-            LineScorePanel.Fill(_inningBreak, snap.AwayLine, snap.HomeLine, inning, isTop, finished, venueName, snap.Weather);
-            LineScorePanel.Fill(_fastModeBoard, snap.AwayLine, snap.HomeLine, inning, isTop, finished, venueName, snap.Weather);
+            var wind = snap.Wind is { } w ? MatchWindView.From(w) : null;   // 掲示板に出すのは強い風のときだけ（LineScorePanel が判定・issue #1810）
+            LineScorePanel.Fill(_inningBreak, snap.AwayLine, snap.HomeLine, inning, isTop, finished, venueName, snap.Weather, wind);
+            LineScorePanel.Fill(_fastModeBoard, snap.AwayLine, snap.HomeLine, inning, isTop, finished, venueName, snap.Weather, wind);
             ScoreBug.Fill(_root, snap.AwayLine, snap.HomeLine, inning, isTop, finished);
             // 掲げた点を控える（issue #628）。次に掲げるときの「まだ出していない点」の基準になる。
             _postedAwayRuns = snap.AwayLine.Runs;

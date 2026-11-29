@@ -40,17 +40,6 @@ namespace KokoSim.Unity.MatchPreview
         public MatchPreviewSlotView StartingPitcher;
     }
 
-    /// <summary>
-    /// 風（issue #1614 で engine に入るまでは常に null＝欄ごと隠す。2026-11-25 オーナー決定）。
-    /// 見せ方は「矢印＋m/s」（例: 矢印＋「右翼へ 3m/s」）。
-    /// </summary>
-    public sealed class MatchPreviewWindView
-    {
-        /// <summary>矢印の向き[度]。0＝本塁→中堅（打者から見て真っ直ぐ外野へ）、時計回り。</summary>
-        public float ArrowDegrees;
-        public string Text = "";
-    }
-
     /// <summary>試合開始前画面に表示する一式（スナップショット）。</summary>
     public sealed class MatchPreviewView
     {
@@ -69,7 +58,7 @@ namespace KokoSim.Unity.MatchPreview
         /// <summary>気温の表示（「24℃」。空＝欄を出さない）。</summary>
         public string Temperature = "";
         /// <summary>風（null＝欄を出さない）。</summary>
-        public MatchPreviewWindView Wind;
+        public MatchWindView Wind;
     }
 
     /// <summary>
@@ -150,8 +139,13 @@ namespace KokoSim.Unity.MatchPreview
                 v.Indoor = true;
                 return;
             }
-            if (runner.PeekNextMatchWeather(PlayerMatchResolver.CurrentWeatherCoefficients()) is { } w)
+            var weather = PlayerMatchResolver.CurrentWeatherCoefficients();
+            if (runner.PeekNextMatchWeather(weather) is { } w)
                 SetWeather(v, w);
+            // 風は実試合に渡る球場の寸法（甲子園だけ向きの癖）で引く＝表示と実際の風が一致する（issue #1810）。
+            var field = stadium?.ToFieldGeometry() ?? new FieldGeometry();
+            if (runner.PeekNextMatchWind(weather, WindModel.Base, field) is { } wind)
+                v.Wind = MatchWindView.From(wind);
         }
 
         /// <summary>
@@ -169,6 +163,11 @@ namespace KokoSim.Unity.MatchPreview
             var matchRng = PracticeMatchScheduler.MatchRngAfterAcceptance(
                 GameSession.PracticeMatchRng(opponent.Id, gs.PracticeWeek));
             SetWeather(v, WeatherModel.SampleForMatch(matchRng.Fork(2), coefficients));
+            // 練習試合の球場寸法も実試合と同じ入口（StadiumFor＝rng を Fork するだけ）で引く。
+            var field = PlayerMatchResolver.StadiumFor(null, matchRng, NationService.PrefectureId)?.ToFieldGeometry()
+                        ?? new FieldGeometry();
+            if (WindModel.PeekForMatch(matchRng.Fork(2), coefficients, WindModel.Base, field) is { } wind)
+                v.Wind = MatchWindView.From(wind);
         }
 
         private static void SetWeather(MatchPreviewView v, WeatherSample w)

@@ -2045,6 +2045,10 @@
 .lsc-venue__weather-icon { width: 24px; height: 24px; margin-right: 3px; }
 .lsc-venue__temp-num { font-size: var(--fs-cap); color: var(--sb-ink-1); margin-right: 1px; }
 .lsc-venue__temp-unit { font-size: var(--fs-cap); color: var(--sb-ink-2); }
+/* 風（issue #1810）。強い風のときだけ出る＝矢印（風が吹いていく向きへ回す）＋m/s。 */
+.lsc-venue__wind { flex-direction: row; align-items: center; margin-left: 10px; }
+.lsc-venue__wind-icon { width: 20px; height: 20px; margin-right: 3px; color: var(--sb-ink-1); }
+.lsc-venue__wind-num { font-size: var(--fs-cap); color: var(--sb-ink-1); }
 
 /* 天気マーク（issue #1200）。明暗2セット：-light＝紙色（ホーム）／-dark＝黒島（電光掲示板）。
    天気→クラス名の写像は WeatherIcons（C#）が単一ソース。ホームと電光掲示板の両方が使うので components.uss に置く。 */

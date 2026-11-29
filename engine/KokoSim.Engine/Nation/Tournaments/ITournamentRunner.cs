@@ -1,4 +1,5 @@
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 
 namespace KokoSim.Engine.Nation.Tournaments;
@@ -80,6 +81,13 @@ public interface ITournamentRunner
     /// 次戦相手が未確定（<see cref="Finished"/> 等）なら null。
     /// </summary>
     WeatherSample? PeekNextMatchWeather(WeatherCoefficients coefficients);
+
+    /// <summary>
+    /// 自校の次戦に実際に効く風を覗く（試合前画面の表示用, issue #1810）。<see cref="PeekNextMatchWeather"/> と同じ Fork 鎖で
+    /// rng を消費しない。<paramref name="field"/> は実試合に渡る球場の寸法（風の癖を持つ球場かどうかで向きの分布が変わる）。
+    /// 屋内・風/天気が無効・次戦相手が未確定なら null（＝無風扱い）。
+    /// </summary>
+    WindSample? PeekNextMatchWind(WeatherCoefficients weather, WindCoefficients wind, FieldGeometry field);
 
     /// <summary>
     /// 自校の次戦で <see cref="IPlayerMatchResolver"/>（Resolve／BeginLive）に渡される試合 rng そのものを、

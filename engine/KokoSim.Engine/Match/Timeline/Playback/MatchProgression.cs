@@ -942,7 +942,7 @@ public sealed class MatchProgression
         var offenseIsTop = liveAtBat?.IsTop ?? Current?.IsTop ?? true;
         var batterOrder = liveAtBat?.BatterOrder ?? Current?.BatterOrder ?? 0;
         return new MatchLiveSnapshot(away, home, offenseIsTop, batterOrder,
-            _p.Away.LiveLine(), _p.Home.LiveLine(), _p.Ctx.ResolvedWeather, _p.Ctx.StadiumName);
+            _p.Away.LiveLine(), _p.Home.LiveLine(), _p.Ctx.ResolvedWeather, _p.Ctx.StadiumName, _p.Ctx.ResolvedWind);
     }
 
     /// <summary>
