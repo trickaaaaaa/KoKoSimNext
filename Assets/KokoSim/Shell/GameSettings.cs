@@ -41,15 +41,30 @@ namespace KokoSim.Unity.Shell
             set { PlayerPrefs.SetInt(KeyFullScreen, value ? 1 : 0); ApplyDisplay(); }
         }
 
-        /// <summary>いまの解像度（未設定ならモニタの解像度）。</summary>
+        /// <summary>
+        /// モニタの実解像度。全画面はこれで描く＝モニタと違う解像度の全画面は、モニター側の引き伸ばしで文字がぼける
+        /// （issue #1843。拡大や縮小をして見せない）。
+        /// </summary>
+        public static Vector2Int NativeResolution
+        {
+            get
+            {
+                var d = Screen.mainWindowDisplayInfo;
+                if (d.width > 0 && d.height > 0) return new Vector2Int(d.width, d.height);
+                var n = Screen.currentResolution;
+                return new Vector2Int(n.width, n.height);
+            }
+        }
+
+        /// <summary>
+        /// いまの解像度。全画面はモニタの実解像度で固定（選べない）。ウインドウだけ保存した値（未設定ならモニタの解像度）。
+        /// </summary>
         public static Vector2Int Resolution
         {
             get
             {
-                var w = PlayerPrefs.GetInt(KeyWidth, 0);
-                var h = PlayerPrefs.GetInt(KeyHeight, 0);
-                if (w <= 0 || h <= 0) { var n = Screen.currentResolution; return new Vector2Int(n.width, n.height); }
-                return new Vector2Int(w, h);
+                if (FullScreen) return NativeResolution;
+                return WindowedResolution;
             }
             set
             {
@@ -59,7 +74,17 @@ namespace KokoSim.Unity.Shell
             }
         }
 
-        /// <summary>選べる解像度（モニタが出せるもの・幅 1280 以上・重複なし・小さい順）。いまの値は必ず含める。</summary>
+        private static Vector2Int WindowedResolution
+        {
+            get
+            {
+                var w = PlayerPrefs.GetInt(KeyWidth, 0);
+                var h = PlayerPrefs.GetInt(KeyHeight, 0);
+                return w <= 0 || h <= 0 ? NativeResolution : new Vector2Int(w, h);
+            }
+        }
+
+        /// <summary>ウインドウ表示で選べる解像度（モニタが出せるもの・幅 1280 以上・重複なし・小さい順）。いまの値は必ず含める。</summary>
         public static List<Vector2Int> ResolutionChoices()
         {
             var list = new List<Vector2Int>();
@@ -68,7 +93,7 @@ namespace KokoSim.Unity.Shell
                 var v = new Vector2Int(r.width, r.height);
                 if (v.x >= MinWidth && !list.Contains(v)) list.Add(v);
             }
-            var cur = Resolution;
+            var cur = WindowedResolution;
             if (!list.Contains(cur)) list.Add(cur);
             list.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
             return list;
@@ -100,6 +125,7 @@ namespace KokoSim.Unity.Shell
 #else
             var r = Resolution;
             Screen.SetResolution(r.x, r.y, FullScreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+            // FullScreenWindow はモニタの実解像度のボーダーレス（ここで r＝NativeResolution）。ウインドウだけ解像度を選べる
 #endif
         }
 
@@ -110,6 +136,7 @@ namespace KokoSim.Unity.Shell
         {
             ApplyDisplay();
             ApplyAudio();
+            if (BuildPlatform.IsBrowser) WebCanvas.KeepAtDevicePixels();
         }
     }
 }
