@@ -954,6 +954,38 @@ public sealed class SaveCodecTests
         Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
     }
 
+    // ===== 秋の県大会の道のり（issue #1850・版は上げずに足したキー） =====
+
+    [Fact]
+    public void AutumnQualifierStats_RoundTrip_KeepsYearAndMarkers()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        state.TournamentStats.BeginAutumnQualifier(3);
+        state.TournamentStats.FoldAutumnQualifier(400, SaveTestFixtures.SyntheticGame(), schoolIsAway: true);
+
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
+
+        Assert.Equal(3, s.TournamentStats.AutumnQualifierYear);
+        Assert.True(s.TournamentStats.AutumnQualifierForSchool(400)!.Players.Count > 0);
+        Assert.True(s.TournamentStats.CareerForSchool(400)!.Players.Count > 0);   // 通算にも積まれている（ロードで増減しない）
+    }
+
+    [Fact]
+    public void SaveWithoutAutumnQualifierStats_StillLoads_AsNotYetReplayed()
+    {
+        var json = SaveCodec.Serialize(SaveTestFixtures.BuildRichState());
+        var start = json.IndexOf(",\"nationAutumnQualifierStats\":", System.StringComparison.Ordinal);
+        Assert.True(start >= 0, "nationAutumnQualifierStats が直列化されていない");
+        var end = json.IndexOf(",\"nationSchools\":", System.StringComparison.Ordinal);
+        Assert.True(end > start, "nationSchools が nationAutumnQualifierStats の後に居ない");
+        var old = json.Remove(start, end - start);
+        Assert.DoesNotContain("\"nationAutumnQualifierStats\"", old);
+
+        Assert.True(SaveCodec.TryDeserialize(old, out var s, out var err), err);
+        Assert.Empty(s.TournamentStats.AutumnQualifierSchools);
+        Assert.Equal(0, s.TournamentStats.AutumnQualifierYear);
+    }
+
     // ===== 教え子名鑑（issue #586） =====
 
     // 過年度の指名確定（年・当時の背番号・順位・バンド・注目度）が往復すること。

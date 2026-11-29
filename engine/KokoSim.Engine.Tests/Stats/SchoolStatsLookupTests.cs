@@ -204,17 +204,29 @@ public sealed class SchoolStatsLookupTests
 
     /// <summary>
     /// 他県代表の再シム（<see cref="NationTournamentStats.FoldPrefQualifier"/>）は
-    /// <b>県予選スコープにだけ</b>積む＝今大会（甲子園）にも通算にも混ざらない。
+    /// 県予選スコープと<b>通算</b>に積む（試合中の画面が相手の通算を引く・issue #1850）。今大会（甲子園）には混ざらない。
     /// </summary>
     [Fact]
-    public void FoldPrefQualifier_TouchesOnlyThePrefQualifierScope()
+    public void FoldPrefQualifier_TouchesPrefQualifierAndCareerButNotTheCurrentTournament()
     {
         var (_, nation, lookup) = Setup();
         nation.FoldPrefQualifier(OpponentSchoolId, Game(3, 2), schoolIsAway: true);
 
         Assert.Equal(2, lookup.PrefQualifier(OpponentSchoolId, SharedPlayerId)!.Batting.Hits);
         Assert.Null(lookup.CurrentTournament(OpponentSchoolId, SharedPlayerId));
-        Assert.Null(lookup.Career(OpponentSchoolId, SharedPlayerId));
+        Assert.Equal(2, lookup.Career(OpponentSchoolId, SharedPlayerId)!.Batting.Hits);
+    }
+
+    /// <summary>センバツ選出校の再シム（<see cref="NationTournamentStats.FoldRegionalQualifier"/>）も通算に積む（issue #1850）。</summary>
+    [Fact]
+    public void FoldRegionalQualifier_AlsoFoldsCareer()
+    {
+        var (_, nation, lookup) = Setup();
+        nation.FoldRegionalQualifier(OpponentSchoolId, Game(3, 2), schoolIsAway: true);
+
+        Assert.Equal(2, lookup.RegionalQualifier(OpponentSchoolId, SharedPlayerId)!.Batting.Hits);
+        Assert.Null(lookup.CurrentTournament(OpponentSchoolId, SharedPlayerId));
+        Assert.Equal(2, lookup.Career(OpponentSchoolId, SharedPlayerId)!.Batting.Hits);
     }
 
     /// <summary>焼き取りの後に再シムが足す（自県の校を消さない）＝49代表ぶんが同じ帳簿に並ぶ。</summary>

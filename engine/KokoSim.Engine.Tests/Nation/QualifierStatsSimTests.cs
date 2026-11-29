@@ -91,14 +91,15 @@ public sealed class QualifierStatsSimTests
         Assert.Equal(new[] { 1000 }, stats.PrefQualifierSchools.OrderBy(x => x).ToArray());
     }
 
-    /// <summary>今大会・通算スコープには一切触らない（甲子園の成績にも通算にも混ざらない）。</summary>
+    /// <summary>今大会スコープには触らない（甲子園の成績に混ざらない）。通算には積む（試合中の画面が引く・issue #1850）。</summary>
     [Fact]
-    public void ReplayChampionPath_DoesNotTouchOtherScopes()
+    public void ReplayChampionPath_FoldsCareerButNotTheCurrentTournament()
     {
         var (stats, _) = Replay(42);
 
         Assert.Empty(stats.Schools);
-        Assert.Empty(stats.CareerSchools);
+        Assert.Equal(new[] { 1000 }, stats.CareerSchools.OrderBy(x => x).ToArray());
+        Assert.Equal(3, stats.CareerForSchool(1000)!.Players.Values.Max(p => p.Batting.Games));
     }
 
     /// <summary>

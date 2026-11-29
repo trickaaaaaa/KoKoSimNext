@@ -189,6 +189,35 @@ internal static class StatsSaves
         }
     }
 
+    /// <summary>
+    /// 全国の「この秋の県大会の道のり」スコープ（校ID→StatBook・issue #1850）。年度と帳簿の組。
+    /// 秋の地区大会・神宮大会の相手（他県校）の通算に積んだ打ち直しの<b>積み済みの目印</b>を兼ねるので保存する
+    /// （保存しないとロード後に同じ校を打ち直し、通算が二重に膨らむ）。
+    /// </summary>
+    public static JsonObject NationAutumnQualifierToJson(NationTournamentStats s)
+    {
+        var ids = new List<int>(s.AutumnQualifierSchools);
+        ids.Sort();
+        var arr = new JsonArray();
+        foreach (var id in ids)
+        {
+            var book = s.AutumnQualifierForSchool(id);
+            if (book is null) continue;
+            arr.Add(new JsonObject().Add("schoolId", id).Add("book", BookToJson(book)));
+        }
+        return new JsonObject().Add("year", s.AutumnQualifierYear).Add("schools", arr);
+    }
+
+    public static void RestoreAutumnQualifierInto(NationTournamentStats target, JsonObject o)
+    {
+        target.ResetAutumnQualifier(o.Int("year"));
+        foreach (var v in o.Arr("schools").Items)
+        {
+            var so = v.AsObject();
+            RestoreBookInto(target.GetOrCreateAutumnQualifierBook(so.Int("schoolId")), so.Obj("book"));
+        }
+    }
+
     // ===== StatBook（選手ID→PlayerStats） =====
 
     public static JsonObject BookToJson(StatBook book)

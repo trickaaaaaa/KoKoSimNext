@@ -17,9 +17,15 @@ namespace KokoSim.Engine.Nation.Tournaments;
 public sealed record AutumnPrefectureResult(
     int PrefectureId, string PrefectureName, string RegionRomaji,
     IReadOnlyList<int> PlacementIds, int EntrantCount,
-    IReadOnlyDictionary<int, int>? LossMarginsById = null)
+    IReadOnlyDictionary<int, int>? LossMarginsById = null,
+    IReadOnlyList<BracketMatch>? BracketMatchList = null)
 {
     private static readonly IReadOnlyDictionary<int, int> NoMargins = new Dictionary<int, int>();
+    private static readonly IReadOnlyList<BracketMatch> NoMatches = new List<BracketMatch>();
+
+    /// <summary>県大会の全カード（初戦から決勝へ・3位決定戦を含む）。地区大会・神宮大会に出る他県校の
+    /// 「県大会の道のり」を打ち直す入力（issue #1850）。未集計（出場1校以下の県）なら空。</summary>
+    public IReadOnlyList<BracketMatch> Matches => BracketMatchList ?? NoMatches;
 
     /// <summary>校ID→敗退が決まった試合の点差（センバツ選考の入力・issue #1852）。未集計なら空。</summary>
     public IReadOnlyDictionary<int, int> LossMargins => LossMarginsById ?? NoMargins;
@@ -97,6 +103,6 @@ public static class AutumnNationEngine
         var placement = KnockoutPlacement.FromMatches(matches, id => byId[id]);
         return new AutumnPrefectureResult(
             pref.Id, pref.Name, regionRomaji, placement.Select(s => s.Id).ToList(), field.Count,
-            KnockoutPlacement.LossMargins(matches));
+            KnockoutPlacement.LossMargins(matches), matches);
     }
 }

@@ -128,6 +128,9 @@ namespace KokoSim.Unity.Shell
 
             // 自校が出場枠内＝対話プレイ。
             var manager = ManagerSchool();
+            // 他県の出場校は県大会を集計モデルで解いていて個人成績が無い＝試合中の相手の成績が「—」になる。
+            // 勝ち上がった道のりだけを背景で打ち直して通算へ積む（issue #1850）。
+            StartOpponentQualifierReplay(field, yearIndex);
             // 今大会スコープをリセットしてから積む（前の秋季県大会の成績を「今大会」に残さない）。
             NationService.TournamentStats.StartTournament();
             var playerRunner = new TournamentRunner(
@@ -274,6 +277,7 @@ namespace KokoSim.Unity.Shell
             var field = new List<School> { manager, opponent };
             var title = Title(region, yearIndex) + " 出場校決定戦";
             var seed = PlayoffSeed(yearIndex) ^ 0x1UL;
+            StartOpponentQualifierReplay(field, yearIndex);
             NationService.TournamentStats.StartTournament();
             var runner = new TournamentRunner(
                 field, manager, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule,
@@ -282,6 +286,20 @@ namespace KokoSim.Unity.Shell
             GameSession.Current.EnterTournament(TournamentKind.Regional, title, runner, field);
             GameSession.Current.Year = yearIndex;
             return true;
+        }
+
+        /// <summary>
+        /// 自校が戦う秋の大会の他県の出場校について、県大会の道のりの成績を打ち直して通算へ積む（issue #1850）。
+        /// 試合中の画面が相手の通算を引く前に終わるよう、開幕までここで待つ（他県の出場校は十数校＝短い）。
+        /// 地区大会の中で動いている他の裏処理（<see cref="BracketFinishSim"/>）とは別の帳簿なので衝突しない。
+        /// </summary>
+        internal static void StartOpponentQualifierReplay(IEnumerable<School> field, int yearIndex)
+        {
+            using (WrapUpTimings.Measure("3e 他県の出場校の県大会の道のりを打ち直す AutumnQualifierStatsSim"))
+            {
+                AutumnQualifierStatsSim.Start(field.Select(s => s.Id).ToList(), yearIndex, GameSeed.Master);
+                AutumnQualifierStatsSim.EnsureCompleted();
+            }
         }
 
         /// <summary>順位付き出場校ID列の中で自校(-1)が何位（0基点）か。居なければ-1。</summary>
