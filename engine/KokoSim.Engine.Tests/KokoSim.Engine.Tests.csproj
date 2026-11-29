@@ -10,6 +10,12 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
   </PropertyGroup>
 
+  <!-- CI（GitHub Actions）では各テストの所要時間をログに出す（issue #1830）。Heavy シャードが遅くなったとき
+       原因のテストをログだけで特定できるようにするため。ローカルの日常ループの出力は変えない。 -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <VSTestLogger>console%3Bverbosity=normal</VSTestLogger>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
