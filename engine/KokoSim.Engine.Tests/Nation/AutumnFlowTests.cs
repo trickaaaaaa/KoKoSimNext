@@ -91,8 +91,8 @@ public sealed class AutumnFlowTests
     {
         var berths = new SenbatsuBerths();
         var r = Run(2);
-        // 地区別一般枠の総和＋神宮枠+1。各地区の順位表は枠数を満たすだけの校数を持つ。
-        var expected = r.Regions.Sum(x => berths.GeneralFor(x.Region)) + 1;
+        // 地区別固定枠の総和＋関東・東京の比較枠＋神宮枠+1。各地区の順位表は枠数を満たすだけの校数を持つ。
+        var expected = r.Regions.Sum(x => berths.GeneralFor(x.Region)) + berths.KantoTokyoShared + 1;
         Assert.Equal(expected, r.SenbatsuField.Count);
         Assert.Equal(r.SenbatsuField.Count, r.SenbatsuField.Select(s => s.Id).Distinct().Count());
     }
@@ -100,10 +100,12 @@ public sealed class AutumnFlowTests
     [Fact]
     public void SenbatsuBerths_DefaultTotal_MatchesDesignTarget_32()
     {
-        // 設計書05 §4「例年32校規模・21世紀枠非採用」。一般枠31＋神宮枠1＝32を固定（枠の数え間違い回帰ガード）。
+        // 設計書05 §4「例年32校規模・21世紀枠非採用」。固定枠30＋関東・東京の比較枠1＝一般枠31＋神宮枠1＝32を固定（枠の数え間違い回帰ガード）。
         var berths = new SenbatsuBerths();
-        var generalTotal = berths.GeneralByRegion.Values.Sum();
+        var generalTotal = berths.GeneralByRegion.Values.Sum() + berths.KantoTokyoShared;
         Assert.Equal(31, generalTotal);
+        Assert.Equal(4, berths.GeneralFor("kanto"));
+        Assert.Equal(1, berths.GeneralFor("tokyo"));
 
         // 十分な校数の合成全国では実出場数も32になる（各地区が枠を満たす順位表を持つ）。
         var r = Run(3);

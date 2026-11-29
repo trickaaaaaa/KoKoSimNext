@@ -133,13 +133,22 @@ namespace KokoSim.Unity.Shell
             var myPrefId = NationService.PrefectureId;
             var myPlacement = GameSession.Current.LastAutumnPlacementIds;
             if (myPlacement != null) placements[myPrefId] = myPlacement;
-            foreach (var r in AutumnBackgroundSim.PrefectureResults) placements[r.PrefectureId] = r.PlacementIds;
+            // 県大会が地区大会を兼ねる地区（東京・北海道）のセンバツ選考が使う「負けた試合の点差」（issue #1852）。
+            var prefMargins = new Dictionary<int, int>();
+            if (GameSession.Current.LastAutumnLossMargins != null)
+                foreach (var kv in GameSession.Current.LastAutumnLossMargins) prefMargins[kv.Key] = kv.Value;
+            foreach (var r in AutumnBackgroundSim.PrefectureResults)
+            {
+                placements[r.PrefectureId] = r.PlacementIds;
+                foreach (var kv in r.LossMargins) prefMargins[kv.Key] = kv.Value;
+            }
 
             var seed = GameSeed.Master ^ (ulong)(9550 + yearIndex * 10);
             return RegionalNationEngine.RunOtherRegions(
                 RegionalFormatProvider.Set, placements, PrefectureNames.RegionOf,
                 id => id == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(id),
-                NationCoeff, new Xoshiro256Random(seed), calendarYear, excludeRegion: myRegion);
+                NationCoeff, new Xoshiro256Random(seed), calendarYear, excludeRegion: myRegion,
+                prefectureLossMargins: prefMargins);
         }
 
         private static string Title(int yearIndex)

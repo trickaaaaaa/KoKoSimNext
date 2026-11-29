@@ -72,9 +72,11 @@ namespace KokoSim.Unity.Shell
                     thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.Autumn));
                 spectated.DrainBracketResolution();
                 var byId = field.ToDictionary(s => s.Id);
-                var placementIds = KnockoutPlacement.FromMatches(spectated.BuildBracketView().Matches, id => byId[id])
+                var spectatedMatches = spectated.BuildBracketView().Matches;
+                var placementIds = KnockoutPlacement.FromMatches(spectatedMatches, id => byId[id])
                     .Select(s => s.Id).ToList();
-                GameSession.Current.SetSpectatedAutumnPlacement(placementIds);
+                GameSession.Current.SetSpectatedAutumnPlacement(
+                    placementIds, KnockoutPlacement.LossMargins(spectatedMatches));
                 // 通常の県大会の直後に走る地区大会以降の連鎖を、ここから直接起動する。
                 RegionalEntry.EnterAfterPrefectureTournament(TournamentKind.Autumn);
                 return false;

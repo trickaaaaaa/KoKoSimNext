@@ -12,8 +12,14 @@ namespace KokoSim.Engine.Nation.Tournaments;
 /// </summary>
 public sealed record RegionalResult(
     string Region, IReadOnlyList<int> PlacementIds, bool ChampionToJingu,
-    IReadOnlyList<TournamentMatchRecord>? Matches = null)
+    IReadOnlyList<TournamentMatchRecord>? Matches = null,
+    IReadOnlyDictionary<int, int>? LossMarginsById = null)
 {
+    private static readonly IReadOnlyDictionary<int, int> NoMargins = new Dictionary<int, int>();
+
+    /// <summary>校ID→敗退が決まった試合の点差。センバツ選考の比較枠（関東5位×東京準優勝）の入力（issue #1852）。未集計なら空。</summary>
+    public IReadOnlyDictionary<int, int> LossMargins => LossMarginsById ?? NoMargins;
+
     public bool HasChampion => PlacementIds.Count > 0;
     public int ChampionId => PlacementIds.Count > 0 ? PlacementIds[0] : PrefectureResult.NoChampion;
 
@@ -47,7 +53,8 @@ public static class RegionalNationEngine
         NationCoefficients coeff,
         IRandomSource rng,
         int calendarYear,
-        string? excludeRegion = null)
+        string? excludeRegion = null,
+        IReadOnlyDictionary<int, int>? prefectureLossMargins = null)
     {
         var byRegion = prefecturePlacements.Keys
             .GroupBy(regionOf)
@@ -61,11 +68,16 @@ public static class RegionalNationEngine
 
             IReadOnlyList<int> placement;
             IReadOnlyList<TournamentMatchRecord>? matches = null;
+            IReadOnlyDictionary<int, int>? lossMargins = null;
             if (fmt.SinglePrefecture)
             {
                 // 都大会・全道大会が地区大会を兼任＝県大会の順位をそのまま地区順位とする。
                 placement = prefIds.Count > 0 && prefecturePlacements.TryGetValue(prefIds[0], out var sole)
                     ? sole : Array.Empty<int>();
+                // 県大会が地区大会を兼ねる地区は、県大会の負けた試合の点差をそのまま使う。
+                if (prefectureLossMargins is not null)
+                    lossMargins = placement.Where(prefectureLossMargins.ContainsKey)
+                        .ToDictionary(id => id, id => prefectureLossMargins[id]);
             }
             else
             {
@@ -91,9 +103,10 @@ public static class RegionalNationEngine
                     var knock = Knockout.Run(entrants, coeff, regionRng, thirdPlaceMatch: true, recorder: recorder);
                     placement = knock.Placement.Select(s => s.Id).ToList();
                     matches = recorder.Records;
+                    lossMargins = knock.LossMargins;
                 }
             }
-            results.Add(new RegionalResult(fmt.Region, placement, fmt.ChampionToJingu, matches));
+            results.Add(new RegionalResult(fmt.Region, placement, fmt.ChampionToJingu, matches, lossMargins));
         }
         return results;
     }

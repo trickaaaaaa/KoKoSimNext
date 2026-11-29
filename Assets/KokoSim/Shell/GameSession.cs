@@ -501,8 +501,27 @@ namespace KokoSim.Unity.Shell
         /// 自校が出場しなかった秋季県大会（地区予選の進出圏外・issue #688）を同期解決した順位を控える。
         /// 出場した年は <see cref="FoldTournamentRecords"/> が同じ値を畳み込みで入れる（地区大会の判定の材料）。
         /// </summary>
-        public void SetSpectatedAutumnPlacement(IReadOnlyList<int> placementIds)
-            => LastAutumnPlacementIds = placementIds != null ? new List<int>(placementIds) : null;
+        public void SetSpectatedAutumnPlacement(
+            IReadOnlyList<int> placementIds, IReadOnlyDictionary<int, int> lossMargins = null)
+        {
+            LastAutumnPlacementIds = placementIds != null ? new List<int>(placementIds) : null;
+            LastAutumnLossMargins = lossMargins;
+        }
+
+        /// <summary>直近の秋季県大会で、各校が負けた試合の点差（校ID→点差・issue #1852）。県大会が地区大会を兼ねる地区
+        /// （東京・北海道）のセンバツ選考の比較枠が使う。<b>セーブには載せない</b>＝読み込み後は null（比べる点差が無い扱いで
+        /// 強さ→ID順に落ちる）。</summary>
+        public IReadOnlyDictionary<int, int> LastAutumnLossMargins { get; private set; }
+
+        /// <summary>直近の地区大会で、各校が負けた試合の点差（校ID→点差・issue #1852）。セーブには載せない。</summary>
+        public IReadOnlyDictionary<int, int> LastRegionalLossMargins { get; private set; }
+
+        /// <summary>自校が出場しなかった地区大会を同期解決した点差を控える（<see cref="LastRegionalPlacementIds"/> は出場した年しか入らない）。</summary>
+        public void SetSpectatedRegionalLossMargins(IReadOnlyDictionary<int, int> lossMargins)
+            => LastRegionalLossMargins = lossMargins;
+
+        /// <summary>自地区の「負けた試合の点差」。<see cref="MyRegionPlacementIds"/> と同じく、地区大会があればそれ・無ければ県大会。</summary>
+        public IReadOnlyDictionary<int, int> MyRegionLossMargins => LastRegionalLossMargins ?? LastAutumnLossMargins;
 
         /// <summary>
         /// 直近に終わった地区大会の優勝校ID（＝明治神宮大会の自地区代表）。null＝地区大会が決勝まで
@@ -517,7 +536,12 @@ namespace KokoSim.Unity.Shell
         public IReadOnlyList<int> LastRegionalPlacementIds { get; private set; }
 
         /// <summary>センバツの選考発表で出場判定に使ったあと、次の年へ持ち越さないよう空に戻す。</summary>
-        public void ClearRegionalPlacement() => LastRegionalPlacementIds = null;
+        public void ClearRegionalPlacement()
+        {
+            LastRegionalPlacementIds = null;
+            LastRegionalLossMargins = null;
+            LastAutumnLossMargins = null;
+        }
 
         /// <summary>自地区の順位付き出場校ID。単独県開催の地区（東京・北海道）は地区大会を開かないため
         /// 秋季県大会の順位をそのまま使う（<see cref="RegionalEntry"/> と同じフォールバック規則）。</summary>
@@ -1183,6 +1207,7 @@ namespace KokoSim.Unity.Shell
                     ? NationService.ManagerSchool() : NationService.SchoolById(id));
                 LastAutumnPlacementIds = KnockoutPlacement.FromMatches(matches, byId)
                     .Select(s => s.Id).ToList();
+                LastAutumnLossMargins = KnockoutPlacement.LossMargins(matches);
             }
             // 地区大会の優勝校＝自地区の明治神宮大会代表。自校が地区大会に出場した年だけここを通る
             // （出場しなかった年は RegionalEntry が同期解決した結果を JinguEntry へ直接渡す）。
@@ -1196,6 +1221,7 @@ namespace KokoSim.Unity.Shell
                     ? NationService.ManagerSchool() : NationService.SchoolById(id));
                 LastRegionalPlacementIds = KnockoutPlacement.FromMatches(matches, byId)
                     .Select(s => s.Id).ToList();
+                LastRegionalLossMargins = KnockoutPlacement.LossMargins(matches);
             }
             // 明治神宮大会の優勝校＝センバツ選考の神宮枠。自校が神宮大会に出場した年だけここを通る。
             if (kind == TournamentKind.Jingu) LastJinguChampionId = champion?.Id;
@@ -1570,6 +1596,8 @@ namespace KokoSim.Unity.Shell
             LastSummerPlacementIds = null;
             LastRegionalChampionId = null;
             LastRegionalPlacementIds = null;
+            LastRegionalLossMargins = null;
+            LastAutumnLossMargins = null;
             LastJinguChampionId = null;
             Lineup = null;
             LastLineup = null;   // 新規ゲームは白紙。ロードは Restore がこの後で書き戻す

@@ -9,6 +9,9 @@ public sealed record PrefTournamentResult(
 {
     /// <summary>試合ごとの記録（球場割当つき）。recordMatches=false なら空（設計書13-stadiums §2-2）。</summary>
     public IReadOnlyList<TournamentMatchRecord> Matches { get; init; } = System.Array.Empty<TournamentMatchRecord>();
+
+    /// <summary>校ID→敗退が決まった試合の点差（最終ステージが knockout のときだけ。センバツ選考の入力・issue #1852）。</summary>
+    public IReadOnlyDictionary<int, int> LossMargins { get; init; } = new Dictionary<int, int>();
 }
 
 /// <summary>
@@ -81,6 +84,7 @@ public static class PrefTournamentEngine
             return new PrefTournamentResult(lastKnock.Champion, lastKnock.Placement)
             {
                 Matches = matches,
+                LossMargins = lastKnock.LossMargins,
             };
         }
         if (lastStandings is not null)

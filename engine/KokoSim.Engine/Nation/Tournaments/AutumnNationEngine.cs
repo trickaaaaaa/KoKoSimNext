@@ -16,8 +16,14 @@ namespace KokoSim.Engine.Nation.Tournaments;
 /// </summary>
 public sealed record AutumnPrefectureResult(
     int PrefectureId, string PrefectureName, string RegionRomaji,
-    IReadOnlyList<int> PlacementIds, int EntrantCount)
+    IReadOnlyList<int> PlacementIds, int EntrantCount,
+    IReadOnlyDictionary<int, int>? LossMarginsById = null)
 {
+    private static readonly IReadOnlyDictionary<int, int> NoMargins = new Dictionary<int, int>();
+
+    /// <summary>校ID→敗退が決まった試合の点差（センバツ選考の入力・issue #1852）。未集計なら空。</summary>
+    public IReadOnlyDictionary<int, int> LossMargins => LossMarginsById ?? NoMargins;
+
     /// <summary>代表校なし（1校未満）。</summary>
     public bool HasChampion => PlacementIds.Count > 0;
     public int ChampionId => PlacementIds.Count > 0 ? PlacementIds[0] : PrefectureResult.NoChampion;
@@ -90,6 +96,7 @@ public static class AutumnNationEngine
         var byId = field.ToDictionary(s => s.Id);
         var placement = KnockoutPlacement.FromMatches(matches, id => byId[id]);
         return new AutumnPrefectureResult(
-            pref.Id, pref.Name, regionRomaji, placement.Select(s => s.Id).ToList(), field.Count);
+            pref.Id, pref.Name, regionRomaji, placement.Select(s => s.Id).ToList(), field.Count,
+            KnockoutPlacement.LossMargins(matches));
     }
 }

@@ -14,8 +14,8 @@ public sealed record SenbatsuBerths
     {
         ["hokkaido"] = 1,
         ["tohoku"] = 3,
-        ["kanto"] = 5,
-        ["tokyo"] = 1,      // 関東・東京で計6を融通（現実の「関東・東京6」に対応）
+        ["kanto"] = 4,
+        ["tokyo"] = 1,      // 関東4＋東京1＋比較枠1＝計6（現実の「関東・東京6」に対応・issue #1852）
         ["hokushinetsu"] = 2,
         ["tokai"] = 3,
         ["kinki"] = 6,
@@ -24,28 +24,85 @@ public sealed record SenbatsuBerths
         ["kyushu"] = 5,
     };
 
+    /// <summary>関東と東京で取り合う比較枠（関東の次点＝5位と東京の次点＝準優勝を比べて決める・issue #1852）。
+    /// 「関東・東京で計6校、6校目は関東5位と東京準優勝を比べる」現実の選考に対応。</summary>
+    public int KantoTokyoShared { get; init; } = 1;
+
     public int GeneralFor(string region) => GeneralByRegion.TryGetValue(region, out var v) ? v : 0;
 }
 
 /// <summary>センバツ選考（設計書05 §4）。前年秋の地区大会順位＋神宮枠から機械的に選ぶ。</summary>
 public static class SenbatsuSelection
 {
+    public const string Kanto = "kanto";
+    public const string Tokyo = "tokyo";
+
     /// <summary>
-    /// 選考を実行。regionPlacements=地区大会の最終順位（上位ほど当確）。jinguChampionRegion=神宮優勝校の地区（+1枠）。
-    /// 各地区で「一般枠(＋神宮枠)」の上位校を選ぶ。同成績の比較は地区大会の勝ち上がり順（placementの並び）で解決済み。
+    /// 選考を実行。regionPlacements=地区大会の最終順位（上位ほど当確・同じ回の負けは <see cref="LoserOrdering"/> で並び済み）。
+    /// jinguChampionRegion=神宮優勝校の地区（+1枠）。各地区で「一般枠(＋神宮枠)」の上位校を選ぶ。
+    /// 関東・東京は固定枠のあとに比較枠（<see cref="SenbatsuBerths.KantoTokyoShared"/>）があり、関東の次点と東京の次点を
+    /// 「負けた試合の点差が小さい→強さ→ID」で比べて決める（<paramref name="lossMargins"/>＝校ID→負けた試合の点差。
+    /// 無い学校は比べる点差が無い扱いで、強さ→IDで決まる）。神宮枠が関東か東京に付くときは、比較で漏れた方を先に取る。
     /// </summary>
     public static IReadOnlyList<School> Select(
         IReadOnlyDictionary<string, IReadOnlyList<School>> regionPlacements,
         SenbatsuBerths berths,
-        string? jinguChampionRegion = null)
+        string? jinguChampionRegion = null,
+        IReadOnlyDictionary<int, int>? lossMargins = null)
     {
         var selected = new List<School>();
         foreach (var (region, placement) in regionPlacements.OrderBy(kv => kv.Key))
         {
             var count = berths.GeneralFor(region);
-            if (region == jinguChampionRegion) count += 1; // 神宮枠（§1.1）
+            // 関東・東京の神宮枠は共有プールの側で取る（比較で漏れた方を先に取るため）。
+            if (region == jinguChampionRegion && !IsKantoTokyo(region)) count += 1; // 神宮枠（§1.1）
             selected.AddRange(placement.Take(System.Math.Max(0, count)));
         }
+        selected.AddRange(SelectSharedKantoTokyo(regionPlacements, berths, jinguChampionRegion, lossMargins));
         return selected;
     }
+
+    private static bool IsKantoTokyo(string? region) => region is Kanto or Tokyo;
+
+    private static IEnumerable<School> SelectSharedKantoTokyo(
+        IReadOnlyDictionary<string, IReadOnlyList<School>> regionPlacements, SenbatsuBerths berths,
+        string? jinguChampionRegion, IReadOnlyDictionary<int, int>? lossMargins)
+    {
+        var slots = berths.KantoTokyoShared + (IsKantoTokyo(jinguChampionRegion) ? 1 : 0);
+        if (slots <= 0) yield break;
+
+        var kanto = new Queue<School>(
+            regionPlacements.TryGetValue(Kanto, out var k) ? k.Skip(berths.GeneralFor(Kanto)) : Enumerable.Empty<School>());
+        var tokyo = new Queue<School>(
+            regionPlacements.TryGetValue(Tokyo, out var t) ? t.Skip(berths.GeneralFor(Tokyo)) : Enumerable.Empty<School>());
+
+        // 先頭どうしを比べて上の方を取る。比較で漏れた方は、神宮枠の追加1校で先に取る。
+        School? leftover = null;
+        for (var i = 0; i < slots; i++)
+        {
+            if (leftover is not null) { yield return leftover; leftover = null; continue; }
+            if (kanto.Count == 0 && tokyo.Count == 0) yield break;
+            if (tokyo.Count == 0) { yield return kanto.Dequeue(); continue; }
+            if (kanto.Count == 0) { yield return tokyo.Dequeue(); continue; }
+
+            var kHead = kanto.Dequeue();
+            var tHead = tokyo.Dequeue();
+            var kantoWins = IsBetter(kHead, tHead, lossMargins);
+            leftover = kantoWins ? tHead : kHead;
+            yield return kantoWins ? kHead : tHead;
+        }
+    }
+
+    /// <summary>a が b より上か。負けた試合の点差が小さい→強さの高い→学校ID順。</summary>
+    internal static bool IsBetter(School a, School b, IReadOnlyDictionary<int, int>? lossMargins)
+    {
+        var ma = MarginOf(a, lossMargins);
+        var mb = MarginOf(b, lossMargins);
+        if (ma != mb) return ma < mb;
+        if (a.Strength != b.Strength) return a.Strength > b.Strength;
+        return a.Id < b.Id;
+    }
+
+    private static int MarginOf(School s, IReadOnlyDictionary<int, int>? lossMargins)
+        => lossMargins is not null && lossMargins.TryGetValue(s.Id, out var m) ? m : int.MaxValue;
 }

@@ -193,8 +193,8 @@ public sealed class TournamentFormatTests
         };
         var berths = new SenbatsuBerths();
         var withoutJingu = SenbatsuSelection.Select(placements, berths);
-        // 既定: kinki 6 + kanto 4 = 10。
-        Assert.Equal(berths.GeneralFor("kinki") + berths.GeneralFor("kanto"), withoutJingu.Count);
+        // 既定: kinki 6 + kanto 4 + 関東・東京の比較枠1（東京が無いので関東5位）= 11。
+        Assert.Equal(berths.GeneralFor("kinki") + berths.GeneralFor("kanto") + berths.KantoTokyoShared, withoutJingu.Count);
 
         var withJingu = SenbatsuSelection.Select(placements, berths, jinguChampionRegion: "kanto");
         Assert.Equal(withoutJingu.Count + 1, withJingu.Count); // 神宮枠 +1
