@@ -5776,8 +5776,9 @@ namespace KokoSim.Unity.Match
         private static VisualElement HudName(string name) =>
             MakeLabel((name ?? "").Replace('　', ' '), "mhud-nm", "f-display");
 
-        /// <summary>背番号。チップにせず素の白文字で名前の直前に置く（打者・投手で共通）。</summary>
-        private static VisualElement HudNumber(string digits) => MakeLabel(digits, "mhud-no", "f-num");
+        /// <summary>背番号。他の画面と同じ四角囲い（<c>.num-badge</c>）で名前の直前に置く（打者・投手で共通）。</summary>
+        private static VisualElement HudNumber(string digits) =>
+            MakeLabel(digits, "num-badge", "num-badge--sm", "mhud-no", "f-num");
 
         /// <summary>
         /// 球数「6球」。数字と和文単位で Label を分ける（設計書16 §2 の作法・設計書22 以降は必須でなく既存の分割を残している）。見出しは持たない。

@@ -1315,12 +1315,17 @@
     margin-left: var(--sp-1);
     margin-right: var(--sp-1);
 }
-/* 背番号＝チップにせず素の白文字（名前より1段階小さい）。打者・投手で同じ見た目。 */
-.mhud-no {
-    font-size: var(--hud-fs-num);
-    height: var(--hud-h-num);
-    -unity-text-align: middle-center;
+/* 背番号＝他の画面と同じ四角囲い（.num-badge .num-badge--sm）。暗い帯の上なので面は透明・枠と字は白系にする。
+   高さはチップと揃え、2桁でも切れないよう幅は中身なり（min-width は1桁の正方形）。打者・投手で同じ見た目。 */
+.mhud-no.num-badge {
+    width: auto;
+    min-width: var(--hud-h-cp);
+    height: var(--hud-h-cp);
+    padding-left: 3px;
+    padding-right: 3px;
+    background-color: transparent;
     color: #FFFFFF;
+    border-color: rgba(255, 255, 255, 0.75);
     flex-shrink: 0;
     margin-left: var(--sp-1);
 }
@@ -1379,17 +1384,20 @@
 .mhud-cp {
     flex-direction: row;
     align-items: center;
+    justify-content: center;
     flex-shrink: 0;
-    padding-left: 6px;
-    padding-right: 6px;
-    padding-top: 2px;
-    padding-bottom: 2px;
+    height: var(--hud-h-cp);
+    padding-left: var(--hud-pad-cp);
+    padding-right: var(--hud-pad-cp);
+    padding-top: 0;
+    padding-bottom: 0;
     margin-right: var(--sp-1);
 }
-.mhud-cp__t { font-size: var(--hud-fs-chip); height: var(--hud-h-chip); -unity-text-align: middle-center; }
+/* チップの外寸は高さ --hud-h-cp（24px）で固定。中の文字は外寸を変えずに、行箱を殺した高さ＝外寸いっぱいまで上げる。 */
+.mhud-cp__t { font-size: var(--hud-fs-cp); height: var(--hud-h-cp); -unity-text-align: middle-center; }
 /* 数字に添える和文単位（「番」「年」「番手」）。Label を分ける（Oswald 時代の名残）
    ＝.nu-unit と同じ作法（設計書16 §2 書体3役ルール）。 */
-.mhud-cp__u { font-size: var(--hud-fs-lab); height: var(--hud-h-lab); margin-left: 2px; }
+.mhud-cp__u { font-size: var(--hud-fs-cp-u); height: var(--hud-h-cp); -unity-text-align: middle-center; margin-left: 1px; }
 .mhud-cp--key { background-color: #FFFFFF; }                       /* 打順・登板順 */
 .mhud-cp--key .mhud-cp__t, .mhud-cp--key .mhud-cp__u { color: var(--ink); }
 /* 守備位置。以前は校色を地にしていたが、明るい校色だと白字が読めなかったので全校共通の芝の緑に統一
