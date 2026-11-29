@@ -332,11 +332,12 @@ namespace KokoSim.Unity.Home
         /// 隠す＝案B「トップバー残し」。新チーム発足・開幕バナーが出る週は<b>呼ばない</b>ので、
         /// イベントはキューに残り、次にホームへ来たとき（<c>OnEnable</c>）に出る。
         /// </summary>
-        private void TryShowEvent()
+        private bool TryShowEvent()
         {
-            if (_novel == null || !KokoSim.Unity.Shell.EventService.HasPending) return;
-            if (!_novel.OpenNext()) return;
+            if (_novel == null || !KokoSim.Unity.Shell.EventService.HasPending) return false;
+            if (!_novel.OpenNext()) return false;
             SetBodyVisible(false);
+            return true;
         }
 
         /// <summary>ノベルを閉じた（全イベント消化）＝本文域を戻して最新化する。</summary>
@@ -349,6 +350,8 @@ namespace KokoSim.Unity.Home
                 KokoSim.Unity.Shell.ScreenRouter.Instance?.ShowDeferred("LineupSetting");
             // 夏の引退の会話を読み終えたら主将指名へ続ける（issue #954: 引退の会話 → 主将指名 → 背番号決定）。
             else if (KokoSim.Unity.Shell.NewTeamService.Pending) ShowNewTeam();
+            // 優勝して次の大会へ連鎖した試合: 試合後の会話を読み終えてから開幕バナーを出す（issue #1845）。
+            else if (ResultFollowUp.AfterNovelClosed(_state.BannerPending)) ShowBanner();
             // 試合の日の説明（issue #1496）を読み終えたら、試合の開始確認へ続ける。
             else if (_state.InTournament && _state.ReachedMatchDay) ShowDialog();
             else if (KokoSim.Unity.Shell.UniformNumberService.Pending) GoToUniformNumbers();
@@ -734,8 +737,8 @@ namespace KokoSim.Unity.Home
             _state.ConsumeBanner();
             Render();   // 積んだ開幕の通知（と自校の印・#1476）を出す。呼び出し元は演出の前に描き終えている
             // 初めての公式戦の開幕: 大会の流れの説明（issue #1496）。開幕の演出が消えてから出す。
-            var tutorial = KokoSim.Unity.Shell.TutorialService.Raise(KokoSim.Engine.Career.TutorialScene.FirstTournament);
-            if (_banner == null) { if (tutorial) TryShowEvent(); return; }
+            KokoSim.Unity.Shell.TutorialService.Raise(KokoSim.Engine.Career.TutorialScene.FirstTournament);
+            if (_banner == null) { TryShowEvent(); return; }
             SetText("tm-banner-top", _state.BannerTop);
             SetText("tm-banner-name", _state.BannerName);
 
@@ -749,7 +752,7 @@ namespace KokoSim.Unity.Home
                     .OnCompleted(() =>
                     {
                         _banner.style.display = DisplayStyle.None;
-                        if (tutorial) TryShowEvent();
+                        TryShowEvent();   // 積まれた会話が取り残されないよう、チュートリアルでなくても開く（issue #1845）
                     });
             }).ExecuteLater(1900);
         }
@@ -821,12 +824,19 @@ namespace KokoSim.Unity.Home
             KokoSim.Unity.Shell.BackgroundGameOp.Run(() => _state.DismissResult(), () =>
             {
                 Render();
-                if (KokoSim.Unity.Shell.NewTeamService.Pending) ContinueNewTeamFlow();
-                // 後始末の中で積まれたもの（地区予選リーグ通過のイベント・連鎖した大会の開幕）もここで出す。
+                // 後始末の中で積まれたもの（試合後の会話・地区予選リーグ通過のイベント・連鎖した大会の開幕）もここで出す。
                 // 出さないと、イベントはタブを移って戻るまで出ずセーブもできず、開幕バナーは最初のタブ
-                // クリックでホームへ弾き戻されてから出ていた（週送りの分岐と同じ順に揃える）。
-                else if (_state.BannerPending) ShowBanner();
-                else TryShowEvent();
+                // クリックでホームへ弾き戻されてから出ていた。順は 新チーム発足 → 会話 → 開幕バナー
+                // （優勝して次の大会へ連鎖しても会話を先に出す。会話を閉じると OnNovelClosed がバナーへ続ける・issue #1845）。
+                switch (ResultFollowUp.Decide(KokoSim.Unity.Shell.NewTeamService.Pending,
+                            KokoSim.Unity.Shell.EventService.HasPending, _state.BannerPending))
+                {
+                    case ResultFollowUpStep.NewTeamFlow: ContinueNewTeamFlow(); break;
+                    case ResultFollowUpStep.Event:
+                        if (!TryShowEvent() && _state.BannerPending) ShowBanner();
+                        break;
+                    case ResultFollowUpStep.Banner: ShowBanner(); break;
+                }
             }, "集計中", "他地区の結果を待っています");
         }
 
