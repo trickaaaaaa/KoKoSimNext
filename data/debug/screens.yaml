@@ -2688,3 +2688,27 @@ screens:
       - show: SaveSlots
       - wait: 8
       - shot: 04-save
+
+  - id: font-survey-1843
+    name: "どの書体が何pxで使われているかの数え上げ（issue #1843・コンソールに [FontSurvey] を出す）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - call: FontCompareVariant.Survey()
+      - show: MemberSetting
+      - wait: 8
+      - call: FontCompareVariant.Survey()
+      - show: PlayerList
+      - wait: 8
+      - call: FontCompareVariant.Survey()
+      - show: SaveSlots
+      - wait: 8
+      - call: FontCompareVariant.Survey()
+      - show: TrainingPlan
+      - wait: 8
+      - call: FontCompareVariant.Survey()
+      - show: ManagementScreen
+      - wait: 8
+      - call: FontCompareVariant.Survey()

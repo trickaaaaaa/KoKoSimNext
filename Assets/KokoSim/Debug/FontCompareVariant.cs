@@ -58,6 +58,28 @@ namespace KokoSim.Unity.Debugging
             Debug.Log("[FontCompareVariant] " + variant + ": 明朝の要素 " + Touched.Count + " 個を差し替え");
         }
 
+        public static void Survey()
+        {
+            var router = ScreenRouter.Instance;
+            var screen = router == null ? null : router.CurrentScreen;
+            VisualElement root = null;
+            foreach (var d in Resources.FindObjectsOfTypeAll<UIDocument>())
+                if (d.gameObject.scene.IsValid() && d.gameObject.name == screen && d.gameObject.activeInHierarchy) root = d.rootVisualElement;
+            if (root == null) return;
+            var hist = new SortedDictionary<string, int>();
+            root.Query<TextElement>().ForEach(t =>
+            {
+                if (string.IsNullOrEmpty(t.text) || t.resolvedStyle.display == DisplayStyle.None) return;
+                var def = t.resolvedStyle.unityFontDefinition;
+                var name = def.fontAsset != null ? def.fontAsset.name : "?";
+                var key = name + " " + Mathf.Round(t.resolvedStyle.fontSize) + "px";
+                hist[key] = hist.TryGetValue(key, out var c) ? c + 1 : 1;
+            });
+            var sb = new StringBuilder("[FontSurvey] " + screen + ": ");
+            foreach (var kv in hist) sb.Append(kv.Key).Append('=').Append(kv.Value).Append(", ");
+            Debug.Log(sb.ToString());
+        }
+
         public static void Reset()
         {
             foreach (var (el, prev) in Touched) if (el != null) el.style.unityFontDefinition = prev;
