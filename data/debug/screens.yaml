@@ -2502,3 +2502,189 @@ screens:
       - wait: 10
       - shot: 04-calm
       - call: MatchPreviewState.ClearForcedWindForCapture()
+
+  # ── 文字の荒れの切り分け（issue #1843）。同じ画面を倍率だけ変えて撮る（game_scale＝参照 1600×900 のまま）。
+  # 倍率 = 幅/1600。1920 だけ、明朝の焼き方の候補（FontCompareVariant）を並べて撮る ──
+
+  - id: font-crisp-1843-1280
+    name: "文字の荒れの切り分け：倍率 0.800（1280×720）のホーム・メンバー・選手一覧・セーブ（issue #1843）"
+    size: {w: 1280, h: 720}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-home
+      - show: MemberSetting
+      - wait: 8
+      - shot: 02-member
+      - show: PlayerList
+      - wait: 8
+      - shot: 03-players
+      - show: SaveSlots
+      - wait: 8
+      - shot: 04-save
+
+  - id: font-crisp-1843-1600
+    name: "文字の荒れの切り分け：倍率 1.000（1600×900）のホーム・メンバー・選手一覧・セーブ（issue #1843）"
+    size: {w: 1600, h: 900}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-home
+      - show: MemberSetting
+      - wait: 8
+      - shot: 02-member
+      - show: PlayerList
+      - wait: 8
+      - shot: 03-players
+      - show: SaveSlots
+      - wait: 8
+      - shot: 04-save
+
+  - id: font-crisp-1843-1674
+    name: "文字の荒れの切り分け：倍率 1.046（1674×942）のホーム・メンバー・選手一覧・セーブ（issue #1843）"
+    size: {w: 1674, h: 942}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-home
+      - show: MemberSetting
+      - wait: 8
+      - shot: 02-member
+      - show: PlayerList
+      - wait: 8
+      - shot: 03-players
+      - show: SaveSlots
+      - wait: 8
+      - shot: 04-save
+
+  - id: font-crisp-1843-1920
+    name: "文字の荒れの切り分け：倍率 1.200（1920×1080）のホーム・メンバー・選手一覧・セーブ（issue #1843）"
+    size: {w: 1920, h: 1080}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-home
+      - show: MemberSetting
+      - wait: 8
+      - shot: 02-member
+      - show: PlayerList
+      - wait: 8
+      - shot: 03-players
+      - show: SaveSlots
+      - wait: 8
+      - shot: 04-save
+      - show: HomeDashboard
+      - wait: 8
+      - call: FontCompareVariant.Apply("mincho90")
+      - wait: 6
+      - shot: v-mincho90-01-home
+      - show: MemberSetting
+      - wait: 8
+      - call: FontCompareVariant.Apply("mincho90")
+      - wait: 6
+      - shot: v-mincho90-02-member
+      - show: PlayerList
+      - wait: 8
+      - call: FontCompareVariant.Apply("mincho90")
+      - wait: 6
+      - shot: v-mincho90-03-players
+      - show: SaveSlots
+      - wait: 8
+      - call: FontCompareVariant.Apply("mincho90")
+      - wait: 6
+      - shot: v-mincho90-04-save
+      - call: FontCompareVariant.Reset()
+      - show: HomeDashboard
+      - wait: 8
+      - call: FontCompareVariant.Apply("mincho128")
+      - wait: 6
+      - shot: v-mincho128-01-home
+      - show: MemberSetting
+      - wait: 8
+      - call: FontCompareVariant.Apply("mincho128")
+      - wait: 6
+      - shot: v-mincho128-02-member
+      - show: PlayerList
+      - wait: 8
+      - call: FontCompareVariant.Apply("mincho128")
+      - wait: 6
+      - shot: v-mincho128-03-players
+      - show: SaveSlots
+      - wait: 8
+      - call: FontCompareVariant.Apply("mincho128")
+      - wait: 6
+      - shot: v-mincho128-04-save
+      - call: FontCompareVariant.Reset()
+      - show: HomeDashboard
+      - wait: 8
+      - call: FontCompareVariant.Apply("gothicSmall")
+      - wait: 6
+      - shot: v-gothicSmall-01-home
+      - show: MemberSetting
+      - wait: 8
+      - call: FontCompareVariant.Apply("gothicSmall")
+      - wait: 6
+      - shot: v-gothicSmall-02-member
+      - show: PlayerList
+      - wait: 8
+      - call: FontCompareVariant.Apply("gothicSmall")
+      - wait: 6
+      - shot: v-gothicSmall-03-players
+      - show: SaveSlots
+      - wait: 8
+      - call: FontCompareVariant.Apply("gothicSmall")
+      - wait: 6
+      - shot: v-gothicSmall-04-save
+      - call: FontCompareVariant.Reset()
+
+  - id: font-crisp-1843-2560
+    name: "文字の荒れの切り分け：倍率 1.600（2560×1440）のホーム・メンバー・選手一覧・セーブ（issue #1843）"
+    size: {w: 2560, h: 1440}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-home
+      - show: MemberSetting
+      - wait: 8
+      - shot: 02-member
+      - show: PlayerList
+      - wait: 8
+      - shot: 03-players
+      - show: SaveSlots
+      - wait: 8
+      - shot: 04-save
+
+  - id: font-crisp-1843-3200
+    name: "文字の荒れの切り分け：倍率 2.000（3200×1800）のホーム・メンバー・選手一覧・セーブ（issue #1843）"
+    size: {w: 3200, h: 1800}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-home
+      - show: MemberSetting
+      - wait: 8
+      - shot: 02-member
+      - show: PlayerList
+      - wait: 8
+      - shot: 03-players
+      - show: SaveSlots
+      - wait: 8
+      - shot: 04-save
