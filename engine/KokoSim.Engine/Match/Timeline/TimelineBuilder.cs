@@ -2150,12 +2150,13 @@ public static partial class TimelineBuilder
 
     /// <summary>
     /// 送球連鎖のボール区間を組む（直接返球1本 or 中継2本）。各レッグは実距離÷実速度なので画面上の
-    /// 速度は常に肩どおり。ガードで到達が後ろへずれた分の「間」は、中継なら**カットマンがボールを持つ
-    /// 時間**、直接返球なら**処理野手が持つ時間**として吸収する（保持中は BallAt が位置を保つ）。
+    /// 速度は常に肩どおり。ガードで到達が後ろへずれた分の「間」は <see cref="PlanThrowChain"/> が
+    /// 外野手の握り替え・送球の球速・中継の握り替えへ散らして決めた時刻（<paramref name="plan"/>）で描く
+    /// （保持中は BallAt が位置を保つ）。
     /// </summary>
     private static void AddThrowChain(
         List<BallSegment> ball, TimelinePoint from, TimelinePoint target, TimelinePoint? cutoff,
-        double releaseAt, double arriveAt, double leg1Seconds, double leg2Seconds,
+        ThrowChainPlan plan,
         FieldPosition? fromRole = null, FieldPosition? cutoffRole = null,
         FieldPosition? toRole = null, string? toBase = null)
     {
@@ -2163,13 +2164,13 @@ public static partial class TimelineBuilder
         {
             ball.Add(new BallSegment
             {
-                Kind = BallSegmentKind.Throw, T0 = releaseAt, T1 = releaseAt + leg1Seconds,
+                Kind = BallSegmentKind.Throw, T0 = plan.Leg1T0, T1 = plan.Leg1T1,
                 From = from, To = cut,
                 FromRole = fromRole, ToRole = cutoffRole,   // 中継地点は塁ではないので ToBase は付けない
             });
             ball.Add(new BallSegment
             {
-                Kind = BallSegmentKind.Throw, T0 = arriveAt - leg2Seconds, T1 = arriveAt,
+                Kind = BallSegmentKind.Throw, T0 = plan.Leg2T0, T1 = plan.Leg2T1,
                 From = cut, To = target,
                 FromRole = cutoffRole, ToRole = toRole, ToBase = toBase,
             });
@@ -2177,7 +2178,7 @@ public static partial class TimelineBuilder
         }
         ball.Add(new BallSegment
         {
-            Kind = BallSegmentKind.Throw, T0 = arriveAt - leg1Seconds, T1 = arriveAt,
+            Kind = BallSegmentKind.Throw, T0 = plan.Leg1T0, T1 = plan.Leg1T1,
             From = from, To = target,
             FromRole = fromRole, ToRole = toRole, ToBase = toBase,
         });
@@ -2860,9 +2861,15 @@ public static partial class TimelineBuilder
         var physicalArrive = releaseAt + leg1 + relayHold + leg2;
         var homeArrive = GuardAgainstVerdict(
             physicalArrive, releaseAt + leg1 + leg2, homeArriveAnchor, runnerOut);
+        // 判定に合わせて遅れる分は、中継の内野手に全部持たせず外野手の握り替え・送球の球速・中継の握り替えへ散らす（issue #1854）
+        var caps = VerdictLagCapsFor(
+            play.FielderFielding, Distance(fieldPoint, cutoff ?? Home), leg1,
+            cutoff is { } cut2 ? Distance(cut2, Home) : 0.0, leg2,
+            c.OutfieldTransferSeconds, c.RelayTransferSeconds, c);
+        var plan = PlanThrowChain(releaseAt, homeArrive, leg1, leg2, relayHold, cutoff is not null, caps);
 
         var ball = new List<BallSegment>(timeline.Ball);
-        AddThrowChain(ball, fieldPoint, Home, cutoff, releaseAt, homeArrive, leg1, leg2,
+        AddThrowChain(ball, fieldPoint, Home, cutoff, plan,
             play.FielderRole, FindCutoffFielderRole(timeline),
             CoverRoleAt(timeline, Home, FieldPosition.Catcher), "home");
 
@@ -3219,6 +3226,15 @@ public static partial class TimelineBuilder
         var leg2 = cutoff is { } cut ? LegSeconds(Distance(cut, target), arm) : 0.0;
         var arrive = GuardAgainstVerdict(
             physicalArrive, readyAt + leg1 + leg2, runnerArriveAnchor, runnerOut);
+        // 判定に合わせて遅れる分は、中継の内野手に全部持たせず散らす（issue #1854）。
+        // 中継の握り替えは物理の到達（失速込み）が脚の合計を超える分
+        var br = baserunning ?? new Game.BaserunningCoefficients();
+        var arrivePlan = PlanThrowChain(
+            readyAt, arrive, leg1, leg2, Math.Max(0.0, physicalArrive - readyAt - leg1 - leg2), cutoff is not null,
+            VerdictLagCapsFor(
+                play.FielderFielding, Distance(fieldPoint, cutoff ?? target), leg1,
+                cutoff is { } cut3 ? Distance(cut3, target) : 0.0, leg2,
+                br.OutfieldTransferSeconds, br.RelayTransferSeconds, br));
 
         // 走りながら掬う（issue #1079）: 送球の起点だけが「運んで止まった点」へ移る。時刻（readyAt・arrive）は不変
         var throwFrom = fieldPoint;
@@ -3230,7 +3246,7 @@ public static partial class TimelineBuilder
         }
 
         var ball = new List<BallSegment>(timeline.Ball);
-        AddThrowChain(ball, throwFrom, target, cutoff, readyAt, arrive, leg1, leg2,
+        AddThrowChain(ball, throwFrom, target, cutoff, arrivePlan,
             play.FielderRole, FindCutoffFielderRole(timeline),
             CoverRoleAt(timeline, target, DefaultBaseGuard(leadBaseName)), leadBaseName);
 
