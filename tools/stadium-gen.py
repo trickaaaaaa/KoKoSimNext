@@ -52,6 +52,9 @@ PARAMS = dict(
     BOX_W=1.2,
     BOX_L=1.8,
     BOX_OFF=0.9,
+    COACH_OFF=4.572,      # コーチスボックス: ファウルラインから近い辺まで15ft（公認野球規則）
+    COACH_W=3.048,        # ラインに直角の幅 10ft
+    COACH_L=6.096,        # ラインに平行な長さ 20ft。遠い端は本塁から90ft＝塁と同じ距離
     POLE_H=12.0,
 
     # ---- stands (one continuous bowl) ----
@@ -391,6 +394,19 @@ def build_infield(M):
         pt = lambda r, o: (u[0] * r + n[0] * o, y, u[2] * r + n[2] * o)
         M.quad(pt(P.LINE_R0, -hw), pt(P.LINE_R1, -hw),
                pt(P.LINE_R1, hw), pt(P.LINE_R0, hw), (0, 1, 0))
+
+    # コーチスボックス（白線の枠）。ラインに沿う距離 a と、ファウル側への距離 o で置く
+    # （一塁側 sx=+1・三塁側 sx=-1。ファウル側の法線は (sx,-1)/√2）。線の外側の辺が寸法に乗る
+    M.grp("coach_boxes", "white")
+    far = P.BASE_XY * math.sqrt(2.0)
+    q = math.sqrt(2.0) / 2.0
+    for sx in (1.0, -1.0):
+        at = lambda a, o: (sx * q * (a + o), y, q * (a - o))
+        a0, a1 = far - P.COACH_L, far
+        o0, o1 = P.COACH_OFF, P.COACH_OFF + P.COACH_W
+        for (aa, ob), (ac, od) in (((a0, o0), (a1, o0 + w)), ((a0, o1 - w), (a1, o1)),
+                                   ((a0, o0 + w), (a0 + w, o1 - w)), ((a1 - w, o0 + w), (a1, o1 - w))):
+            M.quad(at(aa, ob), at(ac, ob), at(ac, od), at(aa, od), (0, 1, 0))
 
 
 # --------------------------------------------------------------------------
@@ -793,7 +809,7 @@ def write_mtl(base):
 
 
 GROUND_GROUPS = {"turf_fair", "turf_stripes", "turf_foul", "infield_dirt", "warning_track",
-                 "home_circle", "ground_outer", "foul_lines", "home_plate", "batter_boxes",
+                 "home_circle", "ground_outer", "foul_lines", "coach_boxes", "home_plate", "batter_boxes",
                  "mound", "pitcher_rubber", "base_first", "base_second", "base_third"}
 
 
