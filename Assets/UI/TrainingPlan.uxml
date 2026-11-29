@@ -2,7 +2,7 @@
 <!-- 練習 画面（一覧と練習メニューの配分）。静的な骨組みだけを置き、個別指導の枠・部員の行・配分の行・
      伸びる能力は TrainingPlanController が組み立てる。スタイルは tokens（値）→ KokoSimTheme →
      components（部品辞書）→ scorebook（スコアブックの読み替え）→ TrainingPlan（画面配置）の順。
-     配分の編集はポップアップ（tp-modal）1枚で行う。配分と能力のタブは置かない（守備適性は守備位置の行、
+     配分の編集はポップアップ（tp-modal）1枚で行う。配分と能力のタブは置かない（守備練習は守備の列、
      今の能力値は伸びる能力の列に出す）。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
@@ -107,7 +107,7 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
 
-                <!-- 本体：野手練習｜投手練習＋守備位置｜この配分で伸びる能力 -->
+                <!-- 本体：野手練習｜投手練習＋守備練習｜この配分で伸びる能力 -->
                 <ui:VisualElement class="tpm-body">
                     <ui:VisualElement class="tpm-col">
                         <ui:VisualElement class="tpm-group">
@@ -127,8 +127,7 @@
                         </ui:VisualElement>
                         <ui:VisualElement name="tpm-pitcher" class="tpm-list" />
                         <ui:VisualElement class="tpm-group tpm-group--gap">
-                            <ui:Label text="守備位置" class="tpm-group__name f-display" />
-                            <ui:Label text="守備適性つき" class="tpm-group__note" />
+                            <ui:Label text="守備練習" class="tpm-group__name f-display" />
                             <ui:VisualElement class="tpm-spacer" />
                             <ui:Label name="sum-defense" text="0" class="tpm-group__sum f-num-bd" />
                             <ui:Label text="分" class="tpm-group__unit" />

@@ -190,7 +190,7 @@ public static class SeasonEngine
                     if (p.IsRetired || !ctx.Calendar.CanTrain(p.Grade, week)) continue;
                     // 選手ごとの練習計画（未設定はお任せ）を実効配分へ解決して1週ぶん適用（設計書03 §3.1）。
                     var plan = p.Plan ?? TrainingPlan.Default;
-                    var alloc = TrainingPresets.Resolve(plan, budget);
+                    var alloc = TrainingPresets.Resolve(plan, budget, p, null); // 位置は控え扱い（スタメンを持たない）
                     var stage = ctx.Calendar.StageIndex(p.Grade, week);
                     DevelopmentModel.TrainWeekPlan(
                         p, alloc, training.ReferenceWeekMinutes,

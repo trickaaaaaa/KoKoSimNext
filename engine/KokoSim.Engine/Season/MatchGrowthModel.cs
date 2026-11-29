@@ -47,6 +47,30 @@ public static class MatchGrowthModel
         }
     }
 
+    /// <summary>
+    /// 試合で守った位置の適性が少し育つ（issue #1636 案A・2026-11-28 オーナー決定）。自校の選手ごとに、就いていた位置で
+    /// 取ったアウト数（<see cref="GameResult.HomeFieldingOuts"/>）÷27 × <see cref="TrainingCoefficients.MatchAptitudeExpPerGame"/>
+    /// （練習試合は × <see cref="TrainingCoefficients.MatchAptitudePracticeWeight"/>）を、守備の成長段階係数を掛けて
+    /// 練習の適性と同じ式（<see cref="DevelopmentModel.ApplyAptitudeExp"/>）で入れる。乱数なし。
+    /// </summary>
+    public static void ApplyFieldingAptitude(
+        GameResult detail, bool managerIsAway, bool isOfficial, IReadOnlyList<DevelopingPlayer> roster,
+        int week, SeasonCalendar calendar, GrowthStageTable stages, TrainingCoefficients c)
+    {
+        if (c.MatchAptitudeExpPerGame <= 0.0) return;
+        var weight = isOfficial ? 1.0 : c.MatchAptitudePracticeWeight;
+        if (weight <= 0.0) return;
+        var byId = new Dictionary<int, DevelopingPlayer>(roster.Count);
+        foreach (var dp in roster) byId[dp.Id] = dp;
+        foreach (var line in managerIsAway ? detail.AwayFieldingOuts : detail.HomeFieldingOuts)
+        {
+            if (line.Outs <= 0 || !byId.TryGetValue(line.PlayerId, out var dp)) continue;
+            var stage = stages.Coefficient(dp.DefenseGrowthType ?? dp.GrowthType, calendar.StageIndex(dp.Grade, week));
+            DevelopmentModel.ApplyAptitudeExp(dp, line.Position,
+                c.MatchAptitudeExpPerGame * weight * line.Outs / 27.0 * stage, c);
+        }
+    }
+
     /// <summary>成長段階係数。主将に選ばれた本人だけ <see cref="TrainingCoefficients.CaptainMatchGrowthFactor"/> を掛ける（設計書09 §8.1）。</summary>
     private static double StageWithCaptain(DevelopingPlayer dp, GrowthStageTable stages, SeasonCalendar calendar,
         int week, TrainingCoefficients c)

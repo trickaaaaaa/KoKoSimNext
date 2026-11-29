@@ -5,7 +5,7 @@
 // 効果プレビューは実選手のクローン（DevelopingPlayer.Clone, Issue #223）で1週ドライラン（非破壊・決定論）。
 //
 // 【エンジン実データ駆動】背番号ランク・総合力グレード(Tiers.FromStrength)・使用率・伸び見込み・
-//   守備適性(Aptitude/DefenseXメニュー)・合宿倍率＆週送り(SeasonCalendar)・
+//   守備適性(Aptitude/守備練習メニュー)・合宿倍率＆週送り(SeasonCalendar)・
 //   個別指導3枠（DevelopingPlayer.IndividualCoaching, Issue #126）: 指名は共有ロスター本体へ書き込み、
 //   分野別指導力（監督メタ, #115）由来の追加倍率が主効果expへ実際に乗る（DevelopmentModel）。
 // 【UIセッション状態（エンジン未実装機能の視覚シェル）】委任トグル・週テンプレ保存/呼出・
@@ -29,7 +29,7 @@ namespace KokoSim.Unity.Training
         public string MainEffectJp = "";
         public int Minutes;
         public bool Pitcher;             // 投手練習のまとまり（false＝野手練習）
-        public bool AltShade;            // 守備位置の区切りを1つおきに暗くする（隣り合う区切りの区別）
+        public bool AltShade;            // 守備練習の区切りを1つおきに暗くする（隣り合う区切りの区別）
     }
 
     /// <summary>
@@ -59,15 +59,12 @@ namespace KokoSim.Unity.Training
         public bool Selected;
     }
 
-    /// <summary>守備ポジション別の適性と割当（守備位置の練習の行）。</summary>
+    /// <summary>守備練習（内野/外野/捕手）の行の割当（issue #1636）。</summary>
     public sealed class DefenseSlot
     {
-        public FieldPosition Pos;
-        public TrainingMenu Menu;
-        public string Label = "";      // 投/捕/一…（記号）
-        public string FullJp = "";     // 投手/捕手/一塁…（項目名）
-        public int Aptitude;           // 現在の適性値
-        public string Grade = "";      // 適性のランク
+        public TrainingMenu Menu;      // 内野/外野/捕手の守備練習（issue #1636）
+        public string Label = "";      // 内/外/捕（記号）
+        public string FullJp = "";     // 内野守備/外野守備/捕手守備（項目名）
         public int Minutes;            // 割当分
     }
 
@@ -120,7 +117,7 @@ namespace KokoSim.Unity.Training
         public int SelectedRemaining;
         public int SelFielderMinutes;   // 野手練習の合計
         public int SelPitcherMinutes;   // 投手練習の合計
-        public int SelDefenseMinutes;   // 守備位置の合計
+        public int SelDefenseMinutes;   // 守備練習の合計
         public bool DelegateOn;
         public string DelegateStateLabel = "手動";
         public bool SelHasPrev;
@@ -129,7 +126,7 @@ namespace KokoSim.Unity.Training
 
         public List<PlayerTrainRow> Rows = new List<PlayerTrainRow>();
         public List<MenuSlot> SelectedSlots = new List<MenuSlot>();   // 選択選手のメニュー別 分（野手→投手の順）
-        public List<DefenseSlot> DefenseSlots = new List<DefenseSlot>(); // 守備位置の練習（9ポジション）
+        public List<DefenseSlot> DefenseSlots = new List<DefenseSlot>(); // 守備練習（内野/外野/捕手・issue #1636）
         public List<PresetOption> PresetOptions = new List<PresetOption>(); // メニューの型
         public List<MenuSlot> SelectedChips = new List<MenuSlot>();   // 1日の配分の横棒（一覧と同じ順）
         public List<GainBar> SelectedGrowth = new List<GainBar>();    // この配分で伸びる能力（野手11→投手5）
@@ -153,41 +150,31 @@ namespace KokoSim.Unity.Training
         // カテゴリ別ランクの重み（単一静的ソースを参照, Issue #30/#140/#133。PlayerListState と同型）。
         private static readonly TeamStrengthCoefficients Coeff = TeamStrengthCoeff.Default;
 
-        // Custom編集で提示する能力系メニュー（守備適性は別枠 DefenseSlots）。休養は列挙しない
+        // Custom編集で提示する能力系メニュー（守備練習は別枠 DefenseSlots）。休養は列挙しない
         // （配分しなかった分＝残りが自動的に休養に相当する）。
         private static readonly TrainingMenu[] EditableMenus =
         {
             TrainingMenu.Batting, TrainingMenu.PowerHitting, TrainingMenu.FlyBallHitting, TrainingMenu.GroundBallHitting,
             TrainingMenu.PlateDiscipline, TrainingMenu.Strength,
-            TrainingMenu.Defense, TrainingMenu.Throwing, TrainingMenu.BaseRunning, TrainingMenu.Bunt,
+            TrainingMenu.Throwing, TrainingMenu.BaseRunning, TrainingMenu.Bunt,
             TrainingMenu.Pitching, TrainingMenu.BreakingBall, TrainingMenu.VelocityTraining, TrainingMenu.Running,
         };
 
-        // 積み上げ配分バーの表示順（Issue #133-③）: 野手系→投手系（EditableMenus と同順）→ポジション別守備。
+        // 積み上げ配分バーの表示順（Issue #133-③）: 野手系→投手系（EditableMenus と同順）→守備練習。
         // 行ごとに同じ順で並べることで、縦スキャンで選手間の配分差を比較できる（UI原則①⑥）。休養は除外＝余白。
         private static readonly TrainingMenu[] BarMenuOrder =
         {
             TrainingMenu.Batting, TrainingMenu.PowerHitting, TrainingMenu.FlyBallHitting, TrainingMenu.GroundBallHitting,
             TrainingMenu.PlateDiscipline, TrainingMenu.Strength,
-            TrainingMenu.Defense, TrainingMenu.Throwing, TrainingMenu.BaseRunning, TrainingMenu.Bunt,
+            TrainingMenu.Throwing, TrainingMenu.BaseRunning, TrainingMenu.Bunt,
             TrainingMenu.Pitching, TrainingMenu.BreakingBall, TrainingMenu.VelocityTraining, TrainingMenu.Running,
-            TrainingMenu.DefenseP, TrainingMenu.DefenseC, TrainingMenu.Defense1B, TrainingMenu.Defense2B,
-            TrainingMenu.Defense3B, TrainingMenu.DefenseSS, TrainingMenu.DefenseLF, TrainingMenu.DefenseCF,
-            TrainingMenu.DefenseRF, TrainingMenu.DefenseInfield, TrainingMenu.DefenseOutfield,
+            TrainingMenu.InfieldDefense, TrainingMenu.OutfieldDefense, TrainingMenu.CatcherDefense,
         };
 
-        // 守備適性割当口（9ポジション）: ポジション → 専用メニュー。
-        private static readonly (FieldPosition Pos, TrainingMenu Menu)[] DefenseMenus =
+        // 守備練習（issue #1636）: 守備列に並べる3行。伸びる適性はグループの位置（就いている位置がいちばん伸びる）。
+        private static readonly TrainingMenu[] DefenseMenus =
         {
-            (FieldPosition.Pitcher, TrainingMenu.DefenseP),
-            (FieldPosition.Catcher, TrainingMenu.DefenseC),
-            (FieldPosition.FirstBase, TrainingMenu.Defense1B),
-            (FieldPosition.SecondBase, TrainingMenu.Defense2B),
-            (FieldPosition.ThirdBase, TrainingMenu.Defense3B),
-            (FieldPosition.Shortstop, TrainingMenu.DefenseSS),
-            (FieldPosition.LeftField, TrainingMenu.DefenseLF),
-            (FieldPosition.CenterField, TrainingMenu.DefenseCF),
-            (FieldPosition.RightField, TrainingMenu.DefenseRF),
+            TrainingMenu.InfieldDefense, TrainingMenu.OutfieldDefense, TrainingMenu.CatcherDefense,
         };
 
         // 統合モーダルに並べるプリセット選択肢（最後に手動＝Custom）。
@@ -520,7 +507,7 @@ namespace KokoSim.Unity.Training
         }
 
         /// <summary>配分の横棒の元データ（Issue #133-③）。解決済み配分を BarMenuOrder の固定順で列挙。
-        /// 休養は除外＝棒の右側の余白として残り時間が読める。守備位置は1つおきに暗い色（AltShade）。</summary>
+        /// 休養は除外＝棒の右側の余白として残り時間が読める。守備練習は1つおきに暗い色（AltShade）。</summary>
         private List<MenuSlot> AllocationChips(int index)
         {
             var alloc = new Dictionary<TrainingMenu, int>();
@@ -600,23 +587,17 @@ namespace KokoSim.Unity.Training
                 });
             }
 
-            // 守備位置の練習（9ポジション・守備適性つき）。
-            foreach (var (pos, menu) in DefenseMenus)
+            // 守備練習（内野/外野/捕手・issue #1636）。
+            foreach (var menu in DefenseMenus)
             {
                 selAlloc.TryGetValue(menu, out var dmin);
                 total += dmin;
                 view.SelDefenseMinutes += dmin;
-                var apt = sel.Aptitude(pos);
                 view.DefenseSlots.Add(new DefenseSlot
                 {
-                    Pos = pos, Menu = menu, Label = PositionJp(pos), FullJp = PositionFullJp(pos),
-                    Aptitude = apt, Grade = Tiers.FromStrength(apt).ToString(), Minutes = dmin,
+                    Menu = menu, Label = MenuIcon(menu), FullJp = MenuJp(menu), Minutes = dmin,
                 });
             }
-
-            // 汎用守備（内野/外野）は編集の行が無いが、プリセット等で入っていれば合計に数える（予算の残りと揃える）。
-            foreach (var m in new[] { TrainingMenu.DefenseInfield, TrainingMenu.DefenseOutfield })
-                if (selAlloc.TryGetValue(m, out var gmin)) { total += gmin; view.SelDefenseMinutes += gmin; }
 
             view.SelectedTotal = total;
             view.SelectedRemaining = Budget - total;
@@ -785,7 +766,7 @@ namespace KokoSim.Unity.Training
                || m == TrainingMenu.VelocityTraining || m == TrainingMenu.Running;
 
         private static bool UiColorIsDefensePosition(TrainingMenu m)
-            => m >= TrainingMenu.DefenseP && m <= TrainingMenu.DefenseOutfield;
+            => m == TrainingMenu.InfieldDefense || m == TrainingMenu.OutfieldDefense || m == TrainingMenu.CatcherDefense;
 
         private static string PresetDesc(TrainingPreset preset) => preset switch
         {
@@ -830,8 +811,10 @@ namespace KokoSim.Unity.Training
             return names;
         }
 
+        // プリセットの守備練習はその選手のふだんのグループ（週送りの TrainingWeek.Apply と同じ解決・issue #1636）。
         private IReadOnlyList<MenuAllocation> ResolvedAllocations(int index)
-            => TrainingPresets.Resolve(PlanOf(index), Budget);
+            => TrainingPresets.Resolve(PlanOf(index), Budget, _roster[index],
+                KokoSim.Unity.Shell.TrainingWeek.AssignedPosition(_roster[index]));
 
         /// <summary>背番号の表示テキスト（ベンチ外は「—」）。単一ソースは DevelopingPlayer.UniformNumber。</summary>
         private string NumTextAt(int index)
@@ -848,11 +831,6 @@ namespace KokoSim.Unity.Training
             _ => "カスタム",
         };
 
-        private static string PositionJp(FieldPosition pos) => FieldPositionNames.Abbr(pos);
-
-        /// <summary>能力タブの守備適性行の名前（2字。1字の PositionJp はアイコンに使う, issue #327③）。</summary>
-        private static string PositionFullJp(FieldPosition pos) => FieldPositionNames.Kanji2(pos);
-
         private static string MenuJp(TrainingMenu m) => m switch
         {
             TrainingMenu.Batting => "打撃",
@@ -862,42 +840,27 @@ namespace KokoSim.Unity.Training
             TrainingMenu.PlateDiscipline => "選球",
             TrainingMenu.Strength => "筋力",
             TrainingMenu.BaseRunning => "走塁",
-            TrainingMenu.Defense => "守備",
+            TrainingMenu.InfieldDefense => "内野守備",
+            TrainingMenu.OutfieldDefense => "外野守備",
+            TrainingMenu.CatcherDefense => "捕手守備",
             TrainingMenu.Throwing => "遠投",
             TrainingMenu.Pitching => "投込",
             TrainingMenu.BreakingBall => "変化球",
             TrainingMenu.Running => "走込",
             TrainingMenu.VelocityTraining => "球速",
             TrainingMenu.Bunt => "バント",
-            TrainingMenu.DefenseP => "投手守備",
-            TrainingMenu.DefenseC => "捕手守備",
-            TrainingMenu.Defense1B => "一塁守備",
-            TrainingMenu.Defense2B => "二塁守備",
-            TrainingMenu.Defense3B => "三塁守備",
-            TrainingMenu.DefenseSS => "遊撃守備",
-            TrainingMenu.DefenseLF => "左翼守備",
-            TrainingMenu.DefenseCF => "中堅守備",
-            TrainingMenu.DefenseRF => "右翼守備",
-            TrainingMenu.DefenseInfield => "内野",
-            TrainingMenu.DefenseOutfield => "外野",
             TrainingMenu.Rest => "休養",
             _ => m.ToString(),
         };
 
-        /// <summary>一覧の横棒に書く略称（2〜3字）。守備位置は「左守」の形。</summary>
+        /// <summary>一覧の横棒に書く略称（2〜3字）。守備練習は「内守」の形。</summary>
         private static string MenuShortJp(TrainingMenu m) => m switch
         {
             TrainingMenu.FlyBallHitting => "フライ",
             TrainingMenu.GroundBallHitting => "ゴロ",
-            TrainingMenu.DefenseP => "投守",
-            TrainingMenu.DefenseC => "捕守",
-            TrainingMenu.Defense1B => "一守",
-            TrainingMenu.Defense2B => "二守",
-            TrainingMenu.Defense3B => "三守",
-            TrainingMenu.DefenseSS => "遊守",
-            TrainingMenu.DefenseLF => "左守",
-            TrainingMenu.DefenseCF => "中守",
-            TrainingMenu.DefenseRF => "右守",
+            TrainingMenu.InfieldDefense => "内守",
+            TrainingMenu.OutfieldDefense => "外守",
+            TrainingMenu.CatcherDefense => "捕守",
             _ => MenuJp(m),
         };
 
@@ -911,7 +874,9 @@ namespace KokoSim.Unity.Training
             TrainingMenu.PlateDiscipline => "選",
             TrainingMenu.Strength => "筋",
             TrainingMenu.BaseRunning => "走",
-            TrainingMenu.Defense => "守",
+            TrainingMenu.InfieldDefense => "内",
+            TrainingMenu.OutfieldDefense => "外",
+            TrainingMenu.CatcherDefense => "捕",
             TrainingMenu.Throwing => "遠",
             TrainingMenu.Pitching => "投",
             TrainingMenu.BreakingBall => "変",
@@ -926,7 +891,7 @@ namespace KokoSim.Unity.Training
         {
             var eff = TrainingMenus.Effects(m);
             if (eff.Main is AbilityKind k) return AbilityJp(k);
-            return m == TrainingMenu.Rest ? "休養" : "守備適性";
+            return m == TrainingMenu.Rest ? "休養" : "";
         }
 
         // 能力表示名は単一ソース（KokoSim.Unity.Shell.AbilityLabels）に集約（issue #94）。

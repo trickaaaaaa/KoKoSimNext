@@ -28,7 +28,9 @@ public sealed record TrainingCoefficients
 
     private static IReadOnlyList<SubFactorOverride> DefaultSubFactorOverrides() => new SubFactorOverride[]
     {
-        new() { Menu = TrainingMenu.Defense, Ability = AbilityKind.Catching, Factor = 0.7 },
+        new() { Menu = TrainingMenu.InfieldDefense, Ability = AbilityKind.Catching, Factor = 0.7 },
+        new() { Menu = TrainingMenu.OutfieldDefense, Ability = AbilityKind.Catching, Factor = 0.7 },
+        new() { Menu = TrainingMenu.CatcherDefense, Ability = AbilityKind.Catching, Factor = 0.7 },
     };
 
     /// <summary>メニュー×能力の副効果倍率。個別指定があればそれ、無ければ <see cref="SubFactor"/>。</summary>
@@ -123,6 +125,14 @@ public sealed record TrainingCoefficients
     /// </summary>
     public double AptitudeRequiredExpFactor { get; init; } = 0.6;
 
+    /// <summary>
+    /// 守備練習（内野／外野／捕手・issue #1636）で、重く伸ばす位置の適性に入るexpの重み（主効果の基礎値への倍率）。
+    /// 重く伸ばす位置＝スタメンで就いている位置がそのグループにあればそれ、無ければ（控え・DH）グループ内で一番得意な位置。
+    /// </summary>
+    public double GroupDefenseFocusAptitudeWeight { get; init; } = 1.0;
+    /// <summary>同じグループの他の位置の適性に入るexpの重み（重く伸ばす位置の半分くらい・issue #1636）。</summary>
+    public double GroupDefenseOtherAptitudeWeight { get; init; } = 0.5;
+
     /// <summary>合宿の経験値倍率（設計書04 §4: 夏×2.0 / 冬×2.5）。</summary>
     public double SummerCampMult { get; init; } = 2.0;
     public double WinterCampMult { get; init; } = 2.5;
@@ -152,6 +162,14 @@ public sealed record TrainingCoefficients
     public double MatchLeadExp { get; init; } = 400.0;
     /// <summary>1試合出場あたりの走塁判断exp（成長段階係数を乗算, AbilityKind.Baserunning へ）。</summary>
     public double MatchBaserunningExp { get; init; } = 300.0;
+    /// <summary>
+    /// 守った位置の適性に入る実戦のexp（1試合フル＝27アウトぶん・issue #1636 案A）。守ったアウト数に比例し、
+    /// 練習試合は <see cref="MatchAptitudePracticeWeight"/> を掛ける。守備の成長段階係数を乗算し、必要expは練習の適性と同じ
+    /// （<see cref="AptitudeRequiredExpFactor"/>）。練習の守備（<see cref="BaseMainExp"/>/週）より小さく＝「少し育つ」。
+    /// </summary>
+    public double MatchAptitudeExpPerGame { get; init; } = 60.0;
+    /// <summary>練習試合で守った位置の適性expの重み（公式戦1.0。バッテリーの積み重ねと同じ考え方）。</summary>
+    public double MatchAptitudePracticeWeight { get; init; } = 0.5;
     /// <summary>主将に選ばれた本人の実戦成長（精神力・走塁判断・捕手リード）のexp倍率（設計書09 §8.1「重責が人を育てる」・やや促進）。部員全体には掛からない。1.0＝効果なし。</summary>
     public double CaptainMatchGrowthFactor { get; init; } = 1.25;
 

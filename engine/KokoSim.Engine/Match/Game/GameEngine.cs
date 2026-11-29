@@ -97,6 +97,13 @@ public sealed record GameResult
     public IReadOnlyList<BatteryOutsLine> AwayBatteryOuts { get; init; } = Array.Empty<BatteryOutsLine>();
     public IReadOnlyList<BatteryOutsLine> HomeBatteryOuts { get; init; } = Array.Empty<BatteryOutsLine>();
 
+    /// <summary>
+    /// 選手×守備位置ごとの守備アウト数（issue #1636。ID を持つ選手だけ・指名打者は数えない）。自校の守った位置の適性の育ち
+    /// （<see cref="Season.MatchGrowthModel.ApplyFieldingAptitude"/>）の材料。観測データ＝決定論digestには含めない。
+    /// </summary>
+    public IReadOnlyList<FieldingOutsLine> AwayFieldingOuts { get; init; } = Array.Empty<FieldingOutsLine>();
+    public IReadOnlyList<FieldingOutsLine> HomeFieldingOuts { get; init; } = Array.Empty<FieldingOutsLine>();
+
     /// <summary>采配の集計（盗塁・犠打・スクイズ。無指示＝全ゼロ）。設計書09/11。</summary>
     public TacticsTally AwayTactics { get; init; } = new();
     public TacticsTally HomeTactics { get; init; } = new();
@@ -462,6 +469,8 @@ public static class GameEngine
             HomeFielding = home.BuildFieldingLines(),
             AwayBatteryOuts = away.BuildBatteryOutsLines(),
             HomeBatteryOuts = home.BuildBatteryOutsLines(),
+            AwayFieldingOuts = away.BuildFieldingOutsLines(),
+            HomeFieldingOuts = home.BuildFieldingOutsLines(),
             AwayTactics = TallyOf(away),
             HomeTactics = TallyOf(home),
             Injuries = p.Injuries,
@@ -2987,6 +2996,7 @@ public static class GameEngine
             outsThisPa, BatteryChemistry.RecoveryOuts(ctx.Tactics.RattledRecoveryOuts,
                 defense.BatteryK(pitcher, ctx.Chemistry), ctx.Chemistry));
         defense.NoteBatteryOuts(pitcher, outsThisPa);
+        defense.NoteFieldingOuts(pitcher, outsThisPa);
         offense.TickOffenseCalm();
         defense.TickDefenseCalm();
         log.Add(new PlayLogEntry(inning, isTop, batter.Name, result, runs, timeline,

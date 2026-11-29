@@ -200,7 +200,7 @@ internal static class DevelopingPlayerSaves
             PitchingGrowth = o.Double("pitchingGrowth"),
             BattingGrowth = o.Double("battingGrowth"),
             DefenseGrowth = o.Double("defenseGrowth"),
-            Plan = o.IsNull("plan") ? null : TrainingPlanFromJson(o.Obj("plan")),
+            // 練習計画は適性を復元した後に読む（古い「守備」をその選手のふだんの守備グループへ置き換えるため・issue #1636）。
             IndividualCoaching = o.Bool("individualCoaching"),
             ConditionValue = o.Double("condVal"),
             Injury = EnumJson.Read<InjurySeverity>(o.Str("injury")),
@@ -240,6 +240,7 @@ internal static class DevelopingPlayerSaves
             if (i < aptCap.Count) p.SetAptitudeCap(pos, ((JsonNumber)aptCap[i]).AsInt());
             if (i < aptExp.Count) p.AddAptitudeExp(pos, aptExp[i].ToDouble());
         }
+        p.Plan = o.IsNull("plan") ? null : TrainingPlanFromJson(o.Obj("plan"), p);
 
         foreach (var v in o.Arr("learned").Items)
         {
@@ -264,13 +265,22 @@ internal static class DevelopingPlayerSaves
             .Add("allocations", allocs);
     }
 
-    public static TrainingPlan TrainingPlanFromJson(JsonObject o)
+    /// <summary>
+    /// 練習計画を読む。廃止した守備メニュー（issue #1636）は新しい守備練習へ置き換え、同じメニューに重なった分は足し合わせる
+    /// （「守備」は <paramref name="player"/> のふだんの守備グループ。null なら内野）。
+    /// </summary>
+    public static TrainingPlan TrainingPlanFromJson(JsonObject o, DevelopingPlayer? player = null)
     {
         var allocs = new List<MenuAllocation>();
         foreach (var v in o.Arr("allocations").Items)
         {
             var ao = v.AsObject();
-            allocs.Add(new MenuAllocation(EnumJson.Read<TrainingMenu>(ao.Str("menu")), ao.Int("min")));
+            var name = ao.Str("menu");
+            var menu = TrainingMenuMigration.FromLegacyName(name, player) ?? EnumJson.Read<TrainingMenu>(name);
+            var min = ao.Int("min");
+            var at = allocs.FindIndex(a => a.Menu == menu);
+            if (at >= 0) allocs[at] = new MenuAllocation(menu, allocs[at].Minutes + min);
+            else allocs.Add(new MenuAllocation(menu, min));
         }
         return new TrainingPlan
         {

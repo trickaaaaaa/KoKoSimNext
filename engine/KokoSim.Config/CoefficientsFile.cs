@@ -874,6 +874,7 @@ public static class CoefficientsLoader
         public double ExtraBaseMarginSeconds { get; set; } = D.ExtraBaseMarginSeconds;
         public double AptitudeNeutral { get; set; } = D.AptitudeNeutral;
         public double AptitudeSlopePerPoint { get; set; } = D.AptitudeSlopePerPoint;
+        public double AptitudeSlopeBelowNeutral { get; set; } = D.AptitudeSlopeBelowNeutral;
         public double AptitudeFactorMin { get; set; } = D.AptitudeFactorMin;
         public double AptitudeFactorMax { get; set; } = D.AptitudeFactorMax;
         // 打球のバウンド（Issue #63 / OPEN-QUESTIONS Q14）
@@ -986,6 +987,7 @@ public static class CoefficientsLoader
             ExtraBaseMarginSeconds = ExtraBaseMarginSeconds,
             AptitudeNeutral = AptitudeNeutral,
             AptitudeSlopePerPoint = AptitudeSlopePerPoint,
+            AptitudeSlopeBelowNeutral = AptitudeSlopeBelowNeutral,
             AptitudeFactorMin = AptitudeFactorMin,
             AptitudeFactorMax = AptitudeFactorMax,
             BounceRestitution = BounceRestitution,
@@ -2108,6 +2110,8 @@ public static class CoefficientsLoader
         public double LevelUpBase { get; set; } = D.LevelUpBase;
         public double LevelUpGrowth { get; set; } = D.LevelUpGrowth;
         public double AptitudeRequiredExpFactor { get; set; } = D.AptitudeRequiredExpFactor;
+        public double GroupDefenseFocusAptitudeWeight { get; set; } = D.GroupDefenseFocusAptitudeWeight;
+        public double GroupDefenseOtherAptitudeWeight { get; set; } = D.GroupDefenseOtherAptitudeWeight;
         public TrainabilityDto? Trainability { get; set; }
         public double SummerCampMult { get; set; } = D.SummerCampMult;
         public double WinterCampMult { get; set; } = D.WinterCampMult;
@@ -2116,6 +2120,8 @@ public static class CoefficientsLoader
         public int DefaultBudgetMinutes { get; set; } = D.DefaultBudgetMinutes;
         public double MatchMentalExp { get; set; } = D.MatchMentalExp;
         public double MatchLeadExp { get; set; } = D.MatchLeadExp;
+        public double MatchAptitudeExpPerGame { get; set; } = D.MatchAptitudeExpPerGame;
+        public double MatchAptitudePracticeWeight { get; set; } = D.MatchAptitudePracticeWeight;
         public double MatchBaserunningExp { get; set; } = D.MatchBaserunningExp;
         public double CaptainMatchGrowthFactor { get; set; } = D.CaptainMatchGrowthFactor;
         public double MatchSuccessBatExp { get; set; } = D.MatchSuccessBatExp;
@@ -2169,6 +2175,8 @@ public static class CoefficientsLoader
             LevelUpBase = LevelUpBase,
             LevelUpGrowth = LevelUpGrowth,
             AptitudeRequiredExpFactor = AptitudeRequiredExpFactor,
+            GroupDefenseFocusAptitudeWeight = GroupDefenseFocusAptitudeWeight,
+            GroupDefenseOtherAptitudeWeight = GroupDefenseOtherAptitudeWeight,
             Trainability = Trainability?.ToModel() ?? new TrainabilityCoefficients(),
             SummerCampMult = SummerCampMult,
             WinterCampMult = WinterCampMult,
@@ -2177,6 +2185,8 @@ public static class CoefficientsLoader
             DefaultBudgetMinutes = DefaultBudgetMinutes,
             MatchMentalExp = MatchMentalExp,
             MatchLeadExp = MatchLeadExp,
+            MatchAptitudeExpPerGame = MatchAptitudeExpPerGame,
+            MatchAptitudePracticeWeight = MatchAptitudePracticeWeight,
             MatchBaserunningExp = MatchBaserunningExp,
             CaptainMatchGrowthFactor = CaptainMatchGrowthFactor,
             MatchSuccessBatExp = MatchSuccessBatExp,

@@ -12,7 +12,7 @@ namespace KokoSim.Unity.Training
     /// <summary>
     /// 練習画面のコントローラ（設計書06 §3.3・練習画面のリデザイン）。UIDocument（TrainingPlan.uxml）へ
     /// TrainingPlanState（ViewModel）をバインドする。個別指導の帯（3枠）・部員別の練習割当（行＝練習名と分数を
-    /// 書いた横棒）・練習メニューの配分のポップアップ（タブなしの1画面：野手練習｜投手練習＋守備位置｜伸びる能力）を組む。
+    /// 書いた横棒）・練習メニューの配分のポップアップ（タブなしの1画面：野手練習｜投手練習＋守備練習｜伸びる能力）を組む。
     /// 機能の入口（指名・絞り込み・変更・複製・型・±・テンプレート・元に戻す・決定・前後・手動）は ViewModel のまま。
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
@@ -525,7 +525,7 @@ namespace KokoSim.Unity.Training
             {
                 var menu = d.Menu; // 捕捉
                 var row = new MenuRowView(
-                    d.Label, d.FullJp, d.Grade, d.Aptitude.ToString(), null,
+                    d.Label, d.FullJp, null, null, null,
                     "tm-bg--defpos", "defpos",
                     false, d.Minutes, full, v.DelegateOn, v.AtBudgetLimit,
                     () => { _state.AdjustMinutes(sel, menu, -1); Render(); },

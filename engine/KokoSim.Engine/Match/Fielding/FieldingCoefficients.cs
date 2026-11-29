@@ -20,8 +20,13 @@ public sealed record FieldingCoefficients
 
     /// <summary>守備位置適性の基準値（この適性で補正なし＝×1.0）。設計書01 §1.1。</summary>
     public double AptitudeNeutral { get; init; } = 50.0;
-    /// <summary>適性1ポイントあたりの実効守備力補正の傾き。</summary>
+    /// <summary>適性1ポイントあたりの実効守備力補正の傾き（基準より上の側＝本職のボーナス）。</summary>
     public double AptitudeSlopePerPoint { get; init; } = 0.006;
+    /// <summary>
+    /// 基準より下の側の傾き（慣れない位置のペナルティ・issue #1636・2026-11-29 オーナー決定）。上側より急にして、
+    /// 守備力が高くても本職でない位置ではっきり下手になるようにする（上側はそのまま＝本職が守備力以上に上振れしない）。
+    /// </summary>
+    public double AptitudeSlopeBelowNeutral { get; init; } = 0.012;
     /// <summary>適性補正の下限倍率（慣れないポジションのペナルティ上限）。</summary>
     public double AptitudeFactorMin { get; init; } = 0.60;
     /// <summary>適性補正の上限倍率（本職ポジションのボーナス上限）。</summary>
@@ -30,9 +35,14 @@ public sealed record FieldingCoefficients
     /// <summary>
     /// 守備位置適性→実効守備力の倍率（設計書01 §1.1）。本職＝高適性でフル、慣れないポジション＝ペナルティ。
     /// 基準50で×1.0。表示層(Fielding)に乗算してから物理層へ通す（二層構造を保つ）。
+    /// 基準より上は <see cref="AptitudeSlopePerPoint"/>、下は <see cref="AptitudeSlopeBelowNeutral"/>（非対称・issue #1636）。
     /// </summary>
-    public double AptitudeFactor(int aptitude) => Math.Clamp(
-        1.0 + (aptitude - AptitudeNeutral) * AptitudeSlopePerPoint, AptitudeFactorMin, AptitudeFactorMax);
+    public double AptitudeFactor(int aptitude)
+    {
+        var d = aptitude - AptitudeNeutral;
+        return Math.Clamp(1.0 + d * (d < 0 ? AptitudeSlopeBelowNeutral : AptitudeSlopePerPoint),
+            AptitudeFactorMin, AptitudeFactorMax);
+    }
 
     /// <summary>フライと判定する最高到達点の閾値[m]。これ以上は空中捕球の対象。</summary>
     public double FlyApexThresholdM { get; init; } = 2.5;

@@ -19,18 +19,23 @@ public sealed class SubFactorOverrideTests
         return p;
     }
 
+    // 守備練習は内野/外野/捕手の3つ（issue #1636）。どれも守備練習→捕球 0.7。
+    private static readonly TrainingMenu[] DefenseMenus =
+        { TrainingMenu.InfieldDefense, TrainingMenu.OutfieldDefense, TrainingMenu.CatcherDefense };
+
     [Fact]
     public void Defense_Catching_UsesOverride_OtherPairsUseSubFactor()
     {
         var c = new TrainingCoefficients();
-        Assert.Equal(0.7, c.SubFactorFor(TrainingMenu.Defense, AbilityKind.Catching));
+        foreach (var d in DefenseMenus)
+            Assert.Equal(0.7, c.SubFactorFor(d, AbilityKind.Catching));
         Assert.Equal(0.4, c.SubFactor);
 
         // 守備練習→捕球以外の副効果は、実在するメニュー×副効果のすべてで sub_factor のまま。
         foreach (var menu in Enum.GetValues<TrainingMenu>())
             foreach (var sub in TrainingMenus.Effects(menu).Subs)
             {
-                if (menu == TrainingMenu.Defense && sub == AbilityKind.Catching) continue;
+                if (DefenseMenus.Contains(menu) && sub == AbilityKind.Catching) continue;
                 Assert.Equal(c.SubFactor, c.SubFactorFor(menu, sub));
             }
     }
@@ -44,8 +49,8 @@ public sealed class SubFactorOverrideTests
 
         var pBefore = MakePlayer(AbilityKind.Fielding, AbilityKind.Catching);
         var pAfter = MakePlayer(AbilityKind.Fielding, AbilityKind.Catching);
-        DevelopmentModel.TrainWeek(pBefore, TrainingMenu.Defense, 0, 1.0, stages, before);
-        DevelopmentModel.TrainWeek(pAfter, TrainingMenu.Defense, 0, 1.0, stages, after);
+        DevelopmentModel.TrainWeek(pBefore, TrainingMenu.InfieldDefense, 0, 1.0, stages, before);
+        DevelopmentModel.TrainWeek(pAfter, TrainingMenu.InfieldDefense, 0, 1.0, stages, after);
 
         Assert.Equal(pBefore.Exp(AbilityKind.Fielding), pAfter.Exp(AbilityKind.Fielding));
         Assert.Equal(0.7 / 0.4, pAfter.Exp(AbilityKind.Catching) / pBefore.Exp(AbilityKind.Catching), 9);
@@ -59,7 +64,7 @@ public sealed class SubFactorOverrideTests
         var def = new TrainingCoefficients();
         var all = Enum.GetValues<AbilityKind>();
 
-        foreach (var menu in Enum.GetValues<TrainingMenu>().Where(m => m != TrainingMenu.Defense))
+        foreach (var menu in Enum.GetValues<TrainingMenu>().Where(m => !DefenseMenus.Contains(m)))
         {
             var a = MakePlayer(all);
             var b = MakePlayer(all);
@@ -79,7 +84,7 @@ public sealed class SubFactorOverrideTests
         (int field, int catching) Run(TrainingCoefficients c)
         {
             var p = MakePlayer(AbilityKind.Fielding, AbilityKind.Catching);
-            for (var w = 0; w < 52; w++) DevelopmentModel.TrainWeek(p, TrainingMenu.Defense, 1, 1.0, stages, c);
+            for (var w = 0; w < 52; w++) DevelopmentModel.TrainWeek(p, TrainingMenu.InfieldDefense, 1, 1.0, stages, c);
             return (p.Level(AbilityKind.Fielding), p.Level(AbilityKind.Catching));
         }
 

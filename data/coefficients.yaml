@@ -489,7 +489,8 @@ fielding:
   line_drive_scan_step_seconds: 0.02  # 飛行経路の走査刻み（infield_intercept_step_secondsと同趣旨・独立）
   # 守備位置適性→実効守備力の補正（設計書01 §1.1）。基準50で×1.0、本職＝高適性でボーナス、慣れないポジでペナルティ。
   aptitude_neutral: 50.0
-  aptitude_slope_per_point: 0.006
+  aptitude_slope_per_point: 0.006     # 基準より上（本職のボーナス）
+  aptitude_slope_below_neutral: 0.012 # 基準より下（慣れない位置のペナルティ）。上より急＝守備力が高くても本職以外ははっきり下手（issue #1636）
   aptitude_factor_min: 0.60
   aptitude_factor_max: 1.30
 
@@ -1668,8 +1669,11 @@ training:
   sub_factor: 0.4
   # 副効果の倍率の個別指定（メニュー×能力。載っていない組は sub_factor）。C#既定（TrainingCoefficients）と一致させる。
   # issue #1409（オーナー決定 2026-11-22）: 守備練習→捕球だけ 0.4→0.7。守備の主効果・他メニューの副効果は不変。
+  # issue #1636: 守備練習を内野/外野/捕手の3つに分けた（どれも同じ 0.7）。
   sub_factor_overrides:
-    - { menu: Defense, ability: Catching, factor: 0.7 }
+    - { menu: InfieldDefense, ability: Catching, factor: 0.7 }
+    - { menu: OutfieldDefense, ability: Catching, factor: 0.7 }
+    - { menu: CatcherDefense, ability: Catching, factor: 0.7 }
   facility_coef: 1.0          # 施設レベル0（施設なし）の基準施設係数。facility_tiers で上位を注入（#115）
   # 基準指導力（中立点, #115）。監督メタ（分野別指導力）を注入しないときの既定＝この指導力で従来と1ビット一致。
   # 監督指導力を注入すると 投手系←Coaching.Pitching / 守備・走塁系←Coaching.Defense / 打撃系←Coaching.Batting で駆動。
@@ -1703,6 +1707,10 @@ training:
   # base_main_exp 側だけで +15〜20 を作る方を選んだ（out/overnight/issue-865 実測）。
   level_up_growth: 1.04
   aptitude_required_exp_factor: 0.6   # 守備位置適性は能力より緩い必要exp（<1.0で速く伸びる, 守備適性 未決1）
+  # 守備練習（内野/外野/捕手・issue #1636）の適性への効き。重く伸ばす位置＝スタメンで就いている位置（グループ内にあれば）、
+  # 無ければ（控え・DH）グループ内で一番得意な位置。同じグループの他の位置はその半分くらい。
+  group_defense_focus_aptitude_weight: 1.0
+  group_defense_other_aptitude_weight: 0.5
   # 能力別 trainability（伸ばしやすさ, Issue #114）: 能力の素質の形（内在特性）。exp加算時に乗算する。
   # GrowthMultiplier（分野別の伸びしろ・個体差）や環境倍率（監督指導力・施設 #115）とは直交する。
   # 既定は全1.0で従来と1ビットも変わらない。未指定の能力は1.0。
@@ -1739,6 +1747,10 @@ training:
   # 1試合出場あたりのexp（成長段階係数を乗算）。必要expは能力値と同じ曲線（100×level_up_growth^v）🟡
   match_mental_exp: 260.0
   match_lead_exp: 400.0        # 捕手として出場した試合のみ
+  # 守った位置の適性（issue #1636 案A）: 1試合フル（27アウト）ぶんのexp。守ったアウト数に比例・守備の成長段階係数を乗算・
+  # 必要expは練習の適性と同じ（aptitude_required_exp_factor）。練習の守備（base_main_exp=290/週）より小さく＝少し育つ。
+  match_aptitude_exp_per_game: 60.0
+  match_aptitude_practice_weight: 0.5   # 練習試合の重み（公式戦1.0）
   match_baserunning_exp: 300.0
   captain_match_growth_factor: 1.25  # 主将本人だけ上の3つのexpに掛かる（設計書09 §8.1・部員全体には掛からない）
   # 成功体験ボーナス（設計書02 §5.3b・issue #1487）: 好打/好投/好守の試合で該当能力に少量のexp（成長段階係数×大会の格倍率）。

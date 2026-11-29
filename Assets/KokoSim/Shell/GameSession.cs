@@ -678,6 +678,9 @@ namespace KokoSim.Unity.Shell
         {
             MatchGrowthModel.Apply(detail, managerWasAway, RosterService.Roster,
                 GameClock.Week, GrowthCalendar, GrowthStages, GrowthTraining);
+            // 試合で守った位置の適性が少し育つ（issue #1636 案A）。守ったアウト数に比例・練習試合は半分。
+            MatchGrowthModel.ApplyFieldingAptitude(detail, managerWasAway, official, RosterService.Roster,
+                GameClock.Week, GrowthCalendar, GrowthStages, GrowthTraining);
             // 成功体験ボーナス（設計書02 §5.3b・issue #1487）。大会の格で倍率が上がる（練習試合は null＝最小）。
             MatchGrowthModel.ApplySuccess(detail, managerWasAway, RosterService.Roster, official ? Kind : (TournamentKind?)null,
                 GameClock.Week, GrowthCalendar, GrowthStages, GrowthTraining);

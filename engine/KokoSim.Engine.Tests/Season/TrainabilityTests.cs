@@ -240,8 +240,8 @@ public sealed class TrainabilityTests
 
         var speedFinal = FullTrain(AbilityKind.Speed, TrainingMenu.BaseRunning);
         var speedBase = FullTrainBaseline(AbilityKind.Speed, TrainingMenu.BaseRunning);
-        var fieldFinal = FullTrain(AbilityKind.Fielding, TrainingMenu.Defense);
-        var fieldBase = FullTrainBaseline(AbilityKind.Fielding, TrainingMenu.Defense);
+        var fieldFinal = FullTrain(AbilityKind.Fielding, TrainingMenu.InfieldDefense);
+        var fieldBase = FullTrainBaseline(AbilityKind.Fielding, TrainingMenu.InfieldDefense);
         var veloFinal = FullTrain(AbilityKind.Velocity, TrainingMenu.VelocityTraining);
         var veloBase = FullTrainBaseline(AbilityKind.Velocity, TrainingMenu.VelocityTraining);
 

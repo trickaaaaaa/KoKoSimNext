@@ -197,10 +197,10 @@ public sealed class DevelopmentTests
         Assert.True(p.Level(AbilityKind.Power) - 30 > p.Level(AbilityKind.ArmStrength) - 30);
     }
 
-    // --- ポジション別守備練習: そのポジションの適性だけ伸びる（設計書03 §3.1） ---
+    // --- 守備練習（内野/外野/捕手・issue #1636）: 守備・捕球＋グループの適性。就いている位置がいちばん伸びる ---
 
     [Fact]
-    public void PositionDefense_RaisesOnlyThatPositionAptitude()
+    public void InfieldDefense_GrowsFieldingAndInfieldAptitudes_FocusOnAssigned()
     {
         var c = new TrainingCoefficients();
         var stages = new GrowthStageTable();
@@ -209,38 +209,59 @@ public sealed class DevelopmentTests
         p.SetCap(AbilityKind.Fielding, 99);
 
         for (var i = 0; i < 30; i++)
-            DevelopmentModel.TrainWeek(p, TrainingMenu.DefenseSS, 0, 1.0, stages, c);
+            DevelopmentModel.TrainWeek(p, TrainingMenu.InfieldDefense, 0, 1.0, stages, c,
+                assignedPosition: FieldPosition.Shortstop);
 
-        Assert.True(p.Aptitude(FieldPosition.Shortstop) > 50);     // 遊撃の適性は伸びる
-        Assert.Equal(50, p.Aptitude(FieldPosition.SecondBase));   // 他ポジは不変
+        Assert.True(p.Level(AbilityKind.Fielding) > 30);          // 守備地力も伸びる
+        foreach (var pos in new[] { FieldPosition.Pitcher, FieldPosition.FirstBase, FieldPosition.SecondBase,
+                                     FieldPosition.ThirdBase })
+        {
+            Assert.True(p.Aptitude(pos) > 50, $"{pos} が伸びていない");
+            Assert.True(p.Aptitude(FieldPosition.Shortstop) > p.Aptitude(pos), $"就いている遊撃が {pos} より伸びていない");
+        }
+        Assert.Equal(50, p.Aptitude(FieldPosition.Catcher));      // 別グループは不変
         Assert.Equal(50, p.Aptitude(FieldPosition.CenterField));
-        Assert.Equal(30, p.Level(AbilityKind.Fielding));          // 守備地力(Fielding)は伸ばさない
     }
 
-    // --- 内野汎用守備: 内野4ポジを薄く全上げ、外野は上がらない（ユーティリティ育成） ---
-
     [Fact]
-    public void InfieldGeneral_RaisesAllInfield_ThinlyNotOutfield()
+    public void GroupDefense_Bench_FocusesOnBestPositionInGroup()
     {
         var c = new TrainingCoefficients();
         var stages = new GrowthStageTable();
         var p = new DevelopingPlayer();
+        p.SetAptitude(FieldPosition.RightField, 60);  // 外野で一番得意＝右翼
 
-        for (var i = 0; i < 40; i++)
-            DevelopmentModel.TrainWeek(p, TrainingMenu.DefenseInfield, 0, 1.0, stages, c);
+        for (var i = 0; i < 30; i++)
+            DevelopmentModel.TrainWeek(p, TrainingMenu.OutfieldDefense, 0, 1.0, stages, c); // 控え（位置なし）
 
-        foreach (var pos in new[] { FieldPosition.FirstBase, FieldPosition.SecondBase,
-                                     FieldPosition.ThirdBase, FieldPosition.Shortstop })
-            Assert.True(p.Aptitude(pos) > 50, $"{pos} が伸びていない");
+        var rf = p.Aptitude(FieldPosition.RightField) - 60;
+        var cf = p.Aptitude(FieldPosition.CenterField) - 50;
+        Assert.True(rf > cf, $"控えは一番得意な右翼が重く伸びる: rf+{rf} cf+{cf}");
+        Assert.True(cf > 0);
+        Assert.Equal(50, p.Aptitude(FieldPosition.Shortstop));
+    }
 
-        Assert.Equal(50, p.Aptitude(FieldPosition.LeftField));    // 外野は対象外
-        Assert.Equal(50, p.Aptitude(FieldPosition.CenterField));
+    [Fact]
+    public void GroupDefense_AssignedInOtherGroup_FallsBackToBestInGroup()
+    {
+        // 遊撃に就いている選手が外野守備練習を振る（コンバート）: 外野の中で一番得意な位置が重く伸びる。
+        var p = new DevelopingPlayer();
+        p.SetAptitude(FieldPosition.LeftField, 55);
+        Assert.Equal(FieldPosition.LeftField,
+            DefenseGroups.FocusPosition(p, DefenseGroup.Outfield, FieldPosition.Shortstop));
+        Assert.Equal(FieldPosition.Shortstop,
+            DefenseGroups.FocusPosition(p, DefenseGroup.Infield, FieldPosition.Shortstop));
+        Assert.Equal(FieldPosition.Catcher,
+            DefenseGroups.FocusPosition(p, DefenseGroup.Catcher, null));
+    }
 
-        // 汎用(薄く)は専念より伸びが小さい。
-        var focused = new DevelopingPlayer();
-        for (var i = 0; i < 40; i++)
-            DevelopmentModel.TrainWeek(focused, TrainingMenu.DefenseSS, 0, 1.0, stages, c);
-        Assert.True(focused.Aptitude(FieldPosition.Shortstop) > p.Aptitude(FieldPosition.Shortstop));
+    [Fact]
+    public void DefenseGroups_PitcherIsInfield()
+    {
+        Assert.Equal(DefenseGroup.Infield, DefenseGroups.GroupOf(FieldPosition.Pitcher));
+        Assert.Equal(DefenseGroup.Catcher, DefenseGroups.GroupOf(FieldPosition.Catcher));
+        Assert.Equal(DefenseGroup.Outfield, DefenseGroups.GroupOf(FieldPosition.CenterField));
+        Assert.Null(DefenseGroups.GroupOf(FieldPosition.DesignatedHitter));
     }
 
     // --- 成長タイプの分野別化（設計書02 §5.2・issue #866） ---
@@ -338,8 +359,10 @@ public sealed class DevelopmentTests
 
         for (var i = 0; i < 30; i++)
         {
-            DevelopmentModel.TrainWeek(baseline, TrainingMenu.DefenseSS, 0, 1.0, stages, strict);
-            DevelopmentModel.TrainWeek(eased, TrainingMenu.DefenseSS, 0, 1.0, stages, loose);
+            DevelopmentModel.TrainWeek(baseline, TrainingMenu.InfieldDefense, 0, 1.0, stages, strict,
+                assignedPosition: FieldPosition.Shortstop);
+            DevelopmentModel.TrainWeek(eased, TrainingMenu.InfieldDefense, 0, 1.0, stages, loose,
+                assignedPosition: FieldPosition.Shortstop);
         }
 
         // 緩め係数（必要exp×0.6）の方が同じ週数で適性が高くなる。

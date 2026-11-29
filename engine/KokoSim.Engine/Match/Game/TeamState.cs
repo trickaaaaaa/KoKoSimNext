@@ -141,6 +141,37 @@ public sealed class TeamState
         => _batteryOuts.OrderBy(kv => kv.Key.PitcherId).ThenBy(kv => kv.Key.CatcherId)
             .Select(kv => new BatteryOutsLine(kv.Key.PitcherId, kv.Key.CatcherId, kv.Value)).ToList();
 
+    // 選手ID×守備位置ごとの守備アウト数（issue #1636。自校の守った位置の適性の育ちの材料）。ID を持つ選手だけ数える。
+    private readonly Dictionary<(int PlayerId, FieldPosition Position), int> _fieldingOuts = new();
+
+    /// <summary>
+    /// 打席で取ったアウトを、いま守っている9人それぞれの位置に付ける（観測のみ＝結果・乱数順に影響しない）。
+    /// 投手は打席の投手（<paramref name="pitcher"/>）に付ける。
+    /// </summary>
+    public void NoteFieldingOuts(Player pitcher, int outs)
+    {
+        if (outs <= 0) return;
+        foreach (var pos in FieldingPositions)
+        {
+            var p = pos == FieldPosition.Pitcher ? pitcher : FielderAt(pos);
+            if (p?.SourceId is not int id) continue;
+            _fieldingOuts.TryGetValue((id, pos), out var n);
+            _fieldingOuts[(id, pos)] = n + outs;
+        }
+    }
+
+    private static readonly FieldPosition[] FieldingPositions =
+    {
+        FieldPosition.Pitcher, FieldPosition.Catcher, FieldPosition.FirstBase, FieldPosition.SecondBase,
+        FieldPosition.ThirdBase, FieldPosition.Shortstop, FieldPosition.LeftField, FieldPosition.CenterField,
+        FieldPosition.RightField,
+    };
+
+    /// <summary>選手×守備位置ごとの守備アウト数（選手ID→位置の昇順＝決定論）。</summary>
+    public IReadOnlyList<FieldingOutsLine> BuildFieldingOutsLines()
+        => _fieldingOuts.OrderBy(kv => kv.Key.PlayerId).ThenBy(kv => kv.Key.Position)
+            .Select(kv => new FieldingOutsLine(kv.Key.PlayerId, kv.Key.Position, kv.Value)).ToList();
+
     /// <summary>その守備位置に就いている選手（不在なら null）。観測用＝結果・乱数順に影響しない。</summary>
     public Player? PlayerAtPosition(FieldPosition pos)
         => pos == FieldPosition.Pitcher

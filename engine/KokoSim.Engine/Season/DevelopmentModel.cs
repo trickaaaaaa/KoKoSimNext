@@ -22,6 +22,8 @@ public static class DevelopmentModel
     /// <para><paramref name="cohesionMultiplier"/>（チーム状態＝結束の効き先④・issue #1601・<see cref="Match.Game.Cohesion.TrainingMultiplier"/>）は
     /// 施設・道具・勤勉さと同じ「練習効率」の並びに掛かる。既定1.0＝従来と1ビット一致（不変条件#2）。自校だけが持つ
     /// （AI校には練習の週次処理が無い）。</para>
+    /// <para><paramref name="assignedPosition"/>（issue #1636）はスタメンで就いている守備位置。守備練習（内野／外野／捕手）で
+    /// 重く伸ばす位置を決める（<see cref="DefenseGroups.FocusPosition"/>）。null＝控え扱い（グループ内で一番得意な位置）。</para>
     /// </summary>
     public static void TrainWeekPlan(
         DevelopingPlayer p,
@@ -36,7 +38,8 @@ public static class DevelopmentModel
         CoachingProfile? coaching = null,
         EquipmentBonus? equipment = null,
         IReadOnlyList<DevelopingPlayer>? roster = null,
-        double cohesionMultiplier = 1.0)
+        double cohesionMultiplier = 1.0,
+        Match.Field.FieldPosition? assignedPosition = null)
     {
         ApplyIndividualCoachingTrust(p, c);
         // 怪我中は練習不可（設計書03 §3.5）: 全メニュー効果なし。
@@ -102,9 +105,17 @@ public static class DevelopmentModel
                 else
                     ApplyExp(p, subAbility, delta, c);
             }
-            // 守備位置適性は守備・走塁分野（Defense 指導力）で駆動する。
-            foreach (var (pos, weight) in eff.Aptitudes)
-                ApplyAptitudeExp(p, pos, common * scale * defenseStage * weight * defenseAdj, c);
+            // 守備位置適性は守備・走塁分野（Defense 指導力）で駆動する。守備練習はグループの位置が伸び、
+            // 重く伸ばす位置（就いている位置／控えは一番得意な位置）だけ重みが大きい（issue #1636）。
+            if (eff.AptitudeGroup is { } group)
+            {
+                var focus = DefenseGroups.FocusPosition(p, group, assignedPosition);
+                foreach (var pos in DefenseGroups.Positions(group))
+                {
+                    var weight = pos == focus ? c.GroupDefenseFocusAptitudeWeight : c.GroupDefenseOtherAptitudeWeight;
+                    ApplyAptitudeExp(p, pos, common * scale * defenseStage * weight * defenseAdj, c);
+                }
+            }
         }
     }
 
@@ -160,9 +171,10 @@ public static class DevelopmentModel
         Players.SkillCoefficients? skills = null,
         Players.PersonalityCoefficients? personalities = null,
         CoachingProfile? coaching = null,
-        IReadOnlyList<DevelopingPlayer>? roster = null)
+        IReadOnlyList<DevelopingPlayer>? roster = null,
+        Match.Field.FieldPosition? assignedPosition = null)
         => TrainWeekPlan(p, new[] { new MenuAllocation(menu, 1) }, 1, stageIndex, campMultiplier, stages, c,
-            skills, personalities, coaching, equipment: null, roster);
+            skills, personalities, coaching, equipment: null, roster, assignedPosition: assignedPosition);
 
     /// <summary>
     /// チーム内スキル（練習リーダー/お手本, 設計書10）による週間経験値の加算倍率。1.0=効果なし。
@@ -294,7 +306,8 @@ public static class DevelopmentModel
     }
 
     /// <summary>守備位置適性の育成（能力値と同じ必要exp曲線＋守備分野の伸びしろ）。設計書01 §1.1 / 03 §3.1。</summary>
-    private static void ApplyAptitudeExp(DevelopingPlayer p, Match.Field.FieldPosition pos, double delta, TrainingCoefficients c)
+    // internal: 実戦で守った位置の適性（MatchGrowthModel・issue #1636）が同じ式でexpを注ぐため。
+    internal static void ApplyAptitudeExp(DevelopingPlayer p, Match.Field.FieldPosition pos, double delta, TrainingCoefficients c)
     {
         if (p.Aptitude(pos) >= p.AptitudeCap(pos)) return;
 

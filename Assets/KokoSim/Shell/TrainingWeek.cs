@@ -55,6 +55,17 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static double CampMultiplier(int week) => Calendar.CampMultiplier(week, Training, GameSession.Current.CampSkips);
 
+        /// <summary>
+        /// その選手がスタメンで就いている守備位置（issue #1636）。直近に確定したスタメン（<see cref="GameSession.LastLineup"/>）の位置。
+        /// 居なければ・未確定なら null＝控え扱い（守備練習はグループ内で一番得意な位置を重く伸ばす）。
+        /// </summary>
+        public static KokoSim.Engine.Match.Field.FieldPosition? AssignedPosition(DevelopingPlayer p)
+            => GameSession.Current?.LastLineup?.PositionOf(p.Id);
+
+        /// <summary>選手の練習計画を実効配分へ解決する（プリセットの守備練習はその選手のふだんのグループ・issue #1636）。</summary>
+        public static IReadOnlyList<MenuAllocation> Resolve(DevelopingPlayer p, TrainingPlan plan = null)
+            => TrainingPresets.Resolve(plan ?? p.Plan ?? TrainingPlan.Default, Budget, p, AssignedPosition(p));
+
         /// <summary>その週にこの選手が練習できるか（学年別カレンダー・引退・オフ期間）。</summary>
         public static bool CanTrain(int grade, int week) => Calendar.CanTrain(grade, week);
 
@@ -65,7 +76,7 @@ namespace KokoSim.Unity.Shell
         public static IReadOnlyCollection<TrainingField> TrainedFields(DevelopingPlayer p, int week)
         {
             if (p.IsRetired || !Calendar.CanTrain(p.Grade, week)) return System.Array.Empty<TrainingField>();
-            return TrainingFields.Trained(TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, Budget));
+            return TrainingFields.Trained(Resolve(p));
         }
 
         /// <summary>その週の休養枠の割合（0〜1）。スランプの立て直し（設計書03 §5.5・issue #1481）が読む。練習できない週は0。</summary>
@@ -97,7 +108,8 @@ namespace KokoSim.Unity.Shell
             if (p.IsRetired || !Calendar.CanTrain(p.Grade, week)) return;
 
             var plan = p.Plan ?? TrainingPlan.Default;   // 未設定は全員バランス型（issue #680）
-            var alloc = TrainingPresets.Resolve(plan, Budget);
+            var assigned = AssignedPosition(p);
+            var alloc = TrainingPresets.Resolve(plan, Budget, p, assigned);
             var stage = Calendar.StageIndex(p.Grade, week);
             var campMult = Calendar.CampMultiplier(week, Training, GameSession.Current.CampSkips) * extraMult;
             // 施設係数を焼き込んだ係数で走らせる（engine SeasonEngine と同じ: training with { FacilityCoef }）。
@@ -110,7 +122,7 @@ namespace KokoSim.Unity.Shell
                 p, alloc, training.ReferenceWeekMinutes,
                 stage, campMult, Stages, training, Skills, Personalities, coaching,
                 // 練習道具は「振っているメニューの分野」にだけ効く（施設係数は全メニュー一律）。
-                Effects.Equipment, roster, cohesionMultiplier);
+                Effects.Equipment, roster, cohesionMultiplier, assigned);
         }
     }
 }
