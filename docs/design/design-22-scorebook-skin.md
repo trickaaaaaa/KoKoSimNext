@@ -27,6 +27,7 @@ supersedes: design-19「デーゲーム・フルNB」の面・枠・影・カー
 | 何を | どこまで | 仕組み |
 |---|---|---|
 | 面・線・カード・行・トップバー・2択切替 | データ画面だけ | 画面ルートに `sbk` クラスを付けた画面の中だけで効く（`scorebook.uss`）。試合中の画面は付けない＝今の昼NBのまま |
+| 試合結果画面と試合画面の左右のチーム欄 | **例外＝専用の器**（§10） | `.sbk` を付けない。`.mres-card`／`.mside-*` と固定色 `--mr-*`／`--ms-*`。昼NBでもスコアブックでもない第三の見た目として §10 が正典 |
 | 書体（Noto Sans JP） | 全画面 | 既定フォント3箇所（`tokens.uss .ui-root`／`KokoSimTheme.uss .root`／`KokoSimTextSettings.asset`）と `.f-body*` `.f-num*` を Noto に向ける |
 | 調子5色 | 全画面 | `ConditionFace` の既定色・`tokens.uss --cond-*`・`ConditionLabels.ColorHex` の3面を同時に変える |
 | 主ボタン | 全画面 | 応援団赤のまま（`--color-cta`） |
@@ -91,7 +92,7 @@ supersedes: design-19「デーゲーム・フルNB」の面・枠・影・カー
 | **G3 残りのデータ画面** | Scout / Management / Career / Records / PracticeMatch / TournamentPreview / MatchPreview / MatchResult※ / NewGameSetup / SaveSlots / TitleScreen | 画面別スクショ承認 |
 | **G4 正典の反映** | CLAUDE.md「UI原則」・UI-BUILD-METHOD.md・design-16/19 に置換注記。不要になった旧部品・Plex/Oswald の扱い。メモリ更新 | main へのマージ判断 |
 
-> ※ **MatchResult は現在 scorebook の対象外**（2026-11-26 確認・issue #1283）。G3 の時点（2026-11-09）では他の画面と同じく画面ルートに `sbk` を付けていたが、その後 #1198（コミット 9051f09e）で試合結果画面は専用の器（`.mres-card`・色は `tokens.uss` の `--mr-*`／`--ms-*`）へ作り直され、`MatchResult.uxml` は `sbk` も `scorebook.uss` も使っていない。試合画面の左右のチーム欄（`.mside-*`・`--ms-*`）も同様に #1197（c9584a73）で専用の器になった。新しい見た目の仕様・書体・色の決め方の整理は**オーナー確認待ち（issue #1283 の未了項目）**で、本書にはまだ書かない。
+> ※ **MatchResult は G3 の対象から外す**（2026-11-28 オーナー判断・issue #1673）。G3 の時点（2026-11-09）では他の画面と同じく画面ルートに `sbk` を付けていたが、その後 #1198（コミット 9051f09e）で試合結果画面は専用の器へ作り直され、`MatchResult.uxml` は `sbk` も `scorebook.uss` も使っていない。この見た目を正とし、器・色・書体は §10 に書く（試合画面の左右のチーム欄 #1197 も同じ扱い）。
 
 試合中の画面（MatchLive / MatchScreen / MatchDetail の盤面 / 交代パネル）は G0 の書体・調子色だけが効き、面は今のまま。
 
@@ -156,3 +157,61 @@ supersedes: design-19「デーゲーム・フルNB」の面・枠・影・カー
 - **G4（正典の反映）（2026-11-10）**: CLAUDE.md「UI原則」②③④と書体ルール、スコアブック・スキンの注記を改訂。
   UI-BUILD-METHOD.md にトークン（`.sbk` の読み替え）・器（`sbk` の付け方と新部品の表）・書体ルール（本文・数字＝Noto）を反映。
   design-16 / design-19 の冒頭に置き換えの注記。Plex・Oswald はどこからも参照されていなかったので、ユーザー判断でフォント・生成アセット・ライセンス文を削除した（2026-11-10。FontAssetBuilder の本番リストからも外した）
+
+## 10. 例外の器：試合結果画面と試合画面の左右のチーム欄（2026-11-28 オーナー決定・issue #1673）
+
+**決定**: #1197（試合画面の左右のチーム欄）と #1198（試合結果画面）で作り直した見た目を**正**とする。昼NB（design-19 の `.card`）にも
+スコアブック（`.sbk`）にも載せず、**この2画面だけ専用の器を使う例外**として扱う。部品辞書（UI-BUILD-METHOD）へは載せない
+（器を他画面へ広げない）。画面のコードは変えない。元になったモックはリポジトリ外（GameResult.mock／GameScreen.mock）にあり、下の値は実装（`Assets/UI/MatchResult.uss`・`components.uss` の `MatchSidePanel` 節・`tokens.uss`）から書き起こしたもの。
+
+### 10.1 対象と器
+
+| 画面 | クラス | 置き場所 |
+|---|---|---|
+| 試合結果画面（`MatchResult.uxml`） | `.mres-*`（器は `.mres-card`） | `Assets/UI/MatchResult.uss` |
+| 試合画面（MatchLive）の左右のチーム欄 | `.mside-*`（器は `.mside`） | `Assets/UI/Components/components.uss` の MatchSidePanel 節 |
+
+- 器は**淡い1px枠の白に近いカード**（面 `--ms-panel`・枠 `--ms-edge`・角丸 `.mres-card` 14px／`.mside` 12px）。インク太枠・ベタ影は使わない（昼NBではない）。
+  一方、面は紙色＋白カードの `.sbk` とも違い、トークンも別（`--ms-*`）。画面の地は `--ms-chip`（`.mres-root`）。
+- 区切りは**墨の線**で付ける: 欄の見出しの下は 2px の `--ms-ink`、表の頭は上 2px／合計行の上は 1.5px の `--ms-ink`、行の区切りは 1px の `--ms-chip`、表の見出し行の下だけ 1px の `--mr-rule`。
+- 間隔は margin、枠は border で作る（USS に gap・box-shadow が無い）。数字の列は**固定幅＋右寄せ**で桁を揃える（等幅数字に頼らない）。
+- **スクールカラーは使わない**。左右どちらのチームも同じ固定色（自校／相手で塗り分けない）。
+- 主ボタンは応援団赤、という全画面の掟はこの2画面では出番が無い（試合結果の「閉じる」は墨の塗り `--ms-ink`・白文字・角丸10px・48px）。
+
+### 10.2 色（`tokens.uss`・直書き禁止）
+
+| グループ | トークン | 使い所 |
+|---|---|---|
+| 地・枠・墨（2画面で共有） | `--ms-panel` 欄の地／`--ms-edge` 欄の枠／`--ms-ink` 主文字・太い線／`--ms-ink-2` 控えの名前・「閉じる」のホバー／`--ms-tx-2` `--ms-tx-3` 補助文字（濃→淡）／`--ms-chip` 札の地・行の区切り・画面の地 | 両画面 |
+| 試合画面の欄だけ | `--ms-bench-edge` 控えの背番号の枠／`--ms-atbat` 今の打者の行の地／`--ms-atbat-ink` 今の打者の名前（山吹を濃くした色） | `.mside-*` |
+| 守備位置チップ | `--ms-pos-{p,c,if,of,dh}-{bg,tx}`＝投（赤系）・捕（青系）・内野（橙系）・外野（緑系）・指名打者（紫系）の淡い地＋濃い文字 | 両画面（結果画面の `.mres-pos` は欄と同じ色を使う） |
+| 試合結果だけ | `--mr-zero` 0 を薄く／`--mr-muted` ×・凡打の文字／`--mr-rule` 見出しの下線／`--mr-hr` 本塁打（数字と札の地） | `.mres-*` |
+| 打席結果の札 | `--mr-pa-{hit,walk,err}-{bg,tx,edge}`＝安打系（赤）・四死球（緑）・失策出塁（紫）の地・文字・枠。本塁打は `--mr-hr` の地に白文字。その他は札なしで `--mr-muted`、打席に立っていない欄は `--mr-rule` の「·」 | `.mres-pa` |
+
+調子5色（顔アイコン `cond-face`）は全画面共通のまま（縁は透明＝`--face-ring` を0に）。
+
+### 10.3 書体
+
+書体は全画面の3役（design-22 §3）の範囲内で、この2画面の役割分担は次のとおり。
+
+| 役割 | 書体 | 対象 |
+|---|---|---|
+| 明朝 ExtraBold | Shippori Mincho B1 800 | 画面の見出し・校名（`.mres-head__title`／`.mside-head__title`）、回ごとの得点・合計・打順番号、**選手名**（`.mres-name`／`.mside-row__name`／`.mside-pitcher__name`／`.mside-bench__name`） |
+| サンセリフ Bold | Noto Sans JP Bold（`.f-body-bd`） | 守備位置チップ・背番号・札など小さい文字 |
+| サンセリフ／数字 | Noto Sans JP（`.f-body`／`.f-num`／`.f-num-bd`） | 表の数値・列見出し・補助文字 |
+
+- 選手名の太さはモックの 700 でなく **800 に上げて**使う（Unity はブラウザより細く出るため。2026-11-21 監督決定）。登録は `tokens.uss` の ExtraBold 群に `.mres-*`／`.mside-*__name` として載っている。
+- 主な級数: 結果画面の見出し28px・校名24px・スコア合計26px・得点20px・選手名16px・表の数値16px・列見出し11px／欄の校名21px・選手名16px・控えの名前15px・位置チップ12px。字間は見出し・校名・名前だけ広げる（0.06〜0.16em）。
+- 書体の監査（許可: Noto Sans JP・Shippori Mincho B1・DotGothic16・Dela Gothic One〈ランクの文字だけ〉）は他画面と同じ。この2画面でも許可外ゼロを保つ。
+
+### 10.4 寸法の要点（結果画面）
+
+- 画面は 1600×900 基準。見出し帯 52px → スコアのカード（`.mres-card`・内側 24×32）→ 両チームの成績（左右の列＝同じ ScrollView の中・ここだけスクロール）。
+- 表は3種（打撃・投手・打席結果）で作りを共通にする: 行の最低高 38px・見出し行 30px、列の間隔 4px（打席結果は 6px）、列の塊の間は +10px。
+- 打席結果の札は高さ 26px・角丸 6px・13px。安打系・四死球・失策出塁は枠 1px。
+
+### 10.5 守るべきこと（この2画面を触るとき）
+
+1. 他の画面へ `.mres-card`／`.mside-*`／`--mr-*`／`--ms-*` を持ち出さない。新しい画面は `.card`＋`.sbk`（データ画面）または昼NB（試合中）に従う。
+2. 色・寸法は `var(--...)` から取り、この節の役割分担を崩さない（新しい色が要るときは `--mr-*`／`--ms-*` に足して §10.2 を更新する）。
+3. ui.md の掟（守備位置はプレイヤーが決める・説明文を足さない等）は、この2画面でも変わらず効く。
