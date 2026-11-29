@@ -1271,6 +1271,21 @@ screens:
       # 設定は PlayerPrefs（この機械の好み）に残るので、下げた音量を戻しておく
       - click: .ucp-arrow[3]
 
+  - id: settings-display-1843
+    name: "設定の画面：全画面ではモニタの解像度で固定（解像度の行なし）／ウインドウのときだけ解像度を選べる（issue #1843）"
+    steps:
+      - new_game: {seed: 1}
+      - show: SaveSlots
+      - wait: 5
+      - click: .seg-tab[1]
+      - wait: 5
+      - shot: 01-fullscreen
+      - click: .seg-tab[4]
+      - wait: 5
+      - shot: 02-windowed
+      # 設定は PlayerPrefs に残るので全画面へ戻しておく
+      - click: .seg-tab[3]
+
   # ── 赴任イベントとチュートリアル（issue #1496） ──
 
   - id: arrival-tutorial-1496-new
