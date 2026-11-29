@@ -1438,7 +1438,7 @@ public static class FieldingResolver
         // 守備の巧さは上乗せだけ（issue #740）。守備50未満で予算を滞空時間より短くすると、反応＋脚力で走る絵では
         // 落下点に先着しているのに安打になる。下手さは反応遅延（ReactionDelaySeconds）で判定にも絵にも既に出ている。
         var routeFactor = Math.Max(1.0, 1.0 + (fielder.Attributes.Fielding - 50) * coeff.CatchReachFieldingSlope);
-        return Math.Min(hangTime * coeff.CatchReachFactor, coeff.CatchReachCapSeconds) * routeFactor;
+        return Math.Min(hangTime * coeff.CatchReachFactorFor(fielder.Position), coeff.CatchReachCapSeconds) * routeFactor;
     }
 
     /// <summary>捕球エラー（Catching）ロール。実際に捕った野手 <paramref name="f"/> の Catching で引く（issue #985）。rng を1回消費（守備力連動, issue #123）。

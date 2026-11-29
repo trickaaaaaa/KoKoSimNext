@@ -805,6 +805,7 @@ public static class CoefficientsLoader
         private static readonly FieldingCoefficients D = new();
         public double FlyApexThresholdM { get; set; } = D.FlyApexThresholdM;
         public double CatchReachFactor { get; set; } = D.CatchReachFactor;
+        public double OutfieldCatchReachFactor { get; set; } = D.OutfieldCatchReachFactor;
         public double WallCatchZoneM { get; set; } = D.WallCatchZoneM;
         public double WallCatchPenaltySeconds { get; set; } = D.WallCatchPenaltySeconds;
         public double ThrowTransferSeconds { get; set; } = D.ThrowTransferSeconds;
@@ -920,6 +921,7 @@ public static class CoefficientsLoader
         {
             FlyApexThresholdM = FlyApexThresholdM,
             CatchReachFactor = CatchReachFactor,
+            OutfieldCatchReachFactor = OutfieldCatchReachFactor,
             WallCatchZoneM = WallCatchZoneM,
             WallCatchPenaltySeconds = WallCatchPenaltySeconds,
             ThrowTransferSeconds = ThrowTransferSeconds,

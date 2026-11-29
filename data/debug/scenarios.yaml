@@ -205,7 +205,7 @@ scenarios:
     top: true
     outs: 0
     bases: [1]
-    seed: 20261130990 # issue #1802: 外野の空中捕球に加速を入れて打球の結末が動いたため選び直し
+    seed: 20261131038 # issue #1802: 外野の空中捕球に加速を入れて打球の結末が動いたため選び直し
   - id: flyread-force-lab
     name: フライの読み・外野ゴロ（待った一塁走者が二塁で封殺・1回表無死一塁）
     away: { school: "AI:tier=C" }
@@ -405,7 +405,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 20263895 # issue #1802: 外野の空中捕球に加速を入れて打球の結末が動いたため選び直し
+    seed: 20264084 # issue #1802: 外野の空中捕球に加速を入れて打球の結末が動いたため選び直し
 
   - id: fly-near-miss-right-lab
     name: 守備検証・横へ追ってあと一歩届かない・球は右手側（1回表無死）

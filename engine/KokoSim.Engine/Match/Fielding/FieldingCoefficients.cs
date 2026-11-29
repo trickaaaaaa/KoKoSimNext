@@ -52,10 +52,24 @@ public sealed record FieldingCoefficients
     /// 捕れず、捕球余裕が小さい負になる＝3Dでは「背走ジャンピングで届かない」芝居で描かれる（棒立ちで落ちる絵にならない）。
     /// issue #976 で一度 0.845 にしたが、外野フライ全般が落ちて打率が .253→.272 に上がったため 0.895 へ戻した
     /// （本塁打を削った分の得点は <see cref="WallCatchZoneM"/> のフェンス際の捕りにくさで戻す）。
-    /// issue #1802 で 0.895→1.05: 外野手の空中捕球に加速（<see cref="OutfielderAccelMps2"/>）を入れて短いライナーを捕りにくく
-    /// したぶん、滞空の長い飛球の側で戻した（グラブ・飛びつきで届く分の猶予。1.0 を超えるのはそのため）。
-    /// Statcast の Catch Probability と同じ形（短い滞空ほど届く距離が大きく縮む）に寄せつつ、外野の捕球率と得点を保つ。</summary>
-    public double CatchReachFactor { get; init; } = 1.05;
+    /// issue #1802 以降、外野手は <see cref="OutfieldCatchReachFactor"/> を使う（ここは内野手・投手・捕手）。</summary>
+    public double CatchReachFactor { get; init; } = 0.895;
+
+    /// <summary>
+    /// 外野手の空中捕球の予算倍率（issue #1802）。<see cref="CatchReachFactor"/> の外野手版。外野手の空中捕球に
+    /// 加速（<see cref="OutfielderAccelMps2"/>）を入れて短いライナーを捕りにくくしたぶん、滞空の長い飛球の側で戻す
+    /// （1.0 を超えるのはグラブ・飛びつきで届く分の猶予）。内野手と分けたのは、共通の係数を上げると加速の無い内野手の
+    /// ポップフライまで捕りやすくなり、内野フライのアウトが帯（1試合2〜4本）を超えたため（CI 実測 4.15本）。
+    /// </summary>
+    public double OutfieldCatchReachFactor { get; init; } = 1.08;
+
+    /// <summary>その守備位置の空中捕球の予算倍率（外野手は <see cref="OutfieldCatchReachFactor"/>、ほかは <see cref="CatchReachFactor"/>）。</summary>
+    public double CatchReachFactorFor(KokoSim.Engine.Match.Field.FieldPosition position)
+        => position is KokoSim.Engine.Match.Field.FieldPosition.LeftField
+            or KokoSim.Engine.Match.Field.FieldPosition.CenterField
+            or KokoSim.Engine.Match.Field.FieldPosition.RightField
+            ? OutfieldCatchReachFactor
+            : CatchReachFactor;
 
     /// <summary>
     /// フェンス際の捕りにくさ（issue #976・2026-11-15 監督決定 案c）: 落下点がフェンスからこの距離[m]より内側だと、
@@ -633,12 +647,13 @@ public sealed record FieldingCoefficients
     public double InfielderLateralSpeedFactor { get; init; } = 1.0;
 
     /// <summary>
-    /// 外野手の加速度[m/s²]（issue #1802）。空中捕球（着地点・通り道のライナー）と外野の打球回収の到達時間に効く。
+    /// 外野手の加速度[m/s²]（issue #1802）。空中捕球（着地点・通り道のライナー）の到達時間に効く（外野の打球回収には効かせない）。
     /// 式は <see cref="InfielderAccelMps2"/> と同じ（立ち上がり距離までは等加速度、その先はトップスピード）。
     /// 0以下＝無効値（旧式＝一歩目から全力）。
     /// <para>採用値 6.0（issue #1802）: 旧式は滞空の短いライナーに甘かった（打ってから 2.28s で 10.4m 先の打球を 97% 捕る。
-    /// Statcast では投球から 2.7s＝打ってから約 2.28s・34ft で 6%）。加速 6 と <see cref="CatchReachFactor"/> 1.05 の組で
-    /// 36% まで下がり、外野の捕球率（53.0%→52.3%）・得点・打率は帯の中に残る。外野の打球回収には効かせない
+    /// Statcast では投球から 2.7s＝打ってから約 2.28s・34ft で 6%）。加速 6 と <see cref="OutfieldCatchReachFactor"/> 1.08 の組で
+    /// 66% まで下がり、外野の捕球率（53.0%）・得点・打率は main とほぼ同じ。捕球率50%の距離は打ってから 2.88/4.33/5.48s で
+    /// 15.5/26/35.5m（MLB 約13/26/35m。main 16/25/32m）＝長い飛球はメジャーの形に合い、短いライナーはまだ甘め。外野の打球回収には効かせない
     /// （<see cref="FieldingResolver.ReachTime"/> の注記）。</para>
     /// </summary>
     public double OutfielderAccelMps2 { get; init; } = 6.0;
