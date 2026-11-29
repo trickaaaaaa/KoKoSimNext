@@ -2525,6 +2525,9 @@ screens:
       - show: SaveSlots
       - wait: 8
       - shot: 04-save
+      - show: TrainingPlan
+      - wait: 8
+      - shot: 05-training
 
   - id: font-crisp-1843-1600
     name: "文字の荒れの切り分け：倍率 1.000（1600×900）のホーム・メンバー・選手一覧・セーブ（issue #1843）"
@@ -2545,6 +2548,9 @@ screens:
       - show: SaveSlots
       - wait: 8
       - shot: 04-save
+      - show: TrainingPlan
+      - wait: 8
+      - shot: 05-training
 
   - id: font-crisp-1843-1674
     name: "文字の荒れの切り分け：倍率 1.046（1674×942）のホーム・メンバー・選手一覧・セーブ（issue #1843）"
@@ -2565,6 +2571,9 @@ screens:
       - show: SaveSlots
       - wait: 8
       - shot: 04-save
+      - show: TrainingPlan
+      - wait: 8
+      - shot: 05-training
 
   - id: font-crisp-1843-1920
     name: "文字の荒れの切り分け：倍率 1.200（1920×1080）のホーム・メンバー・選手一覧・セーブ（issue #1843）"
@@ -2585,6 +2594,9 @@ screens:
       - show: SaveSlots
       - wait: 8
       - shot: 04-save
+      - show: TrainingPlan
+      - wait: 8
+      - shot: 05-training
       - show: HomeDashboard
       - wait: 8
       - call: FontCompareVariant.Apply("mincho90")
@@ -2668,6 +2680,9 @@ screens:
       - show: SaveSlots
       - wait: 8
       - shot: 04-save
+      - show: TrainingPlan
+      - wait: 8
+      - shot: 05-training
 
   - id: font-crisp-1843-3200
     name: "文字の荒れの切り分け：倍率 2.000（3200×1800）のホーム・メンバー・選手一覧・セーブ（issue #1843）"
@@ -2688,6 +2703,9 @@ screens:
       - show: SaveSlots
       - wait: 8
       - shot: 04-save
+      - show: TrainingPlan
+      - wait: 8
+      - shot: 05-training
 
   - id: font-survey-1843
     name: "どの書体が何pxで使われているかの数え上げ（issue #1843・コンソールに [FontSurvey] を出す）"
