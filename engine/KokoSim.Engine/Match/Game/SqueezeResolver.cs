@@ -19,6 +19,12 @@ public readonly record struct SqueezeOutcome(int Runs, bool BatterOut, bool Runn
     /// <summary>ウエスト（外された球）で打者がバントできなかったか。<see cref="BuntResult.MissedBunt"/> のうち
     /// 打者がバットを出さなかった側＝ボールのカウント。打者が空振りした側は false（ストライクのカウント）。</summary>
     public bool Wasted { get; init; }
+
+    /// <summary>守備が本塁へ投げたか（issue #1841。<see cref="SqueezeResolver.Resolve"/> の送球先の選択そのもの）。
+    /// true のとき一塁へは投げていない＝<see cref="Bunt"/> が <see cref="BuntResult.ForceOutAtHome"/>（刺した・
+    /// 三塁走者はタッチアウト）か <see cref="BuntResult.FieldersChoice"/>/<see cref="BuntResult.InfieldHit"/>
+    /// （セーフ・三塁走者は生還）。絵（<see cref="Timeline.TimelineBuilder.BuildBunt"/>）が判定どおり本塁の勝負を描くための印。</summary>
+    public bool ThrewHome { get; init; }
 }
 
 /// <summary>
@@ -79,7 +85,7 @@ public static class SqueezeResolver
                 return (homeSafe
                     ? new SqueezeOutcome(1, BatterOut: false, RunnerOut: false, afterHomeThrow)
                     : new SqueezeOutcome(0, BatterOut: false, RunnerOut: true, BuntResult.ForceOutAtHome))
-                    with { BuntThrowScatter = buntScatter, BuntFielding = buntFielding };
+                    with { BuntThrowScatter = buntScatter, BuntFielding = buntFielding, ThrewHome = true };
             case BuntResult.PopOut:
             case BuntResult.PopOutDoubledOff:
                 // 小フライ→三塁走者は動かず釘付けのまま（RunnerOutは三塁走者専用のフィールドなのでfalse固定）。
