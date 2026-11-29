@@ -64,6 +64,7 @@ public static class AutumnFlowEngine
         // 2) 地区大会。県の出場枠（BerthsFor）を集約して地区王者と順位を決める。regionals の並びで決定論。
         var regionResults = new List<RegionResult>();
         var senbatsuPlacements = new Dictionary<string, IReadOnlyList<School>>();
+        var lossMargins = new Dictionary<int, int>();   // センバツ選考の比較枠が使う「負けた試合の点差」（issue #1852）
         foreach (var rf in regionals.Regions)
         {
             var prefs = prefTable.InRegion(rf.Region);
@@ -78,6 +79,7 @@ public static class AutumnFlowEngine
                 if (!prefResults.TryGetValue(p.Id, out var pr)) continue;
                 placement = pr.FinalPlacement;
                 champion = pr.Champion;
+                foreach (var (id, m) in pr.LossMargins) lossMargins[id] = m;
             }
             else
             {
@@ -92,6 +94,7 @@ public static class AutumnFlowEngine
                 var knock = Knockout.Run(entrants, coeff, rng, thirdPlaceMatch: true);
                 placement = knock.Placement;
                 champion = knock.Champion;
+                foreach (var (id, m) in knock.LossMargins) lossMargins[id] = m;
             }
 
             regionResults.Add(new RegionResult(rf.Region, champion, placement, rf.ChampionToJingu));
@@ -106,7 +109,7 @@ public static class AutumnFlowEngine
         var jinguChampionRegion = regionResults.First(r => r.Champion.Id == jinguChampion.Id).Region;
 
         // 4) センバツ選考。地区別一般枠＋神宮優勝地区の+1枠（21世紀枠は非採用＝成績ベース, 設計書05 §4）。
-        var senbatsu = SenbatsuSelection.Select(senbatsuPlacements, senbatsuBerths, jinguChampionRegion);
+        var senbatsu = SenbatsuSelection.Select(senbatsuPlacements, senbatsuBerths, jinguChampionRegion, lossMargins);
 
         return new AutumnFlowResult(
             year, prefResults, regionResults, jinguField, jinguChampion, jinguChampionRegion, senbatsu);

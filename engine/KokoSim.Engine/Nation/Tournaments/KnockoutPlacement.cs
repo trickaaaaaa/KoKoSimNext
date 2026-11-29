@@ -19,7 +19,7 @@ public static class ThirdPlaceRule
 
 /// <summary>
 /// 対話プレイ済み <see cref="TournamentRunner"/> の <see cref="BracketMatch"/> 列から、
-/// <see cref="Knockout"/> と同じ規則（優勝→準優勝→ベスト4…、同ラウンド内は強さ降順→Id）で
+/// <see cref="Knockout"/> と同じ規則（優勝→準優勝→ベスト4…、同ラウンド内は <see cref="LoserOrdering"/> の順）で
 /// 順位付きプレースメントを組み立てる（設計書05 §1.5b）。
 ///
 /// <para><b>存在理由</b>: <see cref="TournamentRunner"/> は自校の対話プレイ・観戦の両方に対応する
@@ -55,14 +55,25 @@ public static class KnockoutPlacement
                 placement.Add(byId(thirdPlace.LoserId));
                 continue;
             }
-            var losers = byRound[i]
-                .Select(m => byId(m.LoserId))
-                .OrderByDescending(s => s.Strength)
-                .ThenBy(s => s.Id);
-            placement.AddRange(losers);
+            // 同じ回の敗者は「負けた相手の最終順位→点差→強さ→ID」で並べる（Knockout.Run と同じ関数・issue #1852）。
+            var losses = byRound[i]
+                .Select(m => new RoundLoss(byId(m.LoserId), m.WinnerId, m.WinnerScore - m.LoserScore));
+            placement.AddRange(LoserOrdering.Order(losses, LoserOrdering.RankIndex(placement)).ToList());
         }
 
         return placement;
+    }
+
+    /// <summary>
+    /// 校ID→敗退が決まった試合（3位決定戦を除く）の点差。<see cref="Knockout.Run"/> の
+    /// <see cref="KnockoutResult.LossMargins"/> と同じ意味（センバツ選考の入力・issue #1852）。優勝校は持たない。
+    /// </summary>
+    public static IReadOnlyDictionary<int, int> LossMargins(IReadOnlyList<BracketMatch> matches)
+    {
+        var d = new Dictionary<int, int>();
+        foreach (var m in matches)
+            if (!m.IsThirdPlace) d[m.LoserId] = m.WinnerScore - m.LoserScore;
+        return d;
     }
 
     /// <summary>

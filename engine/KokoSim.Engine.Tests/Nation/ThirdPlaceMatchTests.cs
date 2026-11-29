@@ -144,7 +144,7 @@ public sealed class ThirdPlaceMatchTests
     }
 
     [Fact]
-    public void Spectated_WithoutThirdPlaceMatch_PlaysNoExtraGame_AndKeepsStrengthOrder()
+    public void Spectated_WithoutThirdPlaceMatch_PlaysNoExtraGame_AndOrdersSemifinalLosersByOpponentRank()
     {
         var field = Field(15);
         var byId = field.ToDictionary(s => s.Id);
@@ -155,7 +155,9 @@ public sealed class ThirdPlaceMatchTests
         Assert.DoesNotContain(matches, m => m.IsThirdPlace);
         Assert.Equal(15, matches.Count);
         var placement = KnockoutPlacement.FromMatches(matches, id => byId[id]);
-        Assert.True(placement[2].Strength >= placement[3].Strength);
+        // 3位決定戦が無いときの準決勝敗者は、負けた相手の最終順位が上（優勝校に負けた方）が上（issue #1852）。
+        var semifinalLossOf = matches.Where(m => m.RoundsRemaining == 2).ToDictionary(m => m.LoserId, m => m.WinnerId);
+        Assert.Equal(placement[0].Id, semifinalLossOf[placement[2].Id]);
     }
 
     [Fact]

@@ -40,7 +40,14 @@ namespace KokoSim.Unity.Shell
             };
             foreach (var r in otherRegions) placements[r.Region] = ResolveSchools(r.PlacementIds);
 
-            var field = SenbatsuSelection.Select(placements, new SenbatsuBerths(), jinguChampionRegion);
+            // 関東・東京の比較枠（issue #1852）が使う「負けた試合の点差」。自地区は自校が出た大会（または同期解決）の記録、
+            // 他地区は集計モデルで解いた記録。点差が無い学校は強さ→ID順に落ちる。
+            var lossMargins = new Dictionary<int, int>();
+            var mine = GameSession.Current.MyRegionLossMargins;
+            if (mine != null) foreach (var kv in mine) lossMargins[kv.Key] = kv.Value;
+            foreach (var r in otherRegions) foreach (var kv in r.LossMargins) lossMargins[kv.Key] = kv.Value;
+
+            var field = SenbatsuSelection.Select(placements, new SenbatsuBerths(), jinguChampionRegion, lossMargins);
             var fieldIds = field.Select(s => s.Id).ToList();
             GameSession.Current.SetPendingSenbatsuField(fieldIds, jinguChampionRegion);
 

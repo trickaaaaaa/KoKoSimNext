@@ -410,10 +410,17 @@ public static class CoefficientsLoader
     private sealed class SenbatsuBerthsDto
     {
         public Dictionary<string, int>? GeneralByRegion { get; set; }
+        public int? KantoTokyoShared { get; set; }
 
-        public SenbatsuBerths ToModel() => GeneralByRegion is null
-            ? new SenbatsuBerths()
-            : new SenbatsuBerths { GeneralByRegion = GeneralByRegion };
+        public SenbatsuBerths ToModel()
+        {
+            var d = new SenbatsuBerths();
+            return d with
+            {
+                GeneralByRegion = GeneralByRegion ?? d.GeneralByRegion,
+                KantoTokyoShared = KantoTokyoShared ?? d.KantoTokyoShared,
+            };
+        }
     }
 
     private sealed class MercyRuleDto

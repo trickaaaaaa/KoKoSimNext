@@ -117,8 +117,11 @@ namespace KokoSim.Unity.Shell
                         TournamentEntry.Schedule, title, thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.Regional));
                     runner.DrainBracketResolution();
                     var byId = field.ToDictionary(s => s.Id);
-                    placement = KnockoutPlacement.FromMatches(runner.BuildBracketView().Matches, id => byId[id])
+                    var matches = runner.BuildBracketView().Matches;
+                    placement = KnockoutPlacement.FromMatches(matches, id => byId[id])
                         .Select(s => s.Id).ToList();
+                    // センバツ選考の比較枠（関東5位×東京準優勝）が使う「負けた試合の点差」（issue #1852）。
+                    GameSession.Current.SetSpectatedRegionalLossMargins(KnockoutPlacement.LossMargins(matches));
                 }
                 return JinguEntry.ContinueFrom(myRegion, placement, yearIndex);
             }
