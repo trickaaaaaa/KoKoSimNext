@@ -2712,3 +2712,4 @@ screens:
       - show: ManagementScreen
       - wait: 8
       - call: FontCompareVariant.Survey()
+      - shot: 01-last
