@@ -79,7 +79,7 @@ public sealed class TrainingPlanTests
 
         var half = NewBatterAt(60);
         DevelopmentModel.TrainWeekPlan(half,
-            new[] { new MenuAllocation(TrainingMenu.Batting, Ref / 2), new MenuAllocation(TrainingMenu.Defense, Ref / 2) },
+            new[] { new MenuAllocation(TrainingMenu.Batting, Ref / 2), new MenuAllocation(TrainingMenu.InfieldDefense, Ref / 2) },
             Ref, 0, 1.0, stages, c);
 
         // ミートは満額の半分の exp。
@@ -164,7 +164,7 @@ public sealed class TrainingPlanTests
         TrainingMenu[] legacyCycle =
         {
             TrainingMenu.Batting, TrainingMenu.PowerHitting, TrainingMenu.PlateDiscipline,
-            TrainingMenu.Strength, TrainingMenu.Defense, TrainingMenu.BaseRunning,
+            TrainingMenu.Strength, TrainingMenu.InfieldDefense, TrainingMenu.BaseRunning,
             TrainingMenu.Throwing, TrainingMenu.Bunt, TrainingMenu.Rest,
         };
         var legacy = HighCapBatter();
@@ -240,7 +240,7 @@ public sealed class TrainingPlanTests
         foreach (var a in alloc) menus.Add(a.Menu);
         Assert.Contains(TrainingMenu.Batting, menus);
         Assert.Contains(TrainingMenu.Pitching, menus);
-        Assert.Contains(TrainingMenu.Defense, menus);
+        Assert.Contains(TrainingMenu.InfieldDefense, menus);
     }
 
     // issue #1224: お任せは休養枠を持たず、配分合計が budget ちょうどになる（配分バーに空白が出ない）。
@@ -278,8 +278,9 @@ public sealed class TrainingPlanTests
         foreach (var a in alloc) Assert.Contains(a.Menu, allowed);
     }
 
-    // issue #1534: 練習画面の配分欄には内野/外野の汎用守備の行が無い。プリセットがそれを使うと、
-    // その分が画面の合計に数えられず「残り 70/300分」と余って見える（守備重視型で起きていた）。
+    // issue #1534: プリセットが練習画面の配分欄に行の無いメニューを使うと、その分が画面の合計に数えられず
+    // 「残り 70/300分」と余って見える（守備重視型で起きていた）。issue #1636 で守備練習は内野/外野/捕手の3行になり、
+    // プリセットの守備練習は選手のふだんのグループ（指定なしは内野）になる＝外野・捕手は選手を渡したときだけ出る。
     [Theory]
     [InlineData(TrainingPreset.PitcherAuto)]
     [InlineData(TrainingPreset.BatterAuto)]
@@ -287,12 +288,12 @@ public sealed class TrainingPlanTests
     [InlineData(TrainingPreset.DefenseFocus)]
     [InlineData(TrainingPreset.AceDevelopment)]
     [InlineData(TrainingPreset.SluggerDevelopment)]
-    public void Presets_DoNotUseGroupDefenseMenus(TrainingPreset preset)
+    public void Presets_UseOnlyInfieldDefense_WhenNoPlayerGiven(TrainingPreset preset)
     {
         foreach (var a in TrainingPresets.Resolve(new TrainingPlan { Preset = preset }, 300))
         {
-            Assert.NotEqual(TrainingMenu.DefenseInfield, a.Menu);
-            Assert.NotEqual(TrainingMenu.DefenseOutfield, a.Menu);
+            Assert.NotEqual(TrainingMenu.OutfieldDefense, a.Menu);
+            Assert.NotEqual(TrainingMenu.CatcherDefense, a.Menu);
         }
     }
 
@@ -320,7 +321,7 @@ public sealed class TrainingPlanTests
             Allocations = new[]
             {
                 new MenuAllocation(TrainingMenu.Batting, 400),
-                new MenuAllocation(TrainingMenu.Defense, 200),
+                new MenuAllocation(TrainingMenu.InfieldDefense, 200),
             },
         };
         var alloc = TrainingPresets.Resolve(over, 300);

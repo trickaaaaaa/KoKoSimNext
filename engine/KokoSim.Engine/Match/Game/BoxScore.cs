@@ -90,3 +90,9 @@ public sealed record PitchTypeBattingLine(int AtBats, int Hits, int HomeRuns)
 
 /// <summary>バッテリー（投手ID×捕手ID）が一緒に取った守備アウト数（設計書23 §2.3・issue #933）。</summary>
 public sealed record BatteryOutsLine(int PitcherId, int CatcherId, int Outs);
+
+/// <summary>
+/// 選手（ID）がその守備位置に就いている間に取った守備アウト数（issue #1636）。自校の「試合で守った位置の適性が育つ」
+/// （<see cref="Season.MatchGrowthModel.ApplyFieldingAptitude"/>）の材料。観測データ＝決定論digestには含めない。
+/// </summary>
+public sealed record FieldingOutsLine(int PlayerId, FieldPosition Position, int Outs);

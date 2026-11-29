@@ -121,7 +121,7 @@ public sealed class NewGrowthEventsTests
         // 同じ分野の練習で、伸びしろアップした選手のほうが伸びる。
         var plain = Fielder(cap: 80);
         var (ability, menu) = n.Domain == GrowthDomain.Defense
-            ? (AbilityKind.Fielding, TrainingMenu.Defense)
+            ? (AbilityKind.Fielding, TrainingMenu.InfieldDefense)
             : (AbilityKind.Contact, TrainingMenu.Batting);
         var t = new TrainingCoefficients();
         var stages = new GrowthStageTable();

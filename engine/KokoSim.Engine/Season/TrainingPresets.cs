@@ -11,6 +11,10 @@ public static class TrainingPresets
     /// <summary>練習時間の最小刻み[分]。配分は必ずこの倍数になる（UIの±ステップと共有）。</summary>
     public const int StepMinutes = 10;
 
+    // プリセットの守備練習の置き場（issue #1636）。解決時に選手のふだんの守備練習（内野／外野／捕手）へ置き換える
+    // （<see cref="Resolve(TrainingPlan,int,TrainingMenu)"/> の defenseMenu）。既定は内野。
+    private const TrainingMenu GroupDefense = TrainingMenu.InfieldDefense;
+
     // 各プリセットのメニュー群＋相対重み（休養枠は置かない＝配分合計が budget ちょうどになる・issue #1224）。重みはメニュー配分の厚み（データ駆動化余地あり）。
     private static readonly (TrainingMenu Menu, double Weight)[] PitcherAuto =
     {
@@ -21,7 +25,7 @@ public static class TrainingPresets
     private static readonly (TrainingMenu Menu, double Weight)[] BatterAuto =
     {
         (TrainingMenu.Batting, 1), (TrainingMenu.PowerHitting, 1), (TrainingMenu.PlateDiscipline, 1),
-        (TrainingMenu.Strength, 1), (TrainingMenu.Defense, 1), (TrainingMenu.BaseRunning, 1),
+        (TrainingMenu.Strength, 1), (GroupDefense, 1), (TrainingMenu.BaseRunning, 1),
         (TrainingMenu.Throwing, 1), (TrainingMenu.Bunt, 1)
     };
 
@@ -30,15 +34,15 @@ public static class TrainingPresets
     // プレイヤーが決めるもの（issue #680）なので、投手向けの配分は「投手お任せ」等を選んだ時だけ。
     private static readonly (TrainingMenu Menu, double Weight)[] Balanced =
     {
-        (TrainingMenu.Batting, 2), (TrainingMenu.Pitching, 1), (TrainingMenu.Defense, 1),
+        (TrainingMenu.Batting, 2), (TrainingMenu.Pitching, 1), (GroupDefense, 1),
         (TrainingMenu.BaseRunning, 1), (TrainingMenu.Strength, 1), (TrainingMenu.Throwing, 1),
     };
 
-    // 練習画面の配分欄に行が無いメニュー（内野/外野の汎用守備）はプリセットに入れない。入れるとその分が
+    // 練習画面の配分欄に行が無いメニューはプリセットに入れない。入れるとその分が
     // 画面の合計に数えられず「残り 70/300分」と余って見えた（issue #1534）。
     private static readonly (TrainingMenu Menu, double Weight)[] DefenseFocus =
     {
-        (TrainingMenu.Defense, 3), (TrainingMenu.Throwing, 2), (TrainingMenu.Batting, 1)
+        (GroupDefense, 3), (TrainingMenu.Throwing, 2), (TrainingMenu.Batting, 1)
     };
 
     private static readonly (TrainingMenu Menu, double Weight)[] AceDevelopment =
@@ -50,18 +54,38 @@ public static class TrainingPresets
     private static readonly (TrainingMenu Menu, double Weight)[] SluggerDevelopment =
     {
         (TrainingMenu.PowerHitting, 3), (TrainingMenu.Batting, 2), (TrainingMenu.Strength, 2),
-        (TrainingMenu.Defense, 1)
+        (GroupDefense, 1)
     };
 
-    /// <summary>プランを実効配分（分）へ解決する。</summary>
+    /// <summary>プランを実効配分（分）へ解決する。プリセットの守備練習は内野守備練習（選手が分かるなら下の多重定義を使う）。</summary>
     public static IReadOnlyList<MenuAllocation> Resolve(TrainingPlan plan, int budgetMinutes)
+        => Resolve(plan, budgetMinutes, GroupDefense);
+
+    /// <summary>
+    /// プランを実効配分（分）へ解決する。プリセットの守備練習は選手のふだんの守備練習
+    /// （<see cref="DefenseGroups.HomeMenu"/>＝就いている位置のグループ、控えは一番得意な位置のグループ・issue #1636）。
+    /// </summary>
+    public static IReadOnlyList<MenuAllocation> Resolve(TrainingPlan plan, int budgetMinutes,
+        DevelopingPlayer player, Match.Field.FieldPosition? assignedPosition)
+        => Resolve(plan, budgetMinutes, DefenseGroups.HomeMenu(player, assignedPosition));
+
+    /// <summary>プランを実効配分（分）へ解決する。プリセットの守備練習は <paramref name="defenseMenu"/> にする。</summary>
+    public static IReadOnlyList<MenuAllocation> Resolve(TrainingPlan plan, int budgetMinutes, TrainingMenu defenseMenu)
     {
         if (budgetMinutes <= 0) return System.Array.Empty<MenuAllocation>();
 
         if (plan.Preset == TrainingPreset.Custom)
             return ResolveCustom(plan.Allocations, budgetMinutes);
 
-        return DistributeByWeight(TableFor(plan.Preset), budgetMinutes);
+        var table = TableFor(plan.Preset);
+        if (defenseMenu != GroupDefense)
+        {
+            var swapped = new (TrainingMenu Menu, double Weight)[table.Length];
+            for (var i = 0; i < table.Length; i++)
+                swapped[i] = (table[i].Menu == GroupDefense ? defenseMenu : table[i].Menu, table[i].Weight);
+            table = swapped;
+        }
+        return DistributeByWeight(table, budgetMinutes);
     }
 
     /// <summary>実効配分のうち休養枠が週の練習時間（<paramref name="budgetMinutes"/>）に占める割合（0〜1）。</summary>

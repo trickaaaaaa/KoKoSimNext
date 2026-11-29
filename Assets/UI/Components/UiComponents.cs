@@ -317,7 +317,7 @@ namespace KokoSim.Unity.Components
 
         /// <summary>
         /// 練習メニュー → 積み上げバー色クラス（tokens.uss --tm-*）の対応（Issue #133・ユーザー確定
-        /// 「メニュー別に色分け」）。ポジション別守備＋内外野汎用は判別不能な色数になるため defpos の
+        /// 「メニュー別に色分け」）。守備練習（内野/外野/捕手・issue #1636）は守備列の defpos の
         /// 1色に集約。休養は空文字＝塗らない（バー右側の余白として残す）。
         /// </summary>
         public static string TrainingMenuColorClass(KokoSim.Engine.Season.TrainingMenu m) => m switch
@@ -328,7 +328,6 @@ namespace KokoSim.Unity.Components
             KokoSim.Engine.Season.TrainingMenu.GroundBallHitting => "groundball",
             KokoSim.Engine.Season.TrainingMenu.PlateDiscipline => "discipline",
             KokoSim.Engine.Season.TrainingMenu.Strength => "strength",
-            KokoSim.Engine.Season.TrainingMenu.Defense => "defense",
             KokoSim.Engine.Season.TrainingMenu.Throwing => "throwing",
             KokoSim.Engine.Season.TrainingMenu.BaseRunning => "baserun",
             KokoSim.Engine.Season.TrainingMenu.Bunt => "bunt",
@@ -337,7 +336,7 @@ namespace KokoSim.Unity.Components
             KokoSim.Engine.Season.TrainingMenu.VelocityTraining => "velocity",
             KokoSim.Engine.Season.TrainingMenu.Running => "running",
             KokoSim.Engine.Season.TrainingMenu.Rest => "",
-            _ => "defpos",   // ポジション別守備9種＋内野/外野汎用
+            _ => "defpos",   // 守備練習（内野/外野/捕手）
         };
 
         // ===== TimeAllocSlider（練習時間ドラッグバー・issue #222②）=====

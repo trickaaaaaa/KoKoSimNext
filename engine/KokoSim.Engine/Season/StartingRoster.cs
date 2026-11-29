@@ -29,7 +29,7 @@ public static class StartingRoster
         foreach (var p in roster)
         {
             var grade = p.Grade;
-            var alloc = TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, budget);
+            var alloc = TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, budget, p, null);
             try
             {
                 // 過去の学年を順に回す（1年生の1年 → 2年生の1年）。成長段階・練習可否は当時の学年で引く。

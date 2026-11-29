@@ -91,7 +91,7 @@ public sealed class CoachingAndFacilityTests
                  {
                      (AbilityKind.Velocity, TrainingMenu.VelocityTraining),
                      (AbilityKind.Contact, TrainingMenu.Batting),
-                     (AbilityKind.Fielding, TrainingMenu.Defense),
+                     (AbilityKind.Fielding, TrainingMenu.InfieldDefense),
                  })
         {
             var legacy = new DevelopingPlayer();
@@ -122,7 +122,7 @@ public sealed class CoachingAndFacilityTests
                  {
                      (AbilityKind.Velocity, TrainingMenu.VelocityTraining),
                      (AbilityKind.Contact, TrainingMenu.Batting),
-                     (AbilityKind.Fielding, TrainingMenu.Defense),
+                     (AbilityKind.Fielding, TrainingMenu.InfieldDefense),
                      (AbilityKind.Speed, TrainingMenu.BaseRunning),
                  })
         {

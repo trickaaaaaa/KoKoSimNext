@@ -50,18 +50,19 @@ public sealed class EffectiveFieldingTests
     }
 
     [Fact]
-    public void Rank_AtAptitude30_MatchesIssueTableExample_53()
+    public void Rank_AtAptitude30_IsSteeperBelowNeutral_46()
     {
-        // issue本文の例表: 守備力60・適性30 → 実効53。
+        // 守備力60・適性30 → 実効46（基準より下は傾き0.012＝×0.76・issue #1636。旧0.006では53）。
         var p = PlayerWith(fielding: 60 - AbilityScale.Delta, aptitude: 30);
-        Assert.Equal(53, EffectiveFielding.Rank(p, FieldPosition.ThirdBase, Coeff) + AbilityScale.Delta);   // 今の物差しの値（issue #1080）
+        Assert.Equal(46, EffectiveFielding.Rank(p, FieldPosition.ThirdBase, Coeff) + AbilityScale.Delta);   // 今の物差しの値（issue #1080）
     }
 
     [Fact]
     public void AptitudeFactor_ClampsAtMin0_60AndMax1_30_OutsideNormalRange()
     {
-        // 通常の適性域(0〜99)では理論クランプ(0.60/1.30)に届かない（issue本文の指摘どおり）。
+        // 上限1.30は通常の適性域(0〜99)では届かない。下限0.60は基準より下の傾き0.012（issue #1636）で適性16以下から効く。
         // クランプそのものは AptitudeFactor の式レベルで検証する（極端値で直接踏む）。
+        Assert.Equal(0.60, Coeff.AptitudeFactor(10));
         Assert.Equal(1.30, Coeff.AptitudeFactor(200));
         Assert.Equal(0.60, Coeff.AptitudeFactor(-200));
     }

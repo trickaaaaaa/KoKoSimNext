@@ -32,11 +32,10 @@ public sealed class TrainingEquipmentTests
     [InlineData(TrainingMenu.PowerHitting, TrainingField.Batting)]
     [InlineData(TrainingMenu.PlateDiscipline, TrainingField.Batting)]
     [InlineData(TrainingMenu.Strength, TrainingField.Batting)]
-    [InlineData(TrainingMenu.Defense, TrainingField.Defense)]
+    [InlineData(TrainingMenu.InfieldDefense, TrainingField.Defense)]
     [InlineData(TrainingMenu.Throwing, TrainingField.Defense)]
-    [InlineData(TrainingMenu.DefenseSS, TrainingField.Defense)]
-    [InlineData(TrainingMenu.DefenseInfield, TrainingField.Defense)]
-    [InlineData(TrainingMenu.DefenseOutfield, TrainingField.Defense)]
+    [InlineData(TrainingMenu.OutfieldDefense, TrainingField.Defense)]
+    [InlineData(TrainingMenu.CatcherDefense, TrainingField.Defense)]
     [InlineData(TrainingMenu.BaseRunning, TrainingField.BaseRunning)]
     [InlineData(TrainingMenu.Running, TrainingField.BaseRunning)]
     [InlineData(TrainingMenu.Bunt, TrainingField.BaseRunning)]
@@ -130,30 +129,32 @@ public sealed class TrainingEquipmentTests
         var byGear = NewPlayer();
         var byMinutes = NewPlayer();
         DevelopmentModel.TrainWeekPlan(byGear,
-            new[] { new MenuAllocation(TrainingMenu.Defense, Ref) }, Ref, 0, 1.0, stages, c,
+            new[] { new MenuAllocation(TrainingMenu.InfieldDefense, Ref) }, Ref, 0, 1.0, stages, c,
             equipment: new EquipmentBonus { Defense = 1.20 });
         DevelopmentModel.TrainWeekPlan(byMinutes,
-            new[] { new MenuAllocation(TrainingMenu.Defense, (int)(Ref * 1.20)) }, Ref, 0, 1.0, stages, c);
+            new[] { new MenuAllocation(TrainingMenu.InfieldDefense, (int)(Ref * 1.20)) }, Ref, 0, 1.0, stages, c);
 
         foreach (var k in AbilityKinds.All)
             Assert.Equal(byMinutes.Exp(k), byGear.Exp(k), 9);
     }
 
-    /// <summary>守備道具はポジション別守備（適性のみのメニュー）にも効く。</summary>
+    /// <summary>守備道具は守備練習で伸びる適性にも効く（issue #1636）。</summary>
     [Fact]
     public void DefenseEquipment_BoostsPositionAptitudeTraining()
     {
         var c = new TrainingCoefficients();
         var stages = new GrowthStageTable();
-        var alloc = new[] { new MenuAllocation(TrainingMenu.DefenseSS, Ref) };
+        var alloc = new[] { new MenuAllocation(TrainingMenu.InfieldDefense, Ref) };
 
         var plain = NewPlayer();
         var gear = NewPlayer();
         for (var i = 0; i < 12; i++)
         {
-            DevelopmentModel.TrainWeekPlan(plain, alloc, Ref, 0, 1.0, stages, c);
+            DevelopmentModel.TrainWeekPlan(plain, alloc, Ref, 0, 1.0, stages, c,
+                assignedPosition: KokoSim.Engine.Match.Field.FieldPosition.Shortstop);
             DevelopmentModel.TrainWeekPlan(gear, alloc, Ref, 0, 1.0, stages, c,
-                equipment: new EquipmentBonus { Defense = 1.12 });
+                equipment: new EquipmentBonus { Defense = 1.12 },
+                assignedPosition: KokoSim.Engine.Match.Field.FieldPosition.Shortstop);
         }
 
         // 適性はレベルが上がると exp が繰り越されるので、レベルと exp を合成して比べる。
@@ -162,7 +163,7 @@ public sealed class TrainingEquipmentTests
             var pos = KokoSim.Engine.Match.Field.FieldPosition.Shortstop;
             return p.Aptitude(pos) * 1000.0 + p.AptitudeExp(pos);
         }
-        Assert.True(AptTotal(gear) > AptTotal(plain), "守備道具がポジション別守備の適性に効いていない");
+        Assert.True(AptTotal(gear) > AptTotal(plain), "守備道具が守備練習の適性に効いていない");
     }
 
     // --- 4. 集約: 分野ごとに独立して引ける ---

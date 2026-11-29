@@ -105,8 +105,11 @@ namespace KokoSim.EditorTests
             var v = OpenFirst().BuildView();
             Assert.AreEqual(v.SelectedTotal, v.SelFielderMinutes + v.SelPitcherMinutes + v.SelDefenseMinutes);
             Assert.AreEqual(v.Budget - v.SelectedTotal, v.SelectedRemaining);
-            Assert.AreEqual(9, v.DefenseSlots.Count);
-            Assert.IsTrue(v.DefenseSlots.All(d => d.Grade.Length > 0 && d.FullJp.Length == 2));
+            // 守備練習は内野/外野/捕手の3行（issue #1636・位置別の練習は廃止）。
+            CollectionAssert.AreEqual(
+                new[] { TrainingMenu.InfieldDefense, TrainingMenu.OutfieldDefense, TrainingMenu.CatcherDefense },
+                v.DefenseSlots.Select(d => d.Menu).ToArray());
+            CollectionAssert.AreEqual(new[] { "内野守備", "外野守備", "捕手守備" }, v.DefenseSlots.Select(d => d.FullJp).ToArray());
             // 投手練習は実在の4つだけ（制球という練習は無い）。
             CollectionAssert.AreEqual(
                 new[] { TrainingMenu.Pitching, TrainingMenu.BreakingBall, TrainingMenu.VelocityTraining, TrainingMenu.Running },
@@ -152,10 +155,10 @@ namespace KokoSim.EditorTests
             var v = state.BuildView();
             ClearAll(state, v);
             state.SetMinutes(0, TrainingMenu.FlyBallHitting, 30);
-            state.SetMinutes(0, TrainingMenu.DefenseLF, 30);
-            state.SetMinutes(0, TrainingMenu.DefenseCF, 30);
+            state.SetMinutes(0, TrainingMenu.InfieldDefense, 30);
+            state.SetMinutes(0, TrainingMenu.OutfieldDefense, 30);
             var chips = state.BuildView().Rows.First(r => r.Index == 0).Chips;
-            CollectionAssert.AreEqual(new[] { "フライ", "左守", "中守" }, chips.Select(c => c.ShortJp).ToArray());
+            CollectionAssert.AreEqual(new[] { "フライ", "内守", "外守" }, chips.Select(c => c.ShortJp).ToArray());
             CollectionAssert.AreEqual(new[] { false, false, true }, chips.Select(c => c.AltShade).ToArray());
         }
     }
