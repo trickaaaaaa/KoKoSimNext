@@ -21,7 +21,9 @@ public sealed class FlyCatchDifficultyTests
 {
     private static readonly Aerodynamics Aero = new();
     private static readonly FieldGeometry Field = new();
-    private static readonly FieldingCoefficients Coeff = new();
+    // 外野手の加速（issue #1802）は中立にする: 際どい配置を「距離÷脚力＋反応遅延」で逆算して作るため。
+    // 加速の効きは OutfielderReachModelTests が見る。
+    private static readonly FieldingCoefficients Coeff = new() { OutfielderAccelMps2 = 0.0 };
 
     // 中堅方向への打ち上げた飛球（apex≥2.5m のフライ）。着地点・滞空は野手配置に依らず打球だけで決まる。
     private static readonly BattedBall Fly =

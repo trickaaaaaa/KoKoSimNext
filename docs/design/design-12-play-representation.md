@@ -170,6 +170,15 @@ handoff §B の「併殺の名手 = `BaserunningModel` の DP に**野手 identi
 `routeFactor = Math.Max(1.0, 1.0 + (守備−50)×slope)` で、守備50で恒等・50超は予算が伸びるが**50未満でも滞空時間より短くしない**
 （下手さは反応遅延 `ReactionDelaySeconds` で判定にも絵にも既に出ている。#740）。
 
+**外野手の加速（#1802）**: 空中捕球の到達（着地点・通り道のライナー）は、外野手だけ「止まった状態からトップスピードへ立ち上がる」
+加速 `outfielder_accel_mps2`（6.0）を通す（式は内野の `infielder_accel_mps2` と同じ。`FieldingResolver.ReachTime`／`RunSeconds`）。
+旧式（一歩目から全力・`catch_reach_factor` 0.895 の比例予算）は滞空の短いライナーに甘く、打ってから 2.28 秒で 10.4m 先の打球を 97% 捕っていた
+（Statcast の Catch Probability は「投球から」数えた 2.7 秒・34ft で 6%）。加速 6 と `catch_reach_factor` 1.05 の組で 36% まで下げ、外野の捕球率
+（53.0%→52.3%）・得点・打率は帯の中に残した。メジャーどおりの形（加速 4.5〜5）にすると得点が 5.65→8.4 に跳ねるため採らなかった。
+外野の**回収**（上の2.）には加速を掛けない（掛けると三塁打 1.05%→4.34%・二塁打 4.56→7.02%。長打の帯は回収の旧式で校正されている）。
+背走の割引 `outfielder_back_speed_factor` は式だけ入れて 1.0（オフ。背走の難しさの数字の出典が無いため）。測定は Balance CLI の
+`outfield-reach-profile`（距離×滞空時間の捕球率格子・`--csv` で1打球1行）。
+
 **フェンス際の跳ね返り（#976 追補）**: 回収点がフェンス上のとき、野手が先に壁際へ着いていても回収を「フェンスに当たってから
 `fence_carom_seconds` 秒後」より早くしない（`ExtraBaseResolver.WithCarom`。それまでこの秒は判定に乗っていなかった）。現行値は **1.00**
 （オーナー決定で 0.40→1.00）。跳ね返りの**向き**（`fence_restitution`＝0.35・`ComputeFenceCarom`）は絵だけが描く表示専用で、判定は秒だけを使う。

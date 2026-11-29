@@ -17,7 +17,9 @@ namespace KokoSim.Engine.Tests.Match.Fielding;
 public sealed class FieldingSimplificationTests
 {
     private static readonly FieldGeometry Field = new();
-    private static readonly FieldingCoefficients Coeff = new();
+    // 外野手の加速（issue #1802）は中立にする: ここの配置は「距離÷脚力＋反応遅延」で逆算して作るため。
+    // 加速の効きは OutfielderReachModelTests が見る。
+    private static readonly FieldingCoefficients Coeff = new() { OutfielderAccelMps2 = 0.0 };
     private static readonly Aerodynamics Aero = new();
 
     private static double Budget(double hang, FielderAttributes a)

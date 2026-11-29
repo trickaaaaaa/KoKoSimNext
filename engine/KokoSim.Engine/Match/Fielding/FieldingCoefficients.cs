@@ -51,8 +51,11 @@ public sealed record FieldingCoefficients
     /// issue #740 で 1.00→0.93（4秒上限の撤去で増えたアウトを打率帯へ戻す校正）。着地の直前（滞空の7%以内）に届く打球は
     /// 捕れず、捕球余裕が小さい負になる＝3Dでは「背走ジャンピングで届かない」芝居で描かれる（棒立ちで落ちる絵にならない）。
     /// issue #976 で一度 0.845 にしたが、外野フライ全般が落ちて打率が .253→.272 に上がったため 0.895 へ戻した
-    /// （本塁打を削った分の得点は <see cref="WallCatchZoneM"/> のフェンス際の捕りにくさで戻す）。</summary>
-    public double CatchReachFactor { get; init; } = 0.895;
+    /// （本塁打を削った分の得点は <see cref="WallCatchZoneM"/> のフェンス際の捕りにくさで戻す）。
+    /// issue #1802 で 0.895→1.05: 外野手の空中捕球に加速（<see cref="OutfielderAccelMps2"/>）を入れて短いライナーを捕りにくく
+    /// したぶん、滞空の長い飛球の側で戻した（グラブ・飛びつきで届く分の猶予。1.0 を超えるのはそのため）。
+    /// Statcast の Catch Probability と同じ形（短い滞空ほど届く距離が大きく縮む）に寄せつつ、外野の捕球率と得点を保つ。</summary>
+    public double CatchReachFactor { get; init; } = 1.05;
 
     /// <summary>
     /// フェンス際の捕りにくさ（issue #976・2026-11-15 監督決定 案c）: 落下点がフェンスからこの距離[m]より内側だと、
@@ -628,6 +631,25 @@ public sealed record FieldingCoefficients
     /// 1.0＝割引なし（現状の既定。効きが小さく得点だけ動いたため。冒頭のメモ）。
     /// </summary>
     public double InfielderLateralSpeedFactor { get; init; } = 1.0;
+
+    /// <summary>
+    /// 外野手の加速度[m/s²]（issue #1802）。空中捕球（着地点・通り道のライナー）と外野の打球回収の到達時間に効く。
+    /// 式は <see cref="InfielderAccelMps2"/> と同じ（立ち上がり距離までは等加速度、その先はトップスピード）。
+    /// 0以下＝無効値（旧式＝一歩目から全力）。
+    /// <para>採用値 6.0（issue #1802）: 旧式は滞空の短いライナーに甘かった（打ってから 2.28s で 10.4m 先の打球を 97% 捕る。
+    /// Statcast では投球から 2.7s＝打ってから約 2.28s・34ft で 6%）。加速 6 と <see cref="CatchReachFactor"/> 1.05 の組で
+    /// 36% まで下がり、外野の捕球率（53.0%→52.3%）・得点・打率は帯の中に残る。外野の打球回収には効かせない
+    /// （<see cref="FieldingResolver.ReachTime"/> の注記）。</para>
+    /// </summary>
+    public double OutfielderAccelMps2 { get; init; } = 6.0;
+
+    /// <summary>
+    /// 外野手が後ろ（本塁から遠ざかる向き）へ走るときのトップスピード倍率（issue #1802）。背走は前や横より遅い
+    /// （Statcast の Catch Probability も向きと壁の近さを入れている）。実効トップスピード =
+    /// SprintSpeedMps×(1−後ろへの割合×(1−この値))。後ろへの割合は定位置→目標の変位の、本塁から定位置へ向かう
+    /// 向きの成分の割合（前・横は0）。1.0＝割引なし。
+    /// </summary>
+    public double OutfielderBackSpeedFactor { get; init; } = 1.0;
 
     /// <summary>
     /// 強い打球で一歩目の反応が遅れ始める、打球の水平速度のしきい[m/s]（issue #1789 やること4②）。

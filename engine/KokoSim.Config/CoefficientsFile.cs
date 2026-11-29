@@ -895,6 +895,8 @@ public static class CoefficientsLoader
         public double PitcherFieldingReactionPenaltySeconds { get; set; } = D.PitcherFieldingReactionPenaltySeconds;
         public double InfielderAccelMps2 { get; set; } = D.InfielderAccelMps2;
         public double InfielderLateralSpeedFactor { get; set; } = D.InfielderLateralSpeedFactor;
+        public double OutfielderAccelMps2 { get; set; } = D.OutfielderAccelMps2;
+        public double OutfielderBackSpeedFactor { get; set; } = D.OutfielderBackSpeedFactor;
         public double FastGrounderReactionThresholdMps { get; set; } = D.FastGrounderReactionThresholdMps;
         public double FastGrounderReactionExtraSecPerMps { get; set; } = D.FastGrounderReactionExtraSecPerMps;
         public double FastGrounderReactionExtraMaxSeconds { get; set; } = D.FastGrounderReactionExtraMaxSeconds;
@@ -1007,6 +1009,8 @@ public static class CoefficientsLoader
             PitcherFieldingReactionPenaltySeconds = PitcherFieldingReactionPenaltySeconds,
             InfielderAccelMps2 = InfielderAccelMps2,
             InfielderLateralSpeedFactor = InfielderLateralSpeedFactor,
+            OutfielderAccelMps2 = OutfielderAccelMps2,
+            OutfielderBackSpeedFactor = OutfielderBackSpeedFactor,
             FastGrounderReactionThresholdMps = FastGrounderReactionThresholdMps,
             FastGrounderReactionExtraSecPerMps = FastGrounderReactionExtraSecPerMps,
             FastGrounderReactionExtraMaxSeconds = FastGrounderReactionExtraMaxSeconds,
