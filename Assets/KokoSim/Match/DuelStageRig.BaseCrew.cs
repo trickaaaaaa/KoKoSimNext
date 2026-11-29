@@ -44,10 +44,17 @@ namespace KokoSim.Unity.Match
             }
         }
 
-        /// <summary>ランナーコーチの定位置。0=一塁側・1=三塁側。塁と並ぶ高さでファウルラインの外（コーチャーズボックス）。</summary>
+        // コーチスボックス（公認野球規則）。ファウルラインから近い辺まで 15ft・幅 10ft・ラインに沿う長さ 20ft で、
+        // 遠い端は塁と同じ本塁から 90ft。形の単一ソースは tools/stadium-gen.py（PARAMS の COACH_*）＝ここの値と揃える
+        private const float CoachBoxOffsetM = 4.572f;
+        private const float CoachBoxWidthM = 3.048f;
+        private const float CoachBoxLengthM = 6.096f;
+
+        /// <summary>ランナーコーチの定位置。0=一塁側・1=三塁側。コーチスボックス（焼いた球場の白線の枠）の中心。</summary>
         private static Vector2 CoachSpot(int side)
         {
-            var p = BaseBag(1) + 4.5f * BaseUnitFoul1B;
+            var p = BaseBag(1) - 0.5f * CoachBoxLengthM * BaseUnitAlongLine1B
+                + (CoachBoxOffsetM + 0.5f * CoachBoxWidthM) * BaseUnitFoul1B;
             return side == 0 ? p : Mirror(p);
         }
 

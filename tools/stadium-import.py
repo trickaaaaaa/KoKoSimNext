@@ -16,7 +16,7 @@
      2b. フェンスの曲線を engine の弧に寄せる（フェンスから外を半径方向に。内野は動かさない）
 外部モデルは層を数cmずつ積んでいるが、
      ゲームは選手の足を y=0 に置くので、そのままだと内野で足が埋まる。重なり順は保つ
-  3. 判定と照合する部品（マウンド・投手板・塁・本塁）を standard の検証済み部品に差し替える
+  3. 判定と照合する部品（マウンド・投手板・塁・本塁）を standard の検証済み部品に差し替える。コーチスボックスの枠も standard のを足す
      （外部モデルの一塁ベースは中心が塁線上＝半分ファウル側にはみ出す置き方で、検証に落ちる）
   4. 透過の部位（防球ネット等）を捨てる（球場のシェーダは不透明の単色で塗るので壁になる）
   5. ゲームが名前で探す部位の名前を standard に揃える（fence_outfield / stand_* / backscreen / scoreboard）
@@ -49,7 +49,7 @@ GROUND_STEP = 0.002
 
 # standard の検証済み部品に差し替える（外部モデル側は捨てる）
 REPLACE_DROP = {"pitcher_mound", "pitcher_plate", "home_plate", "first_base", "second_base", "third_base"}
-REPLACE_TAKE = ["mound", "pitcher_rubber", "base_first", "base_second", "base_third", "home_plate"]
+REPLACE_TAKE = ["mound", "pitcher_rubber", "base_first", "base_second", "base_third", "home_plate", "coach_boxes"]
 
 # 名前を揃える（複数を1つにまとめるものもある）
 RENAME = {
