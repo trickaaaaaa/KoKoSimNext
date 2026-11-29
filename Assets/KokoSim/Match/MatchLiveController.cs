@@ -6244,15 +6244,18 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public void ShowInningBreakForCapture()
         {
-            if (_inningBreak == null || _current == null) return;
+            if (_inningBreak == null) return;
+            // 最初の采配窓（まだ打席が1つも確定していない）でも出せる＝掲示板の風などを撮る用（issue #1810）。この場合は1回表を指す。
+            var inning = _current == null ? 1 : _current.Inning;
+            var isTop = _current == null || _current.IsTop;
             if (_ibCaption != null)
             {
                 // 直前に終わった半回＝いまの打席のひとつ前。表裏を反転して見出しにする。
-                var inning = _current.IsTop ? _current.Inning - 1 : _current.Inning;
-                if (inning < 1) inning = 1;
-                _ibCaption.text = inning + "回" + (_current.IsTop ? "裏" : "表") + " 終了";
+                var ended = _current != null && isTop ? inning - 1 : inning;
+                if (ended < 1) ended = 1;
+                _ibCaption.text = ended + "回" + (isTop ? "裏" : "表") + " 終了";
             }
-            PostLineScore(_current.Inning, _current.IsTop, finished: false);
+            PostLineScore(inning, isTop, finished: false);
             SetVisible(_inningBreak, true);
         }
 
