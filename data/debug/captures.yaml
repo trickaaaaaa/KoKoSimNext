@@ -50,6 +50,26 @@
 # 名前の綴り違い（force / sign / probes / overrides）は黙って飛ばさず FAILED になる。
 
 captures:
+  # ── 電光掲示板の風（issue #1810）。強い風（3.5m/s 以上）のときだけ矢印＋m/s が出て、弱い・無風の日は何も出ない ──
+  # デモ試合には天気（＝風）が無いので、overrides で風速・向きを与えて掲示板（イニング間のスコア画面）を撮る。
+  - id: board-wind-strong-1810
+    name: "電光掲示板：強い風（4.1m/s・浜風＝右翼から左翼）の矢印とm/s（issue #1810）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    overrides: {MatchLiveController.WindSpeedOverrideForCapture: 4.1, MatchLiveController.WindBearingDegOverrideForCapture: -90}
+    window_calls: [ShowInningBreakForCapture, wait(1), shot]
+
+  - id: board-wind-light-1810
+    name: "電光掲示板：弱い風（2.3m/s）では風を出さない（issue #1810）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    overrides: {MatchLiveController.WindSpeedOverrideForCapture: 2.3, MatchLiveController.WindBearingDegOverrideForCapture: 40}
+    window_calls: [ShowInningBreakForCapture, wait(1), shot]
+
   # ── 外野への単打で打者走者が一塁を回って、返球が内野へ戻ったら一塁へ歩いて戻る（issue #1765）──
   # 強制 Single で外野へ抜ける単打を作り（場面のシードは scenarios.yaml 側で固定＝同じ打球になる。浅いライト前）、
   # 打者走者の足（一塁を回る弧・減速・歩いての戻り）と、塁審・一塁コーチ・一塁手との重なりを見る。

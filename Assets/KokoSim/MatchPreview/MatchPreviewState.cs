@@ -79,6 +79,14 @@ namespace KokoSim.Unity.MatchPreview
         public static readonly string[] FactorLabels =
             { "打撃力", "投手力", "守備力", "機動力", "選手層", "精神力" };
 
+        /// <summary>【開発用・エディタ限定】撮影が風の見え方を作るための差し替え口（issue #1810）。既定 null＝先読みした風そのまま。</summary>
+        private static WindSample _forcedWindForCapture;
+
+        public static void ForceWindForCapture(double speedMps, double bearingDeg)
+            => _forcedWindForCapture = new WindSample(bearingDeg * Math.PI / 180.0, speedMps);
+
+        public static void ClearForcedWindForCapture() => _forcedWindForCapture = null;
+
         public MatchPreviewView BuildView()
         {
             var v = new MatchPreviewView();
@@ -117,6 +125,9 @@ namespace KokoSim.Unity.MatchPreview
 
             if (practice) FillPracticeConditions(v, gs, opponent, managerIsAway);
             else FillTournamentConditions(v, gs);
+#if UNITY_EDITOR
+            if (_forcedWindForCapture != null && !v.Indoor) v.Wind = MatchWindView.From(_forcedWindForCapture);
+#endif
             return v;
         }
 
