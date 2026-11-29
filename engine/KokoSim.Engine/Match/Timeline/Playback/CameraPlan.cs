@@ -108,11 +108,22 @@ public readonly record struct CameraViewport(double Cx, double Cy, double ZoomMu
 /// 「走者＋向かう塁」を収める枠へ切り替える（1人＋1塁間＝27.43m＋余白。走者を全部入れようとして
 /// 47.8m 必要になり人が20pxになった issue #566 の失敗を繰り返さない大きさ）。</para>
 /// </param>
+/// <param name="InfieldCatchMinFrameH">
+/// 内野手が空中の打球をそのまま捕って終わるプレー（ライナー・内野フライ。送球も保持の持ち運びも無い）の
+/// 枠の縦[m]の下限（issue #1842）。0＝下限なし。
+///
+/// <para>このプレーは球が捕った野手の手の中で止まり、送球も走者も枠を広げないので、箱が野手1人まで縮んで
+/// <c>2×MarginM</c>（余白2mなら縦4m）まで寄ってしまう＝捕った野手のアップになる。内野ゴロは別の枠の縦
+/// （<c>DuelTuning.InfieldFollowFrameH</c>）で据えているので、空中で捕るぶんだけ寄りすぎる。
+/// 送球のある打球・外野への打球・本塁打・ファウルは対象外＝今の寄り方のまま。</para>
+///
+/// <para>2D俯瞰は既定オフ（＝ゴールデン不変）。3Dの守備カメラだけが渡す。</para>
+/// </param>
 public readonly record struct CameraFraming(
     double MaxZoom, double MarginM, double PitchZoom, bool ThrowFollowsBall = false,
     bool HeldBallFollowsRunner = false, bool LooseBallFollowsChaser = false,
     bool ThrowBoxGrowsWithBall = false, bool KeepSubjectFramed = false,
-    bool ReturnsToWide = true)
+    bool ReturnsToWide = true, double InfieldCatchMinFrameH = 0.0)
 {
     /// <summary>2D俯瞰の既定（Issue #119 で決めた現行値）。渡さなければこれが使われる。</summary>
     public static readonly CameraFraming Default = new(3.4, 6.0, 2.4);
@@ -412,6 +423,38 @@ public static class CameraPlanBuilder
     /// 始まってしまう（Issue #258）。固定フレーム区間中かどうかは常に actualT で判定する。
     /// </summary>
     private static CameraViewport RawTargetAt(PlaybackPlay play, double actualT, double leadT, CameraFraming fr, double wideStart)
+    {
+        var vp = RawTargetCore(play, actualT, leadT, fr, wideStart);
+        if (fr.InfieldCatchMinFrameH <= 0.0 || !IsInfieldAirCatch(play)) return vp;
+        return vp with { ZoomMult = Math.Min(vp.ZoomMult, Math.Max(WideZoom, DesignHeightM / fr.InfieldCatchMinFrameH)) };
+    }
+
+    /// <summary>
+    /// 内野手が空中の打球をそのまま捕って終わるプレーか（<see cref="CameraFraming.InfieldCatchMinFrameH"/> の対象）。
+    /// 滞空だけで終わり（転がり・弾み・送球・保持の持ち運びが無い）、球が本塁から45m以内で止まる。
+    /// 本塁打とファウルの見せ方（守備ビューで行方まで見せる）は別の枠なので外す。
+    /// </summary>
+    private static bool IsInfieldAirCatch(PlaybackPlay play)
+    {
+        if (play.HomeRun != null || play.FoulView != KokoSim.Engine.Match.Fielding.FoulViewKind.None) return false;
+        var flew = false;
+        PlaybackBallSegment? last = null;
+        foreach (var seg in play.Ball)
+        {
+            if (seg is not EndpointBallSegment eb) return false;
+            if (eb.Kind == BallSegmentKind.Pitch) continue;
+            if (eb.Kind != BallSegmentKind.Flight) return false;
+            flew = true;
+            if (last is null || seg.T1 > last.T1) last = seg;
+        }
+        if (!flew || last is null) return false;
+        var end = last.At(last.T1 - last.T0);
+        return end.X * end.X + end.Y * end.Y <= InfieldRadiusM * InfieldRadiusM;
+    }
+
+    private const double InfieldRadiusM = 45.0;
+
+    private static CameraViewport RawTargetCore(PlaybackPlay play, double actualT, double leadT, CameraFraming fr, double wideStart)
     {
         if (leadT >= wideStart)
         {
