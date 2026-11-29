@@ -313,7 +313,7 @@ public sealed class AtBatSession
         if (pitchout)
         {
             _lastPitchFeatures = ComputeFeatures(plan);
-            var wide = new ControlScatter.Location(ctx.StrikeZone.HalfWidthM + PitchoutOffsetM, ctx.StrikeZone.TopM + PitchoutOffsetM);
+            var wide = PitchoutLocation(ctx.StrikeZone, batter.Bats);
             _balls++;
             RecordPitch(PitchKind.Ball, plan, wide, inZone: false, pitchout: true);
             if (_balls >= 4) return Finish(PlateAppearanceResult.Walk);
@@ -603,8 +603,18 @@ public sealed class AtBatSession
         return Continue();
     }
 
-    /// <summary>ピッチアウトの着弾位置＝ゾーンの外縁（外角・高め）からの距離[m]。判定に使わない表示用の位置。</summary>
+    /// <summary>ピッチアウトの着弾位置＝ゾーンの外縁（打者の外角側）からの横の距離[m]。判定に使わない表示用の位置。</summary>
     private const double PitchoutOffsetM = 0.45;
+
+    /// <summary>ピッチアウトの着弾の高さ＝ゾーン上端からの上乗せ[m]。実物は胸〜肩の高さで外へ大きく外す。</summary>
+    private const double PitchoutHeightOffsetM = 0.15;
+
+    /// <summary>
+    /// ピッチアウトの着弾位置。打者の外角側（右打者は +x＝一塁側・左打者は −x＝三塁側）の高めへ大きく外す。
+    /// <paramref name="bats"/> は <see cref="HandednessExtensions.EffectiveBats"/> で解決済みの打席側（スイッチは投手の逆）。
+    /// </summary>
+    internal static ControlScatter.Location PitchoutLocation(StrikeZone zone, Handedness bats) =>
+        new(-bats.InsideSign() * (zone.HalfWidthM + PitchoutOffsetM), zone.TopM + PitchoutHeightOffsetM);
 
     /// <summary>
     /// 捕れなかったファウルを一番早く追える野手（issue #1074・表示専用）。観戦する試合（<c>CaptureTimeline</c>）

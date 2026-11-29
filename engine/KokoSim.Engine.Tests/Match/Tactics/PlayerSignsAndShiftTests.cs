@@ -117,6 +117,41 @@ public sealed class PlayerSignsAndShiftTests
         Assert.All(top, e => Assert.True(e.PitchLog!.Count >= 4));
     }
 
+    /// <summary>ウエストは打者の外角側へ外す（#1859）。右打者は一塁側(+x)・左打者は三塁側(−x)・ゾーンの外で、打者の体の側には来ない。</summary>
+    [Theory]
+    [InlineData(Handedness.Right, 1.0)]
+    [InlineData(Handedness.Left, -1.0)]
+    public void Pitchout_GoesToTheOutsideOfTheBatter(Handedness bats, double outsideSign)
+    {
+        var prog = NewGame(7, bats);
+        var r = PlayPitchwise(prog, (p, at) => { if (at.IsTop) p.SetPitchout(teamIsAway: false); });
+        var wasted = r.Log.Where(e => e.IsTop && e.PitchLog is { Count: > 0 })
+            .SelectMany(e => e.PitchLog!).Where(x => x.Pitchout).ToList();
+        Assert.NotEmpty(wasted);
+        var zone = new StrikeZone();
+        Assert.All(wasted, x =>
+        {
+            Assert.True(outsideSign * x.LocationX > zone.HalfWidthM, $"外角側へ外れていない x={x.LocationX}");
+            Assert.False(zone.Contains(x.LocationX, x.LocationY));
+        });
+    }
+
+    /// <summary>着弾点の位置: 右打者は +x・左打者は −x・スイッチは投手の逆の打席側で決まる。高さは全員同じ（ゾーン上端の少し上）。</summary>
+    [Theory]
+    [InlineData(Handedness.Right, Handedness.Right, 1.0)]
+    [InlineData(Handedness.Left, Handedness.Right, -1.0)]
+    [InlineData(Handedness.Switch, Handedness.Right, -1.0)]   // 右投手相手＝左打席
+    [InlineData(Handedness.Switch, Handedness.Left, 1.0)]     // 左投手相手＝右打席
+    public void PitchoutLocation_FollowsTheSideTheBatterStandsOn(Handedness bats, Handedness pitcherThrows, double outsideSign)
+    {
+        var zone = new StrikeZone();
+        var loc = AtBatSession.PitchoutLocation(zone, bats.EffectiveBats(pitcherThrows));
+        Assert.Equal(outsideSign * (zone.HalfWidthM + 0.45), loc.X, 9);
+        Assert.Equal(zone.TopM + 0.15, loc.Y, 9);
+        Assert.False(zone.Contains(loc.X, loc.Y));
+        Assert.False(new KokoSim.Engine.Match.Pitching.PitchingCoefficients().IsInHbpWindow(bats.EffectiveBats(pitcherThrows), loc.X, loc.Y));
+    }
+
     /// <summary>ウエストとスクイズが重なると、外された三塁走者が挟まれてアウトになる（設計書09 §1）。</summary>
     [Fact]
     public void Pitchout_AgainstSqueeze_CatchesTheThirdRunner()
@@ -337,9 +372,9 @@ public sealed class PlayerSignsAndShiftTests
     // 1球の窓（CurrentAtBat）と投げた球（LastPitch）を観測できるようにする（観測専用＝結果は変えない）。
     private static GameContext Ctx => new() { CaptureTimelines = true, CapturePitches = true };
 
-    private static MatchProgression NewGame(ulong seed) => new(Team("A"), Team("H"), Ctx, seed);
+    private static MatchProgression NewGame(ulong seed, Handedness bats = Handedness.Right) => new(Team("A", bats), Team("H", bats), Ctx, seed);
 
-    private static Team Team(string name)
+    private static Team Team(string name, Handedness bats = Handedness.Right)
     {
         var order = new List<Player>
         {
@@ -348,7 +383,7 @@ public sealed class PlayerSignsAndShiftTests
             Pos(FieldPosition.CenterField), Pos(FieldPosition.RightField),
             Pos(FieldPosition.Pitcher) with { Name = name + "P", Pitching = PitcherAttributes.LeagueAverage },
         };
-        return new Team { Name = name, BattingOrder = order, PitcherSlot = 8 };
+        return new Team { Name = name, BattingOrder = order.Select(o => o with { Bats = bats }).ToList(), PitcherSlot = 8 };
     }
 
     private static Player Pos(FieldPosition p) => new()
