@@ -238,6 +238,22 @@ captures:
     view: panel
     duel_seconds: 0.1
 
+  - id: hud-chip-relief-1827
+    name: "継投後の投手の帯（2桁の「10番手」）と打者の帯のチップ・背番号の四角囲い（issue #1827・後攻＝自校の投手）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    duel_seconds: 0.1
+    overrides: {MatchLiveController.ReliefOrderForCapture: 10}
+
+  - id: hud-chip-relief-2-1827
+    name: "継投後の投手の帯（1桁の「2番手」）（issue #1827）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    duel_seconds: 0.1
+    overrides: {MatchLiveController.ReliefOrderForCapture: 2}
+
   - id: batter-band-hr-1743
     name: "本塁打の打席の結果が出た直後に、その打者の帯の本塁打・打点が増える（issue #1743）"
     scenario: steal-sign-lab

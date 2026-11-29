@@ -171,6 +171,9 @@ namespace KokoSim.Unity.Match
         /// <summary>撮影専用（issue #1178）: 対決ビューの投手を左投手として立たせる。既定 false＝従来と完全一致。</summary>
         public static bool PitcherLeftForceForCapture;
 
+        /// <summary>撮影専用（issue #1827）: 投手の帯の登板順を上書きする（2桁の「10番手」など継投後の見た目の確認用）。既定 null＝従来と完全一致。</summary>
+        public static int? ReliefOrderForCapture;
+
         /// <summary>撮影専用（issue #1178）: 監督の守備伝令を今送る（動揺が解けて渦巻きが消える絵）。<see cref="SendTimeout"/> と同じ流れ。</summary>
         public void DefenseTimeoutForCapture()
         {
@@ -5460,8 +5463,9 @@ namespace KokoSim.Unity.Match
             // 投手を指すライブソース）から引く。番手・球数・スタミナと同じソースにしないと、交代直後に
             // 存在しない選手の行が1打席分表示される（issue #528）。
             var idn = HudIdRow();
-            idn.Add(def.ReliefOrder > 1
-                ? HudChip(def.ReliefOrder.ToString(), "番手", "mhud-cp--key", numeric: true)
+            var reliefOrder = ReliefOrderForCapture ?? def.ReliefOrder;
+            idn.Add(reliefOrder > 1
+                ? HudChip(reliefOrder.ToString(), "番手", "mhud-cp--key", numeric: true)
                 : HudChip("先発", null, "mhud-cp--key"));
             var pNum = NumText(def.Number);
             if (pNum.Length > 0) idn.Add(HudNumber(pNum));
