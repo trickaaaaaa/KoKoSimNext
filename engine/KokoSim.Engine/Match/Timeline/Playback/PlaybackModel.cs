@@ -159,6 +159,10 @@ public sealed record PlaybackRun(double T0, double T1, PlaybackVec From, Playbac
     /// 表示専用（issue #1765）: 一塁を回った打者走者が一塁へ歩いて戻るレッグ。<see cref="RunnerLeg.WalkBack"/> をそのまま運ぶ。
     /// </summary>
     public bool WalkBack { get; init; }
+    /// <summary>
+    /// 表示専用（issue #1838）: 外野単打で打者走者が一塁を回る弧のレッグ。<see cref="RunnerLeg.OverrunArc"/> をそのまま運ぶ。
+    /// </summary>
+    public bool OverrunArc { get; init; }
 }
 
 /// <summary>走者（複数レッグ＋任意の消滅時刻 hideAt＋表示ラベル）。mock: runners[i]。</summary>

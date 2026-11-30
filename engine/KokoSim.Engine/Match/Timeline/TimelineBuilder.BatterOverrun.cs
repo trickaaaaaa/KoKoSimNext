@@ -90,6 +90,7 @@ public static partial class TimelineBuilder
             legs.Add(new RunnerLeg
             {
                 Label = "打", T0 = prevT, T1 = t1, From = path[i - 1], To = path[i],
+                OverrunArc = true,
                 Runner = primary.Runner,
             });
             prevT = t1;
