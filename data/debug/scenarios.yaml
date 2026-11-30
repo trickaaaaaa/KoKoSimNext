@@ -89,6 +89,21 @@ scenarios:
     bases: [2]
     count: { balls: 1, strikes: 2 }
     force: DroppedThirdStrike
+    seed: 20260724
+
+  # 振り逃げの最後の球の撮影用（issue #1857）。上の dropped-third-strike-lab は自校の実部員で組むので、
+  # 宣言した seed でも最初の打席が三振にならず、振り逃げが出ない。両校とも生成校にすると engine だけで再現でき、
+  # この seed（1010）は最初の1球目が低めの空振り三振＝振り逃げになる。
+  - id: dropped-third-strike-ai-lab
+    name: 振り逃げ検証（両校生成校・最初の打席が必ず振り逃げ。issue #1857）
+    away: { school: "AI:tier=C", score: 1 }
+    home: { school: "AI:tier=C", score: 1 }
+    inning: 7
+    top: true
+    outs: 2
+    bases: [2]
+    count: { balls: 1, strikes: 2 }
+    force: DroppedThirdStrike
     seed: 1010
 
   - id: walkoff-lab
