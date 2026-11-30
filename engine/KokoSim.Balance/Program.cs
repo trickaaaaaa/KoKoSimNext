@@ -58,6 +58,7 @@ internal static class CommandLine
             "captain-usage" => RunCaptainUsage(args[1..]),
             "hr-measure" => RunHrMeasure(args[1..]),
             "over-the-head" => RunOverTheHead(args[1..]),
+            "home-throws" => RunHomeThrows(args[1..]),
             "pitcher-role-calibration" => RunPitcherRoleCalibration(args[1..]),
             _ => Fail($"未知のコマンド: {args[0]}"),
         };
@@ -220,6 +221,32 @@ internal static class CommandLine
             WriteReportFile(reportPath, report);
         }
         Console.WriteLine(report);
+        return 0;
+    }
+
+    // 外野からの本塁送球の内訳（issue #1862）。直接返球と中継の割合・距離と肩・本塁での補殺・生還率。
+    private static int RunHomeThrows(string[] args)
+    {
+        var games = 3000;
+        var seed = 42UL;
+        string? reportPath = null;
+        string? coefficientsPath = null;
+        var tactics = false;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
+                case "--tactics": tactics = true; break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        var report = HomeThrowProfile.Run(games, seed, coefficientsPath, tactics);
+        if (reportPath is not null) WriteReportFile(reportPath, report);
+        else Console.WriteLine(report);
         return 0;
     }
 

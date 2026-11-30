@@ -507,8 +507,12 @@ public static class BaserunningModel
             var startDelay = catchErrorStartDelay + readDelay;
             var prob = Math.Min(
                 HomePlayResolver.SuccessProbability(runner, fromBase, h.Situation, h.Field, coeff, startDelay), sendProbCap);
+            var probeScene = isDouble ? HomeThrowScene.Double : HomeThrowScene.Single;
             if (!HomeSendDecision.ShouldSend(prob, currentOuts + extraOuts, h.Aggression, h.Tactics))
+            {
+                HomeThrowProbe.Observe(probeScene, fromBase, sent: false, h.Situation, coeff, null); // 計測専用（#1862）
                 return (HomeVerdict.Held, false, 0.0, null); // 自重（RNG消費なし）
+            }
             if (homeOutTagCompleteAtSeconds is { } tagAt)
             {
                 // ダブルタッチアウト（issue #984, Q27選択肢2）: 本塁で1人目を刺した捕手は、ボールを持ったまま
@@ -525,6 +529,8 @@ public static class BaserunningModel
             var closeCall = Math.Abs(margin) < coeff.CloseCallMarginSeconds;
             var (outcome, delay, scatter) = HomePlayResolver.ResolveWithWildThrowVerdict(
                 runner, fromBase, h.Situation, h.Field, coeff, HomePlayResolver.HomeParams(coeff), rng, startDelay);
+            HomeThrowProbe.Observe(probeScene, fromBase, sent: true, h.Situation, coeff,
+                outThrowUsed ? HomePlayResolver.HomeThrowOutcome.Safe : outcome); // 計測専用（#1862）
             // 送球を他の塁（三塁等）で使い切っていれば本塁には球が無い＝従来どおり無条件生還（乱数の消費順も従来どおり）。
             if (outcome == HomePlayResolver.HomeThrowOutcome.Safe || outThrowUsed)
             {
@@ -1335,6 +1341,7 @@ public static class BaserunningModel
                     var tagCatchAt = hfly.Situation.BallFieldedAtSeconds;
                     var (tagOutcome, tagLate, tagScatter) = HomePlayResolver.TagUpResolveWithWildThrowVerdict(
                         r3, 3, hfly.Situation, hfly.Field, coeff, tagUp, rng);
+                    HomeThrowProbe.Observe(HomeThrowScene.TagUp, 3, sent: true, hfly.Situation, coeff, tagOutcome); // 計測専用（#1862）
                     if (tagOutcome != HomePlayResolver.HomeThrowOutcome.OutAtHome)
                     {
                         runs++;
@@ -1356,6 +1363,10 @@ public static class BaserunningModel
                     // 押し上げた走者が消える（issue #830 の Heavy で走者保存則違反として表に出た）
                     if (tagOutcome != HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow) bases.Third = null;
                     r3 = null;
+                }
+                else
+                {
+                    HomeThrowProbe.Observe(HomeThrowScene.TagUp, 3, sent: false, hfly.Situation, coeff, null); // 計測専用（#1862）
                 }
                 // 自重（浅いフライ）は三塁に残る（RNG非消費＝本塁レースの流儀, 不変条件#2）。
             }
