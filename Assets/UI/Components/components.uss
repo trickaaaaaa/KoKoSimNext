@@ -1423,8 +1423,8 @@
 .grade-chip--hud .grade-chip__u { font-size: var(--hud-fs-cp-u); height: var(--hud-h-cp); margin-left: 1px; }
 /* 学年チップ＋続く文字（投打など）の1行 */
 .grade-meta { flex-direction: row; align-items: center; }
-.grade-meta__rest { white-space: nowrap; }
-.grade-chip + .grade-meta__rest { margin-left: 6px; }
+.grade-meta__rest { white-space: nowrap; margin-left: 6px; }
+.grade-meta--bare .grade-meta__rest { margin-left: 0; }
 
 /* ── 2段目＝スタッツ行。等幅3セルを隙間なしで並べる（打者・投手とも同構造） ── */
 .mhud-stats {

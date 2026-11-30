@@ -947,7 +947,8 @@ namespace KokoSim.Unity.Components
             var row = new VisualElement();
             row.AddToClassList("grade-meta");
             if (!string.IsNullOrEmpty(rowClass)) row.AddToClassList(rowClass);
-            if (grade >= 1) row.Add(GradeChip(grade, size));   // 学年の無い選手は投打だけ
+            if (grade >= 1) row.Add(GradeChip(grade, size));
+            else row.AddToClassList("grade-meta--bare");   // 学年の無い選手は投打だけ
             if (!string.IsNullOrEmpty(rest))
             {
                 var l = new Label(rest);
