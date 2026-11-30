@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Match.AtBat;
+using KokoSim.Engine.Match.Broadcast;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Tactics;
@@ -39,6 +40,44 @@ public sealed class PlayerSignsAndShiftTests
         Assert.Equal(1, r.IntentionalWalkCount);
         Assert.Equal(0, r.Log[0].Pitches);
         Assert.True(r.Log[0].IntentionalWalk);
+    }
+
+    // 申告敬遠は投球が無いので、画面に出す手がかりは対決ビュー中央のテロップだけ（issue #1856）。
+    [Fact]
+    public void IntentionalWalk_ShowsTheCenterTelop()
+    {
+        var prog = NewGame(42);
+        Assert.Equal(AdvancePitchResult.Pitch, prog.AdvancePitch());
+        prog.SetIntentionalWalk(teamIsAway: false);
+        Assert.Equal(AdvancePitchResult.PlateAppearance, prog.AdvancePitch());
+        Assert.True(IntentionalWalkTelop.ShouldShow(prog.Current!));
+        Assert.Equal("申告敬遠", IntentionalWalkTelop.Text);
+    }
+
+    [Fact]
+    public void OrdinaryWalk_DoesNotShowTheIntentionalWalkTelop()
+    {
+        for (ulong seed = 1; seed <= 200; seed++)
+        {
+            var prog = NewGame(seed);
+            while (prog.Advance())
+            {
+                var cur = prog.Current!;
+                Assert.False(IntentionalWalkTelop.ShouldShow(cur));
+                if (cur.Result == PlateAppearanceResult.Walk) return;
+            }
+        }
+        Assert.Fail("四球が200シードで見つからない");
+    }
+
+    [Fact]
+    public void IntentionalWalkTelop_ScoreCallWaitsForTheTelopToLeave()
+    {
+        // 押し出しの得点コールはテロップが退いてから（テロップ→得点の順）。テロップが無ければ既定のまま
+        Assert.Equal(IntentionalWalkTelop.DurationSeconds, IntentionalWalkTelop.ScoreCallDelaySeconds(1.0, telopShown: true));
+        Assert.Equal(2.5, IntentionalWalkTelop.ScoreCallDelaySeconds(2.5, telopShown: true));
+        Assert.Equal(1.0, IntentionalWalkTelop.ScoreCallDelaySeconds(1.0, telopShown: false));
+        Assert.True(PlaybackDisplaySync.NonBattedScoreDelaySeconds >= IntentionalWalkTelop.DurationSeconds - 0.3);
     }
 
     [Fact]

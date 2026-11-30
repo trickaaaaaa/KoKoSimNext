@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using KokoSim.Engine.Match.AtBat;   // PlateAppearanceResult（打席パネルの色分け）
+using KokoSim.Engine.Match.Broadcast;   // IntentionalWalkTelop（申告敬遠のテロップ）
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Pitching;   // PitcherGear（とばしていけ）
@@ -600,6 +601,10 @@ namespace KokoSim.Unity.Match
         private float _gameTelopClock;
         private bool _gameTelopOn;
         private KokoSim.Unity.Match.Telops.HomeRunTelopView _homeRunTelop;
+        // 申告敬遠のテロップ（issue #1856）。寿命の時計は再生速度で縮める（プレイボールと同じ）。
+        private KokoSim.Unity.Match.Telops.IntentionalWalkTelopView _ibbTelop;
+        private float _ibbTelopClock;
+        private bool _ibbTelopOn;
         // 終局後「ゲームセット」を掲げる予約。得点テロップ（#60）の演出が済むのを Update 側で待つ。
         private bool _gameSetPending;
         // サヨナラの場面（issue #1176）: 喜びを見せてから「ゲームセット」を掲げるまでの秒数（8割が輪に着いてから）。喜びが5種類になった（#1195）ので、バンザイが1往復見える長さまで延ばした
@@ -660,6 +665,10 @@ namespace KokoSim.Unity.Match
             // judgement-call はもう使わない＝Calls画像11種専用になった。
             _gameTelopHost = _root.Q<VisualElement>("game-telop");
             if (_gameTelopHost != null) _gameTelop = new KokoSim.Unity.Match.Telops.GameTelopView(_gameTelopHost);
+
+            // 申告敬遠（issue #1856）も専用の層（ibb-telop）。
+            var ibbRoot = _root.Q<VisualElement>("ibb-telop");
+            if (ibbRoot != null) _ibbTelop = new KokoSim.Unity.Match.Telops.IntentionalWalkTelopView(ibbRoot);
 
             // 1球の判定テロップの画像面（issue #1179）。文字ラベルは常時隠す（UXML側で display:none 済み）。
             var pitchCallImage = _root.Q<VisualElement>("pitch-call-image");
@@ -937,6 +946,8 @@ namespace KokoSim.Unity.Match
             _scoreCallOn = false;
             _gameTelopClock = 0f;
             _gameTelopOn = false;
+            _ibbTelopClock = 0f;
+            _ibbTelopOn = false;
             _gameSetPending = false;
             _walkoffSkip = false;
             _walkoffSceneClock = 0f;
@@ -1478,6 +1489,7 @@ namespace KokoSim.Unity.Match
             // タイム中はテロップの時計が止まるので、開くとテロップが残ったままになる（ゲームセットは
             // 上の _gameOver で弾かれる）。
             if (_gameTelopOn) { HideGameTelop(); return; }
+            if (_ibbTelopOn) { HideIbbTelop(); return; }
             if (_homeRunTelop?.IsPlaying ?? false) { _homeRunTelop.Hide(); return; }
             if (EngineAheadOfScreen) { _pauseQueued = true; return; }   // 投げ終わってからかける（issue #1530）
             OpenPauseMenu();
@@ -3049,7 +3061,15 @@ namespace KokoSim.Unity.Match
                 // 待ってから掲げる（issue score-display-before-home-touch）。絵が無いぶん、結果テロップと
                 // 同時に加算すると走者がまだ塁上に居るのに点だけが増えて見える。間の長さは engine が単一ソース。
                 var pendingRuns = RunsNotYetPosted(_current.IsTop);
-                var scoreDelay = (float)PlaybackDisplaySync.NonBattedScoreDelaySeconds;
+                // 申告敬遠は中央にテロップを出す（issue #1856）。据え置きをテロップの寿命まで伸ばし、押し出しの得点コールは
+                // テロップが退いてから掲げる（テロップ→得点の順）。
+                var ibbTelop = IntentionalWalkTelop.ShouldShow(_current) && _ibbTelop != null;
+                var scoreDelay = (float)IntentionalWalkTelop.ScoreCallDelaySeconds(PlaybackDisplaySync.NonBattedScoreDelaySeconds, ibbTelop);
+                if (ibbTelop)
+                {
+                    hold = Mathf.Max(hold, (float)IntentionalWalkTelop.DurationSeconds);
+                    ShowIbbTelop();
+                }
                 if (pendingRuns > 0)
                 {
                     // 得点コールが終わるまで据え置きを伸ばす。伸ばさないと FinishPaView の HideScoreCall が
@@ -3077,6 +3097,7 @@ namespace KokoSim.Unity.Match
             EndFieldPlay();   // 守備陣・走者を伏せて対決の構図へ戻す（＝次打席への唯一のカット）
             _view.HideJudgement();   // 器は盤面の外＝ビュー切替では消えない（打ち切りに据え置きを添えるのと同型）
             HidePitchCall();
+            HideIbbTelop();
             HideScoreCall();
             SetBases(_current.BaseFirstAfter, _current.BaseSecondAfter, _current.BaseThirdAfter);
             PushHistory(HistoryLine(_current));   // プレー確定ごとに実況履歴へ1件積む
@@ -3605,6 +3626,12 @@ namespace KokoSim.Unity.Match
                 ShowGameTelop(isGameSet: true);
                 // 器が見つからない画面でも結果画面への受け渡しだけは必ず行う（遷移を人質にしない）。
                 if (!_gameTelopOn) FinishGameEndHandOff();
+            }
+            if (_ibbTelopOn)
+            {
+                _ibbTelopClock += Time.deltaTime * _speed;
+                _ibbTelop?.Tick(_ibbTelopClock);
+                if (_ibbTelopClock >= IntentionalWalkTelop.DurationSeconds) HideIbbTelop();
             }
             if (_gameTelopOn)
             {
@@ -4407,6 +4434,21 @@ namespace KokoSim.Unity.Match
             if (_gameTelopHost != null) _gameTelopHost.style.display = DisplayStyle.None;
         }
 
+        private void ShowIbbTelop()
+        {
+            if (_ibbTelop == null) return;
+            _ibbTelop.Play();
+            _ibbTelopClock = 0f;
+            _ibbTelopOn = true;
+        }
+
+        private void HideIbbTelop()
+        {
+            _ibbTelopOn = false;
+            _ibbTelopClock = 0f;
+            _ibbTelop?.Hide();
+        }
+
         /// <summary>スクショ用: 試合開始/終了テロップを強制表示する（寿命管理は通常と同じ）。</summary>
         public void ShowGameTelopForCapture(bool gameSet) => ShowGameTelop(gameSet);
 
@@ -4553,6 +4595,7 @@ namespace KokoSim.Unity.Match
                 ClearMidPaPlayState();
                 _view.HideJudgement();
                 HideGameTelop();
+                HideIbbTelop();
                 HidePitchCall();
                 _homeRunTelop?.Hide();
                     if (_scoreCallOn) { _scoreCallOn = false; if (_scoreCall != null) _scoreCall.style.display = DisplayStyle.None; }
@@ -5936,6 +5979,8 @@ namespace KokoSim.Unity.Match
 
         /// <summary>撮影用（issue #1473）: 「プレイボール」「ゲームセット」のテロップを掲げている最中か（撮影はこれが消えてから）。</summary>
         public bool GameTelopOnForCapture => _gameTelopOn;
+        /// <summary>撮影・検証用: 申告敬遠のテロップが出ている間 true（issue #1856）。</summary>
+        public bool IbbTelopOnForCapture => _ibbTelopOn;
 
         /// <summary>
         /// 撮影用（issue #1473）: いま止まっている采配窓の局面（回・表裏・アウト・カウント・塁・攻守）を1行で。

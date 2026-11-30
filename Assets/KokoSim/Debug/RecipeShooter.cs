@@ -316,6 +316,23 @@ namespace KokoSim.Unity.Debugging
                                 while (Time.realtimeSinceStartup - t0 < sec) yield return null;
                                 continue;
                             }
+                            if (call.StartsWith("wait_until(") && call.EndsWith(")"))
+                            {
+                                // MatchLiveController の bool プロパティが true になるまで待つ（上限 TimeoutSeconds・実時間）。止めを解いた後の出来事を待つ用
+                                var propName = call.Substring(11, call.Length - 12).Trim();
+                                var prop = typeof(MatchLiveController).GetProperty(propName, BindingFlags.Public | BindingFlags.Instance);
+                                if (prop == null || prop.PropertyType != typeof(bool))
+                                {
+                                    _errors.Add("window_calls: wait_until の対象が bool プロパティでない: " + call);
+                                    ctrl.FreezeLiveForCapture(false);
+                                    yield return true;
+                                    yield break;
+                                }
+                                float tw = Time.realtimeSinceStartup;
+                                while (!(bool)prop.GetValue(ctrl) && Time.realtimeSinceStartup - tw < _r.TimeoutSeconds) yield return null;
+                                if (!(bool)prop.GetValue(ctrl)) _errors.Add("window_calls: wait_until が時間切れ: " + call);
+                                continue;
+                            }
                             var err = InvokeWindowCall(ctrl, call);
                             if (err != null)
                             {

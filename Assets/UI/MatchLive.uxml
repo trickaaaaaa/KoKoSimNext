@@ -438,6 +438,15 @@
         </ui:VisualElement>
     </ui:VisualElement>
 
+    <!-- 申告敬遠（issue #1856）。投球が無い打席の手がかりはこれだけ＝対決ビューの中央に文字のテロップ。
+         どちらのチームが申告しても同じ。中身は IntentionalWalkTelopView が動かす（後から画像へ差し替えられる形）。
+         全部 picking-mode="Ignore"（クリックを受け止めない）。 -->
+    <ui:VisualElement name="ibb-telop" class="tl-ibb-root" picking-mode="Ignore">
+        <ui:VisualElement picking-mode="Ignore" name="ibb-band" class="tl-ibb-band">
+            <ui:Label picking-mode="Ignore" name="ibb-text" class="tl-ibb-text f-display-lg" text="" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+
     <!-- ホームラン（issue #1179 §3）。どちらのチームが打っても同じ演出・約3.2秒。
          判定11種（Calls）とは別の専用アニメ＝判定テロップ（judgement-call）は使わない。 -->
     <ui:VisualElement name="homerun-telop" class="tl-hr-root" picking-mode="Ignore">
