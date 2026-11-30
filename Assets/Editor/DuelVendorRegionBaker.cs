@@ -1127,7 +1127,7 @@ namespace KokoSim.EditorTools
                 if (!Torso(i)) continue;
                 if (!SliceAcross(edges, up, Vector3.right, verts[i].z, out float lo, out float hi)) { failed++; continue; }
                 float u = Mathf.Clamp((verts[i].x - (lo + hi) * 0.5f) / ((hi - lo) * 0.5f), -1f, 1f);
-                s[i] = cRef + Mathf.Asin(u) * hRef; set[i] = true; moved++;
+                s[i] = cRef + u * hRef; set[i] = true; moved++;
             }
             // Torso() は uv1 を読むので、判定が済んでから書く
             for (int i = 0; i < verts.Length; i++) if (set[i]) uv1[i].y = s[i];
