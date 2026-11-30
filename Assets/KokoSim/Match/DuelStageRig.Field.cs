@@ -6262,10 +6262,10 @@ namespace KokoSim.Unity.Match
 
         /// <summary>
         /// 飛球の区間 <paramref name="seg"/> が下りながら高さ <paramref name="gloveY"/>[m] を通る、区間内の時刻[s]。
-        /// 通らなければ（弾道が低く最後までグラブより下）は <paramref name="endLocal"/> をそのまま返す。
-        /// 終点から水平に <see cref="AerialGloveRewindMaxM"/> を超えて遡るなら、上限の点までだけ遡る（issue #1858）。
-        /// 以前は終点（高さ0）へ戻していたので、急に落ちるフライでも終点の低い球をグラブの高さまで持ち上げていた。
-        /// 遡った先の球の高さは捕球の高さ（<see cref="FieldCatchEvent.Point"/> の y）に反映する。
+        /// 通らなければ（弾道が低く最後までグラブより下）、または終点から水平に
+        /// <see cref="AerialGloveRewindMaxM"/> を超えて遡るなら <paramref name="endLocal"/> をそのまま返す。
+        /// その場合の球は低い（終点の高さ）ので、呼び出し側が捕球の収録を低いものへ選び直し、
+        /// グラブが球の高さへ下りて迎える（issue #1858。球を持ち上げない）。
         /// </summary>
         private static double AerialGloveCrossLocalT(PlaybackBallSegment seg, double gloveY, double endLocal)
         {
@@ -6278,7 +6278,7 @@ namespace KokoSim.Unity.Match
                 double lo = endLocal - back;
                 var p = seg.At(lo);
                 if (System.Math.Sqrt((p.X - endPos.X) * (p.X - endPos.X) + (p.Y - endPos.Y) * (p.Y - endPos.Y)) > AerialGloveRewindMaxM)
-                    return hi;
+                    return endLocal;
                 if (p.H >= gloveY)
                 {
                     double hl = p.H, hh = seg.At(hi).H;
