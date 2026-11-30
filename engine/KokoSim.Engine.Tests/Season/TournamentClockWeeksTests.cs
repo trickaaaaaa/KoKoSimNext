@@ -103,6 +103,19 @@ public sealed class TournamentClockWeeksTests
         Assert.Equal(TournamentDate.BaselineClockWeeks(14), weeks);
     }
 
+    /// <summary>
+    /// センバツの開幕週（issue #1864）: 開幕日（既定3月19日）が入る暦週を返す単一口。
+    /// 選考発表週（第42週＝2月1週）より後＝発表のあと通常運行する週が間に挟まる。
+    /// </summary>
+    [Fact]
+    public void OpeningWeek_SenbatsuKoshien_IsAfterTheAnnounceWeek_AndMatchesWeekOf()
+    {
+        var week = TournamentDate.OpeningWeek(S, Cal, TournamentKind.SenbatsuKoshien);
+        Assert.True(week > Cal.SenbatsuAnnounceWeek, "開幕週が選考発表週より後になっていない");
+        var (m, d) = TournamentDate.OpeningOf(S, TournamentKind.SenbatsuKoshien);
+        Assert.Equal(Cal.WeekOf(m, d), week);
+    }
+
     private static void AssertClockNotBeforeFinalDate(TournamentKind kind, int finalDay, int clockWeek, int weeks)
     {
         var (m, d) = TournamentDate.DateOf(S, kind, finalDay);

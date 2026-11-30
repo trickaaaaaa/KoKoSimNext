@@ -17,9 +17,10 @@ namespace KokoSim.Unity.Shell
     ///
     /// <para>神宮大会が終わった瞬間（<see cref="JinguEntry"/> の即座連鎖の末尾）に32校は確定済みで、
     /// <see cref="ContinueFrom"/> がそれを <see cref="GameSession.PendingSenbatsuFieldIds"/> へ控えるだけ。
-    /// 実際の大会モードへの遷移（<see cref="Announce"/>）は選考発表週
-    /// （<see cref="SeasonCalendar.SenbatsuAnnounceWeek"/>）まで待つ＝神宮大会（11月頃）と選考発表（1月）の
-    /// 間に現実で冬合宿・新入生確定等の実プレイ週が挟まるため（夏の甲子園と違う点）。</para>
+    /// 選考発表週（<see cref="SeasonCalendar.SenbatsuAnnounceWeek"/>）に <see cref="Announce"/> が読み上げるが、
+    /// ここでも大会モードへは入らない＝発表のあとは通常モードへ戻り、開幕日（既定3月19日）が入る暦週に
+    /// <see cref="OpenIfPending"/> が実際の大会（対話／観るだけのセンバツ）を開く（issue #1864）。
+    /// 発表〜開幕の間（2月〜3月中旬）は練習・練習試合・入部予定者の確定などが普通に回る。</para>
     /// </summary>
     public static class SenbatsuEntry
     {
@@ -57,8 +58,11 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>
-        /// 選考発表週に呼ぶ（<see cref="GameClock"/> の週送りフックから）。控えていた32校を読み上げ、
-        /// 自校が選ばれていれば対話モードへ、選ばれていなければ観るだけのセンバツへ入る。
+        /// 選考発表週に呼ぶ（<see cref="GameClock"/> の週送りフックから）。控えていた32校を読み上げるだけで、
+        /// 大会モードへは入らない（通常モードのまま週を終える）。選出なら激励金を渡し、選外・非候補なら
+        /// それぞれの一言を流す。実際の開幕（対話／観るだけのセンバツ）は <see cref="OpenIfPending"/> に委ねる
+        /// ＝開幕日（既定3月19日）が入る暦週まで、控え（<see cref="GameSession.PendingSenbatsuOpeningFieldIds"/>）
+        /// として持つ（issue #1864）。
         /// </summary>
         public static void Announce()
         {
@@ -70,39 +74,63 @@ namespace KokoSim.Unity.Shell
             var calendarYear = SeasonClock.CalendarYear(yearIndex, GameClock.Week);
             RecordAppearances(fieldIds, calendarYear);
 
+            var selected = fieldIds.Contains(ManagerSchoolId);
+            var entered = ManagerEnteredRegional();
+            GameSession.Current.ClearRegionalPlacement();   // 次の年へ持ち越さない（出場判定が前年の値に化けるのを防ぐ）
+            GameSession.Current.SetPendingSenbatsuField(new List<int>(), "");   // 発表済み＝消費する
+            var title = Title(yearIndex);
+
+            var kind = SenbatsuAnnounceScene.KindOf(selected, entered);
+            if (kind != SenbatsuAnnounceKind.Selected)
+            {
+                // 選外の場面は「候補だった（秋季地区大会に出た）年」だけ。出ていない年はマネージャーのひとことだけの短い場面で流す（#1732）。
+                if (kind == SenbatsuAnnounceKind.NotSelected)
+                    EventService.Push(SenbatsuAnnounceScene.NotSelectedEventId, subjectName: null,
+                        PresentedEffect.Bad(KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "出場ならず。"));
+                else
+                    EventService.Push(SenbatsuAnnounceScene.NotEnteredEventId, subjectName: null, effect: null);
+            }
+            else
+            {
+                PushBerthDonation();
+            }
+
+            // 選出・選外・非候補のいずれも、観るだけ／対話モードへの実際の開幕は開幕週まで控える。
+            GameSession.Current.SetPendingSenbatsuOpening(fieldIds, title, yearIndex);
+        }
+
+        /// <summary>
+        /// 開幕日（既定3月19日）が入る暦週に呼ぶ（<see cref="GameClock"/> の週送りフックから）。選考発表で
+        /// 控えていた32校を実際の大会へ入れる。組み合わせ抽選の場面は実物どおりここ（開幕直前）に出す
+        /// （オーナー決定・2026-11-29）。
+        /// </summary>
+        public static void OpenIfPending()
+        {
+            var fieldIds = GameSession.Current.PendingSenbatsuOpeningFieldIds;
+            if (fieldIds == null || fieldIds.Count == 0) return;   // 発表がまだ or 既に開幕済み
+
+            var title = GameSession.Current.PendingSenbatsuOpeningTitle;
+            var yearIndex = GameSession.Current.PendingSenbatsuOpeningYearIndex;
+            GameSession.Current.ClearPendingSenbatsuOpening();
+
             var field = new List<School>(fieldIds.Count);
             foreach (var id in fieldIds)
             {
                 var s = id == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(id);
                 if (s != null) field.Add(s);
             }
-            var jinguRegion = GameSession.Current.PendingSenbatsuJinguRegion;
-            GameSession.Current.SetPendingSenbatsuField(new List<int>(), "");   // 発表済み＝消費する
-
             var selected = fieldIds.Contains(ManagerSchoolId);
-            var entered = ManagerEnteredRegional();
-            GameSession.Current.ClearRegionalPlacement();   // 次の年へ持ち越さない（出場判定が前年の値に化けるのを防ぐ）
-            var title = Title(yearIndex);
             var seed = GameSeed.Master ^ (ulong)(9700 + yearIndex * 10 + (int)TournamentKind.SenbatsuKoshien);
 
-            var kind = SenbatsuAnnounceScene.KindOf(selected, entered);
-            if (kind != SenbatsuAnnounceKind.Selected)
+            if (!selected)
             {
-                // 選外の場面は「候補だった（秋季地区大会に出た）年」だけ。出ていない年はマネージャーのひとことだけの短い場面で流す（#1732）。
-                // どちらも観るだけのセンバツへ入る。
-                if (kind == SenbatsuAnnounceKind.NotSelected)
-                    EventService.Push(SenbatsuAnnounceScene.NotSelectedEventId, subjectName: null,
-                        PresentedEffect.Bad(KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "出場ならず。"));
-                else
-                    EventService.Push(SenbatsuAnnounceScene.NotEnteredEventId, subjectName: null, effect: null);
                 var spectated = BuildSpectatedRunner(field, title, seed, yearIndex);
                 GameSession.Current.EnterSpectatedSenbatsu(title, spectated, field);
                 return;
             }
 
             var runner = BuildPlayerRunner(field, title, seed, yearIndex);
-            PushBerthDonation();
-            PushDraw(runner, jinguRegion);
+            PushDraw(runner);
             GameSession.Current.EnterTournament(TournamentKind.SenbatsuKoshien, title, runner, field);
             GameSession.Current.Year = yearIndex;
         }
@@ -206,7 +234,7 @@ namespace KokoSim.Unity.Shell
                 PresentedEffect.Good("部費 ＋" + Math.Round(moved).ToString("0") + " 万！"));
         }
 
-        private static void PushDraw(TournamentRunner runner, string jinguRegion)
+        private static void PushDraw(TournamentRunner runner)
         {
             var opponent = runner.NextOpponent;
             var sentence = opponent == null
