@@ -305,6 +305,19 @@ public sealed class SaveState
     /// <summary>選考発表時点の神宮枠地区（表示用・v16）。空文字＝該当なし。</summary>
     public string PendingSenbatsuJinguRegion { get; set; } = "";
 
+    /// <summary>
+    /// 選考発表済み・開幕週待ちのセンバツ32校の校ID（issue #1864）。選考発表週は読み上げるだけで通常モードへ戻り、
+    /// 開幕日（<c>senbatsu_open_month/day</c>＝既定3月19日）が入る暦週になるまでここへ控える。
+    /// 空＝控えなし（未発表 or 開幕済み）。版は上げず追加（旧セーブは空＝「控えなし」として読める）。
+    /// </summary>
+    public List<int> PendingSenbatsuOpeningFieldIds { get; set; } = new();
+
+    /// <summary>控えているセンバツの大会名（表示用・issue #1864）。発表時点で確定した文言を開幕時にも使う。</summary>
+    public string PendingSenbatsuOpeningTitle { get; set; } = "";
+
+    /// <summary>控えているセンバツの発表時点の年度（issue #1864）。開幕時の乱数シード・暦年決定にそのまま使う。</summary>
+    public int PendingSenbatsuOpeningYearIndex { get; set; }
+
     // --- 大会連鎖の中継値（v19。夏: 県大会→甲子園／秋: 県大会→地区大会→明治神宮→センバツ選考） ---
     //
     // 連鎖の後段は必ずこれらを読む（例: MyRegionPlacementIds が null だとセンバツ選考が丸ごと飛ぶ）。

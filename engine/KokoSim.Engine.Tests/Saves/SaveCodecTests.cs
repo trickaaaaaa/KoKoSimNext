@@ -815,6 +815,40 @@ public sealed class SaveCodecTests
         Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
     }
 
+    // ===== センバツ: 発表済み・開幕週待ちの控え（issue #1864） =====
+
+    [Fact]
+    public void PendingSenbatsuOpeningField_RoundTrips()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        state.PendingSenbatsuOpeningFieldIds = new List<int> { -1, 100, 200, 300 };
+        state.PendingSenbatsuOpeningTitle = "2027年 第99回選抜高等学校野球大会";
+        state.PendingSenbatsuOpeningYearIndex = 2;
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
+
+        Assert.Equal(new List<int> { -1, 100, 200, 300 }, s.PendingSenbatsuOpeningFieldIds);
+        Assert.Equal("2027年 第99回選抜高等学校野球大会", s.PendingSenbatsuOpeningTitle);
+        Assert.Equal(2, s.PendingSenbatsuOpeningYearIndex);
+    }
+
+    [Fact]
+    public void SaveWithoutPendingSenbatsuOpeningFields_StillLoads_AsEmpty()
+    {
+        var json = SaveCodec.Serialize(SaveTestFixtures.BuildRichState());
+        var start = json.IndexOf(",\"pendingSenbatsuOpeningFieldIds\":", System.StringComparison.Ordinal);
+        Assert.True(start >= 0, "pendingSenbatsuOpeningFieldIds が直列化されていない");
+        var end = json.IndexOf(",\"lastPrefChampionId\":", System.StringComparison.Ordinal);
+        Assert.True(end > start, "lastPrefChampionId が開幕待ち系の後に居ない");
+        var stripped = json.Remove(start, end - start);
+        Assert.DoesNotContain("\"pendingSenbatsuOpeningFieldIds\"", stripped);
+
+        Assert.True(SaveCodec.TryDeserialize(stripped, out var s, out var err), err);
+        Assert.Empty(s.PendingSenbatsuOpeningFieldIds);
+        Assert.Equal("", s.PendingSenbatsuOpeningTitle);
+        Assert.Equal(0, s.PendingSenbatsuOpeningYearIndex);
+        Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
+    }
+
     // ===== 大会連鎖の中継値（設計書05 §1.1a/§1.5b・v19） =====
 
     [Fact]

@@ -90,15 +90,43 @@ namespace KokoSim.Unity.Tournament
                 Check("選考発表週に到達", GameClock.Week == cal.SenbatsuAnnounceWeek,
                     "week=" + GameClock.Week);
 
-                var selected = GameSession.Current.InTournament
-                    && GameSession.Current.Kind == TournamentKind.SenbatsuKoshien;
-                Note("センバツ: " + (selected ? "選出（対話）" : "選出（対話）でなければ選外/観戦"));
+                // 発表週は通常モードのまま（issue #1864）＝大会モードへは入らず、開幕週まで控える。
+                Check("発表週は通常モードのまま", GameSession.Current.Mode == GameMode.Normal,
+                    "mode=" + GameSession.Current.Mode);
+                var selected = GameSession.Current.PendingSenbatsuOpeningHasManager;
+                Note("センバツ: " + (selected ? "選出（開幕週待ち）" : "選外/観戦（開幕週待ち）"));
 
                 if (selected)
                 {
                     Check("激励金で部費が増えた", ManagerService.Manager.Funds > fundsBefore,
                         fundsBefore + " → " + ManagerService.Manager.Funds);
                     CheckQueued("senbatsu_berth_donation");
+                }
+                else
+                {
+                    var notSelected = HasQueued("senbatsu_not_selected");
+                    var notEntered = HasQueued("senbatsu_not_entered");
+                    // 秋の地区大会に出た年は選外の場面、出ていない年は短い場面（どちらか1つだけ・#1732）。
+                    Check("選外の場面と地区大会に出ていない年の場面は、どちらか1つだけ",
+                        notSelected != notEntered,
+                        "not_selected=" + notSelected + " not_entered=" + notEntered);
+                }
+
+                // 開幕週（既定3月19日が入る暦週）まで、通常の週を挟んで進める（issue #1864。練習・練習試合・
+                // 入部予定者の確定［第46週］などが普通に回ることの確認を兼ねる）。
+                var openWeek = TournamentDate.OpeningWeek(TournamentEntry.Schedule, cal, TournamentKind.SenbatsuKoshien);
+                var toOpen = openWeek - GameClock.Week;
+                Note("開幕週まで " + toOpen + " 週（選考発表からの通常運行）");
+                EventService.Clear();
+                if (toOpen > 0) GameClock.Advance(toOpen);
+                yield return null;
+                Check("開幕週に到達", GameClock.Week == openWeek, "week=" + GameClock.Week);
+
+                if (selected)
+                {
+                    Check("開幕週に対話モードへ入った",
+                        GameSession.Current.InTournament && GameSession.Current.Kind == TournamentKind.SenbatsuKoshien,
+                        "mode=" + GameSession.Current.Mode);
                     CheckQueued("senbatsu_draw");
                     Check("出場校が32校", GameSession.Current.Field.Count == 32,
                         "field=" + GameSession.Current.Field.Count);
@@ -107,15 +135,7 @@ namespace KokoSim.Unity.Tournament
                 else
                 {
                     var spectated = GameSession.Current.HasSpectatedSenbatsu;
-                    var notSelected = HasQueued("senbatsu_not_selected");
-                    var notEntered = HasQueued("senbatsu_not_entered");
-                    Check("観るだけのセンバツ or 選外イベントのいずれか",
-                        spectated || notSelected,
-                        "spectated=" + spectated);
-                    // 秋の地区大会に出た年は選外の場面、出ていない年は短い場面（どちらか1つだけ・#1732）。
-                    Check("選外の場面と地区大会に出ていない年の場面は、どちらか1つだけ",
-                        notSelected != notEntered,
-                        "not_selected=" + notSelected + " not_entered=" + notEntered);
+                    Check("開幕週に観るだけのセンバツへ入った", spectated, "spectated=" + spectated);
                     if (spectated)
                         Check("観戦の出場校が32校", GameSession.Current.SenbatsuField.Count == 32,
                             "field=" + GameSession.Current.SenbatsuField.Count);

@@ -59,6 +59,18 @@ public static class TournamentDate
     }
 
     /// <summary>
+    /// その大会が開幕日の入る暦週（<see cref="SeasonCalendar.WeekOf"/>）で開幕する種別について、
+    /// 暦週に大会モードへ入る口（issue #1864）。センバツ（選考発表週と開幕週が分かれる大会）が使う。
+    /// 地区大会・神宮大会のような「即座連鎖」の種別にも機械的に値は返るが、それらは
+    /// <see cref="SeasonCalendar.TournamentStartingAt"/> を経由しない＝呼び出し側がこの値を使わないこと。
+    /// </summary>
+    public static int OpeningWeek(TournamentSchedule schedule, SeasonCalendar calendar, TournamentKind kind)
+    {
+        var (month, day) = OpeningOf(schedule, kind);
+        return calendar.WeekOf(month, day);
+    }
+
+    /// <summary>
     /// 大会明けの時計送りの下限＝従来の数え方（最終日が入る週までの切り捨て・最低1週）。
     /// 大会中も7日ごとに練習1週ぶんが当たるので、この週数は大会中の練習週数と揃っている。
     /// </summary>

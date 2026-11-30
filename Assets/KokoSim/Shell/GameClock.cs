@@ -81,12 +81,21 @@ namespace KokoSim.Unity.Shell
             return Calendar.TournamentStartingAt(w) != null
                    || Calendar.IsRecruitListWeek(w)
                    || Calendar.IsSenbatsuAnnounceWeek(w)
+                   || IsSenbatsuOpenWeek(w)
                    || Calendar.IsWinterGrowthNodeWeek(w)
                    || CaptainSelector.IsNewTeamStartWeek(w, Calendar);
         }
 
         /// <summary>次の1週が年度替わりか（ポップアップの一言を選ぶのに使う）。</summary>
         public static bool NextWeekIsNewYear() => Week + 1 >= Calendar.WeeksPerYear;
+
+        /// <summary>
+        /// センバツの開幕週か（issue #1864）。開幕日（<see cref="TournamentEntry.Schedule"/> の
+        /// <c>SenbatsuOpenMonth/Day</c>・既定3月19日）が入る暦週を <see cref="TournamentDate.OpeningWeek"/>
+        /// （単一口）で引く。選考発表週（<see cref="SeasonCalendar.SenbatsuAnnounceWeek"/>）とは別の週。
+        /// </summary>
+        private static bool IsSenbatsuOpenWeek(int week)
+            => week == TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.SenbatsuKoshien);
 
         /// <summary>週インデックスの加算だけ（遷移フックなし）。</summary>
         private static void Step(int delta)
@@ -166,9 +175,16 @@ namespace KokoSim.Unity.Shell
             GameSession.Current.AdvanceSpectatedKoshien(7);
 
             // センバツ選考発表（設計書05 §1.5b）。地区大会・神宮大会が終わった時点で32校は確定済み
-            // （GameSession.PendingSenbatsuFieldIds）＝ここでは読み上げるだけ。
+            // （GameSession.PendingSenbatsuFieldIds）＝ここでは読み上げるだけで大会モードへは入らない
+            // （issue #1864。開幕は下の IsSenbatsuOpenWeek まで待つ）。
             if (Calendar.IsSenbatsuAnnounceWeek(Week) && GameSession.Current.Mode == GameMode.Normal)
                 SenbatsuEntry.Announce();
+
+            // センバツ開幕（issue #1864）。選考発表（上）で控えた32校を、開幕日（既定3月19日）が入る
+            // 暦週になったら実際の大会（対話／観るだけのセンバツ）へ入れる。発表〜開幕の間の週
+            // （練習・練習試合・入部予定者の確定など）は通常どおりここより上のフックで普通に回る。
+            if (IsSenbatsuOpenWeek(Week) && GameSession.Current.Mode == GameMode.Normal)
+                SenbatsuEntry.OpenIfPending();
 
             // AI校の節目成長・冬明け（issue #843・Phase C）。4月の年度替わりより前に、夏の節目で翌夏に向けて
             // 積んだ成長予算（PendingBudget）を使い切る（issue #1058）。センバツ選考発表と同週（上の

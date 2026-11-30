@@ -13,8 +13,10 @@ namespace KokoSim.Engine.Season;
 /// （設計書05 §1.1a／§1.5b）。3年引退（<see cref="SeasonCalendar.SummerRetireWeek"/>+1）・夏合宿（第18週）・
 /// 冬合宿（<see cref="SeasonCalendar.WinterCampWeek"/>）等との衝突を避けるため。</para>
 ///
-/// <para><see cref="SenbatsuKoshien"/> だけは例外で、選考発表週（<see cref="SeasonCalendar.SenbatsuAnnounceWeek"/>）
-/// から直接つなぐ＝神宮大会（11月頃）とセンバツ本戦（3月）の間に現実で数ヶ月の実プレイ週
+/// <para><see cref="SenbatsuKoshien"/> だけは例外で、暦の週に固定した2段階（issue #1864）で始まる＝
+/// 選考発表週（<see cref="SeasonCalendar.SenbatsuAnnounceWeek"/>）は32校を読み上げるだけで大会モードへは
+/// 入らず、開幕日（既定3月19日・<see cref="TournamentDate.OpeningWeek"/>）が入る
+/// 暦週で実際に開幕する。神宮大会（11月頃）とセンバツ本戦（3月）の間に現実で数ヶ月の実プレイ週
 /// （冬合宿・新入生確定）が挟まるため、地区大会・神宮大会と同じ「即座連鎖」だけでは表現できない。</para>
 /// </summary>
 public enum TournamentKind

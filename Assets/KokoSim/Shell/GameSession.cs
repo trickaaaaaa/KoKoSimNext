@@ -359,7 +359,8 @@ namespace KokoSim.Unity.Shell
 
         // ===== 観るだけのセンバツ（自校が選ばれていない年・設計書05 §1.5b） =====
         // 神宮大会が終わった時点で32校は確定済み（<see cref="PendingSenbatsuFieldIds"/>）だが、実際の
-        // 大会モードへの遷移は選考発表週（<see cref="SeasonCalendar.SenbatsuAnnounceWeek"/>）から。
+        // 開始は開幕日が入る暦週から（<see cref="PendingSenbatsuOpeningFieldIds"/>・issue #1864）。
+        // 選考発表週（<see cref="SeasonCalendar.SenbatsuAnnounceWeek"/>）は読み上げるだけで開始しない。
         // 観戦は夏の甲子園と同型（週送りで日程どおりブラケットが埋まる）。
 
         /// <summary>選考発表を待つセンバツ32校（校ID・順位は問わない）。空＝未確定 or 発表済み。</summary>
@@ -379,6 +380,39 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>選考発表時点の神宮枠地区（表示用）。空文字＝該当なし。</summary>
         public string PendingSenbatsuJinguRegion { get; private set; } = "";
+
+        // ===== 発表済み・開幕週待ちのセンバツ（issue #1864） =====
+        // 選考発表週（第42週）は発表の場面だけを出して通常モードに戻り、開幕日（既定3月19日）が入る
+        // 暦週になったら大会モード（自校選出）／観るだけのセンバツ（選外・非候補）へ入る。その間の控え。
+
+        /// <summary>発表済み・開幕週待ちのセンバツ32校。空＝控えなし（未発表 or 開幕済み）。</summary>
+        public List<int> PendingSenbatsuOpeningFieldIds { get; private set; } = new List<int>();
+
+        /// <summary>控えているセンバツの大会名（発表時点で確定・開幕時にも同じ文言を使う）。</summary>
+        public string PendingSenbatsuOpeningTitle { get; private set; } = "";
+
+        /// <summary>控えているセンバツの発表時点の年度。</summary>
+        public int PendingSenbatsuOpeningYearIndex { get; private set; }
+
+        /// <summary>発表済み・開幕待ちのセンバツに自校が選ばれているか（トップバーの「開幕まで残り○週」判定用）。</summary>
+        public bool PendingSenbatsuOpeningHasManager
+            => PendingSenbatsuOpeningFieldIds.Contains(NationService.ManagerSchoolId);
+
+        /// <summary>選考発表の直後に、開幕週まで控える（<see cref="SenbatsuEntry.Announce"/> から呼ぶ）。</summary>
+        public void SetPendingSenbatsuOpening(IReadOnlyList<int> fieldIds, string title, int yearIndex)
+        {
+            PendingSenbatsuOpeningFieldIds = new List<int>(fieldIds);
+            PendingSenbatsuOpeningTitle = title ?? "";
+            PendingSenbatsuOpeningYearIndex = yearIndex;
+        }
+
+        /// <summary>開幕週に入ったら、控えを消費する（<see cref="SenbatsuEntry.OpenIfPending"/> から呼ぶ）。</summary>
+        public void ClearPendingSenbatsuOpening()
+        {
+            PendingSenbatsuOpeningFieldIds = new List<int>();
+            PendingSenbatsuOpeningTitle = "";
+            PendingSenbatsuOpeningYearIndex = 0;
+        }
 
         /// <summary>観るだけのセンバツの進行体。null＝開催していない（自校が出場した年は <see cref="Runner"/> 側）。</summary>
         public TournamentRunner SenbatsuRunner { get; private set; }
@@ -1395,6 +1429,9 @@ namespace KokoSim.Unity.Shell
             s.Senbatsu = CaptureSpectatedSenbatsu();
             s.PendingSenbatsuFieldIds = new List<int>(PendingSenbatsuFieldIds);
             s.PendingSenbatsuJinguRegion = PendingSenbatsuJinguRegion;
+            s.PendingSenbatsuOpeningFieldIds = new List<int>(PendingSenbatsuOpeningFieldIds);
+            s.PendingSenbatsuOpeningTitle = PendingSenbatsuOpeningTitle;
+            s.PendingSenbatsuOpeningYearIndex = PendingSenbatsuOpeningYearIndex;
             // 大会連鎖の中継値（v19）。null は「未確定」の意味を持つので、空リストへ潰して保存し
             // Restore 側で null へ戻す（MyRegionPlacementIds の ?? フォールバックが効かなくなるため）。
             s.LastPrefChampionId = LastPrefChampionId;
@@ -1508,6 +1545,11 @@ namespace KokoSim.Unity.Shell
             PendingSenbatsuFieldIds = s.PendingSenbatsuFieldIds != null
                 ? new List<int>(s.PendingSenbatsuFieldIds) : new List<int>();
             PendingSenbatsuJinguRegion = s.PendingSenbatsuJinguRegion ?? "";
+            // 開幕週待ちの控え（issue #1864）。旧セーブには無いので null→空（控えなし）で読む。
+            PendingSenbatsuOpeningFieldIds = s.PendingSenbatsuOpeningFieldIds != null
+                ? new List<int>(s.PendingSenbatsuOpeningFieldIds) : new List<int>();
+            PendingSenbatsuOpeningTitle = s.PendingSenbatsuOpeningTitle ?? "";
+            PendingSenbatsuOpeningYearIndex = s.PendingSenbatsuOpeningYearIndex;
             // 大会連鎖の中継値（v19）。**空リストは null へ戻す**＝MyRegionPlacementIds の
             // 「地区大会の順位が無ければ県大会の順位を使う」フォールバックは ?? で書かれており、
             // 空リストのまま据えると「順位0件の地区大会があった」ことになって連鎖が切れる。
@@ -1591,6 +1633,9 @@ namespace KokoSim.Unity.Shell
             PendingSenbatsuChampion = null;
             PendingSenbatsuFieldIds = new List<int>();
             PendingSenbatsuJinguRegion = "";
+            PendingSenbatsuOpeningFieldIds = new List<int>();
+            PendingSenbatsuOpeningTitle = "";
+            PendingSenbatsuOpeningYearIndex = 0;
             LastPrefChampionId = null;
             LastDistrictChampionId = null;
             LastDistrictQualifierIds = null;
