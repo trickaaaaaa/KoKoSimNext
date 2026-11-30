@@ -2665,6 +2665,7 @@ namespace KokoSim.Unity.Match
             var hitAnchor = useBunt ? BuntHitContact : SwingHitContact;
 
             _lastPitchOutcome = outcome;   // 撮影用の見逃しの記録（issue #1078）
+            _lastBatterSwung = batterSwung;
             switch (outcome)
             {
                 // どのスイングも**振り抜いた所で止めて据え置く**（design-18 §4.5-⑭）。
@@ -3238,6 +3239,17 @@ namespace KokoSim.Unity.Match
 
         // ---- 見逃しの見え方の実測（issue #1078・撮影用） ----
         private DuelPitchOutcome _lastPitchOutcome;
+        private bool _lastBatterSwung;
+
+        /// <summary>撮影の実測（recipe の probes: BatterSwingDiag）。打者のクリップ・時刻とスイング予約の状態（issue #1857）。</summary>
+        internal string BatterSwingDiagForCapture()
+        {
+            if (_batter == null) return "none";
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "outcome={0} swung={1} clip={2} t={3:F3} speed={4:F2} countdown={5:F3} pending={6} field={7}",
+                _lastPitchOutcome, _lastBatterSwung, _batter.Clip != null ? _batter.Clip.name : "-", _batter.Time,
+                _batter.Speed, _swingCountdown, _swingPendingClip != null ? _swingPendingClip.name : "-", FieldPlayActive);
+        }
 
         /// <summary>【撮影用】見逃し1球の記録。位置はすべて「カメラから見て本塁面（z=0）のどこに見えるか」（ゾーン座標[m]）。</summary>
         public struct TakenPitchSample

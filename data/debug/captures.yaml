@@ -1384,3 +1384,13 @@ captures:
     colors: {away: 4, home: 33}
     view: rig
     shots: [start, catch-0.5, release+0.2, judgement]
+
+  # ── 振り逃げの最後の球で打者が振っているか（issue #1857）。リリースから守備ビューへ切り替わるまでの打者のクリップを実測する ──
+  - id: dropped-third-swing-1857
+    name: "振り逃げの最後の球: 打者は空振りしてから守備ビューへ切り替わる（issue #1857）"
+    scenario: dropped-third-strike-lab
+    manager: away
+    view: panel
+    duel_seconds: 14.0
+    probes: [BatterSwingDiag]
+    video: {from: start, to: end, fps: 24}
