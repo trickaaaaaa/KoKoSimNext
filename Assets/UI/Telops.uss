@@ -102,3 +102,19 @@
     border-bottom-color: var(--ink);
     padding: var(--sp-1) var(--sp-3);
 }
+
+/* ── 申告敬遠（issue #1856。文字のテロップ。画像にするときはクラスの背景画像へ差し替える） ── */
+.tl-ibb-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; align-items: center; justify-content: center; }
+.tl-ibb-band {
+    width: 100%;
+    height: 150px;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(19, 21, 18, 0.82);
+}
+.tl-ibb-text {
+    font-size: 84px;
+    letter-spacing: 12px;
+    color: var(--sb-ink-1);
+    -unity-text-align: middle-center;
+}

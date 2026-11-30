@@ -186,6 +186,17 @@ scenarios:
     bases: [1, 2, 3]
     seed: 20261019   # 係数変更で解が動いたら選び直す（GameEndScenarioTests が見張る）
 
+  # ── 申告敬遠の押し出し（issue #1856）。5回裏1死満塁・同点。相手(AI)が申告敬遠すると押し出しで1点＝テロップのあとに得点のコール ──
+  - id: ibb-bases-loaded-lab
+    name: 申告敬遠の押し出し検証（5回裏1死満塁・0-0。サヨナラにならない）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "player", score: 0 }
+    inning: 5
+    top: false
+    outs: 1
+    bases: [1, 2, 3]
+    seed: 20261130
+
   - id: game-end-walkoff-wildpitch-lab
     name: 終局検証・暴投のサヨナラ（9回裏2死三塁・同点。打席は未決着のまま終わる）
     away: { school: "AI:tier=C", score: 3 }
