@@ -1038,8 +1038,9 @@ namespace KokoSim.EditorTests
             public float ShortM;      // 野手が捕球点へ届ききらない量（engine の移動の終点が捕球点の手前）
             public float RunSpeed;
             public bool RunThrough;   // 走者ありの外野ゴロを走りながら掬う（RunIn・issue #1079）
+            public float DurS;        // 球の滞空・転がりの秒数（0＝従来どおり野手が着く時刻まで。実球の速さに合わせたいときだけ指定。issue #1858）
             public bool Liner;        // 低いライナー（頂点 1.8m・最後までグラブの高さを下回りうる。issue #1858）
-            public string Label => $"{(Roll ? (RunThrough ? "runthru" : "roll") : (Liner ? "liner" : "fly"))} lat={LateralM:+0;-0;0} depth={DepthM:+0;-0;0} short={ShortM:0.0} v={RunSpeed:0.0}";
+            public string Label => $"{(Roll ? (RunThrough ? "runthru" : "roll") : (Liner ? "liner" : "fly"))}{(DurS > 0 ? "*" : "")} lat={LateralM:+0;-0;0} depth={DepthM:+0;-0;0} short={ShortM:0.0} v={RunSpeed:0.0}";
         }
 
         private struct SweepResult
@@ -1065,6 +1066,14 @@ namespace KokoSim.EditorTests
             // 野手は反応 1.0s から c.RunSpeed で捕球点（の手前 ShortM）へ走る。球はその着く時刻に着く
             double dist = System.Math.Sqrt(c.LateralM * c.LateralM + c.DepthM * c.DepthM);
             double t0 = 1.0, tEnd = t0 + (dist - c.ShortM) / c.RunSpeed + (c.ShortM > 0 ? 0.05 : 0.0);
+            double moveEnd = tEnd;
+            if (c.DurS > 0)
+            {
+                // 実球の速さ: 球は DurS かけて飛び、野手は着地の 0.3 秒前に着いて待つ
+                tEnd = 0.85 + c.DurS;
+                moveEnd = tEnd - 0.3;
+                t0 = moveEnd - (dist - c.ShortM) / c.RunSpeed;
+            }
             var run = new KokoSim.Engine.Match.Timeline.TimelinePoint(
                 land.X - (dist > 1e-6 ? c.LateralM / dist * c.ShortM : 0), land.Z + (dist > 1e-6 ? c.DepthM / dist * c.ShortM : 0));
             var seg = new KokoSim.Engine.Match.Timeline.BallSegment
@@ -1081,7 +1090,7 @@ namespace KokoSim.EditorTests
                 {
                     new KokoSim.Engine.Match.Timeline.FielderMove
                     {
-                        Role = cf, T0 = t0, T1 = tEnd, To = run,
+                        Role = cf, T0 = t0, T1 = moveEnd, To = run,
                         Task = KokoSim.Engine.Match.Timeline.FielderTask.FieldBall,
                     },
                 },
@@ -1178,7 +1187,12 @@ namespace KokoSim.EditorTests
                 yield return new SweepCase { Roll = true, RunThrough = true, LateralM = lat, DepthM = depth, ShortM = 0f, RunSpeed = 7f };
             foreach (var lat in new[] { 0f, -16f, -10f, 10f, 16f })
             foreach (var depth in new[] { 0f, 8f, -8f })
-                yield return new SweepCase { Liner = true, LateralM = lat, DepthM = depth, ShortM = 0f, RunSpeed = 7f };
+            {
+                // 実球の速さ（issue #1858）: 中堅フライは約4秒滞空・ライナーは約2秒・ゴロは約5秒で転がる
+                yield return new SweepCase { LateralM = lat, DepthM = depth, RunSpeed = 7f, DurS = 4.2f };
+                yield return new SweepCase { Liner = true, LateralM = lat, DepthM = depth, RunSpeed = 7f, DurS = 2.0f };
+                yield return new SweepCase { Roll = true, LateralM = lat, DepthM = depth, RunSpeed = 7f, DurS = 4.0f };
+            }
         }
 
         private static string SweepTable(List<SweepResult> rs)
