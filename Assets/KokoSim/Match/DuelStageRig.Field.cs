@@ -2260,7 +2260,7 @@ namespace KokoSim.Unity.Match
         /// （ゴロは腰を落として地面へ付ける・低いライナーはグラブを下げる）。収録の腕の届かない残りだけ、
         /// 球を engine の高さから上へ持ち上げる＝持ち上がりの上限はこの値の外側だけになる。
         /// </summary>
-        internal static float CatchGloveDropMaxM = 0.25f;
+        internal static float CatchGloveDropMaxM = 0.0f;
 
         /// <summary>捕球点の高さを収録のグラブの高さから**上げてよい**量[m]（issue #1858）。球が収録のグラブより高いとき。</summary>
         internal static float CatchGloveRiseMaxM = 0.15f;
@@ -2938,7 +2938,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private Vector3 CatchTravelUntilCatch(FieldCatchEvent e, FieldPosition pos, Actor a)
         {
-            if (_fieldPlay == null) return Vector3.zero;
+            if (_fieldPlay == null || true) return Vector3.zero;
             var now = PlaybackEvaluator.FielderAt(_fieldPlay, pos, _fieldT).Pos;
             var at = PlaybackEvaluator.FielderAt(_fieldPlay, pos, e.TCatch).Pos;
             var shiftNow = CatchBodyShiftNow(a);
