@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Stats;
@@ -8,6 +9,15 @@ namespace KokoSim.Engine.Nation.Tournaments;
 
 /// <summary>秋の県大会の道のりを打ち直す1校ぶんの仕事（issue #1850）。<see cref="Entrants"/> はその県大会の出場校数（試合日を引く母数）。</summary>
 public sealed record AutumnReplayJob(int SchoolId, IReadOnlyList<ChampionMatchup> Path, int Entrants);
+
+/// <summary>センバツ選出校の地区大会の道のりを打ち直す1校ぶんの仕事（issue #1865）。<see cref="TotalRounds"/> は試合日を引く母数。</summary>
+public sealed record RegionalReplayJob(int SchoolId, IReadOnlyList<ChampionMatchup> Path, int TotalRounds);
+
+/// <summary>
+/// センバツ選出校の地区大会成績の仕込み（issue #1865）。<see cref="CopyFromAutumn"/>＝「この秋の道のり」帳簿から写すだけの校
+/// （東京・北海道で県大会の道のりを既に打ち直し済み）、<see cref="Replays"/>＝1球シムで打ち直す校。
+/// </summary>
+public sealed record RegionalQualifierPlan(IReadOnlyList<int> CopyFromAutumn, IReadOnlyList<RegionalReplayJob> Replays);
 
 /// <summary>
 /// 甲子園代表校の「県予選成績」を後から作り直す（設計書05 §1.4b）。
@@ -160,6 +170,82 @@ public static class QualifierStatsSim
         }
         jobs.Sort((a, b) => a.SchoolId.CompareTo(b.SchoolId));
         return jobs;
+    }
+
+    /// <summary>
+    /// センバツ選出校のうち、地区大会成績がまだ無い校の仕込みを作る（issue #1865）。道のりの出どころは校の地区ごとに3通り:
+    /// <list type="bullet">
+    /// <item>他地区（複数県開催）＝<see cref="RegionalResult.BracketMatches"/>。</item>
+    /// <item>他地区（東京・北海道＝県大会が地区大会を兼ねる）＝その県の秋季県大会の全カード
+    /// （<see cref="AutumnPrefectureResult.Matches"/>）。「この秋の道のり」帳簿が既にあれば打ち直さず写す。</item>
+    /// <item>自地区＝<paramref name="myRegionMatches"/>（自校が出ず同期で解いた大会の全カード）。null なら
+    /// 自校が対話で戦った大会＝成績は今大会スコープの写しで既に入っている（打ち直さない）。</item>
+    /// </list>
+    /// 除くのは: 自校・地区大会帳簿が空でない校（写し済み・打ち直し済み）・道のりが空の校。並びは校ID順＝並列消化が順不同でも同じ列。
+    /// </summary>
+    /// <param name="myRegionPlacement">自地区の順位付き出場校ID（自地区の校を見分ける）。</param>
+    /// <param name="myRegionViaAutumn">自地区が東京・北海道（県大会が地区大会）か。true なら自地区の校も「秋の道のり」帳簿を経由して写す。</param>
+    public static RegionalQualifierPlan PlanRegionalQualifier(
+        IEnumerable<int> fieldIds, IEnumerable<RegionalResult> otherRegions,
+        IReadOnlyCollection<int> myRegionPlacement, IReadOnlyList<BracketMatch>? myRegionMatches, bool myRegionViaAutumn,
+        IEnumerable<AutumnPrefectureResult> prefectureResults, Func<int, School?> schoolById,
+        NationTournamentStats stats, int managerSchoolId = -1)
+    {
+        var byPref = new Dictionary<int, AutumnPrefectureResult>();
+        foreach (var r in prefectureResults) byPref[r.PrefectureId] = r;
+
+        // 校ID→その校の道のりの出どころ。
+        var recordsOf = new Dictionary<int, IReadOnlyList<TournamentMatchRecord>>();
+        var bracketOf = new Dictionary<int, IReadOnlyList<BracketMatch>>();
+        var viaAutumn = new HashSet<int>();
+        foreach (var r in otherRegions)
+        {
+            foreach (var id in r.PlacementIds)
+            {
+                if (r.BracketMatches.Count > 0) { recordsOf.TryAdd(id, r.BracketMatches); continue; }
+                var school = schoolById(id);
+                if (school is null || !byPref.TryGetValue(school.PrefectureId, out var pref) || pref.Matches.Count == 0) continue;
+                if (bracketOf.TryAdd(id, pref.Matches)) viaAutumn.Add(id);
+            }
+        }
+        if (myRegionMatches is { Count: > 0 })
+            foreach (var id in myRegionPlacement)
+                if (bracketOf.TryAdd(id, myRegionMatches) && myRegionViaAutumn) viaAutumn.Add(id);
+
+        var seen = new HashSet<int>();
+        var copies = new List<int>();
+        var jobs = new List<RegionalReplayJob>();
+        foreach (var id in fieldIds)
+        {
+            if (id == managerSchoolId || !seen.Add(id)) continue;
+            var existing = stats.RegionalQualifierForSchool(id);
+            if (existing is not null && existing.Players.Count > 0) continue;
+
+            if (viaAutumn.Contains(id))
+            {
+                var done = stats.AutumnQualifierForSchool(id);
+                if (done is not null && done.Players.Count > 0) { copies.Add(id); continue; }
+            }
+
+            IReadOnlyList<ChampionMatchup> path;
+            int rounds;
+            if (recordsOf.TryGetValue(id, out var records))
+            {
+                path = KnockoutPlacement.PathOf(records, id);
+                rounds = records.Max(m => m.RoundsRemaining);
+            }
+            else if (bracketOf.TryGetValue(id, out var bracket))
+            {
+                path = KnockoutPlacement.PathOf(bracket, id);
+                rounds = bracket.Where(m => !m.IsThirdPlace).Max(m => m.RoundsRemaining);
+            }
+            else continue;
+            if (path.Count == 0) continue;
+            jobs.Add(new RegionalReplayJob(id, path, Math.Max(1, rounds)));
+        }
+        copies.Sort();
+        jobs.Sort((a, b) => a.SchoolId.CompareTo(b.SchoolId));
+        return new RegionalQualifierPlan(copies, jobs);
     }
 
     /// <summary>

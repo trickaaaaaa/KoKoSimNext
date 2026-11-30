@@ -21,11 +21,10 @@ namespace KokoSim.Unity.Shell
     /// 道のりだけ</b>（<see cref="RegionalResult.BracketMatches"/> から <see cref="KnockoutPlacement.PathOf"/> で
     /// 復元）。</para>
     ///
-    /// <para><b>対象外（既知の残課題）</b>: 自地区（自校の地区）の他校ぶんは、地区大会が対話/観戦のどちらで
-    /// 消化されても <see cref="TournamentRunner"/> 側の <c>BracketMatch</c> を持ち帰る経路が無く未対応
-    /// （選出32校のうち多くて数校）。選ばれても「未登板/未出場」のまま＝クラッシュはしない。
-    /// 自校自身は <see cref="RegionalEntry.EnterJinguAfterRegionalTournament"/> のスナップショット
-    /// （<see cref="Stats.PlayerStatStore.SnapshotRegionalQualifier"/>）が実測を持つので対象外。</para>
+    /// <para><b>道のりの出どころ</b>（issue #1865・<see cref="QualifierStatsSim.PlanRegionalQualifier"/>）: 他地区＝集計モデルの
+    /// ブラケット記録／東京・北海道（県大会が地区大会を兼ねる）＝県大会の全カード（「この秋の道のり」帳簿があれば写すだけ）／
+    /// 自地区の他校＝自校が出ず同期で解いた大会の全カード。自校が地区大会を対話で戦った年は、他校ぶんも自校ぶんも
+    /// 今大会スコープの写し（<see cref="RegionalEntry"/>）で実測が入っているので打ち直さない。</para>
     ///
     /// <para>判定は engine の <see cref="KnockoutPlacement"/> / <see cref="QualifierStatsSim"/> にあり、
     /// ここは「いつ・どの順で・どれだけのペースで回すか」だけを持つ（不変条件#3 エンジン純度）。
@@ -62,41 +61,28 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// センバツ選出校の地区大会成績の打ち直しを開始する（32校確定の直後に1回）。
-        /// 既に実測がある校（自校・打ち直し済み）・自地区の他校（未対応）は対象から自然に除く。
-        /// <paramref name="keepExisting"/> true＝ロード復帰の積み残し用。今年ぶんがセーブから復元済みなので
-        /// 帳簿を空にせず、積み終えた校を飛ばして足りない校だけ積む（issue #1116）。
+        /// 既に実測がある校（自校・写し済み・打ち直し済み）は対象から自然に除く（ロード復帰の積み残し＝issue #1116 も同じ作り）。
+        /// 去年の地区大会成績は <see cref="RegionalEntry"/> が地区大会の入口で捨てる（ここで捨てると自校が対話で戦った年の写しが消える）。
         /// </summary>
+        /// <param name="myRegionPlacement">自地区の順位付き出場校ID。</param>
+        /// <param name="myRegionMatches">自校が出ず同期で解いた自地区の大会の全カード。null＝自校が対話で戦った（または無い）。</param>
+        /// <param name="myRegionViaAutumn">自地区が東京・北海道か。</param>
         public static void Start(
-            IReadOnlyList<int> fieldIds, IReadOnlyList<RegionalResult> otherRegions, int yearIndex, ulong seed,
-            bool keepExisting = false)
+            IReadOnlyList<int> fieldIds, IReadOnlyList<RegionalResult> otherRegions,
+            IReadOnlyList<int> myRegionPlacement, IReadOnlyList<BracketMatch> myRegionMatches, bool myRegionViaAutumn,
+            int yearIndex, ulong seed)
         {
             // ブラウザ版は打ち直さない（甲子園代表の打ち直しと同じ理由・#1588）。大会展望の地区大会成績が空欄になるだけ。
             if (!BackgroundWork.RunsReplays) return;
             EnsureCompleted();   // 前年ぶんが残っていたら先に畳む（同じ帳簿を2本の走りが触らない）
 
             var stats = NationService.TournamentStats;
-            // 去年の地区大会成績を残さない（残ると下の「実測あり」判定で今年が積まれない）。
-            if (!keepExisting) stats.ClearRegionalQualifier();
-
-            // 校ID→その校が実際に出場した地区のブラケット記録。自地区（otherRegions に含まれない）は
-            // データを持ち帰れないので対象外（クラス冒頭の「対象外」参照）。
-            var matchesByRegion = new Dictionary<int, IReadOnlyList<TournamentMatchRecord>>();
-            foreach (var r in otherRegions)
-            {
-                if (r.BracketMatches.Count == 0) continue;
-                foreach (var id in r.PlacementIds)
-                    if (!matchesByRegion.ContainsKey(id)) matchesByRegion[id] = r.BracketMatches;
-            }
-
-            var pending = new List<int>();
-            foreach (var id in fieldIds)
-            {
-                if (id == ManagerSchoolId) continue;
-                var existing = stats.RegionalQualifierForSchool(id);
-                if (existing != null && existing.Players.Count > 0) continue;
-                if (!matchesByRegion.ContainsKey(id)) continue;
-                pending.Add(id);
-            }
+            var plan = QualifierStatsSim.PlanRegionalQualifier(
+                fieldIds, otherRegions, myRegionPlacement ?? (IReadOnlyCollection<int>)Array.Empty<int>(),
+                myRegionMatches, myRegionViaAutumn, AutumnBackgroundSim.PrefectureResults,
+                NationService.SchoolById, stats, ManagerSchoolId);
+            foreach (var id in plan.CopyFromAutumn) stats.CopyAutumnToRegionalQualifier(id);
+            var pending = plan.Replays;
             if (pending.Count == 0) return;
 
             var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
@@ -116,7 +102,7 @@ namespace KokoSim.Unity.Shell
                 var resolver = new BackgroundMatchResolver(
                     NationService.Rosters, new GameContext { Weather = weather }, yearIndex, stats: null,
                     modernRules: null, calendarYear: calendarYear, brains: brains);
-                workers[w] = BackgroundWork.RunSteps(() => Step(pending, matchesByRegion, stats, rng, yearIndex, resolver));
+                workers[w] = BackgroundWork.RunSteps(() => Step(pending, stats, rng, yearIndex, resolver));
             }
             _task = Task.WhenAll(workers);
         }
@@ -126,7 +112,7 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>1歩＝1校。まだ校が残っていれば true を返す（ブラウザ版はコマごとに少しずつ回す。#1588）。</summary>
         private static bool Step(
-            IReadOnlyList<int> pending, IReadOnlyDictionary<int, IReadOnlyList<TournamentMatchRecord>> matchesByRegion,
+            IReadOnlyList<RegionalReplayJob> pending,
             NationTournamentStats stats, IRandomSource rng, int yearIndex, BackgroundMatchResolver resolver)
         {
             PauseGate();
@@ -134,13 +120,10 @@ namespace KokoSim.Unity.Shell
             var idx = Interlocked.Increment(ref _nextJob) - 1;
             if (idx >= pending.Count) return false;
 
-            var schoolId = pending[idx];
-            var matches = matchesByRegion[schoolId];
-            var path = KnockoutPlacement.PathOf(matches, schoolId);
-            var totalRounds = matches.Count > 0 ? matches.Max(m => m.RoundsRemaining) : 1;
+            var job = pending[idx];
             QualifierStatsSim.ReplayPath(
-                schoolId, path, NationService.SchoolById, resolver, stats.FoldRegionalQualifier,
-                TournamentEntry.Schedule, totalRounds, yearIndex, rng, afterMatch: PauseGate);
+                job.SchoolId, job.Path, NationService.SchoolById, resolver, stats.FoldRegionalQualifier,
+                TournamentEntry.Schedule, job.TotalRounds, yearIndex, rng, afterMatch: PauseGate);
 
             Interlocked.Increment(ref _done);
             BackgroundWork.Sleep(StepSleepMs);
