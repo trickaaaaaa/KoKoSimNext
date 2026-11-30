@@ -688,6 +688,32 @@ namespace KokoSim.EditorTests
             Assert.That(rig.BattedOutOfFrame, Is.True);
         }
 
+        // ---- 捕り損ねる球を振った打者（振り逃げ・暴投/捕逸の空振り。issue #1857） ----
+
+        /// <summary>
+        /// 振り逃げ・暴投/捕逸の空振りは、球が着いた瞬間（＝スイングの面通過）に守備ビューへ切ると振りがほとんど映らず、
+        /// 打者が見送ったように見えた。振った捕り損ね球は、空振りと同じ長さだけ対決ビューに留める。
+        /// </summary>
+        [Test]
+        public void NotCaught_SwungAt_LingersAfterArrival_SoTheSwingIsSeen()
+        {
+            var rig = Rig;
+            var pitch = new DuelPitchFlight(0.05f, 0.2f, 0.05f, 0.6f, 0.5f, 0.05f, 0.2f, 140f);
+            rig.OnPitchReleased(-1f, DuelPitchOutcome.NotCaught, pitch, null, false, false, batterSwung: true);
+            Assert.That(rig.PostArrivalLingerSeconds, Is.GreaterThan(0.3f), "振った捕り損ね球が球の到達で切り替わる（振りが映らない）");
+            Assert.That(rig.CallMomentSeconds, Is.GreaterThan(rig.PostArrivalLingerSeconds));
+        }
+
+        /// <summary>振っていない捕り損ね球（見送りの暴投・捕逸）は待たせない＝従来どおり球の到達で切り替える。</summary>
+        [Test]
+        public void NotCaught_NotSwungAt_DoesNotLinger()
+        {
+            var rig = Rig;
+            var pitch = new DuelPitchFlight(0.05f, 0.2f, 0.05f, 0.6f, 0.5f, 0.05f, 0.2f, 140f);
+            rig.OnPitchReleased(-1f, DuelPitchOutcome.NotCaught, pitch, null, false, false, batterSwung: false);
+            Assert.That(rig.PostArrivalLingerSeconds, Is.EqualTo(0f));
+        }
+
         // ---- 守備ビューから戻った投手のルートモーション（2026-11-24 実害） ----
 
         /// <summary>

@@ -3111,6 +3111,17 @@ namespace KokoSim.Unity.Match
 
         // ── 打席途中プレーの共通部品（盗塁・牽制・暴投/捕逸・ファウル守備・挟殺・振り逃げ） ──
 
+        /// <summary>対決ビューが球の到達のあとも打者の空振りを見せていた秒数（issue #1857）。守備ビューの頭をこの分だけ進め、
+        /// 同じ区間を二度描かない。投球直後に入る暴投・捕逸／振り逃げだけが立てる（盗塁などからの連結では0のまま）。</summary>
+        private float _midPaCutLeadSeconds;
+
+        private float ConsumeMidPaCutLead()
+        {
+            var lead = _midPaCutLeadSeconds;
+            _midPaCutLeadSeconds = 0f;
+            return lead;
+        }
+
         /// <summary>打席途中プレーの再生に入る共通の頭: 投球の表示を畳んでプレー段へ。</summary>
         private void BeginMidPaPlayStage()
         {
@@ -3351,7 +3362,7 @@ namespace KokoSim.Unity.Match
             BeginMidPaPlayStage();
             _batteryMissPlay = batteryMiss;
             // 投球は対決ビューで見せ終わっている＝その続きから再生する（頭が全景にならない）。
-            _t = FieldCutMomentOf(batteryMiss);
+            _t = FieldCutMomentOf(batteryMiss) + ConsumeMidPaCutLead();
             _batteryMissEndAt = MidPaPlayEndTime(batteryMiss);
             _view.SetPlay(batteryMiss);
             BeginMidPaFieldPlay(batteryMiss, (float)_t);
@@ -3490,7 +3501,7 @@ namespace KokoSim.Unity.Match
             BeginMidPaPlayStage();
             _dropThirdStrikePlay = dropThirdStrike;
             // 投球は対決ビューで見せ終わっている＝その続きから再生する（頭が全景にならない）。
-            _t = FieldCutMomentOf(dropThirdStrike);
+            _t = FieldCutMomentOf(dropThirdStrike) + ConsumeMidPaCutLead();
             _dropThirdStrikeEndAt = MidPaPlayEndTime(dropThirdStrike);
             _view.SetPlay(dropThirdStrike);
             BeginMidPaFieldPlay(dropThirdStrike, (float)_t);
@@ -3753,6 +3764,7 @@ namespace KokoSim.Unity.Match
                     // 「この球そのものの結果」として起きるため、盗塁・牽制の判定を終えたこの位置でチェックする。
                     if (q.Live?.BatteryMissPlay is { } batteryMissPlay)
                     {
+                        _midPaCutLeadSeconds = _duelRig?.PostArrivalLingerSeconds ?? 0f;
                         EnterBatteryMissPlay(batteryMissPlay);
                         return;
                     }
@@ -3760,6 +3772,7 @@ namespace KokoSim.Unity.Match
                     // 暴投/捕逸のいずれよりも後にチェックする（＝この球で最後に見る事象）。
                     if (q.Live?.DropThirdStrikePlay is { } dropThirdStrikePlay)
                     {
+                        _midPaCutLeadSeconds = _duelRig?.PostArrivalLingerSeconds ?? 0f;
                         EnterDropThirdStrikePlay(dropThirdStrikePlay);
                         return;
                     }

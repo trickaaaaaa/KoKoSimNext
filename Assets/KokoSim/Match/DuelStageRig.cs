@@ -2438,6 +2438,10 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public float CallMomentSeconds { get; private set; } = BallFlightSeconds;
 
+        /// <summary>球の到達から <see cref="CallMomentSeconds"/> まで、打者の空振りを見せるために対決ビューへ留めた秒数
+        /// （振った捕り損ね球だけ。それ以外は0）。守備ビューは球の続きから始めるので、この分だけ頭を進める（issue #1857）。</summary>
+        public float PostArrivalLingerSeconds { get; private set; }
+
         /// <summary>
         /// この球の結果保持（打球の無い打席終了＝三振・四球等）に最低限必要な据え置き秒数[s]
         /// （<see cref="CallMomentSeconds"/> 起点）。既定は0（呼び出し側の <c>noPlayHoldSeconds</c> の
@@ -2573,6 +2577,15 @@ namespace KokoSim.Unity.Match
                 : catchIndex >= 0 ? _ballArrival + UmpireCallReactSeconds
                 : _ballArrival;
 
+            // 捕り損ねる球を打者が振った（振り逃げ・空振りの暴投/捕逸。issue #1857）: 面通過の瞬間に守備ビューへ切ると
+            // 振りがほとんど映らない＝空振りと同じ長さだけ、振り抜いた形を見せてから判定・切り替えを出す
+            PostArrivalLingerSeconds = 0f;
+            if (outcome == DuelPitchOutcome.NotCaught && batterSwung && _ball != null)
+            {
+                CallMomentSeconds = _ballArrival + UmpireCallReactSeconds + UmpireCallAnchorSeconds / UmpireCallPlaybackRate;
+                PostArrivalLingerSeconds = CallMomentSeconds - _ballArrival;
+            }
+
             SeekActor(_pitcher, ReleaseTime);
             _pitcher.Go.transform.localPosition = keepPos;
             GroundFix(_pitcher);
@@ -2665,6 +2678,7 @@ namespace KokoSim.Unity.Match
             var hitAnchor = useBunt ? BuntHitContact : SwingHitContact;
 
             _lastPitchOutcome = outcome;   // 撮影用の見逃しの記録（issue #1078）
+            _lastBatterSwung = batterSwung;
             switch (outcome)
             {
                 // どのスイングも**振り抜いた所で止めて据え置く**（design-18 §4.5-⑭）。
@@ -3238,6 +3252,17 @@ namespace KokoSim.Unity.Match
 
         // ---- 見逃しの見え方の実測（issue #1078・撮影用） ----
         private DuelPitchOutcome _lastPitchOutcome;
+        private bool _lastBatterSwung;
+
+        /// <summary>撮影の実測（recipe の probes: BatterSwingDiag）。打者のクリップ・時刻とスイング予約の状態（issue #1857）。</summary>
+        internal string BatterSwingDiagForCapture()
+        {
+            if (_batter == null) return "none";
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "outcome={0} swung={1} clip={2} t={3:F3} speed={4:F2} countdown={5:F3} pending={6} field={7}",
+                _lastPitchOutcome, _lastBatterSwung, _batter.Clip != null ? _batter.Clip.name : "-", _batter.Time,
+                _batter.Speed, _swingCountdown, _swingPendingClip != null ? _swingPendingClip.name : "-", FieldPlayActive);
+        }
 
         /// <summary>【撮影用】見逃し1球の記録。位置はすべて「カメラから見て本塁面（z=0）のどこに見えるか」（ゾーン座標[m]）。</summary>
         public struct TakenPitchSample
