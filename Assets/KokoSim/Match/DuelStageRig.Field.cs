@@ -2883,11 +2883,16 @@ namespace KokoSim.Unity.Match
                 if (a == null || a.Animator == null) continue;
 
                 float w = DuelCatcherPose.Weight(t, e.TCatch);
+                // 狙う点は「捕球の瞬間に捕球点へ来る位置」へ、体がこの後（捕球まで）進むぶんだけ手前へずらす（issue #1858）。
+                // 骨はこのコマ（12fps）で固まり、体の根だけが60fpsで進む。ずらさずに捕球点へ当てると、
+                // 走りながら捕る野手は捕球の瞬間までに根が進んだぶんだけグラブが捕球点を越え、
+                // 球が捕った瞬間にグラブへ飛び移っていた（実測: 走りながら掬う外野ゴロで最大0.5m）
+                var aim = e.Point - CatchTravelUntilCatch(e, kv.Key, a);
                 // ポーズを書き直していない体（据え置き・恒久停止・間引き）には当てない＝同じ姿勢へ補正が
                 // 積み上がる（Actor.PoseAdvanced・issue #368 と同型）。_poseGen は誰か1人が進めば進むので、
                 // 体ごとに見る
                 if (w > 0f && a.PoseAdvanced)
-                    DuelCatcherPose.ReachMitt(a.Animator, _root.transform.TransformPoint(e.Point), w);
+                    DuelCatcherPose.ReachMitt(a.Animator, _root.transform.TransformPoint(aim), w);
 
                 // ⚠ 測るのは**ミット中心**（手首→中指付け根の中点）。手ボーンの原点は手首なので、
                 //    そこで測ると常にミットの厚みぶん外れた値が出る（捕手の受け入れと同じ単一ソース）
@@ -2895,7 +2900,7 @@ namespace KokoSim.Unity.Match
                 // その区間を混ぜると「IK が外れていく過程」を受け入れ値として拾ってしまう
                 if (t <= e.TCatch + 1e-4f && t > e.TCatch - 1f / PoseFps)
                 {
-                    var target = _root.transform.TransformPoint(e.Point);
+                    var target = _root.transform.TransformPoint(aim);
                     float d = Vector3.Distance(DuelCatcherPose.MittCenter(a.Animator), target);
                     _catchGloveErrMax = Mathf.Max(_catchGloveErrMax, d);
                     e.GloveErrM = d;
@@ -2925,6 +2930,21 @@ namespace KokoSim.Unity.Match
                     _catchHoldCount++;
                 }
             }
+        }
+
+        /// <summary>
+        /// いまから捕球の瞬間までに、この野手の体の根が進む水平の量（stage-local の XZ・y は 0）。
+        /// engine の位置の進みに、捕球のための体の寄せ（<see cref="CatchBodyShiftNow"/>）の進みを足す。
+        /// </summary>
+        private Vector3 CatchTravelUntilCatch(FieldCatchEvent e, FieldPosition pos, Actor a)
+        {
+            if (_fieldPlay == null) return Vector3.zero;
+            var now = PlaybackEvaluator.FielderAt(_fieldPlay, pos, _fieldT).Pos;
+            var at = PlaybackEvaluator.FielderAt(_fieldPlay, pos, e.TCatch).Pos;
+            var shiftNow = CatchBodyShiftNow(a);
+            float dx = (float)(at.X - now.X) + e.BodyShift.x - shiftNow.x;
+            float dz = (float)(at.Y - now.Y) + e.BodyShift.y - shiftNow.y;
+            return new Vector3(dx, 0f, dz);
         }
 
         /// <summary>
