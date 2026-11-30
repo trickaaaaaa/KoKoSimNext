@@ -1100,7 +1100,7 @@ namespace KokoSim.EditorTools
         /// 正面の中央では asin の傾きが 1 なので従来の x と同じ間隔。
         /// 対象＝Shirt 領域で袖の座標に書き換わっていない頂点（袖付けで割った胴側の複製を含む）。
         /// </summary>
-        private static string TorsoStripeAround(Mesh mesh, int[] region, Vector2[] uv1)
+        internal static string TorsoStripeAround(Mesh mesh, int[] region, Vector2[] uv1)
         {
             var verts = mesh.vertices;
             var tris = mesh.triangles;
