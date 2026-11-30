@@ -2892,7 +2892,7 @@ namespace KokoSim.Unity.Match
                 // 積み上がる（Actor.PoseAdvanced・issue #368 と同型）。_poseGen は誰か1人が進めば進むので、
                 // 体ごとに見る
                 if (w > 0f && a.PoseAdvanced)
-                    DuelCatcherPose.ReachMitt(a.Animator, _root.transform.TransformPoint(aim), w);
+                    DuelCatcherPose.ReachMittDeepLean(a.Animator, _root.transform.TransformPoint(aim), w);
 
                 // ⚠ 測るのは**ミット中心**（手首→中指付け根の中点）。手ボーンの原点は手首なので、
                 //    そこで測ると常にミットの厚みぶん外れた値が出る（捕手の受け入れと同じ単一ソース）
