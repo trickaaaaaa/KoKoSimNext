@@ -36,7 +36,7 @@ public sealed record GameTargets
     public required Band MinutesPerGame { get; init; }
     public required Band InningsPerGame { get; init; }
     /// <summary>本塁クロスプレー憤死/試合の参考帯（設計書12 §3 F2, Q9）。広め＝得点帯と競合させない warn 相当。</summary>
-    public Band HomePlayOutsPerGame { get; init; } = new(0.12, 0.50);
+    public Band HomePlayOutsPerGame { get; init; } = new(0.12, 0.65);
     /// <summary>三塁憤死/試合の参考帯（単打の一塁→三塁レース, Issue #89, 設計書12 §3.5）。広め＝warn 相当。</summary>
     public Band ThirdPlayOutsPerGame { get; init; } = new(0.02, 0.45);
     /// <summary>併殺打/試合の参考帯（両軍計。GIDP, Issue #369。物理レース化後。実測≈1.06）。</summary>

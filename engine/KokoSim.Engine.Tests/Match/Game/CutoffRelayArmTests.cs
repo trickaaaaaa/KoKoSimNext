@@ -37,7 +37,7 @@ public sealed class CutoffRelayArmTests
     }
 
     /// <summary>
-    /// リーグ平均（Arm50）の直接/中継の境界（issue #1862案B の距離減衰係数 0.0035 で約81.6m）。
+    /// リーグ平均（Arm50）の直接/中継の境界（issue #1862案B の距離減衰係数 0.006 で約82m）。
     /// 81m は直接・82m は中継。
     /// </summary>
     [Fact]

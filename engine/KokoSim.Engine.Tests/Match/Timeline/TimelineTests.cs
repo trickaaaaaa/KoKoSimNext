@@ -2641,7 +2641,7 @@ public sealed class TimelineTests
     // （1本＝直接返球／2本＝中継）ので、そのまま本数で固定する。
 
     /// <summary>同じ距離・同じ打球で、強肩の外野手は絵でもカットマンを挟まない（issue #526 完了条件・
-    /// issue #1862案B の距離減衰係数0.0035で再計測）。</summary>
+    /// issue #1862案B の距離減衰係数0.006で再計測）。</summary>
     [Fact]
     public void OutfieldReturnThrow_StrongArm_DrawsNoCutoff_AtTheSameDistance()
     {
@@ -2667,7 +2667,7 @@ public sealed class TimelineTests
     }
 
     /// <summary>絵の中継しきい値が判定の純関数と一致する（複製が復活したら落ちる）。
-    /// issue #1862案B の距離減衰係数0.0035で再計測。</summary>
+    /// issue #1862案B の距離減衰係数0.006で再計測。</summary>
     [Theory]
     [InlineData(31.94, 70.0, 1)]    // 平均肩・分岐(約81.6m)内 → 直接
     [InlineData(31.94, 85.0, 2)]    // 平均肩・分岐外 → 中継
