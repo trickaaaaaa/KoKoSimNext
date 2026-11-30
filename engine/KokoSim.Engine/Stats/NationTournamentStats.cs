@@ -132,10 +132,10 @@ public sealed class NationTournamentStats
     /// <summary>
     /// 学校IDの地区大会成績（未登録なら null。設計書05 §1.5b）。センバツの大会展望が引く。
     /// 自校は <see cref="PlayerStatStore.RegionalQualifier"/> 側（<see cref="SchoolStatsLookup"/> が振り分け）、
-    /// 他校ぶんは選出校の勝ち上がりの再シム（Shell の <c>SenbatsuQualifierStatsSim</c>）が
-    /// <see cref="FoldRegionalQualifier"/> で直接積む＝スナップショットは要らない
-    /// （地区大会の背景解決は <see cref="Nation.Tournaments.SummerResolution.ChampionsOnly"/> で
-    /// 成績を畳んでいないため、今大会スコープに写す元データが無い）。
+    /// 他校ぶんは、自校が対話で戦った地区大会なら今大会スコープの写し（<see cref="SnapshotRegionalQualifier"/>）、
+    /// それ以外（他地区・自校が出ない年の自地区）は選出校の勝ち上がりの再シム（Shell の <c>SenbatsuQualifierStatsSim</c>）が
+    /// <see cref="FoldRegionalQualifier"/> で積む（他地区の背景解決は <see cref="Nation.Tournaments.SummerResolution.ChampionsOnly"/> で
+    /// 成績を畳んでいないため、写す元データが無い）。
     /// </summary>
     public StatBook? RegionalQualifierForSchool(int schoolId)
     {
@@ -146,6 +146,35 @@ public sealed class NationTournamentStats
     public IReadOnlyCollection<int> RegionalQualifierSchools
     {
         get { lock (_gate) return new List<int>(_regionalQualifierBySchool.Keys); }
+    }
+
+    /// <summary>
+    /// 今大会スコープを地区大会スコープへ焼き取る（自校が対話で戦った地区大会・東京/北海道の県大会が終わった直後に一度だけ呼ぶ）。
+    /// 他校どうしの試合は裏カードとして1球シムで解かれ今大会へ積まれているので、再シムせずそのまま写せる
+    /// （再シムすると通算に二重に積まれる）。<b>全消去してから写す</b>＝去年の地区大会成績は残さない
+    /// （<see cref="SnapshotPrefQualifier"/> の地区大会版）。
+    /// </summary>
+    public void SnapshotRegionalQualifier()
+    {
+        lock (_gate)
+        {
+            _regionalQualifierBySchool.Clear();
+            foreach (var kv in _bySchool) BookFor(_regionalQualifierBySchool, kv.Key).ReplaceWith(kv.Value);
+        }
+    }
+
+    /// <summary>
+    /// 「この秋の道のり」帳簿が空でない校の分を地区大会帳簿へ写す（東京・北海道は県大会が地区大会を兼ねるので道のりが同じ）。
+    /// 写せたら true。通算には触れない＝道のりの打ち直しは1回だけで済み、通算が二重に膨らまない。
+    /// </summary>
+    public bool CopyAutumnToRegionalQualifier(int schoolId)
+    {
+        lock (_gate)
+        {
+            if (!_autumnQualifierBySchool.TryGetValue(schoolId, out var autumn) || autumn.Players.Count == 0) return false;
+            BookFor(_regionalQualifierBySchool, schoolId).ReplaceWith(autumn);
+            return true;
+        }
     }
 
     /// <summary>1試合の片側だけを地区大会スコープと通算へ積む（選出校の勝ち上がり再シム専用・通算に積む理由は <see cref="FoldPrefQualifier"/>）。</summary>

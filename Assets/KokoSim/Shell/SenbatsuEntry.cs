@@ -54,7 +54,12 @@ namespace KokoSim.Unity.Shell
 
             // 選出校の地区大会成績を背景で打ち直す（設計書05 §1.5b）。選考発表までに終わっていれば
             // 「選手一人一人の地区大会成績」が実測で埋まる。終わっていなくても進行は止まらない（読み物なので）。
-            SenbatsuQualifierStatsSim.Start(fieldIds, otherRegions, yearIndex, GameSeed.Master);
+            // 自地区の他校は、自校が対話で戦った年は今大会スコープの写しで入っている。出ない年に同期で解いた大会だけ道のりを渡して打ち直す
+            // （東京・北海道は県大会が地区大会を兼ねるので県大会の全カード・issue #1865）。
+            var myFormat = RegionalFormatProvider.ForRegion(myRegion);
+            var myViaAutumn = myFormat != null && myFormat.SinglePrefecture;
+            var myMatches = myViaAutumn ? GameSession.Current.LastAutumnMatches : GameSession.Current.LastRegionalMatches;
+            SenbatsuQualifierStatsSim.Start(fieldIds, otherRegions, myRegionPlacement, myMatches, myViaAutumn, yearIndex, GameSeed.Master);
         }
 
         /// <summary>

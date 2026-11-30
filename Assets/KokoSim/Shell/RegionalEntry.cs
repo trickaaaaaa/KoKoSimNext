@@ -64,6 +64,10 @@ namespace KokoSim.Unity.Shell
             var myPlacement = GameSession.Current.LastAutumnPlacementIds;
             if (myPlacement == null || myPlacement.Count == 0) return false;   // 異常系。地区大会を飛ばす。
 
+            // 去年の地区大会成績を残さない（センバツの打ち直しは「空の校」だけを積むので、残ると今年が積まれない）。
+            NationService.TournamentStats.ClearRegionalQualifier();
+            GameSession.Current.SetSpectatedRegionalMatches(null);
+
             var yearIndex = GameClock.YearIndex;
             var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
             var myRegion = PrefectureNames.RegionOf(NationService.PrefectureId);
@@ -74,6 +78,13 @@ namespace KokoSim.Unity.Shell
             {
                 // 都大会・全道大会が地区大会を兼任（設計書05 §1.5）＝新たな大会を開かない。
                 // 県大会の順位がそのまま地区順位＝明治神宮大会の判定へ直接つなぐ。
+                // 自校が県大会を対話で戦った年は、県大会の成績（他校ぶん）をそのまま地区大会の成績として写す（issue #1865）。
+                // 同期で解いた年（LastAutumnMatches あり）は、センバツ選考の打ち直しが道のりから積む。
+                if (GameSession.Current.LastAutumnMatches == null)
+                {
+                    NationService.TournamentStats.SnapshotRegionalQualifier();
+                    if (myPlacement.Contains(ManagerSchoolId)) GameSession.Current.Stats.SnapshotRegionalQualifier();
+                }
                 return JinguEntry.ContinueFrom(myRegion, myPlacement, yearIndex);
             }
 
@@ -122,6 +133,7 @@ namespace KokoSim.Unity.Shell
                         .Select(s => s.Id).ToList();
                     // センバツ選考の比較枠（関東5位×東京準優勝）が使う「負けた試合の点差」（issue #1852）。
                     GameSession.Current.SetSpectatedRegionalLossMargins(KnockoutPlacement.LossMargins(matches));
+                    GameSession.Current.SetSpectatedRegionalMatches(matches);
                 }
                 return JinguEntry.ContinueFrom(myRegion, placement, yearIndex);
             }
@@ -167,6 +179,8 @@ namespace KokoSim.Unity.Shell
             // 今大会スコープが消える前に、ここで写す＝これがセンバツの大会展望の
             // 「選手一人一人の地区大会成績」の源（KoshienEntry の県予選焼き取りと同じ作法）。
             GameSession.Current.Stats.SnapshotRegionalQualifier();
+            // 他校ぶんも同じ（裏カードは今大会スコープへ積まれている。次の大会の StartTournament で消える前に写す・issue #1865）。
+            NationService.TournamentStats.SnapshotRegionalQualifier();
 
             var myRegion = PrefectureNames.RegionOf(NationService.PrefectureId);
             return JinguEntry.ContinueFrom(myRegion, placement, GameClock.YearIndex);

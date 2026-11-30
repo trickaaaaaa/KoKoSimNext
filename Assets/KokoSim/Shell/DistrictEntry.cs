@@ -76,7 +76,7 @@ namespace KokoSim.Unity.Shell
                 var placementIds = KnockoutPlacement.FromMatches(spectatedMatches, id => byId[id])
                     .Select(s => s.Id).ToList();
                 GameSession.Current.SetSpectatedAutumnPlacement(
-                    placementIds, KnockoutPlacement.LossMargins(spectatedMatches));
+                    placementIds, KnockoutPlacement.LossMargins(spectatedMatches), spectatedMatches);
                 // 通常の県大会の直後に走る地区大会以降の連鎖を、ここから直接起動する。
                 RegionalEntry.EnterAfterPrefectureTournament(TournamentKind.Autumn);
                 return false;

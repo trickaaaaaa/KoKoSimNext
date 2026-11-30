@@ -82,7 +82,7 @@ namespace KokoSim.Unity.Shell
             {
                 if (id == ManagerSchoolId) continue;
                 if (HasStats(stats.RegionalQualifierForSchool(id))) continue;
-                // 自地区の他校は積む手立てが無い（SenbatsuQualifierStatsSim の「対象外」）＝毎回の待ちを生まないよう数えない。
+                // 自地区の他校は道のりがセーブに載らず積み直せない＝毎回の待ちを生まないよう数えない。
                 var school = NationService.SchoolById(id);
                 if (school == null || PrefectureNames.RegionOf(school.PrefectureId) == myRegion) continue;
                 missing = true;
@@ -93,7 +93,7 @@ namespace KokoSim.Unity.Shell
             var yearIndex = GameClock.YearIndex;
             TournamentEntry.EnsureAutumnBackgroundResults(yearIndex);
             var otherRegions = JinguEntry.ComputeOtherRegions(myRegion, yearIndex);
-            SenbatsuQualifierStatsSim.Start(fieldIds, otherRegions, yearIndex, GameSeed.Master, keepExisting: true);
+            SenbatsuQualifierStatsSim.Start(fieldIds, otherRegions, null, null, false, yearIndex, GameSeed.Master);
         }
 
         private static bool HasStats(StatBook book) => book != null && book.Players.Count > 0;

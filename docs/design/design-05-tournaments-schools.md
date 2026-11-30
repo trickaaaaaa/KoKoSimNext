@@ -344,6 +344,11 @@
 - **自校が出ない年も大会は必ず開く**。地区大会・神宮大会は自校が出なければ観戦もせず同期で解いて次へ渡し、センバツだけは
   夏の甲子園と同じく観るだけの大会として進む（大会展望とトーナメント表は閲覧できる）。センバツ選出校の「選手一人一人の地区大会成績」は、
   選考発表までに背景スレッドで地区大会の道のりを1球シムで打ち直して補う（`SenbatsuQualifierStatsSim`・§1.4b と同型）。
+  **道のりの出どころは校の地区ごとに3通り**（`QualifierStatsSim.PlanRegionalQualifier`・issue #1865）: ①他地区（複数県開催）＝集計モデルのブラケット記録（`RegionalResult.BracketMatches`）／
+  ②東京・北海道（県大会が地区大会を兼ねる）＝その県の秋季県大会の全カード（`AutumnPrefectureResult.Matches`）。「この秋の道のり」帳簿（§下の #1850）が既にある校は打ち直さず**写すだけ**（通算の二重計上を避ける）／
+  ③自地区の他校＝自校が戦ったかどうかで分ける。**対話で戦った年**は他校どうしの裏カードが今大会スコープへ1球シムで積まれているので、地区大会（東京・北海道は県大会）の終わりにそのまま地区大会帳簿へ写す
+  （`NationTournamentStats.SnapshotRegionalQualifier`・打ち直さない）。**自校が出ず同期で解いた年**は全カード（`GameSession.LastRegionalMatches`／`LastAutumnMatches`・セーブに載せない）から道のりを復元して打ち直す。
+  去年の地区大会帳簿は地区大会の入口（`RegionalEntry.Start`）で捨てる。自校が地区大会の相手だった試合は、自校側にロスターが無いので打ち直さない（その試合ぶんだけ欠ける）。
 - **試合中の相手の通算（issue #1850）**: 試合中の画面は相手校の選手の**通算**を出す（`MatchLiveStatsProvider.CareerBatting/CareerPitching`）。
   他県の秋季県大会は集計モデルで順位だけを決めるので、他県の出場校は通算が空＝地区大会・神宮大会の1回戦で相手が全員「—」になっていた。
   補い方は §1.4b と同型: `AutumnPrefectureResult.Matches`（県大会の全カード）から `KnockoutPlacement.PathOf` で出場校の**勝ち上がった道のりだけ**
