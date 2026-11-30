@@ -348,8 +348,9 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
       unlock "$REPO_LOCK"; return
     fi
     # Heavy は帯が動きうる変更のときだけ（判定は tools/needs-heavy.sh＝試合結果の指紋・データ・
-    # 指紋で測っていない engine を見る）。省いた分は post-merge の CI が全 Heavy を回して拾い、
-    # 赤なら上の「main の直近 CI が赤」ガードで以降のマージが止まる。
+    # 指紋で測っていない engine を見る）。CI も同じ判定で Heavy を省く（issue #1867）ので、省いた分の
+    # 取りこぼしは main の毎日1回の全 Heavy（03:00 JST）が拾う。それが赤なら上の「main の直近 CI が赤」
+    # ガードで以降のマージが止まる（その run が main の最新の完了 run である間）。
     local heavy_why
     if heavy_why="$(bash "$REPO_DIR/tools/needs-heavy.sh" refs/remotes/origin/main "$wt")"; then
       if ! ( cd "$wt" && "$DOTNET" test engine/ -c Release --filter "Category=Heavy" ) >>"$log" 2>&1; then

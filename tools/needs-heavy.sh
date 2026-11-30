@@ -18,7 +18,9 @@
 #   指紋で測っていない所（ロスター生成・全国・育成・係数の C#既定・Balance CLI）を触ったら Heavy。
 #   日常ループが緑であることが前提（指紋が守られていると言えるのは日常ループが通ったときだけ）。
 #
-#   CI（engine-ci）は PR とマージのたびに Heavy を全部回す＝ここで省いても取りこぼしは CI が拾う。
+#   CI（engine-ci）もこの判定で Heavy を省く（issue #1867・2026-11-30）。PR と main への push では
+#   「要る」ときだけ回し、取りこぼしは main の毎日1回の全 Heavy（schedule）が拾う＝気づくのは最大1日遅れる。
+#   判定を緩める（「不要」を増やす）変更は、CI の Heavy も同じだけ減らすことになる。
 set -uo pipefail
 BASE="${1:-origin/main}"
 WT="${2:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -38,6 +40,10 @@ need() { echo "Heavy 要: $1"; exit 0; }
 while IFS= read -r f; do
   [ -z "$f" ] && continue
   case "$f" in
+    # デバッグの場面・撮影レシピ（設計書17）。Heavy のテストもゲーム本体（Debugging/ の外）も読まず、
+    # 場面ジャンプの試合は統計から外す（GameResult.ScenarioId）＝帯に無関係。場面のテストは日常ループで回る。
+    # main に入る data/ の変更の約4割がここ（2026-11 実測）なので、これだけで Heavy を回さない（issue #1867）
+    data/debug/*)                           ;;
     data/*|global.json)                     need "データ／SDK を変更（${f}）" ;;
     */determinism-baseline.txt)             need "試合結果の指紋が変わった（${f}）" ;;
     engine/KokoSim.Engine/Match/*)          ;;   # 指紋で守られている
