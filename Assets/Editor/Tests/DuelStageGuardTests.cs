@@ -1213,51 +1213,6 @@ namespace KokoSim.EditorTests
             return sb.ToString();
         }
 
-        [Test]
-        public void TmpShots1858()
-        {
-            var outDir = System.IO.Path.Combine(Application.dataPath, "..", "out", "overnight", "shots", "issue-1858");
-            System.IO.Directory.CreateDirectory(outDir);
-            var picks = new[]
-            {
-                new SweepCase { Roll = true, LateralM = -10f, DepthM = 0f, RunSpeed = 7f, DurS = 4.0f },
-                new SweepCase { Roll = true, RunThrough = true, LateralM = -10f, DepthM = 0f, ShortM = 0f, RunSpeed = 7f },
-                new SweepCase { LateralM = 0f, DepthM = 0f, RunSpeed = 7f, DurS = 4.2f },
-                new SweepCase { Liner = true, LateralM = 10f, DepthM = 0f, RunSpeed = 7f, DurS = 2.0f },
-            };
-            for (int k = 0; k < picks.Length; k++)
-            {
-                var rig = new DuelStageRig();
-                if (!rig.Available) { rig.Dispose(); Assert.Ignore("rig unavailable"); }
-                try
-                {
-                    rig.EnsureSize(960, 540);
-                    for (int i = 0; i < 24; i++) rig.Tick(1f / DuelStageRig.PoseFps);
-                    var c = picks[k];
-                    var play = SweepPlay(c);
-                    rig.BeginFieldPlay(play, 0f);
-                    var e = rig.CatchMeasureForTest()[0];
-                    float tt = 0f;
-                    foreach (var dtc in new[] { -0.3f, -0.15f, 0f, 0.1f })
-                    {
-                        float tEnd = e.TCatch + dtc;
-                        for (; tt <= tEnd; tt += 1f / 60f) { rig.SetFieldTime(tt); rig.Tick(1f / 60f); }
-                        var p = e.Point;
-                        rig.FramePreview(p + new Vector3(3.2f, 0.5f, 0f), new Vector3(p.x, 0.7f, p.z), 2.6f);
-                        rig.RenderNow();
-                        var rt = rig.Target;
-                        var prev = RenderTexture.active; RenderTexture.active = rt;
-                        var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
-                        tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tex.Apply();
-                        RenderTexture.active = prev;
-                        System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, $"close-{k}-{c.Label.Split(' ')[0]}-t{dtc:+0.00;-0.00;0.00}.png"), tex.EncodeToPNG());
-                        Object.DestroyImmediate(tex);
-                    }
-                }
-                finally { rig.Dispose(); }
-            }
-        }
-
         /// <summary>
         /// 外野手が左右・前後へ走って捕るとき、描かれた球が捕球の直前に engine の線（放物線・転がり）を外れて
         /// グラブへ吸い込まれないこと（issue #1768）。捕球前0.3秒の球の横ずれが小さく、ゴロは捕球直前の速さが
