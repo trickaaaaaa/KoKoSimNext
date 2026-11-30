@@ -4,9 +4,15 @@ name: engine-ci
 #
 # ジョブ構成（PRのCIが12分かかっていた問題への対応 / issue #17, #23）:
 #   fast  … Category!=Heavy。日常ループ相当。数分で返るPRの主フィードバック
-#   heavy … Category=Heavy の統計回帰。fast と**並列**に走らせ、さらにシャードに分割する
-#           （不変条件#5「バランス影響のある変更後は統計回帰を必ず実行」を毎PRで満たすため、
-#             Heavy を条件付き実行にはしない。短くするのは分割と並列化で行う）
+#   gate  … この変更に Heavy が要るかを tools/needs-heavy.sh で判定する（issue #1867）
+#   heavy … Category=Heavy の統計回帰。fast と**並列**に走らせ、さらにシャードに分割する。
+#           PR と main への push では、gate が「要る」と判定したときだけ回す（不変条件#5
+#           「バランスに影響する変更後は統計回帰を必ず実行」を、needs-heavy の判定で満たす）。
+#           省くのは「試合の解決（Match/）とテストだけを触り、試合結果の指紋もデータも不変」の
+#           変更だけ＝帯は fast の決定論ゲート（指紋）で守られている。
+#           取りこぼしの保険として、main で毎日1回（schedule）全 Heavy を回す。赤なら Issue を自動で立てる
+#           （notify-nightly）。指紋で測っていない穴が見つかったとき、気づくのは最大1日遅れる（オーナー了承・2026-11-30）
+#           schedule と workflow_dispatch は判定せず常に全 Heavy を回す
 #
 # シャード分割の原則（issue #23）:
 #   - クラス単位では均等にならない（1クラス内は xUnit が逐次実行するため、
@@ -36,13 +42,57 @@ on:
       # fast ジョブが呼ぶシャード網羅の検査。これだけを直す PR でも CI を回す（issue #1232）
       - "tools/check-heavy-shards.sh"
   workflow_dispatch:
+  # 毎日1回、main の全 Heavy を回す（gate で省いた分の取りこぼしを拾う保険・issue #1867）。
+  # 18:00 UTC＝03:00 JST。schedule は既定ブランチ（main）で走る
+  schedule:
+    - cron: "0 18 * * *"
 
 # 同一ブランチで新しい push があれば古い実行を打ち切る（無駄なランナー占有をなくす）。
+# 毎日の全 Heavy（schedule）は main への push と別の group にする。同じ group だと、夜間の
+# マージの push に打ち切られて保険が回らない
 concurrency:
-  group: engine-ci-${{ github.ref }}
+  group: engine-ci-${{ github.ref }}-${{ github.event_name == 'schedule' && 'nightly' || 'change' }}
   cancel-in-progress: true
 
 jobs:
+  # この変更に Heavy が要るかを判定する（issue #1867）。判定の中身は tools/needs-heavy.sh が単一ソース
+  # （手元・夜間エージェント・CI で同じ判定を使う）。差分を取れないときは「要る」に倒す
+  gate:
+    name: gate (needs-heavy)
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.judge.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Judge
+        id: judge
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            push)         base="$PUSH_BEFORE" ;;
+            *)            echo "Heavy 要: ${EVENT} は常に全 Heavy を回す"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          # 新しいブランチの最初の push（before が全0）や、履歴に無い基準は判定できない＝回す
+          if [ -z "$base" ] || [ -z "${base//0/}" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "Heavy 要: 基準のコミットを取れない（${base:-なし}）"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # CI の定義（シャードの分け方・Heavy の回し方）を変えたら、Heavy が実際に回るかを確かめる
+          if git diff --name-only "$base...HEAD" | grep -qx '.github/workflows/ci.yml'; then
+            echo "Heavy 要: CI の定義を変更（.github/workflows/ci.yml）"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if bash tools/needs-heavy.sh "$base" "$GITHUB_WORKSPACE" HEAD; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   fast:
     name: fast (Category!=Heavy)
     runs-on: ubuntu-latest
@@ -72,6 +122,9 @@ jobs:
 
   heavy:
     name: heavy (${{ matrix.shard.name }})
+    needs: gate
+    # gate が「不要」なら全シャードを省く（スキップはマージを止めない＝main に必須チェックは無い）
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -128,3 +181,31 @@ jobs:
         run: >
           dotnet test engine/KokoSim.sln --configuration Release --no-build
           --filter "${{ matrix.shard.filter }}"
+
+  # 毎日の全 Heavy（schedule）が赤なら Issue を立てる（issue #1867）。同じ題の Issue が開いていれば
+  # コメントを足すだけにする（毎日赤のまま放置しても Issue が増えない）。
+  # 夜間エージェントの「main の直近 CI が赤」ガードも、この run が最新ならマージを止める
+  notify-nightly:
+    name: notify (nightly heavy failed)
+    needs: [fast, heavy]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update issue
+        run: |
+          title="毎日の全 Heavy（統計回帰）が main で赤"
+          body="main の毎日の全 Heavy が赤になりました: ${RUN_URL}
+          PR では needs-heavy の判定で Heavy を省いているので、指紋で測っていない変更が帯を動かした可能性があります（issue #1867）。
+          前回の緑の run からこの run までに main に入った engine/・data/ の変更を見て、原因を特定してください。"
+          num="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number')"
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body "まだ赤です: ${RUN_URL}"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
