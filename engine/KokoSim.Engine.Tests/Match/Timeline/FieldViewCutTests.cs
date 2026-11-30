@@ -119,7 +119,7 @@ public sealed class FieldViewCutTests
                 plays++;
                 shortened.Add(oldRule - neu);
             }
-            else if (oldRule - neu > 1e-9)
+            else if (oldRule - neu > 1e-9 && !HasBatterOverrunRound(play))
             {
                 advancingKept++;   // 打者がアウトでないプレーで縮んだ＝規則が漏れている
             }
@@ -143,11 +143,107 @@ public sealed class FieldViewCutTests
             foreach (var s in r.Segs)
             {
                 if (s.From.X == s.To.X && s.From.Y == s.To.Y) continue;
-                // 一塁を回った打者走者の歩いて戻る分（issue #1765）は頭の部分だけ待つ（長い歩きを全部待たない）
-                var end = s.WalkBack ? Math.Min(s.T1, s.T0 + PlaybackDisplaySync.WalkBackViewSeconds) : s.T1;
-                if (end > last) last = end;
+                if (s.T1 > last) last = s.T1;
             }
         return last;
+    }
+
+    private static bool HasBatterOverrunRound(PlaybackPlay play)
+        => play.Runners.Any(r => r.Segs.Any(s => s.WalkBack || s.OverrunArc));
+
+    // ---- 外野単打: 一塁を回って戻る打者走者の芝居（#1765）を待たない（issue #1838） ----
+
+    /// <summary>外野への単打: 本塁→一塁(T1=4.2)の主到達＋弧3本＋戻りの歩き。球は返球が 5.0 秒で内野へ着く。</summary>
+    private static PlaybackPlay OutfieldSinglePlay(params PlaybackRunner[] others)
+    {
+        var home = FieldDiagramGeometry.Home;
+        var first = FieldDiagramGeometry.First;
+        var arc1 = new PlaybackVec(first.X + 2, first.Y - 3);
+        var arc2 = new PlaybackVec(first.X + 4, first.Y - 6);
+        var arc3 = new PlaybackVec(first.X + 5, first.Y - 9);
+        var runners = new List<PlaybackRunner>
+        {
+            new()
+            {
+                Label = "打",
+                Segs = new[]
+                {
+                    new PlaybackRun(0.95, 4.2, new PlaybackVec(home.X, home.Y), new PlaybackVec(first.X, first.Y)),
+                    new PlaybackRun(4.2, 4.9, new PlaybackVec(first.X, first.Y), arc1) { OverrunArc = true },
+                    new PlaybackRun(4.9, 5.6, arc1, arc2) { OverrunArc = true },
+                    new PlaybackRun(5.6, 6.3, arc2, arc3) { OverrunArc = true },
+                    new PlaybackRun(7.5, 11.0, arc3, new PlaybackVec(first.X, first.Y)) { WalkBack = true },
+                },
+            },
+        };
+        runners.AddRange(others);
+        return new PlaybackPlay
+        {
+            Name = "single", Dur = 12.0, Result = "センター前ヒット", ResAt = 3.2,
+            Ball = new PlaybackBallSegment[]
+            {
+                EndpointBallSegment.From(new BallSegment
+                {
+                    Kind = BallSegmentKind.Throw, T0 = 3.6, T1 = 5.0,
+                    From = new TimelinePoint(0, 80), To = new TimelinePoint(0, 40),
+                }),
+            },
+            Runners = runners.ToArray(),
+        };
+    }
+
+    [Fact]
+    public void LastActionTime_OutfieldSingle_DoesNotWaitForTheBatterOverrunRound()
+    {
+        var play = OutfieldSinglePlay();
+        // 打者が一塁に着いた時刻 4.2・球の最後 5.0 の遅い方。回る弧（〜6.3）・戻りの歩き（〜11.0）は待たない。
+        Assert.Equal(5.0, PlaybackDisplaySync.LastActionTime(play), 6);
+    }
+
+    [Fact]
+    public void LastActionTime_OutfieldSingle_StillWaitsForTheBatterToReachFirst()
+    {
+        var play = OutfieldSinglePlay();
+        var shortBall = play with { Ball = Array.Empty<PlaybackBallSegment>() };
+        Assert.Equal(4.2, PlaybackDisplaySync.LastActionTime(shortBall), 6);
+    }
+
+    [Fact]
+    public void LastActionTime_OutfieldSingle_StillWaitsForAnotherAdvancingRunner()
+    {
+        var second = FieldDiagramGeometry.Second;
+        var third = FieldDiagramGeometry.Third;
+        var other = new PlaybackRunner
+        {
+            Label = "走1",
+            Segs = new[] { new PlaybackRun(0.95, 7.0, new PlaybackVec(second.X, second.Y), new PlaybackVec(third.X, third.Y)) },
+        };
+        Assert.Equal(7.0, PlaybackDisplaySync.LastActionTime(OutfieldSinglePlay(other)), 6);
+    }
+
+    /// <summary>実エンジンの外野単打: 切る時刻は一塁に着いた時刻・決着・球・ほかの走者の遅い方で、芝居は待たない。</summary>
+    [Fact]
+    public void LastActionTime_RealOutfieldSingles_IgnoreTheOverrunRound()
+    {
+        var checkedPlays = 0;
+        foreach (var (_, play) in Plays())
+        {
+            if (!HasBatterOverrunRound(play)) continue;
+            var expected = play.ResAt;
+            foreach (var seg in play.Ball) expected = Math.Max(expected, seg.T1);
+            foreach (var r in play.Runners)
+                foreach (var s in r.Segs)
+                {
+                    if (PlaybackDisplaySync.IsStationaryLeg(s) || s.WalkBack || s.OverrunArc) continue;
+                    expected = Math.Max(expected, s.T1);
+                }
+            var actual = PlaybackDisplaySync.LastActionTime(play);
+            Assert.Equal(expected, actual, 6);
+            var roundEnd = play.Runners.SelectMany(r => r.Segs).Where(s => s.WalkBack || s.OverrunArc).Max(s => s.T1);
+            Assert.True(actual < roundEnd, $"切る時刻 {actual:F2} が芝居の終わり {roundEnd:F2} 以後");
+            checkedPlays++;
+        }
+        Assert.True(checkedPlays >= 5, $"外野単打の芝居つきプレーが {checkedPlays} 件しかない＝テストが空回り");
     }
 
     /// <summary>判定オーバーレイは短くした尺の中に必ず収まる（「切ったせいで一度も見えない」を作らない）。</summary>
