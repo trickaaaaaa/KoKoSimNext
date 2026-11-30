@@ -1208,6 +1208,36 @@ namespace KokoSim.EditorTests
             return sb.ToString();
         }
 
+        [Test]
+        public void TmpDropSweep1858()
+        {
+            var rig = Rig;
+            var sb = new System.Text.StringBuilder();
+            float d0 = DuelStageRig.CatchGloveDropMaxM, r0 = DuelStageRig.CatchGloveRiseMaxM;
+            try
+            {
+                foreach (var drop in new[] { 0.0f, 0.15f, 0.25f, 0.35f })
+                {
+                    DuelStageRig.CatchGloveDropMaxM = drop;
+                    var rs = new List<SweepResult>();
+                    foreach (var c in SweepCases()) { rs.Add(RunSweepCase(rig, c)); rig.EndFieldPlay(); }
+                    foreach (var kind in new[] { "fly*", "liner*", "roll*", "runthru", "roll lat", "fly lat" })
+                    {
+                        float up = 0, ge = 0, pl = 0; int n = 0;
+                        foreach (var r in rs)
+                        {
+                            if (!r.Caught || !r.C.Label.StartsWith(kind)) continue;
+                            n++; up = Mathf.Max(up, r.BallUpMaxM); ge = Mathf.Max(ge, r.GloveErrM); pl = Mathf.Max(pl, r.PlanLiftM);
+                        }
+                        sb.AppendLine($"drop={drop:F2}\t{kind}\tn={n}\tballUpMax={up:F3}\tplanLiftMax={pl:F3}\tgloveErrMax={ge:F3}");
+                    }
+                    System.IO.File.WriteAllText(System.IO.Path.Combine(Application.dataPath, "..", "out", $"issue1858-drop{drop:F2}.tsv"), SweepTable(rs));
+                }
+            }
+            finally { DuelStageRig.CatchGloveDropMaxM = d0; DuelStageRig.CatchGloveRiseMaxM = r0; }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(Application.dataPath, "..", "out", "issue1858-dropsweep.txt"), sb.ToString());
+        }
+
         /// <summary>
         /// 外野手が左右・前後へ走って捕るとき、描かれた球が捕球の直前に engine の線（放物線・転がり）を外れて
         /// グラブへ吸い込まれないこと（issue #1768）。捕球前0.3秒の球の横ずれが小さく、ゴロは捕球直前の速さが
