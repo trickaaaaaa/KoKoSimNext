@@ -77,6 +77,7 @@ public static class SaveCodec
             .Add("nationCareerStats", StatsSaves.NationCareerToJson(s.TournamentStats))
             .Add("nationPrefQualifierStats", StatsSaves.NationPrefQualifierToJson(s.TournamentStats))
             .Add("nationRegionalQualifierStats", StatsSaves.NationRegionalQualifierToJson(s.TournamentStats))
+            .Add("nationAutumnQualifierStats", StatsSaves.NationAutumnQualifierToJson(s.TournamentStats))
             .Add("nationSchools", NationSchoolsToJson(s.NationSchools))
             .Add("nationYearWins", IntMapToJson(s.NationYearWins))
             .Add("nationKoshienChampionId", s.NationKoshienChampionId)
@@ -730,6 +731,10 @@ public static class SaveCodec
         StatsSaves.RestorePrefQualifierInto(s.TournamentStats, root.Arr("nationPrefQualifierStats"));
         // 地区大会スコープは v17 で追加。Migrate が旧セーブへ空配列を補うので素直に読む。
         StatsSaves.RestoreRegionalQualifierInto(s.TournamentStats, root.Arr("nationRegionalQualifierStats"));
+        // 秋の道のりスコープ（issue #1850）は版を上げずに足したキー＝無いセーブは「まだ何も打ち直していない」（空・年度0）。
+        if (root.Has("nationAutumnQualifierStats"))
+            StatsSaves.RestoreAutumnQualifierInto(s.TournamentStats, root.Obj("nationAutumnQualifierStats"));
+        else s.TournamentStats.ResetAutumnQualifier(0);
 
         s.Stats = new PlayerStatStore();
         StatsSaves.RestoreInto(s.Stats, root.Obj("stats"));

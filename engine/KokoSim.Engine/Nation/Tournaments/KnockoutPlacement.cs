@@ -96,4 +96,25 @@ public static class KnockoutPlacement
         }
         return path;
     }
+
+    /// <summary>
+    /// <see cref="PathOf(IReadOnlyList{TournamentMatchRecord}, int)"/> の <see cref="BracketMatch"/> 版（秋季県大会の
+    /// 全カードから他県校の道のりを復元する・issue #1850）。<b>3位決定戦は含めない</b>＝道のりは本戦の勝ち上がりだけ
+    /// （準決勝敗退校は準決勝までで終わる。3位決定戦の1試合ぶんは打ち直さない）。乱数不使用。
+    /// </summary>
+    public static IReadOnlyList<ChampionMatchup> PathOf(IReadOnlyList<BracketMatch> matches, int schoolId)
+    {
+        var path = new List<ChampionMatchup>();
+        foreach (var m in matches)
+        {
+            if (m.IsThirdPlace) continue;
+            if (m.WinnerId == schoolId) path.Add(new ChampionMatchup(m.LoserId, m.RoundsRemaining));
+            else if (m.LoserId == schoolId)
+            {
+                path.Add(new ChampionMatchup(m.WinnerId, m.RoundsRemaining));
+                break;
+            }
+        }
+        return path;
+    }
 }

@@ -22,6 +22,8 @@ public sealed class NationTournamentStats
     private readonly Dictionary<int, StatBook> _careerBySchool = new();
     private readonly Dictionary<int, StatBook> _prefQualifierBySchool = new();
     private readonly Dictionary<int, StatBook> _regionalQualifierBySchool = new();
+    private readonly Dictionary<int, StatBook> _autumnQualifierBySchool = new();
+    private int _autumnQualifierYear;
     // 全国裏試合はバックグラウンドスレッドで回し得る（設計書05 §1.4）。自校県（メインスレッド）と
     // 他県（背景スレッド）が同時に別校を畳み込むため、辞書構造の競合をロックで防ぐ（校キーは disjoint）。
     private readonly object _gate = new();
@@ -113,15 +115,17 @@ public sealed class NationTournamentStats
     }
 
     /// <summary>
-    /// 1試合の<b>片側だけ</b>を県予選スコープへ積む（他県代表の勝ち上がり再シム専用）。
-    /// 今大会・通算には積まない＝再シムは「県予選の読み物を作るためだけ」の計算で、
-    /// 甲子園の成績にも通算にも混ぜない（設計書05 §1.4b）。
+    /// 1試合の<b>片側だけ</b>を県予選スコープと通算へ積む（他県代表の勝ち上がり再シム専用）。
+    /// 今大会には積まない＝甲子園の成績に混ぜない。通算にも積むのは、試合中の画面が相手校の選手に
+    /// 通算を出すため（積まないと他県の代表は全員「—」・issue #1850）。再シムは集計モデルの勝敗と
+    /// 食い違い得るので、通算から勝敗（勝利数・敗戦投手）を表示してはいけない（設計書05 §1.4b）。
     /// </summary>
     public void FoldPrefQualifier(int schoolId, GameResult result, bool schoolIsAway)
     {
         lock (_gate)
         {
             BookFor(_prefQualifierBySchool, schoolId).FoldGame(result, schoolIsAway);
+            BookFor(_careerBySchool, schoolId).FoldGame(result, schoolIsAway);
         }
     }
 
@@ -144,12 +148,61 @@ public sealed class NationTournamentStats
         get { lock (_gate) return new List<int>(_regionalQualifierBySchool.Keys); }
     }
 
-    /// <summary>1試合の片側だけを地区大会スコープへ積む（選出校の勝ち上がり再シム専用）。</summary>
+    /// <summary>1試合の片側だけを地区大会スコープと通算へ積む（選出校の勝ち上がり再シム専用・通算に積む理由は <see cref="FoldPrefQualifier"/>）。</summary>
     public void FoldRegionalQualifier(int schoolId, GameResult result, bool schoolIsAway)
     {
         lock (_gate)
         {
             BookFor(_regionalQualifierBySchool, schoolId).FoldGame(result, schoolIsAway);
+            BookFor(_careerBySchool, schoolId).FoldGame(result, schoolIsAway);
+        }
+    }
+
+    /// <summary>
+    /// 学校IDの「この秋の県大会の道のり」成績（未登録なら null。issue #1850）。秋の地区大会・神宮大会に出る他県校は
+    /// 県大会を集計モデルで解いていて個人成績が無いので、勝ち上がった道のりだけを打ち直して積む
+    /// （Shell の <c>AutumnQualifierStatsSim</c>）。<b>積み済みの目印</b>も兼ねる＝帳簿が空でない校は
+    /// 二度打ち直さない（通算にも積むので、二重に積むと通算が膨らむ）。セーブに載る。
+    /// </summary>
+    public StatBook? AutumnQualifierForSchool(int schoolId)
+    {
+        lock (_gate) return _autumnQualifierBySchool.TryGetValue(schoolId, out var b) ? Snapshot(b) : null;
+    }
+
+    /// <summary>この秋の道のり成績を持つ学校ID一覧（セーブ用・スナップショット）。</summary>
+    public IReadOnlyCollection<int> AutumnQualifierSchools
+    {
+        get { lock (_gate) return new List<int>(_autumnQualifierBySchool.Keys); }
+    }
+
+    /// <summary>この秋の道のり成績がどの年度（<c>YearIndex</c>）のものか（0＝未開始）。セーブに載る。</summary>
+    public int AutumnQualifierYear
+    {
+        get { lock (_gate) return _autumnQualifierYear; }
+    }
+
+    /// <summary>
+    /// 秋の道のりの打ち直しを始める前に呼ぶ。<b>年度が替わっていたら</b>去年の帳簿を捨てて年度を据える
+    /// （去年の「積み済み」が今年の打ち直しを止めない）。同じ年度なら何もしない＝地区大会→神宮大会の2回目や
+    /// ロード復帰で呼んでも、積み済みの校を二重に積まない。通算は消さない。
+    /// </summary>
+    public void BeginAutumnQualifier(int yearIndex)
+    {
+        lock (_gate)
+        {
+            if (_autumnQualifierYear == yearIndex) return;
+            _autumnQualifierBySchool.Clear();
+            _autumnQualifierYear = yearIndex;
+        }
+    }
+
+    /// <summary>1試合の片側だけを「この秋の道のり」と通算へ積む（県大会の勝ち上がり再シム専用・理由は <see cref="FoldPrefQualifier"/>）。</summary>
+    public void FoldAutumnQualifier(int schoolId, GameResult result, bool schoolIsAway)
+    {
+        lock (_gate)
+        {
+            BookFor(_autumnQualifierBySchool, schoolId).FoldGame(result, schoolIsAway);
+            BookFor(_careerBySchool, schoolId).FoldGame(result, schoolIsAway);
         }
     }
 
@@ -190,6 +243,22 @@ public sealed class NationTournamentStats
 
     /// <summary>セーブ復元専用。県予選スコープだけを全消去する。</summary>
     internal void ClearPrefQualifier() { lock (_gate) _prefQualifierBySchool.Clear(); }
+
+    /// <summary>セーブ復元専用。校の「この秋の道のり」帳簿を作って返す。</summary>
+    internal StatBook GetOrCreateAutumnQualifierBook(int schoolId)
+    {
+        lock (_gate) return BookFor(_autumnQualifierBySchool, schoolId);
+    }
+
+    /// <summary>セーブ復元専用。「この秋の道のり」スコープを全消去して年度を据える（0＝未開始）。</summary>
+    internal void ResetAutumnQualifier(int yearIndex)
+    {
+        lock (_gate)
+        {
+            _autumnQualifierBySchool.Clear();
+            _autumnQualifierYear = yearIndex;
+        }
+    }
 
     /// <summary>セーブ復元専用。校の地区大会帳簿を作って返す。</summary>
     internal StatBook GetOrCreateRegionalQualifierBook(int schoolId)

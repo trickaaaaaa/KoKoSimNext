@@ -10,6 +10,7 @@ namespace KokoSim.Unity.Shell
     /// <item><see cref="BracketFinishSim"/> — 自校敗退後の残りブラケット消化（#529）</item>
     /// <item><see cref="KoshienQualifierStatsSim"/> / <see cref="SenbatsuQualifierStatsSim"/> — 甲子園/センバツ
     /// 代表校の県予選・地区大会成績の打ち直し（設計書05 §1.4b/§1.5b）</item>
+    /// <item><see cref="AutumnQualifierStatsSim"/> — 秋の地区大会・神宮大会に出る他県校の県大会の道のりの成績の打ち直し（#1850）</item>
     /// <item><see cref="GameSession.JoinPrefetch"/> — 自県裏カードの先読み（本解決と同じ <c>NationRosters</c> を読む）</item>
     /// </list>
     ///
@@ -22,6 +23,7 @@ namespace KokoSim.Unity.Shell
         public static bool AnyRunning =>
             NationBackgroundSim.Running || BracketFinishSim.Running
             || KoshienQualifierStatsSim.Running || SenbatsuQualifierStatsSim.Running
+            || AutumnQualifierStatsSim.Running
             || GameSession.Current.PrefetchRunning;
 
         /// <summary>上の全シムの完了を待つ。ロード・冬の節目・年度替わり・監督の転任など、
@@ -33,6 +35,7 @@ namespace KokoSim.Unity.Shell
             using (WrapUpTimings.Measure("5 週送り内の完了待ち BracketFinishSim", 1)) BracketFinishSim.EnsureCompleted();
             using (WrapUpTimings.Measure("5 週送り内の完了待ち KoshienQualifierStatsSim", 1)) KoshienQualifierStatsSim.EnsureCompleted();
             using (WrapUpTimings.Measure("5 週送り内の完了待ち SenbatsuQualifierStatsSim", 1)) SenbatsuQualifierStatsSim.EnsureCompleted();
+            using (WrapUpTimings.Measure("5 週送り内の完了待ち AutumnQualifierStatsSim", 1)) AutumnQualifierStatsSim.EnsureCompleted();
             using (WrapUpTimings.Measure("5 週送り内の完了待ち JoinPrefetch", 1)) GameSession.Current.JoinPrefetch();
         }
     }

@@ -59,6 +59,9 @@ namespace KokoSim.Unity.Shell
             if (championIsManager)
             {
                 var manager = RegionalEntry.ManagerSchool();
+                // 他地区の王者は県大会の個人成績が無い＝試合中の相手の成績が「—」になる。県大会の道のりを打ち直して通算へ積む
+                // （地区大会で積んだ校は積み済みの目印で飛ばす。issue #1850）。
+                RegionalEntry.StartOpponentQualifierReplay(field, yearIndex);
                 // 今大会スコープをリセットしてから積む（前の秋季県大会・地区大会の成績を「今大会」に残さない）。
                 NationService.TournamentStats.StartTournament();
                 var runner = new TournamentRunner(

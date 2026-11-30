@@ -6,6 +6,9 @@ using KokoSim.Engine.Stats;
 
 namespace KokoSim.Engine.Nation.Tournaments;
 
+/// <summary>秋の県大会の道のりを打ち直す1校ぶんの仕事（issue #1850）。<see cref="Entrants"/> はその県大会の出場校数（試合日を引く母数）。</summary>
+public sealed record AutumnReplayJob(int SchoolId, IReadOnlyList<ChampionMatchup> Path, int Entrants);
+
 /// <summary>
 /// 甲子園代表校の「県予選成績」を後から作り直す（設計書05 §1.4b）。
 ///
@@ -123,6 +126,40 @@ public static class QualifierStatsSim
             foldInto(self.Id, game, selfIsAway);
             afterMatch?.Invoke();
         }
+    }
+
+    /// <summary>専用ストリームの識別子（'AUQP'＝AUtumn Qualifier Pass）。秋の県大会の道のりの打ち直し（issue #1850）。</summary>
+    public const ulong AutumnStreamId = 0x4155_5150UL;
+
+    /// <summary>
+    /// 秋の地区大会・神宮大会に出る他県校のうち、県大会の道のりをまだ打ち直していない校の仕事を作る（issue #1850）。
+    /// 除くのは: 自校・自県の校（自県の県大会は1球シムで解いていて通算がある）・打ち直し済みの校
+    /// （<see cref="NationTournamentStats.AutumnQualifierForSchool"/> が空でない）・道のりが空の校
+    /// （県大会の結果が無い・不戦で優勝など）。並びは校ID順＝背景の並列消化が順不同でも同じ列になる。
+    /// </summary>
+    public static IReadOnlyList<AutumnReplayJob> PendingAutumnJobs(
+        IEnumerable<int> fieldIds, IEnumerable<AutumnPrefectureResult> results, Func<int, School?> schoolById,
+        NationTournamentStats stats, int managerPrefectureId, int managerSchoolId = -1)
+    {
+        var byPref = new Dictionary<int, AutumnPrefectureResult>();
+        foreach (var r in results) byPref[r.PrefectureId] = r;
+
+        var seen = new HashSet<int>();
+        var jobs = new List<AutumnReplayJob>();
+        foreach (var id in fieldIds)
+        {
+            if (id == managerSchoolId || !seen.Add(id)) continue;
+            var school = schoolById(id);
+            if (school is null || school.PrefectureId == managerPrefectureId) continue;
+            var done = stats.AutumnQualifierForSchool(id);
+            if (done is not null && done.Players.Count > 0) continue;
+            if (!byPref.TryGetValue(school.PrefectureId, out var result)) continue;
+            var path = KnockoutPlacement.PathOf(result.Matches, id);
+            if (path.Count == 0) continue;
+            jobs.Add(new AutumnReplayJob(id, path, result.EntrantCount));
+        }
+        jobs.Sort((a, b) => a.SchoolId.CompareTo(b.SchoolId));
+        return jobs;
     }
 
     /// <summary>

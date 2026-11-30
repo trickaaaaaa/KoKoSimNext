@@ -24,6 +24,13 @@ namespace KokoSim.Unity.Shell
             var koshien = FieldOf(s, TournamentKind.SummerKoshien, s.Koshien);
             if (koshien != null) ResumeKoshien(koshien);
 
+            // 秋の地区大会・神宮大会の最中のセーブ（修正前のセーブを含む）は、他県の出場校の県大会の道のりが空のまま残る（issue #1850）。
+            foreach (var kind in new[] { TournamentKind.Regional, TournamentKind.Jingu })
+            {
+                var autumn = FieldOf(s, kind, null);
+                if (autumn != null) ResumeAutumn(autumn);
+            }
+
             var senbatsu = FieldOf(s, TournamentKind.SenbatsuKoshien, s.Senbatsu)
                 ?? PendingSenbatsuField();
             if (senbatsu != null) ResumeSenbatsu(senbatsu);
@@ -39,6 +46,14 @@ namespace KokoSim.Unity.Shell
         {
             var ids = GameSession.Current.PendingSenbatsuFieldIds;
             return ids != null && ids.Count > 0 ? ids : null;
+        }
+
+        private static void ResumeAutumn(IReadOnlyList<int> fieldIds)
+        {
+            var yearIndex = GameClock.YearIndex;
+            TournamentEntry.EnsureAutumnBackgroundResults(yearIndex);
+            // 積み済みの校は飛ばす（帳簿はセーブに載る）。足りない校が無ければ何も走らない＝通常のロードに待ちを足さない。
+            AutumnQualifierStatsSim.Start(fieldIds, yearIndex, GameSeed.Master);
         }
 
         private static void ResumeKoshien(IReadOnlyList<int> fieldIds)
