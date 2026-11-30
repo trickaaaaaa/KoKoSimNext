@@ -730,6 +730,19 @@ captures:
     video: {from: flight_end-0.6, to: flight_end+0.3, fps: 60}
     probes: [BallHoldDiag, FieldCatchLineDiag, CatchSlipDiag]
 
+  # ── 捕球点の高さが engine の球の高さに従い、グラブが球へ迎えにいくか（issue #1858）。内野ライナー（低い球）を捕る。
+  # BallHoldDiag の毎コマの球高が捕球の直前まで落ち続け（持ち上がらず）、FieldCatchLineDiag の列「捕球直前のグラブ誤差」が小さいことを見る。
+  # フライ・ゴロは fly-catch-1768／ground-catch-1768-* を同じ読み方で見る ──
+  - id: infield-liner-catch-1858
+    name: "内野ライナーを捕る・球の高さとグラブの迎え（issue #1858）"
+    scenario: fair-fly-out-lab
+    manager: away
+    force: InfieldLineOut
+    view: rig
+    shots: [flight_end-0.3, flight_end-0.1, flight_end]
+    video: {from: flight_end-0.6, to: flight_end+0.3, fps: 60}
+    probes: [BallHoldDiag, FieldCatchLineDiag]
+
   # ── ビルドと同じ読み方（索引だけ）で外野手が走るか（ブラウザ版で待機の姿勢のまま滑っていた・#1323）。
   # 走りの向き違い・走り出しのクリップが索引の一覧から漏れていた。catalog と editor を並べて見比べる ──
   - id: fly-run-catalog-1323

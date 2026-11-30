@@ -1963,11 +1963,34 @@ namespace KokoSim.Unity.Match
                 // 終点で高さ0の球をグラブの高さで捕ると、捕球の0.3秒前から球を放物線の外へ寄せることになり、
                 // 落下が急に止まって吸い込まれて見えた。engine の時刻・判定には触れない（絵の捕球時刻だけ）
                 float rewoundS = 0f, rewoundM = 0f, endH0 = 0f; string hProf = null;
+                if (!isThrow && !missBy.HasValue && !runThroughCatch && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Drop)
+                    && !(eb != null && eb.Kind == BallSegmentKind.Flight) && (float)end.H < an.GloveY - CatchGloveDropMaxM)
+                {
+                    // 弾んだ球など、低いところで捕る（飛球は下で時刻を遡ってから選び直す）
+                    int a2 = SelectFieldCatch((float)end.H, app);
+                    if (a2 < 0) a2 = SelectFieldCatch((float)end.H, CatchApproach.Still);
+                    if (a2 >= 0) { anchor = a2; an = AnchorOf(kind, anchor); }
+                }
                 bool aerialCatch = !isThrow && !missBy.HasValue && eb != null && eb.Kind == BallSegmentKind.Flight
                     && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Dive || kind == FieldCatchKind.Drop);
                 if (aerialCatch)
                 {
                     double tg = AerialGloveCrossLocalT(seg, an.GloveY, tLocal);
+                    if (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Drop)
+                    {
+                        // 捕る高さ＝その時刻の engine の球の高さ。グラブが下りきれない低さなら、低く捕る収録へ選び直す
+                        // （低いライナーを胸の高さの収録で捕ると、球を1m以上持ち上げることになる・issue #1858）
+                        for (int pass = 0; pass < 2; pass++)
+                        {
+                            float hb = (float)seg.At(tg).H;
+                            if (hb >= an.GloveY - CatchGloveDropMaxM) break;
+                            int a2 = SelectFieldCatch(hb, app);
+                            if (a2 < 0) a2 = SelectFieldCatch(hb, CatchApproach.Still);
+                            if (a2 < 0 || a2 == anchor) break;
+                            anchor = a2; an = AnchorOf(kind, anchor);
+                            tg = AerialGloveCrossLocalT(seg, an.GloveY, tLocal);
+                        }
+                    }
                     rewoundS = (float)(tLocal - tg);
                     endH0 = (float)end.H;
                     var hp = new StringBuilder();
@@ -2071,6 +2094,14 @@ namespace KokoSim.Unity.Match
                     pulled = 0f;
                     lineOff = 0f;
                     _missDiag += $" 余裕={catchMargin:F2}s 野手と落下点={bestD:F2}m";
+                }
+                // 捕球点の高さ（issue #1858）: 球は engine の高さのまま来て、グラブが球の高さへ迎えにいく。
+                // 収録のグラブの高さから下げる／上げる量には上限があり（腕の届く範囲）、届かない残りだけ球を持ち上げる
+                if (!isThrow && !missBy.HasValue
+                    && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Dive || kind == FieldCatchKind.Drop))
+                {
+                    float hb = (float)end.H;
+                    pt.y = Mathf.Clamp(hb, an.GloveY - CatchGloveDropMaxM, an.GloveY + CatchGloveRiseMaxM);
                 }
                 bool rollingCatch = !isThrow && (eb != null ? eb.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce : seg is RollSegment);
                 _catchEvents.Add(new FieldCatchEvent
@@ -2223,6 +2254,16 @@ namespace KokoSim.Unity.Match
 
         /// <summary>捕球点へ球を寄せ始める時間[s]（捕球の手前）。</summary>
         private const float CatchBallBlendSeconds = 0.30f;
+
+        /// <summary>
+        /// 捕球点の高さを収録のグラブの高さから**下げてよい**量[m]（issue #1858）。グラブが球の高さへ下りて迎える
+        /// （ゴロは腰を落として地面へ付ける・低いライナーはグラブを下げる）。収録の腕の届かない残りだけ、
+        /// 球を engine の高さから上へ持ち上げる＝持ち上がりの上限はこの値の外側だけになる。
+        /// </summary>
+        internal static float CatchGloveDropMaxM = 0.25f;
+
+        /// <summary>捕球点の高さを収録のグラブの高さから**上げてよい**量[m]（issue #1858）。球が収録のグラブより高いとき。</summary>
+        internal static float CatchGloveRiseMaxM = 0.15f;
 
         /// <summary>
         /// 届かない飛球（issue #1084）を追う向き。<see cref="ApproachAt"/> は走る向きと「野手→落下点」を比べるが、
@@ -2842,11 +2883,16 @@ namespace KokoSim.Unity.Match
                 if (a == null || a.Animator == null) continue;
 
                 float w = DuelCatcherPose.Weight(t, e.TCatch);
+                // 狙う点は「捕球の瞬間に捕球点へ来る位置」へ、体がこの後（捕球まで）進むぶんだけ手前へずらす（issue #1858）。
+                // 骨はこのコマ（12fps）で固まり、体の根だけが60fpsで進む。ずらさずに捕球点へ当てると、
+                // 走りながら捕る野手は捕球の瞬間までに根が進んだぶんだけグラブが捕球点を越え、
+                // 球が捕った瞬間にグラブへ飛び移っていた（実測: 走りながら掬う外野ゴロで最大0.5m）
+                var aim = e.Point - CatchTravelUntilCatch(e, kv.Key, a);
                 // ポーズを書き直していない体（据え置き・恒久停止・間引き）には当てない＝同じ姿勢へ補正が
                 // 積み上がる（Actor.PoseAdvanced・issue #368 と同型）。_poseGen は誰か1人が進めば進むので、
                 // 体ごとに見る
                 if (w > 0f && a.PoseAdvanced)
-                    DuelCatcherPose.ReachMitt(a.Animator, _root.transform.TransformPoint(e.Point), w);
+                    DuelCatcherPose.ReachMittDeepLean(a.Animator, _root.transform.TransformPoint(aim), w);
 
                 // ⚠ 測るのは**ミット中心**（手首→中指付け根の中点）。手ボーンの原点は手首なので、
                 //    そこで測ると常にミットの厚みぶん外れた値が出る（捕手の受け入れと同じ単一ソース）
@@ -2854,7 +2900,7 @@ namespace KokoSim.Unity.Match
                 // その区間を混ぜると「IK が外れていく過程」を受け入れ値として拾ってしまう
                 if (t <= e.TCatch + 1e-4f && t > e.TCatch - 1f / PoseFps)
                 {
-                    var target = _root.transform.TransformPoint(e.Point);
+                    var target = _root.transform.TransformPoint(aim);
                     float d = Vector3.Distance(DuelCatcherPose.MittCenter(a.Animator), target);
                     _catchGloveErrMax = Mathf.Max(_catchGloveErrMax, d);
                     e.GloveErrM = d;
@@ -2884,6 +2930,21 @@ namespace KokoSim.Unity.Match
                     _catchHoldCount++;
                 }
             }
+        }
+
+        /// <summary>
+        /// いまから捕球の瞬間までに、この野手の体の根が進む水平の量（stage-local の XZ・y は 0）。
+        /// engine の位置の進みに、捕球のための体の寄せ（<see cref="CatchBodyShiftNow"/>）の進みを足す。
+        /// </summary>
+        private Vector3 CatchTravelUntilCatch(FieldCatchEvent e, FieldPosition pos, Actor a)
+        {
+            if (_fieldPlay == null) return Vector3.zero;
+            var now = PlaybackEvaluator.FielderAt(_fieldPlay, pos, _fieldT).Pos;
+            var at = PlaybackEvaluator.FielderAt(_fieldPlay, pos, e.TCatch).Pos;
+            var shiftNow = CatchBodyShiftNow(a);
+            float dx = (float)(at.X - now.X) + e.BodyShift.x - shiftNow.x;
+            float dz = (float)(at.Y - now.Y) + e.BodyShift.y - shiftNow.y;
+            return new Vector3(dx, 0f, dz);
         }
 
         /// <summary>
@@ -2974,6 +3035,15 @@ namespace KokoSim.Unity.Match
                 if (!HoldsBall(e.Kind)) continue;
                 r.Add((e.Pos, e.Rolling, e.TCatch, e.Point, e.EngineAtCatch, e.FielderGapM, e.PulledM, e.LineOffM, e.BodyShift));
             }
+            return r.ToArray();
+        }
+
+        /// <summary>EditMode テスト用（issue #1858）: 球を捕る予定ごとの、捕球直前のコマのミット中心→捕球点の距離[m]（未計測は −1）。</summary>
+        internal float[] CatchGloveErrForTest()
+        {
+            var r = new List<float>();
+            foreach (var e in _catchEvents)
+                if (HoldsBall(e.Kind)) r.Add(e.GloveErrM);
             return r.ToArray();
         }
 
@@ -6194,6 +6264,8 @@ namespace KokoSim.Unity.Match
         /// 飛球の区間 <paramref name="seg"/> が下りながら高さ <paramref name="gloveY"/>[m] を通る、区間内の時刻[s]。
         /// 通らなければ（弾道が低く最後までグラブより下）、または終点から水平に
         /// <see cref="AerialGloveRewindMaxM"/> を超えて遡るなら <paramref name="endLocal"/> をそのまま返す。
+        /// その場合の球は低い（終点の高さ）ので、呼び出し側が捕球の収録を低いものへ選び直し、
+        /// グラブが球の高さへ下りて迎える（issue #1858。球を持ち上げない）。
         /// </summary>
         private static double AerialGloveCrossLocalT(PlaybackBallSegment seg, double gloveY, double endLocal)
         {

@@ -49,6 +49,9 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private const float TorsoAssistDownMaxDeg = 45f;
 
+        /// <summary>野手が腰からかがむときの下向きの上限[度]（issue #1858）。腰を軸にするので胸軸より小さい角度で肩が下がる。</summary>
+        internal static float FielderLeanDownMaxDeg = 60f;
+
         /// <summary>
         /// 台形の重み。<paramref name="catchAt"/> は**発射からの捕球時刻**（球の時計）。
         /// クリップ内時刻で駆動しないのは、捕球クリップの差し替えコマと12fpsの刻みに引っかかると
@@ -71,6 +74,13 @@ namespace KokoSim.Unity.Match
             => ReachMitt(anim, target, weight, null, Vector3.zero);
 
         /// <summary>
+        /// 野手用（issue #1858）。低い球へは腰（脊柱の根元）から前へかがんで取りにいく。
+        /// 胸から曲げる従来の胴アシストだと肩が数cmしか下がらず、ゴロの高さまでグラブが届かない。
+        /// </summary>
+        internal static void ReachMittDeepLean(Animator anim, Vector3 target, float weight)
+            => ReachMitt(anim, target, weight, null, Vector3.zero, true);
+
+        /// <summary>
         /// <paramref name="mitt"/> があれば、手の中心でなく<b>ミットのポケット</b>（ミットの座標で
         /// <paramref name="pocketLocal"/>）を <paramref name="target"/> へ寄せる（issue #1078）。
         /// 捕った球はポケットへ置き直すので、手の中心を球に合わせるとポケットとの差（手から前へ
@@ -78,6 +88,9 @@ namespace KokoSim.Unity.Match
         /// ポケットのずれは手の向きで変わり、腕を動かすと手の向きも少し変わるので、2回当てて詰める。
         /// </summary>
         internal static void ReachMitt(Animator anim, Vector3 target, float weight, Transform mitt, Vector3 pocketLocal)
+            => ReachMitt(anim, target, weight, mitt, pocketLocal, false);
+
+        private static void ReachMitt(Animator anim, Vector3 target, float weight, Transform mitt, Vector3 pocketLocal, bool deepLean)
         {
             if (anim == null || weight <= 0f) return;
             var upper = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
@@ -88,7 +101,7 @@ namespace KokoSim.Unity.Match
             float w = Mathf.Clamp01(weight);
             var start = hand.position;
             var wrist = target - (mitt != null ? mitt.TransformPoint(pocketLocal) - hand.position : MittCenterOffset(anim, hand));
-            LeanTorso(anim, upper, lower, hand, wrist, w);
+            LeanTorso(anim, upper, lower, hand, wrist, w, deepLean);
             var goal = Vector3.Lerp(hand.position, wrist, w);
             goal = DuelIk.ClampReach(upper, lower, hand, hand.position, goal, ReachGuard);
             DuelIk.TwoBoneIk(upper, lower, hand, goal, 0f);
@@ -106,9 +119,11 @@ namespace KokoSim.Unity.Match
         /// 腰から回すと足が浮くので触らない。
         /// </summary>
         private static void LeanTorso(Animator anim, Transform upper, Transform lower, Transform hand,
-            Vector3 wristGoal, float weight)
+            Vector3 wristGoal, float weight, bool deepLean)
         {
-            var chest = anim.GetBoneTransform(HumanBodyBones.UpperChest)
+            var chest = deepLean
+                ? anim.GetBoneTransform(HumanBodyBones.Spine)
+                : anim.GetBoneTransform(HumanBodyBones.UpperChest)
                         ?? anim.GetBoneTransform(HumanBodyBones.Chest)
                         ?? anim.GetBoneTransform(HumanBodyBones.Spine);
             if (chest == null) return;
@@ -128,7 +143,7 @@ namespace KokoSim.Unity.Match
             // 上限は目標の向きで変える（issue #440）: 下向きほど深く倒せる（かがみ込み）。
             // 上・横は従来の控えめな上限のまま（座ったまま反る不自然さを避ける）。
             float downness = Mathf.Clamp01(-toGoal.normalized.y);
-            float maxDeg = Mathf.Lerp(TorsoAssistMaxDeg, TorsoAssistDownMaxDeg, downness);
+            float maxDeg = Mathf.Lerp(TorsoAssistMaxDeg, deepLean ? FielderLeanDownMaxDeg : TorsoAssistDownMaxDeg, downness);
             q = Quaternion.RotateTowards(Quaternion.identity, q, maxDeg * weight);
             DuelIk.RotateAround(chest, pivot, q);
         }
