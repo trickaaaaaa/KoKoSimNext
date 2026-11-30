@@ -61,6 +61,24 @@ captures:
     overrides: {MatchLiveController.WindSpeedOverrideForCapture: 4.1, MatchLiveController.WindBearingDegOverrideForCapture: -90}
     window_calls: [ShowInningBreakForCapture, wait(1), shot]
 
+  - id: card-art-a-1893
+    name: "采配カードのカラー絵：先攻の監督で手札を開く（issue #1893・#1892）"
+    scenario: steal-sign-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [batting-take]
+    cards_after: 1
+
+  - id: card-art-b-1893
+    name: "采配カードのカラー絵：後攻の監督で手札を開く（issue #1893・#1892）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    cards: [def-infield-deep]
+    cards_after: 1
+
   - id: board-wind-light-1810
     name: "電光掲示板：弱い風（2.3m/s）では風を出さない（issue #1810）"
     scenario: steal-sign-lab

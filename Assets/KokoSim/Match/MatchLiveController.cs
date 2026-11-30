@@ -2035,6 +2035,7 @@ namespace KokoSim.Unity.Match
                 // カードは1枚のままラベルだけ書き換える（issue #622・案A）。
                 new SignDef { Id = "run-steal", Label = "盗塁", Icon = "盗", Art = "steal", Offense = true, Group = "run",
                     GroupLabel = "走塁", LabelOf = () => StealCardLabel,
+                    ArtOf = () => StealTargetNow == StealTarget.Third ? "steal-third" : "steal",
                     EnabledIf = () => StealTargetNow != null && _signChoice != OffensiveSign.HitAndRun,
                     OnSelect = () => { _stealChoice = StartType.Gamble; _signPad?.RefreshEnabled(); },
                     OnClear = () => { _stealChoice = null; _signPad?.RefreshEnabled(); } },
@@ -2059,13 +2060,18 @@ namespace KokoSim.Unity.Match
                     OnSelect = () => _defSignChoice = DefenseSign.Pitchout, OnClear = () => _defSignChoice = null },
 
                 // ── 守備・右＝構え（解除するまで続く）──
-                new SignDef { Id = "def-infield-in", Label = "前進守備", Icon = "前", Art = "infield-in", Offense = false, Stance = true, Group = "infield",
+                // 陣形5枚（issue #1892）: 内野・外野それぞれ前進／後退のどちらか一方（同じ群）。どちらも外すと普通＝委任の判断に戻る。
+                new SignDef { Id = "def-infield-in", Label = "内野前進", Icon = "前", Art = "infield-in", Offense = false, Stance = true, Group = "infield",
                     GroupLabel = "陣形", OnSelect = () => PushDefInfield(DefenseDepth.In), OnClear = () => PushDefInfield(null) },
-                // バントシフト（issue #1473）: 一・三塁手のチャージ。前進守備と重ねられる（一・三塁はシフトが優先＝AlignmentTactics）。
+                new SignDef { Id = "def-infield-deep", Label = "内野後退", Icon = "後", Art = "infield-deep", Offense = false, Stance = true, Group = "infield",
+                    GroupLabel = "陣形", OnSelect = () => PushDefInfield(DefenseDepth.Deep), OnClear = () => PushDefInfield(null) },
+                new SignDef { Id = "def-outfield-in", Label = "外野前進", Icon = "浅", Art = "outfield-in", Offense = false, Stance = true, Group = "outfield",
+                    GroupLabel = "陣形", OnSelect = () => PushDefOutfield(DefenseDepth.In), OnClear = () => PushDefOutfield(null) },
+                new SignDef { Id = "def-outfield-deep", Label = "外野後退", Icon = "深", Art = "outfield-deep", Offense = false, Stance = true, Group = "outfield",
+                    GroupLabel = "陣形", OnSelect = () => PushDefOutfield(DefenseDepth.Deep), OnClear = () => PushDefOutfield(null) },
+                // バントシフト（issue #1473）: 一・三塁手のチャージ。内野前進と重ねられる（一・三塁はシフトが優先＝AlignmentTactics）。
                 new SignDef { Id = "def-buntshift", Label = "バントシフト", CardLabel = "バント\nシフト", Icon = "シ", Art = "buntshift", Offense = false, Stance = true, Group = "buntshift",
                     GroupLabel = "陣形", OnSelect = () => PushDefBuntShift(true), OnClear = () => PushDefBuntShift(false) },
-                new SignDef { Id = "def-outfield-deep", Label = "長打警戒", Icon = "深", Art = "outfield-deep", Offense = false, Stance = true, Group = "outfield",
-                    GroupLabel = "陣形", OnSelect = () => PushDefOutfield(DefenseDepth.Deep), OnClear = () => PushDefOutfield(null) },
                 new SignDef { Id = "policy-fast", Label = "直球中心", Icon = "直", Art = "fastball", Offense = false, Stance = true, Group = "policy",
                     GroupLabel = "配球", OnSelect = () => PushDefPolicy(PitchPolicy.FastballHeavy), OnClear = () => PushDefPolicy(null) },
                 new SignDef { Id = "policy-break", Label = "変化球中心", Icon = "変", Art = "breaking", Offense = false, Stance = true, Group = "policy",
