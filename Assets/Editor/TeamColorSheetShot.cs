@@ -141,7 +141,7 @@ namespace KokoSim.UnityEditorTools
             var s = e.Stripe ?? TeamStripeStyle.DefaultFor(e.Team);
             c = c with { Stripe = new TeamStripe(true, s.Color, s.FreqPerMeter) };
             var cells = new List<Cell> { new Cell("縦縞", c) };
-            foreach (var yaw in new[] { 0f, 40f, 75f, 110f })
+            foreach (var yaw in new[] { 0f, 40f, 75f, 90f, 110f })
             {
                 Shoot(cells, cols: 1, cellW: 640, cellH: 480, file: "stripes-body-" + (int)yaw,
                     yawDeg: yaw, aimHeightM: 1.0f, frameHeightM: 1.9f, distM: 3.2f);
@@ -149,6 +149,8 @@ namespace KokoSim.UnityEditorTools
                     yawDeg: yaw, aimHeightM: 0.62f, frameHeightM: 0.8f, distM: 1.6f);
                 Shoot(cells, cols: 1, cellW: 640, cellH: 480, file: "stripes-arms-" + (int)yaw,
                     yawDeg: yaw, aimHeightM: 1.30f, frameHeightM: 0.7f, distM: 1.5f);
+                Shoot(cells, cols: 1, cellW: 640, cellH: 480, file: "stripes-torso-" + (int)yaw,
+                    yawDeg: yaw, aimHeightM: 1.0f, frameHeightM: 0.8f, distM: 1.6f);
             }
             Debug.Log("[ColorSheet] stripes DONE -> " + Dir);
         }

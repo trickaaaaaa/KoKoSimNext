@@ -215,5 +215,62 @@ namespace KokoSim.EditorTests
             Assert.That(mesh.blendShapeCount, Is.EqualTo(0), "表情で目鼻口が戻らない");
             Object.DestroyImmediate(mesh);
         }
+
+        /// <summary>先細りの楕円の筒（Z-up・胴の代わり）。層ごとに半径が違い、各層は <paramref name="n"/> 頂点。</summary>
+        private static Mesh TaperedTube(int rings, int n, out int[] region, out Vector2[] uv1)
+        {
+            var verts = new System.Collections.Generic.List<Vector3>();
+            for (int k = 0; k < rings; k++)
+            {
+                float z = 0.9f + 0.4f * k / (rings - 1);
+                float rx = 0.18f - 0.03f * k / (rings - 1), ry = 0.11f;   // 上へ向けて細る
+                for (int j = 0; j < n; j++)
+                {
+                    float a = 2f * Mathf.PI * j / n;
+                    verts.Add(new Vector3(rx * Mathf.Cos(a), ry * Mathf.Sin(a), z));
+                }
+            }
+            var tris = new System.Collections.Generic.List<int>();
+            for (int k = 0; k < rings - 1; k++)
+                for (int j = 0; j < n; j++)
+                {
+                    int a = k * n + j, b = k * n + (j + 1) % n, c = a + n, d = b + n;
+                    tris.AddRange(new[] { a, b, c, b, d, c });
+                }
+            var mesh = new Mesh { vertices = verts.ToArray() };
+            mesh.SetTriangles(tris, 0);
+            region = new int[verts.Count];
+            uv1 = new Vector2[verts.Count];
+            for (int i = 0; i < verts.Count; i++) { region[i] = (int)Region.Shirt; uv1[i] = new Vector2(0f, verts[i].x); }
+            return mesh;
+        }
+
+        [Test]
+        public void TorsoStripe_FollowsTheCircumference_NotTheSideContour()
+        {
+            const int rings = 6, n = 32;
+            var mesh = TaperedTube(rings, n, out var region, out var uv1);
+            var v = mesh.vertices;
+            var xOnly = new Vector2[uv1.Length];
+            System.Array.Copy(uv1, xOnly, uv1.Length);
+
+            DuelVendorRegionBaker.TorsoStripeAround(mesh, region, uv1);
+
+            // 1) 前身頃と後ろ身頃は同じ左右位置で同じ値（脇の縫い目で縞が合わさる）
+            for (int k = 0; k < rings; k++)
+                for (int j = 1; j < n / 2; j++)
+                    Assert.That(uv1[k * n + j].y, Is.EqualTo(uv1[k * n + (n - j)].y).Within(1e-4f), $"層{k} 角{j}: 前後で同じ縞");
+            // 2) 先細りでも同じ角度の縞は全層で同じ値＝縞が胴に沿って真っ直ぐ（x のままだと層ごとの半径ぶんずれて曲がる）
+            for (int j = 0; j < n; j++)
+                for (int k = 1; k < rings; k++)
+                    Assert.That(uv1[k * n + j].y, Is.EqualTo(uv1[j].y).Within(2e-3f), $"角{j}: 層{k} の縞が層0と同じ");
+            // 3) 側面（角0°＝左右の端）でも縞の間隔が潰れない（x のままなら端で値がほとんど動かず縞が太い棒になる）。
+            //    端の隣り合う頂点の値の差が、正面中央（角90°）の差の半分以上ある
+            float front = Mathf.Abs(uv1[n / 4 + 1].y - uv1[n / 4].y);
+            float side = Mathf.Abs(uv1[1].y - uv1[0].y);
+            Assert.That(side, Is.GreaterThan(front * 0.5f), "側面で縞が密集（太い棒）しない");
+            Assert.That(Mathf.Abs(xOnly[1].y - xOnly[0].y), Is.LessThan(front * 0.5f), "（前提）x のままなら側面は潰れている");
+            Object.DestroyImmediate(mesh);
+        }
     }
 }

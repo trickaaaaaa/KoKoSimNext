@@ -1315,3 +1315,21 @@ captures:
     duel_view: true
     view: panel
     window_calls: [EnterFastModeForCapture, wait(0.5), shot, FastTickForCapture(3), wait(0.5), shot, FastTickForCapture(4), wait(0.5), shot]
+
+  # ── 縦縞ユニフォームが体の側面でよれないか（issue #1851）。配色 4・33 は縦縞の学校。対決ビュー（打者・投手）と守備ビュー（野手・走者）。
+  # 先に メニュー「KokoSim/Duel/選手の顔と領域を作り直す」で焼き直してから撮る（焼きが古いと直しが絵に出ない）。体だけの寄りは「KokoSim/Duel/縦縞の寄りを撮る」
+  - id: stripes-duel-1851
+    name: "縦縞の学校の対決ビュー（打者・投手）で縞が側面でよれない（issue #1851）"
+    scenario: promo-at-bat-lab
+    colors: {away: 4, home: 33}
+    view: rig
+    attempts: 1
+    duel_seconds: 6.0
+    video: {from: start, to: end, fps: 2}
+  - id: stripes-field-1851
+    name: "縦縞の学校の守備ビュー（野手・走者）で縞が側面でよれない（issue #1851）"
+    scenario: dp-663-lab
+    manager: home
+    colors: {away: 4, home: 33}
+    view: rig
+    shots: [start, catch-0.5, release+0.2, judgement]

@@ -185,6 +185,9 @@ namespace KokoSim.EditorTools
                             KokoSim.Unity.Match.DuelUniformMeshBuilder.RegionUv(regionPerVertex[i]), rest[i].x);
                     if (r.name == SuitMeshName)
                         note += " / " + SleeveStripeAlongArm(copy, ref regionPerVertex, r as SkinnedMeshRenderer, anim, ref uv1);
+                    // 胴の側面（脇の下〜腰）は**その高さの断面の幅で正規化し周りに沿った長さへ直す**（issue #1851）。袖付けで頂点が増えた後に呼ぶ
+                    if (r.name == SuitMeshName)
+                        note += " / " + TorsoStripeAround(copy, regionPerVertex, uv1);
                     // ズボンの脚は刻み座標を**その高さの脚の幅で正規化**する（2026-11-24 監督指摘「下半身の縞が線対称の輪になる」）。
                     if (r.name == PantsMeshName)
                         note += " / " + PantsStripeAlongLegs(copy, regionPerVertex, r as SkinnedMeshRenderer, anim, uv1);
@@ -1022,8 +1025,23 @@ namespace KokoSim.EditorTools
 
             var verts = mesh.vertices;
             var tris = mesh.triangles;
-            int moved = 0, failed = 0;
+            int moved = 0, failed = 0, hips = 0;
             var up = Vector3.forward;   // メッシュは Z-up
+
+            // 股の高さ＝左右の脚がつながり始める最も低い所（x の正負をまたぐ三角形の最低の高さ）。
+            // これより上は1つの輪（腰回り）、下は左右の脚が別々の輪
+            float zCrotch = float.MaxValue;
+            for (int t = 0; t < tris.Length; t += 3)
+            {
+                int a = tris[t], b = tris[t + 1], c = tris[t + 2];
+                if (region[a] != (int)Region.Pants || region[b] != (int)Region.Pants || region[c] != (int)Region.Pants) continue;
+                float xMin = Mathf.Min(verts[a].x, Mathf.Min(verts[b].x, verts[c].x));
+                float xMax = Mathf.Max(verts[a].x, Mathf.Max(verts[b].x, verts[c].x));
+                if (xMin < -1e-4f && xMax > 1e-4f)
+                    zCrotch = Mathf.Min(zCrotch, Mathf.Min(verts[a].z, Mathf.Min(verts[b].z, verts[c].z)));
+            }
+            if (zCrotch == float.MaxValue) zCrotch = zHip;
+
             foreach (float side in new[] { -1f, 1f })
             {
                 // この脚＝同じ側の頂点。断面は基準の高さより少し上の輪まで要るので、高さでは絞らない
@@ -1034,14 +1052,86 @@ namespace KokoSim.EditorTools
                 for (int i = 0; i < verts.Length; i++)
                 {
                     var p = verts[i];
-                    if (region[i] != (int)Region.Pants || p.x * side <= 0f || p.z >= zTop) continue;
+                    // 基準の高さから股までの太ももの側面も同じ正規化（x のままだと太ももの側面で縞が波打つ・issue #1851）
+                    if (region[i] != (int)Region.Pants || p.x * side <= 0f || p.z >= zCrotch) continue;
                     if (!SliceAcross(edges, up, Vector3.right, p.z, out float lo, out float hi)) { failed++; continue; }
-                    float u = (p.x - (lo + hi) * 0.5f) / ((hi - lo) * 0.5f);
-                    uv1[i].y = cRef + u * hRef;
+                    // asin で周りに沿った長さへ直す（直さないと脚の外側の面の真ん中で値が止まり、太い棒の縞になる。袖・胴と同じ）
+                    float u = Mathf.Clamp((p.x - (lo + hi) * 0.5f) / ((hi - lo) * 0.5f), -1f, 1f);
+                    uv1[i].y = cRef + Mathf.Asin(u) * hRef;
                     moved++;
                 }
             }
-            return "脚の縞を脚の幅で正規化した頂点=" + moved + "（断面が採れず x のまま=" + failed + "・上端 z=" + zTop.ToString("F3") + "）";
+
+            // 股より上の腰回りは1つの輪＝胴と同じく「断面の幅で正規化し asin で周りに沿った長さへ直す」
+            var hipEdges = TubeEdges(verts, tris, i => region[i] == (int)Region.Pants);
+            if (SliceAcross(hipEdges, up, Vector3.right, zCrotch + HipRefAboveCrotchM, out float hLo, out float hHi))
+            {
+                float cA = (hLo + hHi) * 0.5f, hA = (hHi - hLo) * 0.5f;
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    var p = verts[i];
+                    if (region[i] != (int)Region.Pants || p.z < zTop) continue;
+                    if (!SliceAcross(hipEdges, up, Vector3.right, p.z, out float lo, out float hi)) { failed++; continue; }
+                    float u = Mathf.Clamp((p.x - (lo + hi) * 0.5f) / ((hi - lo) * 0.5f), -1f, 1f);
+                    float sHip = cA + Mathf.Asin(u) * hA;
+                    // 基準の高さ〜股は脚の座標から腰回りの座標へなめらかに移す（境目で切り替えると太ももに縞のずれが出る）
+                    float w = Mathf.Clamp01((p.z - zTop) / Mathf.Max(zCrotch - zTop, 1e-4f));
+                    uv1[i].y = Mathf.Lerp(uv1[i].y, sHip, w * w * (3f - 2f * w));
+                    hips++;
+                }
+            }
+            return "脚の縞を脚の幅で正規化した頂点=" + moved + " 腰回り=" + hips + "（断面が採れず x のまま=" + failed
+                 + "・上端 z=" + zTop.ToString("F3") + " 股 z=" + zCrotch.ToString("F3") + "）";
+        }
+
+        /// <summary>腰回りの正規化の基準にする高さ＝股からこの高さ[m]上の断面。</summary>
+        private const float HipRefAboveCrotchM = 0.03f;
+
+        /// <summary>胴の基準にする高さ＝胴の頂点の下端〜上端のこの割合の所の断面。</summary>
+        private const float TorsoRefShare = 0.4f;
+
+        /// <summary>
+        /// 胴（白ユニ本体の袖・肩の天辺以外）の縞の刻み座標を「その高さの断面の中の左右位置（-1〜+1）を asin で周りに沿った長さへ直したもの
+        /// × 基準の高さの半幅＋中心」で上書きする（issue #1851）。
+        ///
+        /// 左右 x のままだと、胴の側面（脇の下〜腰）は面が ±x を向いて x がほとんど変わらず、生地のわずかな膨らみで縞が
+        /// 大きく曲がる（ズボンの脚・袖と同じ理屈。<see cref="PantsStripeAlongLegs"/>）。asin で周りに沿った長さへ直すと
+        /// 縞の間隔は一周どこでも揃い、前身頃と後ろ身頃は脇の縫い目で折り返して同じ値を辿る（切れ目も密集も出ない）。
+        /// 正面の中央では asin の傾きが 1 なので従来の x と同じ間隔。
+        /// 対象＝Shirt 領域で袖の座標に書き換わっていない頂点（袖付けで割った胴側の複製を含む）。
+        /// </summary>
+        internal static string TorsoStripeAround(Mesh mesh, int[] region, Vector2[] uv1)
+        {
+            var verts = mesh.vertices;
+            var tris = mesh.triangles;
+            var up = Vector3.forward;   // メッシュは Z-up
+            // 袖の座標へ書き換わった頂点は uv1.y != 元の x（胴の頂点は x のまま）
+            bool Torso(int i) => region[i] == (int)Region.Shirt && uv1[i].y == verts[i].x;
+            float zMin = float.MaxValue, zMax = float.MinValue;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                if (!Torso(i)) continue;
+                zMin = Mathf.Min(zMin, verts[i].z); zMax = Mathf.Max(zMax, verts[i].z);
+            }
+            if (zMin >= zMax) return "胴の縞=SKIP（胴の頂点なし）";
+
+            var edges = TubeEdges(verts, tris, Torso);
+            if (!SliceAcross(edges, up, Vector3.right, zMin + (zMax - zMin) * TorsoRefShare, out float loRef, out float hiRef))
+                return "胴の縞=SKIP（基準の断面が採れない）";
+            float cRef = (loRef + hiRef) * 0.5f, hRef = (hiRef - loRef) * 0.5f;
+            var s = new float[verts.Length];
+            var set = new bool[verts.Length];
+            int moved = 0, failed = 0;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                if (!Torso(i)) continue;
+                if (!SliceAcross(edges, up, Vector3.right, verts[i].z, out float lo, out float hi)) { failed++; continue; }
+                float u = Mathf.Clamp((verts[i].x - (lo + hi) * 0.5f) / ((hi - lo) * 0.5f), -1f, 1f);
+                s[i] = cRef + Mathf.Asin(u) * hRef; set[i] = true; moved++;
+            }
+            // Torso() は uv1 を読むので、判定が済んでから書く
+            for (int i = 0; i < verts.Length; i++) if (set[i]) uv1[i].y = s[i];
+            return "胴の縞を断面の幅で正規化した頂点=" + moved + "（断面が採れず x のまま=" + failed + "）";
         }
 
         private static int BoneIndex(SkinnedMeshRenderer smr, Animator anim, HumanBodyBones human)
