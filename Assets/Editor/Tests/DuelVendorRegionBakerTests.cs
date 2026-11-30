@@ -264,12 +264,12 @@ namespace KokoSim.EditorTests
             for (int j = 0; j < n; j++)
                 for (int k = 1; k < rings; k++)
                     Assert.That(uv1[k * n + j].y, Is.EqualTo(uv1[j].y).Within(2e-3f), $"角{j}: 層{k} の縞が層0と同じ");
-            // 3) 側面でも縞の間隔が潰れない（x のままなら脇で値がほとんど動かず縞が太い棒になる）。
-            //    側面（角が90°の前後）の隣り合う頂点の値の差が、正面中央の差の半分以上ある
-            float front = Mathf.Abs(uv1[1].y - uv1[0].y);
-            float side = Mathf.Abs(uv1[n / 4 + 1].y - uv1[n / 4].y);
+            // 3) 側面（角0°＝左右の端）でも縞の間隔が潰れない（x のままなら端で値がほとんど動かず縞が太い棒になる）。
+            //    端の隣り合う頂点の値の差が、正面中央（角90°）の差の半分以上ある
+            float front = Mathf.Abs(uv1[n / 4 + 1].y - uv1[n / 4].y);
+            float side = Mathf.Abs(uv1[1].y - uv1[0].y);
             Assert.That(side, Is.GreaterThan(front * 0.5f), "側面で縞が密集（太い棒）しない");
-            Assert.That(Mathf.Abs(xOnly[n / 4 + 1].y - xOnly[n / 4].y), Is.LessThan(front * 0.5f), "（前提）x のままなら側面は潰れている");
+            Assert.That(Mathf.Abs(xOnly[1].y - xOnly[0].y), Is.LessThan(front * 0.5f), "（前提）x のままなら側面は潰れている");
             Object.DestroyImmediate(mesh);
         }
     }
