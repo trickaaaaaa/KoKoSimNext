@@ -2517,3 +2517,27 @@ screens:
       - wait: 10
       - shot: 04-calm
       - call: MatchPreviewState.ClearForcedWindForCapture()
+
+  # ── センバツの選考発表前は当落を表示から読めない（#1863） ──
+  # 強いチームで秋の地区大会まで勝ち進めて週30のホームを撮る→控えの32校から自校を外して（＝選外）同じホームを撮る。
+  # 2枚で「次の公式戦」「トップバー」「カウントダウン」が同じであること。
+  - id: senbatsu-announce-countdown-1863
+    name: "地区大会のあとのホーム（選出の年／選外の年）が同じ表示（選考発表まで 残り○週）（#1863）"
+    steps:
+      - new_game: {seed: 3, prefecture: 13, school: 桜丘, district: 0}
+      - boost_roster: {level: 95, cap: 99}
+      - advance_to_week: 30
+      - read: =GameSession.Current.PendingSenbatsuFieldIds
+      - read: =GameSession.Current.EnteredUpcomingKinds
+      - read: =GameClock.NextTournament
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-home-selected
+      # 控えの32校から自校（-1）を外す＝選外の年にする
+      - call: GameSession.Current.PendingSenbatsuFieldIds.Remove(-1)
+      - read: =GameSession.Current.PendingSenbatsuFieldIds
+      - read: =GameSession.Current.EnteredUpcomingKinds
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 02-home-not-selected

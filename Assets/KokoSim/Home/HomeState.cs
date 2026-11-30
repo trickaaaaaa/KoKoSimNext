@@ -1467,8 +1467,10 @@ namespace KokoSim.Unity.Home
                 view.HeroCountdownLabel = SeasonClock.SeasonCountdownLabel(next.Kind);
                 view.NextTournamentName = SeasonClock.UpcomingTournamentName(next.Kind, NationService.PrefectureId);
                 var open = SeasonClock.MonthWeekOf(week + left);
-                view.OpeningLabel = open.Month + "月" + open.WeekOfMonth + "週 開幕";
-                view.Ticks = BuildTicks(week, left);
+                // センバツの候補の年は、数えているのは開幕でなく選考発表（当落を表示から読ませない・issue #1863）。
+                var announce = next.Kind == TournamentKind.SenbatsuKoshien;
+                view.OpeningLabel = open.Month + "月" + open.WeekOfMonth + (announce ? "週 選考発表" : "週 開幕");
+                view.Ticks = BuildTicks(week, left, announce ? "発表" : "開幕");
             }
 
             // 個別指導（設計書03 §3.3・issue #693）。練習計画画面で指名した選手（共有ロスターの
@@ -1492,7 +1494,7 @@ namespace KokoSim.Unity.Home
         /// 今週から開幕の週までの目盛り。1週1マス（今週＝塗り・開幕＝枠、ラベルは「今週」・各月の最初の週に月名・「開幕」）。
         /// マスが <see cref="MaxWeeklyTicks"/> を超える（冬をまたぐ等）ときは1マス＝1か月にする（最初は「今月」）。
         /// </summary>
-        public static List<CountdownTick> BuildTicks(int week, int weeksLeft)
+        public static List<CountdownTick> BuildTicks(int week, int weeksLeft, string endLabel = "開幕")
         {
             var ticks = new List<CountdownTick>();
             if (weeksLeft < 0) weeksLeft = 0;
@@ -1502,7 +1504,7 @@ namespace KokoSim.Unity.Home
                 {
                     var d = SeasonClock.MonthWeekOf(week + i);
                     var t = new CountdownTick { Now = i == 0, Opening = i == weeksLeft };
-                    if (t.Opening) { t.Label = "開幕"; t.LabelStrong = true; }
+                    if (t.Opening) { t.Label = endLabel; t.LabelStrong = true; }
                     else if (t.Now) { t.Label = "今週"; t.LabelStrong = true; }
                     else if (d.WeekOfMonth == 1) t.Label = d.Month + "月";
                     ticks.Add(t);
@@ -1521,7 +1523,7 @@ namespace KokoSim.Unity.Home
             }
             ticks[0].Now = true; ticks[0].Label = "今月"; ticks[0].LabelStrong = true;
             var last = ticks[ticks.Count - 1];
-            last.Opening = true; last.Label = "開幕"; last.LabelStrong = true;
+            last.Opening = true; last.Label = endLabel; last.LabelStrong = true;
             if (ticks.Count == 1) last.Now = true;
             return ticks;
         }

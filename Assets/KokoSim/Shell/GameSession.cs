@@ -366,12 +366,14 @@ namespace KokoSim.Unity.Shell
         public List<int> PendingSenbatsuFieldIds { get; private set; } = new List<int>();
 
         /// <summary>
-        /// 自校の出場が決まっていてまだ開幕していない大会（ホームのカウントダウン用・
+        /// 選考発表待ちの大会（ホームのカウントダウン用・
         /// <see cref="SeasonCalendar.NextTournament(int, IReadOnlyCollection{TournamentKind})"/> へ渡す）。
         /// 地区大会・神宮大会は県大会の後始末から直接つながるので、待ちが残るのはセンバツだけ。
+        /// <b>控えの32校は見ない</b>＝選ばれたかどうかを発表前に表示へ漏らさない（issue #1863）。
+        /// 見るのは「候補か（秋の地区大会に出たか）」だけで、選出・選外のどちらでも同じ値を返す。
         /// </summary>
         public IReadOnlyCollection<TournamentKind> EnteredUpcomingKinds
-            => PendingSenbatsuFieldIds.Contains(NationService.ManagerSchoolId)
+            => PendingSenbatsuFieldIds.Count > 0 && SenbatsuEntry.ManagerEnteredRegional()
                 ? new[] { TournamentKind.SenbatsuKoshien }
                 : Array.Empty<TournamentKind>();
 

@@ -147,8 +147,11 @@ public sealed record SeasonCalendar
     /// （センバツ・地区大会・神宮大会）。秋の県大会の後〜センバツ選考発表週までが対象で、
     /// 出場が決まっていなければ従来どおり夏・秋の県大会を数える。
     ///
-    /// <para>センバツは選考発表週（<see cref="SenbatsuAnnounceWeek"/>）に開幕する＝そこまでの残り週。
-    /// 地区大会・神宮大会は暦の週を持たず県大会の後始末から直接つながる（開幕待ちが週をまたがない）ので、
+    /// <para>センバツは<b>選考発表週</b>（<see cref="SenbatsuAnnounceWeek"/>）までの残り週を数える＝
+    /// 数えているのは開幕でなく発表。渡す側は「選ばれたか」でなく「候補か」で決めること
+    /// （当落を表示から読ませない・issue #1863）。</para>
+    ///
+    /// <para>地区大会・神宮大会は暦の週を持たず県大会の後始末から直接つながる（開幕待ちが週をまたがない）ので、
     /// 決まっていれば残り0＝開催中として返す。</para>
     /// </summary>
     public (TournamentKind Kind, int WeeksLeft) NextTournament(int week, IReadOnlyCollection<TournamentKind>? entered)
