@@ -1046,6 +1046,26 @@ captures:
     manager: home
     shots: [catch-0.5, catch, release+0.2, judgement, end]
 
+  # 一塁手が捕って止まって二塁へ投げる 3-6-3 と、捕ってから運び始める 3U（issue #1853）。捕る間・投げ終えてから戻る動きを撮る
+  - id: dp-363-1853
+    name: "併殺 3-6-3（一塁手が止まって二塁へ投げ、戻って受ける・issue #1853）"
+    scenario: dp-363-lab
+    manager: home
+    shots: [catch-0.5, catch, release-0.1, release+0.3, judgement, end]
+
+  - id: dp-363-1853-video
+    name: "併殺 3-6-3 の一塁手の足どり（連番・走りながら投げていないかの実測・issue #1853）"
+    scenario: dp-363-lab
+    manager: home
+    video: {from: catch-0.5, to: release+0.5, fps: 30}
+    probes: [FielderRunDiag, FielderDiag]
+
+  - id: first-3u-1853
+    name: "一塁ゴロ 3U（捕って止まってから一塁へ運ぶ・issue #1853）"
+    scenario: first-grounder-3u-lab
+    manager: home
+    shots: [judgement-1.2, judgement-0.9, judgement-0.6, judgement-0.3, judgement]
+
   # 6-6-3 の遊撃手が二塁へ走り込むところを連番で撮る（足が滑って見える件の確認・issue #1549）。slip は走りの足の滑りの実測
   - id: dp-663-1549-video
     name: "併殺 6-6-3 の走り込み（連番・足の滑りの実測・issue #1549）"

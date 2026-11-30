@@ -897,9 +897,21 @@ public static partial class TimelineBuilder
                         var t0 = fieldedAt;
                         var t1 = Math.Max(t0 + 0.05, ContactAt + putoutArrive);
                         var speed = Math.Max(4.0, firstBaseman.Attributes.SprintSpeedMps);
-                        var to = StopWithinReach(firstBaseFieldEnd, basePt, speed * (t1 - t0), ReachMFor(firstBaseman, fieldingCoeff, fielderReachM));
-                        if (Distance(firstBaseFieldEnd, to) >= 0.5)
+                        // 運びの出発は体が実際に居る点。捕りに行くレッグが無い（捕球点まで動かなかった）ときは定位置のまま
+                        var bodyAt = new TimelinePoint(firstBaseman.Location.X, firstBaseman.Location.Z);
+                        var bodyAtT0 = double.NegativeInfinity;
+                        foreach (var m in moves)
                         {
+                            if (m.Role == FieldPosition.FirstBase && m.T0 < t0 && m.T0 > bodyAtT0) { bodyAt = m.To; bodyAtT0 = m.T0; }
+                        }
+                        var to = StopWithinReach(bodyAt, basePt, speed * (t1 - t0), ReachMFor(firstBaseman, fieldingCoeff, fielderReachM));
+                        if (Distance(bodyAt, to) >= 0.5)
+                        {
+                            // 捕る間（issue #1853）: 捕りに行く動きは捕球の時刻に終わる＝同じ時刻から運ぶと捕りながら走り続ける。
+                            // 止まって収めてから運ぶ（運び終わり＝刺殺の時刻は動かさず、間の分は脚を速める。脚力は超えない）。
+                            // 球の運びも同じ時刻・体が止まった位置から始める（体へ飛び移らない）。
+                            t0 += SettleBeforeCarry(t1 - t0, Distance(bodyAt, to), speed);
+                            RetimeCarry(ball, basePt, t0, bodyAt);
                             moves.Add(new FielderMove
                             {
                                 Role = FieldPosition.FirstBase, T0 = t0, T1 = t1, To = to, Task = FielderTask.CoverBase,

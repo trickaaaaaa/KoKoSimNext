@@ -2306,6 +2306,13 @@ public static class GameEngine
                             [Field.FieldPosition.Shortstop] =
                                 defense.PlayerAtPosition(Field.FieldPosition.Shortstop)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
                                     ?? new FielderAttributes().SprintSpeedMps,
+                            // 一塁手が処理した併殺（3-6-3）で投げ終えてから一塁へ戻る脚・投手の一塁カバーの脚（issue #1853・表示専用）
+                            [Field.FieldPosition.FirstBase] =
+                                defense.PlayerAtPosition(Field.FieldPosition.FirstBase)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
+                                    ?? new FielderAttributes().SprintSpeedMps,
+                            [Field.FieldPosition.Pitcher] =
+                                defense.PlayerAtPosition(Field.FieldPosition.Pitcher)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
+                                    ?? new FielderAttributes().SprintSpeedMps,
                         };
                         // 中継球速（issue⑦）: 絵側の二塁カバー役は AppendDoublePlayThrows 内部の実際の陣形
                         // （CoverRoleAt）で決まる＝2B/SSどちらが来ても引けるよう両方を渡す。判定側

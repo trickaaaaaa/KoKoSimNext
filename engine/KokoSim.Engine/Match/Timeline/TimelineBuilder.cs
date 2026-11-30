@@ -2372,6 +2372,17 @@ public static partial class TimelineBuilder
         // 走者到達の直後へ回す。物理下限（食い違いゼロの最速）はここが兼ねる。
         var firstArrive = GuardAgainstVerdict(firstArrivePhysical, firstArrivePhysical, batterArriveAnchor, runnerOut: batterOut);
 
+        // 一塁手が処理したゴロ（3-6-3）: 捕ってから走り出さず、止まって二塁へ投げ、投げ終えてから一塁へ戻って受ける
+        // （issue #1853）。ゴロの処理で3U（自分でベースを踏む）として組まれた一塁手の運びは、球だけを差し替える
+        // この関数では消えず、捕球の直後から一塁へ走りながら投げる絵になっていた。
+        var moves = timeline.Moves;
+        if (play.FielderRole == FieldPosition.FirstBase && play.UnassistedPutout)
+        {
+            (moves, firstRole) = ReturnFirstBasemanAfterThrow(
+                timeline, moves, play, field, fieldPoint, releaseAt,
+                relayToFirst ? firstArrive : batterArriveAnchor, relayToFirst, firstRole, pivotSprintSpeedByRole);
+        }
+
         ball.Add(new BallSegment
         {
             Kind = BallSegmentKind.Throw, T0 = releaseAt, T1 = secondArrive,
@@ -2389,7 +2400,6 @@ public static partial class TimelineBuilder
         // 二塁カバーの急ぎ度を、実際に描いた二塁送球の到達へ引き直す（issue③・fielder-leg-speed-by-distance
         // と同じ式）。陣形ループはこの二塁送球がまだ無い時点で急ぎ度を決めており、期限がここへ届かず
         // 決着（＝ずっと後）へフォールバックして悠々と歩いてしまう＝球のほうが先にベースへ着く。
-        var moves = timeline.Moves;
         if (pivotRole is { } pr)
         {
             var speed = Math.Max(4.0, pivotSprintSpeedByRole != null
@@ -2468,6 +2478,92 @@ public static partial class TimelineBuilder
             Ball = ball, Moves = moves, Duration = duration, Runners = runners, Judgements = judgements,
             ResolvedAt = resolvedAt,
         };
+    }
+
+    /// <summary>
+    /// 一塁手が処理した併殺（3-6-3・二塁封殺だけ・野選）で、一塁手の動きを組み直す（issue #1853・表示専用）。
+    /// 3U として組まれた「捕球から一塁へ運ぶ」レッグを外し（捕球点で <paramref name="releaseAt"/> まで止まって投げる）、
+    /// リリースのあと一塁へ戻るレッグを足す。転送の到達（<paramref name="receiveDeadline"/>）までに
+    /// 脚力で着けない（深い位置で捕った）ときは、実際の 3-6-1 と同じく投手が一塁カバーに入って受ける。
+    /// 戻り値の Receiver は一塁で受ける野手（球の受け手 <c>ToRole</c> と必ず同じにする）。
+    /// 3U のレッグが無い（捕球点が既に一塁ベース上）なら何も変えない。判定の秒は読まない・動かさない。
+    /// </summary>
+    private static (IReadOnlyList<FielderMove> Moves, FieldPosition Receiver) ReturnFirstBasemanAfterThrow(
+        PlayTimeline timeline, IReadOnlyList<FielderMove> moves, FieldingPlay play, FieldGeometry field,
+        TimelinePoint fieldPoint, double releaseAt, double receiveDeadline, bool relayToFirst,
+        FieldPosition receiver, IReadOnlyDictionary<FieldPosition, double>? sprintByRole)
+    {
+        var fieldedAt = ContactAt + (play.FieldedAtSeconds ?? play.HangTimeSeconds);
+        var kept = new List<FielderMove>(moves.Count);
+        var removed = false;
+        foreach (var m in moves)
+        {
+            if (m.Role == FieldPosition.FirstBase && m.Task == FielderTask.CoverBase && m.T0 >= fieldedAt - 1e-6)
+            {
+                removed = true;
+                continue;
+            }
+            kept.Add(m);
+        }
+        if (!removed) return (moves, receiver);
+
+        double SprintOf(FieldPosition role)
+            => Math.Max(4.0, sprintByRole != null && sprintByRole.TryGetValue(role, out var sp)
+                ? sp : new FielderAttributes().SprintSpeedMps);
+
+        var first = BasePoint(field, "first");
+        var stand = FielderPositionAt(timeline with { Moves = kept }, FieldPosition.FirstBase, releaseAt);
+        var t0 = releaseAt + ThrowRecoverSeconds;
+        var dist = Distance(stand, first);
+        var speed = SprintOf(FieldPosition.FirstBase);
+        var makesIt = t0 + dist / speed <= receiveDeadline - ReceiverSetSeconds;
+
+        if (dist < 0.5) return (kept, FieldPosition.FirstBase);   // 捕球点が既にベースの上＝戻る必要が無い
+
+        if (!relayToFirst)
+        {
+            // 一塁へ転送しない（二塁封殺だけ）: 間に合うなら戻る。間に合わなければ受ける人も居ないので動かさない
+            if (makesIt && !IsBusy(kept, FieldPosition.FirstBase, t0, receiveDeadline))
+                kept.Add(new FielderMove
+                {
+                    Role = FieldPosition.FirstBase, T0 = t0, T1 = CoverLegEnd(t0, dist, receiveDeadline, speed),
+                    To = first, Task = FielderTask.CoverBase,
+                });
+            return (kept, receiver);
+        }
+
+        if (makesIt && !IsBusy(kept, FieldPosition.FirstBase, t0, receiveDeadline))
+        {
+            kept.Add(new FielderMove
+            {
+                Role = FieldPosition.FirstBase, T0 = t0, T1 = CoverLegEnd(t0, dist, receiveDeadline, speed),
+                To = first, Task = FielderTask.CoverBase,
+            });
+            return (kept, FieldPosition.FirstBase);
+        }
+
+        // 一塁手は戻り切れない: 投手が一塁カバーに入る（陣形は3Uの前提で投手カバーを作っていない）
+        var coverTo = FirstBaseCoverPoint(field, fieldPoint);
+        var pt0 = ContactAt + 0.35;
+        var pFrom = FielderPositionAt(timeline with { Moves = kept }, FieldPosition.Pitcher, pt0);
+        var pDist = Distance(pFrom, coverTo);
+        var pSpeed = SprintOf(FieldPosition.Pitcher);
+        var pt1 = CoverLegEnd(pt0, pDist, receiveDeadline, pSpeed);
+        if (pDist >= 0.5 && pt1 <= receiveDeadline - ReceiverSetSeconds && !IsBusy(kept, FieldPosition.Pitcher, pt0, pt1))
+        {
+            kept.Add(new FielderMove
+            {
+                Role = FieldPosition.Pitcher, T0 = pt0, T1 = pt1, To = coverTo, Task = FielderTask.CoverBase,
+            });
+            return (kept, FieldPosition.Pitcher);
+        }
+
+        // 投手も間に合わない（まれ）: 一塁手が全力で戻る。到達が球より遅れても判定の秒は絵で覆さない
+        kept.Add(new FielderMove
+        {
+            Role = FieldPosition.FirstBase, T0 = t0, T1 = t0 + dist / speed, To = first, Task = FielderTask.CoverBase,
+        });
+        return (kept, FieldPosition.FirstBase);
     }
 
     /// <summary>
@@ -2658,7 +2754,7 @@ public static partial class TimelineBuilder
         var moves = relayToFirst && firstRole is { } fr
             ? RepaceCoverLeg(timeline, timeline.Moves, fr, first, firstArrive, new FielderAttributes().SprintSpeedMps)
             : timeline.Moves;
-        if (carried) moves = WithCarryLeg(timeline, moves, play.FielderRole, targetPt, carryStart, targetArrive, sprint);
+        if (carried) moves = WithCarryLeg(timeline, moves, play.FielderRole, targetPt, carryStart, targetArrive, ball, sprint);
         var duration = Math.Max(timeline.Duration, (relayToFirst ? firstArrive : targetArrive) + 1.0);
         return timeline with
         {
@@ -2782,7 +2878,7 @@ public static partial class TimelineBuilder
         var moves = secondRole is { } sr
             ? RepaceCoverLeg(timeline, timeline.Moves, sr, second, secondArrivePhysical, new FielderAttributes().SprintSpeedMps)
             : timeline.Moves;
-        moves = WithCarryLeg(timeline, moves, play.FielderRole, first, carryStart, firstArrive, sprint);
+        moves = WithCarryLeg(timeline, moves, play.FielderRole, first, carryStart, firstArrive, ball, sprint);
         var duration = Math.Max(timeline.Duration, secondArrivePhysical + 1.0);
         return timeline with
         {
@@ -3874,6 +3970,25 @@ public static partial class TimelineBuilder
     /// <summary>一塁送球を、受け手が一塁へ着いてから着かせるときの余裕[s]（issue #672）。</summary>
     private const double ReceiverSetSeconds = 0.05;
 
+    /// <summary>
+    /// 捕ってから体が動き出すまでの「捕る間」の上限[s]（issue #1853・表示専用）。捕りに行く動き
+    /// （<see cref="ArriveByFieldedAt"/>）は捕球の時刻ちょうどに終わるので、運ぶ動きが同じ時刻から始まると
+    /// 走ってきた勢いのまま向きだけ変えて走り続ける＝「捕りながら動く」絵になる。3U の運び・自己フォースの運び
+    /// （<see cref="WithCarryLeg"/>）がここだけ止まって収める。運び終わりの時刻（判定）は動かさず、間の分は脚を速める
+    /// （<see cref="SettleBeforeCarry"/>）。3-6-3 の「止まって二塁へ投げる」は捕球から投げ始め（<c>releaseAt</c>）まで止める。
+    /// </summary>
+    private const double CatchSettleSeconds = 0.20;
+
+    /// <summary>送球のリリースのあと、体が次の動きへ移るまでの間[s]（issue #1853。投げ終わりの体勢が戻る時間）。</summary>
+    private const double ThrowRecoverSeconds = 0.10;
+
+    /// <summary>
+    /// 捕る間[s]。<paramref name="availableSeconds"/>＝捕球から運び終わりまで・<paramref name="runM"/>＝運ぶ距離。
+    /// 間を取っても脚力（<paramref name="speedMps"/>）を超えない範囲まで（足りなければ縮め、0まで詰める）。
+    /// </summary>
+    private static double SettleBeforeCarry(double availableSeconds, double runM, double speedMps)
+        => Math.Max(0.0, Math.Min(CatchSettleSeconds, availableSeconds - runM / Math.Max(1e-9, speedMps)));
+
     /// <summary>走路取りの巧い野手が飛球へ出足を早められる上限[s]（接触より前＝打者の振りを読んだ分。表示専用）。</summary>
     private const double FlyJumpAnticipationSeconds = 0.10;
 
@@ -4027,7 +4142,7 @@ public static partial class TimelineBuilder
     /// </summary>
     private static IReadOnlyList<FielderMove> WithCarryLeg(
         PlayTimeline timeline, IReadOnlyList<FielderMove> moves, FieldPosition? carrier, TimelinePoint to,
-        double t0, double t1, double? speedMps = null)
+        double t0, double t1, List<BallSegment> ball, double? speedMps = null)
     {
         if (carrier is not { } role || t1 <= t0 + 1e-6) return moves;
         var from = FielderPositionAt(timeline with { Moves = moves }, role, t0);
@@ -4039,11 +4154,30 @@ public static partial class TimelineBuilder
         var stop = StopWithinReach(from, to, runnableM, CarryReachM);
         // 守備範囲で埋めても走り切れない遠さ（球の秒が肩の速さのため）は、人の脚力を超える絵になるので足さない。
         if (Distance(from, stop) < 0.5 || Distance(from, stop) > runnableM + 1e-6) return moves;
+        // 捕る間（issue #1853）: 捕球の時刻から走り出さず、止まって収めてから運ぶ。球の運びも同じ時刻から始める（始点は球の位置のまま＝転がりと途切れない）。
+        var legT0 = t0 + SettleBeforeCarry(t1 - t0, Distance(from, stop), speed);
+        RetimeCarry(ball, to, legT0);
         var list = new List<FielderMove>(moves)
         {
-            new() { Role = role, T0 = t0, T1 = t1, To = stop, Task = FielderTask.CoverBase },
+            new() { Role = role, T0 = legT0, T1 = t1, To = stop, Task = FielderTask.CoverBase },
         };
         return list;
+    }
+
+    /// <summary>
+    /// 運び（<see cref="BallSegmentKind.Carry"/>）の始まりを、体が動き出す時刻へ合わせる（issue #1853）。
+    /// <paramref name="from"/> を渡すと始点も体が止まった位置へ替える（球が体へ飛び移らない）。到達（T1）・行き先はそのまま。
+    /// <paramref name="to"/> に着く運びが無ければ何もしない。
+    /// </summary>
+    private static void RetimeCarry(List<BallSegment> ball, TimelinePoint to, double t0, TimelinePoint? from = null)
+    {
+        for (var i = 0; i < ball.Count; i++)
+        {
+            var seg = ball[i];
+            if (seg.Kind != BallSegmentKind.Carry || Distance(seg.To, to) >= 0.5 || t0 >= seg.T1) continue;
+            ball[i] = seg with { T0 = Math.Max(seg.T0, t0), From = from ?? seg.From };
+            return;
+        }
     }
 
     /// <summary>運び手が手を伸ばして届く分（<see cref="BuildBattedBall"/> の既定 fielderReachM と同じ）。</summary>
