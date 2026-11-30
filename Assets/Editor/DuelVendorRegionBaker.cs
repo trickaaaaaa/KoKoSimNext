@@ -1055,8 +1055,9 @@ namespace KokoSim.EditorTools
                     // 基準の高さから股までの太ももの側面も同じ正規化（x のままだと太ももの側面で縞が波打つ・issue #1851）
                     if (region[i] != (int)Region.Pants || p.x * side <= 0f || p.z >= zCrotch) continue;
                     if (!SliceAcross(edges, up, Vector3.right, p.z, out float lo, out float hi)) { failed++; continue; }
-                    float u = (p.x - (lo + hi) * 0.5f) / ((hi - lo) * 0.5f);
-                    uv1[i].y = cRef + u * hRef;
+                    // asin で周りに沿った長さへ直す（直さないと脚の外側の面の真ん中で値が止まり、太い棒の縞になる。袖・胴と同じ）
+                    float u = Mathf.Clamp((p.x - (lo + hi) * 0.5f) / ((hi - lo) * 0.5f), -1f, 1f);
+                    uv1[i].y = cRef + Mathf.Asin(u) * hRef;
                     moved++;
                 }
             }
