@@ -90,6 +90,20 @@ public sealed class SeasonCalendarTests
         Assert.Equal((TournamentKind.SenbatsuKoshien, weeksLeft), _cal.NextTournament(week, entered));
     }
 
+    [Fact]
+    public void NextTournament_SenbatsuCandidate_NeverReachesZeroBeforeAnnounceWeek()
+    {
+        // 候補の年は「発表まで残り○週」を数える。発表週より前に「開催中（残り0）」へは落ちない（当落を読ませない・#1863）。
+        var entered = new[] { TournamentKind.SenbatsuKoshien };
+        for (var w = _cal.AutumnTournamentStartWeek + 1; w < _cal.SenbatsuAnnounceWeek; w++)
+        {
+            var (kind, left) = _cal.NextTournament(w, entered);
+            Assert.Equal(TournamentKind.SenbatsuKoshien, kind);
+            Assert.Equal(_cal.SenbatsuAnnounceWeek - w, left);
+            Assert.True(left > 0);
+        }
+    }
+
     [Theory]
     [InlineData(TournamentKind.Regional)]
     [InlineData(TournamentKind.Jingu)]

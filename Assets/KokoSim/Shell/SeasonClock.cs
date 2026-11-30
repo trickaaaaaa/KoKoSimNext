@@ -44,7 +44,7 @@ namespace KokoSim.Unity.Shell
         public static string CountdownLabel(TournamentKind kind) => kind switch
         {
             TournamentKind.Summer => "夏予選まで",
-            TournamentKind.SenbatsuKoshien => KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "まで",
+            TournamentKind.SenbatsuKoshien => KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "選考発表まで",
             TournamentKind.Regional => "地区大会まで",
             TournamentKind.Jingu => KokoSim.Engine.Season.DisplayNames.Current.JinguShort + "まで",
             TournamentKind.Spring => "春季大会まで",
@@ -59,7 +59,8 @@ namespace KokoSim.Unity.Shell
         public static string SeasonCountdownLabel(TournamentKind kind) => kind switch
         {
             TournamentKind.Summer or TournamentKind.SummerKoshien => "夏の大会まで",
-            TournamentKind.SenbatsuKoshien or TournamentKind.Spring or TournamentKind.SpringRegional => "春の大会まで",
+            TournamentKind.SenbatsuKoshien => KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "選考発表まで",
+            TournamentKind.Spring or TournamentKind.SpringRegional => "春の大会まで",
             _ => "秋の大会まで",
         };
 
@@ -75,7 +76,7 @@ namespace KokoSim.Unity.Shell
             {
                 TournamentKind.Summer => "夏予選" + pref,
                 TournamentKind.SummerKoshien => "夏の" + names.Koshien,
-                TournamentKind.SenbatsuKoshien => names.Senbatsu,
+                TournamentKind.SenbatsuKoshien => names.Senbatsu + "選考発表",
                 TournamentKind.Regional => "地区大会",
                 TournamentKind.Jingu => names.JinguShort,
                 TournamentKind.Spring => "春季大会" + pref,
