@@ -1069,10 +1069,13 @@ namespace KokoSim.EditorTools
                 for (int i = 0; i < verts.Length; i++)
                 {
                     var p = verts[i];
-                    if (region[i] != (int)Region.Pants || p.z < zCrotch) continue;
+                    if (region[i] != (int)Region.Pants || p.z < zTop) continue;
                     if (!SliceAcross(hipEdges, up, Vector3.right, p.z, out float lo, out float hi)) { failed++; continue; }
                     float u = Mathf.Clamp((p.x - (lo + hi) * 0.5f) / ((hi - lo) * 0.5f), -1f, 1f);
-                    uv1[i].y = cA + Mathf.Asin(u) * hA;
+                    float sHip = cA + Mathf.Asin(u) * hA;
+                    // 基準の高さ〜股は脚の座標から腰回りの座標へなめらかに移す（境目で切り替えると太ももに縞のずれが出る）
+                    float w = Mathf.Clamp01((p.z - zTop) / Mathf.Max(zCrotch - zTop, 1e-4f));
+                    uv1[i].y = Mathf.Lerp(uv1[i].y, sHip, w * w * (3f - 2f * w));
                     hips++;
                 }
             }
