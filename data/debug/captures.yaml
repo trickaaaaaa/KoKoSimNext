@@ -76,7 +76,16 @@ captures:
     manager: home
     view: panel
     attempts: 1
-    cards: [def-infield-deep]
+    cards: [def-infield-in, def-outfield-in]
+    cards_after: 1
+
+  - id: card-art-c-1893
+    name: "采配カードのカラー絵：二塁走者のとき盗塁の札が三盗の絵になる（issue #1893）"
+    scenario: wild-pitch-second-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [run-steal]
     cards_after: 1
 
   - id: board-wind-light-1810

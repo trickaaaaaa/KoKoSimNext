@@ -2272,7 +2272,6 @@
 .tcard__pic--put { background-image: url("project:///Assets/UI/Images/cards/card-put.png"); }
 .tcard__pic--pitchout { background-image: url("project:///Assets/UI/Images/cards/card-pitchout.png"); }
 .tcard__pic--infield-in { background-image: url("project:///Assets/UI/Images/cards/card-infield-in.png"); }
-.tcard__pic--infield-deep { background-image: url("project:///Assets/UI/Images/cards/card-infield-deep.png"); }
 .tcard__pic--outfield-in { background-image: url("project:///Assets/UI/Images/cards/card-outfield-in.png"); }
 .tcard__pic--outfield-deep { background-image: url("project:///Assets/UI/Images/cards/card-outfield-deep.png"); }
 .tcard__pic--buntshift { background-image: url("project:///Assets/UI/Images/cards/card-buntshift.png"); }

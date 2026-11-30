@@ -247,6 +247,11 @@ def pose_card(fig, mark, side, flip=False, height=0.70, wmax=0.70):
         # 当てるだけ: 構えのバットの先に火花、球は右へ低く短く
         star(d, *P(.15, .30), w * .15)
         stroke(d, [P(.30, .33), P(.76, .44)], lw); ball(d, *P(.82, .455), r)
+    elif mark == "meter":
+        cx, cy, q = w * .70, h * .45, h * .205
+        flames(img, cx, cy, q)
+        img.alpha_composite(f, (x, int(h * .96) - f.height))   # 人物は炎の手前
+        meter(ImageDraw.Draw(img), cx, cy, q)
     elif mark == "tofirst":
         arrow(d, P(.48, .17), P(.90, .17), 5 * S, YELLOW)
     elif mark == "straight":
@@ -262,11 +267,13 @@ def pose_card(fig, mark, side, flip=False, height=0.70, wmax=0.70):
         zone(d, x0, y0, x1, y1)
         bx, by = {"in": ((x0 + x1) / 2, (y0 + y1) / 2), "edge": (x0 + 2 * S, y1 - 2 * S), "out": (x + f.width * .89, h * .96 - f.height * .90)}[mark]
         ball(d, bx, by, r * .8)
+    elif mark is not None:
+        raise ValueError(f"未知の記号: {mark}")
     return img
 
 
 # ---- 場所の話のカード --------------------------------------------------------
-BANDS = {"infield-in": (19, 30, 1), "infield-deep": (37, 48, -1), "outfield-in": (44, 61, 1), "outfield-deep": (66, 86, -1)}
+BANDS = {"infield-in": (19, 30, 1), "outfield-in": (44, 61, 1), "outfield-deep": (66, 86, -1)}
 CROP_Y0, CROP_Y1 = 0, 1660   # 全カード共通の切り出し（縦横比は変えない）
 
 
@@ -379,9 +386,8 @@ def main():
             ("squeeze", "スク/イズ", F("squeeze", "off")), ("hitrun", "エンド/ラン", F("hitrun", "off")), ("steal", "盗塁", F("steal", "off"))]),
         ("攻撃・姿勢（4枚）＋盗塁の三盗の場面", "off", [("work", "待球策", P("stance", "count", "off")), ("ground", "転がせ", P("swing", "ground", "off", height=.60, wmax=.56)),
             ("slug", "長打/狙い", P("swing", "fly", "off", height=.64, wmax=.60)), ("put", "当てに/行け", P("stance", "liner", "off", height=.62, wmax=.6)), ("steal-third", "三盗", F("steal-third", "off"))]),
-        ("守備・サイン（1枚）と陣形（5枚）", "def", [("pitchout", "ウエ/スト", P("pitchout", "out", "def", height=.80, wmax=.62)),
-            ("infield-in", "内野/前進", F("infield-in", "def")), ("infield-deep", "内野/後退", F("infield-deep", "def")),
-            ("outfield-in", "外野/前進", F("outfield-in", "def")), ("outfield-deep", "外野/後退", F("outfield-deep", "def")),
+        ("守備・サイン（1枚）と陣形（4枚）", "def", [("pitchout", "ウエ/スト", P("pitchout", "out", "def", height=.80, wmax=.62)),
+            ("infield-in", "内野/前進", F("infield-in", "def")), ("outfield-in", "外野/前進", F("outfield-in", "def")), ("outfield-deep", "外野/後退", F("outfield-deep", "def")),
             ("buntshift", "バント/シフト", F("buntshift", "def"))]),
         ("守備・配球ほか（5枚）", "def", [("fastball", "直球/中心", P("pitch", "straight", "def", height=.66)), ("breaking", "変化球/中心", P("pitch", "curve", "def", height=.66)),
             ("control", "コントロール/重視", P("catch", "in", "def", height=.60, wmax=.56)), ("pitcharound", "際どい/所", P("catch", "edge", "def", height=.60, wmax=.56)),

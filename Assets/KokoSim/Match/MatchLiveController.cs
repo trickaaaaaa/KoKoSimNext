@@ -2060,11 +2060,10 @@ namespace KokoSim.Unity.Match
                     OnSelect = () => _defSignChoice = DefenseSign.Pitchout, OnClear = () => _defSignChoice = null },
 
                 // ── 守備・右＝構え（解除するまで続く）──
-                // 陣形5枚（issue #1892）: 内野・外野それぞれ前進／後退のどちらか一方（同じ群）。どちらも外すと普通＝委任の判断に戻る。
+                // 陣形4枚（issue #1892）: 内野前進・外野前進／後退（どちらか一方）・バントシフト。外すと普通＝委任の判断に戻る。
+                // 内野後退は盤面の幅に収まらないので出さない（2026-12-01 オーナー決定）。
                 new SignDef { Id = "def-infield-in", Label = "内野前進", Icon = "前", Art = "infield-in", Offense = false, Stance = true, Group = "infield",
                     GroupLabel = "陣形", OnSelect = () => PushDefInfield(DefenseDepth.In), OnClear = () => PushDefInfield(null) },
-                new SignDef { Id = "def-infield-deep", Label = "内野後退", Icon = "後", Art = "infield-deep", Offense = false, Stance = true, Group = "infield",
-                    GroupLabel = "陣形", OnSelect = () => PushDefInfield(DefenseDepth.Deep), OnClear = () => PushDefInfield(null) },
                 new SignDef { Id = "def-outfield-in", Label = "外野前進", Icon = "浅", Art = "outfield-in", Offense = false, Stance = true, Group = "outfield",
                     GroupLabel = "陣形", OnSelect = () => PushDefOutfield(DefenseDepth.In), OnClear = () => PushDefOutfield(null) },
                 new SignDef { Id = "def-outfield-deep", Label = "外野後退", Icon = "深", Art = "outfield-deep", Offense = false, Stance = true, Group = "outfield",
