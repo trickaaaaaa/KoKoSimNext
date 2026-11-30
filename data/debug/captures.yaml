@@ -906,7 +906,7 @@ captures:
     view: panel
     force: IntentionalWalk
     attempts: 1
-    window_calls: [FreezeLiveForCapture(false), wait_until(IbbTelopOnForCapture), wait(0.7), shot, wait(1.2), shot]
+    window_calls: [FreezeLiveForCapture(false), wait_until(IbbTelopOnForCapture), wait(0.7), shot, wait(1.9), shot]
     window_after: 3
 
   - id: tactics-defense-pitchout-1473
