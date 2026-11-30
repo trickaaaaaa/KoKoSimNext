@@ -2530,6 +2530,14 @@ screens:
       - read: =GameSession.Current.PendingSenbatsuFieldIds
       - read: =GameSession.Current.EnteredUpcomingKinds
       - read: =GameClock.NextTournament
+      - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 10
-      - shot: 01-home-selected-or-pending
+      - shot: 01-home-selected
+      # 控えの32校から自校（-1）を外す＝選外の年にする（先頭から数えた位置は上の read で確かめる）
+      - set: {GameSession.Current.PendingSenbatsuFieldIds.6: 99999}
+      - read: =GameSession.Current.PendingSenbatsuFieldIds
+      - read: =GameSession.Current.EnteredUpcomingKinds
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 02-home-not-selected
