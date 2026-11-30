@@ -2896,8 +2896,15 @@ public static partial class TimelineBuilder
         // 中継: カットマン位置は陣形ルールが実際に配置した中継野手と同一座標ソースにする（#136）。
         // 陣形は送球先を知らず中継を二塁寄りに置くので、判定と同じ理論位置（捕球点→本塁の直線上）へ引き直す。
         // 割当が無い場合のみ、エンジン式の理論カットマン位置へフォールバックする。
-        if (path.HasRelay)
-            timeline = AimCutoffAtThrowLine(timeline, new TimelinePoint(path.CutoffPoint.X, path.CutoffPoint.Z));
+        //
+        // 直接返球（!HasRelay）でも、陣形が中継役を割り当てていれば同じ直線上へ立たせる（issue #1862案C
+        // 「中継の内野手は送球の線上に入り、捕らずに通す絵にする」の土台）。送球経路（cutoff＝下の
+        // ball/leg計算に使う経由点）は null のまま＝ボールは中継を経由せず直接本塁へ飛ぶ（挙動不変・
+        // #301③の判定=絵の矛盾ガードを壊さない）。内野手は線上に立つだけで、球はその横を通り過ぎる。
+        var linePoint = new TimelinePoint(
+            path.HasRelay ? path.CutoffPoint.X : fieldPoint.X * c.CutoffFractionFromHome,
+            path.HasRelay ? path.CutoffPoint.Z : fieldPoint.Z * c.CutoffFractionFromHome);
+        timeline = AimCutoffAtThrowLine(timeline, linePoint);
         TimelinePoint? cutoff = path.HasRelay
             ? FindCutoffFielderPoint(timeline) ?? new TimelinePoint(path.CutoffPoint.X, path.CutoffPoint.Z)
             : null;

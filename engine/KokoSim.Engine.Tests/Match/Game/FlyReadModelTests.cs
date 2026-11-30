@@ -141,8 +141,13 @@ public sealed class FlyReadModelTests
         var (_, extraOuts, _, batterSafeOnFc, _, moves) = BaserunningModel.ApplyDetailed(
             bases, PlateAppearanceResult.Single, Runner(), 0, C, new SequenceRandom(0.0, 0.999), collectMoves: true, BlooperToRight());
         Assert.False(batterSafeOnFc);
-        Assert.DoesNotContain(moves, x => x is { FromBase: 1, ToBase: 2, Out: true });
-        Assert.Equal(0, extraOuts);
+        // 二塁の封殺（フォース）には遭わない（issue #1130 の核心）。この打球・肩では一塁→三塁の送球が
+        // 46m（FieldGeometry.OutfieldBoundaryM）を超え、issue #1862案B の距離減衰で守備がわずかに遅くなった分
+        // 三塁への見込みが送り閾値を越える＝読みの良い走者は三塁を狙いに行く。そこで憤死するのは
+        // フォースでない通常の走塁死（極端な乱数 0.999 のときだけ）。
+        Assert.DoesNotContain(moves, x => x is { FromBase: 1, ToBase: 2 });
+        Assert.Contains(moves, x => x is { FromBase: 1, ToBase: 3, Out: true });
+        Assert.Equal(1, extraOuts);
     }
 
     [Fact]
