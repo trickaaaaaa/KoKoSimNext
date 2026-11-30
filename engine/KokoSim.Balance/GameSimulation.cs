@@ -673,7 +673,7 @@ public static partial class GameSimulation
         sb.AppendLine(c, $"| 延長試合率 | {s.ExtraInningRate:P1} | 参考 |");
         sb.AppendLine(c, $"| 完封試合率 | {(double)s.Shutouts / s.Games:P1} | 参考 |");
         sb.AppendLine(c, $"| 平均継投数/試合 | {(double)s.TotalPitcherChanges / s.Games:F2} | 参考 |");
-        sb.AppendLine(c, $"| 本塁憤死/試合 | {s.AverageHomePlayOutsPerGame:F3} | 0.12–0.65 |");
+        sb.AppendLine(c, $"| 本塁憤死/試合 | {s.AverageHomePlayOutsPerGame:F3} | 0.12–0.50 |");
         sb.AppendLine(c, $"| 三塁憤死/試合 | {s.AverageThirdPlayOutsPerGame:F3} | 0.02–0.40 |");
         sb.AppendLine(c, $"| 併殺打/試合（両軍計） | {s.DoublePlaysPerGame:F3} | 0.70–2.20 |");
         sb.AppendLine(c, $"| 失策数/試合（両軍計） | {s.ErrorsPerGame:F2} | 1.8–3.6 |");

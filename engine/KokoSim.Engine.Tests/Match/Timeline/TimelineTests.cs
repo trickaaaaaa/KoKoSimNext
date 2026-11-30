@@ -2641,17 +2641,17 @@ public sealed class TimelineTests
     // （1本＝直接返球／2本＝中継）ので、そのまま本数で固定する。
 
     /// <summary>同じ距離・同じ打球で、強肩の外野手は絵でもカットマンを挟まない（issue #526 完了条件・
-    /// issue #1862案B の距離減衰係数0.006で再計測）。</summary>
+    /// issue #1862案B の距離減衰係数0.010で再計測）。</summary>
     [Fact]
     public void OutfieldReturnThrow_StrongArm_DrawsNoCutoff_AtTheSameDistance()
     {
         var field = new FieldGeometry();
-        // 距離は**送球先の塁まで**で測る（表示側は処理点→リード塁）。二塁から 85m 奥で処理する
-        // ＝Arm50 の分岐（約81.6m）より遠く、Arm80 の分岐（約100.1m）より近い距離になる。
+        // 距離は**送球先の塁まで**で測る（表示側は処理点→リード塁）。二塁から 75m 奥で処理する
+        // ＝Arm50 の分岐（約71m）より遠く、Arm80 の分岐（約78m）より近い距離になる。
         int ThrowCount(double throwSpeedMps)
         {
             var play = FieldingPlayFixtures.OutfieldHit(
-                FieldPosition.CenterField, landingX: 0, landingZ: field.SecondBase.Z + 85.0,
+                FieldPosition.CenterField, landingX: 0, landingZ: field.SecondBase.Z + 75.0,
                 fieldedAtSeconds: 3.2, result: BattedBallResult.Single, throughInfield: true,
                 throwSpeedMps: throwSpeedMps);
             var baseTl = TimelineBuilder.BuildBattedBall(
@@ -2667,12 +2667,12 @@ public sealed class TimelineTests
     }
 
     /// <summary>絵の中継しきい値が判定の純関数と一致する（複製が復活したら落ちる）。
-    /// issue #1862案B の距離減衰係数0.006で再計測。</summary>
+    /// issue #1862案B の距離減衰係数0.010で再計測。</summary>
     [Theory]
-    [InlineData(31.94, 70.0, 1)]    // 平均肩・分岐(約81.6m)内 → 直接
-    [InlineData(31.94, 85.0, 2)]    // 平均肩・分岐外 → 中継
-    [InlineData(36.11, 85.0, 1)]    // 強肩・分岐(約100.1m)内 → 直接
-    [InlineData(36.11, 105.0, 2)]   // 強肩でも十分遠ければ中継（中継は消滅していない）
+    [InlineData(31.94, 68.0, 1)]    // 平均肩・分岐(約71m)内 → 直接
+    [InlineData(31.94, 75.0, 2)]    // 平均肩・分岐外 → 中継
+    [InlineData(36.11, 75.0, 1)]    // 強肩・分岐(約78m)内 → 直接
+    [InlineData(36.11, 85.0, 2)]   // 強肩でも十分遠ければ中継（中継は消滅していない）
     public void OutfieldReturnThrow_RelayDecision_MatchesTheJudgementFunction(
         double throwSpeedMps, double distanceM, int expectedThrows)
     {
@@ -3144,7 +3144,7 @@ public sealed class TimelineTests
                 ClosestApproachZ = closestRole is null ? null : 38.0,
             };
 
-    /// <summary>深い三遊間の二塁打（issue #1862案B の直接/中継の分岐約82mを超える）。カットオフ検証専用。</summary>
+    /// <summary>深い三遊間の二塁打（issue #1862案B の直接/中継の分岐約71mを超える）。カットオフ検証専用。</summary>
     private static FieldingPlay ThroughInfieldLeftHit_Deep()
         => FieldingPlayFixtures.OutfieldHit(
                 FieldPosition.LeftField, landingX: -6.0, landingZ: 20.0, fieldedAtSeconds: 3.0,

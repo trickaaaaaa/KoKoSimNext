@@ -25,26 +25,26 @@ public sealed class CutoffRelayArmTests
 
     /// <summary>
     /// 本丸: **同じ距離・同じ打球**で、肩の強い外野手は直接返球・弱い外野手は中継になる。
-    /// 85m は Arm50 の分岐（約81.6m）より遠く、Arm80 の分岐（約100.1m）より近い＝両者が割れる距離。
+    /// 75m は Arm50 の分岐（約71m）より遠く、Arm80 の分岐（約78m）より近い＝両者が割れる距離。
     /// </summary>
     [Fact]
     public void SameDistance_StrongArmThrowsDirect_WeakArmUsesRelay()
     {
-        Assert.True(PathFrom(85.0, arm: 20).HasRelay, "弱肩(Arm20)は85mで中継に入るはず");
-        Assert.True(PathFrom(85.0, arm: 50).HasRelay, "平均(Arm50)は85mで中継に入るはず");
-        Assert.False(PathFrom(85.0, arm: 80).HasRelay, "強肩(Arm80)は85mを直接返球できるはず");
-        Assert.False(PathFrom(85.0, arm: 99).HasRelay, "強肩(Arm99)は85mを直接返球できるはず");
+        Assert.True(PathFrom(75.0, arm: 20).HasRelay, "弱肩(Arm20)は75mで中継に入るはず");
+        Assert.True(PathFrom(75.0, arm: 50).HasRelay, "平均(Arm50)は75mで中継に入るはず");
+        Assert.False(PathFrom(75.0, arm: 80).HasRelay, "強肩(Arm80)は75mを直接返球できるはず");
+        Assert.False(PathFrom(75.0, arm: 99).HasRelay, "強肩(Arm99)は75mを直接返球できるはず");
     }
 
     /// <summary>
-    /// リーグ平均（Arm50）の直接/中継の境界（issue #1862案B の距離減衰係数 0.006 で約82m）。
-    /// 81m は直接・82m は中継。
+    /// リーグ平均（Arm50）の直接/中継の境界（issue #1862案B の距離減衰係数 0.010 で約71m）。
+    /// 70m は直接・72m は中継。
     /// </summary>
     [Fact]
-    public void AverageArm_BoundaryIsAroundEightyOneMeters()
+    public void AverageArm_BoundaryIsAroundSeventyOneMeters()
     {
-        Assert.False(PathFrom(81.0, arm: 50).HasRelay, "Arm50・81mは直接返球のはず");
-        Assert.True(PathFrom(82.0, arm: 50).HasRelay, "Arm50・82mは中継に入るはず");
+        Assert.False(PathFrom(70.0, arm: 50).HasRelay, "Arm50・70mは直接返球のはず");
+        Assert.True(PathFrom(72.0, arm: 50).HasRelay, "Arm50・72mは中継に入るはず");
     }
 
     /// <summary>
@@ -75,22 +75,22 @@ public sealed class CutoffRelayArmTests
         Assert.True(b20 < b50, "弱肩の分岐距離は平均より短いはず");
         Assert.True(b50 < b80, "平均の分岐距離は強肩より短いはず");
         Assert.True(b80 < b99, "強肩の分岐距離は最強肩より短いはず");
-        // 目安（issue #1862案B・距離減衰係数0.006・46m超の分だけ減衰）: 71m / 82m / 93m / 101m
-        Assert.InRange(b20, 66.0, 76.0);
-        Assert.InRange(b50, 77.0, 87.0);
-        Assert.InRange(b80, 88.0, 98.0);
-        Assert.InRange(b99, 96.0, 106.0);
+        // 目安（issue #1862案B・距離減衰係数0.010・46m超の分だけ減衰）: 64m / 71m / 78m / 83m
+        Assert.InRange(b20, 61.0, 66.0);
+        Assert.InRange(b50, 69.0, 73.0);
+        Assert.InRange(b80, 76.0, 80.0);
+        Assert.InRange(b99, 80.0, 85.0);
     }
 
     /// <summary>
     /// 強肩が直接返球へ倒れることで、しきい値をまたいだ損失（旧実装は強肩ほど大きかった）が消える。
-    /// 85m で Arm80 は直接返球＝Arm50 の中継より確実に速く着く。
+    /// 75m で Arm80 は直接返球＝Arm50 の中継より確実に速く着く。
     /// </summary>
     [Fact]
     public void StrongArm_ArrivesEarlierThanAverageArm_AtTheSameDistance()
     {
-        var strong = PathFrom(85.0, arm: 80);
-        var average = PathFrom(85.0, arm: 50);
+        var strong = PathFrom(75.0, arm: 80);
+        var average = PathFrom(75.0, arm: 50);
 
         Assert.False(strong.HasRelay);
         Assert.True(average.HasRelay);
@@ -105,16 +105,16 @@ public sealed class CutoffRelayArmTests
     [Fact]
     public void EvenStrongestArm_StillUsesRelay_WhenFarEnough()
     {
-        Assert.False(PathFrom(99.0, arm: 99).HasRelay, "99mはまだ最強肩でも直接返球できるはず");
-        Assert.True(PathFrom(105.0, arm: 99).HasRelay, "105mは最強肩でも中継に入るはず");
+        Assert.False(PathFrom(80.0, arm: 99).HasRelay, "80mはまだ最強肩でも直接返球できるはず");
+        Assert.True(PathFrom(90.0, arm: 99).HasRelay, "90mは最強肩でも中継に入るはず");
     }
 
     /// <summary>判定式は1箇所（<see cref="HomePlayResolver.NeedsRelay"/>）＝純関数として直接も固定する。</summary>
     [Theory]
-    [InlineData(81.0, 50, false)]
-    [InlineData(82.0, 50, true)]
-    [InlineData(91.0, 80, false)]
-    [InlineData(93.0, 80, true)]
+    [InlineData(70.0, 50, false)]
+    [InlineData(72.0, 50, true)]
+    [InlineData(76.0, 80, false)]
+    [InlineData(80.0, 80, true)]
     public void NeedsRelay_IsThePureFunctionBehindBothJudgementAndReplay(
         double distanceM, int arm, bool expected)
         => Assert.Equal(expected, HomePlayResolver.NeedsRelay(distanceM, ThrowSpeed(arm), C));

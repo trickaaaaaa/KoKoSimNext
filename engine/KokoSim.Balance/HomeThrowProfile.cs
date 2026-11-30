@@ -94,7 +94,7 @@ public static class HomeThrowProfile
             sb.AppendLine(row.ToString());
         }
         sb.AppendLine();
-        sb.AppendLine("送球速度の目安: 肩20≈28m/s・肩50≈32m/s・肩80≈35m/s（`FielderAttributes.ThrowSpeedMps`）。");
+        sb.AppendLine("送球速度の目安: 肩20≈28m/s・肩50≈32m/s・肩80≈36m/s（`FielderAttributes.ThrowSpeedMps`）。");
         return sb.ToString();
     }
 

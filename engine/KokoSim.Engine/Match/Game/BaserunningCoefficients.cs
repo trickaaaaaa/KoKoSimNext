@@ -420,12 +420,11 @@ public sealed record BaserunningCoefficients
     /// （カットマン→送球先）は半分の距離に割った時点で「バウンドしない長さ」に収まるとみなし減衰を掛けない
     /// （<see cref="HomePlayResolver.ResolveThrowPath"/>）。</para>
     ///
-    /// <para>0.006 は Arm50（送球速度 31.94 m/s）の直接/中継の分岐が概ね82m付近になるよう当てた初期値
-    /// （肩が強いほど分岐距離が伸びる＝Issue #526 の考え方を保つ。Arm20→71m／Arm50→82m／Arm80→93m／
-    /// Arm99→101m）。外野前ヒットの典型的な処理点（本塁から60〜75m）は多くの肩で直接返球側に入る。
-    /// Heavy統計回帰・ability-sweepで帯と肩の効きの向きを確認して校正する。</para>
+    /// <para>0.010 は直接と中継の境目が Arm20≈64m／Arm50≈71m／Arm80≈78m／Arm99≈83m になる値
+    /// （オーナー決定 2026-12-01）。弱肩は単打の典型（60〜70m）で中継、強肩は直接＝Issue #526 の考え方を保つ。
+    /// 実物のデータでの裏付けは無い。</para>
     /// </summary>
-    public double HomeThrowDistanceDragPerM { get; init; } = 0.006;
+    public double HomeThrowDistanceDragPerM { get; init; } = 0.010;
 
     // バックホーム悪送球（外野/中継→本塁の送球エラー, 2026-08-30。FieldingCoefficients.ThrowErrorBaseProb と
     // 同型の二値ロール）。守備が本塁で間に合う（憤死になる）場面でのみ引く＝内野の送球エラーと同じく
