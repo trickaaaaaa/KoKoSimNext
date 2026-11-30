@@ -68,11 +68,14 @@ public sealed class FlyTagUpTests
     [Fact]
     public void VeryDeepFly_FirstRunner_CanTagUp()
     {
-        // 最深部（115m）のフライなら一塁走者も走れる＝「絶対に走らない」ではない。
+        // 最深部（125m）のフライなら一塁走者も走れる＝「絶対に走らない」ではない。
         // 105m では 0（DeepFly_SecondRunner_UsuallyTagsUp と同じ深さでも一塁走者は動かない）ことと対にして、
         // 一塁走者のタッチアップが二塁走者より一段深いフライを要求することを固定する。
+        // issue #1862案B（直接/中継のしきい値決め打ちを「速い方を選ぶ」へ置換）で、二塁への中継が
+        // 旧実装の「必ず中継」から「速ければ直接」に変わり、この距離では守備がわずかに速くなった分
+        // 送り閾値(0.85)を越える深さが115m→125mへ後退した（105m: 0.56→115m: 0.81→125m: 0.93）。
         Assert.Equal(0, AdvancedCount(1, Fly(105, 4.6), seed: 28));
-        var veryDeep = AdvancedCount(1, Fly(115, 5.0), seed: 28);
+        var veryDeep = AdvancedCount(1, Fly(125, 5.2), seed: 28);
         Assert.True(veryDeep > 1400, $"最深部のフライで一塁走者の二進が少なすぎる: {veryDeep}/2000");
     }
 

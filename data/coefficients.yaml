@@ -643,11 +643,15 @@ baserunning:
   relay_transfer_seconds: 0.55               # 中継の握り替え
   relay_throw_speed_mps: 32.0                # 中継野手の送球速度（リーグ平均内野肩）
   cutoff_fraction_from_home: 0.5             # カットマン位置（本塁からの距離割合）
-  # 中継に入る距離は「肩の送球速度 × この秒数」で決まる（issue #526）＝強肩ほど遠くから直接返球できる。
-  # 旧 cutoff_distance_threshold_m: 60.0（距離固定）は肩が判定に一切効かず、しきい値をまたいだ瞬間の
-  # 損失が強肩ほど大きかった（Arm20 +0.41s / Arm99 +0.71s）＝実際の野球と逆。1.88 は Arm50 で 60m ＝
-  # リーグ平均の挙動を旧値と揃える値。Arm20→52m / Arm50→60m / Arm80→68m / Arm99→73m。
-  cutoff_throw_seconds: 1.88
+  # 直接返球の距離減衰（issue #1862案B）: 到達 = 距離÷肩×(1＋max(0,距離−46)×この値)。46m
+  # （FieldGeometry.OutfieldBoundaryM＝内野/外野の境界）を超えた分の距離だけが失速・バウンドする＝
+  # バント処理点・併殺の転送など内野の短い送球は挙動不変。HomePlayResolver.NeedsRelay は「直接（減衰込み）
+  # と中継のうち速い方」を比較して選ぶ（旧 cutoff_throw_seconds: 1.88 のしきい値決め打ちを置き換えた）。
+  # 減衰は同じ肩が投げる本物の送球（直接返球・中継の1本目）にだけ掛け、中継の2本目（カットマン→送球先、
+  # 半分の距離でバウンドしない長さに収まる）には掛けない。減衰項は距離の2乗で伸びるのでどの肩でも
+  # 十分遠ければ中継が直接を上回る＝中継は消滅しない。0.006 はArm50（送球速度31.94m/s）の分岐が概ね
+  # 82m付近になるよう当てた初期値（Arm20→71m／Arm80→93m／Arm99→101m）。Heavyで校正する。
+  home_throw_distance_drag_per_m: 0.006
   # バックホーム悪送球（外野/中継→本塁の送球エラー, 2026-08-30）。内野送球エラー
   # （fielding.throw_error_base_prob/throw_error_accuracy_slope）と同型の二値ロール。
   # 守備が本塁で間に合う場面でだけ引き、送球者のThrowAccuracyが低いほど悪送球になりやすい。
