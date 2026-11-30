@@ -89,7 +89,7 @@ scenarios:
     bases: [2]
     count: { balls: 1, strikes: 2 }
     force: DroppedThirdStrike
-    seed: 20260724
+    seed: 1010
 
   - id: walkoff-lab
     name: サヨナラ検証（9回裏無死一三塁・同点）
