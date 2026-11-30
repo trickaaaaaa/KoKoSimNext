@@ -2438,6 +2438,10 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public float CallMomentSeconds { get; private set; } = BallFlightSeconds;
 
+        /// <summary>球の到達から <see cref="CallMomentSeconds"/> まで、打者の空振りを見せるために対決ビューへ留めた秒数
+        /// （振った捕り損ね球だけ。それ以外は0）。守備ビューは球の続きから始めるので、この分だけ頭を進める（issue #1857）。</summary>
+        public float PostArrivalLingerSeconds { get; private set; }
+
         /// <summary>
         /// この球の結果保持（打球の無い打席終了＝三振・四球等）に最低限必要な据え置き秒数[s]
         /// （<see cref="CallMomentSeconds"/> 起点）。既定は0（呼び出し側の <c>noPlayHoldSeconds</c> の
@@ -2572,6 +2576,15 @@ namespace KokoSim.Unity.Match
                 : isStrike ? _ballArrival + UmpireCallReactSeconds + UmpireCallAnchorSeconds / UmpireCallPlaybackRate
                 : catchIndex >= 0 ? _ballArrival + UmpireCallReactSeconds
                 : _ballArrival;
+
+            // 捕り損ねる球を打者が振った（振り逃げ・空振りの暴投/捕逸。issue #1857）: 面通過の瞬間に守備ビューへ切ると
+            // 振りがほとんど映らない＝空振りと同じ長さだけ、振り抜いた形を見せてから判定・切り替えを出す
+            PostArrivalLingerSeconds = 0f;
+            if (outcome == DuelPitchOutcome.NotCaught && batterSwung && _ball != null)
+            {
+                CallMomentSeconds = _ballArrival + UmpireCallReactSeconds + UmpireCallAnchorSeconds / UmpireCallPlaybackRate;
+                PostArrivalLingerSeconds = CallMomentSeconds - _ballArrival;
+            }
 
             SeekActor(_pitcher, ReleaseTime);
             _pitcher.Go.transform.localPosition = keepPos;
