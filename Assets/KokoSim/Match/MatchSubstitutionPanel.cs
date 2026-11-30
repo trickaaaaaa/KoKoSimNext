@@ -972,7 +972,7 @@ namespace KokoSim.Unity.Match
             var top = new VisualElement();
             top.AddToClassList("sx-pcard__top");
             top.Add(Text(caption, "sx-pcard__tag f-body-bd"));
-            top.Add(Text(SubstitutionDisplay.GradeAndHand(p), "sx-pcard__meta"));
+            top.Add(UiComponents.GradeMeta(p.Grade, SubstitutionDisplay.Hand(p), "sx-pcard__meta-row", "sx-pcard__meta"));
             el.Add(top);
 
             var who = new VisualElement();

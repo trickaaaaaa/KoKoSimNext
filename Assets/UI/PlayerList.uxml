@@ -77,7 +77,7 @@
                   <ui:Label name="captain-badge" class="pd2-captain" text="主将" />
                 </ui:VisualElement>
                 <ui:VisualElement class="pd2-meta">
-                  <ui:Label name="meta-grade" class="pd2-meta__i" text="3年" />
+                  <ui:VisualElement name="meta-grade" class="pd2-meta__i pd2-meta__chip" />
                   <ui:Label name="meta-tb" class="pd2-meta__i" text="右投右打" />
                   <ui:Label name="meta-injury" class="pd2-meta__i pd2-meta__i--injury" text="" />
                   <ui:VisualElement name="meta-promise" class="pd2-meta__promise" />

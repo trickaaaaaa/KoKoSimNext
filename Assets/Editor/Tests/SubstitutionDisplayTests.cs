@@ -44,10 +44,10 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void GradeAndHand_ShowsGradeOnlyWhenKnown()
+        public void Hand_HasNoGrade()
         {
-            StringAssert.StartsWith("3年・", SubstitutionDisplay.GradeAndHand(Make("a", 1, grade: 3)));
-            StringAssert.DoesNotContain("年", SubstitutionDisplay.GradeAndHand(Make("a", 1, grade: 0)));
+            StringAssert.DoesNotContain("年", SubstitutionDisplay.Hand(Make("a", 1, grade: 3)));
+            Assert.AreEqual("", SubstitutionDisplay.Hand(null));
         }
 
         [Test]

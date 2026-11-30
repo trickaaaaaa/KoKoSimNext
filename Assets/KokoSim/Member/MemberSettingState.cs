@@ -22,7 +22,7 @@ namespace KokoSim.Unity.Member
         public bool IsPicked;            // 選択中の選手（この枠に居る）
         public int PlayerIndex = -1;     // 共有ロスターの安定index（-1=未割当）
         public string Name = "";
-        public string GradeLabel = "";   // 学年（例「2年」）
+        public int GradeYear;   // 学年（1〜3）
         public string HandLabel = "";    // 投打（例「右投左打」）
         // 枠のランクチップ：1〜9は「その守備位置の適性」（投=投手ランク）のみ。10〜20は非表示（issue #220）。
         public string RankGrade = "";
@@ -34,7 +34,7 @@ namespace KokoSim.Unity.Member
     {
         public int Index;
         public string Name = "";
-        public string GradeLabel = "";
+        public int GradeYear;
         public string HandLabel = "";    // 投打（例「右投左打」）
         public bool IsCaptain;
         public bool IsPicked;            // 選択中の選手
@@ -45,7 +45,7 @@ namespace KokoSim.Unity.Member
     {
         public bool Present;
         public string Name = "";
-        public string GradeLabel = "";
+        public int GradeYear;
         public string HandLabel = "";    // 投打（例「右投左打」）
         /// <summary>この画面での立場（「背番号4」「ベンチ外」）。プレイヤーが決めた割当だけを出す。</summary>
         public string RoleText = "";
@@ -230,7 +230,7 @@ namespace KokoSim.Unity.Member
                 {
                     var p = _roster[idx];
                     slot.Name = p.Name;
-                    slot.GradeLabel = p.Grade + "年";
+                    slot.GradeYear = p.Grade;
                     slot.HandLabel = HandednessLabels.Combined(p.Throws, p.Bats);
                     slot.RankGrade = n <= 9 ? SlotRank(p, n) : "";
                     slot.IsCaptain = p.IsCaptain;
@@ -252,7 +252,7 @@ namespace KokoSim.Unity.Member
                 {
                     Index = i,
                     Name = p.Name,
-                    GradeLabel = p.Grade + "年",
+                    GradeYear = p.Grade,
                     HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
                     IsCaptain = p.IsCaptain,
                     IsPicked = _picked == i,
@@ -309,7 +309,7 @@ namespace KokoSim.Unity.Member
             {
                 Present = true,
                 Name = p.Name,
-                GradeLabel = p.Grade + "年",
+                GradeYear = p.Grade,
                 HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
                 RoleText = p.UniformNumber > 0 ? "背番号" + p.UniformNumber : "ベンチ外",
                 Strength = PlayerStrengthProfile.Compute(p, Coeff),

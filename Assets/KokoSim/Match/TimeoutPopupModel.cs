@@ -18,8 +18,12 @@ namespace KokoSim.Unity.Match
             /// <summary>背番号（空＝番号なし）。</summary>
             public string Number = "";
             public string Name = "";
-            /// <summary>「1番 三塁　3年 右投左打」／「3年 右投右打」。</summary>
+            /// <summary>「1番 三塁」（打者）／空（投手）。学年と投打は <see cref="Grade"/>・<see cref="Hand"/> で別に出す。</summary>
             public string Detail = "";
+            /// <summary>学年（0＝不明）。学年チップで出す。</summary>
+            public int Grade;
+            /// <summary>投打（「右投左打」）。</summary>
+            public string Hand = "";
             /// <summary>右端の成績（打者＝打率・本、投手＝球数）。</summary>
             public IReadOnlyList<(string Label, string Value)> Stats = new List<(string, string)>();
             public Condition Condition = Condition.Normal;
@@ -66,27 +70,17 @@ namespace KokoSim.Unity.Match
         /// <summary>もう一方（使えない側）の伝令の残り。</summary>
         public int OtherTimeoutsLeft => ManagerOnOffense ? DefenseTimeoutsLeft : OffenseTimeoutsLeft;
 
-        /// <summary>打者行の詳細「1番 三塁　3年 右投左打」。0・不明の項目は飛ばす。</summary>
-        public static string BatterDetail(int order, FieldPosition position, int grade, Handedness throws, Handedness bats)
+        /// <summary>打者行の詳細「1番 三塁」。0・不明の項目は飛ばす。</summary>
+        public static string BatterDetail(int order, FieldPosition position)
         {
             var head = new List<string>();
             if (order >= 1) head.Add(order + "番");
             var pos = MatchLiveStatsProvider.PosJp(position);
             if (pos.Length > 0) head.Add(pos);
-            return Join(string.Join(" ", head), Profile(grade, throws, bats));
+            return string.Join(" ", head);
         }
 
-        /// <summary>投手行の詳細「3年 右投右打」。</summary>
-        public static string PitcherDetail(int grade, Handedness throws, Handedness bats) => Profile(grade, throws, bats);
-
-        private static string Profile(int grade, Handedness throws, Handedness bats)
-        {
-            var hands = HandednessLabels.Combined(throws, bats);
-            return grade > 0 ? grade + "年 " + hands : hands;
-        }
-
-        // 打順・位置と学年・投打の間は全角空白（モックの区切り）。
-        private static string Join(string a, string b)
-            => a.Length == 0 ? b : b.Length == 0 ? a : a + "　" + b;
+        /// <summary>投打の表記「右投右打」。</summary>
+        public static string HandText(Handedness throws, Handedness bats) => HandednessLabels.Combined(throws, bats);
     }
 }

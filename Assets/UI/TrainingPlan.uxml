@@ -74,7 +74,7 @@
                     <ui:VisualElement class="tpm-head__id">
                         <ui:Label name="sel-name" text="選手名" class="tpm-head__name f-display" />
                         <ui:VisualElement class="tpm-head__metarow">
-                            <ui:Label name="sel-meta" text="2年・右投左打" class="tpm-head__meta" />
+                            <ui:VisualElement name="sel-meta" />
                             <ui:VisualElement name="sel-cats" class="tpm-head__cats" />
                         </ui:VisualElement>
                     </ui:VisualElement>

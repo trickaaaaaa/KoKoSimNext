@@ -31,13 +31,8 @@ namespace KokoSim.Unity.Match
         /// <summary>背番号の箱の文字（無ければ「—」）。</summary>
         public static string Number(Player p) => p != null && p.UniformNumber > 0 ? p.UniformNumber.ToString() : "—";
 
-        /// <summary>カードの1行目の「3年・右投右打」（学年の無い選手は投打だけ）。</summary>
-        public static string GradeAndHand(Player p)
-        {
-            if (p == null) return "";
-            var hand = HandednessLabels.Combined(p.Throws, p.Bats);
-            return p.Grade > 0 ? p.Grade + "年・" + hand : hand;
-        }
+        /// <summary>カードの1行目の投打「右投右打」。学年は GradeChip で別に出す。</summary>
+        public static string Hand(Player p) => p == null ? "" : HandednessLabels.Combined(p.Throws, p.Bats);
 
         /// <summary>
         /// 比較の表の太字：高いほうを太字、低いほうを細字（色は変えない）。同じ値なら両方太字。

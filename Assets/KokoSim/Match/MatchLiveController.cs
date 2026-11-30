@@ -1599,8 +1599,9 @@ namespace KokoSim.Unity.Match
             {
                 Number = NumText(who.BatterNumber),
                 Name = who.BatterName,
-                Detail = TimeoutPopupModel.BatterDetail(who.BatterOrder, slot?.Position ?? who.BatterPosition,
-                    slot?.Grade ?? 0, slot?.Throws ?? Handedness.Right, slot?.Bats ?? who.BatterBats),
+                Detail = TimeoutPopupModel.BatterDetail(who.BatterOrder, slot?.Position ?? who.BatterPosition),
+                Grade = slot?.Grade ?? 0,
+                Hand = TimeoutPopupModel.HandText(slot?.Throws ?? Handedness.Right, slot?.Bats ?? who.BatterBats),
                 Stats = new List<(string, string)>
                 {
                     ("打率", MatchLiveStatsProvider.LiveAvg(career, slot?.AtBats ?? 0, slot?.Hits ?? 0)),
@@ -1615,7 +1616,8 @@ namespace KokoSim.Unity.Match
                 {
                     Number = NumText(def.Number),
                     Name = def.Name,
-                    Detail = TimeoutPopupModel.PitcherDetail(def.Grade, def.Throws, def.Bats),
+                    Grade = def.Grade,
+                    Hand = TimeoutPopupModel.HandText(def.Throws, def.Bats),
                     // 球数だけ（目安投球数・ゲージは出さない）。確定球数＋進行中の打席ぶん（issue #397）。
                     Stats = new List<(string, string)> { ("球数", ShownPitchTotal(def).ToString()) },
                     Condition = _statsProvider.ConditionOf(defenseSchoolId, def.SourceId, def.ConditionValue, def.Name),
@@ -1730,8 +1732,8 @@ namespace KokoSim.Unity.Match
                 row.Add(MakeLabel(p.Name, "bench-row__name"));
                 if (p.Grade > 0)
                 {
-                    var g = UiComponents.NumUnit(p.Grade.ToString(), "年", false, "bench-row__tag");
-                    g.pickingMode = PickingMode.Ignore;
+                    var g = UiComponents.GradeChip(p.Grade, UiComponents.GradeChipSize.Md);
+                    g.style.marginRight = 8;
                     row.Add(g);
                 }
                 if (p.Personality != Personality.Normal)
@@ -5526,7 +5528,7 @@ namespace KokoSim.Unity.Match
             var pNum = NumText(def.Number);
             if (pNum.Length > 0) idn.Add(HudNumber(pNum));
             idn.Add(HudName(def.Name));
-            if (def.Grade > 0) idn.Add(HudChip(def.Grade.ToString(), "年", "mhud-cp--dim", numeric: true));
+            if (def.Grade > 0) idn.Add(UiComponents.GradeChip(def.Grade, UiComponents.GradeChipSize.Hud));
 
             // 球数は名前行の右端＝継投判断の主指標なので、スタッツ行のセルに埋もれさせず単体で立てる。
             // 確定球数＋進行中の打席ぶん（issue #397）。据え置きを解消し1球ごとに動かす。
@@ -5633,7 +5635,7 @@ namespace KokoSim.Unity.Match
             var bNum = NumText(m.BatterNumber);
             if (bNum.Length > 0) idn.Add(HudNumber(bNum));
             idn.Add(HudName(m.BatterName));
-            if (batterToday is { Grade: > 0 }) idn.Add(HudChip(batterToday.Grade.ToString(), "年", "mhud-cp--dim", numeric: true));
+            if (batterToday is { Grade: > 0 }) idn.Add(UiComponents.GradeChip(batterToday.Grade, UiComponents.GradeChipSize.Hud));
             // 顔は名前行の右端＝学年チップの外側。spacer で押し出す。
             idn.Add(MakeRow("mhud-spacer"));
             var face = new ConditionFace();

@@ -96,7 +96,9 @@
         <ui:Label text="Chip / Switch / StepButton" class="panel__title" style="margin-top: 16px; margin-bottom: 6px;" />
         <ui:VisualElement style="flex-direction: row; align-items: center;">
             <ui:Label text="打撃60" class="chip" />
-            <ui:Label text="3年" class="chip chip--tag" />
+            <ui:VisualElement class="grade-chip grade-chip--md grade-chip--1" style="margin-right: 4px;"><ui:Label text="1" class="grade-chip__n f-num-bd" /><ui:Label text="年" class="grade-chip__u" /></ui:VisualElement>
+            <ui:VisualElement class="grade-chip grade-chip--md grade-chip--2" style="margin-right: 4px;"><ui:Label text="2" class="grade-chip__n f-num-bd" /><ui:Label text="年" class="grade-chip__u" /></ui:VisualElement>
+            <ui:VisualElement class="grade-chip grade-chip--md grade-chip--3" style="margin-right: 8px;"><ui:Label text="3" class="grade-chip__n f-num-bd" /><ui:Label text="年" class="grade-chip__u" /></ui:VisualElement>
             <ui:Label text="ベンチ外" class="chip chip--tag chip--out" style="margin-right: 16px;" />
             <ui:VisualElement class="switch" style="margin-right: 8px;"><ui:VisualElement class="switch__knob" /></ui:VisualElement>
             <ui:VisualElement class="switch switch--on" style="margin-right: 16px;"><ui:VisualElement class="switch__knob" /></ui:VisualElement>
@@ -158,9 +160,9 @@
                 </ui:VisualElement>
                 <ui:Label text="5" class="mhud-no f-num" />
                 <ui:Label text="中村 陽介" class="mhud-nm f-display" />
-                <ui:VisualElement class="mhud-cp mhud-cp--dim">
-                    <ui:Label text="2" class="mhud-cp__t f-num" />
-                    <ui:Label text="年" class="mhud-cp__u" />
+                <ui:VisualElement class="grade-chip grade-chip--hud grade-chip--2">
+                    <ui:Label text="2" class="grade-chip__n f-num-bd" />
+                    <ui:Label text="年" class="grade-chip__u" />
                 </ui:VisualElement>
                 <ui:VisualElement class="mhud-spacer" />
                 <ui:VisualElement class="mhud-face" />
@@ -209,9 +211,9 @@
                 </ui:VisualElement>
                 <ui:Label text="11" class="mhud-no f-num" />
                 <ui:Label text="伊藤 涼太" class="mhud-nm f-display" />
-                <ui:VisualElement class="mhud-cp mhud-cp--dim">
-                    <ui:Label text="3" class="mhud-cp__t f-num" />
-                    <ui:Label text="年" class="mhud-cp__u" />
+                <ui:VisualElement class="grade-chip grade-chip--hud grade-chip--3">
+                    <ui:Label text="3" class="grade-chip__n f-num-bd" />
+                    <ui:Label text="年" class="grade-chip__u" />
                 </ui:VisualElement>
                 <ui:VisualElement class="mhud-spacer" />
                 <ui:VisualElement class="mhud-pc">

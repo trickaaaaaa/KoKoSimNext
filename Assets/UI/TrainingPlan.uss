@@ -58,7 +58,8 @@
 .tp-root .tp-slot__num { margin-right: 10px; }
 .tp-root .tp-slot__body { flex-grow: 1; flex-shrink: 1; min-width: 0; flex-direction: row; align-items: center; margin-right: 10px; overflow: hidden; }
 .tp-root .tp-slot__name { font-size: 17px; letter-spacing: 1px; color: var(--sbk-text); }
-.tp-root .tp-slot__meta { font-size: 12px; color: var(--sbk-sub); margin-left: 10px; }
+.tp-root .tp-slot__meta { margin-left: 10px; }
+.tp-root .tp-slot__hand { font-size: 12px; color: var(--sbk-sub); }
 .tp-root .tp-slot__x {
     width: 30px; height: 30px; flex-shrink: 0;
     border-radius: 6px; border-width: 0;
@@ -171,7 +172,8 @@
 /* 選手：背番号の箱・名前（明朝18）・学年と投打 */
 .tp-root .tp-cell--id { overflow: hidden; }
 .tp-root .trow__name { font-size: 18px; letter-spacing: 1px; color: var(--sbk-text); margin-left: 12px; }
-.tp-root .trow__meta { font-size: 12px; color: var(--sbk-sub); margin-left: 12px; }
+.tp-root .trow__meta { margin-left: 12px; }
+.tp-root .trow__hand { font-size: 12px; color: var(--sbk-sub); }
 
 /* 能力：「打・走・守・投」の見出しとランクのチップ（22角）の組を間隔10で */
 .tp-root .tp-ranks { flex-direction: row; align-items: center; }
@@ -255,7 +257,8 @@
 .tp-root .tpm-head__id { margin-left: 18px; }
 .tp-root .tpm-head__name { font-size: 28px; letter-spacing: 2.2px; color: var(--sbk-text); }
 .tp-root .tpm-head__metarow { flex-direction: row; align-items: center; margin-top: 4px; }
-.tp-root .tpm-head__meta { font-size: 13px; color: var(--sbk-sub); margin-right: 12px; }
+.tp-root .tpm-head__meta { margin-right: 12px; }
+.tp-root .tpm-head__hand { font-size: 13px; color: var(--sbk-sub); }
 .tp-root .tpm-head__cats .tp-ranks__pair { margin-right: 8px; }
 
 /* 個別指導のボタン（高さ40・角丸9）。枠の太さは指名中/未指名で 1.5 に揃える＝大きさを変えない */
@@ -521,7 +524,8 @@
 .tp-root .tpc-row:hover { background-color: var(--sbk-paper); }
 .tp-root .tpc-row__body { width: 190px; flex-shrink: 0; margin-left: 12px; }
 .tp-root .tpc-row__name { font-size: 16px; letter-spacing: 1px; color: var(--sbk-text); }
-.tp-root .tpc-row__meta { font-size: 12px; color: var(--sbk-sub); margin-top: 2px; }
+.tp-root .tpc-row__meta { margin-top: 2px; }
+.tp-root .tpc-row__hand { font-size: 12px; color: var(--sbk-sub); }
 .tp-root .tpc-row__preset { width: 96px; flex-shrink: 0; font-size: 13px; color: var(--sbk-text); margin-left: 12px; }
 .tp-root .tpc-row__bar { flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 12px; }
 

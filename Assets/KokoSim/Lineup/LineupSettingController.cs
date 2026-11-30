@@ -150,10 +150,7 @@ namespace KokoSim.Unity.Lineup
                 row.Add(PosChip(r));
                 row.Add(NameCell(r.Name, r.IsCaptain, r.Injury, r.Promise));
 
-                var info = new Label(r.GradeLabel + " " + r.HandLabel);
-                info.AddToClassList("lu-c-info");
-                info.AddToClassList("lu-row__info");
-                row.Add(info);
+                row.Add(UiComponents.GradeMeta(r.GradeYear, r.HandLabel, "lu-c-info", "lu-row__info", UiComponents.GradeChipSize.Md));
 
                 var avg = new Label(r.AvgText);
                 avg.AddToClassList("lu-c-avg");
@@ -239,9 +236,7 @@ namespace KokoSim.Unity.Lineup
             block.Add(line);
             var sub = new VisualElement();
             sub.AddToClassList("lu-row__name-cell");
-            var info = new Label(v.StartingPitcherGradeLabel + " " + v.StartingPitcherHandLabel);
-            info.AddToClassList("lu-sp-card__info");
-            sub.Add(info);
+            sub.Add(UiComponents.GradeMeta(v.StartingPitcherGradeYear, v.StartingPitcherHandLabel, "lu-sp-card__info-row", "lu-sp-card__info", UiComponents.GradeChipSize.Md));
             if (!v.StartingPitcherInjury.IsEmpty)
             {
                 var tag = UiComponents.InjuryTag(v.StartingPitcherInjury);
@@ -382,7 +377,8 @@ namespace KokoSim.Unity.Lineup
         {
             Present = card.Present,
             Name = card.Name,
-            Meta = card.GradeLabel + "　" + card.RoleText,
+            Grade = card.GradeYear,
+            Meta = card.RoleText,
             Strength = card.Strength,
             Skills = card.Skills,
         };

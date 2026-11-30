@@ -518,7 +518,12 @@ namespace KokoSim.Unity.Home
 
             SetText("nt-d-name", v.Name);
             // 役割（投手/野手）は出さない（プレイヤーが決める, Issue #93）。学年と利き手のみ。
-            SetText("nt-d-sub", v.GradeLabel + " / " + v.ThrowsBats);
+            var ntSub = _root.Q<VisualElement>("nt-d-sub");
+            if (ntSub != null)
+            {
+                ntSub.Clear();
+                ntSub.Add(UiComponents.GradeMeta(v.GradeYear, v.ThrowsBats, null, "nt-d__hand", UiComponents.GradeChipSize.Md));
+            }
             if (_ntRadar != null) _ntRadar.SetData(v.Radar, v.OverallGrade);
 
             var facts = _root.Q<VisualElement>("nt-d-facts");

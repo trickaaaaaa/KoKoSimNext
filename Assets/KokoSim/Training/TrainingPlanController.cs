@@ -260,7 +260,7 @@ namespace KokoSim.Unity.Training
             var body = new VisualElement();
             body.AddToClassList("tp-slot__body");
             body.Add(Text(n.Name, "tp-slot__name f-display"));
-            body.Add(Text(n.GradeLabel + " " + n.HandLabel, "tp-slot__meta"));
+            body.Add(UiComponents.GradeMeta(n.GradeYear, n.HandLabel, "tp-slot__meta", "tp-slot__hand"));
             slot.Add(body);
 
             var idx = n.Index; // 捕捉
@@ -352,7 +352,7 @@ namespace KokoSim.Unity.Training
             var name = Text(r.Name, "trow__name f-display");
             name.RegisterCallback<ClickEvent>(_ => OpenModal(idx));
             idCell.Add(name);
-            idCell.Add(Text(r.GradeLabel + " " + r.HandLabel, "trow__meta"));
+            idCell.Add(UiComponents.GradeMeta(r.GradeYear, r.HandLabel, "trow__meta", "trow__hand"));
             row.Add(idCell);
 
             // 能力：打・走・守・投
@@ -398,7 +398,12 @@ namespace KokoSim.Unity.Training
             // 選手の見出し（背番号・名前・学年/投打＋カテゴリ別ランク。投/野ポジションは出さない）
             SetText("sel-num", v.SelNumText);
             SetText("sel-name", v.SelectedName);
-            SetText("sel-meta", v.SelYear + "・" + v.SelHand);
+            var selMeta = _root.Q<VisualElement>("sel-meta");
+            if (selMeta != null)
+            {
+                selMeta.Clear();
+                selMeta.Add(UiComponents.GradeMeta(v.SelGradeYear, v.SelHand, "tpm-head__meta", "tpm-head__hand"));
+            }
             var cats = _root.Q<VisualElement>("sel-cats");
             if (cats != null) { cats.Clear(); cats.Add(RankPairs(v.SelStrength, "tp-chip20")); }
 
@@ -750,7 +755,7 @@ namespace KokoSim.Unity.Training
 
                 var body = new VisualElement(); body.AddToClassList("tpc-row__body");
                 body.Add(Text(r.Name, "tpc-row__name f-display"));
-                body.Add(Text(r.GradeLabel + " " + r.HandLabel, "tpc-row__meta"));
+                body.Add(UiComponents.GradeMeta(r.GradeYear, r.HandLabel, "tpc-row__meta", "tpc-row__hand"));
                 row.Add(body);
 
                 row.Add(Text(r.PresetJp, "tpc-row__preset f-body-bd"));

@@ -15,7 +15,7 @@ namespace KokoSim.Unity.Shell
         public int ActiveIndex;
         public string Number = "–";
         public string Name = "";
-        public string GradeLabel = "3年";
+        public int GradeYear;
         public int Mental;
         /// <summary>スタメンで主将にしたときの底上げの段階（G〜S。式は engine CaptainEffectTiers）。</summary>
         public string StarterTier = "G";
@@ -146,7 +146,7 @@ namespace KokoSim.Unity.Shell
                     ActiveIndex = IndexIn(active, p),
                     Number = p.UniformNumber >= 1 ? p.UniformNumber.ToString() : "–",
                     Name = p.Name,
-                    GradeLabel = p.Grade + "年",
+                    GradeYear = p.Grade,
                     Mental = p.Mental,
                     StarterTier = CaptainEffectTiers.Starter(p).ToString(),
                     BenchTier = CaptainEffectTiers.Bench(p).ToString(),

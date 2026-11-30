@@ -34,7 +34,10 @@ namespace KokoSim.Unity.Tournament
         {
             public string Number;       // 背番号（丸バッジ・中立色。投打で塗り分けない, issue #379）
             public string Name;
-            public string Sub;          // 校名・学年・投打・守備位置
+            public string Sub;          // 校名・学年・投打（パンフレットHTML用の1行）
+            public string School;
+            public int Grade;           // 学年（1〜3）。画面では学年チップで出す
+            public string Hand;
             public string StatLine;     // 最速/防御率 or 打率/本塁打（今大会の実測値, issue #634）
             public string Blurb;
         }
@@ -43,7 +46,7 @@ namespace KokoSim.Unity.Tournament
         {
             public string Number;
             public string Name;         // 氏名（守備位置つき）
-            public string Grade;        // 「2年」
+            public int Grade;            // 学年（1〜3）。表示は学年チップ
             public string Hand;         // 「右投左打」
             // 今大会成績の3列（issue #634）。登板のある選手は投手の数字（防御率・投球回・奪三振）、
             // それ以外は打者の数字（打率・本塁打・打点）。出場が無ければ3つとも「—」。
@@ -172,6 +175,9 @@ namespace KokoSim.Unity.Tournament
                     Number = n.UniformNumber.ToString(),
                     Name = n.Name,
                     Sub = n.SchoolName + "・" + n.Grade + "年・" + n.HandednessLabel,
+                    School = n.SchoolName,
+                    Grade = n.Grade,
+                    Hand = n.HandednessLabel,
                     StatLine = n.StatLine,
                     Blurb = n.Blurb,
                 });
@@ -231,7 +237,7 @@ namespace KokoSim.Unity.Tournament
                 {
                     Number = m.UniformNumber.ToString(),
                     Name = m.Name,
-                    Grade = m.Grade + "年",
+                    Grade = m.Grade,
                     Hand = m.HandednessLabel,
                 };
                 FillStats(row, book?.Get(m.SourceId));
