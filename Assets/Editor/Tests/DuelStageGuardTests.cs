@@ -1208,20 +1208,35 @@ namespace KokoSim.EditorTests
             return sb.ToString();
         }
 
+        private static DuelStageRig FreshRig()
+        {
+            var r = new DuelStageRig();
+            if (!r.Available) { r.Dispose(); return null; }
+            r.EnsureSize(320, 180);
+            float step = 1f / DuelStageRig.PoseFps;
+            for (int i = 0; i < 24; i++) r.Tick(step);
+            return r;
+        }
+
         [Test]
         public void TmpDropSweep1858()
         {
-            var rig = Rig;
             var sb = new System.Text.StringBuilder();
             float d0 = DuelStageRig.CatchGloveDropMaxM, r0 = DuelStageRig.CatchGloveRiseMaxM;
             try
             {
-                foreach (var drop in new[] { 0.0f, 0.15f, 0.25f, 0.35f })
+                foreach (var drop in new[] { 0.0f, 0.15f, 0.25f })
                 {
                     DuelStageRig.CatchGloveDropMaxM = drop;
                     var rs = new List<SweepResult>();
-                    foreach (var c in SweepCases()) { rs.Add(RunSweepCase(rig, c)); rig.EndFieldPlay(); }
-                    foreach (var kind in new[] { "fly*", "liner*", "roll*", "runthru", "roll lat", "fly lat" })
+                    foreach (var c in SweepCases())
+                    {
+                        if (!c.RunThrough && c.DurS <= 0f) continue;
+                        var rig = FreshRig();
+                        if (rig == null) Assert.Ignore("rig unavailable");
+                        try { rs.Add(RunSweepCase(rig, c)); } finally { rig.Dispose(); }
+                    }
+                    foreach (var kind in new[] { "fly*", "liner*", "roll*", "runthru" })
                     {
                         float up = 0, ge = 0, pl = 0; int n = 0;
                         foreach (var r in rs)
