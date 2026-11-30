@@ -2541,3 +2541,29 @@ screens:
       - show: HomeDashboard
       - wait: 10
       - shot: 02-home-not-selected
+
+  - id: grade-chip-1828
+    name: "学年チップ（学年ごとの色）を全データ画面で確かめる：選手一覧・詳細／メンバー設定／スタメン設定／練習計画（一覧・個別指導の帯）／ホームの新入生カード（issue #1828）"
+    size: {w: 1600, h: 900}
+    steps:
+      - new_game: {seed: 1}
+      - shot: 00-home
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0, PlayerSelection.Pinned: true}
+      - show: PlayerList
+      - wait: 5
+      - shot: {name: 01-player-list, h: 1100}
+      - show: MemberSetting
+      - hover: .ms-fcard[0]
+      - shot: 02-member
+      - show: LineupSetting
+      - wait: 5
+      - shot: {name: 03-lineup, h: 1000}
+      - show: TrainingPlan
+      - call: Nominate(0)
+      - call: Nominate(3)
+      - wait: 5
+      - shot: {name: 04-training-list, h: 1000}
+      - call: OpenModal(0)
+      - wait: 5
+      - shot: 05-training-modal
