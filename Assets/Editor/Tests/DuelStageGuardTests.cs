@@ -1054,6 +1054,7 @@ namespace KokoSim.EditorTests
             public float PopMaxM;             // 捕球の時刻をまたぐ1コマ（1/60s）で描かれた球が動いた量（球自身の動きを含む参考値。判定には使わない）
             public float PlanLiftM;           // 捕球点の高さ − 捕球の瞬間の engine の球の高さ＝球を持ち上げる計画量（issue #1858）
             public float BallUpMaxM;          // 捕球前0.3秒の、描かれた球が engine の球より上へ持ち上がった量の最大
+            public float BallRiseM;           // 捕球前0.3秒に、描かれた球が（それまでの最低点から）上へ動いた量の最大＝ホップ（落ちる球は 0）
             public float GloveErrM;           // 捕球直前のコマの、ミット中心→捕球点の距離（＝捕った後に球がグラブへ飛び移る量）
             public float EngineHAtCatch, GloveYPlan;
         }
@@ -1132,6 +1133,7 @@ namespace KokoSim.EditorTests
             float dt = 1f / 60f;
             float tPrev = float.NaN; Vector3 dPrev = default, ePrev = default;
             float speedNum = 0f, speedDen = 0f; int nTail = 0;
+            float riseMin = float.MaxValue;
             Vector3 popPrev = default; bool havePop = false;
             for (float t = 0f; t < e.TCatch + 0.15f; t += dt)
             {
@@ -1157,6 +1159,8 @@ namespace KokoSim.EditorTests
                     if (t >= e.TCatch - 0.3f)
                     {
                         res.BallUpMaxM = Mathf.Max(res.BallUpMaxM, disp.y - eng.y);
+                        riseMin = Mathf.Min(riseMin, disp.y);
+                        res.BallRiseM = Mathf.Max(res.BallRiseM, disp.y - riseMin);
                         var dir = new Vector2(ed.x, ed.z);
                         if (dir.sqrMagnitude > 1e-8f)
                         {
@@ -1199,58 +1203,13 @@ namespace KokoSim.EditorTests
         {
             var ci = System.Globalization.CultureInfo.InvariantCulture;
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("case\tcaught\ttCatch\trunV\tgap\tpulled\tlineOff\tbodyShift\tbodyAlong\tbodyPerp\tballLatMax\tballAlongMax\tspeedRatio\tpopMax\tengineH\tpointY\tplanLift\tballUpMax\tgloveErr");
+            sb.AppendLine("case\tcaught\ttCatch\trunV\tgap\tpulled\tlineOff\tbodyShift\tbodyAlong\tbodyPerp\tballLatMax\tballAlongMax\tspeedRatio\tpopMax\tengineH\tpointY\tplanLift\tballUpMax\tgloveErr\tballRise");
             foreach (var r in rs)
-                sb.AppendLine(string.Format(ci, "{0}\t{1}\t{2:F2}\t{3:F1}\t{4:F2}\t{5:F2}\t{6:F3}\t{7:F2}\t{8:F2}\t{9:F2}\t{10:F3}\t{11:F3}\t{12:F2}\t{13:F2}\t{14:F3}\t{15:F3}\t{16:F3}\t{17:F3}\t{18:F3}",
+                sb.AppendLine(string.Format(ci, "{0}\t{1}\t{2:F2}\t{3:F1}\t{4:F2}\t{5:F2}\t{6:F3}\t{7:F2}\t{8:F2}\t{9:F2}\t{10:F3}\t{11:F3}\t{12:F2}\t{13:F2}\t{14:F3}\t{15:F3}\t{16:F3}\t{17:F3}\t{18:F3}\t{19:F3}",
                     r.C.Label, r.Caught ? 1 : 0, r.TCatch, r.RunSpeedAtCatch, r.GapM, r.PulledM, r.LineOffM, r.BodyShiftM, r.BodyAlongM, r.BodyPerpM,
                     r.BallLateralMaxM, r.BallAlongMaxM, r.SpeedRatio, r.PopMaxM,
-                    r.EngineHAtCatch, r.GloveYPlan, r.PlanLiftM, r.BallUpMaxM, r.GloveErrM));
+                    r.EngineHAtCatch, r.GloveYPlan, r.PlanLiftM, r.BallUpMaxM, r.GloveErrM, r.BallRiseM));
             return sb.ToString();
-        }
-
-        private static DuelStageRig FreshRig()
-        {
-            var r = new DuelStageRig();
-            if (!r.Available) { r.Dispose(); return null; }
-            r.EnsureSize(320, 180);
-            float step = 1f / DuelStageRig.PoseFps;
-            for (int i = 0; i < 24; i++) r.Tick(step);
-            return r;
-        }
-
-        [Test]
-        public void TmpDropSweep1858()
-        {
-            var sb = new System.Text.StringBuilder();
-            float d0 = DuelStageRig.CatchGloveDropMaxM, r0 = DuelStageRig.CatchGloveRiseMaxM;
-            try
-            {
-                foreach (var drop in new[] { 0.0f, 0.15f, 0.25f })
-                {
-                    DuelStageRig.CatchGloveDropMaxM = drop;
-                    var rs = new List<SweepResult>();
-                    foreach (var c in SweepCases())
-                    {
-                        if (!c.RunThrough && c.DurS <= 0f) continue;
-                        var rig = FreshRig();
-                        if (rig == null) Assert.Ignore("rig unavailable");
-                        try { rs.Add(RunSweepCase(rig, c)); } finally { rig.Dispose(); }
-                    }
-                    foreach (var kind in new[] { "fly*", "liner*", "roll*", "runthru" })
-                    {
-                        float up = 0, ge = 0, pl = 0; int n = 0;
-                        foreach (var r in rs)
-                        {
-                            if (!r.Caught || !r.C.Label.StartsWith(kind)) continue;
-                            n++; up = Mathf.Max(up, r.BallUpMaxM); ge = Mathf.Max(ge, r.GloveErrM); pl = Mathf.Max(pl, r.PlanLiftM);
-                        }
-                        sb.AppendLine($"drop={drop:F2}\t{kind}\tn={n}\tballUpMax={up:F3}\tplanLiftMax={pl:F3}\tgloveErrMax={ge:F3}");
-                    }
-                    System.IO.File.WriteAllText(System.IO.Path.Combine(Application.dataPath, "..", "out", $"issue1858-drop{drop:F2}.tsv"), SweepTable(rs));
-                }
-            }
-            finally { DuelStageRig.CatchGloveDropMaxM = d0; DuelStageRig.CatchGloveRiseMaxM = r0; }
-            System.IO.File.WriteAllText(System.IO.Path.Combine(Application.dataPath, "..", "out", "issue1858-dropsweep.txt"), sb.ToString());
         }
 
         /// <summary>
@@ -1281,6 +1240,10 @@ namespace KokoSim.EditorTests
                 caught++;
                 if (r.BallLateralMaxM > 0.03f) bad.AppendLine($"{r.C.Label}: 球が線から横へ {r.BallLateralMaxM:F3}m");
                 if (r.C.Roll && r.SpeedRatio < 0.75f) bad.AppendLine($"{r.C.Label}: 捕球直前の球の速さが engine の {r.SpeedRatio:P0}");
+                // 捕球前0.3秒に球が下から持ち上がらない（ゴロ・低いライナーは、グラブが球の高さへ下りて迎える・issue #1858）
+                if (r.BallRiseM > 0.05f) bad.AppendLine($"{r.C.Label}: 球が捕球の前に {r.BallRiseM:F3}m 持ち上がる（捕球点の高さ {r.GloveYPlan:F2}m・engine の球 {r.EngineHAtCatch:F2}m）");
+                // 捕った瞬間に球がグラブへ飛び移らない＝捕球直前のコマのグラブが捕球点に届いている
+                if (r.GloveErrM > 0.10f) bad.AppendLine($"{r.C.Label}: 捕球直前のグラブが捕球点から {r.GloveErrM:F3}m（球が捕った瞬間に飛び移る）");
             }
             Assert.That(caught, Is.GreaterThan(rs.Count / 2), "前提: 捕球の予定が組めた本数");
             Assert.That(bad.Length, Is.EqualTo(0), "捕球の直前に球が線を外れる／減速して吸い込まれる:\n" + bad);
