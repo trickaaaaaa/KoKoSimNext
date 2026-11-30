@@ -1038,7 +1038,8 @@ namespace KokoSim.EditorTests
             public float ShortM;      // 野手が捕球点へ届ききらない量（engine の移動の終点が捕球点の手前）
             public float RunSpeed;
             public bool RunThrough;   // 走者ありの外野ゴロを走りながら掬う（RunIn・issue #1079）
-            public string Label => $"{(Roll ? (RunThrough ? "runthru" : "roll") : "fly")} lat={LateralM:+0;-0;0} depth={DepthM:+0;-0;0} short={ShortM:0.0} v={RunSpeed:0.0}";
+            public bool Liner;        // 低いライナー（頂点 1.8m・最後までグラブの高さを下回りうる。issue #1858）
+            public string Label => $"{(Roll ? (RunThrough ? "runthru" : "roll") : (Liner ? "liner" : "fly"))} lat={LateralM:+0;-0;0} depth={DepthM:+0;-0;0} short={ShortM:0.0} v={RunSpeed:0.0}";
         }
 
         private struct SweepResult
@@ -1050,6 +1051,10 @@ namespace KokoSim.EditorTests
             public float BallAlongMaxM;       // 同・線に沿った遅れの最大
             public float SpeedRatio;          // 捕球直前（最後の3コマ）の描かれた球の速さ ÷ engine の速さ
             public float PopMaxM;             // 捕球の時刻をまたぐ1コマ（1/60s）で描かれた球が動いた量（球自身の動きを含む参考値。判定には使わない）
+            public float PlanLiftM;           // 捕球点の高さ − 捕球の瞬間の engine の球の高さ＝球を持ち上げる計画量（issue #1858）
+            public float BallUpMaxM;          // 捕球前0.3秒の、描かれた球が engine の球より上へ持ち上がった量の最大
+            public float GloveErrM;           // 捕球直前のコマの、ミット中心→捕球点の距離（＝捕った後に球がグラブへ飛び移る量）
+            public float EngineHAtCatch, GloveYPlan;
         }
 
         private static KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay SweepPlay(SweepCase c)
@@ -1067,7 +1072,7 @@ namespace KokoSim.EditorTests
                 Kind = c.Roll ? KokoSim.Engine.Match.Timeline.BallSegmentKind.Roll : KokoSim.Engine.Match.Timeline.BallSegmentKind.Flight,
                 T0 = 0.85, T1 = tEnd,
                 From = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 0), To = land,
-                ApexHeightM = c.Roll ? 0 : 22.0, LaunchHeightM = 1.0,
+                ApexHeightM = c.Roll ? 0 : (c.Liner ? 1.8 : 22.0), LaunchHeightM = 1.0,
             };
             var tl = new KokoSim.Engine.Match.Timeline.PlayTimeline
             {
@@ -1106,6 +1111,8 @@ namespace KokoSim.EditorTests
             var pb = KokoSim.Engine.Match.Timeline.Playback.PlaybackEvaluator.FielderAt(play, e.Pos, e.TCatch + 0.05f).Pos;
             var v = new Vector2((float)(pb.X - pa.X), (float)(pb.Y - pa.Y)) / 0.1f;
             res.RunSpeedAtCatch = v.magnitude;
+            res.EngineHAtCatch = e.EngineAtCatch.y; res.GloveYPlan = e.Point.y;
+            res.PlanLiftM = e.Point.y - e.EngineAtCatch.y;
             if (v.magnitude > 0.5f && res.BodyShiftM > 1e-4f)
             {
                 var vd = v.normalized;
@@ -1140,6 +1147,7 @@ namespace KokoSim.EditorTests
                     if (t >= e.TCatch - 3.5f * dt) { speedNum += dd.magnitude; speedDen += ed.magnitude; nTail++; }
                     if (t >= e.TCatch - 0.3f)
                     {
+                        res.BallUpMaxM = Mathf.Max(res.BallUpMaxM, disp.y - eng.y);
                         var dir = new Vector2(ed.x, ed.z);
                         if (dir.sqrMagnitude > 1e-8f)
                         {
@@ -1153,6 +1161,8 @@ namespace KokoSim.EditorTests
                 tPrev = t; dPrev = disp; ePrev = eng;
             }
             res.SpeedRatio = speedDen > 1e-4f ? speedNum / speedDen : 1f;
+            var ge = rig.CatchGloveErrForTest();
+            res.GloveErrM = ge.Length > 0 ? ge[0] : -1f;
             return res;
         }
 
@@ -1166,17 +1176,21 @@ namespace KokoSim.EditorTests
             foreach (var lat in new[] { -16f, -10f, 10f, 16f })
             foreach (var depth in new[] { 0f, 8f, -8f })
                 yield return new SweepCase { Roll = true, RunThrough = true, LateralM = lat, DepthM = depth, ShortM = 0f, RunSpeed = 7f };
+            foreach (var lat in new[] { 0f, -16f, -10f, 10f, 16f })
+            foreach (var depth in new[] { 0f, 8f, -8f })
+                yield return new SweepCase { Liner = true, LateralM = lat, DepthM = depth, ShortM = 0f, RunSpeed = 7f };
         }
 
         private static string SweepTable(List<SweepResult> rs)
         {
             var ci = System.Globalization.CultureInfo.InvariantCulture;
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("case\tcaught\ttCatch\trunV\tgap\tpulled\tlineOff\tbodyShift\tbodyAlong\tbodyPerp\tballLatMax\tballAlongMax\tspeedRatio\tpopMax");
+            sb.AppendLine("case\tcaught\ttCatch\trunV\tgap\tpulled\tlineOff\tbodyShift\tbodyAlong\tbodyPerp\tballLatMax\tballAlongMax\tspeedRatio\tpopMax\tengineH\tpointY\tplanLift\tballUpMax\tgloveErr");
             foreach (var r in rs)
-                sb.AppendLine(string.Format(ci, "{0}\t{1}\t{2:F2}\t{3:F1}\t{4:F2}\t{5:F2}\t{6:F3}\t{7:F2}\t{8:F2}\t{9:F2}\t{10:F3}\t{11:F3}\t{12:F2}\t{13:F2}",
+                sb.AppendLine(string.Format(ci, "{0}\t{1}\t{2:F2}\t{3:F1}\t{4:F2}\t{5:F2}\t{6:F3}\t{7:F2}\t{8:F2}\t{9:F2}\t{10:F3}\t{11:F3}\t{12:F2}\t{13:F2}\t{14:F3}\t{15:F3}\t{16:F3}\t{17:F3}\t{18:F3}",
                     r.C.Label, r.Caught ? 1 : 0, r.TCatch, r.RunSpeedAtCatch, r.GapM, r.PulledM, r.LineOffM, r.BodyShiftM, r.BodyAlongM, r.BodyPerpM,
-                    r.BallLateralMaxM, r.BallAlongMaxM, r.SpeedRatio, r.PopMaxM));
+                    r.BallLateralMaxM, r.BallAlongMaxM, r.SpeedRatio, r.PopMaxM,
+                    r.EngineHAtCatch, r.GloveYPlan, r.PlanLiftM, r.BallUpMaxM, r.GloveErrM));
             return sb.ToString();
         }
 

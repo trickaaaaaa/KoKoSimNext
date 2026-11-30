@@ -2977,6 +2977,15 @@ namespace KokoSim.Unity.Match
             return r.ToArray();
         }
 
+        /// <summary>EditMode テスト用（issue #1858）: 球を捕る予定ごとの、捕球直前のコマのミット中心→捕球点の距離[m]（未計測は −1）。</summary>
+        internal float[] CatchGloveErrForTest()
+        {
+            var r = new List<float>();
+            foreach (var e in _catchEvents)
+                if (HoldsBall(e.Kind)) r.Add(e.GloveErrM);
+            return r.ToArray();
+        }
+
         /// <summary>EditMode テスト用（issue #1768）: いま描かれている球の位置（stage-local）。<see cref="SetFieldTime"/>＋Tick の後に読む。</summary>
         internal Vector3 BallLocalPointForTest() => _ball == null ? Vector3.zero : _ball.transform.localPosition;
 
