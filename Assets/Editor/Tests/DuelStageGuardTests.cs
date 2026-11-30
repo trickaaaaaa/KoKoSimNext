@@ -1054,7 +1054,7 @@ namespace KokoSim.EditorTests
             public float PopMaxM;             // 捕球の時刻をまたぐ1コマ（1/60s）で描かれた球が動いた量（球自身の動きを含む参考値。判定には使わない）
             public float PlanLiftM;           // 捕球点の高さ − 捕球の瞬間の engine の球の高さ＝球を持ち上げる計画量（issue #1858）
             public float BallUpMaxM;          // 捕球前0.3秒の、描かれた球が engine の球より上へ持ち上がった量の最大
-            public float BallRiseM;           // 捕球前0.3秒に、描かれた球が（それまでの最低点から）上へ動いた量の最大＝ホップ（落ちる球は 0）
+            public float BallRiseM;           // 捕球前0.3秒に、描かれた球が engine の球より余計に上へ動いた量の積み上げ＝ホップ（落ちる球は 0）
             public float GloveErrM;           // 捕球直前のコマの、ミット中心→捕球点の距離（＝捕った後に球がグラブへ飛び移る量）
             public float EngineHAtCatch, GloveYPlan;
         }
@@ -1133,7 +1133,7 @@ namespace KokoSim.EditorTests
             float dt = 1f / 60f;
             float tPrev = float.NaN; Vector3 dPrev = default, ePrev = default;
             float speedNum = 0f, speedDen = 0f; int nTail = 0;
-            float riseMin = float.MaxValue;
+            float riseSum = 0f;
             Vector3 popPrev = default; bool havePop = false;
             for (float t = 0f; t < e.TCatch + 0.15f; t += dt)
             {
@@ -1159,8 +1159,9 @@ namespace KokoSim.EditorTests
                     if (t >= e.TCatch - 0.3f)
                     {
                         res.BallUpMaxM = Mathf.Max(res.BallUpMaxM, disp.y - eng.y);
-                        riseMin = Mathf.Min(riseMin, disp.y);
-                        res.BallRiseM = Mathf.Max(res.BallRiseM, disp.y - riseMin);
+                        // 描かれた球が上へ動いた分から、engine の球自身が上へ動いた分を引いたものの積み上げ（落ちる球は 0）
+                        riseSum += Mathf.Max(0f, Mathf.Max(0f, disp.y - dPrev.y) - Mathf.Max(0f, eng.y - ePrev.y));
+                        res.BallRiseM = riseSum;
                         var dir = new Vector2(ed.x, ed.z);
                         if (dir.sqrMagnitude > 1e-8f)
                         {
