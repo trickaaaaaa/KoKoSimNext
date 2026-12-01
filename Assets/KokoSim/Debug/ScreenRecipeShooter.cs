@@ -64,8 +64,17 @@ namespace KokoSim.Unity.Debugging
                 yield return null;
             }
 
+            // 起動直後は裏の仕事（BackgroundGameOp）やロードの幕が残っていることがある。落ち着くまで数コマ待ってから始める
+            for (int calm = 0; calm < 10 && waited < 60f; waited += Time.unscaledDeltaTime)
+            {
+                calm = BackgroundGameOp.Running || LoadingPopup.Requested || LoadingPopup.Visible ? 0 : calm + 1;
+                yield return null;
+            }
+
             foreach (var id in _ids)
             {
+                // 前のレシピの「準備中」の幕が最低表示時間ぶん残っていると、次のレシピの最初の絵に重なって写る
+                foreach (var x in WaitPopupTail()) yield return x;
                 var errors = new List<string>();
                 if (!ScreenRecipes.TryGet(id, out var recipe, errors))
                 {
@@ -81,6 +90,17 @@ namespace KokoSim.Unity.Debugging
             File.WriteAllText(RunMarkerPath, runLog.ToString());
             Debug.Log("[screen-capture] 終了\n" + runLog);
             UnityEditor.EditorApplication.isPlaying = false;
+        }
+
+        /// <summary>手で出していない幕（画面切替のロード表示が最低表示時間ぶん残っている分）が消えるまで待つ（最大3秒）。</summary>
+        private static IEnumerable WaitPopupTail()
+        {
+            float waited = 0f;
+            while (LoadingPopup.Visible && !LoadingPopup.Requested && waited < 3f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
         }
 
         private static void WriteOutcome(string id, bool ok, List<string> errors, string summaryJson)
@@ -509,19 +529,28 @@ namespace KokoSim.Unity.Debugging
                     yield return null;
                 }
                 router.ShowDeferred(screen);
-                float waited = 0f;
+                float waited = 0f, sinceAsk = 0f;
                 while (router.CurrentScreen != screen && waited < ScreenWaitSeconds)
                 {
                     waited += Time.unscaledDeltaTime;
+                    sinceAsk += Time.unscaledDeltaTime;
+                    // 起動直後に要求が取りこぼされても進めるよう、数秒ごとに出し直す
+                    if (sinceAsk >= 3f) { router.ShowDeferred(screen); sinceAsk = 0f; }
                     yield return null;
                 }
-                if (router.CurrentScreen != screen) { Fail(s, $"画面 {screen} に切り替わらない（いま {router.CurrentScreen}）"); yield break; }
+                if (router.CurrentScreen != screen)
+                {
+                    Fail(s, $"画面 {screen} に切り替わらない（いま {router.CurrentScreen}・裏処理={BackgroundGameOp.Running}・幕={LoadingPopup.Requested}/{LoadingPopup.Visible}）");
+                    yield break;
+                }
                 // 開き直しのときは、ルータの Update が実際に SetActive(true) するまで待つ
                 for (int i = 0; i < 120 && !IsActive(screen); i++) yield return null;
                 if (!IsActive(screen)) { Fail(s, $"画面 {screen} が表示されない"); yield break; }
                 // OnEnable の組み立てとレイアウトを1巡させる
                 yield return null;
                 yield return null;
+                // 重い画面へ入るときの「準備中」の幕は、画面が出たあとも最低表示時間ぶん残る＝消えてから次へ（絵に写さない）
+                foreach (var x in WaitPopupTail()) yield return x;
             }
 
             /// <summary>
