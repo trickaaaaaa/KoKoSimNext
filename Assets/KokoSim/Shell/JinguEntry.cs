@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Core;
@@ -9,16 +10,20 @@ namespace KokoSim.Unity.Shell
 {
     /// <summary>
     /// 明治神宮大会（高校の部）への遷移（設計書05 §1.5b）。地区大会10校ぶんの王者によるトーナメント。
-    /// 地区大会の後始末から直接つなぐ（暦の週を持たない・<see cref="RegionalEntry"/> と同じ理由）。
+    /// 地区大会の後始末が <see cref="ContinueFrom"/> を呼んだ時点で出場校・シードは確定するが、開幕日
+    /// （既定11月15日）までの間隔が1週以上空くときは<see cref="RegionalEntry"/> と同じく通常モードへ戻し、
+    /// 開幕日が入る暦週（<see cref="OpenIfPending"/>）まで控える（issue #1847）。
     /// </summary>
     public static class JinguEntry
     {
         private static readonly NationCoefficients NationCoeff = new NationCoefficients();
+        private static readonly SeasonCalendar Cal = new SeasonCalendar();
         private const int ManagerSchoolId = -1;
 
         /// <summary>
         /// 自地区の順位付き出場校ID（<paramref name="myRegionPlacement"/>、先頭が地区王者）から神宮大会へ
         /// つなぐ。<see cref="RegionalEntry"/> の対話/同期どちらの経路からも呼ばれる共通の入口。
+        /// 出場校は確定するが、開幕が間隔待ちのときは解決を <see cref="OpenIfPending"/> へ控える。
         /// </summary>
         /// <returns>自校が神宮大会に出場した（＝対話モードで神宮大会に入った）か。</returns>
         public static bool ContinueFrom(string myRegion, IReadOnlyList<int> myRegionPlacement, int yearIndex)
@@ -58,11 +63,80 @@ namespace KokoSim.Unity.Shell
 
             if (championIsManager)
             {
-                // 地区王者として神宮大会へ進むことをマネージャーが会話で知らせる（issue #1846）。
+                // 地区王者として神宮大会へ進むことをマネージャーが会話で知らせる（issue #1846）。これは
+                // 間隔が空くときも控える前に出す（決定とUI提示の分離・RegionalEntry.Start と同じ）。
                 var regionName = RegionalEntry.RegionDisplayName(myRegion);
                 EventService.PushUncapped(RegionalQualifyScene.JinguEventId, null,
                     PresentedEffect.Good(RegionalQualifyScene.JinguResultLine(regionName, DisplayNames.Current.Jingu)),
                     yearIndex, new Dictionary<string, string> { ["region"] = regionName });
+            }
+
+            // 開幕日（既定11月15日）までの間隔が1週以上空くときは、即座に連鎖せず通常モードへ戻し、
+            // 開幕日が入る暦週まで控える（出場校・シードは確定済み＝開幕時に乱数を引き直さない。issue #1847）。
+            if (TournamentDate.GapWeeksBeforeOpening(TournamentEntry.Schedule, Cal, TournamentKind.Jingu, GameClock.Week) >= 1)
+            {
+                GameSession.Current.SetPendingJinguOpening(field.Select(s => s.Id).ToList(), title, yearIndex, myRegionPlacement);
+                return false;
+            }
+
+            return ResolveField(field, seed, title, championIsManager, myRegion, myRegionChampionId, otherRegions, myRegionPlacement, yearIndex);
+        }
+
+        /// <summary>
+        /// 開幕日が入る暦週に呼ぶ（<see cref="GameClock"/> の週送りフックから）。地区大会の後始末で控えた
+        /// 出場校・シードを、実際の神宮大会（対話／観ずに同期解決）へ入れる（issue #1847）。
+        /// </summary>
+        /// <returns>自校が神宮大会に対話で入ったか。</returns>
+        public static bool OpenIfPending()
+        {
+            var fieldIds = GameSession.Current.PendingJinguOpeningFieldIds;
+            if (fieldIds == null || fieldIds.Count == 0) return false;   // 控えなし（未確定 or 既に開幕済み）
+
+            var title = GameSession.Current.PendingJinguOpeningTitle;
+            var yearIndex = GameSession.Current.PendingJinguOpeningYearIndex;
+            IReadOnlyList<int> myRegionPlacement = (IReadOnlyList<int>)GameSession.Current.PendingJinguOpeningMyRegionPlacementIds
+                ?? Array.Empty<int>();
+            GameSession.Current.ClearPendingJinguOpening();
+            if (yearIndex != GameClock.YearIndex) return false;   // 開けないまま年度を跨いだ控えは捨てる（古い年の大会を開かない）
+
+            // 控えの間に終了→ロードすると全国裏試合の結果（セーブに載らない）が空になり、神宮大会とセンバツ選考が
+            // 丸ごと飛ぶ。同じシードで積み直す（手元にあれば何もしない・issue #1847）。
+            TournamentEntry.EnsureAutumnBackgroundResults(yearIndex);
+
+            var field = new List<School>(fieldIds.Count);
+            foreach (var id in fieldIds)
+            {
+                var s = id == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(id);
+                if (s != null) field.Add(s);
+            }
+            var championIsManager = fieldIds.Count > 0 && fieldIds[0] == ManagerSchoolId;
+            var seed = GameSeed.Master ^ (ulong)(9600 + yearIndex * 10 + (int)TournamentKind.Jingu);
+            var myRegion = PrefectureNames.RegionOf(NationService.PrefectureId);
+
+            // センバツ選考（ContinueFrom の非王者経路）が使う自地区の順位は、確定時点で控えておいた値を使う
+            // （控えのあいだに GameSession.MyRegionPlacementIds 側が別の理由で動いても引かれない・issue #1847）。
+            // 他地区の結果は、他県の秋季県大会・地区大会の結果が控えの間に増減しない（開幕を待っているのは
+            // 自地区の神宮進出だけ）ので再計算して安全（乱数は専用Forkで本編へ波及しない）。
+            IReadOnlyList<RegionalResult> otherRegions;
+            using (WrapUpTimings.Measure("3b 他地区の地区大会 ComputeOtherRegions（神宮開幕時の再計算）"))
+                otherRegions = ComputeOtherRegions(myRegion, yearIndex);
+            var myRegionChampionId = myRegionPlacement.Count > 0 ? myRegionPlacement[0] : ManagerSchoolId;
+
+            return ResolveField(field, seed, title, championIsManager, myRegion, myRegionChampionId, otherRegions, myRegionPlacement, yearIndex);
+        }
+
+        /// <summary>
+        /// 確定済みの出場校を実際に解決する（対話プレイ or 観ずに同期解決してセンバツ選考へ）。即座連鎖・
+        /// 開幕週待ちのどちらの経路からも呼ぶ共通の末尾（issue #1847）。
+        /// </summary>
+        /// <returns>自校が神宮大会に対話で入ったか。</returns>
+        private static bool ResolveField(
+            List<School> field, ulong seed, string title, bool championIsManager,
+            string myRegion, int myRegionChampionId, IReadOnlyList<RegionalResult> otherRegions,
+            IReadOnlyList<int> myRegionPlacement, int yearIndex)
+        {
+            if (championIsManager)
+            {
                 var manager = RegionalEntry.ManagerSchool();
                 // 他地区の王者は県大会の個人成績が無い＝試合中の相手の成績が「—」になる。県大会の道のりを打ち直して通算へ積む
                 // （地区大会で積んだ校は積み済みの目印で飛ばす。issue #1850）。

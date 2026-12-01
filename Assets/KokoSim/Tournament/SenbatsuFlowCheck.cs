@@ -56,18 +56,35 @@ namespace KokoSim.Unity.Tournament
             Note("週: " + GameClock.Week + "（秋季大会後の連鎖が済んだ時点） mode=" + GameSession.Current.Mode
                 + " inTournament=" + GameSession.Current.InTournament
                 + (GameSession.Current.InTournament ? " kind=" + GameSession.Current.Kind : ""));
-            // 県大会の順位で地区大会へ・地区優勝で神宮大会へ進む会話が、1回ずつ積まれている（issue #1846）。
+            // 県大会の順位で地区大会へ進む会話は、県大会が終わった直後に積まれる（issue #1846・#1847でも
+            // 即座のまま＝「決まった」と「開幕する」を分けた＝PushQualifyScene 参照）。
             // 都大会・全道大会が地区大会を兼ねる地区では地区大会の会話は出ない。
             var singlePref = RegionalFormatProvider.ForRegion(
                 KokoSim.Engine.Nation.PrefectureNames.RegionOf(NationService.PrefectureId))?.SinglePrefecture == true;
             Check("地区大会へ進む会話が" + (singlePref ? "出ない（単独県開催）" : "1回だけ積まれた"),
                 CountQueued(RegionalQualifyScene.RegionalEventId) == (singlePref ? 0 : 1),
                 "count=" + CountQueued(RegionalQualifyScene.RegionalEventId));
+            foreach (var e in EventService.Pending)
+                if (e.Id == RegionalQualifyScene.RegionalEventId)
+                    Note(e.Id + " 結果行: " + (e.Effect != null ? e.Effect.Sentence : "(なし)") + " ／ 要約: " + e.FeedText);
+
+            // 地区大会・神宮大会は、開幕日までの間隔が1週以上空くときは通常モードへ戻り、開幕週まで待つ
+            // （issue #1847）。会話（上）は決まった直後に出るが、実際の開幕は週を挟んでから（1つずつ順に進む）。
+            Check("秋季大会後は通常モードへ戻った（地区大会の間隔待ち）",
+                GameSession.Current.Mode == GameMode.Normal, "mode=" + GameSession.Current.Mode);
+            yield return StartCoroutine(AdvanceThroughPendingOpening(TournamentKind.Regional, cal));
+            Note("週: " + GameClock.Week + "（地区大会の開幕待ちを消化した時点）");
+
+            // 地区王者として神宮大会へ進む会話は、地区大会が実際に決着した時点（即座連鎖 or 開幕週消化後）で積まれる。
             Check("神宮大会へ進む会話が1回だけ積まれた", CountQueued(RegionalQualifyScene.JinguEventId) == 1,
                 "count=" + CountQueued(RegionalQualifyScene.JinguEventId));
             foreach (var e in EventService.Pending)
-                if (e.Id == RegionalQualifyScene.RegionalEventId || e.Id == RegionalQualifyScene.JinguEventId)
+                if (e.Id == RegionalQualifyScene.JinguEventId)
                     Note(e.Id + " 結果行: " + (e.Effect != null ? e.Effect.Sentence : "(なし)") + " ／ 要約: " + e.FeedText);
+
+            yield return StartCoroutine(AdvanceThroughPendingOpening(TournamentKind.Jingu, cal));
+            Note("週: " + GameClock.Week + "（神宮大会の開幕待ちを消化した時点）");
+
             var pending = GameSession.Current.PendingSenbatsuFieldIds;
             Check("センバツ32校が確定した", pending != null && pending.Count == 32,
                 "count=" + (pending == null ? 0 : pending.Count));
@@ -196,6 +213,57 @@ namespace KokoSim.Unity.Tournament
                 Note(kind + " の結果: " + (champ ? "優勝" : "敗退"));
                 HomeState.Current.DismissResult();
                 yield return null;
+            }
+        }
+
+        /// <summary>
+        /// 地区大会・神宮大会の開幕待ち（issue #1847）を1つ分進める。前段の大会の後始末時点で間隔が
+        /// 空かず既に即座連鎖済み（控えが空）なら何もしない。控えがあれば通常モードのまま開幕週まで進め、
+        /// 開幕週で対話（自校出場）／観ずに同期解決（非出場）のどちらに入ったかを確かめる。
+        /// </summary>
+        private IEnumerator AdvanceThroughPendingOpening(TournamentKind kind, SeasonCalendar cal)
+        {
+            int fieldCount;
+            bool hasManager;
+            switch (kind)
+            {
+                case TournamentKind.Regional:
+                    fieldCount = GameSession.Current.PendingRegionalOpeningFieldIds.Count;
+                    hasManager = GameSession.Current.PendingRegionalOpeningHasManager;
+                    break;
+                case TournamentKind.Jingu:
+                    fieldCount = GameSession.Current.PendingJinguOpeningFieldIds.Count;
+                    hasManager = GameSession.Current.PendingJinguOpeningHasManager;
+                    break;
+                default:
+                    yield break;
+            }
+
+            if (fieldCount == 0)
+            {
+                Note(kind + ": 控えなし（間隔が空かず既に即座連鎖済み、または自地区が未整備）");
+                yield break;
+            }
+
+            var openWeek = TournamentDate.OpeningWeek(TournamentEntry.Schedule, cal, kind);
+            var toOpen = openWeek - GameClock.Week;
+            Note(kind + ": 開幕週まで " + toOpen + " 週（控え=" + fieldCount + "校・自校出場=" + hasManager + "）");
+            EventService.Clear();
+            if (toOpen > 0) GameClock.Advance(toOpen);
+            yield return null;
+            Check(kind + " 開幕週に到達", GameClock.Week == openWeek, "week=" + GameClock.Week);
+
+            if (hasManager)
+            {
+                Check(kind + " 開幕週に対話モードへ入った",
+                    GameSession.Current.InTournament && GameSession.Current.Kind == kind,
+                    "mode=" + GameSession.Current.Mode);
+                yield return StartCoroutine(PlayChainToCompletion());
+            }
+            else
+            {
+                Check(kind + " 開幕週に観ずに同期解決した（対話モードへ入らない）",
+                    GameSession.Current.Mode == GameMode.Normal, "mode=" + GameSession.Current.Mode);
             }
         }
 
