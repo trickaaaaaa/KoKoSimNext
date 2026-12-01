@@ -286,7 +286,35 @@ public static class CameraPlanBuilder
     {
         var lastEvent = LastEventTime(play);
         if (!double.IsFinite(lastEvent)) return double.PositiveInfinity;
-        return Math.Min(lastEvent + ReturnToWideDelaySeconds, LastBallEndTime(play) + DeadBallLingerSeconds);
+        var deadAt = LastBallEndTime(play) + DeadBallLingerSeconds;
+        if (PendingOutTime(play) is { } outAt)
+            deadAt = Math.Max(deadAt, outAt + ReturnToWideDelaySeconds);
+        return Math.Min(lastEvent + ReturnToWideDelaySeconds, deadAt);
+    }
+
+    /// <summary>最後の送球の終点がレッグの終端と同じ塁とみなす距離（m）。</summary>
+    private const double BallAtBaseRadiusM = 2.0;
+
+    /// <summary>
+    /// 球が先に着いて走者を待っている塁で、その走者がアウトになる時刻（issue #1938）。無ければ null。
+    /// 球は止まっていてもタッチがまだ残っている＝死んだ球ではないので、それまで枠を塁から離さない。
+    /// </summary>
+    private static double? PendingOutTime(PlaybackPlay play)
+    {
+        if (play.Ball.Count == 0) return null;
+        var ballEnd = LastBallEndTime(play);
+        var at = PlaybackEvaluator.BallAt(play, ballEnd);
+        if (!at.HasValue) return null;
+        double? outAt = null;
+        foreach (var runner in play.Runners)
+            foreach (var seg in runner.Segs)
+            {
+                if (!seg.OutAtEnd || seg.T1 <= ballEnd || seg.T1 <= (outAt ?? 0.0)) continue;
+                var dx = seg.To.X - at.Value.X;
+                var dy = seg.To.Y - at.Value.Y;
+                if (dx * dx + dy * dy <= BallAtBaseRadiusM * BallAtBaseRadiusM) outAt = seg.T1;
+            }
+        return outAt;
     }
 
     /// <summary>全ボールセグメントが終わる時刻（セグメントが無ければ 0）。死んだ球の判定（issue #441）用。</summary>
@@ -459,6 +487,10 @@ public static class CameraPlanBuilder
         if (leadT >= wideStart)
         {
             if (fr.ReturnsToWide) return Wide();
+            // 球が待っていた塁で走者を刺したプレーは、再生が終わるまでその塁の枠のまま止める（issue #1938）。
+            // 打者走者を追うと、タッチの直後に何も無い地面へ流れる。
+            if (PendingOutTime(play) is not null)
+                return RawTargetAt(play, wideStart, wideStart, fr, double.PositiveInfinity);
             // 全景へ戻さない（issue field-view-cut-back-sooner ④）。まだ走っている走者が居るなら
             // その走者が走っている**塁間まるごと**を収める（本塁打の一周。止めた枠のままだと枠外へ出ていく）。
             // ⚠ 枠を「走者の現在地＋向かう塁」にしてはいけない。塁に近づくほど箱が点へ縮んで**ズームが
