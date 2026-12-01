@@ -56,17 +56,16 @@ namespace KokoSim.Unity.Tournament
             Note("週: " + GameClock.Week + "（秋季大会後の連鎖が済んだ時点） mode=" + GameSession.Current.Mode
                 + " inTournament=" + GameSession.Current.InTournament
                 + (GameSession.Current.InTournament ? " kind=" + GameSession.Current.Kind : ""));
-            // 県大会の順位で地区大会へ・地区優勝で神宮大会へ進む会話が、1回ずつ積まれている（issue #1846）。
+            // 県大会の順位で地区大会へ進む会話は、県大会が終わった直後に積まれる（issue #1846・#1847でも
+            // 即座のまま＝「決まった」と「開幕する」を分けた＝PushQualifyScene 参照）。
             // 都大会・全道大会が地区大会を兼ねる地区では地区大会の会話は出ない。
             var singlePref = RegionalFormatProvider.ForRegion(
                 KokoSim.Engine.Nation.PrefectureNames.RegionOf(NationService.PrefectureId))?.SinglePrefecture == true;
             Check("地区大会へ進む会話が" + (singlePref ? "出ない（単独県開催）" : "1回だけ積まれた"),
                 CountQueued(RegionalQualifyScene.RegionalEventId) == (singlePref ? 0 : 1),
                 "count=" + CountQueued(RegionalQualifyScene.RegionalEventId));
-            Check("神宮大会へ進む会話が1回だけ積まれた", CountQueued(RegionalQualifyScene.JinguEventId) == 1,
-                "count=" + CountQueued(RegionalQualifyScene.JinguEventId));
             foreach (var e in EventService.Pending)
-                if (e.Id == RegionalQualifyScene.RegionalEventId || e.Id == RegionalQualifyScene.JinguEventId)
+                if (e.Id == RegionalQualifyScene.RegionalEventId)
                     Note(e.Id + " 結果行: " + (e.Effect != null ? e.Effect.Sentence : "(なし)") + " ／ 要約: " + e.FeedText);
 
             // 地区大会・神宮大会は、開幕日までの間隔が1週以上空くときは通常モードへ戻り、開幕週まで待つ
@@ -75,6 +74,14 @@ namespace KokoSim.Unity.Tournament
                 GameSession.Current.Mode == GameMode.Normal, "mode=" + GameSession.Current.Mode);
             yield return StartCoroutine(AdvanceThroughPendingOpening(TournamentKind.Regional, cal));
             Note("週: " + GameClock.Week + "（地区大会の開幕待ちを消化した時点）");
+
+            // 地区王者として神宮大会へ進む会話は、地区大会が実際に決着した時点（即座連鎖 or 開幕週消化後）で積まれる。
+            Check("神宮大会へ進む会話が1回だけ積まれた", CountQueued(RegionalQualifyScene.JinguEventId) == 1,
+                "count=" + CountQueued(RegionalQualifyScene.JinguEventId));
+            foreach (var e in EventService.Pending)
+                if (e.Id == RegionalQualifyScene.JinguEventId)
+                    Note(e.Id + " 結果行: " + (e.Effect != null ? e.Effect.Sentence : "(なし)") + " ／ 要約: " + e.FeedText);
+
             yield return StartCoroutine(AdvanceThroughPendingOpening(TournamentKind.Jingu, cal));
             Note("週: " + GameClock.Week + "（神宮大会の開幕待ちを消化した時点）");
 
