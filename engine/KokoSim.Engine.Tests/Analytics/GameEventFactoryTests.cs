@@ -138,6 +138,27 @@ public sealed class GameEventFactoryTests
     }
 
     /// <summary>上の照合が空振りしていない＝各カードに狙ったプレーが実際に入っている。</summary>
+    /// <summary>本人の得点・失点・自責点は両軍ともボックススコアと一致し、0だけの行は持たない。</summary>
+    [Fact]
+    public void Runs_MatchTheBoxScore()
+    {
+        foreach (var r in Enumerable.Range(1, 10).Select(s => Play("ai", (ulong)s)))
+        {
+            var runs = GameEventFactory.From(r, Header()).Runs;
+            Assert.Equal(runs.Count, runs.Select(x => (x.IsAway, x.PlayerId)).Distinct().Count());
+            Assert.DoesNotContain(runs, x => x.Scored == 0 && x.Allowed == 0 && x.EarnedAllowed == 0);
+            foreach (var (away, batting, pitching) in new[] { (true, r.AwayBatting, r.AwayPitching), (false, r.HomeBatting, r.HomePitching) })
+            {
+                var mine = runs.Where(x => x.IsAway == away).ToArray();
+                foreach (var b in batting) Assert.Equal(b.Runs, mine.Where(x => x.PlayerId == b.SourceId).Sum(x => x.Scored));
+                foreach (var p in pitching)
+                    Assert.Equal((p.Runs, p.EarnedRuns), (mine.Where(x => x.PlayerId == p.SourceId).Sum(x => x.Allowed), mine.Where(x => x.PlayerId == p.SourceId).Sum(x => x.EarnedAllowed)));
+                Assert.Equal(away ? r.AwayRuns : r.HomeRuns, mine.Sum(x => x.Scored));
+                Assert.Equal(away ? r.HomeRuns : r.AwayRuns, mine.Sum(x => x.Allowed));
+            }
+        }
+    }
+
     [Fact]
     public void Cards_ActuallyContainTheRarePlays()
     {

@@ -96,6 +96,7 @@ internal static class MetricTestData
                 new BaseRunningEvent(1, 1, true, 5, 50, 60, StealTarget.Second, true, false),
                 new BaseRunningEvent(2, 1, true, 5, 50, 60, StealTarget.Third, false, false),
             },
+            Runs = new[] { new RunsLine(true, 5, 2, 0, 0), new RunsLine(false, 50, 0, 4, 3) },
             Fielding = new[] { new FieldingEvent(0, false, 5, FieldPosition.Shortstop, FieldingErrorKind.Throw) },
         };
     }

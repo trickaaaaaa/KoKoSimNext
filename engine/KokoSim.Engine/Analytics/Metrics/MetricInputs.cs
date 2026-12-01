@@ -12,7 +12,7 @@ namespace KokoSim.Engine.Analytics.Metrics;
 
 /// <summary>
 /// 打撃の基本の数。切り口が無ければ既存のカウンタ（全期間）、あれば記録から数える。
-/// 記録に無い値（本人の得点）は、記録から数えたとき null。
+/// 本人の得点は試合単位でしか持たないので、打席・球の条件がある切り口では null。
 /// </summary>
 public sealed record BattingCounts
 {
@@ -92,8 +92,8 @@ public sealed class MetricInputs
     public PitchingCounts Pitching { get; private set; } = new();
     /// <summary>失策数。</summary>
     public int Errors { get; private set; }
-    /// <summary>投球の基本の数が、記録の試合だけで全部説明できるか（カウンタと記録を混ぜる指標が使う）。</summary>
-    public bool PitchingFullyRecorded { get; private set; }
+    /// <summary>記録の試合だけから数えた投球の基本の数（カウンタに無い失策出塁と組み合わせる指標が使う）。</summary>
+    public PitchingCounts RecordedPitching { get; private set; } = new();
 
     /// <summary>打者として終えた打席（記録）。</summary>
     public IReadOnlyList<PlateAppearanceEvent> Pas { get; private set; } = new List<PlateAppearanceEvent>();
@@ -152,7 +152,7 @@ public sealed class MetricInputs
         List<PitchEvent> seen = new(), thrown = new();
         var balls = new List<(BattedBallEvent, Handedness)>();
         List<int> batTiers = new(), pitTiers = new();
-        int batGames = 0, pitGames = 0, steals = 0, caught = 0, errors = 0, outs = 0, all = 0;
+        int batGames = 0, pitGames = 0, steals = 0, caught = 0, errors = 0, outs = 0, all = 0, scored = 0, allowed = 0, earned = 0;
         foreach (var g in games)
         {
             var away = IsAway(g);
@@ -202,24 +202,32 @@ public sealed class MetricInputs
                 if (pitOk && o.IsTop != away && o.PitcherId == id && PaAt(pitCtx, g, o.PaIndex)) { outs++; pitched = true; }
             foreach (var e in g.Fielding)
                 if (batOk && e.IsTop != away && e.FielderId == id && PaAt(batCtx, g, e.PaIndex)) errors++;
+            foreach (var l in g.Runs)
+            {
+                if (l.IsAway != away || l.PlayerId != id) continue;
+                if (batOk) scored += l.Scored;
+                if (pitOk) { allowed += l.Allowed; earned += l.EarnedAllowed; }
+            }
             if (batted) batGames++;
             if (pitched) pitGames++;
         }
 
         var (batLine, pitLine, fieldLine) = q.Splits.Count == 0 ? CountersOf(ownStats, q) : (null, null, null);
         var facedCounts = BattingCounts.From(faced);
-        var pitching = pitLine is not null ? PitchingCounts.From(pitLine) : new PitchingCounts
+        // 得点・失点・自責点は試合ごとにしか持たない＝場面で割る切り口と球種別では「なし」。
+        var byGame = paless && q.PitchType is null;
+        var recorded = new PitchingCounts
         {
             Games = pitGames, Outs = outs, BattersFaced = faced.Count, Hits = facedCounts.Hits, HomeRuns = facedCounts.HomeRuns,
             Walks = facedCounts.Walks, HitBatters = facedCounts.HitByPitches, StrikeOuts = facedCounts.StrikeOuts,
+            Runs = byGame ? allowed : (int?)null, EarnedRuns = byGame ? earned : (int?)null,
         };
         return new MetricInputs
         {
             Coefficients = c, Zone = zone,
-            Batting = batLine is not null ? BattingCounts.From(batLine) : BattingCounts.From(pas, batGames, steals, caught),
-            Pitching = pitching,
+            Batting = batLine is not null ? BattingCounts.From(batLine) : BattingCounts.From(pas, batGames, steals, caught) with { Runs = paless ? scored : (int?)null },
+            Pitching = pitLine is not null ? PitchingCounts.From(pitLine) : recorded, RecordedPitching = recorded,
             Errors = fieldLine?.Errors ?? errors,
-            PitchingFullyRecorded = q.PitchType is null && pitching.BattersFaced == faced.Count,
             Pas = pas, Seen = seen, Balls = balls, Faced = faced, Thrown = thrown, AllThrown = all,
             BattingOpponentTiers = batTiers, PitchingOpponentTiers = pitTiers,
         };

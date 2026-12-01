@@ -38,7 +38,7 @@ public sealed class MetricTests
     private static readonly Dictionary<string, (double? Value, double? Num, double? Den)> Known = new()
     {
         ["A1"] = (1, 1, null), ["A2"] = (12, 12, null), ["A3"] = (7, 7, null), ["A4"] = (4, 4, null), ["A5"] = (1, 1, null),
-        ["A6"] = (1, 1, null), ["A7"] = (1, 1, null), ["A8"] = (4, 4, null), ["A9"] = (null, null, null), ["A10"] = (3, 3, null),
+        ["A6"] = (1, 1, null), ["A7"] = (1, 1, null), ["A8"] = (4, 4, null), ["A9"] = (2, 2, null), ["A10"] = (3, 3, null),
         ["A11"] = (1, 1, null), ["A12"] = (4 / 7.0, 4, 7), ["A13"] = (7 / 11.0, 7, 11), ["A14"] = (10 / 7.0, 10, 7),
         ["A15"] = (7 / 11.0 + 10 / 7.0, null, null), ["A16"] = (1 / 11.0, 1, 11), ["A17"] = (1 / 12.0, 1, 12), ["A18"] = (2, 2, 1),
         ["A19"] = (6 / 7.0, 6, 7), ["A20"] = (0.5, 3, 6), ["A21"] = (2 / 3.0, 2, 3), ["A22"] = (0.5, 2, 4), ["A23"] = (2 / 3.0, 2, 3),
@@ -52,10 +52,10 @@ public sealed class MetricTests
         ["C1"] = (11 / 18.0, 11, 18), ["C2"] = (8 / 9.0, 8, 9), ["C3"] = (3 / 9.0, 3, 9), ["C4"] = (8 / 11.0, 8, 11),
         ["C5"] = (7 / 8.0, 7, 8), ["C6"] = (1 / 3.0, 1, 3), ["C7"] = (3 / 18.0, 3, 18), ["C8"] = (0.7, 7, 10), ["C9"] = (0.5, 9, 18),
 
-        ["D1"] = (1, 1, null), ["D2"] = (null, null, null), ["D3"] = (6, 6, null), ["D4"] = (4, 4, null), ["D5"] = (1, 1, null),
+        ["D1"] = (1, 1, null), ["D2"] = (13.5, 3, 6), ["D3"] = (6, 6, null), ["D4"] = (4, 4, null), ["D5"] = (1, 1, null),
         ["D6"] = (3, 3, null), ["D7"] = (1, 1, null), ["D8"] = (4.5, 1, 6), ["D9"] = (1 / 12.0, 1, 12), ["D10"] = (4 / 7.0, 4, 7),
         ["D11"] = (4 / 7.0, 4, 7), ["D12"] = (null, 0, 0), ["D13"] = (18, 4, 6), ["D14"] = (3, 6, 6), ["D15"] = (9, 2, 6),
-        ["D16"] = (4.5, 1, 6), ["D17"] = (null, null, null), ["D18"] = (14.96, 20, 6), ["G13P"] = (null, 0, 0),
+        ["D16"] = (4.5, 1, 6), ["D17"] = (3 / 5.6, 3, 5.6), ["D18"] = (14.96, 20, 6), ["G13P"] = (null, 0, 0),
         ["E1"] = (2300 / 18.0, 2300, 18), ["E4"] = (280 / 18.0, 2.8, 18), ["E5"] = (100 / 18.0, 1.0, 18), ["E9"] = (460 / 18.0, 4.6, 18),
     };
 
@@ -232,7 +232,7 @@ public sealed class MetricTests
             foreach (var v in empty.EvaluateAll(subject, new AnalyticsQuery(Batter) { PitchType = PitchType.Fastball }))
             {
                 var def = MetricCatalog.Default[v.MetricId];
-                var counted = def.Format is MetricFormat.Count or MetricFormat.Innings && v.MetricId != "A9";
+                var counted = def.Format is MetricFormat.Count or MetricFormat.Innings;
                 Assert.True((counted ? MetricState.Normal : MetricState.None) == v.State, v.MetricId);
                 Assert.Equal(counted ? "0" : "-", def.Text(v));
             }
@@ -581,7 +581,7 @@ public sealed class MetricTests
         return (stats, events, results);
     }
 
-    /// <summary>基本成績はカウンタから＝既存の式と同じ値。記録だけから数えても（得点・自責点を除き）同じ値になる。</summary>
+    /// <summary>基本成績はカウンタから＝既存の式と同じ値。記録だけから数えても同じ値になる。</summary>
     [Fact]
     public void BasicMetrics_MatchTheExistingFormulas_FromCountersAndFromEvents()
     {
@@ -592,9 +592,9 @@ public sealed class MetricTests
             foreach (var (id, s) in book.Players)
             {
                 var q = new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, id)) { Scope = scope };
-                void Same(string metric, double expected, bool hasDenominator, bool inEvents = true)
+                void Same(string metric, double expected, bool hasDenominator)
                 {
-                    foreach (var calc in inEvents ? new[] { counters, recorded } : new[] { counters })
+                    foreach (var calc in new[] { counters, recorded })
                     {
                         var v = calc.Evaluate(metric, q);
                         if (!hasDenominator) Assert.Equal(MetricState.None, v.State);
@@ -612,10 +612,10 @@ public sealed class MetricTests
                              ("A6", b.Triples), ("A7", b.HomeRuns), ("A8", b.Rbi), ("A10", b.Walks + b.HitByPitches), ("A11", b.StrikeOuts),
                              ("A24SB", b.StolenBases), ("A24CS", b.CaughtStealing), ("A26", s.Fielding.Errors) })
                     Same(m, n, true);
-                Same("A9", b.Runs, true, inEvents: false);
+                Same("A9", b.Runs, true);
                 var p = s.Pitching;
                 var outs = p.Outs > 0;
-                Same("D2", p.Era, outs, inEvents: false);
+                Same("D2", p.Era, outs);
                 Same("D14", p.Whip, outs);
                 Same("D8", p.KPer9, outs);
                 foreach (var (m, n) in new[] { ("D1", p.Games), ("D3", p.Outs), ("D4", p.Hits), ("D5", p.HomeRunsAllowed), ("D6", p.Walks + p.HitBatters), ("D7", p.StrikeOuts) })
@@ -642,30 +642,30 @@ public sealed class MetricTests
         Assert.True(calc.Evaluate("A21", q).Denominator <= results[11].Log.Count(e => e.IsTop && e.BatterSourceId == id));
     }
 
-    /// <summary>LOB%: 失点（カウンタ）と失策出塁（記録）が同じ試合を指すときだけ出す。</summary>
+    /// <summary>LOB%: 全部を記録の試合から数える（カウンタが全期間でも、記録の試合のぶんだけの値になる）。</summary>
     [Fact]
-    public void Lob_NeedsTheSameGamesInCountersAndEvents()
+    public void Lob_IsCountedFromTheRecordedGames()
     {
         var (stats, events, results) = Played();
         var c = new AnalyticsCoefficients();
-        var calc = new MetricCalculator(events, stats);
+        var partial = new AnalyticsEventStore();
+        foreach (var g in events.Games.Take(5)) partial.Add(g);
         var seen = 0;
-        foreach (var (id, s) in stats.Career.Players.Where(x => x.Value.Pitching.BattersFaced > 0))
-        {
-            var p = s.Pitching;
-            var key = new PlayerKey(MatchRecordBook.ManagerKey, id);
-            var roe = events.BattersFacedBy(key).Count(x => x.Pa.Result == R.ReachedOnError);
-            var on = p.Hits + p.Walks + p.HitBatters + roe;
-            var den = on - c.LobHomeRunFactor * p.HomeRunsAllowed;
-            var v = calc.Evaluate("D17", new AnalyticsQuery(key));
-            if (den <= 0) { Assert.Equal(MetricState.None, v.State); continue; }
-            seen++;
-            Assert.Equal(Math.Clamp((on - p.Runs) / den, 0.0, 1.0), v.Value!.Value, 10);
-            var partial = new AnalyticsEventStore();
-            foreach (var g in events.Games.Take(1)) partial.Add(g);
-            if (partial.BattersFacedBy(key).Count() != p.BattersFaced)
-                Assert.Equal(MetricState.None, new MetricCalculator(partial, stats).Evaluate("D17", new AnalyticsQuery(key)).State);
-        }
+        foreach (var (store, games) in new[] { (events, 12), (partial, 5) })
+            foreach (var id in stats.Career.Players.Select(x => x.Key))
+            {
+                var key = new PlayerKey(MatchRecordBook.ManagerKey, id);
+                var lines = results.Take(games).SelectMany(r => r.AwayPitching).Where(p => p.SourceId == id).ToArray();
+                var on = lines.Sum(p => p.Hits + p.Walks + p.HitBatters) + store.BattersFacedBy(key).Count(x => x.Pa.Result == R.ReachedOnError);
+                var den = on - c.LobHomeRunFactor * lines.Sum(p => p.HomeRunsAllowed);
+                foreach (var calc in new[] { new MetricCalculator(store, stats), new MetricCalculator(store) })
+                {
+                    var v = calc.Evaluate("D17", new AnalyticsQuery(key));
+                    if (den <= 0) { Assert.Equal(MetricState.None, v.State); continue; }
+                    seen++;
+                    Assert.Equal(Math.Clamp((on - lines.Sum(p => p.Runs)) / den, 0.0, 1.0), v.Value!.Value, 10);
+                }
+            }
         Assert.True(seen > 0);
     }
 
@@ -673,25 +673,70 @@ public sealed class MetricTests
     [Fact]
     public void Lob_IsClamped()
     {
-        var (stats, events, _) = Played();
-        var seen = 0;
-        foreach (var (id, s) in stats.Career.Players.Where(x => x.Value.Pitching.HomeRunsAllowed > 0))
+        double? Lob(double factor, int allowed) => new MetricCalculator(
+            Store(Sample() with { Runs = new[] { new RunsLine(false, 50, 0, allowed, 0) } }), null,
+            new AnalyticsCoefficients { LobHomeRunFactor = factor }).Evaluate("D17", new AnalyticsQuery(Pitcher)).Value;
+        Assert.Equal(1.0, Lob(6.5, 1));   // 分母 7−6.5＝0.5・分子 6
+        Assert.Equal(0.0, Lob(0, 8));     // 走者7・失点8
+    }
+
+    /// <summary>得点・失点・自責点は、試合で分ける切り口では出し、場面で分ける切り口では「なし」。ボックススコアと一致する。</summary>
+    [Fact]
+    public void Runs_FollowSplitsByGame_AndAreMissingForSplitsByScene()
+    {
+        var (_, _, results) = Played();
+        var store = new AnalyticsEventStore();
+        for (var i = 0; i < results.Length; i++)
+            store.Add(GameEventFactory.From(results[i], Header(seq: i, tier: i % 3 == 0 ? Tier.S : Tier.G, year: 1 + i / 6,
+                kind: i % 2 == 0 ? TournamentKind.Autumn : TournamentKind.SummerKoshien, week: 20) with
+                { OwnGrades = results[i].AwayBatting.Where(b => b.SourceId is not null).Select(b => b.SourceId!.Value)
+                    .Concat(results[i].AwayPitching.Where(p => p.SourceId is not null).Select(p => p.SourceId!.Value)).Distinct().ToDictionary(x => x, _ => 2) }));
+        var calc = new MetricCalculator(store);
+        var ids = results.SelectMany(r => r.AwayBatting).Where(b => b.SourceId is not null).Select(b => b.SourceId!.Value).Distinct().ToArray();
+        long scored = 0, earned = 0;
+        void Check(AnalyticsQuery q, Func<int, bool> game)
         {
-            var p = s.Pitching;
-            var key = new PlayerKey(MatchRecordBook.ManagerKey, id);
-            var on = p.Hits + p.Walks + p.HitBatters + events.BattersFacedBy(key).Count(x => x.Pa.Result == R.ReachedOnError);
-            if (on - p.Runs < 1) continue;
-            seen++;
-            // 分母がちょうど 0.5 になる係数＝式の値は2以上。
-            var c = new AnalyticsCoefficients { LobHomeRunFactor = (on - 0.5) / p.HomeRunsAllowed };
-            Assert.Equal(1.0, new MetricCalculator(events, stats, c).Evaluate("D17", new AnalyticsQuery(key)).Value);
-            var runs = p.Runs;
-            typeof(PitchingStatLine).GetProperty(nameof(PitchingStatLine.Runs))!.SetValue(p, on + 1);
-            Assert.Equal(0.0, new MetricCalculator(events, stats, new AnalyticsCoefficients { LobHomeRunFactor = 0 })
-                .Evaluate("D17", new AnalyticsQuery(key)).Value);
-            typeof(PitchingStatLine).GetProperty(nameof(PitchingStatLine.Runs))!.SetValue(p, runs);
+            var mine = results.Where((_, i) => game(i)).ToArray();
+            var id = q.Player.PlayerId;
+            var runs = mine.SelectMany(r => r.AwayBatting).Where(b => b.SourceId == id).Sum(b => b.Runs);
+            var lines = mine.SelectMany(r => r.AwayPitching).Where(p => p.SourceId == id).ToArray();
+            Assert.Equal((double)runs, calc.Evaluate("A9", q).Value);
+            var era = calc.Evaluate("D2", q);
+            if (lines.Sum(p => p.Outs) == 0) Assert.Equal(MetricState.None, era.State);
+            else Assert.Equal(lines.Sum(p => p.EarnedRuns) * 27.0 / lines.Sum(p => p.Outs), era.Value!.Value, 10);
+            scored += runs; earned += lines.Sum(p => p.EarnedRuns);
         }
-        Assert.True(seen > 0);
+        foreach (var id in ids)
+        {
+            var q = new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, id));
+            AnalyticsQuery By(AnalyticsSplit s) => q with { Splits = new[] { s } };
+            Check(By(AnalyticsSplits.VsStrong), i => i % 3 == 0);
+            Check(By(AnalyticsSplits.VsWeak), i => i % 3 != 0);
+            Check(By(AnalyticsSplits.LocalTournament), i => i % 2 == 0);
+            Check(By(AnalyticsSplits.NationalTournament), i => i % 2 == 1);
+            Check(By(AnalyticsSplits.Tournament(2, TournamentKind.Autumn)), i => i >= 6 && i % 2 == 0);
+            Check(By(AnalyticsSplits.GradePeriod(2, SeasonPeriod.Autumn)), _ => true);
+            Check(By(AnalyticsSplits.GradePeriod(1, SeasonPeriod.Autumn)), _ => false);
+            Check(q with { Scope = AnalyticsScope.Tournament(1, TournamentKind.Autumn) }, i => i < 6 && i % 2 == 0);
+            foreach (var s in new[] { AnalyticsSplits.ScoringPosition, AnalyticsSplits.Close, AnalyticsSplits.Late, AnalyticsSplits.VsLeftPitcher, AnalyticsSplits.VsRightPitcher })
+                foreach (var m in new[] { "A9", "D2", "D17" }) Assert.Equal(MetricState.None, calc.Evaluate(m, By(s)).State);
+            foreach (var m in new[] { "D2", "D17" })
+                Assert.Equal(MetricState.None, calc.Evaluate(m, q with { PitchType = PitchType.Fastball }).State);
+        }
+        Assert.True(scored > 0 && earned > 0);
+    }
+
+    /// <summary>直近10試合の得点・自責点は、出場を打者と投手で別々に数えた10試合のぶん。</summary>
+    [Fact]
+    public void Runs_InRecentGames_FollowBattingAndPitchingAppearancesSeparately()
+    {
+        // 番号 1〜10 は登板も打席もある試合、11〜20 は打席だけの試合。どの試合も本人の得点1・自責点2。
+        var games = Enumerable.Range(1, 20).Select(n => Game(Header(seq: n), n <= 10
+            ? new[] { Pa(R.Single), Pa(R.Strikeout) with { IsTop = false, BatterId = 60, PitcherId = 5 } }
+            : new[] { Pa(R.Single) }) with { Runs = new[] { new RunsLine(true, 5, n <= 10 ? 1 : 3, n <= 10 ? 2 : 0, n <= 10 ? 2 : 0), new RunsLine(false, 5, 100, 100, 100), new RunsLine(true, 6, 100, 100, 100) } }).ToArray();
+        var calc = new MetricCalculator(Store(games));
+        Assert.Equal(30.0, Bat(calc, "A9", AnalyticsSplits.Recent).Value);
+        Assert.Equal(54.0, calc.Evaluate("D2", new AnalyticsQuery(Batter) { Splits = new[] { AnalyticsSplits.Recent } }).Value);
     }
 
     /// <summary>学年は自校の選手のもの。相手校に同じ選手IDがいても、その学年を借りない。</summary>
@@ -714,17 +759,6 @@ public sealed class MetricTests
         var calc = new MetricCalculator(Store(g));
         Assert.Equal(1.0, Pit(calc, "D1").Value);
         Assert.Equal(1.0, Pit(calc, "D3").Value);
-    }
-
-    [Fact]
-    public void WithSplits_ValuesNotInTheEventsAreMissing()
-    {
-        var (stats, events, results) = Played();
-        var calc = new MetricCalculator(events, stats);
-        var pitcher = new PlayerKey(MatchRecordBook.ManagerKey, results[0].AwayPitching[0].SourceId!.Value);
-        Assert.NotNull(calc.Evaluate("D2", new AnalyticsQuery(pitcher)).Value);
-        foreach (var id in new[] { "A9", "D2", "D17" })
-            Assert.Equal(MetricState.None, calc.Evaluate(id, new AnalyticsQuery(pitcher) { Splits = new[] { AnalyticsSplits.LocalTournament } }).State);
     }
 
     [Fact]
