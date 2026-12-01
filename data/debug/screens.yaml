@@ -2615,6 +2615,8 @@ screens:
       - boost_roster: 99
       - advance_to_kind: Autumn
       - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
       - advance_to_kind: Regional
       - call: EventService.Clear()
       - show: HomeDashboard
