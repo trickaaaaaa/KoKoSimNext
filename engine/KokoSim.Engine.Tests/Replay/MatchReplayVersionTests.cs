@@ -50,7 +50,7 @@ public sealed class MatchReplayVersionTests
     private static readonly string[] PitchingItems =
     {
         "Name", "Outs", "BattersFaced", "Hits", "Runs", "StrikeOuts", "Walks", "Pitches", "SourceId", "HitBatters",
-        "HomeRunsAllowed", "EarnedRuns",
+        "HomeRunsAllowed",
     };
 
     [Fact]

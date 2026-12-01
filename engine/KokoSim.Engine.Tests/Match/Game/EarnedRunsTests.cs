@@ -6,9 +6,8 @@ using Xunit;
 namespace KokoSim.Engine.Tests.Match.Game;
 
 /// <summary>
-/// 自責点（ER, issue #69）の簡易規則: 失策で出塁した走者、および失策連鎖（design-14 P1-6）で
-/// 延命した走者の得点は自責から除外する。それ以外（盗塁・スクイズ等の走塁のみに起因する得点や、
-/// 通常出塁からの得点）はすべて自責に算入する。<see cref="ForcedOutcome"/> で打席結果を固定し、
+/// 自責点（ER, issue #69）: 失策が無ければ還れなかった得点を除く（規則 9.16・issue #1934。場面ごとの網羅は EarnedRunRuleTests と
+/// EarnedRunLedgerTests）。<see cref="ForcedOutcome"/> で打席結果を固定し、
 /// 走者の由来を確定させたうえで PitchingLine.Runs / EarnedRuns を検証する。
 /// </summary>
 public sealed class EarnedRunsTests
@@ -52,10 +51,10 @@ public sealed class EarnedRunsTests
     }
 
     [Fact]
-    public void ErrorChain_TaintsPreExistingCleanRunner_WhenLaterScores()
+    public void ErrorChain_CleanRunnerStaysEarned_WhenAHomeRunWouldHaveScoredHim()
     {
         // 失策連鎖（design-14 P1-6）を確定発火させ、打席前から塁上にいた「元はクリーンな」走者が
-        // 同じ失策で追加進塁（延命）した場合に自責対象外へ切り替わることを確認する。
+        // 同じ失策で追加進塁しても、失策が無くても還れた得点は自責点のままであることを確認する。
         var ctx = new GameContext
         {
             Baserunning = new BaserunningCoefficients
@@ -80,6 +79,7 @@ public sealed class EarnedRunsTests
         var pitcher = Assert.Single(result.HomePitching);
 
         Assert.Equal(3, pitcher.Runs);
-        Assert.Equal(1, pitcher.EarnedRuns); // 自責は打者3の分のみ。R1・打者2は自責対象外。
+        // 失策で余分に進んだ R1 も、次が本塁打なら失策が無くても還れた＝自責点（規則 9.16・issue #1934）。失策で出た打者2だけが対象外。
+        Assert.Equal(2, pitcher.EarnedRuns);
     }
 }
