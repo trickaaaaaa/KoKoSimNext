@@ -45,4 +45,19 @@ public readonly record struct PitchRecord(
     Batting.BattedBall? BattedBall = null,
     Tactics.PitchBattingOverride? Sign = null,
     bool Pitchout = false,
-    Fielding.FoulChase? FoulChase = null);
+    Fielding.FoulChase? FoulChase = null)
+{
+    // 分析用の写し（設計書24 §9・issue #1908）。判定に使った値そのもの＝計算も抽選も増やさない。
+
+    /// <summary>縦の変化量[m]（無回転の球との差・<see cref="Pitching.PitchTrajectoryFeatures.InducedVerticalBreakM"/>）。</summary>
+    public double VerticalBreakM { get; init; }
+
+    /// <summary>横の変化量[m]（無回転の球との差・<see cref="Pitching.PitchTrajectoryFeatures.InducedHorizontalBreakM"/>）。</summary>
+    public double HorizontalBreakM { get; init; }
+
+    /// <summary>采配（待て・待球策・1球指示）で見送らせた球か。打者判断より前に決まった球（死球・ピッチアウト・バント）は false。</summary>
+    public bool ForcedTake { get; init; }
+
+    /// <summary>采配（エンドラン・1球指示）で振らせた球か。初球から振るスキルは本人の積極性なので含まない。</summary>
+    public bool ForcedSwing { get; init; }
+}

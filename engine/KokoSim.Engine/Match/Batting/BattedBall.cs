@@ -23,6 +23,13 @@ public sealed record BattedBall
     /// <summary>バックスピン量[rpm]（打球の伸びに寄与）。</summary>
     public double BackspinRpm { get; init; } = 1800;
 
+    /// <summary>打者の満初速[km/h]（この球を完全に捉えたときの初速）。通常のコンタクト以外（ファウルフライ・強制発動）は null。
+    /// 判定に使った値の写し（設計書24 §9・issue #1908）。流し打ちの上乗せとポップフライの初速はこの後に掛かる。</summary>
+    public double? MaxExitVelocityKmh { get; init; }
+
+    /// <summary>打球の質（コンタクト品質）。<see cref="MaxExitVelocityKmh"/> と対（どちらも観測専用）。</summary>
+    public double? ContactQuality { get; init; }
+
     public double ExitVelocityKmh => ExitVelocityMps * 3.6;
 
     /// <summary>初速度ベクトル[m/s]。</summary>
