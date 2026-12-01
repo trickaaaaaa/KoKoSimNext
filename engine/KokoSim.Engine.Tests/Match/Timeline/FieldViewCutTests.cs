@@ -283,7 +283,7 @@ public sealed class FieldViewCutTests
     /// <summary>柵越え（球は 4.2 秒で死ぬ）＋打者がダイヤモンドを一周する（14.5 秒）プレー。</summary>
     // ---- 返球が先に着いて走者を待つ（issue #1938） ----
 
-    /// <summary>球が先に着いて走者を待つ塁は、走者がアウトになるまで枠から外れない。</summary>
+    /// <summary>球が先に着いて走者を待つ塁は、走者がアウトになったあと、再生の終わりまで枠から外れない。</summary>
     [Theory]
     [InlineData(4, 5.8)]   // 本塁: 1.7秒待つ（直接返球）
     [InlineData(4, 6.4)]   // 本塁: 1.1秒待つ（中継）
@@ -329,7 +329,7 @@ public sealed class FieldViewCutTests
         };
         var plan = CameraPlanBuilder.Build(play, Field3D);
 
-        for (var t = ballArrive; t <= outAt + 0.3; t += 0.05)
+        for (var t = ballArrive; t <= outAt + 2.0; t += 0.05)
         {
             // 枠の端すれすれだと、斜めに見下ろす3Dの画面では外れる。枠を2/3に縮めても入ること。
             var vp = CameraEvaluator.ViewportAt(plan, t);

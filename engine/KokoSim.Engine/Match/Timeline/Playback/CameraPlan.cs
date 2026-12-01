@@ -487,6 +487,10 @@ public static class CameraPlanBuilder
         if (leadT >= wideStart)
         {
             if (fr.ReturnsToWide) return Wide();
+            // 球が待っていた塁で走者を刺したプレーは、再生が終わるまでその塁の枠のまま止める（issue #1938）。
+            // 打者走者を追うと、タッチの直後に何も無い地面へ流れる。
+            if (PendingOutTime(play) is not null)
+                return RawTargetAt(play, wideStart, wideStart, fr, double.PositiveInfinity);
             // 全景へ戻さない（issue field-view-cut-back-sooner ④）。まだ走っている走者が居るなら
             // その走者が走っている**塁間まるごと**を収める（本塁打の一周。止めた枠のままだと枠外へ出ていく）。
             // ⚠ 枠を「走者の現在地＋向かう塁」にしてはいけない。塁に近づくほど箱が点へ縮んで**ズームが
