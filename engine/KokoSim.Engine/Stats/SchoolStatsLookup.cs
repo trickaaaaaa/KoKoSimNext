@@ -45,6 +45,10 @@ public sealed class SchoolStatsLookup
     public StatBook? CurrentTournamentBook(int schoolId)
         => IsManagerSchool(schoolId) ? _manager.CurrentTournament : _nation.ForSchool(schoolId);
 
+    /// <summary>学校の「この秋の成績」帳簿（秋の地区予選〜神宮の通算・未登録なら null・issue #1849）。</summary>
+    public StatBook? AutumnSeasonBook(int schoolId)
+        => IsManagerSchool(schoolId) ? _manager.AutumnSeason : _nation.AutumnSeasonForSchool(schoolId);
+
     /// <summary>直前の夏の県予選成績（甲子園の大会展望が引く。設計書05 §1.4b）。未登録なら null。</summary>
     public PlayerStats? PrefQualifier(int schoolId, int? playerId)
         => Get(PrefQualifierBook(schoolId), playerId);

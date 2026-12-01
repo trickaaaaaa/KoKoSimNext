@@ -1,4 +1,5 @@
 using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Season;
 
 namespace KokoSim.Engine.Stats;
 
@@ -43,6 +44,16 @@ public sealed class PlayerStatStore
     /// </summary>
     public StatBook RegionalQualifier { get; } = new();
 
+    /// <summary>
+    /// この秋の成績（秋の地区予選〜県大会〜地区大会〜神宮大会の通算・issue #1849）。大会ごとに0へ戻る
+    /// <see cref="CurrentTournament"/> とは別の帳簿＝アーカイブや練習の「今大会」はそのまま大会単位で読める。
+    /// 区切りは <see cref="AutumnStatsScope"/> が決める。
+    /// </summary>
+    public StatBook AutumnSeason { get; } = new();
+
+    /// <summary><see cref="AutumnSeason"/> がどの年度（<c>YearIndex</c>）の秋のものか。0＝いま秋ではない（積まない）。</summary>
+    public int AutumnSeasonYear { get; private set; }
+
     /// <summary>大会別アーカイブ（学年×大会枠＋当時の背番号, issue #77）。永続・セーブ横断。</summary>
     public TournamentArchive Archive { get; } = new();
 
@@ -61,7 +72,7 @@ public sealed class PlayerStatStore
     public int MaxPlayerId()
     {
         var max = 0;
-        foreach (var book in new[] { Career, Official, CurrentTournament, PrefQualifier, RegionalQualifier })
+        foreach (var book in new[] { Career, Official, CurrentTournament, AutumnSeason, PrefQualifier, RegionalQualifier })
             foreach (var id in book.Players.Keys) if (id > max) max = id;
         foreach (var key in Archive.Keys)
             if (Archive.Slot(key) is { } slot)
@@ -78,6 +89,16 @@ public sealed class PlayerStatStore
 
     /// <summary>大会開始時に今大会スコープをリセット（通算・公式戦通算・県予選・アーカイブは保持）。</summary>
     public void StartTournament() => CurrentTournament.Clear();
+
+    /// <summary>
+    /// 大会の開幕。今大会を0へ戻し、「この秋」は <see cref="AutumnStatsScope"/> の判定に従って戻すか延ばす（issue #1849）。
+    /// </summary>
+    public void StartTournament(TournamentKind kind, int yearIndex)
+    {
+        CurrentTournament.Clear();
+        if (AutumnStatsScope.ClearsOnStart(kind, AutumnSeasonYear, yearIndex)) AutumnSeason.Clear();
+        AutumnSeasonYear = AutumnStatsScope.ActiveYearAfterStart(kind, yearIndex);
+    }
 
     /// <summary>
     /// 今大会スコープを県予選スコープへ焼き取る（夏の県予選の終了時に一度だけ呼ぶ）。
@@ -111,6 +132,7 @@ public sealed class PlayerStatStore
         if (!isOfficial) return;
         Official.FoldGame(r, managerIsAway);
         CurrentTournament.FoldGame(r, managerIsAway);
+        if (AutumnSeasonYear != 0) AutumnSeason.FoldGame(r, managerIsAway);
     }
 
     /// <summary>
@@ -137,6 +159,8 @@ public sealed class PlayerStatStore
         Career.Clear();
         Official.Clear();
         CurrentTournament.Clear();
+        AutumnSeason.Clear();
+        AutumnSeasonYear = 0;
         PrefQualifier.Clear();
         RegionalQualifier.Clear();
         Archive.Clear();
@@ -149,10 +173,13 @@ public sealed class PlayerStatStore
     /// </summary>
     internal void RetainOnlyRoster(ISet<int> rosterIds)
     {
-        foreach (var book in new[] { Career, Official, CurrentTournament, PrefQualifier, RegionalQualifier })
+        foreach (var book in new[] { Career, Official, CurrentTournament, AutumnSeason, PrefQualifier, RegionalQualifier })
             book.Retain(rosterIds);
         Archive.Retain(rosterIds);
     }
+
+    /// <summary>セーブ復元専用（issue #1849）。「この秋」の年度を据える（帳簿の中身は <see cref="AutumnSeason"/> へ別に積む）。</summary>
+    internal void RestoreAutumnSeasonYear(int yearIndex) => AutumnSeasonYear = yearIndex;
 
     /// <summary>セーブ復元専用（issue #507・<see cref="Saves.StatsSaves"/> だけが使う）。全消去して据え直す。</summary>
     internal void RestoreClosedSchools(IEnumerable<ClosedSchoolStats> closed)

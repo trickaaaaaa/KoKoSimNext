@@ -163,17 +163,20 @@ namespace KokoSim.Unity.Tournament
                   .Append("</b>守備<b>").Append(r.Defense).Append("</b></span></div>\n")
                   .Append("<p class=\"blurb\">").Append(Esc(r.Sub)).Append("</p>\n")
                   .Append("<table class=\"grid roster\">\n<thead><tr><th class=\"n\">背番号</th><th class=\"l\">選手</th>")
-                  .Append("<th class=\"l\">学年</th><th class=\"l\">投打</th><th class=\"n\">打率/防</th><th class=\"n\">本/回</th>")
-                  .Append("<th class=\"n\">点/奪</th></tr></thead>\n<tbody>\n");
+                  .Append("<th class=\"l\">学年</th><th class=\"l\">投打</th><th class=\"n\">打率</th><th class=\"n\">本</th>")
+                  .Append("<th class=\"n\">点</th><th class=\"n\">防</th><th class=\"n\">回</th><th class=\"n\">奪</th></tr></thead>\n<tbody>\n");
                 foreach (var m in r.Members)
                 {
                     sb.Append("<tr><td class=\"n num\">").Append(Esc(m.Number)).Append("</td>")
                       .Append("<td class=\"l person\">").Append(Esc(m.Name)).Append("</td>")
                       .Append("<td class=\"l\">").Append(Esc(m.Grade + "年")).Append("</td>")
                       .Append("<td class=\"l sub\">").Append(Esc(m.Hand)).Append("</td>")
-                      .Append("<td class=\"n num\">").Append(Esc(m.Stat1)).Append("</td>")
-                      .Append("<td class=\"n num\">").Append(Esc(m.Stat2)).Append("</td>")
-                      .Append("<td class=\"n num\">").Append(Esc(m.Stat3)).Append("</td></tr>\n");
+                      .Append("<td class=\"n num\">").Append(Esc(m.Avg)).Append("</td>")
+                      .Append("<td class=\"n num\">").Append(Esc(m.HomeRuns)).Append("</td>")
+                      .Append("<td class=\"n num\">").Append(Esc(m.Rbi)).Append("</td>")
+                      .Append("<td class=\"n num\">").Append(Esc(m.Era)).Append("</td>")
+                      .Append("<td class=\"n num\">").Append(Esc(m.Innings)).Append("</td>")
+                      .Append("<td class=\"n num\">").Append(Esc(m.StrikeOuts)).Append("</td></tr>\n");
                 }
                 sb.Append("</tbody>\n</table>\n<a class=\"totop\" href=\"#top\">▲ 先頭へ</a>\n</article>\n");
             }

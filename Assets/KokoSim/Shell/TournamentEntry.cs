@@ -63,7 +63,7 @@ namespace KokoSim.Unity.Shell
             // 裏試合フルシム（#43）: 全国通算成績の今大会スコープをリセットし、自県の裏試合を永続ロスターの
             // GameEngine.Play で解決する resolver を用意する（成績を全国集計へ積む・敵AI采配を注入）。
             var stats = NationService.TournamentStats;
-            stats.StartTournament();
+            stats.StartTournament(actualKind, yearIndex);
             var brains = new EnemyAiBrainFactory();
             // 自県の裏カードはメモ化 resolver で包む＝プレフェッチ（GameSession が暇な時間に背景で先行解決）で温めた
             // 結果を、本解決（BeginRound/ResolveRound）がキャッシュ命中で即座に再利用する（#試合開始前ロード短縮）。
