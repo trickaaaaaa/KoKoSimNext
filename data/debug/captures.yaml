@@ -613,6 +613,18 @@ captures:
     manager: home
     duel_seconds: 2.0
 
+  # ── ファウルラインの始点（issue #1932）。standard 球場でボックス前側の白線から途切れず外野へ伸びる ──
+  - id: foul-line-start-1932
+    name: "守備ビュー：ファウルラインが打席のボックスの前側の白線から始まる（issue #1932）"
+    scenario: first-grounder-3u-lab
+    manager: home
+    shots: [start]
+  - id: foul-line-start-duel-1932
+    name: "対決ビュー：ファウルラインが打席のボックスの前側の白線から始まる（issue #1932）"
+    scenario: of-grounder-runner-lf-lab
+    manager: home
+    duel_seconds: 2.0
+
   - id: runner-idle-1247
     name: "走者の待機クリップ・向き（issue #1247 ①⑥）"
     scenario: of-grounder-runner-lf-lab
