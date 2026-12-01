@@ -47,7 +47,7 @@ public sealed class MetricTests
         ["B1"] = (0.5, 3, 6), ["B2"] = (2 / 6.0, 2, 6), ["B3"] = (1 / 6.0, 1, 6), ["B4"] = (0.5, 3, 6), ["B5"] = (2 / 6.0, 2, 6),
         ["B6"] = (1 / 6.0, 1, 6), ["B7"] = (4 / 6.0, 4, 6), ["B8"] = (1 / 6.0, 1, 6), ["B9"] = (0.25, 1, 4),
         ["B10"] = (2 / 6.0, 2, 6), ["B11"] = (2 / 6.0, 2, 6), ["B12"] = (2 / 6.0, 2, 6), ["B13"] = (815 / 6.0, 815, 6),
-        ["B14"] = (165, 165, null), ["B15"] = (160 / 6.0, 160, 6), ["B16"] = (2 / 6.0, 2, 6), ["B17"] = (4 / 6.0, 4, 6),
+        ["B14"] = (165, 165, null), ["B15"] = (160 / 6.0, 160, 6), ["B16"] = (2 / 6.0, 2, 6),
 
         ["C1"] = (11 / 18.0, 11, 18), ["C2"] = (8 / 9.0, 8, 9), ["C3"] = (3 / 9.0, 3, 9), ["C4"] = (8 / 11.0, 8, 11),
         ["C5"] = (7 / 8.0, 7, 8), ["C6"] = (1 / 3.0, 1, 3), ["C7"] = (3 / 18.0, 3, 18), ["C8"] = (0.7, 7, 10), ["C9"] = (0.5, 9, 18),
@@ -55,7 +55,7 @@ public sealed class MetricTests
         ["D1"] = (1, 1, null), ["D2"] = (13.5, 3, 6), ["D3"] = (6, 6, null), ["D4"] = (4, 4, null), ["D5"] = (1, 1, null),
         ["D6"] = (3, 3, null), ["D7"] = (1, 1, null), ["D8"] = (4.5, 1, 6), ["D9"] = (1 / 12.0, 1, 12), ["D10"] = (4 / 7.0, 4, 7),
         ["D11"] = (4 / 7.0, 4, 7), ["D12"] = (null, 0, 0), ["D13"] = (18, 4, 6), ["D14"] = (3, 6, 6), ["D15"] = (9, 2, 6),
-        ["D16"] = (4.5, 1, 6), ["D17"] = (3 / 5.6, 3, 5.6), ["D18"] = (14.96, 20, 6), ["G13P"] = (null, 0, 0),
+        ["D16"] = (4.5, 1, 6), ["D17"] = (3 / 5.6, 3, 5.6), ["D18"] = (13.5, 20, 6), ["G13P"] = (null, 0, 0),
         ["E1"] = (2300 / 18.0, 2300, 18), ["E4"] = (280 / 18.0, 2.8, 18), ["E5"] = (100 / 18.0, 1.0, 18), ["E9"] = (460 / 18.0, 4.6, 18),
     };
 
@@ -101,7 +101,7 @@ public sealed class MetricTests
     public void Catalog_HasExactlyTheApprovedMetrics()
     {
         var a = Enumerable.Range(1, 26).Where(i => i != 24).Select(i => $"A{i}").Concat(new[] { "A24SB", "A24CS", "G13B", "G13P" });
-        var b = Enumerable.Range(1, 17).Select(i => $"B{i}");
+        var b = Enumerable.Range(1, 16).Select(i => $"B{i}");
         var c = Enumerable.Range(1, 9).SelectMany(i => new[] { $"C{i}", $"PC{i}" });
         var d = Enumerable.Range(1, 18).Select(i => $"D{i}");
         var e = new[] { "E1", "E4", "E5", "E9" };
@@ -156,7 +156,6 @@ public sealed class MetricTests
     [InlineData("B14", "Max EV", "打球の初速の最高（km/h）")]
     [InlineData("B15", "Launch Angle", "打球の角度の平均（度）")]
     [InlineData("B16", "Sweet Spot%", "安打になりやすい角度に上がった打球の割合")]
-    [InlineData("B17", "Squared-Up%", "自分の出せる最高初速に近い速さで捉えた打球の割合")]
     [InlineData("D1", "登板数", "登板した試合の数")]
     [InlineData("D2", "防御率", "9回あたりの自責点")]
     [InlineData("D3", "投球回", "投げた回の数")]
@@ -299,8 +298,7 @@ public sealed class MetricTests
     [InlineData("B5", 200.0, 8.0, 200.0, 7.99)]     // 8°で止まる
     [InlineData("B5", 200.0, 50.0, 200.0, 50.01)]   // 50°で止まる
     [InlineData("B1", 136.0, 0, 135.99, 0)]         // 満初速160の0.85
-    [InlineData("B17", 128.0, 0, 127.99, 0)]        // 満初速160の0.80
-    [InlineData("B3", 111.99, 0, 112.0, 0)]         // 満初速160の0.70
+    [InlineData("B3", 118.39, 0, 118.4, 0)]         // 満初速160の0.74
     public void BattedBallLines_Boundaries(string id, double inEv, double inLa, double outEv, double outLa)
     {
         double At(double ev, double la) => Bat(Calc(Pa(R.InPlayOut, P(PitchKind.InPlay, true)) with
@@ -817,11 +815,53 @@ public sealed class MetricTests
     }
 
     /// <summary>選手側に良い向きは、投手側では逆になる。</summary>
+    /// <summary>能力で決まる分が0.10未満の指標と LOB% は順位を出さない。基準の分位も持たない（LOB% は持つ）。issue #1911。</summary>
+    [Theory]
+    [InlineData("A16")]
+    [InlineData("A18")]
+    [InlineData("A21")]
+    [InlineData("A23")]
+    [InlineData("B1")]
+    [InlineData("B2")]
+    [InlineData("B3")]
+    [InlineData("B9")]
+    [InlineData("B10")]
+    [InlineData("B11")]
+    [InlineData("B12")]
+    [InlineData("C1")]
+    [InlineData("C2")]
+    [InlineData("C8")]
+    [InlineData("C9")]
+    [InlineData("D11")]
+    [InlineData("D12")]
+    [InlineData("D16")]
+    [InlineData("PC3")]
+    public void MetricsThatDoNotReflectAbility_HaveNoRankAndNoQuantiles(string id)
+    {
+        Assert.Equal(MetricBaseline.None, MetricCatalog.Default[id].Baseline);
+        Assert.False(new AnalyticsCoefficients().Quantiles.ContainsKey(id));
+    }
+
+    [Fact]
+    public void Quantiles_BelongToExistingMetrics_AndAreSorted()
+    {
+        Assert.Equal(MetricBaseline.None, MetricCatalog.Default["D17"].Baseline);
+        var q = new AnalyticsCoefficients().Quantiles;
+        Assert.Equal(44, q.Count);
+        Assert.All(q, x =>
+        {
+            Assert.Equal(x.Key, MetricCatalog.Default[x.Key].Id);
+            Assert.Equal(5, x.Value.Count);
+            Assert.Equal(x.Value.OrderBy(v => v), x.Value);
+        });
+    }
+
     [Fact]
     public void Baseline_IsMirroredForPitchers()
     {
         foreach (var d in MetricCatalog.Default.Definitions.Where(d => d.Id.StartsWith("PC")))
         {
+            if (d.Id == "PC3") { Assert.Equal(MetricBaseline.None, d.Baseline); continue; }   // 能力で決まる分が小さい
             var b = MetricCatalog.Default[d.Id.Substring(1)].Baseline;
             Assert.Equal(b == MetricBaseline.None ? MetricBaseline.None
                 : b == MetricBaseline.HigherIsBetter ? MetricBaseline.LowerIsBetter : MetricBaseline.HigherIsBetter, d.Baseline);
@@ -860,11 +900,11 @@ public sealed class MetricTests
         var c = new AnalyticsCoefficients
         {
             HardHitMinKmh = 200, BarrelMinKmh = 200, SweetSpotMinDeg = 80, SweetSpotMaxDeg = 90, CenterHalfWidthDeg = 90, HardMinRatio = 2,
-            SoftMaxRatio = 2, SquaredUpRatio = 2, FipConstant = 0, MinPlateAppearances = 1, MinBattedBalls = 1, MinPitches = 1, MinSwings = 1,
+            SoftMaxRatio = 2, FipConstant = 0, MinPlateAppearances = 1, MinBattedBalls = 1, MinPitches = 1, MinSwings = 1,
             MinFlyBalls = 1, MinBattersFaced = 1, MinPitchTypePitches = 1, StrongMinTier = Tier.S, WeakMaxTier = Tier.G,
         };
         var calc = new MetricCalculator(Store(Sample()), coefficients: c);
-        foreach (var id in new[] { "B1", "B4", "B5", "B16", "B17" }) Assert.Equal(0.0, Bat(calc, id).Value);
+        foreach (var id in new[] { "B1", "B4", "B5", "B16" }) Assert.Equal(0.0, Bat(calc, id).Value);
         Assert.Equal(1.0, Bat(calc, "B3").Value);
         Assert.Equal(1.0, Bat(calc, "B11").Value);
         Assert.Equal(10.0, Pit(calc, "D18").Value!.Value, 9);
