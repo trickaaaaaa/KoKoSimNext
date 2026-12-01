@@ -103,7 +103,7 @@
                     <ui:VisualElement name="tpm-presets" class="tpm-presets" />
                     <ui:Label name="menu-lock-hint" text="委任中ロック" class="tpm-lock" />
                     <ui:VisualElement class="tpm-spacer" />
-                    <ui:VisualElement class="tpm-budget">
+                    <ui:VisualElement name="tpm-budget" class="tpm-budget">
                         <ui:VisualElement class="tpm-budget__top">
                             <ui:Label text="1日の配分" class="tpm-cap" />
                             <ui:VisualElement class="tpm-spacer" />
