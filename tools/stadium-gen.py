@@ -396,7 +396,8 @@ def build_infield(M):
                pt(P.LINE_R1, hw), pt(P.LINE_R0, hw), (0, 1, 0))
 
     # コーチスボックス（白線の枠）。ラインに沿う距離 a と、ファウル側への距離 o で置く
-    # （一塁側 sx=+1・三塁側 sx=-1。ファウル側の法線は (sx,-1)/√2）。線の外側の辺が寸法に乗る
+    # （一塁側 sx=+1・三塁側 sx=-1。ファウル側の法線は (sx,-1)/√2）。線の外側の辺が寸法に乗る。
+    # ファウルラインと反対側（o1 の辺）は引かない＝コの字
     M.grp("coach_boxes", "white")
     far = P.BASE_XY * math.sqrt(2.0)
     q = math.sqrt(2.0) / 2.0
@@ -404,8 +405,8 @@ def build_infield(M):
         at = lambda a, o: (sx * q * (a + o), y, q * (a - o))
         a0, a1 = far - P.COACH_L, far
         o0, o1 = P.COACH_OFF, P.COACH_OFF + P.COACH_W
-        for (aa, ob), (ac, od) in (((a0, o0), (a1, o0 + w)), ((a0, o1 - w), (a1, o1)),
-                                   ((a0, o0 + w), (a0 + w, o1 - w)), ((a1 - w, o0 + w), (a1, o1 - w))):
+        for (aa, ob), (ac, od) in (((a0, o0), (a1, o0 + w)),
+                                   ((a0, o0 + w), (a0 + w, o1)), ((a1 - w, o0 + w), (a1, o1))):
             M.quad(at(aa, ob), at(ac, ob), at(ac, od), at(aa, od), (0, 1, 0))
 
 
