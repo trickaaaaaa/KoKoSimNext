@@ -607,6 +607,16 @@ captures:
     scenario: if-grounder-1b-cover-lab
     manager: home
     shots: [start, catch, release]
+  - id: coach-boxes-1b-b-1931
+    name: "tmp"
+    scenario: first-grounder-3u-lab
+    manager: home
+    shots: [start, catch, release, end]
+  - id: coach-boxes-1b-c-1931
+    name: "tmp"
+    scenario: fly-near-miss-right-lab
+    manager: home
+    shots: [start, catch, release, end]
   - id: coach-boxes-duel-1840
     name: "対決構図（R-comp60）にコーチスボックスの線が入らない（issue #1840）"
     scenario: of-grounder-runner-lf-lab
