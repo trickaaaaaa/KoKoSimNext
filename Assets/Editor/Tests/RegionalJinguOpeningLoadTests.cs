@@ -112,19 +112,26 @@ namespace KokoSim.EditorTests
         public void RegionalOpening_AfterLoad_StillLeadsToJingu()
         {
             var mine = MyPrefectureTop();
+            TournamentEntry.EnsureAutumnBackgroundResults(1);
+            GameSession.Current.SetPendingRegionalOpening(mine, "検証", 1);
+            RegionalEntry.OpenIfPending();   // 自校は出ない＝同期で解いて神宮へ渡す（神宮は第31週まで控える）
+            var expected = GameSession.Current.PendingJinguOpeningFieldIds.ToArray();
+            Assert.Greater(expected.Length, 2, "他地区の王者が居ない＝神宮大会が消える");
+
+            GameSession.Current.ClearPendingJinguOpening();
             LoseResults();
             GameSession.Current.SetPendingRegionalOpening(mine, "検証", 1);
+            RegionalEntry.OpenIfPending();
 
-            RegionalEntry.OpenIfPending();   // 自校は出ない＝同期で解いて神宮へ渡す（神宮は第31週まで控える）
-
-            Assert.Greater(GameSession.Current.PendingJinguOpeningFieldIds.Count, 2, "他地区の王者が居ない＝神宮大会が消える");
+            CollectionAssert.AreEqual(expected, GameSession.Current.PendingJinguOpeningFieldIds.ToArray());
         }
 
         [Test]
         public void StaleOpening_FromAnotherYear_IsDiscarded()
         {
-            GameSession.Current.SetPendingRegionalOpening(new List<int> { 5, 6 }, "去年", 99);
-            GameSession.Current.SetPendingJinguOpening(new List<int> { 5, 6 }, "去年", 99, new List<int> { 5 });
+            var two = MyPrefectureTop().Take(2).ToList();
+            GameSession.Current.SetPendingRegionalOpening(two, "去年", 99);
+            GameSession.Current.SetPendingJinguOpening(two, "去年", 99, two);
 
             Assert.IsFalse(RegionalEntry.OpenIfPending());
             Assert.IsFalse(JinguEntry.OpenIfPending());
@@ -132,6 +139,8 @@ namespace KokoSim.EditorTests
             Assert.IsEmpty(GameSession.Current.PendingRegionalOpeningFieldIds);
             Assert.IsEmpty(GameSession.Current.PendingJinguOpeningFieldIds);
             Assert.AreEqual(GameMode.Normal, GameSession.Current.Mode);
+            Assert.IsNull(GameSession.Current.LastRegionalMatches, "去年の地区大会を解いている");
+            Assert.IsEmpty(GameSession.Current.PendingSenbatsuFieldIds, "去年の神宮大会からセンバツを選考している");
         }
     }
 }
