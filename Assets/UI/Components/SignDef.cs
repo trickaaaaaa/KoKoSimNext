@@ -23,9 +23,11 @@ namespace KokoSim.Unity.Components
         public string Icon;
         /// <summary>
         /// カードの絵（null=<see cref="Icon"/> の1文字を淡く敷く）。値は絵の名前で、
-        /// components.uss の <c>.tcard__pic--{Art}</c> が Assets/UI/Images/signs/sign-{Art}.png を引く。
+        /// components.uss の <c>.tcard__pic--{Art}</c> が Assets/UI/Images/cards/card-{Art}.png を引く。
         /// </summary>
         public string Art;
+        /// <summary>局面で変わる絵（null=<see cref="Art"/> 固定）。<see cref="LabelOf"/> と同じく可否と一緒に引き直す（盗塁→三盗・issue #1893）。</summary>
+        public Func<string> ArtOf;
         /// <summary>true=攻撃中に出す指示 / false=守備中に出す指示。</summary>
         public bool Offense;
         /// <summary>

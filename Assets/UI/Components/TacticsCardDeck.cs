@@ -43,9 +43,6 @@ namespace KokoSim.Unity.Components
         /// <summary>名前の段（カード下部）の高さ比。絵の面は残り。</summary>
         private const float CapHeightRatio = 0.38f;
 
-        /// <summary>絵の周りに残す余白（帯の幅に対する比）。</summary>
-        private const float PicInsetRatio = 0.08f;
-
         /// <summary>行送りの見込み（級数に対する1行の実高）。実測 1.3 前後なので余裕をみて 1.45 で割る。</summary>
         private const float LineHeightFactor = 1.45f;
 
@@ -75,7 +72,7 @@ namespace KokoSim.Unity.Components
         /// 手札でいちばん長い1行（下限 14px）がこの内側に入る幅まで、<see cref="BaseStep"/> から広げる（issue #1533）。
         /// 3字までの行は級数が大きい（18〜23px）が字数が少ないので <see cref="BaseStep"/> の帯に入る（モックで詰めた比率）。
         /// 攻撃の手札（最長「セーフティ」「エンドラン」5字）は 80px、守備の手札（「コントロール」6字）は 94px。
-        /// 1列に並べた手札（攻撃 7＋4枚・守備 2＋8枚）は盤面の幅（1600×900 で 1036px）に収まる（攻撃 956px・守備 1016px）。
+        /// 1列に並べた手札（攻撃 7＋4枚・守備 1＋9枚）は盤面の幅（1600×900 で 1036px）に収まる（攻撃 956px・守備 1016px）。
         /// 守備の手札はこれ以上広げると盤面の左右の打順表に重なる（帯 96px で 1036px＝ちょうど縁まで）。
         /// </summary>
         private float _step = BaseStep;
@@ -204,6 +201,7 @@ namespace KokoSim.Unity.Components
                 pair.Value.EnableInClassList("tcard--off", !on);
                 // 局面で名前が変わる札（盗塁→三盗→本盗・issue #622）は可否と一緒に文字も引き直す。
                 // 可否だけ更新すると「本盗の局面なのに『盗塁』と書かれた札が点く」ことになる。
+                RefreshArt(pair.Value, def);
                 if (def?.LabelOf == null) continue;
                 var name = pair.Value.Q<Label>(className: "tcard__name");
                 if (name != null) name.text = WrapLabel(def.LabelOf());
@@ -284,8 +282,8 @@ namespace KokoSim.Unity.Components
             {
                 var pic = new VisualElement { pickingMode = PickingMode.Ignore };
                 pic.AddToClassList("tcard__pic");
-                pic.AddToClassList("tcard__pic--" + def.Art);
                 art.Add(pic);
+                SetArt(pic, def.ArtOf?.Invoke() ?? def.Art);
             }
             else
             {
@@ -303,6 +301,20 @@ namespace KokoSim.Unity.Components
             cap.Add(name);
             card.Add(cap);
             return card;
+        }
+
+        /// <summary>局面で絵が変わる札（<see cref="SignDef.ArtOf"/>）の絵を引き直す。</summary>
+        private static void RefreshArt(VisualElement card, SignDef def)
+        {
+            var pic = def?.ArtOf == null ? null : card.Q(className: "tcard__pic");
+            if (pic != null) SetArt(pic, def.ArtOf());
+        }
+
+        private static void SetArt(VisualElement pic, string art)
+        {
+            if (pic.userData is string old && old != art) pic.RemoveFromClassList("tcard__pic--" + old);
+            pic.userData = art;
+            pic.AddToClassList("tcard__pic--" + art);
         }
 
         /// <summary>カードの名前の段に出す字（割り方込み）。</summary>
@@ -427,16 +439,7 @@ namespace KokoSim.Unity.Components
                         ghost.style.width = Step;
                         ghost.style.fontSize = Mathf.Round(BaseStep * 0.62f);   // 帯を広げても敷き字の大きさは変えない
                     }
-                    // 絵も同じ帯の中央へ。帯の幅に対して一定の余白を残す（絵は正方形で、帯に収まる大きさへ縮む）。
-                    var pic = card.Q(className: "tcard__pic");
-                    if (pic != null)
-                    {
-                        var inset = Mathf.Round(Step * PicInsetRatio);
-                        pic.style.left = inset;
-                        pic.style.width = Step - inset * 2;
-                        pic.style.top = inset;
-                        pic.style.bottom = inset;
-                    }
+                    // 絵（tcard__pic）は絵の面いっぱいに敷く（USS）。読ませる物は絵の側で左の帯に収めてある（issue #1893）。
                     var cap = card.Q(className: "tcard__cap");
                     var capHeight = CardHeight * CapHeightRatio;
                     if (cap != null) cap.style.height = capHeight;

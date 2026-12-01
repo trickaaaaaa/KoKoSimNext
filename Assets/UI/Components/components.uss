@@ -2251,33 +2251,35 @@
     opacity: 0.14;
     -unity-text-align: middle-center;
 }
-/* 絵（SignDef.Art）。PNG は白い絵＋透明地なので、色はここで付ける（状態色を絵の差し替えなしで出すため）。
-   位置と大きさは TacticsCardDeck.cs が決める（左の帯の中央）。元絵と書き出しは tools/gen-sign-icons.py。 */
+/* 絵（SignDef.Art）。絵の面いっぱいに敷くカラーの絵（issue #1893）。縦横比は手札の絵の面に合わせて書き出してある
+   （攻撃 100×84・守備 114×84）。元絵と書き出しは tools/gen-card-art.py。 */
 .tcard__pic {
     position: absolute;
-    -unity-background-scale-mode: scale-to-fit;
-    -unity-background-image-tint-color: var(--ink);
+    left: 0; top: 0; right: 0; bottom: 0;
+    -unity-background-scale-mode: scale-and-crop;
 }
-.tcard__pic--swing { background-image: url("project:///Assets/UI/Images/signs/sign-swing.png"); }
-.tcard__pic--take { background-image: url("project:///Assets/UI/Images/signs/sign-take.png"); }
-.tcard__pic--bunt { background-image: url("project:///Assets/UI/Images/signs/sign-bunt.png"); }
-.tcard__pic--squeeze { background-image: url("project:///Assets/UI/Images/signs/sign-squeeze.png"); }
-.tcard__pic--hitrun { background-image: url("project:///Assets/UI/Images/signs/sign-hitrun.png"); }
-.tcard__pic--steal { background-image: url("project:///Assets/UI/Images/signs/sign-steal.png"); }
-.tcard__pic--work { background-image: url("project:///Assets/UI/Images/signs/sign-work.png"); }
-.tcard__pic--ground { background-image: url("project:///Assets/UI/Images/signs/sign-ground.png"); }
-.tcard__pic--slug { background-image: url("project:///Assets/UI/Images/signs/sign-slug.png"); }
-.tcard__pic--put { background-image: url("project:///Assets/UI/Images/signs/sign-put.png"); }
-.tcard__pic--infield-in { background-image: url("project:///Assets/UI/Images/signs/sign-infield-in.png"); }
-.tcard__pic--outfield-deep { background-image: url("project:///Assets/UI/Images/signs/sign-outfield-deep.png"); }
-.tcard__pic--fastball { background-image: url("project:///Assets/UI/Images/signs/sign-fastball.png"); }
-.tcard__pic--breaking { background-image: url("project:///Assets/UI/Images/signs/sign-breaking.png"); }
-.tcard__pic--control { background-image: url("project:///Assets/UI/Images/signs/sign-control.png"); }
-.tcard__pic--push { background-image: url("project:///Assets/UI/Images/signs/sign-push.png"); }
-.tcard__pic--safety { background-image: url("project:///Assets/UI/Images/signs/sign-safety.png"); }
-.tcard__pic--pitchout { background-image: url("project:///Assets/UI/Images/signs/sign-pitchout.png"); }
-.tcard__pic--buntshift { background-image: url("project:///Assets/UI/Images/signs/sign-buntshift.png"); }
-.tcard__pic--pitcharound { background-image: url("project:///Assets/UI/Images/signs/sign-pitcharound.png"); }
+.tcard__pic--swing { background-image: url("project:///Assets/UI/Images/cards/card-swing.png"); }
+.tcard__pic--take { background-image: url("project:///Assets/UI/Images/cards/card-take.png"); }
+.tcard__pic--bunt { background-image: url("project:///Assets/UI/Images/cards/card-bunt.png"); }
+.tcard__pic--safety { background-image: url("project:///Assets/UI/Images/cards/card-safety.png"); }
+.tcard__pic--squeeze { background-image: url("project:///Assets/UI/Images/cards/card-squeeze.png"); }
+.tcard__pic--hitrun { background-image: url("project:///Assets/UI/Images/cards/card-hitrun.png"); }
+.tcard__pic--steal { background-image: url("project:///Assets/UI/Images/cards/card-steal.png"); }
+.tcard__pic--steal-third { background-image: url("project:///Assets/UI/Images/cards/card-steal-third.png"); }
+.tcard__pic--work { background-image: url("project:///Assets/UI/Images/cards/card-work.png"); }
+.tcard__pic--ground { background-image: url("project:///Assets/UI/Images/cards/card-ground.png"); }
+.tcard__pic--slug { background-image: url("project:///Assets/UI/Images/cards/card-slug.png"); }
+.tcard__pic--put { background-image: url("project:///Assets/UI/Images/cards/card-put.png"); }
+.tcard__pic--pitchout { background-image: url("project:///Assets/UI/Images/cards/card-pitchout.png"); }
+.tcard__pic--infield-in { background-image: url("project:///Assets/UI/Images/cards/card-infield-in.png"); }
+.tcard__pic--outfield-in { background-image: url("project:///Assets/UI/Images/cards/card-outfield-in.png"); }
+.tcard__pic--outfield-deep { background-image: url("project:///Assets/UI/Images/cards/card-outfield-deep.png"); }
+.tcard__pic--buntshift { background-image: url("project:///Assets/UI/Images/cards/card-buntshift.png"); }
+.tcard__pic--fastball { background-image: url("project:///Assets/UI/Images/cards/card-fastball.png"); }
+.tcard__pic--breaking { background-image: url("project:///Assets/UI/Images/cards/card-breaking.png"); }
+.tcard__pic--control { background-image: url("project:///Assets/UI/Images/cards/card-control.png"); }
+.tcard__pic--pitcharound { background-image: url("project:///Assets/UI/Images/cards/card-pitcharound.png"); }
+.tcard__pic--push { background-image: url("project:///Assets/UI/Images/cards/card-push.png"); }
 /* 下段＝名前。左の帯（隣に隠れない幅）の中央へ置く＝カード全幅で中央揃えにすると隣の下に潜る。
    段の高さと級数は TacticsCardDeck.cs が決める（長い名前は2行に割るので、幅と高さの両方で効く）。 */
 .tcard__cap {
