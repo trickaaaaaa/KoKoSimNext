@@ -2628,21 +2628,22 @@ screens:
     steps:
       - new_game: {seed: 3, prefecture: 7}
       - boost_roster: 99
-      - advance_to_kind: Autumn
-      - play_tournament: ""
       - advance_to_kind: Regional
       - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - read: =GameSession.Current.Kind
       - show: TournamentPreview
       - wait: 20
       - click: tp-go-preview
       - wait: 20
-      - shot: {name: 00-regional-own, h: 1400}
+      - shot: {name: 00-regional-own, h: 2800}
       - click: .tp-erow[0]
       - wait: 10
-      - shot: {name: 01-regional-row0, h: 1400}
+      - shot: {name: 01-regional-row0, h: 2800}
       - click: .tp-erow[5]
       - wait: 10
-      - shot: {name: 02-regional-row5, h: 1400}
+      - shot: {name: 02-regional-row5, h: 2800}
 
   - id: autumn-stats-1849-720
     name: "同上（1280×720 の窓の本番の見え方）。6列で氏名の列が潰れない（issue #1849）"
@@ -2651,15 +2652,16 @@ screens:
     steps:
       - new_game: {seed: 3, prefecture: 7}
       - boost_roster: 99
-      - advance_to_kind: Autumn
-      - play_tournament: ""
       - advance_to_kind: Regional
       - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - read: =GameSession.Current.Kind
       - show: TournamentPreview
       - wait: 20
       - click: tp-go-preview
       - wait: 20
-      - shot: {name: 00-regional-own, h: 1400}
+      - shot: {name: 00-regional-own, h: 2800}
       - click: .tp-erow[5]
       - wait: 10
-      - shot: {name: 01-regional-row5, h: 1400}
+      - shot: {name: 01-regional-row5, h: 2800}

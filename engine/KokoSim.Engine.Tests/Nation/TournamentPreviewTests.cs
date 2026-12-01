@@ -226,6 +226,21 @@ public sealed class TournamentPreviewTests
     }
 
     [Fact]
+    public void NotableStatLine_UsesTheGivenPeriodLabel_ForAutumn()
+    {
+        // 秋の大会は「この秋」の通算を出す（issue #1849）。呼び名は呼び出し側が渡す。
+        var p = TournamentPreviewBuilder.Build("秋季テスト県大会", Field(), berths: 2, "地区大会",
+            teamProvider: (school, year) =>
+                school.Name == "豪腕商業" ? MakeAceTeam() : StrengthTeamFactory.ForSchool(school, year),
+            statsForSchool: id => id == 3 ? AceBook() : null,
+            statPeriodLabel: "この秋");
+
+        var ace = p.NotablePlayers.First(n => n.SchoolName == "豪腕商業");
+        Assert.Contains("この秋 防御率1.00", ace.StatLine);
+        Assert.DoesNotContain("今大会", ace.StatLine);
+    }
+
+    [Fact]
     public void RosterMembers_CarryTheSourceId_ForStatJoin()
     {
         // 成績の帰属キーを持つのは永続ロスター（#80）＝実戦・裏試合フルシムと同一ソース。

@@ -140,7 +140,8 @@ namespace KokoSim.Unity.Tournament
                 statsForSchool: id => BookFor(id, statScope),
                 stage: stage,
                 phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default,
-                strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default);
+                strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default,
+                statPeriodLabel: ScopeLabel(statScope));
 
             var v = new View
             {
