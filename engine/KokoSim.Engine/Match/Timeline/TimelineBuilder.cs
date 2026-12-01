@@ -3012,25 +3012,31 @@ public static partial class TimelineBuilder
         if (!relayDrawn && !runnerOut && Distance(fieldPoint, Home) > FieldGeometry.OutfieldBoundaryM)
         {
             // 余裕のセーフは、直接返球だと判定に合わせる遅れを外野手が1人で持って立ち尽くす → 中継で描く（issue #1862）
-            var direct = LegSeconds(Distance(fieldPoint, Home), arm);
+            var flat = LegSeconds(Distance(fieldPoint, Home), arm);
+            var direct = HomePlayResolver.DirectThrowSeconds(Distance(fieldPoint, Home), arm, c);
             var directPlan = PlanThrowChain(
                 releaseAt, GuardAgainstVerdict(releaseAt + direct, releaseAt + direct, homeArriveAnchor, runnerOut),
                 direct, 0.0, 0.0, hasRelay: false,
-                VerdictLagCapsFor(play.FielderFielding, Distance(fieldPoint, Home), direct, 0.0, 0.0,
+                VerdictLagCapsFor(play.FielderFielding, Distance(fieldPoint, Home), flat, 0.0, 0.0,
                     c.OutfieldTransferSeconds, c.RelayTransferSeconds, c));
             relayDrawn = directPlan.Leg1T0 - fieldedAt > DirectThrowMaxHoldSeconds;
         }
         TimelinePoint? cutoff = relayDrawn ? FindCutoffFielderPoint(timeline) ?? linePoint : null;
 
-        var leg1 = LegSeconds(Distance(fieldPoint, cutoff ?? Home), arm);
+        var leg1Flat = LegSeconds(Distance(fieldPoint, cutoff ?? Home), arm);
         var leg2 = cutoff is { } cut1 ? LegSeconds(Distance(cut1, Home), c.RelayThrowSpeedMps) : 0.0;
         var relayHold = cutoff is not null ? c.RelayTransferSeconds * transferFactor : 0.0;
+        // 外野手の送球は判定と同じ失速を描く（issue #1862）。等速で描くと球が早く着きすぎて捕手が待つ。
+        // アウトでは、失速で走者の到達に遅れる分だけ失速を詰める（等速より速くはしない）。
+        var leg1 = HomePlayResolver.DirectThrowSeconds(Distance(fieldPoint, cutoff ?? Home), arm, c);
+        if (runnerOut)
+            leg1 = Math.Max(leg1Flat, Math.Min(leg1, homeArriveAnchor - releaseAt - relayHold - leg2));
         var physicalArrive = releaseAt + leg1 + relayHold + leg2;
         var homeArrive = GuardAgainstVerdict(
             physicalArrive, releaseAt + leg1 + leg2, homeArriveAnchor, runnerOut);
         // 判定に合わせて遅れる分は、中継の内野手に全部持たせず外野手の握り替え・送球の球速・中継の握り替えへ散らす（issue #1854）
         var caps = VerdictLagCapsFor(
-            play.FielderFielding, Distance(fieldPoint, cutoff ?? Home), leg1,
+            play.FielderFielding, Distance(fieldPoint, cutoff ?? Home), leg1Flat,
             cutoff is { } cut2 ? Distance(cut2, Home) : 0.0, leg2,
             c.OutfieldTransferSeconds, c.RelayTransferSeconds, c);
         var plan = PlanThrowChain(releaseAt, homeArrive, leg1, leg2, relayHold, cutoff is not null, caps);

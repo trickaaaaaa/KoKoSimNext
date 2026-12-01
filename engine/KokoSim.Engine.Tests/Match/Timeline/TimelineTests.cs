@@ -1642,6 +1642,31 @@ public sealed class TimelineTests
         Assert.True(System.Math.Abs(throws[0].To.X) < 1e-6 && System.Math.Abs(throws[0].To.Z) < 1e-6, "直接返球は本塁まで届く1本のはず");
     }
 
+    /// <summary>issue #1862: 本塁への直接返球の飛行時間は、判定と同じ失速込みの秒で描く（等速で描かない）。</summary>
+    [Fact]
+    public void BackHomeThrows_DirectReturn_IsDrawnWithTheSameDragAsTheVerdict()
+    {
+        var field = new FieldGeometry();
+        var c = new KokoSim.Engine.Match.Game.BaserunningCoefficients();
+        var play = FieldingPlayFixtures.OutfieldHit(FieldPosition.CenterField, landingX: 0, landingZ: 65.0, fieldedAtSeconds: 3.2);
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        var arm = play.FielderThrowSpeedMps!.Value;
+        var expected = KokoSim.Engine.Match.Game.HomePlayResolver.DirectThrowSeconds(65.0, arm, c);
+        Assert.True(expected > 65.0 / arm + 0.2, "前提: 65m は失速がはっきり出る距離");
+
+        var t = Assert.Single(TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, 99.0, runnerOut: true)
+            .Ball, b => b.Kind == BallSegmentKind.Throw);
+        Assert.Equal(expected, t.T1 - t.T0, 6);
+
+        // アウトは、失速ぶんを削ってでも走者の到達までに着く（判定と絵が逆にならない）。
+        var tight = t.T1 - 0.2;
+        var t2 = Assert.Single(TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, tight, runnerOut: true)
+            .Ball, b => b.Kind == BallSegmentKind.Throw);
+        Assert.Equal(tight, t2.T1, 6);
+        Assert.Equal(t.T0, t2.T0, 6);
+    }
+
     /// <summary>
     /// issue #1862: 判定が直接返球でも、セーフの判定に合わせる遅れで外野手が1秒を超えて持つなら中継で描く。
     /// アウトと際どいセーフは直接のまま。
