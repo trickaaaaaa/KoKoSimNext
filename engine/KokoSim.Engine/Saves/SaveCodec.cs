@@ -54,6 +54,8 @@ public static class SaveCodec
             .Add("abilityDelta", Players.AbilityScale.Delta)
             .Add("masterSeed", s.MasterSeed)
             .Add("legacyFixedSeeds", s.LegacyFixedSeeds)
+            .Add("rerollOnLoad", s.RerollOnLoad)
+            .Add("loadSalt", s.LoadSalt)
             .Add("week", s.Week)
             .Add("yearIndex", s.YearIndex)
             .Add("roster", RosterToJson(s.Roster))
@@ -612,6 +614,9 @@ public static class SaveCodec
             MasterSeed = root.ULong("masterSeed"),
             // issue #1228: キーが無い＝母種を混ぜる前のセーブ＝旧い作り方（版は上げない＝欠けても既定値で読める項目）。
             LegacyFixedSeeds = !root.Has("legacyFixedSeeds") || root.Bool("legacyFixedSeeds"),
+            // issue #1855: キーが無い＝設定を作る前のセーブ＝「入」で読む（版は上げない＝欠けても既定値で読める項目）。
+            RerollOnLoad = !root.Has("rerollOnLoad") || root.Bool("rerollOnLoad"),
+            LoadSalt = root.Has("loadSalt") ? root.ULong("loadSalt") : 0UL,
             Week = root.Int("week"),
             YearIndex = root.Int("yearIndex"),
             Roster = RosterFromJson(root.Arr("roster")),

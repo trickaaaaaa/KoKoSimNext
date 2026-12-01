@@ -262,6 +262,15 @@ public sealed class DevelopingPlayer
     /// <summary>調子の内部連続値（-1〜+1, 設計書02 §3.3）。週次更新。表示・投影は FormModel.Quantize で5段階化。</summary>
     public double ConditionValue { get; set; }
 
+    /// <summary>
+    /// 直近の週の波（<see cref="Players.FormModel.NextWeeklyCondition"/>）を足す<b>前</b>の調子（issue #1855）。
+    /// セーブを読み直すたびに今週の波だけを引き直すための材料。null＝記録なし（古いセーブ・波の前に加入した選手）＝引き直さない。
+    /// </summary>
+    public double? ConditionBeforeWave { get; set; }
+
+    /// <summary>直近の週の波を足した<b>直後</b>の調子（issue #1855）。以降の上下（試合の結果・イベント）は <see cref="ConditionValue"/> との差で測る。</summary>
+    public double ConditionAfterWave { get; set; }
+
     // --- 怪我（設計書03 §3.5: 段階制・常に可視） ---
     public InjurySeverity Injury { get; set; } = InjurySeverity.None;
     public InjurySite InjurySite { get; set; }
@@ -397,6 +406,8 @@ public sealed class DevelopingPlayer
             Plan = Plan,
             IndividualCoaching = IndividualCoaching,
             ConditionValue = ConditionValue,
+            ConditionBeforeWave = ConditionBeforeWave,
+            ConditionAfterWave = ConditionAfterWave,
             Injury = Injury,
             InjurySite = InjurySite,
             InjuryType = InjuryType,
