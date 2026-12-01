@@ -12,6 +12,7 @@ using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Tournaments;
+using KokoSim.Engine.Players;
 using KokoSim.Engine.Replay;
 using KokoSim.Engine.Saves;
 using KokoSim.Engine.Season;
@@ -114,6 +115,30 @@ public sealed class AnalyticsSavesTests
             PlateAppearances = new[] { odd },
             Fielding = new[] { new FieldingEvent(-1, true, null, null, null) },
         }));
+        Assert.Equal(Dump(store), Dump(Reload(store).Analytics));
+    }
+
+    /// <summary>打席途中の交代: 打者・投手・打席側・投げ手のどれか1つだけが打席と違う球も、その球のまま残る。</summary>
+    [Theory]
+    [InlineData("batter")]
+    [InlineData("pitcher")]
+    [InlineData("side")]
+    [InlineData("throws")]
+    public void RoundTrip_KeepsThePitchThatDiffersFromItsPlateAppearance(string what)
+    {
+        var g = Store(1).Games[0];
+        var pa = g.PlateAppearances.First(x => x.Pitches.Count >= 2 && x.Pitches.All(p => p.BatterId == x.BatterId && p.PitcherId == x.PitcherId));
+        static Handedness Other(Handedness h) => h == Handedness.Right ? Handedness.Left : Handedness.Right;
+        var p0 = pa.Pitches[0];
+        var first = what switch
+        {
+            "batter" => p0 with { BatterId = 9001 },
+            "pitcher" => p0 with { PitcherId = 9002 },
+            "side" => p0 with { BatterSide = Other(p0.BatterSide) },
+            _ => p0 with { PitcherThrows = Other(p0.PitcherThrows) },
+        };
+        var store = new AnalyticsEventStore();
+        store.Add(g with { PlateAppearances = new[] { pa with { Pitches = new[] { first }.Concat(pa.Pitches.Skip(1)).ToArray() } } });
         Assert.Equal(Dump(store), Dump(Reload(store).Analytics));
     }
 
