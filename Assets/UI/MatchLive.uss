@@ -232,9 +232,11 @@
 }
 .tmo-scrim .tmo-mrow__detail {
     flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 14px;
-    font-size: 14px; color: var(--sbk-info);
-    white-space: nowrap; overflow: hidden;
+    flex-direction: row; align-items: center;
+    overflow: hidden;
 }
+.tmo-scrim .tmo-mrow__detail-t { font-size: 14px; color: var(--sbk-info); white-space: nowrap; }
+.tmo-scrim .tmo-mrow__detail-head { margin-right: 10px; }
 .tmo-mrow__stats {
     width: 196px; flex-shrink: 0; margin-left: 14px;
     flex-direction: row; justify-content: flex-end; align-items: flex-end;
@@ -443,7 +445,8 @@
 .mscout-row--used .msc__no,
 .mscout-row--used .msc__grade,
 .mscout-row--used .msc__hand { color: var(--color-faint); }
-.mscout-row--used .msc__abil { opacity: 0.45; }
+.mscout-row--used .msc__abil,
+.mscout-row--used .msc__grade .grade-chip { opacity: 0.45; }
 
 .msc__ord {
     width: var(--col-msc-ord);
@@ -484,6 +487,8 @@
 .msc__grade {
     width: var(--col-msc-grade);
     flex-shrink: 0;
+    align-items: flex-start;
+    justify-content: center;
     font-size: var(--fs-cap);
     color: var(--color-muted);
     margin: 0; padding: 0;

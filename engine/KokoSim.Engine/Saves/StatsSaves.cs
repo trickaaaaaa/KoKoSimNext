@@ -19,6 +19,8 @@ internal static class StatsSaves
         .Add("career", BookToJson(s.Career))
         .Add("official", BookToJson(s.Official))
         .Add("current", BookToJson(s.CurrentTournament))
+        .Add("autumnSeason", BookToJson(s.AutumnSeason))
+        .Add("autumnSeasonYear", s.AutumnSeasonYear)
         .Add("prefQualifier", BookToJson(s.PrefQualifier))
         .Add("regionalQualifier", BookToJson(s.RegionalQualifier))
         .Add("archive", ArchiveToJson(s.Archive))
@@ -29,6 +31,11 @@ internal static class StatsSaves
         RestoreBookInto(target.Career, o.Obj("career"));
         RestoreBookInto(target.Official, o.Obj("official"));
         RestoreBookInto(target.CurrentTournament, o.Obj("current"));
+        // autumnSeason は v55（issue #1849・この秋の成績）で追加。旧セーブは項目ごと無い＝空・年度0（いま秋ではない）で読む
+        // （次の秋の最初の大会の開幕で積み始める。途中の秋を跨ぐ旧セーブは、その秋の「この秋」が途中から始まるだけ）。
+        if (o.Has("autumnSeason")) RestoreBookInto(target.AutumnSeason, o.Obj("autumnSeason"));
+        else target.AutumnSeason.Clear();
+        target.RestoreAutumnSeasonYear(o.Has("autumnSeasonYear") ? o.Int("autumnSeasonYear") : 0);
         // prefQualifier は v15（夏の甲子園）で追加。旧セーブは項目ごと無い＝空で読む
         // （その年の甲子園展望に県予選成績が出ないだけで進行は詰まらない）。
         if (o.Has("prefQualifier")) RestoreBookInto(target.PrefQualifier, o.Obj("prefQualifier"));
@@ -215,6 +222,30 @@ internal static class StatsSaves
         {
             var so = v.AsObject();
             RestoreBookInto(target.GetOrCreateAutumnQualifierBook(so.Int("schoolId")), so.Obj("book"));
+        }
+    }
+
+    /// <summary>全国の「この秋の成績」スコープ（校ID→StatBook・issue #1849）。年度と帳簿の組。他県校の県大会の道のりは別帳簿（上）が持つ。</summary>
+    public static JsonObject NationAutumnSeasonToJson(NationTournamentStats s)
+    {
+        var ids = new List<int>(s.AutumnSeasonSchools);
+        ids.Sort();
+        var arr = new JsonArray();
+        foreach (var id in ids)
+        {
+            var book = s.GetOrCreateAutumnSeasonBook(id);
+            arr.Add(new JsonObject().Add("schoolId", id).Add("book", BookToJson(book)));
+        }
+        return new JsonObject().Add("year", s.AutumnSeasonYear).Add("schools", arr);
+    }
+
+    public static void RestoreAutumnSeasonInto(NationTournamentStats target, JsonObject o)
+    {
+        target.ResetAutumnSeason(o.Int("year"));
+        foreach (var v in o.Arr("schools").Items)
+        {
+            var so = v.AsObject();
+            RestoreBookInto(target.GetOrCreateAutumnSeasonBook(so.Int("schoolId")), so.Obj("book"));
         }
     }
 

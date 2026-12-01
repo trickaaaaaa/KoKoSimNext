@@ -66,6 +66,10 @@ public sealed record RegionalFormat
         return b;
     }
 
+    /// <summary>指定年（暦年）の開催県の県ID（<see cref="PrefectureNames.JisOrder"/> の添字）。開催県が決まらない（表が空）なら null。</summary>
+    public int? HostPrefectureId(int year)
+        => HostFor(year) is { } host && PrefectureNames.IdOf(host) is >= 0 and var id ? id : null;
+
     /// <summary>
     /// 指定年の開催県。表（<see cref="HostByYear"/>）にある年はそのまま、無い年は直近の表の年を起点に
     /// 地区内の県をJIS順で1年1県ずつ持ち回りで巡回する（表より前の年は逆向き）。表が空なら null。

@@ -44,7 +44,8 @@
 | モーション（Asset Store「AA Basic Baseball」・Mixamo・自前の Rokoko 収録） | ゲーム内での利用は可・表記不要 |
 | 3Dモデル（TurboSquid「School Baseball Player 0001」・CGTrader のグラブ） | 標準ライセンスで表記不要。素のモデルを取り出せる形で配らない |
 | 3Dモデル（Quaternius） | CC0 |
+| 画像（Gemini・個人アカウントで生成。タイトル画面とイベント画面の背景、人物の立ち絵、采配カードの絵） | 商用利用は**禁止の記述なし・明示の許可もなし**。表記を求める記述も見当たらない。Google は生成された独自のコンテンツの所有権を主張しない。他人の権利の侵害、人間だけが作ったと偽って欺くこと、機械学習モデルの開発への利用は禁止（[利用規約](https://policies.google.com/terms)・2026-07-30 版、[生成AIの禁止事項](https://policies.google.com/terms/generative-ai/use-policy)・2024-12-17 版、[画像のヘルプ](https://support.google.com/gemini/answer/14286560)。確認 2026-12-01）。Steam の AI 生成物の申告には入れる |
 
 ## Steam の AI 生成物の申告（ストアページを作るときに使う）
 
-Suno（応援曲）・Meshy と Tripo（装備の3Dモデル）・VOICEVOX（場内放送。製品版に入れる場合）。
+Suno（応援曲）・Meshy と Tripo（装備の3Dモデル）・Gemini（タイトル画面とイベント画面の背景、人物の立ち絵、試合中の采配カードの絵）・VOICEVOX（場内放送。製品版に入れる場合）。

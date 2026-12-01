@@ -63,7 +63,7 @@ namespace KokoSim.Unity.Shell
             // 裏試合フルシム（#43）: 全国通算成績の今大会スコープをリセットし、自県の裏試合を永続ロスターの
             // GameEngine.Play で解決する resolver を用意する（成績を全国集計へ積む・敵AI采配を注入）。
             var stats = NationService.TournamentStats;
-            stats.StartTournament();
+            stats.StartTournament(actualKind, yearIndex);
             var brains = new EnemyAiBrainFactory();
             // 自県の裏カードはメモ化 resolver で包む＝プレフェッチ（GameSession が暇な時間に背景で先行解決）で温めた
             // 結果を、本解決（BeginRound/ResolveRound）がキャッシュ命中で即座に再利用する（#試合開始前ロード短縮）。
@@ -212,7 +212,15 @@ namespace KokoSim.Unity.Shell
                         replays: new MatchReplayCollector(kind, yearIndex)));
             }
 
-            // 甲子園・センバツ・地区大会・神宮＝自校戦と同じ球場（設計書13 §1）。天候は夏の甲子園だけ（Issue #803/#971）。
+            // 地区大会＝その年の開催県の球場（序盤は市営級・準決勝と決勝は開催県の秋の決勝球場。自校戦と同じ判定・issue #1860）
+            if (kind == TournamentKind.Regional && MatchStadium.RegionalHostPrefectureId(yearIndex) is { } host)
+                return new MemoizingBackgroundResolver(
+                    new BackgroundMatchResolver(NationService.Rosters, new GameContext(), yearIndex, stats: null,
+                        modernRules: null, calendarYear: calendarYear, brains: brains,
+                        useRegionalStadiumTier: true, venuePrefectureId: host,
+                        replays: new MatchReplayCollector(kind, yearIndex)));
+
+            // 甲子園・センバツ・神宮（開催県が決まらない地区大会も）＝自校戦と同じ球場（設計書13 §1）。天候は夏の甲子園だけ（Issue #803/#971）。
             var ctx = new GameContext { Field = MatchStadium.For(kind) };
             if (kind == TournamentKind.SummerKoshien) ctx = ctx with { Weather = WeatherModel.ForTournament(Schedule, kind) };
             return new MemoizingBackgroundResolver(

@@ -314,7 +314,7 @@ namespace KokoSim.Unity.Match
             meta.AddToClassList("cmp-card__meta");
             // 位置は「いま試合で就いている位置」だけ（控えは無し）。ゲームが付けた本来の位置は出さない（#931）。
             if (d.Position is { } pos) meta.Add(Tag(MatchLiveStatsProvider.PosJp(pos)));
-            if (p.Grade > 0) meta.Add(Tag(p.Grade + "年"));
+            if (p.Grade > 0) meta.Add(UiComponents.GradeChip(p.Grade, UiComponents.GradeChipSize.Md));
             meta.Add(Tag(HandednessLabels.Combined(p.Throws, p.Bats)));
             head.Add(meta);
             return head;
@@ -414,7 +414,10 @@ namespace KokoSim.Unity.Match
             row.Add(Cell(r.Position is { } pos ? MatchLiveStatsProvider.PosAbbr(pos) : "—", "msc__pos"));
             row.Add(Cell(p != null && p.UniformNumber > 0 ? p.UniformNumber.ToString() : "—", "msc__no", numeric: true));
             row.Add(Cell(p?.Name ?? "—", "msc__name", display: true));
-            row.Add(Cell(p != null && p.Grade > 0 ? p.Grade + "年" : "—", "msc__grade"));
+            var gradeCell = new VisualElement();
+            gradeCell.AddToClassList("msc__grade");
+            gradeCell.Add(UiComponents.GradeChip(p?.Grade ?? 0, UiComponents.GradeChipSize.Sm));
+            row.Add(gradeCell);
             row.Add(Cell(p == null ? "—" : HandednessLabels.Combined(p.Throws, p.Bats), "msc__hand"));
 
             var abil = new VisualElement();

@@ -3,6 +3,7 @@ using KokoSim.Engine.Career;
 using KokoSim.Engine.Career.Draft;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Roster;
+using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Engine.Replay;
 using KokoSim.Engine.Season;
 using KokoSim.Engine.Stats;
@@ -62,6 +63,18 @@ public sealed class SaveState
     /// 母種導入前のセーブは true（それまでの展開を変えない）。新規ゲームのセーブは false。
     /// </summary>
     public bool LegacyFixedSeeds { get; set; }
+
+    /// <summary>
+    /// セーブを読み直すたびに自校の試合の展開と今週の調子を変えるか（issue #1855）。新規ゲームの設定で決め、そのセーブの間は固定。
+    /// キーが無い（設定を作る前の）セーブは true。
+    /// </summary>
+    public bool RerollOnLoad { get; set; } = true;
+
+    /// <summary>
+    /// 保存した時点で効いていたロードの塩（issue #1855・<see cref="Match.Game.GameContext.MatchSalt"/>）。バグ報告から
+    /// そのプレイを再現するための記録で、読み込みのたびに新しい塩へ引き直す。0＝まだ読み直していない／「切」。
+    /// </summary>
+    public ulong LoadSalt { get; set; }
     public int Week { get; set; }
     public int YearIndex { get; set; } = 1;
 
@@ -318,6 +331,38 @@ public sealed class SaveState
     /// <summary>控えているセンバツの発表時点の年度（issue #1864）。開幕時の乱数シード・暦年決定にそのまま使う。</summary>
     public int PendingSenbatsuOpeningYearIndex { get; set; }
 
+    /// <summary>
+    /// 開幕週待ちの地区大会の出場校の校ID（issue #1847・v56）。秋季県大会の後始末で出場校・シード（年度から
+    /// 機械的に導く乱数の種）は確定済みだが、開幕日（<c>regional_open_month/day</c>＝既定10月18日）までの
+    /// 間隔が1週以上空くときは通常モードへ戻り、開幕日が入る暦週になるまでここへ控える
+    /// （<see cref="KokoSim.Engine.Season.TournamentDate.GapWeeksBeforeOpening"/>）。空＝控えなし（未確定 or 開幕済み）。
+    /// </summary>
+    public List<int> PendingRegionalOpeningFieldIds { get; set; } = new();
+
+    /// <summary>控えている地区大会の大会名（表示用・issue #1847）。確定時点の文言を開幕時にも使う。</summary>
+    public string PendingRegionalOpeningTitle { get; set; } = "";
+
+    /// <summary>控えている地区大会の確定時点の年度（issue #1847）。開幕時の乱数シード・暦年決定にそのまま使う。</summary>
+    public int PendingRegionalOpeningYearIndex { get; set; }
+
+    /// <summary>
+    /// 開幕週待ちの明治神宮大会の出場校の校ID（issue #1847・v56）。<see cref="PendingRegionalOpeningFieldIds"/> と同型
+    /// （開幕日＝既定11月15日）。地区大会の後始末で出場校・シードは確定済み。空＝控えなし。
+    /// </summary>
+    public List<int> PendingJinguOpeningFieldIds { get; set; } = new();
+
+    /// <summary>控えている明治神宮大会の大会名（表示用・issue #1847）。</summary>
+    public string PendingJinguOpeningTitle { get; set; } = "";
+
+    /// <summary>控えている明治神宮大会の確定時点の年度（issue #1847）。</summary>
+    public int PendingJinguOpeningYearIndex { get; set; }
+
+    /// <summary>
+    /// 控えている明治神宮大会の、確定時点の自地区の順位付き出場校ID（先頭が地区王者・issue #1847・v56）。
+    /// 地区王者が自校でない年のセンバツ選考が使う（<see cref="PendingJinguOpeningFieldIds"/> とは別物）。
+    /// </summary>
+    public List<int> PendingJinguOpeningMyRegionPlacementIds { get; set; } = new();
+
     // --- 大会連鎖の中継値（v19。夏: 県大会→甲子園／秋: 県大会→地区大会→明治神宮→センバツ選考） ---
     //
     // 連鎖の後段は必ずこれらを読む（例: MyRegionPlacementIds が null だとセンバツ選考が丸ごと飛ぶ）。
@@ -347,6 +392,20 @@ public sealed class SaveState
 
     /// <summary>直近に終わった地区大会の順位付き出場校ID（＝センバツ選考の自地区ぶんの材料）。空＝未確定。</summary>
     public List<int> LastRegionalPlacementIds { get; set; } = new();
+
+    /// <summary>秋季県大会／地区大会で各校が負けた試合の点差（校ID→点差・v56・issue #1847）。センバツ選考の比較枠が読む。
+    /// 県大会〜神宮大会の間に通常プレイの週が入りロードを挟めるようになったので、読み直しで選考が変わらないよう載せる。空＝無し。</summary>
+    public Dictionary<int, int> LastAutumnLossMargins { get; set; } = new();
+
+    /// <inheritdoc cref="LastAutumnLossMargins"/>
+    public Dictionary<int, int> LastRegionalLossMargins { get; set; } = new();
+
+    /// <summary>自校が出ず同期で解いた秋季県大会／地区大会の全カード（v56・issue #1847）。センバツ出場校の地区大会成績の
+    /// 打ち直しが読む。空＝自校が対話で戦った（または未消化）。</summary>
+    public List<BracketMatch> LastAutumnMatches { get; set; } = new();
+
+    /// <inheritdoc cref="LastAutumnMatches"/>
+    public List<BracketMatch> LastRegionalMatches { get; set; } = new();
 
     /// <summary>直近に終わった明治神宮大会の優勝校ID（＝センバツ選考の神宮枠）。null＝未確定。</summary>
     public int? LastJinguChampionId { get; set; }

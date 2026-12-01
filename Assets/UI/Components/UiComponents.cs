@@ -905,6 +905,60 @@ namespace KokoSim.Unity.Components
             return NumUnit(text.Substring(0, n), text.Substring(n), bold, containerClass);
         }
 
+        // ===== GradeChip（学年チップ）=====
+
+        /// <summary>学年チップの大きさ。文字と外寸だけが変わり、色は学年が決める。</summary>
+        public enum GradeChipSize { Sm, Md, Hud }
+
+        /// <summary>
+        /// 学年（1〜3年）を学年ごとの色で塗ったチップ「N年」。全画面の学年表示はこれを通す
+        /// （色の正典は tokens.uss の --grade-1〜3＝案A。ランク配色・調子5色と紛れない3色）。
+        /// 数字だけ f-num-bd・単位「年」は f-body（NumUnit と同じ作法）。0以下は何も無いことを示す「—」のチップにする。
+        /// </summary>
+        public static VisualElement GradeChip(int grade, GradeChipSize size = GradeChipSize.Sm)
+        {
+            var chip = new VisualElement();
+            chip.AddToClassList("grade-chip");
+            chip.AddToClassList(size == GradeChipSize.Hud ? "grade-chip--hud" : size == GradeChipSize.Md ? "grade-chip--md" : "grade-chip--sm");
+            chip.AddToClassList(grade >= 1 && grade <= 3 ? "grade-chip--" + grade : "grade-chip--none");
+            chip.pickingMode = PickingMode.Ignore;
+            if (grade < 1)
+            {
+                var none = new Label("—");
+                none.AddToClassList("grade-chip__n");
+                chip.Add(none);
+                return chip;
+            }
+            var n = new Label(grade.ToString());
+            n.AddToClassList("grade-chip__n");
+            n.AddToClassList("f-num-bd");
+            n.pickingMode = PickingMode.Ignore;
+            chip.Add(n);
+            var u = new Label("年");
+            u.AddToClassList("grade-chip__u");
+            u.pickingMode = PickingMode.Ignore;
+            chip.Add(u);
+            return chip;
+        }
+
+        /// <summary>学年チップ＋右に続く文字（投打・立場など）を1行に並べる。「2年 右投右打」を学年だけ部品に分けるときの共通形。</summary>
+        public static VisualElement GradeMeta(int grade, string rest, string rowClass, string restClass, GradeChipSize size = GradeChipSize.Sm)
+        {
+            var row = new VisualElement();
+            row.AddToClassList("grade-meta");
+            if (!string.IsNullOrEmpty(rowClass)) row.AddToClassList(rowClass);
+            if (grade >= 1) row.Add(GradeChip(grade, size));
+            else row.AddToClassList("grade-meta--bare");   // 学年の無い選手は投打だけ
+            if (!string.IsNullOrEmpty(rest))
+            {
+                var l = new Label(rest);
+                l.AddToClassList("grade-meta__rest");
+                if (!string.IsNullOrEmpty(restClass)) l.AddToClassList(restClass);
+                row.Add(l);
+            }
+            return row;
+        }
+
         // ===== AbilityRow =====
 
         /// <summary>

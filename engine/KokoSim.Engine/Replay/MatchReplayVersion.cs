@@ -1,6 +1,8 @@
+using System.Linq;
 using System.Threading;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Debugging;
+using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Nation;
@@ -11,6 +13,13 @@ namespace KokoSim.Engine.Replay;
 /// 試合エンジンの版（issue #1580）。保存した試合は「同じ入力を同じエンジンで解き直す」ので、係数や解決式が
 /// 変わった版では同じ試合にならない。版を手で数える（変えるたびに +1 を忘れる）のでなく、<b>固定の試合を1つ
 /// 解いた結果の指紋</b>を版とする＝係数・物理・采配のどこが変わっても、その試合の経過が動けば版が変わる。
+///
+/// <para>指紋に入れるのは<b>試合の経過と結果を表す項目の列挙だけ</b>（issue #1907）: 打席と塁・アウトの動き、
+/// 1球の判定・カウント・球種・球速・着弾位置、打球の初速・角度・方向・種別、得点・安打・失策、成績の行の回数。
+/// 記録や表示のために写しただけの項目（狙い・サイン・弾道・タイムライン・打球データの合計など）は入れない＝
+/// 足しても値が変わっても、保存済みの再生データは生き残る。解決式が作る新しい値を入れるのは、
+/// その値が動いたら同じ試合でなくなるときだけ（入れた時点で版が変わり、既存の再生データは再生できなくなる）。
+/// 打球の値と塁の動きを残すのは、係数の小さな変更がこの1試合の得点や安打に出なくても見逃さないため。</para>
 ///
 /// <para>固定の試合は両校とも敵AIの采配つき・天候モデルありの既定設定（実ゲームの基準＝C# 既定）で、約10ms。
 /// 初回に1度だけ計算して覚える（プロセスをまたいで同じ値）。</para>
@@ -28,7 +37,20 @@ public static class MatchReplayVersion
     /// <summary>この記録は今のエンジンで解き直して同じ試合になるか。</summary>
     public static bool Matches(MatchReplayRecord record) => record.EngineVersion == Current;
 
-    internal static string Compute()
+    internal static string Compute() => Of(PlayProbe(ProbeContext()));
+
+    /// <summary>試合結果1つから版の文字列を作る（指紋に入れる項目は下の列挙だけ）。</summary>
+    internal static string Of(GameResult r)
+        => Schema + "-" + CoefficientFingerprint.OfValue(ResultItems(r), hexLength: 12);
+
+    /// <summary>固定の試合の設定（係数は C# 既定）。</summary>
+    internal static GameContext ProbeContext() => new() { Weather = new WeatherCoefficients(), TieBreakEnabled = true };
+
+    /// <summary>
+    /// 固定の試合を解く。種・両校の強さ・采配AI・設定のどれを変えても版が変わる＝
+    /// 保存済みの再生データがすべて再生できなくなるので、動かさない。
+    /// </summary>
+    internal static GameResult PlayProbe(GameContext ctx)
     {
         var rng = new Xoshiro256Random(0x1580_0001UL);
         var traits = Array.Empty<ManagerTrait>();
@@ -36,14 +58,44 @@ public static class MatchReplayVersion
             with { Tactics = EnemyAiFactory.BrainFor(new AiProfile(55, 3, SchoolStyle.Standard), traits) };
         var home = Nation.StrengthTeamFactory.Create(66.0, "版B", rng.Fork(2))
             with { Tactics = EnemyAiFactory.BrainFor(new AiProfile(70, 5, SchoolStyle.Standard), traits) };
-        var ctx = new GameContext { Weather = new WeatherCoefficients(), TieBreakEnabled = true };
-        var r = GameEngine.Play(away, home, ctx, rng.Fork(3));
-        var fingerprint = CoefficientFingerprint.OfValue(new object[]
-        {
-            r.AwayRuns, r.HomeRuns, r.InningsPlayed, r.TotalPitches, r.PitcherChanges, r.AwayLineScore, r.HomeLineScore,
-            r.AwayHits, r.HomeHits, r.AwayErrors, r.HomeErrors, r.DoublePlayCount, r.FieldersChoiceCount,
-            r.WildPitchCount, r.Log, r.AwayBatting, r.HomeBatting, r.AwayPitching, r.HomePitching,
-        }, hexLength: 12);
-        return Schema + "-" + fingerprint;
+        return GameEngine.Play(away, home, ctx, rng.Fork(3));
     }
+
+    // ── 指紋に入れる項目 ──
+    // レコードをそのまま渡さない（CoefficientFingerprint は全公開プロパティを歩くので、項目を足すだけで版が変わる）。
+    // 必ず値を1つずつ並べる。並び順も指紋の一部。
+
+    private static object[] ResultItems(GameResult r) => new object[]
+    {
+        r.AwayRuns, r.HomeRuns, r.InningsPlayed, r.TotalPitches, r.PitcherChanges, r.AwayLineScore, r.HomeLineScore,
+        r.AwayHits, r.HomeHits, r.AwayErrors, r.HomeErrors, r.DoublePlayCount, r.FieldersChoiceCount, r.WildPitchCount,
+        r.Log.Select(PlayItems), r.AwayBatting.Select(BattingItems), r.HomeBatting.Select(BattingItems),
+        r.AwayPitching.Select(PitchingItems), r.HomePitching.Select(PitchingItems),
+    };
+
+    private static object?[] PlayItems(PlayLogEntry e) => new object?[]
+    {
+        e.Inning, e.IsTop, e.BatterName, e.Result, e.RunsScored, e.Pitches, e.OutsBefore, e.OutsThisPa,
+        e.BaseFirstBefore, e.BaseSecondBefore, e.BaseThirdBefore, e.BaseFirstAfter, e.BaseSecondAfter, e.BaseThirdAfter,
+        e.BatterOrder, e.PitcherName, e.FieldedBy, e.BattedClass, e.PitchLog?.Select(PitchItems),
+    };
+
+    private static object?[] PitchItems(PitchRecord p) => new object?[]
+    {
+        p.Kind, p.BallsAfter, p.StrikesAfter, p.PitchType, p.VelocityKmh, p.LocationX, p.LocationY,
+        p.BattedBall?.ExitVelocityMps, p.BattedBall?.LaunchAngleDeg, p.BattedBall?.BearingDeg,
+    };
+
+    private static object?[] BattingItems(BattingLine b) => new object?[]
+    {
+        b.Order, b.Position, b.Name, b.PlateAppearances, b.AtBats, b.Hits, b.Doubles, b.Triples, b.HomeRuns, b.Rbi,
+        b.Walks, b.StrikeOuts, b.SourceId, b.HitByPitches, b.StolenBases, b.CaughtStealing, b.Runs,
+        b.SacrificeFlies, b.SacrificeHits,
+    };
+
+    private static object?[] PitchingItems(PitchingLine p) => new object?[]
+    {
+        p.Name, p.Outs, p.BattersFaced, p.Hits, p.Runs, p.StrikeOuts, p.Walks, p.Pitches, p.SourceId, p.HitBatters,
+        p.HomeRunsAllowed,
+    };
 }

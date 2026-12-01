@@ -518,7 +518,12 @@ namespace KokoSim.Unity.Home
 
             SetText("nt-d-name", v.Name);
             // 役割（投手/野手）は出さない（プレイヤーが決める, Issue #93）。学年と利き手のみ。
-            SetText("nt-d-sub", v.GradeLabel + " / " + v.ThrowsBats);
+            var ntSub = _root.Q<VisualElement>("nt-d-sub");
+            if (ntSub != null)
+            {
+                ntSub.Clear();
+                ntSub.Add(UiComponents.GradeMeta(v.GradeYear, v.ThrowsBats, null, "nt-d__hand", UiComponents.GradeChipSize.Md));
+            }
             if (_ntRadar != null) _ntRadar.SetData(v.Radar, v.OverallGrade);
 
             var facts = _root.Q<VisualElement>("nt-d-facts");
@@ -889,6 +894,7 @@ namespace KokoSim.Unity.Home
                 SetText("tournament-name", v.TournamentName);
                 SetText("home-team", v.HomeTeam);
                 SetText("away-team", v.AwayTeam);
+                SetText("away-rank-k", v.AwayRankLabel);
                 var rankGroup = _root.Q<VisualElement>("away-rank-group");
                 if (rankGroup != null) rankGroup.style.display = string.IsNullOrEmpty(v.AwayRankGrade) ? DisplayStyle.None : DisplayStyle.Flex;
                 var rank = _root.Q<VisualElement>("away-rank");

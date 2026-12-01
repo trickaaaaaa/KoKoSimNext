@@ -85,4 +85,31 @@ public sealed record PlayLogEntry(
     double? WildThrowScatterM = null,
     bool ThrowRecovered = false,
     double? FenceCrossHeightM = null,
-    bool IntentionalWalk = false);
+    bool IntentionalWalk = false)
+{
+    // 分析用の写し（設計書24 §9・issue #1908）。既に確定した値だけ＝判定・乱数順・digest・再生の版に影響しない。
+    // 打球の値は FieldingPlay が無い打席（三振・四死球・バント・スクイズ）では null。
+
+    /// <summary>打球の着地点（X=+一塁側, Z=センター方向）[m]。</summary>
+    public double? LandingX { get; init; }
+    public double? LandingZ { get; init; }
+    /// <summary>打球の飛距離[m]。</summary>
+    public double? RangeM { get; init; }
+    /// <summary>滞空時間[s]。</summary>
+    public double? HangTimeSeconds { get; init; }
+    /// <summary>ファウルフライのアウトか。</summary>
+    public bool FoulFly { get; init; }
+    /// <summary><see cref="FieldedBy"/> の守備位置に就いていた選手のID（失策では失策が付く側）。</summary>
+    public int? FieldedBySourceId { get; init; }
+
+    /// <summary>決着した球の直前の攻撃側／守備側の得点（この打席の得点 <see cref="RunsScored"/> を除いた値）。
+    /// <see cref="OutsBefore"/>・塁の Before と同じ時点＝決着球と同時の暴投・重盗で先に入った点は含む。</summary>
+    public int OffenseRunsBefore { get; init; }
+    public int DefenseRunsBefore { get; init; }
+
+    /// <summary>この打席の打点。合計は <see cref="BattingLine.Rbi"/> と一致する。</summary>
+    public int Rbi { get; init; }
+
+    /// <summary>打席の途中の投手・打者の交代（プレイヤーの采配だけで起きる。ふつうは空）。</summary>
+    public IReadOnlyList<MidPlateAppearanceChange> Changes { get; init; } = System.Array.Empty<MidPlateAppearanceChange>();
+}

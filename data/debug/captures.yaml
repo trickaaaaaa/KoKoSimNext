@@ -61,6 +61,42 @@ captures:
     overrides: {MatchLiveController.WindSpeedOverrideForCapture: 4.1, MatchLiveController.WindBearingDegOverrideForCapture: -90}
     window_calls: [ShowInningBreakForCapture, wait(1), shot]
 
+  - id: card-art-a-1893
+    name: "采配カードのカラー絵：先攻の監督で手札を開く（issue #1893・#1892）"
+    scenario: steal-sign-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [batting-take]
+    cards_after: 1
+
+  - id: card-art-b-1893
+    name: "采配カードのカラー絵：後攻の監督で手札を開く（issue #1893・#1892）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    cards: [def-infield-in, def-outfield-in]
+    cards_after: 1
+
+  - id: card-art-c-1893
+    name: "采配カードのカラー絵：二塁走者のとき盗塁の札が三盗の絵になる（issue #1893）"
+    scenario: wild-pitch-second-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [run-steal]
+    cards_after: 1
+
+  - id: card-art-d-1893
+    name: "外野前進の後に外野後退を押すと、前進が消えて後退だけが点く（issue #1892）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    cards: [def-outfield-in, def-outfield-deep]
+    cards_after: 1
+
   - id: board-wind-light-1810
     name: "電光掲示板：弱い風（2.3m/s）では風を出さない（issue #1810）"
     scenario: steal-sign-lab
@@ -1407,3 +1443,62 @@ captures:
     duel_seconds: 6.0
     probes: [BatterSwingDiag]
     video: {from: start, to: end, fps: 24}
+
+  # ── 学年チップ（issue #1828）。学年ごとの色（1年=青緑・2年=藍・3年=えんじ）を試合の画面で確かめる ──
+  - id: grade-chip-hud-1828
+    name: "対決ビューのHUD（投手・打者の帯）の学年チップ（issue #1828）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    duel_seconds: 0.1
+
+  - id: grade-chip-match-panels-1828
+    name: "交代パネルのカード・偵察パネルの表と詳細・伝令役の選択の学年チップ（issue #1828）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(LeftField), PickSubstitutionCandidateForCapture(0), shot, CancelSubstitutionForCapture, OpenScoutForCapture, shot, HoverScoutRowForCapture(6), shot, CloseScoutForCapture, OpenMessengerPickerForCapture, shot, CloseMessengerPicker]
+
+  # ── 観客の丸め方の比較（issue #1844）。焼き直し（DuelStadiumBaker.BakeCrowdStyle）→ 撮影 → 次の案、を案ごとに繰り返し、
+  # screenshots/<id>/ を案の名前の下へ移して並べる。standard（既定）と甲子園（満員）で、外野フライでスタンドが映る構図・
+  # 本塁打の着弾・ネット裏が映る対決ビューを撮る ──
+  - id: crowd-fly-std-1844
+    name: "観客の丸め方：外野フライ（standard）（issue #1844）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    shots: [start, flight_end-0.3, flight_end]
+  - id: crowd-hr-std-1844
+    name: "観客の丸め方：本塁打の着弾（standard）（issue #1844）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    view: rig
+    shots: [start, flight_end-0.6, flight_end]
+  - id: crowd-duel-std-1844
+    name: "観客の丸め方：対決ビュー・ネット裏（standard）（issue #1844）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+  - id: crowd-fly-koshien-1844
+    name: "観客の丸め方：外野フライ（甲子園・満員）（issue #1844）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: koshien}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: crowd-hr-koshien-1844
+    name: "観客の丸め方：本塁打の着弾（甲子園・満員）（issue #1844）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: koshien}
+    shots: [start, flight_end-0.6, flight_end]
+  - id: crowd-duel-koshien-1844
+    name: "観客の丸め方：対決ビュー・ネット裏（甲子園・満員）（issue #1844）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: koshien}
+    duel_seconds: 1.5

@@ -251,6 +251,8 @@ public static class ContactModel
             ExitVelocityMps = exitMps,
             LaunchAngleDeg = launchAngle,
             BearingDeg = bearing,
+            MaxExitVelocityKmh = maxExitKmh,
+            ContactQuality = quality,
         };
         return (ContactOutcome.InPlay, ball);
     }

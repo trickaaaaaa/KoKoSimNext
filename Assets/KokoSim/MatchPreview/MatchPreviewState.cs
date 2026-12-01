@@ -21,7 +21,8 @@ namespace KokoSim.Unity.MatchPreview
         public string PosKanji = "";  // 守備位置漢字（DH は「指」）
         public string Name = "";
         public int Number;            // 背番号（0＝未割当＝箱を空にする）
-        public string Meta = "";      // 「2年 右投左打」
+        public int Grade;             // 学年（0＝不明）
+        public string Meta = "";      // 「右投左打」
         // 選手個人の総合ランクは持たない（Issue #30 で廃止・#270 で本画面からも撤去）。
     }
 
@@ -241,6 +242,7 @@ namespace KokoSim.Unity.MatchPreview
             PosKanji = pos,
             Name = p.Name,
             Number = p.UniformNumber,
+            Grade = p.Grade,
             Meta = Meta(p),
         };
 
@@ -249,8 +251,7 @@ namespace KokoSim.Unity.MatchPreview
 
         private static string Meta(Player p)
         {
-            var grade = p.Grade > 0 ? p.Grade + "年 " : "";
-            return grade + MatchLiveStatsProvider.ThrowsLabel(p.Throws) + MatchLiveStatsProvider.BatsLabel(p.Bats);
+            return MatchLiveStatsProvider.ThrowsLabel(p.Throws) + MatchLiveStatsProvider.BatsLabel(p.Bats);
         }
 
         private static string JoinNonEmpty(params string[] parts)

@@ -219,7 +219,7 @@ namespace KokoSim.Unity.Shell
             IReadOnlyList<School> reps, string title, ulong seed, int yearIndex)
         {
             // 今大会スコープをリセットしてから積み直す（県予選ぶんは既に県予選スコープへ焼き取り済み）。
-            NationService.TournamentStats.StartTournament();
+            NationService.TournamentStats.StartTournament(TournamentKind.SummerKoshien, yearIndex);
             return new TournamentRunner(
                 reps, ManagerSchool(), NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule,
                 title, new PlayerMatchResolver(), BackgroundResolver(yearIndex),
@@ -231,7 +231,7 @@ namespace KokoSim.Unity.Shell
         private static TournamentRunner BuildSpectatedRunner(
             IReadOnlyList<School> reps, string title, ulong seed, int yearIndex)
         {
-            NationService.TournamentStats.StartTournament();
+            NationService.TournamentStats.StartTournament(TournamentKind.SummerKoshien, yearIndex);
             return TournamentRunner.Spectated(
                 reps, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule, title,
                 BackgroundResolver(yearIndex), isNationalTournament: true, onBackgroundMatch: FoldBackgroundMatch);

@@ -69,6 +69,15 @@ public sealed record GameResult
     /// 決定論digest・統計帯には含めない（<see cref="GameProgress.Timeouts"/>）。プレイヤー自身の伝令は含まない（画面が自前で流す）。</summary>
     public IReadOnlyList<TimeoutEvent> TimeoutLog { get; init; } = Array.Empty<TimeoutEvent>();
 
+    /// <summary>未決着で終わった打席の球（設計書24 §9・issue #1908）。観測専用＝決定論digestには含めない。</summary>
+    public IReadOnlyList<UnresolvedPlateAppearance> UnresolvedPlateAppearances { get; init; } = Array.Empty<UnresolvedPlateAppearance>();
+
+    /// <summary>盗塁の企図（起きた順・両軍。設計書24 §9・issue #1908）。観測専用＝決定論digestには含めない。</summary>
+    public IReadOnlyList<StealAttemptEvent> StealLog { get; init; } = Array.Empty<StealAttemptEvent>();
+
+    /// <summary>盗塁死を除く、打席の外の走塁アウト（設計書24 §9・issue #1909）。観測専用＝決定論digestには含めない。</summary>
+    public IReadOnlyList<RunnerOutEvent> RunnerOutLog { get; init; } = Array.Empty<RunnerOutEvent>();
+
     /// <summary>個人打撃成績（打順順9人）。</summary>
     public IReadOnlyList<BattingLine> AwayBatting { get; init; } = Array.Empty<BattingLine>();
     public IReadOnlyList<BattingLine> HomeBatting { get; init; } = Array.Empty<BattingLine>();
@@ -122,6 +131,9 @@ public sealed record GameResult
 
     /// <summary>注入シナリオid（設計書17 §3.4）。非nullなら開始状態が baseline と違う＝digest対象外。</summary>
     public string? ScenarioId { get; init; }
+
+    /// <summary>項目が多いので自動生成に任せない（ブラウザ版のコンパイルが通らない。LargeRecordHashCodeTests）。等値比較は record のまま。</summary>
+    public override int GetHashCode() => GetType().GetHashCode();
 
     public bool HomeWon => HomeRuns > AwayRuns;
     public bool Tied => HomeRuns == AwayRuns;
@@ -216,10 +228,14 @@ public static class GameEngine
 
         // デバッグ観測（設計書17 §4, F1）。既定オフ＝この分岐に入らず従来と完全に同じ経路。
         // ヘッダは「まだ1回も引いていない乱数状態」を持つ必要があるので、dayForm 抽選より前に組む。
+        // 塩（issue #1855）を混ぜる前の状態を控える＝再現は同じ ctx.MatchSalt で同じ差し替えを辿る。
+        var preSaltRng = rng;
+        // ロードの塩（issue #1855）: 天候・風は塩の前の乱数から引き終えた。ここから先（当日の出来・1球ごとの解決）だけ差し替える。
+        if (ctx.MatchSalt != 0UL) rng = rng.Fork(MatchSaltStreamId ^ ctx.MatchSalt);
         Debugging.GameTraceHeader? traceHeader = null;
         if (ctx.TracingEnabled)
         {
-            traceHeader = BuildTraceHeader(awayTeam, homeTeam, ctx, rng, scenarioStart);
+            traceHeader = BuildTraceHeader(awayTeam, homeTeam, ctx, preSaltRng, scenarioStart);
             // 値は素通しのデコレータ（設計書17 §4.5）。包んでも乱数列は1ビットも変わらない。
             rng = new Debugging.CountingRandomSource(rng);
             // AI校の思考の可視化（設計書17 §5 P4）。判断内訳の文字列を組ませるだけで判断は変えない。
@@ -459,6 +475,9 @@ public static class GameEngine
             PitchingChangeLog = p.PitchingChanges,
             SubstitutionLog = p.Substitutions,
             TimeoutLog = p.Timeouts,
+            UnresolvedPlateAppearances = p.UnresolvedPlateAppearances,
+            StealLog = p.StealLog,
+            RunnerOutLog = p.RunnerOutLog,
             AwayBatting = away.BuildBattingLines(),
             HomeBatting = home.BuildBattingLines(),
             AwayPitching = away.BuildPitchingLines(),
@@ -487,6 +506,9 @@ public static class GameEngine
 
     /// <summary>当日の出来のうち「控えの残り」を引く専用ストリーム（主乱数を消費しない Fork）。</summary>
     private const ulong ReserveDayFormStreamId = 0x5245_5344_4159_464DUL;
+
+    // ロードの塩（issue #1855）で試合の乱数を差し替える専用ストリーム識別子（"SALT"）。
+    private const ulong MatchSaltStreamId = 0x53_41_4C_54_00_00_00_00UL;
 
     /// <summary>
     /// 打順＋先発＋控え全員の当日の出来をサンプリング（順序固定＝決定論）。
@@ -564,11 +586,14 @@ public static class GameEngine
         // issue #1601 ②: 守備側がエラーした後、その回の間だけ失策の起きやすさが結束 U で動く。
         // 半イニング内で使い切り（次の半イニングはまた false から）＝「その回の終わりまで」。
         var hadErrorThisHalf = false;
-        // 自責点（issue #69）: 失策で出塁 or 失策連鎖で延命した走者を集合で追跡し、生還時に自責から除外する。
-        // 半イニング内で使い切り（次の半イニングは新しい集合）。簡易規則の詳細は design-14/PitchingStatLine 参照。
-        var unearnedRunners = new HashSet<Player>();
+        // 自責点（規則 9.16・issue #1934）: 失策と捕逸が無かった回を並べて数え直す。失点は責任投手へ今までどおり付け、
+        // 自責点はこの台帳だけが足す（台帳は読むだけ＝試合の進行・乱数に触れない）。
+        var ledger = new EarnedRunLedger(defense.IsSamePerson, pitcher => defense.ChargeRuns(pitcher, 0, -1));
+        p.EarnedRuns = ledger;
+        // まだ台帳に渡していない、打席の外で還った走者。
+        var ranHome = new List<Player>();
         // 引き継ぎ走者の責任投手（issue inherited-runner-run-attribution）: 走者→出塁させた投手。
-        // unearnedRunners と同じ寿命（半イニング）・同じ場所で持つ。GameProgress に置くのは代走の差し替え
+        // 台帳と同じ寿命（半イニング）・同じ場所で持つ。GameProgress に置くのは代走の差し替え
         // （SubstitutionCommands.PinchRun＝対話采配）からも引き継ぎを書けるようにするため。
         var responsible = p.RunnerResponsibility;
         responsible.Clear();
@@ -626,6 +651,7 @@ public static class GameEngine
         // 切り出しのみで挙動は従来のインラインと完全一致（issue #1641）。
         var (tieBreak, pendingBalls, pendingStrikes) =
             InitializeHalfInning(p, offense, defense, ctx, rng, inning, isTop, bases, responsible, ref outs);
+        ledger.Enter(defense.CurrentPitcher, bases, outs, placed: true);
 
         while (outs < 3)
         {
@@ -683,14 +709,36 @@ public static class GameEngine
             // 打者一巡: 打席に立つ選手は塁上に居ないので、前の出塁で残った責任投手を忘れる
             // （残すと救援のときに出た同じ選手の生還が先発へ付く）。
             responsible.Remove(batter);
+            ledger.Enter(currentPitcher, bases, outs);
 
+            Player? walkOwner = null;
             // 走者の責任投手（issue inherited-runner-run-attribution）: 登録があればその投手、無ければ
             // 今の投手（＝この打席で出た打者走者）。生還時の失点・自責点はこの投手へ付ける。
             Player ResponsibleFor(Player runner)
                 => responsible.TryGetValue(runner, out var owner) ? owner : currentPitcher;
             // 打席の外（重盗・暴投/捕逸）で生還した走者の失点を責任投手へ付ける（sign=-1 は巻き戻し）。
             void ChargeRunnerScored(Player runner, int sign = 1)
-                => defense.ChargeRuns(ResponsibleFor(runner), sign, unearnedRunners.Contains(runner) ? sign : 0);
+            {
+                defense.ChargeRuns(ResponsibleFor(runner), sign, sign);
+                if (sign > 0) ranHome.Add(runner); else ranHome.Remove(runner);
+            }
+            // 打席の外の走塁（盗塁・牽制・挟殺・暴投）を台帳へ。何も動いていなければ何も起きない。
+            void SyncRunning(EarnedRunEvent kind = EarnedRunEvent.Running)
+            {
+                ledger.Apply(kind, null, 0, bases, ranHome, ResponsibleFor);
+                ranHome.Clear();
+            }
+            // 走者が封殺される間に打者が残った: 引き継ぎ走者なら、残った打者の得点は前の投手が負う（規則 9.16(g)）。
+            void InheritOnForce(Player? pre1, Player? pre2, Player? pre3, IReadOnlyList<Player> scorers)
+            {
+                if (bases.First is null || !bases.First.Equals(batter)) return;
+                foreach (var r in new[] { pre3, pre2, pre1 })
+                {
+                    if (r is null || r.Equals(bases.Second) || r.Equals(bases.Third) || scorers.Contains(r)) continue;
+                    responsible[batter] = ResponsibleFor(r);
+                    return;
+                }
+            }
 
             // 試合中の受傷（設計書03 §3.5・issue #29 B）。判定はすべて Fork した専用ストリームなので
             // 本体の乱数順・試合結果は不変。この打席で起きた分をタイムラインのキャプションにも載せる。
@@ -989,6 +1037,35 @@ public static class GameEngine
                 forcedResult: forcedPaResult);
             pendingBalls = pendingStrikes = 0; // 途中カウントは場面ジャンプ直後の1打席にだけ効く
 
+            List<MidPlateAppearanceChange>? paChanges = null;
+            // 最後に投げた球の直前の局面（未決着で終わった打席の記録用・issue #1908）。
+            (int Outs, bool First, bool Second, bool Third, int OffenseRuns, int DefenseRuns) beforeLastPitch = default;
+
+            // 未決着で終わった打席の球を控える（issue #1908・観測専用）。牽制死などで1球も投げていなければ何もしない。
+            void RecordUnresolved()
+            {
+                if (session.PitchLog.Count == 0) return;
+                var b = beforeLastPitch;
+                p.UnresolvedPlateAppearances.Add(new UnresolvedPlateAppearance(
+                    inning, isTop, log.Count,
+                    batter.Name, batter.SourceId, batter.Bats, batterOrder, batter.UniformNumber,
+                    currentPitcher.Name, currentPitcher.SourceId, currentPitcher.Throws, currentPitcher.UniformNumber,
+                    b.Outs, b.First, b.Second, b.Third, b.OffenseRuns, b.DefenseRuns,
+                    session.PitchLog,
+                    paChanges ?? (IReadOnlyList<MidPlateAppearanceChange>)Array.Empty<MidPlateAppearanceChange>()));
+            }
+
+            // 盗塁の企図を控える（issue #1908・観測専用）。RecordSteal と対で呼び、取り消し（UndoSteal）では末尾を外す。
+            void LogSteal(Player runner, StealTarget target, bool success, bool pitchout)
+                => p.StealLog.Add(new StealAttemptEvent(
+                    inning, isTop, log.Count, session.PitchCount + 1, target, success, pitchout,
+                    PlayerRef(runner), PlayerRef(currentPitcher), PlayerRef(defense.Catcher)));
+
+            // 打席の外の走塁アウトを控える（issue #1909・観測専用）。盗塁死以外の RecordRunnerOut と対で呼ぶ。
+            void LogRunnerOut(Player runner, RunnerOutKind kind, int pitchNumber)
+                => p.RunnerOutLog.Add(new RunnerOutEvent(
+                    inning, isTop, log.Count, pitchNumber, kind, PlayerRef(runner), PlayerRef(currentPitcher)));
+
             // 采配窓で継投・代打が入ったとき（プレイヤーの手動交代。AI・一括シムはここへ来ない＝帯不変）、
             // この打席の投手・打者を差し替えて実効能力・打席文脈・AtBatSession を組み直す。頭の窓は上で束縛より
             // 前に開いたので通常ここへは来ないが、打席途中の窓（クリック中断→交代）では毎回ここで拾う＝
@@ -996,10 +1073,26 @@ public static class GameEngine
             // 乱数は一切消費しない（EffectiveMatchup / BuildAtBatContext はすべて純関数）。
             void RebindMatchup()
             {
+                // 打席途中の交代の記録（issue #1908・観測専用）。守備位置の書き換えで実体だけ替わった同じ選手は数えない。
+                var nextBatter = offense.PeekBatter();
+                var nextPitcher = defense.CurrentPitcher;
+                // 打者有利のカウント（2-0・2-1・3-0・3-1・3-2）で継投して四球なら、その走者は前の投手が負う（規則 9.16(h)）。
+                if (!defense.IsSamePerson(currentPitcher, nextPitcher))
+                    walkOwner = session.Balls >= 2 && session.Balls > session.Strikes ? walkOwner ?? currentPitcher : walkOwner;
+                if (!defense.IsSamePerson(currentPitcher, nextPitcher))
+                    (paChanges ??= new()).Add(new MidPlateAppearanceChange(
+                        session.PitchCount + 1, IsPitcher: true, PlayerRef(currentPitcher), PlayerRef(nextPitcher),
+                        currentPitcher.Throws));
+                if (!offense.IsSamePerson(batter, nextBatter))
+                    (paChanges ??= new()).Add(new MidPlateAppearanceChange(
+                        session.PitchCount + 1, IsPitcher: false, PlayerRef(batter), PlayerRef(nextBatter),
+                        batter.Bats));
                 batter = offense.PeekBatter();
                 currentPitcher = defense.CurrentPitcher;
                 paPitcher = currentPitcher;
                 responsible.Remove(batter);
+                SyncRunning();
+                ledger.Enter(currentPitcher, bases, outs);
                 if (situationBuilt)
                     situation = situation with { Batter = batter, Pitcher = currentPitcher, Catcher = defense.Catcher };
                 (pitcher, batterBase, playMods) = EffectiveMatchup();
@@ -1232,6 +1325,7 @@ public static class GameEngine
                         offense.PickoffCount++;
                         outs++;
                         defense.RecordRunnerOut(currentPitcher); // 牽制死も投球回に数える（完投=27アウトの保証）
+                        LogRunnerOut(bases.First, RunnerOutKind.Pickoff, session.PitchCount + 1);
                         bases.First = null;
                         if (outs >= 3) { stealEndedHalf = true; break; }
                     }
@@ -1271,6 +1365,7 @@ public static class GameEngine
                         };
                         var safe = steal.Safe;
                         offense.RecordSteal(bases.First, safe);
+                        LogSteal(secondStealer, StealTarget.Second, safe, pitchout);
                         stealRecRunner = secondStealer; stealRecSuccess = safe;   // issue #626: 巻き戻し対象
                         runnersStartedMask |= 1 << 1;
                         stealStartApplied = stealStart;
@@ -1350,6 +1445,7 @@ public static class GameEngine
                         offense.PickoffCount++;
                         outs++;
                         defense.RecordRunnerOut(currentPitcher); // 牽制死も投球回に数える
+                        LogRunnerOut(bases.Second, RunnerOutKind.Pickoff, session.PitchCount + 1);
                         bases.Second = null;
                         if (outs >= 3) { stealEndedHalf = true; break; }
                     }
@@ -1378,6 +1474,7 @@ public static class GameEngine
                         };
                         var safe = steal.Safe;
                         offense.RecordSteal(bases.Second, safe, third: true);
+                        LogSteal(thirdStealer, StealTarget.Third, safe, pitchout);
                         stealRecRunner = thirdStealer; stealRecSuccess = safe; stealRecThird = true;   // issue #626: 巻き戻し対象
                         runnersStartedMask |= 1 << 2;
                         if (bases.Second is { } thirdSlider)
@@ -1515,6 +1612,9 @@ public static class GameEngine
                     fieldersOverride: fieldersOverride, thirdRunnerOverride: sqThirdOverride,
                     squeezeWasteOverride: sqWasteOverride, basesNow: bases, pitchout: pitchoutThisPitch);
 
+                beforeLastPitch = (steal0Outs, steal0First is not null, steal0Second is not null, steal0Third is not null,
+                    steal0Runs, defense.Runs);
+
                 // 盗塁の取り消し（issue #626）: 投げた球が「盗塁が成立しない球」だったら、上で適用した
                 // 盗塁の結果だけを巻き戻す。乱数は既に引き終わっており順序も量も変えない（不変条件#2）。
                 //
@@ -1545,6 +1645,7 @@ public static class GameEngine
                     offense.Runs = steal0Runs;
                     runsThisHalf = steal0RunsThisHalf;
                     offense.UndoSteal(stealRecRunner, stealRecSuccess, stealRecThird);
+                    p.StealLog.RemoveAt(p.StealLog.Count - 1);   // この球で積んだ1件（1球に企図は1つ）
                     // 盗塁死を上で投球回に計上済みなら、それも対で戻す（outs は steal0Outs へ戻している）。
                     if (!stealRecSuccess) defense.RecordRunnerOut(currentPitcher, -1);
                     if (stealRecScorer is not null)
@@ -1610,6 +1711,7 @@ public static class GameEngine
                         defense.RecordRunnerOut(currentPitcher);
                     }
                     bases.First = null;
+                    if (!caughtSafe) LogRunnerOut(caughtRunner, RunnerOutKind.HitAndRun, session.PitchCount);
 
                     // 再生データ（issue #1051）: 憤死・進塁の走塁勝負を普通の二盗と同じ絵で見せる。成否は上の抽選で
                     // 確定済み＝ここは乱数を引かない。秒は判定の期待値（StealResolver.Forced＝ゆらぎ0・送球の逸れは
@@ -1647,6 +1749,7 @@ public static class GameEngine
                     bases.Third = null;
                     outs++;
                     defense.RecordRunnerOut(currentPitcher); // スクイズ挟殺も投球回に数える
+                    LogRunnerOut(rundownRunner, RunnerOutKind.SqueezeRundown, session.PitchCount);
                     if (ctx.CaptureTimelines)
                     {
                         squeezeRundownPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
@@ -1741,6 +1844,7 @@ public static class GameEngine
                 // （下の DropThirdStrikeReach）が引き受ける＝ここで走者を進めると、同じ1球で全走者が2つ進んだり、
                 // 3アウト目の三振の後に走者が生還したりする。暴投で進むのは打者がアウトのままの（一塁が埋まっていて
                 // 2アウト未満の）三振だけ。乱数は従来どおり対象球ごとに引く（ゲートは Chance の後段）。
+                SyncRunning();
                 var finalStrikeoutPitch = pitchRes.EndsPlateAppearance
                     && session.LastPitchKind is PitchKind.CalledStrike or PitchKind.SwingingStrike;
                 var droppedThirdStrikeDecides = finalStrikeoutPitch && (bases.First is null || outs == 2);
@@ -1779,6 +1883,7 @@ public static class GameEngine
                             offense.RecordRun(wpScorer);
                             ChargeRunnerScored(wpScorer); // 失点は責任投手へ
                         }
+                        SyncRunning(BatteryMissKind(wpProb, pbProb, rng, inning, isTop, log.Count, session.PitchCount));
                         offense.WildPitchCount++;
                         // 再生データ（issue #487）: この球は暴投判定が投球後に走るため p.LastPitch を
                         // 既に構築済み（EmitPitchTrace 手前の CapturePitches ブロック）＝with で追加する。
@@ -1819,6 +1924,7 @@ public static class GameEngine
             {
                 defense.AddPitches(session.PitchCount, gearWeight);
                 defense.RecordUnresolvedPitches(currentPitcher, session.PitchCount);
+                RecordUnresolved();
                 p.TotalPitches += session.PitchCount;
                 p.CurrentBases = bases;
                 p.CurrentOuts = outs;
@@ -1831,6 +1937,7 @@ public static class GameEngine
                 // 打席は未決着でも投げた球は投手の球数に数える（issue #779。サヨナラ打ち切りと同じ扱い）。
                 defense.AddPitches(session.PitchCount, gearWeight);
                 defense.RecordUnresolvedPitches(currentPitcher, session.PitchCount);
+                RecordUnresolved();
                 p.TotalPitches += session.PitchCount;
                 // 局面スナップショットも3アウトで締める（issue #1050）。打席未決着で半回を抜けるこの経路は Pa() を
                 // 通らないため、更新しないと次の半回の最初の打席が決着するまで「前の半回の途中」のまま残り、
@@ -1850,6 +1957,7 @@ public static class GameEngine
             // 打者を1人分余計に飛ばしていた。ここへ一本化したことで両方解消）。
             offense.NextBatter();
             var res = session.Result;
+            SyncRunning();
             // FieldingError は野手が捕りにいく打球でだけ効く＝失策が起きなかった打席（三振・四球・外野へ抜けた安打・本塁打等）
             // なら次の打席へ予約を持ち越す（デバッグ経路専用）。
             if (force == Debugging.ForcedOutcome.FieldingError && res.Play?.Result != Match.Fielding.BattedBallResult.Error)
@@ -1906,7 +2014,9 @@ public static class GameEngine
                     else bases.Third = buntScorer; // 3アウト目が封殺・打者アウト＝生還は認めない
                 }
                 // 押し出しの得点（スクイズと同じ帰属: 得点・自責・引き継ぎ走者は責任投手へ）。
-                var buntUnearned = buntRuns > 0 && unearnedRunners.Contains(buntScorer!) ? 1 : 0;
+                var buntUnearned = buntRuns;   // 自責点は台帳が足す
+                var buntScorers = buntRuns > 0 ? new[] { buntScorer! } : System.Array.Empty<Player>();
+                InheritOnForce(buntPreFirst, buntPreSecond, buntPreThird, buntScorers);
                 var buntOwnRuns = buntRuns;
                 if (buntRuns > 0)
                 {
@@ -1936,6 +2046,7 @@ public static class GameEngine
                         ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(BuntThrowBase(buntOutcome), buntThrow) }
                         : System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(),
                     defense, ctx, rng, (ulong)log.Count * 16 + 5);
+                ledger.Apply(BuntEvent(res.Result), batter, 1, bases, buntScorers, ResponsibleFor, BatterOuts(bases, batter));
                 FinishPlateAppearance(offense, defense, currentPitcher, batter,
                     res.Result, buntRuns, buntOuts, res.Pitches, inning, isTop, log, ctx,
                     pitcherRuns: buntOwnRuns, unearnedRuns: buntUnearned,
@@ -1944,7 +2055,7 @@ public static class GameEngine
                     baseFirstBefore: buntPreFirst is not null, baseSecondBefore: buntPreSecond is not null, baseThirdBefore: buntPreThird is not null,
                     baseFirstAfter: bases.First is not null, baseSecondAfter: bases.Second is not null, baseThirdAfter: bases.Third is not null,
                     batterOrder: batterOrder, pitchLog: res.PitchLog,
-                    isSacBunt: isSacBunt);
+                    isSacBunt: isSacBunt, changes: paChanges);
                 outs += buntOuts;
                 if (walkoff?.Invoke() == true)
                 {
@@ -1998,9 +2109,9 @@ public static class GameEngine
                 if (sqRuns == 0 && sq.Runs > 0) bases.Third = sqScorer;   // 得点にならない＝三塁走者は本塁に届いていない
                 offense.Runs += sqRuns;
                 runsThisHalf += sqRuns;
-                // スクイズ自体は失策由来ではないが、生還する三塁走者が既に失策で延命済み（issue #69）なら
-                // その1点は自責対象外のまま引き継ぐ。
-                var sqUnearnedRuns = sqRuns > 0 && sqScorer is not null && unearnedRunners.Contains(sqScorer) ? sqRuns : 0;
+                var sqUnearnedRuns = sqRuns;   // 自責点は台帳が足す
+                var sqScorers = sqRuns > 0 && sqScorer is not null ? new[] { sqScorer } : System.Array.Empty<Player>();
+                InheritOnForce(sqPreFirst, sqPreSecond, sqPreThird, sqScorers);
                 if (sqRuns > 0 && sqScorer is not null) offense.RecordRun(sqScorer);
                 // 生還する三塁走者が引き継ぎ走者なら失点は責任投手へ（今の投手の行には積まない）。
                 var sqOwnRuns = sqRuns;
@@ -2026,6 +2137,7 @@ public static class GameEngine
                         ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(sq.ThrewHome ? 4 : BuntThrowBase(sq.Bunt), sqThrow) }
                         : System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(),
                     defense, ctx, rng, (ulong)log.Count * 16 + 4);
+                ledger.Apply(BuntEvent(res.Result), batter, 1, bases, sqScorers, ResponsibleFor, BatterOuts(bases, batter));
                 FinishPlateAppearance(offense, defense, currentPitcher, batter,
                     res.Result, sqRuns, sqOuts, res.Pitches, inning, isTop, log, ctx,
                     pitcherRuns: sqOwnRuns,
@@ -2034,7 +2146,7 @@ public static class GameEngine
                     baseFirstBefore: sqPreFirst is not null, baseSecondBefore: sqPreSecond is not null, baseThirdBefore: sqPreThird is not null,
                     baseFirstAfter: bases.First is not null, baseSecondAfter: bases.Second is not null, baseThirdAfter: bases.Third is not null,
                     batterOrder: batterOrder, pitchLog: res.PitchLog, unearnedRuns: sqUnearnedRuns,
-                    isSacBunt: sq.Bunt == BuntResult.SacrificeSuccess);
+                    isSacBunt: sq.Bunt == BuntResult.SacrificeSuccess, changes: paChanges);
                 outs += sqOuts;
                 if (walkoff?.Invoke() == true)
                 {
@@ -2108,8 +2220,7 @@ public static class GameEngine
                     SelfForceSprintSpeedMps: selfForceSprintSpeedMps);
             }
 
-            // 自責点（issue #69）: 失策連鎖が発生した打席では、打席前から塁上にいた走者も同じ失策1本で
-            // 延命したとみなし自責対象外にする（簡易規則）。この後 ApplyDetailed が bases を書き換えるため先に控える。
+            // 打席前の走者（野選の責任投手・打点に使う）。この後 ApplyDetailed が bases を書き換えるため先に控える。
             var preFirstPlayer = bases.First;
             var preSecondPlayer = bases.Second;
             var preThirdPlayer = bases.Third;
@@ -2156,22 +2267,10 @@ public static class GameEngine
             offense.Runs += runs;
             runsThisHalf += runs;
 
-            // 自責点（issue #69・簡易規則）: 失策で出塁した打者走者、および失策連鎖（design-14 P1-6）で
-            // 延命した打席前からの走者を自責対象外として集合に積む。得点が絡む解決ロジック自体には触れない
-            // （記録のみ・帯不変）。
-            if (res.Result == PlateAppearanceResult.ReachedOnError)
-            {
-                unearnedRunners.Add(batter);
-                if (errorExtraAdvanceOccurred)
-                {
-                    if (preFirstPlayer is not null) unearnedRunners.Add(preFirstPlayer);
-                    if (preSecondPlayer is not null) unearnedRunners.Add(preSecondPlayer);
-                    if (preThirdPlayer is not null) unearnedRunners.Add(preThirdPlayer);
-                }
-            }
-
-            // 本塁到達（ToBase>=4・非アウト）した走者へ得点を帰属（issue #77）。同時に自責点対象外の
-            // 生還数を数える（issue #69）。
+            if (res.Result == PlateAppearanceResult.Walk && walkOwner is not null) responsible[batter] = walkOwner;
+            if (batterSafeOnFc)
+                InheritOnForce(preFirstPlayer, preSecondPlayer, preThirdPlayer, countedScorers.Select(m => m.Runner).ToArray());
+            // 本塁到達（ToBase>=4・非アウト）した走者へ得点を帰属（issue #77）。自責点は台帳が足す。
             // 失点の帰属（issue inherited-runner-run-attribution）: 走者ごとに責任投手を引き、今の投手の
             // 分（ownRuns）だけを打席の投手行へ、引き継ぎ走者の分は責任投手へ直接付ける。
             var unearnedRunsThisPa = 0;
@@ -2179,16 +2278,15 @@ public static class GameEngine
             foreach (var m in countedScorers)
             {
                 offense.RecordRun(m.Runner);
-                var unearned = unearnedRunners.Contains(m.Runner);
                 var owner = ResponsibleFor(m.Runner);
                 if (owner.Equals(currentPitcher))
                 {
                     ownRunsThisPa++;
-                    if (unearned) unearnedRunsThisPa++;
+                    unearnedRunsThisPa++;
                 }
                 else
                 {
-                    defense.ChargeRuns(owner, 1, unearned ? 1 : 0);
+                    defense.ChargeRuns(owner, 1, 1);
                 }
             }
             if (errorExtraAdvanceOccurred) offense.ErrorExtraAdvanceCount++; // 失策連鎖（design-14 P1-6。統計参考値）
@@ -2541,6 +2639,7 @@ public static class GameEngine
             // した「捕れる球」では起きない。暴投・捕逸と同じく rng（Chance）は従来どおり対象三振ごとに1回引き、
             // コースのゲートは Chance の後段（&& の第2項）に置く＝乱数消費の位置と回数を従来と揃える。
             var droppedThirdStrikeReached = false;
+            var droppedThirdStrikePassedBall = false;
             Player? dtsFirst = null, dtsSecond = null, dtsThird = null;
             var rbiRuns = runs; // 振り逃げで生還した走者は打点にしない（打席ログの得点には数える）
             // 失策出塁（規則 9.04）: 2アウト前に限り、三塁走者が本来還れた場面だけ打点。それ以外の得点は打点にしない。
@@ -2564,6 +2663,11 @@ public static class GameEngine
                         session.PitchLog[^1].LocationX, session.PitchLog[^1].LocationY, ctx.StrikeZone, paBaserunning))
                 {
                     droppedThirdStrikeReached = true;
+                    // 暴投か捕逸か（自責点だけが見る）。分け方は投球ごとの判定と同じ比。
+                    droppedThirdStrikePassedBall = BatteryMissKind(
+                        MathUtil.Clamp(paBaserunning.WildPitchProb - (pitcher.Control - 50) * paBaserunning.WildPitchControlSlope, 0.0, 1.0),
+                        MathUtil.Clamp(paBaserunning.PassedBallProb - (ctx.Fielding.AbilityEffect.Fielding(defense.Catcher.Catching) - 50) * paBaserunning.PassedBallCatchingSlope, 0.0, 1.0),
+                        rng, inning, isTop, log.Count, session.PitchCount) == EarnedRunEvent.PassedBall;
                     // 振り逃げは捕手が球を逸らしたときにしか成立しない（上のコースのゲート＝暴投・捕逸と同じ）ので、
                     // 先に暴投と同じ ApplyBatteryMiss で走者を1つずつ進め（三塁走者は生還）、そのあと打者を一塁へ置く
                     // （issue #1142）。ApplyBatteryMiss は一塁を空けるので、2アウトで一塁が埋まっていても
@@ -2600,6 +2704,11 @@ public static class GameEngine
 
             var batterOut = BaserunningModel.IsBatterOut(paResult, batterSafeOnFc, droppedThirdStrikeReached);
             var outsThisPa = (batterOut ? 1 : 0) + extraOuts;
+            ledger.Apply(EventOf(paResult, res.Play?.ErrorKind, droppedThirdStrikePassedBall, droppedThirdStrikeReached),
+                batter, paResult switch { PlateAppearanceResult.Double => 2, PlateAppearanceResult.Triple => 3, PlateAppearanceResult.HomeRun => 4,
+                    _ => paResult.IsHit() ? 1 : 0 },
+                bases, countedScorers.Select(m => m.Runner).Concat(ranHome).ToArray(), ResponsibleFor, batterOut ? 1 : 0);
+            ranHome.Clear();
 
             offense.HomePlayOuts += homeOuts; // 本塁クロスプレー憤死（F2外野＋G1内野ゴロ, 統計参考値）
             offense.ThirdPlayOuts += thirdOuts; // 単打の一塁→三塁レース憤死（Issue #89, 統計参考値）
@@ -2678,7 +2787,8 @@ public static class GameEngine
                 batterOrder, res.PitchLog, errorFielder, errorRole, isSacFly, unearnedRunsThisPa,
                 pitcherRuns: ownRunsThisPa,
                 play: res.Play, rbi: rbiRuns,
-                intentionalWalk: defTactics.IntentionalWalk || force == Debugging.ForcedOutcome.IntentionalWalk);
+                intentionalWalk: defTactics.IntentionalWalk || force == Debugging.ForcedOutcome.IntentionalWalk,
+                changes: paChanges);
             // 敬遠（design-14 P1-3・設計書15 Phase D-2a）: 統一ステッパ経由でも、四球の内訳として別記録する。
             if (defTactics.IntentionalWalk) offense.IntentionalWalkCount++;
 
@@ -2696,6 +2806,31 @@ public static class GameEngine
 
         offense.RecordInningRuns(runsThisHalf);
     }
+
+    /// <summary>暴投か捕逸か（規則 9.16・issue #1934 案A）: 起きた後に2つの確率の比で分ける。本流の乱数は進めない。</summary>
+    private static EarnedRunEvent BatteryMissKind(
+        double wildPitch, double passedBall, IRandomSource rng, int inning, bool isTop, int paIndex, int pitchNumber)
+        => wildPitch + passedBall > 0.0
+           && MathUtil.Chance(passedBall / (wildPitch + passedBall), rng.Fork(PitchStreamId(inning, isTop, paIndex, pitchNumber, BatteryMissSalt)))
+            ? EarnedRunEvent.PassedBall : EarnedRunEvent.Running;
+
+    private const ulong BatteryMissSalt = 0x9B16_0000UL;
+
+    private static EarnedRunEvent BuntEvent(PlateAppearanceResult r)
+        => r.IsHit() ? EarnedRunEvent.Hit : r == PlateAppearanceResult.ReachedOnError ? EarnedRunEvent.Error : EarnedRunEvent.Out;
+
+    private static int BatterOuts(BaseState bases, Player batter)
+        => batter.Equals(bases.First) || batter.Equals(bases.Second) || batter.Equals(bases.Third) ? 0 : 1;
+
+    internal static EarnedRunEvent EventOf(
+        PlateAppearanceResult r, Match.Fielding.FieldingErrorKind? error, bool passedBall, bool droppedThirdStrike)
+        => r switch
+        {
+            PlateAppearanceResult.ReachedOnError => EarnedRunEvent.Error,
+            PlateAppearanceResult.Walk or PlateAppearanceResult.HitByPitch => EarnedRunEvent.Walk,
+            _ when r.IsHit() => error == Match.Fielding.FieldingErrorKind.Fumble ? EarnedRunEvent.FumbledHit : EarnedRunEvent.Hit,
+            _ => passedBall ? EarnedRunEvent.PassedBall : droppedThirdStrike ? EarnedRunEvent.Running : EarnedRunEvent.Out,
+        };
 
     /// <summary>
     /// 打席で本塁に還った走者のうち、得点として数えるもの（issue #642）。<paramref name="cap"/> が null なら
@@ -2978,8 +3113,11 @@ public static class GameEngine
         bool isSacBunt = false,
         int? pitcherRuns = null,
         int? rbi = null,
-        bool intentionalWalk = false)
+        bool intentionalWalk = false,
+        IReadOnlyList<MidPlateAppearanceChange>? changes = null)
     {
+        // 打球の処理の帰属（FieldedBy と同じ規則: 失策では失策を犯した野手）。
+        var fieldedBy = play?.ErrorFielderRole ?? play?.FielderRole;
         if (result.IsHit()) offense.AddHit();
         // 外野手のファンブル（issue #811）は安打のまま失策も記録する＝「安打＋失策」の両立。
         if (result == PlateAppearanceResult.ReachedOnError
@@ -3020,13 +3158,29 @@ public static class GameEngine
             // 打球観測（本日成績の略記列用）: 既に確定した FieldingPlay の値を写すだけ＝判定・乱数順・digest不変。
             // ⚠ 失策の記録は「処理した野手」ではなく「失策を犯した野手」に付く。トンネル（issue #632）は
             // 球を回収するのが外野手なので、ErrorFielderRole を優先しないと「左失」（＝外野失策）になる。
-            play?.ErrorFielderRole ?? play?.FielderRole, play?.IsFly ?? false, play?.Class, play?.BearingDeg,
+            fieldedBy, play?.IsFly ?? false, play?.Class, play?.BearingDeg,
             outsThisPa, isSacFly, isSacBunt,
             play?.ErrorKind, play?.WildThrowScatterM, play?.RecoveredThrowScatterM is not null,
             // issue #1014: 本塁打のフェンス上の通過高さ（写すだけ＝判定・乱数順・digest不変）。
             play?.FenceCrossHeightM,
-            intentionalWalk));
+            intentionalWalk)
+        {
+            // 分析用の写し（設計書24 §9・issue #1908）。
+            LandingX = play?.LandingX,
+            LandingZ = play?.LandingZ,
+            RangeM = play?.RangeM,
+            HangTimeSeconds = play?.HangTimeSeconds,
+            FoulFly = play?.FoulFly ?? false,
+            FieldedBySourceId = fieldedBy is { } pos ? defense.PlayerAtPosition(pos)?.SourceId : null,
+            OffenseRunsBefore = offense.Runs - runs,   // 得点は呼び出しの前に加算済み
+            DefenseRunsBefore = defense.Runs,
+            Rbi = rbi ?? runs,
+            Changes = changes ?? Array.Empty<MidPlateAppearanceChange>(),
+        });
     }
+
+    /// <summary>記録に載せる選手の写し（観測専用）。</summary>
+    private static SubstitutionPlayer PlayerRef(Player player) => new(player.SourceId, player.UniformNumber, player.Name);
 
     // 丸めない（issue #1631）: エンドラン・チャンスの倍率は、ここに届くまでの実効ミート・パワー・弾道
     // （プレッシャー等の倍率chain）がすでに丸めていない double。ここで int に丸めると小さな効きが消える。
@@ -3368,6 +3522,12 @@ public sealed class GameProgress
     public List<PlayLogEntry> Log { get; } = new();
     /// <summary>試合中に発生した怪我（設計書03 §3.5）。観測データ＝試合進行・乱数順には影響しない。</summary>
     public List<MatchInjuryEvent> Injuries { get; } = new();
+    /// <summary>未決着で終わった打席の球（issue #1908）。観測専用。</summary>
+    public List<UnresolvedPlateAppearance> UnresolvedPlateAppearances { get; } = new();
+    /// <summary>盗塁の企図（issue #1908）。観測専用。</summary>
+    public List<StealAttemptEvent> StealLog { get; } = new();
+    /// <summary>盗塁死を除く、打席の外の走塁アウト（issue #1909）。観測専用。</summary>
+    public List<RunnerOutEvent> RunnerOutLog { get; } = new();
     /// <summary>継投のログ（issue #209 表現。継投・投野交代・野手登板の各1件）。観測専用＝試合結果・決定論には影響しない。</summary>
     public List<PitchingChangeEvent> PitchingChanges { get; } = new();
 
@@ -3483,9 +3643,13 @@ public sealed class GameProgress
     /// <summary>走者→責任投手（今の半イニングぶん）。走者の実体は塁上の参照と同じ（record の値等価で引く）。</summary>
     internal Dictionary<Player, Player> RunnerResponsibility { get; } = new();
 
+    /// <summary>今の半イニングの自責点の台帳（代走の引き継ぎに使う）。</summary>
+    internal EarnedRunLedger? EarnedRuns { get; set; }
+
     /// <summary>代走: 元走者 <paramref name="from"/> の責任投手を、塁に入る <paramref name="to"/> へ引き継ぐ。</summary>
     internal void TransferRunnerResponsibility(Player from, Player to)
     {
+        EarnedRuns?.Replace(from, to);
         if (RunnerResponsibility.TryGetValue(from, out var pitcher))
         {
             RunnerResponsibility.Remove(from);

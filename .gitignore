@@ -85,3 +85,6 @@ Assets/UI/Images/portraits/*.jpeg.meta
 # ブラウザ体験版のビルド中だけ球場を退避する場所（WebDemoBuild。残っていたら次のビルドが戻す）
 Assets/WebDemoParked/
 Assets/WebDemoParked.meta
+
+# 采配カードの絵の確認シート（tools/gen-card-art.py が作る）
+tools/sign-icons/out-trial/

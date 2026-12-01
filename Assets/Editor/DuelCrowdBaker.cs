@@ -24,6 +24,33 @@ namespace KokoSim.UnityEditorTools
     /// </summary>
     public static class DuelCrowdBaker
     {
+        /// <summary>
+        /// 観客の丸め方（issue #1844）。重さと見た目を撮って比べるための切り替え。既定は <see cref="ShadeRound"/>（案A・オーナー決定 2026-12-01）。
+        /// </summary>
+        public enum CrowdStyle
+        {
+            /// <summary>箱2つ（従来）。</summary>
+            Box,
+            /// <summary>案A: 形は箱のまま、正面の法線を円筒のように左右へ傾けて陰影だけ丸くする（三角形は増えない）。</summary>
+            ShadeRound,
+            /// <summary>案B: 胴・頭の正面を3面（八角柱の前半分）にして輪郭も少し丸くする。</summary>
+            Chamfer,
+            /// <summary>案C: 近い客（<see cref="SidesWithinM"/> 以内）だけ頭を球・胴を円筒に、遠い客は案A。</summary>
+            NearRound,
+            /// <summary>案D: 全員、頭を球・胴を円筒にする（重さの上限を測る比較用）。</summary>
+            FullRound,
+        }
+
+        /// <summary>焼くときの丸め方。メニュー／<c>DuelStadiumBaker.BakeCrowdStyle</c> が切り替える。</summary>
+        public static CrowdStyle Style = CrowdStyle.ShadeRound;
+
+        /// <summary>案Aの法線の傾き[度]。円筒の正面の左右の端が向く角度。</summary>
+        private const float ShadeTiltDeg = 42f;
+        /// <summary>案Bの面取りの大きさ（箱の短い辺に対する割合）。</summary>
+        private const float ChamferRatio = 0.30f;
+        /// <summary>案C・Dの円周の分割の幅[度]。45度＝八角柱相当の粗さ＋滑らかな法線。</summary>
+        private const float RoundStepDeg = 45f;
+
         public const int Layers = 3;
         public const string PartPrefix = "crowd_";
 
@@ -126,12 +153,35 @@ namespace KokoSim.UnityEditorTools
             var torso = basePos - radial * 0.17f + Vector3.up * (y + 0.40f + torsoH * 0.5f);
             // 側面を省いた客は、斜めから見たときに側面が稼いでいた幅のぶん正面を広げる（隙間が空いて満員に見えなくなるため）
             var torsoW = (sides ? 0.42f : 0.50f) * size;
-            b.Box(torso, radial, tangent, torsoW, torsoH, 0.26f, shirt, shirt, sides);
             // 頭（のっぺらぼう: 正面は肌一色。天面だけ髪か帽子）
             var head = (sides ? 0.21f : 0.24f) * size;
             var hc = basePos - radial * 0.19f + Vector3.up * (y + 0.40f + torsoH + 0.03f + head * 0.5f);
             var top = U01(h, 4) < CapShare ? Pick(Caps, U01(h, 5)) : Hair;
-            b.Box(hc, radial, tangent, head, head, head, Skin, top, sides);
+
+            switch (Style)
+            {
+                case CrowdStyle.ShadeRound:
+                    b.Box(torso, radial, tangent, torsoW, torsoH, 0.26f, shirt, shirt, sides, true);
+                    b.Box(hc, radial, tangent, head, head, head, Skin, top, sides, true);
+                    break;
+                case CrowdStyle.Chamfer:
+                    b.Chamfer(torso, radial, tangent, torsoW, torsoH, 0.26f, shirt, shirt, sides);
+                    b.Chamfer(hc, radial, tangent, head, head, head, Skin, top, sides);
+                    break;
+                case CrowdStyle.NearRound when !sides:
+                    b.Box(torso, radial, tangent, torsoW, torsoH, 0.26f, shirt, shirt, sides, true);
+                    b.Box(hc, radial, tangent, head, head, head, Skin, top, sides, true);
+                    break;
+                case CrowdStyle.NearRound:
+                case CrowdStyle.FullRound:
+                    b.Cylinder(torso, radial, tangent, torsoW, torsoH, 0.26f, shirt, sides);
+                    b.Sphere(hc, radial, tangent, head, Skin, top, sides);
+                    break;
+                default:
+                    b.Box(torso, radial, tangent, torsoW, torsoH, 0.26f, shirt, shirt, sides);
+                    b.Box(hc, radial, tangent, head, head, head, Skin, top, sides);
+                    break;
+            }
         }
 
         private static List<Row> Read(string path)
@@ -196,13 +246,22 @@ namespace KokoSim.UnityEditorTools
             /// radial=外向き・tangent=横。<paramref name="topColor"/> は天面の色。
             /// <paramref name="sides"/>=false なら左右も省く（遠い客＝<see cref="SidesWithinM"/>）。
             /// </summary>
-            public void Box(Vector3 c, Vector3 radial, Vector3 tangent, float w, float hgt, float d, Color body, Color topColor, bool sides)
+            public void Box(Vector3 c, Vector3 radial, Vector3 tangent, float w, float hgt, float d, Color body, Color topColor, bool sides, bool shadeRound = false)
             {
                 var hx = tangent * (w * 0.5f);
                 var hy = Vector3.up * (hgt * 0.5f);
                 var hz = radial * (d * 0.5f);
                 var front = c - hz;          // 本塁側の面の中心
-                Quad(front - hx - hy, front + hx - hy, front + hx + hy, front - hx + hy, -radial, body);
+                if (shadeRound)
+                {
+                    // 案A: 正面の左右の端の法線を円筒のように外へ傾ける（中心は -radial のまま）。形・三角形は箱と同じ
+                    var tilt = ShadeTiltDeg * Mathf.Deg2Rad;
+                    var nl = (-radial * Mathf.Cos(tilt) - tangent * Mathf.Sin(tilt)).normalized;
+                    var nr = (-radial * Mathf.Cos(tilt) + tangent * Mathf.Sin(tilt)).normalized;
+                    Quad(front - hx - hy, front + hx - hy, front + hx + hy, front - hx + hy, nl, nr, nr, nl, body);
+                }
+                else
+                    Quad(front - hx - hy, front + hx - hy, front + hx + hy, front - hx + hy, -radial, body);
                 if (sides)
                 {
                     Quad(c - hx - hz - hy, c - hx + hz - hy, c - hx + hz + hy, c - hx - hz + hy, -tangent, body);
@@ -211,17 +270,169 @@ namespace KokoSim.UnityEditorTools
                 Quad(c - hx - hz + hy, c + hx - hz + hy, c + hx + hz + hy, c - hx + hz + hy, Vector3.up, topColor);
             }
 
+
+            /// <summary>
+            /// 案B: 正面を3面（中央＋左右の斜め）にした箱。水平断面は八角柱の前半分＋後ろは平ら。
+            /// <paramref name="sides"/>=true なら左右の面（斜面の後ろ）も付ける。
+            /// </summary>
+            public void Chamfer(Vector3 c, Vector3 radial, Vector3 tangent, float w, float hgt, float d, Color body, Color topColor, bool sides)
+            {
+                var ch = Mathf.Min(w, d) * ChamferRatio;
+                var hw = w * 0.5f;
+                var hd = d * 0.5f;
+                // 断面の点（x=tangent, z=radial。前＝z が負）: 正面の左右の端→右の斜めの端→右後→左後→左の斜めの端
+                var p = new[]
+                {
+                    new Vector2(-(hw - ch), -hd), new Vector2(hw - ch, -hd), new Vector2(hw, -hd + ch),
+                    new Vector2(hw, hd), new Vector2(-hw, hd), new Vector2(-hw, -hd + ch),
+                };
+                var lo = -hgt * 0.5f;
+                var hi = hgt * 0.5f;
+                Vector3 At(Vector2 q, float yy) => c + tangent * q.x + radial * q.y + Vector3.up * yy;
+                // 前の3面（左の斜め・正面・右の斜め）
+                var edges = new[] { (5, 0), (0, 1), (1, 2) };
+                foreach (var (ia, ib) in edges)
+                {
+                    var qa = p[ia];
+                    var qb = p[ib];
+                    var e = qb - qa;
+                    var n2 = new Vector2(e.y, -e.x).normalized;   // 断面の外向き（x,z）。中心から遠ざかる側を採る
+                    if (Vector2.Dot(n2, (qa + qb) * 0.5f) < 0f) n2 = -n2;
+                    Quad(At(qa, lo), At(qb, lo), At(qb, hi), At(qa, hi), (tangent * n2.x + radial * n2.y).normalized, body);
+                }
+                if (sides)
+                {
+                    Quad(At(p[5], lo), At(p[4], lo), At(p[4], hi), At(p[5], hi), -tangent, body);
+                    Quad(At(p[2], lo), At(p[3], lo), At(p[3], hi), At(p[2], hi), tangent, body);
+                }
+                // 天面（六角形を扇に割る）
+                var tsub = Sub(topColor);
+                var vi = _v.Count;
+                for (var i = 0; i < 6; i++) { _v.Add(At(p[i], hi)); _n.Add(Vector3.up); }
+                for (var i = 1; i < 5; i++) Tri(tsub, vi, vi + i, vi + i + 1, Vector3.up);
+            }
+
+            /// <summary>前半分（近い客は後ろ斜めまで）の円周の角度[ラジアン]。0＝正面（-radial）、+側＝tangent 側。</summary>
+            private static float[] Arc(bool sides)
+            {
+                var half = sides ? 135f : 90f;
+                var n = Mathf.RoundToInt(half * 2f / RoundStepDeg);
+                var a = new float[n + 1];
+                for (var i = 0; i <= n; i++) a[i] = (-half + RoundStepDeg * i) * Mathf.Deg2Rad;
+                return a;
+            }
+
+            /// <summary>案C・D: 胴を円筒（楕円断面）にする。法線は円周方向になめらか。後ろ側は省く。天面は扇。</summary>
+            public void Cylinder(Vector3 c, Vector3 radial, Vector3 tangent, float w, float hgt, float d, Color body, bool sides)
+            {
+                var arc = Arc(sides);
+                var rx = w * 0.5f;
+                var rz = d * 0.5f;
+                var lo = c - Vector3.up * (hgt * 0.5f);
+                var hi = c + Vector3.up * (hgt * 0.5f);
+                var m = arc.Length;
+                var pos = new Vector3[2, m];
+                var nrm = new Vector3[2, m];
+                for (var i = 0; i < m; i++)
+                {
+                    var off = tangent * (rx * Mathf.Sin(arc[i])) - radial * (rz * Mathf.Cos(arc[i]));
+                    var n = (tangent * (Mathf.Sin(arc[i]) / rx) - radial * (Mathf.Cos(arc[i]) / rz)).normalized;
+                    pos[0, i] = lo + off; pos[1, i] = hi + off;
+                    nrm[0, i] = n; nrm[1, i] = n;
+                }
+                Grid(pos, nrm, body);
+                // 天面（肩）。中心から扇
+                var sub = Sub(body);
+                var vi = _v.Count;
+                _v.Add(hi); _n.Add(Vector3.up);
+                for (var i = 0; i < m; i++) { _v.Add(pos[1, i]); _n.Add(Vector3.up); }
+                for (var i = 0; i < m - 1; i++) Tri(sub, vi, vi + 1 + i, vi + 2 + i, Vector3.up);
+            }
+
+            /// <summary>
+            /// 案C・D: 頭を球（楕円体）にする。上のキャップだけ髪／帽子の色、残りは肌。法線は球面でなめらか。
+            /// 下のキャップと後ろ側は省く（胴に隠れる・写らない）。
+            /// </summary>
+            public void Sphere(Vector3 c, Vector3 radial, Vector3 tangent, float size, Color skin, Color topColor, bool sides)
+            {
+                var arc = Arc(sides);
+                var r = size * 0.5f;
+                // 緯度の輪（度）: 上の極 → 髪の生え際 → 目の高さ → あご
+                var lat = new[] { 90f, 40f, -10f, -50f };
+                var m = arc.Length;
+                var pos = new Vector3[lat.Length, m];
+                var nrm = new Vector3[lat.Length, m];
+                for (var k = 0; k < lat.Length; k++)
+                {
+                    var la = lat[k] * Mathf.Deg2Rad;
+                    for (var i = 0; i < m; i++)
+                    {
+                        var dir = tangent * (Mathf.Sin(arc[i]) * Mathf.Cos(la)) + Vector3.up * Mathf.Sin(la) - radial * (Mathf.Cos(arc[i]) * Mathf.Cos(la));
+                        pos[k, i] = c + dir * r;
+                        nrm[k, i] = dir;
+                    }
+                }
+                Grid(Slice(pos, 0, 2), Slice(nrm, 0, 2), topColor);
+                Grid(Slice(pos, 1, 4), Slice(nrm, 1, 4), skin);
+            }
+
+            private static Vector3[,] Slice(Vector3[,] a, int from, int to)
+            {
+                var m = a.GetLength(1);
+                var o = new Vector3[to - from, m];
+                for (var k = from; k < to; k++)
+                    for (var i = 0; i < m; i++) o[k - from, i] = a[k, i];
+                return o;
+            }
+
+            /// <summary>格子状の頂点（行×列）を三角形に割る。極のように行の全点が重なる辺は三角形1つにする。</summary>
+            private void Grid(Vector3[,] pos, Vector3[,] nrm, Color color)
+            {
+                var rows = pos.GetLength(0);
+                var cols = pos.GetLength(1);
+                var sub = Sub(color);
+                var vi = _v.Count;
+                for (var r = 0; r < rows; r++)
+                    for (var i = 0; i < cols; i++) { _v.Add(pos[r, i]); _n.Add(nrm[r, i].normalized); }
+                int Ix(int r, int i) => vi + r * cols + i;
+                for (var r = 0; r < rows - 1; r++)
+                    for (var i = 0; i < cols - 1; i++)
+                    {
+                        var topPole = (pos[r, i] - pos[r, i + 1]).sqrMagnitude < 1e-10f;
+                        var botPole = (pos[r + 1, i] - pos[r + 1, i + 1]).sqrMagnitude < 1e-10f;
+                        var navg = nrm[r, i] + nrm[r, i + 1] + nrm[r + 1, i] + nrm[r + 1, i + 1];
+                        if (topPole) Tri(sub, Ix(r, i), Ix(r + 1, i + 1), Ix(r + 1, i), navg);
+                        else if (botPole) Tri(sub, Ix(r, i), Ix(r, i + 1), Ix(r + 1, i), navg);
+                        else
+                        {
+                            Tri(sub, Ix(r, i), Ix(r, i + 1), Ix(r + 1, i + 1), navg);
+                            Tri(sub, Ix(r, i), Ix(r + 1, i + 1), Ix(r + 1, i), navg);
+                        }
+                    }
+            }
+
+            /// <summary>頂点番号 a,b,c の三角形を、面の向きが <paramref name="facing"/> に合う巻き順で積む。</summary>
+            private void Tri(List<int> sub, int a, int b, int c, Vector3 facing)
+            {
+                if (Vector3.Dot(Vector3.Cross(_v[b] - _v[a], _v[c] - _v[a]), facing) < 0f) (b, c) = (c, b);
+                sub.Add(a); sub.Add(b); sub.Add(c);
+            }
+
             /// <summary>
             /// 平らな四角形1枚＝頂点4つ・三角形2つ（頂点は面の中で共有する。法線は面で同じなので見た目は変わらない）。
             /// 生成スクリプトの tri() と同じ約束: (b−a)×(c−a) が normal を向くよう巻き順をそろえる。
             /// </summary>
             private void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Color color)
+                => Quad(a, b, c, d, normal, normal, normal, normal, color);
+
+            /// <summary>頂点ごとに法線を持つ四角形（案A）。面の向きは4つの法線の和で決める。</summary>
+            private void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd, Color color)
             {
-                if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) < 0f) (b, d) = (d, b);
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a), na + nb + nc + nd) < 0f) { (b, d) = (d, b); (nb, nd) = (nd, nb); }
                 var sub = Sub(color);
                 var i = _v.Count;
                 _v.Add(a); _v.Add(b); _v.Add(c); _v.Add(d);
-                for (var k = 0; k < 4; k++) _n.Add(normal);
+                _n.Add(na); _n.Add(nb); _n.Add(nc); _n.Add(nd);
                 sub.Add(i); sub.Add(i + 1); sub.Add(i + 2);
                 sub.Add(i); sub.Add(i + 2); sub.Add(i + 3);
             }

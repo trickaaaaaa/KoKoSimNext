@@ -116,7 +116,8 @@
 }
 .lu-root .lu-sp-card.sbk-card--sel { padding-left: 16px; padding-right: 16px; }
 .lu-root .lu-sp-card__cap { font-size: 13px; color: var(--sbk-sub); }
-.lu-root .lu-sp-card__info { font-size: 15px; color: var(--sbk-info); margin-top: 2px; white-space: nowrap; }
+.lu-root .lu-sp-card__info-row { margin-top: 2px; }
+.lu-root .lu-sp-card__info { font-size: 15px; color: var(--sbk-info); white-space: nowrap; }
 .lu-root .lu-sp-stats { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: 10px; }
 .lu-root .lu-sp-stats__lab { font-size: 13px; color: var(--sbk-sub); margin-left: 12px; margin-right: 4px; }
 .lu-root .lu-sp-stats__val { font-size: 17px; color: var(--sbk-text); }

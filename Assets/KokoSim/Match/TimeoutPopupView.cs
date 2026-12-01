@@ -156,7 +156,11 @@ namespace KokoSim.Unity.Match
             row.Add(numCell);
 
             row.Add(MakeLabel(p.Name, "tmo-mrow__name", "f-display"));
-            row.Add(MakeLabel(p.Detail, "tmo-mrow__detail", "f-body"));
+            var detail = new VisualElement { pickingMode = PickingMode.Ignore };
+            detail.AddToClassList("tmo-mrow__detail");
+            if (p.Detail.Length > 0) detail.Add(MakeLabel(p.Detail, "tmo-mrow__detail-t", "tmo-mrow__detail-head", "f-body"));
+            detail.Add(KokoSim.Unity.Components.UiComponents.GradeMeta(p.Grade, p.Hand, null, "tmo-mrow__detail-t", KokoSim.Unity.Components.UiComponents.GradeChipSize.Sm));
+            row.Add(detail);
 
             var stats = new VisualElement { pickingMode = PickingMode.Ignore };
             stats.AddToClassList("tmo-mrow__stats");

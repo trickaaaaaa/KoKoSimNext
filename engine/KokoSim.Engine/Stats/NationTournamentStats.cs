@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Season;
 
 namespace KokoSim.Engine.Stats;
 
@@ -24,6 +25,10 @@ public sealed class NationTournamentStats
     private readonly Dictionary<int, StatBook> _regionalQualifierBySchool = new();
     private readonly Dictionary<int, StatBook> _autumnQualifierBySchool = new();
     private int _autumnQualifierYear;
+    // 「この秋の成績」（issue #1849）。県大会〜神宮の自県・地区の試合は Fold が積み、他県校の県大会の道のりは上の
+    // _autumnQualifierBySchool が持つ（読むときに足す）。年度が0なら秋ではない＝積まない。
+    private readonly Dictionary<int, StatBook> _autumnSeasonBySchool = new();
+    private int _autumnSeasonYear;
     // 全国裏試合はバックグラウンドスレッドで回し得る（設計書05 §1.4）。自校県（メインスレッド）と
     // 他県（背景スレッド）が同時に別校を畳み込むため、辞書構造の競合をロックで防ぐ（校キーは disjoint）。
     private readonly object _gate = new();
@@ -99,6 +104,50 @@ public sealed class NationTournamentStats
 
     /// <summary>大会切替時に<b>今大会スコープだけ</b>を全消去する（通算・県予選は保持）。</summary>
     public void StartTournament() { lock (_gate) _bySchool.Clear(); }
+
+    /// <summary>
+    /// 大会の開幕。今大会を0へ戻し、「この秋」は <see cref="AutumnStatsScope"/> の判定に従って戻すか延ばす
+    /// （自校側 <see cref="PlayerStatStore.StartTournament(TournamentKind, int)"/> と同じ判定・issue #1849）。
+    /// </summary>
+    public void StartTournament(TournamentKind kind, int yearIndex)
+    {
+        lock (_gate)
+        {
+            _bySchool.Clear();
+            if (AutumnStatsScope.ClearsOnStart(kind, _autumnSeasonYear, yearIndex)) _autumnSeasonBySchool.Clear();
+            _autumnSeasonYear = AutumnStatsScope.ActiveYearAfterStart(kind, yearIndex);
+        }
+    }
+
+    /// <summary>
+    /// 学校IDの「この秋の成績」（未登録なら null・issue #1849）。秋の大会を通した帳簿＝積んだ試合（自県・地区の裏カード）に、
+    /// 他県校の県大会の道のり（<see cref="AutumnQualifierForSchool"/>）を足した<b>呼んだ時点の複写</b>。
+    /// </summary>
+    public StatBook? AutumnSeasonForSchool(int schoolId)
+    {
+        lock (_gate)
+        {
+            var has = _autumnSeasonBySchool.TryGetValue(schoolId, out var season);
+            var hasPath = _autumnQualifierBySchool.TryGetValue(schoolId, out var path);
+            if (!has && !hasPath) return null;
+            var merged = new StatBook();
+            if (has) merged.MergeFrom(season!);
+            if (hasPath) merged.MergeFrom(path!);
+            return merged;
+        }
+    }
+
+    /// <summary>「この秋の成績」を持つ学校ID一覧（セーブ用・スナップショット）。</summary>
+    public IReadOnlyCollection<int> AutumnSeasonSchools
+    {
+        get { lock (_gate) return new List<int>(_autumnSeasonBySchool.Keys); }
+    }
+
+    /// <summary>「この秋の成績」がどの年度のものか（0＝いま秋ではない）。セーブに載る。</summary>
+    public int AutumnSeasonYear
+    {
+        get { lock (_gate) return _autumnSeasonYear; }
+    }
 
     /// <summary>
     /// 今大会スコープを県予選スコープへ焼き取る（夏の県予選の終了時に一度だけ呼ぶ）。
@@ -289,6 +338,22 @@ public sealed class NationTournamentStats
         }
     }
 
+    /// <summary>セーブ復元専用（issue #1849）。校の「この秋の成績」帳簿を作って返す。</summary>
+    internal StatBook GetOrCreateAutumnSeasonBook(int schoolId)
+    {
+        lock (_gate) return BookFor(_autumnSeasonBySchool, schoolId);
+    }
+
+    /// <summary>セーブ復元専用（issue #1849）。「この秋の成績」を全消去して年度を据える（0＝いま秋ではない）。</summary>
+    internal void ResetAutumnSeason(int yearIndex)
+    {
+        lock (_gate)
+        {
+            _autumnSeasonBySchool.Clear();
+            _autumnSeasonYear = yearIndex;
+        }
+    }
+
     /// <summary>セーブ復元専用。校の地区大会帳簿を作って返す。</summary>
     internal StatBook GetOrCreateRegionalQualifierBook(int schoolId)
     {
@@ -327,5 +392,6 @@ public sealed class NationTournamentStats
     {
         BookFor(_bySchool, schoolId).FoldGame(result, schoolIsAway);
         BookFor(_careerBySchool, schoolId).FoldGame(result, schoolIsAway);
+        if (_autumnSeasonYear != 0) BookFor(_autumnSeasonBySchool, schoolId).FoldGame(result, schoolIsAway);
     }
 }

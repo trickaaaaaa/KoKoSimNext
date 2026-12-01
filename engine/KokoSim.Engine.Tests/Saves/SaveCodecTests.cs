@@ -849,6 +849,81 @@ public sealed class SaveCodecTests
         Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
     }
 
+    // ===== 地区大会・神宮大会: 開幕週待ちの控え（issue #1847・v56） =====
+
+    [Fact]
+    public void PendingRegionalAndJinguOpeningField_RoundTrips()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        state.PendingRegionalOpeningFieldIds = new List<int> { -1, 100, 200 };
+        state.PendingRegionalOpeningTitle = "2027年 秋季関東大会";
+        state.PendingRegionalOpeningYearIndex = 2;
+        state.PendingJinguOpeningFieldIds = new List<int> { -1, 400, 500 };
+        state.PendingJinguOpeningTitle = "2027年 明治神宮野球大会";
+        state.PendingJinguOpeningYearIndex = 2;
+        state.PendingJinguOpeningMyRegionPlacementIds = new List<int> { -1, 600 };
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
+
+        Assert.Equal(new List<int> { -1, 100, 200 }, s.PendingRegionalOpeningFieldIds);
+        Assert.Equal("2027年 秋季関東大会", s.PendingRegionalOpeningTitle);
+        Assert.Equal(2, s.PendingRegionalOpeningYearIndex);
+        Assert.Equal(new List<int> { -1, 400, 500 }, s.PendingJinguOpeningFieldIds);
+        Assert.Equal("2027年 明治神宮野球大会", s.PendingJinguOpeningTitle);
+        Assert.Equal(2, s.PendingJinguOpeningYearIndex);
+        Assert.Equal(new List<int> { -1, 600 }, s.PendingJinguOpeningMyRegionPlacementIds);
+    }
+
+    [Fact]
+    public void V55Save_WithoutPendingRegionalJinguOpeningFields_MigratesToEmpty()
+    {
+        var json = SaveCodec.Serialize(SaveTestFixtures.BuildRichState());
+        var start = json.IndexOf(",\"pendingRegionalOpeningFieldIds\":", System.StringComparison.Ordinal);
+        Assert.True(start >= 0, "pendingRegionalOpeningFieldIds が直列化されていない");
+        var end = json.IndexOf(",\"lastPrefChampionId\":", System.StringComparison.Ordinal);
+        Assert.True(end > start, "lastPrefChampionId が開幕待ち系の後に居ない");
+        var v55 = json.Remove(start, end - start)
+            .Replace($"\"version\":{SaveCodec.CurrentVersion}", "\"version\":55");
+        Assert.DoesNotContain("\"pendingRegionalOpeningFieldIds\"", v55);
+        Assert.DoesNotContain("\"pendingJinguOpeningFieldIds\"", v55);
+
+        Assert.True(SaveCodec.TryDeserialize(v55, out var s, out var err), err);
+        Assert.Empty(s.PendingRegionalOpeningFieldIds);
+        Assert.Equal("", s.PendingRegionalOpeningTitle);
+        Assert.Equal(0, s.PendingRegionalOpeningYearIndex);
+        Assert.Empty(s.PendingJinguOpeningFieldIds);
+        Assert.Equal("", s.PendingJinguOpeningTitle);
+        Assert.Equal(0, s.PendingJinguOpeningYearIndex);
+        Assert.Empty(s.PendingJinguOpeningMyRegionPlacementIds);
+        Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
+    }
+
+    [Fact]
+    public void AutumnLossMarginsAndMatches_RoundTrip_AndOldSavesReadEmpty()
+    {
+        var match = new KokoSim.Engine.Nation.Tournaments.BracketMatch("決勝", 1, "甲", "乙", 400, 500, 3, 1, false, true);
+        var state = SaveTestFixtures.BuildRichState();
+        state.LastAutumnLossMargins = new Dictionary<int, int> { [400] = 2, [-1] = 7 };
+        state.LastRegionalLossMargins = new Dictionary<int, int> { [500] = 1 };
+        state.LastAutumnMatches = new() { match };
+        state.LastRegionalMatches = new() { match };
+        var json = SaveCodec.Serialize(state);
+        Assert.True(SaveCodec.TryDeserialize(json, out var s, out var err), err);
+        Assert.Equal(state.LastAutumnLossMargins, s.LastAutumnLossMargins);
+        Assert.Equal(state.LastRegionalLossMargins, s.LastRegionalLossMargins);
+        Assert.Equal(new[] { match }, s.LastAutumnMatches);
+        Assert.Equal(new[] { match }, s.LastRegionalMatches);
+
+        var start = json.IndexOf(",\"lastAutumnLossMargins\":", System.StringComparison.Ordinal);
+        var end = json.IndexOf(",\"lastSummerPlacementIds\":", System.StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        var old = json.Remove(start, end - start).Replace($"\"version\":{SaveCodec.CurrentVersion}", "\"version\":55");
+        Assert.True(SaveCodec.TryDeserialize(old, out var o, out err), err);
+        Assert.Empty(o.LastAutumnLossMargins);
+        Assert.Empty(o.LastRegionalLossMargins);
+        Assert.Empty(o.LastAutumnMatches);
+        Assert.Empty(o.LastRegionalMatches);
+    }
+
     // ===== 大会連鎖の中継値（設計書05 §1.1a/§1.5b・v19） =====
 
     [Fact]

@@ -187,6 +187,11 @@ stadiums:
   検証はフェンスの**内面＝打球が当たる面**を本塁からの光線で測る（頂点の半径で測ると、厚いフェンスの外面を拾う）
 - **大会への割当**: 明治神宮大会＝神宮（`MatchStadium`）。県大会の準決勝・決勝は `RegionalStadiumTier.FinalStadiumFor`
   （東京＝神宮、他県＝県営級。夏・秋の例外は下の各球場と §6.4）。準決勝・決勝はもともと乱数を引かない分岐なので、県ごとに差し替えても乱数列は不変。
+  **秋季地区大会（`TournamentKind.Regional`）は、その年の開催県の球場で戦う**（オーナー決定 2026-11-29・issue #1860）。
+  開催県は `RegionalFormat.HostPrefectureId(暦年)`（`host_by_year`、表に無い年は持ち回り）を `MatchStadium.RegionalHostPrefectureId(YearIndex)` が1か所で引き、
+  序盤＝市営級2種（県大会と同じ専用 Fork 13 から抽選）／準決勝・決勝＝`FinalStadiumFor(開催県, summer: false)`（開催県が東京なら神宮）。
+  自校の試合（`MatchStadium.ForCurrentTournament`）と裏試合（`BackgroundMatchResolver(venuePrefectureId:)`）は同じ判定。出場校決定戦（近畿・2校の一発勝負）は決勝ではなく序盤の球場。
+  東京・北海道は都大会・全道大会が地区大会を兼ねるので今までどおり（県大会の球場）。
   **47県すべての配線はしない**（2026-11-15 監督決定・issue #1020 の (c) を採らない）。配線するのは「固有の3Dモデルを持つ夏の会場」と
   「調査で夏と会場が違った秋の会場（§6.4）」だけで、残りの県は夏・秋とも汎用の県営級
 - **甲子園（2026-11-14）**: 神宮と同じ作り方・同じ部位名で作ってもらい、取り込みツールは無改造で通った。

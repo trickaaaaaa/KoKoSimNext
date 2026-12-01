@@ -150,7 +150,7 @@ namespace KokoSim.Unity.Member
                 {
                     MarkPicked(card, slot.IsPicked);
                     card.Add(NumBadge(slot.Number));
-                    card.Add(Who(slot.Name, slot.GradeLabel, slot.HandLabel, fitLongName: true));
+                    card.Add(Who(slot.Name, slot.GradeYear, slot.HandLabel, fitLongName: true));
                     card.Add(UiComponents.RankChip(slot.RankGrade));
                     if (slot.IsCaptain) card.Add(CaptainMark(corner: true));
                 }
@@ -198,7 +198,7 @@ namespace KokoSim.Unity.Member
                 {
                     MarkPicked(row, slot.IsPicked);
                     row.Add(NumBadge(slot.Number));
-                    row.Add(Who(slot.Name, slot.GradeLabel, slot.HandLabel));
+                    row.Add(Who(slot.Name, slot.GradeYear, slot.HandLabel));
                     if (slot.IsCaptain) row.Add(CaptainMark());
                     row.Add(ClearButton(slot.Number));
                 }
@@ -242,7 +242,7 @@ namespace KokoSim.Unity.Member
                 row.AddToClassList("ms-row");
                 row.AddToClassList("ms-row--out");
                 MarkPicked(row, p.IsPicked);
-                row.Add(Who(p.Name, p.GradeLabel, p.HandLabel));
+                row.Add(Who(p.Name, p.GradeYear, p.HandLabel));
                 if (p.IsCaptain) row.Add(CaptainMark());
 
                 var idx = p.Index;
@@ -302,7 +302,8 @@ namespace KokoSim.Unity.Member
         {
             Present = card.Present,
             Name = card.Name,
-            Meta = card.GradeLabel + "\u3000" + card.RoleText,
+            Grade = card.GradeYear,
+            Meta = card.RoleText,
             Strength = card.Strength,
             Skills = card.Skills,
         };
@@ -335,7 +336,7 @@ namespace KokoSim.Unity.Member
         }
 
         // 名前（明朝）＋学年・投打の2行。球場のカードは幅が狭いので、長い名前は級数を落として切らずに収める。
-        private static VisualElement Who(string name, string grade, string hand, bool fitLongName = false)
+        private static VisualElement Who(string name, int grade, string hand, bool fitLongName = false)
         {
             var who = new VisualElement();
             who.AddToClassList("ms-who");
@@ -350,9 +351,7 @@ namespace KokoSim.Unity.Member
                 else if (letters >= 6) nm.AddToClassList("ms-who__name--long");
             }
             who.Add(nm);
-            var sub = new Label(grade + " " + hand);
-            sub.AddToClassList("ms-who__sub");
-            who.Add(sub);
+            who.Add(UiComponents.GradeMeta(grade, hand, "ms-who__sub-row", "ms-who__sub"));
             return who;
         }
 

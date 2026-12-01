@@ -61,6 +61,8 @@
 .cell--grade {
     flex-grow: 0;
     flex-shrink: 0;
+    align-items: flex-start;
+    justify-content: center;
     flex-basis: var(--col-pl-grade);
 }
 

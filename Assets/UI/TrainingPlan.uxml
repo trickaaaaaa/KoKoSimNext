@@ -2,8 +2,8 @@
 <!-- 練習 画面（一覧と練習メニューの配分）。静的な骨組みだけを置き、個別指導の枠・部員の行・配分の行・
      伸びる能力は TrainingPlanController が組み立てる。スタイルは tokens（値）→ KokoSimTheme →
      components（部品辞書）→ scorebook（スコアブックの読み替え）→ TrainingPlan（画面配置）の順。
-     配分の編集はポップアップ（tp-modal）1枚で行う。配分と能力のタブは置かない（守備練習は守備の列、
-     今の能力値は伸びる能力の列に出す）。 -->
+     配分の編集はポップアップ（tp-modal）1枚で行い、「配分」「能力」の2面を切り替える（issue #1839）。
+     今の能力値は伸びる能力の列にも出す。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
     <Style src="tokens.uss" />
@@ -74,7 +74,7 @@
                     <ui:VisualElement class="tpm-head__id">
                         <ui:Label name="sel-name" text="選手名" class="tpm-head__name f-display" />
                         <ui:VisualElement class="tpm-head__metarow">
-                            <ui:Label name="sel-meta" text="2年・右投左打" class="tpm-head__meta" />
+                            <ui:VisualElement name="sel-meta" />
                             <ui:VisualElement name="sel-cats" class="tpm-head__cats" />
                         </ui:VisualElement>
                     </ui:VisualElement>
@@ -91,11 +91,15 @@
 
                 <!-- メニューの型の行：型のボタン7つ｜1日の配分 -->
                 <ui:VisualElement class="tpm-presetrow">
-                    <ui:Label text="メニュー" class="tpm-cap" />
+                    <ui:VisualElement class="tpm-tabs">
+                        <ui:Button name="tab-alloc" text="配分" class="tpm-tab" />
+                        <ui:Button name="tab-abil" text="能力" class="tpm-tab" />
+                    </ui:VisualElement>
+                    <ui:Label name="tpm-presetcap" text="メニュー" class="tpm-cap" />
                     <ui:VisualElement name="tpm-presets" class="tpm-presets" />
                     <ui:Label name="menu-lock-hint" text="委任中ロック" class="tpm-lock" />
                     <ui:VisualElement class="tpm-spacer" />
-                    <ui:VisualElement class="tpm-budget">
+                    <ui:VisualElement name="tpm-budget" class="tpm-budget">
                         <ui:VisualElement class="tpm-budget__top">
                             <ui:Label text="1日の配分" class="tpm-cap" />
                             <ui:VisualElement class="tpm-spacer" />
@@ -108,7 +112,7 @@
                 </ui:VisualElement>
 
                 <!-- 本体：野手練習｜投手練習＋守備練習｜この配分で伸びる能力 -->
-                <ui:VisualElement class="tpm-body">
+                <ui:VisualElement name="tpm-body-alloc" class="tpm-body">
                     <ui:VisualElement class="tpm-col">
                         <ui:VisualElement class="tpm-group">
                             <ui:Label text="野手練習" class="tpm-group__name f-display" />
@@ -150,9 +154,32 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
 
+                <!-- 能力の面（issue #1839）：野手能力｜投手能力＋持ち球｜守備適性。行は部品辞書の AbilityRow（コンパクト） -->
+                <ui:VisualElement name="tpm-body-abil" class="tpm-body" style="display: none;">
+                    <ui:VisualElement class="tpm-col">
+                        <ui:VisualElement class="tpm-group">
+                            <ui:Label text="野手能力" class="tpm-group__name f-display" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="tpm-abil-fielder" class="tpm-list" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="tpm-col">
+                        <ui:VisualElement class="tpm-group">
+                            <ui:Label text="投手能力" class="tpm-group__name f-display" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="tpm-abil-pitcher" class="tpm-list" />
+                        <ui:VisualElement name="tpm-abil-pitchchart" class="tpm-pitchchart" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="tpm-col tpm-col--last">
+                        <ui:VisualElement class="tpm-group">
+                            <ui:Label text="守備適性" class="tpm-group__name f-display" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="tpm-abil-defense" class="tpm-list" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
                 <!-- 下の操作の行：週テンプレート（選択＋保存）｜元に戻す・決定 -->
                 <ui:VisualElement class="tpm-foot">
-                    <ui:Label text="週テンプレート" class="tpm-cap" />
+                    <ui:Label name="tpl-cap" text="週テンプレート" class="tpm-cap" />
                     <ui:Button name="tpl-select" text="" class="tpm-tplsel">
                         <ui:Label name="tpl-current" text="保存なし" class="tpm-tplsel__label" />
                     </ui:Button>

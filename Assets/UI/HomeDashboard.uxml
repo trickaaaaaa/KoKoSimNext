@@ -35,7 +35,7 @@
               <ui:Label class="hm-hero__vs" text="vs" />
               <ui:Label name="away-team" class="hm-hero__team" text="享栄" />
               <ui:VisualElement name="away-rank-group" class="hm-hero__rank">
-                <ui:Label class="hm-hero__rank-k" text="ランク" />
+                <ui:Label name="away-rank-k" class="hm-hero__rank-k" text="ランク" />
                 <ui:VisualElement name="away-rank" class="hm-hero__rank-chip" />
               </ui:VisualElement>
             </ui:VisualElement>
@@ -284,7 +284,7 @@
             <!-- 右: 選択中の詳細（レーダー＋可視情報＋特殊能力） -->
             <ui:VisualElement class="nt-detail">
               <ui:Label name="nt-d-name" class="nt-d__name" text="" />
-              <ui:Label name="nt-d-sub" class="nt-d__sub" text="" />
+              <ui:VisualElement name="nt-d-sub" class="nt-d__sub" />
               <ui:VisualElement name="nt-d-radar" class="nt-d__radar" />
               <ui:VisualElement name="nt-d-facts" class="nt-d__facts" />
               <ui:Label class="nt-d__cap" text="特殊能力" />

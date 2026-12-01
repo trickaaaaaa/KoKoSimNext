@@ -42,14 +42,7 @@ internal static class TournamentSaves
                 .Add("round", c.Round).Add("slot", c.Slot).Add("topWon", c.TopWon)
                 .Add("ws", c.WinnerScore).Add("ls", c.LoserScore).Add("mercy", c.MercyEnded));
 
-        var matches = new JsonArray();
-        foreach (var m in r.Matches)
-            matches.Add(new JsonObject()
-                .Add("roundName", m.RoundName).Add("remaining", m.RoundsRemaining)
-                .Add("winnerName", m.WinnerName).Add("loserName", m.LoserName)
-                .Add("winnerId", m.WinnerId).Add("loserId", m.LoserId)
-                .Add("ws", m.WinnerScore).Add("ls", m.LoserScore)
-                .Add("managerInvolved", m.ManagerInvolved).Add("mercy", m.MercyEnded));
+        var matches = MatchesToJson(r.Matches);
 
         var ledger = new JsonArray();
         foreach (var o in r.PitchLedger)
@@ -112,6 +105,35 @@ internal static class TournamentSaves
         };
     }
 
+    // 消化済みカードの並び。進行体のほか、開幕待ちの間に持ち越す同期解決ぶん（issue #1847）も同じ形で書く。
+    internal static JsonArray MatchesToJson(IReadOnlyList<BracketMatch> matches)
+    {
+        var arr = new JsonArray();
+        foreach (var m in matches)
+            arr.Add(new JsonObject()
+                .Add("roundName", m.RoundName).Add("remaining", m.RoundsRemaining)
+                .Add("winnerName", m.WinnerName).Add("loserName", m.LoserName)
+                .Add("winnerId", m.WinnerId).Add("loserId", m.LoserId)
+                .Add("ws", m.WinnerScore).Add("ls", m.LoserScore)
+                .Add("managerInvolved", m.ManagerInvolved).Add("mercy", m.MercyEnded));
+        return arr;
+    }
+
+    internal static List<BracketMatch> MatchesFromJson(JsonArray arr)
+    {
+        var matches = new List<BracketMatch>(arr.Count);
+        foreach (var item in arr.Items)
+        {
+            var m = item.AsObject();
+            matches.Add(new BracketMatch(
+                m.Str("roundName") ?? "", m.Int("remaining"),
+                m.Str("winnerName") ?? "", m.Str("loserName") ?? "",
+                m.Int("winnerId"), m.Int("loserId"), m.Int("ws"), m.Int("ls"),
+                m.Bool("managerInvolved"), m.Bool("mercy")));
+        }
+        return matches;
+    }
+
     private static JsonArray IntsToJson(IReadOnlyList<int> ids)
     {
         var arr = new JsonArray();
@@ -160,16 +182,7 @@ internal static class TournamentSaves
                 c.Int("round"), c.Int("slot"), c.Bool("topWon"), c.Int("ws"), c.Int("ls"), c.Bool("mercy")));
         }
 
-        var matches = new List<BracketMatch>();
-        foreach (var item in o.Arr("matches").Items)
-        {
-            var m = item.AsObject();
-            matches.Add(new BracketMatch(
-                m.Str("roundName") ?? "", m.Int("remaining"),
-                m.Str("winnerName") ?? "", m.Str("loserName") ?? "",
-                m.Int("winnerId"), m.Int("loserId"), m.Int("ws"), m.Int("ls"),
-                m.Bool("managerInvolved"), m.Bool("mercy")));
-        }
+        var matches = MatchesFromJson(o.Arr("matches"));
 
         var ledger = new List<TournamentPitchLedger.SavedOuting>();
         foreach (var item in o.Arr("pitchLedger").Items)

@@ -45,7 +45,7 @@ namespace KokoSim.Unity.Tournament
                 StatsCaption = "今大会 1試合", Batting = 50, Pitching = 50, Defense = 50,
                 Members = new List<TournamentPreviewState.MemberRow>
                 {
-                    new TournamentPreviewState.MemberRow { Number = "1", Name = "佐藤（投）", Grade = "3年", Hand = "右投右打", Stat1 = "1.50", Stat2 = "9", Stat3 = "10" },
+                    new TournamentPreviewState.MemberRow { Number = "1", Name = "佐藤（投）", Grade = 3, Hand = "右投右打", Avg = ".250", HomeRuns = "0", Rbi = "1", Era = "1.50", Innings = "9", StrikeOuts = "10" },
                 },
             };
             var schools = new List<TournamentPamphletHtml.School>
@@ -175,8 +175,8 @@ namespace KokoSim.Unity.Tournament
                     foreach (var m in ex.Members)
                         block.Members.Add(new TournamentPreviewState.MemberRow
                         {
-                            Number = m.UniformNumber.ToString(), Name = m.Name, Grade = m.Grade + "年", Hand = m.HandednessLabel,
-                            Stat1 = "—", Stat2 = "—", Stat3 = "—",
+                            Number = m.UniformNumber.ToString(), Name = m.Name, Grade = m.Grade, Hand = m.HandednessLabel,
+                            Avg = "—", HomeRuns = "—", Rbi = "—", Era = "—", Innings = "—", StrikeOuts = "—",
                         });
                     schools.Add(new TournamentPamphletHtml.School { Block = block, IsManager = st.IsManager });
                 }

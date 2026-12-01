@@ -100,6 +100,7 @@ namespace KokoSim.Unity.Home
         public string HeroDays = "";            // "2"／当日は "0"
         public string TournamentName = "";      // "2037年 秋季神奈川県地区予選（横浜北地区）"
         public string AwayRankGrade = "";       // 相手のランク（S〜G）。次戦が無いときは空
+        public string AwayRankLabel = "ランク"; // ランクチップの前の見出し。他県と当たる大会は「茨城県・ランク」（issue #1848）
         public string MatchDay = "";            // "9月15日"／当日は "本日"
         // 主役のカード（大会のない時期）：見出し・大会名・開幕の週・週の目盛り。
         public string HeroCountdownLabel = "";  // "夏の大会まで"
@@ -254,7 +255,11 @@ namespace KokoSim.Unity.Home
         {
             var rng = _rng.Fork(WeeklyStream(FormStream));
             foreach (var p in Roster)
-                p.ConditionValue = FormModel.NextWeeklyCondition(p.ConditionValue, rng, _form);
+            {
+                var before = p.ConditionValue;
+                p.ConditionValue = FormModel.NextWeeklyCondition(before, rng, _form);
+                WeeklyConditionReroll.Record(p, before);   // 読み直しで今週の波だけを引き直す材料（issue #1855）
+            }
         }
 
         /// <summary>
@@ -1397,9 +1402,10 @@ namespace KokoSim.Unity.Home
                 view.GameTag = r.RoundName;
                 view.AwayTeam = r.NextOpponent?.Name ?? "―";
                 view.AwaySub = r.NextOpponent != null
-                    ? "ランク " + OpponentRank.Of(r.NextOpponent)   // 通算勝敗は出さない（issue #730 で #84 を撤回）
+                    ? OpponentPrefecture.RankLabel(s.Kind, r.NextOpponent) + " " + OpponentRank.Of(r.NextOpponent)   // 通算勝敗は出さない（issue #730 で #84 を撤回）。他県と当たる大会は県名が先（issue #1848）
                     : "";
                 view.AwayRankGrade = r.NextOpponent != null ? OpponentRank.Of(r.NextOpponent).ToString() : "";
+                view.AwayRankLabel = OpponentPrefecture.RankLabel(s.Kind, r.NextOpponent);
                 view.HeroDays = reached ? "0" : days.ToString();
                 view.MatchDay = reached ? "本日" : s.NextMatchDateLabel;
 

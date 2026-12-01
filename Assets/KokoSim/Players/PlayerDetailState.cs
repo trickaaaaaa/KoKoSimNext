@@ -102,7 +102,7 @@ namespace KokoSim.Unity.Players
         public string Name = "";
         /// <summary>故障表示（設計書03 §3.5: 傷病名・部位・段階・全治まで残り週）。健常なら空文字。</summary>
         public string Injury = "";
-        public string GradeLabel = "1年";
+        public int GradeYear;
         public string ThrowsBats = "右投右打";
         public bool IsCaptain;
         /// <summary>入部の条件（約束）の1語（設計書04 §2.4。例「4番確約・1年秋の大会まで」）。約束が無ければ空。</summary>
@@ -164,7 +164,8 @@ namespace KokoSim.Unity.Players
     /// <summary>大会別の1行（学年×大会枠＋当時の背番号, issue #77）。</summary>
     public sealed class TournamentStatRow
     {
-        public string Slot = "";      // 例「2年夏（県）」
+        public int GradeYear;         // 当時の学年（学年チップで出す）
+        public string Slot = "";      // 例「夏（県）」
         public string Number = "";    // 当時の背番号
         public bool HasPitching;
         public List<StatCell> Batting = new List<StatCell>();
@@ -205,7 +206,7 @@ namespace KokoSim.Unity.Players
                 // 0＝ベンチ外（未付与）は左一覧と同じく「—」（issue #249）。
                 Number = p.UniformNumber > 0 ? p.UniformNumber.ToString(Ci) : "—",
                 Name = p.Name,
-                GradeLabel = p.Grade + "年",
+                GradeYear = p.Grade,
                 ThrowsBats = HandednessLabels.Combined(p.Throws, p.Bats),
                 IsCaptain = p.IsCaptain,
             };
@@ -528,7 +529,8 @@ namespace KokoSim.Unity.Players
                 if (a == null) continue;
                 var row = new TournamentStatRow
                 {
-                    Slot = key.Grade + "年 " + SlotJp(key.Slot),
+                    GradeYear = key.Grade,
+                    Slot = SlotJp(key.Slot),
                     Number = a.UniformNumber > 0 ? a.UniformNumber.ToString(Ci) : "—",
                 };
                 if (a.Batting.Games > 0 || a.Batting.PlateAppearances > 0) FillBatting(row.Batting, a.Batting);

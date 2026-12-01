@@ -55,6 +55,9 @@ public sealed class AtBatSession
     /// <summary>デバッグ観測（設計書17 §4.1）。<c>CaptureTrace</c> のときだけ実体を持つ。</summary>
     private readonly List<Debugging.PitchTrace>? _pitchTraces;
     private PitchTrajectoryFeatures? _lastPitchFeatures;
+    // この球が采配で見送り／スイングを強いられたか（観測専用・issue #1908）。毎球の頭で false に戻す。
+    private bool _forcedTakeThisPitch;
+    private bool _forcedSwingThisPitch;
     // 投球開始時のカウント（観測用。RecordPitch はカウント加算「後」に呼ばれるため控えておく）。
     private int _ballsAtPitchStart;
     private int _strikesAtPitchStart;
@@ -299,6 +302,7 @@ public sealed class AtBatSession
         _pitchCount = pitchIndex + 1; // 従来の pitch + 1（=消費球数）
         _ballsAtPitchStart = _balls;   // 観測用（設計書17 §4.1）。以降のカウント加算より前の値。
         _strikesAtPitchStart = _strikes;
+        _forcedTakeThisPitch = _forcedSwingThisPitch = false;
 
         // ① 配球（球種選択＋毎球球速サンプリング §1.1d） → ② 投球生成（狙い＋コントロールσ散布）
         var gear = gearOverride ?? ctx.Gear;
@@ -504,6 +508,8 @@ public sealed class AtBatSession
             || battingOverride == Tactics.PitchBattingOverride.ForceSwing
             || (battingOverride is null && !forcedTake && pitchIndex == 0 && ctx.Skills.FirstPitchSwingProb > 0.0
                 && MathUtil.Chance(ctx.Skills.FirstPitchSwingProb, rng));
+        _forcedTakeThisPitch = forcedTake;   // 観測用の写し（issue #1908）
+        _forcedSwingThisPitch = battingOverride == Tactics.PitchBattingOverride.ForceSwing;
         var distanceOutsideM = ctx.StrikeZone.DistanceOutsideM(loc.X, loc.Y);
         // ゾーン内の縁への近さ（issue #403）。隅のいい球ほど見逃されやすい。ゾーン外は0＝チェイス側は距離減衰が担う。
         var zoneEdgeProximity = inZone ? ctx.StrikeZone.EdgeProximity(loc.X, loc.Y) : 0.0;
@@ -696,7 +702,13 @@ public sealed class AtBatSession
         var trajectory = _ctx.CaptureTimeline ? ComputeTrajectory(plan) : null;
         _pitchLog.Add(new PitchRecord(
             kind, _balls, _strikes, plan.Type, loc.X, loc.Y, plan.VelocityKmh, plan.AimX, plan.AimY, trajectory, ball,
-            sign, pitchout, foulChase));
+            sign, pitchout, foulChase)
+        {
+            VerticalBreakM = _lastPitchFeatures?.InducedVerticalBreakM ?? 0.0,
+            HorizontalBreakM = _lastPitchFeatures?.InducedHorizontalBreakM ?? 0.0,
+            ForcedTake = _forcedTakeThisPitch,
+            ForcedSwing = _forcedSwingThisPitch,
+        });
 
         if (_pitchTraces is null) return;
         var f = _lastPitchFeatures ?? default;

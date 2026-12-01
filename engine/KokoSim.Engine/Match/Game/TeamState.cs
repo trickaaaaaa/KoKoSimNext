@@ -396,6 +396,9 @@ public sealed class TeamState
     private readonly Dictionary<Player, Player> _accountKey = new();
 
     /// <summary>成績を積む先のキー（守備位置を書き換える前の選手）。読み替えが無ければ本人。</summary>
+    /// <summary>同じ選手か（守備位置の書き換えで実体が変わっても同じ本人とみなす）。観測用。</summary>
+    internal bool IsSamePerson(Player a, Player b) => KeyOf(a).Equals(KeyOf(b));
+
     private Player KeyOf(Player p) => _accountKey.TryGetValue(p, out var k) ? k : p;
 
     /// <summary>

@@ -144,6 +144,12 @@ namespace KokoSim.Unity.Match
         public static string ForceOverrideForCapture;
 
         /// <summary>
+        /// 【開発用・エディタ限定】デモ試合の球場の差し替え口（issue #1844）。デモは球場を持たず standard で描くので、
+        /// 甲子園・神宮の観客の見え方を撮るときだけ球場ID（data/stadiums.yaml の id）を与える。既定 null＝従来と完全一致。
+        /// </summary>
+        public static string StadiumIdOverrideForCapture;
+
+        /// <summary>
         /// 【開発用・エディタ限定】場面ジャンプで始めた試合の校名（先攻・後攻）。撮影レシピの <c>teams</c>。
         /// 既定 null＝engine の仮名（「遠征校(C)」など）とデモの校名のまま＝従来と完全一致。
         /// 指定すると掲示板（engine の Team.Name）と左右の打順表の校名が同じ名前になり、デモ用の控え
@@ -1599,8 +1605,9 @@ namespace KokoSim.Unity.Match
             {
                 Number = NumText(who.BatterNumber),
                 Name = who.BatterName,
-                Detail = TimeoutPopupModel.BatterDetail(who.BatterOrder, slot?.Position ?? who.BatterPosition,
-                    slot?.Grade ?? 0, slot?.Throws ?? Handedness.Right, slot?.Bats ?? who.BatterBats),
+                Detail = TimeoutPopupModel.BatterDetail(who.BatterOrder, slot?.Position ?? who.BatterPosition),
+                Grade = slot?.Grade ?? 0,
+                Hand = TimeoutPopupModel.HandText(slot?.Throws ?? Handedness.Right, slot?.Bats ?? who.BatterBats),
                 Stats = new List<(string, string)>
                 {
                     ("打率", MatchLiveStatsProvider.LiveAvg(career, slot?.AtBats ?? 0, slot?.Hits ?? 0)),
@@ -1615,7 +1622,8 @@ namespace KokoSim.Unity.Match
                 {
                     Number = NumText(def.Number),
                     Name = def.Name,
-                    Detail = TimeoutPopupModel.PitcherDetail(def.Grade, def.Throws, def.Bats),
+                    Grade = def.Grade,
+                    Hand = TimeoutPopupModel.HandText(def.Throws, def.Bats),
                     // 球数だけ（目安投球数・ゲージは出さない）。確定球数＋進行中の打席ぶん（issue #397）。
                     Stats = new List<(string, string)> { ("球数", ShownPitchTotal(def).ToString()) },
                     Condition = _statsProvider.ConditionOf(defenseSchoolId, def.SourceId, def.ConditionValue, def.Name),
@@ -1730,8 +1738,8 @@ namespace KokoSim.Unity.Match
                 row.Add(MakeLabel(p.Name, "bench-row__name"));
                 if (p.Grade > 0)
                 {
-                    var g = UiComponents.NumUnit(p.Grade.ToString(), "年", false, "bench-row__tag");
-                    g.pickingMode = PickingMode.Ignore;
+                    var g = UiComponents.GradeChip(p.Grade, UiComponents.GradeChipSize.Md);
+                    g.style.marginRight = 8;
                     row.Add(g);
                 }
                 if (p.Personality != Personality.Normal)
@@ -2033,6 +2041,7 @@ namespace KokoSim.Unity.Match
                 // カードは1枚のままラベルだけ書き換える（issue #622・案A）。
                 new SignDef { Id = "run-steal", Label = "盗塁", Icon = "盗", Art = "steal", Offense = true, Group = "run",
                     GroupLabel = "走塁", LabelOf = () => StealCardLabel,
+                    ArtOf = () => StealTargetNow == StealTarget.Third ? "steal-third" : "steal",
                     EnabledIf = () => StealTargetNow != null && _signChoice != OffensiveSign.HitAndRun,
                     OnSelect = () => { _stealChoice = StartType.Gamble; _signPad?.RefreshEnabled(); },
                     OnClear = () => { _stealChoice = null; _signPad?.RefreshEnabled(); } },
@@ -2057,13 +2066,17 @@ namespace KokoSim.Unity.Match
                     OnSelect = () => _defSignChoice = DefenseSign.Pitchout, OnClear = () => _defSignChoice = null },
 
                 // ── 守備・右＝構え（解除するまで続く）──
-                new SignDef { Id = "def-infield-in", Label = "前進守備", Icon = "前", Art = "infield-in", Offense = false, Stance = true, Group = "infield",
+                // 陣形4枚（issue #1892）: 内野前進・外野前進／後退（どちらか一方）・バントシフト。外すと普通＝委任の判断に戻る。
+                // 内野後退は盤面の幅に収まらないので出さない（2026-12-01 オーナー決定）。
+                new SignDef { Id = "def-infield-in", Label = "内野前進", Icon = "前", Art = "infield-in", Offense = false, Stance = true, Group = "infield",
                     GroupLabel = "陣形", OnSelect = () => PushDefInfield(DefenseDepth.In), OnClear = () => PushDefInfield(null) },
-                // バントシフト（issue #1473）: 一・三塁手のチャージ。前進守備と重ねられる（一・三塁はシフトが優先＝AlignmentTactics）。
+                new SignDef { Id = "def-outfield-in", Label = "外野前進", Icon = "浅", Art = "outfield-in", Offense = false, Stance = true, Group = "outfield",
+                    GroupLabel = "陣形", OnSelect = () => PushDefOutfield(DefenseDepth.In), OnClear = () => PushDefOutfield(null) },
+                new SignDef { Id = "def-outfield-deep", Label = "外野後退", Icon = "深", Art = "outfield-deep", Offense = false, Stance = true, Group = "outfield",
+                    GroupLabel = "陣形", OnSelect = () => PushDefOutfield(DefenseDepth.Deep), OnClear = () => PushDefOutfield(null) },
+                // バントシフト（issue #1473）: 一・三塁手のチャージ。内野前進と重ねられる（一・三塁はシフトが優先＝AlignmentTactics）。
                 new SignDef { Id = "def-buntshift", Label = "バントシフト", CardLabel = "バント\nシフト", Icon = "シ", Art = "buntshift", Offense = false, Stance = true, Group = "buntshift",
                     GroupLabel = "陣形", OnSelect = () => PushDefBuntShift(true), OnClear = () => PushDefBuntShift(false) },
-                new SignDef { Id = "def-outfield-deep", Label = "長打警戒", Icon = "深", Art = "outfield-deep", Offense = false, Stance = true, Group = "outfield",
-                    GroupLabel = "陣形", OnSelect = () => PushDefOutfield(DefenseDepth.Deep), OnClear = () => PushDefOutfield(null) },
                 new SignDef { Id = "policy-fast", Label = "直球中心", Icon = "直", Art = "fastball", Offense = false, Stance = true, Group = "policy",
                     GroupLabel = "配球", OnSelect = () => PushDefPolicy(PitchPolicy.FastballHeavy), OnClear = () => PushDefPolicy(null) },
                 new SignDef { Id = "policy-break", Label = "変化球中心", Icon = "変", Art = "breaking", Offense = false, Stance = true, Group = "policy",
@@ -4702,6 +4715,9 @@ namespace KokoSim.Unity.Match
             // 球場寸法は判定と同じもの（issue #771）。県大会の決勝なら県営級（両翼100m）で描く
             DuelStageRig.InitialField = _prog?.Field;
             DuelStageRig.InitialStadiumId = _prog?.StadiumId;   // issue #905
+#if UNITY_EDITOR
+            if (!string.IsNullOrEmpty(StadiumIdOverrideForCapture)) DuelStageRig.InitialStadiumId = StadiumIdOverrideForCapture;
+#endif
             var rig = new DuelStageRig();
             DuelStageRig.InitialTeamColors = null;   // 静的な受け渡し窓は使ったら必ず閉じる
             DuelStageRig.InitialField = null;
@@ -5526,7 +5542,7 @@ namespace KokoSim.Unity.Match
             var pNum = NumText(def.Number);
             if (pNum.Length > 0) idn.Add(HudNumber(pNum));
             idn.Add(HudName(def.Name));
-            if (def.Grade > 0) idn.Add(HudChip(def.Grade.ToString(), "年", "mhud-cp--dim", numeric: true));
+            if (def.Grade > 0) idn.Add(UiComponents.GradeChip(def.Grade, UiComponents.GradeChipSize.Hud));
 
             // 球数は名前行の右端＝継投判断の主指標なので、スタッツ行のセルに埋もれさせず単体で立てる。
             // 確定球数＋進行中の打席ぶん（issue #397）。据え置きを解消し1球ごとに動かす。
@@ -5633,7 +5649,7 @@ namespace KokoSim.Unity.Match
             var bNum = NumText(m.BatterNumber);
             if (bNum.Length > 0) idn.Add(HudNumber(bNum));
             idn.Add(HudName(m.BatterName));
-            if (batterToday is { Grade: > 0 }) idn.Add(HudChip(batterToday.Grade.ToString(), "年", "mhud-cp--dim", numeric: true));
+            if (batterToday is { Grade: > 0 }) idn.Add(UiComponents.GradeChip(batterToday.Grade, UiComponents.GradeChipSize.Hud));
             // 顔は名前行の右端＝学年チップの外側。spacer で押し出す。
             idn.Add(MakeRow("mhud-spacer"));
             var face = new ConditionFace();

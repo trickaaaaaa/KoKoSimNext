@@ -37,6 +37,7 @@
 #   {mentor_years} 名伯楽が付く年数（出会った年を含む）…… mgr_mentor だけが渡す（issue #1679）
 #   {drafted} 指名された者の名前（順位順・「、」区切り）／{missed} 指名されなかった者の名前 …… draft_scene_* だけが渡す（issue #1731）
 #   {mvp_deed} 今日のMVPの活躍の一文（「4打数3安打、2打点」「9回1失点、10奪三振の完投」）…… postgame_mvp だけが渡す（issue #1745）
+#   {region} 秋の地区大会の名（「関東」「近畿」など）…… regional_qualified / regional_playoff / jingu_qualified だけが渡す（issue #1846）
 #   {camp_cost} 合宿の費用[万円] ／ {camp_weeks} 合宿の期間[週] ／ {camp_mult} 合宿の経験値の倍率 …… summer_camp / winter_camp だけが渡す（issue #1482）
 #   {koshien} {senbatsu} {jingu} ほか 大会名（data/display-names.yaml の表から入る。issue #1319）。
 #     実在の大会名は文に直接書かない＝表を替えると全部の文が替わる。「甲子園の土」も {koshien}の土 と書く
@@ -2624,6 +2625,88 @@ events:
             say: "ここからが本番ですね。"
           - who: team_manager
             say: "はい。でも今日の夕飯は少しだけ豪華にしていいですか。"
+
+  # 秋の県大会の順位で地区大会（関東大会など）へ進むとき、マネージャーが知らせる（issue #1846）。
+  # 呼び出し元（RegionalEntry）が結果行（県○位で秋季○○大会へ出場！）を組む。出場枠内のときだけ出る＝枠外・
+  # 県大会が地区大会を兼ねる東京・北海道では出ない。近畿の出場校決定戦に勝って地区大会へ出るときも同じ会話を使う。
+  - id: regional_qualified
+    kind: System
+    scene: clubroom
+    text: "秋季県大会の結果で、{region}大会へ出場する。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "監督、県大会で上位に入ると、{region}大会に出られるそうです。うち、その枠に入りました！"
+          - who: captain
+            say: "県の外の学校と戦うんですね。"
+          - who: team_manager
+            say: "はい。この大会の成績は、春の{senbatsu}の選考にもつながるそうです。さっき私も初めて知りました。"
+      - lines:
+          - who: narration
+            say: "県大会の最終順位が貼り出された。{region}大会の出場校の欄に、うちの名前が入っている。"
+          - who: player
+            name: "二年生"
+            say: "……まだ試合があるんですか。"
+          - who: team_manager
+            say: "あります。{region}大会です。成績しだいで、春の{senbatsu}も見えてきます。"
+      - lines:
+          - who: team_manager
+            say: "やりましたね、監督！{region}大会の出場が決まりました！"
+          - who: captain
+            say: "秋はここで終わりだと思ってました。"
+          - who: team_manager
+            say: "県大会の順位で、次の大会に出られるんです。私も、今日はじめて表を最後まで読みました。"
+
+  # 近畿の出場校決定戦に回るとき（issue #1846）。決定戦に回る理由と、勝てば地区大会へ出られることを知らせる。
+  - id: regional_playoff
+    kind: System
+    scene: clubroom
+    text: "秋季県大会の順位で、{region}大会の出場校決定戦に回る。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "監督、県大会の順位だと、{region}大会の出場校決定戦に回るそうです。"
+          - who: captain
+            say: "決定戦、ですか。"
+          - who: team_manager
+            say: "別の県の学校と一試合だけ戦って、勝てば{region}大会に出られます。"
+      - lines:
+          - who: narration
+            say: "県大会の順位表の下に、小さく「出場校決定戦」と書かれていた。うちの名前は、その横にある。"
+          - who: player
+            name: "二年生"
+            say: "一発勝負、ですよね。"
+          - who: team_manager
+            say: "はい。勝てば{region}大会です。お弁当、いつもより一個多く用意しますね。"
+
+  # 秋の地区大会に優勝して明治神宮大会へ進むとき（issue #1846）。呼び出し元（JinguEntry）が結果行を組む。
+  - id: jingu_qualified
+    kind: System
+    scene: clubroom
+    text: "{region}大会を制し、{jingu}へ出場する。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "監督、{region}大会、優勝です！地区の王者として、{jingu}に出られます！"
+          - who: captain
+            say: "全国の地区王者が集まる大会、ですね。"
+          - who: team_manager
+            say: "うちが、その一校です。名前が全国の表に載ります。"
+      - lines:
+          - who: narration
+            say: "{region}大会の優勝旗が部室に運び込まれた。誰も触ろうとしない。"
+          - who: player
+            name: "二年生"
+            say: "触ったら、壊しそうで……。"
+          - who: team_manager
+            say: "次は{jingu}です。地区の王者だけが出られる大会ですから、旗は堂々と飾っておきましょう。"
+      - lines:
+          - who: team_manager
+            say: "監督、地区の王者は{jingu}へ進めるんだそうです。"
+          - who: captain
+            say: "……急に緊張してきました。"
+          - who: team_manager
+            say: "私もです。出場の書類、字が震えてます。"
 
   # 公式戦の試合後（issue #1633）。勝ち負けごとにマネージャーがひとこと話す。毎試合・公式戦だけ（練習試合は出ない）。
   # 呼び出し元（HomeState.PushMatchFeed）が結果モーダルを閉じたあとの会話として積む。大会の締めの会話より先に出る。

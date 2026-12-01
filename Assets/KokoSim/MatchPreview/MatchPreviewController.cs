@@ -185,7 +185,7 @@ namespace KokoSim.Unity.MatchPreview
             row.Add(new PositionChip(s.PosKanji));
             row.Add(Text(s.Name, "mp-row__name", "f-display"));
             row.Add(new NumberPatch(s.Number));
-            row.Add(Text(s.Meta, "mp-row__meta", "f-body"));
+            row.Add(UiComponents.GradeMeta(s.Grade, s.Meta, "mp-row__meta-row", "mp-row__meta"));
             return row;
         }
 

@@ -21,10 +21,11 @@ public sealed class BackgroundStadiumTierTests
     private static readonly School Home = new() { Id = 902, Name = "後攻", PrefectureId = 13, Strength = 58 };
 
     private static string Resolve(GameContext ctx, bool useTier, int roundsRemaining, ulong seed,
-        bool prefectureFinalStadiums = true)
+        bool prefectureFinalStadiums = true, int? venuePrefectureId = null)
     {
         var bg = new BackgroundMatchResolver(new NationRosters(new AiRosterDeps()), ctx, yearIndex: 1,
-            useRegionalStadiumTier: useTier, prefectureFinalStadiums: prefectureFinalStadiums);
+            useRegionalStadiumTier: useTier, prefectureFinalStadiums: prefectureFinalStadiums,
+            venuePrefectureId: venuePrefectureId);
         var context = new TournamentMatchContext(roundsRemaining, MatchDay: 1, new TournamentPitchLedger());
         return GameResultDigest.Sha256Of(bg.Resolve(Away, Home, new Xoshiro256Random(seed), context));
     }
@@ -74,6 +75,25 @@ public sealed class BackgroundStadiumTierTests
         {
             var generic = Resolve(new GameContext { Field = Stadium.PrefLarge.ToFieldGeometry() }, useTier: false, roundsRemaining, seed);
             Assert.Equal(generic, Resolve(new GameContext(), useTier: true, roundsRemaining, seed, prefectureFinalStadiums: false));
+        }
+    }
+
+    /// <summary>
+    /// 地区大会（issue #1860）は他県の校が集まる＝球場は後攻校の県でなく、渡した開催県の球場。
+    /// 後攻校は神奈川（保土ケ谷）・開催県は東京（神宮）＝準決勝・決勝は開催県の球場で解き、序盤は県に依らず市営級のまま。
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void VenuePrefecture_OverridesTheHomeSchoolsPrefecture(int roundsRemaining)
+    {
+        const int tokyo = SummerRegions.TokyoId;
+        for (ulong seed = 1; seed <= 4; seed++)
+        {
+            var expectedField = RegionalStadiumTier.For(roundsRemaining, new Xoshiro256Random(seed).Fork(13), prefectureId: tokyo);
+            var expected = Resolve(new GameContext { Field = expectedField }, useTier: false, roundsRemaining, seed);
+            Assert.Equal(expected, Resolve(new GameContext(), useTier: true, roundsRemaining, seed, venuePrefectureId: tokyo));
         }
     }
 }

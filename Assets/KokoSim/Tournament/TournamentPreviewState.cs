@@ -34,7 +34,10 @@ namespace KokoSim.Unity.Tournament
         {
             public string Number;       // 背番号（丸バッジ・中立色。投打で塗り分けない, issue #379）
             public string Name;
-            public string Sub;          // 校名・学年・投打・守備位置
+            public string Sub;          // 校名・学年・投打（パンフレットHTML用の1行）
+            public string School;
+            public int Grade;           // 学年（1〜3）。画面では学年チップで出す
+            public string Hand;
             public string StatLine;     // 最速/防御率 or 打率/本塁打（今大会の実測値, issue #634）
             public string Blurb;
         }
@@ -43,13 +46,16 @@ namespace KokoSim.Unity.Tournament
         {
             public string Number;
             public string Name;         // 氏名（守備位置つき）
-            public string Grade;        // 「2年」
+            public int Grade;            // 学年（1〜3）。表示は学年チップ
             public string Hand;         // 「右投左打」
-            // 今大会成績の3列（issue #634）。登板のある選手は投手の数字（防御率・投球回・奪三振）、
-            // それ以外は打者の数字（打率・本塁打・打点）。出場が無ければ3つとも「—」。
-            public string Stat1;
-            public string Stat2;
-            public string Stat3;
+            // 成績の6列（issue #1849）。打撃3つ（打率・本塁打・打点）と投手3つ（防御率・投球回・奪三振）を
+            // 別々に持つ＝登板した選手の打撃成績も見える。打席が無ければ打撃3つ、登板が無ければ投手3つが「—」。
+            public string Avg;
+            public string HomeRuns;
+            public string Rbi;
+            public string Era;
+            public string Innings;
+            public string StrikeOuts;
         }
 
         public sealed class RosterBlock
@@ -58,7 +64,7 @@ namespace KokoSim.Unity.Tournament
             public string Tag;          // 「総合 A ／ 第1シード」
             public string TierLetter;
             public string Sub;          // チーム寸評
-            public string StatsCaption; // 「県予選 6試合」（1試合もしていなければ「県予選 まだ試合なし」）
+            public string StatsCaption; // 「県予選 6試合」「この秋 7試合」（1試合もしていなければ「県予選 まだ試合なし」）
             // 3軸（打力/投手/守備）。甲子園の右ペインは展望カードと同じ物差しをその場で出す。
             public int Batting, Pitching, Defense;
             public List<MemberRow> Members;
@@ -97,9 +103,19 @@ namespace KokoSim.Unity.Tournament
         /// <summary>
         /// 校別詳細の成績スコープ（issue 甲子園）。甲子園の展望は<b>県予選</b>、センバツの展望は
         /// <b>地区大会</b>を既定にする（「選手一人一人の[県予選/地区大会]成績が見れる」＝要望）。
-        /// 大会が進めば今大会側も見られる。
+        /// 大会が進めば今大会側も見られる。秋の大会（地区予選〜神宮）は<b>この秋</b>の通算（issue #1849）。
         /// </summary>
-        public enum StatScope { CurrentTournament, PrefQualifier, RegionalQualifier }
+        public enum StatScope { CurrentTournament, PrefQualifier, RegionalQualifier, Autumn }
+
+        /// <summary>
+        /// その大会の展望が既定で見せる成績スコープ。甲子園＝県予選／センバツ＝地区大会／秋の大会＝この秋／
+        /// それ以外（夏の県大会・春の大会）＝今大会。
+        /// </summary>
+        public static StatScope DefaultScopeOf(TK kind)
+            => kind == TK.SummerKoshien ? StatScope.PrefQualifier
+                : kind == TK.SenbatsuKoshien ? StatScope.RegionalQualifier
+                : KokoSim.Engine.Stats.AutumnStatsScope.IsAutumn(kind) ? StatScope.Autumn
+                : StatScope.CurrentTournament;
 
         /// <summary>大会が開催中でなければ null（呼び出し側は空状態を出す）。</summary>
         public View Build()
@@ -113,9 +129,9 @@ namespace KokoSim.Unity.Tournament
             // センバツ（SenbatsuQualifierStatsSim）。どちらも開幕前の「直前の大会でどう戦ったか」を見せる。
             var koshien = kind == TK.SummerKoshien;
             var senbatsu = kind == TK.SenbatsuKoshien;
-            var statScope = koshien ? StatScope.PrefQualifier
-                : senbatsu ? StatScope.RegionalQualifier : StatScope.CurrentTournament;
-            var showEntrants = koshien || senbatsu;
+            var statScope = DefaultScopeOf(kind);
+            var openEntrants = d.Kind is TK.Regional or TK.SpringRegional or TK.Jingu;
+            var showEntrants = koshien || senbatsu || openEntrants;
             // 注目選手・登録メンバーは実戦と同一の永続ロスター（#80）から引く＝展望で見た選手が実戦で出る。
             var preview = TournamentPreviewBuilder.Build(
                 d.Title, d.Field, berths: berths, nextStageName: nextStageName,
@@ -124,7 +140,8 @@ namespace KokoSim.Unity.Tournament
                 statsForSchool: id => BookFor(id, statScope),
                 stage: stage,
                 phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default,
-                strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default);
+                strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default,
+                statPeriodLabel: ScopeLabel(statScope));
 
             var v = new View
             {
@@ -133,7 +150,8 @@ namespace KokoSim.Unity.Tournament
                 IsLeague = stage == PreviewStage.DistrictLeague,
             };
             if (showEntrants)
-                v.Entrants = koshien ? BuildEntrants(d.Field) : BuildSenbatsuEntrants(d.Field);
+                v.Entrants = koshien ? BuildEntrants(d.Field)
+                    : senbatsu ? BuildSenbatsuEntrants(d.Field) : BuildPrefectureEntrants(d.Kind, d.Field);
             var session = KokoSim.Unity.Shell.GameSession.Current;
 
             // 通算戦績（issue #84）はGameSession側の記録簿にあり、engineのプレビュー生成は校名しか
@@ -172,6 +190,9 @@ namespace KokoSim.Unity.Tournament
                     Number = n.UniformNumber.ToString(),
                     Name = n.Name,
                     Sub = n.SchoolName + "・" + n.Grade + "年・" + n.HandednessLabel,
+                    School = n.SchoolName,
+                    Grade = n.Grade,
+                    Hand = n.HandednessLabel,
                     StatLine = n.StatLine,
                     Blurb = n.Blurb,
                 });
@@ -186,14 +207,14 @@ namespace KokoSim.Unity.Tournament
         /// 大会が開催中でない・該当校が見つからない場合は null（呼び出し側は既存ビューのままにする）。
         /// </summary>
         /// <param name="scope">
-        /// 成績3列のスコープ。既定の今大会に加え、甲子園では<b>県予選</b>を選べる
+        /// 成績6列のスコープ。省略したらその大会の既定（<see cref="DefaultScopeOf"/>）。甲子園では<b>県予選</b>を選べる
         /// （設計書05 §1.4b・要望「選手一人一人の県予選成績が見れる」）。
         /// </param>
-        public static RosterBlock BuildSchoolDetail(
-            string schoolName, StatScope scope = StatScope.CurrentTournament)
+        public static RosterBlock BuildSchoolDetail(string schoolName, StatScope? requestedScope = null)
         {
             var d = KokoSim.Unity.Shell.GameSession.Current.Display;
             if (d == null || d.Field.Count == 0) return null;
+            var scope = requestedScope ?? DefaultScopeOf(d.Kind);
 
             var school = d.Field.FirstOrDefault(s => s.Name == schoolName);
             if (school == null) return null;
@@ -231,7 +252,7 @@ namespace KokoSim.Unity.Tournament
                 {
                     Number = m.UniformNumber.ToString(),
                     Name = m.Name,
-                    Grade = m.Grade + "年",
+                    Grade = m.Grade,
                     Hand = m.HandednessLabel,
                 };
                 FillStats(row, book?.Get(m.SourceId));
@@ -272,7 +293,7 @@ namespace KokoSim.Unity.Tournament
             if (own == null) return list;
             foreach (var st in own.Standings)
             {
-                var block = BuildSchoolDetail(st.SchoolName, StatScope.CurrentTournament);
+                var block = BuildSchoolDetail(st.SchoolName);
                 if (block == null) continue;
                 list.Add(new TournamentPamphletHtml.School { Block = block, IsManager = st.IsManager });
             }
@@ -293,7 +314,7 @@ namespace KokoSim.Unity.Tournament
         /// <summary>
         /// 大会パンフレット（HTML・issue #645）に載せる出場全校の登録メンバー。並びは自校が出場していれば自校が先頭、
         /// 残りは甲子園・センバツが出場校名簿（北から南）、県大会はトーナメント表の端の上から。
-        /// 成績スコープは画面の既定と同じ＝甲子園は県予選、センバツは地区大会、それ以外は今大会。
+        /// 成績スコープは画面の既定と同じ＝甲子園は県予選、センバツは地区大会、秋の大会はこの秋、それ以外は今大会。
         /// </summary>
         public static List<TournamentPamphletHtml.School> BuildPamphletSchools(
             View view, KokoSim.Engine.Nation.Tournaments.NewspaperBracket bracket)
@@ -301,8 +322,7 @@ namespace KokoSim.Unity.Tournament
             var d = KokoSim.Unity.Shell.GameSession.Current.Display;
             var list = new List<TournamentPamphletHtml.School>();
             if (d == null) return list;
-            var scope = d.Kind == TK.SummerKoshien ? StatScope.PrefQualifier
-                : d.Kind == TK.SenbatsuKoshien ? StatScope.RegionalQualifier : StatScope.CurrentTournament;
+            var scope = DefaultScopeOf(d.Kind);
             var managerName = d.Field.FirstOrDefault(s => s.Id == KokoSim.Unity.Shell.NationService.ManagerSchoolId)?.Name;
 
             var order = new List<(string Name, string Region)>();
@@ -417,6 +437,35 @@ namespace KokoSim.Unity.Tournament
             return rows;
         }
 
+        /// <summary>
+        /// 地区大会・神宮大会の出場校名簿（issue #1848）。他県の学校と当たる大会なので、県名を「代表」の列に出す。
+        /// 出場歴の文言（N年ぶりN回目）は無い大会＝<see cref="EntrantRow.AppearanceLabel"/> は空で、画面は出場の列を出さない。
+        /// 並びはセンバツと同じ県ID順（北→南）。
+        /// </summary>
+        private static List<EntrantRow> BuildPrefectureEntrants(TK kind, IReadOnlyList<School> field)
+        {
+            var managerId = KokoSim.Unity.Shell.NationService.ManagerSchoolId;
+            var rows = new List<EntrantRow>(field.Count);
+            foreach (var s in field)
+            {
+                rows.Add(new EntrantRow
+                {
+                    RegionName = KokoSim.Unity.Shell.OpponentPrefecture.NameFor(kind, s),
+                    SchoolName = s.Name,
+                    TierLetter = ScoutedTier(s).ToString(),
+                    AppearanceLabel = "",
+                    IsManager = s.Id == managerId,
+                    RegionOrder = s.PrefectureId,
+                });
+            }
+            rows.Sort((a, b) =>
+            {
+                var c = a.RegionOrder.CompareTo(b.RegionOrder);
+                return c != 0 ? c : string.CompareOrdinal(a.SchoolName, b.SchoolName);
+            });
+            return rows;
+        }
+
         /// <summary>成績スコープ→校の帳簿（振り分けは engine の <see cref="SchoolStatsLookup"/> 1箇所）。</summary>
         private static KokoSim.Engine.Stats.StatBook BookFor(int schoolId, StatScope scope)
         {
@@ -425,6 +474,7 @@ namespace KokoSim.Unity.Tournament
             {
                 StatScope.PrefQualifier => lookup.PrefQualifierBook(schoolId),
                 StatScope.RegionalQualifier => lookup.RegionalQualifierBook(schoolId),
+                StatScope.Autumn => lookup.AutumnSeasonBook(schoolId),
                 _ => lookup.CurrentTournamentBook(schoolId),
             };
         }
@@ -459,29 +509,30 @@ namespace KokoSim.Unity.Tournament
                 KokoSim.Unity.Shell.TeamStrengthCoeff.Default);
 
         /// <summary>
-        /// 今大会成績の3セル（issue #634）。<b>登板があれば投手の数字</b>（防御率・投球回・奪三振）、
-        /// 無ければ打者の数字（打率・本塁打・打点）。出場そのものが無ければ3つとも「—」。
-        /// 表は背番号順の1本のまま＝並びは分けず、見せる数字だけ役割に合わせる（ライブ観戦の控え行と同じ作法, #381）。
+        /// 成績の6セル（issue #1849）。打撃（打率・本塁打・打点）と投手（防御率・投球回・奪三振）を<b>別々に</b>埋める＝
+        /// 登板した選手にも打撃成績が出る。打席が無ければ打撃3つ、登板が無ければ投手3つが「—」。
+        /// 表は背番号順の1本のまま（ライブ観戦の控え行と同じ作法, #381）。
         /// </summary>
-        private static void FillStats(MemberRow row, KokoSim.Engine.Stats.PlayerStats stats)
+        internal static void FillStats(MemberRow row, KokoSim.Engine.Stats.PlayerStats stats)
         {
-            row.Stat1 = row.Stat2 = row.Stat3 = "—";
+            row.Avg = row.HomeRuns = row.Rbi = row.Era = row.Innings = row.StrikeOuts = "—";
             if (stats == null) return;
 
+            if (stats.Batting.AtBats > 0)
+            {
+                row.Avg = KokoSim.Unity.Match.MatchLiveStatsProvider.Avg(stats.Batting.Average);
+                row.HomeRuns = stats.Batting.HomeRuns.ToString();
+                row.Rbi = stats.Batting.Rbi.ToString();
+            }
             if (stats.Pitching.Games > 0)
             {
-                row.Stat1 = stats.Pitching.EraText;
-                row.Stat2 = stats.Pitching.InningsText;
-                row.Stat3 = stats.Pitching.StrikeOuts.ToString();
-                return;
+                row.Era = stats.Pitching.EraText;
+                row.Innings = stats.Pitching.InningsText;
+                row.StrikeOuts = stats.Pitching.StrikeOuts.ToString();
             }
-            if (stats.Batting.AtBats <= 0) return;
-            row.Stat1 = KokoSim.Unity.Match.MatchLiveStatsProvider.Avg(stats.Batting.Average);
-            row.Stat2 = stats.Batting.HomeRuns.ToString();
-            row.Stat3 = stats.Batting.Rbi.ToString();
         }
 
-        /// <summary>その校が今大会で消化した試合数（選手ごとの出場試合数の最大＝先発で全試合出た選手の数）。</summary>
+        /// <summary>その校がそのスコープで消化した試合数（選手ごとの出場試合数の最大＝先発で全試合出た選手の数）。</summary>
         private static string GamesCaption(KokoSim.Engine.Stats.StatBook book, StatScope scope)
         {
             var games = 0;
@@ -501,6 +552,7 @@ namespace KokoSim.Unity.Tournament
         {
             StatScope.PrefQualifier => "県予選",
             StatScope.RegionalQualifier => "地区大会",
+            StatScope.Autumn => "この秋",
             _ => "今大会",
         };
 

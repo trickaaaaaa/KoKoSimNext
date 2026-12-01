@@ -58,13 +58,6 @@ public static class PlaybackDisplaySync
         return t;
     }
 
-    /// <summary>
-    /// 一塁を回った打者走者が歩いて戻るレッグ（<see cref="PlaybackRun.WalkBack"/>・issue #1765）を、守備ビューが
-    /// 待つ長さ[s]（歩き出しから）。戻りの歩き全部（3秒前後）を待つと外野単打のたびにテンポが落ちる＝
-    /// 「回って、返球が戻ったら引き返す」が見える頭の部分だけ待ち、あとは少し間をおいて切る（凡打の駆け抜けを待たない方針と同じ）。
-    /// </summary>
-    public const double WalkBackViewSeconds = 1.2;
-
     /// <summary>この距離[m]未満しか動かないレッグは「その場に居るだけ」（待機・定点。<c>AppendHeldRunners</c> が To==From で張る）。
     /// 走者レッグの静止判定の単一ソース（issue #1264④。厳密一致と 0.5m 閾値が混在していた）。</summary>
     public const double StationaryLegMaxM = 0.5;
@@ -89,6 +82,10 @@ public static class PlaybackDisplaySync
     /// 1秒以上「野手が定位置へ戻るだけ」を映すことになる（監督指示 2026-08-13「少し間をおいて切って良い」）。
     /// 他の走者が進塁中なら従来どおり待つ＝まだ見るものがある。</para>
     ///
+    /// <para>⚠ 外野への単打で打者走者が一塁を回って歩いて戻る芝居（#1765・<see cref="PlaybackRun.OverrunArc"/>／
+    /// <see cref="PlaybackRun.WalkBack"/>）も待たない（issue #1838）。一塁に着いた時刻（主到達レッグの T1）までは待つ。
+    /// ほかの走者・球が続いていればそちらで尺が決まる。</para>
+    ///
     /// <para>⚠ 動かない走者のレッグ（<c>AppendHeldRunners</c> が T1=Duration で張る定点）は数えない。
     /// 除かないと必ずプレー尺へ戻り、1秒も縮まらない。</para>
     /// </summary>
@@ -108,8 +105,8 @@ public static class PlaybackDisplaySync
             foreach (var s in r.Segs)
             {
                 if (IsStationaryLeg(s)) continue;   // その場に居るだけ
-                var end = s.WalkBack ? Math.Min(s.T1, s.T0 + WalkBackViewSeconds) : s.T1;
-                if (end > last) last = end;
+                if (s.WalkBack || s.OverrunArc) continue;   // 外野単打の一塁回り・戻りの芝居（#1765）は待たない
+                if (s.T1 > last) last = s.T1;
             }
         }
         return last;

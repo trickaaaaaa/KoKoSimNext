@@ -34,6 +34,7 @@ namespace KokoSim.Unity.Shell
                 new GameContext
                 {
                     MercyRuleEnabled = mercyRuleEnabled, Field = field, StadiumName = stadiumName, StadiumId = stadiumId,
+                    MatchSalt = GameSeed.LoadSalt,   // 読み直しごとに自校の試合の展開を変える（issue #1855。天候・風は塩の前に引く。Resolve と BeginLive で同じ値）
                     Weather = CurrentWeatherCoefficients(),   // Issue #803/#971: 試合日の月で引く気温モデルを実ゲームへ配線
                 },
                 CalendarYear());
@@ -80,6 +81,7 @@ namespace KokoSim.Unity.Shell
                     // 自校の投手交代はプレイヤーの采配権にする（Resolve側＝観戦しない裏解決には付けない）。
                     PlayerControlsPitcherChanges = true,
                     MercyRuleEnabled = mercyRuleEnabled, Field = field, StadiumName = stadiumName, StadiumId = stadiumId,
+                    MatchSalt = GameSeed.LoadSalt,   // 読み直しごとに自校の試合の展開を変える（issue #1855。天候・風は塩の前に引く。Resolve と BeginLive で同じ値）
                     Weather = CurrentWeatherCoefficients(),   // Issue #803/#971: 試合日の月で引く気温モデルを実ゲームへ配線
                 },
                 CalendarYear());
@@ -158,8 +160,8 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// いま戦っている大会の球場寸法＋球場名（設計書13 §1・issue #803）。甲子園は固有球場、夏・秋の県大会は
-        /// 汎用ティア（序盤=市営級／準決勝・決勝=県営級）、それ以外（地区・神宮）は既定で球場名は null
-        /// （球場割当が未配線＝実体が無いので表示側で推測しない）。<b>Resolve と BeginLive が同じ値を使う</b>
+        /// 汎用ティア（序盤=市営級／準決勝・決勝=県営級）、地区大会はその年の開催県の球場（issue #1860）、
+        /// 割当の無い大会は既定で球場名は null（実体が無いので表示側で推測しない）。<b>Resolve と BeginLive が同じ値を使う</b>
         /// （観戦しても結果が変わらない契約）ので、両者ともこの1メソッドを通す。
         /// <see cref="MatchStadium.ForStadium(TournamentKind, int?, IRandomSource?)"/> を1回だけ呼ぶ
         /// （寸法用・名前用に2回呼ぶと Fork の乱数消費が二重になる）。
@@ -176,7 +178,7 @@ namespace KokoSim.Unity.Shell
         /// 試合開始前の画面（次戦の試合 rng を覗いて渡す）が同じ球場を出すための単一の入口。Fork だけ＝rng を消費しない。
         /// </summary>
         public static KokoSim.Engine.Match.Field.Stadium? StadiumFor(int? roundsRemaining, IRandomSource rng, int prefectureId)
-            => MatchStadium.ForStadium(GameSession.Current.Kind, roundsRemaining, rng.Fork(StadiumStreamId), prefectureId);
+            => MatchStadium.ForCurrentTournament(roundsRemaining, rng.Fork(StadiumStreamId), prefectureId);
 
         /// <summary>現在の暦年（<see cref="GameSession.Current"/> の YearIndex から換算）。</summary>
         private static int CalendarYear() => SeasonClock.SeasonBaseYear + (GameSession.Current.Year - 1);

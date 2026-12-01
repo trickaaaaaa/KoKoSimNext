@@ -41,7 +41,7 @@ public readonly record struct SaveHeader(int Version, int Week, int YearIndex, s
 public static class SaveCodec
 {
     /// <summary>現行スキーマ版。項目を増やす破壊的変更のたびに +1 し、<see cref="Migrate"/> に移行を足す。</summary>
-    public const int CurrentVersion = 54;
+    public const int CurrentVersion = 56;
 
     // ===== Serialize =====
 
@@ -54,6 +54,8 @@ public static class SaveCodec
             .Add("abilityDelta", Players.AbilityScale.Delta)
             .Add("masterSeed", s.MasterSeed)
             .Add("legacyFixedSeeds", s.LegacyFixedSeeds)
+            .Add("rerollOnLoad", s.RerollOnLoad)
+            .Add("loadSalt", s.LoadSalt)
             .Add("week", s.Week)
             .Add("yearIndex", s.YearIndex)
             .Add("roster", RosterToJson(s.Roster))
@@ -78,6 +80,7 @@ public static class SaveCodec
             .Add("nationPrefQualifierStats", StatsSaves.NationPrefQualifierToJson(s.TournamentStats))
             .Add("nationRegionalQualifierStats", StatsSaves.NationRegionalQualifierToJson(s.TournamentStats))
             .Add("nationAutumnQualifierStats", StatsSaves.NationAutumnQualifierToJson(s.TournamentStats))
+            .Add("nationAutumnSeasonStats", StatsSaves.NationAutumnSeasonToJson(s.TournamentStats))
             .Add("nationSchools", NationSchoolsToJson(s.NationSchools))
             .Add("nationYearWins", IntMapToJson(s.NationYearWins))
             .Add("nationKoshienChampionId", s.NationKoshienChampionId)
@@ -118,8 +121,19 @@ public static class SaveCodec
             .Add("pendingSenbatsuOpeningFieldIds", IntsToJson(s.PendingSenbatsuOpeningFieldIds))
             .Add("pendingSenbatsuOpeningTitle", s.PendingSenbatsuOpeningTitle)
             .Add("pendingSenbatsuOpeningYearIndex", s.PendingSenbatsuOpeningYearIndex)
+            .Add("pendingRegionalOpeningFieldIds", IntsToJson(s.PendingRegionalOpeningFieldIds))
+            .Add("pendingRegionalOpeningTitle", s.PendingRegionalOpeningTitle)
+            .Add("pendingRegionalOpeningYearIndex", s.PendingRegionalOpeningYearIndex)
+            .Add("pendingJinguOpeningFieldIds", IntsToJson(s.PendingJinguOpeningFieldIds))
+            .Add("pendingJinguOpeningTitle", s.PendingJinguOpeningTitle)
+            .Add("pendingJinguOpeningYearIndex", s.PendingJinguOpeningYearIndex)
+            .Add("pendingJinguOpeningMyRegionPlacementIds", IntsToJson(s.PendingJinguOpeningMyRegionPlacementIds))
             .Add("lastPrefChampionId", NullableIntToJson(s.LastPrefChampionId))
             .Add("lastAutumnPlacementIds", IntsToJson(s.LastAutumnPlacementIds))
+            .Add("lastAutumnLossMargins", IntMapToJson(s.LastAutumnLossMargins))
+            .Add("lastRegionalLossMargins", IntMapToJson(s.LastRegionalLossMargins))
+            .Add("lastAutumnMatches", TournamentSaves.MatchesToJson(s.LastAutumnMatches))
+            .Add("lastRegionalMatches", TournamentSaves.MatchesToJson(s.LastRegionalMatches))
             .Add("lastSummerPlacementIds", IntsToJson(s.LastSummerPlacementIds))
             .Add("lastDistrictChampionId", NullableIntToJson(s.LastDistrictChampionId))
             .Add("lastDistrictQualifierIds", IntsToJson(s.LastDistrictQualifierIds))
@@ -498,6 +512,8 @@ public static class SaveCodec
         // （CareerSaves.TeamColorsFromJson）が帽子クラウンと同色で補う＝移行ブロックは要らない。
         // v49（issue #1482）: 合宿の見送り（summerCampSkipped/winterCampSkipped）が増えた。キーが無い旧セーブは
         // 読み込み側が false（どちらも行う）で補う＝移行ブロックは要らない。
+        // v55（issue #1849）: 「この秋の成績」（stats.autumnSeason/autumnSeasonYear・nationAutumnSeasonStats）が増えた。
+        // キーが無い旧セーブは読み込み側が空・年度0（いま秋ではない）で補う＝移行ブロックは要らない。
         // v54（issue #1792）: 部員に投手寄り判定の遊み「前回判定」（pitcherRoleHyst）が増えた。キーが無い旧セーブは
         // 読み込み側（DevelopingPlayerSaves.FromJson）が null で補う＝移行ブロックは要らない
         // （次の LeansPitcher 呼び出しが遊び無しの素の比較で決め、以後はその結果に従う。判定の物差しが
@@ -510,6 +526,19 @@ public static class SaveCodec
         // キーが無い旧セーブは読み込み側が false／-1 で補う＝移行ブロックは要らない。
         // v50（issue #1493）: 成績に打球データ（平均初速・角度・最長本塁打）・球速・キャリアハイが増えた。キーが無い旧セーブは
         // StatsSaves が未記録（0）で読む＝移行ブロックは要らない（過去の試合は打球・球速を持たない）。
+        // v56（issue #1847）: 地区大会・神宮大会の開幕週待ちの控え（出場校・大会名・年度）が増えた。旧仕様は
+        // 前段の大会の後始末から即座連鎖し控えが生まれなかったので、旧セーブは「控えなし」（空配列/空文字/0）で補う。
+        // 秋の点差・全カード（lastAutumnLossMargins ほか3つ）も増えた。キーが無い旧セーブは読み込み側が空で補う。
+        if (version < 56 && !root.Has("pendingRegionalOpeningFieldIds"))
+        {
+            root.Add("pendingRegionalOpeningFieldIds", new JsonArray());
+            root.Add("pendingRegionalOpeningTitle", "");
+            root.Add("pendingRegionalOpeningYearIndex", 0);
+            root.Add("pendingJinguOpeningFieldIds", new JsonArray());
+            root.Add("pendingJinguOpeningTitle", "");
+            root.Add("pendingJinguOpeningYearIndex", 0);
+            root.Add("pendingJinguOpeningMyRegionPlacementIds", new JsonArray());
+        }
         return root;
     }
 
@@ -609,6 +638,9 @@ public static class SaveCodec
             MasterSeed = root.ULong("masterSeed"),
             // issue #1228: キーが無い＝母種を混ぜる前のセーブ＝旧い作り方（版は上げない＝欠けても既定値で読める項目）。
             LegacyFixedSeeds = !root.Has("legacyFixedSeeds") || root.Bool("legacyFixedSeeds"),
+            // issue #1855: キーが無い＝設定を作る前のセーブ＝「入」で読む（版は上げない＝欠けても既定値で読める項目）。
+            RerollOnLoad = !root.Has("rerollOnLoad") || root.Bool("rerollOnLoad"),
+            LoadSalt = root.Has("loadSalt") ? root.ULong("loadSalt") : 0UL,
             Week = root.Int("week"),
             YearIndex = root.Int("yearIndex"),
             Roster = RosterFromJson(root.Arr("roster")),
@@ -698,6 +730,14 @@ public static class SaveCodec
             PendingSenbatsuFieldIds = IntsFromJson(root.Arr("pendingSenbatsuFieldIds")),
             LastPrefChampionId = NullableIntFromJson(root, "lastPrefChampionId"),
             LastAutumnPlacementIds = IntsFromJson(root.Arr("lastAutumnPlacementIds")),
+            LastAutumnLossMargins = root.Has("lastAutumnLossMargins")
+                ? IntMapFromJson(root.Arr("lastAutumnLossMargins")) : new Dictionary<int, int>(),
+            LastRegionalLossMargins = root.Has("lastRegionalLossMargins")
+                ? IntMapFromJson(root.Arr("lastRegionalLossMargins")) : new Dictionary<int, int>(),
+            LastAutumnMatches = root.Has("lastAutumnMatches")
+                ? TournamentSaves.MatchesFromJson(root.Arr("lastAutumnMatches")) : new(),
+            LastRegionalMatches = root.Has("lastRegionalMatches")
+                ? TournamentSaves.MatchesFromJson(root.Arr("lastRegionalMatches")) : new(),
             LastSummerPlacementIds = IntsFromJson(root.Arr("lastSummerPlacementIds")),
             LastDistrictChampionId = NullableIntFromJson(root, "lastDistrictChampionId"),
             LastDistrictQualifierIds = IntsFromJson(root.Arr("lastDistrictQualifierIds")),
@@ -710,6 +750,18 @@ public static class SaveCodec
                 ? IntsFromJson(root.Arr("pendingSenbatsuOpeningFieldIds")) : new List<int>(),
             PendingSenbatsuOpeningTitle = root.Has("pendingSenbatsuOpeningTitle") ? (root.Str("pendingSenbatsuOpeningTitle") ?? "") : "",
             PendingSenbatsuOpeningYearIndex = root.Has("pendingSenbatsuOpeningYearIndex") ? root.Int("pendingSenbatsuOpeningYearIndex") : 0,
+            // 地区大会・神宮大会の開幕週待ちの控えは v56 で追加。Migrate が旧セーブへ空配列/空文字/0を補うが、
+            // センバツの開幕待ち（上）と同じく Has 分岐でも素直に読めるようにしておく。
+            PendingRegionalOpeningFieldIds = root.Has("pendingRegionalOpeningFieldIds")
+                ? IntsFromJson(root.Arr("pendingRegionalOpeningFieldIds")) : new List<int>(),
+            PendingRegionalOpeningTitle = root.Has("pendingRegionalOpeningTitle") ? (root.Str("pendingRegionalOpeningTitle") ?? "") : "",
+            PendingRegionalOpeningYearIndex = root.Has("pendingRegionalOpeningYearIndex") ? root.Int("pendingRegionalOpeningYearIndex") : 0,
+            PendingJinguOpeningFieldIds = root.Has("pendingJinguOpeningFieldIds")
+                ? IntsFromJson(root.Arr("pendingJinguOpeningFieldIds")) : new List<int>(),
+            PendingJinguOpeningTitle = root.Has("pendingJinguOpeningTitle") ? (root.Str("pendingJinguOpeningTitle") ?? "") : "",
+            PendingJinguOpeningYearIndex = root.Has("pendingJinguOpeningYearIndex") ? root.Int("pendingJinguOpeningYearIndex") : 0,
+            PendingJinguOpeningMyRegionPlacementIds = root.Has("pendingJinguOpeningMyRegionPlacementIds")
+                ? IntsFromJson(root.Arr("pendingJinguOpeningMyRegionPlacementIds")) : new List<int>(),
             // 前回スタメンは v14 で追加。Migrate が旧セーブへ null を補うので素直に読む。
             LastLineup = LineupSaves.FromJson(root["lastLineup"]),
             // チームの勢いは v24 で追加。Migrate が旧セーブへ0を補うので素直に読む。
@@ -743,6 +795,10 @@ public static class SaveCodec
         if (root.Has("nationAutumnQualifierStats"))
             StatsSaves.RestoreAutumnQualifierInto(s.TournamentStats, root.Obj("nationAutumnQualifierStats"));
         else s.TournamentStats.ResetAutumnQualifier(0);
+        // この秋の成績（issue #1849）は v55 で追加。無い旧セーブは空・年度0（いま秋ではない）。
+        if (root.Has("nationAutumnSeasonStats"))
+            StatsSaves.RestoreAutumnSeasonInto(s.TournamentStats, root.Obj("nationAutumnSeasonStats"));
+        else s.TournamentStats.ResetAutumnSeason(0);
 
         s.Stats = new PlayerStatStore();
         StatsSaves.RestoreInto(s.Stats, root.Obj("stats"));

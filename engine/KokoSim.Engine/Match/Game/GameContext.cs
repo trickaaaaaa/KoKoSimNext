@@ -165,6 +165,14 @@ public sealed record GameContext
     /// <summary>トレースヘッダへ載せる母種（設計書17 §4.3 の <c>seed</c>）。観測専用＝試合の解決は読まない。null=載せない。</summary>
     public ulong? TraceSeed { get; init; }
 
+    /// <summary>
+    /// 自校の試合の展開を読み直しごとに変える「ロードの塩」（issue #1855）。0＝混ぜない＝従来と1ビットも変わらない。
+    /// 非0のとき <see cref="GameEngine.NewProgress"/> が、天候・風を引いた<b>後</b>に試合の乱数を <c>Fork(塩)</c> へ差し替える
+    /// ＝試合前の画面に出ている天候・風・球場・先発は塩で変わらず、1球ごとの解決だけが変わる。
+    /// 引くのは Shell（<c>GameSeed</c>）で、engine は値として受けるだけ（不変条件#2・#3）。注目試合の再生データにも残す。
+    /// </summary>
+    public ulong MatchSalt { get; init; }
+
     /// <summary>トレースヘッダへ載せる係数の識別子（設計書17 §4.3 の <c>coeff</c>。<see cref="Debugging.CoefficientFingerprint.Of"/>）。観測専用。</summary>
     public string? TraceCoefficientsId { get; init; }
 

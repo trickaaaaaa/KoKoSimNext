@@ -24,7 +24,7 @@ namespace KokoSim.Unity.Lineup
         // IsDhSlot は見た目（指＝守備に就かない）を分けるためだけに残す。
         public bool IsDhSlot;
         public string Name = "";
-        public string GradeLabel = "";
+        public int GradeYear;
         public string HandLabel = "";
         // 通算の打撃成績（全員打撃成績＝投手も。データ無しは「-」）。列見出し「打率・本・点」の下に数値だけ並べる
         // （オーダー画面リデザイン 2026-11-09＝行ごとの「打率」「本」「点」の繰り返し表記をやめた）。
@@ -62,7 +62,7 @@ namespace KokoSim.Unity.Lineup
         public int Index;
         public int UniformNumber;         // 背番号（メンバー設定で割当。0＝未割当）
         public string Name = "";
-        public string GradeLabel = "";
+        public int GradeYear;
         public string HandLabel = "";     // 投打（比較パネルの見出し用）
         public bool IsPicked;
         /// <summary>故障中の表示（例「捻挫・中度／あと 3 日」）。健常なら空（設計書03 §3.5）。</summary>
@@ -104,7 +104,7 @@ namespace KokoSim.Unity.Lineup
         public string Name = "";
         /// <summary>姓（守備適性の行見出し用。名前に空白が無ければ名前そのまま）。</summary>
         public string ShortName = "";
-        public string GradeLabel = "";
+        public int GradeYear;
         /// <summary>
         /// この画面での立場（例「スタメン 2番・左」「控え・背番号1」「先発投手」）。
         /// 位置はプレイヤーが決めた配置だけを出す（.claude/rules/ui.md の注記）。
@@ -132,7 +132,7 @@ namespace KokoSim.Unity.Lineup
         public bool StartingPitcherPicked;
         public int StartingPitcherNumber;
         public bool StartingPitcherIsCaptain;
-        public string StartingPitcherGradeLabel = "";
+        public int StartingPitcherGradeYear;
         public string StartingPitcherHandLabel = "";
         // 通算の投手成績（防御率・投球回・奪三振。データ無しは「-」）。ラベルと数値は画面側で分けて組む。
         public string StartingPitcherEraText = "-";
@@ -677,7 +677,7 @@ namespace KokoSim.Unity.Lineup
                     PosKanji = PosKanji[_pos[i]],
                     IsDhSlot = _usesDh && i == DhSlot,
                     Name = p.Name,
-                    GradeLabel = p.Grade + "年",
+                    GradeYear = p.Grade,
                     HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
                     AvgText = bat.Avg,
                     AvgHigh = bat.High,
@@ -705,7 +705,7 @@ namespace KokoSim.Unity.Lineup
                 v.StartingPitcherPicked = _pickKind == PickKind.StartingPitcher;
                 v.StartingPitcherNumber = sp.UniformNumber;
                 v.StartingPitcherIsCaptain = sp.IsCaptain;
-                v.StartingPitcherGradeLabel = sp.Grade + "年";
+                v.StartingPitcherGradeYear = sp.Grade;
                 v.StartingPitcherHandLabel = HandednessLabels.Combined(sp.Throws, sp.Bats);
                 v.StartingPitcherEraText = pit.Era;
                 v.StartingPitcherInningsText = pit.Ip;
@@ -729,7 +729,7 @@ namespace KokoSim.Unity.Lineup
                     Index = i,
                     UniformNumber = p.UniformNumber,
                     Name = p.Name,
-                    GradeLabel = p.Grade + "年",
+                    GradeYear = p.Grade,
                     HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
                     IsPicked = _picked == i && _pickKind == PickKind.OrderPlayer,
                     Injury = KokoSim.Unity.Shell.InjuryLabel.Chip(p),
@@ -789,7 +789,7 @@ namespace KokoSim.Unity.Lineup
                 Present = true,
                 Name = p.Name,
                 ShortName = KokoSim.Engine.Season.PlayerNameGenerator.Surname(p.Name),
-                GradeLabel = p.Grade + "年",
+                GradeYear = p.Grade,
                 RoleText = RoleOf(index),
                 // カテゴリ別ランク（打撃力/走力/守備力/投手力）。メンバー設定の比較カードと同じ部品・同じ係数。
                 // 並べ替えキー（ByBatting/ByPitching）と同じメモを引く＝表示と並びで指標がズレない。

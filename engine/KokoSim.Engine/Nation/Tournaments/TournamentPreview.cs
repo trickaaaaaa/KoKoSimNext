@@ -97,6 +97,7 @@ public static class TournamentPreviewBuilder
         _ => (0, 0, 0),                             // 型なし
     };
 
+    /// <param name="statPeriodLabel">注目選手の成績行が指す期間の呼び名（省略＝大会の舞台から決める）。秋の大会は「この秋」（issue #1849）。</param>
     /// <param name="statsForSchool">
     /// 校ID→今大会成績の帳簿（issue #634）。注目選手の成績行は<b>実測値</b>で書く。省略／未登録の校は
     /// 「まだ試合をしていない」扱いで成績を出さない（能力から合成した見込み値は出さない＝嘘を書かない）。
@@ -110,7 +111,8 @@ public static class TournamentPreviewBuilder
         System.Func<int, Stats.StatBook?>? statsForSchool = null,
         PreviewStage stage = PreviewStage.Autumn,
         PreviewPhrases? phrases = null,
-        TeamStrengthCoefficients? strengthCoefficients = null)
+        TeamStrengthCoefficients? strengthCoefficients = null,
+        string? statPeriodLabel = null)
     {
         if (entrants.Count == 0) throw new System.ArgumentException("出場校が空です。");
         var ph = phrases ?? PreviewPhrases.Fallback;
@@ -165,7 +167,7 @@ public static class TournamentPreviewBuilder
             c = c with { Tier = ScoutedTeamProfile.OverallTier(team, strengthCoeff) };
             contenders[ci] = c;
             var book = statsForSchool?.Invoke(school.Id);
-            var notable = PickNotable(c, team, book, stage, yearIndex, ph, out var teamBlurb);
+            var notable = PickNotable(c, team, book, stage, yearIndex, ph, out var teamBlurb, statPeriodLabel);
             notables.Add(notable);
             rosters.Add(BuildRoster(c, team, stage, teamBlurb));
         }
@@ -259,7 +261,7 @@ public static class TournamentPreviewBuilder
     /// </summary>
     private static NotablePlayer PickNotable(
         PreviewContender c, Match.Game.Team team, Stats.StatBook? book, PreviewStage stage, int yearIndex,
-        PreviewPhrases phrases, out string teamBlurb)
+        PreviewPhrases phrases, out string teamBlurb, string? statPeriodLabel = null)
     {
         var pick =PreviewWriter.ChooseNotable(team, pitcherLed: c.Rating.Pitching > c.Rating.Batting);
         var p = pick.Player;
@@ -274,8 +276,8 @@ public static class TournamentPreviewBuilder
             HandednessLabel: Players.HandednessLabels.Combined(p.Throws, p.Bats),
             PitcherLed: pick.Ace,
             StatLine: pick.Ace
-                ? PitcherStatLine(p, StatsOf(book, p), stage)
-                : BatterStatLine(p, StatsOf(book, p), stage),
+                ? PitcherStatLine(p, StatsOf(book, p), statPeriodLabel ?? StatPeriodLabel(stage))
+                : BatterStatLine(p, StatsOf(book, p), statPeriodLabel ?? StatPeriodLabel(stage)),
             Blurb: blurb);
     }
 
@@ -354,20 +356,18 @@ public static class TournamentPreviewBuilder
     private static bool IsFinalStage(PreviewStage stage)
         => stage is PreviewStage.SummerKoshien or PreviewStage.Jingu or PreviewStage.SenbatsuKoshien;
 
-    private static string PitcherStatLine(Players.Player p, Stats.PlayerStats? stats, PreviewStage stage)
+    private static string PitcherStatLine(Players.Player p, Stats.PlayerStats? stats, string period)
     {
         // 球質タイプを先に置き、球速は「特徴のひとつ」として併記する（球速を主役にしない）。
         var type = Players.PitcherArchetypes.Label(ArchetypeOf(p));
-        var period = StatPeriodLabel(stage);
         var head = $"{type} ／ 最速{(int)System.Math.Round(p.Pitching.MaxVelocityKmh)}km/h ／ {period} ";
         var s = stats?.Pitching;
         if (s is null || s.Games == 0) return head + "未登板";
         return head + $"防御率{s.EraText}・{s.StrikeOuts}奪三振";
     }
 
-    private static string BatterStatLine(Players.Player p, Stats.PlayerStats? stats, PreviewStage stage)
+    private static string BatterStatLine(Players.Player p, Stats.PlayerStats? stats, string period)
     {
-        var period = StatPeriodLabel(stage);
         var s = stats?.Batting;
         if (s is null || s.AtBats == 0) return $"{period} 未出場";
         var avgText = s.Average.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture).TrimStart('0');

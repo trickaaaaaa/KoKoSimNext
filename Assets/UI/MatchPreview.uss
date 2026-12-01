@@ -286,9 +286,9 @@ Label {
     font-size: 12px;
     color: #1D1B18;
 }
+.mp-row__meta-row { flex-shrink: 0; margin-left: 8px; }
 .mp-row__meta {
     flex-shrink: 0;
-    margin-left: 8px;
     font-size: 13px;
     color: #6F6A60;
     white-space: nowrap;

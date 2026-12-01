@@ -68,6 +68,8 @@ public sealed record CoefficientsBundle
     public TournamentSchedule Tournament { get; init; } = new();
     /// <summary>記録室の規定打席・規定投球回（issue #600）。表示専用＝帯には効かない。</summary>
     public KokoSim.Engine.Stats.RecordsCoefficients Records { get; init; } = new();
+    /// <summary>選手成績の詳細分析（設計書24・表示専用）。</summary>
+    public KokoSim.Engine.Analytics.AnalyticsCoefficients Analytics { get; init; } = new();
     public PracticeMatchCoefficients PracticeMatch { get; init; } = new();
     /// <summary>センバツの地区別一般選考枠（設計書05 §4）。</summary>
     public SenbatsuBerths SenbatsuBerths { get; init; } = new();
@@ -142,6 +144,7 @@ public static class CoefficientsLoader
         public CareerDto? Career { get; set; }
         public TournamentDto? Tournament { get; set; }
         public RecordsDto? Records { get; set; }
+        public AnalyticsDto? Analytics { get; set; }
         public PracticeMatchDto? PracticeMatch { get; set; }
         public MercyRuleDto? MercyRule { get; set; }
         public SenbatsuBerthsDto? SenbatsuBerths { get; set; }
@@ -195,6 +198,7 @@ public static class CoefficientsLoader
             Career = Career?.ToModel() ?? new CareerCoefficients(),
             Tournament = Tournament?.ToModel() ?? new TournamentSchedule(),
             Records = Records?.ToModel() ?? new KokoSim.Engine.Stats.RecordsCoefficients(),
+            Analytics = Analytics?.ToModel() ?? new KokoSim.Engine.Analytics.AnalyticsCoefficients(),
             PracticeMatch = PracticeMatch?.ToModel() ?? new PracticeMatchCoefficients(),
             MercyRule = MercyRule?.ToModel() ?? new MercyRuleCoefficients(),
             SenbatsuBerths = SenbatsuBerths?.ToModel() ?? new SenbatsuBerths(),
@@ -3904,6 +3908,85 @@ public static class CoefficientsLoader
             FameDecay = FameDecay,
             FameChampion = FameChampion,
             FamePerWin = FamePerWin,
+        };
+    }
+
+    private sealed class AnalyticsDto
+    {
+        private static readonly KokoSim.Engine.Analytics.AnalyticsCoefficients D = new();
+        public double HardMinRatio { get; set; } = D.HardMinRatio;
+        public double SoftMaxRatio { get; set; } = D.SoftMaxRatio;
+        public double HardHitMinKmh { get; set; } = D.HardHitMinKmh;
+        public double StatcastHardHitKmh { get; set; } = D.StatcastHardHitKmh;
+        public double BarrelMinKmh { get; set; } = D.BarrelMinKmh;
+        public double BarrelLowBaseDeg { get; set; } = D.BarrelLowBaseDeg;
+        public double BarrelLowPerKmh { get; set; } = D.BarrelLowPerKmh;
+        public double BarrelLowFloorDeg { get; set; } = D.BarrelLowFloorDeg;
+        public double BarrelHighBaseDeg { get; set; } = D.BarrelHighBaseDeg;
+        public double BarrelHighPerKmh { get; set; } = D.BarrelHighPerKmh;
+        public double BarrelHighCapDeg { get; set; } = D.BarrelHighCapDeg;
+        public double SweetSpotMinDeg { get; set; } = D.SweetSpotMinDeg;
+        public double SweetSpotMaxDeg { get; set; } = D.SweetSpotMaxDeg;
+        public double CenterHalfWidthDeg { get; set; } = D.CenterHalfWidthDeg;
+        public double LobHomeRunFactor { get; set; } = D.LobHomeRunFactor;
+        public double FipHomeRun { get; set; } = D.FipHomeRun;
+        public double FipWalk { get; set; } = D.FipWalk;
+        public double FipStrikeOut { get; set; } = D.FipStrikeOut;
+        public double FipConstant { get; set; } = D.FipConstant;
+        public KokoSim.Engine.Nation.Tier StrongMinTier { get; set; } = D.StrongMinTier;
+        public KokoSim.Engine.Nation.Tier WeakMaxTier { get; set; } = D.WeakMaxTier;
+        public int CloseRunDiff { get; set; } = D.CloseRunDiff;
+        public int LateInningFrom { get; set; } = D.LateInningFrom;
+        public int RecentGames { get; set; } = D.RecentGames;
+        public int SpringLastWeek { get; set; } = D.SpringLastWeek;
+        public int SummerLastWeek { get; set; } = D.SummerLastWeek;
+        public int AutumnLastWeek { get; set; } = D.AutumnLastWeek;
+        public int MinPlateAppearances { get; set; } = D.MinPlateAppearances;
+        public int MinBattedBalls { get; set; } = D.MinBattedBalls;
+        public int MinFlyBalls { get; set; } = D.MinFlyBalls;
+        public int MinPitches { get; set; } = D.MinPitches;
+        public int MinSwings { get; set; } = D.MinSwings;
+        public int MinBattersFaced { get; set; } = D.MinBattersFaced;
+        public int MinPitchTypePitches { get; set; } = D.MinPitchTypePitches;
+        public Dictionary<string, List<double>> Quantiles { get; set; } = new();
+
+        public KokoSim.Engine.Analytics.AnalyticsCoefficients ToModel() => new()
+        {
+            HardMinRatio = HardMinRatio,
+            SoftMaxRatio = SoftMaxRatio,
+            HardHitMinKmh = HardHitMinKmh,
+            StatcastHardHitKmh = StatcastHardHitKmh,
+            BarrelMinKmh = BarrelMinKmh,
+            BarrelLowBaseDeg = BarrelLowBaseDeg,
+            BarrelLowPerKmh = BarrelLowPerKmh,
+            BarrelLowFloorDeg = BarrelLowFloorDeg,
+            BarrelHighBaseDeg = BarrelHighBaseDeg,
+            BarrelHighPerKmh = BarrelHighPerKmh,
+            BarrelHighCapDeg = BarrelHighCapDeg,
+            SweetSpotMinDeg = SweetSpotMinDeg,
+            SweetSpotMaxDeg = SweetSpotMaxDeg,
+            CenterHalfWidthDeg = CenterHalfWidthDeg,
+            LobHomeRunFactor = LobHomeRunFactor,
+            FipHomeRun = FipHomeRun,
+            FipWalk = FipWalk,
+            FipStrikeOut = FipStrikeOut,
+            FipConstant = FipConstant,
+            StrongMinTier = StrongMinTier,
+            WeakMaxTier = WeakMaxTier,
+            CloseRunDiff = CloseRunDiff,
+            LateInningFrom = LateInningFrom,
+            RecentGames = RecentGames,
+            SpringLastWeek = SpringLastWeek,
+            SummerLastWeek = SummerLastWeek,
+            AutumnLastWeek = AutumnLastWeek,
+            MinPlateAppearances = MinPlateAppearances,
+            MinBattedBalls = MinBattedBalls,
+            MinFlyBalls = MinFlyBalls,
+            MinPitches = MinPitches,
+            MinSwings = MinSwings,
+            MinBattersFaced = MinBattersFaced,
+            MinPitchTypePitches = MinPitchTypePitches,
+            Quantiles = Quantiles.ToDictionary(x => x.Key, x => (IReadOnlyList<double>)x.Value.ToArray()),
         };
     }
 
