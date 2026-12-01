@@ -3928,7 +3928,6 @@ public static class CoefficientsLoader
         public double SweetSpotMinDeg { get; set; } = D.SweetSpotMinDeg;
         public double SweetSpotMaxDeg { get; set; } = D.SweetSpotMaxDeg;
         public double CenterHalfWidthDeg { get; set; } = D.CenterHalfWidthDeg;
-        public double SquaredUpRatio { get; set; } = D.SquaredUpRatio;
         public double LobHomeRunFactor { get; set; } = D.LobHomeRunFactor;
         public double FipHomeRun { get; set; } = D.FipHomeRun;
         public double FipWalk { get; set; } = D.FipWalk;
@@ -3949,6 +3948,7 @@ public static class CoefficientsLoader
         public int MinSwings { get; set; } = D.MinSwings;
         public int MinBattersFaced { get; set; } = D.MinBattersFaced;
         public int MinPitchTypePitches { get; set; } = D.MinPitchTypePitches;
+        public Dictionary<string, List<double>> Quantiles { get; set; } = new();
 
         public KokoSim.Engine.Analytics.AnalyticsCoefficients ToModel() => new()
         {
@@ -3966,7 +3966,6 @@ public static class CoefficientsLoader
             SweetSpotMinDeg = SweetSpotMinDeg,
             SweetSpotMaxDeg = SweetSpotMaxDeg,
             CenterHalfWidthDeg = CenterHalfWidthDeg,
-            SquaredUpRatio = SquaredUpRatio,
             LobHomeRunFactor = LobHomeRunFactor,
             FipHomeRun = FipHomeRun,
             FipWalk = FipWalk,
@@ -3987,6 +3986,7 @@ public static class CoefficientsLoader
             MinSwings = MinSwings,
             MinBattersFaced = MinBattersFaced,
             MinPitchTypePitches = MinPitchTypePitches,
+            Quantiles = Quantiles.ToDictionary(x => x.Key, x => (IReadOnlyList<double>)x.Value.ToArray()),
         };
     }
 

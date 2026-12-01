@@ -140,7 +140,7 @@ public static class AnalyticsProfile
             if (set.Count > 0) L(sb, $"| {lo:0.00}〜{lo + 0.05:0.00} | {Pct(set.Count, balls.Count)} | {set.Average(x => x.Hit ? 1.0 : 0):0.000} | {set.Average(x => (double)x.Bases):0.000} | {set.Average(x => x.Ev):0.0} |");
         }
         L(sb, $"");
-        L(sb, $"今の仮の線: Hard（{a.HardMinRatio:0.00}以上）{Pct(balls.Count(x => x.B.Ratio >= a.HardMinRatio), balls.Count)}・Soft（{a.SoftMaxRatio:0.00}未満）{Pct(balls.Count(x => x.B.Ratio < a.SoftMaxRatio), balls.Count)}・Squared-Up（{a.SquaredUpRatio:0.00}以上）{Pct(balls.Count(x => x.B.Ratio >= a.SquaredUpRatio), balls.Count)}");
+        L(sb, $"今の線: Hard（{a.HardMinRatio:0.00}以上）{Pct(balls.Count(x => x.B.Ratio >= a.HardMinRatio), balls.Count)}・Soft（{a.SoftMaxRatio:0.00}未満）{Pct(balls.Count(x => x.B.Ratio < a.SoftMaxRatio), balls.Count)}");
     }
 
     private static int Bases(PlateAppearanceResult r) => r switch
