@@ -43,6 +43,7 @@
 | docs/design/design-21 | 表示能力→物理層の「効き」（`ability_effect:` 全員対称≈0.50・入口4つ＝ToBatter/ToFielder/Pitcher/反応球速＋変化量の実球速割引）と圧縮の撤去（raw＝中身）。球速は km/h を変えず反応オフセットで寝かせる／球速の価値（cq_per_kmh −0.005）／aggregate_scale 7.2／帯・テストの扱い |
 | docs/design/design-22 | UIリスタイル「スコアブック」（紙色＋白カード＋明朝の名前＋Noto Sans JP。データ画面は `.sbk` スコープで切替・試合中の画面は対象外。書体と調子5色は全画面。主ボタンは応援団赤のまま。G0〜G4 フェーズゲート） |
 | docs/design/design-23 | 性格の4軸×16タイプ・バッテリーの相性・チームの結束（issue #924・Q34〜Q40 決着済み）。4軸＝統率傾向/素直さ/勤勉さ/試合での姿勢、タイプは軸から導出するラベル。相性＝性格の出発点＋公式戦で組んだイニングの積み重ね。結束＝顔ぶれの土台＋合宿・不和の上下。効きは既存の解決式経由・小さく |
+| docs/design/design-24 | 選手成績の詳細分析（親 issue #1905・**未実装**）。1球・1打席・1打球の記録を自校の試合だけ残し、指標はそこから計算（指標一覧表 §2〜§8＝承認済み）・切り口 §8・記録の中身 §9・判断事項 §12・見えない能力（弾道・選球眼の表示を消す）§13・画面の要件 §14 |
 | docs/release/steam-roadmap | Steam 発売ロードマップ（段階0〜7・日付なし）。Windows のみ／体験版は2年目の夏まで・Steam DL版＋ブラウザ版／新タイトル＋実名の差し替え口／推奨スペック（仮）と計測の決め方 |
 
 ## 不変条件（違反するコードを書かない）
@@ -170,6 +171,10 @@ dotnet run --project engine/KokoSim.Balance -- \
 | 場面ジャンプ / 強制発動 | ScenarioStart / ForcedOutcome | デバッグ注入。`GameResult.ScenarioId` / `HasForcedOutcomes` が立った試合は digest・統計から除外（設計書17 §3.4/§6.1） |
 | デバッグ橋渡し | DebugBridge | MCP `execute_code`（C#6）から叩く static＋JSON文字列のみのAPI（設計書17 §7） |
 | 赴任イベント / チュートリアル | Tutorial（arrival_new_school / arrival_transfer）/ TutorialScene・TutorialProgress | マネージャーが出迎え・場面ごとに1回だけ進め方を教える。「はじめから」だけ・スキップ可・「もう説明はいらない」で以降出ない。進み具合はセーブ v42（design-04 §3.4・issue #1496） |
+| 打席・投球・打球・走塁・守備の記録 | PlateAppearanceEvent / PitchEvent / BattedBallEvent / BaseRunningEvent / FieldingEvent | 設計書24 §9（未実装）。自校の試合だけ残す分析用の記録。1試合ぶん＝GameEventLog、保管＝AnalyticsEventStore。判定（Barrel 等）は持たず閾値から毎回出す |
+| 指標の定義 / 指標の値 | MetricCatalog / MetricValue | 設計書24（未実装）。計算は MetricCalculator が単一ソース＝画面に式を書かない。値は分子・分母・状態（正常／サンプル不足／なし）と組で返す |
+| 切り口 | Split | 設計書24 §8（未実装）。打席・球を数えるか落とすかの条件（対左・得点圏・対強豪など） |
+| 満初速 | MaxExitVelocity | パワーで決まる打球初速の上限（`ContactModel` の maxExitKmh）。Hard／Med／Soft は初速÷満初速で切る（設計書24 §3） |
 
 ## 進め方
 
