@@ -327,6 +327,9 @@ public sealed class FieldViewCutTests
             },
             Judgements = new[] { new PlaybackJudgement(outAt, JudgementKind.Out, false, "二", null) },
         };
+        // 切り替えの時刻そのもの（2D俯瞰が全景へ戻す時刻も同じ）も、アウトの余韻まで待つ。
+        Assert.Equal(outAt + CameraPlanBuilder.ReturnToWideDelaySeconds, CameraPlanBuilder.WideStartTime(play), 6);
+
         var plan = CameraPlanBuilder.Build(play, Field3D);
 
         for (var t = ballArrive; t <= outAt + 2.0; t += 0.05)
