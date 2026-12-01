@@ -1587,7 +1587,8 @@ captures:
     name: "二塁走者が三塁を手前でふくらんで回る（issue #1928）"
     scenario: relay-home-safe-lab
     manager: away
-    view: board
+    force: Single
+    view: rig
     shots: [result-0.8, result, result+0.4, result+0.8, result+1.2]
     video: {from: result-1.0, to: result+2.0, fps: 15}
-    attempts: 3
+    attempts: 6
