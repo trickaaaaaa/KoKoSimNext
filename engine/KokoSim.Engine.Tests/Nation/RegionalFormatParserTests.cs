@@ -1,4 +1,6 @@
 using System.Linq;
+using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Tournaments;
 using Xunit;
 
@@ -157,6 +159,35 @@ public sealed class RegionalFormatHostRotationTests
         Assert.Equal("saitama", kanto.HostFor(2027));
         Assert.Equal("chiba", kanto.HostFor(2028));
         Assert.Equal("gunma", kanto.HostFor(2033)); // 7県で一巡して戻る
+    }
+
+    [Fact]
+    public void HostPrefectureId_FollowsTheRotationAndNamesAPrefectureOfTheRegion()
+    {
+        var kanto = Region("kanto");
+        Assert.Equal(PrefectureNames.IdOf("yamanashi"), kanto.HostPrefectureId(2025));
+        Assert.Equal(PrefectureNames.IdOf("gunma"), kanto.HostPrefectureId(2026));
+        for (var year = 2025; year <= 2040; year++)
+        {
+            var id = kanto.HostPrefectureId(year)!.Value;
+            Assert.Equal("kanto", PrefectureNames.RegionOf(id));
+            Assert.Equal(PrefectureNames.JisOrder[id], kanto.HostFor(year));
+        }
+    }
+
+    [Fact]
+    public void HostPrefectureId_PicksTheHostsAutumnFinalStadium()
+    {
+        // 九州 2026＝熊本 → 熊本の秋の決勝球場。開催県が回れば球場も回る。
+        var kyushu = Region("kyushu");
+        var stadiums = Enumerable.Range(2026, 8)
+            .Select(y => RegionalStadiumTier.FinalStadiumFor(kyushu.HostPrefectureId(y), summer: false).Id)
+            .ToList();
+        Assert.Equal(
+            RegionalStadiumTier.FinalStadiumFor(PrefectureNames.IdOf("kumamoto"), summer: false).Id, stadiums[0]);
+        Assert.Equal(
+            RegionalStadiumTier.FinalStadiumFor(PrefectureNames.IdOf("saga"), summer: false).Id,
+            RegionalStadiumTier.FinalStadiumFor(kyushu.HostPrefectureId(2027), summer: false).Id);
     }
 
     [Fact]

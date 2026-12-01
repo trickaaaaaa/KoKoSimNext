@@ -212,7 +212,15 @@ namespace KokoSim.Unity.Shell
                         replays: new MatchReplayCollector(kind, yearIndex)));
             }
 
-            // 甲子園・センバツ・地区大会・神宮＝自校戦と同じ球場（設計書13 §1）。天候は夏の甲子園だけ（Issue #803/#971）。
+            // 地区大会＝その年の開催県の球場（序盤は市営級・準決勝と決勝は開催県の秋の決勝球場。自校戦と同じ判定・issue #1860）
+            if (kind == TournamentKind.Regional && MatchStadium.RegionalHostPrefectureId(yearIndex) is { } host)
+                return new MemoizingBackgroundResolver(
+                    new BackgroundMatchResolver(NationService.Rosters, new GameContext(), yearIndex, stats: null,
+                        modernRules: null, calendarYear: calendarYear, brains: brains,
+                        useRegionalStadiumTier: true, venuePrefectureId: host,
+                        replays: new MatchReplayCollector(kind, yearIndex)));
+
+            // 甲子園・センバツ・神宮（開催県が決まらない地区大会も）＝自校戦と同じ球場（設計書13 §1）。天候は夏の甲子園だけ（Issue #803/#971）。
             var ctx = new GameContext { Field = MatchStadium.For(kind) };
             if (kind == TournamentKind.SummerKoshien) ctx = ctx with { Weather = WeatherModel.ForTournament(Schedule, kind) };
             return new MemoizingBackgroundResolver(
