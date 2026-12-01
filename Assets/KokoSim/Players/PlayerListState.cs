@@ -17,7 +17,7 @@ namespace KokoSim.Unity.Players
         public string Name = "";
         /// <summary>背番号の表示テキスト（メンバー設定で割当。ベンチ外は「—」＝他画面と同じ表記, issue #131）。</summary>
         public string UniformNumber = "—";
-        public string GradeLabel = "1年";
+        public int GradeYear;
         /// <summary>カテゴリ別ランク（打撃力/走力/守備力/投手力の4つ, Issue #30）。総合ランクは廃止（2026-07-22 owner決定）。
         /// 部品辞書 <see cref="KokoSim.Unity.Components.UiComponents.CategoryRankChips"/> にそのまま渡す（Issue #140）。</summary>
         public PlayerStrength Strength = new PlayerStrength(0, 0, 0, 0);
@@ -109,7 +109,7 @@ namespace KokoSim.Unity.Players
                 Index = _indexOf.TryGetValue(p, out var idx) ? idx : 0,
                 Name = p.Name,
                 UniformNumber = p.UniformNumber == 0 ? "—" : p.UniformNumber.ToString(),
-                GradeLabel = p.Grade + "年",
+                GradeYear = p.Grade,
                 // 故障（設計書03 §3.5・UI原則⑥）: 一覧をスキャンするだけで離脱者が拾えるようにする。
                 Injury = p.Injury == KokoSim.Engine.Players.InjurySeverity.None
                     ? ""

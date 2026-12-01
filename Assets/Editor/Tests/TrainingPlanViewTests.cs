@@ -124,7 +124,7 @@ namespace KokoSim.EditorTests
             var v = state.BuildView();
             var slot = v.Nominations.First(n => n.Index == 0);
             Assert.AreEqual(RosterService.Active[0].Name, slot.Name);
-            StringAssert.EndsWith("年", slot.GradeLabel);
+            Assert.That(slot.GradeYear, Is.InRange(1, 3));
             Assert.IsNotEmpty(slot.HandLabel);
             Assert.AreEqual(v.Nominations.Count(n => !n.Empty), v.NominatedCount);
         }

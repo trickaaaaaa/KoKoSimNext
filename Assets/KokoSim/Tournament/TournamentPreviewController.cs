@@ -763,8 +763,16 @@ namespace KokoSim.Unity.Tournament
             var nm = new Label(n.Name);
             nm.AddToClassList("tp-pcard__nm");
             top.Add(nm);
-            var sub = new Label(n.Sub);
-            sub.AddToClassList("tp-pcard__sub");
+            var sub = new VisualElement();
+            sub.AddToClassList("tp-pcard__sub-row");
+            var school = new Label(n.School + "・");
+            school.AddToClassList("tp-pcard__sub");
+            sub.Add(school);
+            sub.Add(UiComponents.GradeChip(n.Grade, UiComponents.GradeChipSize.Sm));
+            var hand = new Label("・" + n.Hand);
+            hand.AddToClassList("tp-pcard__sub");
+            hand.style.marginLeft = 0;
+            sub.Add(hand);
             top.Add(sub);
             card.Add(top);
 
@@ -803,7 +811,10 @@ namespace KokoSim.Unity.Tournament
             no.AddToClassList("f-num");   // 背番号はコンデンス数字（UI原則③）
             row.Add(no);
             row.Add(Cell(m.Name, "tp-mc--name"));
-            row.Add(Cell(m.Grade, "tp-mc--grade"));
+            var gradeCell = new VisualElement();
+            gradeCell.AddToClassList("tp-mc--grade");
+            gradeCell.Add(UiComponents.GradeChip(m.Grade, UiComponents.GradeChipSize.Sm));
+            row.Add(gradeCell);
             row.Add(Cell(m.Hand, "tp-mc--hand"));
             row.Add(StatCell(m.Stat1));
             row.Add(StatCell(m.Stat2));

@@ -16,7 +16,8 @@ namespace KokoSim.Unity.Components
         {
             public bool Present;
             public string Name;
-            public string Meta;   // 学年・立場など1行
+            public int Grade;     // 学年（0＝出さない。学年チップで表す）
+            public string Meta;   // 立場など（「背番号4」「ベンチ外」）
             public KokoSim.Engine.Nation.PlayerStrength Strength;
             public KokoSim.Engine.Players.SkillSet Skills;
         }
@@ -50,9 +51,7 @@ namespace KokoSim.Unity.Components
             name.AddToClassList("f-display");
             col.Add(name);
 
-            var meta = new Label(d.Meta ?? "");
-            meta.AddToClassList("sbk-cmp-pl__meta");
-            col.Add(meta);
+            col.Add(UiComponents.GradeMeta(d.Grade, d.Meta, "sbk-cmp-pl__meta-row", "sbk-cmp-pl__meta"));
 
             // カテゴリ別ランク（打走守投）。選手個人の総合ランクは出さない（Issue #30）。
             col.Add(UiComponents.CategoryRankChipsCompact(d.Strength, small: true));

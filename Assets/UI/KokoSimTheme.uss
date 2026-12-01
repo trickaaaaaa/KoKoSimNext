@@ -596,7 +596,8 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     font-size: var(--fs-num); -unity-text-align: middle-center;
 }
 .tp-pcard__nm { font-size: var(--fs-body); color: var(--tx-1); margin-left: var(--sp-2); }
-.tp-pcard__sub { font-size: var(--fs-cap); color: var(--tx-2); margin-left: var(--sp-2); }
+.tp-pcard__sub-row { flex-direction: row; align-items: center; margin-left: var(--sp-2); }
+.tp-pcard__sub { font-size: var(--fs-cap); color: var(--tx-2); }
 .tp-pcard__stat { font-size: var(--fs-label); color: var(--ink); margin-bottom: var(--sp-1); white-space: normal; }
 .tp-pcard__blurb { font-size: var(--fs-label); color: var(--tx-1); white-space: normal; }
 
@@ -670,7 +671,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .tp-mrow Label { font-size: var(--fs-label); color: var(--tx-1); margin: 0; }
 .tp-mc--no { width: var(--col-mem-no); flex-shrink: 0; -unity-text-align: middle-right; padding-right: var(--sp-3); }
 .tp-mc--name { flex-grow: 1; flex-basis: 0; min-width: 0; padding-left: var(--sp-4); }
-.tp-mc--grade { width: var(--col-mem-grade); flex-shrink: 0; -unity-text-align: middle-right; }
+.tp-mc--grade { width: var(--col-mem-grade); flex-shrink: 0; -unity-text-align: middle-right; align-items: flex-end; justify-content: center; }
 .tp-mc--hand { width: var(--col-mem-hand); flex-shrink: 0; -unity-text-align: middle-right; }
 /* 今大会成績（issue #634）。数字は右揃え・桁揃え（UI原則③）。見出しと同じ幅トークンを参照する。 */
 .tp-mc--st {
@@ -1214,6 +1215,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 }
 .pd2-meta { flex-direction: row; flex-wrap: wrap; margin-top: 10px; }
 .pd2-meta__i { font-size: 18px; color: var(--color-muted); margin-right: 20px; }
+.pd2-meta__chip { align-items: flex-start; justify-content: center; }
 /* 故障中だけ警告色（UI原則②: 本当の警告にだけ使う）。健常時はこの要素自体を隠す。 */
 .pd2-meta__i--injury { color: var(--color-warn); }
 /* 入部の条件（約束）のタグの置き場（設計書04 §2.4）。タグ自体の見た目は共通部品（sbk-promise）。 */
@@ -1316,6 +1318,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .pd2-trow { margin-bottom: 10px; padding-bottom: 6px; border-bottom-width: 1px; border-color: var(--color-line); }
 .pd2-trow__head { flex-direction: row; align-items: center; padding: 4px 8px; }
 .pd2-trow__num { font-size: 20px; color: var(--sky); width: 34px; -unity-text-align: middle-right; margin-right: 10px; }
+.pd2-trow__head .grade-chip { margin-right: 8px; }
 .pd2-trow__slot { font-size: var(--fs-body); color: var(--color-chalk); letter-spacing: 1px; }
 
 /* 行クリック可能な一覧行 */
@@ -1495,7 +1498,8 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .nt-detail { width: var(--modal-lg-detail-w); flex-shrink: 0; margin-left: 12px; background-color: var(--color-panel);
     border-radius: var(--radius-card); padding: 12px 14px; overflow: hidden; }
 .nt-d__name { font-size: 22px; color: var(--color-chalk); }
-.nt-d__sub { font-size: var(--fs-cap); color: var(--color-muted); margin-top: 2px; }
+.nt-d__sub { margin-top: 2px; }
+.nt-d__hand { font-size: var(--fs-cap); color: var(--color-muted); }
 .nt-d__radar { height: var(--nt-radar-h); flex-shrink: 0; margin-top: 4px; }
 .nt-d__facts { flex-direction: row; flex-wrap: wrap; margin-top: 6px; flex-shrink: 0; }
 .nt-fact { flex-direction: row; align-items: center; width: 50%; height: 26px; flex-shrink: 0; }

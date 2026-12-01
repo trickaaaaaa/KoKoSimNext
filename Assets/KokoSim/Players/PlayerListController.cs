@@ -106,9 +106,13 @@ namespace KokoSim.Unity.Players
 
             row.Add(NumberCell(r.UniformNumber));
             row.Add(Cell(r.Name, "cell--name"));
-            // 学年は「2年」の混植なので数字だけ f-num に載せる（決定2-B）。列は固定幅
+            // 学年は学年色のチップ（GradeChip）。列は固定幅
             // （flex-basis:0 の比例配分だと詰まった行で幅0になり文字が隣列へ重なる）。
-            row.Add(KokoSim.Unity.Components.UiComponents.NumUnitAuto(r.GradeLabel, false, "cell cell--grade"));
+            var gradeCell = new VisualElement();
+            gradeCell.AddToClassList("cell");
+            gradeCell.AddToClassList("cell--grade");
+            gradeCell.Add(UiComponents.GradeChip(r.GradeYear, UiComponents.GradeChipSize.Md));
+            row.Add(gradeCell);
 
             // カテゴリ別ランク（打撃力/走力/守備力/投手力）: 総合ランクは廃止（Issue #30・2026-07-22 owner決定）。
             // 2段組（上=打撃力・走力／下=守備力・投手力）＋右寄せで折返しの崩れをなくす（owner指示・2026-07-24）。

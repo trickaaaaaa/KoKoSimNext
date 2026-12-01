@@ -91,7 +91,12 @@ namespace KokoSim.Unity.Players
             SetText("number", v.Number);
             SetText("name", v.Name);
             SetDisplay("captain-badge", v.IsCaptain);
-            SetText("meta-grade", v.GradeLabel);
+            var gradeHost = _root.Q<VisualElement>("meta-grade");
+            if (gradeHost != null)
+            {
+                gradeHost.Clear();
+                gradeHost.Add(UiComponents.GradeChip(v.GradeYear, UiComponents.GradeChipSize.Md));
+            }
             SetText("meta-tb", v.ThrowsBats);
             // 投法・最速のメタ表記は廃止（issue #215）。ストレート最速は球種チャート内の表記で読める（issue #130）。
             // 故障（設計書03 §3.5）: 怪我している時だけ警告色で出す（UI原則②）。
@@ -259,6 +264,7 @@ namespace KokoSim.Unity.Players
                 var slot = new Label(r.Slot);
                 slot.AddToClassList("pd2-trow__slot");
                 head.Add(num);
+                head.Add(UiComponents.GradeChip(r.GradeYear, UiComponents.GradeChipSize.Sm));
                 head.Add(slot);
                 row.Add(head);
 

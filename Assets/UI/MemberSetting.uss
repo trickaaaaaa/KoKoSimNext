@@ -75,7 +75,8 @@
 /* 名前＋学年・投打の2行 */
 .ms-who { flex-grow: 1; flex-basis: 0; min-width: 0; justify-content: center; }
 .ms-who__name { font-size: 16px; letter-spacing: 1px; color: var(--sbk-text); white-space: nowrap; overflow: hidden; }
-.ms-col .ms-who__sub { font-size: 11px; color: var(--sbk-sub); white-space: nowrap; margin-top: 1px; }
+.ms-col .ms-who__sub-row { margin-top: 1px; }
+.ms-col .ms-who__sub { font-size: 11px; color: var(--sbk-sub); white-space: nowrap; }
 
 /* 背番号の箱（白地・1.5px枠）。行は28×22、球場のカードは26×22。 */
 .sbk .ms-col .num-badge { width: 28px; height: 22px; font-size: 13px; flex-shrink: 0; background-color: var(--sbk-card); }

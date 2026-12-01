@@ -74,7 +74,7 @@ namespace KokoSim.Unity.Training
         public int Index = -1;
         public string NumText = "";
         public string Name = "";
-        public string GradeLabel = "";
+        public int GradeYear;
         public string HandLabel = "";
         public bool Empty => Index < 0;
     }
@@ -85,7 +85,7 @@ namespace KokoSim.Unity.Training
         public string Name = "";
         public string NumText = "—";       // 背番号（ベンチ外は「—」）
         public bool BenchOut;
-        public string GradeLabel = "1年";
+        public int GradeYear;
         public string HandLabel = "右投右打";
         public PlayerStrength Strength;    // カテゴリ別ランク4種（打撃/走力/守備/投手, Issue #133。総合ランクは廃止）
         public string PresetJp = "お任せ";
@@ -109,7 +109,7 @@ namespace KokoSim.Unity.Training
         public int SelectedIndex;
         public string SelectedName = "";
         public string SelNumText = "—";
-        public string SelYear = "1年";
+        public int SelGradeYear = 1;
         public string SelHand = "右投右打";
         public PlayerStrength SelStrength;   // カテゴリ別ランク（総合ランクは廃止, Issue #133-①）
         public bool SelNominated;
@@ -496,7 +496,7 @@ namespace KokoSim.Unity.Training
                 Name = src.Name,
                 NumText = NumTextAt(i),
                 BenchOut = src.UniformNumber == 0,
-                GradeLabel = src.Grade + "年",
+                GradeYear = src.Grade,
                 HandLabel = HandednessLabels.Combined(src.Throws, src.Bats),
                 Strength = PlayerStrengthProfile.Compute(src, Coeff),
                 PresetJp = _delegated[i] ? "委任" : PresetJp(PlanOf(i).Preset),
@@ -550,7 +550,7 @@ namespace KokoSim.Unity.Training
                     view.Nominations.Add(new NominationSlot
                     {
                         Index = idx, NumText = NumTextAt(idx), Name = p.Name,
-                        GradeLabel = p.Grade + "年", HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
+                        GradeYear = p.Grade, HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
                     });
                 }
                 else view.Nominations.Add(new NominationSlot());
@@ -561,7 +561,7 @@ namespace KokoSim.Unity.Training
         {
             var sel = _roster[_selected];
             view.SelNumText = NumTextAt(_selected);
-            view.SelYear = sel.Grade + "年";
+            view.SelGradeYear = sel.Grade;
             view.SelHand = HandednessLabels.Combined(sel.Throws, sel.Bats);
             view.SelStrength = PlayerStrengthProfile.Compute(sel, Coeff);
             view.SelNominated = sel.IndividualCoaching;

@@ -169,7 +169,7 @@ namespace KokoSim.Unity.Tournament
                 {
                     sb.Append("<tr><td class=\"n num\">").Append(Esc(m.Number)).Append("</td>")
                       .Append("<td class=\"l person\">").Append(Esc(m.Name)).Append("</td>")
-                      .Append("<td class=\"l\">").Append(Esc(m.Grade)).Append("</td>")
+                      .Append("<td class=\"l\">").Append(Esc(m.Grade + "年")).Append("</td>")
                       .Append("<td class=\"l sub\">").Append(Esc(m.Hand)).Append("</td>")
                       .Append("<td class=\"n num\">").Append(Esc(m.Stat1)).Append("</td>")
                       .Append("<td class=\"n num\">").Append(Esc(m.Stat2)).Append("</td>")

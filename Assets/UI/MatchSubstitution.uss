@@ -467,7 +467,8 @@
 .sx-scrim .sx-pcard__tag { font-size: 12px; color: var(--color-on-fill); border-radius: 4px; padding: 1px 8px; }
 .sx-scrim .sx-pcard--out .sx-pcard__tag { background-color: var(--sbk-out-band); }
 .sx-scrim .sx-pcard--in .sx-pcard__tag { background-color: var(--sbk-red); }
-.sx-scrim .sx-pcard__meta { font-size: 12px; color: var(--sbk-sub); margin-left: 8px; }
+.sx-scrim .sx-pcard__meta-row { margin-left: 8px; }
+.sx-scrim .sx-pcard__meta { font-size: 12px; color: var(--sbk-sub); }
 .sx-scrim .sx-pcard__who { flex-direction: row; align-items: center; margin-top: 8px; }
 .sx-scrim .sx-pcard__name { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 21px; letter-spacing: 1.2px; color: var(--sbk-text); margin-left: 10px; }
 .sx-scrim .sx-pcard__empty { font-size: 13px; color: var(--sbk-mute); margin-top: 22px; -unity-text-align: middle-center; }

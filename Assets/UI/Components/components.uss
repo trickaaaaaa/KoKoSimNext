@@ -1379,8 +1379,8 @@
 .mhud-calm__t { font-size: var(--hud-fs-chip); height: var(--hud-h-chip); -unity-text-align: middle-left; color: #FFFFFF; }
 .mhud-calm__up { font-size: var(--hud-fs-chip); height: var(--hud-h-chip); -unity-text-align: middle-left; color: var(--cond-good); margin-left: 1px; }
 
-/* 名前行のチップ（打順・守備位置・先発・学年）。地を持つのは①打順/登板順（白地黒字）
-   ②守備位置（芝の緑地に白字・全校共通）③学年（薄い白）の3種。 */
+/* 名前行のチップ（打順・守備位置・先発）。地を持つのは①打順/登板順（白地黒字）②守備位置（芝の緑地に白字・全校共通）。
+   学年は別部品（.grade-chip--hud・学年色）。 */
 .mhud-cp {
     flex-direction: row;
     align-items: center;
@@ -1404,8 +1404,27 @@
    （issue #658。見比べで監督が選定）。 */
 .mhud-cp--pos { background-color: var(--grass); }
 .mhud-cp--pos .mhud-cp__t, .mhud-cp--pos .mhud-cp__u { color: #FFFFFF; }
-.mhud-cp--dim { background-color: var(--hud-chip-dim); margin-right: 0; }   /* 学年 */
-.mhud-cp--dim .mhud-cp__t, .mhud-cp--dim .mhud-cp__u { color: var(--hud-label); }
+
+/* ── 学年チップ（UiComponents.GradeChip・色は tokens.uss --grade-1〜3）。白字・色面。 ── */
+.grade-chip { flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; flex-grow: 0; border-radius: var(--radius-chip); }
+.grade-chip__n, .grade-chip__u { color: var(--color-on-fill); margin: 0; padding: 0; -unity-text-align: middle-center; }
+.grade-chip--1 { background-color: var(--grade-1); }
+.grade-chip--2 { background-color: var(--grade-2); }
+.grade-chip--3 { background-color: var(--grade-3); }
+.grade-chip--none { background-color: var(--color-line-soft); }
+.grade-chip--sm { height: 18px; padding-left: 5px; padding-right: 5px; }
+.grade-chip--sm .grade-chip__n { font-size: 12px; }
+.grade-chip--sm .grade-chip__u { font-size: 10px; margin-left: 1px; }
+.grade-chip--md { height: 24px; padding-left: 5px; padding-right: 5px; }
+.grade-chip--md .grade-chip__n { font-size: 16px; }
+.grade-chip--md .grade-chip__u { font-size: 12px; margin-left: 1px; }
+.grade-chip--hud { height: var(--hud-h-cp); padding-left: 6px; padding-right: 6px; }
+.grade-chip--hud .grade-chip__n { font-size: var(--hud-fs-cp); height: var(--hud-h-cp); }
+.grade-chip--hud .grade-chip__u { font-size: var(--hud-fs-cp-u); height: var(--hud-h-cp); margin-left: 1px; }
+/* 学年チップ＋続く文字（投打など）の1行 */
+.grade-meta { flex-direction: row; align-items: center; }
+.grade-meta .grade-meta__rest { white-space: nowrap; margin-left: 4px; }
+.grade-meta.grade-meta--bare .grade-meta__rest { margin-left: 0; }
 
 /* ── 2段目＝スタッツ行。等幅3セルを隙間なしで並べる（打者・投手とも同構造） ── */
 .mhud-stats {

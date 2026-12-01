@@ -1407,3 +1407,19 @@ captures:
     duel_seconds: 6.0
     probes: [BatterSwingDiag]
     video: {from: start, to: end, fps: 24}
+
+  # ── 学年チップ（issue #1828）。学年ごとの色（1年=青緑・2年=藍・3年=えんじ）を試合の画面で確かめる ──
+  - id: grade-chip-hud-1828
+    name: "対決ビューのHUD（投手・打者の帯）の学年チップ（issue #1828）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    duel_seconds: 0.1
+
+  - id: grade-chip-match-panels-1828
+    name: "交代パネルのカード・偵察パネルの表と詳細・伝令役の選択の学年チップ（issue #1828）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(LeftField), PickSubstitutionCandidateForCapture(0), shot, CancelSubstitutionForCapture, OpenScoutForCapture, shot, HoverScoutRowForCapture(6), shot, CloseScoutForCapture, OpenMessengerPickerForCapture, shot, CloseMessengerPicker]
