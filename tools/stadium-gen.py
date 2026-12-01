@@ -47,7 +47,6 @@ PARAMS = dict(
     PLATE=0.43,
     MARK_Y=0.02,          # top face height of flat markings
     LINE_W=0.12,
-    LINE_R0=8.0,
     LINE_R1=95.0,
     BOX_W=1.2,
     BOX_L=1.8,
@@ -392,8 +391,10 @@ def build_infield(M):
         u = (math.sin(t), 0.0, math.cos(t))
         n = (math.cos(t), 0.0, -math.sin(t))
         pt = lambda r, o: (u[0] * r + n[0] * o, y, u[2] * r + n[2] * o)
-        M.quad(pt(P.LINE_R0, -hw), pt(P.LINE_R1, -hw),
-               pt(P.LINE_R1, hw), pt(P.LINE_R0, hw), (0, 1, 0))
+        # 線の始点＝ボックス前側の白線の中心線と塁線の交点（ボックスの内側には引かない）
+        r0 = (P.BOX_L / 2.0 - P.LINE_W / 2.0) / math.cos(math.radians(45.0))
+        M.quad(pt(r0, -hw), pt(P.LINE_R1, -hw),
+               pt(P.LINE_R1, hw), pt(r0, hw), (0, 1, 0))
 
     # コーチスボックス（白線の枠）。ラインに沿う距離 a と、ファウル側への距離 o で置く
     # （一塁側 sx=+1・三塁側 sx=-1。ファウル側の法線は (sx,-1)/√2）。線の外側の辺が寸法に乗る。
