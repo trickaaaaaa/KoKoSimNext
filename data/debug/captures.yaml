@@ -991,6 +991,67 @@ captures:
     attempts: 1
     cards: [def-buntshift]
 
+  # ── 陣形を敷いた打球の頭で野手が滑らない（issue #1936）。cards を押した後の守備ビューを probes で測る。
+  # FielderDiag の diffM（実際の位置と engine の位置の差）が、投手・捕手以外で 0 から始まること ──
+  - id: formation-infield-in-1936
+    name: "内野前進を敷いた内野ゴロ：守備ビューの頭で三塁手などが滑らない（issue #1936）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    force: SlowHandleGrounder
+    cards: [def-infield-in]
+    shots: [start, start+0.15, start+0.3]
+    video: {from: start, to: start+0.6, fps: 30}
+    probes: [FielderDiag]
+
+  - id: formation-outfield-in-1936
+    name: "外野前進を敷いた単打：守備ビューの頭で中堅手などが滑らない（issue #1936）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    force: Single
+    cards: [def-outfield-in]
+    shots: [start, start+0.15, start+0.3]
+    video: {from: start, to: start+0.6, fps: 30}
+    probes: [FielderDiag]
+
+  - id: formation-outfield-deep-1936
+    name: "外野後退を敷いた単打：守備ビューの頭で中堅手などが滑らない（issue #1936）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    force: Single
+    cards: [def-outfield-deep]
+    shots: [start, start+0.15, start+0.3]
+    video: {from: start, to: start+0.6, fps: 30}
+    probes: [FielderDiag]
+
+  - id: formation-buntshift-1936
+    name: "バントシフトを敷いたバント：守備ビューの頭で一・三塁手が滑らない（issue #1936）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    force: BuntInPlay
+    cards: [def-buntshift]
+    shots: [start, start+0.15, start+0.3]
+    video: {from: start, to: start+0.6, fps: 30}
+    probes: [FielderDiag]
+
+  - id: formation-none-1936
+    name: "陣形なしの内野ゴロ：投手・捕手の差（約1.2〜1.3m）を0.3秒で吸収し続ける（issue #1936）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    force: SlowHandleGrounder
+    shots: [start, start+0.15, start+0.3]
+    video: {from: start, to: start+0.6, fps: 30}
+    probes: [FielderDiag]
+
   # ── 1280×720 で見切れ・重なる箇所（ブラウザ版QA・issue #1533）──
   # 01-window＝采配の手札（攻撃: スクイズ/エンドラン/セーフティバント、守備: ウエスト/バントシフト/コントロール重視/際どい所）。
   # 11-ui 以降＝交代パネル（打順表・枠を選んだ比較欄）と選手能力パネル。

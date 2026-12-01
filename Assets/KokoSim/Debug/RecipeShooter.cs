@@ -379,16 +379,20 @@ namespace KokoSim.Unity.Debugging
                     yield return Capture(ctrl, Path.Combine(_dir, "02-pressed.png"));
                     _shotFiles.Add("02-pressed.png");
                     ctrl.FreezeLiveForCapture(false);
-                    float ran = 0f;
-                    while (ran < _r.CardsAfterSeconds && !ctrl.IsGameOver)
+                    // shots / video を書いたレシピは、押した後の打球プレー（守備ビュー）を撮る＝下の通常の撮影へ続ける（issue #1936）
+                    if (_r.Shots.Count == 0 && string.IsNullOrEmpty(_r.VideoFrom))
                     {
-                        ran += Time.deltaTime;
-                        yield return null;
+                        float ran = 0f;
+                        while (ran < _r.CardsAfterSeconds && !ctrl.IsGameOver)
+                        {
+                            ran += Time.deltaTime;
+                            yield return null;
+                        }
+                        yield return Capture(ctrl, Path.Combine(_dir, "03-after.png"));
+                        _shotFiles.Add("03-after.png");
+                        yield return true;
+                        yield break;
                     }
-                    yield return Capture(ctrl, Path.Combine(_dir, "03-after.png"));
-                    _shotFiles.Add("03-after.png");
-                    yield return true;
-                    yield break;
                 }
 
                 PitchBattingOverride sign = default;
