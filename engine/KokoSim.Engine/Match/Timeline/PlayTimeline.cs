@@ -10,6 +10,9 @@ namespace KokoSim.Engine.Match.Timeline;
 /// </summary>
 public readonly record struct TimelinePoint(double X, double Z);
 
+/// <summary>3次ベジェの2つの制御点（始点・終点はレッグの From/To。issue #1928）。</summary>
+public readonly record struct TimelineCurve(TimelinePoint C1, TimelinePoint C2);
+
 /// <summary>ボール軌道セグメントの種別。</summary>
 public enum BallSegmentKind
 {
@@ -185,6 +188,12 @@ public sealed record RunnerLeg
     /// <see cref="WalkBack"/> と同じく、守備ビューの「まだ見るもの」の終わりには数えない。判定・帯には無関係。
     /// </summary>
     public bool OverrunArc { get; init; }
+    /// <summary>
+    /// 表示専用（issue #1928）: 塁を回って次の塁へ続く走者のレッグを、手前でふくらむ弧にする3次ベジェの制御点。
+    /// null＝直線。端点（From/To）・時刻（T0/T1）は変えない＝塁への到達時刻は判定の時計のまま、
+    /// 経路だけが弧になる（一定の速さで弧を進む）。判定・帯には無関係。
+    /// </summary>
+    public TimelineCurve? Curve { get; init; }
     /// <summary>
     /// この走者の本人（対決ビューの頭上フルネームラベル用, issue #393）。表示専用＝判定・乱数順には使わない。
     /// 同じ Label を持つレッグ群は同一人物なので同じ参照を持つ想定（<see cref="Playback.PlayTimelineAdapter"/> が

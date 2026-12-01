@@ -163,7 +163,15 @@ public sealed record PlaybackRun(double T0, double T1, PlaybackVec From, Playbac
     /// 表示専用（issue #1838）: 外野単打で打者走者が一塁を回る弧のレッグ。<see cref="RunnerLeg.OverrunArc"/> をそのまま運ぶ。
     /// </summary>
     public bool OverrunArc { get; init; }
+    /// <summary>
+    /// 表示専用（issue #1928）: 塁を回って次へ続くレッグの弧（3次ベジェの制御点2つ）。<see cref="RunnerLeg.Curve"/> をそのまま運ぶ。
+    /// null＝直線。<see cref="PlaybackEvaluator.RunnerAt"/> が一定の速さで弧を進める。
+    /// </summary>
+    public PlaybackCurve? Curve { get; init; }
 }
+
+/// <summary>3次ベジェの2つの制御点（始点・終点はレッグの From/To）。</summary>
+public readonly record struct PlaybackCurve(PlaybackVec C1, PlaybackVec C2);
 
 /// <summary>走者（複数レッグ＋任意の消滅時刻 hideAt＋表示ラベル）。mock: runners[i]。</summary>
 public sealed record PlaybackRunner
@@ -382,9 +390,46 @@ public static class PlaybackEvaluator
             // 長さ0のレッグ（T1==T0）は t==T0 で 0/0＝NaN になる＝瞬間移動として終点へ置く
             var span = s.T1 - s.T0;
             var u = span > 0 ? Math.Min(1, (t - s.T0) / span) : 1;
-            pos = new PlaybackVec(s.From.X + (s.To.X - s.From.X) * u, s.From.Y + (s.To.Y - s.From.Y) * u);
+            pos = s.Curve is { } curve
+                ? CurvePoint(s.From, curve, s.To, u)
+                : new PlaybackVec(s.From.X + (s.To.X - s.From.X) * u, s.From.Y + (s.To.Y - s.From.Y) * u);
         }
         return pos;
+    }
+
+    private const int CurveSamples = 24;
+
+    /// <summary>3次ベジェ上の、弧長で測って u の位置（一定の速さで進む）。表示専用の純関数（issue #1928）。</summary>
+    public static PlaybackVec CurvePoint(PlaybackVec p0, PlaybackCurve curve, PlaybackVec p3, double u)
+    {
+        if (u <= 0) return p0;
+        if (u >= 1) return p3;
+        Span<double> cum = stackalloc double[CurveSamples + 1];
+        var prev = p0;
+        for (var i = 1; i <= CurveSamples; i++)
+        {
+            var q = Bezier(p0, curve.C1, curve.C2, p3, i / (double)CurveSamples);
+            cum[i] = cum[i - 1] + Math.Sqrt((q.X - prev.X) * (q.X - prev.X) + (q.Y - prev.Y) * (q.Y - prev.Y));
+            prev = q;
+        }
+        var target = u * cum[CurveSamples];
+        var k = 1;
+        while (k < CurveSamples && cum[k] < target) k++;
+        var seg = cum[k] - cum[k - 1];
+        var frac = seg > 1e-12 ? (target - cum[k - 1]) / seg : 0.0;
+        return Bezier(p0, curve.C1, curve.C2, p3, (k - 1 + frac) / CurveSamples);
+    }
+
+    private static PlaybackVec Bezier(PlaybackVec p0, PlaybackVec c1, PlaybackVec c2, PlaybackVec p3, double t)
+    {
+        var m = 1 - t;
+        var a = m * m * m;
+        var b = 3 * m * m * t;
+        var c = 3 * m * t * t;
+        var d = t * t * t;
+        return new PlaybackVec(
+            a * p0.X + b * c1.X + c * c2.X + d * p3.X,
+            a * p0.Y + b * c1.Y + c * c2.Y + d * p3.Y);
     }
 
     /// <summary>
