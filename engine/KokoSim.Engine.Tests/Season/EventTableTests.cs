@@ -106,7 +106,7 @@ events:
 
     // ===== 正典（data/events.yaml）そのものの検査 =====
 
-    private static IReadOnlyList<GameEvent> RepositoryEvents()
+    internal static IReadOnlyList<GameEvent> RepositoryEvents()
         => EventTableParser.Parse(File.ReadAllText(FindDataFile("events.yaml")));
 
     [Fact]
@@ -176,6 +176,8 @@ events:
             "koshien_berth_donation", "koshien_draw",
             // 秋季地区予選リーグ戦の通過（issue #1133）。
             "district_league_qualified",
+            // 秋の県大会から地区大会・神宮大会へ進むときの会話（issue #1846）。IDは RegionalQualifyScene の定数で引く。
+            RegionalQualifyScene.RegionalEventId, RegionalQualifyScene.PlayoffEventId, RegionalQualifyScene.JinguEventId,
             // 公式戦の試合後の会話（issue #1633）。
             PostgameTalk.WinEventId, PostgameTalk.WinBigEventId, PostgameTalk.LossEventId, PostgameTalk.MvpEventId,
             // 夏の敗退直後の3年引退（issue #954）。IDは SummerRetirement の定数で引く。
