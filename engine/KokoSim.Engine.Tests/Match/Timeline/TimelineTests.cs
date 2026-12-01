@@ -1543,7 +1543,7 @@ public sealed class TimelineTests
     public void BackHomeThrows_DeepBall_DrawsRelayChainToHome_WithOutCaption()
     {
         var field = new FieldGeometry();
-        var play = OutfieldHit(75); // 深い当たり（>60m）＝中継が入る
+        var play = OutfieldHit(90); // 深い当たり（issue #1862案B の分岐約82mより遠い）＝中継が入る
         var baseTl = TimelineBuilder.BuildBattedBall(
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
         Assert.DoesNotContain(baseTl.Ball, b => b.Kind == BallSegmentKind.Throw); // 外野安打は元々送球なし
@@ -1605,6 +1605,97 @@ public sealed class TimelineTests
         Assert.True(cutoffMove.T1 > cutoffMove.T0);
         // 中継野手は返球が来る前に着いている
         Assert.True(cutoffMove.T1 <= throws[0].T1 + 1e-6, "中継野手が送球より遅れて着く");
+    }
+
+    /// <summary>
+    /// issue #1862案C: 直接返球でも、陣形が中継役を割り当てていれば送球線上に立つ（捕らずに通す絵）。
+    /// ボールの経路・本数（＝直接返球1本のまま）は変わらない——この内野手は判定には関与しない表示専用の配置。
+    /// </summary>
+    [Fact]
+    public void BackHomeThrows_DirectReturn_CutoffFielderStillStandsOnTheLine_ButDoesNotTouchTheBall()
+    {
+        var field = new FieldGeometry();
+        // 70m: issue #1862案B の分岐（約82m、既定肩）より近い＝直接返球になる距離。かつ外野ゾーン
+        // （FieldGeometry.OutfieldBoundaryM=46m 超）なので陣形が二塁手を中継役に割り当てる。
+        var play = FieldingPlayFixtures.OutfieldHit(FieldPosition.CenterField, landingX: 0, landingZ: 70.0, fieldedAtSeconds: 3.2);
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+
+        var tl = TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, homeArriveAnchor: 7.5, runnerOut: true);
+
+        var fieldPt = new TimelinePoint(play.LandingX, play.LandingZ);
+        var home = new TimelinePoint(0, 0);
+        var c = new KokoSim.Engine.Match.Game.BaserunningCoefficients();
+        Assert.False(KokoSim.Engine.Match.Game.HomePlayResolver.NeedsRelay(
+            System.Math.Sqrt(fieldPt.X * fieldPt.X + fieldPt.Z * fieldPt.Z), play.FielderThrowSpeedMps!.Value, c),
+            "前提: この距離・肩では直接返球のはず");
+
+        var cutoffMove = tl.Moves.Where(m => m.Task == FielderTask.Cutoff).OrderBy(m => m.T0).First();
+        var expected = new TimelinePoint(fieldPt.X * c.CutoffFractionFromHome, fieldPt.Z * c.CutoffFractionFromHome);
+        Assert.Equal(expected.X, cutoffMove.To.X, 6);
+        Assert.Equal(expected.Z, cutoffMove.To.Z, 6);
+        Assert.True(OnSegment(cutoffMove.To, fieldPt, home), "直接返球でも中継役が捕球点→本塁の線上に立っていない");
+
+        // ボールは直接返球1本のまま＝中継役はボールの経由点になっていない（捕らずに通す）。
+        var throws = tl.Ball.Where(b => b.Kind == BallSegmentKind.Throw).ToList();
+        Assert.Single(throws);
+        Assert.True(System.Math.Abs(throws[0].To.X) < 1e-6 && System.Math.Abs(throws[0].To.Z) < 1e-6, "直接返球は本塁まで届く1本のはず");
+    }
+
+    /// <summary>issue #1862: 本塁への直接返球の飛行時間は、判定と同じ失速込みの秒で描く（等速で描かない）。</summary>
+    [Fact]
+    public void BackHomeThrows_DirectReturn_IsDrawnWithTheSameDragAsTheVerdict()
+    {
+        var field = new FieldGeometry();
+        var c = new KokoSim.Engine.Match.Game.BaserunningCoefficients();
+        var play = FieldingPlayFixtures.OutfieldHit(FieldPosition.CenterField, landingX: 0, landingZ: 65.0, fieldedAtSeconds: 3.2);
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        var arm = play.FielderThrowSpeedMps!.Value;
+        var expected = KokoSim.Engine.Match.Game.HomePlayResolver.DirectThrowSeconds(65.0, arm, c);
+        Assert.True(expected > 65.0 / arm + 0.2, "前提: 65m は失速がはっきり出る距離");
+
+        var t = Assert.Single(TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, 99.0, runnerOut: true)
+            .Ball, b => b.Kind == BallSegmentKind.Throw);
+        Assert.Equal(expected, t.T1 - t.T0, 6);
+
+        // アウトは、失速ぶんを削ってでも走者の到達までに着く（判定と絵が逆にならない）。
+        var tight = t.T1 - 0.2;
+        var t2 = Assert.Single(TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, tight, runnerOut: true)
+            .Ball, b => b.Kind == BallSegmentKind.Throw);
+        Assert.Equal(tight, t2.T1, 6);
+        Assert.Equal(t.T0, t2.T0, 6);
+    }
+
+    /// <summary>
+    /// issue #1862: 判定が直接返球でも、セーフの判定に合わせる遅れで外野手が1秒を超えて持つなら中継で描く。
+    /// アウトと際どいセーフは直接のまま。
+    /// </summary>
+    [Theory]
+    [InlineData(0.3, false, 1)]  // 際どいセーフ → 直接
+    [InlineData(2.5, false, 2)]  // 余裕のセーフ → 中継で描く
+    [InlineData(2.5, true, 1)]   // アウト → 待たないので直接
+    public void BackHomeThrows_EasySafe_IsDrawnAsRelay_WhenTheOutfielderWouldHoldTooLong(
+        double runnerAfterThrowSeconds, bool runnerOut, int expectedThrows)
+    {
+        var field = new FieldGeometry();
+        var play = FieldingPlayFixtures.OutfieldHit(FieldPosition.CenterField, landingX: 0, landingZ: 65.0, fieldedAtSeconds: 3.2);
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        var fieldedAt = TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value;
+        double Arrive(double anchor, bool isOut) => TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, anchor, isOut)
+            .Ball.Where(b => b.Kind == BallSegmentKind.Throw).Max(b => b.T1);
+        var physical = Arrive(99.0, true); // アウトで走者が遅い＝物理どおりの到着
+
+        var throws = TimelineBuilder.AppendBackHomeThrows(
+                baseTl, play, field, physical + runnerAfterThrowSeconds, runnerOut)
+            .Ball.Where(b => b.Kind == BallSegmentKind.Throw).OrderBy(b => b.T0).ToList();
+
+        Assert.Equal(expectedThrows, throws.Count);
+        Assert.True(throws[0].T0 - fieldedAt <= TimelineBuilder.DirectThrowMaxHoldSeconds + 1e-6,
+            $"外野手が {throws[0].T0 - fieldedAt:F2} 秒持っている");
+        if (!runnerOut)
+            Assert.True(throws[^1].T1 > physical + runnerAfterThrowSeconds, "セーフなのに球が走者より先に着く");
     }
 
     [Fact]
@@ -2605,17 +2696,18 @@ public sealed class TimelineTests
     // 「強肩なのに絵だけカットマンが入る」食い違いが必ず起きる。絵は送球セグメントの本数で決まる
     // （1本＝直接返球／2本＝中継）ので、そのまま本数で固定する。
 
-    /// <summary>同じ距離・同じ打球で、強肩の外野手は絵でもカットマンを挟まない（issue #526 完了条件）。</summary>
+    /// <summary>同じ距離・同じ打球で、強肩の外野手は絵でもカットマンを挟まない（issue #526 完了条件・
+    /// issue #1862案B の距離減衰係数0.010で再計測）。</summary>
     [Fact]
     public void OutfieldReturnThrow_StrongArm_DrawsNoCutoff_AtTheSameDistance()
     {
         var field = new FieldGeometry();
-        // 距離は**送球先の塁まで**で測る（表示側は処理点→リード塁）。二塁から 65m 奥で処理する
-        // ＝Arm50 の到達(60.1m)より遠く、Arm80 の到達(67.9m)より近い距離になる。
+        // 距離は**送球先の塁まで**で測る（表示側は処理点→リード塁）。二塁から 75m 奥で処理する
+        // ＝Arm50 の分岐（約71m）より遠く、Arm80 の分岐（約78m）より近い距離になる。
         int ThrowCount(double throwSpeedMps)
         {
             var play = FieldingPlayFixtures.OutfieldHit(
-                FieldPosition.CenterField, landingX: 0, landingZ: field.SecondBase.Z + 65.0,
+                FieldPosition.CenterField, landingX: 0, landingZ: field.SecondBase.Z + 75.0,
                 fieldedAtSeconds: 3.2, result: BattedBallResult.Single, throughInfield: true,
                 throwSpeedMps: throwSpeedMps);
             var baseTl = TimelineBuilder.BuildBattedBall(
@@ -2630,12 +2722,13 @@ public sealed class TimelineTests
         Assert.Equal(1, ThrowCount(36.11));   // 強肩は直接返球＝カットマンが入らない
     }
 
-    /// <summary>絵の中継しきい値が判定の純関数と一致する（複製が復活したら落ちる）。</summary>
+    /// <summary>絵の中継しきい値が判定の純関数と一致する（複製が復活したら落ちる）。
+    /// issue #1862案B の距離減衰係数0.010で再計測。</summary>
     [Theory]
-    [InlineData(31.94, 55.0, 1)]   // 平均肩・到達内 → 直接
-    [InlineData(31.94, 65.0, 2)]   // 平均肩・到達外 → 中継
-    [InlineData(36.11, 65.0, 1)]   // 強肩・到達内 → 直接
-    [InlineData(36.11, 75.0, 2)]   // 強肩でも十分遠ければ中継（中継は消滅していない）
+    [InlineData(31.94, 68.0, 1)]    // 平均肩・分岐(約71m)内 → 直接
+    [InlineData(31.94, 75.0, 2)]    // 平均肩・分岐外 → 中継
+    [InlineData(36.11, 75.0, 1)]    // 強肩・分岐(約78m)内 → 直接
+    [InlineData(36.11, 85.0, 2)]   // 強肩でも十分遠ければ中継（中継は消滅していない）
     public void OutfieldReturnThrow_RelayDecision_MatchesTheJudgementFunction(
         double throwSpeedMps, double distanceM, int expectedThrows)
     {
@@ -3060,7 +3153,7 @@ public sealed class TimelineTests
     public void BackHomeThrows_CutoffWaypoint_MatchesCutoffFielderPosition()
     {
         var field = new FieldGeometry();
-        var play = OutfieldHit(75); // 深い当たり（>60m）＝中継が入る
+        var play = OutfieldHit(90); // 深い当たり（issue #1862案B の分岐約82mより遠い）＝中継が入る
         var baseTl = TimelineBuilder.BuildBattedBall(
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
 
@@ -3107,11 +3200,11 @@ public sealed class TimelineTests
                 ClosestApproachZ = closestRole is null ? null : 38.0,
             };
 
-    /// <summary>深い三遊間の二塁打（中継しきい値60mを超える）。カットオフ検証専用。</summary>
+    /// <summary>深い三遊間の二塁打（issue #1862案B の直接/中継の分岐約71mを超える）。カットオフ検証専用。</summary>
     private static FieldingPlay ThroughInfieldLeftHit_Deep()
         => FieldingPlayFixtures.OutfieldHit(
                 FieldPosition.LeftField, landingX: -6.0, landingZ: 20.0, fieldedAtSeconds: 3.0,
-                fieldedX: -45.0, fieldedZ: 95.0, result: BattedBallResult.Double, throughInfield: true)
+                fieldedX: -45.0, fieldedZ: 120.0, result: BattedBallResult.Double, throughInfield: true)
             with
             {
                 ClosestInfielderRole = FieldPosition.Shortstop,

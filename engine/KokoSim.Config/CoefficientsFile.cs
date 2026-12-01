@@ -1169,7 +1169,7 @@ public static class CoefficientsLoader
         public double RelayTransferSeconds { get; set; } = D.RelayTransferSeconds;
         public double RelayThrowSpeedMps { get; set; } = D.RelayThrowSpeedMps;
         public double CutoffFractionFromHome { get; set; } = D.CutoffFractionFromHome;
-        public double CutoffThrowSeconds { get; set; } = D.CutoffThrowSeconds;
+        public double HomeThrowDistanceDragPerM { get; set; } = D.HomeThrowDistanceDragPerM;
         // バックホーム悪送球（2026-08-30）
         public double RelayThrowErrorBaseProb { get; set; } = D.RelayThrowErrorBaseProb;
         public double RelayThrowErrorAccuracySlope { get; set; } = D.RelayThrowErrorAccuracySlope;
@@ -1383,7 +1383,7 @@ public static class CoefficientsLoader
             RelayTransferSeconds = RelayTransferSeconds,
             RelayThrowSpeedMps = RelayThrowSpeedMps,
             CutoffFractionFromHome = CutoffFractionFromHome,
-            CutoffThrowSeconds = CutoffThrowSeconds,
+            HomeThrowDistanceDragPerM = HomeThrowDistanceDragPerM,
             RelayThrowErrorBaseProb = RelayThrowErrorBaseProb,
             RelayThrowErrorAccuracySlope = RelayThrowErrorAccuracySlope,
             WildThrowScatterSigmaM = WildThrowScatterSigmaM,

@@ -148,17 +148,53 @@ public static class HomePlayResolver
         bool HasRelay, Vector3D CutoffPoint, double ReleaseAtSeconds, double ArriveAtSeconds);
 
     /// <summary>
-    /// この送球で中継（カットマン）を挟むか（issue #526）。**判定式はこの1箇所にしか置かない**——
-    /// 本塁・三塁・併殺の転送（<see cref="ResolveThrowPath"/> 経由）と、外野返球の再生データ
-    /// （<c>TimelineBuilder.AppendOutfieldReturnThrow</c>）が同じ関数を通ることで、
+    /// 直接返球の飛行時間[s]（距離減衰込み, issue #1862案B）。<see cref="BaserunningCoefficients.HomeThrowDistanceDragPerM"/>
+    /// で長い送球ほど失速・バウンドする分を加える（<see cref="FieldGeometry.OutfieldBoundaryM"/>＝46mを超えた
+    /// 分の距離の2乗に比例する遅れ。46m以下は距離÷肩と完全一致＝バント処理点・併殺の転送など内野の短い送球は
+    /// 挙動不変）。<see cref="NeedsRelay"/>・<see cref="ResolveThrowPath"/> の両方がこの1箇所を通る。
+    /// 乱数は引かない純関数。
+    /// </summary>
+    public static double DirectThrowSeconds(double distanceM, double throwSpeedMps, BaserunningCoefficients c)
+    {
+        var excessM = Math.Max(0.0, distanceM - FieldGeometry.OutfieldBoundaryM);
+        return distanceM / throwSpeedMps * (1.0 + excessM * c.HomeThrowDistanceDragPerM);
+    }
+
+    /// <summary>
+    /// 中継（カットマン経由）の飛行時間[s]（握り替え込み）。<see cref="NeedsRelay"/> の比較専用——
+    /// 握り替えの守備補正（<c>TransferFactor</c>）は処理野手のFieldingに依存するためここでは掛けない
+    /// （既定Fielding=50＝恒等相当で近似。<see cref="ResolveThrowPath"/> 側は実際のFieldingで補正した
+    /// 値を使うので、境界付近では両者がわずかに食い違いうるが、肩と距離だけの純関数に保つ
+    /// ＝issue #526 以来の作法を踏襲）。
+    ///
+    /// <para>1本目（外野手→カットマン）は<see cref="DirectThrowSeconds"/>で距離減衰込み（同じ肩が投げる
+    /// 本物の送球だから）。2本目（カットマン→送球先）は減衰なし＝中継を挟む理由そのもの（半分の距離に
+    /// 割ることで個々の送球を「バウンドしない長さ」に収める。リーグ平均肩<see cref="BaserunningCoefficients.RelayThrowSpeedMps"/>
+    /// で届く距離なら減衰を考えなくてよい近似）。</para>
+    /// </summary>
+    private static double RelayThrowSeconds(double distanceM, double throwSpeedMps, BaserunningCoefficients c)
+    {
+        var legToCutoff = DirectThrowSeconds(distanceM * (1.0 - c.CutoffFractionFromHome), throwSpeedMps, c);
+        var legToTarget = distanceM * c.CutoffFractionFromHome / c.RelayThrowSpeedMps;
+        return legToCutoff + c.RelayTransferSeconds + legToTarget;
+    }
+
+    /// <summary>
+    /// この送球で中継（カットマン）を挟むか（issue #526／距離減衰の導入で issue #1862案B）。
+    /// **判定式はこの1箇所にしか置かない**——本塁・三塁・併殺の転送（<see cref="ResolveThrowPath"/> 経由）と、
+    /// 外野返球の再生データ（<c>TimelineBuilder.AppendOutfieldReturnThrow</c>）が同じ関数を通ることで、
     /// 判定と絵で中継の出方が食い違わない。
     ///
-    /// 距離だけでなく<b>投げる野手の肩</b>で決まる＝強肩は遠くから直接返球する。乱数は引かない純関数。
+    /// <para>旧実装は「肩の速さ×しきい値秒数」を中継に入る距離として決め打ちしていた。現在は
+    /// <see cref="DirectThrowSeconds"/>（距離減衰込み）と <see cref="RelayThrowSeconds"/> を実際に比べ、
+    /// **速い方を選ぶ**（しきい値の決め打ちをやめる）。距離減衰が距離の2乗で伸びるため、どれだけ肩が強くても
+    /// 十分遠ければ中継が直接を上回る＝中継は消滅しない。距離だけでなく<b>投げる野手の肩</b>で決まる＝
+    /// 強肩は遠くから直接返球する（Issue #526 の考え方は保たれる）。乱数は引かない純関数。</para>
     /// </summary>
     /// <param name="distanceM">処理点から送球先までの水平距離[m]。</param>
     /// <param name="throwSpeedMps">投げる野手の送球速度[m/s]（<c>FielderAttributes.ThrowSpeedMps</c>）。</param>
     public static bool NeedsRelay(double distanceM, double throwSpeedMps, BaserunningCoefficients c)
-        => distanceM > throwSpeedMps * c.CutoffThrowSeconds;
+        => RelayThrowSeconds(distanceM, throwSpeedMps, c) < DirectThrowSeconds(distanceM, throwSpeedMps, c);
 
     /// <summary>
     /// 処理点→送球先ベースの送球経路と時刻を解く（中継しきい値・カットマン位置・肩・握り替えを一括）。
@@ -183,14 +219,15 @@ public static class HomePlayResolver
         double throwTime;
         if (hasRelay)
         {
-            // 中継: カットマンは送球先ベースから CutoffFractionFromHome の位置。
-            var legToCutoff = dist * (1.0 - c.CutoffFractionFromHome) / s.OutfielderThrowSpeedMps;
+            // 中継: カットマンは送球先ベースから CutoffFractionFromHome の位置。1本目（外野手→カットマン）は
+            // 距離減衰込み・2本目（カットマン→送球先）は減衰なし（RelayThrowSeconds と同じ切り分け, issue #1862案B）。
+            var legToCutoff = DirectThrowSeconds(dist * (1.0 - c.CutoffFractionFromHome), s.OutfielderThrowSpeedMps, c);
             var legToTarget = dist * c.CutoffFractionFromHome / c.RelayThrowSpeedMps;
             throwTime = legToCutoff + c.RelayTransferSeconds * transferFactor + legToTarget;
         }
         else
         {
-            throwTime = dist / s.OutfielderThrowSpeedMps; // 直接返球
+            throwTime = DirectThrowSeconds(dist, s.OutfielderThrowSpeedMps, c); // 直接返球（距離減衰込み, issue #1862案B）
         }
         // 送球の逸れ（issue #858）: 送球者(s.ThrowerThrowAccuracy)のリーグ平均（50）からの差分だけの
         // 期待遅れを ThrowScatterModel で加える。この経路は本塁・三塁クロスプレー、犠飛/進塁のタッチアップ、

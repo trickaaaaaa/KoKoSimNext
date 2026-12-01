@@ -2131,6 +2131,12 @@ public static partial class TimelineBuilder
     private const double VerdictGuardLagSeconds = 0.20;
 
     /// <summary>
+    /// 直接返球で外野手が捕ってから投げるまでに持つ上限[s]（issue #1862）。セーフの判定に絵を合わせる遅れで
+    /// これを超えるなら、判定が直接でも中継で描き、遅れを中継の内野手と分ける。表示専用・判定不変。
+    /// </summary>
+    internal const double DirectThrowMaxHoldSeconds = 1.0;
+
+    /// <summary>
     /// 一塁の内野安打で、物理の送球到達が走者より後ろならそのまま描き、前へ出てしまうときだけ寄せる最小の間[s]（issue #1836）。
     /// 0.20 のままだと、走者の勝ち幅が 0.20 秒未満のプレーが全部 0.20 秒へ丸まり、際どさの濃淡が絵から消える。
     /// 送球到達 ≦ 走者到達 を「送球が先着」と読む照合（<c>ThrowArrivalOrder_NeverContradictsTheCall</c>）が割れない最小の値。
@@ -2992,22 +2998,45 @@ public static partial class TimelineBuilder
         // 中継: カットマン位置は陣形ルールが実際に配置した中継野手と同一座標ソースにする（#136）。
         // 陣形は送球先を知らず中継を二塁寄りに置くので、判定と同じ理論位置（捕球点→本塁の直線上）へ引き直す。
         // 割当が無い場合のみ、エンジン式の理論カットマン位置へフォールバックする。
-        if (path.HasRelay)
-            timeline = AimCutoffAtThrowLine(timeline, new TimelinePoint(path.CutoffPoint.X, path.CutoffPoint.Z));
-        TimelinePoint? cutoff = path.HasRelay
-            ? FindCutoffFielderPoint(timeline) ?? new TimelinePoint(path.CutoffPoint.X, path.CutoffPoint.Z)
-            : null;
-
+        //
+        // 直接返球（!HasRelay）でも、陣形が中継役を割り当てていれば同じ直線上へ立たせる（issue #1862案C
+        // 「中継の内野手は送球の線上に入り、捕らずに通す絵にする」の土台）。送球経路（cutoff＝下の
+        // ball/leg計算に使う経由点）は null のまま＝ボールは中継を経由せず直接本塁へ飛ぶ（挙動不変・
+        // #301③の判定=絵の矛盾ガードを壊さない）。内野手は線上に立つだけで、球はその横を通り過ぎる。
+        var linePoint = new TimelinePoint(
+            path.HasRelay ? path.CutoffPoint.X : fieldPoint.X * c.CutoffFractionFromHome,
+            path.HasRelay ? path.CutoffPoint.Z : fieldPoint.Z * c.CutoffFractionFromHome);
+        timeline = AimCutoffAtThrowLine(timeline, linePoint);
         var arm = ThrowSpeedOf(play);
-        var leg1 = LegSeconds(Distance(fieldPoint, cutoff ?? Home), arm);
+        var relayDrawn = path.HasRelay;
+        if (!relayDrawn && !runnerOut && Distance(fieldPoint, Home) > FieldGeometry.OutfieldBoundaryM)
+        {
+            // 余裕のセーフは、直接返球だと判定に合わせる遅れを外野手が1人で持って立ち尽くす → 中継で描く（issue #1862）
+            var flat = LegSeconds(Distance(fieldPoint, Home), arm);
+            var direct = HomePlayResolver.DirectThrowSeconds(Distance(fieldPoint, Home), arm, c);
+            var directPlan = PlanThrowChain(
+                releaseAt, GuardAgainstVerdict(releaseAt + direct, releaseAt + direct, homeArriveAnchor, runnerOut),
+                direct, 0.0, 0.0, hasRelay: false,
+                VerdictLagCapsFor(play.FielderFielding, Distance(fieldPoint, Home), flat, 0.0, 0.0,
+                    c.OutfieldTransferSeconds, c.RelayTransferSeconds, c));
+            relayDrawn = directPlan.Leg1T0 - fieldedAt > DirectThrowMaxHoldSeconds;
+        }
+        TimelinePoint? cutoff = relayDrawn ? FindCutoffFielderPoint(timeline) ?? linePoint : null;
+
+        var leg1Flat = LegSeconds(Distance(fieldPoint, cutoff ?? Home), arm);
         var leg2 = cutoff is { } cut1 ? LegSeconds(Distance(cut1, Home), c.RelayThrowSpeedMps) : 0.0;
         var relayHold = cutoff is not null ? c.RelayTransferSeconds * transferFactor : 0.0;
+        // 外野手の送球は判定と同じ失速を描く（issue #1862）。等速で描くと球が早く着きすぎて捕手が待つ。
+        // アウトでは、失速で走者の到達に遅れる分だけ失速を詰める（等速より速くはしない）。
+        var leg1 = HomePlayResolver.DirectThrowSeconds(Distance(fieldPoint, cutoff ?? Home), arm, c);
+        if (runnerOut)
+            leg1 = Math.Max(leg1Flat, Math.Min(leg1, homeArriveAnchor - releaseAt - relayHold - leg2));
         var physicalArrive = releaseAt + leg1 + relayHold + leg2;
         var homeArrive = GuardAgainstVerdict(
             physicalArrive, releaseAt + leg1 + leg2, homeArriveAnchor, runnerOut);
         // 判定に合わせて遅れる分は、中継の内野手に全部持たせず外野手の握り替え・送球の球速・中継の握り替えへ散らす（issue #1854）
         var caps = VerdictLagCapsFor(
-            play.FielderFielding, Distance(fieldPoint, cutoff ?? Home), leg1,
+            play.FielderFielding, Distance(fieldPoint, cutoff ?? Home), leg1Flat,
             cutoff is { } cut2 ? Distance(cut2, Home) : 0.0, leg2,
             c.OutfieldTransferSeconds, c.RelayTransferSeconds, c);
         var plan = PlanThrowChain(releaseAt, homeArrive, leg1, leg2, relayHold, cutoff is not null, caps);
