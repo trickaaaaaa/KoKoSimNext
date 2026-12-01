@@ -1642,6 +1642,37 @@ public sealed class TimelineTests
         Assert.True(System.Math.Abs(throws[0].To.X) < 1e-6 && System.Math.Abs(throws[0].To.Z) < 1e-6, "直接返球は本塁まで届く1本のはず");
     }
 
+    /// <summary>
+    /// issue #1862: 判定が直接返球でも、セーフの判定に合わせる遅れで外野手が1秒を超えて持つなら中継で描く。
+    /// アウトと際どいセーフは直接のまま。
+    /// </summary>
+    [Theory]
+    [InlineData(0.3, false, 1)]  // 際どいセーフ → 直接
+    [InlineData(2.5, false, 2)]  // 余裕のセーフ → 中継で描く
+    [InlineData(2.5, true, 1)]   // アウト → 待たないので直接
+    public void BackHomeThrows_EasySafe_IsDrawnAsRelay_WhenTheOutfielderWouldHoldTooLong(
+        double runnerAfterThrowSeconds, bool runnerOut, int expectedThrows)
+    {
+        var field = new FieldGeometry();
+        var play = FieldingPlayFixtures.OutfieldHit(FieldPosition.CenterField, landingX: 0, landingZ: 65.0, fieldedAtSeconds: 3.2);
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        var fieldedAt = TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value;
+        double Arrive(double anchor, bool isOut) => TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, anchor, isOut)
+            .Ball.Where(b => b.Kind == BallSegmentKind.Throw).Max(b => b.T1);
+        var physical = Arrive(99.0, true); // アウトで走者が遅い＝物理どおりの到着
+
+        var throws = TimelineBuilder.AppendBackHomeThrows(
+                baseTl, play, field, physical + runnerAfterThrowSeconds, runnerOut)
+            .Ball.Where(b => b.Kind == BallSegmentKind.Throw).OrderBy(b => b.T0).ToList();
+
+        Assert.Equal(expectedThrows, throws.Count);
+        Assert.True(throws[0].T0 - fieldedAt <= TimelineBuilder.DirectThrowMaxHoldSeconds + 1e-6,
+            $"外野手が {throws[0].T0 - fieldedAt:F2} 秒持っている");
+        if (!runnerOut)
+            Assert.True(throws[^1].T1 > physical + runnerAfterThrowSeconds, "セーフなのに球が走者より先に着く");
+    }
+
     [Fact]
     public void OutfieldReturnThrow_ToThird_RelayFielderStandsOnTheCatchToThirdLine()
     {

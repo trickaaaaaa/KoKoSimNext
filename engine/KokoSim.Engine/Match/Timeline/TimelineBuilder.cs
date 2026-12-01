@@ -2131,6 +2131,12 @@ public static partial class TimelineBuilder
     private const double VerdictGuardLagSeconds = 0.20;
 
     /// <summary>
+    /// 直接返球で外野手が捕ってから投げるまでに持つ上限[s]（issue #1862）。セーフの判定に絵を合わせる遅れで
+    /// これを超えるなら、判定が直接でも中継で描き、遅れを中継の内野手と分ける。表示専用・判定不変。
+    /// </summary>
+    internal const double DirectThrowMaxHoldSeconds = 1.0;
+
+    /// <summary>
     /// 一塁の内野安打で、物理の送球到達が走者より後ろならそのまま描き、前へ出てしまうときだけ寄せる最小の間[s]（issue #1836）。
     /// 0.20 のままだと、走者の勝ち幅が 0.20 秒未満のプレーが全部 0.20 秒へ丸まり、際どさの濃淡が絵から消える。
     /// 送球到達 ≦ 走者到達 を「送球が先着」と読む照合（<c>ThrowArrivalOrder_NeverContradictsTheCall</c>）が割れない最小の値。
@@ -3001,11 +3007,21 @@ public static partial class TimelineBuilder
             path.HasRelay ? path.CutoffPoint.X : fieldPoint.X * c.CutoffFractionFromHome,
             path.HasRelay ? path.CutoffPoint.Z : fieldPoint.Z * c.CutoffFractionFromHome);
         timeline = AimCutoffAtThrowLine(timeline, linePoint);
-        TimelinePoint? cutoff = path.HasRelay
-            ? FindCutoffFielderPoint(timeline) ?? new TimelinePoint(path.CutoffPoint.X, path.CutoffPoint.Z)
-            : null;
-
         var arm = ThrowSpeedOf(play);
+        var relayDrawn = path.HasRelay;
+        if (!relayDrawn && !runnerOut && Distance(fieldPoint, Home) > FieldGeometry.OutfieldBoundaryM)
+        {
+            // 余裕のセーフは、直接返球だと判定に合わせる遅れを外野手が1人で持って立ち尽くす → 中継で描く（issue #1862）
+            var direct = LegSeconds(Distance(fieldPoint, Home), arm);
+            var directPlan = PlanThrowChain(
+                releaseAt, GuardAgainstVerdict(releaseAt + direct, releaseAt + direct, homeArriveAnchor, runnerOut),
+                direct, 0.0, 0.0, hasRelay: false,
+                VerdictLagCapsFor(play.FielderFielding, Distance(fieldPoint, Home), direct, 0.0, 0.0,
+                    c.OutfieldTransferSeconds, c.RelayTransferSeconds, c));
+            relayDrawn = directPlan.Leg1T0 - fieldedAt > DirectThrowMaxHoldSeconds;
+        }
+        TimelinePoint? cutoff = relayDrawn ? FindCutoffFielderPoint(timeline) ?? linePoint : null;
+
         var leg1 = LegSeconds(Distance(fieldPoint, cutoff ?? Home), arm);
         var leg2 = cutoff is { } cut1 ? LegSeconds(Distance(cut1, Home), c.RelayThrowSpeedMps) : 0.0;
         var relayHold = cutoff is not null ? c.RelayTransferSeconds * transferFactor : 0.0;
