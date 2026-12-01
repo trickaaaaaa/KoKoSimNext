@@ -68,7 +68,7 @@ namespace KokoSim.Unity.Shell
                 // （地区大会で積んだ校は積み済みの目印で飛ばす。issue #1850）。
                 RegionalEntry.StartOpponentQualifierReplay(field, yearIndex);
                 // 今大会スコープをリセットしてから積む（前の秋季県大会・地区大会の成績を「今大会」に残さない）。
-                NationService.TournamentStats.StartTournament();
+                NationService.TournamentStats.StartTournament(TournamentKind.Jingu, yearIndex);
                 var runner = new TournamentRunner(
                     field, manager, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule,
                     title, new PlayerMatchResolver(), TournamentEntry.BackgroundResolverFor(TournamentKind.Jingu, yearIndex),

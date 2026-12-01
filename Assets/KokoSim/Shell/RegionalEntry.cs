@@ -165,7 +165,7 @@ namespace KokoSim.Unity.Shell
             // 勝ち上がった道のりだけを背景で打ち直して通算へ積む（issue #1850）。
             StartOpponentQualifierReplay(field, yearIndex);
             // 今大会スコープをリセットしてから積む（前の秋季県大会の成績を「今大会」に残さない）。
-            NationService.TournamentStats.StartTournament();
+            NationService.TournamentStats.StartTournament(TournamentKind.Regional, yearIndex);
             var playerRunner = new TournamentRunner(
                 field, manager, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule,
                 title, new PlayerMatchResolver(), TournamentEntry.BackgroundResolverFor(TournamentKind.Regional, yearIndex),
@@ -313,7 +313,7 @@ namespace KokoSim.Unity.Shell
             var title = Title(region, yearIndex) + " 出場校決定戦";
             var seed = PlayoffSeed(yearIndex) ^ 0x1UL;
             StartOpponentQualifierReplay(field, yearIndex);
-            NationService.TournamentStats.StartTournament();
+            NationService.TournamentStats.StartTournament(TournamentKind.Regional, yearIndex);
             var runner = new TournamentRunner(
                 field, manager, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule,
                 title, new PlayerMatchResolver(), TournamentEntry.BackgroundResolverFor(TournamentKind.Regional, yearIndex),

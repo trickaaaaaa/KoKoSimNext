@@ -209,7 +209,7 @@ namespace KokoSim.Unity.Shell
         private static TournamentRunner BuildPlayerRunner(
             IReadOnlyList<School> field, string title, ulong seed, int yearIndex)
         {
-            NationService.TournamentStats.StartTournament();
+            NationService.TournamentStats.StartTournament(TournamentKind.SenbatsuKoshien, yearIndex);
             return new TournamentRunner(
                 field, RegionalEntry.ManagerSchool(), NationCoeff, new Xoshiro256Random(seed),
                 TournamentEntry.Schedule, title, new PlayerMatchResolver(), BackgroundResolver(yearIndex),
@@ -219,7 +219,7 @@ namespace KokoSim.Unity.Shell
         private static TournamentRunner BuildSpectatedRunner(
             IReadOnlyList<School> field, string title, ulong seed, int yearIndex)
         {
-            NationService.TournamentStats.StartTournament();
+            NationService.TournamentStats.StartTournament(TournamentKind.SenbatsuKoshien, yearIndex);
             return TournamentRunner.Spectated(
                 field, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule, title,
                 BackgroundResolver(yearIndex), isNationalTournament: true, onBackgroundMatch: FoldBackgroundMatch);

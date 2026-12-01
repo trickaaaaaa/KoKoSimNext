@@ -83,7 +83,7 @@ namespace KokoSim.Unity.Shell
             }
 
             // 今大会スコープをリセットしてから積む（地区予選の成績を秋季県大会の「今大会」に残さない）。
-            NationService.TournamentStats.StartTournament();
+            NationService.TournamentStats.StartTournament(TournamentKind.Autumn, yearIndex);
             var runner = new TournamentRunner(field, manager, NationCoeff, new Xoshiro256Random(seed),
                 TournamentEntry.Schedule, title, new PlayerMatchResolver(),
                 TournamentEntry.BackgroundResolverFor(TournamentKind.Autumn, yearIndex),

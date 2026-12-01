@@ -667,7 +667,7 @@ namespace KokoSim.Unity.Shell
             BannerPending = true;
             ResultPending = false;
             LastOutcome = null;
-            Stats.StartTournament();   // 今大会成績をリセット（通算は保持）
+            Stats.StartTournament(kind, GameClock.YearIndex);   // 今大会成績をリセット（通算は保持・秋は「この秋」を延ばす）
             NewspaperService.Attach(kind, runner);   // 地方大会新聞の材料（issue #1485）
             KickPrefetch();            // 初戦ラウンドの自県裏カードを暇な時間に先行フルシムして温める。
         }

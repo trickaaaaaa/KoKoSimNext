@@ -631,9 +631,10 @@ namespace KokoSim.Unity.Tournament
             var qualifierScope = senbatsu
                 ? TournamentPreviewState.StatScope.RegionalQualifier
                 : TournamentPreviewState.StatScope.PrefQualifier;
-            // 地区大会・神宮大会は直前の大会の実測を引く帳簿が無い＝今大会の成績だけで、切替の枠は出さない（issue #1848）。
+            // 地区大会・神宮大会は「この秋」の通算だけで、切替の枠は出さない（issue #1848・#1849）。
             var hasQualifierTab = senbatsu || koshien;
-            if (!hasQualifierTab) _entrantScope = TournamentPreviewState.StatScope.CurrentTournament;
+            if (!hasQualifierTab)
+                _entrantScope = TournamentPreviewState.DefaultScopeOf(KokoSim.Unity.Shell.GameSession.Current.Display.Kind);
             else if (_entrantScope != qualifierScope && _entrantScope != TournamentPreviewState.StatScope.CurrentTournament)
                 _entrantScope = qualifierScope;
 
@@ -792,9 +793,8 @@ namespace KokoSim.Unity.Tournament
             return card;
         }
 
-        /// <summary>登録メンバー表の見出し行（背番号・選手・学年・投打）。校別詳細ページの表で使う。</summary>
-        // 今大会成績の3列は「登板があれば投手の数字」（issue #634・案A）。1本の背番号順の表のまま、
-        // 見せる数字だけ役割に合わせるので、見出しは打者側／投手側を両方書く（例「打率/防」）。
+        /// <summary>登録メンバー表の見出し行（背番号・選手・学年・投打・打撃3列・投手3列）。校別詳細ページの表で使う。</summary>
+        // 成績は打撃3列（打率・本・点）と投手3列（防・回・奪）を別々に出す（issue #1849）。登板した選手の打撃成績も見える。
         private static VisualElement MemberHeader()
         {
             var th = new VisualElement();
@@ -803,9 +803,12 @@ namespace KokoSim.Unity.Tournament
             th.Add(Cell("選手", "tp-mc--name"));
             th.Add(Cell("学年", "tp-mc--grade"));
             th.Add(Cell("投打", "tp-mc--hand"));
-            th.Add(Cell("打率/防", "tp-mc--st"));
-            th.Add(Cell("本/回", "tp-mc--st"));
-            th.Add(Cell("点/奪", "tp-mc--st"));
+            th.Add(Cell("打率", "tp-mc--st"));
+            th.Add(Cell("本", "tp-mc--st"));
+            th.Add(Cell("点", "tp-mc--st"));
+            th.Add(Cell("防", "tp-mc--st"));
+            th.Add(Cell("回", "tp-mc--st"));
+            th.Add(Cell("奪", "tp-mc--st"));
             return th;
         }
 
@@ -822,13 +825,16 @@ namespace KokoSim.Unity.Tournament
             gradeCell.Add(UiComponents.GradeChip(m.Grade, UiComponents.GradeChipSize.Sm));
             row.Add(gradeCell);
             row.Add(Cell(m.Hand, "tp-mc--hand"));
-            row.Add(StatCell(m.Stat1));
-            row.Add(StatCell(m.Stat2));
-            row.Add(StatCell(m.Stat3));
+            row.Add(StatCell(m.Avg));
+            row.Add(StatCell(m.HomeRuns));
+            row.Add(StatCell(m.Rbi));
+            row.Add(StatCell(m.Era));
+            row.Add(StatCell(m.Innings));
+            row.Add(StatCell(m.StrikeOuts));
             return row;
         }
 
-        /// <summary>今大会成績の1セル。数字だけのセルなのでコンデンス数字（.f-num・UI原則③）。</summary>
+        /// <summary>成績の1セル（6列共通）。数字だけのセルなのでコンデンス数字（.f-num・UI原則③）。</summary>
         private static Label StatCell(string text)
         {
             var l = UiComponents.SetInnings(Cell("", "tp-mc--st"), text);
