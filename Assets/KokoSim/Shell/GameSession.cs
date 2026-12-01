@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using KokoSim.Engine.Career;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Analytics.Events;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Tournaments;
@@ -173,6 +174,11 @@ namespace KokoSim.Unity.Shell
         /// 自校が関わった試合は全履歴、他校同士は直近2年（OPEN-QUESTIONS Q15 未決3）。閲覧画面は別 issue。
         /// </summary>
         public MatchReplayBook MatchReplays { get; private set; } = new MatchReplayBook();
+
+        /// <summary>
+        /// 自校の試合（公式戦と練習試合）の1球・1打席・1打球の記録（設計書24・issue #1912）。分析の指標はここから計算する。
+        /// </summary>
+        public AnalyticsEventStore Analytics { get; private set; } = new AnalyticsEventStore();
 
         /// <summary>いま解いている自校の一戦の入力の控え（<see cref="PlayerMatchResolver"/> が積み、終局の記録が取り出す）。</summary>
         public PendingOwnReplay PendingReplay { get; set; }
@@ -1056,6 +1062,14 @@ namespace KokoSim.Unity.Shell
             RecordMatchForManagerGrowth(result, managerIsAway, PracticeOpponent);
             ApplyBatteryInnings(result, managerIsAway, isOfficial: false);
             ApplyLeftExperienceGrowth(result, managerIsAway, isOfficial: false);
+            // 年度は GameClock から引く（Year は大会に入るときしか更新されない）。月日は無し。
+            RecordAnalytics(result, new GameEventHeader
+            {
+                Year = GameClock.YearIndex, Week = _practiceWeek, RoundName = "練習試合",
+                OpponentId = PracticeOpponent?.Id ?? GameEventHeader.UnknownOpponent,
+                OpponentName = PracticeOpponent?.Name ?? "", OpponentTier = PracticeOpponent?.Tier ?? default,
+                ManagerIsAway = managerIsAway,
+            });
             // 練習試合も自校の試合＝再生データを残す（大会ではないので Kind は null）。
             StoreOwnReplay(result, null, 0, 0, "練習試合", -1, NotableReason.OwnSchool);
             ClearPracticeMatchFlow();
@@ -1165,9 +1179,27 @@ namespace KokoSim.Unity.Shell
                 OwnRuns = outcome.ManagerScore, OpponentRuns = outcome.OpponentScore, MercyEnded = outcome.MercyEnded,
             };
             MatchHistory.Add(outcome.Detail is { } detail ? MatchRecordFactory.From(detail, meta) : meta);
+            RecordAnalytics(outcome.Detail, new GameEventHeader
+            {
+                Year = Year, Week = GameClock.Week, Month = month, Day = day, Kind = Kind, RoundName = outcome.RoundName,
+                IsOfficial = true, OpponentId = outcome.OpponentId, OpponentName = outcome.OpponentName,
+                OpponentTier = outcome.OpponentTier, ManagerIsAway = outcome.ManagerWasAway,
+            });
             var reasons = NotableReason.OwnSchool;
             if (Kind == TournamentKind.SummerKoshien || Kind == TournamentKind.SenbatsuKoshien) reasons |= NotableReason.Koshien;
             StoreOwnReplay(outcome.Detail, Kind, month, day, outcome.RoundName, matchDay, reasons);
+        }
+
+        /// <summary>
+        /// 自校の1試合の記録を分析の台帳へ積む（設計書24・issue #1912）。詳細の無い試合は積まない。<see cref="StoreOwnReplay"/> が
+        /// <see cref="PendingReplay"/> を空にするので、その前に呼ぶ。乱数を使わない＝試合・帯・決定論に影響しない。
+        /// </summary>
+        private void RecordAnalytics(GameResult detail, GameEventHeader header)
+        {
+            if (detail == null) return;
+            var grades = new Dictionary<int, int>();
+            foreach (var p in RosterService.Active) grades[p.Id] = p.Grade;
+            Analytics.Record(detail, header with { OwnGrades = grades }, PendingReplay?.ResolveInputs());
         }
 
         /// <summary>
@@ -1522,6 +1554,7 @@ namespace KokoSim.Unity.Shell
             s.MatchRecords = MatchHistory;
             MatchReplays.Prune(Year);   // 他校同士の古い試合は保存の前に落とす（直近2年だけ・issue #1580）
             s.MatchReplays = MatchReplays;
+            s.Analytics = Analytics;
             s.Tournament = CaptureTournament();
             s.Koshien = CaptureSpectatedKoshien();
             s.Senbatsu = CaptureSpectatedSenbatsu();
@@ -1642,6 +1675,7 @@ namespace KokoSim.Unity.Shell
             History = s.TournamentHistory;
             MatchHistory = s.MatchRecords;
             MatchReplays = s.MatchReplays ?? new MatchReplayBook();
+            Analytics = s.Analytics ?? new AnalyticsEventStore();
             ClearTransient();
             LastLineup = s.LastLineup;   // ClearTransient の後（一時状態と違いセーブに載る＝ロードで戻す）
             MomentumLevel = s.MomentumLevel;   // 同上（v24・issue #863）
@@ -1731,6 +1765,7 @@ namespace KokoSim.Unity.Shell
             History = new TournamentHistory();
             MatchHistory = new MatchRecordBook();
             MatchReplays = new MatchReplayBook();
+            Analytics = new AnalyticsEventStore();
             PendingReplay = null;
             Year = 1;
             MomentumLevel = 0;

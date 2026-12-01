@@ -1,10 +1,13 @@
 using System.Collections.Generic;
+using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Replay;
+using KokoSim.Engine.Stats;
 
 namespace KokoSim.Engine.Analytics.Events;
 
 /// <summary>
 /// 自校の試合の記録の台帳（設計書24 §10.3）。積んだ順＝古い順。選手は（校ID, 選手ID）で引く。
-/// 保存・転任での付け替えは P4（issue #1912）。
+/// 試合が終わるたびに <see cref="Record"/> で積み、セーブ（AnalyticsSaves）に全部残す（issue #1912）。
 /// </summary>
 public sealed class AnalyticsEventStore
 {
@@ -17,6 +20,46 @@ public sealed class AnalyticsEventStore
     {
         if (!game.IsEmpty) _games.Add(game);
     }
+
+    /// <summary>次に積む試合の通し番号（1始まり）。</summary>
+    public int NextSequence => _games.Count == 0 ? 1 : _games[_games.Count - 1].Header.Sequence + 1;
+
+    /// <summary>
+    /// 終わった1試合を記録にして積む。通し番号・回転数・球場はここで埋める（<paramref name="inputs"/> は試合を解いた入力。
+    /// 無ければ回転数と球場は空）。保存する桁へ丸めてから積む。乱数を引かない。デバッグの試合は積まない。
+    /// </summary>
+    public void Record(GameResult result, GameEventHeader header, MatchReplayInputs? inputs)
+    {
+        var h = header with { Sequence = NextSequence };
+        if (inputs is not null)
+        {
+            var spins = new List<PitchSpinLine>();
+            spins.AddRange(PitchSpinLines.Of(inputs.Away, true, inputs.Ctx.Pitching, inputs.Ctx.Batting.AbilityEffect));
+            spins.AddRange(PitchSpinLines.Of(inputs.Home, false, inputs.Ctx.Pitching, inputs.Ctx.Batting.AbilityEffect));
+            h = h with { StadiumId = inputs.Ctx.StadiumId, Spins = spins };
+        }
+        Add(GameEventRounding.Round(GameEventFactory.From(result, h)));
+    }
+
+    /// <summary>
+    /// 転任で「戦った自校」のキーを付け替える（<see cref="MatchRecordBook.HandOverSchool"/> と同じ）。
+    /// 転任先の部員はIDが振り直されるので、相手校として当たった試合の相手側はつながない（issue #1912）。
+    /// </summary>
+    public void HandOverSchool(int departingSchoolId, int arrivingSchoolId)
+    {
+        for (var i = 0; i < _games.Count; i++)
+        {
+            var h = _games[i].Header;
+            var sid = h.SchoolId == MatchRecordBook.ManagerKey ? departingSchoolId
+                : h.SchoolId == arrivingSchoolId ? MatchRecordBook.ManagerKey : h.SchoolId;
+            var linked = h.OpponentLinked && h.OpponentId != arrivingSchoolId;
+            if (sid != h.SchoolId || linked != h.OpponentLinked)
+                _games[i] = _games[i] with { Header = h with { SchoolId = sid, OpponentLinked = linked } };
+        }
+    }
+
+    /// <summary>セーブ復元専用。</summary>
+    public void Clear() => _games.Clear();
 
     /// <summary>その選手が打者として終えた打席（未決着は入らない）。</summary>
     public IEnumerable<(GameEventLog Game, PlateAppearanceEvent Pa)> PlateAppearancesOf(PlayerKey player)

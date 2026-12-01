@@ -46,6 +46,11 @@ public sealed record GameEventHeader
     public bool IsOfficial { get; init; }
     public int OpponentId { get; init; } = UnknownOpponent;
     public string OpponentName { get; init; } = "";
+    /// <summary>
+    /// 相手校の選手IDがいまも相手校の帳簿とつながるか。監督がその学校へ転任すると部員のIDが振り直されるので、
+    /// それ以前の対戦の相手側は切る（別人と同じキーになるのを防ぐ・issue #1912）。
+    /// </summary>
+    public bool OpponentLinked { get; init; } = true;
     /// <summary>相手校のその試合当時のティア。</summary>
     public Tier OpponentTier { get; init; }
     public string? StadiumId { get; init; }
@@ -61,7 +66,7 @@ public sealed record GameEventHeader
     {
         if (playerId is not { } id) return null;
         if (isAway == ManagerIsAway) return new PlayerKey(SchoolId, id);
-        return OpponentId == UnknownOpponent ? null : new PlayerKey(OpponentId, id);
+        return OpponentId == UnknownOpponent || !OpponentLinked ? null : new PlayerKey(OpponentId, id);
     }
 }
 

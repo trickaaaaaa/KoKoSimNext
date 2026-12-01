@@ -521,7 +521,7 @@ public sealed class MetricTests
     public void Trend_IsByGradeAndPeriod_AndBreaksWhereThereAreNoGames()
     {
         GameEventLog G(int grade, int week, R result) => Game(
-            Header(week: week) with { OwnGrades = new Dictionary<int, int> { [5] = grade } }, Pa(result));
+            Header(week: week, kind: null) with { OwnGrades = new Dictionary<int, int> { [5] = grade } }, Pa(result));
         var calc = new MetricCalculator(Store(G(1, 14, R.Single), G(2, 5, R.Strikeout), G(2, 30, R.Single), G(2, 40, R.InPlayOut)));
         var trend = calc.Trend("A12", new AnalyticsQuery(Batter));
         Assert.Equal(new double?[] { null, 1.0, null, 0.0, null, 0.5, null, null, null }, trend.Select(t => t.Value.Value));
@@ -686,7 +686,7 @@ public sealed class MetricTests
         var store = new AnalyticsEventStore();
         for (var i = 0; i < results.Length; i++)
             store.Add(GameEventFactory.From(results[i], Header(seq: i, tier: i % 3 == 0 ? Tier.S : Tier.G, year: 1 + i / 6,
-                kind: i % 2 == 0 ? TournamentKind.Autumn : TournamentKind.SummerKoshien, week: 20) with
+                kind: i % 2 == 0 ? TournamentKind.Autumn : TournamentKind.Jingu, week: 20) with
                 { OwnGrades = results[i].AwayBatting.Where(b => b.SourceId is not null).Select(b => b.SourceId!.Value)
                     .Concat(results[i].AwayPitching.Where(p => p.SourceId is not null).Select(p => p.SourceId!.Value)).Distinct().ToDictionary(x => x, _ => 2) }));
         var calc = new MetricCalculator(store);
