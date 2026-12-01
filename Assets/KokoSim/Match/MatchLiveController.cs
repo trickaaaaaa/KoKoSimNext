@@ -144,6 +144,12 @@ namespace KokoSim.Unity.Match
         public static string ForceOverrideForCapture;
 
         /// <summary>
+        /// 【開発用・エディタ限定】デモ試合の球場の差し替え口（issue #1844）。デモは球場を持たず standard で描くので、
+        /// 甲子園・神宮の観客の見え方を撮るときだけ球場ID（data/stadiums.yaml の id）を与える。既定 null＝従来と完全一致。
+        /// </summary>
+        public static string StadiumIdOverrideForCapture;
+
+        /// <summary>
         /// 【開発用・エディタ限定】場面ジャンプで始めた試合の校名（先攻・後攻）。撮影レシピの <c>teams</c>。
         /// 既定 null＝engine の仮名（「遠征校(C)」など）とデモの校名のまま＝従来と完全一致。
         /// 指定すると掲示板（engine の Team.Name）と左右の打順表の校名が同じ名前になり、デモ用の控え
@@ -4704,6 +4710,9 @@ namespace KokoSim.Unity.Match
             // 球場寸法は判定と同じもの（issue #771）。県大会の決勝なら県営級（両翼100m）で描く
             DuelStageRig.InitialField = _prog?.Field;
             DuelStageRig.InitialStadiumId = _prog?.StadiumId;   // issue #905
+#if UNITY_EDITOR
+            if (!string.IsNullOrEmpty(StadiumIdOverrideForCapture)) DuelStageRig.InitialStadiumId = StadiumIdOverrideForCapture;
+#endif
             var rig = new DuelStageRig();
             DuelStageRig.InitialTeamColors = null;   // 静的な受け渡し窓は使ったら必ず閉じる
             DuelStageRig.InitialField = null;
