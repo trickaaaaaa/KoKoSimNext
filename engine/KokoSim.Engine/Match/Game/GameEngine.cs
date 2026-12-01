@@ -75,6 +75,9 @@ public sealed record GameResult
     /// <summary>盗塁の企図（起きた順・両軍。設計書24 §9・issue #1908）。観測専用＝決定論digestには含めない。</summary>
     public IReadOnlyList<StealAttemptEvent> StealLog { get; init; } = Array.Empty<StealAttemptEvent>();
 
+    /// <summary>盗塁死を除く、打席の外の走塁アウト（設計書24 §9・issue #1909）。観測専用＝決定論digestには含めない。</summary>
+    public IReadOnlyList<RunnerOutEvent> RunnerOutLog { get; init; } = Array.Empty<RunnerOutEvent>();
+
     /// <summary>個人打撃成績（打順順9人）。</summary>
     public IReadOnlyList<BattingLine> AwayBatting { get; init; } = Array.Empty<BattingLine>();
     public IReadOnlyList<BattingLine> HomeBatting { get; init; } = Array.Empty<BattingLine>();
@@ -128,6 +131,9 @@ public sealed record GameResult
 
     /// <summary>注入シナリオid（設計書17 §3.4）。非nullなら開始状態が baseline と違う＝digest対象外。</summary>
     public string? ScenarioId { get; init; }
+
+    /// <summary>項目が多いので自動生成に任せない（ブラウザ版のコンパイルが通らない。LargeRecordHashCodeTests）。等値比較は record のまま。</summary>
+    public override int GetHashCode() => GetType().GetHashCode();
 
     public bool HomeWon => HomeRuns > AwayRuns;
     public bool Tied => HomeRuns == AwayRuns;
@@ -471,6 +477,7 @@ public static class GameEngine
             TimeoutLog = p.Timeouts,
             UnresolvedPlateAppearances = p.UnresolvedPlateAppearances,
             StealLog = p.StealLog,
+            RunnerOutLog = p.RunnerOutLog,
             AwayBatting = away.BuildBattingLines(),
             HomeBatting = home.BuildBattingLines(),
             AwayPitching = away.BuildPitchingLines(),
@@ -1028,6 +1035,11 @@ public static class GameEngine
                     inning, isTop, log.Count, session.PitchCount + 1, target, success, pitchout,
                     PlayerRef(runner), PlayerRef(currentPitcher), PlayerRef(defense.Catcher)));
 
+            // 打席の外の走塁アウトを控える（issue #1909・観測専用）。盗塁死以外の RecordRunnerOut と対で呼ぶ。
+            void LogRunnerOut(Player runner, RunnerOutKind kind, int pitchNumber)
+                => p.RunnerOutLog.Add(new RunnerOutEvent(
+                    inning, isTop, log.Count, pitchNumber, kind, PlayerRef(runner), PlayerRef(currentPitcher)));
+
             // 采配窓で継投・代打が入ったとき（プレイヤーの手動交代。AI・一括シムはここへ来ない＝帯不変）、
             // この打席の投手・打者を差し替えて実効能力・打席文脈・AtBatSession を組み直す。頭の窓は上で束縛より
             // 前に開いたので通常ここへは来ないが、打席途中の窓（クリック中断→交代）では毎回ここで拾う＝
@@ -1040,10 +1052,12 @@ public static class GameEngine
                 var nextPitcher = defense.CurrentPitcher;
                 if (!defense.IsSamePerson(currentPitcher, nextPitcher))
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
-                        session.PitchCount + 1, IsPitcher: true, PlayerRef(currentPitcher), PlayerRef(nextPitcher)));
+                        session.PitchCount + 1, IsPitcher: true, PlayerRef(currentPitcher), PlayerRef(nextPitcher),
+                        currentPitcher.Throws));
                 if (!offense.IsSamePerson(batter, nextBatter))
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
-                        session.PitchCount + 1, IsPitcher: false, PlayerRef(batter), PlayerRef(nextBatter)));
+                        session.PitchCount + 1, IsPitcher: false, PlayerRef(batter), PlayerRef(nextBatter),
+                        batter.Bats));
                 batter = offense.PeekBatter();
                 currentPitcher = defense.CurrentPitcher;
                 paPitcher = currentPitcher;
@@ -1280,6 +1294,7 @@ public static class GameEngine
                         offense.PickoffCount++;
                         outs++;
                         defense.RecordRunnerOut(currentPitcher); // 牽制死も投球回に数える（完投=27アウトの保証）
+                        LogRunnerOut(bases.First, RunnerOutKind.Pickoff, session.PitchCount + 1);
                         bases.First = null;
                         if (outs >= 3) { stealEndedHalf = true; break; }
                     }
@@ -1399,6 +1414,7 @@ public static class GameEngine
                         offense.PickoffCount++;
                         outs++;
                         defense.RecordRunnerOut(currentPitcher); // 牽制死も投球回に数える
+                        LogRunnerOut(bases.Second, RunnerOutKind.Pickoff, session.PitchCount + 1);
                         bases.Second = null;
                         if (outs >= 3) { stealEndedHalf = true; break; }
                     }
@@ -1664,6 +1680,7 @@ public static class GameEngine
                         defense.RecordRunnerOut(currentPitcher);
                     }
                     bases.First = null;
+                    if (!caughtSafe) LogRunnerOut(caughtRunner, RunnerOutKind.HitAndRun, session.PitchCount);
 
                     // 再生データ（issue #1051）: 憤死・進塁の走塁勝負を普通の二盗と同じ絵で見せる。成否は上の抽選で
                     // 確定済み＝ここは乱数を引かない。秒は判定の期待値（StealResolver.Forced＝ゆらぎ0・送球の逸れは
@@ -1701,6 +1718,7 @@ public static class GameEngine
                     bases.Third = null;
                     outs++;
                     defense.RecordRunnerOut(currentPitcher); // スクイズ挟殺も投球回に数える
+                    LogRunnerOut(rundownRunner, RunnerOutKind.SqueezeRundown, session.PitchCount);
                     if (ctx.CaptureTimelines)
                     {
                         squeezeRundownPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
@@ -3448,6 +3466,8 @@ public sealed class GameProgress
     public List<UnresolvedPlateAppearance> UnresolvedPlateAppearances { get; } = new();
     /// <summary>盗塁の企図（issue #1908）。観測専用。</summary>
     public List<StealAttemptEvent> StealLog { get; } = new();
+    /// <summary>盗塁死を除く、打席の外の走塁アウト（issue #1909）。観測専用。</summary>
+    public List<RunnerOutEvent> RunnerOutLog { get; } = new();
     /// <summary>継投のログ（issue #209 表現。継投・投野交代・野手登板の各1件）。観測専用＝試合結果・決定論には影響しない。</summary>
     public List<PitchingChangeEvent> PitchingChanges { get; } = new();
 
