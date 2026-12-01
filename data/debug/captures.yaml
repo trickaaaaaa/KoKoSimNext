@@ -1001,8 +1001,8 @@ captures:
     attempts: 1
     force: SlowHandleGrounder
     cards: [def-infield-in]
-    shots: [start, start+0.15, start+0.3]
-    video: {from: start, to: start+0.6, fps: 30}
+    shots: [1.0, 1.4, 1.7]
+    video: {from: 1.0, to: 2.0, fps: 30}
     probes: [FielderDiag]
 
   - id: formation-outfield-in-1936
@@ -1013,8 +1013,8 @@ captures:
     attempts: 1
     force: Single
     cards: [def-outfield-in]
-    shots: [start, start+0.15, start+0.3]
-    video: {from: start, to: start+0.6, fps: 30}
+    shots: [1.0, 1.4, 1.7]
+    video: {from: 1.0, to: 2.0, fps: 30}
     probes: [FielderDiag]
 
   - id: formation-outfield-deep-1936
@@ -1025,8 +1025,8 @@ captures:
     attempts: 1
     force: Single
     cards: [def-outfield-deep]
-    shots: [start, start+0.15, start+0.3]
-    video: {from: start, to: start+0.6, fps: 30}
+    shots: [1.0, 1.4, 1.7]
+    video: {from: 1.0, to: 2.0, fps: 30}
     probes: [FielderDiag]
 
   - id: formation-buntshift-1936
@@ -1037,8 +1037,8 @@ captures:
     attempts: 1
     force: BuntInPlay
     cards: [def-buntshift]
-    shots: [start, start+0.15, start+0.3]
-    video: {from: start, to: start+0.6, fps: 30}
+    shots: [1.0, 1.4, 1.7]
+    video: {from: 1.0, to: 2.0, fps: 30}
     probes: [FielderDiag]
 
   - id: formation-none-1936
@@ -1048,8 +1048,8 @@ captures:
     view: panel
     attempts: 1
     force: SlowHandleGrounder
-    shots: [start, start+0.15, start+0.3]
-    video: {from: start, to: start+0.6, fps: 30}
+    shots: [1.0, 1.4, 1.7]
+    video: {from: 1.0, to: 2.0, fps: 30}
     probes: [FielderDiag]
 
   # ── 1280×720 で見切れ・重なる箇所（ブラウザ版QA・issue #1533）──
