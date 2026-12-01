@@ -509,7 +509,6 @@ namespace KokoSim.Unity.Training
             foreach (var a in rows)
                 host.Add(UiComponents.AbilityRow(new AbilityRowData
                 {
-                    Icon = a.Icon,
                     Label = a.Jp,
                     Value = string.IsNullOrEmpty(a.ValueText) ? a.Value.ToString() : a.ValueText,
                     Pct = a.Value / 100f,

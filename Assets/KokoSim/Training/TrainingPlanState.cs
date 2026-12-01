@@ -55,7 +55,6 @@ namespace KokoSim.Unity.Training
     public sealed class AbilityRowInfo
     {
         public string Jp = "";
-        public string Icon = "";       // 漢字1文字アイコン
         public int Value;              // 内部値 0..100（バー割合・ランクの元）
         public string Grade = "";      // ランク S〜G（空＝チップ無し）
         public string TypeLabel = "";  // 弾道のタイプ軸ラベル（非空ならランクの代わりに表示）
@@ -648,7 +647,6 @@ namespace KokoSim.Unity.Training
                 view.SelDefenseAptitudes.Add(new AbilityRowInfo
                 {
                     Jp = FieldPositionNames.Kanji2(pos),
-                    Icon = FieldPositionNames.Abbr(pos),
                     Value = sel.Aptitude(pos),
                     Grade = Tiers.FromStrength(sel.Aptitude(pos)).ToString(),
                 });
@@ -674,7 +672,7 @@ namespace KokoSim.Unity.Training
         private static AbilityRowInfo AbilityInfoOf(DevelopingPlayer p, AbilityKind k)
         {
             var v = p.Level(k);
-            var info = new AbilityRowInfo { Jp = AbilityJp(k), Icon = AbilityIcon(k), Value = v };
+            var info = new AbilityRowInfo { Jp = AbilityJp(k), Value = v };
             if (k == AbilityKind.LaunchTendency)
                 info.TypeLabel = KokoSim.Unity.Shell.LaunchTendencyLabels.Jp(v);
             else
@@ -689,23 +687,6 @@ namespace KokoSim.Unity.Training
             }
             return info;
         }
-
-        private static string AbilityIcon(AbilityKind k) => k switch
-        {
-            AbilityKind.Contact => "ミ",
-            AbilityKind.Power => "パ",
-            AbilityKind.LaunchTendency => "弾",
-            AbilityKind.Discipline => "選",
-            AbilityKind.Speed => "走",
-            AbilityKind.ArmStrength => "肩",
-            AbilityKind.Fielding => "守",
-            AbilityKind.Catching => "捕",
-            AbilityKind.Velocity => "速",
-            AbilityKind.Control => "制",
-            AbilityKind.Stamina => "ス",
-            AbilityKind.PitchRank => "球",
-            _ => "能",
-        };
 
         // 「この配分で伸びる能力」に並べる能力。野手11→投手5。変化球（球種）は出さない（キレに含まれる）。
         private static readonly AbilityKind[] FielderGrowthOrder =
