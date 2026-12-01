@@ -350,18 +350,20 @@ public static class AnalyticsProfile
         bool Risp(PlateAppearanceEvent p) => p.BaseSecondBefore || p.BaseThirdBefore;
         bool Late(PlateAppearanceEvent p) => p.Inning >= 7;
         bool Lefty(PlateAppearanceEvent p) => p.PitcherThrows == Handedness.Left;
+        GameEventLog[]? slowStarterLogs = null;
         foreach (var (name, metric, batting, change, f) in new (string, string, bool, Func<Player, Player>, Func<PlateAppearanceEvent, bool>)[]
                  {
                      ("チャンス○", "得点圏打率", true, With(Skill.ClutchHitter), Risp),
                      ("チャンス×", "得点圏打率", true, With(Skill.ChokeHitter), Risp),
                      ("ピンチ○", "得点圏の被打率", false, With(Skill.ClutchPitcher), Risp),
                      ("ピンチ×", "得点圏の被打率", false, With(Skill.ChokePitcher), Risp),
-                     ("尻上がり（投手）", "終盤の被打率", false, With(Skill.SlowStarterPitch), Late),
+                     ("尻上がり（投手）", "終盤の被打率（救援込み・効きは5b）", false, With(Skill.SlowStarterPitch), Late),
                      ("目慣れ（野手）", "終盤の打率", true, With(Skill.SlowStarterBat), Late),
                      ("対左の経験ゼロ", "対左投手打率", true, p => p with { LeftExperiencePa = 0 }, Lefty),
                  })
         {
             var logs = Play(change);
+            if (name == "尻上がり（投手）") slowStarterLogs = logs;
             var (a, b) = (Count(none, batting, f), Count(logs, batting, f));
             var (c, d) = (Count(none, batting, p => !f(p)), Count(logs, batting, p => !f(p)));
             if (a.Ab == 0 || b.Ab == 0 || c.Ab == 0 || d.Ab == 0) { L(sb, $"| {name} | {metric} | - | - | - | - | - | - |"); continue; }
@@ -369,6 +371,63 @@ public static class AnalyticsProfile
             var se = Math.Sqrt(r0 * (1 - r0) / a.Ab + r1 * (1 - r1) / b.Ab);
             var need = Math.Abs(diff) > 2 * se ? (4 * r0 * (1 - r0) / (diff * diff)).ToString("0", CultureInfo.InvariantCulture) : "差が誤差の内";
             L(sb, $"| {name} | {metric} | {r0:0.000} | {r1:0.000} | {diff:+0.000;-0.000} | {(double)d.H / d.Ab - (double)c.H / c.Ab:+0.000;-0.000} | {se:0.000} | {need} |");
+        }
+        if (slowStarterLogs is not null) SlowStarterPitchBreakdown(sb, none, slowStarterLogs);
+    }
+
+    /// <summary>
+    /// 尻上がり（投手）の切り分け（issue #1941）。上の表は救援も含めた「7回以降」で測るので、効く形（登板からの対戦打者数で伸びる）を
+    /// 先発だけ・登板からの対戦打者数別に測り直す。自校が守っている打席だけ。先発＝自校の最初の投手。
+    /// </summary>
+    private static void SlowStarterPitchBreakdown(StringBuilder sb, GameEventLog[] none, GameEventLog[] with)
+    {
+        var buckets = new (string Name, int From, int To)[] { ("1〜9人目", 0, 8), ("10〜18人目", 9, 17), ("19〜27人目", 18, 26), ("28人目〜", 27, int.MaxValue) };
+        // 先発の打席だけを、その投手が登板から何人目かと一緒に集める。
+        List<(int PriorBf, int Inning, PlateAppearanceResult R)> Collect(GameEventLog[] logs, bool starterOnly)
+        {
+            var list = new List<(int, int, PlateAppearanceResult)>();
+            foreach (var g in logs)
+            {
+                var bf = new Dictionary<int, int>();
+                int? starter = null;
+                foreach (var pa in g.PlateAppearances)
+                {
+                    if (OwnBatting(g, pa) || pa.PitcherId is not { } id) continue;
+                    starter ??= id;
+                    if (!pa.IsResolved) continue;
+                    var prior = bf.GetValueOrDefault(id);
+                    bf[id] = prior + 1;
+                    if ((id == starter) == starterOnly) list.Add((prior, pa.Inning, pa.Result!.Value));
+                }
+            }
+            return list;
+        }
+        string Cell(List<(int PriorBf, int Inning, PlateAppearanceResult R)> xs, List<(int PriorBf, int Inning, PlateAppearanceResult R)> ys)
+        {
+            double Rate(List<(int PriorBf, int Inning, PlateAppearanceResult R)> v, Func<PlateAppearanceResult, bool> num, Func<PlateAppearanceResult, bool> den)
+            { var d = v.Count(x => den(x.R)); return d == 0 ? double.NaN : (double)v.Count(x => num(x.R)) / d; }
+            string One(Func<PlateAppearanceResult, bool> num, Func<PlateAppearanceResult, bool> den)
+            {
+                var (r0, r1) = (Rate(xs, num, den), Rate(ys, num, den));
+                int n0 = xs.Count(x => den(x.R)), n1 = ys.Count(x => den(x.R));
+                if (n0 == 0 || n1 == 0) return "-";
+                var se = Math.Sqrt(r0 * (1 - r0) / n0 + r1 * (1 - r1) / n1);
+                return $"{r0:0.000}→{r1:0.000} ({r1 - r0:+0.000;-0.000}±{se:0.000})";
+            }
+            return $"{xs.Count}/{ys.Count} | {One(r => r.IsHit(), r => r.IsAtBat())} | {One(r => r == PlateAppearanceResult.Walk, _ => true)} | {One(r => r == PlateAppearanceResult.Strikeout, _ => true)}";
+        }
+        L(sb, $"");
+        L(sb, $"### 5b. 尻上がり（投手）の切り分け（無し→有り・差±標準誤差・自校が守る打席）");
+        L(sb, $"");
+        L(sb, $"| 対象 | 区切り | 打席（無し/有り） | 被打率 | 四球率 | 三振率 |");
+        L(sb, $"|---|---|---|---|---|---|");
+        foreach (var (label, starterOnly) in new[] { ("先発", true), ("救援", false) })
+        {
+            var (a, b) = (Collect(none, starterOnly), Collect(with, starterOnly));
+            foreach (var (bn, from, to) in buckets)
+                L(sb, $"| {label} | 登板から{bn} | {Cell(a.Where(x => x.PriorBf >= from && x.PriorBf <= to).ToList(), b.Where(x => x.PriorBf >= from && x.PriorBf <= to).ToList())} |");
+            foreach (var (bn, from, to) in new[] { ("1〜3回", 1, 3), ("4〜6回", 4, 6), ("7回〜", 7, 99) })
+                L(sb, $"| {label} | {bn} | {Cell(a.Where(x => x.Inning >= from && x.Inning <= to).ToList(), b.Where(x => x.Inning >= from && x.Inning <= to).ToList())} |");
         }
     }
 
