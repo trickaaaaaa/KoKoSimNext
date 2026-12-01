@@ -1926,6 +1926,44 @@ records:
   qualified_plate_appearances_per_game: 2.0   # 規定打席＝チーム試合数×この係数（NPBは3.1）
   qualified_outs_per_game: 3.0                # 規定投球回＝チーム試合数×この係数[アウト]（3.0＝1試合1回）
 
+# --- 選手成績の詳細分析（設計書24。表示専用＝統計帯に影響しない）---
+analytics:
+  hard_min_ratio: 0.85                  # Hard の下限（初速÷満初速）。仮（#1911 で確定）
+  soft_max_ratio: 0.70                  # この比未満が Soft。仮（#1911 で確定）
+  hard_hit_min_kmh: 145.0               # Hard-Hit の下限[km/h]
+  statcast_hard_hit_kmh: 152.9          # 参考値（95mph）
+  barrel_min_kmh: 145.0                 # Barrel の初速の下限
+  barrel_low_base_deg: 24.0             # 角度の下限＝24°−0.7°×(初速−145)、8°で止める
+  barrel_low_per_kmh: 0.7
+  barrel_low_floor_deg: 8.0
+  barrel_high_base_deg: 40.0            # 角度の上限＝40°＋0.5°×(初速−145)、50°で止める
+  barrel_high_per_kmh: 0.5
+  barrel_high_cap_deg: 50.0
+  sweet_spot_min_deg: 8.0               # Sweet Spot（両端を含む）
+  sweet_spot_max_deg: 24.0
+  center_half_width_deg: 15.0           # センター方向とみなす方向の絶対値[°]
+  squared_up_ratio: 0.80                # 保留の指標（#1911 で要否を決める）
+  lob_home_run_factor: 1.4              # 仮（プロ野球の値。#1911 で確定）
+  fip_home_run: 13.0                    # 仮（同上）
+  fip_walk: 3.0                         # 仮（同上）
+  fip_strike_out: 2.0                   # 仮（同上）
+  fip_constant: 4.96                    # 仮（1000試合の失点基準）
+  strong_min_tier: B                    # 対強豪＝このティア以上
+  weak_max_tier: E                      # 対弱小＝このティア以下
+  close_run_diff: 2                     # 接戦＝この点差以内
+  late_inning_from: 7                   # 終盤＝この回以降
+  recent_games: 10                      # 直近の試合数
+  spring_last_week: 12                  # 春＝第0〜12週
+  summer_last_week: 17                  # 夏＝第13〜17週
+  autumn_last_week: 49                  # 秋＝第18〜49週
+  min_plate_appearances: 20             # 打数・打席系の下限
+  min_batted_balls: 15                  # 打球系
+  min_fly_balls: 10                     # フライを分母にする指標
+  min_pitches: 50                       # 投球系
+  min_swings: 30                        # スイングを分母にする指標
+  min_batters_faced: 20                 # 投手の対戦打者系
+  min_pitch_type_pitches: 20            # 球種別
+
 # --- コールドゲーム（マーシールール。設計書05 §1.3, OPEN-QUESTIONS Q18）---
 # 「early_inning 回以降で early_diff 点差以上」または「late_inning 回以降で late_diff 点差以上」で成立。
 # 有効かどうかは現代ルールのトグル（GameContext.MercyRuleEnabled）が決める。
