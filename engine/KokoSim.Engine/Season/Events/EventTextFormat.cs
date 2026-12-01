@@ -35,6 +35,8 @@ public static class EventTextFormat
             "drafted", "missed",
             // 今日のMVP（issue #1745）。活躍の一文 {mvp_deed}（「4打数3安打、2打点」など）。postgame_mvp だけが渡す。
             "mvp_deed",
+            // 秋の地区大会の名（issue #1846）。「関東」「近畿」など。regional_qualified / regional_playoff / jingu_qualified だけが渡す。
+            "region",
         };
         foreach (var (k, _) in DisplayNames.Keys) keys.Add(k);
         return keys;

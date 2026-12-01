@@ -56,6 +56,18 @@ namespace KokoSim.Unity.Tournament
             Note("週: " + GameClock.Week + "（秋季大会後の連鎖が済んだ時点） mode=" + GameSession.Current.Mode
                 + " inTournament=" + GameSession.Current.InTournament
                 + (GameSession.Current.InTournament ? " kind=" + GameSession.Current.Kind : ""));
+            // 県大会の順位で地区大会へ・地区優勝で神宮大会へ進む会話が、1回ずつ積まれている（issue #1846）。
+            // 都大会・全道大会が地区大会を兼ねる地区では地区大会の会話は出ない。
+            var singlePref = RegionalFormatProvider.ForRegion(
+                KokoSim.Engine.Nation.PrefectureNames.RegionOf(NationService.PrefectureId))?.SinglePrefecture == true;
+            Check("地区大会へ進む会話が" + (singlePref ? "出ない（単独県開催）" : "1回だけ積まれた"),
+                CountQueued(RegionalQualifyScene.RegionalEventId) == (singlePref ? 0 : 1),
+                "count=" + CountQueued(RegionalQualifyScene.RegionalEventId));
+            Check("神宮大会へ進む会話が1回だけ積まれた", CountQueued(RegionalQualifyScene.JinguEventId) == 1,
+                "count=" + CountQueued(RegionalQualifyScene.JinguEventId));
+            foreach (var e in EventService.Pending)
+                if (e.Id == RegionalQualifyScene.RegionalEventId || e.Id == RegionalQualifyScene.JinguEventId)
+                    Note(e.Id + " 結果行: " + (e.Effect != null ? e.Effect.Sentence : "(なし)") + " ／ 要約: " + e.FeedText);
             var pending = GameSession.Current.PendingSenbatsuFieldIds;
             Check("センバツ32校が確定した", pending != null && pending.Count == 32,
                 "count=" + (pending == null ? 0 : pending.Count));
@@ -213,6 +225,13 @@ namespace KokoSim.Unity.Tournament
             _log.Append(ok ? "  ok   " : "  FAIL ").Append(what);
             if (!string.IsNullOrEmpty(detail)) _log.Append("  [").Append(detail).Append(']');
             _log.Append('\n');
+        }
+
+        private static int CountQueued(string eventId)
+        {
+            var n = 0;
+            foreach (var e in EventService.Pending) if (e.Id == eventId) n++;
+            return n;
         }
 
         private bool HasQueued(string eventId)

@@ -48,6 +48,20 @@ namespace KokoSim.Unity.Shell
             return true;
         }
 
+        /// <summary>
+        /// 地区大会（出場校決定戦）へ進むことをマネージャーが知らせる会話を積む（issue #1846）。呼び出し元は
+        /// 結果表示の後始末（<c>HomeState.DismissResult</c>）の中だけ＝保存できない局面で1回きりなのでロードで二重にならない。
+        /// </summary>
+        private static void PushQualifyScene(RegionalQualifyKind kind, string region, int myRank, int yearIndex)
+        {
+            var eventId = RegionalQualifyScene.EventIdOf(kind);
+            if (eventId == null) return;
+            var regionName = RegionDisplayName(region);
+            EventService.PushUncapped(eventId, null,
+                PresentedEffect.Good(RegionalQualifyScene.RegionalResultLine(kind, regionName, myRank)),
+                yearIndex, new Dictionary<string, string> { ["region"] = regionName });
+        }
+
         /// <summary>地区大会の出場校決定戦の実体か。決定戦は2校だけの一発勝負で、実際の地区大会は2校にならない。</summary>
         internal static bool IsPlayoff(TournamentKind kind, IReadOnlyCollection<School> field)
             => kind == TournamentKind.Regional && field != null && field.Count == 2;
@@ -99,7 +113,11 @@ namespace KokoSim.Unity.Shell
                 var placements = CollectPlacements(myRegion, fmt, calendarYear, myPlacement, out _);
                 var (_, candidates) = RegionalPlayoff.Split(fmt, calendarYear, placements);
                 var opponent = PlayoffOpponentOfManager(candidates, yearIndex);
-                if (opponent != null) return StartPlayoff(myRegion, yearIndex, opponent);
+                if (opponent != null)
+                {
+                    PushQualifyScene(RegionalQualifyKind.PlayoffPending, myRegion, myRank, yearIndex);
+                    return StartPlayoff(myRegion, yearIndex, opponent);
+                }
                 managerPlayoffWon = true;   // 組む相手が居ない（候補が奇数・県大会の結果欠け）＝不戦勝で進む
             }
 
@@ -138,7 +156,10 @@ namespace KokoSim.Unity.Shell
                 return JinguEntry.ContinueFrom(myRegion, placement, yearIndex);
             }
 
-            // 自校が出場枠内＝対話プレイ。
+            // 自校が出場枠内＝対話プレイ。出場が決まったことをマネージャーが会話で知らせる（issue #1846）。
+            PushQualifyScene(
+                RegionalQualifyScene.KindOf(false, myRank, berths, isPlayoffCandidate, managerPlayoffWon),
+                myRegion, myRank, yearIndex);
             var manager = ManagerSchool();
             // 他県の出場校は県大会を集計モデルで解いていて個人成績が無い＝試合中の相手の成績が「—」になる。
             // 勝ち上がった道のりだけを背景で打ち直して通算へ積む（issue #1850）。

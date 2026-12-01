@@ -58,6 +58,11 @@ namespace KokoSim.Unity.Shell
 
             if (championIsManager)
             {
+                // 地区王者として神宮大会へ進むことをマネージャーが会話で知らせる（issue #1846）。
+                var regionName = RegionalEntry.RegionDisplayName(myRegion);
+                EventService.PushUncapped(RegionalQualifyScene.JinguEventId, null,
+                    PresentedEffect.Good(RegionalQualifyScene.JinguResultLine(regionName, DisplayNames.Current.Jingu)),
+                    yearIndex, new Dictionary<string, string> { ["region"] = regionName });
                 var manager = RegionalEntry.ManagerSchool();
                 // 他地区の王者は県大会の個人成績が無い＝試合中の相手の成績が「—」になる。県大会の道のりを打ち直して通算へ積む
                 // （地区大会で積んだ校は積み済みの目印で飛ばす。issue #1850）。
