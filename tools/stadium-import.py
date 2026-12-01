@@ -7,6 +7,7 @@
     例: python3 -I tools/stadium-import.py ~/Downloads/jingu-stadium.obj data/stadiums/jingu --wing 97.5 --center 120
     左右非対称（issue #959）: --wing の代わりに --left 97 --right 99（+X 側＝一塁側＝右翼）
     例: python3 -I tools/stadium-import.py ~/Downloads/hokkaido-ballpark.obj data/stadiums/hokkaido_ballpark --left 97 --right 99 --center 121
+    焼き済みの OBJ だけ直す（元モデルが無いとき）: python3 -I tools/stadium-import.py --retrofit-foul-lines data/stadiums/koshien
 
 出力: <out_base>.obj / .mtl / .seats.tsv（tools/stadium-gen.py と同じ書式＝DuelStadiumBaker がそのまま焼ける）
 
@@ -14,6 +15,7 @@
   1. 本塁（home_plate の中心）を原点へ平行移動する
   2. 地面の層（芝・土・ライン等）の高さを詰める。
      2b. フェンスの曲線を engine の弧に寄せる（フェンスから外を半径方向に。内野は動かさない）
+     2c. ファウルラインの本塁側の端を、打席のボックスの前側の白線まで移す（外部モデルはボックスの内側まで引いている・issue #1933）
 外部モデルは層を数cmずつ積んでいるが、
      ゲームは選手の足を y=0 に置くので、そのままだと内野で足が埋まる。重なり順は保つ
   3. 判定と照合する部品（マウンド・投手板・塁・本塁）を standard の検証済み部品に差し替える。コーチスボックスの枠も standard のを足す
@@ -46,6 +48,12 @@ GROUND = {
     "field_lines", "bullpens", "bullpen_mounds",
 }
 GROUND_STEP = 0.002
+
+# ファウルライン（field_lines の塁線に沿う細い帯）の本塁側の端を置く位置（issue #1933）。
+# 5球場のボックスの前側の白線は z=0.88〜0.95＝中心 0.915。帯の端の中心をここへ置くと端（z≈0.88〜0.95）が白線に重なる
+FOUL_LINE_START_Z = 0.915
+FOUL_LINE_NEAR_M = 3.0   # 本塁からこの距離より内にある頂点が「始点側」
+FOUL_LINE_FAR_M = 30.0   # 本塁からこの距離より外にある頂点がある帯だけが塁線（ボックス・コーチスボックスの枠は短い）
 
 # standard の検証済み部品に差し替える（外部モデル側は捨てる）
 REPLACE_DROP = {"pitcher_mound", "pitcher_plate", "home_plate", "first_base", "second_base", "third_base"}
@@ -179,7 +187,42 @@ def stand_name(side, x, z):
     return "stand_first" if th > 0 else "stand_third"
 
 
+def retrofit_foul_lines(base):
+    """焼き済みの OBJ（<base>.obj）に 2c だけを当てる。元の外部モデルが手元に無い球場用。
+    書き出し直さず、動かす頂点の `v` 行だけを書き換える（甲子園は再取り込みすると無関係な差分が出る＝#1869 と同じ）。
+    動かす頂点がほかの部位の面と共有されていたら、巻き込まないよう止める。"""
+    path = base + ".obj"
+    V, groups, _ = parse_obj(path)
+    old = groups["field_lines"]
+    new, moved = move_foul_line_starts([(m, tuple(V[i] for i in f)) for m, f in old])
+    if not moved:
+        print(f"{base}: 動かす帯なし（変更なし）")
+        return
+    edit = {}
+    for (_, f), (_, tri) in zip(old, new):
+        for i, p in zip(f, tri):
+            if p != V[i]:
+                edit[i] = p
+    others = {i for g, fs in groups.items() if g != "field_lines" for _, f in fs for i in f}
+    if edit.keys() & others:
+        sys.exit("動かす頂点がほかの部位と共有されている")
+    with open(path) as fh:
+        lines = fh.read().split("\n")
+    k = -1
+    for n, line in enumerate(lines):
+        if line.startswith("v "):
+            k += 1
+            if k in edit:
+                lines[n] = "v %g %g %g" % edit[k]
+    with open(path, "w") as fh:
+        fh.write("\n".join(lines))
+    print(f"{base}: ファウルラインの始点を移した {moved} 本（頂点 {len(edit)}）")
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--retrofit-foul-lines":
+        retrofit_foul_lines(sys.argv[2])
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
     ap.add_argument("out")
@@ -251,6 +294,12 @@ def main():
                 name = RENAME.get(g, g)
             emit(name, m, tri)
 
+    # 2c. ファウルラインの始点をボックスの前側の白線へ
+    if "field_lines" in out:
+        out["field_lines"], moved = move_foul_line_starts(out["field_lines"])
+        if moved:
+            print(f"ファウルラインの始点を移した: {moved} 本")
+
     # 3. standard の検証済み部品を差し込む（材質名は std_ を付けて衝突させない）
     sV, sgroups, smtllib = parse_obj(a.std + ".obj")
     smtl = parse_mtl(a.std + ".mtl")
@@ -270,6 +319,58 @@ def main():
     print(f"部位 {len(out)} / 三角形 {tris} / 座席の列 {len(seat_rows)} / 捨てた部位 {dropped}")
     print(f"本塁の移動 ({-hx:.3f}, {-hz:.3f}) / 地面の層 {len(levels)} 段 / フェンス高 {fence_height(out):.3f} m")
     print("フェンスの寄せ（方位: 元→判定）: " + " ".join(f"{d:g}°:{m:.2f}→{e:.2f}" for d, m, e in fence_fix))
+
+
+# ── ファウルラインの始点 ─────────────────────────────────────
+
+def move_foul_line_starts(faces):
+    """field_lines の三角形 [(mat, (p0,p1,p2))] のうち、塁線に沿う帯（本塁の近くから遠くへ伸びる平らな2枚）の
+    本塁側の端の頂点を、帯の方向へずらして、端の中心を z=FOUL_LINE_START_Z に置く。
+    帯の幅・向き・外野側の終点は変えない。厚みのある帯（神宮・側面を持つ＝平らでない）、始点が既に
+    ボックスの前側より外にある帯、本塁の後ろ側の線は何もしない。戻り値は (新しい三角形, 動かした帯の数)。"""
+    def dist(p):
+        return math.hypot(p[0], p[2])
+
+    strips = {1: [], -1: []}   # 帯（一塁側 +X・三塁側 -X）ごとの三角形の番号
+    for k, (_, tri) in enumerate(faces):
+        d = [dist(p) for p in tri]
+        if min(d) >= FOUL_LINE_NEAR_M or max(d) <= FOUL_LINE_FAR_M:
+            continue
+        if len({round(p[1], 5) for p in tri}) != 1 or any(p[2] <= 0 for p in tri):
+            continue   # 厚みのある帯・本塁の後ろ
+        cx = sum(p[0] for p in tri)
+        if cx != 0:
+            strips[1 if cx > 0 else -1].append(k)
+
+    shift = {}   # 頂点の座標（丸め） -> 新しい座標
+    moved = 0
+    for ks in strips.values():
+        if not ks:
+            continue
+        pts = [p for k in ks for p in faces[k][1]]
+        near = {tuple(round(c, 4) for c in p): p for p in pts if dist(p) < FOUL_LINE_NEAR_M}
+        far = [p for p in pts if dist(p) >= FOUL_LINE_NEAR_M]
+        if len(near) != 2 or not far:
+            continue
+        nv = list(near.values())
+        cx, cz = (nv[0][0] + nv[1][0]) / 2, (nv[0][2] + nv[1][2]) / 2
+        fx = sum(p[0] for p in far) / len(far)
+        fz = sum(p[2] for p in far) / len(far)
+        ln = math.hypot(fx - cx, fz - cz)
+        ux, uz = (fx - cx) / ln, (fz - cz) / ln
+        if uz <= 0 or cz >= FOUL_LINE_START_Z - 1e-6:
+            continue
+        s = (FOUL_LINE_START_Z - cz) / uz
+        for key, p in near.items():
+            shift[key] = (p[0] + ux * s, p[1], p[2] + uz * s)
+        moved += 1
+
+    if not moved:
+        return faces, 0
+    out = []
+    for m, tri in faces:
+        out.append((m, tuple(shift.get(tuple(round(c, 4) for c in p), p) for p in tri)))
+    return out, moved
 
 
 # ── フェンスの曲線合わせ ─────────────────────────────────────
