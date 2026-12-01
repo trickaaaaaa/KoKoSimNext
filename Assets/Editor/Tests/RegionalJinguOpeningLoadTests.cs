@@ -21,6 +21,9 @@ namespace KokoSim.EditorTests
         [SetUp]
         public void NewGame()
         {
+            // 選出校の地区大会成績の打ち直し（数百試合）を省く。組み合わせ・選考には関わらない。
+            BackgroundWork.ResetForTests();
+            BackgroundWork.SimulateBrowser = true;
             SaveGameIO.ResetForNewGame();
             GameSeed.Reset(SeedA);
             NationService.Reset();
@@ -28,10 +31,18 @@ namespace KokoSim.EditorTests
         }
 
         [TearDown]
-        public void Cleanup() => SaveGameIO.ResetForNewGame();
+        public void Cleanup()
+        {
+            BackgroundWork.SimulateBrowser = false;
+            BackgroundWork.ResetForTests();
+            SaveGameIO.ResetForNewGame();
+        }
 
         private static Dictionary<int, int[]> Placements()
             => AutumnBackgroundSim.PrefectureResults.ToDictionary(r => r.PrefectureId, r => r.PlacementIds.ToArray());
+
+        private static double TotalContact()
+            => NationService.Rosters.Snapshot().Sum(r => r.Players.Sum(p => (double)p.Snapshot.Contact));
 
         // 別の母種の結果で手元を塗りつぶす（起動し直した直後と同じく「今年の結果が無い」状態）。
         private static void LoseResults()
@@ -55,12 +66,18 @@ namespace KokoSim.EditorTests
         [Test]
         public void RecomputedResults_AreTheSame_EvenAfterTheAutumnGrowthNode()
         {
+            // 成長が空振りしないよう、他県の学校の選手を実際に生成し、夏の節目で成長予算を積んでおく。
+            foreach (var pref in NationService.Nation.Schools.GroupBy(x => x.PrefectureId))
+                foreach (var school in pref.Take(3)) NationService.Rosters.GetOrBootstrap(school, 1);
+            NationService.ApplyAiGrowthNode(AiGrowthNode.Summer, 1);
             TournamentEntry.EnsureAutumnBackgroundResults(1);
             var before = Placements();
+            var abilityBefore = TotalContact();
             Assert.Greater(before.Count, 40);
 
             // 控えの間（第24〜31週）に入る秋の節目成長。ここで順位が動くと、積み直しが保存前と食い違う。
             NationService.ApplyAiGrowthNode(AiGrowthNode.Autumn, 1);
+            Assert.Greater(TotalContact(), abilityBefore, "成長が空振りしている＝このテストが何も確かめていない");
             LoseResults();
             TournamentEntry.EnsureAutumnBackgroundResults(1);
 
@@ -81,14 +98,12 @@ namespace KokoSim.EditorTests
             GameSession.Current.SetPendingJinguOpening(field, "検証", 1, mine);
             JinguEntry.OpenIfPending();
             var expected = GameSession.Current.PendingSenbatsuFieldIds.ToArray();
-            SenbatsuQualifierStatsSim.EnsureCompleted();
             Assert.AreEqual(32, expected.Length);
 
             GameSession.Current.SetPendingSenbatsuField(new int[0], "");
             GameSession.Current.SetPendingJinguOpening(field, "検証", 1, mine);
             LoseResults();
             JinguEntry.OpenIfPending();
-            SenbatsuQualifierStatsSim.EnsureCompleted();
 
             CollectionAssert.AreEqual(expected, GameSession.Current.PendingSenbatsuFieldIds.ToArray());
         }
