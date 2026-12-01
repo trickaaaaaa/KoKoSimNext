@@ -14,16 +14,21 @@ namespace KokoSim.Unity.Shell
     /// 地区大会版だが、夏と違い<b>県ごとに複数校が出場する</b>（<see cref="RegionalFormat.BerthsFor"/>）ため、
     /// 「優勝したか」ではなく「県内順位が出場枠内か」で自校の出場可否を決める。
     ///
-    /// <para><b>暦の週では始まらない。</b> 秋季県大会の後始末（<c>HomeState.DismissResult</c>）から直接つなぐ
-    /// （夏の甲子園と同じ理由＝地区大会自体は数試合規模で即座に収束する）。</para>
+    /// <para><b>暦の週に固定した開幕週は持たない</b>。秋季県大会の後始末（<c>HomeState.DismissResult</c>）が
+    /// <see cref="Start"/> を呼んだ時点で出場校・シードは確定するが、開幕日（既定10月18日）までの間隔が
+    /// 1週以上空くときは通常モードへ戻し、開幕日が入る暦週（<see cref="TournamentDate.OpeningWeek"/>）まで
+    /// 控える（<see cref="OpenIfPending"/>・issue #1847）。間隔が無ければ（固定行事と重なって暦が追いついた等）
+    /// 従来どおり即座に連鎖する。</para>
     ///
     /// <para>自校が出場枠外（または地区大会が単独県開催で県大会がそのまま地区大会）でも、地区大会は
     /// 必ず解決する。自校が出場しない年は<b>観戦もせず同期解決</b>し、そのまま明治神宮大会の判定へ渡す
-    /// （地区大会は数試合規模で観戦の意味が薄く、夏の甲子園ほど「聖地」の重みも無いため）。</para>
+    /// （地区大会は数試合規模で観戦の意味が薄く、夏の甲子園ほど「聖地」の重みも無いため）。
+    /// この同期解決も開幕週まで控える＝結果を先に見せない。</para>
     /// </summary>
     public static class RegionalEntry
     {
         private static readonly NationCoefficients NationCoeff = new NationCoefficients();
+        private static readonly SeasonCalendar Cal = new SeasonCalendar();
         private const int ManagerSchoolId = -1;
 
         /// <summary>秋季県大会が終わった直後に呼ぶ。<b>秋以外の大会・自校非対話モードなら何もしない</b>。</summary>
@@ -136,6 +141,61 @@ namespace KokoSim.Unity.Shell
             var seed = GameSeed.Master ^ (ulong)(9500 + yearIndex * 10 + (int)TournamentKind.Regional);
             var title = Title(myRegion, yearIndex);
 
+            if (qualifies)
+            {
+                // 自校が出場枠内＝出場が決まったことをマネージャーが会話で知らせる（issue #1846）。これは
+                // 間隔が空くときも控える前に出す＝「進出が決まった」を知るのと「実際に開幕する」のは別の時点
+                // （センバツの選考発表と同じ「決定とUI提示の分離」）。
+                PushQualifyScene(
+                    RegionalQualifyScene.KindOf(false, myRank, berths, isPlayoffCandidate, managerPlayoffWon),
+                    myRegion, myRank, yearIndex);
+            }
+
+            // 開幕日（既定10月18日）までの間隔が1週以上空くときは、即座に連鎖せず通常モードへ戻し、
+            // 開幕日が入る暦週まで控える（出場校・シードは確定済み＝開幕時に乱数を引き直さない。issue #1847）。
+            if (TournamentDate.GapWeeksBeforeOpening(TournamentEntry.Schedule, Cal, TournamentKind.Regional, GameClock.Week) >= 1)
+            {
+                GameSession.Current.SetPendingRegionalOpening(field.Select(s => s.Id).ToList(), title, yearIndex);
+                return false;
+            }
+
+            return ResolveField(myRegion, field, seed, title, qualifies, yearIndex);
+        }
+
+        /// <summary>
+        /// 開幕日が入る暦週に呼ぶ（<see cref="GameClock"/> の週送りフックから）。秋季県大会の後始末で控えた
+        /// 出場校・シードを、実際の地区大会（対話／観ずに同期解決）へ入れる（issue #1847）。
+        /// </summary>
+        /// <returns>自校が地区大会に対話で入ったか。</returns>
+        public static bool OpenIfPending()
+        {
+            var fieldIds = GameSession.Current.PendingRegionalOpeningFieldIds;
+            if (fieldIds == null || fieldIds.Count == 0) return false;   // 控えなし（未確定 or 既に開幕済み）
+
+            var title = GameSession.Current.PendingRegionalOpeningTitle;
+            var yearIndex = GameSession.Current.PendingRegionalOpeningYearIndex;
+            GameSession.Current.ClearPendingRegionalOpening();
+
+            var field = new List<School>(fieldIds.Count);
+            foreach (var id in fieldIds)
+            {
+                var s = id == ManagerSchoolId ? ManagerSchool() : NationService.SchoolById(id);
+                if (s != null) field.Add(s);
+            }
+            var qualifies = fieldIds.Contains(ManagerSchoolId);
+            var seed = GameSeed.Master ^ (ulong)(9500 + yearIndex * 10 + (int)TournamentKind.Regional);
+            var myRegion = PrefectureNames.RegionOf(NationService.PrefectureId);
+            return ResolveField(myRegion, field, seed, title, qualifies, yearIndex);
+        }
+
+        /// <summary>
+        /// 確定済みの出場校を実際に解決する（対話プレイ or 観ずに同期解決）。即座連鎖・開幕週待ちの
+        /// どちらの経路からも呼ぶ共通の末尾（issue #1847）。
+        /// </summary>
+        /// <returns>自校が地区大会に対話で入ったか。</returns>
+        private static bool ResolveField(
+            string myRegion, List<School> field, ulong seed, string title, bool qualifies, int yearIndex)
+        {
             if (!qualifies)
             {
                 // 自校は出場しない＝観戦もせず同期で解決し、そのまま神宮の判定へ渡す。
@@ -156,10 +216,6 @@ namespace KokoSim.Unity.Shell
                 return JinguEntry.ContinueFrom(myRegion, placement, yearIndex);
             }
 
-            // 自校が出場枠内＝対話プレイ。出場が決まったことをマネージャーが会話で知らせる（issue #1846）。
-            PushQualifyScene(
-                RegionalQualifyScene.KindOf(false, myRank, berths, isPlayoffCandidate, managerPlayoffWon),
-                myRegion, myRank, yearIndex);
             var manager = ManagerSchool();
             // 他県の出場校は県大会を集計モデルで解いていて個人成績が無い＝試合中の相手の成績が「—」になる。
             // 勝ち上がった道のりだけを背景で打ち直して通算へ積む（issue #1850）。

@@ -318,6 +318,38 @@ public sealed class SaveState
     /// <summary>控えているセンバツの発表時点の年度（issue #1864）。開幕時の乱数シード・暦年決定にそのまま使う。</summary>
     public int PendingSenbatsuOpeningYearIndex { get; set; }
 
+    /// <summary>
+    /// 開幕週待ちの地区大会の出場校の校ID（issue #1847・v55）。秋季県大会の後始末で出場校・シード（年度から
+    /// 機械的に導く乱数の種）は確定済みだが、開幕日（<c>regional_open_month/day</c>＝既定10月18日）までの
+    /// 間隔が1週以上空くときは通常モードへ戻り、開幕日が入る暦週になるまでここへ控える
+    /// （<see cref="KokoSim.Engine.Season.TournamentDate.GapWeeksBeforeOpening"/>）。空＝控えなし（未確定 or 開幕済み）。
+    /// </summary>
+    public List<int> PendingRegionalOpeningFieldIds { get; set; } = new();
+
+    /// <summary>控えている地区大会の大会名（表示用・issue #1847）。確定時点の文言を開幕時にも使う。</summary>
+    public string PendingRegionalOpeningTitle { get; set; } = "";
+
+    /// <summary>控えている地区大会の確定時点の年度（issue #1847）。開幕時の乱数シード・暦年決定にそのまま使う。</summary>
+    public int PendingRegionalOpeningYearIndex { get; set; }
+
+    /// <summary>
+    /// 開幕週待ちの明治神宮大会の出場校の校ID（issue #1847・v55）。<see cref="PendingRegionalOpeningFieldIds"/> と同型
+    /// （開幕日＝既定11月15日）。地区大会の後始末で出場校・シードは確定済み。空＝控えなし。
+    /// </summary>
+    public List<int> PendingJinguOpeningFieldIds { get; set; } = new();
+
+    /// <summary>控えている明治神宮大会の大会名（表示用・issue #1847）。</summary>
+    public string PendingJinguOpeningTitle { get; set; } = "";
+
+    /// <summary>控えている明治神宮大会の確定時点の年度（issue #1847）。</summary>
+    public int PendingJinguOpeningYearIndex { get; set; }
+
+    /// <summary>
+    /// 控えている明治神宮大会の、確定時点の自地区の順位付き出場校ID（先頭が地区王者・issue #1847・v55）。
+    /// 地区王者が自校でない年のセンバツ選考が使う（<see cref="PendingJinguOpeningFieldIds"/> とは別物）。
+    /// </summary>
+    public List<int> PendingJinguOpeningMyRegionPlacementIds { get; set; } = new();
+
     // --- 大会連鎖の中継値（v19。夏: 県大会→甲子園／秋: 県大会→地区大会→明治神宮→センバツ選考） ---
     //
     // 連鎖の後段は必ずこれらを読む（例: MyRegionPlacementIds が null だとセンバツ選考が丸ごと飛ぶ）。

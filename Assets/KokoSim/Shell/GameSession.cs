@@ -369,9 +369,15 @@ namespace KokoSim.Unity.Shell
         /// <summary>
         /// 選考発表待ちの大会（ホームのカウントダウン用・
         /// <see cref="SeasonCalendar.NextTournament(int, IReadOnlyCollection{TournamentKind})"/> へ渡す）。
-        /// 地区大会・神宮大会は県大会の後始末から直接つながるので、待ちが残るのはセンバツだけ。
         /// <b>控えの32校は見ない</b>＝選ばれたかどうかを発表前に表示へ漏らさない（issue #1863）。
         /// 見るのは「候補か（秋の地区大会に出たか）」だけで、選出・選外のどちらでも同じ値を返す。
+        ///
+        /// <para>地区大会・神宮大会の開幕待ち（<see cref="PendingRegionalOpeningFieldIds"/>／
+        /// <see cref="PendingJinguOpeningFieldIds"/>・issue #1847）はここに乗せない＝
+        /// <see cref="SeasonCalendar.NextTournament(int, IReadOnlyCollection{TournamentKind})"/> は
+        /// 「決まっていれば残り0＝開催中」の前提（即座連鎖）のままで、間隔が空く開幕待ちの残り週は
+        /// <c>GameClock.NextTournament</c> 側が <see cref="PendingRegionalOpeningHasManager"/>／
+        /// <see cref="PendingJinguOpeningHasManager"/> を直接見て計算する。</para>
         /// </summary>
         public IReadOnlyCollection<TournamentKind> EnteredUpcomingKinds
             => PendingSenbatsuFieldIds.Count > 0 && SenbatsuEntry.ManagerEnteredRegional()
@@ -412,6 +418,81 @@ namespace KokoSim.Unity.Shell
             PendingSenbatsuOpeningFieldIds = new List<int>();
             PendingSenbatsuOpeningTitle = "";
             PendingSenbatsuOpeningYearIndex = 0;
+        }
+
+        // ===== 発表済み・開幕週待ちの地区大会／明治神宮大会（issue #1847） =====
+        // 秋季県大会・地区大会の後始末で出場校・シード（年度から機械的に導く乱数の種）は確定済みだが、
+        // 開幕日までの間隔（TournamentDate.GapWeeksBeforeOpening）が1週以上空くときは通常モードへ戻し、
+        // 開幕日が入る暦週まで控える（間隔が無ければ従来どおり即座に連鎖する・設計書05 §1.5b）。
+        // 形はセンバツの開幕待ち（PendingSenbatsuOpening*）と同じ。
+
+        /// <summary>開幕週待ちの地区大会の出場校。空＝控えなし（未確定 or 開幕済み）。</summary>
+        public List<int> PendingRegionalOpeningFieldIds { get; private set; } = new List<int>();
+
+        /// <summary>控えている地区大会の大会名（確定時点で確定・開幕時にも同じ文言を使う）。</summary>
+        public string PendingRegionalOpeningTitle { get; private set; } = "";
+
+        /// <summary>控えている地区大会の確定時点の年度。</summary>
+        public int PendingRegionalOpeningYearIndex { get; private set; }
+
+        /// <summary>開幕待ちの地区大会に自校が出場するか（トップバーの「開幕まで残り○週」判定用）。</summary>
+        public bool PendingRegionalOpeningHasManager
+            => PendingRegionalOpeningFieldIds.Contains(NationService.ManagerSchoolId);
+
+        /// <summary>秋季県大会の後始末の直後に、開幕週まで控える（<see cref="RegionalEntry.Start"/> から呼ぶ）。</summary>
+        public void SetPendingRegionalOpening(IReadOnlyList<int> fieldIds, string title, int yearIndex)
+        {
+            PendingRegionalOpeningFieldIds = new List<int>(fieldIds);
+            PendingRegionalOpeningTitle = title ?? "";
+            PendingRegionalOpeningYearIndex = yearIndex;
+        }
+
+        /// <summary>開幕週に入ったら、控えを消費する（<see cref="RegionalEntry.OpenIfPending"/> から呼ぶ）。</summary>
+        public void ClearPendingRegionalOpening()
+        {
+            PendingRegionalOpeningFieldIds = new List<int>();
+            PendingRegionalOpeningTitle = "";
+            PendingRegionalOpeningYearIndex = 0;
+        }
+
+        /// <summary>開幕週待ちの明治神宮大会の出場校（先頭が自地区の王者）。空＝控えなし（未確定 or 開幕済み）。</summary>
+        public List<int> PendingJinguOpeningFieldIds { get; private set; } = new List<int>();
+
+        /// <summary>控えている明治神宮大会の大会名。</summary>
+        public string PendingJinguOpeningTitle { get; private set; } = "";
+
+        /// <summary>控えている明治神宮大会の確定時点の年度。</summary>
+        public int PendingJinguOpeningYearIndex { get; private set; }
+
+        /// <summary>
+        /// 控えている明治神宮大会の、確定時点の自地区の順位付き出場校ID（先頭が地区王者）。地区王者が
+        /// 自校でないとき（観ずに同期解決）のセンバツ選考（<see cref="SenbatsuEntry.ContinueFrom"/>）が使う。
+        /// <see cref="PendingJinguOpeningFieldIds"/>（神宮大会10校）とは別物＝控えのあいだ
+        /// <see cref="MyRegionPlacementIds"/> の変化（将来の転任等）に引かれないよう独立に持つ（issue #1847）。
+        /// </summary>
+        public List<int> PendingJinguOpeningMyRegionPlacementIds { get; private set; } = new List<int>();
+
+        /// <summary>開幕待ちの明治神宮大会に自校が出場するか（地区王者のときだけ）。</summary>
+        public bool PendingJinguOpeningHasManager
+            => PendingJinguOpeningFieldIds.Contains(NationService.ManagerSchoolId);
+
+        /// <summary>地区大会の後始末の直後に、開幕週まで控える（<see cref="JinguEntry.ContinueFrom"/> から呼ぶ）。</summary>
+        public void SetPendingJinguOpening(
+            IReadOnlyList<int> fieldIds, string title, int yearIndex, IReadOnlyList<int> myRegionPlacementIds)
+        {
+            PendingJinguOpeningFieldIds = new List<int>(fieldIds);
+            PendingJinguOpeningTitle = title ?? "";
+            PendingJinguOpeningYearIndex = yearIndex;
+            PendingJinguOpeningMyRegionPlacementIds = new List<int>(myRegionPlacementIds ?? Array.Empty<int>());
+        }
+
+        /// <summary>開幕週に入ったら、控えを消費する（<see cref="JinguEntry.OpenIfPending"/> から呼ぶ）。</summary>
+        public void ClearPendingJinguOpening()
+        {
+            PendingJinguOpeningFieldIds = new List<int>();
+            PendingJinguOpeningTitle = "";
+            PendingJinguOpeningYearIndex = 0;
+            PendingJinguOpeningMyRegionPlacementIds = new List<int>();
         }
 
         /// <summary>観るだけのセンバツの進行体。null＝開催していない（自校が出場した年は <see cref="Runner"/> 側）。</summary>
@@ -1450,6 +1531,13 @@ namespace KokoSim.Unity.Shell
             s.PendingSenbatsuOpeningFieldIds = new List<int>(PendingSenbatsuOpeningFieldIds);
             s.PendingSenbatsuOpeningTitle = PendingSenbatsuOpeningTitle;
             s.PendingSenbatsuOpeningYearIndex = PendingSenbatsuOpeningYearIndex;
+            s.PendingRegionalOpeningFieldIds = new List<int>(PendingRegionalOpeningFieldIds);
+            s.PendingRegionalOpeningTitle = PendingRegionalOpeningTitle;
+            s.PendingRegionalOpeningYearIndex = PendingRegionalOpeningYearIndex;
+            s.PendingJinguOpeningFieldIds = new List<int>(PendingJinguOpeningFieldIds);
+            s.PendingJinguOpeningTitle = PendingJinguOpeningTitle;
+            s.PendingJinguOpeningYearIndex = PendingJinguOpeningYearIndex;
+            s.PendingJinguOpeningMyRegionPlacementIds = new List<int>(PendingJinguOpeningMyRegionPlacementIds);
             // 大会連鎖の中継値（v19）。null は「未確定」の意味を持つので、空リストへ潰して保存し
             // Restore 側で null へ戻す（MyRegionPlacementIds の ?? フォールバックが効かなくなるため）。
             s.LastPrefChampionId = LastPrefChampionId;
@@ -1568,6 +1656,17 @@ namespace KokoSim.Unity.Shell
                 ? new List<int>(s.PendingSenbatsuOpeningFieldIds) : new List<int>();
             PendingSenbatsuOpeningTitle = s.PendingSenbatsuOpeningTitle ?? "";
             PendingSenbatsuOpeningYearIndex = s.PendingSenbatsuOpeningYearIndex;
+            // 地区大会・神宮大会の開幕週待ちの控え（issue #1847・v55）。旧セーブには無いので null→空（控えなし）で読む。
+            PendingRegionalOpeningFieldIds = s.PendingRegionalOpeningFieldIds != null
+                ? new List<int>(s.PendingRegionalOpeningFieldIds) : new List<int>();
+            PendingRegionalOpeningTitle = s.PendingRegionalOpeningTitle ?? "";
+            PendingRegionalOpeningYearIndex = s.PendingRegionalOpeningYearIndex;
+            PendingJinguOpeningFieldIds = s.PendingJinguOpeningFieldIds != null
+                ? new List<int>(s.PendingJinguOpeningFieldIds) : new List<int>();
+            PendingJinguOpeningTitle = s.PendingJinguOpeningTitle ?? "";
+            PendingJinguOpeningYearIndex = s.PendingJinguOpeningYearIndex;
+            PendingJinguOpeningMyRegionPlacementIds = s.PendingJinguOpeningMyRegionPlacementIds != null
+                ? new List<int>(s.PendingJinguOpeningMyRegionPlacementIds) : new List<int>();
             // 大会連鎖の中継値（v19）。**空リストは null へ戻す**＝MyRegionPlacementIds の
             // 「地区大会の順位が無ければ県大会の順位を使う」フォールバックは ?? で書かれており、
             // 空リストのまま据えると「順位0件の地区大会があった」ことになって連鎖が切れる。
@@ -1654,6 +1753,13 @@ namespace KokoSim.Unity.Shell
             PendingSenbatsuOpeningFieldIds = new List<int>();
             PendingSenbatsuOpeningTitle = "";
             PendingSenbatsuOpeningYearIndex = 0;
+            PendingRegionalOpeningFieldIds = new List<int>();
+            PendingRegionalOpeningTitle = "";
+            PendingRegionalOpeningYearIndex = 0;
+            PendingJinguOpeningFieldIds = new List<int>();
+            PendingJinguOpeningTitle = "";
+            PendingJinguOpeningYearIndex = 0;
+            PendingJinguOpeningMyRegionPlacementIds = new List<int>();
             LastPrefChampionId = null;
             LastDistrictChampionId = null;
             LastDistrictQualifierIds = null;

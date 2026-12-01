@@ -849,6 +849,54 @@ public sealed class SaveCodecTests
         Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
     }
 
+    // ===== 地区大会・神宮大会: 開幕週待ちの控え（issue #1847・v55） =====
+
+    [Fact]
+    public void PendingRegionalAndJinguOpeningField_RoundTrips()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        state.PendingRegionalOpeningFieldIds = new List<int> { -1, 100, 200 };
+        state.PendingRegionalOpeningTitle = "2027年 秋季関東大会";
+        state.PendingRegionalOpeningYearIndex = 2;
+        state.PendingJinguOpeningFieldIds = new List<int> { -1, 400, 500 };
+        state.PendingJinguOpeningTitle = "2027年 明治神宮野球大会";
+        state.PendingJinguOpeningYearIndex = 2;
+        state.PendingJinguOpeningMyRegionPlacementIds = new List<int> { -1, 600 };
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
+
+        Assert.Equal(new List<int> { -1, 100, 200 }, s.PendingRegionalOpeningFieldIds);
+        Assert.Equal("2027年 秋季関東大会", s.PendingRegionalOpeningTitle);
+        Assert.Equal(2, s.PendingRegionalOpeningYearIndex);
+        Assert.Equal(new List<int> { -1, 400, 500 }, s.PendingJinguOpeningFieldIds);
+        Assert.Equal("2027年 明治神宮野球大会", s.PendingJinguOpeningTitle);
+        Assert.Equal(2, s.PendingJinguOpeningYearIndex);
+        Assert.Equal(new List<int> { -1, 600 }, s.PendingJinguOpeningMyRegionPlacementIds);
+    }
+
+    [Fact]
+    public void V54Save_WithoutPendingRegionalJinguOpeningFields_MigratesToEmpty()
+    {
+        var json = SaveCodec.Serialize(SaveTestFixtures.BuildRichState());
+        var start = json.IndexOf(",\"pendingRegionalOpeningFieldIds\":", System.StringComparison.Ordinal);
+        Assert.True(start >= 0, "pendingRegionalOpeningFieldIds が直列化されていない");
+        var end = json.IndexOf(",\"lastPrefChampionId\":", System.StringComparison.Ordinal);
+        Assert.True(end > start, "lastPrefChampionId が開幕待ち系の後に居ない");
+        var v54 = json.Remove(start, end - start)
+            .Replace($"\"version\":{SaveCodec.CurrentVersion}", "\"version\":54");
+        Assert.DoesNotContain("\"pendingRegionalOpeningFieldIds\"", v54);
+        Assert.DoesNotContain("\"pendingJinguOpeningFieldIds\"", v54);
+
+        Assert.True(SaveCodec.TryDeserialize(v54, out var s, out var err), err);
+        Assert.Empty(s.PendingRegionalOpeningFieldIds);
+        Assert.Equal("", s.PendingRegionalOpeningTitle);
+        Assert.Equal(0, s.PendingRegionalOpeningYearIndex);
+        Assert.Empty(s.PendingJinguOpeningFieldIds);
+        Assert.Equal("", s.PendingJinguOpeningTitle);
+        Assert.Equal(0, s.PendingJinguOpeningYearIndex);
+        Assert.Empty(s.PendingJinguOpeningMyRegionPlacementIds);
+        Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
+    }
+
     // ===== 大会連鎖の中継値（設計書05 §1.1a/§1.5b・v19） =====
 
     [Fact]

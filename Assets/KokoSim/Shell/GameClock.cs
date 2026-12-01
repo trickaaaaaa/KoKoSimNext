@@ -1,3 +1,4 @@
+using System;
 using KokoSim.Engine.Nation.Roster;
 using KokoSim.Engine.Season;
 
@@ -82,6 +83,8 @@ namespace KokoSim.Unity.Shell
                    || Calendar.IsRecruitListWeek(w)
                    || Calendar.IsSenbatsuAnnounceWeek(w)
                    || IsSenbatsuOpenWeek(w)
+                   || IsRegionalOpenWeek(w)
+                   || IsJinguOpenWeek(w)
                    || Calendar.IsWinterGrowthNodeWeek(w)
                    || CaptainSelector.IsNewTeamStartWeek(w, Calendar);
         }
@@ -96,6 +99,19 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         private static bool IsSenbatsuOpenWeek(int week)
             => week == TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.SenbatsuKoshien);
+
+        /// <summary>
+        /// 地区大会・明治神宮大会の開幕週か（issue #1847）。開幕日（既定10月18日／11月15日）が入る暦週を
+        /// <see cref="TournamentDate.OpeningWeek"/>（単一口）で引く。前段の大会の後始末から開幕まで間隔が
+        /// 空かなかった年（固定行事と重なった等）は既に即座連鎖済み＝控え（PendingRegionalOpeningFieldIds等）
+        /// が空なので、この週に来ても <see cref="RegionalEntry.OpenIfPending"/>／<see cref="JinguEntry.OpenIfPending"/>
+        /// は何もしない。
+        /// </summary>
+        private static bool IsRegionalOpenWeek(int week)
+            => week == TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.Regional);
+
+        private static bool IsJinguOpenWeek(int week)
+            => week == TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.Jingu);
 
         /// <summary>週インデックスの加算だけ（遷移フックなし）。</summary>
         private static void Step(int delta)
@@ -185,6 +201,17 @@ namespace KokoSim.Unity.Shell
             // （練習・練習試合・入部予定者の確定など）は通常どおりここより上のフックで普通に回る。
             if (IsSenbatsuOpenWeek(Week) && GameSession.Current.Mode == GameMode.Normal)
                 SenbatsuEntry.OpenIfPending();
+
+            // 地区大会・明治神宮大会の開幕（issue #1847）。秋季県大会・地区大会の後始末で控えた出場校・
+            // シードを、開幕日（既定10月18日／11月15日）が入る暦週になったら実際の大会（対話／観ずに
+            // 同期解決）へ入れる。固定行事（ドラフト・スカウト・年契約更新・センバツ選考発表等。いずれも
+            // 上のフック）と開幕週が重なったときは、必ず固定行事を先にこなしてから入る
+            // （オーナー決定 2026-11-29）＝この2行は上の固定行事フック群より下に置く。
+            // 間隔が空かなかった年（控えが空）は何もしない＝既に即座連鎖済み。
+            if (IsRegionalOpenWeek(Week) && GameSession.Current.Mode == GameMode.Normal)
+                RegionalEntry.OpenIfPending();
+            if (IsJinguOpenWeek(Week) && GameSession.Current.Mode == GameMode.Normal)
+                JinguEntry.OpenIfPending();
 
             // AI校の節目成長・冬明け（issue #843・Phase C）。4月の年度替わりより前に、夏の節目で翌夏に向けて
             // 積んだ成長予算（PendingBudget）を使い切る（issue #1058）。センバツ選考発表と同週（上の
@@ -292,8 +319,23 @@ namespace KokoSim.Unity.Shell
         /// <summary>
         /// 次の公式戦と開幕までの残り週（残り0＝開催中）。トップバーのカウントダウンの単一ソース。
         /// 自校の出場が決まった大会（センバツ等）も数える。判定は <see cref="SeasonCalendar.NextTournament(int, System.Collections.Generic.IReadOnlyCollection{TournamentKind})"/> にしかない（画面ごとに引き算を書かない）。
+        ///
+        /// <para>地区大会・神宮大会の開幕待ち（issue #1847）は <see cref="SeasonCalendar.NextTournament(int, System.Collections.Generic.IReadOnlyCollection{TournamentKind})"/>
+        /// の対象外（「決まっていれば残り0＝開催中」という即座連鎖前提のまま・<see cref="GameSession.EnteredUpcomingKinds"/> 参照）
+        /// なので、ここで先に開幕週までの残り週を見る。控えが無い（間隔が空かず既に即座連鎖済み）年は通す。</para>
         /// </summary>
         public static (TournamentKind Kind, int WeeksLeft) NextTournament
-            => Calendar.NextTournament(Week, GameSession.Current.EnteredUpcomingKinds);
+        {
+            get
+            {
+                if (GameSession.Current.PendingRegionalOpeningHasManager)
+                    return (TournamentKind.Regional, Math.Max(0,
+                        TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.Regional) - Week));
+                if (GameSession.Current.PendingJinguOpeningHasManager)
+                    return (TournamentKind.Jingu, Math.Max(0,
+                        TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.Jingu) - Week));
+                return Calendar.NextTournament(Week, GameSession.Current.EnteredUpcomingKinds);
+            }
+        }
     }
 }
