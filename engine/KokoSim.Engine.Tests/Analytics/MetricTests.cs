@@ -1,0 +1,731 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using KokoSim.Engine.Analytics;
+using KokoSim.Engine.Analytics.Events;
+using KokoSim.Engine.Analytics.Metrics;
+using KokoSim.Engine.Analytics.Splits;
+using KokoSim.Engine.Match.AtBat;
+using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Match.Fielding;
+using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Match.Tactics;
+using KokoSim.Engine.Nation;
+using KokoSim.Engine.Players;
+using KokoSim.Engine.Season;
+using KokoSim.Engine.Stats;
+using KokoSim.Engine.Tests.Match.Game;
+using Xunit;
+using static KokoSim.Engine.Tests.Analytics.MetricTestData;
+using R = KokoSim.Engine.Match.AtBat.PlateAppearanceResult;
+
+namespace KokoSim.Engine.Tests.Analytics;
+
+/// <summary>指標の定義・計算・切り口（設計書24 §2〜§8・issue #1910）。</summary>
+public sealed class MetricTests
+{
+    private static readonly MetricCalculator Sampled = new(Store(Sample()));
+
+    private static MetricValue Bat(MetricCalculator c, string id, params AnalyticsSplit[] splits)
+        => c.Evaluate(id, new AnalyticsQuery(Batter) { Splits = splits });
+    private static MetricValue Pit(MetricCalculator c, string id, params AnalyticsSplit[] splits)
+        => c.Evaluate(id, new AnalyticsQuery(Pitcher) { Splits = splits });
+    private static MetricCalculator Calc(params PlateAppearanceEvent[] pas) => new(Store(Game(Header(), pas)));
+
+    // ===== 既知の値（手計算） =====
+
+    /// <summary>指標 → 値（null＝なし）・分子・分母。分母の無い指標は分子＝値。</summary>
+    private static readonly Dictionary<string, (double? Value, double? Num, double? Den)> Known = new()
+    {
+        ["A1"] = (1, 1, null), ["A2"] = (12, 12, null), ["A3"] = (7, 7, null), ["A4"] = (4, 4, null), ["A5"] = (1, 1, null),
+        ["A6"] = (1, 1, null), ["A7"] = (1, 1, null), ["A8"] = (4, 4, null), ["A9"] = (null, null, null), ["A10"] = (3, 3, null),
+        ["A11"] = (1, 1, null), ["A12"] = (4 / 7.0, 4, 7), ["A13"] = (7 / 11.0, 7, 11), ["A14"] = (10 / 7.0, 10, 7),
+        ["A15"] = (7 / 11.0 + 10 / 7.0, null, null), ["A16"] = (1 / 11.0, 1, 11), ["A17"] = (1 / 12.0, 1, 12), ["A18"] = (2, 2, 1),
+        ["A19"] = (6 / 7.0, 6, 7), ["A20"] = (0.5, 3, 6), ["A21"] = (2 / 3.0, 2, 3), ["A22"] = (0.5, 2, 4), ["A23"] = (2 / 3.0, 2, 3),
+        ["A24SB"] = (2, 2, null), ["A24CS"] = (1, 1, null), ["A25"] = (2 / 3.0, 2, 3), ["A26"] = (1, 1, null), ["G13B"] = (5, 60, 12),
+
+        ["B1"] = (0.5, 3, 6), ["B2"] = (2 / 6.0, 2, 6), ["B3"] = (1 / 6.0, 1, 6), ["B4"] = (0.5, 3, 6), ["B5"] = (2 / 6.0, 2, 6),
+        ["B6"] = (1 / 6.0, 1, 6), ["B7"] = (4 / 6.0, 4, 6), ["B8"] = (1 / 6.0, 1, 6), ["B9"] = (0.25, 1, 4),
+        ["B10"] = (2 / 6.0, 2, 6), ["B11"] = (2 / 6.0, 2, 6), ["B12"] = (2 / 6.0, 2, 6), ["B13"] = (815 / 6.0, 815, 6),
+        ["B14"] = (165, 165, null), ["B15"] = (160 / 6.0, 160, 6), ["B16"] = (2 / 6.0, 2, 6), ["B17"] = (4 / 6.0, 4, 6),
+
+        ["C1"] = (11 / 18.0, 11, 18), ["C2"] = (8 / 9.0, 8, 9), ["C3"] = (3 / 9.0, 3, 9), ["C4"] = (8 / 11.0, 8, 11),
+        ["C5"] = (7 / 8.0, 7, 8), ["C6"] = (1 / 3.0, 1, 3), ["C7"] = (3 / 18.0, 3, 18), ["C8"] = (0.7, 7, 10), ["C9"] = (0.5, 9, 18),
+
+        ["D1"] = (1, 1, null), ["D2"] = (null, null, null), ["D3"] = (6, 6, null), ["D4"] = (4, 4, null), ["D5"] = (1, 1, null),
+        ["D6"] = (3, 3, null), ["D7"] = (1, 1, null), ["D8"] = (4.5, 1, 6), ["D9"] = (1 / 12.0, 1, 12), ["D10"] = (4 / 7.0, 4, 7),
+        ["D11"] = (4 / 7.0, 4, 7), ["D12"] = (null, 0, 0), ["D13"] = (18, 4, 6), ["D14"] = (3, 6, 6), ["D15"] = (9, 2, 6),
+        ["D16"] = (4.5, 1, 6), ["D17"] = (null, null, null), ["D18"] = (14.96, 20, 6), ["G13P"] = (null, 0, 0),
+        ["E1"] = (2300 / 18.0, 2300, 18), ["E4"] = (280 / 18.0, 2.8, 18), ["E5"] = (100 / 18.0, 1.0, 18), ["E9"] = (460 / 18.0, 4.6, 18),
+    };
+
+    private static readonly Dictionary<string, (double? Value, double? Num, double? Den)> KnownFastball = new()
+    {
+        ["F1"] = (7, 7, null), ["F2"] = (7 / 18.0, 7, 18), ["F3"] = (140, 980, 7), ["F4"] = (140, 140, null), ["F6"] = (40, 2.8, 7),
+        ["F7"] = (30, 2.1, 7), ["FE9"] = (50, 3.5, 7), ["F8"] = (1, 7, 7), ["F9"] = (0, 0, 7), ["F10"] = (1, 7, 7),
+        ["F11"] = (4 / 6.0, 4, 6), ["F12"] = (10 / 6.0, 10, 6), ["F13"] = (4 / 7.0 + 10 / 6.0, null, null), ["F14"] = (0, 0, 8),
+    };
+
+    private static readonly Dictionary<string, (double? Value, double? Num, double? Den)> KnownSlider = new()
+    {
+        ["F1"] = (11, 11, null), ["F2"] = (11 / 18.0, 11, 18), ["F3"] = (120, 1320, 11), ["F4"] = (120, 120, null), ["F6"] = (0, 0, 11),
+        ["F7"] = (-10, -1.1, 11), ["FE9"] = (10, 1.1, 11), ["F8"] = (5 / 11.0, 5, 11), ["F9"] = (3 / 11.0, 3, 11), ["F10"] = (0.25, 1, 4),
+        ["F11"] = (0, 0, 1), ["F12"] = (0, 0, 1), ["F13"] = (2 / 3.0, null, null), ["F14"] = (1 / 3.0, 1, 3),
+    };
+
+    private static void AssertKnown(MetricValue v, (double? Value, double? Num, double? Den) k)
+    {
+        void Same(string what, double? e, double? a)
+            => Assert.True(e is null == a is null && (e is null || Math.Abs(e.Value - a!.Value) < 1e-9), $"{v.MetricId} {what}: 期待 {e} / 実際 {a}");
+        Same("値", k.Value, v.Value);
+        Same("分子", k.Num, v.Numerator);
+        Same("分母", k.Den, v.Denominator);
+        Assert.Equal(k.Value is null, v.State == MetricState.None);
+    }
+
+    [Fact]
+    public void EveryMetric_HasTheHandComputedValue()
+    {
+        foreach (var d in MetricCatalog.Default.Definitions)
+            if (d.Subject == MetricSubject.PitchType)
+            {
+                foreach (var (type, known) in new[] { (PitchType.Fastball, KnownFastball), (PitchType.Slider, KnownSlider) })
+                    AssertKnown(Sampled.Evaluate(d.Id, new AnalyticsQuery(Pitcher) { PitchType = type }), known[d.Id]);
+            }
+            else if (d.Id.StartsWith("PC")) AssertKnown(Pit(Sampled, d.Id), Known[d.Id.Substring(1)]);   // 投手側は同じ球を裏から見る
+            else AssertKnown(d.Subject == MetricSubject.Batter ? Bat(Sampled, d.Id) : Pit(Sampled, d.Id), Known[d.Id]);
+    }
+
+    /// <summary>設計書24 の一覧を漏れなく持ち、出さないと決めたものを持たない。</summary>
+    [Fact]
+    public void Catalog_HasExactlyTheApprovedMetrics()
+    {
+        var a = Enumerable.Range(1, 26).Where(i => i != 24).Select(i => $"A{i}").Concat(new[] { "A24SB", "A24CS", "G13B", "G13P" });
+        var b = Enumerable.Range(1, 17).Select(i => $"B{i}");
+        var c = Enumerable.Range(1, 9).SelectMany(i => new[] { $"C{i}", $"PC{i}" });
+        var d = Enumerable.Range(1, 18).Select(i => $"D{i}");
+        var e = new[] { "E1", "E4", "E5", "E9" };
+        var f = Enumerable.Range(1, 14).Where(i => i != 5).Select(i => $"F{i}").Append("FE9");
+        Assert.Equal(a.Concat(b).Concat(c).Concat(d).Concat(e).Concat(f).OrderBy(x => x, StringComparer.Ordinal),
+            MetricCatalog.Default.Definitions.Select(x => x.Id).OrderBy(x => x, StringComparer.Ordinal));
+        Assert.All(MetricCatalog.Default.Definitions, x => Assert.NotEqual("", x.Name));
+    }
+
+    // ===== 分母0・サンプル不足・境目 =====
+
+    [Fact]
+    public void NoData_EveryRatioIsMissing_AndCountsAreZero()
+    {
+        var empty = new MetricCalculator(new AnalyticsEventStore());
+        foreach (var subject in new[] { MetricSubject.Batter, MetricSubject.Pitcher, MetricSubject.PitchType })
+            foreach (var v in empty.EvaluateAll(subject, new AnalyticsQuery(Batter) { PitchType = PitchType.Fastball }))
+            {
+                var def = MetricCatalog.Default[v.MetricId];
+                var counted = def.Format is MetricFormat.Count or MetricFormat.Innings && v.MetricId != "A9";
+                Assert.True((counted ? MetricState.Normal : MetricState.None) == v.State, v.MetricId);
+                Assert.Equal(counted ? "0" : "-", def.Text(v));
+            }
+    }
+
+    /// <summary>下限の境目（下限−1 はサンプル不足・下限ちょうどは正常）。数えるだけの指標に下限は無い。</summary>
+    [Theory]
+    [InlineData("A12", 20)]
+    [InlineData("A13", 20)]
+    [InlineData("A17", 20)]
+    [InlineData("B13", 15)]
+    [InlineData("B9", 10)]
+    [InlineData("C1", 50)]
+    [InlineData("C4", 30)]
+    [InlineData("C8", 20)]
+    [InlineData("D9", 20)]
+    [InlineData("D10", 20)]
+    [InlineData("E1", 50)]
+    [InlineData("F3", 20)]
+    [InlineData("F11", 20)]
+    [InlineData("PC8", 20)]
+    public void Minimum_IsInclusive(string id, int min)
+    {
+        MetricState StateAt(int n)
+        {
+            var pa = Pa(R.InPlayOut, P(PitchKind.InPlay, true)) with { BattedBall = Ball(130, 40, 0, BattedBallClass.Fly, FieldPosition.Shortstop) };
+            var calc = Calc(Enumerable.Repeat(pa, n).ToArray());
+            var batter = MetricCatalog.Default[id].Subject == MetricSubject.Batter;
+            return calc.Evaluate(id, new AnalyticsQuery(batter ? Batter : Pitcher) { PitchType = PitchType.Fastball }).State;
+        }
+        Assert.Equal(MetricState.None, StateAt(0));
+        Assert.Equal(MetricState.Insufficient, StateAt(min - 1));
+        Assert.Equal(MetricState.Normal, StateAt(min));
+    }
+
+    [Fact]
+    public void RatiosWithoutAMinimum_AreNormalEvenWithOneSample()
+    {
+        Assert.Equal(MetricState.Normal, Bat(Sampled, "A25").State);
+        foreach (var id in new[] { "D8", "D13", "D14", "D15", "D16" }) Assert.Equal(MetricState.Normal, Pit(Sampled, id).State);
+        Assert.Equal(MetricState.Insufficient, Bat(Sampled, "A12").State);
+        Assert.NotNull(Bat(Sampled, "A12").Value);   // サンプル不足でも値は出す
+    }
+
+    /// <summary>四球／三振は三振0なら「なし」、下限は打席で判定する。OPS は打数0なら「なし」。</summary>
+    [Fact]
+    public void SpecialDenominators()
+    {
+        Assert.Equal(MetricState.None, Bat(Calc(Enumerable.Repeat(Pa(R.Walk), 30).ToArray()), "A18").State);
+        Assert.Equal(MetricState.Normal, Bat(Calc(Enumerable.Repeat(Pa(R.Walk), 19).Append(Pa(R.Strikeout)).ToArray()), "A18").State);
+        Assert.Equal(MetricState.None, Bat(Calc(Pa(R.Walk)), "A15").State);
+        Assert.Equal(MetricState.Normal, Bat(Calc(Pa(R.Walk)), "A13") is { Value: 1.0 } ? MetricState.Normal : MetricState.None);
+    }
+
+    [Theory]
+    [InlineData("B4", 145.0, 0, 144.99, 0)]
+    [InlineData("B16", 130, 8.0, 130, 7.99)]
+    [InlineData("B16", 130, 24.0, 130, 24.01)]
+    [InlineData("B5", 145.0, 24.0, 144.99, 24.0)]   // 初速の下限
+    [InlineData("B5", 145.0, 24.0, 145.0, 23.99)]   // 角度の下限
+    [InlineData("B5", 145.0, 40.0, 145.0, 40.01)]   // 角度の上限
+    [InlineData("B5", 155.0, 17.0, 155.0, 16.99)]   // 初速で下限が下がる
+    [InlineData("B5", 155.0, 45.0, 155.0, 45.01)]   // 初速で上限が上がる
+    [InlineData("B5", 200.0, 8.0, 200.0, 7.99)]     // 8°で止まる
+    [InlineData("B5", 200.0, 50.0, 200.0, 50.01)]   // 50°で止まる
+    [InlineData("B1", 136.0, 0, 135.99, 0)]         // 満初速160の0.85
+    [InlineData("B17", 128.0, 0, 127.99, 0)]        // 満初速160の0.80
+    [InlineData("B3", 111.99, 0, 112.0, 0)]         // 満初速160の0.70
+    public void BattedBallLines_Boundaries(string id, double inEv, double inLa, double outEv, double outLa)
+    {
+        double At(double ev, double la) => Bat(Calc(Pa(R.InPlayOut, P(PitchKind.InPlay, true)) with
+            { BattedBall = Ball(ev, la, 0, BattedBallClass.Fly, FieldPosition.CenterField) }), id).Value!.Value;
+        Assert.Equal(1.0, At(inEv, inLa));
+        Assert.Equal(0.0, At(outEv, outLa));
+    }
+
+    [Theory]
+    [InlineData(Handedness.Right, -15.01, "B10")]
+    [InlineData(Handedness.Right, -15.0, "B11")]
+    [InlineData(Handedness.Right, 15.0, "B11")]
+    [InlineData(Handedness.Right, 15.01, "B12")]
+    [InlineData(Handedness.Left, 15.01, "B10")]
+    [InlineData(Handedness.Left, -15.01, "B12")]
+    public void Direction_FollowsTheBattersSide(Handedness side, double bearing, string expected)
+    {
+        var calc = Calc(Pa(R.InPlayOut, P(PitchKind.InPlay, true)) with
+            { BatterSide = side, BattedBall = Ball(130, 10, bearing, BattedBallClass.Liner, FieldPosition.CenterField) });
+        foreach (var id in new[] { "B10", "B11", "B12" }) Assert.Equal(id == expected ? 1.0 : 0.0, Bat(calc, id).Value);
+    }
+
+    [Fact]
+    public void HardMedSoft_AddUpToOne_AndIgnoreBallsWithoutAMaximum()
+    {
+        Assert.Equal(1.0, new[] { "B1", "B2", "B3" }.Sum(id => Bat(Sampled, id).Value!.Value), 12);
+        var calc = Calc(
+            Pa(R.InPlayOut, P(PitchKind.InPlay, true)) with { BattedBall = Ball(150, 10, 0, BattedBallClass.Liner, null, max: null) },
+            Pa(R.InPlayOut, P(PitchKind.InPlay, true)) with { BattedBall = Ball(150, 10, 0, BattedBallClass.Liner, null) });
+        Assert.Equal((1.0, 1.0), (Bat(calc, "B1").Numerator, Bat(calc, "B1").Denominator));
+        Assert.Equal(2.0, Bat(calc, "B4").Denominator);
+    }
+
+    [Theory]
+    [InlineData(BattedBallClass.Grounder, "B6")]
+    [InlineData(BattedBallClass.Bouncer, "B6")]
+    [InlineData(BattedBallClass.Fly, "B7")]
+    [InlineData(BattedBallClass.Liner, "B8")]
+    public void Classes_MapToOneShare(BattedBallClass cls, string expected)
+    {
+        var calc = Calc(Pa(R.InPlayOut, P(PitchKind.InPlay, true)) with { BattedBall = Ball(130, 10, 0, cls, null) });
+        foreach (var id in new[] { "B6", "B7", "B8" }) Assert.Equal(id == expected ? 1.0 : 0.0, Bat(calc, id).Value);
+    }
+
+    // ===== 除外するもの・除外しないもの =====
+
+    [Fact]
+    public void IntentionalWalks_AreExcludedOnlyFromTheWalkRate()
+    {
+        var calc = Calc(Pa(R.Walk), Pa(R.Walk) with { IntentionalWalk = true }, Pa(R.Strikeout), Pa(R.InPlayOut));
+        Assert.Equal((1.0, 3.0), (Bat(calc, "A16").Numerator, Bat(calc, "A16").Denominator));
+        Assert.Equal(2.0, Bat(calc, "A13").Numerator);
+        Assert.Equal(4.0, Bat(calc, "A17").Denominator);
+        Assert.Equal(2.0, Bat(calc, "A10").Value);
+    }
+
+    /// <summary>打席の途中で申告した敬遠は、それまでの球だけを数える。初球ストライクと球種別の「終わった打席」には入らない。</summary>
+    [Fact]
+    public void IntentionalWalkInTheMiddle_CountsOnlyThePitchesThrown()
+    {
+        var calc = Calc(Pa(R.Walk, P(PitchKind.CalledStrike, true)) with { IntentionalWalk = true });
+        Assert.Equal(1.0, Bat(calc, "C1").Denominator);
+        Assert.Equal(MetricState.None, Bat(calc, "C8").State);
+        Assert.Equal(0.0, calc.Evaluate("F14", new AnalyticsQuery(Pitcher) { PitchType = PitchType.Slider }).Denominator);
+    }
+
+    [Theory]
+    [InlineData(PitchBattingOverride.Bunt, false, 0)]
+    [InlineData(PitchBattingOverride.SafetyBunt, false, 0)]
+    [InlineData(PitchBattingOverride.Squeeze, false, 0)]
+    [InlineData(null, true, 0)]
+    [InlineData(null, false, 1)]
+    [InlineData(PitchBattingOverride.ForceTake, false, 1)]
+    [InlineData(PitchBattingOverride.ForceSwing, false, 1)]
+    public void BuntsAndPitchouts_AreExcluded_ButForcedPitchesAreNot(PitchBattingOverride? sign, bool pitchout, int counted)
+    {
+        var p = P(PitchKind.SwingingStrike, true, sign, pitchout,
+            sign == PitchBattingOverride.ForceTake, sign == PitchBattingOverride.ForceSwing);
+        var calc = Calc(Pa(R.Strikeout, p, P(PitchKind.SwingingStrike, true)));
+        foreach (var id in new[] { "C1", "C2", "C4", "C5", "C7", "C9" })
+        {
+            Assert.Equal(1.0 + counted, Bat(calc, id).Denominator);
+            Assert.Equal(1.0 + counted, Pit(calc, "P" + id).Denominator);
+        }
+        // 初球ストライク率は初球が除かれる球なら打席ごと数えない。球質・球種別も同じ球を数える。
+        Assert.Equal((double)counted, Bat(calc, "C8").Denominator);
+        Assert.Equal(1.0 + counted, Pit(calc, "E1").Denominator);
+        Assert.Equal(1.0 + counted, calc.Evaluate("F1", new AnalyticsQuery(Pitcher) { PitchType = PitchType.Slider }).Value);
+        // 打席の結果は除かない。
+        Assert.Equal(1.0, Bat(calc, "A11").Value);
+    }
+
+    [Fact]
+    public void Contact_AndStrike_Definitions()
+    {
+        var kinds = new[] { PitchKind.Ball, PitchKind.CalledStrike, PitchKind.SwingingStrike, PitchKind.Foul, PitchKind.InPlay, PitchKind.HitByPitch };
+        Assert.Equal(new[] { false, false, true, true, true, false }, kinds.Select(k => MetricInputs.IsSwing(P(k, true))));
+        Assert.Equal(new[] { false, false, false, true, true, false }, kinds.Select(k => MetricInputs.IsContact(P(k, true))));
+        Assert.Equal(new[] { false, true, true, true, true, false }, kinds.Select(k => MetricInputs.IsStrike(P(k, true))));
+    }
+
+    /// <summary>未決着の打席は球だけを数える。</summary>
+    [Fact]
+    public void UnresolvedPlateAppearance_CountsOnlyItsPitches()
+    {
+        var calc = Calc(Pa(null, P(PitchKind.SwingingStrike, true)), Pa(R.Strikeout, P(PitchKind.SwingingStrike, true)));
+        Assert.Equal(2.0, Bat(calc, "C1").Denominator);
+        Assert.Equal(1.0, Bat(calc, "A2").Value);
+        Assert.Equal(2.0, Pit(calc, "PC1").Denominator);
+        Assert.Equal(1.0, Pit(calc, "D9").Denominator);
+        Assert.Equal(1.0, Bat(calc, "C8").Denominator);
+    }
+
+    /// <summary>スイッチヒッターは実際に立った側で数える（打席途中に投手の左右が替われば球ごとに変わる）。</summary>
+    [Fact]
+    public void SwitchHitter_IsCountedBySideActuallyUsed()
+    {
+        var left = P(PitchKind.Ball, false) with { PitcherId = 51, PitcherThrows = Handedness.Left, BatterSide = Handedness.Right };
+        var right = P(PitchKind.SwingingStrike, true) with { BatterSide = Handedness.Left };
+        var calc = Calc(
+            Pa(R.Strikeout, left, right) with { BatterSide = Handedness.Left },
+            Pa(R.Single, P(PitchKind.InPlay, true)) with { BatterSide = Handedness.Right });
+        Assert.Equal((0.0, 1.0), (Pit(calc, "D12").Numerator, Pit(calc, "D12").Denominator));
+        Assert.Equal((1.0, 1.0), (Pit(calc, "D11").Numerator, Pit(calc, "D11").Denominator));
+        Assert.Equal(2.0, Pit(calc, "PC1").Denominator);                                       // 交代前の球は前の投手のもの
+        Assert.Equal(1.0, calc.Evaluate("PC1", new AnalyticsQuery(new PlayerKey(77, 51))).Denominator);
+        Assert.Equal(1.0, Bat(calc, "C1", AnalyticsSplits.VsLeftPitcher).Denominator);          // 球ごとの投手の左右
+        Assert.Equal(2.0, Bat(calc, "C1", AnalyticsSplits.VsRightPitcher).Denominator);
+        Assert.Equal(0.0, Bat(calc, "A2", AnalyticsSplits.VsLeftPitcher).Value);                // 打席は終えたときの投手
+    }
+
+    [Fact]
+    public void HorizontalBreak_IsPositiveTowardTheArmSide()
+    {
+        var right = Calc(Pa(R.Single, P(PitchKind.InPlay, true)));
+        var left = Calc(Pa(R.Single, P(PitchKind.InPlay, true)).Left());
+        Assert.Equal(30.0, Pit(right, "E5").Value!.Value, 9);
+        Assert.Equal(30.0, Pit(left, "E5").Value!.Value, 9);
+    }
+
+    // ===== 切り口 =====
+
+    /// <summary>1打席ずつの試合を並べ、切り口を通る打席の数を見る。</summary>
+    private static double Count(AnalyticsSplit split, params GameEventLog[] games)
+        => new MetricCalculator(Store(games)).Evaluate("A2", new AnalyticsQuery(Batter) { Splits = new[] { split } }).Value!.Value;
+
+    [Fact]
+    public void Split_ByOpponentTier()
+    {
+        var games = Enum.GetValues(typeof(Tier)).Cast<Tier>().Select(t => Game(Header(tier: t), Pa(R.Single))).ToArray();
+        Assert.Equal(3, Count(AnalyticsSplits.VsStrong, games));   // B・A・S
+        Assert.Equal(3, Count(AnalyticsSplits.VsWeak, games));     // G・F・E
+        // 相手校のティアは自校から見たもの＝相手校の選手には使わない。
+        var calc = new MetricCalculator(Store(games));
+        Assert.Equal(0.0, Pit(calc, "D9", AnalyticsSplits.VsStrong).Denominator);
+    }
+
+    [Fact]
+    public void Split_ByPitcherHand()
+    {
+        var g = Game(Header(), Pa(R.Single), Pa(R.Single), Pa(R.Single).Left());
+        Assert.Equal(2, Count(AnalyticsSplits.VsRightPitcher, g));
+        Assert.Equal(1, Count(AnalyticsSplits.VsLeftPitcher, g));
+    }
+
+    [Fact]
+    public void Split_ByTournament()
+    {
+        var kinds = Enum.GetValues(typeof(TournamentKind)).Cast<TournamentKind>().ToArray();
+        var games = kinds.Select(k => Game(Header(kind: k), Pa(R.Single))).Append(Game(Header(kind: null), Pa(R.Single))).ToArray();
+        Assert.Equal(6, Count(AnalyticsSplits.LocalTournament, games));
+        Assert.Equal(3, Count(AnalyticsSplits.NationalTournament, games));
+        Assert.Equal(kinds.Length, 6 + 3);   // 大会種別が増えたら、どちらかに入れる
+        Assert.Equal(1, Count(AnalyticsSplits.Tournament(1, TournamentKind.Jingu), games));
+        Assert.Equal(0, Count(AnalyticsSplits.Tournament(2, TournamentKind.Jingu), games));
+    }
+
+    [Fact]
+    public void Split_ScoringPosition_Close_Late()
+    {
+        PlateAppearanceEvent At(bool f, bool s, bool t) => Pa(R.Single) with { BaseFirstBefore = f, BaseSecondBefore = s, BaseThirdBefore = t };
+        Assert.Equal(3, Count(AnalyticsSplits.ScoringPosition, Game(Header(),
+            At(false, false, false), At(true, false, false), At(false, true, false), At(false, false, true), At(true, true, true))));
+        PlateAppearanceEvent Diff(int off, int def) => Pa(R.Single) with { OffenseRunsBefore = off, DefenseRunsBefore = def };
+        Assert.Equal(3, Count(AnalyticsSplits.Close, Game(Header(), Diff(0, 0), Diff(2, 0), Diff(0, 2), Diff(3, 0), Diff(0, 3))));
+        Assert.Equal(3, Count(AnalyticsSplits.Late, Game(Header(),
+            new[] { 1, 6, 7, 9, 12 }.Select(i => Pa(R.Single) with { Inning = i }).ToArray())));
+    }
+
+    [Fact]
+    public void Split_Recent10_CountsOnlyGamesThePlayerAppearedIn_NewestFirst()
+    {
+        // 通し番号 1〜12 に本人が出場。13・14 は出場していない。積む順はばらばら。番号 n の試合だけ n 打席。
+        var games = Enumerable.Range(1, 12).Reverse().Select(n => Game(Header(seq: n), Enumerable.Repeat(Pa(R.Single), n).ToArray()))
+            .Concat(new[] { 13, 14 }.Select(n => Game(Header(seq: n), Pa(R.Single) with { BatterId = 6 }))).ToArray();
+        Assert.Equal(Enumerable.Range(3, 10).Sum(), Count(AnalyticsSplits.Recent, games));
+        // 10試合に満たなければある分だけ。年度が新しい試合は、通し番号が小さくても新しい。
+        Assert.Equal(3, Count(AnalyticsSplits.Recent, games.Take(1).Select(_ => Game(Header(), Pa(R.Single), Pa(R.Single), Pa(R.Single))).ToArray()));
+        var newer = games.Append(Game(Header(seq: 1, year: 2), Enumerable.Repeat(Pa(R.Single), 100).ToArray())).ToArray();
+        Assert.Equal(100 + Enumerable.Range(4, 9).Sum(), Count(AnalyticsSplits.Recent, newer));
+        // 公式戦の範囲では、練習試合を数えずに10試合。
+        var mixed = games.Append(Game(Header(seq: 20, kind: null), Pa(R.Single))).ToArray();
+        Assert.Equal(Enumerable.Range(3, 10).Sum(), new MetricCalculator(Store(mixed)).Evaluate("A2",
+            new AnalyticsQuery(Batter) { Scope = AnalyticsScope.Official, Splits = new[] { AnalyticsSplits.Recent } }).Value);
+    }
+
+    [Theory]
+    [InlineData(0, SeasonPeriod.Spring)]
+    [InlineData(12, SeasonPeriod.Spring)]
+    [InlineData(13, SeasonPeriod.Summer)]
+    [InlineData(17, SeasonPeriod.Summer)]
+    [InlineData(18, SeasonPeriod.Autumn)]
+    [InlineData(49, SeasonPeriod.Autumn)]
+    [InlineData(50, null)]
+    [InlineData(-1, null)]
+    public void Period_Boundaries(int week, SeasonPeriod? expected)
+        => Assert.Equal(expected, AnalyticsSplits.PeriodOf(week, new AnalyticsCoefficients()));
+
+    [Fact]
+    public void Trend_IsByGradeAndPeriod_AndBreaksWhereThereAreNoGames()
+    {
+        GameEventLog G(int grade, int week, R result) => Game(
+            Header(week: week) with { OwnGrades = new Dictionary<int, int> { [5] = grade } }, Pa(result));
+        var calc = new MetricCalculator(Store(G(1, 14, R.Single), G(2, 5, R.Strikeout), G(2, 30, R.Single), G(2, 40, R.InPlayOut)));
+        var trend = calc.Trend("A12", new AnalyticsQuery(Batter));
+        Assert.Equal(new double?[] { null, 1.0, null, 0.0, null, 0.5, null, null, null }, trend.Select(t => t.Value.Value));
+        // 数えるだけの指標も、試合の無い期は 0 でなく「なし」。
+        Assert.Equal(new double?[] { null, 1, null, 1, null, 2, null, null, null },
+            calc.Trend("A2", new AnalyticsQuery(Batter)).Select(t => t.Value.Value));
+        Assert.Equal((1, SeasonPeriod.Spring), (trend[0].Grade, trend[0].Period));
+    }
+
+    [Fact]
+    public void Splits_Combine_AndNewOnesNeedOnlyACondition()
+    {
+        var g = Game(Header(), Pa(R.Single) with { Inning = 8, BaseSecondBefore = true }, Pa(R.Single) with { Inning = 8 },
+            Pa(R.Single) with { BaseSecondBefore = true });
+        var calc = new MetricCalculator(Store(g));
+        Assert.Equal(1.0, Bat(calc, "A2", AnalyticsSplits.Late, AnalyticsSplits.ScoringPosition).Value);
+        var mine = new AnalyticsSplit("X", "初回", pa: (_, p) => p.Inning == 1);
+        Assert.Equal(1.0, Bat(calc, "A2", mine).Value);
+        Assert.Equal(10, AnalyticsSplits.All.Count);
+    }
+
+    [Fact]
+    public void OpponentStrength_IsWeightedByPlateAppearances()
+    {
+        var calc = new MetricCalculator(Store(Game(Header(tier: Tier.S), Pa(R.Single)), Game(Header(tier: Tier.G), Pa(R.Single), Pa(R.Single), Pa(R.Single))));
+        var v = Bat(calc, "G13B");
+        Assert.Equal(7 / 4.0, v.Value);
+        Assert.Equal("E", MetricCatalog.Default["G13B"].Text(v));   // 1.75 → 2＝E
+    }
+
+    /// <summary>1球も投げずに起きた牽制死は、打席の条件がある切り口では数えない。</summary>
+    [Fact]
+    public void RunnerOutWithoutAPitch_CountsOnlyWhenTheSplitIsAboutGames()
+    {
+        var g = Game(Header(), Pa(R.Strikeout)) with { RunnerOuts = new[] { new RunnerOutRecord(-1, 1, true, 5, 50, RunnerOutKind.Pickoff) } };
+        var calc = new MetricCalculator(Store(g));
+        Assert.Equal(2.0, Pit(calc, "D3").Value);
+        Assert.Equal(2.0, Pit(calc, "D3", AnalyticsSplits.LocalTournament).Value);
+        Assert.Equal(1.0, Pit(calc, "D3", AnalyticsSplits.VsRightPitcher).Value);
+    }
+
+    // ===== 範囲・カウンタ =====
+
+    private static (PlayerStatStore Stats, AnalyticsEventStore Events, GameResult[] Results) Played(int games = 12)
+    {
+        var results = Enumerable.Range(1, games).Select(s => AnalyticsObservationTests.Play((ulong)s)).ToArray();
+        var stats = new PlayerStatStore();
+        var events = new AnalyticsEventStore();
+        for (var i = 0; i < games; i++)
+        {
+            var official = i % 2 == 0;
+            stats.FoldGame(results[i], managerIsAway: true, isOfficial: official);
+            events.Add(GameEventFactory.From(results[i], Header(seq: i, kind: official ? TournamentKind.Summer : null)));
+        }
+        return (stats, events, results);
+    }
+
+    /// <summary>基本成績はカウンタから＝既存の式と同じ値。記録だけから数えても（得点・自責点を除き）同じ値になる。</summary>
+    [Fact]
+    public void BasicMetrics_MatchTheExistingFormulas_FromCountersAndFromEvents()
+    {
+        var (stats, events, _) = Played();
+        var counters = new MetricCalculator(events, stats);
+        var recorded = new MetricCalculator(events);
+        foreach (var (scope, book) in new[] { (AnalyticsScope.Career, stats.Career), (AnalyticsScope.Official, stats.Official) })
+            foreach (var (id, s) in book.Players)
+            {
+                var q = new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, id)) { Scope = scope };
+                void Same(string metric, double expected, bool hasDenominator, bool inEvents = true)
+                {
+                    foreach (var calc in inEvents ? new[] { counters, recorded } : new[] { counters })
+                    {
+                        var v = calc.Evaluate(metric, q);
+                        if (!hasDenominator) Assert.Equal(MetricState.None, v.State);
+                        else Assert.Equal(expected, v.Value!.Value, 10);
+                    }
+                }
+                var b = s.Batting;
+                var ab = b.AtBats > 0;
+                Same("A12", b.Average, ab);
+                Same("A13", b.Obp, b.AtBats + b.Walks + b.HitByPitches + b.SacrificeFlies > 0);
+                Same("A14", b.Slg, ab);
+                Same("A15", b.Ops, ab);
+                Same("A25", b.StolenBaseRate, b.StolenBases + b.CaughtStealing > 0);
+                foreach (var (m, n) in new[] { ("A1", b.Games), ("A2", b.PlateAppearances), ("A3", b.AtBats), ("A4", b.Hits), ("A5", b.Doubles),
+                             ("A6", b.Triples), ("A7", b.HomeRuns), ("A8", b.Rbi), ("A10", b.Walks + b.HitByPitches), ("A11", b.StrikeOuts),
+                             ("A24SB", b.StolenBases), ("A24CS", b.CaughtStealing), ("A26", s.Fielding.Errors) })
+                    Same(m, n, true);
+                Same("A9", b.Runs, true, inEvents: false);
+                var p = s.Pitching;
+                var outs = p.Outs > 0;
+                Same("D2", p.Era, outs, inEvents: false);
+                Same("D14", p.Whip, outs);
+                Same("D8", p.KPer9, outs);
+                foreach (var (m, n) in new[] { ("D1", p.Games), ("D3", p.Outs), ("D4", p.Hits), ("D5", p.HomeRunsAllowed), ("D6", p.Walks + p.HitBatters), ("D7", p.StrikeOuts) })
+                    Same(m, n, true);
+                Assert.Equal(p.EraText, MetricCatalog.Default["D2"].Text(counters.Evaluate("D2", q)));
+                Assert.Equal(p.InningsText, MetricCatalog.Default["D3"].Text(counters.Evaluate("D3", q)));
+            }
+    }
+
+    /// <summary>記録を入れる前の試合がカウンタにだけある: 基本成績は全期間、記録の指標は記録の試合だけ。</summary>
+    [Fact]
+    public void BeforeRecordingStarted_BasicsCoverEverything_OthersOnlyTheRecordedGames()
+    {
+        var (stats, _, results) = Played();
+        var events = new AnalyticsEventStore();
+        events.Add(GameEventFactory.From(results[11], Header()));
+        var calc = new MetricCalculator(events, stats);
+        var id = results[11].AwayBatting.First(b => b.PlateAppearances > 0).SourceId!.Value;
+        var q = new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, id));
+        var b = stats.Career.Get(id)!.Batting;
+        Assert.Equal(b.PlateAppearances, calc.Evaluate("A2", q).Value);
+        Assert.Equal(results[11].Log.Count(e => e.IsTop && e.BatterSourceId == id),
+            calc.Evaluate("A2", q with { Splits = new[] { AnalyticsSplits.LocalTournament } }).Value);
+        Assert.True(calc.Evaluate("A21", q).Denominator <= results[11].Log.Count(e => e.IsTop && e.BatterSourceId == id));
+    }
+
+    /// <summary>LOB%: 失点（カウンタ）と失策出塁（記録）が同じ試合を指すときだけ出す。</summary>
+    [Fact]
+    public void Lob_NeedsTheSameGamesInCountersAndEvents()
+    {
+        var (stats, events, results) = Played();
+        var c = new AnalyticsCoefficients();
+        var calc = new MetricCalculator(events, stats);
+        var seen = 0;
+        foreach (var (id, s) in stats.Career.Players.Where(x => x.Value.Pitching.BattersFaced > 0))
+        {
+            var p = s.Pitching;
+            var key = new PlayerKey(MatchRecordBook.ManagerKey, id);
+            var roe = events.BattersFacedBy(key).Count(x => x.Pa.Result == R.ReachedOnError);
+            var on = p.Hits + p.Walks + p.HitBatters + roe;
+            var den = on - c.LobHomeRunFactor * p.HomeRunsAllowed;
+            var v = calc.Evaluate("D17", new AnalyticsQuery(key));
+            if (den <= 0) { Assert.Equal(MetricState.None, v.State); continue; }
+            seen++;
+            Assert.Equal(Math.Clamp((on - p.Runs) / den, 0.0, 1.0), v.Value!.Value, 10);
+            var partial = new AnalyticsEventStore();
+            foreach (var g in events.Games.Take(1)) partial.Add(g);
+            if (partial.BattersFacedBy(key).Count() != p.BattersFaced)
+                Assert.Equal(MetricState.None, new MetricCalculator(partial, stats).Evaluate("D17", new AnalyticsQuery(key)).State);
+        }
+        Assert.True(seen > 0);
+    }
+
+    /// <summary>LOB% は 0〜100% に収める（係数の置き方しだいで式の値は1を超え、失点が走者より多ければ負になる）。</summary>
+    [Fact]
+    public void Lob_IsClamped()
+    {
+        var (stats, events, _) = Played();
+        var seen = 0;
+        foreach (var (id, s) in stats.Career.Players.Where(x => x.Value.Pitching.HomeRunsAllowed > 0))
+        {
+            var p = s.Pitching;
+            var key = new PlayerKey(MatchRecordBook.ManagerKey, id);
+            var on = p.Hits + p.Walks + p.HitBatters + events.BattersFacedBy(key).Count(x => x.Pa.Result == R.ReachedOnError);
+            if (on - p.Runs < 1) continue;
+            seen++;
+            // 分母がちょうど 0.5 になる係数＝式の値は2以上。
+            var c = new AnalyticsCoefficients { LobHomeRunFactor = (on - 0.5) / p.HomeRunsAllowed };
+            Assert.Equal(1.0, new MetricCalculator(events, stats, c).Evaluate("D17", new AnalyticsQuery(key)).Value);
+            var runs = p.Runs;
+            typeof(PitchingStatLine).GetProperty(nameof(PitchingStatLine.Runs))!.SetValue(p, on + 1);
+            Assert.Equal(0.0, new MetricCalculator(events, stats, new AnalyticsCoefficients { LobHomeRunFactor = 0 })
+                .Evaluate("D17", new AnalyticsQuery(key)).Value);
+            typeof(PitchingStatLine).GetProperty(nameof(PitchingStatLine.Runs))!.SetValue(p, runs);
+        }
+        Assert.True(seen > 0);
+    }
+
+    /// <summary>学年は自校の選手のもの。相手校に同じ選手IDがいても、その学年を借りない。</summary>
+    [Fact]
+    public void Trend_DoesNotBorrowTheGradeOfAnOwnPlayerWithTheSameId()
+    {
+        var g = Game(Header() with { OwnGrades = new Dictionary<int, int> { [50] = 2 } }, Pa(R.Strikeout));
+        Assert.Equal(1.0, Pit(new MetricCalculator(Store(g)), "D1").Value);
+        Assert.All(new MetricCalculator(Store(g)).Trend("D1", new AnalyticsQuery(Pitcher)), t => Assert.Equal(MetricState.None, t.Value.State));
+    }
+
+    /// <summary>1球も記録が無くても、盗塁死を取った投手は登板に数える。</summary>
+    [Fact]
+    public void CaughtStealingOnly_IsAnAppearance()
+    {
+        var g = Game(Header(), Pa(R.Strikeout) with { PitcherId = 51 }) with
+        {
+            BaseRunning = new[] { new BaseRunningEvent(0, 1, true, 5, 50, 60, StealTarget.Second, false, false) },
+        };
+        var calc = new MetricCalculator(Store(g));
+        Assert.Equal(1.0, Pit(calc, "D1").Value);
+        Assert.Equal(1.0, Pit(calc, "D3").Value);
+    }
+
+    [Fact]
+    public void WithSplits_ValuesNotInTheEventsAreMissing()
+    {
+        var (stats, events, results) = Played();
+        var calc = new MetricCalculator(events, stats);
+        var pitcher = new PlayerKey(MatchRecordBook.ManagerKey, results[0].AwayPitching[0].SourceId!.Value);
+        Assert.NotNull(calc.Evaluate("D2", new AnalyticsQuery(pitcher)).Value);
+        foreach (var id in new[] { "A9", "D2", "D17" })
+            Assert.Equal(MetricState.None, calc.Evaluate(id, new AnalyticsQuery(pitcher) { Splits = new[] { AnalyticsSplits.LocalTournament } }).State);
+    }
+
+    [Fact]
+    public void TournamentScope_UsesTheArchive_ExceptTheMergedAutumn()
+    {
+        var r = AnalyticsObservationTests.Play(1);
+        var id = r.AwayBatting.First(b => b.Hits > 0).SourceId!.Value;
+        var line = r.AwayBatting.First(b => b.SourceId == id);
+        var stats = new PlayerStatStore();
+        stats.FoldGame(r, managerIsAway: true);
+        var info = new Dictionary<int, (int, int)> { [id] = (2, 6) };
+        stats.ArchiveCurrentTournament(TournamentSlot.SummerPref, info, year: 1);
+        stats.ArchiveCurrentTournament(TournamentSlot.Autumn, info, year: 1);
+        var calc = new MetricCalculator(new AnalyticsEventStore(), stats);
+        double Pas(int year, TournamentKind kind) => calc.Evaluate("A2",
+            new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, id)) { Scope = AnalyticsScope.Tournament(year, kind) }).Value!.Value;
+        Assert.Equal(line.PlateAppearances, Pas(1, TournamentKind.Summer));
+        Assert.Equal(0, Pas(2, TournamentKind.Summer));            // 別の年度
+        Assert.Equal(0, Pas(1, TournamentKind.SummerKoshien));     // 別の大会
+        Assert.Equal(0, Pas(1, TournamentKind.Autumn));            // 秋は県・地区・神宮が合算＝大会1つに分けられない
+    }
+
+    /// <summary>自校のカウンタは自校の選手にだけ使う（相手校の同じIDの選手に混ざらない）。</summary>
+    [Fact]
+    public void Counters_AreOnlyForTheManagersSchool()
+    {
+        var (stats, events, results) = Played();
+        var calc = new MetricCalculator(events, stats);
+        var id = results[0].AwayBatting[0].SourceId!.Value;
+        Assert.NotEqual(0, calc.Evaluate("A2", new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, id))).Value);
+        Assert.Equal(0, calc.Evaluate("A2", new AnalyticsQuery(new PlayerKey(77, id))).Value);
+        Assert.Equal(0, calc.Evaluate("A2", new AnalyticsQuery(new PlayerKey(900, id))).Value);
+    }
+
+    // ===== 球種・順位・書式・拡張 =====
+
+    [Fact]
+    public void PitchTypesOf_ListsThrownTypesMostFirst()
+        => Assert.Equal(new[] { PitchType.Slider, PitchType.Fastball }, Sampled.PitchTypesOf(new AnalyticsQuery(Pitcher)));
+
+    [Fact]
+    public void Rank_ComparesNormalValuesOnly_TiesShareTheRank()
+    {
+        PlateAppearanceEvent By(int id, R r) => Pa(r) with { BatterId = id };
+        IEnumerable<PlateAppearanceEvent> Many(int id, int hits, int strikeouts)
+            => Enumerable.Repeat(By(id, R.Single), hits).Concat(Enumerable.Repeat(By(id, R.Strikeout), strikeouts));
+        // 5: .250 / 6: .500 / 7: .250 / 8: 1.000 だが打数不足 / 9: .100
+        var calc = Calc(Many(5, 5, 15).Concat(Many(6, 10, 10)).Concat(Many(7, 5, 15)).Concat(Many(8, 3, 0)).Concat(Many(9, 2, 18)).ToArray());
+        var team = new[] { 5, 6, 7, 8, 9, 10 }.Select(i => new PlayerKey(MatchRecordBook.ManagerKey, i)).ToArray();
+        int? Rank(string metric, int id) => calc.Evaluate(metric, new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, id)), team).Rank;
+        Assert.Equal(new int?[] { 2, 1, 2, null, 4, null }, new[] { 5, 6, 7, 8, 9, 10 }.Select(i => Rank("A12", i)));
+        Assert.Equal(new int?[] { 2, 1, 2, null, 4, null }, new[] { 5, 6, 7, 8, 9, 10 }.Select(i => Rank("A17", i)));   // 三振率は低いほど良い
+        Assert.Null(calc.Evaluate("A12", new AnalyticsQuery(Batter)).Rank);   // チームを渡さない
+        Assert.Null(Rank("C1", 5));
+        Assert.Equal(2, calc.EvaluateAll(MetricSubject.Batter, new AnalyticsQuery(Batter), team).First(v => v.MetricId == "A12").Rank);
+    }
+
+    /// <summary>選手側に良い向きは、投手側では逆になる。</summary>
+    [Fact]
+    public void Baseline_IsMirroredForPitchers()
+    {
+        foreach (var d in MetricCatalog.Default.Definitions.Where(d => d.Id.StartsWith("PC")))
+        {
+            var b = MetricCatalog.Default[d.Id.Substring(1)].Baseline;
+            Assert.Equal(b == MetricBaseline.None ? MetricBaseline.None
+                : b == MetricBaseline.HigherIsBetter ? MetricBaseline.LowerIsBetter : MetricBaseline.HigherIsBetter, d.Baseline);
+        }
+    }
+
+    [Theory]
+    [InlineData("A12", 0.3333, ".333")]
+    [InlineData("A12", 1.0, "1.000")]
+    [InlineData("A12", 0.0, ".000")]
+    [InlineData("A16", 0.1234, "12.3%")]
+    [InlineData("A7", 3.0, "3")]
+    [InlineData("A18", 0.5, "0.50")]
+    [InlineData("B13", 130.04, "130.0")]
+    [InlineData("D3", 28.0, "9 1/3")]
+    [InlineData("G13B", 7.0, "S")]
+    public void Text_FormatsTheValue(string id, double value, string text)
+        => Assert.Equal(text, MetricCatalog.Default[id].Text(new MetricValue(id, value, null, null, MetricState.Normal)));
+
+    [Fact]
+    public void AddingOneDefinition_AddsAMetric()
+    {
+        var catalog = new MetricCatalog(MetricCatalog.Default.Definitions.Append(new MetricDefinition(
+            "X1", "単打率", MetricSubject.Batter, MetricFormat.Rate, MetricBaseline.HigherIsBetter,
+            x => MetricRaw.Ratio(x.Pas.Count(p => p.Result == R.Single), x.Pas.Count), c => c.MinPlateAppearances)));
+        var calc = new MetricCalculator(Store(Sample()), catalog: catalog);
+        var v = calc.EvaluateAll(MetricSubject.Batter, new AnalyticsQuery(Batter)).Single(x => x.MetricId == "X1");
+        Assert.Equal((1 / 12.0, MetricState.Insufficient), (v.Value, v.State));
+        Assert.Throws<ArgumentException>(() => new MetricCatalog(catalog.Definitions.Append(catalog["X1"])));   // 番号の重複
+    }
+
+    /// <summary>閾値は係数から読む（定義に焼き込まれていない）。</summary>
+    [Fact]
+    public void Thresholds_ComeFromTheCoefficients()
+    {
+        var c = new AnalyticsCoefficients
+        {
+            HardHitMinKmh = 200, BarrelMinKmh = 200, SweetSpotMinDeg = 80, SweetSpotMaxDeg = 90, CenterHalfWidthDeg = 90, HardMinRatio = 2,
+            SoftMaxRatio = 2, SquaredUpRatio = 2, FipConstant = 0, MinPlateAppearances = 1, MinBattedBalls = 1, MinPitches = 1, MinSwings = 1,
+            MinFlyBalls = 1, MinBattersFaced = 1, MinPitchTypePitches = 1, StrongMinTier = Tier.S, WeakMaxTier = Tier.G,
+        };
+        var calc = new MetricCalculator(Store(Sample()), coefficients: c);
+        foreach (var id in new[] { "B1", "B4", "B5", "B16", "B17" }) Assert.Equal(0.0, Bat(calc, id).Value);
+        Assert.Equal(1.0, Bat(calc, "B3").Value);
+        Assert.Equal(1.0, Bat(calc, "B11").Value);
+        Assert.Equal(10.0, Pit(calc, "D18").Value!.Value, 9);
+        Assert.All(calc.EvaluateAll(MetricSubject.Batter, new AnalyticsQuery(Batter)), v => Assert.NotEqual(MetricState.Insufficient, v.State));
+        Assert.All(calc.EvaluateAll(MetricSubject.PitchType, new AnalyticsQuery(Pitcher) { PitchType = PitchType.Fastball }),
+            v => Assert.NotEqual(MetricState.Insufficient, v.State));
+        Assert.Equal(0.0, Bat(calc, "A2", AnalyticsSplits.VsStrong).Value);
+    }
+}
