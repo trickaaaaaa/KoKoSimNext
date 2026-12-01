@@ -11,8 +11,8 @@ namespace KokoSim.Engine.Debugging;
 /// 1球の観測レコード（設計書17 §4.1, F1）。<b>結果を1ビットも変えない</b>観測データで、
 /// 解決済みの値の写しと、既に純関数で求まる値（スイング確率など）だけを持つ。新たな抽選は一切しない。
 ///
-/// <para><see cref="PitchRecord"/> は<b>触らない</b>（決定論ゲート <c>GameResultDigest</c> の正規化対象なので、
-/// 拡張すると再ベースラインが要る）。本レコードは別枠で <see cref="IDebugTraceSink"/> へ流すだけで、
+/// <para><see cref="PitchRecord"/> とは別物（決定論ゲート <c>GameResultDigest</c> が見るのは <see cref="PitchRecord"/> の
+/// 列挙した項目だけ＝観測用の項目を足しても再ベースラインは要らない。<see cref="PlayLogEntry"/> の remarks）。本レコードは別枠で <see cref="IDebugTraceSink"/> へ流すだけで、
 /// <see cref="GameResult"/> にも digest にも載らない。</para>
 ///
 /// <para>設計書17 §4.1 のスケッチは <c>readonly record struct</c> の位置引数だが、30近いフィールドを
