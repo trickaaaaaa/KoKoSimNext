@@ -1706,6 +1706,18 @@ public static partial class TimelineBuilder
             if (fromBox && m.ToBase <= 1) continue;            // 打者の一塁までは既定レッグ
             if (fromBox)
             {
+                // 二塁以上へ進む打者走者の一塁までの既定レッグは、一塁を回る弧にする（issue #1928・表示専用）。
+                var firstBasePt = BasePoint(field, "first");
+                var defaultIdx = legs.FindIndex(l => l.Label == "打" && l.Curve is null
+                    && Distance(l.From, Home) < 0.5 && Distance(l.To, firstBasePt) < 0.5);
+                if (defaultIdx >= 0)
+                    legs[defaultIdx] = legs[defaultIdx] with
+                    {
+                        Curve = RoundingCurve(Home, firstBasePt, BasePoint(field, "second")),
+                    };
+            }
+            if (fromBox)
+            {
                 // 打者走者が一塁を回って続く（失策の連鎖等）なら、内野ゴロの一塁駆け抜けレッグ（#443）は要らない
                 // ＝同時刻に「駆け抜ける」と「二塁へ向かう」の2本が重ならないよう外す（表示専用）。
                 var firstPt = BasePoint(field, "first");
@@ -1806,6 +1818,15 @@ public static partial class TimelineBuilder
                     // 表示専用（issue #489）: フォース/タッチの区別も決着レッグにだけ乗せる（同じ流儀）。
                     Force = m.Force && b + 1 == m.ToBase,
                     Runner = m.Runner,
+                    // 塁を回って次へ続くレッグは手前でふくらむ弧（issue #1928・表示専用＝端点と時刻は直線のまま）
+                    Curve = b + 1 < m.ToBase
+                        ? RoundingCurve(
+                            b == startBase && holdPt is { } hp2 ? hp2
+                            : b == startBase && lead > 0 ? LeadPoint(field, b, lead)
+                            : BasePoint(field, from),
+                            BasePoint(field, to),
+                            b + 2 >= 4 ? Home : BasePoint(field, BaseName(b + 2)))
+                        : null,
                 });
                 // 判定イベント（Issue #260）: 走塁死・本塁クロスプレー等は決着レッグの終端で確定。
                 // セーフは際どい判定のときだけ積む（表示条件は #59 のまま維持）。
