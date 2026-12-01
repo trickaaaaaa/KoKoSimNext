@@ -1580,3 +1580,14 @@ captures:
     view: rig
     overrides: {MatchLiveController.StadiumIdOverrideForCapture: koshien}
     duel_seconds: 1.5
+
+  # ── 二塁走者が外野単打で三塁を回って本塁へ。三塁の手前でふくらむ弧の絵（issue #1928・表示専用）──
+  # 走者の位置は engine の RunnerAt（弧長一定のベジェ）。video で上から見て三塁の手前の膨らみと、塁を踏む瞬間の向きを確かめる
+  - id: round-third-1928
+    name: "二塁走者が三塁を手前でふくらんで回る（issue #1928）"
+    scenario: relay-home-safe-lab
+    manager: away
+    view: board
+    shots: [result-0.8, result, result+0.4, result+0.8, result+1.2]
+    video: {from: result-1.0, to: result+2.0, fps: 15}
+    attempts: 3
