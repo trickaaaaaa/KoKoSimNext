@@ -48,6 +48,14 @@
               <ui:VisualElement name="ngs-suggest" class="ngs-suggest" />
             </ui:VisualElement>
 
+            <ui:VisualElement name="ngs-reroll-a" class="ngs-line">
+              <ui:Label class="ngs-lbl" text="試合の展開" />
+              <ui:VisualElement class="seg seg--auto">
+                <ui:Label name="ngs-ra-on" class="seg__cell seg__cell--on" text="ロードのたびに変わる" />
+                <ui:Label name="ngs-ra-off" class="seg__cell" text="ロードしても同じ" />
+              </ui:VisualElement>
+            </ui:VisualElement>
+
             <ui:VisualElement class="ngs-summary">
               <ui:Label name="ngs-summary-text" class="f-display ngs-summary__text" text="" />
               <ui:Label name="ngs-error" class="ngs-error" text="" />
@@ -87,6 +95,13 @@
         </ui:VisualElement>
 
         <ui:VisualElement class="tp-cta-wrap">
+          <ui:VisualElement name="ngs-reroll-b" class="ngs-line" style="justify-content: center;">
+            <ui:Label class="ngs-lbl" style="width: auto; margin-right: 12px;" text="ロードのたびに試合の展開を変える" />
+            <ui:VisualElement class="seg seg--auto">
+              <ui:Label name="ngs-rb-on" class="seg__cell seg__cell--on" text="入" />
+              <ui:Label name="ngs-rb-off" class="seg__cell" text="切" />
+            </ui:VisualElement>
+          </ui:VisualElement>
           <ui:Button name="ngs-start" class="tp-cta" text="この高校ではじめる ▶" />
         </ui:VisualElement>
 

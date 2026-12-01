@@ -54,6 +54,8 @@ namespace KokoSim.Unity.NewGame
         private Label _summary;
         private Label _error;
         private Button _start;
+        private bool _rerollOnLoad = true;
+        private VisualElement _rrA, _rrB;
 
         private Match.DuelStageRig _rig;
         private Match.DuelViewElement _rigView;
@@ -80,6 +82,19 @@ namespace KokoSim.Unity.NewGame
 
             BuildPreview(_root.Q<VisualElement>("ngs-preview"));
 
+            // 【提案用・未確定】入／切の置き場所の2案（issue #1855）。案Aを既定で見せる。
+            _rrA = _root.Q<VisualElement>("ngs-reroll-a");
+            _rrB = _root.Q<VisualElement>("ngs-reroll-b");
+            foreach (var (n, on) in new[] { ("ngs-ra-on", true), ("ngs-ra-off", false), ("ngs-rb-on", true), ("ngs-rb-off", false) })
+            {
+                var cell = _root.Q<Label>(n);
+                if (cell == null) continue;
+                var on0 = on;
+                cell.RegisterCallback<ClickEvent>(_ => SetReroll(on0));
+            }
+            SetReroll(true);
+            SetProposal("A");
+
             _picker.Bind(_root.Q<VisualElement>("ngs-rows"));
             _picker.Changed -= OnColorsChanged;
             _picker.Changed += OnColorsChanged;
@@ -102,6 +117,21 @@ namespace KokoSim.Unity.NewGame
 
             ApplyPrefecture(NewGameSelection.PrefectureId, NewGameSelection.DistrictChoice);
         }
+
+        private void SetReroll(bool on)
+        {
+            _rerollOnLoad = on;
+            foreach (var (n, v) in new[] { ("ngs-ra-on", true), ("ngs-ra-off", false), ("ngs-rb-on", true), ("ngs-rb-off", false) })
+                _root.Q<Label>(n)?.EnableInClassList("seg__cell--on", v == on);
+        }
+
+        internal void SetProposal(string v)
+        {
+            if (_rrA != null) _rrA.style.display = v == "A" ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_rrB != null) _rrB.style.display = v == "B" ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        internal void SetProposalForCapture(string v, bool on) { SetProposal(v); SetReroll(on); }
 
         private void OnDisable()
         {
@@ -271,7 +301,7 @@ namespace KokoSim.Unity.NewGame
             if (Validate().Length > 0) return;
 
             // 開始手順は SaveGameIO の1経路だけ（リセット → 同定を据える → 新設校ロスター）。
-            SaveGameIO.StartNewSchool(TypedName, _prefectureId, _districtId);
+            SaveGameIO.StartNewSchool(TypedName, _prefectureId, _districtId, _rerollOnLoad);
             // 配色はリセットで消えるので、同定を据えたあとに確定する（順序が逆だと選んだ色が消える）。
             TeamColorProvider.ManagerOverride = _picker.Colors;
             KokoSim.Unity.Home.HomeState.Reset();   // 前セッションの通知フィードを持ち越さない

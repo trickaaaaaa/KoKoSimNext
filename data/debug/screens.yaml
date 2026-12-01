@@ -631,6 +631,20 @@ screens:
       - read: feed-list
       - shot: 01-home
 
+  - id: new-game-reroll-proposals-1855
+    name: "新規ゲーム設定の『ロードで試合の展開を変える』入／切の置き場所2案（issue #1855・オーナーが選ぶ）"
+    steps:
+      - show: NewGameSetup
+      - call: SetForCapture(13, "湘南台")
+      - call: SetProposalForCapture("A", true)
+      - shot: 01-A-on
+      - call: SetProposalForCapture("A", false)
+      - shot: 02-A-off
+      - call: SetProposalForCapture("B", true)
+      - shot: 03-B-on
+      - call: SetProposalForCapture("B", false)
+      - shot: 04-B-off
+
   - id: new-game-hokkaido-1334
     name: "新規開始で北海道を選ぶと北北海道/南北海道の2択（PR #1387・issue #1334）"
     steps:
