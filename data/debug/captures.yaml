@@ -88,6 +88,15 @@ captures:
     cards: [run-steal]
     cards_after: 1
 
+  - id: card-art-d-1893
+    name: "外野前進の後に外野後退を押すと、前進が消えて後退だけが点く（issue #1892）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    cards: [def-outfield-in, def-outfield-deep]
+    cards_after: 1
+
   - id: board-wind-light-1810
     name: "電光掲示板：弱い風（2.3m/s）では風を出さない（issue #1810）"
     scenario: steal-sign-lab
