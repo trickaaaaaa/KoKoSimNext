@@ -216,11 +216,11 @@ public sealed class MetricCatalog
             P("D14", "WHIP", "1回あたりに安打と四球で出した走者", MetricFormat.Decimal2, Lo, x => MetricRaw.Ratio(x.Pitching.Hits + x.Pitching.Walks, x.Pitching.Outs, 3.0)),
             Per9("D15", "BB/9", "9回あたりに与えた四球（死球は含まない）", Lo, c => c.Walks),
             Per9("D16", "HR/9", "9回あたりに打たれた本塁打", Lo, c => c.HomeRuns),
-            // 失策出塁は記録にしか無く、失点はカウンタにしか無い＝両方が同じ試合を指すときだけ出す（混ぜると値が狂う）。
+            // 失策出塁は記録にしか無い＝全部を記録の試合から数える（全期間のカウンタと混ぜると値が狂う）。
             P("D17", "LOB%", "出した走者を還さなかった割合", MetricFormat.Percent, Hi, x =>
             {
-                var c = x.Pitching;
-                if (c.Runs is not { } runs || !x.PitchingFullyRecorded) return MetricRaw.Missing;
+                var c = x.RecordedPitching;
+                if (c.Runs is not { } runs) return MetricRaw.Missing;
                 var on = c.Hits + c.Walks + c.HitBatters + x.Faced.Count(p => p.Result == PlateAppearanceResult.ReachedOnError);
                 var den = on - x.Coefficients.LobHomeRunFactor * c.HomeRuns;
                 var raw = MetricRaw.Ratio(on - runs, den, sample: c.BattersFaced);

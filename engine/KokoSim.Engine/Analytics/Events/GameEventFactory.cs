@@ -62,7 +62,28 @@ public static class GameEventFactory
         return new GameEventLog(header with { Spins = ThrownSpins(header.Spins, pas) })
         {
             PlateAppearances = pas, BaseRunning = running, RunnerOuts = runnerOuts, Fielding = fielding,
+            Runs = RunsLines(r),
         };
+    }
+
+    private static IReadOnlyList<RunsLine> RunsLines(GameResult r)
+    {
+        var lines = new List<RunsLine>();
+        void Side(bool isAway, IReadOnlyList<BattingLine> batting, IReadOnlyList<PitchingLine> pitching)
+        {
+            foreach (var b in batting)
+                if (b.SourceId is { } id && b.Runs != 0) lines.Add(new RunsLine(isAway, id, b.Runs, 0, 0));
+            foreach (var p in pitching)
+            {
+                if (p.SourceId is not { } id || (p.Runs == 0 && p.EarnedRuns == 0)) continue;
+                var i = lines.FindIndex(x => x.IsAway == isAway && x.PlayerId == id);
+                if (i < 0) lines.Add(new RunsLine(isAway, id, 0, p.Runs, p.EarnedRuns));
+                else lines[i] = lines[i] with { Allowed = lines[i].Allowed + p.Runs, EarnedAllowed = lines[i].EarnedAllowed + p.EarnedRuns };
+            }
+        }
+        Side(true, r.AwayBatting, r.AwayPitching);
+        Side(false, r.HomeBatting, r.HomePitching);
+        return lines;
     }
 
     private static PlateAppearanceEvent Resolved(PlayLogEntry e) => new()

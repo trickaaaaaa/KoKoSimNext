@@ -146,6 +146,12 @@ public sealed record RunnerOutRecord(
 public sealed record FieldingEvent(
     int PaIndex, bool IsTop, int? FielderId, FieldPosition? Position, FieldingErrorKind? Kind);
 
+/// <summary>
+/// 1試合の本人の得点・失点・自責点（ボックススコアの写し）。残した走者が還れば前の投手につくなど、打席の得点からは割り振れない。
+/// 1つも無い選手の行は持たない。
+/// </summary>
+public readonly record struct RunsLine(bool IsAway, int PlayerId, int Scored, int Allowed, int EarnedAllowed);
+
 /// <summary>1試合ぶんの記録。打席は起きた順（未決着の打席も間に入る）。</summary>
 public sealed record GameEventLog(GameEventHeader Header)
 {
@@ -153,6 +159,7 @@ public sealed record GameEventLog(GameEventHeader Header)
     public IReadOnlyList<BaseRunningEvent> BaseRunning { get; init; } = Array.Empty<BaseRunningEvent>();
     public IReadOnlyList<RunnerOutRecord> RunnerOuts { get; init; } = Array.Empty<RunnerOutRecord>();
     public IReadOnlyList<FieldingEvent> Fielding { get; init; } = Array.Empty<FieldingEvent>();
+    public IReadOnlyList<RunsLine> Runs { get; init; } = Array.Empty<RunsLine>();
 
     /// <summary>記録が無い（デバッグの試合・1球の記録を持たない試合）。</summary>
     public bool IsEmpty => PlateAppearances.Count == 0;
