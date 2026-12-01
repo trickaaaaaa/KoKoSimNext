@@ -629,22 +629,21 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>自校が出ず同期で解いた秋季県大会の全カード（issue #1865）。県大会が地区大会を兼ねる地区（東京・北海道）で
         /// センバツ出場校の地区大会成績を打ち直す入力。自校が対話で戦った年は null（成績は今大会スコープの写しで入る）。
-        /// <b>セーブには載せない</b>＝読み込み後は null。</summary>
+        /// セーブに載る（v56・issue #1847）。</summary>
         public IReadOnlyList<BracketMatch> LastAutumnMatches { get; private set; }
 
         /// <summary>自校が出ず同期で解いた地区大会の全カード（issue #1865）。自地区の他校の地区大会成績を打ち直す入力。
-        /// 自校が対話で戦った年は null。セーブには載せない。</summary>
+        /// 自校が対話で戦った年は null。セーブに載る（v56・issue #1847）。</summary>
         public IReadOnlyList<BracketMatch> LastRegionalMatches { get; private set; }
 
         /// <summary>自校が出ず同期で解いた地区大会の全カードを控える。</summary>
         public void SetSpectatedRegionalMatches(IReadOnlyList<BracketMatch> matches) => LastRegionalMatches = matches;
 
         /// <summary>直近の秋季県大会で、各校が負けた試合の点差（校ID→点差・issue #1852）。県大会が地区大会を兼ねる地区
-        /// （東京・北海道）のセンバツ選考の比較枠が使う。<b>セーブには載せない</b>＝読み込み後は null（比べる点差が無い扱いで
-        /// 強さ→ID順に落ちる）。</summary>
+        /// （東京・北海道）のセンバツ選考の比較枠が使う。セーブに載る（v56・issue #1847。旧セーブは null＝強さ→ID順に落ちる）。</summary>
         public IReadOnlyDictionary<int, int> LastAutumnLossMargins { get; private set; }
 
-        /// <summary>直近の地区大会で、各校が負けた試合の点差（校ID→点差・issue #1852）。セーブには載せない。</summary>
+        /// <summary>直近の地区大会で、各校が負けた試合の点差（校ID→点差・issue #1852）。セーブに載る（v56・issue #1847）。</summary>
         public IReadOnlyDictionary<int, int> LastRegionalLossMargins { get; private set; }
 
         /// <summary>自校が出場しなかった地区大会を同期解決した点差を控える（<see cref="LastRegionalPlacementIds"/> は出場した年しか入らない）。</summary>
@@ -1551,6 +1550,10 @@ namespace KokoSim.Unity.Shell
             s.LastRegionalChampionId = LastRegionalChampionId;
             s.LastRegionalPlacementIds = LastRegionalPlacementIds != null
                 ? new List<int>(LastRegionalPlacementIds) : new List<int>();
+            s.LastAutumnLossMargins = CopyMargins(LastAutumnLossMargins) ?? new Dictionary<int, int>();
+            s.LastRegionalLossMargins = CopyMargins(LastRegionalLossMargins) ?? new Dictionary<int, int>();
+            s.LastAutumnMatches = LastAutumnMatches != null ? new List<BracketMatch>(LastAutumnMatches) : new List<BracketMatch>();
+            s.LastRegionalMatches = LastRegionalMatches != null ? new List<BracketMatch>(LastRegionalMatches) : new List<BracketMatch>();
             s.LastJinguChampionId = LastJinguChampionId;
             s.LastLineup = LastLineup;
             s.MomentumLevel = MomentumLevel;
@@ -1656,7 +1659,7 @@ namespace KokoSim.Unity.Shell
                 ? new List<int>(s.PendingSenbatsuOpeningFieldIds) : new List<int>();
             PendingSenbatsuOpeningTitle = s.PendingSenbatsuOpeningTitle ?? "";
             PendingSenbatsuOpeningYearIndex = s.PendingSenbatsuOpeningYearIndex;
-            // 地区大会・神宮大会の開幕週待ちの控え（issue #1847・v55）。旧セーブには無いので null→空（控えなし）で読む。
+            // 地区大会・神宮大会の開幕週待ちの控え（issue #1847・v56）。旧セーブには無いので null→空（控えなし）で読む。
             PendingRegionalOpeningFieldIds = s.PendingRegionalOpeningFieldIds != null
                 ? new List<int>(s.PendingRegionalOpeningFieldIds) : new List<int>();
             PendingRegionalOpeningTitle = s.PendingRegionalOpeningTitle ?? "";
@@ -1681,7 +1684,22 @@ namespace KokoSim.Unity.Shell
             LastRegionalChampionId = s.LastRegionalChampionId;
             LastRegionalPlacementIds = s.LastRegionalPlacementIds != null && s.LastRegionalPlacementIds.Count > 0
                 ? new List<int>(s.LastRegionalPlacementIds) : null;
+            LastAutumnLossMargins = CopyMargins(s.LastAutumnLossMargins);
+            LastRegionalLossMargins = CopyMargins(s.LastRegionalLossMargins);
+            LastAutumnMatches = s.LastAutumnMatches != null && s.LastAutumnMatches.Count > 0
+                ? new List<BracketMatch>(s.LastAutumnMatches) : null;
+            LastRegionalMatches = s.LastRegionalMatches != null && s.LastRegionalMatches.Count > 0
+                ? new List<BracketMatch>(s.LastRegionalMatches) : null;
             LastJinguChampionId = s.LastJinguChampionId;
+        }
+
+        // 空は null へ（MyRegionLossMargins の ?? フォールバックを切らないため）。
+        private static Dictionary<int, int> CopyMargins(IReadOnlyDictionary<int, int> margins)
+        {
+            if (margins == null || margins.Count == 0) return null;
+            var copy = new Dictionary<int, int>(margins.Count);
+            foreach (var kv in margins) copy[kv.Key] = kv.Value;
+            return copy;
         }
 
         /// <summary>

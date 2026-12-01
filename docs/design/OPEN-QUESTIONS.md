@@ -2220,10 +2220,10 @@ vs C60 2.44（1.6–3.6）・完封され 20.3%（8–32%）／コールド負�
    （`RegionalEntry.OpenIfPending`／`JinguEntry.OpenIfPending`）を、ドラフト・スカウト・年契約更新・
    センバツ選考発表などの固定行事フックより**後**に置いた。同じ週に重なっても、関数内で先に書かれている
    固定行事側が先に処理される（オーナー決定②）。
-3. **セーブの実装**: v55。`PendingRegionalOpeningFieldIds`／`PendingJinguOpeningFieldIds`（出場校・大会名・年度。
+3. **セーブの実装**: v56。`PendingRegionalOpeningFieldIds`／`PendingJinguOpeningFieldIds`（出場校・大会名・年度。
    神宮はこれに加え自地区の順位付き出場校IDも）を持つ＝センバツの開幕待ち（`PendingSenbatsuOpeningFieldIds`・
    issue #1864）と同形。乱数の種は年度から機械的に導く式（`GameSeed.Master ^ (9500/9600 + yearIndex*10 + kind)`）
-   なので、持たせるのは年度だけで足りる（乱数は引き直さない＝決定論）。旧セーブ（v54以前）は「控えなし」
+   なので、持たせるのは年度だけで足りる（乱数は引き直さない＝決定論）。旧セーブ（v55以前）は「控えなし」
    （旧仕様＝即座連鎖で控えが生まれない）として読む移行ブロックを `SaveCodec.Migrate` に足した（オーナー決定③）。
 4. **自校が出場しない年の解決タイミング**: 従来は前段の大会が終わった瞬間に観ずに同期で解決していたが、
    間隔が空く年はこの同期解決自体も開幕週まで控える（結果を先に見せない・issue本文の指定どおり）。

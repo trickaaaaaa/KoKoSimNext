@@ -1,0 +1,122 @@
+using System.Collections.Generic;
+using System.Linq;
+using KokoSim.Engine.Core;
+using KokoSim.Engine.Nation;
+using KokoSim.Engine.Nation.Roster;
+using KokoSim.Engine.Nation.Tournaments;
+using KokoSim.Engine.Season;
+using KokoSim.Unity.Shell;
+using NUnit.Framework;
+
+namespace KokoSim.EditorTests
+{
+    /// <summary>
+    /// 地区大会・神宮大会の開幕待ちの間に終了→ロードしたとき、その後の神宮大会・センバツ選考が消えないこと（issue #1847）。
+    /// 全国裏試合の結果（<see cref="AutumnBackgroundSim"/>）はセーブに載らない＝母種を変えて「手元に今年の結果が無い」状態を作る。
+    /// </summary>
+    public class RegionalJinguOpeningLoadTests
+    {
+        private const ulong SeedA = 0x1847UL;
+
+        [SetUp]
+        public void NewGame()
+        {
+            SaveGameIO.ResetForNewGame();
+            GameSeed.Reset(SeedA);
+            NationService.Reset();
+            NationService.SetSchoolIdentity("検証", NationService.DefaultPrefectureId, null);
+        }
+
+        [TearDown]
+        public void Cleanup() => SaveGameIO.ResetForNewGame();
+
+        private static Dictionary<int, int[]> Placements()
+            => AutumnBackgroundSim.PrefectureResults.ToDictionary(r => r.PrefectureId, r => r.PlacementIds.ToArray());
+
+        // 別の母種の結果で手元を塗りつぶす（起動し直した直後と同じく「今年の結果が無い」状態）。
+        private static void LoseResults()
+        {
+            AutumnBackgroundSim.Start(NationService.Nation, NationService.Rosters, NationService.TournamentStats,
+                new NationCoefficients(), TournamentEntry.Schedule, 1, SeasonClock.SeasonBaseYear,
+                NationService.PrefectureId, SeedA ^ 0xFFFFUL, new EnemyAiBrainFactory(), collectGarbage: false);
+            AutumnBackgroundSim.EnsureCompleted();
+        }
+
+        // 自校の出ない地区大会・神宮大会を控える（自県の順位は他県の学校を借りず、自県の先頭4校で作る）。
+        private static List<int> MyPrefectureTop()
+        {
+            var ids = NationService.Nation.Schools
+                .Where(x => x.PrefectureId == NationService.PrefectureId && x.Id != NationService.ManagerSchoolId)
+                .Take(4).Select(x => x.Id).ToList();
+            GameSession.Current.SetSpectatedAutumnPlacement(ids);
+            return ids;
+        }
+
+        [Test]
+        public void RecomputedResults_AreTheSame_EvenAfterTheAutumnGrowthNode()
+        {
+            TournamentEntry.EnsureAutumnBackgroundResults(1);
+            var before = Placements();
+            Assert.Greater(before.Count, 40);
+
+            // 控えの間（第24〜31週）に入る秋の節目成長。ここで順位が動くと、積み直しが保存前と食い違う。
+            NationService.ApplyAiGrowthNode(AiGrowthNode.Autumn, 1);
+            LoseResults();
+            TournamentEntry.EnsureAutumnBackgroundResults(1);
+
+            CollectionAssert.AreEquivalent(before.Keys, Placements().Keys);
+            foreach (var kv in Placements()) CollectionAssert.AreEqual(before[kv.Key], kv.Value, $"県{kv.Key}の順位");
+        }
+
+        [Test]
+        public void JinguOpening_AfterLoad_StillSelectsTheSenbatsuField()
+        {
+            var mine = MyPrefectureTop();
+            TournamentEntry.EnsureAutumnBackgroundResults(1);
+            var myRegion = PrefectureNames.RegionOf(NationService.PrefectureId);
+            var field = new List<int> { mine[0] };
+            field.AddRange(JinguEntry.ComputeOtherRegions(myRegion, 1)
+                .Where(r => r.ChampionToJingu && r.HasChampion).Select(r => r.ChampionId));
+
+            GameSession.Current.SetPendingJinguOpening(field, "検証", 1, mine);
+            JinguEntry.OpenIfPending();
+            var expected = GameSession.Current.PendingSenbatsuFieldIds.ToArray();
+            SenbatsuQualifierStatsSim.EnsureCompleted();
+            Assert.AreEqual(32, expected.Length);
+
+            GameSession.Current.SetPendingSenbatsuField(new int[0], "");
+            GameSession.Current.SetPendingJinguOpening(field, "検証", 1, mine);
+            LoseResults();
+            JinguEntry.OpenIfPending();
+            SenbatsuQualifierStatsSim.EnsureCompleted();
+
+            CollectionAssert.AreEqual(expected, GameSession.Current.PendingSenbatsuFieldIds.ToArray());
+        }
+
+        [Test]
+        public void RegionalOpening_AfterLoad_StillLeadsToJingu()
+        {
+            var mine = MyPrefectureTop();
+            LoseResults();
+            GameSession.Current.SetPendingRegionalOpening(mine, "検証", 1);
+
+            RegionalEntry.OpenIfPending();   // 自校は出ない＝同期で解いて神宮へ渡す（神宮は第31週まで控える）
+
+            Assert.Greater(GameSession.Current.PendingJinguOpeningFieldIds.Count, 2, "他地区の王者が居ない＝神宮大会が消える");
+        }
+
+        [Test]
+        public void StaleOpening_FromAnotherYear_IsDiscarded()
+        {
+            GameSession.Current.SetPendingRegionalOpening(new List<int> { 5, 6 }, "去年", 99);
+            GameSession.Current.SetPendingJinguOpening(new List<int> { 5, 6 }, "去年", 99, new List<int> { 5 });
+
+            Assert.IsFalse(RegionalEntry.OpenIfPending());
+            Assert.IsFalse(JinguEntry.OpenIfPending());
+
+            Assert.IsEmpty(GameSession.Current.PendingRegionalOpeningFieldIds);
+            Assert.IsEmpty(GameSession.Current.PendingJinguOpeningFieldIds);
+            Assert.AreEqual(GameMode.Normal, GameSession.Current.Mode);
+        }
+    }
+}

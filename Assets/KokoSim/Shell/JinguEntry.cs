@@ -97,6 +97,11 @@ namespace KokoSim.Unity.Shell
             IReadOnlyList<int> myRegionPlacement = (IReadOnlyList<int>)GameSession.Current.PendingJinguOpeningMyRegionPlacementIds
                 ?? Array.Empty<int>();
             GameSession.Current.ClearPendingJinguOpening();
+            if (yearIndex != GameClock.YearIndex) return false;   // 開けないまま年度を跨いだ控えは捨てる（古い年の大会を開かない）
+
+            // 控えの間に終了→ロードすると全国裏試合の結果（セーブに載らない）が空になり、神宮大会とセンバツ選考が
+            // 丸ごと飛ぶ。同じシードで積み直す（手元にあれば何もしない・issue #1847）。
+            TournamentEntry.EnsureAutumnBackgroundResults(yearIndex);
 
             var field = new List<School>(fieldIds.Count);
             foreach (var id in fieldIds)
