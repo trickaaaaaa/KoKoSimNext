@@ -25,7 +25,7 @@ namespace KokoSim.UnityEditorTools
     public static class DuelCrowdBaker
     {
         /// <summary>
-        /// 観客の丸め方（issue #1844）。重さと見た目を撮って比べるための切り替え。既定は <see cref="Box"/>＝従来どおり。
+        /// 観客の丸め方（issue #1844）。重さと見た目を撮って比べるための切り替え。既定は <see cref="ShadeRound"/>（案A・オーナー決定 2026-12-01）。
         /// </summary>
         public enum CrowdStyle
         {
@@ -42,7 +42,7 @@ namespace KokoSim.UnityEditorTools
         }
 
         /// <summary>焼くときの丸め方。メニュー／<c>DuelStadiumBaker.BakeCrowdStyle</c> が切り替える。</summary>
-        public static CrowdStyle Style = CrowdStyle.Box;
+        public static CrowdStyle Style = CrowdStyle.ShadeRound;
 
         /// <summary>案Aの法線の傾き[度]。円筒の正面の左右の端が向く角度。</summary>
         private const float ShadeTiltDeg = 42f;
