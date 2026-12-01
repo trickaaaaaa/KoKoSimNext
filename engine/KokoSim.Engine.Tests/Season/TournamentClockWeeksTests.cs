@@ -116,6 +116,30 @@ public sealed class TournamentClockWeeksTests
         Assert.Equal(Cal.WeekOf(m, d), week);
     }
 
+    /// <summary>
+    /// 地区大会・神宮大会の開幕週までの残り週（issue #1847）。既定日程では秋季県大会の後始末（第24週前後）から
+    /// 地区大会開幕（第27週）・地区大会の後始末から神宮大会開幕（第31週）まで、いずれも1週以上空く
+    /// ＝即座連鎖せず通常モードへ戻ってよい間隔になっている（issue本文の「約3週」の実測固定）。
+    /// </summary>
+    [Theory]
+    [InlineData(TournamentKind.Regional, 24, 3)]
+    [InlineData(TournamentKind.Jingu, 28, 3)]
+    public void GapWeeksBeforeOpening_DefaultSchedule_IsAtLeastOneWeek(TournamentKind kind, int afterWeek, int expectedGap)
+    {
+        var gap = TournamentDate.GapWeeksBeforeOpening(S, Cal, kind, afterWeek);
+        Assert.Equal(expectedGap, gap);
+        Assert.True(gap >= 1, "既定日程では1週以上空く想定（空かないなら即座連鎖の分岐がテストされていない）");
+    }
+
+    /// <summary>暦が既に開幕週へ追いついている（固定行事で足止めされた等）ときは0以下＝即座連鎖でよい。</summary>
+    [Fact]
+    public void GapWeeksBeforeOpening_WhenClockAlreadyReachedOpeningWeek_IsNotPositive()
+    {
+        var openWeek = TournamentDate.OpeningWeek(S, Cal, TournamentKind.Regional);
+        Assert.True(TournamentDate.GapWeeksBeforeOpening(S, Cal, TournamentKind.Regional, openWeek) <= 0);
+        Assert.True(TournamentDate.GapWeeksBeforeOpening(S, Cal, TournamentKind.Regional, openWeek + 2) <= 0);
+    }
+
     private static void AssertClockNotBeforeFinalDate(TournamentKind kind, int finalDay, int clockWeek, int weeks)
     {
         var (m, d) = TournamentDate.DateOf(S, kind, finalDay);

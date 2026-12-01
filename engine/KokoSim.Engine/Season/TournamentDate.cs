@@ -71,6 +71,16 @@ public static class TournamentDate
     }
 
     /// <summary>
+    /// 前段の大会の後始末時点（<paramref name="currentWeek"/>）から、この大会の開幕週までの残り週（issue #1847）。
+    /// 1以上＝即座連鎖せず通常モードへ戻し、開幕週まで控える（<see cref="OpeningWeek"/> まで練習・イベント等が普通に回る）。
+    /// 0以下＝暦が既に開幕週に追いついている（固定行事と重なって足止めされた等）ので即座に連鎖してよい。
+    /// 地区大会・神宮大会（<see cref="TournamentKind.Regional"/>／<see cref="TournamentKind.Jingu"/>）が使う。
+    /// 甲子園（<see cref="TournamentKind.SummerKoshien"/>）は対象外＝常に即座連鎖（オーナー決定 2026-11-29）。
+    /// </summary>
+    public static int GapWeeksBeforeOpening(TournamentSchedule schedule, SeasonCalendar calendar, TournamentKind kind, int currentWeek)
+        => OpeningWeek(schedule, calendar, kind) - currentWeek;
+
+    /// <summary>
     /// 大会明けの時計送りの下限＝従来の数え方（最終日が入る週までの切り捨て・最低1週）。
     /// 大会中も7日ごとに練習1週ぶんが当たるので、この週数は大会中の練習週数と揃っている。
     /// </summary>
