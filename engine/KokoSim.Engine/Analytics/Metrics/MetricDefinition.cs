@@ -62,11 +62,12 @@ public readonly record struct MetricRaw(double? Value, double? Numerator, double
 public sealed class MetricDefinition
 {
     public MetricDefinition(
-        string id, string name, MetricSubject subject, MetricFormat format, MetricBaseline baseline,
+        string id, string name, string description, MetricSubject subject, MetricFormat format, MetricBaseline baseline,
         Func<MetricInputs, MetricRaw> compute, Func<AnalyticsCoefficients, int>? minimum = null)
     {
         Id = id;
         Name = name;
+        Description = description;
         Subject = subject;
         Format = format;
         Baseline = baseline;
@@ -76,8 +77,10 @@ public sealed class MetricDefinition
 
     /// <summary>設計書24 の番号（投手側の選球眼系は P を付ける）。</summary>
     public string Id { get; }
-    /// <summary>日本語の表示名。</summary>
+    /// <summary>表示名（設計書24 の名称のまま）。</summary>
     public string Name { get; }
+    /// <summary>日本語の説明。常には出さず、カーソルを合わせるか情報ボタンを押したときだけ見せる（設計書24 §14）。</summary>
+    public string Description { get; }
     public MetricSubject Subject { get; }
     public MetricFormat Format { get; }
     public MetricBaseline Baseline { get; }

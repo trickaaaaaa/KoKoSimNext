@@ -108,8 +108,119 @@ public sealed class MetricTests
         var f = Enumerable.Range(1, 14).Where(i => i != 5).Select(i => $"F{i}").Append("FE9");
         Assert.Equal(a.Concat(b).Concat(c).Concat(d).Concat(e).Concat(f).OrderBy(x => x, StringComparer.Ordinal),
             MetricCatalog.Default.Definitions.Select(x => x.Id).OrderBy(x => x, StringComparer.Ordinal));
-        Assert.All(MetricCatalog.Default.Definitions, x => Assert.NotEqual("", x.Name));
     }
+
+    /// <summary>表示名は設計書24 の名称のまま。日本語の説明は別に持つ。</summary>
+    [Theory]
+    [InlineData("A1", "試合数", "打席に立った試合の数")]
+    [InlineData("A2", "打席", "完了した打席の数")]
+    [InlineData("A3", "打数", "打席から四死球・犠打・犠飛を除いた数")]
+    [InlineData("A4", "安打", "単打・二塁打・三塁打・本塁打の合計")]
+    [InlineData("A5", "二塁打", "二塁打の数")]
+    [InlineData("A6", "三塁打", "三塁打の数")]
+    [InlineData("A7", "本塁打", "本塁打の数")]
+    [InlineData("A8", "打点", "自分の打席で入れた得点の数")]
+    [InlineData("A9", "得点", "本人が生還した数")]
+    [InlineData("A10", "四死球", "四球と死球の合計")]
+    [InlineData("A11", "三振", "三振の数")]
+    [InlineData("A12", "打率 AVG", "打数のうち安打になった割合")]
+    [InlineData("A13", "出塁率 OBP", "安打・四死球で出塁した割合")]
+    [InlineData("A14", "長打率 SLG", "1打数あたりの塁打数")]
+    [InlineData("A15", "OPS", "出塁率と長打率の合計")]
+    [InlineData("A16", "BB%", "打席のうち四球だった割合（申告敬遠を除く）")]
+    [InlineData("A17", "K%", "打席のうち三振だった割合")]
+    [InlineData("A18", "BB/K", "三振1つあたりの四球の数")]
+    [InlineData("A19", "ISO", "長打だけの力（長打率から打率を引いた値）")]
+    [InlineData("A20", "BABIP", "本塁打を除くインプレー打球が安打になった割合")]
+    [InlineData("A21", "得点圏打率", "走者が二塁か三塁にいる打席の打率")]
+    [InlineData("A22", "対右投手打率", "右投手との打席の打率")]
+    [InlineData("A23", "対左投手打率", "左投手との打席の打率")]
+    [InlineData("A24SB", "盗塁", "盗塁に成功した数")]
+    [InlineData("A24CS", "盗塁死", "盗塁に失敗した数")]
+    [InlineData("A25", "盗塁成功率 SB%", "盗塁を試みたうち成功した割合")]
+    [InlineData("A26", "失策数", "失策の数")]
+    [InlineData("G13B", "対戦相手強度", "打席ごとに見た相手校の強さの平均")]
+    [InlineData("B1", "Hard%", "自分の力を出し切れた強い打球の割合")]
+    [InlineData("B2", "Med%", "中くらいに捉えた打球の割合")]
+    [InlineData("B3", "Soft%", "捉え損ねた弱い打球の割合")]
+    [InlineData("B4", "Hard-Hit%", "長打になり得る速さに届いた打球の割合")]
+    [InlineData("B5", "Barrel%", "初速と角度の両方がそろった最良の打球の割合")]
+    [InlineData("B6", "GB%", "打球のうちゴロの割合")]
+    [InlineData("B7", "FB%", "打球のうちフライの割合（内野フライを含む）")]
+    [InlineData("B8", "LD%", "打球のうちライナーの割合")]
+    [InlineData("B9", "IFFB%", "フライのうち内野フライの割合")]
+    [InlineData("B10", "Pull%", "引っ張った打球の割合")]
+    [InlineData("B11", "Center%", "センター方向へ打った打球の割合")]
+    [InlineData("B12", "Oppo%", "流した打球の割合")]
+    [InlineData("B13", "Exit Velocity", "打球の初速の平均（km/h）")]
+    [InlineData("B14", "Max EV", "打球の初速の最高（km/h）")]
+    [InlineData("B15", "Launch Angle", "打球の角度の平均（度）")]
+    [InlineData("B16", "Sweet Spot%", "安打になりやすい角度に上がった打球の割合")]
+    [InlineData("B17", "Squared-Up%", "自分の出せる最高初速に近い速さで捉えた打球の割合")]
+    [InlineData("D1", "登板数", "登板した試合の数")]
+    [InlineData("D2", "防御率", "9回あたりの自責点")]
+    [InlineData("D3", "投球回", "投げた回の数")]
+    [InlineData("D4", "被安打", "打たれた安打の数")]
+    [InlineData("D5", "被本塁打", "打たれた本塁打の数")]
+    [InlineData("D6", "四死球", "与えた四球と死球の合計")]
+    [InlineData("D7", "奪三振", "奪った三振の数")]
+    [InlineData("D8", "K/9", "9回あたりの奪三振")]
+    [InlineData("D9", "K%", "対戦した打者のうち三振を奪った割合")]
+    [InlineData("D10", "被打率", "打者に打たれた打率")]
+    [InlineData("D11", "右打者被打率", "右打席の打者に打たれた打率")]
+    [InlineData("D12", "左打者被打率", "左打席の打者に打たれた打率")]
+    [InlineData("D13", "被安打率 H/9", "9回あたりに打たれた安打")]
+    [InlineData("D14", "WHIP", "1回あたりに安打と四球で出した走者")]
+    [InlineData("D15", "BB/9", "9回あたりに与えた四球（死球は含まない）")]
+    [InlineData("D16", "HR/9", "9回あたりに打たれた本塁打")]
+    [InlineData("D17", "LOB%", "出した走者を還さなかった割合")]
+    [InlineData("D18", "FIP", "三振・四死球・本塁打だけで見た、守備に左右されない失点の目安")]
+    [InlineData("G13P", "対戦相手強度", "対戦打者ごとに見た相手校の強さの平均")]
+    [InlineData("E1", "Velocity", "投げた球の平均球速（km/h）")]
+    [InlineData("E4", "Vertical Break", "縦の変化量の平均（cm・無回転の球との差）")]
+    [InlineData("E5", "Horizontal Break", "横の変化量の平均（cm・投げ手側が＋）")]
+    [InlineData("E9", "Pitch Movement", "縦横を合わせた変化の大きさの平均（cm）")]
+    [InlineData("F1", "投球数", "この球種を投げた数")]
+    [InlineData("F2", "使用率", "全投球のうちこの球種の割合")]
+    [InlineData("F3", "平均球速", "この球種の平均球速（km/h）")]
+    [InlineData("F4", "最高球速", "この球種の最高球速（km/h）")]
+    [InlineData("F6", "平均縦変化", "この球種の縦の変化量の平均（cm・無回転の球との差）")]
+    [InlineData("F7", "平均横変化", "この球種の横の変化量の平均（cm・投げ手側が＋）")]
+    [InlineData("FE9", "Pitch Movement", "この球種の縦横を合わせた変化の大きさの平均（cm）")]
+    [InlineData("F8", "ストライク率", "この球種がストライクになった割合")]
+    [InlineData("F9", "空振り率", "この球種で空振りを取った割合")]
+    [InlineData("F10", "コンタクト率", "この球種を振られたとき、バットに当てられた割合")]
+    [InlineData("F11", "被打率", "この球種で終わった打席の被打率（三振を含む）")]
+    [InlineData("F12", "被長打率", "この球種で終わった打席の被長打率")]
+    [InlineData("F13", "被OPS", "この球種で終わった打席の被OPS")]
+    [InlineData("F14", "奪三振率", "この球種で終わった打席のうち三振の割合")]
+    [InlineData("C1", "Swing%", "投球に対して振った割合")]
+    [InlineData("PC1", "Swing%", "投げた球を振られた割合")]
+    [InlineData("C2", "Z-Swing%", "ゾーン内の球を振った割合")]
+    [InlineData("PC2", "Z-Swing%", "ゾーン内の球を振られた割合")]
+    [InlineData("C3", "O-Swing%", "ゾーン外の球を振った割合")]
+    [InlineData("PC3", "O-Swing%", "ゾーン外の球を振られた割合")]
+    [InlineData("C4", "Contact%", "振った球に当てた割合")]
+    [InlineData("PC4", "Contact%", "振られた球に当てられた割合")]
+    [InlineData("C5", "Z-Contact%", "ゾーン内で振った球に当てた割合")]
+    [InlineData("PC5", "Z-Contact%", "ゾーン内で振られた球に当てられた割合")]
+    [InlineData("C6", "O-Contact%", "ゾーン外で振った球に当てた割合")]
+    [InlineData("PC6", "O-Contact%", "ゾーン外で振られた球に当てられた割合")]
+    [InlineData("C7", "SwStr%", "全投球のうち空振りした割合")]
+    [InlineData("PC7", "SwStr%", "全投球のうち空振りを取った割合")]
+    [InlineData("C8", "F-Strike%", "初球がストライクだった打席の割合")]
+    [InlineData("PC8", "F-Strike%", "初球がストライクだった対戦打者の割合")]
+    [InlineData("C9", "Zone%", "投球のうちゾーン内に来た割合")]
+    [InlineData("PC9", "Zone%", "投球のうちゾーン内に投げた割合")]
+    public void NameAndDescription(string id, string name, string description)
+    {
+        Assert.Equal(name, MetricCatalog.Default[id].Name);
+        Assert.Equal(description, MetricCatalog.Default[id].Description);
+    }
+
+    [Fact]
+    public void EveryMetric_HasANameAndADescription()
+        => Assert.All(MetricCatalog.Default.Definitions, x => Assert.False(string.IsNullOrEmpty(x.Name) || string.IsNullOrEmpty(x.Description), x.Id));
 
     // ===== 分母0・サンプル不足・境目 =====
 
@@ -700,7 +811,7 @@ public sealed class MetricTests
     public void AddingOneDefinition_AddsAMetric()
     {
         var catalog = new MetricCatalog(MetricCatalog.Default.Definitions.Append(new MetricDefinition(
-            "X1", "単打率", MetricSubject.Batter, MetricFormat.Rate, MetricBaseline.HigherIsBetter,
+            "X1", "単打率", "説明", MetricSubject.Batter, MetricFormat.Rate, MetricBaseline.HigherIsBetter,
             x => MetricRaw.Ratio(x.Pas.Count(p => p.Result == R.Single), x.Pas.Count), c => c.MinPlateAppearances)));
         var calc = new MetricCalculator(Store(Sample()), catalog: catalog);
         var v = calc.EvaluateAll(MetricSubject.Batter, new AnalyticsQuery(Batter)).Single(x => x.MetricId == "X1");
