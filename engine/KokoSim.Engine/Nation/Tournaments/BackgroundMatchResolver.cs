@@ -27,6 +27,7 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver
     private readonly bool _useRegionalStadiumTier;
     private readonly bool _summerStadiums;
     private readonly bool _prefectureFinalStadiums;
+    private readonly int? _venuePrefectureId;
     private readonly IMatchReplayCollector? _replays;
 
     /// <summary>
@@ -57,6 +58,10 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver
     /// 準決勝・決勝を県の決勝球場（<see cref="RegionalStadiumTier.FinalStadiumFor"/>）で戦うか。既定 true（夏・秋の県大会）。
     /// 秋季地区予選は false＝県を渡さず汎用の県営級（Shell の MatchStadium と同じ・2026-11-15 決定27・issue #1020）。
     /// </param>
+    /// <param name="venuePrefectureId">
+    /// 球場を決める県を試合の学校に依らず固定する（地区大会＝その年の開催県・issue #1860）。null なら後攻校の県。
+    /// 地区大会は他県の校が集まるので、準決勝・決勝の球場は開催県のもの（<c>prefectureFinalStadiums</c> が true のときだけ効く）。
+    /// </param>
     /// <param name="replays">
     /// 注目試合の再生データの受け口（issue #1580）。試合ごとに残す理由を尋ね、残す試合だけ解いた入力
     /// （開始乱数状態・両チーム・試合設定）を渡す。null＝残さない。結果・乱数には触れない＝決定論不変。
@@ -66,7 +71,7 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver
         NationTournamentStats? stats = null, ModernRules? modernRules = null, int? calendarYear = null,
         IEnemyBrainFactory? brains = null, System.Action<int, int, GameResult>? onMatch = null,
         System.Action? afterMatch = null, bool useRegionalStadiumTier = false, bool summerStadiums = false,
-        bool prefectureFinalStadiums = true, IMatchReplayCollector? replays = null)
+        bool prefectureFinalStadiums = true, IMatchReplayCollector? replays = null, int? venuePrefectureId = null)
     {
         _rosters = rosters;
         _ctx = ctx;
@@ -80,6 +85,7 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver
         _useRegionalStadiumTier = useRegionalStadiumTier;
         _summerStadiums = summerStadiums;
         _prefectureFinalStadiums = prefectureFinalStadiums;
+        _venuePrefectureId = venuePrefectureId;
         _replays = replays;
     }
 
@@ -97,7 +103,7 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver
         var ctx = _useRegionalStadiumTier
             // 県大会は両校とも同じ県＝後攻校の県で準決勝・決勝の球場を決める（東京は神宮・issue #904、神奈川の夏は横浜スタジアム・issue #956）
             ? _ctx with { Field = RegionalStadiumTier.For(context?.RoundsRemaining, rng.Fork(StadiumStreamId),
-                _prefectureFinalStadiums ? home.PrefectureId : null, _summerStadiums) }
+                _prefectureFinalStadiums ? _venuePrefectureId ?? home.PrefectureId : null, _summerStadiums) }
             : _ctx;
         var matchRng = rng.Fork(2);
         // 注目試合は開始前の乱数状態を控える（Fork は新しい乱数源＝控えても本流・試合の乱数列は動かない）。

@@ -2519,6 +2519,22 @@ screens:
       - shot: 04-calm
       - call: MatchPreviewState.ClearForcedWindForCapture()
 
+  # ── 地区大会はその年の開催県の球場で戦う（#1860）。茨城（関東）で1年目の秋の関東大会の初戦の試合前画面 ──
+  - id: regional-host-stadium-1860
+    name: "地区大会（関東大会）の試合前画面に球場名が出る（市営級・準決勝と決勝は開催県の秋の決勝球場）（issue #1860）"
+    steps:
+      - new_game: {seed: 3, prefecture: 7}
+      - boost_roster: 99
+      - advance_to_kind: Regional
+      - call: EventService.Clear()
+      - advance_to_match_day: ""
+      - read: =GameSession.Current.Kind
+      - read: =GameSession.Current.Year
+      - read: =GameSession.Current.Runner.NextMatchRoundsRemaining
+      - show: MatchPreview
+      - wait: 10
+      - shot: 01-regional-first-round
+
   # ── センバツの選考発表前は当落を表示から読めない（#1863） ──
   # 強いチームで秋の地区大会まで勝ち進めて週30のホームを撮る→控えの32校から自校を外して（＝選外）同じホームを撮る。
   # 2枚で「次の公式戦」「トップバー」「カウントダウン」が同じであること。
