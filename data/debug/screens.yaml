@@ -506,6 +506,41 @@ screens:
       - wait: 5
       - shot: 06-modal-yellow
 
+  - id: training-ability-face-1839
+    name: "練習の設定ポップアップの「配分 ⇄ 能力」（issue #1839）。次の選手へ送っても能力の面を保つ"
+    size: {w: 1600, h: 900}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: TrainingPlan
+      - call: OpenModal(0)
+      - wait: 5
+      - shot: 01-alloc
+      - click: tab-abil
+      - wait: 5
+      - shot: 02-ability
+      - click: sel-next
+      - wait: 5
+      - shot: 03-ability-next-player
+
+  - id: training-ability-face-1839-small
+    name: "練習の「配分 ⇄ 能力」を 1280×720 の窓で（issue #1839）"
+    size: {w: 1280, h: 720}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: TrainingPlan
+      - call: OpenModal(0)
+      - wait: 5
+      - shot: 01-alloc
+      - click: tab-abil
+      - wait: 5
+      - shot: 02-ability
+      - click: sel-next
+      - wait: 5
+      - shot: 03-ability-next-player
+
   - id: training-plan-details-1287
     name: "練習計画の細部（戻るとモーダルの状態・トースト・Esc。issue #1287。能力タブは練習画面のリデザインで廃止）"
     steps:

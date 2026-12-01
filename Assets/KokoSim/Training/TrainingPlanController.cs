@@ -39,6 +39,7 @@ namespace KokoSim.Unity.Training
         private bool _copyOpen;     // 複製ピッカー（コピー元を選ぶ, Issue #133-⑤）
         private int _copyTarget;    // コピー先の選手索引
         private bool _tplMenuOpen;  // 週テンプレートの一覧（選択欄から開く）
+        private bool _abilityFace;  // 能力の面を見ている（開き直しは配分の面から・前後の選手送りでは保つ・issue #1839）
         private Color _accent;
 
         private void OnEnable()
@@ -49,6 +50,8 @@ namespace KokoSim.Unity.Training
             _rowsFrozen = false;
             _copyOpen = false;
             _tplMenuOpen = false;
+            _abilityFace = false;
+            _abilPitchChart = null;
             _copyTarget = 0;
             _menuSig = null;
             _menuRows.Clear();
@@ -143,6 +146,8 @@ namespace KokoSim.Unity.Training
             Click("sel-next", () => { _state.StepSelected(+1); _tplMenuOpen = false; Render(); _modal?.Focus(); });
             Click("modal-revert", () => { _state.RevertSelected(); Toast("配分を元に戻しました"); Render(); });
             // 「決定」だけが変更を残す。×・暗幕・Esc は開いた時点へ戻して閉じる（issue #1534）。
+            Click("tab-alloc", () => ShowAbilityFace(false));
+            Click("tab-abil", () => ShowAbilityFace(true));
             Click("modal-close", CancelModal);
             Click("modal-done", CommitModal);
             Click("copy-close", CloseCopyPicker);
@@ -170,9 +175,18 @@ namespace KokoSim.Unity.Training
             _state.BeginEdit();   // 決定以外で閉じたら戻す控え（issue #1534）
             _modalOpen = true;
             _tplMenuOpen = false;
+            _abilityFace = false;
             Render();
             _modal?.BringToFront();
             _root.Q<Label>("toast")?.BringToFront();
+            _modal?.Focus();
+        }
+
+        private void ShowAbilityFace(bool on)
+        {
+            _abilityFace = on;
+            _tplMenuOpen = false;
+            Render();
             _modal?.Focus();
         }
 
@@ -426,13 +440,65 @@ namespace KokoSim.Unity.Training
             _root.Q<Button>("sel-prev")?.SetEnabled(v.SelHasPrev);
             _root.Q<Button>("sel-next")?.SetEnabled(v.SelHasNext);
 
+            BuildFaceTabs();
             BuildPresetOptions(v);
-            ShowIf("menu-lock-hint", v.DelegateOn);
+            ShowIf("menu-lock-hint", v.DelegateOn && !_abilityFace);
             BuildBudget(v);
             BuildMenuRows(v);
             BuildGrowth(v);
+            BuildAbilityFace(v);
             BuildTemplates(v);
             KeepOverlayFocus();
+        }
+
+        // 配分⇄能力のタブと、能力の面で隠す配分専用の部品（メニューの型・1日の配分・週テンプレート・元に戻す）。
+        private void BuildFaceTabs()
+        {
+            _root.Q<Button>("tab-alloc")?.EnableInClassList("tpm-tab--on", !_abilityFace);
+            _root.Q<Button>("tab-abil")?.EnableInClassList("tpm-tab--on", _abilityFace);
+
+            ShowIf("tpm-body-alloc", !_abilityFace);
+            ShowIf("tpm-body-abil", _abilityFace);
+            ShowIf("tpm-presetcap", !_abilityFace);
+            ShowIf("tpm-presets", !_abilityFace);
+            ShowIf("tpm-budget", !_abilityFace);
+            ShowIf("tpl-cap", !_abilityFace);
+            ShowIf("tpl-select", !_abilityFace);
+            ShowIf("template-save", !_abilityFace);
+            ShowIf("modal-revert", !_abilityFace);
+        }
+
+        // 能力の面：野手能力｜投手能力＋持ち球｜守備適性。行は部品辞書の AbilityRow（コンパクト）。
+        private KokoSim.Unity.Components.PitchChartView _abilPitchChart;
+        private void BuildAbilityFace(TrainingPlanView v)
+        {
+            if (!_abilityFace) return;
+            FillAbilityList("tpm-abil-fielder", v.SelFielderAbilities);
+            FillAbilityList("tpm-abil-pitcher", v.SelPitcherAbilities);
+            FillAbilityList("tpm-abil-defense", v.SelDefenseAptitudes);
+            var host = _root.Q<VisualElement>("tpm-abil-pitchchart");
+            if (host == null) return;
+            _abilPitchChart ??= new KokoSim.Unity.Components.PitchChartView(host);
+            _abilPitchChart.SetData(v.SelPitches);
+        }
+
+        private void FillAbilityList(string hostName, System.Collections.Generic.List<AbilityRowInfo> rows)
+        {
+            var host = _root.Q<VisualElement>(hostName);
+            if (host == null) return;
+            host.Clear();
+            foreach (var a in rows)
+                host.Add(UiComponents.AbilityRow(new AbilityRowData
+                {
+                    Label = a.Jp,
+                    Value = string.IsNullOrEmpty(a.ValueText) ? a.Value.ToString() : a.ValueText,
+                    Pct = a.Value / 100f,
+                    Grade = a.Grade,
+                    TypeLabel = a.TypeLabel,
+                    HideBar = a.HideBar || !string.IsNullOrEmpty(a.TypeLabel),
+                    Unit = a.Unit,
+                    Size = AbilityRowSize.Compact,
+                }));
         }
 
         // ±や再構築でフォーカスを持つ要素が木から消える／無効化されると Esc がスクリムへ届かない。開いているオーバーレイへ戻す。

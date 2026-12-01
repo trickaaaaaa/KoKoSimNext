@@ -50,6 +50,19 @@ namespace KokoSim.Unity.Training
         public bool Grows;         // 伸びる（false の行は淡色・棒なし）
     }
 
+    /// <summary>能力の面の1行（issue #1839）。現在能力の値とランク。作りは選手詳細と同じ＝ランクは Tiers.FromStrength、
+    /// 弾道は優劣のないタイプ軸（issue #219）、球速の表示値だけ km/h（issue #736）。</summary>
+    public sealed class AbilityRowInfo
+    {
+        public string Jp = "";
+        public int Value;              // 内部値 0..100（バー割合・ランクの元）
+        public string Grade = "";      // ランク S〜G（空＝チップ無し）
+        public string TypeLabel = "";  // 弾道のタイプ軸ラベル（非空ならランクの代わりに表示）
+        public string ValueText = "";  // 表示値の上書き（球速の km/h）。空なら Value をそのまま表示
+        public bool HideBar;           // true: バーもランクチップも出さない
+        public string Unit = "";       // 非空かつ HideBar のとき ValueText をこの単位付きで表示
+    }
+
     /// <summary>プリセット選択肢（メニューの型のボタン1つ。説明はツールチップで持つ）。</summary>
     public sealed class PresetOption
     {
@@ -130,6 +143,11 @@ namespace KokoSim.Unity.Training
         public List<PresetOption> PresetOptions = new List<PresetOption>(); // メニューの型
         public List<MenuSlot> SelectedChips = new List<MenuSlot>();   // 1日の配分の横棒（一覧と同じ順）
         public List<GainBar> SelectedGrowth = new List<GainBar>();    // この配分で伸びる能力（野手11→投手5）
+        // 能力の面（issue #1839）: 野手能力｜投手能力＋持ち球｜守備適性の3つ
+        public List<AbilityRowInfo> SelFielderAbilities = new List<AbilityRowInfo>();
+        public List<AbilityRowInfo> SelPitcherAbilities = new List<AbilityRowInfo>();
+        public List<KokoSim.Unity.Components.PitchChartDatum> SelPitches = new List<KokoSim.Unity.Components.PitchChartDatum>();
+        public List<AbilityRowInfo> SelDefenseAptitudes = new List<AbilityRowInfo>();
         public List<string> Templates = new List<string>();          // 保存済み週テンプレ名
         public string ActiveTemplate = "";   // 今の配分と同じ中身の週テンプレ（無ければ空＝「保存なし」/未選択）
         public List<PlayerTrainRow> CopyRows = new List<PlayerTrainRow>(); // 複製ピッカー用の全部員（フィルタ非適用・学年順, Issue #133-⑤）
@@ -618,6 +636,52 @@ namespace KokoSim.Unity.Training
             // この配分で伸びる能力（今の能力値＋1週の伸び）。
             view.SelectedGrowth.AddRange(BuildGrowthBars(_selected));
             view.ActiveTemplate = ActiveTemplateName(_selected);
+
+            // 能力の面（issue #1839）。持ち球は選手詳細と同じ生成（単一ソース・#735）。
+            foreach (var k in FielderGrowthOrder) view.SelFielderAbilities.Add(AbilityInfoOf(sel, k));
+            foreach (var k in PitcherAbilityOrder) view.SelPitcherAbilities.Add(AbilityInfoOf(sel, k));
+            view.SelPitches = KokoSim.Unity.Players.PitchData.ToPitchChartData(
+                KokoSim.Unity.Players.PlayerDetailState.BuildPitchData(sel),
+                (int)System.Math.Round(PitcherAttributes.VelocityKmhFromLevel(sel.Level(AbilityKind.Velocity))));
+            foreach (var pos in AptitudePositions)
+                view.SelDefenseAptitudes.Add(new AbilityRowInfo
+                {
+                    Jp = FieldPositionNames.Kanji2(pos),
+                    Value = sel.Aptitude(pos),
+                    Grade = Tiers.FromStrength(sel.Aptitude(pos)).ToString(),
+                });
+        }
+
+        // 能力の面の表示順。野手は「この配分で伸びる能力」と同じ11個・同じ順（FielderGrowthOrder）。
+        // 投手は球威を外す（持ち球チャートのストレートと同じ値・issue #1033）。
+        private static readonly AbilityKind[] PitcherAbilityOrder =
+        {
+            AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank,
+        };
+        private static readonly FieldPosition[] AptitudePositions =
+        {
+            FieldPosition.Pitcher, FieldPosition.Catcher, FieldPosition.FirstBase, FieldPosition.SecondBase,
+            FieldPosition.ThirdBase, FieldPosition.Shortstop, FieldPosition.LeftField, FieldPosition.CenterField,
+            FieldPosition.RightField,
+        };
+
+        private static AbilityRowInfo AbilityInfoOf(DevelopingPlayer p, AbilityKind k)
+        {
+            var v = p.Level(k);
+            var info = new AbilityRowInfo { Jp = AbilityJp(k), Value = v };
+            if (k == AbilityKind.LaunchTendency)
+                info.TypeLabel = KokoSim.Unity.Shell.LaunchTendencyLabels.Jp(v);
+            else
+                info.Grade = Tiers.FromStrength(v).ToString();
+            if (k == AbilityKind.Velocity)
+            {
+                // 球速は km/h という実寸で読む量＝ランク分けしない（issue #736）。
+                info.Grade = "";
+                info.HideBar = true;
+                info.Unit = "km/h";
+                info.ValueText = ((int)System.Math.Round(PitcherAttributes.VelocityKmhFromLevel(v))).ToString();
+            }
+            return info;
         }
 
         // 「この配分で伸びる能力」に並べる能力。野手11→投手5。変化球（球種）は出さない（キレに含まれる）。

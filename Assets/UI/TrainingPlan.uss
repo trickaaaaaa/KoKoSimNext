@@ -314,6 +314,23 @@
 .tp-root .tpm-budget__bar { margin-top: 4px; }
 .tp-root .tpm-budget__bar .lstack { background-color: var(--sbk-rule-soft); }
 
+/* 配分⇄能力のタブ（issue #1839）。メニュー行の左端に置く（切り替えても本体が動かない）。
+   見た目はメニューの型のボタン（.tpm-preset）と同型のセグメント。 */
+.tp-root .tpm-tabs { flex-direction: row; flex-shrink: 0; margin-right: 22px; }
+.tp-root .tpm-tab {
+    width: 84px; height: 40px;
+    -unity-text-align: middle-center;
+    font-size: 14px; color: var(--sbk-info);
+    background-color: var(--sbk-card);
+    border-width: 1px; border-color: var(--sbk-rule); border-radius: 9px;
+    margin: 0 8px 0 0; padding: 0;
+}
+.tp-root .tpm-tab:hover { border-color: var(--sbk-mute); }
+.tp-root .tpm-tab--on, .tp-root .tpm-tab--on:hover { background-color: var(--sbk-text); border-color: var(--sbk-text); color: var(--color-on-fill); }
+
+/* 能力の面の球種チャート（選手詳細と同じ部品）。投手能力の4行の下の空きを使う。 */
+.tp-root .tpm-pitchchart { flex-grow: 1; min-height: 240px; margin-top: 14px; margin-bottom: 18px; }
+
 /* ③ 本体（3列：残りの半分｜残りの半分｜440・間隔28） */
 .tp-root .tpm-body {
     flex-grow: 1; min-height: 0;
