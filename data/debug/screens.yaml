@@ -2591,6 +2591,8 @@ screens:
       - shot: 02-regional-home
       - show: TournamentPreview
       - wait: 20
+      - click: tp-go-preview
+      - wait: 20
       - shot: 03-regional-preview
       - advance_to_kind: Jingu
       - call: EventService.Clear()
@@ -2599,5 +2601,7 @@ screens:
       - read: =GameSession.Current.Kind
       - shot: 04-jingu-home
       - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
       - wait: 20
       - shot: 05-jingu-preview

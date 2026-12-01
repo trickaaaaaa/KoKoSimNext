@@ -894,6 +894,7 @@ namespace KokoSim.Unity.Home
                 SetText("tournament-name", v.TournamentName);
                 SetText("home-team", v.HomeTeam);
                 SetText("away-team", v.AwayTeam);
+                SetText("away-rank-k", v.AwayRankLabel);
                 var rankGroup = _root.Q<VisualElement>("away-rank-group");
                 if (rankGroup != null) rankGroup.style.display = string.IsNullOrEmpty(v.AwayRankGrade) ? DisplayStyle.None : DisplayStyle.Flex;
                 var rank = _root.Q<VisualElement>("away-rank");

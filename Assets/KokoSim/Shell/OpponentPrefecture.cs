@@ -18,11 +18,11 @@ namespace KokoSim.Unity.Shell
         public static string NameFor(TournamentKind kind, School school) =>
             school != null && Shown(kind) ? PrefectureNames.JapaneseOf(school.PrefectureId) : "";
 
-        /// <summary>次戦カードの相手校の下の行。他県と当たる大会は「茨城県・ランク B」。</summary>
-        public static string SubLine(TournamentKind kind, School school, string rankText)
+        /// <summary>ランクチップの前に置く見出し。他県と当たる大会は「茨城県・ランク」、県内の大会は「ランク」。</summary>
+        public static string RankLabel(TournamentKind kind, School school)
         {
             var name = NameFor(kind, school);
-            return name.Length == 0 ? "ランク " + rankText : name + "・ランク " + rankText;
+            return name.Length == 0 ? "ランク" : name + "・ランク";
         }
     }
 }

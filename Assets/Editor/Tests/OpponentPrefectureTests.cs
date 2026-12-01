@@ -36,12 +36,12 @@ namespace KokoSim.EditorTests
             => Assert.AreEqual(expected, OpponentPrefecture.Shown(kind));
 
         [Test]
-        public void SubLine_PutsPrefectureBeforeRank_OnlyWhenShown()
+        public void RankLabel_PutsPrefectureBeforeRank_OnlyWhenShown()
         {
             var ibaraki = School(900, 7, "常陽学院");
             var name = PrefectureNames.JapaneseOf(7);
-            Assert.AreEqual(name + "・ランク B", OpponentPrefecture.SubLine(TournamentKind.Regional, ibaraki, "B"));
-            Assert.AreEqual("ランク B", OpponentPrefecture.SubLine(TournamentKind.Autumn, ibaraki, "B"));
+            Assert.AreEqual(name + "・ランク", OpponentPrefecture.RankLabel(TournamentKind.Regional, ibaraki));
+            Assert.AreEqual("ランク", OpponentPrefecture.RankLabel(TournamentKind.Autumn, ibaraki));
         }
 
         [TestCase(TournamentKind.Regional)]
@@ -83,10 +83,14 @@ namespace KokoSim.EditorTests
             var opponent = s.Runner.NextOpponent;
             var prefecture = PrefectureNames.JapaneseOf(opponent.PrefectureId);
 
-            StringAssert.StartsWith("ランク ", HomeState.Current.BuildView().AwaySub, "県大会では県名を付けない");
+            var inPrefecture = HomeState.Current.BuildView();
+            Assert.AreEqual("ランク", inPrefecture.AwayRankLabel, "県大会では県名を付けない");
+            StringAssert.StartsWith("ランク ", inPrefecture.AwaySub);
 
             s.EnterTournament(TournamentKind.Regional, "秋季地区大会", s.Runner, s.Field);
-            StringAssert.StartsWith(prefecture + "・ランク ", HomeState.Current.BuildView().AwaySub, "地区大会は県名が先");
+            var regional = HomeState.Current.BuildView();
+            Assert.AreEqual(prefecture + "・ランク", regional.AwayRankLabel, "地区大会は県名が先");
+            StringAssert.StartsWith(prefecture + "・ランク ", regional.AwaySub);
         }
 
         private static System.Collections.Generic.List<School> FieldFromThreePrefectures()
