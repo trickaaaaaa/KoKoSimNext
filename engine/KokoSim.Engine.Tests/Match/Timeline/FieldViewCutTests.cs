@@ -281,6 +281,62 @@ public sealed class FieldViewCutTests
     }
 
     /// <summary>柵越え（球は 4.2 秒で死ぬ）＋打者がダイヤモンドを一周する（14.5 秒）プレー。</summary>
+    // ---- 返球が先に着いて走者を待つ（issue #1938） ----
+
+    /// <summary>球が先に着いて走者を待つ塁は、走者がアウトになるまで枠から外れない。</summary>
+    [Theory]
+    [InlineData(4, 5.8)]   // 本塁: 1.7秒待つ（直接返球）
+    [InlineData(4, 6.4)]   // 本塁: 1.1秒待つ（中継）
+    [InlineData(3, 5.8)]   // 三塁
+    public void Base_StaysFramed_UntilTheWaitingTagIsMade(int targetBase, double ballArrive)
+    {
+        const double outAt = 7.5;
+        var home = FieldDiagramGeometry.Home;
+        var first = FieldDiagramGeometry.First;
+        var second = FieldDiagramGeometry.Second;
+        var third = FieldDiagramGeometry.Third;
+        var target = targetBase == 4 ? home : third;
+        var from = targetBase == 4 ? third : second;
+        var play = new PlaybackPlay
+        {
+            Name = "tag", Dur = 12.0, Result = "タッチアウト", ResAt = outAt,
+            Ball = new PlaybackBallSegment[]
+            {
+                EndpointBallSegment.From(new BallSegment
+                {
+                    Kind = BallSegmentKind.Throw, T0 = ballArrive - 2.2, T1 = ballArrive,
+                    From = new TimelinePoint(-30, 55), To = new TimelinePoint(target.X, target.Y),
+                }),
+            },
+            Runners = new[]
+            {
+                new PlaybackRunner
+                {
+                    Label = "二",
+                    Segs = new[]
+                    {
+                        new PlaybackRun(3.9, outAt, new PlaybackVec(from.X, from.Y), new PlaybackVec(target.X, target.Y))
+                            { OutAtEnd = true },
+                    },
+                },
+                new PlaybackRunner
+                {
+                    Label = "打",
+                    Segs = new[] { new PlaybackRun(0.9, 9.0, new PlaybackVec(home.X, home.Y), new PlaybackVec(first.X, first.Y)) },
+                },
+            },
+            Judgements = new[] { new PlaybackJudgement(outAt, JudgementKind.Out, false, "二", null) },
+        };
+        var plan = CameraPlanBuilder.Build(play, Field3D);
+
+        for (var t = ballArrive; t <= outAt + 0.3; t += 0.05)
+        {
+            // 枠の端すれすれだと、斜めに見下ろす3Dの画面では外れる。枠を2/3に縮めても入ること。
+            var vp = CameraEvaluator.ViewportAt(plan, t);
+            AssertWithinViewport(vp with { ZoomMult = vp.ZoomMult * 1.5 }, target.X, target.Y, t, "刺す塁");
+        }
+    }
+
     private static PlaybackPlay HomeRunLikePlay()
     {
         var first = FieldDiagramGeometry.First;
