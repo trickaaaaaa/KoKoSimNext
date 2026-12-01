@@ -96,6 +96,6 @@ public static class MatchReplayVersion
     private static object?[] PitchingItems(PitchingLine p) => new object?[]
     {
         p.Name, p.Outs, p.BattersFaced, p.Hits, p.Runs, p.StrikeOuts, p.Walks, p.Pitches, p.SourceId, p.HitBatters,
-        p.HomeRunsAllowed, p.EarnedRuns,
+        p.HomeRunsAllowed,
     };
 }
