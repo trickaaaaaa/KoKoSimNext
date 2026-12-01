@@ -78,6 +78,14 @@
 - `GameSeed.Master` を**デバッグメニューに表示**し、コピー／貼り付けで `GameSeed.Reset(ulong)` できるようにする。
 - 起動時ログに1行 `[KokoSim] master seed = 0x....` を必ず吐く（デバッグビルドのみ）。バグ報告に貼れば再現できる状態にする。
 
+- **ロードの塩（issue #1855・2026-11-29）**: セーブを読み込むたびに `GameSeed.Restore` が塩を1つ引く（`GameSeed.LoadSalt`・Shell が唯一の外からの入力。
+  新規ゲーム・読み込み前・「切」は 0）。自校の試合（公式戦・練習試合）だけ `PlayerMatchResolver` が `GameContext.MatchSalt` に載せ、
+  `GameEngine.NewProgress` が**天候・風を引いた後**に試合の乱数を `Fork(塩)` へ差し替える＝試合前の画面に出ている天候・風・球場・先発は塩で変わらず、
+  当日の出来と1球ごとの解決だけが変わる。0 のときは分岐に入らず従来と1ビットも変わらない。入／切は新規ゲームの設定で決めてそのセーブの間は固定
+  （`SaveState.RerollOnLoad`・キーが無い旧セーブは「入」）。塩は `SaveState.LoadSalt`（記録のみ・復元には使わず読み込みごとに引き直す）と
+  注目試合の再生データ（`ReplayContextSpec.MatchSalt`）に残す＝再生・再現トークンは同じ `MatchSalt` で同じ差し替えを辿る
+  （ヘッダの RNG 状態は塩を混ぜる前）。試合の途中ではセーブできない（`SaveDisabledReason`）ので、途中からの読み直しは無い。
+
 ### 3.2 Fork経路の中断保存（穴#2の解消）
 
 `Xoshiro256Random` は 4×64bit の状態しか持たないので、**状態そのものを保存**すれば Fork 由来でも復元できる。
