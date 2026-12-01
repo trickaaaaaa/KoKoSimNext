@@ -18,7 +18,7 @@ namespace KokoSim.EditorTests
         private static readonly string[] DiagnosticWriters =
         {
             "DuelUmpireLookSheet.cs", "DuelViewRecorder.cs", "UmpireCallRecorder.cs", "ScreenshotBatch.cs", "ScreenshotCapture.cs",
-            "TournamentPreviewController.cs",
+            "TournamentPreviewController.cs", "DuelStageRig.BaseCrew.cs",
         };
 
         [Test]
