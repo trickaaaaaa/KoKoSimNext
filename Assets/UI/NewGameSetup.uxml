@@ -48,6 +48,14 @@
               <ui:VisualElement name="ngs-suggest" class="ngs-suggest" />
             </ui:VisualElement>
 
+            <ui:VisualElement class="ngs-line">
+              <ui:Label class="ngs-lbl" text="試合の展開" />
+              <ui:VisualElement class="seg seg--auto">
+                <ui:Label name="ngs-reroll-on" class="seg__cell seg__cell--on" text="ロードのたびに変わる" />
+                <ui:Label name="ngs-reroll-off" class="seg__cell" text="ロードしても同じ" />
+              </ui:VisualElement>
+            </ui:VisualElement>
+
             <ui:VisualElement class="ngs-summary">
               <ui:Label name="ngs-summary-text" class="f-display ngs-summary__text" text="" />
               <ui:Label name="ngs-error" class="ngs-error" text="" />

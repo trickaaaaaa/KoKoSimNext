@@ -54,6 +54,7 @@ namespace KokoSim.Unity.NewGame
         private Label _summary;
         private Label _error;
         private Button _start;
+        private bool _rerollOnLoad = true;   // ロードのたびに自校の試合の展開を変えるか（issue #1855・このセーブの間は固定）
 
         private Match.DuelStageRig _rig;
         private Match.DuelViewElement _rigView;
@@ -80,6 +81,10 @@ namespace KokoSim.Unity.NewGame
 
             BuildPreview(_root.Q<VisualElement>("ngs-preview"));
 
+            _root.Q<Label>("ngs-reroll-on")?.RegisterCallback<ClickEvent>(_ => SetReroll(true));
+            _root.Q<Label>("ngs-reroll-off")?.RegisterCallback<ClickEvent>(_ => SetReroll(false));
+            SetReroll(true);
+
             _picker.Bind(_root.Q<VisualElement>("ngs-rows"));
             _picker.Changed -= OnColorsChanged;
             _picker.Changed += OnColorsChanged;
@@ -102,6 +107,15 @@ namespace KokoSim.Unity.NewGame
 
             ApplyPrefecture(NewGameSelection.PrefectureId, NewGameSelection.DistrictChoice);
         }
+
+        private void SetReroll(bool on)
+        {
+            _rerollOnLoad = on;
+            _root.Q<Label>("ngs-reroll-on")?.EnableInClassList("seg__cell--on", on);
+            _root.Q<Label>("ngs-reroll-off")?.EnableInClassList("seg__cell--on", !on);
+        }
+
+        internal void SetRerollForCapture(bool on) => SetReroll(on);
 
         private void OnDisable()
         {
@@ -271,7 +285,7 @@ namespace KokoSim.Unity.NewGame
             if (Validate().Length > 0) return;
 
             // 開始手順は SaveGameIO の1経路だけ（リセット → 同定を据える → 新設校ロスター）。
-            SaveGameIO.StartNewSchool(TypedName, _prefectureId, _districtId);
+            SaveGameIO.StartNewSchool(TypedName, _prefectureId, _districtId, _rerollOnLoad);
             // 配色はリセットで消えるので、同定を据えたあとに確定する（順序が逆だと選んだ色が消える）。
             TeamColorProvider.ManagerOverride = _picker.Colors;
             KokoSim.Unity.Home.HomeState.Reset();   // 前セッションの通知フィードを持ち越さない
