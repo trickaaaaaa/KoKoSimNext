@@ -2593,7 +2593,7 @@ screens:
       - wait: 20
       - click: tp-go-preview
       - wait: 20
-      - shot: 03-regional-preview
+      - shot: {name: 03-regional-preview, h: 2800}
       - advance_to_kind: Jingu
       - call: EventService.Clear()
       - show: HomeDashboard
@@ -2604,4 +2604,22 @@ screens:
       - wait: 20
       - click: tp-go-preview
       - wait: 20
-      - shot: 05-jingu-preview
+      - shot: {name: 05-jingu-preview, h: 2800}
+
+  - id: opponent-prefecture-1848-720
+    name: "同上（1280×720 の窓の本番の見え方）。地区大会のホーム次戦カードと大会展望の名簿で見切れ・重なりが無い（issue #1848）"
+    size: {w: 1280, h: 720}
+    game_scale: true
+    steps:
+      - new_game: {seed: 3, prefecture: 7}
+      - boost_roster: 99
+      - advance_to_kind: Regional
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 00-regional-home
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - shot: {name: 01-regional-preview, h: 2240}
