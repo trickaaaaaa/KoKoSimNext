@@ -79,10 +79,6 @@
                         </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="tpm-spacer" />
-                    <ui:VisualElement name="tabs-head" class="tpm-tabs tpm-tabs--head">
-                        <ui:Button name="tab-alloc-b" text="配分" class="tpm-tab" />
-                        <ui:Button name="tab-abil-b" text="能力" class="tpm-tab" />
-                    </ui:VisualElement>
                     <ui:Button name="sel-nom" text="" class="tpm-nom" />
                     <ui:VisualElement class="tpm-delegate">
                         <ui:VisualElement name="delegate-toggle" class="switch">
@@ -94,8 +90,8 @@
                 </ui:VisualElement>
 
                 <!-- メニューの型の行：型のボタン7つ｜1日の配分 -->
-                <ui:VisualElement name="tpm-presetrow" class="tpm-presetrow">
-                    <ui:VisualElement name="tabs-strip" class="tpm-tabs tpm-tabs--strip">
+                <ui:VisualElement class="tpm-presetrow">
+                    <ui:VisualElement class="tpm-tabs">
                         <ui:Button name="tab-alloc" text="配分" class="tpm-tab" />
                         <ui:Button name="tab-abil" text="能力" class="tpm-tab" />
                     </ui:VisualElement>

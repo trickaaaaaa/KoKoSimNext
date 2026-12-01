@@ -67,8 +67,9 @@ namespace KokoSim.EditorTests
             var v = OpenFirst().BuildView();
             CollectionAssert.AreEqual(new[]
             {
-                AbilityKind.LaunchTendency, AbilityKind.Contact, AbilityKind.Power, AbilityKind.Discipline,
-                AbilityKind.Speed, AbilityKind.ArmStrength, AbilityKind.Fielding, AbilityKind.Catching,
+                AbilityKind.LaunchTendency, AbilityKind.Contact, AbilityKind.Power, AbilityKind.Discipline, AbilityKind.Bunt,
+                AbilityKind.Speed, AbilityKind.Steal, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy,
+                AbilityKind.Fielding, AbilityKind.Catching,
             }.Select(AbilityLabels.Jp).ToArray(), v.SelFielderAbilities.Select(a => a.Jp).ToArray());
             CollectionAssert.AreEqual(new[]
             {

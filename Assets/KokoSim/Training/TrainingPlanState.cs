@@ -638,7 +638,7 @@ namespace KokoSim.Unity.Training
             view.ActiveTemplate = ActiveTemplateName(_selected);
 
             // 能力の面（issue #1839）。持ち球は選手詳細と同じ生成（単一ソース・#735）。
-            foreach (var k in FielderAbilityOrder) view.SelFielderAbilities.Add(AbilityInfoOf(sel, k));
+            foreach (var k in FielderGrowthOrder) view.SelFielderAbilities.Add(AbilityInfoOf(sel, k));
             foreach (var k in PitcherAbilityOrder) view.SelPitcherAbilities.Add(AbilityInfoOf(sel, k));
             view.SelPitches = KokoSim.Unity.Players.PitchData.ToPitchChartData(
                 KokoSim.Unity.Players.PlayerDetailState.BuildPitchData(sel),
@@ -652,12 +652,8 @@ namespace KokoSim.Unity.Training
                 });
         }
 
-        // 能力の面の表示順。野手は選手詳細と同順。投手は球威を外す（持ち球チャートのストレートと同じ値・issue #1033）。
-        private static readonly AbilityKind[] FielderAbilityOrder =
-        {
-            AbilityKind.LaunchTendency, AbilityKind.Contact, AbilityKind.Power, AbilityKind.Discipline,
-            AbilityKind.Speed, AbilityKind.ArmStrength, AbilityKind.Fielding, AbilityKind.Catching,
-        };
+        // 能力の面の表示順。野手は「この配分で伸びる能力」と同じ11個・同じ順（FielderGrowthOrder）。
+        // 投手は球威を外す（持ち球チャートのストレートと同じ値・issue #1033）。
         private static readonly AbilityKind[] PitcherAbilityOrder =
         {
             AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank,

@@ -40,8 +40,6 @@ namespace KokoSim.Unity.Training
         private int _copyTarget;    // コピー先の選手索引
         private bool _tplMenuOpen;  // 週テンプレートの一覧（選択欄から開く）
         private bool _abilityFace;  // 能力の面を見ている（開き直しは配分の面から・前後の選手送りでは保つ・issue #1839）
-        // タブの置き場所の案（撮影で比べる）。0＝メニュー行の左端（strip）／1＝見出しの右（head）。
-        private int _tabPlacement;
         private Color _accent;
 
         private void OnEnable()
@@ -150,8 +148,6 @@ namespace KokoSim.Unity.Training
             // 「決定」だけが変更を残す。×・暗幕・Esc は開いた時点へ戻して閉じる（issue #1534）。
             Click("tab-alloc", () => ShowAbilityFace(false));
             Click("tab-abil", () => ShowAbilityFace(true));
-            Click("tab-alloc-b", () => ShowAbilityFace(false));
-            Click("tab-abil-b", () => ShowAbilityFace(true));
             Click("modal-close", CancelModal);
             Click("modal-done", CommitModal);
             Click("copy-close", CloseCopyPicker);
@@ -192,13 +188,6 @@ namespace KokoSim.Unity.Training
             _tplMenuOpen = false;
             Render();
             _modal?.Focus();
-        }
-
-        /// <summary>タブの置き場所の案を切り替える（0＝メニュー行の左端／1＝見出しの右）。撮影で2案を比べる用。</summary>
-        public void SetTabPlacement(int placement)
-        {
-            _tabPlacement = placement;
-            Render();
         }
 
         /// <summary>「決定」: モーダルでの変更を残して閉じる。</summary>
@@ -465,19 +454,11 @@ namespace KokoSim.Unity.Training
         // 配分⇄能力のタブと、能力の面で隠す配分専用の部品（メニューの型・1日の配分・週テンプレート・元に戻す）。
         private void BuildFaceTabs()
         {
-            var strip = _tabPlacement == 0;
-            ShowIf("tabs-strip", strip);
-            ShowIf("tabs-head", !strip);
-            foreach (var suffix in new[] { "", "-b" })
-            {
-                _root.Q<Button>("tab-alloc" + suffix)?.EnableInClassList("tpm-tab--on", !_abilityFace);
-                _root.Q<Button>("tab-abil" + suffix)?.EnableInClassList("tpm-tab--on", _abilityFace);
-            }
+            _root.Q<Button>("tab-alloc")?.EnableInClassList("tpm-tab--on", !_abilityFace);
+            _root.Q<Button>("tab-abil")?.EnableInClassList("tpm-tab--on", _abilityFace);
 
             ShowIf("tpm-body-alloc", !_abilityFace);
             ShowIf("tpm-body-abil", _abilityFace);
-            // 見出しの右に置く案では、能力の面でメニュー行ごと畳む（タブが行の中にあるのは strip 案だけ）。
-            ShowIf("tpm-presetrow", strip || !_abilityFace);
             ShowIf("tpm-presetcap", !_abilityFace);
             ShowIf("tpm-presets", !_abilityFace);
             ShowIf("tpm-budget", !_abilityFace);

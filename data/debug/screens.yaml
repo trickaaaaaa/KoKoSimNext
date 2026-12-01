@@ -507,46 +507,39 @@ screens:
       - shot: 06-modal-yellow
 
   - id: training-ability-face-1839
-    name: "練習の設定ポップアップの「能力」の面（issue #1839）。タブの置き場所2案（A=メニュー行の左端／B=見出しの右）を配分の面と能力の面で撮る"
+    name: "練習の設定ポップアップの「配分 ⇄ 能力」（issue #1839）。次の選手へ送っても能力の面を保つ"
     size: {w: 1600, h: 900}
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
       - show: TrainingPlan
-      - call: SetTabPlacement(0)
       - call: OpenModal(0)
       - wait: 5
-      - shot: A1-alloc
+      - shot: 01-alloc
       - click: tab-abil
       - wait: 5
-      - shot: A2-ability
-      - call: SetTabPlacement(1)
-      - wait: 5
-      - shot: B2-ability
-      - click: tab-alloc-b
-      - wait: 5
-      - shot: B1-alloc
-      - click: tab-abil-b
+      - shot: 02-ability
       - click: sel-next
       - wait: 5
-      - shot: B3-ability-next-player
+      - shot: 03-ability-next-player
 
   - id: training-ability-face-1839-small
-    name: "練習の能力の面を 1280×720 の窓で撮る（本番と同じ参照解像度 1600×900 を 0.8 倍。issue #1839）"
+    name: "練習の「配分 ⇄ 能力」を 1280×720 の窓で（issue #1839）"
     size: {w: 1280, h: 720}
     game_scale: true
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
       - show: TrainingPlan
-      - call: SetTabPlacement(0)
       - call: OpenModal(0)
+      - wait: 5
+      - shot: 01-alloc
       - click: tab-abil
       - wait: 5
-      - shot: A-ability
-      - call: SetTabPlacement(1)
+      - shot: 02-ability
+      - click: sel-next
       - wait: 5
-      - shot: B-ability
+      - shot: 03-ability-next-player
 
   - id: training-plan-details-1287
     name: "練習計画の細部（戻るとモーダルの状態・トースト・Esc。issue #1287。能力タブは練習画面のリデザインで廃止）"
