@@ -311,6 +311,7 @@ internal static class MatchReplaySaves
         .Add("reg", c.RegulationInnings).Add("max", c.MaxInnings).Add("mercy", c.MercyRuleEnabled)
         .Add("tb", c.TieBreakEnabled).Add("tbs", c.TieBreakStartInning).Add("wpl", c.WeeklyPitchLimit)
         .Add("psb", c.PressureStageBonus).Add("ret", c.RetirementOnLine).Add("pcp", c.PlayerControlsPitcherChanges)
+        .Add("msalt", c.MatchSalt)
         .Add("w", c.HasWeather)
         .Add("we", c.WeatherEnabled).Add("wm", c.WeatherMeanC).Add("ws", c.WeatherStdDevC)
         .Add("wlo", c.WeatherMinC).Add("whi", c.WeatherMaxC).Add("wr", c.WeatherRainProb);
@@ -324,6 +325,7 @@ internal static class MatchReplaySaves
         RegulationInnings = o.Int("reg"), MaxInnings = o.Int("max"), MercyRuleEnabled = o.Bool("mercy"),
         TieBreakEnabled = o.Bool("tb"), TieBreakStartInning = o.Int("tbs"), WeeklyPitchLimit = o.Int("wpl"),
         PressureStageBonus = o.Int("psb"), RetirementOnLine = o.Bool("ret"), PlayerControlsPitcherChanges = o.Bool("pcp"),
+        MatchSalt = o.Has("msalt") ? o.ULong("msalt") : 0UL,
         HasWeather = o.Bool("w"),
         WeatherEnabled = o.Bool("we"), WeatherMeanC = o.Double("wm"), WeatherStdDevC = o.Double("ws"),
         WeatherMinC = o.Double("wlo"), WeatherMaxC = o.Double("whi"), WeatherRainProb = o.Double("wr"),

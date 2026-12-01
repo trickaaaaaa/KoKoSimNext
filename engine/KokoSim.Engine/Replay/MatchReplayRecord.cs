@@ -94,6 +94,9 @@ public sealed record ReplayContextSpec
     public bool RetirementOnLine { get; init; }
     public bool PlayerControlsPitcherChanges { get; init; }
 
+    /// <summary>ロードの塩（<see cref="GameContext.MatchSalt"/>・issue #1855）。0＝混ぜない（塩を入れる前の記録もこれ）。</summary>
+    public ulong MatchSalt { get; init; }
+
     /// <summary>天候の月別の値（Enabled・平均・σ・下限・上限・雨の確率）。null＝天候モデルなし。</summary>
     public bool HasWeather { get; init; }
     public bool WeatherEnabled { get; init; } = true;
@@ -118,6 +121,7 @@ public sealed record ReplayContextSpec
             TieBreakStartInning = ctx.TieBreakStartInning, WeeklyPitchLimit = ctx.WeeklyPitchLimit,
             PressureStageBonus = ctx.PressureStageBonus, RetirementOnLine = ctx.RetirementOnLine,
             PlayerControlsPitcherChanges = ctx.PlayerControlsPitcherChanges,
+            MatchSalt = ctx.MatchSalt,
             HasWeather = w is not null,
             WeatherEnabled = w?.Enabled ?? true,
             WeatherMeanC = w?.MeanTemperatureC ?? 0, WeatherStdDevC = w?.TemperatureStdDevC ?? 0,
@@ -141,6 +145,7 @@ public sealed record ReplayContextSpec
         TieBreakStartInning = TieBreakStartInning, WeeklyPitchLimit = WeeklyPitchLimit,
         PressureStageBonus = PressureStageBonus, RetirementOnLine = RetirementOnLine,
         PlayerControlsPitcherChanges = PlayerControlsPitcherChanges,
+        MatchSalt = MatchSalt,
         Weather = HasWeather
             ? (baseCtx.Weather ?? new WeatherCoefficients()) with
             {

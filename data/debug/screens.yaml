@@ -631,6 +631,26 @@ screens:
       - read: feed-list
       - shot: 01-home
 
+  - id: new-game-reroll-1855
+    name: "新規ゲーム設定の「試合の展開」（ロードのたびに変わる／ロードしても同じ・issue #1855）"
+    steps:
+      - show: NewGameSetup
+      - call: SetForCapture(13, "湘南台")
+      - shot: 01-on
+      - click: ngs-reroll-off
+      - shot: 02-off
+
+  - id: new-game-reroll-1855-720
+    name: "新規ゲーム設定の「試合の展開」（ロードのたびに変わる／ロードしても同じ・issue #1855）"
+    size: {w: 1280, h: 720}
+    game_scale: true
+    steps:
+      - show: NewGameSetup
+      - call: SetForCapture(13, "湘南台")
+      - shot: 01-on
+      - click: ngs-reroll-off
+      - shot: 02-off
+
   - id: new-game-hokkaido-1334
     name: "新規開始で北海道を選ぶと北北海道/南北海道の2択（PR #1387・issue #1334）"
     steps:

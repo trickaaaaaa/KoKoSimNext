@@ -216,10 +216,14 @@ public static class GameEngine
 
         // デバッグ観測（設計書17 §4, F1）。既定オフ＝この分岐に入らず従来と完全に同じ経路。
         // ヘッダは「まだ1回も引いていない乱数状態」を持つ必要があるので、dayForm 抽選より前に組む。
+        // 塩（issue #1855）を混ぜる前の状態を控える＝再現は同じ ctx.MatchSalt で同じ差し替えを辿る。
+        var preSaltRng = rng;
+        // ロードの塩（issue #1855）: 天候・風は塩の前の乱数から引き終えた。ここから先（当日の出来・1球ごとの解決）だけ差し替える。
+        if (ctx.MatchSalt != 0UL) rng = rng.Fork(MatchSaltStreamId ^ ctx.MatchSalt);
         Debugging.GameTraceHeader? traceHeader = null;
         if (ctx.TracingEnabled)
         {
-            traceHeader = BuildTraceHeader(awayTeam, homeTeam, ctx, rng, scenarioStart);
+            traceHeader = BuildTraceHeader(awayTeam, homeTeam, ctx, preSaltRng, scenarioStart);
             // 値は素通しのデコレータ（設計書17 §4.5）。包んでも乱数列は1ビットも変わらない。
             rng = new Debugging.CountingRandomSource(rng);
             // AI校の思考の可視化（設計書17 §5 P4）。判断内訳の文字列を組ませるだけで判断は変えない。
@@ -487,6 +491,9 @@ public static class GameEngine
 
     /// <summary>当日の出来のうち「控えの残り」を引く専用ストリーム（主乱数を消費しない Fork）。</summary>
     private const ulong ReserveDayFormStreamId = 0x5245_5344_4159_464DUL;
+
+    // ロードの塩（issue #1855）で試合の乱数を差し替える専用ストリーム識別子（"SALT"）。
+    private const ulong MatchSaltStreamId = 0x53_41_4C_54_00_00_00_00UL;
 
     /// <summary>
     /// 打順＋先発＋控え全員の当日の出来をサンプリング（順序固定＝決定論）。

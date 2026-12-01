@@ -90,6 +90,8 @@ internal static class DevelopingPlayerSaves
             .Add("plan", p.Plan is { } plan ? TrainingPlanToJson(plan) : JsonNull.Instance)
             .Add("individualCoaching", p.IndividualCoaching)
             .Add("condVal", p.ConditionValue)
+            .Add("condPrev", p.ConditionBeforeWave is { } cb ? JsonValue.Of(cb) : JsonNull.Instance)
+            .Add("condWave", p.ConditionAfterWave)
             .Add("injury", EnumJson.Write(p.Injury))
             .Add("injurySite", EnumJson.Write(p.InjurySite))
             .Add("injuryType", EnumJson.Write(p.InjuryType))
@@ -203,6 +205,9 @@ internal static class DevelopingPlayerSaves
             // 練習計画は適性を復元した後に読む（古い「守備」をその選手のふだんの守備グループへ置き換えるため・issue #1636）。
             IndividualCoaching = o.Bool("individualCoaching"),
             ConditionValue = o.Double("condVal"),
+            // 週の波の前後（issue #1855）。キーが無い＝古いセーブ＝記録なし（読み直しで引き直さない）。
+            ConditionBeforeWave = o.Has("condPrev") && !o.IsNull("condPrev") ? o.Double("condPrev") : (double?)null,
+            ConditionAfterWave = o.Has("condWave") ? o.Double("condWave") : 0.0,
             Injury = EnumJson.Read<InjurySeverity>(o.Str("injury")),
             InjurySite = EnumJson.Read<InjurySite>(o.Str("injurySite")),
             InjuryType = EnumJson.Read<InjuryType>(o.Str("injuryType")),
