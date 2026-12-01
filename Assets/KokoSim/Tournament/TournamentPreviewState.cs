@@ -118,7 +118,8 @@ namespace KokoSim.Unity.Tournament
             var senbatsu = kind == TK.SenbatsuKoshien;
             var statScope = koshien ? StatScope.PrefQualifier
                 : senbatsu ? StatScope.RegionalQualifier : StatScope.CurrentTournament;
-            var showEntrants = koshien || senbatsu;
+            var openEntrants = d.Kind is TK.Regional or TK.SpringRegional or TK.Jingu;
+            var showEntrants = koshien || senbatsu || openEntrants;
             // 注目選手・登録メンバーは実戦と同一の永続ロスター（#80）から引く＝展望で見た選手が実戦で出る。
             var preview = TournamentPreviewBuilder.Build(
                 d.Title, d.Field, berths: berths, nextStageName: nextStageName,
@@ -136,7 +137,8 @@ namespace KokoSim.Unity.Tournament
                 IsLeague = stage == PreviewStage.DistrictLeague,
             };
             if (showEntrants)
-                v.Entrants = koshien ? BuildEntrants(d.Field) : BuildSenbatsuEntrants(d.Field);
+                v.Entrants = koshien ? BuildEntrants(d.Field)
+                    : senbatsu ? BuildSenbatsuEntrants(d.Field) : BuildPrefectureEntrants(d.Kind, d.Field);
             var session = KokoSim.Unity.Shell.GameSession.Current;
 
             // 通算戦績（issue #84）はGameSession側の記録簿にあり、engineのプレビュー生成は校名しか
@@ -411,6 +413,35 @@ namespace KokoSim.Unity.Tournament
                     SchoolName = s.Name,
                     TierLetter = ScoutedTier(s).ToString(),
                     AppearanceLabel = string.IsNullOrEmpty(label) ? "出場" : label,
+                    IsManager = s.Id == managerId,
+                    RegionOrder = s.PrefectureId,
+                });
+            }
+            rows.Sort((a, b) =>
+            {
+                var c = a.RegionOrder.CompareTo(b.RegionOrder);
+                return c != 0 ? c : string.CompareOrdinal(a.SchoolName, b.SchoolName);
+            });
+            return rows;
+        }
+
+        /// <summary>
+        /// 地区大会・神宮大会の出場校名簿（issue #1848）。他県の学校と当たる大会なので、県名を「代表」の列に出す。
+        /// 出場歴の文言（N年ぶりN回目）は無い大会＝<see cref="EntrantRow.AppearanceLabel"/> は空で、画面は出場の列を出さない。
+        /// 並びはセンバツと同じ県ID順（北→南）。
+        /// </summary>
+        private static List<EntrantRow> BuildPrefectureEntrants(TK kind, IReadOnlyList<School> field)
+        {
+            var managerId = KokoSim.Unity.Shell.NationService.ManagerSchoolId;
+            var rows = new List<EntrantRow>(field.Count);
+            foreach (var s in field)
+            {
+                rows.Add(new EntrantRow
+                {
+                    RegionName = KokoSim.Unity.Shell.OpponentPrefecture.NameFor(kind, s),
+                    SchoolName = s.Name,
+                    TierLetter = ScoutedTier(s).ToString(),
+                    AppearanceLabel = "",
                     IsManager = s.Id == managerId,
                     RegionOrder = s.PrefectureId,
                 });

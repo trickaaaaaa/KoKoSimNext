@@ -1397,7 +1397,7 @@ namespace KokoSim.Unity.Home
                 view.GameTag = r.RoundName;
                 view.AwayTeam = r.NextOpponent?.Name ?? "―";
                 view.AwaySub = r.NextOpponent != null
-                    ? "ランク " + OpponentRank.Of(r.NextOpponent)   // 通算勝敗は出さない（issue #730 で #84 を撤回）
+                    ? OpponentPrefecture.SubLine(s.Kind, r.NextOpponent, OpponentRank.Of(r.NextOpponent).ToString())   // 通算勝敗は出さない（issue #730 で #84 を撤回）。他県と当たる大会は県名が先（issue #1848）
                     : "";
                 view.AwayRankGrade = r.NextOpponent != null ? OpponentRank.Of(r.NextOpponent).ToString() : "";
                 view.HeroDays = reached ? "0" : days.ToString();

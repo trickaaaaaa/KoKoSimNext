@@ -574,7 +574,7 @@ namespace KokoSim.Unity.Tournament
                 head.Add(Cell("代表", "tp-ec--pref"));
                 head.Add(Cell("校名", "tp-ec--name"));
                 head.Add(Cell("総合", "tp-ec--rank"));
-                head.Add(Cell("出場", "tp-ec--app"));
+                if (rows[0].AppearanceLabel.Length > 0) head.Add(Cell("出場", "tp-ec--app"));
             }
 
             // 未選択・前回の選択が今年の出場校に居ない年は先頭（北の代表）を出す。
@@ -608,7 +608,7 @@ namespace KokoSim.Unity.Tournament
             rank.Add(UiComponents.RankChipLegacy(r.TierLetter, RankChipSize.Small));
             row.Add(rank);
 
-            row.Add(Cell(r.AppearanceLabel, "tp-ec--app"));
+            if (r.AppearanceLabel.Length > 0) row.Add(Cell(r.AppearanceLabel, "tp-ec--app"));
 
             var school = r.SchoolName;
             row.RegisterCallback<PointerDownEvent>(_ =>
@@ -622,6 +622,21 @@ namespace KokoSim.Unity.Tournament
         /// <summary>右ペイン（選んだ1校）。寸評・3軸・成績スコープの切替・ベンチ入り20人の表。</summary>
         private void RenderEntrantDetail()
         {
+            // 成績スコープの切替（甲子園＝県予選／甲子園・センバツ＝地区大会／センバツ）。既定は
+            // 直前の大会の実測＝開幕前でも中身のある表が出る（大会が変われば選択も追従する）。
+            var senbatsu = KokoSim.Unity.Shell.GameSession.Current.Display?.Kind
+                == KokoSim.Engine.Season.TournamentKind.SenbatsuKoshien;
+            var koshien = KokoSim.Unity.Shell.GameSession.Current.Display?.Kind
+                == KokoSim.Engine.Season.TournamentKind.SummerKoshien;
+            var qualifierScope = senbatsu
+                ? TournamentPreviewState.StatScope.RegionalQualifier
+                : TournamentPreviewState.StatScope.PrefQualifier;
+            // 地区大会・神宮大会は直前の大会の実測を引く帳簿が無い＝今大会の成績だけで、切替の枠は出さない（issue #1848）。
+            var hasQualifierTab = senbatsu || koshien;
+            if (!hasQualifierTab) _entrantScope = TournamentPreviewState.StatScope.CurrentTournament;
+            else if (_entrantScope != qualifierScope && _entrantScope != TournamentPreviewState.StatScope.CurrentTournament)
+                _entrantScope = qualifierScope;
+
             var r = TournamentPreviewState.BuildSchoolDetail(_entrantSchool, _entrantScope);
             if (r == null) return;
 
@@ -638,18 +653,9 @@ namespace KokoSim.Unity.Tournament
                 bars.Add(Bar("守備", r.Defense, true));
             }
 
-            // 成績スコープの切替（甲子園＝県予選／甲子園・センバツ＝地区大会／センバツ）。既定は
-            // 直前の大会の実測＝開幕前でも中身のある表が出る（大会が変われば選択も追従する）。
-            var senbatsu = KokoSim.Unity.Shell.GameSession.Current.Display?.Kind
-                == KokoSim.Engine.Season.TournamentKind.SenbatsuKoshien;
-            var qualifierScope = senbatsu
-                ? TournamentPreviewState.StatScope.RegionalQualifier
-                : TournamentPreviewState.StatScope.PrefQualifier;
-            if (_entrantScope != qualifierScope && _entrantScope != TournamentPreviewState.StatScope.CurrentTournament)
-                _entrantScope = qualifierScope;
-
             var tabs = _root.Q<VisualElement>("tp-ed-tabs");
-            if (tabs != null)
+            if (tabs != null && !hasQualifierTab) tabs.Clear();
+            else if (tabs != null)
             {
                 tabs.Clear();
                 var selected = _entrantScope == qualifierScope ? 0 : 1;
