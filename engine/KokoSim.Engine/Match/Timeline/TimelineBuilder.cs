@@ -4298,6 +4298,15 @@ public static partial class TimelineBuilder
     /// </summary>
     private const double ChaseFollowThroughM = 3.0;
 
+    /// <summary>追うレッグの終点を、絵の球が通り過ぎてからこの秒以上あとに着かせる（球の線の上で構えて待たない・issue #1940）。</summary>
+    private const double ChaseBallPassMarginSeconds = 0.5;
+
+    /// <summary>追う内野手が抜けていく球の線から離れて止まる幅[m]の上限（球の線の真上では止まらない・issue #1940）。</summary>
+    private const double ChaseLateralOffsetM = 1.5;
+
+    /// <summary>球が通り過ぎるまで走り続けさせるために尺を延ばすときの、脚力に対する速さの下限（これ未満には落とさない）。</summary>
+    private const double ChaseMinSpeedFraction = 0.6;
+
     /// <summary>
     /// 実捕球者がいない打球（本塁打・ファウル等, FielderRole=null）で FieldBall 役の移動先をフェンス
     /// 内側へ丸める（Issue #300）。本塁より外側へ着地する打球（本塁打）はフェンス際で止めて見送らせ、

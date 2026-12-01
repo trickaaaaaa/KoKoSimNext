@@ -278,7 +278,18 @@ public sealed record FieldingPlay
     public FieldPosition? SecondInfielderRole { get; init; }
     public double? SecondApproachX { get; init; }
     public double? SecondApproachZ { get; init; }
+
+    /// <summary>
+    /// 表示専用（issue #1940）: 抜けた打球を追う内野手（<see cref="ClosestInfielderRole"/>／<see cref="SecondInfielderRole"/>）が
+    /// 走り出す時刻と最接近点へ着く時刻（判定の到達式 <c>FielderReachSeconds</c> の写し）。トンネル失策や手組みの
+    /// 入力では null＝絵は従来の「反応＋距離÷脚力」で追う。判定・帯・指紋は読まない。
+    /// </summary>
+    public ChaseTiming? ClosestChase { get; init; }
+    public ChaseTiming? SecondChase { get; init; }
 }
+
+/// <summary>追う内野手の走り出し時刻と最接近点への到着時刻（接触からの秒・判定と同じ式）。</summary>
+public readonly record struct ChaseTiming(double StartSeconds, double ArriveSeconds);
 
 /// <summary>
 /// 守備解決（設計書01 §2⑥）。打球を弾道積分し、着地点・滞空時間と守備位置の幾何から
@@ -511,6 +522,7 @@ public static class FieldingResolver
                         ClosestInfielderRole = miss.Fielder.Position,
                         ClosestApproachX = miss.Point.X,
                         ClosestApproachZ = miss.Point.Z,
+                        ClosestChase = miss.Chase,
                     };
                     result = WithSecondInfielder(result, fielders, path, coeff, miss.Fielder, miss.Point);
                 }
@@ -902,7 +914,7 @@ public static class FieldingResolver
     /// <see cref="FieldingCoefficients.FastGrounderReactionThresholdMps"/> を超えるぶんだけ一歩目が遅れる
     /// （強い打球ほど読みに手間取る）。<paramref name="radius"/> は呼び出し側が渡す守備範囲・飛びつきリーチ（0=実距離）。</para>
     /// </summary>
-    private static double FielderReachSeconds(
+    internal static double FielderReachSeconds(
         Fielder f, Vector3D to, double radius, double ballSpeedMps, FieldingCoefficients coeff)
     {
         var dx = to.X - f.Location.X;
@@ -912,7 +924,20 @@ public static class FieldingResolver
         var lateralFrac = dist > 1e-9 ? Math.Abs(dx) / (Math.Abs(dx) + Math.Abs(dz) + 1e-9) : 0.0;
         var vmax = f.Attributes.SprintSpeedMps
                    * (1.0 - lateralFrac * (1.0 - coeff.InfielderLateralSpeedFactor));
-        var reach = RunUpSeconds(travel, vmax, coeff.InfielderAccelMps2) + f.Attributes.ReactionDelaySeconds;
+        return AddStartDelay(RunUpSeconds(travel, vmax, coeff.InfielderAccelMps2), f, ballSpeedMps, coeff);
+    }
+
+    /// <summary>
+    /// 野手が走り出すまでの遅れ[s]（<see cref="FielderReachSeconds"/> の「反応」部分）。守備力で縮む反応遅延＋
+    /// 投手の体勢の崩れ＋強い打球ほど遅れる一歩目。絵の「打球を追う」レッグの出足も同じ式を読む（issue #1940）。
+    /// </summary>
+    internal static double FielderStartDelaySeconds(Fielder f, double ballSpeedMps, FieldingCoefficients coeff)
+        => AddStartDelay(0.0, f, ballSpeedMps, coeff);
+
+    // 足す順序は判定（FielderReachSeconds）が従来から使ってきた順のまま＝浮動小数のビット一致を保つ。
+    private static double AddStartDelay(double seconds, Fielder f, double ballSpeedMps, FieldingCoefficients coeff)
+    {
+        var reach = seconds + f.Attributes.ReactionDelaySeconds;
         if (f.Position == FieldPosition.Pitcher) reach += coeff.PitcherFieldingReactionPenaltySeconds;
         var excessMps = ballSpeedMps - coeff.FastGrounderReactionThresholdMps;
         if (excessMps > 0.0)
@@ -973,13 +998,14 @@ public static class FieldingResolver
     /// 同じ経路・同じ式（守備範囲半径込みの到達可否）を辿るだけの副産物で、判定・帯には一切使わない。
     /// 乱数は消費しない（決定論）。誰も打球の高さ帯を通らない（想定外）場合のみ null。
     /// </summary>
-    internal static (Fielder Fielder, Vector3D Point)? FindClosestInfielderMiss(
+    internal static (Fielder Fielder, Vector3D Point, ChaseTiming Chase)? FindClosestInfielderMiss(
         IReadOnlyList<Fielder> fielders, BouncePath path, FieldingCoefficients coeff)
     {
         var step = Math.Max(0.005, coeff.InfieldInterceptStepSeconds);
         Fielder? best = null;
         var bestPoint = default(Vector3D);
         var bestShortfall = double.PositiveInfinity;
+        var bestBallSpeed = 0.0;
         var t = path.HangTimeSeconds;
         for (var i = 0; i < MaxInterceptScanSteps; i++, t += step)
         {
@@ -997,10 +1023,11 @@ public static class FieldingResolver
                     bestShortfall = shortfall;
                     best = f;
                     bestPoint = p;
+                    bestBallSpeed = ballSpeed;
                 }
             }
         }
-        return best is null ? null : (best, bestPoint);
+        return best is null ? null : (best, bestPoint, ChaseTimingTo(best, bestPoint, bestBallSpeed, coeff));
     }
 
     /// <summary>
@@ -1009,7 +1036,7 @@ public static class FieldingResolver
     /// <paramref name="firstPoint"/> へ引いた直線。<paramref name="first"/> がほぼライン上（横ずれ1m未満）なら
     /// どちら側でもよい。判定・乱数には一切触れない。
     /// </summary>
-    internal static (Fielder Fielder, Vector3D Point)? FindOppositeSideInfielderMiss(
+    internal static (Fielder Fielder, Vector3D Point, ChaseTiming Chase)? FindOppositeSideInfielderMiss(
         IReadOnlyList<Fielder> fielders, BouncePath path, FieldingCoefficients coeff,
         Fielder first, Vector3D firstPoint)
     {
@@ -1025,6 +1052,7 @@ public static class FieldingResolver
         Fielder? best = null;
         var bestPoint = default(Vector3D);
         var bestShortfall = double.PositiveInfinity;
+        var bestBallSpeed = 0.0;
         var t = path.HangTimeSeconds;
         for (var i = 0; i < MaxInterceptScanSteps; i++, t += step)
         {
@@ -1043,11 +1071,20 @@ public static class FieldingResolver
                     bestShortfall = shortfall;
                     best = f;
                     bestPoint = p;
+                    bestBallSpeed = ballSpeed;
                 }
             }
         }
-        return best is null ? null : (best, bestPoint);
+        return best is null ? null : (best, bestPoint, ChaseTimingTo(best, bestPoint, bestBallSpeed, coeff));
     }
+
+    /// <summary>
+    /// 表示専用（issue #1940）: 追う内野手が走り出す時刻と、その点へ実距離（半径0）で着く時刻。
+    /// 判定が使う <see cref="FielderReachSeconds"/> をそのまま引くので、絵の「打球を追う」レッグが
+    /// 判定より早く着くことは無い（打球の時計＝接触からの秒）。
+    /// </summary>
+    private static ChaseTiming ChaseTimingTo(Fielder f, Vector3D point, double ballSpeedMps, FieldingCoefficients coeff)
+        => new(FielderStartDelaySeconds(f, ballSpeedMps, coeff), FielderReachSeconds(f, point, 0.0, ballSpeedMps, coeff));
 
     private static FieldingPlay WithSecondInfielder(
         FieldingPlay play, IReadOnlyList<Fielder> fielders, BouncePath path, FieldingCoefficients coeff,
@@ -1058,6 +1095,7 @@ public static class FieldingResolver
                 SecondInfielderRole = second.Fielder.Position,
                 SecondApproachX = second.Point.X,
                 SecondApproachZ = second.Point.Z,
+                SecondChase = second.Chase,
             }
             : play;
 
