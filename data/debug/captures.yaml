@@ -602,8 +602,25 @@ captures:
     scenario: of-grounder-runner-lf-lab
     manager: home
     shots: [start, catch, release]
+  - id: coach-boxes-1b-1931
+    name: "守備ビュー：一塁側のコーチスボックスもコの字（ファウルラインと反対側が開く。issue #1931）"
+    scenario: first-grounder-3u-lab
+    manager: home
+    shots: [start, end]
   - id: coach-boxes-duel-1840
     name: "対決構図（R-comp60）にコーチスボックスの線が入らない（issue #1840）"
+    scenario: of-grounder-runner-lf-lab
+    manager: home
+    duel_seconds: 2.0
+
+  # ── ファウルラインの始点（issue #1932）。standard 球場でボックス前側の白線から途切れず外野へ伸びる ──
+  - id: foul-line-start-1932
+    name: "守備ビュー：ファウルラインが打席のボックスの前側の白線から始まる（issue #1932）"
+    scenario: first-grounder-3u-lab
+    manager: home
+    shots: [start]
+  - id: foul-line-start-duel-1932
+    name: "対決ビュー：ファウルラインが打席のボックスの前側の白線から始まる（issue #1932）"
     scenario: of-grounder-runner-lf-lab
     manager: home
     duel_seconds: 2.0
@@ -973,6 +990,67 @@ captures:
     view: panel
     attempts: 1
     cards: [def-buntshift]
+
+  # ── 陣形を敷いた打球の頭で野手が滑らない（issue #1936）。cards を押した後の守備ビューを probes で測る。
+  # FielderDiag の diffM（実際の位置と engine の位置の差）が、投手・捕手以外で 0 から始まること ──
+  - id: formation-infield-in-1936
+    name: "内野前進を敷いた内野ゴロ：守備ビューの頭で三塁手などが滑らない（issue #1936）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    force: SlowHandleGrounder
+    cards: [def-infield-in]
+    shots: [1.0, 1.4, 1.7]
+    video: {from: 1.0, to: 2.0, fps: 30}
+    probes: [FielderDiag]
+
+  - id: formation-outfield-in-1936
+    name: "外野前進を敷いた単打：守備ビューの頭で中堅手などが滑らない（issue #1936）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    force: Single
+    cards: [def-outfield-in]
+    shots: [1.0, 1.4, 1.7]
+    video: {from: 1.0, to: 2.0, fps: 30}
+    probes: [FielderDiag]
+
+  - id: formation-outfield-deep-1936
+    name: "外野後退を敷いた単打：守備ビューの頭で中堅手などが滑らない（issue #1936）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    force: Single
+    cards: [def-outfield-deep]
+    shots: [1.0, 1.4, 1.7]
+    video: {from: 1.0, to: 2.0, fps: 30}
+    probes: [FielderDiag]
+
+  - id: formation-buntshift-1936
+    name: "バントシフトを敷いたバント：守備ビューの頭で一・三塁手が滑らない（issue #1936）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    force: BuntInPlay
+    cards: [def-buntshift]
+    shots: [1.0, 1.4, 1.7]
+    video: {from: 1.0, to: 2.0, fps: 30}
+    probes: [FielderDiag]
+
+  - id: formation-none-1936
+    name: "陣形なしの内野ゴロ：投手・捕手の差（約1.2〜1.3m）を0.3秒で吸収し続ける（issue #1936）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    force: SlowHandleGrounder
+    shots: [1.0, 1.4, 1.7]
+    video: {from: 1.0, to: 2.0, fps: 30}
+    probes: [FielderDiag]
 
   # ── 1280×720 で見切れ・重なる箇所（ブラウザ版QA・issue #1533）──
   # 01-window＝采配の手札（攻撃: スクイズ/エンドラン/セーフティバント、守備: ウエスト/バントシフト/コントロール重視/際どい所）。
