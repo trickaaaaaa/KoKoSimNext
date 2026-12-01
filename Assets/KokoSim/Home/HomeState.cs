@@ -255,7 +255,11 @@ namespace KokoSim.Unity.Home
         {
             var rng = _rng.Fork(WeeklyStream(FormStream));
             foreach (var p in Roster)
-                p.ConditionValue = FormModel.NextWeeklyCondition(p.ConditionValue, rng, _form);
+            {
+                var before = p.ConditionValue;
+                p.ConditionValue = FormModel.NextWeeklyCondition(before, rng, _form);
+                WeeklyConditionReroll.Record(p, before);   // 読み直しで今週の波だけを引き直す材料（issue #1855）
+            }
         }
 
         /// <summary>

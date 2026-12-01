@@ -34,6 +34,7 @@ namespace KokoSim.Unity.Shell
                 new GameContext
                 {
                     MercyRuleEnabled = mercyRuleEnabled, Field = field, StadiumName = stadiumName, StadiumId = stadiumId,
+                    MatchSalt = GameSeed.LoadSalt,   // 読み直しごとに自校の試合の展開を変える（issue #1855。天候・風は塩の前に引く。Resolve と BeginLive で同じ値）
                     Weather = CurrentWeatherCoefficients(),   // Issue #803/#971: 試合日の月で引く気温モデルを実ゲームへ配線
                 },
                 CalendarYear());
@@ -80,6 +81,7 @@ namespace KokoSim.Unity.Shell
                     // 自校の投手交代はプレイヤーの采配権にする（Resolve側＝観戦しない裏解決には付けない）。
                     PlayerControlsPitcherChanges = true,
                     MercyRuleEnabled = mercyRuleEnabled, Field = field, StadiumName = stadiumName, StadiumId = stadiumId,
+                    MatchSalt = GameSeed.LoadSalt,   // 読み直しごとに自校の試合の展開を変える（issue #1855。天候・風は塩の前に引く。Resolve と BeginLive で同じ値）
                     Weather = CurrentWeatherCoefficients(),   // Issue #803/#971: 試合日の月で引く気温モデルを実ゲームへ配線
                 },
                 CalendarYear());

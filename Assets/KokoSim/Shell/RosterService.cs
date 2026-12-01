@@ -197,6 +197,19 @@ namespace KokoSim.Unity.Shell
             _nextId = PlayerIdCounter.Resume(s.NextPlayerId, s.Roster, s.Stats, s.Graduates);
         }
 
+        private const ulong WeeklyConditionRerollStream = 0xF0F0_1855_0000_0000UL;
+
+        /// <summary>
+        /// セーブを読み直すたびに、自校の部員の今週の調子の波を引き直す（issue #1855）。ロードの後始末の1か所だけから呼ぶ。
+        /// 乱数は母種とロードの塩から導く＝同じ塩なら同じ値。前週までの波と、波のあとの上下（試合の結果・イベント）は保つ。
+        /// 他校（AI校）の調子は校ID×年度で引くので触れない。
+        /// </summary>
+        public static void RerollWeeklyCondition()
+        {
+            var rng = new Xoshiro256Random(GameSeed.Master ^ WeeklyConditionRerollStream ^ GameSeed.LoadSalt);
+            KokoSim.Engine.Season.WeeklyConditionReroll.Reroll(Roster, rng, new KokoSim.Engine.Players.FormCoefficients());
+        }
+
         /// <summary>新規ゲームの完全リセット: 次アクセスで既定シード（42）から再生成させる。</summary>
         public static void Reset()
         {
