@@ -156,6 +156,9 @@ namespace KokoSim.Unity.Shell
         private static NationOverlay _overlay = new NationOverlay();
         private static List<School> _prefecture;
         private static List<School> _away;
+        // 裏のシム（QualifierStatsRecovery の裏スレッド）と表が同時に全国・校ID表を引く（issue #1946）。
+        // 組み立ては作り終えてから公開し、組み立て自体はこのロックで1回に直列化する。
+        private static readonly object CacheLock = new object();
 
         // ===== AI校の年次進化（issue wire-ai-school-evolve-into-game・設計書05 §2.3）=====
         // 学校の Strength/Fame は生成値のまま固定されていた（Evolve を呼ぶ箇所が無かった）＝県内一強が
@@ -180,14 +183,20 @@ namespace KokoSim.Unity.Shell
         {
             get
             {
-                if (_nation != null) return _nation;
-                _nation = _overlay.Apply(GeneratedNation);
-                if (_pendingSchoolStates != null)
+                var built = _nation;
+                if (built != null) return built;
+                lock (CacheLock)
                 {
-                    AiSchoolEvolution.Restore(_nation, _pendingSchoolStates);
-                    _pendingSchoolStates = null;
+                    if (_nation != null) return _nation;
+                    built = _overlay.Apply(GeneratedNation);
+                    if (_pendingSchoolStates != null)
+                    {
+                        AiSchoolEvolution.Restore(built, _pendingSchoolStates);
+                        _pendingSchoolStates = null;
+                    }
+                    _nation = built;
+                    return built;
                 }
-                return _nation;
             }
         }
 
@@ -195,9 +204,20 @@ namespace KokoSim.Unity.Shell
         /// 決定論で再生成した素の全国（seed=2026）。転任の差分（<see cref="_overlay"/>）を当てる前。
         /// 大会・練習試合などはすべて差分込みの <see cref="Nation"/> を見る。
         /// </summary>
-        private static Nation GeneratedNation => _generated ??= NationGenerator.Generate(
-            SchoolNameVocabProvider.Default, Coeff, new Xoshiro256Random(2026),
-            districtPlan: DistrictPlanProvider.Plan, districtWeights: DistrictPlanProvider.Weights);
+        private static Nation GeneratedNation
+        {
+            get
+            {
+                var generated = _generated;
+                if (generated != null) return generated;
+                lock (CacheLock)
+                {
+                    return _generated ??= NationGenerator.Generate(
+                        SchoolNameVocabProvider.Default, Coeff, new Xoshiro256Random(2026),
+                        districtPlan: DistrictPlanProvider.Plan, districtWeights: DistrictPlanProvider.Weights);
+                }
+            }
+        }
 
         /// <summary>
         /// 監督の転任（設計書04 §1.3・issue #641）。旧校を AI校として全国に残し（旧部員はそのロスターへ）、
@@ -366,12 +386,21 @@ namespace KokoSim.Unity.Shell
         /// <summary>学校ID→School 解決（成長ターゲット＝進化後Strength を引く）。自校IDは対象外＝null。</summary>
         public static School SchoolById(int id)
         {
-            if (_schoolById == null)
+            var table = _schoolById;
+            if (table == null)
             {
-                _schoolById = new Dictionary<int, School>();
-                foreach (var s in Nation.Schools) _schoolById[s.Id] = s;
+                lock (CacheLock)
+                {
+                    table = _schoolById;
+                    if (table == null)
+                    {
+                        table = new Dictionary<int, School>();
+                        foreach (var s in Nation.Schools) table[s.Id] = s;
+                        _schoolById = table;
+                    }
+                }
             }
-            return _schoolById.TryGetValue(id, out var found) ? found : null;
+            return table.TryGetValue(id, out var found) ? found : null;
         }
 
         /// <summary>セーブ保存: materialize 済み全国ロスターと今大会成績を DTO へ写す（issue #507）。
@@ -396,14 +425,17 @@ namespace KokoSim.Unity.Shell
         {
             _rosters = WithClock(NationRosters.FromSaved(RosterDeps, s.NationRosters));
             _tournamentStats = s.TournamentStats;
-            _overlay = s.NationOverlay ?? new NationOverlay();
-            _generated = null;
-            _nation = null;
-            _schoolById = null;
-            _away = null;
-            // AI校の進化状態（v13）: 再生成の直後に上書きするため保留に置く。空＝生成値のまま。
-            _pendingSchoolStates = s.NationSchools != null && s.NationSchools.Count > 0 ? s.NationSchools : null;
-            _hasEvolution = _pendingSchoolStates != null;
+            lock (CacheLock)
+            {
+                _overlay = s.NationOverlay ?? new NationOverlay();
+                _generated = null;
+                _nation = null;
+                _schoolById = null;
+                _away = null;
+                // AI校の進化状態（v13）: 再生成の直後に上書きするため保留に置く。空＝生成値のまま。
+                _pendingSchoolStates = s.NationSchools != null && s.NationSchools.Count > 0 ? s.NationSchools : null;
+                _hasEvolution = _pendingSchoolStates != null;
+            }
             YearLedger.Clear();
             if (s.NationYearWins != null) YearLedger.AddWins(s.NationYearWins);
             YearLedger.SetChampion(s.NationKoshienChampionId);
@@ -418,16 +450,19 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static void Reset()
         {
-            _overlay = new NationOverlay();
-            _generated = null;
-            _nation = null;
-            _prefecture = null;
-            _away = null;
-            _schoolById = null;
+            lock (CacheLock)
+            {
+                _overlay = new NationOverlay();
+                _generated = null;
+                _nation = null;
+                _prefecture = null;
+                _away = null;
+                _schoolById = null;
+                _hasEvolution = false;
+                _pendingSchoolStates = null;
+            }
             _rosters = null;
             _tournamentStats = null;
-            _hasEvolution = false;
-            _pendingSchoolStates = null;
             YearLedger.Clear();
         }
 
