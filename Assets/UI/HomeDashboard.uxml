@@ -35,7 +35,7 @@
               <ui:Label class="hm-hero__vs" text="vs" />
               <ui:Label name="away-team" class="hm-hero__team" text="享栄" />
               <ui:VisualElement name="away-rank-group" class="hm-hero__rank">
-                <ui:Label class="hm-hero__rank-k" text="ランク" />
+                <ui:Label name="away-rank-k" class="hm-hero__rank-k" text="ランク" />
                 <ui:VisualElement name="away-rank" class="hm-hero__rank-chip" />
               </ui:VisualElement>
             </ui:VisualElement>

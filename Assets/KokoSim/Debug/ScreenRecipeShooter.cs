@@ -161,6 +161,7 @@ namespace KokoSim.Unity.Debugging
                     case "advance_to_match_day": return AdvanceToMatchDay(s);
                     case "play_tournament": return PlayTournament(s);
                     case "advance_to_week": return AdvanceToWeek(s);
+                    case "advance_to_kind": return AdvanceToKind(s);
                     case "boost_roster": return BoostRoster(s);
                     case "transfer": return Transfer(s);
                     case "show": return Show(s);
@@ -302,6 +303,36 @@ namespace KokoSim.Unity.Debugging
             }
 
             /// <summary>
+            /// 指定した種別（Regional / Jingu 等・TournamentKind の名前）の大会に自校が入るまで、途中の大会を消化しながら進める。
+            /// 入った時点（開幕前）で止める＝その大会のホーム・展望を撮る用。
+            /// </summary>
+            private IEnumerator AdvanceToKind(ScreenStep s)
+            {
+                if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
+                if (!Enum.TryParse<KokoSim.Engine.Season.TournamentKind>(s.Arg, out var kind)) { Fail(s, "TournamentKind の名前で（例: Regional）"); yield break; }
+                _stopAtKind = kind;
+                int guard = 0;
+                while (!(GameSession.Current.InTournament && GameSession.Current.Kind == kind) && guard++ < 400)
+                {
+                    if (GameSession.Current.InTournament)
+                    {
+                        foreach (var x in PlayWhileInTournament(s)) yield return x;
+                        if (_failed) { _stopAtKind = null; yield break; }
+                        continue;
+                    }
+                    HomeState.Current.AdvanceWeek();
+                    yield return null;
+                    while (BackgroundGameOp.Running) yield return null;
+                    SettlePending();
+                }
+                _stopAtKind = null;
+                if (!(GameSession.Current.InTournament && GameSession.Current.Kind == kind)) { Fail(s, kind + " に入れなかった（自校が出場できない年・負けた）"); yield break; }
+                _notes.Add($"advance_to_kind: {kind} 第{GameClock.Week}週");
+            }
+
+            private KokoSim.Engine.Season.TournamentKind? _stopAtKind;
+
+            /// <summary>
             /// 週送りの途中でホームが順に出す「答え待ち」に、本番の既定どおり答える（プレイヤーが既定のまま決定を押すのと同じ）。
             /// 新チームの主将（暫定主将＝画面の初期選択、無ければ候補の先頭）／背番号の振り直し（既定のまま確定）／
             /// 年契約の更新（いまの段のまま確定）／転任の打診（残留。強制転任なら最初の候補）。
@@ -348,6 +379,7 @@ namespace KokoSim.Unity.Debugging
                 int matches = 0;
                 while (GameSession.Current.InTournament && matches < 60)
                 {
+                    if (_stopAtKind == GameSession.Current.Kind) break;
                     HomeState.Current.ConsumeBanner();
                     int days = 0;
                     while (GameSession.Current.InTournament && !GameSession.Current.ReachedMatchDay && days < 60)
@@ -392,7 +424,7 @@ namespace KokoSim.Unity.Debugging
                     SettlePending();
                     matches++;
                 }
-                if (GameSession.Current.InTournament) Fail(s, "60試合でも大会が終わらない");
+                if (GameSession.Current.InTournament && _stopAtKind != GameSession.Current.Kind) Fail(s, "60試合でも大会が終わらない");
             }
 
             /// <summary>
