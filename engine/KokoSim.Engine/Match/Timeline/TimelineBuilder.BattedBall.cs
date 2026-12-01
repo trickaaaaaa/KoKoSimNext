@@ -736,12 +736,38 @@ public static partial class TimelineBuilder
                         var approachLen = Math.Sqrt(approachX * approachX + approachZ * approachZ);
                         var follow = approachLen < 1e-6 ? 0.0 : ChaseFollowThroughM / approachLen;
                         var diveTarget = new TimelinePoint(approachX * (1.0 + follow), approachZ * (1.0 + follow));
+                        var chaseTiming = missRole == a.Position ? play.ClosestChase : play.SecondChase;
+                        if (chaseTiming is not null && approachLen > 1e-6)
+                        {
+                            // 抜けていく球の線へは入らず、自分の側の脇で止まる（issue #1940）。球の線の真上で止まると
+                            // 低い構えのまま球が体を抜ける絵になる＝「追ったが届かなかった」と読めない。
+                            // 体の中心が球から離れる幅は、いまの位置の横ずれ（球の線に近いときは最低でも1.0m）、上限は1.5m。
+                            var nx = approachZ / approachLen;
+                            var nz = -approachX / approachLen;
+                            var side = (from.X - approachX) * nx + (from.Z - approachZ) * nz;
+                            var offset = Math.Min(ChaseLateralOffsetM, Math.Max(Math.Abs(side), 1.0)) * (side < 0.0 ? -1.0 : 1.0);
+                            diveTarget = new TimelinePoint(diveTarget.X + nx * offset, diveTarget.Z + nz * offset);
+                        }
                         var diveDist = Distance(from, diveTarget);
                         if (diveDist >= 0.5)
                         {
                             var diveSpeed = Math.Max(4.0, fielder.Attributes.SprintSpeedMps);
                             var diveT0 = ContactAt + fielder.Attributes.ReactionDelaySeconds;
                             diveT1 = diveT0 + diveDist / diveSpeed;
+                            // 判定の到達式（加速・強い打球の一歩目の遅れ・投手の遅れ）で出足と最接近点への到着を決める
+                            // （issue #1940）。「反応＋距離÷脚力」のままだと判定より早く着き、球が抜ける前に着いて
+                            // 構えてしまう。到着後の follow-through は従来どおり脚力で走る。
+                            if (chaseTiming is { } ct)
+                            {
+                                diveT0 = ContactAt + ct.StartSeconds;
+                                var followDist = Distance(new TimelinePoint(approachX, approachZ), diveTarget);
+                                diveT1 = Math.Max(diveT0 + 0.1, ContactAt + ct.ArriveSeconds + followDist / diveSpeed);
+                                // 絵の球は判定の物理経路より遅い（転がりを一本の線形補間で描く）ので、判定の到着だけでは
+                                // 球が終点の脇を通る前に着いて構え直してしまう。球が通り過ぎるまで走り続けさせる
+                                // （ただし小走り以下には落とさない＝のろのろ歩いて見えない）。
+                                var slowestT1 = diveT0 + diveDist / (diveSpeed * ChaseMinSpeedFraction);
+                                diveT1 = Math.Max(diveT1, Math.Min(BallPassSeconds(diveTarget) + ChaseBallPassMarginSeconds, slowestT1));
+                            }
                             moves.Add(new FielderMove
                             {
                                 Role = a.Position, T0 = diveT0, T1 = diveT1, To = diveTarget, Task = FielderTask.Chase,
@@ -980,6 +1006,28 @@ public static partial class TimelineBuilder
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// 絵の打球（滞空・転がり・バウンドの線形補間）が <paramref name="point"/> の脇を通る時刻。
+        /// 各区間の線分へ点を射影し、区間内に落ちる最初の区間の時刻を返す（どの区間にも落ちなければ最後の区間の終わり）。
+        /// </summary>
+        private double BallPassSeconds(TimelinePoint point)
+        {
+            var last = ContactAt;
+            foreach (var seg in ball)
+            {
+                if (seg.Kind is not (BallSegmentKind.Flight or BallSegmentKind.Roll or BallSegmentKind.Bounce)) continue;
+                var dx = seg.To.X - seg.From.X;
+                var dz = seg.To.Z - seg.From.Z;
+                var len2 = dx * dx + dz * dz;
+                last = seg.T1;
+                if (len2 < 1e-9) continue;
+                var u = ((point.X - seg.From.X) * dx + (point.Z - seg.From.Z) * dz) / len2;
+                if (u < 0.0) return seg.T0;
+                if (u <= 1.0) return seg.T0 + u * (seg.T1 - seg.T0);
+            }
+            return last;
         }
 
         /// <summary>段8 フライ落球: 落とした球を足元へ転がし、落とした本人を追いかけ役にする。</summary>
