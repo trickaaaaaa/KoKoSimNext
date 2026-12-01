@@ -113,13 +113,19 @@ public static class AnalyticsSplits
     public static AnalyticsSplit GradePeriod(int grade, SeasonPeriod period) => new("G12", "年度別推移",
         game: (c, g) => c.IsOwnSide(g)
             && g.Header.OwnGrades.TryGetValue(c.Player.PlayerId, out var at) && at == grade
-            && PeriodOf(g.Header.Week, c.Coefficients) == period);
+            && PeriodOf(g.Header, c.Coefficients) == period);
 
     /// <summary>引数の要らない切り口の一覧（G5・G12 は値ごとに作る）。</summary>
     public static readonly IReadOnlyList<AnalyticsSplit> All = new[]
     {
         VsStrong, VsWeak, VsRightPitcher, VsLeftPitcher, LocalTournament, NationalTournament, ScoringPosition, Close, Late, Recent,
     };
+
+    /// <summary>
+    /// 試合の期。夏の県大会と甲子園は週によらず夏（大きい県は県大会の決勝が8月にかかり、甲子園の試合が第18週に記録される・Q69）。
+    /// </summary>
+    public static SeasonPeriod? PeriodOf(GameEventHeader h, AnalyticsCoefficients c)
+        => h.Kind is TournamentKind.Summer or TournamentKind.SummerKoshien ? SeasonPeriod.Summer : PeriodOf(h.Week, c);
 
     /// <summary>週 → 期。年間カレンダーの外の週は null。</summary>
     public static SeasonPeriod? PeriodOf(int week, AnalyticsCoefficients c)

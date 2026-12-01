@@ -266,6 +266,10 @@ public sealed class SaveState
     /// </summary>
     public MatchReplayBook MatchReplays { get; set; } = new();
 
+    // --- 自校の試合の1球・1打席・1打球の記録（設計書24・issue #1912。v57 で追加） ---
+    /// <summary>自校の全試合（公式戦と練習試合）の記録。全部残す。空＝旧セーブか、まだ試合をしていない。</summary>
+    public Analytics.Events.AnalyticsEventStore Analytics { get; set; } = new();
+
     // --- 週次イベントの発火状態（issue #609。v9 で追加） ---
     /// <summary>
     /// クールダウンと年次フラグ（設計書03 §5）。<b>null＝旧セーブ</b>（イベントが週送りに繋がる前の進行）。

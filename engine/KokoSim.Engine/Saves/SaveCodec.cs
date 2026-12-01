@@ -6,6 +6,7 @@ using KokoSim.Engine.Core;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Roster;
 using KokoSim.Engine.Replay;
+using KokoSim.Engine.Analytics.Events;
 using KokoSim.Engine.Saves.Json;
 using KokoSim.Engine.Season;
 using KokoSim.Engine.Stats;
@@ -41,7 +42,7 @@ public readonly record struct SaveHeader(int Version, int Week, int YearIndex, s
 public static class SaveCodec
 {
     /// <summary>現行スキーマ版。項目を増やす破壊的変更のたびに +1 し、<see cref="Migrate"/> に移行を足す。</summary>
-    public const int CurrentVersion = 56;
+    public const int CurrentVersion = 57;
 
     // ===== Serialize =====
 
@@ -110,6 +111,7 @@ public static class SaveCodec
             .Add("tournamentHistory", TournamentHistorySaves.ToJson(s.TournamentHistory))
             .Add("matchRecords", MatchRecordSaves.ToJson(s.MatchRecords))
             .Add("matchReplays", MatchReplaySaves.ToJson(s.MatchReplays))
+            .Add("analytics", AnalyticsSaves.ToJson(s.Analytics))
             .Add("events", EventSaves.ToJson(s.Events))
             .Add("tutorial", TutorialSaves.ToJson(s.Tutorial))
             .Add("trainingBoosts", EventSaves.BoostsToJson(s.TrainingBoosts))
@@ -526,6 +528,8 @@ public static class SaveCodec
         // キーが無い旧セーブは読み込み側が false／-1 で補う＝移行ブロックは要らない。
         // v50（issue #1493）: 成績に打球データ（平均初速・角度・最長本塁打）・球速・キャリアハイが増えた。キーが無い旧セーブは
         // StatsSaves が未記録（0）で読む＝移行ブロックは要らない（過去の試合は打球・球速を持たない）。
+        // v57（issue #1912）: 自校の試合の1球・1打席・1打球の記録（analytics）が増えた。キーが無い旧セーブは
+        // 読み込み側が空で補う＝移行ブロックは要らない。
         // v56（issue #1847）: 地区大会・神宮大会の開幕週待ちの控え（出場校・大会名・年度）が増えた。旧仕様は
         // 前段の大会の後始末から即座連鎖し控えが生まれなかったので、旧セーブは「控えなし」（空配列/空文字/0）で補う。
         // 秋の点差・全カード（lastAutumnLossMargins ほか3つ）も増えた。キーが無い旧セーブは読み込み側が空で補う。
@@ -823,6 +827,10 @@ public static class SaveCodec
         // 注目試合の再生データは v53 で追加（issue #1580）。キーが無い旧セーブは空（過去の試合の入力は残していなかった）。
         s.MatchReplays = new MatchReplayBook();
         if (root.Has("matchReplays")) MatchReplaySaves.RestoreInto(s.MatchReplays, root.Arr("matchReplays"));
+
+        // 自校の試合の記録は v57 で追加（issue #1912）。キーが無い旧セーブは空（1球の記録は捨てていた）。
+        s.Analytics = new AnalyticsEventStore();
+        if (root.Has("analytics")) AnalyticsSaves.RestoreInto(s.Analytics, root.Obj("analytics"));
 
         return s;
     }

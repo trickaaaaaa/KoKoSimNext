@@ -81,6 +81,39 @@ public sealed class SaveSizeTests
         Assert.True(gzBytes < 50 * 1024 * 1024, $"gzip 後 {gzBytes} バイトが想定上限を超過");
     }
 
+    /// <summary>自校の試合の記録（設計書24・issue #1912）の1年ぶん（50試合）の大きさ。30年ぶんの保存・読み込みの時間も出す。</summary>
+    [Fact]
+    public void AnalyticsRecords_OneYear_IsMeasuredAndBounded()
+    {
+        const int games = 50;
+        var store = AnalyticsSavesTests.Store(games, eventful: false);
+        var empty = SaveCodec.Serialize(new SaveState());
+        var json = SaveCodec.Serialize(new SaveState { Analytics = store });
+        var raw = Encoding.UTF8.GetByteCount(json) - Encoding.UTF8.GetByteCount(empty);
+        var gz = GzipLength(json) - GzipLength(empty);
+        _out.WriteLine($"1年ぶん（{games}試合）: gzip 前 {raw:N0} バイト（1試合 {raw / games:N0}）／gzip 後 {gz:N0} バイト（1試合 {gz / games:N0}）");
+
+        var thirty = new SaveState();
+        for (var y = 0; y < 30; y++) foreach (var g in store.Games) thirty.Analytics.Add(g);
+        SaveCodec.TryDeserialize(json, out _, out _);   // 温め
+        var sw = Stopwatch.StartNew();
+        var big = SaveCodec.Serialize(thirty);
+        var save = sw.ElapsedMilliseconds;
+        sw.Restart();
+        Assert.True(SaveCodec.TryDeserialize(big, out var back, out var err), err);
+        var load = sw.ElapsedMilliseconds;
+        Assert.Equal(games * 30, back.Analytics.Games.Count);
+        var before = GC.GetTotalMemory(true);
+        SaveCodec.TryDeserialize(big, out var held, out _);
+        var memory = GC.GetTotalMemory(true) - before;
+        GC.KeepAlive(held); GC.KeepAlive(back); GC.KeepAlive(thirty);
+        _out.WriteLine($"30年ぶん: gzip 前 {big.Length:N0} 文字／書き出し {save} ms／読み込み {load} ms／読み込んだ記録のメモリ {memory / 1048576.0:F0} MiB");
+
+        // 設計書24 §10.3 の試算（gzip 前 約0.89MB・gzip 後 約0.26MB）の1.5倍を超えたら保存の形を見直す。
+        Assert.InRange(raw, 1, 1_340_000);
+        Assert.InRange(gz, 1, 390_000);
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
