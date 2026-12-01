@@ -62,6 +62,41 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
+        public void AbilityFace_HasFielderPitcherAndDefenseGroups_AndPitchChart()
+        {
+            var v = OpenFirst().BuildView();
+            CollectionAssert.AreEqual(new[]
+            {
+                AbilityKind.LaunchTendency, AbilityKind.Contact, AbilityKind.Power, AbilityKind.Discipline,
+                AbilityKind.Speed, AbilityKind.ArmStrength, AbilityKind.Fielding, AbilityKind.Catching,
+            }.Select(AbilityLabels.Jp).ToArray(), v.SelFielderAbilities.Select(a => a.Jp).ToArray());
+            CollectionAssert.AreEqual(new[]
+            {
+                AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank,
+            }.Select(AbilityLabels.Jp).ToArray(), v.SelPitcherAbilities.Select(a => a.Jp).ToArray());
+            Assert.AreEqual(9, v.SelDefenseAptitudes.Count, "守備適性は9ポジション");
+            Assert.IsNotEmpty(v.SelPitches, "持ち球の球種チャート");
+        }
+
+        [Test]
+        public void AbilityFace_VelocityIsKmh_LaunchIsTypeLabel_OthersCarryRank()
+        {
+            var v = OpenFirst().BuildView();
+            var velocity = v.SelPitcherAbilities.First(a => a.Jp == AbilityLabels.Jp(AbilityKind.Velocity));
+            Assert.AreEqual("km/h", velocity.Unit);
+            Assert.IsTrue(velocity.HideBar);
+            Assert.IsEmpty(velocity.Grade);
+            var launch = v.SelFielderAbilities.First(a => a.Jp == AbilityLabels.Jp(AbilityKind.LaunchTendency));
+            Assert.IsNotEmpty(launch.TypeLabel);
+            Assert.IsEmpty(launch.Grade);
+            foreach (var a in v.SelFielderAbilities.Concat(v.SelPitcherAbilities).Concat(v.SelDefenseAptitudes))
+            {
+                if (a == velocity || a == launch) continue;
+                Assert.IsNotEmpty(a.Grade, a.Jp + " のランク");
+            }
+        }
+
+        [Test]
         public void Growth_FractionIsNormalized_AndZeroPlanGrowsNothing()
         {
             var state = OpenFirst();
