@@ -24,7 +24,7 @@ namespace KokoSim.Engine.Tests.Match.Game;
 public sealed class AnalyticsObservationTests
 {
     /// <summary>盗塁・エンドラン・スクイズ・待てを使う采配AI同士の試合（天候あり）。</summary>
-    private static GameResult Play(ulong seed, Func<GameContext, GameContext>? tweak = null)
+    internal static GameResult Play(ulong seed, Func<GameContext, GameContext>? tweak = null)
     {
         var rng = new Xoshiro256Random(seed);
         var brain = new AiTacticsBrain(new AiProfile(TacticalSense: 85, TierRank: 6, SchoolStyle.SmallBall));
@@ -36,7 +36,7 @@ public sealed class AnalyticsObservationTests
     }
 
     /// <summary>全選手に選手IDを振る（生成チームは持たない）。同じ選手には同じIDを付ける。</summary>
-    private static Team WithIds(Team t, int first)
+    internal static Team WithIds(Team t, int first)
     {
         var map = new Dictionary<Player, Player>(ReferenceEqualityComparer.Instance);
         Player Id(Player p) => map.TryGetValue(p, out var q) ? q : map[p] = p with { SourceId = first + map.Count };
@@ -314,7 +314,7 @@ public sealed class AnalyticsObservationTests
         }
     }
 
-    private static MatchProgression Scenario(ulong seed, ScenarioStart start, GameContext? ctx = null)
+    internal static MatchProgression Scenario(ulong seed, ScenarioStart start, GameContext? ctx = null)
     {
         var rng = new Xoshiro256Random(seed);
         return new MatchProgression(
