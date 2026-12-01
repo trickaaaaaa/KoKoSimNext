@@ -56,7 +56,36 @@ namespace KokoSim.UnityEditorTools
             Verify();
         }
 
-        private static void BakeOne(string src)
+        /// <summary>
+        /// 観客の丸め方（<see cref="DuelCrowdBaker.CrowdStyle"/>）を指定して焼く（issue #1844・比較用。MCP execute_code から呼ぶ）。
+        /// <paramref name="models"/> はカンマ区切りのモデル名（null か空＝全部）。焼いたあと既定の丸め方へ戻す。
+        /// 戻り値は モデルごとの「観客人数・観客の三角形・球場全体の三角形」の表（タブ区切り）。
+        /// </summary>
+        public static string BakeCrowdStyle(string style, string models = null)
+        {
+            var prev = DuelCrowdBaker.Style;
+            try
+            {
+                DuelCrowdBaker.Style = (DuelCrowdBaker.CrowdStyle)System.Enum.Parse(typeof(DuelCrowdBaker.CrowdStyle), style, true);
+                var want = string.IsNullOrEmpty(models) ? null : new HashSet<string>(models.Split(','));
+                var dir = FullPath(SourceDirRel);
+                var objs = Directory.Exists(dir) ? Directory.GetFiles(dir, "*.obj") : new string[0];
+                System.Array.Sort(objs, System.StringComparer.Ordinal);
+                var sb = new StringBuilder();
+                foreach (var src in objs)
+                {
+                    var model = Path.GetFileNameWithoutExtension(src);
+                    if (want != null && !want.Contains(model)) continue;
+                    sb.AppendLine($"{DuelCrowdBaker.Style}\t{BakeOne(src)}");
+                }
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+                return sb.ToString();
+            }
+            finally { DuelCrowdBaker.Style = prev; }
+        }
+
+        private static string BakeOne(string src)
         {
             var model = Path.GetFileNameWithoutExtension(src);
             var obj = Parse(src);
@@ -95,6 +124,7 @@ namespace KokoSim.UnityEditorTools
 
             Debug.Log($"球場メッシュを焼いた［{model}］: {asset.Parts.Length} 部位 / {tris} 三角形"
                       + $"（うち観客 {people} 人・{crowdTris} 三角形）／焼いた寸法 {obj.BakedLeftM}/{obj.BakedRightM}/{obj.BakedCenterM}/{obj.BakedFenceHeightM} → {assetPath}");
+            return $"{model}\t{people}\t{crowdTris}\t{tris}";
         }
 
         /// <summary>焼いた球場メッシュを全部検証する。</summary>
