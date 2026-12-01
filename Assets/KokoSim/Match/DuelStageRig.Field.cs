@@ -518,6 +518,7 @@ namespace KokoSim.Unity.Match
             /// 対決ステージの投手 z=18.44・捕手 z=−1.0 に対し engine の定位置は 17.4／−2.2 で、
             /// **構造的に 1.347m／1.200m ずれている**（F2 実測）。差をそのまま無視すると
             /// 打球の瞬間に2人だけワープする。0.3秒かけて 0 へ落として吸収する。
+            /// 投手・捕手以外は 0（守備ビューへ切り替わる瞬間に engine の位置へ置く。issue #1936）。
             /// </summary>
             public Vector2 Entry;
 
@@ -5761,7 +5762,10 @@ namespace KokoSim.Unity.Match
             _hrDeadT = HomeRunDeadTime(play);          // ⚠ PlanHomeRunStandHit の後（当たった時刻を使う。issue #978）
 
             // 立ち位置の不連続を控える。engine の言う定位置と実際の立ち位置の差を
-            // **プレーの頭で1回だけ**採り、0.3秒かけて 0 へ落とす（投手1.347m・捕手1.200m）
+            // **プレーの頭で1回だけ**採り、0.3秒かけて 0 へ落とす（投手1.347m・捕手1.200m）。
+            // 対象は対決ステージに居る投手・捕手だけ。他の野手は対決ビューに映っておらず、守備ビューへ
+            // 切り替わる瞬間に engine の位置（陣形込み）へ最初から置く＝0 にする（陣形で最大約10m
+            // 動く差を0.3秒で滑らせない。issue #1936）
             _loco.Clear();
             _locoMaxPosErr = _locoMaxYawStep = _locoMaxSpeed = 0f;
             _locoMoveFrames = _locoClampFrames = 0;
@@ -5781,7 +5785,9 @@ namespace KokoSim.Unity.Match
                     Ladder = -1,
                     CatchEvent = -1,
                     StartClip = -1,
-                    Entry = new Vector2(lp.x - (float)want.Pos.X, lp.z - (float)want.Pos.Y),
+                    Entry = pos == FieldPosition.Pitcher || pos == FieldPosition.Catcher
+                        ? new Vector2(lp.x - (float)want.Pos.X, lp.z - (float)want.Pos.Y)
+                        : Vector2.zero,
                 };
                 // 対決ビューから続く送球（盗塁の二塁送球・牽制）は、的へ向く「前」のコマを
                 // 一枚も見せていない＝カットの初手がそのまま送球の全て（issue #511）。
