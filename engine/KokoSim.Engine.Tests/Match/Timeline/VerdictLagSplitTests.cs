@@ -17,6 +17,17 @@ public sealed class VerdictLagSplitTests
     private static readonly TimelineBuilder.VerdictLagCaps Caps = new(0.05, 0.12, 0.05, 0.06);
 
     [Fact]
+    public void TagWaitSpread_LeavesTheMinimumWait_AndStopsAtTheCaps()
+    {
+        // issue #1944: 待ち 1.0 秒 → 下限 0.3 を残した 0.7 秒を、上限の合計（直接 0.17／中継 0.28）まで
+        Assert.Equal(0.17, TimelineBuilder.TagWaitSpread(10.0, 11.0, Caps, hasRelay: false), 9);
+        Assert.Equal(0.28, TimelineBuilder.TagWaitSpread(10.0, 11.0, Caps, hasRelay: true), 9);
+        Assert.Equal(0.10, TimelineBuilder.TagWaitSpread(10.0, 10.0 + TimelineBuilder.TagWaitMinSeconds + 0.10, Caps, hasRelay: true), 9);
+        Assert.Equal(0.0, TimelineBuilder.TagWaitSpread(10.0, 10.2, Caps, hasRelay: true), 9);
+        Assert.Equal(0.0, TimelineBuilder.TagWaitSpread(10.0, 9.0, Caps, hasRelay: true), 9);
+    }
+
+    [Fact]
     public void Split_DistributesInProportionToCaps_AndConservesTheLag()
     {
         var s = TimelineBuilder.SplitVerdictLag(0.115, Caps, hasRelay: true);

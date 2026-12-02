@@ -15,7 +15,38 @@ public static partial class TimelineBuilder
     /// 区間は外野手の握り替え→1本目の送球→中継の握り替え→2本目の送球の順。
     /// </summary>
     internal readonly record struct VerdictLagCaps(
-        double OutfieldHold, double Leg1Slowdown, double RelayHold, double Leg2Slowdown);
+        double OutfieldHold, double Leg1Slowdown, double RelayHold, double Leg2Slowdown)
+    {
+        /// <summary>各区間の上限を <paramref name="k"/> 倍にする。</summary>
+        public VerdictLagCaps Scaled(double k) =>
+            new(OutfieldHold * k, Leg1Slowdown * k, RelayHold * k, Leg2Slowdown * k);
+
+        /// <summary>上限の合計。直接返球は中継の2区間を数えない。</summary>
+        public double Total(bool hasRelay) =>
+            Math.Max(0.0, OutfieldHold) + Math.Max(0.0, Leg1Slowdown)
+            + (hasRelay ? Math.Max(0.0, RelayHold) + Math.Max(0.0, Leg2Slowdown) : 0.0);
+    }
+
+    /// <summary>
+    /// 本塁で刺すとき、捕手が球を持って待つ時間を散らす倍率（issue #1944）。「弱い選手が普通に見せる範囲」
+    /// （<see cref="VerdictLagCapsFor"/> の上限）の何倍まで、外野手の握り替え・送球の球速・中継へ回すか。表示専用。
+    /// </summary>
+    internal const double TagWaitSpreadScale = 1.0;
+
+    /// <summary>散らしたあとも捕手に残す待ち[s]の下限（issue #1944）。球が走者と同時に着く絵にしない。</summary>
+    internal const double TagWaitMinSeconds = 0.3;
+
+    /// <summary>
+    /// 本塁で刺す送球の到達 <paramref name="arriveAt"/> を、走者の到達 <paramref name="runnerArriveAt"/> へ
+    /// どれだけ後ろへずらすか（issue #1944）。捕手の待ちから <see cref="TagWaitMinSeconds"/> を残した分を、
+    /// 区間の上限 <paramref name="caps"/> の合計まで。返した秒を到達へ足し、同じ上限で
+    /// <see cref="PlanThrowChain"/> に配らせる。表示専用の純関数・乱数不使用。
+    /// </summary>
+    internal static double TagWaitSpread(double arriveAt, double runnerArriveAt, VerdictLagCaps caps, bool hasRelay)
+    {
+        var spare = runnerArriveAt - arriveAt - TagWaitMinSeconds;
+        return spare <= 0.0 ? 0.0 : Math.Min(spare, caps.Total(hasRelay));
+    }
 
     /// <summary>
     /// <see cref="SplitVerdictLag"/> の結果。各区間へ足す秒と、どの区間の上限にも収まらず余った秒。
