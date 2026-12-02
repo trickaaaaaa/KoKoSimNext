@@ -111,4 +111,60 @@ public class AbilityExpectationTests
         var rev = Assert.Single(AbilitySweep.LadderReversals(r, t));
         Assert.Equal(("C3", 35.0, 50.0), (rev.MetricId, rev.From, rev.To));
     }
+
+    [Fact]
+    public void LadderReversals_DoNotFlagAStepBetween2And3Sigma()
+    {
+        var t = BalanceTargetsLoader.ParseAbilitySensitivity(Yaml);
+        // 35→50 で +0.025・揺れ √2×0.01≈0.0141 の約1.8σ（2σ未満）、65→80 で +0.04＝約2.8σ（2σ超・3σ未満）。3σ では見ない。
+        var v = new[] { 0.40, 0.36, 0.385, 0.30, 0.34 };
+        var ladder = new[] { 20.0, 35, 50, 65, 80 }.Zip(v, (lv, x) => Cell("discipline", lv, ("C3", x, 0.01))).ToList();
+        var r = new AbilitySweep.Result(1000, 1, ladder[2], new[] { (Cond("discipline"), ladder[0], ladder[^1]) },
+            Array.Empty<AbilitySweep.Cell>(), Array.Empty<AbilitySweep.Cell>(),
+            new[] { (Cond("discipline"), (IReadOnlyList<AbilitySweep.Cell>)ladder) });
+        Assert.Empty(AbilitySweep.LadderReversals(r, t));
+        Assert.Equal(2, AbilitySweep.LadderReversals(r, t, noiseZ: 1.5).Count);
+    }
+
+    [Fact]
+    public void LadderReversals_SkipAStepWhoseNoiseIsUnknown()
+    {
+        var t = BalanceTargetsLoader.ParseAbilitySensitivity(Yaml);
+        // 35→50 は大きく逆向きだが、50 の段に揺れが無い（値が出た組が足りない）ので比べない。
+        var v = new[] { 0.40, 0.36, 0.45, 0.30, 0.30 };
+        var ladder = new[] { 20.0, 35, 50, 65, 80 }.Zip(v, (lv, x) => Cell("discipline", lv, ("C3", x, 0.005))).ToList();
+        ladder[2] = ladder[2] with { Metrics = new AbilityMetricMatrix.MetricSet(
+            new Dictionary<string, MetricValue> { ["C3"] = new MetricValue("C3", 0.45, null, null, MetricState.Normal) },
+            new Dictionary<string, double>()) };
+        var r = new AbilitySweep.Result(1000, 1, ladder[2], new[] { (Cond("discipline"), ladder[0], ladder[^1]) },
+            Array.Empty<AbilitySweep.Cell>(), Array.Empty<AbilitySweep.Cell>(),
+            new[] { (Cond("discipline"), (IReadOnlyList<AbilitySweep.Cell>)ladder) });
+        Assert.Empty(AbilitySweep.LadderReversals(r, t));
+    }
+
+    [Fact]
+    public void KnownDefectProblems_FlagsASideThatNothingCanMatch()
+    {
+        string Problems(string defect) => string.Join("|", AbilitySweep.KnownDefectProblems(
+            BalanceTargetsLoader.ParseAbilitySensitivity($$"""
+                ability_sensitivity:
+                  abilities:
+                    discipline:
+                      offense: { expect: up, min_runs: 0.1 }
+                      metrics: { C3: { expect: down, min: 0.05 } }
+                  known_defects:
+                    - { ability: {{defect}}, issue: 1, note: テスト }
+                """)));
+
+        Assert.Empty(Problems("discipline, side: offense"));
+        Assert.Empty(Problems("discipline, side: \"metric:C3\""));
+        Assert.Empty(Problems("discipline, side: \"ladder:C3\""));
+        Assert.Empty(Problems("discipline, side: inert"));
+        Assert.Empty(Problems("velocity_ladder, side: x"));
+        Assert.NotEmpty(Problems("discipline, side: \"metric:C33\""));    // Id の書き間違い
+        Assert.NotEmpty(Problems("discipline, side: \"ladder:A16\""));    // 期待に無い指標
+        Assert.NotEmpty(Problems("discipline, side: defense"));           // 守備側の期待が無い
+        Assert.NotEmpty(Problems("discipline, side: metrik"));            // 書き方が違う
+        Assert.NotEmpty(Problems("no_such_ability, side: offense"));
+    }
 }
