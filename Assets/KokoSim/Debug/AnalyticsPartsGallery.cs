@@ -47,6 +47,10 @@ namespace KokoSim.Unity.Debugging
             sprays.Add(Cell("サンプル不足", Spray(0.50, 0.30, 0.20, MetricState.Insufficient, true), 380));
             sprays.Add(Cell("分母0", Spray(0, 0, 0, MetricState.None, true), 380));
 
+            // 打球の点（塁の上に落ちた打球が塁の絵に重なること・#1996）
+            var dotsRow = Row(g);
+            dotsRow.Add(Cell("塁の上・外野", SprayDotsOnBases(), 380));
+
             // 指標タイル
             var tiles = Row(g);
             tiles.Add(Cell("順位＋分位", Tile("A12", 0.298, 88, MetricState.Normal, 2)));
@@ -116,6 +120,18 @@ namespace KokoSim.Unity.Debugging
                 MetricShare.From(MetricCatalog.Default["B12"], V("B12", Val(oppo), 90, state)),
                 pullOnLeft: right, centerHalfWidthDeg: (float)Coeff.CenterHalfWidthDeg);
             return chart;
+        }
+
+        private static VisualElement SprayDotsOnBases()
+        {
+            var v = new SprayDotsView();
+            v.style.width = 340; v.style.height = 340;
+            v.SetDots(new[]
+            {
+                (19.4f, 19.4f, SprayDotStyle.Single), (0f, 38.8f, SprayDotStyle.ExtraBase), (-19.4f, 19.4f, SprayDotStyle.Out),
+                (0f, 0f, SprayDotStyle.Out), (-40f, 60f, SprayDotStyle.Single), (30f, 70f, SprayDotStyle.Out), (0f, 120f, SprayDotStyle.HomeRun),
+            });
+            return v;
         }
 
         private static VisualElement Tile(string id, double? value, int denominator, MetricState state, int? rank, bool noQuantile = false)

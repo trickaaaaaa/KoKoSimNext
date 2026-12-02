@@ -1520,7 +1520,7 @@ screens:
 
   - id: analytics-parts-1958
     name: "選手分析の部品の見本帳（ドーナツ／打球方向図／指標タイル × 通常・サンプル不足・分母0。PlayerList の上に重ねる）"
-    size: {w: 1700, h: 900}
+    size: {w: 1700, h: 1100}
     steps:
       - new_game: {seed: 1}
       - show: PlayerList
