@@ -54,6 +54,27 @@ public class AbilityMetricMatrixTests
         Assert.True(cell.Metrics.StdErr["A17"] > 0);
     }
 
+    /// <summary>どの組にも先攻・後攻が半々で入る（組が先攻だけ／後攻だけに偏ると σ が過大になる・issue #1998）。</summary>
+    [Theory]
+    [InlineData(20)]
+    [InlineData(300)]
+    [InlineData(2000)]
+    public void EveryBlock_HasHomeAndAwayInEqualNumbers(int games)
+    {
+        var away = new int[AbilityMetricMatrix.Blocks];
+        var home = new int[AbilityMetricMatrix.Blocks];
+        for (var i = 0; i < games; i++)
+        {
+            var k = AbilityMetricMatrix.BlockOf(i);
+            if (AbilityMetricMatrix.FocusIsAway(i)) away[k]++; else home[k]++;
+        }
+        for (var k = 0; k < AbilityMetricMatrix.Blocks; k++)
+        {
+            Assert.True(away[k] > 0, $"組{k}に先攻が無い");
+            Assert.Equal(away[k], home[k]);
+        }
+    }
+
     [Fact]
     public void Collect_IsDeterministic()
     {

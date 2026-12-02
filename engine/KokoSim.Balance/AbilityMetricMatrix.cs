@@ -28,8 +28,17 @@ public static class AbilityMetricMatrix
     /// <summary>能力を変えたチームの全員に振る ID。</summary>
     public const int TeamPlayerId = 1;
 
-    /// <summary>揺れを見積もる組の数（試合番号 mod 組数で分ける＝先攻・後攻が両方入る）。</summary>
+    /// <summary>揺れを見積もる組の数。</summary>
     public const int Blocks = 10;
+
+    /// <summary>試合番号 i の先攻・後攻（偶数番号＝自校が先攻）。先攻・後攻は連続する2試合で1対になる。</summary>
+    public static bool FocusIsAway(int gameIndex) => gameIndex % 2 == 0;
+
+    /// <summary>
+    /// 試合番号 i が属する組。先攻・後攻の1対（2試合）を単位に切る＝どの組にも先攻・後攻が半々で入る
+    /// （組数が偶数のとき i % Blocks で切ると、先攻だけの組と後攻だけの組に割れて σ が過大になる・issue #1998）。
+    /// </summary>
+    public static int BlockOf(int gameIndex) => gameIndex / 2 % Blocks;
 
     /// <summary>「動いた」とみなす差（揺れの何倍か）。</summary>
     public const double MovedZ = 3.0;
@@ -63,7 +72,7 @@ public static class AbilityMetricMatrix
     {
         var full = Evaluate(logs, zone);
         var blocks = new Dictionary<string, MetricValue>[Blocks];
-        Parallel.For(0, Blocks, k => blocks[k] = Evaluate(logs.Where((_, i) => i % Blocks == k).ToList(), zone));
+        Parallel.For(0, Blocks, k => blocks[k] = Evaluate(logs.Where((_, i) => BlockOf(i) == k).ToList(), zone));
 
         var se = new Dictionary<string, double>();
         foreach (var id in full.Keys)
