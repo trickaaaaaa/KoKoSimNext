@@ -59,7 +59,7 @@ namespace KokoSim.EditorTests
                 Color32 At(float u, float v) =>
                     tex.GetPixel(Mathf.FloorToInt(u * tex.width), Mathf.FloorToInt(v * tex.height));
                 var head = (Color32)At(0.5f, 0.835f);          // 頭の中心（肌）
-                var hair = (Color32)At(0.5f, 0.835f + 0.17f);  // 頭の上側（髪／帽子）
+                var hair = (Color32)At(0.5f, 0.835f + 0.10f);  // 頭の上側（髪／帽子）
                 var body = (Color32)At(0.5f, 0.30f);           // 胴
                 var cornerOut = (Color32)At(0.02f, 0.69f);     // 肩の外（丸く削れている）
                 var besideHead = (Color32)At(0.05f, 0.85f);    // 頭の横（透明）
