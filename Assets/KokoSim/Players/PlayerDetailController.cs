@@ -68,6 +68,11 @@ namespace KokoSim.Unity.Players
             WireClick("scope-official", () => { _scope = 1; ApplyScope(); });
             WireClick("scope-tourn", () => { _scope = 2; ApplyScope(); });
 
+            // 別画面「選手分析」への入口（設計書24 §14・issue #1959）。選手・タブの選択はこの画面に
+            // そのまま残るので、戻り先は何もせず自然に元の選手・元のタブへ戻る。
+            var openAnalytics = _root.Q<Button>("open-analytics");
+            if (openAnalytics != null) openAnalytics.clicked += () => ScreenRouter.Instance?.ShowDeferred("PlayerAnalytics");
+
             Render();
             ApplyTab();
         }

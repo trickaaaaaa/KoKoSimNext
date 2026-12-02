@@ -76,3 +76,6 @@
 }
 /* 中の字は共通 .cell の flex-basis: 0（縦並びの器では高さ0）を外して中身の高さを取る＝2行がセルの中に収まる */
 #player-rows .cell--narrow .cell--warn { white-space: normal; flex-grow: 0; flex-basis: auto; }
+
+/* 別画面「選手分析」への入口（issue #1959）。pd2-headmain の space-between で右端へ自然に寄る。 */
+.pd2-analytics-btn { flex-shrink: 0; }
