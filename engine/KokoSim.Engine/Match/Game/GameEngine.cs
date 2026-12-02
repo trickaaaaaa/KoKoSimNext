@@ -1015,7 +1015,13 @@ public static class GameEngine
                         ? Batting.ContactModel.LeftExperienceDeficit(batter.LeftExperiencePa, ctx.Batting)
                         : 0.0,
                     // 投手センス（設計書01 §1.3・issue #1472）: 配球の選び分けに足す。効き Pitching 通し（不変条件#1）。
-                    pitcherSense: ctx.Batting.AbilityEffect.Pitching(currentPitcher.PitcherSense));
+                    pitcherSense: ctx.Batting.AbilityEffect.Pitching(currentPitcher.PitcherSense),
+                    // 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 対戦投手が横手×打者と同じ側のときだけ1。
+                    // それ以外（上手投手・反対側の打者）は常に0＝1ビットも変わらない。
+                    sidearmUnfamiliarity: currentPitcher.Pitching.Style == ThrowingStyle.Sidearm
+                        && batter.Bats.EffectiveBats(currentPitcher.Throws) == currentPitcher.Throws
+                        ? 1.0
+                        : 0.0);
                 // 初球を指定のファウルにする強制（issue #1074 の撮影用）。それ以外は同一参照＝乱数順・結果は不変
                 return force is Debugging.ForcedOutcome.ChasedFoulFly or Debugging.ForcedOutcome.BigFoul
                                or Debugging.ForcedOutcome.GroundFoul or Debugging.ForcedOutcome.HighFoul or Debugging.ForcedOutcome.LinerFoul

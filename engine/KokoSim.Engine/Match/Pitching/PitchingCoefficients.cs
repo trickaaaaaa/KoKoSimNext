@@ -176,6 +176,19 @@ public sealed record PitchingCoefficients
         return new PitchAxisCoefficients { Type = type, TiltDeg = 0.0, RpmScale = 1.0, SpeedRatio = 1.0 };
     }
 
+    // === 投法（サイドスロー, 設計書02 §2.2・issue #1974） ===
+    // 横手は全球種の回転軸(tilt_deg)を最寄りの純サイドスピン(±90°)側へ寄せる（0=バックスピン/180=トップスピンの
+    // 球（ストレート・フォーク）は腕側＝+90°を優先）。tiltが0の球（ストレート・フォーク）でも必ず正方向へ寄る＝
+    // ホップ・落差が減り、横変化が生まれる（<see cref="PitchSpinModel"/> 参照）。寄せ幅は±90を跨がないようクランプする
+    // （スライダー等、既に±90に近い球は伸びが小さい＝自然に頭打ち）。上手投げ(Overhand)・下手投げ(Underhand・別issue)は
+    // 常に0＝恒等（不変条件#1・#4。C#既定は data/coefficients.yaml pitching.sidearm_* と一致）。
+    /// <summary>横手の回転軸シフト量[deg]（0で上手投げと恒等）。</summary>
+    public double SidearmTiltShiftDeg { get; init; } = 25.0;
+    /// <summary>横手のリリース高さ[m]（既定1.8mより低い。観測用の弾道（3D・タイムライン）にのみ効く＝判定は回転軸だけで決まる）。</summary>
+    public double SidearmReleaseHeightM { get; init; } = 1.1;
+    /// <summary>横手のリリース横オフセット[m]（投げ腕側。観測専用）。</summary>
+    public double SidearmReleaseLateralM { get; init; } = 0.65;
+
     // === 投手ギア「飛ばす/流す」（設計書02 §1.1f）。エンジンフック（既定Normal） ===
     /// <summary>飛ばす: 球速天井ボーナス[km/h]。</summary>
     public double GearPushVelocityBonusKmh { get; init; } = 2.0;

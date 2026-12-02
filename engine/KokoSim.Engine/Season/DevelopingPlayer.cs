@@ -71,6 +71,14 @@ public sealed class DevelopingPlayer
     public Handedness Bats { get; set; } = Handedness.Right;
 
     /// <summary>
+    /// 投法（設計書02 §2.2・issue #1974）。入部時に専用Forkで決まり固定（在学中は変わらない。<see cref="ProspectGenerator"/>）。
+    /// 球質タイプ（<see cref="Archetype"/>）と違い試合層の物理（回転軸・見慣れなさ）へ恒久的に効くため、
+    /// 自校の選手もここで持ち続け、試合投影時（<see cref="RosterTeamBuilder.ToPlayer"/>）にそのまま写す。
+    /// 既定 Overhand＝旧セーブ相当（上手投げのまま）。
+    /// </summary>
+    public ThrowingStyle ThrowingStyle { get; set; } = ThrowingStyle.Overhand;
+
+    /// <summary>
     /// 対左投手の経験（加重打席数。設計書02 §2.3「左のプレミア」・issue #1072）。入学時は個人差あり
     /// （<see cref="Season.ProspectGenerator.Intake"/> が中学での経験を独立Forkで抽選）。公式戦/練習試合で
     /// 左投手と対戦した打席ぶん、重み付き（公式戦1.0／練習試合0.5）で増える（<see cref="LeftExperienceGrowthModel"/>）。
@@ -369,6 +377,7 @@ public sealed class DevelopingPlayer
             Grade = Grade,
             Throws = Throws,
             Bats = Bats,
+            ThrowingStyle = ThrowingStyle,
             LeftExperiencePa = LeftExperiencePa,
             Archetype = Archetype,
             StyleOffset = StyleOffset,

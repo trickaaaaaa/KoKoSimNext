@@ -577,6 +577,10 @@ public static class CoefficientsLoader
         public double GearPushStaminaFactor { get; set; } = D.GearPushStaminaFactor;
         public double GearCoastVelocityPenaltyKmh { get; set; } = D.GearCoastVelocityPenaltyKmh;
         public double GearCoastStaminaFactor { get; set; } = D.GearCoastStaminaFactor;
+        // 投法（サイドスロー, 設計書02 §2.2・issue #1974）
+        public double SidearmTiltShiftDeg { get; set; } = D.SidearmTiltShiftDeg;
+        public double SidearmReleaseHeightM { get; set; } = D.SidearmReleaseHeightM;
+        public double SidearmReleaseLateralM { get; set; } = D.SidearmReleaseLateralM;
 
         public PitchingCoefficients ToModel()
         {
@@ -608,6 +612,9 @@ public static class CoefficientsLoader
                 GearPushStaminaFactor = GearPushStaminaFactor,
                 GearCoastVelocityPenaltyKmh = GearCoastVelocityPenaltyKmh,
                 GearCoastStaminaFactor = GearCoastStaminaFactor,
+                SidearmTiltShiftDeg = SidearmTiltShiftDeg,
+                SidearmReleaseHeightM = SidearmReleaseHeightM,
+                SidearmReleaseLateralM = SidearmReleaseLateralM,
             };
         }
     }
@@ -693,6 +700,8 @@ public static class CoefficientsLoader
         public double LeftExperienceFullPa { get; set; } = D.LeftExperienceFullPa;
         public double LeftExperienceOfficialPaWeight { get; set; } = D.LeftExperienceOfficialPaWeight;
         public double LeftExperiencePracticePaWeight { get; set; } = D.LeftExperiencePracticePaWeight;
+        public double SidearmSameSideWhiffBonus { get; set; } = D.SidearmSameSideWhiffBonus;
+        public double SidearmSameSideChaseBonus { get; set; } = D.SidearmSameSideChaseBonus;
         public double FoulShare { get; set; } = D.FoulShare;
         public double StuffBaseVelocityKmh { get; set; } = D.StuffBaseVelocityKmh;
         public double StuffPerKmh { get; set; } = D.StuffPerKmh;
@@ -789,6 +798,8 @@ public static class CoefficientsLoader
             LeftExperienceFullPa = LeftExperienceFullPa,
             LeftExperienceOfficialPaWeight = LeftExperienceOfficialPaWeight,
             LeftExperiencePracticePaWeight = LeftExperiencePracticePaWeight,
+            SidearmSameSideWhiffBonus = SidearmSameSideWhiffBonus,
+            SidearmSameSideChaseBonus = SidearmSameSideChaseBonus,
             FoulShare = FoulShare,
             StuffBaseVelocityKmh = StuffBaseVelocityKmh,
             StuffPerKmh = StuffPerKmh,
@@ -3423,6 +3434,9 @@ public static class CoefficientsLoader
         public double ArchetypeBreakingBallArtistControl { get; set; } = AD.BreakingBallArtistControl;
         public double ArchetypeBreakingBallArtistStamina { get; set; } = AD.BreakingBallArtistStamina;
         public double ArchetypeBreakingBallArtistPitchRank { get; set; } = AD.BreakingBallArtistPitchRank;
+        // 投法（サイドスロー, 設計書02 §2.2・issue #1974）: 出現割合と球速への下げ幅。自校・AI校で共有する。
+        public double SidearmShare { get; set; } = D.SidearmShare;
+        public double SidearmVelocityLevelPenalty { get; set; } = D.SidearmVelocityLevelPenalty;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3550,6 +3564,8 @@ public static class CoefficientsLoader
                 BreakingBallArtistStamina = ArchetypeBreakingBallArtistStamina,
                 BreakingBallArtistPitchRank = ArchetypeBreakingBallArtistPitchRank,
             },
+            SidearmShare = SidearmShare,
+            SidearmVelocityLevelPenalty = SidearmVelocityLevelPenalty,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,

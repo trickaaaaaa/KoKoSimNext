@@ -53,7 +53,8 @@ public static class BatterDecision
         int familiarityPa = 0,
         int strikes = 0,
         int balls = 0,
-        double leftExperienceDeficit = 0.0)
+        double leftExperienceDeficit = 0.0,
+        double sidearmUnfamiliarity = 0.0)
     {
         double p;
         if (inZone)
@@ -71,7 +72,9 @@ public static class BatterDecision
                 - coeff.ChaseDistanceSlope * distanceOutsideM
                 - coeff.FamiliarityChasePerPa * ContactModel.FamiliarityEffect(familiarityPa, breakMagnitudeM, coeff)
                 // 対左投手経験（issue #1072）: 左腕を見慣れていないほど釣られやすい（見極めの不利）。
-                + coeff.LeftInexperienceChasePerDeficit * leftExperienceDeficit;
+                + coeff.LeftInexperienceChasePerDeficit * leftExperienceDeficit
+                // 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 同じ側の打者×横手投手のときだけ釣られやすい。
+                + coeff.SidearmSameSideChaseBonus * sidearmUnfamiliarity;
         }
 
         if (strikes >= 2) p += coeff.TwoStrikeSwingBoost;
@@ -100,8 +103,9 @@ public static class BatterDecision
         int familiarityPa = 0,
         int strikes = 0,
         int balls = 0,
-        double leftExperienceDeficit = 0.0)
+        double leftExperienceDeficit = 0.0,
+        double sidearmUnfamiliarity = 0.0)
         => MathUtil.Chance(
             SwingProbability(inZone, distanceOutsideM, breakMagnitudeM, batter, coeff, swingFactor, zoneEdgeProximity,
-                familiarityPa, strikes, balls, leftExperienceDeficit), rng);
+                familiarityPa, strikes, balls, leftExperienceDeficit, sidearmUnfamiliarity), rng);
 }

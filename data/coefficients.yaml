@@ -103,6 +103,13 @@ pitching:
   gear_push_stamina_factor: 1.6
   gear_coast_velocity_penalty_kmh: 2.5
   gear_coast_stamina_factor: 0.7
+  # 投法（サイドスロー, 設計書02 §2.2・issue #1974）: 横手は全球種のtilt_degを最寄りの純サイドスピン（±90°）
+  # 側へこの角度だけ寄せる（±90を跨がないようクランプ・PitchSpinModel.TiltForStyle）。tilt=0（ストレート・
+  # フォーク）も常に+90°側（投げ腕側）を向く＝ホップ・落差が減り横変化が生まれる。リリース高さ・横オフセットは
+  # 観測専用（3D・タイムライン。判定は回転軸だけで決まる）。上手投げ・下手投げ（Underhand・別issue）は常に0＝恒等。
+  sidearm_tilt_shift_deg: 25.0
+  sidearm_release_height_m: 1.1
+  sidearm_release_lateral_m: 0.65
 
 # --- 表示能力→物理層の効き（設計書21・issue prefecture-dominance-physics, 2026-08-19） ---
 # エンジンは「チーム全体が10Lv上＝勝率90%」と急で、AI校だけを生成で寝かせる圧縮（roster.tier_compression_*）は表示ランクと中身を
@@ -215,6 +222,11 @@ batting:
   left_experience_full_pa: 100.0
   left_experience_official_pa_weight: 1.0
   left_experience_practice_pa_weight: 0.5
+  # 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 対左経験（上）と違い蓄積値を持たない固定の不利。
+  # 「同じ側の打者×横手投手」のときだけ常に乗る（対左経験のdeficit=1.0相当）。呼び出し側（上手投手・
+  # 反対側の打者）は常に0＝1ビットも変わらない。係数は控えめ（対左経験より小さい）。
+  sidearm_same_side_whiff_bonus: 0.10
+  sidearm_same_side_chase_bonus: 0.025
   foul_share: 0.35               # コンタクト中のファウル割合（方位角±45°超の幾何ファウルは別枠, issue #262）
   # 球速→球威。基準はリーグ平均投手の平均リリース球速（最速132 − 平均ドロップ4）に置き、
   # 傾きは「球速1レベル ≈ ミート1レベル」になるよう 0.030 ÷ 0.47(km/h per level) ≈ 0.064 とする。
@@ -2561,6 +2573,11 @@ roster:
   archetype_breaking_ball_artist_control: -4
   archetype_breaking_ball_artist_stamina: 0
   archetype_breaking_ball_artist_pitch_rank: 20
+  # 投法（サイドスロー, 設計書02 §2.2・issue #1974）: 球質タイプと同じ流儀＝専用Forkで抽選し主RNG非消費。
+  # 投手らしさ（wRole/pitcherWeight）で確率を薄める＝明確な野手はほぼ出ない。入部（生成）時に決まり固定。
+  # 球速は出ないが伸びの上限も低い＝最高球速Levelをこの幅だけ下げる（wRoleで同じく薄める）。
+  sidearm_share: 0.10
+  sidearm_velocity_level_penalty: 12.0
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝

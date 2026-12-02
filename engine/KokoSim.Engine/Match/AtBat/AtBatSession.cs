@@ -526,11 +526,11 @@ public sealed class AtBatSession
         var swingProb = ctx.CaptureTrace
             ? BatterDecision.SwingProbability(
                 inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting,
-                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit)
+                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity)
             : 0.0;
         if (!forcedSwing && (forcedTake
             || !BatterDecision.DecideSwing(inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting, rng,
-                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit)))
+                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity)))
         {
             if (inZone)
             {
@@ -570,7 +570,7 @@ public sealed class AtBatSession
         // ④ コンタクト判定 → ⑤ 打球生成（流し打ちの方向/粘り打ちは batting コピーへ、打球の質は ctx.Skills.BattedBall）
         var (outcome, ball) = ContactModel.Resolve(
             batter, plan, _lastPitchFeatures!.Value, inZone, batting, rng, ctx.FamiliarityPa, _strikes, pitchFamiliarityLevel,
-            ctx.Skills.BattedBall, ctx.LeftExperienceDeficit);
+            ctx.Skills.BattedBall, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity);
         switch (outcome)
         {
             case ContactOutcome.Whiff:
@@ -801,7 +801,14 @@ public sealed class AtBatSession
     /// </summary>
     private PitchTrajectory ComputeTrajectory(PitchPlan plan)
     {
-        var spec = new PitchSpec { SpeedKmh = plan.VelocityKmh, SpinRadPerSec = SpinForPlan(plan.Type) };
+        // リリース位置は観測専用（横手は低く・投げ腕側へ。設計書02 §2.2・issue #1974）。判定（ComputeFeatures）は
+        // 回転軸だけで決まるので、ここを変えても打席の結果は1ビットも変わらない。
+        var spec = new PitchSpec
+        {
+            SpeedKmh = plan.VelocityKmh,
+            SpinRadPerSec = SpinForPlan(plan.Type),
+            ReleasePosition = PitchSpinModel.ReleasePositionFor(_ctx.Pitching, _pitcher.Style, _ctx.PitcherThrows),
+        };
         return PitchSimulator.Simulate(spec, _ctx.Aerodynamics, _ctx.Mound);
     }
 
@@ -822,7 +829,8 @@ public sealed class AtBatSession
         // 表引きだけ（RNG非消費）。
         var fastballKmh = plan.VelocityKmh / _ctx.Pitching.AxisFor(plan.Type).SpeedRatio;
         var fb = TrajectoryFeatureTable.LookupFeatures(
-            _ctx.Aerodynamics, _ctx.Mound, PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, FastballPower()), _ctx.PitcherThrows),
+            _ctx.Aerodynamics, _ctx.Mound,
+            PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, FastballPower(), _pitcher.Style), _ctx.PitcherThrows),
             fastballKmh);
         return features with
         {
@@ -855,7 +863,7 @@ public sealed class AtBatSession
             }
         }
         return PitchSpinModel.ForThrower(
-            PitchSpinModel.SpinFor(_ctx.Pitching, type, sharpness, FastballPower()), _ctx.PitcherThrows);
+            PitchSpinModel.SpinFor(_ctx.Pitching, type, sharpness, FastballPower(), _pitcher.Style), _ctx.PitcherThrows);
     }
 
     /// <summary>enum 結果で打席を確定させる（三振/四球）。従来ループの early return と同一。</summary>

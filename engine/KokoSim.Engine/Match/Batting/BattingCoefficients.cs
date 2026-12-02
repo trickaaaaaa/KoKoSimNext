@@ -214,6 +214,16 @@ public sealed record BattingCoefficients
     /// <summary>対左投手経験の蓄積: 練習試合・紅白戦の1打席の重み（Q38と同じ流儀）。</summary>
     public double LeftExperiencePracticePaWeight { get; init; } = 0.5;
 
+    // --- 投法（サイドスロー）の見慣れなさ（設計書02 §2.2・§2.3b・issue #1974） ---
+    // 対左投手経験（上）と違い蓄積値を持たない恒久の構造差: 「同じ側の打者×横手投手」のときだけ常に乗る
+    // 固定の不利（対左経験の deficit=1.0 相当）。打者側の対応力を下げるだけ＝投手の能力は水増ししない
+    // （不変条件#1）。呼び出し側（上手投手・反対側の打者）は常に0＝1ビットも変わらない。係数は控えめ
+    // （対左経験の係数より小さく始める。ability-sweep で見て要れば調整）。
+    /// <summary>同じ側の打者×横手投手のときの空振り対数オッズ上昇。</summary>
+    public double SidearmSameSideWhiffBonus { get; init; } = 0.10;
+    /// <summary>同じ側の打者×横手投手のときの追いかけ率（ゾーン外スイング確率）上昇。</summary>
+    public double SidearmSameSideChaseBonus { get; init; } = 0.025;
+
     /// <summary>
     /// コンタクトのうちファウルになる割合。方位角が±45°を越えて幾何的にファウルになる分は別枠で、
     /// issue #262 で打球方向が広がった結果その別枠が増えたため、ここを 0.40→0.35 に下げて総ファウル率を保つ。

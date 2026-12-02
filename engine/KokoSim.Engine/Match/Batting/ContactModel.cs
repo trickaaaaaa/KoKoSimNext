@@ -31,7 +31,8 @@ public static class ContactModel
         BattingCoefficients coeff,
         int familiarityPa = 0,
         double? pitchFamiliarityLevel = null,
-        double leftExperienceDeficit = 0.0)
+        double leftExperienceDeficit = 0.0,
+        double sidearmUnfamiliarity = 0.0)
     {
         // 誘発変化量の欺瞞効果は実球速で割り引く（issue #837・設計書21 §3.5）。遅い球ほど見る時間が長く、
         // 大きなホップに欺かれにくい＝球威・タイミング・打球質の球速項（反応球速で寝かせ済み）と対称に扱う。
@@ -50,7 +51,10 @@ public static class ContactModel
                 - coeff.PitchFamiliarityWhiffPerLevel * PitchFamiliarityEffect(pitchFamiliarityLevel, plan.PitchRank, coeff)
                 // 対左投手経験（設計書02 §2.3「左のプレミア」・issue #1072）: 左腕を見慣れていないほど空振りが増える。
                 // 呼び出し側（右投手・経験十分）は常に0＝恒等。
-                + coeff.LeftInexperienceWhiffPerDeficit * leftExperienceDeficit;
+                + coeff.LeftInexperienceWhiffPerDeficit * leftExperienceDeficit
+                // 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 同じ側の打者×横手投手のときだけ常に乗る固定の不利。
+                // 呼び出し側（上手投手・反対側の打者）は常に0＝恒等。
+                + coeff.SidearmSameSideWhiffBonus * sidearmUnfamiliarity;
         if (!inZone)
         {
             z += coeff.WhiffOutOfZonePenalty;
@@ -175,10 +179,11 @@ public static class ContactModel
         int strikes = 0,
         double? pitchFamiliarityLevel = null,
         BattedBallSkillMods skillMods = default,
-        double leftExperienceDeficit = 0.0)
+        double leftExperienceDeficit = 0.0,
+        double sidearmUnfamiliarity = 0.0)
     {
         var whiffProb = WhiffProbability(
-            batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit);
+            batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit, sidearmUnfamiliarity);
         if (MathUtil.Chance(whiffProb, rng))
         {
             return (ContactOutcome.Whiff, null);
