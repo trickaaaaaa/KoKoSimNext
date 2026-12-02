@@ -344,7 +344,9 @@ namespace KokoSim.Unity.Analytics
                 val.AddToClassList("pa-zcell__v");
                 val.AddToClassList("f-num-bd");
                 cell.Add(val);
-                var den = new Label(z.Denominator is { } d ? "(" + (long)System.Math.Round(d) + ")" : "");
+                // 打数と安打（例「(22-10)」＝22打数10安打。2026-12-02 オーナー指示）
+                var den = new Label(z.Denominator is { } d
+                    ? "(" + (long)System.Math.Round(d) + "-" + (long)System.Math.Round(z.Numerator ?? 0) + ")" : "");
                 den.AddToClassList("pa-zcell__n");
                 den.AddToClassList("f-num");
                 cell.Add(den);
@@ -412,8 +414,12 @@ namespace KokoSim.Unity.Analytics
             head.Add(Cell(denLabel, "pa-sth", "pa-s-den"));
             head.Add(new VisualElement { name = "spacer" });
             head[2].AddToClassList("pa-s-bar");
-            head.Add(Cell(avgLabel, "pa-sth", "pa-s-avg"));
-            head.Add(Cell(opsLabel, "pa-sth", "pa-s-ops"));
+            var avgHead = Cell(avgLabel, "pa-sth", "pa-s-avg");
+            Tip(avgHead, Catalog[avgId]);
+            head.Add(avgHead);
+            var opsHead = Cell(opsLabel, "pa-sth", "pa-s-ops");
+            Tip(opsHead, Catalog[opsId]);
+            head.Add(opsHead);
             var rows = new List<VisualElement> { head };
             for (var i = 0; i < splits.Count; i++)
             {
@@ -709,7 +715,7 @@ namespace KokoSim.Unity.Analytics
                 var better = PlayerAnalyticsState.Better(def, va, vb);
                 var row = new VisualElement();
                 row.AddToClassList("pa-crow");
-                row.tooltip = def.Description;
+                Tip(row, def);
                 row.Add(Cell(def.Name, "pa-crow__k"));
                 row.Add(CompareValue(def, va, better == -1));
                 row.Add(CompareValue(def, vb, better == 1));
@@ -739,6 +745,7 @@ namespace KokoSim.Unity.Analytics
                 if (!dict.TryGetValue(id, out var v)) continue;
                 var tile = new MetricTileView { ShowDenominator = false };
                 tile.SetMetric(Catalog[id], v, _view.Coefficients);
+                Tip(tile, Catalog[id]);
                 tiles.Add(tile);
             }
             Fill(host, tiles.ToArray());
@@ -761,7 +768,7 @@ namespace KokoSim.Unity.Analytics
                 if (strong != null && strong.Contains(id)) tile.AddToClassList("pa-tile--strong");
                 if (v.State == MetricState.Insufficient) tile.AddToClassList("pa-tile--dim");
                 if (i == present.Count - 1) tile.style.marginRight = 0;
-                tile.tooltip = def.Description;
+                Tip(tile, def);
                 tile.Add(Cell(def.Name, "pa-tile__k", "f-body"));
                 tile.Add(Cell(def.Text(v), "pa-tile__v", "f-num-bd"));
                 tiles.Add(tile);
@@ -773,7 +780,7 @@ namespace KokoSim.Unity.Analytics
         private static VisualElement DirItem(MetricDefinition def, MetricValue v)
         {
             var item = new VisualElement();
-            item.tooltip = def.Description;
+            Tip(item, def);
             if (v.State == MetricState.Insufficient) item.AddToClassList("pa-dim");
             var line = new VisualElement();
             line.AddToClassList("pa-dir__line");
@@ -812,7 +819,7 @@ namespace KokoSim.Unity.Analytics
                 var def = Catalog[id];
                 var item = new VisualElement();
                 item.AddToClassList("pa-sharelegend__item");
-                item.tooltip = def.Description;
+                Tip(item, def);
                 if (v.State == MetricState.Insufficient) legend.AddToClassList("pa-dim");
                 var sq = new VisualElement();
                 sq.AddToClassList("pa-sharelegend__sq");
@@ -837,7 +844,7 @@ namespace KokoSim.Unity.Analytics
                 var def = Catalog[id];
                 var item = new VisualElement();
                 item.AddToClassList("pa-qitem");
-                item.tooltip = def.Description;
+                Tip(item, def);
                 if (v.State == MetricState.Insufficient) item.AddToClassList("pa-dim");
                 var line = new VisualElement();
                 line.AddToClassList("pa-qitem__line");
@@ -883,7 +890,7 @@ namespace KokoSim.Unity.Analytics
             if (!dict.TryGetValue(id, out var v)) return null;
             var def = Catalog[id];
             var row = Kv(def.Name, def.Text(v), v.State == MetricState.Insufficient, line);
-            row.tooltip = def.Description;
+            Tip(row, def);
             return row;
         }
 
@@ -907,7 +914,7 @@ namespace KokoSim.Unity.Analytics
             var row = ERow(false);
             row.AddToClassList("pa-brow");
             if (v.State == MetricState.Insufficient) row.AddToClassList("pa-dim");
-            row.tooltip = def.Description;
+            Tip(row, def);
             row.Add(Cell(def.Name, "pa-brow__k", "f-body"));
             row.Add(Bar(v.Value));
             row.Add(Cell(def.Text(v), "pa-brow__v", "f-num-bd"));
@@ -924,6 +931,15 @@ namespace KokoSim.Unity.Analytics
             fill.style.width = Length.Percent(Mathf.Clamp01((float)(value ?? 0)) * 100f);
             track.Add(fill);
             return track;
+        }
+
+        /// <summary>
+        /// 英語の名前の指標に、マウスを乗せている間だけ日本語の説明を出す（2026-12-02 オーナー指示）。
+        /// 名前が日本語だけの指標（打数・安打など）には付けない。
+        /// </summary>
+        private static void Tip(VisualElement el, MetricDefinition def)
+        {
+            if (def.Name.Any(c => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))) HoverTip.Attach(el, def.Description);
         }
 
         /// <summary>高さを均等に分ける行（line＝下に淡い1px線）。</summary>

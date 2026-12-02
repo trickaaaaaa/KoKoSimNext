@@ -3233,3 +3233,15 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     font-size: var(--fs-page);
     border-radius: var(--sbk-r-chip);
 }
+
+/* ===== HoverTip（マウスを乗せている間だけ出る説明の吹き出し。2026-12-02） ===== */
+.hover-tip {
+    max-width: 300px;
+    padding: 6px 10px;
+    margin: 0;
+    background-color: var(--sbk-ink);
+    border-radius: 6px;
+    color: #ffffff;
+    font-size: 13px;
+    white-space: normal;
+}

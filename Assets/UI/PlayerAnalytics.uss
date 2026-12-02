@@ -395,3 +395,10 @@
 .pa-crow__v--dim { color: var(--sbk-mute-soft); }
 .pa-chead { flex-direction: row; align-items: flex-end; height: 22px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--sbk-rule); }
 .pa-root .pa-chead__name { width: 64px; font-size: 13px; color: var(--sbk-text); -unity-text-align: middle-right; overflow: hidden; }
+
+/* ═══ 文字を太く（2026-12-02 オーナー指示「文字が細くて見えづらい」）。本文・数字はすべて Noto Sans JP の Bold。
+   上の共通の帯（TopBar）は変えない＝ .pa-body の中だけ。明朝（.f-display）はもとから ExtraBold。 ═══ */
+.pa-body .f-body, .pa-body .f-body-md, .pa-body .f-num, .pa-body .seg-tab, .pa-body .unity-base-field__input {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
+}
+.pa-body .f-display { -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-ExtraBold.asset?fileID=11400000&guid=7f2420c220fb74dc88a61dafe12284b0&type=2#ShipporiMinchoB1-ExtraBold"); }
