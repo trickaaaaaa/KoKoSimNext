@@ -15,7 +15,7 @@ namespace KokoSim.Engine.Tests.Balance;
 public class AbilityCatalogCoverageTests
 {
     /// <summary>
-    /// 台帳に載せない数値のプロパティ（<c>型名.プロパティ名</c> → 理由）。能力でないもの・試合で効かないもの・
+    /// 台帳に載せないプロパティ（数値・数値のリスト・列挙。<c>型名.プロパティ名</c> → 理由）。能力でないもの・試合で効かないもの・
     /// 別の能力から焼き込む値・場面でだけ振るもの。
     /// </summary>
     private static readonly IReadOnlyDictionary<string, string> ExcludedProperties = new Dictionary<string, string>
@@ -31,6 +31,18 @@ public class AbilityCatalogCoverageTests
         ["PitcherAttributes.ReactionVelocityOffsetKmh"] = "効きの入口（AbilityEffectCoefficients.Pitcher）が焼き込む値（能力ではない）",
         ["PitcherAttributes.NativeControl"] = "消耗で下がる前の制球（試合中に作る値・能力は Control）",
         ["PitcherAttributes.PitchRank"] = "持ち球が空のときのストレートの代用だけ（能力は PitchSlot.Power／Sharpness）",
+        ["Player.FieldingByPosition"] = "守備（fielding）を位置ごとに持ち直した値。DH解除で別の位置に就く選手だけが持ち、WithPosition が Fielding へ差し替える（掃引は Fielding を振る）",
+        ["Player.PositionAptitudes"] = "守備位置の適性。敵AIの守備位置入替の評価（DefensePlacement.ScoreAt）だけが読む・物理層は読まない。未掃引（試合中のAIの配置判断の効きは別に測る）",
+        ["Player.Position"] = "守備位置（配置であって能力ではない・プレイヤーが決める）",
+        ["Player.Throws"] = "利き腕（能力ではない属性）",
+        ["Player.Bats"] = "打席の左右（能力ではない属性）",
+        ["Player.Phenom"] = "怪物の隠しフラグ（才能外れ値の生成・育成用）。試合の解決では読まない",
+        ["Player.BatterArchetype"] = "打者の型（生成用・物理では読まない）",
+        ["Player.BatterArchetypeFocus"] = "打者の型の尖らせる能力（生成用・物理では読まない）",
+        ["Player.Injury"] = "怪我の段階（出場可否は試合の外で決まる・試合の解決では読まない）",
+        ["PitcherAttributes.Style"] = "投法。データの箱だけで補正ロジックは未実装（設計書02 §2.2）",
+        ["PitcherAttributes.Archetype"] = "球質タイプ。型の効果は球速・制球・キレへ焼き込み済みで、試合結果には影響しない",
+        ["PitchSlot.Type"] = "球種（能力ではなく持ち球の種類。変化球の本数は掃引の場面で振る）",
     };
 
     /// <summary>
@@ -60,17 +72,25 @@ public class AbilityCatalogCoverageTests
 
     private static readonly Type[] AbilityHolders = { typeof(Player), typeof(PitcherAttributes), typeof(PitchSlot) };
 
-    /// <summary>能力を持つ型の、書き込める数値のプロパティ（<c>型名.プロパティ名</c>）。</summary>
-    private static IEnumerable<string> NumericProperties()
+    /// <summary>能力を持つ型の、書き込める数値・数値のリスト・列挙のプロパティ（<c>型名.プロパティ名</c>）。</summary>
+    private static IEnumerable<string> TrackedProperties()
         => AbilityHolders.SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p => p.CanWrite && IsNumeric(p.PropertyType))
+            .Where(p => p.CanWrite && IsTracked(p.PropertyType))
             .Select(p => $"{t.Name}.{p.Name}"));
 
-    private static bool IsNumeric(Type t)
+    private static bool IsTracked(Type t)
     {
         var u = Nullable.GetUnderlyingType(t) ?? t;
-        return u == typeof(int) || u == typeof(double) || u == typeof(float) || u == typeof(long);
+        return IsNumeric(u) || u.IsEnum || IsNumericList(u);
     }
+
+    private static bool IsNumeric(Type u)
+        => u == typeof(int) || u == typeof(double) || u == typeof(float) || u == typeof(long);
+
+    private static bool IsNumericList(Type t)
+        => t.IsGenericType && t.GetGenericArguments().Length == 1
+           && typeof(System.Collections.IEnumerable).IsAssignableFrom(t)
+           && IsNumeric(t.GetGenericArguments()[0]);
 
     [Fact]
     public void HiddenDisplayAbilities_MatchTheCatalogVisibility()
@@ -85,19 +105,19 @@ public class AbilityCatalogCoverageTests
     }
 
     [Fact]
-    public void EveryNumericProperty_IsInTheCatalog_OrExcludedWithAReason()
+    public void EveryTrackedProperty_IsInTheCatalog_OrExcludedWithAReason()
     {
         var covered = AbilityCatalog.All.SelectMany(a => a.Covers).ToHashSet();
-        var missing = NumericProperties().Where(p => !covered.Contains(p) && !ExcludedProperties.ContainsKey(p)).ToList();
+        var missing = TrackedProperties().Where(p => !covered.Contains(p) && !ExcludedProperties.ContainsKey(p)).ToList();
         Assert.True(missing.Count == 0,
-            "能力の台帳（AbilityCatalog）に無い数値のプロパティ: " + string.Join(", ", missing)
+            "能力の台帳（AbilityCatalog）に無い数値・リスト・列挙のプロパティ: " + string.Join(", ", missing)
             + "。能力なら台帳に1行足す（設計書25 §2.6）。能力でなければ理由を添えて ExcludedProperties に載せる");
     }
 
     [Fact]
     public void Exclusions_AreNotStale()
     {
-        var all = NumericProperties().ToHashSet();
+        var all = TrackedProperties().ToHashSet();
         var covered = AbilityCatalog.All.SelectMany(a => a.Covers).ToHashSet();
         foreach (var (name, reason) in ExcludedProperties)
         {
@@ -115,11 +135,11 @@ public class AbilityCatalogCoverageTests
         var sweepIds = AbilitySweep.Conditions.Select(c => c.Id).ToList();
         Assert.Equal(sweepIds.Count, sweepIds.Distinct().Count());
 
-        var all = NumericProperties().ToHashSet();
+        var all = TrackedProperties().ToHashSet();
         foreach (var a in AbilityCatalog.All)
         {
             Assert.NotEmpty(a.Covers);
-            foreach (var c in a.Covers) Assert.True(all.Contains(c), $"{a.Id}: Covers の {c} は数値のプロパティではない");
+            foreach (var c in a.Covers) Assert.True(all.Contains(c), $"{a.Id}: Covers の {c} は数値・リスト・列挙のプロパティではない");
             Assert.True(a.Low < a.High, $"{a.Id}: Low < High でない");
         }
     }
@@ -131,7 +151,7 @@ public class AbilityCatalogCoverageTests
         foreach (var a in AbilityCatalog.All) Assert.Contains(a.Id, sweep);
     }
 
-    /// <summary>当て方が空振りしていない＝低い側と高い側で、書き換えると言ったプロパティの値が変わる。</summary>
+    /// <summary>当て方が空振りしていない＝低い側と高い側で、書き換えると言ったプロパティの<b>どれも</b>値が変わる。</summary>
     [Fact]
     public void EveryCatalogAbility_Apply_ChangesWhatItCovers()
     {
@@ -141,8 +161,8 @@ public class AbilityCatalogCoverageTests
             var target = team.BattingOrder.Concat(team.Reserves).First(p => InScope(a.Scope, p));
             var low = a.Apply(target, a.Low);
             var high = a.Apply(target, a.High);
-            var changed = a.Covers.Any(c => !Read(low, c).SequenceEqual(Read(high, c)));
-            Assert.True(changed, $"{a.Id}: 20 と 80 で {string.Join("/", a.Covers)} が変わらない（当て方が空振り）");
+            var unchanged = a.Covers.Where(c => Read(low, c).SequenceEqual(Read(high, c))).ToList();
+            Assert.True(unchanged.Count == 0, $"{a.Id}: 20 と 80 で {string.Join("/", unchanged)} が変わらない（当て方が空振り。Covers を直すか Apply で書き換える）");
         }
     }
 
@@ -180,7 +200,7 @@ public class AbilityCatalogCoverageTests
             Assert.True(sweep.Contains(id), $"指標の期待がある {id} は掃引の条件に無い");
     }
 
-    /// <summary>設計書25 §4 に、台帳の全 Id の節（`Id（表示名）` の形の見出し・表の行）がある。</summary>
+    /// <summary>設計書25 §4 の見出し（`#`）か表の行（`|`）に、台帳の全 Id が出る（本文に出るだけでは通さない）。</summary>
     [Fact]
     public void DesignDoc_HasASectionForEveryCatalogAbility()
     {
@@ -188,8 +208,9 @@ public class AbilityCatalogCoverageTests
             "..", "docs", "design", "design-25-ability-verification.md");
         var text = File.ReadAllText(path);
         var section = text[text.IndexOf("## 4.", StringComparison.Ordinal)..text.IndexOf("## 5.", StringComparison.Ordinal)];
+        var structural = string.Join("\n", section.Split('\n').Where(l => l.StartsWith('#') || l.StartsWith('|')));
         var missing = AbilityCatalog.All.Select(a => a.Id)
-            .Where(id => !Regex.IsMatch(section, $@"(?<![a-z_]){Regex.Escape(id)}(?![a-z_])"))
+            .Where(id => !Regex.IsMatch(structural, $@"(?<![a-z_]){Regex.Escape(id)}(?![a-z_])"))
             .ToList();
         Assert.True(missing.Count == 0, "設計書25 §4 に節が無い能力: " + string.Join(", ", missing));
     }
@@ -206,12 +227,15 @@ public class AbilityCatalogCoverageTests
     private static IEnumerable<object?> Read(Player p, string covered)
     {
         var (type, name) = (covered[..covered.IndexOf('.')], covered[(covered.IndexOf('.') + 1)..]);
-        return type switch
+        var values = type switch
         {
             nameof(Player) => new[] { typeof(Player).GetProperty(name)!.GetValue(p) },
             nameof(PitcherAttributes) => new[] { typeof(PitcherAttributes).GetProperty(name)!.GetValue(p.Pitching) },
             nameof(PitchSlot) => p.Pitching.EffectiveRepertoire.Select(s => typeof(PitchSlot).GetProperty(name)!.GetValue(s)).ToArray(),
             _ => throw new ArgumentException(covered),
         };
+        return values.SelectMany(v => v is System.Collections.IEnumerable list and not string
+            ? list.Cast<object?>().Prepend("list")   // 先頭の目印で「リストあり（空）」と null を分ける
+            : new[] { v });
     }
 }
