@@ -2845,6 +2845,35 @@ events:
           - who: team_manager
             say: "明日、映像を用意します。今日はもう休んでくださいね。"
 
+  # 21世紀枠で選ばれた年の専用の場面（issue #1866・オーナー決定2026-12-01「自校が選ばれたとき専用の会話」）。
+  # 激励金（senbatsu_berth_donation）は一般選考と同じものを続けて出すので、ここでは選ばれた経緯だけを語る。
+  - id: senbatsu_century_selected
+    kind: System
+    scene: clubroom
+    text: "{senbatsu}の21世紀枠に選ばれた。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "監督、21世紀枠です。うちが選ばれました。"
+          - who: captain
+            say: "え……21世紀枠って、うちなんですか。"
+          - who: team_manager
+            say: "秋の県大会の戦いぶりを見てくれていたみたいです。"
+      - lines:
+          - who: narration
+            say: "21世紀枠の発表。校名が読み上げられた瞬間、部室がどよめいた。"
+          - who: team_manager
+            say: "一般枠じゃないですけど、{senbatsu}は{senbatsu}です。"
+          - who: manager
+            say: "胸を張って出よう。"
+      - lines:
+          - who: player
+            say: "マネージャー、21世紀枠ってどういう選ばれ方なんですか。"
+          - who: team_manager
+            say: "成績だけじゃなくて、長く出られていない学校も見てもらえる枠らしいです。"
+          - who: captain
+            say: "……それ、もう少し早く教えてほしかったです。"
+
   - id: senbatsu_berth_donation
     kind: System
     scene: clubroom

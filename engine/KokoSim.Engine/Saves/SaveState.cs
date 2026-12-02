@@ -322,6 +322,9 @@ public sealed class SaveState
     /// <summary>選考発表時点の神宮枠地区（表示用・v16）。空文字＝該当なし。</summary>
     public string PendingSenbatsuJinguRegion { get; set; } = "";
 
+    /// <summary>自校が21世紀枠で選ばれたか（issue #1866）。旧セーブは既定false（一般選考扱い）。</summary>
+    public bool PendingSenbatsuManagerIsCentury { get; set; }
+
     /// <summary>
     /// 選考発表済み・開幕週待ちのセンバツ32校の校ID（issue #1864）。選考発表週は読み上げるだけで通常モードへ戻り、
     /// 開幕日（<c>senbatsu_open_month/day</c>＝既定3月19日）が入る暦週になるまでここへ控える。

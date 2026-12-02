@@ -42,7 +42,8 @@ public static class AutumnFlowEngine
         int year,
         IRandomSource rng,
         IReadOnlyDictionary<string, PrefFormat>? prefFormats = null,
-        IReadOnlyDictionary<int, School>? recommended = null)
+        IReadOnlyDictionary<int, School>? recommended = null,
+        SchoolRecordBook? records = null)
     {
         prefFormats ??= new Dictionary<string, PrefFormat>();
 
@@ -108,8 +109,16 @@ public static class AutumnFlowEngine
         var jinguChampion = Knockout.Run(jinguField, coeff, rng).Champion;
         var jinguChampionRegion = regionResults.First(r => r.Champion.Id == jinguChampion.Id).Region;
 
-        // 4) センバツ選考。地区別一般枠＋神宮優勝地区の+1枠（21世紀枠は非採用＝成績ベース, 設計書05 §4）。
-        var senbatsu = SenbatsuSelection.Select(senbatsuPlacements, senbatsuBerths, jinguChampionRegion, lossMargins);
+        // 4) センバツ選考。地区別一般枠＋神宮優勝地区の+1枠＋21世紀枠（issue #1866, 設計書05 §4）。
+        // 21世紀枠の候補は全47県の秋季県大会の順位＋参加校数（prefResults）そのもの＝地区大会の出場枠に
+        // 絞られる前の全員が候補の対象になる。専用 Fork（CenturyBerthDraw）で一般選考の決定論は変えない。
+        var centuryCandidates = prefResults
+            .SelectMany(kv => kv.Value.FinalPlacement.Select((s, i) => new CenturyCandidate(s, i + 1, kv.Value.FinalPlacement.Count)))
+            .ToList();
+        var centuryRng = rng.Fork(TournamentForkKeys.CenturyBerthDraw);
+        var senbatsu = SenbatsuSelection.Select(
+            senbatsuPlacements, senbatsuBerths, jinguChampionRegion, lossMargins,
+            centuryCandidates, records, year, centuryRng);
 
         return new AutumnFlowResult(
             year, prefResults, regionResults, jinguField, jinguChampion, jinguChampionRegion, senbatsu);
