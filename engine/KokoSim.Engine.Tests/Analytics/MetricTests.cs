@@ -221,6 +221,23 @@ public sealed class MetricTests
     public void EveryMetric_HasANameAndADescription()
         => Assert.All(MetricCatalog.Default.Definitions, x => Assert.False(string.IsNullOrEmpty(x.Name) || string.IsNullOrEmpty(x.Description), x.Id));
 
+    [Fact]
+    public void AllPitchesDescription_FallsBackToDescription_AndPitchTypeOpsDropsThePitchTypeWording()
+    {
+        Assert.Equal(MetricCatalog.Default["D10"].Description, MetricCatalog.Default["D10"].AllPitchesDescription);
+        Assert.Equal("打者に許した、出塁率と長打率の合計", MetricCatalog.Default["F13"].AllPitchesDescription);
+    }
+
+    [Fact]
+    public void EvaluateMany_MatchesEvaluateOneByOne()
+    {
+        var q = new AnalyticsQuery(Pitcher) { PitchType = PitchType.Fastball };
+        var ids = new[] { "F1", "F2", "F3", "F11", "F13" };
+        var many = Sampled.EvaluateMany(ids, q);
+        Assert.Equal(ids.Length, many.Count);
+        foreach (var id in ids) Assert.Equal(Sampled.Evaluate(id, q), many[id]);
+    }
+
     // ===== 分母0・サンプル不足・境目 =====
 
     [Fact]

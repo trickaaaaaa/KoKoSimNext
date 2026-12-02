@@ -63,7 +63,7 @@ public sealed class MetricDefinition
 {
     public MetricDefinition(
         string id, string name, string description, MetricSubject subject, MetricFormat format, MetricBaseline baseline,
-        Func<MetricInputs, MetricRaw> compute, Func<AnalyticsCoefficients, int>? minimum = null)
+        Func<MetricInputs, MetricRaw> compute, Func<AnalyticsCoefficients, int>? minimum = null, string? allPitchesDescription = null)
     {
         Id = id;
         Name = name;
@@ -73,6 +73,7 @@ public sealed class MetricDefinition
         Baseline = baseline;
         Compute = compute;
         Minimum = minimum;
+        AllPitchesDescription = allPitchesDescription ?? description;
     }
 
     /// <summary>設計書24 の番号（投手側の選球眼系は P を付ける）。</summary>
@@ -81,6 +82,8 @@ public sealed class MetricDefinition
     public string Name { get; }
     /// <summary>日本語の説明。常には出さず、カーソルを合わせるか情報ボタンを押したときだけ見せる（設計書24 §14）。</summary>
     public string Description { get; }
+    /// <summary>球種を限らずに使う場面（対戦・場面の表）での説明。球種別の指標は「この球種で…」と書くので、それを外した言い方。無ければ <see cref="Description"/>。</summary>
+    public string AllPitchesDescription { get; }
     public MetricSubject Subject { get; }
     public MetricFormat Format { get; }
     public MetricBaseline Baseline { get; }
