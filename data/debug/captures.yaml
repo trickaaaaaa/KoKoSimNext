@@ -1610,3 +1610,13 @@ captures:
     attempts: 1
     shots: [flight_end-0.4, flight_end-0.15, flight_end, flight_end+0.2]
     probes: [FieldCatchPlan, FieldCatchDiag, CatchSlipDiag]
+
+  - id: cf-fly-glove-rewind
+    name: "センターフライ：遡り上限を外した見比べ（issue #1972）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    overrides: {DuelStageRig.AerialGloveRewindMaxM: 1000}
+    shots: [flight_end-0.4, flight_end-0.15, flight_end, flight_end+0.2]
+    probes: [FieldCatchPlan, FieldCatchDiag, CatchSlipDiag]
