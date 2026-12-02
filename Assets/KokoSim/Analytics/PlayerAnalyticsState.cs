@@ -114,6 +114,10 @@ namespace KokoSim.Unity.Analytics
                 var opt = options[System.Math.Max(0, System.Math.Min(tournamentOptionIndex, options.Count - 1))];
                 baseScope = AnalyticsScope.Tournament(opt.Year, opt.Kind);
             }
+            // 大会別を選んだが記録のある大会が1つも無い（練習試合だけ・記録開始前の大会だけ）。通算へ落とすと
+            // 通算の値が「大会別」の顔で出るので、どの試合にも当たらない範囲で引いて全部「-」にする。
+            // 年度は1始まり（YearIndex）なので 0 はどの試合とも一致しない。
+            else if (scope == AnalyticsScopeSelection.Tournament) baseScope = AnalyticsScope.Tournament(0, default);
             else baseScope = AnalyticsScope.Career;
 
             var calc = new MetricCalculator(GameSession.Current.Analytics, GameSession.Current.Stats, Coefficients, Catalog);

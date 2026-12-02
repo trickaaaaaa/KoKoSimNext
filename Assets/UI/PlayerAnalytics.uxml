@@ -76,13 +76,17 @@
 
                 <!-- ===== 打撃 ===== -->
                 <ui:VisualElement name="pa-page-batting" class="pa-page">
-                    <ui:VisualElement class="card card--col">
-                        <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="打撃" /></ui:VisualElement>
-                        <ui:VisualElement name="pa-bat-tiles" class="card__body pa-tile-grid" />
+                    <ui:VisualElement class="pa-row">
+                        <ui:VisualElement class="card card--col">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="打撃" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-bat-tiles" class="card__body pa-tile-grid" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:VisualElement class="card card--col pa-row--last">
-                        <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="対戦分析" /></ui:VisualElement>
-                        <ui:VisualElement name="pa-bat-split" class="card__body pa-tile-grid" />
+                    <ui:VisualElement class="pa-row pa-row--last">
+                        <ui:VisualElement class="card card--col">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="対戦分析" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-bat-split" class="card__body pa-tile-grid" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement name="pa-bat-empty" class="pa-empty" />
                 </ui:VisualElement>
@@ -114,17 +118,23 @@
 
                 <!-- ===== 選球眼 ===== -->
                 <ui:VisualElement name="pa-page-discipline" class="pa-page">
-                    <ui:VisualElement class="card card--col">
-                        <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="振る・見逃す" /></ui:VisualElement>
-                        <ui:VisualElement name="pa-disc-swing" class="card__body pa-tile-grid" />
+                    <ui:VisualElement class="pa-row">
+                        <ui:VisualElement class="card card--col">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="振る・見逃す" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-disc-swing" class="card__body pa-tile-grid" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:VisualElement class="card card--col">
-                        <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="当てる" /></ui:VisualElement>
-                        <ui:VisualElement name="pa-disc-contact" class="card__body pa-tile-grid" />
+                    <ui:VisualElement class="pa-row">
+                        <ui:VisualElement class="card card--col">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="当てる" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-disc-contact" class="card__body pa-tile-grid" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:VisualElement class="card card--col pa-row--last">
-                        <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="その他" /></ui:VisualElement>
-                        <ui:VisualElement name="pa-disc-other" class="card__body pa-tile-grid" />
+                    <ui:VisualElement class="pa-row pa-row--last">
+                        <ui:VisualElement class="card card--col">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="その他" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-disc-other" class="card__body pa-tile-grid" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement name="pa-disc-empty" class="pa-empty" />
                 </ui:VisualElement>
