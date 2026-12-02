@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Analytics.Metrics;
+using KokoSim.Engine.Season;
 using KokoSim.Unity.Components;
 using KokoSim.Unity.Players;
 using KokoSim.Unity.Shell;
@@ -44,7 +45,8 @@ namespace KokoSim.Unity.Analytics
         // タブ・範囲の選択は画面が持つ（選手を替えても留まる）。
         private int _tab;
         private int _scope;
-        private int _tournIndex;
+        /// <summary>大会別で選んでいる大会。添字は選手ごとに違うので（年×大会種別）で覚える。null＝先頭。</summary>
+        private (int Year, TournamentKind Kind)? _tourn;
         /// <summary>比べる相手（名簿の添字。-1＝まだ選んでいない）。［比較］タブを開いている間に一覧で押すと決まる。</summary>
         private int _compareIndex = -1;
         private PlayerAnalyticsView _compareView;
@@ -72,7 +74,8 @@ namespace KokoSim.Unity.Analytics
             var tourn = _root.Q<DropdownField>("pa-tourn");
             if (tourn != null) tourn.RegisterValueChangedCallback(e =>
             {
-                _tournIndex = System.Math.Max(0, tourn.choices.IndexOf(e.newValue));
+                var i = tourn.choices.IndexOf(e.newValue);
+                if (i >= 0 && i < _view.TournamentOptions.Count) _tourn = (_view.TournamentOptions[i].Year, _view.TournamentOptions[i].Kind);
                 Render();
             });
 
@@ -224,7 +227,7 @@ namespace KokoSim.Unity.Analytics
         /// <summary>選手・範囲が変わったときだけ集計し直す。</summary>
         private void Render()
         {
-            _view = _state.BuildView(PlayerSelection.Index, (AnalyticsScopeSelection)_scope, _tournIndex);
+            _view = _state.BuildView(PlayerSelection.Index, (AnalyticsScopeSelection)_scope, _tourn);
 
             for (var i = 0; i < _rosterRows.Count; i++) _rosterRows[i].EnableInClassList("pa-rrow--on", i == PlayerSelection.Index);
 
@@ -260,8 +263,10 @@ namespace KokoSim.Unity.Analytics
             if (!hasOptions) return;
             var labels = _view.TournamentOptions.Select(o => o.Label).ToList();
             tourn.choices = labels;
-            _tournIndex = System.Math.Max(0, System.Math.Min(_tournIndex, labels.Count - 1));
-            tourn.SetValueWithoutNotify(labels[_tournIndex]);
+            if (_scope != 2) return;
+            var sel = System.Math.Max(0, _view.SelectedTournamentIndex);
+            _tourn = (_view.TournamentOptions[sel].Year, _view.TournamentOptions[sel].Kind);
+            tourn.SetValueWithoutNotify(labels[sel]);
         }
 
         // ===== ［打撃］ =====
@@ -687,7 +692,7 @@ namespace KokoSim.Unity.Analytics
                 return;
             }
 
-            _compareView = _state.BuildView(_compareIndex, (AnalyticsScopeSelection)_scope, _tournIndex);
+            _compareView = _state.BuildView(_compareIndex, (AnalyticsScopeSelection)_scope, _tourn, strictTournament: true);
             var a = _view;
             var b = _compareView;
             CompareRows("pa-cmp-bat", PlayerAnalyticsState.CompareBatting, a.Batter, b.Batter, a.Name, b.Name);
