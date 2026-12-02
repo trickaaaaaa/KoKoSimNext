@@ -2752,6 +2752,31 @@ screens:
 
   # ── 選手分析（設計書24 P5-2・#1959）──
 
+  - id: player-analytics-2001
+    name: "選手分析の軽微な直し（#2001）: 打撃（ゾーン打数0・背番号と自己ベストの書体）→投球（球種別の見出しの右端・被OPS）→記録の無い選手→投手へ戻っても［投球］のまま"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - shot: 01-batting
+      - click: .pa-tab[1]
+      - wait: 5
+      - shot: 02-pitching
+      - click: .pa-rrow[3]
+      - wait: 5
+      - shot: 03-no-pitching-record
+      - click: .pa-rrow[0]
+      - wait: 5
+      - shot: 04-back-to-pitching
+
   - id: player-analytics-1959
     name: "選手分析（1画面ダッシュボード・#1969）: 記録なし→夏の県大会を消化→打撃（通算・大会別）→投球→比較→別の選手→選手詳細へ戻る→成績タブ（要約）"
     steps:
