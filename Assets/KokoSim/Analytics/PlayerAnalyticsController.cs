@@ -256,7 +256,7 @@ namespace KokoSim.Unity.Analytics
                 if (v.HasBatting) donutQuality.Add(Donut(v.Batter, new[] { "B1", "B2", "B3" }));
             }
 
-            FillTiles("pa-bb-tiles", v.Batter, v.HasBatting ? new[] { "B4", "B5", "B9", "B13", "B14", "B15", "B16" } : System.Array.Empty<string>());
+            FillTiles("pa-bb-tiles", v.Batter, v.HasBatting ? new[] { "B4", "B5", "B13", "B14", "B15", "B16" } : System.Array.Empty<string>());
         }
 
         // ===== 選球眼 =====
