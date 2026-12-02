@@ -241,11 +241,8 @@ namespace KokoSim.Unity.Analytics
                 AnalyticsSplits.VsStrong, AnalyticsSplits.VsWeak, AnalyticsSplits.Close, AnalyticsSplits.Late,
             })
             {
-                var q = query with { Splits = new[] { split } };
-                view.BattingSplits.Add(new PlayerAnalyticsSplitRow
-                {
-                    Name = split.Name, Average = calc.Evaluate("A12", q), Ops = calc.Evaluate("A15", q),
-                });
+                var m = calc.EvaluateMany(new[] { "A12", "A15" }, query with { Splits = new[] { split } });
+                view.BattingSplits.Add(new PlayerAnalyticsSplitRow { Name = split.Name, Average = m["A12"], Ops = m["A15"] });
             }
 
             view.ZoneAverage = calc.ZoneBattingAverage(query);
@@ -272,7 +269,7 @@ namespace KokoSim.Unity.Analytics
                 : scope == AnalyticsScopeSelection.Career ? detail.CareerStatsFull : null;
             if (legacy != null)
                 foreach (var cell in legacy.Batting)
-                    view.Legacy[cell.Label] = cell.Value + cell.Unit;
+                    view.Legacy[cell.Label] = cell.Value == "—" ? "-" : cell.Value + cell.Unit;   // 記録なしは分析エンジン側の「-」に揃える
 
             return view;
         }
@@ -306,7 +303,7 @@ namespace KokoSim.Unity.Analytics
             {
                 var row = new PlayerAnalyticsPitchTypeRow { Type = type, Name = PitchTypeLabels.Jp(type) };
                 var q = query with { PitchType = type };
-                foreach (var id in PitchTypeColumns) row.Values[id] = calc.Evaluate(id, q);
+                foreach (var kv in calc.EvaluateMany(PitchTypeColumns, q)) row.Values[kv.Key] = kv.Value;
                 view.PitchTypes.Add(row);
             }
             view.AllPitches = view.PitchTypes.Count > 0 && view.PitchTypes[0].Values.TryGetValue("F2", out var use)
@@ -324,11 +321,8 @@ namespace KokoSim.Unity.Analytics
                 AnalyticsSplits.VsStrong, AnalyticsSplits.VsWeak, AnalyticsSplits.Close, AnalyticsSplits.Late,
             })
             {
-                var q = query with { Splits = new[] { split } };
-                view.PitchingSplits.Add(new PlayerAnalyticsSplitRow
-                {
-                    Name = split.Name, Average = calc.Evaluate("D10", q), Ops = calc.Evaluate("F13", q),
-                });
+                var m = calc.EvaluateMany(new[] { "D10", "F13" }, query with { Splits = new[] { split } });
+                view.PitchingSplits.Add(new PlayerAnalyticsSplitRow { Name = split.Name, Average = m["D10"], Ops = m["F13"] });
             }
         }
 

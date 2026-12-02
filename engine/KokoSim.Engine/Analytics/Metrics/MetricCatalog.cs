@@ -264,7 +264,8 @@ public sealed class MetricCatalog
     private static IEnumerable<MetricDefinition> ByPitchType()
     {
         MetricDefinition T(string id, string name, string text, MetricFormat f, MetricBaseline b, Func<MetricInputs, MetricRaw> compute,
-            Func<AnalyticsCoefficients, int>? min = null) => new(id, name, text, MetricSubject.PitchType, f, b, compute, min);
+            Func<AnalyticsCoefficients, int>? min = null, string? allPitchesText = null)
+            => new(id, name, text, MetricSubject.PitchType, f, b, compute, min, allPitchesText);
         return new[]
         {
             T("F1", "投球数", "この球種を投げた数", MetricFormat.Count, Flat, x => MetricRaw.Count(x.Thrown.Count)),
@@ -282,7 +283,8 @@ public sealed class MetricCatalog
                 x => MetricRaw.Ratio(x.Thrown.Count(MetricInputs.IsContact), x.Thrown.Count(MetricInputs.IsSwing)), Typ),
             T("F11", "被打率", "この球種で終わった打席の被打率（三振を含む）", MetricFormat.Rate, Lo, x => AvgOf(x.Faced), Typ),
             T("F12", "被長打率", "この球種で終わった打席の被長打率", MetricFormat.Rate, Lo, x => Slg(BattingCounts.From(x.Faced)), Typ),
-            T("F13", "被OPS", "この球種で終わった打席で打者に許した、出塁率と長打率の合計", MetricFormat.Rate, Lo, x => Ops(BattingCounts.From(x.Faced)), Typ),
+            T("F13", "被OPS", "この球種で終わった打席で打者に許した、出塁率と長打率の合計", MetricFormat.Rate, Lo, x => Ops(BattingCounts.From(x.Faced)), Typ,
+                allPitchesText: "打者に許した、出塁率と長打率の合計"),
             T("F14", "奪三振率", "この球種で終わった打席のうち三振の割合", MetricFormat.Percent, Hi,
                 x => MetricRaw.Ratio(x.Faced.Count(p => p.Result == PlateAppearanceResult.Strikeout), x.Faced.Count), Typ),
         };

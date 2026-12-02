@@ -214,13 +214,13 @@ namespace KokoSim.Unity.Analytics
 
         private void ApplyTab()
         {
-            // 投球の記録が無い選手には［投球］を出さない（出し分けは記録の有無だけ）。
-            if (_tab == PitchingTab && !_view.HasPitching) _tab = 0;
+            // 投球の記録が無い選手には［投球］を出さない（出し分けは記録の有無だけ）。選んだタブ（_tab）は替えず、見せるタブだけ打撃へ寄せる。
+            var shown = _tab == PitchingTab && !_view.HasPitching ? 0 : _tab;
             for (var i = 0; i < Tabs.Length; i++)
             {
-                _tabItems[i].EnableInClassList("pa-tab--on", i == _tab);
+                _tabItems[i].EnableInClassList("pa-tab--on", i == shown);
                 _tabItems[i].style.display = i == PitchingTab && !_view.HasPitching ? DisplayStyle.None : DisplayStyle.Flex;
-                Show(Tabs[i].Page, i == _tab);
+                Show(Tabs[i].Page, i == shown);
             }
         }
 
@@ -350,7 +350,7 @@ namespace KokoSim.Unity.Analytics
                 val.AddToClassList("f-num-bd");
                 cell.Add(val);
                 // 打数と安打（例「(22-10)」＝22打数10安打。2026-12-02 オーナー指示）
-                var den = new Label(z.Denominator is { } d
+                var den = new Label(z.State != MetricState.None && z.Denominator is { } d
                     ? "(" + (long)System.Math.Round(d) + "-" + (long)System.Math.Round(z.Numerator ?? 0) + ")" : "");
                 den.AddToClassList("pa-zcell__n");
                 den.AddToClassList("f-num");
@@ -393,7 +393,7 @@ namespace KokoSim.Unity.Analytics
                 if (i % 2 == 0) box.AddToClassList("pa-best__box--gap");
                 var line = new VisualElement();
                 line.AddToClassList("pa-best__vline");
-                line.Add(Cell(cut > 0 ? text.Substring(0, cut) : text, "pa-best__v", "f-display"));
+                line.Add(Cell(cut > 0 ? text.Substring(0, cut) : text, "pa-best__v", "f-num-bd"));
                 if (cut > 0 && cut < text.Length) line.Add(Cell(text.Substring(cut), "pa-best__u", "f-body"));
                 box.Add(line);
                 box.Add(Cell(k, "pa-best__k", "f-body"));
@@ -411,7 +411,7 @@ namespace KokoSim.Unity.Analytics
 
         /// <summary>対戦・場面の表（切り口 × 分母・棒・率・OPS）。棒は率の値で伸ばす（1.000 で満タン）。下限未満の行は薄く。</summary>
         private void RenderSplitTable(string host, List<PlayerAnalyticsSplitRow> splits, string denLabel, string avgLabel, string opsLabel,
-            string avgId, string opsId, string opsTip = null)
+            string avgId, string opsId, bool allPitches = false)
         {
             var head = new VisualElement();
             head.AddToClassList("pa-shead");
@@ -423,8 +423,7 @@ namespace KokoSim.Unity.Analytics
             Tip(avgHead, Catalog[avgId]);
             head.Add(avgHead);
             var opsHead = Cell(opsLabel, "pa-sth", "pa-s-ops");
-            if (opsTip != null) HoverTip.Attach(opsHead, opsTip);
-            else Tip(opsHead, Catalog[opsId]);
+            Tip(opsHead, Catalog[opsId], allPitches);
             head.Add(opsHead);
             var rows = new List<VisualElement> { head };
             for (var i = 0; i < splits.Count; i++)
@@ -543,8 +542,7 @@ namespace KokoSim.Unity.Analytics
             Fill("pa-reactions", new[] { "PC9", "PC8", "PC1", "PC2", "PC3", "PC4", "PC5", "PC6", "PC7" }
                 .Where(p.ContainsKey).Select(id => BarRow(Catalog[id], p[id])).ToArray());
 
-            // 被OPS の説明は球種別の言い方（F13）にせず、場面ごとの言い方にする。
-            RenderSplitTable("pa-pit-splits", v.PitchingSplits, "被打数", "被打率", "被OPS", "D10", "F13", "打者に許した、出塁率と長打率の合計");
+            RenderSplitTable("pa-pit-splits", v.PitchingSplits, "被打数", "被打率", "被OPS", "D10", "F13", allPitches: true);
 
             RenderOutings();
         }
@@ -944,9 +942,10 @@ namespace KokoSim.Unity.Analytics
         /// 英語の名前の指標に、マウスを乗せている間だけ日本語の説明を出す（2026-12-02 オーナー指示）。
         /// 名前が日本語だけの指標（打数・安打など）には付けない。
         /// </summary>
-        private static void Tip(VisualElement el, MetricDefinition def)
+        private static void Tip(VisualElement el, MetricDefinition def, bool allPitches = false)
         {
-            if (def.Name.Any(c => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))) HoverTip.Attach(el, def.Description);
+            if (def.Name.Any(c => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')))
+                HoverTip.Attach(el, allPitches ? def.AllPitchesDescription : def.Description);
         }
 
         /// <summary>高さを均等に分ける行（line＝下に淡い1px線）。</summary>
