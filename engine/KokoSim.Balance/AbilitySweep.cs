@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using KokoSim.Config;
+using KokoSim.Engine.Analytics.Events;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
@@ -61,7 +62,8 @@ public static class AbilitySweep
 
     /// <summary>1条件の実測。<see cref="Focus"/>＝能力を変えたチーム、<see cref="Opponent"/>＝全員50のチーム。</summary>
     public sealed record Cell(string Id, string Label, double Value, int Games,
-        Totals Focus, Totals Opponent, long DoublePlays, long WildPitches)
+        Totals Focus, Totals Opponent, long DoublePlays, long WildPitches,
+        AbilityMetricMatrix.MetricSet? Metrics = null)
     {
         private double Per(long v) => Games > 0 ? (double)v / Games : 0;
         private static double Rate(long n, long d) => d > 0 ? (double)n / d : 0;
@@ -95,7 +97,13 @@ public static class AbilitySweep
         int Games, ulong Seed, Cell Baseline,
         IReadOnlyList<(Condition Condition, Cell Low, Cell High)> Abilities,
         IReadOnlyList<Cell> VelocityLadder,
-        IReadOnlyList<Cell> Repertoire);
+        IReadOnlyList<Cell> Repertoire,
+        IReadOnlyList<(Condition Condition, IReadOnlyList<Cell> Ladder)>? MetricLadders = null)
+    {
+        /// <summary>段ごとのセル（<c>--metrics</c> のときだけ。無ければ空）。</summary>
+        public IReadOnlyList<(Condition Condition, IReadOnlyList<Cell> Ladder)> Ladders
+            => MetricLadders ?? Array.Empty<(Condition, IReadOnlyList<Cell>)>();
+    }
 
     // ── 条件の定義 ──
 
@@ -254,11 +262,13 @@ public static class AbilitySweep
     /// <paramref name="games"/> 試合戦わせる。先攻・後攻は試合ごとに入れ替える。
     /// </summary>
     public static Cell Measure(string id, string label, double value, Team focus, Team opponent,
-        int games, ulong seed, string? coefficientsPath = null)
+        int games, ulong seed, string? coefficientsPath = null, bool metrics = false)
     {
         var ctx = GameSimulation.BuildContext(coefficientsPath) with { Weather = null };
         var brain = new StandardTacticsBrain(ctx.Tactics, ctx.Baserunning);
-        var f = focus with { Tactics = brain };
+        // 指標を出すときは、変えたチームの全員に同じ ID を振ってチームを1人として数える（試合は変わらない）。
+        var f = (metrics ? AbilityMetricMatrix.WithTeamId(focus) : focus) with { Tactics = brain };
+        var logs = metrics ? new GameEventLog[games] : null;
         var o = opponent with { Tactics = brain };
 
         var root = new Xoshiro256Random(seed);
@@ -278,6 +288,7 @@ public static class AbilitySweep
                     : GameEngine.Play(o, f, ctx, forks[i]);
                 AddSide(local.F, r, away: focusAway);
                 AddSide(local.O, r, away: !focusAway);
+                if (logs is not null) logs[i] = GameEventFactory.From(r, AbilityMetricMatrix.HeaderFor(i, focusAway));
                 return (local.F, local.O, local.Dp + r.DoublePlayCount, local.Wp + r.WildPitchCount);
             },
             local =>
@@ -291,7 +302,8 @@ public static class AbilitySweep
                 }
             });
 
-        return new Cell(id, label, value, games, focusTotal, oppTotal, dp, wp);
+        var set = logs is null ? null : AbilityMetricMatrix.Collect(logs, ctx.StrikeZone);
+        return new Cell(id, label, value, games, focusTotal, oppTotal, dp, wp, set);
     }
 
     private static void AddSide(Totals t, GameResult r, bool away)
@@ -321,7 +333,8 @@ public static class AbilitySweep
     /// <paramref name="only"/> を渡すとその Id の能力だけ測る（回帰テストは期待のある能力だけで足りる）。
     /// 最速の梯子は能力表の 110 / 150km/h と同じ条件を再利用する。
     /// </summary>
-    public static Result Run(int games, ulong seed, string? coefficientsPath = null, IReadOnlySet<string>? only = null)
+    public static Result Run(int games, ulong seed, string? coefficientsPath = null, IReadOnlySet<string>? only = null,
+        bool metrics = false)
     {
         // 打ち間違いの Id は黙って空の表になる（issue #1232）ので、知らない Id があれば止める
         if (only is not null)
@@ -332,16 +345,25 @@ public static class AbilitySweep
                     $"--only に知らない能力 Id: {string.Join(", ", unknown)}（使える Id: {string.Join(", ", Conditions.Select(c => c.Id))}）");
         }
         var opp = UniformTeam("相手校");
-        var baseline = Measure("baseline", "基準（全員50）", BaseLevel, UniformTeam("自校"), opp, games, seed, coefficientsPath);
+        var baseline = Measure("baseline", "基準（全員50）", BaseLevel, UniformTeam("自校"), opp, games, seed, coefficientsPath, metrics);
 
         var abilities = new List<(Condition, Cell, Cell)>(Conditions.Count);
+        var ladders = metrics ? new List<(Condition, IReadOnlyList<Cell>)>(Conditions.Count) : null;
         foreach (var c in Conditions)
         {
             if (only is not null && !only.Contains(c.Id)) continue;
             Cell At(double v) => Measure(c.Id, c.Label, v,
                 Mutate(UniformTeam("自校"), c.Scope, p => c.Apply(c.Prelude?.Invoke(p) ?? p, v)),
-                opp, games, seed, coefficientsPath);
-            abilities.Add((c, At(c.Low), At(c.High)));
+                opp, games, seed, coefficientsPath, metrics);
+            if (ladders is null)
+            {
+                abilities.Add((c, At(c.Low), At(c.High)));
+                continue;
+            }
+            // 段は全部「書き換えたチーム」で測る（50 も基準を使い回さない＝設計書25 §3 の注意）。
+            var cells = Levels(c).Select(At).ToList();
+            abilities.Add((c, cells[0], cells[^1]));
+            ladders.Add((c, cells));
         }
 
         var velocity = Conditions.First(c => c.Id == "pitcher_velocity");
@@ -349,8 +371,10 @@ public static class AbilitySweep
         var ladder = new List<Cell>(VelocityLadderKmh.Length);
         foreach (var kmh in VelocityLadderKmh)
         {
+            var reused = ladders?.FirstOrDefault(x => x.Item1.Id == velocity.Id).Item2?.FirstOrDefault(cell => cell.Value == kmh);
             if (known.Item1 is not null && kmh == velocity.Low) ladder.Add(known.Item2);
             else if (known.Item1 is not null && kmh == velocity.High) ladder.Add(known.Item3);
+            else if (reused is not null) ladder.Add(reused with { Id = "velocity_ladder", Label = "最速" });
             else
             {
                 ladder.Add(Measure("velocity_ladder", "最速", kmh,
@@ -370,8 +394,17 @@ public static class AbilitySweep
                 UniformTeam("自校", breaking), opp, games, seed, coefficientsPath));
         }
 
-        return new Result(games, seed, baseline, abilities, ladder, repertoire);
+        return new Result(games, seed, baseline, abilities, ladder, repertoire, ladders);
     }
+
+    /// <summary>段の数（<c>--metrics</c>）。特殊能力の有無は2段。</summary>
+    public const int LadderSteps = 5;
+
+    /// <summary>条件の段（低い側から高い側まで等間隔。Lv なら 20/35/50/65/80、最速なら 110〜150km/h の10km/h 刻み）。</summary>
+    public static IReadOnlyList<double> Levels(Condition c)
+        => c.Unit == SkillUnit
+            ? new[] { c.Low, c.High }
+            : Enumerable.Range(0, LadderSteps).Select(i => c.Low + (c.High - c.Low) * i / (LadderSteps - 1)).ToArray();
 
     // ── 判定 ──
 

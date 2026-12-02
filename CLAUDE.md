@@ -45,7 +45,7 @@
 | docs/design/design-22 | UIリスタイル「スコアブック」（紙色＋白カード＋明朝の名前＋Noto Sans JP。データ画面は `.sbk` スコープで切替・試合中の画面は対象外。書体と調子5色は全画面。主ボタンは応援団赤のまま。G0〜G4 フェーズゲート） |
 | docs/design/design-23 | 性格の4軸×16タイプ・バッテリーの相性・チームの結束（issue #924・Q34〜Q40 決着済み）。4軸＝統率傾向/素直さ/勤勉さ/試合での姿勢、タイプは軸から導出するラベル。相性＝性格の出発点＋公式戦で組んだイニングの積み重ね。結束＝顔ぶれの土台＋合宿・不和の上下。効きは既存の解決式経由・小さく |
 | docs/design/design-24 | 選手成績の詳細分析（親 issue #1905・**未実装**）。1球・1打席・1打球の記録を自校の試合だけ残し、指標はそこから計算（指標一覧表 §2〜§8＝承認済み）・切り口 §8・記録の中身 §9・判断事項 §12・見えない能力（弾道・選球眼の表示を消す）§13・画面の要件 §14 |
-| docs/design/design-25 | 能力の効きの検証（隠し能力の前提・段階0承認済み・段階1〜6は未実装）。能力の台帳（AbilityCatalog）を単一ソースに、掃引×詳細指標×1球トレースを繋ぐ。載せ忘れはテストで赤・期待は yaml・期待が無くても無効化を検出 §2／検査の段階 §3／能力ごとの経路と主指標 §4／疑わしい箇所 §6／判断事項 §7 |
+| docs/design/design-25 | 能力の効きの検証（隠し能力の前提・段階0〜2実装済み・段階3〜6は未実装）。能力の台帳（AbilityCatalog）を単一ソースに、掃引×詳細指標×1球トレースを繋ぐ。載せ忘れはテストで赤・期待は yaml・期待が無くても無効化を検出 §2／検査の段階 §3／能力ごとの経路と主指標 §4／疑わしい箇所 §6／判断事項 §7 |
 | docs/release/steam-roadmap | Steam 発売ロードマップ（段階0〜7・日付なし）。Windows のみ／体験版は2年目の夏まで・Steam DL版＋ブラウザ版／新タイトル＋実名の差し替え口／推奨スペック（仮）と計測の決め方 |
 
 ## 不変条件（違反するコードを書かない）
@@ -80,6 +80,8 @@ dotnet run --project engine/KokoSim.Balance -- \
   simulate-games --games 10000 --seed 42 --report out/games.md # フルゲーム単位（試合数）の統計レポート
 dotnet run --project engine/KokoSim.Balance -- \
   ability-sweep --games 2000 --report out/ability-sweep.md  # 能力を1つずつ20/80に振り結果が動くか（約8分・issue #840）
+dotnet run --project engine/KokoSim.Balance -- \
+  ability-sweep --metrics --games 300 --only contact,discipline --report out/ability-metrics.md  # 能力×指標の表（5段・設計書24の全指標・設計書25 段階2）
 ```
 
 - テストは必ず `-c Release` で回す（issue #361）。フルゲームシムは Debug だと約17倍遅く、日常ループが5分超になる。
@@ -177,8 +179,8 @@ dotnet run --project engine/KokoSim.Balance -- \
 | 指標の定義 / 指標の値 | MetricCatalog / MetricValue | 設計書24（未実装）。計算は MetricCalculator が単一ソース＝画面に式を書かない。値は分子・分母・状態（正常／サンプル不足／なし）と組で返す |
 | 切り口 | Split | 設計書24 §8（未実装）。打席・球を数えるか落とすかの条件（対左・得点圏・対強豪など） |
 | 満初速 | MaxExitVelocity | パワーで決まる打球初速の上限（`ContactModel` の maxExitKmh）。Hard／Med／Soft は初速÷満初速で切る（設計書24 §3） |
-| 能力の台帳 / 見える・見えない | AbilityCatalog・AbilityDefinition / AbilityVisibility(Shown/Hidden) | 設計書25（未実装）。能力1つ＝1行の単一ソース。掃引・期待（yaml）・トレース・設計書25 §4 がここの Id で繋がる。載せ忘れは日常ループで赤 |
-| 能力×指標の表 / 指標の期待 / 組み合わせの掃引 | AbilityMetricMatrix / MetricExpectation / AbilityPairSweep | 設計書25（未実装）。`ability-sweep --metrics` の出力・yaml の `metrics:`・`pairs:` |
+| 能力の台帳 / 見える・見えない | AbilityCatalog・AbilityDefinition / AbilityVisibility(Shown/Hidden) | 設計書25。能力1つ＝1行の単一ソース。掃引・期待（yaml）・トレース・設計書25 §4 がここの Id で繋がる。載せ忘れは日常ループで赤 |
+| 能力×指標の表 / 指標の期待 / 組み合わせの掃引 | AbilityMetricMatrix / MetricExpectation / AbilityPairSweep | 設計書25（表＝段階2で実装・期待と組み合わせは未実装）。`ability-sweep --metrics` の出力・yaml の `metrics:`・`pairs:` |
 
 ## 進め方
 
