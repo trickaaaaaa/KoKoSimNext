@@ -1516,6 +1516,19 @@ screens:
       - wait: 5
       - shot: 02-gallery
 
+  # ── 選手分析の部品（ドーナツ・打球方向図・指標タイル。製品の画面には載せない・設計書24 P5-1・#1958）──
+
+  - id: analytics-parts-1958
+    name: "選手分析の部品の見本帳（ドーナツ／打球方向図／指標タイル × 通常・サンプル不足・分母0。PlayerList の上に重ねる）"
+    size: {w: 1700, h: 900}
+    steps:
+      - new_game: {seed: 1}
+      - show: PlayerList
+      - wait: 5
+      - call: AnalyticsPartsGallery.Show("PlayerList")
+      - wait: 8
+      - shot: 01-parts
+
   # ── ホームのリデザイン（墨の帯・主役のカード・3列）──
 
   - id: home-redesign

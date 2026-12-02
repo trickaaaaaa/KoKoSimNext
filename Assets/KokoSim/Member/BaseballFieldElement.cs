@@ -107,7 +107,7 @@ namespace KokoSim.Unity.Member
         }
 
         // 中堅=0°・両翼(ファウル線上)=±45°。両翼距離と中堅距離を cos(2θ) で滑らかに補間したフェンス半径[m]。
-        private float FenceRadius(float thetaRad)
+        public float FenceRadius(float thetaRad)
         {
             return WingM + (CenterM - WingM) * Mathf.Cos(2f * thetaRad);
         }

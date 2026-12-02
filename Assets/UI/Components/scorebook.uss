@@ -631,3 +631,55 @@
 /* ── DialogButton の墨と削除色（セーブデータ画面の確認：上書き・読み込み＝墨／削除＝削除色） ── */
 .sbk .dlg-btn--ink { background-color: var(--sbk-text); color: var(--sbk-card); border-width: 0; }
 .sbk .dlg-btn--danger { background-color: var(--sbk-danger); color: var(--sbk-card); border-width: 0; }
+
+/* ── 選手分析の部品（設計書24 §14・issue #1958）：ドーナツ・打球方向図・指標タイル ──
+   色と大きさは .sbk のトークンだけ。分母0は値を「-」、サンプル不足は薄く（注記の文は出さない）。 */
+.sbk {
+    /* ドーナツの内訳色（4色。名前に頼らず輪と凡例の色見本で対応づける） */
+    --sbk-cat-1: #B9785A;
+    --sbk-cat-2: #4C8A5C;
+    --sbk-cat-3: #3A5E9E;
+    --sbk-cat-4: #8C867B;
+    --sbk-fs-tile-val: 32px;       /* 指標タイルの値 */
+    --sbk-tile-w: 184px;
+    --sbk-donut-d: 156px;          /* ドーナツの輪の直径 */
+    --sbk-dim-opacity: 0.38;       /* サンプル不足の薄さ */
+}
+
+.sbk .dn { flex-direction: row; align-items: center; flex-shrink: 0; }
+.sbk .dn__ring { width: var(--sbk-donut-d); height: var(--sbk-donut-d); flex-shrink: 0; color: var(--sbk-rule-soft); justify-content: center; align-items: center; }
+.sbk .dn__center { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: 0; padding: 0; -unity-text-align: middle-center; font-size: var(--fs-num-lg); color: var(--sbk-text); }
+.sbk .dn__legend { flex-grow: 1; flex-basis: 0; margin-left: var(--sp-4); min-width: 150px; }
+.sbk .dn__lg { flex-direction: row; align-items: center; height: 30px; }
+.sbk .dn__sw { width: 12px; height: 12px; margin-right: var(--sp-2); flex-shrink: 0; border-radius: var(--sbk-r-tag); }
+.sbk .dn__sw--cat-1 { background-color: var(--sbk-cat-1); }
+.sbk .dn__sw--cat-2 { background-color: var(--sbk-cat-2); }
+.sbk .dn__sw--cat-3 { background-color: var(--sbk-cat-3); }
+.sbk .dn__sw--cat-4 { background-color: var(--sbk-cat-4); }
+.sbk .dn__lg-name { flex-grow: 1; margin: 0; padding: 0; font-size: var(--fs-label); color: var(--sbk-sub); }
+.sbk .dn__lg-val { margin: 0 0 0 var(--sp-3); padding: 0; font-size: var(--fs-body); color: var(--sbk-text); -unity-text-align: middle-right; }
+.sbk .dn--dim .dn__ring { opacity: var(--sbk-dim-opacity); }
+.sbk .dn--dim .dn__lg-val,
+.sbk .dn--none .dn__lg-val,
+.sbk .dn--none .dn__center { color: var(--sbk-mute); }
+.sbk .dn--dim .dn__center { color: var(--sbk-mute); }
+
+.sbk .spray { position: relative; flex-grow: 1; flex-shrink: 0; align-self: stretch; min-width: 280px; }
+.sbk .spray__overlay { position: absolute; left: 0; right: 0; top: 0; bottom: 0; color: var(--sbk-text); }
+.sbk .spray__tag { position: absolute; align-items: center; translate: -50% -50%; }
+.sbk .spray__name { margin: 0; padding: 0; font-size: var(--fs-cap); color: var(--color-on-fill); }
+.sbk .spray__val { margin: 0; padding: 0; font-size: var(--fs-body); color: var(--color-on-fill); }
+.sbk .spray--dim .spray__tag { opacity: 0.55; }
+.sbk .spray--none .spray__val { opacity: 0.7; }
+
+.sbk .mtile { flex-shrink: 0; width: var(--sbk-tile-w); padding: var(--sp-3) var(--sp-4); background-color: var(--sbk-card); border-width: var(--sbk-line); border-color: var(--sbk-card-line); border-radius: var(--sbk-r-card); }
+.sbk .mtile:hover { border-color: var(--sbk-card-line-hover); }
+.sbk .mtile__name { margin: 0; padding: 0; font-size: var(--fs-label); color: var(--sbk-sub); }
+.sbk .mtile__main { flex-direction: row; align-items: flex-end; margin-top: var(--sp-1); }
+.sbk .mtile__value { margin: 0; padding: 0; font-size: var(--sbk-fs-tile-val); color: var(--sbk-text); }
+.sbk .mtile__den { margin: 0 0 var(--sp-1) var(--sp-2); padding: 0; font-size: var(--fs-cap); color: var(--sbk-mute); }
+.sbk .mtile__standing { flex-direction: row; align-items: center; margin-top: var(--sp-1); height: 24px; }
+.sbk .mtile__rank { margin: 0; padding: 0; font-size: var(--fs-cap); color: var(--sbk-text); }
+.sbk .mtile__pct { margin: 0 0 0 var(--sp-3); padding: 0; font-size: var(--fs-cap); color: var(--sbk-sub); }
+.sbk .mtile--dim .mtile__value { color: var(--sbk-mute-soft); }
+.sbk .mtile--none .mtile__value { color: var(--sbk-mute); }
