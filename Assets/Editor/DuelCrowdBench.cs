@@ -22,7 +22,7 @@ namespace KokoSim.UnityEditorTools
             (new Vector3(-30f, 7f, 50f), new Vector3(70f, 14f, 80f)),
         };
 
-        public static string Run(string model)
+        public static string Run(string model, bool withCrowd = true)
         {
             var asset = Resources.Load<DuelStadiumMesh>(DuelStadiumMesh.ResourceNameFor(model));
             if (asset == null) return "球場メッシュが無い: " + model;
@@ -37,6 +37,8 @@ namespace KokoSim.UnityEditorTools
             {
                 foreach (var part in asset.Parts)
                 {
+                    // 観客を抜いた球場だけの床（スタンド・芝・フェンス）。観客が増やした分を切り分けて読むため
+                    if (!withCrowd && part.Name.StartsWith(DuelCrowdBaker.PartPrefix)) continue;
                     var go = new GameObject(part.Name) { hideFlags = HideFlags.HideAndDontSave };
                     go.transform.SetParent(root.transform, false);
                     go.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
@@ -77,7 +79,7 @@ namespace KokoSim.UnityEditorTools
                         times[rep] = sw.Elapsed.TotalMilliseconds / Frames;
                     }
                     System.Array.Sort(times);
-                    sb.AppendLine($"{model}\tview{v}\t{times[1]:F2} ms/frame（3回の中央値。{times[0]:F2}〜{times[2]:F2}）");
+                    sb.AppendLine($"{model}{(withCrowd ? "" : "(観客なし)")}\tview{v}\t{times[1]:F2} ms/frame（3回の中央値。{times[0]:F2}〜{times[2]:F2}）");
                 }
             }
             finally
