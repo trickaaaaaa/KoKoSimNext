@@ -110,7 +110,7 @@ public static class AbilityCatalog
         {
             var cv = (v - BaseLevel) / 30.0;   // 20→-1（絶不調）／80→+1（絶好調）
             return p with { Condition = FormModel.Quantize(cv), ConditionValue = cv };
-        }, new[] { "Player.ConditionValue" }),
+        }, new[] { "Player.Condition", "Player.ConditionValue" }),
 
         // ── 性格（設計書23 §1・issue #932）。画面には見極めで傾きだけが出る＝数字は見せない ──
         // 統率は主将・伝令でだけ効く値なので単独では振らない（バッテリーの相性の場面で振る）。
