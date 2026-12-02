@@ -2749,3 +2749,44 @@ screens:
       - click: .tp-erow[5]
       - wait: 10
       - shot: {name: 01-regional-row5, h: 2800}
+
+  # ── 選手分析（設計書24 P5-2・#1959）──
+
+  - id: player-analytics-1959
+    name: "選手分析（記録なし→夏の県大会を消化→概要・打撃・打球・選球眼・大会別→選手詳細へ戻る）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - shot: 00-empty
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - shot: {name: 01-overview, h: 1400}
+      - click: .pa-rail__item[1]
+      - wait: 5
+      - shot: {name: 02-batting, h: 1400}
+      - click: .pa-rail__item[2]
+      - wait: 5
+      - shot: {name: 03-battedball, h: 1400}
+      - click: .pa-rail__item[3]
+      - wait: 5
+      - shot: {name: 04-discipline, h: 1400}
+      - click: .pa-rail__item[0]
+      - click: .seg-tab[2]
+      - wait: 5
+      - shot: {name: 05-overview-by-tournament, h: 1400}
+      - click: .seg-tab[0]
+      - click: pa-back
+      - wait: 8
+      - shot: 06-back-to-detail
