@@ -41,7 +41,7 @@ namespace KokoSim.Unity.Components
             popup.AddToClassList("f-body-bd");
             // 見た目は USS が届かない場所でも崩れないようにコードでも決めておく（墨の地に白の太字）。
             popup.style.position = Position.Absolute;
-            popup.style.backgroundColor = new Color32(0x1d, 0x1b, 0x18, 0xf2);
+            popup.style.backgroundColor = (Color)new Color32(0x1d, 0x1b, 0x18, 0xf2);
             popup.style.color = Color.white;
             popup.style.fontSize = 13;
             popup.style.maxWidth = 300;
