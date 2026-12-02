@@ -794,6 +794,8 @@ namespace KokoSim.Unity.Home
                 }
                 foreach (var k in AbilityKinds.All)
                 {
+                    // 弾道・選球眼は見えない能力＝数字の知らせは出さない（伸びは気づきで知らせる・issue #1914）。
+                    if (AbilityKinds.IsHidden(k)) continue;
                     var gained = p.Level(k) - before[k];
                     if (gained > 0)
                     {
@@ -996,6 +998,16 @@ namespace KokoSim.Unity.Home
                     return n.PitcherSenseReading is { } sense
                         ? name + " の投手センスは " + Tiers.FromStrength(sense) + " くらいかもしれない。"
                         : name + " について何か気づいた。";
+                case InsightTopic.HiddenAbilityGrowth:
+                    // 見えない能力（選球眼・弾道）の伸びを数字なしで知らせる（issue #1914）。断定しない（読み違えもある）。
+                    // 確かめる手段は選手分析の O-Swing%・GB%／FB%・Launch Angle。
+                    switch (n.HiddenGrowth)
+                    {
+                        case HiddenGrowthKind.Discipline: return name + "、ボール球に手を出さなくなってきたかもしれない。";
+                        case HiddenGrowthKind.LaunchUp: return name + "、打球が上がるようになってきたかもしれない。";
+                        case HiddenGrowthKind.LaunchDown: return name + "、打球が低く転がるようになってきたかもしれない。";
+                        default: return name + " について何か気づいた。";
+                    }
                 case InsightTopic.HighGrowthDomain:
                     return name + " は " + DomainJp(n.Domain) + " にまだ伸びる余地がありそうだ。";
                 case InsightTopic.LowGrowthDomain:

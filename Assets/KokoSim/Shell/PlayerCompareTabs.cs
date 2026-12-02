@@ -15,7 +15,7 @@ namespace KokoSim.Unity.Shell
         public bool HasA;
         public bool HasB;
         public int Winner;   // -1=A, 0=互角/該当なし, 1=B
-        // ランク併記（issue #326②）: Tiers.FromStrength(value) 一本化。弾道行（HideBar）は空のまま。
+        // ランク併記（issue #326②）: Tiers.FromStrength(value) 一本化。HideBar 行は空のまま。
         public string GradeA = "";
         public string GradeB = "";
         // 物理量表示（issue #94）: 球速行だけ km/h テキスト＋Levelバー幅を持つ。null/負なら Level 生値表示。
@@ -76,9 +76,6 @@ namespace KokoSim.Unity.Shell
             return list.ToArray();
         }
 
-        // 弾道はゴロ型〜フライ型のタイプ軸で優劣軸ではない（issue #219）。数値・バーではなくタイプラベルで表示する。
-        private static readonly string LaunchTendencyLabel = AbilityLabels.Jp(AbilityKind.LaunchTendency);
-
         /// <summary>
         /// そのタブの表が「単位つきの物理量」を含むか（issue #246）。値セルを広げないとラベルに重なるため、
         /// 切替は UiComponents.SetCompareUnitColumn（表ごと＝桁が揃う）。
@@ -108,19 +105,9 @@ namespace KokoSim.Unity.Shell
                 if (b != null) row.ValueB = get(b);
                 if (a != null && b != null)
                     row.Winner = row.ValueA > row.ValueB ? -1 : row.ValueA < row.ValueB ? 1 : 0;
-                if (label == LaunchTendencyLabel)
-                {
-                    row.HideBar = true;
-                    row.Winner = 0;
-                    if (a != null) row.TextA = LaunchTendencyLabels.Jp(row.ValueA);
-                    if (b != null) row.TextB = LaunchTendencyLabels.Jp(row.ValueB);
-                }
-                // ランク併記（issue #326②）: 弾道（タイプ軸・優劣なし）以外の全行にランクチップを出す。
-                if (!row.HideBar)
-                {
-                    if (a != null) row.GradeA = Tiers.FromStrength(row.ValueA).ToString();
-                    if (b != null) row.GradeB = Tiers.FromStrength(row.ValueB).ToString();
-                }
+                // ランク併記（issue #326②）: 全行にランクチップを出す。
+                if (a != null) row.GradeA = Tiers.FromStrength(row.ValueA).ToString();
+                if (b != null) row.GradeB = Tiers.FromStrength(row.ValueB).ToString();
                 rows.Add(row);
             }
             return rows;

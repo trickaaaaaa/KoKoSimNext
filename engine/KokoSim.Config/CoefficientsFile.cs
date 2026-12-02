@@ -1903,6 +1903,8 @@ public static class CoefficientsLoader
         public double HiddenSkillTopicProb { get; set; } = D.HiddenSkillTopicProb;
         public double PitcherSenseTopicProb { get; set; } = D.PitcherSenseTopicProb;
         public int PitcherSenseMisreadOffset { get; set; } = D.PitcherSenseMisreadOffset;
+        public double HiddenAbilityGrowthTopicProb { get; set; } = D.HiddenAbilityGrowthTopicProb;
+        public int HiddenGrowthLookbackSamples { get; set; } = D.HiddenGrowthLookbackSamples;
         public double PitcherTalentSenseMin { get; set; } = D.PitcherTalentSenseMin;
         public double PitcherTalentGapMin { get; set; } = D.PitcherTalentGapMin;
         public double PitcherTalentHintProb { get; set; } = D.PitcherTalentHintProb;
@@ -1926,6 +1928,8 @@ public static class CoefficientsLoader
             HiddenSkillTopicProb = HiddenSkillTopicProb,
             PitcherSenseTopicProb = PitcherSenseTopicProb,
             PitcherSenseMisreadOffset = PitcherSenseMisreadOffset,
+            HiddenAbilityGrowthTopicProb = HiddenAbilityGrowthTopicProb,
+            HiddenGrowthLookbackSamples = HiddenGrowthLookbackSamples,
             PitcherTalentSenseMin = PitcherTalentSenseMin,
             PitcherTalentGapMin = PitcherTalentGapMin,
             PitcherTalentHintProb = PitcherTalentHintProb,

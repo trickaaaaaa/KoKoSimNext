@@ -11,8 +11,6 @@ namespace KokoSim.Unity.Match
     {
         /// <summary>0〜100の優劣軸。ランクチップ＋数値で出してよい。</summary>
         Rank,
-        /// <summary>タイプ軸（弾道）。優劣が無いのでランク色を付けない（issue #219）。</summary>
-        Type,
         /// <summary>単位つきの物理量（球速 km/h）。ランク化せず実寸で出す（issue #94）。</summary>
         Unit,
     }
@@ -59,14 +57,13 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// 野手能力の列（打撃・走塁・守備＋精神力）。
         /// 並びはメンバー設定・スタメン設定（<c>PlayerCompareTabs</c>）と同じ相対順にする
-        /// ＝画面をまたいでも目が滑らない。ここに無いのは バント／送球／リード の3つ（向こうにだけ有る）。
+        /// ＝画面をまたいでも目が滑らない。ここに無いのは バント／送球／リード の3つ（向こうにだけ有る）と、
+        /// 見えない能力の弾道・選球眼（issue #1914）。
         /// </summary>
         public static readonly IReadOnlyList<AbilityColumn> Fielder = new[]
         {
-            Col(AbilityKind.LaunchTendency, "弾", AbilityColumnKind.Type, p => p?.LaunchTendency ?? -1),
             Col(AbilityKind.Contact, "ミ", p => p?.Contact ?? -1),
             Col(AbilityKind.Power, "パ", p => p?.Power ?? -1),
-            Col(AbilityKind.Discipline, "選", p => p?.Discipline ?? -1),
             Col(AbilityKind.Speed, "走", p => p?.Speed ?? -1),
             Col(AbilityKind.Steal, "盗", p => p?.Steal ?? -1),
             Col(AbilityKind.Baserunning, "塁", p => p?.Baserunning ?? -1),
@@ -142,13 +139,13 @@ namespace KokoSim.Unity.Match
         /// 2人ぶんの比較行（<c>msub-cmp-rows</c> が引く）。<see cref="AbilityColumn.OnPitchChart"/> の列は
         /// 落とす＝球速・球威はカードの持ち球チャートが担当し、表に二度出さない（issue #560 / #1033）。
         /// </summary>
-        public static IEnumerable<(string Label, int A, int B, bool TypeAxis)> CompareRows(
+        public static IEnumerable<(string Label, int A, int B)> CompareRows(
             Player a, Player b, bool pitcherView)
         {
             foreach (var c in pitcherView ? Pitcher : Fielder)
             {
                 if (c.OnPitchChart) continue;
-                yield return (c.Label, c.Get(a), c.Get(b), c.Kind == AbilityColumnKind.Type);
+                yield return (c.Label, c.Get(a), c.Get(b));
             }
         }
     }

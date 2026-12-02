@@ -234,10 +234,8 @@ namespace KokoSim.Unity.Players
             v.PitcherAbilities.Add(Bar(p, AbilityKind.Stamina, AbilityLabels.Jp(AbilityKind.Stamina)));
             v.PitcherAbilities.Add(Bar(p, AbilityKind.PitchRank, AbilityLabels.Jp(AbilityKind.PitchRank)));
 
-            v.FielderAbilities.Add(Bar(p, AbilityKind.LaunchTendency, "弾道"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.Contact, "ミート"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.Power, "パワー"));
-            v.FielderAbilities.Add(Bar(p, AbilityKind.Discipline, "選球眼"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.Speed, "走力"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.ArmStrength, "肩"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.ThrowAccuracy, AbilityLabels.Jp(AbilityKind.ThrowAccuracy)));
@@ -309,13 +307,13 @@ namespace KokoSim.Unity.Players
         // ===== 成長推移（設計書06 §3.2・issue #1027） =====
 
         /// <summary>
-        /// 分野タブの中身。並びと顔ぶれは左の能力表と同じ（弾道は優劣の軸でないので線にしない）。
+        /// 分野タブの中身。並びと顔ぶれは左の能力表と同じ（弾道・選球眼は見えない能力なので線にしない・issue #1914）。
         /// どの分野を見るかはプレイヤーが選ぶ＝投手/野手の判定でタブや線を出し分けない（Issue #93）。
         /// 色は練習メニュー色（その能力を伸ばす練習と同じ色）。
         /// </summary>
         private static readonly (AbilityKind Kind, string Color)[][] GrowthFields =
         {
-            new[] { (AbilityKind.Contact, "batting"), (AbilityKind.Power, "power"), (AbilityKind.Discipline, "discipline") },
+            new[] { (AbilityKind.Contact, "batting"), (AbilityKind.Power, "power") },
             new[] { (AbilityKind.Velocity, "velocity"), (AbilityKind.Control, "pitching"), (AbilityKind.Stamina, "running"),
                     (AbilityKind.PitchRank, "breaking"), (AbilityKind.Stuff, "strength") },
             new[] { (AbilityKind.Speed, "baserun"), (AbilityKind.ArmStrength, "throwing"), (AbilityKind.ThrowAccuracy, "bunt"),
@@ -363,12 +361,6 @@ namespace KokoSim.Unity.Players
         private static AbilityBar Bar(DevelopingPlayer p, AbilityKind k, string label)
         {
             var v = p.Level(k);
-            // 弾道はゴロ型〜フライ型のタイプ軸で優劣軸ではない（issue #219）。ランクチップ＋バーではなく
-            // タイプラベルのみを表示する（内部値 v 自体は変えない）。
-            if (k == AbilityKind.LaunchTendency)
-            {
-                return new AbilityBar { Label = label, Value = v, TypeLabel = LaunchTendencyLabels.Jp(v) };
-            }
             return new AbilityBar
             {
                 Label = label,

@@ -77,17 +77,26 @@ namespace KokoSim.Unity.Shell
         /// <summary>
         /// 実際に上がった能力を「ミート ＋4・パワー ＋4」の形にする（issue #694。上限で止まった分は載らない）。
         /// 精神力の上昇（大舞台）も同じ列に並べる。球速だけは km/h の伸びで出す（issue #864。0km/h に丸まるときは「球速 アップ」）。
+        /// 弾道・選球眼は見えない能力なので載せない（issue #1914）。全部が見えない能力のときは空文字を返す。
         /// </summary>
         private static string GainsText(GrowthNotice n)
         {
             var parts = new System.Collections.Generic.List<string>();
             foreach (var g in n.Gains)
             {
+                if (AbilityKinds.IsHidden(g.Ability)) continue;
                 var amount = GrowthGainDisplay.Amount(n.Player, g);
                 parts.Add(AbilityLabels.Jp(g.Ability) + (amount.Length > 0 ? " " + amount : " アップ"));
             }
             if (n.MentalGain > 0) parts.Add("精神力 ＋" + n.MentalGain);
             return string.Join("・", parts);
+        }
+
+        /// <summary>通知フィードの末尾に付ける「（ミート ＋4・パワー ＋4）」。載せる能力が無ければ空。</summary>
+        private static string GainsParen(GrowthNotice n)
+        {
+            var text = GainsText(n);
+            return text.Length > 0 ? "（" + text + "）" : "";
         }
 
         /// <summary>結果行の形「パワーが ＋4、ミートが ＋4」（<see cref="GainsText"/> と同じ材料）。</summary>
@@ -96,6 +105,7 @@ namespace KokoSim.Unity.Shell
             var parts = new System.Collections.Generic.List<string>();
             foreach (var g in n.Gains)
             {
+                if (AbilityKinds.IsHidden(g.Ability)) continue;
                 var amount = GrowthGainDisplay.Amount(n.Player, g);
                 parts.Add(AbilityLabels.Jp(g.Ability) + "が" + (amount.Length > 0 ? " " + amount : ""));
             }
@@ -113,9 +123,9 @@ namespace KokoSim.Unity.Shell
             switch (n.Type)
             {
                 case GrowthEventType.Awakening:
-                    return who + " が覚醒した（" + GainsText(n) + "）";
+                    return who + " が覚醒した" + GainsParen(n);
                 case GrowthEventType.GrandAwakening:
-                    return who + " が大覚醒した（" + GainsText(n) + "）";
+                    return who + " が大覚醒した" + GainsParen(n);
                 case GrowthEventType.GrowthSurge:
                     return who + " の" + DomainJp(n.Domain) + "に伸びしろが見えた";
                 case GrowthEventType.NewPitch:
@@ -123,9 +133,9 @@ namespace KokoSim.Unity.Shell
                 case GrowthEventType.PitchRefined:
                     return who + " の" + PitchJp(n) + "が良くなった";
                 case GrowthEventType.BigStage:
-                    return who + " が大舞台で化けた（" + GainsText(n) + "）";
+                    return who + " が大舞台で化けた" + GainsParen(n);
                 case GrowthEventType.Breakthrough:
-                    return who + " がコツを掴んだ（" + GainsText(n) + "）";
+                    return who + " がコツを掴んだ" + GainsParen(n);
                 case GrowthEventType.Slump:
                     return who + " がスランプに入った（" + n.Player.SlumpWeeks + " 週）";
                 case GrowthEventType.Plateau:
@@ -153,7 +163,13 @@ namespace KokoSim.Unity.Shell
                 case GrowthEventType.GrandAwakening:
                 case GrowthEventType.BigStage:
                 case GrowthEventType.Breakthrough:
-                    return PresentedEffect.Good(who + " の" + GainsSentence(n) + " 上がった！");
+                    {
+                        var sentence = GainsSentence(n);
+                        // 上がったのが見えない能力だけのときは、数字を出さず分野で言う（issue #1914）。
+                        return PresentedEffect.Good(sentence.Length > 0
+                            ? who + " の" + sentence + " 上がった！"
+                            : who + " の" + DomainJp(n.Domain) + "が上がった！");
+                    }
                 case GrowthEventType.GrowthSurge:
                     // その場では能力が動かない＝数字は伸びしろの話として書く（上限も上がった分だけ添える）。
                     return PresentedEffect.Good(who + " の" + DomainJp(n.Domain) + "の伸びしろが広がった！"

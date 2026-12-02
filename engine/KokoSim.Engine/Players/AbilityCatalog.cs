@@ -79,9 +79,9 @@ public static class AbilityCatalog
         A("power", "パワー", AbilityScope.AllPlayers, AbilityEntry.Batting,
             (p, v) => p with { Power = Disp(v) }, new[] { "Player.Power" }),
         A("launch", "弾道", AbilityScope.AllPlayers, AbilityEntry.None,
-            (p, v) => p with { LaunchTendency = (int)v }, new[] { "Player.LaunchTendency" }),
+            (p, v) => p with { LaunchTendency = (int)v }, new[] { "Player.LaunchTendency" }, AbilityVisibility.Hidden),
         A("discipline", "選球眼", AbilityScope.AllPlayers, AbilityEntry.Batting,
-            (p, v) => p with { Discipline = Disp(v) }, new[] { "Player.Discipline" }),
+            (p, v) => p with { Discipline = Disp(v) }, new[] { "Player.Discipline" }, AbilityVisibility.Hidden),
         A("bunt", "バント", AbilityScope.AllPlayers, AbilityEntry.Batting,
             (p, v) => p with { Bunt = Disp(v) }, new[] { "Player.Bunt" }),
 
