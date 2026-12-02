@@ -415,6 +415,7 @@ public static class CoefficientsLoader
     {
         public Dictionary<string, int>? GeneralByRegion { get; set; }
         public int? KantoTokyoShared { get; set; }
+        public CenturyBerthDto? Century { get; set; }
 
         public SenbatsuBerths ToModel()
         {
@@ -423,8 +424,40 @@ public static class CoefficientsLoader
             {
                 GeneralByRegion = GeneralByRegion ?? d.GeneralByRegion,
                 KantoTokyoShared = KantoTokyoShared ?? d.KantoTokyoShared,
+                Century = Century?.ToModel() ?? d.Century,
             };
         }
+    }
+
+    private sealed class CenturyBerthDto
+    {
+        private static readonly CenturyBerthCoefficients D = new();
+        public int Count { get; set; } = D.Count;
+        public int LargePrefectureEntrantThreshold { get; set; } = D.LargePrefectureEntrantThreshold;
+        public int RankThresholdLarge { get; set; } = D.RankThresholdLarge;
+        public int RankThresholdSmall { get; set; } = D.RankThresholdSmall;
+        public int MinYearsAway { get; set; } = D.MinYearsAway;
+        public double BaseWeight { get; set; } = D.BaseWeight;
+        public double PublicBonus { get; set; } = D.PublicBonus;
+        public double YearsAwayWeight { get; set; } = D.YearsAwayWeight;
+        public double MaxYearsAwayForWeight { get; set; } = D.MaxYearsAwayForWeight;
+        public double NeverAppearedYearsEquivalent { get; set; } = D.NeverAppearedYearsEquivalent;
+        public double RankWeight { get; set; } = D.RankWeight;
+
+        public CenturyBerthCoefficients ToModel() => new()
+        {
+            Count = Count,
+            LargePrefectureEntrantThreshold = LargePrefectureEntrantThreshold,
+            RankThresholdLarge = RankThresholdLarge,
+            RankThresholdSmall = RankThresholdSmall,
+            MinYearsAway = MinYearsAway,
+            BaseWeight = BaseWeight,
+            PublicBonus = PublicBonus,
+            YearsAwayWeight = YearsAwayWeight,
+            MaxYearsAwayForWeight = MaxYearsAwayForWeight,
+            NeverAppearedYearsEquivalent = NeverAppearedYearsEquivalent,
+            RankWeight = RankWeight,
+        };
     }
 
     private sealed class MercyRuleDto

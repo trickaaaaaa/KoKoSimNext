@@ -20,6 +20,10 @@ public static class SenbatsuAnnounceScene
     public const string NotSelectedEventId = "senbatsu_not_selected";
     public const string NotEnteredEventId = "senbatsu_not_entered";
 
+    /// <summary>自校が21世紀枠で選ばれたときの専用の場面（issue #1866・オーナー決定2026-12-01）。
+    /// 一般選考と同じ激励金（<c>senbatsu_berth_donation</c>）の前に積む。</summary>
+    public const string CenturySelectedEventId = "senbatsu_century_selected";
+
     public static SenbatsuAnnounceKind KindOf(bool selected, bool enteredRegional)
         => selected ? SenbatsuAnnounceKind.Selected
             : enteredRegional ? SenbatsuAnnounceKind.NotSelected

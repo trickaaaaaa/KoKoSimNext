@@ -34,6 +34,9 @@ public static class TournamentForkKeys
     public const ulong SummerPrefecture = 0xF00D_0000UL;
     public const ulong AutumnPrefecture = 0xACE0_0000UL;
     public const ulong RegionalRegion = 0xB10C_0000UL;
+    /// <summary>21世紀枠の重み付き抽選（issue #1866）。<see cref="AutumnFlowEngine"/> の年次 rng から直接分岐する
+    /// （県・地区ごとの可変混ぜは無し＝1年に1回だけ消費）。</summary>
+    public const ulong CenturyBerthDraw = 0x2151_0000UL;
 
     // --- 1大会の乱数から分岐するもの ---
     public const ulong TournamentDraw = 0x44_52_41_57UL;      // 'DRAW'
@@ -58,6 +61,7 @@ public static class TournamentForkKeys
     {
         new(nameof(SummerPrefecture), SummerPrefecture, PrefectureIdBits | SplitBits, ForkScope.SummerRoot),
         new(nameof(AutumnPrefecture), AutumnPrefecture, PrefectureIdBits, ForkScope.AutumnRoot),
+        new(nameof(CenturyBerthDraw), CenturyBerthDraw, 0, ForkScope.AutumnRoot),
         new(nameof(RegionalRegion), RegionalRegion, 0xFFFF_FFFFUL, ForkScope.RegionalRoot),
         new(nameof(TournamentDraw), TournamentDraw, 0, ForkScope.Tournament),
         new(nameof(RegionalPlayoffDraw), RegionalPlayoffDraw, 0, ForkScope.Tournament),

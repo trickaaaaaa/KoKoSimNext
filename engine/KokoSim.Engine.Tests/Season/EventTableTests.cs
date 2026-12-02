@@ -186,6 +186,8 @@ events:
             // マネージャーの引き継ぎ（issue #1430）。IDは TeamManagerLifecycle の定数で引く。
             KokoSim.Engine.Career.TeamManagerLifecycle.EventId,
             "senbatsu_berth_donation", "senbatsu_draw", "senbatsu_not_selected", "senbatsu_not_entered",
+            // 21世紀枠で選ばれた年の専用の場面（issue #1866）。IDは SenbatsuAnnounceScene の定数で引く。
+            SenbatsuAnnounceScene.CenturySelectedEventId,
             "booster_club_fund", "gear_broken", "local_company_support",
             "outside_coach_visit", "self_practice_awakened", "exam_week_slump",
             "region_snow_indoor", "region_local_festival", "region_urban_ground_share",

@@ -28,8 +28,9 @@ namespace KokoSim.Unity.Shell
         private const int ManagerSchoolId = -1;
 
         /// <summary>
-        /// 地区大会・明治神宮大会が終わった時点でセンバツ32校を確定し控える。乱数は引かない
-        /// （<see cref="SenbatsuSelection.Select"/> は既に決まった順位から機械的に選ぶだけ）。
+        /// 地区大会・明治神宮大会が終わった時点でセンバツ32校を確定し控える。一般選考は既に決まった順位から
+        /// 機械的に選ぶだけで乱数を引かないが、21世紀枠（issue #1866）は専用の Fork した乱数で重み付き抽選する
+        /// （本編の乱数列は進めない＝<see cref="GameSeed.Master"/> から新しく立てる独立列）。
         /// </summary>
         public static void ContinueFrom(
             string myRegion, IReadOnlyList<int> myRegionPlacement,
@@ -48,9 +49,19 @@ namespace KokoSim.Unity.Shell
             if (mine != null) foreach (var kv in mine) lossMargins[kv.Key] = kv.Value;
             foreach (var r in otherRegions) foreach (var kv in r.LossMargins) lossMargins[kv.Key] = kv.Value;
 
-            var field = SenbatsuSelection.Select(placements, new SenbatsuBerths(), jinguChampionRegion, lossMargins);
+            var berths = new SenbatsuBerths();
+            var calendarYear = SeasonClock.TournamentCalendarYear(TournamentKind.SenbatsuKoshien, yearIndex);
+            var centuryCandidates = BuildCenturyCandidates();
+            var centuryRng = new Xoshiro256Random(GameSeed.Master ^ (ulong)(9650 + yearIndex * 10));
+
+            // 21世紀枠で自校が選ばれたかを知るため、一般選考（＋神宮枠）だけの結果と比べる（issue #1866）。
+            var generalOnly = SenbatsuSelection.Select(placements, berths, jinguChampionRegion, lossMargins);
+            var field = SenbatsuSelection.Select(
+                placements, berths, jinguChampionRegion, lossMargins,
+                centuryCandidates, GameSession.Current.Records, calendarYear, centuryRng);
             var fieldIds = field.Select(s => s.Id).ToList();
-            GameSession.Current.SetPendingSenbatsuField(fieldIds, jinguChampionRegion);
+            var managerIsCentury = field.Any(s => s.Id == ManagerSchoolId) && generalOnly.All(s => s.Id != ManagerSchoolId);
+            GameSession.Current.SetPendingSenbatsuField(fieldIds, jinguChampionRegion, managerIsCentury);
 
             // 選出校の地区大会成績を背景で打ち直す（設計書05 §1.5b）。選考発表までに終わっていれば
             // 「選手一人一人の地区大会成績」が実測で埋まる。終わっていなくても進行は止まらない（読み物なので）。
@@ -81,6 +92,7 @@ namespace KokoSim.Unity.Shell
 
             var selected = fieldIds.Contains(ManagerSchoolId);
             var entered = ManagerEnteredRegional();
+            var selectedViaCentury = GameSession.Current.PendingSenbatsuManagerIsCentury;   // 消費前に控えを読む
             GameSession.Current.ClearRegionalPlacement();   // 次の年へ持ち越さない（出場判定が前年の値に化けるのを防ぐ）
             GameSession.Current.SetPendingSenbatsuField(new List<int>(), "");   // 発表済み＝消費する
             var title = Title(yearIndex);
@@ -97,6 +109,10 @@ namespace KokoSim.Unity.Shell
             }
             else
             {
+                // 21世紀枠で選ばれた年は専用の場面を先に出す（オーナー決定2026-12-01「自校が選ばれたとき専用の会話」）。
+                // 激励金（PushBerthDonation）は一般選考と同じものを続けて出す。
+                if (selectedViaCentury)
+                    EventService.Push(SenbatsuAnnounceScene.CenturySelectedEventId, subjectName: null, effect: null);
                 PushBerthDonation();
             }
 
@@ -180,6 +196,33 @@ namespace KokoSim.Unity.Shell
             {
                 var s = id == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(id);
                 if (s != null) list.Add(s);
+            }
+            return list;
+        }
+
+        /// <summary>21世紀枠（issue #1866）の候補を全47県の秋の県大会の順位＋参加校数から組む。他46県は背景シム
+        /// （<see cref="AutumnBackgroundSim.PrefectureResults"/>・この時点で確定済み＝<see cref="JinguEntry.ComputeOtherRegions"/>
+        /// が直前に同じ値を読んでいる）、自県は <see cref="GameSession.LastAutumnPlacementIds"/>（全参加校の順位）。
+        /// 地区大会の出場枠に絞られる前の全員が候補の対象になる。</summary>
+        private static List<CenturyCandidate> BuildCenturyCandidates()
+        {
+            var list = new List<CenturyCandidate>();
+            var myPlacement = GameSession.Current.LastAutumnPlacementIds;
+            if (myPlacement != null && myPlacement.Count > 0)
+            {
+                for (var i = 0; i < myPlacement.Count; i++)
+                {
+                    var s = myPlacement[i] == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(myPlacement[i]);
+                    if (s != null) list.Add(new CenturyCandidate(s, i + 1, myPlacement.Count));
+                }
+            }
+            foreach (var r in AutumnBackgroundSim.PrefectureResults)
+            {
+                for (var i = 0; i < r.PlacementIds.Count; i++)
+                {
+                    var s = NationService.SchoolById(r.PlacementIds[i]);
+                    if (s != null) list.Add(new CenturyCandidate(s, i + 1, r.EntrantCount));
+                }
             }
             return list;
         }

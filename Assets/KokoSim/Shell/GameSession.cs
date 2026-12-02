@@ -393,6 +393,10 @@ namespace KokoSim.Unity.Shell
         /// <summary>選考発表時点の神宮枠地区（表示用）。空文字＝該当なし。</summary>
         public string PendingSenbatsuJinguRegion { get; private set; } = "";
 
+        /// <summary>自校が21世紀枠で選ばれたか（issue #1866・オーナー決定2026-12-01「自校が選ばれたとき専用の会話」）。
+        /// 一般選考で選ばれた年は false。<see cref="SenbatsuEntry.Announce"/> が読んで専用の会話を出し分ける。</summary>
+        public bool PendingSenbatsuManagerIsCentury { get; private set; }
+
         // ===== 発表済み・開幕週待ちのセンバツ（issue #1864） =====
         // 選考発表週（第42週）は発表の場面だけを出して通常モードに戻り、開幕日（既定3月19日）が入る
         // 暦週になったら大会モード（自校選出）／観るだけのセンバツ（選外・非候補）へ入る。その間の控え。
@@ -523,11 +527,13 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public string PendingSenbatsuChampion { get; private set; }
 
-        /// <summary>センバツ選考結果を控える（<see cref="JinguEntry"/> から呼ぶ。乱数は消費しない）。</summary>
-        public void SetPendingSenbatsuField(IReadOnlyList<int> fieldIds, string jinguRegion)
+        /// <summary>センバツ選考結果を控える（<see cref="JinguEntry"/> から呼ぶ。乱数は消費しない）。
+        /// <paramref name="managerIsCentury"/>＝自校が21世紀枠で選ばれたか（issue #1866。既定false）。</summary>
+        public void SetPendingSenbatsuField(IReadOnlyList<int> fieldIds, string jinguRegion, bool managerIsCentury = false)
         {
             PendingSenbatsuFieldIds = new List<int>(fieldIds);
             PendingSenbatsuJinguRegion = jinguRegion ?? "";
+            PendingSenbatsuManagerIsCentury = managerIsCentury;
         }
 
         /// <summary>観るだけのセンバツを開く（<see cref="SenbatsuEntry"/> から呼ぶ）。対話モードには入らない。</summary>
@@ -1560,6 +1566,7 @@ namespace KokoSim.Unity.Shell
             s.Senbatsu = CaptureSpectatedSenbatsu();
             s.PendingSenbatsuFieldIds = new List<int>(PendingSenbatsuFieldIds);
             s.PendingSenbatsuJinguRegion = PendingSenbatsuJinguRegion;
+            s.PendingSenbatsuManagerIsCentury = PendingSenbatsuManagerIsCentury;
             s.PendingSenbatsuOpeningFieldIds = new List<int>(PendingSenbatsuOpeningFieldIds);
             s.PendingSenbatsuOpeningTitle = PendingSenbatsuOpeningTitle;
             s.PendingSenbatsuOpeningYearIndex = PendingSenbatsuOpeningYearIndex;
@@ -1688,6 +1695,7 @@ namespace KokoSim.Unity.Shell
             PendingSenbatsuFieldIds = s.PendingSenbatsuFieldIds != null
                 ? new List<int>(s.PendingSenbatsuFieldIds) : new List<int>();
             PendingSenbatsuJinguRegion = s.PendingSenbatsuJinguRegion ?? "";
+            PendingSenbatsuManagerIsCentury = s.PendingSenbatsuManagerIsCentury;   // 旧セーブは既定false（一般選考扱い）
             // 開幕週待ちの控え（issue #1864）。旧セーブには無いので null→空（控えなし）で読む。
             PendingSenbatsuOpeningFieldIds = s.PendingSenbatsuOpeningFieldIds != null
                 ? new List<int>(s.PendingSenbatsuOpeningFieldIds) : new List<int>();
@@ -1803,6 +1811,7 @@ namespace KokoSim.Unity.Shell
             PendingSenbatsuChampion = null;
             PendingSenbatsuFieldIds = new List<int>();
             PendingSenbatsuJinguRegion = "";
+            PendingSenbatsuManagerIsCentury = false;
             PendingSenbatsuOpeningFieldIds = new List<int>();
             PendingSenbatsuOpeningTitle = "";
             PendingSenbatsuOpeningYearIndex = 0;
