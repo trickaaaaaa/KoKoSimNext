@@ -252,6 +252,25 @@ namespace KokoSim.Unity.Analytics
             return view;
         }
 
+        /// <summary>
+        /// 2人の値のどちらが良いか（-1＝A・1＝B・0＝同じか比べられない）。指標の向き（Baseline）で決め、
+        /// 優劣の無い指標・どちらかが「正常」でない値は比べない（順位と同じ扱い・issue #1961）。
+        /// </summary>
+        public static int Better(MetricDefinition def, MetricValue a, MetricValue b)
+        {
+            if (def.Baseline == MetricBaseline.None || a == null || b == null) return 0;
+            if (a.State != MetricState.Normal || b.State != MetricState.Normal || a.Value is not { } x || b.Value is not { } y) return 0;
+            if (System.Math.Abs(x - y) < 1e-9) return 0;
+            var aBetter = def.Baseline == MetricBaseline.HigherIsBetter ? x > y : x < y;
+            return aBetter ? -1 : 1;
+        }
+
+        /// <summary>［比較］に並べる指標（打撃タブの表と同じ。2026-12-02 オーナー決定）。</summary>
+        public static readonly string[] CompareBatting = { "A12", "A13", "A14", "A15", "A19", "A20", "A18", "A2", "A4", "A7", "A8", "A11", "A16", "A17" };
+        public static readonly string[] CompareQuality = { "B6", "B8", "B7", "B1", "B2", "B3", "B4", "B5", "B13", "B14", "B15", "B16", "B9", "B10", "B11", "B12" };
+        public static readonly string[] CompareDiscipline = { "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9" };
+        public static readonly string[] ComparePitching = { "D2", "D14", "D18", "D10", "D17", "D9", "D8", "D15", "D16", "D13", "D3", "D7" };
+
         /// <summary>球種別の表に出す指標（回転数 F5 は出さない＝設計書24 §12 判断14）。</summary>
         public static readonly string[] PitchTypeColumns =
             { "F1", "F2", "F3", "F4", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14" };

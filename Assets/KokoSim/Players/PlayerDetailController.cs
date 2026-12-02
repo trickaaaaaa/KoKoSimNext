@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 using KokoSim.Unity.Shell;
@@ -168,6 +169,9 @@ namespace KokoSim.Unity.Players
             RenderStats();
         }
 
+        private static readonly HashSet<string> SummaryBatting = new HashSet<string> { "試合", "打率", "本塁打", "打点", "OPS", "盗塁" };
+        private static readonly HashSet<string> SummaryPitching = new HashSet<string> { "登板", "防御率", "投球回", "奪三振", "WHIP", "K/9" };
+
         private void RenderStats()
         {
             if (_view == null) return;
@@ -182,45 +186,14 @@ namespace KokoSim.Unity.Players
                 return;
             }
 
+            // 成績タブは要約と入口（2026-12-02 オーナー決定・issue #1961）。主要な数だけを残し、
+            // 詳しい指標・球種別は「選手分析」の画面へ寄せた。大会別の表はこのタブに残す。
             var s = _scope == 1 ? _view.OfficialStatsFull : _view.CareerStatsFull;
-            FillCells("bat-cells", s.Batting);
-            FillCells("pit-cells", s.Pitching);
-            RenderPitchTypeRows(s.PitchTypeBattingAgainst);
+            FillCells("bat-cells", s.Batting.Where(c => SummaryBatting.Contains(c.Label)).ToList());
+            FillCells("pit-cells", s.Pitching.Where(c => SummaryPitching.Contains(c.Label)).ToList());
             SetDisplay("bat-card", s.HasBatting);
             SetDisplay("pit-card", s.HasPitching);
-            SetDisplay("pitchtype-card", s.PitchTypeBattingAgainst.Count > 0);
             SetDisplay("stats-empty", !s.HasBatting && !s.HasPitching);
-        }
-
-        // 球種別被打率（issue #180）: 球種名（見出し）＋打数/安打/本塁打/被打率（統計セル行）。
-        // 大会別アーカイブの pd2-trow と同じ構造（部品辞書の外に出ない）。
-        private void RenderPitchTypeRows(List<PitchTypeStatRow> rows)
-        {
-            var box = _root.Q<VisualElement>("pitchtype-rows");
-            if (box == null) return;
-            box.Clear();
-            foreach (var r in rows)
-            {
-                var row = new VisualElement();
-                row.AddToClassList("pd2-trow");
-
-                var head = new VisualElement();
-                head.AddToClassList("pd2-trow__head");
-                var slot = new Label(r.Label);
-                slot.AddToClassList("pd2-trow__slot");
-                head.Add(slot);
-                row.Add(head);
-
-                var grid = new VisualElement();
-                grid.AddToClassList("pd2-statgrid");
-                grid.Add(BuildStatCell(new StatCell("被打数", r.AtBats)));
-                grid.Add(BuildStatCell(new StatCell("被安打", r.Hits)));
-                grid.Add(BuildStatCell(new StatCell("被本塁打", r.HomeRuns)));
-                grid.Add(BuildStatCell(new StatCell("被打率", r.Average)));
-                row.Add(grid);
-
-                box.Add(row);
-            }
         }
 
         private void FillCells(string container, List<StatCell> cells)

@@ -24,11 +24,15 @@ namespace KokoSim.Unity.Analytics
             ("pa-page-batting", "打撃"), ("pa-page-pitching", "投球"), ("pa-page-compare", "比較"),
         };
         private const int PitchingTab = 1;
+        private const int CompareTab = 2;
 
         // タブ・範囲の選択は画面が持つ（選手を替えても留まる）。
         private int _tab;
         private int _scope;
         private int _tournIndex;
+        /// <summary>比べる相手（名簿の添字。-1＝まだ選んでいない）。［比較］タブを開いている間に一覧で押すと決まる。</summary>
+        private int _compareIndex = -1;
+        private PlayerAnalyticsView _compareView;
 
         private readonly PlayerAnalyticsState _state = new PlayerAnalyticsState();
         private VisualElement _root;
@@ -88,6 +92,13 @@ namespace KokoSim.Unity.Analytics
                 row.Add(UiComponents.GradeChip(r.GradeYear, UiComponents.GradeChipSize.Sm));
                 row.RegisterCallback<ClickEvent>(_ =>
                 {
+                    // ［比較］タブの間は、押した選手が比べる相手になる（1人目は替えない＝issue #1961）。
+                    if (_tab == CompareTab)
+                    {
+                        _compareIndex = index == PlayerSelection.Index ? -1 : index;
+                        RenderCompare();
+                        return;
+                    }
                     if (PlayerSelection.Index == index) return;
                     PlayerSelection.Index = index;
                     Render();
@@ -109,7 +120,7 @@ namespace KokoSim.Unity.Analytics
                 var item = new Label(Tabs[i].Label);
                 item.AddToClassList("pa-tab");
                 item.AddToClassList("f-body-md");
-                item.RegisterCallback<ClickEvent>(_ => { _tab = index; ApplyTab(); });
+                item.RegisterCallback<ClickEvent>(_ => { _tab = index; ApplyTab(); RenderCompare(); });
                 host.Add(item);
                 _tabItems.Add(item);
             }
@@ -151,6 +162,7 @@ namespace KokoSim.Unity.Analytics
 
             RenderBatting();
             if (_view.HasPitching) RenderPitching();
+            RenderCompare();
 
             ApplyTab();
         }
@@ -444,6 +456,73 @@ namespace KokoSim.Unity.Analytics
             box.Add(Cell((outs / 3).ToString(), "pa-td--num", "f-num-bd"));
             if (outs % 3 != 0) box.Add(Cell(" " + outs % 3 + "/3", "pa-td", "f-num"));
             return box;
+        }
+
+        // ===== ［比較］（issue #1961） =====
+
+        private void RenderCompare()
+        {
+            for (var i = 0; i < _rosterRows.Count; i++)
+                _rosterRows[i].EnableInClassList("pa-rrow--cmp", _tab == CompareTab && i == _compareIndex);
+            if (_tab != CompareTab) return;
+
+            var has = _compareIndex >= 0 && _compareIndex < _state.Count && _compareIndex != PlayerSelection.Index;
+            Show("pa-cmp-empty", !has);
+            Show("pa-cmp-body", has);
+            if (!has)
+            {
+                Fill("pa-cmp-empty", UiComponents.EmptyState("比べる選手を左の一覧で選ぶ。"));
+                return;
+            }
+
+            _compareView = _state.BuildView(_compareIndex, (AnalyticsScopeSelection)_scope, _tournIndex);
+            var a = _view;
+            var b = _compareView;
+            CompareRows("pa-cmp-bat", PlayerAnalyticsState.CompareBatting, a.Batter, b.Batter, a.Name, b.Name);
+            CompareRows("pa-cmp-quality", PlayerAnalyticsState.CompareQuality, a.Batter, b.Batter, a.Name, b.Name);
+            CompareRows("pa-cmp-disc", PlayerAnalyticsState.CompareDiscipline, a.Batter, b.Batter, a.Name, b.Name);
+            var bothPitch = a.HasPitching && b.HasPitching;
+            Show("pa-cmp-pit-card", bothPitch);
+            if (bothPitch) CompareRows("pa-cmp-pit", PlayerAnalyticsState.ComparePitching, a.Pitcher, b.Pitcher, a.Name, b.Name);
+        }
+
+        /// <summary>2人の値を並べた行（良い側を太字の墨、サンプル不足は薄く）。見出しに2人の姓。</summary>
+        private void CompareRows(string host, string[] ids, Dictionary<string, MetricValue> a, Dictionary<string, MetricValue> b,
+            string nameA, string nameB)
+        {
+            var head = new VisualElement();
+            head.AddToClassList("pa-chead");
+            var spacer = new VisualElement();
+            spacer.style.flexGrow = 1;
+            head.Add(spacer);
+            head.Add(Cell(FamilyName(nameA), "pa-chead__name", "f-display"));
+            head.Add(Cell(FamilyName(nameB), "pa-chead__name", "f-display"));
+            var rows = new List<VisualElement> { head };
+            foreach (var id in ids)
+            {
+                if (!a.TryGetValue(id, out var va) || !b.TryGetValue(id, out var vb)) continue;
+                var def = Catalog[id];
+                var better = PlayerAnalyticsState.Better(def, va, vb);
+                var row = new VisualElement();
+                row.AddToClassList("pa-crow");
+                row.tooltip = def.Description;
+                row.Add(Cell(def.Name, "pa-crow__k"));
+                row.Add(CompareValue(def, va, better == -1));
+                row.Add(CompareValue(def, vb, better == 1));
+                rows.Add(row);
+            }
+            Fill(host, rows.ToArray());
+        }
+
+        private static Label CompareValue(MetricDefinition def, MetricValue v, bool win)
+            => Cell(def.Text(v), "pa-crow__v", win ? "f-num-bd" : "f-num", win ? "pa-crow__v--win" : null,
+                v.State == MetricState.Insufficient ? "pa-crow__v--dim" : null);
+
+        /// <summary>見出しの名前は姓だけ（全角空白の前）。列が狭いため。</summary>
+        private static string FamilyName(string name)
+        {
+            var i = name.IndexOf('\u3000');
+            return i > 0 ? name.Substring(0, i) : name;
         }
 
         // ===== 部品の組み立て =====
