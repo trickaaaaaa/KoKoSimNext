@@ -83,6 +83,8 @@
                   <ui:VisualElement name="meta-promise" class="pd2-meta__promise" />
                 </ui:VisualElement>
               </ui:VisualElement>
+              <!-- 別画面「選手分析」への入口（設計書24 §14・issue #1959）。戻り先はこの画面（元の選手・元のタブ）。 -->
+              <ui:Button name="open-analytics" text="選手分析" class="choice-btn pd2-analytics-btn" />
             </ui:VisualElement>
           </ui:VisualElement>
 

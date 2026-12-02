@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 選手分析（別画面・全幅・縦レール。設計書24 §14・issue #1959／親 #1913 オーナー決定・案B）。
+     選手詳細（PlayerList の右ペイン）から入る独立画面。TopBar（ナビ）は持たず、戻る導線は専用の
+     ヘッダー行（「選手詳細へ戻る」）だけにする＝設計書06 のハブ＆スポークに乗らない下位画面
+     （LineupSetting 等と同じ扱い）。縦レールは 概要／打撃／打球／選球眼 の4つだけ
+     （投球・球種・推移・比較は P5-3・P5-4 で中身ができるまで出さない）。
+     骨組みだけを置き、指標タイル・ドーナツ・打球方向図は PlayerAnalyticsController が部品辞書
+     （MetricTileView／DonutChartView／SprayChartView／RadarChartView）で差し込む。 -->
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="tokens.uss" />
+    <Style src="Components/components.uss" />
+    <Style src="KokoSimTheme.uss" />
+    <Style src="Components/scorebook.uss" />
+    <Style src="PlayerAnalytics.uss" />
+
+    <ui:VisualElement class="root ui-root sbk pa-root">
+
+        <!-- ===== ヘッダー（戻る／選手の身元／主要能力／範囲） ===== -->
+        <ui:VisualElement class="pa-head">
+            <ui:Label name="pa-back" text="‹ 選手詳細へ戻る" class="pa-back f-body-md" />
+            <ui:VisualElement class="pa-head__id">
+                <ui:Label name="pa-number" class="pa-head__num f-num-bd" text="" />
+                <ui:Label name="pa-name" class="pa-head__name f-display" text="" />
+                <ui:VisualElement name="pa-gradechip" class="pa-head__chip" />
+                <ui:Label name="pa-school" class="pa-head__school f-display" text="" />
+            </ui:VisualElement>
+            <ui:VisualElement name="pa-head-abils" class="pa-head__abils" />
+            <ui:VisualElement class="pa-head__spacer" />
+            <ui:VisualElement name="pa-scope" class="pa-scope" />
+            <ui:DropdownField name="pa-tourn" class="pa-tourn sbk-field" />
+        </ui:VisualElement>
+
+        <ui:VisualElement class="pa-body">
+
+            <!-- ===== 縦レール（概要／打撃／打球／選球眼） ===== -->
+            <ui:VisualElement name="pa-rail" class="pa-rail" />
+
+            <ui:ScrollView mode="Vertical" class="pa-content scroll">
+
+                <!-- ===== 概要 ===== -->
+                <ui:VisualElement name="pa-page-overview" class="pa-page">
+                    <ui:VisualElement class="pa-row">
+                        <ui:VisualElement class="card card--half">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="能力" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-ov-radar" class="pa-ov-radar" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="card card--half">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="実績" /></ui:VisualElement>
+                            <ui:VisualElement class="card__body">
+                                <ui:VisualElement name="pa-ov-bat-tiles" class="pa-tile-grid" />
+                                <ui:VisualElement name="pa-ov-pit-tiles" class="pa-tile-grid" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="pa-row">
+                        <ui:VisualElement class="card card--col">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="詳細への入口" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-ov-preview" class="card__body" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="pa-row pa-row--last">
+                        <ui:VisualElement class="card card--half">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="自己ベスト" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-ov-selfbest" class="card__body" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="card card--half">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="走塁・守備" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-ov-baserun" class="card__body" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="pa-ov-empty" class="pa-empty" />
+                </ui:VisualElement>
+
+                <!-- ===== 打撃 ===== -->
+                <ui:VisualElement name="pa-page-batting" class="pa-page">
+                    <ui:VisualElement class="card card--col">
+                        <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="打撃" /></ui:VisualElement>
+                        <ui:VisualElement name="pa-bat-tiles" class="card__body pa-tile-grid" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="card card--col pa-row--last">
+                        <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="対戦分析" /></ui:VisualElement>
+                        <ui:VisualElement name="pa-bat-split" class="card__body pa-tile-grid" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="pa-bat-empty" class="pa-empty" />
+                </ui:VisualElement>
+
+                <!-- ===== 打球 ===== -->
+                <ui:VisualElement name="pa-page-battedball" class="pa-page">
+                    <ui:VisualElement class="pa-row">
+                        <ui:VisualElement class="card card--half">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="打球の種類" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-bb-donut-type" class="card__body" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="card card--half">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="打球の方向" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-bb-spray" class="card__body" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="pa-row pa-row--last">
+                        <ui:VisualElement class="card card--half">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="Hard／Med／Soft" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-bb-donut-quality" class="card__body" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="card card--half">
+                            <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="打球品質" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-bb-tiles" class="card__body pa-tile-grid" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="pa-bb-empty" class="pa-empty" />
+                </ui:VisualElement>
+
+                <!-- ===== 選球眼 ===== -->
+                <ui:VisualElement name="pa-page-discipline" class="pa-page">
+                    <ui:VisualElement class="card card--col">
+                        <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="振る・見逃す" /></ui:VisualElement>
+                        <ui:VisualElement name="pa-disc-swing" class="card__body pa-tile-grid" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="card card--col">
+                        <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="当てる" /></ui:VisualElement>
+                        <ui:VisualElement name="pa-disc-contact" class="card__body pa-tile-grid" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="card card--col pa-row--last">
+                        <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="その他" /></ui:VisualElement>
+                        <ui:VisualElement name="pa-disc-other" class="card__body pa-tile-grid" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="pa-disc-empty" class="pa-empty" />
+                </ui:VisualElement>
+
+            </ui:ScrollView>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,86 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   PlayerAnalytics.uss — 選手分析画面（設計書24 §14・issue #1959）の配置だけ。
+   器（.card・.sbk-field・.seg-tabs）は共通部品。ここはヘッダー・縦レール・タイル格子の
+   並べ方だけを持つ。基準解像度 1600×900。
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.pa-root { flex-grow: 1; }
+.pa-root Label { margin: 0; padding: 0; }
+
+/* ── ヘッダー（戻る／選手の身元／主要能力／範囲） ── */
+.pa-head {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 56px;
+    padding: 0 var(--sp-4);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--sbk-rule);
+}
+.pa-back { font-size: 15px; color: var(--sbk-sub); margin-right: var(--sp-4); }
+.pa-back:hover { color: var(--sbk-text); }
+.pa-head__id { flex-direction: row; align-items: center; }
+.pa-head__num { font-size: 22px; color: var(--sbk-text); margin-right: var(--sp-2); }
+.pa-head__name { font-size: 22px; color: var(--sbk-text); margin-right: var(--sp-2); }
+.pa-head__chip { margin-right: var(--sp-2); }
+.pa-head__school { font-size: 15px; color: var(--sbk-sub); }
+.pa-head__abils { flex-direction: row; align-items: center; margin-left: var(--sp-4); }
+.pa-head__abils > * { margin-right: var(--sp-2); }
+.pa-head__spacer { flex-grow: 1; }
+.pa-scope { flex-shrink: 0; margin-right: var(--sp-3); }
+.pa-tourn { width: 220px; flex-shrink: 0; }
+
+/* ── 本体（左＝縦レール・右＝内容） ── */
+.pa-body { flex-direction: row; flex-grow: 1; min-height: 0; }
+
+.pa-rail {
+    width: 148px;
+    flex-shrink: 0;
+    padding: var(--sp-3) 0;
+    border-right-width: 1px;
+    border-right-color: var(--sbk-rule);
+}
+.pa-rail__item {
+    font-size: 16px;
+    color: var(--sbk-sub);
+    padding: 12px var(--sp-4);
+    border-left-width: 3px;
+    border-left-color: rgba(0, 0, 0, 0);
+}
+.pa-rail__item:hover { color: var(--sbk-text); }
+.pa-rail__item--on { color: var(--sbk-text); border-left-color: var(--ink); }
+
+.pa-content { flex-grow: 1; min-height: 0; padding: var(--sp-3) var(--sp-4); }
+
+.pa-page { display: none; }
+
+.pa-row { flex-direction: row; align-items: flex-start; flex-shrink: 0; }
+.pa-row--last { margin-bottom: 0; }
+
+/* ── 指標タイルの格子（MetricTileView を並べる器。タイル自体の見た目は components.uss） ── */
+.pa-tile-grid { flex-direction: row; flex-wrap: wrap; }
+.pa-tile-grid .mtile { width: 150px; margin: 0 var(--sp-2) var(--sp-2) 0; }
+
+/* ── 概要：能力レーダー ── */
+.pa-ov-radar { height: 240px; }
+
+/* ── 概要：詳細への入口（打球／選球眼／打球品質／対戦をクリックで同名レールへ） ── */
+.pa-ov-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--sbk-rule);
+}
+.pa-ov-row:hover { background-color: var(--sbk-rule-soft); }
+.pa-ov-row__label { width: 110px; flex-shrink: 0; font-size: 15px; color: var(--sbk-text); }
+.pa-ov-row__vals { flex-direction: row; flex-grow: 1; }
+.pa-ov-row__vals Label { margin-right: var(--sp-4); font-size: 14px; color: var(--sbk-sub); }
+.pa-ov-row__vals .f-num-bd { color: var(--sbk-text); margin-right: var(--sp-1); }
+
+/* ── 概要：自己ベスト・走塁守備・打撃タブの犠打犠飛（旧カウンタの単純な行）── */
+.pa-kv-row { flex-direction: row; justify-content: space-between; padding: 4px 0; }
+.pa-kv-row__k { font-size: 14px; color: var(--sbk-sub); }
+.pa-kv-row__v { font-size: 14px; color: var(--sbk-text); }
+
+.pa-empty { display: none; }
