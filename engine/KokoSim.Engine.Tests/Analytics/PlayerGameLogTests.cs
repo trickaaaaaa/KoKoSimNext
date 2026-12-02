@@ -59,4 +59,29 @@ public sealed class PlayerGameLogTests
         // 打球6（バントとファウルフライを除く＝R5。MetricTestData の Sample と同じ）
         Assert.Equal(6, calc.BattedBalls(new AnalyticsQuery(Batter)).Count);
     }
+
+    [Fact]
+    public void PitchMovements_AreArmSideCentimetres()
+    {
+        var calc = new MetricCalculator(Store(Sample()));
+        var moves = calc.PitchMovements(new AnalyticsQuery(Pitcher));
+
+        // 19球からバントの構えの1球を除いた18球（R4）。右投手は横変化の符号を返して投げ手側を＋にする。
+        Assert.Equal(18, moves.Count);
+        var fastball = moves.First(m => m.Type == KokoSim.Engine.Players.PitchType.Fastball);
+        Assert.Equal((30.0, 40.0), (System.Math.Round(fastball.ArmSideCm, 6), System.Math.Round(fastball.VerticalCm, 6)));
+    }
+
+    [Fact]
+    public void BatterSideSplits_MatchTheRightAndLeftBatterMetrics()
+    {
+        var calc = new MetricCalculator(Store(Sample()));
+        var q = new AnalyticsQuery(Pitcher);
+        // 対右打者の被打率は D11（右打者被打率）と同じ値・同じ分母になる。Sample は全打席が右打席＝左は「なし」。
+        var right = calc.Evaluate("D10", q with { Splits = new[] { Engine.Analytics.Splits.AnalyticsSplits.VsRightBatter } });
+        var d11 = calc.Evaluate("D11", q);
+        Assert.Equal((d11.Value, d11.Denominator), (right.Value, right.Denominator));
+        var left = calc.Evaluate("D10", q with { Splits = new[] { Engine.Analytics.Splits.AnalyticsSplits.VsLeftBatter } });
+        Assert.Equal(MetricState.None, left.State);
+    }
 }

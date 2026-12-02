@@ -150,6 +150,7 @@ namespace KokoSim.Unity.Analytics
             RenderTournamentDropdown();
 
             RenderBatting();
+            if (_view.HasPitching) RenderPitching();
 
             ApplyTab();
         }
@@ -257,26 +258,31 @@ namespace KokoSim.Unity.Analytics
         }
 
         private void RenderSplits()
+            => RenderSplitTable("pa-splits", _view.BattingSplits, "打数", "打率 AVG", "OPS", "A12", "A15");
+
+        /// <summary>対戦・場面の表（切り口 × 分母・率・OPS）。分母は率の指標の分母（打数／被打数）。下限未満の行は薄く。</summary>
+        private void RenderSplitTable(string host, List<PlayerAnalyticsSplitRow> splits, string denLabel, string avgLabel, string opsLabel,
+            string avgId, string opsId)
         {
             var head = new VisualElement();
             head.AddToClassList("pa-table__head");
             head.Add(Cell("", "pa-th", "pa-c-label"));
-            head.Add(Cell("打数", "pa-th", "pa-c-num-s"));
-            head.Add(Cell("打率 AVG", "pa-th", "pa-c-num"));
-            head.Add(Cell("OPS", "pa-th", "pa-c-num"));
+            head.Add(Cell(denLabel, "pa-th", "pa-c-num-s"));
+            head.Add(Cell(avgLabel, "pa-th", "pa-c-num"));
+            head.Add(Cell(opsLabel, "pa-th", "pa-c-num"));
             var rows = new List<VisualElement> { head };
-            foreach (var s in _view.BattingSplits)
+            foreach (var s in splits)
             {
                 var row = new VisualElement();
                 row.AddToClassList("pa-trow");
                 row.Add(Cell(s.Name, "pa-td", "pa-c-label"));
                 var dim = s.Average.State != MetricState.Normal;
                 row.Add(Cell(s.Average.Denominator is { } d ? ((long)System.Math.Round(d)).ToString() : "0", "pa-td", "pa-c-num-s", "f-num"));
-                row.Add(Cell(Catalog["A12"].Text(s.Average), "pa-td--num", "pa-c-num", "f-num-bd", dim ? "pa-td--dim" : null));
-                row.Add(Cell(Catalog["A15"].Text(s.Ops), "pa-td--num", "pa-c-num", "f-num-bd", dim ? "pa-td--dim" : null));
+                row.Add(Cell(Catalog[avgId].Text(s.Average), "pa-td--num", "pa-c-num", "f-num-bd", dim ? "pa-td--dim" : null));
+                row.Add(Cell(Catalog[opsId].Text(s.Ops), "pa-td--num", "pa-c-num", "f-num-bd", dim ? "pa-td--dim" : null));
                 rows.Add(row);
             }
-            Fill("pa-splits", rows.ToArray());
+            Fill(host, rows.ToArray());
         }
 
         private void RenderGames()
@@ -309,6 +315,135 @@ namespace KokoSim.Unity.Analytics
                     row.Add(Cell(n.ToString(), "pa-td--num", "pa-c-num-s", "f-num-bd"));
                 host.Add(row);
             }
+        }
+
+        // ===== ［投球］（issue #1960） =====
+
+        private void RenderPitching()
+        {
+            var v = _view;
+            var p = v.Pitcher;
+
+            Fill("pa-pit-line-a", new[] { "D2", "D14", "D18", "D10", "D17", "D9" }.Select(id => MetricRow(p, id, false)).Where(r => r != null)
+                .Select(r => { r.AddToClassList("pa-kv--pit"); return r; }).ToArray());
+            Fill("pa-pit-line-b", new[] { "D3", "D1", "D4", "D5", "D7", "D6" }.Select(id => MetricRow(p, id, false)).Where(r => r != null)
+                .Select(r => { r.AddToClassList("pa-kv--pit"); return r; }).ToArray());
+            Fill("pa-pit-line-c", new[] { "D8", "D15", "D16", "D13" }.Select(id => MetricRow(p, id, false)).Where(r => r != null)
+                .Select(r => { r.AddToClassList("pa-kv--pit"); return r; }).ToArray());
+
+            RenderPitchTypes();
+
+            // 変化量（球種の順番で色を決める＝球種別の表の見本の色と同じ）
+            var slot = v.PitchTypes.Select((t, i) => (t.Type, i)).ToDictionary(x => x.Type, x => x.i);
+            var scatter = new MovementScatterView();
+            scatter.SetDots(v.Movements.Select(m => (m.ArmSideCm, m.VerticalCm, slot.TryGetValue(m.Type, out var s) ? s : 5)));
+            Fill("pa-move-chart", scatter);
+            Fill("pa-move-legend", v.PitchTypes.Select((t, i) => Legend(t.Name, "pa-sw--t" + System.Math.Min(i, 5))).ToArray());
+
+            var right = new LocationGridView();
+            right.SetValues(v.PitchLocationRight);
+            Fill("pa-loc-right", right);
+            var left = new LocationGridView();
+            left.SetValues(v.PitchLocationLeft);
+            Fill("pa-loc-left", left);
+
+            Fill("pa-reactions", new[] { "PC9", "PC8", "PC1", "PC2", "PC3", "PC4", "PC5", "PC6", "PC7" }
+                .Where(p.ContainsKey).Select(id => BarRow(Catalog[id], p[id])).ToArray());
+
+            RenderSplitTable("pa-pit-splits", v.PitchingSplits, "被打数", "被打率", "被OPS", "D10", "F13");
+
+            RenderOutings();
+        }
+
+        private void RenderPitchTypes()
+        {
+            var v = _view;
+            SetText("pa-ptype-n", v.AllPitches?.Denominator is { } n ? (long)System.Math.Round(n) + "球" : "");
+            var head = new VisualElement();
+            head.AddToClassList("pa-trow");
+            head.AddToClassList("pa-pthead");
+            head.Add(Cell("", "pa-th", "pa-c-type"));
+            foreach (var id in PlayerAnalyticsState.PitchTypeColumns)
+            {
+                var h = Cell(Catalog[id].Name, "pa-th", "pa-c-pt");
+                h.style.whiteSpace = WhiteSpace.Normal;
+                h.tooltip = Catalog[id].Description;
+                head.Add(h);
+            }
+            var rows = new List<VisualElement> { head };
+            for (var i = 0; i < v.PitchTypes.Count; i++)
+            {
+                var t = v.PitchTypes[i];
+                var row = new VisualElement();
+                row.AddToClassList("pa-trow");
+                row.AddToClassList("pa-ptrow");
+                var name = new VisualElement();
+                name.AddToClassList("pa-c-type");
+                var sw = new VisualElement();
+                sw.AddToClassList("pa-legend__sw");
+                sw.AddToClassList("pa-legend__sw--sq");
+                sw.AddToClassList("pa-sw--t" + System.Math.Min(i, 5));
+                name.Add(sw);
+                name.Add(Cell(t.Name, "pa-td--name"));
+                row.Add(name);
+                foreach (var id in PlayerAnalyticsState.PitchTypeColumns)
+                {
+                    var val = t.Values.TryGetValue(id, out var mv) ? mv : null;
+                    var c = Cell(val is null ? "-" : Catalog[id].Text(val), "pa-td--num", "pa-c-pt", "f-num-bd",
+                        val?.State == MetricState.Insufficient ? "pa-td--dim" : null);
+                    row.Add(c);
+                }
+                rows.Add(row);
+            }
+            Fill("pa-ptype", rows.ToArray());
+        }
+
+        private void RenderOutings()
+        {
+            var head = _root.Q<VisualElement>("pa-outings-head");
+            if (head != null)
+            {
+                head.Clear();
+                head.Add(Cell("日付", "pa-th", "pa-c-date"));
+                head.Add(Cell("大会", "pa-th", "pa-c-tourn"));
+                head.Add(Cell("回戦", "pa-th", "pa-c-round"));
+                head.Add(Cell("相手", "pa-th", "pa-c-label"));
+                head.Add(Cell("結果", "pa-th", "pa-c-res"));
+                head.Add(Cell("登板", "pa-th", "pa-c-num-s"));
+                foreach (var h in new[] { "投球回", "球数", "被安打", "奪三振", "四死球", "失点", "自責点" }) head.Add(Cell(h, "pa-th", "pa-c-num"));
+            }
+            var host = _root.Q<ScrollView>("pa-outings");
+            if (host == null) return;
+            host.Clear();
+            foreach (var g in _view.Outings)
+            {
+                var pit = g.Row.Pitching;
+                var row = new VisualElement();
+                row.AddToClassList("pa-trow");
+                row.Add(Cell(g.Date, "pa-td", "pa-c-date", "f-num"));
+                row.Add(Cell(g.Tournament, "pa-td", "pa-c-tourn"));
+                row.Add(Cell(g.Round, "pa-td", "pa-c-round"));
+                row.Add(Cell(g.Opponent, "pa-td--name", "pa-c-label", "f-display"));
+                row.Add(Cell(g.Result, "pa-td", "pa-c-res", "f-num"));
+                row.Add(Cell(pit.Started ? "先発" : "救援", "pa-td", "pa-c-num-s"));
+                row.Add(Innings(pit.Outs));
+                foreach (var n in new[] { pit.Pitches, pit.Hits, pit.StrikeOuts, pit.WalksAndHitBatters, pit.Runs, pit.EarnedRuns })
+                    row.Add(Cell(n.ToString(), "pa-td--num", "pa-c-num", "f-num-bd"));
+                host.Add(row);
+            }
+        }
+
+        /// <summary>投球回（整数＋小さな「1/3」「2/3」。⅓ ⅔ の字形が無いため＝UI の書体ルール）。</summary>
+        private static VisualElement Innings(int outs)
+        {
+            var box = new VisualElement();
+            box.AddToClassList("pa-c-num");
+            box.style.flexDirection = FlexDirection.Row;
+            box.style.justifyContent = Justify.FlexEnd;
+            box.style.alignItems = Align.FlexEnd;
+            box.Add(Cell((outs / 3).ToString(), "pa-td--num", "f-num-bd"));
+            if (outs % 3 != 0) box.Add(Cell(" " + outs % 3 + "/3", "pa-td", "f-num"));
+            return box;
         }
 
         // ===== 部品の組み立て =====

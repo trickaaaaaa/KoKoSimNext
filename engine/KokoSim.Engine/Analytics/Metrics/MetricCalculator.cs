@@ -85,6 +85,14 @@ public sealed class MetricCalculator
     public IReadOnlyList<PlayerGameLogRow> GameLog(AnalyticsQuery query, int limit = int.MaxValue)
         => PlayerGameLog.Build(_events, query, limit);
 
+    /// <summary>
+    /// 投げた球の変化量（R4。球種・横変化[cm]＝投げ手側が＋・縦変化[cm]）。変化量の散布図用（issue #1960）。
+    /// 球種の指定は効かない（全球種）。
+    /// </summary>
+    public IReadOnlyList<(PitchType Type, double ArmSideCm, double VerticalCm)> PitchMovements(AnalyticsQuery query)
+        => InputsFor(query with { PitchType = null }).Thrown
+            .Select(p => (p.Type, MetricInputs.ArmSideBreakM(p) * 100.0, p.VerticalBreakM * 100.0)).ToList();
+
     private MetricInputs InputsFor(AnalyticsQuery q) => MetricInputs.Build(_events, _ownStats, Coefficients, _zone, q);
 
     private List<(PlayerKey Player, MetricInputs Inputs)> TeamInputs(AnalyticsQuery query, IReadOnlyList<PlayerKey>? team)

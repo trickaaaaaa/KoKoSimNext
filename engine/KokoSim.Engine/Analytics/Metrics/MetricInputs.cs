@@ -120,6 +120,9 @@ public sealed class MetricInputs
     /// <summary>選球眼系・球質系の分母に入る球か（R4。強制された球は除かない）。</summary>
     public static bool IsCounted(PitchEvent p) => !p.Pitchout && !IsBunt(p);
 
+    /// <summary>横変化を「投げ手側が＋」にそろえた値[m]（左投手と右投手を同じ向きで比べる）。</summary>
+    public static double ArmSideBreakM(PitchEvent p) => p.PitcherThrows == Handedness.Left ? p.HorizontalBreakM : -p.HorizontalBreakM;
+
     public bool InZone(PitchEvent p) => Zone.Contains(p.LocationX, p.LocationY);
     public static bool IsSwing(PitchEvent p) => p.Kind is PitchKind.SwingingStrike or PitchKind.Foul or PitchKind.InPlay;
     public static bool IsContact(PitchEvent p) => p.Kind is PitchKind.Foul or PitchKind.InPlay;
