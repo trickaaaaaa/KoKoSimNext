@@ -20,10 +20,12 @@ paths:
 3. 中間の値を計算した所で、1球トレースの袋に1行入れる（設計書25 §2.5）
 4. 能力の台帳（`AbilityCatalog`）に1行
 5. `ability-sweep --metrics --only <id>` で表を見る。**どの指標も動かなければ手順2に戻る**
-6. `data/balance-targets.yaml` の `ability_sensitivity` に期待を書く
+6. `data/balance-targets.yaml` の `ability_sensitivity.abilities.<id>.metrics` に指標の期待を書く。`min` は
+   `ability-sweep --metrics --steps 2 --games 1000 --only <id>` の実測の約半分。均一チームでは見えない能力だけ、`inert_exempt` に理由を書く
+   （理由は3種類だけ＝設計書25 §2.4）。効く状況が要るなら `AbilitySweep.Scenes` に場面を足す（相手を書き換えるなら `opponentPrelude`）
 
 **テストが無い状態で「実装完了」と言わない**。台帳と期待を書き忘れると日常ループが赤くなる（設計書25 §2.2）。
-段階1〜3が出来るまでは、手順4〜6の代わりに `AbilitySweep.Conditions` と `ability_sensitivity` に足す。
+1球トレースの袋（手順3）は段階4（#1982）が入るまでは書かなくてよい。
 
 ## 足す前に考えること
 

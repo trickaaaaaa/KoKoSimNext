@@ -260,6 +260,7 @@ internal static class CommandLine
         string? targetsPath = null;
         System.Collections.Generic.HashSet<string>? only = null;
         var metrics = false;
+        var steps = AbilitySweep.LadderSteps;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -271,6 +272,8 @@ internal static class CommandLine
                 case "--targets": targetsPath = RequireValue(args, ref i); break;
                 // 能力×指標の表（設計書25 段階2）: 段を5つに増やし、設計書24 の指標を全部出す（約2.5倍の時間）。
                 case "--metrics": metrics = true; break;
+                // 段の数（--metrics のとき・既定5）。2＝両端だけ＝Heavy の能力感度（AbilitySensitivityTests）と同じ測り方。
+                case "--steps": steps = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
                 // 調整中は見たい項目だけ回す（全24項目×2水準は重い）。例: --only speed,steal,steal_fast,catcher_arm
                 case "--only": only = new System.Collections.Generic.HashSet<string>(
                     RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
@@ -280,7 +283,7 @@ internal static class CommandLine
         targetsPath ??= System.IO.File.Exists("data/balance-targets.yaml") ? "data/balance-targets.yaml" : null;
         var targets = targetsPath is null ? null : BalanceTargetsLoader.LoadAbilitySensitivityFromFile(targetsPath);
 
-        var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics);
+        var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics, steps);
         var report = AbilitySweep.Report(result, targets);
         if (metrics) report += AbilityMetricMatrix.Report(result);
         if (reportPath is not null)
@@ -1128,7 +1131,7 @@ internal static class CommandLine
         Console.WriteLine("  defense-sensitivity [--games N] [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--cache path] [--budget-sec S]");
         Console.WriteLine("                  # 走力・守備を20/50/80/100に固定した守備側の失点・BABIP・アウト率＋打撃±30との比較（issue #832・計測のみ）");
         Console.WriteLine("  pitch-around    [--atbats N] [--seed S] [--report path] [--coefficients ...]   # くさい所（縁狙い）の効果測定（issue #872）");
-        Console.WriteLine("  ability-sweep   [--games N]   [--seed S] [--report path] [--coefficients ...] [--targets data/balance-targets.yaml] [--only id,id] [--metrics]");
+        Console.WriteLine("  ability-sweep   [--games N]   [--seed S] [--report path] [--coefficients ...] [--targets data/balance-targets.yaml] [--only id,id] [--metrics] [--steps N]");
         Console.WriteLine("                  # 能力を1つずつ20/80に振り結果が動くかを見る（issue #840・片側だけ変更・先攻後攻入れ替え）");
         Console.WriteLine("  save-growth     [--years 10,30,50] [--seed S] [--report path]");
         Console.WriteLine("  skill-acquisition [--schools 100] [--seed S] [--report path]   特殊能力の後天習得・克服・開示の頻度（#1471）");

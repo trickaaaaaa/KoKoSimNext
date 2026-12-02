@@ -146,6 +146,28 @@ public class AbilityCatalogCoverageTests
         }
     }
 
+    /// <summary>
+    /// 台帳の能力は、指標の期待が1つ以上あるか、known_defects に載っているか、inert_exempt（均一チームでは効く状況が無い）に
+    /// 理由つきで載っているかのどれか（設計書25 §2.2・段階3）。新しい能力を足して期待を書き忘れると赤くなる。
+    /// </summary>
+    [Fact]
+    public void EveryCatalogAbility_HasAMetricExpectation_OrAReasonNotTo()
+    {
+        var t = KokoSim.Config.BalanceTargetsLoader.LoadAbilitySensitivityFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+        var catalog = AbilityCatalog.All.Select(a => a.Id).ToHashSet();
+        var missing = AbilityCatalog.All.Select(a => a.Id).Where(id =>
+            !(t.Abilities.TryGetValue(id, out var e) && e.Metrics.Count > 0)
+            && t.KnownDefects.All(d => d.Ability != id)
+            && !t.InertExempt.ContainsKey(id)).ToList();
+        Assert.True(missing.Count == 0,
+            "指標の期待が無い台帳の能力: " + string.Join(", ", missing)
+            + "。balance-targets.yaml の ability_sensitivity.abilities.<id>.metrics に書く（値は ability-sweep --metrics の実測から）");
+        foreach (var id in t.InertExempt.Keys) Assert.True(catalog.Contains(id), $"inert_exempt の {id} は台帳に無い");
+        var sweep = AbilitySweep.Conditions.Select(c => c.Id).ToHashSet();
+        foreach (var id in t.Abilities.Where(a => a.Value.Metrics.Count > 0).Select(a => a.Key))
+            Assert.True(sweep.Contains(id), $"指標の期待がある {id} は掃引の条件に無い");
+    }
+
     /// <summary>設計書25 §4 に、台帳の全 Id の節（`Id（表示名）` の形の見出し・表の行）がある。</summary>
     [Fact]
     public void DesignDoc_HasASectionForEveryCatalogAbility()
