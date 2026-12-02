@@ -59,7 +59,7 @@ namespace KokoSim.Unity.Match
                         (byte)Mathf.RoundToInt(a / n * 255f));
                 }
             tex.SetPixels32(px);
-            tex.Apply(true, true);
+            tex.Apply(true, false);   // 小さい（約43KB）ので読める形のまま残す＝検査が画素を読む
             return tex;
         }
 
