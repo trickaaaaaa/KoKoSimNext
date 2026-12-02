@@ -1985,6 +1985,9 @@ namespace KokoSim.Unity.Match
                         {
                             float hb = (float)seg.At(tg).H;
                             if (hb >= an.GloveY - CatchGloveDropMaxM) break;
+                            // 直前までグラブより高い所を飛んでいたフライは、遡りの上限で時刻を付け替えられなかっただけ
+                            // （低い帯の収録＝ゴロを掬う形へ選び直さない・issue #1972）
+                            if (IsFlyAboveGlove(seg, tLocal, an.GloveY)) break;
                             int a2 = SelectFieldCatch(hb, app);
                             if (a2 < 0) a2 = SelectFieldCatch(hb, CatchApproach.Still);
                             if (a2 < 0 || a2 == anchor) break;
@@ -6265,6 +6268,13 @@ namespace KokoSim.Unity.Match
         /// （数十cm〜1m）は従来どおり許し、それより大きく遡るなら付け替えない（終点で捕る）。
         /// </summary>
         private static double AerialGloveRewindMaxM = 1.0;   // 撮影の見比べ（captures.yaml overrides）で書き換えるので const にしない
+
+        /// <summary>フライ（捕る直前の滞空が収録のグラブの高さより <see cref="FlyAboveGloveM"/> 以上高い）か。低く強いライナーは false。</summary>
+        internal static bool IsFlyAboveGlove(PlaybackBallSegment seg, double endLocal, float gloveY)
+            => seg.At(System.Math.Max(0.0, endLocal - FlyLookbackSeconds)).H >= gloveY + FlyAboveGloveM;
+
+        private const double FlyLookbackSeconds = 0.5;
+        private const float FlyAboveGloveM = 1.0f;
 
         /// <summary>
         /// 飛球の区間 <paramref name="seg"/> が下りながら高さ <paramref name="gloveY"/>[m] を通る、区間内の時刻[s]。
