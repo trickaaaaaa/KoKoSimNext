@@ -14,6 +14,9 @@ namespace KokoSim.Unity.Analytics
     /// 選手詳細の「選手分析」ボタンから入る。共通トップバーは出したまま。左の部員の一覧で選手を替え、
     /// タブ（打撃／投球／比較）と範囲（通算／公式戦通算／大会別）を切り替える。
     /// 表示専用＝計算を持たない（<see cref="PlayerAnalyticsState"/> と MetricCatalog の式を並べるだけ）。
+    /// 2026-12-02 のリデザイン（モック StatsBatting／StatsPitching）: カードに墨の見出しの帯とアイコン、
+    /// 数字の並びを色分けの帯・棒・塗り分けたマス・図で見せる。項目・名前・値・薄く出す決まり（サンプル不足）は変えない。
+    /// 棒の長さ・マスの色・勝敗の札など見せ方のための値だけをここで決める。
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public sealed class PlayerAnalyticsController : MonoBehaviour
@@ -25,6 +28,18 @@ namespace KokoSim.Unity.Analytics
         };
         private const int PitchingTab = 1;
         private const int CompareTab = 2;
+
+        // 表の行の高さ（行を均等に分けるときの下限。下回るほど行が多いと表の中だけスクロールする）。
+        private const float GameRowMin = 22f;
+        private const float PitchTypeRowMin = 34f;
+
+        // ゾーン別打率のマスの色（.000 青 → .300 紙色 → 1.000 赤。2026-12-02 オーナー指示）。
+        private static readonly Color ZoneLow = new Color32(74, 127, 208, 255);
+        private static readonly Color ZoneMid = new Color32(243, 240, 232, 255);
+        private static readonly Color ZoneHigh = new Color32(192, 69, 58, 255);
+        private static readonly Color ZoneNoneBg = new Color32(0xec, 0xe8, 0xdf, 255);
+        private static readonly Color ZoneNoneText = new Color32(0x8c, 0x86, 0x7b, 255);
+        private static readonly Color Ink = new Color32(0x1d, 0x1b, 0x18, 255);
 
         // タブ・範囲の選択は画面が持つ（選手を替えても留まる）。
         private int _tab;
@@ -40,6 +55,8 @@ namespace KokoSim.Unity.Analytics
         private readonly List<Label> _tabItems = new List<Label>();
         private readonly List<VisualElement> _rosterRows = new List<VisualElement>();
 
+        private static Texture2D _headerGradient;
+
         private static MetricCatalog Catalog => MetricCatalog.Default;
 
         private void OnEnable()
@@ -49,6 +66,7 @@ namespace KokoSim.Unity.Analytics
             var back = _root.Q<Label>("pa-back");
             if (back != null) back.RegisterCallback<ClickEvent>(_ => ScreenRouter.Instance?.ShowDeferred("PlayerList"));
 
+            DecorateCards();
             BuildTabs();
 
             var tourn = _root.Q<DropdownField>("pa-tourn");
@@ -58,6 +76,12 @@ namespace KokoSim.Unity.Analytics
                 Render();
             });
 
+            foreach (var (name, min) in new[] { ("pa-games", GameRowMin), ("pa-outings", GameRowMin), ("pa-ptype", PitchTypeRowMin) })
+            {
+                var sv = _root.Q<ScrollView>(name);
+                if (sv != null) sv.contentViewport.RegisterCallback<GeometryChangedEvent>(_ => FitRows(sv, min));
+            }
+
             KokoSim.Unity.Components.ScoreboardStrip.Fill(_root);
             TopBarMeters.Fill(_root);   // 部費残高・名声（ManagerService 単一ソース）
 
@@ -65,7 +89,66 @@ namespace KokoSim.Unity.Analytics
             Render();
         }
 
-        // ===== 枠（一覧・タブ・範囲） =====
+        // ===== 枠（帯・一覧・タブ・範囲） =====
+
+        /// <summary>見出しの帯に横のグラデーションとアイコンを入れ、各段の最後のカードの右の余白を消す。</summary>
+        private void DecorateCards()
+        {
+            var bg = HeaderGradient();
+            _root.Query<VisualElement>(className: "pa-hd").ForEach(hd =>
+            {
+                hd.style.backgroundImage = Background.FromTexture2D(bg);
+                hd.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100));
+            });
+            _root.Query<VisualElement>(className: "pa-hd__ic").ForEach(ic =>
+            {
+                ic.Clear();
+                if (IconOf(ic.name) is { } kind) ic.Add(new CardIconView(kind));
+            });
+            _root.Query<VisualElement>(className: "pa-row").ForEach(row =>
+            {
+                var cards = row.Children().Where(c => c.ClassListContains("pa-card")).ToList();
+                if (cards.Count > 0) cards[cards.Count - 1].AddToClassList("pa-card--last");
+            });
+        }
+
+        private static CardIconView.Kind? IconOf(string name) => name switch
+        {
+            "ic-bat" => CardIconView.Kind.Bat,
+            "ic-field" => CardIconView.Kind.Field,
+            "ic-bolt" => CardIconView.Kind.Bolt,
+            "ic-bars" => CardIconView.Kind.Bars,
+            "ic-grid" => CardIconView.Kind.Grid,
+            "ic-eye" => CardIconView.Kind.Eye,
+            "ic-swap" => CardIconView.Kind.Swap,
+            "ic-trophy" => CardIconView.Kind.Trophy,
+            "ic-diamond" => CardIconView.Kind.Diamond,
+            "ic-calendar" => CardIconView.Kind.Calendar,
+            "ic-list" => CardIconView.Kind.List,
+            "ic-ball" => CardIconView.Kind.Ball,
+            "ic-pitch" => CardIconView.Kind.Pitch,
+            "ic-move" => CardIconView.Kind.Move,
+            "ic-target" => CardIconView.Kind.Target,
+            "ic-wave" => CardIconView.Kind.Wave,
+            _ => null,
+        };
+
+        /// <summary>帯の地（左 #2e2a25 → 右 #1d1b18）。USS で横のグラデーションを書けないので1行の画像を引き伸ばす。</summary>
+        private static Texture2D HeaderGradient()
+        {
+            if (_headerGradient != null) return _headerGradient;
+            const int w = 64;
+            var tex = new Texture2D(w, 1, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave,
+            };
+            var from = new Color32(0x2e, 0x2a, 0x25, 0xff);
+            var to = new Color32(0x1d, 0x1b, 0x18, 0xff);
+            for (var x = 0; x < w; x++) tex.SetPixel(x, 0, Color.Lerp(from, to, x / (float)(w - 1)));
+            tex.Apply();
+            _headerGradient = tex;
+            return tex;
+        }
 
         private void BuildRoster()
         {
@@ -119,7 +202,7 @@ namespace KokoSim.Unity.Analytics
                 var index = i;
                 var item = new Label(Tabs[i].Label);
                 item.AddToClassList("pa-tab");
-                item.AddToClassList("f-body-md");
+                item.AddToClassList("f-display");
                 item.RegisterCallback<ClickEvent>(_ => { _tab = index; ApplyTab(); RenderCompare(); });
                 host.Add(item);
                 _tabItems.Add(item);
@@ -145,15 +228,16 @@ namespace KokoSim.Unity.Analytics
 
             for (var i = 0; i < _rosterRows.Count; i++) _rosterRows[i].EnableInClassList("pa-rrow--on", i == PlayerSelection.Index);
 
+            // 校名と「総合」は出さない（校名は上の帯で分かる＝2026-12-02 オーナー指示）。
             SetText("pa-number", _view.Number);
             SetText("pa-name", _view.Name);
-            SetText("pa-meta", _view.ThrowsBats + "　" + _view.SchoolName);
+            SetText("pa-meta", _view.ThrowsBats);
             Fill("pa-gradechip", UiComponents.GradeChip(_view.GradeYear, UiComponents.GradeChipSize.Sm));
-            Fill("pa-overall", UiComponents.RankChip(_view.OverallGrade));
 
-            FillKpis("pa-kpi-bat", _view.Batter, "A12", "A15", "A7", "A8");
-            if (_view.HasPitching) FillKpis("pa-kpi-pit", _view.Pitcher, "D2", "D14", "D8");
-            else Fill("pa-kpi-pit");
+            var batTiles = FillKpis("pa-kpi-bat", _view.Batter, "A12", "A15", "A7", "A8");
+            var pitTiles = _view.HasPitching ? FillKpis("pa-kpi-pit", _view.Pitcher, "D2", "D14", "D8") : FillKpis("pa-kpi-pit", _view.Pitcher);
+            var lastTiles = _view.HasPitching ? pitTiles : batTiles;
+            if (lastTiles.Count > 0) lastTiles[lastTiles.Count - 1].style.marginRight = 0;
             Show("pa-kpi-sep", _view.HasPitching);
             Show("pa-kpi-pit", _view.HasPitching);
 
@@ -187,52 +271,48 @@ namespace KokoSim.Unity.Analytics
             var v = _view;
             var b = v.Batter;
 
-            FillMetricRows("pa-bat-line-l", b, "A12", "A13", "A14", "A15", "A19", "A20", "A18");
-            FillMetricRows("pa-bat-line-r", b, "A2", "A4", "A7", "A8", "A11", "A16", "A17");
+            // 打撃成績（3段: 大きな色の枠／中くらいの灰色の枠／枠なし）
+            FillTiles("pa-bat-big", b, "pa-tile--big", new[] { "A12", "A15" }, "A12", "A13", "A14", "A15");
+            FillTiles("pa-bat-mid", b, "pa-tile--mid", null, "A2", "A4", "A7", "A8", "A11");
+            FillTiles("pa-bat-small", b, "pa-tile--small", null, "A19", "A20", "A18", "A16", "A17");
 
-            // 打球方向（点の図＋Pull／Center／Oppo）
+            // 打球方向（点の図＋Pull／Center／Oppo の棒＋凡例）
             var dots = new SprayDotsView();
             dots.SetDots(v.SprayDots.Select(d => (d.X, d.Y, DotStyle(d.Kind))));
             Fill("pa-spray-chart", dots);
             SetText("pa-spray-n", b.TryGetValue("B6", out var gb) && gb.Denominator is { } n ? (long)System.Math.Round(n) + "打球" : "");
-            FillMetricRows("pa-spray-dir", b, v.PullOnLeft ? new[] { "B10", "B11", "B12" } : new[] { "B12", "B11", "B10" });
+            Fill("pa-spray-dir", (v.PullOnLeft ? new[] { "B10", "B11", "B12" } : new[] { "B12", "B11", "B10" })
+                .Where(b.ContainsKey).Select(id => DirItem(Catalog[id], b[id])).ToArray());
             Fill("pa-spray-legend",
                 Legend("本塁打", "pa-dot--hr"), Legend("長打", "pa-dot--xbh"), Legend("単打", "pa-dot--single"), Legend("アウト", "pa-dot--out"));
 
-            // 打球の質（GB／LD／FB と Hard／Med／Soft の帯、その下に値）
-            Fill("pa-quality-bars",
-                ShareBar(b, ("B6", "pa-gb"), ("B8", "pa-ld"), ("B7", "pa-fb")),
-                ShareLegend(b, ("B6", "pa-gb"), ("B8", "pa-ld"), ("B7", "pa-fb")),
-                ShareBar(b, ("B1", "pa-hard"), ("B2", "pa-med"), ("B3", "pa-soft")),
-                ShareLegend(b, ("B1", "pa-hard"), ("B2", "pa-med"), ("B3", "pa-soft")));
-            FillMetricRows("pa-quality-l", b, "B4", "B13", "B15", "B9");
-            FillMetricRows("pa-quality-r", b, "B5", "B14", "B16");
+            // 打球の質（GB／LD／FB と Hard／Med／Soft の帯、その下に残りの6項目）。IFFB% は出さない（#1965 のオーナー指示）
+            Fill("pa-quality-bb", Share(b, ("B6", "gb"), ("B8", "ld"), ("B7", "fb")));
+            Fill("pa-quality-ev", Share(b, ("B1", "hard"), ("B2", "med"), ("B3", "soft")));
+            Fill("pa-quality-rest",
+                QualityColumn(b, true, ("B4", true), ("B13", false), ("B15", false)),
+                QualityColumn(b, false, ("B5", true), ("B14", false), ("B16", true)));
 
-            // 能力（見える能力。弾道・選球眼は出さない）
-            Fill("pa-abilities", v.Abilities.Select(a => UiComponents.AbilityRow(new AbilityRowData
-            {
-                Label = a.Label, Value = a.Value.ToString(), Pct = a.Pct, Grade = a.Grade, TypeLabel = a.TypeLabel,
-                Size = AbilityRowSize.Compact,
-            })).ToArray());
+            // 能力（見える能力。弾道・選球眼は出さない）。チップと棒の色はゲーム全体のランク色（2026-12-02 オーナー決定）
+            Fill("pa-abilities", v.Abilities.Select((a, i) => AbilityRow(a, i < v.Abilities.Count - 1)).ToArray());
 
             RenderZone();
 
             Fill("pa-discipline", new[] { "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9" }
                 .Where(b.ContainsKey).Select(id => BarRow(Catalog[id], b[id])).ToArray());
 
-            RenderSplits();
+            RenderSplitTable("pa-splits", v.BattingSplits, "打数", "打率 AVG", "OPS", "A12", "A15");
 
-            Fill("pa-best", new[] { "1試合安打", "1試合打点", "1試合本塁打", "最高初速" }
-                .Select(k => KvRow(k, v.Legacy.TryGetValue(k, out var t) ? t : "-", false)).ToArray());
-            FillMetricRows("pa-run", b, "A24SB", "A24CS", "A25", "A26");
+            RenderBest();
+            Fill("pa-run", new[] { "A24SB", "A24CS", "A25", "A26" }.Select((id, i) => MetricKv(b, id, i < 3)).Where(r => r != null).ToArray());
 
             RenderGames();
 
             Fill("pa-extra",
-                MetricRow(b, "A1", true), MetricRow(b, "A3", true), MetricRow(b, "A5", true), MetricRow(b, "A6", true),
-                MetricRow(b, "A9", true), MetricRow(b, "A10", true),
-                KvRow("犠打", v.Legacy.TryGetValue("犠打", out var sh) ? sh : "-", false, true),
-                KvRow("犠飛", v.Legacy.TryGetValue("犠飛", out var sf) ? sf : "-", false, true));
+                Column("pa-extra__col pa-extra__col--gap",
+                    MetricKv(b, "A1", true), MetricKv(b, "A5", true), MetricKv(b, "A9", true), LegacyKv("犠打", false)),
+                Column("pa-extra__col",
+                    MetricKv(b, "A3", true), MetricKv(b, "A6", true), MetricKv(b, "A10", true), LegacyKv("犠飛", false)));
         }
 
         private static SprayDotStyle DotStyle(SprayDotKind k) => k switch
@@ -243,55 +323,118 @@ namespace KokoSim.Unity.Analytics
             _ => SprayDotStyle.Out,
         };
 
-        /// <summary>ゾーン別打率（3×3）。本人の打率より高いマスは臙脂、低いマスは青。20打数未満は薄く・地の色なし。</summary>
+        /// <summary>
+        /// ゾーン別打率（3×3）。マスの地は打率で塗り分ける（.000 青 → .300 紙色 → 1.000 赤）。
+        /// 20打数未満（サンプル不足）は色を付けたまま文字だけ薄く（2026-12-02 オーナー決定）。打数0は地 #ece8df に「-」。
+        /// </summary>
         private void RenderZone()
         {
             var avgDef = Catalog["A12"];
-            var mine = _view.Batter.TryGetValue("A12", out var a) ? a.Value : null;
             var cells = new List<VisualElement>();
+            var i = 0;
             foreach (var z in _view.ZoneAverage)
             {
                 var cell = new VisualElement();
                 cell.AddToClassList("pa-zcell");
+                if (i % 3 != 2) cell.style.marginRight = 3;
+                if (i / 3 != 2) cell.style.marginBottom = 3;
+                i++;
+                cell.tooltip = avgDef.Description;
                 var val = new Label(avgDef.Text(z));
                 val.AddToClassList("pa-zcell__v");
                 val.AddToClassList("f-num-bd");
                 cell.Add(val);
-                var den = new Label(z.Denominator is { } d ? "(" + (long)System.Math.Round(d) + ")" : "");
+                // 打数と安打（例「(22-10)」＝22打数10安打。2026-12-02 オーナー指示）
+                var den = new Label(z.Denominator is { } d
+                    ? "(" + (long)System.Math.Round(d) + "-" + (long)System.Math.Round(z.Numerator ?? 0) + ")" : "");
                 den.AddToClassList("pa-zcell__n");
                 den.AddToClassList("f-num");
                 cell.Add(den);
-                if (z.State == MetricState.None) cell.AddToClassList("pa-zcell--none");
-                else if (z.State == MetricState.Insufficient) cell.AddToClassList("pa-zcell--dim");
-                else if (mine is { } m && z.Value is { } zv && zv != m) cell.AddToClassList(zv > m ? "pa-zcell--hi" : "pa-zcell--lo");
+
+                Color bg, fg;
+                if (z.Value is not { } avg)
+                {
+                    bg = ZoneNoneBg;
+                    fg = ZoneNoneText;
+                }
+                else
+                {
+                    var a = (float)avg;
+                    bg = a <= 0.3f ? Color.Lerp(ZoneLow, ZoneMid, a / 0.3f) : Color.Lerp(ZoneMid, ZoneHigh, (a - 0.3f) / 0.7f);
+                    fg = Luminance(bg) < 0.6f ? Color.white : Ink;
+                    if (z.State == MetricState.Insufficient) fg.a = 0.45f;
+                }
+                cell.style.backgroundColor = bg;
+                val.style.color = fg;
+                den.style.color = new Color(fg.r, fg.g, fg.b, fg.a * 0.8f);
                 cells.Add(cell);
             }
             Fill("pa-zone", cells.ToArray());
         }
 
-        private void RenderSplits()
-            => RenderSplitTable("pa-splits", _view.BattingSplits, "打数", "打率 AVG", "OPS", "A12", "A15");
+        private static float Luminance(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
 
-        /// <summary>対戦・場面の表（切り口 × 分母・率・OPS）。分母は率の指標の分母（打数／被打数）。下限未満の行は薄く。</summary>
+        /// <summary>自己ベスト（2×2 の金の枠。値の単位は小さく添える）。範囲が大会別のときは「-」（前からの仕様）。</summary>
+        private void RenderBest()
+        {
+            var keys = new[] { "1試合安打", "1試合打点", "1試合本塁打", "最高初速" };
+            var boxes = keys.Select((k, i) =>
+            {
+                var text = _view.Legacy.TryGetValue(k, out var t) ? t : "-";
+                var cut = 0;
+                while (cut < text.Length && (char.IsDigit(text[cut]) || text[cut] == '.' || text[cut] == '-')) cut++;
+                var box = new VisualElement();
+                box.AddToClassList("pa-best__box");
+                if (i % 2 == 0) box.AddToClassList("pa-best__box--gap");
+                var line = new VisualElement();
+                line.AddToClassList("pa-best__vline");
+                line.Add(Cell(cut > 0 ? text.Substring(0, cut) : text, "pa-best__v", "f-display"));
+                if (cut > 0 && cut < text.Length) line.Add(Cell(text.Substring(cut), "pa-best__u", "f-body"));
+                box.Add(line);
+                box.Add(Cell(k, "pa-best__k", "f-body"));
+                return box;
+            }).ToList();
+            var top = new VisualElement();
+            top.AddToClassList("pa-best__row");
+            top.AddToClassList("pa-best__row--gap");
+            top.Add(boxes[0]); top.Add(boxes[1]);
+            var bottom = new VisualElement();
+            bottom.AddToClassList("pa-best__row");
+            bottom.Add(boxes[2]); bottom.Add(boxes[3]);
+            Fill("pa-best", top, bottom);
+        }
+
+        /// <summary>対戦・場面の表（切り口 × 分母・棒・率・OPS）。棒は率の値で伸ばす（1.000 で満タン）。下限未満の行は薄く。</summary>
         private void RenderSplitTable(string host, List<PlayerAnalyticsSplitRow> splits, string denLabel, string avgLabel, string opsLabel,
-            string avgId, string opsId)
+            string avgId, string opsId, string opsTip = null)
         {
             var head = new VisualElement();
-            head.AddToClassList("pa-table__head");
-            head.Add(Cell("", "pa-th", "pa-c-label"));
-            head.Add(Cell(denLabel, "pa-th", "pa-c-num-s"));
-            head.Add(Cell(avgLabel, "pa-th", "pa-c-num"));
-            head.Add(Cell(opsLabel, "pa-th", "pa-c-num"));
+            head.AddToClassList("pa-shead");
+            head.Add(Cell("", "pa-sth", "pa-s-label"));
+            head.Add(Cell(denLabel, "pa-sth", "pa-s-den"));
+            head.Add(new VisualElement { name = "spacer" });
+            head[2].AddToClassList("pa-s-bar");
+            var avgHead = Cell(avgLabel, "pa-sth", "pa-s-avg");
+            Tip(avgHead, Catalog[avgId]);
+            head.Add(avgHead);
+            var opsHead = Cell(opsLabel, "pa-sth", "pa-s-ops");
+            if (opsTip != null) HoverTip.Attach(opsHead, opsTip);
+            else Tip(opsHead, Catalog[opsId]);
+            head.Add(opsHead);
             var rows = new List<VisualElement> { head };
-            foreach (var s in splits)
+            for (var i = 0; i < splits.Count; i++)
             {
-                var row = new VisualElement();
-                row.AddToClassList("pa-trow");
-                row.Add(Cell(s.Name, "pa-td", "pa-c-label"));
+                var s = splits[i];
+                var row = ERow(i < splits.Count - 1);
                 var dim = s.Average.State != MetricState.Normal;
-                row.Add(Cell(s.Average.Denominator is { } d ? ((long)System.Math.Round(d)).ToString() : "0", "pa-td", "pa-c-num-s", "f-num"));
-                row.Add(Cell(Catalog[avgId].Text(s.Average), "pa-td--num", "pa-c-num", "f-num-bd", dim ? "pa-td--dim" : null));
-                row.Add(Cell(Catalog[opsId].Text(s.Ops), "pa-td--num", "pa-c-num", "f-num-bd", dim ? "pa-td--dim" : null));
+                if (dim) row.AddToClassList("pa-dim");
+                row.Add(Cell(s.Name, "pa-std", "pa-s-label"));
+                row.Add(Cell(s.Average.Denominator is { } d ? ((long)System.Math.Round(d)).ToString() : "0", "pa-std", "pa-s-den", "f-num"));
+                var bar = Bar(s.Average.Value);
+                bar.AddToClassList("pa-s-bar");
+                row.Add(bar);
+                row.Add(Cell(Catalog[avgId].Text(s.Average), "pa-stv", "pa-s-avg", "f-num-bd"));
+                row.Add(Cell(Catalog[opsId].Text(s.Ops), "pa-stv", "pa-s-ops", "f-num-bd"));
                 rows.Add(row);
             }
             Fill(host, rows.ToArray());
@@ -303,12 +446,10 @@ namespace KokoSim.Unity.Analytics
             if (head != null)
             {
                 head.Clear();
-                head.Add(Cell("日付", "pa-th", "pa-c-date"));
-                head.Add(Cell("大会", "pa-th", "pa-c-tourn"));
-                head.Add(Cell("回戦", "pa-th", "pa-c-round"));
-                head.Add(Cell("相手", "pa-th", "pa-c-label"));
-                head.Add(Cell("結果", "pa-th", "pa-c-res"));
-                foreach (var h in new[] { "打数", "安打", "本塁打", "打点", "四死球", "三振" }) head.Add(Cell(h, "pa-th", "pa-c-num-s"));
+                GameHeadCells(head);
+                var names = new[] { "打数", "安打", "本塁打", "打点", "四死球", "三振" };
+                for (var i = 0; i < names.Length; i++)
+                    head.Add(Cell(names[i], "pa-th", "pa-c-n58", i == names.Length - 1 ? "pa-cell-last" : null));
             }
             var host = _root.Q<ScrollView>("pa-games");
             if (host == null) return;
@@ -316,18 +457,47 @@ namespace KokoSim.Unity.Analytics
             foreach (var g in _view.RecentGames)
             {
                 var bat = g.Row.Batting;
-                var row = new VisualElement();
-                row.AddToClassList("pa-trow");
-                row.Add(Cell(g.Date, "pa-td", "pa-c-date", "f-num"));
-                row.Add(Cell(g.Tournament, "pa-td", "pa-c-tourn"));
-                row.Add(Cell(g.Round, "pa-td", "pa-c-round"));
-                row.Add(Cell(g.Opponent, "pa-td--name", "pa-c-label", "f-display"));
-                row.Add(Cell(g.Result, "pa-td", "pa-c-res", "f-num"));
-                foreach (var n in new[] { bat.AtBats, bat.Hits, bat.HomeRuns, bat.Rbi, bat.Walks + bat.HitByPitches, bat.StrikeOuts })
-                    row.Add(Cell(n.ToString(), "pa-td--num", "pa-c-num-s", "f-num-bd"));
+                var row = GameRowCells(g);
+                var nums = new[] { bat.AtBats, bat.Hits, bat.HomeRuns, bat.Rbi, bat.Walks + bat.HitByPitches, bat.StrikeOuts };
+                for (var i = 0; i < nums.Length; i++) row.Add(Count(nums[i], "pa-c-n58", i == nums.Length - 1));
                 host.Add(row);
             }
+            FitRows(host, GameRowMin);
         }
+
+        private static void GameHeadCells(VisualElement head)
+        {
+            head.Add(Cell("日付", "pa-th", "pa-c-date"));
+            head.Add(Cell("大会", "pa-th", "pa-c-tourn"));
+            head.Add(Cell("回戦", "pa-th", "pa-c-round"));
+            head.Add(Cell("相手", "pa-th", "pa-c-label"));
+            head.Add(Cell("結果", "pa-th", "pa-c-res"));
+        }
+
+        /// <summary>試合の行の前半（日付・大会・回戦・相手・結果＝勝敗の札とスコア）。</summary>
+        private static VisualElement GameRowCells(PlayerAnalyticsGameRow g)
+        {
+            var row = new VisualElement();
+            row.AddToClassList("pa-trow");
+            row.Add(Cell(g.Date, "pa-td", "pa-c-date", "f-num"));
+            row.Add(Cell(g.Tournament, "pa-td", "pa-c-tourn"));
+            row.Add(Cell(g.Round, "pa-td", "pa-c-round"));
+            row.Add(Cell(g.Opponent, "pa-td--name", "pa-c-label", "f-display"));
+            var res = new VisualElement();
+            res.AddToClassList("pa-c-res");
+            var wl = g.Outcome == PlayerAnalyticsOutcome.Win ? ("勝", "pa-wl--w")
+                : g.Outcome == PlayerAnalyticsOutcome.Loss ? ("負", "pa-wl--l") : ("分", "pa-wl--d");
+            res.Add(Cell(wl.Item1, "pa-wl", wl.Item2, "f-body-bd"));
+            res.Add(Cell(g.Score, "pa-res__score", "f-num-bd"));
+            row.Add(res);
+            return row;
+        }
+
+        /// <summary>表の数字（0は細字の淡色）。</summary>
+        private static Label Count(int n, string widthClass, bool last)
+            => n == 0
+                ? Cell("0", "pa-td--num", widthClass, "f-num", "pa-td--zero", last ? "pa-cell-last" : null)
+                : Cell(n.ToString(), "pa-td--num", widthClass, "f-num-bd", last ? "pa-cell-last" : null);
 
         // ===== ［投球］（issue #1960） =====
 
@@ -336,21 +506,27 @@ namespace KokoSim.Unity.Analytics
             var v = _view;
             var p = v.Pitcher;
 
-            Fill("pa-pit-line-a", new[] { "D2", "D14", "D18", "D10", "D17", "D9" }.Select(id => MetricRow(p, id, false)).Where(r => r != null)
-                .Select(r => { r.AddToClassList("pa-kv--pit"); return r; }).ToArray());
-            Fill("pa-pit-line-b", new[] { "D3", "D1", "D4", "D5", "D7", "D6" }.Select(id => MetricRow(p, id, false)).Where(r => r != null)
-                .Select(r => { r.AddToClassList("pa-kv--pit"); return r; }).ToArray());
-            Fill("pa-pit-line-c", new[] { "D8", "D15", "D16", "D13" }.Select(id => MetricRow(p, id, false)).Where(r => r != null)
-                .Select(r => { r.AddToClassList("pa-kv--pit"); return r; }).ToArray());
+            FillTiles("pa-pit-big", p, "pa-tile--big", new[] { "D2", "D14" }, "D2", "D14", "D18", "D10");
+            FillTiles("pa-pit-mid", p, "pa-tile--mid", null, "D3", "D1", "D4", "D5", "D7", "D6");
+            FillTiles("pa-pit-small", p, "pa-tile--small", null, "D17", "D9", "D8", "D15", "D16", "D13");
 
             RenderPitchTypes();
 
-            // 変化量（球種の順番で色を決める＝球種別の表の見本の色と同じ）
-            var slot = v.PitchTypes.Select((t, i) => (t.Type, i)).ToDictionary(x => x.Type, x => x.i);
+            // 変化量（点の色は球種チャートと同じ球種の色）
             var scatter = new MovementScatterView();
-            scatter.SetDots(v.Movements.Select(m => (m.ArmSideCm, m.VerticalCm, slot.TryGetValue(m.Type, out var s) ? s : 5)));
+            scatter.SetDots(v.Movements.Select(m => (m.ArmSideCm, m.VerticalCm, PitchTypeStyle.DotColor(m.Type))));
             Fill("pa-move-chart", scatter);
-            Fill("pa-move-legend", v.PitchTypes.Select((t, i) => Legend(t.Name, "pa-sw--t" + System.Math.Min(i, 5))).ToArray());
+            Fill("pa-move-legend", v.PitchTypes.Select(t =>
+            {
+                var item = new VisualElement();
+                item.AddToClassList("pa-mleg");
+                var dot = new VisualElement();
+                dot.AddToClassList("pa-mleg__dot");
+                dot.style.backgroundColor = PitchTypeStyle.DotColor(t.Type);
+                item.Add(dot);
+                item.Add(Cell(t.Name, "pa-mleg__label", "f-body"));
+                return item;
+            }).ToArray());
 
             var right = new LocationGridView();
             right.SetValues(v.PitchLocationRight);
@@ -362,52 +538,92 @@ namespace KokoSim.Unity.Analytics
             Fill("pa-reactions", new[] { "PC9", "PC8", "PC1", "PC2", "PC3", "PC4", "PC5", "PC6", "PC7" }
                 .Where(p.ContainsKey).Select(id => BarRow(Catalog[id], p[id])).ToArray());
 
-            RenderSplitTable("pa-pit-splits", v.PitchingSplits, "被打数", "被打率", "被OPS", "D10", "F13");
+            // 被OPS の説明は球種別の言い方（F13）にせず、場面ごとの言い方にする。
+            RenderSplitTable("pa-pit-splits", v.PitchingSplits, "被打数", "被打率", "被OPS", "D10", "F13", "打者に許した、出塁率と長打率の合計");
 
             RenderOutings();
         }
+
+        /// <summary>球種別の表に付ける幅（モックの列幅）と、値の下に棒を付ける列（割合の4列）。</summary>
+        private static readonly Dictionary<string, int> PitchColumnWidth = new Dictionary<string, int>
+        {
+            ["F1"] = 40, ["F2"] = 64, ["F3"] = 48, ["F4"] = 48, ["F6"] = 50, ["F7"] = 50, ["F8"] = 64,
+            ["F9"] = 58, ["F10"] = 64, ["F11"] = 40, ["F12"] = 46, ["F13"] = 40, ["F14"] = 48,
+        };
+        private static readonly HashSet<string> PitchColumnBars = new HashSet<string> { "F2", "F8", "F9", "F10" };
 
         private void RenderPitchTypes()
         {
             var v = _view;
             SetText("pa-ptype-n", v.AllPitches?.Denominator is { } n ? (long)System.Math.Round(n) + "球" : "");
-            var head = new VisualElement();
-            head.AddToClassList("pa-trow");
-            head.AddToClassList("pa-pthead");
-            head.Add(Cell("", "pa-th", "pa-c-type"));
-            foreach (var id in PlayerAnalyticsState.PitchTypeColumns)
+
+            // 使用率の帯（球種の色・区切りの間2px）
+            var usage = new List<VisualElement>();
+            var shares = v.PitchTypes.Select(t => (t, share: t.Values.TryGetValue("F2", out var u) ? u.Value ?? 0 : 0)).Where(x => x.share > 0).ToList();
+            for (var i = 0; i < shares.Count; i++)
             {
-                var h = Cell(Catalog[id].Name, "pa-th", "pa-c-pt");
-                h.style.whiteSpace = WhiteSpace.Normal;
-                h.tooltip = Catalog[id].Description;
-                head.Add(h);
+                var seg = new VisualElement();
+                seg.style.flexGrow = (float)shares[i].share;
+                seg.style.flexBasis = 0;
+                seg.style.backgroundColor = PitchTypeStyle.DotColor(shares[i].t.Type);
+                if (i < shares.Count - 1) seg.style.marginRight = 2;
+                usage.Add(seg);
             }
-            var rows = new List<VisualElement> { head };
-            for (var i = 0; i < v.PitchTypes.Count; i++)
+            Fill("pa-ptype-usage", usage.ToArray());
+
+            var head = _root.Q<VisualElement>("pa-ptype-head");
+            if (head != null)
             {
-                var t = v.PitchTypes[i];
+                head.Clear();
+                head.Add(Cell("", "pa-th", "pa-pt-name"));
+                var cols = PlayerAnalyticsState.PitchTypeColumns;
+                for (var i = 0; i < cols.Length; i++)
+                {
+                    var h = Cell(Catalog[cols[i]].Name, "pa-th", i == cols.Length - 1 ? "pa-cell-last" : null);
+                    h.style.width = PitchColumnWidth[cols[i]];
+                    Tip(h, Catalog[cols[i]]);
+                    head.Add(h);
+                }
+            }
+
+            var host = _root.Q<ScrollView>("pa-ptype");
+            if (host == null) return;
+            host.Clear();
+            foreach (var t in v.PitchTypes)
+            {
+                var color = PitchTypeStyle.DotColor(t.Type);
                 var row = new VisualElement();
                 row.AddToClassList("pa-trow");
-                row.AddToClassList("pa-ptrow");
                 var name = new VisualElement();
-                name.AddToClassList("pa-c-type");
-                var sw = new VisualElement();
-                sw.AddToClassList("pa-legend__sw");
-                sw.AddToClassList("pa-legend__sw--sq");
-                sw.AddToClassList("pa-sw--t" + System.Math.Min(i, 5));
-                name.Add(sw);
-                name.Add(Cell(t.Name, "pa-td--name"));
+                name.AddToClassList("pa-pt-name");
+                var dot = new VisualElement();
+                dot.AddToClassList("pa-pt-dot");
+                dot.style.backgroundColor = color;
+                name.Add(dot);
+                name.Add(Cell(t.Name, "pa-pt-name__label", "f-display"));
                 row.Add(name);
-                foreach (var id in PlayerAnalyticsState.PitchTypeColumns)
+                var cols = PlayerAnalyticsState.PitchTypeColumns;
+                for (var i = 0; i < cols.Length; i++)
                 {
+                    var id = cols[i];
                     var val = t.Values.TryGetValue(id, out var mv) ? mv : null;
-                    var c = Cell(val is null ? "-" : Catalog[id].Text(val), "pa-td--num", "pa-c-pt", "f-num-bd",
-                        val?.State == MetricState.Insufficient ? "pa-td--dim" : null);
-                    row.Add(c);
+                    var cell = new VisualElement();
+                    cell.AddToClassList("pa-pt-cell");
+                    if (i == cols.Length - 1) cell.AddToClassList("pa-cell-last");
+                    cell.style.width = PitchColumnWidth[id];
+                    if (val?.State == MetricState.Insufficient) cell.AddToClassList("pa-pt-cell--dim");
+                    cell.Add(Cell(val is null ? "-" : Catalog[id].Text(val), "pa-pt-v", "f-num-bd"));
+                    if (PitchColumnBars.Contains(id))
+                    {
+                        var bar = Bar(val?.Value);
+                        ((VisualElement)bar.Q(className: "pa-fill")).style.backgroundColor = color;
+                        cell.Add(bar);
+                    }
+                    row.Add(cell);
                 }
-                rows.Add(row);
+                host.Add(row);
             }
-            Fill("pa-ptype", rows.ToArray());
+            FitRows(host, PitchTypeRowMin);
         }
 
         private void RenderOutings()
@@ -416,13 +632,11 @@ namespace KokoSim.Unity.Analytics
             if (head != null)
             {
                 head.Clear();
-                head.Add(Cell("日付", "pa-th", "pa-c-date"));
-                head.Add(Cell("大会", "pa-th", "pa-c-tourn"));
-                head.Add(Cell("回戦", "pa-th", "pa-c-round"));
-                head.Add(Cell("相手", "pa-th", "pa-c-label"));
-                head.Add(Cell("結果", "pa-th", "pa-c-res"));
-                head.Add(Cell("登板", "pa-th", "pa-c-num-s"));
-                foreach (var h in new[] { "投球回", "球数", "被安打", "奪三振", "四死球", "失点", "自責点" }) head.Add(Cell(h, "pa-th", "pa-c-num"));
+                GameHeadCells(head);
+                head.Add(Cell("登板", "pa-th", "pa-c-n60"));
+                var names = new[] { "投球回", "球数", "被安打", "奪三振", "四死球", "失点", "自責点" };
+                for (var i = 0; i < names.Length; i++)
+                    head.Add(Cell(names[i], "pa-th", "pa-c-n66", i == names.Length - 1 ? "pa-cell-last" : null));
             }
             var host = _root.Q<ScrollView>("pa-outings");
             if (host == null) return;
@@ -430,35 +644,33 @@ namespace KokoSim.Unity.Analytics
             foreach (var g in _view.Outings)
             {
                 var pit = g.Row.Pitching;
-                var row = new VisualElement();
-                row.AddToClassList("pa-trow");
-                row.Add(Cell(g.Date, "pa-td", "pa-c-date", "f-num"));
-                row.Add(Cell(g.Tournament, "pa-td", "pa-c-tourn"));
-                row.Add(Cell(g.Round, "pa-td", "pa-c-round"));
-                row.Add(Cell(g.Opponent, "pa-td--name", "pa-c-label", "f-display"));
-                row.Add(Cell(g.Result, "pa-td", "pa-c-res", "f-num"));
-                row.Add(Cell(pit.Started ? "先発" : "救援", "pa-td", "pa-c-num-s"));
+                var row = GameRowCells(g);
+                row.Add(Cell(pit.Started ? "先発" : "救援", "pa-td", "pa-c-n60"));
                 row.Add(Innings(pit.Outs));
-                foreach (var n in new[] { pit.Pitches, pit.Hits, pit.StrikeOuts, pit.WalksAndHitBatters, pit.Runs, pit.EarnedRuns })
-                    row.Add(Cell(n.ToString(), "pa-td--num", "pa-c-num", "f-num-bd"));
+                var nums = new[] { pit.Pitches, pit.Hits, pit.StrikeOuts, pit.WalksAndHitBatters, pit.Runs, pit.EarnedRuns };
+                for (var i = 0; i < nums.Length; i++) row.Add(Count(nums[i], "pa-c-n66", i == nums.Length - 1));
                 host.Add(row);
             }
+            FitRows(host, GameRowMin);
         }
 
         /// <summary>投球回（整数＋小さな「1/3」「2/3」。⅓ ⅔ の字形が無いため＝UI の書体ルール）。</summary>
         private static VisualElement Innings(int outs)
         {
             var box = new VisualElement();
-            box.AddToClassList("pa-c-num");
-            box.style.flexDirection = FlexDirection.Row;
-            box.style.justifyContent = Justify.FlexEnd;
-            box.style.alignItems = Align.FlexEnd;
-            box.Add(Cell((outs / 3).ToString(), "pa-td--num", "f-num-bd"));
-            if (outs % 3 != 0) box.Add(Cell(" " + outs % 3 + "/3", "pa-td", "f-num"));
+            box.AddToClassList("pa-c-n66");
+            box.AddToClassList("pa-inn");
+            box.style.marginRight = 8;
+            var whole = outs / 3;
+            box.Add(whole == 0 && outs % 3 == 0
+                ? Cell("0", "pa-td--num", "f-num", "pa-td--zero")
+                : Cell(whole.ToString(), "pa-td--num", "f-num-bd"));
+            ((VisualElement)box[0]).style.marginRight = 0;
+            if (outs % 3 != 0) box.Add(Cell(outs % 3 + "/3", "pa-inn__frac", "f-num"));
             return box;
         }
 
-        // ===== ［比較］（issue #1961） =====
+        // ===== ［比較］（issue #1961。今回のリデザインの対象外） =====
 
         private void RenderCompare()
         {
@@ -505,7 +717,7 @@ namespace KokoSim.Unity.Analytics
                 var better = PlayerAnalyticsState.Better(def, va, vb);
                 var row = new VisualElement();
                 row.AddToClassList("pa-crow");
-                row.tooltip = def.Description;
+                Tip(row, def);
                 row.Add(Cell(def.Name, "pa-crow__k"));
                 row.Add(CompareValue(def, va, better == -1));
                 row.Add(CompareValue(def, vb, better == 1));
@@ -521,13 +733,13 @@ namespace KokoSim.Unity.Analytics
         /// <summary>見出しの名前は姓だけ（全角空白の前）。列が狭いため。</summary>
         private static string FamilyName(string name)
         {
-            var i = name.IndexOf('\u3000');
+            var i = name.IndexOf('　');
             return i > 0 ? name.Substring(0, i) : name;
         }
 
         // ===== 部品の組み立て =====
 
-        private void FillKpis(string host, Dictionary<string, MetricValue> dict, params string[] ids)
+        private List<VisualElement> FillKpis(string host, Dictionary<string, MetricValue> dict, params string[] ids)
         {
             var tiles = new List<VisualElement>();
             foreach (var id in ids)
@@ -535,118 +747,242 @@ namespace KokoSim.Unity.Analytics
                 if (!dict.TryGetValue(id, out var v)) continue;
                 var tile = new MetricTileView { ShowDenominator = false };
                 tile.SetMetric(Catalog[id], v, _view.Coefficients);
+                Tip(tile, Catalog[id]);
+                tiles.Add(tile);
+            }
+            Fill(host, tiles.ToArray());
+            return tiles;
+        }
+
+        /// <summary>打撃成績・投手成績の1段（同じ幅の枠を横に並べる）。サンプル不足は値を薄く。</summary>
+        private void FillTiles(string host, Dictionary<string, MetricValue> dict, string tierClass, string[] strong, params string[] ids)
+        {
+            var tiles = new List<VisualElement>();
+            var present = ids.Where(dict.ContainsKey).ToList();
+            for (var i = 0; i < present.Count; i++)
+            {
+                var id = present[i];
+                var v = dict[id];
+                var def = Catalog[id];
+                var tile = new VisualElement();
+                tile.AddToClassList("pa-tile");
+                tile.AddToClassList(tierClass);
+                if (strong != null && strong.Contains(id)) tile.AddToClassList("pa-tile--strong");
+                if (v.State == MetricState.Insufficient) tile.AddToClassList("pa-tile--dim");
+                if (i == present.Count - 1) tile.style.marginRight = 0;
+                Tip(tile, def);
+                tile.Add(Cell(def.Name, "pa-tile__k", "f-body"));
+                tile.Add(Cell(def.Text(v), "pa-tile__v", "f-num-bd"));
                 tiles.Add(tile);
             }
             Fill(host, tiles.ToArray());
         }
 
-        private void FillMetricRows(string host, Dictionary<string, MetricValue> dict, params string[] ids)
-            => Fill(host, ids.Select(id => MetricRow(dict, id, false)).Where(r => r != null).ToArray());
-
-        /// <summary>指標の行（名前＋値）。名前にカーソルを合わせると説明。サンプル不足は値を薄く。</summary>
-        private static VisualElement MetricRow(Dictionary<string, MetricValue> dict, string id, bool tight)
+        /// <summary>Pull／Center／Oppo の1項目（見出しと値、その下に棒）。</summary>
+        private static VisualElement DirItem(MetricDefinition def, MetricValue v)
         {
-            if (!dict.TryGetValue(id, out var v)) return null;
-            var def = Catalog[id];
-            var row = KvRow(def.Name, def.Text(v), v.State == MetricState.Insufficient, tight);
-            row.tooltip = def.Description;
-            return row;
+            var item = new VisualElement();
+            Tip(item, def);
+            if (v.State == MetricState.Insufficient) item.AddToClassList("pa-dim");
+            var line = new VisualElement();
+            line.AddToClassList("pa-dir__line");
+            line.Add(Cell(def.Name, "pa-dir__k", "f-body"));
+            line.Add(Cell(def.Text(v), "pa-dir__v", "f-num-bd"));
+            item.Add(line);
+            item.Add(Bar(v.Value));
+            return item;
         }
 
-        private static VisualElement KvRow(string key, string value, bool dim, bool tight = false)
+        /// <summary>割合の帯（区切りを値の比で分け、間を2px あける）と、その下の凡例（色の四角・名前・値）。</summary>
+        private static VisualElement[] Share(Dictionary<string, MetricValue> dict, params (string Id, string Seg)[] parts)
         {
-            var row = new VisualElement();
-            row.AddToClassList("pa-kv");
-            if (tight) row.AddToClassList("pa-kv--tight");
-            if (dim) row.AddToClassList("pa-kv--dim");
-            var k = new Label(key);
-            k.AddToClassList("pa-kv__k");
-            k.AddToClassList("f-body");
-            row.Add(k);
-            var v = new Label(value);
-            v.AddToClassList("pa-kv__v");
-            v.AddToClassList("f-num-bd");
-            row.Add(v);
-            return row;
-        }
+            var bar = new VisualElement();
+            bar.AddToClassList("pa-sharebar");
+            var segs = parts.Where(p => dict.TryGetValue(p.Id, out var v) && v.Value is > 0).ToList();
+            if (segs.Count == 0) bar.style.backgroundColor = (Color)new Color32(0xec, 0xe8, 0xdf, 0xff);
+            for (var i = 0; i < segs.Count; i++)
+            {
+                var v = dict[segs[i].Id];
+                var seg = new VisualElement();
+                seg.AddToClassList("pa-sharebar__seg");
+                seg.AddToClassList("pa-seg--" + segs[i].Seg);
+                seg.style.flexGrow = (float)v.Value.Value;
+                seg.style.flexBasis = 0;
+                if (i < segs.Count - 1) seg.style.marginRight = 2;
+                seg.tooltip = Catalog[segs[i].Id].Name;
+                bar.Add(seg);
+            }
 
-        /// <summary>横棒の行（割合の指標。棒の長さ＝値）。</summary>
-        private static VisualElement BarRow(MetricDefinition def, MetricValue v)
-        {
-            var row = new VisualElement();
-            row.AddToClassList("pa-bar");
-            if (v.State == MetricState.Insufficient) row.AddToClassList("pa-bar--dim");
-            row.tooltip = def.Description;
-            var k = new Label(def.Name);
-            k.AddToClassList("pa-bar__k");
-            k.AddToClassList("f-body");
-            row.Add(k);
-            var track = new VisualElement();
-            track.AddToClassList("pa-bar__track");
-            var fill = new VisualElement();
-            fill.AddToClassList("pa-bar__fill");
-            fill.style.width = Length.Percent(Mathf.Clamp01((float)(v.Value ?? 0)) * 100f);
-            track.Add(fill);
-            row.Add(track);
-            var val = new Label(def.Text(v));
-            val.AddToClassList("pa-bar__v");
-            val.AddToClassList("f-num-bd");
-            row.Add(val);
-            return row;
-        }
-
-        private static VisualElement ShareBar(Dictionary<string, MetricValue> dict, params (string Id, string Color)[] parts)
-        {
-            var segs = new List<UiComponents.StackedBarSegment>();
-            foreach (var (id, color) in parts)
-                if (dict.TryGetValue(id, out var v) && v.Value is { } f)
-                    segs.Add(new UiComponents.StackedBarSegment { StyleClass = color, Fraction = (float)f, Tooltip = Catalog[id].Name });
-            return UiComponents.StackedBar(segs);
-        }
-
-        private static VisualElement ShareLegend(Dictionary<string, MetricValue> dict, params (string Id, string Color)[] parts)
-        {
-            var row = new VisualElement();
-            row.AddToClassList("pa-qrow");
-            foreach (var (id, color) in parts)
+            var legend = new VisualElement();
+            legend.AddToClassList("pa-sharelegend");
+            foreach (var (id, segClass) in parts)
             {
                 if (!dict.TryGetValue(id, out var v)) continue;
                 var def = Catalog[id];
                 var item = new VisualElement();
-                item.AddToClassList("pa-qrow__item");
-                item.tooltip = def.Description;
-                var sw = new VisualElement();
-                sw.AddToClassList("pa-legend__sw");
-                sw.AddToClassList("pa-legend__sw--sq");
-                sw.AddToClassList("pa-sw--" + color.Substring(3));
-                item.Add(sw);
-                var k = new Label(def.Name);
-                k.AddToClassList("pa-qrow__k");
-                k.AddToClassList("f-body");
-                item.Add(k);
-                var val = new Label(def.Text(v));
-                val.AddToClassList("pa-qrow__v");
-                val.AddToClassList("f-num-bd");
-                item.Add(val);
-                if (v.State == MetricState.Insufficient) row.AddToClassList("pa-qrow--dim");
-                row.Add(item);
+                item.AddToClassList("pa-sharelegend__item");
+                Tip(item, def);
+                if (v.State == MetricState.Insufficient) legend.AddToClassList("pa-dim");
+                var sq = new VisualElement();
+                sq.AddToClassList("pa-sharelegend__sq");
+                sq.AddToClassList("pa-seg--" + segClass);
+                item.Add(sq);
+                item.Add(Cell(def.Name, "pa-sharelegend__k", "f-body"));
+                item.Add(Cell(def.Text(v), "pa-sharelegend__v", "f-num-bd"));
+                legend.Add(item);
             }
+            return new[] { bar, legend };
+        }
+
+        /// <summary>打球の質の残りの項目の1列（見出しと値を左右に。％の項目は下に橙の棒）。</summary>
+        private static VisualElement QualityColumn(Dictionary<string, MetricValue> dict, bool gap, params (string Id, bool Bar)[] items)
+        {
+            var col = new VisualElement();
+            col.AddToClassList("pa-qgrid__col");
+            if (gap) col.AddToClassList("pa-qgrid__col--gap");
+            foreach (var (id, withBar) in items)
+            {
+                if (!dict.TryGetValue(id, out var v)) continue;
+                var def = Catalog[id];
+                var item = new VisualElement();
+                item.AddToClassList("pa-qitem");
+                Tip(item, def);
+                if (v.State == MetricState.Insufficient) item.AddToClassList("pa-dim");
+                var line = new VisualElement();
+                line.AddToClassList("pa-qitem__line");
+                line.Add(Cell(def.Name, "pa-qitem__k", "f-body"));
+                line.Add(Cell(def.Text(v), "pa-qitem__v", "f-num-bd"));
+                item.Add(line);
+                if (withBar) item.Add(Bar(v.Value));
+                col.Add(item);
+            }
+            return col;
+        }
+
+        /// <summary>能力の1行（能力名・ランクのチップ・棒・数値）。色はゲーム全体のランク色（RankPalette）。</summary>
+        private static VisualElement AbilityRow(AbilityBar a, bool line)
+        {
+            var row = ERow(line);
+            row.AddToClassList("pa-arow");
+            row.Add(Cell(a.Label, "pa-arow__k", "f-body"));
+            var chip = new VisualElement();
+            chip.AddToClassList("pa-arow__chip");
+            if (!string.IsNullOrEmpty(a.TypeLabel)) chip.Add(Cell(a.TypeLabel, "pa-arow__type", "f-body"));
+            else if (!a.HideBar) chip.Add(UiComponents.RankChip(a.Grade));
+            row.Add(chip);
+            if (a.HideBar || !string.IsNullOrEmpty(a.TypeLabel))
+            {
+                var spacer = new VisualElement();
+                spacer.style.flexGrow = 1;
+                row.Add(spacer);
+            }
+            else
+            {
+                var bar = Bar(a.Pct);
+                ((VisualElement)bar.Q(className: "pa-fill")).style.backgroundColor = RankPalette.Of(a.Grade);
+                row.Add(bar);
+            }
+            row.Add(Cell(a.HideBar && !string.IsNullOrEmpty(a.Unit) ? a.Value + a.Unit : a.Value.ToString(), "pa-arow__v", "f-num-bd"));
             return row;
         }
 
-        private static VisualElement Legend(string label, string swatchClass)
+        /// <summary>指標の行（名前＋値・高さは均等）。名前にカーソルを合わせると説明。サンプル不足は値を薄く。</summary>
+        private static VisualElement MetricKv(Dictionary<string, MetricValue> dict, string id, bool line)
+        {
+            if (!dict.TryGetValue(id, out var v)) return null;
+            var def = Catalog[id];
+            var row = Kv(def.Name, def.Text(v), v.State == MetricState.Insufficient, line);
+            Tip(row, def);
+            return row;
+        }
+
+        /// <summary>旧カウンタの行（犠打・犠飛）。大会別では「-」（前からの仕様）。</summary>
+        private VisualElement LegacyKv(string key, bool line)
+            => Kv(key, _view.Legacy.TryGetValue(key, out var t) ? t : "-", false, line);
+
+        private static VisualElement Kv(string key, string value, bool dim, bool line)
+        {
+            var row = ERow(line);
+            row.AddToClassList("pa-kv");
+            if (dim) row.AddToClassList("pa-dim");
+            row.Add(Cell(key, "pa-kv__k", "f-body"));
+            row.Add(Cell(value, "pa-kv__v", "f-num-bd"));
+            return row;
+        }
+
+        /// <summary>棒の行（選球眼・打者の反応。棒の長さ＝値、100% で満タン）。</summary>
+        private static VisualElement BarRow(MetricDefinition def, MetricValue v)
+        {
+            var row = ERow(false);
+            row.AddToClassList("pa-brow");
+            if (v.State == MetricState.Insufficient) row.AddToClassList("pa-dim");
+            Tip(row, def);
+            row.Add(Cell(def.Name, "pa-brow__k", "f-body"));
+            row.Add(Bar(v.Value));
+            row.Add(Cell(def.Text(v), "pa-brow__v", "f-num-bd"));
+            return row;
+        }
+
+        /// <summary>棒（地 #ece8df・塗りはカードの色）。値は 0〜1（null は空）。</summary>
+        private static VisualElement Bar(double? value)
+        {
+            var track = new VisualElement();
+            track.AddToClassList("pa-track");
+            var fill = new VisualElement();
+            fill.AddToClassList("pa-fill");
+            fill.style.width = Length.Percent(Mathf.Clamp01((float)(value ?? 0)) * 100f);
+            track.Add(fill);
+            return track;
+        }
+
+        /// <summary>
+        /// 英語の名前の指標に、マウスを乗せている間だけ日本語の説明を出す（2026-12-02 オーナー指示）。
+        /// 名前が日本語だけの指標（打数・安打など）には付けない。
+        /// </summary>
+        private static void Tip(VisualElement el, MetricDefinition def)
+        {
+            if (def.Name.Any(c => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))) HoverTip.Attach(el, def.Description);
+        }
+
+        /// <summary>高さを均等に分ける行（line＝下に淡い1px線）。</summary>
+        private static VisualElement ERow(bool line)
+        {
+            var row = new VisualElement();
+            row.AddToClassList("pa-erow");
+            if (line) row.AddToClassList("pa-erow--line");
+            return row;
+        }
+
+        private static VisualElement Column(string classes, params VisualElement[] children)
+        {
+            var col = new VisualElement();
+            foreach (var c in classes.Split(' ')) col.AddToClassList(c);
+            col.AddToClassList("pa-even");
+            foreach (var c in children) if (c != null) col.Add(c);
+            return col;
+        }
+
+        private static VisualElement Legend(string label, string dotClass)
         {
             var item = new VisualElement();
             item.AddToClassList("pa-legend__item");
-            var sw = new VisualElement();
-            sw.AddToClassList("pa-legend__sw");
-            sw.AddToClassList(swatchClass);
-            item.Add(sw);
-            var l = new Label(label);
-            l.AddToClassList("pa-legend__label");
-            l.AddToClassList("f-body");
-            item.Add(l);
+            var dot = new VisualElement();
+            dot.AddToClassList("pa-legend__dot");
+            dot.AddToClassList(dotClass);
+            item.Add(dot);
+            item.Add(Cell(label, "pa-legend__label", "f-body"));
             return item;
+        }
+
+        /// <summary>表の行を、表の高さを行数で割った高さにそろえる（下限より低くなる行数なら下限の高さで、表の中だけスクロール）。</summary>
+        private static void FitRows(ScrollView sv, float minRow)
+        {
+            var rows = sv.contentContainer.Children().ToList();
+            if (rows.Count == 0) return;
+            var h = sv.contentViewport.layout.height;
+            if (float.IsNaN(h) || h <= 0) return;
+            var each = Mathf.Max(minRow, Mathf.Floor(h / rows.Count));
+            foreach (var r in rows) r.style.height = each;
         }
 
         private static Label Cell(string text, params string[] classes)

@@ -2773,6 +2773,12 @@ screens:
       - click: open-analytics
       - wait: 8
       - shot: 01-batting
+      - hover: .pa-tile[3]
+      - wait: 2
+      - shot: 01b-hover-tip
+      - leave: .pa-tile[3]
+      - wait: 2
+      - shot: 01c-hover-gone
       - click: .seg-tab[2]
       - wait: 5
       - shot: 02-batting-by-tournament

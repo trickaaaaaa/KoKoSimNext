@@ -8,19 +8,19 @@ namespace KokoSim.Unity.Components
 {
     /// <summary>
     /// 投球位置の濃淡図（5×5・部品辞書・設計書24 §14.1・issue #1960）。捕手から見た向き。
-    /// 真ん中の3×3 にゾーンの枠線。いちばん多いマスをいちばん濃くする（色は USS の <c>--locgrid-fill</c>）。
+    /// 真ん中の3×3 にゾーンの枠線（墨の2px）。マスの間隔1px・濃さは不透明度6%〜92%（2026-12-02 のリデザイン）。いちばん多いマスをいちばん濃くする（色は USS の <c>--locgrid-fill</c>）。
     /// 値は <see cref="ZoneGridMetrics.PitchLocation"/> の25マス（上の段の左から）をそのまま受け取る。
     /// 投球0は枠だけ、サンプル不足は全体を薄く。マスにカーソルを合わせると割合と球数。
     /// </summary>
     public sealed class LocationGridView : VisualElement
     {
-        private const float MinAlpha = 0.04f;
-        private const float MaxAlpha = 0.85f;
+        private const float MinAlpha = 0.06f;
+        private const float MaxAlpha = 0.92f;
         private static readonly CustomStyleProperty<Color> FillProp = new("--locgrid-fill");
 
         private readonly List<VisualElement> _cells = new List<VisualElement>();
         private IReadOnlyList<MetricValue> _values = new List<MetricValue>();
-        private Color _fill = new Color(0.54f, 0.12f, 0.10f);
+        private Color _fill = new Color32(0xc0, 0x45, 0x3a, 0xff);
 
         public LocationGridView()
         {
@@ -29,6 +29,9 @@ namespace KokoSim.Unity.Components
             {
                 var cell = new VisualElement();
                 cell.AddToClassList("locgrid__cell");
+                // マスの間隔1px（右端の列・下端の段には付けない）。
+                if (i % 5 != 4) cell.style.marginRight = 1;
+                if (i / 5 != 4) cell.style.marginBottom = 1;
                 Add(cell);
                 _cells.Add(cell);
             }

@@ -597,7 +597,9 @@ namespace KokoSim.Unity.Debugging
                 if (el == null) { Fail(s, why); yield break; }
                 if (enter)
                 {
-                    using (var e = PointerEnterEvent.GetPooled()) { e.target = el; el.SendEvent(e); }
+                    // ポインタは要素の真ん中に置いたことにする（位置に付いて出る吹き出しの確認用）。
+                    var at = new Event { type = EventType.MouseMove, mousePosition = el.worldBound.center };
+                    using (var e = PointerEnterEvent.GetPooled(at)) { e.target = el; el.SendEvent(e); }
                 }
                 else
                 {

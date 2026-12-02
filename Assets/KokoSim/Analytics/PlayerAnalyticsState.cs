@@ -44,6 +44,8 @@ namespace KokoSim.Unity.Analytics
     }
 
     /// <summary>直近の試合の表の1行（文字はここで整える＝画面は並べるだけ）。</summary>
+    public enum PlayerAnalyticsOutcome { Win, Loss, Draw }
+
     public sealed class PlayerAnalyticsGameRow
     {
         public string Date = "";
@@ -51,6 +53,10 @@ namespace KokoSim.Unity.Analytics
         public string Round = "";
         public string Opponent = "";
         public string Result = "";
+        /// <summary>勝敗の種別（見せ方のための値＝勝敗の札の色。2026-12-02 のリデザイン）。</summary>
+        public PlayerAnalyticsOutcome Outcome;
+        /// <summary>スコア（自校-相手）。</summary>
+        public string Score = "";
         public PlayerGameLogRow Row;
     }
 
@@ -267,7 +273,7 @@ namespace KokoSim.Unity.Analytics
 
         /// <summary>［比較］に並べる指標（打撃タブの表と同じ。2026-12-02 オーナー決定）。</summary>
         public static readonly string[] CompareBatting = { "A12", "A13", "A14", "A15", "A19", "A20", "A18", "A2", "A4", "A7", "A8", "A11", "A16", "A17" };
-        public static readonly string[] CompareQuality = { "B6", "B8", "B7", "B1", "B2", "B3", "B4", "B5", "B13", "B14", "B15", "B16", "B9", "B10", "B11", "B12" };
+        public static readonly string[] CompareQuality = { "B6", "B8", "B7", "B1", "B2", "B3", "B4", "B5", "B13", "B14", "B15", "B16", "B10", "B11", "B12" };
         public static readonly string[] CompareDiscipline = { "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9" };
         public static readonly string[] ComparePitching = { "D2", "D14", "D18", "D10", "D17", "D9", "D8", "D15", "D16", "D13", "D3", "D7" };
 
@@ -325,6 +331,9 @@ namespace KokoSim.Unity.Analytics
                 Round = row.Kind is null ? "" : row.RoundName,
                 Opponent = row.OpponentName,
                 Result = outcome + " " + row.OwnRuns + "-" + row.OpponentRuns,
+                Outcome = row.OwnRuns > row.OpponentRuns ? PlayerAnalyticsOutcome.Win
+                    : row.OwnRuns < row.OpponentRuns ? PlayerAnalyticsOutcome.Loss : PlayerAnalyticsOutcome.Draw,
+                Score = row.OwnRuns + "-" + row.OpponentRuns,
                 Row = row,
             };
         }
