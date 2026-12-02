@@ -5,57 +5,50 @@ using UnityEngine.UIElements;
 namespace KokoSim.Unity.Components
 {
     /// <summary>
-    /// 変化量の散布図（部品辞書・設計書24 §6 E9・issue #1960）。横＝横変化（投げ手側が＋）・縦＝縦変化（cm）。
-    /// 点の色は球種の順番（0〜5）で USS の <c>--scatter-t0〜t5</c> から引く。真ん中の十字が変化0。
-    /// 軸の幅は ±<see cref="HalfRangeCm"/>（外へ出た点は枠に寄せる）。
+    /// 変化量の散布図（部品辞書・設計書24 §6 E9・issue #1960。2026-12-02 のリデザインで同心円の形に）。
+    /// 横＝横変化（投げ手側が＋）・縦＝縦変化（cm）。中心から <see cref="OuterPx"/> の位置が ±<see cref="HalfRangeCm"/>。
+    /// 半分と外の2つの円、縦横の軸、軸の端に目盛り。点の色は呼び出し側が球種ごとに渡す（球種チャートと同じ色）。
+    /// 外へ出た点は外の円に寄せる。
     /// </summary>
     public sealed class MovementScatterView : VisualElement
     {
         public const float HalfRangeCm = 65f;
-        private const float Radius = 3.2f;
+        private const float OuterPx = 66f;
+        private const float Radius = 4f;
 
         private static readonly CustomStyleProperty<Color> AxisProp = new("--scatter-axis");
-        private static readonly CustomStyleProperty<Color>[] TypeProps =
-        {
-            new("--scatter-t0"), new("--scatter-t1"), new("--scatter-t2"),
-            new("--scatter-t3"), new("--scatter-t4"), new("--scatter-t5"),
-        };
+        private static readonly CustomStyleProperty<Color> RingProp = new("--scatter-ring");
 
-        private readonly List<(float X, float Y, int Slot)> _dots = new List<(float, float, int)>();
-        private readonly Color[] _colors = new Color[6];
-        private Color _axis = new Color(0.85f, 0.83f, 0.78f);
+        private readonly List<(float X, float Y, Color Color)> _dots = new List<(float, float, Color)>();
+        private Color _axis = new Color32(0xb5, 0xaf, 0xa4, 0xff);
+        private Color _ring = new Color32(0xde, 0xd8, 0xcb, 0xff);
 
         public MovementScatterView()
         {
             AddToClassList("mscatter");
-            for (var i = 0; i < _colors.Length; i++) _colors[i] = Color.gray;
             generateVisualContent += OnPaint;
             RegisterCallback<CustomStyleResolvedEvent>(OnStyles);
             RegisterCallback<GeometryChangedEvent>(_ => MarkDirtyRepaint());
-            AddTick("+" + HalfRangeCm, "right", 0.5f, true);
-            AddTick("−" + HalfRangeCm, "left", 0.5f, true);
-            AddTick("+" + HalfRangeCm, "top", 0.5f, false);
-            AddTick("−" + HalfRangeCm, "bottom", 0.5f, false);
+            AddTick("+" + HalfRangeCm, "mscatter__tick--top");
+            AddTick("−" + HalfRangeCm, "mscatter__tick--bottom");
+            AddTick("−" + HalfRangeCm, "mscatter__tick--left");
+            AddTick("+" + HalfRangeCm, "mscatter__tick--right");
         }
 
-        /// <param name="dots">横変化[cm]（投げ手側＋）・縦変化[cm]・球種の順番（0〜5）。</param>
-        public void SetDots(IEnumerable<(float ArmSideCm, float VerticalCm, int Slot)> dots)
+        /// <param name="dots">横変化[cm]（投げ手側＋）・縦変化[cm]・点の色。</param>
+        public void SetDots(IEnumerable<(float ArmSideCm, float VerticalCm, Color Color)> dots)
         {
             _dots.Clear();
             foreach (var d in dots) _dots.Add(d);
             MarkDirtyRepaint();
         }
 
-        private void AddTick(string text, string edge, float at, bool horizontal)
+        private void AddTick(string text, string cls)
         {
             var l = new Label(text) { pickingMode = PickingMode.Ignore };
             l.AddToClassList("mscatter__tick");
+            l.AddToClassList(cls);
             l.AddToClassList("f-num");
-            if (edge == "right") { l.style.right = 3; l.style.top = Length.Percent(at * 100f); }
-            else if (edge == "left") { l.style.left = 3; l.style.top = Length.Percent(at * 100f); }
-            else if (edge == "top") { l.style.top = 1; l.style.left = Length.Percent(at * 100f); }
-            else { l.style.bottom = 1; l.style.left = Length.Percent(at * 100f); }
-            l.style.marginLeft = horizontal ? 0 : 3;
             Add(l);
         }
 
@@ -63,8 +56,7 @@ namespace KokoSim.Unity.Components
         {
             var cs = e.customStyle;
             if (cs.TryGetValue(AxisProp, out var a)) _axis = a;
-            for (var i = 0; i < TypeProps.Length; i++)
-                if (cs.TryGetValue(TypeProps[i], out var c)) _colors[i] = c;
+            if (cs.TryGetValue(RingProp, out var r)) _ring = r;
             MarkDirtyRepaint();
         }
 
@@ -73,21 +65,26 @@ namespace KokoSim.Unity.Components
             var r = contentRect;
             if (r.width < 4f || r.height < 4f) return;
             var p = ctx.painter2D;
-            var cx = r.width * 0.5f;
-            var cy = r.height * 0.5f;
+            var c = new Vector2(r.width * 0.5f, r.height * 0.5f);
+            var outer = Mathf.Min(OuterPx, Mathf.Min(c.x, c.y) - 2f);
 
-            p.strokeColor = _axis;
+            p.strokeColor = _ring;
             p.lineWidth = 1f;
-            p.BeginPath(); p.MoveTo(new Vector2(cx, 0)); p.LineTo(new Vector2(cx, r.height)); p.Stroke();
-            p.BeginPath(); p.MoveTo(new Vector2(0, cy)); p.LineTo(new Vector2(r.width, cy)); p.Stroke();
-
-            foreach (var (x, y, slot) in _dots)
+            foreach (var rad in new[] { outer * 0.5f, outer })
             {
-                var px = cx + Mathf.Clamp(x / HalfRangeCm, -1f, 1f) * (cx - Radius);
-                var py = cy - Mathf.Clamp(y / HalfRangeCm, -1f, 1f) * (cy - Radius);
-                p.fillColor = _colors[Mathf.Clamp(slot, 0, _colors.Length - 1)];
+                p.BeginPath(); p.Arc(c, rad, 0f, 360f); p.ClosePath(); p.Stroke();
+            }
+            p.strokeColor = _axis;
+            p.BeginPath(); p.MoveTo(new Vector2(c.x, c.y - outer)); p.LineTo(new Vector2(c.x, c.y + outer)); p.Stroke();
+            p.BeginPath(); p.MoveTo(new Vector2(c.x - outer, c.y)); p.LineTo(new Vector2(c.x + outer, c.y)); p.Stroke();
+
+            foreach (var (x, y, color) in _dots)
+            {
+                var v = new Vector2(x, -y) / HalfRangeCm * outer;
+                if (v.magnitude > outer) v = v.normalized * outer;
+                p.fillColor = color;
                 p.BeginPath();
-                p.Arc(new Vector2(px, py), Radius, 0f, 360f);
+                p.Arc(c + v, Radius, 0f, 360f);
                 p.ClosePath();
                 p.Fill();
             }
