@@ -39,6 +39,8 @@ namespace KokoSim.UnityEditorTools
             NearRound,
             /// <summary>案D: 全員、頭を球・胴を円筒にする（重さの上限を測る比較用）。</summary>
             FullRound,
+            /// <summary>案E（issue #1978）: 1人＝板1枚（三角形2つ）に人型の型抜きテクスチャを貼る。色は頂点カラー＋UV1（サブメッシュは1つ）。</summary>
+            Billboard,
         }
 
         /// <summary>焼くときの丸め方。メニュー／<c>DuelStadiumBaker.BakeCrowdStyle</c> が切り替える。</summary>
@@ -158,6 +160,17 @@ namespace KokoSim.UnityEditorTools
             var hc = basePos - radial * 0.19f + Vector3.up * (y + 0.40f + torsoH + 0.03f + head * 0.5f);
             var top = U01(h, 4) < CapShare ? Pick(Caps, U01(h, 5)) : Hair;
 
+            if (Style == CrowdStyle.Billboard)
+            {
+                // 板は胴の下端（座面）から頭の天面まで。幅は箱の正面と同じ（側面が無いぶん広い方＝sides 無しの幅）
+                var bottom = y + 0.40f;
+                var bw = 0.50f * size;
+                var bh = bw * DuelCrowdBillboardTexture.Aspect;
+                var bc = basePos - radial * 0.19f + Vector3.up * (bottom + bh * 0.5f);
+                b.Billboard(bc, radial, tangent, bw, bh, shirt, top);
+                return;
+            }
+
             switch (Style)
             {
                 case CrowdStyle.ShadeRound:
@@ -240,6 +253,10 @@ namespace KokoSim.UnityEditorTools
             private readonly List<Vector3> _n = new();
             private readonly List<Color> _colors = new();
             private readonly List<List<int>> _subs = new();
+            // 案E（板ポリ）だけ使う。他の案では空のまま＝焼いた結果は変わらない
+            private readonly List<Vector2> _uv = new();
+            private readonly List<Vector4> _uv1 = new();
+            private readonly List<Color> _vcol = new();
 
             /// <summary>
             /// 本塁側を向いた箱。正面・左右・天面だけ（背面と底は写らないので省く）。
@@ -447,9 +464,58 @@ namespace KokoSim.UnityEditorTools
                 return l;
             }
 
+            /// <summary>
+            /// 案E: 1人＝板1枚。頂点4つ・三角形2つ。サブメッシュは1つ（色ごとに増やさない）。
+            /// 頂点カラー＝服の色、UV1＝髪／帽子の色（リニア値）。左右の端の法線を外へ傾ける（案Aと同じ陰影の丸め）。
+            /// </summary>
+            public void Billboard(Vector3 c, Vector3 radial, Vector3 tangent, float w, float hgt, Color shirt, Color topColor)
+            {
+                var hx = tangent * (w * 0.5f);
+                var hy = Vector3.up * (hgt * 0.5f);
+                var tilt = ShadeTiltDeg * Mathf.Deg2Rad;
+                var nl = (-radial * Mathf.Cos(tilt) - tangent * Mathf.Sin(tilt)).normalized;
+                var nr = (-radial * Mathf.Cos(tilt) + tangent * Mathf.Sin(tilt)).normalized;
+                var sub = _subs.Count > 0 ? _subs[0] : NewSub();
+                var i = _v.Count;
+                // 並びは a=左下 b=右下 c=右上 d=左上（tangent の +側が右）。面は本塁側（-radial）を向く
+                _v.Add(c - hx - hy); _v.Add(c + hx - hy); _v.Add(c + hx + hy); _v.Add(c - hx + hy);
+                _n.Add(nl); _n.Add(nr); _n.Add(nr); _n.Add(nl);
+                _uv.Add(new Vector2(0f, 0f)); _uv.Add(new Vector2(1f, 0f)); _uv.Add(new Vector2(1f, 1f)); _uv.Add(new Vector2(0f, 1f));
+                var sl = Linear(shirt);
+                var tl = Linear(topColor);
+                for (var k = 0; k < 4; k++)
+                {
+                    _vcol.Add(sl);
+                    _uv1.Add(new Vector4(tl.r, tl.g, tl.b, 0f));
+                }
+                // 巻き順: (b−a)×(c−a) が本塁側（-radial）を向くよう、向きが逆なら入れ替える
+                var facing = Vector3.Cross(_v[i + 1] - _v[i], _v[i + 2] - _v[i]);
+                if (Vector3.Dot(facing, -radial) >= 0f)
+                {
+                    sub.Add(i); sub.Add(i + 1); sub.Add(i + 2);
+                    sub.Add(i); sub.Add(i + 2); sub.Add(i + 3);
+                }
+                else
+                {
+                    sub.Add(i); sub.Add(i + 2); sub.Add(i + 1);
+                    sub.Add(i); sub.Add(i + 3); sub.Add(i + 2);
+                }
+            }
+
+            /// <summary>頂点カラー・UV に載せる色。リニア色空間のプロジェクトでは頂点値が素通しなので、sRGB の定義色をリニアへ直す。</summary>
+            private static Color Linear(Color c) => QualitySettings.activeColorSpace == ColorSpace.Linear ? c.linear : c;
+
+            private List<int> NewSub()
+            {
+                var l = new List<int>();
+                _subs.Add(l);
+                return l;
+            }
+
             public DuelStadiumMesh.Part ToPart(string name)
             {
                 if (_v.Count == 0) return null;
+                if (_uv.Count > 0) return ToBillboardPart(name);
                 var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
                 mesh.SetVertices(_v);
                 mesh.SetNormals(_n);
@@ -457,6 +523,20 @@ namespace KokoSim.UnityEditorTools
                 for (var i = 0; i < _subs.Count; i++) mesh.SetTriangles(_subs[i], i);
                 mesh.RecalculateBounds();
                 return new DuelStadiumMesh.Part { Name = name, Mesh = mesh, Colors = _colors.ToArray() };
+            }
+
+            private DuelStadiumMesh.Part ToBillboardPart(string name)
+            {
+                var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                mesh.SetVertices(_v);
+                mesh.SetNormals(_n);
+                mesh.SetUVs(0, _uv);
+                mesh.SetUVs(1, _uv1);
+                mesh.SetColors(_vcol);
+                mesh.subMeshCount = 1;
+                mesh.SetTriangles(_subs[0], 0);
+                mesh.RecalculateBounds();
+                return new DuelStadiumMesh.Part { Name = name, Mesh = mesh, Colors = new[] { Color.white }, Billboard = true };
             }
         }
     }

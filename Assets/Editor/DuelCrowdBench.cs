@@ -31,6 +31,7 @@ namespace KokoSim.UnityEditorTools
             var rt = new RenderTexture(Width, Height, 24);
             var tex = new Texture2D(1, 1);
             var sb = new StringBuilder();
+            Texture2D billboardTex = null;
             try
             {
                 foreach (var part in asset.Parts)
@@ -38,7 +39,15 @@ namespace KokoSim.UnityEditorTools
                     var go = new GameObject(part.Name) { hideFlags = HideFlags.HideAndDontSave };
                     go.transform.SetParent(root.transform, false);
                     go.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
-                    var mats = new Material[part.Colors.Length];
+                    var mats = new Material[part.Billboard ? 1 : part.Colors.Length];
+                    if (part.Billboard)
+                    {
+                        // 案E（issue #1978）: 型抜きの材質。ゲームと同じシェーダ・同じ手続きテクスチャ
+                        mats[0] = new Material(Shader.Find("KokoSim/DuelCrowdBillboard")) { hideFlags = HideFlags.HideAndDontSave };
+                        mats[0].mainTexture = billboardTex ??= DuelCrowdBillboardTexture.Create();
+                        mats[0].SetColor("_Skin", new Color(0xC9 / 255f, 0x95 / 255f, 0x6E / 255f));
+                    }
+                    else
                     for (var i = 0; i < mats.Length; i++)
                     {
                         mats[i] = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
