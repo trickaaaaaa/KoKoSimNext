@@ -7,7 +7,7 @@ namespace KokoSim.Unity.Components
     /// マウスを乗せている間だけ出る説明の吹き出し（部品辞書・2026-12-02 オーナー指示）。
     /// UI Toolkit の <c>tooltip</c> はエディタの中でしか出ないため、ゲームの中で出す説明はこれを使う。
     /// 乗せると出て、ポインタに付いて動き、外すと自動で消える。吹き出しは画面のルート（クラス <c>root</c> の祖先）に
-    /// 1つだけ置き、使い回す。見た目は components.uss の <c>.hover-tip</c>。
+    /// 1つだけ置き、使い回す。見た目は components.uss の <c>.hover-tip</c>（同じ値をコードでも入れている）。
     /// </summary>
     public static class HoverTip
     {
@@ -26,10 +26,10 @@ namespace KokoSim.Unity.Components
 
         private static VisualElement Host(VisualElement target)
         {
-            VisualElement host = null;
+            // いちばん近い画面のルート（画面の USS が届く範囲）に置く。
             for (var e = target; e != null; e = e.parent)
-                if (e.ClassListContains("root")) host = e;
-            return host ?? target.panel?.visualTree;
+                if (e.ClassListContains("root")) return e;
+            return target.panel?.visualTree;
         }
 
         private static Label Popup(VisualElement host, bool create)
@@ -39,7 +39,17 @@ namespace KokoSim.Unity.Components
             popup = new Label { name = PopupName, pickingMode = PickingMode.Ignore };
             popup.AddToClassList("hover-tip");
             popup.AddToClassList("f-body-bd");
+            // 見た目は USS が届かない場所でも崩れないようにコードでも決めておく（墨の地に白の太字）。
             popup.style.position = Position.Absolute;
+            popup.style.backgroundColor = new Color32(0x1d, 0x1b, 0x18, 0xf2);
+            popup.style.color = Color.white;
+            popup.style.fontSize = 13;
+            popup.style.maxWidth = 300;
+            popup.style.paddingLeft = 10; popup.style.paddingRight = 10;
+            popup.style.paddingTop = 6; popup.style.paddingBottom = 6;
+            popup.style.borderTopLeftRadius = 6; popup.style.borderTopRightRadius = 6;
+            popup.style.borderBottomLeftRadius = 6; popup.style.borderBottomRightRadius = 6;
+            popup.style.whiteSpace = WhiteSpace.Normal;
             host.Add(popup);
             return popup;
         }
