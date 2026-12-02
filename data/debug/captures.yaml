@@ -1600,3 +1600,13 @@ captures:
     duel_seconds: 7
     video: {from: start, to: end, fps: 24}
     overrides: {DuelPitcherArmSlot.Enabled: true}
+
+  # ── 外野フライをゴロ捕りの低い構えで捕る（issue #1972）。センターフライの捕球が低い帯の収録（Catching_TypeF）になる ──
+  - id: cf-fly-glove
+    name: "センターフライの捕球でグラブが下を向く（issue #1972）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    shots: [flight_end-0.4, flight_end-0.15, flight_end, flight_end+0.2]
+    probes: [FieldCatchPlan, FieldCatchDiag, CatchSlipDiag]
