@@ -1655,8 +1655,8 @@ public sealed class TimelineTests
         var expected = KokoSim.Engine.Match.Game.HomePlayResolver.DirectThrowSeconds(65.0, arm, c);
         Assert.True(expected > 65.0 / arm + 0.2, "前提: 65m は失速がはっきり出る距離");
 
-        var t = Assert.Single(TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, 99.0, runnerOut: true)
-            .Ball, b => b.Kind == BallSegmentKind.Throw);
+        var t = Assert.Single(TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, 0.0, runnerOut: false)
+            .Ball, b => b.Kind == BallSegmentKind.Throw); // 走者が速いセーフ＝物理どおり（#1944 の散らしが掛からない）
         Assert.Equal(expected, t.T1 - t.T0, 6);
 
         // アウトは、失速ぶんを削ってでも走者の到達までに着く（判定と絵が逆にならない）。
@@ -1685,7 +1685,7 @@ public sealed class TimelineTests
         var fieldedAt = TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value;
         double Arrive(double anchor, bool isOut) => TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, anchor, isOut)
             .Ball.Where(b => b.Kind == BallSegmentKind.Throw).Max(b => b.T1);
-        var physical = Arrive(99.0, true); // アウトで走者が遅い＝物理どおりの到着
+        var physical = Arrive(0.0, false); // セーフで走者が速い＝物理どおりの到着（#1944 の散らしが掛からない）
 
         var throws = TimelineBuilder.AppendBackHomeThrows(
                 baseTl, play, field, physical + runnerAfterThrowSeconds, runnerOut)
@@ -1696,6 +1696,51 @@ public sealed class TimelineTests
             $"外野手が {throws[0].T0 - fieldedAt:F2} 秒持っている");
         if (!runnerOut)
             Assert.True(throws[^1].T1 > physical + runnerAfterThrowSeconds, "セーフなのに球が走者より先に着く");
+    }
+
+    [Theory]
+    [InlineData(1.5)]
+    [InlineData(0.9)]
+    public void BackHomeThrows_TagOut_CatcherDoesNotWaitLong_TheWaitGoesToTheThrow(double runnerAfterBallSeconds)
+    {
+        // 本塁で刺すとき、球が走者よりずっと先に着いて捕手が持って待つ絵にしない（issue #1944）
+        var field = new FieldGeometry();
+        var play = FieldingPlayFixtures.OutfieldHit(FieldPosition.CenterField, landingX: 0, landingZ: 65.0, fieldedAtSeconds: 3.2);
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        var fieldedAt = TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value;
+        List<BallSegment> Throws(double anchor, bool isOut) => TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, anchor, isOut)
+            .Ball.Where(b => b.Kind == BallSegmentKind.Throw).OrderBy(b => b.T0).ToList();
+        var physical = Throws(0.0, false)[^1].T1; // セーフで走者が速い＝物理どおりの到着（散らさない）
+        var anchor = physical + runnerAfterBallSeconds;
+
+        var throws = Throws(anchor, true);
+
+        Assert.Single(throws);
+        var arrive = throws[0].T1;
+        Assert.True(arrive > physical + 0.1, $"待ちが縮んでいない（{anchor - arrive:F2} 秒待つ）");
+        Assert.True(arrive <= anchor - TimelineBuilder.TagWaitMinSeconds + 1e-6, "アウトなのに球が走者と同時か後に着く");
+        Assert.True(throws[0].T0 - fieldedAt <= TimelineBuilder.DirectThrowMaxHoldSeconds + 1e-6,
+            $"外野手が {throws[0].T0 - fieldedAt:F2} 秒持っている");
+        var weakArm = new FielderAttributes { ArmStrength = 20 }.ThrowSpeedMps;
+        Assert.True(throws[0].T1 - throws[0].T0 <= HomePlayResolver.DirectThrowSeconds(
+                Math.Sqrt(throws[0].From.X * throws[0].From.X + throws[0].From.Z * throws[0].From.Z), weakArm, new BaserunningCoefficients()) + 1e-6,
+            "送球が肩の弱い選手より遅い");
+    }
+
+    [Fact]
+    public void BackHomeThrows_TagOut_ShortWait_IsLeftAsIs()
+    {
+        // 待ちがもともと下限より短ければ動かさない（issue #1944）
+        var field = new FieldGeometry();
+        var play = FieldingPlayFixtures.OutfieldHit(FieldPosition.CenterField, landingX: 0, landingZ: 65.0, fieldedAtSeconds: 3.2);
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        double Arrive(double anchor, bool isOut) => TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, anchor, isOut)
+            .Ball.Where(b => b.Kind == BallSegmentKind.Throw).Max(b => b.T1);
+        var physical = Arrive(0.0, false);
+
+        Assert.Equal(physical, Arrive(physical + TimelineBuilder.TagWaitMinSeconds - 0.05, true), 9);
     }
 
     [Fact]

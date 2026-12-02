@@ -3060,6 +3060,15 @@ public static partial class TimelineBuilder
             play.FielderFielding, Distance(fieldPoint, cutoff ?? Home), leg1Flat,
             cutoff is { } cut2 ? Distance(cut2, Home) : 0.0, leg2,
             c.OutfieldTransferSeconds, c.RelayTransferSeconds, c);
+        if (runnerOut)
+        {
+            // 刺すときに捕手が長く待つ絵にしない（issue #1944）。待ちの一部を外野手の握り替え・送球の球速・中継へ回す。
+            // 1本目の上限は失速込みの弱肩との差（等速どうしの差だと失速の分だけ小さく見積もる）。
+            var weakLeg1 = HomePlayResolver.DirectThrowSeconds(
+                Distance(fieldPoint, cutoff ?? Home), new Players.FielderAttributes { ArmStrength = WeakFielderPhysical }.ThrowSpeedMps, c);
+            caps = (caps with { Leg1Slowdown = Math.Max(0.0, weakLeg1 - leg1) }).Scaled(TagWaitSpreadScale);
+            homeArrive += TagWaitSpread(homeArrive, homeArriveAnchor, caps, cutoff is not null);
+        }
         var plan = PlanThrowChain(releaseAt, homeArrive, leg1, leg2, relayHold, cutoff is not null, caps);
 
         var ball = new List<BallSegment>(timeline.Ball);
