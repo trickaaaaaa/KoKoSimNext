@@ -184,7 +184,7 @@
 .pa-tiers { justify-content: space-between; }
 .pa-tier { flex-direction: row; flex-shrink: 0; }
 .pa-tile { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 6px; border-radius: 8px; padding: 5px 6px 6px 8px; }
-.pa-root .pa-tile__k { font-size: 10px; color: var(--pa-sub); overflow: hidden; }
+.pa-root .pa-tile__k { font-size: 10px; color: var(--pa-sub); white-space: nowrap; }
 .pa-tile__v { color: var(--pa-ink); }
 .pa-root .pa-tile--dim .pa-tile__v { color: var(--sbk-mute-soft); }
 .pa-tile--big { border-left-width: 3px; border-left-color: var(--pa-k); }
@@ -195,7 +195,7 @@
 .pa-k-blue .pa-tile--strong { background-color: rgba(58, 94, 158, 0.14); }
 .pa-tile--mid { border-left-width: 3px; border-left-color: var(--pa-mid); background-color: rgba(85, 82, 75, 0.07); }
 .pa-tile--mid .pa-tile__v { font-size: 17px; }
-.pa-tile--small { border-radius: 0; padding: 0 0 0 8px; border-left-width: 1px; border-left-color: var(--pa-faint); }
+.pa-tile--small { border-radius: 0; padding: 0 0 0 6px; border-left-width: 1px; border-left-color: var(--pa-faint); }
 .pa-tile--small .pa-tile__v { font-size: 15px; }
 
 /* ── 打球方向 ── */
@@ -284,11 +284,11 @@
 /* ── 対戦・場面（表＋打率の棒） ── */
 .pa-shead { height: 18px; flex-shrink: 0; flex-direction: row; align-items: center; border-bottom-width: 1.5px; border-bottom-color: var(--pa-ink); }
 .pa-root .pa-sth { font-size: 10px; color: var(--pa-mute); -unity-text-align: middle-right; }
-.pa-s-label { width: 76px; margin-right: 8px; }
-.pa-s-den { width: 38px; margin-right: 8px; -unity-text-align: middle-right; }
-.pa-s-bar { flex-grow: 1; min-width: 0; margin-right: 8px; }
-.pa-s-avg { width: 46px; margin-right: 8px; -unity-text-align: middle-right; }
-.pa-s-ops { width: 52px; -unity-text-align: middle-right; }
+.pa-root .pa-s-label { width: 76px; margin-right: 8px; }
+.pa-root .pa-s-den { width: 38px; margin-right: 8px; -unity-text-align: middle-right; }
+.pa-root .pa-s-bar { flex-grow: 1; min-width: 0; margin-right: 8px; }
+.pa-root .pa-s-avg { width: 46px; margin-right: 8px; -unity-text-align: middle-right; }
+.pa-root .pa-s-ops { width: 52px; -unity-text-align: middle-right; }
 .pa-root .pa-std { font-size: 12px; color: var(--pa-sub); }
 .pa-stv { font-size: 14px; color: var(--pa-ink); }
 .pa-dim .pa-stv { color: var(--sbk-mute-soft); }
