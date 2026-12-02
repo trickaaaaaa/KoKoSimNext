@@ -1989,7 +1989,7 @@ namespace KokoSim.Unity.Match
                             if (hb >= an.GloveY - CatchGloveDropMaxM) break;
                             // 直前までグラブより高い所を飛んでいたフライは、遡りの上限で時刻を付け替えられなかっただけ
                             // （低い帯の収録＝ゴロを掬う形へ選び直さない・issue #1972）
-                            // BREAK if (IsFlyAboveGlove(seg, tLocal, an.GloveY)) break;
+                            if (IsFlyAboveGlove(seg, tLocal, an.GloveY)) break;
                             int a2 = SelectFieldCatch(hb, app);
                             if (a2 < 0) a2 = SelectFieldCatch(hb, CatchApproach.Still);
                             if (a2 < 0 || a2 == anchor) break;
