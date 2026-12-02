@@ -221,8 +221,8 @@ public sealed record Player
     /// <summary>
     /// 表示層→物理層の変換（不変条件#1・設計書21）。守備/捕球/送球精度は <see cref="AbilityEffectCoefficients.Fielding"/>、
     /// 肩は <see cref="AbilityEffectCoefficients.Arm"/>（送球速度＝km/h で語る量・issue #764）、走力は
-    /// <see cref="AbilityEffectCoefficients.Running"/> の効きを通す。捕手リードは投手側の能力なので
-    /// <see cref="AbilityEffectCoefficients.Pitching"/> の効きを通す（配球の球威上乗せ・盗塁の読み）。
+    /// <see cref="AbilityEffectCoefficients.Running"/> の効きを通す。捕手リードは <see cref="FielderAttributes"/> に
+    /// 投影しない（<see cref="Lead"/> を読む側が <see cref="AbilityEffectCoefficients.Pitching"/> を通す）。
     /// </summary>
     public FielderAttributes ToFielder(AbilityEffectCoefficients e)
     {
@@ -236,7 +236,6 @@ public sealed record Player
             ThrowAccuracy = Def(ThrowAccuracy),
             Fielding = Def(Fielding),
             Catching = Def(Catching),
-            Lead = e.Pitching(Lead),
         };
     }
 }

@@ -22,13 +22,6 @@ public sealed record FielderAttributes
     /// <summary>捕球: エラー率。</summary>
     public int Catching { get; init; } = 50;
 
-    /// <summary>
-    /// 捕手リード（配球の質, 設計書01 §2①）。高いほど良い配球で球威を引き出す。
-    /// 効果は物理（球威 Stuff への上乗せ）から出す＝(Lead−50)×係数。50=リーグ平均で恒等（帯不変, 不変条件#5）。
-    /// 捕手以外では未使用（既定50）。
-    /// </summary>
-    public int Lead { get; init; } = 50;
-
     public static FielderAttributes LeagueAverage => new();
 
     /// <summary>スプリント速度[m/s]（設計書02 §1.2）。</summary>

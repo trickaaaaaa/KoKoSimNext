@@ -45,6 +45,7 @@ public sealed record PitchTrace
     // ── 実着弾（ControlScatter後）＋弾道特徴（TrajectoryFeatureTable） ──
     public double ActualX { get; init; }
     public double ActualY { get; init; }
+    /// <summary>計画の球速（<see cref="PlanVelocityKmh"/>）と同じ値。球速は投げる前に決まり、別の「実際の球速」はエンジンに無い。JSONL の <c>act.kmh</c> は互換のため残す。</summary>
     public double ActualKmh { get; init; }
     public double FlightTimeSeconds { get; init; }
     public double InducedVerticalBreakM { get; init; }

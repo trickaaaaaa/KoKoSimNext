@@ -280,7 +280,7 @@ extremes:                                       # 極端な値での健全範囲
 | 盗塁の読み | `StealReadModel.cs:33` | — |
 
 - 主指標（案）: 投手側の PC7 SwStr% ↑、相手得点 ↓
-- 読むのは `Player.Lead`（GameEngine.cs:999 と StealReadModel.cs:33）。`FielderAttributes.Lead` は誰も読んでいない（§6）。
+- 読むのは `Player.Lead`（GameEngine.cs:999 と StealReadModel.cs:33）。`FielderAttributes.Lead` は #1986 で消した（§6）。
 - バッテリーの相性で上下する（`BatteryChemistry.ApplyToLead`）。
 
 #### catcher_arm・catcher_catching
@@ -377,14 +377,14 @@ extremes:                                       # 極端な値での健全範囲
 
 ## 6. 調べている途中で見つかった疑わしい箇所
 
-コードを読み直して確かめたもの。直すかどうかは別の issue で決める（この設計書の段階では直さない）。
+コードを読み直して確かめたもの。小さな不具合4つは #1986 で直した（表の各行に記す）。
 
 | 箇所 | 中身 |
 |---|---|
-| `BaserunningModel.cs:689` | 単打で一塁走者が三塁を狙う判定の、`home == null` の経路（単体テスト・純テーブル経路）だけ `AbilityEffect.Phys()` で、走塁の効きの縮小を通っていない。試合の本流（`home != null`）は通っているかを確かめる |
-| `FielderAttributes.Lead` | `ToFielder` が埋めるが、どこからも読まれていない。リードは `Player.Lead` を直接読んでいる |
-| `PitchTrace.ActualKmh` | 中身が `PlanVelocityKmh` と同じ値（AtBatSession.cs:729） |
-| `PitcherAttributes.cs:129` のコメント | 「ability_effect（cq_per_kmh 等）」とあるが、そのキーは `ability_effect` に無い。実体は `batting.contact_quality_per_kmh` |
+| `BaserunningModel.cs:689` | 単打で一塁走者が三塁を狙う判定の、`home == null` の経路（単体テスト・純テーブル経路）だけ `AbilityEffect.Phys()` で、走塁の効きの縮小を通っていない。試合の本流（`home != null`）は通っているかを確かめる。**直した（#1986）**＝`Running` に揃えた |
+| `FielderAttributes.Lead` | `ToFielder` が埋めるが、どこからも読まれていない。リードは `Player.Lead` を直接読んでいる。**直した（#1986）**＝フィールドと `ToFielder` の1行を消した |
+| `PitchTrace.ActualKmh` | 中身が `PlanVelocityKmh` と同じ値（AtBatSession.cs:729）。**直した（#1986）**＝設計書17・`DebugTrace.cs` に「同じ値」と明記し、`trace-diff` の「実球速」行を消した（JSONL の `act.kmh` は互換のため残す） |
+| `PitcherAttributes.cs:129` のコメント | 「ability_effect（cq_per_kmh 等）」とあるが、そのキーは `ability_effect` に無い。実体は `batting.contact_quality_per_kmh`。**直した（#1986）** |
 | 生の Lv を読むコードの見張り | 静的な検査が無い。不変条件1は動的な検査（`AbilityScaleLeakTests` 等）でしか守られていない |
 
 ## 7. 判断事項（2026-12-02 オーナー決定）

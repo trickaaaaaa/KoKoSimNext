@@ -138,7 +138,6 @@ public sealed class AbilityEffectConsistencyTests
         var f = p.ToFielder(e);
         Assert.Equal(30, f.ArmStrength);      // 肩は ArmScale（既定1.0＝寝かせない・issue #764）
         Assert.Equal(60, f.ThrowAccuracy); Assert.Equal(70, f.Fielding); Assert.Equal(30, f.Catching);
-        Assert.Equal(65, f.Lead);             // 捕手リードは投手側の効き（PitchingScale）で寝る
         Assert.Equal(60, f.Speed);
         // 恒等はビット一致
         Assert.Equal(p.ToBatter(), p.ToBatter(AbilityEffectCoefficients.Identity));
