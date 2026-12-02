@@ -149,6 +149,8 @@ public sealed class AbilitySensitivityTests
         {
             Assert.True(ids.Contains(id), $"ability_sensitivity.abilities.{id} に対応する掃引条件が無い");
         }
+        Assert.True(AbilitySweep.KnownDefectProblems(targets).Count == 0,
+            "known_defects の書き間違い:\n" + string.Join("\n", AbilitySweep.KnownDefectProblems(targets)));
         foreach (var d in targets.KnownDefects)
         {
             Assert.True(d.Issue > 0, $"{d.Ability}: 除外には issue 番号が要る");

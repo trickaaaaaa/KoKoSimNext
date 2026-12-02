@@ -495,10 +495,13 @@ public static class AbilitySweep
     public sealed record LadderReversal(string Ability, string MetricId, double From, double To, double Step, double Noise, int? KnownIssue);
 
     /// <summary>
-    /// 段の逆転（設計書25 §2.4）: 期待を書いた指標が、隣り合う段で期待と逆向きに揺れの2倍を超えて動いたところ。
-    /// 揺れは両方の段の標準誤差を合わせたもの。<c>--metrics</c> の段（<see cref="Result.Ladders"/>）でだけ使う。
+    /// 段の逆転（設計書25 §2.4）: 期待を書いた指標が、隣り合う段で期待と逆向きに揺れの3倍（<see cref="AbilityMetricMatrix.MovedZ"/>）を超えて動いたところ。
+    /// 揺れは両方の段の標準誤差を合わせたもの。どちらかの段に揺れが無い（値が出た組が足りない）指標は比べない（<see cref="AbilityMetricMatrix.Moves"/> と同じ）。
+    /// <c>--metrics</c> の段（<see cref="Result.Ladders"/>）でだけ使う。
+    /// 2σ だと、期待のある指標33個×隣り合う段4つ＝132回の比較で、σが10組の見積もり（t分布・自由度9）なぶん偶然の超えが
+    /// 1回あたり約3.8%＝1回の実行で5件ほど出る。3σ（約0.7%）まで上げ、「動いた」の基準（無効化・表）とそろえた。
     /// </summary>
-    public static IReadOnlyList<LadderReversal> LadderReversals(Result r, AbilitySensitivityTargets targets, double noiseZ = 2.0)
+    public static IReadOnlyList<LadderReversal> LadderReversals(Result r, AbilitySensitivityTargets targets, double noiseZ = AbilityMetricMatrix.MovedZ)
     {
         var list = new List<LadderReversal>();
         foreach (var (cond, ladder) in r.Ladders)
@@ -510,9 +513,10 @@ public static class AbilitySweep
                 for (var i = 1; i < ladder.Count; i++)
                 {
                     if (MetricOf(ladder[i - 1], metricId) is not { } a || MetricOf(ladder[i], metricId) is not { } b) continue;
+                    if (StdErrOf(ladder[i - 1], metricId) is not { } se0 || StdErrOf(ladder[i], metricId) is not { } se1) continue;
                     var step = b - a;
                     var against = m.Expect == SensitivityDirection.Up ? -step : step;
-                    var se = Math.Sqrt(Sq(StdErrOf(ladder[i - 1], metricId)) + Sq(StdErrOf(ladder[i], metricId)));
+                    var se = Math.Sqrt(Sq(se0) + Sq(se1));
                     if (against > noiseZ * se)
                         list.Add(new LadderReversal(cond.Id, metricId, ladder[i - 1].Value, ladder[i].Value, step, se, known?.Issue));
                 }
@@ -521,7 +525,46 @@ public static class AbilitySweep
         return list;
     }
 
-    private static double StdErrOf(Cell c, string metricId) => c.Metrics?.StdErr.GetValueOrDefault(metricId) ?? 0.0;
+    /// <summary>
+    /// known_defects の書き間違い（空＝問題なし）。side は <c>offense</c>／<c>defense</c>／<c>inert</c>／<c>metric:指標Id</c>／<c>ladder:指標Id</c> のどれかで、
+    /// その能力の期待（offense・defense・指標）が実在すること。どれとも一致しない行は外し忘れとして永久に検出されないので、日常ループで弾く。
+    /// 梯子（<c>velocity_ladder</c>・<c>repertoire</c>）は能力の鍵だけで引くので side は見ない。
+    /// </summary>
+    public static IReadOnlyList<string> KnownDefectProblems(AbilitySensitivityTargets t)
+    {
+        var problems = new List<string>();
+        var catalog = AbilityCatalog.All.Select(a => a.Id).ToHashSet();
+        foreach (var d in t.KnownDefects)
+        {
+            var label = $"{d.Ability}/{d.Side}（#{d.Issue}）";
+            if (d.Ability is "velocity_ladder" or "repertoire") continue;
+            t.Abilities.TryGetValue(d.Ability, out var exp);
+            switch (d.Side)
+            {
+                case "offense" when exp?.Offense is null:
+                case "defense" when exp?.Defense is null:
+                    problems.Add($"{label}: {d.Side} の期待が無い");
+                    break;
+                case "inert":
+                    if (!catalog.Contains(d.Ability)) problems.Add($"{label}: 台帳に無い能力");
+                    break;
+                case "offense" or "defense":
+                    break;
+                default:
+                    var isMetric = d.Side.StartsWith("metric:", StringComparison.Ordinal);
+                    var isLadder = d.Side.StartsWith("ladder:", StringComparison.Ordinal);
+                    if (!isMetric && !isLadder)
+                        problems.Add($"{label}: side は offense／defense／inert／metric:指標Id／ladder:指標Id のどれか");
+                    else if (exp is null || !exp.Metrics.ContainsKey(d.Side[(d.Side.IndexOf(':') + 1)..]))
+                        problems.Add($"{label}: その能力の指標の期待に無い指標Id");
+                    break;
+            }
+        }
+        return problems;
+    }
+
+    private static double? StdErrOf(Cell c, string metricId)
+        => c.Metrics is { } m && m.StdErr.TryGetValue(metricId, out var se) ? se : null;
     private static double Sq(double x) => x * x;
 
     private static Verdict Judge(AbilitySensitivityTargets t, string ability, string side,

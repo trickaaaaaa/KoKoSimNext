@@ -134,7 +134,11 @@ public static class AbilityMetricMatrix
     /// <summary>得点の差の揺れ（1σ）。1試合の得点の SD≈3.2（AbilitySweep のレポートと同じ目安）。</summary>
     public static double RunsDiffStdErr(int games) => Math.Sqrt(2) * 3.2 / Math.Sqrt(games);
 
-    /// <summary>得点も指標もどれも揺れの <see cref="MovedZ"/> 倍を超えて動かない＝無効化の候補。</summary>
+    /// <summary>
+    /// 得点も指標もどれも揺れの <see cref="MovedZ"/> 倍を超えて動かない＝無効化の候補。
+    /// 数十個の指標のどれか1つでも3σを超えれば「動いた」にするので、実質は「結果がまったく同じ（その能力が試合に一度も読まれない）」
+    /// しか捕まえない。弱い効き・主指標だけが動かない能力は拾わない（それは指標の期待の最小幅と段の逆転が見る）。
+    /// </summary>
     public static bool LooksInert(AbilitySweep.Cell low, AbilitySweep.Cell high)
     {
         var runsSe = RunsDiffStdErr(low.Games);
