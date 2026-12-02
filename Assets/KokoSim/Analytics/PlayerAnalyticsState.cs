@@ -1,6 +1,6 @@
-// ViewModel層（設計書24 §14・issue #1959「選手分析」画面）。選手詳細（PlayerDetailState）の
-// 能力レーダー・ヘッダーはそのまま再利用し、実績（試合の結果）だけを新しい分析エンジン
-// （Analytics/Metrics・MetricCalculator）から読む。計算はここに書かない＝MetricCatalog の式を呼ぶだけ。
+// ViewModel層（設計書24 §14・選手分析の1画面ダッシュボード。issue #1969／親 #1913 の 2026-12-02 夜の決定）。
+// 選手詳細（PlayerDetailState）のヘッダー・能力はそのまま再利用し、実績（試合の結果）だけを分析エンジン
+// （Analytics/Metrics・MetricCalculator）から読む。計算はここに書かない＝エンジンの式を呼んで並べるだけ。
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Analytics;
@@ -27,31 +27,74 @@ namespace KokoSim.Unity.Analytics
         public TournamentKind Kind;
     }
 
-    /// <summary>選手分析画面の一式（スナップショット）。選手・範囲が変わったときだけ作り直す。</summary>
-    public sealed class PlayerAnalyticsView
+    /// <summary>部員の一覧の1行（背番号・名前・学年だけ。ポジションと投手／野手の区分は出さない）。</summary>
+    public sealed class PlayerAnalyticsRosterRow
     {
-        // ヘッダー（設計書24 §12 判断9: 顔・ポジションは出さない。背番号は出す）。
         public string Number = "—";
         public string Name = "";
         public int GradeYear;
+    }
+
+    /// <summary>対戦・場面の表の1行（切り口の名前・打数・打率・OPS）。</summary>
+    public sealed class PlayerAnalyticsSplitRow
+    {
+        public string Name = "";
+        public MetricValue Average;
+        public MetricValue Ops;
+    }
+
+    /// <summary>直近の試合の表の1行（文字はここで整える＝画面は並べるだけ）。</summary>
+    public sealed class PlayerAnalyticsGameRow
+    {
+        public string Date = "";
+        public string Tournament = "";
+        public string Round = "";
+        public string Opponent = "";
+        public string Result = "";
+        public PlayerGameLogRow Row;
+    }
+
+    /// <summary>打球方向の点1つ（球場座標[m]: X=+一塁側・Y=センター方向。結果の種類で塗り分ける）。</summary>
+    public enum SprayDotKind { Out, Single, ExtraBase, HomeRun }
+
+    public struct SprayDot
+    {
+        public float X;
+        public float Y;
+        public SprayDotKind Kind;
+    }
+
+    /// <summary>選手分析画面の一式（スナップショット）。選手・範囲が変わったときだけ作り直す。</summary>
+    public sealed class PlayerAnalyticsView
+    {
+        // 見出し（設計書24 §12 判断9: 顔・ポジションは出さない。背番号は出す）。
+        public string Number = "—";
+        public string Name = "";
+        public int GradeYear;
+        public string ThrowsBats = "";
         public string SchoolName = "";
         public string OverallGrade = "D";
-        /// <summary>主要能力5つ（ミート・パワー・走力・肩・守備）。選手詳細と同じ値（能力の変換式は変えない＝不変条件1）。</summary>
-        public List<AbilityBar> HeaderAbilities = new List<AbilityBar>();
-        /// <summary>能力バランス（レーダー）。選手詳細と同じ軸・同じ値。</summary>
-        public List<RadarAxis> Radar = new List<RadarAxis>();
+        /// <summary>能力（見える能力の横棒）。選手詳細と同じ値。弾道・選球眼は出さない（設計書24 §13）。</summary>
+        public List<AbilityBar> Abilities = new List<AbilityBar>();
 
         /// <summary>打者/投手の記録がある（通算。範囲を変えてもタブの出し分けは変わらない）。</summary>
         public bool HasBatting;
         public bool HasPitching;
 
         public AnalyticsCoefficients Coefficients = new AnalyticsCoefficients();
-        /// <summary>選択中の範囲・切り口無しでの野手指標（MetricId → 値）。</summary>
+        /// <summary>選択中の範囲での野手指標（MetricId → 値。チーム内の順位つき）。</summary>
         public Dictionary<string, MetricValue> Batter = new Dictionary<string, MetricValue>();
-        /// <summary>選択中の範囲・切り口無しでの投手指標（MetricId → 値）。</summary>
+        /// <summary>選択中の範囲での投手指標（MetricId → 値。チーム内の順位つき）。</summary>
         public Dictionary<string, MetricValue> Pitcher = new Dictionary<string, MetricValue>();
-        /// <summary>対戦分析（対右／対左／得点圏／対強豪／対弱小）の打率（A12）。切り口ID→値。</summary>
-        public Dictionary<string, MetricValue> SplitAverage = new Dictionary<string, MetricValue>();
+
+        public List<PlayerAnalyticsSplitRow> BattingSplits = new List<PlayerAnalyticsSplitRow>();
+        /// <summary>ゾーン別打率（3×3・上の段の左から。捕手から見た向き）。</summary>
+        public IReadOnlyList<MetricValue> ZoneAverage = new List<MetricValue>();
+        /// <summary>打球方向の点（着地点）。</summary>
+        public List<SprayDot> SprayDots = new List<SprayDot>();
+        /// <summary>引っ張る側が画面の左（右打者）か。打球の多い側の打席で決める（スイッチヒッターは右打席が多ければ左）。</summary>
+        public bool PullOnLeft = true;
+        public List<PlayerAnalyticsGameRow> RecentGames = new List<PlayerAnalyticsGameRow>();
 
         /// <summary>
         /// 旧カウンタ（犠打・犠飛・1試合最多・最高初速）。通算／公式戦通算だけで出せる
@@ -64,25 +107,40 @@ namespace KokoSim.Unity.Analytics
     }
 
     /// <summary>
-    /// 選手分析画面の状態。選手詳細（PlayerDetailState）をそのまま内部で使い、ヘッダー・能力バランスの
+    /// 選手分析画面の状態。選手詳細（PlayerDetailState）をそのまま内部で使い、ヘッダー・能力の
     /// 計算を重複させない。実績は MetricCalculator（設計書24）から読む。
     /// </summary>
     public sealed class PlayerAnalyticsState
     {
-        private static readonly string[] HeaderAbilityLabels = { "ミート", "パワー", "走力", "肩", "守備" };
+        /// <summary>能力の横棒に出さない能力（弾道・選球眼は成績から読む能力＝設計書24 §13）。</summary>
+        private static readonly HashSet<string> HiddenAbilityLabels = new HashSet<string> { "弾道", "選球眼" };
         private static readonly AnalyticsCoefficients Coefficients = new AnalyticsCoefficients();
         private static readonly MetricCatalog Catalog = MetricCatalog.Default;
+        /// <summary>直近の試合の行数（表の中はスクロール）。</summary>
+        public const int RecentGameLimit = 20;
 
         private readonly PlayerDetailState _detail = new PlayerDetailState();
 
         public int Count => RosterService.Active.Count;
 
+        /// <summary>部員の一覧（名簿の並び＝PlayerSelection.Index と同じ添字）。</summary>
+        public List<PlayerAnalyticsRosterRow> Roster()
+        {
+            var list = new List<PlayerAnalyticsRosterRow>();
+            for (var i = 0; i < RosterService.Active.Count; i++)
+            {
+                var d = _detail.BuildView(i);
+                list.Add(new PlayerAnalyticsRosterRow { Number = d.Number, Name = d.Name, GradeYear = d.GradeYear });
+            }
+            return list;
+        }
+
         public PlayerAnalyticsView BuildView(int index, AnalyticsScopeSelection scope, int tournamentOptionIndex)
         {
-            var detail = _detail.BuildView(index);
             var roster = RosterService.Active;
             if (roster.Count == 0) return new PlayerAnalyticsView();
             index = System.Math.Max(0, System.Math.Min(index, roster.Count - 1));
+            var detail = _detail.BuildView(index);
             var p = roster[index];
 
             var view = new PlayerAnalyticsView
@@ -90,18 +148,14 @@ namespace KokoSim.Unity.Analytics
                 Number = detail.Number,
                 Name = detail.Name,
                 GradeYear = detail.GradeYear,
+                ThrowsBats = detail.ThrowsBats,
                 SchoolName = TopBarMeters.SchoolDisplayName(),
                 OverallGrade = detail.OverallGrade,
-                Radar = detail.Radar,
                 HasBatting = detail.CareerStatsFull.HasBatting,
                 HasPitching = detail.CareerStatsFull.HasPitching,
                 Coefficients = Coefficients,
             };
-            foreach (var label in HeaderAbilityLabels)
-            {
-                var bar = detail.FielderAbilities.FirstOrDefault(a => a.Label == label);
-                if (bar != null) view.HeaderAbilities.Add(bar);
-            }
+            view.Abilities.AddRange(detail.FielderAbilities.Where(a => !HiddenAbilityLabels.Contains(a.Label)));
 
             var options = BuildTournamentOptions(p.Id);
             view.TournamentOptions = options;
@@ -127,13 +181,33 @@ namespace KokoSim.Unity.Analytics
             foreach (var v in calc.EvaluateAll(MetricSubject.Batter, query, team)) view.Batter[v.MetricId] = v;
             foreach (var v in calc.EvaluateAll(MetricSubject.Pitcher, query, team)) view.Pitcher[v.MetricId] = v;
 
-            // 対戦分析（設計書24 §14）: 対右／対左／得点圏／対強豪／対弱小の打率（値の横に分母。順位は出さない）。
-            foreach (var (id, split) in new[]
+            // 対戦・場面（打率と OPS。順位は付けない＝値の横に打数）。
+            foreach (var split in new[]
             {
-                ("G3", AnalyticsSplits.VsRightPitcher), ("G4", AnalyticsSplits.VsLeftPitcher),
-                ("G8", AnalyticsSplits.ScoringPosition), ("G1", AnalyticsSplits.VsStrong), ("G2", AnalyticsSplits.VsWeak),
+                AnalyticsSplits.VsRightPitcher, AnalyticsSplits.VsLeftPitcher, AnalyticsSplits.ScoringPosition,
+                AnalyticsSplits.VsStrong, AnalyticsSplits.VsWeak, AnalyticsSplits.Close, AnalyticsSplits.Late,
             })
-                view.SplitAverage[id] = calc.Evaluate("A12", query with { Splits = new[] { split } });
+            {
+                var q = query with { Splits = new[] { split } };
+                view.BattingSplits.Add(new PlayerAnalyticsSplitRow
+                {
+                    Name = split.Name, Average = calc.Evaluate("A12", q), Ops = calc.Evaluate("A15", q),
+                });
+            }
+
+            view.ZoneAverage = calc.ZoneBattingAverage(query);
+
+            var balls = calc.BattedBalls(query);
+            foreach (var (ball, _) in balls)
+            {
+                if (ball.LandingX is not { } x || ball.LandingZ is not { } z) continue;
+                view.SprayDots.Add(new SprayDot { X = (float)x, Y = (float)z, Kind = DotKind(ball.Result) });
+            }
+            view.PullOnLeft = balls.Count(b => b.Side == Handedness.Left) <= balls.Count(b => b.Side != Handedness.Left)
+                && !(balls.Count == 0 && p.Bats == Handedness.Left);
+
+            foreach (var row in calc.GameLog(query, RecentGameLimit))
+                if (row.Batting is not null) view.RecentGames.Add(GameRow(row));
 
             // 旧カウンタ（犠打・犠飛・1試合最多・最高初速）。通算／公式戦通算だけ（上の注記）。
             var legacy = scope == AnalyticsScopeSelection.Official ? detail.OfficialStatsFull
@@ -143,6 +217,28 @@ namespace KokoSim.Unity.Analytics
                     view.Legacy[cell.Label] = cell.Value + cell.Unit;
 
             return view;
+        }
+
+        private static SprayDotKind DotKind(KokoSim.Engine.Match.AtBat.PlateAppearanceResult r) => r switch
+        {
+            KokoSim.Engine.Match.AtBat.PlateAppearanceResult.HomeRun => SprayDotKind.HomeRun,
+            KokoSim.Engine.Match.AtBat.PlateAppearanceResult.Double or KokoSim.Engine.Match.AtBat.PlateAppearanceResult.Triple => SprayDotKind.ExtraBase,
+            KokoSim.Engine.Match.AtBat.PlateAppearanceResult.Single => SprayDotKind.Single,
+            _ => SprayDotKind.Out,
+        };
+
+        private static PlayerAnalyticsGameRow GameRow(PlayerGameLogRow row)
+        {
+            var outcome = row.OwnRuns > row.OpponentRuns ? "勝" : row.OwnRuns < row.OpponentRuns ? "負" : "分";
+            return new PlayerAnalyticsGameRow
+            {
+                Date = row.Month > 0 ? row.Month + "/" + row.Day : "",
+                Tournament = row.Kind is { } k ? TournamentShortName(k) : "練習試合",
+                Round = row.Kind is null ? "" : row.RoundName,
+                Opponent = row.OpponentName,
+                Result = outcome + " " + row.OwnRuns + "-" + row.OpponentRuns,
+                Row = row,
+            };
         }
 
         /// <summary>選手が実際に記録を持つ（年×大会種別）の一覧。新しい順。記録（§9）が無い旧セーブ・
@@ -163,13 +259,12 @@ namespace KokoSim.Unity.Analytics
             return list;
         }
 
-        private static string TournamentLabel(int year, TournamentKind kind)
-        {
-            var calendarYear = SeasonClock.TournamentCalendarYear(kind, year);
-            var name = TournamentKindNames.IsPrefectural(kind)
+        private static string TournamentShortName(TournamentKind kind)
+            => TournamentKindNames.IsPrefectural(kind)
                 ? TournamentKindNames.Of(kind) + " " + PrefectureNames.ShortOf(NationService.PrefectureId)
                 : TournamentKindNames.Of(kind);
-            return calendarYear + "年 " + name;
-        }
+
+        private static string TournamentLabel(int year, TournamentKind kind)
+            => SeasonClock.TournamentCalendarYear(kind, year) + "年 " + TournamentShortName(kind);
     }
 }

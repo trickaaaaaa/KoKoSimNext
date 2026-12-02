@@ -49,13 +49,16 @@ namespace KokoSim.Unity.Components
             Add(_standing);
         }
 
+        /// <summary>値の横に分母を出すか（見出しの主要指標のタイルでは出さない＝issue #1969）。</summary>
+        public bool ShowDenominator { get; set; } = true;
+
         public void SetMetric(MetricDefinition definition, MetricValue value, AnalyticsCoefficients coefficients)
         {
             _name.text = definition.Name;
             tooltip = definition.Description;
             _value.text = definition.Text(value);
             _denominator.text = value.Denominator is { } d ? "(" + ((long)System.Math.Round(d)).ToString() + ")" : "";
-            _denominator.style.display = value.Denominator is null ? DisplayStyle.None : DisplayStyle.Flex;
+            _denominator.style.display = value.Denominator is null || !ShowDenominator ? DisplayStyle.None : DisplayStyle.Flex;
 
             EnableInClassList("mtile--dim", value.State == MetricState.Insufficient);
             EnableInClassList("mtile--none", value.State == MetricState.None);

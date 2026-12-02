@@ -276,11 +276,13 @@ namespace KokoSim.Unity.Shell
 
             // SetActive(true) で UIDocument がツリーを再構築するたびにナビを配線し直し、
             // 共通トップバー（Components/TopBar.uxml）のアクティブタブ強調も付け直す。
+            // 選手分析は「選手」タブの下の画面＝トップバーでは「選手」を選択状態にする（issue #1969）。
+            var activeTab = target == "PlayerAnalytics" ? "PlayerList" : target;
             foreach (var (navName, goName) in Map)
             {
                 var item = root.Q<VisualElement>(navName);
                 if (item == null) continue;
-                item.EnableInClassList("nav__item--on", goName == target);   // 現在画面のタブを強調
+                item.EnableInClassList("nav__item--on", goName == activeTab);   // 現在画面のタブを強調
                 var next = goName; // クロージャ捕捉
                 // 即 Show せず遅延（再入防止）。Update が次フレームで実際の切替を行う。
                 // セーブ画面は入口が3つ（タイトル／ホームのメニュー／このタブ）で見た目と操作が変わるため、

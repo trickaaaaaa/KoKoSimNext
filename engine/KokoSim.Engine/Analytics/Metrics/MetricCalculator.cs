@@ -77,6 +77,14 @@ public sealed class MetricCalculator
     public IReadOnlyList<MetricValue> PitchLocation(AnalyticsQuery query, Handedness batterSide)
         => ZoneGridMetrics.PitchLocation(InputsFor(query), batterSide);
 
+    /// <summary>打った打球（R5）と立った打席側。打球方向の点の図用（issue #1969）。切り口・範囲が掛かる。</summary>
+    public IReadOnlyList<(BattedBallEvent Ball, Handedness Side)> BattedBalls(AnalyticsQuery query)
+        => InputsFor(query).Balls;
+
+    /// <summary>出場した試合の行（新しい順。直近の試合・登板の記録＝issue #1969・#1960）。範囲だけを見る。</summary>
+    public IReadOnlyList<PlayerGameLogRow> GameLog(AnalyticsQuery query, int limit = int.MaxValue)
+        => PlayerGameLog.Build(_events, query, limit);
+
     private MetricInputs InputsFor(AnalyticsQuery q) => MetricInputs.Build(_events, _ownStats, Coefficients, _zone, q);
 
     private List<(PlayerKey Player, MetricInputs Inputs)> TeamInputs(AnalyticsQuery query, IReadOnlyList<PlayerKey>? team)
