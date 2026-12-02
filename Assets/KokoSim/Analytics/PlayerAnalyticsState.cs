@@ -138,6 +138,8 @@ namespace KokoSim.Unity.Analytics
         public Dictionary<string, string> Legacy = new Dictionary<string, string>();
 
         public List<PlayerAnalyticsTournamentOption> TournamentOptions = new List<PlayerAnalyticsTournamentOption>();
+        /// <summary>範囲が大会別のとき、いま値を引いている大会の <see cref="TournamentOptions"/> 添字（-1＝該当なし＝全部「-」）。</summary>
+        public int SelectedTournamentIndex = -1;
     }
 
     /// <summary>
@@ -169,7 +171,25 @@ namespace KokoSim.Unity.Analytics
             return list;
         }
 
-        public PlayerAnalyticsView BuildView(int index, AnalyticsScopeSelection scope, int tournamentOptionIndex)
+        /// <summary>
+        /// 大会別の選択肢のうち <paramref name="chosen"/>（年×大会種別）に当たる添字。選択肢は選手ごとに違うので
+        /// 添字ではなく中身で探す。当たらないとき、<paramref name="strict"/>＝false は先頭（無ければ -1）、
+        /// true は -1（その選手はその大会に出ていない＝全部「-」）。
+        /// </summary>
+        public static int ResolveTournamentIndex(IReadOnlyList<PlayerAnalyticsTournamentOption> options,
+            (int Year, TournamentKind Kind)? chosen, bool strict)
+        {
+            if (options.Count == 0) return -1;
+            if (chosen is { } c)
+                for (var i = 0; i < options.Count; i++)
+                    if (options[i].Year == c.Year && options[i].Kind == c.Kind) return i;
+            return strict && chosen != null ? -1 : 0;
+        }
+
+        /// <param name="tournament">大会別で値を引く大会（年×大会種別）。null＝先頭。</param>
+        /// <param name="strictTournament">true＝選手がその大会に出ていなければ全部「-」にする（比較の2人目）。</param>
+        public PlayerAnalyticsView BuildView(int index, AnalyticsScopeSelection scope,
+            (int Year, TournamentKind Kind)? tournament, bool strictTournament = false)
         {
             var roster = RosterService.Active;
             if (roster.Count == 0) return new PlayerAnalyticsView();
@@ -197,15 +217,16 @@ namespace KokoSim.Unity.Analytics
             var key = new PlayerKey(MatchRecordBook.ManagerKey, p.Id);
             AnalyticsScope baseScope;
             if (scope == AnalyticsScopeSelection.Official) baseScope = AnalyticsScope.Official;
-            else if (scope == AnalyticsScopeSelection.Tournament && options.Count > 0)
+            else if (scope == AnalyticsScopeSelection.Tournament)
             {
-                var opt = options[System.Math.Max(0, System.Math.Min(tournamentOptionIndex, options.Count - 1))];
-                baseScope = AnalyticsScope.Tournament(opt.Year, opt.Kind);
+                view.SelectedTournamentIndex = ResolveTournamentIndex(options, tournament, strictTournament);
+                // 記録のある大会が1つも無い・選んだ大会に出ていないときは、通算へ落とさず（通算の値が
+                // 「大会別」の顔で出るため）どの試合にも当たらない範囲で引いて全部「-」にする。
+                // 年度は1始まり（YearIndex）なので 0 はどの試合とも一致しない。
+                baseScope = view.SelectedTournamentIndex < 0
+                    ? AnalyticsScope.Tournament(0, default)
+                    : AnalyticsScope.Tournament(options[view.SelectedTournamentIndex].Year, options[view.SelectedTournamentIndex].Kind);
             }
-            // 大会別を選んだが記録のある大会が1つも無い（練習試合だけ・記録開始前の大会だけ）。通算へ落とすと
-            // 通算の値が「大会別」の顔で出るので、どの試合にも当たらない範囲で引いて全部「-」にする。
-            // 年度は1始まり（YearIndex）なので 0 はどの試合とも一致しない。
-            else if (scope == AnalyticsScopeSelection.Tournament) baseScope = AnalyticsScope.Tournament(0, default);
             else baseScope = AnalyticsScope.Career;
 
             var calc = new MetricCalculator(GameSession.Current.Analytics, GameSession.Current.Stats, Coefficients, Catalog);
