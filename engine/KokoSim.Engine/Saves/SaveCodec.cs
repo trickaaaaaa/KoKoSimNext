@@ -42,7 +42,7 @@ public readonly record struct SaveHeader(int Version, int Week, int YearIndex, s
 public static class SaveCodec
 {
     /// <summary>現行スキーマ版。項目を増やす破壊的変更のたびに +1 し、<see cref="Migrate"/> に移行を足す。</summary>
-    public const int CurrentVersion = 57;
+    public const int CurrentVersion = 58;
 
     // ===== Serialize =====
 
@@ -543,6 +543,11 @@ public static class SaveCodec
             root.Add("pendingJinguOpeningYearIndex", 0);
             root.Add("pendingJinguOpeningMyRegionPlacementIds", new JsonArray());
         }
+        // v58（issue #1992）: 全国ロスター（nationRosters）の選手1人ぶんの能力スナップショットを、
+        // キー付きオブジェクトから位置固定の配列へ変える（AiRosterSaves.SnapshotToJsonCompact/FromJsonCompact。
+        // 13年目で展開後60MB・読込9.6秒のうち73.8%を占めていた）。読み込み側（AiPlayerFromJson）は
+        // "snapshot" の値が配列か旧来のオブジェクトかで分岐する＝版番号を見ずに自己記述で読めるので、
+        // ここで木を書き換える移行ブロックは要らない（旧セーブはそのまま PlayerSaves.PlayerFromJson で読む）。
         return root;
     }
 
