@@ -152,6 +152,9 @@ jobs:
           # 能力感度は3メソッドが同じ Lazy の実測（約40条件×1000試合）を共有する＝クラスごと1シャード。
           - name: ability-sensitivity
             filter: "Category=Heavy&FullyQualifiedName~AbilitySensitivityTests"
+          # 段の逆転（設計書25 段階3・issue #1981）: 指標の期待がある能力 × 5段 × 500試合。能力感度とは別の実測＝別シャード。
+          - name: ability-ladder
+            filter: "Category=Heavy&FullyQualifiedName~AbilityLadderTests"
           # 実ロスター vs strength ラダーの照合。2メソッドとも数分かかり独立なので1つずつ。
           - name: roster-calibration
             filter: "Category=Heavy&FullyQualifiedName~PlayerMatchCalibrationTests.RosterTeam_VsStrengthLadder_IsMonotonic"
@@ -162,7 +165,7 @@ jobs:
             filter: "Category=Heavy&(FullyQualifiedName~TimesThroughOrderTests|FullyQualifiedName~LowTierRegressionTests)"
           # 受け皿。上のどれにも入らない Heavy（球場の本塁打/長打・Nation・型の中立性 ほか）はここで走る。
           - name: rest
-            filter: "Category=Heavy&FullyQualifiedName!~CaptureTimelinesCost&FullyQualifiedName!~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&FullyQualifiedName!~Balance.GameRegressionTests&FullyQualifiedName!~Balance.BalanceRegressionTests&FullyQualifiedName!~PitcherArchetypeTests.PowerPitchers_StrikeOutMore&FullyQualifiedName!~AbilitySensitivityTests&FullyQualifiedName!~PlayerMatchCalibrationTests&FullyQualifiedName!~TimesThroughOrderTests&FullyQualifiedName!~LowTierRegressionTests"
+            filter: "Category=Heavy&FullyQualifiedName!~CaptureTimelinesCost&FullyQualifiedName!~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&FullyQualifiedName!~Balance.GameRegressionTests&FullyQualifiedName!~Balance.BalanceRegressionTests&FullyQualifiedName!~PitcherArchetypeTests.PowerPitchers_StrikeOutMore&FullyQualifiedName!~AbilitySensitivityTests&FullyQualifiedName!~AbilityLadderTests&FullyQualifiedName!~PlayerMatchCalibrationTests&FullyQualifiedName!~TimesThroughOrderTests&FullyQualifiedName!~LowTierRegressionTests"
     steps:
       - uses: actions/checkout@v4
 

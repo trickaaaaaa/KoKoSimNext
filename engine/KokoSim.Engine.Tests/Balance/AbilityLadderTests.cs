@@ -1,0 +1,49 @@
+using KokoSim.Balance;
+using KokoSim.Config;
+using Xunit;
+
+namespace KokoSim.Engine.Tests.Balance;
+
+/// <summary>
+/// 段の逆転（設計書25 §2.4・段階3）。指標の期待を書いた能力を5段（20/35/50/65/80）で測り、隣り合う段で期待と逆向きに
+/// 揺れの2倍を超えて動くところが無いことを見張る（途中で効きが逆になる・頭打ちの先で戻る、を見つける）。
+///
+/// <para>向きと最小幅は <see cref="AbilitySensitivityTests"/>（20/80・1000試合）。こちらは段を増やすぶん試合数を減らす。
+/// CI は単独シャード（ability-ladder）。既知の逆転は known_defects に <c>side: "ladder:指標Id"</c> で載せる
+/// （直ったのに外し忘れると赤）。</para>
+/// </summary>
+public sealed class AbilityLadderTests
+{
+    private const int Games = 500;
+    private const ulong Seed = 42UL;
+
+    private static readonly Lazy<(AbilitySensitivityTargets Targets, AbilitySweep.Result Result)> Sweep = new(() =>
+    {
+        var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(
+            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+        var only = targets.Abilities.Where(a => a.Value.Metrics.Count > 0).Select(a => a.Key).ToHashSet();
+        return (targets, AbilitySweep.Run(Games, Seed, coefficientsPath: null, only, metrics: true, steps: AbilitySweep.LadderSteps));
+    });
+
+    [Trait("Category", "Heavy")]   // 指標の期待がある能力 × 5段 × 500試合
+    [Fact]
+    public void ExpectedMetrics_DoNotReverseBetweenSteps()
+    {
+        var (targets, result) = Sweep.Value;
+        Assert.NotEmpty(result.Ladders);
+        var reversals = AbilitySweep.LadderReversals(result, targets);
+
+        var newOnes = reversals.Where(x => x.KnownIssue is null)
+            .Select(x => $"{x.Ability}/{x.MetricId}: {x.From:0}→{x.To:0} で {x.Step:+0.000;-0.000}（揺れ {x.Noise:0.000}）")
+            .ToList();
+        Assert.True(newOnes.Count == 0,
+            "期待と逆向きに動いた段（新しい穴）:\n" + string.Join("\n", newOnes)
+            + "\n既知の不具合なら known_defects に side: \"ladder:指標Id\" で issue 番号付きで載せる。");
+
+        var stale = targets.KnownDefects
+            .Where(d => d.Side.StartsWith("ladder:", StringComparison.Ordinal)
+                        && !reversals.Any(x => x.Ability == d.Ability && AbilitySweep.LadderSide(x.MetricId) == d.Side))
+            .Select(d => $"{d.Ability}/{d.Side}（#{d.Issue}）").ToList();
+        Assert.True(stale.Count == 0, "known_defects の段の逆転がもう起きていない。外す:\n" + string.Join("\n", stale));
+    }
+}

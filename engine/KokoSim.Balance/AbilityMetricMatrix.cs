@@ -148,7 +148,7 @@ public static class AbilityMetricMatrix
         var sb = new StringBuilder();
         var c = CultureInfo.InvariantCulture;
         var catalog = MetricCatalog.Default;
-        string Name(string id) => catalog[id].Name;
+        string Name(string id) => $"{id} {catalog[id].Name}";
         string Val(string id, double v) => catalog[id].Text(new MetricValue(id, v, null, null, MetricState.Normal));
         string Z(double z) => (z >= 0 ? "+" : "−") + Math.Abs(z).ToString("0.0", c) + "σ";
 

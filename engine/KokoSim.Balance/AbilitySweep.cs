@@ -41,7 +41,8 @@ public static class AbilitySweep
     /// </summary>
     public sealed record Condition(
         string Id, string Label, AbilityScope Scope, double Low, double High, string Unit,
-        Func<Player, double, Player> Apply, Func<Player, Player>? Prelude = null);
+        Func<Player, double, Player> Apply, Func<Player, Player>? Prelude = null,
+        Func<Player, Player>? OpponentPrelude = null);
 
     // ── 集計 ──
 
@@ -114,8 +115,9 @@ public static class AbilitySweep
     private static int Disp(double v) => AbilityCatalog.Disp(v);
 
     private static Condition C(string id, string label, AbilityScope scope, Func<Player, double, Player> apply,
-        double low = LowLevel, double high = HighLevel, string unit = AbilityCatalog.LvUnit, Func<Player, Player>? prelude = null)
-        => new(id, label, scope, low, high, unit, apply, prelude);
+        double low = LowLevel, double high = HighLevel, string unit = AbilityCatalog.LvUnit, Func<Player, Player>? prelude = null,
+        Func<Player, Player>? opponentPrelude = null)
+        => new(id, label, scope, low, high, unit, apply, prelude, opponentPrelude);
 
     /// <summary>能力の台帳の1行を掃引の条件にする（Id・範囲・水準・当て方はそのまま）。</summary>
     public static Condition FromAbility(AbilityDefinition a)
@@ -155,6 +157,13 @@ public static class AbilitySweep
                     ? s with { Power = Disp(70) }
                     : s with { Sharpness = Disp(30) }),
             })),
+        // 走塁（進塁の判断）は、走力50の均一チームでは差が得点に出ない（台帳の baserunning は動かない）。走力80の走者で測る。
+        C("baserunning_fast", "走塁（走力80の走者）", AbilityScope.AllPlayers, (p, v) => p with { Baserunning = Disp(v) },
+            prelude: p => p with { Speed = HighLevel - AbilityScale.Delta }),
+        // 投手センスの盗塁の読み・牽制（#1989）: 均一チームは誰も盗塁しない。相手に走力80・盗塁80の走者を置いて測る。
+        C("pitcher_sense_vs_runners", "投手:投手センス（相手が走力80・盗塁80）", AbilityScope.Pitchers,
+            (p, v) => p with { PitcherSense = Disp(v) },
+            opponentPrelude: p => p with { Speed = HighLevel - AbilityScale.Delta, Steal = HighLevel - AbilityScale.Delta }),
         C("catcher_arm", "捕手:肩", AbilityScope.Catcher, (p, v) => p with { ArmStrength = Disp(v) }),
         C("catcher_catching", "捕手:捕球", AbilityScope.Catcher, (p, v) => p with { Catching = Disp(v) }),
         C("pitcher_fielding", "投手:守備", AbilityScope.Pitchers, (p, v) => p with { Fielding = Disp(v) }),
@@ -334,7 +343,7 @@ public static class AbilitySweep
     /// 最速の梯子は能力表の 110 / 150km/h と同じ条件を再利用する。
     /// </summary>
     public static Result Run(int games, ulong seed, string? coefficientsPath = null, IReadOnlySet<string>? only = null,
-        bool metrics = false)
+        bool metrics = false, int steps = LadderSteps)
     {
         // 打ち間違いの Id は黙って空の表になる（issue #1232）ので、知らない Id があれば止める
         if (only is not null)
@@ -352,16 +361,17 @@ public static class AbilitySweep
         foreach (var c in Conditions)
         {
             if (only is not null && !only.Contains(c.Id)) continue;
+            var opponent = c.OpponentPrelude is { } op ? Mutate(opp, AbilityScope.AllPlayers, op) : opp;
             Cell At(double v) => Measure(c.Id, c.Label, v,
                 Mutate(UniformTeam("自校"), c.Scope, p => c.Apply(c.Prelude?.Invoke(p) ?? p, v)),
-                opp, games, seed, coefficientsPath, metrics);
+                opponent, games, seed, coefficientsPath, metrics);
             if (ladders is null)
             {
                 abilities.Add((c, At(c.Low), At(c.High)));
                 continue;
             }
             // 段は全部「書き換えたチーム」で測る（50 も基準を使い回さない＝設計書25 §3 の注意）。
-            var cells = Levels(c).Select(At).ToList();
+            var cells = Levels(c, steps).Select(At).ToList();
             abilities.Add((c, cells[0], cells[^1]));
             ladders.Add((c, cells));
         }
@@ -400,11 +410,17 @@ public static class AbilitySweep
     /// <summary>段の数（<c>--metrics</c>）。特殊能力の有無は2段。</summary>
     public const int LadderSteps = 5;
 
-    /// <summary>条件の段（低い側から高い側まで等間隔。Lv なら 20/35/50/65/80、最速なら 110〜150km/h の10km/h 刻み）。</summary>
-    public static IReadOnlyList<double> Levels(Condition c)
-        => c.Unit == SkillUnit
+    /// <summary>
+    /// 条件の段（低い側から高い側まで等間隔。5段なら Lv は 20/35/50/65/80、最速は 110〜150km/h の10km/h 刻み）。
+    /// 特殊能力の有無は常に2段。<paramref name="steps"/>＝2 なら両端だけ（Heavy の向きの判定）。
+    /// </summary>
+    public static IReadOnlyList<double> Levels(Condition c, int steps = LadderSteps)
+    {
+        if (steps < 2) throw new ArgumentOutOfRangeException(nameof(steps), "段は2つ以上");
+        return c.Unit == SkillUnit
             ? new[] { c.Low, c.High }
-            : Enumerable.Range(0, LadderSteps).Select(i => c.Low + (c.High - c.Low) * i / (LadderSteps - 1)).ToArray();
+            : Enumerable.Range(0, steps).Select(i => c.Low + (c.High - c.Low) * i / (steps - 1)).ToArray();
+    }
 
     // ── 判定 ──
 
@@ -429,9 +445,84 @@ public static class AbilitySweep
             {
                 verdicts.Add(Judge(targets, cond.Id, "defense", def, high.RunsAgainst - low.RunsAgainst));
             }
+            foreach (var (metricId, m) in exp.Metrics)
+            {
+                if (low.Metrics is null || high.Metrics is null) continue;   // 指標を集めていない掃引（--metrics なし）
+                var lv = MetricOf(low, metricId);
+                var hv = MetricOf(high, metricId);
+                // 値が出ない＝標本が足りない／その場面が起きない。期待を書いた以上は不合格（効果 NaN）にして気づかせる。
+                var raw = lv is { } a && hv is { } b ? b - a : double.NaN;
+                var effect = m.Expect == SensitivityDirection.Up ? raw : -raw;
+                var side = MetricSide(metricId);
+                var known = targets.KnownDefects.FirstOrDefault(d => d.Ability == cond.Id && d.Side == side);
+                verdicts.Add(new Verdict(cond.Id, side, effect, m.Min, !double.IsNaN(effect) && effect >= m.Min, known?.Issue));
+            }
         }
         return verdicts;
     }
+
+    /// <summary>指標の判定の Side（known_defects の side と同じ書き方）。</summary>
+    public static string MetricSide(string metricId) => "metric:" + metricId;
+
+    /// <summary>段の逆転の Side（known_defects の side と同じ書き方）。</summary>
+    public static string LadderSide(string metricId) => "ladder:" + metricId;
+
+    /// <summary>セルの指標の値（正常でなければ null）。</summary>
+    public static double? MetricOf(Cell cell, string metricId)
+        => cell.Metrics is { } m && m.Values.TryGetValue(metricId, out var v) && v.State == Engine.Analytics.Metrics.MetricState.Normal
+            ? v.Value : null;
+
+    /// <summary>
+    /// 効いていない能力（設計書25 §2.4）: 台帳の能力で、20→80 で得点も指標もどれも揺れの3倍を超えて動かないもの。
+    /// 期待の有無と関係なく掛ける。<c>inert_exempt</c>（均一チームでは効く状況が無い）に載せた能力は外す。指標を集めた掃引でだけ使う。
+    /// </summary>
+    public static IReadOnlyList<(string Ability, int? KnownIssue)> InertAbilities(Result r, AbilitySensitivityTargets targets)
+    {
+        var catalog = AbilityCatalog.All.Select(a => a.Id).ToHashSet();
+        var list = new List<(string, int?)>();
+        foreach (var (cond, low, high) in r.Abilities)
+        {
+            if (!catalog.Contains(cond.Id) || targets.InertExempt.ContainsKey(cond.Id)) continue;
+            if (low.Metrics is null || high.Metrics is null) continue;
+            if (!AbilityMetricMatrix.LooksInert(low, high)) continue;
+            var known = targets.KnownDefects.FirstOrDefault(d => d.Ability == cond.Id && d.Side == "inert");
+            list.Add((cond.Id, known?.Issue));
+        }
+        return list;
+    }
+
+    /// <summary>段の逆転の1件。</summary>
+    public sealed record LadderReversal(string Ability, string MetricId, double From, double To, double Step, double Noise, int? KnownIssue);
+
+    /// <summary>
+    /// 段の逆転（設計書25 §2.4）: 期待を書いた指標が、隣り合う段で期待と逆向きに揺れの2倍を超えて動いたところ。
+    /// 揺れは両方の段の標準誤差を合わせたもの。<c>--metrics</c> の段（<see cref="Result.Ladders"/>）でだけ使う。
+    /// </summary>
+    public static IReadOnlyList<LadderReversal> LadderReversals(Result r, AbilitySensitivityTargets targets, double noiseZ = 2.0)
+    {
+        var list = new List<LadderReversal>();
+        foreach (var (cond, ladder) in r.Ladders)
+        {
+            if (ladder.Count < 3 || !targets.Abilities.TryGetValue(cond.Id, out var exp)) continue;
+            foreach (var (metricId, m) in exp.Metrics)
+            {
+                var known = targets.KnownDefects.FirstOrDefault(d => d.Ability == cond.Id && d.Side == LadderSide(metricId));
+                for (var i = 1; i < ladder.Count; i++)
+                {
+                    if (MetricOf(ladder[i - 1], metricId) is not { } a || MetricOf(ladder[i], metricId) is not { } b) continue;
+                    var step = b - a;
+                    var against = m.Expect == SensitivityDirection.Up ? -step : step;
+                    var se = Math.Sqrt(Sq(StdErrOf(ladder[i - 1], metricId)) + Sq(StdErrOf(ladder[i], metricId)));
+                    if (against > noiseZ * se)
+                        list.Add(new LadderReversal(cond.Id, metricId, ladder[i - 1].Value, ladder[i].Value, step, se, known?.Issue));
+                }
+            }
+        }
+        return list;
+    }
+
+    private static double StdErrOf(Cell c, string metricId) => c.Metrics?.StdErr.GetValueOrDefault(metricId) ?? 0.0;
+    private static double Sq(double x) => x * x;
 
     private static Verdict Judge(AbilitySensitivityTargets t, string ability, string side,
         SideExpectation exp, double rawDelta)
@@ -534,11 +625,35 @@ public static class AbilitySweep
                 var mark = v.Pass
                     ? (v.KnownIssue is { } fixedIssue ? $"OK（既知 #{fixedIssue} は直った？除外から外す）" : "OK")
                     : v.KnownIssue is { } n ? $"NG（既知 #{n}）" : "**NG（新しい穴）**";
-                sb.AppendLine(c, $"| {v.Ability} | {(v.Side == "offense" ? "攻撃" : "守備")} | {v.Effect:+0.00;-0.00;0.00} | {v.MinRuns:0.00} | {mark} |");
+                var side = v.Side switch
+                {
+                    "offense" => "攻撃",
+                    "defense" => "守備",
+                    _ when v.Side.StartsWith("metric:", StringComparison.Ordinal) => "指標 " + MetricName(v.Side["metric:".Length..]),
+                    _ => v.Side,
+                };
+                var isMetric = v.Side.StartsWith("metric:", StringComparison.Ordinal);
+                var effect = double.IsNaN(v.Effect) ? "値なし" : v.Effect.ToString(isMetric ? "+0.000;-0.000;0.000" : "+0.00;-0.00;0.00", c);
+                sb.AppendLine(c, $"| {v.Ability} | {side} | {effect} | {v.MinRuns.ToString(isMetric ? "0.000" : "0.00", c)} | {mark} |");
             }
             sb.AppendLine();
             AppendSeriesVerdict(sb, "最速の梯子", VelocityLadderFailures(r.VelocityLadder, targets), "velocity_ladder", targets);
             AppendSeriesVerdict(sb, "球種構成", RepertoireFailures(r.Repertoire, targets), "repertoire", targets);
+            if (r.Abilities.Any(a => a.Low.Metrics is not null))
+            {
+                var inert = InertAbilities(r, targets);
+                sb.AppendLine(inert.Count == 0
+                    ? "- 効いていない能力（inert_exempt 以外）: なし"
+                    : "- 効いていない能力（inert_exempt 以外）: " + string.Join("、", inert.Select(x => x.KnownIssue is { } n ? $"{x.Ability}（既知 #{n}）" : $"**{x.Ability}**")));
+            }
+            if (r.Ladders.Any(l => l.Ladder.Count >= 3))
+            {
+                var rev = LadderReversals(r, targets);
+                sb.AppendLine(rev.Count == 0
+                    ? "- 段の逆転: なし"
+                    : "- 段の逆転: " + string.Join("、", rev.Select(x =>
+                        $"{(x.KnownIssue is null ? "**" : "")}{x.Ability} {MetricName(x.MetricId)} {Fmt(x.From)}→{Fmt(x.To)} で {x.Step.ToString("+0.000;-0.000", c)}（揺れ {x.Noise.ToString("0.000", c)}）{(x.KnownIssue is { } n ? $"（既知 #{n}）" : "**")}")));
+            }
         }
         return sb.ToString();
     }
@@ -551,6 +666,9 @@ public static class AbilitySweep
         var tag = known is null ? "**NG（新しい穴）**" : $"NG（既知 #{known.Issue}）";
         sb.AppendLine($"- {title}: {tag} {string.Join(" / ", failures)}");
     }
+
+    private static string MetricName(string id)
+        => Engine.Analytics.Metrics.MetricCatalog.Default.Definitions.FirstOrDefault(d => d.Id == id)?.Name ?? id;
 
     private static string UnitSuffix(Condition cond) => cond.Unit == "Lv" ? "" : cond.Unit;
 

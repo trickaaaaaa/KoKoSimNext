@@ -24,9 +24,11 @@ public sealed class AbilitySensitivityTests
     {
         var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(
             BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
-        // 実ゲームと同じ C#既定の係数で測る。期待のある能力だけ測る（残りはレポートでだけ見る）。
+        // 実ゲームと同じ C#既定の係数で測る。期待のある能力と、台帳の能力（場面でだけ効くものを除く）を測る。
+        // 指標も集める（設計書25 段階3）。段は両端だけ＝試合数は指標を集めない頃と同じ（段の逆転は AbilityLadderTests）。
         var only = new HashSet<string>(targets.Abilities.Keys);
-        return (targets, AbilitySweep.Run(Games, Seed, coefficientsPath: null, only));
+        only.UnionWith(AbilityCatalog.All.Select(a => a.Id).Where(id => !targets.InertExempt.ContainsKey(id)));
+        return (targets, AbilitySweep.Run(Games, Seed, coefficientsPath: null, only, metrics: true, steps: 2));
     });
 
     [Trait("Category", "Heavy")]   // 約40条件 × 1000試合のフルエンジン実測
@@ -39,7 +41,7 @@ public sealed class AbilitySensitivityTests
         Assert.NotEmpty(verdicts);
 
         var newHoles = verdicts.Where(v => !v.Pass && v.KnownIssue is null)
-            .Select(v => $"{v.Ability}/{v.Side}: 期待する向きに {v.Effect:+0.00;-0.00} 点（最低 {v.MinRuns:0.00}）")
+            .Select(v => $"{v.Ability}/{v.Side}: 期待する向きに {v.Effect:+0.000;-0.000}（最低 {v.MinRuns:0.000}）")
             .ToList();
         Assert.True(newHoles.Count == 0,
             "期待どおりに効いていない能力（新しい穴）:\n" + string.Join("\n", newHoles)
@@ -50,6 +52,25 @@ public sealed class AbilitySensitivityTests
             .ToList();
         Assert.True(stale.Count == 0,
             "除外リストの項目がもう通っている。balance-targets.yaml の known_defects から外す:\n" + string.Join("\n", stale));
+    }
+
+    /// <summary>
+    /// 台帳の能力は、期待の有無と関係なく 20→80 で得点か指標のどれかが揺れの3倍を超えて動く（設計書25 §2.4）。
+    /// 均一チームでは効く状況が無い能力は yaml の <c>inert_exempt</c> に理由つきで載せ、場面（AbilitySweep.Scenes）で測る。
+    /// </summary>
+    [Trait("Category", "Heavy")]
+    [Fact]
+    public void EveryCatalogAbility_MovesSomething()
+    {
+        var (targets, result) = Sweep.Value;
+        var inert = AbilitySweep.InertAbilities(result, targets);
+        var newOnes = inert.Where(x => x.KnownIssue is null).Select(x => x.Ability).ToList();
+        Assert.True(newOnes.Count == 0,
+            "20→80 で得点も指標もどれも動かない台帳の能力: " + string.Join(", ", newOnes)
+            + "。効く状況が無いだけなら inert_exempt に理由を書いて場面で測る。効いていないなら issue を立てて known_defects（side: inert）に載せる");
+        var stale = targets.KnownDefects.Where(d => d.Side == "inert" && inert.All(x => x.Ability != d.Ability)).ToList();
+        Assert.True(stale.Count == 0,
+            "known_defects（inert）の能力がもう動いている。外す: " + string.Join(", ", stale.Select(d => $"{d.Ability}（#{d.Issue}）")));
     }
 
     [Trait("Category", "Heavy")]

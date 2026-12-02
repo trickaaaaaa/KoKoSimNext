@@ -1,3 +1,4 @@
+using KokoSim.Engine.Analytics.Metrics;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
@@ -181,11 +182,19 @@ public enum SensitivityDirection { Up, Down }
 /// <summary>片側（攻撃＝自軍得点／守備＝相手得点）の期待。<see cref="MinRuns"/>＝20→80 で期待する向きに最低これだけ動く。</summary>
 public sealed record SideExpectation(SensitivityDirection Expect, double MinRuns);
 
+/// <summary>
+/// 指標の期待（設計書25 段階3）。<see cref="Min"/>＝20→80 で期待する向きに最低これだけ動く（指標の単位＝率なら 0.05＝5ポイント）。
+/// 指標は能力を変えたチームを1人として数える（打者の指標＝そのチームが打ったとき、投手の指標＝そのチームの投手が投げたとき）。
+/// </summary>
+public sealed record MetricExpectation(SensitivityDirection Expect, double Min);
+
 /// <summary>1能力の期待。無い側は検査しない。</summary>
 public sealed record AbilityExpectation
 {
     public SideExpectation? Offense { get; init; }
     public SideExpectation? Defense { get; init; }
+    /// <summary>指標の期待（鍵＝MetricCatalog の指標 Id）。</summary>
+    public IReadOnlyDictionary<string, MetricExpectation> Metrics { get; init; } = new Dictionary<string, MetricExpectation>();
 }
 
 /// <summary>既知の不具合で今は満たせない項目（除外リスト）。直ったら外す＝外し忘れは検査が赤くする。</summary>
@@ -203,6 +212,12 @@ public sealed record AbilitySensitivityTargets
     public double VelocityLadderMinDrop { get; init; } = 0.5;
     /// <summary>変化球なし→変化球2本で相手得点が最低これだけ下がる。</summary>
     public double RepertoireMinDrop { get; init; } = 0.3;
+    /// <summary>
+    /// 「効いていない」の検査（設計書25 §2.4）から外す能力（鍵＝台帳の Id → 理由）。均一チーム同士では効く状況が無い
+    /// （効く場面＝掃引の場面で測る）、効きが1000試合の揺れより小さい、効きが指標に無い量（継投の回数・失策）に出る、のどれか。
+    /// 理由の無い指定は読み込みで拒む。
+    /// </summary>
+    public IReadOnlyDictionary<string, string> InertExempt { get; init; } = new Dictionary<string, string>();
 }
 
 public static class BalanceTargetsLoader
@@ -320,14 +335,37 @@ public static class BalanceTargetsLoader
             return new SideExpectation(dir, s.MinRuns);
         }
 
+        static SensitivityDirection Dir(string? expect, string where) => expect?.ToLowerInvariant() switch
+        {
+            "up" => SensitivityDirection.Up,
+            "down" => SensitivityDirection.Down,
+            _ => throw new InvalidDataException($"ability_sensitivity.{where}.expect は up か down: '{expect}'"),
+        };
+
+        var catalog = MetricCatalog.Default;
         var abilities = new Dictionary<string, AbilityExpectation>();
         foreach (var (id, a) in t.Abilities ?? new Dictionary<string, AbilityDto>())
         {
+            var metrics = new Dictionary<string, MetricExpectation>();
+            foreach (var (metricId, m) in a.Metrics ?? new Dictionary<string, MetricDto>())
+            {
+                if (!catalog.Definitions.Any(x => x.Id == metricId))
+                    throw new InvalidDataException($"ability_sensitivity.{id}.metrics.{metricId}: MetricCatalog に無い指標 Id");
+                metrics[metricId] = new MetricExpectation(Dir(m.Expect, $"{id}.metrics.{metricId}"), m.Min);
+            }
             abilities[id] = new AbilityExpectation
             {
                 Offense = Side(a.Offense, id + ".offense"),
                 Defense = Side(a.Defense, id + ".defense"),
+                Metrics = metrics,
             };
+        }
+        var exempt = new Dictionary<string, string>();
+        foreach (var (id, reason) in t.InertExempt ?? new Dictionary<string, string>())
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new InvalidDataException($"ability_sensitivity.inert_exempt.{id}: 理由が要る");
+            exempt[id] = reason;
         }
         return new AbilitySensitivityTargets
         {
@@ -338,6 +376,7 @@ public static class BalanceTargetsLoader
                 .ToList(),
             VelocityLadderMinDrop = t.VelocityLadderMinDrop ?? d.VelocityLadderMinDrop,
             RepertoireMinDrop = t.RepertoireMinDrop ?? d.RepertoireMinDrop,
+            InertExempt = exempt,
         };
     }
 
@@ -452,12 +491,20 @@ public static class BalanceTargetsLoader
         public List<KnownDefectDto>? KnownDefects { get; set; }
         public double? VelocityLadderMinDrop { get; set; }
         public double? RepertoireMinDrop { get; set; }
+        public Dictionary<string, string>? InertExempt { get; set; }
     }
 
     private sealed class AbilityDto
     {
         public SideDto? Offense { get; set; }
         public SideDto? Defense { get; set; }
+        public Dictionary<string, MetricDto>? Metrics { get; set; }
+    }
+
+    private sealed class MetricDto
+    {
+        public string? Expect { get; set; }
+        public double Min { get; set; }
     }
 
     private sealed class SideDto
