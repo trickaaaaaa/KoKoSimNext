@@ -47,7 +47,7 @@
 | 項目 | 中身 | 例 |
 |---|---|---|
 | Id／表示名 | 掃引・yaml・トレースで共通の名前 | `discipline`／選球眼 |
-| 見える・見えない | `AbilityVisibility(Shown/Hidden)` | 選球眼は #1914 のあと Hidden |
+| 見える・見えない | `AbilityVisibility(Shown/Hidden)` | 弾道・選球眼は Hidden（#1914 実装済み。画面側の判定は `AbilityKinds.IsHidden` で、台帳の Hidden と一致をテストで固定） |
 | 対象 | 全員／捕手／投手／バッテリー | 全員 |
 | 単位と水準 | Lv（20/35/50/65/80、極端は表示1/99）／km/h／有無 | Lv |
 | 当て方 | `Func<Player, double, Player>` | `(p, v) => p with { Discipline = Disp(v) }` |
@@ -56,7 +56,7 @@
 - 今の `AbilitySweep.Conditions` のうち能力の行は、台帳から作る。
 - 台帳に無い「場面」だけ掃引側に残す（走力80の走者での盗塁、変化球の本数、バッテリーの相性）。
 - 特殊能力の行は、手書きをやめて `Skill` の定義から作る（できるかは段階1で確かめる）。
-- 画面が台帳の「見える・見えない」を読んで表示を切り替えるかは、この設計書では決めない（#1914 の中で決める）。
+- 画面は台帳を読まず、engine の `AbilityKinds.IsHidden`（弾道・選球眼）で表示を切り替える（#1914 で決定）。台帳の Hidden と食い違えば `AbilityCatalogCoverageTests` が赤くなる。性格・投手センスは別の経路（見極めの見立て）で出すので対象外。
 
 ### 2.2 載せ忘れをテストが知らせる（日常ループ）
 

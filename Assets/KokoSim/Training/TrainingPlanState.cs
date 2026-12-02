@@ -43,15 +43,15 @@ namespace KokoSim.Unity.Training
         public bool Pitcher;       // 投手能力のまとまり（false＝野手能力）
         public int Value;          // 今の能力値
         public string Grade = "";  // 今の能力値のランク S〜G（文字の行は空）
-        // 数値を出さない能力（弾道＝タイプ、球速＝km/h）は文字で出す。非空ならランク〜棒の列をこの文字にまとめる。
+        // 数値を出さない能力（球速＝km/h）は文字で出す。非空ならランク〜棒の列をこの文字にまとめる。
         public string Text = "";
-        public double Amount;      // この配分での1週の伸び（レベル単位・0＝伸びない。弾道は向きを問わず絶対値）
+        public double Amount;      // この配分での1週の伸び（レベル単位・0＝伸びない）
         public double Fraction;    // 0..1（取りうる最大の伸びで満タン）
         public bool Grows;         // 伸びる（false の行は淡色・棒なし）
     }
 
     /// <summary>能力の面の1行（issue #1839）。現在能力の値とランク。作りは選手詳細と同じ＝ランクは Tiers.FromStrength、
-    /// 弾道は優劣のないタイプ軸（issue #219）、球速の表示値だけ km/h（issue #736）。</summary>
+    /// 球速の表示値だけ km/h（issue #736）。</summary>
     public sealed class AbilityRowInfo
     {
         public string Jp = "";
@@ -652,7 +652,7 @@ namespace KokoSim.Unity.Training
                 });
         }
 
-        // 能力の面の表示順。野手は「この配分で伸びる能力」と同じ11個・同じ順（FielderGrowthOrder）。
+        // 能力の面の表示順。野手は「この配分で伸びる能力」と同じ9個・同じ順（FielderGrowthOrder）。
         // 投手は球威を外す（持ち球チャートのストレートと同じ値・issue #1033）。
         private static readonly AbilityKind[] PitcherAbilityOrder =
         {
@@ -669,10 +669,7 @@ namespace KokoSim.Unity.Training
         {
             var v = p.Level(k);
             var info = new AbilityRowInfo { Jp = AbilityJp(k), Value = v };
-            if (k == AbilityKind.LaunchTendency)
-                info.TypeLabel = KokoSim.Unity.Shell.LaunchTendencyLabels.Jp(v);
-            else
-                info.Grade = Tiers.FromStrength(v).ToString();
+            info.Grade = Tiers.FromStrength(v).ToString();
             if (k == AbilityKind.Velocity)
             {
                 // 球速は km/h という実寸で読む量＝ランク分けしない（issue #736）。
@@ -684,10 +681,11 @@ namespace KokoSim.Unity.Training
             return info;
         }
 
-        // 「この配分で伸びる能力」に並べる能力。野手11→投手5。変化球（球種）は出さない（キレに含まれる）。
+        // 「この配分で伸びる能力」に並べる能力。野手9→投手5。変化球（球種）は出さない（キレに含まれる）。
+        // 弾道・選球眼は見えない能力なので並べない（伸びは気づきで知らせる・issue #1914）。
         private static readonly AbilityKind[] FielderGrowthOrder =
         {
-            AbilityKind.LaunchTendency, AbilityKind.Contact, AbilityKind.Power, AbilityKind.Discipline, AbilityKind.Bunt,
+            AbilityKind.Contact, AbilityKind.Power, AbilityKind.Bunt,
             AbilityKind.Speed, AbilityKind.Steal, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy, AbilityKind.Fielding, AbilityKind.Catching,
         };
         private static readonly AbilityKind[] PitcherGrowthOrder =
@@ -726,10 +724,8 @@ namespace KokoSim.Unity.Training
                 Grows = grows,
                 Fraction = grows && max > GrowthEpsilon ? System.Math.Clamp(amount / max, 0.0, 1.0) : 0.0,
             };
-            // 弾道は優劣のないタイプ軸（issue #219）、球速は km/h という実寸（issue #736）＝どちらも文字で出す。
-            if (k == AbilityKind.LaunchTendency)
-                bar.Text = KokoSim.Unity.Shell.LaunchTendencyLabels.Jp(v);
-            else if (k == AbilityKind.Velocity)
+            // 球速は km/h という実寸（issue #736）＝文字で出す。
+            if (k == AbilityKind.Velocity)
                 bar.Text = (int)System.Math.Round(PitcherAttributes.VelocityKmhFromLevel(v)) + " km/h";
             else
                 bar.Grade = Tiers.FromStrength(v).ToString();
@@ -739,7 +735,7 @@ namespace KokoSim.Unity.Training
         /// <summary>
         /// 選手の複製に1週の練習をかけ、能力ごとの伸び（レベル＋次までの割合の差分）を返す。
         /// <paramref name="planOverride"/> が null なら選手の今の計画。週送りの実適用（TrainingWeek.Apply）と
-        /// 同じ入口を通す＝見込みと実際の伸びが一致する（issue #484）。弾道は下げる練習もあるので絶対値。
+        /// 同じ入口を通す＝見込みと実際の伸びが一致する（issue #484）。
         /// </summary>
         private Dictionary<AbilityKind, double> DryRunGains(DevelopingPlayer src, TrainingPlan planOverride)
         {
@@ -757,7 +753,7 @@ namespace KokoSim.Unity.Training
             foreach (var kv in before)
             {
                 var d = LevelProgress(p, kv.Key) - kv.Value;
-                gains[kv.Key] = kv.Key == AbilityKind.LaunchTendency ? System.Math.Abs(d) : System.Math.Max(0.0, d);
+                gains[kv.Key] = System.Math.Max(0.0, d);
             }
             return gains;
         }

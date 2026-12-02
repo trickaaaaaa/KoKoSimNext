@@ -148,8 +148,6 @@ namespace KokoSim.Unity.Analytics
     /// </summary>
     public sealed class PlayerAnalyticsState
     {
-        /// <summary>能力の横棒に出さない能力（弾道・選球眼は成績から読む能力＝設計書24 §13）。</summary>
-        private static readonly HashSet<string> HiddenAbilityLabels = new HashSet<string> { "弾道", "選球眼" };
         private static readonly AnalyticsCoefficients Coefficients = new AnalyticsCoefficients();
         private static readonly MetricCatalog Catalog = MetricCatalog.Default;
         /// <summary>直近の試合の行数（表の中はスクロール）。</summary>
@@ -209,7 +207,7 @@ namespace KokoSim.Unity.Analytics
                 HasPitching = detail.CareerStatsFull.HasPitching,
                 Coefficients = Coefficients,
             };
-            view.Abilities.AddRange(detail.FielderAbilities.Where(a => !HiddenAbilityLabels.Contains(a.Label)));
+            view.Abilities.AddRange(detail.FielderAbilities);
 
             var options = BuildTournamentOptions(p.Id);
             view.TournamentOptions = options;

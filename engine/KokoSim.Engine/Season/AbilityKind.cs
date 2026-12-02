@@ -61,6 +61,13 @@ public static class AbilityKinds
     public static bool IsPitching(AbilityKind k) => k is AbilityKind.Velocity or AbilityKind.Control
         or AbilityKind.Stamina or AbilityKind.PitchRank or AbilityKind.Stuff;
 
+    /// <summary>
+    /// 画面に値を出さない能力（弾道・選球眼＝成績から読む能力。設計書24 §13・issue #1914）。
+    /// 値・解決式・総合ランク／スカウト寸評／ドラフト注目度への寄与は変わらない＝表示だけを消す。
+    /// 台帳（<see cref="Players.AbilityCatalog"/>）の <c>Hidden</c> と一致する（テストで固定）。
+    /// </summary>
+    public static bool IsHidden(AbilityKind k) => k is AbilityKind.LaunchTendency or AbilityKind.Discipline;
+
     /// <summary>守備系（伸びしろ分野の判定に使用, 設計書01 §1.1）。</summary>
     public static bool IsDefense(AbilityKind k) => k is AbilityKind.Fielding or AbilityKind.Catching
         or AbilityKind.ArmStrength or AbilityKind.ThrowAccuracy;

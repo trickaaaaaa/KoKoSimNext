@@ -73,6 +73,18 @@ public class AbilityCatalogCoverageTests
     }
 
     [Fact]
+    public void HiddenDisplayAbilities_MatchTheCatalogVisibility()
+    {
+        var hiddenIds = AbilityCatalog.All.Where(a => a.Visibility == AbilityVisibility.Hidden)
+            .Select(a => a.Id).ToHashSet();
+        Assert.Contains("launch", hiddenIds);
+        Assert.Contains("discipline", hiddenIds);
+        Assert.True(KokoSim.Engine.Season.AbilityKinds.IsHidden(KokoSim.Engine.Season.AbilityKind.LaunchTendency));
+        Assert.True(KokoSim.Engine.Season.AbilityKinds.IsHidden(KokoSim.Engine.Season.AbilityKind.Discipline));
+        Assert.Equal(2, KokoSim.Engine.Season.AbilityKinds.All.Count(KokoSim.Engine.Season.AbilityKinds.IsHidden));
+    }
+
+    [Fact]
     public void EveryNumericProperty_IsInTheCatalog_OrExcludedWithAReason()
     {
         var covered = AbilityCatalog.All.SelectMany(a => a.Covers).ToHashSet();

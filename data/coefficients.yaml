@@ -1545,6 +1545,8 @@ insight:
   hidden_skill_topic_prob: 0.5  # 気づき: 隠しスキルを持つ選手に正しく気づいたとき、それを開示する確率（即開示・#1471）
   pitcher_sense_topic_prob: 0.25  # 気づき: 投手センス（隠し能力・#1472）の見立てを話題にする確率（新しい見立てで上書き）
   pitcher_sense_misread_offset: 15  # 気づき: 読み違えたとき投手センスの見立てがずれる幅（表示Lv・上下どちらか）
+  hidden_ability_growth_topic_prob: 0.5  # 気づき: 見えない能力（選球眼・弾道）が最近動いた選手について、それを話題にする確率（#1914）
+  hidden_growth_lookback_samples: 3      # 気づき: 「最近」＝成長推移（月の頭の記録）をこの点数さかのぼった時点と今を比べる
   # 投手の素質の見出し（issue #1523）: 隠しの投手センスと見える投手能力（球速・制球・キレの平均）の差で、見立て→外部コーチの2段。肩書きは見ない
   pitcher_talent_sense_min: 42.0    # 見立ての対象: 投手センス（物理Lv）の下限
   pitcher_talent_gap_min: 15.0      # 見立ての対象: 投手センス − 見える投手能力（物理Lv）の下限

@@ -5,7 +5,7 @@ using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Season;      // 入部の条件（約束）の名前（ScoutPromises）
 using KokoSim.Unity.Components;   // 部品辞書（CompareRow等）
-using KokoSim.Unity.Shell;        // 球種チャート（PitchChartView / PitchChartDatum）・弾道ラベル
+using KokoSim.Unity.Shell;        // 球種チャート（PitchChartView / PitchChartDatum）
 using UnityEngine.UIElements;
 
 namespace KokoSim.Unity.Match
@@ -937,8 +937,8 @@ namespace KokoSim.Unity.Match
             {
                 _cmpRows.Clear();
                 _cmpRows.EnableInClassList("sx-table__rows--fill", !pitcherView);
-                foreach (var (label, x, y, typeAxis) in MatchAbilityColumns.CompareRows(outgoing, incoming, pitcherView))
-                    _cmpRows.Add(CompareRowEl(label, x, y, typeAxis, fill: !pitcherView));
+                foreach (var (label, x, y) in MatchAbilityColumns.CompareRows(outgoing, incoming, pitcherView))
+                    _cmpRows.Add(CompareRowEl(label, x, y, fill: !pitcherView));
                 // 投手タブは表の下に2人の持ち球チャート（球速は km/h・球威はストレートのランクでここに出る＝他の画面と同じ）。
                 if (pitcherView) _cmpRows.Add(PitchChartRow(outgoing, incoming));
             }
@@ -987,29 +987,24 @@ namespace KokoSim.Unity.Match
         }
 
         // 比較の表の1行：項目名｜退く｜入る。セルは数値＋ランクのチップ（高いほうを太字・同値は両方）。
-        // 弾道（タイプ軸）は文字だけ。選んでいない側は空。
-        private static VisualElement CompareRowEl(string label, int a, int b, bool typeAxis, bool fill)
+        // 選んでいない側は空。
+        private static VisualElement CompareRowEl(string label, int a, int b, bool fill)
         {
             var row = new VisualElement();
             row.AddToClassList("sx-trow");
             if (fill) row.AddToClassList("sx-trow--fill");
             row.Add(Text(label, "sx-trow__label"));
-            var weights = typeAxis ? (false, false) : SubstitutionDisplay.Weights(a, b);
-            row.Add(CompareCell(a, typeAxis, weights.Item1));
-            row.Add(CompareCell(b, typeAxis, weights.Item2));
+            var weights = SubstitutionDisplay.Weights(a, b);
+            row.Add(CompareCell(a, weights.Item1));
+            row.Add(CompareCell(b, weights.Item2));
             return row;
         }
 
-        private static VisualElement CompareCell(int v, bool typeAxis, bool bold)
+        private static VisualElement CompareCell(int v, bool bold)
         {
             var cell = new VisualElement();
             cell.AddToClassList("sx-tcell");
             if (v < 0) return cell;
-            if (typeAxis)
-            {
-                cell.Add(Text(LaunchTendencyLabels.Jp(v), "sx-tcell__text"));
-                return cell;
-            }
             cell.Add(Text(v.ToString(), bold ? "sx-tcell__v f-num-bd" : "sx-tcell__v f-body-md"));
             var chip = UiComponents.RankChipLegacy(KokoSim.Engine.Nation.Tiers.FromStrength(v).ToString());
             chip.AddToClassList("sx-chip22");

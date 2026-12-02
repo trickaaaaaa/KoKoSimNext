@@ -3,7 +3,7 @@ using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Nation;      // Tiers（ランクの単一ソース）
 using KokoSim.Engine.Players;
 using KokoSim.Unity.Components;   // 部品辞書（RankChip / TypeChip / SegTabs / AbilityRow / StatTable / PitchChartView）
-using KokoSim.Unity.Shell;        // LaunchTendencyLabels / PlayerCompareTabs
+using KokoSim.Unity.Shell;        // PlayerCompareTabs
 using UnityEngine.UIElements;
 
 namespace KokoSim.Unity.Match
@@ -335,8 +335,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 能力1行（部品 AbilityRow・行高32pxの組）。優劣軸＝ランクチップ＋棒＋数値。弾道はタイプの段だけ
-        /// （優劣が無いので色も棒も付けない・issue #219）。球速は km/h の実寸（ランク化しない・issue #94）。
+        /// 能力1行（部品 AbilityRow・行高32pxの組）。優劣軸＝ランクチップ＋棒＋数値。球速は km/h の実寸（ランク化しない・issue #94）。
         /// </summary>
         private static VisualElement AbilityRowOf(AbilityColumn c, Player p)
         {
@@ -349,10 +348,6 @@ namespace KokoSim.Unity.Match
             }
             switch (c.Kind)
             {
-                case AbilityColumnKind.Type:
-                    data.TypeLabel = LaunchTendencyLabels.Jp(v);
-                    data.HideBar = true;
-                    break;
                 case AbilityColumnKind.Unit:
                     data.Value = v.ToString();
                     data.Unit = "km/h";
@@ -428,8 +423,8 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 能力1つぶんのセル。優劣軸だけランクチップにする＝弾道（型の段）と球速（実寸）に色を付けない
-        /// （色は状態コードなので、優劣の無い値に付けると誤読させる。issue #219 / UI原則②③）。
+        /// 能力1つぶんのセル。優劣軸だけランクチップにする＝球速（実寸）に色を付けない
+        /// （色は状態コードなので、優劣の無い値に付けると誤読させる。UI原則②③）。
         /// </summary>
         private static VisualElement AbilityCell(AbilityColumn c, Player p)
         {
@@ -445,10 +440,6 @@ namespace KokoSim.Unity.Match
 
             switch (c.Kind)
             {
-                case AbilityColumnKind.Type:
-                    // 弾道は1〜5の段（ゴロ型〜フライ型）。中立色の TypeChip で出す。
-                    cell.Add(UiComponents.TypeChip(LaunchTendencyLabels.Step(v).ToString()));
-                    break;
                 case AbilityColumnKind.Unit:
                     // 実寸は単位まで出す（「136」だけでは何の量か読めない）。数字と単位で Label を分ける（書体3役ルール）。
                     cell.AddToClassList("msc__cell--unit");
