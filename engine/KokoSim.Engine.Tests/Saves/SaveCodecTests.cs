@@ -141,13 +141,118 @@ public sealed class SaveCodecTests
         var state = SaveTestFixtures.BuildRichState();
         Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out _));
 
-        var a0 = state.NationRosters[0].Players[0];
-        var b0 = s.NationRosters[0].Players[0];
-        Assert.Equal(a0.Id, b0.Id);
-        Assert.Equal(a0.Grade, b0.Grade);
-        Assert.Equal(a0.Snapshot.Contact, b0.Snapshot.Contact);
-        Assert.Equal(a0.Snapshot.Pitching.MaxVelocityKmh, b0.Snapshot.Pitching.MaxVelocityKmh, 6);
-        Assert.Equal(a0.Snapshot.Name, b0.Snapshot.Name);
+        // 全校・全選手で（issue #1992・位置固定配列へ圧縮した後も）1人も欠けず一致することを固定する。
+        Assert.Equal(state.NationRosters.Count, s.NationRosters.Count);
+        for (var ri = 0; ri < state.NationRosters.Count; ri++)
+        {
+            var ra = state.NationRosters[ri];
+            var rb = s.NationRosters[ri];
+            Assert.Equal(ra.Players.Count, rb.Players.Count);
+            for (var pi = 0; pi < ra.Players.Count; pi++)
+                AssertAiPlayerEqual(ra.Players[pi], rb.Players[pi]);
+        }
+    }
+
+    /// <summary>
+    /// issue #1992: 圧縮形式（位置固定配列）へ変える前の形（キー付きオブジェクト・v57以前）の
+    /// nationRosters が新しいビルドでも読めること（セーブ版を上げた完了条件「古い版からの移し替え」）。
+    /// </summary>
+    [Fact]
+    public void NationRoster_LegacyKeyedSnapshotFormat_StillLoads()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        var root = JsonValue.Parse(SaveCodec.Serialize(state)).AsObject();
+
+        var legacyRosters = new JsonArray();
+        foreach (var r in state.NationRosters)
+        {
+            var players = new JsonArray();
+            foreach (var p in r.Players) players.Add(SaveTestFixtures.LegacyAiPlayerToJson(p));
+            legacyRosters.Add(new JsonObject()
+                .Add("schoolId", r.SchoolId).Add("nextPlayerId", r.NextPlayerId).Add("players", players));
+        }
+        root.Add("nationRosters", legacyRosters);
+        root.Add("version", 57);
+
+        Assert.True(SaveCodec.TryDeserialize(root.ToString(), out var s, out var err), err);
+        Assert.Equal(state.NationRosters.Count, s.NationRosters.Count);
+        for (var ri = 0; ri < state.NationRosters.Count; ri++)
+        {
+            var ra = state.NationRosters[ri];
+            var rb = s.NationRosters[ri];
+            Assert.Equal(ra.Players.Count, rb.Players.Count);
+            for (var pi = 0; pi < ra.Players.Count; pi++)
+                AssertAiPlayerEqual(ra.Players[pi], rb.Players[pi]);
+        }
+    }
+
+    /// <summary>AiPlayer（適性・予算・能力スナップショットの全項目）が一致することを確かめる共通アサート。</summary>
+    private static void AssertAiPlayerEqual(KokoSim.Engine.Nation.Roster.AiPlayer a, KokoSim.Engine.Nation.Roster.AiPlayer b)
+    {
+        Assert.Equal(a.Id, b.Id);
+        Assert.Equal(a.EnrollmentYearIndex, b.EnrollmentYearIndex);
+        Assert.Equal(a.Aptitudes, b.Aptitudes);
+        Assert.Equal(a.Phenom, b.Phenom);
+        Assert.Equal(a.Grade, b.Grade);
+        Assert.Equal(a.PendingBudget, b.PendingBudget, 9);
+        Assert.Equal(a.PendingPitchBudget, b.PendingPitchBudget, 9);
+
+        var pa = a.Snapshot;
+        var pb = b.Snapshot;
+        Assert.Equal(pa.Name, pb.Name);
+        Assert.Equal(pa.SourceId, pb.SourceId);
+        Assert.Equal(pa.Grade, pb.Grade);
+        Assert.Equal(pa.Throws, pb.Throws);
+        Assert.Equal(pa.Bats, pb.Bats);
+        Assert.Equal(pa.Contact, pb.Contact);
+        Assert.Equal(pa.Power, pb.Power);
+        Assert.Equal(pa.LaunchTendency, pb.LaunchTendency);
+        Assert.Equal(pa.Discipline, pb.Discipline);
+        Assert.Equal(pa.Speed, pb.Speed);
+        Assert.Equal(pa.ArmStrength, pb.ArmStrength);
+        Assert.Equal(pa.ThrowAccuracy, pb.ThrowAccuracy);
+        Assert.Equal(pa.Fielding, pb.Fielding);
+        Assert.Equal(pa.Catching, pb.Catching);
+        Assert.Equal(pa.Lead, pb.Lead);
+        Assert.Equal(pa.PitcherSense, pb.PitcherSense);
+        Assert.Equal(pa.Bunt, pb.Bunt);
+        Assert.Equal(pa.Steal, pb.Steal);
+        Assert.Equal(pa.Baserunning, pb.Baserunning);
+        Assert.Equal(pa.Mental, pb.Mental);
+        Assert.Equal(pa.Leadership, pb.Leadership);
+        Assert.Equal(pa.Receptiveness, pb.Receptiveness);
+        Assert.Equal(pa.Diligence, pb.Diligence);
+        Assert.Equal(pa.Selflessness, pb.Selflessness);
+        Assert.Equal(pa.SelfGrowthJitter, pb.SelfGrowthJitter, 9);
+        Assert.Equal(pa.BuntSuccessBonus, pb.BuntSuccessBonus, 9);
+        Assert.Equal(pa.ChanceHitFactor, pb.ChanceHitFactor, 9);
+        Assert.Equal(pa.Skills.Visible, pb.Skills.Visible);
+        Assert.Equal(pa.Skills.Hidden, pb.Skills.Hidden);
+        Assert.Equal(pa.BatterArchetype, pb.BatterArchetype);
+        Assert.Equal(pa.BatterArchetypeFocus, pb.BatterArchetypeFocus);
+        Assert.Equal(pa.BatterArchetypeIntensity, pb.BatterArchetypeIntensity, 9);
+        Assert.Equal(pa.Condition, pb.Condition);
+        Assert.Equal(pa.ConditionValue, pb.ConditionValue, 9);
+        Assert.Equal(pa.Injury, pb.Injury);
+        Assert.Equal(pa.InjuryResistance, pb.InjuryResistance, 9);
+
+        var ia = pa.Pitching;
+        var ib = pb.Pitching;
+        Assert.Equal(ia.MaxVelocityKmh, ib.MaxVelocityKmh, 6);
+        Assert.Equal(ia.Control, ib.Control);
+        Assert.Equal(ia.StaminaPitches, ib.StaminaPitches, 6);
+        Assert.Equal(ia.PitchRank, ib.PitchRank);
+        Assert.Equal(ia.Style, ib.Style);
+        Assert.Equal(ia.Archetype, ib.Archetype);
+        if (ia.Repertoire is null) { Assert.Null(ib.Repertoire); return; }
+        Assert.NotNull(ib.Repertoire);
+        Assert.Equal(ia.Repertoire.Count, ib.Repertoire!.Count);
+        for (var i = 0; i < ia.Repertoire.Count; i++)
+        {
+            Assert.Equal(ia.Repertoire[i].Type, ib.Repertoire[i].Type);
+            Assert.Equal(ia.Repertoire[i].Power, ib.Repertoire[i].Power);
+            Assert.Equal(ia.Repertoire[i].Sharpness, ib.Repertoire[i].Sharpness);
+        }
     }
 
     // ===== 母種を混ぜない旧い乱数の作り方（issue #1228） =====

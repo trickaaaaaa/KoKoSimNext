@@ -9,6 +9,7 @@ using KokoSim.Engine.Nation.Roster;
 using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Saves;
+using KokoSim.Engine.Saves.Json;
 using KokoSim.Engine.Season;
 using KokoSim.Engine.Stats;
 using NationT = KokoSim.Engine.Nation.Nation;
@@ -373,5 +374,26 @@ internal static class SaveTestFixtures
         }
         list.Sort((a, b) => a.Id.CompareTo(b.Id));
         return list;
+    }
+
+    /// <summary>
+    /// issue #1992 より前の形（キー付きオブジェクト・Position/UniformNumber/SourceId/Grade/Phenom も書く）での
+    /// AiPlayer の JSON。新旧の形式を比べるテスト（SaveSizeTests・SaveCodecTests）だけで使う。
+    /// PlayerSaves.ToJson 自体は MatchReplaySaves 用に変えていないので、呼び出し方だけ
+    /// 当時の AiRosterSaves.AiPlayerToJson のまま再現する。
+    /// </summary>
+    public static JsonObject LegacyAiPlayerToJson(AiPlayer p)
+    {
+        var apt = new JsonArray();
+        foreach (var a in p.Aptitudes) apt.Add(JsonValue.Of(a));
+        return new JsonObject()
+            .Add("id", p.Id)
+            .Add("enrollYear", p.EnrollmentYearIndex)
+            .Add("apt", apt)
+            .Add("phenom", EnumJson.Write(p.Phenom))
+            .Add("grade", p.Grade)
+            .Add("pendingBudget", p.PendingBudget)
+            .Add("pendingPitchBudget", p.PendingPitchBudget)
+            .Add("snapshot", PlayerSaves.ToJson(p.Snapshot));
     }
 }
