@@ -1777,6 +1777,8 @@ namespace KokoSim.Unity.Match
         /// 吸わせない（従来はここが「終点に野手が居るか」だけの判定で、抜けた打球でも近ければ
         /// 球がグラブへ寄っていた）。</para>
         /// </summary>
+        internal void BuildFieldCatchPlanForTest(PlaybackPlay play) => BuildFieldCatchPlan(play);
+
         private void BuildFieldCatchPlan(PlaybackPlay play)
         {
             _catchEvents.Clear();
