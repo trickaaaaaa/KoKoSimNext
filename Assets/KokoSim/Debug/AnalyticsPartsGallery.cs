@@ -42,10 +42,10 @@ namespace KokoSim.Unity.Debugging
 
             // 打球方向図
             var sprays = Row(g);
-            sprays.Add(Cell("通常（右打者）", Spray(0.46, 0.34, 0.20, MetricState.Normal, true), 380));
-            sprays.Add(Cell("通常（左打者）", Spray(0.46, 0.34, 0.20, MetricState.Normal, false), 380));
-            sprays.Add(Cell("サンプル不足", Spray(0.50, 0.30, 0.20, MetricState.Insufficient, true), 380));
-            sprays.Add(Cell("分母0", Spray(0, 0, 0, MetricState.None, true), 380));
+            sprays.Add(Cell("通常（右打者）", Spray(0.46, 0.34, 0.20, MetricState.Normal, true), 300));
+            sprays.Add(Cell("通常（左打者）", Spray(0.46, 0.34, 0.20, MetricState.Normal, false), 300));
+            sprays.Add(Cell("サンプル不足", Spray(0.50, 0.30, 0.20, MetricState.Insufficient, true), 300));
+            sprays.Add(Cell("分母0", Spray(0, 0, 0, MetricState.None, true), 300));
 
             // 指標タイル
             var tiles = Row(g);
@@ -64,6 +64,7 @@ namespace KokoSim.Unity.Debugging
             r.style.flexDirection = FlexDirection.Row;
             r.style.flexWrap = Wrap.Wrap;
             r.style.marginBottom = 18;
+            r.style.flexShrink = 0;
             g.Add(r);
             return r;
         }
@@ -72,6 +73,7 @@ namespace KokoSim.Unity.Debugging
         {
             var c = new VisualElement();
             c.style.marginRight = 18;
+            c.style.flexShrink = 0;
             if (width is { } w) c.style.width = w;
             var t = new Label(label);
             t.style.fontSize = 14;

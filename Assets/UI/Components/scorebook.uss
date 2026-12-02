@@ -646,7 +646,7 @@
     --sbk-dim-opacity: 0.38;       /* サンプル不足の薄さ */
 }
 
-.sbk .dn { flex-direction: row; align-items: center; }
+.sbk .dn { flex-direction: row; align-items: center; flex-shrink: 0; }
 .sbk .dn__ring { width: var(--sbk-donut-d); height: var(--sbk-donut-d); flex-shrink: 0; color: var(--sbk-rule-soft); justify-content: center; align-items: center; }
 .sbk .dn__center { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: 0; padding: 0; -unity-text-align: middle-center; font-size: var(--fs-num-lg); color: var(--sbk-text); }
 .sbk .dn__legend { flex-grow: 1; flex-basis: 0; margin-left: var(--sp-4); min-width: 150px; }
@@ -664,7 +664,7 @@
 .sbk .dn--none .dn__center { color: var(--sbk-mute); }
 .sbk .dn--dim .dn__center { color: var(--sbk-mute); }
 
-.sbk .spray { position: relative; flex-grow: 1; align-self: stretch; min-width: 280px; }
+.sbk .spray { position: relative; flex-grow: 1; flex-shrink: 0; align-self: stretch; min-width: 280px; }
 .sbk .spray__overlay { position: absolute; left: 0; right: 0; top: 0; bottom: 0; color: var(--sbk-text); }
 .sbk .spray__tag { position: absolute; align-items: center; translate: -50% -50%; }
 .sbk .spray__name { margin: 0; padding: 0; font-size: var(--fs-cap); color: var(--color-on-fill); }
@@ -672,7 +672,7 @@
 .sbk .spray--dim .spray__tag { opacity: 0.55; }
 .sbk .spray--none .spray__val { opacity: 0.7; }
 
-.sbk .mtile { width: var(--sbk-tile-w); padding: var(--sp-3) var(--sp-4); background-color: var(--sbk-card); border-width: var(--sbk-line); border-color: var(--sbk-card-line); border-radius: var(--sbk-r-card); }
+.sbk .mtile { flex-shrink: 0; width: var(--sbk-tile-w); padding: var(--sp-3) var(--sp-4); background-color: var(--sbk-card); border-width: var(--sbk-line); border-color: var(--sbk-card-line); border-radius: var(--sbk-r-card); }
 .sbk .mtile:hover { border-color: var(--sbk-card-line-hover); }
 .sbk .mtile__name { margin: 0; padding: 0; font-size: var(--fs-label); color: var(--sbk-sub); }
 .sbk .mtile__main { flex-direction: row; align-items: flex-end; margin-top: var(--sp-1); }
