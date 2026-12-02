@@ -201,7 +201,7 @@ public readonly record struct PitchTrace(
     int BallsBefore, int StrikesBefore, int PitchNoInPa, int PitchNoInGame,
     // 意図（PitchPlan）
     PitchType PlanType, double PlanAimX, double PlanAimY, double PlanVelocityKmh, double PlanStuff,
-    // 実着弾（ControlScatter後）＋弾道（PitchTrajectory）
+    // 実着弾（ControlScatter後）＋弾道（PitchTrajectory）。ActualKmh は PlanVelocityKmh と同じ値（球速は投げる前に決まる。JSONL の act.kmh は互換のため残す・trace-diff は比べない）
     double ActualX, double ActualY, double ActualKmh,
     double FlightTimeSeconds, double InducedVerticalBreakM, double InducedHorizontalBreakM,
     // 打者判断（BatterDecision）

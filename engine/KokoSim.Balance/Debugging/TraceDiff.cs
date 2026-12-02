@@ -26,7 +26,6 @@ public static class TraceDiff
         ("plan.stuff", "球威"),
         ("act.x", "着弾X"),
         ("act.y", "着弾Y"),
-        ("act.kmh", "実球速"),
         ("act.zone", "ゾーン内外"),
         ("bat.pSw", "スイング確率"),
         ("bat.sw", "スイング"),

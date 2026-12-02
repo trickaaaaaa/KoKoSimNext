@@ -126,7 +126,7 @@ public sealed record PitcherAttributes
     //
     // この区分線形の定数は「Lv→km/h の変換式の定義」であって調整ノブではない（issue #1213・オーナー判断 2026-11-24）。
     // YAML には出さず、ここの const を正典にする（#1080 の Δ と同じ扱い）。球速の価値を動かしたいときは
-    // data/coefficients.yaml の ability_effect（cq_per_kmh 等）と生成側のやわらかい天井で動かす。
+    // data/coefficients.yaml の batting.contact_quality_per_kmh（BattingCoefficients.ContactQualityPerKmh）と生成側のやわらかい天井で動かす。
     // 値は PitcherVelocityMappingTests が固定する＝変えるなら生成分布・帯への影響を見たうえでテストごと直す。
     private const double VelocityInterceptKmh = 108.5;
     private const double VelocitySlopeKmhPerLevel = 0.47;
