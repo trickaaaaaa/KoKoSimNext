@@ -1,5 +1,6 @@
 using KokoSim.Balance;
 using KokoSim.Config;
+using KokoSim.Engine.Players;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Balance;
@@ -106,11 +107,11 @@ public sealed class AbilitySensitivityTests
     {
         var team = AbilitySweep.UniformTeam("自校");
 
-        var catcherOnly = AbilitySweep.Mutate(team, AbilitySweep.Scope.Catcher, p => p with { ArmStrength = 80 });
+        var catcherOnly = AbilitySweep.Mutate(team, AbilityScope.Catcher, p => p with { ArmStrength = 80 });
         Assert.Equal(1, catcherOnly.BattingOrder.Count(p => p.ArmStrength == 80));
         Assert.Equal(80, catcherOnly.BattingOrder.Single(p => p.Position == Engine.Match.Field.FieldPosition.Catcher).ArmStrength);
 
-        var pitchers = AbilitySweep.Mutate(team, AbilitySweep.Scope.Pitchers, p => p with { Fielding = 80 });
+        var pitchers = AbilitySweep.Mutate(team, AbilityScope.Pitchers, p => p with { Fielding = 80 });
         // 先発1＋控え投手2（野手は変えない）。
         Assert.Equal(3, pitchers.BattingOrder.Concat(pitchers.Reserves).Count(p => p.Fielding == 80));
     }

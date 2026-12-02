@@ -1,0 +1,183 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using KokoSim.Balance;
+using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Players;
+using Xunit;
+
+namespace KokoSim.Engine.Tests.Balance;
+
+/// <summary>
+/// 能力の台帳の載せ忘れの検査（設計書25 §2.2・日常ループ）。新しい能力・特殊能力を足したのに台帳・掃引・設計書25 に
+/// 書き忘れると、ここが赤くなる。<see cref="CoefficientsDefaultsConsistencyTests"/> の除外リストと同じ流儀＝
+/// 掃引しないものは理由を添えて除外に載せる。除外したものが台帳に載った・プロパティが消えた場合も赤くなる（外し忘れ防止）。
+/// </summary>
+public class AbilityCatalogCoverageTests
+{
+    /// <summary>
+    /// 台帳に載せない数値のプロパティ（<c>型名.プロパティ名</c> → 理由）。能力でないもの・試合で効かないもの・
+    /// 別の能力から焼き込む値・場面でだけ振るもの。
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> ExcludedProperties = new Dictionary<string, string>
+    {
+        ["Player.SourceId"] = "選手の ID（能力ではない）",
+        ["Player.UniformNumber"] = "背番号（表示用）",
+        ["Player.Grade"] = "学年（表示用・能力ではない）",
+        ["Player.LeftExperiencePa"] = "対左投手の経験の量（試合が積む経験・設計書02 §2.3）。読めるかは analytics-profile §5 で測る",
+        ["Player.Leadership"] = "統率傾向は主将・伝令でだけ効く。掃引はバッテリーの相性の場面（battery_affinity）で振る",
+        ["Player.SelfGrowthJitter"] = "自主成長の隠れた個人差（育成だけ・試合では効かない）",
+        ["Player.BatterArchetypeIntensity"] = "打者の型の尖り方（生成用・物理では読まない）",
+        ["Player.InjuryResistance"] = "怪我耐性（受傷判定だけ・物理の解決では読まない）",
+        ["PitcherAttributes.ReactionVelocityOffsetKmh"] = "効きの入口（AbilityEffectCoefficients.Pitcher）が焼き込む値（能力ではない）",
+        ["PitcherAttributes.NativeControl"] = "消耗で下がる前の制球（試合中に作る値・能力は Control）",
+        ["PitcherAttributes.PitchRank"] = "持ち球が空のときのストレートの代用だけ（能力は PitchSlot.Power／Sharpness）",
+    };
+
+    /// <summary>
+    /// 掃引しない特殊能力（→ 理由）。試合に効くのに掃引していないものは「未掃引」と書き、掃引を足したら外す。
+    /// </summary>
+    private static readonly IReadOnlyDictionary<Skill, string> UnsweptSkills = new Dictionary<Skill, string>
+    {
+        [Skill.SlowStarterBat] = "未掃引（試合内で打席を重ねて効く）",
+        [Skill.Streaky] = "未掃引（好不調の振れ幅＝平均は動かない両刃）",
+        [Skill.FirstPitchSwinger] = "未掃引（初球スイングの傾向）",
+        [Skill.Grinder] = "未掃引（粘り＝球数）",
+        [Skill.SlowStarterPitch] = "未掃引（イニングを追って効く）",
+        [Skill.SecondTimeThrough] = "未掃引（打者一巡で効く）",
+        [Skill.EffectivelyWild] = "未掃引（荒れ球＝両刃）",
+        [Skill.DeceptiveBall] = "未掃引（クセ球）",
+        [Skill.Moodmaker] = "未掃引（チームの士気）",
+        [Skill.SpiritualPillar] = "未掃引（主将の統率力）",
+        [Skill.Monster] = "未掃引（複数分野の補正）",
+        [Skill.PracticeLeader] = "試合では効かない（育成）",
+        [Skill.RoleModel] = "試合では効かない（育成）",
+        [Skill.Diligent] = "試合では効かない（育成）",
+        [Skill.Lazy] = "試合では効かない（育成）",
+        [Skill.Durable] = "試合では効かない（怪我）",
+        [Skill.InjuryProne] = "試合では効かない（怪我）",
+        [Skill.SlowStarter] = "試合では効かない（成長段階）",
+    };
+
+    private static readonly Type[] AbilityHolders = { typeof(Player), typeof(PitcherAttributes), typeof(PitchSlot) };
+
+    /// <summary>能力を持つ型の、書き込める数値のプロパティ（<c>型名.プロパティ名</c>）。</summary>
+    private static IEnumerable<string> NumericProperties()
+        => AbilityHolders.SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.CanWrite && IsNumeric(p.PropertyType))
+            .Select(p => $"{t.Name}.{p.Name}"));
+
+    private static bool IsNumeric(Type t)
+    {
+        var u = Nullable.GetUnderlyingType(t) ?? t;
+        return u == typeof(int) || u == typeof(double) || u == typeof(float) || u == typeof(long);
+    }
+
+    [Fact]
+    public void EveryNumericProperty_IsInTheCatalog_OrExcludedWithAReason()
+    {
+        var covered = AbilityCatalog.All.SelectMany(a => a.Covers).ToHashSet();
+        var missing = NumericProperties().Where(p => !covered.Contains(p) && !ExcludedProperties.ContainsKey(p)).ToList();
+        Assert.True(missing.Count == 0,
+            "能力の台帳（AbilityCatalog）に無い数値のプロパティ: " + string.Join(", ", missing)
+            + "。能力なら台帳に1行足す（設計書25 §2.6）。能力でなければ理由を添えて ExcludedProperties に載せる");
+    }
+
+    [Fact]
+    public void Exclusions_AreNotStale()
+    {
+        var all = NumericProperties().ToHashSet();
+        var covered = AbilityCatalog.All.SelectMany(a => a.Covers).ToHashSet();
+        foreach (var (name, reason) in ExcludedProperties)
+        {
+            Assert.True(all.Contains(name), $"除外の {name} はもう無い（外す）");
+            Assert.False(covered.Contains(name), $"除外の {name} は台帳に載った（外す）");
+            Assert.False(string.IsNullOrWhiteSpace(reason), $"除外の {name} に理由が要る");
+        }
+    }
+
+    [Fact]
+    public void Catalog_IdsAreUnique_AndCoversNameRealProperties()
+    {
+        var ids = AbilityCatalog.All.Select(a => a.Id).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        var sweepIds = AbilitySweep.Conditions.Select(c => c.Id).ToList();
+        Assert.Equal(sweepIds.Count, sweepIds.Distinct().Count());
+
+        var all = NumericProperties().ToHashSet();
+        foreach (var a in AbilityCatalog.All)
+        {
+            Assert.NotEmpty(a.Covers);
+            foreach (var c in a.Covers) Assert.True(all.Contains(c), $"{a.Id}: Covers の {c} は数値のプロパティではない");
+            Assert.True(a.Low < a.High, $"{a.Id}: Low < High でない");
+        }
+    }
+
+    [Fact]
+    public void EveryCatalogAbility_IsSwept()
+    {
+        var sweep = AbilitySweep.Conditions.Select(c => c.Id).ToHashSet();
+        foreach (var a in AbilityCatalog.All) Assert.Contains(a.Id, sweep);
+    }
+
+    /// <summary>当て方が空振りしていない＝低い側と高い側で、書き換えると言ったプロパティの値が変わる。</summary>
+    [Fact]
+    public void EveryCatalogAbility_Apply_ChangesWhatItCovers()
+    {
+        var team = AbilitySweep.UniformTeam("自校");
+        foreach (var a in AbilityCatalog.All)
+        {
+            var target = team.BattingOrder.Concat(team.Reserves).First(p => InScope(a.Scope, p));
+            var low = a.Apply(target, a.Low);
+            var high = a.Apply(target, a.High);
+            var changed = a.Covers.Any(c => !Read(low, c).SequenceEqual(Read(high, c)));
+            Assert.True(changed, $"{a.Id}: 20 と 80 で {string.Join("/", a.Covers)} が変わらない（当て方が空振り）");
+        }
+    }
+
+    [Fact]
+    public void EverySkill_IsSwept_OrExcludedWithAReason()
+    {
+        var swept = AbilitySweep.Skills.Select(s => s.Skill).ToHashSet();
+        foreach (Skill s in Enum.GetValues(typeof(Skill)))
+        {
+            Assert.True(swept.Contains(s) || UnsweptSkills.ContainsKey(s),
+                $"特殊能力 {s} が掃引（AbilitySweep.Skills）にも除外（UnsweptSkills）にも無い");
+            Assert.False(swept.Contains(s) && UnsweptSkills.ContainsKey(s), $"特殊能力 {s} は掃引に載った（除外から外す）");
+        }
+    }
+
+    /// <summary>設計書25 §4 に、台帳の全 Id の節（`Id（表示名）` の形の見出し・表の行）がある。</summary>
+    [Fact]
+    public void DesignDoc_HasASectionForEveryCatalogAbility()
+    {
+        var path = Path.Combine(Path.GetDirectoryName(BalanceRegressionTests.FindDataFile("balance-targets.yaml"))!,
+            "..", "docs", "design", "design-25-ability-verification.md");
+        var text = File.ReadAllText(path);
+        var section = text[text.IndexOf("## 4.", StringComparison.Ordinal)..text.IndexOf("## 5.", StringComparison.Ordinal)];
+        var missing = AbilityCatalog.All.Select(a => a.Id)
+            .Where(id => !Regex.IsMatch(section, $@"(?<![a-z_]){Regex.Escape(id)}(?![a-z_])"))
+            .ToList();
+        Assert.True(missing.Count == 0, "設計書25 §4 に節が無い能力: " + string.Join(", ", missing));
+    }
+
+    private static bool InScope(AbilityScope scope, Player p) => scope switch
+    {
+        AbilityScope.Catcher => p.Position == FieldPosition.Catcher,
+        AbilityScope.Pitchers => p.Position == FieldPosition.Pitcher,
+        AbilityScope.Battery => p.Position is FieldPosition.Pitcher or FieldPosition.Catcher,
+        _ => true,
+    };
+
+    /// <summary><c>型名.プロパティ名</c> の値（持ち球は全球種ぶん）。</summary>
+    private static IEnumerable<object?> Read(Player p, string covered)
+    {
+        var (type, name) = (covered[..covered.IndexOf('.')], covered[(covered.IndexOf('.') + 1)..]);
+        return type switch
+        {
+            nameof(Player) => new[] { typeof(Player).GetProperty(name)!.GetValue(p) },
+            nameof(PitcherAttributes) => new[] { typeof(PitcherAttributes).GetProperty(name)!.GetValue(p.Pitching) },
+            nameof(PitchSlot) => p.Pitching.EffectiveRepertoire.Select(s => typeof(PitchSlot).GetProperty(name)!.GetValue(s)).ToArray(),
+            _ => throw new ArgumentException(covered),
+        };
+    }
+}
