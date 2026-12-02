@@ -69,6 +69,14 @@ public sealed class MetricCalculator
         => InputsFor(query with { PitchType = null }).Thrown.GroupBy(p => p.Type)
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => g.Key).ToList();
 
+    /// <summary>ゾーン別打率（3×3・9マス。上の段の左から。捕手から見た向き）。順位・全国の位置は付けない（issue #1968）。</summary>
+    public IReadOnlyList<MetricValue> ZoneBattingAverage(AnalyticsQuery query)
+        => ZoneGridMetrics.BattingAverage(InputsFor(query));
+
+    /// <summary>投球位置（5×5・25マス。真ん中の3×3 がゾーン）。打者の打席側ごと。順位・全国の位置は付けない（issue #1968）。</summary>
+    public IReadOnlyList<MetricValue> PitchLocation(AnalyticsQuery query, Handedness batterSide)
+        => ZoneGridMetrics.PitchLocation(InputsFor(query), batterSide);
+
     private MetricInputs InputsFor(AnalyticsQuery q) => MetricInputs.Build(_events, _ownStats, Coefficients, _zone, q);
 
     private List<(PlayerKey Player, MetricInputs Inputs)> TeamInputs(AnalyticsQuery query, IReadOnlyList<PlayerKey>? team)
