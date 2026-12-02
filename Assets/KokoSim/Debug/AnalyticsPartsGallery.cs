@@ -42,10 +42,10 @@ namespace KokoSim.Unity.Debugging
 
             // 打球方向図
             var sprays = Row(g);
-            sprays.Add(Cell("通常（右打者）", Spray(0.46, 0.34, 0.20, MetricState.Normal, true), 300));
-            sprays.Add(Cell("通常（左打者）", Spray(0.46, 0.34, 0.20, MetricState.Normal, false), 300));
-            sprays.Add(Cell("サンプル不足", Spray(0.50, 0.30, 0.20, MetricState.Insufficient, true), 300));
-            sprays.Add(Cell("分母0", Spray(0, 0, 0, MetricState.None, true), 300));
+            sprays.Add(Cell("通常（右打者）", Spray(0.46, 0.34, 0.20, MetricState.Normal, true), 380));
+            sprays.Add(Cell("通常（左打者）", Spray(0.46, 0.34, 0.20, MetricState.Normal, false), 380));
+            sprays.Add(Cell("サンプル不足", Spray(0.50, 0.30, 0.20, MetricState.Insufficient, true), 380));
+            sprays.Add(Cell("分母0", Spray(0, 0, 0, MetricState.None, true), 380));
 
             // 指標タイル
             var tiles = Row(g);
