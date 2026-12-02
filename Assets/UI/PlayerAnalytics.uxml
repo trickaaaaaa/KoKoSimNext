@@ -214,8 +214,28 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
 
-                <!-- ===== ［比較］（中身は #1961） ===== -->
-                <ui:VisualElement name="pa-page-compare" class="pa-page" />
+                <!-- ===== ［比較］（issue #1961）。比較タブを開いている間は、左の一覧で押した選手が2人目になる ===== -->
+                <ui:VisualElement name="pa-page-compare" class="pa-page">
+                    <ui:VisualElement name="pa-cmp-empty" class="pa-cmp-empty" />
+                    <ui:VisualElement name="pa-cmp-body" class="pa-row pa-cmp">
+                        <ui:VisualElement class="pa-card pa-grow">
+                            <ui:VisualElement class="pa-card__hd"><ui:Label text="打撃成績" class="pa-card__title f-display" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-cmp-bat" class="pa-col pa-pad" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="pa-card pa-grow">
+                            <ui:VisualElement class="pa-card__hd"><ui:Label text="打球の質" class="pa-card__title f-display" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-cmp-quality" class="pa-col pa-pad" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="pa-card pa-grow">
+                            <ui:VisualElement class="pa-card__hd"><ui:Label text="選球眼" class="pa-card__title f-display" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-cmp-disc" class="pa-col pa-pad" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="pa-cmp-pit-card" class="pa-card pa-grow">
+                            <ui:VisualElement class="pa-card__hd"><ui:Label text="投手成績" class="pa-card__title f-display" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-cmp-pit" class="pa-col pa-pad" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
 
             </ui:VisualElement>
         </ui:VisualElement>

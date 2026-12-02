@@ -246,3 +246,15 @@
 .locgrid__cell { width: 20%; height: 20%; }
 .locgrid__zone { position: absolute; left: 20%; top: 20%; width: 60%; height: 60%; border-width: 1.5px; border-color: var(--sbk-ink); }
 .locgrid--dim { opacity: 0.45; }
+
+/* ── ［比較］ ── */
+.pa-cmp { flex-grow: 1; flex-shrink: 1; min-height: 0; margin-bottom: 0; }
+.pa-cmp-empty { display: none; flex-grow: 1; }
+.pa-crow { flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-faint); }
+.pa-crow__k { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 13px; color: var(--sbk-sub); }
+.pa-crow__v { width: 64px; font-size: 15px; color: var(--sbk-info); -unity-text-align: middle-right; }
+.pa-crow__v--win { color: var(--sbk-text); }
+.pa-crow__v--dim { color: var(--sbk-mute-soft); }
+.pa-chead { flex-direction: row; align-items: flex-end; height: 22px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--sbk-rule); }
+.pa-root .pa-chead__name { width: 64px; font-size: 13px; color: var(--sbk-text); -unity-text-align: middle-right; overflow: hidden; }
+.pa-rrow--cmp { border-color: var(--sbk-mute); }
