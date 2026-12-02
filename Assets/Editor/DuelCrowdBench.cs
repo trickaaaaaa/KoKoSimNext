@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Text;
 using KokoSim.Unity.Match;
 using UnityEngine;
@@ -90,6 +91,74 @@ namespace KokoSim.UnityEditorTools
                 Object.DestroyImmediate(tex);
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// 焼いた球場メッシュ（観客込み）を任意のカメラ位置から1枚撮って PNG にする（issue #1978・近いスタンドの寄り／通路沿いの横からの角度）。
+        /// ゲームの描画（光の較正・ポスト）は含まない＝形と型抜きの縁を見る用。<paramref name="path"/> は絶対パス。
+        /// 光は DuelStageRig と同じ既定（_LightDir/_Ambient はシェーダの既定値）。
+        /// </summary>
+        public static string Shoot(string model, string path, float px, float py, float pz, float lx, float ly, float lz, float fov, int width, int height)
+        {
+            var asset = Resources.Load<DuelStadiumMesh>(DuelStadiumMesh.ResourceNameFor(model));
+            if (asset == null) return "球場メッシュが無い: " + model;
+            var root = new GameObject("DuelCrowdShot") { hideFlags = HideFlags.HideAndDontSave };
+            var camGo = new GameObject("cam") { hideFlags = HideFlags.HideAndDontSave };
+            var rt = new RenderTexture(width, height, 24);
+            var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            Texture2D billboardTex = null;
+            try
+            {
+                foreach (var part in asset.Parts)
+                {
+                    var go = new GameObject(part.Name) { hideFlags = HideFlags.HideAndDontSave };
+                    go.transform.SetParent(root.transform, false);
+                    go.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
+                    var mats = new Material[part.Billboard ? 1 : part.Colors.Length];
+                    if (part.Billboard)
+                    {
+                        mats[0] = new Material(Shader.Find("KokoSim/DuelCrowdBillboard")) { hideFlags = HideFlags.HideAndDontSave };
+                        mats[0].mainTexture = billboardTex ??= DuelCrowdBillboardTexture.Create();
+                        mats[0].SetColor("_Skin", new Color(0xC9 / 255f, 0x95 / 255f, 0x6E / 255f));
+                    }
+                    else
+                        for (var i = 0; i < mats.Length; i++)
+                        {
+                            mats[i] = new Material(Shader.Find("KokoSim/DuelStageProxyLambert")) { hideFlags = HideFlags.HideAndDontSave };
+                            mats[i].SetColor("_BaseColor", part.Colors[i]);
+                        }
+                    go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+                }
+                var cam = camGo.AddComponent<Camera>();
+                cam.targetTexture = rt;
+                cam.fieldOfView = fov;
+                cam.nearClipPlane = 0.2f;
+                cam.farClipPlane = 600f;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.55f, 0.72f, 0.9f);
+                camGo.transform.position = new Vector3(px, py, pz);
+                camGo.transform.LookAt(new Vector3(lx, ly, lz));
+                cam.Render();
+                var prev = RenderTexture.active;
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = prev;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllBytes(path, tex.EncodeToPNG());
+                return path;
+            }
+            finally
+            {
+                foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
+                    foreach (var m in r.sharedMaterials) if (m != null) Object.DestroyImmediate(m);
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(camGo);
+                rt.Release();
+                Object.DestroyImmediate(rt);
+                Object.DestroyImmediate(tex);
+                if (billboardTex != null) Object.DestroyImmediate(billboardTex);
+            }
         }
 
         /// <summary>GPU の完了を待つ（1画素を読む）。</summary>
