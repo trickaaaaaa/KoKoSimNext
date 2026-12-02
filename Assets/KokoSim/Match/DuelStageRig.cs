@@ -2558,6 +2558,7 @@ namespace KokoSim.Unity.Match
             SeekActor(_pitcher, _cal.BallReleaseClipTime);
             _pitcher.Go.transform.localPosition = keepPos;
             GroundFix(_pitcher);
+            FixPitcherArmSlot();   // 投法の補正も当て直す＝球の発射点を補正後の手から採る
             // 捕球するクリップを先に決める（球をどこまで運ぶか＝捕球面がクリップごとに違う）
             int catchIndex = SelectCatchAnchor(outcome, pitch);
             // 捕手の構えを狙い位置へ（issue #396 ①）。狙いは投球前から捕手が知っている情報なので
@@ -2589,6 +2590,7 @@ namespace KokoSim.Unity.Match
             SeekActor(_pitcher, ReleaseTime);
             _pitcher.Go.transform.localPosition = keepPos;
             GroundFix(_pitcher);
+            FixPitcherArmSlot();   // 頭出しはポーズを書き直す＝投法の補正を当て直す
             // 振りかぶりを通らずにリリースが来た（セットで止めたまま）＝止めたままだとリリースの形で固まる。
             // 呼び出し側は PitcherAwaitsWindup を見て振りかぶりから投げるが、取りこぼしても絵が凍らないように
             if (PitcherAwaitsWindup) { _pitcher.Speed = 1f; PitcherAwaitsWindup = false; }
@@ -3589,6 +3591,7 @@ namespace KokoSim.Unity.Match
             _umpireCallCountdown = -1f;
             SeekActor(_pitcher, _cal.BallReleaseClipTime);
             GroundFix(_pitcher);
+            FixPitcherArmSlot();
             _pitcher.Holding = true;   // Tick で進めない（StepActor が Holding で降りる）
             HoldBallInHand();
         }
@@ -3820,6 +3823,7 @@ namespace KokoSim.Unity.Match
                 {
                     FixPitcherSetGlove();   // セットでグラブが握りを覆う（issue #927）
                     FixPitcherSetHead();    // セットで待つ間の首を投球の切り口へ揃える（issue #912）
+                    FixPitcherArmSlot();    // 投法の試作（サイドスロー。既定オフ）
                 }
                 SampleBatTrail();      // AlignBat の**後**＝組み上がったバットの端点を採る
             }
@@ -4078,6 +4082,26 @@ namespace KokoSim.Unity.Match
             SeekActor(_batter, clipTime);
             FixBatterPose();
             AlignBat();
+        }
+
+        /// <summary>投手のAnimator（骨を実測するため）。</summary>
+        public Animator PitcherAnimator => _pitcher != null ? _pitcher.Animator : null;
+
+        /// <summary>投手を指定時刻へ頭出しする（投法の試作の確認用）。</summary>
+        public void SeekPitcher(float clipTime)
+        {
+            if (_pitcher == null) return;
+            SeekActor(_pitcher, clipTime);
+            GroundFix(_pitcher);
+            FixPitcherArmSlot();
+        }
+
+        /// <summary>投法の試作補正（<see cref="DuelPitcherArmSlot"/>）。本塁＝ステージ根の原点。</summary>
+        private void FixPitcherArmSlot()
+        {
+            if (!DuelPitcherArmSlot.Enabled || _pitcher == null || _pitcher.Animator == null || _root == null) return;
+            DuelPitcherArmSlot.Apply(_pitcher.Animator, _pitcher.Time, _root.transform.position,
+                _pitcher.Mirrored ? _pitcher.MirrorNode : null);
         }
 
         /// <summary>投手の頭（打者の視線の狙点）。</summary>

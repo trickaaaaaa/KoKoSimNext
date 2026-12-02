@@ -1580,3 +1580,23 @@ captures:
     view: rig
     overrides: {MatchLiveController.StadiumIdOverrideForCapture: koshien}
     duel_seconds: 1.5
+
+  # ── 投法の試作（サイドスロー）: 同じ場面・同じシードで上手投げと見比べる ──
+  - id: pitch-form-over
+    name: "投法の比較: 今の上手投げ（試合の対決ビューのまま・ボール込み）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+
+  - id: pitch-form-sidearm
+    name: "投法の比較: サイドスローの試作（DuelPitcherArmSlot）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    overrides: {DuelPitcherArmSlot.Enabled: true}
