@@ -191,7 +191,7 @@ public sealed class MetricTests
     [InlineData("F10", "コンタクト率", "この球種を振られたとき、バットに当てられた割合")]
     [InlineData("F11", "被打率", "この球種で終わった打席の被打率（三振を含む）")]
     [InlineData("F12", "被長打率", "この球種で終わった打席の被長打率")]
-    [InlineData("F13", "被OPS", "この球種で終わった打席の被OPS")]
+    [InlineData("F13", "被OPS", "この球種で終わった打席で打者に許した、出塁率と長打率の合計")]
     [InlineData("F14", "奪三振率", "この球種で終わった打席のうち三振の割合")]
     [InlineData("C1", "Swing%", "投球に対して振った割合")]
     [InlineData("PC1", "Swing%", "投げた球を振られた割合")]

@@ -282,7 +282,7 @@ public sealed class MetricCatalog
                 x => MetricRaw.Ratio(x.Thrown.Count(MetricInputs.IsContact), x.Thrown.Count(MetricInputs.IsSwing)), Typ),
             T("F11", "被打率", "この球種で終わった打席の被打率（三振を含む）", MetricFormat.Rate, Lo, x => AvgOf(x.Faced), Typ),
             T("F12", "被長打率", "この球種で終わった打席の被長打率", MetricFormat.Rate, Lo, x => Slg(BattingCounts.From(x.Faced)), Typ),
-            T("F13", "被OPS", "この球種で終わった打席の被OPS", MetricFormat.Rate, Lo, x => Ops(BattingCounts.From(x.Faced)), Typ),
+            T("F13", "被OPS", "この球種で終わった打席で打者に許した、出塁率と長打率の合計", MetricFormat.Rate, Lo, x => Ops(BattingCounts.From(x.Faced)), Typ),
             T("F14", "奪三振率", "この球種で終わった打席のうち三振の割合", MetricFormat.Percent, Hi,
                 x => MetricRaw.Ratio(x.Faced.Count(p => p.Result == PlateAppearanceResult.Strikeout), x.Faced.Count), Typ),
         };

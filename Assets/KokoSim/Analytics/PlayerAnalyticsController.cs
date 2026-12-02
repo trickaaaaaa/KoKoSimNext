@@ -406,7 +406,7 @@ namespace KokoSim.Unity.Analytics
 
         /// <summary>対戦・場面の表（切り口 × 分母・棒・率・OPS）。棒は率の値で伸ばす（1.000 で満タン）。下限未満の行は薄く。</summary>
         private void RenderSplitTable(string host, List<PlayerAnalyticsSplitRow> splits, string denLabel, string avgLabel, string opsLabel,
-            string avgId, string opsId)
+            string avgId, string opsId, string opsTip = null)
         {
             var head = new VisualElement();
             head.AddToClassList("pa-shead");
@@ -418,7 +418,8 @@ namespace KokoSim.Unity.Analytics
             Tip(avgHead, Catalog[avgId]);
             head.Add(avgHead);
             var opsHead = Cell(opsLabel, "pa-sth", "pa-s-ops");
-            Tip(opsHead, Catalog[opsId]);
+            if (opsTip != null) HoverTip.Attach(opsHead, opsTip);
+            else Tip(opsHead, Catalog[opsId]);
             head.Add(opsHead);
             var rows = new List<VisualElement> { head };
             for (var i = 0; i < splits.Count; i++)
@@ -537,7 +538,8 @@ namespace KokoSim.Unity.Analytics
             Fill("pa-reactions", new[] { "PC9", "PC8", "PC1", "PC2", "PC3", "PC4", "PC5", "PC6", "PC7" }
                 .Where(p.ContainsKey).Select(id => BarRow(Catalog[id], p[id])).ToArray());
 
-            RenderSplitTable("pa-pit-splits", v.PitchingSplits, "被打数", "被打率", "被OPS", "D10", "F13");
+            // 被OPS の説明は球種別の言い方（F13）にせず、場面ごとの言い方にする。
+            RenderSplitTable("pa-pit-splits", v.PitchingSplits, "被打数", "被打率", "被OPS", "D10", "F13", "打者に許した、出塁率と長打率の合計");
 
             RenderOutings();
         }
@@ -579,7 +581,7 @@ namespace KokoSim.Unity.Analytics
                 {
                     var h = Cell(Catalog[cols[i]].Name, "pa-th", i == cols.Length - 1 ? "pa-cell-last" : null);
                     h.style.width = PitchColumnWidth[cols[i]];
-                    h.tooltip = Catalog[cols[i]].Description;
+                    Tip(h, Catalog[cols[i]]);
                     head.Add(h);
                 }
             }
