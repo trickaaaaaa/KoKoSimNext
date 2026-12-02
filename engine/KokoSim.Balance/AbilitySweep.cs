@@ -291,7 +291,7 @@ public static class AbilitySweep
             () => (F: new Totals(), O: new Totals(), Dp: 0L, Wp: 0L),
             (i, _, local) =>
             {
-                var focusAway = i % 2 == 0;
+                var focusAway = AbilityMetricMatrix.FocusIsAway(i);
                 var r = focusAway
                     ? GameEngine.Play(f, o, ctx, forks[i])
                     : GameEngine.Play(o, f, ctx, forks[i]);
