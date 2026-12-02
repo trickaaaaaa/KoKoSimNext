@@ -26,23 +26,20 @@ namespace KokoSim.Balance;
 /// </summary>
 public static class AbilitySweep
 {
-    /// <summary>低い側・高い側の水準（表示能力 Lv）。基準は全員 50。</summary>
-    public const int LowLevel = 20;
-    public const int HighLevel = 80;
-    public const int BaseLevel = 50;
+    /// <summary>低い側・高い側の水準（今の物差しの Lv）。基準は全員 50。値は能力の台帳（<see cref="AbilityCatalog"/>）と共通。</summary>
+    public const int LowLevel = AbilityCatalog.LowLevel;
+    public const int HighLevel = AbilityCatalog.HighLevel;
+    public const int BaseLevel = AbilityCatalog.BaseLevel;
 
     /// <summary>最速の梯子（km/h）。基準の Lv50 は 132km/h。</summary>
     public static readonly double[] VelocityLadderKmh = { 100, 110, 120, 130, 140, 150 };
-
-    /// <summary>変えたい対象の範囲。</summary>
-    public enum Scope { AllPlayers, Catcher, Pitchers, Battery }
 
     /// <summary>
     /// 1能力の掃引条件。値の単位は能力によって Lv か km/h。<paramref name="Prelude"/> は 20 / 80 を振る前に
     /// 範囲内の選手へ先に当てる下ごしらえ（全員50の世界では起きない状況を作る。例: 盗塁は走力80の走者でないと走る場面が来ない）。
     /// </summary>
     public sealed record Condition(
-        string Id, string Label, Scope Scope, double Low, double High, string Unit,
+        string Id, string Label, AbilityScope Scope, double Low, double High, string Unit,
         Func<Player, double, Player> Apply, Func<Player, Player>? Prelude = null);
 
     // ── 集計 ──
@@ -106,20 +103,15 @@ public static class AbilitySweep
     /// 掃引の値（20/50/80）は今の物差しの Lv（issue #1080）。選手には表示Lv（−Δ）で載せ、試合の入口が +Δ して戻す＝
     /// 能力感度の測り方は物差しを下げる前と同じ。弾道・性格・km/h は物差しの外なのでそのまま。
     /// </summary>
-    private static int Disp(double v) => (int)v - AbilityScale.Delta;
+    private static int Disp(double v) => AbilityCatalog.Disp(v);
 
-    private static Player WithPitching(Player p, Func<PitcherAttributes, PitcherAttributes> f)
-        => p with { Pitching = f(p.Pitching) };
-
-    private static IReadOnlyList<PitchSlot> MapRepertoire(PitcherAttributes a, Func<PitchSlot, PitchSlot> f)
-        => a.EffectiveRepertoire.Select(f).ToArray();
-
-    /// <summary>性格の効き（C#既定＝実ゲームと同じ）。姿勢の掃引で犠打・チャンスの焼き込み値を作る。</summary>
-    private static readonly PersonalityCoefficients PersonalityEffect = new();
-
-    private static Condition C(string id, string label, Scope scope, Func<Player, double, Player> apply,
-        double low = LowLevel, double high = HighLevel, string unit = "Lv", Func<Player, Player>? prelude = null)
+    private static Condition C(string id, string label, AbilityScope scope, Func<Player, double, Player> apply,
+        double low = LowLevel, double high = HighLevel, string unit = AbilityCatalog.LvUnit, Func<Player, Player>? prelude = null)
         => new(id, label, scope, low, high, unit, apply, prelude);
+
+    /// <summary>能力の台帳の1行を掃引の条件にする（Id・範囲・水準・当て方はそのまま）。</summary>
+    public static Condition FromAbility(AbilityDefinition a)
+        => new(a.Id, a.Label, a.Scope, a.Low, a.High, a.Unit, a.Apply);
 
     /// <summary>特殊能力の有無を振る条件の単位（低=なし／高=あり。issue #907）。</summary>
     public const string SkillUnit = "skill";
@@ -128,79 +120,64 @@ public static class AbilitySweep
     /// 特殊能力の有無（issue #907）。低い側＝持たない／高い側＝持つ。<paramref name="prelude"/> は能力の下ごしらえ
     /// （例: チャンス○×は精神力の低い打線でないと差が出ない）。
     /// </summary>
-    private static Condition S(string id, string label, Scope scope, Skill skill, Func<Player, Player>? prelude = null)
+    private static Condition S(string id, string label, AbilityScope scope, Skill skill, Func<Player, Player>? prelude = null)
         => new(id, label, scope, 0, 1, SkillUnit,
             (p, v) => v > 0 ? p with { Skills = new SkillSet(p.Skills.Visible.Append(skill), p.Skills.Hidden) } : p,
             prelude);
 
-    /// <summary>掃引する能力の一覧（Id は balance-targets.yaml の ability_sensitivity.abilities の鍵と一致）。</summary>
-    public static readonly IReadOnlyList<Condition> Conditions = new[]
+    /// <summary>
+    /// 場面（設計書25 §2.1）: 台帳の能力を「全員50の世界では起きない状況」や「一部の選手だけ」に当てる条件。
+    /// 能力そのものは台帳にあるので、ここは当て方と下ごしらえだけを持つ。
+    /// </summary>
+    public static readonly IReadOnlyList<Condition> Scenes = new[]
     {
-        C("contact", "ミート", Scope.AllPlayers, (p, v) => p with { Contact = Disp(v) }),
-        C("power", "パワー", Scope.AllPlayers, (p, v) => p with { Power = Disp(v) }),
-        C("launch", "弾道", Scope.AllPlayers, (p, v) => p with { LaunchTendency = (int)v }),
-        C("discipline", "選球眼", Scope.AllPlayers, (p, v) => p with { Discipline = Disp(v) }),
-        C("speed", "走力", Scope.AllPlayers, (p, v) => p with { Speed = Disp(v) }),
-        C("steal", "盗塁", Scope.AllPlayers, (p, v) => p with { Steal = Disp(v) }),
-        C("steal_fast", "盗塁（走力80の走者）", Scope.AllPlayers, (p, v) => p with { Steal = Disp(v) },
+        C("steal_fast", "盗塁（走力80の走者）", AbilityScope.AllPlayers, (p, v) => p with { Steal = Disp(v) },
             prelude: p => p with { Speed = HighLevel - AbilityScale.Delta }),
-        C("baserunning", "走塁", Scope.AllPlayers, (p, v) => p with { Baserunning = Disp(v) }),
-        C("bunt", "バント", Scope.AllPlayers, (p, v) => p with { Bunt = Disp(v) }),
-        C("arm", "肩", Scope.AllPlayers, (p, v) => p with { ArmStrength = Disp(v) }),
-        C("throw_accuracy", "送球精度", Scope.AllPlayers, (p, v) => p with { ThrowAccuracy = Disp(v) }),
-        C("fielding", "守備", Scope.AllPlayers, (p, v) => p with { Fielding = Disp(v) }),
-        C("catching", "捕球", Scope.AllPlayers, (p, v) => p with { Catching = Disp(v) }),
-        C("mental", "精神力", Scope.AllPlayers, (p, v) => p with { Mental = Disp(v) }),
-        C("condition", "調子", Scope.AllPlayers, (p, v) =>
-        {
-            var cv = (v - BaseLevel) / 30.0;   // 20→-1（絶不調）／80→+1（絶好調）
-            return p with { Condition = FormModel.Quantize(cv), ConditionValue = cv };
-        }),
-        // 性格の4軸（設計書23 §1・issue #932）。統率は主将・伝令でだけ効く既存の値なので掃引しない。
-        // 素直さ＝伝令の落ち着き、姿勢＝犠打・チャンスの長打（投影時に焼き込む値も一緒に置く）、勤勉さ＝自主成長だけ（試合では効かない）。
-        C("receptiveness", "性格:素直さ", Scope.AllPlayers, (p, v) => p with { Receptiveness = (int)v }),
-        C("diligence", "性格:勤勉さ", Scope.AllPlayers, (p, v) => p with { Diligence = (int)v }),
-        C("selflessness", "性格:試合での姿勢（献身）", Scope.AllPlayers, (p, v) => p with
-        {
-            Selflessness = (int)v,
-            BuntSuccessBonus = PersonalityEffect.BuntSuccessBonus((int)v),
-            ChanceHitFactor = PersonalityEffect.ChanceHitFactor((int)v),
-        }),
-        C("catcher_lead", "捕手:リード", Scope.Catcher, (p, v) => p with { Lead = Disp(v) }),
         // バッテリーの相性の出発点（設計書23 §2.2・issue #933）: 捕手の統率と投手の素直さを同時に振る＝S0 だけが動く
         // （均一チームは学年0＝積み重ね B は0）。
-        C("battery_affinity", "バッテリー:相性（捕手の統率×投手の素直さ）", Scope.Battery, (p, v) =>
+        C("battery_affinity", "バッテリー:相性（捕手の統率×投手の素直さ）", AbilityScope.Battery, (p, v) =>
             p.Position == FieldPosition.Catcher ? p with { Leadership = (int)v } : p with { Receptiveness = (int)v }),
-        C("catcher_arm", "捕手:肩", Scope.Catcher, (p, v) => p with { ArmStrength = Disp(v) }),
-        C("catcher_catching", "捕手:捕球", Scope.Catcher, (p, v) => p with { Catching = Disp(v) }),
-        C("pitcher_velocity", "投手:最速", Scope.Pitchers,
-            (p, v) => WithPitching(p, a => a with { MaxVelocityKmh = v }), low: 110, high: 150, unit: "km/h"),
-        C("pitcher_control", "投手:制球", Scope.Pitchers, (p, v) => WithPitching(p, a => a with { Control = Disp(v) })),
-        C("pitcher_stamina", "投手:スタミナ", Scope.Pitchers,
-            (p, v) => WithPitching(p, a => a with { StaminaPitches = PitcherAttributes.StaminaPitchesFromPhysicalLevel((int)v) })),
-        C("pitcher_stuff", "投手:球威", Scope.Pitchers, (p, v) => WithPitching(p, a => a with
-        {
-            Repertoire = MapRepertoire(a, s => s.Type == PitchType.Fastball ? s with { Power = Disp(v) } : s),
-        })),
-        C("pitcher_sharpness", "投手:キレ", Scope.Pitchers, (p, v) => WithPitching(p, a => a with
-        {
-            Repertoire = MapRepertoire(a, s => s.Type != PitchType.Fastball ? s with { Sharpness = Disp(v) } : s),
-        })),
-        C("pitcher_fielding", "投手:守備", Scope.Pitchers, (p, v) => p with { Fielding = Disp(v) }),
-        // 特殊能力の有無（issue #907）。精神力の下ごしらえは、チャンス/ピンチ○×が精神力50では低下が小さく差が見えにくいため。
-        S("skill_clutch_hitter", "特:チャンス○（精神力20）", Scope.AllPlayers, Skill.ClutchHitter, p => p with { Mental = LowLevel - AbilityScale.Delta }),
-        S("skill_choke_hitter", "特:チャンス×", Scope.AllPlayers, Skill.ChokeHitter),
-        S("skill_fastball_hitter", "特:速球打ち", Scope.AllPlayers, Skill.FastballHitter),
-        S("skill_breaking_ball_hitter", "特:変化球打ち", Scope.AllPlayers, Skill.BreakingBallHitter),
-        S("skill_opposite_field_hitter", "特:流し打ち", Scope.AllPlayers, Skill.OppositeFieldHitter),
-        S("skill_team_batting", "特:つなぎの打撃", Scope.AllPlayers, Skill.TeamBatting),
-        S("skill_clutch_pitcher", "特:ピンチ○（精神力20）", Scope.Pitchers, Skill.ClutchPitcher, p => p with { Mental = LowLevel - AbilityScale.Delta }),
-        S("skill_choke_pitcher", "特:ピンチ×", Scope.Pitchers, Skill.ChokePitcher),
-        S("skill_quick_delivery", "特:クイック○", Scope.Pitchers, Skill.QuickDelivery),
-        S("skill_slow_delivery", "特:クイック×", Scope.Pitchers, Skill.SlowDelivery),
-        S("skill_fireman", "特:火消し", Scope.Pitchers, Skill.Fireman),
-        S("skill_shaky_start", "特:立ち上がり難", Scope.Pitchers, Skill.ShakyStart),
+        // 投手センス（issue #1472）の球種の選び方は、ストレートと変化球の強さに差があるときだけ強い側へ寄せる
+        // （均一チームは差が0＝台帳の pitcher_sense は試合が1ビットも変わらない）。ストレート70・変化球30の投手で測る。
+        C("pitcher_sense_lopsided", "投手:投手センス（ストレート70・変化球30の投手）", AbilityScope.Pitchers,
+            (p, v) => p with { PitcherSense = Disp(v) },
+            prelude: p => AbilityCatalog.WithPitching(p, a => a with
+            {
+                Repertoire = AbilityCatalog.MapRepertoire(a, s => s.Type == PitchType.Fastball
+                    ? s with { Power = Disp(70) }
+                    : s with { Sharpness = Disp(30) }),
+            })),
+        C("catcher_arm", "捕手:肩", AbilityScope.Catcher, (p, v) => p with { ArmStrength = Disp(v) }),
+        C("catcher_catching", "捕手:捕球", AbilityScope.Catcher, (p, v) => p with { Catching = Disp(v) }),
+        C("pitcher_fielding", "投手:守備", AbilityScope.Pitchers, (p, v) => p with { Fielding = Disp(v) }),
     };
+
+    /// <summary>
+    /// 特殊能力の有無（issue #907）。精神力の下ごしらえは、チャンス/ピンチ○×が精神力50では低下が小さく差が見えにくいため。
+    /// 掃引しない特殊能力は、理由つきでテスト（AbilityCatalogCoverageTests）の除外リストに載せる。
+    /// </summary>
+    public static readonly IReadOnlyList<(Skill Skill, Condition Condition)> Skills = new[]
+    {
+        (Skill.ClutchHitter, S("skill_clutch_hitter", "特:チャンス○（精神力20）", AbilityScope.AllPlayers, Skill.ClutchHitter, p => p with { Mental = LowLevel - AbilityScale.Delta })),
+        (Skill.ChokeHitter, S("skill_choke_hitter", "特:チャンス×", AbilityScope.AllPlayers, Skill.ChokeHitter)),
+        (Skill.FastballHitter, S("skill_fastball_hitter", "特:速球打ち", AbilityScope.AllPlayers, Skill.FastballHitter)),
+        (Skill.BreakingBallHitter, S("skill_breaking_ball_hitter", "特:変化球打ち", AbilityScope.AllPlayers, Skill.BreakingBallHitter)),
+        (Skill.OppositeFieldHitter, S("skill_opposite_field_hitter", "特:流し打ち", AbilityScope.AllPlayers, Skill.OppositeFieldHitter)),
+        (Skill.TeamBatting, S("skill_team_batting", "特:つなぎの打撃", AbilityScope.AllPlayers, Skill.TeamBatting)),
+        (Skill.ClutchPitcher, S("skill_clutch_pitcher", "特:ピンチ○（精神力20）", AbilityScope.Pitchers, Skill.ClutchPitcher, p => p with { Mental = LowLevel - AbilityScale.Delta })),
+        (Skill.ChokePitcher, S("skill_choke_pitcher", "特:ピンチ×", AbilityScope.Pitchers, Skill.ChokePitcher)),
+        (Skill.QuickDelivery, S("skill_quick_delivery", "特:クイック○", AbilityScope.Pitchers, Skill.QuickDelivery)),
+        (Skill.SlowDelivery, S("skill_slow_delivery", "特:クイック×", AbilityScope.Pitchers, Skill.SlowDelivery)),
+        (Skill.Fireman, S("skill_fireman", "特:火消し", AbilityScope.Pitchers, Skill.Fireman)),
+        (Skill.ShakyStart, S("skill_shaky_start", "特:立ち上がり難", AbilityScope.Pitchers, Skill.ShakyStart)),
+    };
+
+    /// <summary>
+    /// 掃引する条件の全部（Id は balance-targets.yaml の ability_sensitivity.abilities の鍵と一致）＝
+    /// 能力の台帳（<see cref="AbilityCatalog.All"/>）＋場面＋特殊能力。能力は台帳に1行足せばここに自動で並ぶ。
+    /// </summary>
+    public static readonly IReadOnlyList<Condition> Conditions =
+        AbilityCatalog.All.Select(FromAbility).Concat(Scenes).Concat(Skills.Select(s => s.Condition)).ToArray();
 
     // ── チーム ──
 
@@ -250,17 +227,17 @@ public static class AbilitySweep
         return new Team { Name = name, BattingOrder = order, PitcherSlot = 8, Reserves = bullpen };
     }
 
-    private static bool InScope(Scope scope, Player p) => scope switch
+    private static bool InScope(AbilityScope scope, Player p) => scope switch
     {
-        Scope.AllPlayers => true,
-        Scope.Catcher => p.Position == FieldPosition.Catcher,
-        Scope.Pitchers => p.Position == FieldPosition.Pitcher,
-        Scope.Battery => p.Position is FieldPosition.Pitcher or FieldPosition.Catcher,
+        AbilityScope.AllPlayers => true,
+        AbilityScope.Catcher => p.Position == FieldPosition.Catcher,
+        AbilityScope.Pitchers => p.Position == FieldPosition.Pitcher,
+        AbilityScope.Battery => p.Position is FieldPosition.Pitcher or FieldPosition.Catcher,
         _ => false,
     };
 
     /// <summary>範囲内の選手だけに <paramref name="apply"/> を適用したチームを返す（打順・控えの両方）。</summary>
-    public static Team Mutate(Team t, Scope scope, Func<Player, Player> apply)
+    public static Team Mutate(Team t, AbilityScope scope, Func<Player, Player> apply)
     {
         Player Map(Player p) => InScope(scope, p) ? apply(p) : p;
         return t with
