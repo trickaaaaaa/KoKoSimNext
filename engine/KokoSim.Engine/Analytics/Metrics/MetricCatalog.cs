@@ -243,7 +243,7 @@ public sealed class MetricCatalog
     private const double CmPerM = 100.0;
 
     /// <summary>横の変化[m]を投げ手側を＋にそろえる（物理層の＋は一塁側＝左投手の腕側）。</summary>
-    private static double ArmSide(PitchEvent p) => p.PitcherThrows == Handedness.Left ? p.HorizontalBreakM : -p.HorizontalBreakM;
+    private static double ArmSide(PitchEvent p) => MetricInputs.ArmSideBreakM(p);
 
     private static MetricRaw Mean(MetricInputs x, Func<PitchEvent, double> f, double scale = 1.0)
         => MetricRaw.Ratio(x.Thrown.Sum(f), x.Thrown.Count, scale);

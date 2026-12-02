@@ -117,7 +117,7 @@
 
                         <ui:VisualElement class="pa-card pa-w-splits">
                             <ui:VisualElement class="pa-card__hd"><ui:Label text="対戦・場面" class="pa-card__title f-display" /></ui:VisualElement>
-                            <ui:VisualElement name="pa-splits" class="pa-col pa-pad" />
+                            <ui:VisualElement name="pa-splits" class="pa-col pa-pad pa-splits" />
                         </ui:VisualElement>
 
                         <ui:VisualElement class="pa-card pa-grow">
@@ -146,8 +146,73 @@
 
                 </ui:VisualElement>
 
-                <!-- ===== ［投球］（中身は #1960） ===== -->
-                <ui:VisualElement name="pa-page-pitching" class="pa-page" />
+                <!-- ===== ［投球］（投球の記録がある選手だけ。issue #1960） ===== -->
+                <ui:VisualElement name="pa-page-pitching" class="pa-page">
+
+                    <ui:VisualElement class="pa-row pa-row--top">
+                        <ui:VisualElement class="pa-card pa-w-pitline">
+                            <ui:VisualElement class="pa-card__hd"><ui:Label text="投手成績" class="pa-card__title f-display" /></ui:VisualElement>
+                            <ui:VisualElement class="pa-cols2">
+                                <ui:VisualElement name="pa-pit-line-a" class="pa-col pa-col--gap" />
+                                <ui:VisualElement name="pa-pit-line-b" class="pa-col pa-col--gap" />
+                                <ui:VisualElement name="pa-pit-line-c" class="pa-col" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="pa-card pa-grow">
+                            <ui:VisualElement class="pa-card__hd">
+                                <ui:Label text="球種別" class="pa-card__title f-display" />
+                                <ui:Label name="pa-ptype-n" class="pa-card__sub f-body" />
+                            </ui:VisualElement>
+                            <ui:VisualElement name="pa-ptype" class="pa-col pa-pad" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="pa-row pa-row--mid">
+                        <ui:VisualElement class="pa-card pa-w-move">
+                            <ui:VisualElement class="pa-card__hd">
+                                <ui:Label text="変化量" class="pa-card__title f-display" />
+                                <ui:Label text="横 × 縦（cm）" class="pa-card__sub f-body" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="pa-move">
+                                <ui:VisualElement name="pa-move-chart" class="pa-move__chart" />
+                                <ui:VisualElement name="pa-move-legend" class="pa-legend pa-legend--col" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="pa-card pa-w-loc">
+                            <ui:VisualElement class="pa-card__hd"><ui:Label text="投球位置" class="pa-card__title f-display" /></ui:VisualElement>
+                            <ui:VisualElement class="pa-loc">
+                                <ui:VisualElement class="pa-loc__one">
+                                    <ui:Label text="対右打者" class="pa-loc__label f-body" />
+                                    <ui:VisualElement name="pa-loc-right" class="pa-loc__grid" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="pa-loc__one">
+                                    <ui:Label text="対左打者" class="pa-loc__label f-body" />
+                                    <ui:VisualElement name="pa-loc-left" class="pa-loc__grid" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="pa-card pa-w-disc">
+                            <ui:VisualElement class="pa-card__hd"><ui:Label text="打者の反応" class="pa-card__title f-display" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-reactions" class="pa-col pa-pad" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="pa-card pa-grow">
+                            <ui:VisualElement class="pa-card__hd"><ui:Label text="対戦・場面" class="pa-card__title f-display" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-pit-splits" class="pa-col pa-pad pa-splits" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="pa-row pa-row--bottom">
+                        <ui:VisualElement class="pa-card pa-grow">
+                            <ui:VisualElement class="pa-card__hd"><ui:Label text="登板の記録" class="pa-card__title f-display" /></ui:VisualElement>
+                            <ui:VisualElement name="pa-outings-head" class="pa-table__head pa-pad" />
+                            <ui:ScrollView name="pa-outings" mode="Vertical" class="pa-table__body scroll" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
 
                 <!-- ===== ［比較］（中身は #1961） ===== -->
                 <ui:VisualElement name="pa-page-compare" class="pa-page" />

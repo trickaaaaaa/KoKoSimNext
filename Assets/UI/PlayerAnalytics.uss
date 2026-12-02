@@ -198,4 +198,51 @@
 .sbk .pa-abilities .abil-row .abil-row__value { font-size: 15px; }
 /* 直近の試合の行はやや高く（表の中はスクロール） */
 .pa-table__body .pa-trow { height: 25px; }
-.pa-w-splits .pa-trow { height: 20px; }
+.pa-splits .pa-trow { height: 20px; }
+
+/* ── ［投球］ ── */
+.pa-w-pitline { width: 500px; }
+.pa-w-move { width: 340px; }
+.pa-w-loc { width: 300px; }
+.pa-cols2 > .pa-col { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.pa-kv--pit { height: 30px; }
+
+/* 球種別の表（列は狭く・数字は右揃え） */
+.pa-c-type { flex-grow: 1; flex-basis: 0; min-width: 0; flex-direction: row; align-items: center; }
+.pa-c-pt { width: 52px; -unity-text-align: middle-right; }
+.pa-ptrow { height: 36px; }
+.pa-pthead { height: 34px; align-items: flex-end; padding-bottom: 3px; }
+.pa-root .pa-c-type .pa-legend__sw { margin-right: 6px; }
+.pa-sw--t0 { background-color: var(--sbk-cat-1); }
+.pa-sw--t1 { background-color: var(--sbk-cat-2); }
+.pa-sw--t2 { background-color: var(--sbk-cat-3); }
+.pa-sw--t3 { background-color: var(--sbk-cat-4); }
+.pa-sw--t4 { background-color: var(--sbk-ink); }
+.pa-sw--t5 { background-color: var(--sbk-star); }
+
+/* 変化量の散布図（MovementScatterView） */
+.pa-move { flex-direction: row; padding: 0 14px; }
+.pa-move__chart { width: 200px; height: 156px; flex-shrink: 0; margin-right: 14px; }
+.mscatter {
+    width: 100%; height: 100%;
+    background-color: var(--sbk-patch-bg);
+    border-width: var(--sbk-line); border-color: var(--sbk-card-line);
+    --scatter-axis: var(--sbk-rule);
+    --scatter-t0: var(--sbk-cat-1);
+    --scatter-t1: var(--sbk-cat-2);
+    --scatter-t2: var(--sbk-cat-3);
+    --scatter-t3: var(--sbk-cat-4);
+    --scatter-t4: var(--sbk-ink);
+    --scatter-t5: var(--sbk-star);
+}
+.mscatter__tick { position: absolute; font-size: 10px; color: var(--sbk-sub); }
+
+/* 投球位置（5×5。真ん中の3×3 にゾーンの枠） */
+.pa-loc { flex-direction: row; justify-content: space-around; padding: 0 14px; }
+.pa-loc__one { align-items: center; }
+.pa-root .pa-loc__label { font-size: 12px; color: var(--sbk-info); margin-bottom: 5px; }
+.pa-loc__grid { width: 115px; height: 135px; }
+.locgrid { width: 100%; height: 100%; flex-direction: row; flex-wrap: wrap; --locgrid-fill: var(--sbk-injury-fg); }
+.locgrid__cell { width: 20%; height: 20%; }
+.locgrid__zone { position: absolute; left: 20%; top: 20%; width: 60%; height: 60%; border-width: 1.5px; border-color: var(--sbk-ink); }
+.locgrid--dim { opacity: 0.45; }

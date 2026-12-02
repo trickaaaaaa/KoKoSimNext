@@ -54,6 +54,22 @@ namespace KokoSim.Unity.Analytics
         public PlayerGameLogRow Row;
     }
 
+    /// <summary>球種別の表の1行（球種名と、その球種で引いた F1〜F14 の値）。</summary>
+    public sealed class PlayerAnalyticsPitchTypeRow
+    {
+        public PitchType Type;
+        public string Name = "";
+        public Dictionary<string, MetricValue> Values = new Dictionary<string, MetricValue>();
+    }
+
+    /// <summary>変化量の点1つ（横＝投げ手側が＋・縦。cm）。</summary>
+    public struct MovementDot
+    {
+        public PitchType Type;
+        public float ArmSideCm;
+        public float VerticalCm;
+    }
+
     /// <summary>打球方向の点1つ（球場座標[m]: X=+一塁側・Y=センター方向。結果の種類で塗り分ける）。</summary>
     public enum SprayDotKind { Out, Single, ExtraBase, HomeRun }
 
@@ -95,6 +111,18 @@ namespace KokoSim.Unity.Analytics
         /// <summary>引っ張る側が画面の左（右打者）か。打球の多い側の打席で決める（スイッチヒッターは右打席が多ければ左）。</summary>
         public bool PullOnLeft = true;
         public List<PlayerAnalyticsGameRow> RecentGames = new List<PlayerAnalyticsGameRow>();
+
+        // ［投球］（投球の記録がある選手だけ埋める。issue #1960）
+        public List<PlayerAnalyticsPitchTypeRow> PitchTypes = new List<PlayerAnalyticsPitchTypeRow>();
+        /// <summary>全投球数（球種別の表の右上）。</summary>
+        public MetricValue AllPitches;
+        public List<MovementDot> Movements = new List<MovementDot>();
+        /// <summary>投球位置（5×5・上の段の左から）。対右打者・対左打者。</summary>
+        public IReadOnlyList<MetricValue> PitchLocationRight = new List<MetricValue>();
+        public IReadOnlyList<MetricValue> PitchLocationLeft = new List<MetricValue>();
+        /// <summary>対戦・場面（被打率 D10 と被OPS F13。打数の欄は D10 の分母＝被打数）。</summary>
+        public List<PlayerAnalyticsSplitRow> PitchingSplits = new List<PlayerAnalyticsSplitRow>();
+        public List<PlayerAnalyticsGameRow> Outings = new List<PlayerAnalyticsGameRow>();
 
         /// <summary>
         /// 旧カウンタ（犠打・犠飛・1試合最多・最高初速）。通算／公式戦通算だけで出せる
@@ -206,8 +234,13 @@ namespace KokoSim.Unity.Analytics
             view.PullOnLeft = balls.Count(b => b.Side == Handedness.Left) <= balls.Count(b => b.Side != Handedness.Left)
                 && !(balls.Count == 0 && p.Bats == Handedness.Left);
 
-            foreach (var row in calc.GameLog(query, RecentGameLimit))
-                if (row.Batting is not null) view.RecentGames.Add(GameRow(row));
+            foreach (var row in calc.GameLog(query))
+            {
+                if (row.Batting is not null && view.RecentGames.Count < RecentGameLimit) view.RecentGames.Add(GameRow(row));
+                if (row.Pitching is not null && view.Outings.Count < RecentGameLimit) view.Outings.Add(GameRow(row));
+            }
+
+            if (view.HasPitching) BuildPitching(view, calc, query);
 
             // 旧カウンタ（犠打・犠飛・1試合最多・最高初速）。通算／公式戦通算だけ（上の注記）。
             var legacy = scope == AnalyticsScopeSelection.Official ? detail.OfficialStatsFull
@@ -217,6 +250,42 @@ namespace KokoSim.Unity.Analytics
                     view.Legacy[cell.Label] = cell.Value + cell.Unit;
 
             return view;
+        }
+
+        /// <summary>球種別の表に出す指標（回転数 F5 は出さない＝設計書24 §12 判断14）。</summary>
+        public static readonly string[] PitchTypeColumns =
+            { "F1", "F2", "F3", "F4", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14" };
+
+        private static void BuildPitching(PlayerAnalyticsView view, MetricCalculator calc, AnalyticsQuery query)
+        {
+            foreach (var type in calc.PitchTypesOf(query))
+            {
+                var row = new PlayerAnalyticsPitchTypeRow { Type = type, Name = PitchTypeLabels.Jp(type) };
+                var q = query with { PitchType = type };
+                foreach (var id in PitchTypeColumns) row.Values[id] = calc.Evaluate(id, q);
+                view.PitchTypes.Add(row);
+            }
+            view.AllPitches = view.PitchTypes.Count > 0 && view.PitchTypes[0].Values.TryGetValue("F2", out var use)
+                ? use : new MetricValue("F2", null, 0, 0, MetricState.None);
+
+            foreach (var (type, arm, vertical) in calc.PitchMovements(query))
+                view.Movements.Add(new MovementDot { Type = type, ArmSideCm = (float)arm, VerticalCm = (float)vertical });
+
+            view.PitchLocationRight = calc.PitchLocation(query, Handedness.Right);
+            view.PitchLocationLeft = calc.PitchLocation(query, Handedness.Left);
+
+            foreach (var split in new[]
+            {
+                AnalyticsSplits.VsRightBatter, AnalyticsSplits.VsLeftBatter, AnalyticsSplits.ScoringPosition,
+                AnalyticsSplits.VsStrong, AnalyticsSplits.VsWeak, AnalyticsSplits.Close, AnalyticsSplits.Late,
+            })
+            {
+                var q = query with { Splits = new[] { split } };
+                view.PitchingSplits.Add(new PlayerAnalyticsSplitRow
+                {
+                    Name = split.Name, Average = calc.Evaluate("D10", q), Ops = calc.Evaluate("F13", q),
+                });
+            }
         }
 
         private static SprayDotKind DotKind(KokoSim.Engine.Match.AtBat.PlateAppearanceResult r) => r switch

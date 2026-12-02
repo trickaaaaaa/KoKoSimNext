@@ -2753,7 +2753,7 @@ screens:
   # ── 選手分析（設計書24 P5-2・#1959）──
 
   - id: player-analytics-1959
-    name: "選手分析（1画面ダッシュボード・#1969）: 記録なし→夏の県大会を消化→打撃（通算・大会別）→別の選手→選手詳細へ戻る"
+    name: "選手分析（1画面ダッシュボード・#1969）: 記録なし→夏の県大会を消化→打撃（通算・大会別）→投球→別の選手→選手詳細へ戻る"
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
@@ -2777,6 +2777,10 @@ screens:
       - wait: 5
       - shot: 02-batting-by-tournament
       - click: .seg-tab[0]
+      - click: .pa-tab[1]
+      - wait: 5
+      - shot: 05-pitching
+      - click: .pa-tab[0]
       - click: .pa-rrow[3]
       - wait: 5
       - shot: 03-another-player

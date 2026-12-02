@@ -80,6 +80,12 @@ public static class AnalyticsSplits
     /// <summary>G4 対左投手。</summary>
     public static readonly AnalyticsSplit VsLeftPitcher = VsPitcher("G4", "対左投手", Handedness.Left);
 
+    /// <summary>対右打者（投手の切り口。実際に立った打席側＝R6。issue #1960）。</summary>
+    public static readonly AnalyticsSplit VsRightBatter = VsBatter("G3B", "対右打者", Handedness.Right);
+
+    /// <summary>対左打者（投手の切り口）。</summary>
+    public static readonly AnalyticsSplit VsLeftBatter = VsBatter("G4B", "対左打者", Handedness.Left);
+
     /// <summary>G6 地方大会（県・地区の大会）。</summary>
     public static readonly AnalyticsSplit LocalTournament = new("G6", "地方大会",
         game: (_, g) => g.Header.Kind is TournamentKind.Summer or TournamentKind.AutumnDistrict or TournamentKind.Autumn
@@ -133,6 +139,9 @@ public static class AnalyticsSplits
             : week <= c.SpringLastWeek ? SeasonPeriod.Spring
             : week <= c.SummerLastWeek ? SeasonPeriod.Summer
             : SeasonPeriod.Autumn;
+
+    private static AnalyticsSplit VsBatter(string id, string name, Handedness side) => new(id, name,
+        pa: (_, p) => p.BatterSide == side, pitch: (_, p) => p.BatterSide == side);
 
     private static AnalyticsSplit VsPitcher(string id, string name, Handedness throws) => new(id, name,
         pa: (_, p) => p.PitcherThrows == throws, pitch: (_, p) => p.PitcherThrows == throws);
