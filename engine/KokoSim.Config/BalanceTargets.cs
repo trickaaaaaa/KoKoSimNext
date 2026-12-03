@@ -200,6 +200,34 @@ public sealed record AbilityExpectation
 /// <summary>既知の不具合で今は満たせない項目（除外リスト）。直ったら外す＝外し忘れは検査が赤くする。</summary>
 public sealed record KnownDefect(string Ability, string Side, int Issue, string Note);
 
+/// <summary>
+/// 能力の組み合わせの1組（設計書25 段階5・<c>pairs:</c>）。鍵は台帳の Id。<c>opponent:</c> を前に付けると、
+/// その能力を能力を変えたチームの<b>相手側</b>に当てる（例: <c>opponent:pitcher_velocity</c>＝相手投手の最速）。
+/// </summary>
+public sealed record AbilityPairSpec(string A, string B)
+{
+    /// <summary>相手側を表す接頭辞。</summary>
+    public const string OpponentPrefix = "opponent:";
+
+    /// <summary>known_defects の鍵（<c>a+b</c>）。</summary>
+    public string Key => A + "+" + B;
+}
+
+/// <summary>
+/// 極端な値の健全範囲（設計書25 段階5・<c>extremes:</c>）。台帳の能力を表示1／99にしたチームと全員50のチームを戦わせ、
+/// <b>どちらのチームの</b>打率・K%・BB%・本塁打率・1試合の得点もこの範囲に収まる（壊れた値＝NaN・全員三振・毎打席本塁打を捕まえる網）。
+/// </summary>
+public sealed record ExtremeTargets
+{
+    public Band BattingAverage { get; init; } = new(0, 1);
+    public Band StrikeoutRate { get; init; } = new(0, 1);
+    public Band WalkRate { get; init; } = new(0, 1);
+    public Band HomeRunRate { get; init; } = new(0, 1);
+    public Band RunsPerGame { get; init; } = new(0, 100);
+    /// <summary>全能力を同時に極端にしたチームの範囲（<c>all:</c>）。無ければ上の範囲をそのまま使う。</summary>
+    public ExtremeTargets? All { get; init; }
+}
+
 /// <summary>能力感度の期待（issue #840・ability_sensitivity セクション）。</summary>
 public sealed record AbilitySensitivityTargets
 {
@@ -218,6 +246,10 @@ public sealed record AbilitySensitivityTargets
     /// 理由の無い指定は読み込みで拒む。
     /// </summary>
     public IReadOnlyDictionary<string, string> InertExempt { get; init; } = new Dictionary<string, string>();
+    /// <summary>組み合わせで測る能力の組（設計書25 段階5）。</summary>
+    public IReadOnlyList<AbilityPairSpec> Pairs { get; init; } = Array.Empty<AbilityPairSpec>();
+    /// <summary>極端な値の健全範囲（設計書25 段階5）。無ければ極端な値の検査はしない。</summary>
+    public ExtremeTargets? Extremes { get; init; }
 }
 
 public static class BalanceTargetsLoader
@@ -367,8 +399,32 @@ public static class BalanceTargetsLoader
                 throw new InvalidDataException($"ability_sensitivity.inert_exempt.{id}: 理由が要る");
             exempt[id] = reason;
         }
+        var pairs = new List<AbilityPairSpec>();
+        foreach (var p in t.Pairs ?? new List<PairDto>())
+        {
+            if (string.IsNullOrWhiteSpace(p.A) || string.IsNullOrWhiteSpace(p.B))
+                throw new InvalidDataException("ability_sensitivity.pairs: a と b が要る");
+            pairs.Add(new AbilityPairSpec(p.A.Trim(), p.B.Trim()));
+        }
+        static ExtremeTargets? Extremes(ExtremesDto? e)
+        {
+            if (e is null) return null;
+            var x = new ExtremeTargets();
+            return new ExtremeTargets
+            {
+                BattingAverage = e.BattingAverage?.ToBand() ?? x.BattingAverage,
+                StrikeoutRate = e.StrikeoutRate?.ToBand() ?? x.StrikeoutRate,
+                WalkRate = e.WalkRate?.ToBand() ?? x.WalkRate,
+                HomeRunRate = e.HomeRunRate?.ToBand() ?? x.HomeRunRate,
+                RunsPerGame = e.RunsPerGame?.ToBand() ?? x.RunsPerGame,
+                All = Extremes(e.All),
+            };
+        }
+        var extremes = Extremes(t.Extremes);
         return new AbilitySensitivityTargets
         {
+            Pairs = pairs,
+            Extremes = extremes,
             NoiseRuns = t.NoiseRuns ?? d.NoiseRuns,
             Abilities = abilities,
             KnownDefects = (t.KnownDefects ?? new List<KnownDefectDto>())
@@ -492,6 +548,24 @@ public static class BalanceTargetsLoader
         public double? VelocityLadderMinDrop { get; set; }
         public double? RepertoireMinDrop { get; set; }
         public Dictionary<string, string>? InertExempt { get; set; }
+        public List<PairDto>? Pairs { get; set; }
+        public ExtremesDto? Extremes { get; set; }
+    }
+
+    private sealed class PairDto
+    {
+        public string? A { get; set; }
+        public string? B { get; set; }
+    }
+
+    private sealed class ExtremesDto
+    {
+        public BandDto? BattingAverage { get; set; }
+        public BandDto? StrikeoutRate { get; set; }
+        public BandDto? WalkRate { get; set; }
+        public BandDto? HomeRunRate { get; set; }
+        public BandDto? RunsPerGame { get; set; }
+        public ExtremesDto? All { get; set; }
     }
 
     private sealed class AbilityDto

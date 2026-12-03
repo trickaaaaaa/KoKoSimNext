@@ -154,7 +154,8 @@ public sealed class AbilitySensitivityTests
         foreach (var d in targets.KnownDefects)
         {
             Assert.True(d.Issue > 0, $"{d.Ability}: 除外には issue 番号が要る");
-            var known = ids.Contains(d.Ability) || d.Ability is "velocity_ladder" or "repertoire";
+            var known = ids.Contains(d.Ability) || d.Ability is "velocity_ladder" or "repertoire" or AbilityExtremes.AllId
+                        || targets.Pairs.Any(p => p.Key == d.Ability);
             Assert.True(known, $"known_defects の {d.Ability} が掃引条件に無い");
         }
     }

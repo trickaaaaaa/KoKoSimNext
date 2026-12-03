@@ -20,13 +20,18 @@ paths:
 3. 中間の値を計算した所で、1球トレースの袋に1行入れる（設計書25 §2.5）。入力の能力は `AtBatSession.TraceInputs`、
    途中の値は `AtBatSession.TraceMids` に `.Add("名前", 値)` を1行（乱数を使わない値・解決済みの値の写しだけ。`CaptureTrace` のときだけ呼ばれる）。
    名前は台帳の Id に合わせる。`trace --ability <id>=<値>` で入力の袋に出ること、`trace-diff` の表に出ることを確かめる
-4. 能力の台帳（`AbilityCatalog`）に1行
+4. 能力の台帳（`AbilityCatalog`）に1行。極端な値（`ExtremeLow`／`ExtremeHigh`）は、Lv の能力なら既定（表示1／99）のまま。
+   物差しの外の値（弾道・性格）・km/h・調子のように値域が違うものは `A(...)` に `extremeLow:`／`extremeHigh:` を渡す
+   （`AbilityExtremeTests` が表示1／99 になることを見張る。全能力の極端な値は `ability-sweep --extremes` と Heavy が自動で回す）
 5. `ability-sweep --metrics --only <id>` で表を見る。**どの指標も動かなければ手順2に戻る**
 6. `data/balance-targets.yaml` の `ability_sensitivity.abilities.<id>.metrics` に指標の期待を書く。`min` は
    `ability-sweep --metrics --steps 2 --games 1000 --only <id>` の実測の約半分。均一チームでは見えない能力だけ、`inert_exempt` に理由を書く
    （理由は3種類だけ＝設計書25 §2.4）。効く状況が要るなら `AbilitySweep.Scenes` に場面を足す（相手を書き換えるなら `opponentPrelude`）
 
 **テストが無い状態で「実装完了」と言わない**。台帳と期待を書き忘れると日常ループが赤くなる（設計書25 §2.2）。
+
+組み合わせで消える・向きが変わるおそれがある能力（同じ結果に2つの能力が効く・相手の能力で効きが変わる）は、
+`ability_sensitivity.pairs` に組を1行足す（`opponent:` で相手側に当てる）。判定は向きの変化だけ・縮み方は `ability-sweep --pairs` で見る。
 
 ## 足す前に考えること
 
