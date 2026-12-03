@@ -41,9 +41,8 @@ public sealed record BattingCoefficients
     /// 実行散布（狙った点からのブレ）を50超だけ追加で縮めた。その副作用で A/S投手 vs 格下打者の四球が
     /// ほぼ0へ消える（P80vsB30 3%→1%・P90vsB75 5%→1%、walk-rate-floor-vs-elite-pitcher の再発）ため、
     /// この値も 0.008→0.017 へ同時に上げて狙いの隅散らしを強め、床を取り戻す（0.008 のままだと床の帯 walk_rate_p80_b30
-    /// min 0.02/walk_rate_p90_b75 min 0.03 を割る）。0.018 以上は <c>AbilityScaleLeakTests</c>（ai-smallball seed 12）が
-    /// 赤くなる＝物差し上げ幅Δの往復で非ゼロの桁が出る既存の境界ケース1件がこの傾きで初めて見える値まで広がる
-    /// （issue #1988 で見つけた・Δ往復そのものの不具合は未調査のまま・0.017 はこの境界の外）。
+    /// min 0.02/walk_rate_p90_b75 min 0.03 を割る）。0.018 以上で <c>AbilityScaleLeakTests</c>（ai-smallball seed 12）が
+    /// 赤くなっていたのは、采配AIの守備交換（<c>DefensePlacement</c>）が定数 Δ で能力を読む漏れだった（issue #2026・修正済み）。
     /// 実測（6,000打席×seed42/2024）: P80vsB30 BB% 2.08-2.27%（帯 0.02-0.08 内・床すれすれ）・
     /// P90vsB75 BB% 8.5-9.5%（帯 0.03-0.13 内）・P50vsB45 は 6.6% で不変（50以下は無改変）。</para>
     public double AimSpreadControlSlopePerPoint { get; init; } = 0.017;

@@ -292,6 +292,7 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
     {
         (int A, int B)? best = null;
         var bestGain = _ai.DefenseSwapMinGain;   // これ未満の改善では動かさない（> で比較＝閾値ちょうどは不採用）
+        var delta = _inner.AbilityEffect.DeltaInt;
         var n = System.Math.Min(s.Lineup.Count, s.Swappable.Count);
         for (var a = 0; a < n; a++)
         {
@@ -300,8 +301,8 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
             {
                 if (!s.Swappable[b] || DefenseWeight(s.Lineup[b].Position) is null) continue;
                 var pa = s.Lineup[a]; var pb = s.Lineup[b];
-                var gain = _placement.ScoreAt(pa, pb.Position) + _placement.ScoreAt(pb, pa.Position)
-                           - _placement.ScoreAt(pa, pa.Position) - _placement.ScoreAt(pb, pb.Position);
+                var gain = _placement.ScoreAt(pa, pb.Position, delta) + _placement.ScoreAt(pb, pa.Position, delta)
+                           - _placement.ScoreAt(pa, pa.Position, delta) - _placement.ScoreAt(pb, pb.Position, delta);
                 if (gain > bestGain) { bestGain = gain; best = (a, b); }
             }
         }
