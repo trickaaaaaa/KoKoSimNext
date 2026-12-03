@@ -231,7 +231,7 @@ namespace KokoSim.Unity.Member
                     var p = _roster[idx];
                     slot.Name = p.Name;
                     slot.GradeYear = p.Grade;
-                    slot.HandLabel = HandednessLabels.Combined(p.Throws, p.Bats, p.ThrowingStyle);
+                    slot.HandLabel = HandednessLabels.Combined(p.Throws, p.Bats);
                     slot.RankGrade = n <= 9 ? SlotRank(p, n) : "";
                     slot.IsCaptain = p.IsCaptain;
                     v.AssignedCount++;
@@ -253,7 +253,7 @@ namespace KokoSim.Unity.Member
                     Index = i,
                     Name = p.Name,
                     GradeYear = p.Grade,
-                    HandLabel = HandednessLabels.Combined(p.Throws, p.Bats, p.ThrowingStyle),
+                    HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
                     IsCaptain = p.IsCaptain,
                     IsPicked = _picked == i,
                 });
@@ -310,7 +310,7 @@ namespace KokoSim.Unity.Member
                 Present = true,
                 Name = p.Name,
                 GradeYear = p.Grade,
-                HandLabel = HandednessLabels.Combined(p.Throws, p.Bats, p.ThrowingStyle),
+                HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
                 RoleText = p.UniformNumber > 0 ? "背番号" + p.UniformNumber : "ベンチ外",
                 Strength = PlayerStrengthProfile.Compute(p, Coeff),
                 IsCaptain = p.IsCaptain,
