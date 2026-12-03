@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Tactics;
@@ -77,5 +79,39 @@ public sealed class StealBreakEvenTests
             Assert.True(e > prev && e - prev < 0.06, $"走力{sp}: {prev:P1}→{e:P1}");
             prev = e;
         }
+    }
+    /// <summary>NextDouble の呼び出し回数を数え、常に1に近い値を返す（企図は決して成立しない＝後続の引きが起きない）。</summary>
+    private sealed class CountingHighRandom : IRandomSource
+    {
+        public int DoubleCalls { get; private set; }
+        public ulong NextUInt64() => 0UL;
+        public double NextDouble() { DoubleCalls++; return 0.999999; }
+        public int NextInt(int minInclusive, int maxExclusive) => minInclusive;
+        public double NextGaussian(double mean = 0.0, double stdDev = 1.0) => mean;
+        public IRandomSource Fork(ulong streamId) => this;
+    }
+
+    private static int StealDrawsFor(Player runner, int outs = 0)
+    {
+        var brain = new StandardTacticsBrain();
+        var situation = new TacticsSituation(5, 9, outs, 0, runner, null, null, P(), P(), P(),
+            PressureIndex: 2, PitcherRattled: false, OffenseTimeoutsLeft: 3, DefenseTimeoutsLeft: 3, TieBreak: false);
+        var rng = new CountingHighRandom();
+        var d = brain.CallPitchAction(new PitchTacticsSituation(situation, 0, 0, 0, null), rng);
+        Assert.Null(d?.StealAttempt);
+        return rng.DoubleCalls;
+    }
+
+    [Fact]
+    public void StealDecision_DrawsTheSameNumberOfRandoms_RegardlessOfMarginSign()
+    {
+        // 余裕（見込み−損益分岐）の符号で乱数を引く本数が変わると、0付近の浮動小数点誤差だけで乱数の並びが割れる（issue #2025）。
+        var counts = new List<int>();
+        foreach (var (speed, steal) in new[] { (1, 1), (20, 20), (40, 40), (50, 50), (60, 60), (70, 70), (80, 80), (100, 100) })
+        {
+            counts.Add(StealDrawsFor(P(speed: speed, steal: steal)));
+        }
+        Assert.All(counts, n => Assert.Equal(counts[0], n));
+        Assert.True(counts[0] >= 1, "盗塁判定は走者がいるとき必ず1本は引く");
     }
 }
