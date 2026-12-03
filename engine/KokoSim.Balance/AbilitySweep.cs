@@ -38,11 +38,12 @@ public static class AbilitySweep
     /// <summary>
     /// 1能力の掃引条件。値の単位は能力によって Lv か km/h。<paramref name="Prelude"/> は 20 / 80 を振る前に
     /// 範囲内の選手へ先に当てる下ごしらえ（全員50の世界では起きない状況を作る。例: 盗塁は走力80の走者でないと走る場面が来ない）。
+    /// <paramref name="TeamPrelude"/> は選手を書き換えたあとのチームに当てる下ごしらえ（選手では作れない状況。例: 主将を置く）。
     /// </summary>
     public sealed record Condition(
         string Id, string Label, AbilityScope Scope, double Low, double High, string Unit,
         Func<Player, double, Player> Apply, Func<Player, Player>? Prelude = null,
-        Func<Player, Player>? OpponentPrelude = null);
+        Func<Player, Player>? OpponentPrelude = null, Func<Team, Team>? TeamPrelude = null);
 
     // ── 集計 ──
 
@@ -133,10 +134,11 @@ public static class AbilitySweep
     /// 特殊能力の有無（issue #907）。低い側＝持たない／高い側＝持つ。<paramref name="prelude"/> は能力の下ごしらえ
     /// （例: チャンス○×は精神力の低い打線でないと差が出ない）。
     /// </summary>
-    private static Condition S(string id, string label, AbilityScope scope, Skill skill, Func<Player, Player>? prelude = null)
+    private static Condition S(string id, string label, AbilityScope scope, Skill skill, Func<Player, Player>? prelude = null,
+        Func<Team, Team>? teamPrelude = null)
         => new(id, label, scope, 0, 1, SkillUnit,
             (p, v) => v > 0 ? p with { Skills = new SkillSet(p.Skills.Visible.Append(skill), p.Skills.Hidden) } : p,
-            prelude);
+            prelude, TeamPrelude: teamPrelude);
 
     /// <summary>
     /// 場面（設計書25 §2.1）: 台帳の能力を「全員50の世界では起きない状況」や「一部の選手だけ」に当てる条件。
@@ -190,6 +192,24 @@ public static class AbilitySweep
         (Skill.SlowDelivery, S("skill_slow_delivery", "特:クイック×", AbilityScope.Pitchers, Skill.SlowDelivery)),
         (Skill.Fireman, S("skill_fireman", "特:火消し", AbilityScope.Pitchers, Skill.Fireman)),
         (Skill.ShakyStart, S("skill_shaky_start", "特:立ち上がり難", AbilityScope.Pitchers, Skill.ShakyStart)),
+        // 試合内で積み上がる・傾向を変えるもの（均一チームでも効く）。
+        (Skill.SlowStarterBat, S("skill_slow_starter_bat", "特:目慣れ", AbilityScope.AllPlayers, Skill.SlowStarterBat)),
+        (Skill.Streaky, S("skill_streaky", "特:ムラっけ（平均は動かない両刃）", AbilityScope.AllPlayers, Skill.Streaky)),
+        (Skill.FirstPitchSwinger, S("skill_first_pitch_swinger", "特:初球から振る", AbilityScope.AllPlayers, Skill.FirstPitchSwinger)),
+        (Skill.Grinder, S("skill_grinder", "特:粘り打ち", AbilityScope.AllPlayers, Skill.Grinder)),
+        (Skill.SlowStarterPitch, S("skill_slow_starter_pitch", "特:尻上がり", AbilityScope.Pitchers, Skill.SlowStarterPitch)),
+        (Skill.SecondTimeThrough, S("skill_second_time_through", "特:打者一巡", AbilityScope.Pitchers, Skill.SecondTimeThrough)),
+        (Skill.EffectivelyWild, S("skill_effectively_wild", "特:荒れ球", AbilityScope.Pitchers, Skill.EffectivelyWild)),
+        (Skill.DeceptiveBall, S("skill_deceptive_ball", "特:クセ球", AbilityScope.Pitchers, Skill.DeceptiveBall)),
+        (Skill.Monster, S("skill_monster", "特:怪物", AbilityScope.AllPlayers, Skill.Monster)),
+        // 士気の底上げは負側（精神力50未満）だけに効く（PressureModel.Multiplier）＝精神力20の下ごしらえ。出場中の誰か1人でよい。
+        (Skill.Moodmaker, S("skill_moodmaker", "特:ムードメーカー（精神力20）", AbilityScope.AllPlayers, Skill.Moodmaker,
+            p => p with { Mental = LowLevel - AbilityScale.Delta })),
+        // 精神的支柱は主将が持ったときだけ効く（CaptainPresenceMultiplier）。均一チームには主将がいない＝捕手を統率80の主将に据える
+        // （なし側も同じ主将を置く＝差は支柱の有無だけ）。
+        (Skill.SpiritualPillar, S("skill_spiritual_pillar", "特:精神的支柱（捕手が統率80の主将）", AbilityScope.Catcher, Skill.SpiritualPillar,
+            p => p with { Leadership = HighLevel },
+            teamPrelude: t => t with { Captain = t.BattingOrder.First(p => p.Position == FieldPosition.Catcher) })),
     };
 
     /// <summary>
@@ -370,9 +390,11 @@ public static class AbilitySweep
         {
             if (only is not null && !only.Contains(c.Id)) continue;
             var opponent = c.OpponentPrelude is { } op ? Mutate(opp, AbilityScope.AllPlayers, op) : opp;
-            Cell At(double v) => Measure(c.Id, c.Label, v,
-                Mutate(UniformTeam("自校"), c.Scope, p => c.Apply(c.Prelude?.Invoke(p) ?? p, v)),
-                opponent, games, seed, coefficientsPath, metrics);
+            Cell At(double v)
+            {
+                var team = Mutate(UniformTeam("自校"), c.Scope, p => c.Apply(c.Prelude?.Invoke(p) ?? p, v));
+                return Measure(c.Id, c.Label, v, c.TeamPrelude?.Invoke(team) ?? team, opponent, games, seed, coefficientsPath, metrics);
+            }
             if (ladders is null)
             {
                 abilities.Add((c, At(c.Low), At(c.High)));

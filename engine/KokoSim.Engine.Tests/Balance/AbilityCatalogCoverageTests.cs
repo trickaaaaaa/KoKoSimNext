@@ -50,17 +50,6 @@ public class AbilityCatalogCoverageTests
     /// </summary>
     private static readonly IReadOnlyDictionary<Skill, string> UnsweptSkills = new Dictionary<Skill, string>
     {
-        [Skill.SlowStarterBat] = "未掃引（試合内で打席を重ねて効く）",
-        [Skill.Streaky] = "未掃引（好不調の振れ幅＝平均は動かない両刃）",
-        [Skill.FirstPitchSwinger] = "未掃引（初球スイングの傾向）",
-        [Skill.Grinder] = "未掃引（粘り＝球数）",
-        [Skill.SlowStarterPitch] = "未掃引（イニングを追って効く）",
-        [Skill.SecondTimeThrough] = "未掃引（打者一巡で効く）",
-        [Skill.EffectivelyWild] = "未掃引（荒れ球＝両刃）",
-        [Skill.DeceptiveBall] = "未掃引（クセ球）",
-        [Skill.Moodmaker] = "未掃引（チームの士気）",
-        [Skill.SpiritualPillar] = "未掃引（主将の統率力）",
-        [Skill.Monster] = "未掃引（複数分野の補正）",
         [Skill.PracticeLeader] = "試合では効かない（育成）",
         [Skill.RoleModel] = "試合では効かない（育成）",
         [Skill.Diligent] = "試合では効かない（育成）",
@@ -213,6 +202,39 @@ public class AbilityCatalogCoverageTests
             .Where(id => !Regex.IsMatch(structural, $@"(?<![a-z_]){Regex.Escape(id)}(?![a-z_])"))
             .ToList();
         Assert.True(missing.Count == 0, "設計書25 §4 に節が無い能力: " + string.Join(", ", missing));
+    }
+
+    /// <summary>
+    /// 均一チームでは効く状況が無い特殊能力の下ごしらえが、効く場面を作れている（掃引が0個でも「場面が悪い」のでないと言える）:
+    /// 精神的支柱は有無とも同じ主将が出場している・ムードメーカーは精神力が50未満で、緩和が効く側（負側）に入る。
+    /// </summary>
+    [Fact]
+    public void SkillScenes_PutTheSkillWhereItActs()
+    {
+        KokoSim.Engine.Match.Game.Team Build(string id, double v)
+        {
+            var c = AbilitySweep.Conditions.Single(x => x.Id == id);
+            var team = AbilitySweep.Mutate(AbilitySweep.UniformTeam("自校"), c.Scope, p => c.Apply(c.Prelude?.Invoke(p) ?? p, v));
+            return c.TeamPrelude?.Invoke(team) ?? team;
+        }
+        var tactics = new KokoSim.Engine.Match.Tactics.TacticsCoefficients();
+        var skills = new SkillCoefficients();
+
+        var none = new KokoSim.Engine.Match.Game.TeamState(Build("skill_spiritual_pillar", 0));
+        var pillar = new KokoSim.Engine.Match.Game.TeamState(Build("skill_spiritual_pillar", 1));
+        Assert.NotNull(none.Captain);
+        Assert.False(none.Captain!.Skills.Has(Skill.SpiritualPillar));
+        Assert.True(pillar.Captain!.Skills.Has(Skill.SpiritualPillar));
+        Assert.Equal(FieldPosition.Catcher, pillar.Captain.Position);
+        Assert.True(pillar.CaptainPresenceMultiplier(tactics, skills) > none.CaptainPresenceMultiplier(tactics, skills));
+        Assert.True(none.CaptainPresenceMultiplier(tactics, skills) > 1.0);
+
+        var calm = new KokoSim.Engine.Match.Game.TeamState(Build("skill_moodmaker", 0));
+        var mood = new KokoSim.Engine.Match.Game.TeamState(Build("skill_moodmaker", 1));
+        Assert.Equal(0.0, calm.MitigationFor(offense: true, tactics, skills));
+        Assert.True(mood.MitigationFor(offense: true, tactics, skills) > 0.0);
+        var mental = Build("skill_moodmaker", 1).BattingOrder[0].Mental;
+        Assert.True(mental + AbilityScale.Delta < 50, "ムードメーカーの緩和は精神力50未満（重圧の負側）にだけ効く");
     }
 
     private static bool InScope(AbilityScope scope, Player p) => scope switch
