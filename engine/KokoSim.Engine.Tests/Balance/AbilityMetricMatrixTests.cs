@@ -87,6 +87,22 @@ public class AbilityMetricMatrixTests
         foreach (var (id, se) in a.StdErr) Assert.Equal(se, b.StdErr[id]);
     }
 
+    /// <summary>揺れを出す指標を絞っても、値は全指標ぶん・絞った指標の揺れは全指標のときと同じ（Heavy の判定が変わらない・issue #1994）。</summary>
+    [Fact]
+    public void StdErrIds_KeepValues_AndGiveTheSameStdErrForThoseIds()
+    {
+        var focus = AbilitySweep.Mutate(AbilitySweep.UniformTeam("自校"), AbilityScope.AllPlayers, p => p with { Contact = 60 });
+        var opp = AbilitySweep.UniformTeam("相手校");
+        var ids = new HashSet<string> { "A17", "D9", "no-such-metric" };
+        var all = AbilitySweep.Measure("x", "x", 0, focus, opp, 40, Seed, metrics: true).Metrics!;
+        var some = AbilitySweep.Measure("x", "x", 0, focus, opp, 40, Seed, metrics: true, stdErrIds: ids).Metrics!;
+
+        Assert.Equal(all.Values.Keys.OrderBy(k => k), some.Values.Keys.OrderBy(k => k));
+        foreach (var (id, v) in all.Values) Assert.Equal(v, some.Values[id]);
+        Assert.Equal(new[] { "A17", "D9" }, some.StdErr.Keys.OrderBy(k => k));
+        foreach (var (id, se) in some.StdErr) Assert.Equal(all.StdErr[id], se);
+    }
+
     [Fact]
     public void Levels_AreEvenSteps_AndSkillsAreTwo()
     {

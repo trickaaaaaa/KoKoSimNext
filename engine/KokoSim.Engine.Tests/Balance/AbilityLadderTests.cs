@@ -22,7 +22,8 @@ public sealed class AbilityLadderTests
         var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(
             BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
         var only = targets.Abilities.Where(a => a.Value.Metrics.Count > 0).Select(a => a.Key).ToHashSet();
-        return (targets, AbilitySweep.Run(Games, Seed, coefficientsPath: null, only, metrics: true, steps: AbilitySweep.LadderSteps));
+        return (targets, AbilitySweep.Run(Games, Seed, coefficientsPath: null, only, metrics: true, steps: AbilitySweep.LadderSteps,
+            stdErrIds: AbilitySweep.ExpectedMetricIds(targets)));
     });
 
     [Trait("Category", "Heavy")]   // 指標の期待がある能力 × 5段 × 500試合
