@@ -396,6 +396,34 @@ ability_sensitivity:
     receptiveness: 伝令の落ち着きだけに効く（伝令が出る場面が少ない・得点の向きは offense.min_runs で見ている）
     diligence: 試合では効かない（自主成長だけ）。50 から動かすと結束が変わるが 20 と 80 は同じ結果
     pitcher_sense: 効きが揺れより小さい（#1989・場面 pitcher_sense_lopsided／pitcher_sense_vs_runners で 相手得点 −0.11／−0.12）
+  # 能力の組み合わせ（設計書25 段階5・issue #1983）: 2つの能力を 20/80 の四隅で測り、片方の 20→80 の向きがもう片方の水準で
+  # 変わらないこと（期待と逆向きに揺れの3倍超＝赤）を見る。効きの縮み方はレポートに出すだけ（`ability-sweep --pairs`）。
+  # 向きの期待は abilities.<id> の offense／defense／metrics をそのまま使う。`opponent:` は能力を変えたチームの相手側に当てる。
+  pairs:
+    - { a: contact,          b: power }
+    - { a: power,            b: launch }
+    - { a: contact,          b: "opponent:pitcher_velocity" }
+    - { a: pitcher_control,  b: pitcher_sharpness }
+    - { a: discipline,       b: "opponent:pitcher_control" }
+    - { a: pitcher_velocity, b: pitcher_sharpness }
+  # 極端な値の健全範囲（設計書25 段階5・issue #1983）。台帳の能力を表示1／99（最速は 100／165km/h）にしたチームと全員50のチームを
+  # 戦わせ、**どちらのチームの**打率・K%・BB%・本塁打率・1試合の得点もこの範囲に収まる（`ability-sweep --extremes`）。
+  # 壊れた値（NaN・全員三振・毎打席本塁打・試合が終わらない）を捕まえる網で、帯のような校正値ではない＝実測（2026-12-03・seed42・300試合）の
+  # 外側に余裕を持たせた。実測の最大: 打率 .378（パワー99）・K% 28.2（最速99の相手打者）・BB% 23.2（制球1の相手打者）・本塁打率 4.46%（弾道99）・
+  # 得点 12.54（パワー99）／11.84（制球1の相手得点）。`all` は全能力を同時に極端にしたチーム（打率 .684・本塁打率 24%・得点 61／相手側 .111・得点 0.28）で、
+  # 同時に極端だと何でも起きるので、NaN・例外・終わらない試合だけを見る広さにした。
+  extremes:
+    batting_average: { min: 0.12, max: 0.45 }
+    strikeout_rate:  { min: 0.03, max: 0.40 }
+    walk_rate:       { min: 0.01, max: 0.35 }
+    home_run_rate:   { min: 0.00, max: 0.08 }
+    runs_per_game:   { min: 0.5,  max: 20 }
+    all:
+      batting_average: { min: 0.03, max: 0.90 }
+      strikeout_rate:  { min: 0.00, max: 0.70 }
+      walk_rate:       { min: 0.00, max: 0.60 }
+      home_run_rate:   { min: 0.00, max: 0.60 }
+      runs_per_game:   { min: 0.0,  max: 150 }
   # 既知の不具合で今は満たせない項目（除外リスト）。直ったら**外す**（外し忘れは Heavy が「もう通っている」と赤くする）。
   known_defects:
     - { ability: catcher_arm,     side: defense, issue: 838, note: "向きは直った（肩20で相手得点+0.23）が min_runs 0.3 に届かない" }

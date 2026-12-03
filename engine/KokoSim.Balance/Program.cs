@@ -264,6 +264,8 @@ internal static class CommandLine
         System.Collections.Generic.HashSet<string>? only = null;
         var metrics = false;
         var steps = AbilitySweep.LadderSteps;
+        var pairs = false;
+        var extremes = false;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -273,6 +275,10 @@ internal static class CommandLine
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 case "--targets": targetsPath = RequireValue(args, ref i); break;
+                // 能力の組み合わせ（設計書25 段階5）: yaml の pairs の四隅。付けるとその章だけ出す（20/80 の掃引は --metrics を足したときだけ）。
+                case "--pairs": pairs = true; break;
+                // 極端な値（設計書25 段階5）: 台帳の能力を表示1／99にして健全範囲を見る。
+                case "--extremes": extremes = true; break;
                 // 能力×指標の表（設計書25 段階2）: 段を5つに増やし、設計書24 の指標を全部出す（約2.5倍の時間）。
                 case "--metrics": metrics = true; break;
                 // 段の数（--metrics のとき・既定5）。2＝両端だけ＝Heavy の能力感度（AbilitySensitivityTests）と同じ測り方。
@@ -286,9 +292,22 @@ internal static class CommandLine
         targetsPath ??= System.IO.File.Exists("data/balance-targets.yaml") ? "data/balance-targets.yaml" : null;
         var targets = targetsPath is null ? null : BalanceTargetsLoader.LoadAbilitySensitivityFromFile(targetsPath);
 
-        var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics, steps);
-        var report = AbilitySweep.Report(result, targets);
-        if (metrics) report += AbilityMetricMatrix.Report(result);
+        var report = "";
+        if (!(pairs || extremes) || metrics)
+        {
+            var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics, steps);
+            report = AbilitySweep.Report(result, targets);
+            if (metrics) report += AbilityMetricMatrix.Report(result);
+        }
+        if (pairs)
+        {
+            if (targets is null) return Fail("--pairs には balance-targets.yaml（--targets）が要ります。");
+            report += AbilityPairSweep.Report(AbilityPairSweep.Run(targets.Pairs, games, seed, coefficientsPath, only), targets);
+        }
+        if (extremes)
+        {
+            report += AbilityExtremes.Report(AbilityExtremes.Run(games, seed, coefficientsPath, only), targets);
+        }
         if (reportPath is not null)
         {
             WriteReportFile(reportPath, report);
@@ -1135,6 +1154,7 @@ internal static class CommandLine
         Console.WriteLine("                  # 走力・守備を20/50/80/100に固定した守備側の失点・BABIP・アウト率＋打撃±30との比較（issue #832・計測のみ）");
         Console.WriteLine("  pitch-around    [--atbats N] [--seed S] [--report path] [--coefficients ...]   # くさい所（縁狙い）の効果測定（issue #872）");
         Console.WriteLine("  ability-sweep   [--games N]   [--seed S] [--report path] [--coefficients ...] [--targets data/balance-targets.yaml] [--only id,id] [--metrics] [--steps N]");
+        Console.WriteLine("                  [--pairs] [--extremes]   # 組み合わせ（yaml の pairs の四隅）／極端な値（表示1・99）の章だけ出す（設計書25 段階5）");
         Console.WriteLine("                  # 能力を1つずつ20/80に振り結果が動くかを見る（issue #840・片側だけ変更・先攻後攻入れ替え）");
         Console.WriteLine("  save-growth     [--years 10,30,50] [--seed S] [--report path]");
         Console.WriteLine("  skill-acquisition [--schools 100] [--seed S] [--report path]   特殊能力の後天習得・克服・開示の頻度（#1471）");

@@ -49,12 +49,12 @@ public static class AbilitySweep
     /// <summary>1チーム分の打撃側集計＋守備側の失策・継投（整数のみ＝並列マージ順に依らず決定論）。</summary>
     public sealed class Totals
     {
-        public long Runs, Hits, PlateAppearances, Strikeouts, Walks, HomeRuns;
+        public long Runs, Hits, PlateAppearances, AtBats, Strikeouts, Walks, HomeRuns;
         public long Errors, StealAttempts, StealSuccesses, SacrificeBunts, PitcherChanges;
 
         public void Merge(Totals o)
         {
-            Runs += o.Runs; Hits += o.Hits; PlateAppearances += o.PlateAppearances;
+            Runs += o.Runs; Hits += o.Hits; PlateAppearances += o.PlateAppearances; AtBats += o.AtBats;
             Strikeouts += o.Strikeouts; Walks += o.Walks; HomeRuns += o.HomeRuns;
             Errors += o.Errors; StealAttempts += o.StealAttempts; StealSuccesses += o.StealSuccesses;
             SacrificeBunts += o.SacrificeBunts; PitcherChanges += o.PitcherChanges;
@@ -64,7 +64,7 @@ public static class AbilitySweep
     /// <summary>1条件の実測。<see cref="Focus"/>＝能力を変えたチーム、<see cref="Opponent"/>＝全員50のチーム。</summary>
     public sealed record Cell(string Id, string Label, double Value, int Games,
         Totals Focus, Totals Opponent, long DoublePlays, long WildPitches,
-        AbilityMetricMatrix.MetricSet? Metrics = null)
+        AbilityMetricMatrix.MetricSet? Metrics = null, long CappedGames = 0)
     {
         private double Per(long v) => Games > 0 ? (double)v / Games : 0;
         private static double Rate(long n, long d) => d > 0 ? (double)n / d : 0;
@@ -81,6 +81,9 @@ public static class AbilitySweep
         public double BatterWalkRate => Rate(Focus.Walks, Focus.PlateAppearances);
         public double PitcherWalkRate => Rate(Opponent.Walks, Opponent.PlateAppearances);
         public double BatterHomeRunRate => Rate(Focus.HomeRuns, Focus.PlateAppearances);
+        /// <summary>自軍の打率／相手の打率（安打÷打数）。</summary>
+        public double BatterAverage => Rate(Focus.Hits, Focus.AtBats);
+        public double OpponentAverage => Rate(Opponent.Hits, Opponent.AtBats);
         public double PitcherHomeRunRate => Rate(Opponent.HomeRuns, Opponent.PlateAppearances);
         public double ErrorsFor => Per(Focus.Errors);
         public double StealAttemptsFor => Per(Focus.StealAttempts);
@@ -286,9 +289,9 @@ public static class AbilitySweep
 
         var focusTotal = new Totals();
         var oppTotal = new Totals();
-        long dp = 0, wp = 0;
+        long dp = 0, wp = 0, capped = 0;
         Parallel.For(0, games,
-            () => (F: new Totals(), O: new Totals(), Dp: 0L, Wp: 0L),
+            () => (F: new Totals(), O: new Totals(), Dp: 0L, Wp: 0L, Cap: 0L),
             (i, _, local) =>
             {
                 var focusAway = AbilityMetricMatrix.FocusIsAway(i);
@@ -298,7 +301,10 @@ public static class AbilitySweep
                 AddSide(local.F, r, away: focusAway);
                 AddSide(local.O, r, away: !focusAway);
                 if (logs is not null) logs[i] = GameEventFactory.From(r, AbilityMetricMatrix.HeaderFor(i, focusAway));
-                return (local.F, local.O, local.Dp + r.DoublePlayCount, local.Wp + r.WildPitchCount);
+                // 延長上限まで行って決着しない試合（引き分け）＝極端な値で試合が終わらなくなっていないかの目安
+                var capped1 = r.AwayRuns == r.HomeRuns
+                              && Math.Max(r.AwayLineScore.Count, r.HomeLineScore.Count) >= ctx.MaxInnings ? 1L : 0L;
+                return (local.F, local.O, local.Dp + r.DoublePlayCount, local.Wp + r.WildPitchCount, local.Cap + capped1);
             },
             local =>
             {
@@ -308,11 +314,12 @@ public static class AbilitySweep
                     oppTotal.Merge(local.O);
                     dp += local.Dp;
                     wp += local.Wp;
+                    capped += local.Cap;
                 }
             });
 
         var set = logs is null ? null : AbilityMetricMatrix.Collect(logs, ctx.StrikeZone);
-        return new Cell(id, label, value, games, focusTotal, oppTotal, dp, wp, set);
+        return new Cell(id, label, value, games, focusTotal, oppTotal, dp, wp, set, capped);
     }
 
     private static void AddSide(Totals t, GameResult r, bool away)
@@ -323,6 +330,7 @@ public static class AbilitySweep
         foreach (var b in away ? r.AwayBatting : r.HomeBatting)
         {
             t.PlateAppearances += b.PlateAppearances;
+            t.AtBats += b.AtBats;
             t.Strikeouts += b.StrikeOuts;
             t.Walks += b.Walks;
             t.HomeRuns += b.HomeRuns;
@@ -527,7 +535,8 @@ public static class AbilitySweep
 
     /// <summary>
     /// known_defects の書き間違い（空＝問題なし）。side は <c>offense</c>／<c>defense</c>／<c>inert</c>／<c>metric:指標Id</c>／<c>ladder:指標Id</c> のどれかで、
-    /// その能力の期待（offense・defense・指標）が実在すること。どれとも一致しない行は外し忘れとして永久に検出されないので、日常ループで弾く。
+    /// その能力の期待（offense・defense・指標）が実在すること。組み合わせ（<c>pair</c>・鍵は <c>a+b</c>＝pairs に実在）と
+    /// 極端な値（<c>extreme_low</c>／<c>extreme_high</c>・台帳の Id か <c>all</c>）も同じく実在を見る。どれとも一致しない行は外し忘れとして永久に検出されないので、日常ループで弾く。
     /// 梯子（<c>velocity_ladder</c>・<c>repertoire</c>）は能力の鍵だけで引くので side は見ない。
     /// </summary>
     public static IReadOnlyList<string> KnownDefectProblems(AbilitySensitivityTargets t)
@@ -548,13 +557,19 @@ public static class AbilitySweep
                 case "inert":
                     if (!catalog.Contains(d.Ability)) problems.Add($"{label}: 台帳に無い能力");
                     break;
+                case AbilityPairSweep.KnownSide:
+                    if (t.Pairs.All(p => p.Key != d.Ability)) problems.Add($"{label}: pairs に無い組（鍵は a+b）");
+                    break;
+                case AbilityExtremes.LowSide or AbilityExtremes.HighSide:
+                    if (!catalog.Contains(d.Ability) && d.Ability != AbilityExtremes.AllId) problems.Add($"{label}: 台帳に無い能力（全部同時は {AbilityExtremes.AllId}）");
+                    break;
                 case "offense" or "defense":
                     break;
                 default:
                     var isMetric = d.Side.StartsWith("metric:", StringComparison.Ordinal);
                     var isLadder = d.Side.StartsWith("ladder:", StringComparison.Ordinal);
                     if (!isMetric && !isLadder)
-                        problems.Add($"{label}: side は offense／defense／inert／metric:指標Id／ladder:指標Id のどれか");
+                        problems.Add($"{label}: side は offense／defense／inert／metric:指標Id／ladder:指標Id／pair／extreme_low／extreme_high のどれか");
                     else if (exp is null || !exp.Metrics.ContainsKey(d.Side[(d.Side.IndexOf(':') + 1)..]))
                         problems.Add($"{label}: その能力の指標の期待に無い指標Id");
                     break;
@@ -563,7 +578,7 @@ public static class AbilitySweep
         return problems;
     }
 
-    private static double? StdErrOf(Cell c, string metricId)
+    public static double? StdErrOf(Cell c, string metricId)
         => c.Metrics is { } m && m.StdErr.TryGetValue(metricId, out var se) ? se : null;
     private static double Sq(double x) => x * x;
 
