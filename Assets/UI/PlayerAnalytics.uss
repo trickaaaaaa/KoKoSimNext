@@ -346,12 +346,12 @@
 /* ── 球種別 ── */
 .pa-ptype__usage { height: 12px; flex-direction: row; border-radius: 4px; overflow: hidden; flex-shrink: 0; margin-bottom: 6px; }
 .pa-ptype__head { height: 26px; }
-.pa-root .pa-ptype__head .pa-th { font-size: 10px; -unity-text-align: middle-right; white-space: nowrap; margin-right: 5px; }
+.pa-root .pa-ptype__head .pa-th { font-size: 10px; -unity-text-align: middle-right; white-space: nowrap; margin-right: 3px; }
 .pa-root .pa-ptype__head .pa-cell-last { margin-right: 0; }
-.pa-pt-name { width: 118px; flex-grow: 1; flex-direction: row; align-items: center; margin-right: 5px; }
+.pa-pt-name { width: 118px; flex-grow: 1; flex-direction: row; align-items: center; margin-right: 3px; }
 .pa-pt-dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 8px; flex-shrink: 0; }
 .pa-root .pa-pt-name__label { font-size: 14px; color: var(--pa-ink); }
-.pa-pt-cell { margin-right: 5px; justify-content: center; }
+.pa-pt-cell { margin-right: 3px; justify-content: center; }
 .pa-root .pa-pt-cell .pa-pt-v { font-size: 14px; color: var(--pa-ink); -unity-text-align: middle-right; }
 .pa-root .pa-pt-cell--dim .pa-pt-v { color: var(--sbk-mute-soft); }
 .pa-pt-cell .pa-track { height: 4px; border-radius: 2px; margin-top: 2px; }
