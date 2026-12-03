@@ -45,7 +45,7 @@
 | docs/design/design-22 | UIリスタイル「スコアブック」（紙色＋白カード＋明朝の名前＋Noto Sans JP。データ画面は `.sbk` スコープで切替・試合中の画面は対象外。書体と調子5色は全画面。主ボタンは応援団赤のまま。G0〜G4 フェーズゲート） |
 | docs/design/design-23 | 性格の4軸×16タイプ・バッテリーの相性・チームの結束（issue #924・Q34〜Q40 決着済み）。4軸＝統率傾向/素直さ/勤勉さ/試合での姿勢、タイプは軸から導出するラベル。相性＝性格の出発点＋公式戦で組んだイニングの積み重ね。結束＝顔ぶれの土台＋合宿・不和の上下。効きは既存の解決式経由・小さく |
 | docs/design/design-24 | 選手成績の詳細分析（親 issue #1905・**未実装**）。1球・1打席・1打球の記録を自校の試合だけ残し、指標はそこから計算（指標一覧表 §2〜§8＝承認済み）・切り口 §8・記録の中身 §9・判断事項 §12・見えない能力（弾道・選球眼の表示を消す）§13・画面の要件 §14 |
-| docs/design/design-25 | 能力の効きの検証（隠し能力の前提・段階0〜5実装済み・段階6は未実装）。能力の台帳（AbilityCatalog）を単一ソースに、掃引×詳細指標×1球トレースを繋ぐ。載せ忘れはテストで赤・期待は yaml・期待が無くても無効化を検出 §2／検査の段階 §3／能力ごとの経路と主指標 §4／疑わしい箇所 §6／判断事項 §7 |
+| docs/design/design-25 | 能力の効きの検証（隠し能力の前提・段階0〜6実装済み）。能力の台帳（AbilityCatalog）を単一ソースに、掃引×詳細指標×1球トレースを繋ぐ。載せ忘れはテストで赤・期待は yaml・期待が無くても無効化を検出 §2／検査の段階 §3（段階6＝読み取りやすさの表）／能力ごとの経路と主指標 §4／疑わしい箇所 §6／判断事項 §7 |
 | docs/release/steam-roadmap | Steam 発売ロードマップ（段階0〜7・日付なし）。Windows のみ／体験版は2年目の夏まで・Steam DL版＋ブラウザ版／新タイトル＋実名の差し替え口／推奨スペック（仮）と計測の決め方 |
 
 ## 不変条件（違反するコードを書かない）
@@ -84,6 +84,8 @@ dotnet run --project engine/KokoSim.Balance -- \
   ability-sweep --metrics --games 300 --only contact,discipline --report out/ability-metrics.md  # 能力×指標の表（5段・設計書24の全指標・設計書25 段階2）
 dotnet run --project engine/KokoSim.Balance -- \
   ability-sweep --pairs --extremes --games 500 --report out/ability-pairs.md  # 組み合わせの四隅（yaml の pairs）と極端な値（表示1/99）の章だけ出す（設計書25 段階5）
+dotnet run --project engine/KokoSim.Balance -- \
+  ability-readability --games 500 --report out/ability-readability.md  # 主指標を何年で読めるか・ほかの能力との混ざり（約8分・設計書25 段階6）
 ```
 
 - テストは必ず `-c Release` で回す（issue #361）。フルゲームシムは Debug だと約17倍遅く、日常ループが5分超になる。
@@ -183,6 +185,7 @@ dotnet run --project engine/KokoSim.Balance -- \
 | 満初速 | MaxExitVelocity | パワーで決まる打球初速の上限（`ContactModel` の maxExitKmh）。Hard／Med／Soft は初速÷満初速で切る（設計書24 §3） |
 | 能力の台帳 / 見える・見えない | AbilityCatalog・AbilityDefinition / AbilityVisibility(Shown/Hidden) | 設計書25。能力1つ＝1行の単一ソース。掃引・期待（yaml）・トレース・設計書25 §4 がここの Id で繋がる。載せ忘れは日常ループで赤 |
 | 能力×指標の表 / 指標の期待 / 組み合わせの掃引 / 極端な値 | AbilityMetricMatrix / MetricExpectation / AbilityPairSweep / AbilityExtremes | 設計書25（段階2・3・5で実装済み）。`ability-sweep --metrics`／`--pairs`／`--extremes` の出力・yaml の `metrics:`・`pairs:`・`extremes:`。極端な値は台帳の `ExtremeLow`／`ExtremeHigh`（Lv は表示1／99） |
+| 読み取りやすさの表 | AbilityReadability | 設計書25 段階6（実装済み）。`ability-readability` の出力。能力ごとに主指標が何個の分母・何年で読めるか（差10・±10）とほかの能力との混ざり。測るだけで、何を隠すかはオーナーが決める |
 
 ## 進め方
 

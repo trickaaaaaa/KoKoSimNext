@@ -41,6 +41,7 @@ internal static class CommandLine
             "simulate-tiers" => RunSimulateTiers(args[1..]),
             "defense-sensitivity" => RunDefenseSensitivity(args[1..]),
             "ability-sweep" => RunAbilitySweep(args[1..]),
+            "ability-readability" => RunAbilityReadability(args[1..]),
             "save-growth" => RunSaveGrowth(args[1..]),
             "skill-acquisition" => RunSkillAcquisition(args[1..]),
             "pitch-around" => RunPitchAround(args[1..]),
@@ -312,6 +313,54 @@ internal static class CommandLine
         {
             WriteReportFile(reportPath, report);
             Console.WriteLine($"能力感度レポートを書き出しました: {reportPath}");
+        }
+        else
+        {
+            Console.WriteLine(report);
+        }
+        return 0;
+    }
+
+    /// <summary>見えない能力の読み取りやすさの表（設計書25 段階6）。能力×指標の表（5段）と「能力で決まる分」を合わせる。</summary>
+    private static int RunAbilityReadability(string[] args)
+    {
+        var games = 500;
+        var spreadGames = 3200;
+        var seed = 42UL;
+        string? reportPath = null;
+        string? coefficientsPath = null;
+        string? targetsPath = null;
+        System.Collections.Generic.HashSet<string>? only = null;
+        var o = new AbilityReadability.Options();
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--spread-games": spreadGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
+                case "--targets": targetsPath = RequireValue(args, ref i); break;
+                case "--only": only = new System.Collections.Generic.HashSet<string>(
+                    RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
+                case "--delta": o = o with { Delta = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--official-games": o = o with { OfficialGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--practice-games": o = o with { PracticeGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--ace-share": o = o with { AceShare = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        targetsPath ??= System.IO.File.Exists("data/balance-targets.yaml") ? "data/balance-targets.yaml" : null;
+        var targets = targetsPath is null ? null : BalanceTargetsLoader.LoadAbilitySensitivityFromFile(targetsPath);
+
+        var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics: true);
+        var spreads = AnalyticsProfile.MetricSpreads(spreadGames, seed);
+        var report = AbilityReadability.Report(result, targets, o, spreads, spreadGames);
+        if (reportPath is not null)
+        {
+            WriteReportFile(reportPath, report);
+            Console.WriteLine($"読み取りやすさのレポートを書き出しました: {reportPath}");
         }
         else
         {
@@ -1156,6 +1205,8 @@ internal static class CommandLine
         Console.WriteLine("  ability-sweep   [--games N]   [--seed S] [--report path] [--coefficients ...] [--targets data/balance-targets.yaml] [--only id,id] [--metrics] [--steps N]");
         Console.WriteLine("                  [--pairs] [--extremes]   # 組み合わせ（yaml の pairs の四隅）／極端な値（表示1・99）の章だけ出す（設計書25 段階5）");
         Console.WriteLine("                  # 能力を1つずつ20/80に振り結果が動くかを見る（issue #840・片側だけ変更・先攻後攻入れ替え）");
+        Console.WriteLine("  ability-readability [--games N] [--spread-games N] [--seed S] [--report path] [--only id,id] [--delta 10] [--official-games 10] [--practice-games 15] [--ace-share 0.5]");
+        Console.WriteLine("                  # 見えない能力の読み取りやすさ（主指標を何年で読めるか・ほかの能力との混ざり・能力で決まる分。設計書25 段階6・計測のみ）");
         Console.WriteLine("  save-growth     [--years 10,30,50] [--seed S] [--report path]");
         Console.WriteLine("  skill-acquisition [--schools 100] [--seed S] [--report path]   特殊能力の後天習得・克服・開示の頻度（#1471）");
         Console.WriteLine("                  # 長年プレイのセーブの大きさ・保存/読込の時間（卒業生を丸ごと持つ旧方式と名前の表の新方式・issue #1414）");

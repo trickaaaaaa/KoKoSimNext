@@ -259,7 +259,11 @@ public static class AnalyticsProfile
 
     // ── 全指標の分位と、能力で決まる分 ──
 
-    private static void Metrics(StringBuilder sb, GameEventLog[] logs, int blocks, AnalyticsCoefficients a, GameContext ctx)
+    /// <summary>指標1つの選手間・選手内の散らばり（<see cref="Variance"/>）。Share＝選手間÷（選手間＋選手内）。</summary>
+    public sealed record MetricSpread(string MetricId, int Count, double BetweenSd, double WithinSd, double Share);
+
+    /// <summary>1チーム・1区切りごとに、選手ごとの指標の値を集める（個数・ティア・サンプル不足は除く）。</summary>
+    private static Dictionary<string, List<(int Player, double Value)>>[] CollectMetricValues(GameEventLog[] logs, int blocks, AnalyticsCoefficients a, GameContext ctx)
     {
         var values = new Dictionary<string, List<(int Player, double Value)>>[Teams * blocks];
         Parallel.For(0, Teams * blocks, k =>
@@ -287,6 +291,40 @@ public static class AnalyticsProfile
                 }
             }
         });
+        return values;
+    }
+
+    private static MetricSpread SpreadOf(string id, List<(int Player, double Value)> all)
+    {
+        var (between, within) = Variance(all.GroupBy(x => x.Player).Select(g => g.Select(x => x.Value).ToList()).Where(g => g.Count >= 2).ToList());
+        var share = between + within > 0 ? between / (between + within) : 0;
+        return new MetricSpread(id, all.Count, Math.Sqrt(between), Math.Sqrt(within), share);
+    }
+
+    /// <summary>
+    /// 指標ごとの「能力で決まる分」（選手間の散らばり÷全体）。能力の読み取りやすさの表（設計書25 段階6）が使う。
+    /// 試合の作りは <see cref="Run"/> と同じ（強さ50のチーム <see cref="Teams"/> 個・1区切り <see cref="BlockGames"/> 試合）。
+    /// </summary>
+    public static IReadOnlyDictionary<string, MetricSpread> MetricSpreads(int games, ulong seed)
+    {
+        var ctx = new GameContext();
+        var analytics = new AnalyticsCoefficients();
+        var blocks = Math.Max(2, games / (Teams * BlockGames));
+        var logs = new GameEventLog[blocks * Teams * BlockGames];
+        Parallel.For(0, logs.Length, i => logs[i] = PlayGame(i, seed, ctx, null));
+        var values = CollectMetricValues(logs, blocks, analytics, ctx);
+        var result = new Dictionary<string, MetricSpread>();
+        foreach (var def in MetricCatalog.Default.Definitions)
+        {
+            var all = values.Where(m => m.ContainsKey(def.Id)).SelectMany(m => m[def.Id]).ToList();
+            if (all.Count >= 20) result[def.Id] = SpreadOf(def.Id, all);
+        }
+        return result;
+    }
+
+    private static void Metrics(StringBuilder sb, GameEventLog[] logs, int blocks, AnalyticsCoefficients a, GameContext ctx)
+    {
+        var values = CollectMetricValues(logs, blocks, a, ctx);
         L(sb, $"");
         L(sb, $"## 4. 分位表と、能力で決まる分（1区切り＝{BlockGames}試合・サンプル不足を除く）");
         L(sb, $"");
@@ -300,9 +338,8 @@ public static class AnalyticsProfile
             if (all.Count < 20) continue;
             var sorted = all.Select(x => x.Value).OrderBy(x => x).ToArray();
             string T(double v) => def.Text(new MetricValue(def.Id, v, null, null, MetricState.Normal));
-            var (between, within) = Variance(all.GroupBy(x => x.Player).Select(g => g.Select(x => x.Value).ToList()).Where(g => g.Count >= 2).ToList());
-            var share = between + within > 0 ? between / (between + within) : 0;
-            L(sb, $"| {def.Id} | {def.Name} | {all.Count} | {string.Join(" | ", new[] { .1, .25, .5, .75, .9 }.Select(p => T(Q(sorted, p))))} | {Math.Sqrt(between):0.000} | {Math.Sqrt(within):0.000} | {share:0.00} |");
+            var sp = SpreadOf(def.Id, all);
+            L(sb, $"| {def.Id} | {def.Name} | {all.Count} | {string.Join(" | ", new[] { .1, .25, .5, .75, .9 }.Select(p => T(Q(sorted, p))))} | {sp.BetweenSd:0.000} | {sp.WithinSd:0.000} | {sp.Share:0.00} |");
         }
     }
 
