@@ -32,7 +32,7 @@ namespace KokoSim.Unity.Match
         public static string Number(Player p) => p != null && p.UniformNumber > 0 ? p.UniformNumber.ToString() : "—";
 
         /// <summary>カードの1行目の投打「右投右打」。学年は GradeChip で別に出す。</summary>
-        public static string Hand(Player p) => p == null ? "" : HandednessLabels.Combined(p.Throws, p.Bats, p.Pitching.Style);
+        public static string Hand(Player p) => p == null ? "" : HandednessLabels.Combined(p.Throws, p.Bats);
 
         /// <summary>
         /// 比較の表の太字：高いほうを太字、低いほうを細字（色は変えない）。同じ値なら両方太字。

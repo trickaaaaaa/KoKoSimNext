@@ -413,7 +413,7 @@ namespace KokoSim.Unity.Match
             gradeCell.AddToClassList("msc__grade");
             gradeCell.Add(UiComponents.GradeChip(p?.Grade ?? 0, UiComponents.GradeChipSize.Sm));
             row.Add(gradeCell);
-            row.Add(Cell(p == null ? "—" : HandednessLabels.Combined(p.Throws, p.Bats, p.Pitching.Style), "msc__hand"));
+            row.Add(Cell(p == null ? "—" : HandednessLabels.Combined(p.Throws, p.Bats), "msc__hand"));
 
             var abil = new VisualElement();
             abil.AddToClassList("msc__abil");

@@ -1596,7 +1596,7 @@ namespace KokoSim.Unity.Match
         private static string NameOf(Player p)
             => p == null ? "—" : p.UniformNumber > 0 ? p.UniformNumber + "  " + p.Name : p.Name;
 
-        private static string HandLabel(Player p) => p == null ? "" : HandednessLabels.Combined(p.Throws, p.Bats, p.Pitching.Style);
+        private static string HandLabel(Player p) => p == null ? "" : HandednessLabels.Combined(p.Throws, p.Bats);
 
         private static string PosJp(FieldPosition pos) => FieldPositionNames.Abbr(pos);
 
