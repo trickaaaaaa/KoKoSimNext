@@ -1,6 +1,6 @@
 # 設計書25 — 能力の効きの検証（隠し能力の前提）
 
-状態: 段階0＝承認済み（2026-12-02）。段階1（台帳と載せ忘れの検査）・段階2（能力×指標の表）・段階3（期待値と Heavy）＝実装済み。段階4〜6は issue #1982〜#1984。
+状態: 段階0＝承認済み（2026-12-02）。段階1（台帳と載せ忘れの検査）・段階2（能力×指標の表）・段階3（期待値と Heavy）・段階4（1球トレースの袋）＝実装済み。段階5〜6は issue #1983〜#1984。
 
 ## 0. 目的
 
@@ -135,10 +135,33 @@ known_defects のうち `inert` だけを「理由」として数える（得点
 - 入力の袋: その球の実効能力（打者・投手）。名前→値。
 - 途中の袋: 解決式の中間の値。名前→値。
 
-解決式の側は、値を計算した所で1行足すだけ（例: `trace?.Mid("whiff_p", p)`）。型・JSON の出力・`trace-diff` の集計は袋を回すので触らない。
-トレースがオフのときは袋を作らない（今の「既定オフ・帯不変」を保つ）。袋に入れるのは乱数を使わない値だけ。
+解決式の側は、値を計算した所で1行足すだけ（`TraceBag.Add(名前, 値)`）。型・JSON の出力・`trace-diff` の集計は袋を回すので触らない。
+トレースがオフのときは袋を作らない（今の「既定オフ・帯不変」を保つ）。袋に入れるのは乱数を使わない値と、解決済みの値の写しだけ。
 
-最初に入れる途中の値: 反応球速、空振り確率、タイミングのズレの平均、コンタクトの質、満初速、期待打球角度。
+**実装（段階4・issue #1982）**: 袋は `TraceBag`（`engine/KokoSim.Engine/Debugging/DebugTrace.cs`・追加順・同名は置き換え）で、`PitchTrace.Inputs`／`PitchTrace.Mids`。
+JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーにして出す（空なら出さない）。組むのは `AtBatSession.RecordPitch`
+（`TraceInputs`／`TraceMids`。`CaptureTrace` のときだけ）。`trace --ability <id>=<値>`（複数可）は `AbilityCatalog.Get`／`AbilitySweep.UniformTeam`／`Mutate` で
+遠征校（先攻）にだけ能力を当てた均一チームを作り、地元校（全員50）は同じトレースの中の対照になる（`--scenario` とは併用できない）。
+`trace-diff` は `in`／`mid` の名前ごとの平均を A／B で並べる。
+
+袋の名前（入力は `AbilityCatalog` の Id に合わせる。値は試合の中の実効の値＝効き・調子・スキル・疲労などを通した後）:
+
+| 袋 | 名前 | 中身 |
+|---|---|---|
+| in | `contact`／`power`／`launch`／`discipline` | その球の打者の実効の能力（`BatterAttributes`・物理Lv） |
+| in | `pitcher_stuff` | ストレートのときだけ。投げた球の球威（`PitchSlot.Power`・実効） |
+| in | `pitcher_sharpness` | 変化球のときだけ。投げた球のキレ（`PitchSlot.Sharpness`・実効） |
+| in | `pitcher_control` | 実効の制球 |
+| in | `pitcher_velocity` | 実効の最速 km/h（疲労・調子を通した天井。反応への効きはここに入らず `reaction_kmh`） |
+| mid | `reaction_kmh` | 反応球速（`PitchPlan.ReactionKmh`）。ピッチアウトでもこれだけは載る |
+| mid | `whiff_p` | 空振り確率（`ContactModel.WhiffProbability`）。**その球を振ったとしたら**の値＝見送った球にも載る |
+| mid | `timing_offset_mean` | タイミングのズレの平均（`ContactModel.TimingOffsetMean`） |
+| mid | `mean_launch_angle` | 期待打球角度（`BattingCoefficients.MeanLaunchAngle`） |
+| mid | `contact_quality` | コンタクトの質（`BattedBall.ContactQuality`）。通常のコンタクトで打球が出た球だけ |
+| mid | `max_exit_kmh` | 満初速（`BattedBall.MaxExitVelocityKmh`）。同上 |
+
+`whiff_p`・`timing_offset_mean`・`mean_launch_angle` は「その球を振ったら」の純関数の値を全部の球に載せる。球ごとの条件が揃うので `trace-diff` の平均を比べられる
+（スイングした球だけの平均にすると、選球眼の違いで振る球そのものが変わる＝選択の偏りが入る）。
 
 ### 2.6 新しい能力を足すときにやること（この作りが出来たあと）
 

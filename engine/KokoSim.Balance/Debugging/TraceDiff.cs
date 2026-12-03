@@ -62,6 +62,9 @@ public static class TraceDiff
         public double MeanVelocityKmh { get; init; }
         public double MeanSwingProbability { get; init; }
         public Dictionary<string, long> PitchTypes { get; init; } = new();
+        /// <summary>入力の袋（<c>in</c>）・途中の袋（<c>mid</c>）の名前ごとの平均（設計書25 §2.5）。名前順。袋を持つ行だけの平均。</summary>
+        public SortedDictionary<string, double> InputMeans { get; init; } = new();
+        public SortedDictionary<string, double> MidMeans { get; init; } = new();
 
         public double SwingRate => Pitches > 0 ? (double)Swings / Pitches : 0;
         public double ZoneRate => Pitches > 0 ? (double)InZone / Pitches : 0;
@@ -149,8 +152,12 @@ public static class TraceDiff
         long swings = 0, inZone = 0;
         double velo = 0, pSw = 0;
         var types = new Dictionary<string, long>();
+        var inputs = new BagMeans();
+        var mids = new BagMeans();
         foreach (var l in lines)
         {
+            inputs.Add(l.Json, "in");
+            mids.Add(l.Json, "mid");
             if (Read(l.Json, "bat.sw") == "true") swings++;
             if (Read(l.Json, "act.zone") == "true") inZone++;
             if (double.TryParse(Read(l.Json, "plan.kmh"), NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) velo += v;
@@ -167,7 +174,33 @@ public static class TraceDiff
             MeanVelocityKmh = n > 0 ? velo / n : 0,
             MeanSwingProbability = n > 0 ? pSw / n : 0,
             PitchTypes = types,
+            InputMeans = inputs.Means(),
+            MidMeans = mids.Means(),
         };
+    }
+
+    /// <summary>袋（名前→数値のオブジェクト）を回して名前ごとの平均を取る。名前は知らなくてよい（設計書25 §2.5）。</summary>
+    private sealed class BagMeans
+    {
+        private readonly SortedDictionary<string, (double Sum, long Count)> _acc = new();
+
+        public void Add(JsonElement pitch, string key)
+        {
+            if (!pitch.TryGetProperty(key, out var bag) || bag.ValueKind != JsonValueKind.Object) return;
+            foreach (var kv in bag.EnumerateObject())
+            {
+                if (kv.Value.ValueKind != JsonValueKind.Number) continue;
+                _acc.TryGetValue(kv.Name, out var cur);
+                _acc[kv.Name] = (cur.Sum + kv.Value.GetDouble(), cur.Count + 1);
+            }
+        }
+
+        public SortedDictionary<string, double> Means()
+        {
+            var m = new SortedDictionary<string, double>();
+            foreach (var (name, (sum, count)) in _acc) m[name] = sum / count;
+            return m;
+        }
     }
 
     public static string Report(Result r, string pathA, string pathB)
@@ -221,7 +254,30 @@ public static class TraceDiff
             r.DistB.PitchTypes.TryGetValue(k, out var y);
             Row(sb, c, k, x, y);
         }
+
+        BagTable(sb, c, "入力の袋（in・実効の能力の平均）", r.DistA.InputMeans, r.DistB.InputMeans);
+        BagTable(sb, c, "途中の袋（mid・解決式の途中の値の平均）", r.DistA.MidMeans, r.DistB.MidMeans);
         return sb.ToString();
+    }
+
+    private static void BagTable(
+        StringBuilder sb, CultureInfo c, string title, SortedDictionary<string, double> a, SortedDictionary<string, double> b)
+    {
+        if (a.Count == 0 && b.Count == 0) return;
+        sb.AppendLine();
+        sb.AppendLine("### " + title);
+        sb.AppendLine();
+        sb.AppendLine("| 名前 | A | B | 差 |");
+        sb.AppendLine("|---|---:|---:|---:|");
+        var names = new SortedSet<string>(a.Keys);
+        names.UnionWith(b.Keys);
+        foreach (var n in names)
+        {
+            var hasA = a.TryGetValue(n, out var x);
+            var hasB = b.TryGetValue(n, out var y);
+            var diff = hasA && hasB ? string.Create(c, $"{y - x:+0.0000;-0.0000;0.0000}") : "-";
+            sb.AppendLine(string.Create(c, $"| {n} | {(hasA ? x.ToString("F4", c) : "-")} | {(hasB ? y.ToString("F4", c) : "-")} | {diff} |"));
+        }
     }
 
     private static void Row(StringBuilder sb, CultureInfo c, string label, long a, long b)

@@ -86,6 +86,9 @@ public static class TraceJson
           .Append(",\"gear\":").Append(Str(t.Gear.ToString()))
           .Append(",\"pol\":").Append(Str(t.Policy.ToString())).Append('}');
 
+        Bag(sb, "in", t.Inputs);
+        Bag(sb, "mid", t.Mids);
+
         if (t.ChosenSign is not null || t.SignCandidatesCsv is not null)
         {
             sb.Append(",\"ai\":{\"sign\":").Append(t.ChosenSign is null ? "null" : Str(t.ChosenSign))
@@ -97,6 +100,19 @@ public static class TraceJson
           .Append(",\"d\":").Append(Int(t.RngDrawsInPitch)).Append('}')
           .Append(",\"forced\":").Append(Bool(t.Forced))
           .Append('}');
+    }
+
+    /// <summary>名前つきの値の袋（設計書25 §2.5）。キーは袋の名前そのまま・追加順。空なら何も書かない。</summary>
+    private static void Bag(StringBuilder sb, string key, TraceBag bag)
+    {
+        if (bag.Count == 0) return;
+        sb.Append(",\"").Append(key).Append("\":{");
+        for (var i = 0; i < bag.Count; i++)
+        {
+            if (i > 0) sb.Append(',');
+            sb.Append(Str(bag[i].Key)).Append(':').Append(Num(bag[i].Value, 4));
+        }
+        sb.Append('}');
     }
 
     public static string Pa(PaTrace t)

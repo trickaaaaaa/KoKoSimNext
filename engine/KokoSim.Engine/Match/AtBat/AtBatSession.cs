@@ -61,6 +61,10 @@ public sealed class AtBatSession
     // 投球開始時のカウント（観測用。RecordPitch はカウント加算「後」に呼ばれるため控えておく）。
     private int _ballsAtPitchStart;
     private int _strikesAtPitchStart;
+    // 観測の袋（設計書25 §2.5）の元になる、この球の実効の打者能力（球種のスキル補正後）と球種の見慣れ度。
+    // 参照を控えるだけ＝トレースが無効でもコストは無い。袋の中身は RecordPitch が CaptureTrace のときだけ組む。
+    private BatterAttributes _batterThisPitch = null!;
+    private double? _pitchFamiliarityThisPitch;
     // 強制発動で固定された打席結果（設計書17 §6.1, F4）。デバッグ経路からのみ設定される。
     private PlateAppearanceResult? _forcedResult;
 
@@ -301,6 +305,8 @@ public sealed class AtBatSession
         var pitchIndex = _pitchCount; // 0始まりの投球番号（従来ループの pitch 変数）
         _pitchCount = pitchIndex + 1; // 従来の pitch + 1（=消費球数）
         _ballsAtPitchStart = _balls;   // 観測用（設計書17 §4.1）。以降のカウント加算より前の値。
+        _batterThisPitch = batter;
+        _pitchFamiliarityThisPitch = null;
         _strikesAtPitchStart = _strikes;
         _forcedTakeThisPitch = _forcedSwingThisPitch = false;
 
@@ -330,8 +336,10 @@ public sealed class AtBatSession
         // 速球打ち・変化球打ち（設計書10 §2.1・issue #907）: 球種が決まったこの球だけ実効ミート・選球眼を補正する。
         // 乱数非消費＝判定の乱数順は不変。スキルなしは同じインスタンス＝恒等。
         batter = ctx.Skills.ForPitch(batter, plan.Type);
+        _batterThisPitch = batter;
 
         var pitchFamiliarityLevel = ctx.PitchFamiliarity?.Level(plan.Type);
+        _pitchFamiliarityThisPitch = pitchFamiliarityLevel;
         ctx.PitchFamiliarity?.Advance(plan.Type, batting.PitchFamiliarityDecay);
 
         var loc = ControlScatter.Sample(plan.AimX, plan.AimY, pitcher.Control, pitcher.BaseControl, ctx.Pitching, rng);
@@ -737,7 +745,53 @@ public sealed class AtBatSession
             ExitVelocityKmh = ball?.ExitVelocityKmh,
             LaunchAngleDeg = ball?.LaunchAngleDeg,
             SprayAngleDeg = ball?.BearingDeg,
+            Inputs = TraceInputs(plan),
+            Mids = TraceMids(plan, inZone, pitchout, ball),
         });
+    }
+
+    /// <summary>
+    /// 入力の袋（設計書25 §2.5）: この球の実効の能力。名前は <see cref="Players.AbilityCatalog"/> の Id。
+    /// 球威・キレは投げた球種の有効軸だけ（ストレート＝球威・変化球＝キレ。設計書25 §4.5）。
+    /// </summary>
+    private Debugging.TraceBag TraceInputs(PitchPlan plan)
+    {
+        var b = _batterThisPitch;
+        var bag = new Debugging.TraceBag()
+            .Add("contact", b.Contact)
+            .Add("power", b.Power)
+            .Add("launch", b.LaunchTendency)
+            .Add("discipline", b.Discipline);
+        foreach (var slot in _pitcher.EffectiveRepertoire)
+        {
+            if (slot.Type != plan.Type) continue;
+            if (slot.Type == PitchType.Fastball) bag.Add("pitcher_stuff", slot.Power);
+            else bag.Add("pitcher_sharpness", slot.Sharpness);
+            break;
+        }
+        return bag
+            .Add("pitcher_control", _pitcher.Control)
+            .Add("pitcher_velocity", _pitcher.MaxVelocityKmh);
+    }
+
+    /// <summary>
+    /// 途中の袋（設計書25 §2.5）: 解決式の中間の値。乱数を使わない純関数の値と、解決済みの打球の値の写しだけ。
+    /// スイングしなかった球・ファウル以外の球にも「振ったらどうなるか」の値を載せる（球ごとの条件を揃えて平均を比べられる）。
+    /// ピッチアウトは打者が相手にしない球なので反応球速だけ。
+    /// </summary>
+    private Debugging.TraceBag TraceMids(PitchPlan plan, bool inZone, bool pitchout, Batting.BattedBall? ball)
+    {
+        var bag = new Debugging.TraceBag().Add("reaction_kmh", plan.ReactionKmh);
+        if (pitchout || _lastPitchFeatures is not { } features) return bag;
+
+        bag.Add("whiff_p", ContactModel.WhiffProbability(
+                _batterThisPitch, plan, features, inZone, _batting, _ctx.FamiliarityPa, _pitchFamiliarityThisPitch,
+                _ctx.LeftExperienceDeficit))
+           .Add("timing_offset_mean", ContactModel.TimingOffsetMean(_batterThisPitch, plan, features, _batting))
+           .Add("mean_launch_angle", _batting.MeanLaunchAngle(_batterThisPitch.LaunchTendency));
+        if (ball?.ContactQuality is { } quality) bag.Add("contact_quality", quality);
+        if (ball?.MaxExitVelocityKmh is { } maxExit) bag.Add("max_exit_kmh", maxExit);
+        return bag;
     }
 
     /// <summary>
