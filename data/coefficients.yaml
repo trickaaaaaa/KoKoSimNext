@@ -28,6 +28,7 @@ pitching:
     slope_cm_per_point: 0.22
     min_sigma_cm: 2.0
     extra_below_cm_per_point: 0.27  # 制球50未満だけ σ に ＋これ×(50−C)（issue #1589・低制球を四球で崩れる投手に）
+    extra_above_cm_per_point: 0.25  # 制球50超だけ σ から −これ×(C−50)（issue #1988・50超の伸びを強める。batting.aim_spread_control_slope_per_point と同時に上げないと四球の床が消える＝両方のコメント参照）
   # 死球（HBP, design-14 未決F・2026-07-20）: 散布結果が体側ウィンドウ（打者の内角側・高さ帯）へ入り
   # 回避に失敗した球。右打者はX負側・左打者（スイッチ含む）はX正側🟡
   hbp_body_edge_m: 0.45          # 体側ウィンドウの内縁|X|[m]（ゾーン半幅0.216+ボックス余白）
@@ -144,7 +145,7 @@ batting:
   aim_sigma_x_m: 0.10            # 投手の狙い散布σ（横）
   aim_sigma_y_m: 0.155           # 投手の狙い散布σ（縦）
   aim_spread_control_slope_below_per_point: 0.0  # 同じ倍率の制球50未満の側（issue #1589）。0＝真ん中へ寄せない。上の行は制球50以上だけに使う
-  aim_spread_control_slope_per_point: 0.008  # 制球の高い投手ほど隅を狙う・低い投手は真ん中を狙う＝狙い散布σ×max(0.5, 1+これ×(Control−50))。C50で恒等（issue walk-rate-floor-vs-elite-pitcher）
+  aim_spread_control_slope_per_point: 0.017  # 制球の高い投手ほど隅を狙う・低い投手は真ん中を狙う＝狙い散布σ×max(0.5, 1+これ×(Control−50))。C50で恒等（issue walk-rate-floor-vs-elite-pitcher。0.008→0.017 は issue #1988・pitching.control_to_sigma.extra_above_cm_per_point と同時に上げて四球の床を保つ。0.018以上はAbilityScaleLeakTestsが赤くなる境界＝詳細はC#既定のコメント）
   zone_swing_base: 0.68          # ゾーン内スイング率
   chase_base: 0.28               # ゾーン外追いかけ率
   chase_discipline_slope: 0.0045 # 選球眼→追いかけ抑制
@@ -2542,12 +2543,16 @@ roster:
   archetype_flamethrower_velocity: 30
   # 剛腕の制球は割合（オーナー決定「1＋2」2026-11-14）: 制球＝地力×factor＋control。足し算だと強豪校は地力が99へ溢れて
   # 制球77（B）になり荒れ球にならなかった。割合なら地力45→G・68→F・99→D（その学校で一番荒れている）。
-  archetype_flamethrower_control_factor: 0.55
+  # issue #1988（2026-12-04 オーナー決定「剛腕の生成を調整」）: 制球50超を強めたら、制球の低い剛腕だけ取り残され
+  # 剛腕−バランス型が +0.93 まで開いた（許容 0〜0.80）。荒れ球のランク（地力45/68/80/99→G/F/E/D）を守れる上限の
+  # 割合 0.58（→制球26/39/46/57。0.59だと地力68がE）＋キレ +3→+30 で戻す。実測（2400試合＠Lv68・バランス型3.57）:
+  # 0.55/+3 +0.93・0.55/+30 +0.55（キレは+30で99に張り付き頭打ち）・0.58/+3 +0.70・0.58/+15 +0.56・0.58/+30 +0.34。
+  archetype_flamethrower_control_factor: 0.58
   archetype_flamethrower_control: 0
   archetype_flamethrower_stamina: 0
   # issue #976（2026-11-15 オーナー決定「剛腕は平均すると少し弱い」を戻す）: キレ +30→+3。本塁打の校正で三振の多い型ほど
   # 相対的に失点が減り剛腕がバランス型より強くなった（Lv68 −0.21）。実測（1200試合）剛腕−バランス型 Lv55 +0.15・Lv68 +0.15・Lv80 +0.54。
-  archetype_flamethrower_pitch_rank: 3
+  archetype_flamethrower_pitch_rank: 30
   archetype_pinpoint_velocity: -24
   archetype_pinpoint_control: 12
   archetype_pinpoint_stamina: 2

@@ -587,6 +587,7 @@ public static class CoefficientsLoader
                 ControlSigmaSlopeCmPerPoint = s.SlopeCmPerPoint,
                 ControlSigmaMinCm = s.MinSigmaCm,
                 ControlSigmaExtraBelowCmPerPoint = s.ExtraBelowCmPerPoint,
+                ControlSigmaExtraAboveCmPerPoint = s.ExtraAboveCmPerPoint,
                 HbpBodyEdgeM = HbpBodyEdgeM,
                 HbpBodyBottomM = HbpBodyBottomM,
                 HbpBodyTopM = HbpBodyTopM,
@@ -648,6 +649,7 @@ public static class CoefficientsLoader
         public double SlopeCmPerPoint { get; set; } = 0.22;
         public double MinSigmaCm { get; set; } = 2.0;
         public double ExtraBelowCmPerPoint { get; set; } = 0.27;
+        public double ExtraAboveCmPerPoint { get; set; } = 0.25;
     }
 
     private sealed class BattingDto

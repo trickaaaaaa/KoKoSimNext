@@ -35,7 +35,18 @@ public sealed record BattingCoefficients
     /// <para>0.008＝実測（matchup grid・6,000打席×seed42/2024）: P80 vs B30 の BB% 1→3%・P90 vs B75 1→7%・P50 vs B45 は 8% のまま。
     /// K% は P80/B30 44→43%・P90/B30 46→45%（帯内）。母集団（atbat_10k）の BB% は 9.7/9.1→9.8/9.2 で帯（≤10%）内。
     /// 0.010 だと seed42 が 10.1% で天井を超え、0.017 だと P90 vs B75 が 17% まで膨らむ。</para>
-    public double AimSpreadControlSlopePerPoint { get; init; } = 0.008;
+    ///
+    /// <para>0.017（issue #1988・2026-12-02 オーナー決定）: 制球50超の伸びを強めるため
+    /// <see cref="KokoSim.Engine.Match.Pitching.PitchingCoefficients.ControlSigmaExtraAboveCmPerPoint"/> を新設して
+    /// 実行散布（狙った点からのブレ）を50超だけ追加で縮めた。その副作用で A/S投手 vs 格下打者の四球が
+    /// ほぼ0へ消える（P80vsB30 3%→1%・P90vsB75 5%→1%、walk-rate-floor-vs-elite-pitcher の再発）ため、
+    /// この値も 0.008→0.017 へ同時に上げて狙いの隅散らしを強め、床を取り戻す（0.008 のままだと床の帯 walk_rate_p80_b30
+    /// min 0.02/walk_rate_p90_b75 min 0.03 を割る）。0.018 以上は <c>AbilityScaleLeakTests</c>（ai-smallball seed 12）が
+    /// 赤くなる＝物差し上げ幅Δの往復で非ゼロの桁が出る既存の境界ケース1件がこの傾きで初めて見える値まで広がる
+    /// （issue #1988 で見つけた・Δ往復そのものの不具合は未調査のまま・0.017 はこの境界の外）。
+    /// 実測（6,000打席×seed42/2024）: P80vsB30 BB% 2.08-2.27%（帯 0.02-0.08 内・床すれすれ）・
+    /// P90vsB75 BB% 8.5-9.5%（帯 0.03-0.13 内）・P50vsB45 は 6.6% で不変（50以下は無改変）。</para>
+    public double AimSpreadControlSlopePerPoint { get; init; } = 0.017;
 
     /// <summary>
     /// 狙い散布σの倍率の傾きのうち、制球50未満の側（issue #1589）。倍率 ＝ max(0.5, 1 + この値 × (Control−50))。
