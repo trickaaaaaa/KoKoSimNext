@@ -515,7 +515,7 @@ namespace KokoSim.Unity.Training
                 NumText = NumTextAt(i),
                 BenchOut = src.UniformNumber == 0,
                 GradeYear = src.Grade,
-                HandLabel = HandednessLabels.Combined(src.Throws, src.Bats),
+                HandLabel = HandednessLabels.Combined(src.Throws, src.Bats, src.ThrowingStyle),
                 Strength = PlayerStrengthProfile.Compute(src, Coeff),
                 PresetJp = _delegated[i] ? "委任" : PresetJp(PlanOf(i).Preset),
                 Chips = AllocationChips(i),
@@ -568,7 +568,7 @@ namespace KokoSim.Unity.Training
                     view.Nominations.Add(new NominationSlot
                     {
                         Index = idx, NumText = NumTextAt(idx), Name = p.Name,
-                        GradeYear = p.Grade, HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
+                        GradeYear = p.Grade, HandLabel = HandednessLabels.Combined(p.Throws, p.Bats, p.ThrowingStyle),
                     });
                 }
                 else view.Nominations.Add(new NominationSlot());
@@ -580,7 +580,7 @@ namespace KokoSim.Unity.Training
             var sel = _roster[_selected];
             view.SelNumText = NumTextAt(_selected);
             view.SelGradeYear = sel.Grade;
-            view.SelHand = HandednessLabels.Combined(sel.Throws, sel.Bats);
+            view.SelHand = HandednessLabels.Combined(sel.Throws, sel.Bats, sel.ThrowingStyle);
             view.SelStrength = PlayerStrengthProfile.Compute(sel, Coeff);
             view.SelNominated = sel.IndividualCoaching;
             view.DelegateOn = _delegated[_selected];

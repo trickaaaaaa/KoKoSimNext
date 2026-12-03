@@ -207,7 +207,7 @@ namespace KokoSim.Unity.Players
                 Number = p.UniformNumber > 0 ? p.UniformNumber.ToString(Ci) : "—",
                 Name = p.Name,
                 GradeYear = p.Grade,
-                ThrowsBats = HandednessLabels.Combined(p.Throws, p.Bats),
+                ThrowsBats = HandednessLabels.Combined(p.Throws, p.Bats, p.ThrowingStyle),
                 IsCaptain = p.IsCaptain,
             };
             // 故障（設計書03 §3.5: 常に可視）。文言は engine のカタログ由来（InjuryLabel が単一ソース）。

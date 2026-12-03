@@ -2888,3 +2888,27 @@ screens:
       - click: .pa-tab[1]
       - wait: 5
       - shot: 05-analytics-pitching
+
+  # ── 投打の表記に投法が続く（issue #1974・2026-12-03 オーナー決定）。「右投左打・サイドスロー」が狭い欄でも切れないか ──
+  # 1人目と2人目を横手に、2人目は6文字の名前＋両打。投法は全選手に出る（上手投げは「オーバースロー」）
+  - id: throwing-style-label-1974
+    name: "投打の表記に投法（サイドスロー／オーバースロー）が続く：選手詳細・練習・メンバー設定・スタメン設定（issue #1974）"
+    size: {w: 1600, h: 1500}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - set: {RosterService.Active.0.ThrowingStyle: Sidearm, RosterService.Active.1.ThrowingStyle: Sidearm, RosterService.Active.1.Name: "長谷川　虎太郎", RosterService.Active.1.Bats: Switch}
+      - set: {PlayerSelection.Index: 1, PlayerSelection.Pinned: true}
+      - show: PlayerList
+      - wait: 5
+      - shot: 01-player-detail
+      - show: TrainingPlan
+      - wait: 5
+      - shot: 02-training
+      - show: MemberSetting
+      - wait: 5
+      - shot: 03-member
+      - call: NewTeamService.Skip()
+      - show: LineupSetting
+      - wait: 5
+      - shot: 04-lineup

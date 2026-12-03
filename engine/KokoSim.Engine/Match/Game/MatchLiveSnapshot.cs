@@ -27,11 +27,13 @@ namespace KokoSim.Engine.Match.Game;
 /// <param name="Grade">学年（1-3）。両校とも <see cref="Player.Grade"/> から引ける（相手校も生成時に採番済み）。</param>
 /// <param name="Throws">投げる手。3D守備ビューが左投げの野手を左右反転して描くのに使う（issue #795）。</param>
 /// <param name="HomeRuns">今日の本塁打（打者の帯の通算＋本日の合算に使う・issue #1743）。</param>
+/// <param name="Style">投法（投打の表記「右投左打・サイドスロー」用・issue #1974）。</param>
 /// <param name="StolenBases">今日の盗塁（走者として決めたぶん。その選手が次に打席に立ったとき帯に出る・issue #1743）。</param>
 public sealed record LiveBatterSlot(
     int Order, int? SourceId, int Number, string Name, FieldPosition Position, Handedness Bats,
     int AtBats, int Hits, int Rbi, string? ReplacedName, double ConditionValue = 0.0,
-    int Grade = 0, Handedness Throws = Handedness.Right, int HomeRuns = 0, int StolenBases = 0);
+    int Grade = 0, Handedness Throws = Handedness.Right, int HomeRuns = 0, int StolenBases = 0,
+    ThrowingStyle Style = ThrowingStyle.Overhand);
 
 /// <summary>ライブ観戦の現投手の今日の成績。通算防御率は Shell 側で (校ID, <see cref="SourceId"/>) から join する。</summary>
 /// <param name="SourceId">校内選手ID（両校とも持つ。校をまたいで一意ではない, issue #634）。</param>
@@ -82,7 +84,8 @@ public sealed record LivePitcherToday(
     int Grade = 0, int ReliefOrder = 1, double StaminaRemaining = 1.0, int PendingPitches = 0,
     int Walks = 0, int HitByPitch = 0, int EarnedRuns = 0,
     double StaminaTarget = 0.0, int WeeklyPitchesPrior = 0, int WeeklyPitchLimit = int.MaxValue,
-    Handedness Bats = Handedness.Right);
+    Handedness Bats = Handedness.Right,
+    ThrowingStyle Style = ThrowingStyle.Overhand);
 
 /// <summary>
 /// 1チームのライブ観戦スナップショット（現在の打順9人＋現投手＋控え）。

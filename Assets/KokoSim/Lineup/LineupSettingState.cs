@@ -678,7 +678,7 @@ namespace KokoSim.Unity.Lineup
                     IsDhSlot = _usesDh && i == DhSlot,
                     Name = p.Name,
                     GradeYear = p.Grade,
-                    HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
+                    HandLabel = HandednessLabels.Combined(p.Throws, p.Bats, p.ThrowingStyle),
                     AvgText = bat.Avg,
                     AvgHigh = bat.High,
                     HomeRunsText = bat.Hr,
@@ -706,7 +706,7 @@ namespace KokoSim.Unity.Lineup
                 v.StartingPitcherNumber = sp.UniformNumber;
                 v.StartingPitcherIsCaptain = sp.IsCaptain;
                 v.StartingPitcherGradeYear = sp.Grade;
-                v.StartingPitcherHandLabel = HandednessLabels.Combined(sp.Throws, sp.Bats);
+                v.StartingPitcherHandLabel = HandednessLabels.Combined(sp.Throws, sp.Bats, sp.ThrowingStyle);
                 v.StartingPitcherEraText = pit.Era;
                 v.StartingPitcherInningsText = pit.Ip;
                 v.StartingPitcherStrikeoutsText = pit.K;
@@ -730,7 +730,7 @@ namespace KokoSim.Unity.Lineup
                     UniformNumber = p.UniformNumber,
                     Name = p.Name,
                     GradeYear = p.Grade,
-                    HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
+                    HandLabel = HandednessLabels.Combined(p.Throws, p.Bats, p.ThrowingStyle),
                     IsPicked = _picked == i && _pickKind == PickKind.OrderPlayer,
                     Injury = KokoSim.Unity.Shell.InjuryLabel.Chip(p),
                     Promise = PromiseChip(p, breaking),

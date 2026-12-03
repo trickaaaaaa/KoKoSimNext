@@ -25,4 +25,11 @@ public sealed class HandednessLabelsTests
     [InlineData(Handedness.Right, Handedness.Switch, "右投両打")]
     public void Combined_Label(Handedness throws, Handedness bats, string expected)
         => Assert.Equal(expected, HandednessLabels.Combined(throws, bats));
+
+    [Theory]
+    [InlineData(Handedness.Right, Handedness.Left, ThrowingStyle.Sidearm, "右投左打・サイドスロー")]
+    [InlineData(Handedness.Left, Handedness.Left, ThrowingStyle.Overhand, "左投左打・オーバースロー")]
+    [InlineData(Handedness.Right, Handedness.Right, ThrowingStyle.Underhand, "右投右打・アンダースロー")]
+    public void Combined_WithStyle_Label(Handedness throws, Handedness bats, ThrowingStyle style, string expected)
+        => Assert.Equal(expected, HandednessLabels.Combined(throws, bats, style));
 }
