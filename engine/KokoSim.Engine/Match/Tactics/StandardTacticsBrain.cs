@@ -254,9 +254,11 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
         var estimate = StealResolver.ExpectedSuccessProbability(runner, catcher, pitcher, _br, target: target,
             pitcherQuickOffsetSeconds: SkillModel.QuickDeliveryOffsetSeconds(pitcher.Skills, _skills));
         var margin = estimate - minSuccess;
+        // 乱数は余裕の符号に関わらず常に1本引く（0付近の浮動小数点誤差で引く本数が割れ、乱数の並びがずれるのを防ぐ・issue #2025）
+        var roll = rng.NextDouble();
         if (margin < 0.0) return null;
         var p = StealAttemptProbability(margin, attemptProb, _c.StealAttemptLogisticSteepness);
-        if (rng.NextDouble() >= p) return null;
+        if (roll >= p) return null;
         var start = estimate < _c.GambleStartMaxSuccess && rng.NextDouble() < _c.GambleStartProb
             ? StartType.Gamble
             : StartType.Normal;
