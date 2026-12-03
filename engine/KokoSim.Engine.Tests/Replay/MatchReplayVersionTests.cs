@@ -110,7 +110,9 @@ public sealed class MatchReplayVersionTests
             ["ExitVeloPerPower"] = ctx with { Batting = b with { ExitVeloPerPower = b.ExitVeloPerPower * 1.02 } },
             ["LaunchAngleSigma"] = ctx with { Batting = b with { LaunchAngleSigma = b.LaunchAngleSigma * 1.02 } },
             ["BearingPullPerTiming"] = ctx with { Batting = b with { BearingPullPerTiming = b.BearingPullPerTiming * 1.02 } },
-            ["LinerApexRangeRatio"] = ctx with { Fielding = f with { LinerApexRangeRatio = f.LinerApexRangeRatio * 1.02 } },
+            // issue #1988: 固定シード1件の判定境界に乗っていた1件だけが1.02倍では境界を越えなくなった
+            // （係数を変えるたびに起こり得る・この探索窓の固有のもろさ）。0.95倍へ変えて境界の反対側から確実に越える。
+            ["LinerApexRangeRatio"] = ctx with { Fielding = f with { LinerApexRangeRatio = f.LinerApexRangeRatio * 0.95 } },
         };
 
         var missed = changed

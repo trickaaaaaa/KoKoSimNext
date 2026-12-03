@@ -25,14 +25,30 @@ public sealed record PitchingCoefficients
     public double ControlSigmaExtraBelowCmPerPoint { get; init; } = 0.27;
 
     /// <summary>
+    /// 制球50超の側だけに足す散布σの傾き[cm/能力1]（issue #1988）。σ から この値×(C−50) を引く（=50超でσが
+    /// さらに縮む）。50未満の側（<see cref="ControlSigmaExtraBelowCmPerPoint"/>・issue #1589）は変えない対称の非対称項。
+    /// Zone%/F-Strike% は σ の飽和曲線（頭打ち）に乗るため、一次式の傾き一本だけだと 50→80 の伸びが 20→50 より
+    /// 頭打ちになる（後半÷前半 0.32〜0.40）。50超だけ追加でσを縮め、50超の伸びを強める（オーナー決定 2026-12-02）。
+    /// </summary>
+    ///
+    /// <para>0.25＝実測（ability-sweep --metrics・2000試合・pitcher_control 20→80）: Zone% 後半÷前半 0.32→0.73・
+    /// BB/9 0.25→0.34（8.80→1.29）。単独でこの値だけ上げると A/S投手 vs 格下打者（matchup grid）の四球が0へ消える
+    /// （walk-rate-floor-vs-elite-pitcher の再発）ため、<see cref="KokoSim.Engine.Match.Batting.BattingCoefficients.AimSpreadControlSlopePerPoint"/>
+    /// も 0.008→0.017 へ同時に上げて床を保つ（そちらのコメントに実測。0.017が上限＝0.018以上は別件の既存境界ケースに当たる）。
+    /// 0.30 超だと P90vsB75 の四球率が帯上限（0.13）を割る側へ振れる。</para>
+    public double ControlSigmaExtraAboveCmPerPoint { get; init; } = 0.25;
+
+    /// <summary>
     /// コントロール表示値(1〜100)から本塁面での投球散布の標準偏差σ[m]を求める。
-    /// 設計書02 §1.2: σ = 30 − C×0.22 [cm]（例: C50→19cm, C100→8cm）。制球50未満は ＋extra×(50−C)（issue #1589）。
+    /// 設計書02 §1.2: σ = 30 − C×0.22 [cm]（例: C50→19cm, C100→8cm）。制球50未満は ＋extraBelow×(50−C)（issue #1589）、
+    /// 制球50超は −extraAbove×(C−50)（issue #1988）。
     /// </summary>
     public double ControlSigmaMeters(int control) => ControlSigmaMeters(control, control);
 
     /// <summary>
     /// 試合中の実効制球 <paramref name="control"/>（疲れ・重圧込み）と、本来の制球 <paramref name="baseControl"/> から σ[m] を求める。
     /// 一次式は実効制球で、制球50未満の上乗せ（issue #1589）は本来の制球で決める＝ばてた好投手には上乗せが乗らない。
+    /// 50超の上乗せ（issue #1988）は実効制球で決める＝一次式と同じ扱い（疲れで50を割れば消える・従来と同じ一次式に戻る）。
     /// </summary>
     public double ControlSigmaMeters(int control, int baseControl)
     {
@@ -40,6 +56,10 @@ public sealed record PitchingCoefficients
         if (baseControl < 50)
         {
             cm += ControlSigmaExtraBelowCmPerPoint * (50 - baseControl);
+        }
+        if (control > 50)
+        {
+            cm -= ControlSigmaExtraAboveCmPerPoint * (control - 50);
         }
         if (cm < ControlSigmaMinCm)
         {
