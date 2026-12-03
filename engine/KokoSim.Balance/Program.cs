@@ -45,6 +45,7 @@ internal static class CommandLine
             "save-growth" => RunSaveGrowth(args[1..]),
             "skill-acquisition" => RunSkillAcquisition(args[1..]),
             "pitch-around" => RunPitchAround(args[1..]),
+            "sidearm-profile" => RunSidearmProfile(args[1..]),
             "calibrate" => RunCalibrate(args[1..]),
             "infield-timing" => RunInfieldTiming(args[1..]),
             "infield-hit-profile" => RunInfieldTiming(args[1..], profile: true),
@@ -203,6 +204,29 @@ internal static class CommandLine
     /// 統計帯は平均的なチーム同士しか測らないので、効いていない／逆向きの能力は帯が緑のまま残る。
     /// </summary>
     /// <summary>くさい所（issue #872）の効果測定: 強打者×制球3段で「方針なし／くさい所」を比べる。</summary>
+    private static int RunSidearmProfile(string[] args)
+    {
+        var atBats = 100_000;
+        var seed = 42UL;
+        string? reportPath = null;
+        string? coefficientsPath = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--atbats": atBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        var report = SidearmProfile.Report(atBats, seed, coefficientsPath);
+        if (reportPath is not null) WriteReportFile(reportPath, report);
+        Console.WriteLine(report);
+        return 0;
+    }
+
     private static int RunPitchAround(string[] args)
     {
         var atBats = 200_000;
@@ -1201,6 +1225,7 @@ internal static class CommandLine
         Console.WriteLine("                  # ティア格子（強度30〜60の総当たり）＋実プレイの自校vs相手校＋ランク式の食い違い（issue #536・計測のみ）");
         Console.WriteLine("  defense-sensitivity [--games N] [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--cache path] [--budget-sec S]");
         Console.WriteLine("                  # 走力・守備を20/50/80/100に固定した守備側の失点・BABIP・アウト率＋打撃±30との比較（issue #832・計測のみ）");
+        Console.WriteLine("  sidearm-profile [--atbats N] [--seed S] [--report path] [--coefficients ...]   # 投法（サイドスロー）の効き目（issue #1974）");
         Console.WriteLine("  pitch-around    [--atbats N] [--seed S] [--report path] [--coefficients ...]   # くさい所（縁狙い）の効果測定（issue #872）");
         Console.WriteLine("  ability-sweep   [--games N]   [--seed S] [--report path] [--coefficients ...] [--targets data/balance-targets.yaml] [--only id,id] [--metrics] [--steps N]");
         Console.WriteLine("                  [--pairs] [--extremes]   # 組み合わせ（yaml の pairs の四隅）／極端な値（表示1・99）の章だけ出す（設計書25 段階5）");
