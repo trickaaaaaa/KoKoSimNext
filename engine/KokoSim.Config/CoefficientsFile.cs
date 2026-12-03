@@ -579,6 +579,7 @@ public static class CoefficientsLoader
         public double GearCoastStaminaFactor { get; set; } = D.GearCoastStaminaFactor;
         // 投法（サイドスロー, 設計書02 §2.2・issue #1974）
         public double SidearmTiltShiftDeg { get; set; } = D.SidearmTiltShiftDeg;
+        public double SidearmSliderRpmScale { get; set; } = D.SidearmSliderRpmScale;
         public double SidearmReleaseHeightM { get; set; } = D.SidearmReleaseHeightM;
         public double SidearmReleaseLateralM { get; set; } = D.SidearmReleaseLateralM;
 
@@ -613,6 +614,7 @@ public static class CoefficientsLoader
                 GearCoastVelocityPenaltyKmh = GearCoastVelocityPenaltyKmh,
                 GearCoastStaminaFactor = GearCoastStaminaFactor,
                 SidearmTiltShiftDeg = SidearmTiltShiftDeg,
+                SidearmSliderRpmScale = SidearmSliderRpmScale,
                 SidearmReleaseHeightM = SidearmReleaseHeightM,
                 SidearmReleaseLateralM = SidearmReleaseLateralM,
             };

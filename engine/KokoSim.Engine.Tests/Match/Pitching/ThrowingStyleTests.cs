@@ -37,6 +37,21 @@ public sealed class ThrowingStyleTests
     }
 
     [Fact]
+    public void SidearmSlider_SweepsClearlyMore_ThanOverhand()
+    {
+        // 軸の寄せだけでは -80° のスライダーは横幅がほぼ増えない（35°でも +0.5cm）。曲がる回転の倍率で
+        // 横幅をはっきり広げる（issue #1974・2026-12-04 オーナー判断）。倍率1.0なら寄せだけの値に戻ること。
+        var overhand = System.Math.Abs(TrajFor(PitchType.Slider, ThrowingStyle.Overhand).InducedHorizontalBreakM);
+        var sidearm = System.Math.Abs(TrajFor(PitchType.Slider, ThrowingStyle.Sidearm).InducedHorizontalBreakM);
+        Assert.True(sidearm > overhand * 1.15, $"横手のスライダー({sidearm:F3}m)は上手({overhand:F3}m)より15%以上大きく曲がるはず");
+
+        var noScale = new PitchingCoefficients { SidearmSliderRpmScale = 1.0 };
+        var spin = PitchSpinModel.SpinFor(noScale, PitchType.Slider, 50, 50, ThrowingStyle.Sidearm);
+        var plain = PitchSimulator.Simulate(new PitchSpec { SpeedKmh = 140.0 * Coeff.AxisFor(PitchType.Slider).SpeedRatio, SpinRadPerSec = spin }, Aero, Mound);
+        Assert.True(System.Math.Abs(plain.InducedHorizontalBreakM) < sidearm, "倍率を1.0にすると横幅が戻る（倍率が効いている）");
+    }
+
+    [Fact]
     public void Fastball_HasSmallerHop_WhenSidearm()
     {
         var overhand = TrajFor(PitchType.Fastball, ThrowingStyle.Overhand);

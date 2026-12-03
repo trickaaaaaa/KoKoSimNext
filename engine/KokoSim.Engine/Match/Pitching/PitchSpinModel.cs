@@ -35,7 +35,9 @@ public static class PitchSpinModel
     public static Vector3D NominalSpin(PitchingCoefficients c, PitchType type, ThrowingStyle style = ThrowingStyle.Overhand)
     {
         var axis = c.AxisFor(type);
-        return PitchSpec.SpinFromRpmAndTilt(c.SpinRpmBase * axis.RpmScale, TiltForStyle(axis.TiltDeg, style, c));
+        // 横手のスライダーは曲がる回転を増やす（軸は既に真横近くで寄せが効かない。issue #1974）。
+        var styleScale = style == ThrowingStyle.Sidearm && type == PitchType.Slider ? c.SidearmSliderRpmScale : 1.0;
+        return PitchSpec.SpinFromRpmAndTilt(c.SpinRpmBase * axis.RpmScale * styleScale, TiltForStyle(axis.TiltDeg, style, c));
     }
 
     /// <summary>キレ → ストレートからの外れの倍率 g（キレ50で1・下限0）。</summary>

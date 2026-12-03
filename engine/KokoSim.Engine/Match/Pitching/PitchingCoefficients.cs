@@ -184,6 +184,9 @@ public sealed record PitchingCoefficients
     // 常に0＝恒等（不変条件#1・#4。C#既定は data/coefficients.yaml pitching.sidearm_* と一致）。
     /// <summary>横手の回転軸シフト量[deg]（0で上手投げと恒等）。</summary>
     public double SidearmTiltShiftDeg { get; init; } = 25.0;
+    /// <summary>横手のスライダーの曲がる回転（rpm）の倍率（1.0で上手と同じ）。スライダーの軸は既に-80°で
+    /// <see cref="SidearmTiltShiftDeg"/> の寄せが10°で止まり横幅が増えないため、回転の量で横へ滑らせる（issue #1974）。</summary>
+    public double SidearmSliderRpmScale { get; init; } = 1.25;
     /// <summary>横手のリリース高さ[m]（既定1.8mより低い。観測用の弾道（3D・タイムライン）にのみ効く＝判定は回転軸だけで決まる）。</summary>
     public double SidearmReleaseHeightM { get; init; } = 1.1;
     /// <summary>横手のリリース横オフセット[m]（投げ腕側。観測専用）。</summary>
