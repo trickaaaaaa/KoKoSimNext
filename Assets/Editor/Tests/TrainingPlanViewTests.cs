@@ -44,7 +44,7 @@ namespace KokoSim.EditorTests
             }, fielder);
             CollectionAssert.AreEqual(new[]
             {
-                AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank, AbilityKind.Stuff,
+                AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank,
             }, pitcher);
         }
 

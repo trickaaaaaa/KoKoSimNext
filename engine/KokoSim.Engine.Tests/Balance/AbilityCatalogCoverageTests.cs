@@ -88,9 +88,11 @@ public class AbilityCatalogCoverageTests
             .Select(a => a.Id).ToHashSet();
         Assert.Contains("launch", hiddenIds);
         Assert.Contains("discipline", hiddenIds);
+        Assert.Contains("pitcher_stuff", hiddenIds);
         Assert.True(KokoSim.Engine.Season.AbilityKinds.IsHidden(KokoSim.Engine.Season.AbilityKind.LaunchTendency));
         Assert.True(KokoSim.Engine.Season.AbilityKinds.IsHidden(KokoSim.Engine.Season.AbilityKind.Discipline));
-        Assert.Equal(2, KokoSim.Engine.Season.AbilityKinds.All.Count(KokoSim.Engine.Season.AbilityKinds.IsHidden));
+        Assert.True(KokoSim.Engine.Season.AbilityKinds.IsHidden(KokoSim.Engine.Season.AbilityKind.Stuff));
+        Assert.Equal(3, KokoSim.Engine.Season.AbilityKinds.All.Count(KokoSim.Engine.Season.AbilityKinds.IsHidden));
     }
 
     [Fact]

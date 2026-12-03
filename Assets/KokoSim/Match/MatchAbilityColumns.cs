@@ -27,7 +27,7 @@ namespace KokoSim.Unity.Match
         public AbilityColumnKind Kind = AbilityColumnKind.Rank;
 
         /// <summary>
-        /// 持ち球チャートのストレートに同じ値が出る列（球速・球威, issue #560 / #1033）。
+        /// 持ち球チャートのストレートに同じ値が出る列（球速, issue #560）。
         /// チャートが出る所（交代モーダルの比較表・チャート付きの詳細）では表から落とし、
         /// チャートの無い一覧では出す。
         /// </summary>
@@ -47,7 +47,7 @@ namespace KokoSim.Unity.Match
     /// <b>同じ表・同じ並び</b>を引く＝画面をまたいでも項目の順が変わらない。</para>
     ///
     /// <para>ラベルは <see cref="AbilityLabels"/>、ランクは <c>Tiers.FromStrength</c>、
-    /// スタミナ・球威・球速の逆変換は engine の <see cref="PitcherAttributes"/> に委ねる
+    /// スタミナ・球速の逆変換は engine の <see cref="PitcherAttributes"/> に委ねる
     /// ＝ここで式を作り直さない（不変条件#1）。</para>
     ///
     /// <para><b>読むだけ</b>＝engine を一切変更しない。乱数も引かないので決定論・統計帯に影響しない。</para>
@@ -75,10 +75,9 @@ namespace KokoSim.Unity.Match
 
         /// <summary>
         /// 投手能力の列。並び・項目はエンジンの単一ソース <c>AbilityKinds.Pitching</c>
-        /// （球速/制球/スタミナ/キレ/球威）に合わせ、精神力（AbilityKind 外）を末尾に足す。
-        /// <b>球速・球威は <see cref="AbilityColumn.OnPitchChart"/></b>＝交代モーダルの比較表には出さず
-        /// （持ち球チャートのストレートに添える球速 km/h・ストレートのランク＝球威, issue #560 / #1033）、
-        /// 一覧にはチャートが無いので出す。
+        /// （球速/制球/スタミナ/キレ）に合わせ、精神力（AbilityKind 外）を末尾に足す。球威は見えない能力なので列に持たない（issue #1976）。
+        /// <b>球速は <see cref="AbilityColumn.OnPitchChart"/></b>＝交代モーダルの比較表には出さず
+        /// （持ち球チャートのストレートに添える球速 km/h, issue #560）、一覧にはチャートが無いので出す。
         /// </summary>
         public static readonly IReadOnlyList<AbilityColumn> Pitcher = new[]
         {
@@ -86,7 +85,6 @@ namespace KokoSim.Unity.Match
             Col(AbilityKind.Control, "制", p => p?.Pitching?.Control ?? -1),
             Col(AbilityKind.Stamina, "ス", Stamina),
             Col(AbilityKind.PitchRank, "キ", p => p?.Pitching?.PitchRank ?? -1),
-            OnChart(Col(AbilityKind.Stuff, "威", Stuff)),
             Raw("精神力", "精", p => p?.Mental ?? -1),
         };
 
@@ -117,18 +115,6 @@ namespace KokoSim.Unity.Match
         public static int Stamina(Player p)
             => p?.Pitching == null ? -1 : PitcherAttributes.LevelFromStaminaPitches(p.Pitching.StaminaPitches);
 
-        /// <summary>
-        /// 球威＝ストレートの有効軸（issue #274）。試合用の Player は育成能力を持たないので、
-        /// レパートリーのストレート枠の Power から引く（RosterTeamBuilder が Stuff レベルを入れている値）。
-        /// </summary>
-        public static int Stuff(Player p)
-        {
-            if (p?.Pitching == null) return -1;
-            foreach (var slot in p.Pitching.EffectiveRepertoire)
-                if (slot.Type == PitchType.Fastball) return slot.Power;
-            return -1;
-        }
-
         /// <summary>球速[km/h]（四捨五入）。Level→km/h の式は <see cref="PitcherAttributes"/> にしか置かない。</summary>
         public static int VelocityKmh(Player p)
             => p?.Pitching == null ? -1 : (int)Math.Round(p.Pitching.MaxVelocityKmh);
@@ -137,7 +123,7 @@ namespace KokoSim.Unity.Match
 
         /// <summary>
         /// 2人ぶんの比較行（<c>msub-cmp-rows</c> が引く）。<see cref="AbilityColumn.OnPitchChart"/> の列は
-        /// 落とす＝球速・球威はカードの持ち球チャートが担当し、表に二度出さない（issue #560 / #1033）。
+        /// 落とす＝球速はカードの持ち球チャートが担当し、表に二度出さない（issue #560）。
         /// </summary>
         public static IEnumerable<(string Label, int A, int B)> CompareRows(
             Player a, Player b, bool pitcherView)

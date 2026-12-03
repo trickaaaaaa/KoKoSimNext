@@ -11,9 +11,9 @@ namespace KokoSim.Engine.Tests.Season;
 public sealed class AbilityCompareTabsTests
 {
     [Fact]
-    public void PitcherAbilities_MatchesAbilityKindsPitching()
+    public void PitcherAbilities_AreAbilityKindsPitchingWithoutTheHiddenStuff()
     {
-        Assert.Equal(AbilityKinds.Pitching, AbilityCompareTabs.PitcherAbilities);
+        Assert.Equal(AbilityKinds.Pitching.Where(k => k != AbilityKind.Stuff), AbilityCompareTabs.PitcherAbilities);
     }
 
     [Fact]

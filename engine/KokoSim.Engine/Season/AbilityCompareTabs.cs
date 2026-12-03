@@ -24,8 +24,8 @@ public static class AbilityCompareTabs
         AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy,
     };
 
-    /// <summary>投手能力タブの AbilityKind（<see cref="AbilityKinds.Pitching"/> と同一）。</summary>
-    public static readonly AbilityKind[] PitcherAbilities = AbilityKinds.Pitching;
+    /// <summary>投手能力タブの AbilityKind（<see cref="AbilityKinds.Pitching"/> から見えない能力＝球威を除いたもの）。</summary>
+    public static readonly AbilityKind[] PitcherAbilities = System.Array.FindAll(AbilityKinds.Pitching, k => !AbilityKinds.IsHidden(k));
 
     public static AbilityKind[] AbilitiesFor(CompareTab tab) => tab == CompareTab.Fielder ? FielderAbilities : PitcherAbilities;
 }

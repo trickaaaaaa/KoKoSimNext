@@ -52,7 +52,7 @@ namespace KokoSim.Unity.Players
         public PitchType Type;
         public string Name = "";
         public string ShortName = "";  // 略記（狭い器＝比較カードの小型チャート用, issue #560）
-        public string Kire = "C";     // 有効軸ランク（ストレート=球威・変化球=キレ）→S〜G＝丸の数とチップ
+        public string Kire = "C";     // 有効軸ランク（ストレート=球威・変化球=キレ）→S〜G。画面に出るのは変化球のキレだけ（球威は見えない能力・issue #1976）
         public float AngleDeg;        // 変化の向き（右=0°・上=90°）。投げ手の反転済み（PitchTypeStyle.AngleFor）
         public bool IsFastball;
         // 旧 Velo/Move/Rpm（Statcast風の参考値）は廃止＝どの画面にも出しておらず、engine を通らない飾りの式
@@ -225,11 +225,11 @@ namespace KokoSim.Unity.Players
             // 投手能力・野手能力（両方表示：モック準拠）。
             // 球速はこの表に出さない＝すぐ下の持ち球チャートのストレートが km/h で出しているので、
             // 同じ値が同じカードに二度並んでいた（監督決定 2026-08-09, issue #560）。
-            // 球威もストレートのランクと同じ値なので出さない（issue #1033）。キレは変化球ごとにオフセットが乗り
+            // 球威は見えない能力なので出さない（回転数は分析画面にだけ出る・issue #1976）。キレは変化球ごとにオフセットが乗り
             // チャートの値と一致しないので残す。比較3画面（メンバー設定・スタメン設定・試合中の選手交代）も同じ扱い。
             v.PitcherAbilities.Add(Bar(p, AbilityKind.Control, AbilityLabels.Jp(AbilityKind.Control)));
             // 項目と並びはエンジンの単一ソース AbilityKinds.Pitching（球速/制球/スタミナ/キレ/球威）に合わせる
-            // （球速・球威だけはチャートに出るので例外）。
+            // （球速はチャートに出る・球威は見えない能力なので例外）。
             // スタミナは目安投球数でなく Level で出す＝比較パネル3画面と同じもの（監督決定 2026-08-09, issue #561）。
             v.PitcherAbilities.Add(Bar(p, AbilityKind.Stamina, AbilityLabels.Jp(AbilityKind.Stamina)));
             v.PitcherAbilities.Add(Bar(p, AbilityKind.PitchRank, AbilityLabels.Jp(AbilityKind.PitchRank)));
@@ -315,7 +315,7 @@ namespace KokoSim.Unity.Players
         {
             new[] { (AbilityKind.Contact, "batting"), (AbilityKind.Power, "power") },
             new[] { (AbilityKind.Velocity, "velocity"), (AbilityKind.Control, "pitching"), (AbilityKind.Stamina, "running"),
-                    (AbilityKind.PitchRank, "breaking"), (AbilityKind.Stuff, "strength") },
+                    (AbilityKind.PitchRank, "breaking") },
             new[] { (AbilityKind.Speed, "baserun"), (AbilityKind.ArmStrength, "throwing"), (AbilityKind.ThrowAccuracy, "bunt"),
                     (AbilityKind.Fielding, "defense"), (AbilityKind.Catching, "defpos") },
         };

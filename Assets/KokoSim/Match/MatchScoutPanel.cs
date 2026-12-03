@@ -256,8 +256,8 @@ namespace KokoSim.Unity.Match
                 if (skills != null) _detailHost.Add(skills);
             }
 
-            // 持ち球チャート（投手能力の見方のときだけ・両校）。球速・球威はストレートに出るので、
-            // チャートが出るときは能力の行から落とす（交代モーダルと同じ・issue #560 / #1033）。
+            // 持ち球チャート（投手能力の見方のときだけ・両校）。球速はストレートに出るので、
+            // チャートが出るときは能力の行から落とす（交代モーダルと同じ・issue #560）。
             List<PitchChartDatum> chart = null;
             if (d.ShowPitchChart) chart = _stats?.PitchChartOf(schoolId, p);
             var hasChart = chart != null && chart.Count > 0;

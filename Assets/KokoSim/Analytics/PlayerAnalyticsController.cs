@@ -550,8 +550,8 @@ namespace KokoSim.Unity.Analytics
         /// <summary>球種別の表に付ける幅（モックの列幅）と、値の下に棒を付ける列（割合の4列）。</summary>
         private static readonly Dictionary<string, int> PitchColumnWidth = new Dictionary<string, int>
         {
-            ["F1"] = 40, ["F2"] = 64, ["F3"] = 48, ["F4"] = 48, ["F6"] = 50, ["F7"] = 50, ["F8"] = 64,
-            ["F9"] = 58, ["F10"] = 64, ["F11"] = 40, ["F12"] = 46, ["F13"] = 40, ["F14"] = 48,
+            ["F1"] = 36, ["F2"] = 58, ["F3"] = 44, ["F4"] = 44, ["F5"] = 52, ["F6"] = 50, ["F7"] = 50, ["F8"] = 60,
+            ["F9"] = 58, ["F10"] = 60, ["F11"] = 38, ["F12"] = 42, ["F13"] = 40, ["F14"] = 44,
         };
         private static readonly HashSet<string> PitchColumnBars = new HashSet<string> { "F2", "F8", "F9", "F10" };
 

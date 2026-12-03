@@ -653,7 +653,7 @@ namespace KokoSim.Unity.Training
         }
 
         // 能力の面の表示順。野手は「この配分で伸びる能力」と同じ9個・同じ順（FielderGrowthOrder）。
-        // 投手は球威を外す（持ち球チャートのストレートと同じ値・issue #1033）。
+        // 投手は球威を外す（見えない能力＝回転数は分析画面にだけ出る・issue #1976）。
         private static readonly AbilityKind[] PitcherAbilityOrder =
         {
             AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank,
@@ -681,7 +681,7 @@ namespace KokoSim.Unity.Training
             return info;
         }
 
-        // 「この配分で伸びる能力」に並べる能力。野手9→投手5。変化球（球種）は出さない（キレに含まれる）。
+        // 「この配分で伸びる能力」に並べる能力。野手9→投手4（球威は見えない能力なので並べない・issue #1976）。変化球（球種）は出さない（キレに含まれる）。
         // 弾道・選球眼は見えない能力なので並べない（伸びは気づきで知らせる・issue #1914）。
         private static readonly AbilityKind[] FielderGrowthOrder =
         {
@@ -690,7 +690,7 @@ namespace KokoSim.Unity.Training
         };
         private static readonly AbilityKind[] PitcherGrowthOrder =
         {
-            AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank, AbilityKind.Stuff,
+            AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank,
         };
 
         // 伸びとみなす下限（浮動小数の誤差を伸びに数えない）。

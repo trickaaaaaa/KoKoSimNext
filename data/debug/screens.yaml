@@ -2854,3 +2854,37 @@ screens:
       - show: LineupSetting
       - wait: 5
       - shot: 05-lineup
+
+  # ── ストレートの球威（ランク）を見えない能力にし、回転数を選手分析の［投球］に出す（issue #1976）。main と並べて寸法を比べる ──
+  - id: stuff-hidden-1976
+    name: "球威を外した選手詳細（球種チャート・成長グラフ）・練習の能力の面と伸びる能力・メンバー設定・選手分析［投球］の球種別（F5 平均回転数）（issue #1976）"
+    size: {w: 1600, h: 1500}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 16, PlayerSelection.Pinned: true}
+      - show: PlayerList
+      - wait: 5
+      - shot: 01-player-detail-pitcher
+      - show: TrainingPlan
+      - call: OpenModal(16)
+      - wait: 5
+      - shot: 02-training-alloc
+      - click: tab-abil
+      - wait: 5
+      - shot: 03-training-ability
+      - show: MemberSetting
+      - wait: 5
+      - shot: 04-member
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - click: .pa-tab[1]
+      - wait: 5
+      - shot: 05-analytics-pitching

@@ -293,9 +293,9 @@ namespace KokoSim.Unity.Analytics
         public static readonly string[] CompareDiscipline = { "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9" };
         public static readonly string[] ComparePitching = { "D2", "D14", "D18", "D10", "D17", "D9", "D8", "D15", "D16", "D13", "D3", "D7" };
 
-        /// <summary>球種別の表に出す指標（回転数 F5 は出さない＝設計書24 §12 判断14）。</summary>
+        /// <summary>球種別の表に出す指標（回転数 F5 は投げた球の記録から出す＝設計書24 §12 判断14・2026-12-03 改訂）。</summary>
         public static readonly string[] PitchTypeColumns =
-            { "F1", "F2", "F3", "F4", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14" };
+            { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14" };
 
         private static void BuildPitching(PlayerAnalyticsView view, MetricCalculator calc, AnalyticsQuery query)
         {
