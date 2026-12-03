@@ -11,7 +11,8 @@ namespace KokoSim.Engine.Analytics.Metrics;
 
 /// <summary>
 /// 指標の定義の一覧（設計書24 §2〜§8）。並びは設計書の番号順。
-/// <para>載せないもの: エンジンに無い量（B17〜B21・E2・E3・E6〜E8・F5＝判断1・14）。E10 は F2 と同じ定義なので F2 だけを持つ。</para>
+/// <para>載せないもの: エンジンに無い量（B17〜B21・E3・E6〜E8＝判断1）。E10 は F2 と同じ定義なので F2 だけを持つ。
+/// 回転数（E2・F5）は記録の値（見出しの投手×球種の行）を投げた球ごとに引いて平均する（2026-12-03 オーナー決定・issue #1976）。</para>
 /// </summary>
 public sealed class MetricCatalog
 {
@@ -251,9 +252,14 @@ public sealed class MetricCatalog
     private static MetricRaw Movement(MetricInputs x)
         => Mean(x, p => Math.Sqrt(p.VerticalBreakM * p.VerticalBreakM + p.HorizontalBreakM * p.HorizontalBreakM), CmPerM);
 
+    /// <summary>回転数の平均。回転数は試合の見出しにあり、行の無い球は分母に入れない（投げていない投手は「なし」）。</summary>
+    private static MetricRaw MeanSpin(MetricInputs x)
+        => MetricRaw.Ratio(x.ThrownSpinRpm.Sum(), x.ThrownSpinRpm.Count);
+
     private static IEnumerable<MetricDefinition> PitchQuality() => new[]
     {
         P("E1", "Velocity", "投げた球の平均球速（km/h）", MetricFormat.Decimal1, Hi, x => Mean(x, p => p.VelocityKmh), Pit),
+        P("E2", "Spin Rate", "投げた球の平均回転数（rpm）", MetricFormat.Integer, Flat, MeanSpin, Pit),
         P("E4", "Vertical Break", "縦の変化量の平均（cm・無回転の球との差）", MetricFormat.Decimal1, Flat, x => Mean(x, p => p.VerticalBreakM, CmPerM), Pit),
         P("E5", "Horizontal Break", "横の変化量の平均（cm・投げ手側が＋）", MetricFormat.Decimal1, Flat, x => Mean(x, ArmSide, CmPerM), Pit),
         P("E9", "Pitch Movement", "縦横を合わせた変化の大きさの平均（cm）", MetricFormat.Decimal1, Flat, Movement, Pit),
@@ -273,6 +279,7 @@ public sealed class MetricCatalog
             T("F3", "平均球速", "この球種の平均球速（km/h）", MetricFormat.Decimal1, Hi, x => Mean(x, p => p.VelocityKmh), Typ),
             T("F4", "最高球速", "この球種の最高球速（km/h）", MetricFormat.Decimal1, Hi,
                 x => x.Thrown.Count > 0 ? MetricRaw.Count(x.Thrown.Max(p => p.VelocityKmh)) : MetricRaw.Missing),
+            T("F5", "平均回転数", "この球種の平均回転数（rpm）", MetricFormat.Integer, Flat, MeanSpin, Typ),
             T("F6", "平均縦変化", "この球種の縦の変化量の平均（cm・無回転の球との差）", MetricFormat.Decimal1, Flat, x => Mean(x, p => p.VerticalBreakM, CmPerM), Typ),
             T("F7", "平均横変化", "この球種の横の変化量の平均（cm・投げ手側が＋）", MetricFormat.Decimal1, Flat, x => Mean(x, ArmSide, CmPerM), Typ),
             T("FE9", "Pitch Movement", "この球種の縦横を合わせた変化の大きさの平均（cm）", MetricFormat.Decimal1, Flat, Movement, Typ),

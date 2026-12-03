@@ -65,6 +65,13 @@ internal static class MetricTestData
         return s;
     }
 
+    /// <summary>相手校（後攻）の投手50番の回転数。ストレート2300・スライダー2100。</summary>
+    public static readonly PitchSpinLine[] SampleSpins =
+    {
+        new(false, 50, PitchType.Fastball, 2300), new(false, 50, PitchType.Slider, 2100),
+        new(true, 50, PitchType.Fastball, 1900),   // 先攻側の同じ背番号（別人）は混ざらない
+    };
+
     /// <summary>12打席・球19（うちバント1）・打球6（バントとファウルフライを除く）。</summary>
     public static GameEventLog Sample()
     {
@@ -88,7 +95,7 @@ internal static class MetricTestData
             Pa(R.InPlayOut, P(ip, true, PitchBattingOverride.Bunt)) with { SacBunt = true },
             Pa(R.InPlayOut, P(ip, true)) with { BattedBall = Ball(100, 60, 60, BattedBallClass.Fly, FieldPosition.Catcher, foulFly: true) },
         };
-        return Game(Header(), pas) with
+        return Game(Header() with { Spins = SampleSpins }, pas) with
         {
             BaseRunning = new[]
             {

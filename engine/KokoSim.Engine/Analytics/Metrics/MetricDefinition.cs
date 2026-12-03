@@ -17,6 +17,8 @@ public enum MetricFormat
     Rate,
     /// <summary>百分率（33.3%）。</summary>
     Percent,
+    /// <summary>整数（四捨五入）。</summary>
+    Integer,
     /// <summary>小数1桁。</summary>
     Decimal1,
     /// <summary>小数2桁。</summary>
@@ -104,6 +106,7 @@ public sealed class MetricDefinition
                 var s = x.ToString("0.000", c);
                 return s.StartsWith("0.", StringComparison.Ordinal) ? s.Substring(1) : s;
             case MetricFormat.Percent: return (x * 100.0).ToString("0.0", c) + "%";
+            case MetricFormat.Integer: return x.ToString("0", c);
             case MetricFormat.Decimal1: return x.ToString("0.0", c);
             case MetricFormat.Decimal2: return x.ToString("0.00", c);
             case MetricFormat.Innings: return InningsFormat.Text((int)x);

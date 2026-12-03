@@ -62,10 +62,9 @@ namespace KokoSim.Unity.Shell
             var list = new List<(string, Func<DevelopingPlayer, int>)>();
             foreach (var k in AbilityCompareTabs.PitcherAbilities)
             {
-                // 球速・球威はこの表に出さず、持ち球チャートのストレートに出す（球速＝km/h で添える・
-                // 監督決定 2026-08-09, issue #560／球威＝ストレートのランクと同じ値, issue #1033）。
-                // 同じ値が表とチャートに二度出るのをやめ、チャート側の1箇所で読ませる。
-                if (k == AbilityKind.Velocity || k == AbilityKind.Stuff) continue;
+                // 球速はこの表に出さず、持ち球チャートのストレートに出す（km/h で添える・監督決定 2026-08-09, issue #560）。
+                // 同じ値が表とチャートに二度出るのをやめ、チャート側の1箇所で読ませる。球威は見えない能力（AbilityCompareTabs が除く・issue #1976）。
+                if (k == AbilityKind.Velocity) continue;
                 var kind = k;
                 list.Add((AbilityLabels.Jp(kind), p => p.Level(kind)));
             }

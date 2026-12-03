@@ -160,7 +160,7 @@ public static class AbilityCatalog
         A("pitcher_stuff", "投手:球威", AbilityScope.Pitchers, AbilityEntry.Pitching, (p, v) => WithPitching(p, a => a with
         {
             Repertoire = MapRepertoire(a, s => s.Type == PitchType.Fastball ? s with { Power = Disp(v) } : s),
-        }), new[] { "PitchSlot.Power" }),
+        }), new[] { "PitchSlot.Power" }, AbilityVisibility.Hidden),
         A("pitcher_sharpness", "投手:キレ", AbilityScope.Pitchers, AbilityEntry.Pitching, (p, v) => WithPitching(p, a => a with
         {
             Repertoire = MapRepertoire(a, s => s.Type != PitchType.Fastball ? s with { Sharpness = Disp(v) } : s),

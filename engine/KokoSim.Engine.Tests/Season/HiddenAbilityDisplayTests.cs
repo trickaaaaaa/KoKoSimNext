@@ -34,10 +34,10 @@ public sealed class HiddenAbilityDisplayTests
     };
 
     [Fact]
-    public void HiddenAbilities_AreDiscipline_AndLaunchTendency_Only()
+    public void HiddenAbilities_AreDiscipline_LaunchTendency_AndStuff_Only()
     {
         Assert.Equal(
-            new[] { AbilityKind.LaunchTendency, AbilityKind.Discipline }.OrderBy(k => k),
+            new[] { AbilityKind.LaunchTendency, AbilityKind.Discipline, AbilityKind.Stuff }.OrderBy(k => k),
             AbilityKinds.All.Where(AbilityKinds.IsHidden).OrderBy(k => k));
     }
 

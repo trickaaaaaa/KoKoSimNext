@@ -939,7 +939,7 @@ namespace KokoSim.Unity.Match
                 _cmpRows.EnableInClassList("sx-table__rows--fill", !pitcherView);
                 foreach (var (label, x, y) in MatchAbilityColumns.CompareRows(outgoing, incoming, pitcherView))
                     _cmpRows.Add(CompareRowEl(label, x, y, fill: !pitcherView));
-                // 投手タブは表の下に2人の持ち球チャート（球速は km/h・球威はストレートのランクでここに出る＝他の画面と同じ）。
+                // 投手タブは表の下に2人の持ち球チャート（球速は km/h でここに出る＝他の画面と同じ）。
                 if (pitcherView) _cmpRows.Add(PitchChartRow(outgoing, incoming));
             }
             BuildAptitude(outgoing, incoming, capA, capB);
