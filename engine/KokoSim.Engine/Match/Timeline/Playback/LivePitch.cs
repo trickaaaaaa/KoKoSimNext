@@ -48,6 +48,8 @@ public sealed record LiveAtBat
     public required string PitcherName { get; init; }
     public int? PitcherSourceId { get; init; }
     public Handedness PitcherThrows { get; init; }
+    /// <summary>対戦投手の投法（3D の腕の振りの切り替え用・issue #1974）。写すだけ＝判定・乱数順・digest不変。</summary>
+    public ThrowingStyle PitcherStyle { get; init; }
     public int PitcherNumber { get; init; }
     public double PitcherConditionValue { get; init; }
 }

@@ -5035,6 +5035,7 @@ namespace KokoSim.Unity.Match
             if (FieldPlayActive) return;
             if (!TryDuelHandedness(out var batterLeft, out var pitcherLeft)) return;
             _duelRig.SetHandedness(batterLeft, pitcherLeft);
+            _duelRig.SetPitcherSidearm(DuelPitcherSidearm());   // 投法（issue #1974）
             ApplyBatFinish();
             ApplyFielderHandedness();
         }
@@ -5079,11 +5080,24 @@ namespace KokoSim.Unity.Match
             return true;
         }
 
+        /// <summary>
+        /// いまの投手が横手か（issue #1974）。左右と同じく采配窓の対戦→確定打席の順に引く単一ソース。
+        /// 対戦が無ければ上手投げ（従来の絵）。
+        /// </summary>
+        private bool DuelPitcherSidearm()
+        {
+            var style = _atBat is { } at ? at.PitcherStyle
+                : _current != null ? _current.PitcherStyle
+                : ThrowingStyle.Overhand;
+            return style == ThrowingStyle.Sidearm;
+        }
+
         /// <summary>対決ビューの左右が、いまの対戦と食い違っているか（打席の途中の交代の追従, issue #802）。</summary>
         private bool DuelHandednessStale()
             => _duelRig != null && _duelRig.Available
                && TryDuelHandedness(out var batterLeft, out var pitcherLeft)
                && (_duelRig.HandednessDiffers(batterLeft, pitcherLeft)
+                   || _duelRig.PitcherSidearm != DuelPitcherSidearm()
                    || (TryBatFinish(out var finish) && _duelRig.BatFinishForCapture != finish));
 
         /// <summary>

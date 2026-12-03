@@ -682,6 +682,7 @@ public static class GameEngine
                 PitcherName = pit.Name,
                 PitcherSourceId = pit.SourceId,
                 PitcherThrows = pit.Throws,
+                PitcherStyle = pit.Pitching.Style,
                 PitcherNumber = pit.UniformNumber,
                 PitcherConditionValue = pit.ConditionValue,
                 BatterIsPinchHitter = offense.IsFreshPinchHitter(b),
@@ -3171,6 +3172,8 @@ public static class GameEngine
             play?.FenceCrossHeightM,
             intentionalWalk)
         {
+            // 投法の写し（3D の腕の振り・issue #1974）。判定・乱数順・digest不変。
+            PitcherStyle = pitcher.Pitching.Style,
             // 分析用の写し（設計書24 §9・issue #1908）。
             LandingX = play?.LandingX,
             LandingZ = play?.LandingZ,
