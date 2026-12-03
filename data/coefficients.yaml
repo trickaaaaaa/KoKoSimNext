@@ -2543,12 +2543,16 @@ roster:
   archetype_flamethrower_velocity: 30
   # 剛腕の制球は割合（オーナー決定「1＋2」2026-11-14）: 制球＝地力×factor＋control。足し算だと強豪校は地力が99へ溢れて
   # 制球77（B）になり荒れ球にならなかった。割合なら地力45→G・68→F・99→D（その学校で一番荒れている）。
-  archetype_flamethrower_control_factor: 0.55
+  # issue #1988（2026-12-04 オーナー決定「剛腕の生成を調整」）: 制球50超を強めたら、制球の低い剛腕だけ取り残され
+  # 剛腕−バランス型が +0.93 まで開いた（許容 0〜0.80）。荒れ球のランク（地力45/68/80/99→G/F/E/D）を守れる上限の
+  # 割合 0.58（→制球26/39/46/57。0.59だと地力68がE）＋キレ +3→+30 で戻す。実測（2400試合＠Lv68・バランス型3.57）:
+  # 0.55/+3 +0.93・0.55/+30 +0.55（キレは+30で99に張り付き頭打ち）・0.58/+3 +0.70・0.58/+15 +0.56・0.58/+30 +0.34。
+  archetype_flamethrower_control_factor: 0.58
   archetype_flamethrower_control: 0
   archetype_flamethrower_stamina: 0
   # issue #976（2026-11-15 オーナー決定「剛腕は平均すると少し弱い」を戻す）: キレ +30→+3。本塁打の校正で三振の多い型ほど
   # 相対的に失点が減り剛腕がバランス型より強くなった（Lv68 −0.21）。実測（1200試合）剛腕−バランス型 Lv55 +0.15・Lv68 +0.15・Lv80 +0.54。
-  archetype_flamethrower_pitch_rank: 3
+  archetype_flamethrower_pitch_rank: 30
   archetype_pinpoint_velocity: -24
   archetype_pinpoint_control: 12
   archetype_pinpoint_stamina: 2
