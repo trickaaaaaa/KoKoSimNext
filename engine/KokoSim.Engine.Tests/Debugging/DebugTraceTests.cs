@@ -262,6 +262,106 @@ public sealed class DebugTraceTests
         Assert.False(ctx.ToAtBatContext(new FieldGeometry().StandardAlignment()).CaptureTrace);
     }
 
+    // ===== 名前つきの値の袋（設計書25 §2.5） =====
+
+    private static readonly string[] AlwaysInputs =
+        { "contact", "power", "launch", "discipline", "pitcher_control", "pitcher_velocity" };
+
+    /// <summary>どの球にも入力の袋（実効の能力）と途中の袋（解決式の途中の値）が載る。打球が出た球には質と満初速も載る。</summary>
+    [Fact]
+    public void Trace_PitchesCarryInputAndMidBags()
+    {
+        var sink = new RecordingTraceSink();
+        GameEngine.Play(Ai("A"), Ai("H"), new GameContext { CaptureTrace = true, TraceSink = sink }, new Xoshiro256Random(7UL));
+
+        Assert.NotEmpty(sink.Pitches);
+        var withContact = 0;
+        foreach (var t in sink.Pitches)
+        {
+            foreach (var key in AlwaysInputs) Assert.True(t.Inputs.TryGet(key, out _), $"入力の袋に {key} がない");
+            // 球威は球種がストレートのとき・キレは変化球のときだけ（有効軸。設計書25 §4.5）。
+            Assert.Equal(t.PlanType == PitchType.Fastball, t.Inputs.TryGet("pitcher_stuff", out _));
+            Assert.Equal(t.PlanType != PitchType.Fastball, t.Inputs.TryGet("pitcher_sharpness", out _));
+
+            Assert.True(t.Mids.TryGet("reaction_kmh", out var reaction));
+            Assert.InRange(reaction, 60.0, 200.0);
+            if (t.Mids.TryGet("whiff_p", out var whiff)) Assert.InRange(whiff, 0.0, 1.0);
+
+            // 打球の質と満初速は、通常のコンタクトで打球が出た球だけ（バント・ファウルフライ・見送りには無い）。
+            if (t.Mids.TryGet("contact_quality", out var quality))
+            {
+                withContact++;
+                Assert.InRange(quality, 0.0, 2.0);
+                Assert.True(t.Mids.TryGet("max_exit_kmh", out var maxExit) && maxExit > 0.0);
+                Assert.NotNull(t.ExitVelocityKmh);
+            }
+            if (t.Kind is PitchKind.Ball or PitchKind.CalledStrike or PitchKind.SwingingStrike)
+                Assert.False(t.Mids.TryGet("contact_quality", out _));
+        }
+        Assert.True(withContact > 20, "打球が出た球に質が載っていない");
+    }
+
+    /// <summary>入力の袋は、その球に使われた実効の能力そのもの。途中の袋の期待打球角度は係数の式と一致する。</summary>
+    [Fact]
+    public void Trace_BagValuesMatchTheEffectiveAbilities()
+    {
+        var field = new FieldGeometry();
+        var ctx = new AtBatContext { Fielders = field.StandardAlignment(), CaptureTrace = true };
+        var batter = new BatterAttributes { Contact = 63, Power = 41, LaunchTendency = 72, Discipline = 77 };
+        var pitcher = new PitcherAttributes { MaxVelocityKmh = 141, Control = 58, Repertoire = new[] { PitchSlot.FastballOf(66) } };
+
+        var session = AtBatSession.Begin(batter, pitcher, ctx);
+        var rng = new Xoshiro256Random(3UL);
+        while (!session.IsComplete) session.ThrowNextPitch(rng);
+
+        Assert.NotEmpty(session.PitchTraces);
+        foreach (var t in session.PitchTraces)
+        {
+            Assert.Equal(63, t.Inputs.GetValue("contact"));
+            Assert.Equal(41, t.Inputs.GetValue("power"));
+            Assert.Equal(72, t.Inputs.GetValue("launch"));
+            Assert.Equal(77, t.Inputs.GetValue("discipline"));
+            Assert.Equal(58, t.Inputs.GetValue("pitcher_control"));
+            Assert.Equal(141, t.Inputs.GetValue("pitcher_velocity"));
+            Assert.Equal(66, t.Inputs.GetValue("pitcher_stuff"));
+            Assert.Equal(new KokoSim.Engine.Match.Batting.BattingCoefficients().MeanLaunchAngle(72), t.Mids.GetValue("mean_launch_angle"), 9);
+            Assert.InRange(t.Mids.GetValue("whiff_p"), 0.0, 1.0);
+        }
+    }
+
+    /// <summary>観測が無効なら袋は作られない（打席には観測レコードが1件も無い）。レコードの袋は既定で空・JSON にも出ない。</summary>
+    [Fact]
+    public void Trace_Disabled_NoBagsAreBuilt()
+    {
+        var ctx = new AtBatContext { Fielders = new FieldGeometry().StandardAlignment() };
+        Assert.False(ctx.CaptureTrace);
+        var session = AtBatSession.Begin(BatterAttributes.LeagueAverage, PitcherAttributes.LeagueAverage, ctx);
+        var rng = new Xoshiro256Random(5UL);
+        while (!session.IsComplete) session.ThrowNextPitch(rng);
+        Assert.Empty(session.PitchTraces);
+
+        var bare = new PitchTrace();
+        Assert.Empty(bare.Inputs);
+        Assert.Empty(bare.Mids);
+        var json = TraceJson.Pitch(bare);
+        Assert.DoesNotContain("\"in\":", json);
+        Assert.DoesNotContain("\"mid\":", json);
+    }
+
+    /// <summary>JSONL は袋の名前をそのままキーにして追加順に出す。同じ名前を足すと値が置き換わる（位置は最初のまま）。</summary>
+    [Fact]
+    public void TraceJson_WritesBagsInInsertionOrderWithTheNamesAsKeys()
+    {
+        var t = new PitchTrace
+        {
+            Inputs = new TraceBag().Add("zeta", 1.5).Add("alpha", 2).Add("zeta", 3.25),
+            Mids = new TraceBag().Add("whiff_p", 0.12345678).Add("bad", double.NaN),
+        };
+        var json = TraceJson.Pitch(t);
+        Assert.Contains("\"in\":{\"zeta\":3.25,\"alpha\":2}", json);
+        Assert.Contains("\"mid\":{\"whiff_p\":0.1235,\"bad\":null}", json);
+    }
+
     private static GameResult RunTraced(string card, ulong seed, IDebugTraceSink sink)
     {
         var rng = new Xoshiro256Random(seed);

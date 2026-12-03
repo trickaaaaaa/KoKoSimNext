@@ -83,6 +83,9 @@ internal static class CommandLine
                 case "--scenario": o = o with { ScenarioId = RequireValue(args, ref i) }; break;
                 case "--force": o = o with { Force = RequireValue(args, ref i) }; break;
                 case "--measure": o = o with { MeasureOverhead = true }; break;
+                case "--ability":
+                    o = o with { Abilities = o.Abilities.Append(KokoSim.Balance.Debugging.TraceCommand.ParseAbility(RequireValue(args, ref i))).ToArray() };
+                    break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
         }
@@ -1145,6 +1148,7 @@ internal static class CommandLine
         Console.WriteLine("  # デバッグ観測（設計書17）");
         Console.WriteLine("  trace           [--games N] [--seed S] [--out out/trace.jsonl] [--only game|pitch|pa|end]");
         Console.WriteLine("                  [--coefficients ...] [--stadium ID] [--tactics] [--scenario ID] [--force NAME] [--measure]");
+        Console.WriteLine("                  [--ability id=値 ...]   # 能力を指定した均一チーム（遠征校だけ・地元校は全員50）で回す。Id は能力の台帳（例: discipline=80）");
         Console.WriteLine("  trace-diff      --a out/before.jsonl --b out/after.jsonl [--report out/diff.md]");
         Console.WriteLine("                  # 最初に食い違った球と分布差を出す。食い違いがあれば終了コード2");
     }

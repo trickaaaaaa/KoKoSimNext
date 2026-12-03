@@ -17,7 +17,9 @@ paths:
 
 1. **意味・影響する結果・向き・中間の値を先に決める**。設計書25 §4 の形で節を書く（読む場所・中間の値・主指標と向き・頭打ち）
 2. `Player`（または `PitcherAttributes`）にプロパティを足し、解決式で読む。効きの入口を通す（不変条件1）
-3. 中間の値を計算した所で、1球トレースの袋に1行入れる（設計書25 §2.5）
+3. 中間の値を計算した所で、1球トレースの袋に1行入れる（設計書25 §2.5）。入力の能力は `AtBatSession.TraceInputs`、
+   途中の値は `AtBatSession.TraceMids` に `.Add("名前", 値)` を1行（乱数を使わない値・解決済みの値の写しだけ。`CaptureTrace` のときだけ呼ばれる）。
+   名前は台帳の Id に合わせる。`trace --ability <id>=<値>` で入力の袋に出ること、`trace-diff` の表に出ることを確かめる
 4. 能力の台帳（`AbilityCatalog`）に1行
 5. `ability-sweep --metrics --only <id>` で表を見る。**どの指標も動かなければ手順2に戻る**
 6. `data/balance-targets.yaml` の `ability_sensitivity.abilities.<id>.metrics` に指標の期待を書く。`min` は
@@ -25,7 +27,6 @@ paths:
    （理由は3種類だけ＝設計書25 §2.4）。効く状況が要るなら `AbilitySweep.Scenes` に場面を足す（相手を書き換えるなら `opponentPrelude`）
 
 **テストが無い状態で「実装完了」と言わない**。台帳と期待を書き忘れると日常ループが赤くなる（設計書25 §2.2）。
-1球トレースの袋（手順3）は段階4（#1982）が入るまでは書かなくてよい。
 
 ## 足す前に考えること
 
