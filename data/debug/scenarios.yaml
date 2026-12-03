@@ -188,7 +188,7 @@ scenarios:
     top: false
     outs: 2
     bases: [3]
-    seed: 20260801   # 係数変更で解が動いたら選び直す（GameEndScenarioTests が見張る）
+    seed: 20260802   # 係数変更で解が動いたら選び直す（GameEndScenarioTests が見張る。#1967 2ストライク縁減衰: 20260801→20260802）
 
   # ── 打球の無いサヨナラ（issue #1262）。押し出しの四球／暴投（打席の途中）で決着する ──
   - id: game-end-walkoff-walk-lab

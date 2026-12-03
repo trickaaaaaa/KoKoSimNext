@@ -521,16 +521,19 @@ public sealed class AtBatSession
         var distanceOutsideM = ctx.StrikeZone.DistanceOutsideM(loc.X, loc.Y);
         // ゾーン内の縁への近さ（issue #403）。隅のいい球ほど見逃されやすい。ゾーン外は0＝チェイス側は距離減衰が担う。
         var zoneEdgeProximity = inZone ? ctx.StrikeZone.EdgeProximity(loc.X, loc.Y) : 0.0;
+        // ストレートからの外れ（issue #1967）。ストレート自身は常に0＝2ストライク・ゾーン内の「真ん中の変化球だけ
+        // 見送りが残る」を表すための専用入力（既存のBreakMはストレートのホップも含むため使わない）。
+        var relativeBreakM = PitchDeception.RelativeMagnitudeM(_lastPitchFeatures!.Value);
         // 観測用のスイング確率（設計書17 §4.1）。DecideSwing が内部で使うのと同じ純関数で、乱数を消費しない。
         // CaptureTrace が偽なら1回も呼ばない＝既定パスはゼロコスト。
         var swingProb = ctx.CaptureTrace
             ? BatterDecision.SwingProbability(
                 inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting,
-                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity)
+                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM)
             : 0.0;
         if (!forcedSwing && (forcedTake
             || !BatterDecision.DecideSwing(inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting, rng,
-                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity)))
+                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM)))
         {
             if (inZone)
             {
@@ -716,6 +719,7 @@ public sealed class AtBatSession
             HorizontalBreakM = _lastPitchFeatures?.InducedHorizontalBreakM ?? 0.0,
             ForcedTake = _forcedTakeThisPitch,
             ForcedSwing = _forcedSwingThisPitch,
+            StrikesBefore = _strikesAtPitchStart,
         });
 
         if (_pitchTraces is null) return;
