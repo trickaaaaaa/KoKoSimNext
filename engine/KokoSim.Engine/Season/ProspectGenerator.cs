@@ -625,6 +625,18 @@ public sealed record RosterCoefficients
     /// <summary>球質タイプ（本格派/技巧派/軟投派）の出現割合と配分オフセット。自校・AI校で共有する。</summary>
     public PitcherArchetypeCoefficients Archetypes { get; init; } = new();
 
+    // --- 投法（サイドスロー, 設計書02 §2.2・issue #1974) ---
+    // 入部時に決まり固定（在学中は変わらない）。球質タイプと同じ流儀＝専用Forkで抽選し主RNGは消費しない
+    // （不変条件#2）。投手らしさ(RoleWeight/pitcherWeight)が低い選手ほど確率を薄める＝明確な野手はほぼ出ない。
+    /// <summary>投手らしさ(RoleWeight)=1のときの横手の出現割合。目安1割前後（実装時提案・issue #1974）。</summary>
+    public double SidearmShare { get; init; } = 0.10;
+    /// <summary>
+    /// 横手の最高球速Level（表示Lv・<see cref="PitcherAttributes"/>の物差し）の下げ幅。投手らしさ(wRole/pitcherWeight)で
+    /// 薄める＝野手寄りの選手はほぼ下がらない。<see cref="ProspectGenerator.SetWithCap"/> の extraGap と同じ土俵（物理Lv）で
+    /// current値を下げるので、才能上限（伸びの上限）も相対的に下がる＝「球速は出ないが伸びの上限も低い」を1本で表す。
+    /// </summary>
+    public double SidearmVelocityLevelPenalty { get; init; } = 12.0;
+
     /// <summary>打順編成＋DH使用判断（issue #54, 設計書11 §4）。自校・AI校で共有する。</summary>
     public LineupCoefficients Lineup { get; init; } = new();
 
@@ -983,6 +995,19 @@ public static class ProspectGenerator
                 Math.Max(pitchingFloor, LvStamina(p.Level(AbilityKind.Stamina) + ds * wRole)));
             AdjustLevel(p, AbilityKind.PitchRank, Adjusted(AbilityKind.PitchRank, dr * wRole));
         }
+
+        // 投法（サイドスロー, 設計書02 §2.2・issue #1974）: 球質タイプと同じ流儀＝専用Forkで抽選し主RNG非消費。
+        // 投手らしさ(wRole)で確率を薄める＝明確な野手(wRole≈0)はほぼ出ない。入部時に決まり固定。
+        var sidearmProb = c.SidearmShare * MathUtil.Clamp(wRole, 0.0, 1.0);
+        p.ThrowingStyle = rng.Fork(ThrowingStyleStreamId(year, index)).NextDouble() < sidearmProb
+            ? ThrowingStyle.Sidearm
+            : ThrowingStyle.Overhand;
+        if (p.ThrowingStyle == ThrowingStyle.Sidearm)
+        {
+            // 球速は出ないが伸びの上限も低い（同issue）: wRoleで薄め、current値そのものを下げる
+            // （SetWithCap の cap は current+gap の相対式＝current を下げれば伸びの上限も相対的に下がる）。
+            veloLevel = Lv(veloLevel - (int)Math.Round(c.SidearmVelocityLevelPenalty * wRole));
+        }
         SetWithCap(p, AbilityKind.Velocity, veloLevel, c, rng);
 
         // 球威（Issue #274）: ストレートのホップ成分を担う育成軸。球速練習の主効果に接続。
@@ -1152,6 +1177,9 @@ public static class ProspectGenerator
 
     /// <summary>球質タイプ抽選の独立ストリーム（能力ロール列を乱さない）。</summary>
     private static ulong ArchetypeStreamId(int year, int index) => 0x7B15_0000UL ^ (ulong)(year * 1000 + index + 1);
+
+    /// <summary>投法（サイドスロー）抽選の独立ストリーム（issue #1974、能力ロール列を乱さない）。</summary>
+    private static ulong ThrowingStyleStreamId(int year, int index) => 0x5A2D_0000UL ^ (ulong)(year * 1000 + index + 1);
 
     /// <summary>調子の初期値抽選の独立ストリームID（他ストリームと別の上位ビット, issue #50）。</summary>
     private static ulong ConditionStreamId(int year, int index) => 0x2F84_0000UL ^ (ulong)(year * 1000 + index + 1);

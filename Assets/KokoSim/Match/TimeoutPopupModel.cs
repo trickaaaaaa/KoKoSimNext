@@ -81,6 +81,6 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>投打の表記「右投右打」。</summary>
-        public static string HandText(Handedness throws, Handedness bats) => HandednessLabels.Combined(throws, bats);
+        public static string HandText(Handedness throws, Handedness bats, ThrowingStyle style) => HandednessLabels.Combined(throws, bats, style);
     }
 }

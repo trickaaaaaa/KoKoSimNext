@@ -22,19 +22,22 @@ namespace KokoSim.Engine.Match.Pitching;
 /// </summary>
 public static class PitchSpinModel
 {
-    /// <summary>ストレートの回転ベクトル[rad/s]（球威 <paramref name="power"/> から）。</summary>
-    public static Vector3D FastballSpin(PitchingCoefficients c, int power)
+    /// <summary>ストレートの回転ベクトル[rad/s]（球威 <paramref name="power"/> から）。<paramref name="style"/> が
+    /// Sidearm なら回転軸を <see cref="TiltForStyle"/> で寄せる（既定 Overhand は恒等）。</summary>
+    public static Vector3D FastballSpin(PitchingCoefficients c, int power, ThrowingStyle style = ThrowingStyle.Overhand)
     {
         var axis = c.AxisFor(PitchType.Fastball);
         var rpm = (c.SpinRpmBase + (power - 50) * c.SpinRpmPerPower) * axis.RpmScale;
-        return PitchSpec.SpinFromRpmAndTilt(rpm, axis.TiltDeg);
+        return PitchSpec.SpinFromRpmAndTilt(rpm, TiltForStyle(axis.TiltDeg, style, c));
     }
 
-    /// <summary>球種の基準回転（キレ50）[rad/s]＝基準回転数×rpm_scale・球種の回転軸。</summary>
-    public static Vector3D NominalSpin(PitchingCoefficients c, PitchType type)
+    /// <summary>球種の基準回転（キレ50）[rad/s]＝基準回転数×rpm_scale・球種の回転軸（<paramref name="style"/> ぶん寄せ済み）。</summary>
+    public static Vector3D NominalSpin(PitchingCoefficients c, PitchType type, ThrowingStyle style = ThrowingStyle.Overhand)
     {
         var axis = c.AxisFor(type);
-        return PitchSpec.SpinFromRpmAndTilt(c.SpinRpmBase * axis.RpmScale, axis.TiltDeg);
+        // 横手のスライダーは曲がる回転を増やす（軸は既に真横近くで寄せが効かない。issue #1974）。
+        var styleScale = style == ThrowingStyle.Sidearm && type == PitchType.Slider ? c.SidearmSliderRpmScale : 1.0;
+        return PitchSpec.SpinFromRpmAndTilt(c.SpinRpmBase * axis.RpmScale * styleScale, TiltForStyle(axis.TiltDeg, style, c));
     }
 
     /// <summary>キレ → ストレートからの外れの倍率 g（キレ50で1・下限0）。</summary>
@@ -42,15 +45,48 @@ public static class PitchSpinModel
         => System.Math.Max(0.0, 1.0 + (sharpness - 50) * c.SharpnessDeviationPerLevel);
 
     /// <summary>
+    /// 投法ぶんの回転軸シフト（設計書02 §2.2・issue #1974）。横手(Sidearm)は <c>pitch_axis</c> の tilt を
+    /// 最寄りの純サイドスピン（±90°）側へ <see cref="PitchingCoefficients.SidearmTiltShiftDeg"/> だけ寄せる
+    /// （±90°を跨がないようクランプ＝既に±90°近傍の球は伸びが小さい）。tilt=0（ストレート・フォーク）は
+    /// 符号の基準が無いため常に+90°側（投げ腕側）を向く＝実際の横手投手のストレート・フォークが腕側へ
+    /// テール（ホップ・落差は減る）する現象と一致する。上手投げ・下手投げ（Underhand・別issue）は常に0＝恒等
+    /// （不変条件#1）。
+    /// </summary>
+    public static double TiltForStyle(double baseTiltDeg, ThrowingStyle style, PitchingCoefficients c)
+    {
+        var shift = style == ThrowingStyle.Sidearm ? c.SidearmTiltShiftDeg : 0.0;
+        if (shift == 0.0) return baseTiltDeg;
+        var target = baseTiltDeg < 0.0 ? -90.0 : 90.0;
+        var distance = target - baseTiltDeg;
+        var applied = System.Math.Sign(distance) * System.Math.Min(System.Math.Abs(shift), System.Math.Abs(distance));
+        return baseTiltDeg + applied;
+    }
+
+    /// <summary>
     /// 球種の回転ベクトル[rad/s]。ストレートは球威だけで決まる（<paramref name="sharpness"/> は読まない）。
     /// 変化球は <c>ω_ストレート + g(キレ)·(ω_球種基準 − ω_ストレート)</c>（<paramref name="fastballPower"/> はその投手のストレートの球威）。
+    /// <paramref name="style"/> は <see cref="TiltForStyle"/> 経由でストレート・球種基準の両方に効く。
     /// </summary>
-    public static Vector3D SpinFor(PitchingCoefficients c, PitchType type, int sharpness, int fastballPower)
+    public static Vector3D SpinFor(PitchingCoefficients c, PitchType type, int sharpness, int fastballPower, ThrowingStyle style = ThrowingStyle.Overhand)
     {
-        var fb = FastballSpin(c, fastballPower);
+        var fb = FastballSpin(c, fastballPower, style);
         if (PitchSlot.IsSpinByPower(type)) return fb;
         var g = DeviationScale(c, sharpness);
-        return fb + (NominalSpin(c, type) - fb) * g;
+        return fb + (NominalSpin(c, type, style) - fb) * g;
+    }
+
+    /// <summary>
+    /// リリース位置[m]（観測専用＝判定には使わない。<see cref="Match.AtBat.AtBatSession.ComputeTrajectory"/> が
+    /// CaptureTimeline時のみ読む）。横手は低く・投げ腕側へ離れる（<see cref="PitchingCoefficients.SidearmReleaseHeightM"/>・
+    /// <see cref="PitchingCoefficients.SidearmReleaseLateralM"/>）。横オフセットの符号は <see cref="ForThrower"/> と同じ規約
+    /// （+X＝左投手の腕側・右投手は反転）。
+    /// </summary>
+    public static Vector3D ReleasePositionFor(PitchingCoefficients c, ThrowingStyle style, Handedness throws)
+    {
+        var def = new PitchSpec().ReleasePosition;
+        if (style != ThrowingStyle.Sidearm) return def;
+        var lateral = throws == Handedness.Left ? c.SidearmReleaseLateralM : -c.SidearmReleaseLateralM;
+        return new Vector3D(lateral, c.SidearmReleaseHeightM, def.Z);
     }
 
     /// <summary>

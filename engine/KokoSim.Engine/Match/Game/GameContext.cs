@@ -198,12 +198,13 @@ public sealed record GameContext
         bool intentionalWalk = false, double swingProbabilityFactor = 1.0, int familiarityPa = 0,
         Batting.PitchFamiliarityTracker? pitchFamiliarity = null,
         Players.Handedness pitcherThrows = Players.Handedness.Right,
-        double leftExperienceDeficit = 0.0, int pitcherSense = 50) => new()
+        double leftExperienceDeficit = 0.0, int pitcherSense = 50, double sidearmUnfamiliarity = 0.0) => new()
     {
         PitcherThrows = pitcherThrows,
         FamiliarityPa = familiarityPa,
         PitchFamiliarity = pitchFamiliarity,
         LeftExperienceDeficit = leftExperienceDeficit,
+        SidearmUnfamiliarity = sidearmUnfamiliarity,
         Aerodynamics = Aerodynamics,
         Mound = Mound,
         StrikeZone = StrikeZone,

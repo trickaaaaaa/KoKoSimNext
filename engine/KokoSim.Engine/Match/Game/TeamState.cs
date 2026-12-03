@@ -729,7 +729,7 @@ public sealed class TeamState
             slots.Add(new LiveBatterSlot(
                 i + 1, p.SourceId, p.UniformNumber, p.Name, displayPos, p.Bats,
                 a?.AB ?? 0, a?.H ?? 0, a?.RBI ?? 0, _replacedAtSlot[i], p.ConditionValue, p.Grade, p.Throws,
-                a?.HR ?? 0, a?.SB ?? 0));
+                a?.HR ?? 0, a?.SB ?? 0, p.Pitching.Style));
         }
         return slots;
     }
@@ -760,7 +760,7 @@ public sealed class TeamState
             a?.Pitches ?? 0, a?.Outs ?? 0, a?.Runs ?? 0, a?.SO ?? 0, p.ConditionValue,
             p.Grade, PitcherChanges + 1, StaminaRemainingOf(p, FatiguePitches + pendingPitches),
             pendingPitches, a?.BB ?? 0, a?.HB ?? 0, a?.EarnedRuns ?? 0,
-            EffectiveBaseStamina(p), PriorWeekPitchesOf(p), _weeklyPitchLimit, p.Bats);
+            EffectiveBaseStamina(p), PriorWeekPitchesOf(p), _weeklyPitchLimit, p.Bats, p.Pitching.Style);
     }
 
     /// <summary>ライブ観戦の控え（未出場の交代候補・背番号順）。打順は持たないので Order=0。観測データ。</summary>
@@ -773,7 +773,7 @@ public sealed class TeamState
             list.Add(new LiveBatterSlot(
                 0, p.SourceId, p.UniformNumber, p.Name, p.Position, p.Bats,
                 a?.AB ?? 0, a?.H ?? 0, a?.RBI ?? 0, null, p.ConditionValue, p.Grade, p.Throws,
-                a?.HR ?? 0, a?.SB ?? 0));
+                a?.HR ?? 0, a?.SB ?? 0, p.Pitching.Style));
         }
         return list;
     }
@@ -794,7 +794,7 @@ public sealed class TeamState
                 p.SourceId, p.UniformNumber, p.Name, p.Throws,
                 a?.Pitches ?? 0, a?.Outs ?? 0, a?.Runs ?? 0, a?.SO ?? 0, p.ConditionValue,
                 p.Grade, PitcherChanges + 2, 1.0, Walks: a?.BB ?? 0, HitByPitch: a?.HB ?? 0,
-                EarnedRuns: a?.EarnedRuns ?? 0, Bats: p.Bats));
+                EarnedRuns: a?.EarnedRuns ?? 0, Bats: p.Bats, Style: p.Pitching.Style));
         }
         return list;
     }

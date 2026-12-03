@@ -315,7 +315,7 @@ namespace KokoSim.Unity.Match
             // 位置は「いま試合で就いている位置」だけ（控えは無し）。ゲームが付けた本来の位置は出さない（#931）。
             if (d.Position is { } pos) meta.Add(Tag(MatchLiveStatsProvider.PosJp(pos)));
             if (p.Grade > 0) meta.Add(UiComponents.GradeChip(p.Grade, UiComponents.GradeChipSize.Md));
-            meta.Add(Tag(HandednessLabels.Combined(p.Throws, p.Bats)));
+            meta.Add(Tag(HandednessLabels.Combined(p.Throws, p.Bats, p.Pitching.Style)));
             head.Add(meta);
             return head;
         }

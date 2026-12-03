@@ -52,6 +52,8 @@ internal static class DevelopingPlayerSaves
             .Add("grade", p.Grade)
             .Add("throws", EnumJson.Write(p.Throws))
             .Add("bats", EnumJson.Write(p.Bats))
+            // 投法（設計書02 §2.2・issue #1974）。旧セーブ（キー欠損）は Overhand で読む（上手投げのまま＝版上げ不要）。
+            .Add("throwingStyle", EnumJson.Write(p.ThrowingStyle))
             // 対左投手経験（設計書02 §2.3「左のプレミア」・issue #1072）。旧セーブ（キー欠損）は0で読む
             // （FromJson側の Has 分岐）＝蓄積なしからのスタート（従来は効果自体が存在しなかったので挙動は近い）。
             .Add("leftExpPa", p.LeftExperiencePa)
@@ -155,6 +157,8 @@ internal static class DevelopingPlayerSaves
             Name = o.Str("name")!,
             Throws = EnumJson.Read<Handedness>(o.Str("throws")),
             Bats = EnumJson.Read<Handedness>(o.Str("bats")),
+            // 旧セーブ（キー欠損）は Overhand で読む（issue #1974・版上げ不要）。
+            ThrowingStyle = o.Has("throwingStyle") ? EnumJson.Read<ThrowingStyle>(o.Str("throwingStyle")) : ThrowingStyle.Overhand,
             // 旧セーブ（キー欠損）は0＝蓄積なしから（issue #1072）。
             LeftExperiencePa = o.Has("leftExpPa") ? o.Double("leftExpPa") : 0.0,
             GrowthType = EnumJson.Read<GrowthType>(o.Str("growthType")),
