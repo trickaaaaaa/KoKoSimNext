@@ -78,12 +78,21 @@ internal static class AnalyticsSaves
             w.Bool(r.IsAway); w.Int(r.PlayerId); w.Int(r.Scored); w.Int(r.Allowed); w.Int(r.EarnedAllowed);
         }
 
+        // 投手ごとの投げ方（E3・E6〜E8・v60）は別の並び1本＝キーが無い旧セーブは空で読む。
+        var rw = new Writer();
+        rw.Int(h.Releases.Count);
+        foreach (var l in h.Releases)
+        {
+            rw.Bool(l.IsAway); rw.Int(l.PlayerId); rw.Num(l.FastballClockDeg, 100.0);
+            rw.Num(l.ExtensionM, 1000.0); rw.Num(l.HeightM, 1000.0); rw.Num(l.SideM, 1000.0);
+        }
+
         return new JsonObject()
             .Add("sid", h.SchoolId).Add("y", h.Year).Add("w", h.Week).Add("m", h.Month).Add("d", h.Day).Add("q", h.Sequence)
             .Add("k", EnumJson.WriteNullable(h.Kind)).Add("rd", h.RoundName).Add("of", h.IsOfficial)
             .Add("oid", h.OpponentId).Add("opp", h.OpponentName).Add("ot", EnumJson.Write(h.OpponentTier))
             .Add("ol", h.OpponentLinked).Add("st", h.StadiumId).Add("away", h.ManagerIsAway)
-            .Add("n", w.ToString());
+            .Add("n", w.ToString()).Add("rl", rw.ToString());
     }
 
     private static GameEventLog GameFromJson(JsonObject o, EnumCodes codes)
@@ -115,13 +124,21 @@ internal static class AnalyticsSaves
         var runs = new List<RunsLine>();
         for (var n = r.Int(); n > 0; n--) runs.Add(new RunsLine(r.Bool(), r.Int(), r.Int(), r.Int(), r.Int()));
         r.ExpectEnd();
+        var releases = new List<PitcherReleaseLine>();
+        if (o.Has("rl") && o.Str("rl") is { } rl)
+        {
+            var rr = new Reader(rl, codes);
+            for (var n = rr.Int(); n > 0; n--)
+                releases.Add(new PitcherReleaseLine(rr.Bool(), rr.Int(), rr.Num(100.0), rr.Num(1000.0), rr.Num(1000.0), rr.Num(1000.0)));
+            rr.ExpectEnd();
+        }
 
         return new GameEventLog(new GameEventHeader
         {
             SchoolId = o.Int("sid"), Year = o.Int("y"), Week = o.Int("w"), Month = o.Int("m"), Day = o.Int("d"), Sequence = o.Int("q"),
             Kind = EnumJson.ReadNullable<TournamentKind>(o.Str("k")), RoundName = o.Str("rd") ?? "", IsOfficial = o.Bool("of"),
             OpponentId = o.Int("oid"), OpponentName = o.Str("opp") ?? "", OpponentTier = EnumJson.Read<Tier>(o.Str("ot")),
-            OpponentLinked = o.Bool("ol"), StadiumId = o.Str("st"), ManagerIsAway = o.Bool("away"), OwnGrades = grades, Spins = spins,
+            OpponentLinked = o.Bool("ol"), StadiumId = o.Str("st"), ManagerIsAway = o.Bool("away"), OwnGrades = grades, Spins = spins, Releases = releases,
         })
         {
             PlateAppearances = pas, BaseRunning = running, RunnerOuts = outs, Fielding = fielding, Runs = runs,

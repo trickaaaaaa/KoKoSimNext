@@ -11,7 +11,8 @@ namespace KokoSim.Engine.Analytics.Metrics;
 
 /// <summary>
 /// 指標の定義の一覧（設計書24 §2〜§8）。並びは設計書の番号順。
-/// <para>載せないもの: エンジンに無い量（B17〜B21・E3・E6〜E8＝判断1）。E10 は F2 と同じ定義なので F2 だけを持つ。
+/// <para>載せないもの: エンジンに無い量（B17〜B21＝判断1）。E10 は F2 と同じ定義なので F2 だけを持つ。
+/// E3・E6〜E8 は投手ごとの投げ方の定数（issue #1975）を記録の見出しの行から投げた球ごとに引いて平均する（E2 と同じ形）。
 /// 回転数（E2・F5）は記録の値（見出しの投手×球種の行）を投げた球ごとに引いて平均する（2026-12-03 オーナー決定・issue #1976）。</para>
 /// </summary>
 public sealed class MetricCatalog
@@ -259,12 +260,24 @@ public sealed class MetricCatalog
     private static MetricRaw MeanSpin(MetricInputs x)
         => MetricRaw.Ratio(x.ThrownSpinRpm.Sum(), x.ThrownSpinRpm.Count);
 
+    /// <summary>投げ方の行がある投げた球で平均する（<paramref name="fastballOnly"/> はストレートだけ＝E3）。行の無い球は分母に入れない。</summary>
+    private static MetricRaw MeanRelease(MetricInputs x, Func<PitcherReleaseLine, double> f, bool fastballOnly = false)
+    {
+        var rows = x.ThrownReleases.Where(r => !fastballOnly || r.Pitch.Type == PitchType.Fastball).ToList();
+        return MetricRaw.Ratio(rows.Sum(r => f(r.Release)), rows.Count);
+    }
+
     private static IEnumerable<MetricDefinition> PitchQuality() => new[]
     {
         P("E1", "Velocity", "投げた球の平均球速（km/h）", MetricFormat.Decimal1, Hi, x => Mean(x, p => p.VelocityKmh), Pit),
         P("E2", "Spin Rate", "投げた球の平均回転数（rpm）", MetricFormat.Integer, Flat, MeanSpin, Pit),
+        P("E3", "Spin Direction", "ストレートの回転の向き（投手の後ろから見た時計・12:00＝真のバックスピン）", MetricFormat.Clock, Flat,
+            x => MeanRelease(x, r => r.FastballClockDeg, fastballOnly: true), Pit),
         P("E4", "Vertical Break", "縦の変化量の平均（cm・無回転の球との差）", MetricFormat.Decimal1, Flat, x => Mean(x, p => p.VerticalBreakM, CmPerM), Pit),
         P("E5", "Horizontal Break", "横の変化量の平均（cm・投げ手側が＋）", MetricFormat.Decimal1, Flat, x => Mean(x, ArmSide, CmPerM), Pit),
+        P("E6", "Extension", "投球板からリリースまでの距離（m）", MetricFormat.Decimal2, Flat, x => MeanRelease(x, r => r.ExtensionM), Pit),
+        P("E7", "Release Height", "リリースの高さ（m）", MetricFormat.Decimal2, Flat, x => MeanRelease(x, r => r.HeightM), Pit),
+        P("E8", "Release Side", "リリースの横位置（m・投げ手側が＋）", MetricFormat.Decimal2, Flat, x => MeanRelease(x, r => r.SideM), Pit),
         P("E9", "Pitch Movement", "縦横を合わせた変化の大きさの平均（cm）", MetricFormat.Decimal1, Flat, Movement, Pit),
     };
 

@@ -418,7 +418,7 @@ public sealed class GameEventFactoryTests
     {
         var h = Header() with { OwnGrades = new Dictionary<int, int> { [100] = 3 } };
         var kept = GameEventFactory.From(Play("ai", 1), h).Header;
-        Assert.Equal(h with { Spins = kept.Spins }, kept);
+        Assert.Equal(h with { Spins = kept.Spins, Releases = kept.Releases }, kept);
         Assert.Null(new GameEventHeader().Kind);   // 練習試合は大会種別なし
     }
 

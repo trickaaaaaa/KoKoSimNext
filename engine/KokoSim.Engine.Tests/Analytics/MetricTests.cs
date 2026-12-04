@@ -59,6 +59,7 @@ public sealed class MetricTests
         ["D11"] = (4 / 7.0, 4, 7), ["D12"] = (null, 0, 0), ["D13"] = (18, 4, 6), ["D14"] = (3, 6, 6), ["D15"] = (9, 2, 6),
         ["D16"] = (4.5, 1, 6), ["D17"] = (3 / 5.6, 3, 5.6), ["D18"] = (13.5, 20, 6), ["D19"] = (1, 1, null), ["D20"] = (2, 2, null), ["D21"] = (1, 1, null), ["G13P"] = (null, 0, 0),
         ["E1"] = (2300 / 18.0, 2300, 18), ["E2"] = (39200 / 18.0, 39200, 18), ["E4"] = (280 / 18.0, 2.8, 18), ["E5"] = (100 / 18.0, 1.0, 18), ["E9"] = (460 / 18.0, 4.6, 18),
+        ["E3"] = (30, 210, 7), ["E6"] = (1.70, 1.70 * 18, 18), ["E7"] = (1.80, 1.80 * 18, 18), ["E8"] = (0.10, 0.10 * 18, 18),
     };
 
     private static readonly Dictionary<string, (double? Value, double? Num, double? Den)> KnownFastball = new()
@@ -106,7 +107,7 @@ public sealed class MetricTests
         var b = Enumerable.Range(1, 16).Select(i => $"B{i}");
         var c = Enumerable.Range(1, 9).SelectMany(i => new[] { $"C{i}", $"PC{i}" });
         var d = Enumerable.Range(1, 21).Select(i => $"D{i}");
-        var e = new[] { "E1", "E2", "E4", "E5", "E9" };
+        var e = new[] { "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9" };
         var f = Enumerable.Range(1, 14).Select(i => $"F{i}").Append("FE9");
         Assert.Equal(a.Concat(b).Concat(c).Concat(d).Concat(e).Concat(f).OrderBy(x => x, StringComparer.Ordinal),
             MetricCatalog.Default.Definitions.Select(x => x.Id).OrderBy(x => x, StringComparer.Ordinal));
@@ -181,6 +182,10 @@ public sealed class MetricTests
     [InlineData("D21", "与死球", "与えた死球の数")]
     [InlineData("G13P", "対戦相手強度", "対戦打者ごとに見た相手校の強さの平均")]
     [InlineData("E1", "Velocity", "投げた球の平均球速（km/h）")]
+    [InlineData("E3", "Spin Direction", "ストレートの回転の向き（投手の後ろから見た時計・12:00＝真のバックスピン）")]
+    [InlineData("E6", "Extension", "投球板からリリースまでの距離（m）")]
+    [InlineData("E7", "Release Height", "リリースの高さ（m）")]
+    [InlineData("E8", "Release Side", "リリースの横位置（m・投げ手側が＋）")]
     [InlineData("E4", "Vertical Break", "縦の変化量の平均（cm・無回転の球との差）")]
     [InlineData("E5", "Horizontal Break", "横の変化量の平均（cm・投げ手側が＋）")]
     [InlineData("E9", "Pitch Movement", "縦横を合わせた変化の大きさの平均（cm）")]

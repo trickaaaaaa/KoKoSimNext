@@ -72,6 +72,13 @@ internal static class MetricTestData
         new(true, 50, PitchType.Fastball, 1900),   // 先攻側の同じ背番号（別人）は混ざらない
     };
 
+    /// <summary>相手校（後攻）の投手50番の投げ方。ストレートは 1:00（30°）・エクステンション 1.70m・高さ 1.80m・横 0.10m。</summary>
+    public static readonly PitcherReleaseLine[] SampleReleases =
+    {
+        new(false, 50, 30, 1.70, 1.80, 0.10),
+        new(true, 50, -60, 2.00, 1.10, 0.65),   // 先攻側の同じ背番号（別人）は混ざらない
+    };
+
     /// <summary>12打席・球19（うちバント1）・打球6（バントとファウルフライを除く）。</summary>
     public static GameEventLog Sample()
     {
@@ -95,7 +102,7 @@ internal static class MetricTestData
             Pa(R.InPlayOut, P(ip, true, PitchBattingOverride.Bunt)) with { SacBunt = true },
             Pa(R.InPlayOut, P(ip, true)) with { BattedBall = Ball(100, 60, 60, BattedBallClass.Fly, FieldPosition.Catcher, foulFly: true) },
         };
-        return Game(Header() with { Spins = SampleSpins }, pas) with
+        return Game(Header() with { Spins = SampleSpins, Releases = SampleReleases }, pas) with
         {
             BaseRunning = new[]
             {
