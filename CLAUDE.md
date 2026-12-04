@@ -71,8 +71,9 @@ docs/design/                  # 設計書01〜23・UI-BUILD-METHOD・OPEN-QUESTI
 ## コマンド
 
 ```bash
-dotnet test engine/ -c Release --filter "Category!=Heavy"    # 日常ループ（約2分・2026-10-11実測・10コア）
+dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"    # 日常ループ（約2分・2026-10-11実測・10コア）
 dotnet test engine/ -c Release --filter "Category=Heavy"     # 統計回帰（約9分・2026-10-11実測・10コア。CIはシャード並列）
+dotnet test engine/ -c Release --filter "Category=Perf"      # 時間計測の番人（Trace_OverheadDoesNotBlowUp 1本・数分。CI の合否には入れず perf.yml が毎日1回回す。issue #2031）
 dotnet test engine/ -c Release                               # 全テスト実行
 dotnet run --project engine/KokoSim.Balance -- \
   simulate --at-bats 10000 --seed 42 --report out/report.md   # 打席単位の一括シミュレーション＋統計レポート（--games は --at-bats の別名＝試合数ではない）

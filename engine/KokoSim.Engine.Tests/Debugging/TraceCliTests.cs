@@ -253,11 +253,17 @@ public sealed class TraceCliTests
     /// −3〜19% でゆらぎに埋もれる＝そこまでの微悪化は拾えない。上限は正常のゆらぎ（最大7%台）の約2倍に置いた。
     /// </para>
     ///
-    /// <para>    /// このテストは「観測を足して桁違いに遅くなった」を止める番人で、目標値（+10%未満）の判定は
-    /// 単独計測 <c>trace --games 300 --measure</c> で行う。<b>赤くなったらまず単独で回し直す</b>:
+    /// <para><b>置き場所</b>（issue #2031）: 時間の計測は、同じランナーで重いテストと重なるだけでぶれる。
+    /// Heavy の rest シャードで 4 日に 4 回、変更と無関係に赤くなり、夜間エージェントが「赤い main」で止まった。
+    /// そのため Heavy ではなく <c>Category=Perf</c> に置き、engine-ci（PR・push・毎日の全 Heavy）では回さない。
+    /// 上限 15% はゆるめない。別 workflow <c>perf.yml</c> が毎日1回・このテストだけを単独で回し、赤なら Issue を立てる。</para>
+    ///
+    /// <para>このテストは「観測を足して桁違いに遅くなった」を止める番人で、目標値（+10%未満）の判定は
+    /// 単独計測 <c>trace --games 300 --measure</c> で行う。<b>perf.yml が赤くなったらまず手元で単独に回し直す</b>
+    /// （<c>dotnet test engine/ -c Release --filter "Category=Perf"</c>）:
     /// 単独でも上限を超えるなら本物の悪化、単独で正常ならゆらぎの外れ（その場合は上限でなく計測を直す）。</para>
     /// </summary>
-    [Trait("Category", "Heavy")]
+    [Trait("Category", "Perf")]
     [Fact]
     public void Trace_OverheadDoesNotBlowUp()
     {

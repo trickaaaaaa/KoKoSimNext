@@ -199,6 +199,8 @@ count_now() { cat "$COUNTER"; }
 # main の直近 CI（完了済み）が failure なら真。赤 main への積み増しを止める。
 # ただし初回の赤は落ちたジョブだけ1回再実行して確かめる（2026-11-10: 時間計測の
 # Trace_OverheadDoesNotBlowUp が1本だけ落ちて夜間ランが54分で HALT した。再実行で緑）。
+# その計測テストは issue #2031 で Category=Perf に移し、perf.yml（別 workflow）が毎日1回回す＝この
+# engine-ci の判定には入らない。再実行の仕組みは、ほかのゆらぎで落ちたときのためにそのまま残す。
 # 再実行は最大 CI_RERUN_WAIT 秒待つ。2回目も赤なら本物の赤として真を返す。
 CI_RERUN_WAIT="${CI_RERUN_WAIT:-1500}"
 main_ci_failing() {
@@ -342,7 +344,7 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
   local ci_paths
   ci_paths="$(git -C "$wt" diff --name-only 'refs/remotes/origin/main...HEAD' 2>/dev/null | grep -E '^(engine/|data/|global\.json$)' || true)"
   if [ -n "$ci_paths" ]; then
-    if ! ( cd "$wt" && "$DOTNET" test engine/ -c Release --filter "Category!=Heavy" ) >>"$log" 2>&1; then
+    if ! ( cd "$wt" && "$DOTNET" test engine/ -c Release --filter "Category!=Heavy&Category!=Perf" ) >>"$log" 2>&1; then
       gh issue edit "$num" --add-label agent-failed >/dev/null 2>&1 || true
       note "- 🔴 #$num $title — rebase 後の non-Heavy 再テストが赤→agent-failed（ログ: ${log}）"
       unlock "$REPO_LOCK"; return
