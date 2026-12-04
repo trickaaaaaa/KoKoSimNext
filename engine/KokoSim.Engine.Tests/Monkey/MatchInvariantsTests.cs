@@ -1,0 +1,218 @@
+using KokoSim.Engine.Core;
+using KokoSim.Engine.Debugging;
+using KokoSim.Engine.Match.AtBat;
+using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Match.Tactics;
+using KokoSim.Engine.Players;
+using Xunit;
+
+namespace KokoSim.Engine.Tests.Monkey;
+
+/// <summary>
+/// 不変条件の検査（設計書26 §3）。健全な試合は赤にならず、わざと壊した結果は名前付きで赤になる＝検査が見張りとして働く。
+/// </summary>
+public sealed class MatchInvariantsTests
+{
+    private static readonly GameContext Ctx = new();
+
+    private static GameResult Healthy(ulong seed = 7)
+        => GameEngine.Play(MonkeyTestTeams.Make("A") with { Tactics = new StandardTacticsBrain() },
+            MonkeyTestTeams.Make("H") with { Tactics = new StandardTacticsBrain() }, Ctx, new Xoshiro256Random(seed));
+
+    private static void AssertBroken(GameResult broken, string name)
+        => Assert.Contains(MatchInvariants.Check(broken, Ctx), v => v.Name == name);
+
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(7UL)]
+    [InlineData(42UL)]
+    public void HealthyGame_HasNoViolations(ulong seed)
+        => Assert.Empty(MatchInvariants.Check(Healthy(seed), Ctx));
+
+    [Fact]
+    public void LineScoreMismatch_IsDetected()
+    {
+        var r = Healthy();
+        AssertBroken(r with { AwayRuns = r.AwayRuns + 1 }, "lineScore-vs-runs");
+    }
+
+    [Fact]
+    public void LogRunsMismatch_IsDetected()
+    {
+        var r = Healthy();
+        var log = r.Log.Select(e => e).ToList();
+        var i = log.FindLastIndex(e => e.IsTop);
+        log[i] = log[i] with { RunsScored = log[i].RunsScored + 1 };
+        AssertBroken(r with { Log = log }, "log-runs-vs-runs");
+    }
+
+    [Fact]
+    public void BoxScoreRunsMismatch_IsDetected()
+    {
+        var r = Healthy();
+        var batting = r.AwayBatting.ToList();
+        batting[0] = batting[0] with { Runs = batting[0].Runs + 1 };
+        AssertBroken(r with { AwayBatting = batting }, "boxscore-runs");
+    }
+
+    [Fact]
+    public void BoxScoreHitsMismatch_IsDetected()
+    {
+        var r = Healthy();
+        AssertBroken(r with { HomeHits = r.HomeHits + 1 }, "boxscore-hits");
+    }
+
+    [Fact]
+    public void PitchCountMismatch_IsDetected()
+    {
+        var r = Healthy();
+        AssertBroken(r with { TotalPitches = r.TotalPitches + 5 }, "pitch-count");
+    }
+
+    [Fact]
+    public void PitchingRunsMismatch_IsDetected()
+    {
+        var r = Healthy();
+        var pitching = r.HomePitching.ToList();
+        pitching[0] = pitching[0] with { Runs = pitching[0].Runs + 1 };
+        AssertBroken(r with { HomePitching = pitching }, "pitching-runs");
+    }
+
+    [Fact]
+    public void PitchingOutsMismatch_IsDetected()
+    {
+        var r = Healthy();
+        var pitching = r.AwayPitching.ToList();
+        pitching[0] = pitching[0] with { Outs = pitching[0].Outs + 1 };
+        AssertBroken(r with { AwayPitching = pitching }, r.WalkoffWin || r.MercyEnded ? "pitching-outs-over" : "pitching-outs-mismatch");
+    }
+
+    [Fact]
+    public void FourthOut_IsDetected()
+    {
+        var r = Healthy();
+        var log = r.Log.ToList();
+        log[0] = log[0] with { OutsBefore = 2, OutsThisPa = 2 };
+        AssertBroken(r with { Log = log }, "outs-over-three");
+    }
+
+    [Fact]
+    public void OutsBeforeOutOfRange_IsDetected()
+    {
+        var r = Healthy();
+        var log = r.Log.ToList();
+        log[0] = log[0] with { OutsBefore = 3 };
+        AssertBroken(r with { Log = log }, "outs-range");
+    }
+
+    [Fact]
+    public void LogGoingBackwards_IsDetected()
+    {
+        var r = Healthy();
+        var log = r.Log.ToList();
+        log[^1] = log[^1] with { Inning = 1, IsTop = true };
+        AssertBroken(r with { Log = log }, "log-order");
+    }
+
+    [Fact]
+    public void TieBeforeMaxInnings_IsDetected()
+    {
+        var r = Healthy();
+        AssertBroken(r with { HomeRuns = r.AwayRuns, HomeLineScore = new[] { r.AwayRuns }, InningsPlayed = 5 }, "tie-before-max");
+    }
+
+    [Fact]
+    public void Reentry_IsDetected()
+    {
+        var r = Healthy();
+        var starter = new SubstitutionPlayer(null, 4, "A04");
+        var sub = new SubstitutionPlayer(null, 21, "A21");
+        SubstitutionEvent Ev(int inning, SubstitutionPlayer @in, SubstitutionPlayer @out) => new(inning, true, true, new[]
+        {
+            new SubstitutionEntry(SubstitutionEntryKind.DefensiveSub, 4, @in, @out, FieldPosition.ThirdBase),
+        });
+        var log = new[] { Ev(5, sub, starter), Ev(7, starter, sub) };
+        AssertBroken(r with { SubstitutionLog = log }, "reentry");
+    }
+
+    [Fact]
+    public void PitcherReentry_IsDetected()
+    {
+        var r = Healthy();
+        var outcome = new PitchingChangeOutcome(PitchingChangeKind.ReserveRelief, "AP", 1, null, "AR", 2, null, null, null, 0, null);
+        var back = new PitchingChangeOutcome(PitchingChangeKind.ReserveRelief, "AR", 2, null, "AP", 1, null, null, null, 0, null);
+        var log = new[] { new PitchingChangeEvent(4, false, true, outcome), new PitchingChangeEvent(6, false, true, back) };
+        AssertBroken(r with { PitchingChangeLog = log }, "reentry");
+    }
+
+    [Fact]
+    public void BoxScoreNegativeAndImpossible_AreDetected()
+    {
+        var r = Healthy();
+        var batting = r.AwayBatting.ToList();
+        batting[0] = batting[0] with { Hits = batting[0].AtBats + 1 };
+        AssertBroken(r with { AwayBatting = batting }, "boxscore-hits-over-ab");
+    }
+
+    // ---- 進行中の編成 ----
+
+    private static Player At(FieldPosition pos, string name) => new() { Name = name, Position = pos };
+
+    private static List<Player> Nine() => new()
+    {
+        At(FieldPosition.Catcher, "c"), At(FieldPosition.FirstBase, "1"), At(FieldPosition.SecondBase, "2"),
+        At(FieldPosition.ThirdBase, "3"), At(FieldPosition.Shortstop, "s"), At(FieldPosition.LeftField, "l"),
+        At(FieldPosition.CenterField, "m"), At(FieldPosition.RightField, "r"), At(FieldPosition.Pitcher, "p"),
+    };
+
+    [Fact]
+    public void Lineup_Healthy_IsClean()
+    {
+        var nine = Nine();
+        Assert.Empty(MatchInvariants.CheckLineup("先攻", nine, usesDh: false, nine[8]));
+    }
+
+    [Fact]
+    public void Lineup_WrongSize_IsDetected()
+    {
+        var nine = Nine();
+        nine.RemoveAt(0);
+        Assert.Contains(MatchInvariants.CheckLineup("先攻", nine, false, nine[7]), v => v.Name == "lineup-size");
+    }
+
+    [Fact]
+    public void Lineup_SamePlayerTwice_IsDetected()
+    {
+        var nine = Nine();
+        nine[1] = nine[0];
+        Assert.Contains(MatchInvariants.CheckLineup("先攻", nine, false, nine[8]), v => v.Name == "lineup-duplicate");
+    }
+
+    [Fact]
+    public void Lineup_TwoPlayersAtOnePosition_IsDetected()
+    {
+        var nine = Nine();
+        nine[1] = nine[1] with { Position = FieldPosition.Catcher };
+        Assert.Contains(MatchInvariants.CheckLineup("先攻", nine, false, nine[8]), v => v.Name == "defense-not-nine");
+    }
+
+    [Fact]
+    public void Lineup_Dh_Healthy_AndBroken()
+    {
+        var nine = Nine();
+        var pitcher = nine[8];
+        nine[8] = At(FieldPosition.DesignatedHitter, "dh");
+        Assert.Empty(MatchInvariants.CheckLineup("後攻", nine, true, pitcher));
+
+        nine[8] = pitcher;   // DH制なのに投手が打順に居る
+        Assert.NotEmpty(MatchInvariants.CheckLineup("後攻", nine, true, pitcher));
+    }
+
+    [Fact]
+    public void Canonical_SameSeedSame_DifferentSeedDifferent()
+    {
+        Assert.Equal(MatchInvariants.Canonical(Healthy(7)), MatchInvariants.Canonical(Healthy(7)));
+        Assert.NotEqual(MatchInvariants.Canonical(Healthy(7)), MatchInvariants.Canonical(Healthy(8)));
+    }
+}

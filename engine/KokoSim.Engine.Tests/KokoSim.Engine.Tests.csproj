@@ -25,6 +25,7 @@
   <ItemGroup>
     <!-- 決定論ゲートの凍結ベースライン（GameResult ダイジェスト）。出力ディレクトリへコピーして読む。 -->
     <None Include="Match\Game\determinism-baseline.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Monkey\monkey-corpus.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
