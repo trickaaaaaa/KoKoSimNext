@@ -165,9 +165,17 @@ jobs:
           # 打順3巡目（3000試合）と低ティア帯（3強度×400試合×2シード）。
           - name: tto-lowtier
             filter: "Category=Heavy&(FullyQualifiedName~TimesThroughOrderTests|FullyQualifiedName~LowTierRegressionTests)"
-          # 受け皿。上のどれにも入らない Heavy（球場の本塁打/長打・Nation・型の中立性 ほか）はここで走る。
+          # 以下2つは 2026-12-04 に rest（28〜41分＝CI全体の律速）から切り出した（issue #2041）。
+          # rest は CPU 律速（テスト時間の合計156分÷4コア≈40分）なので、ランナーを分けるとほぼ比例して縮む。
+          # 能力の極端値・組み合わせ、球場の本塁打/長打（得点順の2つは上の stadium-runs-*）、打球の方向・頂点、投打の格差、内野フライ（合計約51分）。
+          - name: ability-stadium
+            filter: "Category=Heavy&FullyQualifiedName!~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&(FullyQualifiedName~Balance.AbilityExtremeTests|FullyQualifiedName~Balance.AbilityPairTests|FullyQualifiedName~Balance.StadiumRegressionTests|FullyQualifiedName~Balance.BattedBallBearingTests|FullyQualifiedName~Balance.BattedBallApexTests|FullyQualifiedName~Balance.MatchupGridRegressionTests|FullyQualifiedName~Balance.InfieldFlyRegressionTests)"
+          # 采配AI（敵AIの注入・監督の特徴・交代の頻度）と校風の得点差（合計約45分）。
+          - name: ai-tactics
+            filter: "Category=Heavy&(FullyQualifiedName~Nation.EnemyAiInjectionTests|FullyQualifiedName~Nation.ManagerTraitInjectionTests|FullyQualifiedName~Nation.Roster.ManagerTraitPersistentRosterTests|FullyQualifiedName~Match.Tactics.AiSubstitutionFrequencyTests|FullyQualifiedName~Balance.SchoolStyleGameImpactTests)"
+          # 受け皿。上のどれにも入らない Heavy（Nation・型の中立性・大会日程・中継/走塁 ほか）はここで走る。
           - name: rest
-            filter: "Category=Heavy&FullyQualifiedName!~CaptureTimelinesCost&FullyQualifiedName!~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&FullyQualifiedName!~Balance.GameRegressionTests&FullyQualifiedName!~Balance.BalanceRegressionTests&FullyQualifiedName!~PitcherArchetypeTests.PowerPitchers_StrikeOutMore&FullyQualifiedName!~AbilitySensitivityTests&FullyQualifiedName!~AbilityLadderTests&FullyQualifiedName!~PlayerMatchCalibrationTests&FullyQualifiedName!~TimesThroughOrderTests&FullyQualifiedName!~LowTierRegressionTests"
+            filter: "Category=Heavy&FullyQualifiedName!~CaptureTimelinesCost&FullyQualifiedName!~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&FullyQualifiedName!~Balance.GameRegressionTests&FullyQualifiedName!~Balance.BalanceRegressionTests&FullyQualifiedName!~PitcherArchetypeTests.PowerPitchers_StrikeOutMore&FullyQualifiedName!~AbilitySensitivityTests&FullyQualifiedName!~AbilityLadderTests&FullyQualifiedName!~PlayerMatchCalibrationTests&FullyQualifiedName!~TimesThroughOrderTests&FullyQualifiedName!~LowTierRegressionTests&FullyQualifiedName!~Balance.AbilityExtremeTests&FullyQualifiedName!~Balance.AbilityPairTests&FullyQualifiedName!~Balance.StadiumRegressionTests&FullyQualifiedName!~Balance.BattedBallBearingTests&FullyQualifiedName!~Balance.BattedBallApexTests&FullyQualifiedName!~Balance.MatchupGridRegressionTests&FullyQualifiedName!~Balance.InfieldFlyRegressionTests&FullyQualifiedName!~Nation.EnemyAiInjectionTests&FullyQualifiedName!~Nation.ManagerTraitInjectionTests&FullyQualifiedName!~Nation.Roster.ManagerTraitPersistentRosterTests&FullyQualifiedName!~Match.Tactics.AiSubstitutionFrequencyTests&FullyQualifiedName!~Balance.SchoolStyleGameImpactTests"
     steps:
       - uses: actions/checkout@v4
 
