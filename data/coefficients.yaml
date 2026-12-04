@@ -188,6 +188,10 @@ batting:
   # 誘発変化合成量[m]（設計書15 Phase E-2）あたりの空振り加算。旧stuff_per_pitch_rank（球種ランク直参照）は
   # Sharpness→rpm→変化量の経路で弾道へ織り込み済みのため完全置換（二重計上回避）。校正ノブ。
   whiff_break_slope: 1.2   # issue #835: 球種ごとの回転軸で変化量が増えた分 1.5→1.2（P80 vs B30 被打率が帯下限 .120 を割ったため。キレの差は当時 spin_rpm_per_sharpness で付け直した。#911 以降は sharpness_deviation_per_level）
+  # issue #2029（#1987 Q72・設計書25 §7.2 D）: 球威・キレの差を空振りに出す。同じ投手が同じ球速で能力50の球を投げたときからのずれだけを足すので、
+  # 球種ごとの平均の空振り率・三振率はほとんど動かない。目安は ±10 を PC7 SwStr% で10年以内（オーナー決定 2026-12-04）
+  whiff_stuff_spread_slope: 7.2
+  whiff_sharpness_spread_slope: 2.5
   # 投打差（球威−ミート項）の対数オッズ寄与の soft-cap（issue matchup-gap-saturation-k-rate）: cap×tanh(d/cap)。
   # 互角近傍は線形のまま、大差で ±cap に飽和＝A投手が格下打線から平均24三振を取るのを止める。0以下＝無効（従来の線形）。
   whiff_matchup_cap: 1.3   # issue #911（監督決定「打高に寄せる」）: 1.5→1.3。格下打者が格上投手から少し打てる側へ（MatchupGrid P80vsB30 被打率が帯下限 .120 に張り付いていた）
