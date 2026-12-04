@@ -40,7 +40,10 @@ public class AbilityCatalogCoverageTests
         ["Player.BatterArchetype"] = "打者の型（生成用・物理では読まない）",
         ["Player.BatterArchetypeFocus"] = "打者の型の尖らせる能力（生成用・物理では読まない）",
         ["Player.Injury"] = "怪我の段階（出場可否は試合の外で決まる・試合の解決では読まない）",
-        ["PitcherAttributes.Style"] = "投法。データの箱だけで補正ロジックは未実装（設計書02 §2.2）",
+        ["PitcherAttributes.Style"] = "投法（上手／横手の種類であって能力の量ではない）。#1974 で回転軸の寄せ・横手のスライダーの回転・同じ側の見えにくさに効くが、効きは ThrowingStyleTests と #1974 の測定で見る（掃引の段に並ばない）",
+        ["PitcherAttributes.SpinTiltQuirkDeg"] = "回転軸の癖（#1975）。いまの判定は変化の向きを読まず結果に効かない。#2078 で結果への経路を作るまで結果に効かない（作ったら台帳へ移す）",
+        ["PitcherAttributes.ReleaseHeightOffsetM"] = "リリースの高さのずれ（#1975）。観測用の弾道だけが読む。#2078 で結果への経路を作るまで結果に効かない（作ったら台帳へ移す）",
+        ["PitcherAttributes.ReleaseSideOffsetM"] = "リリースの横位置のずれ（#1975）。観測用の弾道だけが読む。#2078 で結果への経路を作るまで結果に効かない（作ったら台帳へ移す）",
         ["PitcherAttributes.Archetype"] = "球質タイプ。型の効果は球速・制球・キレへ焼き込み済みで、試合結果には影響しない",
         ["PitchSlot.Type"] = "球種（能力ではなく持ち球の種類。変化球の本数は掃引の場面で振る）",
     };

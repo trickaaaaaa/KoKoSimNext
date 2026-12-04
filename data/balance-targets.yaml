@@ -379,6 +379,9 @@ ability_sensitivity:
     # 効くのはストレートと変化球の強さに差がある投手だけ＝場面 pitcher_sense_lopsided で見る。得点は揺れの中（1000試合×seed42 で相手得点 +0.09）なので
     # 主指標 E9 の向きだけ見る（実測 40.4→41.2・+17.3σ の約半分を min）。
     pitcher_sense_lopsided: { metrics: { E9: { expect: up, min: 0.4 } } }
+    # エクステンション（issue #1975・見えない能力・単位は生成のσ＝0.15m）: 反応球速を d0/(d0−e) 倍する。−2σ→+2σ（±0.30m）を
+    # 2点・1000試合・seed42 で実測: 相手得点 5.60→4.62（−0.97）・PC7 6.3%→9.6%・PC4 86.8%→79.6%・D8 5.03→6.94。min は約半分。
+    pitcher_extension: { defense: { expect: down, min_runs: 0.45 }, metrics: { PC7: { expect: up, min: 0.016 }, PC4: { expect: down, min: 0.036 }, D8: { expect: up, min: 0.95 } } }
     # 性格の3軸（設計書23 §1・issue #932）。効きは小さく（設計書03「効果は小さな補正」）、1000試合の揺れ（±0.1）に埋もれる大きさ。
     # 「はっきり逆向きでないこと」だけ見る（mental の打者側と同じ流儀）。2026-11-14 seed42/1000試合の実測を併記。
     receptiveness:    { offense: { expect: up, min_runs: -0.15 } }     # 伝令の落ち着きだけに効く（実測 −0.01）

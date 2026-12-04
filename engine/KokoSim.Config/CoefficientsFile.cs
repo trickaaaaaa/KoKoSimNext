@@ -3451,6 +3451,15 @@ public static class CoefficientsLoader
         // 投法（サイドスロー, 設計書02 §2.2・issue #1974）: 出現割合と球速への下げ幅。自校・AI校で共有する。
         public double SidearmShare { get; set; } = D.SidearmShare;
         public double SidearmVelocityLevelPenalty { get; set; } = D.SidearmVelocityLevelPenalty;
+        // 投げ方の癖（issue #1975）: 投法の中心のまわりの個人差（σと打ち切り）。
+        public double QuirkReleaseHeightSigmaM { get; set; } = D.QuirkReleaseHeightSigmaM;
+        public double QuirkReleaseHeightClipM { get; set; } = D.QuirkReleaseHeightClipM;
+        public double QuirkReleaseSideSigmaM { get; set; } = D.QuirkReleaseSideSigmaM;
+        public double QuirkReleaseSideClipM { get; set; } = D.QuirkReleaseSideClipM;
+        public double QuirkSpinTiltSigmaDeg { get; set; } = D.QuirkSpinTiltSigmaDeg;
+        public double QuirkSpinTiltClipDeg { get; set; } = D.QuirkSpinTiltClipDeg;
+        public double QuirkExtensionSigmaM { get; set; } = D.QuirkExtensionSigmaM;
+        public double QuirkExtensionClipM { get; set; } = D.QuirkExtensionClipM;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3580,6 +3589,14 @@ public static class CoefficientsLoader
             },
             SidearmShare = SidearmShare,
             SidearmVelocityLevelPenalty = SidearmVelocityLevelPenalty,
+            QuirkReleaseHeightSigmaM = QuirkReleaseHeightSigmaM,
+            QuirkReleaseHeightClipM = QuirkReleaseHeightClipM,
+            QuirkReleaseSideSigmaM = QuirkReleaseSideSigmaM,
+            QuirkReleaseSideClipM = QuirkReleaseSideClipM,
+            QuirkSpinTiltSigmaDeg = QuirkSpinTiltSigmaDeg,
+            QuirkSpinTiltClipDeg = QuirkSpinTiltClipDeg,
+            QuirkExtensionSigmaM = QuirkExtensionSigmaM,
+            QuirkExtensionClipM = QuirkExtensionClipM,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,

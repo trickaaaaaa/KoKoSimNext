@@ -22,22 +22,23 @@ namespace KokoSim.Engine.Match.Pitching;
 /// </summary>
 public static class PitchSpinModel
 {
-    /// <summary>ストレートの回転ベクトル[rad/s]（球威 <paramref name="power"/> から）。<paramref name="style"/> が
-    /// Sidearm なら回転軸を <see cref="TiltForStyle"/> で寄せる（既定 Overhand は恒等）。</summary>
-    public static Vector3D FastballSpin(PitchingCoefficients c, int power, ThrowingStyle style = ThrowingStyle.Overhand)
+    /// <summary>ストレートの回転ベクトル[rad/s]（球威 <paramref name="power"/> から）。<paramref name="delivery"/> の投法が
+    /// Sidearm なら回転軸を <see cref="TiltForStyle"/> で寄せ、回転軸の癖を足す（既定＝上手投げ・癖0は恒等）。</summary>
+    public static Vector3D FastballSpin(PitchingCoefficients c, int power, PitchDelivery delivery = default)
     {
         var axis = c.AxisFor(PitchType.Fastball);
         var rpm = (c.SpinRpmBase + (power - 50) * c.SpinRpmPerPower) * axis.RpmScale;
-        return PitchSpec.SpinFromRpmAndTilt(rpm, TiltForStyle(axis.TiltDeg, style, c));
+        return PitchSpec.SpinFromRpmAndTilt(rpm, TiltForStyle(axis.TiltDeg, delivery, c));
     }
 
-    /// <summary>球種の基準回転（キレ50）[rad/s]＝基準回転数×rpm_scale・球種の回転軸（<paramref name="style"/> ぶん寄せ済み）。</summary>
-    public static Vector3D NominalSpin(PitchingCoefficients c, PitchType type, ThrowingStyle style = ThrowingStyle.Overhand)
+    /// <summary>球種の基準回転（キレ50）[rad/s]＝基準回転数×rpm_scale・球種の回転軸（<paramref name="delivery"/> ぶん寄せ・癖込み）。
+    /// 空振りの差の基準（issue #2029）もこれを使う＝回転軸の癖は基準にも入る（癖が差として数えられない）。</summary>
+    public static Vector3D NominalSpin(PitchingCoefficients c, PitchType type, PitchDelivery delivery = default)
     {
         var axis = c.AxisFor(type);
         // 横手のスライダーは曲がる回転を増やす（軸は既に真横近くで寄せが効かない。issue #1974）。
-        var styleScale = style == ThrowingStyle.Sidearm && type == PitchType.Slider ? c.SidearmSliderRpmScale : 1.0;
-        return PitchSpec.SpinFromRpmAndTilt(c.SpinRpmBase * axis.RpmScale * styleScale, TiltForStyle(axis.TiltDeg, style, c));
+        var styleScale = delivery.Style == ThrowingStyle.Sidearm && type == PitchType.Slider ? c.SidearmSliderRpmScale : 1.0;
+        return PitchSpec.SpinFromRpmAndTilt(c.SpinRpmBase * axis.RpmScale * styleScale, TiltForStyle(axis.TiltDeg, delivery, c));
     }
 
     /// <summary>キレ → ストレートからの外れの倍率 g（キレ50で1・下限0）。</summary>
@@ -51,8 +52,17 @@ public static class PitchSpinModel
     /// 符号の基準が無いため常に+90°側（投げ腕側）を向く＝実際の横手投手のストレート・フォークが腕側へ
     /// テール（ホップ・落差は減る）する現象と一致する。上手投げ・下手投げ（Underhand・別issue）は常に0＝恒等
     /// （不変条件#1）。
+    /// <para>回転軸の癖（<see cref="PitchDelivery.SpinTiltQuirkDeg"/>・issue #1975）は投法の寄せの<b>後</b>に足す
+    /// （＋＝投げ腕の側・クランプしない＝癖は ±90° 近傍の球にもそのまま効く）。癖0は足し算をしない＝従来と1ビットも変わらない。</para>
     /// </summary>
-    public static double TiltForStyle(double baseTiltDeg, ThrowingStyle style, PitchingCoefficients c)
+    public static double TiltForStyle(double baseTiltDeg, PitchDelivery delivery, PitchingCoefficients c)
+    {
+        var tilt = StyleTilt(baseTiltDeg, delivery.Style, c);
+        var quirk = delivery.SpinTiltQuirkDeg;
+        return quirk == 0.0 ? tilt : tilt + quirk;
+    }
+
+    private static double StyleTilt(double baseTiltDeg, ThrowingStyle style, PitchingCoefficients c)
     {
         var shift = style == ThrowingStyle.Sidearm ? c.SidearmTiltShiftDeg : 0.0;
         if (shift == 0.0) return baseTiltDeg;
@@ -65,14 +75,14 @@ public static class PitchSpinModel
     /// <summary>
     /// 球種の回転ベクトル[rad/s]。ストレートは球威だけで決まる（<paramref name="sharpness"/> は読まない）。
     /// 変化球は <c>ω_ストレート + g(キレ)·(ω_球種基準 − ω_ストレート)</c>（<paramref name="fastballPower"/> はその投手のストレートの球威）。
-    /// <paramref name="style"/> は <see cref="TiltForStyle"/> 経由でストレート・球種基準の両方に効く。
+    /// <paramref name="delivery"/>（投法・回転軸の癖）は <see cref="TiltForStyle"/> 経由でストレート・球種基準の両方に効く。
     /// </summary>
-    public static Vector3D SpinFor(PitchingCoefficients c, PitchType type, int sharpness, int fastballPower, ThrowingStyle style = ThrowingStyle.Overhand)
+    public static Vector3D SpinFor(PitchingCoefficients c, PitchType type, int sharpness, int fastballPower, PitchDelivery delivery = default)
     {
-        var fb = FastballSpin(c, fastballPower, style);
+        var fb = FastballSpin(c, fastballPower, delivery);
         if (PitchSlot.IsSpinByPower(type)) return fb;
         var g = DeviationScale(c, sharpness);
-        return fb + (NominalSpin(c, type, style) - fb) * g;
+        return fb + (NominalSpin(c, type, delivery) - fb) * g;
     }
 
     /// <summary>
@@ -80,14 +90,24 @@ public static class PitchSpinModel
     /// CaptureTimeline時のみ読む）。横手は低く・投げ腕側へ離れる（<see cref="PitchingCoefficients.SidearmReleaseHeightM"/>・
     /// <see cref="PitchingCoefficients.SidearmReleaseLateralM"/>）。横オフセットの符号は <see cref="ForThrower"/> と同じ規約
     /// （+X＝左投手の腕側・右投手は反転）。
+    /// <para>投法の中心に、投手ごとのずれ（issue #1975）を足す: <paramref name="heightOffsetM"/>（＋＝高い）、
+    /// <paramref name="sideOffsetM"/>（＋＝投げ腕の側へ広い＝横の符号は投げ手で決まる）。ずれ0は中心そのもの。</para>
     /// </summary>
-    public static Vector3D ReleasePositionFor(PitchingCoefficients c, ThrowingStyle style, Handedness throws)
+    public static Vector3D ReleasePositionFor(PitchingCoefficients c, ThrowingStyle style, Handedness throws,
+        double heightOffsetM = 0.0, double sideOffsetM = 0.0)
     {
         var def = new PitchSpec().ReleasePosition;
-        if (style != ThrowingStyle.Sidearm) return def;
-        var lateral = throws == Handedness.Left ? c.SidearmReleaseLateralM : -c.SidearmReleaseLateralM;
-        return new Vector3D(lateral, c.SidearmReleaseHeightM, def.Z);
+        var center = style != ThrowingStyle.Sidearm
+            ? def
+            : new Vector3D(throws == Handedness.Left ? c.SidearmReleaseLateralM : -c.SidearmReleaseLateralM, c.SidearmReleaseHeightM, def.Z);
+        if (heightOffsetM == 0.0 && sideOffsetM == 0.0) return center;
+        var armSide = throws == Handedness.Left ? 1.0 : -1.0;
+        return new Vector3D(center.X + armSide * sideOffsetM, center.Y + heightOffsetM, center.Z);
     }
+
+    /// <summary>投手のリリース位置[m]（投法の中心＋高さ・横のずれ）。観測専用。</summary>
+    public static Vector3D ReleasePositionFor(PitchingCoefficients c, PitcherAttributes pitcher, Handedness throws)
+        => ReleasePositionFor(c, pitcher.Style, throws, pitcher.ReleaseHeightOffsetM, pitcher.ReleaseSideOffsetM);
 
     /// <summary>
     /// 回転ベクトルを投げ手に合わせる（<b>投げ手の反転はここだけ</b>）。<c>pitch_axis</c> の tilt は

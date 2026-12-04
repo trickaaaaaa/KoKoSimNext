@@ -2600,6 +2600,17 @@ roster:
   # 球速は出ないが伸びの上限も低い＝最高球速Levelをこの幅だけ下げる（wRoleで同じく薄める）。
   sidearm_share: 0.10
   sidearm_velocity_level_penalty: 12.0
+  # 投げ方の癖（issue #1975・2026-12-05 オーナー決定）: 投法の中心のまわりの投手ごとの個人差（入部時に決まり固定）。
+  # σ＝投法による差の1/6、差の1/3（≒2σ）で打ち切る＝上手と横手の分布は重ならない。エクステンションだけ大きめ
+  # （中心は 16.74m のまま）。結果に効くのはエクステンションだけ（反応球速 d0/(d0−e)）。高さ・横・軸は #2078 で経路を作る。
+  quirk_release_height_sigma_m: 0.12
+  quirk_release_height_clip_m: 0.23
+  quirk_release_side_sigma_m: 0.11
+  quirk_release_side_clip_m: 0.22
+  quirk_spin_tilt_sigma_deg: 4.2
+  quirk_spin_tilt_clip_deg: 8.3
+  quirk_extension_sigma_m: 0.15
+  quirk_extension_clip_m: 0.30
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝

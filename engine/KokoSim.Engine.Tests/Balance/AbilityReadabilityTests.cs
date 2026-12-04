@@ -61,6 +61,11 @@ public class AbilityReadabilityTests
 
         var skill = AbilitySweep.Conditions.First(c => c.Unit == AbilitySweep.SkillUnit);
         Assert.Null(AbilityReadability.SpanLv(skill));
+
+        // σ単位（エクステンション・issue #1975）は 1σ＝Lv10: −2σ→+2σ は 40Lv
+        var extension = AbilitySweep.Conditions.First(c => c.Id == "pitcher_extension");
+        Assert.Equal(AbilityCatalog.SigmaUnit, extension.Unit);
+        Assert.Equal(40, AbilityReadability.SpanLv(extension));
     }
 
     [Fact]

@@ -265,7 +265,7 @@ public sealed class DebugTraceTests
     // ===== 名前つきの値の袋（設計書25 §2.5） =====
 
     private static readonly string[] AlwaysInputs =
-        { "contact", "power", "launch", "discipline", "pitcher_control", "pitcher_velocity" };
+        { "contact", "power", "launch", "discipline", "pitcher_control", "pitcher_velocity", "pitcher_extension" };
 
     /// <summary>どの球にも入力の袋（実効の能力）と途中の袋（解決式の途中の値）が載る。打球が出た球には質と満初速も載る。</summary>
     [Fact]
@@ -285,6 +285,11 @@ public sealed class DebugTraceTests
 
             Assert.True(t.Mids.TryGet("reaction_kmh", out var reaction));
             Assert.InRange(reaction, 60.0, 200.0);
+            // 投げ方の癖（issue #1975）: 生成前は全員0＝既定のリリース〜本塁・軸は投法ぶんだけ
+            Assert.Equal(16.74, t.Mids.GetValue("release_to_plate_m"));
+            Assert.True(t.Mids.TryGet("spin_tilt_deg", out var tilt));
+            Assert.InRange(tilt, -180.0, 180.0);
+            Assert.Equal(0.0, t.Inputs.GetValue("pitcher_extension"));
             if (t.Mids.TryGet("whiff_p", out var whiff)) Assert.InRange(whiff, 0.0, 1.0);
 
             // 打球の質と満初速は、通常のコンタクトで打球が出た球だけ（バント・ファウルフライ・見送りには無い）。

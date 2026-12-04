@@ -358,6 +358,11 @@ public static class RosterTeamBuilder
             // 投法（設計書02 §2.2・issue #1974）: 入部時に決まり固定。配置に関係なく全選手が持つ
             // （二刀流の隠し投手力と同じ流儀＝issue #209 Phase B→#381）。
             Style = dp.ThrowingStyle,
+            // 投げ方の癖（issue #1975）: 投法と同じく入部時に決まり固定。物差しの外の物理量なので効きの入口は通さない。
+            SpinTiltQuirkDeg = dp.SpinTiltQuirkDeg,
+            ReleaseHeightOffsetM = dp.ReleaseHeightOffsetM,
+            ReleaseSideOffsetM = dp.ReleaseSideOffsetM,
+            ExtensionOffsetM = dp.ExtensionOffsetM,
         };
         // 投手として置くかで能力を作り分けない（issue #381）。材料は同じ隠しレベルなので、旧実装の
         // 「投手＝Pitching／野手＝LatentPitching」はどちらも同じ builtPitching を詰めていた＝値は完全に同一。
