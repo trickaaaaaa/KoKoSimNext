@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using KokoSim.Engine.Nation.Roster;
 using KokoSim.Engine.Players;
@@ -208,8 +209,17 @@ internal static class AiRosterSaves
         {
             arr.Add(JsonNull.Instance);
         }
+        // 投げ方の癖（v59・issue #1975）: 添字7〜10＝回転軸[0.01°]・リリースの高さ・横・エクステンション[mm]の整数。
+        // 生成（DeliveryQuirks）が 1mm・0.01° の格子に丸めている＝整数で損失なく往復し、4万人ぶんを短く書ける。
+        arr.Add(JsonValue.Of((int)Math.Round(a.SpinTiltQuirkDeg * QuirkDegScale)))
+           .Add(JsonValue.Of((int)Math.Round(a.ReleaseHeightOffsetM * QuirkMeterScale)))
+           .Add(JsonValue.Of((int)Math.Round(a.ReleaseSideOffsetM * QuirkMeterScale)))
+           .Add(JsonValue.Of((int)Math.Round(a.ExtensionOffsetM * QuirkMeterScale)));
         return arr;
     }
+
+    private const double QuirkDegScale = 100.0;
+    private const double QuirkMeterScale = 1000.0;
 
     private static PitcherAttributes PitcherFromJsonCompact(JsonArray a)
     {
@@ -229,6 +239,11 @@ internal static class AiRosterSaves
             Style = EnumJson.Read<ThrowingStyle>(a.Str(4)),
             Archetype = EnumJson.ReadNullable<PitcherArchetype>(a.Str(5)),
             Repertoire = rep,
+            // v58 以前（添字7以降が無い）は0で読み、SaveCodec が読み込み後に DeliveryQuirkSaveMigration で埋める。
+            SpinTiltQuirkDeg = a.Count > 7 ? a.Int(7) / QuirkDegScale : 0.0,
+            ReleaseHeightOffsetM = a.Count > 8 ? a.Int(8) / QuirkMeterScale : 0.0,
+            ReleaseSideOffsetM = a.Count > 9 ? a.Int(9) / QuirkMeterScale : 0.0,
+            ExtensionOffsetM = a.Count > 10 ? a.Int(10) / QuirkMeterScale : 0.0,
         };
     }
 

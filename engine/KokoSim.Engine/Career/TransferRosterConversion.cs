@@ -208,6 +208,9 @@ public static class TransferRosterConversion
         dp.SetCap(AbilityKind.LaunchTendency, s.LaunchTendency);
 
         var pit = s.Pitching ?? PitcherAttributes.LeagueAverage;
+        // 投法と投げ方の癖（issue #1974/#1975）は入部時に決まる身体の持ち物＝そのまま引き継ぐ（乱数不使用）。
+        dp.ThrowingStyle = pit.Style;
+        DeliveryQuirk.Of(pit).ApplyTo(dp);
         Set(AbilityKind.Velocity, PitcherAttributes.LevelFromVelocityKmh(pit.MaxVelocityKmh));
         Set(AbilityKind.Control, pit.Control);
         Set(AbilityKind.Stamina, PitcherAttributes.LevelFromStaminaPitches(pit.StaminaPitches));
