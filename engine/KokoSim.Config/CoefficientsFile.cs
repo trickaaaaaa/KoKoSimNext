@@ -975,6 +975,7 @@ public static class CoefficientsLoader
         public double ErrorIrregularBonus { get; set; } = D.ErrorIrregularBonus;
         public double LineDriveReachHeightM { get; set; } = D.LineDriveReachHeightM;
         public double LineDriveScanStepSeconds { get; set; } = D.LineDriveScanStepSeconds;
+        public double InfieldDescendingCatchHeightM { get; set; } = D.InfieldDescendingCatchHeightM;
 
         public FieldingCoefficients ToModel() => new()
         {
@@ -1090,6 +1091,7 @@ public static class CoefficientsLoader
             ErrorIrregularBonus = ErrorIrregularBonus,
             LineDriveReachHeightM = LineDriveReachHeightM,
             LineDriveScanStepSeconds = LineDriveScanStepSeconds,
+            InfieldDescendingCatchHeightM = InfieldDescendingCatchHeightM,
         };
     }
 

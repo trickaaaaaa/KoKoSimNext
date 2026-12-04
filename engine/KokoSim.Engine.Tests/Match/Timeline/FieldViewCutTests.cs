@@ -240,6 +240,11 @@ public sealed class FieldViewCutTests
             var actual = PlaybackDisplaySync.LastActionTime(play);
             Assert.Equal(expected, actual, 6);
             var roundEnd = play.Runners.SelectMany(r => r.Segs).Where(s => s.WalkBack || s.OverrunArc).Max(s => s.T1);
+            // 芝居より後まで本当の動き（ほかの走者の生還など）が続くプレーは、その動きまで待つのが正しい
+            // （上の Assert.Equal が固定済み）。「芝居で尺を延ばさない」を確かめられるのは芝居が最後の動きのときだけ
+            // （issue #1904: 二・一塁で走者が打球の落ちるのを待ってから、二塁走者が芝居の終わりより後に生還する
+            // レフト前ヒットが出た）。
+            if (expected >= roundEnd) continue;
             Assert.True(actual < roundEnd, $"切る時刻 {actual:F2} が芝居の終わり {roundEnd:F2} 以後");
             checkedPlays++;
         }
