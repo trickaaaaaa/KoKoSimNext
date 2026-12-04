@@ -1,0 +1,73 @@
+# 帯と係数の対応表（issue #2069）。帯（data/balance-targets.yaml）がずれたとき、`auto-calibrate` コマンドが
+# ここに書いた係数「だけ」を、ここに書いた範囲の中で動かして帯の中心へ戻す。
+#
+#   dotnet run --project engine/KokoSim.Balance -c Release -- auto-calibrate --budget-sec 900 --report out/auto-calibrate.md
+#
+# - どの係数を動かしてよいかは人が決める（この表）。値を探すのは機械に任せる。表に無い係数は動かさない
+# - 範囲の端まで動かしても入らない帯は「この係数では届かない」と報告して探すのをやめる（ほかの係数へ広げない）。
+#   範囲を広げる・別の係数に替えるのは人の判断（needs-human）
+# - 使う前提: 能力感度の検査（AbilitySensitivityTests・設計書25）が緑であること。能力が逆向きに効いていても
+#   係数を合わせれば帯は通る＝不具合を係数で隠すおそれがある
+# - 帯どうしがぶつかるとき（1つの係数で両方を満たせない。例: 本塁打を減らそうと初速を下げたら打率が崩れた件）は
+#   このコマンドの範囲の外。仕組みの見直しなので人と相談する
+#
+# 書き方:
+#   target:      balance-targets.yaml の「節.指標」。帯の min/max はそこから引く（ここに数値を写さない）
+#   measure:     atbat＝打席単位の速いシム（AtBatSimulation）／games＝フルゲーム（GameSimulation）。帯の回帰テストと同じ測り方
+#   coefficient: data/coefficients.yaml のパス（ドット区切り）。1つの係数は1つの帯だけが動かす
+#   min / max:   探してよい範囲。今の値はこの中にあること（テストが見張る）
+#   step:        刻み。見つけた値はこの刻みに丸めて YAML・C# 既定へ書く
+#   direction:   係数を上げると帯の値が上がる＝up／下がる＝down（実測で確かめてから書く。逆だと「届かない」になる）
+#
+# 並び順＝探す順（座標ごとの反復で、上から1つずつ回す）。ほかの帯への漏れが小さいものを先に置く。
+# 向きの実測（2026-12-04・4000打席×seed 42・ほかは今の値のまま）を note に残す。
+version: 1
+
+# 狙い＝帯の中心 ±（帯の半幅 × これ）。中心を狙うのは、シードを替えても帯に残る余裕を取るため
+tolerance_of_half_width: 0.25
+
+bands:
+  - target: atbat_10k.strikeout_rate
+    measure: atbat
+    coefficient: batting.whiff_intercept      # 空振りの対数オッズの基準
+    min: -3.00
+    max: -2.10
+    step: 0.01
+    direction: up
+    note: "−2.9→K% 11.9%・−2.52→15.6%・−2.2→19.4%。打率にも少し漏れる（三振が減ると打率が上がる）"
+
+  - target: atbat_10k.walk_rate
+    measure: atbat
+    coefficient: pitching.control_to_sigma.intercept_cm   # 制球→投球散布σの切片
+    min: 25.0
+    max: 35.0
+    step: 0.1
+    direction: up
+    note: "26→BB% 6.0%・30→10.7%・34→15.4%。三振率が少し下がる"
+
+  - target: atbat_10k.home_run_rate
+    measure: atbat
+    coefficient: batting.launch_angle_upper_hard_slope    # 芯を食った当たりの角度の上側の締まり（#976）
+    min: 3.0
+    max: 9.0
+    step: 0.1
+    direction: down
+    note: "3→HR% 1.30%・6→0.75%・9→0.53%。打率への漏れは小さい（.260→.255）。初速（exit_velo_*）は打率を大きく動かすので使わない"
+
+  - target: atbat_10k.batting_average
+    measure: atbat
+    coefficient: batting.quality_mean          # コンタクト品質の平均
+    min: 0.600
+    max: 0.720
+    step: 0.001
+    direction: up
+    note: "0.62→AVG .231・0.66→.259・0.70→.277。本塁打率も一緒に上がる（0.65%→1.00%）"
+
+  - target: games_10k.runs_per_team
+    measure: games
+    coefficient: fielding.outfield_catch_reach_factor     # 外野手の空中捕球の予算倍率（#1802）
+    min: 1.00
+    max: 1.16
+    step: 0.005
+    direction: down
+    note: "#1802 の実測: 1.05→得点 5.98・1.08→5.53・1.12→5.06。打率にも漏れる（外野フライの捕球）"
