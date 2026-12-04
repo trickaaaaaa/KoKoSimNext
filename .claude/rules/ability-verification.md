@@ -45,3 +45,17 @@ paths:
 - 1つの能力が複数の経路に効くときは、設計書25 §4 の表に全部書く（二重に効いていないか・向きが混ざっていないかを表で見る）
 - `Math.Clamp`・上限・tanh の飽和を足すときは、その能力の5段の並びが頭打ちになっていないかを `ability-sweep --metrics` で確かめる
 - 中間の値に向きの逆転がある能力（例: 最速は速いほど変化量が小さい）は、理由を設計書25 §4 に書く
+
+## 帯がずれたとき（係数探しは機械に任せる・issue #2069）
+
+能力を足した・効きを変えた結果、帯（`data/balance-targets.yaml`）の平均が少しずれたら、手で係数を動かして測り直す前に:
+
+1. **前提を確かめる**: `AbilitySensitivityTests`（効いていない・逆向き）が緑であること。赤のまま係数で合わせると不具合を隠す
+2. **対応表 `data/calibration-map.yaml` に、その帯を動かす係数があるか見る**。動かしてよい係数・範囲・向きは人が決めて表に書く。
+   表に無い係数は動かさない
+3. `auto-calibrate` で探す（既定は差分を出すだけ。帯の外の帯だけ探す）:
+   `dotnet run --project engine/KokoSim.Balance -c Release -- auto-calibrate --budget-sec 900 --report out/auto-calibrate.md`
+   - 時間切れ（終了コード2）なら同じコマンドに `--resume` を付けて続きから（試した値は `out/auto-calibrate-trials.json`）
+   - 全部の帯が帯の中（終了コード0）なら `--resume --apply` で YAML と C# 既定へ書く → 一致テスト・指紋の作り直し・Heavy
+4. **人に戻す（`needs-human`）のは**: 表に係数が無い／範囲の端でも届かない／帯どうしがぶつかって入らない／確かめで外れた（終了コード3）。
+   レポートの表（係数の前後・帯の値の前後・メモ）をそのまま issue に貼る
