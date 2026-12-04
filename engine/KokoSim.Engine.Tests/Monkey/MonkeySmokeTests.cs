@@ -1,0 +1,50 @@
+using KokoSim.Balance.Monkey;
+using Xunit;
+
+namespace KokoSim.Engine.Tests.Monkey;
+
+/// <summary>
+/// PR ごとのスモーク（設計書26 §9）。乱数を毎回変えるとフレークになるので PR では<b>固定シード群とコーパスだけ</b>を回す。
+/// 毎晩の乱打（シードは日付）は Balance の <c>monkey</c> が担当する。
+/// </summary>
+public sealed class MonkeySmokeTests
+{
+    private static string BugsOf(IEnumerable<CaseOutcome> outcomes)
+        => string.Join("\n", outcomes.SelectMany(o => o.Failures
+            .Where(f => f.Severity == FailureSeverity.Bug)
+            .Select(f => $"{o.Case}: {f.Signature} {f.Detail}")));
+
+    [Fact]
+    public void FixedSeeds_AreClean()
+    {
+        var cases = new List<MonkeyCase>();
+        for (var i = 0; i < 16; i++) cases.Add(new(MonkeyKind.Match, MonkeyCase.SeedFor(2077, i)));
+        for (var i = 0; i < 6; i++) cases.Add(new(MonkeyKind.Illegal, MonkeyCase.SeedFor(2078, i)));
+        for (var i = 0; i < 6; i++) cases.Add(new(MonkeyKind.Save, MonkeyCase.SeedFor(2079, i)));
+
+        var outcomes = new CaseOutcome[cases.Count];
+        Parallel.For(0, cases.Count, i => outcomes[i] = MonkeyRunner.RunCase(cases[i]));
+        Assert.Equal("", BugsOf(outcomes));
+    }
+
+    [Fact]
+    public void Corpus_IsGreen_AndKnownEntriesStillFail()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Monkey", "monkey-corpus.txt");
+        var corpus = MonkeyRunner.ParseCorpus(File.ReadAllText(path));
+        Assert.NotEmpty(corpus);
+
+        var outcomes = new CaseOutcome[corpus.Count];
+        Parallel.For(0, corpus.Count, i => outcomes[i] = MonkeyRunner.RunCase(corpus[i].Case));
+        var problems = new List<string>();
+        for (var i = 0; i < corpus.Count; i++)
+        {
+            var bugs = outcomes[i].Failures.Where(f => f.Severity == FailureSeverity.Bug).ToList();
+            if (corpus[i].KnownIssue is null && bugs.Count > 0)
+                problems.Add($"{corpus[i].Case} が壊れた: {bugs[0].Signature} {bugs[0].Detail}");
+            if (corpus[i].KnownIssue is { } n && bugs.Count == 0)
+                problems.Add($"{corpus[i].Case} は直った。monkey-corpus.txt の known #{n} を外す");
+        }
+        Assert.Equal("", string.Join("\n", problems));
+    }
+}

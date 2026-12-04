@@ -64,6 +64,7 @@ internal static class CommandLine
             "over-the-head" => RunOverTheHead(args[1..]),
             "home-throws" => RunHomeThrows(args[1..]),
             "pitcher-role-calibration" => RunPitcherRoleCalibration(args[1..]),
+            "monkey" => KokoSim.Balance.Monkey.MonkeyCommand.Run(args[1..]),
             _ => Fail($"未知のコマンド: {args[0]}"),
         };
     }
@@ -1264,6 +1265,7 @@ internal static class CommandLine
         Console.WriteLine("  simulate-games  [--games N]   [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--stadium ID] [--weather] [--tactics]");
         Console.WriteLine("  over-the-head   [--at-bats N] [--seed S] [--report path] [--stadium ID]   # 「頭を越えた！」字幕の対象打球の実測（issue #1738・計測のみ）");
         Console.WriteLine("  pitcher-role-calibration [--cohorts N] [--seed S] [--report path] [--coefficients path]   # 入部時点の投手寄り率の実測（issue #1792・計測のみ）");
+        Console.WriteLine("  monkey [--seed S] [--minutes M] [--max-cases N] [--kinds match,illegal,save,nation] [--corpus path] [--report path] [--json path] [--replay mk1:...]   # 乱打して壊れ方を探す（設計書26・issue #2077）");
         Console.WriteLine("  analytics-profile [--games N] [--seed S] [--skills-only] [--report path]");
         Console.WriteLine("  hr-measure      [--games N]   [--seed S] [--report path] [--save path/to.sav] [--only id,id] [--coefficients path]");
         Console.WriteLine("                  # 本塁打の実測（issue #1014・計測のみ）: 帯の条件／球場別／季節の気温／実ゲーム条件（県大会・甲子園）／ティア格子／監督の試合");
