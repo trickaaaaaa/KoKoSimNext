@@ -492,6 +492,44 @@ public sealed class PitchModelTests
                 PitchSelection.Select(strongFastball, Zone, Bat, off, new Xoshiro256Random(s), pitcherSense: 95).Type);
     }
 
+    /// <summary>
+    /// issue #2030（#1989・オーナー決定 2026-12-04 案A）: 投手センスの重みは天井（選び方のずれが上限に飽和する値）。
+    /// 50 から少し離れれば選び方は上限まで寄り、それより先は同じ＝「小さな味付け」の上限がそのまま効く。
+    /// </summary>
+    [Fact]
+    public void PitcherSense_SaturatesSelection_AtTheCeiling()
+    {
+        var strongFastball = new PitcherAttributes
+        {
+            MaxVelocityKmh = 147.0,
+            Repertoire = new[]
+            {
+                new PitchSlot { Type = PitchType.Fastball, Power = 90, Sharpness = 90 },
+                new PitchSlot { Type = PitchType.Slider, Power = 50, Sharpness = 15 },
+            },
+        };
+        for (ulong s = 0; s < 200; s++)
+        {
+            Assert.Equal(PitchSelection.Select(strongFastball, Zone, Bat, Pit, new Xoshiro256Random(s), pitcherSense: 65).Type,
+                PitchSelection.Select(strongFastball, Zone, Bat, Pit, new Xoshiro256Random(s), pitcherSense: 95).Type);
+            Assert.Equal(PitchSelection.Select(strongFastball, Zone, Bat, Pit, new Xoshiro256Random(s), pitcherSense: 35).Type,
+                PitchSelection.Select(strongFastball, Zone, Bat, Pit, new Xoshiro256Random(s), pitcherSense: 5).Type);
+        }
+
+        // 20→80 で強い軸（ストレート）の割合は上限の幅の分だけ動く（向きの固定）。
+        double FastballShare(int sense)
+        {
+            var rng = new Xoshiro256Random(7);
+            const int n = 20000;
+            var fb = 0;
+            for (var i = 0; i < n; i++)
+                if (PitchSelection.Select(strongFastball, Zone, Bat, Pit, rng, pitcherSense: sense).Type == PitchType.Fastball) fb++;
+            return fb / (double)n;
+        }
+        var gap = FastballShare(80) - FastballShare(20);
+        Assert.True(gap > Pit.LeadStraightShareMaxShift, $"センス20→80でストレートの割合が上限の幅ほど動くはず: {gap:P1}");
+    }
+
     [Fact]
     public void CatcherLead_High_PrefersSharperBreakingBall_AmongMultiple()
     {

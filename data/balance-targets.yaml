@@ -375,6 +375,10 @@ ability_sensitivity:
     # PC7 SwStr%・D8 K/9 を主指標に追加。min は控えめに置く（ability-readability の能力40→60 で 球威 PC7 6.9%→8.9%・D8 5.42→6.62／
     # キレ PC7 6.8%→9.2%・D8 5.25→6.64）。defense の min_runs はキレを 0.10→0.25 へ見直す（効きが強まったため）。
     pitcher_sharpness: { defense: { expect: down, min_runs: 0.25 }, metrics: { E4: { expect: down, min: 5.7 }, PC7: { expect: up, min: 0.0035 }, D8: { expect: up, min: 0.25 } } }
+    # issue #2030（#1989・オーナー決定 2026-12-04 案A）: 投手センスは球種の選び方だけに効く（pitcher_sense_lead_weight 4.0＝天井）。
+    # 効くのはストレートと変化球の強さに差がある投手だけ＝場面 pitcher_sense_lopsided で見る。得点は揺れの中（1000試合×seed42 で相手得点 +0.09）なので
+    # 主指標 E9 の向きだけ見る（実測 40.4→41.2・+17.3σ の約半分を min）。
+    pitcher_sense_lopsided: { metrics: { E9: { expect: up, min: 0.4 } } }
     # 性格の3軸（設計書23 §1・issue #932）。効きは小さく（設計書03「効果は小さな補正」）、1000試合の揺れ（±0.1）に埋もれる大きさ。
     # 「はっきり逆向きでないこと」だけ見る（mental の打者側と同じ流儀）。2026-11-14 seed42/1000試合の実測を併記。
     receptiveness:    { offense: { expect: up, min_runs: -0.15 } }     # 伝令の落ち着きだけに効く（実測 −0.01）
@@ -399,7 +403,7 @@ ability_sensitivity:
     pitcher_stamina: 効きは継投の回数（指標に無い）に出る。均一チームは控え投手も同じ能力なので失点に出ない
     receptiveness: 伝令の落ち着きだけに効く（伝令が出る場面が少ない・得点の向きは offense.min_runs で見ている）
     diligence: 試合では効かない（自主成長だけ）。50 から動かすと結束が変わるが 20 と 80 は同じ結果
-    pitcher_sense: 効きが揺れより小さい（#1989・場面 pitcher_sense_lopsided／pitcher_sense_vs_runners で 相手得点 −0.11／−0.12）
+    pitcher_sense: 均一チームは軸の差が無く選び方が動かない。場面 pitcher_sense_lopsided の E9 で見る（#2030。得点は揺れの中＝小さな味付け・オーナー決定 2026-12-04）
   # 能力の組み合わせ（設計書25 段階5・issue #1983）: 2つの能力を 20/80 の四隅で測り、片方の 20→80 の向きがもう片方の水準で
   # 変わらないこと（期待と逆向きに揺れの3倍超＝赤）を見る。効きの縮み方はレポートに出すだけ（`ability-sweep --pairs`）。
   # 向きの期待は abilities.<id> の offense／defense／metrics をそのまま使う。`opponent:` は能力を変えたチームの相手側に当てる。
