@@ -45,14 +45,26 @@ namespace KokoSim.Unity.Title
                 _debugMatch.clicked -= OnDebugMatch;
                 _debugMatch.clicked += OnDebugMatch;
             }
+            // デバッグ開始（issue #2039）。大会の場面の直前から始める。
+            _debugStart = root.Q<Button>("ts-debug-start");
+            if (_debugStart != null)
+            {
+                _debugStart.style.display = DisplayStyle.Flex;
+                _debugStart.clicked -= OnDebugStart;
+                _debugStart.clicked += OnDebugStart;
+            }
 #endif
         }
 
 #if KOKOSIM_DEBUG || UNITY_EDITOR || DEVELOPMENT_BUILD
         private Button _debugMatch;
+        private Button _debugStart;
 
         private static void OnDebugMatch()
             => ScreenRouter.Instance?.ShowDeferred(Unity.Debugging.DebugMatchSetupController.ScreenName);
+
+        private static void OnDebugStart()
+            => ScreenRouter.Instance?.ShowDeferred(Unity.Debugging.DebugStartSetupController.ScreenName);
 #endif
 
         private void OnDisable()
@@ -62,6 +74,7 @@ namespace KokoSim.Unity.Title
             if (_continueBtn != null) _continueBtn.clicked -= OnContinue;
 #if KOKOSIM_DEBUG || UNITY_EDITOR || DEVELOPMENT_BUILD
             if (_debugMatch != null) _debugMatch.clicked -= OnDebugMatch;
+            if (_debugStart != null) _debugStart.clicked -= OnDebugStart;
 #endif
         }
 

@@ -192,6 +192,7 @@ namespace KokoSim.Unity.Debugging
                     case "call": return Call(s);
                     case "set": return Set(s);
                     case "wait": return Wait(s);
+                    case "wait_idle": return WaitIdle(s);
                     case "shot": return Shot(s);
                     case "read": return Read(s);
                 }
@@ -358,39 +359,7 @@ namespace KokoSim.Unity.Debugging
             /// 年契約の更新（いまの段のまま確定）／転任の打診（残留。強制転任なら最初の候補）。
             /// 答えずに進めると、ホームが答え待ちの画面を出し続けて別の画面を開けない（大会タブを開いてもホームへ戻される）。
             /// </summary>
-            private void SettlePending()
-            {
-                if (NewTeamService.Pending)
-                {
-                    var view = NewTeamService.BuildView();
-                    int pick = -1;
-                    foreach (var c in view.Candidates) if (c.IsInterim) pick = c.ActiveIndex;
-                    if (pick < 0 && view.Candidates.Count > 0) pick = view.Candidates[0].ActiveIndex;
-                    if (pick >= 0 && NewTeamService.Confirm(pick)) _notes.Add($"自動: 新チームの主将を指名（{GameClock.YearIndex}年度 第{GameClock.Week}週）");
-                    else { NewTeamService.Skip(); _notes.Add("自動: 主将の指名を見送った"); }
-                }
-                if (UniformNumberService.Pending)
-                {
-                    UniformNumberService.Confirm();
-                    _notes.Add($"自動: 背番号を既定のまま確定（第{GameClock.Week}週）");
-                }
-                if (ContractRenewalService.Pending)
-                {
-                    ContractRenewalService.Confirm();
-                    _notes.Add($"自動: 年契約をいまの段のまま更新（第{GameClock.Week}週）");
-                }
-                if (ManagerTransferService.Pending)
-                {
-                    if (ManagerTransferService.Confirm(null)) _notes.Add("自動: 転任の打診は残留");
-                    else
-                    {
-                        int? first = null;
-                        foreach (var c in ManagerTransferService.BuildView().Rows) if (c.SchoolId != null) { first = c.SchoolId; break; }
-                        ManagerTransferService.Confirm(first);
-                        _notes.Add("自動: 強制転任で最初の候補へ");
-                    }
-                }
-            }
+            private void SettlePending() => DebugStartFlow.SettlePending(n => _notes.Add(n));
 
             private static bool Before(int y1, int w1, int y2, int w2) => y1 < y2 || (y1 == y2 && w1 < w2);
 
@@ -680,6 +649,21 @@ namespace KokoSim.Unity.Debugging
                     _notes.Add($"set: {kv.Key} = {kv.Value}");
                 }
                 yield return null;
+            }
+
+            /// <summary>
+            /// 裏処理・ロードの幕・全国裏試合が止まるまで待つ（最大15分）。「デバッグ開始」のように長い手順を始めたあとに置く。
+            /// </summary>
+            private IEnumerator WaitIdle(ScreenStep s)
+            {
+                float idle = 0f;
+                while ((LoadingJob.Running || BackgroundGameOp.Running || LoadingPopup.Requested || NationBackgroundSim.Running) && idle < 900f)
+                {
+                    idle += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                if (idle >= 900f) { Fail(s, "15分待っても終わらない"); yield break; }
+                for (int i = 0; i < 5; i++) yield return null;
             }
 
             /// <summary>待つ。値: フレーム数（既定 2）か「300ms」（UI の schedule.Execute の遅延を越えるとき）。</summary>

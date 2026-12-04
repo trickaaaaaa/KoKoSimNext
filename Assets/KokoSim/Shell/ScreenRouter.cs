@@ -55,12 +55,13 @@ namespace KokoSim.Unity.Shell
         // NewGameSetup は県選択画面からのみ来る新設校の作成画面（issue #585）。
         // タブは持たず、確定するとホームへ渡して二度と戻らない＝ExtraScreens 止まりでよい。
         // DebugMatchSetup はタイトルの「デバッグ試合」（開発用ビルドだけ）から来る（issue #905）。
+        // DebugStartSetup はタイトルの「デバッグ開始」（開発用ビルドだけ）から来る。大会の場面の直前から始める（issue #2039）。
         // PlayerAnalytics は選手詳細（PlayerList の右ペイン）から入る別画面「選手分析」
         // （設計書24 §14・issue #1959／親 #1913 オーナー決定・案B）。タブを持たず、戻る導線は
         // 画面専用のヘッダー（「選手詳細へ戻る」）だけ＝タブで光らせるナビ項目が無い。
         private static readonly string[] ExtraScreens =
             { "LineupSetting", "TeamStrength", "MatchPreview", "MatchLive", "MatchResult", "TitleScreen",
-              "PrefectureSelect", "NewGameSetup", "DebugMatchSetup", "PlayerAnalytics" };
+              "PrefectureSelect", "NewGameSetup", "DebugMatchSetup", "DebugStartSetup", "PlayerAnalytics" };
 
         // 起動時の既定画面（issue #482 でタイトルへ差し替え）。ホームは「はじめから／つづきから」の後に出す。
         private const string DefaultScreen = "TitleScreen";

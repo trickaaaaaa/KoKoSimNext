@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- デバッグ開始 画面（issue #2039）。デバッグ試合（DebugMatchSetup）と同じ作り＝左は場面の一覧、右は選んだ場面の設定と開始。
+     大会の場面（秋の地区大会・明治神宮・センバツ・夏の甲子園）の直前から、本番と同じ経路で始める。開発用ビルドだけでタイトルから来る。
+     共通ナビ（TopBar）は出さない: タイトル画面・デバッグ試合と同じく、シェルサービスが未初期化で値が存在しないため。 -->
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="tokens.uss" />
+    <Style src="KokoSimTheme.uss" />
+    <Style src="Components/components.uss" />
+    <Style src="Components/scorebook.uss" />
+    <Style src="DebugMatchSetup.uss" />
+    <Style src="DebugStartSetup.uss" />
+
+    <ui:VisualElement class="root ui-root dm-root ds-root sbk">
+      <ui:VisualElement class="dm-main">
+
+        <ui:VisualElement class="dm-masthead">
+          <ui:VisualElement class="rule-head dm-masthead__title">
+            <ui:VisualElement class="rule-head__rule" />
+            <ui:Label class="rule-head__text f-display" text="デバッグ開始" />
+          </ui:VisualElement>
+          <ui:Button name="ds-back" class="tool-btn f-body-md" text="◀ タイトルへ" />
+        </ui:VisualElement>
+
+        <ui:VisualElement class="dm-body">
+
+          <!-- 左: 場面の一覧 -->
+          <ui:VisualElement class="card dm-list-card">
+            <ui:VisualElement class="card__hd">
+              <ui:Label class="card__hd-title" text="場面" />
+            </ui:VisualElement>
+            <ui:VisualElement class="card__body card__body--fill">
+              <ui:VisualElement class="dm-th">
+                <ui:Label class="dm-th__name" text="場面" />
+                <ui:Label class="dm-th__num ds-col-before" text="始まる位置" />
+              </ui:VisualElement>
+              <ui:VisualElement name="ds-list" class="dm-list" />
+            </ui:VisualElement>
+          </ui:VisualElement>
+
+          <!-- 右: 選択中の場面と設定 -->
+          <ui:VisualElement class="card dm-side-card">
+            <ui:VisualElement class="card__hd card__hd--dirt">
+              <ui:Label class="card__hd-title" text="選択中" />
+            </ui:VisualElement>
+            <ui:VisualElement class="card__body">
+
+              <ui:Label name="ds-sel-name" class="f-display dm-sel-name" text="" />
+
+              <ui:VisualElement class="dm-line">
+                <ui:Label class="dm-lbl" text="都道府県" />
+                <ui:DropdownField name="ds-pref" class="dm-drop" />
+              </ui:VisualElement>
+              <ui:VisualElement class="dm-line">
+                <ui:Label class="dm-lbl" text="自校" />
+                <ui:VisualElement name="ds-strong" class="sbk-seg" />
+              </ui:VisualElement>
+              <ui:VisualElement name="ds-result-line" class="dm-line">
+                <ui:Label class="dm-lbl" text="選考結果" />
+                <ui:VisualElement name="ds-result" class="sbk-seg" />
+              </ui:VisualElement>
+
+              <ui:Label name="ds-error" class="dm-error" text="" />
+            </ui:VisualElement>
+            <ui:VisualElement class="tp-cta-wrap">
+              <ui:Button name="ds-start" class="tp-cta" text="開始 ▶" />
+            </ui:VisualElement>
+          </ui:VisualElement>
+
+        </ui:VisualElement>
+      </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
