@@ -8,7 +8,8 @@ namespace KokoSim.Engine.Match.Pitching;
 /// </summary>
 public readonly record struct PitchTrajectoryFeatures(
     double InducedVerticalBreakM, double InducedHorizontalBreakM, double FlightTimeSeconds,
-    FastballReference? Fastball = null)
+    FastballReference? Fastball = null,
+    WhiffSpreadReference? SpreadReference = null)
 {
     /// <summary>誘発変化の合成量（縦横合成, 設計書15 Phase E-2）。球種ごとの回転軸（issue #835）で
     /// 横成分・縦成分の配分が変わるため、判定側は常にこの合成量を読む。</summary>
@@ -29,6 +30,15 @@ public readonly record struct FastballReference(
     public double BreakMagnitudeM => System.Math.Sqrt(
         InducedVerticalBreakM * InducedVerticalBreakM + InducedHorizontalBreakM * InducedHorizontalBreakM);
 }
+
+/// <summary>
+/// 球威・キレの差を空振りに出すときの基準（issue #2029・<see cref="Batting.ContactModel.WhiffSpreadTerm"/>）。
+/// 同じ投手が同じ球速で「能力50」の球を投げたときの値を表から引いたもの＝球種・球速ごとに中心が合う。
+/// 空振りの上乗せが無効（傾き0）のときは付けない（null＝従来どおり）。
+/// </summary>
+/// <param name="FastballBreakM">球威50のストレートの誘発変化の合成量[m]（変化球では、比べるストレートの球速で引く）。</param>
+/// <param name="RelativeM">キレ50の同じ球種の、ストレートからの外れの合成量[m]（ストレートは0）。</param>
+public readonly record struct WhiffSpreadReference(double FastballBreakM, double RelativeM);
 
 /// <summary>
 /// (球速, rpm) の2次元グリッドを回転軸の節点ごとに一度だけ <see cref="PitchSimulator"/>（RK4）で埋め、

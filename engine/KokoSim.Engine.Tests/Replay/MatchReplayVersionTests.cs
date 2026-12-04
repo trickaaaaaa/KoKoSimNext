@@ -112,14 +112,15 @@ public sealed class MatchReplayVersionTests
             ["BearingPullPerTiming"] = ctx with { Batting = b with { BearingPullPerTiming = b.BearingPullPerTiming * 1.02 } },
             // issue #1988: 固定シード1件の判定境界に乗っていた1件だけが1.02倍では境界を越えなくなった
             // （係数を変えるたびに起こり得る・この探索窓の固有のもろさ）。0.95倍へ変えて境界の反対側から確実に越える。
-            ["LinerApexRangeRatio"] = ctx with { Fielding = f with { LinerApexRangeRatio = f.LinerApexRangeRatio * 0.95 } },
+            // issue #2029: 空振りの式の変更で 0.95倍でも越えなくなった。0.90倍へ（1.05・1.10倍でも越える＝境界から離した）。
+            ["LinerApexRangeRatio"] = ctx with { Fielding = f with { LinerApexRangeRatio = f.LinerApexRangeRatio * 0.90 } },
         };
 
         var missed = changed
             .Where(c => MatchReplayVersion.Of(MatchReplayVersion.PlayProbe(c.Value)) == MatchReplayVersion.Current)
             .Select(c => c.Key).ToArray();
 
-        Assert.Empty(missed);
+        Assert.True(missed.Length == 0, "missed: " + string.Join(",", missed));
         Assert.Equal(MatchReplayVersion.Current, MatchReplayVersion.Of(MatchReplayVersion.PlayProbe(ctx)));
     }
 

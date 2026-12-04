@@ -133,6 +133,17 @@ public sealed record BattingCoefficients
     /// </summary>
     public double WhiffBreakSlope { get; init; } = 1.2;
     /// <summary>
+    /// 球威（ストレートのホップ）の差を空振りに出す傾き（issue #2029・#1987 Q72・<see cref="ContactModel.WhiffSpreadTerm"/>）。
+    /// 対数オッズ/m。同じ球速の球威50のストレートからのずれに掛けるので、平均の空振り率はほとんど動かない。
+    /// 目安：球威の ±10 を PC7 SwStr% で10年以内に見分けられる強さ（オーナー決定 2026-12-04）。
+    /// </summary>
+    public double WhiffStuffSpreadSlope { get; init; } = 7.2;
+    /// <summary>
+    /// キレ（変化球のストレートからの外れ）の差を空振りに出す傾き（issue #2029・<see cref="ContactModel.WhiffSpreadTerm"/>）。
+    /// 対数オッズ/m。同じ球速・同じ球種のキレ50の球からのずれに掛ける。目安はキレの ±10 を10年以内。
+    /// </summary>
+    public double WhiffSharpnessSpreadSlope { get; init; } = 2.5;
+    /// <summary>
     /// 投打差（球威 − ミート項）の対数オッズ寄与を頭打ちにする soft-cap（issue matchup-gap-saturation-k-rate）。
     /// z 寄与 = cap × tanh(d / cap)。互角近傍（|d| ≪ cap）は従来の線形と一致し、大差では ±cap で飽和する
     /// ＝A投手が格下打線から平均24三振・四球ゼロを取る「線形で飽和しない効き」を止める。0 以下＝無効（従来の線形）。

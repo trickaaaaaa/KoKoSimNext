@@ -822,7 +822,15 @@ public sealed class AtBatSession
         // 天候で密度が変わった試合は節点の表の補間（表の作り直しをしない）。
         var features = TrajectoryFeatureTable.LookupFeatures(
             _ctx.Aerodynamics, _ctx.Mound, SpinForPlan(plan.Type), plan.VelocityKmh);
-        if (plan.Type == PitchType.Fastball) return features;
+        var spread = _batting.WhiffStuffSpreadSlope != 0.0 || _batting.WhiffSharpnessSpreadSlope != 0.0;
+        if (plan.Type == PitchType.Fastball)
+        {
+            if (!spread) return features;
+            // 球威の差の基準＝同じ球速で球威50のストレート（issue #2029）。表引きだけ（RNG非消費）。
+            var nominal = TrajectoryFeatureTable.LookupFeatures(
+                _ctx.Aerodynamics, _ctx.Mound, NominalSpin(PitchType.Fastball), plan.VelocityKmh);
+            return features with { SpreadReference = new WhiffSpreadReference(nominal.BreakMagnitudeM, 0.0) };
+        }
 
         // 変化球は同じ投手のストレートからの外れで判定する（issue #911・Batting.PitchDeception）。比べるストレートは
         // この1球と同じ球速サンプル（球種の球速比を掛ける前）・その投手の球威で投げた1球＝球速差は飛翔時間の差で入る。
@@ -832,11 +840,30 @@ public sealed class AtBatSession
             _ctx.Aerodynamics, _ctx.Mound,
             PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, FastballPower(), _pitcher.Style), _ctx.PitcherThrows),
             fastballKmh);
+        var fbRef = new FastballReference(fb.InducedVerticalBreakM, fb.InducedHorizontalBreakM, fb.FlightTimeSeconds);
+        if (!spread) return features with { Fastball = fbRef };
+
+        // 球威・キレの差の基準（issue #2029）: 球威50のストレート（比べるストレートと同じ球速）と、
+        // キレ50の同じ球種（この1球と同じ球速・同じストレートから測った外れ）。表引きだけ（RNG非消費）。
+        var nominalFb = TrajectoryFeatureTable.LookupFeatures(
+            _ctx.Aerodynamics, _ctx.Mound, NominalSpin(PitchType.Fastball), fastballKmh);
+        var nominalPitch = TrajectoryFeatureTable.LookupFeatures(
+            _ctx.Aerodynamics, _ctx.Mound, NominalSpin(plan.Type), plan.VelocityKmh) with { Fastball = fbRef };
         return features with
         {
-            Fastball = new FastballReference(fb.InducedVerticalBreakM, fb.InducedHorizontalBreakM, fb.FlightTimeSeconds),
+            Fastball = fbRef,
+            SpreadReference = new WhiffSpreadReference(nominalFb.BreakMagnitudeM, Batting.PitchDeception.RelativeMagnitudeM(nominalPitch)),
         };
     }
+
+    /// <summary>
+    /// 空振りの差の基準に使う回転（issue #2029）: ストレートは球威50、変化球はキレ50（比べるストレートはこの投手の球威のまま）。
+    /// 投げ手・投法はこの投手と同じ。
+    /// </summary>
+    private Core.Vector3D NominalSpin(PitchType type)
+        => type == PitchType.Fastball
+            ? PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, 50, _pitcher.Style), _ctx.PitcherThrows)
+            : PitchSpinModel.ForThrower(PitchSpinModel.SpinFor(_ctx.Pitching, type, 50, FastballPower(), _pitcher.Style), _ctx.PitcherThrows);
 
     /// <summary>この投手のストレートの球威（持っていなければ50）。</summary>
     private int FastballPower()
