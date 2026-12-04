@@ -88,6 +88,8 @@ public sealed class TrajectoryFeatureTable
     /// </summary>
     public const double TiltNodeStepDeg = 30.0;
 
+    private const double OnNodeEpsilon = 1e-9;
+
     /// <summary>キャッシュする表の回転数の上限[rpm]（下限0）。キレで外れが伸びた変化球（キレの高いカーブ等）も覆う。</summary>
     public const double CachedRpmMax = 4500.0;
 
@@ -223,24 +225,67 @@ public sealed class TrajectoryFeatureTable
     /// <see cref="Prewarm"/> と同じ表を1枚ずつ作る手順の一覧（1要素＝1枚）。スレッドの無い環境（ブラウザ版）で
     /// 1枚ごとに区切って作り、その間に画面を描くのに使う。作る表も中身も <see cref="Prewarm"/> と同じ。
     /// </summary>
+    /// <param name="skipBuilt">true＝作成済みの表は手順に入れない。</param>
     public static System.Collections.Generic.IReadOnlyList<System.Action> PrewarmSteps(
-        Aerodynamics aero, MoundGeometry mound, double minDensity, double maxDensity)
+        Aerodynamics aero, MoundGeometry mound, double minDensity, double maxDensity, bool skipBuilt = false)
     {
-        var tiltDegs = new System.Collections.Generic.List<double>();
-        for (var n = 0; n * TiltNodeStepDeg <= 180.0 + 1e-9; n++) tiltDegs.Add(n * TiltNodeStepDeg);
         var kMin = (int)System.Math.Floor((minDensity - DensityAnchor) / DensityNodeStep);
         var kMax = (int)System.Math.Ceiling((maxDensity - DensityAnchor) / DensityNodeStep);
+        var nodes = new System.Collections.Generic.List<Aerodynamics>();
+        for (var k = kMin; k <= kMax; k++) nodes.Add(NodeAerodynamics(aero, k));
+        return StepsFor(nodes, mound, skipBuilt);
+    }
+
+    /// <summary>
+    /// 空気密度が <paramref name="aero"/>.<see cref="Aerodynamics.AirDensity"/> の1試合が <see cref="LookupFeatures(Aerodynamics, MoundGeometry, double, double, double)"/>
+    /// で引く表だけを作る手順の一覧（<see cref="PrewarmSteps"/> の密度1つ版。1要素＝1枚）。節点ちょうどなら1つ、節点の間なら
+    /// 両隣の2つの節点ぶん（回転軸の節点7つずつ）。作る表の鍵・中身は <see cref="Prewarm"/> と同じ。
+    /// 空気密度は天候で試合ごとに決まるので、最初の試合の前にその試合ぶんだけを作るのに使う（起動時に全部作らない）。
+    /// </summary>
+    /// <param name="skipBuilt">true＝作成済みの表は手順に入れない（2試合目以降は空になる＝待たない）。</param>
+    public static System.Collections.Generic.IReadOnlyList<System.Action> PrewarmStepsForMatch(
+        Aerodynamics aero, MoundGeometry mound, bool skipBuilt = false)
+    {
+        var k = (aero.AirDensity - DensityAnchor) / DensityNodeStep;
+        var k0 = System.Math.Floor(k);
+        var t = k - k0;
+        var nodes = new System.Collections.Generic.List<Aerodynamics>();
+        if (t < OnNodeEpsilon || t > 1.0 - OnNodeEpsilon)
+        {
+            // 節点ちょうど（天候なし）は元の aero をそのまま鍵にする（LookupFeatures と同じ）。
+            var node = NodeAerodynamics(aero, (int)System.Math.Round(k));
+            nodes.Add(System.Math.Abs(node.AirDensity - aero.AirDensity) < 1e-12 ? aero : node);
+        }
+        else
+        {
+            nodes.Add(NodeAerodynamics(aero, (int)k0));
+            nodes.Add(NodeAerodynamics(aero, (int)k0 + 1));
+        }
+        return StepsFor(nodes, mound, skipBuilt);
+    }
+
+    /// <summary>密度の節点 <paramref name="k"/> 番（<see cref="DensityAnchor"/> ＋ k×<see cref="DensityNodeStep"/>）の <see cref="Aerodynamics"/>。</summary>
+    private static Aerodynamics NodeAerodynamics(Aerodynamics aero, int k)
+        => k == 0 && aero.AirDensity == DensityAnchor ? aero : aero with { AirDensity = DensityAnchor + k * DensityNodeStep };
+
+    private static System.Collections.Generic.IReadOnlyList<System.Action> StepsFor(
+        System.Collections.Generic.IReadOnlyList<Aerodynamics> nodes, MoundGeometry mound, bool skipBuilt)
+    {
         var steps = new System.Collections.Generic.List<System.Action>();
-        foreach (var tilt in tiltDegs)
-            for (var k = kMin; k <= kMax; k++)
+        for (var n = 0; n * TiltNodeStepDeg <= 180.0 + 1e-9; n++)
+            foreach (var a in nodes)
             {
-                var a = k == 0 && aero.AirDensity == DensityAnchor
-                    ? aero : aero with { AirDensity = DensityAnchor + k * DensityNodeStep };
-                var t = tilt;
-                steps.Add(() => GetOrBuild(a, mound, t));
+                var t = n * TiltNodeStepDeg;
+                var node = a;
+                if (skipBuilt && IsBuilt(node, mound, t)) continue;
+                steps.Add(() => GetOrBuild(node, mound, t));
             }
         return steps;
     }
+
+    /// <summary>(aero, mound, tiltDeg) の表が作成済みか（作らずに見るだけ）。</summary>
+    public static bool IsBuilt(Aerodynamics aero, MoundGeometry mound, double tiltDeg = 0.0)
+        => Cache.TryGetValue((aero, mound, tiltDeg), out var lazy) && lazy.IsValueCreated;
 
     /// <summary>
     /// グリッドを構築する。範囲は実運用の (球速, rpm) レンジに余裕を持たせた値（設計書02 §1.1d/§1.1b, coefficients.yaml
