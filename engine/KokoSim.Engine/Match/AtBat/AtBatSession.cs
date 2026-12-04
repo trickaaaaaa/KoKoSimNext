@@ -775,7 +775,8 @@ public sealed class AtBatSession
         }
         return bag
             .Add("pitcher_control", _pitcher.Control)
-            .Add("pitcher_velocity", _pitcher.MaxVelocityKmh);
+            .Add("pitcher_velocity", _pitcher.MaxVelocityKmh)
+            .Add("pitcher_extension", _pitcher.ExtensionOffsetM / AbilityCatalog.ExtensionSigmaM);   // 台帳の物差し（生成のσ）
     }
 
     /// <summary>
@@ -785,7 +786,10 @@ public sealed class AtBatSession
     /// </summary>
     private Debugging.TraceBag TraceMids(PitchPlan plan, bool inZone, bool pitchout, Batting.BattedBall? ball)
     {
-        var bag = new Debugging.TraceBag().Add("reaction_kmh", plan.ReactionKmh);
+        var bag = new Debugging.TraceBag()
+            .Add("reaction_kmh", plan.ReactionKmh)
+            .Add("release_to_plate_m", PitchReaction.ReleaseToPlateM(_pitcher, _ctx.Mound.ReleaseToPlateDistanceM))
+            .Add("spin_tilt_deg", PitchSpinModel.ToRpmAndTilt(SpinForPlan(plan.Type)).TiltDeg);
         if (pitchout || _lastPitchFeatures is not { } features) return bag;
 
         bag.Add("whiff_p", ContactModel.WhiffProbability(
@@ -805,15 +809,20 @@ public sealed class AtBatSession
     /// </summary>
     private PitchTrajectory ComputeTrajectory(PitchPlan plan)
     {
-        // リリース位置は観測専用（横手は低く・投げ腕側へ。設計書02 §2.2・issue #1974）。判定（ComputeFeatures）は
-        // 回転軸だけで決まるので、ここを変えても打席の結果は1ビットも変わらない。
+        // リリース位置は観測専用（横手は低く・投げ腕側へ。設計書02 §2.2・issue #1974。投手ごとの高さ・横のずれ issue #1975）。
+        // 判定（ComputeFeatures）は回転軸だけで決まるので、ここを変えても打席の結果は1ビットも変わらない。
         var spec = new PitchSpec
         {
             SpeedKmh = plan.VelocityKmh,
             SpinRadPerSec = SpinForPlan(plan.Type),
-            ReleasePosition = PitchSpinModel.ReleasePositionFor(_ctx.Pitching, _pitcher.Style, _ctx.PitcherThrows),
+            ReleasePosition = PitchSpinModel.ReleasePositionFor(_ctx.Pitching, _pitcher, _ctx.PitcherThrows),
         };
-        return PitchSimulator.Simulate(spec, _ctx.Aerodynamics, _ctx.Mound);
+        // エクステンション（issue #1975）: 観測の弾道だけリリース〜本塁を縮める。判定の特徴量の表（ComputeFeatures）には
+        // 投手ごとの距離を渡さない（表の鍵が変わって作り直しになる）＝判定への効きは反応球速（PitchReaction）だけ。
+        var mound = _pitcher.ExtensionOffsetM == 0.0
+            ? _ctx.Mound
+            : _ctx.Mound with { ReleaseToPlateDistanceM = PitchReaction.ReleaseToPlateM(_pitcher, _ctx.Mound.ReleaseToPlateDistanceM) };
+        return PitchSimulator.Simulate(spec, _ctx.Aerodynamics, mound);
     }
 
     /// <summary>
@@ -842,7 +851,7 @@ public sealed class AtBatSession
         var fastballKmh = plan.VelocityKmh / _ctx.Pitching.AxisFor(plan.Type).SpeedRatio;
         var fb = TrajectoryFeatureTable.LookupFeatures(
             _ctx.Aerodynamics, _ctx.Mound,
-            PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, FastballPower(), _pitcher.Style), _ctx.PitcherThrows),
+            PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows),
             fastballKmh);
         var fbRef = new FastballReference(fb.InducedVerticalBreakM, fb.InducedHorizontalBreakM, fb.FlightTimeSeconds);
         if (!spread) return features with { Fastball = fbRef };
@@ -866,8 +875,8 @@ public sealed class AtBatSession
     /// </summary>
     private Core.Vector3D NominalSpin(PitchType type)
         => type == PitchType.Fastball
-            ? PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, 50, _pitcher.Style), _ctx.PitcherThrows)
-            : PitchSpinModel.ForThrower(PitchSpinModel.SpinFor(_ctx.Pitching, type, 50, FastballPower(), _pitcher.Style), _ctx.PitcherThrows);
+            ? PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, 50, PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows)
+            : PitchSpinModel.ForThrower(PitchSpinModel.SpinFor(_ctx.Pitching, type, 50, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
 
     /// <summary>この投手のストレートの球威（持っていなければ50）。</summary>
     private int FastballPower()
@@ -894,7 +903,7 @@ public sealed class AtBatSession
             }
         }
         return PitchSpinModel.ForThrower(
-            PitchSpinModel.SpinFor(_ctx.Pitching, type, sharpness, FastballPower(), _pitcher.Style), _ctx.PitcherThrows);
+            PitchSpinModel.SpinFor(_ctx.Pitching, type, sharpness, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
     }
 
     /// <summary>enum 結果で打席を確定させる（三振/四球）。従来ループの early return と同一。</summary>

@@ -637,6 +637,26 @@ public sealed record RosterCoefficients
     /// </summary>
     public double SidearmVelocityLevelPenalty { get; init; } = 12.0;
 
+    // --- 投げ方の癖（issue #1975・2026-12-05 オーナー決定）: 投法の中心のまわりの個人差。σ＝投法による差の1/6、
+    //     差の1/3（≒2σ）で打ち切る＝上手と横手の分布は重ならない。エクステンションだけ大きめ（中心は 16.74m のまま）。
+    //     入部時に決まり固定（生成・セーブは PR2）。意味・符号は PitcherAttributes の同名の値。
+    /// <summary>リリースの高さのずれのσ[m]。</summary>
+    public double QuirkReleaseHeightSigmaM { get; init; } = 0.12;
+    /// <summary>リリースの高さのずれの打ち切り[m]（±）。</summary>
+    public double QuirkReleaseHeightClipM { get; init; } = 0.23;
+    /// <summary>リリースの横位置のずれのσ[m]。</summary>
+    public double QuirkReleaseSideSigmaM { get; init; } = 0.11;
+    /// <summary>リリースの横位置のずれの打ち切り[m]（±）。</summary>
+    public double QuirkReleaseSideClipM { get; init; } = 0.22;
+    /// <summary>回転軸の傾きの癖のσ[deg]。</summary>
+    public double QuirkSpinTiltSigmaDeg { get; init; } = 4.2;
+    /// <summary>回転軸の傾きの癖の打ち切り[deg]（±）。</summary>
+    public double QuirkSpinTiltClipDeg { get; init; } = 8.3;
+    /// <summary>エクステンションのずれのσ[m]（能力の台帳の pitcher_extension の単位「σ」もこれ）。</summary>
+    public double QuirkExtensionSigmaM { get; init; } = 0.15;
+    /// <summary>エクステンションのずれの打ち切り[m]（±）。</summary>
+    public double QuirkExtensionClipM { get; init; } = 0.30;
+
     /// <summary>打順編成＋DH使用判断（issue #54, 設計書11 §4）。自校・AI校で共有する。</summary>
     public LineupCoefficients Lineup { get; init; } = new();
 

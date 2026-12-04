@@ -45,7 +45,7 @@ public static class BuntResolver
     /// <summary>投手の反応球速がバント基準を超えた分[km/h]（速いほど大きい。0が下限）。
     /// 成功率・空振り率・小フライ率が共有する。</summary>
     private static double VelocityPenalty(PitcherAttributes pitcher, BaserunningCoefficients c)
-        => System.Math.Max(0.0, pitcher.MaxVelocityKmh + pitcher.ReactionVelocityOffsetKmh - c.BuntVelocityRefKmh);
+        => System.Math.Max(0.0, Pitching.PitchReaction.Kmh(pitcher.MaxVelocityKmh, pitcher) - c.BuntVelocityRefKmh);
 
     /// <summary>バント成功率（犠打が転がる確率。分岐後の成功判定に使う）。courseDifficulty はコース補正
     /// （<c>StrikeZone.EdgeProximity</c>, 0=中心〜1=縁/ゾーン外, 設計書02 §4.3の欠落項）。</summary>

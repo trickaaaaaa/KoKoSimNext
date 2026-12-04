@@ -170,7 +170,20 @@ public static class AbilityCatalog
         // 投手センス（issue #1472）: 配球の選び方・盗塁の読み・牽制。全選手が持つが、効くのはマウンドにいる投手だけ。
         A("pitcher_sense", "投手:投手センス", AbilityScope.Pitchers, AbilityEntry.Pitching,
             (p, v) => p with { PitcherSense = Disp(v) }, new[] { "Player.PitcherSense" }, AbilityVisibility.Hidden),
+        // エクステンション（issue #1975）: 投法の中心からのリリースの前後のずれ。物差しの外の物理量＝値は生成のσ単位
+        // （±2σ＝生成の打ち切り ±0.30m）。反応球速を d0/(d0−e) 倍する（PitchReaction）。高さ・横・回転軸の癖は
+        // 結果への経路が無い（#2078）ので台帳に載せない（AbilityCatalogCoverageTests の除外）。
+        A("pitcher_extension", "投手:エクステンション", AbilityScope.Pitchers, AbilityEntry.None,
+            (p, v) => WithPitching(p, a => a with { ExtensionOffsetM = v * ExtensionSigmaM }),
+            new[] { "PitcherAttributes.ExtensionOffsetM" }, AbilityVisibility.Hidden,
+            low: -2, high: 2, unit: SigmaUnit, extremeLow: -2, extremeHigh: 2),
     };
+
+    /// <summary>生成のσを単位にする能力（物差しの外の物理量の個人差）の単位名。</summary>
+    public const string SigmaUnit = "σ";
+
+    /// <summary>エクステンションの1σ[m]（生成の係数・C#既定＝実ゲームと同じ）。</summary>
+    public static readonly double ExtensionSigmaM = new Season.RosterCoefficients().QuirkExtensionSigmaM;
 
     /// <summary>Id で引く。無ければ例外（打ち間違いを黙って通さない）。</summary>
     public static AbilityDefinition Get(string id)

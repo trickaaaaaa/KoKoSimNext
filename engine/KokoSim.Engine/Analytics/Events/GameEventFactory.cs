@@ -189,11 +189,12 @@ public static class PitchSpinLines
             if (p.SourceId is not { } id || !seen.Add(id)) continue;
             var repertoire = effect.Pitcher(p.Pitching).EffectiveRepertoire;
             var fastballPower = 50;   // ストレートを持たない投手の扱いは AtBatSession と同じ
+            // 投法も AtBatSession と同じく渡す（横手のスライダーの回転×sidearm_slider_rpm_scale が記録に出ていなかった・issue #1975）
             foreach (var slot in repertoire)
                 if (slot.Type == PitchType.Fastball) { fastballPower = slot.Power; break; }
             foreach (var slot in repertoire)
                 list.Add(new PitchSpinLine(isAway, id, slot.Type, PitchSpinModel.ToRpmAndTilt(
-                    PitchSpinModel.SpinFor(pitching, slot.Type, slot.Sharpness, fastballPower)).Rpm));
+                    PitchSpinModel.SpinFor(pitching, slot.Type, slot.Sharpness, fastballPower, PitchDelivery.Of(p.Pitching))).Rpm));
         }
         return list;
     }

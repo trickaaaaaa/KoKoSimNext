@@ -126,7 +126,8 @@ public static class PitchSelection
         var pitchVelo = rawVelo * pitching.AxisFor(slot.Type).SpeedRatio;
         // 打者の反応に使う球速（設計書21）: 効きが焼いた反応オフセット（速い投手ほど負）を足す＝ストレートの速さの差だけを
         // Lv50=132km/h 軸で寝かせ、消耗・ギア・ドロップ・球種の緩急はそのまま。オフセット0（効き1.0／平均投手）で rawVelo と同値。
-        var reactionRaw = rawVelo + pitcher.ReactionVelocityOffsetKmh;
+        // エクステンション（issue #1975）は d0/(d0−e) 倍で入る。入口は PitchReaction だけ（バントと共有）。
+        var reactionRaw = PitchReaction.Kmh(rawVelo, pitcher);
 
         // ③ 球威 = 腕の振り（生球速）成分 ＋ 捕手リード成分。
         // 球種ランク（球威×キレ）の効きは設計書15 Phase E-2 で弾道由来の変化量へ完全移管した

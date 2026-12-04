@@ -79,6 +79,22 @@ public sealed class DevelopingPlayer
     public ThrowingStyle ThrowingStyle { get; set; } = ThrowingStyle.Overhand;
 
     /// <summary>
+    /// 投げ方の癖（issue #1975）。投法（<see cref="ThrowingStyle"/>）と同じく入部時に決まり固定で、試合投影時
+    /// （<see cref="RosterTeamBuilder.ToPlayer"/>）に <see cref="Players.PitcherAttributes"/> の同名の値へそのまま写す。
+    /// 意味・符号は <see cref="Players.PitcherAttributes.SpinTiltQuirkDeg"/> ほか。既定0＝投法の中心どおり（生成・セーブは PR2）。
+    /// </summary>
+    public double SpinTiltQuirkDeg { get; set; }
+
+    /// <inheritdoc cref="Players.PitcherAttributes.ReleaseHeightOffsetM"/>
+    public double ReleaseHeightOffsetM { get; set; }
+
+    /// <inheritdoc cref="Players.PitcherAttributes.ReleaseSideOffsetM"/>
+    public double ReleaseSideOffsetM { get; set; }
+
+    /// <inheritdoc cref="Players.PitcherAttributes.ExtensionOffsetM"/>
+    public double ExtensionOffsetM { get; set; }
+
+    /// <summary>
     /// 対左投手の経験（加重打席数。設計書02 §2.3「左のプレミア」・issue #1072）。入学時は個人差あり
     /// （<see cref="Season.ProspectGenerator.Intake"/> が中学での経験を独立Forkで抽選）。公式戦/練習試合で
     /// 左投手と対戦した打席ぶん、重み付き（公式戦1.0／練習試合0.5）で増える（<see cref="LeftExperienceGrowthModel"/>）。
@@ -378,6 +394,10 @@ public sealed class DevelopingPlayer
             Throws = Throws,
             Bats = Bats,
             ThrowingStyle = ThrowingStyle,
+            SpinTiltQuirkDeg = SpinTiltQuirkDeg,
+            ReleaseHeightOffsetM = ReleaseHeightOffsetM,
+            ReleaseSideOffsetM = ReleaseSideOffsetM,
+            ExtensionOffsetM = ExtensionOffsetM,
             LeftExperiencePa = LeftExperiencePa,
             Archetype = Archetype,
             StyleOffset = StyleOffset,

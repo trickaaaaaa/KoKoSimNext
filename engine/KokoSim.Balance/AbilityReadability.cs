@@ -74,12 +74,17 @@ public static class AbilityReadability
 
     // ── 計算の部品 ──
 
+    /// <summary>σ単位の能力の1σを何 Lv とみなすか（<see cref="SpanLv"/>）。</summary>
+    public const double SigmaAsLv = 10.0;
+
     /// <summary>
-    /// 条件の 20→80 に当たる幅（Lv）。km/h の能力は最速の逆変換で Lv に直す。特殊能力の有無は幅を持たない（null）。
+    /// 条件の 20→80 に当たる幅（Lv）。km/h の能力は最速の逆変換で Lv に直す。生成のσを単位にする能力（エクステンション・issue #1975）は
+    /// 1σ＝Lv10 とみなす（既定の Delta=10 で「1σ違う2人」を見分ける）。特殊能力の有無は幅を持たない（null）。
     /// </summary>
     public static double? SpanLv(AbilitySweep.Condition c) => c.Unit switch
     {
         AbilityCatalog.LvUnit => c.High - c.Low,
+        AbilityCatalog.SigmaUnit => (c.High - c.Low) * SigmaAsLv,
         "km/h" => PitcherAttributes.PhysicalLevelFromVelocityKmhExact(c.High) - PitcherAttributes.PhysicalLevelFromVelocityKmhExact(c.Low),
         _ => null,
     };
