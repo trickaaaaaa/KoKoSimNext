@@ -47,6 +47,7 @@ internal static class CommandLine
             "pitch-around" => RunPitchAround(args[1..]),
             "sidearm-profile" => RunSidearmProfile(args[1..]),
             "calibrate" => RunCalibrate(args[1..]),
+            "auto-calibrate" => RunAutoCalibrate(args[1..]),
             "infield-timing" => RunInfieldTiming(args[1..]),
             "infield-hit-profile" => RunInfieldTiming(args[1..], profile: true),
             "corner-line-profile" => RunCornerLineProfile(args[1..]),
@@ -147,6 +148,52 @@ internal static class CommandLine
             Console.WriteLine(report);
         }
         return 0;
+    }
+
+    /// <summary>帯がずれたときの係数探し（issue #2069）。対応表 data/calibration-map.yaml の係数だけを動かす。</summary>
+    private static int RunAutoCalibrate(string[] args)
+    {
+        var o = new KokoSim.Balance.Calibration.AutoCalibrateCommand.Options();
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--map": o = o with { MapPath = RequireValue(args, ref i) }; break;
+                case "--coefficients": o = o with { CoefficientsPath = RequireValue(args, ref i) }; break;
+                case "--targets": o = o with { TargetsPath = RequireValue(args, ref i) }; break;
+                case "--seed":
+                case "--seeds":
+                    o = o with
+                    {
+                        Seeds = RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                            .Select(x => ulong.Parse(x, CultureInfo.InvariantCulture)).ToArray(),
+                    };
+                    break;
+                case "--at-bats": o = o with { AtBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--games": o = o with { Games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--budget-sec": o = o with { BudgetSec = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--trials": o = o with { TrialsPath = RequireValue(args, ref i) }; break;
+                case "--resume": o = o with { Resume = true }; break;
+                case "--report": o = o with { ReportPath = RequireValue(args, ref i) }; break;
+                case "--apply": o = o with { Apply = true }; break;
+                case "--recenter": o = o with { Recenter = true }; break;
+                case "--max-sweeps": o = o with { MaxSweeps = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--max-evals": o = o with { MaxEvals = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--only":
+                    o = o with
+                    {
+                        Only = new System.Collections.Generic.HashSet<string>(
+                            RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)),
+                    };
+                    break;
+                case "--verify-at-bats": o = o with { VerifyAtBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--verify-games": o = o with { VerifyGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--no-verify": o = o with { VerifyAtBats = 0, VerifyGames = 0 }; break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        if (o.Seeds.Count == 0) return Fail("--seeds が空です。");
+        return KokoSim.Balance.Calibration.AutoCalibrateCommand.Run(o);
     }
 
     /// <summary>
@@ -1227,6 +1274,11 @@ internal static class CommandLine
         Console.WriteLine("                  # 走力・守備を20/50/80/100に固定した守備側の失点・BABIP・アウト率＋打撃±30との比較（issue #832・計測のみ）");
         Console.WriteLine("  sidearm-profile [--atbats N] [--seed S] [--report path] [--coefficients ...]   # 投法（サイドスロー）の効き目（issue #1974）");
         Console.WriteLine("  pitch-around    [--atbats N] [--seed S] [--report path] [--coefficients ...]   # くさい所（縁狙い）の効果測定（issue #872）");
+        Console.WriteLine("  auto-calibrate  [--map data/calibration-map.yaml] [--coefficients ...] [--targets ...] [--seeds 42] [--at-bats 6000] [--games 400]");
+        Console.WriteLine("                  [--budget-sec S] [--trials out/auto-calibrate-trials.json] [--resume] [--report out/auto-calibrate.md] [--apply]");
+        Console.WriteLine("                  [--recenter] [--only id,id] [--max-sweeps 4] [--max-evals 10] [--verify-at-bats 10000] [--verify-games 1000] [--no-verify]");
+        Console.WriteLine("                  # 帯がずれたとき、対応表の係数だけを動かして帯の中心へ戻す（issue #2069）。既定は差分だけ・--apply で YAML と C# 既定へ書く");
+        Console.WriteLine("                  # 前提: AbilitySensitivityTests（能力の効き・逆向き）が緑。終了コード 0=帯の中／2=時間切れ（--resume で続き）／3=人に戻す");
         Console.WriteLine("  ability-sweep   [--games N]   [--seed S] [--report path] [--coefficients ...] [--targets data/balance-targets.yaml] [--only id,id] [--metrics] [--steps N]");
         Console.WriteLine("                  [--pairs] [--extremes]   # 組み合わせ（yaml の pairs の四隅）／極端な値（表示1・99）の章だけ出す（設計書25 段階5）");
         Console.WriteLine("                  # 能力を1つずつ20/80に振り結果が動くかを見る（issue #840・片側だけ変更・先攻後攻入れ替え）");

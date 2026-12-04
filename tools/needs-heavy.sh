@@ -44,6 +44,8 @@ while IFS= read -r f; do
     # 場面ジャンプの試合は統計から外す（GameResult.ScenarioId）＝帯に無関係。場面のテストは日常ループで回る。
     # main に入る data/ の変更の約4割がここ（2026-11 実測）なので、これだけで Heavy を回さない（issue #1867）
     data/debug/*)                           ;;
+    # 帯と係数の対応表（issue #2069）。auto-calibrate だけが読む＝試合も帯の回帰も読まない
+    data/calibration-map.yaml)              ;;
     data/*|global.json)                     need "データ／SDK を変更（${f}）" ;;
     */determinism-baseline.txt)             need "試合結果の指紋が変わった（${f}）" ;;
     engine/KokoSim.Engine/Match/*)          ;;   # 指紋で守られている
