@@ -42,7 +42,7 @@ public readonly record struct SaveHeader(int Version, int Week, int YearIndex, s
 public static class SaveCodec
 {
     /// <summary>現行スキーマ版。項目を増やす破壊的変更のたびに +1 し、<see cref="Migrate"/> に移行を足す。</summary>
-    public const int CurrentVersion = 59;
+    public const int CurrentVersion = 60;
 
     // ===== Serialize =====
 
@@ -552,6 +552,8 @@ public static class SaveCodec
         // ここで木を書き換える移行ブロックは要らない（旧セーブはそのまま PlayerSaves.PlayerFromJson で読む）。
         // v59（issue #1975）: 選手の投手能力に投げ方の癖4つ（"quirk"・圧縮形式は添字7〜10）が増えた。キーが無い旧セーブは
         // 読み込み側が0で読み、読み込み後に DeliveryQuirkSaveMigration が埋める（木は書き換えない）。
+        // v60（issue #1975）: 自校の試合の記録の見出しに投手ごとの投げ方（"rl"＝E3・E6〜E8 の元データ）が増えた。
+        // キーが無い旧セーブは読み込み側（AnalyticsSaves）が空で読む＝移行ブロックは要らない（過去の試合は「-」）。
         return root;
     }
 

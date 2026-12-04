@@ -27,6 +27,8 @@ public enum MetricFormat
     Innings,
     /// <summary>ティアの文字（値は平均の順位）。</summary>
     Tier,
+    /// <summary>時計の向き「h:mm」（値は 12:00 から時計回りの度数＝<see cref="SpinClock"/>）。</summary>
+    Clock,
 }
 
 /// <summary>基準（チーム内の順位）の出し方。</summary>
@@ -111,6 +113,7 @@ public sealed class MetricDefinition
             case MetricFormat.Decimal2: return x.ToString("0.00", c);
             case MetricFormat.Innings: return InningsFormat.Text((int)x);
             case MetricFormat.Tier: return ((Tier)(int)Math.Round(x, MidpointRounding.AwayFromZero)).ToString();
+            case MetricFormat.Clock: return SpinClock.Text(x);
             default: throw new ArgumentOutOfRangeException();
         }
     }

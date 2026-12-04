@@ -78,7 +78,7 @@ public sealed class AnalyticsSavesTests
         var store = Store(40);
         // 材料がそろっている試合で比べる（どれかが空なら往復を確かめたことにならない）。
         Assert.True(store.Games.Any(g => g.BaseRunning.Count > 0) && store.Games.Any(g => g.RunnerOuts.Count > 0)
-            && store.Games.Any(g => g.Fielding.Count > 0) && store.Games.All(g => g.Runs.Count > 0 && g.Header.Spins.Count > 0));
+            && store.Games.Any(g => g.Fielding.Count > 0) && store.Games.All(g => g.Runs.Count > 0 && g.Header.Spins.Count > 0 && g.Header.Releases.Count > 0));
         // 未決着の打席は RoundTrip_KeepsRareFields。
         Assert.Contains(store.Games, g => g.PlateAppearances.Any(p => p.Pitches.Any(x => x.Sign is not null)));
         Assert.Contains(store.Games, g => g.Header.Kind is null);
@@ -188,6 +188,22 @@ public sealed class AnalyticsSavesTests
         Assert.True(SaveCodec.TryDeserialize(v56, out var s, out var err), err);
         Assert.Empty(s.Analytics.Games);
         Assert.Equal(1, s.Analytics.NextSequence);
+    }
+
+    /// <summary>v59 以前の記録には投手ごとの投げ方（"rl"）が無い＝空で読み、ほかの記録はそのまま（E3・E6〜E8 は「-」）。</summary>
+    [Fact]
+    public void V59Save_WithoutReleaseLines_LoadsEmptyReleases()
+    {
+        var store = Store(2);
+        Assert.All(store.Games, g => Assert.NotEmpty(g.Header.Releases));
+        var json = SaveCodec.Serialize(new SaveState { Analytics = store });
+        var v59 = System.Text.RegularExpressions.Regex.Replace(json, ",\"rl\":\"[^\"]*\"", "")
+            .Replace($"\"version\":{SaveCodec.CurrentVersion}", "\"version\":59");
+        Assert.DoesNotContain("\"rl\"", v59);
+        Assert.True(SaveCodec.TryDeserialize(v59, out var s, out var err), err);
+        Assert.Equal(2, s.Analytics.Games.Count);
+        Assert.All(s.Analytics.Games, g => Assert.Empty(g.Header.Releases));
+        Assert.Equal(store.Games.Select(g => g.PlateAppearances.Count), s.Analytics.Games.Select(g => g.PlateAppearances.Count));
     }
 
     [Theory]
