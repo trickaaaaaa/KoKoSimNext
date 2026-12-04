@@ -235,6 +235,9 @@ public sealed class MetricCatalog
                     c.Outs, 3.0, c.BattersFaced);
                 return raw with { Value = raw.Value + k.FipConstant };
             }, Bf),
+            N("D19", "先発数", "先発として投げた試合の数", Hi, c => c.GamesStarted),
+            N("D20", "与四球", "与えた四球の数（申告敬遠を含む）", Lo, c => c.Walks),
+            N("D21", "与死球", "与えた死球の数", Lo, c => c.HitBatters),
             P("G13P", "対戦相手強度", "対戦打者ごとに見た相手校の強さの平均", MetricFormat.Tier, Flat, x => MetricRaw.Ratio(x.PitchingOpponentTiers.Sum(), x.PitchingOpponentTiers.Count)),
         };
     }

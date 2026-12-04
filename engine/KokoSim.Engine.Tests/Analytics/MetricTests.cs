@@ -57,7 +57,7 @@ public sealed class MetricTests
         ["D1"] = (1, 1, null), ["D2"] = (13.5, 3, 6), ["D3"] = (6, 6, null), ["D4"] = (4, 4, null), ["D5"] = (1, 1, null),
         ["D6"] = (3, 3, null), ["D7"] = (1, 1, null), ["D8"] = (4.5, 1, 6), ["D9"] = (1 / 12.0, 1, 12), ["D10"] = (4 / 7.0, 4, 7),
         ["D11"] = (4 / 7.0, 4, 7), ["D12"] = (null, 0, 0), ["D13"] = (18, 4, 6), ["D14"] = (3, 6, 6), ["D15"] = (9, 2, 6),
-        ["D16"] = (4.5, 1, 6), ["D17"] = (3 / 5.6, 3, 5.6), ["D18"] = (13.5, 20, 6), ["G13P"] = (null, 0, 0),
+        ["D16"] = (4.5, 1, 6), ["D17"] = (3 / 5.6, 3, 5.6), ["D18"] = (13.5, 20, 6), ["D19"] = (1, 1, null), ["D20"] = (2, 2, null), ["D21"] = (1, 1, null), ["G13P"] = (null, 0, 0),
         ["E1"] = (2300 / 18.0, 2300, 18), ["E2"] = (39200 / 18.0, 39200, 18), ["E4"] = (280 / 18.0, 2.8, 18), ["E5"] = (100 / 18.0, 1.0, 18), ["E9"] = (460 / 18.0, 4.6, 18),
     };
 
@@ -105,7 +105,7 @@ public sealed class MetricTests
         var a = Enumerable.Range(1, 26).Where(i => i != 24).Select(i => $"A{i}").Concat(new[] { "A24SB", "A24CS", "G13B", "G13P" });
         var b = Enumerable.Range(1, 16).Select(i => $"B{i}");
         var c = Enumerable.Range(1, 9).SelectMany(i => new[] { $"C{i}", $"PC{i}" });
-        var d = Enumerable.Range(1, 18).Select(i => $"D{i}");
+        var d = Enumerable.Range(1, 21).Select(i => $"D{i}");
         var e = new[] { "E1", "E2", "E4", "E5", "E9" };
         var f = Enumerable.Range(1, 14).Select(i => $"F{i}").Append("FE9");
         Assert.Equal(a.Concat(b).Concat(c).Concat(d).Concat(e).Concat(f).OrderBy(x => x, StringComparer.Ordinal),
@@ -176,6 +176,9 @@ public sealed class MetricTests
     [InlineData("D16", "HR/9", "9回あたりに打たれた本塁打")]
     [InlineData("D17", "LOB%", "出した走者を還さなかった割合")]
     [InlineData("D18", "FIP", "三振・四死球・本塁打だけで見た、守備に左右されない失点の目安")]
+    [InlineData("D19", "先発数", "先発として投げた試合の数")]
+    [InlineData("D20", "与四球", "与えた四球の数（申告敬遠を含む）")]
+    [InlineData("D21", "与死球", "与えた死球の数")]
     [InlineData("G13P", "対戦相手強度", "対戦打者ごとに見た相手校の強さの平均")]
     [InlineData("E1", "Velocity", "投げた球の平均球速（km/h）")]
     [InlineData("E4", "Vertical Break", "縦の変化量の平均（cm・無回転の球との差）")]
@@ -635,7 +638,8 @@ public sealed class MetricTests
                 Same("D2", p.Era, outs);
                 Same("D14", p.Whip, outs);
                 Same("D8", p.KPer9, outs);
-                foreach (var (m, n) in new[] { ("D1", p.Games), ("D3", p.Outs), ("D4", p.Hits), ("D5", p.HomeRunsAllowed), ("D6", p.Walks + p.HitBatters), ("D7", p.StrikeOuts) })
+                foreach (var (m, n) in new[] { ("D1", p.Games), ("D3", p.Outs), ("D4", p.Hits), ("D5", p.HomeRunsAllowed), ("D6", p.Walks + p.HitBatters), ("D7", p.StrikeOuts),
+                             ("D19", p.GamesStarted), ("D20", p.Walks), ("D21", p.HitBatters) })
                     Same(m, n, true);
                 Assert.Equal(p.EraText, MetricCatalog.Default["D2"].Text(counters.Evaluate("D2", q)));
                 Assert.Equal(p.InningsText, MetricCatalog.Default["D3"].Text(counters.Evaluate("D3", q)));

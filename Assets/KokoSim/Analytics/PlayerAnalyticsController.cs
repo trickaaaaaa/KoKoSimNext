@@ -511,7 +511,7 @@ namespace KokoSim.Unity.Analytics
             var p = v.Pitcher;
 
             FillTiles("pa-pit-big", p, "pa-tile--big", new[] { "D2", "D14" }, "D2", "D14", "D18", "D10");
-            FillTiles("pa-pit-mid", p, "pa-tile--mid", null, "D3", "D1", "D4", "D5", "D7", "D6");
+            FillTiles("pa-pit-mid", p, "pa-tile--mid", null, "D3", "D1", "D19", "D4", "D5", "D7", "D20", "D21");
             FillTiles("pa-pit-small", p, "pa-tile--small", null, "D17", "D9", "D8", "D15", "D16", "D13");
 
             RenderPitchTypes();
