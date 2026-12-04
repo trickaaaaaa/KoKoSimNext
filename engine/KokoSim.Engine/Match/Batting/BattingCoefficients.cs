@@ -266,8 +266,13 @@ public sealed record BattingCoefficients
     /// 安打から抜けた分（AVG .253→.235〜.243＝帯の床）を 0.62 へ戻して補う（AVG .242〜.253＝改定前と同水準）。
     /// 同日、投手の打球品質寄与 ×3（issue pitcher-barely-affects-contact-quality）で母集団の打率が −.009 動く分を
     /// 0.63 で戻す（AVG .240〜.250。0.64 だと夏場帯 4.90–5.80 を 5.90 で越える）。
+    /// issue #1904（2026-12-04）: 内野手が頭上を越える低い飛球を降下区間で捕るようにした（角度8〜12°・初速125〜140km/h の
+    /// 安打率 .99→.81）分、母集団の打率が −.019・長打率 −.019 動いた（AVG .236〜.245・SLG .330〜.348＝帯の床割れ）。
+    /// 打球全体の質を 0.635→0.660 で少し上げて戻す（10000打席×seed 42/7/2024: AVG .253〜.262・SLG .365〜.383。main は
+    /// AVG .255〜.265・SLG .349〜.367）。抜けたのは単打なので、打率を戻すと長打率は少し上へ出る。0.650 では打率が main より
+    /// −.009 低いままで、強豪ティアの敵AIの継投が目安の下限 0.8 を割った（AiSubstitutionFrequencyTests の B=0.76）。
     /// </summary>
-    public double QualityMean { get; init; } = 0.635;
+    public double QualityMean { get; init; } = 0.660;
     /// <summary>コンタクト品質へのミート寄与((Contact−50)あたり)。</summary>
     public double QualityContactSlope { get; init; } = 0.0020;
     /// <summary>コンタクト品質の標準偏差。</summary>

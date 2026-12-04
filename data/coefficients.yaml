@@ -245,7 +245,7 @@ batting:
   # MLB全史最速級・B/A校の試合が 5〜10 本塁打/試合。issue homerun-rate-explodes-at-high-power, 2026-08-18）。
   exit_velo_intercept_kmh: 141.0 # 打球初速上限の切片（P30 156／P70 176／P90 186）
   exit_velo_per_power: 0.50      # パワー1あたり初速上限
-  quality_mean: 0.635            # コンタクト品質の平均（#262 で 0.62→0.60、本塁打判定の正しで 0.62、投手の品質寄与×3 で 0.63 へ 2026-08-18、#911 打高寄せで 0.635）
+  quality_mean: 0.660            # コンタクト品質の平均（#262 で 0.62→0.60、本塁打判定の正しで 0.62、投手の品質寄与×3 で 0.63 へ 2026-08-18、#911 打高寄せで 0.635、#1904 内野手の降下区間の捕球で抜けた安打を戻して 0.660）
   quality_contact_slope: 0.0020
   quality_sigma: 0.17
   quality_max: 1.05  # コンタクト品質の上限（バレルで満初速を少し越える）
@@ -506,6 +506,9 @@ fielding:
   # ノーバウンド捕球できるかを判定する。0以下＝無効（従来どおり着地点基準の判定だけ）。
   line_drive_reach_height_m: 2.20     # グラブ＋跳んで届く高さの上限（infielder_reach_height_mと同基準・全野手に適用）
   line_drive_scan_step_seconds: 0.02  # 飛行経路の走査刻み（infield_intercept_step_secondsと同趣旨・独立）
+  # 内野手の降下区間の捕球（issue #1904）: 内野手の頭を越えてすぐ落ちる低い飛球を、落ちてくる途中のこの高さ以下で
+  # 迎えて捕れる（一・二・三・遊だけ。到達・予算の式は上昇区間と同じ）。0以下＝無効（上昇区間だけを走査）。
+  infield_descending_catch_height_m: 2.2
   # 守備位置適性→実効守備力の補正（設計書01 §1.1）。基準50で×1.0、本職＝高適性でボーナス、慣れないポジでペナルティ。
   aptitude_neutral: 50.0
   aptitude_slope_per_point: 0.006     # 基準より上（本職のボーナス）

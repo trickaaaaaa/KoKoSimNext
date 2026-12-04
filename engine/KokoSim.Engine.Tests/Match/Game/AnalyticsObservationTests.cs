@@ -154,7 +154,10 @@ public sealed class AnalyticsObservationTests
     public void Landing_MatchesTheFieldingPlay()
     {
         // 天候なし＝弾道は打球だけで決まる。空中で捕るライナーは守備位置と乱数に依るので、フライと本塁打だけを見る。
+        // 飛球も、内野手が落ちてくる途中で迎えて捕れば（issue #1904）その点で切れる＝守備位置に依るので外す。
+        // 比べる相手は誰も届かない守備で解いた自然な弾道（守備位置に依らない）。
         var ctx = new GameContext();
+        var nobody = new[] { new KokoSim.Engine.Match.Field.Fielder(KokoSim.Engine.Match.Field.FieldPosition.CenterField, new Vector3D(0, 0, 10_000), new FielderAttributes()) };
         var compared = 0;
         for (ulong seed = 1; seed <= 10; seed++)
         {
@@ -164,7 +167,8 @@ public sealed class AnalyticsObservationTests
             {
                 if (e.PitchLog?[^1].BattedBall is not { } ball || e.RangeM is null) continue;
                 var play = FieldingResolver.ResolveDetailed(ball, ctx.Field, ctx.Aerodynamics,
-                    BatterAttributes.LeagueAverage, ctx.Field.StandardAlignment(new FielderAttributes()), ctx.Fielding, new Xoshiro256Random(1));
+                    BatterAttributes.LeagueAverage, nobody, ctx.Fielding, new Xoshiro256Random(1));
+                if (e.HangTimeSeconds!.Value < play.HangTimeSeconds - 1e-9) continue;   // 経路の途中で捕った
                 compared++;
                 Assert.Equal(play.LandingX, e.LandingX!.Value, 9);
                 Assert.Equal(play.LandingZ, e.LandingZ!.Value, 9);
