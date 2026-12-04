@@ -48,6 +48,21 @@ public sealed class DefensePlacementUnificationTests
         return false;
     }
 
+    // ===== 物差しの漏れ（issue #2026）: 評価は渡した Δ で能力を今の物差しへ戻す。定数 Δ を読まない =====
+
+    [Theory]
+    [InlineData(FieldPosition.Shortstop, 40, 70)]
+    [InlineData(FieldPosition.LeftField, 62, 25)]
+    [InlineData(FieldPosition.CenterField, 15, 95)]
+    public void ScoreAt_ShiftedPlayerWithDelta_EqualsPhysicalPlayerWithoutDelta(FieldPosition pos, int fielding, int arm)
+    {
+        var placement = new DefensePlacement();
+        var physical = new Player { Position = FieldPosition.SecondBase, Fielding = fielding, ArmStrength = arm };
+        var display = AbilityScale.ToDisplay(physical);
+        Assert.Equal(placement.ScoreAt(physical, pos, delta: 0), placement.ScoreAt(display, pos, AbilityScale.Delta));
+        Assert.Equal(placement.ScoreAt(display, pos), placement.ScoreAt(display, pos, AbilityScale.Delta));
+    }
+
     // ===== 完了条件1: 同じ顔ぶれ・入替の条件を満たす場面で、入替を出さない =====
 
     [Theory]
