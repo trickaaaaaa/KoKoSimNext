@@ -288,7 +288,7 @@
 
 ## 11. 実装計画（承認後）
 
-1 PR ＝ 1段。各段でテストを先に書き、日常ループ（`dotnet test engine/ -c Release --filter "Category!=Heavy"`）を通す。
+1 PR ＝ 1段。各段でテストを先に書き、日常ループ（`dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"`）を通す。
 
 | 段 | 中身 | 確かめること |
 |---|---|---|

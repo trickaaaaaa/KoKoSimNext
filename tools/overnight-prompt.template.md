@@ -25,7 +25,7 @@
    - なお、issue 本文に具体的な指定（レイアウト・数値・挙動）が書かれていれば、その範囲内は「指定済み」として実装してよい。指定を超える部分だけ最小限の無難な実装に留め、PR 本文にその旨を書く。
 3. **実装する**: 現在いる作業ディレクトリは専用 worktree で、ブランチ `issue/__ISSUE__-agent` にいる（最新 main の tip から切られている）。そのまま実装する。
    - CLAUDE.md の不変条件・コーディング規約と、UIなら .claude/rules/ui.md、3Dなら .claude/rules/3d-character.md に必ず従う
-   - **テスト（非Heavy）は必ず**: `dotnet test engine/ -c Release --filter "Category!=Heavy"` を**前面（ブロッキング）で実行し、緑を確認する**。約2分。**必ず `-c Release`**（Debug は約17倍遅い・#361）。Bash ツールの `timeout` は `600000` を指定する（既定の2分では途中で切られる）。
+   - **テスト（非Heavy）は必ず**: `dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"` を**前面（ブロッキング）で実行し、緑を確認する**。約2分。**必ず `-c Release`**（Debug は約17倍遅い・#361）。Bash ツールの `timeout` は `600000` を指定する（既定の2分では途中で切られる）。
    - **バランスに触れたら Heavy も自分で回す**（前面で）: バランス係数・確率モデル・打席/守備/走塁の解決・`data/**` のYAML を触った場合は、Heavy を**2回に分けて前面（ブロッキング）で実行**する。Heavy は全部で約9〜10分あり、1回で流すと Bash ツールの上限（10分）に届いて切られるので、必ず次の2本に分け、それぞれ Bash ツールの `timeout` に `600000` を指定する（2026-11-21 実測: 前半 約4分・後半 約6分）:
      - 前半: `dotnet test engine/ -c Release --filter "Category=Heavy&(FullyQualifiedName~Balance.GameRegressionTests|FullyQualifiedName~Balance.BalanceRegressionTests|FullyQualifiedName~AbilitySensitivityTests|FullyQualifiedName~CaptureTimelinesCost)"`
      - 後半: `dotnet test engine/ -c Release --filter "Category=Heavy&FullyQualifiedName!~Balance.GameRegressionTests&FullyQualifiedName!~Balance.BalanceRegressionTests&FullyQualifiedName!~AbilitySensitivityTests&FullyQualifiedName!~CaptureTimelinesCost"`

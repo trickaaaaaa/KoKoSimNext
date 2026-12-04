@@ -3,7 +3,7 @@ name: engine-ci
 # エンジンの CI: dotnet test が回ることが Phase 0 の完了条件（design-07 §3）。
 #
 # ジョブ構成（PRのCIが12分かかっていた問題への対応 / issue #17, #23）:
-#   fast  … Category!=Heavy。日常ループ相当。数分で返るPRの主フィードバック
+#   fast  … Category!=Heavy&Category!=Perf。日常ループ相当。数分で返るPRの主フィードバック
 #   gate  … この変更に Heavy が要るかを tools/needs-heavy.sh で判定する（issue #1867）
 #   heavy … Category=Heavy の統計回帰。fast と**並列**に走らせ、さらにシャードに分割する。
 #           PR と main への push では、gate が「要る」と判定したときだけ回す（不変条件#5
@@ -13,6 +13,8 @@ name: engine-ci
 #           取りこぼしの保険として、main で毎日1回（schedule）全 Heavy を回す。赤なら Issue を自動で立てる
 #           （notify-nightly）。指紋で測っていない穴が見つかったとき、気づくのは最大1日遅れる（オーナー了承・2026-11-30）
 #           schedule と workflow_dispatch は判定せず常に全 Heavy を回す
+#   Perf（Category=Perf）… 時間計測のテスト。ランナーの CPU の取り合いでぶれるので、この workflow では
+#           回さない（fast にも heavy にも入らない）。別 workflow の perf.yml が毎日1回、単独で回す（issue #2031）
 #
 # シャード分割の原則（issue #23）:
 #   - クラス単位では均等にならない（1クラス内は xUnit が逐次実行するため、
@@ -94,7 +96,7 @@ jobs:
           fi
 
   fast:
-    name: fast (Category!=Heavy)
+    name: fast (Category!=Heavy&Category!=Perf)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -113,7 +115,7 @@ jobs:
       - name: Test
         run: >
           dotnet test engine/KokoSim.sln --configuration Release --no-build
-          --filter "Category!=Heavy"
+          --filter "Category!=Heavy&Category!=Perf"
 
       # heavy シャードの網羅性（取りこぼし・重複なし）を検証する。
       # heavy 側に置くと同じ検査を6回走らせることになるので fast に相乗りさせる。

@@ -5,12 +5,12 @@
 # そのまま壁時間の下限になる。上位のクラスが壁時間を決めていないかを見る（issue #639）。
 #
 # 使い方:
-#   bash tools/test-timing.sh                          # 日常ループ（Category!=Heavy）を回して集計
+#   bash tools/test-timing.sh                          # 日常ループ（Category!=Heavy&Category!=Perf）を回して集計
 #   bash tools/test-timing.sh "Category=Heavy"         # Heavy を回して集計
 #   TRX=path/to/x.trx bash tools/test-timing.sh        # 既存の trx を集計だけする
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-FILTER="${1:-Category!=Heavy}"
+FILTER="${1:-Category!=Heavy&Category!=Perf}"
 DOTNET="${DOTNET:-$(command -v dotnet || echo /usr/local/share/dotnet/dotnet)}"
 
 if [ -z "${TRX:-}" ]; then
