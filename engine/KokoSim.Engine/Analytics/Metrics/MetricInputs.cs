@@ -60,6 +60,7 @@ public sealed record BattingCounts
 public sealed record PitchingCounts
 {
     public int Games { get; init; }
+    public int GamesStarted { get; init; }
     public int Outs { get; init; }
     public int BattersFaced { get; init; }
     public int Hits { get; init; }
@@ -72,7 +73,7 @@ public sealed record PitchingCounts
 
     public static PitchingCounts From(PitchingStatLine s) => new()
     {
-        Games = s.Games, Outs = s.Outs, BattersFaced = s.BattersFaced, Hits = s.Hits, HomeRuns = s.HomeRunsAllowed,
+        Games = s.Games, GamesStarted = s.GamesStarted, Outs = s.Outs, BattersFaced = s.BattersFaced, Hits = s.Hits, HomeRuns = s.HomeRunsAllowed,
         Walks = s.Walks, HitBatters = s.HitBatters, StrikeOuts = s.StrikeOuts, Runs = s.Runs, EarnedRuns = s.EarnedRuns,
     };
 }
@@ -158,7 +159,7 @@ public sealed class MetricInputs
         var thrownSpin = new List<double>();
         var balls = new List<(BattedBallEvent, Handedness)>();
         List<int> batTiers = new(), pitTiers = new();
-        int batGames = 0, pitGames = 0, steals = 0, caught = 0, errors = 0, outs = 0, all = 0, scored = 0, allowed = 0, earned = 0;
+        int batGames = 0, pitGames = 0, starts = 0, steals = 0, caught = 0, errors = 0, outs = 0, all = 0, scored = 0, allowed = 0, earned = 0;
         foreach (var g in games)
         {
             var away = IsAway(g);
@@ -219,7 +220,11 @@ public sealed class MetricInputs
                 if (pitOk) { allowed += l.Allowed; earned += l.EarnedAllowed; }
             }
             if (batted) batGames++;
-            if (pitched) pitGames++;
+            if (pitched)
+            {
+                pitGames++;
+                if (g.PlateAppearances.FirstOrDefault(pa => pa.IsTop != away)?.PitcherId == id) starts++;
+            }
         }
 
         var (batLine, pitLine, fieldLine) = q.Splits.Count == 0 ? CountersOf(ownStats, q) : (null, null, null);
@@ -228,7 +233,7 @@ public sealed class MetricInputs
         var byGame = paless && q.PitchType is null;
         var recorded = new PitchingCounts
         {
-            Games = pitGames, Outs = outs, BattersFaced = faced.Count, Hits = facedCounts.Hits, HomeRuns = facedCounts.HomeRuns,
+            Games = pitGames, GamesStarted = starts, Outs = outs, BattersFaced = faced.Count, Hits = facedCounts.Hits, HomeRuns = facedCounts.HomeRuns,
             Walks = facedCounts.Walks, HitBatters = facedCounts.HitByPitches, StrikeOuts = facedCounts.StrikeOuts,
             Runs = byGame ? allowed : (int?)null, EarnedRuns = byGame ? earned : (int?)null,
         };
