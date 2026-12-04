@@ -253,6 +253,12 @@
 - ゾーン内は**縁に近いほど見送りやすい**（「隅のいい球は見逃されやすい」、issue #403 案B）:
   `p_swing −= zone_edge_swing_penalty × EdgeProximity`（`StrikeZone.EdgeProximity`＝中心0〜縁上1の無次元、
   横縦それぞれ半幅で正規化した大きい方）。ゾーン外は距離減衰（`chase_distance_slope`）が同役を担うため対象外
+- **2ストライク・ゾーン内は別の式**（issue #1967。オーナー方針 2026-12-02「見逃し三振は基本いいところに投げられた球」）:
+  上の線形減衰と `chase_break_slope` は使わず、
+  `p_swing −= two_strike_zone_edge_penalty × (EdgeProximity² − two_strike_zone_edge_ref²) + two_strike_middle_break_slope × RelativeMagnitudeM × (1−EdgeProximity)²`
+  （0.3／0.76／0.4）。基準点より中心側は加点・縁側は減点（平均保存）。真ん中で見送りが残るのは
+  ストレートからの外れ（`PitchDeception.RelativeMagnitudeM`、ストレート自身は0）がある変化球だけ。
+  実測（1500試合×seed42）: 見逃し三振の位置 真ん中 10%／中間 17%／縁 73%（前は 13%／38%／50%）。0〜1ストライクの式は不変
 - 見逃し → ボール / ストライク進行。四球・三振はここから自然に発生
 - **初球・序盤カウントの見送り**（issue #683。全員が早打ちで1打席3.26球・初球で終わる打席22%だった）:
   ゾーン内のスイング確率に、初球（0-0）は `first_pitch_swing_factor`(0.65)、初球以外の2ストライク前（3ボール除く）は
