@@ -1253,6 +1253,10 @@ public static class GameEngine
                     stealAttempt ??= StartType.Normal;
                     stealTarget = StealTarget.Third;
                 }
+                // 申告敬遠の打席（敵AI・委任が打席の頭で決めたもの）は1球も投げない＝走者が投球に合わせて走る機会が無い。
+                // 以前はここを素通りして「投げない球」で盗塁を解いていた（観測の盗塁ログが投球0の四球の打席の1球目を指して
+                // 壊れていた。issue #1904 の作業中に、係数変更で乱数の道筋が動いて表に出た）。
+                if (defTactics.IntentionalWalk) stealAttempt = null;
 
                 // 盗塁の再生データ（issue #485）: 盗塁企図が「実際の走塁勝負」で解決した球にだけ載る観測。
                 // CaptureTimelines が真のときだけ組む＝統計シム・裏試合はゼロコスト・乱数消費ゼロ（BuildBattedBall と同作法）。
