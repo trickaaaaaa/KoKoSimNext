@@ -137,8 +137,14 @@ public sealed class AiSubstitutionFrequencyTests
         var by = rows.ToDictionary(r => r.Tier, r => r.F);
 
         // 投手交代: 全ティア 1〜2回の目安（疲労＋高度トリガーで現実並み）。
+        // 強豪（A・S）だけ下限を 0.6 に下げる（オーナー決定 2026-12-04・#2029／#1904）: 投手が強いほど崩れて替える場面が減り、
+        // エースが長く投げる（現実の強豪と同じ）。球威・キレの空振りへの効き（#2029）と内野の降下区間の捕球（#1904）で
+        // S が 1.06（2026-11-21）→0.73 まで下がった。継投を早める係数でなく目安の側で受ける。
         foreach (var (tier, f) in rows)
-            Assert.True(f.Relief is >= 0.8 and <= 2.2, $"投手交代が目安(1〜2)外: {tier}={f.Relief:F2}\n{table}");
+        {
+            var floor = tier is "A" or "S" ? 0.6 : 0.8;
+            Assert.True(f.Relief >= floor && f.Relief <= 2.2, $"投手交代が目安({floor:F1}〜2)外: {tier}={f.Relief:F2}\n{table}");
+        }
 
         // 代打: どのティアも出しすぎない（<=3）。中堅（E/D/C）は現実並みに明確に出す（>=1）。
         foreach (var (tier, f) in rows)

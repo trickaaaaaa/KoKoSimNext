@@ -529,7 +529,7 @@ scenarios:
     top: true
     outs: 0
     bases: [1]
-    seed: 20263054 # issue #1904: 降下区間の捕球＋打球の質の戻しで選び直し
+    seed: 20263367 # issue #2029: 空振りの差（球威・キレのずれ）で選び直し
   - id: of-grounder-runner-rf-lab
     name: 守備検証・走者一塁でライトが転がる球を走りながら掬う（1回表無死一塁）
     away: { school: "AI:tier=C", score: 0 }
