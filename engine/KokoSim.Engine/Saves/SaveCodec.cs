@@ -42,7 +42,7 @@ public readonly record struct SaveHeader(int Version, int Week, int YearIndex, s
 public static class SaveCodec
 {
     /// <summary>現行スキーマ版。項目を増やす破壊的変更のたびに +1 し、<see cref="Migrate"/> に移行を足す。</summary>
-    public const int CurrentVersion = 58;
+    public const int CurrentVersion = 59;
 
     // ===== Serialize =====
 
@@ -214,6 +214,8 @@ public static class SaveCodec
                 root.Has("abilityDelta") ? root.Int("abilityDelta") : AbilityScaleSaveMigration.LegacyDelta);
             // v44（issue #1472）: 投手センスを選手に持たせた。v43 以前は生成と同じ分布から決定論的に与える（物差しの移行の後＝表示Lv）。
             if (version < PitcherSenseSaveMigration.IntroducedVersion) PitcherSenseSaveMigration.Apply(state);
+            // v59（issue #1975）: 投げ方の癖4つを選手に持たせた。v58 以前は生成と同じ分布から決定論的に与える（再生データは除く）。
+            if (version < DeliveryQuirkSaveMigration.IntroducedVersion) DeliveryQuirkSaveMigration.Apply(state);
             return true;
         }
         catch (Exception e)
@@ -548,6 +550,8 @@ public static class SaveCodec
         // 13年目で展開後60MB・読込9.6秒のうち73.8%を占めていた）。読み込み側（AiPlayerFromJson）は
         // "snapshot" の値が配列か旧来のオブジェクトかで分岐する＝版番号を見ずに自己記述で読めるので、
         // ここで木を書き換える移行ブロックは要らない（旧セーブはそのまま PlayerSaves.PlayerFromJson で読む）。
+        // v59（issue #1975）: 選手の投手能力に投げ方の癖4つ（"quirk"・圧縮形式は添字7〜10）が増えた。キーが無い旧セーブは
+        // 読み込み側が0で読み、読み込み後に DeliveryQuirkSaveMigration が埋める（木は書き換えない）。
         return root;
     }
 
