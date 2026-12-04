@@ -112,6 +112,14 @@ public static partial class GameSimulation
         /// useTacticsBrain=true のときだけ2ストライク時のForceSwing矯正が乗るため、useTacticsBrainの有無で
         /// この値を比較すると矯正の実効果が測れる。</summary>
         public long TotalLookingStrikeOuts { get; init; }
+        /// <summary>見逃し三振の最終球のゾーン内の位置の内訳（issue #1967）。添字0=真ん中(縁への近さ&lt;1/3)・
+        /// 1=中間(1/3〜2/3)・2=縁(2/3以上)、<see cref="Field.StrikeZone.EdgeProximity"/> を3分割。
+        /// オーナー方針「見逃し三振は基本いいところに投げられた球」の実測用。</summary>
+        public long[] LookingStrikeoutsByZoneThird { get; init; } = new long[3];
+        /// <summary>2ストライクで来たゾーン内球の数（上と同じ3分割）。<see cref="TwoStrikeZoneTakesByThird"/> の分母。</summary>
+        public long[] TwoStrikeZonePitchesByThird { get; init; } = new long[3];
+        /// <summary>2ストライクで来たゾーン内球のうち見送り（CalledStrike）だった数（上と同じ3分割）。</summary>
+        public long[] TwoStrikeZoneTakesByThird { get; init; } = new long[3];
         public long TotalWalks { get; init; }
         public long TotalHitBatters { get; init; }
         public long TotalHomeRuns { get; init; }
@@ -216,6 +224,12 @@ public static partial class GameSimulation
         public double LookingStrikeoutRate => TotalPlateAppearances > 0 ? (double)TotalLookingStrikeOuts / TotalPlateAppearances : 0;
         /// <summary>三振に占める見逃しの割合（実野球はおよそ3割前後が参考値。design未定義のためこのゲームの目標帯は無い）。</summary>
         public double LookingStrikeoutShare => TotalStrikeOuts > 0 ? (double)TotalLookingStrikeOuts / TotalStrikeOuts : 0;
+        /// <summary>見逃し三振のうち、最終球がゾーン内のこの位置帯（0=真ん中/1=中間/2=縁）だった割合（issue #1967）。</summary>
+        public double LookingStrikeoutShareOfThird(int third) =>
+            TotalLookingStrikeOuts > 0 ? (double)LookingStrikeoutsByZoneThird[third] / TotalLookingStrikeOuts : 0;
+        /// <summary>2ストライクでこの位置帯（0=真ん中/1=中間/2=縁）のゾーン内球が来たときの見送り率（issue #1967）。</summary>
+        public double TwoStrikeZoneTakeRateOfThird(int third) =>
+            TwoStrikeZonePitchesByThird[third] > 0 ? (double)TwoStrikeZoneTakesByThird[third] / TwoStrikeZonePitchesByThird[third] : 0;
         public double WalkRate => TotalPlateAppearances > 0 ? (double)TotalWalks / TotalPlateAppearances : 0;
         public double HitByPitchRate => TotalPlateAppearances > 0 ? (double)TotalHitBatters / TotalPlateAppearances : 0;
         public double HomeRunRate => TotalPlateAppearances > 0 ? (double)TotalHomeRuns / TotalPlateAppearances : 0;
@@ -279,6 +293,9 @@ public static partial class GameSimulation
     }
 
     /// <summary>並列集計用の部分和（整数のみ＝マージ順に依らず決定論）。</summary>
+    /// <summary>ゾーン内の位置をEdgeProximity（中心0〜縁上1）で3分割する（issue #1967。0=真ん中&lt;1/3・1=中間・2=縁≥2/3）。</summary>
+    private static int ZoneThird(double edgeProximity) => edgeProximity < 1.0 / 3.0 ? 0 : edgeProximity < 2.0 / 3.0 ? 1 : 2;
+
     private sealed class Accumulator
     {
         public readonly int[] Hist = new int[30];
@@ -292,6 +309,10 @@ public static partial class GameSimulation
         public long TotalBuntForceOuts, TotalBuntInfieldHits, TotalSqueezeBallInPlay, TotalSqueezeRunnerOutAtHome;
         public long TotalStrikeOuts, TotalWalks, TotalHitBatters, TotalHomeRuns, TotalPlateAppearances;
         public long TotalLookingStrikeOuts;
+        // ゾーン内の位置3分割（issue #1967）。0=真ん中/1=中間/2=縁。
+        public readonly long[] LookingStrikeoutsByZoneThird = new long[3];
+        public readonly long[] TwoStrikeZonePitchesByThird = new long[3];
+        public readonly long[] TwoStrikeZoneTakesByThird = new long[3];
         public int HomeWins, Ties, Extra, Shutouts;
         // 先攻/後攻を分けた集計（issue #536）。TotalHomeRuns は本塁打の意味で先約済みなので
         // 後攻の「得点」は TotalHomeRunsScored と名を分ける。
@@ -349,7 +370,13 @@ public static partial class GameSimulation
             foreach (var e in r.Log)
             {
                 if (e.Result == KokoSim.Engine.Match.AtBat.PlateAppearanceResult.HomeRun) TotalHomeRuns++;
-                if (e.Result.IsLookingStrikeout(e.PitchLog)) TotalLookingStrikeOuts++;
+                if (e.Result.IsLookingStrikeout(e.PitchLog))
+                {
+                    TotalLookingStrikeOuts++;
+                    // 見送った最終球のゾーン内の位置（issue #1967）。IsLookingStrikeoutがtrueの時点でPitchLogは非null・非空。
+                    var last = e.PitchLog![^1];
+                    LookingStrikeoutsByZoneThird[ZoneThird(zone.EdgeProximity(last.LocationX, last.LocationY))]++;
+                }
 
                 // 守備位置別・フライ/ゴロ別の失策内訳（issue #532）。処理野手が確定した打球（凡打 or 失策出塁）を
                 // フライ/ゴロ別に機会として数え、ReachedOnError を失策として数える。安打で終わった打球は機会に含めない。
@@ -377,6 +404,14 @@ public static partial class GameSimulation
                         or KokoSim.Engine.Match.AtBat.PitchKind.InPlay;
                     if (swung) Swings[t]++;
                     if (p.Kind == KokoSim.Engine.Match.AtBat.PitchKind.SwingingStrike) Whiffs[t]++;
+
+                    // 2ストライクで来たゾーン内球の位置別見送り率（issue #1967）。
+                    if (p.StrikesBefore >= 2 && zone.Contains(p.LocationX, p.LocationY))
+                    {
+                        var third = ZoneThird(zone.EdgeProximity(p.LocationX, p.LocationY));
+                        TwoStrikeZonePitchesByThird[third]++;
+                        if (p.Kind == KokoSim.Engine.Match.AtBat.PitchKind.CalledStrike) TwoStrikeZoneTakesByThird[third]++;
+                    }
 
                     if (!zone.Contains(p.LocationX, p.LocationY))
                     {
@@ -443,6 +478,12 @@ public static partial class GameSimulation
             TotalSqueezeRunnerOutAtHome += o.TotalSqueezeRunnerOutAtHome;
             TotalStrikeOuts += o.TotalStrikeOuts;
             TotalLookingStrikeOuts += o.TotalLookingStrikeOuts;
+            for (var i = 0; i < 3; i++)
+            {
+                LookingStrikeoutsByZoneThird[i] += o.LookingStrikeoutsByZoneThird[i];
+                TwoStrikeZonePitchesByThird[i] += o.TwoStrikeZonePitchesByThird[i];
+                TwoStrikeZoneTakesByThird[i] += o.TwoStrikeZoneTakesByThird[i];
+            }
             TotalWalks += o.TotalWalks;
             TotalHitBatters += o.TotalHitBatters;
             TotalHomeRuns += o.TotalHomeRuns;
@@ -525,6 +566,9 @@ public static partial class GameSimulation
             TotalSqueezeRunnerOutAtHome = TotalSqueezeRunnerOutAtHome,
             TotalStrikeOuts = TotalStrikeOuts,
             TotalLookingStrikeOuts = TotalLookingStrikeOuts,
+            LookingStrikeoutsByZoneThird = LookingStrikeoutsByZoneThird,
+            TwoStrikeZonePitchesByThird = TwoStrikeZonePitchesByThird,
+            TwoStrikeZoneTakesByThird = TwoStrikeZoneTakesByThird,
             TotalWalks = TotalWalks,
             TotalHitBatters = TotalHitBatters,
             TotalHomeRuns = TotalHomeRuns,
@@ -681,6 +725,16 @@ public static partial class GameSimulation
         sb.AppendLine(c, $"| 三振率（打席あたり） | {s.StrikeoutRate:P2} | 参考 |");
         sb.AppendLine(c, $"| うち見逃し三振率（打席あたり） | {s.LookingStrikeoutRate:P2} | 参考（目標帯未設定） |");
         sb.AppendLine(c, $"| 見逃し三振の割合（三振に占める） | {s.LookingStrikeoutShare:P1} | 参考（実野球はおよそ3割前後） |");
+        sb.AppendLine();
+        sb.AppendLine("### 見逃し三振・2ストライクの見送りのゾーン内の位置内訳（issue #1967）");
+        sb.AppendLine();
+        sb.AppendLine("| ゾーン内の位置 | 見逃し三振に占める割合 | 2ストライクのゾーン内球の見送り率 |");
+        sb.AppendLine("|---|---|---|");
+        string[] thirdLabels = { "真ん中（縁への近さ1/3未満）", "中間（1/3〜2/3）", "縁（2/3以上）" };
+        for (var i = 0; i < 3; i++)
+        {
+            sb.AppendLine(c, $"| {thirdLabels[i]} | {s.LookingStrikeoutShareOfThird(i):P1} | {s.TwoStrikeZoneTakeRateOfThird(i):P2} |");
+        }
         sb.AppendLine(c, $"| 四球率（打席あたり） | {s.WalkRate:P2} | 参考 |");
         sb.AppendLine(c, $"| 死球率（打席あたり） | {s.HitByPitchRate:P2} | 参考 0.5–2.0% |");
         sb.AppendLine(c, $"| 本塁打率（打席あたり） | {s.HomeRunRate:P2} | 参考 |");

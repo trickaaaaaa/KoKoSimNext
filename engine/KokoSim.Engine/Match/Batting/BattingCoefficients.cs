@@ -91,6 +91,30 @@ public sealed record BattingCoefficients
     /// </summary>
     public double TwoStrikeSwingBoost { get; init; } = 0.28;
     /// <summary>
+    /// 2ストライク・ゾーン内専用の縁への近さ（<see cref="KokoSim.Engine.Match.Field.StrikeZone.EdgeProximity"/>、
+    /// 無次元 [0,1]）<b>2乗</b>（<see cref="TwoStrikeZoneEdgeRef"/>からの差）あたりのスイング確率減衰（issue #1967）。
+    /// <see cref="ZoneEdgeSwingPenalty"/>（0〜1ストライク用・線形）とは別枠＝0〜1ストライクの見送り方は変えない。
+    /// 基準点より中心側は加点・外側は減点＝2ストライクの見逃し総量を <see cref="TwoStrikeSwingBoost"/> 一律加点のみの
+    /// 水準に近く保ちつつ、中心と縁の差をはっきり付ける（平均保存。投手は隅を狙うため小さな値でも強く効く）。
+    /// 「見逃し三振は基本いいところに投げられた球」（オーナー方針2026-12-02）を表現。
+    /// </summary>
+    public double TwoStrikeZoneEdgePenalty { get; init; } = 0.3;
+    /// <summary>
+    /// <see cref="TwoStrikeZoneEdgePenalty"/> の基準点（縁への近さ、無次元 [0,1]）。この近さでは2ストライクの
+    /// 位置依存の加減点が恒等（0）になる。<see cref="ContactModel"/>の<c>ContactQualityEdgeRef</c>と同じ
+    /// 「この近さで寄与0」パターン（issue #1967）。
+    /// </summary>
+    public double TwoStrikeZoneEdgeRef { get; init; } = 0.76;
+    /// <summary>
+    /// 2ストライク・ゾーン内専用の「ストレートからの外れ」（<see cref="PitchDeception.RelativeMagnitudeM"/>[m]、
+    /// ストレート自身は常に0）あたりのスイング確率減衰（issue #1967）。真ん中（縁への近さが低い）の球でも、
+    /// 変化球が大きく外れていれば見送りが残る＝「狙いが外れたときだけ真ん中でも見逃し三振がありうる」
+    /// （オーナー方針2026-12-02の例外）。真ん中のストレートはこの項が常に0のため <see cref="TwoStrikeZoneEdgePenalty"/>
+    /// だけが効き、上限（0.98）付近まで振る。(1−縁への近さ)²を掛けて真ん中だけに絞って効かせる＝
+    /// 縁は位置だけで十分見送られるため、ここへ重ねて縁・中間の見送りを過大に増やさない。
+    /// </summary>
+    public double TwoStrikeMiddleBreakSlope { get; init; } = 0.4;
+    /// <summary>
     /// 3ボール0ストライク時のスイング確率への倍率 [0,1]（設計書01 §2③「カウントで判定」・見逃し三振率の調査）。
     /// カウント非依存の <see cref="ZoneSwingBase"/>/<see cref="ChaseBase"/> がそのまま3-0にも適用され、
     /// 実質的な「待て」がゼロだった（3-0でのスイング率が実測45%＝実野球のおよそ5〜7%を大きく上回る）。

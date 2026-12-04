@@ -176,6 +176,18 @@ batting:
   # （balance-targets.yaml 参照）。walk_rate/home_run_rate/slugging/2B/3B/2B÷HR/得点/失策/games_10kの
   # 全指標は帯内のまま非破壊。
   two_strike_swing_boost: 0.28
+  # 2ストライク・ゾーン内専用の位置の効き（issue #1967。オーナー方針2026-12-02「見逃し三振は基本いいところに
+  # 投げられた球」）。zone_edge_swing_penalty（線形・0〜1ストライク用）とは別枠で0〜1ストライクの値は変えない。
+  # 縁への近さ(EdgeProximity)の2乗を基準点(two_strike_zone_edge_ref)から引いた差で効かせる（平均保存。基準点より
+  # 中心側は加点・外側は減点）。真ん中はストレートからの外れ（PitchDeception.RelativeMagnitudeM、ストレート自身
+  # は0）の(1−縁への近さ)²重みぶんだけ見送りが残る＝真ん中の変化球だけ例外。実測（games×1500・seed42・tactics）:
+  # K% 14.72→14.50%・見逃しK割合 19.1%→16.6%（現状より増えない）・見逃し三振の位置内訳 真ん中10.3%/中間16.6%/
+  # 縁73.1%（目安は真ん中5%以下/縁7割以上。縁は達成・真ん中はやや超過＝変化球の例外を8割以上にする
+  # （実測81.5%）ための代償。両立は難しくオーナー方針の「基本は縁」を優先）。真ん中のストレートの見送り率は
+  # 2%付近（床）、変化球は4〜5%台まで上がる。
+  two_strike_zone_edge_penalty: 0.3
+  two_strike_zone_edge_ref: 0.76
+  two_strike_middle_break_slope: 0.4
   three_zero_swing_factor: 0.15
   # 初球のスイング倍率・2ストライク後のファール加算（issue #683。早打ち是正）。値は実測で校正する。
   first_pitch_swing_factor: 0.65    # 初球の様子見・ゾーン内のみ（初球スイング率 46%→約34%）

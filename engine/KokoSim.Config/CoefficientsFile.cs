@@ -676,6 +676,9 @@ public static class CoefficientsLoader
         public double ChaseDistanceSlope { get; set; } = D.ChaseDistanceSlope;
         public double ZoneEdgeSwingPenalty { get; set; } = D.ZoneEdgeSwingPenalty;
         public double TwoStrikeSwingBoost { get; set; } = D.TwoStrikeSwingBoost;
+        public double TwoStrikeZoneEdgePenalty { get; set; } = D.TwoStrikeZoneEdgePenalty;
+        public double TwoStrikeZoneEdgeRef { get; set; } = D.TwoStrikeZoneEdgeRef;
+        public double TwoStrikeMiddleBreakSlope { get; set; } = D.TwoStrikeMiddleBreakSlope;
         public double ThreeZeroSwingFactor { get; set; } = D.ThreeZeroSwingFactor;
         public double FirstPitchSwingFactor { get; set; } = D.FirstPitchSwingFactor;
         public double EarlyCountSwingFactor { get; set; } = D.EarlyCountSwingFactor;
@@ -776,6 +779,9 @@ public static class CoefficientsLoader
             ChaseDistanceSlope = ChaseDistanceSlope,
             ZoneEdgeSwingPenalty = ZoneEdgeSwingPenalty,
             TwoStrikeSwingBoost = TwoStrikeSwingBoost,
+            TwoStrikeZoneEdgePenalty = TwoStrikeZoneEdgePenalty,
+            TwoStrikeZoneEdgeRef = TwoStrikeZoneEdgeRef,
+            TwoStrikeMiddleBreakSlope = TwoStrikeMiddleBreakSlope,
             ThreeZeroSwingFactor = ThreeZeroSwingFactor,
             FirstPitchSwingFactor = FirstPitchSwingFactor,
             EarlyCountSwingFactor = EarlyCountSwingFactor,

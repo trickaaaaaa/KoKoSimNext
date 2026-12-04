@@ -60,4 +60,9 @@ public readonly record struct PitchRecord(
 
     /// <summary>采配（エンドラン・1球指示）で振らせた球か。初球から振るスキルは本人の積極性なので含まない。</summary>
     public bool ForcedSwing { get; init; }
+
+    /// <summary>この球を投げる前のストライク数（issue #1967）。<see cref="StrikesAfter"/> は解決後の値のため、
+    /// 「2ストライクで来た球」をPitchLogだけから数えるにはこの値が要る（Foulは2ストライクのまま変化しないため
+    /// StrikesAfterからは2ストライク前の球か判別できない）。乱数非消費の写し。</summary>
+    public int StrikesBefore { get; init; }
 }
