@@ -44,6 +44,9 @@ namespace KokoSim.Unity.Match
 
             [Tooltip("サブメッシュごとの色。MTL の Kd をそのまま入れる（sRGB）")]
             public Color[] Colors = new Color[0];
+
+            [Tooltip("観客の板ポリ（issue #1978・案E）。true のとき1サブメッシュで、色は頂点カラー＋UV1、形は型抜きテクスチャ。Colors は使わない")]
+            public bool Billboard;
         }
 
         [Tooltip("焼き元の相対パス（data/stadiums/<model>.obj）")]

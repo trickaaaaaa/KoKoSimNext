@@ -4794,6 +4794,7 @@ namespace KokoSim.Unity.Match
 
             // 色は17種しか無いのにサブメッシュは60超あるので、色で使い回す（毎回 new すると材質が60個できる）
             var byColor = new Dictionary<Color, Material>();
+            Material billboardMat = null;
             foreach (var part in asset.Parts)
             {
                 if (part == null || part.Mesh == null) continue;
@@ -4803,6 +4804,13 @@ namespace KokoSim.Unity.Match
                 var mesh = WarpMeshToField(part.Mesh, part.Name);   // 試合の球場寸法へ（issue #771）
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var mats = new Material[mesh.subMeshCount];
+                if (part.Billboard)
+                {
+                    // 観客の板ポリ（issue #1978）: 全層・全サブメッシュで型抜きの材質1つ（色は頂点が持つ）
+                    if (billboardMat == null) billboardMat = CrowdBillboardMaterial();
+                    for (int i = 0; i < mats.Length; i++) mats[i] = billboardMat;
+                }
+                else
                 for (int i = 0; i < mats.Length; i++)
                 {
                     var c = i < part.Colors.Length ? part.Colors[i] : Color.magenta;
