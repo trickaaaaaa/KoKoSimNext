@@ -39,6 +39,7 @@
 #   set: {ManagerService.Manager.Funds: 20, RosterService.Active.0.IsCaptain: true}
 #                       static から辿った値を書き換える（数字の段はリストの添字）
 #   wait: 5 | 300ms     フレーム数か実時間（UI の遅延タイマーを越えるとき）
+#   wait_idle: ""       裏処理・ロードの幕・全国裏試合が止まるまで待つ（最大15分）。デバッグ開始のように長い手順を始めたあとに置く
 #   read: ngs-district  要素の中身（ドロップダウンは選択肢まで）を summary.json の reads に書く
 #   read: =GameSession.Current.PendingSenbatsuFieldIds   static から辿った値（コレクションは件数と先頭8件）。画面に出ない状態の確認用
 #   shot: 01-name | {name: 01-name, h: 1400}   いまの画面を撮る（同時に書体監査を summary.json へ）
@@ -2913,3 +2914,102 @@ screens:
       - show: LineupSetting
       - wait: 5
       - shot: 04-lineup
+
+  # ── デバッグ開始（issue #2039）。タイトルのボタン→場面を選ぶ画面→各場面の直前（本番と同じ経路で進めた先）。
+  # 入口の絵は結果モーダル（夏の甲子園・秋の地区大会・明治神宮）／選考発表の1週前（センバツ）。OK を押すと本番どおり会話が積まれる ──
+  - id: debug-start-setup-2039
+    name: "デバッグ開始：タイトルのボタンと、場面を選ぶ画面（既定・センバツを選ぶと選考結果の行が出る）（issue #2039）"
+    steps:
+      - show: TitleScreen
+      - wait: 5
+      - shot: 00-title
+      - show: DebugStartSetup
+      - wait: 5
+      - shot: 01-setup-regional
+      - click: .dm-row[2]
+      - wait: 3
+      - shot: 02-setup-senbatsu
+      - click: .dm-row[3]
+      - wait: 3
+      - shot: 03-setup-koshien
+
+  - id: debug-start-koshien-2039
+    name: "デバッグ開始：夏の甲子園（神奈川）。県大会の優勝の結果モーダルで止まり、OKで激励金と抽選会へ（issue #2039）"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[3]
+      - wait: 3
+      - shot: 01-setup
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - read: =GameSession.Current.PendingTournamentWrapUp.Kind
+      - read: =GameSession.Current.LastOutcome.IsChampion
+      - shot: 02-result-modal
+      - click: tm-result-ok
+      - wait_idle: ""
+      - wait: 30
+      - read: =GameSession.Current.Kind
+      - read: =EventService.Pending
+      - shot: 03-after-ok
+
+  - id: debug-start-regional-2039
+    name: "デバッグ開始：秋の地区大会（福岡＝九州）。秋の県大会の優勝の結果モーダルで止まり、OKで地区大会へ進む会話へ（issue #2039）"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[0]
+      - wait: 3
+      - shot: 01-setup
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - read: =GameSession.Current.PendingTournamentWrapUp.Kind
+      - read: =GameSession.Current.LastOutcome.IsChampion
+      - shot: 02-result-modal
+      - click: tm-result-ok
+      - wait_idle: ""
+      - wait: 30
+      - read: =EventService.Pending
+      - shot: 03-after-ok
+
+  - id: debug-start-jingu-2039
+    name: "デバッグ開始：明治神宮大会（福岡＝九州）。地区大会の優勝の結果モーダルで止まり、OKで神宮へ進む会話へ（issue #2039）"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[1]
+      - wait: 3
+      - shot: 01-setup
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - read: =GameSession.Current.PendingTournamentWrapUp.Kind
+      - read: =GameSession.Current.LastOutcome.IsChampion
+      - shot: 02-result-modal
+      - click: tm-result-ok
+      - wait_idle: ""
+      - wait: 30
+      - read: =EventService.Pending
+      - shot: 03-after-ok
+
+  - id: debug-start-senbatsu-2039
+    name: "デバッグ開始：春のセンバツ（福岡＝九州・選ばれる）。選考発表の1週前のホームで止まる（次の週へで発表）（issue #2039）"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[2]
+      - wait: 3
+      - shot: 01-setup
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - read: =GameClock.Week
+      - read: =GameSession.Current.PendingSenbatsuFieldIds
+      - read: =EventService.HasPending
+      - shot: 02-home-before-announcement
