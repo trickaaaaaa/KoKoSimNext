@@ -156,6 +156,7 @@ batting:
   aim_sigma_y_m: 0.155           # 投手の狙い散布σ（縦）
   aim_spread_control_slope_below_per_point: 0.0  # 同じ倍率の制球50未満の側（issue #1589）。0＝真ん中へ寄せない。上の行は制球50以上だけに使う
   aim_spread_control_slope_per_point: 0.017  # 制球の高い投手ほど隅を狙う・低い投手は真ん中を狙う＝狙い散布σ×max(0.5, 1+これ×(Control−50))。C50で恒等（issue walk-rate-floor-vs-elite-pitcher。0.008→0.017 は issue #1988・pitching.control_to_sigma.extra_above_cm_per_point と同時に上げて四球の床を保つ。0.018以上でAbilityScaleLeakTestsが赤くなったのは守備交換の読み漏れで、issue #2026 で修正済み＝詳細はC#既定のコメント）
+  aim_attack_shift_sigma_per_point: 0.015  # 攻め・かわし（隠し能力・issue #2061）: 狙いの中心を真ん中寄り（攻め）／四隅寄り（かわし）へ。各軸のガウスを象限の隅の向きへ −これ×(効き(Lv)−50)×狙い散布σ ずらす（攻めは真ん中を越えない）。制球の倍率は掛けない。平均の Lv で0
   zone_swing_base: 0.68          # ゾーン内スイング率
   chase_base: 0.28               # ゾーン外追いかけ率
   chase_discipline_slope: 0.0045 # 選球眼→追いかけ抑制
@@ -2631,6 +2632,9 @@ roster:
   # ゴロ・フライを打たせる（投手・#2056）: 打たれた打球の角度の中心から引く[deg]（＋＝ゴロ）。σ は ability-readability で決めた。
   pitcher_groundball_sigma_deg: 1.5
   pitcher_groundball_clip_deg: 3.0
+  # 攻め・かわし（issue #2061・表示Lv・平均の値＝表示の平均43）。σ は ability-readability で決めた（差σ＝13 の2人を Zone% で2.7年・設計書25 §4.7）。打ち切りは2σ。
+  pitcher_attack_sigma_lv: 13.0
+  pitcher_attack_clip_lv: 26.0
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝
