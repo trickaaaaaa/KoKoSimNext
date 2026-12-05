@@ -418,7 +418,8 @@ namespace KokoSim.Unity.Match
             // 板のように見える（2026-07-31 実測比較）。0.045m＝本塁のところで約10px＝ぶれの線に見える
             BattedTrailWidthM = 0.045f,
             BattedTrailColor = Color.white,
-            BattedTrailAlpha = 0.45f,
+            // 0.45→0.25 は監督決定（2026-12-05・残像を弱める。今のまま／弱める／なしの比較撮影で「弱める」）
+            BattedTrailAlpha = 0.25f,
             BatTrailShow = 1f,
             // 尾は「1ポーズコマ（12fps＝83ms）を2〜3枚ぶん繋ぐ」長さ。長くすると振り切った後まで
             // 扇が残って円盤に見えるので、コマ間を埋める最小限に留める

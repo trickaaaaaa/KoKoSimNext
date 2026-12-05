@@ -795,6 +795,64 @@ namespace KokoSim.EditorTests
             return KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(tl);
         }
 
+        // ---- 送球を捕った瞬間に残像の線が出る（2026-12-05 監督指摘） ----
+
+        /// <summary>
+        /// 内野ゴロを捕って一塁へ送球し、一塁手が捕った後に残像の線が出ないこと。残像は打球の間だけ積む。
+        /// 送球の間だけ積むのを止める作りだと、刈りで残る最後の1点（送球前に持っていた位置）と捕球後の点が
+        /// 結ばれ、捕った瞬間に送球の道筋へ長い線が出ていた（絵でしか気づけない・例外もログも出ない）。
+        /// </summary>
+        [Test]
+        public void FieldTrail_DoesNotReappearAfterThrowIsCaught()
+        {
+            var rig = Rig;
+            var third = new KokoSim.Engine.Match.Timeline.TimelinePoint(-18.0, 24.0);
+            var first = new KokoSim.Engine.Match.Timeline.TimelinePoint(
+                KokoSim.Engine.Match.Field.FieldDiagramGeometry.First.X,
+                KokoSim.Engine.Match.Field.FieldDiagramGeometry.First.Y);
+            var tl = new KokoSim.Engine.Match.Timeline.PlayTimeline
+            {
+                Ball = new List<KokoSim.Engine.Match.Timeline.BallSegment>
+                {
+                    new KokoSim.Engine.Match.Timeline.BallSegment
+                    {
+                        Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Roll, T0 = 0.85, T1 = 1.6,
+                        From = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 0), To = third,
+                    },
+                    new KokoSim.Engine.Match.Timeline.BallSegment
+                    {
+                        Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Throw, T0 = 2.2, T1 = 2.9,
+                        From = third, To = first,
+                        FromRole = KokoSim.Engine.Match.Field.FieldPosition.ThirdBase,
+                        ToRole = KokoSim.Engine.Match.Field.FieldPosition.FirstBase,
+                    },
+                },
+                FielderStarts = new Dictionary<KokoSim.Engine.Match.Field.FieldPosition, KokoSim.Engine.Match.Timeline.TimelinePoint>
+                {
+                    [KokoSim.Engine.Match.Field.FieldPosition.ThirdBase] = third,
+                    [KokoSim.Engine.Match.Field.FieldPosition.FirstBase] = first,
+                },
+                Result = "テスト", Duration = 4.0, ResolvedAt = 4.0,
+            };
+            rig.BeginFieldPlay(KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(tl), 0f);
+            float step = 1f / 30f;
+            int rollTrail = 0;
+            float afterCatchGap = 0f;
+            for (float t = 0f; t < 3.6f; t += step)
+            {
+                rig.SetFieldTime(t);
+                rig.Tick(step);
+                var tr = rig.TrailForTest();
+                if (t > 1.0f && t < 1.5f && tr.Count >= 2) rollTrail++;
+                if (t > 2.9f) afterCatchGap = Mathf.Max(afterCatchGap, tr.Count >= 2 ? tr.LongestGapM : 0f);
+            }
+            rig.EndFieldPlay();
+
+            Assert.That(rollTrail, Is.GreaterThan(5), "前提: ゴロの間に残像が積まれていない（検査が空振りしている）");
+            Assert.That(afterCatchGap, Is.EqualTo(0f),
+                $"一塁手が捕った後に残像の線が出ている（最長 {afterCatchGap:F1}m）");
+        }
+
         // ---- 外野手が走りながら掬った後の送球（issue #1552） ----
 
         /// <summary>
