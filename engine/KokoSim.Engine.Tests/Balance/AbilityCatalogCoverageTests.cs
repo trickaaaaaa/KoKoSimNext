@@ -68,7 +68,9 @@ public class AbilityCatalogCoverageTests
     private static IEnumerable<string> TrackedProperties()
         => AbilityHolders.SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.CanWrite && IsTracked(p.PropertyType))
-            .Select(p => $"{t.Name}.{p.Name}"));
+            .Select(p => $"{t.Name}.{p.Name}"))
+            // 隠し能力の定義表（親 issue #2043）の行は1行ずつ能力（HiddenTraits.Id）。表から台帳へ自動で並ぶ。
+            .Concat(HiddenTraitCatalog.All.Select(HiddenTraitCatalog.CoverName));
 
     private static bool IsTracked(Type t)
     {
@@ -259,6 +261,8 @@ public class AbilityCatalogCoverageTests
             nameof(Player) => new[] { typeof(Player).GetProperty(name)!.GetValue(p) },
             nameof(PitcherAttributes) => new[] { typeof(PitcherAttributes).GetProperty(name)!.GetValue(p.Pitching) },
             nameof(PitchSlot) => p.Pitching.EffectiveRepertoire.Select(s => typeof(PitchSlot).GetProperty(name)!.GetValue(s)).ToArray(),
+            // 隠し能力は選手と投手能力の写しの両方（Player.WithHidden）。
+            nameof(HiddenTraits) => new object?[] { p.Hidden.TryGet(name, out var hv) ? hv : null, p.Pitching.Hidden.TryGet(name, out var pv) ? pv : null },
             _ => throw new ArgumentException(covered),
         };
         return values.SelectMany(v => v is System.Collections.IEnumerable list and not string

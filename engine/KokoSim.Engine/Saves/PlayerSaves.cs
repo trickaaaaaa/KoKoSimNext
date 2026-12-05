@@ -56,10 +56,24 @@ internal static class PlayerSaves
             .Add("injury", EnumJson.Write(p.Injury))
             .Add("injuryRes", p.InjuryResistance)
             .Add("pitching", PitcherToJson(p.Pitching));
+        // 隠し能力（親 issue #2043）。持っていない選手は書かない（キーが無い＝持っていない）。
+        // 投手能力の写し（PitcherAttributes.Hidden）は同じもの＝ここに1回だけ書き、読むときに両方へ置く。
+        if (p.Hidden.Count > 0) o.Add("hiddenTraits", HiddenTraitSaves.ToJson(p.Hidden));
         return o;
     }
 
-    public static Player PlayerFromJson(JsonObject o) => new()
+    /// <summary>
+    /// 選手1人を読む。隠し能力（"hiddenTraits"・親 issue #2043）は <see cref="Player.WithHidden"/> で選手と投手能力の写しの両方へ置く。
+    /// キーが無い＝持っていない（全国ロスター・自校の選手は読み込み後に <see cref="HiddenTraitSaveFill"/> が埋める。
+    /// 注目試合の再生データは記録した時点で持っていなかった＝そのまま平均の値で読むのが同じ試合の入力）。
+    /// </summary>
+    public static Player PlayerFromJson(JsonObject o)
+    {
+        var p = PlayerFromJsonCore(o);
+        return o.Has("hiddenTraits") ? p.WithHidden(HiddenTraitSaves.FromJson(o.Obj("hiddenTraits"))) : p;
+    }
+
+    private static Player PlayerFromJsonCore(JsonObject o) => new()
     {
         Name = o.Str("name")!,
         Position = EnumJson.Read<FieldPosition>(o.Str("pos")),

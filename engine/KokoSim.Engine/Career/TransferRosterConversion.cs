@@ -211,6 +211,8 @@ public static class TransferRosterConversion
         // 投法と投げ方の癖（issue #1974/#1975）は入部時に決まる身体の持ち物＝そのまま引き継ぐ（乱数不使用）。
         dp.ThrowingStyle = pit.Style;
         DeliveryQuirk.Of(pit).ApplyTo(dp);
+        // 隠し能力（親 issue #2043）も身体・技の持ち物＝そのまま引き継ぐ。
+        dp.Hidden = s.Hidden;
         Set(AbilityKind.Velocity, PitcherAttributes.LevelFromVelocityKmh(pit.MaxVelocityKmh));
         Set(AbilityKind.Control, pit.Control);
         Set(AbilityKind.Stamina, PitcherAttributes.LevelFromStaminaPitches(pit.StaminaPitches));

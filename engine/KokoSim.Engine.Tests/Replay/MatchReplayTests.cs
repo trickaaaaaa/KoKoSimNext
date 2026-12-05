@@ -352,6 +352,7 @@ public sealed class MatchReplayTests
             "Mental", "Leadership", "Receptiveness", "Diligence", "Selflessness", "SelfGrowthJitter", "BuntSuccessBonus",
             "ChanceHitFactor", "Skills", "Phenom", "BatterArchetype", "BatterArchetypeFocus", "BatterArchetypeIntensity",
             "Condition", "ConditionValue", "Injury", "InjuryResistance", "Pitching",
+            "Hidden",   // 隠し能力（親 #2043）: PlayerSaves の "hiddenTraits"。再生データは読み込み後の埋めの対象外
         };
         // 導出（Personality は4軸から）・試合の解決が読まない隠しの表示用（StyleOffset）。
         var derivedOrUnread = new HashSet<string> { "Personality", "StyleOffset" };

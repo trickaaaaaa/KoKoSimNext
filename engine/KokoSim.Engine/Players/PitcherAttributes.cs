@@ -87,6 +87,12 @@ public sealed record PitcherAttributes
     public double ExtensionOffsetM { get; init; }
 
     /// <summary>
+    /// 隠し能力（親 issue #2043）。<see cref="Player.Hidden"/> の写しで、書くのは <see cref="Player.WithHidden"/>（と読み込み）だけ。
+    /// 投手の解決式はここから読む（持っていない能力は平均の値）。
+    /// </summary>
+    public HiddenTraits Hidden { get; init; } = HiddenTraits.Empty;
+
+    /// <summary>
     /// 球質タイプ（本格派/技巧派/軟投派/バランス）。生成時に確定した型をそのまま保持する純データ。
     /// null＝型を持たずに作られた投手（育成選手からの投影など）。表示側は null なら能力から推定する。
     /// 試合結果には影響しない（型の効果は既に球速・制球・キレのレベルへ焼き込み済み）。

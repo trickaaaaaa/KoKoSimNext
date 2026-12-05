@@ -363,6 +363,8 @@ public static class RosterTeamBuilder
             ReleaseHeightOffsetM = dp.ReleaseHeightOffsetM,
             ReleaseSideOffsetM = dp.ReleaseSideOffsetM,
             ExtensionOffsetM = dp.ExtensionOffsetM,
+            // 隠し能力（親 issue #2043）: 選手と同じものを写す（Player.WithHidden と同じ形）。
+            Hidden = dp.Hidden,
         };
         // 投手として置くかで能力を作り分けない（issue #381）。材料は同じ隠しレベルなので、旧実装の
         // 「投手＝Pitching／野手＝LatentPitching」はどちらも同じ builtPitching を詰めていた＝値は完全に同一。
@@ -406,6 +408,7 @@ public static class RosterTeamBuilder
             Injury = dp.Injury,
             InjuryResistance = dp.InjuryResistance, // 試合中の受傷判定用（観測系。物理層には流れない）
             Pitching = builtPitching,
+            Hidden = dp.Hidden,   // 投手能力の写し（builtPitching.Hidden）と同じもの
         };
     }
 
