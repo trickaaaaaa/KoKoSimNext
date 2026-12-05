@@ -93,17 +93,17 @@ namespace KokoSim.Unity.Match
         /// （<see cref="DuelCalibration.BattedTrailSeconds"/>＝0.28s）は「接触から俯瞰へ渡るまで
         /// （旧・約0.55s）で消え切る」前提で詰めた長さで、いまの引きの構図（frameH 29〜65m）では
         /// 短すぎて「点」に近い。**絵で決める値**なので比較撮影のために差し替えられるようにしてある。
-        /// 0.45→0.35 は監督決定（2026-08-06・issue #505 ①「くどい」）。
+        /// 0.45→0.35 は監督決定（2026-08-06・issue #505 ①「くどい」）。0.35→0.2 も監督決定（2026-12-05・残像を弱める）。
         /// </summary>
-        public static float FieldBattedTrailSeconds = 0.35f;
+        public static float FieldBattedTrailSeconds = 0.2f;
 
         /// <summary>
         /// 守備ビューの打球残像・頭の太さ[m]（issue #398 ①）。対決ビュー向けの 0.045m は本塁付近の
         /// 寄った構図で約10pxになるよう詰めた値で、frameH 29m 級の構図では1px未満（実質見えない）。
         /// **絵で決める値**なので比較撮影のために差し替えられるようにしてある。
-        /// 0.35→0.22 は監督決定（2026-08-06・issue #505 ①「くどい」）。
+        /// 0.35→0.22 は監督決定（2026-08-06・issue #505 ①「くどい」）。0.22→0.1 も監督決定（2026-12-05・残像を弱める）。
         /// </summary>
-        public static float FieldBattedTrailWidthM = 0.22f;
+        public static float FieldBattedTrailWidthM = 0.1f;
 
         /// <summary>
         /// 守備ビューの打球残像・頭の濃さ（issue #505 ①）。
@@ -112,9 +112,9 @@ namespace KokoSim.Unity.Match
         /// を共有していたので、守備ビューを弱めると対決ビュー（0.045m/0.45/0.28s で詰めた絵。
         /// design-18 §4.5-④）まで薄くなっていた。尾長・太さと同じ「フィールド専用」の枠へ揃える。
         /// **絵で決める値**なので比較撮影のために差し替えられるようにしてある。
-        /// 0.28 は監督決定（2026-08-06・issue #505 ①。対決ビューは 0.45 のまま）。
+        /// 0.28 は監督決定（2026-08-06・issue #505 ①）。0.28→0.15 も監督決定（2026-12-05・残像を弱める。対決ビューは 0.25）。
         /// </summary>
-        public static float FieldBattedTrailAlpha = 0.28f;
+        public static float FieldBattedTrailAlpha = 0.15f;
 
         /// <summary>
         /// 送球区間でも残像を出すか（issue #505 ①）。

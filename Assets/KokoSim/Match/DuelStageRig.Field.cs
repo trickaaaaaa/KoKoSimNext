@@ -3055,6 +3055,14 @@ namespace KokoSim.Unity.Match
 
         /// <summary>EditMode テスト用（issue #1768）: いま描かれている球の位置（stage-local）。<see cref="SetFieldTime"/>＋Tick の後に読む。</summary>
         internal Vector3 BallLocalPointForTest() => _ball == null ? Vector3.zero : _ball.transform.localPosition;
+        /// <summary>いまの残像の点の数と、隣り合う点の間の最長距離[m]（点が2つ未満なら0）。</summary>
+        internal (int Count, float LongestGapM) TrailForTest()
+        {
+            float gap = 0f;
+            for (int i = 1; i < _trail.Count; i++)
+                gap = Mathf.Max(gap, Vector3.Distance((Vector3)_trail[i - 1], (Vector3)_trail[i]));
+            return (_trail.Count, gap);
+        }
 
         /// <summary>EditMode テスト用: 組んだ送球の予定（投げ手・流し始め・リリース）。</summary>
         internal (FieldPosition From, float TFire, float TRelease)[] ThrowPlanForTest()
@@ -3629,6 +3637,31 @@ namespace KokoSim.Unity.Match
                     ? eb.Kind == BallSegmentKind.Throw : seg is ThrowSegment;
             }
             return false;
+        }
+
+        /// <summary>
+        /// t の球が「打球」か（滞空・転がり・バウンドの区間にいて、まだ誰も送球・保持の区間に入っていない）。
+        /// 残像は打球の行方を読ませる線なので、野手が一度触った後（持っている・送球・捕球）は出さない。
+        /// 送球の間だけ止める作りだと、刈りで残る最後の1点（送球前に持っていた位置）と捕球後の点が
+        /// 結ばれ、捕った瞬間に送球の道筋へ長い線が出ていた。
+        /// </summary>
+        private bool IsBattedBallAt(float t)
+        {
+            if (_fieldPlay?.Ball == null) return false;
+            bool inBatted = false;
+            foreach (var seg in _fieldPlay.Ball)
+            {
+                if (seg.T0 > t) continue;
+                if (seg is ThrowSegment) return false;
+                if (seg is EndpointBallSegment eb)
+                {
+                    if (eb.Kind == BallSegmentKind.Throw || eb.Kind == BallSegmentKind.Carry) return false;
+                    if (t <= seg.T1 && (eb.Kind == BallSegmentKind.Flight || eb.Kind == BallSegmentKind.Roll
+                                        || eb.Kind == BallSegmentKind.Bounce)) inBatted = true;
+                }
+                else if (t <= seg.T1) inBatted = true;   // モックの打球区間（2D俯瞰の互換）
+            }
+            return inBatted;
         }
 
         /// <summary>その点に一番近い野手（E1 が無いときのフォールバック）。</summary>
@@ -6058,13 +6091,14 @@ namespace KokoSim.Unity.Match
                     bool onThrow = IsThrowAt(t);
                     // もたつきのお手玉は弾いた後に残像を出さない（こぼれた球・拾い上げは打球ではない）
                     bool bobbled = _bobble.Kind == HandleBobbleKind.Fumble && t >= _bobble.CatchT;
-                    if (!bobbled && (DuelTuning.FieldTrailOnThrow || !onThrow)) PushTrailPoint(p, t, DuelTuning.FieldBattedTrailSeconds);
+                    // 積むのは打球の間だけ（IsBattedBallAt）。野手が触った後は持っている球・送球・捕球のどれにも出さない
+                    if (!bobbled && (IsBattedBallAt(t) || (DuelTuning.FieldTrailOnThrow && onThrow))) PushTrailPoint(p, t, DuelTuning.FieldBattedTrailSeconds);
                     else if (_trail.Count > 0) TrimTrail(t, DuelTuning.FieldBattedTrailSeconds);
                     // 受け入れ実測（issue #505 ①）: 送球中に線が**描かれた**コマ数。
                     // ⚠ 0 にはならないのが正しい。積むのを止めても、直前まで積んだ打球の尾が
                     //    FieldBattedTrailSeconds かけて消えるため＝健全な値は「送球1本あたり
-                    //    描画レート×0.35s」（F3 の 12fps 送りで4コマ／実試合の 30fps 送りで10コマ。
-                    //    2026-08-06 実測で両方とも一致）。これを大きく超えたら送球そのものに
+                    //    描画レート×FieldBattedTrailSeconds」（当時の 0.35s で F3 の 12fps 送りが4コマ／実試合の
+                    //    30fps 送りが10コマ。2026-08-06 実測で両方とも一致）。これを大きく超えたら送球そのものに
                     //    線が積まれている（IsThrowAt の取りこぼし）
                     if (onThrow && _trail.Count >= 2) _trailOnThrowFrames++;
                     // 手・グラブに収まっている球には影を落とさない（issue #1081）。本塁打のスタンドの球は

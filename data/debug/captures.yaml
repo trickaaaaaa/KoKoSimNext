@@ -1857,3 +1857,11 @@ captures:
     overrides: {DuelStageRig.AerialGloveRewindMaxM: 1000}
     shots: [flight_end-0.4, flight_end-0.15, flight_end, flight_end+0.2]
     probes: [FieldCatchPlan, FieldCatchDiag, CatchSlipDiag]
+
+  # ── 内野の送球を一塁手が捕った瞬間に残像の線が出ない（2026-12-05・DuelStageGuardTests.FieldTrail_DoesNotReappearAfterThrowIsCaught） ──
+  - id: trail-1b-catch
+    name: "【確認】三塁ゴロの送球を一塁手が捕った瞬間に残像が出るか（守備ビュー）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    video: {from: judgement-0.5, to: judgement+0.5, fps: 30}
