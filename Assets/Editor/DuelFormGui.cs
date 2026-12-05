@@ -110,6 +110,12 @@ namespace KokoSim.EditorTools
             EditorGUILayout.LabelField("立ち向き（スイング）", EditorStyles.miniBoldLabel);
             cal.BatterYawDeg = EditorGUILayout.Slider("ヨー [度]", cal.BatterYawDeg, 0f, 180f);
 
+            EditorGUILayout.LabelField("トップ・踏み出し", EditorStyles.miniBoldLabel);
+            cal.TopOpenDeg = EditorGUILayout.Slider("トップで体を開き戻す [度]", cal.TopOpenDeg, 0f, 60f);
+            cal.TopBatMinElevDeg = EditorGUILayout.Slider("構えのバットの仰角の下限 [度]", cal.TopBatMinElevDeg, 0f, 85f);
+            cal.StrideSquare = EditorGUILayout.Slider("踏み出しをまっすぐへ寄せる", cal.StrideSquare, 0f, 1f);
+            cal.HipHold = EditorGUILayout.Slider("腰の横流れを抑える", cal.HipHold, 0f, 1f);
+
             EditorGUILayout.LabelField("握り（両手にかかる）", EditorStyles.miniBoldLabel);
             cal.GripGapM = EditorGUILayout.Slider("両手の間隔 [m]", cal.GripGapM, 0.04f, 0.30f);
             cal.GripPullBias = EditorGUILayout.Slider("寄せの配分（−左手を残す／＋右手を残す）",

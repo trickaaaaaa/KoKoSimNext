@@ -1290,5 +1290,125 @@ namespace KokoSim.EditorTests
             var diag = FlightCatchClip(40, 1.3, 1.5, 1.0);
             Assert.That(diag, Does.Contain("Catching_TypeF"), "低いライナーが胸の収録になっている:\n" + diag);
         }
+
+        // ---- 打者のトップ・踏み出しの補正（DuelBatterTopOpen。design-18 §4.5-㉗） ----
+
+        /// <summary>
+        /// 開き戻しは足上げ〜トップの間だけで、接触（打撃クリップ 1.17秒）と構え（頭）では 0 であること。
+        /// 接触まで残ると、腕が届く時刻と立ち位置で解いた接触の形（§4.5-⑪）が黙って崩れる。
+        /// 体ごと回す分は前足の着地（0.86秒）までに抜け切ること＝着地した足が地面の上で回らない。
+        /// </summary>
+        [Test]
+        public void BatterTopOpen_IsOnlyBetweenLegLiftAndTop()
+        {
+            Assert.That(DuelBatterTopOpen.Weight(0f), Is.EqualTo(0f), "構え（クリップの頭）で開いている");
+            Assert.That(DuelBatterTopOpen.Weight(0.7f), Is.EqualTo(1f).Within(1e-4f), "足上げ〜トップで開き切っていない");
+            Assert.That(DuelBatterTopOpen.Weight(1.17f), Is.EqualTo(0f), "接触まで開きが残っている");
+            Assert.That(DuelBatterTopOpen.Weight(1.433f), Is.EqualTo(0f), "振り抜きで開いている");
+            Assert.That(DuelBatterTopOpen.BodyShare(0.3f), Is.EqualTo(1f).Within(1e-4f), "足上げで体ごと回していない");
+            Assert.That(DuelBatterTopOpen.BodyShare(0.86f), Is.EqualTo(0f), "前足の着地まで体ごとの回しが残っている");
+            Assert.That(DuelBatterTopOpen.StrideWeight(0.86f), Is.EqualTo(1f).Within(1e-4f), "前足が着くまでに踏み出しの位置を直し切っていない");
+        }
+
+        /// <summary>
+        /// バットを立てる補正は水平の向きを変えず、仰角だけを下限まで上げること。すでに立っているバット・下限0は触らない。
+        /// </summary>
+        [Test]
+        public void BatterTopOpen_RaiseBat_LiftsOnlyTheElevation()
+        {
+            var flat = new Vector3(0.6f, 0.3f, -0.74f).normalized;   // 仰角 約17°
+            var up = DuelBatterTopOpen.RaiseBat(flat, 60f);
+            float elev = Mathf.Asin(Mathf.Clamp(up.y, -1f, 1f)) * Mathf.Rad2Deg;
+            Assert.That(elev, Is.EqualTo(60f).Within(0.05f), "仰角が下限になっていない");
+            var h0 = new Vector2(flat.x, flat.z).normalized;
+            var h1 = new Vector2(up.x, up.z).normalized;
+            Assert.That(Vector2.Dot(h0, h1), Is.GreaterThan(0.9999f), "水平の向きが変わった");
+
+            var steep = new Vector3(0.2f, 0.95f, -0.1f).normalized;  // 仰角 約77°
+            Assert.That(DuelBatterTopOpen.RaiseBat(steep, 60f), Is.EqualTo(steep), "すでに立っているバットを寝かせた");
+            Assert.That(DuelBatterTopOpen.RaiseBat(flat, 0f), Is.EqualTo(flat), "下限0で触った");
+        }
+
+        /// <summary>
+        /// 体ごとの開き戻しは、軸足（後ろ足）を動かさず・回さずに、肩の線を本塁側へ開くこと。左打者（鏡映親）でも同じ向き。
+        /// 向きを取り違えると開くはずが余計に閉じ、鏡映の符号を落とすと左打者だけ閉じる（どちらも絵でしか気づけない）。
+        /// </summary>
+        [TestCase(false, TestName = "BatterTopOpen_OpensTowardThePlate_RearFootPlanted_RightBatter")]
+        [TestCase(true, TestName = "BatterTopOpen_OpensTowardThePlate_RearFootPlanted_LeftBatter")]
+        public void BatterTopOpen_OpensTowardThePlate_AndKeepsTheRearFootPlanted(bool batterLeft)
+        {
+            var rig = Rig;
+            rig.SetHandedness(batterLeft, false);
+            float step = 1f / DuelStageRig.PoseFps;
+            for (int i = 0; i < 6; i++) rig.Tick(step);
+            var anim = rig.BatterAnimator;
+            Assert.That(anim, Is.Not.Null, "打者が組めていない");
+            var rear = anim.GetBoneTransform(HumanBodyBones.RightFoot);
+            var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            Vector3 toPlate = TowardPlate(rig, hips.position);
+
+            foreach (float bodyShare in new[] { 1f, 0f })
+            {
+                Vector3 footPos = rear.position, hipsPos = hips.position;
+                Quaternion footRot = rear.rotation;
+                float before = Vector3.Dot(ShoulderLine(anim), toPlate);
+                DuelBatterTopOpen.Apply(anim, 35f, 1f, bodyShare, batterLeft);
+                float after = Vector3.Dot(ShoulderLine(anim), toPlate);
+                string how = bodyShare > 0.5f ? "体ごと" : "背骨";
+                Assert.That(after - before, Is.GreaterThan(0.25f),
+                    $"{how}: 肩の線が本塁側へ開いていない（前足の肩→後ろ足の肩の本塁向き成分 {before:F2}→{after:F2}）");
+                Assert.That(Vector3.Distance(rear.position, footPos), Is.LessThan(0.002f), $"{how}: 軸足が動いた");
+                Assert.That(Quaternion.Angle(rear.rotation, footRot), Is.LessThan(0.2f), $"{how}: 軸足が地面の上で回った");
+                if (bodyShare < 0.5f)
+                    Assert.That(Vector3.Distance(hips.position, hipsPos), Is.LessThan(0.002f), "背骨: 腰（下半身）が動いた");
+                rig.Tick(step);   // ポーズを評価し直す（補正は相対回転なので積み上げない）
+            }
+        }
+
+        /// <summary>
+        /// 腰をずらす補正は、両足を指定の置き場所に残し（前足・軸足は指定ぶんだけ動く）、足の向きを変えないこと。
+        /// 脚の IK を落とすと腰と一緒に足が滑り、足の向きの戻しを落とすと踏んでいる足が回る。
+        /// </summary>
+        [Test]
+        public void BatterTopOpen_ShiftHips_KeepsBothFeetWhereTold()
+        {
+            var rig = Rig;
+            var anim = rig.BatterAnimator;
+            Assert.That(anim, Is.Not.Null, "打者が組めていない");
+            Transform hips = anim.GetBoneTransform(HumanBodyBones.Hips),
+                lead = anim.GetBoneTransform(HumanBodyBones.LeftFoot), rear = anim.GetBoneTransform(HumanBodyBones.RightFoot);
+            Vector3 away = -TowardPlate(rig, hips.position);
+            Vector3 hipShift = away * 0.07f, leadShift = away * 0.06f, rearShift = away * 0.03f;
+            Vector3 hips0 = hips.position, lead0 = lead.position, rear0 = rear.position;
+            Quaternion leadRot = lead.rotation, rearRot = rear.rotation;
+
+            DuelBatterTopOpen.ShiftHips(anim, hipShift, leadShift, rearShift);
+
+            Vector3 moved = hips.position - hips0;
+            Assert.That(Vector3.Dot(moved, away), Is.EqualTo(0.07f).Within(0.002f), "腰が指定ぶん動いていない");
+            Assert.That(Vector3.Distance(lead.position, lead0 + leadShift), Is.LessThan(0.01f), "前足が置き場所からずれた");
+            Assert.That(Vector3.Distance(rear.position, rear0 + rearShift), Is.LessThan(0.01f), "軸足が置き場所からずれた");
+            Assert.That(Quaternion.Angle(lead.rotation, leadRot), Is.LessThan(0.2f), "前足の向きが変わった");
+            Assert.That(Quaternion.Angle(rear.rotation, rearRot), Is.LessThan(0.2f), "軸足の向きが変わった");
+        }
+
+        /// <summary>前足の肩→後ろ足の肩（収録は右打者＝左肩→右肩）の水平の向き。</summary>
+        private static Vector3 ShoulderLine(Animator anim)
+        {
+            var d = anim.GetBoneTransform(HumanBodyBones.RightUpperArm).position
+                    - anim.GetBoneTransform(HumanBodyBones.LeftUpperArm).position;
+            d.y = 0f;
+            return d.normalized;
+        }
+
+        /// <summary>from から本塁（投手と捕手を結ぶ線）へ向かう水平の単位ベクトル。打席の左右に依らない。</summary>
+        private static Vector3 TowardPlate(DuelStageRig rig, Vector3 from)
+        {
+            Vector3 p = rig.ActorAnimatorForCapture(1).transform.position, c = rig.ActorAnimatorForCapture(2).transform.position;
+            Vector3 line = p - c; line.y = 0f; line.Normalize();
+            Vector3 v = c - from; v.y = 0f;
+            v -= line * Vector3.Dot(v, line);
+            return v.normalized;
+        }
     }
 }

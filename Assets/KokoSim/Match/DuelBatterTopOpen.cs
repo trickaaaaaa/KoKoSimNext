@@ -3,7 +3,9 @@ using UnityEngine;
 namespace KokoSim.Unity.Match
 {
     /// <summary>
-    /// 足上げ〜トップで体が閉じすぎる（背中が投手を向き、手とバットが頭の後ろへ入る）のを戻す＝**試作**。
+    /// 足上げ〜トップで体が閉じすぎる（背中が投手を向き、手とバットが頭の後ろへ入る）のを戻す。あわせて、
+    /// 構えのバットを立てる・踏み出しのクローズと腰の横流れを抑える（design-18 §4.5-㉗）。
+    /// 量は <see cref="DuelCalibration"/>（TopOpenDeg / TopBatMinElevDeg / StrideSquare / HipHold）、ここは窓と当て方だけを持つ。
     ///
     /// 原因は2つの足し算（2026-12-05 実測）:
     ///   ・打撃クリップ（Mixamo「Baseball Strike」）自身が足上げで肩を39°・腰を30°閉じる
@@ -19,14 +21,11 @@ namespace KokoSim.Unity.Match
     /// </summary>
     public static class DuelBatterTopOpen
     {
-        /// <summary>試作のトグル（false＝従来のまま）。</summary>
-        public static bool Enabled;
-
-        /// <summary>トップで体を開き戻す角度[度]。</summary>
-        public static float OpenDeg = 30f;
-
-        /// <summary>補正の窓（打撃クリップ内の時刻[秒]）: 入り始め／入り切り／抜け始め／抜け切り。</summary>
-        public static float InFrom = 0.15f, InFull = 0.45f, OutFrom = 0.925f, OutTo = 1.10f;
+        /// <summary>
+        /// 補正の窓（打撃クリップ内の時刻[秒]）: 入り始め／入り切り／抜け始め／抜け切り。
+        /// 抜け切りは空振りの判定面（1.08）・接触（1.17）より前＝**接触の形は収録のまま**。
+        /// </summary>
+        public const float InFrom = 0.15f, InFull = 0.45f, OutFrom = 0.925f, OutTo = 1.10f;
 
         /// <summary>窓の重み（smoothstep の台形）。</summary>
         public static float Weight(float t)
@@ -41,63 +40,44 @@ namespace KokoSim.Unity.Match
         /// ＝着地からあとの下半身は収録のまま（足が滑らない・脚を IK で引っ張らない）。
         /// 抜いた分は背骨のひねりへ移すので、肩の開きは <see cref="OutFrom"/> まで残る。
         /// </summary>
-        public static float BodyOutFrom = 0.60f, BodyOutTo = 0.86f;
+        public const float BodyOutFrom = 0.60f, BodyOutTo = 0.86f;
 
         /// <summary>
-        /// 立ち位置を本塁へ寄せる量[m]。踏み出しをまっすぐへ戻すと、接触の瞬間の体がそのぶん本塁から離れるので、
-        /// 立つ位置で取り返す（構えから本塁寄りに立つ）。
+        /// 踏み出しをまっすぐへ寄せたぶん、立ち位置（<see cref="DuelCalibration.BatterX"/>）を本塁へ寄せた量[m]（v27 で −0.96→−0.90）。
+        /// 撮影の見比べ（<see cref="DuelTuning.BatterTopOpenOffForCapture"/>）で旧の立ち位置へ戻すためだけに持つ。
         /// </summary>
-        public static float StandCloserM;
-
-        /// <summary>試作オンのときだけ効く立ち位置の寄せ。</summary>
-        public static float StandShift => Enabled ? StandCloserM : 0f;
-
-        /// <summary>【撮影用】打者を必ず左打席に立たせる（左打者の絵を確かめる用。試作のオン・オフとは独立）。</summary>
-        public static bool ForceLeftForCapture;
-
-        /// <summary>構えのバットの仰角の下限[度]（0＝触らない）。寝ているバットを立てる試作。</summary>
-        public static float BatElevDeg;
+        public const float StandCloserM = 0.06f;
 
         /// <summary>
-        /// 足上げが球より先へ進みすぎたときに許す再生倍率の下限（LoadSpeed 比）。従来は 0.5 で、
+        /// 足上げが球より先へ進みすぎたときに許す再生倍率の下限（LoadSpeed 比）。旧は 0.5 で、
         /// 割ると打撃クリップを頭から振り直していた＝足上げを2回やり、トップで体が飛ぶ。
         /// </summary>
-        public static float SlowLoadFloor = 0.15f;
+        public const float SlowLoadFloor = 0.15f;
+
+        /// <summary>旧の下限（撮影の見比べ用）。</summary>
+        public const float LegacyLoadFloor = 0.5f;
 
         /// <summary>開きのうち、体ごと回す割合（残りは背骨）。</summary>
         public static float BodyShare(float t)
             => 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(BodyOutFrom, BodyOutTo, t));
 
-        /// <summary>バットの軸を、水平の向きはそのままに仰角 <see cref="BatElevDeg"/> まで立てる。</summary>
-        public static Vector3 RaiseBat(Vector3 axis)
+        /// <summary>バットの軸を、水平の向きはそのままに仰角 minElevDeg まで立てる（すでに立っていれば触らない・0＝触らない）。</summary>
+        public static Vector3 RaiseBat(Vector3 axis, float minElevDeg)
         {
-            if (BatElevDeg <= 0.01f) return axis;
+            if (minElevDeg <= 0.01f) return axis;
             var h = new Vector3(axis.x, 0f, axis.z);
             if (h.sqrMagnitude < 1e-6f || axis.y <= 0f) return axis;
             float elev = Mathf.Atan2(axis.y, h.magnitude) * Mathf.Rad2Deg;
-            if (elev >= BatElevDeg) return axis;
-            float el = BatElevDeg * Mathf.Deg2Rad;
+            if (elev >= minElevDeg) return axis;
+            float el = minElevDeg * Mathf.Deg2Rad;
             return (h.normalized * Mathf.Cos(el) + Vector3.up * Mathf.Sin(el)).normalized;
         }
 
-        /// <summary>
-        /// スイング中に腰が本塁側へ流れる量のうち、消す割合（0＝触らない・1＝腰を横へ動かさない）。
-        /// 収録（Mixamo）の体重移動は投手方向だが、接触の形のために体を閉じて置いているので、移動の約7割が
-        /// 本塁方向へ出る（実測で腰が約28cm）＝投手側のカメラでは体が横へぶれて見える。
-        /// </summary>
-        public static float HipHold;
-
-        /// <summary>腰の横位置の基準を取る時刻（打撃クリップ内[秒]）。ここより後の流れだけを抑える。</summary>
-        public static float HipFrom = 0.85f;
-
-        /// <summary>
-        /// 前足の踏み出しがクローズ（本塁側へ出る）なのを戻す割合（0＝触らない・1＝軸足と同じ横位置へ着く）。
-        /// 実測で前足は投手方向へ14cm・本塁方向へ29cm出ていて、両足の線が約30°クローズ。
-        /// </summary>
-        public static float StrideSquare;
+        /// <summary>腰・軸足の横位置の基準を取る時刻（打撃クリップ内[秒]）。ここより後の流れだけを抑える。</summary>
+        public const float HipFrom = 0.85f;
 
         /// <summary>踏み出しの横位置を直し始める／直し切る時刻（打撃クリップ内[秒]）。前足が宙にある間に済ませる。</summary>
-        public static float StrideFrom = 0.60f, StrideFull = 0.86f;
+        public const float StrideFrom = 0.60f, StrideFull = 0.86f;
 
         public static float StrideWeight(float t)
             => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(StrideFrom, StrideFull, t));
@@ -136,17 +116,17 @@ namespace KokoSim.Unity.Match
         };
 
         /// <summary>
-        /// 重み w（0〜1）ぶんだけ体を開く。w は呼び出し側がクリップ内時刻とクロスフェードから出す。
+        /// 重み w（0〜1）ぶんだけ体を openDeg[度] 開く。w は呼び出し側がクリップ内時刻とクロスフェードから出す。
         /// bodyShare（0〜1）は開きのうち体ごと回す割合。残りは背骨のひねりで肩だけ開く。
         /// </summary>
-        public static void Apply(Animator anim, float w, float bodyShare, bool mirrored)
+        public static void Apply(Animator anim, float openDeg, float w, float bodyShare, bool mirrored)
         {
-            if (anim == null || w <= 0.001f || Mathf.Abs(OpenDeg) < 0.01f) return;
+            if (anim == null || w <= 0.001f || Mathf.Abs(openDeg) < 0.01f) return;
             var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
             var rear = anim.GetBoneTransform(HumanBodyBones.RightFoot);
             if (hips == null || rear == null) return;
             // 立ち向きは鉛直軸まわりの正回転で閉じる（BatterYawDeg と同じ向き）＝開くのは負
-            float total = -OpenDeg * w * (mirrored ? -1f : 1f);
+            float total = -openDeg * w * (mirrored ? -1f : 1f);
             float bodyDeg = total * Mathf.Clamp01(bodyShare);
             float spineDeg = total - bodyDeg;
             if (Mathf.Abs(bodyDeg) > 0.01f)

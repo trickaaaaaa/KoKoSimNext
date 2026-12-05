@@ -14,13 +14,44 @@ namespace KokoSim.EditorTests
             var saved = DuelCalibration.Default;
             saved.Version = 25;
             saved.HelmetOffset = new Vector3(-0.003f, -0.014f, -0.052f);
-            saved.BatterX = -0.90f;
+            saved.IdleYawDeg = 112f;
 
             var up = DuelCalibration.Upgrade(saved);
 
             Assert.That(up.HelmetOffset, Is.EqualTo(DuelCalibration.Default.HelmetOffset), "浅い被りが生き続けない");
             Assert.That(up.HelmetOffset.y, Is.EqualTo(-0.055f).Within(1e-6f));
-            Assert.That(up.BatterX, Is.EqualTo(-0.90f), "その版で動かした項目以外は調整値のまま");
+            Assert.That(up.IdleYawDeg, Is.EqualTo(112f), "その版で動かした項目以外は調整値のまま");
+        }
+
+        [Test]
+        public void V27_FillsBatterTopItems_MovesTheStance_AndKeepsOtherTunedValues()
+        {
+            // v26 で保存された調整済みJSON＝新項目は 0 埋め・立ち位置は旧値。監督が動かした別の項目つき
+            var saved = DuelCalibration.Default;
+            saved.Version = 26;
+            saved.TopOpenDeg = 0f;
+            saved.TopBatMinElevDeg = 0f;
+            saved.StrideSquare = 0f;
+            saved.HipHold = 0f;
+            saved.BatterX = -0.96f;
+            saved.IdleYawDeg = 112f;
+
+            var up = DuelCalibration.Upgrade(saved);
+
+            Assert.That(up.TopOpenDeg, Is.EqualTo(35f), "トップの開き戻しが 0 のまま");
+            Assert.That(up.TopBatMinElevDeg, Is.EqualTo(60f), "バットの仰角の下限が 0 のまま");
+            Assert.That(up.StrideSquare, Is.EqualTo(0.5f), "踏み出しの寄せが 0 のまま");
+            Assert.That(up.HipHold, Is.EqualTo(0.5f), "腰の抑えが 0 のまま");
+            Assert.That(up.BatterX, Is.EqualTo(-0.90f).Within(1e-6f), "踏み出しを寄せたのに立ち位置が旧のまま＝芯が球から遠い");
+            Assert.That(up.IdleYawDeg, Is.EqualTo(112f), "その版で動かした項目以外は調整値のまま");
+
+            // いまの版で保存された値は触らない（立ち位置を調整し直したJSONが巻き戻らない）
+            var tuned = DuelCalibration.Default;
+            tuned.BatterX = -0.93f;
+            tuned.TopOpenDeg = 28f;
+            var same = DuelCalibration.Upgrade(tuned);
+            Assert.That(same.BatterX, Is.EqualTo(-0.93f));
+            Assert.That(same.TopOpenDeg, Is.EqualTo(28f));
         }
     }
 }
