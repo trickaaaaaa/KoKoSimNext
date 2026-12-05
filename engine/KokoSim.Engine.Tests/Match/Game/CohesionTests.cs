@@ -7,6 +7,7 @@ using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Saves;
 using KokoSim.Engine.Season;
+using KokoSim.Engine.Season.Events;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Match.Game;
@@ -159,8 +160,8 @@ public sealed class CohesionTests
             Assert.True(delta < prev && delta > 0);
             prev = delta;
         }
-        // 20週で 0.9^19 ≈ 13% まで戻る（1度の合宿の効果が1シーズン持続しない）
-        Assert.InRange(delta / C.SummerCampDelta, 0.10, 0.16);
+        // 20週で 0.965^19 ≈ 51% まで戻る（issue #2038: 戻りを遅くして積み重ねが残る。ゼロには戻りきらない）
+        Assert.InRange(delta / C.SummerCampDelta, 0.45, 0.58);
 
         // 冬合宿（強化）は夏より大きい
         Assert.Equal(C.WinterCampDelta, Cohesion.AdvanceWeek(0.0, cal.WinterCampWeek, cal, C), 12);
@@ -174,10 +175,49 @@ public sealed class CohesionTests
     [Fact]
     public void Events_MoveDelta()
     {
-        Assert.Equal(5.0, Cohesion.AfterEvent(0, 5.0), 12);
-        Assert.Equal(-7.0, Cohesion.AfterEvent(0, -7.0), 12);
+        Assert.Equal(1.5, Cohesion.AfterEvent(0, 1.5), 12);
+        Assert.Equal(-2.5, Cohesion.AfterEvent(0, -2.5), 12);
         Assert.Equal(100.0, Cohesion.Value(95, 30), 12);
         Assert.Equal(0.0, Cohesion.Value(5, -30), 12);
+    }
+
+    // ===== issue #2038: 1回では段が変わらず、積み重ねでじわじわ動く =====
+
+    /// <summary>
+    /// 言葉の段は 85／60／40／30（ChemistryDisplay・Assets 側）。ふつうの部（U0≈50）は「まあまあ」（40〜60）の真ん中＝
+    /// どちら側の境目まで10。どの対応・どの主将でも1回の動きは10に届かず、同じ方向に5回続けば届く。
+    /// </summary>
+    [Fact]
+    public void EventDelta_OneEventNeverCrossesBand_FiveInARowDoes()
+    {
+        const double halfBand = 10.0;
+        var captainPowers = new double?[] { null, C.CaptainPowerNeutral - C.ChoiceCaptainPowerScale, C.CaptainPowerNeutral,
+            C.CaptainPowerNeutral + C.ChoiceCaptainPowerScale };
+        double maxUp = 0, maxDown = 0;
+        foreach (var stance in new[] { EventStance.Scold, EventStance.Listen, EventStance.Captain })
+        foreach (var cap in captainPowers)
+        {
+            maxUp = System.Math.Max(maxUp, EventChoiceResolver.CohesionDelta(stance, true, cap, C));
+            maxDown = System.Math.Min(maxDown, EventChoiceResolver.CohesionDelta(stance, false, cap, C));
+        }
+        Assert.True(maxUp > 0 && maxUp * 3 < halfBand, $"上振れ最大 {maxUp}");
+        Assert.True(maxUp * 5 >= halfBand, $"上振れ最大 {maxUp} を5回続けても1段動かない");
+        Assert.True(maxDown < 0 && -maxDown * 3 < halfBand, $"下振れ最大 {maxDown}");
+        Assert.True(-maxDown * 5 >= halfBand, $"下振れ最大 {maxDown} を5回続けても1段動かない");
+
+        // 合宿1回（冬合宿が最大）・合宿中の会話も、1回では段を動かさない。
+        Assert.True(C.WinterCampDelta + 2.0 < halfBand);
+    }
+
+    /// <summary>1回の合宿の翌週までの戻りは緩く（週3.5%）、続けて手を打てば効果が積み上がる。</summary>
+    [Fact]
+    public void Decay_IsSlow_SoRepeatedEventsAccumulate()
+    {
+        var delta = 0.0;
+        for (var week = 0; week < 5; week++)
+            delta = Cohesion.DecayWeek(Cohesion.AfterEvent(delta, 1.5), C);
+        // 毎週 +1.5 を5週続けると、週ごとの戻りがあっても 6 以上は残る
+        Assert.True(delta > 6.0, $"積み上がらない: {delta}");
     }
 
     // ===== 試合への配線 =====

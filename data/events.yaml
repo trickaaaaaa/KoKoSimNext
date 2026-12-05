@@ -146,7 +146,7 @@ events:
       - stance: camp_join
         result: improved
         effects:
-          cohesion: 3
+          cohesion: 1
         lines:
           - who: narration
             say: "合宿所の夜。消灯のあとも、部屋のあちこちから小声が聞こえてくる。"
@@ -160,7 +160,7 @@ events:
       - stance: camp_join
         result: improved
         effects:
-          cohesion: 4
+          cohesion: 1.3
         lines:
           - who: team_manager
             say: "あの二人、昼の練習からずっと口を利いていませんでした。"
@@ -174,7 +174,7 @@ events:
       - stance: camp_join
         result: improved
         effects:
-          cohesion: 3
+          cohesion: 1
         lines:
           - who: team_manager
             say: "差し入れのスイカ、みんなで割りましょう。目隠しは主将からです。"
@@ -282,7 +282,7 @@ events:
       - stance: camp_join
         result: improved
         effects:
-          cohesion: 4
+          cohesion: 1.3
         lines:
           - who: team_manager
             say: "夜は、みんなで鍋です。具材は部員の持ち寄りですよ。"
@@ -296,7 +296,7 @@ events:
       - stance: camp_join
         result: improved
         effects:
-          cohesion: 5
+          cohesion: 1.7
         lines:
           - who: narration
             say: "最終日の夜。ストーブを囲んで、誰かが秋の大会の話を切り出した。"
@@ -310,7 +310,7 @@ events:
       - stance: camp_join
         result: improved
         effects:
-          cohesion: 4
+          cohesion: 1.3
         lines:
           - who: team_manager
             say: "雪で外が使えません。今日は体育館で、合同のミーティングにします。"

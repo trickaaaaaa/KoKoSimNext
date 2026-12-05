@@ -196,8 +196,8 @@ events:
     {
         Assert.Equal(C.ScoldImproveDelta, EventChoiceResolver.CohesionDelta(EventStance.Scold, true, null, C), 12);
         Assert.Equal(C.ScoldWorsenDelta, EventChoiceResolver.CohesionDelta(EventStance.Scold, false, null, C), 12);
-        Assert.Equal(5.0, C.ScoldImproveDelta, 12);
-        Assert.Equal(-7.0, C.ScoldWorsenDelta, 12);
+        Assert.Equal(1.5, C.ScoldImproveDelta, 12);
+        Assert.Equal(-2.5, C.ScoldWorsenDelta, 12);
     }
 
     [Fact]
