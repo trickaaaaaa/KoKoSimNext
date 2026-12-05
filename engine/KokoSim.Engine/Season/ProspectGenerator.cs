@@ -678,6 +678,10 @@ public sealed record RosterCoefficients
     public double PitcherArmDeceptionSigmaLv { get; init; } = 13.0;
     /// <summary>腕の振り（issue #2062）の打ち切り[表示Lv]（±）。外は引き直す。</summary>
     public double PitcherArmDeceptionClipLv { get; init; } = 26.0;
+    /// <summary>回転効率（issue #2054）のσ[%]（＋＝よく曲がる＝変化に使う回転数が (1＋値/100) 倍）。能力の台帳の単位「σ」もこれ。</summary>
+    public double PitcherSpinEfficiencySigmaPct { get; init; } = 5.0;
+    /// <summary>回転効率（issue #2054）の打ち切り[%]（±）。</summary>
+    public double PitcherSpinEfficiencyClipPct { get; init; } = 10.0;
 
     /// <summary>打順編成＋DH使用判断（issue #54, 設計書11 §4）。自校・AI校で共有する。</summary>
     public LineupCoefficients Lineup { get; init; } = new();

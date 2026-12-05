@@ -98,6 +98,15 @@ public static class HiddenTraitCatalog
         AbilityCatalog.LvUnit, 0x2062UL, 1.0,
         c => c.PitcherArmDeceptionSigmaLv, c => c.PitcherArmDeceptionClipLv);
 
+    /// <summary>
+    /// 回転効率（投手・issue #2054）[%]（＋＝よく曲がる）。変化に使う回転数＝回転数×(1＋値/100)
+    /// （<see cref="Match.Pitching.PitchSpinModel.MovementSpin"/>）。<b>記録する回転数（E2・F5）は変えない</b>＝回転数のわりに曲がる・
+    /// 曲がらない投手を作る。ストレート（ホップ）と変化球の両方に効く。判定の特徴量の表と観測の弾道（3D）は同じ回転を引く。
+    /// </summary>
+    public static readonly HiddenTraitDefinition SpinEfficiency = new(
+        "pitcher_spin_efficiency", "投手:回転効率", HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "%",
+        0x2054UL, 0.1, c => c.PitcherSpinEfficiencySigmaPct, c => c.PitcherSpinEfficiencyClipPct);
+
     /// <summary>定義表（第1陣 #2045 から行が入る）。<b>新しい行は末尾に足す</b>。</summary>
     public static readonly IReadOnlyList<HiddenTraitDefinition> All = new[]
     {
@@ -106,6 +115,7 @@ public static class HiddenTraitCatalog
         PitcherGroundball,
         PitcherAttack,
         PitcherArmDeception,
+        SpinEfficiency,
     };
 
     /// <summary>Id で引く。無ければ null。</summary>
