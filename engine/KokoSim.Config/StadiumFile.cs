@@ -64,6 +64,7 @@ public static class StadiumCatalogLoader
                 FenceHeightM = e.FenceHeight,
                 WindBearingDeg = e.WindBearingDeg,
                 Model = string.IsNullOrEmpty(e.Model) ? null : e.Model,
+                Soil = string.IsNullOrEmpty(e.Soil) ? null : e.Soil,
                 Indoor = e.Indoor,
             });
         }
@@ -95,6 +96,7 @@ public static class StadiumCatalogLoader
         public string? Tier { get; set; }
         public double? WindBearingDeg { get; set; }
         public string? Model { get; set; }
+        public string? Soil { get; set; }
         public bool Indoor { get; set; }
     }
 }

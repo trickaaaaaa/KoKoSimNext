@@ -34,7 +34,22 @@ namespace KokoSim.Unity.Match
         /// <summary>細かい質感の絵1枚が覆う大きさ[m]（土・芝）。写真の土は小石が大きく見えないよう狭く敷く。</summary>
         public static float DirtTileM = 2f, TurfTileM = 3f;
 
+        /// <summary>土の色（data/stadiums.yaml の <c>soil:</c> の名前 → 表示色）。省略された球場はモデルの土の色のまま。</summary>
+        public static string SoilBlackColor = "#5C4C40", SoilMixedColor = "#806650";
+        /// <summary>撮影用: 球場データの soil を上書きする（null＝球場データどおり・"model"＝モデルの色のまま・"black"・"mixed"）。</summary>
+        public static string GroundSoilOverride = null;
+
+        /// <summary>この試合の土の表示色。null＝モデルの土の色のまま。</summary>
+        private Color? SoilColor()
+        {
+            string soil = GroundSoilOverride
+                          ?? KokoSim.Unity.Shell.StadiumCatalogProvider.Find(StadiumId)?.Soil;
+            string hex = soil == "black" ? SoilBlackColor : soil == "mixed" ? SoilMixedColor : null;
+            return hex != null && ColorUtility.TryParseHtmlString(hex, out var c) ? c : (Color?)null;
+        }
+
         private bool _groundDetailApplied;
+        private Color? _groundDetailSoil;
         private readonly List<(MeshRenderer mr, Material[] original)> _groundDetailSwapped
             = new List<(MeshRenderer, Material[])>();
 
@@ -47,16 +62,16 @@ namespace KokoSim.Unity.Match
                 _groundDetailSwapped.Clear();
                 _groundDetailApplied = false;
             }
-            if (_groundDetailApplied == GroundDetail) return;
-            _groundDetailApplied = GroundDetail;
+            var soilColor = SoilColor();
+            if (_groundDetailApplied == GroundDetail && (!GroundDetail || _groundDetailSoil == soilColor)) return;
 
-            if (!GroundDetail)
-            {
-                foreach (var (mr, original) in _groundDetailSwapped)
-                    if (mr != null) mr.sharedMaterials = original;
-                _groundDetailSwapped.Clear();
-                return;
-            }
+            // 一度元の材質へ戻してから付け直す（球場が変わって土の色だけ変わった場合も同じ道）
+            foreach (var (mr, original) in _groundDetailSwapped)
+                if (mr != null) mr.sharedMaterials = original;
+            _groundDetailSwapped.Clear();
+            _groundDetailApplied = GroundDetail;
+            _groundDetailSoil = soilColor;
+            if (!GroundDetail) return;
 
             var shader = Shader.Find("KokoSim/DuelGroundDetail");
             var dirt = Resources.Load<Texture2D>(DirtDetailTex);
@@ -81,7 +96,8 @@ namespace KokoSim.Unity.Match
                 {
                     var src = original[i];
                     if (src == null || !src.HasProperty("_BaseColor")) { mats[i] = src; continue; }
-                    var key = (src.GetColor("_BaseColor"), isDirt);
+                    // 土は球場の土の色（soil）があればそれで塗る。光・質感は同じ
+                    var key = (isDirt && soilColor.HasValue ? soilColor.Value : src.GetColor("_BaseColor"), isDirt);
                     if (!cache.TryGetValue(key, out var mat))
                     {
                         mat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };

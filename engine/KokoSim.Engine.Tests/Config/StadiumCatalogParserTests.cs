@@ -48,6 +48,7 @@ public sealed class StadiumCatalogParserTests
                 center: 122
                 fence_height: 3.0
                 model: some_model
+                soil: black
               - id: c
                 name: 屋内
                 indoor: true
@@ -68,6 +69,8 @@ public sealed class StadiumCatalogParserTests
         Assert.Equal(StadiumTier.Prefectural, list[1].Tier);   // tier 省略＝県営級
         Assert.Null(a.Model);                                  // model 省略＝standard
         Assert.Equal("some_model", list[1].Model);
+        Assert.Null(a.Soil);                                   // soil 省略＝モデルの土の色のまま
+        Assert.Equal("black", list[1].Soil);
     }
 
     [Fact]

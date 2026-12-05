@@ -86,6 +86,7 @@ public static class StadiumCatalogParser
                 && double.TryParse(windText, NumberStyles.Float, CultureInfo.InvariantCulture, out var windDeg)
                 ? windDeg : null,
             Model = map.TryGetValue("model", out var model) && model.Length > 0 ? model : null,
+            Soil = map.TryGetValue("soil", out var soil) && soil.Length > 0 ? soil : null,
             Indoor = map.TryGetValue("indoor", out var indoor) && string.Equals(indoor, "true", System.StringComparison.OrdinalIgnoreCase),
         };
         return true;

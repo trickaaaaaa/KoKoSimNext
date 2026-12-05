@@ -5,6 +5,7 @@ Shader "KokoSim/DuelGroundDecal"
     Properties
     {
         _MainTex ("Ground (straight alpha)", 2D) = "black" {}
+        _Tint ("Tint (linear, 土の色の比)", Vector) = (1, 1, 1, 1)
     }
     SubShader
     {
@@ -23,6 +24,7 @@ Shader "KokoSim/DuelGroundDecal"
             #include "UnityCG.cginc"
 
             sampler2D _MainTex;
+            float4 _Tint;
 
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
@@ -37,7 +39,9 @@ Shader "KokoSim/DuelGroundDecal"
 
             fixed4 frag(v2f i) : SV_Target
             {
-                return tex2D(_MainTex, i.uv);
+                fixed4 c = tex2D(_MainTex, i.uv);
+                c.rgb *= _Tint.rgb;
+                return c;
             }
             ENDCG
         }

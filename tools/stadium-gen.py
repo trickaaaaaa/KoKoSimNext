@@ -92,7 +92,7 @@ PARAMS = dict(
     WALL_H=4.0,
 
     # ---- tessellation ----
-    MOW_N=24,             # 刈り分けの放射ウェッジ本数（SEG_FAIR の約数にすること）
+    MOW_N=48,             # 刈り分けの放射ウェッジ本数（SEG_FAIR の約数にすること）
 
     SEG_FAIR=96,          # columns across the fair sector (also the fence arc)
     SEG_FOUL=30,          # columns per side across foul territory

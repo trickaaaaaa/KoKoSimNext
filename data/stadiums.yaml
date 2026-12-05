@@ -3,6 +3,8 @@
 #   right 省略時は left にフォールバック（左右対称）。fence_height 省略時は 2.5m。
 # tier: municipal（市営級・序盤）/ prefectural（県営級・準決勝決勝）/ national（聖地）
 # model: 3D表示のモデル名（data/stadiums/<model>.obj）。省略時は standard を寸法へ伸縮（issue #904）。
+# soil: 3D表示の内野の土の色（表示専用）。black＝黒土（地方球場）・mixed＝黒土と砂の混ぜもの（甲子園）。
+#   省略時はモデルが持つ土の色のまま（専用モデルのプロ球団の本拠地など）。色そのものは Unity 側（DuelStageRig.GroundDetail.cs）。
 # indoor: true＝屋内（ドーム）。天候・気温（coefficients.yaml weather の月の表・#971）を効かせない＝空気密度も投手の消耗も基準のまま
 #   （issue #1020）。省略時は false（屋外）。
 # wind_bearing_deg: 球場固有の風の癖（issue #1614）。球場も indoor も省略すれば屋外・向きは一様乱数（平均すると無風と同じ）。
@@ -18,24 +20,28 @@ stadiums:
   # 汎用の球場（model 無し）なので 3D は standard を寸法へ伸縮して描く（フェンス高も追従する）。
   - id: municipal_small_01
     name: 市営球場（狭い）
+    soil: black
     left: 92
     center: 116
     fence_height: 3.0
     tier: municipal
   - id: municipal_small_02
     name: 市営球場（やや狭い）
+    soil: black
     left: 94
     center: 117
     fence_height: 3.0
     tier: municipal
   - id: standard_01
     name: 標準球場
+    soil: black
     left: 95
     center: 118
     fence_height: 2.6
     tier: prefectural
   - id: pref_large_01
     name: 県営球場（広い）
+    soil: black
     left: 100
     center: 122
     fence_height: 3.0
@@ -44,6 +50,7 @@ stadiums:
   # 聖地（national）
   - id: koshien
     name: 甲子園
+    soil: mixed
     left: 95
     center: 118
     fence_height: 2.6
@@ -91,11 +98,13 @@ prefecture_finals:
     model: hokkaido_ballpark   # 3Dモデル data/stadiums/hokkaido_ballpark.obj（issue #959）
   - id: aomori_final
     name: はるか夢球場
+    soil: black
     left: 99.5
     center: 122
     tier: prefectural
   - id: iwate_final
     name: 盛岡南公園野球場
+    soil: black
     left: 99.5
     center: 122
     tier: prefectural
@@ -111,44 +120,52 @@ prefecture_finals:
   # 2024年だけ八橋球場
   - id: akita_final
     name: 秋田県立野球場（こまち）
+    soil: black
     left: 100
     center: 122
     tier: prefectural
   - id: yamagata_final
     name: 山形県野球場
+    soil: black
     left: 100
     center: 122
     tier: prefectural
   # あづま・いわきグリーン・開成山の持ち回り（2023-24 あづま／2025 いわき／2026 開成山）
   - id: fukushima_final
     name: 福島県営あづま球場
+    soil: black
     left: 100
     center: 122
     tier: prefectural
   - id: ibaraki_final
     name: 水戸市民球場
+    soil: black
     left: 98
     center: 122
     tier: prefectural
   # 2021年から。両翼は資料で98/99の食い違い
   - id: tochigi_final
     name: 栃木県総合運動公園野球場
+    soil: black
     left: 98
     center: 122
     tier: prefectural
   - id: gunma_final
     name: 敷島公園野球場
+    soil: black
     left: 98
     center: 122
     tier: prefectural
   - id: saitama_final
     name: 県営大宮公園野球場
+    soil: black
     left: 99
     center: 122
     tier: prefectural
   # ZOZOマリン。4回戦以降
   - id: chiba_final
     name: 千葉マリンスタジアム
+    soil: black
     left: 99.5
     center: 122
     fence_height: 3.3
@@ -176,12 +193,14 @@ prefecture_finals:
     model: yokohama       # 3Dモデル data/stadiums/yokohama.obj（issue #956）
   - id: yamanashi_final
     name: 小瀬スポーツ公園野球場
+    soil: black
     left: 92
     center: 120
     fence_height: 2.5
     tier: prefectural
   - id: niigata_final
     name: 鳥屋野潟公園野球場
+    soil: black
     left: 100
     center: 122
     fence_height: 3.1
@@ -189,18 +208,21 @@ prefecture_finals:
   # 2026年だけ砺波（オールスター開催と重なったとみられる）
   - id: toyama_final
     name: 富山市民球場
+    soil: black
     left: 99.1
     center: 122
     fence_height: 3.5
     tier: prefectural
   - id: ishikawa_final
     name: 石川県立野球場
+    soil: black
     left: 91.5
     center: 122
     fence_height: 3.15
     tier: prefectural
   - id: fukui_final
     name: 福井県営球場
+    soil: black
     left: 100
     center: 122
     fence_height: 1.85
@@ -208,22 +230,26 @@ prefecture_finals:
   # 2024〜2026年は松本（2023年は長野オリンピックスタジアム）
   - id: nagano_final
     name: 松本市野球場
+    soil: black
     left: 98
     center: 122
     tier: prefectural
   - id: gifu_final
     name: 長良川球場
+    soil: black
     left: 97.6
     center: 122
     tier: prefectural
   - id: shizuoka_final
     name: 草薙球場
+    soil: black
     left: 100
     center: 122
     tier: prefectural
   # 2026年だけ名古屋ドーム（岡崎がアジア大会の準備）
   - id: aichi_final
     name: 岡崎市民球場
+    soil: black
     left: 99.1
     center: 126
     fence_height: 2.8
@@ -231,54 +257,64 @@ prefecture_finals:
   # 四日市市営。2005年から準決勝以降。2025年だけ改修で津
   - id: mie_final
     name: 霞ヶ浦第一野球場
+    soil: black
     left: 97.5
     center: 120
     tier: prefectural
   - id: shiga_final
     name: 皇子山総合運動公園野球場
+    soil: black
     left: 98
     center: 120
     tier: prefectural
   - id: kyoto_final
     name: 西京極野球場
+    soil: black
     left: 92
     center: 119
     tier: prefectural
   # 2005年から。2025年だけ万博の交通対策で南港
   - id: osaka_final
     name: 舞洲ベースボールスタジアム
+    soil: black
     left: 100
     center: 122
     tier: prefectural
   - id: hyogo_final
     name: 神戸総合運動公園野球場
+    soil: black
     left: 99.1
     center: 122
     tier: prefectural
   - id: nara_final
     name: 橿原公苑野球場
+    soil: black
     left: 98
     center: 122
     tier: prefectural
   - id: wakayama_final
     name: 紀三井寺公園野球場
+    soil: black
     left: 98
     center: 122
     tier: prefectural
   # 米子（奇数年）と布勢（偶数年）が毎年交互
   - id: tottori_final
     name: 布勢総合運動公園野球場
+    soil: black
     left: 92
     center: 120
     tier: prefectural
   # 浜山（2023-24）と松江（2025）
   - id: shimane_final
     name: 浜山公園野球場
+    soil: black
     left: 91
     center: 120
     tier: prefectural
   - id: okayama_final
     name: 倉敷マスカットスタジアム
+    soil: black
     left: 99.5
     center: 122
     fence_height: 4.4
@@ -296,28 +332,33 @@ prefecture_finals:
     model: hiroshima   # 3Dモデル data/stadiums/hiroshima.obj（issue #963）
   - id: yamaguchi_final
     name: 西京スタジアム
+    soil: black
     left: 100
     center: 122
     tier: prefectural
   - id: tokushima_final
     name: 蔵本球場
+    soil: black
     left: 100
     center: 116
     tier: prefectural
   - id: kagawa_final
     name: 香川県営野球場
+    soil: black
     left: 96
     center: 122
     fence_height: 2.65
     tier: prefectural
   - id: ehime_final
     name: 松山中央公園野球場（坊っちゃん）
+    soil: black
     left: 99.1
     center: 122
     tier: prefectural
   # 高知県立。2024年から確認
   - id: kochi_final
     name: 春野運動公園野球場
+    soil: black
     left: 100
     center: 122
     fence_height: 3.7
@@ -325,42 +366,50 @@ prefecture_finals:
   # 久留米（奇数年）と北九州（偶数年）が毎年交互
   - id: fukuoka_final
     name: 北九州市民球場
+    soil: black
     left: 98
     center: 122
     tier: prefectural
   - id: saga_final
     name: みどりの森県営球場
+    soil: black
     left: 99.1
     center: 122
     tier: prefectural
   - id: nagasaki_final
     name: 長崎県営野球場
+    soil: black
     left: 100
     center: 122
     tier: prefectural
   - id: kumamoto_final
     name: 藤崎台県営野球場
+    soil: black
     left: 99
     center: 122
     tier: prefectural
   - id: oita_final
     name: 新大分球場
+    soil: black
     left: 99.1
     center: 122
     tier: prefectural
   - id: miyazaki_final
     name: 宮崎県総合運動公園野球場（サンマリン）
+    soil: black
     left: 100
     center: 122
     tier: prefectural
   # 旧データの「鴨池公園野球場」は約500m離れた市営球場（93/120）の名前だった
   - id: kagoshima_final
     name: 鹿児島県立鴨池野球場
+    soil: black
     left: 98
     center: 122
     tier: prefectural
   - id: okinawa_final
     name: 奥武山野球場
+    soil: black
     left: 100
     center: 122
     tier: prefectural
@@ -371,6 +420,7 @@ prefecture_finals:
   # 秋季全道大会（北北海道・南北海道の共通）
   - id: hokkaido_autumn_final
     name: 札幌ドーム
+    soil: black
     left: 100
     center: 122
     fence_height: 5.75
@@ -378,6 +428,7 @@ prefecture_finals:
     indoor: true          # 屋内＝天候・気温を効かせない（issue #1020）
   - id: miyagi_autumn_final
     name: 仙台市民球場
+    soil: black
     left: 100
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
@@ -385,30 +436,35 @@ prefecture_finals:
   # 持ち回り（2023・2026 いわき／2024 あいづ／2025 あづま）
   - id: fukushima_autumn_final
     name: いわきグリーンスタジアム
+    soil: black
     left: 100
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
     tier: prefectural
   - id: ibaraki_autumn_final
     name: ひたちなか市民球場
+    soil: black
     left: 100
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
     tier: prefectural
   - id: tochigi_autumn_final
     name: 宇都宮清原球場
+    soil: black
     left: 100
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
     tier: prefectural
   - id: gunma_autumn_final
     name: 桐生球場
+    soil: black
     left: 100
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
     tier: prefectural
   - id: chiba_autumn_final
     name: 千葉県総合スポーツセンター野球場
+    soil: black
     left: 98
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
@@ -416,6 +472,7 @@ prefecture_finals:
   # 2024年は横浜スタジアム
   - id: kanagawa_autumn_final
     name: 保土ケ谷球場
+    soil: black
     left: 95
     center: 120
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
@@ -423,18 +480,21 @@ prefecture_finals:
   # 2023-24 上田／2025-26 長野
   - id: nagano_autumn_final
     name: 長野オリンピックスタジアム
+    soil: black
     left: 99.1
     center: 122
     fence_height: 4
     tier: prefectural
   - id: aichi_autumn_final
     name: 小牧市民球場
+    soil: black
     left: 92
     center: 120
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
     tier: prefectural
   - id: mie_autumn_final
     name: 津市営球場
+    soil: black
     left: 91
     center: 119
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
@@ -442,6 +502,7 @@ prefecture_finals:
   # 姫路（奇数年）と明石（偶数年）が毎年交互
   - id: hyogo_autumn_final
     name: 明石公園第一野球場
+    soil: black
     left: 100
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
@@ -449,6 +510,7 @@ prefecture_finals:
   # 夏と逆の球場
   - id: tottori_autumn_final
     name: 米子市民球場
+    soil: black
     left: 99.1
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
@@ -456,18 +518,21 @@ prefecture_finals:
   # 2025年だけ呉二河
   - id: hiroshima_autumn_final
     name: みよし運動公園野球場
+    soil: black
     left: 100
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
     tier: prefectural
   - id: yamaguchi_autumn_final
     name: 下関球場
+    soil: black
     left: 100
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
     tier: prefectural
   - id: fukuoka_autumn_final
     name: 久留米市野球場
+    soil: black
     left: 98
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）
@@ -475,6 +540,7 @@ prefecture_finals:
   # 2024年は沖縄市野球場
   - id: okinawa_autumn_final
     name: 名護市営球場
+    soil: black
     left: 100
     center: 122
     fence_height: 3.0     # 資料に記載なし＝監督決定の既定 3.0m（2026-11-15）

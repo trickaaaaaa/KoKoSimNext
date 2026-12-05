@@ -27,6 +27,7 @@ namespace KokoSim.Unity.Match
         {
             if (_root == null) return;
             string decal = UsesStandardStadiumModel() ? GroundDecalName : "";
+            UpdateGroundDecalTint();
             // 球場を組み直すと子の板も消えるので、名前が同じでも板が無ければ作り直す（読めなかった名前は繰り返さない）
             bool want = !string.IsNullOrEmpty(decal) && _groundDecalFailed != decal;
             if (_groundDecalBuilt == decal && (_groundDecal != null) == want) return;
@@ -68,6 +69,31 @@ namespace KokoSim.Unity.Match
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             DrawMarkingsAfterGroundDecal();
+            _groundDecalTint = null;
+            UpdateGroundDecalTint();
+        }
+
+        /// <summary>絵を描いたときの土の色（tools/stadium-gen.py の dirt＝#A17854）。</summary>
+        private static readonly Color DecalPaintedDirt = new Color32(0xA1, 0x78, 0x54, 0xFF);
+        private Color? _groundDecalTint;
+
+        /// <summary>
+        /// 絵は茶色の土で描いてあり光も当てないので、球場の土の色（soil）が違えばその比で絵の色を掛ける
+        /// （掛けないと黒土の中に茶色の四角が浮く）。比はリニアで取る（絵の出力もリニアで混ざる）。
+        /// </summary>
+        private void UpdateGroundDecalTint()
+        {
+            if (_groundDecal == null) return;
+            var soil = SoilColor();
+            var tint = Color.white;
+            if (soil.HasValue)
+            {
+                Color a = soil.Value.linear, b = DecalPaintedDirt.linear;
+                tint = new Color(a.r / b.r, a.g / b.g, a.b / b.b, 1f);
+            }
+            if (_groundDecalTint == tint) return;
+            _groundDecalTint = tint;
+            _groundDecal.GetComponent<MeshRenderer>().sharedMaterial.SetVector("_Tint", tint);
         }
 
         // 地面の絵より上に乗る部品（焼いた球場の部品名・焼き忘れ用の手続き生成の名前）

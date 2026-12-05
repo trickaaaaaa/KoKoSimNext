@@ -1717,3 +1717,32 @@ captures:
     view: rig
     overrides: {DuelStageRig.GroundDetail: false, DuelStageRig.GroundDecalName: ""}
     shots: [start+0.5, end-0.5, end]
+  # ── 【試作】球場ごとの土の色（data/stadiums.yaml の soil:）。比べる相手は detail-grounder-std ほか（モデルの土の色のまま） ──
+  - id: soil-black-grounder-std
+    name: "【試作】黒土（soil: black・地方球場）：守備カメラ・内野ゴロ（standard）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.GroundSoilOverride: black}
+    shots: [start+0.5, end-0.5, end]
+  - id: soil-mixed-grounder-std
+    name: "【試作】黒土と砂の混ぜもの（soil: mixed・甲子園）：守備カメラ・内野ゴロ（standard）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.GroundSoilOverride: mixed}
+    shots: [start+0.5, end-0.5, end]
+  - id: soil-black-duel-std
+    name: "【試作】黒土（soil: black）＋一枚絵の背景（standard・対決の構図）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundSoilOverride: black}
+  - id: soil-black-fly-std
+    name: "【試作】黒土（soil: black）：守備カメラ・外野フライ（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {DuelStageRig.GroundSoilOverride: black}
+    shots: [start, flight_end-0.3, flight_end]
