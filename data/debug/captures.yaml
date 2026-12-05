@@ -1602,27 +1602,13 @@ captures:
     overrides: {DuelPitcherArmSlot.Enabled: true}
 
   # ── プロモーション用: サイドスローで最後の打者を三振に取る（1-2から決着・強制発動なし＝自然な投球のまま） ──
-  # ── 【試作】対決ビューの背景を一枚絵にする（標準球場）。比べる相手は crowd-duel-std-1844（3Dの球場のまま） ──
-  - id: backdrop-duel-std
-    name: "【試作】対決ビューの一枚絵の背景（standard）"
-    scenario: steal-sign-lab
-    manager: home
-    view: rig
-    duel_seconds: 1.5
-    overrides: {DuelStageRig.BackdropName: standard}
-  - id: backdrop-duel-std-soft
-    name: "【試作】対決ビューの一枚絵の背景・ぼかし（standard）"
-    scenario: steal-sign-lab
-    manager: home
-    view: rig
-    duel_seconds: 1.5
-    overrides: {DuelStageRig.BackdropName: standard_soft}
+  # ── 【試作】対決ビューの背景を一枚絵にする（標準球場）。いまの絵は backdrop-duel-std-mix・比べる相手は crowd-duel-std-1844（3Dの球場のまま） ──
   - id: backdrop-fly-std
     name: "【試作】一枚絵の背景：守備カメラでは板が出ないこと（standard）"
     scenario: fair-fly-out-lab
     manager: away
     view: rig
-    overrides: {DuelStageRig.BackdropName: standard}
+    overrides: {DuelStageRig.BackdropName: standard_mix}
     shots: [start, flight_end-0.3, flight_end]
   - id: backdrop-duel-std-mix
     name: "【試作】対決ビューの一枚絵の背景・壁はくっきり＋観客はぼかし（standard）"
