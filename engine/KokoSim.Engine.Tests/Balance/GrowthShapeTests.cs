@@ -19,31 +19,30 @@ public sealed class GrowthShapeTests
     private static GrowthShapeTargets LoadTargets()
         => BalanceTargetsLoader.LoadGrowthShapeFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
 
-    /// <summary>Heavy の学校数（新入生 約1万人・投手寄り 約3300人・野手寄り 約6900人）。</summary>
-    private const int HeavySchools = 1000;
+    /// <summary>Heavy の学校数とシード（2026-12-05 オーナー決定＝2000校×2シードの平均。1シードあたり新入生 約2万人）。</summary>
+    private const int HeavySchools = 2000;
+    private static readonly ulong[] HeavySeeds = { 42UL, 7UL };
 
-    [Trait("Category", "Heavy")]   // 1000校 × 3年 × （お任せ＋型ごとの集中育成）
+    /// <summary>
+    /// 集中育成（yaml の focus）で育てたとき、尖った型が残る（残る割合の2シード平均 ≥ min_survival）。
+    /// お任せ（バランス型）の割合は表示のみ（`growth-shape` のレポート）＝赤にしない（2026-12-05 オーナー決定）。
+    /// </summary>
+    [Trait("Category", "Heavy")]   // 2000校 × 3年 × 集中育成5通り × 2シード
     [Fact]
-    public void Archetypes_Survive()
+    public void Archetypes_SurviveFocusedTraining()
     {
         var targets = LoadTargets();
         Assert.NotEmpty(targets.Archetypes);
-        var auto = GrowthShape.Grow(GrowthShape.Auto, HeavySchools, 3, Seed);
-        var shares = new List<GrowthShape.ArchetypeShare>();
-        foreach (var a in targets.Archetypes)
-        {
-            shares.Add(GrowthShape.Share(auto, a, targets.Quantile));
-            var focus = GrowthShape.Grow(GrowthShape.FromFocus(a.Focus), HeavySchools, 3, Seed);
-            Assert.Equal(auto.EntryFingerprint, focus.EntryFingerprint);   // 当て方によらず同じ新入生
-            shares.Add(GrowthShape.Share(focus, a, targets.Quantile));
-        }
-        Assert.All(shares, s => Assert.True(s.EntryCount >= 30, $"{s.Spec.Label}: 入学時の該当者が少なすぎて割合が測れない（{s.EntryCount}人）"));
-        var failures = GrowthShape.Failures(shares, targets.MinSurvival)
-            .Select(s => $"{s.Spec.Label}（{s.Regimen}）: 入学時 {s.Entry:P1}（{s.EntryCount}人）→ 卒業時 {s.Graduation:P1}（{s.GraduationCount}人）＝残る割合 {s.Survival:0.00}")
+        var results = GrowthShape.FocusSurvival(targets, HeavySchools, HeavySeeds);
+        Assert.All(results.SelectMany(r => r.PerSeed),
+            s => Assert.True(s.EntryCount >= 30, $"{s.Spec.Label}: 入学時の該当者が少なすぎて割合が測れない（{s.EntryCount}人）"));
+        var failures = results.Where(r => double.IsNaN(r.Survival) || r.Survival < targets.MinSurvival)
+            .Select(r => $"{r.Spec.Label}（{r.Regimen}）: 残る割合 {r.Survival:0.00}（シードごと "
+                         + string.Join("／", r.PerSeed.Select(s => $"{s.Entry:P1}→{s.Graduation:P1}＝{s.Survival:0.00}")) + "）")
             .ToList();
         Assert.True(failures.Count == 0,
-            $"尖った型が育成で消える（残る割合 < {targets.MinSurvival}）:\n" + string.Join("\n", failures)
-            + "\n練習メニューの副効果・育成の式が能力どうしを一緒に伸ばしていないかを `growth-shape` のレポート（§4・§5）で確かめる。");
+            $"集中育成でも尖った型が消える（残る割合の平均 < {targets.MinSurvival}）:\n" + string.Join("\n", failures)
+            + "\n練習メニューの副効果・育成の式が能力どうしを一緒に伸ばしていないかを `growth-shape` のレポート（§5・§6）で確かめる。");
     }
 
     // ── 以下は日常ループ（fast） ──
@@ -152,5 +151,56 @@ public sealed class GrowthShapeTests
         };
         var hits = GrowthShape.WatchHits(pairs, w);
         Assert.Equal(new[] { "contact×swing", "power×swing" }, hits.Select(h => h.A + "×" + h.B));
+    }
+
+    /// <summary>お任せ・役割ごとのお任せの行は表示のみ＝赤の判定に入らない。</summary>
+    [Fact]
+    public void Failures_OnlyJudgeFocusedRows()
+    {
+        var spec = new GrowthArchetypeSpec("x", "仮", new[] { "power" }, new[] { "discipline" }, new[] { "PowerHitting" });
+        var shares = new[]
+        {
+            new GrowthShape.ArchetypeShare(spec, "お任せ", 100, 10, 1),
+            new GrowthShape.ArchetypeShare(spec, "長打打撃だけ", 100, 10, 6, Judged: true),
+            new GrowthShape.ArchetypeShare(spec, "長打打撃だけ", 100, 10, 4, Judged: true),
+        };
+        var f = GrowthShape.Failures(shares, 0.5);
+        Assert.Single(f);
+        Assert.Equal(0.4, f[0].Survival, 9);
+    }
+
+    /// <summary>役割ごとのお任せ: 投手寄りは投手お任せ、野手寄りは野手お任せ。</summary>
+    [Fact]
+    public void RoleAuto_UsesPitcherOrBatterAuto()
+    {
+        var c = new RosterCoefficients();
+        var cohort = ProspectGenerator.Intake(1, c, new Xoshiro256Random(Seed), fixedCount: 20);
+        foreach (var p in cohort)
+        {
+            var plan = GrowthShape.RoleAuto.PlanFor(p, cohort, 300, c);
+            Assert.Equal(PitcherRoleResolver.LeansPitcher(p, c) ? TrainingPreset.PitcherAuto : TrainingPreset.BatterAuto, plan.Preset);
+        }
+    }
+
+    /// <summary>必要expを一定にする試し（切り分け用）: 基準の Lv で今の曲線と同じ値になり、Lv によらない。</summary>
+    [Fact]
+    public void FlatExp_IsConstantAtReferenceLevel()
+    {
+        var ctx = new SeasonContext();
+        var flat = GrowthShape.FlatExp(ctx, 50).Training;
+        Assert.Equal(ctx.Training.RequiredExp(50), flat.RequiredExp(10), 9);
+        Assert.Equal(ctx.Training.RequiredExp(50), flat.RequiredExp(90), 9);
+    }
+
+    /// <summary>効きの曲線: 折れ線は段の値を通り、直線は両端を結ぶ。範囲の外は端の傾きで延ばす。</summary>
+    [Fact]
+    public void EffectCurve_InterpolatesAndExtrapolates()
+    {
+        var k = new GrowthShape.EffectCurve(AbilityCatalog.Get("contact"),
+            new[] { 0.0, 10, 20, 30, 40 }, new[] { 0.0, 2, 3, 3.5, 4 });
+        Assert.Equal(3.0, k.At(20, linear: false), 9);
+        Assert.Equal(2.0, k.At(20, linear: true), 9);
+        Assert.Equal(4.5, k.At(50, linear: false), 9);   // 最後の段の傾き 0.05
+        Assert.Equal(1.0 / 3, k.UpperToLower, 9);        // 上 1/20 ÷ 下 3/20
     }
 }
