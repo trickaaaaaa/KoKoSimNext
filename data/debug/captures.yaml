@@ -1703,6 +1703,13 @@ captures:
     view: rig
     duel_seconds: 1.5
     overrides: {DuelStageRig.BackdropName: standard_mix}
+  - id: calc-dirt-grounder-std
+    name: "【試作】見比べ用：土も計算で作った質感（以前の既定）：守備カメラ・内野ゴロ（standard）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.DirtDetailTex: DuelGroundTex_dirt, DuelStageRig.DirtTileM: 4}
+    shots: [start+0.5, end-0.5, end]
   - id: plain-grounder-std
     name: "【試作】地面の質感の見比べ用：守備カメラ・内野ゴロ・質感なし（standard）"
     scenario: if-grounder-3b-lab

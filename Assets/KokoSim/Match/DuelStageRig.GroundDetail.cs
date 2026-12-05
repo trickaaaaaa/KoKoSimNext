@@ -7,7 +7,7 @@ namespace KokoSim.Unity.Match
     /// 【試作】球場全体の地面（土・芝）に質感を乗せる。焼いた球場の地面の部品の材質を、
     /// 同じ色・同じ光のまま「細かい質感（敷き詰め）＋球場全体のむら」を掛けるものへ差し替える。
     /// 地面そのものの材質なので、対決の構図でも守備カメラでも同じ地面になる。
-    /// 絵は <c>tools/duel-ground-textures.py</c>（Resources/DuelGroundTex_*・Git 管理外）。
+    /// 絵は <c>tools/duel-ground-textures.py</c>・<c>tools/duel-ground-photo-to-detail.py</c>（Resources/DuelGroundTex_*・Git 管理外）。
     /// </summary>
     public sealed partial class DuelStageRig
     {
@@ -28,7 +28,11 @@ namespace KokoSim.Unity.Match
 
         // 球場全体のむらの絵が覆う範囲[m]（tools/duel-ground-textures.py と同じ値）
         private const float MacroX0 = -130f, MacroZ0 = -40f, MacroSizeM = 260f;
-        private const float DirtTileM = 4f, TurfTileM = 3f;
+        /// <summary>細かい質感の絵（Resources の名前）。土は写真（ComfyUI）から作った絵
+        /// （tools/duel-ground-photo-to-detail.py）、芝は計算で作った絵（tools/duel-ground-textures.py）。</summary>
+        public static string DirtDetailTex = "DuelGroundTex_dirt_photo", TurfDetailTex = "DuelGroundTex_grass";
+        /// <summary>細かい質感の絵1枚が覆う大きさ[m]（土・芝）。写真の土は小石が大きく見えないよう狭く敷く。</summary>
+        public static float DirtTileM = 2f, TurfTileM = 3f;
 
         private bool _groundDetailApplied;
         private readonly List<(MeshRenderer mr, Material[] original)> _groundDetailSwapped
@@ -55,8 +59,8 @@ namespace KokoSim.Unity.Match
             }
 
             var shader = Shader.Find("KokoSim/DuelGroundDetail");
-            var dirt = Resources.Load<Texture2D>("DuelGroundTex_dirt");
-            var turf = Resources.Load<Texture2D>("DuelGroundTex_grass");
+            var dirt = Resources.Load<Texture2D>(DirtDetailTex);
+            var turf = Resources.Load<Texture2D>(TurfDetailTex);
             var macro = Resources.Load<Texture2D>("DuelGroundTex_macro");
             if (shader == null || dirt == null || turf == null || macro == null)
             {
