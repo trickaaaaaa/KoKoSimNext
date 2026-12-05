@@ -2628,6 +2628,9 @@ roster:
   # 球の重さ（#2055）: ＋＝重い＝当てられた打球の初速を (1−値/100) 倍[%]。満初速（Hard/Med/Soft の物差し）は変えない。σ は ability-readability で決めた。
   pitcher_heavy_ball_sigma_pct: 1.25
   pitcher_heavy_ball_clip_pct: 2.5
+  # ゴロ・フライを打たせる（投手・#2056）: 打たれた打球の角度の中心から引く[deg]（＋＝ゴロ）。σ は ability-readability で決めた。
+  pitcher_groundball_sigma_deg: 1.5
+  pitcher_groundball_clip_deg: 3.0
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝

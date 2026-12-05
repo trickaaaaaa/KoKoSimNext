@@ -666,6 +666,10 @@ public sealed record RosterCoefficients
     public double PitcherHeavyBallSigmaPct { get; init; } = 1.25;
     /// <summary>球の重さ（#2055）の打ち切り[%]（±）。</summary>
     public double PitcherHeavyBallClipPct { get; init; } = 2.5;
+    /// <summary>ゴロ・フライを打たせる（#2056）のσ[deg]（＋＝ゴロ）。能力の台帳の単位「σ」もこれ。</summary>
+    public double PitcherGroundballSigmaDeg { get; init; } = 1.5;
+    /// <summary>ゴロ・フライを打たせる（#2056）の打ち切り[deg]（±）。</summary>
+    public double PitcherGroundballClipDeg { get; init; } = 3.0;
 
     /// <summary>打順編成＋DH使用判断（issue #54, 設計書11 §4）。自校・AI校で共有する。</summary>
     public LineupCoefficients Lineup { get; init; } = new();

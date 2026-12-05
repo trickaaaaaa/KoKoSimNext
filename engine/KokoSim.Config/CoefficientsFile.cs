@@ -3466,6 +3466,9 @@ public static class CoefficientsLoader
         // 球の重さ（#2055）。
         public double PitcherHeavyBallSigmaPct { get; set; } = D.PitcherHeavyBallSigmaPct;
         public double PitcherHeavyBallClipPct { get; set; } = D.PitcherHeavyBallClipPct;
+        // ゴロ・フライを打たせる（#2056）。
+        public double PitcherGroundballSigmaDeg { get; set; } = D.PitcherGroundballSigmaDeg;
+        public double PitcherGroundballClipDeg { get; set; } = D.PitcherGroundballClipDeg;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3607,6 +3610,8 @@ public static class CoefficientsLoader
             PullTendencyClipDeg = PullTendencyClipDeg,
             PitcherHeavyBallSigmaPct = PitcherHeavyBallSigmaPct,
             PitcherHeavyBallClipPct = PitcherHeavyBallClipPct,
+            PitcherGroundballSigmaDeg = PitcherGroundballSigmaDeg,
+            PitcherGroundballClipDeg = PitcherGroundballClipDeg,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,

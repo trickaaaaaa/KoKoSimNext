@@ -210,7 +210,8 @@ public static class ContactModel
         BattedBallSkillMods skillMods = default,
         double leftExperienceDeficit = 0.0,
         double sidearmUnfamiliarity = 0.0,
-        double heavyBallPct = 0.0)
+        double heavyBallPct = 0.0,
+        double pitcherGroundballDeg = 0.0)
     {
         var whiffProb = WhiffProbability(
             batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit, sidearmUnfamiliarity);
@@ -257,7 +258,9 @@ public static class ContactModel
         // 芯を食った当たりは角度の上側だけ締める（issue #976）: 打ち上げ過ぎず、柵越えでなくフェンス際の長打へ。乱数は同じ1本。
         var angleNoise = rng.NextGaussian(0, angleSigma);
         if (angleNoise > 0.0) angleNoise *= coeff.UpperAngleFactor(veloFactor);
-        var launchAngle = coeff.MeanLaunchAngle(batter.LaunchTendency) + breakAngleShift + skillMods.LaunchShiftDeg
+        // ゴロ・フライを打たせる（投手の隠し能力・issue #2056）: 打者の弾道の項の隣で角度の中心から引く（＋＝ゴロ）。
+        // 打者の弾道と和になる形。平均の投手（0°）・呼び出し側の既定は0＝恒等。乱数は引かない。
+        var launchAngle = coeff.MeanLaunchAngle(batter.LaunchTendency) - pitcherGroundballDeg + breakAngleShift + skillMods.LaunchShiftDeg
                           + angleNoise;
 
         // ④ タイミングのズレ（設計書01 §2④）→ ⑤ 打球方向（§2⑤）。issue #262 で案C＝ズレ変数を正式導入。

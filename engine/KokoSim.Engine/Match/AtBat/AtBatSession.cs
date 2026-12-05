@@ -574,7 +574,8 @@ public sealed class AtBatSession
         var (outcome, ball) = ContactModel.Resolve(
             batter, plan, _lastPitchFeatures!.Value, inZone, batting, rng, ctx.FamiliarityPa, _strikes, pitchFamiliarityLevel,
             ctx.Skills.BattedBall, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity,
-            _pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall));
+            _pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall),
+            _pitcher.Hidden.Get(HiddenTraitCatalog.PitcherGroundball));
         switch (outcome)
         {
             case ContactOutcome.Whiff:
@@ -781,8 +782,13 @@ public sealed class AtBatSession
             .Add(HiddenTraitCatalog.PullTendency.Id,
                 ContactModel.PullTendencyDeg(b) / HiddenTraitCatalog.PullTendency.Sigma(Season.RosterCoefficients.Default))    // 同上
             .Add(HiddenTraitCatalog.HeavyBall.Id, _pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall)
-                                                  / HiddenTraitCatalog.HeavyBall.Sigma(Season.RosterCoefficients.Default));   // 同上
+                                                  / HiddenTraitCatalog.HeavyBall.Sigma(Season.RosterCoefficients.Default))   // 同上
+            .Add(HiddenTraitCatalog.PitcherGroundball.Id, HiddenInSigma(HiddenTraitCatalog.PitcherGroundball));   // 同上
     }
+
+    /// <summary>投手の隠し能力（物理量）を台帳の物差し（生成のσ）で読む（トレースの入力の袋）。</summary>
+    private double HiddenInSigma(HiddenTraitDefinition d)
+        => _pitcher.Hidden.Get(d) / d.Sigma(Season.RosterCoefficients.Default);
 
     /// <summary>
     /// 途中の袋（設計書25 §2.5）: 解決式の中間の値。乱数を使わない純関数の値と、解決済みの打球の値の写しだけ。
@@ -802,7 +808,9 @@ public sealed class AtBatSession
                 _ctx.LeftExperienceDeficit))
            .Add("timing_offset_mean", ContactModel.TimingOffsetMean(_batterThisPitch, plan, features, _batting))
            .Add("mean_launch_angle", _batting.MeanLaunchAngle(_batterThisPitch.LaunchTendency))
-           .Add("pull_shift_deg", ContactModel.PullTendencyDeg(_batterThisPitch));   // 引っ張りの中心のずれ（#2045）
+           .Add("pull_shift_deg", ContactModel.PullTendencyDeg(_batterThisPitch))   // 引っ張りの中心のずれ（#2045）
+           // ゴロ・フライを打たせる（issue #2056）: 角度の中心から引いた量[deg]（mean_launch_angle には入れない）。
+           .Add("pitcher_groundball_deg", _pitcher.Hidden.Get(HiddenTraitCatalog.PitcherGroundball));
         if (ball?.ContactQuality is { } quality) bag.Add("contact_quality", quality);
         if (ball?.MaxExitVelocityKmh is { } maxExit) bag.Add("max_exit_kmh", maxExit);
         // 球の重さ（issue #2055）: 打球初速に掛ける倍率（純関数・全部の球に載せる）。
