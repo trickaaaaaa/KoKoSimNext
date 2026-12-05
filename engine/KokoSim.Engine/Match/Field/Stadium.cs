@@ -49,6 +49,12 @@ public sealed record Stadium
     public string? Model { get; init; }
 
     /// <summary>
+    /// 3D表示の内野の土の色の名前（data/stadiums.yaml の <c>soil:</c>。<c>black</c>＝黒土・<c>mixed</c>＝黒土と砂の混ぜもの）。
+    /// null ならモデルが持つ土の色のまま。<b>表示専用</b>＝判定にも乱数にも使わない。色そのものは Unity 側が持つ。
+    /// </summary>
+    public string? Soil { get; init; }
+
+    /// <summary>
     /// 屋内（ドーム）か（issue #1020・data/stadiums.yaml の <c>indoor: true</c>）。true なら天候・気温
     /// （<see cref="Game.WeatherModel"/>・#971 の月の表）を効かせない＝空気密度も投手の消耗も基準のまま。
     /// <see cref="ToFieldGeometry"/> で <see cref="FieldGeometry.Indoor"/> へ写す。
@@ -88,6 +94,7 @@ public sealed record Stadium
         CenterM = 118.0,
         FenceHeightM = 2.6,
         Model = "koshien",
+        Soil = "mixed",   // 黒土と砂の混ぜもの（表示専用）
         WindBearingDeg = -90.0,   // 浜風＝右翼から左翼へ（issue #1614・2026-11-28 オーナー決定）
     };
 
@@ -221,6 +228,7 @@ public sealed record Stadium
         RightM = wing,
         CenterM = center,
         FenceHeightM = fenceHeight,
+        Soil = "black",   // 地方球場の黒土（表示専用）
     };
 
     /// <summary>
@@ -241,6 +249,7 @@ public sealed record Stadium
         RightM = 92.0,
         CenterM = 116.0,
         FenceHeightM = 3.0,
+        Soil = "black",   // 地方球場の黒土（表示専用）
     };
 
     /// <summary>同上（序盤ラウンドのもう一方）。</summary>
@@ -253,6 +262,7 @@ public sealed record Stadium
         RightM = 94.0,
         CenterM = 117.0,
         FenceHeightM = 3.0,
+        Soil = "black",   // 地方球場の黒土（表示専用）
     };
 
     /// <summary>同上（準決勝・決勝＝県営級。地方の県営級の実測基準として design-02/13 で参照される寸法）。</summary>
@@ -265,5 +275,6 @@ public sealed record Stadium
         RightM = 100.0,
         CenterM = 122.0,
         FenceHeightM = 3.0,
+        Soil = "black",   // 地方球場の黒土（表示専用）
     };
 }

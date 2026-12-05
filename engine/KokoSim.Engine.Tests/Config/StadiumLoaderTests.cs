@@ -313,6 +313,7 @@ public sealed class StadiumLoaderTests
         Assert.Equal(yaml.RightM, code.RightM, 6);
         Assert.Equal(yaml.CenterM, code.CenterM, 6);
         Assert.Equal(yaml.FenceHeightM, code.FenceHeightM, 6);
+        Assert.Equal(yaml.Soil, code.Soil);   // 表示専用の土の色も揃える（実ゲームは C#既定で走る）
     }
 
     /// <summary>

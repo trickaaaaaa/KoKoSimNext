@@ -1682,6 +1682,152 @@ captures:
     video: {from: start, to: end, fps: 24}
     overrides: {DuelPitcherArmSlot.Enabled: true}
 
+  # ── プロモーション用: サイドスローで最後の打者を三振に取る（1-2から決着・強制発動なし＝自然な投球のまま） ──
+  # ── 【試作】対決ビューの背景を一枚絵にする（標準球場）。いまの絵は backdrop-duel-std-mix・比べる相手は crowd-duel-std-1844（3Dの球場のまま） ──
+  - id: backdrop-fly-std
+    name: "【試作】一枚絵の背景：守備カメラでは板が出ないこと（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {DuelStageRig.BackdropName: standard_mix}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: backdrop-duel-std-mix
+    name: "【試作】対決ビューの一枚絵の背景・壁はくっきり＋観客はぼかし（standard）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix}
+  # ── 【試作】本塁まわりの地面を絵にする（3Dの地面に貼る＝守備カメラでも同じ地面） ──
+  - id: ground-duel-std
+    name: "【試作】地面の絵＋一枚絵の背景（standard・対決の構図）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDecalName: standard}
+  - id: ground-fly-std
+    name: "【試作】地面の絵：守備カメラでの見え方（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDecalName: standard}
+    shots: [start, start+0.4, flight_end-0.3, flight_end]
+  # ── 【試作】球場全体の地面の質感（土・芝の細かい絵＋全体のむら）。対決と守備カメラの両方で見る ──
+  - id: detail-duel-std
+    name: "【試作】地面の質感＋一枚絵の背景（standard・対決の構図）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDetail: true}
+  - id: detail-duel-decal-std
+    name: "【試作】地面の質感＋本塁まわりの地面の絵＋一枚絵の背景（standard・対決の構図）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDecalName: standard}
+  - id: detail-fly-std
+    name: "【試作】地面の質感：守備カメラ・外野フライ（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {DuelStageRig.GroundDetail: true}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: detail-grounder-std
+    name: "【試作】地面の質感：守備カメラ・内野ゴロ（standard）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.GroundDetail: true}
+    shots: [start+0.5, end-0.5, end]
+  - id: detail-grounder-std-half
+    name: "【試作】地面の質感：守備カメラ・内野ゴロ・土の濃淡を半分（standard）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.GroundDetail: true, DuelStageRig.GroundDirtStrength: 0.5}
+    shots: [start+0.5, end-0.5, end]
+  - id: detail-duel-std-half
+    name: "【試作】地面の質感＋一枚絵の背景・土の濃淡を半分（standard・対決の構図）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDirtStrength: 0.5}
+  - id: detail-grounder-std-07
+    name: "【試作】地面の質感：守備カメラ・内野ゴロ・土の濃淡 0.7（standard）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.GroundDetail: true, DuelStageRig.GroundDirtStrength: 0.7}
+    shots: [start+0.5, end-0.5, end]
+  - id: detail-duel-std-07
+    name: "【試作】地面の質感＋一枚絵の背景・土の濃淡 0.7（standard・対決の構図）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDirtStrength: 0.7}
+  - id: detail-duel-decal-std-07
+    name: "【試作】地面の質感（土 0.7）＋本塁まわりの地面の絵＋一枚絵の背景（standard・対決の構図）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDirtStrength: 0.7, DuelStageRig.GroundDecalName: standard}
+  - id: default-ground-duel-std
+    name: "【試作】地面は既定のまま（質感・土 0.7・本塁まわりの絵）＋一枚絵の背景（standard・対決の構図）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix}
+  - id: calc-dirt-grounder-std
+    name: "【試作】見比べ用：土も計算で作った質感（以前の既定）：守備カメラ・内野ゴロ（standard）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.DirtDetailTex: DuelGroundTex_dirt, DuelStageRig.DirtTileM: 4}
+    shots: [start+0.5, end-0.5, end]
+  - id: plain-grounder-std
+    name: "【試作】地面の質感の見比べ用：守備カメラ・内野ゴロ・質感なし（standard）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.GroundDetail: false, DuelStageRig.GroundDecalName: ""}
+    shots: [start+0.5, end-0.5, end]
+  # ── 【試作】球場ごとの土の色（data/stadiums.yaml の soil:）。比べる相手は detail-grounder-std ほか（モデルの土の色のまま） ──
+  - id: soil-black-grounder-std
+    name: "【試作】黒土（soil: black・地方球場）：守備カメラ・内野ゴロ（standard）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.GroundSoilOverride: black}
+    shots: [start+0.5, end-0.5, end]
+  - id: soil-mixed-grounder-std
+    name: "【試作】黒土と砂の混ぜもの（soil: mixed・甲子園）：守備カメラ・内野ゴロ（standard）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.GroundSoilOverride: mixed}
+    shots: [start+0.5, end-0.5, end]
+  - id: soil-black-duel-std
+    name: "【試作】黒土（soil: black）＋一枚絵の背景（standard・対決の構図）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundSoilOverride: black}
+  - id: soil-black-fly-std
+    name: "【試作】黒土（soil: black）：守備カメラ・外野フライ（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {DuelStageRig.GroundSoilOverride: black}
+    shots: [start, flight_end-0.3, flight_end]
+
   - id: pitch-form-sidearm-left
     name: "投法の比較: 左投手のサイドスロー（鏡映親の下でも腕が寝る・issue #1974）"
     scenario: fresh-start
