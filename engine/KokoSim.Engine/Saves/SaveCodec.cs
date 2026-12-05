@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Career;
 using KokoSim.Engine.Career.Draft;
 using KokoSim.Engine.Core;
@@ -167,6 +168,11 @@ public static class SaveCodec
                 .Add("summarySummerApp", sum.SummerAppearances);
             if (IsHexColor(sum.Color)) root.Add("summaryColor", sum.Color!);
         }
+        // 隠し能力（親 issue #2043）: 書いた時点の定義表の Id。読み込み時にこの一覧に無い行だけを埋める（HiddenTraitSaveFill）
+        // ＝行を足しても版数を上げない。表が空のうちは書かない（セーブは1バイトも変わらない）。
+        if (Players.HiddenTraitCatalog.All.Count > 0)
+            root.Add(HiddenTraitSaveFill.KnownKey,
+                HiddenTraitSaves.HeaderToJson(Players.HiddenTraitCatalog.All.Select(d => d.Id).ToList()));
         return root.ToString();
     }
 
@@ -216,6 +222,10 @@ public static class SaveCodec
             if (version < PitcherSenseSaveMigration.IntroducedVersion) PitcherSenseSaveMigration.Apply(state);
             // v59（issue #1975）: 投げ方の癖4つを選手に持たせた。v58 以前は生成と同じ分布から決定論的に与える（再生データは除く）。
             if (version < DeliveryQuirkSaveMigration.IntroducedVersion) DeliveryQuirkSaveMigration.Apply(state);
+            // 隠し能力（親 issue #2043）: 版数を見ない。書いた時点の定義表に無かった行だけ全員に埋め、消えた行を捨てる。
+            HiddenTraitSaveFill.Apply(state, root.Has(HiddenTraitSaveFill.KnownKey)
+                ? HiddenTraitSaves.HeaderFromJson(root.Arr(HiddenTraitSaveFill.KnownKey))
+                : Array.Empty<string>());
             return true;
         }
         catch (Exception e)

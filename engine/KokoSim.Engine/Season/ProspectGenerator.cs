@@ -1025,6 +1025,8 @@ public static class ProspectGenerator
         // 投げ方の癖（issue #1975）: 投法の中心からのずれ4つ。専用Fork（0x1975）で引く＝主RNG非消費・ほかの抽選も不変。
         // 全員に振る（wRole で薄めない。理由は DeliveryQuirks）。入部時に決まり固定。
         DeliveryQuirks.Sample(rng.Fork(DeliveryQuirkStreamId(year, index)), c).ApplyTo(p);
+        // 隠し能力（親 issue #2043）: 定義表の全行。専用Fork（0x2043）の下で行ごとに Fork＝主RNG非消費・行を足してもほかは不変。
+        p.Hidden = HiddenTraitSampler.Sample(rng.Fork(HiddenTraitStreamId(year, index)), c);
         if (p.ThrowingStyle == ThrowingStyle.Sidearm)
         {
             // 球速は出ないが伸びの上限も低い（同issue）: wRoleで薄め、current値そのものを下げる
@@ -1206,6 +1208,9 @@ public static class ProspectGenerator
 
     /// <summary>投げ方の癖（issue #1975）抽選の独立ストリームID（0x1975_0000・能力ロール列を乱さない）。</summary>
     private static ulong DeliveryQuirkStreamId(int year, int index) => (DeliveryQuirks.StreamSalt << 16) ^ (ulong)(year * 1000 + index + 1);
+
+    /// <summary>隠し能力（親 issue #2043）抽選の独立ストリームID（0x2043_0000・能力ロール列を乱さない）。</summary>
+    private static ulong HiddenTraitStreamId(int year, int index) => (HiddenTraitCatalog.StreamSalt << 16) ^ (ulong)(year * 1000 + index + 1);
 
     /// <summary>調子の初期値抽選の独立ストリームID（他ストリームと別の上位ビット, issue #50）。</summary>
     private static ulong ConditionStreamId(int year, int index) => 0x2F84_0000UL ^ (ulong)(year * 1000 + index + 1);

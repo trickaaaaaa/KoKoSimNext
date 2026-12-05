@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using KokoSim.Engine.Season;
+
+namespace KokoSim.Engine.Players;
+
+/// <summary>隠し能力の持ち方（親 issue #2043・2026-12-05 オーナー決定）。</summary>
+public enum HiddenTraitKind
+{
+    /// <summary>型・癖（打球方向・ゴロフライ・球の重さ・回転効率など）。°・m・% の物理量で持ち、効きの入口を通さない。平均の値は0。</summary>
+    Physical,
+
+    /// <summary>技術（攻め・かわし・腕の振りなど）。表示Lv（1〜99）で持ち、解決式は効きの入口（不変条件#1）を通す。平均の値は <see cref="AbilityScale.AverageDisplay"/>。</summary>
+    Level,
+}
+
+/// <summary>隠し能力が効く役（能力の台帳の掃引で誰に当てるか）。値は投手能力にも同じものが写る（<see cref="Player.WithHidden"/>）。</summary>
+public enum HiddenTraitRole { Batter, Pitcher }
+
+/// <summary>
+/// 隠し能力1つの定義（設計書25 §2.7）。<b>1能力＝1行</b>で、生成・セーブ・読み込み後の埋め・試合の選手への写し・
+/// 再現トークンの指紋・能力の台帳（掃引・読み取りやすさの表）がこの行から回る。
+/// </summary>
+/// <param name="Id">能力の Id。セーブのキー・能力の台帳の Id・balance-targets.yaml の鍵を兼ねる＝<b>一度出したら変えない</b>。</param>
+/// <param name="Label">表の見出し（例 "打者:打球方向のくせ"）。</param>
+/// <param name="Role">効く役（掃引で当てる選手）。</param>
+/// <param name="Kind">物理量か Lv か。</param>
+/// <param name="Entry">解決式が通す効きの入口（物理量は <see cref="AbilityEntry.None"/>）。</param>
+/// <param name="Unit">物理量の単位（°・m・%）。Lv は <see cref="AbilityCatalog.LvUnit"/>。</param>
+/// <param name="StreamSalt">生成・埋めの乱数の Fork の目印（issue 番号を16進で。例 0x2045）。行ごとに違うこと＝能力を足してもほかの能力の値は動かない。</param>
+/// <param name="Step">値を丸める格子（物理量は 0.01 など・Lv は 1）。セーブを短く保つ。</param>
+/// <param name="Sigma">生成のばらつき（物理量は単位どおり・Lv は表示Lvの幅）。係数は <c>data/coefficients.yaml</c> の <c>roster:</c> に置き C#既定と揃える（不変条件#4）。</param>
+/// <param name="Clip">打ち切り（平均の値から ±）。外は引き直す。</param>
+public sealed record HiddenTraitDefinition(
+    string Id, string Label, HiddenTraitRole Role, HiddenTraitKind Kind, AbilityEntry Entry, string Unit,
+    ulong StreamSalt, double Step,
+    Func<RosterCoefficients, double> Sigma, Func<RosterCoefficients, double> Clip)
+{
+    /// <summary>平均の値（物理量0・Lv は表示の平均）。持っていない選手はこの値で読む。</summary>
+    public double Neutral => Kind == HiddenTraitKind.Level ? AbilityScale.AverageDisplay : 0.0;
+}
+
+/// <summary>
+/// 隠し能力の定義表（親 issue #2043・設計書25 §2.7）。<b>新しい隠し能力はここに1行足す</b>（手順は §2.6・
+/// <c>.claude/rules/ability-verification.md</c>）。行を足すだけで、生成（自校 <see cref="ProspectGenerator"/>・相手校
+/// <see cref="Nation.StrengthTeamFactory"/>）・セーブ（版数を上げない＝読み込みで欠けた能力だけ決定論的に埋める）・
+/// 試合の選手への写し・指紋・能力の台帳（<see cref="AbilityCatalog.All"/>）に載る。解決式の項（平均で0になる形）と
+/// 係数（σ・打ち切り）と期待は、その能力の PR が足す。
+///
+/// <para>投げ方の癖4つ（#1975・<c>DeliveryQuirk</c>）はこの表より前に入った個別の値で、ここには載せない（v59 の移行が動いている）。</para>
+/// </summary>
+public static class HiddenTraitCatalog
+{
+    /// <summary>生成の乱数の根の目印（親 issue #2043）。各生成器はこれを自分の streamId に混ぜ、行ごとにさらに <see cref="HiddenTraitDefinition.StreamSalt"/> で Fork する。</summary>
+    public const ulong StreamSalt = 0x2043UL;
+
+    /// <summary>定義表（第1陣 #2045 から行が入る。2026-12-05 の時点では空）。</summary>
+    public static readonly IReadOnlyList<HiddenTraitDefinition> All = Array.Empty<HiddenTraitDefinition>();
+
+    /// <summary>Id で引く。無ければ null。</summary>
+    public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);
+
+    /// <summary>
+    /// 能力の台帳の1行に直す（掃引・読み取りやすさの表に載せる）。物理量は生成のσを単位に ±2σ を振る
+    /// （エクステンションと同じ流儀）。Lv は今の物差しの 20／80（表示へ −Δ）。
+    /// </summary>
+    public static AbilityDefinition ToAbility(HiddenTraitDefinition d)
+    {
+        var scope = d.Role == HiddenTraitRole.Pitcher ? AbilityScope.Pitchers : AbilityScope.AllPlayers;
+        var covers = new[] { CoverName(d) };
+        if (d.Kind == HiddenTraitKind.Level)
+            return new AbilityDefinition(d.Id, d.Label, AbilityVisibility.Hidden, scope, d.Entry,
+                AbilityCatalog.LowLevel, AbilityCatalog.HighLevel, AbilityCatalog.LvUnit,
+                (p, v) => p.WithHidden(p.Hidden.With(d.Id, AbilityCatalog.Disp(v))), covers,
+                AbilityCatalog.ExtremeLowLevel, AbilityCatalog.ExtremeHighLevel);
+        var sigma = d.Sigma(RosterCoefficients.Default);
+        return new AbilityDefinition(d.Id, d.Label, AbilityVisibility.Hidden, scope, AbilityEntry.None,
+            -2, 2, AbilityCatalog.SigmaUnit,
+            (p, v) => p.WithHidden(p.Hidden.With(d.Id, v * sigma)), covers, -2, 2);
+    }
+
+    /// <summary>能力の台帳の <see cref="AbilityDefinition.Covers"/> に書く名前（<c>HiddenTraits.Id</c>）。</summary>
+    public static string CoverName(HiddenTraitDefinition d) => $"{nameof(HiddenTraits)}.{d.Id}";
+}

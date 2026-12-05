@@ -345,6 +345,9 @@ public static class StrengthTeamFactory
     /// <summary>投げ方の癖（issue #1975）用の Fork ソルト（他ストリームと別の上位ビット・主RNG非消費）。</summary>
     private const ulong DeliveryQuirkSalt = DeliveryQuirks.StreamSalt << 48;
 
+    /// <summary>隠し能力（親 issue #2043）用の Fork ソルト（他ストリームと別の上位ビット・主RNG非消費）。</summary>
+    private const ulong HiddenTraitSalt = HiddenTraitCatalog.StreamSalt << 48;
+
     /// <summary>
     /// AI校の投手センス（隠し・issue #1472）。自校の生成（<see cref="Season.ProspectGenerator"/>）と同じ形:
     /// 野手水準（強さ×<see cref="Season.RosterCoefficients.NonPitcherSenseFactor"/>）↔ 投手上振れ（強さ＋
@@ -520,6 +523,10 @@ public static class StrengthTeamFactory
         // 投げ方の癖（issue #1975）: 投法の中心からのずれ4つ。専用 Fork（0x1975）＝主RNG非消費・上の能力ロール列は不変。
         // マウンドに置くかに関わらず全員に振る（自校の ProspectGenerator と同じ・理由は DeliveryQuirks）。
         pitching = DeliveryQuirks.Sample(rng.Fork(salt ^ DeliveryQuirkSalt), rc).ApplyTo(pitching);
+        // 隠し能力（親 issue #2043）: 定義表の全行。専用 Fork（0x2043）の下で行ごとに Fork＝主RNG非消費・上の能力ロール列は不変。
+        // 投手能力にも同じものを写す（Player.WithHidden と同じ形）。
+        var hidden = HiddenTraitSampler.Sample(rng.Fork(salt ^ HiddenTraitSalt), rc);
+        pitching = pitching with { Hidden = hidden };
 
         // 精神力・統率・捕手リード（issue ai-school-mental-fixed-50）: 専用 Fork（性格 salt・潜在投手 salt と別ストリーム）
         // で引く＝主RNGの消費列と上の能力ロールは1ビットも変わらない。中心は呼び出し側が学校の強さ・校風から
@@ -548,6 +555,7 @@ public static class StrengthTeamFactory
             Steal = speed,
             Baserunning = speed,
             Pitching = pitching,
+            Hidden = hidden,
             StyleOffset = styleOffset,
             Receptiveness = personality.Receptiveness,
             Diligence = personality.Diligence,

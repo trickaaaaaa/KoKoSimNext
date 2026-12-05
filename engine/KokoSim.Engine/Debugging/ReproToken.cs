@@ -157,6 +157,9 @@ public readonly record struct ReproToken(
               .Append(pit.ReleaseHeightOffsetM.ToString("F3", c)).Append(',')
               .Append(pit.ReleaseSideOffsetM.ToString("F3", c)).Append(',')
               .Append(pit.ExtensionOffsetM.ToString("F3", c));
+        // 隠し能力（親 issue #2043）も試合結果を動かしうる＝指紋に入れる。持っていない選手は何も足さない
+        // ＝隠し能力の無い対戦カード（手で作ったチーム・表より前のトークン）の指紋は1バイトも変わらない。
+        if (p.Hidden.Count > 0) sb.Append("|h:").Append(p.Hidden.ToFingerprint());
         sb.Append('\n');
     }
 

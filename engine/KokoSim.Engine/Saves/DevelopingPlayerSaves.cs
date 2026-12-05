@@ -117,6 +117,8 @@ internal static class DevelopingPlayerSaves
         // 成長推移（v34・issue #1027）。1点＝[学年, 週, 全能力レベル…]。記録があるときだけ書く
         // ＝AI校の選手（空）にキーを足してセーブを膨らませない。
         if (p.History.Count > 0) obj.Add("hist", HistoryToJson(p.History));
+        // 隠し能力（親 issue #2043）。版数を上げない: キーが無い・行が欠けた選手は SaveCodec が HiddenTraitSaveFill で埋める。
+        if (p.Hidden.Count > 0) obj.Add("hiddenTraits", HiddenTraitSaves.ToJson(p.Hidden));
         // 怪物（issue #1468）。怪物のときだけ書く（大半の選手にキーを足さない）。旧セーブ（キー欠損）は None で読む＝版上げ不要。
         if (p.Phenom != PhenomType.None) obj.Add("phenom", EnumJson.Write(p.Phenom));
         return obj;
@@ -262,6 +264,7 @@ internal static class DevelopingPlayerSaves
 
         HistoryFromJson(o, p);   // 能力を復元した後（欠けた列を今の値で埋めるため）
         if (o.Has("quirk")) PlayerSaves.QuirkFromJson(o.Arr("quirk")).ApplyTo(p);   // v59・issue #1975
+        if (o.Has("hiddenTraits")) p.Hidden = HiddenTraitSaves.FromJson(o.Obj("hiddenTraits"));   // 親 issue #2043（版数なし）
         return p;
     }
 

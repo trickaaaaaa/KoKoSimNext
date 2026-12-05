@@ -30,6 +30,9 @@ public sealed record BatterAttributes
     /// <summary>打ち手の利き（設計書01 §1.1c）。左打者は一塁が近く駆け抜けが速い（§4.1b）。</summary>
     public Handedness Bats { get; init; } = Handedness.Right;
 
+    /// <summary>隠し能力（親 issue #2043・<see cref="Player.Hidden"/> の写し）。持っていない能力は平均の値で読む。</summary>
+    public HiddenTraits Hidden { get; init; } = HiddenTraits.Empty;
+
     /// <summary>リーグ平均的な打者（全能力50, D帯=一般校の主力）。</summary>
     public static BatterAttributes LeagueAverage => new();
 

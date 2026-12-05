@@ -83,7 +83,12 @@ public static class AbilityCatalog
         => new(id, label, visibility, scope, entry, low, high, unit, apply, covers, extremeLow, extremeHigh);
 
     /// <summary>台帳（Id は balance-targets.yaml の ability_sensitivity.abilities の鍵・設計書25 §4 の節と一致）。</summary>
-    public static readonly IReadOnlyList<AbilityDefinition> All = new[]
+    public static readonly IReadOnlyList<AbilityDefinition> All = Listed()
+        // 隠し能力の定義表（親 issue #2043）の行は自動で並ぶ（表に1行足せば掃引・読み取りやすさの表に載る）。
+        .Concat(HiddenTraitCatalog.All.Select(HiddenTraitCatalog.ToAbility))
+        .ToArray();
+
+    private static AbilityDefinition[] Listed() => new[]
     {
         // ── 打撃（設計書25 §4.1） ──
         A("contact", "ミート", AbilityScope.AllPlayers, AbilityEntry.Batting,

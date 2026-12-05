@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Nation.Roster;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Saves.Json;
@@ -40,24 +41,34 @@ internal static class AiRosterSaves
 
     public static JsonObject SchoolRosterToJson(AiSchoolRoster r)
     {
+        // 隠し能力（親 issue #2043）: 学校ごとに Id の並び（"hk"）を1回だけ書き、選手は値の配列だけを持つ
+        // （4万人ぶんのキー文字列を書かない）。誰も持っていなければ "hk" も値の配列も書かない。
+        var header = HiddenTraitSaves.Header(r.Players.Select(p => p.Snapshot.Hidden));
         var players = new JsonArray();
-        foreach (var p in r.Players) players.Add(AiPlayerToJson(p));
-        return new JsonObject()
+        foreach (var p in r.Players) players.Add(AiPlayerToJson(p, header));
+        var o = new JsonObject()
             .Add("schoolId", r.SchoolId)
             .Add("nextPlayerId", r.NextPlayerId)
             .Add("players", players);
+        if (header.Count > 0) o.Add("hk", HiddenTraitSaves.HeaderToJson(header));
+        return o;
     }
 
     public static AiSchoolRoster SchoolRosterFromJson(JsonObject o)
     {
+        var header = o.Has("hk") ? HiddenTraitSaves.HeaderFromJson(o.Arr("hk")) : Array.Empty<string>();
         var players = new List<AiPlayer>();
-        foreach (var v in o.Arr("players").Items) players.Add(AiPlayerFromJson(v.AsObject()));
+        foreach (var v in o.Arr("players").Items) players.Add(AiPlayerFromJson(v.AsObject(), header));
         return new AiSchoolRoster(o.Int("schoolId"), players, o.Int("nextPlayerId"));
     }
 
     // ===== AiPlayer =====
 
-    public static JsonObject AiPlayerToJson(AiPlayer p)
+    /// <summary>
+    /// 1人を書く。<paramref name="hiddenHeader"/> は学校の隠し能力の Id の並び（<see cref="SchoolRosterToJson"/> が作る）。
+    /// null・空なら隠し能力を書かない（読む側も同じ見出しで読む）。
+    /// </summary>
+    public static JsonObject AiPlayerToJson(AiPlayer p, IReadOnlyList<string>? hiddenHeader = null)
     {
         var apt = new JsonArray();
         foreach (var a in p.Aptitudes) apt.Add(JsonValue.Of(a));
@@ -69,10 +80,10 @@ internal static class AiRosterSaves
             .Add("grade", p.Grade)
             .Add("pendingBudget", p.PendingBudget)
             .Add("pendingPitchBudget", p.PendingPitchBudget)
-            .Add("snapshot", SnapshotToJsonCompact(p.Snapshot));
+            .Add("snapshot", SnapshotToJsonCompact(p.Snapshot, hiddenHeader ?? Array.Empty<string>()));
     }
 
-    public static AiPlayer AiPlayerFromJson(JsonObject o)
+    public static AiPlayer AiPlayerFromJson(JsonObject o, IReadOnlyList<string>? hiddenHeader = null)
     {
         var aptArr = o.Arr("apt");
         var apt = new int[aptArr.Count];
@@ -84,7 +95,7 @@ internal static class AiRosterSaves
         // v58（issue #1992）より前は "snapshot" がキー付きオブジェクト（PlayerSaves.ToJson）。
         // 配列なら新形式、オブジェクトなら旧セーブ＝形で分岐する（版番号を読まずに済む・自己記述）。
         var snapshot = o["snapshot"] is JsonArray compact
-            ? SnapshotFromJsonCompact(compact, id, grade, phenom)
+            ? SnapshotFromJsonCompact(compact, id, grade, phenom, hiddenHeader ?? Array.Empty<string>())
             : PlayerSaves.PlayerFromJson(o.Obj("snapshot"));
 
         var p = new AiPlayer(id, o.Int("enrollYear"), apt, phenom, grade, snapshot)
@@ -108,7 +119,15 @@ internal static class AiRosterSaves
     // 旧セーブ（キー付きオブジェクト）は引き続き PlayerSaves.ToJson/PlayerFromJson で読み書きする
     // （MatchReplaySaves 等 AI ロスター以外の用途は変えない）。
 
-    private static JsonArray SnapshotToJsonCompact(Player p) => new JsonArray()
+    /// <summary>添字34＝隠し能力の値（学校の見出しの順・親 issue #2043）。見出しが空なら書かない（旧来と同じ34要素）。</summary>
+    private static JsonArray SnapshotToJsonCompact(Player p, IReadOnlyList<string> hiddenHeader)
+    {
+        var a = SnapshotToJsonCompactCore(p);
+        if (hiddenHeader.Count > 0) a.Add(HiddenTraitSaves.ValuesToJson(p.Hidden, hiddenHeader));
+        return a;
+    }
+
+    private static JsonArray SnapshotToJsonCompactCore(Player p) => new JsonArray()
         .Add(JsonValue.Of(p.Name))
         .Add(EnumJson.Write(p.Throws))
         .Add(EnumJson.Write(p.Bats))
@@ -149,7 +168,19 @@ internal static class AiRosterSaves
     /// （<see cref="AiPlayerFromJson"/>）が持つ AiPlayer 側の値をそのまま焼き込む（SourceId=id・Grade=grade・Phenom=phenom）。
     /// Position・UniformNumber は記録しない＝既定（CenterField・0）のまま返す（使う側が選抜のたびに上書きする）。
     /// </summary>
-    private static Player SnapshotFromJsonCompact(JsonArray a, int id, int grade, PhenomType phenom) => new()
+    private static Player SnapshotFromJsonCompact(JsonArray a, int id, int grade, PhenomType phenom, IReadOnlyList<string> hiddenHeader)
+    {
+        var p = SnapshotFromJsonCompactCore(a, id, grade, phenom);
+        // 添字34が無い（見出しが空・隠し能力を足す前のセーブ）＝持っていない。読み込み後に HiddenTraitSaveFill が埋める。
+        return a.Count > HiddenIndex && hiddenHeader.Count > 0
+            ? p.WithHidden(HiddenTraitSaves.ValuesFromJson(a.Arr(HiddenIndex), hiddenHeader))
+            : p;
+    }
+
+    /// <summary>隠し能力の値の配列の添字（投手能力＝33の次）。</summary>
+    private const int HiddenIndex = 34;
+
+    private static Player SnapshotFromJsonCompactCore(JsonArray a, int id, int grade, PhenomType phenom) => new()
     {
         Name = a.Str(0)!,
         SourceId = id,

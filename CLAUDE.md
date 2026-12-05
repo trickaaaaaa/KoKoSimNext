@@ -188,6 +188,7 @@ dotnet run --project engine/KokoSim.Balance -- \
 | 切り口 | Split | 設計書24 §8（未実装）。打席・球を数えるか落とすかの条件（対左・得点圏・対強豪など） |
 | 満初速 | MaxExitVelocity | パワーで決まる打球初速の上限（`ContactModel` の maxExitKmh）。Hard／Med／Soft は初速÷満初速で切る（設計書24 §3） |
 | 能力の台帳 / 見える・見えない | AbilityCatalog・AbilityDefinition / AbilityVisibility(Shown/Hidden) | 設計書25。能力1つ＝1行の単一ソース。掃引・期待（yaml）・トレース・設計書25 §4 がここの Id で繋がる。載せ忘れは日常ループで赤 |
+| 隠し能力の定義表 / 値の入れ物 | HiddenTraitCatalog・HiddenTraitDefinition / HiddenTraits（Player.Hidden ほか） | 設計書25 §2.7・親 #2043。隠し能力1つ＝1行で、生成・セーブ（版数を上げず読み込みで欠けた行を埋める）・写し・指紋・台帳が表から回る。持っていない能力は平均の値で読む。書き換えは `Player.WithHidden`（投手能力の写しと揃える） |
 | 能力×指標の表 / 指標の期待 / 組み合わせの掃引 / 極端な値 | AbilityMetricMatrix / MetricExpectation / AbilityPairSweep / AbilityExtremes | 設計書25（段階2・3・5で実装済み）。`ability-sweep --metrics`／`--pairs`／`--extremes` の出力・yaml の `metrics:`・`pairs:`・`extremes:`。極端な値は台帳の `ExtremeLow`／`ExtremeHigh`（Lv は表示1／99） |
 | 読み取りやすさの表 | AbilityReadability | 設計書25 段階6（実装済み）。`ability-readability` の出力。能力ごとに主指標が何個の分母・何年で読めるか（差10・±10）とほかの能力との混ざり。測るだけで、何を隠すかはオーナーが決める |
 | モンキーテスト / 不変条件の検査 / 乱数采配 | MonkeyCase（mk1 トークン）・MatchInvariants・RandomTacticsBrain | 設計書26。`monkey` の出力。ケース＝種類＋シード＋縮小の印、検査は engine（Debugging/）にあり Unity の UI モンキーからも呼べる。不正な手への反応は未決（OPEN-QUESTIONS Q76）＝観察として記録するだけ |

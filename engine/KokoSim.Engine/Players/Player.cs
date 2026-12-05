@@ -198,6 +198,17 @@ public sealed record Player
     /// </summary>
     public PitcherAttributes Pitching { get; init; } = new();
 
+    /// <summary>
+    /// 隠し能力（親 issue #2043・<see cref="HiddenTraitCatalog"/>）。持っていない能力は平均の値で読む。
+    /// <b>投手能力（<see cref="PitcherAttributes.Hidden"/>）にも同じものを写す</b>（投手の解決式は <see cref="PitcherAttributes"/>
+    /// しか持たないため）。書き換えは必ず <see cref="WithHidden"/> を通す＝2つがずれない。
+    /// </summary>
+    public HiddenTraits Hidden { get; init; } = HiddenTraits.Empty;
+
+    /// <summary>隠し能力を書き換えた写し（<see cref="Hidden"/> と投手能力の写しの両方）。</summary>
+    public Player WithHidden(HiddenTraits hidden)
+        => this with { Hidden = hidden, Pitching = Pitching with { Hidden = hidden } };
+
     /// <summary>表示能力そのまま（効き＝恒等）。物理解決へ渡す値は <see cref="ToBatter(AbilityEffectCoefficients)"/> を使う。</summary>
     public BatterAttributes ToBatter() => ToBatter(AbilityEffectCoefficients.Identity);
 
@@ -213,6 +224,8 @@ public sealed record Player
         Discipline = e.Batting(Discipline),
         Speed = e.Running(Speed),
         Bats = Bats,
+        // 隠し能力はそのまま渡す（Lv の能力は読む側が効きの入口を通す・物理量は通さない）。
+        Hidden = Hidden,
     };
 
     /// <summary>表示能力そのまま（効き＝恒等）。物理解決へ渡す値は <see cref="ToFielder(AbilityEffectCoefficients)"/> を使う。</summary>
