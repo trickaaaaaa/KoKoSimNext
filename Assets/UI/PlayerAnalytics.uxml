@@ -154,6 +154,7 @@
                                 <ui:VisualElement name="pa-pit-big" class="pa-tier" />
                                 <ui:VisualElement name="pa-pit-mid" class="pa-tier" />
                                 <ui:VisualElement name="pa-pit-small" class="pa-tier" />
+                                <ui:VisualElement name="pa-pit-release" class="pa-tier" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
