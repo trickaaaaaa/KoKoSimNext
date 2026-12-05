@@ -182,11 +182,20 @@ public static class ContactModel
         BatterAttributes batter, double timingOffset, double launchAngleDeg,
         BattingCoefficients coeff, IRandomSource rng)
     {
-        var pull = coeff.BearingPullPerTiming * -timingOffset + coeff.LaunchAnglePullDeg(launchAngleDeg);
+        var pull = coeff.BearingPullPerTiming * -timingOffset + coeff.LaunchAnglePullDeg(launchAngleDeg)
+                   // 打球方向のくせ（隠し能力・issue #2045）: 引っ張りの中心をずらす。平均の打者（持っていない＝0）は恒等。
+                   + PullTendencyDeg(batter);
         // batter.Bats は打席側（スイッチは AtBatSession が投手の逆へ解決済み。issue #1019）。
         var pullSign = batter.Bats.IsLeftSide() ? 1.0 : -1.0;
         return pullSign * pull + rng.NextGaussian(0, coeff.BearingSigma);
     }
+
+    /// <summary>
+    /// 打球方向のくせ（隠し能力・issue #2045・設計書25 §4.7）による引っ張りの中心のずれ[deg]。＋＝その打者の引っ張り方向。
+    /// 物理量（°）なので効きの入口は通さない。値そのもの＝平均の打者で0。流し打ち（スキル）の縮小倍率は掛けない
+    /// （倍率はタイミング・打球角の引っ張りの項だけを縮める）。
+    /// </summary>
+    public static double PullTendencyDeg(BatterAttributes batter) => batter.Hidden.Get(HiddenTraitCatalog.PullTendency);
 
     public static (ContactOutcome Outcome, BattedBall? Ball) Resolve(
         BatterAttributes batter,

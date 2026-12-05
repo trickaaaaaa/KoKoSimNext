@@ -196,6 +196,8 @@ public sealed class HiddenTraitTests
     {
         var school = SaveTestFixtures.BuildNation().Schools[0];
         var roster = AiRosterFactory.Bootstrap(school, 1, new AiRosterDeps());
+        // 生成は本物の表の行を振る（#2045 から）。ここはテスト用の表だけで見るので、いったん全員から外す。
+        foreach (var p in roster.Players) p.Snapshot = p.Snapshot.WithHidden(HiddenTraits.Empty);
         var plainJson = AiRosterSaves.SchoolRosterToJson(roster).ToString();
         Assert.DoesNotContain("\"hk\"", plainJson);
 
@@ -241,14 +243,15 @@ public sealed class HiddenTraitTests
         HiddenTraitSaveFill.Apply(a, Array.Empty<string>(), TestCatalog, Rc);
         HiddenTraitSaveFill.Apply(b, Array.Empty<string>(), TestCatalog, Rc);
 
+        // 生成で本物の表の行（#2045 から）も持っているので、数ではなくテスト用の表の行を持つかで見る。
         foreach (var (pa, pb) in Own(a).Zip(Own(b), (x, y) => (x, y)))
         {
-            Assert.Equal(2, pa.Hidden.Count);
+            Assert.All(TestCatalog, d => Assert.True(pa.Hidden.Has(d.Id)));
             Assert.Equal(pa.Hidden, pb.Hidden);
         }
         foreach (var ai in a.NationRosters.SelectMany(r => r.Players))
         {
-            Assert.Equal(2, ai.Snapshot.Hidden.Count);
+            Assert.All(TestCatalog, d => Assert.True(ai.Snapshot.Hidden.Has(d.Id)));
             Assert.Equal(ai.Snapshot.Hidden, ai.Snapshot.Pitching.Hidden);
         }
         // 選手ごとに違う値（同じ乱数列を全員に配っていない）

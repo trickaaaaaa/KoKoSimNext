@@ -3460,6 +3460,9 @@ public static class CoefficientsLoader
         public double QuirkSpinTiltClipDeg { get; set; } = D.QuirkSpinTiltClipDeg;
         public double QuirkExtensionSigmaM { get; set; } = D.QuirkExtensionSigmaM;
         public double QuirkExtensionClipM { get; set; } = D.QuirkExtensionClipM;
+        // 隠し能力（親 issue #2043）の生成のばらつき。打球方向のくせ（#2045）。
+        public double PullTendencySigmaDeg { get; set; } = D.PullTendencySigmaDeg;
+        public double PullTendencyClipDeg { get; set; } = D.PullTendencyClipDeg;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3597,6 +3600,8 @@ public static class CoefficientsLoader
             QuirkSpinTiltClipDeg = QuirkSpinTiltClipDeg,
             QuirkExtensionSigmaM = QuirkExtensionSigmaM,
             QuirkExtensionClipM = QuirkExtensionClipM,
+            PullTendencySigmaDeg = PullTendencySigmaDeg,
+            PullTendencyClipDeg = PullTendencyClipDeg,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,

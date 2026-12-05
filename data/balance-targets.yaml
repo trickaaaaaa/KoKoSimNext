@@ -393,6 +393,9 @@ ability_sensitivity:
     battery_affinity: { defense: { expect: down, min_runs: -0.15 } }   # 献身ほどチャンスの長打が下がり、犠打の上乗せより大きい（実測 −0.13）
     # 捕手リード（設計書25 §4.4）: 能力を変えたチームの投手が投げたときの空振り（PC7）が増え、当てられる率（PC4）が下がる。
     catcher_lead:     { metrics: { PC7: { expect: up, min: 0.004 }, PC4: { expect: down, min: 0.008 } } }
+    # 打球方向のくせ（issue #2045・見えない能力・単位は生成のσ＝5°）: 引っ張りの中心をずらす。−2σ→+2σ（±10°）を
+    # 2点・1000試合・seed42 で実測: B10 Pull% 28.6%→50.4%・B12 Oppo% 24.9%→10.0%。得点は揺れの中（自軍 +0.14）。min は約半分。
+    pull_tendency:    { metrics: { B10: { expect: up, min: 0.11 }, B12: { expect: down, min: 0.075 } } }
   # 指標の期待（metrics:・設計書25 段階3・issue #1981）: 能力を変えたチームを1人として数えた設計書24 の指標が、20→80 で期待の向きに
   # 最低 min だけ動く（指標の単位。率は 0.05＝5ポイント）。min は Heavy と同じ測り方（2点・1000試合・seed42）の実測の約半分
   # （2026-12-02 実測は out/ability-metrics-1000x2.md・PR に貼った）。主指標は設計書25 §4（2026-12-02 オーナー承認）。
@@ -417,6 +420,9 @@ ability_sensitivity:
     - { a: pitcher_control,  b: pitcher_sharpness }
     - { a: discipline,       b: "opponent:pitcher_control" }
     - { a: pitcher_velocity, b: pitcher_sharpness }
+    # 打球方向のくせ（#2045）×つなぎの打撃（特殊能力の有無＝低=なし／高=あり）: どちらも打球方向を動かす。くせの向き（Pull%↑・Oppo%↓）が
+    # つなぎの打撃の有無で変わらないことを見る（特殊能力の側は相方として置くだけ＝向きの期待は持たない）。
+    - { a: pull_tendency,    b: skill_team_batting }
   # 極端な値の健全範囲（設計書25 段階5・issue #1983）。台帳の能力を表示1／99（最速は 100／165km/h）にしたチームと全員50のチームを
   # 戦わせ、**どちらのチームの**打率・K%・BB%・本塁打率・1試合の得点もこの範囲に収まる（`ability-sweep --extremes`）。
   # 壊れた値（NaN・全員三振・毎打席本塁打・試合が終わらない）を捕まえる網で、帯のような校正値ではない＝実測（2026-12-03・seed42・300試合）の

@@ -776,7 +776,9 @@ public sealed class AtBatSession
         return bag
             .Add("pitcher_control", _pitcher.Control)
             .Add("pitcher_velocity", _pitcher.MaxVelocityKmh)
-            .Add("pitcher_extension", _pitcher.ExtensionOffsetM / AbilityCatalog.ExtensionSigmaM);   // 台帳の物差し（生成のσ）
+            .Add("pitcher_extension", _pitcher.ExtensionOffsetM / AbilityCatalog.ExtensionSigmaM)   // 台帳の物差し（生成のσ）
+            .Add(HiddenTraitCatalog.PullTendency.Id,
+                ContactModel.PullTendencyDeg(b) / HiddenTraitCatalog.PullTendency.Sigma(Season.RosterCoefficients.Default));   // 同上
     }
 
     /// <summary>
@@ -796,7 +798,8 @@ public sealed class AtBatSession
                 _batterThisPitch, plan, features, inZone, _batting, _ctx.FamiliarityPa, _pitchFamiliarityThisPitch,
                 _ctx.LeftExperienceDeficit))
            .Add("timing_offset_mean", ContactModel.TimingOffsetMean(_batterThisPitch, plan, features, _batting))
-           .Add("mean_launch_angle", _batting.MeanLaunchAngle(_batterThisPitch.LaunchTendency));
+           .Add("mean_launch_angle", _batting.MeanLaunchAngle(_batterThisPitch.LaunchTendency))
+           .Add("pull_shift_deg", ContactModel.PullTendencyDeg(_batterThisPitch));   // 引っ張りの中心のずれ（#2045）
         if (ball?.ContactQuality is { } quality) bag.Add("contact_quality", quality);
         if (ball?.MaxExitVelocityKmh is { } maxExit) bag.Add("max_exit_kmh", maxExit);
         return bag;

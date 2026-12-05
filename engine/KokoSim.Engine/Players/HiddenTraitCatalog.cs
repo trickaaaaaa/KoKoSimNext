@@ -55,8 +55,20 @@ public static class HiddenTraitCatalog
     /// <summary>生成の乱数の根の目印（親 issue #2043）。各生成器はこれを自分の streamId に混ぜ、行ごとにさらに <see cref="HiddenTraitDefinition.StreamSalt"/> で Fork する。</summary>
     public const ulong StreamSalt = 0x2043UL;
 
-    /// <summary>定義表（第1陣 #2045 から行が入る。2026-12-05 の時点では空）。</summary>
-    public static readonly IReadOnlyList<HiddenTraitDefinition> All = Array.Empty<HiddenTraitDefinition>();
+    /// <summary>
+    /// 打球方向のくせ（issue #2045・設計書25 §4.7）: 打球方向の中心のずれ[deg]。＋＝その打者の引っ張り方向
+    /// （右打者は三塁側・左打者は一塁側）。<see cref="Match.Batting.ContactModel.BearingDeg"/> の引っ張りの項に足すだけ
+    /// （初速・角度は変えない）。生まれつき（伸びない）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition PullTendency = new(
+        "pull_tendency", "打者:打球方向のくせ", HiddenTraitRole.Batter, HiddenTraitKind.Physical, AbilityEntry.None, "°",
+        0x2045UL, 0.01, c => c.PullTendencySigmaDeg, c => c.PullTendencyClipDeg);
+
+    /// <summary>定義表（第1陣 #2045 から行が入る）。<b>新しい行は末尾に足す</b>。</summary>
+    public static readonly IReadOnlyList<HiddenTraitDefinition> All = new[]
+    {
+        PullTendency,
+    };
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);

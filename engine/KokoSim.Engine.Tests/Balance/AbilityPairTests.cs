@@ -26,7 +26,7 @@ public sealed class AbilityPairTests
         return (targets, AbilityPairSweep.Run(targets.Pairs, Games, Seed, splitKeys: AbilitySweep.SplitMetricKeys(targets)));
     });
 
-    [Trait("Category", "Heavy")]   // 6組 × 四隅 × 500試合（指標つき）
+    [Trait("Category", "Heavy")]   // 7組 × 四隅 × 500試合（指標つき）
     [Fact]
     public void PairDirections_DoNotReverse()
     {
@@ -60,6 +60,8 @@ public sealed class AbilityPairTests
             var (a, b) = AbilityPairSweep.Resolve(spec);   // 台帳に無い Id・同じ能力どうし・両辺が相手側は例外
             foreach (var side in new[] { a, b })
             {
+                // 特殊能力の有無（単位 skill）は相方として置くだけでよい（向きは台帳の能力の側で見る）
+                if (side.Ability.Unit == AbilitySweep.SkillUnit) continue;
                 // 向きの期待が1つも無い能力の組は、赤にしようが無い（組を書く意味が無い）
                 var ok = targets.Abilities.TryGetValue(side.Ability.Id, out var e) && (e.Offense is not null || e.Defense is not null || e.Metrics.Count > 0);
                 Assert.True(ok, $"pairs の {spec.Key}: {side.Key} の向きの期待（abilities.{side.Ability.Id}）が無い");
@@ -76,6 +78,20 @@ public sealed class AbilityPairTests
         var (a, b) = AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "opponent:pitcher_velocity"));
         Assert.False(a.Opponent);
         Assert.True(b.Opponent);
+    }
+
+    [Fact]
+    public void Resolve_TakesASkillWithoutPreludeAsAnOffOnSide()
+    {
+        // 特殊能力の有無も組の1辺にできる（#2045: 打球方向のくせ×つなぎの打撃）。低=なし／高=あり。
+        var (a, b) = AbilityPairSweep.Resolve(new AbilityPairSpec("pull_tendency", "skill_team_batting"));
+        Assert.Equal(AbilitySweep.SkillUnit, b.Ability.Unit);
+        var (focus, _) = AbilityPairSweep.BuildTeams(a, a.Ability.Low, b, b.Ability.High);
+        Assert.All(focus.BattingOrder, p => Assert.True(p.Skills.Has(Skill.TeamBatting)));
+        var (none, _) = AbilityPairSweep.BuildTeams(a, a.Ability.Low, b, b.Ability.Low);
+        Assert.All(none.BattingOrder, p => Assert.False(p.Skills.Has(Skill.TeamBatting)));
+        // 下ごしらえの要る特殊能力（チャンス○は精神力20の打線）は組にしない
+        Assert.Throws<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "skill_clutch_hitter")));
     }
 
     [Fact]
