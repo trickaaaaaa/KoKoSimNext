@@ -90,6 +90,58 @@ public sealed class MonkeyRunnerTests
     }
 
     [Fact]
+    public void Campaign_SlowCorpus_DoesNotEatTheRandomBudget()
+    {
+        // issue #2117: 混んだ CI でコーパスが持ち時間を使い切り、乱打が 0 件で赤になっていた。
+        // コーパス（セーブ）は 1 件 300ms かかり計 600ms＝持ち時間 500ms より長い。乱打（試合）は一瞬で終わる。
+        // 持ち時間はコーパスの後から数えるので、乱打は上限の 50 件まで回り切る（コーパス込みで数えると 1 件で止まる）。
+        var corpus = MonkeyRunner.ParseCorpus("mk1:save:0000000000000001\nmk1:save:0000000000000002\n");
+        CaseOutcome Run(MonkeyCase c)
+        {
+            if (c.Kind == MonkeyKind.Save) Thread.Sleep(300);
+            return Pass(c);
+        }
+        var r = MonkeyRunner.RunCampaign(new MonkeyRunner.CampaignOptions(
+            1, TimeSpan.FromMilliseconds(500), 50, new[] { MonkeyKind.Match }, corpus, 1) { Run = Run });
+        Assert.Equal(2, r.CorpusRun);
+        Assert.Equal(50, r.CasesRun);
+        Assert.False(r.HasBug);
+    }
+
+    [Fact]
+    public void Campaign_ZeroBudget_StillRunsTheFirstCase()
+    {
+        // 持ち時間が 0 でも先頭のケース（番号 0）だけは回す＝「1ケースも回っていない」にならない。
+        // 回るのは番号 0 のケース＝同じシードなら同じケース（決定論）。
+        var corpus = MonkeyRunner.ParseCorpus("mk1:save:0000000000000001\n");
+        var ran = new System.Collections.Concurrent.ConcurrentBag<MonkeyCase>();
+        CaseOutcome Run(MonkeyCase c)
+        {
+            if (c.Kind == MonkeyKind.Save) Thread.Sleep(50);
+            else ran.Add(c);
+            return Pass(c);
+        }
+        var r = MonkeyRunner.RunCampaign(new MonkeyRunner.CampaignOptions(
+            7, TimeSpan.Zero, long.MaxValue, new[] { MonkeyKind.Match }, corpus, 4) { Run = Run });
+        Assert.Equal(1, r.CasesRun);
+        var c = Assert.Single(ran);
+        Assert.Equal(MonkeyCase.SeedFor(7, 0), c.Seed);
+        Assert.Equal(MonkeyKind.Match, c.Kind);
+    }
+
+    [Fact]
+    public void Campaign_ZeroMaxCases_RunsNothing()
+    {
+        // 件数の上限は持ち時間より強い（先頭のケースを必ず回すのは上限の内側だけ）。
+        var calls = 0;
+        CaseOutcome Run(MonkeyCase c) { Interlocked.Increment(ref calls); return Pass(c); }
+        var r = MonkeyRunner.RunCampaign(new MonkeyRunner.CampaignOptions(
+            1, TimeSpan.Zero, 0, new[] { MonkeyKind.Match }, Array.Empty<MonkeyRunner.CorpusEntry>(), 2) { Run = Run });
+        Assert.Equal(0, r.CasesRun);
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
     public void Corpus_BadLine_Throws() => Assert.Throws<FormatException>(() => MonkeyRunner.ParseCorpus("garbage"));
 
     [Fact]
