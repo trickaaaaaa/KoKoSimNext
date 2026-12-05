@@ -41,6 +41,8 @@ PARAMS = dict(
     GRASS_A=18.4,         # infield grass line d(t) = A cos t + sqrt(R^2 - (A sin t)^2)
     GRASS_R=29.0,
     HOME_CIRCLE=4.3,
+    FOUL_DIRT_DEG0=75.0,  # ファウル地域の土: |t| がここから壁際へ広がり始め、
+    FOUL_DIRT_DEG1=95.0,  # ここより後ろ（本塁の後ろ）は壁まで全部土
     WT=3.5,               # warning track width (inside the fence)
     FENCE_TOP=0.2,        # yellow line at the top of the fence
     FENCE_CAP=0.3,        # fence top cap depth
@@ -137,6 +139,21 @@ def r_fence(t):
 def r_grass(t):
     a = P.GRASS_A
     return a * math.cos(t) + math.sqrt(P.GRASS_R ** 2 - (a * math.sin(t)) ** 2)
+
+
+def r_dirt_foul(t):
+    """ファウル地域の土の外縁（45° < |t|）。地方球場は本塁の後ろ〜内野の横まで土で、芝は外野側だけ。
+
+    内野の土の弧（マウンド中心・半径 GRASS_R の円）をファウル地域へそのまま延ばし、
+    本塁の横（FOUL_DIRT_DEG0〜DEG1）で壁際まで広げる＝それより後ろは壁まで全部土。
+    円のままだと本塁の真後ろは 10.6m で芝に変わる（バックネット前が芝になる）。
+    """
+    d = abs(t) * R2D
+    e = r_edge(t)
+    c = min(e, r_grass(t))
+    u = max(0.0, min(1.0, (d - P.FOUL_DIRT_DEG0) / (P.FOUL_DIRT_DEG1 - P.FOUL_DIRT_DEG0)))
+    u = u * u * (3.0 - 2.0 * u)
+    return c + (e - c) * u
 
 
 def r_edge(t):
@@ -312,12 +329,15 @@ def build_ground(M):
         cols.append((s * D2R, e * D2R))
         cols.append((-e * D2R, -s * D2R))
     for t0, t1 in cols:
-        A = [0.0, P.HOME_CIRCLE, r_edge(t0), r_wall(t0)]
-        B = [0.0, P.HOME_CIRCLE, r_edge(t1), r_wall(t1)]
+        A = [0.0, P.HOME_CIRCLE, r_dirt_foul(t0), r_edge(t0), r_wall(t0)]
+        B = [0.0, P.HOME_CIRCLE, r_dirt_foul(t1), r_edge(t1), r_wall(t1)]
         defs = [("home_circle", "dirt", 1),
+                ("infield_dirt", "dirt", 4),      # 本塁の後ろ〜内野の横は土（r_dirt_foul）
                 ("turf_foul", "turf_light", 5),
                 ("ground_outer", "turf_dark", 5)]
         for j, (g, m, n) in enumerate(defs):
+            if A[j + 1] - A[j] < 1e-6 and B[j + 1] - B[j] < 1e-6:
+                continue                          # 土が壁まで届く列に芝の帯は無い
             M.grp(g, m)
             band(t0, t1, A[j], A[j + 1], B[j], B[j + 1], n)
 
