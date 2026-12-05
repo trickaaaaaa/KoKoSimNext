@@ -377,6 +377,15 @@ namespace KokoSim.Unity.Match
         /// <summary>スクショ用（issue #1095 の見比べ）: 真にすると閉じない（胸を的へ向けたまま投げる旧挙動）。</summary>
         public static bool ThrowClosedWindupOffForCapture;
 
+        /// <summary>
+        /// スクショ用（design-18 §4.5-㉗ の見比べ）: 真にすると打者のトップの開き戻し・バットの立て・踏み出しと腰の補正を当てず、
+        /// 立ち位置と足上げの巻き戻しも旧へ戻す（v26 までの絵）。
+        /// </summary>
+        public static bool BatterTopOpenOffForCapture;
+
+        /// <summary>スクショ用: 打者を必ず左打席に立たせる（左打者の絵を確かめる用）。</summary>
+        public static bool BatterForceLeftForCapture;
+
         /// <summary>スクショ用（issue #1734 の見比べ）: 真にすると打者走者の駆け抜けレッグを補わない（旧挙動）。</summary>
         public static bool BatterOverrunLegOffForCapture;
 

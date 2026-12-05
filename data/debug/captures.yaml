@@ -1591,6 +1591,87 @@ captures:
     duel_seconds: 7
     video: {from: start, to: end, fps: 24}
 
+  # ── 打者のトップ・踏み出し（design-18 §4.5-㉗・2026-12-05）。肩の開き 35°・バット仰角 60°・踏み出しと腰を半分まっすぐへ・本塁へ6cm ──
+  # -old は撮影用の切り替えで v26 までの絵へ戻したもの。肩・腰の角度は BatterCoilDiag、体の横位置は BatterBodyDiag、芯→打点は BatContactDiag。
+  # 左打者は場面で作れない（offense-timeout-left-lab は右打者が出る）ので、撮影用の切り替えで左打席に立たせる。
+  - id: batter-top-old
+    name: "打者のトップ: 右打者・振る・旧（v26 まで）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelTuning.BatterTopOpenOffForCapture: true}
+
+  - id: batter-top-new
+    name: "打者のトップ: 右打者・振る・新"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+
+  - id: batter-top-L-swing-old
+    name: "打者のトップ: 左打者・振る・旧"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelTuning.BatterForceLeftForCapture: true, DuelTuning.BatterTopOpenOffForCapture: true}
+
+  - id: batter-top-L-swing-new
+    name: "打者のトップ: 左打者・振る・新"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelTuning.BatterForceLeftForCapture: true}
+
+  - id: batter-top-R-take-old
+    name: "打者のトップ: 右打者・見逃し・旧"
+    scenario: offense-timeout-bottom-lab
+    manager: home
+    sign: ForceTake
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelTuning.BatterTopOpenOffForCapture: true}
+
+  - id: batter-top-R-take-new
+    name: "打者のトップ: 右打者・見逃し・新"
+    scenario: offense-timeout-bottom-lab
+    manager: home
+    sign: ForceTake
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+
+  - id: batter-top-L-take-new
+    name: "打者のトップ: 左打者・見逃し・新"
+    scenario: offense-timeout-bottom-lab
+    manager: home
+    sign: ForceTake
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelTuning.BatterForceLeftForCapture: true}
+
   - id: pitch-form-sidearm
     name: "投法の比較: サイドスローの試作（DuelPitcherArmSlot）"
     scenario: fresh-start

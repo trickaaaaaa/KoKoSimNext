@@ -232,8 +232,20 @@ namespace KokoSim.Unity.Match
         // 高さ1.0mまで落ちている。手の速度ピーク（＝実際に球が離れる瞬間）は実測 clipT=2.95〜3.00 で
         // 高さ1.52m（2026-07-30 実測。18.6m/s）。球の出所だけこの時刻の手から採る
         public float BallReleaseClipTime;
+        // ---- 打者のトップ・踏み出し（2026-12-05 オーナー決定・design-18 §4.5-㉗。当て方は DuelBatterTopOpen）----
+        // 足上げ〜トップの間だけ体を開き戻す角度[度]（0＝触らない）。接触までに0へ抜くので接触の形は変わらない
+        public float TopOpenDeg;
+        // 構え〜トップのバットの仰角の下限[度]（0＝触らない）。寝ているバットをここまで立てる
+        public float TopBatMinElevDeg;
+        // 前足の踏み出しがクローズ（本塁側へ出る）なのを戻す割合（0＝触らない・1＝軸足と同じ横位置へ着く）。
+        // 収録は前足が投手方向へ14cm・本塁方向へ29cm＝両足の線が約30°クローズ。軸足の滑り（15cm）も同じ割合で戻す
+        public float StrideSquare;
+        // スイング中に腰が本塁側へ流れる量のうち消す割合（0＝触らない・1＝腰を横へ動かさない）。収録の体重移動は
+        // 投手方向だが、体を閉じて置いているので約7割が本塁方向へ出る（実測28cm）。**踏み出しと一緒に動かす**＝
+        // 腰だけ抑えると足が残って上体がのけぞる（実測: 50%で頭が約11cm逆へ）
+        public float HipHold;
 
-        private const int CurrentVersion = 26;
+        private const int CurrentVersion = 27;
 
         public static DuelCalibration Default => new DuelCalibration
         {
@@ -251,7 +263,9 @@ namespace KokoSim.Unity.Match
             // 立ち位置は**絵の好みでなく幾何で決まる**（v19）。接触の瞬間に「握り→打点＝腕の長さ(0.605m)」
             // でないと、芯を球に乗せるためにバットが前腕へ折り返る＝こねた形になる。
             // 実測（接触1.17）: -0.71→0.382m / **-0.96→0.631m** / -1.16→0.826m（design-18 §4.5-⑪）
-            BatterX = -0.96f, BatterZ = 0.06f,
+            // v27: 踏み出しを半分まっすぐへ寄せた（StrideSquare）ぶん、接触の体が本塁から離れるので 6cm 寄せた
+            // （芯→打点の実測: 寄せる前 24.5cm → 18.9cm＝踏み出しを直す前の 17.7cm とほぼ同じ。§4.5-㉗）
+            BatterX = -0.90f, BatterZ = 0.06f,
             CatcherX = -0.02f, CatcherZ = -1.0f,
             UmpireX = 0.18f, UmpireZ = -1.88f,   // #291のスロット位置から微調整
             CapOffset = Vector3.zero,
@@ -419,6 +433,11 @@ namespace KokoSim.Unity.Match
             // 手の中心からのオフセットは0＝掟どおり「手首→中指付け根の中点」そのまま（実測で追い込む）
             BallInHandOffset = Vector3.zero,
             BallReleaseClipTime = 2.97f,   // 手の速度ピーク実測 2.95〜3.00（18.6m/s・高さ1.52m）の中間
+            // 絵を並べて選んだ値（2026-12-05 オーナー決定）。肩の閉じは トップで 90°→45°
+            TopOpenDeg = 35f,
+            TopBatMinElevDeg = 60f,
+            StrideSquare = 0.5f,
+            HipHold = 0.5f,
         };
 
         /// <summary>
@@ -607,6 +626,15 @@ namespace KokoSim.Unity.Match
             {
                 // 新項目ではないが、調整済みJSONの値を残すと浅い被りがそのまま生き続ける
                 c.HelmetOffset = d.HelmetOffset;
+            }
+            if (c.Version < 27)   // v27: 打者のトップ・踏み出し（2026-12-05 オーナー決定・新項目）
+            {
+                c.TopOpenDeg = d.TopOpenDeg;
+                c.TopBatMinElevDeg = d.TopBatMinElevDeg;
+                c.StrideSquare = d.StrideSquare;
+                c.HipHold = d.HipHold;
+                // 立ち位置は新項目ではないが、踏み出しを寄せた量と組で解いた値＝残すと芯が球から約6cm遠いまま
+                c.BatterX = d.BatterX;
             }
             c.Version = CurrentVersion;
             return c;
@@ -1319,7 +1347,7 @@ namespace KokoSim.Unity.Match
             // 購入クリップは6.00sあり、リリース後もマウンドを降りて戻る所まで入っている。
             // フォロースルーを見せ切ったところで打ち切ってセット姿勢へ戻す（DefaultEndAt は FinishOneShot が張り直す）
             _pitcher.DefaultEndAt = _pitcher.EndAt = ReleaseTime + FollowSeconds;
-            _batter = SpawnActor(playerBody, batClip, new Vector3(cal0.BatterX, 0f, cal0.BatterZ), cal0.BatterYawDeg,
+            _batter = SpawnActor(playerBody, batClip, new Vector3(cal0.BatterX + BatterStandShiftForCapture, 0f, cal0.BatterZ), cal0.BatterYawDeg,
                 _offenseColors, 0f, layer, useVendor);
             // 購入素体は帽子を素で持っている。打者はヘルメットを被せるので、その帽子を落とす
             if (useVendor) SetChildActive(_batter.Go, VendorCapMeshName, false);
@@ -1531,7 +1559,7 @@ namespace KokoSim.Unity.Match
             // ライブ移動中はつば等の向きがわずかに古い＝焼き戻し後の rig 再生成で正しくベイクされる
             // 打者は生の較正値のまま（左打者は鏡映親ノードが x を映す＝#337）。
             // 捕手・球審は反転しない代わりに並びだけ打者と反対側へ寄せる（BatterSideSign）
-            SetActorXZ(_batter, cal.BatterX, cal.BatterZ);
+            SetActorXZ(_batter, cal.BatterX + BatterStandShiftForCapture, cal.BatterZ);
             ApplyBatterIdleClip(cal);   // 立ち向きは待機クリップで変わるので、差し替えを先に済ませる
             SyncBatterYaw();
             SetActorXZ(_catcher, cal.CatcherX * BatterSideSign, cal.CatcherZ);
@@ -1829,9 +1857,153 @@ namespace KokoSim.Unity.Match
             // 窓は GripEndSec 2.60s まで＝1.1〜1.8秒のバント系クリップは全区間）が潰していた。
             // 重みはバットを寝かせる補正と同じ（移行の進み・クロスフェードの補間込み）＝手が1コマで飛ばない
             float gripW = 1f - BuntBatFlatWeight();
+            // 【試作】トップで体を開き戻す。頭・握りより先（体ごと回すので、後の補正が回した後の体に当たり直す）
+            ApplyBatterTopOpen();
             // 膝も同じ重みで切る（窓がスイング用の時刻表＝Bunt_Loop の毎周で膝が揺れる・issue #1660）。
             // 左打者は鏡映親で見せている＝膝の回しを裏返す
             DuelBatterPose.Apply(_batter.Animator, _cal, poseT, aim, gripW, kneeWeight: gripW, mirrored: _batter.Mirrored);
+        }
+
+        private float _topOpenLastW;   // 打撃クリップの上で最後に当てた重み（構えへ戻るクロスフェードの間に減衰させる）
+
+        /// <summary>
+        /// 足上げ〜トップで体を開き戻し、踏み出しのクローズと腰の横流れを抑える（<see cref="DuelBatterTopOpen"/>・design-18 §4.5-㉗）。
+        /// 重みは打撃クリップ内の時刻で決める。見逃しでトップから構えへ戻るクロスフェードの間は、
+        /// 最後に当てた重みを残りのフェード量で減衰させる＝構えへ切り替わったコマで体が飛ばない。
+        /// </summary>
+        private void ApplyBatterTopOpen()
+        {
+            if (BatterTopOpenOff) { _topOpenLastW = 0f; _hipLastShift = Vector3.zero; _hipRefValid = false; _leadLastShift = Vector3.zero; _rearLastShift = Vector3.zero; _rearRefValid = false; return; }
+            float w, body = 0f;
+            Vector3 hipShift = Vector3.zero, leadShift = Vector3.zero, rearShift = Vector3.zero;
+            if (_batter.Clip == _swingMissClip && !BatterOnOwnIdle)
+            {
+                w = DuelBatterTopOpen.Weight(_batter.Time);
+                body = DuelBatterTopOpen.BodyShare(_batter.Time);
+                // 構え→足上げのクロスフェード中は、入りの重みにフェードの進みも掛ける（構えの絵を回さない）
+                if (_batter.FadeRemaining > 0f && _batter.FadeDuration > 1e-4f && _batter.FadeFromClip != _swingMissClip)
+                    w *= Mathf.Clamp01(1f - _batter.FadeRemaining / _batter.FadeDuration);
+                _topOpenLastW = w;
+                // 腰の横流れ: 基準の時刻までは今の横位置を基準に取り直し、その後は流れた分の一部を戻す
+                _hipLastShift = Vector3.zero;
+                var hips = _batter.Animator != null ? _batter.Animator.GetBoneTransform(HumanBodyBones.Hips) : null;
+                if (_cal.HipHold > 0.001f && hips != null && _root != null)
+                {
+                    float x = _root.transform.InverseTransformPoint(hips.position).x;
+                    if (_batter.Time <= DuelBatterTopOpen.HipFrom || !_hipRefValid) { _hipRefX = x; _hipRefValid = true; }
+                    else _hipLastShift = _root.transform.TransformVector(
+                        new Vector3(-(x - _hipRefX) * Mathf.Clamp01(_cal.HipHold), 0f, 0f));
+                }
+                hipShift = _hipLastShift;
+                // 踏み出しの横位置: 軸足の横位置（基準の時刻まで取り直す）から前足がはみ出た分の一部を戻す
+                _leadLastShift = Vector3.zero;
+                _rearLastShift = Vector3.zero;
+                var leadFoot = _batter.Animator != null ? _batter.Animator.GetBoneTransform(HumanBodyBones.LeftFoot) : null;
+                var rearFoot = _batter.Animator != null ? _batter.Animator.GetBoneTransform(HumanBodyBones.RightFoot) : null;
+                if (_cal.StrideSquare > 0.001f && leadFoot != null && rearFoot != null && _root != null)
+                {
+                    float rx = _root.transform.InverseTransformPoint(rearFoot.position).x;
+                    if (_batter.Time <= DuelBatterTopOpen.HipFrom || !_rearRefValid) { _rearRefX = rx; _rearRefValid = true; }
+                    // 軸足も収録では本塁側へ滑る（実測15cm）。前足だけ戻すと両足が重なるので同じ割合で戻す
+                    _rearLastShift = _root.transform.TransformVector(new Vector3(
+                        -(rx - _rearRefX) * Mathf.Clamp01(_cal.StrideSquare), 0f, 0f));
+                    float lx = _root.transform.InverseTransformPoint(leadFoot.position).x;
+                    _leadLastShift = _root.transform.TransformVector(new Vector3(
+                        -(lx - _rearRefX) * Mathf.Clamp01(_cal.StrideSquare)
+                        * DuelBatterTopOpen.StrideWeight(_batter.Time), 0f, 0f));
+                }
+                leadShift = _leadLastShift;
+                rearShift = _rearLastShift;
+            }
+            else if (_batter.FadeRemaining > 0f && _batter.FadeDuration > 1e-4f && _batter.FadeFromClip == _swingMissClip)
+            {
+                float k = Mathf.Clamp01(_batter.FadeRemaining / _batter.FadeDuration);
+                w = _topOpenLastW * k;
+                hipShift = _hipLastShift * k;
+                leadShift = _leadLastShift * k;
+                rearShift = _rearLastShift * k;
+            }
+            else
+            {
+                _topOpenLastW = 0f;
+                _hipLastShift = Vector3.zero;
+                _hipRefValid = false;
+                _leadLastShift = Vector3.zero;
+                _rearLastShift = Vector3.zero;
+                _rearRefValid = false;
+                return;
+            }
+            DuelBatterTopOpen.Apply(_batter.Animator, _cal.TopOpenDeg, w, body, _batter.Mirrored);
+            DuelBatterTopOpen.ShiftHips(_batter.Animator, hipShift, leadShift, rearShift);
+        }
+
+        /// <summary>撮影の見比べで旧の絵へ戻すときだけ、v27 で寄せた立ち位置を元へ戻す量（ふだんは0）。</summary>
+        private static float BatterStandShiftForCapture
+            => BatterTopOpenOff ? -DuelBatterTopOpen.StandCloserM : 0f;
+
+        /// <summary>撮影の見比べ用の切り替え（Editor だけ。ビルドでは常に false）。</summary>
+#if UNITY_EDITOR
+        private static bool BatterTopOpenOff => DuelTuning.BatterTopOpenOffForCapture;
+#else
+        private static bool BatterTopOpenOff => false;
+#endif
+
+        private float _rearRefX;         // 軸足の横位置の基準（対決ビューの根ローカル x）
+        private bool _rearRefValid;
+        private Vector3 _rearLastShift;  // 最後に当てた軸足のずらし
+        private Vector3 _leadLastShift;  // 最後に当てた前足のずらし
+        private float _hipRefX;          // 腰の横位置の基準（対決ビューの根ローカル x）
+        private bool _hipRefValid;
+        private Vector3 _hipLastShift;   // 最後に当てた腰のずらし（構えへ戻るクロスフェードの間に減衰させる）
+
+        /// <summary>撮影の実測（probes: BatterBodyDiag）。役者の根・腰・胸・頭の位置（対決ビューの根ローカル）。</summary>
+        internal string BatterBodyDiagForCapture()
+        {
+            if (_batter == null || _batter.Animator == null || _root == null) return "none";
+            var an = _batter.Animator;
+            Vector3 L(Transform t) => t != null ? _root.transform.InverseTransformPoint(t.position) : Vector3.zero;
+            Vector3 a = L(an.transform), h = L(an.GetBoneTransform(HumanBodyBones.Hips)),
+                c = L(an.GetBoneTransform(HumanBodyBones.Chest)), hd = L(an.GetBoneTransform(HumanBodyBones.Head));
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "actor=({0:F3},{1:F3}) hips=({2:F3},{3:F3},{4:F3}) chest=({5:F3},{6:F3},{7:F3}) head=({8:F3},{9:F3},{10:F3})",
+                a.x, a.z, h.x, h.y, h.z, c.x, c.y, c.z, hd.x, hd.y, hd.z);
+        }
+
+        /// <summary>
+        /// 撮影の実測（recipe の probes: BatterCoilDiag）。足上げ〜トップで体がどれだけ閉じているか。
+        /// 角度は「投手に正対する横向き」を0°として、閉じる側（背中が投手を向く側）を正に取る。右打者前提。
+        /// </summary>
+        internal string BatterCoilDiagForCapture()
+        {
+            if (_batter == null || _batter.Animator == null || _root == null) return "none";
+            var an = _batter.Animator;
+            Vector3 L(HumanBodyBones b)
+            {
+                var t = an.GetBoneTransform(b);
+                return t != null ? _root.transform.InverseTransformPoint(t.position) : Vector3.zero;
+            }
+            float Closed(Vector3 lead, Vector3 rear)
+            {
+                var v = rear - lead;
+                return Mathf.Atan2(-v.x, -v.z) * Mathf.Rad2Deg;
+            }
+            Vector3 ls = L(HumanBodyBones.LeftUpperArm), rs = L(HumanBodyBones.RightUpperArm);
+            Vector3 lt = L(HumanBodyBones.LeftUpperLeg), rt = L(HumanBodyBones.RightUpperLeg);
+            Vector3 hands = (L(HumanBodyBones.LeftHand) + L(HumanBodyBones.RightHand)) * 0.5f;
+            Vector3 head = L(HumanBodyBones.Head);
+            Vector3 rel = hands - rs;
+            Vector3 batAxis = _bat != null && _bat.activeSelf
+                ? _root.transform.InverseTransformDirection(_bat.transform.up) : Vector3.zero;
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "clip={0} t={1:F3} fade={2:F2} yaw={3:F1} shoulder={4:F0} hip={5:F0} hands_from_rear_shoulder=({6:F2},{7:F2},{8:F2}) hands_from_head=({9:F2},{10:F2},{11:F2}) bat=({12:F2},{13:F2},{14:F2}) lfoot=({15:F2},{16:F2},{17:F2}) rfoot=({18:F2},{19:F2},{20:F2}) open_w={21:F2}",
+                _batter.Clip != null ? _batter.Clip.name : "-", _batter.Time,
+                _batter.FadeDuration > 1e-4f ? _batter.FadeRemaining / _batter.FadeDuration : 0f,
+                _batter.BaseRot.eulerAngles.y, Closed(ls, rs), Closed(lt, rt),
+                rel.x, rel.y, rel.z, hands.x - head.x, hands.y - head.y, hands.z - head.z,
+                batAxis.x, batAxis.y, batAxis.z,
+                L(HumanBodyBones.LeftFoot).x, L(HumanBodyBones.LeftFoot).y, L(HumanBodyBones.LeftFoot).z,
+                L(HumanBodyBones.RightFoot).x, L(HumanBodyBones.RightFoot).y, L(HumanBodyBones.RightFoot).z,
+                _topOpenLastW);
         }
 
         /// <summary>
@@ -2023,7 +2195,9 @@ namespace KokoSim.Unity.Match
             float S = TakeLoadStopSec;
             float kLoad = Mathf.Max(0.1f, _cal.LoadSpeed);
             float kSwing = Mathf.Max(0.1f, _cal.SwingSpeed);
-            bool Ok(float k, float nominal) => k >= 0.5f * nominal && k <= 2.5f * nominal;
+            // 足上げが先へ進みすぎたとき（倍率が旧の下限 0.5 を割る）も頭へ巻き戻さず、トップへゆっくり入って待つ（§4.5-㉗）
+            float floor = BatterTopOpenOff ? DuelBatterTopOpen.LegacyLoadFloor : DuelBatterTopOpen.SlowLoadFloor;
+            bool Ok(float k, float nominal) => k >= floor * nominal && k <= 2.5f * nominal;
 
             float speed, switchAt = -1f, after = kSwing;
             if (isLoad || T >= S)
@@ -5900,6 +6074,9 @@ namespace KokoSim.Unity.Match
                 }
                 else if (buntFlat > 0.001f)
                     axis = Vector3.Slerp(axis, BuntFlatAxis(), buntFlat).normalized;
+                // 構えのバットを立てる（焼いた向きを足上げ〜トップも運ぶので、ここで立てればトップも立つ。§4.5-㉗）
+                if (!BatterTopOpenOff && buntFlat <= 0.001f)
+                    axis = DuelBatterTopOpen.RaiseBat(axis, _cal.TopBatMinElevDeg);
                 bool onIdleLoop = _batter.Clip == _batter.IdleClip;
                 // 見逃しのタイミング取り（トップ）→構えへ戻るクロスフェードの間は、混ざりかけの両手から
                 // 合成軸を採り直さない（握り線の水平方向が混合の途中で回り、バットが1コマ横に寝る＝2026-08-18 実測）。
@@ -6663,6 +6840,9 @@ namespace KokoSim.Unity.Match
         public void SetHandedness(bool batterLeft, bool pitcherLeft)
         {
             if (!Available) return;
+#if UNITY_EDITOR
+            if (DuelTuning.BatterForceLeftForCapture) batterLeft = true;
+#endif
             if (_batterMirror != null && _batterLeft != batterLeft)
             {
                 _batterLeft = batterLeft;
