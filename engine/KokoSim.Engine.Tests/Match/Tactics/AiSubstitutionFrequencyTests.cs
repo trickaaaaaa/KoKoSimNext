@@ -143,7 +143,9 @@ public sealed class AiSubstitutionFrequencyTests
         // S が 1.06（2026-11-21）→0.73 まで下がった。継投を早める係数でなく目安の側で受ける。
         foreach (var (tier, f) in rows)
         {
-            var floor = tier is "A" or "S" ? 0.6 : 0.8;
+            // B も下限 0.6 の仲間に入れる（オーナー決定 2026-12-05・#2054）: main で B=0.83 と縁にいて、回転効率の生成の変化で 0.76。
+            // ほかのティアも ±0.07 ほど上下に揺れた（A 0.63→0.70・E 1.56→1.64）＝一方向のずれでなく生成の揺れ。
+            var floor = tier is "B" or "A" or "S" ? 0.6 : 0.8;
             Assert.True(f.Relief >= floor && f.Relief <= 2.2, $"投手交代が目安({floor:F1}〜2)外: {tier}={f.Relief:F2}\n{table}");
         }
 
