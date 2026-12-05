@@ -4816,6 +4816,7 @@ namespace KokoSim.Unity.Match
             UpdateBackdrop();   // 【試作】一枚絵の背景は対決の構図のときだけ出す
             UpdateGroundDecal();   // 【試作】本塁まわりの地面の絵（3Dの地面に貼る）
             UpdateGroundDetail();  // 【試作】球場全体の地面の質感（土・芝）
+            UpdateFenceDetail();   // 外野フェンスの質感と距離の数字
         }
 
         public void Dispose()

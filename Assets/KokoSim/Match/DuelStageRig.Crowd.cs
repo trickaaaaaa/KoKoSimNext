@@ -30,8 +30,7 @@ namespace KokoSim.Unity.Match
         public void SetCrowdLayers(int shown)
         {
             CrowdLayersShown = Mathf.Clamp(shown, 0, 3);
-            foreach (var (layer, go) in _crowdLayers)
-                if (go != null) go.SetActive(layer < CrowdLayersShown);
+            ApplyCrowdVisibility();   // 板人形の層があれば、箱の層とどちらを見せるかもここで決める
         }
     }
 }

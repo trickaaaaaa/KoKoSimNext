@@ -4852,6 +4852,8 @@ namespace KokoSim.Unity.Match
                     _crowdLayers.Add((crowdLayer, go));
                     go.SetActive(crowdLayer < CrowdLayersShown);
                 }
+                else if (TryCrowdSpriteLayer(part.Name, out var spriteLayer))
+                    RegisterCrowdSpriteLayer(spriteLayer, go);   // 板人形の観客
                 // 本塁打の球を止める面（issue #704）。描いているメッシュそのものに当てる＝形の二重持ちをしない
                 if (IsBallStopPart(part.Name))
                 {

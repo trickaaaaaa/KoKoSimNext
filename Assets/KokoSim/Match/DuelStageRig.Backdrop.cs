@@ -15,10 +15,15 @@ namespace KokoSim.Unity.Match
     public sealed partial class DuelStageRig
     {
         /// <summary>
-        /// 一枚絵の名前（<c>Resources/DuelBackdrop_&lt;名前&gt;</c>）。空＝使わない（従来どおり3Dの球場）。
+        /// 一枚絵の名前（<c>Resources/DuelBackdrop_&lt;名前&gt;_&lt;入り&gt;</c>）。空＝使わない（従来どおり3Dの球場）。
+        /// 入りは観客の入り（<see cref="CrowdLayersShown"/>）で選ぶ（sparse／half／full＝3Dの観客層と同じ3段・issue #705）。
         /// 標準球場のモデルを使う球場でだけ出す（監督決定 2026-12-05）。撮影レシピの <c>overrides</c> からも切り替えられる。
         /// </summary>
-        public static string BackdropName = "standard_mix";
+        public static string BackdropName = "standard";
+
+        /// <summary>観客の入り（見せる層の数）から一枚絵の入りの名前。無人（0）の絵は無いのでまばらで代える。</summary>
+        private static string BackdropTurnoutSuffix(int layersShown) =>
+            layersShown >= 3 ? "full" : layersShown == 2 ? "half" : "sparse";
 
         /// <summary>板を立てる距離[m]（カメラの正面方向）。球審（約80m）より奥・本塁後方の壁（約98m）より手前。</summary>
         private const float BackdropDistM = 97.0f;
@@ -31,7 +36,8 @@ namespace KokoSim.Unity.Match
         {
             if (_camera == null) return;
             // 絵は標準球場の形で描いてあるので、専用モデルを持つ球場には出さない（地面の絵と同じ扱い）
-            string name = UsesStandardStadiumModel() ? BackdropName : "";
+            string name = UsesStandardStadiumModel() && !string.IsNullOrEmpty(BackdropName)
+                ? BackdropName + "_" + BackdropTurnoutSuffix(CrowdLayersShown) : "";
             if (_backdropBuilt != name)
             {
                 if (_backdrop != null) Object.DestroyImmediate(_backdrop);

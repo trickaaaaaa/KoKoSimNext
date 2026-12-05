@@ -8,7 +8,7 @@
   壁だけ   … --only-wall で描いたもの（アルファを壁のマスクに使う。8サンプルで足りる）
 出力は 2048×2048（上下に透明の余白）・乗算済みアルファ。**壁はくっきり・観客だけぼかす**
 （壁を抜いた層だけをぼかすので、壁の色は観客側へにじまない。バックネットは観客側に入る）。
-置き場所: Assets/KokoSim/Resources/DuelBackdrop_<名前>.png（Git 管理外）。
+置き場所: Assets/KokoSim/Resources/DuelBackdrop_<名前>_<入り sparse/half/full>.png（本体の Git で管理）。
 取り込み設定: 無圧縮・ミップあり・sRGB・Clamp・Trilinear・最大2048・alphaIsTransparency オフ。
 """
 import sys

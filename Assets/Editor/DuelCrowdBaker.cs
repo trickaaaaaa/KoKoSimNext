@@ -54,6 +54,22 @@ namespace KokoSim.UnityEditorTools
         public const int Layers = 3;
         public const string PartPrefix = "crowd_";
 
+        /// <summary>
+        /// 板人形の層（<c>crowdsprite_0..2</c>）も一緒に焼くか。1人＝本塁を向いた板1枚（三角形2つ）に
+        /// 人形の絵（<c>Resources/DuelCrowdAtlas</c>・<c>tools/duel-crowd-atlas-render.py</c>）を貼る。
+        /// 箱の層と同じ席・同じ層分けで並べ、実行時にどちらを見せるかを切り替える（<c>DuelStageRig.CrowdSprites</c>）。
+        /// </summary>
+        public static bool BakeSprites = true;
+        public const string SpritePartPrefix = "crowdsprite_";
+        // 絵のマス（tools/duel-crowd-atlas-render.py と同じ値）
+        private const int SpriteCols = 8, SpriteRows = 8;
+        private const float SpriteW = 0.8f, SpriteH = 1.6f, SpriteFoot = 0.05f;
+        /// <summary>板を立てる位置（背もたれの前面から本塁側へ）[m]。人形の体の厚みの真ん中あたり。</summary>
+        private const float SpriteInset = 0.20f;
+        /// <summary>板の下端（踏面からの高さ[m]）。脛から下は描かない＝座席なら前の段に隠れる所で、
+        /// 最前列だけ足元まで見えると立っている人に見えるため。</summary>
+        private const float SpriteCutM = 0.32f;
+
         /// <summary>席の間隔[m]（列に沿って）。</summary>
         private const float SeatPitch = 0.52f;
         /// <summary>満員でも空けておく割合（通路際・ばらけ）。</summary>
@@ -98,6 +114,8 @@ namespace KokoSim.UnityEditorTools
             var rows = Read(seatsTsvPath);
             var builders = new MeshBuilder[Layers];
             for (var i = 0; i < Layers; i++) builders[i] = new MeshBuilder();
+            var sprites = new SpriteBuilder[Layers];
+            for (var i = 0; i < Layers; i++) sprites[i] = new SpriteBuilder();
 
             for (var ri = 0; ri < rows.Count; ri++)
             {
@@ -123,6 +141,7 @@ namespace KokoSim.UnityEditorTools
                     var th = r.T0 + dT * f;
                     var rBack = Mathf.Lerp(r.R0, r.R1, f) + r.Tread - r.BackIn;   // 背もたれの前面
                     Place(builders[layer], th, rBack, r.Y, h, rBack <= SidesWithinM);
+                    if (BakeSprites) PlaceSprite(sprites[layer], th, rBack, r.Y, h);
                     people++;
                 }
             }
@@ -134,7 +153,79 @@ namespace KokoSim.UnityEditorTools
                 triangles += part.Mesh.triangles.Length / 3;
                 parts.Add(part);
             }
+            // 板人形の層は箱の層の代わりに見せるもの＝三角形の数（同時に描く量）には足さない
+            if (BakeSprites)
+                for (var i = 0; i < Layers; i++)
+                {
+                    var part = sprites[i].ToPart(SpritePartPrefix + i);
+                    if (part != null) parts.Add(part);
+                }
             return parts;
+        }
+
+        /// <summary>1人ぶんの板人形。本塁を向いた板1枚に、絵のマスを1つ（左右反転もあり）割り当てる。</summary>
+        private static void PlaceSprite(SpriteBuilder b, float th, float rBack, float y, ulong h)
+        {
+            var radial = new Vector3(Mathf.Sin(th), 0f, Mathf.Cos(th));
+            var tangent = new Vector3(Mathf.Cos(th), 0f, -Mathf.Sin(th));
+            var jx = (U01(h, 1) - 0.5f) * 0.10f;   // 箱の客と同じ左右のずれ
+            var size = 0.92f + U01(h, 2) * 0.16f;
+            var foot = radial * (rBack - SpriteInset) + tangent * jx + Vector3.up * y;
+            var hw = tangent * (SpriteW * 0.5f * size);
+            var y0 = Vector3.up * (SpriteCutM * size);
+            var y1 = Vector3.up * ((SpriteH - SpriteFoot) * size);
+            var cell = (int)(U01(h, 6) * SpriteCols * SpriteRows) % (SpriteCols * SpriteRows);
+            var flip = U01(h, 7) < 0.5f;
+            // マスの中での板の下端（0..1）。足元はマスの下端から SpriteFoot 上
+            var cut = (SpriteFoot + SpriteCutM) / SpriteH;
+            b.Quad(foot - hw + y0, foot + hw + y0, foot + hw + y1, foot - hw + y1, -radial, cell, flip, cut);
+        }
+
+        /// <summary>板人形の層。UV は絵のマス（行は上から）。色は絵が持つので白1色のサブメッシュ1つ。</summary>
+        private sealed class SpriteBuilder
+        {
+            private readonly List<Vector3> _v = new();
+            private readonly List<Vector3> _n = new();
+            private readonly List<Vector2> _uv = new();
+            private readonly List<int> _t = new();
+
+            /// <summary>a=左下・b=右下・c=右上・d=左上（本塁側から見て）。</summary>
+            public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, int cell, bool flip, float cut)
+            {
+                var col = cell % SpriteCols;
+                var row = cell / SpriteCols;
+                float u0 = (float)col / SpriteCols, u1 = (float)(col + 1) / SpriteCols;
+                float v1 = 1f - (float)row / SpriteRows, v0 = 1f - (float)(row + 1 - cut) / SpriteRows;
+                if (flip) (u0, u1) = (u1, u0);
+                var i = _v.Count;
+                _v.Add(a); _v.Add(b); _v.Add(c); _v.Add(d);
+                for (var k = 0; k < 4; k++) _n.Add(normal);
+                _uv.Add(new Vector2(u0, v0)); _uv.Add(new Vector2(u1, v0));
+                _uv.Add(new Vector2(u1, v1)); _uv.Add(new Vector2(u0, v1));
+                // 巻き順はほかの面と同じ約束（(b−a)×(c−a) が法線を向く）。頂点と UV は動かさず三角形の向きだけ揃える
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) >= 0f)
+                {
+                    _t.Add(i); _t.Add(i + 1); _t.Add(i + 2);
+                    _t.Add(i); _t.Add(i + 2); _t.Add(i + 3);
+                }
+                else
+                {
+                    _t.Add(i); _t.Add(i + 2); _t.Add(i + 1);
+                    _t.Add(i); _t.Add(i + 3); _t.Add(i + 2);
+                }
+            }
+
+            public DuelStadiumMesh.Part ToPart(string name)
+            {
+                if (_v.Count == 0) return null;
+                var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                mesh.SetVertices(_v);
+                mesh.SetNormals(_n);
+                mesh.SetUVs(0, _uv);
+                mesh.SetTriangles(_t, 0);
+                mesh.RecalculateBounds();
+                return new DuelStadiumMesh.Part { Name = name, Mesh = mesh, Colors = new[] { Color.white } };
+            }
         }
 
         /// <summary>1人ぶん。th=方位、rBack=背もたれ前面の半径、y=踏面の高さ。顔は本塁側を向く。</summary>
