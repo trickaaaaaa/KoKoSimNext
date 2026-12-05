@@ -37,30 +37,31 @@ public sealed record CohesionCoefficients
     public double LoneWolfShareNeutral { get; init; } = 0.064;
 
     /// <summary>ΔU: 夏合宿（通常）の上乗せ（design-04 §4「結束↑」）。</summary>
-    public double SummerCampDelta { get; init; } = 6.0;
+    public double SummerCampDelta { get; init; } = 2.0;
     /// <summary>ΔU: 冬合宿（強化）の上乗せ（「結束↑↑」）。</summary>
-    public double WinterCampDelta { get; init; } = 10.0;
+    public double WinterCampDelta { get; init; } = 3.5;
 
+    // ---- issue #2038: ΔU の1回の動きは約1/3に小さくした（段の幅15〜20に対し5〜10回で1段動く幅。比率は #1599 のまま）----
     // ---- issue #1599: 選手間イベントの振れ幅を対応ごとに持つ（オーナー決定 2026-11-25・#945 の一律 +3/−5 を置き換え）----
     // 叱る＝大きく振れる・話を聞く＝小さく安全・主将に任せる＝主将の統率力次第（強い主将なら上振れ大・弱い/不在なら下振れ大）。
     // 式・係数は EventChoiceResolver.CohesionDelta。
 
     /// <summary>ΔU: 叱って好転したとき（大きく振れる対応の上振れ）。</summary>
-    public double ScoldImproveDelta { get; init; } = 5.0;
+    public double ScoldImproveDelta { get; init; } = 1.5;
     /// <summary>ΔU: 叱って悪化したとき（大きく振れる対応の下振れ）。</summary>
-    public double ScoldWorsenDelta { get; init; } = -7.0;
+    public double ScoldWorsenDelta { get; init; } = -2.5;
     /// <summary>ΔU: 話を聞いて好転したとき（小さく安全な対応の上振れ）。</summary>
-    public double ListenImproveDelta { get; init; } = 2.0;
+    public double ListenImproveDelta { get; init; } = 0.7;
     /// <summary>ΔU: 話を聞いて悪化したとき（小さく安全な対応の下振れ）。</summary>
-    public double ListenWorsenDelta { get; init; } = -2.0;
+    public double ListenWorsenDelta { get; init; } = -0.7;
     /// <summary>ΔU: 主将に任せて好転したときの基準（主将の統率力が <see cref="CaptainPowerNeutral"/> のとき）。</summary>
-    public double CaptainImproveDeltaBase { get; init; } = 4.0;
+    public double CaptainImproveDeltaBase { get; init; } = 1.3;
     /// <summary>ΔU: 主将に任せたときの好転側が d主将（−1〜+1）1あたりで動く量（強い主将ほど上振れが大きい）。</summary>
-    public double CaptainImproveDeltaPerPower { get; init; } = 3.0;
+    public double CaptainImproveDeltaPerPower { get; init; } = 1.0;
     /// <summary>ΔU: 主将に任せて悪化したときの基準。</summary>
-    public double CaptainWorsenDeltaBase { get; init; } = -5.0;
+    public double CaptainWorsenDeltaBase { get; init; } = -1.7;
     /// <summary>ΔU: 主将に任せたときの悪化側が d主将 1あたりで動く量（弱い/不在の主将ほど下振れが大きい）。</summary>
-    public double CaptainWorsenDeltaPerPower { get; init; } = 3.0;
+    public double CaptainWorsenDeltaPerPower { get; init; } = 1.0;
 
     // ---- 選択肢つき選手間イベントの好転の確率（issue #945・設計書23 §3.3。式は EventChoiceResolver）----
 
@@ -108,8 +109,8 @@ public sealed record CohesionCoefficients
     /// <summary>主将に任せる: 当事者の統率傾向 d の重み（負＝「引っ張る」当事者は同輩に任されるのを嫌う）。issue #1599 で -0.15→-0.11 に調整。</summary>
     public double CaptainSubjectLeadershipWeight { get; init; } = -0.11;
 
-    /// <summary>ΔU が週ごとに0へ戻る割合（10%）。</summary>
-    public double WeeklyDecay { get; init; } = 0.10;
+    /// <summary>ΔU が週ごとに0へ戻る割合（3.5%・issue #2038。1回の動きを約1/3にした代わりに戻りも遅くして積み重なるようにした）。</summary>
+    public double WeeklyDecay { get; init; } = 0.035;
 
     /// <summary>効き先: U がこの値以上なら動揺の発生閾値（連続出塁数）+1。</summary>
     public double HighThreshold { get; init; } = 70.0;

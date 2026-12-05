@@ -1069,7 +1069,7 @@ battery_chemistry:
 
 # --- チームの結束（設計書23 §3・issue #934）🟡 U = U0 + ΔU（0〜100・50がふつう）。効き先は精神面だけ。U=50 で恒等。乱数不使用 ---
 # U0 = 50 + b1×(主将の統率力−基準) + b2×(引っ張る割合−基準) − b3×(目立ちたがりの割合−基準) − b4×(一匹狼の割合−基準)（Q54 決着で各項を「ふつうの部」との差で測る形へ。人数の上限は無い）
-# ΔU は自校だけ（合宿・選手間イベント）。週ごとに10%ずつ0へ戻す（Q40）。チームの勢い（#863）とは別物で二重に効かせない
+# ΔU は自校だけ（合宿・選手間イベント）。週ごとに3.5%ずつ0へ戻す（Q40・#2038で10%から）。チームの勢い（#863）とは別物で二重に効かせない
 cohesion:
   # U0（顔ぶれの土台）＝50＋各項の「ふつうの部」からの差（Q54 決着: 顔ぶれだけで U0≥70 が上位約15%・U0<30 が下位約15%）。
   # 基準（*_neutral）は全国の AI校のベンチ入りメンバーの平均。割合の分母はベンチ入り全員・性格を持たない手組みの選手は数えない。
@@ -1082,19 +1082,20 @@ cohesion:
   selfish_share_neutral: 0.385
   lone_wolf_share_weight: 120   # b4: 一匹狼の割合の基準からの差（1人/20人ぶん＝−6）
   lone_wolf_share_neutral: 0.064
-  summer_camp_delta: 6          # 夏合宿（通常）
-  winter_camp_delta: 10         # 冬合宿（強化）
+  summer_camp_delta: 2          # 夏合宿（通常。#2038で1/3に）
+  winter_camp_delta: 3.5        # 冬合宿（強化。#2038で1/3に）
   # issue #1599（オーナー決定2026-11-25）: 選手間イベントの振れ幅は対応ごとに持つ（#945の一律+3/−5を置き換え）。
   #   叱る＝大きく振れる／話を聞く＝小さく安全／主将に任せる＝主将の統率力次第（d主将＝(統率力−49)/幅・主将不在は−1）
   #   任せるの振れ幅 = captain_*_delta_base + captain_*_delta_per_power×d主将
-  scold_improve_delta: 5
-  scold_worsen_delta: -7
-  listen_improve_delta: 2
-  listen_worsen_delta: -2
-  captain_improve_delta_base: 4
-  captain_improve_delta_per_power: 3
-  captain_worsen_delta_base: -5
-  captain_worsen_delta_per_power: 3
+    # issue #2038: 1回の動きを約1/3に（段の幅に対し5〜10回で1段動く幅・比率は #1599 のまま）
+  scold_improve_delta: 1.5
+  scold_worsen_delta: -2.5
+  listen_improve_delta: 0.7
+  listen_worsen_delta: -0.7
+  captain_improve_delta_base: 1.3
+  captain_improve_delta_per_power: 1
+  captain_worsen_delta_base: -1.7
+  captain_worsen_delta_per_power: 1
   # 選択肢つき選手間イベントの好転の確率（#945・設計書23 §3.3。d軸＝(軸−50)/50、式は EventChoiceResolver）
   #   叱る = scold_base + scold_receptiveness_weight×d素直 ／ 聞く = listen_base + …×d素直 + …×d姿勢
   #   任せる = captain_base + captain_power_slope×d主将 + captain_subject_leadership_weight×d統率
@@ -1113,7 +1114,7 @@ cohesion:
   captain_power_slope: 0.26
   choice_captain_power_scale: 25
   captain_subject_leadership_weight: -0.11
-  weekly_decay: 0.10
+  weekly_decay: 0.035           # #2038: 週3.5%ずつ0へ戻す（旧10%。1回の分を小さくした代わりに戻りも遅くして積み重ねを残す）
   high_threshold: 70            # U≥これで動揺の発生閾値 +1
   low_threshold: 30             # U<これで −1
   messenger_per_cohesion: 0.10  # 伝令の効き 1 + c1×(U−50)/50（U=80 で+6%）

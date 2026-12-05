@@ -13,7 +13,7 @@ namespace KokoSim.Unity.Shell
     /// （<see cref="Cohesion.ForTeam(Team, CohesionCoefficients)"/>）を呼ぶだけで、
     /// 画面は値を数字で出さず「チーム状態」の言葉5段にする（issue #1600・#731）。自校だけ（相手校には出さない＝Q37）。
     /// バッテリーの相性は画面に出さない（説明なしのランクは何か分からない・issue #1590）。
-    /// 言葉の境目 70／30 は試合の効きの境目（<see cref="CohesionCoefficients.HighThreshold"/>／<see cref="CohesionCoefficients.LowThreshold"/>）から引く。
+    /// 言葉の境目は 85／60／40／30。いちばん下の 30 だけ試合の効きの境目（<see cref="CohesionCoefficients.LowThreshold"/>）から引く。
     /// </summary>
     /// <summary>チーム状態（結束の言葉5段）。良い順。</summary>
     public enum TeamStateLevel { Best, Good, Normal, Bad, Worst }
@@ -36,16 +36,21 @@ namespace KokoSim.Unity.Shell
             return Cohesion.ForTeam(team, captain, CohesionCoeff);
         }
 
-        /// <summary>言葉の「とても良い」と「普通」の区切り（表示用）。効きの境目 70／30 は係数から引く。</summary>
+        /// <summary>
+        /// 言葉の段の境目（表示用・issue #2038）。ふつうの部（U0≈50）が「まあまあ」の真ん中（40〜60）に居るよう
+        /// 「ええ感じ」は60から・「まあまあ」は40から。試合の効きの境目（HighThreshold 70／LowThreshold 30）とは別で、
+        /// 効きの境目は動かしていない（動揺の起きやすさ＝Heavy の帯は不変）。
+        /// </summary>
         public const double BestFrom = 85.0;
-        public const double NormalFrom = 50.0;
+        public const double GoodFrom = 60.0;
+        public const double NormalFrom = 40.0;
 
-        /// <summary>結束 U（0〜100）の段。境目は 85／70／50／30（70・30 は係数＝試合の効きの境目）。</summary>
+        /// <summary>結束 U（0〜100）の段。境目は 85／60／40／30（30 は係数＝試合の効きの境目）。</summary>
         public static TeamStateLevel TeamStateOf(double u, CohesionCoefficients c = null)
         {
             c = c ?? CohesionCoeff;
             if (u >= BestFrom) return TeamStateLevel.Best;
-            if (u >= c.HighThreshold) return TeamStateLevel.Good;
+            if (u >= GoodFrom) return TeamStateLevel.Good;
             if (u >= NormalFrom) return TeamStateLevel.Normal;
             if (u >= c.LowThreshold) return TeamStateLevel.Bad;
             return TeamStateLevel.Worst;
