@@ -3481,6 +3481,9 @@ public static class CoefficientsLoader
         // 腕の振り（#2062）。
         public double PitcherArmDeceptionSigmaLv { get; set; } = D.PitcherArmDeceptionSigmaLv;
         public double PitcherArmDeceptionClipLv { get; set; } = D.PitcherArmDeceptionClipLv;
+        // 回転効率（#2054）。
+        public double PitcherSpinEfficiencySigmaPct { get; set; } = D.PitcherSpinEfficiencySigmaPct;
+        public double PitcherSpinEfficiencyClipPct { get; set; } = D.PitcherSpinEfficiencyClipPct;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3628,6 +3631,8 @@ public static class CoefficientsLoader
             PitcherAttackClipLv = PitcherAttackClipLv,
             PitcherArmDeceptionSigmaLv = PitcherArmDeceptionSigmaLv,
             PitcherArmDeceptionClipLv = PitcherArmDeceptionClipLv,
+            PitcherSpinEfficiencySigmaPct = PitcherSpinEfficiencySigmaPct,
+            PitcherSpinEfficiencyClipPct = PitcherSpinEfficiencyClipPct,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,

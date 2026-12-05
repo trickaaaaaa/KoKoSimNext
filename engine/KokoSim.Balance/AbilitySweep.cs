@@ -303,6 +303,10 @@ public static class AbilitySweep
         var f = (metrics ? AbilityMetricMatrix.WithTeamId(focus) : focus) with { Tactics = brain };
         var logs = metrics ? new GameEventLog[games] : null;
         var o = opponent with { Tactics = brain };
+        // 記録の見出しに、変えたチームの回転数の行（E2・E11・F5・F15 の分母）を載せる。実ゲームの記録（AnalyticsEventStore.Record）と
+        // 同じ PitchSpinLines。相手（ID 無し）は行を持たない。先攻・後攻で向きが変わるので2通り作っておく。
+        var spinsAway = metrics ? PitchSpinLines.Of(f, true, ctx.Pitching, ctx.Batting.AbilityEffect) : null;
+        var spinsHome = metrics ? PitchSpinLines.Of(f, false, ctx.Pitching, ctx.Batting.AbilityEffect) : null;
 
         var root = new Xoshiro256Random(seed);
         var forks = new IRandomSource[games];
@@ -321,7 +325,8 @@ public static class AbilitySweep
                     : GameEngine.Play(o, f, ctx, forks[i]);
                 AddSide(local.F, r, away: focusAway);
                 AddSide(local.O, r, away: !focusAway);
-                if (logs is not null) logs[i] = GameEventFactory.From(r, AbilityMetricMatrix.HeaderFor(i, focusAway));
+                if (logs is not null)
+                    logs[i] = GameEventFactory.From(r, AbilityMetricMatrix.HeaderFor(i, focusAway) with { Spins = focusAway ? spinsAway! : spinsHome! });
                 // 延長上限まで行って決着しない試合（引き分け）＝極端な値で試合が終わらなくなっていないかの目安
                 var capped1 = r.AwayRuns == r.HomeRuns
                               && Math.Max(r.AwayLineScore.Count, r.HomeLineScore.Count) >= ctx.MaxInnings ? 1L : 0L;

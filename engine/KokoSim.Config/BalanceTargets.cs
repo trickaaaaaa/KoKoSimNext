@@ -136,7 +136,7 @@ public sealed record LowTierMercyTargets
 public sealed record LowTierTargets
 {
     /// <summary>自校の得点（ほぼ互角の相手＝強度40）。</summary>
-    public Band ManagerRunsVsE40 { get; init; } = new(5, 8);
+    public Band ManagerRunsVsE40 { get; init; } = new(5, 8.5);
     /// <summary>自校の得点（1ティア上＝強度50）。</summary>
     public Band ManagerRunsVsD50 { get; init; } = new(2.8, 5.4);
     /// <summary>自校の得点（2ティア上＝強度60）。</summary>

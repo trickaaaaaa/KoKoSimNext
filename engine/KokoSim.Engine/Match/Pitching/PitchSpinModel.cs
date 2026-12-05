@@ -118,6 +118,15 @@ public static class PitchSpinModel
     public static Vector3D ForThrower(Vector3D spin, Handedness throws)
         => throws == Handedness.Left ? spin : new Vector3D(spin.X, -spin.Y, spin.Z);
 
+    /// <summary>
+    /// 変化に使う回転（回転効率・issue #2054）: 回転ベクトルを (1＋<paramref name="efficiencyPct"/>/100) 倍する（向きは変えない）。
+    /// <b>記録する回転数（E2・F5・<see cref="SpinFor"/> の値）は掛ける前</b>で、判定の特徴量の表（<see cref="TrajectoryFeatureTable"/>）と
+    /// 観測の弾道（<see cref="PitchSimulator"/>）はどちらも掛けた後を引く＝判定と 3D の曲がりが同じ回転から出る。
+    /// 効率0（平均の投手）は掛け算をしない＝従来と1ビットも変わらない。
+    /// </summary>
+    public static Vector3D MovementSpin(Vector3D spin, double efficiencyPct)
+        => efficiencyPct == 0.0 ? spin : spin * (1.0 + efficiencyPct / 100.0);
+
     /// <summary>回転ベクトル → (回転数[rpm], 回転軸[deg])。<see cref="PitchSpec.SpinFromRpmAndTilt"/> の逆
     /// （回転0は軸0）。</summary>
     public static (double Rpm, double TiltDeg) ToRpmAndTilt(Vector3D spin)

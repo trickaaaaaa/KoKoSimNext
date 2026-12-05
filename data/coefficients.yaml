@@ -2642,6 +2642,9 @@ roster:
   # 腕の振り（issue #2062・表示Lv・平均の値＝表示の平均43）。σ は ability-readability で決めた（差σ＝13 の2人を PC7@G16 で2.5年・設計書25 §4.7）。打ち切りは2σ。
   pitcher_arm_deception_sigma_lv: 13.0
   pitcher_arm_deception_clip_lv: 26.0
+  # 回転効率（投手・#2054）: 変化に使う回転数＝回転数×(1＋値/100)[%]（＋＝よく曲がる）。記録する回転数（E2）は変えない。σ は承認の出発点（読み取りは σ 1% でも3年以内）。
+  pitcher_spin_efficiency_sigma_pct: 5.0
+  pitcher_spin_efficiency_clip_pct: 10.0
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝

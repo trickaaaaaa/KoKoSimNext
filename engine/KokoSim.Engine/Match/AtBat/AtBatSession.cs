@@ -788,7 +788,8 @@ public sealed class AtBatSession
             .Add(HiddenTraitCatalog.PitcherGroundball.Id, HiddenInSigma(HiddenTraitCatalog.PitcherGroundball))   // 同上
             .Add(HiddenTraitCatalog.PitcherAttack.Id, _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherAttack)))   // 台帳の物差し（表示＋Δ）
             .Add(HiddenTraitCatalog.PitcherArmDeception.Id,
-                _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherArmDeception)));   // 腕の振り（#2062）: 同上
+                _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherArmDeception)))   // 腕の振り（#2062）: 同上
+            .Add(HiddenTraitCatalog.SpinEfficiency.Id, HiddenInSigma(HiddenTraitCatalog.SpinEfficiency));   // 回転効率（#2054）: 台帳の物差し（生成のσ）
     }
 
     /// <summary>投手の隠し能力（物理量）を台帳の物差し（生成のσ）で読む（トレースの入力の袋）。</summary>
@@ -807,7 +808,10 @@ public sealed class AtBatSession
             .Add("arm_deception_lv", plan.ArmDeceptionLv)   // 腕の振り（issue #2062）: 実効Lvの平均からのずれ（変化球だけ0でない）
             .Add("release_to_plate_m", PitchReaction.ReleaseToPlateM(_pitcher, _ctx.Mound.ReleaseToPlateDistanceM))
             .Add("spin_tilt_deg", PitchSpinModel.ToRpmAndTilt(SpinForPlan(plan.Type)).TiltDeg)
-            .Add("aim_attack_shift_sigma", plan.AimAttackShiftSigma);   // 攻め・かわしの狙いのずれ（σ・正＝四隅へ）
+            .Add("aim_attack_shift_sigma", plan.AimAttackShiftSigma)   // 攻め・かわしの狙いのずれ（σ・正＝四隅へ）
+            // 回転効率（issue #2054）: 記録する回転数と、変化に使う回転数（＝記録×(1＋効率/100)）。
+            .Add("spin_rpm", PitchSpinModel.ToRpmAndTilt(RecordedSpinForPlan(plan.Type)).Rpm)
+            .Add("movement_rpm", PitchSpinModel.ToRpmAndTilt(SpinForPlan(plan.Type)).Rpm);
         if (pitchout || _lastPitchFeatures is not { } features) return bag;
 
         bag.Add("whiff_p", ContactModel.WhiffProbability(
@@ -871,20 +875,27 @@ public sealed class AtBatSession
         // 変化球は同じ投手のストレートからの外れで判定する（issue #911・Batting.PitchDeception）。比べるストレートは
         // この1球と同じ球速サンプル（球種の球速比を掛ける前）・その投手の球威で投げた1球＝球速差は飛翔時間の差で入る。
         // 表引きだけ（RNG非消費）。
+        // 比べるストレートも回転効率（issue #2054）を掛けた後＝打者が見ているこの投手のストレートの曲がり。
         var fastballKmh = plan.VelocityKmh / _ctx.Pitching.AxisFor(plan.Type).SpeedRatio;
+        var fbSpin = PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
         var fb = TrajectoryFeatureTable.LookupFeatures(
-            _ctx.Aerodynamics, _ctx.Mound,
-            PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows),
-            fastballKmh);
+            _ctx.Aerodynamics, _ctx.Mound, PitchSpinModel.MovementSpin(fbSpin, SpinEfficiencyPct()), fastballKmh);
         var fbRef = new FastballReference(fb.InducedVerticalBreakM, fb.InducedHorizontalBreakM, fb.FlightTimeSeconds);
         if (!spread) return features with { Fastball = fbRef };
 
         // 球威・キレの差の基準（issue #2029）: 球威50のストレート（比べるストレートと同じ球速）と、
         // キレ50の同じ球種（この1球と同じ球速・同じストレートから測った外れ）。表引きだけ（RNG非消費）。
+        // 基準は回転効率0（平均の投手）＝効率の差も変化量の差として空振りに出る。効率0なら比べるストレートそのもの。
         var nominalFb = TrajectoryFeatureTable.LookupFeatures(
             _ctx.Aerodynamics, _ctx.Mound, NominalSpin(PitchType.Fastball), fastballKmh);
+        var nominalFbRef = fbRef;
+        if (SpinEfficiencyPct() != 0.0)
+        {
+            var plainFb = TrajectoryFeatureTable.LookupFeatures(_ctx.Aerodynamics, _ctx.Mound, fbSpin, fastballKmh);
+            nominalFbRef = new FastballReference(plainFb.InducedVerticalBreakM, plainFb.InducedHorizontalBreakM, plainFb.FlightTimeSeconds);
+        }
         var nominalPitch = TrajectoryFeatureTable.LookupFeatures(
-            _ctx.Aerodynamics, _ctx.Mound, NominalSpin(plan.Type), plan.VelocityKmh) with { Fastball = fbRef };
+            _ctx.Aerodynamics, _ctx.Mound, NominalSpin(plan.Type), plan.VelocityKmh) with { Fastball = nominalFbRef };
         return features with
         {
             Fastball = fbRef,
@@ -894,7 +905,7 @@ public sealed class AtBatSession
 
     /// <summary>
     /// 空振りの差の基準に使う回転（issue #2029）: ストレートは球威50、変化球はキレ50（比べるストレートはこの投手の球威のまま）。
-    /// 投げ手・投法はこの投手と同じ。
+    /// 投げ手・投法はこの投手と同じ。回転効率（issue #2054）は掛けない＝平均の投手の球。
     /// </summary>
     private Core.Vector3D NominalSpin(PitchType type)
         => type == PitchType.Fastball
@@ -910,11 +921,19 @@ public sealed class AtBatSession
     }
 
     /// <summary>
-    /// 球種の回転ベクトル（観測用 <see cref="ComputeTrajectory"/> と判定用 <see cref="ComputeFeatures"/> で共有）。
+    /// 球種の変化に使う回転ベクトル（観測用 <see cref="ComputeTrajectory"/> と判定用 <see cref="ComputeFeatures"/> で共有）。
     /// 式は <see cref="PitchSpinModel.SpinFor"/>: ストレートは球威(Power)、変化球はキレ(Sharpness)＝ストレートからの
     /// 回転の外れの大きさ（issue #274/#911）。能力は <see cref="PitcherAttributes.EffectiveRepertoire"/>（寝かせ済み）から読む。
+    /// 最後に回転効率（issue #2054・<see cref="PitchSpinModel.MovementSpin"/>）を掛ける＝記録する回転数（<see cref="RecordedSpinForPlan"/>）とは別。
     /// </summary>
     private Core.Vector3D SpinForPlan(PitchType type)
+        => PitchSpinModel.MovementSpin(RecordedSpinForPlan(type), SpinEfficiencyPct());
+
+    /// <summary>この投手の回転効率[%]（issue #2054・平均0）。</summary>
+    private double SpinEfficiencyPct() => _pitcher.Hidden.Get(HiddenTraitCatalog.SpinEfficiency);
+
+    /// <summary>記録する回転（E2・F5 と同じ <see cref="PitchSpinModel.SpinFor"/> の値・回転効率を掛ける前）。</summary>
+    private Core.Vector3D RecordedSpinForPlan(PitchType type)
     {
         var sharpness = 50;
         foreach (var slot in _pitcher.EffectiveRepertoire)
