@@ -72,11 +72,20 @@ public static class HiddenTraitCatalog
         "pitcher_heavy_ball", "投手:球の重さ", HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "%",
         0x2055UL, 0.01, c => c.PitcherHeavyBallSigmaPct, c => c.PitcherHeavyBallClipPct);
 
+    /// <summary>
+    /// ゴロ・フライを打たせる（投手・issue #2056）。打たれた打球の角度の中心を、打者の弾道の項の隣で<b>引く</b>
+    /// （<see cref="Match.Batting.ContactModel.Resolve"/>）。＋＝ゴロを打たせる（角度が下がる）。単位は°・平均0。
+    /// </summary>
+    public static readonly HiddenTraitDefinition PitcherGroundball = new(
+        "pitcher_groundball", "投手:ゴロを打たせる", HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "°",
+        0x2056UL, 0.01, c => c.PitcherGroundballSigmaDeg, c => c.PitcherGroundballClipDeg);
+
     /// <summary>定義表（第1陣 #2045 から行が入る）。<b>新しい行は末尾に足す</b>。</summary>
     public static readonly IReadOnlyList<HiddenTraitDefinition> All = new[]
     {
         PullTendency,
         HeavyBall,
+        PitcherGroundball,
     };
 
     /// <summary>Id で引く。無ければ null。</summary>
