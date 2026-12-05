@@ -8,6 +8,7 @@
     左右非対称（issue #959）: --wing の代わりに --left 97 --right 99（+X 側＝一塁側＝右翼）
     例: python3 -I tools/stadium-import.py ~/Downloads/hokkaido-ballpark.obj data/stadiums/hokkaido_ballpark --left 97 --right 99 --center 121
     焼き済みの OBJ だけ直す（元モデルが無いとき）: python3 -I tools/stadium-import.py --retrofit-foul-lines data/stadiums/koshien
+                                               python3 -I tools/stadium-import.py --retrofit-coach-boxes data/stadiums/koshien
 
 出力: <out_base>.obj / .mtl / .seats.tsv（tools/stadium-gen.py と同じ書式＝DuelStadiumBaker がそのまま焼ける）
 
@@ -19,6 +20,7 @@
 外部モデルは層を数cmずつ積んでいるが、
      ゲームは選手の足を y=0 に置くので、そのままだと内野で足が埋まる。重なり順は保つ
   3. 判定と照合する部品（マウンド・投手板・塁・本塁）を standard の検証済み部品に差し替える。コーチスボックスの枠も standard のを足す
+     3b. 外部モデルが白線に描いている四角いコーチスボックスは抜く（standard のコの字と重なって四角に見える）
      （外部モデルの一塁ベースは中心が塁線上＝半分ファウル側にはみ出す置き方で、検証に落ちる）
   4. 透過の部位（防球ネット等）を捨てる（球場のシェーダは不透明の単色で塗るので壁になる）
   5. ゲームが名前で探す部位の名前を standard に揃える（fence_outfield / stand_* / backscreen / scoreboard）
@@ -219,9 +221,81 @@ def retrofit_foul_lines(base):
     print(f"{base}: ファウルラインの始点を移した {moved} 本（頂点 {len(edit)}）")
 
 
+COACH_BOX_MARGIN = 0.5   # コの字の枠のまわりに取る余裕[m]（外部モデルの枠は数cmずれて重なっている）
+
+
+def coach_box_ranges(coach_tris):
+    """コーチスボックス（standard のコの字）の三角形から、側ごとの枠の範囲を出す。
+    座標は塁線に沿う長さ a と、ファウル側への距離 o（tools/stadium-gen.py の at(a, o) の逆）。
+    戻り値は {sx: (amin, amax, omin, omax)}（sx=+1 一塁側・-1 三塁側）。"""
+    q2 = math.sqrt(2.0)
+    out = {}
+    for tri in coach_tris:
+        for x, _, z in tri:
+            sx = 1 if x > 0 else -1
+            a, o = (sx * x + z) / q2, (sx * x - z) / q2
+            r = out.get(sx)
+            out[sx] = (a, a, o, o) if r is None else (min(r[0], a), max(r[1], a), min(r[2], o), max(r[3], o))
+    return out
+
+
+def inside_coach_box(tri, ranges):
+    """三角形の頂点がすべて、どちらかの側のコーチスボックスの枠（余裕込み）に入っているか。"""
+    q2 = math.sqrt(2.0)
+    for sx, (a0, a1, o0, o1) in ranges.items():
+        m = COACH_BOX_MARGIN
+        if all(sx * x > 0 and a0 - m <= (sx * x + z) / q2 <= a1 + m and o0 - m <= (sx * x - z) / q2 <= o1 + m
+               for x, _, z in tri):
+            return True
+    return False
+
+
+def drop_model_coach_boxes(faces, coach_tris):
+    """field_lines の三角形 [(mat, tri)] から、コーチスボックスの枠に収まるもの（外部モデルの四角い枠）を抜く。
+    戻り値は (残した三角形, 抜いた数)。ファウルラインなど枠をはみ出す帯は残る。"""
+    ranges = coach_box_ranges(coach_tris)
+    kept = [(m, t) for m, t in faces if not inside_coach_box(t, ranges)]
+    return kept, len(faces) - len(kept)
+
+
+def retrofit_coach_boxes(base):
+    """焼き済みの OBJ（<base>.obj）に 3b だけを当てる（元の外部モデルが手元に無い球場用・retrofit_foul_lines と同じ）。
+    field_lines の `f` 行のうち、コーチスボックスの枠に収まるものを消す。頂点は残す（使われない頂点は焼くときに無視される）。"""
+    path = base + ".obj"
+    V, groups, _ = parse_obj(path)
+    ranges = coach_box_ranges([tuple(V[i] for i in f) for _, f in groups.get("coach_boxes", [])])
+    if not ranges:
+        sys.exit("coach_boxes が無い")
+    with open(path) as fh:
+        lines = fh.read().split("\n")
+    grp, nv, keep, gone = None, 0, [], 0
+    for line in lines:
+        t = line.split()
+        if t and t[0] == "v":
+            nv += 1
+        elif t and t[0] == "o":
+            grp = line.split(None, 1)[1].strip()
+        elif t and t[0] == "f" and grp == "field_lines":
+            idx = [int(s.split("/")[0]) for s in t[1:]]
+            tri = tuple(V[i - 1 if i > 0 else nv + i] for i in idx)
+            if inside_coach_box(tri, ranges):
+                gone += 1
+                continue
+        keep.append(line)
+    if not gone:
+        print(f"{base}: 抜く枠なし（変更なし）")
+        return
+    with open(path, "w") as fh:
+        fh.write("\n".join(keep))
+    print(f"{base}: 外部モデルのコーチスボックスの白線を抜いた（面 {gone}）")
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--retrofit-foul-lines":
         retrofit_foul_lines(sys.argv[2])
+        return
+    if len(sys.argv) == 3 and sys.argv[1] == "--retrofit-coach-boxes":
+        retrofit_coach_boxes(sys.argv[2])
         return
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
@@ -306,6 +380,12 @@ def main():
     for g in REPLACE_TAKE:
         for m, f in sgroups.get(g, []):
             emit(g, "std_" + m, tuple(sV[i] for i in f))
+
+    # 3b. 外部モデルが白線（field_lines）に描いている四角いコーチスボックスを抜く（standard のコの字と重なって四角に見える）
+    if "field_lines" in out and "coach_boxes" in out:
+        out["field_lines"], gone = drop_model_coach_boxes(out["field_lines"], [t for _, t in out["coach_boxes"]])
+        if gone:
+            print(f"外部モデルのコーチスボックスの白線を抜いた: 三角形 {gone}")
 
     # 7. 座席の列
     seat_rows = build_seat_rows(groups, V)

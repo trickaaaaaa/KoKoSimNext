@@ -22,10 +22,12 @@ namespace KokoSim.Unity.Match
 
         // 焼いた球場の地面の部品名。標準球場（tools/stadium-gen.py）と専用モデル（tools/stadium-import.py＝甲子園・神宮ほか）の両方。
         // 専用モデルの芝の大半は turf_base・土は infield_brown（漏れると刈り目の帯だけに質感が乗りまだらに見えた）。
+        // 塁のまわりの土（base_cutout_*）も漏らすと、塁のまわりだけモデルの暗い土の色の丸が残る。
         // ground_apron（専用モデルの舗装）は地面の質感を掛けない
         private static readonly HashSet<string> DirtParts = new HashSet<string>
             { "infield_dirt", "warning_track", "home_circle", "mound",
-              "infield_brown", "warning_zone", "mound_circle", "bullpen_mounds" };
+              "infield_brown", "warning_zone", "mound_circle", "bullpen_mounds",
+              "base_cutout_1b", "base_cutout_2b", "base_cutout_3b" };
         private static readonly HashSet<string> TurfParts = new HashSet<string>
             { "turf_fair", "turf_stripes", "turf_foul", "ground_outer",
               "turf_base", "infield_grass" };
@@ -39,7 +41,7 @@ namespace KokoSim.Unity.Match
         public static float DirtTileM = 2f, TurfTileM = 3f;
 
         /// <summary>土の色（data/stadiums.yaml の <c>soil:</c> の名前 → 表示色）。省略された球場はモデルの土の色のまま。</summary>
-        public static string SoilBlackColor = "#5C4C40", SoilMixedColor = "#806650";
+        public static string SoilBlackColor = "#5C4C40", SoilMixedColor = "#66503F";
         /// <summary>撮影用: 球場データの soil を上書きする（null＝球場データどおり・"model"＝モデルの色のまま・"black"・"mixed"）。</summary>
         public static string GroundSoilOverride = null;
 
