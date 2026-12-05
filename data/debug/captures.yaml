@@ -1600,3 +1600,48 @@ captures:
     duel_seconds: 7
     video: {from: start, to: end, fps: 24}
     overrides: {DuelPitcherArmSlot.Enabled: true}
+
+  # ── 【試作】対決ビューの背景を一枚絵にする（標準球場）。比べる相手は crowd-duel-std-1844（3Dの球場のまま） ──
+  - id: backdrop-duel-std
+    name: "【試作】対決ビューの一枚絵の背景（standard）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard}
+  - id: backdrop-duel-std-soft
+    name: "【試作】対決ビューの一枚絵の背景・ぼかし（standard）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_soft}
+  - id: backdrop-fly-std
+    name: "【試作】一枚絵の背景：守備カメラでは板が出ないこと（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {DuelStageRig.BackdropName: standard}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: backdrop-duel-std-mix
+    name: "【試作】対決ビューの一枚絵の背景・壁はくっきり＋観客はぼかし（standard）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix}
+  # ── 【試作】本塁まわりの地面を絵にする（3Dの地面に貼る＝守備カメラでも同じ地面） ──
+  - id: ground-duel-std
+    name: "【試作】地面の絵＋一枚絵の背景（standard・対決の構図）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDecalName: standard}
+  - id: ground-fly-std
+    name: "【試作】地面の絵：守備カメラでの見え方（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDecalName: standard}
+    shots: [start, start+0.4, flight_end-0.3, flight_end]

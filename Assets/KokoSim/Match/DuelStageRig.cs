@@ -4621,6 +4621,8 @@ namespace KokoSim.Unity.Match
             }
             float halfH = Mathf.Tan(_fovBaseDeg * 0.5f * Mathf.Deg2Rad) * (16f / 9f);
             _camera.fieldOfView = 2f * Mathf.Atan(halfH / aspect) * Mathf.Rad2Deg;
+            UpdateBackdrop();   // 【試作】一枚絵の背景は対決の構図のときだけ出す
+            UpdateGroundDecal();   // 【試作】本塁まわりの地面の絵（3Dの地面に貼る）
         }
 
         public void Dispose()
