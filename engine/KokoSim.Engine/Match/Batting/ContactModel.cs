@@ -209,7 +209,8 @@ public static class ContactModel
         double? pitchFamiliarityLevel = null,
         BattedBallSkillMods skillMods = default,
         double leftExperienceDeficit = 0.0,
-        double sidearmUnfamiliarity = 0.0)
+        double sidearmUnfamiliarity = 0.0,
+        double heavyBallPct = 0.0)
     {
         var whiffProb = WhiffProbability(
             batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit, sidearmUnfamiliarity);
@@ -241,6 +242,9 @@ public static class ContactModel
         var maxExitKmh = coeff.ExitVeloInterceptKmh + batter.Power * coeff.ExitVeloPerPower;
         var veloFactor = VeloFactor(quality, coeff);
         var exitMps = maxExitKmh * veloFactor / 3.6;
+        // 球の重さ（issue #2055・投手の隠し能力）: 当てられた打球の初速だけを落とす（＋＝重い）。満初速（Hard／Med／Soft の物差し）は
+        // そのまま＝重い球は Hard% も下がる。角度・方向は変えない。平均（0%）では掛けない＝今と1ビットも同じ。乱数は引かない。
+        if (heavyBallPct != 0.0) exitMps *= HeavyBallExitFactor(heavyBallPct);
 
         // 品質が低いほど角度が乱れる（ミスショットのゴロ・ポップ）。ミートが良いほど締まる（安打の分業。issue ai-roster-power-top-tier-all-sluggers）。
         var contactTighten = coeff.LaunchAngleSigmaPerContact > 0.0
@@ -290,6 +294,13 @@ public static class ContactModel
         };
         return (ContactOutcome.InPlay, ball);
     }
+
+    /// <summary>
+    /// 球の重さ（issue #2055）による打球初速の倍率＝1 − 値/100。<paramref name="heavyBallPct"/> は投手の隠し能力
+    /// （<see cref="Players.HiddenTraitCatalog.HeavyBall"/>・%・＋＝重い）。平均の投手（0%）で 1。
+    /// ポップフライ（芯の下を叩いた当たり）の初速は専用の分布で引き直すので掛からない。
+    /// </summary>
+    public static double HeavyBallExitFactor(double heavyBallPct) => 1.0 - heavyBallPct / 100.0;
 
     /// <summary>ポップフライ（issue #830 ②）の Fork 用ストリーム番号。</summary>
     private const ulong PopupStreamId = 0x830B0B1UL;

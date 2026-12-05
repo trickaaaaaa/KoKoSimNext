@@ -396,6 +396,9 @@ ability_sensitivity:
     # 打球方向のくせ（issue #2045・見えない能力・単位は生成のσ＝5°）: 引っ張りの中心をずらす。−2σ→+2σ（±10°）を
     # 2点・1000試合・seed42 で実測: B10 Pull% 28.6%→50.4%・B12 Oppo% 24.9%→10.0%。得点は揺れの中（自軍 +0.14）。min は約半分。
     pull_tendency:    { metrics: { B10: { expect: up, min: 0.11 }, B12: { expect: down, min: 0.075 } } }
+    # 球の重さ（issue #2055・見えない能力・単位は生成のσ）: 当てられた打球の初速を (1−値/100) 倍。満初速（Hard/Med/Soft の物差し）は変えない。
+    # 実測と min は設計書25 §4.7（2点・1000試合・seed42）。min は約半分。
+    pitcher_heavy_ball: { defense: { expect: down, min_runs: 1.5 }, metrics: { PB13: { expect: down, min: 3.3 }, PB4: { expect: down, min: 0.088 }, PB1: { expect: down, min: 0.10 } } }
   # 指標の期待（metrics:・設計書25 段階3・issue #1981）: 能力を変えたチームを1人として数えた設計書24 の指標が、20→80 で期待の向きに
   # 最低 min だけ動く（指標の単位。率は 0.05＝5ポイント）。min は Heavy と同じ測り方（2点・1000試合・seed42）の実測の約半分
   # （2026-12-02 実測は out/ability-metrics-1000x2.md・PR に貼った）。主指標は設計書25 §4（2026-12-02 オーナー承認）。
@@ -423,6 +426,7 @@ ability_sensitivity:
     # 打球方向のくせ（#2045）×つなぎの打撃（特殊能力の有無＝低=なし／高=あり）: どちらも打球方向を動かす。くせの向き（Pull%↑・Oppo%↓）が
     # つなぎの打撃の有無で変わらないことを見る（特殊能力の側は相方として置くだけ＝向きの期待は持たない）。
     - { a: pull_tendency,    b: skill_team_batting }
+    - { a: pitcher_heavy_ball, b: "opponent:power" }
   # 極端な値の健全範囲（設計書25 段階5・issue #1983）。台帳の能力を表示1／99（最速は 100／165km/h）にしたチームと全員50のチームを
   # 戦わせ、**どちらのチームの**打率・K%・BB%・本塁打率・1試合の得点もこの範囲に収まる（`ability-sweep --extremes`）。
   # 壊れた値（NaN・全員三振・毎打席本塁打・試合が終わらない）を捕まえる網で、帯のような校正値ではない＝実測（2026-12-03・seed42・300試合）の
