@@ -41,7 +41,7 @@ namespace KokoSim.EditorTools
         // steamcmd の起動設定やログの場所にも出るので、日本語を通さない。ウィンドウの題名は製品名のまま。
         public const string ExeBaseName = "HakkyuKantokuroku";
 
-        // 体験版のビルドから外すフォルダ（issue #1318）。場内放送（VOICEVOX:No.7）は商用の相談が済むまで体験版に入れない。
+        // 体験版のビルドから外すフォルダ（issue #1318）。場内放送（VOICEVOX:九州そら）は体験版に入れない（MatchAnnouncer の注記）。
         // Resources 配下は参照の有無に関係なく全部ビルドに入るため、ビルドの間だけ名前の末尾に ~ を付けて
         // Unity から見えなくし、終わったら必ず戻す（.meta ごと動かすので GUID は変わらず、戻した後の再読み込みは
         // 取り込みキャッシュから復元される）。

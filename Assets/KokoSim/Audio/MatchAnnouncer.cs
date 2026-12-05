@@ -9,20 +9,21 @@ namespace KokoSim.Unity.Audio
     /// 表示専用＝判定・帯には一切関与しない。何を言うか（部品の並び）は engine の
     /// <see cref="KokoSim.Engine.Match.Broadcast.PaAnnouncement"/> が決め、ここは部品をつないで鳴らすだけ。
     ///
-    /// 声は VOICEVOX:No.7（アナウンス）で生成したもの（tools/voicevox-announcements.py で作り直せる）。
-    /// Git 管理外（.gitignore の Assets/KokoSim/Audio/Vendor/）に置き、Resources の <c>Voice/No7/Announce/</c> から読む。
+    /// 声は VOICEVOX:九州そら（ノーマル）で生成したもの（tools/voicevox-announcements.py で作り直せる）。
+    /// Git 管理外（.gitignore の Assets/KokoSim/Audio/Vendor/）に置き、Resources の <c>Voice/KyushuSora/Announce/</c> から読む。
     /// <b>部品が1つでも無ければ黙って鳴らさない</b>（購入素体・効果音と同じ流儀＝ゲームは動く）。
     ///
     /// 部品は1本のクリップにつなぎ、場内放送らしい残響とエコーをかける（尾が消えるまで応援を絞る）。
     /// オン/オフはセーブでなくアプリ設定（PlayerPrefs）＝次の試合・別のセーブでも同じ。オフにしたらその場で止める。
     ///
-    /// <para><b>体験版（KOKOSIM_DEMO）には入れない</b>（issue #1318）。No.7 は「ゲームでの利用」が商用扱いで事前の相談が要り、
-    /// 宣伝用の無料体験版もそれに当たるため。体験版では鳴らさず、オン/オフのスイッチも隠す。
-    /// 声の素材そのものも体験版のビルドから外す（PlayerBuilder が Resources を一時的に外す）。</para>
+    /// <para><b>体験版（KOKOSIM_DEMO）には入れない</b>（issue #1318）。体験版では鳴らさず、オン/オフのスイッチも隠す。
+    /// 声の素材そのものも体験版のビルドから外す（PlayerBuilder が Resources を一時的に外す）。
+    /// もとは No.7（ゲームでの利用は商用扱いで事前の相談が要る）だったための措置。2026-12-05 に商用可の九州そらへ
+    /// 差し替えたので外す理由は無くなったが、体験版に入れるかはオーナーの判断待ち。</para>
     /// </summary>
     public static class MatchAnnouncer
     {
-        private const string Dir = "Voice/No7/Announce/";
+        private const string Dir = "Voice/KyushuSora/Announce/";
         private const string PrefKey = "KokoSim.Settings.Announcer";
 
         private static AnnouncerHost _host;

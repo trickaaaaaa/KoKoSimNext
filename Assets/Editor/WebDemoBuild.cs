@@ -18,8 +18,8 @@ namespace KokoSim.UnityEditorTools
     /// 容量を削るために、**ビルドの間だけ**次を変えて、終わったら必ず元へ戻す（製品版＝Windows には効かせない）:
     ///   ・球場メッシュは <see cref="KeptStadiumModels"/> だけ残す（ほかは Resources の外へ退避＝ビルドに入らない。
     ///     試合では標準の球場を寸法へ伸縮して描く既存の代わりに落ちる＝DuelStageRig.LoadStadiumAsset）
-    ///   ・場内放送の声（VOICEVOX:No.7）を外す。Windows 体験版（PlayerBuilder）と同じ表・同じ隠し方。
-    ///     No.7 は商用の相談が済むまで体験版に入れない（issue #1318。体験版では MatchAnnouncer.Available=false で鳴らない）
+    ///   ・場内放送の声（VOICEVOX:九州そら）を外す。Windows 体験版（PlayerBuilder）と同じ表・同じ隠し方。
+    ///     体験版には入れない（issue #1318。体験版では MatchAnnouncer.Available=false で鳴らない）
     ///   ・曲の取り込みの品質とサンプルレートを下げる（Web には音の機種別設定が無いので既定値を一時的に書き換える。
     ///     効くのは品質で、サンプルレートだけ下げても変わらなかった。品質0.6/22.05kHz の音をオーナーが聞いて確認済み）
     ///   ・写真系の画像（イベント背景・立ち絵・タイトルの水彩）の WebGL 向け最大サイズを下げる（<see cref="TextureCaps"/>）。

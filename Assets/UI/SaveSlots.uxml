@@ -125,7 +125,7 @@
                             </ui:VisualElement>
                             <ui:VisualElement name="credits-row-announcer" class="ss-cr">
                                 <ui:Label class="ss-cr__k" text="場内放送" />
-                                <ui:Label class="ss-cr__v" text="VOICEVOX:No.7" />
+                                <ui:Label class="ss-cr__v" text="VOICEVOX:九州そら" />
                             </ui:VisualElement>
                             <ui:VisualElement class="ss-cr">
                                 <ui:Label class="ss-cr__k" text="3Dモデル（防具・帽子）" />
