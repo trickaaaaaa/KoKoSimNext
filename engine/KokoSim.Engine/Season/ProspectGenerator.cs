@@ -674,6 +674,10 @@ public sealed record RosterCoefficients
     public double PitcherAttackSigmaLv { get; init; } = 13.0;
     /// <summary>攻め・かわしの打ち切り[表示Lv]（±）。外は引き直す。</summary>
     public double PitcherAttackClipLv { get; init; } = 26.0;
+    /// <summary>腕の振り（issue #2062）の生成のσ[表示Lv]。読み取りの表（ability-readability）で決めた（設計書25 §4.7）。</summary>
+    public double PitcherArmDeceptionSigmaLv { get; init; } = 13.0;
+    /// <summary>腕の振り（issue #2062）の打ち切り[表示Lv]（±）。外は引き直す。</summary>
+    public double PitcherArmDeceptionClipLv { get; init; } = 26.0;
 
     /// <summary>打順編成＋DH使用判断（issue #54, 設計書11 §4）。自校・AI校で共有する。</summary>
     public LineupCoefficients Lineup { get; init; } = new();

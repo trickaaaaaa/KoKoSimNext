@@ -266,6 +266,14 @@ public sealed record BattingCoefficients
     /// <summary>同じ側の打者×横手投手のときの追いかけ率（ゾーン外スイング確率）上昇。</summary>
     public double SidearmSameSideChaseBonus { get; init; } = 0.025;
 
+    // --- 腕の振り（隠し能力・issue #2062・設計書25 §4.7） ---
+    // 変化球のときだけ、打者が変化球に気づくのが遅れる＝ボール球を振る・空振りが増える。変化量（弾道）は変えない。
+    // 入力は効きの入口（AbilityEffect.Pitching）を通した実効Lvの平均からのずれ（PitchPlan.ArmDeceptionLv）＝平均の投手・ストレートは0。
+    /// <summary>腕の振りの実効Lv 1あたりの、変化球の追いかけ率（ゾーン外スイング確率）の上昇。</summary>
+    public double ArmDeceptionChasePerLevel { get; init; } = 0.0045;
+    /// <summary>腕の振りの実効Lv 1あたりの、変化球の空振り対数オッズの上昇。</summary>
+    public double ArmDeceptionWhiffPerLevel { get; init; } = 0.030;
+
     /// <summary>
     /// コンタクトのうちファウルになる割合。方位角が±45°を越えて幾何的にファウルになる分は別枠で、
     /// issue #262 で打球方向が広がった結果その別枠が増えたため、ここを 0.40→0.35 に下げて総ファウル率を保つ。

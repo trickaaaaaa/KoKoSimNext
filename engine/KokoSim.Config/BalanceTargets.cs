@@ -403,8 +403,11 @@ public static class BalanceTargetsLoader
             var metrics = new Dictionary<string, MetricExpectation>();
             foreach (var (metricId, m) in a.Metrics ?? new Dictionary<string, MetricDto>())
             {
-                if (!catalog.Definitions.Any(x => x.Id == metricId))
+                // 「指標×切り口」のキー（例 PC7@G16・設計書25 §2.3）は指標の番号と切り口の両方を確かめる。
+                if (!catalog.Definitions.Any(x => x.Id == MetricKeys.MetricIdOf(metricId)))
                     throw new InvalidDataException($"ability_sensitivity.{id}.metrics.{metricId}: MetricCatalog に無い指標 Id");
+                try { MetricKeys.Parse(metricId); }
+                catch (ArgumentException e) { throw new InvalidDataException($"ability_sensitivity.{id}.metrics.{metricId}: {e.Message}"); }
                 metrics[metricId] = new MetricExpectation(Dir(m.Expect, $"{id}.metrics.{metricId}"), m.Min);
             }
             abilities[id] = new AbilityExpectation

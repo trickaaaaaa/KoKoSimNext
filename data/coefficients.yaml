@@ -247,6 +247,10 @@ batting:
   # 反対側の打者）は常に0＝1ビットも変わらない。係数は控えめ（対左経験より小さい）。
   sidearm_same_side_whiff_bonus: 0.10
   sidearm_same_side_chase_bonus: 0.025
+  # 腕の振り（隠し能力・issue #2062・設計書25 §4.7）: 変化球のときだけ、打者が気づくのが遅れる＝ボール球を振る・空振りが増える。
+  # 変化量（弾道）は変えない。入力は効きの入口（ability_effect の pitching）を通した実効Lvの平均からのずれ＝平均の投手・ストレートは0。
+  arm_deception_chase_per_level: 0.0045   # 実効Lv 1あたりの追いかけ率の上昇（選球眼の chase_discipline_slope と同じ＝1Lv ずつ打ち消し合う）
+  arm_deception_whiff_per_level: 0.030    # 実効Lv 1あたりの空振り対数オッズの上昇（ミートの whiff_contact_slope と同じ）
   foul_share: 0.35               # コンタクト中のファウル割合（方位角±45°超の幾何ファウルは別枠, issue #262）
   # 球速→球威。基準はリーグ平均投手の平均リリース球速（最速132 − 平均ドロップ4）に置き、
   # 傾きは「球速1レベル ≈ ミート1レベル」になるよう 0.030 ÷ 0.47(km/h per level) ≈ 0.064 とする。
@@ -2635,6 +2639,9 @@ roster:
   # 攻め・かわし（issue #2061・表示Lv・平均の値＝表示の平均43）。σ は ability-readability で決めた（差σ＝13 の2人を Zone% で2.7年・設計書25 §4.7）。打ち切りは2σ。
   pitcher_attack_sigma_lv: 13.0
   pitcher_attack_clip_lv: 26.0
+  # 腕の振り（issue #2062・表示Lv・平均の値＝表示の平均43）。σ は ability-readability で決めた（差σ＝13 の2人を PC7@G16 で2.5年・設計書25 §4.7）。打ち切りは2σ。
+  pitcher_arm_deception_sigma_lv: 13.0
+  pitcher_arm_deception_clip_lv: 26.0
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝
