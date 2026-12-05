@@ -3,6 +3,8 @@ paths:
   - "engine/KokoSim.Engine/Players/**"
   - "engine/KokoSim.Engine/Match/**"
   - "engine/KokoSim.Balance/AbilitySweep.cs"
+  - "engine/KokoSim.Balance/GrowthShape.cs"
+  - "engine/KokoSim.Engine/Season/TrainingMenu.cs"
   - "data/coefficients.yaml"
   - "data/skills.yaml"
   - "data/balance-targets.yaml"
@@ -16,6 +18,8 @@ paths:
 ## 新しい能力を足すときの手順（順番を守る）
 
 1. **意味・影響する結果・向き・中間の値を先に決める**。設計書25 §4 の形で節を書く（読む場所・中間の値・主指標と向き・頭打ち）
+   - **育ち方も決める**: 「生まれつき／専用の練習／実戦」のどれで伸びるか（設計書25 §4.8）。既存メニューの副効果に足さない
+     （見える能力と一緒に伸びて丸い選手しかできず、成績からも読み分けられなくなる）
 2. `Player`（または `PitcherAttributes`）にプロパティを足し、解決式で読む。効きの入口を通す（不変条件1）
 3. 中間の値を計算した所で、1球トレースの袋に1行入れる（設計書25 §2.5）。入力の能力は `AtBatSession.TraceInputs`、
    途中の値は `AtBatSession.TraceMids` に `.Add("名前", 値)` を1行（乱数を使わない値・解決済みの値の写しだけ。`CaptureTrace` のときだけ呼ばれる）。
@@ -27,6 +31,10 @@ paths:
 6. `data/balance-targets.yaml` の `ability_sensitivity.abilities.<id>.metrics` に指標の期待を書く。`min` は
    `ability-sweep --metrics --steps 2 --games 1000 --only <id>` の実測の約半分。均一チームでは見えない能力だけ、`inert_exempt` に理由を書く
    （理由は3種類だけ＝設計書25 §2.4）。効く状況が要るなら `AbilitySweep.Scenes` に場面を足す（相手を書き換えるなら `opponentPrelude`）
+7. **育成の相関を見る**（設計書25 段階7・issue #2065）: `growth-shape --years 3 --seed 42 --report out/growth-shape.md` で、
+   新しい能力がほかの能力と卒業時に強く相関していないか（§3 の見張り・`growth_shape.correlation_watch`）、尖った型
+   （`growth_shape.archetypes`）が残っているかを見る。新しい能力に練習メニューを足したら、その能力を使う尖った型を yaml に1行足す。
+   見張りは今は表示のみ（閾値は実測を見て監督と決める）。足し終えたら `correlation_watch.baseline` には**載せない**（後から足した能力として見張り続ける）
 
 **テストが無い状態で「実装完了」と言わない**。台帳と期待を書き忘れると日常ループが赤くなる（設計書25 §2.2）。
 

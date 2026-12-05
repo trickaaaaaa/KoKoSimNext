@@ -43,6 +43,7 @@ internal static class CommandLine
             "ability-sweep" => RunAbilitySweep(args[1..]),
             "ability-readability" => RunAbilityReadability(args[1..]),
             "save-growth" => RunSaveGrowth(args[1..]),
+            "growth-shape" => RunGrowthShape(args[1..]),
             "skill-acquisition" => RunSkillAcquisition(args[1..]),
             "pitch-around" => RunPitchAround(args[1..]),
             "sidearm-profile" => RunSidearmProfile(args[1..]),
@@ -467,6 +468,49 @@ internal static class CommandLine
         {
             Console.WriteLine(report);
         }
+        return 0;
+    }
+
+    /// <summary>育成の形（設計書25 段階7・issue #2065）: 練習の当て方ごとに新入生を育て、相関・尖った型の割合・強さを出す。</summary>
+    private static int RunGrowthShape(string[] args)
+    {
+        var o = new GrowthShape.Options();
+        string? reportPath = null;
+        string? targetsPath = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--years": o = o with { Years = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--schools": o = o with { Schools = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--games-per-school": o = o with { GamesPerSchool = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--diagnose-games": o = o with { DiagnoseGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--judge-schools": o = o with { JudgeSchools = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--seed": o = o with { Seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--coefficients": o = o with { CoefficientsPath = RequireValue(args, ref i) }; break;
+                case "--targets": targetsPath = RequireValue(args, ref i); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        targetsPath ??= FindDataFile("balance-targets.yaml");
+        var targets = BalanceTargetsLoader.LoadGrowthShapeFromFile(targetsPath);
+        var result = GrowthShape.Run(o, targets);
+        var report = GrowthShape.Report(result);
+        if (reportPath is not null)
+        {
+            WriteReportFile(reportPath, report);
+            Console.WriteLine($"育成の形のレポートを書き出しました: {reportPath}");
+        }
+        else
+        {
+            Console.WriteLine(report);
+        }
+        foreach (var f in GrowthShape.Failures(result.Shares, targets.MinSurvival))
+            Console.WriteLine($"残る割合が基準を下回った型（seed {o.Seed}・{o.Schools}校）: {f.Spec.Label}（{f.Regimen}）{f.Survival:0.00}");
+        foreach (var j in result.Judged ?? Array.Empty<GrowthShape.SeedAverage>())
+            if (j.Survival < targets.MinSurvival)
+                Console.WriteLine($"Heavy と同じ判定で下回った型: {j.Spec.Label}（{j.Regimen}）{j.Survival:0.00}");
         return 0;
     }
 
@@ -1286,6 +1330,8 @@ internal static class CommandLine
         Console.WriteLine("                  # 能力を1つずつ20/80に振り結果が動くかを見る（issue #840・片側だけ変更・先攻後攻入れ替え）");
         Console.WriteLine("  ability-readability [--games N] [--spread-games N] [--seed S] [--report path] [--only id,id] [--delta 10] [--official-games 10] [--practice-games 15] [--ace-share 0.5]");
         Console.WriteLine("                  # 見えない能力の読み取りやすさ（主指標を何年で読めるか・ほかの能力との混ざり・能力で決まる分。設計書25 段階6・計測のみ）");
+        Console.WriteLine("  growth-shape    [--years 3] [--schools 400] [--games-per-school 10] [--diagnose-games 400] [--judge-schools 2000] [--seed S] [--report path] [--targets data/balance-targets.yaml]");
+        Console.WriteLine("                  # 育成の形: 練習の当て方ごとに新入生を育て、能力の相関・尖った型の割合・尖った育て方の強さを出す（設計書25 段階7・#2065）");
         Console.WriteLine("  save-growth     [--years 10,30,50] [--seed S] [--report path]");
         Console.WriteLine("  skill-acquisition [--schools 100] [--seed S] [--report path]   特殊能力の後天習得・克服・開示の頻度（#1471）");
         Console.WriteLine("                  # 長年プレイのセーブの大きさ・保存/読込の時間（卒業生を丸ごと持つ旧方式と名前の表の新方式・issue #1414）");

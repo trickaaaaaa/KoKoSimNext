@@ -438,3 +438,31 @@ ability_sensitivity:
   # 既知の不具合で今は満たせない項目（除外リスト）。直ったら**外す**（外し忘れは Heavy が「もう通っている」と赤くする）。
   known_defects:
     - { ability: catcher_arm,     side: defense, issue: 838, note: "向きは直った（肩20で相手得点+0.23）が min_runs 0.3 に届かない" }
+
+# --- 育成の形（設計書25 段階7・issue #2065・オーナー決定 2026-12-05） ---
+# 新入生を練習の当て方（お任せ／1つのメニューに集中）ごとに3年育て（SeasonEngine の週次育成＝実ゲームと同じ式）、
+# 卒業時の能力どうしの相関と、尖った選手（ノーコン速球派など）が残る割合を測る（`growth-shape --years 3 --seed 42`）。
+# 能力は台帳（AbilityCatalog）から取る＝台帳に1行足せば相関の表と型の検査に自動で入る。
+growth_shape:
+  # 型の「上位」「下位」＝母集団（投手の能力を含む型は入学時に投手寄りの選手、それ以外は野手寄りの選手）の中の上位／下位 25%。
+  quantile: 0.25
+  # 残る割合＝卒業時の割合 ÷ 入学時の割合。集中育成（各型の focus）で育てたときにこれを下回る型は Heavy（GrowthShapeTests）が赤くする
+  # （2000校×2シード（42・7）の平均）。お任せ・役割ごとのお任せの割合はレポートに出すだけ（2026-12-05 オーナー決定＝作ろうと思えば作れるかを守る）。
+  min_survival: 0.5
+  # 相関の見張り（表示のみ・赤にしない＝この PR の決定）。将来の赤の対象は「台帳に後から足した能力」（下の baseline に無い Id）だけで、
+  # どれかの能力と卒業時 |r| ≥ max_abs_r、または入学時より |r| が max_rise 以上強まったら。閾値は実測を見て監督と決める。
+  correlation_watch:
+    max_abs_r: 0.7
+    max_rise: 0.3
+    # 2026-12-05 時点の台帳の能力（もとから相関がある見える能力どうしは基準線として表に出すだけ）。
+    baseline: [contact, power, launch, discipline, bunt, speed, steal, baserunning, arm, throw_accuracy, fielding, catching,
+               mental, condition, receptiveness, diligence, selflessness, catcher_lead, pitcher_velocity, pitcher_control,
+               pitcher_stamina, pitcher_stuff, pitcher_sharpness, pitcher_sense, pitcher_extension]
+  # 尖った型。1行足せば検査に入る。high／low は台帳の Id（上位／下位）、focus はその型を伸ばす「集中育成」のメニュー
+  # （TrainingMenu の名前。複数なら等分）。
+  archetypes:
+    - { id: wild_fastballer,   label: ノーコン速球派,     high: [pitcher_velocity], low: [pitcher_control],  focus: [VelocityTraining] }
+    - { id: finesse,           label: 技巧派,             high: [pitcher_control],  low: [pitcher_velocity], focus: [Pitching] }
+    - { id: slap_speedster,    label: 非力な俊足巧打,     high: [contact, speed],   low: [power],            focus: [Batting, BaseRunning] }
+    - { id: raw_slugger,       label: 荒削りの長距離砲,   high: [power],            low: [discipline],       focus: [PowerHitting] }
+    - { id: cannon_arm_only,   label: 鉄砲肩だけの守備,   high: [arm],              low: [fielding],         focus: [Throwing] }
