@@ -16,9 +16,9 @@ namespace KokoSim.Unity.Match
     {
         /// <summary>
         /// 一枚絵の名前（<c>Resources/DuelBackdrop_&lt;名前&gt;</c>）。空＝使わない（従来どおり3Dの球場）。
-        /// 撮影レシピの <c>overrides</c> から切り替える。
+        /// 標準球場のモデルを使う球場でだけ出す（監督決定 2026-12-05）。撮影レシピの <c>overrides</c> からも切り替えられる。
         /// </summary>
-        public static string BackdropName = "";
+        public static string BackdropName = "standard_mix";
 
         /// <summary>板を立てる距離[m]（カメラの正面方向）。球審（約80m）より奥・本塁後方の壁（約98m）より手前。</summary>
         private const float BackdropDistM = 97.0f;
@@ -30,12 +30,14 @@ namespace KokoSim.Unity.Match
         private void UpdateBackdrop()
         {
             if (_camera == null) return;
-            if (_backdropBuilt != BackdropName)
+            // 絵は標準球場の形で描いてあるので、専用モデルを持つ球場には出さない（地面の絵と同じ扱い）
+            string name = UsesStandardStadiumModel() ? BackdropName : "";
+            if (_backdropBuilt != name)
             {
                 if (_backdrop != null) Object.DestroyImmediate(_backdrop);
                 _backdrop = null;
-                _backdropBuilt = BackdropName;
-                if (!string.IsNullOrEmpty(BackdropName)) BuildBackdrop();
+                _backdropBuilt = name;
+                if (!string.IsNullOrEmpty(name)) BuildBackdrop(name);
             }
             if (_backdrop == null) return;
 
@@ -50,13 +52,13 @@ namespace KokoSim.Unity.Match
             _backdrop.transform.localScale = new Vector3(2f * halfW, 2f * halfW, 1f);
         }
 
-        private void BuildBackdrop()
+        private void BuildBackdrop(string name)
         {
-            var tex = Resources.Load<Texture2D>("DuelBackdrop_" + BackdropName);
+            var tex = Resources.Load<Texture2D>("DuelBackdrop_" + name);
             var shader = Shader.Find("KokoSim/DuelBackdrop");
             if (tex == null || shader == null)
             {
-                Debug.LogWarning("一枚絵の背景が見つからない: DuelBackdrop_" + BackdropName
+                Debug.LogWarning("一枚絵の背景が見つからない: DuelBackdrop_" + name
                                  + (shader == null ? "（シェーダ KokoSim/DuelBackdrop も無い）" : ""));
                 return;
             }
