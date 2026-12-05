@@ -75,7 +75,7 @@ public static class AbilityPairSweep
     /// 四隅のシードは同じ（共通乱数）。指標も集める。
     /// </summary>
     public static Result Run(IReadOnlyList<AbilityPairSpec> pairs, int games, ulong seed, string? coefficientsPath = null,
-        IReadOnlySet<string>? only = null)
+        IReadOnlySet<string>? only = null, IReadOnlyCollection<string>? splitKeys = null)
     {
         var results = new List<PairResult>(pairs.Count);
         foreach (var spec in pairs)
@@ -88,7 +88,7 @@ public static class AbilityPairSweep
                 var vb = bHigh ? b.Ability.High : b.Ability.Low;
                 var (focus, opponent) = BuildTeams(a, va, b, vb);
                 return AbilitySweep.Measure(spec.Key, $"{a.Label} {va:0} × {b.Label} {vb:0}", 0, focus, opponent,
-                    games, seed, coefficientsPath, metrics: true);
+                    games, seed, coefficientsPath, metrics: true, splitKeys: splitKeys);
             }
             results.Add(new PairResult(spec, a, b, Corner(false, false), Corner(false, true), Corner(true, false), Corner(true, true)));
         }
@@ -172,7 +172,7 @@ public static class AbilityPairSweep
     {
         var c = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
-        string Name(string id) => MetricCatalog.Default.Definitions.FirstOrDefault(d => d.Id == id) is { } d ? $"{id} {d.Name}" : id;
+        string Name(string id) => MetricCatalog.Default.Definitions.Any(d => d.Id == MetricKeys.MetricIdOf(id)) ? $"{id} {MetricKeys.NameOf(MetricCatalog.Default, id)}" : id;
         // 得点は能力を持つチームの攻撃（得点）・守備（失点）。相手側の能力なら、自軍から見ると得点と失点が入れ替わる。
         string MeasureLabel(Effect e) => e.Measure switch
         {

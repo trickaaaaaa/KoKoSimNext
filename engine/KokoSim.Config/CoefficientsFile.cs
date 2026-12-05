@@ -4014,6 +4014,8 @@ public static class CoefficientsLoader
         public double SweetSpotMinDeg { get; set; } = D.SweetSpotMinDeg;
         public double SweetSpotMaxDeg { get; set; } = D.SweetSpotMaxDeg;
         public double CenterHalfWidthDeg { get; set; } = D.CenterHalfWidthDeg;
+        public double VelocityBandMiddleMinKmh { get; set; } = D.VelocityBandMiddleMinKmh;
+        public double VelocityBandFastMinKmh { get; set; } = D.VelocityBandFastMinKmh;
         public double LobHomeRunFactor { get; set; } = D.LobHomeRunFactor;
         public double FipHomeRun { get; set; } = D.FipHomeRun;
         public double FipWalk { get; set; } = D.FipWalk;
@@ -4052,6 +4054,8 @@ public static class CoefficientsLoader
             SweetSpotMinDeg = SweetSpotMinDeg,
             SweetSpotMaxDeg = SweetSpotMaxDeg,
             CenterHalfWidthDeg = CenterHalfWidthDeg,
+            VelocityBandMiddleMinKmh = VelocityBandMiddleMinKmh,
+            VelocityBandFastMinKmh = VelocityBandFastMinKmh,
             LobHomeRunFactor = LobHomeRunFactor,
             FipHomeRun = FipHomeRun,
             FipWalk = FipWalk,

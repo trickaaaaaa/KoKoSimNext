@@ -294,7 +294,8 @@ public static class AbilitySweep
     /// <paramref name="games"/> 試合戦わせる。先攻・後攻は試合ごとに入れ替える。
     /// </summary>
     public static Cell Measure(string id, string label, double value, Team focus, Team opponent,
-        int games, ulong seed, string? coefficientsPath = null, bool metrics = false, IReadOnlySet<string>? stdErrIds = null)
+        int games, ulong seed, string? coefficientsPath = null, bool metrics = false, IReadOnlySet<string>? stdErrIds = null,
+        IReadOnlyCollection<string>? splitKeys = null)
     {
         var ctx = GameSimulation.BuildContext(coefficientsPath) with { Weather = null };
         var brain = new StandardTacticsBrain(ctx.Tactics, ctx.Baserunning);
@@ -338,7 +339,7 @@ public static class AbilitySweep
                 }
             });
 
-        var set = logs is null ? null : AbilityMetricMatrix.Collect(logs, ctx.StrikeZone, stdErrIds);
+        var set = logs is null ? null : AbilityMetricMatrix.Collect(logs, ctx.StrikeZone, stdErrIds, splitKeys);
         return new Cell(id, label, value, games, focusTotal, oppTotal, dp, wp, set, capped);
     }
 
@@ -372,7 +373,7 @@ public static class AbilitySweep
     /// <paramref name="stdErrIds"/> を渡すと指標の揺れはその Id の指標だけ見積もる（Heavy は <see cref="ExpectedMetricIds"/>。null＝全指標）。
     /// </summary>
     public static Result Run(int games, ulong seed, string? coefficientsPath = null, IReadOnlySet<string>? only = null,
-        bool metrics = false, int steps = LadderSteps, IReadOnlySet<string>? stdErrIds = null)
+        bool metrics = false, int steps = LadderSteps, IReadOnlySet<string>? stdErrIds = null, IReadOnlyCollection<string>? splitKeys = null)
     {
         // 打ち間違いの Id は黙って空の表になる（issue #1232）ので、知らない Id があれば止める
         if (only is not null)
@@ -383,7 +384,7 @@ public static class AbilitySweep
                     $"--only に知らない能力 Id: {string.Join(", ", unknown)}（使える Id: {string.Join(", ", Conditions.Select(c => c.Id))}）");
         }
         var opp = UniformTeam("相手校");
-        var baseline = Measure("baseline", "基準（全員50）", BaseLevel, UniformTeam("自校"), opp, games, seed, coefficientsPath, metrics, stdErrIds);
+        var baseline = Measure("baseline", "基準（全員50）", BaseLevel, UniformTeam("自校"), opp, games, seed, coefficientsPath, metrics, stdErrIds, splitKeys);
 
         var abilities = new List<(Condition, Cell, Cell)>(Conditions.Count);
         var ladders = metrics ? new List<(Condition, IReadOnlyList<Cell>)>(Conditions.Count) : null;
@@ -394,7 +395,7 @@ public static class AbilitySweep
             Cell At(double v)
             {
                 var team = Mutate(UniformTeam("自校"), c.Scope, p => c.Apply(c.Prelude?.Invoke(p) ?? p, v));
-                return Measure(c.Id, c.Label, v, c.TeamPrelude?.Invoke(team) ?? team, opponent, games, seed, coefficientsPath, metrics, stdErrIds);
+                return Measure(c.Id, c.Label, v, c.TeamPrelude?.Invoke(team) ?? team, opponent, games, seed, coefficientsPath, metrics, stdErrIds, splitKeys);
             }
             if (ladders is null)
             {
@@ -495,6 +496,11 @@ public static class AbilitySweep
     /// <summary>期待（balance-targets.yaml の <c>metrics:</c>）を書いた指標の Id（全能力の和集合）。Heavy が揺れを見積もる指標。</summary>
     public static IReadOnlySet<string> ExpectedMetricIds(AbilitySensitivityTargets targets)
         => targets.Abilities.Values.SelectMany(a => a.Metrics.Keys).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>yaml の期待にある「指標×切り口」のキー（例 PC7@G16）。掃引はこれだけ切り口で絞った指標を足して出す。</summary>
+    public static IReadOnlySet<string> SplitMetricKeys(AbilitySensitivityTargets? targets)
+        => targets is null ? new HashSet<string>()
+            : ExpectedMetricIds(targets).Where(Engine.Analytics.Metrics.MetricKeys.HasSplit).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>指標の判定の Side（known_defects の side と同じ書き方）。</summary>
     public static string MetricSide(string metricId) => "metric:" + metricId;
@@ -753,7 +759,8 @@ public static class AbilitySweep
     }
 
     private static string MetricName(string id)
-        => Engine.Analytics.Metrics.MetricCatalog.Default.Definitions.FirstOrDefault(d => d.Id == id)?.Name ?? id;
+        => Engine.Analytics.Metrics.MetricCatalog.Default.Definitions.Any(d => d.Id == Engine.Analytics.Metrics.MetricKeys.MetricIdOf(id))
+            ? Engine.Analytics.Metrics.MetricKeys.NameOf(Engine.Analytics.Metrics.MetricCatalog.Default, id) : id;
 
     private static string UnitSuffix(Condition cond) => cond.Unit == "Lv" ? "" : cond.Unit;
 

@@ -186,6 +186,7 @@ dotnet run --project engine/KokoSim.Balance -- \
 | 打席・投球・打球・走塁・守備の記録 | PlateAppearanceEvent / PitchEvent / BattedBallEvent / BaseRunningEvent / FieldingEvent | 設計書24 §9（未実装）。自校の試合だけ残す分析用の記録。1試合ぶん＝GameEventLog、保管＝AnalyticsEventStore。判定（Barrel 等）は持たず閾値から毎回出す |
 | 指標の定義 / 指標の値 | MetricCatalog / MetricValue | 設計書24（未実装）。計算は MetricCalculator が単一ソース＝画面に式を書かない。値は分子・分母・状態（正常／サンプル不足／なし）と組で返す |
 | 切り口 | Split | 設計書24 §8（未実装）。打席・球を数えるか落とすかの条件（対左・得点圏・対強豪など） |
+| 指標×切り口のキー | MetricKeys（`PC7@G16`） | 設計書24 §8.3。切り口で絞った指標を能力の掃引の主指標（yaml の `metrics:`）に書く書き方。球で切る切り口（G14〜G19）は決着した球で打席を数える |
 | 満初速 | MaxExitVelocity | パワーで決まる打球初速の上限（`ContactModel` の maxExitKmh）。Hard／Med／Soft は初速÷満初速で切る（設計書24 §3） |
 | 能力の台帳 / 見える・見えない | AbilityCatalog・AbilityDefinition / AbilityVisibility(Shown/Hidden) | 設計書25。能力1つ＝1行の単一ソース。掃引・期待（yaml）・トレース・設計書25 §4 がここの Id で繋がる。載せ忘れは日常ループで赤 |
 | 隠し能力の定義表 / 値の入れ物 | HiddenTraitCatalog・HiddenTraitDefinition / HiddenTraits（Player.Hidden ほか） | 設計書25 §2.7・親 #2043。隠し能力1つ＝1行で、生成・セーブ（版数を上げず読み込みで欠けた行を埋める）・写し・指紋・台帳が表から回る。持っていない能力は平均の値で読む。書き換えは `Player.WithHidden`（投手能力の写しと揃える） |

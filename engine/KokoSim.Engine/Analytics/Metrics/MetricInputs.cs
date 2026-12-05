@@ -105,10 +105,14 @@ public sealed class MetricInputs
 
     /// <summary>投手として終えた打席（対戦打者。記録）。球種が指定されていれば、その球種で終わった打席だけ。</summary>
     public IReadOnlyList<PlateAppearanceEvent> Faced { get; private set; } = new List<PlateAppearanceEvent>();
+    /// <summary>打たれた打球（<see cref="Faced"/> の打球。R5＝<see cref="Balls"/> と同じ数え方）と、打者が立った打席側。</summary>
+    public IReadOnlyList<(BattedBallEvent Ball, Handedness Side)> FacedBalls { get; private set; } = new List<(BattedBallEvent, Handedness)>();
     /// <summary>投げた球（R4）。球種が指定されていれば、その球種だけ。</summary>
     public IReadOnlyList<PitchEvent> Thrown { get; private set; } = new List<PitchEvent>();
     /// <summary>投げた球の回転数[rpm]（<see cref="Thrown"/> のうち、その試合の見出しに投手×球種の行がある球だけ）。記録の値＝<see cref="Match.Pitching.PitchSpinModel"/> の値。</summary>
     public IReadOnlyList<double> ThrownSpinRpm { get; private set; } = new List<double>();
+    /// <summary>投げた球とその回転数の組（<see cref="ThrownSpinRpm"/> と同じ球。回転あたりの変化量＝E11・F15）。</summary>
+    public IReadOnlyList<(PitchEvent Pitch, double Rpm)> ThrownSpins { get; private set; } = new List<(PitchEvent, double)>();
     /// <summary>投げた球と、その試合の見出しにある投手の投げ方の行（<see cref="Thrown"/> のうち行がある球だけ。E3・E6〜E8）。</summary>
     public IReadOnlyList<(PitchEvent Pitch, PitcherReleaseLine Release)> ThrownReleases { get; private set; } = new List<(PitchEvent, PitcherReleaseLine)>();
     /// <summary>投げた球の総数（R4・全球種）。</summary>
@@ -145,7 +149,7 @@ public sealed class MetricInputs
         bool Pitched(GameEventLog g) => g.PlateAppearances.Any(p => p.IsTop != IsAway(g)
             && ((p.IsResolved && p.PitcherId == id) || p.Pitches.Any(x => x.PitcherId == id)));
         SplitContext ContextOf(System.Func<GameEventLog, bool> appeared)
-            => new(q.Player, c, games.Select((g, i) => (g, i)).Where(x => appeared(x.g))
+            => new(q.Player, c, zone: zone, recency: games.Select((g, i) => (g, i)).Where(x => appeared(x.g))
                 .OrderByDescending(x => x.g.Header.Year).ThenByDescending(x => x.g.Header.Sequence).ThenByDescending(x => x.i)
                 .Select((x, n) => (x.g, n)).ToDictionary(x => x.g, x => x.n, ReferenceComparer.Instance));
         var batCtx = ContextOf(Batted);
@@ -158,7 +162,7 @@ public sealed class MetricInputs
 
         List<PlateAppearanceEvent> pas = new(), faced = new();
         List<PitchEvent> seen = new(), thrown = new();
-        var thrownSpin = new List<double>();
+        var thrownSpin = new List<(PitchEvent, double)>();
         var thrownRelease = new List<(PitchEvent, PitcherReleaseLine)>();
         var balls = new List<(BattedBallEvent, Handedness)>();
         List<int> batTiers = new(), pitTiers = new();
@@ -197,7 +201,7 @@ public sealed class MetricInputs
                         if (q.PitchType is not null && p.Type != q.PitchType) continue;
                         thrown.Add(p);
                         spins ??= SpinsOf(g, away, id);
-                        if (spins.TryGetValue(p.Type, out var rpm)) thrownSpin.Add(rpm);
+                        if (spins.TryGetValue(p.Type, out var rpm)) thrownSpin.Add((p, rpm));
                         if (!releaseLooked) { release = ReleaseOf(g, away, id); releaseLooked = true; }
                         if (release is { } rl) thrownRelease.Add((p, rl));
                     }
@@ -250,7 +254,9 @@ public sealed class MetricInputs
             Batting = batLine is not null ? BattingCounts.From(batLine) : BattingCounts.From(pas, batGames, steals, caught) with { Runs = paless ? scored : (int?)null },
             Pitching = pitLine is not null ? PitchingCounts.From(pitLine) : recorded, RecordedPitching = recorded,
             Errors = fieldLine?.Errors ?? errors,
-            Pas = pas, Seen = seen, Balls = balls, Faced = faced, Thrown = thrown, ThrownSpinRpm = thrownSpin, ThrownReleases = thrownRelease, AllThrown = all,
+            Pas = pas, Seen = seen, Balls = balls, Faced = faced, Thrown = thrown, AllThrown = all,
+            FacedBalls = faced.Where(p => p.BattedBall is { FoulFly: false }).Select(p => (p.BattedBall!, p.BatterSide)).ToList(),
+            ThrownSpins = thrownSpin, ThrownSpinRpm = thrownSpin.Select(x => x.Item2).ToList(), ThrownReleases = thrownRelease,
             BattingOpponentTiers = batTiers, PitchingOpponentTiers = pitTiers,
         };
     }

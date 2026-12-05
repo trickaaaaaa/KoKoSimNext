@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using KokoSim.Engine.Analytics.Events;
+using KokoSim.Engine.Analytics.Metrics;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Season;
 
@@ -12,15 +14,18 @@ public sealed class SplitContext
     private readonly Dictionary<GameEventLog, int> _recency;
 
     /// <param name="recency">本人が出場した試合 → 新しい順の番号（0＝最新）。範囲（通算など）の中で数える。</param>
-    internal SplitContext(PlayerKey player, AnalyticsCoefficients coefficients, Dictionary<GameEventLog, int> recency)
+    internal SplitContext(PlayerKey player, AnalyticsCoefficients coefficients, Dictionary<GameEventLog, int> recency, StrikeZone? zone = null)
     {
         Player = player;
         Coefficients = coefficients;
         _recency = recency;
+        Zone = zone ?? new StrikeZone();
     }
 
     public PlayerKey Player { get; }
     public AnalyticsCoefficients Coefficients { get; }
+    /// <summary>ゾーン（高さ・内外の切り口が使う。指標の計算と同じもの）。</summary>
+    public StrikeZone Zone { get; }
 
     /// <summary>その試合の自校側の選手か（相手校のティアは自校から見た相手のもの）。</summary>
     public bool IsOwnSide(GameEventLog game) => game.Header.SchoolId == Player.SchoolId;
@@ -62,6 +67,15 @@ public sealed class AnalyticsSplit
 
 /// <summary>年度別推移の期（設計書24 §8 G12）。</summary>
 public enum SeasonPeriod { Spring, Summer, Autumn }
+
+/// <summary>球速帯（設計書24 §8 G17）。線は <see cref="AnalyticsCoefficients.VelocityBandMiddleMinKmh"/>・<see cref="AnalyticsCoefficients.VelocityBandFastMinKmh"/>。</summary>
+public enum VelocityBand { Slow, Middle, Fast }
+
+/// <summary>投球の高さ（設計書24 §8 G18）。ゾーンを縦に3等分し、外れた球は近い段に入れる。</summary>
+public enum ZoneHeight { High, Middle, Low }
+
+/// <summary>投球の内外（設計書24 §8 G19）。ゾーンを横に3等分し、打者が立った側を内角にする（R6）。</summary>
+public enum ZoneSide { Inside, Middle, Outside }
 
 /// <summary>設計書24 §8 の切り口。対戦相手強度（G13）は絞り込みでなく平均値なので、指標として持つ。</summary>
 public static class AnalyticsSplits
@@ -120,6 +134,85 @@ public static class AnalyticsSplits
         game: (c, g) => c.IsOwnSide(g)
             && g.Header.OwnGrades.TryGetValue(c.Player.PlayerId, out var at) && at == grade
             && PeriodOf(g.Header, c.Coefficients) == period);
+
+    // ── 球で切る切り口（G14〜G19・2026-12-05 オーナー承認・親 issue #2043） ──
+    // 1球を数える指標はその球で、打席・打球を数える指標は決着した球（打席の最後の球）で判定する（F11 の「その球種で終わった打席」と同じ）。
+    // 申告敬遠は1球も投げないので、どの切り口にも入らない。値ごとの切り口は Id に値を付ける（例 G17.Fast）＝Find で引き直せる。
+
+    /// <summary>G14 球種別（打者は受けた球・投手は投げた球）。</summary>
+    public static AnalyticsSplit OfPitchType(PitchType type)
+        => ByPitch($"G14.{type}", "対" + PitchTypeName(type), (_, p) => p.Type == type);
+
+    /// <summary>G15 対ストレート。</summary>
+    public static readonly AnalyticsSplit Fastball = ByPitch("G15", "対ストレート", (_, p) => p.Type == PitchType.Fastball);
+
+    /// <summary>G16 対変化球＝ストレート以外の8球種（エンジンの区分＝キレで曲がる球。ツーシームを含む）。</summary>
+    public static readonly AnalyticsSplit Breaking = ByPitch("G16", "対変化球", (_, p) => p.Type != PitchType.Fastball);
+
+    /// <summary>G17 球速帯（1球ごとの球速）。</summary>
+    public static AnalyticsSplit OfVelocity(VelocityBand band)
+        => ByPitch($"G17.{band}", band switch { VelocityBand.Slow => "球速帯・遅い", VelocityBand.Middle => "球速帯・中", _ => "球速帯・速い" },
+            (c, p) => VelocityBandOf(p.VelocityKmh, c.Coefficients) == band);
+
+    /// <summary>G18 高さ（高め・真ん中・低め）。</summary>
+    public static AnalyticsSplit OfHeight(ZoneHeight height)
+        => ByPitch($"G18.{height}", height switch { ZoneHeight.High => "高め", ZoneHeight.Middle => "真ん中の高さ", _ => "低め" },
+            (c, p) => HeightOf(c.Zone, p.LocationX, p.LocationY) == height);
+
+    /// <summary>G19 内外（内角・真ん中・外角）。</summary>
+    public static AnalyticsSplit OfSide(ZoneSide side)
+        => ByPitch($"G19.{side}", side switch { ZoneSide.Inside => "内角", ZoneSide.Middle => "真ん中のコース", _ => "外角" },
+            (c, p) => SideOf(c.Zone, p.LocationX, p.LocationY, p.BatterSide) == side);
+
+    private static string PitchTypeName(PitchType t) => t switch
+    {
+        PitchType.Fastball => "ストレート", PitchType.TwoSeam => "ツーシーム", PitchType.Cutter => "カットボール",
+        PitchType.Slider => "スライダー", PitchType.Curve => "カーブ", PitchType.Fork => "フォーク",
+        PitchType.Changeup => "チェンジアップ", PitchType.Shuuto => "シュート", PitchType.Sinker => "シンカー",
+        _ => t.ToString(),
+    };
+
+    public static VelocityBand VelocityBandOf(double kmh, AnalyticsCoefficients c)
+        => kmh >= c.VelocityBandFastMinKmh ? VelocityBand.Fast : kmh >= c.VelocityBandMiddleMinKmh ? VelocityBand.Middle : VelocityBand.Slow;
+
+    /// <summary>高さ。5×5 のマス割り（<see cref="ZoneGrid.Cell5"/>・ゾーン別の図と同じ線）の上2行＝高め・下2行＝低め。</summary>
+    public static ZoneHeight HeightOf(StrikeZone zone, double x, double y)
+        => (ZoneGrid.Cell5(zone, x, y) / ZoneGrid.OuterSize) switch { < 2 => ZoneHeight.High, 2 => ZoneHeight.Middle, _ => ZoneHeight.Low };
+
+    /// <summary>内外。5×5 の左2列・右2列のうち、打者の内角側（<see cref="HandednessExtensions.InsideSign"/>）が内角。</summary>
+    public static ZoneSide SideOf(StrikeZone zone, double x, double y, Handedness batterSide)
+    {
+        var col = ZoneGrid.Cell5(zone, x, y) % ZoneGrid.OuterSize;
+        if (col == 2) return ZoneSide.Middle;
+        var towardPlus = col > 2;
+        return towardPlus == batterSide.InsideSign() > 0 ? ZoneSide.Inside : ZoneSide.Outside;
+    }
+
+    /// <summary>
+    /// 切り口を Id から引く（引数の要らないものと、値を付けた G14・G17〜G19）。G5・G12 は引けない（値が多すぎる・画面の範囲で決まる）。
+    /// 能力の掃引の主指標（<c>PC7@G16</c> の右側）がここを通る。知らない Id は null。
+    /// </summary>
+    public static AnalyticsSplit? Find(string id)
+    {
+        foreach (var s in All) if (s.Id == id) return s;
+        foreach (var s in new[] { VsRightBatter, VsLeftBatter, Fastball, Breaking }) if (s.Id == id) return s;
+        var dot = id.IndexOf('.');
+        if (dot < 0) return null;
+        var (head, value) = (id.Substring(0, dot), id.Substring(dot + 1));
+        return head switch
+        {
+            "G14" when Enum.TryParse<PitchType>(value, out var t) && t.ToString() == value => OfPitchType(t),
+            "G17" when Enum.TryParse<VelocityBand>(value, out var b) && b.ToString() == value => OfVelocity(b),
+            "G18" when Enum.TryParse<ZoneHeight>(value, out var h) && h.ToString() == value => OfHeight(h),
+            "G19" when Enum.TryParse<ZoneSide>(value, out var s) && s.ToString() == value => OfSide(s),
+            _ => null,
+        };
+    }
+
+    /// <summary>球の条件の切り口。打席は決着した球で判定する（球の無い打席＝申告敬遠は入らない）。</summary>
+    private static AnalyticsSplit ByPitch(string id, string name, Func<SplitContext, PitchEvent, bool> pitch) => new(id, name,
+        pa: (c, p) => !p.IntentionalWalk && p.Pitches.Count > 0 && pitch(c, p.Pitches[p.Pitches.Count - 1]),
+        pitch: pitch);
 
     /// <summary>引数の要らない切り口の一覧（G5・G12 は値ごとに作る）。</summary>
     public static readonly IReadOnlyList<AnalyticsSplit> All = new[]

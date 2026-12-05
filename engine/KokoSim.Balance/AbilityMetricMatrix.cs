@@ -70,13 +70,18 @@ public static class AbilityMetricMatrix
     /// <summary>
     /// 記録から、能力を変えたチームの全指標と揺れを出す。<paramref name="stdErrIds"/> を渡すと、揺れはその Id の指標だけ見積もる
     /// （組ごとの評価もその指標だけ＝約90指標×10組の評価が要らない。値は全指標とも出す。null＝全指標の揺れ）。
+    /// 切り口で絞った指標（<see cref="MetricKeys"/> のキー・例 PC7@G16）は、<paramref name="splitKeys"/> と <paramref name="stdErrIds"/> に
+    /// あるものだけ足す（全部の切り口を出すと表が指標であふれ、重い）。
     /// </summary>
-    public static MetricSet Collect(IReadOnlyList<GameEventLog> logs, StrikeZone zone, IReadOnlySet<string>? stdErrIds = null)
+    public static MetricSet Collect(IReadOnlyList<GameEventLog> logs, StrikeZone zone, IReadOnlySet<string>? stdErrIds = null,
+        IReadOnlyCollection<string>? splitKeys = null)
     {
-        var full = Evaluate(logs, zone);
+        var extra = (splitKeys ?? Array.Empty<string>()).Concat(stdErrIds?.Where(MetricKeys.HasSplit) ?? Array.Empty<string>())
+            .Distinct(StringComparer.Ordinal).ToArray();
+        var full = Evaluate(logs, zone, extra: extra);
         var ids = stdErrIds is null ? null : stdErrIds.Where(full.ContainsKey).ToArray();
         var blocks = new Dictionary<string, MetricValue>[Blocks];
-        Parallel.For(0, Blocks, k => blocks[k] = Evaluate(logs.Where((_, i) => BlockOf(i) == k).ToList(), zone, ids));
+        Parallel.For(0, Blocks, k => blocks[k] = Evaluate(logs.Where((_, i) => BlockOf(i) == k).ToList(), zone, ids, extra));
 
         var se = new Dictionary<string, double>();
         foreach (var id in ids ?? (IEnumerable<string>)full.Keys)
@@ -101,16 +106,20 @@ public static class AbilityMetricMatrix
     public static bool IsShown(MetricDefinition d)
         => d.Format is not (MetricFormat.Count or MetricFormat.Innings or MetricFormat.Tier) && !Extremes.Contains(d.Id);
 
-    private static Dictionary<string, MetricValue> Evaluate(IReadOnlyList<GameEventLog> logs, StrikeZone zone, string[]? only = null)
+    private static Dictionary<string, MetricValue> Evaluate(IReadOnlyList<GameEventLog> logs, StrikeZone zone, string[]? only = null,
+        string[]? extra = null)
     {
         var store = new AnalyticsEventStore();
         foreach (var g in logs) store.Add(g);
         var calc = new MetricCalculator(store, null, new AnalyticsCoefficients(), zone: zone);
         var q = new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, TeamPlayerId));
-        if (only is not null) return calc.EvaluateMany(only, q).ToDictionary(kv => kv.Key, kv => kv.Value);
-        return calc.EvaluateAll(MetricSubject.Batter, q).Concat(calc.EvaluateAll(MetricSubject.Pitcher, q))
+        if (only is not null) return calc.EvaluateKeys(only, q).ToDictionary(kv => kv.Key, kv => kv.Value);
+        var all = calc.EvaluateAll(MetricSubject.Batter, q).Concat(calc.EvaluateAll(MetricSubject.Pitcher, q))
             .Where(v => IsShown(calc.Catalog[v.MetricId]))
             .ToDictionary(v => v.MetricId);
+        if (extra is { Length: > 0 })
+            foreach (var (key, v) in calc.EvaluateKeys(extra, q)) all[key] = v;
+        return all;
     }
 
     // ── 読み方 ──
@@ -166,8 +175,8 @@ public static class AbilityMetricMatrix
         var sb = new StringBuilder();
         var c = CultureInfo.InvariantCulture;
         var catalog = MetricCatalog.Default;
-        string Name(string id) => $"{id} {catalog[id].Name}";
-        string Val(string id, double v) => catalog[id].Text(new MetricValue(id, v, null, null, MetricState.Normal));
+        string Name(string id) => $"{id} {MetricKeys.NameOf(catalog, id)}";
+        string Val(string id, double v) => catalog[MetricKeys.MetricIdOf(id)].Text(new MetricValue(id, v, null, null, MetricState.Normal));
         string Z(double z) => (z >= 0 ? "+" : "−") + Math.Abs(z).ToString("0.0", c) + "σ";
 
         sb.AppendLine();

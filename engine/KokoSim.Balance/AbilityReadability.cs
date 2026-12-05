@@ -235,9 +235,9 @@ public static class AbilityReadability
             foreach (var id in primary)
             {
                 any = true;
-                var def = catalog[id];
+                var def = catalog[MetricKeys.MetricIdOf(id)];
                 var move = moves.FirstOrDefault(m => m.MetricId == id);
-                rows.Add(MakeRow(cond, ladder, def, move, span, fromExpectation, allMoves, o, spreads));
+                rows.Add(MakeRow(cond, ladder, id, def, move, span, fromExpectation, allMoves, o, spreads));
             }
             if (!any)
                 rows.Add(new Row(cond.Id, cond.Label, VisibilityOf(cond.Id), "-", "動いた指標なし", Kind.Other, false, null, span, null, null, 0, null, null,
@@ -246,16 +246,18 @@ public static class AbilityReadability
         return rows;
     }
 
-    private static Row MakeRow(AbilitySweep.Condition cond, IReadOnlyList<AbilitySweep.Cell> ladder, MetricDefinition def,
+    private static Row MakeRow(AbilitySweep.Condition cond, IReadOnlyList<AbilitySweep.Cell> ladder, string key, MetricDefinition def,
         AbilityMetricMatrix.Move? move, double? span, bool fromExpectation,
         IReadOnlyList<(AbilitySweep.Condition Condition, IReadOnlyList<AbilityMetricMatrix.Move> Moves)> allMoves,
         Options o, IReadOnlyDictionary<string, AnalyticsProfile.MetricSpread>? spreads)
     {
         var kind = KindOf(def);
+        // 切り口で絞った主指標（PC7@G16 など）はキーのまま引く。分母の数え方（球・打席・打球）は元の指標と同じ。
+        var name = MetricKeys.NameOf(MetricCatalog.Default, key);
         AnalyticsProfile.MetricSpread? sp = null;
-        spreads?.TryGetValue(def.Id, out sp);
+        spreads?.TryGetValue(key, out sp);
         if (move is null)
-            return new Row(cond.Id, cond.Label, VisibilityOf(cond.Id), def.Id, def.Name, kind, fromExpectation, null, span, null, null, 0, null, null,
+            return new Row(cond.Id, cond.Label, VisibilityOf(cond.Id), key, name, kind, fromExpectation, null, span, null, null, 0, null, null,
                 new Shape(null, null, 0), Array.Empty<Mix>(), sp);
 
         var games = ladder[0].Games;
@@ -268,17 +270,17 @@ public static class AbilityReadability
         var ses = new List<double>();
         foreach (var cell in ladder)
         {
-            if (cell.Metrics is { } ms && ms.Values.TryGetValue(def.Id, out var v) && v.State == MetricState.Normal && v.Value is { } x)
+            if (cell.Metrics is { } ms && ms.Values.TryGetValue(key, out var v) && v.State == MetricState.Normal && v.Value is { } x)
             {
                 vals.Add(x);
-                ses.Add(ms.StdErr.GetValueOrDefault(def.Id));
+                ses.Add(ms.StdErr.GetValueOrDefault(key));
             }
         }
         // 揺れ程度の動きの並びは形を言えない（雑音の比になる）
         var shape = vals.Count == ladder.Count && Math.Abs(move.Z) >= AbilityMetricMatrix.MovedZ ? ShapeOf(vals, ses) : new Shape(null, null, 0);
 
         var others = allMoves
-            .Select(x => (x.Condition, Move: x.Moves.FirstOrDefault(m => m.MetricId == def.Id)))
+            .Select(x => (x.Condition, Move: x.Moves.FirstOrDefault(m => m.MetricId == key)))
             .Where(x => x.Move is not null)
             .Select(x => (x.Condition.Id, x.Condition.Label, Effect: RealEffect(x.Move!.High - x.Move.Low, SpanLv(x.Condition), o.Delta), x.Move.Z));
         // この能力が揺れ程度しか動かさない指標は、混ざりの比が雑音の比になる＝出さない
@@ -286,7 +288,7 @@ public static class AbilityReadability
             ? Mixing(cond.Id, RealEffect(move.High - move.Low, span, o.Delta), others)
             : Array.Empty<Mix>();
 
-        return new Row(cond.Id, cond.Label, VisibilityOf(cond.Id), def.Id, def.Name, kind, fromExpectation, move, span, small, large, perSeason,
+        return new Row(cond.Id, cond.Label, VisibilityOf(cond.Id), key, name, kind, fromExpectation, move, span, small, large, perSeason,
             Years(small), Years(large), shape, mixes, sp);
     }
 
@@ -301,7 +303,7 @@ public static class AbilityReadability
         string Z(double z) => (z >= 0 ? "+" : "−") + Math.Abs(z).ToString("0.0", c) + "σ";
         string N(double? n) => n is { } v ? v >= 100 ? v.ToString("N0", c) : v.ToString("0.#", c) : "-";
         string Y(double? y) => y is { } v ? (v >= 100 ? ">100" : v.ToString("0.0", c)) : "-";
-        string Val(string id, double v) => catalog[id].Text(new MetricValue(id, v, null, null, MetricState.Normal));
+        string Val(string id, double v) => catalog[MetricKeys.MetricIdOf(id)].Text(new MetricValue(id, v, null, null, MetricState.Normal));
         string Ratio(Mix m) => $"{(m.Ratio >= 0 ? "" : "逆")}{Math.Abs(m.Ratio).ToString("0.0", c)}倍";
 
         var sb = new StringBuilder();

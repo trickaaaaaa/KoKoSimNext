@@ -32,7 +32,8 @@ paths:
    （`AbilityExtremeTests` が表示1／99 になることを見張る。全能力の極端な値は `ability-sweep --extremes` と Heavy が自動で回す）
 5. `ability-sweep --metrics --only <id>` で表を見る。**どの指標も動かなければ手順2に戻る**
 6. `data/balance-targets.yaml` の `ability_sensitivity.abilities.<id>.metrics` に指標の期待を書く。`min` は
-   `ability-sweep --metrics --steps 2 --games 1000 --only <id>` の実測の約半分。均一チームでは見えない能力だけ、`inert_exempt` に理由を書く
+   `ability-sweep --metrics --steps 2 --games 1000 --only <id>` の実測の約半分。均一チームでは見えない能力だけ、`inert_exempt` に理由を書く。
+   変化球だけ・高めだけに効く能力は、切り口で絞ったキー（`PC7@G16`・`PB13@G18.High`。設計書24 §8.3）を主指標にする
    （理由は3種類だけ＝設計書25 §2.4）。効く状況が要るなら `AbilitySweep.Scenes` に場面を足す（相手を書き換えるなら `opponentPrelude`）
 7. **育成の相関を見る**（設計書25 段階7・issue #2065）: `growth-shape --years 3 --seed 42 --report out/growth-shape.md` で、
    新しい能力がほかの能力と卒業時に強く相関していないか（§3 の見張り・`growth_shape.correlation_watch`）、尖った型
