@@ -33,7 +33,8 @@ public sealed class AiSubstitutionFrequencyTests
         ("G", 25), ("F", 35), ("E", 45), ("D", 55), ("C", 65), ("B", 75), ("A", 85), ("S", 92),
     };
 
-    private const int GamesPerTier = 200;
+    // 200 試合では ±0.1 揺れて生成の変化だけで E が 0.97 になった（#2056）。400 試合に増やした。
+    private const int GamesPerTier = 400;
 
     /// <summary>1校1試合あたりの平均交代回数（投手交代/代打/代走/守備固め）。</summary>
     private readonly record struct Freq(double Relief, double PinchHit, double PinchRun, double DefSub);
