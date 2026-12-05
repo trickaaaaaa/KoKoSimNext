@@ -20,11 +20,15 @@ namespace KokoSim.Unity.Match
         /// <summary>土だけに掛ける濃さの倍率（質感・むらの両方。1＝芝と同じ扱い）。</summary>
         public static float GroundDirtStrength = 0.7f;
 
-        // 焼いた球場（tools/stadium-gen.py）の地面の部品名
+        // 焼いた球場の地面の部品名。標準球場（tools/stadium-gen.py）と専用モデル（tools/stadium-import.py＝甲子園・神宮ほか）の両方。
+        // 専用モデルの芝の大半は turf_base・土は infield_brown（漏れると刈り目の帯だけに質感が乗りまだらに見えた）。
+        // ground_apron（専用モデルの舗装）は地面の質感を掛けない
         private static readonly HashSet<string> DirtParts = new HashSet<string>
-            { "infield_dirt", "warning_track", "home_circle", "mound" };
+            { "infield_dirt", "warning_track", "home_circle", "mound",
+              "infield_brown", "warning_zone", "mound_circle", "bullpen_mounds" };
         private static readonly HashSet<string> TurfParts = new HashSet<string>
-            { "turf_fair", "turf_stripes", "turf_foul", "ground_outer" };
+            { "turf_fair", "turf_stripes", "turf_foul", "ground_outer",
+              "turf_base", "infield_grass" };
 
         // 球場全体のむらの絵が覆う範囲[m]（tools/duel-ground-textures.py と同じ値）
         private const float MacroX0 = -130f, MacroZ0 = -40f, MacroSizeM = 260f;
