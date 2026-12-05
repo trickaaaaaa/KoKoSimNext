@@ -90,6 +90,13 @@ extremes:                                       # 極端な値での健全範囲
 切り口で絞った指標は `指標の番号@切り口の Id` のキーで書く（例 `PC7@G16`＝変化球の SwStr%。設計書24 §8.3・2026-12-05）。掃引は yaml にあるキーだけを足して出す。
 `min` は段階2の実測を見てから入れる（今の `min_runs` と同じく、実測の約半分）。
 
+**変わらないはずの指標**（効かないはずの所・issue #2119・2026-12-06 オーナー決定）は `{ expect: invariant, max_abs: … }` で書く
+（例 `pitcher_arm_deception` の `PC7@G15: { expect: invariant, max_abs: 0.01 }`＝腕の振りは対ストレートの空振りを動かさない）。
+判定は向きの期待と同じ掃引（2点・1000試合・seed42）で、20→80 の差の**絶対値**が `max_abs` を超えたら赤（値が出ない＝赤も同じ）。
+`max_abs` は実測の差より**揺れ**と**漏れの大きさ**から決める: その指標の差の揺れ（1σ）の5倍以上（偶然の赤を出さない）で、かつ主指標の効きが漏れたときの大きさ（例: 変化球の効き +0.080 の約8分の1）以下（漏れを捕まえる）。腕の振りの PC7@G15 は 0.01（実測 +0.001・揺れ約0.001）。
+文章（yaml のコメント・§4 の表）だけで書いていた「不変」を、測って見張る形にするためのもの。向きが無いので、段の逆転・組み合わせ（pairs）・
+読み取りの表の主指標には使わない。known_defects は向きの期待と同じく `side: "metric:指標Id"` で載せる。
+
 ### 2.4 期待を書かなくても効く検査
 
 台帳の能力すべてに、期待の有無と関係なく次を掛ける。
@@ -554,8 +561,8 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | pitcher_heavy_ball（球の重さ・#2055） | 当てられた打球の初速を (1−値/100) 倍（`ContactModel.Resolve`・満初速を出した後）。満初速・角度・方向は変えない | PB13 被EV ↓、PB4 被 Hard-Hit% ↓、PB1 被 Hard% ↓ |
 | pitcher_groundball（ゴロ・フライを打たせる・#2056） | 打たれた打球の角度の中心から投手の値[°]を引く（`ContactModel.Resolve`・打者の弾道の項の隣＝和になる形）。＋＝ゴロ | PB15 被LA ↓、PB7 被FB% ↓、PB6 被GB% ↑、相手得点 ↓ |
 | pitcher_attack（攻め・かわし・#2061） | 狙いの中心を真ん中寄り（高い＝攻め）／四隅寄り（低い＝かわし）へ（`PitchSelection.Select`）。広さ（制球の倍率）は変えない。Lv・入口は投球 | PC9 Zone% ↑、D15 BB/9 ↓、PC8 F-Strike% ↑、PC4 被 Contact% ↑ |
-| pitcher_arm_deception（腕の振り・#2062） | 変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）と空振りの対数オッズ（`ContactModel.WhiffProbability`）に足す。変化量（弾道）は変えない | PC7@G16 SwStr%（対変化球）↑、PC3@G16 O-Swing%（対変化球）↑、PC7@G15（対ストレート）不変 |
-| pitcher_spin_efficiency（回転効率・#2054） | 変化に使う回転数＝回転数×(1＋値/100)（`PitchSpinModel.MovementSpin`・`AtBatSession.SpinForPlan`）。判定の特徴量の表と観測の弾道（3D）が同じ回転を引く。記録する回転数（E2・F5）は変えない | E11 Movement/Spin ↑、E9 Pitch Movement ↑、E2 不変、相手得点 ↓ |
+| pitcher_arm_deception（腕の振り・#2062） | 変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）と空振りの対数オッズ（`ContactModel.WhiffProbability`）に足す。変化量（弾道）は変えない | PC7@G16 SwStr%（対変化球）↑、PC3@G16 O-Swing%（対変化球）↑、PC7@G15（対ストレート）不変（yaml の `invariant`・#2119） |
+| pitcher_spin_efficiency（回転効率・#2054） | 変化に使う回転数＝回転数×(1＋値/100)（`PitchSpinModel.MovementSpin`・`AtBatSession.SpinForPlan`）。判定の特徴量の表と観測の弾道（3D）が同じ回転を引く。記録する回転数（E2・F5）は変えない | E11 Movement/Spin ↑、E9 Pitch Movement ↑、E2 不変（yaml の `invariant`・#2119）、相手得点 ↓ |
 
 投手センスの実測（段階1・2026-12-02・1000試合×seed42）: 均一チームでは 20 と 80 が1ビットも同じ（効く状況が無い）。
 ストレート70・変化球30の投手の場面（`pitcher_sense_lopsided`）では相手得点 −0.11（1条件の揺れ ±0.10）＝向きは正しいが揺れと同じ大きさ。

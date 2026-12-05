@@ -227,8 +227,11 @@ public static class AbilityReadability
             var moves = AbilityMetricMatrix.Moves(ladder[0], ladder[^1]);
             var span = SpanLv(cond);
             IEnumerable<string> primary;
-            var fromExpectation = targets is not null && targets.Abilities.TryGetValue(cond.Id, out var e) && e.Metrics.Count > 0;
-            if (fromExpectation) primary = targets!.Abilities[cond.Id].Metrics.Keys;
+            // 主指標は向きのある期待だけ（不変の期待＝効かないはずの所は読む指標ではない・issue #2119）
+            var expected = targets is not null && targets.Abilities.TryGetValue(cond.Id, out var e)
+                ? e.Metrics.Where(m => !m.Value.IsInvariant).Select(m => m.Key).ToList() : new List<string>();
+            var fromExpectation = expected.Count > 0;
+            if (fromExpectation) primary = expected;
             else primary = moves.Take(3).Select(m => m.MetricId);
 
             var any = false;
