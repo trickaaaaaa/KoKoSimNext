@@ -1591,6 +1591,130 @@ captures:
     duel_seconds: 7
     video: {from: start, to: end, fps: 24}
 
+  - id: batter-top-base
+    name: "打者のトップ: 体を開き戻す試作（DuelBatterTopOpen・base）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelBatterTopOpen.Enabled: false}
+
+  - id: batter-top-35
+    name: "打者のトップ: 体を開き戻す試作（DuelBatterTopOpen・35）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelBatterTopOpen.Enabled: true, DuelBatterTopOpen.OpenDeg: 35}
+
+  - id: batter-top-35-bat60
+    name: "打者のトップ: 体を開き戻す試作（DuelBatterTopOpen・35）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelBatterTopOpen.Enabled: true, DuelBatterTopOpen.OpenDeg: 35, DuelBatterTopOpen.BatElevDeg: 60}
+
+  - id: batter-top-35-bat60-sq50
+    name: "打者のトップ: 体を開き戻す試作（DuelBatterTopOpen・踏み出しと腰を 50% まっすぐへ）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelBatterTopOpen.Enabled: true, DuelBatterTopOpen.OpenDeg: 35, DuelBatterTopOpen.BatElevDeg: 60, DuelBatterTopOpen.HipHold: 0.5, DuelBatterTopOpen.StrideSquare: 0.5}
+
+  - id: batter-top-35-bat60-sq50-near6
+    name: "打者のトップ: 体を開き戻す試作（DuelBatterTopOpen・踏み出しと腰を 50% まっすぐへ）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelBatterTopOpen.Enabled: true, DuelBatterTopOpen.OpenDeg: 35, DuelBatterTopOpen.BatElevDeg: 60, DuelBatterTopOpen.HipHold: 0.5, DuelBatterTopOpen.StrideSquare: 0.5, DuelBatterTopOpen.StandCloserM: 0.06}
+
+  - id: batter-top-35-bat60-sq90
+    name: "打者のトップ: 体を開き戻す試作（DuelBatterTopOpen・踏み出しと腰を 90% まっすぐへ）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelBatterTopOpen.Enabled: true, DuelBatterTopOpen.OpenDeg: 35, DuelBatterTopOpen.BatElevDeg: 60, DuelBatterTopOpen.HipHold: 0.9, DuelBatterTopOpen.StrideSquare: 0.9}
+
+  - id: batter-top-L-swing-base
+    name: "打者のトップ: 左打者・振る・現行"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelBatterTopOpen.ForceLeftForCapture: true, DuelBatterTopOpen.Enabled: false}
+
+  - id: batter-top-L-swing-new
+    name: "打者のトップ: 左打者・振る・試作"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelBatterTopOpen.ForceLeftForCapture: true, DuelBatterTopOpen.Enabled: true, DuelBatterTopOpen.OpenDeg: 35, DuelBatterTopOpen.BatElevDeg: 60, DuelBatterTopOpen.HipHold: 0.5, DuelBatterTopOpen.StrideSquare: 0.5, DuelBatterTopOpen.StandCloserM: 0.06}
+
+  - id: batter-top-L-take-new
+    name: "打者のトップ: 左打者・見逃し・試作"
+    scenario: offense-timeout-left-lab
+    manager: away
+    sign: ForceTake
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelBatterTopOpen.Enabled: true, DuelBatterTopOpen.OpenDeg: 35, DuelBatterTopOpen.BatElevDeg: 60, DuelBatterTopOpen.HipHold: 0.5, DuelBatterTopOpen.StrideSquare: 0.5, DuelBatterTopOpen.StandCloserM: 0.06}
+
+  - id: batter-top-R-take-new
+    name: "打者のトップ: 見逃し・試作"
+    scenario: offense-timeout-bottom-lab
+    manager: home
+    sign: ForceTake
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelBatterTopOpen.Enabled: true, DuelBatterTopOpen.OpenDeg: 35, DuelBatterTopOpen.BatElevDeg: 60, DuelBatterTopOpen.HipHold: 0.5, DuelBatterTopOpen.StrideSquare: 0.5, DuelBatterTopOpen.StandCloserM: 0.06}
+
+  - id: batter-top-R-take-base
+    name: "打者のトップ: 見逃し・現行"
+    scenario: offense-timeout-bottom-lab
+    manager: home
+    sign: ForceTake
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
+    overrides: {DuelBatterTopOpen.Enabled: false}
+
   - id: pitch-form-sidearm
     name: "投法の比較: サイドスローの試作（DuelPitcherArmSlot）"
     scenario: fresh-start
