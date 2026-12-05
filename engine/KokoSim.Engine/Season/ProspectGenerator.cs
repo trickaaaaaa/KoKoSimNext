@@ -657,6 +657,12 @@ public sealed record RosterCoefficients
     /// <summary>エクステンションのずれの打ち切り[m]（±）。</summary>
     public double QuirkExtensionClipM { get; init; } = 0.30;
 
+    // --- 隠し能力（親 issue #2043・設計書25 §2.7）の生成のばらつき。行は HiddenTraitCatalog。平均の値のまわりの打ち切り正規分布。
+    /// <summary>打球方向のくせ（#2045）のσ[deg]（＋＝その打者の引っ張り方向）。能力の台帳の単位「σ」もこれ。</summary>
+    public double PullTendencySigmaDeg { get; init; } = 5.0;
+    /// <summary>打球方向のくせ（#2045）の打ち切り[deg]（±）。</summary>
+    public double PullTendencyClipDeg { get; init; } = 10.0;
+
     /// <summary>打順編成＋DH使用判断（issue #54, 設計書11 §4）。自校・AI校で共有する。</summary>
     public LineupCoefficients Lineup { get; init; } = new();
 

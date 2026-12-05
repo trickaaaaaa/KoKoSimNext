@@ -266,6 +266,8 @@ public static class GrowthShape
             var typeName = cover[..dot];
             var prop = cover[(dot + 1)..];
             if (typeName == nameof(PitchSlot)) return ReadSlots(a, p, prop);
+            // 隠し能力（設計書25 §2.7）: 定義表の値（持っていなければ平均の値）。
+            if (typeName == nameof(HiddenTraits) && HiddenTraitCatalog.Find(prop) is { } hd) return p.Hidden.Get(hd);
             object target = typeName switch
             {
                 nameof(Player) => p,
