@@ -95,7 +95,8 @@ public sealed class MatchPromiseGuardTests
     [Fact]
     public void AiManagedGames_NeverBreakTheGuardedPromises()
     {
-        const int games = 40;
+        // 対照の犠打はまれ（1試合に約0.04回）。40試合では生成が少し変わるだけで0回になる（#2055 の球の重さで0回）＝120試合にした。
+        const int games = 120;
         var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
         long entriesWithout = 0, sacWithout = 0, reserveReliefWithout = 0, fielderReliefWith = 0;
         Parallel.For(0, games, g =>
