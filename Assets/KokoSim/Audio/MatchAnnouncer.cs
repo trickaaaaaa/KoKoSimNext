@@ -9,31 +9,23 @@ namespace KokoSim.Unity.Audio
     /// 表示専用＝判定・帯には一切関与しない。何を言うか（部品の並び）は engine の
     /// <see cref="KokoSim.Engine.Match.Broadcast.PaAnnouncement"/> が決め、ここは部品をつないで鳴らすだけ。
     ///
-    /// 声は VOICEVOX:No.7（アナウンス）で生成したもの（tools/voicevox-announcements.py で作り直せる）。
-    /// Git 管理外（.gitignore の Assets/KokoSim/Audio/Vendor/）に置き、Resources の <c>Voice/No7/Announce/</c> から読む。
+    /// 声は VOICEVOX:九州そら（ノーマル）で生成したもの（tools/voicevox-announcements.py で作り直せる）。
+    /// Git 管理外（.gitignore の Assets/KokoSim/Audio/Vendor/）に置き、Resources の <c>Voice/KyushuSora/Announce/</c> から読む。
     /// <b>部品が1つでも無ければ黙って鳴らさない</b>（購入素体・効果音と同じ流儀＝ゲームは動く）。
     ///
     /// 部品は1本のクリップにつなぎ、場内放送らしい残響とエコーをかける（尾が消えるまで応援を絞る）。
     /// オン/オフはセーブでなくアプリ設定（PlayerPrefs）＝次の試合・別のセーブでも同じ。オフにしたらその場で止める。
     ///
-    /// <para><b>体験版（KOKOSIM_DEMO）には入れない</b>（issue #1318）。No.7 は「ゲームでの利用」が商用扱いで事前の相談が要り、
-    /// 宣伝用の無料体験版もそれに当たるため。体験版では鳴らさず、オン/オフのスイッチも隠す。
-    /// 声の素材そのものも体験版のビルドから外す（PlayerBuilder が Resources を一時的に外す）。</para>
+    /// <para>体験版にも入れる（2026-12-05 オーナー決定）。もとの No.7 は「ゲームでの利用」が商用扱いで事前の相談が
+    /// 要ったため体験版から外していたが（issue #1318）、商用可の九州そらへ差し替えたので外す理由が無くなった。</para>
     /// </summary>
     public static class MatchAnnouncer
     {
-        private const string Dir = "Voice/No7/Announce/";
+        private const string Dir = "Voice/KyushuSora/Announce/";
         private const string PrefKey = "KokoSim.Settings.Announcer";
 
         private static AnnouncerHost _host;
         private static readonly Dictionary<string, AudioClip> _clips = new();
-
-        /// <summary>このビルドに場内放送があるか（体験版には無い）。</summary>
-#if KOKOSIM_DEMO
-        public const bool Available = false;
-#else
-        public const bool Available = true;
-#endif
 
         /// <summary>オン/オフが変わった（切り替えボタンの点灯を合わせる）。</summary>
         public static event System.Action EnabledChanged;
@@ -41,7 +33,7 @@ namespace KokoSim.Unity.Audio
         /// <summary>場内放送を流すか（アプリ設定。既定はオン）。偽にしたら鳴っている放送もその場で止める。</summary>
         public static bool Enabled
         {
-            get => Available && PlayerPrefs.GetInt(PrefKey, 1) != 0;
+            get => PlayerPrefs.GetInt(PrefKey, 1) != 0;
             set
             {
                 PlayerPrefs.SetInt(PrefKey, value ? 1 : 0);
@@ -59,7 +51,7 @@ namespace KokoSim.Unity.Audio
         /// </summary>
         public static bool Play(IReadOnlyList<string> clipNames)
         {
-            if (!Available || clipNames == null || clipNames.Count == 0) return false;
+            if (clipNames == null || clipNames.Count == 0) return false;
             var list = new List<AudioClip>(clipNames.Count);
             foreach (var name in clipNames)
             {
@@ -85,7 +77,6 @@ namespace KokoSim.Unity.Audio
         public static System.Action BindToggle(Button button)
         {
             if (button == null) return () => { };
-            if (!Available) { button.style.display = DisplayStyle.None; return () => { }; }
             void Apply() => button.EnableInClassList("chip-btn--on", Enabled);
             void Click() => Enabled = !Enabled;
             button.clicked += Click;
@@ -106,7 +97,6 @@ namespace KokoSim.Unity.Audio
         public static System.Action BindSwitch(VisualElement row, VisualElement sw)
         {
             if (row == null) return () => { };
-            if (!Available) { row.style.display = DisplayStyle.None; return () => { }; }
             void Apply() => sw?.EnableInClassList("switch--on", Enabled);
             void Click(ClickEvent _) => Enabled = !Enabled;
             row.RegisterCallback<ClickEvent>(Click);
