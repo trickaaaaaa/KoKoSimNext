@@ -64,10 +64,19 @@ public static class HiddenTraitCatalog
         "pull_tendency", "打者:打球方向のくせ", HiddenTraitRole.Batter, HiddenTraitKind.Physical, AbilityEntry.None, "°",
         0x2045UL, 0.01, c => c.PullTendencySigmaDeg, c => c.PullTendencyClipDeg);
 
+    /// <summary>
+    /// 球の重さ（issue #2055・投手）。%（＋＝重い）。当てられた打球の初速を (1−値/100) 倍する（<see cref="Match.Batting.ContactModel.HeavyBallExitFactor"/>）。
+    /// 満初速（Hard／Med／Soft の物差し）・打球角度・方向は変えない＝重い球は Hard% も下がる。今の「球威」（Stuff＝直球の回転数）とは別物。
+    /// </summary>
+    public static readonly HiddenTraitDefinition HeavyBall = new(
+        "pitcher_heavy_ball", "投手:球の重さ", HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "%",
+        0x2055UL, 0.01, c => c.PitcherHeavyBallSigmaPct, c => c.PitcherHeavyBallClipPct);
+
     /// <summary>定義表（第1陣 #2045 から行が入る）。<b>新しい行は末尾に足す</b>。</summary>
     public static readonly IReadOnlyList<HiddenTraitDefinition> All = new[]
     {
         PullTendency,
+        HeavyBall,
     };
 
     /// <summary>Id で引く。無ければ null。</summary>

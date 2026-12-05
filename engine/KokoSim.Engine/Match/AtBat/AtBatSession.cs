@@ -573,7 +573,8 @@ public sealed class AtBatSession
         // ④ コンタクト判定 → ⑤ 打球生成（流し打ちの方向/粘り打ちは batting コピーへ、打球の質は ctx.Skills.BattedBall）
         var (outcome, ball) = ContactModel.Resolve(
             batter, plan, _lastPitchFeatures!.Value, inZone, batting, rng, ctx.FamiliarityPa, _strikes, pitchFamiliarityLevel,
-            ctx.Skills.BattedBall, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity);
+            ctx.Skills.BattedBall, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity,
+            _pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall));
         switch (outcome)
         {
             case ContactOutcome.Whiff:
@@ -778,7 +779,9 @@ public sealed class AtBatSession
             .Add("pitcher_velocity", _pitcher.MaxVelocityKmh)
             .Add("pitcher_extension", _pitcher.ExtensionOffsetM / AbilityCatalog.ExtensionSigmaM)   // 台帳の物差し（生成のσ）
             .Add(HiddenTraitCatalog.PullTendency.Id,
-                ContactModel.PullTendencyDeg(b) / HiddenTraitCatalog.PullTendency.Sigma(Season.RosterCoefficients.Default));   // 同上
+                ContactModel.PullTendencyDeg(b) / HiddenTraitCatalog.PullTendency.Sigma(Season.RosterCoefficients.Default))    // 同上
+            .Add(HiddenTraitCatalog.HeavyBall.Id, _pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall)
+                                                  / HiddenTraitCatalog.HeavyBall.Sigma(Season.RosterCoefficients.Default));   // 同上
     }
 
     /// <summary>
@@ -802,6 +805,8 @@ public sealed class AtBatSession
            .Add("pull_shift_deg", ContactModel.PullTendencyDeg(_batterThisPitch));   // 引っ張りの中心のずれ（#2045）
         if (ball?.ContactQuality is { } quality) bag.Add("contact_quality", quality);
         if (ball?.MaxExitVelocityKmh is { } maxExit) bag.Add("max_exit_kmh", maxExit);
+        // 球の重さ（issue #2055）: 打球初速に掛ける倍率（純関数・全部の球に載せる）。
+        bag.Add("heavy_ball_exit_factor", ContactModel.HeavyBallExitFactor(_pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall)));
         return bag;
     }
 
