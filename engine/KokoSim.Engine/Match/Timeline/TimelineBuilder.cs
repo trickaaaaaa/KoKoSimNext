@@ -4023,6 +4023,18 @@ public static partial class TimelineBuilder
     /// <summary>余裕のあるフライで落下点に着いておく、捕球からの猶予[s]（同上）。</summary>
     private const double FlySettleSeconds = 0.5;
 
+    /// <summary>内野手が捕るフライで外野手が捕りに行く対象とする、落下点までの最大距離[m]（issue #2106）。これより遠い外野手は動かさない。</summary>
+    private const double FlyApproachReachM = 38.0;
+
+    /// <summary>外野手が内野手の捕る落下点の手前で止まる距離[m]（捕る野手が決まっているので突っ込みきらない・issue #2106）。</summary>
+    private const double FlyApproachStandoffM = 10.0;
+
+    /// <summary>外野手が捕りに行く距離の上限[m]（issue #2106）。</summary>
+    private const double FlyApproachMaxM = 12.0;
+
+    /// <summary>これ未満しか動けない（動かす距離が足りない）外野手は動かさない[m]（issue #2106）。</summary>
+    private const double FlyApproachMinM = 2.0;
+
     /// <summary>塁カバーで送球到達より前に着いておく猶予[s]（同上）。</summary>
     private const double CoverSetSeconds = 0.4;
 
