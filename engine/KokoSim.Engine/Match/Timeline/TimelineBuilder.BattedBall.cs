@@ -673,6 +673,33 @@ public static partial class TimelineBuilder
             };
         }
 
+        /// <summary>
+        /// 内野手（投手・捕手を含む）が捕るフライ（ファウルフライ含む）で、落下点に一番近い外野手の「捕りに行く」行き先
+        /// （issue #2106・表示専用）。陣形表の外野手は内野ゾーンで <see cref="FielderTask.Backup"/>（持ち場より4mまでしか前に出ない）か
+        /// 待機なので、浅いフライでも一歩も動かず怠慢に見えた。落下点へ向けて走り、<see cref="FlyApproachStandoffM"/> 手前で止まる
+        /// （内野手が捕ると分かって止まる）。落下点から遠い外野手・外野手が捕る飛球は対象外（null）。
+        /// </summary>
+        private static (FieldPosition Role, TimelinePoint To)? PlanFlyApproach(
+            FieldingPlay play, IReadOnlyList<Fielder> fielders, TimelinePoint fieldPoint)
+        {
+            if (!play.IsFly || play.Result != BattedBallResult.Out || play.FielderRole is not { } catcher || IsOutfield(catcher))
+                return null;
+            Fielder? best = null;
+            var bestDist = double.MaxValue;
+            foreach (var f in fielders)
+            {
+                if (!IsOutfield(f.Position)) continue;
+                var d = Distance(new TimelinePoint(f.Location.X, f.Location.Z), fieldPoint);
+                if (d < bestDist) { best = f; bestDist = d; }
+            }
+            if (best is null || bestDist > FlyApproachReachM) return null;
+            var run = Math.Min(bestDist - FlyApproachStandoffM, FlyApproachMaxM);
+            if (run < FlyApproachMinM) return null;
+            var from = new TimelinePoint(best.Location.X, best.Location.Z);
+            var to = new TimelinePoint(from.X + (fieldPoint.X - from.X) / bestDist * run, from.Z + (fieldPoint.Z - from.Z) / bestDist * run);
+            return (best.Position, to);
+        }
+
         /// <summary>段7 守備の寄り: 陣形表に沿った移動（処理野手・打球を追う内野手・一塁カバー・アンアシストの運び・定位置戻り）。</summary>
         private void AddFielderMoves()
         {
@@ -707,10 +734,13 @@ public static partial class TimelineBuilder
                 var missRole = play.ThroughInfield ? play.ClosestInfielderRole : null;
                 var missRole2 = play.ThroughInfield ? play.SecondInfielderRole : null;
                 var chaseLegAdded = new HashSet<FieldPosition>();
+                // 内野手が捕るフライで、落下点に一番近い外野手が捕りに行く姿勢を見せる（issue #2106・表示専用）。
+                var flyApproach = PlanFlyApproach(play, fielders, fieldPoint);
 
                 foreach (var a in rule.Assignments)
                 {
                     var isBallFielder = ballFielder is { } bf && a.Position == bf;
+                    var isFlyApproacher = !isBallFielder && flyApproach is { } fa0 && a.Position == fa0.Role;
 
                     var fielder = Find(fielders, a.Position);
                     if (fielder is null) continue;
@@ -777,9 +807,9 @@ public static partial class TimelineBuilder
                     }
 
                     // 実捕球者でない FieldBall はボールへ行かせない（二重突進・誤処理を防ぐ）。
-                    if (a.Task == FielderTask.FieldBall && ballFielder is not null && !isBallFielder)
+                    if (a.Task == FielderTask.FieldBall && ballFielder is not null && !isBallFielder && !isFlyApproacher)
                         continue;
-                    if (a.Task == FielderTask.Hold && !isBallFielder) continue; // 待機は移動なし
+                    if (a.Task == FielderTask.Hold && !isBallFielder && !isFlyApproacher) continue; // 待機は移動なし
 
                     // 表の一塁カバー担当が動的な担当と一致しないなら押し出し＝持ち場待機（移動を生成しない）。
                     // 実捕球者自身の行（ボールへ向かう）は対象外。
@@ -788,8 +818,10 @@ public static partial class TimelineBuilder
                         continue;
 
                     // 実捕球者はゾーン役割を上書きしてボールへ（保持＝戻さない）。
-                    var task = isBallFielder ? FielderTask.FieldBall : a.Task;
-                    var to = isBallFielder ? ballFielderTarget : ResolveTarget(a, fieldPoint, field, from, fieldBallTarget);
+                    var task = isBallFielder ? FielderTask.FieldBall : isFlyApproacher ? FielderTask.Backup : a.Task;
+                    var to = isBallFielder ? ballFielderTarget
+                        : isFlyApproacher ? flyApproach!.Value.To
+                        : ResolveTarget(a, fieldPoint, field, from, fieldBallTarget);
                     if (isBallFielder) ballFielderMoved = true;
                     if (task == FielderTask.CoverBase && a.Target == "first") firstBaseCovered = true;
 
@@ -825,6 +857,14 @@ public static partial class TimelineBuilder
                     if (isBallFielder)
                     {
                         if (play.IsFly && play.Result == BattedBallResult.Out) paceDeadline = fieldedAt - FlySettleSeconds;
+                    }
+                    else if (isFlyApproacher)
+                    {
+                        // 内野手が捕るまでに着いて止まる。出足が遅れて脚力で届かないぶんは手前で止める。
+                        paceDeadline = fieldedAt - FlySettleSeconds;
+                        to = CapDisplacement(moveFrom, to, speed * Math.Max(0.0, paceDeadline.Value - t0));
+                        dist = Distance(moveFrom, to);
+                        if (dist < FlyApproachMinM) continue;
                     }
                     else if (task == FielderTask.CoverBase)
                     {
