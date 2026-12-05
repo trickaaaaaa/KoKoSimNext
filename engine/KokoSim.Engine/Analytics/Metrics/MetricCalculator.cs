@@ -48,6 +48,22 @@ public sealed class MetricCalculator
         return result;
     }
 
+    /// <summary>
+    /// 「指標×切り口」のキー（<see cref="MetricKeys"/>）でまとめて。切り口ごとに材料を1回だけ集め、問い合わせの切り口に足して数える。
+    /// 返す値の <see cref="MetricValue.MetricId"/> はキーのまま。順位は付けない。
+    /// </summary>
+    public IReadOnlyDictionary<string, MetricValue> EvaluateKeys(IEnumerable<string> keys, AnalyticsQuery query)
+    {
+        var result = new Dictionary<string, MetricValue>();
+        foreach (var group in keys.Distinct().Select(k => (Key: k, Parsed: MetricKeys.Parse(k))).GroupBy(x => x.Parsed.Split?.Id ?? ""))
+        {
+            var split = group.First().Parsed.Split;
+            var inputs = InputsFor(split is null ? query : query with { Splits = query.Splits.Append(split).ToList() });
+            foreach (var (key, (id, _)) in group) result[key] = Compute(Catalog[id], inputs) with { MetricId = key };
+        }
+        return result;
+    }
+
     /// <summary>ある対象の全指標（材料を1回だけ集める）。</summary>
     public IReadOnlyList<MetricValue> EvaluateAll(MetricSubject subject, AnalyticsQuery query, IReadOnlyList<PlayerKey>? team = null)
     {

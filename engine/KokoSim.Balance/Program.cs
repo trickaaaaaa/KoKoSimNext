@@ -369,14 +369,14 @@ internal static class CommandLine
         var report = "";
         if (!(pairs || extremes) || metrics)
         {
-            var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics, steps);
+            var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics, steps, splitKeys: AbilitySweep.SplitMetricKeys(targets));
             report = AbilitySweep.Report(result, targets);
             if (metrics) report += AbilityMetricMatrix.Report(result);
         }
         if (pairs)
         {
             if (targets is null) return Fail("--pairs には balance-targets.yaml（--targets）が要ります。");
-            report += AbilityPairSweep.Report(AbilityPairSweep.Run(targets.Pairs, games, seed, coefficientsPath, only), targets);
+            report += AbilityPairSweep.Report(AbilityPairSweep.Run(targets.Pairs, games, seed, coefficientsPath, only, AbilitySweep.SplitMetricKeys(targets)), targets);
         }
         if (extremes)
         {
@@ -427,7 +427,7 @@ internal static class CommandLine
         targetsPath ??= System.IO.File.Exists("data/balance-targets.yaml") ? "data/balance-targets.yaml" : null;
         var targets = targetsPath is null ? null : BalanceTargetsLoader.LoadAbilitySensitivityFromFile(targetsPath);
 
-        var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics: true);
+        var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics: true, splitKeys: AbilitySweep.SplitMetricKeys(targets));
         var spreads = AnalyticsProfile.MetricSpreads(spreadGames, seed);
         var report = AbilityReadability.Report(result, targets, o, spreads, spreadGames);
         if (reportPath is not null)

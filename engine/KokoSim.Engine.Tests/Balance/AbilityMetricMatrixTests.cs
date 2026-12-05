@@ -103,6 +103,34 @@ public class AbilityMetricMatrixTests
         foreach (var (id, se) in some.StdErr) Assert.Equal(all.StdErr[id], se);
     }
 
+    /// <summary>
+    /// 「指標×切り口」のキー（PC7@G16 など・#2043）は、渡したものだけ足す（全部の切り口は出さない）。ほかの指標の値は変わらない。
+    /// Heavy は期待の Id（stdErrIds）にキーが入っていれば、それだけで足す。
+    /// </summary>
+    [Fact]
+    public void SplitKeys_AddOnlyTheRequestedKeys()
+    {
+        var focus = AbilitySweep.UniformTeam("自校");
+        var opp = AbilitySweep.UniformTeam("相手校");
+        var keys = new[] { "PC7@G16", "B13@G18.High" };
+        var plain = AbilitySweep.Measure("x", "x", 0, focus, opp, 20, Seed, metrics: true).Metrics!;
+        var split = AbilitySweep.Measure("x", "x", 0, focus, opp, 20, Seed, metrics: true, splitKeys: keys).Metrics!;
+        var viaStdErr = AbilitySweep.Measure("x", "x", 0, focus, opp, 20, Seed, metrics: true,
+            stdErrIds: new HashSet<string>(keys) { "PC7" }).Metrics!;
+
+        Assert.DoesNotContain(plain.Values.Keys, Engine.Analytics.Metrics.MetricKeys.HasSplit);
+        Assert.Equal(plain.Values.Keys.Concat(keys).OrderBy(k => k), split.Values.Keys.OrderBy(k => k));
+        foreach (var (id, v) in plain.Values) Assert.Equal(v, split.Values[id]);
+        foreach (var k in keys)
+        {
+            Assert.True(split.StdErr.ContainsKey(k), k);
+            Assert.Equal(split.Values[k], viaStdErr.Values[k]);
+            Assert.Equal(split.StdErr[k], viaStdErr.StdErr[k]);
+        }
+        // 変化球の空振り率は、全球の空振り率と別の値（切り口が効いている）。
+        Assert.NotEqual(split.Values["PC7"].Value, split.Values["PC7@G16"].Value);
+    }
+
     [Fact]
     public void Levels_AreEvenSteps_AndSkillsAreTwo()
     {

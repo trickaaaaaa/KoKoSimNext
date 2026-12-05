@@ -23,7 +23,7 @@ public sealed class AbilityPairTests
     private static readonly Lazy<(AbilitySensitivityTargets Targets, AbilityPairSweep.Result Result)> Sweep = new(() =>
     {
         var targets = LoadTargets();
-        return (targets, AbilityPairSweep.Run(targets.Pairs, Games, Seed));
+        return (targets, AbilityPairSweep.Run(targets.Pairs, Games, Seed, splitKeys: AbilitySweep.SplitMetricKeys(targets)));
     });
 
     [Trait("Category", "Heavy")]   // 6組 × 四隅 × 500試合（指標つき）

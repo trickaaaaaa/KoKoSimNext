@@ -14,6 +14,8 @@ namespace KokoSim.Engine.Analytics.Metrics;
 /// <para>載せないもの: エンジンに無い量（B17〜B21＝判断1）。E10 は F2 と同じ定義なので F2 だけを持つ。
 /// E3・E6〜E8 は投手ごとの投げ方の定数（issue #1975）を記録の見出しの行から投げた球ごとに引いて平均する（E2 と同じ形）。
 /// 回転数（E2・F5）は記録の値（見出しの投手×球種の行）を投げた球ごとに引いて平均する（2026-12-03 オーナー決定・issue #1976）。</para>
+/// <para>隠し能力の主指標のための追加（2026-12-05 オーナー承認・親 issue #2043）: 投手の被打球（PB1〜PB9・PB13・PB15・PB16＝打者側 B と同じ式で
+/// 打たれた打球を数える）と、回転あたりの変化量（E11・F15）。切り口で絞った指標は <see cref="MetricKeys"/> のキーで引く。</para>
 /// </summary>
 public sealed class MetricCatalog
 {
@@ -41,8 +43,8 @@ public sealed class MetricCatalog
     public static readonly MetricCatalog Default = new(Build());
 
     private static IEnumerable<MetricDefinition> Build()
-        => BatterBasic().Concat(BattedBall()).Concat(Discipline(pitcher: false))
-            .Concat(PitcherBasic()).Concat(Discipline(pitcher: true)).Concat(PitchQuality()).Concat(ByPitchType());
+        => BatterBasic().Concat(BattedBall(pitcher: false)).Concat(Discipline(pitcher: false))
+            .Concat(PitcherBasic()).Concat(Discipline(pitcher: true)).Concat(BattedBall(pitcher: true)).Concat(PitchQuality()).Concat(ByPitchType());
 
     private static MetricDefinition B(string id, string name, string text, MetricFormat f, MetricBaseline b,
         Func<MetricInputs, MetricRaw> compute, Func<AnalyticsCoefficients, int>? min = null)
@@ -118,42 +120,67 @@ public sealed class MetricCatalog
     private static double PullDeg((BattedBallEvent Ball, Handedness Side) x)
         => x.Side.IsLeftSide() ? x.Ball.BearingDeg : -x.Ball.BearingDeg;
 
-    private static IEnumerable<MetricDefinition> BattedBall()
+    /// <summary>
+    /// 打球の指標。投手側（<paramref name="pitcher"/>）は打たれた打球について同じ式で出す＝番号の頭に P・名称の頭に「被」
+    /// （2026-12-05 オーナー承認・親 issue #2043。投手の能力の主指標＝被 GB%・被 EV など）。
+    /// 投手側に作らないもの: 方向（B10〜B12＝向きは打者が決める・投手の能力の主指標にしない）と Max EV（B14＝1球の外れ値）。
+    /// 投手側の順位の向きは、能力で決まる分（平均的なチームの20試合）が0.10以上のものだけ付ける＝被LD%・被IFFB%・被Sweet Spot% は優劣なし（設計書24 §3.2）。
+    /// </summary>
+    private static IEnumerable<MetricDefinition> BattedBall(bool pitcher)
     {
-        MetricDefinition Share(string id, string name, string text, MetricBaseline b,
+        IReadOnlyList<(BattedBallEvent Ball, Handedness Side)> Of(MetricInputs x) => pitcher ? x.FacedBalls : x.Balls;
+        // 打者に良い向き（batter）と投手に良い向き（pitcherSide）を別に書く（被 IFFB% は打者で優劣なし・投手で高いほど良い）。
+        MetricDefinition Def(string id, string name, string batterText, string pitcherText, MetricFormat f, MetricBaseline batter, MetricBaseline pitcherSide,
+            Func<MetricInputs, MetricRaw> compute, Func<AnalyticsCoefficients, int>? min = null)
+            => pitcher ? P("P" + id, "被" + name, pitcherText, f, pitcherSide, compute, min) : B(id, name, batterText, f, batter, compute, min);
+        MetricDefinition Share(string id, string name, string batterText, string pitcherText, MetricBaseline b, MetricBaseline pb,
             Func<AnalyticsCoefficients, (BattedBallEvent Ball, Handedness Side), bool> hit)
-            => B(id, name, text, MetricFormat.Percent, b, x => MetricRaw.Ratio(x.Balls.Count(y => hit(x.Coefficients, y)), x.Balls.Count), Bb);
-        // 満初速の分からない打球（通常のコンタクト以外）は、分子にも分母にも入れない。
-        MetricDefinition OfMax(string id, string name, string text, MetricBaseline b, Func<AnalyticsCoefficients, double, bool> hit)
-            => B(id, name, text, MetricFormat.Percent, b, x =>
+            => Def(id, name, batterText, pitcherText, MetricFormat.Percent, b, pb, x => MetricRaw.Ratio(Of(x).Count(y => hit(x.Coefficients, y)), Of(x).Count), Bb);
+        // 満初速の分からない打球（通常のコンタクト以外）は、分子にも分母にも入れない。投手側も打った打者の満初速と比べる。
+        MetricDefinition OfMax(string id, string name, string batterText, string pitcherText, Func<AnalyticsCoefficients, double, bool> hit)
+            => Def(id, name, batterText, pitcherText, MetricFormat.Percent, Flat, Flat, x =>
             {
-                var ratios = x.Balls.Where(y => y.Ball.MaxExitVelocityKmh is > 0)
+                var ratios = Of(x).Where(y => y.Ball.MaxExitVelocityKmh is > 0)
                     .Select(y => y.Ball.ExitVelocityKmh / y.Ball.MaxExitVelocityKmh!.Value).ToList();
                 return MetricRaw.Ratio(ratios.Count(r => hit(x.Coefficients, r)), ratios.Count);
             }, Bb);
-        return new[]
+        var shared = new[]
         {
-            OfMax("B1", "Hard%", "自分の力を出し切れた強い打球の割合", Flat, (c, r) => r >= c.HardMinRatio),
-            OfMax("B2", "Med%", "中くらいに捉えた打球の割合", Flat, (c, r) => r >= c.SoftMaxRatio && r < c.HardMinRatio),
-            OfMax("B3", "Soft%", "捉え損ねた弱い打球の割合", Flat, (c, r) => r < c.SoftMaxRatio),
-            Share("B4", "Hard-Hit%", "長打になり得る速さに届いた打球の割合", Hi, (c, y) => y.Ball.ExitVelocityKmh >= c.HardHitMinKmh),
-            Share("B5", "Barrel%", "初速と角度の両方がそろった最良の打球の割合", Hi, (c, y) => c.IsBarrel(y.Ball.ExitVelocityKmh, y.Ball.LaunchAngleDeg)),
-            Share("B6", "GB%", "打球のうちゴロの割合", Flat, (_, y) => y.Ball.Class is BattedBallClass.Grounder or BattedBallClass.Bouncer),
-            Share("B7", "FB%", "打球のうちフライの割合（内野フライを含む）", Flat, (_, y) => y.Ball.Class == BattedBallClass.Fly),
-            Share("B8", "LD%", "打球のうちライナーの割合", Hi, (_, y) => y.Ball.Class == BattedBallClass.Liner),
-            B("B9", "IFFB%", "フライのうち内野フライの割合", MetricFormat.Percent, Flat, x => MetricRaw.Ratio(
-                x.Balls.Count(y => y.Ball.Class == BattedBallClass.Fly && Infield(y.Ball.FieldedBy)),
-                x.Balls.Count(y => y.Ball.Class == BattedBallClass.Fly)), c => c.MinFlyBalls),
-            Share("B10", "Pull%", "引っ張った打球の割合", Flat, (c, y) => PullDeg(y) > c.CenterHalfWidthDeg),
-            Share("B11", "Center%", "センター方向へ打った打球の割合", Flat, (c, y) => Math.Abs(y.Ball.BearingDeg) <= c.CenterHalfWidthDeg),
-            Share("B12", "Oppo%", "流した打球の割合", Flat, (c, y) => PullDeg(y) < -c.CenterHalfWidthDeg),
-            B("B13", "Exit Velocity", "打球の初速の平均（km/h）", MetricFormat.Decimal1, Hi, x => MetricRaw.Ratio(x.Balls.Sum(y => y.Ball.ExitVelocityKmh), x.Balls.Count), Bb),
-            B("B14", "Max EV", "打球の初速の最高（km/h）", MetricFormat.Decimal1, Hi,
-                x => x.Balls.Count > 0 ? MetricRaw.Count(x.Balls.Max(y => y.Ball.ExitVelocityKmh)) : MetricRaw.Missing),
-            B("B15", "Launch Angle", "打球の角度の平均（度）", MetricFormat.Decimal1, Flat, x => MetricRaw.Ratio(x.Balls.Sum(y => y.Ball.LaunchAngleDeg), x.Balls.Count), Bb),
-            Share("B16", "Sweet Spot%", "安打になりやすい角度に上がった打球の割合", Hi,
-                (c, y) => y.Ball.LaunchAngleDeg >= c.SweetSpotMinDeg && y.Ball.LaunchAngleDeg <= c.SweetSpotMaxDeg),
+            OfMax("B1", "Hard%", "自分の力を出し切れた強い打球の割合", "打者に力を出し切られた強い打球の割合", (c, r) => r >= c.HardMinRatio),
+            OfMax("B2", "Med%", "中くらいに捉えた打球の割合", "中くらいに捉えられた打球の割合", (c, r) => r >= c.SoftMaxRatio && r < c.HardMinRatio),
+            OfMax("B3", "Soft%", "捉え損ねた弱い打球の割合", "打者に捉え損ねさせた弱い打球の割合", (c, r) => r < c.SoftMaxRatio),
+            Share("B4", "Hard-Hit%", "長打になり得る速さに届いた打球の割合", "打たれた打球のうち、長打になり得る速さに届いた割合", Hi, Lo,
+                (c, y) => y.Ball.ExitVelocityKmh >= c.HardHitMinKmh),
+            Share("B5", "Barrel%", "初速と角度の両方がそろった最良の打球の割合", "打たれた打球のうち、初速と角度の両方がそろった最良の打球の割合", Hi, Lo,
+                (c, y) => c.IsBarrel(y.Ball.ExitVelocityKmh, y.Ball.LaunchAngleDeg)),
+            Share("B6", "GB%", "打球のうちゴロの割合", "打たれた打球のうちゴロの割合", Flat, Flat,
+                (_, y) => y.Ball.Class is BattedBallClass.Grounder or BattedBallClass.Bouncer),
+            Share("B7", "FB%", "打球のうちフライの割合（内野フライを含む）", "打たれた打球のうちフライの割合（内野フライを含む）", Flat, Flat,
+                (_, y) => y.Ball.Class == BattedBallClass.Fly),
+            Share("B8", "LD%", "打球のうちライナーの割合", "打たれた打球のうちライナーの割合", Hi, Flat, (_, y) => y.Ball.Class == BattedBallClass.Liner),
+            Def("B9", "IFFB%", "フライのうち内野フライの割合", "打たれたフライのうち内野フライの割合", MetricFormat.Percent, Flat, Flat, x => MetricRaw.Ratio(
+                Of(x).Count(y => y.Ball.Class == BattedBallClass.Fly && Infield(y.Ball.FieldedBy)),
+                Of(x).Count(y => y.Ball.Class == BattedBallClass.Fly)), c => c.MinFlyBalls),
         };
+        var batterOnly = pitcher ? Array.Empty<MetricDefinition>() : new[]
+        {
+            Share("B10", "Pull%", "引っ張った打球の割合", "", Flat, Flat, (c, y) => PullDeg(y) > c.CenterHalfWidthDeg),
+            Share("B11", "Center%", "センター方向へ打った打球の割合", "", Flat, Flat, (c, y) => Math.Abs(y.Ball.BearingDeg) <= c.CenterHalfWidthDeg),
+            Share("B12", "Oppo%", "流した打球の割合", "", Flat, Flat, (c, y) => PullDeg(y) < -c.CenterHalfWidthDeg),
+        };
+        var tail = new List<MetricDefinition>
+        {
+            Def("B13", "Exit Velocity", "打球の初速の平均（km/h）", "打たれた打球の初速の平均（km/h）", MetricFormat.Decimal1, Hi, Lo,
+                x => MetricRaw.Ratio(Of(x).Sum(y => y.Ball.ExitVelocityKmh), Of(x).Count), Bb),
+        };
+        if (!pitcher)
+            tail.Add(B("B14", "Max EV", "打球の初速の最高（km/h）", MetricFormat.Decimal1, Hi,
+                x => x.Balls.Count > 0 ? MetricRaw.Count(x.Balls.Max(y => y.Ball.ExitVelocityKmh)) : MetricRaw.Missing));
+        tail.Add(Def("B15", "Launch Angle", "打球の角度の平均（度）", "打たれた打球の角度の平均（度）", MetricFormat.Decimal1, Flat, Flat,
+            x => MetricRaw.Ratio(Of(x).Sum(y => y.Ball.LaunchAngleDeg), Of(x).Count), Bb));
+        tail.Add(Share("B16", "Sweet Spot%", "安打になりやすい角度に上がった打球の割合", "打たれた打球のうち、安打になりやすい角度に上がった割合", Hi, Flat,
+            (c, y) => y.Ball.LaunchAngleDeg >= c.SweetSpotMinDeg && y.Ball.LaunchAngleDeg <= c.SweetSpotMaxDeg));
+        return shared.Concat(batterOnly).Concat(tail);
     }
 
     // ===== §4 打撃・選球眼（投手側は自分が投げた球について同じ式） =====
@@ -260,6 +287,16 @@ public sealed class MetricCatalog
     private static MetricRaw MeanSpin(MetricInputs x)
         => MetricRaw.Ratio(x.ThrownSpinRpm.Sum(), x.ThrownSpinRpm.Count);
 
+    /// <summary>
+    /// 回転数1000あたりの変化の大きさ[cm]（E11・F15）＝変化の大きさの合計÷回転数の合計×1000。回転数の行がある球だけ（分子も分母も同じ球）。
+    /// 下限は球の数で判定する。フォークは回転が少なく大きく出る＝球種をまたいで比べない（F15 で同じ球種どうし）。
+    /// </summary>
+    private static MetricRaw MovementPerSpin(MetricInputs x)
+    {
+        var moveM = x.ThrownSpins.Sum(s => Math.Sqrt(s.Pitch.VerticalBreakM * s.Pitch.VerticalBreakM + s.Pitch.HorizontalBreakM * s.Pitch.HorizontalBreakM));
+        return MetricRaw.Ratio(moveM, x.ThrownSpins.Sum(s => s.Rpm), CmPerM * 1000.0, sample: x.ThrownSpins.Count);
+    }
+
     /// <summary>投げ方の行がある投げた球で平均する（<paramref name="fastballOnly"/> はストレートだけ＝E3）。行の無い球は分母に入れない。</summary>
     private static MetricRaw MeanRelease(MetricInputs x, Func<PitcherReleaseLine, double> f, bool fastballOnly = false)
     {
@@ -279,6 +316,7 @@ public sealed class MetricCatalog
         P("E7", "Release Height", "リリースの高さ（m）", MetricFormat.Decimal2, Flat, x => MeanRelease(x, r => r.HeightM), Pit),
         P("E8", "Release Side", "リリースの横位置（m・投げ手側が＋）", MetricFormat.Decimal2, Flat, x => MeanRelease(x, r => r.SideM), Pit),
         P("E9", "Pitch Movement", "縦横を合わせた変化の大きさの平均（cm）", MetricFormat.Decimal1, Flat, Movement, Pit),
+        P("E11", "Movement / Spin", "回転数1000あたりの変化の大きさ（cm）", MetricFormat.Decimal1, Flat, MovementPerSpin, Pit),
     };
 
     // ===== §7 球種別 =====
@@ -299,6 +337,7 @@ public sealed class MetricCatalog
             T("F6", "平均縦変化", "この球種の縦の変化量の平均（cm・無回転の球との差）", MetricFormat.Decimal1, Flat, x => Mean(x, p => p.VerticalBreakM, CmPerM), Typ),
             T("F7", "平均横変化", "この球種の横の変化量の平均（cm・投げ手側が＋）", MetricFormat.Decimal1, Flat, x => Mean(x, ArmSide, CmPerM), Typ),
             T("FE9", "Pitch Movement", "この球種の縦横を合わせた変化の大きさの平均（cm）", MetricFormat.Decimal1, Flat, Movement, Typ),
+            T("F15", "Movement / Spin", "この球種の回転数1000あたりの変化の大きさ（cm）", MetricFormat.Decimal1, Flat, MovementPerSpin, Typ),
             T("F8", "ストライク率", "この球種がストライクになった割合", MetricFormat.Percent, Hi, x => MetricRaw.Ratio(x.Thrown.Count(MetricInputs.IsStrike), x.Thrown.Count), Typ),
             T("F9", "空振り率", "この球種で空振りを取った割合", MetricFormat.Percent, Hi,
                 x => MetricRaw.Ratio(x.Thrown.Count(p => p.Kind == PitchKind.SwingingStrike), x.Thrown.Count), Typ),

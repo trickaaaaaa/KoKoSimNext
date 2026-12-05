@@ -50,6 +50,10 @@ public sealed class AnalyticsCoefficients
     public int SpringLastWeek { get; set; } = 12;
     public int SummerLastWeek { get; set; } = 17;
     public int AutumnLastWeek { get; set; } = 49;
+    /// <summary>球速帯（G17）の真ん中の下限[km/h]。これ未満が遅い帯。平均的なチーム同士で全球の41%が遅い帯（2026-12-05）。</summary>
+    public double VelocityBandMiddleMinKmh { get; set; } = 120.0;
+    /// <summary>球速帯（G17）の速い帯の下限[km/h]。全球の18%・ストレートの32%が速い帯。</summary>
+    public double VelocityBandFastMinKmh { get; set; } = 130.0;
 
     // --- 下限（R2。分母がこれ未満なら「サンプル不足」） ---
     /// <summary>打数・打席系。</summary>
@@ -113,6 +117,14 @@ public sealed class AnalyticsCoefficients
         ["PC7"] = new[] { 0.046, 0.057, 0.068, 0.081, 0.093 },
         ["PC8"] = new[] { 0.543, 0.592, 0.627, 0.655, 0.676 },
         ["PC9"] = new[] { 0.431, 0.466, 0.497, 0.516, 0.530 },
+        ["PB1"] = new[] { 0.300, 0.336, 0.371, 0.407, 0.450 },
+        ["PB3"] = new[] { 0.108, 0.137, 0.163, 0.186, 0.215 },
+        ["PB4"] = new[] { 0.169, 0.198, 0.227, 0.254, 0.294 },
+        ["PB5"] = new[] { 0.024, 0.038, 0.050, 0.063, 0.083 },
+        ["PB6"] = new[] { 0.241, 0.272, 0.300, 0.327, 0.356 },
+        ["PB7"] = new[] { 0.159, 0.184, 0.205, 0.229, 0.259 },
+        ["PB13"] = new[] { 129.70, 131.20, 132.70, 134.00, 135.60 },
+        ["PB15"] = new[] { 10.70, 11.80, 12.70, 13.80, 15.00 },
         ["E1"] = new[] { 115.20, 117.80, 121.50, 124.00, 126.20 },
         ["E4"] = new[] { 30.70, 32.00, 33.40, 35.40, 37.30 },
         ["E5"] = new[] { -9.30, -8.50, -7.70, -6.90, -5.70 },

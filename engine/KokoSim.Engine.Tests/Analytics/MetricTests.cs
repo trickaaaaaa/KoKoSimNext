@@ -60,6 +60,8 @@ public sealed class MetricTests
         ["D16"] = (4.5, 1, 6), ["D17"] = (3 / 5.6, 3, 5.6), ["D18"] = (13.5, 20, 6), ["D19"] = (1, 1, null), ["D20"] = (2, 2, null), ["D21"] = (1, 1, null), ["G13P"] = (null, 0, 0),
         ["E1"] = (2300 / 18.0, 2300, 18), ["E2"] = (39200 / 18.0, 39200, 18), ["E4"] = (280 / 18.0, 2.8, 18), ["E5"] = (100 / 18.0, 1.0, 18), ["E9"] = (460 / 18.0, 4.6, 18),
         ["E3"] = (30, 210, 7), ["E6"] = (1.70, 1.70 * 18, 18), ["E7"] = (1.80, 1.80 * 18, 18), ["E8"] = (0.10, 0.10 * 18, 18),
+        // 回転1000あたりの変化[cm]＝変化の合計 4.6m ÷ 回転数の合計 39200rpm（ストレート7球×2300＋スライダー11球×2100）。
+        ["E11"] = (460000 / 39200.0, 4.6, 39200),
     };
 
     private static readonly Dictionary<string, (double? Value, double? Num, double? Den)> KnownFastball = new()
@@ -67,6 +69,7 @@ public sealed class MetricTests
         ["F1"] = (7, 7, null), ["F2"] = (7 / 18.0, 7, 18), ["F3"] = (140, 980, 7), ["F4"] = (140, 140, null), ["F5"] = (2300, 16100, 7), ["F6"] = (40, 2.8, 7),
         ["F7"] = (30, 2.1, 7), ["FE9"] = (50, 3.5, 7), ["F8"] = (1, 7, 7), ["F9"] = (0, 0, 7), ["F10"] = (1, 7, 7),
         ["F11"] = (4 / 6.0, 4, 6), ["F12"] = (10 / 6.0, 10, 6), ["F13"] = (4 / 7.0 + 10 / 6.0, null, null), ["F14"] = (0, 0, 8),
+        ["F15"] = (350000 / 16100.0, 3.5, 16100),
     };
 
     private static readonly Dictionary<string, (double? Value, double? Num, double? Den)> KnownSlider = new()
@@ -74,6 +77,7 @@ public sealed class MetricTests
         ["F1"] = (11, 11, null), ["F2"] = (11 / 18.0, 11, 18), ["F3"] = (120, 1320, 11), ["F4"] = (120, 120, null), ["F5"] = (2100, 23100, 11), ["F6"] = (0, 0, 11),
         ["F7"] = (-10, -1.1, 11), ["FE9"] = (10, 1.1, 11), ["F8"] = (5 / 11.0, 5, 11), ["F9"] = (3 / 11.0, 3, 11), ["F10"] = (0.25, 1, 4),
         ["F11"] = (0, 0, 1), ["F12"] = (0, 0, 1), ["F13"] = (2 / 3.0, null, null), ["F14"] = (1 / 3.0, 1, 3),
+        ["F15"] = (110000 / 23100.0, 1.1, 23100),
     };
 
     private static void AssertKnown(MetricValue v, (double? Value, double? Num, double? Den) k)
@@ -95,7 +99,7 @@ public sealed class MetricTests
                 foreach (var (type, known) in new[] { (PitchType.Fastball, KnownFastball), (PitchType.Slider, KnownSlider) })
                     AssertKnown(Sampled.Evaluate(d.Id, new AnalyticsQuery(Pitcher) { PitchType = type }), known[d.Id]);
             }
-            else if (d.Id.StartsWith("PC")) AssertKnown(Pit(Sampled, d.Id), Known[d.Id.Substring(1)]);   // 投手側は同じ球を裏から見る
+            else if (d.Id.StartsWith("PC") || d.Id.StartsWith("PB")) AssertKnown(Pit(Sampled, d.Id), Known[d.Id.Substring(1)]);   // 投手側は同じ球・打球を裏から見る
             else AssertKnown(d.Subject == MetricSubject.Batter ? Bat(Sampled, d.Id) : Pit(Sampled, d.Id), Known[d.Id]);
     }
 
@@ -104,11 +108,13 @@ public sealed class MetricTests
     public void Catalog_HasExactlyTheApprovedMetrics()
     {
         var a = Enumerable.Range(1, 26).Where(i => i != 24).Select(i => $"A{i}").Concat(new[] { "A24SB", "A24CS", "G13B", "G13P" });
-        var b = Enumerable.Range(1, 16).Select(i => $"B{i}");
+        var b = Enumerable.Range(1, 16).Select(i => $"B{i}")
+            // 投手の被打球（2026-12-05 承認・#2043）。方向（B10〜12）と Max EV（B14）は投手側に作らない。
+            .Concat(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 15, 16 }.Select(i => $"PB{i}"));
         var c = Enumerable.Range(1, 9).SelectMany(i => new[] { $"C{i}", $"PC{i}" });
         var d = Enumerable.Range(1, 21).Select(i => $"D{i}");
-        var e = new[] { "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9" };
-        var f = Enumerable.Range(1, 14).Select(i => $"F{i}").Append("FE9");
+        var e = new[] { "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E11" };
+        var f = Enumerable.Range(1, 15).Select(i => $"F{i}").Append("FE9");
         Assert.Equal(a.Concat(b).Concat(c).Concat(d).Concat(e).Concat(f).OrderBy(x => x, StringComparer.Ordinal),
             MetricCatalog.Default.Definitions.Select(x => x.Id).OrderBy(x => x, StringComparer.Ordinal));
     }
@@ -864,6 +870,10 @@ public sealed class MetricTests
     [InlineData("D12")]
     [InlineData("D16")]
     [InlineData("PC3")]
+    [InlineData("PB2")]
+    [InlineData("PB8")]
+    [InlineData("PB9")]
+    [InlineData("PB16")]
     public void MetricsThatDoNotReflectAbility_HaveNoRankAndNoQuantiles(string id)
     {
         Assert.Equal(MetricBaseline.None, MetricCatalog.Default[id].Baseline);
@@ -875,7 +885,7 @@ public sealed class MetricTests
     {
         Assert.Equal(MetricBaseline.None, MetricCatalog.Default["D17"].Baseline);
         var q = new AnalyticsCoefficients().Quantiles;
-        Assert.Equal(44, q.Count);
+        Assert.Equal(52, q.Count);
         Assert.All(q, x =>
         {
             Assert.Equal(x.Key, MetricCatalog.Default[x.Key].Id);
@@ -894,6 +904,47 @@ public sealed class MetricTests
             Assert.Equal(b == MetricBaseline.None ? MetricBaseline.None
                 : b == MetricBaseline.HigherIsBetter ? MetricBaseline.LowerIsBetter : MetricBaseline.HigherIsBetter, d.Baseline);
         }
+    }
+
+    /// <summary>
+    /// 投手の被打球の順位の向き（2026-12-05 オーナー承認）。打者に良い打球は投手に悪い。
+    /// ただし能力で決まる分が0.10未満の被LD%・被IFFB%・被Sweet Spot% は優劣なし（8000試合で 0.03・0.06・0.03＝設計書24 §3.2）。
+    /// </summary>
+    [Theory]
+    [InlineData("PB1", MetricBaseline.None)]
+    [InlineData("PB2", MetricBaseline.None)]
+    [InlineData("PB3", MetricBaseline.None)]
+    [InlineData("PB4", MetricBaseline.LowerIsBetter)]
+    [InlineData("PB5", MetricBaseline.LowerIsBetter)]
+    [InlineData("PB6", MetricBaseline.None)]
+    [InlineData("PB7", MetricBaseline.None)]
+    [InlineData("PB8", MetricBaseline.None)]
+    [InlineData("PB9", MetricBaseline.None)]
+    [InlineData("PB13", MetricBaseline.LowerIsBetter)]
+    [InlineData("PB15", MetricBaseline.None)]
+    [InlineData("PB16", MetricBaseline.None)]
+    public void PitcherBattedBall_Baselines(string id, MetricBaseline expected)
+    {
+        var d = MetricCatalog.Default[id];
+        Assert.Equal((MetricSubject.Pitcher, expected), (d.Subject, d.Baseline));
+        Assert.Equal("被" + MetricCatalog.Default[id.Substring(1)].Name, d.Name);
+        Assert.Equal(MetricCatalog.Default[id.Substring(1)].Minimum!(new AnalyticsCoefficients()), d.Minimum!(new AnalyticsCoefficients()));
+    }
+
+    /// <summary>被打球は「その投手が投げて決着した打席」の打球だけ（同じ試合のほかの投手の打席は数えない）。</summary>
+    [Fact]
+    public void PitcherBattedBall_CountsOnlyThePitchersOwnPlateAppearances()
+    {
+        var mine = Pa(R.InPlayOut, P(PitchKind.InPlay, true)) with { BattedBall = Ball(150, 10, 0, BattedBallClass.Grounder, FieldPosition.Shortstop) };
+        var other = mine with
+        {
+            PitcherId = 51, BattedBall = Ball(100, 40, 0, BattedBallClass.Fly, FieldPosition.CenterField),
+            Pitches = mine.Pitches.Select(p => p with { PitcherId = 51 }).ToArray(),
+        };
+        var calc = Calc(mine, other, mine with { BattedBall = Ball(100, 60, 70, BattedBallClass.Fly, FieldPosition.Catcher, foulFly: true) });
+        Assert.Equal((1.0, 1.0), (Pit(calc, "PB6").Value!.Value, Pit(calc, "PB6").Denominator!.Value));
+        Assert.Equal(150.0, Pit(calc, "PB13").Value);
+        Assert.Equal(2.0, Bat(calc, "B6").Denominator);   // 打者は両方の投手から打っている（ファウルフライは除く）
     }
 
     [Theory]
