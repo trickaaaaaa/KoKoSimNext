@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace KokoSim.Unity.Match
@@ -66,6 +67,59 @@ namespace KokoSim.Unity.Match
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
+            DrawMarkingsAfterGroundDecal();
+        }
+
+        // 地面の絵より上に乗る部品（焼いた球場の部品名・焼き忘れ用の手続き生成の名前）
+        private static readonly HashSet<string> MarkingParts = new HashSet<string>
+        {
+            "foul_lines", "coach_boxes", "home_plate", "batter_boxes", "pitcher_rubber",
+            "base_first", "base_second", "base_third",
+            "foul-line-left", "foul-line-right", "home-plate", "batter-box-L", "batter-box-R",
+            "base-first", "base-second", "base-third",
+        };
+
+        /// <summary>
+        /// 白線・本塁・打席の枠・塁を地面の絵の後に描く。絵は深度を書かず <c>Offset -1,-1</c> で地面に勝たせているので、
+        /// 白線（地面から2cm）より後に描くと、地面をなめる角度（守備カメラの三塁線など）では
+        /// ずらしの量が2cmを上回って白線の上に塗られ、線が消えて絵の中のぼけた線だけが見えていた。
+        /// 白線を後に描けば、深度は地面のものだけなので白線は必ず絵の上に乗る。
+        /// </summary>
+        private void DrawMarkingsAfterGroundDecal()
+        {
+            const int queue = (int)UnityEngine.Rendering.RenderQueue.Geometry + 20;   // 絵は Geometry+10
+            foreach (Transform child in _root.transform)
+            {
+                if (!MarkingParts.Contains(child.name)) continue;
+                var mr = child.GetComponent<MeshRenderer>();
+                if (mr == null) continue;
+                foreach (var m in mr.sharedMaterials)
+                    if (m != null) m.renderQueue = queue;   // 球場の材質は試合ごとに作る使い捨て＝戻さなくてよい
+            }
+        }
+
+        /// <summary>見張り用: 地面の絵の描く順と、その上に乗る部品（白線・本塁など）の描く順の最小値。
+        /// 絵が無ければ false。部品が1つも無ければ markingQueueMin は int.MaxValue。</summary>
+        public bool GroundDecalDrawOrderForCapture(out int decalQueue, out int markingQueueMin, out int markingCount)
+        {
+            decalQueue = 0;
+            markingQueueMin = int.MaxValue;
+            markingCount = 0;
+            if (_groundDecal == null || _root == null) return false;
+            decalQueue = _groundDecal.GetComponent<MeshRenderer>().sharedMaterial.renderQueue;
+            foreach (Transform child in _root.transform)
+            {
+                if (!MarkingParts.Contains(child.name)) continue;
+                var mr = child.GetComponent<MeshRenderer>();
+                if (mr == null) continue;
+                foreach (var m in mr.sharedMaterials)
+                {
+                    if (m == null) continue;
+                    markingCount++;
+                    markingQueueMin = Mathf.Min(markingQueueMin, m.renderQueue);
+                }
+            }
+            return true;
         }
 
         /// <summary>この試合の球場が標準球場のモデル（伸縮）で描かれるか。専用モデルなら false。</summary>

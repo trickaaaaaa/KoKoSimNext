@@ -56,6 +56,23 @@ namespace KokoSim.EditorTests
             }
         }
 
+        // ---- 本塁まわりの地面の絵（【試作】DuelStageRig.GroundDecal.cs） ----
+
+        /// <summary>
+        /// 白線・本塁・打席の枠・塁が、本塁まわりの地面の絵より後に描かれること。絵は深度を書かず
+        /// Offset で地面に勝たせているので、白線より後に描くと地面をなめる角度（守備カメラの三塁線）で
+        /// 白線の上に塗られ、線が消えて絵の中のぼけた線だけが見えていた（2026-12-05 撮影で発見）。
+        /// </summary>
+        [Test]
+        public void GroundMarkings_DrawAfterGroundDecal()
+        {
+            if (!Rig.GroundDecalDrawOrderForCapture(out int decal, out int marking, out int count))
+                Assert.Ignore("本塁まわりの地面の絵が無い（Resources/DuelGround_standard が未導入の端末）");
+            Assert.That(count, Is.GreaterThan(0), "白線・本塁の部品が見つからない（部品名が変わった？）");
+            Assert.That(marking, Is.GreaterThan(decal),
+                "白線・本塁が地面の絵より先に描かれている＝浅い角度で白線が絵に塗りつぶされる");
+        }
+
         // ---- 顔の向き（素体ごとにバインドポーズの顔向きの符号が違う。design-18 §3.2.1） ----
 
         /// <summary>
