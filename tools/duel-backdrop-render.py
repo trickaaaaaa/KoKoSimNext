@@ -1,5 +1,7 @@
 # 対決ビューの一枚絵の背景（標準球場・本塁後方）を Blender で描く試作。
-#   blender --background --python tools/duel-backdrop-render.py -- <out.png の絶対パス> [width] [samples] [--only-wall] [--no-net]
+#   blender --background --python tools/duel-backdrop-render.py -- <out.png の絶対パス> [width] [samples] [--only-wall] [--no-net] [--fill=0.93]
+#   --fill は観客の入り（座席が埋まる割合）。満員=0.93・半分=0.6・まばら=0.15（3Dの観客層 crowd_0..2 と同じ3段・issue #705）。
+#   どの入りでも同じ席には同じ人が座る（少ない入りの客は多い入りの客の一部）。半分は前の列ほど埋まりやすい（まばらは一様＝対決ビューに映る前の列もがらがら）。
 #   （出力は絶対パスで渡す。Cycles は CPU で描く＝--gpu は Metal で止まることがある。2048幅・96サンプルで約5分）
 #   仕上げ（壁はくっきり・観客はぼかし・乗算済みアルファ・正方形）は tools/duel-backdrop-compose.py。
 # 座標は Unity（本塁=原点・+x=一塁側・+z=センター・y上）で考え、U() で Blender へ写す。
@@ -15,7 +17,8 @@ from mathutils import Matrix, Vector
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 OUT = ARGS[0]
 WIDTH = int(ARGS[1]) if len(ARGS) > 1 else 1920
-SAMPLES = int(ARGS[2]) if len(ARGS) > 2 else 96
+SAMPLES = int(ARGS[2]) if len(ARGS) > 2 and not ARGS[2].startswith("--") else 96
+FILL = next((float(a.split("=", 1)[1]) for a in ARGS if a.startswith("--fill=")), 0.93)
 
 D2R = math.pi / 180.0
 BACK_R, WALL_H = 20.0, 1.2
@@ -321,6 +324,8 @@ def person(mb, M, rng):
 
 
 def build_stands(rng):
+    global _DISCARD
+    _DISCARD = MB("discard")              # 空席の人（描かない）
     mb = MB("stands")
     ppl = MB("people")
     step = 1.25
@@ -356,9 +361,15 @@ def build_stands(rng):
                 t = (a0 + COL * (sidx + 0.5) / 2) * D2R
                 M = frame(r0 + TREAD - 0.20, t, y1)
                 seat(mb, M)
-                if rng.random() < 0.07:
+                key = 1.0 - rng.random()          # 席ごとの「埋まりにくさ」（入りを変えても同じ値）
+                if key >= 0.93:                   # 満員でも空いている席
                     continue
-                person(ppl, M @ Matrix.Translation((rng.uniform(-0.02, 0.02), 0, 0)), rng)
+                if 0.5 <= FILL < 0.93:            # 半分の入りは前の列ほど埋まりやすい（平均はおよそ FILL）。まばらは寄せない
+                    lim = FILL * (1.35 - 0.7 * k / (ROWS - 1))
+                else:
+                    lim = FILL
+                # 人の形は空席でも引く＝乱数の並びを入りによらず揃える（同じ席に同じ人）
+                person(ppl if key < lim else _DISCARD, M @ Matrix.Translation((rng.uniform(-0.02, 0.02), 0, 0)), rng)
     return mb, ppl
 
 
@@ -481,4 +492,5 @@ def main():
     bpy.ops.render.render(write_still=True)
 
 
-main()
+if __name__ == "__main__":     # tools/duel-crowd-atlas-render.py が人の形（person）だけ借りる
+    main()

@@ -1689,7 +1689,7 @@ captures:
     scenario: fair-fly-out-lab
     manager: away
     view: rig
-    overrides: {DuelStageRig.BackdropName: standard_mix}
+    overrides: {DuelStageRig.BackdropName: standard}
     shots: [start, flight_end-0.3, flight_end]
   - id: backdrop-duel-std-mix
     name: "【試作】対決ビューの一枚絵の背景・壁はくっきり＋観客はぼかし（standard）"
@@ -1697,7 +1697,7 @@ captures:
     manager: home
     view: rig
     duel_seconds: 1.5
-    overrides: {DuelStageRig.BackdropName: standard_mix}
+    overrides: {DuelStageRig.BackdropName: standard}
   # ── 【試作】本塁まわりの地面を絵にする（3Dの地面に貼る＝守備カメラでも同じ地面） ──
   - id: ground-duel-std
     name: "【試作】地面の絵＋一枚絵の背景（standard・対決の構図）"
@@ -1705,13 +1705,13 @@ captures:
     manager: home
     view: rig
     duel_seconds: 1.5
-    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDecalName: standard}
+    overrides: {DuelStageRig.BackdropName: standard, DuelStageRig.GroundDecalName: standard}
   - id: ground-fly-std
     name: "【試作】地面の絵：守備カメラでの見え方（standard）"
     scenario: fair-fly-out-lab
     manager: away
     view: rig
-    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDecalName: standard}
+    overrides: {DuelStageRig.BackdropName: standard, DuelStageRig.GroundDecalName: standard}
     shots: [start, start+0.4, flight_end-0.3, flight_end]
   # ── 【試作】球場全体の地面の質感（土・芝の細かい絵＋全体のむら）。対決と守備カメラの両方で見る ──
   - id: detail-duel-std
@@ -1720,14 +1720,14 @@ captures:
     manager: home
     view: rig
     duel_seconds: 1.5
-    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDetail: true}
+    overrides: {DuelStageRig.BackdropName: standard, DuelStageRig.GroundDetail: true}
   - id: detail-duel-decal-std
     name: "【試作】地面の質感＋本塁まわりの地面の絵＋一枚絵の背景（standard・対決の構図）"
     scenario: steal-sign-lab
     manager: home
     view: rig
     duel_seconds: 1.5
-    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDecalName: standard}
+    overrides: {DuelStageRig.BackdropName: standard, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDecalName: standard}
   - id: detail-fly-std
     name: "【試作】地面の質感：守備カメラ・外野フライ（standard）"
     scenario: fair-fly-out-lab
@@ -1755,7 +1755,7 @@ captures:
     manager: home
     view: rig
     duel_seconds: 1.5
-    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDirtStrength: 0.5}
+    overrides: {DuelStageRig.BackdropName: standard, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDirtStrength: 0.5}
   - id: detail-grounder-std-07
     name: "【試作】地面の質感：守備カメラ・内野ゴロ・土の濃淡 0.7（standard）"
     scenario: if-grounder-3b-lab
@@ -1769,21 +1769,21 @@ captures:
     manager: home
     view: rig
     duel_seconds: 1.5
-    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDirtStrength: 0.7}
+    overrides: {DuelStageRig.BackdropName: standard, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDirtStrength: 0.7}
   - id: detail-duel-decal-std-07
     name: "【試作】地面の質感（土 0.7）＋本塁まわりの地面の絵＋一枚絵の背景（standard・対決の構図）"
     scenario: steal-sign-lab
     manager: home
     view: rig
     duel_seconds: 1.5
-    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDirtStrength: 0.7, DuelStageRig.GroundDecalName: standard}
+    overrides: {DuelStageRig.BackdropName: standard, DuelStageRig.GroundDetail: true, DuelStageRig.GroundDirtStrength: 0.7, DuelStageRig.GroundDecalName: standard}
   - id: default-ground-duel-std
     name: "【試作】地面は既定のまま（質感・土 0.7・本塁まわりの絵）＋一枚絵の背景（standard・対決の構図）"
     scenario: steal-sign-lab
     manager: home
     view: rig
     duel_seconds: 1.5
-    overrides: {DuelStageRig.BackdropName: standard_mix}
+    overrides: {DuelStageRig.BackdropName: standard}
   - id: calc-dirt-grounder-std
     name: "【試作】見比べ用：土も計算で作った質感（以前の既定）：守備カメラ・内野ゴロ（standard）"
     scenario: if-grounder-3b-lab
@@ -1819,7 +1819,7 @@ captures:
     manager: home
     view: rig
     duel_seconds: 1.5
-    overrides: {DuelStageRig.BackdropName: standard_mix, DuelStageRig.GroundSoilOverride: black}
+    overrides: {DuelStageRig.BackdropName: standard, DuelStageRig.GroundSoilOverride: black}
   - id: soil-black-fly-std
     name: "【試作】黒土（soil: black）：守備カメラ・外野フライ（standard）"
     scenario: fair-fly-out-lab
@@ -1865,3 +1865,77 @@ captures:
     manager: home
     view: rig
     video: {from: judgement-0.5, to: judgement+0.5, fps: 30}
+
+  # ── 外野フェンスの質感＋距離の数字・観客の板人形（standard・既定オン）。now＝従来（両方オフ）／new＝既定 ──
+  - id: outfield-fly-now
+    name: "外野：従来（フェンス単色・箱の人形）・外野フライ（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {DuelStageRig.FenceDetail: false, DuelStageRig.CrowdSprites: false}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: outfield-fly-new
+    name: "外野：フェンスの質感＋板人形・外野フライ（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {DuelStageRig.FenceDetail: true, DuelStageRig.CrowdSprites: true}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: outfield-hr-now
+    name: "外野：従来（フェンス単色・箱の人形）・本塁打の着弾（standard）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.FenceDetail: false, DuelStageRig.CrowdSprites: false}
+    shots: [start, flight_end-0.6, flight_end]
+  - id: outfield-hr-new
+    name: "外野：フェンスの質感＋板人形・本塁打の着弾（standard）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    view: rig
+    overrides: {DuelStageRig.FenceDetail: true, DuelStageRig.CrowdSprites: true}
+    shots: [start, flight_end-0.6, flight_end]
+
+  # ── 観客の入りの出し分け（まばら・半分・満員）。ネット裏の一枚絵も入りで替わる ──
+  - id: turnout-duel-sparse
+    name: "観客の入り sparse：対決ビュー（standard）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {MatchLiveController.CrowdForCapture: 1}
+  - id: turnout-fly-sparse
+    name: "観客の入り sparse：外野フライ（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {MatchLiveController.CrowdForCapture: 1}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: turnout-duel-half
+    name: "観客の入り half：対決ビュー（standard）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {MatchLiveController.CrowdForCapture: 2}
+  - id: turnout-fly-half
+    name: "観客の入り half：外野フライ（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {MatchLiveController.CrowdForCapture: 2}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: turnout-duel-full
+    name: "観客の入り full：対決ビュー（standard）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    duel_seconds: 1.5
+    overrides: {MatchLiveController.CrowdForCapture: 3}
+  - id: turnout-fly-full
+    name: "観客の入り full：外野フライ（standard）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {MatchLiveController.CrowdForCapture: 3}
+    shots: [start, flight_end-0.3, flight_end]

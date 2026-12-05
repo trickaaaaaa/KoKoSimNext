@@ -175,6 +175,9 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public static bool CalmBadgeForceForCapture;
 
+        /// <summary>撮影専用: 観客の入りを試合の設定によらず決める（1=まばら・2=半分・3=満員）。既定 0＝試合の設定どおり。</summary>
+        public static int CrowdForCapture;
+
         /// <summary>撮影専用（issue #1178）: 対決ビューの投手を左投手として立たせる。既定 false＝従来と完全一致。</summary>
         public static bool PitcherLeftForceForCapture;
 
@@ -4711,7 +4714,7 @@ namespace KokoSim.Unity.Match
                 ? (offenseIsTop ? _homeColors : _awayColors, offenseIsTop ? _awayColors : _homeColors)
                 : ((KokoSim.Engine.Nation.TeamColors, KokoSim.Engine.Nation.TeamColors)?)null;
             _duelColorsOffenseIsTop = anyColors ? offenseIsTop : (bool?)null;
-            DuelStageRig.CrowdLayersShown = (int)_crowd;   // 観客の入り（issue #705）。球場を組むときに効く
+            DuelStageRig.CrowdLayersShown = CrowdForCapture > 0 ? CrowdForCapture : (int)_crowd;   // 観客の入り（issue #705）。球場を組むときに効く
             // 球場寸法は判定と同じもの（issue #771）。県大会の決勝なら県営級（両翼100m）で描く
             DuelStageRig.InitialField = _prog?.Field;
             DuelStageRig.InitialStadiumId = _prog?.StadiumId;   // issue #905
