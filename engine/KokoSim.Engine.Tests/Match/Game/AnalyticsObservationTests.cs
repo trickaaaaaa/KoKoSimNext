@@ -398,8 +398,9 @@ public sealed class AnalyticsObservationTests
             var u = r.UnresolvedPlateAppearances[^1];
             if (u.IsTop || u.LogIndex != r.Log.Count) continue;
             seen++;
-            Assert.Equal(3, r.HomeRuns);
-            Assert.Equal((2, 2), (u.OffenseRunsBefore, u.DefenseRunsBefore));
+            // 9回で決まらず延長に入ったシードもある（同点の裏で三塁走者が還ってサヨナラ＝1点差）。
+            Assert.Equal(u.DefenseRunsBefore, u.OffenseRunsBefore);
+            Assert.Equal(u.OffenseRunsBefore + 1, r.HomeRuns);
             Assert.True(u.BaseThirdBefore);
         }
         Assert.True(seen > 0);

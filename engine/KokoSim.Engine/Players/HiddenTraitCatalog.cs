@@ -80,12 +80,22 @@ public static class HiddenTraitCatalog
         "pitcher_groundball", "投手:ゴロを打たせる", HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "°",
         0x2056UL, 0.01, c => c.PitcherGroundballSigmaDeg, c => c.PitcherGroundballClipDeg);
 
+    /// <summary>
+    /// 攻め・かわし（issue #2061・投手・Lv）。高い＝攻め＝狙いの中心をゾーンの真ん中へ寄せる／低い＝かわし＝四隅へ寄せる
+    /// （<see cref="Match.Pitching.PitchSelection.AttackAimShiftSigma"/>）。散らばりの広さは制球のまま。生まれつき（伸びない）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition PitcherAttack = new(
+        "pitcher_attack", "投手:攻め・かわし", HiddenTraitRole.Pitcher, HiddenTraitKind.Level, AbilityEntry.Pitching,
+        AbilityCatalog.LvUnit, 0x2061UL, 1.0,
+        c => c.PitcherAttackSigmaLv, c => c.PitcherAttackClipLv);
+
     /// <summary>定義表（第1陣 #2045 から行が入る）。<b>新しい行は末尾に足す</b>。</summary>
     public static readonly IReadOnlyList<HiddenTraitDefinition> All = new[]
     {
         PullTendency,
         HeavyBall,
         PitcherGroundball,
+        PitcherAttack,
     };
 
     /// <summary>Id で引く。無ければ null。</summary>

@@ -106,7 +106,9 @@ public sealed class GroundBallDoublePlayDecisionTests
         Assert.InRange(dpShare, 0.22, 0.45);
         // 二塁封殺のみ（転送負けの野選＋先の走者だけ封殺）。旧来は野選の残差だけで 5〜20%、
         // issue #797 で旧「一塁のみ」の大半がここへ移る。
-        Assert.InRange((double)t.FcOnly / t.GroundOuts, 0.30, 0.65);
+        // issue #2061（2026-12-05・オーナー判断）: main でもシードで 60〜67%（4シード平均 64.1%）と上限の手前にあり、
+        // 生成が少し変わるだけで 65% を超えた（#2061 で 65.4%）。上限 65%→70%。
+        Assert.InRange((double)t.FcOnly / t.GroundOuts, 0.30, 0.70);
     }
 
     [Fact]

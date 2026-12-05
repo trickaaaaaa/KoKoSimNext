@@ -55,6 +55,14 @@ public sealed record BattingCoefficients
     /// </summary>
     public double AimSpreadControlSlopeBelowPerPoint { get; init; } = 0.0;
 
+    /// <summary>
+    /// 攻め・かわし（隠し能力・issue #2061・設計書25 §4.7）: 狙いの中心をゾーンの真ん中寄り（攻め）／四隅寄り（かわし）へ
+    /// 動かす量[狙い散布σ（<see cref="AimSigmaXMeters"/>・<see cref="AimSigmaYMeters"/>）の何倍か／効きを通した Lv 1]。
+    /// 狙いのガウスの各軸を、そのガウスの符号の向き（その球の象限の隅の向き）へ −この値×(効き(Lv)−効き(平均)) σ だけずらす
+    /// （攻めは真ん中を越えない）。散らばりの広さ（制球の倍率）は掛けない＝制球とは別の軸。平均の Lv で0＝今と1ビットも同じ。
+    /// </summary>
+    public double AimAttackShiftSigmaPerPoint { get; init; } = 0.015;
+
     // --- 打者判断（スイング/見逃し） ---
     /// <summary>ゾーン内球へのスイング率の基準。</summary>
     public double ZoneSwingBase { get; init; } = 0.68;

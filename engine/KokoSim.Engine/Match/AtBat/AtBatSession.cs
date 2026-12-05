@@ -783,7 +783,8 @@ public sealed class AtBatSession
                 ContactModel.PullTendencyDeg(b) / HiddenTraitCatalog.PullTendency.Sigma(Season.RosterCoefficients.Default))    // 同上
             .Add(HiddenTraitCatalog.HeavyBall.Id, _pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall)
                                                   / HiddenTraitCatalog.HeavyBall.Sigma(Season.RosterCoefficients.Default))   // 同上
-            .Add(HiddenTraitCatalog.PitcherGroundball.Id, HiddenInSigma(HiddenTraitCatalog.PitcherGroundball));   // 同上
+            .Add(HiddenTraitCatalog.PitcherGroundball.Id, HiddenInSigma(HiddenTraitCatalog.PitcherGroundball))   // 同上
+            .Add(HiddenTraitCatalog.PitcherAttack.Id, _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherAttack)));   // 台帳の物差し（表示＋Δ）
     }
 
     /// <summary>投手の隠し能力（物理量）を台帳の物差し（生成のσ）で読む（トレースの入力の袋）。</summary>
@@ -800,7 +801,8 @@ public sealed class AtBatSession
         var bag = new Debugging.TraceBag()
             .Add("reaction_kmh", plan.ReactionKmh)
             .Add("release_to_plate_m", PitchReaction.ReleaseToPlateM(_pitcher, _ctx.Mound.ReleaseToPlateDistanceM))
-            .Add("spin_tilt_deg", PitchSpinModel.ToRpmAndTilt(SpinForPlan(plan.Type)).TiltDeg);
+            .Add("spin_tilt_deg", PitchSpinModel.ToRpmAndTilt(SpinForPlan(plan.Type)).TiltDeg)
+            .Add("aim_attack_shift_sigma", plan.AimAttackShiftSigma);   // 攻め・かわしの狙いのずれ（σ・正＝四隅へ）
         if (pitchout || _lastPitchFeatures is not { } features) return bag;
 
         bag.Add("whiff_p", ContactModel.WhiffProbability(

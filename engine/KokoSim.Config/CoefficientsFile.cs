@@ -668,6 +668,7 @@ public static class CoefficientsLoader
         public double AimSigmaYM { get; set; } = D.AimSigmaYMeters;
         public double AimSpreadControlSlopePerPoint { get; set; } = D.AimSpreadControlSlopePerPoint;
         public double AimSpreadControlSlopeBelowPerPoint { get; set; } = D.AimSpreadControlSlopeBelowPerPoint;
+        public double AimAttackShiftSigmaPerPoint { get; set; } = D.AimAttackShiftSigmaPerPoint;
         public double ZoneSwingBase { get; set; } = D.ZoneSwingBase;
         public double ChaseBase { get; set; } = D.ChaseBase;
         public double ChaseDisciplineSlope { get; set; } = D.ChaseDisciplineSlope;
@@ -771,6 +772,7 @@ public static class CoefficientsLoader
             AimSigmaYMeters = AimSigmaYM,
             AimSpreadControlSlopePerPoint = AimSpreadControlSlopePerPoint,
             AimSpreadControlSlopeBelowPerPoint = AimSpreadControlSlopeBelowPerPoint,
+            AimAttackShiftSigmaPerPoint = AimAttackShiftSigmaPerPoint,
             ZoneSwingBase = ZoneSwingBase,
             ChaseBase = ChaseBase,
             ChaseDisciplineSlope = ChaseDisciplineSlope,
@@ -3469,6 +3471,9 @@ public static class CoefficientsLoader
         // ゴロ・フライを打たせる（#2056）。
         public double PitcherGroundballSigmaDeg { get; set; } = D.PitcherGroundballSigmaDeg;
         public double PitcherGroundballClipDeg { get; set; } = D.PitcherGroundballClipDeg;
+        // 攻め・かわし（#2061）。
+        public double PitcherAttackSigmaLv { get; set; } = D.PitcherAttackSigmaLv;
+        public double PitcherAttackClipLv { get; set; } = D.PitcherAttackClipLv;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3612,6 +3617,8 @@ public static class CoefficientsLoader
             PitcherHeavyBallClipPct = PitcherHeavyBallClipPct,
             PitcherGroundballSigmaDeg = PitcherGroundballSigmaDeg,
             PitcherGroundballClipDeg = PitcherGroundballClipDeg,
+            PitcherAttackSigmaLv = PitcherAttackSigmaLv,
+            PitcherAttackClipLv = PitcherAttackClipLv,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,

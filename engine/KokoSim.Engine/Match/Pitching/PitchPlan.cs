@@ -51,6 +51,12 @@ public sealed record PitchPlan
     /// null＝未設定（テスト等で直接組んだ PitchPlan）＝基準値扱いで補正0。
     /// </summary>
     public double? EdgeProximity { get; init; }
+
+    /// <summary>
+    /// 攻め・かわし（隠し能力・issue #2061）で狙いをずらした量[狙い散布σの何倍か]。正＝かわし（四隅へ）・負＝攻め（真ん中へ）。
+    /// 観測（1球トレースの途中の袋）用の写しで、判定は読まない。0＝平均の投手。
+    /// </summary>
+    public double AimAttackShiftSigma { get; init; }
 }
 
 /// <summary>
@@ -87,8 +93,19 @@ public static class PitchSelection
             ? coeff.AimSpreadControlSlopeBelowPerPoint
             : coeff.AimSpreadControlSlopePerPoint;
         var spread = Math.Max(0.5, 1.0 + aimSlope * (pitcher.Control - 50));
-        var aimX = rng.NextGaussian(0.0, coeff.AimSigmaXMeters * d.AimSigmaFactor * spread) + d.AimXOffsetM;
-        var aimY = zone.CenterY + rng.NextGaussian(0.0, coeff.AimSigmaYMeters * d.AimSigmaFactor * spread) + d.AimYOffsetM;
+        var gaussX = rng.NextGaussian(0.0, coeff.AimSigmaXMeters * d.AimSigmaFactor * spread);
+        var gaussY = rng.NextGaussian(0.0, coeff.AimSigmaYMeters * d.AimSigmaFactor * spread);
+        // 攻め・かわし（隠し能力・issue #2061・設計書25 §4.7）: 狙いの中心を真ん中寄り（攻め）／四隅寄り（かわし）へずらす。
+        // 広さ（spread＝制球）は掛けない・乱数は引かない・平均の Lv で0（今と1ビットも同じ）。配球方針のずらし・くさい所より前
+        // ＝指示はこの上に乗る（くさい所の縁の外し方は変えない）。球種の選び方（捕手リード・投手センス）には触らない。
+        var attackShift = AttackAimShiftSigma(pitcher, coeff);
+        if (attackShift != 0.0)
+        {
+            gaussX = ShiftFromCenter(gaussX, attackShift * coeff.AimSigmaXMeters);
+            gaussY = ShiftFromCenter(gaussY, attackShift * coeff.AimSigmaYMeters);
+        }
+        var aimX = gaussX + d.AimXOffsetM;
+        var aimY = zone.CenterY + gaussY + d.AimYOffsetM;
 
         // くさい所（issue #872）: 縁を重みつきで1本選び、その縁の上をわずかに外へ狙う。引くのは縁の抽選1回だけで、
         // 縁に沿う座標は上のガウスをそのまま使う（ゾーン内へ収める）＝指示なしの打席は乱数を1発も増やさない。
@@ -146,7 +163,33 @@ public static class PitchSelection
             Stuff = stuff,
             ControlLevel = pitcher.Control,
             PitchRank = slot.Rank,
+            AimAttackShiftSigma = attackShift,
         };
+    }
+
+    /// <summary>
+    /// 攻め・かわし（issue #2061）の狙いのずれ[狙い散布σの何倍か]。正＝かわし（象限の隅の向きへ外へ）・負＝攻め（真ん中へ）。
+    /// −<see cref="BattingCoefficients.AimAttackShiftSigmaPerPoint"/>×(効き(Lv)−効き(平均))。効きは投球の入口
+    /// （<see cref="AbilityEffectCoefficients.Pitching(int)"/>・不変条件#1）を通す。持っていない投手・平均の Lv は0。
+    /// </summary>
+    public static double AttackAimShiftSigma(PitcherAttributes pitcher, BattingCoefficients coeff)
+    {
+        if (coeff.AimAttackShiftSigmaPerPoint == 0.0) return 0.0;
+        var lv = (int)Math.Round(pitcher.Hidden.Get(HiddenTraitCatalog.PitcherAttack));
+        var effect = coeff.AbilityEffect.Pitching(lv) - coeff.AbilityEffect.Pitching(AbilityScale.AverageDisplay);
+        return effect == 0 ? 0.0 : -coeff.AimAttackShiftSigmaPerPoint * effect;
+    }
+
+    /// <summary>
+    /// 狙いのガウスの1軸を、その符号の向き（ゾーン中心から見たその球の象限の隅の向き）へ <paramref name="shiftM"/> だけ動かす。
+    /// 負（攻め）は真ん中で止める（反対側へ越えない）。0 は恒等。
+    /// </summary>
+    internal static double ShiftFromCenter(double g, double shiftM)
+    {
+        if (shiftM == 0.0 || g == 0.0) return g;
+        var m = Math.Abs(g) + shiftM;
+        if (m <= 0.0) return 0.0;
+        return g > 0.0 ? m : -m;
     }
 
     private static PitchSlot ChoosePitch(
