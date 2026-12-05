@@ -1,0 +1,105 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace KokoSim.Unity.Match
+{
+    /// <summary>
+    /// 【試作】球場全体の地面（土・芝）に質感を乗せる。焼いた球場の地面の部品の材質を、
+    /// 同じ色・同じ光のまま「細かい質感（敷き詰め）＋球場全体のむら」を掛けるものへ差し替える。
+    /// 地面そのものの材質なので、対決の構図でも守備カメラでも同じ地面になる。
+    /// 絵は <c>tools/duel-ground-textures.py</c>（Resources/DuelGroundTex_*・Git 管理外）。
+    /// </summary>
+    public sealed partial class DuelStageRig
+    {
+        /// <summary>地面の質感を乗せるか（オフ＝従来の単色）。</summary>
+        public static bool GroundDetail = true;
+        /// <summary>細かい質感の濃さ（1＝絵のまま）。</summary>
+        public static float GroundDetailStrength = 1f;
+        /// <summary>球場全体のむらの濃さ（1＝絵のまま）。</summary>
+        public static float GroundMacroStrength = 1f;
+        /// <summary>土だけに掛ける濃さの倍率（質感・むらの両方。1＝芝と同じ扱い）。</summary>
+        public static float GroundDirtStrength = 0.7f;
+
+        // 焼いた球場（tools/stadium-gen.py）の地面の部品名
+        private static readonly HashSet<string> DirtParts = new HashSet<string>
+            { "infield_dirt", "warning_track", "home_circle", "mound" };
+        private static readonly HashSet<string> TurfParts = new HashSet<string>
+            { "turf_fair", "turf_stripes", "turf_foul", "ground_outer" };
+
+        // 球場全体のむらの絵が覆う範囲[m]（tools/duel-ground-textures.py と同じ値）
+        private const float MacroX0 = -130f, MacroZ0 = -40f, MacroSizeM = 260f;
+        private const float DirtTileM = 4f, TurfTileM = 3f;
+
+        private bool _groundDetailApplied;
+        private readonly List<(MeshRenderer mr, Material[] original)> _groundDetailSwapped
+            = new List<(MeshRenderer, Material[])>();
+
+        private void UpdateGroundDetail()
+        {
+            if (_root == null) return;
+            // 球場を組み直すと差し替えた部品ごと消える＝消えていたら付け直す
+            if (_groundDetailApplied && _groundDetailSwapped.Count > 0 && _groundDetailSwapped[0].mr == null)
+            {
+                _groundDetailSwapped.Clear();
+                _groundDetailApplied = false;
+            }
+            if (_groundDetailApplied == GroundDetail) return;
+            _groundDetailApplied = GroundDetail;
+
+            if (!GroundDetail)
+            {
+                foreach (var (mr, original) in _groundDetailSwapped)
+                    if (mr != null) mr.sharedMaterials = original;
+                _groundDetailSwapped.Clear();
+                return;
+            }
+
+            var shader = Shader.Find("KokoSim/DuelGroundDetail");
+            var dirt = Resources.Load<Texture2D>("DuelGroundTex_dirt");
+            var turf = Resources.Load<Texture2D>("DuelGroundTex_grass");
+            var macro = Resources.Load<Texture2D>("DuelGroundTex_macro");
+            if (shader == null || dirt == null || turf == null || macro == null)
+            {
+                Debug.LogWarning("地面の質感が見つからない（シェーダ KokoSim/DuelGroundDetail か Resources/DuelGroundTex_*）");
+                return;
+            }
+
+            var cache = new Dictionary<(Color, bool), Material>();
+            foreach (Transform child in _root.transform)
+            {
+                bool isDirt = DirtParts.Contains(child.name);
+                if (!isDirt && !TurfParts.Contains(child.name)) continue;
+                var mr = child.GetComponent<MeshRenderer>();
+                if (mr == null) continue;
+                var original = mr.sharedMaterials;
+                var mats = new Material[original.Length];
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var src = original[i];
+                    if (src == null || !src.HasProperty("_BaseColor")) { mats[i] = src; continue; }
+                    var key = (src.GetColor("_BaseColor"), isDirt);
+                    if (!cache.TryGetValue(key, out var mat))
+                    {
+                        mat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+                        mat.SetColor("_BaseColor", key.Item1);
+                        mat.SetFloat("_Ambient", src.GetFloat("_Ambient"));
+                        mat.SetVector("_LightDir", src.GetVector("_LightDir"));
+                        mat.SetTexture("_DetailTex", isDirt ? dirt : turf);
+                        mat.SetFloat("_DetailTileM", isDirt ? DirtTileM : TurfTileM);
+                        float part = isDirt ? GroundDirtStrength : 1f;
+                        mat.SetFloat("_DetailStrength", GroundDetailStrength * part);
+                        mat.SetFloat("_CoarseStrength", 0.6f * GroundDetailStrength * part);
+                        mat.SetTexture("_MacroTex", macro);
+                        mat.SetVector("_MacroRect", new Vector4(MacroX0, MacroZ0, 1f / MacroSizeM, 1f / MacroSizeM));
+                        mat.SetFloat("_MacroStrength", GroundMacroStrength * part);
+                        _materials.Add(mat);   // 光の調整（_Ambient・_LightDir）と後始末は既存の一覧に乗せる
+                        cache[key] = mat;
+                    }
+                    mats[i] = mat;
+                }
+                mr.sharedMaterials = mats;
+                _groundDetailSwapped.Add((mr, original));
+            }
+        }
+    }
+}

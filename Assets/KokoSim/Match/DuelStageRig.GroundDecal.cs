@@ -9,8 +9,9 @@ namespace KokoSim.Unity.Match
     /// </summary>
     public sealed partial class DuelStageRig
     {
-        /// <summary>地面の絵の名前（空＝使わない）。Resources/DuelGround_&lt;名前&gt;。</summary>
-        public static string GroundDecalName = "";
+        /// <summary>地面の絵の名前（空＝使わない）。Resources/DuelGround_&lt;名前&gt;。
+        /// 絵は標準球場の形で描いてあるので、専用モデルを持つ球場には貼らない。</summary>
+        public static string GroundDecalName = "standard";
 
         // 絵が覆う範囲[m]（tools の絵作りスクリプトと同じ値。+x=一塁側・+z=センター）
         private const float GroundX0 = -9f, GroundX1 = 9f, GroundZ0 = -20f, GroundZ1 = 15.5f;
@@ -24,21 +25,22 @@ namespace KokoSim.Unity.Match
         private void UpdateGroundDecal()
         {
             if (_root == null) return;
+            string decal = UsesStandardStadiumModel() ? GroundDecalName : "";
             // 球場を組み直すと子の板も消えるので、名前が同じでも板が無ければ作り直す（読めなかった名前は繰り返さない）
-            bool want = !string.IsNullOrEmpty(GroundDecalName) && _groundDecalFailed != GroundDecalName;
-            if (_groundDecalBuilt == GroundDecalName && (_groundDecal != null) == want) return;
+            bool want = !string.IsNullOrEmpty(decal) && _groundDecalFailed != decal;
+            if (_groundDecalBuilt == decal && (_groundDecal != null) == want) return;
             if (_groundDecal != null) Object.DestroyImmediate(_groundDecal);
             _groundDecal = null;
-            _groundDecalBuilt = GroundDecalName;
-            if (string.IsNullOrEmpty(GroundDecalName)) return;
+            _groundDecalBuilt = decal;
+            if (string.IsNullOrEmpty(decal)) return;
 
-            var tex = Resources.Load<Texture2D>("DuelGround_" + GroundDecalName);
+            var tex = Resources.Load<Texture2D>("DuelGround_" + decal);
             var shader = Shader.Find("KokoSim/DuelGroundDecal");
             if (tex == null || shader == null)
             {
-                Debug.LogWarning("地面の絵が見つからない: DuelGround_" + GroundDecalName
+                Debug.LogWarning("地面の絵が見つからない: DuelGround_" + decal
                                  + (shader == null ? "（シェーダ KokoSim/DuelGroundDecal も無い）" : ""));
-                _groundDecalFailed = GroundDecalName;
+                _groundDecalFailed = decal;
                 return;
             }
             var mesh = new Mesh { name = "duel-ground-decal" };
@@ -64,6 +66,13 @@ namespace KokoSim.Unity.Match
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
+        }
+
+        /// <summary>この試合の球場が標準球場のモデル（伸縮）で描かれるか。専用モデルなら false。</summary>
+        private bool UsesStandardStadiumModel()
+        {
+            var model = KokoSim.Unity.Shell.StadiumCatalogProvider.Find(StadiumId)?.Model;
+            return string.IsNullOrEmpty(model) || model == "standard";
         }
     }
 }

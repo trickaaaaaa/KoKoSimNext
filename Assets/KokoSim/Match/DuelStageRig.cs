@@ -4623,6 +4623,7 @@ namespace KokoSim.Unity.Match
             _camera.fieldOfView = 2f * Mathf.Atan(halfH / aspect) * Mathf.Rad2Deg;
             UpdateBackdrop();   // 【試作】一枚絵の背景は対決の構図のときだけ出す
             UpdateGroundDecal();   // 【試作】本塁まわりの地面の絵（3Dの地面に貼る）
+            UpdateGroundDetail();  // 【試作】球場全体の地面の質感（土・芝）
         }
 
         public void Dispose()
