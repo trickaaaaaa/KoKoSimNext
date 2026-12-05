@@ -89,6 +89,15 @@ public static class HiddenTraitCatalog
         AbilityCatalog.LvUnit, 0x2061UL, 1.0,
         c => c.PitcherAttackSigmaLv, c => c.PitcherAttackClipLv);
 
+    /// <summary>
+    /// 腕の振り（issue #2062・投手・Lv）。高い＝打者が変化球に気づくのが遅い＝変化球のときだけ、ボール球スイングと空振りを上げる
+    /// （<see cref="Match.Pitching.ArmDeception"/>・効きの入口 AbilityEffect.Pitching を通す・平均で0）。変化量は変えない。生まれつき（伸びない）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition PitcherArmDeception = new(
+        "pitcher_arm_deception", "投手:腕の振り", HiddenTraitRole.Pitcher, HiddenTraitKind.Level, AbilityEntry.Pitching,
+        AbilityCatalog.LvUnit, 0x2062UL, 1.0,
+        c => c.PitcherArmDeceptionSigmaLv, c => c.PitcherArmDeceptionClipLv);
+
     /// <summary>定義表（第1陣 #2045 から行が入る）。<b>新しい行は末尾に足す</b>。</summary>
     public static readonly IReadOnlyList<HiddenTraitDefinition> All = new[]
     {
@@ -96,6 +105,7 @@ public static class HiddenTraitCatalog
         HeavyBall,
         PitcherGroundball,
         PitcherAttack,
+        PitcherArmDeception,
     };
 
     /// <summary>Id で引く。無ければ null。</summary>

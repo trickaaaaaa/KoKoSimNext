@@ -529,11 +529,13 @@ public sealed class AtBatSession
         var swingProb = ctx.CaptureTrace
             ? BatterDecision.SwingProbability(
                 inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting,
-                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM)
+                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM,
+                plan.ArmDeceptionLv)
             : 0.0;
         if (!forcedSwing && (forcedTake
             || !BatterDecision.DecideSwing(inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting, rng,
-                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM)))
+                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM,
+                plan.ArmDeceptionLv)))
         {
             if (inZone)
             {
@@ -784,7 +786,9 @@ public sealed class AtBatSession
             .Add(HiddenTraitCatalog.HeavyBall.Id, _pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall)
                                                   / HiddenTraitCatalog.HeavyBall.Sigma(Season.RosterCoefficients.Default))   // 同上
             .Add(HiddenTraitCatalog.PitcherGroundball.Id, HiddenInSigma(HiddenTraitCatalog.PitcherGroundball))   // 同上
-            .Add(HiddenTraitCatalog.PitcherAttack.Id, _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherAttack)));   // 台帳の物差し（表示＋Δ）
+            .Add(HiddenTraitCatalog.PitcherAttack.Id, _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherAttack)))   // 台帳の物差し（表示＋Δ）
+            .Add(HiddenTraitCatalog.PitcherArmDeception.Id,
+                _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherArmDeception)));   // 腕の振り（#2062）: 同上
     }
 
     /// <summary>投手の隠し能力（物理量）を台帳の物差し（生成のσ）で読む（トレースの入力の袋）。</summary>
@@ -800,6 +804,7 @@ public sealed class AtBatSession
     {
         var bag = new Debugging.TraceBag()
             .Add("reaction_kmh", plan.ReactionKmh)
+            .Add("arm_deception_lv", plan.ArmDeceptionLv)   // 腕の振り（issue #2062）: 実効Lvの平均からのずれ（変化球だけ0でない）
             .Add("release_to_plate_m", PitchReaction.ReleaseToPlateM(_pitcher, _ctx.Mound.ReleaseToPlateDistanceM))
             .Add("spin_tilt_deg", PitchSpinModel.ToRpmAndTilt(SpinForPlan(plan.Type)).TiltDeg)
             .Add("aim_attack_shift_sigma", plan.AimAttackShiftSigma);   // 攻め・かわしの狙いのずれ（σ・正＝四隅へ）

@@ -57,6 +57,13 @@ public sealed record PitchPlan
     /// 観測（1球トレースの途中の袋）用の写しで、判定は読まない。0＝平均の投手。
     /// </summary>
     public double AimAttackShiftSigma { get; init; }
+
+    /// <summary>
+    /// 腕の振り（隠し能力・issue #2062）の、平均からの実効Lvのずれ（<see cref="ArmDeception.EffectLv"/>）。変化球のときだけ0でない。
+    /// 打者の追いかけ率（<see cref="Batting.BatterDecision.SwingProbability"/>）と空振り（<see cref="Batting.ContactModel.WhiffProbability"/>）に効く。
+    /// 既定0＝平均の投手・ストレート・テスト等で直接組んだ PitchPlan（恒等）。
+    /// </summary>
+    public double ArmDeceptionLv { get; init; }
 }
 
 /// <summary>
@@ -164,6 +171,7 @@ public static class PitchSelection
             ControlLevel = pitcher.Control,
             PitchRank = slot.Rank,
             AimAttackShiftSigma = attackShift,
+            ArmDeceptionLv = ArmDeception.EffectLv(pitcher, slot.Type, coeff.AbilityEffect),
         };
     }
 

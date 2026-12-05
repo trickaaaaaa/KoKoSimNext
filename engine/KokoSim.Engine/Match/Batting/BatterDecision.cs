@@ -47,6 +47,10 @@ public static class BatterDecision
     /// issue #1967）。2ストライク・ゾーン内（下記 <see cref="BattingCoefficients.TwoStrikeMiddleBreakSlope"/>）でのみ使う。
     /// 既定0.0は恒等（strikes&lt;2 またはゾーン外では一切効かない）。
     /// </param>
+    /// <param name="armDeceptionLv">
+    /// 腕の振り（隠し能力・issue #2062）の平均からの実効Lvのずれ（<see cref="PitchPlan.ArmDeceptionLv"/>。変化球だけ0でない）。
+    /// ゾーン外でだけ追いかけ率を上げる。既定0.0は恒等。
+    /// </param>
     public static double SwingProbability(
         bool inZone,
         double distanceOutsideM,
@@ -60,7 +64,8 @@ public static class BatterDecision
         int balls = 0,
         double leftExperienceDeficit = 0.0,
         double sidearmUnfamiliarity = 0.0,
-        double relativeBreakMagnitudeM = 0.0)
+        double relativeBreakMagnitudeM = 0.0,
+        double armDeceptionLv = 0.0)
     {
         double p;
         if (inZone)
@@ -102,7 +107,9 @@ public static class BatterDecision
                 // 対左投手経験（issue #1072）: 左腕を見慣れていないほど釣られやすい（見極めの不利）。
                 + coeff.LeftInexperienceChasePerDeficit * leftExperienceDeficit
                 // 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 同じ側の打者×横手投手のときだけ釣られやすい。
-                + coeff.SidearmSameSideChaseBonus * sidearmUnfamiliarity;
+                + coeff.SidearmSameSideChaseBonus * sidearmUnfamiliarity
+                // 腕の振り（隠し能力・issue #2062）: 変化球に気づくのが遅いほど釣られやすい。ストレート・平均の投手は0＝恒等。
+                + coeff.ArmDeceptionChasePerLevel * armDeceptionLv;
         }
 
         if (strikes >= 2) p += coeff.TwoStrikeSwingBoost;
@@ -118,7 +125,7 @@ public static class BatterDecision
         return MathUtil.Clamp(p * swingFactor, 0.02, 0.98);
     }
 
-    /// <summary>スイングするか。<paramref name="swingFactor"/>・<paramref name="zoneEdgeProximity"/>・<paramref name="strikes"/>・<paramref name="balls"/>・<paramref name="leftExperienceDeficit"/>・<paramref name="relativeBreakMagnitudeM"/> の意味は <see cref="SwingProbability"/> を参照。</summary>
+    /// <summary>スイングするか。<paramref name="swingFactor"/>・<paramref name="zoneEdgeProximity"/>・<paramref name="strikes"/>・<paramref name="balls"/>・<paramref name="leftExperienceDeficit"/>・<paramref name="relativeBreakMagnitudeM"/>・<paramref name="armDeceptionLv"/> の意味は <see cref="SwingProbability"/> を参照。</summary>
     public static bool DecideSwing(
         bool inZone,
         double distanceOutsideM,
@@ -133,8 +140,9 @@ public static class BatterDecision
         int balls = 0,
         double leftExperienceDeficit = 0.0,
         double sidearmUnfamiliarity = 0.0,
-        double relativeBreakMagnitudeM = 0.0)
+        double relativeBreakMagnitudeM = 0.0,
+        double armDeceptionLv = 0.0)
         => MathUtil.Chance(
             SwingProbability(inZone, distanceOutsideM, breakMagnitudeM, batter, coeff, swingFactor, zoneEdgeProximity,
-                familiarityPa, strikes, balls, leftExperienceDeficit, sidearmUnfamiliarity, relativeBreakMagnitudeM), rng);
+                familiarityPa, strikes, balls, leftExperienceDeficit, sidearmUnfamiliarity, relativeBreakMagnitudeM, armDeceptionLv), rng);
 }

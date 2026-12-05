@@ -57,7 +57,9 @@ public static class ContactModel
                 + coeff.LeftInexperienceWhiffPerDeficit * leftExperienceDeficit
                 // 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 同じ側の打者×横手投手のときだけ常に乗る固定の不利。
                 // 呼び出し側（上手投手・反対側の打者）は常に0＝恒等。
-                + coeff.SidearmSameSideWhiffBonus * sidearmUnfamiliarity;
+                + coeff.SidearmSameSideWhiffBonus * sidearmUnfamiliarity
+                // 腕の振り（隠し能力・issue #2062）: 変化球に気づくのが遅いほど空振りが増える。ストレート・平均の投手は0＝恒等。
+                + coeff.ArmDeceptionWhiffPerLevel * plan.ArmDeceptionLv;
         if (!inZone)
         {
             z += coeff.WhiffOutOfZonePenalty;

@@ -147,7 +147,7 @@ public static class AnalyticsSplits
     public static readonly AnalyticsSplit Fastball = ByPitch("G15", "対ストレート", (_, p) => p.Type == PitchType.Fastball);
 
     /// <summary>G16 対変化球＝ストレート以外の8球種（エンジンの区分＝キレで曲がる球。ツーシームを含む）。</summary>
-    public static readonly AnalyticsSplit Breaking = ByPitch("G16", "対変化球", (_, p) => p.Type != PitchType.Fastball);
+    public static readonly AnalyticsSplit Breaking = ByPitch("G16", "対変化球", (_, p) => PitchSlot.IsBreaking(p.Type));
 
     /// <summary>G17 球速帯（1球ごとの球速）。</summary>
     public static AnalyticsSplit OfVelocity(VelocityBand band)

@@ -710,6 +710,8 @@ public static class CoefficientsLoader
         public double LeftExperiencePracticePaWeight { get; set; } = D.LeftExperiencePracticePaWeight;
         public double SidearmSameSideWhiffBonus { get; set; } = D.SidearmSameSideWhiffBonus;
         public double SidearmSameSideChaseBonus { get; set; } = D.SidearmSameSideChaseBonus;
+        public double ArmDeceptionChasePerLevel { get; set; } = D.ArmDeceptionChasePerLevel;
+        public double ArmDeceptionWhiffPerLevel { get; set; } = D.ArmDeceptionWhiffPerLevel;
         public double FoulShare { get; set; } = D.FoulShare;
         public double StuffBaseVelocityKmh { get; set; } = D.StuffBaseVelocityKmh;
         public double StuffPerKmh { get; set; } = D.StuffPerKmh;
@@ -814,6 +816,8 @@ public static class CoefficientsLoader
             LeftExperiencePracticePaWeight = LeftExperiencePracticePaWeight,
             SidearmSameSideWhiffBonus = SidearmSameSideWhiffBonus,
             SidearmSameSideChaseBonus = SidearmSameSideChaseBonus,
+            ArmDeceptionChasePerLevel = ArmDeceptionChasePerLevel,
+            ArmDeceptionWhiffPerLevel = ArmDeceptionWhiffPerLevel,
             FoulShare = FoulShare,
             StuffBaseVelocityKmh = StuffBaseVelocityKmh,
             StuffPerKmh = StuffPerKmh,
@@ -3474,6 +3478,9 @@ public static class CoefficientsLoader
         // 攻め・かわし（#2061）。
         public double PitcherAttackSigmaLv { get; set; } = D.PitcherAttackSigmaLv;
         public double PitcherAttackClipLv { get; set; } = D.PitcherAttackClipLv;
+        // 腕の振り（#2062）。
+        public double PitcherArmDeceptionSigmaLv { get; set; } = D.PitcherArmDeceptionSigmaLv;
+        public double PitcherArmDeceptionClipLv { get; set; } = D.PitcherArmDeceptionClipLv;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3619,6 +3626,8 @@ public static class CoefficientsLoader
             PitcherGroundballClipDeg = PitcherGroundballClipDeg,
             PitcherAttackSigmaLv = PitcherAttackSigmaLv,
             PitcherAttackClipLv = PitcherAttackClipLv,
+            PitcherArmDeceptionSigmaLv = PitcherArmDeceptionSigmaLv,
+            PitcherArmDeceptionClipLv = PitcherArmDeceptionClipLv,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,

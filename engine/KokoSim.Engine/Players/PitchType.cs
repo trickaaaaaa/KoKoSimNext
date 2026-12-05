@@ -41,6 +41,12 @@ public sealed record PitchSlot
     /// <summary>rpm に使う軸が Power か（true=球威=ストレート系、false=キレ=変化球）。</summary>
     public static bool IsSpinByPower(PitchType type) => type == PitchType.Fastball;
 
+    /// <summary>
+    /// 変化球か（ストレート以外の8球種・ツーシームを含む）。分析の切り口 G16（対変化球）と、変化球だけに効く解決式の項
+    /// （腕の振り・issue #2062）が同じ定義を読む＝指標と効きの対象がずれない。
+    /// </summary>
+    public static bool IsBreaking(PitchType type) => type != PitchType.Fastball;
+
     /// <summary>指定ランクのストレート（全投手必修・野手の既定レパートリー）。</summary>
     public static PitchSlot FastballOf(int rank) => new()
     {
