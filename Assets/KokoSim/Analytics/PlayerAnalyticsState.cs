@@ -138,6 +138,8 @@ namespace KokoSim.Unity.Analytics
         public Dictionary<string, string> Legacy = new Dictionary<string, string>();
 
         public List<PlayerAnalyticsTournamentOption> TournamentOptions = new List<PlayerAnalyticsTournamentOption>();
+        /// <summary>範囲が大会別のとき、いま値を引いている大会の <see cref="TournamentOptions"/> 添字（-1＝該当なし＝全部「-」）。</summary>
+        public int SelectedTournamentIndex = -1;
     }
 
     /// <summary>
@@ -146,8 +148,6 @@ namespace KokoSim.Unity.Analytics
     /// </summary>
     public sealed class PlayerAnalyticsState
     {
-        /// <summary>能力の横棒に出さない能力（弾道・選球眼は成績から読む能力＝設計書24 §13）。</summary>
-        private static readonly HashSet<string> HiddenAbilityLabels = new HashSet<string> { "弾道", "選球眼" };
         private static readonly AnalyticsCoefficients Coefficients = new AnalyticsCoefficients();
         private static readonly MetricCatalog Catalog = MetricCatalog.Default;
         /// <summary>直近の試合の行数（表の中はスクロール）。</summary>
@@ -169,7 +169,25 @@ namespace KokoSim.Unity.Analytics
             return list;
         }
 
-        public PlayerAnalyticsView BuildView(int index, AnalyticsScopeSelection scope, int tournamentOptionIndex)
+        /// <summary>
+        /// 大会別の選択肢のうち <paramref name="chosen"/>（年×大会種別）に当たる添字。選択肢は選手ごとに違うので
+        /// 添字ではなく中身で探す。当たらないとき、<paramref name="strict"/>＝false は先頭（無ければ -1）、
+        /// true は -1（その選手はその大会に出ていない＝全部「-」）。
+        /// </summary>
+        public static int ResolveTournamentIndex(IReadOnlyList<PlayerAnalyticsTournamentOption> options,
+            (int Year, TournamentKind Kind)? chosen, bool strict)
+        {
+            if (options.Count == 0) return -1;
+            if (chosen is { } c)
+                for (var i = 0; i < options.Count; i++)
+                    if (options[i].Year == c.Year && options[i].Kind == c.Kind) return i;
+            return strict && chosen != null ? -1 : 0;
+        }
+
+        /// <param name="tournament">大会別で値を引く大会（年×大会種別）。null＝先頭。</param>
+        /// <param name="strictTournament">true＝選手がその大会に出ていなければ全部「-」にする（比較の2人目）。</param>
+        public PlayerAnalyticsView BuildView(int index, AnalyticsScopeSelection scope,
+            (int Year, TournamentKind Kind)? tournament, bool strictTournament = false)
         {
             var roster = RosterService.Active;
             if (roster.Count == 0) return new PlayerAnalyticsView();
@@ -189,7 +207,7 @@ namespace KokoSim.Unity.Analytics
                 HasPitching = detail.CareerStatsFull.HasPitching,
                 Coefficients = Coefficients,
             };
-            view.Abilities.AddRange(detail.FielderAbilities.Where(a => !HiddenAbilityLabels.Contains(a.Label)));
+            view.Abilities.AddRange(detail.FielderAbilities);
 
             var options = BuildTournamentOptions(p.Id);
             view.TournamentOptions = options;
@@ -197,15 +215,16 @@ namespace KokoSim.Unity.Analytics
             var key = new PlayerKey(MatchRecordBook.ManagerKey, p.Id);
             AnalyticsScope baseScope;
             if (scope == AnalyticsScopeSelection.Official) baseScope = AnalyticsScope.Official;
-            else if (scope == AnalyticsScopeSelection.Tournament && options.Count > 0)
+            else if (scope == AnalyticsScopeSelection.Tournament)
             {
-                var opt = options[System.Math.Max(0, System.Math.Min(tournamentOptionIndex, options.Count - 1))];
-                baseScope = AnalyticsScope.Tournament(opt.Year, opt.Kind);
+                view.SelectedTournamentIndex = ResolveTournamentIndex(options, tournament, strictTournament);
+                // 記録のある大会が1つも無い・選んだ大会に出ていないときは、通算へ落とさず（通算の値が
+                // 「大会別」の顔で出るため）どの試合にも当たらない範囲で引いて全部「-」にする。
+                // 年度は1始まり（YearIndex）なので 0 はどの試合とも一致しない。
+                baseScope = view.SelectedTournamentIndex < 0
+                    ? AnalyticsScope.Tournament(0, default)
+                    : AnalyticsScope.Tournament(options[view.SelectedTournamentIndex].Year, options[view.SelectedTournamentIndex].Kind);
             }
-            // 大会別を選んだが記録のある大会が1つも無い（練習試合だけ・記録開始前の大会だけ）。通算へ落とすと
-            // 通算の値が「大会別」の顔で出るので、どの試合にも当たらない範囲で引いて全部「-」にする。
-            // 年度は1始まり（YearIndex）なので 0 はどの試合とも一致しない。
-            else if (scope == AnalyticsScopeSelection.Tournament) baseScope = AnalyticsScope.Tournament(0, default);
             else baseScope = AnalyticsScope.Career;
 
             var calc = new MetricCalculator(GameSession.Current.Analytics, GameSession.Current.Stats, Coefficients, Catalog);
@@ -222,11 +241,8 @@ namespace KokoSim.Unity.Analytics
                 AnalyticsSplits.VsStrong, AnalyticsSplits.VsWeak, AnalyticsSplits.Close, AnalyticsSplits.Late,
             })
             {
-                var q = query with { Splits = new[] { split } };
-                view.BattingSplits.Add(new PlayerAnalyticsSplitRow
-                {
-                    Name = split.Name, Average = calc.Evaluate("A12", q), Ops = calc.Evaluate("A15", q),
-                });
+                var m = calc.EvaluateMany(new[] { "A12", "A15" }, query with { Splits = new[] { split } });
+                view.BattingSplits.Add(new PlayerAnalyticsSplitRow { Name = split.Name, Average = m["A12"], Ops = m["A15"] });
             }
 
             view.ZoneAverage = calc.ZoneBattingAverage(query);
@@ -253,7 +269,7 @@ namespace KokoSim.Unity.Analytics
                 : scope == AnalyticsScopeSelection.Career ? detail.CareerStatsFull : null;
             if (legacy != null)
                 foreach (var cell in legacy.Batting)
-                    view.Legacy[cell.Label] = cell.Value + cell.Unit;
+                    view.Legacy[cell.Label] = cell.Value == "—" ? "-" : cell.Value + cell.Unit;   // 記録なしは分析エンジン側の「-」に揃える
 
             return view;
         }
@@ -277,9 +293,9 @@ namespace KokoSim.Unity.Analytics
         public static readonly string[] CompareDiscipline = { "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9" };
         public static readonly string[] ComparePitching = { "D2", "D14", "D18", "D10", "D17", "D9", "D8", "D15", "D16", "D13", "D3", "D7" };
 
-        /// <summary>球種別の表に出す指標（回転数 F5 は出さない＝設計書24 §12 判断14）。</summary>
+        /// <summary>球種別の表に出す指標（回転数 F5 は投げた球の記録から出す＝設計書24 §12 判断14・2026-12-03 改訂）。</summary>
         public static readonly string[] PitchTypeColumns =
-            { "F1", "F2", "F3", "F4", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14" };
+            { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14" };
 
         private static void BuildPitching(PlayerAnalyticsView view, MetricCalculator calc, AnalyticsQuery query)
         {
@@ -287,7 +303,7 @@ namespace KokoSim.Unity.Analytics
             {
                 var row = new PlayerAnalyticsPitchTypeRow { Type = type, Name = PitchTypeLabels.Jp(type) };
                 var q = query with { PitchType = type };
-                foreach (var id in PitchTypeColumns) row.Values[id] = calc.Evaluate(id, q);
+                foreach (var kv in calc.EvaluateMany(PitchTypeColumns, q)) row.Values[kv.Key] = kv.Value;
                 view.PitchTypes.Add(row);
             }
             view.AllPitches = view.PitchTypes.Count > 0 && view.PitchTypes[0].Values.TryGetValue("F2", out var use)
@@ -305,11 +321,8 @@ namespace KokoSim.Unity.Analytics
                 AnalyticsSplits.VsStrong, AnalyticsSplits.VsWeak, AnalyticsSplits.Close, AnalyticsSplits.Late,
             })
             {
-                var q = query with { Splits = new[] { split } };
-                view.PitchingSplits.Add(new PlayerAnalyticsSplitRow
-                {
-                    Name = split.Name, Average = calc.Evaluate("D10", q), Ops = calc.Evaluate("F13", q),
-                });
+                var m = calc.EvaluateMany(new[] { "D10", "F13" }, query with { Splits = new[] { split } });
+                view.PitchingSplits.Add(new PlayerAnalyticsSplitRow { Name = split.Name, Average = m["D10"], Ops = m["F13"] });
             }
         }
 

@@ -768,4 +768,13 @@ public sealed record FieldingCoefficients
 
     /// <summary>飛行経路を走査する時間刻み[s]（<see cref="InfieldInterceptStepSeconds"/> と同趣旨・独立の値）。</summary>
     public double LineDriveScanStepSeconds { get; init; } = 0.02;
+
+    /// <summary>
+    /// 内野手が飛球の<b>降下区間</b>で捕れる高さの上限[m]（issue #1904）。通り道のライナー捕球は飛球の上昇区間しか
+    /// 見ないため、内野手の頭を越えて内野の後ろ（内野の深さ〜外野の定位置の間）へすぐ落ちる低い飛球は、着地点まで
+    /// 背走しないと捕れない扱いになり、ほぼ全部安打だった。内野手（一・二・三・遊）だけ、落ちてくる途中のこの高さ
+    /// 以下の点でも迎えて捕れるとする（到達・予算の式は上昇区間と同じ＝人の脚力と反応の範囲を超えない）。
+    /// 背走しながら肩越しに捕るので、正面で跳べる <see cref="LineDriveReachHeightM"/> より低い。0以下＝無効。
+    /// </summary>
+    public double InfieldDescendingCatchHeightM { get; init; } = 2.2;
 }

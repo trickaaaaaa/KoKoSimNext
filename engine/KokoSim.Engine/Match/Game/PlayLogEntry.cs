@@ -91,6 +91,9 @@ public sealed record PlayLogEntry(
     // 打球の値は FieldingPlay が無い打席（三振・四死球・バント・スクイズ）では null。
 
     /// <summary>打球の着地点（X=+一塁側, Z=センター方向）[m]。</summary>
+    /// <summary>対戦投手の投法（3D の腕の振りの切り替え用・issue #1974）。写すだけ＝判定・乱数順・digest不変。</summary>
+    public Players.ThrowingStyle PitcherStyle { get; init; }
+
     public double? LandingX { get; init; }
     public double? LandingZ { get; init; }
     /// <summary>打球の飛距離[m]。</summary>

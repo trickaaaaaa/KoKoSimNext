@@ -54,6 +54,27 @@ public class AbilityMetricMatrixTests
         Assert.True(cell.Metrics.StdErr["A17"] > 0);
     }
 
+    /// <summary>どの組にも先攻・後攻が半々で入る（組が先攻だけ／後攻だけに偏ると σ が過大になる・issue #1998）。</summary>
+    [Theory]
+    [InlineData(20)]
+    [InlineData(300)]
+    [InlineData(2000)]
+    public void EveryBlock_HasHomeAndAwayInEqualNumbers(int games)
+    {
+        var away = new int[AbilityMetricMatrix.Blocks];
+        var home = new int[AbilityMetricMatrix.Blocks];
+        for (var i = 0; i < games; i++)
+        {
+            var k = AbilityMetricMatrix.BlockOf(i);
+            if (AbilityMetricMatrix.FocusIsAway(i)) away[k]++; else home[k]++;
+        }
+        for (var k = 0; k < AbilityMetricMatrix.Blocks; k++)
+        {
+            Assert.True(away[k] > 0, $"組{k}に先攻が無い");
+            Assert.Equal(away[k], home[k]);
+        }
+    }
+
     [Fact]
     public void Collect_IsDeterministic()
     {
@@ -64,6 +85,22 @@ public class AbilityMetricMatrixTests
         Assert.Equal(a.Values.Keys.OrderBy(k => k), b.Values.Keys.OrderBy(k => k));
         foreach (var (id, va) in a.Values) Assert.Equal(va.Value, b.Values[id].Value);
         foreach (var (id, se) in a.StdErr) Assert.Equal(se, b.StdErr[id]);
+    }
+
+    /// <summary>揺れを出す指標を絞っても、値は全指標ぶん・絞った指標の揺れは全指標のときと同じ（Heavy の判定が変わらない・issue #1994）。</summary>
+    [Fact]
+    public void StdErrIds_KeepValues_AndGiveTheSameStdErrForThoseIds()
+    {
+        var focus = AbilitySweep.Mutate(AbilitySweep.UniformTeam("自校"), AbilityScope.AllPlayers, p => p with { Contact = 60 });
+        var opp = AbilitySweep.UniformTeam("相手校");
+        var ids = new HashSet<string> { "A17", "D9", "no-such-metric" };
+        var all = AbilitySweep.Measure("x", "x", 0, focus, opp, 40, Seed, metrics: true).Metrics!;
+        var some = AbilitySweep.Measure("x", "x", 0, focus, opp, 40, Seed, metrics: true, stdErrIds: ids).Metrics!;
+
+        Assert.Equal(all.Values.Keys.OrderBy(k => k), some.Values.Keys.OrderBy(k => k));
+        foreach (var (id, v) in all.Values) Assert.Equal(v, some.Values[id]);
+        Assert.Equal(new[] { "A17", "D9" }, some.StdErr.Keys.OrderBy(k => k));
+        foreach (var (id, se) in some.StdErr) Assert.Equal(all.StdErr[id], se);
     }
 
     [Fact]

@@ -149,6 +149,14 @@ public readonly record struct ReproToken(
           .Append(pit.PitchRank.ToString(c)).Append(',').Append(pit.Style).Append('|');
         foreach (var slot in pit.EffectiveRepertoire)
             sb.Append(slot.Type).Append(':').Append(slot.Power.ToString(c)).Append(':').Append(slot.Sharpness.ToString(c)).Append(';');
+        // 投げ方の癖（issue #1975）も試合結果を動かす（エクステンション）＝指紋に入れる。癖が全部0の選手は何も足さない
+        // ＝癖を持たない対戦カード（手で作ったチーム・癖の生成より前のトークン）の指紋は1バイトも変わらない。
+        if (pit.SpinTiltQuirkDeg != 0.0 || pit.ReleaseHeightOffsetM != 0.0
+            || pit.ReleaseSideOffsetM != 0.0 || pit.ExtensionOffsetM != 0.0)
+            sb.Append("|q:").Append(pit.SpinTiltQuirkDeg.ToString("F2", c)).Append(',')
+              .Append(pit.ReleaseHeightOffsetM.ToString("F3", c)).Append(',')
+              .Append(pit.ReleaseSideOffsetM.ToString("F3", c)).Append(',')
+              .Append(pit.ExtensionOffsetM.ToString("F3", c));
         sb.Append('\n');
     }
 

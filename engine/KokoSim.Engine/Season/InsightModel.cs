@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Core;
@@ -14,6 +15,18 @@ public enum InsightTopic
     Personality,       // 「〜な性格かもしれない」（性格の軸1つの示唆, 設計書23 §1.5。4軸そろうとタイプ名が判明）
     HiddenSkill,       // 隠しスキルに気づいた（即開示・issue #1471）。HiddenSkill に何のスキルか入る
     PitcherSense,      // 「投手のセンスは〜くらいに見える」（投手センスの見立て・issue #1472）。PitcherSenseReading に見立て
+    HiddenAbilityGrowth, // 見えない能力（選球眼・弾道）の伸びの気づき（issue #1914）。HiddenGrowth に何が変わったように見えるか
+}
+
+/// <summary>
+/// 見えない能力（弾道・選球眼）で「最近変わったように見える」こと（issue #1914）。数字は出さない。
+/// 弾道は上がる方向（フライ）と下がる方向（ゴロ）で言い方が違う。
+/// </summary>
+public enum HiddenGrowthKind
+{
+    Discipline,  // 選球眼が伸びた＝ボール球に手を出さなくなってきた
+    LaunchUp,    // 弾道が上がった＝打球が上がるようになってきた
+    LaunchDown,  // 弾道が下がった＝打球が低く転がるようになってきた
 }
 
 /// <summary>
@@ -54,6 +67,11 @@ public sealed record InsightNotice(DevelopingPlayer Player, InsightTopic Topic, 
     /// 部員の <see cref="DevelopingPlayer.PitcherSenseReading"/> にも記録済み。他の話題では null。
     /// </summary>
     public int? PitcherSenseReading { get; init; }
+
+    /// <summary>
+    /// <see cref="InsightTopic.HiddenAbilityGrowth"/> のとき、変わったように見えること（読み違えなら実際とは別のこと）。他の話題では null。
+    /// </summary>
+    public HiddenGrowthKind? HiddenGrowth { get; init; }
 }
 
 /// <summary>気づきの係数（設計書03 §5.6）。🟡頻度・精度カーブは検証で調整。</summary>
@@ -97,6 +115,13 @@ public sealed record InsightCoefficients
     public double PitcherSenseTopicProb { get; init; } = 0.25;
     /// <summary>読み違えたときに見立てがずれる幅（表示Lv。上下どちらかへ）。おおむねランク1〜2つぶん。</summary>
     public int PitcherSenseMisreadOffset { get; init; } = 15;
+    /// <summary>
+    /// 見えない能力（選球眼・弾道）が最近動いた選手について、それを話題にする確率（issue #1914）。
+    /// 動いていない選手には引かない（乱数列は動いた選手だけが消費する）。
+    /// </summary>
+    public double HiddenAbilityGrowthTopicProb { get; init; } = 0.5;
+    /// <summary>「最近」の幅＝成長推移（月の頭の記録）をこの点数さかのぼった時点と今を比べる（約2〜3か月）。</summary>
+    public int HiddenGrowthLookbackSamples { get; init; } = 3;
 
     // --- 投手の素質の見出し（issue #1523・PitcherTalentModel）。隠しの投手センスと見える投手能力の差で、見立て→外部コーチの2段 ---
     /// <summary>見立ての対象になる投手センスの下限（物理Lv）。</summary>
@@ -157,6 +182,21 @@ public static class InsightModel
             var skill = hidden[rng.NextInt(0, hidden.Count)];
             p.Skills = p.Skills.Reveal(skill);
             return new InsightNotice(p, InsightTopic.HiddenSkill, "", accurate) { HiddenSkill = skill };
+        }
+
+        // 見えない能力（選球眼・弾道）の伸び（issue #1914）: 数字を見せない代わりに、練習の手応えを気づきで知らせる。
+        // 最近（成長推移の数点前から今まで）に実際に動いた選手にだけ、乱数を引く。読み違えのときは実際と別のことに見える。
+        var moved = HiddenGrowthsOf(p, c);
+        if (moved.Count > 0 && rng.NextDouble() < c.HiddenAbilityGrowthTopicProb)
+        {
+            var actual = moved.Count == 1 ? moved[0] : moved[rng.NextInt(0, moved.Count)];
+            var shown = actual;
+            if (!accurate)
+            {
+                var others = ((HiddenGrowthKind[])Enum.GetValues(typeof(HiddenGrowthKind))).Where(k => k != actual).ToArray();
+                shown = others[rng.NextInt(0, others.Length)];
+            }
+            return new InsightNotice(p, InsightTopic.HiddenAbilityGrowth, "", accurate) { HiddenGrowth = shown };
         }
 
         // 話題を選ぶ: 成長中の兆し > 性格 > 伸びしろの高低 > 成長タイプ。
@@ -221,6 +261,23 @@ public static class InsightModel
             var domain = accurate ? lowDomain : highDomain;
             return new InsightNotice(p, InsightTopic.LowGrowthDomain, domain, accurate);
         }
+    }
+
+    /// <summary>
+    /// 最近動いた見えない能力（成長推移の <see cref="InsightCoefficients.HiddenGrowthLookbackSamples"/> 点前と今の差）。
+    /// 選球眼は伸びたとき、弾道は上がった・下がったときに載る。記録の無い選手（AI校など）は空。読むだけで状態は変えない。
+    /// </summary>
+    internal static List<HiddenGrowthKind> HiddenGrowthsOf(DevelopingPlayer p, InsightCoefficients c)
+    {
+        var list = new List<HiddenGrowthKind>(2);
+        var h = p.History;
+        if (h.Count == 0) return list;
+        var baseline = h[Math.Max(0, h.Count - Math.Max(1, c.HiddenGrowthLookbackSamples))];
+        if (p.Level(AbilityKind.Discipline) > baseline.Level(AbilityKind.Discipline)) list.Add(HiddenGrowthKind.Discipline);
+        var launch = p.Level(AbilityKind.LaunchTendency) - baseline.Level(AbilityKind.LaunchTendency);
+        if (launch > 0) list.Add(HiddenGrowthKind.LaunchUp);
+        else if (launch < 0) list.Add(HiddenGrowthKind.LaunchDown);
+        return list;
     }
 
     /// <summary>成長タイプの話題で名指しする分野（issue #866）。基本タイプは別経路（スカウト開示）があるのでここには含めない。</summary>

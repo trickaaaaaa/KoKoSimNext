@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Saves.Json;
+using KokoSim.Engine.Season;
 
 namespace KokoSim.Engine.Saves;
 
@@ -116,7 +117,9 @@ internal static class PlayerSaves
             .Add("stamina", a.StaminaPitches)
             .Add("pitchRank", a.PitchRank)
             .Add("style", EnumJson.Write(a.Style))
-            .Add("archetype", EnumJson.WriteNullable(a.Archetype));
+            .Add("archetype", EnumJson.WriteNullable(a.Archetype))
+            // 投げ方の癖（v59・issue #1975）。[回転軸°, リリースの高さm, 横m, エクステンションm]。
+            .Add("quirk", QuirkToJson(DeliveryQuirk.Of(a)));
         if (a.Repertoire is { } rep)
         {
             var arr = new JsonArray();
@@ -139,7 +142,7 @@ internal static class PlayerSaves
             foreach (var v in o.Arr("repertoire").Items) list.Add(PitchSlotFromJson(v.AsObject()));
             rep = list;
         }
-        return new PitcherAttributes
+        var a = new PitcherAttributes
         {
             MaxVelocityKmh = o.Double("maxKmh"),
             Control = o.Int("control"),
@@ -149,7 +152,20 @@ internal static class PlayerSaves
             Archetype = EnumJson.ReadNullable<PitcherArchetype>(o.Str("archetype")),
             Repertoire = rep,
         };
+        // キーが無い＝v58 以前。癖0で読む（全国ロスターは SaveCodec が読み込み後に DeliveryQuirkSaveMigration で埋める。
+        // 注目試合の再生データは記録した時点で癖0だった＝0のまま読むのが正しい）。
+        return o.Has("quirk") ? QuirkFromJson(o.Arr("quirk")).ApplyTo(a) : a;
     }
+
+    /// <summary>投げ方の癖（issue #1975）を [回転軸°, 高さm, 横m, エクステンションm] の配列で書く。</summary>
+    public static JsonArray QuirkToJson(DeliveryQuirk q) => new JsonArray()
+        .Add(JsonValue.Of(q.SpinTiltQuirkDeg))
+        .Add(JsonValue.Of(q.ReleaseHeightOffsetM))
+        .Add(JsonValue.Of(q.ReleaseSideOffsetM))
+        .Add(JsonValue.Of(q.ExtensionOffsetM));
+
+    public static DeliveryQuirk QuirkFromJson(JsonArray a)
+        => new(a.Double(0), a.Double(1), a.Double(2), a.Double(3));
 
     // ===== PitchSlot =====
 

@@ -1266,5 +1266,46 @@ namespace KokoSim.EditorTests
             Assert.That(caught, Is.GreaterThan(rs.Count / 2), "前提: 捕球の予定が組めた本数");
             Assert.That(bad.Length, Is.EqualTo(0), "捕球の直前に球が線を外れる／減速して吸い込まれる:\n" + bad);
         }
+
+        /// <summary>外野の滞空1本を捕る予定を組み、捕球の収録名を返す（issue #1972）。</summary>
+        private string FlightCatchClip(double endZ, double seconds, double apexM, double launchM)
+        {
+            var cf = KokoSim.Engine.Match.Field.FieldPosition.CenterField;
+            var seg = KokoSim.Engine.Match.Timeline.Playback.EndpointBallSegment.From(new KokoSim.Engine.Match.Timeline.BallSegment
+            {
+                Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Flight, T0 = 0, T1 = seconds,
+                From = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 0), To = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, endZ),
+                ApexHeightM = apexM, LaunchHeightM = launchM,
+            });
+            var play = new KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay
+            {
+                Name = "fly", Dur = seconds + 1, Result = "fly", ResAt = seconds, Ball = new[] { seg },
+                Starts = new Dictionary<KokoSim.Engine.Match.Field.FieldPosition, KokoSim.Engine.Match.Timeline.Playback.PlaybackVec>
+                { { cf, new KokoSim.Engine.Match.Timeline.Playback.PlaybackVec(0, endZ) } },
+            };
+            _rig.BuildFieldCatchPlanForTest(play);
+            return _rig.FieldCatchDiagForCapture();
+        }
+
+        /// <summary>
+        /// 浅い角度で落ちてくる外野フライ（落下の0.1秒前で高さ約1m・水平に3m）は、グラブの高さを通る時刻まで遡ると
+        /// 野手から遠く離れる＝遡りの上限で付け替えられない。このとき低い帯の収録（Catching_TypeF＝ゴロを掬う形）へ
+        /// 選び直さない（issue #1972。センターフライをかがんで捕っていた）。
+        /// </summary>
+        [Test]
+        public void OutfieldFly_IsNotCaughtWithTheGrounderClip()
+        {
+            var diag = FlightCatchClip(82, 3.75, 9.2, 0);
+            Assert.That(diag, Does.Not.Contain("Catching_TypeF"), "飛球をゴロ用の低い収録で捕っている:\n" + diag);
+            Assert.That(diag, Does.Contain("Catching_Type"), "捕球の予定が組めていない:\n" + diag);
+        }
+
+        /// <summary>低く強いライナーは従来どおり低い収録で迎える（issue #1858 を壊さない）。</summary>
+        [Test]
+        public void LowLiner_StillUsesTheLowClip()
+        {
+            var diag = FlightCatchClip(40, 1.3, 1.5, 1.0);
+            Assert.That(diag, Does.Contain("Catching_TypeF"), "低いライナーが胸の収録になっている:\n" + diag);
+        }
     }
 }

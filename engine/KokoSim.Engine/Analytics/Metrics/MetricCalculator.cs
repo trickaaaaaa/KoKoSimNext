@@ -39,6 +39,15 @@ public sealed class MetricCalculator
         return Ranked(def, Compute(def, InputsFor(query)), query, TeamInputs(query, team));
     }
 
+    /// <summary>指定した指標をまとめて（材料を1回だけ集める）。順位は付けない。同じ範囲・切り口で何本も出すときに <see cref="Evaluate"/> を並べない。</summary>
+    public IReadOnlyDictionary<string, MetricValue> EvaluateMany(IEnumerable<string> metricIds, AnalyticsQuery query)
+    {
+        var inputs = InputsFor(query);
+        var result = new Dictionary<string, MetricValue>();
+        foreach (var id in metricIds) result[id] = Compute(Catalog[id], inputs);
+        return result;
+    }
+
     /// <summary>ある対象の全指標（材料を1回だけ集める）。</summary>
     public IReadOnlyList<MetricValue> EvaluateAll(MetricSubject subject, AnalyticsQuery query, IReadOnlyList<PlayerKey>? team = null)
     {

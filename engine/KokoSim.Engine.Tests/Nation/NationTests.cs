@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Tactics;
@@ -76,25 +77,43 @@ public sealed class NationTests
 
     // --- 集計マッチのキャリブレーション（フルエンジンとの整合, 設計書05 §1.4） ---
 
+    /// <summary>
+    /// A（強さ <paramref name="sa"/>・<paramref name="brainSchool"/> があれば強い側 A がフル采配）の
+    /// <paramref name="n"/> 試合の勝ち数（同点は <c>g.NextDouble()</c> で振り分け）。
+    /// 試合ごとの乱数は先に逐次で Fork してから <see cref="Parallel.For(int,int,System.Action{int})"/> で回す
+    /// （各試合は自分の <c>g</c> だけを使う＝逐次版と勝ち数が1ビットも変わらない。<c>GameSimulation.Run</c> と同じ作法）。
+    /// </summary>
+    private static int CountEngineWins(int n, double sa, double sb, School? brainSchool)
+    {
+        var gameCtx = new GameContext();
+        var root = new Xoshiro256Random(1);
+        var forks = new IRandomSource[n];
+        for (var i = 0; i < n; i++) forks[i] = root.Fork((ulong)i);
+
+        var won = new bool[n];
+        Parallel.For(0, n, i =>
+        {
+            var g = forks[i];
+            var a = StrengthTeamFactory.Create(sa, "A", g);
+            if (brainSchool != null) a = a with { Tactics = EnemyAiFactory.BrainFor(brainSchool) };
+            var b = StrengthTeamFactory.Create(sb, "B", g);
+            var r = GameEngine.Play(a, b, gameCtx, g);
+            won[i] = r.AwayRuns > r.HomeRuns || (r.Tied && g.NextDouble() < 0.5);
+        });
+
+        var engineWins = 0;
+        foreach (var w in won) if (w) engineWins++;
+        return engineWins;
+    }
+
     [Theory]
     [Trait("Category", "Heavy")] // フルエンジンで多数試合を回すキャリブレーション照合（約40秒）
     [InlineData(55, 45)]  // 差10 → エンジン実測 ≈0.92
     [InlineData(60, 50)]
     public void AggregateModel_MatchesGameEngineWinRate(double sa, double sb)
     {
-        var gameCtx = new GameContext();
-        var root = new Xoshiro256Random(1);
         const int n = 300;
-        var engineWins = 0;
-        for (var i = 0; i < n; i++)
-        {
-            var g = root.Fork((ulong)i);
-            var a = StrengthTeamFactory.Create(sa, "A", g);
-            var b = StrengthTeamFactory.Create(sb, "B", g);
-            var r = GameEngine.Play(a, b, gameCtx, g);
-            if (r.AwayRuns > r.HomeRuns) engineWins++;
-            else if (r.Tied && g.NextDouble() < 0.5) engineWins++;
-        }
+        var engineWins = CountEngineWins(n, sa, sb, null);
         var engineRate = (double)engineWins / n;
         var modelRate = AggregateMatch.WinProbability(sa, sb, Coeff);
 
@@ -112,8 +131,6 @@ public sealed class NationTests
     [InlineData(57, 49)]  // 差8＋強い側が采配 → 集計 Logistic(8/scale)≈0.88 にフルが追随
     public void AggregateModel_StaysCalibrated_WhenStrongerSideUsesFullTactics(double sa, double sb)
     {
-        var gameCtx = new GameContext();
-        var root = new Xoshiro256Random(1);
         // 試合数 300→600（issue #740・2026-11-03）: 互角(55,55)は 300 試合だと標準誤差 0.029 で、許容 ±0.10 の縁へ
         // シードの偏りだけで触れる（4秒上限撤去の前後で seed1 の実測 0.457→0.432・差は誤差内）。許容幅は変えない。
         const int n = 600;
@@ -123,16 +140,7 @@ public sealed class NationTests
             Id = 1, Name = "AI", PrefectureId = 0, Strength = sa,
             TacticalSense = 80, Style = SchoolStyle.SmallBall,
         };
-        var engineWins = 0;
-        for (var i = 0; i < n; i++)
-        {
-            var g = root.Fork((ulong)i);
-            var a = StrengthTeamFactory.Create(sa, "A", g) with { Tactics = EnemyAiFactory.BrainFor(brainSchool) };
-            var b = StrengthTeamFactory.Create(sb, "B", g);
-            var r = GameEngine.Play(a, b, gameCtx, g);
-            if (r.AwayRuns > r.HomeRuns) engineWins++;
-            else if (r.Tied && g.NextDouble() < 0.5) engineWins++;
-        }
+        var engineWins = CountEngineWins(n, sa, sb, brainSchool);
         var engineRate = (double)engineWins / n;
         var modelRate = AggregateMatch.WinProbability(sa, sb, Coeff);
 

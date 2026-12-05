@@ -39,6 +39,7 @@
 #   set: {ManagerService.Manager.Funds: 20, RosterService.Active.0.IsCaptain: true}
 #                       static から辿った値を書き換える（数字の段はリストの添字）
 #   wait: 5 | 300ms     フレーム数か実時間（UI の遅延タイマーを越えるとき）
+#   wait_idle: ""       裏処理・ロードの幕・全国裏試合が止まるまで待つ（最大15分）。デバッグ開始のように長い手順を始めたあとに置く
 #   read: ngs-district  要素の中身（ドロップダウンは選択肢まで）を summary.json の reads に書く
 #   read: =GameSession.Current.PendingSenbatsuFieldIds   static から辿った値（コレクションは件数と先頭8件）。画面に出ない状態の確認用
 #   shot: 01-name | {name: 01-name, h: 1400}   いまの画面を撮る（同時に書体監査を summary.json へ）
@@ -1520,7 +1521,7 @@ screens:
 
   - id: analytics-parts-1958
     name: "選手分析の部品の見本帳（ドーナツ／打球方向図／指標タイル × 通常・サンプル不足・分母0。PlayerList の上に重ねる）"
-    size: {w: 1700, h: 900}
+    size: {w: 1700, h: 1100}
     steps:
       - new_game: {seed: 1}
       - show: PlayerList
@@ -2752,6 +2753,31 @@ screens:
 
   # ── 選手分析（設計書24 P5-2・#1959）──
 
+  - id: player-analytics-2001
+    name: "選手分析の軽微な直し（#2001）: 打撃（ゾーン打数0・背番号と自己ベストの書体）→投球（球種別の見出しの右端・被OPS）→記録の無い選手→投手へ戻っても［投球］のまま"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - shot: 01-batting
+      - click: .pa-tab[1]
+      - wait: 5
+      - shot: 02-pitching
+      - click: .pa-rrow[3]
+      - wait: 5
+      - shot: 03-no-pitching-record
+      - click: .pa-rrow[0]
+      - wait: 5
+      - shot: 04-back-to-pitching
+
   - id: player-analytics-1959
     name: "選手分析（1画面ダッシュボード・#1969）: 記録なし→夏の県大会を消化→打撃（通算・大会別）→投球→比較→別の選手→選手詳細へ戻る→成績タブ（要約）"
     steps:
@@ -2802,3 +2828,188 @@ screens:
       - click: tab-stats-btn
       - wait: 5
       - shot: 08-stats-tab-summary
+
+  # ── 弾道・選球眼の表示を消した画面の周り（issue #1914）。main と並べて寸法を比べる ──
+  - id: hidden-abilities-1914
+    name: "弾道・選球眼の行・線・列を外した選手詳細・練習の能力の面・メンバー設定・スタメン設定の周りの寸法（issue #1914）"
+    size: {w: 1600, h: 1500}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: PlayerList
+      - wait: 5
+      - shot: 01-player-detail
+      - show: TeamStrength
+      - wait: 5
+      - shot: {name: 02-team-strength, h: 1300}
+      - show: TrainingPlan
+      - call: OpenModal(0)
+      - wait: 5
+      - click: tab-abil
+      - wait: 5
+      - shot: 03-training-ability
+      - show: MemberSetting
+      - wait: 5
+      - shot: 04-member
+      - call: NewTeamService.Skip()
+      - show: LineupSetting
+      - wait: 5
+      - shot: 05-lineup
+
+  # ── ストレートの球威（ランク）を見えない能力にし、回転数を選手分析の［投球］に出す（issue #1976）。main と並べて寸法を比べる ──
+  - id: stuff-hidden-1976
+    name: "球威を外した選手詳細（球種チャート・成長グラフ）・練習の能力の面と伸びる能力・メンバー設定・選手分析［投球］の球種別（F5 平均回転数）（issue #1976）"
+    size: {w: 1600, h: 1500}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 16, PlayerSelection.Pinned: true}
+      - show: PlayerList
+      - wait: 5
+      - shot: 01-player-detail-pitcher
+      - show: TrainingPlan
+      - call: OpenModal(16)
+      - wait: 5
+      - shot: 02-training-alloc
+      - click: tab-abil
+      - wait: 5
+      - shot: 03-training-ability
+      - show: MemberSetting
+      - wait: 5
+      - shot: 04-member
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - click: .pa-tab[1]
+      - wait: 5
+      - shot: 05-analytics-pitching
+
+  # ── 投打の表記に投法が続く（issue #1974・2026-12-03 オーナー決定）。選手詳細は「右投両打・サイドスロー」、
+  # 狭い欄（練習・メンバー設定・スタメン設定）は投法を出さず「右投左打」のまま（2026-12-04 オーナー決定）。
+  # 1人目と2人目を横手に、2人目は6文字の名前＋両打。試合中の交代・偵察は captures.yaml の grade-chip-match-panels-1828
+  - id: throwing-style-label-1974
+    name: "選手詳細は投法まで（右投両打・サイドスロー）・練習／メンバー設定／スタメン設定は投打だけ（issue #1974）"
+    size: {w: 1600, h: 1500}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - set: {RosterService.Active.0.ThrowingStyle: Sidearm, RosterService.Active.1.ThrowingStyle: Sidearm, RosterService.Active.1.Name: "長谷川　虎太郎", RosterService.Active.1.Bats: Switch}
+      - set: {PlayerSelection.Index: 1, PlayerSelection.Pinned: true}
+      - show: PlayerList
+      - wait: 5
+      - shot: 01-player-detail
+      - show: TrainingPlan
+      - wait: 5
+      - shot: 02-training
+      - show: MemberSetting
+      - wait: 5
+      - shot: 03-member
+      - call: NewTeamService.Skip()
+      - show: LineupSetting
+      - wait: 5
+      - shot: 04-lineup
+
+  # ── デバッグ開始（issue #2039）。タイトルのボタン→場面を選ぶ画面→各場面の直前（本番と同じ経路で進めた先）。
+  # 入口の絵は結果モーダル（夏の甲子園・秋の地区大会・明治神宮）／選考発表の1週前（センバツ）。OK を押すと本番どおり会話が積まれる ──
+  - id: debug-start-setup-2039
+    name: "デバッグ開始：タイトルのボタンと、場面を選ぶ画面（既定・センバツを選ぶと選考結果の行が出る）（issue #2039）"
+    steps:
+      - show: TitleScreen
+      - wait: 5
+      - shot: 00-title
+      - show: DebugStartSetup
+      - wait: 5
+      - shot: 01-setup-regional
+      - click: .dm-row[2]
+      - wait: 3
+      - shot: 02-setup-senbatsu
+      - click: .dm-row[3]
+      - wait: 3
+      - shot: 03-setup-koshien
+
+  - id: debug-start-koshien-2039
+    name: "デバッグ開始：夏の甲子園（神奈川）。県大会の優勝の結果モーダルで止まり、OKで激励金と抽選会へ（issue #2039）"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[3]
+      - wait: 3
+      - shot: 01-setup
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - read: =GameSession.Current.PendingTournamentWrapUp.Kind
+      - read: =GameSession.Current.LastOutcome.IsChampion
+      - shot: 02-result-modal
+      - click: tm-result-ok
+      - wait_idle: ""
+      - wait: 30
+      - read: =GameSession.Current.Kind
+      - read: =EventService.Pending
+      - shot: 03-after-ok
+
+  - id: debug-start-regional-2039
+    name: "デバッグ開始：秋の地区大会（福岡＝九州）。秋の県大会の優勝の結果モーダルで止まり、OKで地区大会へ進む会話へ（issue #2039）"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[0]
+      - wait: 3
+      - shot: 01-setup
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - read: =GameSession.Current.PendingTournamentWrapUp.Kind
+      - read: =GameSession.Current.LastOutcome.IsChampion
+      - shot: 02-result-modal
+      - click: tm-result-ok
+      - wait_idle: ""
+      - wait: 30
+      - read: =EventService.Pending
+      - shot: 03-after-ok
+
+  - id: debug-start-jingu-2039
+    name: "デバッグ開始：明治神宮大会（福岡＝九州）。地区大会の優勝の結果モーダルで止まり、OKで神宮へ進む会話へ（issue #2039）"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[1]
+      - wait: 3
+      - shot: 01-setup
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - read: =GameSession.Current.PendingTournamentWrapUp.Kind
+      - read: =GameSession.Current.LastOutcome.IsChampion
+      - shot: 02-result-modal
+      - click: tm-result-ok
+      - wait_idle: ""
+      - wait: 30
+      - read: =EventService.Pending
+      - shot: 03-after-ok
+
+  - id: debug-start-senbatsu-2039
+    name: "デバッグ開始：春のセンバツ（福岡＝九州・選ばれる）。選考発表の1週前のホームで止まる（次の週へで発表）（issue #2039）"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[2]
+      - wait: 3
+      - shot: 01-setup
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - read: =GameClock.Week
+      - read: =GameSession.Current.PendingSenbatsuFieldIds
+      - read: =EventService.HasPending
+      - shot: 02-home-before-announcement

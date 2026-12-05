@@ -17,6 +17,8 @@ public enum MetricFormat
     Rate,
     /// <summary>百分率（33.3%）。</summary>
     Percent,
+    /// <summary>整数（四捨五入）。</summary>
+    Integer,
     /// <summary>小数1桁。</summary>
     Decimal1,
     /// <summary>小数2桁。</summary>
@@ -25,6 +27,8 @@ public enum MetricFormat
     Innings,
     /// <summary>ティアの文字（値は平均の順位）。</summary>
     Tier,
+    /// <summary>時計の向き「h:mm」（値は 12:00 から時計回りの度数＝<see cref="SpinClock"/>）。</summary>
+    Clock,
 }
 
 /// <summary>基準（チーム内の順位）の出し方。</summary>
@@ -63,7 +67,7 @@ public sealed class MetricDefinition
 {
     public MetricDefinition(
         string id, string name, string description, MetricSubject subject, MetricFormat format, MetricBaseline baseline,
-        Func<MetricInputs, MetricRaw> compute, Func<AnalyticsCoefficients, int>? minimum = null)
+        Func<MetricInputs, MetricRaw> compute, Func<AnalyticsCoefficients, int>? minimum = null, string? allPitchesDescription = null)
     {
         Id = id;
         Name = name;
@@ -73,6 +77,7 @@ public sealed class MetricDefinition
         Baseline = baseline;
         Compute = compute;
         Minimum = minimum;
+        AllPitchesDescription = allPitchesDescription ?? description;
     }
 
     /// <summary>設計書24 の番号（投手側の選球眼系は P を付ける）。</summary>
@@ -81,6 +86,8 @@ public sealed class MetricDefinition
     public string Name { get; }
     /// <summary>日本語の説明。常には出さず、カーソルを合わせるか情報ボタンを押したときだけ見せる（設計書24 §14）。</summary>
     public string Description { get; }
+    /// <summary>球種を限らずに使う場面（対戦・場面の表）での説明。球種別の指標は「この球種で…」と書くので、それを外した言い方。無ければ <see cref="Description"/>。</summary>
+    public string AllPitchesDescription { get; }
     public MetricSubject Subject { get; }
     public MetricFormat Format { get; }
     public MetricBaseline Baseline { get; }
@@ -101,10 +108,12 @@ public sealed class MetricDefinition
                 var s = x.ToString("0.000", c);
                 return s.StartsWith("0.", StringComparison.Ordinal) ? s.Substring(1) : s;
             case MetricFormat.Percent: return (x * 100.0).ToString("0.0", c) + "%";
+            case MetricFormat.Integer: return x.ToString("0", c);
             case MetricFormat.Decimal1: return x.ToString("0.0", c);
             case MetricFormat.Decimal2: return x.ToString("0.00", c);
             case MetricFormat.Innings: return InningsFormat.Text((int)x);
             case MetricFormat.Tier: return ((Tier)(int)Math.Round(x, MidpointRounding.AwayFromZero)).ToString();
+            case MetricFormat.Clock: return SpinClock.Text(x);
             default: throw new ArgumentOutOfRangeException();
         }
     }

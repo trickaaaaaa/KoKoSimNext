@@ -25,8 +25,8 @@ public sealed class AnalyticsEventStore
     public int NextSequence => _games.Count == 0 ? 1 : _games[_games.Count - 1].Header.Sequence + 1;
 
     /// <summary>
-    /// 終わった1試合を記録にして積む。通し番号・回転数・球場はここで埋める（<paramref name="inputs"/> は試合を解いた入力。
-    /// 無ければ回転数と球場は空）。保存する桁へ丸めてから積む。乱数を引かない。デバッグの試合は積まない。
+    /// 終わった1試合を記録にして積む。通し番号・回転数・投げ方・球場はここで埋める（<paramref name="inputs"/> は試合を解いた入力。
+    /// 無ければ回転数・投げ方・球場は空）。保存する桁へ丸めてから積む。乱数を引かない。デバッグの試合は積まない。
     /// </summary>
     public void Record(GameResult result, GameEventHeader header, MatchReplayInputs? inputs)
     {
@@ -36,7 +36,10 @@ public sealed class AnalyticsEventStore
             var spins = new List<PitchSpinLine>();
             spins.AddRange(PitchSpinLines.Of(inputs.Away, true, inputs.Ctx.Pitching, inputs.Ctx.Batting.AbilityEffect));
             spins.AddRange(PitchSpinLines.Of(inputs.Home, false, inputs.Ctx.Pitching, inputs.Ctx.Batting.AbilityEffect));
-            h = h with { StadiumId = inputs.Ctx.StadiumId, Spins = spins };
+            var releases = new List<PitcherReleaseLine>();
+            releases.AddRange(PitcherReleaseLines.Of(inputs.Away, true, inputs.Ctx.Pitching, inputs.Ctx.Mound));
+            releases.AddRange(PitcherReleaseLines.Of(inputs.Home, false, inputs.Ctx.Pitching, inputs.Ctx.Mound));
+            h = h with { StadiumId = inputs.Ctx.StadiumId, Spins = spins, Releases = releases };
         }
         Add(GameEventRounding.Round(GameEventFactory.From(result, h)));
     }

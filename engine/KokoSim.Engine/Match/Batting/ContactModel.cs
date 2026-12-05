@@ -31,7 +31,8 @@ public static class ContactModel
         BattingCoefficients coeff,
         int familiarityPa = 0,
         double? pitchFamiliarityLevel = null,
-        double leftExperienceDeficit = 0.0)
+        double leftExperienceDeficit = 0.0,
+        double sidearmUnfamiliarity = 0.0)
     {
         // 誘発変化量の欺瞞効果は実球速で割り引く（issue #837・設計書21 §3.5）。遅い球ほど見る時間が長く、
         // 大きなホップに欺かれにくい＝球威・タイミング・打球質の球速項（反応球速で寝かせ済み）と対称に扱う。
@@ -40,8 +41,11 @@ public static class ContactModel
         // 投打差 d＝球威（腕の振り＋捕手リード）− ミート項。差の効きは soft-cap で飽和させる
         // （issue matchup-gap-saturation-k-rate）: 互角近傍は線形のまま、大差で頭打ち。
         var matchup = plan.Stuff - coeff.WhiffContactSlope * (batter.Contact - 50);
+        // 球威・キレの差を空振りに出す（issue #2029・#1987 Q72）: 平均からのずれだけを投打差に足す＝球種ごとの平均の空振り率は変えず、
+        // 能力の差だけを広げる。投打差と一緒に飽和させる＝格上が格下を相手にする裾で青天井にしない（matchup_grid の帯）。
+        // 傾きが0なら項は0＝従来と1ビットも変わらない。
         var z = coeff.WhiffIntercept
-                + SaturateMatchup(matchup, coeff.WhiffMatchupCap)
+                + SaturateMatchup(matchup + WhiffSpreadTerm(features, plan.VelocityKmh, coeff), coeff.WhiffMatchupCap)
                 + coeff.WhiffBreakSlope * effectiveBreak
                 // 慣れ（設計書02 §2.3b）: 同一投手との対戦回数ぶん空振りにくくなる。変化量が大きい球ほど割引。
                 - coeff.FamiliarityWhiffPerPa * FamiliarityEffect(familiarityPa, effectiveBreak, coeff)
@@ -50,12 +54,32 @@ public static class ContactModel
                 - coeff.PitchFamiliarityWhiffPerLevel * PitchFamiliarityEffect(pitchFamiliarityLevel, plan.PitchRank, coeff)
                 // 対左投手経験（設計書02 §2.3「左のプレミア」・issue #1072）: 左腕を見慣れていないほど空振りが増える。
                 // 呼び出し側（右投手・経験十分）は常に0＝恒等。
-                + coeff.LeftInexperienceWhiffPerDeficit * leftExperienceDeficit;
+                + coeff.LeftInexperienceWhiffPerDeficit * leftExperienceDeficit
+                // 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 同じ側の打者×横手投手のときだけ常に乗る固定の不利。
+                // 呼び出し側（上手投手・反対側の打者）は常に0＝恒等。
+                + coeff.SidearmSameSideWhiffBonus * sidearmUnfamiliarity;
         if (!inZone)
         {
             z += coeff.WhiffOutOfZonePenalty;
         }
         return MathUtil.Logistic(z);
+    }
+
+    /// <summary>
+    /// 球威・キレの差による空振りの上乗せ（issue #2029・#1987 Q72）。球威＝そのストレートの誘発変化の合成量（ホップ）、
+    /// キレ＝変化球のストレートからの外れ。どちらも、同じ投手が同じ球速で能力50の球を投げたときの値
+    /// （<see cref="WhiffSpreadReference"/>）からのずれに、実球速の割引（<see cref="BreakDeceptionFactor"/>）と傾きを掛ける。
+    /// 基準が球種・球速ごとに中心に合うので、球種ごとの平均の空振り率はほとんど動かない。基準が無ければ0（従来どおり）。
+    /// </summary>
+    public static double WhiffSpreadTerm(PitchTrajectoryFeatures features, double velocityKmh, BattingCoefficients coeff)
+    {
+        if (features.SpreadReference is not { } r) return 0.0;
+        var dec = BreakDeceptionFactor(velocityKmh, coeff);
+        var fastballBreak = features.Fastball is { } fb ? fb.BreakMagnitudeM : features.BreakMagnitudeM;
+        var term = coeff.WhiffStuffSpreadSlope * dec * (fastballBreak - r.FastballBreakM);
+        if (features.Fastball is not null)
+            term += coeff.WhiffSharpnessSpreadSlope * dec * (PitchDeception.RelativeMagnitudeM(features) - r.RelativeM);
+        return term;
     }
 
     /// <summary>
@@ -175,10 +199,11 @@ public static class ContactModel
         int strikes = 0,
         double? pitchFamiliarityLevel = null,
         BattedBallSkillMods skillMods = default,
-        double leftExperienceDeficit = 0.0)
+        double leftExperienceDeficit = 0.0,
+        double sidearmUnfamiliarity = 0.0)
     {
         var whiffProb = WhiffProbability(
-            batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit);
+            batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit, sidearmUnfamiliarity);
         if (MathUtil.Chance(whiffProb, rng))
         {
             return (ContactOutcome.Whiff, null);

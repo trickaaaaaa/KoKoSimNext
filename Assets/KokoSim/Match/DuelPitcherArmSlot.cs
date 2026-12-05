@@ -20,7 +20,10 @@ namespace KokoSim.Unity.Match
     /// </summary>
     public static class DuelPitcherArmSlot
     {
-        /// <summary>試作のトグル（false＝従来の上手投げ）。</summary>
+        /// <summary>
+        /// 撮影・調整用の強制トグル（true＝全投手を横手で描く）。試合では投手ごとの投法
+        /// （engine の <c>PitcherAttributes.Style</c>）を <c>DuelStageRig.SetPitcherSidearm</c> で渡す（issue #1974）。
+        /// </summary>
         public static bool Enabled;
 
         /// <summary>体幹を利き腕側へ倒す角度[度]（Spine と Chest に半分ずつ）。</summary>
@@ -133,7 +136,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public static void Apply(Animator anim, float clipTime, Vector3 homeWorld, Transform mirrorNode)
         {
-            if (!Enabled || anim == null) return;
+            if (anim == null) return;
             float w = Weight(clipTime);
             if (w <= 0f && CrouchWeight(clipTime) <= 0f) return;
 

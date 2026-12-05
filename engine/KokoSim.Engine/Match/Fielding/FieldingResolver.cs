@@ -1727,21 +1727,34 @@ public static class FieldingResolver
         // グラブの届く高さを通る点は着地点のすぐ手前＝着地点の空中捕球判定が既に担っている（その「着地の
         // 手前で高く捕れる分」は CatchReachFactor 等で校正済み）。ここでも拾うと同じ分を二重に数え、
         // 背走して頭の高さで捕る打球まで先取りして打率が帯（.235〜）を .230 へ割った。低いライナーは全区間。
+        // 例外は内野手の降下区間（issue #1904）: 内野手の頭を越えて内野の後ろへ落ちる低い飛球は、着地点まで
+        // 背走するより、落ちてくる途中（グラブの届く高さ）で迎えるほうが近くて早い。着地点基準の判定だけでは
+        // この「頭上を越えてすぐ落ちる」打球を誰も捕れず、角度8〜12°・初速125〜140km/h がほぼ全部安打だった。
+        // 内野手だけを降下区間でも走査する（外野手の背走は着地点基準＋OutfieldCatchReachFactor で校正済み）。
         var flyOnlyAscending = apexHeightM >= coeff.FlyApexThresholdM;
+        var infieldDescending = flyOnlyAscending && coeff.InfieldDescendingCatchHeightM > 0.0;
+        var descending = false;
         var prevY = double.NegativeInfinity;
         foreach (var s in samples)
         {
-            if (flyOnlyAscending && s.Position.Y < prevY) break;   // 頂点を過ぎた
+            if (flyOnlyAscending && s.Position.Y < prevY)
+            {
+                if (!infieldDescending) break;   // 頂点を過ぎた
+                descending = true;
+            }
             prevY = s.Position.Y;
             // t=0（接触点そのもの）と最終着地点は既存の判定（本塁打／着地点基準の空中捕球／ゴロ経路）に任せる。
             if (s.TimeSeconds <= 0.0 || s.TimeSeconds >= hangTimeSeconds - 1e-9) continue;
-            if (s.Position.Y > coeff.LineDriveReachHeightM) continue; // グラブの届く高さを越える
+            var reachHeight = descending ? coeff.InfieldDescendingCatchHeightM : coeff.LineDriveReachHeightM;
+            if (s.Position.Y > reachHeight) continue; // グラブの届く高さを越える
 
             Fielder? best = null;
             var bestReach = double.PositiveInfinity;
             var bestBudget = 0.0;
             foreach (var f in fielders)
             {
+                if (descending && f.Position is not (FieldPosition.FirstBase or FieldPosition.SecondBase
+                        or FieldPosition.ThirdBase or FieldPosition.Shortstop)) continue;
                 // 地上に立つ野手の移動は水平距離だけで決まる（グラブを高さ方向へ伸ばす分は走らない）。
                 // 3D距離（.Length）で引くと、球の高さぶんまで「走って詰める」距離に混ざり込み、
                 // 正面に立っているだけの野手まで届かなくなる（実害: 標準守備位置の正面を通る打球が

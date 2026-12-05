@@ -21,10 +21,13 @@ public enum AbilityEntry { Batting, Fielding, Arm, Running, Pitching, Phys, None
 /// 能力1つの定義（設計書25 §2.1）。<paramref name="Low"/>／<paramref name="High"/> は今の物差しの値（Lv なら物理Lv・
 /// 掃引の 20/80）で、<paramref name="Apply"/> が表示の物差しへ直して選手に載せる。<paramref name="Covers"/> はこの能力が
 /// 書き換えるプロパティ（<c>型名.プロパティ名</c>）＝載せ忘れの検査（AbilityCatalogCoverageTests）が読む。
+/// <paramref name="ExtremeLow"/>／<paramref name="ExtremeHigh"/> は極端な値の検査（設計書25 段階5）で当てる値
+/// （単位は <paramref name="Low"/>／<paramref name="High"/> と同じ。Lv の能力は表示1／99＝物理 8／106）。
 /// </summary>
 public sealed record AbilityDefinition(
     string Id, string Label, AbilityVisibility Visibility, AbilityScope Scope, AbilityEntry Entry,
-    double Low, double High, string Unit, Func<Player, double, Player> Apply, IReadOnlyList<string> Covers);
+    double Low, double High, string Unit, Func<Player, double, Player> Apply, IReadOnlyList<string> Covers,
+    double ExtremeLow, double ExtremeHigh);
 
 /// <summary>
 /// 能力の台帳（設計書25 §2.1）。<b>能力1つ＝1行の単一ソース</b>で、能力の掃引（KokoSim.Balance の AbilitySweep）・
@@ -43,6 +46,14 @@ public static class AbilityCatalog
     public const int LowLevel = 20;
     public const int HighLevel = 80;
     public const int BaseLevel = 50;
+
+    /// <summary>極端な値（設計書25 段階5）。表示1／99 を今の物差しの Lv で書いたもの（8／106）。</summary>
+    public const int ExtremeLowLevel = 1 + AbilityScale.Delta;
+    public const int ExtremeHighLevel = AbilityScale.PhysMax99;
+
+    /// <summary>物差しの外（弾道・性格）の値域＝1〜99 をそのまま載せる。</summary>
+    private const int RawMin = 1;
+    private const int RawMax = 99;
 
     /// <summary>Lv の単位名。</summary>
     public const string LvUnit = "Lv";
@@ -67,8 +78,9 @@ public static class AbilityCatalog
     private static AbilityDefinition A(string id, string label, AbilityScope scope, AbilityEntry entry,
         Func<Player, double, Player> apply, string[] covers,
         AbilityVisibility visibility = AbilityVisibility.Shown,
-        double low = LowLevel, double high = HighLevel, string unit = LvUnit)
-        => new(id, label, visibility, scope, entry, low, high, unit, apply, covers);
+        double low = LowLevel, double high = HighLevel, string unit = LvUnit,
+        double extremeLow = ExtremeLowLevel, double extremeHigh = ExtremeHighLevel)
+        => new(id, label, visibility, scope, entry, low, high, unit, apply, covers, extremeLow, extremeHigh);
 
     /// <summary>台帳（Id は balance-targets.yaml の ability_sensitivity.abilities の鍵・設計書25 §4 の節と一致）。</summary>
     public static readonly IReadOnlyList<AbilityDefinition> All = new[]
@@ -79,9 +91,10 @@ public static class AbilityCatalog
         A("power", "パワー", AbilityScope.AllPlayers, AbilityEntry.Batting,
             (p, v) => p with { Power = Disp(v) }, new[] { "Player.Power" }),
         A("launch", "弾道", AbilityScope.AllPlayers, AbilityEntry.None,
-            (p, v) => p with { LaunchTendency = (int)v }, new[] { "Player.LaunchTendency" }),
+            (p, v) => p with { LaunchTendency = (int)v }, new[] { "Player.LaunchTendency" }, AbilityVisibility.Hidden,
+            extremeLow: RawMin, extremeHigh: RawMax),
         A("discipline", "選球眼", AbilityScope.AllPlayers, AbilityEntry.Batting,
-            (p, v) => p with { Discipline = Disp(v) }, new[] { "Player.Discipline" }),
+            (p, v) => p with { Discipline = Disp(v) }, new[] { "Player.Discipline" }, AbilityVisibility.Hidden),
         A("bunt", "バント", AbilityScope.AllPlayers, AbilityEntry.Batting,
             (p, v) => p with { Bunt = Disp(v) }, new[] { "Player.Bunt" }),
 
@@ -110,21 +123,24 @@ public static class AbilityCatalog
         {
             var cv = (v - BaseLevel) / 30.0;   // 20→-1（絶不調）／80→+1（絶好調）
             return p with { Condition = FormModel.Quantize(cv), ConditionValue = cv };
-        }, new[] { "Player.ConditionValue" }),
+        }, new[] { "Player.Condition", "Player.ConditionValue" }, extremeLow: LowLevel, extremeHigh: HighLevel),
 
         // ── 性格（設計書23 §1・issue #932）。画面には見極めで傾きだけが出る＝数字は見せない ──
         // 統率は主将・伝令でだけ効く値なので単独では振らない（バッテリーの相性の場面で振る）。
         // 素直さ＝伝令の落ち着き、姿勢＝犠打・チャンスの長打（投影時に焼き込む値も一緒に置く）、勤勉さ＝自主成長だけ（試合では効かない）。
         A("receptiveness", "性格:素直さ", AbilityScope.AllPlayers, AbilityEntry.None,
-            (p, v) => p with { Receptiveness = (int)v }, new[] { "Player.Receptiveness" }, AbilityVisibility.Hidden),
+            (p, v) => p with { Receptiveness = (int)v }, new[] { "Player.Receptiveness" }, AbilityVisibility.Hidden,
+            extremeLow: RawMin, extremeHigh: RawMax),
         A("diligence", "性格:勤勉さ", AbilityScope.AllPlayers, AbilityEntry.None,
-            (p, v) => p with { Diligence = (int)v }, new[] { "Player.Diligence" }, AbilityVisibility.Hidden),
+            (p, v) => p with { Diligence = (int)v }, new[] { "Player.Diligence" }, AbilityVisibility.Hidden,
+            extremeLow: RawMin, extremeHigh: RawMax),
         A("selflessness", "性格:試合での姿勢（献身）", AbilityScope.AllPlayers, AbilityEntry.None, (p, v) => p with
         {
             Selflessness = (int)v,
             BuntSuccessBonus = PersonalityEffect.BuntSuccessBonus((int)v),
             ChanceHitFactor = PersonalityEffect.ChanceHitFactor((int)v),
-        }, new[] { "Player.Selflessness", "Player.BuntSuccessBonus", "Player.ChanceHitFactor" }, AbilityVisibility.Hidden),
+        }, new[] { "Player.Selflessness", "Player.BuntSuccessBonus", "Player.ChanceHitFactor" }, AbilityVisibility.Hidden,
+            extremeLow: RawMin, extremeHigh: RawMax),
 
         // ── 捕手（§4.4） ──
         A("catcher_lead", "捕手:リード", AbilityScope.Catcher, AbilityEntry.Pitching,
@@ -133,7 +149,9 @@ public static class AbilityCatalog
         // ── 投手（§4.5） ──
         A("pitcher_velocity", "投手:最速", AbilityScope.Pitchers, AbilityEntry.Pitching,
             (p, v) => WithPitching(p, a => a with { MaxVelocityKmh = v }), new[] { "PitcherAttributes.MaxVelocityKmh" },
-            low: 110, high: 150, unit: "km/h"),
+            low: 110, high: 150, unit: "km/h",
+            // 低い側は表示1（約112km/h）より外の 100km/h（最速の梯子の下端）、高い側は表示99（約165km/h）
+            extremeLow: 100, extremeHigh: PitcherAttributes.VelocityKmhFromPhysicalLevel(ExtremeHighLevel)),
         A("pitcher_control", "投手:制球", AbilityScope.Pitchers, AbilityEntry.Pitching,
             (p, v) => WithPitching(p, a => a with { Control = Disp(v) }), new[] { "PitcherAttributes.Control" }),
         A("pitcher_stamina", "投手:スタミナ", AbilityScope.Pitchers, AbilityEntry.None,
@@ -142,7 +160,7 @@ public static class AbilityCatalog
         A("pitcher_stuff", "投手:球威", AbilityScope.Pitchers, AbilityEntry.Pitching, (p, v) => WithPitching(p, a => a with
         {
             Repertoire = MapRepertoire(a, s => s.Type == PitchType.Fastball ? s with { Power = Disp(v) } : s),
-        }), new[] { "PitchSlot.Power" }),
+        }), new[] { "PitchSlot.Power" }, AbilityVisibility.Hidden),
         A("pitcher_sharpness", "投手:キレ", AbilityScope.Pitchers, AbilityEntry.Pitching, (p, v) => WithPitching(p, a => a with
         {
             Repertoire = MapRepertoire(a, s => s.Type != PitchType.Fastball ? s with { Sharpness = Disp(v) } : s),
@@ -152,7 +170,20 @@ public static class AbilityCatalog
         // 投手センス（issue #1472）: 配球の選び方・盗塁の読み・牽制。全選手が持つが、効くのはマウンドにいる投手だけ。
         A("pitcher_sense", "投手:投手センス", AbilityScope.Pitchers, AbilityEntry.Pitching,
             (p, v) => p with { PitcherSense = Disp(v) }, new[] { "Player.PitcherSense" }, AbilityVisibility.Hidden),
+        // エクステンション（issue #1975）: 投法の中心からのリリースの前後のずれ。物差しの外の物理量＝値は生成のσ単位
+        // （±2σ＝生成の打ち切り ±0.30m）。反応球速を d0/(d0−e) 倍する（PitchReaction）。高さ・横・回転軸の癖は
+        // 結果への経路が無い（#2078）ので台帳に載せない（AbilityCatalogCoverageTests の除外）。
+        A("pitcher_extension", "投手:エクステンション", AbilityScope.Pitchers, AbilityEntry.None,
+            (p, v) => WithPitching(p, a => a with { ExtensionOffsetM = v * ExtensionSigmaM }),
+            new[] { "PitcherAttributes.ExtensionOffsetM" }, AbilityVisibility.Hidden,
+            low: -2, high: 2, unit: SigmaUnit, extremeLow: -2, extremeHigh: 2),
     };
+
+    /// <summary>生成のσを単位にする能力（物差しの外の物理量の個人差）の単位名。</summary>
+    public const string SigmaUnit = "σ";
+
+    /// <summary>エクステンションの1σ[m]（生成の係数・C#既定＝実ゲームと同じ）。</summary>
+    public static readonly double ExtensionSigmaM = new Season.RosterCoefficients().QuirkExtensionSigmaM;
 
     /// <summary>Id で引く。無ければ例外（打ち間違いを黙って通さない）。</summary>
     public static AbilityDefinition Get(string id)

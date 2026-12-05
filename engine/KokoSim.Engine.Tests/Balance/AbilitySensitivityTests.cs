@@ -25,10 +25,11 @@ public sealed class AbilitySensitivityTests
         var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(
             BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
         // 実ゲームと同じ C#既定の係数で測る。期待のある能力と、台帳の能力（場面でだけ効くものを除く）を測る。
-        // 指標も集める（設計書25 段階3）。段は両端だけ＝試合数は指標を集めない頃と同じ（段の逆転は AbilityLadderTests）。
+        // 指標も集める（設計書25 段階3）。揺れは期待を書いた指標だけ見積もる（全指標だと評価が約90×10組・#1994）。段は両端だけ＝試合数は指標を集めない頃と同じ（段の逆転は AbilityLadderTests）。
         var only = new HashSet<string>(targets.Abilities.Keys);
         only.UnionWith(AbilityCatalog.All.Select(a => a.Id).Where(id => !targets.InertExempt.ContainsKey(id)));
-        return (targets, AbilitySweep.Run(Games, Seed, coefficientsPath: null, only, metrics: true, steps: 2));
+        return (targets, AbilitySweep.Run(Games, Seed, coefficientsPath: null, only, metrics: true, steps: 2,
+            stdErrIds: AbilitySweep.ExpectedMetricIds(targets)));
     });
 
     [Trait("Category", "Heavy")]   // 約40条件 × 1000試合のフルエンジン実測
@@ -149,10 +150,13 @@ public sealed class AbilitySensitivityTests
         {
             Assert.True(ids.Contains(id), $"ability_sensitivity.abilities.{id} に対応する掃引条件が無い");
         }
+        Assert.True(AbilitySweep.KnownDefectProblems(targets).Count == 0,
+            "known_defects の書き間違い:\n" + string.Join("\n", AbilitySweep.KnownDefectProblems(targets)));
         foreach (var d in targets.KnownDefects)
         {
             Assert.True(d.Issue > 0, $"{d.Ability}: 除外には issue 番号が要る");
-            var known = ids.Contains(d.Ability) || d.Ability is "velocity_ladder" or "repertoire";
+            var known = ids.Contains(d.Ability) || d.Ability is "velocity_ladder" or "repertoire" or AbilityExtremes.AllId
+                        || targets.Pairs.Any(p => p.Key == d.Ability);
             Assert.True(known, $"known_defects の {d.Ability} が掃引条件に無い");
         }
     }

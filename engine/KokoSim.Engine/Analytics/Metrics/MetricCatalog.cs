@@ -11,7 +11,9 @@ namespace KokoSim.Engine.Analytics.Metrics;
 
 /// <summary>
 /// 指標の定義の一覧（設計書24 §2〜§8）。並びは設計書の番号順。
-/// <para>載せないもの: エンジンに無い量（B17〜B21・E2・E3・E6〜E8・F5＝判断1・14）。E10 は F2 と同じ定義なので F2 だけを持つ。</para>
+/// <para>載せないもの: エンジンに無い量（B17〜B21＝判断1）。E10 は F2 と同じ定義なので F2 だけを持つ。
+/// E3・E6〜E8 は投手ごとの投げ方の定数（issue #1975）を記録の見出しの行から投げた球ごとに引いて平均する（E2 と同じ形）。
+/// 回転数（E2・F5）は記録の値（見出しの投手×球種の行）を投げた球ごとに引いて平均する（2026-12-03 オーナー決定・issue #1976）。</para>
 /// </summary>
 public sealed class MetricCatalog
 {
@@ -234,6 +236,9 @@ public sealed class MetricCatalog
                     c.Outs, 3.0, c.BattersFaced);
                 return raw with { Value = raw.Value + k.FipConstant };
             }, Bf),
+            N("D19", "先発数", "先発として投げた試合の数", Hi, c => c.GamesStarted),
+            N("D20", "与四球", "与えた四球の数（申告敬遠を含む）", Lo, c => c.Walks),
+            N("D21", "与死球", "与えた死球の数", Lo, c => c.HitBatters),
             P("G13P", "対戦相手強度", "対戦打者ごとに見た相手校の強さの平均", MetricFormat.Tier, Flat, x => MetricRaw.Ratio(x.PitchingOpponentTiers.Sum(), x.PitchingOpponentTiers.Count)),
         };
     }
@@ -251,11 +256,28 @@ public sealed class MetricCatalog
     private static MetricRaw Movement(MetricInputs x)
         => Mean(x, p => Math.Sqrt(p.VerticalBreakM * p.VerticalBreakM + p.HorizontalBreakM * p.HorizontalBreakM), CmPerM);
 
+    /// <summary>回転数の平均。回転数は試合の見出しにあり、行の無い球は分母に入れない（投げていない投手は「なし」）。</summary>
+    private static MetricRaw MeanSpin(MetricInputs x)
+        => MetricRaw.Ratio(x.ThrownSpinRpm.Sum(), x.ThrownSpinRpm.Count);
+
+    /// <summary>投げ方の行がある投げた球で平均する（<paramref name="fastballOnly"/> はストレートだけ＝E3）。行の無い球は分母に入れない。</summary>
+    private static MetricRaw MeanRelease(MetricInputs x, Func<PitcherReleaseLine, double> f, bool fastballOnly = false)
+    {
+        var rows = x.ThrownReleases.Where(r => !fastballOnly || r.Pitch.Type == PitchType.Fastball).ToList();
+        return MetricRaw.Ratio(rows.Sum(r => f(r.Release)), rows.Count);
+    }
+
     private static IEnumerable<MetricDefinition> PitchQuality() => new[]
     {
         P("E1", "Velocity", "投げた球の平均球速（km/h）", MetricFormat.Decimal1, Hi, x => Mean(x, p => p.VelocityKmh), Pit),
+        P("E2", "Spin Rate", "投げた球の平均回転数（rpm）", MetricFormat.Integer, Flat, MeanSpin, Pit),
+        P("E3", "Spin Direction", "ストレートの回転の向き（投手の後ろから見た時計・12:00＝真のバックスピン）", MetricFormat.Clock, Flat,
+            x => MeanRelease(x, r => r.FastballClockDeg, fastballOnly: true), Pit),
         P("E4", "Vertical Break", "縦の変化量の平均（cm・無回転の球との差）", MetricFormat.Decimal1, Flat, x => Mean(x, p => p.VerticalBreakM, CmPerM), Pit),
         P("E5", "Horizontal Break", "横の変化量の平均（cm・投げ手側が＋）", MetricFormat.Decimal1, Flat, x => Mean(x, ArmSide, CmPerM), Pit),
+        P("E6", "Extension", "投球板からリリースまでの距離（m）", MetricFormat.Decimal2, Flat, x => MeanRelease(x, r => r.ExtensionM), Pit),
+        P("E7", "Release Height", "リリースの高さ（m）", MetricFormat.Decimal2, Flat, x => MeanRelease(x, r => r.HeightM), Pit),
+        P("E8", "Release Side", "リリースの横位置（m・投げ手側が＋）", MetricFormat.Decimal2, Flat, x => MeanRelease(x, r => r.SideM), Pit),
         P("E9", "Pitch Movement", "縦横を合わせた変化の大きさの平均（cm）", MetricFormat.Decimal1, Flat, Movement, Pit),
     };
 
@@ -264,7 +286,8 @@ public sealed class MetricCatalog
     private static IEnumerable<MetricDefinition> ByPitchType()
     {
         MetricDefinition T(string id, string name, string text, MetricFormat f, MetricBaseline b, Func<MetricInputs, MetricRaw> compute,
-            Func<AnalyticsCoefficients, int>? min = null) => new(id, name, text, MetricSubject.PitchType, f, b, compute, min);
+            Func<AnalyticsCoefficients, int>? min = null, string? allPitchesText = null)
+            => new(id, name, text, MetricSubject.PitchType, f, b, compute, min, allPitchesText);
         return new[]
         {
             T("F1", "投球数", "この球種を投げた数", MetricFormat.Count, Flat, x => MetricRaw.Count(x.Thrown.Count)),
@@ -272,6 +295,7 @@ public sealed class MetricCatalog
             T("F3", "平均球速", "この球種の平均球速（km/h）", MetricFormat.Decimal1, Hi, x => Mean(x, p => p.VelocityKmh), Typ),
             T("F4", "最高球速", "この球種の最高球速（km/h）", MetricFormat.Decimal1, Hi,
                 x => x.Thrown.Count > 0 ? MetricRaw.Count(x.Thrown.Max(p => p.VelocityKmh)) : MetricRaw.Missing),
+            T("F5", "平均回転数", "この球種の平均回転数（rpm）", MetricFormat.Integer, Flat, MeanSpin, Typ),
             T("F6", "平均縦変化", "この球種の縦の変化量の平均（cm・無回転の球との差）", MetricFormat.Decimal1, Flat, x => Mean(x, p => p.VerticalBreakM, CmPerM), Typ),
             T("F7", "平均横変化", "この球種の横の変化量の平均（cm・投げ手側が＋）", MetricFormat.Decimal1, Flat, x => Mean(x, ArmSide, CmPerM), Typ),
             T("FE9", "Pitch Movement", "この球種の縦横を合わせた変化の大きさの平均（cm）", MetricFormat.Decimal1, Flat, Movement, Typ),
@@ -282,7 +306,8 @@ public sealed class MetricCatalog
                 x => MetricRaw.Ratio(x.Thrown.Count(MetricInputs.IsContact), x.Thrown.Count(MetricInputs.IsSwing)), Typ),
             T("F11", "被打率", "この球種で終わった打席の被打率（三振を含む）", MetricFormat.Rate, Lo, x => AvgOf(x.Faced), Typ),
             T("F12", "被長打率", "この球種で終わった打席の被長打率", MetricFormat.Rate, Lo, x => Slg(BattingCounts.From(x.Faced)), Typ),
-            T("F13", "被OPS", "この球種で終わった打席で打者に許した、出塁率と長打率の合計", MetricFormat.Rate, Lo, x => Ops(BattingCounts.From(x.Faced)), Typ),
+            T("F13", "被OPS", "この球種で終わった打席で打者に許した、出塁率と長打率の合計", MetricFormat.Rate, Lo, x => Ops(BattingCounts.From(x.Faced)), Typ,
+                allPitchesText: "打者に許した、出塁率と長打率の合計"),
             T("F14", "奪三振率", "この球種で終わった打席のうち三振の割合", MetricFormat.Percent, Hi,
                 x => MetricRaw.Ratio(x.Faced.Count(p => p.Result == PlateAppearanceResult.Strikeout), x.Faced.Count), Typ),
         };

@@ -28,12 +28,39 @@ namespace KokoSim.Unity.Shell
         {
             var session = GameSession.Current;
             session.AwaitingMatchStart = false;
-            var started = session.PendingMatchIsPractice
-                ? BeginPractice(session)
-                : BeginTournament(session, onFailed);
+            var started = BeginWithTables(session, onFailed);
             if (!started) session.AwaitingMatchStart = true;   // 開始できなかった＝取りこぼし対策で元に戻す
             return started;
         }
+
+        /// <summary>
+        /// ブラウザ版は起動時に弾道表を作らない（issue #2040）ので、この試合が引く表のうち未作成の分を、割合つきの
+        /// 待ち表示（<see cref="LoadingJob"/>）で1枚ずつ作ってから試合の準備へ進む。作る分が無ければ（スレッドで回す版・
+        /// 同じ気温帯の2試合目以降）そのまま始める。
+        /// </summary>
+        private static bool BeginWithTables(GameSession session, System.Action onFailed)
+        {
+            var steps = TrajectoryTableWarmup.StepsForPendingMatch(session);
+            if (steps.Count == 0) return BeginCore(session, onFailed);
+            return LoadingJob.Run("準備中", "試合の準備をしています", TablesRoutine(steps, session, onFailed), immediate: true);
+        }
+
+        private static System.Collections.IEnumerator TablesRoutine(
+            System.Collections.Generic.IReadOnlyList<System.Action> steps, GameSession session, System.Action onFailed)
+        {
+            var build = TrajectoryTableWarmup.Routine(steps);
+            while (build.MoveNext()) yield return null;
+            // 待ち表示を畳んだ次のコマで試合の準備を始める（準備が出す自前のポップアップと重ねない）。
+            LoadingJob.AfterFrames(1, () =>
+            {
+                if (BeginCore(session, onFailed)) return;
+                session.AwaitingMatchStart = true;   // 開始できなかった＝押し直せる
+                onFailed?.Invoke();
+            });
+        }
+
+        private static bool BeginCore(GameSession session, System.Action onFailed)
+            => session.PendingMatchIsPractice ? BeginPractice(session) : BeginTournament(session, onFailed);
 
         private static bool BeginTournament(GameSession session, System.Action onFailed)
         {

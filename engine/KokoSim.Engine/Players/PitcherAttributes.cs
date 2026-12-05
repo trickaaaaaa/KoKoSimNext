@@ -63,6 +63,29 @@ public sealed record PitcherAttributes
 
     public ThrowingStyle Style { get; init; } = ThrowingStyle.Overhand;
 
+    // --- 投げ方の癖（投手ごとの定数・issue #1975）。投法（Style）の中心からのずれで、物差しの外の物理量＝効きの入口は通さない。
+    //     既定0＝投法の中心どおり（癖0の試合は1ビットも変わらない）。入部時に決まり変わらない（生成は PR2）。
+
+    /// <summary>
+    /// 回転軸の傾きの癖[deg]（＋＝投げ腕の側。<c>pitch_axis</c> の tilt と同じ規約で、左右の反転は
+    /// <see cref="Match.Pitching.PitchSpinModel.ForThrower"/> に任せる）。全球種の回転軸に、投法の寄せの後で足す
+    /// （<see cref="Match.Pitching.PitchSpinModel.TiltForStyle"/>）。いまの判定は変化の向きを読まない＝結果への経路は #2078。
+    /// </summary>
+    public double SpinTiltQuirkDeg { get; init; }
+
+    /// <summary>リリースの高さのずれ[m]（＋＝高い）。観測用の弾道だけが読む（結果への経路は #2078）。</summary>
+    public double ReleaseHeightOffsetM { get; init; }
+
+    /// <summary>リリースの横位置のずれ[m]（＋＝投げ腕の側へ広い）。観測用の弾道だけが読む（結果への経路は #2078）。</summary>
+    public double ReleaseSideOffsetM { get; init; }
+
+    /// <summary>
+    /// エクステンションのずれ[m]（＋＝本塁へ近い＝リリース〜本塁の距離が縮む）。打者の反応球速を
+    /// <c>d0/(d0−e)</c> 倍する（<see cref="Match.Pitching.PitchReaction.Kmh"/>）。観測用の弾道はリリース〜本塁を e だけ縮める。
+    /// 判定用の特徴量の表は 16.74m 固定のまま（表を投手ごとに作り直さない）。
+    /// </summary>
+    public double ExtensionOffsetM { get; init; }
+
     /// <summary>
     /// 球質タイプ（本格派/技巧派/軟投派/バランス）。生成時に確定した型をそのまま保持する純データ。
     /// null＝型を持たずに作られた投手（育成選手からの投影など）。表示側は null なら能力から推定する。
@@ -126,7 +149,7 @@ public sealed record PitcherAttributes
     //
     // この区分線形の定数は「Lv→km/h の変換式の定義」であって調整ノブではない（issue #1213・オーナー判断 2026-11-24）。
     // YAML には出さず、ここの const を正典にする（#1080 の Δ と同じ扱い）。球速の価値を動かしたいときは
-    // data/coefficients.yaml の ability_effect（cq_per_kmh 等）と生成側のやわらかい天井で動かす。
+    // data/coefficients.yaml の batting.contact_quality_per_kmh（BattingCoefficients.ContactQualityPerKmh）と生成側のやわらかい天井で動かす。
     // 値は PitcherVelocityMappingTests が固定する＝変えるなら生成分布・帯への影響を見たうえでテストごと直す。
     private const double VelocityInterceptKmh = 108.5;
     private const double VelocitySlopeKmhPerLevel = 0.47;

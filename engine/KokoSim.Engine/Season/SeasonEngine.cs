@@ -26,6 +26,15 @@ public sealed record SeasonContext
     public IReadOnlyList<GameEvent> Events { get; init; } = Array.Empty<GameEvent>();
 
     /// <summary>
+    /// 年度替わり（昇級・卒業・新入生）の直後の観測口（issue #2065・育成の形の検査）。新入生の入学時の能力を写し、
+    /// 練習計画（<see cref="DevelopingPlayer.Plan"/>）を外から当てるのに使う。null＝観測しない（結果は不変）。
+    /// </summary>
+    public Action<int, YearRollover>? YearStarted { get; init; }
+
+    /// <summary>1年の週ループを終えた直後の観測口（issue #2065）。卒業直前の能力を写すのに使う。null＝観測しない（結果は不変）。</summary>
+    public Action<int, IReadOnlyList<DevelopingPlayer>>? YearEnded { get; init; }
+
+    /// <summary>
     /// 練習の伸びに掛けるチーム状態（結束）の倍率（効き先④・issue #1601・<see cref="Match.Game.Cohesion.TrainingMultiplier"/>で算出）。
     /// 既定1.0＝従来と1ビット一致（不変条件#2）。このヘッドレスシムは複数年の自校ロスターの伸びを測る用途（ability-sweep等）
     /// なので、U=15/50/85 を振った比較はこの値を差し替えて呼び直す。
@@ -165,6 +174,7 @@ public static class SeasonEngine
             // 体質の負スキルの克服（issue #1471）。年度ごとの独立ストリーム＝root rng の列は動かない（Fork は状態を進めない）。
             var overcome = SkillAcquisitionModel.OnYearAdvanced(roster, rng.Fork(0x5C12_0000UL ^ (ulong)year), ctx.SkillAcquisition);
             if (ctx.SkillObserver is { } so) foreach (var n in overcome) so(n);
+            ctx.YearStarted?.Invoke(year, rollover);
             var gradAvg = rollover.Graduated.Count > 0 ? rollover.Graduated.Average(p => p.AverageLevel()) : 0;
 
             scheduler.ResetAnnualFlags();
@@ -240,6 +250,8 @@ public static class SeasonEngine
 
                 eventsFired += scheduler.Week(week, rng).Count;
             }
+
+            ctx.YearEnded?.Invoke(year, roster);
 
             var regulars = roster.Where(p => p.Grade >= 2).ToList();
             var regAvg = regulars.Count > 0 ? regulars.Average(p => p.AverageLevel()) : 0;

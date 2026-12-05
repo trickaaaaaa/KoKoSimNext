@@ -1,0 +1,17 @@
+# モンキーテストのコーパス（設計書26 §8・issue #2077）。見つけたケースをここへ足すと PR の fast スモークが毎回回す＝回帰テストになる。
+# 書式: <mk1 トークン> [known #<issue番号>] [# コメント]
+#  - 普通の行は必ず緑でなければならない。
+#  - known 付きは「いま壊れている既知の不具合」。直ったら known を外す（直ったのに残っていると赤になる＝外し忘れ防止）。
+# 検査の誤検出で一度赤になった形も、回帰として残す（検査を厳しくしすぎて壊れ方を見逃さないため）。
+
+# 打席の途中（暴投・重盗）で入った点は RunsScored でなく OffenseRunsBefore へ入る（log-runs-vs-runs の誤検出）
+mk1:match:003382157d35532a:stdfield,nolimit,notie,nomercy,reg9,avg,stdpitch,norand-away,mv-offense,mv-pinchhit,mv-pinchrun,mv-defensivesub,mv-swap,mv-releasedh,mv-pitchingchange,mv-pitchaction
+
+# 決勝点が打席の途中で入り、その打席は未決着のまま試合が終わる（サヨナラ）形
+mk1:nation:fe3da8dbcb8f26c0:y=2,nocareer,notournament
+
+# 切り詰めたあとに木の変異を足せない（ハーネスの誤り）
+mk1:save:077ada0b4df1a81c:keep=3
+
+# 不正な手を撃つ試合（観察のみで不具合なし）
+mk1:illegal:0f2af5282f435db2

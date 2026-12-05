@@ -28,6 +28,7 @@ pitching:
     slope_cm_per_point: 0.22
     min_sigma_cm: 2.0
     extra_below_cm_per_point: 0.27  # 制球50未満だけ σ に ＋これ×(50−C)（issue #1589・低制球を四球で崩れる投手に）
+    extra_above_cm_per_point: 0.25  # 制球50超だけ σ から −これ×(C−50)（issue #1988・50超の伸びを強める。batting.aim_spread_control_slope_per_point と同時に上げないと四球の床が消える＝両方のコメント参照）
   # 死球（HBP, design-14 未決F・2026-07-20）: 散布結果が体側ウィンドウ（打者の内角側・高さ帯）へ入り
   # 回避に失敗した球。右打者はX負側・左打者（スイッチ含む）はX正側🟡
   hbp_body_edge_m: 0.45          # 体側ウィンドウの内縁|X|[m]（ゾーン半幅0.216+ボックス余白）
@@ -43,7 +44,7 @@ pitching:
   catcher_lead_stuff_per_point: 0.004   # 捕手リード→球威（設計書01 §2①）。(Lead−50)×これ。50=恒等
   lead_straight_share_max_shift: 0.10   # 捕手リード→配球のストレート比率シフト上限（符号あり・catcher_lead_stuff_per_pointと同じ対称設計）。(Lead−50)×投手の軸差(FB球威 vs 変化球キレ平均)で最大この幅。Lead50/軸互角は恒等
   lead_pitch_weight_max_exponent: 1.0   # 捕手リード→変化球の選び分け強さ上限。weight=Rank^exponent（exponent=leadFactor×これ、符号あり）。Lead50/変化球1本以下は一様抽選のまま
-  pitcher_sense_lead_weight: 0.5        # 投手センス→配球の質（issue #1472）。選び分けの配球力＝捕手リード＋(投手センス−50)×これ（センスは効きPitching通し）。球威の上乗せには足さない。0で従来どおり
+  pitcher_sense_lead_weight: 4.0        # 投手センス→配球の質（issue #1472）。選び分けの配球力＝捕手リード＋(投手センス−50)×これ（センスは効きPitching通し）。球威の上乗せには足さない。0で従来どおり。#2030: 0.5→4.0＝選び方のずれの上限（lead_straight_share_max_shift）に飽和する天井（オーナー決定 2026-12-04）
   # 回転数マッピング（設計書15 §0.1 Q12-5, Phase B観測専用の暫定式。判定には未接続＝帯に無関係）
   # Issue #274: 球種分岐。ストレート=球威(Power)軸、変化球=キレ(Sharpness)軸。
   spin_rpm_base: 2200.0            # 基準回転数[rpm]（能力=50のとき・145km/h・2200rpm）
@@ -102,6 +103,16 @@ pitching:
   gear_push_stamina_factor: 1.6
   gear_coast_velocity_penalty_kmh: 2.5
   gear_coast_stamina_factor: 0.7
+  # 投法（サイドスロー, 設計書02 §2.2・issue #1974）: 横手は全球種のtilt_degを最寄りの純サイドスピン（±90°）
+  # 側へこの角度だけ寄せる（±90を跨がないようクランプ・PitchSpinModel.TiltForStyle）。tilt=0（ストレート・
+  # フォーク）も常に+90°側（投げ腕側）を向く＝ホップ・落差が減り横変化が生まれる。リリース高さ・横オフセットは
+  # 観測専用（3D・タイムライン。判定は回転軸だけで決まる）。上手投げ・下手投げ（Underhand・別issue）は常に0＝恒等。
+  sidearm_tilt_shift_deg: 25.0
+  # 横手のスライダーだけ、曲がる回転（rpm）をこの倍率にする（ジャイロが減って横へ滑る。issue #1974・2026-12-04 オーナー判断）。
+  # スライダーの軸は既に -80°＝上の寄せは10°で止まり横幅が増えない（35°でも 32.3→32.8cm）ため、軸でなく回転の量で強める。1.0で上手と同じ。
+  sidearm_slider_rpm_scale: 1.25
+  sidearm_release_height_m: 1.1
+  sidearm_release_lateral_m: 0.65
 
 # --- 表示能力→物理層の効き（設計書21・issue prefecture-dominance-physics, 2026-08-19） ---
 # エンジンは「チーム全体が10Lv上＝勝率90%」と急で、AI校だけを生成で寝かせる圧縮（roster.tier_compression_*）は表示ランクと中身を
@@ -144,7 +155,7 @@ batting:
   aim_sigma_x_m: 0.10            # 投手の狙い散布σ（横）
   aim_sigma_y_m: 0.155           # 投手の狙い散布σ（縦）
   aim_spread_control_slope_below_per_point: 0.0  # 同じ倍率の制球50未満の側（issue #1589）。0＝真ん中へ寄せない。上の行は制球50以上だけに使う
-  aim_spread_control_slope_per_point: 0.008  # 制球の高い投手ほど隅を狙う・低い投手は真ん中を狙う＝狙い散布σ×max(0.5, 1+これ×(Control−50))。C50で恒等（issue walk-rate-floor-vs-elite-pitcher）
+  aim_spread_control_slope_per_point: 0.017  # 制球の高い投手ほど隅を狙う・低い投手は真ん中を狙う＝狙い散布σ×max(0.5, 1+これ×(Control−50))。C50で恒等（issue walk-rate-floor-vs-elite-pitcher。0.008→0.017 は issue #1988・pitching.control_to_sigma.extra_above_cm_per_point と同時に上げて四球の床を保つ。0.018以上でAbilityScaleLeakTestsが赤くなったのは守備交換の読み漏れで、issue #2026 で修正済み＝詳細はC#既定のコメント）
   zone_swing_base: 0.68          # ゾーン内スイング率
   chase_base: 0.28               # ゾーン外追いかけ率
   chase_discipline_slope: 0.0045 # 選球眼→追いかけ抑制
@@ -165,6 +176,18 @@ batting:
   # （balance-targets.yaml 参照）。walk_rate/home_run_rate/slugging/2B/3B/2B÷HR/得点/失策/games_10kの
   # 全指標は帯内のまま非破壊。
   two_strike_swing_boost: 0.28
+  # 2ストライク・ゾーン内専用の位置の効き（issue #1967。オーナー方針2026-12-02「見逃し三振は基本いいところに
+  # 投げられた球」）。zone_edge_swing_penalty（線形・0〜1ストライク用）とは別枠で0〜1ストライクの値は変えない。
+  # 縁への近さ(EdgeProximity)の2乗を基準点(two_strike_zone_edge_ref)から引いた差で効かせる（平均保存。基準点より
+  # 中心側は加点・外側は減点）。真ん中はストレートからの外れ（PitchDeception.RelativeMagnitudeM、ストレート自身
+  # は0）の(1−縁への近さ)²重みぶんだけ見送りが残る＝真ん中の変化球だけ例外。実測（games×1500・seed42・tactics）:
+  # K% 14.72→14.50%・見逃しK割合 19.1%→16.6%（現状より増えない）・見逃し三振の位置内訳 真ん中10.3%/中間16.6%/
+  # 縁73.1%（目安は真ん中5%以下/縁7割以上。縁は達成・真ん中はやや超過＝変化球の例外を8割以上にする
+  # （実測81.5%）ための代償。両立は難しくオーナー方針の「基本は縁」を優先）。真ん中のストレートの見送り率は
+  # 2%付近（床）、変化球は4〜5%台まで上がる。
+  two_strike_zone_edge_penalty: 0.3
+  two_strike_zone_edge_ref: 0.76
+  two_strike_middle_break_slope: 0.4
   three_zero_swing_factor: 0.15
   # 初球のスイング倍率・2ストライク後のファール加算（issue #683。早打ち是正）。値は実測で校正する。
   first_pitch_swing_factor: 0.65    # 初球の様子見・ゾーン内のみ（初球スイング率 46%→約34%）
@@ -177,6 +200,10 @@ batting:
   # 誘発変化合成量[m]（設計書15 Phase E-2）あたりの空振り加算。旧stuff_per_pitch_rank（球種ランク直参照）は
   # Sharpness→rpm→変化量の経路で弾道へ織り込み済みのため完全置換（二重計上回避）。校正ノブ。
   whiff_break_slope: 1.2   # issue #835: 球種ごとの回転軸で変化量が増えた分 1.5→1.2（P80 vs B30 被打率が帯下限 .120 を割ったため。キレの差は当時 spin_rpm_per_sharpness で付け直した。#911 以降は sharpness_deviation_per_level）
+  # issue #2029（#1987 Q72・設計書25 §7.2 D）: 球威・キレの差を空振りに出す。同じ投手が同じ球速で能力50の球を投げたときからのずれだけを足すので、
+  # 球種ごとの平均の空振り率・三振率はほとんど動かない。目安は ±10 を PC7 SwStr% で10年以内（オーナー決定 2026-12-04）
+  whiff_stuff_spread_slope: 7.2
+  whiff_sharpness_spread_slope: 2.5
   # 投打差（球威−ミート項）の対数オッズ寄与の soft-cap（issue matchup-gap-saturation-k-rate）: cap×tanh(d/cap)。
   # 互角近傍は線形のまま、大差で ±cap に飽和＝A投手が格下打線から平均24三振を取るのを止める。0以下＝無効（従来の線形）。
   whiff_matchup_cap: 1.3   # issue #911（監督決定「打高に寄せる」）: 1.5→1.3。格下打者が格上投手から少し打てる側へ（MatchupGrid P80vsB30 被打率が帯下限 .120 に張り付いていた）
@@ -214,6 +241,11 @@ batting:
   left_experience_full_pa: 100.0
   left_experience_official_pa_weight: 1.0
   left_experience_practice_pa_weight: 0.5
+  # 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 対左経験（上）と違い蓄積値を持たない固定の不利。
+  # 「同じ側の打者×横手投手」のときだけ常に乗る（対左経験のdeficit=1.0相当）。呼び出し側（上手投手・
+  # 反対側の打者）は常に0＝1ビットも変わらない。係数は控えめ（対左経験より小さい）。
+  sidearm_same_side_whiff_bonus: 0.10
+  sidearm_same_side_chase_bonus: 0.025
   foul_share: 0.35               # コンタクト中のファウル割合（方位角±45°超の幾何ファウルは別枠, issue #262）
   # 球速→球威。基準はリーグ平均投手の平均リリース球速（最速132 − 平均ドロップ4）に置き、
   # 傾きは「球速1レベル ≈ ミート1レベル」になるよう 0.030 ÷ 0.47(km/h per level) ≈ 0.064 とする。
@@ -229,7 +261,7 @@ batting:
   # MLB全史最速級・B/A校の試合が 5〜10 本塁打/試合。issue homerun-rate-explodes-at-high-power, 2026-08-18）。
   exit_velo_intercept_kmh: 141.0 # 打球初速上限の切片（P30 156／P70 176／P90 186）
   exit_velo_per_power: 0.50      # パワー1あたり初速上限
-  quality_mean: 0.635            # コンタクト品質の平均（#262 で 0.62→0.60、本塁打判定の正しで 0.62、投手の品質寄与×3 で 0.63 へ 2026-08-18、#911 打高寄せで 0.635）
+  quality_mean: 0.660            # コンタクト品質の平均（#262 で 0.62→0.60、本塁打判定の正しで 0.62、投手の品質寄与×3 で 0.63 へ 2026-08-18、#911 打高寄せで 0.635、#1904 内野手の降下区間の捕球で抜けた安打を戻して 0.660）
   quality_contact_slope: 0.0020
   quality_sigma: 0.17
   quality_max: 1.05  # コンタクト品質の上限（バレルで満初速を少し越える）
@@ -490,6 +522,9 @@ fielding:
   # ノーバウンド捕球できるかを判定する。0以下＝無効（従来どおり着地点基準の判定だけ）。
   line_drive_reach_height_m: 2.20     # グラブ＋跳んで届く高さの上限（infielder_reach_height_mと同基準・全野手に適用）
   line_drive_scan_step_seconds: 0.02  # 飛行経路の走査刻み（infield_intercept_step_secondsと同趣旨・独立）
+  # 内野手の降下区間の捕球（issue #1904）: 内野手の頭を越えてすぐ落ちる低い飛球を、落ちてくる途中のこの高さ以下で
+  # 迎えて捕れる（一・二・三・遊だけ。到達・予算の式は上昇区間と同じ）。0以下＝無効（上昇区間だけを走査）。
+  infield_descending_catch_height_m: 2.2
   # 守備位置適性→実効守備力の補正（設計書01 §1.1）。基準50で×1.0、本職＝高適性でボーナス、慣れないポジでペナルティ。
   aptitude_neutral: 50.0
   aptitude_slope_per_point: 0.006     # 基準より上（本職のボーナス）
@@ -1545,6 +1580,8 @@ insight:
   hidden_skill_topic_prob: 0.5  # 気づき: 隠しスキルを持つ選手に正しく気づいたとき、それを開示する確率（即開示・#1471）
   pitcher_sense_topic_prob: 0.25  # 気づき: 投手センス（隠し能力・#1472）の見立てを話題にする確率（新しい見立てで上書き）
   pitcher_sense_misread_offset: 15  # 気づき: 読み違えたとき投手センスの見立てがずれる幅（表示Lv・上下どちらか）
+  hidden_ability_growth_topic_prob: 0.5  # 気づき: 見えない能力（選球眼・弾道）が最近動いた選手について、それを話題にする確率（#1914）
+  hidden_growth_lookback_samples: 3      # 気づき: 「最近」＝成長推移（月の頭の記録）をこの点数さかのぼった時点と今を比べる
   # 投手の素質の見出し（issue #1523）: 隠しの投手センスと見える投手能力（球速・制球・キレの平均）の差で、見立て→外部コーチの2段。肩書きは見ない
   pitcher_talent_sense_min: 42.0    # 見立ての対象: 投手センス（物理Lv）の下限
   pitcher_talent_gap_min: 15.0      # 見立ての対象: 投手センス − 見える投手能力（物理Lv）の下限
@@ -2540,12 +2577,16 @@ roster:
   archetype_flamethrower_velocity: 30
   # 剛腕の制球は割合（オーナー決定「1＋2」2026-11-14）: 制球＝地力×factor＋control。足し算だと強豪校は地力が99へ溢れて
   # 制球77（B）になり荒れ球にならなかった。割合なら地力45→G・68→F・99→D（その学校で一番荒れている）。
-  archetype_flamethrower_control_factor: 0.55
+  # issue #1988（2026-12-04 オーナー決定「剛腕の生成を調整」）: 制球50超を強めたら、制球の低い剛腕だけ取り残され
+  # 剛腕−バランス型が +0.93 まで開いた（許容 0〜0.80）。荒れ球のランク（地力45/68/80/99→G/F/E/D）を守れる上限の
+  # 割合 0.58（→制球26/39/46/57。0.59だと地力68がE）＋キレ +3→+30 で戻す。実測（2400試合＠Lv68・バランス型3.57）:
+  # 0.55/+3 +0.93・0.55/+30 +0.55（キレは+30で99に張り付き頭打ち）・0.58/+3 +0.70・0.58/+15 +0.56・0.58/+30 +0.34。
+  archetype_flamethrower_control_factor: 0.58
   archetype_flamethrower_control: 0
   archetype_flamethrower_stamina: 0
   # issue #976（2026-11-15 オーナー決定「剛腕は平均すると少し弱い」を戻す）: キレ +30→+3。本塁打の校正で三振の多い型ほど
   # 相対的に失点が減り剛腕がバランス型より強くなった（Lv68 −0.21）。実測（1200試合）剛腕−バランス型 Lv55 +0.15・Lv68 +0.15・Lv80 +0.54。
-  archetype_flamethrower_pitch_rank: 3
+  archetype_flamethrower_pitch_rank: 30
   archetype_pinpoint_velocity: -24
   archetype_pinpoint_control: 12
   archetype_pinpoint_stamina: 2
@@ -2554,6 +2595,22 @@ roster:
   archetype_breaking_ball_artist_control: -4
   archetype_breaking_ball_artist_stamina: 0
   archetype_breaking_ball_artist_pitch_rank: 20
+  # 投法（サイドスロー, 設計書02 §2.2・issue #1974）: 球質タイプと同じ流儀＝専用Forkで抽選し主RNG非消費。
+  # 投手らしさ（wRole/pitcherWeight）で確率を薄める＝明確な野手はほぼ出ない。入部（生成）時に決まり固定。
+  # 球速は出ないが伸びの上限も低い＝最高球速Levelをこの幅だけ下げる（wRoleで同じく薄める）。
+  sidearm_share: 0.10
+  sidearm_velocity_level_penalty: 12.0
+  # 投げ方の癖（issue #1975・2026-12-05 オーナー決定）: 投法の中心のまわりの投手ごとの個人差（入部時に決まり固定）。
+  # σ＝投法による差の1/6、差の1/3（≒2σ）で打ち切る＝上手と横手の分布は重ならない。エクステンションだけ大きめ
+  # （中心は 16.74m のまま）。結果に効くのはエクステンションだけ（反応球速 d0/(d0−e)）。高さ・横・軸は #2078 で経路を作る。
+  quirk_release_height_sigma_m: 0.12
+  quirk_release_height_clip_m: 0.23
+  quirk_release_side_sigma_m: 0.11
+  quirk_release_side_clip_m: 0.22
+  quirk_spin_tilt_sigma_deg: 4.2
+  quirk_spin_tilt_clip_deg: 8.3
+  quirk_extension_sigma_m: 0.15
+  quirk_extension_clip_m: 0.30
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝

@@ -1607,7 +1607,7 @@ namespace KokoSim.Unity.Match
                 Name = who.BatterName,
                 Detail = TimeoutPopupModel.BatterDetail(who.BatterOrder, slot?.Position ?? who.BatterPosition),
                 Grade = slot?.Grade ?? 0,
-                Hand = TimeoutPopupModel.HandText(slot?.Throws ?? Handedness.Right, slot?.Bats ?? who.BatterBats),
+                Hand = TimeoutPopupModel.HandText(slot?.Throws ?? Handedness.Right, slot?.Bats ?? who.BatterBats, slot?.Style ?? ThrowingStyle.Overhand),
                 Stats = new List<(string, string)>
                 {
                     ("打率", MatchLiveStatsProvider.LiveAvg(career, slot?.AtBats ?? 0, slot?.Hits ?? 0)),
@@ -1623,7 +1623,7 @@ namespace KokoSim.Unity.Match
                     Number = NumText(def.Number),
                     Name = def.Name,
                     Grade = def.Grade,
-                    Hand = TimeoutPopupModel.HandText(def.Throws, def.Bats),
+                    Hand = TimeoutPopupModel.HandText(def.Throws, def.Bats, def.Style),
                     // 球数だけ（目安投球数・ゲージは出さない）。確定球数＋進行中の打席ぶん（issue #397）。
                     Stats = new List<(string, string)> { ("球数", ShownPitchTotal(def).ToString()) },
                     Condition = _statsProvider.ConditionOf(defenseSchoolId, def.SourceId, def.ConditionValue, def.Name),
@@ -5035,6 +5035,7 @@ namespace KokoSim.Unity.Match
             if (FieldPlayActive) return;
             if (!TryDuelHandedness(out var batterLeft, out var pitcherLeft)) return;
             _duelRig.SetHandedness(batterLeft, pitcherLeft);
+            _duelRig.SetPitcherSidearm(DuelPitcherSidearm());   // 投法（issue #1974）
             ApplyBatFinish();
             ApplyFielderHandedness();
         }
@@ -5079,11 +5080,24 @@ namespace KokoSim.Unity.Match
             return true;
         }
 
+        /// <summary>
+        /// いまの投手が横手か（issue #1974）。左右と同じく采配窓の対戦→確定打席の順に引く単一ソース。
+        /// 対戦が無ければ上手投げ（従来の絵）。
+        /// </summary>
+        private bool DuelPitcherSidearm()
+        {
+            var style = _atBat is { } at ? at.PitcherStyle
+                : _current != null ? _current.PitcherStyle
+                : ThrowingStyle.Overhand;
+            return style == ThrowingStyle.Sidearm;
+        }
+
         /// <summary>対決ビューの左右が、いまの対戦と食い違っているか（打席の途中の交代の追従, issue #802）。</summary>
         private bool DuelHandednessStale()
             => _duelRig != null && _duelRig.Available
                && TryDuelHandedness(out var batterLeft, out var pitcherLeft)
                && (_duelRig.HandednessDiffers(batterLeft, pitcherLeft)
+                   || _duelRig.PitcherSidearm != DuelPitcherSidearm()
                    || (TryBatFinish(out var finish) && _duelRig.BatFinishForCapture != finish));
 
         /// <summary>

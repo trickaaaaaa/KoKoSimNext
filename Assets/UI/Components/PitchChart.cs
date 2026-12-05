@@ -15,7 +15,7 @@ namespace KokoSim.Unity.Components
         public string Name = "";
         // 略記（「チェ」）。compact 版だけがこちらを使う（正式名は狭い器に収まらない, issue #560）。空なら Name を出す。
         public string ShortName = "";
-        public string Kire = "C";     // 有効軸ランク（ストレート=球威/Stuff、変化球=キレ/Sharpness）→S〜G。丸の数とチップ（Issue #274）
+        public string Kire = "C";     // 変化球のキレ（Sharpness）ランク→S〜G。丸の数とチップ（Issue #274）。ストレートは読まない（球威は見えない能力＝issue #1976）
         public float AngleDeg;        // 変化の向き（右=0°・上=90°・反時計回り）。投げ手の反転は済ませた値（PitchTypeStyle.AngleFor）
         public bool IsFastball;       // ストレートは最速（km/h）を添える（チップは変化球と同じく出す）
         public string VeloText = "";  // ストレートに添える最速（"148"。null/空で出さない）
@@ -154,16 +154,17 @@ namespace KokoSim.Unity.Components
                     name.style.color = PitchTypeStyle.TextColor(pt.Type);
                     chip.Add(name);
                 }
-                // ストレートは最速 km/h の右に球威のランクチップ（球威は能力表から外れていてチャートでだけ読める）。
+                // ストレートは最速 km/h だけ（球威は見えない能力＝回転数は分析画面にだけ出る・issue #1976）。変化球はキレのランクチップ。
                 VisualElement velo = null;
-                if (pt.IsFastball && !string.IsNullOrEmpty(pt.VeloText))
+                if (pt.IsFastball)
                 {
-                    velo = UiComponents.NumUnit(pt.VeloText, "km/h", true, "pd2-pchip__velo");
-                    chip.Add(velo);
+                    if (!string.IsNullOrEmpty(pt.VeloText))
+                    {
+                        velo = UiComponents.NumUnit(pt.VeloText, "km/h", true, "pd2-pchip__velo");
+                        chip.Add(velo);
+                    }
                 }
-                var rank = UiComponents.RankChip(pt.Kire, RankChipSize.Small);
-                if (velo != null) rank.AddToClassList("pd2-pchip__rank--after-velo");
-                chip.Add(rank);
+                else chip.Add(UiComponents.RankChip(pt.Kire, RankChipSize.Small));
                 // 札の実寸が確定したら置き直す（ホスト寸法が変わらない差し替えでは host 側の event が来ない）。
                 chip.RegisterCallback<GeometryChangedEvent>(_ => { if (_sizes == null) Layout(); });
                 _host.Add(chip);
@@ -196,7 +197,11 @@ namespace KokoSim.Unity.Components
             return new Vector2(Mathf.Cos(r), -Mathf.Sin(r)); // 画面は +y が下
         }
 
-        private float Outer(PitchChartDatum pt) => (FirstDot + DotStep * (DotCount(pt.Kire) - 1)) * _s;
+        /// <summary>丸の列の長さに使うランク。ストレートは球威を映さない固定の長さ（球威は見えない能力・issue #1976）。</summary>
+        private static string DotRank(PitchChartDatum pt) => pt.IsFastball ? FastballDotRank : pt.Kire;
+        private const string FastballDotRank = "C";
+
+        private float Outer(PitchChartDatum pt) => (FirstDot + DotStep * (DotCount(DotRank(pt)) - 1)) * _s;
 
         // 中心と縮尺を決め、ボールと札を置く。
         private void Layout()
@@ -248,7 +253,7 @@ namespace KokoSim.Unity.Components
                 for (var i = 0; i < _pitches.Count; i++)
                 {
                     var u = Dir(_pitches[i].AngleDeg);
-                    var reach = FirstDot + DotStep * (DotCount(_pitches[i].Kire) - 1);
+                    var reach = FirstDot + DotStep * (DotCount(DotRank(_pitches[i])) - 1);
                     if (-u.y > Edge)
                     {
                         topRef = Mathf.Max(topRef, (reach + LabelGap) * -u.y);
@@ -301,7 +306,7 @@ namespace KokoSim.Unity.Components
             foreach (var pt in _pitches)
             {
                 var u = Dir(pt.AngleDeg);
-                var n = DotCount(pt.Kire);
+                var n = DotCount(DotRank(pt));
                 for (var k = 0; k < n; k++)
                 {
                     var p = _center + u * ((FirstDot + DotStep * k) * _s);
@@ -413,7 +418,7 @@ namespace KokoSim.Unity.Components
             foreach (var pt in _pitches)
             {
                 var u = Dir(pt.AngleDeg);
-                var n = DotCount(pt.Kire);
+                var n = DotCount(DotRank(pt));
                 var col = PitchTypeStyle.DotColor(pt.Type);
                 for (var i = 0; i < n; i++)
                 {

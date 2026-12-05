@@ -1,0 +1,133 @@
+using System.Text.Json;
+using KokoSim.Balance.Monkey;
+using Xunit;
+
+namespace KokoSim.Engine.Tests.Monkey;
+
+/// <summary>縮小・まとめ・コーパス・レポート（設計書26 §8・M5）。偽の実行体で、見つけた不具合の扱いを確かめる。</summary>
+public sealed class MonkeyRunnerTests
+{
+    private static CaseOutcome Fail(MonkeyCase c, string sig, string detail = "d", FailureSeverity sev = FailureSeverity.Bug)
+        => new(c, new[] { new MonkeyFailure(sig, detail, sev) }, "説明", "k1:fake", TimeSpan.Zero);
+
+    private static CaseOutcome Pass(MonkeyCase c) => new(c, Array.Empty<MonkeyFailure>(), "説明", null, TimeSpan.Zero);
+
+    [Fact]
+    public void Shrink_DropsEveryConditionThatIsNotNeeded()
+    {
+        // DH のときだけ壊れる偽の不具合: 縮小は DH 以外の条件を全部単純にし、DH だけを残す。
+        var c = new MonkeyCase(MonkeyKind.Match, 1UL);
+        CaseOutcome Run(MonkeyCase t) => t.Has("nodh") ? Pass(t) : Fail(t, "needs-dh");
+        var min = MonkeyRunner.Shrink(c, "needs-dh", run: Run);
+        Assert.False(min.Has("nodh"));
+        Assert.True(min.Has("stdfield"));
+        Assert.True(min.Has("avg"));
+        Assert.True(min.Has("mv-pitchaction"));
+        Assert.True(min.Has("res0"));
+    }
+
+    [Fact]
+    public void Shrink_StopsAtTheRerunBudget()
+    {
+        var calls = 0;
+        CaseOutcome Run(MonkeyCase t) { calls++; return Fail(t, "x"); }
+        MonkeyRunner.Shrink(new MonkeyCase(MonkeyKind.Match, 1UL), "x", maxReruns: 5, run: Run);
+        Assert.Equal(5, calls);
+    }
+
+    [Fact]
+    public void Campaign_GroupsBySignature_AndShrinksToMinimal()
+    {
+        // 3割のケースが同じ署名で壊れる（詳細は違う）→ 1グループにまとまり、件数が数えられ、最小のケースが付く。
+        CaseOutcome Run(MonkeyCase c) => c.Seed % 3 == 0 && !c.Has("stdfield") ? Fail(c, "same-bug", $"seed {c.Seed}") : Pass(c);
+        var r = MonkeyRunner.RunCampaign(new MonkeyRunner.CampaignOptions(
+            1, TimeSpan.FromMinutes(1), 90, new[] { MonkeyKind.Match }, Array.Empty<MonkeyRunner.CorpusEntry>(), 2) { Run = Run });
+        Assert.Equal(90, r.CasesRun);
+        var g = Assert.Single(r.Groups);
+        Assert.Equal("same-bug", g.Signature);
+        Assert.InRange(g.Count, 1, 90);
+        Assert.False(g.Minimal.Has("stdfield"));   // この条件を外すと直る＝縮小は stdfield を足さない
+        Assert.True(r.HasBug);
+    }
+
+    [Fact]
+    public void Campaign_ObservationsDoNotFailTheRun()
+    {
+        CaseOutcome Run(MonkeyCase c) => Fail(c, "illegal-accepted:x", "受理された", FailureSeverity.Observation);
+        var r = MonkeyRunner.RunCampaign(new MonkeyRunner.CampaignOptions(
+            1, TimeSpan.FromMinutes(1), 5, new[] { MonkeyKind.Illegal }, Array.Empty<MonkeyRunner.CorpusEntry>(), 1) { Run = Run });
+        Assert.Single(r.Groups);
+        Assert.False(r.HasBug);
+    }
+
+    [Fact]
+    public void Campaign_RespectsEnabledKinds()
+    {
+        var kinds = new System.Collections.Concurrent.ConcurrentBag<MonkeyKind>();
+        CaseOutcome Run(MonkeyCase c) { kinds.Add(c.Kind); return Pass(c); }
+        MonkeyRunner.RunCampaign(new MonkeyRunner.CampaignOptions(
+            1, TimeSpan.FromMinutes(1), 60, new[] { MonkeyKind.Save }, Array.Empty<MonkeyRunner.CorpusEntry>(), 2) { Run = Run });
+        Assert.All(kinds, k => Assert.Equal(MonkeyKind.Save, k));
+    }
+
+    [Fact]
+    public void Corpus_Parses_AndKnownEntriesMustStillFail()
+    {
+        var corpus = MonkeyRunner.ParseCorpus("# 見出し\nmk1:match:0000000000000001  # ふつう\nmk1:save:0000000000000002 known #123\n\n");
+        Assert.Equal(2, corpus.Count);
+        Assert.Null(corpus[0].KnownIssue);
+        Assert.Equal(123, corpus[1].KnownIssue);
+        Assert.Equal("ふつう", corpus[0].Comment);
+
+        // 既知でない行が壊れたら赤、known の行が直っていたら「外して」と赤。
+        CaseOutcome Run(MonkeyCase c) => c.Kind == MonkeyKind.Match ? Fail(c, "broke") : Pass(c);
+        var r = MonkeyRunner.RunCampaign(new MonkeyRunner.CampaignOptions(
+            1, TimeSpan.Zero, 0, new[] { MonkeyKind.Match }, corpus, 1) { Run = Run });
+        Assert.Equal(2, r.CorpusProblems.Count);
+        Assert.Contains(r.CorpusProblems, p => p.Contains("broke"));
+        Assert.Contains(r.CorpusProblems, p => p.Contains("known #123"));
+        Assert.True(r.HasBug);
+    }
+
+    [Fact]
+    public void Corpus_BadLine_Throws() => Assert.Throws<FormatException>(() => MonkeyRunner.ParseCorpus("garbage"));
+
+    [Fact]
+    public void Report_AndJson_CarryTheReplayCommand()
+    {
+        CaseOutcome Run(MonkeyCase c) => Fail(c, "log-runs-vs-runs", "詳細");
+        var r = MonkeyRunner.RunCampaign(new MonkeyRunner.CampaignOptions(
+            1, TimeSpan.FromMinutes(1), 3, new[] { MonkeyKind.Match }, Array.Empty<MonkeyRunner.CorpusEntry>(), 1) { Run = Run });
+        var g = r.Groups[0];
+
+        var md = MonkeyRunner.Report(r);
+        Assert.Contains("log-runs-vs-runs", md);
+        Assert.Contains($"monkey --replay {g.Minimal}", md);
+        Assert.Contains("k1:fake", md);
+
+        using var doc = JsonDocument.Parse(MonkeyRunner.ReportJson(r));
+        Assert.True(doc.RootElement.GetProperty("hasBug").GetBoolean());
+        var f = doc.RootElement.GetProperty("failures")[0];
+        Assert.Equal("log-runs-vs-runs", f.GetProperty("signature").GetString());
+        Assert.Contains("--replay mk1:match:", f.GetProperty("replay").GetString());
+    }
+
+    [Fact]
+    public void Replay_ReproducesTheSameFailureFromTheToken()
+    {
+        // 時間切れは決定論でない（時間次第）ので、決定論の失敗＝投球窓の上限で確かめる。
+        var c = new MonkeyCase(MonkeyKind.Match, 3UL);
+        var a = MonkeyMatch.Run(c, maxPitchWindows: 20);
+        Assert.True(MonkeyCase.TryParse(c.ToString(), out var parsed));
+        var b = MonkeyMatch.Run(parsed, maxPitchWindows: 20);
+        Assert.Equal(a.Failures.Select(f => f.Signature), b.Failures.Select(f => f.Signature));
+    }
+
+    [Fact]
+    public void ReplayCommand_ExitCode_FollowsTheOutcome()
+    {
+        Assert.Equal(2, MonkeyCommand.Run(new[] { "--replay", "garbage" }));
+        Assert.Equal(0, MonkeyCommand.Run(new[] { "--replay", new MonkeyCase(MonkeyKind.Save, 4UL).ToString() }));
+        Assert.Throws<ArgumentException>(() => MonkeyCommand.Run(new[] { "--bogus" }));
+    }
+}

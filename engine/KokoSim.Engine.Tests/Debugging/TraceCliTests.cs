@@ -1,7 +1,9 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
 using KokoSim.Balance.Debugging;
+using KokoSim.Engine.Players;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Debugging;
@@ -136,6 +138,106 @@ public sealed class TraceCliTests
         finally { Directory.Delete(dir, recursive: true); }
     }
 
+    // ===== 名前つきの値の袋（設計書25 §2.5・段階4） =====
+
+    private static List<JsonElement> PitchRows(string path)
+        => File.ReadAllLines(path)
+            .Select(l => JsonDocument.Parse(l).RootElement)
+            .Where(r => r.GetProperty("t").GetString() == "pitch")
+            .ToList();
+
+    private static double Median(IEnumerable<double> xs)
+    {
+        var a = xs.OrderBy(x => x).ToArray();
+        return a[a.Length / 2];
+    }
+
+    /// <summary>
+    /// <c>--ability discipline=80</c>: 遠征校（先攻＝表）の打者の入力の袋の選球眼が、台帳の80を効きに通した値になる。
+    /// 地元校（全員50）の打者は50を効きに通した値のまま＝同じトレースの中で対照になる。
+    /// </summary>
+    [Fact]
+    public void Trace_AbilityOption_ShowsInTheInputBag()
+    {
+        var dir = TempDir();
+        try
+        {
+            var path = Path.Combine(dir, "d80.jsonl");
+            TraceCommand.Run(new TraceCommand.Options
+            {
+                Games = 1, Seed = 5UL, OutPath = path, Abilities = new[] { TraceCommand.ParseAbility("discipline=80") },
+            });
+
+            var effect = KokoSim.Balance.GameSimulation.BuildContext(null, null).Batting.AbilityEffect;
+            double Expected(double lv) => new Player { Discipline = AbilityCatalog.Disp(lv) }.ToBatter(effect).Discipline;
+
+            var rows = PitchRows(path);
+            double Discipline(JsonElement r) => r.GetProperty("in").GetProperty("discipline").GetDouble();
+            var away = rows.Where(r => r.GetProperty("top").GetBoolean()).Select(Discipline).ToList();
+            var home = rows.Where(r => !r.GetProperty("top").GetBoolean()).Select(Discipline).ToList();
+
+            Assert.NotEmpty(away);
+            Assert.NotEmpty(home);
+            Assert.Equal(Expected(80), Median(away), 2);
+            Assert.Equal(Expected(50), Median(home), 2);
+            Assert.True(Expected(80) > Expected(50));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Fact]
+    public void ParseAbility_RejectsUnknownIdsAndBadShapes()
+    {
+        Assert.Equal(("discipline", 80.0), TraceCommand.ParseAbility("discipline=80"));
+        Assert.Equal(("pitcher_velocity", 142.5), TraceCommand.ParseAbility("pitcher_velocity=142.5"));
+        Assert.Throws<System.ArgumentException>(() => TraceCommand.ParseAbility("no_such_ability=80"));
+        Assert.Throws<System.ArgumentException>(() => TraceCommand.ParseAbility("discipline"));
+        Assert.Throws<System.ArgumentException>(() => TraceCommand.ParseAbility("discipline=high"));
+    }
+
+    [Fact]
+    public void Trace_AbilityOption_CannotBeCombinedWithAScenario()
+    {
+        var dir = TempDir();
+        try
+        {
+            Assert.Throws<System.ArgumentException>(() => TraceCommand.Run(new TraceCommand.Options
+            {
+                Games = 1, OutPath = Path.Combine(dir, "x.jsonl"), ScenarioId = "any",
+                Abilities = new[] { TraceCommand.ParseAbility("contact=80") },
+            }));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    /// <summary>trace-diff は袋を回して名前ごとの平均を比べる（名前ごとのコードは無い）。入力だけが動き、途中の値が動かない能力もここで見える。</summary>
+    [Fact]
+    public void TraceDiff_ComparesBagMeans()
+    {
+        var dir = TempDir();
+        try
+        {
+            var a = Path.Combine(dir, "a.jsonl");
+            var b = Path.Combine(dir, "b.jsonl");
+            var baseOpts = new TraceCommand.Options { Games = 2, Seed = 5UL, Only = TraceCommand.ParseKinds("pitch") };
+            TraceCommand.Run(baseOpts with { OutPath = a, Abilities = new[] { TraceCommand.ParseAbility("discipline=50") } });
+            TraceCommand.Run(baseOpts with { OutPath = b, Abilities = new[] { TraceCommand.ParseAbility("discipline=80") } });
+
+            var diff = TraceDiff.Compare(a, b);
+            Assert.True(diff.DistB.InputMeans["discipline"] > diff.DistA.InputMeans["discipline"] + 3.0);
+            Assert.Equal(diff.DistA.InputMeans["power"], diff.DistB.InputMeans["power"], 0);
+            Assert.True(diff.DistA.MidMeans.ContainsKey("whiff_p"));
+            Assert.True(diff.DistA.MidMeans.ContainsKey("reaction_kmh"));
+
+            var report = TraceDiff.Report(diff, a, b);
+            Assert.Contains("入力の袋", report);
+            Assert.Contains("途中の袋", report);
+            Assert.Contains("| discipline |", report);
+            Assert.Contains("| whiff_p |", report);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
     /// <summary>
     /// 観測オンのオーバーヘッドが悪化していないこと（設計書17 §9 F1 DoD）。
     ///
@@ -151,11 +253,17 @@ public sealed class TraceCliTests
     /// −3〜19% でゆらぎに埋もれる＝そこまでの微悪化は拾えない。上限は正常のゆらぎ（最大7%台）の約2倍に置いた。
     /// </para>
     ///
-    /// <para>    /// このテストは「観測を足して桁違いに遅くなった」を止める番人で、目標値（+10%未満）の判定は
-    /// 単独計測 <c>trace --games 300 --measure</c> で行う。<b>赤くなったらまず単独で回し直す</b>:
+    /// <para><b>置き場所</b>（issue #2031）: 時間の計測は、同じランナーで重いテストと重なるだけでぶれる。
+    /// Heavy の rest シャードで 4 日に 4 回、変更と無関係に赤くなり、夜間エージェントが「赤い main」で止まった。
+    /// そのため Heavy ではなく <c>Category=Perf</c> に置き、engine-ci（PR・push・毎日の全 Heavy）では回さない。
+    /// 上限 15% はゆるめない。別 workflow <c>perf.yml</c> が毎日1回・このテストだけを単独で回し、赤なら Issue を立てる。</para>
+    ///
+    /// <para>このテストは「観測を足して桁違いに遅くなった」を止める番人で、目標値（+10%未満）の判定は
+    /// 単独計測 <c>trace --games 300 --measure</c> で行う。<b>perf.yml が赤くなったらまず手元で単独に回し直す</b>
+    /// （<c>dotnet test engine/ -c Release --filter "Category=Perf"</c>）:
     /// 単独でも上限を超えるなら本物の悪化、単独で正常ならゆらぎの外れ（その場合は上限でなく計測を直す）。</para>
     /// </summary>
-    [Trait("Category", "Heavy")]
+    [Trait("Category", "Perf")]
     [Fact]
     public void Trace_OverheadDoesNotBlowUp()
     {

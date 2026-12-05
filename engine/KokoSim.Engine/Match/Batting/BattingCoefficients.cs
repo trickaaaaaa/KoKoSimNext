@@ -35,7 +35,17 @@ public sealed record BattingCoefficients
     /// <para>0.008＝実測（matchup grid・6,000打席×seed42/2024）: P80 vs B30 の BB% 1→3%・P90 vs B75 1→7%・P50 vs B45 は 8% のまま。
     /// K% は P80/B30 44→43%・P90/B30 46→45%（帯内）。母集団（atbat_10k）の BB% は 9.7/9.1→9.8/9.2 で帯（≤10%）内。
     /// 0.010 だと seed42 が 10.1% で天井を超え、0.017 だと P90 vs B75 が 17% まで膨らむ。</para>
-    public double AimSpreadControlSlopePerPoint { get; init; } = 0.008;
+    ///
+    /// <para>0.017（issue #1988・2026-12-02 オーナー決定）: 制球50超の伸びを強めるため
+    /// <see cref="KokoSim.Engine.Match.Pitching.PitchingCoefficients.ControlSigmaExtraAboveCmPerPoint"/> を新設して
+    /// 実行散布（狙った点からのブレ）を50超だけ追加で縮めた。その副作用で A/S投手 vs 格下打者の四球が
+    /// ほぼ0へ消える（P80vsB30 3%→1%・P90vsB75 5%→1%、walk-rate-floor-vs-elite-pitcher の再発）ため、
+    /// この値も 0.008→0.017 へ同時に上げて狙いの隅散らしを強め、床を取り戻す（0.008 のままだと床の帯 walk_rate_p80_b30
+    /// min 0.02/walk_rate_p90_b75 min 0.03 を割る）。0.018 以上で <c>AbilityScaleLeakTests</c>（ai-smallball seed 12）が
+    /// 赤くなっていたのは、采配AIの守備交換（<c>DefensePlacement</c>）が定数 Δ で能力を読む漏れだった（issue #2026・修正済み）。
+    /// 実測（6,000打席×seed42/2024）: P80vsB30 BB% 2.08-2.27%（帯 0.02-0.08 内・床すれすれ）・
+    /// P90vsB75 BB% 8.5-9.5%（帯 0.03-0.13 内）・P50vsB45 は 6.6% で不変（50以下は無改変）。</para>
+    public double AimSpreadControlSlopePerPoint { get; init; } = 0.017;
 
     /// <summary>
     /// 狙い散布σの倍率の傾きのうち、制球50未満の側（issue #1589）。倍率 ＝ max(0.5, 1 + この値 × (Control−50))。
@@ -81,6 +91,30 @@ public sealed record BattingCoefficients
     /// </summary>
     public double TwoStrikeSwingBoost { get; init; } = 0.28;
     /// <summary>
+    /// 2ストライク・ゾーン内専用の縁への近さ（<see cref="KokoSim.Engine.Match.Field.StrikeZone.EdgeProximity"/>、
+    /// 無次元 [0,1]）<b>2乗</b>（<see cref="TwoStrikeZoneEdgeRef"/>からの差）あたりのスイング確率減衰（issue #1967）。
+    /// <see cref="ZoneEdgeSwingPenalty"/>（0〜1ストライク用・線形）とは別枠＝0〜1ストライクの見送り方は変えない。
+    /// 基準点より中心側は加点・外側は減点＝2ストライクの見逃し総量を <see cref="TwoStrikeSwingBoost"/> 一律加点のみの
+    /// 水準に近く保ちつつ、中心と縁の差をはっきり付ける（平均保存。投手は隅を狙うため小さな値でも強く効く）。
+    /// 「見逃し三振は基本いいところに投げられた球」（オーナー方針2026-12-02）を表現。
+    /// </summary>
+    public double TwoStrikeZoneEdgePenalty { get; init; } = 0.3;
+    /// <summary>
+    /// <see cref="TwoStrikeZoneEdgePenalty"/> の基準点（縁への近さ、無次元 [0,1]）。この近さでは2ストライクの
+    /// 位置依存の加減点が恒等（0）になる。<see cref="ContactModel"/>の<c>ContactQualityEdgeRef</c>と同じ
+    /// 「この近さで寄与0」パターン（issue #1967）。
+    /// </summary>
+    public double TwoStrikeZoneEdgeRef { get; init; } = 0.76;
+    /// <summary>
+    /// 2ストライク・ゾーン内専用の「ストレートからの外れ」（<see cref="PitchDeception.RelativeMagnitudeM"/>[m]、
+    /// ストレート自身は常に0）あたりのスイング確率減衰（issue #1967）。真ん中（縁への近さが低い）の球でも、
+    /// 変化球が大きく外れていれば見送りが残る＝「狙いが外れたときだけ真ん中でも見逃し三振がありうる」
+    /// （オーナー方針2026-12-02の例外）。真ん中のストレートはこの項が常に0のため <see cref="TwoStrikeZoneEdgePenalty"/>
+    /// だけが効き、上限（0.98）付近まで振る。(1−縁への近さ)²を掛けて真ん中だけに絞って効かせる＝
+    /// 縁は位置だけで十分見送られるため、ここへ重ねて縁・中間の見送りを過大に増やさない。
+    /// </summary>
+    public double TwoStrikeMiddleBreakSlope { get; init; } = 0.4;
+    /// <summary>
     /// 3ボール0ストライク時のスイング確率への倍率 [0,1]（設計書01 §2③「カウントで判定」・見逃し三振率の調査）。
     /// カウント非依存の <see cref="ZoneSwingBase"/>/<see cref="ChaseBase"/> がそのまま3-0にも適用され、
     /// 実質的な「待て」がゼロだった（3-0でのスイング率が実測45%＝実野球のおよそ5〜7%を大きく上回る）。
@@ -122,6 +156,17 @@ public sealed record BattingCoefficients
     /// 織り込み済みのため、旧 StuffPerPitchRank（球種ランク直参照）を本項へ完全置換した（二重計上を避ける）。
     /// </summary>
     public double WhiffBreakSlope { get; init; } = 1.2;
+    /// <summary>
+    /// 球威（ストレートのホップ）の差を空振りに出す傾き（issue #2029・#1987 Q72・<see cref="ContactModel.WhiffSpreadTerm"/>）。
+    /// 対数オッズ/m。同じ球速の球威50のストレートからのずれに掛けるので、平均の空振り率はほとんど動かない。
+    /// 目安：球威の ±10 を PC7 SwStr% で10年以内に見分けられる強さ（オーナー決定 2026-12-04）。
+    /// </summary>
+    public double WhiffStuffSpreadSlope { get; init; } = 7.2;
+    /// <summary>
+    /// キレ（変化球のストレートからの外れ）の差を空振りに出す傾き（issue #2029・<see cref="ContactModel.WhiffSpreadTerm"/>）。
+    /// 対数オッズ/m。同じ球速・同じ球種のキレ50の球からのずれに掛ける。目安はキレの ±10 を10年以内。
+    /// </summary>
+    public double WhiffSharpnessSpreadSlope { get; init; } = 2.5;
     /// <summary>
     /// 投打差（球威 − ミート項）の対数オッズ寄与を頭打ちにする soft-cap（issue matchup-gap-saturation-k-rate）。
     /// z 寄与 = cap × tanh(d / cap)。互角近傍（|d| ≪ cap）は従来の線形と一致し、大差では ±cap で飽和する
@@ -203,6 +248,16 @@ public sealed record BattingCoefficients
     /// <summary>対左投手経験の蓄積: 練習試合・紅白戦の1打席の重み（Q38と同じ流儀）。</summary>
     public double LeftExperiencePracticePaWeight { get; init; } = 0.5;
 
+    // --- 投法（サイドスロー）の見慣れなさ（設計書02 §2.2・§2.3b・issue #1974） ---
+    // 対左投手経験（上）と違い蓄積値を持たない恒久の構造差: 「同じ側の打者×横手投手」のときだけ常に乗る
+    // 固定の不利（対左経験の deficit=1.0 相当）。打者側の対応力を下げるだけ＝投手の能力は水増ししない
+    // （不変条件#1）。呼び出し側（上手投手・反対側の打者）は常に0＝1ビットも変わらない。係数は控えめ
+    // （対左経験の係数より小さく始める。ability-sweep で見て要れば調整）。
+    /// <summary>同じ側の打者×横手投手のときの空振り対数オッズ上昇。</summary>
+    public double SidearmSameSideWhiffBonus { get; init; } = 0.10;
+    /// <summary>同じ側の打者×横手投手のときの追いかけ率（ゾーン外スイング確率）上昇。</summary>
+    public double SidearmSameSideChaseBonus { get; init; } = 0.025;
+
     /// <summary>
     /// コンタクトのうちファウルになる割合。方位角が±45°を越えて幾何的にファウルになる分は別枠で、
     /// issue #262 で打球方向が広がった結果その別枠が増えたため、ここを 0.40→0.35 に下げて総ファウル率を保つ。
@@ -246,8 +301,13 @@ public sealed record BattingCoefficients
     /// 安打から抜けた分（AVG .253→.235〜.243＝帯の床）を 0.62 へ戻して補う（AVG .242〜.253＝改定前と同水準）。
     /// 同日、投手の打球品質寄与 ×3（issue pitcher-barely-affects-contact-quality）で母集団の打率が −.009 動く分を
     /// 0.63 で戻す（AVG .240〜.250。0.64 だと夏場帯 4.90–5.80 を 5.90 で越える）。
+    /// issue #1904（2026-12-04）: 内野手が頭上を越える低い飛球を降下区間で捕るようにした（角度8〜12°・初速125〜140km/h の
+    /// 安打率 .99→.81）分、母集団の打率が −.019・長打率 −.019 動いた（AVG .236〜.245・SLG .330〜.348＝帯の床割れ）。
+    /// 打球全体の質を 0.635→0.660 で少し上げて戻す（10000打席×seed 42/7/2024: AVG .253〜.262・SLG .365〜.383。main は
+    /// AVG .255〜.265・SLG .349〜.367）。抜けたのは単打なので、打率を戻すと長打率は少し上へ出る。0.650 では打率が main より
+    /// −.009 低いままで、強豪ティアの敵AIの継投が目安の下限 0.8 を割った（AiSubstitutionFrequencyTests の B=0.76）。
     /// </summary>
-    public double QualityMean { get; init; } = 0.635;
+    public double QualityMean { get; init; } = 0.660;
     /// <summary>コンタクト品質へのミート寄与((Contact−50)あたり)。</summary>
     public double QualityContactSlope { get; init; } = 0.0020;
     /// <summary>コンタクト品質の標準偏差。</summary>

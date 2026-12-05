@@ -42,6 +42,11 @@ public static class BatterDecision
     /// が返す [0,1]）。ゾーン外でだけ追いかけ率を上げる（見極めの不利）。呼び出し側（右投手・経験十分な打者）は
     /// 常に0を渡す＝既定0は恒等。
     /// </param>
+    /// <param name="relativeBreakMagnitudeM">
+    /// 本塁でのストレートからの外れの合成量[m]（<see cref="PitchDeception.RelativeMagnitudeM"/>、ストレート自身は常に0、
+    /// issue #1967）。2ストライク・ゾーン内（下記 <see cref="BattingCoefficients.TwoStrikeMiddleBreakSlope"/>）でのみ使う。
+    /// 既定0.0は恒等（strikes&lt;2 またはゾーン外では一切効かない）。
+    /// </param>
     public static double SwingProbability(
         bool inZone,
         double distanceOutsideM,
@@ -53,14 +58,38 @@ public static class BatterDecision
         int familiarityPa = 0,
         int strikes = 0,
         int balls = 0,
-        double leftExperienceDeficit = 0.0)
+        double leftExperienceDeficit = 0.0,
+        double sidearmUnfamiliarity = 0.0,
+        double relativeBreakMagnitudeM = 0.0)
     {
         double p;
         if (inZone)
         {
-            p = coeff.ZoneSwingBase + (batter.Discipline - 50) * coeff.ZoneSwingDisciplineSlope
-                - coeff.ChaseBreakSlope * breakMagnitudeM
-                - coeff.ZoneEdgeSwingPenalty * zoneEdgeProximity;
+            if (strikes >= 2)
+            {
+                // 追い込まれてからは「縁は見送り・真ん中は振る」をはっきり分ける（issue #1967）。
+                // 0〜1ストライクの式（ChaseBreakSlope・ZoneEdgeSwingPenalty の線形減衰）はここでは使わず、
+                // その値も変えない。縁への近さは基準点（TwoStrikeZoneEdgeRef）からの2乗差で効かせる＝
+                // 基準より中心側は加点・外側は減点で、2ストライクの見逃し総量を素のまま（TwoStrikeSwingBoost
+                // 一律加点のみ）に近く保ちつつ縁へ寄せる（平均保存。issue本文の実測試算を2乗の形に写した）。
+                // 変化球のストレートからの外れ（relativeBreakMagnitudeM、ストレート自身は0）だけを
+                // 「真ん中でも変化球なら見送りうる」として残す＝真ん中のストレートはほぼ必ず振る。
+                // 変化球の項は (1−縁への近さ)² で重みを付け、真ん中だけに絞って効かせる（issue #1967）。
+                // 線形の重みだと中間帯（1/3〜2/3）にも半分近く効いてしまい、中間・縁の見送りまで膨らんだ
+                // （実測で確認済み）。2乗にして中心だけへ絞り込む。縁の球は位置だけで十分見送られる
+                // （上のTwoStrikeZoneEdgePenaltyが担う）ため、ここへ重ねて縁・中間の見送りを増やさない。
+                var edgeRef = coeff.TwoStrikeZoneEdgeRef;
+                var centerWeight = (1.0 - zoneEdgeProximity) * (1.0 - zoneEdgeProximity);
+                p = coeff.ZoneSwingBase + (batter.Discipline - 50) * coeff.ZoneSwingDisciplineSlope
+                    - coeff.TwoStrikeZoneEdgePenalty * (zoneEdgeProximity * zoneEdgeProximity - edgeRef * edgeRef)
+                    - coeff.TwoStrikeMiddleBreakSlope * relativeBreakMagnitudeM * centerWeight;
+            }
+            else
+            {
+                p = coeff.ZoneSwingBase + (batter.Discipline - 50) * coeff.ZoneSwingDisciplineSlope
+                    - coeff.ChaseBreakSlope * breakMagnitudeM
+                    - coeff.ZoneEdgeSwingPenalty * zoneEdgeProximity;
+            }
         }
         else
         {
@@ -71,7 +100,9 @@ public static class BatterDecision
                 - coeff.ChaseDistanceSlope * distanceOutsideM
                 - coeff.FamiliarityChasePerPa * ContactModel.FamiliarityEffect(familiarityPa, breakMagnitudeM, coeff)
                 // 対左投手経験（issue #1072）: 左腕を見慣れていないほど釣られやすい（見極めの不利）。
-                + coeff.LeftInexperienceChasePerDeficit * leftExperienceDeficit;
+                + coeff.LeftInexperienceChasePerDeficit * leftExperienceDeficit
+                // 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 同じ側の打者×横手投手のときだけ釣られやすい。
+                + coeff.SidearmSameSideChaseBonus * sidearmUnfamiliarity;
         }
 
         if (strikes >= 2) p += coeff.TwoStrikeSwingBoost;
@@ -87,7 +118,7 @@ public static class BatterDecision
         return MathUtil.Clamp(p * swingFactor, 0.02, 0.98);
     }
 
-    /// <summary>スイングするか。<paramref name="swingFactor"/>・<paramref name="zoneEdgeProximity"/>・<paramref name="strikes"/>・<paramref name="balls"/>・<paramref name="leftExperienceDeficit"/> の意味は <see cref="SwingProbability"/> を参照。</summary>
+    /// <summary>スイングするか。<paramref name="swingFactor"/>・<paramref name="zoneEdgeProximity"/>・<paramref name="strikes"/>・<paramref name="balls"/>・<paramref name="leftExperienceDeficit"/>・<paramref name="relativeBreakMagnitudeM"/> の意味は <see cref="SwingProbability"/> を参照。</summary>
     public static bool DecideSwing(
         bool inZone,
         double distanceOutsideM,
@@ -100,8 +131,10 @@ public static class BatterDecision
         int familiarityPa = 0,
         int strikes = 0,
         int balls = 0,
-        double leftExperienceDeficit = 0.0)
+        double leftExperienceDeficit = 0.0,
+        double sidearmUnfamiliarity = 0.0,
+        double relativeBreakMagnitudeM = 0.0)
         => MathUtil.Chance(
             SwingProbability(inZone, distanceOutsideM, breakMagnitudeM, batter, coeff, swingFactor, zoneEdgeProximity,
-                familiarityPa, strikes, balls, leftExperienceDeficit), rng);
+                familiarityPa, strikes, balls, leftExperienceDeficit, sidearmUnfamiliarity, relativeBreakMagnitudeM), rng);
 }

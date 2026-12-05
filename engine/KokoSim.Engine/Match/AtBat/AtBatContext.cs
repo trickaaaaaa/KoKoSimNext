@@ -82,6 +82,13 @@ public sealed record AtBatContext
     /// </summary>
     public double LeftExperienceDeficit { get; init; }
 
+    /// <summary>
+    /// 横手の見慣れなさ（設計書02 §2.2・issue #1974、常に0か1）。試合エンジンが「対戦投手が横手(Sidearm)×
+    /// 打者と同じ側」のときだけ1を渡す（それ以外は常に0＝恒等）。対左経験（上）と違い蓄積値を持たない
+    /// 固定の不利（<see cref="Batting.ContactModel"/>・<see cref="Batting.BatterDecision"/>）。
+    /// </summary>
+    public double SidearmUnfamiliarity { get; init; }
+
     /// <summary>スキルによる1打席の挙動補正（設計書10）。既定は無効果（スキルなしと同一）。</summary>
     public SkillPlayMods Skills { get; init; } = SkillPlayMods.None;
 

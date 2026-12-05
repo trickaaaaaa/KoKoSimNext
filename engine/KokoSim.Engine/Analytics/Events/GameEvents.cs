@@ -22,6 +22,15 @@ public readonly record struct PlayerKey(int SchoolId, int PlayerId);
 public readonly record struct PitchSpinLine(bool IsAway, int PlayerId, PitchType Type, double Rpm);
 
 /// <summary>
+/// 投手1人の投げ方の1行（E3・E6〜E8 の元データ。<see cref="PitcherReleaseLines"/> で作る・issue #1975）。投手ごとの定数で、1球ごとには揺らがない。
+/// <see cref="FastballClockDeg"/> はストレートの回転の向き（<see cref="Metrics.SpinClock"/> の角度＝投手の後ろから見て 12:00 から時計回り[deg]・
+/// −180〜180）、<see cref="ExtensionM"/> は投球板からリリースまで[m]、<see cref="HeightM"/> はリリースの高さ[m]、
+/// <see cref="SideM"/> はリリースの横位置[m]（＋＝投げ腕の側・<see cref="Metrics.MetricInputs.ArmSideBreakM"/> と同じ向き）。
+/// </summary>
+public readonly record struct PitcherReleaseLine(
+    bool IsAway, int PlayerId, double FastballClockDeg, double ExtensionM, double HeightM, double SideM);
+
+/// <summary>
 /// 試合の見出し（設計書24 §9）。試合の外から焼く値だけを持つ。選手は記録の側に「先攻か＋選手ID」で持ち、
 /// 校IDはここから引く＝学校のキーの付け替えは見出しだけで済む。
 /// </summary>
@@ -60,6 +69,8 @@ public sealed record GameEventHeader
     public IReadOnlyDictionary<int, int> OwnGrades { get; init; } = new Dictionary<int, int>();
     /// <summary>投手×球種の回転数（<see cref="PitchSpinLines"/> で作る）。変換のとき、投げた選手・球種の行だけに絞る。</summary>
     public IReadOnlyList<PitchSpinLine> Spins { get; init; } = Array.Empty<PitchSpinLine>();
+    /// <summary>投手ごとの投げ方（<see cref="PitcherReleaseLines"/> で作る）。変換のとき、投げた投手の行だけに絞る。</summary>
+    public IReadOnlyList<PitcherReleaseLine> Releases { get; init; } = Array.Empty<PitcherReleaseLine>();
 
     /// <summary>先攻／後攻と選手IDから選手のキーを作る。IDの無い選手・相手校が分からない試合の相手は null。</summary>
     public PlayerKey? KeyOf(bool isAway, int? playerId)

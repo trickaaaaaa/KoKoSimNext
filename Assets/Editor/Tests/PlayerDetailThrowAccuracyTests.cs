@@ -15,7 +15,7 @@ namespace KokoSim.EditorTests
             var labels = v.FielderAbilities.Select(b => b.Label).ToList();
 
             CollectionAssert.AreEqual(
-                new[] { "弾道", "ミート", "パワー", "選球眼", "走力", "肩", "送球", "守備", "捕球" }, labels);
+                new[] { "ミート", "パワー", "走力", "肩", "送球", "守備", "捕球" }, labels);
         }
 
         [Test]

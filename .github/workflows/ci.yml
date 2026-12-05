@@ -3,7 +3,7 @@ name: engine-ci
 # エンジンの CI: dotnet test が回ることが Phase 0 の完了条件（design-07 §3）。
 #
 # ジョブ構成（PRのCIが12分かかっていた問題への対応 / issue #17, #23）:
-#   fast  … Category!=Heavy。日常ループ相当。数分で返るPRの主フィードバック
+#   fast  … Category!=Heavy&Category!=Perf。日常ループ相当。数分で返るPRの主フィードバック
 #   gate  … この変更に Heavy が要るかを tools/needs-heavy.sh で判定する（issue #1867）
 #   heavy … Category=Heavy の統計回帰。fast と**並列**に走らせ、さらにシャードに分割する。
 #           PR と main への push では、gate が「要る」と判定したときだけ回す（不変条件#5
@@ -13,6 +13,8 @@ name: engine-ci
 #           取りこぼしの保険として、main で毎日1回（schedule）全 Heavy を回す。赤なら Issue を自動で立てる
 #           （notify-nightly）。指紋で測っていない穴が見つかったとき、気づくのは最大1日遅れる（オーナー了承・2026-11-30）
 #           schedule と workflow_dispatch は判定せず常に全 Heavy を回す
+#   Perf（Category=Perf）… 時間計測のテスト。ランナーの CPU の取り合いでぶれるので、この workflow では
+#           回さない（fast にも heavy にも入らない）。別 workflow の perf.yml が毎日1回、単独で回す（issue #2031）
 #
 # シャード分割の原則（issue #23）:
 #   - クラス単位では均等にならない（1クラス内は xUnit が逐次実行するため、
@@ -94,7 +96,7 @@ jobs:
           fi
 
   fast:
-    name: fast (Category!=Heavy)
+    name: fast (Category!=Heavy&Category!=Perf)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -113,7 +115,7 @@ jobs:
       - name: Test
         run: >
           dotnet test engine/KokoSim.sln --configuration Release --no-build
-          --filter "Category!=Heavy"
+          --filter "Category!=Heavy&Category!=Perf"
 
       # heavy シャードの網羅性（取りこぼし・重複なし）を検証する。
       # heavy 側に置くと同じ検査を6回走らせることになるので fast に相乗りさせる。
@@ -163,9 +165,20 @@ jobs:
           # 打順3巡目（3000試合）と低ティア帯（3強度×400試合×2シード）。
           - name: tto-lowtier
             filter: "Category=Heavy&(FullyQualifiedName~TimesThroughOrderTests|FullyQualifiedName~LowTierRegressionTests)"
-          # 受け皿。上のどれにも入らない Heavy（球場の本塁打/長打・Nation・型の中立性 ほか）はここで走る。
+          # 以下2つは 2026-12-04 に rest（28〜41分＝CI全体の律速）から切り出した（issue #2041）。
+          # rest は CPU 律速（テスト時間の合計156分÷4コア≈40分）なので、ランナーを分けるとほぼ比例して縮む。
+          # 能力の極端値・組み合わせ、球場の本塁打/長打（得点順の2つは上の stadium-runs-*）、打球の方向・頂点、投打の格差、内野フライ（合計約51分）。
+          - name: ability-stadium
+            filter: "Category=Heavy&FullyQualifiedName!~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&(FullyQualifiedName~Balance.AbilityExtremeTests|FullyQualifiedName~Balance.AbilityPairTests|FullyQualifiedName~Balance.StadiumRegressionTests|FullyQualifiedName~Balance.BattedBallBearingTests|FullyQualifiedName~Balance.BattedBallApexTests|FullyQualifiedName~Balance.MatchupGridRegressionTests|FullyQualifiedName~Balance.InfieldFlyRegressionTests)"
+          # 采配AI（敵AIの注入・監督の特徴・交代の頻度）と校風の得点差（合計約45分）。
+          - name: ai-tactics
+            filter: "Category=Heavy&(FullyQualifiedName~Nation.EnemyAiInjectionTests|FullyQualifiedName~Nation.ManagerTraitInjectionTests|FullyQualifiedName~Nation.Roster.ManagerTraitPersistentRosterTests|FullyQualifiedName~Match.Tactics.AiSubstitutionFrequencyTests|FullyQualifiedName~Balance.SchoolStyleGameImpactTests)"
+          # 育成の形（設計書25 段階7・issue #2065）: 集中育成5通り × 2000校 × 3年 × 2シード。試合は回さず育成だけ。
+          - name: growth-shape
+            filter: "Category=Heavy&FullyQualifiedName~Balance.GrowthShapeTests"
+          # 受け皿。上のどれにも入らない Heavy（Nation・型の中立性・大会日程・中継/走塁 ほか）はここで走る。
           - name: rest
-            filter: "Category=Heavy&FullyQualifiedName!~CaptureTimelinesCost&FullyQualifiedName!~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&FullyQualifiedName!~Balance.GameRegressionTests&FullyQualifiedName!~Balance.BalanceRegressionTests&FullyQualifiedName!~PitcherArchetypeTests.PowerPitchers_StrikeOutMore&FullyQualifiedName!~AbilitySensitivityTests&FullyQualifiedName!~AbilityLadderTests&FullyQualifiedName!~PlayerMatchCalibrationTests&FullyQualifiedName!~TimesThroughOrderTests&FullyQualifiedName!~LowTierRegressionTests"
+            filter: "Category=Heavy&FullyQualifiedName!~CaptureTimelinesCost&FullyQualifiedName!~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&FullyQualifiedName!~Balance.GameRegressionTests&FullyQualifiedName!~Balance.BalanceRegressionTests&FullyQualifiedName!~PitcherArchetypeTests.PowerPitchers_StrikeOutMore&FullyQualifiedName!~AbilitySensitivityTests&FullyQualifiedName!~AbilityLadderTests&FullyQualifiedName!~PlayerMatchCalibrationTests&FullyQualifiedName!~TimesThroughOrderTests&FullyQualifiedName!~LowTierRegressionTests&FullyQualifiedName!~Balance.AbilityExtremeTests&FullyQualifiedName!~Balance.AbilityPairTests&FullyQualifiedName!~Balance.StadiumRegressionTests&FullyQualifiedName!~Balance.BattedBallBearingTests&FullyQualifiedName!~Balance.BattedBallApexTests&FullyQualifiedName!~Balance.MatchupGridRegressionTests&FullyQualifiedName!~Balance.InfieldFlyRegressionTests&FullyQualifiedName!~Nation.EnemyAiInjectionTests&FullyQualifiedName!~Nation.ManagerTraitInjectionTests&FullyQualifiedName!~Nation.Roster.ManagerTraitPersistentRosterTests&FullyQualifiedName!~Match.Tactics.AiSubstitutionFrequencyTests&FullyQualifiedName!~Balance.SchoolStyleGameImpactTests&FullyQualifiedName!~Balance.GrowthShapeTests"
     steps:
       - uses: actions/checkout@v4
 

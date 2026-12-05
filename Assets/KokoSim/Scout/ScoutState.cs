@@ -281,7 +281,6 @@ namespace KokoSim.Unity.Scout
             {
                 row.Abilities.Add(new AbilityRankRow("ミート", Tiers.FromStrength(r.Contact)));
                 row.Abilities.Add(new AbilityRankRow("パワー", Tiers.FromStrength(r.Power)));
-                row.Abilities.Add(new AbilityRankRow("選球眼", Tiers.FromStrength(r.Discipline)));
                 row.Abilities.Add(new AbilityRankRow("走力", Tiers.FromStrength(r.Speed)));
                 row.Abilities.Add(new AbilityRankRow("守備", Tiers.FromStrength(r.Fielding)));
                 row.Abilities.Add(new AbilityRankRow("捕球", Tiers.FromStrength(r.Catching)));

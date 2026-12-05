@@ -14,16 +14,18 @@ public enum CompareTab
 /// </summary>
 public static class AbilityCompareTabs
 {
-    /// <summary>野手能力タブの AbilityKind（打撃5＋走塁3＋守備4）。表示順を保持（弾道を先頭, issue #326④）。</summary>
+    /// <summary>
+    /// 野手能力タブの AbilityKind（打撃＋走塁＋守備）。弾道・選球眼は見えない能力なので出さない（issue #1914）。
+    /// </summary>
     public static readonly AbilityKind[] FielderAbilities =
     {
-        AbilityKind.LaunchTendency, AbilityKind.Contact, AbilityKind.Power, AbilityKind.Discipline,
+        AbilityKind.Contact, AbilityKind.Power,
         AbilityKind.Speed, AbilityKind.Bunt, AbilityKind.Steal, AbilityKind.Baserunning,
         AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy,
     };
 
-    /// <summary>投手能力タブの AbilityKind（<see cref="AbilityKinds.Pitching"/> と同一）。</summary>
-    public static readonly AbilityKind[] PitcherAbilities = AbilityKinds.Pitching;
+    /// <summary>投手能力タブの AbilityKind（<see cref="AbilityKinds.Pitching"/> から見えない能力＝球威を除いたもの）。</summary>
+    public static readonly AbilityKind[] PitcherAbilities = System.Array.FindAll(AbilityKinds.Pitching, k => !AbilityKinds.IsHidden(k));
 
     public static AbilityKind[] AbilitiesFor(CompareTab tab) => tab == CompareTab.Fielder ? FielderAbilities : PitcherAbilities;
 }

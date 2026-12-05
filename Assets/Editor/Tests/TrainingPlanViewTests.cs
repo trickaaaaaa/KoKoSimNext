@@ -31,20 +31,20 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void Growth_ListsFielderElevenThenPitcherFive_WithoutPitchTypes()
+        public void Growth_ListsFielderNineThenPitcherFive_WithoutPitchTypes_AndHiddenAbilities()
         {
             var v = OpenFirst().BuildView();
             var fielder = v.SelectedGrowth.Where(g => !g.Pitcher).Select(g => g.Kind).ToArray();
             var pitcher = v.SelectedGrowth.Where(g => g.Pitcher).Select(g => g.Kind).ToArray();
             CollectionAssert.AreEqual(new[]
             {
-                AbilityKind.LaunchTendency, AbilityKind.Contact, AbilityKind.Power, AbilityKind.Discipline, AbilityKind.Bunt,
+                AbilityKind.Contact, AbilityKind.Power, AbilityKind.Bunt,
                 AbilityKind.Speed, AbilityKind.Steal, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy,
                 AbilityKind.Fielding, AbilityKind.Catching,
             }, fielder);
             CollectionAssert.AreEqual(new[]
             {
-                AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank, AbilityKind.Stuff,
+                AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank,
             }, pitcher);
         }
 
@@ -54,7 +54,7 @@ namespace KokoSim.EditorTests
             var v = OpenFirst().BuildView();
             foreach (var g in v.SelectedGrowth)
             {
-                var isText = g.Kind == AbilityKind.LaunchTendency || g.Kind == AbilityKind.Velocity;
+                var isText = g.Kind == AbilityKind.Velocity;
                 Assert.AreEqual(isText, g.Text.Length > 0, g.AbilityJp + " の文字表示");
                 Assert.AreEqual(!isText, g.Grade.Length > 0, g.AbilityJp + " のランク");
             }
@@ -67,7 +67,7 @@ namespace KokoSim.EditorTests
             var v = OpenFirst().BuildView();
             CollectionAssert.AreEqual(new[]
             {
-                AbilityKind.LaunchTendency, AbilityKind.Contact, AbilityKind.Power, AbilityKind.Discipline, AbilityKind.Bunt,
+                AbilityKind.Contact, AbilityKind.Power, AbilityKind.Bunt,
                 AbilityKind.Speed, AbilityKind.Steal, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy,
                 AbilityKind.Fielding, AbilityKind.Catching,
             }.Select(AbilityLabels.Jp).ToArray(), v.SelFielderAbilities.Select(a => a.Jp).ToArray());
@@ -80,19 +80,16 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void AbilityFace_VelocityIsKmh_LaunchIsTypeLabel_OthersCarryRank()
+        public void AbilityFace_VelocityIsKmh_OthersCarryRank()
         {
             var v = OpenFirst().BuildView();
             var velocity = v.SelPitcherAbilities.First(a => a.Jp == AbilityLabels.Jp(AbilityKind.Velocity));
             Assert.AreEqual("km/h", velocity.Unit);
             Assert.IsTrue(velocity.HideBar);
             Assert.IsEmpty(velocity.Grade);
-            var launch = v.SelFielderAbilities.First(a => a.Jp == AbilityLabels.Jp(AbilityKind.LaunchTendency));
-            Assert.IsNotEmpty(launch.TypeLabel);
-            Assert.IsEmpty(launch.Grade);
             foreach (var a in v.SelFielderAbilities.Concat(v.SelPitcherAbilities).Concat(v.SelDefenseAptitudes))
             {
-                if (a == velocity || a == launch) continue;
+                if (a == velocity) continue;
                 Assert.IsNotEmpty(a.Grade, a.Jp + " のランク");
             }
         }

@@ -55,6 +55,8 @@ public sealed class LivePlateAppearance
     public string PitcherName { get; init; } = "";
     /// <summary>対戦投手の左右投。</summary>
     public Players.Handedness PitcherThrows { get; init; }
+    /// <summary>対戦投手の投法（3D の腕の振りの切り替え用・issue #1974）。</summary>
+    public Players.ThrowingStyle PitcherStyle { get; init; }
     /// <summary>打者の背番号（0=番号なし）。</summary>
     public int BatterNumber { get; init; }
     /// <summary>対戦投手の背番号（0=番号なし）。</summary>
@@ -314,7 +316,7 @@ public sealed class MatchProgression
             BatterPosition = batter.Position, BatterNumber = batter.UniformNumber,
             BatterConditionValue = batter.ConditionValue,
             BatterIsPinchHitter = offense.IsFreshPinchHitter(batter),
-            PitcherName = pitcher.Name, PitcherSourceId = pitcher.SourceId, PitcherThrows = pitcher.Throws,
+            PitcherName = pitcher.Name, PitcherSourceId = pitcher.SourceId, PitcherThrows = pitcher.Throws, PitcherStyle = pitcher.Pitching.Style,
             PitcherNumber = pitcher.UniformNumber, PitcherConditionValue = pitcher.ConditionValue,
         };
     }
@@ -896,6 +898,7 @@ public sealed class MatchProgression
             PitcherSourceId = e.PitcherSourceId,
             PitcherName = e.PitcherName ?? "",
             PitcherThrows = e.PitcherThrows,
+            PitcherStyle = e.PitcherStyle,
             BatterNumber = e.BatterNumber,
             PitcherNumber = e.PitcherNumber,
             BatterConditionValue = e.BatterConditionValue,

@@ -4096,10 +4096,27 @@ namespace KokoSim.Unity.Match
             FixPitcherArmSlot();
         }
 
-        /// <summary>投法の試作補正（<see cref="DuelPitcherArmSlot"/>）。本塁＝ステージ根の原点。</summary>
+        /// <summary>いまの投手を横手（サイドスロー）で描くか（issue #1974）。既定 false＝上手投げ＝従来とビット一致。</summary>
+        private bool _pitcherSidearm;
+
+        /// <summary>いまの投手を横手で描いているか（MatchLive の食い違い検出用）。</summary>
+        public bool PitcherSidearm => _pitcherSidearm;
+
+        /// <summary>
+        /// 投手の投法を差し替える（issue #1974）。打席開始・継投で MatchLive 側から <see cref="SetHandedness"/> と並べて呼ぶ。
+        /// 変わったときだけ投手をセット姿勢へ戻す＝前の投手の腕の振りを持ち越さない（#818 の左右と同じ作法）。
+        /// </summary>
+        public void SetPitcherSidearm(bool sidearm)
+        {
+            if (!Available || _pitcherSidearm == sidearm) return;
+            _pitcherSidearm = sidearm;
+            ResetPitcherToSet();
+        }
+
+        /// <summary>投法の補正（<see cref="DuelPitcherArmSlot"/>）。横手の投手だけ。本塁＝ステージ根の原点。</summary>
         private void FixPitcherArmSlot()
         {
-            if (!DuelPitcherArmSlot.Enabled || _pitcher == null || _pitcher.Animator == null || _root == null) return;
+            if (!(_pitcherSidearm || DuelPitcherArmSlot.Enabled) || _pitcher == null || _pitcher.Animator == null || _root == null) return;
             DuelPitcherArmSlot.Apply(_pitcher.Animator, _pitcher.Time, _root.transform.position,
                 _pitcher.Mirrored ? _pitcher.MirrorNode : null);
         }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Analytics;
+using KokoSim.Engine.Core;
 using KokoSim.Engine.Analytics.Events;
 using KokoSim.Engine.Analytics.Metrics;
 using KokoSim.Engine.Analytics.Splits;
@@ -9,6 +10,7 @@ using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Fielding;
 using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Match.Pitching;
 using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Players;
@@ -55,20 +57,21 @@ public sealed class MetricTests
         ["D1"] = (1, 1, null), ["D2"] = (13.5, 3, 6), ["D3"] = (6, 6, null), ["D4"] = (4, 4, null), ["D5"] = (1, 1, null),
         ["D6"] = (3, 3, null), ["D7"] = (1, 1, null), ["D8"] = (4.5, 1, 6), ["D9"] = (1 / 12.0, 1, 12), ["D10"] = (4 / 7.0, 4, 7),
         ["D11"] = (4 / 7.0, 4, 7), ["D12"] = (null, 0, 0), ["D13"] = (18, 4, 6), ["D14"] = (3, 6, 6), ["D15"] = (9, 2, 6),
-        ["D16"] = (4.5, 1, 6), ["D17"] = (3 / 5.6, 3, 5.6), ["D18"] = (13.5, 20, 6), ["G13P"] = (null, 0, 0),
-        ["E1"] = (2300 / 18.0, 2300, 18), ["E4"] = (280 / 18.0, 2.8, 18), ["E5"] = (100 / 18.0, 1.0, 18), ["E9"] = (460 / 18.0, 4.6, 18),
+        ["D16"] = (4.5, 1, 6), ["D17"] = (3 / 5.6, 3, 5.6), ["D18"] = (13.5, 20, 6), ["D19"] = (1, 1, null), ["D20"] = (2, 2, null), ["D21"] = (1, 1, null), ["G13P"] = (null, 0, 0),
+        ["E1"] = (2300 / 18.0, 2300, 18), ["E2"] = (39200 / 18.0, 39200, 18), ["E4"] = (280 / 18.0, 2.8, 18), ["E5"] = (100 / 18.0, 1.0, 18), ["E9"] = (460 / 18.0, 4.6, 18),
+        ["E3"] = (30, 210, 7), ["E6"] = (1.70, 1.70 * 18, 18), ["E7"] = (1.80, 1.80 * 18, 18), ["E8"] = (0.10, 0.10 * 18, 18),
     };
 
     private static readonly Dictionary<string, (double? Value, double? Num, double? Den)> KnownFastball = new()
     {
-        ["F1"] = (7, 7, null), ["F2"] = (7 / 18.0, 7, 18), ["F3"] = (140, 980, 7), ["F4"] = (140, 140, null), ["F6"] = (40, 2.8, 7),
+        ["F1"] = (7, 7, null), ["F2"] = (7 / 18.0, 7, 18), ["F3"] = (140, 980, 7), ["F4"] = (140, 140, null), ["F5"] = (2300, 16100, 7), ["F6"] = (40, 2.8, 7),
         ["F7"] = (30, 2.1, 7), ["FE9"] = (50, 3.5, 7), ["F8"] = (1, 7, 7), ["F9"] = (0, 0, 7), ["F10"] = (1, 7, 7),
         ["F11"] = (4 / 6.0, 4, 6), ["F12"] = (10 / 6.0, 10, 6), ["F13"] = (4 / 7.0 + 10 / 6.0, null, null), ["F14"] = (0, 0, 8),
     };
 
     private static readonly Dictionary<string, (double? Value, double? Num, double? Den)> KnownSlider = new()
     {
-        ["F1"] = (11, 11, null), ["F2"] = (11 / 18.0, 11, 18), ["F3"] = (120, 1320, 11), ["F4"] = (120, 120, null), ["F6"] = (0, 0, 11),
+        ["F1"] = (11, 11, null), ["F2"] = (11 / 18.0, 11, 18), ["F3"] = (120, 1320, 11), ["F4"] = (120, 120, null), ["F5"] = (2100, 23100, 11), ["F6"] = (0, 0, 11),
         ["F7"] = (-10, -1.1, 11), ["FE9"] = (10, 1.1, 11), ["F8"] = (5 / 11.0, 5, 11), ["F9"] = (3 / 11.0, 3, 11), ["F10"] = (0.25, 1, 4),
         ["F11"] = (0, 0, 1), ["F12"] = (0, 0, 1), ["F13"] = (2 / 3.0, null, null), ["F14"] = (1 / 3.0, 1, 3),
     };
@@ -103,9 +106,9 @@ public sealed class MetricTests
         var a = Enumerable.Range(1, 26).Where(i => i != 24).Select(i => $"A{i}").Concat(new[] { "A24SB", "A24CS", "G13B", "G13P" });
         var b = Enumerable.Range(1, 16).Select(i => $"B{i}");
         var c = Enumerable.Range(1, 9).SelectMany(i => new[] { $"C{i}", $"PC{i}" });
-        var d = Enumerable.Range(1, 18).Select(i => $"D{i}");
-        var e = new[] { "E1", "E4", "E5", "E9" };
-        var f = Enumerable.Range(1, 14).Where(i => i != 5).Select(i => $"F{i}").Append("FE9");
+        var d = Enumerable.Range(1, 21).Select(i => $"D{i}");
+        var e = new[] { "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9" };
+        var f = Enumerable.Range(1, 14).Select(i => $"F{i}").Append("FE9");
         Assert.Equal(a.Concat(b).Concat(c).Concat(d).Concat(e).Concat(f).OrderBy(x => x, StringComparer.Ordinal),
             MetricCatalog.Default.Definitions.Select(x => x.Id).OrderBy(x => x, StringComparer.Ordinal));
     }
@@ -174,8 +177,15 @@ public sealed class MetricTests
     [InlineData("D16", "HR/9", "9回あたりに打たれた本塁打")]
     [InlineData("D17", "LOB%", "出した走者を還さなかった割合")]
     [InlineData("D18", "FIP", "三振・四死球・本塁打だけで見た、守備に左右されない失点の目安")]
+    [InlineData("D19", "先発数", "先発として投げた試合の数")]
+    [InlineData("D20", "与四球", "与えた四球の数（申告敬遠を含む）")]
+    [InlineData("D21", "与死球", "与えた死球の数")]
     [InlineData("G13P", "対戦相手強度", "対戦打者ごとに見た相手校の強さの平均")]
     [InlineData("E1", "Velocity", "投げた球の平均球速（km/h）")]
+    [InlineData("E3", "Spin Direction", "ストレートの回転の向き（投手の後ろから見た時計・12:00＝真のバックスピン）")]
+    [InlineData("E6", "Extension", "投球板からリリースまでの距離（m）")]
+    [InlineData("E7", "Release Height", "リリースの高さ（m）")]
+    [InlineData("E8", "Release Side", "リリースの横位置（m・投げ手側が＋）")]
     [InlineData("E4", "Vertical Break", "縦の変化量の平均（cm・無回転の球との差）")]
     [InlineData("E5", "Horizontal Break", "横の変化量の平均（cm・投げ手側が＋）")]
     [InlineData("E9", "Pitch Movement", "縦横を合わせた変化の大きさの平均（cm）")]
@@ -220,6 +230,23 @@ public sealed class MetricTests
     [Fact]
     public void EveryMetric_HasANameAndADescription()
         => Assert.All(MetricCatalog.Default.Definitions, x => Assert.False(string.IsNullOrEmpty(x.Name) || string.IsNullOrEmpty(x.Description), x.Id));
+
+    [Fact]
+    public void AllPitchesDescription_FallsBackToDescription_AndPitchTypeOpsDropsThePitchTypeWording()
+    {
+        Assert.Equal(MetricCatalog.Default["D10"].Description, MetricCatalog.Default["D10"].AllPitchesDescription);
+        Assert.Equal("打者に許した、出塁率と長打率の合計", MetricCatalog.Default["F13"].AllPitchesDescription);
+    }
+
+    [Fact]
+    public void EvaluateMany_MatchesEvaluateOneByOne()
+    {
+        var q = new AnalyticsQuery(Pitcher) { PitchType = PitchType.Fastball };
+        var ids = new[] { "F1", "F2", "F3", "F11", "F13" };
+        var many = Sampled.EvaluateMany(ids, q);
+        Assert.Equal(ids.Length, many.Count);
+        foreach (var id in ids) Assert.Equal(Sampled.Evaluate(id, q), many[id]);
+    }
 
     // ===== 分母0・サンプル不足・境目 =====
 
@@ -616,7 +643,8 @@ public sealed class MetricTests
                 Same("D2", p.Era, outs);
                 Same("D14", p.Whip, outs);
                 Same("D8", p.KPer9, outs);
-                foreach (var (m, n) in new[] { ("D1", p.Games), ("D3", p.Outs), ("D4", p.Hits), ("D5", p.HomeRunsAllowed), ("D6", p.Walks + p.HitBatters), ("D7", p.StrikeOuts) })
+                foreach (var (m, n) in new[] { ("D1", p.Games), ("D3", p.Outs), ("D4", p.Hits), ("D5", p.HomeRunsAllowed), ("D6", p.Walks + p.HitBatters), ("D7", p.StrikeOuts),
+                             ("D19", p.GamesStarted), ("D20", p.Walks), ("D21", p.HitBatters) })
                     Same(m, n, true);
                 Assert.Equal(p.EraText, MetricCatalog.Default["D2"].Text(counters.Evaluate("D2", q)));
                 Assert.Equal(p.InningsText, MetricCatalog.Default["D3"].Text(counters.Evaluate("D3", q)));
@@ -912,5 +940,75 @@ public sealed class MetricTests
         Assert.All(calc.EvaluateAll(MetricSubject.PitchType, new AnalyticsQuery(Pitcher) { PitchType = PitchType.Fastball }),
             v => Assert.NotEqual(MetricState.Insufficient, v.State));
         Assert.Equal(0.0, Bat(calc, "A2", AnalyticsSplits.VsStrong).Value);
+    }
+    // ===== 回転数（E2・F5。2026-12-03 オーナー決定・issue #1976） =====
+
+    private static PlateAppearanceEvent FastballPa(int pitches)
+        => Pa(R.Walk, Enumerable.Range(0, pitches).Select(_ => P(PitchKind.Ball, false, type: PitchType.Fastball)).ToArray());
+
+    /// <summary>回転数は投げた球ごとに、その試合の見出しの行から引いて平均する（試合ごとに値が違ってもよい）。行の無い試合の球は分母に入れない。</summary>
+    [Fact]
+    public void SpinRate_AveragesTheRecordedValuePerThrownPitch()
+    {
+        var spin = (double rpm) => new[] { new PitchSpinLine(false, 50, PitchType.Fastball, rpm) };
+        var calc = new MetricCalculator(Store(
+            Game(Header(1) with { Spins = spin(2300) }, FastballPa(3)),
+            Game(Header(2) with { Spins = spin(2200) }, FastballPa(1)),
+            Game(Header(3), FastballPa(5))));   // 行の無い試合
+
+        foreach (var (id, q) in new[]
+        {
+            ("E2", new AnalyticsQuery(Pitcher)),
+            ("F5", new AnalyticsQuery(Pitcher) { PitchType = PitchType.Fastball }),
+        })
+        {
+            var v = calc.Evaluate(id, q);
+            Assert.Equal((2275.0, 9100.0, 4.0), (v.Value!.Value, v.Numerator!.Value, v.Denominator!.Value));
+        }
+        Assert.Equal(9, calc.Evaluate("F1", new AnalyticsQuery(Pitcher) { PitchType = PitchType.Fastball }).Value);
+        Assert.Equal("2275", MetricCatalog.Default["E2"].Text(calc.Evaluate("E2", new AnalyticsQuery(Pitcher))));
+    }
+
+    [Fact]
+    public void SpinRate_IsMissingWithoutARecordedLine_AndHasAMinimum()
+    {
+        var none = new MetricCalculator(Store(Game(Header(), FastballPa(60))));
+        Assert.Equal(MetricState.None, none.Evaluate("E2", new AnalyticsQuery(Pitcher)).State);
+
+        MetricState StateAt(string id, int n)
+        {
+            var calc = new MetricCalculator(Store(Game(
+                Header() with { Spins = new[] { new PitchSpinLine(false, 50, PitchType.Fastball, 2200) } }, FastballPa(n))));
+            return calc.Evaluate(id, new AnalyticsQuery(Pitcher) { PitchType = PitchType.Fastball }).State;
+        }
+        Assert.Equal(MetricState.Insufficient, StateAt("E2", 49));
+        Assert.Equal(MetricState.Normal, StateAt("E2", 50));
+        Assert.Equal(MetricState.Insufficient, StateAt("F5", 19));
+        Assert.Equal(MetricState.Normal, StateAt("F5", 20));
+    }
+
+    /// <summary>画面に出す回転数は記録の値で、記録の値は物理層の回転数と同じ（球威 1・50・100 の境目を含む）。</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(50)]
+    [InlineData(100)]
+    public void SpinRate_IsTheEnginesRpm_AtTheStuffBoundaries(int level)
+    {
+        var ctx = new GameContext();
+        var attributes = new PitcherAttributes { Repertoire = new[] { PitchSlot.FastballOf(level) } };
+        var slot = ctx.Batting.AbilityEffect.Pitcher(attributes).EffectiveRepertoire.Single();
+        var axis = ctx.Pitching.AxisFor(PitchType.Fastball);
+        var expected = (ctx.Pitching.SpinRpmBase + (slot.Power - 50) * ctx.Pitching.SpinRpmPerPower) * axis.RpmScale;
+        Assert.Equal(expected, PitchSpinModel.ToRpmAndTilt(PitchSpinModel.FastballSpin(ctx.Pitching, slot.Power)).Rpm, 6);
+
+        var team = StrengthTeamFactory.Create(55, "A", new Xoshiro256Random(4));
+        var pitcher = team.BattingOrder[0] with { SourceId = 50, Pitching = attributes };
+        var line = PitchSpinLines.Of(team with { BattingOrder = team.BattingOrder.Select((p, i) => i == 0 ? pitcher : p).ToArray() },
+            false, ctx.Pitching, ctx.Batting.AbilityEffect).Single(l => l.PlayerId == 50 && l.Type == PitchType.Fastball);
+        Assert.Equal(expected, line.Rpm, 6);
+
+        var shown = new MetricCalculator(Store(Game(Header() with { Spins = new[] { line } }, FastballPa(50))))
+            .Evaluate("E2", new AnalyticsQuery(Pitcher));
+        Assert.Equal(expected, shown.Value!.Value, 6);
     }
 }

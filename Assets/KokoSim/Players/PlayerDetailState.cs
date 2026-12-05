@@ -52,7 +52,7 @@ namespace KokoSim.Unity.Players
         public PitchType Type;
         public string Name = "";
         public string ShortName = "";  // 略記（狭い器＝比較カードの小型チャート用, issue #560）
-        public string Kire = "C";     // 有効軸ランク（ストレート=球威・変化球=キレ）→S〜G＝丸の数とチップ
+        public string Kire = "C";     // 有効軸ランク（ストレート=球威・変化球=キレ）→S〜G。画面に出るのは変化球のキレだけ（球威は見えない能力・issue #1976）
         public float AngleDeg;        // 変化の向き（右=0°・上=90°）。投げ手の反転済み（PitchTypeStyle.AngleFor）
         public bool IsFastball;
         // 旧 Velo/Move/Rpm（Statcast風の参考値）は廃止＝どの画面にも出しておらず、engine を通らない飾りの式
@@ -147,18 +147,6 @@ namespace KokoSim.Unity.Players
         public bool HasPitching;
         public List<StatCell> Batting = new List<StatCell>();
         public List<StatCell> Pitching = new List<StatCell>();
-        /// <summary>球種別被打率（issue #180）。投げたことのある球種のみ載る。</summary>
-        public List<PitchTypeStatRow> PitchTypeBattingAgainst = new List<PitchTypeStatRow>();
-    }
-
-    /// <summary>球種別被打1行（issue #180）。打席確定球（インプレー/被安打の球）だけを対象に集計。</summary>
-    public sealed class PitchTypeStatRow
-    {
-        public string Label = "";
-        public string AtBats = "";
-        public string Hits = "";
-        public string HomeRuns = "";
-        public string Average = "";
     }
 
     /// <summary>大会別の1行（学年×大会枠＋当時の背番号, issue #77）。</summary>
@@ -207,7 +195,7 @@ namespace KokoSim.Unity.Players
                 Number = p.UniformNumber > 0 ? p.UniformNumber.ToString(Ci) : "—",
                 Name = p.Name,
                 GradeYear = p.Grade,
-                ThrowsBats = HandednessLabels.Combined(p.Throws, p.Bats),
+                ThrowsBats = HandednessLabels.Combined(p.Throws, p.Bats, p.ThrowingStyle),
                 IsCaptain = p.IsCaptain,
             };
             // 故障（設計書03 §3.5: 常に可視）。文言は engine のカタログ由来（InjuryLabel が単一ソース）。
@@ -225,19 +213,17 @@ namespace KokoSim.Unity.Players
             // 投手能力・野手能力（両方表示：モック準拠）。
             // 球速はこの表に出さない＝すぐ下の持ち球チャートのストレートが km/h で出しているので、
             // 同じ値が同じカードに二度並んでいた（監督決定 2026-08-09, issue #560）。
-            // 球威もストレートのランクと同じ値なので出さない（issue #1033）。キレは変化球ごとにオフセットが乗り
+            // 球威は見えない能力なので出さない（回転数は分析画面にだけ出る・issue #1976）。キレは変化球ごとにオフセットが乗り
             // チャートの値と一致しないので残す。比較3画面（メンバー設定・スタメン設定・試合中の選手交代）も同じ扱い。
             v.PitcherAbilities.Add(Bar(p, AbilityKind.Control, AbilityLabels.Jp(AbilityKind.Control)));
             // 項目と並びはエンジンの単一ソース AbilityKinds.Pitching（球速/制球/スタミナ/キレ/球威）に合わせる
-            // （球速・球威だけはチャートに出るので例外）。
+            // （球速はチャートに出る・球威は見えない能力なので例外）。
             // スタミナは目安投球数でなく Level で出す＝比較パネル3画面と同じもの（監督決定 2026-08-09, issue #561）。
             v.PitcherAbilities.Add(Bar(p, AbilityKind.Stamina, AbilityLabels.Jp(AbilityKind.Stamina)));
             v.PitcherAbilities.Add(Bar(p, AbilityKind.PitchRank, AbilityLabels.Jp(AbilityKind.PitchRank)));
 
-            v.FielderAbilities.Add(Bar(p, AbilityKind.LaunchTendency, "弾道"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.Contact, "ミート"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.Power, "パワー"));
-            v.FielderAbilities.Add(Bar(p, AbilityKind.Discipline, "選球眼"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.Speed, "走力"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.ArmStrength, "肩"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.ThrowAccuracy, AbilityLabels.Jp(AbilityKind.ThrowAccuracy)));
@@ -309,15 +295,15 @@ namespace KokoSim.Unity.Players
         // ===== 成長推移（設計書06 §3.2・issue #1027） =====
 
         /// <summary>
-        /// 分野タブの中身。並びと顔ぶれは左の能力表と同じ（弾道は優劣の軸でないので線にしない）。
+        /// 分野タブの中身。並びと顔ぶれは左の能力表と同じ（弾道・選球眼は見えない能力なので線にしない・issue #1914）。
         /// どの分野を見るかはプレイヤーが選ぶ＝投手/野手の判定でタブや線を出し分けない（Issue #93）。
         /// 色は練習メニュー色（その能力を伸ばす練習と同じ色）。
         /// </summary>
         private static readonly (AbilityKind Kind, string Color)[][] GrowthFields =
         {
-            new[] { (AbilityKind.Contact, "batting"), (AbilityKind.Power, "power"), (AbilityKind.Discipline, "discipline") },
+            new[] { (AbilityKind.Contact, "batting"), (AbilityKind.Power, "power") },
             new[] { (AbilityKind.Velocity, "velocity"), (AbilityKind.Control, "pitching"), (AbilityKind.Stamina, "running"),
-                    (AbilityKind.PitchRank, "breaking"), (AbilityKind.Stuff, "strength") },
+                    (AbilityKind.PitchRank, "breaking") },
             new[] { (AbilityKind.Speed, "baserun"), (AbilityKind.ArmStrength, "throwing"), (AbilityKind.ThrowAccuracy, "bunt"),
                     (AbilityKind.Fielding, "defense"), (AbilityKind.Catching, "defpos") },
         };
@@ -363,12 +349,6 @@ namespace KokoSim.Unity.Players
         private static AbilityBar Bar(DevelopingPlayer p, AbilityKind k, string label)
         {
             var v = p.Level(k);
-            // 弾道はゴロ型〜フライ型のタイプ軸で優劣軸ではない（issue #219）。ランクチップ＋バーではなく
-            // タイプラベルのみを表示する（内部値 v 自体は変えない）。
-            if (k == AbilityKind.LaunchTendency)
-            {
-                return new AbilityBar { Label = label, Value = v, TypeLabel = LaunchTendencyLabels.Jp(v) };
-            }
             return new AbilityBar
             {
                 Label = label,
@@ -418,7 +398,6 @@ namespace KokoSim.Unity.Players
             {
                 dst.HasPitching = true;
                 FillPitching(dst.Pitching, stats.Pitching);
-                FillPitchTypeBattingAgainst(dst.PitchTypeBattingAgainst, stats.Pitching);
             }
         }
 
@@ -476,24 +455,6 @@ namespace KokoSim.Unity.Players
             cells.Add(Phys("最速", p.MaxVelocityKmh, "km/h"));
             cells.Add(new StatCell("1試合奪三振", p.MaxStrikeOutsInGame > 0 ? N(p.MaxStrikeOutsInGame) : "—"));
             cells.Add(new StatCell("1試合投球回", p.MaxOutsInGame > 0 ? p.MaxInningsText : "—"));
-        }
-
-        // 球種別被打率（issue #180）: 打席確定球がインプレー/被安打の打席のみ集計対象＝公式打数とは別概念。
-        // 投げたことのある（＝1打数以上ある）球種のみ載せる。
-        private static void FillPitchTypeBattingAgainst(List<PitchTypeStatRow> rows, PitchingStatLine p)
-        {
-            foreach (PitchType t in System.Enum.GetValues(typeof(PitchType)))
-            {
-                if (!p.BattingAgainstByPitch.TryGetValue(t, out var line) || line.AtBats == 0) continue;
-                rows.Add(new PitchTypeStatRow
-                {
-                    Label = PitchTypeLabels.Jp(t),
-                    AtBats = N(line.AtBats),
-                    Hits = N(line.Hits),
-                    HomeRuns = N(line.HomeRuns),
-                    Average = Rate3(line.Average),
-                });
-            }
         }
 
         // 大会枠の並び順（学年内で夏県→夏甲子園→秋→春の暦順, issue #77）。センバツは1月＝進級前の学年のまま記録される。

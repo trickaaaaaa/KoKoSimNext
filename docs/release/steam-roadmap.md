@@ -165,7 +165,7 @@ KoKoSimNext を Steam で販売したい。その前に体験版を出す。あ�
 - 段階1：Windows 実機で製品ビルドが起動し、タイトル → 新規開始 → 試合まで通る。シェーダが抜けて落ちない。ベンチマークの CSV が2台で取れる
 - 段階4：区切りの関数の単体テスト（1年目の夏は通す・2年目の夏の終わりで止まる）。撮影レシピで区切りの直前から通し、終了画面が出て、そのセーブを製品版で読んで続きから遊べる
 - 段階5：決定論の指紋が変わらない（直列と並列で一致）。Chrome・Edge・Safari で起動し、容量が目安以内、2年目の夏まで通せる
-- engine を触る段では `dotnet test engine/ -c Release --filter "Category!=Heavy"`。Assets を触ったら `bash tools/check-unity-compile.sh`
+- engine を触る段では `dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"`。Assets を触ったら `bash tools/check-unity-compile.sh`
 
 ## 参照した Steam の情報
 - Next Fest：2027年2月の回は 2/22〜3/1（登録締切は1/10）、6月の回は 6/14〜21。1作1回まで。登録時点でストアページの公開が要る

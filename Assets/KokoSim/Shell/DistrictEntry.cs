@@ -161,6 +161,9 @@ namespace KokoSim.Unity.Shell
             var districtCount = DistrictPlanProvider.AutumnDistrictsOf(prefectureId);
             if (districtCount <= 0) return;
             var yearIndex = GameClock.YearIndex;
+            // ブラウザ版は起動時に弾道表を作らない（issue #2040）。他地区のフルシムが気温ごとに表を作って黙って止まらないよう、
+            // 先に同じ裏の仕事の列で秋の気温の範囲ぶんを1枚ずつ作る（作成済みなら何もしない）。
+            TrajectoryTableWarmup.QueueForWeather(WeatherModel.ForTournament(TournamentEntry.Schedule, TournamentKind.AutumnDistrict));
             OtherDistrictBackgroundSim.Start(OtherDistrictKey(yearIndex),
                 BuildOtherDistrictJobs(prefectureId, districtCount, DistrictPlanProvider.AdvancePerDistrictOf(prefectureId),
                     yearIndex));

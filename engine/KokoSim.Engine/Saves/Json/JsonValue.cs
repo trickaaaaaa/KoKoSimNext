@@ -158,6 +158,17 @@ public sealed class JsonArray : JsonValue
     /// <summary>要素の差し替え（旧版セーブの移行用）。</summary>
     public void Set(int index, JsonValue value) => _items[index] = value;
 
+    // --- 型付きゲッタ（添字版。JsonObject の同名ゲッタと同じ規則。issue #1992の位置固定配列で使う） ---
+    public bool IsNull(int i) => this[i] is JsonNull;
+    public string? Str(int i) => this[i] is JsonString s ? s.Value : null;
+    public bool Bool(int i) => ((JsonBool)this[i]).Value;
+    public int Int(int i) => ((JsonNumber)this[i]).AsInt();
+    public long Long(int i) => ((JsonNumber)this[i]).AsLong();
+    public ulong ULong(int i) => ((JsonNumber)this[i]).AsULong();
+    public double Double(int i) => this[i].ToDouble();
+    public JsonObject Obj(int i) => (JsonObject)this[i];
+    public JsonArray Arr(int i) => (JsonArray)this[i];
+
     public override void Write(StringBuilder sb)
     {
         sb.Append('[');

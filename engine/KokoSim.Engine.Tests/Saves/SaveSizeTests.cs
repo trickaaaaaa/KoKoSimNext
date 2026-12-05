@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
 using KokoSim.Engine.Nation.Roster;
 using KokoSim.Engine.Saves;
+using KokoSim.Engine.Saves.Json;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -79,6 +81,110 @@ public sealed class SaveSizeTests
 
         // 緩い上限（回帰の網。実測はレポート参照）。50 MiB を超えたら差分保存等の再検討シグナル。
         Assert.True(gzBytes < 50 * 1024 * 1024, $"gzip 後 {gzBytes} バイトが想定上限を超過");
+    }
+
+    /// <summary>
+    /// issue #1992（案1＋案3）: AiPlayer 1人ぶんの JSON を新旧で比べ、縮んだバイト数を実測する。
+    /// 全国規模の前後比較（FullNation_Materialized_GzipSize_IsMeasuredAndBounded の実測人数）に、
+    /// ここで出す「1人あたりの削減バイト数」を掛けて見積もる（PR に貼る）。
+    /// </summary>
+    [Fact]
+    public void AiPlayerSnapshot_CompactVsLegacy_PerPlayerByteDelta_IsMeasuredAndReported()
+    {
+        var nation = SaveTestFixtures.BuildNation();
+        var deps = new AiRosterDeps();
+        var rosters = new NationRosters(deps);
+        var sample = SaveTestFixtures.SampleSchools(nation, 20);
+        rosters.BootstrapAll(sample, yearIndex: 3);
+
+        var oldBytes = 0;
+        var newBytes = 0;
+        var n = 0;
+        foreach (var r in rosters.Snapshot())
+        foreach (var p in r.Players)
+        {
+            oldBytes += Encoding.UTF8.GetByteCount(SaveTestFixtures.LegacyAiPlayerToJson(p).ToString());
+            newBytes += Encoding.UTF8.GetByteCount(AiRosterSaves.AiPlayerToJson(p).ToString());
+            n++;
+        }
+
+        var report = new StringBuilder();
+        report.AppendLine("# AiPlayer 1人ぶんの JSON サイズ（旧形式 vs 新形式・issue #1992）");
+        report.AppendLine($"- サンプル人数: {n}");
+        report.AppendLine($"- 旧形式（キー付きオブジェクト）合計: {oldBytes:N0} バイト（{(double)oldBytes / n:F1} バイト/人）");
+        report.AppendLine($"- 新形式（位置固定配列・案1で3項目省略）合計: {newBytes:N0} バイト（{(double)newBytes / n:F1} バイト/人）");
+        report.AppendLine($"- 削減: {(double)(oldBytes - newBytes) / oldBytes:P1}（{(oldBytes - newBytes) / n:F1} バイト/人）");
+        var text = report.ToString();
+        _out.WriteLine(text);
+        TryWriteReport("save-size-per-player-delta.txt", text);
+
+        // 新形式が旧形式より確実に小さいことを固定する（回帰の網）。
+        Assert.True(newBytes < oldBytes, "新形式が旧形式より大きくなっている（圧縮退行）");
+    }
+
+    /// <summary>
+    /// issue #1992 完了条件①: 年数ごとの nationRosters の大きさ・読込時間の伸び方を測る。
+    /// 全4000校ではなく一部の学校を複数年 AdvanceOneYear で進め、学校あたりの傾向を見る
+    /// （全国スケールは FullNation_Materialized_GzipSize_IsMeasuredAndBounded が担う＝年度3の最悪ケース）。
+    /// </summary>
+    [Fact]
+    public void NationRoster_GrowthByYear_SizeAndLoadTime_IsMeasuredAndReported()
+    {
+        var nation = SaveTestFixtures.BuildNation();
+        var deps = new AiRosterDeps();
+        var rosters = new NationRosters(deps);
+        var sample = SaveTestFixtures.SampleSchools(nation, 60);
+        rosters.BootstrapAll(sample, yearIndex: 1);
+
+        var checkpoints = new[] { 1, 4, 7, 10, 13 };
+        var report = new StringBuilder();
+        report.AppendLine("# nationRosters の年数ごとの大きさ・読込時間（issue #1992・サンプル校ベース）");
+        report.AppendLine($"- サンプル校数: {sample.Count}（本番は全国 約2102校）");
+        report.AppendLine();
+        report.AppendLine("| 年度 | 選手数 | JSON生 | gzip後 | 1人あたり(gzip前) | 復元時間 |");
+        report.AppendLine("|---|---|---|---|---|---|");
+
+        var advancedThrough = 1;
+        foreach (var year in checkpoints)
+        {
+            while (advancedThrough < year)
+            {
+                advancedThrough++;
+                rosters.AdvanceYearAll(sample, advancedThrough);
+            }
+
+            var arr = AiRosterSaves.NationRostersToJson(rosters);
+            var json = arr.ToString();
+            var rawBytes = Encoding.UTF8.GetByteCount(json);
+            var gzBytes = GzipLength(json);
+            var playerCount = 0;
+            foreach (var r in rosters.Snapshot()) playerCount += r.Players.Count;
+
+            var sw = Stopwatch.StartNew();
+            AiRosterSaves.RestoreInto(new NationRosters(deps), arr);
+            var loadMs = sw.ElapsedMilliseconds;
+
+            report.AppendLine($"| {year} | {playerCount} | {rawBytes:N0} B | {gzBytes:N0} B | " +
+                $"{(double)rawBytes / playerCount:F0} B | {loadMs} ms |");
+        }
+
+        var text = report.ToString();
+        _out.WriteLine(text);
+        TryWriteReport("save-size-by-year.txt", text);
+    }
+
+    private static void TryWriteReport(string fileName, string text)
+    {
+        try
+        {
+            var dir = Path.Combine(FindRepoRoot(), "out", "overnight");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, fileName), text);
+        }
+        catch (Exception)
+        {
+            // 書き出し失敗はテスト結果に影響させない（レポートは副次的な出力）。
+        }
     }
 
     /// <summary>自校の試合の記録（設計書24・issue #1912）の1年ぶん（50試合）の大きさ。30年ぶんの保存・読み込みの時間も出す。</summary>

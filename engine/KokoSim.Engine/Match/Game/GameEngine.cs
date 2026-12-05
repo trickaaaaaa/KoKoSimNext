@@ -682,6 +682,7 @@ public static class GameEngine
                 PitcherName = pit.Name,
                 PitcherSourceId = pit.SourceId,
                 PitcherThrows = pit.Throws,
+                PitcherStyle = pit.Pitching.Style,
                 PitcherNumber = pit.UniformNumber,
                 PitcherConditionValue = pit.ConditionValue,
                 BatterIsPinchHitter = offense.IsFreshPinchHitter(b),
@@ -1015,7 +1016,13 @@ public static class GameEngine
                         ? Batting.ContactModel.LeftExperienceDeficit(batter.LeftExperiencePa, ctx.Batting)
                         : 0.0,
                     // 投手センス（設計書01 §1.3・issue #1472）: 配球の選び分けに足す。効き Pitching 通し（不変条件#1）。
-                    pitcherSense: ctx.Batting.AbilityEffect.Pitching(currentPitcher.PitcherSense));
+                    pitcherSense: ctx.Batting.AbilityEffect.Pitching(currentPitcher.PitcherSense),
+                    // 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 対戦投手が横手×打者と同じ側のときだけ1。
+                    // それ以外（上手投手・反対側の打者）は常に0＝1ビットも変わらない。
+                    sidearmUnfamiliarity: currentPitcher.Pitching.Style == ThrowingStyle.Sidearm
+                        && batter.Bats.EffectiveBats(currentPitcher.Throws) == currentPitcher.Throws
+                        ? 1.0
+                        : 0.0);
                 // 初球を指定のファウルにする強制（issue #1074 の撮影用）。それ以外は同一参照＝乱数順・結果は不変
                 return force is Debugging.ForcedOutcome.ChasedFoulFly or Debugging.ForcedOutcome.BigFoul
                                or Debugging.ForcedOutcome.GroundFoul or Debugging.ForcedOutcome.HighFoul or Debugging.ForcedOutcome.LinerFoul
@@ -1246,6 +1253,10 @@ public static class GameEngine
                     stealAttempt ??= StartType.Normal;
                     stealTarget = StealTarget.Third;
                 }
+                // 申告敬遠の打席（敵AI・委任が打席の頭で決めたもの）は1球も投げない＝走者が投球に合わせて走る機会が無い。
+                // 以前はここを素通りして「投げない球」で盗塁を解いていた（観測の盗塁ログが投球0の四球の打席の1球目を指して
+                // 壊れていた。issue #1904 の作業中に、係数変更で乱数の道筋が動いて表に出た）。
+                if (defTactics.IntentionalWalk) stealAttempt = null;
 
                 // 盗塁の再生データ（issue #485）: 盗塁企図が「実際の走塁勝負」で解決した球にだけ載る観測。
                 // CaptureTimelines が真のときだけ組む＝統計シム・裏試合はゼロコスト・乱数消費ゼロ（BuildBattedBall と同作法）。
@@ -3165,6 +3176,8 @@ public static class GameEngine
             play?.FenceCrossHeightM,
             intentionalWalk)
         {
+            // 投法の写し（3D の腕の振り・issue #1974）。判定・乱数順・digest不変。
+            PitcherStyle = pitcher.Pitching.Style,
             // 分析用の写し（設計書24 §9・issue #1908）。
             LandingX = play?.LandingX,
             LandingZ = play?.LandingZ,

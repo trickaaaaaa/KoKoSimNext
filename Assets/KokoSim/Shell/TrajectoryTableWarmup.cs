@@ -1,15 +1,23 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Pitching;
+using KokoSim.Engine.Practice;
 
 namespace KokoSim.Unity.Shell
 {
     /// <summary>
-    /// 判定用の弾道特徴量テーブル（<see cref="TrajectoryFeatureTable"/>）を起動直後に背景で作っておく。
+    /// 判定用の弾道特徴量テーブル（<see cref="TrajectoryFeatureTable"/>）を先に作っておく。
     /// 表は「空気密度の節点×回転軸の節点7つ（0〜180°・30°刻み。回転軸はキレで連続に動く, issue #911）」で最大21枚。遅延生成のままだと
-    /// 最初の試合（自校戦・裏試合の先読み）がこの構築を丸ごと待つ。天候（気温）の全月ぶんの密度を覆う。
-    /// 決定論には関係しない（表は決定論的な純構築・どの順で作っても中身は同じ）。
+    /// 最初の試合がこの構築を丸ごと待つ。決定論には関係しない（表は決定論的な純構築・どの順で作っても中身は同じ）。
+    ///
+    /// <para><b>Windows / Editor</b>: 起動直後に別スレッドで天候（気温）の全月ぶんの密度を覆う21枚を作る（<see cref="Start"/>）。</para>
+    ///
+    /// <para><b>ブラウザ版</b>はスレッドが無く、1枚約1.8秒×21枚＝約37秒をその場で走らせることになる（issue #2040）。
+    /// そこで起動時には作らず、試合の前に<b>その試合の空気密度で引く表だけ</b>を、割合つきの待ち表示（<see cref="LoadingJob"/>）で
+    /// 1枚ずつコマを返して作る（<see cref="StepsForPendingMatch"/>・<see cref="MatchStartFlow"/>）。作った表は残るので、
+    /// 同じ気温帯の次の試合は待たない。表の中身・引き方は同じ＝結果は変わらない。</para>
     /// </summary>
     public static class TrajectoryTableWarmup
     {
@@ -17,20 +25,15 @@ namespace KokoSim.Unity.Shell
 
         public static void Start()
         {
-            if (_task != null || _browserStarted) return;
-            if (!BackgroundWork.Threaded)
-            {
-                // ブラウザ版はスレッドが無い＝その場で作ると最初の画面が出る前に何も出ずに止まっていた。
-                // 最初の画面を出してから、割合つきのポップアップを出したまま1枚ずつコマを返して作る。
-                _browserStarted = true;
-                LoadingJob.Run("準備中", "はじめての準備をしています", BrowserRoutine(), immediate: true);
-                return;
-            }
+            if (_task != null) return;
+            // ブラウザ版は起動時に作らない（最初の試合の前に要る分だけ作る）。
+            if (!BackgroundWork.Threaded) return;
             _task = BackgroundWork.Run(() =>
             {
                 try
                 {
-                    var (ctx, min, max) = Range();
+                    var ctx = new GameContext();
+                    var (min, max) = DensityRange(ctx, WeatherModel.CoolestTemperatureC, WeatherModel.HottestTemperatureC);
                     TrajectoryFeatureTable.Prewarm(ctx.Aerodynamics, ctx.Mound, min, max,
                         maxParallelism: BackgroundWork.Parallelism(Math.Min(4, Environment.ProcessorCount - 2)));
                 }
@@ -38,28 +41,70 @@ namespace KokoSim.Unity.Shell
             });
         }
 
-        private static bool _browserStarted;
-
-        /// <summary>1年の気温範囲（12か月の表の最低〜最高）を密度へ写す。</summary>
-        private static (GameContext Ctx, double Min, double Max) Range()
+        /// <summary>気温の範囲（最低〜最高）を密度の範囲（最小＝暑い・最大＝寒い）へ写す。</summary>
+        private static (double Min, double Max) DensityRange(GameContext ctx, double coolestC, double hottestC)
         {
-            var ctx = new GameContext();
-            var min = WeatherModel.AirDensityAt(
-                WeatherModel.HottestTemperatureC, ctx.Aerodynamics.AirDensity, WeatherModel.Base);
-            var max = WeatherModel.AirDensityAt(
-                WeatherModel.CoolestTemperatureC, ctx.Aerodynamics.AirDensity, WeatherModel.Base);
-            return (ctx, min, max);
+            var min = WeatherModel.AirDensityAt(hottestC, ctx.Aerodynamics.AirDensity, WeatherModel.Base);
+            var max = WeatherModel.AirDensityAt(coolestC, ctx.Aerodynamics.AirDensity, WeatherModel.Base);
+            return (min, max);
         }
 
-        private static System.Collections.IEnumerator BrowserRoutine()
+        /// <summary>
+        /// ブラウザ版で、自校の次戦（大会戦または練習試合）が引く表のうち、まだ作っていない分の手順
+        /// （1要素＝1枚）。スレッドで回す版は常に空（起動時に全部作っている）。試合の天気は対戦カード画面
+        /// （<c>MatchPreviewState</c>）と同じ Fork 鎖で覗く＝実際の試合の気温と一致する。
+        /// </summary>
+        public static IReadOnlyList<Action> StepsForPendingMatch(GameSession session)
         {
-            System.Collections.Generic.IReadOnlyList<Action> steps;
+            if (BackgroundWork.Threaded) return Array.Empty<Action>();
             try
             {
-                var (ctx, min, max) = Range();
-                steps = TrajectoryFeatureTable.PrewarmSteps(ctx.Aerodynamics, ctx.Mound, min, max);
+                var ctx = new GameContext();
+                var aero = ctx.Aerodynamics;
+                if (PendingMatchTemperatureC(session) is { } temperatureC)
+                    aero = WeatherModel.ApplyTo(aero, temperatureC, PlayerMatchResolver.CurrentWeatherCoefficients());
+                return TrajectoryFeatureTable.PrewarmStepsForMatch(aero, ctx.Mound, skipBuilt: true);
             }
-            catch (Exception e) { UnityEngine.Debug.LogException(e); yield break; }
+            catch (Exception e)
+            {
+                UnityEngine.Debug.LogException(e);   // 覗けなければ待ち表示なしで、試合が引くとき作る（従来どおり）
+                return Array.Empty<Action>();
+            }
+        }
+
+        /// <summary>
+        /// ブラウザ版で、その月の気温の範囲（<paramref name="weather"/> の下限〜上限）で引き得る表のうち、まだ作っていない分の手順。
+        /// 気温が試合ごとに決まる裏のフルシム（他地区の秋季予選など）の前に使う。スレッドで回す版は常に空。
+        /// </summary>
+        public static IReadOnlyList<Action> StepsForWeather(WeatherCoefficients weather)
+        {
+            if (BackgroundWork.Threaded || weather == null || !weather.Enabled) return Array.Empty<Action>();
+            var ctx = new GameContext();
+            var (min, max) = DensityRange(ctx, weather.MinTemperatureC, weather.MaxTemperatureC);
+            return TrajectoryFeatureTable.PrewarmSteps(ctx.Aerodynamics, ctx.Mound, min, max, skipBuilt: true);
+        }
+
+        /// <summary>
+        /// ブラウザ版で、<paramref name="weather"/> の月の表を、裏の仕事として1枚ずつ先に作る（待たせる操作の裏の仕事に並ぶ）。
+        /// 同じ裏の仕事の列で後から足したフルシムより先に回るので、そのフルシムは作成済みの表を引くだけで済む。
+        /// </summary>
+        public static void QueueForWeather(WeatherCoefficients weather)
+        {
+            var steps = StepsForWeather(weather);
+            if (steps.Count == 0) return;
+            var next = 0;
+            BackgroundWork.RunSteps(() =>
+            {
+                try { steps[next](); }
+                catch (Exception e) { UnityEngine.Debug.LogException(e); }
+                next++;
+                return next < steps.Count;
+            });
+        }
+
+        /// <summary>手順を1枚ずつコマを返しながら回す（<see cref="LoadingJob"/> の手順）。割合つきの待ち表示が進む。</summary>
+        public static System.Collections.IEnumerator Routine(IReadOnlyList<Action> steps)
+        {
             for (var i = 0; i < steps.Count; i++)
             {
                 try { steps[i](); }
@@ -67,6 +112,30 @@ namespace KokoSim.Unity.Shell
                 LoadingPopup.SetProgress((i + 1) / (float)steps.Count);
                 yield return null;   // 1枚ごとにコマを返す＝割合と棒が進む
             }
+        }
+
+        // 対戦カード画面（MatchPreviewState.FillTournamentConditions / FillPracticeConditions）と同じ引き方。
+        // 屋内の球場・天候が無効なら気温は効かない（null＝基準の空気密度）。
+        private static double? PendingMatchTemperatureC(GameSession session)
+        {
+            var coefficients = PlayerMatchResolver.CurrentWeatherCoefficients();
+            if (!coefficients.Enabled) return null;
+            if (session.PendingMatchIsPractice)
+            {
+                var opponent = session.PracticeOpponent;
+                if (opponent == null) return null;
+                var practiceRng = PracticeMatchScheduler.MatchRngAfterAcceptance(
+                    GameSession.PracticeMatchRng(opponent.Id, session.PracticeWeek));
+                return WeatherModel.SampleForMatch(practiceRng.Fork(2), coefficients).TemperatureC;
+            }
+            var runner = session.Runner;
+            if (runner == null || runner.Finished) return null;
+            var matchRng = runner.PeekNextPlayerMatchRng();
+            var stadium = matchRng == null
+                ? null
+                : PlayerMatchResolver.StadiumFor(runner.NextMatchRoundsRemaining, matchRng, NationService.PrefectureId);
+            if (stadium?.Indoor == true) return null;
+            return runner.PeekNextMatchWeather(coefficients)?.TemperatureC;
         }
     }
 }

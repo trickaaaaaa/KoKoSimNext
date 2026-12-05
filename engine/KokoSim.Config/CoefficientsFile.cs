@@ -577,6 +577,11 @@ public static class CoefficientsLoader
         public double GearPushStaminaFactor { get; set; } = D.GearPushStaminaFactor;
         public double GearCoastVelocityPenaltyKmh { get; set; } = D.GearCoastVelocityPenaltyKmh;
         public double GearCoastStaminaFactor { get; set; } = D.GearCoastStaminaFactor;
+        // 投法（サイドスロー, 設計書02 §2.2・issue #1974）
+        public double SidearmTiltShiftDeg { get; set; } = D.SidearmTiltShiftDeg;
+        public double SidearmSliderRpmScale { get; set; } = D.SidearmSliderRpmScale;
+        public double SidearmReleaseHeightM { get; set; } = D.SidearmReleaseHeightM;
+        public double SidearmReleaseLateralM { get; set; } = D.SidearmReleaseLateralM;
 
         public PitchingCoefficients ToModel()
         {
@@ -587,6 +592,7 @@ public static class CoefficientsLoader
                 ControlSigmaSlopeCmPerPoint = s.SlopeCmPerPoint,
                 ControlSigmaMinCm = s.MinSigmaCm,
                 ControlSigmaExtraBelowCmPerPoint = s.ExtraBelowCmPerPoint,
+                ControlSigmaExtraAboveCmPerPoint = s.ExtraAboveCmPerPoint,
                 HbpBodyEdgeM = HbpBodyEdgeM,
                 HbpBodyBottomM = HbpBodyBottomM,
                 HbpBodyTopM = HbpBodyTopM,
@@ -607,6 +613,10 @@ public static class CoefficientsLoader
                 GearPushStaminaFactor = GearPushStaminaFactor,
                 GearCoastVelocityPenaltyKmh = GearCoastVelocityPenaltyKmh,
                 GearCoastStaminaFactor = GearCoastStaminaFactor,
+                SidearmTiltShiftDeg = SidearmTiltShiftDeg,
+                SidearmSliderRpmScale = SidearmSliderRpmScale,
+                SidearmReleaseHeightM = SidearmReleaseHeightM,
+                SidearmReleaseLateralM = SidearmReleaseLateralM,
             };
         }
     }
@@ -648,6 +658,7 @@ public static class CoefficientsLoader
         public double SlopeCmPerPoint { get; set; } = 0.22;
         public double MinSigmaCm { get; set; } = 2.0;
         public double ExtraBelowCmPerPoint { get; set; } = 0.27;
+        public double ExtraAboveCmPerPoint { get; set; } = 0.25;
     }
 
     private sealed class BattingDto
@@ -665,6 +676,9 @@ public static class CoefficientsLoader
         public double ChaseDistanceSlope { get; set; } = D.ChaseDistanceSlope;
         public double ZoneEdgeSwingPenalty { get; set; } = D.ZoneEdgeSwingPenalty;
         public double TwoStrikeSwingBoost { get; set; } = D.TwoStrikeSwingBoost;
+        public double TwoStrikeZoneEdgePenalty { get; set; } = D.TwoStrikeZoneEdgePenalty;
+        public double TwoStrikeZoneEdgeRef { get; set; } = D.TwoStrikeZoneEdgeRef;
+        public double TwoStrikeMiddleBreakSlope { get; set; } = D.TwoStrikeMiddleBreakSlope;
         public double ThreeZeroSwingFactor { get; set; } = D.ThreeZeroSwingFactor;
         public double FirstPitchSwingFactor { get; set; } = D.FirstPitchSwingFactor;
         public double EarlyCountSwingFactor { get; set; } = D.EarlyCountSwingFactor;
@@ -674,6 +688,8 @@ public static class CoefficientsLoader
         public double WhiffContactSlope { get; set; } = D.WhiffContactSlope;
         public double WhiffOutOfZonePenalty { get; set; } = D.WhiffOutOfZonePenalty;
         public double WhiffBreakSlope { get; set; } = D.WhiffBreakSlope;
+        public double WhiffStuffSpreadSlope { get; set; } = D.WhiffStuffSpreadSlope;
+        public double WhiffSharpnessSpreadSlope { get; set; } = D.WhiffSharpnessSpreadSlope;
         public double WhiffMatchupCap { get; set; } = D.WhiffMatchupCap;
         public double BreakDeceptionRefKmh { get; set; } = D.BreakDeceptionRefKmh;
         public double BreakDeceptionExponent { get; set; } = D.BreakDeceptionExponent;
@@ -691,6 +707,8 @@ public static class CoefficientsLoader
         public double LeftExperienceFullPa { get; set; } = D.LeftExperienceFullPa;
         public double LeftExperienceOfficialPaWeight { get; set; } = D.LeftExperienceOfficialPaWeight;
         public double LeftExperiencePracticePaWeight { get; set; } = D.LeftExperiencePracticePaWeight;
+        public double SidearmSameSideWhiffBonus { get; set; } = D.SidearmSameSideWhiffBonus;
+        public double SidearmSameSideChaseBonus { get; set; } = D.SidearmSameSideChaseBonus;
         public double FoulShare { get; set; } = D.FoulShare;
         public double StuffBaseVelocityKmh { get; set; } = D.StuffBaseVelocityKmh;
         public double StuffPerKmh { get; set; } = D.StuffPerKmh;
@@ -761,6 +779,9 @@ public static class CoefficientsLoader
             ChaseDistanceSlope = ChaseDistanceSlope,
             ZoneEdgeSwingPenalty = ZoneEdgeSwingPenalty,
             TwoStrikeSwingBoost = TwoStrikeSwingBoost,
+            TwoStrikeZoneEdgePenalty = TwoStrikeZoneEdgePenalty,
+            TwoStrikeZoneEdgeRef = TwoStrikeZoneEdgeRef,
+            TwoStrikeMiddleBreakSlope = TwoStrikeMiddleBreakSlope,
             ThreeZeroSwingFactor = ThreeZeroSwingFactor,
             FirstPitchSwingFactor = FirstPitchSwingFactor,
             EarlyCountSwingFactor = EarlyCountSwingFactor,
@@ -770,6 +791,8 @@ public static class CoefficientsLoader
             WhiffContactSlope = WhiffContactSlope,
             WhiffOutOfZonePenalty = WhiffOutOfZonePenalty,
             WhiffBreakSlope = WhiffBreakSlope,
+            WhiffStuffSpreadSlope = WhiffStuffSpreadSlope,
+            WhiffSharpnessSpreadSlope = WhiffSharpnessSpreadSlope,
             WhiffMatchupCap = WhiffMatchupCap,
             BreakDeceptionRefKmh = BreakDeceptionRefKmh,
             BreakDeceptionExponent = BreakDeceptionExponent,
@@ -787,6 +810,8 @@ public static class CoefficientsLoader
             LeftExperienceFullPa = LeftExperienceFullPa,
             LeftExperienceOfficialPaWeight = LeftExperienceOfficialPaWeight,
             LeftExperiencePracticePaWeight = LeftExperiencePracticePaWeight,
+            SidearmSameSideWhiffBonus = SidearmSameSideWhiffBonus,
+            SidearmSameSideChaseBonus = SidearmSameSideChaseBonus,
             FoulShare = FoulShare,
             StuffBaseVelocityKmh = StuffBaseVelocityKmh,
             StuffPerKmh = StuffPerKmh,
@@ -960,6 +985,7 @@ public static class CoefficientsLoader
         public double ErrorIrregularBonus { get; set; } = D.ErrorIrregularBonus;
         public double LineDriveReachHeightM { get; set; } = D.LineDriveReachHeightM;
         public double LineDriveScanStepSeconds { get; set; } = D.LineDriveScanStepSeconds;
+        public double InfieldDescendingCatchHeightM { get; set; } = D.InfieldDescendingCatchHeightM;
 
         public FieldingCoefficients ToModel() => new()
         {
@@ -1075,6 +1101,7 @@ public static class CoefficientsLoader
             ErrorIrregularBonus = ErrorIrregularBonus,
             LineDriveReachHeightM = LineDriveReachHeightM,
             LineDriveScanStepSeconds = LineDriveScanStepSeconds,
+            InfieldDescendingCatchHeightM = InfieldDescendingCatchHeightM,
         };
     }
 
@@ -1903,6 +1930,8 @@ public static class CoefficientsLoader
         public double HiddenSkillTopicProb { get; set; } = D.HiddenSkillTopicProb;
         public double PitcherSenseTopicProb { get; set; } = D.PitcherSenseTopicProb;
         public int PitcherSenseMisreadOffset { get; set; } = D.PitcherSenseMisreadOffset;
+        public double HiddenAbilityGrowthTopicProb { get; set; } = D.HiddenAbilityGrowthTopicProb;
+        public int HiddenGrowthLookbackSamples { get; set; } = D.HiddenGrowthLookbackSamples;
         public double PitcherTalentSenseMin { get; set; } = D.PitcherTalentSenseMin;
         public double PitcherTalentGapMin { get; set; } = D.PitcherTalentGapMin;
         public double PitcherTalentHintProb { get; set; } = D.PitcherTalentHintProb;
@@ -1926,6 +1955,8 @@ public static class CoefficientsLoader
             HiddenSkillTopicProb = HiddenSkillTopicProb,
             PitcherSenseTopicProb = PitcherSenseTopicProb,
             PitcherSenseMisreadOffset = PitcherSenseMisreadOffset,
+            HiddenAbilityGrowthTopicProb = HiddenAbilityGrowthTopicProb,
+            HiddenGrowthLookbackSamples = HiddenGrowthLookbackSamples,
             PitcherTalentSenseMin = PitcherTalentSenseMin,
             PitcherTalentGapMin = PitcherTalentGapMin,
             PitcherTalentHintProb = PitcherTalentHintProb,
@@ -3417,6 +3448,18 @@ public static class CoefficientsLoader
         public double ArchetypeBreakingBallArtistControl { get; set; } = AD.BreakingBallArtistControl;
         public double ArchetypeBreakingBallArtistStamina { get; set; } = AD.BreakingBallArtistStamina;
         public double ArchetypeBreakingBallArtistPitchRank { get; set; } = AD.BreakingBallArtistPitchRank;
+        // 投法（サイドスロー, 設計書02 §2.2・issue #1974）: 出現割合と球速への下げ幅。自校・AI校で共有する。
+        public double SidearmShare { get; set; } = D.SidearmShare;
+        public double SidearmVelocityLevelPenalty { get; set; } = D.SidearmVelocityLevelPenalty;
+        // 投げ方の癖（issue #1975）: 投法の中心のまわりの個人差（σと打ち切り）。
+        public double QuirkReleaseHeightSigmaM { get; set; } = D.QuirkReleaseHeightSigmaM;
+        public double QuirkReleaseHeightClipM { get; set; } = D.QuirkReleaseHeightClipM;
+        public double QuirkReleaseSideSigmaM { get; set; } = D.QuirkReleaseSideSigmaM;
+        public double QuirkReleaseSideClipM { get; set; } = D.QuirkReleaseSideClipM;
+        public double QuirkSpinTiltSigmaDeg { get; set; } = D.QuirkSpinTiltSigmaDeg;
+        public double QuirkSpinTiltClipDeg { get; set; } = D.QuirkSpinTiltClipDeg;
+        public double QuirkExtensionSigmaM { get; set; } = D.QuirkExtensionSigmaM;
+        public double QuirkExtensionClipM { get; set; } = D.QuirkExtensionClipM;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3544,6 +3587,16 @@ public static class CoefficientsLoader
                 BreakingBallArtistStamina = ArchetypeBreakingBallArtistStamina,
                 BreakingBallArtistPitchRank = ArchetypeBreakingBallArtistPitchRank,
             },
+            SidearmShare = SidearmShare,
+            SidearmVelocityLevelPenalty = SidearmVelocityLevelPenalty,
+            QuirkReleaseHeightSigmaM = QuirkReleaseHeightSigmaM,
+            QuirkReleaseHeightClipM = QuirkReleaseHeightClipM,
+            QuirkReleaseSideSigmaM = QuirkReleaseSideSigmaM,
+            QuirkReleaseSideClipM = QuirkReleaseSideClipM,
+            QuirkSpinTiltSigmaDeg = QuirkSpinTiltSigmaDeg,
+            QuirkSpinTiltClipDeg = QuirkSpinTiltClipDeg,
+            QuirkExtensionSigmaM = QuirkExtensionSigmaM,
+            QuirkExtensionClipM = QuirkExtensionClipM,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,

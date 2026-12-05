@@ -28,8 +28,17 @@ public static class AbilityMetricMatrix
     /// <summary>能力を変えたチームの全員に振る ID。</summary>
     public const int TeamPlayerId = 1;
 
-    /// <summary>揺れを見積もる組の数（試合番号 mod 組数で分ける＝先攻・後攻が両方入る）。</summary>
+    /// <summary>揺れを見積もる組の数。</summary>
     public const int Blocks = 10;
+
+    /// <summary>試合番号 i の先攻・後攻（偶数番号＝自校が先攻）。先攻・後攻は連続する2試合で1対になる。</summary>
+    public static bool FocusIsAway(int gameIndex) => gameIndex % 2 == 0;
+
+    /// <summary>
+    /// 試合番号 i が属する組。先攻・後攻の1対（2試合）を単位に切る＝どの組にも先攻・後攻が半々で入る
+    /// （組数が偶数のとき i % Blocks で切ると、先攻だけの組と後攻だけの組に割れて σ が過大になる・issue #1998）。
+    /// </summary>
+    public static int BlockOf(int gameIndex) => gameIndex / 2 % Blocks;
 
     /// <summary>「動いた」とみなす差（揺れの何倍か）。</summary>
     public const double MovedZ = 3.0;
@@ -58,15 +67,19 @@ public static class AbilityMetricMatrix
         };
     }
 
-    /// <summary>記録から、能力を変えたチームの全指標と揺れを出す。</summary>
-    public static MetricSet Collect(IReadOnlyList<GameEventLog> logs, StrikeZone zone)
+    /// <summary>
+    /// 記録から、能力を変えたチームの全指標と揺れを出す。<paramref name="stdErrIds"/> を渡すと、揺れはその Id の指標だけ見積もる
+    /// （組ごとの評価もその指標だけ＝約90指標×10組の評価が要らない。値は全指標とも出す。null＝全指標の揺れ）。
+    /// </summary>
+    public static MetricSet Collect(IReadOnlyList<GameEventLog> logs, StrikeZone zone, IReadOnlySet<string>? stdErrIds = null)
     {
         var full = Evaluate(logs, zone);
+        var ids = stdErrIds is null ? null : stdErrIds.Where(full.ContainsKey).ToArray();
         var blocks = new Dictionary<string, MetricValue>[Blocks];
-        Parallel.For(0, Blocks, k => blocks[k] = Evaluate(logs.Where((_, i) => i % Blocks == k).ToList(), zone));
+        Parallel.For(0, Blocks, k => blocks[k] = Evaluate(logs.Where((_, i) => BlockOf(i) == k).ToList(), zone, ids));
 
         var se = new Dictionary<string, double>();
-        foreach (var id in full.Keys)
+        foreach (var id in ids ?? (IEnumerable<string>)full.Keys)
         {
             var vs = blocks.Select(b => b.TryGetValue(id, out var v) && v.State == MetricState.Normal ? v.Value : null)
                 .Where(v => v is not null).Select(v => v!.Value).ToList();
@@ -88,12 +101,13 @@ public static class AbilityMetricMatrix
     public static bool IsShown(MetricDefinition d)
         => d.Format is not (MetricFormat.Count or MetricFormat.Innings or MetricFormat.Tier) && !Extremes.Contains(d.Id);
 
-    private static Dictionary<string, MetricValue> Evaluate(IReadOnlyList<GameEventLog> logs, StrikeZone zone)
+    private static Dictionary<string, MetricValue> Evaluate(IReadOnlyList<GameEventLog> logs, StrikeZone zone, string[]? only = null)
     {
         var store = new AnalyticsEventStore();
         foreach (var g in logs) store.Add(g);
         var calc = new MetricCalculator(store, null, new AnalyticsCoefficients(), zone: zone);
         var q = new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, TeamPlayerId));
+        if (only is not null) return calc.EvaluateMany(only, q).ToDictionary(kv => kv.Key, kv => kv.Value);
         return calc.EvaluateAll(MetricSubject.Batter, q).Concat(calc.EvaluateAll(MetricSubject.Pitcher, q))
             .Where(v => IsShown(calc.Catalog[v.MetricId]))
             .ToDictionary(v => v.MetricId);
@@ -125,7 +139,11 @@ public static class AbilityMetricMatrix
     /// <summary>得点の差の揺れ（1σ）。1試合の得点の SD≈3.2（AbilitySweep のレポートと同じ目安）。</summary>
     public static double RunsDiffStdErr(int games) => Math.Sqrt(2) * 3.2 / Math.Sqrt(games);
 
-    /// <summary>得点も指標もどれも揺れの <see cref="MovedZ"/> 倍を超えて動かない＝無効化の候補。</summary>
+    /// <summary>
+    /// 得点も指標もどれも揺れの <see cref="MovedZ"/> 倍を超えて動かない＝無効化の候補。
+    /// 数十個の指標のどれか1つでも3σを超えれば「動いた」にするので、実質は「結果がまったく同じ（その能力が試合に一度も読まれない）」
+    /// しか捕まえない。弱い効き・主指標だけが動かない能力は拾わない（それは指標の期待の最小幅と段の逆転が見る）。
+    /// </summary>
     public static bool LooksInert(AbilitySweep.Cell low, AbilitySweep.Cell high)
     {
         var runsSe = RunsDiffStdErr(low.Games);

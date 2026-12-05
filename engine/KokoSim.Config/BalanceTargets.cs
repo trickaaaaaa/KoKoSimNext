@@ -200,6 +200,34 @@ public sealed record AbilityExpectation
 /// <summary>既知の不具合で今は満たせない項目（除外リスト）。直ったら外す＝外し忘れは検査が赤くする。</summary>
 public sealed record KnownDefect(string Ability, string Side, int Issue, string Note);
 
+/// <summary>
+/// 能力の組み合わせの1組（設計書25 段階5・<c>pairs:</c>）。鍵は台帳の Id。<c>opponent:</c> を前に付けると、
+/// その能力を能力を変えたチームの<b>相手側</b>に当てる（例: <c>opponent:pitcher_velocity</c>＝相手投手の最速）。
+/// </summary>
+public sealed record AbilityPairSpec(string A, string B)
+{
+    /// <summary>相手側を表す接頭辞。</summary>
+    public const string OpponentPrefix = "opponent:";
+
+    /// <summary>known_defects の鍵（<c>a+b</c>）。</summary>
+    public string Key => A + "+" + B;
+}
+
+/// <summary>
+/// 極端な値の健全範囲（設計書25 段階5・<c>extremes:</c>）。台帳の能力を表示1／99にしたチームと全員50のチームを戦わせ、
+/// <b>どちらのチームの</b>打率・K%・BB%・本塁打率・1試合の得点もこの範囲に収まる（壊れた値＝NaN・全員三振・毎打席本塁打を捕まえる網）。
+/// </summary>
+public sealed record ExtremeTargets
+{
+    public Band BattingAverage { get; init; } = new(0, 1);
+    public Band StrikeoutRate { get; init; } = new(0, 1);
+    public Band WalkRate { get; init; } = new(0, 1);
+    public Band HomeRunRate { get; init; } = new(0, 1);
+    public Band RunsPerGame { get; init; } = new(0, 100);
+    /// <summary>全能力を同時に極端にしたチームの範囲（<c>all:</c>）。無ければ上の範囲をそのまま使う。</summary>
+    public ExtremeTargets? All { get; init; }
+}
+
 /// <summary>能力感度の期待（issue #840・ability_sensitivity セクション）。</summary>
 public sealed record AbilitySensitivityTargets
 {
@@ -218,6 +246,32 @@ public sealed record AbilitySensitivityTargets
     /// 理由の無い指定は読み込みで拒む。
     /// </summary>
     public IReadOnlyDictionary<string, string> InertExempt { get; init; } = new Dictionary<string, string>();
+    /// <summary>組み合わせで測る能力の組（設計書25 段階5）。</summary>
+    public IReadOnlyList<AbilityPairSpec> Pairs { get; init; } = Array.Empty<AbilityPairSpec>();
+    /// <summary>極端な値の健全範囲（設計書25 段階5）。無ければ極端な値の検査はしない。</summary>
+    public ExtremeTargets? Extremes { get; init; }
+}
+
+/// <summary>
+/// 尖った型の1行（設計書25 段階7・issue #2065・<c>growth_shape.archetypes</c>）。<see cref="High"/>／<see cref="Low"/> は台帳の Id で、
+/// 母集団の中で上位／下位 <see cref="GrowthShapeTargets.Quantile"/> に入る選手をこの型と数える。<see cref="Focus"/> はこの型を伸ばす
+/// 集中育成のメニュー名（<c>TrainingMenu</c>。複数なら等分）。
+/// </summary>
+public sealed record GrowthArchetypeSpec(string Id, string Label, IReadOnlyList<string> High, IReadOnlyList<string> Low,
+    IReadOnlyList<string> Focus);
+
+/// <summary>相関の見張り（表示のみ・設計書25 段階7）。<see cref="Baseline"/> に無い台帳の Id＝後から足した能力だけが将来の赤の対象。</summary>
+public sealed record CorrelationWatch(double MaxAbsR, double MaxRise, IReadOnlyList<string> Baseline);
+
+/// <summary>育成の形の期待（設計書25 段階7・issue #2065・<c>growth_shape</c> セクション）。</summary>
+public sealed record GrowthShapeTargets
+{
+    /// <summary>型の上位／下位の幅（0.25＝上位25%・下位25%）。</summary>
+    public double Quantile { get; init; } = 0.25;
+    /// <summary>残る割合（卒業時の割合 ÷ 入学時の割合）の下限。</summary>
+    public double MinSurvival { get; init; } = 0.5;
+    public CorrelationWatch CorrelationWatch { get; init; } = new(0.7, 0.3, Array.Empty<string>());
+    public IReadOnlyList<GrowthArchetypeSpec> Archetypes { get; init; } = Array.Empty<GrowthArchetypeSpec>();
 }
 
 public static class BalanceTargetsLoader
@@ -367,8 +421,32 @@ public static class BalanceTargetsLoader
                 throw new InvalidDataException($"ability_sensitivity.inert_exempt.{id}: 理由が要る");
             exempt[id] = reason;
         }
+        var pairs = new List<AbilityPairSpec>();
+        foreach (var p in t.Pairs ?? new List<PairDto>())
+        {
+            if (string.IsNullOrWhiteSpace(p.A) || string.IsNullOrWhiteSpace(p.B))
+                throw new InvalidDataException("ability_sensitivity.pairs: a と b が要る");
+            pairs.Add(new AbilityPairSpec(p.A.Trim(), p.B.Trim()));
+        }
+        static ExtremeTargets? Extremes(ExtremesDto? e)
+        {
+            if (e is null) return null;
+            var x = new ExtremeTargets();
+            return new ExtremeTargets
+            {
+                BattingAverage = e.BattingAverage?.ToBand() ?? x.BattingAverage,
+                StrikeoutRate = e.StrikeoutRate?.ToBand() ?? x.StrikeoutRate,
+                WalkRate = e.WalkRate?.ToBand() ?? x.WalkRate,
+                HomeRunRate = e.HomeRunRate?.ToBand() ?? x.HomeRunRate,
+                RunsPerGame = e.RunsPerGame?.ToBand() ?? x.RunsPerGame,
+                All = Extremes(e.All),
+            };
+        }
+        var extremes = Extremes(t.Extremes);
         return new AbilitySensitivityTargets
         {
+            Pairs = pairs,
+            Extremes = extremes,
             NoiseRuns = t.NoiseRuns ?? d.NoiseRuns,
             Abilities = abilities,
             KnownDefects = (t.KnownDefects ?? new List<KnownDefectDto>())
@@ -377,6 +455,38 @@ public static class BalanceTargetsLoader
             VelocityLadderMinDrop = t.VelocityLadderMinDrop ?? d.VelocityLadderMinDrop,
             RepertoireMinDrop = t.RepertoireMinDrop ?? d.RepertoireMinDrop,
             InertExempt = exempt,
+        };
+    }
+
+    public static GrowthShapeTargets LoadGrowthShapeFromFile(string path) => ParseGrowthShape(File.ReadAllText(path));
+
+    public static GrowthShapeTargets ParseGrowthShape(string yaml)
+    {
+        var t = Root(yaml).GrowthShape;
+        if (t is null) return new GrowthShapeTargets();
+        var d = new GrowthShapeTargets();
+        var archetypes = new List<GrowthArchetypeSpec>();
+        foreach (var a in t.Archetypes ?? new List<GrowthArchetypeDto>())
+        {
+            if (string.IsNullOrWhiteSpace(a.Id))
+                throw new InvalidDataException("growth_shape.archetypes: id が要る");
+            if ((a.High?.Count ?? 0) + (a.Low?.Count ?? 0) < 2)
+                throw new InvalidDataException($"growth_shape.archetypes.{a.Id}: high と low を合わせて2つ以上要る（尖りは2つの能力の差）");
+            if ((a.Focus?.Count ?? 0) == 0)
+                throw new InvalidDataException($"growth_shape.archetypes.{a.Id}: focus（集中育成のメニュー）が要る");
+            archetypes.Add(new GrowthArchetypeSpec(a.Id.Trim(), a.Label ?? a.Id,
+                a.High ?? new List<string>(), a.Low ?? new List<string>(), a.Focus!));
+        }
+        var w = t.CorrelationWatch;
+        return new GrowthShapeTargets
+        {
+            Quantile = t.Quantile ?? d.Quantile,
+            MinSurvival = t.MinSurvival ?? d.MinSurvival,
+            CorrelationWatch = w is null
+                ? d.CorrelationWatch
+                : new CorrelationWatch(w.MaxAbsR ?? d.CorrelationWatch.MaxAbsR, w.MaxRise ?? d.CorrelationWatch.MaxRise,
+                    w.Baseline ?? new List<string>()),
+            Archetypes = archetypes,
         };
     }
 
@@ -482,6 +592,34 @@ public static class BalanceTargetsLoader
 
         [YamlMember(Alias = "ability_sensitivity")]
         public AbilitySensitivityDto? AbilitySensitivity { get; set; }
+
+        [YamlMember(Alias = "growth_shape")]
+        public GrowthShapeDto? GrowthShape { get; set; }
+    }
+
+    private sealed class GrowthShapeDto
+    {
+        public double? Quantile { get; set; }
+        public double? MinSurvival { get; set; }
+        public CorrelationWatchDto? CorrelationWatch { get; set; }
+        public List<GrowthArchetypeDto>? Archetypes { get; set; }
+    }
+
+    private sealed class CorrelationWatchDto
+    {
+        [YamlMember(Alias = "max_abs_r")]
+        public double? MaxAbsR { get; set; }
+        public double? MaxRise { get; set; }
+        public List<string>? Baseline { get; set; }
+    }
+
+    private sealed class GrowthArchetypeDto
+    {
+        public string? Id { get; set; }
+        public string? Label { get; set; }
+        public List<string>? High { get; set; }
+        public List<string>? Low { get; set; }
+        public List<string>? Focus { get; set; }
     }
 
     private sealed class AbilitySensitivityDto
@@ -492,6 +630,24 @@ public static class BalanceTargetsLoader
         public double? VelocityLadderMinDrop { get; set; }
         public double? RepertoireMinDrop { get; set; }
         public Dictionary<string, string>? InertExempt { get; set; }
+        public List<PairDto>? Pairs { get; set; }
+        public ExtremesDto? Extremes { get; set; }
+    }
+
+    private sealed class PairDto
+    {
+        public string? A { get; set; }
+        public string? B { get; set; }
+    }
+
+    private sealed class ExtremesDto
+    {
+        public BandDto? BattingAverage { get; set; }
+        public BandDto? StrikeoutRate { get; set; }
+        public BandDto? WalkRate { get; set; }
+        public BandDto? HomeRunRate { get; set; }
+        public BandDto? RunsPerGame { get; set; }
+        public ExtremesDto? All { get; set; }
     }
 
     private sealed class AbilityDto

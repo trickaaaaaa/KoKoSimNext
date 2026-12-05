@@ -253,7 +253,7 @@ public sealed class PitcherArchetypeTests
             runsAllowed[a] = MeasureArchetype(a, ctx, games: 2400).RunsAllowed;
         var text = string.Join(" / ", runsAllowed.Select(kv => $"{PitcherArchetypes.Label(kv.Key)}{kv.Value:F2}"));
 
-        // 剛腕だけは中立の例外（issue #908・オーナー決定 2026-11-14）: 制球G・F（割合0.55）では球速もキレもほぼ上限まで
+        // 剛腕だけは中立の例外（issue #908・オーナー決定 2026-11-14）: 制球G・F（割合0.55。issue #1988 で 0.58＋キレ+30）では球速もキレもほぼ上限まで
         // 上げても揃わない＝「平均すると少し弱いが、当たる日は三振の山」。強すぎず・弱すぎずを別に見張る
         // （実測 Lv68: 基準3.50 / 剛腕3.79。issue #976 後: 基準3.39 / 剛腕3.63）。
         var neutral = runsAllowed.Where(kv => kv.Key != PitcherArchetype.Flamethrower).Select(kv => kv.Value).ToList();

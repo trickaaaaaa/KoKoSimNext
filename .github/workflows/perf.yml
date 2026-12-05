@@ -1,0 +1,68 @@
+name: perf
+
+# 時間計測のテスト（Category=Perf）を、ランナー上で単独で回す（issue #2031）。
+#
+# 経過時間を測るテスト（Trace_OverheadDoesNotBlowUp）は、同じランナーで重いテストと重なると
+# CPU の取り合いでぶれ、変更と無関係に engine-ci を赤くした。そこで engine-ci から外し、ここで毎日1回回す。
+#   - 別 workflow にするのは engine-ci の main の結論を汚さないため（夜間エージェントの
+#     「main の直近 CI が赤」判定は engine-ci だけを見る）。この workflow が赤でも夜間は止まらない
+#   - 上限はゆるめない。赤なら Issue を立てる（notify）
+on:
+  workflow_dispatch:
+  # 19:00 UTC＝04:00 JST（engine-ci の毎日の全 Heavy の 1 時間後。重ならない）
+  schedule:
+    - cron: "0 19 * * *"
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  perf:
+    name: perf (Category=Perf)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore engine/KokoSim.sln
+
+      - name: Build
+        run: dotnet build engine/KokoSim.sln --configuration Release --no-restore
+
+      - name: Test
+        run: >
+          dotnet test engine/KokoSim.sln --configuration Release --no-build
+          --filter "Category=Perf"
+
+  # 赤なら Issue を立てる。同じ題の Issue が開いていればコメントを足すだけ（engine-ci の notify-nightly と同じ作り）
+  notify:
+    name: notify (perf failed)
+    needs: perf
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update issue
+        run: |
+          title="毎日の時間計測（perf）が main で赤"
+          body="main の毎日の時間計測（Category=Perf）が赤になりました: ${RUN_URL}
+          まず手元で単独に回し直してください: dotnet test engine/ -c Release --filter \"Category=Perf\"
+          単独でも上限（15%）を超えるなら観測まわりの本物の悪化、単独で正常ならランナーのゆらぎです（その場合は上限でなく計測を直す。issue #2031）。
+          engine-ci とは別の workflow なので、夜間エージェントの停止条件にはなりません。"
+          num="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number')"
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body "まだ赤です: ${RUN_URL}"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

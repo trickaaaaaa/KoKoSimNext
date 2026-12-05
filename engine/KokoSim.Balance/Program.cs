@@ -41,10 +41,14 @@ internal static class CommandLine
             "simulate-tiers" => RunSimulateTiers(args[1..]),
             "defense-sensitivity" => RunDefenseSensitivity(args[1..]),
             "ability-sweep" => RunAbilitySweep(args[1..]),
+            "ability-readability" => RunAbilityReadability(args[1..]),
             "save-growth" => RunSaveGrowth(args[1..]),
+            "growth-shape" => RunGrowthShape(args[1..]),
             "skill-acquisition" => RunSkillAcquisition(args[1..]),
             "pitch-around" => RunPitchAround(args[1..]),
+            "sidearm-profile" => RunSidearmProfile(args[1..]),
             "calibrate" => RunCalibrate(args[1..]),
+            "auto-calibrate" => RunAutoCalibrate(args[1..]),
             "infield-timing" => RunInfieldTiming(args[1..]),
             "infield-hit-profile" => RunInfieldTiming(args[1..], profile: true),
             "corner-line-profile" => RunCornerLineProfile(args[1..]),
@@ -61,6 +65,7 @@ internal static class CommandLine
             "over-the-head" => RunOverTheHead(args[1..]),
             "home-throws" => RunHomeThrows(args[1..]),
             "pitcher-role-calibration" => RunPitcherRoleCalibration(args[1..]),
+            "monkey" => KokoSim.Balance.Monkey.MonkeyCommand.Run(args[1..]),
             _ => Fail($"未知のコマンド: {args[0]}"),
         };
     }
@@ -83,6 +88,9 @@ internal static class CommandLine
                 case "--scenario": o = o with { ScenarioId = RequireValue(args, ref i) }; break;
                 case "--force": o = o with { Force = RequireValue(args, ref i) }; break;
                 case "--measure": o = o with { MeasureOverhead = true }; break;
+                case "--ability":
+                    o = o with { Abilities = o.Abilities.Append(KokoSim.Balance.Debugging.TraceCommand.ParseAbility(RequireValue(args, ref i))).ToArray() };
+                    break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
         }
@@ -144,6 +152,52 @@ internal static class CommandLine
         return 0;
     }
 
+    /// <summary>帯がずれたときの係数探し（issue #2069）。対応表 data/calibration-map.yaml の係数だけを動かす。</summary>
+    private static int RunAutoCalibrate(string[] args)
+    {
+        var o = new KokoSim.Balance.Calibration.AutoCalibrateCommand.Options();
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--map": o = o with { MapPath = RequireValue(args, ref i) }; break;
+                case "--coefficients": o = o with { CoefficientsPath = RequireValue(args, ref i) }; break;
+                case "--targets": o = o with { TargetsPath = RequireValue(args, ref i) }; break;
+                case "--seed":
+                case "--seeds":
+                    o = o with
+                    {
+                        Seeds = RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                            .Select(x => ulong.Parse(x, CultureInfo.InvariantCulture)).ToArray(),
+                    };
+                    break;
+                case "--at-bats": o = o with { AtBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--games": o = o with { Games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--budget-sec": o = o with { BudgetSec = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--trials": o = o with { TrialsPath = RequireValue(args, ref i) }; break;
+                case "--resume": o = o with { Resume = true }; break;
+                case "--report": o = o with { ReportPath = RequireValue(args, ref i) }; break;
+                case "--apply": o = o with { Apply = true }; break;
+                case "--recenter": o = o with { Recenter = true }; break;
+                case "--max-sweeps": o = o with { MaxSweeps = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--max-evals": o = o with { MaxEvals = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--only":
+                    o = o with
+                    {
+                        Only = new System.Collections.Generic.HashSet<string>(
+                            RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)),
+                    };
+                    break;
+                case "--verify-at-bats": o = o with { VerifyAtBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--verify-games": o = o with { VerifyGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--no-verify": o = o with { VerifyAtBats = 0, VerifyGames = 0 }; break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        if (o.Seeds.Count == 0) return Fail("--seeds が空です。");
+        return KokoSim.Balance.Calibration.AutoCalibrateCommand.Run(o);
+    }
+
     /// <summary>
     /// 低ティア帯・非対称マッチの得点環境の計測（issue #536 Phase 1）。**係数も帯も動かさない**。
     /// 既存の <c>simulate-games</c> は平均的なチーム同士しか測っていないので、ティア格子と
@@ -199,6 +253,29 @@ internal static class CommandLine
     /// 統計帯は平均的なチーム同士しか測らないので、効いていない／逆向きの能力は帯が緑のまま残る。
     /// </summary>
     /// <summary>くさい所（issue #872）の効果測定: 強打者×制球3段で「方針なし／くさい所」を比べる。</summary>
+    private static int RunSidearmProfile(string[] args)
+    {
+        var atBats = 100_000;
+        var seed = 42UL;
+        string? reportPath = null;
+        string? coefficientsPath = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--atbats": atBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        var report = SidearmProfile.Report(atBats, seed, coefficientsPath);
+        if (reportPath is not null) WriteReportFile(reportPath, report);
+        Console.WriteLine(report);
+        return 0;
+    }
+
     private static int RunPitchAround(string[] args)
     {
         var atBats = 200_000;
@@ -261,6 +338,8 @@ internal static class CommandLine
         System.Collections.Generic.HashSet<string>? only = null;
         var metrics = false;
         var steps = AbilitySweep.LadderSteps;
+        var pairs = false;
+        var extremes = false;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -270,6 +349,10 @@ internal static class CommandLine
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 case "--targets": targetsPath = RequireValue(args, ref i); break;
+                // 能力の組み合わせ（設計書25 段階5）: yaml の pairs の四隅。付けるとその章だけ出す（20/80 の掃引は --metrics を足したときだけ）。
+                case "--pairs": pairs = true; break;
+                // 極端な値（設計書25 段階5）: 台帳の能力を表示1／99にして健全範囲を見る。
+                case "--extremes": extremes = true; break;
                 // 能力×指標の表（設計書25 段階2）: 段を5つに増やし、設計書24 の指標を全部出す（約2.5倍の時間）。
                 case "--metrics": metrics = true; break;
                 // 段の数（--metrics のとき・既定5）。2＝両端だけ＝Heavy の能力感度（AbilitySensitivityTests）と同じ測り方。
@@ -283,13 +366,74 @@ internal static class CommandLine
         targetsPath ??= System.IO.File.Exists("data/balance-targets.yaml") ? "data/balance-targets.yaml" : null;
         var targets = targetsPath is null ? null : BalanceTargetsLoader.LoadAbilitySensitivityFromFile(targetsPath);
 
-        var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics, steps);
-        var report = AbilitySweep.Report(result, targets);
-        if (metrics) report += AbilityMetricMatrix.Report(result);
+        var report = "";
+        if (!(pairs || extremes) || metrics)
+        {
+            var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics, steps);
+            report = AbilitySweep.Report(result, targets);
+            if (metrics) report += AbilityMetricMatrix.Report(result);
+        }
+        if (pairs)
+        {
+            if (targets is null) return Fail("--pairs には balance-targets.yaml（--targets）が要ります。");
+            report += AbilityPairSweep.Report(AbilityPairSweep.Run(targets.Pairs, games, seed, coefficientsPath, only), targets);
+        }
+        if (extremes)
+        {
+            report += AbilityExtremes.Report(AbilityExtremes.Run(games, seed, coefficientsPath, only), targets);
+        }
         if (reportPath is not null)
         {
             WriteReportFile(reportPath, report);
             Console.WriteLine($"能力感度レポートを書き出しました: {reportPath}");
+        }
+        else
+        {
+            Console.WriteLine(report);
+        }
+        return 0;
+    }
+
+    /// <summary>見えない能力の読み取りやすさの表（設計書25 段階6）。能力×指標の表（5段）と「能力で決まる分」を合わせる。</summary>
+    private static int RunAbilityReadability(string[] args)
+    {
+        var games = 500;
+        var spreadGames = 3200;
+        var seed = 42UL;
+        string? reportPath = null;
+        string? coefficientsPath = null;
+        string? targetsPath = null;
+        System.Collections.Generic.HashSet<string>? only = null;
+        var o = new AbilityReadability.Options();
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--spread-games": spreadGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
+                case "--targets": targetsPath = RequireValue(args, ref i); break;
+                case "--only": only = new System.Collections.Generic.HashSet<string>(
+                    RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
+                case "--delta": o = o with { Delta = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--official-games": o = o with { OfficialGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--practice-games": o = o with { PracticeGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--ace-share": o = o with { AceShare = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        targetsPath ??= System.IO.File.Exists("data/balance-targets.yaml") ? "data/balance-targets.yaml" : null;
+        var targets = targetsPath is null ? null : BalanceTargetsLoader.LoadAbilitySensitivityFromFile(targetsPath);
+
+        var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics: true);
+        var spreads = AnalyticsProfile.MetricSpreads(spreadGames, seed);
+        var report = AbilityReadability.Report(result, targets, o, spreads, spreadGames);
+        if (reportPath is not null)
+        {
+            WriteReportFile(reportPath, report);
+            Console.WriteLine($"読み取りやすさのレポートを書き出しました: {reportPath}");
         }
         else
         {
@@ -324,6 +468,49 @@ internal static class CommandLine
         {
             Console.WriteLine(report);
         }
+        return 0;
+    }
+
+    /// <summary>育成の形（設計書25 段階7・issue #2065）: 練習の当て方ごとに新入生を育て、相関・尖った型の割合・強さを出す。</summary>
+    private static int RunGrowthShape(string[] args)
+    {
+        var o = new GrowthShape.Options();
+        string? reportPath = null;
+        string? targetsPath = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--years": o = o with { Years = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--schools": o = o with { Schools = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--games-per-school": o = o with { GamesPerSchool = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--diagnose-games": o = o with { DiagnoseGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--judge-schools": o = o with { JudgeSchools = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--seed": o = o with { Seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--coefficients": o = o with { CoefficientsPath = RequireValue(args, ref i) }; break;
+                case "--targets": targetsPath = RequireValue(args, ref i); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        targetsPath ??= FindDataFile("balance-targets.yaml");
+        var targets = BalanceTargetsLoader.LoadGrowthShapeFromFile(targetsPath);
+        var result = GrowthShape.Run(o, targets);
+        var report = GrowthShape.Report(result);
+        if (reportPath is not null)
+        {
+            WriteReportFile(reportPath, report);
+            Console.WriteLine($"育成の形のレポートを書き出しました: {reportPath}");
+        }
+        else
+        {
+            Console.WriteLine(report);
+        }
+        foreach (var f in GrowthShape.Failures(result.Shares, targets.MinSurvival))
+            Console.WriteLine($"残る割合が基準を下回った型（seed {o.Seed}・{o.Schools}校）: {f.Spec.Label}（{f.Regimen}）{f.Survival:0.00}");
+        foreach (var j in result.Judged ?? Array.Empty<GrowthShape.SeedAverage>())
+            if (j.Survival < targets.MinSurvival)
+                Console.WriteLine($"Heavy と同じ判定で下回った型: {j.Spec.Label}（{j.Regimen}）{j.Survival:0.00}");
         return 0;
     }
 
@@ -1122,6 +1309,7 @@ internal static class CommandLine
         Console.WriteLine("  simulate-games  [--games N]   [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--stadium ID] [--weather] [--tactics]");
         Console.WriteLine("  over-the-head   [--at-bats N] [--seed S] [--report path] [--stadium ID]   # 「頭を越えた！」字幕の対象打球の実測（issue #1738・計測のみ）");
         Console.WriteLine("  pitcher-role-calibration [--cohorts N] [--seed S] [--report path] [--coefficients path]   # 入部時点の投手寄り率の実測（issue #1792・計測のみ）");
+        Console.WriteLine("  monkey [--seed S] [--minutes M] [--max-cases N] [--kinds match,illegal,save,nation] [--corpus path] [--report path] [--json path] [--replay mk1:...]   # 乱打して壊れ方を探す（設計書26・issue #2077）");
         Console.WriteLine("  analytics-profile [--games N] [--seed S] [--skills-only] [--report path]");
         Console.WriteLine("  hr-measure      [--games N]   [--seed S] [--report path] [--save path/to.sav] [--only id,id] [--coefficients path]");
         Console.WriteLine("                  # 本塁打の実測（issue #1014・計測のみ）: 帯の条件／球場別／季節の気温／実ゲーム条件（県大会・甲子園）／ティア格子／監督の試合");
@@ -1130,9 +1318,20 @@ internal static class CommandLine
         Console.WriteLine("                  # ティア格子（強度30〜60の総当たり）＋実プレイの自校vs相手校＋ランク式の食い違い（issue #536・計測のみ）");
         Console.WriteLine("  defense-sensitivity [--games N] [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--cache path] [--budget-sec S]");
         Console.WriteLine("                  # 走力・守備を20/50/80/100に固定した守備側の失点・BABIP・アウト率＋打撃±30との比較（issue #832・計測のみ）");
+        Console.WriteLine("  sidearm-profile [--atbats N] [--seed S] [--report path] [--coefficients ...]   # 投法（サイドスロー）の効き目（issue #1974）");
         Console.WriteLine("  pitch-around    [--atbats N] [--seed S] [--report path] [--coefficients ...]   # くさい所（縁狙い）の効果測定（issue #872）");
+        Console.WriteLine("  auto-calibrate  [--map data/calibration-map.yaml] [--coefficients ...] [--targets ...] [--seeds 42] [--at-bats 6000] [--games 400]");
+        Console.WriteLine("                  [--budget-sec S] [--trials out/auto-calibrate-trials.json] [--resume] [--report out/auto-calibrate.md] [--apply]");
+        Console.WriteLine("                  [--recenter] [--only id,id] [--max-sweeps 4] [--max-evals 10] [--verify-at-bats 10000] [--verify-games 1000] [--no-verify]");
+        Console.WriteLine("                  # 帯がずれたとき、対応表の係数だけを動かして帯の中心へ戻す（issue #2069）。既定は差分だけ・--apply で YAML と C# 既定へ書く");
+        Console.WriteLine("                  # 前提: AbilitySensitivityTests（能力の効き・逆向き）が緑。終了コード 0=帯の中／2=時間切れ（--resume で続き）／3=人に戻す");
         Console.WriteLine("  ability-sweep   [--games N]   [--seed S] [--report path] [--coefficients ...] [--targets data/balance-targets.yaml] [--only id,id] [--metrics] [--steps N]");
+        Console.WriteLine("                  [--pairs] [--extremes]   # 組み合わせ（yaml の pairs の四隅）／極端な値（表示1・99）の章だけ出す（設計書25 段階5）");
         Console.WriteLine("                  # 能力を1つずつ20/80に振り結果が動くかを見る（issue #840・片側だけ変更・先攻後攻入れ替え）");
+        Console.WriteLine("  ability-readability [--games N] [--spread-games N] [--seed S] [--report path] [--only id,id] [--delta 10] [--official-games 10] [--practice-games 15] [--ace-share 0.5]");
+        Console.WriteLine("                  # 見えない能力の読み取りやすさ（主指標を何年で読めるか・ほかの能力との混ざり・能力で決まる分。設計書25 段階6・計測のみ）");
+        Console.WriteLine("  growth-shape    [--years 3] [--schools 400] [--games-per-school 10] [--diagnose-games 400] [--judge-schools 2000] [--seed S] [--report path] [--targets data/balance-targets.yaml]");
+        Console.WriteLine("                  # 育成の形: 練習の当て方ごとに新入生を育て、能力の相関・尖った型の割合・尖った育て方の強さを出す（設計書25 段階7・#2065）");
         Console.WriteLine("  save-growth     [--years 10,30,50] [--seed S] [--report path]");
         Console.WriteLine("  skill-acquisition [--schools 100] [--seed S] [--report path]   特殊能力の後天習得・克服・開示の頻度（#1471）");
         Console.WriteLine("                  # 長年プレイのセーブの大きさ・保存/読込の時間（卒業生を丸ごと持つ旧方式と名前の表の新方式・issue #1414）");
@@ -1145,6 +1344,7 @@ internal static class CommandLine
         Console.WriteLine("  # デバッグ観測（設計書17）");
         Console.WriteLine("  trace           [--games N] [--seed S] [--out out/trace.jsonl] [--only game|pitch|pa|end]");
         Console.WriteLine("                  [--coefficients ...] [--stadium ID] [--tactics] [--scenario ID] [--force NAME] [--measure]");
+        Console.WriteLine("                  [--ability id=値 ...]   # 能力を指定した均一チーム（遠征校だけ・地元校は全員50）で回す。Id は能力の台帳（例: discipline=80）");
         Console.WriteLine("  trace-diff      --a out/before.jsonl --b out/after.jsonl [--report out/diff.md]");
         Console.WriteLine("                  # 最初に食い違った球と分布差を出す。食い違いがあれば終了コード2");
     }

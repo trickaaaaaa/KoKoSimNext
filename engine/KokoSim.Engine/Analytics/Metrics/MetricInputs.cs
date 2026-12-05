@@ -60,6 +60,7 @@ public sealed record BattingCounts
 public sealed record PitchingCounts
 {
     public int Games { get; init; }
+    public int GamesStarted { get; init; }
     public int Outs { get; init; }
     public int BattersFaced { get; init; }
     public int Hits { get; init; }
@@ -72,7 +73,7 @@ public sealed record PitchingCounts
 
     public static PitchingCounts From(PitchingStatLine s) => new()
     {
-        Games = s.Games, Outs = s.Outs, BattersFaced = s.BattersFaced, Hits = s.Hits, HomeRuns = s.HomeRunsAllowed,
+        Games = s.Games, GamesStarted = s.GamesStarted, Outs = s.Outs, BattersFaced = s.BattersFaced, Hits = s.Hits, HomeRuns = s.HomeRunsAllowed,
         Walks = s.Walks, HitBatters = s.HitBatters, StrikeOuts = s.StrikeOuts, Runs = s.Runs, EarnedRuns = s.EarnedRuns,
     };
 }
@@ -106,6 +107,10 @@ public sealed class MetricInputs
     public IReadOnlyList<PlateAppearanceEvent> Faced { get; private set; } = new List<PlateAppearanceEvent>();
     /// <summary>投げた球（R4）。球種が指定されていれば、その球種だけ。</summary>
     public IReadOnlyList<PitchEvent> Thrown { get; private set; } = new List<PitchEvent>();
+    /// <summary>投げた球の回転数[rpm]（<see cref="Thrown"/> のうち、その試合の見出しに投手×球種の行がある球だけ）。記録の値＝<see cref="Match.Pitching.PitchSpinModel"/> の値。</summary>
+    public IReadOnlyList<double> ThrownSpinRpm { get; private set; } = new List<double>();
+    /// <summary>投げた球と、その試合の見出しにある投手の投げ方の行（<see cref="Thrown"/> のうち行がある球だけ。E3・E6〜E8）。</summary>
+    public IReadOnlyList<(PitchEvent Pitch, PitcherReleaseLine Release)> ThrownReleases { get; private set; } = new List<(PitchEvent, PitcherReleaseLine)>();
     /// <summary>投げた球の総数（R4・全球種）。</summary>
     public int AllThrown { get; private set; }
 
@@ -153,15 +158,20 @@ public sealed class MetricInputs
 
         List<PlateAppearanceEvent> pas = new(), faced = new();
         List<PitchEvent> seen = new(), thrown = new();
+        var thrownSpin = new List<double>();
+        var thrownRelease = new List<(PitchEvent, PitcherReleaseLine)>();
         var balls = new List<(BattedBallEvent, Handedness)>();
         List<int> batTiers = new(), pitTiers = new();
-        int batGames = 0, pitGames = 0, steals = 0, caught = 0, errors = 0, outs = 0, all = 0, scored = 0, allowed = 0, earned = 0;
+        int batGames = 0, pitGames = 0, starts = 0, steals = 0, caught = 0, errors = 0, outs = 0, all = 0, scored = 0, allowed = 0, earned = 0;
         foreach (var g in games)
         {
             var away = IsAway(g);
             var own = g.Header.SchoolId == school;
             var (batOk, pitOk) = (q.Splits.All(s => s.PassesGame(batCtx, g)), q.Splits.All(s => s.PassesGame(pitCtx, g)));
             var (batted, pitched) = (false, false);
+            Dictionary<PitchType, double>? spins = null;
+            PitcherReleaseLine? release = null;
+            var releaseLooked = false;
             foreach (var pa in g.PlateAppearances)
             {
                 if (pa.IsTop == away)
@@ -184,7 +194,12 @@ public sealed class MetricInputs
                         pitched = true;
                         if (!IsCounted(p)) continue;
                         all++;
-                        if (q.PitchType is null || p.Type == q.PitchType) thrown.Add(p);
+                        if (q.PitchType is not null && p.Type != q.PitchType) continue;
+                        thrown.Add(p);
+                        spins ??= SpinsOf(g, away, id);
+                        if (spins.TryGetValue(p.Type, out var rpm)) thrownSpin.Add(rpm);
+                        if (!releaseLooked) { release = ReleaseOf(g, away, id); releaseLooked = true; }
+                        if (release is { } rl) thrownRelease.Add((p, rl));
                     }
                     if (!pa.IsResolved || pa.PitcherId != id || !Pa(pitCtx, pa)) continue;
                     pitched = true;
@@ -212,7 +227,11 @@ public sealed class MetricInputs
                 if (pitOk) { allowed += l.Allowed; earned += l.EarnedAllowed; }
             }
             if (batted) batGames++;
-            if (pitched) pitGames++;
+            if (pitched)
+            {
+                pitGames++;
+                if (g.PlateAppearances.FirstOrDefault(pa => pa.IsTop != away)?.PitcherId == id) starts++;
+            }
         }
 
         var (batLine, pitLine, fieldLine) = q.Splits.Count == 0 ? CountersOf(ownStats, q) : (null, null, null);
@@ -221,7 +240,7 @@ public sealed class MetricInputs
         var byGame = paless && q.PitchType is null;
         var recorded = new PitchingCounts
         {
-            Games = pitGames, Outs = outs, BattersFaced = faced.Count, Hits = facedCounts.Hits, HomeRuns = facedCounts.HomeRuns,
+            Games = pitGames, GamesStarted = starts, Outs = outs, BattersFaced = faced.Count, Hits = facedCounts.Hits, HomeRuns = facedCounts.HomeRuns,
             Walks = facedCounts.Walks, HitBatters = facedCounts.HitByPitches, StrikeOuts = facedCounts.StrikeOuts,
             Runs = byGame ? allowed : (int?)null, EarnedRuns = byGame ? earned : (int?)null,
         };
@@ -231,9 +250,26 @@ public sealed class MetricInputs
             Batting = batLine is not null ? BattingCounts.From(batLine) : BattingCounts.From(pas, batGames, steals, caught) with { Runs = paless ? scored : (int?)null },
             Pitching = pitLine is not null ? PitchingCounts.From(pitLine) : recorded, RecordedPitching = recorded,
             Errors = fieldLine?.Errors ?? errors,
-            Pas = pas, Seen = seen, Balls = balls, Faced = faced, Thrown = thrown, AllThrown = all,
+            Pas = pas, Seen = seen, Balls = balls, Faced = faced, Thrown = thrown, ThrownSpinRpm = thrownSpin, ThrownReleases = thrownRelease, AllThrown = all,
             BattingOpponentTiers = batTiers, PitchingOpponentTiers = pitTiers,
         };
+    }
+
+    /// <summary>その試合でその投手が投げうる球種ごとの回転数。</summary>
+    private static Dictionary<PitchType, double> SpinsOf(GameEventLog g, bool isAway, int playerId)
+    {
+        var map = new Dictionary<PitchType, double>();
+        foreach (var s in g.Header.Spins)
+            if (s.IsAway == isAway && s.PlayerId == playerId) map.TryAdd(s.Type, s.Rpm);
+        return map;
+    }
+
+    /// <summary>その試合のその投手の投げ方の行（無ければ null）。</summary>
+    private static PitcherReleaseLine? ReleaseOf(GameEventLog g, bool isAway, int playerId)
+    {
+        foreach (var l in g.Header.Releases)
+            if (l.IsAway == isAway && l.PlayerId == playerId) return l;
+        return null;
     }
 
     /// <summary>既存の成績カウンタ（自校の選手だけ）。無ければ null＝記録から数える。</summary>

@@ -6,6 +6,9 @@ paths:
 # engine テストの書き方（日常ループを遅くしない）
 
 - **数百試合以上のフルゲームループを回す統計テストは Heavy に置く**（fast 側の膨張防止。issue #361）。
+- **経過時間そのものを測るテストは Heavy にも fast にも置かず `[Trait("Category","Perf")]`**（issue #2031）。
+  他のテストと CPU を取り合うとぶれて、変更と無関係に赤くなる（`Trace_OverheadDoesNotBlowUp` が 4 日に 4 回）。
+  日常ループ・CI の fast/heavy は `Category!=Heavy&Category!=Perf` で外し、`.github/workflows/perf.yml` が毎日1回・単独で回す。
 - **xUnit は同じクラスのテスト（Theory の各ケースも）を直列に回す**＝1クラスが重いと、それだけで日常ループの
   壁時間が決まる（issue #639: `SkipDelegateAlwaysEndsTests` の3ケースが直列426秒で、日常ループが7分台になっていた）。
   fast に残す重いテストは、中身を `Parallel.For` で並列化する（押下点・シードごとに状態を作り直して独立にする）。

@@ -25,14 +25,30 @@ public sealed record PitchingCoefficients
     public double ControlSigmaExtraBelowCmPerPoint { get; init; } = 0.27;
 
     /// <summary>
+    /// 制球50超の側だけに足す散布σの傾き[cm/能力1]（issue #1988）。σ から この値×(C−50) を引く（=50超でσが
+    /// さらに縮む）。50未満の側（<see cref="ControlSigmaExtraBelowCmPerPoint"/>・issue #1589）は変えない対称の非対称項。
+    /// Zone%/F-Strike% は σ の飽和曲線（頭打ち）に乗るため、一次式の傾き一本だけだと 50→80 の伸びが 20→50 より
+    /// 頭打ちになる（後半÷前半 0.32〜0.40）。50超だけ追加でσを縮め、50超の伸びを強める（オーナー決定 2026-12-02）。
+    /// </summary>
+    ///
+    /// <para>0.25＝実測（ability-sweep --metrics・2000試合・pitcher_control 20→80）: Zone% 後半÷前半 0.32→0.73・
+    /// BB/9 0.25→0.34（8.80→1.29）。単独でこの値だけ上げると A/S投手 vs 格下打者（matchup grid）の四球が0へ消える
+    /// （walk-rate-floor-vs-elite-pitcher の再発）ため、<see cref="KokoSim.Engine.Match.Batting.BattingCoefficients.AimSpreadControlSlopePerPoint"/>
+    /// も 0.008→0.017 へ同時に上げて床を保つ（そちらのコメントに実測。0.017が上限＝0.018以上は別件の既存境界ケースに当たる）。
+    /// 0.30 超だと P90vsB75 の四球率が帯上限（0.13）を割る側へ振れる。</para>
+    public double ControlSigmaExtraAboveCmPerPoint { get; init; } = 0.25;
+
+    /// <summary>
     /// コントロール表示値(1〜100)から本塁面での投球散布の標準偏差σ[m]を求める。
-    /// 設計書02 §1.2: σ = 30 − C×0.22 [cm]（例: C50→19cm, C100→8cm）。制球50未満は ＋extra×(50−C)（issue #1589）。
+    /// 設計書02 §1.2: σ = 30 − C×0.22 [cm]（例: C50→19cm, C100→8cm）。制球50未満は ＋extraBelow×(50−C)（issue #1589）、
+    /// 制球50超は −extraAbove×(C−50)（issue #1988）。
     /// </summary>
     public double ControlSigmaMeters(int control) => ControlSigmaMeters(control, control);
 
     /// <summary>
     /// 試合中の実効制球 <paramref name="control"/>（疲れ・重圧込み）と、本来の制球 <paramref name="baseControl"/> から σ[m] を求める。
     /// 一次式は実効制球で、制球50未満の上乗せ（issue #1589）は本来の制球で決める＝ばてた好投手には上乗せが乗らない。
+    /// 50超の上乗せ（issue #1988）は実効制球で決める＝一次式と同じ扱い（疲れで50を割れば消える・従来と同じ一次式に戻る）。
     /// </summary>
     public double ControlSigmaMeters(int control, int baseControl)
     {
@@ -40,6 +56,10 @@ public sealed record PitchingCoefficients
         if (baseControl < 50)
         {
             cm += ControlSigmaExtraBelowCmPerPoint * (50 - baseControl);
+        }
+        if (control > 50)
+        {
+            cm -= ControlSigmaExtraAboveCmPerPoint * (control - 50);
         }
         if (cm < ControlSigmaMinCm)
         {
@@ -103,9 +123,11 @@ public sealed record PitchingCoefficients
     /// <summary>
     /// 投手センス→配球の質（設計書01 §1.3・issue #1472）。球種の選び分けに使う「バッテリーの配球力」を
     /// 捕手リード＋(投手センス−50)×これ とする（投手センスは効き Pitching 通し）。球威の上乗せ（<see cref="CatcherLeadStuffPerPoint"/>）には
-    /// 足さない＝効くのは選び方だけ。0で従来どおり（捕手リードだけ）。小さく始める（オーナー判断 2026-11-23）。
+    /// 足さない＝効くのは選び方だけ。0で従来どおり（捕手リードだけ）。
+    /// issue #2030（#1989・オーナー決定 2026-12-04 案A）: 0.5→4.0＝天井まで上げる。選び方のずれは
+    /// <see cref="LeadStraightShareMaxShift"/> が上限で、4.0 で ±1 に飽和する（10.0 でも結果は同じ）。目安は「±10 で約14年＝小さな味付け」。
     /// </summary>
-    public double PitcherSenseLeadWeight { get; init; } = 0.5;
+    public double PitcherSenseLeadWeight { get; init; } = 4.0;
 
     // === 回転のマッピング（設計書02 §2.1・設計書15 Phase E。式は PitchSpinModel に集約） ===
     // Issue #274: 球種分岐で有効軸を切り替える。
@@ -155,6 +177,22 @@ public sealed record PitchingCoefficients
         }
         return new PitchAxisCoefficients { Type = type, TiltDeg = 0.0, RpmScale = 1.0, SpeedRatio = 1.0 };
     }
+
+    // === 投法（サイドスロー, 設計書02 §2.2・issue #1974） ===
+    // 横手は全球種の回転軸(tilt_deg)を最寄りの純サイドスピン(±90°)側へ寄せる（0=バックスピン/180=トップスピンの
+    // 球（ストレート・フォーク）は腕側＝+90°を優先）。tiltが0の球（ストレート・フォーク）でも必ず正方向へ寄る＝
+    // ホップ・落差が減り、横変化が生まれる（<see cref="PitchSpinModel"/> 参照）。寄せ幅は±90を跨がないようクランプする
+    // （スライダー等、既に±90に近い球は伸びが小さい＝自然に頭打ち）。上手投げ(Overhand)・下手投げ(Underhand・別issue)は
+    // 常に0＝恒等（不変条件#1・#4。C#既定は data/coefficients.yaml pitching.sidearm_* と一致）。
+    /// <summary>横手の回転軸シフト量[deg]（0で上手投げと恒等）。</summary>
+    public double SidearmTiltShiftDeg { get; init; } = 25.0;
+    /// <summary>横手のスライダーの曲がる回転（rpm）の倍率（1.0で上手と同じ）。スライダーの軸は既に-80°で
+    /// <see cref="SidearmTiltShiftDeg"/> の寄せが10°で止まり横幅が増えないため、回転の量で横へ滑らせる（issue #1974）。</summary>
+    public double SidearmSliderRpmScale { get; init; } = 1.25;
+    /// <summary>横手のリリース高さ[m]（既定1.8mより低い。観測用の弾道（3D・タイムライン）にのみ効く＝判定は回転軸だけで決まる）。</summary>
+    public double SidearmReleaseHeightM { get; init; } = 1.1;
+    /// <summary>横手のリリース横オフセット[m]（投げ腕側。観測専用）。</summary>
+    public double SidearmReleaseLateralM { get; init; } = 0.65;
 
     // === 投手ギア「飛ばす/流す」（設計書02 §1.1f）。エンジンフック（既定Normal） ===
     /// <summary>飛ばす: 球速天井ボーナス[km/h]。</summary>

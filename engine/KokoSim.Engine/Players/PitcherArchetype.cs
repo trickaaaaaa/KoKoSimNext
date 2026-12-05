@@ -78,7 +78,7 @@ public sealed record PitcherArchetypeCoefficients
     /// 連動しつつ、いつも「その学校で一番荒れている」投手になる（地力45→G・68→F・99→D）。成長も地力側に足してから掛け直すので、
     /// 溢れた分は制球に回らない（<see cref="PitcherArchetypes.Apply"/>）。
     /// </summary>
-    public double FlamethrowerControlFactor { get; init; } = 0.55;
+    public double FlamethrowerControlFactor { get; init; } = 0.58;   // 0.55→0.58: issue #1988（data/coefficients.yaml のコメント参照）
     public double FlamethrowerControl { get; init; } = 0;
     public double FlamethrowerStamina { get; init; } = 0;
     /// <summary>
@@ -86,7 +86,7 @@ public sealed record PitcherArchetypeCoefficients
     /// 剛腕がバランス型より強くなった（Lv68 で −0.07〜−0.21）。オーナー決定（2026-11-15）「平均すると少し弱い」に戻すため +3 へ
     /// （実測 1200試合: 剛腕−バランス型 Lv55 +0.15・Lv68 +0.15・Lv80 +0.54。球速 +30・荒れ球はそのまま＝三振の山は残る）。
     /// </summary>
-    public double FlamethrowerPitchRank { get; init; } = 3;
+    public double FlamethrowerPitchRank { get; init; } = 30;   // 3→30: issue #1988
 
     // --- 精密機械: 球は遅いが四球をほとんど出さない（issue #908。実戦の失点が他の型と揃うよう実測で校正） ---
     public double PinpointVelocity { get; init; } = -24;

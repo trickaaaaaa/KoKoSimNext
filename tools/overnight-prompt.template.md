@@ -25,7 +25,7 @@
    - なお、issue 本文に具体的な指定（レイアウト・数値・挙動）が書かれていれば、その範囲内は「指定済み」として実装してよい。指定を超える部分だけ最小限の無難な実装に留め、PR 本文にその旨を書く。
 3. **実装する**: 現在いる作業ディレクトリは専用 worktree で、ブランチ `issue/__ISSUE__-agent` にいる（最新 main の tip から切られている）。そのまま実装する。
    - CLAUDE.md の不変条件・コーディング規約と、UIなら .claude/rules/ui.md、3Dなら .claude/rules/3d-character.md に必ず従う
-   - **テスト（非Heavy）は必ず**: `dotnet test engine/ -c Release --filter "Category!=Heavy"` を**前面（ブロッキング）で実行し、緑を確認する**。約2分。**必ず `-c Release`**（Debug は約17倍遅い・#361）。Bash ツールの `timeout` は `600000` を指定する（既定の2分では途中で切られる）。
+   - **テスト（非Heavy）は必ず**: `dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"` を**前面（ブロッキング）で実行し、緑を確認する**。約2分。**必ず `-c Release`**（Debug は約17倍遅い・#361）。Bash ツールの `timeout` は `600000` を指定する（既定の2分では途中で切られる）。
    - **バランスに触れたら Heavy も自分で回す**（前面で）: バランス係数・確率モデル・打席/守備/走塁の解決・`data/**` のYAML を触った場合は、Heavy を**2回に分けて前面（ブロッキング）で実行**する。Heavy は全部で約9〜10分あり、1回で流すと Bash ツールの上限（10分）に届いて切られるので、必ず次の2本に分け、それぞれ Bash ツールの `timeout` に `600000` を指定する（2026-11-21 実測: 前半 約4分・後半 約6分）:
      - 前半: `dotnet test engine/ -c Release --filter "Category=Heavy&(FullyQualifiedName~Balance.GameRegressionTests|FullyQualifiedName~Balance.BalanceRegressionTests|FullyQualifiedName~AbilitySensitivityTests|FullyQualifiedName~CaptureTimelinesCost)"`
      - 後半: `dotnet test engine/ -c Release --filter "Category=Heavy&FullyQualifiedName!~Balance.GameRegressionTests&FullyQualifiedName!~Balance.BalanceRegressionTests&FullyQualifiedName!~AbilitySensitivityTests&FullyQualifiedName!~CaptureTimelinesCost"`
@@ -34,6 +34,9 @@
      判定（両方の結果を合わせて）:
      - Heavy が**緑** → そのまま PR へ。
      - Heavy が**赤で、係数ノブの調整で許容帯（`data/balance-targets.yaml`）に収められる** → 調整して緑にしてから PR。
+       - 係数を手で探さない。まず帯と係数の対応表 `data/calibration-map.yaml` を見て、外れた帯の行があれば `dotnet run --project engine/KokoSim.Balance -c Release -- auto-calibrate --budget-sec 900 --report out/auto-calibrate.md` で探す（前面で・Bash の `timeout` は `600000`。時間切れ＝終了コード2なら同じコマンドに `--resume` を付けて続きから）。終了コード0なら `--resume --apply` で YAML と C# 既定へ書き、`bash tools/regen-determinism-baseline.sh` で指紋を作り直して Heavy をもう一度回す（issue #2069）
+       - 前提は `AbilitySensitivityTests` が緑であること（赤のまま係数で合わせると能力の不具合を隠す）
+       - **表に係数が無い・「届かない」・終了コード3（帯どうしがぶつかる・確かめで外れた）なら探索をやめて needs-human**（下の「帯そのものを動かさないと収まらない」と同じ手順。レポート `out/auto-calibrate.md` の表を issue に貼る）
      - Heavy が**赤で、帯そのものを動かさないと収まらない** → **帯を勝手に動かさず**、`gh issue edit __ISSUE__ --add-label needs-human` を付け、issue に「どの帯がどの値で外れたか・原因・『帯を動かす案』と『係数で収める案』それぞれの帰結」を日本語で具体的に書いて終了する（PR を作らない）。これが**文脈のある保留**で、朝オーナーが即決できる（ブラインドで PR を作って agent-failed にされるより有用）。
    - **絶対禁止: テストやビルドを「バックグラウンドで走らせて完了を待つ」こと**。`run_in_background` や末尾 `&` でコマンドを起動してターンを終える＝あなたはその瞬間に**プロセスごと消滅し、二度と再開しない**（通知は来ない・自動再開はしない＝作業消失の最頻原因）。**Heavy が遅くても必ず前面で終了を待て**。「一旦停止して完了通知を待つ」「後で自動的に再開する」は全て幻想。すべてのコマンドは前面で起動し、同じターン内で終了を待ってから次へ進むこと。
    - オーケストレータ（シェル）もマージ前に非Heavy＋Heavy を再実行する最終防波堤を持つが、それに丸投げしない。**帯を壊す変更は自分で気づいて上記の「文脈付き needs-human」で止める**こと（丸投げすると文脈なしの agent-failed になる）。

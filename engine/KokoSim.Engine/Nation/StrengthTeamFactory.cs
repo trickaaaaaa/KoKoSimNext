@@ -339,6 +339,12 @@ public static class StrengthTeamFactory
     /// <summary>投手センス（issue #1472）の Fork ソルト（性格・潜在投手・精神系と別ストリーム＝主RNG非消費）。</summary>
     private const ulong PitcherSenseSalt = 0x5E45_0000_0000_0000UL;
 
+    /// <summary>投法（サイドスロー, issue #1974）の Fork ソルト（他ストリームと別＝主RNG非消費）。</summary>
+    private const ulong ThrowingStyleSalt = 0x5A2D_0000_0000_0000UL;
+
+    /// <summary>投げ方の癖（issue #1975）用の Fork ソルト（他ストリームと別の上位ビット・主RNG非消費）。</summary>
+    private const ulong DeliveryQuirkSalt = DeliveryQuirks.StreamSalt << 48;
+
     /// <summary>
     /// AI校の投手センス（隠し・issue #1472）。自校の生成（<see cref="Season.ProspectGenerator"/>）と同じ形:
     /// 野手水準（強さ×<see cref="Season.RosterCoefficients.NonPitcherSenseFactor"/>）↔ 投手上振れ（強さ＋
@@ -472,6 +478,20 @@ public static class StrengthTeamFactory
             staminaLevel = Lv(as2);
             pitchRank = Lv(ar);
 
+            // 投法（サイドスロー, 設計書02 §2.2・issue #1974）: 球質タイプと同じ流儀＝専用Forkで抽選し主RNG非消費。
+            // pitcherWeight で確率を薄める＝投手として読めない選手ほど出にくい。入部（生成）時に決まり固定。
+            var sidearmProb = rc.SidearmShare * MathUtil.Clamp(pitcherWeight, 0.0, 1.0);
+            var throwingStyle = rng.Fork(salt ^ ThrowingStyleSalt).NextDouble() < sidearmProb
+                ? ThrowingStyle.Sidearm
+                : ThrowingStyle.Overhand;
+            if (throwingStyle == ThrowingStyle.Sidearm)
+            {
+                // 球速は出ないが伸びの上限も低い（同issue）: 自校(ProspectGenerator)と同じく current値を下げる
+                // （VelocitySoftCap 後の物理Lvをそのまま下げる＝この学校の天井も相対的に下がる）。
+                velocityLevel = Math.Max(10.0,
+                    velocityLevel - rc.SidearmVelocityLevelPenalty * MathUtil.Clamp(pitcherWeight, 0.0, 1.0));
+            }
+
             pitching = new PitcherAttributes
             {
                 MaxVelocityKmh = PitcherAttributes.VelocityKmhFromPhysicalLevel(velocityLevel),
@@ -479,6 +499,7 @@ public static class StrengthTeamFactory
                 Control = control,
                 StaminaPitches = PitcherAttributes.StaminaPitchesFromPhysicalLevel(staminaLevel),
                 PitchRank = pitchRank,
+                Style = throwingStyle,
                 // 集計用の簡易レパートリー: ストレート＋変化球2種（ランクは PitchRank 近傍）。
                 Repertoire = new[]
                 {
@@ -496,6 +517,9 @@ public static class StrengthTeamFactory
         // 投手4能力を引かず、肩から推定して埋める。専用 Fork（性格の salt と別ストリーム）＝主RNG非消費。
         // 呼ぶ位置も条件も旧 LatentPitching と同じなので、生成される値・乱数消費列ともに完全に同一。
         pitching ??= UntrainedPitchingEstimator.Estimate(arm, rng.Fork(salt ^ UntrainedPitchingSalt), rc);
+        // 投げ方の癖（issue #1975）: 投法の中心からのずれ4つ。専用 Fork（0x1975）＝主RNG非消費・上の能力ロール列は不変。
+        // マウンドに置くかに関わらず全員に振る（自校の ProspectGenerator と同じ・理由は DeliveryQuirks）。
+        pitching = DeliveryQuirks.Sample(rng.Fork(salt ^ DeliveryQuirkSalt), rc).ApplyTo(pitching);
 
         // 精神力・統率・捕手リード（issue ai-school-mental-fixed-50）: 専用 Fork（性格 salt・潜在投手 salt と別ストリーム）
         // で引く＝主RNGの消費列と上の能力ロールは1ビットも変わらない。中心は呼び出し側が学校の強さ・校風から

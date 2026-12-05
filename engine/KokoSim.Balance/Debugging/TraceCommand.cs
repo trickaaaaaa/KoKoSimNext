@@ -29,6 +29,35 @@ public static class TraceCommand
         public string? Force { get; init; }
         /// <summary>観測オフの同条件実行と時間を比べてオーバーヘッドを測る（F1 DoD）。</summary>
         public bool MeasureOverhead { get; init; }
+        /// <summary>
+        /// 能力の指定（<c>--ability id=値</c>・複数可・設計書25 §3 段階4）。Id は <c>AbilityCatalog</c> の Id、値は台帳の物差し（Lv／km/h）。
+        /// 空なら従来どおり生成したチーム。指定があれば全員50の均一チームを使い、遠征校（先攻）にだけ能力を当てる＝
+        /// 同じトレースの中で地元校（全員50）が対照になる。
+        /// </summary>
+        public IReadOnlyList<(string Id, double Value)> Abilities { get; init; } = System.Array.Empty<(string, double)>();
+    }
+
+    /// <summary><c>--ability</c> の値（"discipline=80"）を解釈する。Id は台帳に無ければ例外。</summary>
+    public static (string Id, double Value) ParseAbility(string value)
+    {
+        var eq = value.IndexOf('=');
+        if (eq <= 0 || !double.TryParse(value.AsSpan(eq + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
+            throw new System.ArgumentException($"--ability は id=値 の形で指定してください: {value}");
+        var id = value[..eq].Trim();
+        KokoSim.Engine.Players.AbilityCatalog.Get(id);
+        return (id, v);
+    }
+
+    /// <summary>能力を指定した遠征校（先攻）と、全員50の地元校（後攻）。</summary>
+    internal static (Team Away, Team Home) UniformTeams(IReadOnlyList<(string Id, double Value)> abilities)
+    {
+        var away = AbilitySweep.UniformTeam("遠征校");
+        foreach (var (id, value) in abilities)
+        {
+            var def = KokoSim.Engine.Players.AbilityCatalog.Get(id);
+            away = AbilitySweep.Mutate(away, def.Scope, p => def.Apply(p, value));
+        }
+        return (away, AbilitySweep.UniformTeam("地元校"));
     }
 
     /// <summary>
@@ -125,6 +154,10 @@ public static class TraceCommand
             scenario = ScenarioBuilder.Build(def, ctx, o.Seed);
         }
 
+        if (o.Abilities.Count > 0 && o.ScenarioId is not null)
+            throw new System.ArgumentException("--ability と --scenario は同時に指定できません（シナリオは自前のチームを持つ）。");
+        (Team Away, Team Home)? uniform = o.Abilities.Count > 0 ? UniformTeams(o.Abilities) : null;
+
         // 強制発動（設計書17 §6.1）。--force が優先し、無ければシナリオ側の force 指定を使う。
         var forced = ForcedOutcome.None;
         if (o.Force is not null)
@@ -146,11 +179,23 @@ public static class TraceCommand
         {
             // simulate-games と同じ Fork 規約（i→ストリーム）。同じシードなら同じ対戦・同じ展開になる。
             var g = root.Fork((ulong)i);
-            var (a, h, c, start) = scenario is { } sc
-                ? (sc.Away, sc.Home, Traced(sc.Ctx, seed), sc.Start)
-                : (GameSimulation.GenerateTeam(g, "遠征校") with { Tactics = brain },
-                   GameSimulation.GenerateTeam(g, "地元校") with { Tactics = brain },
-                   Traced(ctx, seed), null);
+            Team a, h;
+            GameContext c;
+            ScenarioStart? start = null;
+            if (scenario is { } sc)
+            {
+                (a, h, c, start) = (sc.Away, sc.Home, Traced(sc.Ctx, seed), sc.Start);
+            }
+            else if (uniform is { } u)
+            {
+                (a, h, c) = (u.Away with { Tactics = brain }, u.Home with { Tactics = brain }, Traced(ctx, seed));
+            }
+            else
+            {
+                (a, h, c) = (GameSimulation.GenerateTeam(g, "遠征校") with { Tactics = brain },
+                             GameSimulation.GenerateTeam(g, "地元校") with { Tactics = brain },
+                             Traced(ctx, seed));
+            }
 
             var p = GameEngine.NewProgress(a, h, c, g, scenarioStart: start);
             // 強制発動（設計書17 §6.1, F4）: 最初の1打席に効かせる。--scenario の force 指定も同じ経路。

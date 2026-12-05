@@ -11,21 +11,27 @@ namespace KokoSim.Engine.Tests.Season;
 public sealed class AbilityCompareTabsTests
 {
     [Fact]
-    public void PitcherAbilities_MatchesAbilityKindsPitching()
+    public void PitcherAbilities_AreAbilityKindsPitchingWithoutTheHiddenStuff()
     {
-        Assert.Equal(AbilityKinds.Pitching, AbilityCompareTabs.PitcherAbilities);
+        Assert.Equal(AbilityKinds.Pitching.Where(k => k != AbilityKind.Stuff), AbilityCompareTabs.PitcherAbilities);
     }
 
     [Fact]
-    public void FielderAndPitcher_TogetherCoverAllAbilityKinds_WithNoOverlap()
+    public void FielderAndPitcher_TogetherCoverAllShownAbilityKinds_WithNoOverlap()
     {
         var fielder = AbilityCompareTabs.FielderAbilities;
         var pitcher = AbilityCompareTabs.PitcherAbilities;
 
         Assert.Empty(fielder.Intersect(pitcher));
         var union = fielder.Concat(pitcher).OrderBy(k => k).ToArray();
-        var all = AbilityKinds.All.OrderBy(k => k).ToArray();
-        Assert.Equal(all, union);
+        var shown = AbilityKinds.All.Where(k => !AbilityKinds.IsHidden(k)).OrderBy(k => k).ToArray();
+        Assert.Equal(shown, union);
+    }
+
+    [Fact]
+    public void FielderAbilities_DoesNotContainHiddenAbilities()
+    {
+        Assert.All(AbilityCompareTabs.FielderAbilities, k => Assert.False(AbilityKinds.IsHidden(k)));
     }
 
     [Fact]

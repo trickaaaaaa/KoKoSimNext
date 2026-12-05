@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using KokoSim.Engine.Match.AtBat;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Fielding;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Pitching;
@@ -16,7 +17,7 @@ public static class GameEventFactory
     /// </summary>
     public static GameEventLog From(GameResult r, GameEventHeader header)
     {
-        if (r.ScenarioId is not null || r.HasForcedOutcomes) return new GameEventLog(header with { Spins = new List<PitchSpinLine>() });
+        if (r.ScenarioId is not null || r.HasForcedOutcomes) return new GameEventLog(header with { Spins = new List<PitchSpinLine>(), Releases = new List<PitcherReleaseLine>() });
 
         var pas = new List<PlateAppearanceEvent>(r.Log.Count + r.UnresolvedPlateAppearances.Count);
         var fielding = new List<FieldingEvent>();
@@ -59,7 +60,7 @@ public static class GameEventFactory
             runnerOuts.Add(new RunnerOutRecord(
                 PaIndexOf(o.Inning, o.IsTop, o.LogIndex), o.PitchNumber, o.IsTop, o.Runner.SourceId, o.Pitcher.SourceId, o.Kind));
 
-        return new GameEventLog(header with { Spins = ThrownSpins(header.Spins, pas) })
+        return new GameEventLog(header with { Spins = ThrownSpins(header.Spins, pas), Releases = ThrownReleases(header.Releases, pas) })
         {
             PlateAppearances = pas, BaseRunning = running, RunnerOuts = runnerOuts, Fielding = fielding,
             Runs = RunsLines(r),
@@ -160,6 +161,20 @@ public static class GameEventFactory
             e.LandingX, e.LandingZ, e.RangeM, e.HangTimeSeconds, e.FoulFly, e.Result);
     }
 
+    /// <summary>実際に投げた投手の行だけを残す。</summary>
+    private static IReadOnlyList<PitcherReleaseLine> ThrownReleases(
+        IReadOnlyList<PitcherReleaseLine> releases, IReadOnlyList<PlateAppearanceEvent> pas)
+    {
+        var thrown = new HashSet<(bool, int)>();
+        foreach (var pa in pas)
+            foreach (var p in pa.Pitches)
+                if (p.PitcherId is { } id) thrown.Add((!pa.IsTop, id));
+        var list = new List<PitcherReleaseLine>();
+        foreach (var l in releases)
+            if (thrown.Contains((l.IsAway, l.PlayerId))) list.Add(l);
+        return list;
+    }
+
     /// <summary>実際に投げた（投手, 球種）の行だけを残す。</summary>
     private static IReadOnlyList<PitchSpinLine> ThrownSpins(
         IReadOnlyList<PitchSpinLine> spins, IReadOnlyList<PlateAppearanceEvent> pas)
@@ -189,12 +204,46 @@ public static class PitchSpinLines
             if (p.SourceId is not { } id || !seen.Add(id)) continue;
             var repertoire = effect.Pitcher(p.Pitching).EffectiveRepertoire;
             var fastballPower = 50;   // ストレートを持たない投手の扱いは AtBatSession と同じ
+            // 投法も AtBatSession と同じく渡す（横手のスライダーの回転×sidearm_slider_rpm_scale が記録に出ていなかった・issue #1975）
             foreach (var slot in repertoire)
                 if (slot.Type == PitchType.Fastball) { fastballPower = slot.Power; break; }
             foreach (var slot in repertoire)
                 list.Add(new PitchSpinLine(isAway, id, slot.Type, PitchSpinModel.ToRpmAndTilt(
-                    PitchSpinModel.SpinFor(pitching, slot.Type, slot.Sharpness, fastballPower)).Rpm));
+                    PitchSpinModel.SpinFor(pitching, slot.Type, slot.Sharpness, fastballPower, PitchDelivery.Of(p.Pitching))).Rpm));
         }
         return list;
+    }
+}
+
+/// <summary>
+/// 投手ごとの投げ方（E3・E6〜E8・issue #1975）。試合で使う物理層の値をそのまま写す（乱数を引かない）。
+/// 回転の向きはストレートの回転ベクトル（<see cref="PitchSpinModel.SpinFor"/>＋<see cref="PitchSpinModel.ForThrower"/>）、
+/// リリースは <see cref="PitchSpinModel.ReleasePositionFor(PitchingCoefficients, PitcherAttributes, Handedness)"/>、
+/// エクステンションは投球板〜本塁（18.44m）−この投手のリリース〜本塁（<see cref="PitchReaction.ReleaseToPlateM"/>）。
+/// </summary>
+public static class PitcherReleaseLines
+{
+    /// <summary>そのチームのベンチ入り全員ぶん（野手も登板しうる）。IDの無い選手は入らない。</summary>
+    public static IReadOnlyList<PitcherReleaseLine> Of(Team team, bool isAway, PitchingCoefficients pitching, MoundGeometry mound)
+    {
+        var list = new List<PitcherReleaseLine>();
+        var seen = new HashSet<int>();
+        foreach (var p in team.BenchEntry)
+        {
+            if (p.SourceId is not { } id || !seen.Add(id)) continue;
+            list.Add(Of(p, isAway, id, pitching, mound));
+        }
+        return list;
+    }
+
+    /// <summary>投手1人の行。ストレートの向きは球威に依らない（回転軸は球種・投法・癖だけで決まる）ので球威は既定で引く。</summary>
+    public static PitcherReleaseLine Of(Player p, bool isAway, int id, PitchingCoefficients pitching, MoundGeometry mound)
+    {
+        var a = p.Pitching;
+        var spin = PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(pitching, 50, PitchDelivery.Of(a)), p.Throws);
+        var release = PitchSpinModel.ReleasePositionFor(pitching, a, p.Throws);
+        var armSide = p.Throws == Handedness.Left ? release.X : -release.X;
+        var extension = FieldGeometry.MoundM - PitchReaction.ReleaseToPlateM(a, mound.ReleaseToPlateDistanceM);
+        return new PitcherReleaseLine(isAway, id, Metrics.SpinClock.FromSpin(spin), extension, release.Y, armSide);
     }
 }

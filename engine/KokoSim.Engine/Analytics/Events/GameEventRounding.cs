@@ -50,6 +50,13 @@ public static class GameEventRounding
         }
         var spins = new List<PitchSpinLine>(g.Header.Spins.Count);
         foreach (var s in g.Header.Spins) spins.Add(s with { Rpm = R(s.Rpm, 1.0) });
-        return g with { Header = g.Header with { Spins = spins }, PlateAppearances = pas };
+        var releases = new List<PitcherReleaseLine>(g.Header.Releases.Count);
+        foreach (var l in g.Header.Releases)
+            releases.Add(l with
+            {
+                FastballClockDeg = R(l.FastballClockDeg, Cm), ExtensionM = R(l.ExtensionM, Fine),
+                HeightM = R(l.HeightM, Fine), SideM = R(l.SideM, Fine),
+            });
+        return g with { Header = g.Header with { Spins = spins, Releases = releases }, PlateAppearances = pas };
     }
 }

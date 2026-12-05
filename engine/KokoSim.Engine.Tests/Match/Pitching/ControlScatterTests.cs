@@ -15,8 +15,8 @@ public sealed class ControlScatterTests
     [InlineData(0, 0.30)]    // 切片そのまま 30cm
     public void ControlSigma_MatchesDesignFormula(int control, double expectedMeters)
     {
-        // 設計書02 の一次式そのもの（制球50未満の上乗せ＝issue #1589 を外した形）。
-        var coeff = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.0 };
+        // 設計書02 の一次式そのもの（制球50未満の上乗せ＝issue #1589・50超の上乗せ＝issue #1988 を外した形）。
+        var coeff = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.0, ControlSigmaExtraAboveCmPerPoint = 0.0 };
         Assert.Equal(expectedMeters, coeff.ControlSigmaMeters(control), 6);
     }
 
@@ -24,8 +24,8 @@ public sealed class ControlScatterTests
     public void ControlSigma_ExtraBelow_WidensOnlyBelow50()
     {
         // issue #1589: 制球50未満だけ σ に ＋extra×(50−C)。50以上は一次式のまま（好投手の四球の床を動かさない）。
-        var plain = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.0 };
-        var extra = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.3 };
+        var plain = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.0, ControlSigmaExtraAboveCmPerPoint = 0.0 };
+        var extra = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.3, ControlSigmaExtraAboveCmPerPoint = 0.0 };
         Assert.Equal(plain.ControlSigmaMeters(50), extra.ControlSigmaMeters(50), 9);
         Assert.Equal(plain.ControlSigmaMeters(80), extra.ControlSigmaMeters(80), 9);
         // C20: 30 − 20×0.22 + 0.3×30 = 25.6 + 9 = 34.6cm
@@ -38,10 +38,35 @@ public sealed class ControlScatterTests
     public void ControlSigma_ExtraBelow_UsesNativeControl_NotTiredControl()
     {
         // issue #1589: 上乗せは本来の制球で決める。ばてて実効40になった本来60の投手には乗らず、本来40の投手には乗る。
-        var c = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.3 };
-        var plain = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.0 };
+        var c = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.3, ControlSigmaExtraAboveCmPerPoint = 0.0 };
+        var plain = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.0, ControlSigmaExtraAboveCmPerPoint = 0.0 };
         Assert.Equal(plain.ControlSigmaMeters(40), c.ControlSigmaMeters(40, baseControl: 60), 9);
         Assert.Equal(plain.ControlSigmaMeters(40) + 0.03, c.ControlSigmaMeters(40, baseControl: 40), 9);
+    }
+
+    [Fact]
+    public void ControlSigma_ExtraAbove_TightensOnlyAbove50()
+    {
+        // issue #1988: 制球50超だけ σ から −extra×(C−50)。50以下は一次式のまま（下の非対称項＝issue #1589とは独立）。
+        var plain = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.0, ControlSigmaExtraAboveCmPerPoint = 0.0 };
+        var extra = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.0, ControlSigmaExtraAboveCmPerPoint = 0.3 };
+        Assert.Equal(plain.ControlSigmaMeters(50), extra.ControlSigmaMeters(50), 9);
+        Assert.Equal(plain.ControlSigmaMeters(20), extra.ControlSigmaMeters(20), 9);
+        // C80: 30 − 80×0.22 − 0.3×30 = 12.4 − 9 = 3.4cm
+        Assert.Equal(0.034, extra.ControlSigmaMeters(80), 6);
+        // 50 を境に連続
+        Assert.Equal(plain.ControlSigmaMeters(51) - 0.003, extra.ControlSigmaMeters(51), 9);
+    }
+
+    [Fact]
+    public void ControlSigma_ExtraAbove_UsesEffectiveControl_NotBaseControl()
+    {
+        // issue #1988: 上乗せは一次式と同じ実効制球で決める（issue #1589の下側上乗せは本来の制球で決める点と対照的）。
+        // 本来80・ばてて実効40になった投手には乗らず（実効が50を割っている）、ばてていない実効80の投手には乗る。
+        var c = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.0, ControlSigmaExtraAboveCmPerPoint = 0.3 };
+        var plain = new PitchingCoefficients { ControlSigmaExtraBelowCmPerPoint = 0.0, ControlSigmaExtraAboveCmPerPoint = 0.0 };
+        Assert.Equal(plain.ControlSigmaMeters(40), c.ControlSigmaMeters(40, baseControl: 80), 9);
+        Assert.Equal(plain.ControlSigmaMeters(80) - 0.09, c.ControlSigmaMeters(80, baseControl: 80), 9);
     }
 
     [Fact]

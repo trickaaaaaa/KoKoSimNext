@@ -200,6 +200,29 @@ public sealed class BaserunningPlaysTests
             "走塁判断が高い走者ほど単打で還れていない");
     }
 
+    [Fact]
+    public void FirstToThirdOnSingle_TableRoute_GoesThroughRunningEffect()
+    {
+        // home==null（純テーブル経路）の一塁走者の三塁判定も、走塁の効き（Running）を通す（設計書25 §6・#1986）。
+        // 効きの縮小を 0 にすると走力は中立（50）に潰れ、確率は基準値そのものになる。
+        // 縮小を通さず生の物理Lv（99+Δ）を入れていれば 0.5+0.006×56≒0.84 になって帯を外れる。
+        var flat = new BaserunningCoefficients
+        {
+            FirstToThirdOnSingle = 0.5,
+            AbilityEffect = new AbilityEffectCoefficients { RunningScale = 0.0 },
+        };
+        var rng = new Xoshiro256Random(13);
+        const int trials = 4000;
+        var third = 0;
+        for (var i = 0; i < trials; i++)
+        {
+            var bases = new BaseState { First = new Player { Baserunning = 99 } };
+            BaserunningModel.Apply(bases, PlateAppearanceResult.Single, new Player(), 0, flat, rng);
+            if (bases.Third is not null) third++;
+        }
+        Assert.InRange((double)third / trials, 0.46, 0.54);
+    }
+
     // --- 野選（フィールダースチョイス, FC, design-14 P1-1）: 既定オフでは従来の乱数消費・結果と完全一致 ---
 
     /// <summary>rng 呼び出し回数を数えるだけの委譲ラッパー（既定オフ時の消費列不変を検証するため）。</summary>

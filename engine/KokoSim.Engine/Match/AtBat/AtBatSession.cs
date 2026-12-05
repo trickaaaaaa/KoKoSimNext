@@ -61,6 +61,10 @@ public sealed class AtBatSession
     // 投球開始時のカウント（観測用。RecordPitch はカウント加算「後」に呼ばれるため控えておく）。
     private int _ballsAtPitchStart;
     private int _strikesAtPitchStart;
+    // 観測の袋（設計書25 §2.5）の元になる、この球の実効の打者能力（球種のスキル補正後）と球種の見慣れ度。
+    // 参照を控えるだけ＝トレースが無効でもコストは無い。袋の中身は RecordPitch が CaptureTrace のときだけ組む。
+    private BatterAttributes _batterThisPitch = null!;
+    private double? _pitchFamiliarityThisPitch;
     // 強制発動で固定された打席結果（設計書17 §6.1, F4）。デバッグ経路からのみ設定される。
     private PlateAppearanceResult? _forcedResult;
 
@@ -301,6 +305,8 @@ public sealed class AtBatSession
         var pitchIndex = _pitchCount; // 0始まりの投球番号（従来ループの pitch 変数）
         _pitchCount = pitchIndex + 1; // 従来の pitch + 1（=消費球数）
         _ballsAtPitchStart = _balls;   // 観測用（設計書17 §4.1）。以降のカウント加算より前の値。
+        _batterThisPitch = batter;
+        _pitchFamiliarityThisPitch = null;
         _strikesAtPitchStart = _strikes;
         _forcedTakeThisPitch = _forcedSwingThisPitch = false;
 
@@ -330,8 +336,10 @@ public sealed class AtBatSession
         // 速球打ち・変化球打ち（設計書10 §2.1・issue #907）: 球種が決まったこの球だけ実効ミート・選球眼を補正する。
         // 乱数非消費＝判定の乱数順は不変。スキルなしは同じインスタンス＝恒等。
         batter = ctx.Skills.ForPitch(batter, plan.Type);
+        _batterThisPitch = batter;
 
         var pitchFamiliarityLevel = ctx.PitchFamiliarity?.Level(plan.Type);
+        _pitchFamiliarityThisPitch = pitchFamiliarityLevel;
         ctx.PitchFamiliarity?.Advance(plan.Type, batting.PitchFamiliarityDecay);
 
         var loc = ControlScatter.Sample(plan.AimX, plan.AimY, pitcher.Control, pitcher.BaseControl, ctx.Pitching, rng);
@@ -513,16 +521,19 @@ public sealed class AtBatSession
         var distanceOutsideM = ctx.StrikeZone.DistanceOutsideM(loc.X, loc.Y);
         // ゾーン内の縁への近さ（issue #403）。隅のいい球ほど見逃されやすい。ゾーン外は0＝チェイス側は距離減衰が担う。
         var zoneEdgeProximity = inZone ? ctx.StrikeZone.EdgeProximity(loc.X, loc.Y) : 0.0;
+        // ストレートからの外れ（issue #1967）。ストレート自身は常に0＝2ストライク・ゾーン内の「真ん中の変化球だけ
+        // 見送りが残る」を表すための専用入力（既存のBreakMはストレートのホップも含むため使わない）。
+        var relativeBreakM = PitchDeception.RelativeMagnitudeM(_lastPitchFeatures!.Value);
         // 観測用のスイング確率（設計書17 §4.1）。DecideSwing が内部で使うのと同じ純関数で、乱数を消費しない。
         // CaptureTrace が偽なら1回も呼ばない＝既定パスはゼロコスト。
         var swingProb = ctx.CaptureTrace
             ? BatterDecision.SwingProbability(
                 inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting,
-                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit)
+                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM)
             : 0.0;
         if (!forcedSwing && (forcedTake
             || !BatterDecision.DecideSwing(inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting, rng,
-                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit)))
+                swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM)))
         {
             if (inZone)
             {
@@ -562,7 +573,7 @@ public sealed class AtBatSession
         // ④ コンタクト判定 → ⑤ 打球生成（流し打ちの方向/粘り打ちは batting コピーへ、打球の質は ctx.Skills.BattedBall）
         var (outcome, ball) = ContactModel.Resolve(
             batter, plan, _lastPitchFeatures!.Value, inZone, batting, rng, ctx.FamiliarityPa, _strikes, pitchFamiliarityLevel,
-            ctx.Skills.BattedBall, ctx.LeftExperienceDeficit);
+            ctx.Skills.BattedBall, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity);
         switch (outcome)
         {
             case ContactOutcome.Whiff:
@@ -708,6 +719,7 @@ public sealed class AtBatSession
             HorizontalBreakM = _lastPitchFeatures?.InducedHorizontalBreakM ?? 0.0,
             ForcedTake = _forcedTakeThisPitch,
             ForcedSwing = _forcedSwingThisPitch,
+            StrikesBefore = _strikesAtPitchStart,
         });
 
         if (_pitchTraces is null) return;
@@ -737,7 +749,57 @@ public sealed class AtBatSession
             ExitVelocityKmh = ball?.ExitVelocityKmh,
             LaunchAngleDeg = ball?.LaunchAngleDeg,
             SprayAngleDeg = ball?.BearingDeg,
+            Inputs = TraceInputs(plan),
+            Mids = TraceMids(plan, inZone, pitchout, ball),
         });
+    }
+
+    /// <summary>
+    /// 入力の袋（設計書25 §2.5）: この球の実効の能力。名前は <see cref="Players.AbilityCatalog"/> の Id。
+    /// 球威・キレは投げた球種の有効軸だけ（ストレート＝球威・変化球＝キレ。設計書25 §4.5）。
+    /// </summary>
+    private Debugging.TraceBag TraceInputs(PitchPlan plan)
+    {
+        var b = _batterThisPitch;
+        var bag = new Debugging.TraceBag()
+            .Add("contact", b.Contact)
+            .Add("power", b.Power)
+            .Add("launch", b.LaunchTendency)
+            .Add("discipline", b.Discipline);
+        foreach (var slot in _pitcher.EffectiveRepertoire)
+        {
+            if (slot.Type != plan.Type) continue;
+            if (slot.Type == PitchType.Fastball) bag.Add("pitcher_stuff", slot.Power);
+            else bag.Add("pitcher_sharpness", slot.Sharpness);
+            break;
+        }
+        return bag
+            .Add("pitcher_control", _pitcher.Control)
+            .Add("pitcher_velocity", _pitcher.MaxVelocityKmh)
+            .Add("pitcher_extension", _pitcher.ExtensionOffsetM / AbilityCatalog.ExtensionSigmaM);   // 台帳の物差し（生成のσ）
+    }
+
+    /// <summary>
+    /// 途中の袋（設計書25 §2.5）: 解決式の中間の値。乱数を使わない純関数の値と、解決済みの打球の値の写しだけ。
+    /// スイングしなかった球・ファウル以外の球にも「振ったらどうなるか」の値を載せる（球ごとの条件を揃えて平均を比べられる）。
+    /// ピッチアウトは打者が相手にしない球なので反応球速だけ。
+    /// </summary>
+    private Debugging.TraceBag TraceMids(PitchPlan plan, bool inZone, bool pitchout, Batting.BattedBall? ball)
+    {
+        var bag = new Debugging.TraceBag()
+            .Add("reaction_kmh", plan.ReactionKmh)
+            .Add("release_to_plate_m", PitchReaction.ReleaseToPlateM(_pitcher, _ctx.Mound.ReleaseToPlateDistanceM))
+            .Add("spin_tilt_deg", PitchSpinModel.ToRpmAndTilt(SpinForPlan(plan.Type)).TiltDeg);
+        if (pitchout || _lastPitchFeatures is not { } features) return bag;
+
+        bag.Add("whiff_p", ContactModel.WhiffProbability(
+                _batterThisPitch, plan, features, inZone, _batting, _ctx.FamiliarityPa, _pitchFamiliarityThisPitch,
+                _ctx.LeftExperienceDeficit))
+           .Add("timing_offset_mean", ContactModel.TimingOffsetMean(_batterThisPitch, plan, features, _batting))
+           .Add("mean_launch_angle", _batting.MeanLaunchAngle(_batterThisPitch.LaunchTendency));
+        if (ball?.ContactQuality is { } quality) bag.Add("contact_quality", quality);
+        if (ball?.MaxExitVelocityKmh is { } maxExit) bag.Add("max_exit_kmh", maxExit);
+        return bag;
     }
 
     /// <summary>
@@ -747,8 +809,20 @@ public sealed class AtBatSession
     /// </summary>
     private PitchTrajectory ComputeTrajectory(PitchPlan plan)
     {
-        var spec = new PitchSpec { SpeedKmh = plan.VelocityKmh, SpinRadPerSec = SpinForPlan(plan.Type) };
-        return PitchSimulator.Simulate(spec, _ctx.Aerodynamics, _ctx.Mound);
+        // リリース位置は観測専用（横手は低く・投げ腕側へ。設計書02 §2.2・issue #1974。投手ごとの高さ・横のずれ issue #1975）。
+        // 判定（ComputeFeatures）は回転軸だけで決まるので、ここを変えても打席の結果は1ビットも変わらない。
+        var spec = new PitchSpec
+        {
+            SpeedKmh = plan.VelocityKmh,
+            SpinRadPerSec = SpinForPlan(plan.Type),
+            ReleasePosition = PitchSpinModel.ReleasePositionFor(_ctx.Pitching, _pitcher, _ctx.PitcherThrows),
+        };
+        // エクステンション（issue #1975）: 観測の弾道だけリリース〜本塁を縮める。判定の特徴量の表（ComputeFeatures）には
+        // 投手ごとの距離を渡さない（表の鍵が変わって作り直しになる）＝判定への効きは反応球速（PitchReaction）だけ。
+        var mound = _pitcher.ExtensionOffsetM == 0.0
+            ? _ctx.Mound
+            : _ctx.Mound with { ReleaseToPlateDistanceM = PitchReaction.ReleaseToPlateM(_pitcher, _ctx.Mound.ReleaseToPlateDistanceM) };
+        return PitchSimulator.Simulate(spec, _ctx.Aerodynamics, mound);
     }
 
     /// <summary>
@@ -761,20 +835,48 @@ public sealed class AtBatSession
         // 天候で密度が変わった試合は節点の表の補間（表の作り直しをしない）。
         var features = TrajectoryFeatureTable.LookupFeatures(
             _ctx.Aerodynamics, _ctx.Mound, SpinForPlan(plan.Type), plan.VelocityKmh);
-        if (plan.Type == PitchType.Fastball) return features;
+        var spread = _batting.WhiffStuffSpreadSlope != 0.0 || _batting.WhiffSharpnessSpreadSlope != 0.0;
+        if (plan.Type == PitchType.Fastball)
+        {
+            if (!spread) return features;
+            // 球威の差の基準＝同じ球速で球威50のストレート（issue #2029）。表引きだけ（RNG非消費）。
+            var nominal = TrajectoryFeatureTable.LookupFeatures(
+                _ctx.Aerodynamics, _ctx.Mound, NominalSpin(PitchType.Fastball), plan.VelocityKmh);
+            return features with { SpreadReference = new WhiffSpreadReference(nominal.BreakMagnitudeM, 0.0) };
+        }
 
         // 変化球は同じ投手のストレートからの外れで判定する（issue #911・Batting.PitchDeception）。比べるストレートは
         // この1球と同じ球速サンプル（球種の球速比を掛ける前）・その投手の球威で投げた1球＝球速差は飛翔時間の差で入る。
         // 表引きだけ（RNG非消費）。
         var fastballKmh = plan.VelocityKmh / _ctx.Pitching.AxisFor(plan.Type).SpeedRatio;
         var fb = TrajectoryFeatureTable.LookupFeatures(
-            _ctx.Aerodynamics, _ctx.Mound, PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, FastballPower()), _ctx.PitcherThrows),
+            _ctx.Aerodynamics, _ctx.Mound,
+            PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows),
             fastballKmh);
+        var fbRef = new FastballReference(fb.InducedVerticalBreakM, fb.InducedHorizontalBreakM, fb.FlightTimeSeconds);
+        if (!spread) return features with { Fastball = fbRef };
+
+        // 球威・キレの差の基準（issue #2029）: 球威50のストレート（比べるストレートと同じ球速）と、
+        // キレ50の同じ球種（この1球と同じ球速・同じストレートから測った外れ）。表引きだけ（RNG非消費）。
+        var nominalFb = TrajectoryFeatureTable.LookupFeatures(
+            _ctx.Aerodynamics, _ctx.Mound, NominalSpin(PitchType.Fastball), fastballKmh);
+        var nominalPitch = TrajectoryFeatureTable.LookupFeatures(
+            _ctx.Aerodynamics, _ctx.Mound, NominalSpin(plan.Type), plan.VelocityKmh) with { Fastball = fbRef };
         return features with
         {
-            Fastball = new FastballReference(fb.InducedVerticalBreakM, fb.InducedHorizontalBreakM, fb.FlightTimeSeconds),
+            Fastball = fbRef,
+            SpreadReference = new WhiffSpreadReference(nominalFb.BreakMagnitudeM, Batting.PitchDeception.RelativeMagnitudeM(nominalPitch)),
         };
     }
+
+    /// <summary>
+    /// 空振りの差の基準に使う回転（issue #2029）: ストレートは球威50、変化球はキレ50（比べるストレートはこの投手の球威のまま）。
+    /// 投げ手・投法はこの投手と同じ。
+    /// </summary>
+    private Core.Vector3D NominalSpin(PitchType type)
+        => type == PitchType.Fastball
+            ? PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, 50, PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows)
+            : PitchSpinModel.ForThrower(PitchSpinModel.SpinFor(_ctx.Pitching, type, 50, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
 
     /// <summary>この投手のストレートの球威（持っていなければ50）。</summary>
     private int FastballPower()
@@ -801,7 +903,7 @@ public sealed class AtBatSession
             }
         }
         return PitchSpinModel.ForThrower(
-            PitchSpinModel.SpinFor(_ctx.Pitching, type, sharpness, FastballPower()), _ctx.PitcherThrows);
+            PitchSpinModel.SpinFor(_ctx.Pitching, type, sharpness, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
     }
 
     /// <summary>enum 結果で打席を確定させる（三振/四球）。従来ループの early return と同一。</summary>

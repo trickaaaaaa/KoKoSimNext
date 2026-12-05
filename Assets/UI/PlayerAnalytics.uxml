@@ -38,7 +38,7 @@
                 <!-- 見出し（身元と主要指標。どのタブでも出す） -->
                 <ui:VisualElement class="pa-head">
                     <ui:VisualElement class="pa-head__id">
-                        <ui:Label name="pa-number" class="pa-head__num f-display" />
+                        <ui:Label name="pa-number" class="pa-head__num f-num-bd" />
                         <ui:VisualElement class="pa-head__who">
                             <ui:VisualElement class="pa-head__nameline">
                                 <ui:Label name="pa-name" class="pa-head__name f-display" />

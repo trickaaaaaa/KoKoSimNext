@@ -45,6 +45,7 @@ public sealed record PitchTrace
     // ── 実着弾（ControlScatter後）＋弾道特徴（TrajectoryFeatureTable） ──
     public double ActualX { get; init; }
     public double ActualY { get; init; }
+    /// <summary>計画の球速（<see cref="PlanVelocityKmh"/>）と同じ値。球速は投げる前に決まり、別の「実際の球速」はエンジンに無い。JSONL の <c>act.kmh</c> は互換のため残す。</summary>
     public double ActualKmh { get; init; }
     public double FlightTimeSeconds { get; init; }
     public double InducedVerticalBreakM { get; init; }
@@ -89,9 +90,59 @@ public sealed record PitchTrace
     /// <summary>この球の解決で消費した乱数の本数（Fork先の消費も含む）。</summary>
     public int RngDrawsInPitch { get; init; }
 
+    // ── 名前つきの値の袋（設計書25 §2.5） ──
+    /// <summary>入力の袋＝この球の実効の能力（打者・投手）。名前は <c>AbilityCatalog</c> の Id に合わせる。</summary>
+    public TraceBag Inputs { get; init; } = new();
+    /// <summary>途中の袋＝解決式の中間の値（乱数を使わない値と、解決済みの値の写し）。</summary>
+    public TraceBag Mids { get; init; } = new();
+
     // ── 注入（F4） ──
     /// <summary>強制発動（<c>ForcedOutcome</c>）でこの球の抽選をスキップしたか。</summary>
     public bool Forced { get; init; }
+}
+
+/// <summary>
+/// 名前→値（double）の袋（設計書25 §2.5）。能力を足すたびに <see cref="PitchTrace"/>・JSON・<c>trace-diff</c> を触らずに済むよう、
+/// 項目を足す代わりにここへ1行足す。<b>追加順</b>で並ぶ（決定論）。同じ名前を足したら値を置き換える（位置は最初のまま）。
+/// </summary>
+public sealed class TraceBag : IReadOnlyList<KeyValuePair<string, double>>
+{
+    private readonly List<KeyValuePair<string, double>> _items = new();
+
+    public int Count => _items.Count;
+    public KeyValuePair<string, double> this[int index] => _items[index];
+
+    /// <summary>名前→値を足す（あれば置き換える）。NaN/∞ も入れてよい（JSON では null になる）。</summary>
+    public TraceBag Add(string name, double value)
+    {
+        for (var i = 0; i < _items.Count; i++)
+        {
+            if (_items[i].Key != name) continue;
+            _items[i] = new KeyValuePair<string, double>(name, value);
+            return this;
+        }
+        _items.Add(new KeyValuePair<string, double>(name, value));
+        return this;
+    }
+
+    public bool TryGet(string name, out double value)
+    {
+        foreach (var kv in _items)
+        {
+            if (kv.Key != name) continue;
+            value = kv.Value;
+            return true;
+        }
+        value = 0.0;
+        return false;
+    }
+
+    /// <summary>名前で引く。無ければ例外（打ち間違いを黙って通さない）。</summary>
+    public double GetValue(string name)
+        => TryGet(name, out var v) ? v : throw new KeyNotFoundException($"袋に無い名前: {name}");
+
+    public IEnumerator<KeyValuePair<string, double>> GetEnumerator() => _items.GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
 /// <summary>1打席の観測レコード（設計書17 §4.1）。</summary>
