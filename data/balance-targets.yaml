@@ -522,7 +522,7 @@ growth_shape:
                pitcher_stamina, pitcher_stuff, pitcher_sharpness, pitcher_sense, pitcher_extension]
   # 長所に集中（同期の中で順位の一番高い能力のメニュー1つだけを3年）とお任せの勝率差（集中 − お任せ・全員50の基準チームと対戦）。
   # シードの平均の差の絶対値が max_win_gap を超えたら Heavy（GrowthShapeTests）が赤くする（issue #2086・オーナー目標 ±.05）。
-  # 2026-12-07 実測（400校×10試合・seed 42／7）: 打ち込みボーナス・上限の後の exp を次の長所へ・ミート/走力の上の段の前 −.198／−.184 → 後 −.018／.000（平均 −.009）。
+  # 2026-12-07 実測（400校×10試合・seed 42／7）: 打ち込みボーナス・上限の後の exp を次の長所への前 −.198／−.184 → 後 −.018／.000（平均 −.009）。
   focus_vs_auto:
     max_win_gap: 0.05
     schools: 400

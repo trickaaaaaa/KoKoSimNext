@@ -73,21 +73,6 @@ public sealed record AbilityEffectCoefficients
     public double OutfieldDefenseTopSlope { get; init; } = 0.5;
 
     /// <summary>
-    /// ミートの上の段の傾き（issue #2086・設計書21 §3a・オーナー決定 2026-12-07）: 物理Lv が <see cref="Pivot"/>（50）を超えた分だけ、
-    /// 効き <see cref="BattingScale"/> にさらにこの倍率を掛ける（<see cref="Contact(int)"/>）。50 以下は <see cref="Batting(int)"/> と1ビット一致。
-    /// 解決式の側で 50→80 の伸びが 20→50 より寝ていた（得失点差の傾きの比 0.89）のを、1.1 で直線（1.04）に近づける＝
-    /// 長所を伸ばした打者の上の段が損にならないようにする（尖った育て方・issue #2086）。1.0＝無効。
-    /// </summary>
-    public double ContactUpperSlope { get; init; } = 1.1;
-
-    /// <summary>
-    /// 走力の上の段の傾き（issue #2086・設計書21 §3a）: <see cref="ContactUpperSlope"/> と同じ形で、物理Lv50 を超えた分の走力の効き
-    /// （<see cref="RunningScale"/>）にこの倍率を掛ける（<see cref="Speed(int)"/>）。得失点差の傾きの比 0.51 → 0.91。
-    /// 盗塁・走塁判断は対象外（<see cref="Running(int)"/> のまま）。1.0＝無効。
-    /// </summary>
-    public double SpeedUpperSlope { get; init; } = 1.45;
-
-    /// <summary>
     /// 表示能力の物差しの下げ幅（issue #1080・PR-A）。生成側が表示Lvを一律 −Delta して個性を出す一方、
     /// ここ（物理の入口）で +Delta して打ち消す＝物理層・帯・勝率は Delta の値によらず不変にする。
     /// 既定は <see cref="AbilityScale.Delta"/>（=7・PR-B）。試合の外（生成・育成・総合）は定数 <see cref="AbilityScale.Delta"/> を
@@ -99,7 +84,7 @@ public sealed record AbilityEffectCoefficients
     public static readonly AbilityEffectCoefficients Identity = new()
     {
         BattingScale = 1.0, FieldingScale = 1.0, ArmScale = 1.0, RunningScale = 1.0, PitchingScale = 1.0,
-        OutfieldDefenseTopKnee = 0.0, ContactUpperSlope = 1.0, SpeedUpperSlope = 1.0,
+        OutfieldDefenseTopKnee = 0.0,
     };
 
     public int Batting(int lv) => Scale(Physical(lv), BattingScale);
@@ -108,12 +93,6 @@ public sealed record AbilityEffectCoefficients
     public int OutfieldFielding(int lv) => Scale(TopKnee(Physical(lv), OutfieldDefenseTopKnee, OutfieldDefenseTopSlope), FieldingScale);
     public int Arm(int lv) => Scale(Physical(lv), ArmScale);
     public int Running(int lv) => Scale(Physical(lv), RunningScale);
-
-    /// <summary>ミートの効き（<see cref="Batting(int)"/>＋上の段の傾き <see cref="ContactUpperSlope"/>・issue #2086）。</summary>
-    public int Contact(int lv) => ScaleUpper(Physical(lv), BattingScale, ContactUpperSlope);
-
-    /// <summary>走力の効き（<see cref="Running(int)"/>＋上の段の傾き <see cref="SpeedUpperSlope"/>・issue #2086）。</summary>
-    public int Speed(int lv) => ScaleUpper(Physical(lv), RunningScale, SpeedUpperSlope);
     public int Pitching(int lv) => Scale(Physical(lv), PitchingScale);
 
     /// <summary>表示Lv→物理Lv（<see cref="Delta"/> を足し戻す）。Delta=0 なら恒等（丸めも通さず1ビット一致）。</summary>
@@ -173,16 +152,6 @@ public sealed record AbilityEffectCoefficients
     {
         if (knee <= 0.0 || slope == 1.0 || lv <= knee) return lv;
         return (int)Math.Round(knee + slope * (lv - knee));
-    }
-
-    /// <summary>
-    /// 不動点（<see cref="Pivot"/>）より上だけ傾きを <paramref name="upper"/> 倍にした効き（issue #2086）。不動点以下と upper=1 は
-    /// <see cref="Scale(int, double)"/> と1ビット一致。丸め方・[1,100] の打ち切りは <see cref="Scale(int, double)"/> と同じ。
-    /// </summary>
-    private int ScaleUpper(int lv, double s, double upper)
-    {
-        if (upper == 1.0 || lv <= Pivot) return Scale(lv, s);
-        return (int)Math.Clamp(Math.Round(Pivot + s * upper * (lv - Pivot), MidpointRounding.AwayFromZero), 1, 100);
     }
 
     private int Scale(int lv, double s)

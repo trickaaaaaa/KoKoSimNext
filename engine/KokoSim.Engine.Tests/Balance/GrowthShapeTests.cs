@@ -47,7 +47,7 @@ public sealed class GrowthShapeTests
 
     /// <summary>
     /// 長所に集中（メニュー1つだけを3年）しても、お任せと強さが変わらない（勝率差のシード平均の絶対値 ≤ max_win_gap・issue #2086）。
-    /// 打ち込みボーナス・上限に届いた後の exp を次の長所へ回す・ミート/走力の上の段（設計書02 §5.1c・設計書21 §3a）で縮めた差を見張る。
+    /// 打ち込みボーナス・上限に届いた後の exp を次の長所へ回す（設計書02 §5.1c）で縮めた差を見張る。
     /// </summary>
     [Trait("Category", "Heavy")]   // 400校 × 3年 × 2通り × 2シード ＋ 4000試合 × 2シード
     [Fact]
@@ -61,7 +61,7 @@ public sealed class GrowthShapeTests
             $"seed {r.Seed}: お任せ {r.Auto.WinRate:.000}（{r.Auto.RunDiff:+0.00;-0.00}）・集中 {r.Focus.WinRate:.000}（{r.Focus.RunDiff:+0.00;-0.00}）＝{r.WinGap:+.000;-.000}"));
         Assert.True(Math.Abs(gap) <= target!.MaxWinGap,
             $"長所に集中とお任せの勝率差 {gap:+.000;-.000} が ±{target.MaxWinGap:.000} を超えた（{detail}）。"
-            + "打ち込みボーナス（training.focus_bonus_*）・上限の後の exp（training.cap_overflow_rate）・上の段の効き（ability_effect.*_upper_slope）を"
+            + "打ち込みボーナス（training.focus_bonus_*）・上限の後の exp（training.cap_overflow_rate）を"
             + " `growth-shape` のレポート（§2）で確かめる。");
     }
 

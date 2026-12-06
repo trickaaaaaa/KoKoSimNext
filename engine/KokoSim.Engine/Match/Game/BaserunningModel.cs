@@ -977,7 +977,7 @@ public static class BaserunningModel
         }
         // 併殺（1塁走者あり, 従来テーブル。ゴロ／home無しだけ）。
         else if (r1 is not null && !flyOut && MathUtil.Chance(
-                MathUtil.Clamp(coeff.DoublePlayProb - coeff.SpeedSlope * (coeff.AbilityEffect.Speed(r1.Speed) - 50), 0.02, 0.5), rng))
+                MathUtil.Clamp(coeff.DoublePlayProb - coeff.SpeedSlope * (coeff.AbilityEffect.Running(r1.Speed) - 50), 0.02, 0.5), rng))
         {
             extraOuts = 1;
             mv?.Add(new RunnerMove(r1, 1, 2, Out: true) { Force = true }); // 二塁封殺
@@ -988,7 +988,7 @@ public static class BaserunningModel
         // （MathUtil.Chance は確率0でも rng.NextDouble() を1回消費するため、確率式へ0を渡すだけでは
         //  乱数消費順が既存と不一致になる。ガードで分岐そのものをスキップして完全一致を保つ）。
         else if (r1 is not null && !flyOut && coeff.FieldersChoiceProb > 0.0 && MathUtil.Chance(
-                MathUtil.Clamp(coeff.FieldersChoiceProb + coeff.SpeedSlope * (coeff.AbilityEffect.Speed(batter.Speed) - 50), 0.0, 0.95), rng))
+                MathUtil.Clamp(coeff.FieldersChoiceProb + coeff.SpeedSlope * (coeff.AbilityEffect.Running(batter.Speed) - 50), 0.0, 0.95), rng))
         {
             extraOuts = 1;
             batterSafeOnFc = true;

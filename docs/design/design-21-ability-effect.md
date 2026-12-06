@@ -33,8 +33,8 @@
 
 | 入口 | 何を寝かせるか |
 |---|---|
-| `Player.ToBatter(effect)` | ミート/パワー/選球眼（Batting。**ミートは50超の傾き×1.1＝`Contact`**・§3.6）・走力（Running。**50超の傾き×1.45＝`Speed`**・§3.6）。弾道は「型」＝寝かせない |
-| `Player.ToFielder(effect)` | 守備/捕球/送球精度（Fielding。**外野手だけ `OutfieldFielding`＝膝70超を傾き0.5で寝かせてから Fielding の効き**・#976 追補・§2）・**肩（Arm＝既定1.0で寝かせない・§3.3）**・走力（`Speed`・§3.6）・**捕手リード（Pitching）** |
+| `Player.ToBatter(effect)` | ミート/パワー/選球眼（Batting）・走力（Running）。弾道は「型」＝寝かせない |
+| `Player.ToFielder(effect)` | 守備/捕球/送球精度（Fielding。**外野手だけ `OutfieldFielding`＝膝70超を傾き0.5で寝かせてから Fielding の効き**・#976 追補・§2）・**肩（Arm＝既定1.0で寝かせない・§3.3）**・走力（Running）・**捕手リード（Pitching）** |
 | `AbilityEffectCoefficients.Pitcher(PitcherAttributes)` | 制球・PitchRank・各球種の Power/Sharpness（Pitching）。最速 km/h・目安球数・投法・球質タイプは据え置き。反応オフセットを焼く |
 | 解決式が `Player` の能力を直接読む場所 | `c.AbilityEffect.Batting(batter.Bunt)`／`Running(runner.Steal/Baserunning)` のように必ずこの写像を通す（RunnerClock の恒等オーバーロードは廃止＝呼び手が effect を渡す） |
 
@@ -85,32 +85,6 @@ GameEngine では打席頭の `EffectiveMatchup()` が唯一の入口: `batter.T
   125以上に上げると平均投手まで割り引かれ、リーグ得点が5〜8点台に跳ねて変化球の価値も消えた（実測）
 - 実測（ability-sweep 1200試合・相手得点）: 100km/h 5.62／110 5.41／120 4.86／130 4.58／140 3.97／150 3.44
   （割引なしは 3.58／4.14／4.57／4.58／3.97／3.44＝遅いほど抑える逆転）
-
-### 3.6 ミート・走力の上の段の傾き（issue #2086・2026-12-07 オーナー決定）
-
-効きは直線（`pivot + scale×(Lv − pivot)`）でも、解決式の側で 50→80 の伸びが 20→50 より寝ている能力がある。全員50のチームとの
-得失点差/試合で測った傾きの比（50→80 ÷ 20→50）はミート 0.89・走力 0.51・制球 0.32・捕球 0.08（1500試合/段・seed 42）。
-長所を伸ばした選手の上の段が損になるので（設計書02 §5.1c）、**ミートと走力だけ**、物理Lv が不動点（50）を超えた分の傾きに倍率を掛ける。
-
-- `ability_effect.contact_upper_slope`（×1.1）→ `AbilityEffectCoefficients.Contact(lv)`。`ToBatter` のミートが通る
-- `ability_effect.speed_upper_slope`（×1.45）→ `AbilityEffectCoefficients.Speed(lv)`。`ToBatter`／`ToFielder` の走力と、併殺・野選の打者走者の走力（`BaserunningModel`）が通る。盗塁・走塁判断は `Running` のまま
-- 式: 物理Lv ≤ 50 は `Batting`／`Running` と1ビット一致。50 超は `50 + scale×倍率×(Lv − 50)`（丸め・[1,100] の打ち切りは同じ）
-- 恒等（`Identity`）では倍率 1.0。全員50の母集団は動かない（不動点）が、50 超の選手が強くなる分、帯の平均は少し動く
-
-5段（得失点差/試合・全員50のチームと対戦・1500試合/段・段は物理Lv＝表示は −7）:
-
-| 能力 | 版 | 20 | 35 | 50 | 65 | 80 | 50→80 ÷ 20→50 |
-|---|---|---|---|---|---|---|---|
-| ミート | 前 | −1.20 | −0.70 | +0.17 | +0.77 | +1.38 | 0.89 |
-| | 後（×1.1） | −1.20 | −0.70 | +0.17 | +0.77 | +1.58 | 1.04 |
-| 走力 | 前 | −1.58 | −0.73 | +0.17 | +0.34 | +1.06 | 0.51 |
-| | 後（×1.45） | −1.58 | −0.73 | +0.17 | +0.62 | +1.76 | 0.91 |
-
-**制球と捕球は変えない**（効きの入口では直らない）:
-- 制球: ×2.6 でも比 0.42。頭打ちは解決式にある。#1988／#2020 の50超の2項（散布σを縮める `control_to_sigma.extra_above_cm_per_point`・
-  狙いを隅へ散らす `aim_spread_control_slope_per_point`）はどちらも効きを通した後の制球を読むので、ここで上げると #2020 に重ねて掛かる（二重）。
-  さらに σ の下限 2cm（`control_sigma_min_cm`）に当たる。直すなら解決式の側（別 issue）
-- 捕球: ×4 でも比 0.25。頭打ちは失策の式の非対称（50 超の傾き `error_catching_slope_strong` 0.001・50 未満 0.0065＝#123 で意図）と外野の膝（§3.1・#976）
 
 ## 4. 球速の価値（同時に直したもの）
 

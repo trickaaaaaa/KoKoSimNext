@@ -6,9 +6,8 @@ using Xunit;
 namespace KokoSim.Engine.Tests.Season;
 
 /// <summary>
-/// 尖った育て方が損にならないようにする（issue #2086・設計書02 §5.1c・設計書21 §3a）。
-/// A 打ち込みボーナス（1メニューが週の6割以上なら exp×1.2）／③ 才能上限に届いた後の exp を同じ分野の次の長所へ回す／
-/// D ミート・走力の上の段（物理Lv50 超）の効きの傾き。
+/// 尖った育て方が損にならないようにする（issue #2086・設計書02 §5.1c）。
+/// A 打ち込みボーナス（1メニューが週の6割以上なら exp×1.2）／③ 才能上限に届いた後の exp を同じ分野の次の長所へ回す。
 /// </summary>
 public sealed class FocusTrainingTests
 {
@@ -181,49 +180,5 @@ public sealed class FocusTrainingTests
         DevelopmentModel.ApplyExp(p, AbilityKind.Contact, 10_000, new TrainingCoefficients());
         Assert.Equal(0.0, p.Exp(AbilityKind.Power));
         Assert.Equal(60, p.Level(AbilityKind.Power));
-    }
-
-    // ── D 上の段の効き ──
-
-    /// <summary>
-    /// ミート・走力の効きの5段（物理Lv 20/35/50/65/80）: 50 以下は今まで（<see cref="AbilityEffectCoefficients.Batting"/>／
-    /// <see cref="AbilityEffectCoefficients.Running"/>）と同じ、50 より上は傾き ×1.1／×1.45。
-    /// </summary>
-    [Theory]
-    [InlineData(20, 35, 35)]
-    [InlineData(35, 43, 43)]
-    [InlineData(50, 50, 50)]
-    [InlineData(65, 58, 61)]   // ミート 50+0.5×1.1×15=58.25／走力 50+0.5×1.45×15=60.875
-    [InlineData(80, 67, 72)]   // ミート 50+0.5×1.1×30=66.5→67／走力 50+0.5×1.45×30=71.75
-    public void UpperSlope_FiveSteps(int phys, int contact, int speed)
-    {
-        var e = new AbilityEffectCoefficients();
-        var disp = phys - AbilityScale.Delta;
-        Assert.Equal(contact, e.Contact(disp));
-        Assert.Equal(speed, e.Speed(disp));
-        if (phys <= 50)
-        {
-            Assert.Equal(e.Batting(disp), e.Contact(disp));
-            Assert.Equal(e.Running(disp), e.Speed(disp));
-        }
-    }
-
-    /// <summary>入口（ToBatter・ToFielder）がミート・走力の上の段を通す。パワーは今までどおり。恒等の係数では上の段も掛からない。</summary>
-    [Fact]
-    public void ToBatterAndFielder_UseUpperSlope()
-    {
-        var e = new AbilityEffectCoefficients();
-        var p = new Player { Contact = 80 - AbilityScale.Delta, Power = 80 - AbilityScale.Delta, Speed = 80 - AbilityScale.Delta };
-        var b = p.ToBatter(e);
-        Assert.Equal(e.Contact(p.Contact), b.Contact);
-        Assert.Equal(e.Batting(p.Power), b.Power);
-        Assert.Equal(e.Speed(p.Speed), b.Speed);
-        Assert.Equal(e.Speed(p.Speed), p.ToFielder(e).Speed);
-        Assert.True(b.Contact > b.Power);
-
-        var identity = AbilityEffectCoefficients.Identity;
-        var id = p.ToBatter(identity);
-        Assert.Equal(identity.Batting(p.Contact), id.Contact);
-        Assert.Equal(identity.Running(p.Speed), id.Speed);
     }
 }

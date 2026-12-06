@@ -685,9 +685,8 @@ public sealed class DoublePlayRaceTests
                 bases, PlateAppearanceResult.InPlayOut, new Player(), 1, C, rng, collectMoves: true, legacy);
             if (!batterSafeOnFc && extraOuts == 1 && ForceOutAtSecond(moves)) dp++;
         }
-        // 13%固定テーブル（表示 Speed50＝物理57 の効き55 で 0.13−0.006×5＝0.10。issue #2086 で走力の上の段の傾きが ×1.45 になる前は効き54＝0.106）
-        // ＝4000試行で概ね 340〜460。物理（この浅いゴロならほぼ全併殺）とは明確に違う。
-        Assert.InRange(dp, 340, 660);
+        // 13%固定テーブル（Speed50で 0.13）＝4000試行で概ね 440〜600。物理（この浅いゴロならほぼ全併殺）とは明確に違う。
+        Assert.InRange(dp, 400, 660);
     }
 
     // ================= 併殺の代替（一塁手の自己フォース→二塁タッチ, issue 3-6-tag-double-play） =================

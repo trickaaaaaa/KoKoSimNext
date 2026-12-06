@@ -225,8 +225,6 @@ public static class CoefficientsLoader
         public double PitchingScale { get; set; } = D.PitchingScale;
         public double OutfieldDefenseTopKnee { get; set; } = D.OutfieldDefenseTopKnee;
         public double OutfieldDefenseTopSlope { get; set; } = D.OutfieldDefenseTopSlope;
-        public double ContactUpperSlope { get; set; } = D.ContactUpperSlope;
-        public double SpeedUpperSlope { get; set; } = D.SpeedUpperSlope;
         public double Delta { get; set; } = D.Delta;
 
         public KokoSim.Engine.Players.AbilityEffectCoefficients ToModel()
@@ -243,8 +241,6 @@ public static class CoefficientsLoader
         {
             OutfieldDefenseTopKnee = OutfieldDefenseTopKnee,
             OutfieldDefenseTopSlope = OutfieldDefenseTopSlope,
-            ContactUpperSlope = ContactUpperSlope,
-            SpeedUpperSlope = SpeedUpperSlope,
             Pivot = Pivot,
             BattingScale = BattingScale,
             FieldingScale = FieldingScale,

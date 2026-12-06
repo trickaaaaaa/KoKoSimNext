@@ -218,11 +218,11 @@ public sealed record Player
     /// </summary>
     public BatterAttributes ToBatter(AbilityEffectCoefficients e) => new()
     {
-        Contact = e.Contact(Contact),
+        Contact = e.Batting(Contact),
         Power = e.Batting(Power),
         LaunchTendency = LaunchTendency,
         Discipline = e.Batting(Discipline),
-        Speed = e.Speed(Speed),
+        Speed = e.Running(Speed),
         Bats = Bats,
         // 隠し能力はそのまま渡す（Lv の能力は読む側が効きの入口を通す・物理量は通さない）。
         Hidden = Hidden,
@@ -244,7 +244,7 @@ public sealed record Player
         int Def(int lv) => outfield ? e.OutfieldFielding(lv) : e.Fielding(lv);
         return new()
         {
-            Speed = e.Speed(Speed),
+            Speed = e.Running(Speed),
             ArmStrength = e.Arm(ArmStrength),
             ThrowAccuracy = Def(ThrowAccuracy),
             Fielding = Def(Fielding),
