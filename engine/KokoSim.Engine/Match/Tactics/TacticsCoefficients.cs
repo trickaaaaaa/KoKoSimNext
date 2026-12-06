@@ -165,15 +165,14 @@ public sealed record TacticsCoefficients
     /// </summary>
     public double OutfieldDeepAboveLineupMean { get; init; } = 10.0;
     /// <summary>
-    /// 外野前進の対象となる、非力な打者の上限（物理Lv・<see cref="StandardTacticsBrain"/> の P() 経由で読む・issue #1925）。
-    /// 打者のパワーがこれ以下なら外野を浅く守る（前に落ちる安打を減らす代わりに頭上を抜かれる長打のリスクを負う）。
+    /// 外野前進の対象となる、非力な打者の上限（issue #1925）。<see cref="StandardTacticsBrain"/> の P()（表示Lv＋7）で比べる＝
+    /// 13 は表示パワー6以下。打者のパワーがこれ以下なら外野を浅く守る（前に落ちる安打を減らす代わりに頭上を抜かれる長打のリスクを負う）。
     ///
-    /// <para>実測（issue #1925・<c>AtBatResolver.ResolveDetailed</c> を直接呼び、同じ乱数の対で Normal/In を比較）:
-    /// 物理Lv 29〜31（本値を含め以下）は前進が明確に得（塁打/PAが下がる・安打が三塁打に化ける量より単打の減少が大きい）。
-    /// 物理Lv 33以上は明確に損（三塁打が跳ね上がる）。32は得・損の境目で判定が割れる。本値は得が明確な側（31）の
-    /// 直上に置き、損になる側へ踏み込まない。
+    /// <para>実測（issue #1925・<c>AtBatResolver.ResolveDetailed</c> を直接呼び、同じ乱数の対で Normal/In を比較・各4万打席）:
+    /// 打席の計算に入るパワー（効きを通した値）が 29〜31（表示1〜6）では前進で100打席あたり 0.6〜1.3 点の得。
+    /// 33 以上（表示9以上）は損（三塁打が増える）。32 は境目。本値は得になる側の上端に置き、損になる側へ踏み込まない。
     /// 既存の後退の相対基準（<see cref="OutfieldDeepAboveLineupMean"/>）に対応する「打線平均との差」は、本閾値が
-    /// 平均よりかなり下（母集団の下位1%未満）のため、打線全体がこれを満たすことは実質ない＝相対基準は設けない。
+    /// 平均よりかなり下のため、打線全体がこれを満たすことは実質ない＝相対基準は設けない。
     /// </para>
     /// </summary>
     public int OutfieldInMaxPower { get; init; } = 13;

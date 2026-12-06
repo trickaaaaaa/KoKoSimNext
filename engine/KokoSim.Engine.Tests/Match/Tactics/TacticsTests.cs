@@ -296,7 +296,7 @@ public sealed class TacticsTests
 
     /// <summary>
     /// 外野前進は非力な打者にも出す（issue #1925）: 実測（AtBatResolver.ResolveDetailed・同じ乱数の対で
-    /// Normal/In を比較）で物理Lv ≤OutfieldInMaxPower(=13) は前進が明確に得。しきい値超は普通のまま。
+    /// Normal/In を比較）で OutfieldInMaxPower(=13・采配の物差し) 以下は前進が得。しきい値超は普通のまま。
     /// </summary>
     [Fact]
     public void Brain_Defense_OutfieldIn_VsWeakBatter()
