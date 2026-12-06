@@ -152,8 +152,11 @@ public sealed class AiSubstitutionFrequencyTests
         // 代打: どのティアも出しすぎない（<=3）。中堅（E/D/C）は現実並みに明確に出す（>=1）。
         foreach (var (tier, f) in rows)
             Assert.True(f.PinchHit <= 3.0, $"代打が多すぎ（目安<=3）: {tier}={f.PinchHit:F2}\n{table}");
+        // issue #2091（2026-12-06・オーナー承認 案1）: 下限 1.0→0.9。main で E=1.06 と縁にいて、投球の高さの項で E=0.99。
+        // 同じ変更で G/B/A は上がり F/E/D は下がった（main→後 G 0.83→0.81・F 0.97→0.91・D 1.26→1.19・C 1.24→1.21・A 0.67→0.70）
+        // ＝一方向のずれでなく400試合の揺れ（±0.07）の範囲。「中堅は代打を明確に出す」は D・C の 1.2 前後で保つ。
         foreach (var tier in new[] { "E", "D", "C" })
-            Assert.True(by[tier].PinchHit >= 1.0, $"中堅の代打が少なすぎ（目安>=1）: {tier}={by[tier].PinchHit:F2}\n{table}");
+            Assert.True(by[tier].PinchHit >= 0.9, $"中堅の代打が少なすぎ（目安>=0.9）: {tier}={by[tier].PinchHit:F2}\n{table}");
 
         // 代走: 0〜1の目安（鈍足の走者を終盤に置き換える局面限定）。
         foreach (var (tier, f) in rows)
