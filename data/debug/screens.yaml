@@ -2829,6 +2829,60 @@ screens:
       - wait: 5
       - shot: 08-stats-tab-summary
 
+  # ── 選手分析の［一覧］タブ（issue #2107）。見出しは打撃の列の添字（打率=0・K%=23）。.seg-tab は範囲の3つ（0〜2）のあとに［打撃／投手］（3・4）が続く ──
+  - id: roster-table-2107
+    name: "選手分析［一覧］: 既定の並び（打席の多い順）→打率で並べ替え→逆向き→K%（低い方が良い）→横・縦スクロールで左の3列と見出しの行が動かない→投手の表→範囲を替える→名前を押して個別タブへ（issue #2107）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - click: .pa-tab[3]
+      - wait: 10
+      - shot: 01-batting-default
+      - read: pa-lst-count
+      - click: .pa-lst__h[0]
+      - wait: 5
+      - shot: 02-sort-avg
+      - click: .pa-lst__h[0]
+      - wait: 5
+      - shot: 03-sort-avg-reversed
+      - click: .pa-lst__h[23]
+      - wait: 5
+      - shot: 04-sort-kpct
+      - call: ScrollList(900, 0)
+      - wait: 5
+      - shot: 05-scrolled-right
+      - call: ScrollList(900, 400)
+      - wait: 5
+      - shot: 06-scrolled-right-down
+      - call: ScrollList(3000, 0)
+      - wait: 5
+      - shot: 07-scrolled-far-right
+      - call: ScrollList(0, 0)
+      - click: .seg-tab[4]
+      - wait: 10
+      - shot: 08-pitching-default
+      - click: .pa-lst__h[0]
+      - wait: 5
+      - shot: 09-pitching-era
+      - click: .seg-tab[2]
+      - wait: 10
+      - shot: 10-by-tournament
+      - click: .seg-tab[1]
+      - wait: 10
+      - shot: 11-official
+      - click: .pa-lst__name[0]
+      - wait: 10
+      - shot: 12-opened-pitching
+
   # ── 投げ方の4つ（E3・E6〜E8）を投手成績の小さいタイル（5枚×2段）に出す（issue #2109）。main の player-analytics-2001 の 02-pitching と並べて寸法を比べる ──
   - id: delivery-tiles-2109
     name: "選手分析［投球］の投手成績の小さいタイル5枚×2段に投げ方の4つ（Spin Direction・Extension・Release Height・Release Side）が重ならず入り、上下の区切り線がそろう（issue #2109）"

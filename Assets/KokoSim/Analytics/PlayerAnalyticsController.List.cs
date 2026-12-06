@@ -41,6 +41,14 @@ namespace KokoSim.Unity.Analytics
             sv.verticalScroller.valueChanged += _ => StickList(sv);
         }
 
+        private void ScrollList(float x, float y)
+        {
+            var sv = _root.Q<ScrollView>("pa-lst-scroll");
+            if (sv == null) return;
+            sv.scrollOffset = new Vector2(x, y);
+            StickList(sv);
+        }
+
         private void StickList(ScrollView sv)
         {
             var o = sv.scrollOffset;
