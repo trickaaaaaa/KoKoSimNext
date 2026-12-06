@@ -344,7 +344,7 @@ namespace KokoSim.Unity.Member
             if (number == 1)
             {
                 var sum = 0.0;
-                foreach (var k in AbilityKinds.Pitching) sum += p.Level(k);
+                foreach (var k in AbilityKinds.Pitching) sum += p.ShownLevel(k);
                 return Tiers.FromStrength(sum / AbilityKinds.Pitching.Length).ToString();
             }
             return Tiers.FromStrength(EffectiveFielding.Rank(p, SlotPosition[number - 1], FieldingCoeffDefault)).ToString();

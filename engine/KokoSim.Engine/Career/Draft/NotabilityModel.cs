@@ -60,7 +60,8 @@ public static class NotabilityModel
         foreach (var (kind, w) in weights)
         {
             // 注目度は今の物差し（表示Lv＋Δ・issue #1080）で合成する＝予想順位の境目（draft.yaml）はそのまま。
-            cur += w * (player.Level(kind) + Players.AbilityScale.Delta);
+            // 球種ランクは表示と同じ「土台＋鍛えた分の平均」（issue #2067。鍛えていなければ Level と同じ）。
+            cur += w * (player.ShownLevel(kind) + Players.AbilityScale.Delta);
             cap += w * (player.Cap(kind) + Players.AbilityScale.Delta);
         }
         var blend = Clamp(c.CeilingBlend, 0, 1);

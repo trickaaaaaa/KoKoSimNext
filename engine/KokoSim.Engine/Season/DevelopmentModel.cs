@@ -342,35 +342,37 @@ public static class DevelopmentModel
 
     /// <summary>
     /// 変化球練習で鍛える球種を選んでいるとき（設計書03 §3.1・issue #2067）、共有の <see cref="AbilityKind.PitchRank"/> は
-    /// 動かさず、<see cref="DevelopingPlayer.LearnedPitches"/>[<paramref name="index"/>] の <see cref="LearnedPitch.SharpnessOffset"/>
-    /// だけへ直接expを注ぐ＝選んだ球種だけが伸びる（他の球種・ストレートは底上げされない）。
+    /// 動かさず、<see cref="DevelopingPlayer.LearnedPitches"/>[<paramref name="index"/>] の鍛えた分（<see cref="LearnedPitch.FocusGain"/>）
+    /// だけを伸ばす＝選んだ球種だけが上がる（他の球種・ストレートは底上げされない）。
+    /// <para>量は<b>習得済みの変化球の数の倍</b>（2026-12-06 オーナー決定）: 未指定のとき全球種に配っていた量（共有の PitchRank が
+    /// 1段上がる＝全球種が1段ずつ上がる）を、選んだ1球種にまとめて入れる。合計は未指定と同じで、表示の球種ランク
+    /// （<see cref="DevelopingPlayer.PitchRankShown"/>＝土台＋鍛えた分の平均）も未指定とほぼ同じ速さで上がる。</para>
     /// 伸びしろ・能力ごとの伸びやすさ（#2066）・trainability・投手センスの倍率は <see cref="ApplyExp"/> の PitchRank と
-    /// 同じもの（<see cref="ScaledExp"/>）を使う（同じ「球種の地力」の分配先が違うだけ）。才能上限も共有の
-    /// <see cref="DevelopingPlayer.Cap"/>(PitchRank) を天井にする（同じ素質が土台という考え方）。必要expは PitchRank と同じ曲線
-    /// （<see cref="TrainingCoefficients.RequiredExp"/>）を、その球種のいまのランク（共有Lv＋オフセット）で引く。
-    /// 未指定時（既定）はこのメソッド自体が呼ばれず、従来の <see cref="ApplyExp"/> が PitchRank を伸ばす
-    /// （＝全球種に均等・今の動きと1ビット一致、オーナー決定 2026-12-05）。
+    /// 同じもの（<see cref="ScaledExp"/>）を使う。才能上限も共有の <see cref="DevelopingPlayer.Cap"/>(PitchRank) を天井にする。
+    /// 必要expは PitchRank と同じ曲線（<see cref="TrainingCoefficients.RequiredExp"/>）を、その球種のいまのランク
+    /// （土台＋<see cref="LearnedPitch.TotalSharpnessOffset"/>）で引く。
+    /// 未指定時（既定）はこのメソッド自体が呼ばれず、従来の <see cref="ApplyExp"/> が PitchRank を伸ばす（今の動きと1ビット一致）。
     /// </summary>
     internal static void ApplyLearnedPitchExp(DevelopingPlayer p, int index, double delta, TrainingCoefficients c)
     {
         var lp = p.LearnedPitches[index];
         var cap = p.Cap(AbilityKind.PitchRank);
         var baseLevel = p.Level(AbilityKind.PitchRank);
-        if (baseLevel + lp.SharpnessOffset >= cap) return;   // すでに共有の才能上限に達している
+        if (baseLevel + lp.TotalSharpnessOffset >= cap) return;   // すでに共有の才能上限に達している
 
-        var exp = lp.SharpnessExp + ScaledExp(p, AbilityKind.PitchRank, delta, c);
-        var offset = lp.SharpnessOffset;
-        while (baseLevel + offset < cap)
+        var exp = lp.FocusExp + ScaledExp(p, AbilityKind.PitchRank, delta, c) * p.LearnedPitches.Count;
+        var gain = lp.FocusGain;
+        while (baseLevel + lp.SharpnessOffset + gain < cap)
         {
             // 必要expは PitchRank と同じ物差し（物理Lv）で引く（issue #1080・不変条件#1）。
-            var required = c.RequiredExp(Players.AbilityScale.Phys(baseLevel + offset));
+            var required = c.RequiredExp(Players.AbilityScale.Phys(baseLevel + lp.SharpnessOffset + gain));
             if (exp < required) break;
             exp -= required;
-            offset++;
+            gain++;
         }
 
-        if (baseLevel + offset >= cap) exp = 0.0;   // 上限到達時は余剰expを捨てる（ApplyExpと同じ扱い）
-        p.LearnedPitches[index] = lp with { SharpnessOffset = offset, SharpnessExp = exp };
+        if (baseLevel + lp.SharpnessOffset + gain >= cap) exp = 0.0;   // 上限到達時は余剰expを捨てる（ApplyExpと同じ扱い）
+        p.LearnedPitches[index] = lp with { FocusGain = gain, FocusExp = exp };
     }
 
     /// <summary>守備位置適性の育成（能力値と同じ必要exp曲線＋守備分野の伸びしろ）。設計書01 §1.1 / 03 §3.1。</summary>

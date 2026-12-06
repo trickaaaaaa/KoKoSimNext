@@ -359,16 +359,13 @@ public static class GrowthEventModel
         var w = p.LearnedPitches[weakest];
         p.LearnedPitches[weakest] = w with
         {
-            // 鍛える球種（issue #2067）で練習したキレは PitchOffsetMax を超えて伸びうる。磨いて下がることは無いよう、
-            // 上限を超えているオフセットはそのまま残す（超えていなければ従来の Math.Min と同じ値＝不変）。
-            PowerOffset = Refined(w.PowerOffset, c.PitchRefineGain),
-            SharpnessOffset = Refined(w.SharpnessOffset, c.PitchRefineGain),
+            PowerOffset = Math.Min(PitchOffsetMax, w.PowerOffset + c.PitchRefineGain),
+            SharpnessOffset = Math.Min(PitchOffsetMax, w.SharpnessOffset + c.PitchRefineGain),
         };
         notices.Add(new GrowthNotice(p, GrowthEventType.PitchRefined, null) { Pitch = w.Type });
         return true;
 
         static int Sum(LearnedPitch lp) => lp.PowerOffset + lp.SharpnessOffset;
-        static int Refined(int offset, int gain) => Math.Max(offset, Math.Min(PitchOffsetMax, offset + gain));
     }
 
     private static bool TryBreakthrough(DevelopingPlayer p, IRandomSource rng, GrowthEventCoefficients c,

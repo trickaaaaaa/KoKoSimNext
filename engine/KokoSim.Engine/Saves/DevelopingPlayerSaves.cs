@@ -48,8 +48,9 @@ internal static class DevelopingPlayerSaves
                 .Add("type", EnumJson.Write(lp.Type))
                 .Add("powerOff", lp.PowerOffset)
                 .Add("sharpOff", lp.SharpnessOffset)
-                // 鍛える球種（issue #2067）のオフセット専用exp。0のときも省略しない（蓄積の途中が丸ごと消えないよう常に書く）。
-                .Add("sharpExp", lp.SharpnessExp));
+                // 鍛える球種（issue #2067）で鍛えた分と次の段までのexp。キーが無い旧セーブは0で読む。
+                .Add("focusGain", lp.FocusGain)
+                .Add("focusExp", lp.FocusExp));
 
         var obj = new JsonObject()
             .Add("id", p.Id)
@@ -274,8 +275,9 @@ internal static class DevelopingPlayerSaves
             p.LearnedPitches.Add(new LearnedPitch(
                 EnumJson.Read<PitchType>(lo.Str("type")), lo.Int("powerOff"), lo.Int("sharpOff"))
             {
-                // 鍛える球種のオフセットexp（v60以前はキー欠損＝蓄積なし。issue #2067）。
-                SharpnessExp = lo.Has("sharpExp") ? lo.Double("sharpExp") : 0.0,
+                // 鍛える球種で鍛えた分とexp（v60以前はキー欠損＝鍛えていない。issue #2067）。
+                FocusGain = lo.Has("focusGain") ? lo.Int("focusGain") : 0,
+                FocusExp = lo.Has("focusExp") ? lo.Double("focusExp") : 0.0,
             });
         }
 

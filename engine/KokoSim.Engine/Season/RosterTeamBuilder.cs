@@ -332,7 +332,8 @@ public static class RosterTeamBuilder
         var injF = InjuryModel.PerformanceFactor(dp.Injury, injuryCoeff ?? new InjuryCoefficients());
         if (dp.SlumpWeeks > 0) injF *= (growthCoeff ?? new GrowthEventCoefficients()).SlumpPerformanceFactor;
         // 怪我の係数は掛け算＝今の物差し（物理Lv）で掛けて丸めてから表示Lvへ戻す（issue #1080。天井は 100+Δ）。
-        int L(AbilityKind k) => AbilityScale.Disp((int)MathUtil.Clamp(Math.Round(AbilityScale.Phys(dp.Level(k)) * injF), 1, AbilityScale.PhysMax100));
+        int L(AbilityKind k) => LOf(dp.Level(k));
+        int LOf(int level) => AbilityScale.Disp((int)MathUtil.Clamp(Math.Round(AbilityScale.Phys(level) * injF), 1, AbilityScale.PhysMax100));
         // スタミナは上限なし（issue #356）＝Lv100超の育成投手を試合用へ落とすとき100で頭打ちにしない。
         // 目安投球数（StaminaPitches）へは下でこの値を StaminaPitchesFromLevel に通す。
         int LStamina() => AbilityScale.Disp((int)Math.Max(1, Math.Round(AbilityScale.Phys(dp.Level(AbilityKind.Stamina)) * injF)));
@@ -345,6 +346,9 @@ public static class RosterTeamBuilder
         // そのまま Pitching へ投影する（issue #209 Phase B → #381。二刀流スター＝隠し投手力の高い選手を再現）。
         // 新規乱数は引かない＝決定論・帯不変。
         var pitchRank = L(AbilityKind.PitchRank);
+        // 表示の球種ランク（土台＋鍛えた分の平均・issue #2067）。鍛える球種を使っていなければ土台と同じ値＝従来と1ビット一致。
+        // 球種ごとのキレ（Repertoire）の土台は共有の PitchRank のまま（鍛えた分は球種ごとに BuildRepertoire が足す）。
+        var pitchRankShown = dp.PitchRankShown == dp.Level(AbilityKind.PitchRank) ? pitchRank : LOf(dp.PitchRankShown);
         var stuffLevel = L(AbilityKind.Stuff);
         var builtPitching = new PitcherAttributes
         {
@@ -353,7 +357,7 @@ public static class RosterTeamBuilder
             Control = L(AbilityKind.Control),
             // スタミナ＝目安投球数（設計書02 §1.1e）。Level→球数の変換は一箇所に集約。上限なし（issue #356）。
             StaminaPitches = PitcherAttributes.StaminaPitchesFromLevel(LStamina()),
-            PitchRank = pitchRank,
+            PitchRank = pitchRankShown,
             Repertoire = BuildRepertoire(dp, pitchRank, stuffLevel),
             // 投法（設計書02 §2.2・issue #1974）: 入部時に決まり固定。配置に関係なく全選手が持つ
             // （二刀流の隠し投手力と同じ流儀＝issue #209 Phase B→#381）。
@@ -439,7 +443,8 @@ public static class RosterTeamBuilder
                 Type = lp.Type,
                 // 範囲の切り詰めは今の物差しで（issue #1080。下限1・天井 100+Δ）＝表示Lvへ戻す。
                 Power = AbilityScale.Disp((int)MathUtil.Clamp(AbilityScale.Phys(pitchRank) + lp.PowerOffset, 1, AbilityScale.PhysMax100)),
-                Sharpness = AbilityScale.Disp((int)MathUtil.Clamp(AbilityScale.Phys(pitchRank) + lp.SharpnessOffset, 1, AbilityScale.PhysMax100)),
+                // キレは土台＋生成・磨くのオフセット＋鍛えた分（issue #2067。鍛えていなければ0＝従来どおり）。
+                Sharpness = AbilityScale.Disp((int)MathUtil.Clamp(AbilityScale.Phys(pitchRank) + lp.TotalSharpnessOffset, 1, AbilityScale.PhysMax100)),
             });
         }
         return list;

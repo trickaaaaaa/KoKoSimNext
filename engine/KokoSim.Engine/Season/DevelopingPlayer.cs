@@ -8,16 +8,22 @@ namespace KokoSim.Engine.Season;
 /// <summary>
 /// 習得済み変化球（設計書02 §2.2）。ランクは PitchRank レベルからのオフセットで持ち、
 /// 育成で PitchRank が伸びれば全球種が底上げされる（投影時に絶対値へ変換）。
+/// 球種ごとのキレ＝共有の PitchRank＋<see cref="SharpnessOffset"/>（生成・新球種・磨く）＋<see cref="FocusGain"/>（鍛えた分）。
 /// </summary>
 public sealed record LearnedPitch(PitchType Type, int PowerOffset, int SharpnessOffset)
 {
     /// <summary>
-    /// 「鍛える球種」（<see cref="DevelopingPlayer.BreakingBallFocus"/>・設計書03 §3.1・issue #2067）でこの球種を
-    /// 選んだときだけ使う、<see cref="SharpnessOffset"/> 専用の経験値蓄積（<see cref="DevelopmentModel.ApplyLearnedPitchExp"/>）。
-    /// 未指定時（既定）は使われず、育成は従来どおり共有の <see cref="PitcherAttributes.PitchRank"/> を伸ばす
-    /// （＝全球種に均等・今の動きと不変）。旧セーブ（キー欠損）は0＝蓄積なしから読む。
+    /// 「鍛える球種」（<see cref="DevelopingPlayer.BreakingBallFocus"/>・設計書03 §3.1・issue #2067）でこの球種を鍛えて
+    /// 上がったキレの段数。生成・新球種・磨くのオフセット（<see cref="SharpnessOffset"/>）とは別に持ち、表示の球種ランク
+    /// （<see cref="DevelopingPlayer.PitchRankShown"/>＝土台＋鍛えた分の平均）に使う。未指定なら0のまま＝今と同じ。
     /// </summary>
-    public double SharpnessExp { get; init; }
+    public int FocusGain { get; init; }
+
+    /// <summary><see cref="FocusGain"/> の次の段までの経験値の蓄積（<see cref="DevelopmentModel.ApplyLearnedPitchExp"/>）。</summary>
+    public double FocusExp { get; init; }
+
+    /// <summary>共有の PitchRank からのキレの差の合計（<see cref="SharpnessOffset"/>＋<see cref="FocusGain"/>）。</summary>
+    public int TotalSharpnessOffset => SharpnessOffset + FocusGain;
 }
 
 /// <summary>
@@ -133,6 +139,31 @@ public sealed class DevelopingPlayer
     /// 未指定と同じ動きへ落ちる（<see cref="DevelopmentModel"/>）。UIからの設定・コピーは将来issue（練習画面）。
     /// </summary>
     public PitchType? BreakingBallFocus { get; set; }
+
+    /// <summary>
+    /// 表示の球種ランク（キレ）＝共有の <see cref="AbilityKind.PitchRank"/>（土台）＋球種ごとの鍛えた分（<see cref="LearnedPitch.FocusGain"/>）の
+    /// 平均（習得済みの変化球の数で割り、端数は切り捨て）。能力表・投手総合・大会展望・ドラフトの注目度はこれを読む
+    /// （設計書03 §3.1・issue #2067・2026-12-06 オーナー決定）。土台を下回らず、土台が才能上限より下なら才能上限を超えない。
+    /// 鍛える球種を一度も使っていなければ鍛えた分は0＝<see cref="Level"/>(PitchRank) と1ビット一致。
+    /// </summary>
+    public int PitchRankShown
+    {
+        get
+        {
+            var baseLevel = Level(AbilityKind.PitchRank);
+            if (LearnedPitches.Count == 0) return baseLevel;
+            var gain = 0;
+            foreach (var lp in LearnedPitches) gain += lp.FocusGain;
+            if (gain <= 0) return baseLevel;
+            return Math.Max(baseLevel, Math.Min(Cap(AbilityKind.PitchRank), baseLevel + gain / LearnedPitches.Count));
+        }
+    }
+
+    /// <summary>
+    /// 画面・評価に出す能力値。球種ランク（キレ）だけ <see cref="PitchRankShown"/>（土台＋鍛えた分の平均）で、ほかは <see cref="Level"/>。
+    /// 育成（必要exp・才能上限の判定）は土台の <see cref="Level"/> を使う。
+    /// </summary>
+    public int ShownLevel(AbilityKind k) => k == AbilityKind.PitchRank ? PitchRankShown : Level(k);
 
     /// <summary>
     /// 基本タイプ（設計書02 §5.2・issue #866）。生成でまず引く1つのタイプ。スカウトが開示するのもこれ
