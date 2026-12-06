@@ -308,8 +308,8 @@ public sealed record BattingCoefficients
     /// （P30 150→156）で弱小校の本塁打はほぼ動かない。傾き 0.40 以下は強豪同士の打率が .20 に落ちる（安打も
     /// 初速に依る）ので採らない。帯は本塁打率 1.4%／二塁打÷本塁打 3.5 へ再校正。
     /// </summary>
-    /// <remarks>issue #2131（2026-12-06・オーナー承認）: 141＋0.50 → 121.5＋1.0（表示パワー20＝物理39 を軸に強打者ほど上げる）。経緯は coefficients.yaml。</remarks>
-    public double ExitVeloInterceptKmh { get; init; } = 121.5;
+    /// <remarks>issue #2131（2026-12-06・オーナー承認）: 141＋0.50 → 121.5＋1.0（表示パワー20＝物理39 を軸に強打者ほど上げる）、帯テストの経路で本塁打が出過ぎたため切片を 118.5 へ。経緯は coefficients.yaml。</remarks>
+    public double ExitVeloInterceptKmh { get; init; } = 118.5;
     /// <summary>打球初速上限[km/h] のパワー1あたり係数。</summary>
     public double ExitVeloPerPower { get; init; } = 1.0;
     /// <summary>
@@ -424,7 +424,8 @@ public sealed record BattingCoefficients
     // ポップフライの角度・初速へ差し替える。判定は打席の本流から Fork した専用ストリームで引く＝本流の乱数順は不変。
     /// <summary>ポップフライ（issue #830 ②）: 芯を外した当たりがポップフライ（真上に近く上がる遅い打球）になる割合の上限。品質が下限のとき満額、popup_quality_max で0。
     /// issue #1065（2026-11-17）で 0.45→0.10＝内野フライのアウト過多（打球の12%超）を目標帯（4〜6%）へ校正（0.07 は夏場の得点帯を超える）。</summary>
-    public double PopupShare { get; init; } = 0.10;
+    /// <remarks>issue #2131（2026-12-06・オーナー承認）: 0.10→0.05。打球の抗力でフライが短くなり内野フライのアウトが 4.1本/試合へ増えたのを 3.6本へ戻す。</remarks>
+    public double PopupShare { get; init; } = 0.05;
     /// <summary>ポップフライ（issue #830 ②）: この品質未満の当たりだけポップフライになりうる。</summary>
     public double PopupQualityMax { get; init; } = 0.65;
     /// <summary>ポップフライ（issue #830 ②）: 元の打球角度がこれ以上の当たりだけポップフライになりうる[度]（球の下を叩いた当たり。
