@@ -60,7 +60,7 @@ namespace KokoSim.EditorTests
         [Test]
         public void CapTextureSizes_ShrinksForWebGLAndRestoresMeta()
         {
-            var (dir, filter, maxSize) = WebDemoBuild.TextureCaps[0];
+            var (dir, filter, maxSize, _) = WebDemoBuild.TextureCaps[0];
             var path = AssetDatabase.FindAssets(filter, new[] { dir }).Select(AssetDatabase.GUIDToAssetPath).FirstOrDefault();
             Assume.That(path, Is.Not.Null, "縮める画像が手元に無い");
             var metaBefore = File.ReadAllText(path + ".meta");
@@ -70,6 +70,35 @@ namespace KokoSim.EditorTests
                 var s = ((TextureImporter)AssetImporter.GetAtPath(path)).GetPlatformTextureSettings("WebGL");
                 Assert.IsTrue(s.overridden, "WebGL の上書きが立っていない");
                 Assert.That(s.maxTextureSize, Is.EqualTo(maxSize));
+            }
+            finally
+            {
+                WebDemoBuild.RestoreLeftovers();
+            }
+            Assert.That(File.ReadAllText(path + ".meta"), Is.EqualTo(metaBefore), ".meta が元どおりに戻っていない");
+        }
+
+        /// <summary>
+        /// 球場の絵（取り込みは「圧縮なし」）は、ビルドの間だけ WebGL 向けに圧縮され、大きさは変わらず、
+        /// 後始末で .meta まで元どおりに戻る（Web 版の容量・2026-12-06 に 143MB まで膨らんだ）。
+        /// </summary>
+        [Test]
+        public void CapTextureSizes_CompressesStadiumPicturesForWebGLAndRestoresMeta()
+        {
+            const string path = "Assets/KokoSim/Resources/DuelGround_standard.png";
+            var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+            Assume.That(imp, Is.Not.Null, "球場の地面の絵が手元に無い");
+            Assume.That(imp.GetDefaultPlatformTextureSettings().textureCompression,
+                Is.EqualTo(TextureImporterCompression.Uncompressed), "取り込みがもう圧縮になっている");
+            var sizeBefore = imp.GetDefaultPlatformTextureSettings().maxTextureSize;
+            var metaBefore = File.ReadAllText(path + ".meta");
+            try
+            {
+                WebDemoBuild.CapTextureSizes();
+                var s = ((TextureImporter)AssetImporter.GetAtPath(path)).GetPlatformTextureSettings("WebGL");
+                Assert.IsTrue(s.overridden, "WebGL の上書きが立っていない");
+                Assert.That(s.textureCompression, Is.EqualTo(TextureImporterCompression.Compressed));
+                Assert.That(s.maxTextureSize, Is.EqualTo(sizeBefore), "圧縮だけのはずが大きさまで変わった");
             }
             finally
             {
