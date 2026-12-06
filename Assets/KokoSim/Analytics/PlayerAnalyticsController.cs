@@ -512,9 +512,10 @@ namespace KokoSim.Unity.Analytics
 
             FillTiles("pa-pit-big", p, "pa-tile--big", new[] { "D2", "D14" }, "D2", "D14", "D18", "D10");
             FillTiles("pa-pit-mid", p, "pa-tile--mid", null, "D3", "D1", "D19", "D4", "D5", "D7", "D20", "D21");
-            FillTiles("pa-pit-small", p, "pa-tile--small", null, "D17", "D9", "D8", "D15", "D16", "D13");
-            // 投げ方の4つ（回転の向き・エクステンション・リリースの高さ・横位置。issue #2109）。小さいタイルの段の下にもう1段
-            FillTiles("pa-pit-release", p, "pa-tile--small", null, "E3", "E6", "E7", "E8");
+            // 小さいタイル10枚を5枚×2段に。後ろの4枚は投げ方（回転の向き・エクステンション・リリースの高さ・横位置。issue #2109）。
+            // 2段とも5枚にして、上下の区切り線をそろえる
+            FillTiles("pa-pit-small-a", p, "pa-tile--small", null, "D17", "D9", "D8", "D15", "D16");
+            FillTiles("pa-pit-small-b", p, "pa-tile--small", null, "D13", "E3", "E6", "E7", "E8");
 
             RenderPitchTypes();
 

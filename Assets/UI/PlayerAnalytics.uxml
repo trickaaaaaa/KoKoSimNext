@@ -150,11 +150,11 @@
                     <ui:VisualElement class="pa-row pa-row--top">
                         <ui:VisualElement class="pa-card pa-k-blue pa-w-pitline">
                             <ui:VisualElement class="pa-hd"><ui:VisualElement name="ic-ball" class="pa-hd__ic" /><ui:Label text="投手成績" class="pa-hd__title f-body-bd" /></ui:VisualElement>
-                            <ui:VisualElement class="pa-cbody pa-tiers">
+                            <ui:VisualElement class="pa-cbody pa-tiers pa-tiers--pit">
                                 <ui:VisualElement name="pa-pit-big" class="pa-tier" />
                                 <ui:VisualElement name="pa-pit-mid" class="pa-tier" />
-                                <ui:VisualElement name="pa-pit-small" class="pa-tier" />
-                                <ui:VisualElement name="pa-pit-release" class="pa-tier" />
+                                <ui:VisualElement name="pa-pit-small-a" class="pa-tier" />
+                                <ui:VisualElement name="pa-pit-small-b" class="pa-tier" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 

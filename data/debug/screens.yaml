@@ -2829,9 +2829,9 @@ screens:
       - wait: 5
       - shot: 08-stats-tab-summary
 
-  # ── 投げ方の4つ（E3・E6〜E8）を投手成績の小さいタイルの下の段に出す（issue #2109）。main の player-analytics-2001 の 02-pitching と並べて寸法を比べる ──
+  # ── 投げ方の4つ（E3・E6〜E8）を投手成績の小さいタイル（5枚×2段）に出す（issue #2109）。main の player-analytics-2001 の 02-pitching と並べて寸法を比べる ──
   - id: delivery-tiles-2109
-    name: "選手分析［投球］の投手成績に投げ方の4つ（Spin Direction・Extension・Release Height・Release Side）の段が重ならず入る（issue #2109）"
+    name: "選手分析［投球］の投手成績の小さいタイル5枚×2段に投げ方の4つ（Spin Direction・Extension・Release Height・Release Side）が重ならず入り、上下の区切り線がそろう（issue #2109）"
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
@@ -2847,7 +2847,8 @@ screens:
       - click: .pa-tab[1]
       - wait: 5
       - shot: 01-pitching
-      - read: pa-pit-release
+      - read: pa-pit-small-a
+      - read: pa-pit-small-b
 
   # ── 弾道・選球眼の表示を消した画面の周り（issue #1914）。main と並べて寸法を比べる ──
   - id: hidden-abilities-1914
