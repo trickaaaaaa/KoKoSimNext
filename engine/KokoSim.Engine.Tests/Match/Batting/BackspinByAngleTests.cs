@@ -74,8 +74,8 @@ public sealed class BackspinByAngleTests
     [Fact]
     public void LowAngleLiner_WithReducedBackspin_LandsMuchCloserThanFixed1800Rpm()
     {
-        // 10°・132.5km/h（issue #2074 本文の実測点）。固定1800rpmでは約58m、角度依存モデル（10°は低角度側の
-        // 頭打ち＝900rpm）では約50mまで縮む（回転0でも約44m＝物理の下限）。Statcast の距離は捕球点も含むため
+        // 10°・132.5km/h（issue #2074 本文の実測点）。固定1800rpmでは約56m、角度依存モデル（10°は低角度側の
+        // 頭打ち＝900rpm）では約48mまで縮む（回転0でも約43m＝物理の下限）。Statcast の距離は捕球点も含むため
         // MLB 平均 37〜43m を着地距離の目標にはしない（2026-12-06 オーナー決定・帯の安打率で校正）。
         var coeff = new BattingCoefficients();
         var aero = new Aerodynamics();
@@ -83,9 +83,10 @@ public sealed class BackspinByAngleTests
         var reducedDist = LandingRangeM(132.5, 10.0, coeff.BackspinRpmForAngle(10.0), aero);
         var zeroSpinDist = LandingRangeM(132.5, 10.0, 0.0, aero);
 
-        Assert.InRange(fixedDist, 56.0, 60.0);
-        Assert.InRange(reducedDist, 48.0, 53.0);
-        Assert.InRange(zeroSpinDist, 42.0, 46.0);
+        // issue #2131: 打球の抗力 1.2 倍（既定）で 58→55.6m・50→48.4m・44→42.7m。
+        Assert.InRange(fixedDist, 54.0, 57.5);
+        Assert.InRange(reducedDist, 46.5, 50.5);
+        Assert.InRange(zeroSpinDist, 41.0, 44.5);
         Assert.True(reducedDist < fixedDist - 5.0,
             $"角度依存モデルで着地距離が縮むはず: 固定1800rpm={fixedDist:F1}m 角度依存={reducedDist:F1}m");
     }

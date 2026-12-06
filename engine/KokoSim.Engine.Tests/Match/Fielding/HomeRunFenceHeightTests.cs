@@ -31,7 +31,8 @@ public sealed class HomeRunFenceHeightTests
     [Fact]
     public void Integrator_ReportsFenceCrossing_WithoutChangingLanding()
     {
-        var b = Ball(160, 28);
+        // issue #2131: 打球の抗力 1.2 倍（既定）で 160km/h は 118m に届かなくなった＝175km/h へ。
+        var b = Ball(175, 28);
         var plain = BallisticIntegrator.IntegrateToGround(b.ContactPoint(), b.InitialVelocity(), b.SpinVector(), Aero);
         var tracked = BallisticIntegrator.IntegrateToGround(b.ContactPoint(), b.InitialVelocity(), b.SpinVector(), Aero, fenceDistanceM: 118.0);
         Assert.False(plain.CrossedFence);
@@ -49,7 +50,7 @@ public sealed class HomeRunFenceHeightTests
     [Fact]
     public void Integrator_DoesNotReportCrossing_WhenTheBallLandsShort()
     {
-        var b = Ball(140, 28); // 中堅へ 102m ＝ 118m の柵に届かない
+        var b = Ball(140, 28); // 中堅へ約95m（抗力1.2倍）＝ 118m の柵に届かない
         var g = BallisticIntegrator.IntegrateToGround(b.ContactPoint(), b.InitialVelocity(), b.SpinVector(), Aero, fenceDistanceM: 118.0);
         Assert.False(g.CrossedFence);
     }
@@ -57,8 +58,8 @@ public sealed class HomeRunFenceHeightTests
     [Fact]
     public void BallClearingTheFenceHeight_IsAHomeRun()
     {
-        // 165 km/h・30° 中堅方向 → 着地 127m・柵（118m）上で十分な高さ。
-        var play = Resolve(Ball(165, 30));
+        // 180 km/h・30° 中堅方向 → 柵（118m）上で十分な高さ（issue #2131: 抗力1.2倍で 165→180km/h）。
+        var play = Resolve(Ball(180, 30));
         Assert.Equal(BattedBallResult.HomeRun, play.Result);
         Assert.True(play.RangeM > Field.CenterFenceM);
     }
@@ -69,7 +70,7 @@ public sealed class HomeRunFenceHeightTests
         // 頂点はフェンス高（4m）を越えるが、柵の位置では 4m に届かず柵の 1〜3m 先へ落ちる低い当たり。
         // 旧判定では本塁打、正しくはフェンス直撃＝着地点が柵の弧上に打ち切られ、本塁打にならない。
         BattedBall? found = null;
-        for (var kmh = 150.0; kmh <= 175.0 && found is null; kmh += 0.5)
+        for (var kmh = 150.0; kmh <= 200.0 && found is null; kmh += 0.5)
             for (var la = 12.0; la <= 22.0; la += 0.5)
             {
                 var b = Ball(kmh, la);
@@ -98,7 +99,7 @@ public sealed class HomeRunFenceHeightTests
         // 柵上の高さが 2.5〜3.9m の球: 4m 柵では直撃、2m 柵では本塁打。
         BattedBall? found = null;
         double crossY = 0;
-        for (var kmh = 150.0; kmh <= 175.0 && found is null; kmh += 0.5)
+        for (var kmh = 150.0; kmh <= 200.0 && found is null; kmh += 0.5)
             for (var la = 12.0; la <= 25.0; la += 0.5)
             {
                 var b = Ball(kmh, la);
