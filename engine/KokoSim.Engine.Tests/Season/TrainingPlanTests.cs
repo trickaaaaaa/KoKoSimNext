@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Season;
 using Xunit;
 
@@ -241,6 +242,38 @@ public sealed class TrainingPlanTests
         Assert.Contains(TrainingMenu.Batting, menus);
         Assert.Contains(TrainingMenu.Pitching, menus);
         Assert.Contains(TrainingMenu.InfieldDefense, menus);
+    }
+
+    // issue #2085（2026-12-05 オーナー決定 案A）: バランス型（＝練習計画を組んでいない選手の既定）に球速練習・変化球練習を
+    // 少しだけ入れる。週300分で球速20分・変化球10分（合わせて1/10）。土台は打撃70・投げ込み50・守備40・走塁40・筋力40・遠投30
+    // （投げ込みは足す前の50のまま＝制球の伸びを削らない・2026-12-06 オーナー判断）。
+    [Fact]
+    public void Balanced_AddsALittleVelocityAndBreakingBall()
+    {
+        var alloc = TrainingPresets.Resolve(TrainingPlan.Default, 300);
+        var minutes = new Dictionary<TrainingMenu, int>();
+        foreach (var a in alloc) minutes[a.Menu] = a.Minutes;
+        var expected = new Dictionary<TrainingMenu, int>
+        {
+            [TrainingMenu.Batting] = 70, [TrainingMenu.Pitching] = 50, [TrainingMenu.InfieldDefense] = 40,
+            [TrainingMenu.BaseRunning] = 40, [TrainingMenu.Strength] = 40, [TrainingMenu.Throwing] = 30,
+            [TrainingMenu.VelocityTraining] = 20, [TrainingMenu.BreakingBall] = 10,
+        };
+        Assert.Equal(expected.OrderBy(kv => kv.Key), minutes.OrderBy(kv => kv.Key));
+    }
+
+    // issue #2085: 施設で練習時間が変わっても、球速・変化球は少量のまま（合わせて週の1/6以下）で、0にもならない。
+    [Theory]
+    [InlineData(250)]
+    [InlineData(300)]
+    [InlineData(400)]
+    public void Balanced_PitchingTouch_StaysSmallAcrossBudgets(int budget)
+    {
+        var alloc = TrainingPresets.Resolve(TrainingPlan.Default, budget);
+        var velocity = alloc.Where(a => a.Menu == TrainingMenu.VelocityTraining).Sum(a => a.Minutes);
+        var breaking = alloc.Where(a => a.Menu == TrainingMenu.BreakingBall).Sum(a => a.Minutes);
+        Assert.True(velocity > 0 && breaking > 0, $"{budget}分: 球速 {velocity}分・変化球 {breaking}分");
+        Assert.True(velocity + breaking <= budget / 6, $"{budget}分: 球速＋変化球 {velocity + breaking}分が多すぎる");
     }
 
     // issue #1224: お任せは休養枠を持たず、配分合計が budget ちょうどになる（配分バーに空白が出ない）。

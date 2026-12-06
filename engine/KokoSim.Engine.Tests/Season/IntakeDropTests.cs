@@ -30,9 +30,22 @@ public sealed class IntakeDropTests
     [Fact]
     public void DefaultPlan_GrowsExactlyTheExpectedAbilities()
     {
-        var grown = TrainingPresets.AbilitiesGrownBy(TrainingPlan.Default.Preset);
+        var grown = TrainingPresets.IntakeDropAbilities();
         Assert.All(GrownByDefault, k => Assert.Contains(k, grown));
         Assert.All(NotGrownByDefault, k => Assert.DoesNotContain(k, grown));
+    }
+
+    // issue #2085: お任せには球速練習・変化球練習が少し入る（最速・キレ・球威も少し伸びる）が、伸びが下げ幅に届かないので
+    // 入学時の下げの対象（土台で伸びる能力）には入れない。
+    [Fact]
+    public void DefaultPlan_GrowsPitchingALittle_ButIntakeDropKeepsToTheBase()
+    {
+        var grown = TrainingPresets.AbilitiesGrownBy(TrainingPlan.Default.Preset);
+        Assert.Contains(AbilityKind.Velocity, grown);
+        Assert.Contains(AbilityKind.PitchRank, grown);
+        Assert.Contains(AbilityKind.Stuff, grown);
+        var drop = TrainingPresets.IntakeDropAbilities();
+        Assert.All(drop, k => Assert.Contains(k, grown));   // 土台はお任せの一部
     }
 
     [Fact]

@@ -488,6 +488,24 @@ internal static class CommandLine
                 case "--judge-schools": o = o with { JudgeSchools = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
                 case "--seed": o = o with { Seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
                 case "--coefficients": o = o with { CoefficientsPath = RequireValue(args, ref i) }; break;
+                case "--mix":
+                {
+                    var parts = RequireValue(args, ref i).Split(':');
+                    if (parts.Length != 2) return Fail("--mix は 球速分:変化球分（例 20:10）");
+                    o = o with { Mixes = o.Mixes.Append((int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture))).ToArray() };
+                    break;
+                }
+                case "--plan":
+                {
+                    // 名前:Menu=分,Menu=分,...（週300分のとき。Defense＝ふだんの守備練習）
+                    var v = RequireValue(args, ref i);
+                    var colon = v.IndexOf(':');
+                    if (colon <= 0) return Fail("--plan は 名前:Menu=分,...（例 B:Batting=70,Pitching=50,Defense=40）");
+                    var items = v[(colon + 1)..].Split(',').Select(x => x.Split('='))
+                        .Select(x => (x[0].Trim(), int.Parse(x[1], CultureInfo.InvariantCulture))).ToArray();
+                    o = o with { Plans = o.Plans.Append((v[..colon], (IReadOnlyList<(string, int)>)items)).ToArray() };
+                    break;
+                }
                 case "--targets": targetsPath = RequireValue(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
@@ -1330,7 +1348,7 @@ internal static class CommandLine
         Console.WriteLine("                  # 能力を1つずつ20/80に振り結果が動くかを見る（issue #840・片側だけ変更・先攻後攻入れ替え）");
         Console.WriteLine("  ability-readability [--games N] [--spread-games N] [--seed S] [--report path] [--only id,id] [--delta 10] [--official-games 10] [--practice-games 15] [--ace-share 0.5]");
         Console.WriteLine("                  # 見えない能力の読み取りやすさ（主指標を何年で読めるか・ほかの能力との混ざり・能力で決まる分。設計書25 段階6・計測のみ）");
-        Console.WriteLine("  growth-shape    [--years 3] [--schools 400] [--games-per-school 10] [--diagnose-games 400] [--judge-schools 2000] [--seed S] [--report path] [--targets data/balance-targets.yaml]");
+        Console.WriteLine("  growth-shape    [--years 3] [--schools 400] [--games-per-school 10] [--diagnose-games 400] [--judge-schools 2000] [--mix 球速分:変化球分 ...] [--plan 名前:Menu=分,... ...] [--seed S] [--report path] [--targets data/balance-targets.yaml]");
         Console.WriteLine("                  # 育成の形: 練習の当て方ごとに新入生を育て、能力の相関・尖った型の割合・尖った育て方の強さを出す（設計書25 段階7・#2065）");
         Console.WriteLine("  save-growth     [--years 10,30,50] [--seed S] [--report path]");
         Console.WriteLine("  skill-acquisition [--schools 100] [--seed S] [--report path]   特殊能力の後天習得・克服・開示の頻度（#1471）");
