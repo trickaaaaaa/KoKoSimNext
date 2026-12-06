@@ -314,7 +314,7 @@ public sealed class AtBatSession
         var gear = gearOverride ?? ctx.Gear;
         var directive = pitchOverride ?? ctx.Directive;
         var plan = PitchSelection.Select(pitcher, ctx.StrikeZone, batting, ctx.Pitching, rng, gear, directive, ctx.CatcherLead, ctx.PitcherSense);
-        // クセ球/荒れ球（設計書10）: 球速に依らない球威の上乗せ（空振り誘発の質的個性）。
+        // 荒れ球ほか（設計書10）: 球速に依らない球威の上乗せ（空振り誘発の質的個性）。
         if (ctx.Skills.StuffBonus != 0.0) plan = plan with { Stuff = plan.Stuff + ctx.Skills.StuffBonus };
 
         // ピッチアウト（issue #986・2026-11-15 監督決定）: 盗塁を読んで外した球はボール1つとして数える（3ボールなら四球）。

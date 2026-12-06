@@ -61,19 +61,19 @@ public sealed class SkillAcquisitionTests
             BaseWeeklyProb = 1.0, ProbPerTalentEye = 0, AccuracyBase = 1.0, AccuracyPerTalentEye = 0, AccuracyMax = 1.0,
             HiddenSkillTopicProb = 1.0,
         };
-        var p = Player(1, new SkillSet(hidden: new[] { Skill.DeceptiveBall }));
+        var p = Player(1, new SkillSet(hidden: new[] { Skill.ClutchPitcher }));
         var n = Assert.Single(InsightModel.Week(new[] { p }, 50, new Xoshiro256Random(1), c));
         Assert.Equal(InsightTopic.HiddenSkill, n.Topic);
-        Assert.Equal(Skill.DeceptiveBall, n.HiddenSkill);
-        Assert.Contains(Skill.DeceptiveBall, p.Skills.Visible);
+        Assert.Equal(Skill.ClutchPitcher, n.HiddenSkill);
+        Assert.Contains(Skill.ClutchPitcher, p.Skills.Visible);
         Assert.Empty(p.Skills.Hidden);
 
         // 読み違え（精度0）のときは開示しない＝隠しのまま
-        var q = Player(2, new SkillSet(hidden: new[] { Skill.DeceptiveBall }));
+        var q = Player(2, new SkillSet(hidden: new[] { Skill.ClutchPitcher }));
         var wrong = c with { AccuracyBase = 0.0, AccuracyMax = 0.0 };
         var m = Assert.Single(InsightModel.Week(new[] { q }, 50, new Xoshiro256Random(1), wrong));
         Assert.NotEqual(InsightTopic.HiddenSkill, m.Topic);
-        Assert.True(q.Skills.IsHidden(Skill.DeceptiveBall));
+        Assert.True(q.Skills.IsHidden(Skill.ClutchPitcher));
     }
 
     [Fact]

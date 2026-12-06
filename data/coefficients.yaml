@@ -1023,7 +1023,6 @@ skills:
   second_time_through_stuff_penalty: 0.10
   effectively_wild_control_penalty: 7.0  # 荒れ球: 制球↓（四球増）だが…
   effectively_wild_stuff_bonus: 0.13     # …打ちにくい
-  deceptive_ball_stuff_bonus: 0.18       # クセ球: 球速に依らない空振り誘発
   shaky_start_innings: 2                 # 立ち上がり難: 1〜2回は…
   shaky_start_control_penalty: 6.0       # …制球↓
   shaky_start_stuff_penalty: 0.08        # …球威↓

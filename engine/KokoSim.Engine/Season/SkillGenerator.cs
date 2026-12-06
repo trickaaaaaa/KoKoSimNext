@@ -27,7 +27,7 @@ public static class SkillGenerator
     // 投手寄りの選手が持ちうる挙動系（issue #907 で拡充）。
     private static readonly Skill[] PitchingPool =
     {
-        Skill.SlowStarterPitch, Skill.EffectivelyWild, Skill.DeceptiveBall,
+        Skill.SlowStarterPitch, Skill.EffectivelyWild,
         Skill.ClutchPitcher, Skill.QuickDelivery, Skill.Fireman,
     };
 

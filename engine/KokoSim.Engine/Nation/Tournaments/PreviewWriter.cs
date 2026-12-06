@@ -452,7 +452,7 @@ internal static class PreviewWriter
 
     internal static readonly IReadOnlyList<Skill> AceNoteSkills = new[]
     {
-        Skill.ClutchPitcher, Skill.DeceptiveBall, Skill.QuickDelivery, Skill.SlowStarterPitch,
+        Skill.ClutchPitcher, Skill.QuickDelivery, Skill.SlowStarterPitch,
         Skill.Moodmaker, Skill.SpiritualPillar, Skill.PracticeLeader, Skill.RoleModel, Skill.Diligent, Skill.Durable,
     };
 

@@ -78,11 +78,6 @@ skills:
     hidden_eligible: false
     name: 荒れ球
     description: 軌道が不安定で打ちにくいが四球も増える（両刃）
-  - id: DeceptiveBall
-    category: pitching
-    hidden_eligible: true
-    name: クセ球
-    description: 見た目より打ちにくい球質（球速に表れない空振り誘発）
   - id: ClutchPitcher
     category: pitching
     hidden_eligible: true

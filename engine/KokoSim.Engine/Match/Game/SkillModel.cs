@@ -106,7 +106,6 @@ public static class SkillModel
         if (IsShakyStart(pitcherSkills, inning, c)) stuff -= c.ShakyStartStuffPenalty;
         if (IsFiremanWindow(pitcherSkills, priorBf, inRelief, c)) stuff += c.FiremanStuffBonus;
 
-        if (pitcherSkills.Has(Skill.DeceptiveBall)) stuff += c.DeceptiveBallStuffBonus;
         if (pitcherSkills.Has(Skill.EffectivelyWild)) stuff += c.EffectivelyWildStuffBonus;
         if (pitcherSkills.Has(Skill.SecondTimeThrough) && priorBf >= c.SecondTimeThroughBattersFaced)
             stuff -= c.SecondTimeThroughStuffPenalty;
