@@ -98,13 +98,17 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
             ? DefenseDepth.In
             : DefenseDepth.Normal;
 
-        // 外野: 強打者に後退、最終回同点で決勝走者が二塁なら前進（本塁バックアップ）。
+        // 外野: 強打者に後退、最終回同点で決勝走者が二塁、または非力な打者なら前進（issue #1925）。
         // 強打者は絶対基準（OutfieldDeepMinPower）と、打線の中で抜けているか（相対基準・issue #976 追補）の両方で見る。
         var slugger = P(s.Batter.Power) >= _c.OutfieldDeepMinPower
                       && (_c.OutfieldDeepAboveLineupMean <= 0.0 || s.OffenseLineupMeanPower <= 0.0
                           || s.Batter.Power >= s.OffenseLineupMeanPower + _c.OutfieldDeepAboveLineupMean);
+        // 非力な打者（絶対基準のみ・OutfieldInMaxPower 参照のコメントどおり相対基準は設けない）。
+        var weakBatter = P(s.Batter.Power) <= _c.OutfieldInMaxPower;
+        var winningRunnerOnSecond = s.Inning >= s.RegulationInnings && s.ScoreDiff == 0 && s.OnSecond is not null;
+        // 優先順位: 後退 ＞ 前進（決勝走者・非力な打者のどちらか） ＞ 普通。
         var outfield = slugger ? DefenseDepth.Deep
-            : s.Inning >= s.RegulationInnings && s.ScoreDiff == 0 && s.OnSecond is not null ? DefenseDepth.In
+            : winningRunnerOnSecond || weakBatter ? DefenseDepth.In
             : DefenseDepth.Normal;
 
         // 配球方針: 低め徹底（強打者/三塁走者）＞コントロール重視（制球難）＞おまかせ。

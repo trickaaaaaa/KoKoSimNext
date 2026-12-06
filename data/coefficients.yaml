@@ -1273,6 +1273,10 @@ tactics:
   # 外野後退の相対基準（issue #976 追補・オーナー決定 2026-11-15 ①）: パワー≥上の値 かつ 打線の平均＋これ 以上の打者だけに外野を下げる。
   # 各県の最強校は打者の81%がパワー72以上で、全打席で外野が下がり三塁打がほぼ消えていた（甲子園 0.03%）。0以下＝相対基準なし。
   outfield_deep_above_lineup_mean: 10.0
+  # 外野前進の対象となる非力な打者の上限（物理Lv・issue #1925）。実測（AtBatResolver.ResolveDetailed・同じ乱数の対で
+  # Normal/In 比較）で物理Lv 29〜31 は前進が明確に得・33以上は明確に損（三塁打が跳ね上がる）。得が明確な側の直上に置く。
+  # 打線平均との相対基準は設けない（この値は母集団の下位1%未満で、打線全体がこれを満たすことは実質ない）。
+  outfield_in_max_power: 13
   control_first_max_control: 38
   keep_low_min_power: 75
   gear_push_innings_left: 1

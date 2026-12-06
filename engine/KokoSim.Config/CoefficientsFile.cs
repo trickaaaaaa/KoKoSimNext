@@ -2833,6 +2833,7 @@ public static class CoefficientsLoader
         public int InfieldInMaxLead { get; set; } = D.InfieldInMaxLead;
         public int OutfieldDeepMinPower { get; set; } = D.OutfieldDeepMinPower;
         public double OutfieldDeepAboveLineupMean { get; set; } = D.OutfieldDeepAboveLineupMean;
+        public int OutfieldInMaxPower { get; set; } = D.OutfieldInMaxPower;
         public int ControlFirstMaxControl { get; set; } = D.ControlFirstMaxControl;
         public int KeepLowMinPower { get; set; } = D.KeepLowMinPower;
         public int GearPushInningsLeft { get; set; } = D.GearPushInningsLeft;
@@ -2983,6 +2984,7 @@ public static class CoefficientsLoader
             InfieldInMaxLead = InfieldInMaxLead,
             OutfieldDeepMinPower = OutfieldDeepMinPower,
             OutfieldDeepAboveLineupMean = OutfieldDeepAboveLineupMean,
+            OutfieldInMaxPower = OutfieldInMaxPower,
             ControlFirstMaxControl = ControlFirstMaxControl,
             KeepLowMinPower = KeepLowMinPower,
             GearPushInningsLeft = GearPushInningsLeft,

@@ -164,6 +164,19 @@ public sealed record TacticsCoefficients
     /// 強打者だけに絞る。平均的な打線（平均≈50）では 72 の絶対基準がそのまま効く。0以下＝相対基準なし（従来）。
     /// </summary>
     public double OutfieldDeepAboveLineupMean { get; init; } = 10.0;
+    /// <summary>
+    /// 外野前進の対象となる、非力な打者の上限（物理Lv・<see cref="StandardTacticsBrain"/> の P() 経由で読む・issue #1925）。
+    /// 打者のパワーがこれ以下なら外野を浅く守る（前に落ちる安打を減らす代わりに頭上を抜かれる長打のリスクを負う）。
+    ///
+    /// <para>実測（issue #1925・<c>AtBatResolver.ResolveDetailed</c> を直接呼び、同じ乱数の対で Normal/In を比較）:
+    /// 物理Lv 29〜31（本値を含め以下）は前進が明確に得（塁打/PAが下がる・安打が三塁打に化ける量より単打の減少が大きい）。
+    /// 物理Lv 33以上は明確に損（三塁打が跳ね上がる）。32は得・損の境目で判定が割れる。本値は得が明確な側（31）の
+    /// 直上に置き、損になる側へ踏み込まない。
+    /// 既存の後退の相対基準（<see cref="OutfieldDeepAboveLineupMean"/>）に対応する「打線平均との差」は、本閾値が
+    /// 平均よりかなり下（母集団の下位1%未満）のため、打線全体がこれを満たすことは実質ない＝相対基準は設けない。
+    /// </para>
+    /// </summary>
+    public int OutfieldInMaxPower { get; init; } = 13;
     public int ControlFirstMaxControl { get; init; } = 38;
     public int KeepLowMinPower { get; init; } = 75;
     /// <summary>ギア「飛ばせ」: 残りイニング数がこの値以下＋接戦＋得点圏。</summary>

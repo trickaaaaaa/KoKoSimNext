@@ -294,6 +294,24 @@ public sealed class TacticsTests
         Assert.Equal(DefenseDepth.Normal, brain.CallDefense(belowAbsolute, new Xoshiro256Random(1)).Outfield);
     }
 
+    /// <summary>
+    /// 外野前進は非力な打者にも出す（issue #1925）: 実測（AtBatResolver.ResolveDetailed・同じ乱数の対で
+    /// Normal/In を比較）で物理Lv ≤OutfieldInMaxPower(=13) は前進が明確に得。しきい値超は普通のまま。
+    /// </summary>
+    [Fact]
+    public void Brain_Defense_OutfieldIn_VsWeakBatter()
+    {
+        var brain = new StandardTacticsBrain(C);
+        var weak = brain.CallDefense(Situation(batter: P(power: 5)), new Xoshiro256Random(1));
+        Assert.Equal(DefenseDepth.In, weak.Outfield);
+
+        var atThreshold = brain.CallDefense(Situation(batter: P(power: C.OutfieldInMaxPower)), new Xoshiro256Random(1));
+        Assert.Equal(DefenseDepth.In, atThreshold.Outfield);
+
+        var justAbove = brain.CallDefense(Situation(batter: P(power: C.OutfieldInMaxPower + 1)), new Xoshiro256Random(1));
+        Assert.Equal(DefenseDepth.Normal, justAbove.Outfield);
+    }
+
     [Fact]
     public void Brain_Defense_GearPushInCrunch_CoastWithBigLead()
     {
