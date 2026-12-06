@@ -102,6 +102,7 @@ dotnet run --project engine/KokoSim.Balance -- monkey --replay mk1:match:0033821
 - **PR（`fast` ジョブ）**: `MonkeySmokeTests`（Heavy ではない通常のテスト）が**固定シード群とコーパスだけ**を回す＝乱数を毎回変えるとフレークになるので PR では固定。
   追加の所要は並列で約10秒（日常ループ内・CI は 4 コアで +20〜30 秒の目安）。
 - **毎日（nightly）**: `MonkeyNightlyTests`（`Category=Heavy`）が、シードを日付（UTC の yyyyMMdd）から決めて回す。`GITHUB_EVENT_NAME=schedule`（毎日 03:00 JST の全 Heavy）では約8分、PR・手元では30秒（`MONKEY_MINUTES` で上書き）。
+  **持ち時間はコーパスを回し終えてから数える**（コーパスの時間は持ち時間の外）。さらに先頭のケース（番号 0）だけは持ち時間を見ずに必ず回す＝混んだ CI でコーパスに時間を食われても乱打が 0 件で赤にならない（issue #2117）。ケースの中身は番号で決まるので、同じシードなら同じケース列のまま。
   Heavy なので既存の `rest` シャードの受け皿に自動で入り、赤なら既存の `notify-nightly` が Issue を立てる。失敗メッセージにレポート（最小の再現コマンド `monkey --replay mk1:...`）が出る。
 
   **ci.yml は変更していない**（夜間エージェントは `.github/workflows/**` をコミットしない決まり）。次の2点はオーナーが ci.yml へ足す想定:

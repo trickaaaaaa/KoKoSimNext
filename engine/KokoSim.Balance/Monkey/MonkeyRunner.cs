@@ -163,6 +163,11 @@ public static class MonkeyRunner
         }
         log?.Invoke($"コーパス {corpusRun} 件を確認（問題 {problems.Count}）");
 
+        // 乱打の持ち時間（Duration）はコーパスが終わってから数える（issue #2117）。
+        // コーパスの時間を含めると、混んだ CI ではコーパスだけで持ち時間を使い切り、乱打が 0 件になっていた。
+        // さらに先頭のケース（番号 0）だけは持ち時間を見ずに必ず回す＝持ち時間がどれだけ短くても 0 件にはならない。
+        // ケースの中身は番号だけで決まる（SeedFor）ので、同じシードなら同じケース列のまま（何件まで進むかは時間次第）。
+        var randomSw = Stopwatch.StartNew();
         long next = -1;
         var stopped = false;
         var deadline = o.Duration;
@@ -170,10 +175,10 @@ public static class MonkeyRunner
         {
             while (true)
             {
-                if (sw.Elapsed >= deadline) return;
                 if (LeakedThreads - leakBase >= 3) { stopped = true; return; }
                 var i = Interlocked.Increment(ref next);
                 if (i >= o.MaxCases) return;
+                if (i > 0 && randomSw.Elapsed >= deadline) return;
                 var c = new MonkeyCase(KindFor(i, o.Kinds), MonkeyCase.SeedFor(o.Seed, i));
                 outcomes.Add(run(c));
             }
@@ -181,7 +186,7 @@ public static class MonkeyRunner
         var threads = Enumerable.Range(0, Math.Max(1, o.Workers)).Select(_ => new Thread(Worker, 16 * 1024 * 1024)).ToList();
         foreach (var t in threads) t.Start();
         foreach (var t in threads) t.Join();
-        log?.Invoke($"{outcomes.Count} ケースを実行（{sw.Elapsed.TotalSeconds:F0}秒）。失敗を縮小してまとめます");
+        log?.Invoke($"{outcomes.Count} ケースを実行（乱打 {randomSw.Elapsed.TotalSeconds:F0}秒・コーパス込み {sw.Elapsed.TotalSeconds:F0}秒）。失敗を縮小してまとめます");
 
         var byKind = outcomes.GroupBy(x => x.Case.Kind).ToDictionary(g => g.Key, g => g.Count());
         var groups = new List<FailureGroup>();
