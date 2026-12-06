@@ -582,6 +582,7 @@ public static class CoefficientsLoader
         public double SidearmSliderRpmScale { get; set; } = D.SidearmSliderRpmScale;
         public double SidearmReleaseHeightM { get; set; } = D.SidearmReleaseHeightM;
         public double SidearmReleaseLateralM { get; set; } = D.SidearmReleaseLateralM;
+        public double OverhandReleaseLateralM { get; set; } = D.OverhandReleaseLateralM;
 
         public PitchingCoefficients ToModel()
         {
@@ -617,6 +618,7 @@ public static class CoefficientsLoader
                 SidearmSliderRpmScale = SidearmSliderRpmScale,
                 SidearmReleaseHeightM = SidearmReleaseHeightM,
                 SidearmReleaseLateralM = SidearmReleaseLateralM,
+                OverhandReleaseLateralM = OverhandReleaseLateralM,
             };
         }
     }

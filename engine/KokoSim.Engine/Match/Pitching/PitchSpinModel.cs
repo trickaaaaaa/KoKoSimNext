@@ -87,9 +87,10 @@ public static class PitchSpinModel
 
     /// <summary>
     /// リリース位置[m]（観測専用＝判定には使わない。<see cref="Match.AtBat.AtBatSession.ComputeTrajectory"/> が
-    /// CaptureTimeline時のみ読む）。横手は低く・投げ腕側へ離れる（<see cref="PitchingCoefficients.SidearmReleaseHeightM"/>・
-    /// <see cref="PitchingCoefficients.SidearmReleaseLateralM"/>）。横オフセットの符号は <see cref="ForThrower"/> と同じ規約
-    /// （+X＝左投手の腕側・右投手は反転）。
+    /// CaptureTimeline時のみ読む）。上手（スリークォーターを含む・下手も同じ）は既定の高さで投げ腕側へ
+    /// <see cref="PitchingCoefficients.OverhandReleaseLateralM"/>（issue #2127）、横手は低く・さらに投げ腕側へ離れる
+    /// （<see cref="PitchingCoefficients.SidearmReleaseHeightM"/>・<see cref="PitchingCoefficients.SidearmReleaseLateralM"/>）。
+    /// 横の符号は <see cref="ForThrower"/> と同じ規約（+X＝左投手の腕側・右投手は反転）。
     /// <para>投法の中心に、投手ごとのずれ（issue #1975）を足す: <paramref name="heightOffsetM"/>（＋＝高い）、
     /// <paramref name="sideOffsetM"/>（＋＝投げ腕の側へ広い＝横の符号は投げ手で決まる）。ずれ0は中心そのもの。</para>
     /// </summary>
@@ -97,12 +98,11 @@ public static class PitchSpinModel
         double heightOffsetM = 0.0, double sideOffsetM = 0.0)
     {
         var def = new PitchSpec().ReleasePosition;
-        var center = style != ThrowingStyle.Sidearm
-            ? def
-            : new Vector3D(throws == Handedness.Left ? c.SidearmReleaseLateralM : -c.SidearmReleaseLateralM, c.SidearmReleaseHeightM, def.Z);
-        if (heightOffsetM == 0.0 && sideOffsetM == 0.0) return center;
         var armSide = throws == Handedness.Left ? 1.0 : -1.0;
-        return new Vector3D(center.X + armSide * sideOffsetM, center.Y + heightOffsetM, center.Z);
+        var sidearm = style == ThrowingStyle.Sidearm;
+        var lateral = sidearm ? c.SidearmReleaseLateralM : c.OverhandReleaseLateralM;
+        var height = sidearm ? c.SidearmReleaseHeightM : def.Y;
+        return new Vector3D(armSide * (lateral + sideOffsetM), height + heightOffsetM, def.Z);
     }
 
     /// <summary>投手のリリース位置[m]（投法の中心＋高さ・横のずれ）。観測専用。</summary>

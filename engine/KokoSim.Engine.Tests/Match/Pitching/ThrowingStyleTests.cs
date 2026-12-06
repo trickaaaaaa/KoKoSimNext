@@ -115,14 +115,42 @@ public sealed class ThrowingStyleTests
         Assert.Equal(expectedLateralSign, System.Math.Sign(pos.X));
     }
 
-    [Fact]
-    public void ReleasePositionFor_Overhand_MatchesDefault()
+    /// <summary>
+    /// 上手（スリークォーターを含む）の高さは既定のまま、横は投げ腕の側へ <see cref="PitchingCoefficients.OverhandReleaseLateralM"/>
+    /// （issue #2127: 右投げ上手が真ん中＝0.00 だった）。下手（データの箱のみ）も上手と同じ中心で読む。
+    /// </summary>
+    [Theory]
+    [InlineData(ThrowingStyle.Overhand, Handedness.Right, -1)]
+    [InlineData(ThrowingStyle.Overhand, Handedness.Left, 1)]
+    [InlineData(ThrowingStyle.Underhand, Handedness.Right, -1)]
+    [InlineData(ThrowingStyle.Underhand, Handedness.Left, 1)]
+    public void ReleasePositionFor_Overhand_IsDefaultHeightAndTowardArmSide(ThrowingStyle style, Handedness throws, int armSign)
     {
-        var pos = PitchSpinModel.ReleasePositionFor(Coeff, ThrowingStyle.Overhand, Handedness.Right);
+        var pos = PitchSpinModel.ReleasePositionFor(Coeff, style, throws);
         var def = new PitchSpec().ReleasePosition;
 
-        Assert.Equal(def.X, pos.X, 9);
-        Assert.Equal(def.Y, pos.Y, 9);
-        Assert.Equal(def.Z, pos.Z, 9);
+        Assert.Equal(armSign * Coeff.OverhandReleaseLateralM, pos.X, 12);
+        Assert.Equal(def.Y, pos.Y, 12);
+        Assert.Equal(def.Z, pos.Z, 12);
+    }
+
+    /// <summary>
+    /// 横のリリース位置の大きさ（issue #2127）: 上手は Statcast の典型（絶対値 1.4〜2.4ft＝0.43〜0.73m）に入り、
+    /// 横手は上手より投げ腕の側へ離れる。左右は鏡写し（大きさが同じで符号だけ逆）。
+    /// </summary>
+    [Fact]
+    public void ReleaseSide_Magnitudes_AreRealisticAndMirrored()
+    {
+        var overR = PitchSpinModel.ReleasePositionFor(Coeff, ThrowingStyle.Overhand, Handedness.Right);
+        var overL = PitchSpinModel.ReleasePositionFor(Coeff, ThrowingStyle.Overhand, Handedness.Left);
+        var sideR = PitchSpinModel.ReleasePositionFor(Coeff, ThrowingStyle.Sidearm, Handedness.Right);
+        var sideL = PitchSpinModel.ReleasePositionFor(Coeff, ThrowingStyle.Sidearm, Handedness.Left);
+
+        Assert.InRange(System.Math.Abs(overR.X), 0.43, 0.73);
+        Assert.True(System.Math.Abs(sideR.X) > System.Math.Abs(overR.X), "横手は上手より投げ腕の側へ離れるはず");
+        Assert.Equal(-overR.X, overL.X, 12);
+        Assert.Equal(-sideR.X, sideL.X, 12);
+        Assert.Equal(overR.Y, overL.Y, 12);
+        Assert.Equal(sideR.Y, sideL.Y, 12);
     }
 }
