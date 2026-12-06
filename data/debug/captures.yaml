@@ -1615,6 +1615,16 @@ captures:
     video: {from: start, to: end, fps: 24}
     probes: [BatterCoilDiag, BatterBodyDiag, BatContactDiag]
 
+  # 接触の時刻ちょうど（格子に依らない）の芯→打点と、補正を1つずつ外した値（issue #2087）。BatContactExact は頭出しで測るので絵は撮らない。
+  - id: batter-top-contact-exact
+    name: "打者のトップ: 接触の時刻ちょうどの芯→打点（補正を1つずつ外す）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    probes: [BatContactExact, BatContactDiag]
+
   - id: batter-top-L-swing-old
     name: "打者のトップ: 左打者・振る・旧"
     scenario: fresh-start
