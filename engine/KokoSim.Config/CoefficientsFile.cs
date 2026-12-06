@@ -732,6 +732,7 @@ public static class CoefficientsLoader
         public double LaunchAnglePerVerticalBreakM { get; set; } = D.LaunchAnglePerVerticalBreakM;
         public double LaunchAngleBreakRefM { get; set; } = D.LaunchAngleBreakRefM;
         public double LaunchAnglePerRelativeDropM { get; set; } = D.LaunchAnglePerRelativeDropM;
+        public double LaunchAnglePerPitchHeightEdgeDeg { get; set; } = D.LaunchAnglePerPitchHeightEdgeDeg;
         public double RelativeBreakWeight { get; set; } = D.RelativeBreakWeight;
         public double BearingSigma { get; set; } = D.BearingSigma;
         // ④タイミングのズレ →⑤打球方向（設計書01 §2④⑤, issue #262）
@@ -842,6 +843,7 @@ public static class CoefficientsLoader
             LaunchAnglePerVerticalBreakM = LaunchAnglePerVerticalBreakM,
             LaunchAngleBreakRefM = LaunchAngleBreakRefM,
             LaunchAnglePerRelativeDropM = LaunchAnglePerRelativeDropM,
+            LaunchAnglePerPitchHeightEdgeDeg = LaunchAnglePerPitchHeightEdgeDeg,
             RelativeBreakWeight = RelativeBreakWeight,
             BearingSigma = BearingSigma,
             TimingSigma = TimingSigma,

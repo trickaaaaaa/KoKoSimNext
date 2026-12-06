@@ -525,9 +525,13 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | 投球の散布 | `ControlScatter.Sample` | 散布↓ |
 | 打球の質 | `PitcherContactQualityBias`（:134） | 芯を外させる |
 | 暴投 | GameEngine.cs:1856 | 暴投↓ |
+| 投球の高さ | `ContactModel.PitchHeightLaunchShiftDeg`（#2091） | 低めに集めると角度↓（ゴロ）・高めに浮くと角度↑（長打） |
 
 - 主指標（案）: D15 BB/9 ↓、PC4 被 Contact% は保留、B13 被打球の初速 ↓
 - PC9 Zone% は向きを決めない（狙いが隅へ寄るので、上がるとは限らない）。
+- 投球の高さ（#2091・2026-12-06）は能力ではなく、着弾の高さが打球角度の中心をずらす経路（ゾーンの縁で ±5°・外は打ち切り・上下対称）。
+  制球・攻め・かわし（#2061）・配球の「低め徹底」・制球の内訳（#2057）は、ここを通して長打を増やしたり減らしたりする。
+  主指標は G18 で切った B15 Launch Angle・B6 GB%・B7 FB%（例 `B15@G18.High`）。トレースは途中 `pitch_height_launch_deg`（°）。
 
 #### pitcher_stuff（ストレートの球威 = `PitchSlot.Power`）・pitcher_sharpness（変化球のキレ = `PitchSlot.Sharpness`）— 入口: 投球
 

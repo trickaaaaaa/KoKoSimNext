@@ -577,7 +577,8 @@ public sealed class AtBatSession
             batter, plan, _lastPitchFeatures!.Value, inZone, batting, rng, ctx.FamiliarityPa, _strikes, pitchFamiliarityLevel,
             ctx.Skills.BattedBall, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity,
             _pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall),
-            _pitcher.Hidden.Get(HiddenTraitCatalog.PitcherGroundball));
+            _pitcher.Hidden.Get(HiddenTraitCatalog.PitcherGroundball),
+            ContactModel.PitchHeightLaunchShiftDeg(loc.Y, ctx.StrikeZone, batting));
         switch (outcome)
         {
             case ContactOutcome.Whiff:
@@ -754,7 +755,7 @@ public sealed class AtBatSession
             LaunchAngleDeg = ball?.LaunchAngleDeg,
             SprayAngleDeg = ball?.BearingDeg,
             Inputs = TraceInputs(plan),
-            Mids = TraceMids(plan, inZone, pitchout, ball),
+            Mids = TraceMids(plan, loc.Y, inZone, pitchout, ball),
         });
     }
 
@@ -801,7 +802,7 @@ public sealed class AtBatSession
     /// スイングしなかった球・ファウル以外の球にも「振ったらどうなるか」の値を載せる（球ごとの条件を揃えて平均を比べられる）。
     /// ピッチアウトは打者が相手にしない球なので反応球速だけ。
     /// </summary>
-    private Debugging.TraceBag TraceMids(PitchPlan plan, bool inZone, bool pitchout, Batting.BattedBall? ball)
+    private Debugging.TraceBag TraceMids(PitchPlan plan, double locationY, bool inZone, bool pitchout, Batting.BattedBall? ball)
     {
         var bag = new Debugging.TraceBag()
             .Add("reaction_kmh", plan.ReactionKmh)
@@ -821,7 +822,9 @@ public sealed class AtBatSession
            .Add("mean_launch_angle", _batting.MeanLaunchAngle(_batterThisPitch.LaunchTendency))
            .Add("pull_shift_deg", ContactModel.PullTendencyDeg(_batterThisPitch))   // 引っ張りの中心のずれ（#2045）
            // ゴロ・フライを打たせる（issue #2056）: 角度の中心から引いた量[deg]（mean_launch_angle には入れない）。
-           .Add("pitcher_groundball_deg", _pitcher.Hidden.Get(HiddenTraitCatalog.PitcherGroundball));
+           .Add("pitcher_groundball_deg", _pitcher.Hidden.Get(HiddenTraitCatalog.PitcherGroundball))
+           // 投球の高さ（issue #2091）: 角度の中心に足した量[deg]（高め＝＋）。mean_launch_angle には入れない。
+           .Add("pitch_height_launch_deg", ContactModel.PitchHeightLaunchShiftDeg(locationY, _ctx.StrikeZone, _batting));
         if (ball?.ContactQuality is { } quality) bag.Add("contact_quality", quality);
         if (ball?.MaxExitVelocityKmh is { } maxExit) bag.Add("max_exit_kmh", maxExit);
         // 球の重さ（issue #2055）: 打球初速に掛ける倍率（純関数・全部の球に載せる）。

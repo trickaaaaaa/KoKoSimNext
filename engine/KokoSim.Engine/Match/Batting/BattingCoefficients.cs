@@ -334,8 +334,9 @@ public sealed record BattingCoefficients
     public double LaunchAngleAtLt1 { get; init; } = -5.0;
     /// <summary>打球角度: 弾道100のときの平均角[deg]。</summary>
     public double LaunchAngleAtLt100 { get; init; } = 26.0;
-    /// <summary>打球角度の標準偏差[deg]。</summary>
-    public double LaunchAngleSigma { get; init; } = 12.0;
+    /// <summary>打球角度の標準偏差[deg]。12.0→11.7（issue #2091・2026-12-06 オーナー承認）: 投球の高さの項
+    /// （<see cref="LaunchAnglePerPitchHeightEdgeDeg"/>）で広がった角度の散らばりを今と同じ（SD 17.0）に戻す。</summary>
+    public double LaunchAngleSigma { get; init; } = 11.7;
     /// <summary>
     /// 芯を食った当たりの角度の上側の締まり（issue #976・2026-11-15 監督決定 案c）: 初速係数（満初速に対する比・
     /// <see cref="MinQualityVeloFactor"/> 〜 1.05 弱）がこの膝を超えた分だけ、角度のばらつきの<b>上側</b>（平均角より上へ
@@ -391,6 +392,13 @@ public sealed record BattingCoefficients
     /// ゴロになる。ストレート自身には効かない。
     /// </summary>
     public double LaunchAnglePerRelativeDropM { get; init; } = 10.0;
+    /// <summary>
+    /// 投球の高さによる打球角度のずれ（issue #2091・2026-12-05 オーナー決定「中」）: ゾーンの縁（上端・下端）で角度の中心を
+    /// これだけ上下にずらす[deg]（高め＝打ち上がる・低め＝ゴロ）。ゾーン中心（<see cref="Field.StrikeZone.CenterY"/>）からの
+    /// 高さのずれに比例し、ゾーンの外は縁の値で打ち切る（<see cref="ContactModel.PitchHeightLaunchShiftDeg"/>）。
+    /// 上下対称・角度だけ（初速は縁への近さの項が既に効いている）。0＝無効。
+    /// </summary>
+    public double LaunchAnglePerPitchHeightEdgeDeg { get; init; } = 5.0;
     /// <summary>
     /// 変化球の判定量の重み（issue #911・<see cref="PitchDeception.BreakM"/>）: 判定量＝そのストレートの誘発変化の合成量＋
     /// これ×ストレートからの外れ[m]。空振り・チェイス・打球質・タイミング・慣れの割引がすべてこの判定量を読む。
