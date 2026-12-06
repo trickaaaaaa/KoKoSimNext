@@ -16,6 +16,7 @@ public enum InsightTopic
     HiddenSkill,       // 隠しスキルに気づいた（即開示・issue #1471）。HiddenSkill に何のスキルか入る
     PitcherSense,      // 「投手のセンスは〜くらいに見える」（投手センスの見立て・issue #1472）。PitcherSenseReading に見立て
     HiddenAbilityGrowth, // 見えない能力（選球眼・弾道）の伸びの気づき（issue #1914）。HiddenGrowth に何が変わったように見えるか
+    AbilityGrowthAptitude, // 「〜は(能力名)が伸びやすいかもしれない」（能力ごとの伸びやすさの示唆・issue #2066）。Domain に能力名
 }
 
 /// <summary>
@@ -122,6 +123,17 @@ public sealed record InsightCoefficients
     public double HiddenAbilityGrowthTopicProb { get; init; } = 0.5;
     /// <summary>「最近」の幅＝成長推移（月の頭の記録）をこの点数さかのぼった時点と今を比べる（約2〜3か月）。</summary>
     public int HiddenGrowthLookbackSamples { get; init; } = 3;
+    /// <summary>
+    /// 能力ごとの伸びやすさ（issue #2066）がもっとも高い能力を話題にする確率。該当（下記しきい値超）が無い選手には引かない。
+    /// </summary>
+    public double AbilityGrowthAptitudeTopicProb { get; init; } = 0.2;
+    /// <summary>
+    /// 話題にする下限（issue #2066）。能力ごとの伸びやすさは14能力に振るため、単純に「1.0超」だと
+    /// ほぼ全選手が毎回該当してしまい、週次の乱数列を（話題にならなくても）1 draw ぶん必ず乱す
+    /// （不変条件#2への抵触・issue #2066 実装時に判明）。「はっきり伸びやすい」側だけに絞ることで、
+    /// 該当者を少数に抑え従来の気づきと同じ疎らさにする。
+    /// </summary>
+    public double AbilityGrowthAptitudeNotableMin { get; init; } = 1.08;
 
     // --- 投手の素質の見出し（issue #1523・PitcherTalentModel）。隠しの投手センスと見える投手能力の差で、見立て→外部コーチの2段 ---
     /// <summary>見立ての対象になる投手センスの下限（物理Lv）。</summary>
@@ -235,6 +247,16 @@ public static class InsightModel
             return new InsightNotice(p, InsightTopic.PitcherSense, "", accurate) { PitcherSenseReading = shown };
         }
 
+        // 能力ごとの伸びやすさの兆し（issue #2066・設計書02 §5.1b）: 相関抽選で実際に伸びやすい方へ振れた能力
+        // （1.0超）のうち最大のものを話題にする。該当（全て1.0ちょうど）が無い選手には引かない＝従来と1ビット一致。
+        // 読み違え時は実際とは別の能力を示唆する。
+        if (BestAbilityGrowthAptitude(p, c.AbilityGrowthAptitudeNotableMin) is { } bestAbility
+            && rng.NextDouble() < c.AbilityGrowthAptitudeTopicProb)
+        {
+            var shown = accurate ? bestAbility : WrongAbilityGrowthAptitude(bestAbility, rng);
+            return new InsightNotice(p, InsightTopic.AbilityGrowthAptitude, AbilityGrowthLabel(shown), accurate);
+        }
+
         // 成長タイプの兆し（設計書03 §5.6・issue #614、分野別化・issue #866）。
         // ★ この話題は列挙子だけあって**一度も返されていなかった**（2026-08-14 まで実在しない気づき）。
         //    「大器晩成かもしれない」は隠しパラメータの中でも起用と我慢の判断に直結するので、
@@ -279,6 +301,52 @@ public static class InsightModel
         else if (launch < 0) list.Add(HiddenGrowthKind.LaunchDown);
         return list;
     }
+
+    /// <summary>
+    /// 能力ごとの伸びやすさ（issue #2066）が最も高い能力（<paramref name="min"/> 以上のものが無ければ null）。
+    /// 隠し能力・弾道は対象外（常に1.0＝振らない, オーナー決定2026-12-05）。「1.0超」を基準にすると14能力に
+    /// 振るほぼ全選手が毎回該当し、話題にならなくても呼び出し元の乱数列を1 draw ぶん必ず乱す
+    /// （不変条件#2に抵触）ため、はっきり伸びやすい側だけに絞って該当者を少数にする。
+    /// </summary>
+    private static AbilityKind? BestAbilityGrowthAptitude(DevelopingPlayer p, double min)
+    {
+        AbilityKind? best = null;
+        var bestValue = min;
+        foreach (var k in AbilityKinds.All)
+        {
+            if (AbilityKinds.IsHidden(k)) continue;
+            var v = p.AbilityGrowthAptitude(k);
+            if (v >= bestValue) { bestValue = v; best = k; }
+        }
+        return best;
+    }
+
+    /// <summary>読み違え用: 本当の能力と異なる見える能力を1つ選ぶ（必ず別の能力になる）。</summary>
+    private static AbilityKind WrongAbilityGrowthAptitude(AbilityKind actual, IRandomSource rng)
+    {
+        var others = AbilityKinds.All.Where(k => !AbilityKinds.IsHidden(k) && k != actual).ToArray();
+        return others[rng.NextInt(0, others.Length)];
+    }
+
+    /// <summary>気づきの文面に埋め込む能力名（CLAUDE.md 用語集に準拠）。</summary>
+    private static string AbilityGrowthLabel(AbilityKind k) => k switch
+    {
+        AbilityKind.Velocity => "球速",
+        AbilityKind.Control => "制球",
+        AbilityKind.Stamina => "スタミナ",
+        AbilityKind.PitchRank => "キレ",
+        AbilityKind.Contact => "ミート",
+        AbilityKind.Power => "パワー",
+        AbilityKind.Speed => "走力",
+        AbilityKind.ArmStrength => "肩",
+        AbilityKind.ThrowAccuracy => "送球精度",
+        AbilityKind.Fielding => "守備",
+        AbilityKind.Catching => "捕球",
+        AbilityKind.Bunt => "バント",
+        AbilityKind.Steal => "盗塁",
+        AbilityKind.Baserunning => "走塁",
+        _ => k.ToString(),
+    };
 
     /// <summary>成長タイプの話題で名指しする分野（issue #866）。基本タイプは別経路（スカウト開示）があるのでここには含めない。</summary>
     private static readonly string[] GrowthFields = { "pitching", "batting", "defense" };

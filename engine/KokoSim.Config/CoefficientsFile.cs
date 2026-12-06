@@ -1938,6 +1938,8 @@ public static class CoefficientsLoader
         public int PitcherSenseMisreadOffset { get; set; } = D.PitcherSenseMisreadOffset;
         public double HiddenAbilityGrowthTopicProb { get; set; } = D.HiddenAbilityGrowthTopicProb;
         public int HiddenGrowthLookbackSamples { get; set; } = D.HiddenGrowthLookbackSamples;
+        public double AbilityGrowthAptitudeTopicProb { get; set; } = D.AbilityGrowthAptitudeTopicProb;
+        public double AbilityGrowthAptitudeNotableMin { get; set; } = D.AbilityGrowthAptitudeNotableMin;
         public double PitcherTalentSenseMin { get; set; } = D.PitcherTalentSenseMin;
         public double PitcherTalentGapMin { get; set; } = D.PitcherTalentGapMin;
         public double PitcherTalentHintProb { get; set; } = D.PitcherTalentHintProb;
@@ -1963,6 +1965,8 @@ public static class CoefficientsLoader
             PitcherSenseMisreadOffset = PitcherSenseMisreadOffset,
             HiddenAbilityGrowthTopicProb = HiddenAbilityGrowthTopicProb,
             HiddenGrowthLookbackSamples = HiddenGrowthLookbackSamples,
+            AbilityGrowthAptitudeTopicProb = AbilityGrowthAptitudeTopicProb,
+            AbilityGrowthAptitudeNotableMin = AbilityGrowthAptitudeNotableMin,
             PitcherTalentSenseMin = PitcherTalentSenseMin,
             PitcherTalentGapMin = PitcherTalentGapMin,
             PitcherTalentHintProb = PitcherTalentHintProb,
@@ -3399,6 +3403,12 @@ public static class CoefficientsLoader
         public double GrowthDomainSameProb { get; set; } = D.GrowthDomainSameProb;
         public double GrowthTypeEarlyCutoff { get; set; } = D.GrowthTypeEarlyCutoff;
         public double GrowthTypeStandardCutoff { get; set; } = D.GrowthTypeStandardCutoff;
+        // 能力ごとの伸びやすさ（得意分野・issue #2066）
+        public double AbilityGrowthAptitudeMean { get; set; } = D.AbilityGrowthAptitudeMean;
+        public double AbilityGrowthAptitudeSd { get; set; } = D.AbilityGrowthAptitudeSd;
+        public double AbilityGrowthAptitudeMin { get; set; } = D.AbilityGrowthAptitudeMin;
+        public double AbilityGrowthAptitudeMax { get; set; } = D.AbilityGrowthAptitudeMax;
+        public double AbilityGrowthAptitudeLeanProb { get; set; } = D.AbilityGrowthAptitudeLeanProb;
         public double UntrainedArmToVelocityFactor { get; set; } = D.UntrainedArmToVelocityFactor;
         public double UntrainedVelocitySd { get; set; } = D.UntrainedVelocitySd;
         public double UntrainedControlBase { get; set; } = D.UntrainedControlBase;
@@ -3821,6 +3831,11 @@ public static class CoefficientsLoader
             GrowthDomainSameProb = GrowthDomainSameProb,
             GrowthTypeEarlyCutoff = GrowthTypeEarlyCutoff,
             GrowthTypeStandardCutoff = GrowthTypeStandardCutoff,
+            AbilityGrowthAptitudeMean = AbilityGrowthAptitudeMean,
+            AbilityGrowthAptitudeSd = AbilityGrowthAptitudeSd,
+            AbilityGrowthAptitudeMin = AbilityGrowthAptitudeMin,
+            AbilityGrowthAptitudeMax = AbilityGrowthAptitudeMax,
+            AbilityGrowthAptitudeLeanProb = AbilityGrowthAptitudeLeanProb,
             UntrainedArmToVelocityFactor = UntrainedArmToVelocityFactor,
             UntrainedVelocitySd = UntrainedVelocitySd,
             UntrainedControlBase = UntrainedControlBase,
