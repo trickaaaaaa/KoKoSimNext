@@ -995,7 +995,9 @@ skills:
   breaking_ball_hitter_discipline_bonus: 6.0 # 変化球打ち: 変化球への選球眼加算（ボール球振り減）
   team_batting_bearing_shift_deg: 5.0   # つなぎの打撃: 走者ありで打球方向を右方向へ[deg]
   team_batting_launch_shift_deg: -2.0    # つなぎの打撃: 走者ありで打球角を低く[deg]（ゴロ寄り）
-  team_batting_quality_shift: -0.005     # つなぎの打撃: 走者ありでコンタクト品質を下げる（ヒットになりにくい）
+  # issue #2131（2026-12-06 オーナー承認）: -0.005→-0.015。内野フライを 0.10→0.05 に減らした後は、打球を低くするだけでは
+  # 打率が下がらなくなった（走者あり・2万打席で .336→.338）。実測: -0.010 .335／-0.015 .330／-0.020 .326。右方向のゴロは 6.8%→9.9% で不変
+  team_batting_quality_shift: -0.015     # つなぎの打撃: 走者ありでコンタクト品質を下げる（ヒットになりにくい）
   first_pitch_swing_prob: 0.62           # 初球から振る
   grinder_foul_factor: 1.30              # 粘り打ち: ファウル率拡大（球数を吐かせる）
   streaky_variance_factor: 1.7           # ムラっけ: 当日の出来の振れ幅拡大

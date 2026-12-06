@@ -911,7 +911,9 @@ public sealed class BaserunningPlaysTests
         var dropsWithSecond = 0;
         var dropsWithFirst = 0;
         // 120試合では三塁走者ありの振り逃げが0件になる種がある（issue #1685 で試合の流れが変わり0件になった）＝240試合。
-        for (ulong seed = 1; seed <= 240; seed++)
+        // issue #2131（満初速の切片 118.5・内野フライ 0.05）で非力な打者の出塁が減り、240試合で0件になった
+        // （720試合で三塁7・二塁46・一塁72件）＝720試合。
+        for (ulong seed = 1; seed <= 720; seed++)
         {
             var r = GameEngine.Play(WeakContactTeam("A"), WeakContactTeam("H"), on, new Xoshiro256Random(seed));
             var expectedAway = 0;
