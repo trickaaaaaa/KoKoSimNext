@@ -193,6 +193,10 @@ public sealed record PitchingCoefficients
     public double SidearmReleaseHeightM { get; init; } = 1.1;
     /// <summary>横手のリリース横オフセット[m]（投げ腕側。観測専用）。</summary>
     public double SidearmReleaseLateralM { get; init; } = 0.65;
+    /// <summary>上手（スリークォーターを含む）のリリース横位置の中心[m]（投げ腕側・投球板の中心から。観測専用＝判定は回転軸だけで
+    /// 決まる）。Statcast の横のリリース位置はほとんどの投手が絶対値 1.4〜2.4ft（0.43〜0.73m）に入る（issue #2127）。
+    /// 下手投げ（Underhand・データの箱のみ）も上手と同じ中心で読む。</summary>
+    public double OverhandReleaseLateralM { get; init; } = 0.5;
 
     // === 投手ギア「飛ばす/流す」（設計書02 §1.1f）。エンジンフック（既定Normal） ===
     /// <summary>飛ばす: 球速天井ボーナス[km/h]。</summary>

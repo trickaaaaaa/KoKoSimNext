@@ -223,7 +223,7 @@
 | E5 | Horizontal Break | 横の変化量 [cm]（投げ手側を＋にそろえる） | 横変化の合計 ÷ 投球 | 投球 | 【写】`InducedHorizontalBreakM`・`PitcherThrows` | R1・R2・R3 |
 | E6 | Extension | 投球板からリリースまでの距離 [m]（大きいほど本塁へ近くで離す） | 投手の値の合計 ÷ 投球 | 投球 | 【写】見出しの「投手の投げ方」の行（`ExtensionM`＝18.44m −（リリース〜本塁 16.74m − `ExtensionOffsetM`）。中心は 1.70m） | R1・R2・R3。優劣は付けない。入部前には出さない |
 | E7 | Release Height | リリースの高さ [m] | 投手の値の合計 ÷ 投球 | 投球 | 【写】同じ行の `HeightM`（`PitchSpinModel.ReleasePositionFor` の高さ＝投法の中心（上手 1.8m・横手 1.1m）＋`ReleaseHeightOffsetM`） | R1・R2・R3。優劣は付けない。入部前には出さない |
-| E8 | Release Side | リリースの横位置 [m]（**投げ手側を＋**にそろえる＝E5 と同じ向き。Statcast の捕手から見た符号付きの値とは違う） | 投手の値の合計 ÷ 投球 | 投球 | 【写】同じ行の `SideM`（`ReleasePositionFor` の横を投げ手で符号をそろえた値＝投法の中心（上手 0m・横手 0.65m）＋`ReleaseSideOffsetM`） | R1・R2・R3。優劣は付けない。入部前には出さない |
+| E8 | Release Side | リリースの横位置 [m]（**投げ手側を＋**にそろえる＝E5 と同じ向き。Statcast の捕手から見た符号付きの値とは違う） | 投手の値の合計 ÷ 投球 | 投球 | 【写】同じ行の `SideM`（`ReleasePositionFor` の横を投げ手で符号をそろえた値＝投法の中心（上手 0.5m＝`pitching.overhand_release_lateral_m`・スリークォーターと下手も同じ・#2127／横手 0.65m）＋`ReleaseSideOffsetM`） | R1・R2・R3。優劣は付けない。入部前には出さない |
 | E9 | Pitch Movement | 変化の大きさ [cm] | √(縦変化² ＋ 横変化²) の平均。画面では横×縦の散布図でも見せる | 投球 | 【写】E4・E5 と同じ | R1・R2・R3 |
 | E10 | Pitch Usage% | 球種の使用率 | その球種の投球 ÷ 全投球 | 全投球 | 【既】`PitchRecord.PitchType` | R1・R3 |
 | E11 | Movement / Spin | 回転数1000あたりの変化の大きさ [cm]（回転効率 #2054 の主指標。2026-12-05 オーナー承認） | E9 の変化の大きさの合計 ÷ E2 の回転数の合計 × 1000（回転数の行がある球だけ。分子も分母も同じ球） | 回転数の行がある投球 | 【写】E2・E9 と同じ | R1・R2（50球）・R3。優劣は付けない。フォークは回転が少なく大きく出る＝球種をまたいで比べない（F15）。#2054 は #2078 と一緒に「記録する回転数」と「変化に使う回転数」を分けるので、そのとき式の中身を見直す |

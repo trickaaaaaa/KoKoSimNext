@@ -92,7 +92,23 @@ public sealed class DeliveryMetricTests
         Assert.Equal(0.0, l.FastballClockDeg, 9);                                    // 12:00
         Assert.Equal(FieldGeometry.MoundM - 16.74, l.ExtensionM, 9);                  // 1.70m
         Assert.Equal(1.8, l.HeightM, 9);
-        Assert.Equal(0.0, l.SideM, 9);
+        Assert.Equal(Coeff.OverhandReleaseLateralM, l.SideM, 9);   // 投げ腕の側が＋（issue #2127: 0.00 ではない）
+    }
+
+    /// <summary>E8（Release Side）は投法×左右で投げ腕の側が＋の値になる（issue #2127）。左右で同じ値・癖はそのまま足される。</summary>
+    [Theory]
+    [InlineData(ThrowingStyle.Overhand, Handedness.Right)]
+    [InlineData(ThrowingStyle.Overhand, Handedness.Left)]
+    [InlineData(ThrowingStyle.Sidearm, Handedness.Right)]
+    [InlineData(ThrowingStyle.Sidearm, Handedness.Left)]
+    public void ReleaseSide_IsPositiveOnTheArmSide_ForEveryStyleAndHand(ThrowingStyle style, Handedness throws)
+    {
+        var center = style == ThrowingStyle.Sidearm ? Coeff.SidearmReleaseLateralM : Coeff.OverhandReleaseLateralM;
+        Assert.Equal(center, PitcherReleaseLines.Of(Arm(style, throws), false, 1, Coeff, Mound).SideM, 9);
+        Assert.Equal(center - 0.2, PitcherReleaseLines.Of(Arm(style, throws, side: -0.2), false, 1, Coeff, Mound).SideM, 9);
+        // 癖の打ち切り（±0.22m）いっぱいでも投げ腕の側に残る（プレートの反対側から投げる投手はいない）。
+        var clip = new KokoSim.Engine.Season.RosterCoefficients().QuirkReleaseSideClipM;
+        Assert.True(PitcherReleaseLines.Of(Arm(style, throws, side: -clip), false, 1, Coeff, Mound).SideM > 0.0);
     }
 
     [Theory]

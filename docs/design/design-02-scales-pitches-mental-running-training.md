@@ -338,7 +338,8 @@
     そこで横手のスライダーだけ曲がる回転（rpm）を `pitching.sidearm_slider_rpm_scale`（既定1.25）倍にする＝ジャイロが減って
     横へ滑る（`PitchSpinModel.NominalSpin`。キレの倍率 g はこの基準回転に対して掛かる）。2026-12-04 オーナー判断
   - **球の出どころ**: リリース高さ・横オフセットを観測専用（3D・タイムライン）で下げる／投げ腕側へ離す
-    （`pitching.sidearm_release_height_m`/`sidearm_release_lateral_m`）。判定には使わない
+    （`pitching.sidearm_release_height_m`/`sidearm_release_lateral_m`）。判定には使わない。上手（スリークォーターを含む・下手も同じ中心）も高さは既定の 1.8m のまま投げ腕側へ
+    `pitching.overhand_release_lateral_m`（0.5m）離す（issue #2127。真ん中＝0 は Statcast の典型 1.4〜2.4ft から外れていた）
   - **同じ側の打者に強い**: 物理（上記の回転軸・出どころ）＋打者側の見慣れなさ。「同じ側の打者×横手投手」
     のときだけ、対左投手経験（§2.3「左のプレミア」）と同じ形で、蓄積値を持たない固定の不利
     （`batting.sidearm_same_side_whiff_bonus`/`sidearm_same_side_chase_bonus`）を空振り・追いかけ率へ乗せる。

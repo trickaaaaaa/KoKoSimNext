@@ -113,6 +113,11 @@ pitching:
   sidearm_slider_rpm_scale: 1.25
   sidearm_release_height_m: 1.1
   sidearm_release_lateral_m: 0.65
+  # 上手（スリークォーターを含む）のリリース横位置の中心[m]（投げ腕側・投球板の中心から。issue #2127）。観測専用（3D・タイムライン・
+  # 選手分析の E8 Release Side。判定は回転軸だけで決まる）。Statcast の横のリリース位置はほとんどの投手が絶対値 1.4〜2.4ft
+  # （0.43〜0.73m）に入る。上手は真上から投げる投手もスリークォーターも含むので帯の下寄り 0.5m（1.64ft）に置き、横手（0.65m）より
+  # 内側にする。投手ごとの癖（roster.quirk_release_side_*・±0.22m）が乗って 0.28〜0.72m に散る。下手投げ（Underhand）も同じ中心。
+  overhand_release_lateral_m: 0.5
 
 # --- 表示能力→物理層の効き（設計書21・issue prefecture-dominance-physics, 2026-08-19） ---
 # エンジンは「チーム全体が10Lv上＝勝率90%」と急で、AI校だけを生成で寝かせる圧縮（roster.tier_compression_*）は表示ランクと中身を
