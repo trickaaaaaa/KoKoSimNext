@@ -1230,7 +1230,8 @@ public sealed class TeamState
     /// （継投判断）が同じ式で全部ついてくる（issue #1071）。
     /// </summary>
     public double EffectiveBaseStamina(Player pitcher)
-        => (_pitchRecovery is not null && _pitchRecovery.TryGetValue(pitcher, out var v)
+        // 守備位置を書き換えた選手（Rekey）も元の選手のキーで引く（issue #2091 で見つけた・調子と同じ穴）。
+        => (_pitchRecovery is not null && _pitchRecovery.TryGetValue(KeyOf(pitcher), out var v)
             ? v : pitcher.Pitching.StaminaPitches) * _weatherStaminaFactor;
 
     // ===== 試合限りの好不調 dayForm（設計書02 §3.3b, issue dayform-dictionary-shared-across-teams） =====
@@ -1244,9 +1245,10 @@ public sealed class TeamState
     /// </summary>
     public void SetDayForm(IReadOnlyDictionary<Player, double> dayForm) => _dayForm = dayForm;
 
-    /// <summary>当日の出来を引く（途中出場等で未登録なら0=平常）。</summary>
+    /// <summary>当日の出来を引く（途中出場等で未登録なら0=平常）。守備位置を書き換えた選手（<see cref="Rekey"/>）は
+    /// 元の選手のキーで引く＝入れ替え・コンバートの後も同じ出来のまま（issue #2091 で見つけた: 入れ替えると0に戻っていた）。</summary>
     public double DayFormOf(Player p)
-        => _dayForm is not null && _dayForm.TryGetValue(p, out var v) ? v : 0.0;
+        => _dayForm is not null && _dayForm.TryGetValue(KeyOf(p), out var v) ? v : 0.0;
 
     /// <summary>球数を加算。staminaWeight はギア「飛ばす/流す」の消耗倍率（既定1.0＝Normal）。</summary>
     public void AddPitches(int pitches, double staminaWeight = 1.0)

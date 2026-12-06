@@ -76,4 +76,32 @@ public sealed class DayFormPerTeamTests
         Assert.NotEqual(0.0, progress.Away.DayFormOf(benchFielder));
         Assert.NotEqual(0.0, progress.Away.DayFormOf(benchPitcherOfFielderPosition));
     }
+
+    /// <summary>
+    /// 守備位置を入れ替えても当日の出来は変わらない（issue #2091 で見つけた）。入れ替えは Position だけ違う別の record を作るので、
+    /// record をそのままキーにすると引けずに0（平常）へ戻っていた＝入れ替えた2人の打撃がその試合の残りで変わっていた。
+    /// </summary>
+    [Fact]
+    public void SwapDefensivePositions_KeepsTheDayForm()
+    {
+        // 名前を分ける＝入れ替えた後の record が別の選手の record と値で一致しない。
+        var baseTeam = TeamOf("A");
+        var away = baseTeam with { BattingOrder = baseTeam.BattingOrder.Select((p, i) => p with { Name = "A" + i }).ToList() };
+        var progress = GameEngine.NewProgress(away, TeamOf("H"), new GameContext(), new Xoshiro256Random(5));
+        var catcherBefore = progress.Away.PlayerAtPosition(FieldPosition.Catcher)!;
+        var shortBefore = progress.Away.PlayerAtPosition(FieldPosition.Shortstop)!;
+        var formCatcher = progress.Away.DayFormOf(catcherBefore);
+        var formShort = progress.Away.DayFormOf(shortBefore);
+        Assert.NotEqual(0.0, formCatcher);
+        Assert.NotEqual(0.0, formShort);
+
+        Assert.True(progress.Away.SwapDefensivePositions(0, 4));
+
+        // 元の捕手は遊撃に・元の遊撃手は捕手に就いた（別の record）。どちらも元の出来のまま。
+        var nowShort = progress.Away.PlayerAtPosition(FieldPosition.Shortstop)!;
+        var nowCatcher = progress.Away.PlayerAtPosition(FieldPosition.Catcher)!;
+        Assert.NotEqual(catcherBefore, nowShort);
+        Assert.Equal(formCatcher, progress.Away.DayFormOf(nowShort));
+        Assert.Equal(formShort, progress.Away.DayFormOf(nowCatcher));
+    }
 }
