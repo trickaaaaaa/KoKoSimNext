@@ -778,7 +778,16 @@ namespace KokoSim.Unity.Analytics
                 if (i == present.Count - 1) tile.style.marginRight = 0;
                 Tip(tile, def);
                 tile.Add(Cell(def.Name, "pa-tile__k", "f-body"));
-                tile.Add(Cell(def.Text(v), "pa-tile__v", "f-num-bd"));
+                var value = Cell(def.Text(v), "pa-tile__v", "f-num-bd");
+                // 投球回は端数だけ小さく組み（⅓ ⅔ の字形が無い＝書体ルール）、隣の枠から幅を分けてもらう（issue #2126）
+                if (def.Format == MetricFormat.Innings)
+                {
+                    UiComponents.SetInnings(value, value.text);
+                    tile.AddToClassList("pa-tile--inn");
+                }
+                else if (i > 0 && Catalog[present[i - 1]].Format == MetricFormat.Innings)
+                    tile.AddToClassList("pa-tile--inn-next");
+                tile.Add(value);
                 tiles.Add(tile);
             }
             Fill(host, tiles.ToArray());

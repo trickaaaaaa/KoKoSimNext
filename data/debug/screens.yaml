@@ -2850,6 +2850,28 @@ screens:
       - read: pa-pit-small-a
       - read: pa-pit-small-b
 
+  # ── 投手成績の中タイルの投球回が隣のタイルに食い込まない（issue #2126）。main の player-analytics-2001 の 02-pitching と並べて寸法を比べる。
+  #    3桁（例 123 2/3）は1年目の夏では出ないので、撮影後に pa-pit-mid の先頭の値を書き換えて撮り直して確かめる ──
+  - id: innings-tile-2126
+    name: "選手分析［投球］の投手成績の中タイルで、投球回が整数＋小さな「1/3」で組まれ、隣の登板数の枠に食い込まない（issue #2126）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - click: .pa-tab[1]
+      - wait: 5
+      - shot: 01-pitching
+      - read: pa-pit-big
+      - read: pa-pit-mid
+
   # ── 弾道・選球眼の表示を消した画面の周り（issue #1914）。main と並べて寸法を比べる ──
   - id: hidden-abilities-1914
     name: "弾道・選球眼の行・線・列を外した選手詳細・練習の能力の面・メンバー設定・スタメン設定の周りの寸法（issue #1914）"
