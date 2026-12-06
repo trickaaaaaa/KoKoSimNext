@@ -420,7 +420,11 @@ ability_sensitivity:
     pitcher_heavy_ball: { defense: { expect: down, min_runs: 1.2 }, metrics: { PB13: { expect: down, min: 2.7 }, PB4: { expect: down, min: 0.069 }, PB1: { expect: down, min: 0.076 } } }
     # ゴロ・フライを打たせる（issue #2056・見えない能力・単位は生成のσ＝1.5°）: 打たれた打球の角度の中心から引く（＋＝ゴロ）。−2σ→+2σ（±3°）を
     # 2点・1000試合・seed42 で実測: 相手得点 6.08→4.48（−1.60）・PB15 15.7°→9.7°・PB7 27.4%→16.9%・PB6 25.0%→36.9%。min は約半分。
-    pitcher_groundball: { defense: { expect: down, min_runs: 0.8 }, metrics: { PB15: { expect: down, min: 3.0 }, PB7: { expect: down, min: 0.05 }, PB6: { expect: up, min: 0.06 } } }
+    # issue #2140（2026-12-07 オーナー判断）: 得点の期待（min_runs 0.8）は外し、指標の期待だけ残す（pitcher_attack と同じ）。#2131 の後は
+    # ゴロと外野フライの安打率がほぼ同じ（17.5% と 16〜17%）で、差はフライの長打（打球あたり 0.30 対 0.19 塁打）と本塁打だけ。
+    # 角度は期待どおり動く（PB15 16.3→10.3°・PB6 27.4→40.5%）が、相手得点への効きは −0.1〜−0.2 点/試合で 1000試合の揺れの中。
+    # ゴロの値打ちを足すかは別 issue で検討する。
+    pitcher_groundball: { metrics: { PB15: { expect: down, min: 3.0 }, PB7: { expect: down, min: 0.05 }, PB6: { expect: up, min: 0.06 } } }
     # 攻め・かわし（issue #2061・見えない能力・Lv）: 狙いの中心を真ん中寄り（攻め）／四隅寄り（かわし）へ。2点・1000試合・seed42 の実測
     # PC9 45.8%→53.2%・D15 4.27→2.61・PC8 60.0%→65.9%・PC4 83.3%→84.2%。min は約半分。得点は書かない（攻めとかわしの損得は決めない）。
     pitcher_attack:   { metrics: { PC9: { expect: up, min: 0.037 }, D15: { expect: down, min: 0.8 }, PC8: { expect: up, min: 0.03 }, PC4: { expect: up, min: 0.0045 } } }
@@ -498,7 +502,6 @@ ability_sensitivity:
   # 既知の不具合で今は満たせない項目（除外リスト）。直ったら**外す**（外し忘れは Heavy が「もう通っている」と赤くする）。
   known_defects:
     - { ability: catcher_arm,     side: defense, issue: 838, note: "向きは直った（肩20で相手得点+0.23）が min_runs 0.3 に届かない" }
-    - { ability: pitcher_groundball, side: defense, issue: 2140, note: "#2131 の打球の抗力と内野の加速の後、ゴロを打たせても失点が減らない（CI −0.006・前回 +0.48）。2026-12-06 オーナー判断で既知の不具合に" }
     - { ability: "power+launch", side: pair, issue: 2131, note: "意図どおり（2026-12-06 オーナー判断）。打球の抗力で、非力な打者が弾道を上げるとフライが届かず損になる（パワーが低いとき −0.80・揺れ 0.20）。非力な打者は転がせ" }
 
 # --- 育成の形（設計書25 段階7・issue #2065・オーナー決定 2026-12-05） ---
