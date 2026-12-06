@@ -2418,7 +2418,6 @@ public static class CoefficientsLoader
         public double SecondTimeThroughStuffPenalty { get; set; } = D.SecondTimeThroughStuffPenalty;
         public double EffectivelyWildControlPenalty { get; set; } = D.EffectivelyWildControlPenalty;
         public double EffectivelyWildStuffBonus { get; set; } = D.EffectivelyWildStuffBonus;
-        public double DeceptiveBallStuffBonus { get; set; } = D.DeceptiveBallStuffBonus;
         public int ShakyStartInnings { get; set; } = D.ShakyStartInnings;
         public double ShakyStartControlPenalty { get; set; } = D.ShakyStartControlPenalty;
         public double ShakyStartStuffPenalty { get; set; } = D.ShakyStartStuffPenalty;
@@ -2476,7 +2475,6 @@ public static class CoefficientsLoader
             SecondTimeThroughStuffPenalty = SecondTimeThroughStuffPenalty,
             EffectivelyWildControlPenalty = EffectivelyWildControlPenalty,
             EffectivelyWildStuffBonus = EffectivelyWildStuffBonus,
-            DeceptiveBallStuffBonus = DeceptiveBallStuffBonus,
             ShakyStartInnings = ShakyStartInnings,
             ShakyStartControlPenalty = ShakyStartControlPenalty,
             ShakyStartStuffPenalty = ShakyStartStuffPenalty,

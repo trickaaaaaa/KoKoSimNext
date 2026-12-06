@@ -52,8 +52,6 @@ public sealed record SkillCoefficients
     /// <summary>荒れ球: コントロールを実効的に下げ（四球増）、球威を上げる（打ちにくさ）。</summary>
     public double EffectivelyWildControlPenalty { get; init; } = 7.0;
     public double EffectivelyWildStuffBonus { get; init; } = 0.13;
-    /// <summary>クセ球: 球速に依らず球威（空振り誘発）を上げる質的個性。</summary>
-    public double DeceptiveBallStuffBonus { get; init; } = 0.18;
 
     /// <summary>立ち上がり難: このイニングまで（1〜2回）制球・球威が落ちる。</summary>
     public int ShakyStartInnings { get; init; } = 2;

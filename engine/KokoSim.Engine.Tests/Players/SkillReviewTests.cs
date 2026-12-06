@@ -339,12 +339,40 @@ public sealed class SkillReviewTests
         Assert.False(skills.Has(Skill.SlowStarterBat));
     }
 
+    [Fact]
+    public void OldSave_WithDeceptiveBall_DropsItSilently()
+    {
+        // クセ球は外した（issue #2090）。持っていた選手は読み込みで黙って外れ、代わりの能力は付かない
+        // ＝見えている・隠しのどちらで持っていても、残りの能力は元のセーブと同じ。
+        var state = new SaveState { Roster = SaveTestFixtures.BuildManagerRoster() };
+        var json = SaveCodec.Serialize(state);
+        Assert.True(SaveCodec.TryDeserialize(json, out var baseline, out var baseErr), baseErr);
+        var old = json.Replace("\"Grinder\"", "\"DeceptiveBall\",\"Grinder\"")
+            .Replace("\"Monster\"", "\"Monster\",\"DeceptiveBall\"");
+        Assert.NotEqual(json, old);
+
+        Assert.True(SaveCodec.TryDeserialize(old, out var loaded, out var err), err);
+        Assert.Equal(baseline!.Roster.Count, loaded!.Roster.Count);
+        for (var i = 0; i < baseline.Roster.Count; i++)
+        {
+            var want = baseline.Roster[i].Skills;
+            var got = loaded.Roster[i].Skills;
+            Assert.Equal(want.Visible.OrderBy(x => x), got.Visible.OrderBy(x => x));
+            Assert.Equal(want.Hidden.OrderBy(x => x), got.Hidden.OrderBy(x => x));
+        }
+        Assert.Equal(new[] { Skill.Grinder, Skill.OppositeFieldHitter }.OrderBy(x => x),
+            loaded.Roster[4].Skills.Visible.OrderBy(x => x));
+        Assert.Equal(new[] { Skill.Monster }, loaded.Roster[4].Skills.Hidden.ToArray());
+        Assert.DoesNotContain("DeceptiveBall", Enum.GetNames(typeof(Skill)));
+    }
+
     [Theory]
     [InlineData("SprayHitter", true, Skill.OppositeFieldHitter)]
     [InlineData("OppositeFieldHitter", true, Skill.OppositeFieldHitter)]
     [InlineData("DoublePlayArtist", false, default(Skill))]
     [InlineData("MasterCatcher", false, default(Skill))]
     [InlineData("SubmarineMastery", false, default(Skill))]
+    [InlineData("DeceptiveBall", false, default(Skill))]
     [InlineData("0", false, default(Skill))]
     [InlineData("", false, default(Skill))]
     public void TryParseSaved_RenamesOrSkips(string name, bool ok, Skill expected)

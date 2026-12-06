@@ -200,7 +200,6 @@ public static class AbilitySweep
         (Skill.SlowStarterPitch, S("skill_slow_starter_pitch", "特:尻上がり", AbilityScope.Pitchers, Skill.SlowStarterPitch)),
         (Skill.SecondTimeThrough, S("skill_second_time_through", "特:打者一巡", AbilityScope.Pitchers, Skill.SecondTimeThrough)),
         (Skill.EffectivelyWild, S("skill_effectively_wild", "特:荒れ球", AbilityScope.Pitchers, Skill.EffectivelyWild)),
-        (Skill.DeceptiveBall, S("skill_deceptive_ball", "特:クセ球", AbilityScope.Pitchers, Skill.DeceptiveBall)),
         (Skill.Monster, S("skill_monster", "特:怪物", AbilityScope.AllPlayers, Skill.Monster)),
         // 士気の底上げは負側（精神力50未満）だけに効く（PressureModel.Multiplier）＝精神力20の下ごしらえ。出場中の誰か1人でよい。
         (Skill.Moodmaker, S("skill_moodmaker", "特:ムードメーカー（精神力20）", AbilityScope.AllPlayers, Skill.Moodmaker,

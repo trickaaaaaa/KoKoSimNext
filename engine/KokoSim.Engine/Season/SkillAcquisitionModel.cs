@@ -91,7 +91,7 @@ public static class SkillAcquisitionModel
     /// <summary>覚醒・先発の活躍で付きうる投手系の有益スキル。</summary>
     internal static readonly Skill[] PitchingGain =
     {
-        Skill.SlowStarterPitch, Skill.DeceptiveBall, Skill.ClutchPitcher, Skill.QuickDelivery,
+        Skill.SlowStarterPitch, Skill.ClutchPitcher, Skill.QuickDelivery,
     };
 
     /// <summary>救援の活躍で付きうるスキル。</summary>

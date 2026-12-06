@@ -22,7 +22,7 @@ public sealed class SkillCategoryFilterTests
     private static readonly SkillSet TwoWay = new(
         visible: new[]
         {
-            Skill.SlowStarterBat, Skill.SlowStarterPitch, Skill.Grinder, Skill.DeceptiveBall,
+            Skill.SlowStarterBat, Skill.SlowStarterPitch, Skill.Grinder, Skill.ClutchPitcher,
             Skill.Moodmaker, Skill.Durable,
         },
         hidden: new[] { Skill.Streaky, Skill.EffectivelyWild });
@@ -34,7 +34,7 @@ public sealed class SkillCategoryFilterTests
 
     [Fact]
     public void PitcherBand_ShowsPitchingOnly()
-        => Assert.Equal(new[] { Skill.SlowStarterPitch, Skill.DeceptiveBall },
+        => Assert.Equal(new[] { Skill.SlowStarterPitch, Skill.ClutchPitcher },
             SkillCategoryFilter.VisibleIn(TwoWay, CategoryOf, SkillCategory.Pitching));
 
     [Fact]
