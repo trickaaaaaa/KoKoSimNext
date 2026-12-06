@@ -49,7 +49,7 @@ namespace KokoSim.Unity.Shell
                 // 生の地力行を並べると同じ選手の同じ元データが二重表示になるため、この表からは外す。
                 if (k == AbilityKind.Fielding) continue;
                 var kind = k;   // ラムダのキャプチャ用ローカルコピー
-                list.Add((AbilityLabels.Jp(kind), p => p.Level(kind)));
+                list.Add((AbilityLabels.Jp(kind), p => p.ShownLevel(kind)));
             }
             // Lead・Mental は AbilityKind ではないため、エンジン側の割当表には出てこない（issue #192）。
             list.Add(("リード", p => p.Lead));
@@ -66,7 +66,7 @@ namespace KokoSim.Unity.Shell
                 // 同じ値が表とチャートに二度出るのをやめ、チャート側の1箇所で読ませる。球威は見えない能力（AbilityCompareTabs が除く・issue #1976）。
                 if (k == AbilityKind.Velocity) continue;
                 var kind = k;
-                list.Add((AbilityLabels.Jp(kind), p => p.Level(kind)));
+                list.Add((AbilityLabels.Jp(kind), p => p.ShownLevel(kind)));
             }
             // 精神力は AbilityKind ではないためエンジン側の割当表には出てこない（野手能力タブと同じ扱い, issue #192）。
             // 継投の判断でプレッシャー指数に効く値なので投手能力タブにも出す＝試合中の交代モーダルと項目が揃う

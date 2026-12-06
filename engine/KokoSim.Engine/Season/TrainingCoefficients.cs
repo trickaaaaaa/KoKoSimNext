@@ -248,6 +248,14 @@ public sealed record TrainingCoefficients
     public double PitcherAwakenedGrowthFactor { get; init; } = 2.0;
 
     /// <summary>
+    /// シート打撃（<see cref="TrainingMenu.ScrimmageBatting"/>・設計書03 §3.1・issue #2067）で得る実戦経験の重み。
+    /// 「練習試合の出場の3割」（オーナー決定 2026-12-05）＝基準の週の時間をまるごとシート打撃に充てた週が練習試合1試合の出場の0.3倍
+    /// （<see cref="MatchGrowthModel.ScrimmageBattingAppearances"/>）。経験の入る先（緩急への強さ #2047・変化球対応 #2048・
+    /// 積極性 #2046）はまだ無い＝入口（<see cref="MatchGrowthModel.ApplyBattingExperience"/>）までの配線で、今は何も伸ばさない（帯不変）。
+    /// </summary>
+    public double ScrimmageBattingPracticeWeight { get; init; } = 0.3;
+
+    /// <summary>
     /// 投手センス（表示Lv）→投手系能力の経験値倍率。物差しは今の物差し（表示Lv＋Δ）で読む（issue #1080）。
     /// <paramref name="discovered"/>＝外部コーチに見出された選手（issue #1523）は <see cref="PitcherAwakenedGrowthFactor"/> を下限に持つ。
     /// </summary>

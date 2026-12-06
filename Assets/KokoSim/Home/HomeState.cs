@@ -796,7 +796,7 @@ namespace KokoSim.Unity.Home
                 {
                     // 弾道・選球眼は見えない能力＝数字の知らせは出さない（伸びは気づきで知らせる・issue #1914）。
                     if (AbilityKinds.IsHidden(k)) continue;
-                    var gained = p.Level(k) - before[k];
+                    var gained = p.ShownLevel(k) - before[k];   // 球種ランクは土台＋鍛えた分の平均（issue #2067）
                     if (gained > 0)
                     {
                         newItems.Add(new FeedItem
@@ -1562,7 +1562,7 @@ namespace KokoSim.Unity.Home
         private static Dictionary<AbilityKind, int> Snapshot(DevelopingPlayer p)
         {
             var d = new Dictionary<AbilityKind, int>();
-            foreach (var k in AbilityKinds.All) d[k] = p.Level(k);
+            foreach (var k in AbilityKinds.All) d[k] = p.ShownLevel(k);
             return d;
         }
 

@@ -27,6 +27,11 @@ public enum TrainingMenu
     // 並び自体は見た目の都合でここに置く＝保存は壊れない）。
     FlyBallHitting,    // フライ打撃（仮称: 上げる打撃）: 主効果=弾道（フライ方向）、副効果=パワー
     GroundBallHitting, // ゴロ打撃（仮称: 転がす打撃）: 主効果=弾道（ゴロ方向）、副効果=ミート
+    // 練習メニュー改訂（設計書03 §3.1・issue #2067・2026-12-05 オーナー決定）。弾道専用メニューと同じ理由で
+    // Rest の前に足す（列挙は名前で保存するため、Rest より後ろに足すとセーブへの影響は無いが見た目の都合でここに置く）。
+    SwingPractice,     // 素振り: 主効果=スイングスピード（#2044 が配線。それまでは副効果のミートだけ）、副効果=ミート
+    ScrimmageBatting,  // シート打撃: 実戦形式。緩急への強さ(#2047)・変化球対応(#2048)・積極性(#2046) に少し経験が入る予定
+                        // （各issueが配線。隠し能力そのものがまだ無いため今は効果なしの枠）。控えの実戦経験の手段。
     Rest,         // 休養
 }
 
@@ -85,6 +90,12 @@ public static class TrainingMenus
             NoPos, GrowthDirection.Up),
         TrainingMenu.GroundBallHitting => new(AbilityKind.LaunchTendency, new[] { AbilityKind.Contact },
             NoPos, GrowthDirection.Down),
+        // 素振り（新設・issue #2067）: 主効果のスイングスピードは #2044 が配線（まだ AbilityKind に無い＝null）。
+        // それまでは副効果のミートだけが少し伸びる（パワーは伸ばさない＝パワーとスイングスピードを混同させない）。
+        TrainingMenu.SwingPractice => new(null, new[] { AbilityKind.Contact }, NoPos),
+        // シート打撃（新設・issue #2067）: 実戦形式で伸ばす能力（緩急への強さ/変化球対応/積極性）は
+        // #2046〜#2048 がそれぞれ配線する（隠し能力の定義自体がまだ無い）。今は効果なしの枠だけ用意する。
+        TrainingMenu.ScrimmageBatting => new(null, None, NoPos),
         _ => new(null, None, NoPos), // Rest
     };
 }

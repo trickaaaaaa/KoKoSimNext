@@ -2259,6 +2259,7 @@ public static class CoefficientsLoader
         public double PitcherSenseGrowthMin { get; set; } = D.PitcherSenseGrowthMin;
         public double PitcherSenseGrowthMax { get; set; } = D.PitcherSenseGrowthMax;
         public double PitcherAwakenedGrowthFactor { get; set; } = D.PitcherAwakenedGrowthFactor;
+        public double ScrimmageBattingPracticeWeight { get; set; } = D.ScrimmageBattingPracticeWeight;
 
         public TrainingCoefficients ToModel() => new()
         {
@@ -2324,6 +2325,7 @@ public static class CoefficientsLoader
             PitcherSenseGrowthMin = PitcherSenseGrowthMin,
             PitcherSenseGrowthMax = PitcherSenseGrowthMax,
             PitcherAwakenedGrowthFactor = PitcherAwakenedGrowthFactor,
+            ScrimmageBattingPracticeWeight = ScrimmageBattingPracticeWeight,
         };
     }
 

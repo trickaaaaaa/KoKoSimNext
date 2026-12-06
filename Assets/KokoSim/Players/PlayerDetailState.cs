@@ -324,7 +324,7 @@ namespace KokoSim.Unity.Players
                         // 球速だけは画面のどこでも km/h で出している。線は他と同じ能力値の目盛りに乗せる。
                         ValueText = kind == AbilityKind.Velocity
                             ? Kmh(p.Level(kind)).ToString(Ci) + "km/h"
-                            : p.Level(kind).ToString(Ci),
+                            : p.ShownLevel(kind).ToString(Ci),
                         ColorKey = color,
                     };
                     foreach (var smp in samples)
@@ -348,7 +348,7 @@ namespace KokoSim.Unity.Players
 
         private static AbilityBar Bar(DevelopingPlayer p, AbilityKind k, string label)
         {
-            var v = p.Level(k);
+            var v = p.ShownLevel(k);   // 球種ランクは土台＋鍛えた分の平均（issue #2067。鍛えていなければ Level と同じ）
             return new AbilityBar
             {
                 Label = label,

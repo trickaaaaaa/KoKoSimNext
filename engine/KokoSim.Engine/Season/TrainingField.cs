@@ -37,6 +37,9 @@ public static class TrainingFields
         // 弾道専用メニュー（issue #1166）も打撃の道具棚。
         TrainingMenu.FlyBallHitting => TrainingField.Batting,
         TrainingMenu.GroundBallHitting => TrainingField.Batting,
+        // 素振り・シート打撃（issue #2067）も打撃の道具棚。
+        TrainingMenu.SwingPractice => TrainingField.Batting,
+        TrainingMenu.ScrimmageBatting => TrainingField.Batting,
 
         TrainingMenu.InfieldDefense => TrainingField.Defense,
         TrainingMenu.OutfieldDefense => TrainingField.Defense,

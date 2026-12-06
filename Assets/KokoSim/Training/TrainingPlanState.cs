@@ -667,7 +667,7 @@ namespace KokoSim.Unity.Training
 
         private static AbilityRowInfo AbilityInfoOf(DevelopingPlayer p, AbilityKind k)
         {
-            var v = p.Level(k);
+            var v = p.ShownLevel(k);
             var info = new AbilityRowInfo { Jp = AbilityJp(k), Value = v };
             info.Grade = Tiers.FromStrength(v).ToString();
             if (k == AbilityKind.Velocity)
@@ -715,7 +715,7 @@ namespace KokoSim.Unity.Training
 
         private static GainBar MakeGainBar(DevelopingPlayer p, AbilityKind k, bool pitcher, double amount, double max)
         {
-            var v = p.Level(k);
+            var v = p.ShownLevel(k);
             var grows = amount > GrowthEpsilon;
             var bar = new GainBar
             {
