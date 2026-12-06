@@ -197,6 +197,11 @@
 .pa-tile--mid .pa-tile__v { font-size: 17px; }
 .pa-tile--small { border-radius: 0; padding: 0 0 0 6px; border-left-width: 1px; border-left-color: var(--pa-faint); }
 .pa-tile--small .pa-tile__v { font-size: 15px; }
+/* 投手成績は4段（大・中・小5枚×2）。段の間を空けるため、このカードだけ大・中のタイルを詰める（issue #2109） */
+.pa-tiers--pit .pa-tile--big { padding-top: 2px; padding-bottom: 2px; }
+.pa-tiers--pit .pa-tile--big .pa-tile__v { font-size: 20px; }
+.pa-tiers--pit .pa-tile--mid { padding-top: 3px; padding-bottom: 2px; }
+.pa-tiers--pit .pa-tile--mid .pa-tile__v { font-size: 16px; }
 
 /* ── 打球方向 ── */
 .pa-spray { flex-direction: row; }
