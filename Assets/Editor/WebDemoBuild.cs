@@ -18,7 +18,8 @@ namespace KokoSim.UnityEditorTools
     /// 容量を削るために、**ビルドの間だけ**次を変えて、終わったら必ず元へ戻す（製品版＝Windows には効かせない）:
     ///   ・球場メッシュは <see cref="KeptStadiumModels"/> だけ残す（ほかは Resources の外へ退避＝ビルドに入らない。
     ///     試合では標準の球場を寸法へ伸縮して描く既存の代わりに落ちる＝DuelStageRig.LoadStadiumAsset）
-    ///   ・Windows 体験版（PlayerBuilder）の DemoExcludedResourceDirs を隠す（いまは空。場内放送の声は 2026-12-05 から体験版にも入れる）
+    ///   ・Windows 体験版（PlayerBuilder）の DemoExcludedResourceDirs と、ブラウザ版だけで外す <see cref="WebExcludedResourceDirs"/> を隠す
+    ///     （場内放送の声。ブラウザ版では MatchAnnouncer.Available=false で鳴らさない）
     ///   ・曲の取り込みの品質とサンプルレートを下げる（Web には音の機種別設定が無いので既定値を一時的に書き換える。
     ///     効くのは品質で、サンプルレートだけ下げても変わらなかった。品質0.6/22.05kHz の音をオーナーが聞いて確認済み）
     ///   ・写真系の画像（イベント背景・立ち絵・タイトルの水彩）の WebGL 向け最大サイズを下げる（<see cref="TextureCaps"/>）。
@@ -41,11 +42,25 @@ namespace KokoSim.UnityEditorTools
         /// <summary>残す球場モデル（それ以外の DuelStadiumMesh_*.asset は外す）。standard は Resources 名に接尾辞が無い。</summary>
         internal static readonly string[] KeptStadiumModels = { DuelStadiumMesh.StandardModel, "koshien" };
 
+        /// <summary>
+        /// ブラウザ版だけビルドから外すフォルダ（Windows 体験版には入る）。隠し方は PlayerBuilder.DemoExcludedResourceDirs と同じ。
+        /// 場内放送の声（VOICEVOX:九州そら・約1,300本）は 2026-12-06 にオーナー判断で外した。ブラウザ版の音は1本ずつ
+        /// AAC・44.1kHz に作り直され、品質を 0.4→0.2 に落としても 3.7MB しか減らない（0.1 も 0.2 と同じ＝ビットレートの下限）。
+        /// 声を入れると 112〜116MB、外すと約90MB。
+        /// </summary>
+        internal static readonly string[] WebExcludedResourceDirs =
+        {
+            "Assets/KokoSim/Audio/Vendor/VoiceVox/Resources",
+        };
+
+        /// <summary>ビルドの間だけ隠すフォルダの全部（Windows 体験版と同じもの＋ブラウザ版だけのもの）。</summary>
+        internal static string[] HiddenResourceDirs =>
+            PlayerBuilder.DemoExcludedResourceDirs.Concat(WebExcludedResourceDirs).Distinct().ToArray();
+
         /// <summary>音のフォルダ → ビルドの間だけ使う品質とサンプルレート。</summary>
         internal static readonly (string Dir, float Quality, uint Rate)[] AudioRates =
         {
             ("Assets/KokoSim/Audio/Vendor/Suno", 0.6f, 22050),       // 応援の曲（素材は 44.1kHz）
-            ("Assets/KokoSim/Audio/Vendor/VoiceVox", 0.4f, 22050),   // 場内放送の声（素材は 24kHz・約1,300本。拡声器の響きをかけるので曲より落とす）
         };
 
         /// <summary>
@@ -99,7 +114,7 @@ namespace KokoSim.UnityEditorTools
             string[] hidden = Array.Empty<string>();
             try
             {
-                hidden = PlayerBuilder.HideDirs(PlayerBuilder.DemoExcludedResourceDirs);
+                hidden = PlayerBuilder.HideDirs(HiddenResourceDirs);
                 ParkStadiums();
                 LowerAudioRates();
                 CapTextureSizes();
@@ -237,7 +252,7 @@ namespace KokoSim.UnityEditorTools
         internal static void RestoreLeftovers()
         {
             var root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-            var leftHidden = PlayerBuilder.DemoExcludedResourceDirs
+            var leftHidden = HiddenResourceDirs
                 .Where(d => Directory.Exists(Path.Combine(root, d) + "~")).ToArray();
             if (leftHidden.Length > 0) PlayerBuilder.RestoreDirs(leftHidden);
 

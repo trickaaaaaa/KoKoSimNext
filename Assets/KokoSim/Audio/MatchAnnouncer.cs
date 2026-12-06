@@ -16,8 +16,11 @@ namespace KokoSim.Unity.Audio
     /// 部品は1本のクリップにつなぎ、場内放送らしい残響とエコーをかける（尾が消えるまで応援を絞る）。
     /// オン/オフはセーブでなくアプリ設定（PlayerPrefs）＝次の試合・別のセーブでも同じ。オフにしたらその場で止める。
     ///
-    /// <para>体験版にも入れる（2026-12-05 オーナー決定）。もとの No.7 は「ゲームでの利用」が商用扱いで事前の相談が
+    /// <para>Windows の体験版には入れる（2026-12-05 オーナー決定）。もとの No.7 は「ゲームでの利用」が商用扱いで事前の相談が
     /// 要ったため体験版から外していたが（issue #1318）、商用可の九州そらへ差し替えたので外す理由が無くなった。</para>
+    /// <para><b>ブラウザ版（WebGL）には入れない</b>（2026-12-06 オーナー決定）。声は約1,300本で約21〜25MB あり、
+    /// ブラウザ版の容量（目安100MB前後）に収まらないため。ブラウザ版では鳴らさず、オン/オフのスイッチとクレジットの行も隠す。
+    /// 声の素材そのものは WebDemoBuild がビルドの間だけ Resources から外す。製品版は Windows だけなので WebGL で判定する。</para>
     /// </summary>
     public static class MatchAnnouncer
     {
@@ -27,13 +30,20 @@ namespace KokoSim.Unity.Audio
         private static AnnouncerHost _host;
         private static readonly Dictionary<string, AudioClip> _clips = new();
 
+        /// <summary>このビルドに場内放送があるか（ブラウザ版には無い）。</summary>
+#if UNITY_WEBGL && !UNITY_EDITOR
+        public const bool Available = false;
+#else
+        public const bool Available = true;
+#endif
+
         /// <summary>オン/オフが変わった（切り替えボタンの点灯を合わせる）。</summary>
         public static event System.Action EnabledChanged;
 
         /// <summary>場内放送を流すか（アプリ設定。既定はオン）。偽にしたら鳴っている放送もその場で止める。</summary>
         public static bool Enabled
         {
-            get => PlayerPrefs.GetInt(PrefKey, 1) != 0;
+            get => Available && PlayerPrefs.GetInt(PrefKey, 1) != 0;
             set
             {
                 PlayerPrefs.SetInt(PrefKey, value ? 1 : 0);
@@ -51,7 +61,7 @@ namespace KokoSim.Unity.Audio
         /// </summary>
         public static bool Play(IReadOnlyList<string> clipNames)
         {
-            if (clipNames == null || clipNames.Count == 0) return false;
+            if (!Available || clipNames == null || clipNames.Count == 0) return false;
             var list = new List<AudioClip>(clipNames.Count);
             foreach (var name in clipNames)
             {
@@ -77,6 +87,7 @@ namespace KokoSim.Unity.Audio
         public static System.Action BindToggle(Button button)
         {
             if (button == null) return () => { };
+            if (!Available) { button.style.display = DisplayStyle.None; return () => { }; }
             void Apply() => button.EnableInClassList("chip-btn--on", Enabled);
             void Click() => Enabled = !Enabled;
             button.clicked += Click;
@@ -97,6 +108,7 @@ namespace KokoSim.Unity.Audio
         public static System.Action BindSwitch(VisualElement row, VisualElement sw)
         {
             if (row == null) return () => { };
+            if (!Available) { row.style.display = DisplayStyle.None; return () => { }; }
             void Apply() => sw?.EnableInClassList("switch--on", Enabled);
             void Click(ClickEvent _) => Enabled = !Enabled;
             row.RegisterCallback<ClickEvent>(Click);

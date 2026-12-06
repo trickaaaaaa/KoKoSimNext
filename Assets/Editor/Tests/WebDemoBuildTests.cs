@@ -29,6 +29,21 @@ namespace KokoSim.EditorTests
             Assert.That(parked.All(n => n.StartsWith(DuelStadiumMesh.ResourceName + "_")), "球場以外を外そうとしている");
         }
 
+        /// <summary>
+        /// ブラウザ版は場内放送の声のフォルダを隠す（2026-12-06 オーナー判断・容量のため）。隠すフォルダに
+        /// MatchAnnouncer が読む声が入っていること（フォルダを動かしたのに表を直し忘れると、声がブラウザ版へ戻る）。
+        /// </summary>
+        [Test]
+        public void HiddenResourceDirs_HoldsAnnouncerVoices()
+        {
+            CollectionAssert.IsSubsetOf(KokoSim.EditorTools.PlayerBuilder.DemoExcludedResourceDirs, WebDemoBuild.HiddenResourceDirs);
+            var clip = Resources.Load<AudioClip>("Voice/KyushuSora/Announce/order_1");
+            Assume.That(clip, Is.Not.Null, "場内放送の声が手元に無い（素材リポジトリを取っていない環境）");
+            var path = AssetDatabase.GetAssetPath(clip);
+            Assert.That(WebDemoBuild.HiddenResourceDirs.Any(d => path.StartsWith(d + "/")), Is.True,
+                $"場内放送の声 {path} がブラウザ版で隠すフォルダに入っていない");
+        }
+
         /// <summary>退避した球場が、後始末で元の場所へ戻る（途中で落ちても次のビルドで戻る仕組みの要）。</summary>
         [Test]
         public void RestoreLeftovers_MovesParkedStadiumsBack()
