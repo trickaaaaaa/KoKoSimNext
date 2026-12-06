@@ -70,6 +70,8 @@ public sealed class AnalyticsCoefficients
     public int MinBattersFaced { get; set; } = 20;
     /// <summary>球種別。</summary>
     public int MinPitchTypePitches { get; set; } = 20;
+    /// <summary>ゾーン外の投球を分母にする指標（E12 縦外れ率・issue #2057・2026-12-06 オーナー承認）。</summary>
+    public int MinOutOfZonePitches { get; set; } = 100;
 
     /// <summary>
     /// 指標ごとの 10・25・50・75・90%点（平均的なチームの20試合。画面で比べる基準。issue #1911 の8000試合で測った値）。

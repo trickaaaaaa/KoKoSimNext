@@ -107,6 +107,16 @@ public static class HiddenTraitCatalog
         "pitcher_spin_efficiency", "投手:回転効率", HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "%",
         0x2054UL, 0.1, c => c.PitcherSpinEfficiencySigmaPct, c => c.PitcherSpinEfficiencyClipPct);
 
+    /// <summary>
+    /// 制球の形（投手・issue #2057・2026-12-06 オーナー承認）: 縦÷横の散らばりの比 r を <b>ln r</b> で持つ（平均0＝r 1.0・
+    /// ＋＝縦に散る＝高め・低めに外れやすい／−＝横に散る＝内外に外れやすい）。生成は ln r ~ N(0, ln1.25)、±ln1.5（r 0.67〜1.5）で打ち切り。
+    /// 効きは <see cref="Match.Pitching.ControlScatter.Sample(double, double, int, int, Match.Pitching.PitchingCoefficients, Core.IRandomSource, double)"/>
+    /// の1か所（σ の広さの平均は制球のまま・四球率が揃うよう補正）。生まれつき（伸びない）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition ControlShape = new(
+        "pitcher_control_shape", "投手:制球の形（縦÷横）", HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "ln(縦÷横)",
+        0x2057UL, 0.001, c => Math.Log(c.PitcherControlShapeSigmaRatio), c => Math.Log(c.PitcherControlShapeClipRatio));
+
     /// <summary>定義表（第1陣 #2045 から行が入る）。<b>新しい行は末尾に足す</b>。</summary>
     public static readonly IReadOnlyList<HiddenTraitDefinition> All = new[]
     {
@@ -116,6 +126,7 @@ public static class HiddenTraitCatalog
         PitcherAttack,
         PitcherArmDeception,
         SpinEfficiency,
+        ControlShape,
     };
 
     /// <summary>Id で引く。無ければ null。</summary>

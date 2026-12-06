@@ -435,6 +435,11 @@ ability_sensitivity:
     # 相手得点 5.92→4.27（−1.66）。E2 は動かない（単体テストで固定）。min は約半分（σ 5% のときは E11 +4.5・E9 +7.8・相手得点 −3.05）。
     # E2 は invariant で試合の結果でも見張る（issue #2119）: 実測 0.000rpm。max_abs 10rpm＝記録する回転数に効率が漏れたとき（±10%＝数百rpm）より十分小さい。
     pitcher_spin_efficiency: { defense: { expect: down, min_runs: 0.8 }, metrics: { E11: { expect: up, min: 1.3 }, E9: { expect: up, min: 2.3 }, E2: { expect: invariant, max_abs: 10 } } }
+    # 制球の形（issue #2057・見えない能力・単位は生成のσ＝ln1.25）: 散らばりの縦÷横の比 r。四球率が揃うよう広さを補正（案a・pitching: control_to_sigma: shape_*_exponent）。
+    # −2σ→+2σ（r 0.64→1.56）を 2点・1000試合・seed42 で実測: E12 縦外れ率 23.7%→51.3%（+0.275）・D15 BB/9 −0.012・相手得点 5.41→5.06（死球の差・揺れの3倍程度）。
+    # min は約半分。D15 は補正が外れたとき（補正なしの r0.67→1.5 で BB% 1.5 ポイント≒BB/9 0.5〜0.6）を捕まえる max_abs 0.3（差の揺れ約0.08の約4倍）。
+    # 得点の向きは書かない（死球が横に散る投手ほど多い＝個性。損得は決めない）。
+    pitcher_control_shape: { metrics: { E12: { expect: up, min: 0.14 }, D15: { expect: invariant, max_abs: 0.3 } } }
     # リリースの高さ（issue #2078・投げ方の癖 #1975・単位は生成のσ＝0.12m）: 空振りの対数オッズに 係数×(−Δ入射角)×着弾の高さ を足す。
     # 高いリリースは高めの空振り↓・低めの空振り↑（オーナー決定 2026-12-05）。−2σ→+2σ（±0.24m）を 2点・1000試合・seed42 で実測:
     # PC7@G18.High 8.8%→7.0%（−0.018）・PC7@G18.Low 6.7%→8.6%（+0.019）・E7 1.56→2.04m（+0.48）・PC7 +0.001・相手得点 5.26→5.08（揺れの中）。min は約半分。
@@ -474,6 +479,7 @@ ability_sensitivity:
     - { a: pitcher_arm_deception, b: "opponent:discipline" }   # 腕の振り×相手打者の選球眼（issue #2062）
     - { a: pitcher_spin_efficiency, b: pitcher_sharpness }
     - { a: pitcher_spin_efficiency, b: pitcher_stuff }
+    - { a: pitcher_control_shape, b: pitcher_control }   # 制球の形×制球（σ の広さ・下限 2cm で縦横の比が縮まないか・issue #2057）
     - { a: pitcher_release_height, b: pitcher_stuff }
     - { a: pitcher_release_height, b: pitcher_attack }
   # 極端な値の健全範囲（設計書25 段階5・issue #1983）。台帳の能力を表示1／99（最速は 100／165km/h）にしたチームと全員50のチームを
