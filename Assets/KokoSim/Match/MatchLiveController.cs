@@ -6191,6 +6191,8 @@ namespace KokoSim.Unity.Match
 
         /// <summary>診断用: 対決ビューの投手が次球の振りかぶりへ既に切り替わったか（issue #493）。</summary>
         public bool DuelHasCutToNextWindupForCapture => _duelRig?.HasCutToNextWindup ?? false;
+        /// <summary>検査用: 投球フェーズで今の球の判定を出し終えたか。受付の区間（判定→次球の投手モーション開始）の頭の計測に使う（issue #2120）。</summary>
+        internal bool PitchCallDoneForCapture => _inPitchPhase && _pitchCallDone;
 
         /// <summary>スクショ用: いま止まっている采配窓の局面（回・表裏・カウント・塁）。無ければ null。</summary>
         public LiveAtBat CurrentAtBatForCapture => _atBat;
