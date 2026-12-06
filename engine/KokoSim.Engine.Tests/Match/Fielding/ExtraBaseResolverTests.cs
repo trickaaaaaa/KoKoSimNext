@@ -24,8 +24,9 @@ public sealed class ExtraBaseResolverTests
     private const double AtLeftFielderDeg = -28.0;
     private const double LeftCenterGapDeg = -14.0;
 
+    // 打球の初速 45.5m/s（issue #2131: 打球の抗力 1.2 倍で 43m/s は間を抜けても単打になった。45〜46 で前提が成り立つ中央）。
     private static BattedBallResult Resolve(
-        double bearingDeg, double exitMps = 43.0, double launchDeg = 8.0,
+        double bearingDeg, double exitMps = 45.5, double launchDeg = 8.0,
         BatterAttributes? batter = null, ulong seed = 12345)
         => FieldingResolver.Resolve(
             new BattedBall { ExitVelocityMps = exitMps, LaunchAngleDeg = launchDeg, BearingDeg = bearingDeg },

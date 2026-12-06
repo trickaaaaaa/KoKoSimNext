@@ -274,6 +274,14 @@ public sealed record BattingCoefficients
     /// <summary>腕の振りの実効Lv 1あたりの、変化球の空振り対数オッズの上昇。</summary>
     public double ArmDeceptionWhiffPerLevel { get; init; } = 0.030;
 
+    // --- リリースの高さ（投げ方の癖・issue #2078・2026-12-05 オーナー承認） ---
+    /// <summary>
+    /// リリースの高さのずれによる入射角の変化（<see cref="Pitching.ReleaseHeight.ApproachAngleShiftDeg"/>・＋＝急に入る）1°あたりの、
+    /// 空振り対数オッズの変化。項＝これ×(−Δ入射角)×着弾の高さ（ゾーン中心0・縁±1）＝高いリリースは高めの空振り↓・低めの空振り↑。
+    /// 大きさ「中」＝1σ（0.12m）で縁の球に ±0.10 logit。値の根拠は data/coefficients.yaml のコメント。0＝無効。
+    /// </summary>
+    public double ReleaseHeightWhiffPerApproachDeg { get; init; } = 0.2435;
+
     /// <summary>
     /// コンタクトのうちファウルになる割合。方位角が±45°を越えて幾何的にファウルになる分は別枠で、
     /// issue #262 で打球方向が広がった結果その別枠が増えたため、ここを 0.40→0.35 に下げて総ファウル率を保つ。
@@ -308,9 +316,10 @@ public sealed record BattingCoefficients
     /// （P30 150→156）で弱小校の本塁打はほぼ動かない。傾き 0.40 以下は強豪同士の打率が .20 に落ちる（安打も
     /// 初速に依る）ので採らない。帯は本塁打率 1.4%／二塁打÷本塁打 3.5 へ再校正。
     /// </summary>
-    public double ExitVeloInterceptKmh { get; init; } = 141.0;
+    /// <remarks>issue #2131（2026-12-06・オーナー承認）: 141＋0.50 → 121.5＋1.0（表示パワー20＝物理39 を軸に強打者ほど上げる）、帯テストの経路で本塁打が出過ぎたため切片を 118.5 へ。経緯は coefficients.yaml。</remarks>
+    public double ExitVeloInterceptKmh { get; init; } = 118.5;
     /// <summary>打球初速上限[km/h] のパワー1あたり係数。</summary>
-    public double ExitVeloPerPower { get; init; } = 0.50;
+    public double ExitVeloPerPower { get; init; } = 1.0;
     /// <summary>
     /// コンタクト品質(0〜1)の平均（互角時）。issue #262 で打球が野手の間を抜けやすくなった分を 0.62→0.60 で吸収していたが、
     /// issue homerun-rate-explodes-at-high-power（2026-08-18）で本塁打判定の正し＋初速上限の上位圧縮により本塁打が
@@ -329,7 +338,8 @@ public sealed record BattingCoefficients
     /// <summary>コンタクト品質の標準偏差。</summary>
     public double QualitySigma { get; init; } = 0.17;
     /// <summary>コンタクト品質の上限（クランプ値。バレル＝1超で満初速を少し越える）。下限は <c>ContactModel.QualityMin</c>（品質の定義域の端で固定）。</summary>
-    public double QualityMax { get; init; } = 1.05;
+    /// <remarks>issue #2131（2026-12-06・オーナー承認）: 1.05→1.3（芯の当たりの裾から本塁打を出す）。</remarks>
+    public double QualityMax { get; init; } = 1.3;
     /// <summary>打球角度: 弾道1のときの平均角[deg]。</summary>
     public double LaunchAngleAtLt1 { get; init; } = -5.0;
     /// <summary>打球角度: 弾道100のときの平均角[deg]。</summary>
@@ -351,7 +361,8 @@ public sealed record BattingCoefficients
     /// </summary>
     public double LaunchAngleUpperHardKnee { get; init; } = 0.83;
     /// <summary>膝を超えた初速係数1あたりの上側の締まり。<see cref="LaunchAngleUpperHardKnee"/> 参照。</summary>
-    public double LaunchAngleUpperHardSlope { get; init; } = 6.0;
+    /// <remarks>issue #2131（2026-12-06・オーナー承認）: 6.0→0（無効）。打球の抗力 1.2 倍で飛距離が現実並みになり不要。</remarks>
+    public double LaunchAngleUpperHardSlope { get; init; } = 0.0;
     /// <summary>芯を食った当たりの上側の倍率の下限。<see cref="LaunchAngleUpperHardKnee"/> 参照。</summary>
     public double LaunchAngleUpperHardFloor { get; init; } = 0.2;
 
@@ -421,7 +432,8 @@ public sealed record BattingCoefficients
     // ポップフライの角度・初速へ差し替える。判定は打席の本流から Fork した専用ストリームで引く＝本流の乱数順は不変。
     /// <summary>ポップフライ（issue #830 ②）: 芯を外した当たりがポップフライ（真上に近く上がる遅い打球）になる割合の上限。品質が下限のとき満額、popup_quality_max で0。
     /// issue #1065（2026-11-17）で 0.45→0.10＝内野フライのアウト過多（打球の12%超）を目標帯（4〜6%）へ校正（0.07 は夏場の得点帯を超える）。</summary>
-    public double PopupShare { get; init; } = 0.10;
+    /// <remarks>issue #2131（2026-12-06・オーナー承認）: 0.10→0.05。打球の抗力でフライが短くなり内野フライのアウトが 4.1本/試合へ増えたのを 3.6本へ戻す。</remarks>
+    public double PopupShare { get; init; } = 0.05;
     /// <summary>ポップフライ（issue #830 ②）: この品質未満の当たりだけポップフライになりうる。</summary>
     public double PopupQualityMax { get; init; } = 0.65;
     /// <summary>ポップフライ（issue #830 ②）: 元の打球角度がこれ以上の当たりだけポップフライになりうる[度]（球の下を叩いた当たり。

@@ -635,7 +635,8 @@ public sealed record FieldingCoefficients
     /// トップスピード/この値 + (d−トップスピード²/(2×この値))/トップスピード。
     /// 大きいほど旧式に近い（∞＝無効値）。採用値14の根拠は冒頭のメモ。
     /// </summary>
-    public double InfielderAccelMps2 { get; init; } = 14.0;
+    /// <remarks>issue #2131（2026-12-06・オーナー承認）: 14→7.5。ゴロの安打率 8.5→19.5%（打球の抗力 1.2 倍で消えた長打の代わり）。</remarks>
+    public double InfielderAccelMps2 { get; init; } = 7.5;
 
     /// <summary>
     /// 横（<see cref="KokoSim.Engine.Core.Vector3D.X"/>方向＝一塁/三塁側）へ動くときのトップスピード倍率

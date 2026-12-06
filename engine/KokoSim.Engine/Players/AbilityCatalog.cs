@@ -176,11 +176,17 @@ public static class AbilityCatalog
         A("pitcher_sense", "投手:投手センス", AbilityScope.Pitchers, AbilityEntry.Pitching,
             (p, v) => p with { PitcherSense = Disp(v) }, new[] { "Player.PitcherSense" }, AbilityVisibility.Hidden),
         // エクステンション（issue #1975）: 投法の中心からのリリースの前後のずれ。物差しの外の物理量＝値は生成のσ単位
-        // （±2σ＝生成の打ち切り ±0.30m）。反応球速を d0/(d0−e) 倍する（PitchReaction）。高さ・横・回転軸の癖は
-        // 結果への経路が無い（#2078）ので台帳に載せない（AbilityCatalogCoverageTests の除外）。
+        // （±2σ＝生成の打ち切り ±0.30m）。反応球速を d0/(d0−e) 倍する（PitchReaction）。横・回転軸の癖は
+        // 結果への経路を作らない（#2078 で見送り・記録のみ）ので台帳に載せない（AbilityCatalogCoverageTests の除外）。
         A("pitcher_extension", "投手:エクステンション", AbilityScope.Pitchers, AbilityEntry.None,
             (p, v) => WithPitching(p, a => a with { ExtensionOffsetM = v * ExtensionSigmaM }),
             new[] { "PitcherAttributes.ExtensionOffsetM" }, AbilityVisibility.Hidden,
+            low: -2, high: 2, unit: SigmaUnit, extremeLow: -2, extremeHigh: 2),
+        // リリースの高さ（issue #1975 の癖・#2078 で結果への経路）: 投法の中心からの高さのずれ。物差しの外の物理量＝値は生成のσ単位
+        // （±2σ＝±0.24m）。空振りの対数オッズに 係数×(−Δ入射角)×着弾の高さ を足す（ReleaseHeight.WhiffLogit）。
+        A("pitcher_release_height", "投手:リリースの高さ", AbilityScope.Pitchers, AbilityEntry.None,
+            (p, v) => WithPitching(p, a => a with { ReleaseHeightOffsetM = v * ReleaseHeightSigmaM }),
+            new[] { "PitcherAttributes.ReleaseHeightOffsetM" }, AbilityVisibility.Hidden,
             low: -2, high: 2, unit: SigmaUnit, extremeLow: -2, extremeHigh: 2),
     };
 
@@ -189,6 +195,9 @@ public static class AbilityCatalog
 
     /// <summary>エクステンションの1σ[m]（生成の係数・C#既定＝実ゲームと同じ）。</summary>
     public static readonly double ExtensionSigmaM = new Season.RosterCoefficients().QuirkExtensionSigmaM;
+
+    /// <summary>リリースの高さのずれの1σ[m]（生成の係数・C#既定＝実ゲームと同じ）。</summary>
+    public static readonly double ReleaseHeightSigmaM = new Season.RosterCoefficients().QuirkReleaseHeightSigmaM;
 
     /// <summary>Id で引く。無ければ例外（打ち間違いを黙って通さない）。</summary>
     public static AbilityDefinition Get(string id)

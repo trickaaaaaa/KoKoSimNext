@@ -579,7 +579,8 @@ public sealed class AtBatSession
             ctx.Skills.BattedBall, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity,
             _pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall),
             _pitcher.Hidden.Get(HiddenTraitCatalog.PitcherGroundball),
-            ContactModel.PitchHeightLaunchShiftDeg(loc.Y, ctx.StrikeZone, batting));
+            ContactModel.PitchHeightLaunchShiftDeg(loc.Y, ctx.StrikeZone, batting),
+            ReleaseHeightWhiffLogit(loc.Y, batting));
         switch (outcome)
         {
             case ContactOutcome.Whiff:
@@ -783,6 +784,7 @@ public sealed class AtBatSession
             .Add("pitcher_control", _pitcher.Control)
             .Add("pitcher_velocity", _pitcher.MaxVelocityKmh)
             .Add("pitcher_extension", _pitcher.ExtensionOffsetM / AbilityCatalog.ExtensionSigmaM)   // 台帳の物差し（生成のσ）
+            .Add("pitcher_release_height", _pitcher.ReleaseHeightOffsetM / AbilityCatalog.ReleaseHeightSigmaM)   // 同上（#2078）
             .Add(HiddenTraitCatalog.PullTendency.Id,
                 ContactModel.PullTendencyDeg(b) / HiddenTraitCatalog.PullTendency.Sigma(Season.RosterCoefficients.Default))    // 同上
             .Add(HiddenTraitCatalog.HeavyBall.Id, _pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall)
@@ -794,6 +796,13 @@ public sealed class AtBatSession
             .Add(HiddenTraitCatalog.SpinEfficiency.Id, HiddenInSigma(HiddenTraitCatalog.SpinEfficiency))   // 回転効率（#2054）: 台帳の物差し（生成のσ）
             .Add(HiddenTraitCatalog.ControlShape.Id, HiddenInSigma(HiddenTraitCatalog.ControlShape));   // 制球の形（#2057）: 台帳の物差し（生成のσ＝ln1.25）
     }
+
+    /// <summary>
+    /// リリースの高さ（投げ方の癖・issue #2078）の空振りの項（<see cref="ReleaseHeight.WhiffLogit"/>）。距離は球場の既定
+    /// （エクステンションのずれは読まない）。ずれ0の投手は0。乱数を使わない。
+    /// </summary>
+    private double ReleaseHeightWhiffLogit(double locationY, BattingCoefficients batting)
+        => ReleaseHeight.WhiffLogit(_pitcher.ReleaseHeightOffsetM, locationY, _ctx.StrikeZone, _ctx.Mound.ReleaseToPlateDistanceM, batting);
 
     /// <summary>投手の隠し能力（物理量）を台帳の物差し（生成のσ）で読む（トレースの入力の袋）。</summary>
     private double HiddenInSigma(HiddenTraitDefinition d)
@@ -821,7 +830,9 @@ public sealed class AtBatSession
 
         bag.Add("whiff_p", ContactModel.WhiffProbability(
                 _batterThisPitch, plan, features, inZone, _batting, _ctx.FamiliarityPa, _pitchFamiliarityThisPitch,
-                _ctx.LeftExperienceDeficit))
+                _ctx.LeftExperienceDeficit, releaseHeightWhiffLogit: ReleaseHeightWhiffLogit(locationY, _batting)))
+           // リリースの高さ（issue #2078）: 空振りの対数オッズに足した項（ずれ0の投手は0）。
+           .Add("release_height_whiff_logit", ReleaseHeightWhiffLogit(locationY, _batting))
            .Add("timing_offset_mean", ContactModel.TimingOffsetMean(_batterThisPitch, plan, features, _batting))
            .Add("mean_launch_angle", _batting.MeanLaunchAngle(_batterThisPitch.LaunchTendency))
            .Add("pull_shift_deg", ContactModel.PullTendencyDeg(_batterThisPitch))   // 引っ張りの中心のずれ（#2045）

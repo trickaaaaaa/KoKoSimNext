@@ -33,7 +33,8 @@ public static class ContactModel
         int familiarityPa = 0,
         double? pitchFamiliarityLevel = null,
         double leftExperienceDeficit = 0.0,
-        double sidearmUnfamiliarity = 0.0)
+        double sidearmUnfamiliarity = 0.0,
+        double releaseHeightWhiffLogit = 0.0)
     {
         // 誘発変化量の欺瞞効果は実球速で割り引く（issue #837・設計書21 §3.5）。遅い球ほど見る時間が長く、
         // 大きなホップに欺かれにくい＝球威・タイミング・打球質の球速項（反応球速で寝かせ済み）と対称に扱う。
@@ -60,7 +61,10 @@ public static class ContactModel
                 // 呼び出し側（上手投手・反対側の打者）は常に0＝恒等。
                 + coeff.SidearmSameSideWhiffBonus * sidearmUnfamiliarity
                 // 腕の振り（隠し能力・issue #2062）: 変化球に気づくのが遅いほど空振りが増える。ストレート・平均の投手は0＝恒等。
-                + coeff.ArmDeceptionWhiffPerLevel * plan.ArmDeceptionLv;
+                + coeff.ArmDeceptionWhiffPerLevel * plan.ArmDeceptionLv
+                // リリースの高さ（投げ方の癖・issue #2078）: 係数×(−Δ入射角)×着弾の高さ（<see cref="ReleaseHeight.WhiffLogit"/>）。
+                // 高いリリースは高めの空振り↓・低めの空振り↑。ずれ0の投手・既定引数は0＝恒等。
+                + releaseHeightWhiffLogit;
         if (!inZone)
         {
             z += coeff.WhiffOutOfZonePenalty;
@@ -226,10 +230,12 @@ public static class ContactModel
         double sidearmUnfamiliarity = 0.0,
         double heavyBallPct = 0.0,
         double pitcherGroundballDeg = 0.0,
-        double pitchHeightShiftDeg = 0.0)
+        double pitchHeightShiftDeg = 0.0,
+        double releaseHeightWhiffLogit = 0.0)
     {
         var whiffProb = WhiffProbability(
-            batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit, sidearmUnfamiliarity);
+            batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit, sidearmUnfamiliarity,
+            releaseHeightWhiffLogit);
         if (MathUtil.Chance(whiffProb, rng))
         {
             return (ContactOutcome.Whiff, null);
