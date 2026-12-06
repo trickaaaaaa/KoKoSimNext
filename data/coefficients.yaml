@@ -339,6 +339,16 @@ batting:
   bearing_pull_fly_deg: -6.0         # 純フライでの引っ張り角[deg]（負＝流し）
   bearing_ground_angle_deg: 0.0      # 「純ゴロ」とみなす打球角（以下で頭打ち）
   bearing_fly_angle_deg: 25.0        # 「純フライ」とみなす打球角（以上で頭打ち）
+  # 角度依存のバックスピン（issue #2074・2026-12-06 オーナー決定）: 固定1800rpmだと低角度ライナー(8〜12°×125〜140km/h)が
+  # 着地58m前後まで伸び、内野の頭を越えて帯の安打率が .805 だった。ライナーは飛球より回転が少ない（芯で捉えるほど少ない）。
+  # backspin_low_angle_deg 以下は backspin_low_rpm、backspin_full_angle_deg 以上は従来の backspin_full_rpm
+  # （本塁打の角度・頂点・滞空は1ビットも変わらない）、間は線形補間。回転0は極端なので数百〜1000rpm の範囲から、
+  # 帯の安打率で選んだ（trace 1000試合: 1800固定 .805／600rpm .505／900rpm .565。MLB .458＝守備の上手さ込み）。
+  # Statcast の距離は捕球点も数えるため MLB 平均 37〜43m は着地距離の目標にしない（回転0でも 10°・132.5km/h で 44m）。
+  backspin_full_rpm: 1800.0          # 本塁打域（backspin_full_angle_deg以上）のバックスピン[rpm]（従来既定値）
+  backspin_low_rpm: 900.0            # 低角度ライナー（backspin_low_angle_deg以下）のバックスピン[rpm]
+  backspin_low_angle_deg: 12.0       # これ以下の角度は backspin_low_rpm で頭打ち
+  backspin_full_angle_deg: 18.0      # これ以上の角度は backspin_full_rpm（本塁打の角度28°前後は従来どおり）
   # コンタクト品質への投手側寄与（「打たせて取る」の土台）。3項とも基準値で寄与0＝リーグ平均投手で恒等。
   # 2026-08-18: 3項を ×3（旧 0.0010/-0.0010/-0.30）。旧値だとエースが本塁打を減らせるのは三振の分だけで、当てられれば
   # F投手と同じ本塁打率だった（issue pitcher-barely-affects-contact-quality）。

@@ -496,6 +496,35 @@ public sealed record BattingCoefficients
         => LaunchAngleAtLt1 + (LaunchAngleAtLt100 - LaunchAngleAtLt1) * (launchTendency - 1) / 99.0;
 
     /// <summary>
+    /// 本塁打域（<see cref="BackspinFullAngleDeg"/>以上）のバックスピン[rpm]（<see cref="Batting.BattedBall.BackspinRpm"/> の従来既定値）。
+    /// </summary>
+    public double BackspinFullRpm { get; init; } = 1800.0;
+
+    /// <summary>低角度ライナー（<see cref="BackspinLowAngleDeg"/>以下）のバックスピン[rpm]。</summary>
+    public double BackspinLowRpm { get; init; } = 900.0;
+
+    /// <summary>これ以下の角度は <see cref="BackspinLowRpm"/> で頭打ち。</summary>
+    public double BackspinLowAngleDeg { get; init; } = 12.0;
+
+    /// <summary>これ以上の角度は <see cref="BackspinFullRpm"/>（本塁打の角度28°前後は従来どおり）。</summary>
+    public double BackspinFullAngleDeg { get; init; } = 18.0;
+
+    /// <summary>
+    /// 打球角度[deg]→バックスピン[rpm]（issue #2074・設計書02）。固定1800rpmだと角度・初速に関係なく
+    /// 揚力が同じに乗り、低角度ライナー（8〜12°×125〜140km/h）が着地58m前後まで伸びて内野の頭を越え、
+    /// 帯の安打率が .805 だった。ライナーは飛球より回転が少ない傾向を反映し、<see cref="BackspinLowAngleDeg"/>以下は
+    /// <see cref="BackspinLowRpm"/>（900rpm＝帯の安打率 .565）、<see cref="BackspinFullAngleDeg"/>以上は従来の
+    /// <see cref="BackspinFullRpm"/>（本塁打の角度・頂点・滞空は1ビットも変わらない）、間は線形補間。
+    /// </summary>
+    public double BackspinRpmForAngle(double launchAngleDeg)
+    {
+        if (launchAngleDeg <= BackspinLowAngleDeg) return BackspinLowRpm;
+        if (launchAngleDeg >= BackspinFullAngleDeg) return BackspinFullRpm;
+        var t = (launchAngleDeg - BackspinLowAngleDeg) / (BackspinFullAngleDeg - BackspinLowAngleDeg);
+        return BackspinLowRpm + (BackspinFullRpm - BackspinLowRpm) * t;
+    }
+
+    /// <summary>
     /// 打球種別（打球角）に応じた引っ張り角[deg]。ゴロは引っ張り寄り・フライは流し寄りという実野球の傾向。
     /// 両端で頭打ちの線形補間。
     /// </summary>

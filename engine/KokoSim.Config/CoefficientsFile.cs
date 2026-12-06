@@ -746,6 +746,10 @@ public static class CoefficientsLoader
         public double BearingPullFlyDeg { get; set; } = D.BearingPullFlyDeg;
         public double BearingGroundAngleDeg { get; set; } = D.BearingGroundAngleDeg;
         public double BearingFlyAngleDeg { get; set; } = D.BearingFlyAngleDeg;
+        public double BackspinFullRpm { get; set; } = D.BackspinFullRpm;
+        public double BackspinLowRpm { get; set; } = D.BackspinLowRpm;
+        public double BackspinLowAngleDeg { get; set; } = D.BackspinLowAngleDeg;
+        public double BackspinFullAngleDeg { get; set; } = D.BackspinFullAngleDeg;
         public double MinQualityVeloFactor { get; set; } = D.MinQualityVeloFactor;
         public double MishitQualityThreshold { get; set; } = D.MishitQualityThreshold;
         public double MishitVeloFactorFloor { get; set; } = D.MishitVeloFactorFloor;
@@ -851,6 +855,10 @@ public static class CoefficientsLoader
             BearingPullFlyDeg = BearingPullFlyDeg,
             BearingGroundAngleDeg = BearingGroundAngleDeg,
             BearingFlyAngleDeg = BearingFlyAngleDeg,
+            BackspinFullRpm = BackspinFullRpm,
+            BackspinLowRpm = BackspinLowRpm,
+            BackspinLowAngleDeg = BackspinLowAngleDeg,
+            BackspinFullAngleDeg = BackspinFullAngleDeg,
             MinQualityVeloFactor = MinQualityVeloFactor,
             MishitQualityThreshold = MishitQualityThreshold,
             MishitVeloFactorFloor = MishitVeloFactorFloor,

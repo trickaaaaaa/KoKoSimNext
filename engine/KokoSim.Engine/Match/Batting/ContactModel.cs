@@ -296,6 +296,8 @@ public static class ContactModel
             BearingDeg = bearing,
             MaxExitVelocityKmh = maxExitKmh,
             ContactQuality = quality,
+            // 角度依存のバックスピン（issue #2074）: 低角度ライナーほど回転を減らし飛びすぎを抑える。
+            BackspinRpm = coeff.BackspinRpmForAngle(launchAngle),
         };
         return (ContactOutcome.InPlay, ball);
     }
