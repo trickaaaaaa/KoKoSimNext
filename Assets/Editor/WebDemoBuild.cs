@@ -18,8 +18,7 @@ namespace KokoSim.UnityEditorTools
     /// 容量を削るために、**ビルドの間だけ**次を変えて、終わったら必ず元へ戻す（製品版＝Windows には効かせない）:
     ///   ・球場メッシュは <see cref="KeptStadiumModels"/> だけ残す（ほかは Resources の外へ退避＝ビルドに入らない。
     ///     試合では標準の球場を寸法へ伸縮して描く既存の代わりに落ちる＝DuelStageRig.LoadStadiumAsset）
-    ///   ・場内放送の声（VOICEVOX:No.7）を外す。Windows 体験版（PlayerBuilder）と同じ表・同じ隠し方。
-    ///     No.7 は商用の相談が済むまで体験版に入れない（issue #1318。体験版では MatchAnnouncer.Available=false で鳴らない）
+    ///   ・Windows 体験版（PlayerBuilder）の DemoExcludedResourceDirs を隠す（いまは空。場内放送の声は 2026-12-05 から体験版にも入れる）
     ///   ・曲の取り込みの品質とサンプルレートを下げる（Web には音の機種別設定が無いので既定値を一時的に書き換える。
     ///     効くのは品質で、サンプルレートだけ下げても変わらなかった。品質0.6/22.05kHz の音をオーナーが聞いて確認済み）
     ///   ・写真系の画像（イベント背景・立ち絵・タイトルの水彩）の WebGL 向け最大サイズを下げる（<see cref="TextureCaps"/>）。
@@ -40,10 +39,11 @@ namespace KokoSim.UnityEditorTools
         /// <summary>残す球場モデル（それ以外の DuelStadiumMesh_*.asset は外す）。standard は Resources 名に接尾辞が無い。</summary>
         internal static readonly string[] KeptStadiumModels = { DuelStadiumMesh.StandardModel, "koshien" };
 
-        /// <summary>音のフォルダ → ビルドの間だけ使う品質とサンプルレート（声は外すので載せない）。</summary>
+        /// <summary>音のフォルダ → ビルドの間だけ使う品質とサンプルレート。</summary>
         internal static readonly (string Dir, float Quality, uint Rate)[] AudioRates =
         {
             ("Assets/KokoSim/Audio/Vendor/Suno", 0.6f, 22050),       // 応援の曲（素材は 44.1kHz）
+            ("Assets/KokoSim/Audio/Vendor/VoiceVox", 0.4f, 22050),   // 場内放送の声（素材は 24kHz・約1,300本。拡声器の響きをかけるので曲より落とす）
         };
 
         /// <summary>

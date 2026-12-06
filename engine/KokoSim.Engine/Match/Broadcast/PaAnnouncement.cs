@@ -9,7 +9,7 @@ namespace KokoSim.Engine.Match.Broadcast;
 /// 打席に入る打者の場内放送（ウグイス嬢・issue #919）を、鳴らす音声部品の並びに組む。
 /// 文面は「4番、キャッチャー、田中くん。」、代打でまだ打席を終えていない打者は「バッター、田中くん。」。
 ///
-/// <para>音声部品は VOICEVOX:No.7（アナウンス）で <c>tools/voicevox-announcements.py</c> が生成する。
+/// <para>音声部品は VOICEVOX:九州そら（ノーマル）で <c>tools/voicevox-announcements.py</c> が生成する。
 /// 部品の名前はここが正で、スクリプトは同じ規則で作る（苗字の部品名は苗字の UTF-8 の FNV-1a 32bit）。
 /// 苗字ごとに「◯◯くん。」を1本で録る＝つなぎ目が名前の中に来ない。</para>
 /// </summary>

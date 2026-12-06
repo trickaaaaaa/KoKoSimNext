@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """場内放送（ウグイス嬢・issue #919）の音声部品を VOICEVOX で生成する。
 
-声: VOICEVOX:No.7（アナウンス）。文面は「4番、キャッチャー、田中くん。」、代打は「バッター、田中くん。」。
+声: VOICEVOX:九州そら（ノーマル）。文面は「4番、キャッチャー、田中くん。」、代打は「バッター、田中くん。」。
 部品は3種類で、ゲームが順につないで鳴らす（engine の PaAnnouncement が並びを決める）:
   order_1 .. order_9       「1番、」〜「9番、」
   pos_p / pos_c / pos_1b / pos_2b / pos_3b / pos_ss / pos_lf / pos_cf / pos_rf / pos_dh
@@ -12,8 +12,9 @@
 engine のテスト SurnameClip_UsesFnv1aOfUtf8_SameAsTheGeneratorScript が既知値で固定している）。
 苗字の一覧は data/player-names.yaml の family_names。
 
-生成物は Git 管理外（Assets/KokoSim/Audio/Vendor/）。No.7 は「VOICEVOX:No.7」のクレジット表記で
-非商用利用可・商用は No.7 製作委員会へ事前確認（https://voiceseven.com/）。
+生成物は Git 管理外（Assets/KokoSim/Audio/Vendor/）。九州そらは「VOICEVOX:九州そら」のクレジット表記で
+商用・非商用とも利用可・届け出不要（https://zunko.jp/con_ongen_kiyaku.html・2026-12-05 確認）。
+2026-12-05 に No.7（アナウンス）から差し替えた（No.7 はゲームでの利用が商用扱いで事前の相談が要るため）。
 
 苗字の読みは VOICEVOX の辞書任せ。誤読は READINGS に「苗字: カタカナの読み」で足して作り直す。
 --report を付けると、苗字ごとに VOICEVOX が選んだ読み（audio_query の kana）を TSV に書き出す＝誤読の確認用。
@@ -34,9 +35,9 @@ import urllib.request
 import wave
 
 API = "http://127.0.0.1:50021"
-SPEAKER = 30  # No.7 アナウンス
+SPEAKER = 16  # 九州そら（ノーマル）
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-DEFAULT_OUT = os.path.join(ROOT, "Assets/KokoSim/Audio/Vendor/VoiceVox/Resources/Voice/No7/Announce")
+DEFAULT_OUT = os.path.join(ROOT, "Assets/KokoSim/Audio/Vendor/VoiceVox/Resources/Voice/KyushuSora/Announce")
 NAMES_YAML = os.path.join(ROOT, "data/player-names.yaml")
 
 # 固定の部品（部品名, 文面）。部品名は engine の PaAnnouncement と一致させる。
@@ -124,7 +125,23 @@ def query(text, merge=False):
     q["postPhonemeLength"] = 0.1
     if merge:
         q = one_word(q)
+    if text.endswith("くん。"):
+        lower_kun(q)
     return q
+
+
+# 「くん」の下げ幅（ク・ン の高さに足す。単位は audio_query の pitch＝対数の高さ）。
+# 既定の抑揚だと「くん」が少し浮くので、上げずに下げて収める（2026-12-05 オーナーが聞き比べで選んだ「B」）。
+KUN_DROP = (-0.08, -0.15)
+
+
+def lower_kun(q):
+    moras = q["accent_phrases"][-1]["moras"]
+    if [m["text"] for m in moras[-2:]] != ["ク", "ン"]:
+        return
+    for m, d in zip(moras[-2:], KUN_DROP):
+        if m["pitch"] > 0:  # 無声化したモーラ（pitch 0）は触らない
+            m["pitch"] += d
 
 
 def one_word(q):
