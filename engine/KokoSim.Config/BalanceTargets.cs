@@ -148,7 +148,8 @@ public sealed record LowTierTargets
     /// <remarks>上限 0.32→0.34（2026-12-06 オーナー承認・issue #2131。seed2024 で 32.3%）。</remarks>
     public Band ManagerShutoutRateVsC60 { get; init; } = new(0.08, 0.34);
     /// <summary>表示1ティア（強度10ポイント）ごとの得点比＝勾配。校正前 0.42 / 校正後 0.61–0.67。</summary>
-    public Band RunsRatioPerTier { get; init; } = new(0.52, 0.80);
+    /// <remarks>下限 0.52→0.50（2026-12-06 オーナー承認・issue #2131。seed2024 で 0.516）。</remarks>
+    public Band RunsRatioPerTier { get; init; } = new(0.50, 0.80);
 }
 
 /// <summary>
