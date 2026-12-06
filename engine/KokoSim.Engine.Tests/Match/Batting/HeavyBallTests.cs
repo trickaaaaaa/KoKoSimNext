@@ -35,8 +35,8 @@ public sealed class HeavyBallTests
         Assert.Equal(HiddenTraitKind.Physical, Def.Kind);
         Assert.Equal(AbilityEntry.None, Def.Entry);
         Assert.Equal(0x2055UL, Def.StreamSalt);
-        Assert.Equal(1.25, Def.Sigma(RosterCoefficients.Default));
-        Assert.Equal(2.5, Def.Clip(RosterCoefficients.Default));
+        Assert.Equal(new RosterCoefficients().PitcherHeavyBallSigmaPct, Def.Sigma(RosterCoefficients.Default));
+        Assert.Equal(new RosterCoefficients().PitcherHeavyBallClipPct, Def.Clip(RosterCoefficients.Default));
         Assert.Contains(HiddenTraitCatalog.All, d => ReferenceEquals(d, Def));
     }
 
@@ -95,7 +95,7 @@ public sealed class HeavyBallTests
             if (neutral is null) { Assert.Null(heavy); continue; }
             Assert.NotNull(heavy);
             Assert.Equal(0.0, neutral.Inputs.GetValue("pitcher_heavy_ball"));
-            Assert.Equal(2.0, heavy!.Inputs.GetValue("pitcher_heavy_ball"), 12);   // 台帳の物差し（生成のσ）
+            Assert.Equal(2.5 / Def.Sigma(RosterCoefficients.Default), heavy!.Inputs.GetValue("pitcher_heavy_ball"), 12);   // 台帳の物差し（生成のσ）
             Assert.Equal(1.0, neutral.Mids.GetValue("heavy_ball_exit_factor"));
             Assert.Equal(0.975, heavy.Mids.GetValue("heavy_ball_exit_factor"), 12);
             Assert.Equal(neutral.LaunchAngleDeg, heavy.LaunchAngleDeg);

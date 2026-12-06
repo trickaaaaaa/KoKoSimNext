@@ -126,7 +126,7 @@ public sealed record LowTierMercyTargets
     /// <summary>自校がコールドで負ける率（ほぼ互角の相手＝強度40）。</summary>
     public Band MercyLossRateVsE40 { get; init; } = new(0.02, 0.12);
     /// <summary>自校がコールドで負ける率（強度45）。issue の例＝「E(45) 相手のコールド負け ≤15%」。</summary>
-    public Band MercyLossRateVsE45 { get; init; } = new(0.05, 0.23);   // #2056: 上限 20→22%（第1陣 #2043 全体の上限）／#2066: 22→23%（乱数の揺れ・main でも際）
+    public Band MercyLossRateVsE45 { get; init; } = new(0.05, 0.22);   // #2056: 上限 20→22%（第1陣 #2043 全体の上限）／#2066: 22→23%（乱数の揺れ・main でも際）／#2118: 23→22% に戻した（σ を下げた後 5シード最大 18.8%）
     /// <summary>自校がコールドで負ける率（1ティア上＝強度50）。</summary>
     public Band MercyLossRateVsD50 { get; init; } = new(0.12, 0.36);
     /// <summary>自校が完封されたコールドで負ける率（「8−0」型・強度45）。</summary>
@@ -136,7 +136,7 @@ public sealed record LowTierMercyTargets
 public sealed record LowTierTargets
 {
     /// <summary>自校の得点（ほぼ互角の相手＝強度40）。</summary>
-    public Band ManagerRunsVsE40 { get; init; } = new(5, 8.5);
+    public Band ManagerRunsVsE40 { get; init; } = new(5, 8.0);   // #2054: 8.0→8.5／#2118: 8.5→8.0 に戻した（σ を下げた後 5シード最大 7.21）
     /// <summary>自校の得点（1ティア上＝強度50）。</summary>
     public Band ManagerRunsVsD50 { get; init; } = new(2.8, 5.4);
     /// <summary>自校の得点（2ティア上＝強度60）。</summary>
