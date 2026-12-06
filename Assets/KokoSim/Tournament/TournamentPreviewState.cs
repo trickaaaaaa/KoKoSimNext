@@ -221,11 +221,15 @@ namespace KokoSim.Unity.Tournament
 
             var session = KokoSim.Unity.Shell.GameSession.Current;
             var (stage, berths, _) = StageOf(d);
+            // 寸評の材料（注目選手・予選成績・issue #2099）は展望の一覧（Build）と同じ既定スコープの帳簿から引く
+            // ＝表の成績スコープを切り替えても寸評は変わらず、一覧と1校詳細で同じ文になる。
+            var blurbScope = DefaultScopeOf(d.Kind);
             var excerpt = TournamentPreviewBuilder.BuildRosterFor(
                 school, d.Field, berths: berths, yearIndex: session.Year,
                 teamProvider: TeamFor, stage: stage,
                 phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default,
-                strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default);
+                strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default,
+                statsForSchool: id => BookFor(id, blurbScope));
 
             // 通算戦績（issue #84）は寸評の頭に付け足す（展望の Contenders 行と同じ扱い）。
             var history = KoshienHistoryText(session.Records.For(school.Id));

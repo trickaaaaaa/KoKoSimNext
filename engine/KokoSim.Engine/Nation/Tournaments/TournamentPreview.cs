@@ -122,8 +122,25 @@ public static class TournamentPreviewBuilder
         var ranked = entrants.OrderByDescending(s => s.Strength).ThenBy(s => s.Id).ToList();
         var ratings = ranked.ToDictionary(s => s.Id, Rate);
         var marks = ComputeMarks(ranked, ratings, berths);
+
+        // 注目選手・登録メンバーは格付け校ぶんだけ実チーム（＝実戦と同一ソース）から組む。
+        // 全出場校を先食い生成しない（出場200校規模でもコストは格付け校ぶんに収まる）。
+        // 寸評に挟む材料の一文（issue #2099）もチームから組むので、寸評より先に組む。
+        var built = new Dictionary<int, (Match.Game.Team Team, Stats.StatBook? Book, PreviewWriter.Pick Pick, string Note)>();
+        for (var i = 0; i < ranked.Count; i++)
+        {
+            var s = ranked[i];
+            if (marks[s.Id] == ContenderMark.None) continue;
+            // 実戦と同一ソース。永続ロスター（#80）を注入すれば展望＝実戦の一致契約を保つ（既定は従来の ForSchool）。
+            var team = teamProvider is not null ? teamProvider(s, yearIndex)
+                : StrengthTeamFactory.ForSchool(s, yearIndex);
+            var book = statsForSchool?.Invoke(s.Id);
+            var (pick, note) = PickAndNote(s, ratings[s.Id], team, book, i + 1, stage, yearIndex, ph);
+            built[s.Id] = (team, book, pick, note);
+        }
         // 寸評は出場校全体で一度に組む（同じ大会の中で同じ文を2校に出さない・issue #784）
-        var blurbs = PreviewWriter.SchoolBlurbs(ranked, ratings, marks, stage, yearIndex, ph);
+        var blurbs = PreviewWriter.SchoolBlurbs(ranked, ratings, marks, stage, yearIndex, ph,
+            s => built.TryGetValue(s.Id, out var b) ? b.Note : null);
 
         var contenders = new List<PreviewContender>();
         for (var i = 0; i < ranked.Count; i++)
@@ -132,9 +149,10 @@ public static class TournamentPreviewBuilder
             var mark = marks[s.Id];
             if (mark == ContenderMark.None) continue;
 
-            var rating = ratings[s.Id];
+            // 画面に出す等級は偵察結果（実際に出る選手の総合）から引く（#737・#1303）。学校の抽象的な Tier は使わない。
             contenders.Add(new PreviewContender(
-                Seed: i + 1, Mark: mark, Name: s.Name, Tier: s.Tier, Rating: rating, // Tier は後で偵察結果に置き換える
+                Seed: i + 1, Mark: mark, Name: s.Name,
+                Tier: ScoutedTeamProfile.OverallTier(built[s.Id].Team, strengthCoeff), Rating: ratings[s.Id],
                 Blurb: blurbs[s.Id]));
         }
         // ◎○○▲ の順（マーク→シード）。
@@ -148,28 +166,19 @@ public static class TournamentPreviewBuilder
                 : $"出場 {entrants.Count}校 ／ 上位{berths}校が{nextStageName}へ ─ 自動生成プレビュー";
         var lead = BuildLead(contenders, entrants.Count, berths, nextStageName, stage);
 
-        // 注目選手・登録メンバーは格付け校ぶんだけ実チーム（＝実戦と同一ソース）から組む。
-        // 全出場校を先食い生成しない（出場200校規模でもコストは格付け校ぶんに収まる）。
         // 校名は生成物で一意の保証が無い（甲子園・センバツは多数の県から集まるため衝突しうる）＝
         // ToDictionary だと重複キーで例外を投げるので、同名校が居ても落ちないよう先勝ちで畳む。
         var byName = new Dictionary<string, School>();
         foreach (var s in ranked) if (!byName.ContainsKey(s.Name)) byName[s.Name] = s;
         var notables = new List<NotablePlayer>();
         var rosters = new List<RosterExcerpt>();
-        for (var ci = 0; ci < contenders.Count; ci++)
+        foreach (var c in contenders)
         {
-            var c = contenders[ci];
             if (!byName.TryGetValue(c.Name, out var school)) continue;
-            // 実戦と同一ソース。永続ロスター（#80）を注入すれば展望＝実戦の一致契約を保つ（既定は従来の ForSchool）。
-            var team = teamProvider is not null ? teamProvider(school, yearIndex)
-                : StrengthTeamFactory.ForSchool(school, yearIndex);
-            // 画面に出す等級は偵察結果（実際に出る選手の総合）から引く（#737・#1303）。学校の抽象的な Tier は使わない。
-            c = c with { Tier = ScoutedTeamProfile.OverallTier(team, strengthCoeff) };
-            contenders[ci] = c;
-            var book = statsForSchool?.Invoke(school.Id);
-            var notable = PickNotable(c, team, book, stage, yearIndex, ph, out var teamBlurb, statPeriodLabel);
+            var b = built[school.Id];
+            var notable = PickNotable(c, b.Pick, b.Book, stage, yearIndex, ph, out var teamBlurb, statPeriodLabel);
             notables.Add(notable);
-            rosters.Add(BuildRoster(c, team, stage, teamBlurb));
+            rosters.Add(BuildRoster(c, b.Team, stage, teamBlurb));
         }
 
         return new TournamentPreview(title, meta, lead, contenders, notables, rosters);
@@ -187,7 +196,8 @@ public static class TournamentPreviewBuilder
         System.Func<School, int, Match.Game.Team>? teamProvider = null,
         PreviewStage stage = PreviewStage.Autumn,
         PreviewPhrases? phrases = null,
-        TeamStrengthCoefficients? strengthCoefficients = null)
+        TeamStrengthCoefficients? strengthCoefficients = null,
+        System.Func<int, Stats.StatBook?>? statsForSchool = null)
     {
         var ph = phrases ?? PreviewPhrases.Fallback;
         var ranked = entrants.OrderByDescending(s => s.Strength).ThenBy(s => s.Id).ToList();
@@ -201,16 +211,35 @@ public static class TournamentPreviewBuilder
 
         var team = teamProvider is not null ? teamProvider(school, yearIndex)
             : StrengthTeamFactory.ForSchool(school, yearIndex);
+        // 展望の一覧（Build）と同じ帳簿・同じ選び方＝一覧と1校詳細で注目選手も材料の一文も食い違わない
+        var book = statsForSchool?.Invoke(school.Id);
+        var (pick, note) = PickAndNote(school, rating, team, book, seed, stage, yearIndex, ph);
 
         // 寸評の通し番号は出場校全体で振るので、1校でも全体を数える（材料が軽いので出場200校でも安い）
-        var blurbs = PreviewWriter.SchoolBlurbs(ranked, ratings, marks, stage, yearIndex, ph);
+        var blurbs = PreviewWriter.SchoolBlurbs(ranked, ratings, marks, stage, yearIndex, ph,
+            s => s.Id == school.Id ? note : null);
         var contender = new PreviewContender(
             Seed: seed, Mark: mark, Name: school.Name,
             Tier: ScoutedTeamProfile.OverallTier(team, strengthCoefficients ?? new TeamStrengthCoefficients()),
             Rating: rating,
             Blurb: blurbs[school.Id]);
-        PickNotable(contender, team, book: null, stage, yearIndex, ph, out var teamBlurb);
+        PickNotable(contender, pick, book, stage, yearIndex, ph, out var teamBlurb);
         return BuildRoster(contender, team, stage, teamBlurb);
+    }
+
+    /// <summary>
+    /// 注目選手と、学校の寸評に挟む材料の一文（issue #2099）。成績は成績を材料にする舞台だけ使う
+    /// （<see cref="PreviewWriter.UsesStats"/>・成績の無い舞台では成績から文を作らない）。
+    /// </summary>
+    private static (PreviewWriter.Pick Pick, string Note) PickAndNote(
+        School school, TeamRating rating, Match.Game.Team team, Stats.StatBook? book, int seed,
+        PreviewStage stage, int yearIndex, PreviewPhrases phrases)
+    {
+        var useStats = PreviewWriter.UsesStats(stage) && book is not null;
+        var pick = PreviewWriter.ChooseNotable(team, pitcherLed: rating.Pitching > rating.Batting,
+            useStats ? p => StatsOf(book, p) : null);
+        var note = PreviewWriter.SchoolNote(school, rating, team, pick, useStats ? book : null, stage, seed, yearIndex, phrases);
+        return (pick, note);
     }
 
     /// <summary>出場校全体の寸評（校ID→文）。テストで「同じ大会で被らない」を確かめる窓口。</summary>
@@ -231,7 +260,8 @@ public static class TournamentPreviewBuilder
         var rating = Rate(school);
         var pick = PreviewWriter.ChooseNotable(StrengthTeamFactory.ForSchool(school, yearIndex),
             pitcherLed: rating.Pitching > rating.Batting);
-        return PreviewWriter.PlayerBlurb(pick, seed, stage, yearIndex, phrases);
+        return PreviewWriter.PlayerBlurb(pick, seed, stage, yearIndex, phrases,
+            PreviewWriter.PlayerNote(pick, seed, yearIndex, phrases));
     }
 
     /// <summary>格付け（◎○▲/無印）を出場校全体ぶん一括で決める（Build/BuildRosterFor で共有）。</summary>
@@ -254,18 +284,18 @@ public static class TournamentPreviewBuilder
     // ===== 注目選手・登録メンバー（材料は実戦と同一の ForSchool 出力） =====
 
     /// <summary>
-    /// 1校の注目選手を選び、紹介文を組む（issue #784）。投手力で採る学校（3軸の投手＞打力）はエース、
-    /// それ以外はその学校で一番光っている選手（長打・ミート・走力・肩・選球眼・守備・エースの投球から）。
+    /// 1校の注目選手の紹介文を組む（issue #784）。選び方は <see cref="PreviewWriter.ChooseNotable"/>
+    /// （投手力で採る学校はエース、それ以外はその学校で一番光っている選手）。
     /// 紹介文は選手の水準に合わせる（強豪の看板は「県内屈指」、弱小校はチームの中での見どころ）。
     /// <paramref name="teamBlurb"/> は1校詳細の寸評＝学校の寸評＋導入（「注目は2年の山田。」）＋紹介文。
     /// </summary>
     private static NotablePlayer PickNotable(
-        PreviewContender c, Match.Game.Team team, Stats.StatBook? book, PreviewStage stage, int yearIndex,
-        PreviewPhrases phrases, out string teamBlurb, string? statPeriodLabel = null)
+        PreviewContender c, PreviewWriter.Pick pick, Stats.StatBook? book, PreviewStage stage,
+        int yearIndex, PreviewPhrases phrases, out string teamBlurb, string? statPeriodLabel = null)
     {
-        var pick =PreviewWriter.ChooseNotable(team, pitcherLed: c.Rating.Pitching > c.Rating.Batting);
         var p = pick.Player;
-        var blurb = PreviewWriter.PlayerBlurb(pick, c.Seed, stage, yearIndex, phrases);
+        var blurb = PreviewWriter.PlayerBlurb(pick, c.Seed, stage, yearIndex, phrases,
+            PreviewWriter.PlayerNote(pick, c.Seed, yearIndex, phrases));
         teamBlurb = c.Blurb + PreviewWriter.Intro(pick, c.Seed, yearIndex, phrases) + blurb;
 
         return new NotablePlayer(
@@ -370,7 +400,7 @@ public static class TournamentPreviewBuilder
     {
         var s = stats?.Batting;
         if (s is null || s.AtBats == 0) return $"{period} 未出場";
-        var avgText = s.Average.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture).TrimStart('0');
+        var avgText = PreviewWriter.AvgText(s.Average);
         return s.HomeRuns > 0
             ? $"{period} 打率{avgText}・{s.HomeRuns}本"
             : $"{period} 打率{avgText}・{s.Rbi}打点";
