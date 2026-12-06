@@ -1,3 +1,4 @@
+using System;
 using KokoSim.Engine.Core;
 
 namespace KokoSim.Engine.Match.Pitching;
@@ -40,10 +41,41 @@ public static class ControlScatter
         int baseControl,
         PitchingCoefficients coefficients,
         IRandomSource rng)
+        => Sample(aimX, aimY, control, baseControl, coefficients, rng, 1.0);
+
+    /// <summary>
+    /// 制球の形（投手の隠し能力・issue #2057）を渡す版。<paramref name="verticalRatio"/>＝縦÷横の散らばりの比 r
+    /// （<see cref="ShapeRatio"/>）。σ（下限を掛けた後）に対し、縦は σ×√r×g(r)・横は σ÷√r×g(r)、g(r)＝r^α
+    /// （α は r&lt;1 で <see cref="PitchingCoefficients.ControlShapeWideExponent"/>・r&gt;1 で <see cref="PitchingCoefficients.ControlShapeTallExponent"/>＝
+    /// r を変えても四球率が揃うように測って決めた補正・案a）。
+    /// <b>r＝1.0 は掛け算をしない</b>＝今までと1ビットも変わらない。乱数は横→縦の順に1回ずつ（r によらず同じ）。
+    /// </summary>
+    public static Location Sample(
+        double aimX,
+        double aimY,
+        int control,
+        int baseControl,
+        PitchingCoefficients coefficients,
+        IRandomSource rng,
+        double verticalRatio)
     {
         var sigma = coefficients.ControlSigmaMeters(control, baseControl);
-        var dx = rng.NextGaussian(0.0, sigma);
-        var dy = rng.NextGaussian(0.0, sigma);
+        var sigmaX = sigma;
+        var sigmaY = sigma;
+        if (verticalRatio != 1.0)
+        {
+            var root = Math.Sqrt(verticalRatio);
+            var g = Math.Pow(verticalRatio, verticalRatio < 1.0 ? coefficients.ControlShapeWideExponent : coefficients.ControlShapeTallExponent);
+            sigmaX = sigma / root * g;
+            sigmaY = sigma * root * g;
+        }
+        var dx = rng.NextGaussian(0.0, sigmaX);
+        var dy = rng.NextGaussian(0.0, sigmaY);
         return new Location(aimX + dx, aimY + dy);
     }
+
+    /// <summary>
+    /// 制球の形の値（定義表の物理量＝ln r・平均0）から縦÷横の比 r を出す。0（平均・持っていない投手）は 1.0 ちょうど。
+    /// </summary>
+    public static double ShapeRatio(double lnRatio) => lnRatio == 0.0 ? 1.0 : Math.Exp(lnRatio);
 }

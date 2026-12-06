@@ -39,6 +39,18 @@ public sealed record PitchingCoefficients
     public double ControlSigmaExtraAboveCmPerPoint { get; init; } = 0.25;
 
     /// <summary>
+    /// 制球の形（投手の隠し能力・issue #2057・2026-12-06 オーナー承認＝案a）の四球率を揃える補正 g＝r^α の、横に散る側（r&lt;1）の α。
+    /// 縦σ＝σ×√r×g・横σ＝σ÷√r×g（<see cref="ControlScatter.Sample(double, double, int, int, PitchingCoefficients, Core.IRandomSource, double)"/>）。
+    /// ゾーンが縦長なので、補正なしだと横に散る投手ほど四球が増える（強さ50同士・おまかせ・2000試合: r0.67 10.0%／1.0 8.85%／1.5 8.55%）。
+    /// 側ごとに測って決めた（2シード平均: r0.67 8.73%・0.8 8.52%・1.0 8.71%・1.25 8.68%・1.5 8.81%＝揺れ±0.3pt の中）。
+    /// 縦に散る側（<see cref="ControlShapeTallExponent"/>）より大きいのは、横の外れの方が四球に効く（横は狭い）ため＝応答が非対称。
+    /// </summary>
+    public double ControlShapeWideExponent { get; init; } = 0.12;
+
+    /// <summary>制球の形（issue #2057）の補正 g＝r^α の、縦に散る側（r&gt;1）の α。理由と実測は <see cref="ControlShapeWideExponent"/>。</summary>
+    public double ControlShapeTallExponent { get; init; } = 0.03;
+
+    /// <summary>
     /// コントロール表示値(1〜100)から本塁面での投球散布の標準偏差σ[m]を求める。
     /// 設計書02 §1.2: σ = 30 − C×0.22 [cm]（例: C50→19cm, C100→8cm）。制球50未満は ＋extraBelow×(50−C)（issue #1589）、
     /// 制球50超は −extraAbove×(C−50)（issue #1988）。

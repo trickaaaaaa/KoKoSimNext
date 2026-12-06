@@ -342,7 +342,8 @@ public sealed class AtBatSession
         _pitchFamiliarityThisPitch = pitchFamiliarityLevel;
         ctx.PitchFamiliarity?.Advance(plan.Type, batting.PitchFamiliarityDecay);
 
-        var loc = ControlScatter.Sample(plan.AimX, plan.AimY, pitcher.Control, pitcher.BaseControl, ctx.Pitching, rng);
+        // 制球の形（issue #2057）: 縦÷横の散らばりの比。平均（1.0）は今までと1ビットも同じ。
+        var loc = ControlScatter.Sample(plan.AimX, plan.AimY, pitcher.Control, pitcher.BaseControl, ctx.Pitching, rng, ControlShapeRatio());
         var inZone = ctx.StrikeZone.Contains(loc.X, loc.Y);
         // 実着弾の縁への近さ（際の球は芯を外しやすい・issue #872）。判定に使われた実位置から引く＝狙いでなく結果で効く。
         plan = plan with { EdgeProximity = ctx.StrikeZone.EdgeProximity(loc.X, loc.Y) };
@@ -790,7 +791,8 @@ public sealed class AtBatSession
             .Add(HiddenTraitCatalog.PitcherAttack.Id, _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherAttack)))   // 台帳の物差し（表示＋Δ）
             .Add(HiddenTraitCatalog.PitcherArmDeception.Id,
                 _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherArmDeception)))   // 腕の振り（#2062）: 同上
-            .Add(HiddenTraitCatalog.SpinEfficiency.Id, HiddenInSigma(HiddenTraitCatalog.SpinEfficiency));   // 回転効率（#2054）: 台帳の物差し（生成のσ）
+            .Add(HiddenTraitCatalog.SpinEfficiency.Id, HiddenInSigma(HiddenTraitCatalog.SpinEfficiency))   // 回転効率（#2054）: 台帳の物差し（生成のσ）
+            .Add(HiddenTraitCatalog.ControlShape.Id, HiddenInSigma(HiddenTraitCatalog.ControlShape));   // 制球の形（#2057）: 台帳の物差し（生成のσ＝ln1.25）
     }
 
     /// <summary>投手の隠し能力（物理量）を台帳の物差し（生成のσ）で読む（トレースの入力の袋）。</summary>
@@ -812,7 +814,9 @@ public sealed class AtBatSession
             .Add("aim_attack_shift_sigma", plan.AimAttackShiftSigma)   // 攻め・かわしの狙いのずれ（σ・正＝四隅へ）
             // 回転効率（issue #2054）: 記録する回転数と、変化に使う回転数（＝記録×(1＋効率/100)）。
             .Add("spin_rpm", PitchSpinModel.ToRpmAndTilt(RecordedSpinForPlan(plan.Type)).Rpm)
-            .Add("movement_rpm", PitchSpinModel.ToRpmAndTilt(SpinForPlan(plan.Type)).Rpm);
+            .Add("movement_rpm", PitchSpinModel.ToRpmAndTilt(SpinForPlan(plan.Type)).Rpm)
+            // 制球の形（issue #2057）: 縦÷横の散らばりの比 r（散布の縦σ＝σ×√r×g・横σ＝σ÷√r×g）。
+            .Add("control_shape_ratio", ControlShapeRatio());
         if (pitchout || _lastPitchFeatures is not { } features) return bag;
 
         bag.Add("whiff_p", ContactModel.WhiffProbability(
@@ -931,6 +935,9 @@ public sealed class AtBatSession
     /// </summary>
     private Core.Vector3D SpinForPlan(PitchType type)
         => PitchSpinModel.MovementSpin(RecordedSpinForPlan(type), SpinEfficiencyPct());
+
+    /// <summary>この投手の制球の形＝縦÷横の散らばりの比（issue #2057・平均 1.0）。</summary>
+    private double ControlShapeRatio() => ControlScatter.ShapeRatio(_pitcher.Hidden.Get(HiddenTraitCatalog.ControlShape));
 
     /// <summary>この投手の回転効率[%]（issue #2054・平均0）。</summary>
     private double SpinEfficiencyPct() => _pitcher.Hidden.Get(HiddenTraitCatalog.SpinEfficiency);
