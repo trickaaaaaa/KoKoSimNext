@@ -5,6 +5,7 @@
      1画面に収める＝ページはスクロールしない（一覧と表の中だけスクロール）。
      2026-12-02 のリデザイン: カードの上に墨の見出しの帯（アイコン＋太字の題＋カードの色の線）。カードの色は pa-k-*、
      アイコンは帯の pa-hd__ic の name（ic-*）から PlayerAnalyticsController が描き込む。
+     ［一覧］（#2107）: 部員全員を列で並べる表。この間は左の部員一覧と見出し（pa-side・pa-head）を隠して表を全幅にする。
      骨組みだけを置き、指標・図は PlayerAnalyticsController が部品辞書で差し込む。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
@@ -21,7 +22,7 @@
         <ui:VisualElement class="pa-body">
 
             <!-- ===== 左: 部員の一覧 ===== -->
-            <ui:VisualElement class="pa-side">
+            <ui:VisualElement name="pa-side" class="pa-side">
                 <ui:Label name="pa-back" text="‹ 選手詳細へ戻る" class="pa-back f-body" />
                 <ui:VisualElement class="pa-roster">
                     <ui:VisualElement class="pa-roster__hd">
@@ -36,7 +37,7 @@
             <ui:VisualElement class="pa-main">
 
                 <!-- 見出し（身元と主要指標。どのタブでも出す） -->
-                <ui:VisualElement class="pa-head">
+                <ui:VisualElement name="pa-head" class="pa-head">
                     <ui:VisualElement class="pa-head__id">
                         <ui:Label name="pa-number" class="pa-head__num f-num-bd" />
                         <ui:VisualElement class="pa-head__who">
@@ -210,6 +211,17 @@
                                 <ui:ScrollView name="pa-outings" mode="Vertical" class="pa-table__body" />
                             </ui:VisualElement>
                         </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- ===== ［一覧］（#2107）。表の中身（見出しの行・部員の行）は PlayerAnalyticsController が差し込む ===== -->
+                <ui:VisualElement name="pa-page-list" class="pa-page">
+                    <ui:VisualElement class="pa-card pa-lst">
+                        <ui:VisualElement class="pa-lst__bar">
+                            <ui:VisualElement name="pa-lst-kind" class="pa-lst__kind" />
+                            <ui:Label name="pa-lst-count" class="pa-lst__count f-body" />
+                        </ui:VisualElement>
+                        <ui:ScrollView name="pa-lst-scroll" mode="VerticalAndHorizontal" class="pa-lst__scroll" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
