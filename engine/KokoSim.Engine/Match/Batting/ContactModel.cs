@@ -1,4 +1,5 @@
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Pitching;
 using KokoSim.Engine.Players;
 
@@ -197,6 +198,17 @@ public static class ContactModel
     /// 物理量（°）なので効きの入口は通さない。値そのもの＝平均の打者で0。流し打ち（スキル）の縮小倍率は掛けない
     /// （倍率はタイミング・打球角の引っ張りの項だけを縮める）。
     /// </summary>
+    /// <summary>
+    /// 投球の高さによる打球角度のずれ[deg]（issue #2091）。ゾーン中心からの高さのずれ÷ゾーンの半高を ±1 で打ち切り、
+    /// <see cref="BattingCoefficients.LaunchAnglePerPitchHeightEdgeDeg"/> を掛ける（高め＝＋・低め＝−）。乱数を使わない純関数。
+    /// </summary>
+    public static double PitchHeightLaunchShiftDeg(double locationY, StrikeZone zone, BattingCoefficients coeff)
+    {
+        if (coeff.LaunchAnglePerPitchHeightEdgeDeg == 0.0) return 0.0;
+        var r = MathUtil.Clamp((locationY - zone.CenterY) / zone.HalfHeightM, -1.0, 1.0);
+        return coeff.LaunchAnglePerPitchHeightEdgeDeg * r;
+    }
+
     public static double PullTendencyDeg(BatterAttributes batter) => batter.Hidden.Get(HiddenTraitCatalog.PullTendency);
 
     public static (ContactOutcome Outcome, BattedBall? Ball) Resolve(
@@ -213,7 +225,8 @@ public static class ContactModel
         double leftExperienceDeficit = 0.0,
         double sidearmUnfamiliarity = 0.0,
         double heavyBallPct = 0.0,
-        double pitcherGroundballDeg = 0.0)
+        double pitcherGroundballDeg = 0.0,
+        double pitchHeightShiftDeg = 0.0)
     {
         var whiffProb = WhiffProbability(
             batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit, sidearmUnfamiliarity);
@@ -262,8 +275,10 @@ public static class ContactModel
         if (angleNoise > 0.0) angleNoise *= coeff.UpperAngleFactor(veloFactor);
         // ゴロ・フライを打たせる（投手の隠し能力・issue #2056）: 打者の弾道の項の隣で角度の中心から引く（＋＝ゴロ）。
         // 打者の弾道と和になる形。平均の投手（0°）・呼び出し側の既定は0＝恒等。乱数は引かない。
+        // 投球の高さ（issue #2091）: 高めは打ち上がり・低めはゴロ（<see cref="PitchHeightLaunchShiftDeg"/>）。ゾーン中心の高さ・
+        // 呼び出し側の既定は0＝恒等。乱数は引かない。
         var launchAngle = coeff.MeanLaunchAngle(batter.LaunchTendency) - pitcherGroundballDeg + breakAngleShift + skillMods.LaunchShiftDeg
-                          + angleNoise;
+                          + pitchHeightShiftDeg + angleNoise;
 
         // ④ タイミングのズレ（設計書01 §2④）→ ⑤ 打球方向（§2⑤）。issue #262 で案C＝ズレ変数を正式導入。
         var timing = TimingOffsetMean(batter, plan, features, coeff) + rng.NextGaussian(0, coeff.TimingSigma);
