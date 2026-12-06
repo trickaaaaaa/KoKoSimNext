@@ -87,7 +87,7 @@ public sealed record GameTacticsTargets
     /// <summary>バント経路の犠打成功率（打者アウト・走者進塁）。オーナー決定の目安70〜80%（issue #1092）。</summary>
     public Band SacrificeBuntSuccessRate { get; init; } = new(0.68, 0.82);
     /// <summary>バント経路の内野安打率（オールセーフ含む）。オーナー決定の目安5〜10%（issue #1092）。</summary>
-    public Band BuntInfieldHitRate { get; init; } = new(0.03, 0.11);
+    public Band BuntInfieldHitRate { get; init; } = new(0.025, 0.11);
     /// <summary>スクイズでボールが実際にプレーされたときの三塁走者の本塁封殺率。同上、ゆるいスモークテスト帯。</summary>
     public Band SqueezeRunnerOutAtHomeRate { get; init; } = new(0.0, 0.05);
 }
@@ -167,7 +167,7 @@ public sealed record MatchupGridTargets
     /// <summary>F投手(35) vs B打者(75) の被打率（逆側の裾。パワー50固定）。</summary>
     public Band AverageP35B75 { get; init; } = new(0.26, 0.43);
     /// <summary>A投手(80) vs F打者(30) の被打率（格下でも「当たれば飛ぶ」余地）。</summary>
-    public Band AverageP80B30 { get; init; } = new(0.120, 0.220);
+    public Band AverageP80B30 { get; init; } = new(0.110, 0.220);
     /// <summary>A投手(80) vs F打者(30) の BB%（下限＝四球が消えない。issue walk-rate-floor-vs-elite-pitcher）。</summary>
     public Band WalkRateP80B30 { get; init; } = new(0.02, 0.08);
     /// <summary>S投手(90) vs B打者(75) の BB%。</summary>

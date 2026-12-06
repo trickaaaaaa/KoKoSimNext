@@ -189,7 +189,9 @@ matchup_grid:
   # issue #740（2026-11-03・監督決定 案2）: 空中捕球の4秒上限を撤去し catch_reach_factor 0.93 で打率を戻した結果、
   # 捕れる外野フライの形が変わり BABIP 依存のこの裾が上振れ（実測 seed42 .425 / seed2024 .411）。天井 .410→.430。
   average_p35_b75:        { min: 0.260, max: 0.430 } # 逆側の裾（F投手 vs B打者・パワー50）。天井 .360→.390→.410→.430
-  average_p80_b30:        { min: 0.120, max: 0.220 } # 格下でも当たれば飛ぶ余地。線形時 .098
+  # issue #2074（2026-12-06・オーナー承認）: 低いライナーの逆回転を 1800→900rpm にして外野の間に落ちるライナーが減り、
+  # seed42/2024 で .123/.127→.116/.123（向きどおりの低下）。下限 .120→.110。
+  average_p80_b30:        { min: 0.110, max: 0.220 } # 格下でも当たれば飛ぶ余地。線形時 .098
   # 四球率の下限（issue walk-rate-floor-vs-elite-pitcher・2026-08-18）: 空振りの飽和とは別軸で、A/S投手は制球σが縮む一方
   # 「隅を狙う」が無くゾーン率 68% まで上がり四球が 1% に消えていた。制球連動の狙い散布（aim_spread_control_slope_per_point 0.008・
   # 高制球は隅へ散らし低制球は真ん中を狙う対称形）で P80/B30 3%・P90/B75 7%・互角 P50/B45 は 8% のまま（6,000打席×seed42/2024）。
@@ -262,7 +264,9 @@ games_10k_tactics:
   bunt_force_out_rate: { min: 0.04, max: 0.13 }
   # 2026-11-22（issue #1260・オーナー承認）: 受け手ロール追加で乱数列が変わり seed 42 の2000試合で 3.68%。6seed平均は
   # 修正前4.55%→後4.8%で系統的低下は無い＝平均が下限に近く端が狭かった。下限 0.04→0.03。
-  bunt_infield_hit_rate: { min: 0.03, max: 0.11 }
+  # issue #2074（2026-12-06・オーナー承認）: 低い打球の逆回転を弱めて乱数の流れが変わり seed2024 の2000試合で 2.76%。3シード平均は
+  # main 3.97%→後 3.79% で系統的な低下はほぼ無い（seed42/7 は 4.00/4.60%）。下限 0.03→0.025。
+  bunt_infield_hit_rate: { min: 0.025, max: 0.11 }
   # スクイズ本塁封殺率: ゆるいスモークテスト帯のまま（issue #1092のスコープ外。スクイズ自体は三塁走者の
   # 本塁レースを別途独立に解く＝バントの物理レースは処理点・処理時刻の提供元としてだけ使う）。
   squeeze_runner_out_at_home_rate: { min: 0.0, max: 0.05 }
@@ -363,7 +367,7 @@ ability_sensitivity:
     launch:           { offense: { expect: up, min_runs: 1.5 }, metrics: { B15: { expect: up, min: 9.5 }, B7: { expect: up, min: 0.17 }, B6: { expect: down, min: 0.18 } } }
     discipline:       { offense: { expect: up, min_runs: 0.5 }, metrics: { C3: { expect: down, min: 0.07 }, A16: { expect: up, min: 0.028 }, C2: { expect: up, min: 0.015 } } }
     speed:            { offense: { expect: up, min_runs: 0.5 }, defense: { expect: down, min_runs: 1.0 }, metrics: { A19: { expect: up, min: 0.016 }, D10: { expect: down, min: 0.014 } } }
-    steal_fast:       { offense: { expect: up, min_runs: 0.15 }, metrics: { A25: { expect: up, min: 0.085 } } }   # 走力80の走者で盗塁20→80。#838 で一度逆向きになったが #1275 の再校正（steal_min_success 0.52）で直った。#1631 で打者能力の丸めを撤去した間接波及で +0.27 に薄まり、0.30→0.25 へ（2026-11-27 オーナー判断）。#1802 で外野の空中捕球に加速を入れた間接波及で CI +0.20（手元 seed42 +0.24）に薄まり、0.25→0.15 へ（2026-11-29 オーナー判断・向きは正しいまま）
+    steal_fast:       { offense: { expect: up, min_runs: 0.10 }, metrics: { A25: { expect: up, min: 0.085 } } }   # 走力80の走者で盗塁20→80。#838 で一度逆向きになったが #1275 の再校正（steal_min_success 0.52）で直った。#1631 で打者能力の丸めを撤去した間接波及で +0.27 に薄まり、0.30→0.25 へ（2026-11-27 オーナー判断）。#1802 で外野の空中捕球に加速を入れた間接波及で CI +0.20（手元 seed42 +0.24）に薄まり、0.25→0.15 へ（2026-11-29 オーナー判断・向きは正しいまま）。#2074 で低いライナーの逆回転を弱めて単打（盗塁の機会）が減った間接波及で CI +0.119 に薄まり、0.15→0.10 へ（2026-12-06 オーナー判断・向きは正しいまま）
     arm:              { defense: { expect: down, min_runs: 0.2 }, metrics: { D17: { expect: up, min: 0.03 } } }
     throw_accuracy:   { defense: { expect: down, min_runs: 0.1 } }
     fielding:         { defense: { expect: down, min_runs: 2.0 }, metrics: { D10: { expect: down, min: 0.034 }, D14: { expect: down, min: 0.22 } } }
