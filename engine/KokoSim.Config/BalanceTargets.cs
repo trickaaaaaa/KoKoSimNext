@@ -176,8 +176,11 @@ public sealed record MatchupGridTargets
     public Band WalkRateP50B45 { get; init; } = new(0.06, 0.10);
 }
 
-/// <summary>期待する向き。Up＝能力を上げると増える／Down＝減る。</summary>
-public enum SensitivityDirection { Up, Down }
+/// <summary>
+/// 期待する向き。Up＝能力を上げると増える／Down＝減る／Invariant＝変わらない（指標の期待だけ・issue #2119。
+/// 効かないはずの所＝例: 腕の振りは対ストレートの空振り PC7@G15 を動かさない、を yaml で見張る）。
+/// </summary>
+public enum SensitivityDirection { Up, Down, Invariant }
 
 /// <summary>片側（攻撃＝自軍得点／守備＝相手得点）の期待。<see cref="MinRuns"/>＝20→80 で期待する向きに最低これだけ動く。</summary>
 public sealed record SideExpectation(SensitivityDirection Expect, double MinRuns);
@@ -185,8 +188,17 @@ public sealed record SideExpectation(SensitivityDirection Expect, double MinRuns
 /// <summary>
 /// 指標の期待（設計書25 段階3）。<see cref="Min"/>＝20→80 で期待する向きに最低これだけ動く（指標の単位＝率なら 0.05＝5ポイント）。
 /// 指標は能力を変えたチームを1人として数える（打者の指標＝そのチームが打ったとき、投手の指標＝そのチームの投手が投げたとき）。
+/// <para><see cref="SensitivityDirection.Invariant"/>（不変・issue #2119）は <see cref="Min"/> を使わず、20→80 の差の絶対値が
+/// <see cref="MaxAbs"/> 以下であることを期待する（yaml は <c>{ expect: invariant, max_abs: … }</c>）。</para>
 /// </summary>
-public sealed record MetricExpectation(SensitivityDirection Expect, double Min);
+public sealed record MetricExpectation(SensitivityDirection Expect, double Min, double MaxAbs = 0)
+{
+    /// <summary>「変わらない」の期待か。向きを読む検査（段の逆転・組み合わせ・読み取りの主指標）はこの期待を飛ばす。</summary>
+    public bool IsInvariant => Expect == SensitivityDirection.Invariant;
+
+    /// <summary>不変の期待（20→80 の差の絶対値が <paramref name="maxAbs"/> 以下）。</summary>
+    public static MetricExpectation Invariant(double maxAbs) => new(SensitivityDirection.Invariant, 0, maxAbs);
+}
 
 /// <summary>1能力の期待。無い側は検査しない。</summary>
 public sealed record AbilityExpectation
@@ -389,12 +401,28 @@ public static class BalanceTargetsLoader
             return new SideExpectation(dir, s.MinRuns);
         }
 
-        static SensitivityDirection Dir(string? expect, string where) => expect?.ToLowerInvariant() switch
+        // 指標の期待: up／down は min（期待する向きに最低これだけ動く）、invariant は max_abs（差の絶対値の上限・issue #2119）。
+        // 取り違え（invariant に min・up に max_abs）は黙って無視せず弾く。
+        static MetricExpectation Metric(MetricDto m, string where)
         {
-            "up" => SensitivityDirection.Up,
-            "down" => SensitivityDirection.Down,
-            _ => throw new InvalidDataException($"ability_sensitivity.{where}.expect は up か down: '{expect}'"),
-        };
+            if (m.Expect?.ToLowerInvariant() == "invariant")
+            {
+                if (m.Min is not null)
+                    throw new InvalidDataException($"ability_sensitivity.{where}: invariant は min でなく max_abs で書く");
+                if (m.MaxAbs is not { } maxAbs || !(maxAbs > 0))
+                    throw new InvalidDataException($"ability_sensitivity.{where}: invariant には正の max_abs（20→80 の差の絶対値の上限）が要る");
+                return MetricExpectation.Invariant(maxAbs);
+            }
+            var dir = m.Expect?.ToLowerInvariant() switch
+            {
+                "up" => SensitivityDirection.Up,
+                "down" => SensitivityDirection.Down,
+                _ => throw new InvalidDataException($"ability_sensitivity.{where}.expect は up か down か invariant: '{m.Expect}'"),
+            };
+            if (m.MaxAbs is not null)
+                throw new InvalidDataException($"ability_sensitivity.{where}: max_abs は invariant だけに書く（up／down は min）");
+            return new MetricExpectation(dir, m.Min ?? 0);
+        }
 
         var catalog = MetricCatalog.Default;
         var abilities = new Dictionary<string, AbilityExpectation>();
@@ -408,7 +436,7 @@ public static class BalanceTargetsLoader
                     throw new InvalidDataException($"ability_sensitivity.{id}.metrics.{metricId}: MetricCatalog に無い指標 Id");
                 try { MetricKeys.Parse(metricId); }
                 catch (ArgumentException e) { throw new InvalidDataException($"ability_sensitivity.{id}.metrics.{metricId}: {e.Message}"); }
-                metrics[metricId] = new MetricExpectation(Dir(m.Expect, $"{id}.metrics.{metricId}"), m.Min);
+                metrics[metricId] = Metric(m, $"{id}.metrics.{metricId}");
             }
             abilities[id] = new AbilityExpectation
             {
@@ -663,7 +691,8 @@ public static class BalanceTargetsLoader
     private sealed class MetricDto
     {
         public string? Expect { get; set; }
-        public double Min { get; set; }
+        public double? Min { get; set; }
+        public double? MaxAbs { get; set; }
     }
 
     private sealed class SideDto

@@ -86,6 +86,136 @@ public class AbilityExpectationTests
         Assert.True(double.IsNaN(c3.Effect));
     }
 
+    // ── 不変の期待（expect: invariant・issue #2119） ──
+
+    private const string InvariantYaml = """
+        ability_sensitivity:
+          abilities:
+            pitcher_arm_deception:
+              metrics:
+                PC7@G16: { expect: up, min: 0.04 }
+                PC7@G15: { expect: invariant, max_abs: 0.01 }
+        """;
+
+    private static AbilitySweep.Result ArmResult(double g15Low, double g15High, double g15Se = 0.002)
+    {
+        var low = Cell("pitcher_arm_deception", 20, ("PC7@G16", 0.052, 0.003), ("PC7@G15", g15Low, g15Se));
+        var high = Cell("pitcher_arm_deception", 80, ("PC7@G16", 0.132, 0.003), ("PC7@G15", g15High, g15Se));
+        return new AbilitySweep.Result(1000, 1, low, new[] { (Cond("pitcher_arm_deception"), low, high) },
+            Array.Empty<AbilitySweep.Cell>(), Array.Empty<AbilitySweep.Cell>());
+    }
+
+    [Fact]
+    public void Loader_ReadsAnInvariantExpectation()
+    {
+        var m = BalanceTargetsLoader.ParseAbilitySensitivity(InvariantYaml).Abilities["pitcher_arm_deception"].Metrics;
+        Assert.Equal(MetricExpectation.Invariant(0.01), m["PC7@G15"]);
+        Assert.True(m["PC7@G15"].IsInvariant);
+        Assert.Equal(0.01, m["PC7@G15"].MaxAbs);
+        Assert.False(m["PC7@G16"].IsInvariant);
+    }
+
+    [Theory]
+    [InlineData("{ expect: invariant }")]                       // 上限が無い
+    [InlineData("{ expect: invariant, max_abs: 0 }")]           // 上限0＝何も許さない（揺れで必ず赤）
+    [InlineData("{ expect: invariant, max_abs: -0.01 }")]
+    [InlineData("{ expect: invariant, min: 0.01 }")]            // min と取り違え
+    [InlineData("{ expect: invariant, min: 0.01, max_abs: 0.01 }")]
+    [InlineData("{ expect: up, min: 0.04, max_abs: 0.01 }")]    // max_abs は invariant だけ
+    [InlineData("{ expect: flat, max_abs: 0.01 }")]
+    public void Loader_RejectsAMalformedInvariant(string expectation)
+    {
+        Assert.Throws<InvalidDataException>(() => BalanceTargetsLoader.ParseAbilitySensitivity($$"""
+            ability_sensitivity:
+              abilities:
+                pitcher_arm_deception: { metrics: { PC7@G15: {{expectation}} } }
+            """));
+    }
+
+    [Theory]
+    [InlineData(0.060, 0.061)]      // 実測（+0.001＝カウントの巡りだけ）
+    [InlineData(0.060, 0.069)]      // 上限の手前（+0.009）
+    [InlineData(0.060, 0.051)]      // 下がる向きも上限の手前なら合格（−0.009）
+    public void Evaluate_PassesAnInvariantMetricThatStaysWithinMaxAbs(double low, double high)
+    {
+        var t = BalanceTargetsLoader.ParseAbilitySensitivity(InvariantYaml);
+        var v = AbilitySweep.Evaluate(ArmResult(low, high), t).Single(x => x.Side == "metric:PC7@G15");
+        Assert.True(v.Pass);
+        Assert.True(v.Invariant);
+        Assert.Equal(high - low, v.Effect, 9);
+        Assert.Equal(0.01, v.MinRuns);
+    }
+
+    [Theory]
+    [InlineData(0.060, 0.140)]      // 腕の振りがストレートにも効いてしまった（変化球と同じ +0.080）
+    [InlineData(0.060, 0.072)]      // 上限を少し超える（+0.012）
+    [InlineData(0.060, 0.045)]      // 逆向きに超える（−0.015）
+    public void Evaluate_FailsAnInvariantMetricThatMovesBeyondMaxAbs(double low, double high)
+    {
+        var t = BalanceTargetsLoader.ParseAbilitySensitivity(InvariantYaml);
+        var verdicts = AbilitySweep.Evaluate(ArmResult(low, high), t);
+        var v = verdicts.Single(x => x.Side == "metric:PC7@G15");
+        Assert.False(v.Pass);
+        Assert.Null(v.KnownIssue);
+        Assert.Contains("変わらないはず", v.Describe());
+        Assert.True(verdicts.Single(x => x.Side == "metric:PC7@G16").Pass);   // 向きの期待は今までどおり
+    }
+
+    [Fact]
+    public void Evaluate_FailsAnInvariantMetricWithNoValue()
+    {
+        var t = BalanceTargetsLoader.ParseAbilitySensitivity(InvariantYaml);
+        var low = Cell("pitcher_arm_deception", 20, ("PC7@G16", 0.052, 0.003));
+        var high = Cell("pitcher_arm_deception", 80, ("PC7@G16", 0.132, 0.003));
+        var r = new AbilitySweep.Result(1000, 1, low, new[] { (Cond("pitcher_arm_deception"), low, high) },
+            Array.Empty<AbilitySweep.Cell>(), Array.Empty<AbilitySweep.Cell>());
+        var v = AbilitySweep.Evaluate(r, t).Single(x => x.Side == "metric:PC7@G15");
+        Assert.False(v.Pass);
+        Assert.True(double.IsNaN(v.Effect));
+    }
+
+    [Fact]
+    public void LadderReversals_SkipInvariantMetrics()
+    {
+        var t = BalanceTargetsLoader.ParseAbilitySensitivity(InvariantYaml);
+        // PC7@G15 が段ごとに大きく上下しても、向きの無い期待は段の逆転に数えない（差は Evaluate が両端で見る）
+        var g15 = new[] { 0.06, 0.09, 0.05, 0.09, 0.06 };
+        var g16 = new[] { 0.05, 0.07, 0.09, 0.11, 0.13 };
+        var ladder = new[] { 20.0, 35, 50, 65, 80 }.Select((lv, i) =>
+            Cell("pitcher_arm_deception", lv, ("PC7@G16", g16[i], 0.003), ("PC7@G15", g15[i], 0.002))).ToList();
+        var r = new AbilitySweep.Result(1000, 1, ladder[2], new[] { (Cond("pitcher_arm_deception"), ladder[0], ladder[^1]) },
+            Array.Empty<AbilitySweep.Cell>(), Array.Empty<AbilitySweep.Cell>(),
+            new[] { (Cond("pitcher_arm_deception"), (IReadOnlyList<AbilitySweep.Cell>)ladder) });
+        Assert.Empty(AbilitySweep.LadderReversals(r, t));
+    }
+
+    [Fact]
+    public void KnownDefectProblems_AcceptAnInvariantMetricSide()
+    {
+        var t = BalanceTargetsLoader.ParseAbilitySensitivity(InvariantYaml + """
+
+              known_defects:
+                - { ability: pitcher_arm_deception, side: "metric:PC7@G15", issue: 1, note: テスト }
+            """);
+        Assert.Empty(AbilitySweep.KnownDefectProblems(t));
+        var v = AbilitySweep.Evaluate(ArmResult(0.06, 0.14), t).Single(x => x.Side == "metric:PC7@G15");
+        Assert.Equal(1, v.KnownIssue);
+    }
+
+    /// <summary>
+    /// 最初の利用（issue #2119）: 腕の振りは対ストレートの空振り（PC7@G15）を動かさない・回転効率は記録する回転数（E2）を動かさない。
+    /// 切り口のキーは掃引が足して測る（Heavy の <see cref="AbilitySensitivityTests"/> が実測で判定する）。
+    /// </summary>
+    [Fact]
+    public void RepositoryYaml_WatchesTheHiddenAbilitiesWhereTheyShouldNotWork()
+    {
+        var t = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+        Assert.True(t.Abilities["pitcher_arm_deception"].Metrics["PC7@G15"].IsInvariant);
+        Assert.True(t.Abilities["pitcher_spin_efficiency"].Metrics["E2"].IsInvariant);
+        Assert.Contains("PC7@G15", AbilitySweep.SplitMetricKeys(t));
+        Assert.Contains("PC7@G15", AbilitySweep.ExpectedMetricIds(t));
+    }
+
     [Fact]
     public void InertAbilities_SkipsInertExempt_AndFindsTheRest()
     {

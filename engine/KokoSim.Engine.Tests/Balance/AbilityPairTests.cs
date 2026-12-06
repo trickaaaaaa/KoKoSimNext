@@ -175,6 +175,17 @@ public sealed class AbilityPairTests
     }
 
     [Fact]
+    public void Effects_SkipInvariantMetrics()
+    {
+        // 不変の期待（issue #2119）は向きが無いので、組み合わせの向きの変化に数えない
+        var t = BalanceTargetsLoader.ParseAbilitySensitivity(Yaml.Replace("C4: { expect: up, min: 0.05 }", "C4: { expect: invariant, max_abs: 0.01 }"));
+        var p = Pair(Cell(5, 4, 0.50), Cell(5, 4, 0.50), Cell(7, 4, 0.60), Cell(7, 4, 0.40));
+        var effects = AbilityPairSweep.Effects(p, t);
+        Assert.DoesNotContain(effects, e => e.Measure == "metric:C4");
+        Assert.Contains(effects, e => e.Ability == "contact" && e.Measure == "offense");
+    }
+
+    [Fact]
     public void Reversals_FlagADirectionThatFlipsBeyondTheNoise()
     {
         var t = BalanceTargetsLoader.ParseAbilitySensitivity(Yaml.Replace("known_defects:", "known_defects_unused:"));

@@ -35,6 +35,8 @@ paths:
    `ability-sweep --metrics --steps 2 --games 1000 --only <id>` の実測の約半分。均一チームでは見えない能力だけ、`inert_exempt` に理由を書く。
    変化球だけ・高めだけに効く能力は、切り口で絞ったキー（`PC7@G16`・`PB13@G18.High`。設計書24 §8.3）を主指標にする
    （理由は3種類だけ＝設計書25 §2.4）。効く状況が要るなら `AbilitySweep.Scenes` に場面を足す（相手を書き換えるなら `opponentPrelude`）
+   効かないはずの所（例: 変化球だけに効く能力の対ストレートの指標）は `{ expect: invariant, max_abs: … }` で書く
+   （20→80 の差の絶対値の上限・揺れの5倍以上で漏れの大きさ以下。設計書25 §2.3・issue #2119）
 7. **育成の相関を見る**（設計書25 段階7・issue #2065）: `growth-shape --years 3 --seed 42 --report out/growth-shape.md` で、
    新しい能力がほかの能力と卒業時に強く相関していないか（§3 の見張り・`growth_shape.correlation_watch`）、尖った型
    （`growth_shape.archetypes`）が残っているかを見る。新しい能力に練習メニューを足したら、その能力を使う尖った型を yaml に1行足す。

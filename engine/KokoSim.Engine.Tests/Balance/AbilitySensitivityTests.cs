@@ -42,7 +42,7 @@ public sealed class AbilitySensitivityTests
         Assert.NotEmpty(verdicts);
 
         var newHoles = verdicts.Where(v => !v.Pass && v.KnownIssue is null)
-            .Select(v => $"{v.Ability}/{v.Side}: 期待する向きに {v.Effect:+0.000;-0.000}（最低 {v.MinRuns:0.000}）")
+            .Select(v => v.Describe())
             .ToList();
         Assert.True(newHoles.Count == 0,
             "期待どおりに効いていない能力（新しい穴）:\n" + string.Join("\n", newHoles)

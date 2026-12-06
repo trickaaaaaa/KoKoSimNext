@@ -461,12 +461,22 @@ public static class AbilitySweep
 
     // ── 判定 ──
 
-    /// <summary>1つの期待に対する判定。</summary>
-    public sealed record Verdict(string Ability, string Side, double Effect, double MinRuns, bool Pass, int? KnownIssue);
+    /// <summary>
+    /// 1つの期待に対する判定。<paramref name="Invariant"/>（不変の期待・issue #2119）のときは <c>Effect</c>＝20→80 の差（符号つき）、
+    /// <c>MinRuns</c>＝差の絶対値の上限（<see cref="MetricExpectation.MaxAbs"/>）で、|Effect| ≤ 上限なら合格。
+    /// </summary>
+    public sealed record Verdict(string Ability, string Side, double Effect, double MinRuns, bool Pass, int? KnownIssue, bool Invariant = false)
+    {
+        /// <summary>不合格の説明（Heavy の失敗メッセージ・レポート用）。</summary>
+        public string Describe() => Invariant
+            ? $"{Ability}/{Side}: 変わらないはずが 20→80 で {Effect:+0.000;-0.000;0.000}（上限 ±{MinRuns:0.000}）"
+            : $"{Ability}/{Side}: 期待する向きに {Effect:+0.000;-0.000}（最低 {MinRuns:0.000}）";
+    }
 
     /// <summary>
     /// 期待（balance-targets.yaml）に照らして判定する。<c>Effect</c> は「期待する向きに動いた量」＝
     /// 攻撃は (80の自軍得点−20の自軍得点)、守備は (20の相手得点−80の相手得点) を向きで符号合わせしたもの。
+    /// 不変の指標（<c>expect: invariant</c>）は 20→80 の差そのもので、絶対値が <c>max_abs</c> を超えたら不合格（issue #2119）。
     /// </summary>
     public static IReadOnlyList<Verdict> Evaluate(Result result, AbilitySensitivityTargets targets)
     {
@@ -489,9 +499,14 @@ public static class AbilitySweep
                 var hv = MetricOf(high, metricId);
                 // 値が出ない＝標本が足りない／その場面が起きない。期待を書いた以上は不合格（効果 NaN）にして気づかせる。
                 var raw = lv is { } a && hv is { } b ? b - a : double.NaN;
-                var effect = m.Expect == SensitivityDirection.Up ? raw : -raw;
                 var side = MetricSide(metricId);
                 var known = targets.KnownDefects.FirstOrDefault(d => d.Ability == cond.Id && d.Side == side);
+                if (m.IsInvariant)
+                {
+                    verdicts.Add(new Verdict(cond.Id, side, raw, m.MaxAbs, !double.IsNaN(raw) && Math.Abs(raw) <= m.MaxAbs, known?.Issue, Invariant: true));
+                    continue;
+                }
+                var effect = m.Expect == SensitivityDirection.Up ? raw : -raw;
                 verdicts.Add(new Verdict(cond.Id, side, effect, m.Min, !double.IsNaN(effect) && effect >= m.Min, known?.Issue));
             }
         }
@@ -543,7 +558,7 @@ public static class AbilitySweep
     /// <summary>
     /// 段の逆転（設計書25 §2.4）: 期待を書いた指標が、隣り合う段で期待と逆向きに揺れの3倍（<see cref="AbilityMetricMatrix.MovedZ"/>）を超えて動いたところ。
     /// 揺れは両方の段の標準誤差を合わせたもの。どちらかの段に揺れが無い（値が出た組が足りない）指標は比べない（<see cref="AbilityMetricMatrix.Moves"/> と同じ）。
-    /// <c>--metrics</c> の段（<see cref="Result.Ladders"/>）でだけ使う。
+    /// <c>--metrics</c> の段（<see cref="Result.Ladders"/>）でだけ使う。不変の期待（向きが無い）は比べない（差は <see cref="Evaluate"/> が両端で見る）。
     /// 2σ だと、期待のある指標33個×隣り合う段4つ＝132回の比較で、σが10組の見積もり（t分布・自由度9）なぶん偶然の超えが
     /// 1回あたり約3.8%＝1回の実行で5件ほど出る。3σ（約0.7%）まで上げ、「動いた」の基準（無効化・表）とそろえた。
     /// </summary>
@@ -555,6 +570,7 @@ public static class AbilitySweep
             if (ladder.Count < 3 || !targets.Abilities.TryGetValue(cond.Id, out var exp)) continue;
             foreach (var (metricId, m) in exp.Metrics)
             {
+                if (m.IsInvariant) continue;
                 var known = targets.KnownDefects.FirstOrDefault(d => d.Ability == cond.Id && d.Side == LadderSide(metricId));
                 for (var i = 1; i < ladder.Count; i++)
                 {
@@ -714,7 +730,7 @@ public static class AbilitySweep
         {
             sb.AppendLine("## 期待（data/balance-targets.yaml ability_sensitivity）との照合");
             sb.AppendLine();
-            sb.AppendLine("| 能力 | 側 | 期待する向きに動いた量 | 最小の効き | 判定 |");
+            sb.AppendLine("| 能力 | 側 | 期待する向きに動いた量（不変は 20→80 の差） | 最小の効き（不変は差の上限 ±） | 判定 |");
             sb.AppendLine("|---|---|---|---|---|");
             foreach (var v in Evaluate(r, targets))
             {
@@ -730,7 +746,8 @@ public static class AbilitySweep
                 };
                 var isMetric = v.Side.StartsWith("metric:", StringComparison.Ordinal);
                 var effect = double.IsNaN(v.Effect) ? "値なし" : v.Effect.ToString(isMetric ? "+0.000;-0.000;0.000" : "+0.00;-0.00;0.00", c);
-                sb.AppendLine(c, $"| {v.Ability} | {side} | {effect} | {v.MinRuns.ToString(isMetric ? "0.000" : "0.00", c)} | {mark} |");
+                var limit = (v.Invariant ? "不変 ±" : "") + v.MinRuns.ToString(isMetric ? "0.000" : "0.00", c);
+                sb.AppendLine(c, $"| {v.Ability} | {side} | {effect} | {limit} | {mark} |");
             }
             sb.AppendLine();
             AppendSeriesVerdict(sb, "最速の梯子", VelocityLadderFailures(r.VelocityLadder, targets), "velocity_ladder", targets);

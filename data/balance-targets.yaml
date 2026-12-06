@@ -412,13 +412,17 @@ ability_sensitivity:
     # 腕の振り（隠し能力・issue #2062・設計書25 §4.7）: 変化球のときだけ、ボール球スイングと空振りを上げる（変化量は変えない）。
     # 2点・1000試合・seed42 の実測: 相手得点 5.88→4.62（−1.26）・PC7@G16 5.2%→13.2%（+0.080）・PC3@G16 28.4%→41.9%（+0.135）。min は約半分。
     # 対ストレート（PC7@G15）は項が0（ストレートでは効かない）で、実測も +0.001＝カウントの巡りだけ。ArmDeceptionTests が球ごとに0を固定する。
-    pitcher_arm_deception: { defense: { expect: down, min_runs: 0.6 }, metrics: { PC7@G16: { expect: up, min: 0.04 }, PC3@G16: { expect: up, min: 0.065 } } }
+    # 試合の結果でも invariant で見張る（issue #2119）: max_abs 0.01＝実測の10倍・差の揺れ（1σ 約0.001・対ストレート約7万球×2）の約8倍で、
+    # 変化球の効き（+0.080）の8分の1がストレートに漏れたら赤になる。
+    pitcher_arm_deception: { defense: { expect: down, min_runs: 0.6 }, metrics: { PC7@G16: { expect: up, min: 0.04 }, PC3@G16: { expect: up, min: 0.065 }, PC7@G15: { expect: invariant, max_abs: 0.01 } } }
     # 回転効率（issue #2054・見えない能力・単位は生成のσ＝5%）: 変化に使う回転数を (1＋値/100) 倍する。記録する回転数（E2）は変えない。
     # −2σ→+2σ（±10%）を 2点・1000試合・seed42 で実測: E11 20.0→24.5・E9 35.4→43.2cm・相手得点 6.92→3.88（−3.05）。E2 は動かない（単体テストで固定）。min は約半分。
-    pitcher_spin_efficiency: { defense: { expect: down, min_runs: 1.5 }, metrics: { E11: { expect: up, min: 2.2 }, E9: { expect: up, min: 3.9 } } }
+    # E2 は invariant で試合の結果でも見張る（issue #2119）: 実測 0.000rpm。max_abs 10rpm＝記録する回転数に効率が漏れたとき（±10%＝数百rpm）より十分小さい。
+    pitcher_spin_efficiency: { defense: { expect: down, min_runs: 1.5 }, metrics: { E11: { expect: up, min: 2.2 }, E9: { expect: up, min: 3.9 }, E2: { expect: invariant, max_abs: 10 } } }
   # 指標の期待（metrics:・設計書25 段階3・issue #1981）: 能力を変えたチームを1人として数えた設計書24 の指標が、20→80 で期待の向きに
   # 最低 min だけ動く（指標の単位。率は 0.05＝5ポイント）。min は Heavy と同じ測り方（2点・1000試合・seed42）の実測の約半分
   # （2026-12-02 実測は out/ability-metrics-1000x2.md・PR に貼った）。主指標は設計書25 §4（2026-12-02 オーナー承認）。
+  # 効かないはずの指標は { expect: invariant, max_abs: … }＝20→80 の差の絶対値が max_abs を超えたら赤（issue #2119・設計書25 §2.3）。
   # 「効いていない」の検査（得点も指標もどれも揺れの3倍を超えて動かない＝赤）から外す能力と理由（設計書25 §2.4）。
   inert_exempt:
     bunt: 均一チームの采配では犠打の場面が少なく、得点・指標とも1000試合の揺れに埋もれる（犠打の成功率は MetricCatalog に無い）

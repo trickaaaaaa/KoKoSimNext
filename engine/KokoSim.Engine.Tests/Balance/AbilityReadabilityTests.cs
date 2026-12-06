@@ -197,7 +197,8 @@ public class AbilityReadabilityTests
 
         var rows = AbilityReadability.Rows(result, targets, o, null);
         var contact = rows.Where(x => x.ConditionId == "contact").ToList();
-        Assert.Equal(targets.Abilities["contact"].Metrics.Keys.OrderBy(x => x), contact.Select(x => x.MetricId).OrderBy(x => x));
+        Assert.Equal(targets.Abilities["contact"].Metrics.Where(m => !m.Value.IsInvariant).Select(m => m.Key).OrderBy(x => x),
+            contact.Select(x => x.MetricId).OrderBy(x => x));
         Assert.All(contact, x => Assert.True(x.FromExpectation));
         Assert.All(contact, x => Assert.Equal(60, x.SpanLv));
         // 期待の無い能力（投手センス）は実測の上位が載る

@@ -144,6 +144,7 @@ public static class AbilityPairSweep
                 if (side.Opponent) continue;
                 foreach (var (metricId, m) in exp.Metrics)
                 {
+                    if (m.IsInvariant) continue;   // 向きの無い期待（不変・issue #2119）は組の向きの変化を見ない
                     if (AbilitySweep.MetricOf(low, metricId) is not { } lv || AbilitySweep.MetricOf(high, metricId) is not { } hv) continue;
                     if (AbilitySweep.StdErrOf(low, metricId) is not { } sl || AbilitySweep.StdErrOf(high, metricId) is not { } sh) continue;
                     list.Add(new Effect(side.Key, AbilitySweep.MetricSide(metricId), partnerHigh, hv - lv, Math.Sqrt(sl * sl + sh * sh), m.Expect));
