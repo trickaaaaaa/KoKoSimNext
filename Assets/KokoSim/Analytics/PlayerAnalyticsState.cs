@@ -35,6 +35,19 @@ namespace KokoSim.Unity.Analytics
         public int GradeYear;
     }
 
+    /// <summary>［一覧］の表1つぶん（issue #2107）。行の <see cref="RosterTableRow.Key"/> は <see cref="People"/> の添字（＝名簿の添字）。</summary>
+    public sealed class PlayerAnalyticsListView
+    {
+        public RosterTable Batting;
+        public RosterTable Pitching;
+        public List<PlayerAnalyticsRosterRow> People = new List<PlayerAnalyticsRosterRow>();
+        /// <summary>部員のだれかが出た大会（新しい順）。大会別のドロップダウンの中身。</summary>
+        public List<PlayerAnalyticsTournamentOption> TournamentOptions = new List<PlayerAnalyticsTournamentOption>();
+        public int SelectedTournamentIndex = -1;
+
+        public RosterTable Table(RosterTableKind kind) => kind == RosterTableKind.Batting ? Batting : Pitching;
+    }
+
     /// <summary>対戦・場面の表の1行（切り口の名前・打数・打率・OPS）。</summary>
     public sealed class PlayerAnalyticsSplitRow
     {
@@ -275,6 +288,40 @@ namespace KokoSim.Unity.Analytics
         }
 
         /// <summary>
+        /// ［一覧］の打撃・投手の表（部員全員×列。issue #2107）。大会別の大会は部員のだれかが出た大会から選ぶ
+        /// （選んだ大会が無ければ先頭。1つも無ければどの試合にも当たらない範囲で全部「-」）。
+        /// </summary>
+        public PlayerAnalyticsListView BuildList(AnalyticsScopeSelection scope, (int Year, TournamentKind Kind)? tournament)
+        {
+            var view = new PlayerAnalyticsListView();
+            var roster = RosterService.Active;
+            var members = new List<RosterMember>();
+            for (var i = 0; i < roster.Count; i++)
+            {
+                var d = _detail.BuildView(i);
+                view.People.Add(new PlayerAnalyticsRosterRow { Number = d.Number, Name = d.Name, GradeYear = d.GradeYear });
+                members.Add(new RosterMember(i, new PlayerKey(MatchRecordBook.ManagerKey, roster[i].Id),
+                    int.TryParse(d.Number, out var n) ? n : (int?)null, d.CareerStatsFull.HasPitching));
+            }
+
+            AnalyticsScope baseScope;
+            if (scope == AnalyticsScopeSelection.Official) baseScope = AnalyticsScope.Official;
+            else if (scope == AnalyticsScopeSelection.Tournament)
+            {
+                view.TournamentOptions = BuildTeamTournamentOptions();
+                view.SelectedTournamentIndex = ResolveTournamentIndex(view.TournamentOptions, tournament, false);
+                baseScope = view.SelectedTournamentIndex < 0
+                    ? AnalyticsScope.Tournament(0, default)
+                    : AnalyticsScope.Tournament(view.TournamentOptions[view.SelectedTournamentIndex].Year, view.TournamentOptions[view.SelectedTournamentIndex].Kind);
+            }
+            else baseScope = AnalyticsScope.Career;
+
+            var calc = new MetricCalculator(GameSession.Current.Analytics, GameSession.Current.Stats, Coefficients, Catalog);
+            (view.Batting, view.Pitching) = RosterTable.BuildBoth(calc, baseScope, members);
+            return view;
+        }
+
+        /// <summary>
         /// 2人の値のどちらが良いか（-1＝A・1＝B・0＝同じか比べられない）。指標の向き（Baseline）で決め、
         /// 優劣の無い指標・どちらかが「正常」でない値は比べない（順位と同じ扱い・issue #1961）。
         /// </summary>
@@ -366,6 +413,22 @@ namespace KokoSim.Unity.Analytics
                 list.Add(new PlayerAnalyticsTournamentOption { Year = h.Year, Kind = kind, Label = TournamentLabel(h.Year, kind) });
             }
             list.Reverse();   // Games は積んだ順＝古い順なので、逆順で新しい順にする。
+            return list;
+        }
+
+        /// <summary>自校が出た（年×大会種別）の一覧。新しい順。［一覧］は部員全員を見るので、選手を問わず挙げる。</summary>
+        private static List<PlayerAnalyticsTournamentOption> BuildTeamTournamentOptions()
+        {
+            var seen = new HashSet<(int Year, TournamentKind Kind)>();
+            var list = new List<PlayerAnalyticsTournamentOption>();
+            foreach (var g in GameSession.Current.Analytics.Games)
+            {
+                var h = g.Header;
+                if (h.SchoolId != MatchRecordBook.ManagerKey || h.Kind is not { } kind) continue;
+                if (!seen.Add((h.Year, kind))) continue;
+                list.Add(new PlayerAnalyticsTournamentOption { Year = h.Year, Kind = kind, Label = TournamentLabel(h.Year, kind) });
+            }
+            list.Reverse();
             return list;
         }
 

@@ -155,6 +155,10 @@ public static class RecordRoom
         StatBook book, RecordsCoefficients? coefficients = null)
         => QualificationOf(CareerCandidates(book), coefficients);
 
+    /// <summary>試合数から出す規定（<see cref="QualificationOf(IEnumerable{RecordCandidate}, RecordsCoefficients?)"/> の式のまま。選手分析の［一覧］が使う）。</summary>
+    public static (int PlateAppearances, int Outs) QualificationForGames(int teamGames, RecordsCoefficients? coefficients = null)
+        => ThresholdFor(teamGames, coefficients ?? Defaults);
+
     private static (int PlateAppearances, int Outs) ThresholdFor(int teamGames, RecordsCoefficients c)
         => (Math.Max(1, (int)Math.Ceiling(teamGames * c.QualifiedPlateAppearancesPerGame)),
             Math.Max(1, (int)Math.Ceiling(teamGames * c.QualifiedOutsPerGame)));

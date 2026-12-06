@@ -411,3 +411,48 @@
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
 .pa-body .f-display { -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-ExtraBold.asset?fileID=11400000&guid=7f2420c220fb74dc88a61dafe12284b0&type=2#ShipporiMinchoB1-ExtraBold"); }
+
+/* ═══ ［一覧］（#2107）。部員全員×列の表。左の3列（背番号・名前・学年）は横スクロールで動かさず、見出しの行は縦スクロールで動かさない
+   （PlayerAnalyticsController が scrollOffset に合わせて .pa-lst__fix の left・.pa-lst__hrow の top を動かす）═══ */
+.pa-lst { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; margin-right: 0; padding: 8px 0 0 0; }
+.pa-lst__bar { flex-direction: row; justify-content: space-between; align-items: center; flex-shrink: 0; padding: 0 12px 8px 12px; }
+.sbk .pa-lst__kind .seg-tabs { background-color: #ded8cb; padding: 3px; border-radius: 8px; flex-direction: row; }
+.sbk .pa-lst__kind .seg-tab { height: 26px; padding: 0 16px; margin: 0; font-size: 12px; border-radius: 6px; border-width: 0; color: var(--pa-sub); }
+.sbk .pa-lst__kind .seg-tab--on, .sbk .pa-lst__kind .seg-tab--on:hover {
+    background-color: #ffffff; color: var(--pa-ink);
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
+}
+.pa-root .pa-lst__count { font-size: 11px; color: var(--pa-sub); }
+.pa-lst__scroll { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; }
+
+.pa-lst__hrow { position: absolute; left: 0; top: 0; flex-direction: row; height: 40px; background-color: var(--pa-card); border-bottom-width: 1.5px; border-bottom-color: var(--pa-ink); }
+.pa-lst__body { padding-top: 40px; }
+.pa-lst__row { flex-direction: row; height: 32px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--pa-faint); }
+.pa-lst__row:hover { background-color: rgba(0, 0, 0, 0.03); }
+.pa-lst__spacer { flex-shrink: 0; }
+/* 左に固定する3列。後から描かれる＝横にずれてきた値の上に重なる（地は不透明） */
+.pa-lst__fix { position: absolute; top: 0; bottom: 0; flex-direction: row; align-items: center; background-color: var(--pa-card); border-right-width: 1px; border-right-color: var(--pa-rule); }
+.pa-lst__row:hover .pa-lst__fix { background-color: #f1eee6; }
+.pa-root .pa-lst__num { width: 38px; font-size: 13px; color: var(--pa-ink); -unity-text-align: middle-right; margin-right: 8px; }
+.pa-root .pa-lst__name { width: 112px; font-size: 15px; color: var(--pa-ink); letter-spacing: 0.6px; overflow: hidden; margin-right: 6px; }
+.pa-lst__name:hover { color: var(--pa-red); }
+.pa-lst__grade { width: 40px; flex-shrink: 0; align-items: flex-start; justify-content: center; }
+.sbk .pa-lst__fix .grade-chip { font-size: 10px; }
+
+.pa-lst__h { flex-shrink: 0; flex-direction: row; align-items: flex-end; padding: 0 6px 5px 4px; }
+.pa-lst__h:hover { background-color: rgba(0, 0, 0, 0.03); }
+.pa-root .pa-lst__hl { flex-grow: 1; flex-shrink: 1; min-width: 0; font-size: 10px; color: var(--pa-sub); -unity-text-align: lower-right; white-space: normal; }
+.pa-lst__h--sort { background-color: rgba(76, 138, 92, 0.30); }
+.pa-lst__h--sort:hover { background-color: rgba(76, 138, 92, 0.30); }
+.pa-root .pa-lst__h--sort .pa-lst__hl { color: var(--pa-ink); }
+.pa-lst__arrow { width: 8px; height: 14px; margin-left: 3px; flex-shrink: 0; }
+.pa-lst__fixh { position: absolute; top: 0; bottom: 0; flex-direction: row; align-items: flex-end; padding-bottom: 5px; background-color: var(--pa-card); border-right-width: 1px; border-right-color: var(--pa-rule); }
+.pa-root .pa-lst__fixh .pa-lst__hl { flex-grow: 0; font-size: 10px; -unity-text-align: lower-left; }
+
+.pa-lst__c { flex-shrink: 0; flex-direction: row; align-items: center; justify-content: flex-end; padding: 0 6px 0 4px; }
+.pa-root .pa-lst__v { font-size: 14px; color: var(--pa-ink); -unity-text-align: middle-right; }
+.pa-root .pa-lst__frac { font-size: 10px; color: var(--pa-sub); margin-left: 2px; margin-top: 4px; }
+.pa-lst__c--sort { background-color: rgba(76, 138, 92, 0.18); }
+.pa-root .pa-lst__c--thin .pa-lst__v { color: var(--sbk-mute-soft); }
+.pa-lst__row--dim .pa-lst__fix { background-color: var(--pa-card); }
+.pa-root .pa-lst__row--dim .pa-lst__v, .pa-root .pa-lst__row--dim .pa-lst__frac, .pa-root .pa-lst__row--dim .pa-lst__num, .pa-root .pa-lst__row--dim .pa-lst__name { color: var(--sbk-mute-soft); }
