@@ -130,7 +130,12 @@ public sealed class AbilityEffectConsistencyTests
             Contact = 70, Power = 70, Discipline = 30, LaunchTendency = 80, Speed = 70,
             ArmStrength = 30, ThrowAccuracy = 70, Fielding = 90, Catching = 10, Lead = 80,
         };
-        var e = new AbilityEffectCoefficients { BattingScale = 0.5, FieldingScale = 0.5, RunningScale = 0.5, PitchingScale = 0.5, Delta = 0.0 };
+        // ミート・走力の上の段の傾き（issue #2086）は FocusTrainingTests で見る。ここは傾きそのものだけ＝1.0 に止める。
+        var e = new AbilityEffectCoefficients
+        {
+            BattingScale = 0.5, FieldingScale = 0.5, RunningScale = 0.5, PitchingScale = 0.5, Delta = 0.0,
+            ContactUpperSlope = 1.0, SpeedUpperSlope = 1.0,
+        };
         var b = p.ToBatter(e);
         Assert.Equal(60, b.Contact); Assert.Equal(60, b.Power); Assert.Equal(40, b.Discipline);
         Assert.Equal(80, b.LaunchTendency);   // 弾道は「型」＝寝かせない
