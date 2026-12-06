@@ -91,7 +91,12 @@ public static class DevelopmentModel
                 var delta = common * scale * stages.Coefficient(p.GrowthTypeFor(mainAbility), stageIndex) * slowStarter
                     * CoachAdj(mainAbility, coaching, c, receptivity, baselineFactor)
                     * IndividualCoachingBonus(mainAbility, p, coaching, c, receptivity, baselineFactor);
-                if (mainAbility == AbilityKind.LaunchTendency)
+                if (menu == TrainingMenu.BreakingBall && FocusedLearnedPitchIndex(p) is { } focusIdx)
+                    // 鍛える球種を選んでいる（設計書03 §3.1・issue #2067）: 共有の PitchRank でなく、
+                    // その球種のオフセットだけへexpを注ぐ＝選んだ球種だけが伸びる。未指定は下のELSEへ落ちて
+                    // 従来どおり PitchRank を伸ばす（全球種に均等・今の動きと不変、オーナー決定 2026-12-05）。
+                    ApplyLearnedPitchExp(p, focusIdx, delta, c);
+                else if (mainAbility == AbilityKind.LaunchTendency)
                     ApplyLaunchTendencyExp(p, delta, eff.MainDirection, c);
                 else
                     ApplyExp(p, mainAbility, delta, c);
@@ -105,6 +110,12 @@ public static class DevelopmentModel
                 else
                     ApplyExp(p, subAbility, delta, c);
             }
+            // シート打撃（issue #2067）: 実戦形式の練習＝練習試合の出場の3割の実戦経験（MatchGrowthModel と同じ入口）。
+            // 実戦経験は施設・指導・道具の倍率を通さない（試合の出場と同じ物差しにする）。今は入る先の能力がまだ無い。
+            if (menu == TrainingMenu.ScrimmageBatting)
+                MatchGrowthModel.ApplyBattingExperience(p,
+                    MatchGrowthModel.ScrimmageBattingAppearances(minutes, referenceWeekMinutes, c),
+                    stages.Coefficient(p.GrowthType, stageIndex) * slowStarter, c);
             // 守備位置適性は守備・走塁分野（Defense 指導力）で駆動する。守備練習はグループの位置が伸び、
             // 重く伸ばす位置（就いている位置／控えは一番得意な位置）だけ重みが大きい（issue #1636）。
             if (eff.AptitudeGroup is { } group)
@@ -230,11 +241,13 @@ public static class DevelopmentModel
         return best;
     }
 
-    // internal: 実戦成長（MatchGrowthModel, Q8）が走塁判断へ同じ式でexpを注ぐため。
-    internal static void ApplyExp(DevelopingPlayer p, AbilityKind ability, double delta, TrainingCoefficients c)
+    /// <summary>
+    /// 能力1つへ注ぐexpに、選手の個体差の倍率（分野の伸びしろ・能力ごとの伸びやすさ・trainability・投手センス）を掛けた値。
+    /// <see cref="ApplyExp"/> と、鍛える球種の <see cref="ApplyLearnedPitchExp"/>（issue #2067）が同じ式を使うために切り出した
+    /// （掛ける順は従来の <see cref="ApplyExp"/> と同じ＝浮動小数の結果も1ビット一致）。
+    /// </summary>
+    private static double ScaledExp(DevelopingPlayer p, AbilityKind ability, double delta, TrainingCoefficients c)
     {
-        if (p.Level(ability) >= p.Cap(ability)) return;
-
         // 伸びしろ係数（分野別成長効率倍率, 設計書02 §5.1）× 能力別 trainability（伸ばしやすさ, Issue #114）。
         // trainability は能力の素質の形（内在特性）。逸材（IsProdigy）は素質固定の減衰（<1.0）を免除する
         // （＝規格外の俊足が稀に伸びる）。既定（全1.0）では従来と1ビットも変わらない（不変条件#2）。
@@ -245,7 +258,15 @@ public static class DevelopmentModel
             ? c.PitcherSenseGrowthFactor(p.PitcherSense, p.PitcherTalent == PitcherTalentStage.Discovered) : 1.0;
         // 能力ごとの伸びやすさ（得意分野・issue #2066・設計書02 §5.1b）。分野の伸びしろの上にさらに乗算する
         // 個体差（既定1.0＝無印・旧セーブ相当）。
-        p.AddExp(ability, delta * p.GrowthMultiplier(ability) * p.AbilityGrowthAptitude(ability) * trainability * sense);
+        return delta * p.GrowthMultiplier(ability) * p.AbilityGrowthAptitude(ability) * trainability * sense;
+    }
+
+    // internal: 実戦成長（MatchGrowthModel, Q8）が走塁判断へ同じ式でexpを注ぐため。
+    internal static void ApplyExp(DevelopingPlayer p, AbilityKind ability, double delta, TrainingCoefficients c)
+    {
+        if (p.Level(ability) >= p.Cap(ability)) return;
+
+        p.AddExp(ability, ScaledExp(p, ability, delta, c));
         while (p.Level(ability) < p.Cap(ability))
         {
             // 必要expは今の物差しのLvで引く（issue #1080）＝練習の伸びは物差しによらず同じ。
@@ -305,6 +326,51 @@ public static class DevelopmentModel
             }
             if (p.Level(ability) <= Floor) p.ConsumeExp(ability, p.Exp(ability));
         }
+    }
+
+    /// <summary>
+    /// 「鍛える球種」（<see cref="DevelopingPlayer.BreakingBallFocus"/>）が指す球種の、<see cref="DevelopingPlayer.LearnedPitches"/>
+    /// 内のインデックス（設計書03 §3.1・issue #2067）。未指定／未習得の球種（ストレートを含む）を指しているときは
+    /// null＝呼び手は従来どおりの共有 PitchRank 成長へ落ちる（安全な既定）。
+    /// </summary>
+    private static int? FocusedLearnedPitchIndex(DevelopingPlayer p)
+    {
+        if (p.BreakingBallFocus is not { } focus) return null;
+        var idx = p.LearnedPitches.FindIndex(x => x.Type == focus);
+        return idx >= 0 ? idx : null;
+    }
+
+    /// <summary>
+    /// 変化球練習で鍛える球種を選んでいるとき（設計書03 §3.1・issue #2067）、共有の <see cref="AbilityKind.PitchRank"/> は
+    /// 動かさず、<see cref="DevelopingPlayer.LearnedPitches"/>[<paramref name="index"/>] の <see cref="LearnedPitch.SharpnessOffset"/>
+    /// だけへ直接expを注ぐ＝選んだ球種だけが伸びる（他の球種・ストレートは底上げされない）。
+    /// 伸びしろ・能力ごとの伸びやすさ（#2066）・trainability・投手センスの倍率は <see cref="ApplyExp"/> の PitchRank と
+    /// 同じもの（<see cref="ScaledExp"/>）を使う（同じ「球種の地力」の分配先が違うだけ）。才能上限も共有の
+    /// <see cref="DevelopingPlayer.Cap"/>(PitchRank) を天井にする（同じ素質が土台という考え方）。必要expは PitchRank と同じ曲線
+    /// （<see cref="TrainingCoefficients.RequiredExp"/>）を、その球種のいまのランク（共有Lv＋オフセット）で引く。
+    /// 未指定時（既定）はこのメソッド自体が呼ばれず、従来の <see cref="ApplyExp"/> が PitchRank を伸ばす
+    /// （＝全球種に均等・今の動きと1ビット一致、オーナー決定 2026-12-05）。
+    /// </summary>
+    internal static void ApplyLearnedPitchExp(DevelopingPlayer p, int index, double delta, TrainingCoefficients c)
+    {
+        var lp = p.LearnedPitches[index];
+        var cap = p.Cap(AbilityKind.PitchRank);
+        var baseLevel = p.Level(AbilityKind.PitchRank);
+        if (baseLevel + lp.SharpnessOffset >= cap) return;   // すでに共有の才能上限に達している
+
+        var exp = lp.SharpnessExp + ScaledExp(p, AbilityKind.PitchRank, delta, c);
+        var offset = lp.SharpnessOffset;
+        while (baseLevel + offset < cap)
+        {
+            // 必要expは PitchRank と同じ物差し（物理Lv）で引く（issue #1080・不変条件#1）。
+            var required = c.RequiredExp(Players.AbilityScale.Phys(baseLevel + offset));
+            if (exp < required) break;
+            exp -= required;
+            offset++;
+        }
+
+        if (baseLevel + offset >= cap) exp = 0.0;   // 上限到達時は余剰expを捨てる（ApplyExpと同じ扱い）
+        p.LearnedPitches[index] = lp with { SharpnessOffset = offset, SharpnessExp = exp };
     }
 
     /// <summary>守備位置適性の育成（能力値と同じ必要exp曲線＋守備分野の伸びしろ）。設計書01 §1.1 / 03 §3.1。</summary>

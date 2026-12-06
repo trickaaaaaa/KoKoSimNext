@@ -169,6 +169,26 @@ public sealed class NewGrowthEventsTests
         Assert.Equal(c.NewPitchOffset + c.PitchRefineGain, lp2.PowerOffset);
     }
 
+    [Fact]
+    public void PitchRefined_NeverLowersAnOffsetAboveTheRefineMax()
+    {
+        // 鍛える球種（issue #2067）で練習したキレは磨くの上限（20）を超えうる。磨いて下がってはいけない。
+        var c = None() with { NewPitchWeeklyProb = 1.0 };
+        var p = Pitcher();
+        p.LearnedPitches.Add(new LearnedPitch(PitchType.Slider, -20, 30));   // 合計10＝いちばん弱い
+        p.LearnedPitches.Add(new LearnedPitch(PitchType.Curve, 10, 10));
+        p.LearnedPitches.Add(new LearnedPitch(PitchType.Fork, 10, 10));
+        p.LearnedPitches.Add(new LearnedPitch(PitchType.Changeup, 10, 10));
+        Assert.Equal(c.NewPitchMaxBreaking, p.LearnedPitches.Count);
+
+        var refined = Assert.Single(GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(3), c));
+        Assert.Equal(GrowthEventType.PitchRefined, refined.Type);
+        Assert.Equal(PitchType.Slider, refined.Pitch);
+        var slider = p.LearnedPitches.Single(x => x.Type == PitchType.Slider);
+        Assert.Equal(-20 + c.PitchRefineGain, slider.PowerOffset);
+        Assert.Equal(30, slider.SharpnessOffset);
+    }
+
     // ===== 練習計画に時間が入っている分野でだけ起きる（issue #1204） =====
 
     private static System.Func<DevelopingPlayer, System.Collections.Generic.IReadOnlyCollection<TrainingField>> Only(

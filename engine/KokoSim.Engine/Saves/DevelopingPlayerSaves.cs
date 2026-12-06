@@ -47,7 +47,9 @@ internal static class DevelopingPlayerSaves
             learned.Add(new JsonObject()
                 .Add("type", EnumJson.Write(lp.Type))
                 .Add("powerOff", lp.PowerOffset)
-                .Add("sharpOff", lp.SharpnessOffset));
+                .Add("sharpOff", lp.SharpnessOffset)
+                // 鍛える球種（issue #2067）のオフセット専用exp。0のときも省略しない（蓄積の途中が丸ごと消えないよう常に書く）。
+                .Add("sharpExp", lp.SharpnessExp));
 
         var obj = new JsonObject()
             .Add("id", p.Id)
@@ -110,6 +112,8 @@ internal static class DevelopingPlayerSaves
             .Add("yipsDrop", p.YipsDrop)
             // 投手寄り判定の遊び「前回判定」（v54・issue #1792）。null＝まだ一度も判定していない。
             .Add("pitcherRoleHyst", p.PitcherRoleLastLeansPitcher is { } h ? JsonValue.Of(h) : JsonNull.Instance)
+            // 鍛える球種（設計書03 §3.1・issue #2067）。null＝未指定（旧セーブ相当）＝全球種に均等。
+            .Add("bbFocus", EnumJson.WriteNullable(p.BreakingBallFocus))
             .Add("level", level)
             .Add("exp", exp)
             .Add("cap", cap)
@@ -232,6 +236,8 @@ internal static class DevelopingPlayerSaves
             // 素の比較で決め、以後はその結果に従う（issue #1792: 旧セーブは「現行の遊び無し判定」で初期化、の実体）。
             PitcherRoleLastLeansPitcher = o.Has("pitcherRoleHyst") && !o.IsNull("pitcherRoleHyst")
                 ? o.Bool("pitcherRoleHyst") : (bool?)null,
+            // 鍛える球種（v60以前はキー欠損＝未指定。issue #2067・版上げ不要）。
+            BreakingBallFocus = o.Has("bbFocus") ? EnumJson.ReadNullable<PitchType>(o.Str("bbFocus")) : null,
         };
 
         // 能力・守備位置の列挙は末尾追加のみ。保存時より列挙が増えていたら、増えた分の列は旧セーブに無い＝
@@ -266,7 +272,11 @@ internal static class DevelopingPlayerSaves
         {
             var lo = v.AsObject();
             p.LearnedPitches.Add(new LearnedPitch(
-                EnumJson.Read<PitchType>(lo.Str("type")), lo.Int("powerOff"), lo.Int("sharpOff")));
+                EnumJson.Read<PitchType>(lo.Str("type")), lo.Int("powerOff"), lo.Int("sharpOff"))
+            {
+                // 鍛える球種のオフセットexp（v60以前はキー欠損＝蓄積なし。issue #2067）。
+                SharpnessExp = lo.Has("sharpExp") ? lo.Double("sharpExp") : 0.0,
+            });
         }
 
         HistoryFromJson(o, p);   // 能力を復元した後（欠けた列を今の値で埋めるため）

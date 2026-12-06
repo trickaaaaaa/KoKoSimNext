@@ -9,7 +9,16 @@ namespace KokoSim.Engine.Season;
 /// 習得済み変化球（設計書02 §2.2）。ランクは PitchRank レベルからのオフセットで持ち、
 /// 育成で PitchRank が伸びれば全球種が底上げされる（投影時に絶対値へ変換）。
 /// </summary>
-public sealed record LearnedPitch(PitchType Type, int PowerOffset, int SharpnessOffset);
+public sealed record LearnedPitch(PitchType Type, int PowerOffset, int SharpnessOffset)
+{
+    /// <summary>
+    /// 「鍛える球種」（<see cref="DevelopingPlayer.BreakingBallFocus"/>・設計書03 §3.1・issue #2067）でこの球種を
+    /// 選んだときだけ使う、<see cref="SharpnessOffset"/> 専用の経験値蓄積（<see cref="DevelopmentModel.ApplyLearnedPitchExp"/>）。
+    /// 未指定時（既定）は使われず、育成は従来どおり共有の <see cref="PitcherAttributes.PitchRank"/> を伸ばす
+    /// （＝全球種に均等・今の動きと不変）。旧セーブ（キー欠損）は0＝蓄積なしから読む。
+    /// </summary>
+    public double SharpnessExp { get; init; }
+}
 
 /// <summary>
 /// 育成中の選手（可変）。表示層能力の現在値・経験値・才能上限（隠し）・成長タイプを持つ。
@@ -116,6 +125,14 @@ public sealed class DevelopingPlayer
     /// 投手1〜3球種／野手0〜1。習得イベントで後から増える。
     /// </summary>
     public List<LearnedPitch> LearnedPitches { get; } = new();
+
+    /// <summary>
+    /// 鍛える球種（変化球練習＝<see cref="TrainingMenu.BreakingBall"/> の主効果が狙う球種。設計書03 §3.1・issue #2067）。
+    /// null＝未指定（既定・旧セーブ相当）＝全球種に均等（今の動きと不変、オーナー決定 2026-12-05）。
+    /// <see cref="LearnedPitches"/> に無い球種（未習得・ストレート）を指していても安全に無視され、
+    /// 未指定と同じ動きへ落ちる（<see cref="DevelopmentModel"/>）。UIからの設定・コピーは将来issue（練習画面）。
+    /// </summary>
+    public PitchType? BreakingBallFocus { get; set; }
 
     /// <summary>
     /// 基本タイプ（設計書02 §5.2・issue #866）。生成でまず引く1つのタイプ。スカウトが開示するのもこれ
@@ -467,6 +484,7 @@ public sealed class DevelopingPlayer
             YipsAbility = YipsAbility,
             YipsDrop = YipsDrop,
             PitcherRoleLastLeansPitcher = PitcherRoleLastLeansPitcher,
+            BreakingBallFocus = BreakingBallFocus,
         };
         // 投手役は適性からの導出なので複製しない（#377）。適性は下でコピーするため結果は一致する。
         for (var i = 0; i < Count; i++)
