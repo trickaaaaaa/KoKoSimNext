@@ -566,6 +566,20 @@ public sealed record RosterCoefficients
     public double GrowthTypeEarlyCutoff { get; init; } = 0.30;
     /// <summary>同・この値未満（かつ早熟の境以上）なら標準、以上なら晩成（Late）。</summary>
     public double GrowthTypeStandardCutoff { get; init; } = 0.70;
+
+    // --- 能力ごとの伸びやすさ（得意分野・issue #2066・設計書02 §5.1b） ---
+    // 分野の伸びしろ（上記 Growth*）の上に、見える・練習で伸びる能力1つずつへさらに個体差の倍率を乗せる
+    // （「球速は伸びやすいが制球は伸びにくい」）。平均はこの値・σで散らし[Min,Max]で打ち切る。
+    public double AbilityGrowthAptitudeMean { get; init; } = 1.0;
+    public double AbilityGrowthAptitudeSd { get; init; } = 0.08;
+    public double AbilityGrowthAptitudeMin { get; init; } = 0.85;
+    public double AbilityGrowthAptitudeMax { get; init; } = 1.15;
+    /// <summary>
+    /// 投手は球質タイプの得意方向（<see cref="PitcherArchetypes.Offsets"/> の符号）、打者はミート/パワー軸へ
+    /// この確率で寄せる（6〜7割・オーナー決定2026-12-05）。残りは逆方向＝型と逆の選手も普通にいる。
+    /// 相関を持たない能力（符号0）には使わない（常に0.5＝対称ロール）。
+    /// </summary>
+    public double AbilityGrowthAptitudeLeanProb { get; init; } = 0.65;
     /// <summary>投げ慣れていない選手（AI校の非マウンド選手）の球速Lv推定: 肩の何割が球速Lvへ乗るか（<c>UntrainedPitchingEstimator</c>）。</summary>
     public double UntrainedArmToVelocityFactor { get; init; } = 0.75;
     /// <summary>同・球速Lvの個体差の標準偏差（専用Fork乱数）。</summary>
@@ -1023,8 +1037,10 @@ public static class ProspectGenerator
         // オフセットを wRole で薄める**（投手として読めない選手ほど振れ幅が小さい）。投手総合はほぼ変えず
         // 球速・制球・スタミナ・キレの配分だけ振り替える。専用Forkストリームで抽選＝主RNG非消費。
         // 反映は AdjustLevel（才能上限を引き直さない）＝**役割によって主RNGの消費数が変わらない**。
+        // archetype はこのブロックの外（能力ごとの伸びやすさ・issue #2066）でも使うため外側へ残す。
+        PitcherArchetype archetype;
         {
-            var archetype = PitcherArchetypes.Sample(
+            archetype = PitcherArchetypes.Sample(
                 rng.Fork(ArchetypeStreamId(year, index)), c.Archetypes);
             var (dv, dc, ds, dr) = PitcherArchetypes.Offsets(archetype, c.Archetypes);
             // オフセットで専門外フロア（「できない」を作らない, Stage2 の pitchingFloor）を割らせない。
@@ -1085,7 +1101,64 @@ public static class ProspectGenerator
         // 乱数は使わない（決定論。LeansPitcher 自体も乱数を読まない純粋な比較）。
         PitcherRoleResolver.LeansPitcher(p, c);
 
+        // 能力ごとの伸びやすさ（得意分野・issue #2066・設計書02 §5.1b）: 分野の伸びしろの上に、見える・練習で
+        // 伸びる能力1つずつへ個体差の倍率（既定±15%程度）を振る。専用Forkストリームで引き、既存の能力ロール列を
+        // 1ビットも乱さない（不変条件#2）。投手は直前に抽選した球質タイプの得意方向（オフセットの符号）へ、
+        // 打者はミート/パワー軸へ弱く寄せる（型と逆の選手も普通にいる＝オーナー決定2026-12-05）。
+        {
+            var aptRng = rng.Fork(AbilityGrowthAptitudeStreamId(year, index));
+            // 投手: 投手として読めない選手ほど相関を薄める（wRole＝0なら完全に対称ロール）。
+            var pitcherLean = MathUtil.Clamp(wRole, 0.0, 1.0);
+            var (adv, adc, ads, adr) = PitcherArchetypes.Offsets(archetype, c.Archetypes);
+            SetGrowthAptitude(p, AbilityKind.Velocity, adv, pitcherLean, aptRng, c);
+            SetGrowthAptitude(p, AbilityKind.Control, adc, pitcherLean, aptRng, c);
+            SetGrowthAptitude(p, AbilityKind.Stamina, ads, pitcherLean, aptRng, c);
+            SetGrowthAptitude(p, AbilityKind.PitchRank, adr, pitcherLean, aptRng, c);
+
+            // 打者: ミート寄り・パワー寄りの軸を半々で決め、互いに逆方向へ弱く寄せる（相関の強さは満額）。
+            var meetPowerLean = aptRng.NextDouble() < 0.5 ? 1.0 : -1.0;
+            SetGrowthAptitude(p, AbilityKind.Contact, meetPowerLean, 1.0, aptRng, c);
+            SetGrowthAptitude(p, AbilityKind.Power, -meetPowerLean, 1.0, aptRng, c);
+
+            // 残りの見える・練習で伸びる能力は型と相関させず、個体差だけ対称に振る。
+            SetGrowthAptitude(p, AbilityKind.Speed, 0, 0.0, aptRng, c);
+            SetGrowthAptitude(p, AbilityKind.ArmStrength, 0, 0.0, aptRng, c);
+            SetGrowthAptitude(p, AbilityKind.Fielding, 0, 0.0, aptRng, c);
+            SetGrowthAptitude(p, AbilityKind.Catching, 0, 0.0, aptRng, c);
+            SetGrowthAptitude(p, AbilityKind.ThrowAccuracy, 0, 0.0, aptRng, c);
+            SetGrowthAptitude(p, AbilityKind.Bunt, 0, 0.0, aptRng, c);
+            SetGrowthAptitude(p, AbilityKind.Steal, 0, 0.0, aptRng, c);
+            SetGrowthAptitude(p, AbilityKind.Baserunning, 0, 0.0, aptRng, c);
+            // 隠し能力（選球眼・弾道・球威）は今回対象外（オーナー決定2026-12-05: 振るのは見える能力だけ）＝既定1.0のまま。
+        }
+
         return p;
+    }
+
+    /// <summary>
+    /// 能力ごとの伸びやすさ（issue #2066）を1つロールして設定する。<paramref name="leanSign"/> が非0なら
+    /// その符号の方向へ <see cref="RosterCoefficients.AbilityGrowthAptitudeLeanProb"/> の確率
+    /// （<paramref name="leanStrength"/> 0〜1 で薄める）で寄せる。leanSign=0 なら常に対称（0.5）ロール。
+    /// </summary>
+    internal static void SetGrowthAptitude(DevelopingPlayer p, AbilityKind k, double leanSign, double leanStrength,
+        IRandomSource rng, RosterCoefficients c)
+    {
+        var dev = Math.Abs(rng.NextGaussian(0, c.AbilityGrowthAptitudeSd));
+        var sign = Math.Sign(leanSign);
+        double prob;
+        if (sign == 0)
+        {
+            prob = 0.5;
+        }
+        else
+        {
+            var lean = 0.5 + (c.AbilityGrowthAptitudeLeanProb - 0.5) * MathUtil.Clamp(leanStrength, 0.0, 1.0);
+            prob = sign > 0 ? lean : 1.0 - lean;
+        }
+        var dir = rng.NextDouble() < prob ? 1.0 : -1.0;
+        var value = MathUtil.Clamp(c.AbilityGrowthAptitudeMean + dir * dev,
+            c.AbilityGrowthAptitudeMin, c.AbilityGrowthAptitudeMax);
+        p.SetAbilityGrowthAptitude(k, value);
     }
 
     private static readonly PitchType[] BreakingTypes =
@@ -1249,6 +1322,9 @@ public static class ProspectGenerator
 
     /// <summary>成長タイプの分野別化抽選の独立ストリームID（能力ロール列を1ビットも乱さない, issue #866）。</summary>
     private static ulong GrowthDomainStreamId(int year, int index) => 0x1F9A_0000UL ^ (ulong)(year * 1000 + index + 1);
+
+    /// <summary>能力ごとの伸びやすさ（issue #2066）専用Fork。</summary>
+    private static ulong AbilityGrowthAptitudeStreamId(int year, int index) => 0x2066_0000UL ^ (ulong)(year * 1000 + index + 1);
 
     /// <summary>自校の新入生の怪物ロール（issue #1468）の Fork ソルト（年度ごと・他ストリームと別の上位ビット）。</summary>
     private static ulong PhenomStreamId(int year) => 0x9E11_0000UL ^ (ulong)(year + 1);

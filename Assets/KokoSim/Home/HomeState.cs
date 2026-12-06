@@ -1008,6 +1008,9 @@ namespace KokoSim.Unity.Home
                         case HiddenGrowthKind.LaunchDown: return name + "、打球が低く転がるようになってきたかもしれない。";
                         default: return name + " について何か気づいた。";
                     }
+                case InsightTopic.AbilityGrowthAptitude:
+                    // 能力ごとの伸びやすさ（issue #2066）。n.Domain に能力名。断定しない（読み違えもある）。
+                    return name + "は" + n.Domain + "が伸びやすいかもしれない。";
                 case InsightTopic.HighGrowthDomain:
                     return name + " は " + DomainJp(n.Domain) + " にまだ伸びる余地がありそうだ。";
                 case InsightTopic.LowGrowthDomain:

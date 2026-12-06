@@ -243,7 +243,9 @@ public static class DevelopmentModel
         // 投手センス（issue #1472）: 投手系の能力だけ、打撃の才能とは独立に投手センスで伸びやすさが変わる。
         var sense = AbilityKinds.DomainOf(ability) == GrowthDomain.Pitching
             ? c.PitcherSenseGrowthFactor(p.PitcherSense, p.PitcherTalent == PitcherTalentStage.Discovered) : 1.0;
-        p.AddExp(ability, delta * p.GrowthMultiplier(ability) * trainability * sense);
+        // 能力ごとの伸びやすさ（得意分野・issue #2066・設計書02 §5.1b）。分野の伸びしろの上にさらに乗算する
+        // 個体差（既定1.0＝無印・旧セーブ相当）。
+        p.AddExp(ability, delta * p.GrowthMultiplier(ability) * p.AbilityGrowthAptitude(ability) * trainability * sense);
         while (p.Level(ability) < p.Cap(ability))
         {
             // 必要expは今の物差しのLvで引く（issue #1080）＝練習の伸びは物差しによらず同じ。

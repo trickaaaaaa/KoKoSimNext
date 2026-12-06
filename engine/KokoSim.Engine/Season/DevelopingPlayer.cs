@@ -23,6 +23,9 @@ public sealed class DevelopingPlayer
     private readonly int[] _level = new int[Count];
     private readonly double[] _exp = new double[Count];
     private readonly int[] _cap = new int[Count];
+    // 能力ごとの伸びやすさ（得意分野・issue #2066・設計書02 §5.1b）。既定1.0＝個体差なし（旧セーブ相当）。
+    // 分野の伸びしろ（PitchingGrowth 等）の<b>上に</b>さらに乗算する。見える・練習で伸びる能力だけに非1.0を振る。
+    private readonly double[] _abilityGrowthAptitude = Enumerable.Repeat(1.0, Count).ToArray();
     // 守備位置適性（設計書01 §1.1）: 全9ポジション個別。練習・実戦で上昇。既定は中庸50。
     private readonly int[] _aptitude = Enumerable.Repeat(50, PositionCount).ToArray();
     private readonly double[] _aptitudeExp = new double[PositionCount];
@@ -354,6 +357,16 @@ public sealed class DevelopingPlayer
         _ => BattingGrowth,
     };
 
+    /// <summary>
+    /// 能力ごとの伸びやすさ倍率（得意分野・issue #2066・設計書02 §5.1b）。分野の伸びしろ（<see cref="GrowthMultiplier"/>）の
+    /// 上にさらに乗算する個体差で、既定1.0＝無印（旧セーブ相当）。生成時（<see cref="ProspectGenerator"/>）に
+    /// 見える・練習で伸びる能力だけへ振る＝隠し能力・弾道は常に1.0のまま。
+    /// </summary>
+    public double AbilityGrowthAptitude(AbilityKind k) => _abilityGrowthAptitude[(int)k];
+
+    /// <summary>生成器のみが呼ぶ想定（<see cref="AbilityGrowthAptitude"/> 参照）。</summary>
+    public void SetAbilityGrowthAptitude(AbilityKind k, double value) => _abilityGrowthAptitude[(int)k] = value;
+
     // 育成曲線の観測＝強さに使う「優劣が意味を持つ中核能力」。
     // 選球眼は練習メニューに伸長経路が無い型属性のため平均から除く（OPEN-QUESTIONS Q4）。
     // 弾道は issue #1166 で専用メニューから少し動けるようになったが、ゴロ型〜フライ型のタイプ軸で
@@ -461,6 +474,7 @@ public sealed class DevelopingPlayer
             clone._level[i] = _level[i];
             clone._exp[i] = _exp[i];
             clone._cap[i] = _cap[i];
+            clone._abilityGrowthAptitude[i] = _abilityGrowthAptitude[i];
         }
         for (var i = 0; i < PositionCount; i++)
         {

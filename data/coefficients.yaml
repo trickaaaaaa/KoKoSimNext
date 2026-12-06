@@ -1588,6 +1588,8 @@ insight:
   pitcher_sense_misread_offset: 15  # 気づき: 読み違えたとき投手センスの見立てがずれる幅（表示Lv・上下どちらか）
   hidden_ability_growth_topic_prob: 0.5  # 気づき: 見えない能力（選球眼・弾道）が最近動いた選手について、それを話題にする確率（#1914）
   hidden_growth_lookback_samples: 3      # 気づき: 「最近」＝成長推移（月の頭の記録）をこの点数さかのぼった時点と今を比べる
+  ability_growth_aptitude_topic_prob: 0.2  # 気づき: 能力ごとの伸びやすさ（#2066）が最も高い能力を話題にする確率（該当なしは引かない）
+  ability_growth_aptitude_notable_min: 1.08  # 気づき: 話題にするのは「はっきり伸びやすい」能力だけ（1.0超なら全員ほぼ該当し週次乱数列を乱すため）
   # 投手の素質の見出し（issue #1523）: 隠しの投手センスと見える投手能力（球速・制球・キレの平均）の差で、見立て→外部コーチの2段。肩書きは見ない
   pitcher_talent_sense_min: 42.0    # 見立ての対象: 投手センス（物理Lv）の下限
   pitcher_talent_gap_min: 15.0      # 見立ての対象: 投手センス − 見える投手能力（物理Lv）の下限
@@ -2519,6 +2521,14 @@ roster:
   growth_domain_same_prob: 0.6
   growth_type_early_cutoff: 0.30  # 基本の成長タイプ抽選: これ未満なら早熟
   growth_type_standard_cutoff: 0.70  # 同: これ未満なら標準、以上は晩成
+  # 能力ごとの伸びやすさ（得意分野・issue #2066・設計書02 §5.1b）: 分野の伸びしろの上に、見える・練習で伸びる
+  # 能力1つずつへさらに個体差の倍率を乗せる（「球速は伸びやすいが制球は伸びにくい」）。
+  ability_growth_aptitude_mean: 1.0
+  ability_growth_aptitude_sd: 0.08
+  ability_growth_aptitude_min: 0.85
+  ability_growth_aptitude_max: 1.15
+  # 投手は球質タイプの得意方向、打者はミート/パワー軸へこの確率で寄せる（6〜7割）。残りは逆＝型と逆の選手も普通にいる。
+  ability_growth_aptitude_lean_prob: 0.65
   untrained_arm_to_velocity_factor: 0.75  # 投げ慣れていない選手の球速Lv推定: 肩の何割が球速へ乗るか
   untrained_velocity_sd: 6.0  # 同: 球速Lvの個体差SD
   untrained_control_base: 30.0  # 同: 制球Lvのベース

@@ -22,11 +22,14 @@ internal static class DevelopingPlayerSaves
         var level = new JsonArray();
         var exp = new JsonArray();
         var cap = new JsonArray();
+        var growthApt = new JsonArray();
         foreach (var k in AbilityKinds.All)
         {
             level.Add(JsonValue.Of(p.Level(k)));
             exp.Add(JsonValue.Of(p.Exp(k)));
             cap.Add(JsonValue.Of(p.Cap(k)));
+            // 能力ごとの伸びやすさ（issue #2066）。版数は上げない＝キーが無い旧セーブは既定1.0で読む。
+            growthApt.Add(JsonValue.Of(p.AbilityGrowthAptitude(k)));
         }
 
         var apt = new JsonArray();
@@ -110,6 +113,7 @@ internal static class DevelopingPlayerSaves
             .Add("level", level)
             .Add("exp", exp)
             .Add("cap", cap)
+            .Add("growthApt", growthApt)
             .Add("apt", apt)
             .Add("aptExp", aptExp)
             .Add("aptCap", aptCap)
@@ -235,12 +239,15 @@ internal static class DevelopingPlayerSaves
         var level = o.Arr("level");
         var exp = o.Arr("exp");
         var cap = o.Arr("cap");
+        // 能力ごとの伸びやすさ（issue #2066）。版数は上げない＝キーが無い旧セーブはフィールド初期値の1.0のまま読む。
+        var growthApt = o.Has("growthApt") ? o.Arr("growthApt") : null;
         for (var i = 0; i < AbilityKinds.All.Length; i++)
         {
             var k = AbilityKinds.All[i];
             if (i < level.Count) p.SetLevel(k, ((JsonNumber)level[i]).AsInt());
             if (i < cap.Count) p.SetCap(k, ((JsonNumber)cap[i]).AsInt());
             if (i < exp.Count) p.AddExp(k, exp[i].ToDouble());   // 既定0からの加算で厳密復元
+            if (growthApt is not null && i < growthApt.Count) p.SetAbilityGrowthAptitude(k, growthApt[i].ToDouble());
         }
 
         var apt = o.Arr("apt");
