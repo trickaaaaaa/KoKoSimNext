@@ -45,18 +45,53 @@ public sealed class GrowthShapeTests
             + "\n練習メニューの副効果・育成の式が能力どうしを一緒に伸ばしていないかを `growth-shape` のレポート（§5・§6）で確かめる。");
     }
 
+    /// <summary>
+    /// 長所に集中（メニュー1つだけを3年）しても、お任せと強さが変わらない（勝率差のシード平均の絶対値 ≤ max_win_gap・issue #2086）。
+    /// 打ち込みボーナス・上限に届いた後の exp を次の長所へ回す・ミート/走力の上の段（設計書02 §5.1c・設計書21 §3a）で縮めた差を見張る。
+    /// </summary>
+    [Trait("Category", "Heavy")]   // 400校 × 3年 × 2通り × 2シード ＋ 4000試合 × 2シード
+    [Fact]
+    public void FocusedTraining_IsAsStrongAsAuto()
+    {
+        var target = LoadTargets().FocusVsAuto;
+        Assert.NotNull(target);
+        var rows = GrowthShape.FocusVsAuto(target!);
+        var gap = rows.Average(r => r.WinGap);
+        var detail = string.Join("／", rows.Select(r =>
+            $"seed {r.Seed}: お任せ {r.Auto.WinRate:.000}（{r.Auto.RunDiff:+0.00;-0.00}）・集中 {r.Focus.WinRate:.000}（{r.Focus.RunDiff:+0.00;-0.00}）＝{r.WinGap:+.000;-.000}"));
+        Assert.True(Math.Abs(gap) <= target!.MaxWinGap,
+            $"長所に集中とお任せの勝率差 {gap:+.000;-.000} が ±{target.MaxWinGap:.000} を超えた（{detail}）。"
+            + "打ち込みボーナス（training.focus_bonus_*）・上限の後の exp（training.cap_overflow_rate）・上の段の効き（ability_effect.*_upper_slope）を"
+            + " `growth-shape` のレポート（§2）で確かめる。");
+    }
+
     // ── 以下は日常ループ（fast） ──
+
+    /// <summary>yaml の focus_vs_auto が読める（issue #2086）。</summary>
+    [Fact]
+    public void YamlFocusVsAuto_IsLoaded()
+    {
+        var t = LoadTargets().FocusVsAuto;
+        Assert.NotNull(t);
+        Assert.Equal(0.05, t!.MaxWinGap, 6);
+        Assert.True(t.Schools > 0 && t.GamesPerSchool > 0);
+        Assert.NotEmpty(t.Seeds);
+    }
 
     /// <summary>
     /// メニュー→能力の写像（issue #2065）: 球速練習だけで育てた投手は、球速は伸びるが制球はほとんど伸びない
     /// （球速練習の副効果は球威・スタミナ・パワーで、制球は上げない＝TrainingMenu.cs）。
+    /// 上限に届いた球速の exp を次の長所へ回す経路（issue #2086 ③）は写像の外なので、ここでは止めて測る
+    /// （回すと制球が伸びるのは意図どおり＝<c>FocusTrainingTests</c>）。
     /// </summary>
     [Fact]
     public void VelocityTrainingOnly_DoesNotGrowControl()
     {
         const int schools = 24;
-        var auto = GrowthShape.Grow(GrowthShape.Auto, schools, 3, Seed);
-        var velocity = GrowthShape.Grow(GrowthShape.Only(TrainingMenu.VelocityTraining), schools, 3, Seed);
+        var ctx0 = new SeasonContext();
+        var ctx = ctx0 with { Training = ctx0.Training with { CapOverflowRate = 0.0 } };
+        var auto = GrowthShape.Grow(GrowthShape.Auto, schools, 3, Seed, ctx);
+        var velocity = GrowthShape.Grow(GrowthShape.Only(TrainingMenu.VelocityTraining), schools, 3, Seed, ctx);
         Assert.Equal(auto.EntryFingerprint, velocity.EntryFingerprint);
         Assert.True(auto.Samples.Count(s => s.Pitcher) >= 30);
 
