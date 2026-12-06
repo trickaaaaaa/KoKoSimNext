@@ -714,6 +714,7 @@ public static class CoefficientsLoader
         public double SidearmSameSideChaseBonus { get; set; } = D.SidearmSameSideChaseBonus;
         public double ArmDeceptionChasePerLevel { get; set; } = D.ArmDeceptionChasePerLevel;
         public double ArmDeceptionWhiffPerLevel { get; set; } = D.ArmDeceptionWhiffPerLevel;
+        public double ReleaseHeightWhiffPerApproachDeg { get; set; } = D.ReleaseHeightWhiffPerApproachDeg;
         public double FoulShare { get; set; } = D.FoulShare;
         public double StuffBaseVelocityKmh { get; set; } = D.StuffBaseVelocityKmh;
         public double StuffPerKmh { get; set; } = D.StuffPerKmh;
@@ -825,6 +826,7 @@ public static class CoefficientsLoader
             SidearmSameSideChaseBonus = SidearmSameSideChaseBonus,
             ArmDeceptionChasePerLevel = ArmDeceptionChasePerLevel,
             ArmDeceptionWhiffPerLevel = ArmDeceptionWhiffPerLevel,
+            ReleaseHeightWhiffPerApproachDeg = ReleaseHeightWhiffPerApproachDeg,
             FoulShare = FoulShare,
             StuffBaseVelocityKmh = StuffBaseVelocityKmh,
             StuffPerKmh = StuffPerKmh,
