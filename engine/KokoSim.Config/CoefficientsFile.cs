@@ -520,6 +520,7 @@ public static class CoefficientsLoader
         public double AirDensity { get; set; } = 1.225;
         public double Gravity { get; set; } = 9.81;
         public double DragCoefficient { get; set; } = 0.35;
+        public double BattedBallDragScale { get; set; } = 1.2;
         public double LiftCoefficientPerSpinFactor { get; set; } = 0.80;
         public double MaxLiftCoefficient { get; set; } = 0.35;
 
@@ -530,6 +531,7 @@ public static class CoefficientsLoader
             AirDensity = AirDensity,
             Gravity = Gravity,
             DragCoefficient = DragCoefficient,
+            BattedBallDragScale = BattedBallDragScale,
             LiftCoefficientPerSpinFactor = LiftCoefficientPerSpinFactor,
             MaxLiftCoefficient = MaxLiftCoefficient,
         };

@@ -112,7 +112,8 @@ public sealed class FoulViewTests
     [Fact]
     public void Timeline_BigFoul_IsShownInTheFieldView()
     {
-        var ball = new BattedBall { ExitVelocityMps = 46.0, LaunchAngleDeg = 28.0, BearingDeg = -47.0 };
+        // issue #2131: 打球の抗力 1.2 倍（既定）で 46m/s はスタンドの際に落ちる＝50m/s へ。
+        var ball = new BattedBall { ExitVelocityMps = 50.0, LaunchAngleDeg = 28.0, BearingDeg = -47.0 };
         var ground = BallisticIntegrator.IntegrateToGround(ball.ContactPoint(), ball.InitialVelocity(), ball.SpinVector(), Aero);
         Assert.True(FoulView.AlongLine(ground.LandingPosition.X, ground.LandingPosition.Z) >= Field.LeftFenceM,
             "前提: 両翼より遠くまで飛ぶ");

@@ -145,6 +145,7 @@ public static class BallisticIntegrator
         List<FlightSample>? samples = null,
         Vector3D wind = default)
     {
+        aero = aero.ForBattedBall(); // 打球にだけ効かせる抗力の倍率（issue #2131）。1.0 なら同じ参照
         var state = new State(contactPoint, initialVelocity);
         var time = 0.0;
         var apex = contactPoint.Y;
