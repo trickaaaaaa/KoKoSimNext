@@ -202,6 +202,9 @@
 .pa-tiers--pit .pa-tile--big .pa-tile__v { font-size: 20px; }
 .pa-tiers--pit .pa-tile--mid { padding-top: 3px; padding-bottom: 2px; }
 .pa-tiers--pit .pa-tile--mid .pa-tile__v { font-size: 16px; }
+/* 投球回（「123 2/3」）は隣の登板数から幅を分けてもらう（登板数は見出しの幅で止まる）。2枚の合計は変えない＝大タイルとの区切りとほかの6枚はそのまま（issue #2126） */
+.pa-tile--inn { flex-grow: 1.2; }
+.pa-tile--inn-next { flex-grow: 0.8; }
 
 /* ── 打球方向 ── */
 .pa-spray { flex-direction: row; }
