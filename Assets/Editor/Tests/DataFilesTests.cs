@@ -29,6 +29,7 @@ namespace KokoSim.EditorTests
         [TestCase("KokoSim/skills.yaml")]
         [TestCase("KokoSim/preview-phrases.yaml")]
         [TestCase("KokoSim/scout-blurbs.yaml")]
+        [TestCase("KokoSim/hidden-growth-words.yaml")]
         [TestCase("KokoSim/stadiums.yaml")]
         [TestCase("KokoSim/display-names.yaml")]
         [TestCase("KokoSim/pref-formats/regional-tournaments.yaml")]

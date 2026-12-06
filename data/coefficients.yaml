@@ -1636,8 +1636,18 @@ insight:
   hidden_skill_topic_prob: 0.5  # 気づき: 隠しスキルを持つ選手に正しく気づいたとき、それを開示する確率（即開示・#1471）
   pitcher_sense_topic_prob: 0.25  # 気づき: 投手センス（隠し能力・#1472）の見立てを話題にする確率（新しい見立てで上書き）
   pitcher_sense_misread_offset: 15  # 気づき: 読み違えたとき投手センスの見立てがずれる幅（表示Lv・上下どちらか）
-  hidden_ability_growth_topic_prob: 0.5  # 気づき: 見えない能力（選球眼・弾道）が最近動いた選手について、それを話題にする確率（#1914）
-  hidden_growth_lookback_samples: 3      # 気づき: 「最近」＝成長推移（月の頭の記録）をこの点数さかのぼった時点と今を比べる
+  # 見えない能力（選球眼・弾道・球威）の伸びの言葉（issue #2068・HiddenGrowthWordModel）。前に言葉にしたときの値からの伸びで「少し」「はっきり」。仮置き（growth-shape で年の回数を測って確定）
+  hidden_word_small_gain: 5           # 「少し」の伸び（表示Lv・育成眼50時）
+  hidden_word_big_gain: 10            # 「はっきり」の伸び（育成眼50時）
+  hidden_word_small_per_talent_eye: 0.05   # 育成眼が高いほど「少し」の閾値が下がる（育成眼90で5→3）。言葉の正しさは変わらない
+  hidden_word_big_per_talent_eye: 0.075    # 同・「はっきり」（育成眼90で10→7）
+  hidden_word_nominated_small_reduce: 1    # 個別指導で指名中の選手はさらに下がる（少し）
+  hidden_word_nominated_big_reduce: 2      # 同（はっきり）
+  hidden_word_small_min: 2            # 「少し」の閾値の下限
+  hidden_word_cooldown_weeks: 4       # 同じ選手・同じ能力で次に言葉にするまであける週数
+  hidden_word_feed_per_week: 2        # 通知フィードに出す件数の上限（週あたり・あふれた分は翌週へ）
+  hidden_word_novel_per_week: 1       # 「はっきり」をノベルにする本数の上限（週あたり・チーム全体）
+  hidden_word_event_big_gain: 5       # 覚醒・大舞台などで一度に動いた量がこれ以上なら結果行の言葉を「はっきり」にする
   ability_growth_aptitude_topic_prob: 0.2  # 気づき: 能力ごとの伸びやすさ（#2066）が最も高い能力を話題にする確率（該当なしは引かない）
   ability_growth_aptitude_notable_min: 1.08  # 気づき: 話題にするのは「はっきり伸びやすい」能力だけ（1.0超なら全員ほぼ該当し週次乱数列を乱すため）
   # 投手の素質の見出し（issue #1523）: 隠しの投手センスと見える投手能力（球速・制球・キレの平均）の差で、見立て→外部コーチの2段。肩書きは見ない

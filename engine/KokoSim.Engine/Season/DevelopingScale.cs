@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using KokoSim.Engine.Players;
 
 namespace KokoSim.Engine.Season;
@@ -34,6 +35,12 @@ public static class DevelopingScale
         p.LeadCap = Move(p.LeadCap, by);
         p.PitcherSense = Move(p.PitcherSense, by);
         if (p.PitcherSenseReading is { } r) p.PitcherSenseReading = Move(r, by);
+        foreach (var k in p.HiddenWordMarks.Keys.ToList())
+        {
+            if (k == AbilityKind.LaunchTendency) continue;
+            var m = p.HiddenWordMarks[k];
+            p.HiddenWordMarks[k] = m with { Level = Move(m.Level, by) };
+        }
     }
 
     private static int Move(int v, int by) => by < 0 ? Math.Max(AbilityScale.DisplayMin, v + by) : v + by;

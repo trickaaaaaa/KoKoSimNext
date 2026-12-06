@@ -153,7 +153,8 @@ namespace KokoSim.Unity.Shell
         /// 上昇の数値は engine が通知に載せた<b>実際に動いた量</b>から作る（issue #694。係数の値をそのまま
         /// 出すと、上限で止まったときや2つ上がったときに中身と食い違う）。
         /// </summary>
-        public static PresentedEffect Effect(GrowthNotice n, GrowthEventCoefficients c)
+        public static PresentedEffect Effect(GrowthNotice n, GrowthEventCoefficients c,
+            System.Collections.Generic.IReadOnlyList<(HiddenGrowthKind Kind, HiddenGrowthSize Size)> hiddenWords = null)
         {
             var who = n.Player.Name;
             var ability = n.Ability.HasValue ? AbilityLabels.Jp(n.Ability.Value) : "能力";
@@ -165,10 +166,15 @@ namespace KokoSim.Unity.Shell
                 case GrowthEventType.Breakthrough:
                     {
                         var sentence = GainsSentence(n);
-                        // 上がったのが見えない能力だけのときは、数字を出さず分野で言う（issue #1914）。
-                        return PresentedEffect.Good(sentence.Length > 0
-                            ? who + " の" + sentence + " 上がった！"
-                            : who + " の" + DomainJp(n.Domain) + "が上がった！");
+                        // 見えない能力が上がったぶんは数字を出さず、能力の言葉で言う（issue #2068）。
+                        var phrases = hiddenWords != null ? HiddenGrowthWordText.EventPhrases(hiddenWords) : "";
+                        if (sentence.Length > 0)
+                            return PresentedEffect.Good(phrases.Length > 0
+                                ? who + " の" + sentence + "、" + phrases + "！"
+                                : who + " の" + sentence + " 上がった！");
+                        var only = hiddenWords != null ? HiddenGrowthWordText.EventOnlyLine(who, hiddenWords) : "";
+                        // 言葉にできないときは分野名で言う（数字は出さない・issue #1914）。
+                        return PresentedEffect.Good(only.Length > 0 ? only : who + " の" + DomainJp(n.Domain) + "が上がった！");
                     }
                 case GrowthEventType.GrowthSurge:
                     // その場では能力が動かない＝数字は伸びしろの話として書く（上限も上がった分だけ添える）。

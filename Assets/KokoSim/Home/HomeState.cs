@@ -204,6 +204,7 @@ namespace KokoSim.Unity.Home
             RunPracticeWeek(1.0);                       // 通常週の練習（効果1.0）
             RunInjuryWeek();                            // 怪我の発生判定と回復（設計書03 §3.5）
             RunGrowthWeek();                            // 選手成長イベント（設計書03 §5.5）
+            RunHiddenGrowthWordWeek();                  // 見えない能力の伸びの言葉（issue #2068）
             RunInsightWeek();                           // 気づき（設計書03 §5.6）
             RunPitcherTalentWeek();                     // 投手の素質の見出し（見立て→外部コーチ・issue #1523）
             KokoSim.Unity.Shell.GameClock.Advance();    // 共有週を進める（大会入り判定は EnterWeek に集約）
@@ -231,6 +232,7 @@ namespace KokoSim.Unity.Home
         private void RunTournamentWeekTail()
         {
             RunGrowthWeek();
+            RunHiddenGrowthWordWeek();
             RunInsightWeek();
             RunPitcherTalentWeek();
             RunFormWeek();
@@ -419,7 +421,7 @@ namespace KokoSim.Unity.Home
                 });
                 KokoSim.Unity.Shell.EventService.Push(
                     GrowthEventText.EventId(n), n.Player.Name,
-                    GrowthEventText.Effect(n, _growth), n.Player.Id);
+                    GrowthEventText.Effect(n, _growth, HiddenWordsOnEvent(n)), n.Player.Id);
             }
 
             // 覚醒で有益スキル（issue #1471・設計書10 §3）。専用ストリーム＝成長イベントの乱数列は動かない。
@@ -877,6 +879,42 @@ namespace KokoSim.Unity.Home
             PushFeed(newItems);
         }
 
+        /// <summary>覚醒・大舞台で見えない能力が上がったぶんの言葉（結果行に並べる）。言葉にした能力は印を今に置き直す（issue #2068）。</summary>
+        private static IReadOnlyList<(HiddenGrowthKind Kind, HiddenGrowthSize Size)> HiddenWordsOnEvent(GrowthNotice n)
+            => HiddenGrowthWordModel.OnEvent(n.Player, n.Gains, KokoSim.Unity.Shell.HiddenGrowthWordText.AbsoluteWeek, new InsightCoefficients());
+
+        /// <summary>
+        /// 見えない能力（選球眼・弾道・球威）の伸びの言葉（issue #2068）。「少し」は通知フィードの1行、「はっきり」はノベル＋結果行（フィードにも残す）。
+        /// 判定は engine（<see cref="HiddenGrowthWordModel"/>）が持ち、乱数は引かない＝決定論・帯不変。育成眼で変わるのは気づく伸び幅だけで、言葉は常に正しい。
+        /// </summary>
+        private void RunHiddenGrowthWordWeek()
+        {
+            var notices = HiddenGrowthWordModel.Week(
+                Roster, KokoSim.Unity.Shell.ManagerService.Manager.TalentEye,
+                KokoSim.Unity.Shell.HiddenGrowthWordText.AbsoluteWeek, _insight);
+            if (notices.Count == 0) return;
+
+            var items = new List<FeedItem>();
+            foreach (var n in notices)
+            {
+                var text = KokoSim.Unity.Shell.HiddenGrowthWordText.Feed(n);
+                if (text.Length == 0) continue;   // 語彙を読めなかったときは何も出さない（進行は止めない）
+                items.Add(new FeedItem
+                {
+                    When = "今週",
+                    Text = text,
+                    Kind = FeedKind.Up,
+                    Tag = "成長",
+                    Screen = FeedLinks.Players, PlayerId = n.Player.Id,
+                });
+                if (n.Novel)
+                    KokoSim.Unity.Shell.EventService.Push(
+                        KokoSim.Unity.Shell.HiddenGrowthWordText.EventId(n.Kind), n.Player.Name,
+                        KokoSim.Unity.Shell.HiddenGrowthWordText.Effect(n), n.Player.Id);
+            }
+            PushFeed(items);
+        }
+
         /// <summary>
         /// 気づきの週次処理（設計書03 §5.6）。監督の育成眼を通じて隠しパラメータの兆しを受動的に開示する。
         /// 変える状態は性格の読みと、気づいた隠しスキルの開示（issue #1471・即開示）だけ。
@@ -998,16 +1036,6 @@ namespace KokoSim.Unity.Home
                     return n.PitcherSenseReading is { } sense
                         ? name + " の投手センスは " + Tiers.FromStrength(sense) + " くらいかもしれない。"
                         : name + " について何か気づいた。";
-                case InsightTopic.HiddenAbilityGrowth:
-                    // 見えない能力（選球眼・弾道）の伸びを数字なしで知らせる（issue #1914）。断定しない（読み違えもある）。
-                    // 確かめる手段は選手分析の O-Swing%・GB%／FB%・Launch Angle。
-                    switch (n.HiddenGrowth)
-                    {
-                        case HiddenGrowthKind.Discipline: return name + "、ボール球に手を出さなくなってきたかもしれない。";
-                        case HiddenGrowthKind.LaunchUp: return name + "、打球が上がるようになってきたかもしれない。";
-                        case HiddenGrowthKind.LaunchDown: return name + "、打球が低く転がるようになってきたかもしれない。";
-                        default: return name + " について何か気づいた。";
-                    }
                 case InsightTopic.AbilityGrowthAptitude:
                     // 能力ごとの伸びやすさ（issue #2066）。n.Domain に能力名。断定しない（読み違えもある）。
                     return name + "は" + n.Domain + "が伸びやすいかもしれない。";
@@ -1213,7 +1241,7 @@ namespace KokoSim.Unity.Home
             {
                 items.Add(new FeedItem { When = "本日", Text = GrowthEventText.Feed(n, c), Kind = FeedKind.Up, Tag = "成長" });
                 KokoSim.Unity.Shell.EventService.Push(
-                    GrowthEventText.EventId(n), n.Player.Name, GrowthEventText.Effect(n, c), n.Player.Id);
+                    GrowthEventText.EventId(n), n.Player.Name, GrowthEventText.Effect(n, c, HiddenWordsOnEvent(n)), n.Player.Id);
             }
             return items;
         }

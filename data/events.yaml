@@ -1466,6 +1466,95 @@ events:
           - who: narration
             say: "外部コーチは、{player}のノートに投げ方のメモを細かく書き込んでいた。"
 
+  # 見えない能力（選球眼・弾道・球威）の伸びの言葉（issue #2068）。「はっきり」伸びたときだけノベルになる（「少し」は通知フィードの1行）。
+  # 監督に語らせない＝部員・マネージャー・主将・地の文だけ。数字（Lv・%・ランク）は出さない。何が伸びたかは最終行の結果行
+  # （HiddenGrowthWordText・data/hidden-growth-words.yaml）が言い切る＝会話は雰囲気だけ。IDは hidden_growth_<能力>_<向き>。
+  - id: hidden_growth_discipline_up
+    kind: System
+    scene: ground
+    text: "選手がボール球を見送れるようになってきた。"
+    variants:
+      - lines:
+          - who: player
+            say: "最近、ボール球が途中で「あ、違う」って分かるんすよ。"
+          - who: captain
+            say: "{player}、打席で落ち着いてきたよな。"
+      - lines:
+          - who: team_manager
+            say: "{player}君、見逃したあと、審判より先にボールって言いかけてました。"
+          - who: narration
+            say: "ベンチの隅で、{player}が口を押さえて笑っていた。"
+      - lines:
+          - who: narration
+            say: "紅白戦の打席で、{player}のバットが一度も動かないまま、球審の手が上がった。"
+          - who: captain
+            say: "今の、わざとですか。"
+          - who: player
+            say: "見えてました。"
+
+  - id: hidden_growth_launch_up
+    kind: System
+    scene: ground
+    text: "選手の打球が上がるようになってきた。"
+    variants:
+      - lines:
+          - who: captain
+            say: "{player}の打球、最近ネットを越えそうで怖いんですよ。"
+          - who: narration
+            say: "フェンスの向こうで、球拾いの1年生が空を見上げていた。"
+      - lines:
+          - who: team_manager
+            say: "球拾いの1年生が、{player}君の打席だけ空ばかり見てます。"
+          - who: player
+            say: "え、そんなに上がってます？"
+      - lines:
+          - who: narration
+            say: "フリー打撃のたびに、{player}の打球が高く弧を描いていた。"
+          - who: player
+            say: "振り抜くと、勝手に上がるんですよ。"
+
+  - id: hidden_growth_launch_down
+    kind: System
+    scene: ground
+    text: "選手の打球が低く転がるようになってきた。"
+    variants:
+      - lines:
+          - who: captain
+            say: "{player}のゴロ、内野がノックより疲れるって文句言ってます。"
+          - who: player
+            say: "転がせば何か起きるんで。"
+      - lines:
+          - who: narration
+            say: "{player}の打球が、一塁線を鋭く抜けていった。"
+          - who: team_manager
+            say: "最近、フライがほとんど上がりませんね。"
+      - lines:
+          - who: player
+            say: "上から叩く感じが、やっと分かってきました。"
+          - who: captain
+            say: "内野の連中、足元ばかり見てるぞ。"
+
+  - id: hidden_growth_stuff_up
+    kind: System
+    scene: ground
+    text: "選手の真っすぐが変わってきた。"
+    variants:
+      - lines:
+          - who: captain
+            say: "{player}の真っすぐ、捕ると手が痛いんすよ。どうにかしてください。"
+          - who: narration
+            say: "ミットを外した主将の手のひらが、赤くなっていた。"
+      - lines:
+          - who: team_manager
+            say: "ブルペンの音、{player}君のときだけ違って聞こえます。"
+          - who: player
+            say: "自分では、よく分からないんですけど。"
+      - lines:
+          - who: narration
+            say: "ブルペンのミットが、いつもより一段高い音で鳴った。"
+          - who: captain
+            say: "今の、{player}か。球が来てから音が鳴るまでが短い。"
+
   # 特殊能力の変化（issue #1471・設計書10 §3）。何のスキルかは結果行（SkillChangeText）が言い切る＝会話は雰囲気だけ。
   # 気づき（育成眼）で隠しスキルを即開示／覚醒で身につく／公式戦の活躍で身につく／負スキルの克服（実戦・学年）。
   - id: skill_insight_revealed

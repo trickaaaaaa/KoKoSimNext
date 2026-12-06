@@ -1,0 +1,52 @@
+# 見えない能力（選球眼・弾道・球威）の伸びの言葉（issue #2068・設計書03 §5.6・設計書25）
+#
+# 数字（Lv・%・ランク）は出さない。言葉は常に正しい（読み違えない）。監督には語らせない・説明文を足さない。
+# 伸び悩み（止まった）は言わない＝才能上限の位置を見せない約束（設計書04 §2.4）。
+# 読むのは engine の純パーサ HiddenGrowthWordsParser（Unity は Resources の YAML・テストは data/ を直接）。
+#
+# 対応する構文は scout-blurbs.yaml と同じ部分集合: 全行コメント(#)・空行は無視／「名前:」が置き場の始まり
+# （words: は見出しなので読み飛ばす）／「- "文"」が置き場の値（前後の " は外す）。{player} は選手名に置き換える。
+#
+# 置き場: <能力>.<向き>.<種類>   能力: discipline(選球眼) / launch(弾道) / stuff(球威)  向き: up / down
+#   feed_small : 「少し」の通知フィードの1行
+#   result_big : 「はっきり」の通知フィードの1行＝ノベルの最終行の結果行
+#   phrase_small / phrase_big : 覚醒・大舞台の結果行にほかの能力と並べるときの言い切り（主語なし）
+# 盗塁は #2052 で隠すときに行を足す。
+
+words:
+
+  discipline.up.feed_small:
+    - "{player}、ボール球を見送る回数が増えてきた。"
+  discipline.up.result_big:
+    - "{player}が、ボール球にほとんど手を出さなくなってきた！"
+  discipline.up.phrase_small:
+    - "ボール球を見送る回数が増えてきた"
+  discipline.up.phrase_big:
+    - "ボール球にほとんど手を出さなくなってきた"
+
+  launch.up.feed_small:
+    - "{player}、打球が上がるようになってきた。"
+  launch.up.result_big:
+    - "{player}の打球が、高く上がるようになってきた！"
+  launch.up.phrase_small:
+    - "打球が上がるようになってきた"
+  launch.up.phrase_big:
+    - "打球が高く上がるようになってきた"
+
+  launch.down.feed_small:
+    - "{player}、打球が低く転がるようになってきた。"
+  launch.down.result_big:
+    - "{player}の打球が、強く低く転がるようになってきた！"
+  launch.down.phrase_small:
+    - "打球が低く転がるようになってきた"
+  launch.down.phrase_big:
+    - "打球が強く低く転がるようになってきた"
+
+  stuff.up.feed_small:
+    - "{player}の真っすぐ、ミットの音が変わってきた。"
+  stuff.up.result_big:
+    - "{player}の真っすぐが、手元で伸びるようになってきた！"
+  stuff.up.phrase_small:
+    - "真っすぐのミットの音が変わってきた"
+  stuff.up.phrase_big:
+    - "真っすぐが手元で伸びるようになってきた"
