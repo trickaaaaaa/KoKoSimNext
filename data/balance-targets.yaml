@@ -408,7 +408,8 @@ ability_sensitivity:
     pull_tendency:    { metrics: { B10: { expect: up, min: 0.11 }, B12: { expect: down, min: 0.075 } } }
     # 球の重さ（issue #2055・見えない能力・単位は生成のσ）: 当てられた打球の初速を (1−値/100) 倍。満初速（Hard/Med/Soft の物差し）は変えない。
     # 実測と min は設計書25 §4.7（2点・1000試合・seed42）。min は約半分。
-    pitcher_heavy_ball: { defense: { expect: down, min_runs: 1.5 }, metrics: { PB13: { expect: down, min: 3.3 }, PB4: { expect: down, min: 0.088 }, PB1: { expect: down, min: 0.10 } } }
+    # issue #2118（2026-12-06）: σ 1.25→1.0% に下げて測り直した。±2σ（±2%）で 相手得点 −2.36・PB13 −5.31・PB4 −0.138・PB1 −0.152。min を半分に引き直した。
+    pitcher_heavy_ball: { defense: { expect: down, min_runs: 1.2 }, metrics: { PB13: { expect: down, min: 2.7 }, PB4: { expect: down, min: 0.069 }, PB1: { expect: down, min: 0.076 } } }
     # ゴロ・フライを打たせる（issue #2056・見えない能力・単位は生成のσ＝1.5°）: 打たれた打球の角度の中心から引く（＋＝ゴロ）。−2σ→+2σ（±3°）を
     # 2点・1000試合・seed42 で実測: 相手得点 6.08→4.48（−1.60）・PB15 15.7°→9.7°・PB7 27.4%→16.9%・PB6 25.0%→36.9%。min は約半分。
     pitcher_groundball: { defense: { expect: down, min_runs: 0.8 }, metrics: { PB15: { expect: down, min: 3.0 }, PB7: { expect: down, min: 0.05 }, PB6: { expect: up, min: 0.06 } } }
@@ -421,10 +422,11 @@ ability_sensitivity:
     # 試合の結果でも invariant で見張る（issue #2119）: max_abs 0.01＝実測の10倍・差の揺れ（1σ 約0.001・対ストレート約7万球×2）の約8倍で、
     # 変化球の効き（+0.080）の8分の1がストレートに漏れたら赤になる。
     pitcher_arm_deception: { defense: { expect: down, min_runs: 0.6 }, metrics: { PC7@G16: { expect: up, min: 0.04 }, PC3@G16: { expect: up, min: 0.065 }, PC7@G15: { expect: invariant, max_abs: 0.01 } } }
-    # 回転効率（issue #2054・見えない能力・単位は生成のσ＝5%）: 変化に使う回転数を (1＋値/100) 倍する。記録する回転数（E2）は変えない。
-    # −2σ→+2σ（±10%）を 2点・1000試合・seed42 で実測: E11 20.0→24.5・E9 35.4→43.2cm・相手得点 6.92→3.88（−3.05）。E2 は動かない（単体テストで固定）。min は約半分。
+    # 回転効率（issue #2054・見えない能力・単位は生成のσ＝3%）: 変化に使う回転数を (1＋値/100) 倍する。記録する回転数（E2）は変えない。
+    # issue #2118（2026-12-06）: σ 5→3% に下げて測り直した。−2σ→+2σ（±6%）を 2点・1000試合・seed42 で実測: E11 20.9→23.6・E9 36.9→41.6cm・
+    # 相手得点 5.92→4.27（−1.66）。E2 は動かない（単体テストで固定）。min は約半分（σ 5% のときは E11 +4.5・E9 +7.8・相手得点 −3.05）。
     # E2 は invariant で試合の結果でも見張る（issue #2119）: 実測 0.000rpm。max_abs 10rpm＝記録する回転数に効率が漏れたとき（±10%＝数百rpm）より十分小さい。
-    pitcher_spin_efficiency: { defense: { expect: down, min_runs: 1.5 }, metrics: { E11: { expect: up, min: 2.2 }, E9: { expect: up, min: 3.9 }, E2: { expect: invariant, max_abs: 10 } } }
+    pitcher_spin_efficiency: { defense: { expect: down, min_runs: 0.8 }, metrics: { E11: { expect: up, min: 1.3 }, E9: { expect: up, min: 2.3 }, E2: { expect: invariant, max_abs: 10 } } }
   # 指標の期待（metrics:・設計書25 段階3・issue #1981）: 能力を変えたチームを1人として数えた設計書24 の指標が、20→80 で期待の向きに
   # 最低 min だけ動く（指標の単位。率は 0.05＝5ポイント）。min は Heavy と同じ測り方（2点・1000試合・seed42）の実測の約半分
   # （2026-12-02 実測は out/ability-metrics-1000x2.md・PR に貼った）。主指標は設計書25 §4（2026-12-02 オーナー承認）。

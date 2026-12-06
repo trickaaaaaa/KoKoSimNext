@@ -2651,9 +2651,10 @@ roster:
   # 打球方向のくせ（#2045）: 引っ張りの中心のずれ[deg]（＋＝その打者の引っ張り方向）。σ は ability-readability で決めた。
   pull_tendency_sigma_deg: 5.0
   pull_tendency_clip_deg: 10.0
-  # 球の重さ（#2055）: ＋＝重い＝当てられた打球の初速を (1−値/100) 倍[%]。満初速（Hard/Med/Soft の物差し）は変えない。σ は ability-readability で決めた。
-  pitcher_heavy_ball_sigma_pct: 1.25
-  pitcher_heavy_ball_clip_pct: 2.5
+  # 球の重さ（#2055）: ＋＝重い＝当てられた打球の初速を (1−値/100) 倍[%]。満初速（Hard/Med/Soft の物差し）は変えない。
+  # σ は 1.25→1.0%（#2118・オーナー決定 2026-12-05：1σ≈0.8点で効きが大きすぎた）。打ち切りは2σ。
+  pitcher_heavy_ball_sigma_pct: 1.0
+  pitcher_heavy_ball_clip_pct: 2.0
   # ゴロ・フライを打たせる（投手・#2056）: 打たれた打球の角度の中心から引く[deg]（＋＝ゴロ）。σ は ability-readability で決めた。
   pitcher_groundball_sigma_deg: 1.5
   pitcher_groundball_clip_deg: 3.0
@@ -2663,9 +2664,9 @@ roster:
   # 腕の振り（issue #2062・表示Lv・平均の値＝表示の平均43）。σ は ability-readability で決めた（差σ＝13 の2人を PC7@G16 で2.5年・設計書25 §4.7）。打ち切りは2σ。
   pitcher_arm_deception_sigma_lv: 13.0
   pitcher_arm_deception_clip_lv: 26.0
-  # 回転効率（投手・#2054）: 変化に使う回転数＝回転数×(1＋値/100)[%]（＋＝よく曲がる）。記録する回転数（E2）は変えない。σ は承認の出発点（読み取りは σ 1% でも3年以内）。
-  pitcher_spin_efficiency_sigma_pct: 5.0
-  pitcher_spin_efficiency_clip_pct: 10.0
+  # 回転効率（投手・#2054）: 変化に使う回転数＝回転数×(1＋値/100)[%]（＋＝よく曲がる）。記録する回転数（E2）は変えない。σ は 5→3%（#2118・オーナー決定 2026-12-05：±2σで相手得点−3.05と効きが大きすぎた）。打ち切りは2σ。
+  pitcher_spin_efficiency_sigma_pct: 3.0
+  pitcher_spin_efficiency_clip_pct: 6.0
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝
