@@ -245,7 +245,8 @@ public sealed class TrainingPlanTests
     }
 
     // issue #2085（2026-12-05 オーナー決定 案A）: バランス型（＝練習計画を組んでいない選手の既定）に球速練習・変化球練習を
-    // 少しだけ入れる。週300分で球速20分・変化球10分（合わせて1/10）。土台は打撃80・投げ込み40・守備40・走塁40・筋力40・遠投30。
+    // 少しだけ入れる。週300分で球速20分・変化球10分（合わせて1/10）。土台は打撃70・投げ込み50・守備40・走塁40・筋力40・遠投30
+    // （投げ込みは足す前の50のまま＝制球の伸びを削らない・2026-12-06 オーナー判断）。
     [Fact]
     public void Balanced_AddsALittleVelocityAndBreakingBall()
     {
@@ -254,7 +255,7 @@ public sealed class TrainingPlanTests
         foreach (var a in alloc) minutes[a.Menu] = a.Minutes;
         var expected = new Dictionary<TrainingMenu, int>
         {
-            [TrainingMenu.Batting] = 80, [TrainingMenu.Pitching] = 40, [TrainingMenu.InfieldDefense] = 40,
+            [TrainingMenu.Batting] = 70, [TrainingMenu.Pitching] = 50, [TrainingMenu.InfieldDefense] = 40,
             [TrainingMenu.BaseRunning] = 40, [TrainingMenu.Strength] = 40, [TrainingMenu.Throwing] = 30,
             [TrainingMenu.VelocityTraining] = 20, [TrainingMenu.BreakingBall] = 10,
         };

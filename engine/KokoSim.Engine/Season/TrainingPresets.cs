@@ -33,22 +33,23 @@ public static class TrainingPresets
     // 投手らしさ（PitcherRoleResolver.LeansPitcher）で中身を変えない。守備位置・投手適性は
     // プレイヤーが決めるもの（issue #680）なので、投手向けの厚い配分は「投手お任せ」等を選んだ時だけ。
     // 土台（打撃・投げ込み・守備・走塁・筋力・遠投）に、球速練習・変化球練習を少しだけ足す（issue #2085・2026-12-05 オーナー決定 案A）。
+    // 重みは週300分（30刻み）のときの刻み数そのもの＝打撃70・投げ込み50・守備40・走塁40・筋力40・遠投30・球速20・変化球10。
+    // 足す前（打撃90・投げ込み50・守備40・走塁40・筋力40・遠投40）から、投げ込みは50のまま残し（制球の伸びと技巧派を守る・
+    // 2026-12-06 オーナー判断）、打撃と遠投から削った。割合は growth-shape（--mix・--plan）で選んだ（PR #2116 に表）。
     private static readonly (TrainingMenu Menu, double Weight)[] BalancedBaseTable =
     {
-        (TrainingMenu.Batting, 2), (TrainingMenu.Pitching, 1), (GroupDefense, 1),
-        (TrainingMenu.BaseRunning, 1), (TrainingMenu.Strength, 1), (TrainingMenu.Throwing, 1),
+        (TrainingMenu.Batting, 7), (TrainingMenu.Pitching, 5), (GroupDefense, 4),
+        (TrainingMenu.BaseRunning, 4), (TrainingMenu.Strength, 4), (TrainingMenu.Throwing, 3),
     };
 
-    // 土台に足す投手の練習（issue #2085）。週300分で球速練習20分・変化球練習10分（合わせて1/10）になる重み
-    // （300分＝30刻みを重み合計8で割る: 球速 2.5→2刻み・変化球 1.25→1刻み。土台は打撃80・投げ込み40・守備40・走塁40・筋力40・遠投30）。
-    // 既定のまま3年育てた投手の最速・キレが伸びない（#2065 の実測で +0.1km/h・−0.3）のを、野手の伸びをあまり削らずに直す
-    // いちばん小さい割合を growth-shape（--mix）で選んだ（PR #2116 に表）。土台の後ろに置く＝端数の刻みは土台が先に取る。
+    // 土台に足す投手の練習（issue #2085）。既定のまま3年育てた投手の最速・キレが伸びない（#2065 の実測で +0.1km/h・−0.3）のを直す。
+    // 表の先頭に置く＝練習時間が少ないとき（250分など）も端数の刻みを先に取り、0分にならない。
     private static readonly (TrainingMenu Menu, double Weight)[] BalancedPitchingTouch =
     {
-        (TrainingMenu.VelocityTraining, 2.0 / 3.0), (TrainingMenu.BreakingBall, 1.0 / 3.0),
+        (TrainingMenu.VelocityTraining, 2), (TrainingMenu.BreakingBall, 1),
     };
 
-    private static readonly (TrainingMenu Menu, double Weight)[] Balanced = Concat(BalancedBaseTable, BalancedPitchingTouch);
+    private static readonly (TrainingMenu Menu, double Weight)[] Balanced = Concat(BalancedPitchingTouch, BalancedBaseTable);
 
     private static (TrainingMenu Menu, double Weight)[] Concat(
         (TrainingMenu Menu, double Weight)[] a, (TrainingMenu Menu, double Weight)[] b)

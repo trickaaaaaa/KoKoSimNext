@@ -70,6 +70,28 @@ public static class GrowthShape
         });
     }
 
+    /// <summary>
+    /// 週300分のときの配分をそのまま書いた当て方（比較用・issue #2085）。<paramref name="minutes"/> のメニュー名は
+    /// <see cref="TrainingMenu"/> の名前か <c>Defense</c>（本人のふだんの守備練習）。施設で時間が変わったら同じ割合で増減する（10分刻み）。
+    /// </summary>
+    public static Regimen FixedPlan(string label, IReadOnlyList<(string Menu, int Minutes)> minutes)
+    {
+        var id = "plan:" + string.Join(",", minutes.Select(m => $"{m.Menu}={m.Minutes}"));
+        foreach (var (menu, _) in minutes)
+            if (menu != "Defense" && !Enum.TryParse<TrainingMenu>(menu, out _))
+                throw new ArgumentException($"--plan のメニューが TrainingMenu に無い: {menu}");
+        return new Regimen(id, label, (p, _, budget, _) =>
+        {
+            var allocations = minutes
+                .Select(m => new MenuAllocation(
+                    m.Menu == "Defense" ? DefenseGroups.HomeMenu(p, null) : Enum.Parse<TrainingMenu>(m.Menu),
+                    (int)Math.Round(m.Minutes * budget / 300.0 / TrainingPresets.StepMinutes) * TrainingPresets.StepMinutes))
+                .Where(a => a.Minutes > 0)
+                .ToArray();
+            return new TrainingPlan { Preset = TrainingPreset.Custom, Allocations = allocations };
+        });
+    }
+
     /// <summary>指定したメニューだけを等分で練習する当て方（1つなら集中育成）。</summary>
     public static Regimen Only(params TrainingMenu[] menus)
     {
@@ -729,6 +751,9 @@ public static class GrowthShape
         public string? CoefficientsPath { get; init; }
         /// <summary>バランス型に球速・変化球を足す量の候補（週300分のときの分・issue #2085）。強さの比較にも入れる。</summary>
         public IReadOnlyList<(int Velocity, int Breaking)> Mixes { get; init; } = Array.Empty<(int, int)>();
+        /// <summary>週300分のときの配分を書いた比べる当て方（<see cref="FixedPlan"/>・issue #2085）。強さの比較にも入れる。</summary>
+        public IReadOnlyList<(string Label, IReadOnlyList<(string Menu, int Minutes)> Minutes)> Plans { get; init; }
+            = Array.Empty<(string, IReadOnlyList<(string, int)>)>();
     }
 
     public sealed record Result(Options Options, GrowthShapeTargets Targets, IReadOnlyList<Cohort> Cohorts,
@@ -759,7 +784,8 @@ public static class GrowthShape
     {
         var ctx = BuildContext(o.CoefficientsPath);
         var cohorts = new List<Cohort>();
-        var mixes = o.Mixes.Select(m => BalancedMix(m.Velocity, m.Breaking)).ToList();
+        var mixes = o.Mixes.Select(m => BalancedMix(m.Velocity, m.Breaking))
+            .Concat(o.Plans.Select(p => FixedPlan(p.Label, p.Minutes))).ToList();
         var withTeams = new[] { Auto.Id, RoleAuto.Id, Strengths.Id }.Concat(mixes.Select(m => m.Id)).ToArray();
         foreach (var r in Regimens(targets).Concat(mixes))
             cohorts.Add(Grow(r, o.Schools, o.Years, o.Seed, ctx, o.GamesPerSchool > 0 && withTeams.Contains(r.Id)));
@@ -842,6 +868,9 @@ public static class GrowthShape
         sb.AppendLine("- 育成は SeasonEngine の週次育成（実ゲームと同じ式）。能力は台帳（AbilityCatalog）の全能力を、試合で使う形（ToPlayer・怪我/スランプの下げは外す・守備は一番得意な位置）で読む");
         sb.AppendLine(C, $"- 型の上位／下位＝母集団の中の上位／下位 {r.Targets.Quantile * 100:0}%。残る割合＝卒業時の割合 ÷ 入学時の割合。赤の判定は集中育成の行だけ（基準 {r.Targets.MinSurvival:0.0#} 以上・Heavy は 2000校×2シードの平均）。お任せ・役割ごとのお任せは表示のみ");
         sb.AppendLine("- 役割ごとのお任せ＝投手寄りは投手お任せ・野手寄りは野手お任せ（比較用・#2085）");
+        if (o.Plans.Count > 0)
+            sb.AppendLine("- 配分の名前の行（--plan）＝週300分のときの配分をそのまま書いた当て方（#2085）: "
+                          + string.Join("／", o.Plans.Select(p => p.Label + "＝" + string.Join("・", p.Minutes.Select(m => $"{m.Menu} {m.Minutes}")))));
         if (o.Mixes.Count > 0)
             sb.AppendLine("- 土台＋球速N分・変化球M分＝バランス型の土台（球速・変化球を足す前）に週300分あたりの分を足した当て方（--mix・#2085）。今のお任せは 土台＋球速20分・変化球10分");
         sb.AppendLine("- 相関は全員（投手寄り・野手寄りを混ぜた）のピアソン相関。表示のみで赤にしない（2026-12-05 オーナー決定）");
