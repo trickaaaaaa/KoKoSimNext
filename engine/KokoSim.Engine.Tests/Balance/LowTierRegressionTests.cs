@@ -27,6 +27,9 @@ public sealed class LowTierRegressionTests
     /// <summary>ほぼ互角(40) / 1ティア上(50) / 2ティア上(60)。勾配は 40→50→60 の比で見る。</summary>
     private static readonly double[] Ladder = { 40.0, 50.0, 60.0 };
 
+    /// <summary>D(50) の完封され率を判定する試合数（issue #2090。400試合だと揺れ ±1.8pt で上限 0.20 に余裕が無い）。</summary>
+    private const int ShutoutGamesVsD50 = 2000;
+
     [Theory]
     [InlineData(42UL)]
     [InlineData(2024UL)]
@@ -52,8 +55,15 @@ public sealed class LowTierRegressionTests
             $"自校の得点 vs C(60) {c60.AwayRunsPerGame:F2} が帯外");
 
         // 体験の主指標。校正前は 21.2% / 40.3% で、どちらも帯の上限を大きく超える。
-        Assert.True(targets.ManagerShutoutRateVsD50.Contains(d50.AwayShutoutRate),
-            $"自校の完封され率 vs D(50) {d50.AwayShutoutRate:P1} が帯外");
+        // D(50) の完封され率だけは D(50) のセルを 2000試合で測り直して判定する（issue #2090・2026-12-06 オーナー決定）。
+        // 400試合の揺れ ±1.8pt では上限 0.20 に余裕が無く、特殊能力の抽選の並びが変わっただけで seed2024 が 20.75% で赤くなった
+        // （同じ seed の main は 16.75%・2000試合なら seed7 で main 16.05%／#2090 後 16.35%）。2000試合なら揺れは ±0.8pt 程度。
+        // 2000試合の実測（#2090 後）: seed2024 17.65%・得点 3.00／seed42 16.05%・得点 3.02。
+        // セルのシードは強度ごとに独立（seed+9000+強度）なので、ほかのセル・得点の判定・勾配は 400試合のまま変わらない。
+        var d50Wide = TierMatchupSimulation.MeasureManagerLadder(
+            games: ShutoutGamesVsD50, seed, coeffPath, new RosterCoefficients(), new[] { 50.0 })[0];
+        Assert.True(targets.ManagerShutoutRateVsD50.Contains(d50Wide.AwayShutoutRate),
+            $"自校の完封され率 vs D(50) {d50Wide.AwayShutoutRate:P1}（{ShutoutGamesVsD50}試合）が帯外");
         Assert.True(targets.ManagerShutoutRateVsC60.Contains(c60.AwayShutoutRate),
             $"自校の完封され率 vs C(60) {c60.AwayShutoutRate:P1} が帯外");
 
