@@ -15,6 +15,10 @@
   python3 tools/verify-editor.py refresh --timeout 600
 終了コード: 0＝使える（最後の行に unity_instance に渡す ID を出す）／1＝時間切れ／2＝引数の誤り。
 成功したら、以後の MCP 呼び出しは必ず `unity_instance` にこの ID を渡すか set_active_instance で選ぶこと。
+
+verify で Play 中の撮影・通し確認の終わりを待つのは `bash tools/wait-unity-harness.sh --verify '<結果の行>'`。
+verify のログは Editor.log とは限らない（メインのエディタが後から起動していると Editor-prev.log）ので、
+`--verify` で verify の Unity が開いているログを lsof で引かせる（issue #2128）。
 """
 import argparse
 import json

@@ -89,6 +89,11 @@
      - どちらも呼ぶとすぐ返り、Play に入って撮って抜ける。終わりは `screenshots/_capture-run.txt`／`screenshots/_screen-run.txt`
        （verify 側＝`/Users/seiya.oda/Unity/KoKoSimNext-verify/screenshots/`）ができるまで前面で待つ。
        `screenshots/<id>/summary.json` の errors が空で DONE であることと、書体監査（font_audit の「許可外: なし」）を確かめる
+     - 途中で止まった（Play 中のリロード・例外・Play が抜けた）ことに気づけるよう、待つのは
+       `bash tools/wait-unity-harness.sh --verify '\[capture\] 終了' 600`（データ画面は `'\[screen-capture\] 終了'`）で前面で行う。
+       **`--verify` を必ず付ける**（メインのエディタも動いていると verify のログは Editor-prev.log 側にあり、
+       付けないとメインのログを見て待ってしまう・issue #2128）。Play に入るときのリロードは止まりにしない。
+       終了コード0以外（STALL）なら Play を止めてやり直す
      - 足したレシピは PR に含める（次に同じ画面を確かめる人がそのまま使える）
    - UI の見た目確認: `docs/design/UI-BUILD-METHOD.md` のスクショ手順に従う。要点:
      - スクショは **Play モード中**に撮る（`manage_editor` で Play 開始、`Application.runInBackground=true` を確保）
