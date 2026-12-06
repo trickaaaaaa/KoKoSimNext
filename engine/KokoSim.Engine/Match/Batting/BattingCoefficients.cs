@@ -274,6 +274,14 @@ public sealed record BattingCoefficients
     /// <summary>腕の振りの実効Lv 1あたりの、変化球の空振り対数オッズの上昇。</summary>
     public double ArmDeceptionWhiffPerLevel { get; init; } = 0.030;
 
+    // --- リリースの高さ（投げ方の癖・issue #2078・2026-12-05 オーナー承認） ---
+    /// <summary>
+    /// リリースの高さのずれによる入射角の変化（<see cref="Pitching.ReleaseHeight.ApproachAngleShiftDeg"/>・＋＝急に入る）1°あたりの、
+    /// 空振り対数オッズの変化。項＝これ×(−Δ入射角)×着弾の高さ（ゾーン中心0・縁±1）＝高いリリースは高めの空振り↓・低めの空振り↑。
+    /// 大きさ「中」＝1σ（0.12m）で縁の球に ±0.10 logit。値の根拠は data/coefficients.yaml のコメント。0＝無効。
+    /// </summary>
+    public double ReleaseHeightWhiffPerApproachDeg { get; init; } = 0.2435;
+
     /// <summary>
     /// コンタクトのうちファウルになる割合。方位角が±45°を越えて幾何的にファウルになる分は別枠で、
     /// issue #262 で打球方向が広がった結果その別枠が増えたため、ここを 0.40→0.35 に下げて総ファウル率を保つ。

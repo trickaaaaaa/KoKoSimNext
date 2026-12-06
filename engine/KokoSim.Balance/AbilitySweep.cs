@@ -307,6 +307,14 @@ public static class AbilitySweep
         // 同じ PitchSpinLines。相手（ID 無し）は行を持たない。先攻・後攻で向きが変わるので2通り作っておく。
         var spinsAway = metrics ? PitchSpinLines.Of(f, true, ctx.Pitching, ctx.Batting.AbilityEffect) : null;
         var spinsHome = metrics ? PitchSpinLines.Of(f, false, ctx.Pitching, ctx.Batting.AbilityEffect) : null;
+        // 投げ方の行（E3・E6〜E8 の元・issue #2078 でリリースの高さの副指標 E7 を見るために足した）。実ゲームと同じ PitcherReleaseLines の1人の行。
+        // チーム全員が同じ ID なので、チームの行（ベンチ入りの先頭）では野手の値になる＝投手（先発＝DH制の先発投手か打順の投手）の行を1つだけ載せる。
+        IReadOnlyList<PitcherReleaseLine>? ReleasesOf(bool away)
+            => metrics && (f.StartingPitcher ?? f.BenchEntry.FirstOrDefault(p => p.Position == FieldPosition.Pitcher)) is { } sp
+                ? new[] { PitcherReleaseLines.Of(sp, away, AbilityMetricMatrix.TeamPlayerId, ctx.Pitching, ctx.Mound) }
+                : Array.Empty<PitcherReleaseLine>();
+        var releasesAway = ReleasesOf(true);
+        var releasesHome = ReleasesOf(false);
 
         var root = new Xoshiro256Random(seed);
         var forks = new IRandomSource[games];
@@ -326,7 +334,11 @@ public static class AbilitySweep
                 AddSide(local.F, r, away: focusAway);
                 AddSide(local.O, r, away: !focusAway);
                 if (logs is not null)
-                    logs[i] = GameEventFactory.From(r, AbilityMetricMatrix.HeaderFor(i, focusAway) with { Spins = focusAway ? spinsAway! : spinsHome! });
+                    logs[i] = GameEventFactory.From(r, AbilityMetricMatrix.HeaderFor(i, focusAway) with
+                    {
+                        Spins = focusAway ? spinsAway! : spinsHome!,
+                        Releases = focusAway ? releasesAway! : releasesHome!,
+                    });
                 // 延長上限まで行って決着しない試合（引き分け）＝極端な値で試合が終わらなくなっていないかの目安
                 var capped1 = r.AwayRuns == r.HomeRuns
                               && Math.Max(r.AwayLineScore.Count, r.HomeLineScore.Count) >= ctx.MaxInnings ? 1L : 0L;
