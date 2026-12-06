@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using KokoSim.Engine.Nation.Tournaments;
+using KokoSim.Engine.Players;
 using UnityEngine;
 
 namespace KokoSim.Unity.Shell
@@ -35,7 +37,8 @@ namespace KokoSim.Unity.Shell
             try
             {
                 var path = DataFiles.Describe(RelativePath);
-                if (DataFiles.TryReadText(RelativePath, out var text)) return PreviewPhrasesParser.Parse(text);
+                if (DataFiles.TryReadText(RelativePath, out var text))
+                    return PreviewPhrasesParser.Parse(text).WithSkillNames(SkillNames());
                 Debug.LogWarning($"[展望の文言] Resources に preview-phrases.yaml が無い（{path}）。最小語彙で継続。");
             }
             catch (Exception e)
@@ -43,6 +46,21 @@ namespace KokoSim.Unity.Shell
                 Debug.LogWarning($"[展望の文言] 読込失敗（{e.Message}）。最小語彙で継続。");
             }
             return PreviewPhrases.Fallback;
+        }
+
+        /// <summary>
+        /// 注目選手の紹介に書く特殊能力の表示名（data/skills.yaml・issue #2099）。カタログに無い（enum 名に落ちる）ものは
+        /// 載せない＝紹介文に enum 名を出さない。
+        /// </summary>
+        private static Dictionary<Skill, string> SkillNames()
+        {
+            var names = new Dictionary<Skill, string>();
+            foreach (Skill s in Enum.GetValues(typeof(Skill)))
+            {
+                var name = SkillCatalogProvider.Name(s);
+                if (!string.IsNullOrEmpty(name) && name != s.ToString()) names[s] = name;
+            }
+            return names;
         }
     }
 }

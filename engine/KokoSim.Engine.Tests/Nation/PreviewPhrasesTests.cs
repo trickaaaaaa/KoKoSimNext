@@ -31,10 +31,23 @@ public sealed class PreviewPhrasesTests
     private static readonly string[] Profiles =
         { "balanced.strong", "balanced.weak", "spike.bat", "spike.pitch", "spike.def", "hole.bat", "hole.pitch", "hole.def" };
     private static readonly string[] Styles = { "smallball", "power", "defense", "total", "ace", "standard" };
+    /// <summary>水準で見出しを分ける特徴（見える能力・エースの球質タイプ）。</summary>
     private static readonly string[] Traits =
-        { "power", "contact", "speed", "arm", "eye", "glove", "ace.power", "ace.finesse", "ace.soft", "ace.balanced",
+        { "power", "contact", "speed", "steal", "running", "arm", "accuracy", "glove", "catch", "bunt", "mental",
+          "ace.power", "ace.finesse", "ace.soft", "ace.balanced",
           "ace.flamethrower", "ace.pinpoint", "ace.artist" };   // 尖った型（issue #908）
+    /// <summary>成績で選ぶ特徴（見出しは水準で分けない・issue #2099）。</summary>
+    private static readonly string[] StatTraits = { "hr", "avg", "sb", "eye" };
     private static readonly string[] Levels = { "star", "solid", "modest" };
+    /// <summary>材料の一文の置き場（issue #2099）。</summary>
+    private static readonly string[] NoteKeys =
+    {
+        "school.note.veteran", "school.note.young", "school.note.staff.deep", "school.note.staff.ace",
+        "school.note.staff.stat.ace", "school.note.staff.stat.relay", "school.note.ace.kmh", "school.note.ace.era",
+        "school.note.ace.k", "school.note.run", "school.note.defense", "school.note.stat.hr", "school.note.stat.avg",
+        "school.note.stat.sb", "school.note.stat.runs",
+        "player.note.skill", "player.note.ace.stamina", "player.note.ace.fastball", "player.note.ace.repertoire",
+    };
 
     /// <summary>組み立てが参照しうる置き場の全部。</summary>
     private static IEnumerable<string> AllKeys()
@@ -49,8 +62,23 @@ public sealed class PreviewPhrasesTests
             foreach (var l in Levels) yield return $"player.head.{t}.{l}";
             yield return "player.body." + t;
         }
+        foreach (var t in StatTraits)
+        {
+            yield return "player.head." + t;
+            yield return "player.body." + t;
+        }
         for (var g = 1; g <= 3; g++) yield return "player.tail.g" + g;
         yield return "player.tail.senior2";
+        foreach (var k in NoteKeys) yield return k;
+    }
+
+    /// <summary>書いた材料の置き場は、組み立てが実際に参照する名前（PreviewWriter の表）と一致する。</summary>
+    [Fact]
+    public void TraitLists_MatchTheWriter()
+    {
+        Assert.Equal(PreviewWriter.AbilityTraits.Select(t => t.Trait).OrderBy(x => x),
+            Traits.Where(t => !t.StartsWith("ace.")).OrderBy(x => x));
+        Assert.Equal(PreviewWriter.StatTraits.Select(t => t.Trait).OrderBy(x => x), StatTraits.OrderBy(x => x));
     }
 
     [Fact]
@@ -82,6 +110,30 @@ public sealed class PreviewPhrasesTests
         foreach (var l in Levels)
         foreach (var tail in new[] { "g1", "g2", "g3", "senior2" })
             Assert.True(N($"player.head.{t}.{l}") * N("player.body." + t) * N("player.tail." + tail) >= 320, $"{t}/{l}/{tail}");
+        foreach (var t in StatTraits)
+        foreach (var tail in new[] { "g1", "g2", "g3", "senior2" })
+            Assert.True(N($"player.head.{t}") * N("player.body." + t) * N("player.tail." + tail) >= 320, $"{t}/{tail}");
+        // 材料の一文は被らない保証に関わらないが、同じ材料の学校が並んでも同じ一文が続かないよう4本以上
+        foreach (var k in NoteKeys) Assert.True(N(k) >= 4, k);
+    }
+
+    /// <summary>
+    /// 成績の数字・{period}（「県予選では」）は、成績で選ぶ特徴の見出しと成績の材料にだけ書く。
+    /// 成績の無い大会でも使う部品に書くと「県予選では」が空のまま出る。
+    /// </summary>
+    [Fact]
+    public void Yaml_StatPlaceholders_OnlyInStatPools()
+    {
+        bool StatPool(string k) => StatTraits.Any(t => k == "player.head." + t)
+            || k.StartsWith("school.note.stat.") || k.StartsWith("school.note.staff.stat.")
+            || k is "school.note.ace.era" or "school.note.ace.k";
+        foreach (var k in Phrases.Keys)
+        foreach (var line in Phrases.Pool(k))
+        {
+            if (StatPool(k)) Assert.Contains("{period}", line);
+            else
+                foreach (var w in new[] { "{period}", "{stat}" }) Assert.False(line.Contains(w), $"{k}:「{line}」に {w}");
+        }
     }
 
     /// <summary>
@@ -235,7 +287,7 @@ public sealed class PreviewPhrasesTests
         var senior2 = Phrases.Pool("player.tail.senior2");
         var banned = new[] { "上級生を押しのけ", "最上級生に負けない", "2年生ながら", "2年生にして", "2年生らしからぬ" };
         var player = new KokoSim.Engine.Players.Player { Grade = 2 };
-        foreach (var trait in Traits)
+        foreach (var trait in Traits.Concat(StatTraits))
         for (var seed = 1; seed <= 40; seed++)
         for (var year = 1; year <= 3; year++)
         {

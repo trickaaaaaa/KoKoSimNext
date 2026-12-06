@@ -8,8 +8,24 @@ namespace KokoSim.Engine.Nation.Tournaments;
 public sealed class PreviewPhrases
 {
     private readonly IReadOnlyDictionary<string, IReadOnlyList<string>> _pools;
+    private readonly IReadOnlyDictionary<Players.Skill, string>? _skillNames;
 
-    public PreviewPhrases(IReadOnlyDictionary<string, IReadOnlyList<string>> pools) => _pools = pools;
+    public PreviewPhrases(IReadOnlyDictionary<string, IReadOnlyList<string>> pools,
+        IReadOnlyDictionary<Players.Skill, string>? skillNames = null)
+    {
+        _pools = pools;
+        _skillNames = skillNames;
+    }
+
+    /// <summary>
+    /// 特殊能力の表示名（data/skills.yaml の name）を持たせた写し（issue #2099）。注目選手の紹介に見える特殊能力を
+    /// 書くとき {skill} に入る。持たせなければ特殊能力は書かない（enum 名を画面に出さない）。
+    /// </summary>
+    public PreviewPhrases WithSkillNames(IReadOnlyDictionary<Players.Skill, string> names) => new(_pools, names);
+
+    /// <summary>特殊能力の表示名。名前を持っていなければ null。</summary>
+    public string? SkillName(Players.Skill skill)
+        => _skillNames is not null && _skillNames.TryGetValue(skill, out var n) && !string.IsNullOrEmpty(n) ? n : null;
 
     /// <summary>YAML に書かれた置き場の名前（テストの網羅確認用）。</summary>
     public IEnumerable<string> Keys => _pools.Keys;
@@ -30,6 +46,7 @@ public sealed class PreviewPhrases
         if (key.StartsWith("school.body.")) return new[] { "{strong}が持ち味。" };
         if (key == "player.intro") return new[] { "注目は{grade}年の{name}。" };
         if (key.StartsWith("player.head.")) return new[] { "チームの注目選手。" };
+        // 材料の一文（issue #2099）は語彙が無ければ書かない（空文字）
         return new[] { "" };
     }
 }
