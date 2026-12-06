@@ -15,19 +15,7 @@ public enum InsightTopic
     Personality,       // 「〜な性格かもしれない」（性格の軸1つの示唆, 設計書23 §1.5。4軸そろうとタイプ名が判明）
     HiddenSkill,       // 隠しスキルに気づいた（即開示・issue #1471）。HiddenSkill に何のスキルか入る
     PitcherSense,      // 「投手のセンスは〜くらいに見える」（投手センスの見立て・issue #1472）。PitcherSenseReading に見立て
-    HiddenAbilityGrowth, // 見えない能力（選球眼・弾道）の伸びの気づき（issue #1914）。HiddenGrowth に何が変わったように見えるか
     AbilityGrowthAptitude, // 「〜は(能力名)が伸びやすいかもしれない」（能力ごとの伸びやすさの示唆・issue #2066）。Domain に能力名
-}
-
-/// <summary>
-/// 見えない能力（弾道・選球眼）で「最近変わったように見える」こと（issue #1914）。数字は出さない。
-/// 弾道は上がる方向（フライ）と下がる方向（ゴロ）で言い方が違う。
-/// </summary>
-public enum HiddenGrowthKind
-{
-    Discipline,  // 選球眼が伸びた＝ボール球に手を出さなくなってきた
-    LaunchUp,    // 弾道が上がった＝打球が上がるようになってきた
-    LaunchDown,  // 弾道が下がった＝打球が低く転がるようになってきた
 }
 
 /// <summary>
@@ -68,11 +56,6 @@ public sealed record InsightNotice(DevelopingPlayer Player, InsightTopic Topic, 
     /// 部員の <see cref="DevelopingPlayer.PitcherSenseReading"/> にも記録済み。他の話題では null。
     /// </summary>
     public int? PitcherSenseReading { get; init; }
-
-    /// <summary>
-    /// <see cref="InsightTopic.HiddenAbilityGrowth"/> のとき、変わったように見えること（読み違えなら実際とは別のこと）。他の話題では null。
-    /// </summary>
-    public HiddenGrowthKind? HiddenGrowth { get; init; }
 }
 
 /// <summary>気づきの係数（設計書03 §5.6）。🟡頻度・精度カーブは検証で調整。</summary>
@@ -116,13 +99,29 @@ public sealed record InsightCoefficients
     public double PitcherSenseTopicProb { get; init; } = 0.25;
     /// <summary>読み違えたときに見立てがずれる幅（表示Lv。上下どちらかへ）。おおむねランク1〜2つぶん。</summary>
     public int PitcherSenseMisreadOffset { get; init; } = 15;
-    /// <summary>
-    /// 見えない能力（選球眼・弾道）が最近動いた選手について、それを話題にする確率（issue #1914）。
-    /// 動いていない選手には引かない（乱数列は動いた選手だけが消費する）。
-    /// </summary>
-    public double HiddenAbilityGrowthTopicProb { get; init; } = 0.5;
-    /// <summary>「最近」の幅＝成長推移（月の頭の記録）をこの点数さかのぼった時点と今を比べる（約2〜3か月）。</summary>
-    public int HiddenGrowthLookbackSamples { get; init; } = 3;
+    // --- 見えない能力（選球眼・弾道・球威）の伸びの言葉（issue #2068・HiddenGrowthWordModel）。気づき（育成眼の抽選）とは別の経路 ---
+    /// <summary>「少し」伸びたと言葉にする伸び（表示Lv。前に言葉にしたときの値から・育成眼50時）。</summary>
+    public int HiddenWordSmallGain { get; init; } = 5;
+    /// <summary>「はっきり」伸びたと言葉にする伸び（育成眼50時）。</summary>
+    public int HiddenWordBigGain { get; init; } = 10;
+    /// <summary>育成眼が50から1上がるごとに「少し」の閾値が下がる量（育成眼が高いほど早く気づく。言葉の正しさは変わらない）。</summary>
+    public double HiddenWordSmallPerTalentEye { get; init; } = 0.05;
+    /// <summary>同・「はっきり」の閾値が下がる量。</summary>
+    public double HiddenWordBigPerTalentEye { get; init; } = 0.075;
+    /// <summary>個別指導で指名中の選手は「少し」の閾値がさらに下がる量。</summary>
+    public int HiddenWordNominatedSmallReduce { get; init; } = 1;
+    /// <summary>同・「はっきり」の閾値がさらに下がる量。</summary>
+    public int HiddenWordNominatedBigReduce { get; init; } = 2;
+    /// <summary>「少し」の閾値の下限（これ未満には下げない）。</summary>
+    public int HiddenWordSmallMin { get; init; } = 2;
+    /// <summary>同じ選手・同じ能力で次に言葉にするまであける週数。</summary>
+    public int HiddenWordCooldownWeeks { get; init; } = 4;
+    /// <summary>見えない能力の言葉を通知フィードに出す件数の上限（週あたり。あふれた分は翌週へ回る）。</summary>
+    public int HiddenWordFeedPerWeek { get; init; } = 2;
+    /// <summary>見えない能力の「はっきり」をノベルにする本数の上限（週あたり・チーム全体）。</summary>
+    public int HiddenWordNovelPerWeek { get; init; } = 1;
+    /// <summary>覚醒・大舞台などで一度に動いた量がこれ以上なら、結果行の言葉を「はっきり」にする。</summary>
+    public int HiddenWordEventBigGain { get; init; } = 5;
     /// <summary>
     /// 能力ごとの伸びやすさ（issue #2066）がもっとも高い能力を話題にする確率。該当（下記しきい値超）が無い選手には引かない。
     /// </summary>
@@ -194,21 +193,6 @@ public static class InsightModel
             var skill = hidden[rng.NextInt(0, hidden.Count)];
             p.Skills = p.Skills.Reveal(skill);
             return new InsightNotice(p, InsightTopic.HiddenSkill, "", accurate) { HiddenSkill = skill };
-        }
-
-        // 見えない能力（選球眼・弾道）の伸び（issue #1914）: 数字を見せない代わりに、練習の手応えを気づきで知らせる。
-        // 最近（成長推移の数点前から今まで）に実際に動いた選手にだけ、乱数を引く。読み違えのときは実際と別のことに見える。
-        var moved = HiddenGrowthsOf(p, c);
-        if (moved.Count > 0 && rng.NextDouble() < c.HiddenAbilityGrowthTopicProb)
-        {
-            var actual = moved.Count == 1 ? moved[0] : moved[rng.NextInt(0, moved.Count)];
-            var shown = actual;
-            if (!accurate)
-            {
-                var others = ((HiddenGrowthKind[])Enum.GetValues(typeof(HiddenGrowthKind))).Where(k => k != actual).ToArray();
-                shown = others[rng.NextInt(0, others.Length)];
-            }
-            return new InsightNotice(p, InsightTopic.HiddenAbilityGrowth, "", accurate) { HiddenGrowth = shown };
         }
 
         // 話題を選ぶ: 成長中の兆し > 性格 > 伸びしろの高低 > 成長タイプ。
@@ -283,23 +267,6 @@ public static class InsightModel
             var domain = accurate ? lowDomain : highDomain;
             return new InsightNotice(p, InsightTopic.LowGrowthDomain, domain, accurate);
         }
-    }
-
-    /// <summary>
-    /// 最近動いた見えない能力（成長推移の <see cref="InsightCoefficients.HiddenGrowthLookbackSamples"/> 点前と今の差）。
-    /// 選球眼は伸びたとき、弾道は上がった・下がったときに載る。記録の無い選手（AI校など）は空。読むだけで状態は変えない。
-    /// </summary>
-    internal static List<HiddenGrowthKind> HiddenGrowthsOf(DevelopingPlayer p, InsightCoefficients c)
-    {
-        var list = new List<HiddenGrowthKind>(2);
-        var h = p.History;
-        if (h.Count == 0) return list;
-        var baseline = h[Math.Max(0, h.Count - Math.Max(1, c.HiddenGrowthLookbackSamples))];
-        if (p.Level(AbilityKind.Discipline) > baseline.Level(AbilityKind.Discipline)) list.Add(HiddenGrowthKind.Discipline);
-        var launch = p.Level(AbilityKind.LaunchTendency) - baseline.Level(AbilityKind.LaunchTendency);
-        if (launch > 0) list.Add(HiddenGrowthKind.LaunchUp);
-        else if (launch < 0) list.Add(HiddenGrowthKind.LaunchDown);
-        return list;
     }
 
     /// <summary>

@@ -324,6 +324,13 @@ public sealed class DevelopingPlayer
     /// </summary>
     public List<AbilitySample> History { get; } = new();
 
+    /// <summary>
+    /// 見えない能力（選球眼・弾道・球威）の伸びを前に言葉にしたときの値と通算週（issue #2068・<see cref="HiddenGrowthWordModel"/>）。
+    /// 次の言葉は、ここからの伸びで決まる。無い能力は最初の判定で今の値を置く（そのときは言葉にしない）。
+    /// 自校の部員にしか付かない（AI校の選手は空のまま）。
+    /// </summary>
+    public Dictionary<AbilityKind, HiddenWordMark> HiddenWordMarks { get; } = new();
+
     /// <summary>特殊能力（設計書10）。生成時保有＋後天取得。set 可（習得・気づきイベント）。</summary>
     public Players.SkillSet Skills { get; set; } = Players.SkillSet.Empty;
 
@@ -533,6 +540,7 @@ public sealed class DevelopingPlayer
         }
         clone.LearnedPitches.AddRange(LearnedPitches);
         clone.History.AddRange(History);   // 点は不変 record なので浅い複製で足りる
+        foreach (var kv in HiddenWordMarks) clone.HiddenWordMarks[kv.Key] = kv.Value;
 
         return clone;
     }

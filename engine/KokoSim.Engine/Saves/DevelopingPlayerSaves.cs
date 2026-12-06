@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Saves.Json;
@@ -126,11 +127,39 @@ internal static class DevelopingPlayerSaves
         // 成長推移（v34・issue #1027）。1点＝[学年, 週, 全能力レベル…]。記録があるときだけ書く
         // ＝AI校の選手（空）にキーを足してセーブを膨らませない。
         if (p.History.Count > 0) obj.Add("hist", HistoryToJson(p.History));
+        // 見えない能力の伸びを前に言葉にしたときの印（issue #2068）。1行＝[能力名, 値, 通算週]。印があるときだけ書く＝版数は上げず、
+        // キーが無い旧セーブは印なしで読む（次の週次判定が今の値を印にする）。
+        if (p.HiddenWordMarks.Count > 0) obj.Add("hiddenWordMarks", HiddenWordMarksToJson(p.HiddenWordMarks));
         // 隠し能力（親 issue #2043）。版数を上げない: キーが無い・行が欠けた選手は SaveCodec が HiddenTraitSaveFill で埋める。
         if (p.Hidden.Count > 0) obj.Add("hiddenTraits", HiddenTraitSaves.ToJson(p.Hidden));
         // 怪物（issue #1468）。怪物のときだけ書く（大半の選手にキーを足さない）。旧セーブ（キー欠損）は None で読む＝版上げ不要。
         if (p.Phenom != PhenomType.None) obj.Add("phenom", EnumJson.Write(p.Phenom));
         return obj;
+    }
+
+    private static JsonArray HiddenWordMarksToJson(Dictionary<AbilityKind, HiddenWordMark> marks)
+    {
+        var arr = new JsonArray();
+        foreach (var kv in marks.OrderBy(kv => (int)kv.Key))
+        {
+            var row = new JsonArray();
+            row.Add(EnumJson.Write(kv.Key));
+            row.Add(JsonValue.Of(kv.Value.Level));
+            row.Add(JsonValue.Of(kv.Value.Week));
+            arr.Add(row);
+        }
+        return arr;
+    }
+
+    private static void HiddenWordMarksFromJson(JsonObject o, DevelopingPlayer p)
+    {
+        if (!o.Has("hiddenWordMarks")) return;
+        foreach (var v in o.Arr("hiddenWordMarks").Items)
+        {
+            var row = (JsonArray)v;
+            var k = EnumJson.Read<AbilityKind>(((JsonString)row[0]).Value);
+            p.HiddenWordMarks[k] = new HiddenWordMark(((JsonNumber)row[1]).AsInt(), ((JsonNumber)row[2]).AsInt());
+        }
     }
 
     private static JsonArray HistoryToJson(List<AbilitySample> history)
@@ -281,6 +310,7 @@ internal static class DevelopingPlayerSaves
             });
         }
 
+        HiddenWordMarksFromJson(o, p);
         HistoryFromJson(o, p);   // 能力を復元した後（欠けた列を今の値で埋めるため）
         if (o.Has("quirk")) PlayerSaves.QuirkFromJson(o.Arr("quirk")).ApplyTo(p);   // v59・issue #1975
         if (o.Has("hiddenTraits")) p.Hidden = HiddenTraitSaves.FromJson(o.Obj("hiddenTraits"));   // 親 issue #2043（版数なし）
