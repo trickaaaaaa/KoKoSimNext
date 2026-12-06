@@ -15,6 +15,7 @@ namespace KokoSim.Engine.Tests.Match.Game;
 /// 動きが無いと三塁手が守備位置に留まったまま、球だけが無人の三塁へ着いてアウトになる。
 /// issue #1418 で一塁手・二塁手のゴロは三塁へ転送しなくなり、転送が残るのは投手ゴロ（1-3 の後）などだけ＝600試合で
 /// 1件程度まで減った。標本を確保するため試合数を 3000 に増やし Heavy へ移した（数百試合以上は Heavy・issue #361）。
+/// issue #2131（打球の抗力・満初速 118.5）の後は 3000試合で4件まで減った＝6000試合。
 /// </summary>
 [Trait("Category", "Heavy")]
 public sealed class AdvanceRelayThirdCoverTests
@@ -24,7 +25,7 @@ public sealed class AdvanceRelayThirdCoverTests
     [Fact]
     public void RelayToThird_HasAFielderCoveringTheBaseBeforeTheThrowArrives()
     {
-        const int games = 3000;
+        const int games = 6000;
         var relays = new int[games];
         var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
         var third = new TimelinePoint(Field.ThirdBase.X, Field.ThirdBase.Z);

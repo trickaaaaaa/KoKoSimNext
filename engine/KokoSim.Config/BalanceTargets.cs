@@ -144,7 +144,8 @@ public sealed record LowTierTargets
     /// <summary>自校が完封される率（1ティア上）。校正前 0.212。</summary>
     public Band ManagerShutoutRateVsD50 { get; init; } = new(0.02, 0.2);
     /// <summary>自校が完封される率（2ティア上）。校正前 0.403。</summary>
-    public Band ManagerShutoutRateVsC60 { get; init; } = new(0.08, 0.32);
+    /// <remarks>上限 0.32→0.34（2026-12-06 オーナー承認・issue #2131。seed2024 で 32.3%）。</remarks>
+    public Band ManagerShutoutRateVsC60 { get; init; } = new(0.08, 0.34);
     /// <summary>表示1ティア（強度10ポイント）ごとの得点比＝勾配。校正前 0.42 / 校正後 0.61–0.67。</summary>
     public Band RunsRatioPerTier { get; init; } = new(0.52, 0.80);
 }
