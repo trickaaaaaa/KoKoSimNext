@@ -3777,6 +3777,9 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public float BattedElapsedSeconds => _battedT;
 
+        /// <summary>打球（インプレー・ファウル）を対決ビューで見せている最中か。倍速の球間の調整から打球の再生を外すのに使う（issue #2120）。</summary>
+        public bool BattedBallInFlight => _battedT >= 0f;
+
         /// <summary>検査用: 打球を見せ始めてから <paramref name="t"/> 秒の球の位置（ステージローカル）。打球でなければ null。</summary>
         public Vector3? BattedPointForCapture(float t) => _batted == null ? (Vector3?)null : BattedPointAt(t);
 
