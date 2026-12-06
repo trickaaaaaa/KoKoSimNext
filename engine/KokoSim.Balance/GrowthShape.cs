@@ -48,6 +48,28 @@ public static class GrowthShape
         Preset = PitcherRoleResolver.LeansPitcher(p, c) ? TrainingPreset.PitcherAuto : TrainingPreset.BatterAuto,
     });
 
+    /// <summary>
+    /// バランス型の土台（<see cref="TrainingPresets.BalancedBase"/>＝球速・変化球を足す前）に球速練習・変化球練習を足す当て方
+    /// （比較用・issue #2085）。足す量は週の練習時間 300 分のときの分（<paramref name="velocityMinutes"/>・<paramref name="breakingMinutes"/>・
+    /// 10 分刻み）で、施設で時間が増えたら同じ割合で増やす。土台は足した分だけ縮めて土台の重みで配る。
+    /// 今のお任せ（球速20分・変化球10分）は <c>BalancedMix(20, 10)</c> と 300 分で同じ配分になる（テストが見張る）。
+    /// </summary>
+    public static Regimen BalancedMix(int velocityMinutes, int breakingMinutes)
+    {
+        var id = $"mix:{velocityMinutes}:{breakingMinutes}";
+        var label = $"土台＋球速{velocityMinutes}分・変化球{breakingMinutes}分";
+        return new Regimen(id, label, (p, _, budget, _) =>
+        {
+            int Scaled(int minutes) => (int)Math.Round(minutes * budget / 300.0 / TrainingPresets.StepMinutes) * TrainingPresets.StepMinutes;
+            var vel = Scaled(velocityMinutes);
+            var brk = Scaled(breakingMinutes);
+            var allocations = TrainingPresets.ResolveTable(TrainingPresets.BalancedBase, budget - vel - brk, DefenseGroups.HomeMenu(p, null)).ToList();
+            if (vel > 0) allocations.Add(new MenuAllocation(TrainingMenu.VelocityTraining, vel));
+            if (brk > 0) allocations.Add(new MenuAllocation(TrainingMenu.BreakingBall, brk));
+            return new TrainingPlan { Preset = TrainingPreset.Custom, Allocations = allocations };
+        });
+    }
+
     /// <summary>指定したメニューだけを等分で練習する当て方（1つなら集中育成）。</summary>
     public static Regimen Only(params TrainingMenu[] menus)
     {
@@ -705,6 +727,8 @@ public static class GrowthShape
         public int JudgeSchools { get; init; }
         public IReadOnlyList<ulong> JudgeSeeds { get; init; } = new[] { 42UL, 7UL };
         public string? CoefficientsPath { get; init; }
+        /// <summary>バランス型に球速・変化球を足す量の候補（週300分のときの分・issue #2085）。強さの比較にも入れる。</summary>
+        public IReadOnlyList<(int Velocity, int Breaking)> Mixes { get; init; } = Array.Empty<(int, int)>();
     }
 
     public sealed record Result(Options Options, GrowthShapeTargets Targets, IReadOnlyList<Cohort> Cohorts,
@@ -735,8 +759,9 @@ public static class GrowthShape
     {
         var ctx = BuildContext(o.CoefficientsPath);
         var cohorts = new List<Cohort>();
-        var withTeams = new[] { Auto.Id, RoleAuto.Id, Strengths.Id };
-        foreach (var r in Regimens(targets))
+        var mixes = o.Mixes.Select(m => BalancedMix(m.Velocity, m.Breaking)).ToList();
+        var withTeams = new[] { Auto.Id, RoleAuto.Id, Strengths.Id }.Concat(mixes.Select(m => m.Id)).ToArray();
+        foreach (var r in Regimens(targets).Concat(mixes))
             cohorts.Add(Grow(r, o.Schools, o.Years, o.Seed, ctx, o.GamesPerSchool > 0 && withTeams.Contains(r.Id)));
         Cohort Of(string id) => cohorts.First(c => c.Regimen.Id == id);
         var auto = Of(Auto.Id);
@@ -745,12 +770,14 @@ public static class GrowthShape
         {
             shares.Add(Share(auto, a, targets.Quantile));
             shares.Add(Share(Of(RoleAuto.Id), a, targets.Quantile));
+            foreach (var m in mixes) shares.Add(Share(Of(m.Id), a, targets.Quantile));
             shares.Add(Share(Of(FromFocus(a.Focus).Id), a, targets.Quantile, judged: true));
         }
         var judged = o.JudgeSchools > 0 ? FocusSurvival(targets, o.JudgeSchools, o.JudgeSeeds, o.Years, ctx) : null;
         if (o.GamesPerSchool <= 0) return new Result(o, targets, cohorts, shares, null, null, judged);
 
-        var strength = CompareStrength(auto, new[] { Of(RoleAuto.Id), Of(Strengths.Id) }, o.GamesPerSchool, o.Seed, o.CoefficientsPath);
+        var strength = CompareStrength(auto, new[] { Of(RoleAuto.Id), Of(Strengths.Id) }.Concat(mixes.Select(m => Of(m.Id))).ToList(),
+            o.GamesPerSchool, o.Seed, o.CoefficientsPath);
         Diagnosis? diagnosis = null;
         if (o.DiagnoseGames > 0)
         {
@@ -815,6 +842,8 @@ public static class GrowthShape
         sb.AppendLine("- 育成は SeasonEngine の週次育成（実ゲームと同じ式）。能力は台帳（AbilityCatalog）の全能力を、試合で使う形（ToPlayer・怪我/スランプの下げは外す・守備は一番得意な位置）で読む");
         sb.AppendLine(C, $"- 型の上位／下位＝母集団の中の上位／下位 {r.Targets.Quantile * 100:0}%。残る割合＝卒業時の割合 ÷ 入学時の割合。赤の判定は集中育成の行だけ（基準 {r.Targets.MinSurvival:0.0#} 以上・Heavy は 2000校×2シードの平均）。お任せ・役割ごとのお任せは表示のみ");
         sb.AppendLine("- 役割ごとのお任せ＝投手寄りは投手お任せ・野手寄りは野手お任せ（比較用・#2085）");
+        if (o.Mixes.Count > 0)
+            sb.AppendLine("- 土台＋球速N分・変化球M分＝バランス型の土台（球速・変化球を足す前）に週300分あたりの分を足した当て方（--mix・#2085）。今のお任せは 土台＋球速20分・変化球10分");
         sb.AppendLine("- 相関は全員（投手寄り・野手寄りを混ぜた）のピアソン相関。表示のみで赤にしない（2026-12-05 オーナー決定）");
         sb.AppendLine();
 

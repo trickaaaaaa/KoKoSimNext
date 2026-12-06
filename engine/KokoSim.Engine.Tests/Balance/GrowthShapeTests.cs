@@ -72,6 +72,48 @@ public sealed class GrowthShapeTests
             $"球速練習だけで球速が伸びていない: {velocityVelocity:+0.0}km/h（お任せ {velocityAuto:+0.0}km/h）");
     }
 
+    /// <summary>
+    /// issue #2085: お任せ（バランス型）で3年育てた投手は、最速・キレが伸びる（足す前は +0.1km/h・−0.3）。
+    /// 野手の打撃・守備は伸び続ける（球速・変化球に回した分だけ少し減るが、主な伸びは残る）。
+    /// </summary>
+    [Fact]
+    public void DefaultPlan_GrowsPitcherVelocityAndSharpness()
+    {
+        const int schools = 24;
+        var auto = GrowthShape.Grow(GrowthShape.Auto, schools, 3, Seed);
+        Assert.True(auto.Samples.Count(s => s.Pitcher) >= 30);
+        var velocity = GrowthShape.MeanGain(auto, "pitcher_velocity", pitcher: true);
+        var sharpness = GrowthShape.MeanGain(auto, "pitcher_sharpness", pitcher: true);
+        // 1000校の実測は +2.5km/h・+4.1（seed 7・123）。少ない学校数のぶれを見て半分強を下限に置く。
+        Assert.True(velocity > 1.5, $"お任せで投手の最速が伸びていない: {velocity:+0.0}km/h");
+        Assert.True(sharpness > 2.0, $"お任せで投手のキレが伸びていない: {sharpness:+0.0}");
+        Assert.True(GrowthShape.MeanGain(auto, "contact", pitcher: false) > 20, "お任せで野手のミートが伸びていない");
+        Assert.True(GrowthShape.MeanGain(auto, "fielding", pitcher: false) > 20, "お任せで野手の守備が伸びていない");
+    }
+
+    /// <summary>
+    /// 比べる道具（--mix）と既定が繋がっている: 土台＋球速20分・変化球10分は、300分で今のお任せと同じ配分。
+    /// 土台＋0分は足す前のバランス型（打撃90・投げ込み50・守備40・走塁40・筋力40・遠投40）。
+    /// </summary>
+    [Fact]
+    public void BalancedMix_MatchesDefault_AtTheChosenShare()
+    {
+        var c = new RosterCoefficients();
+        var p = ProspectGenerator.Intake(1, c, new Xoshiro256Random(Seed), fixedCount: 1)[0];
+        static string Key(IEnumerable<MenuAllocation> a) => string.Join(",", a.OrderBy(x => x.Menu).Select(x => $"{x.Menu}:{x.Minutes}"));
+        var home = DefenseGroups.HomeMenu(p, null);
+
+        var mix = GrowthShape.BalancedMix(20, 10).PlanFor(p, new[] { p }, 300, c);
+        Assert.Equal(Key(TrainingPresets.Resolve(TrainingPlan.Default, 300, home)), Key(TrainingPresets.Resolve(mix, 300)));
+
+        var none = GrowthShape.BalancedMix(0, 0).PlanFor(p, new[] { p }, 300, c);
+        Assert.Equal(Key(new[]
+        {
+            new MenuAllocation(TrainingMenu.Batting, 90), new MenuAllocation(TrainingMenu.Pitching, 50), new MenuAllocation(home, 40),
+            new MenuAllocation(TrainingMenu.BaseRunning, 40), new MenuAllocation(TrainingMenu.Strength, 40), new MenuAllocation(TrainingMenu.Throwing, 40),
+        }), Key(TrainingPresets.Resolve(none, 300)));
+    }
+
     /// <summary>台帳の全能力を読める。読む値は台帳の当て方が書く値と同じ向きに動く（低い値を当てた選手 &lt; 高い値を当てた選手）。</summary>
     [Fact]
     public void EveryCatalogAbility_IsReadable_FromWhatTheCatalogWrites()

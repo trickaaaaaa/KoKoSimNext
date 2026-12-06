@@ -106,7 +106,8 @@ public sealed record RosterCoefficients
     /// 育成式を強めた（<see cref="TrainingCoefficients.BaseMainExp"/>）ぶん、弱く入って大きく育つ形にする。
     /// <para><b>お任せ（<see cref="TrainingPlan.Default"/>）で伸びない能力は下げない</b>（盗塁・送球精度・走塁・
     /// 球速・キレ・球威・バント）。下げても卒業まで取り戻せず、定常のチーム総合だけが落ちる（実測: 無名校 38.0→36.0）。
-    /// 判定は <see cref="TrainingPresets.AbilitiesGrownBy"/>＝お任せの中身から導く（一覧を別に持たない）。</para>
+    /// 判定は <see cref="TrainingPresets.IntakeDropAbilities"/>＝お任せの土台の中身から導く（一覧を別に持たない。
+    /// issue #2085 でお任せに足した球速・変化球の少量は伸びが下げ幅に届かないので含めない）。</para>
     /// <para>下げ幅は中心値が高いほど小さい（<see cref="IntakeDropFor"/>。名声で届く上限で0）。高い能力ほど伸びにくい育成式
     /// （必要exp＝100×1.04^Lv）なので、強豪の入学時を一律に下げると3年で取り戻せない（実測: 名声60 63.0→58.5）。</para>
     /// 既定は data/coefficients.yaml roster.intake_drop と一致。
@@ -717,9 +718,9 @@ public static class ProspectGenerator
         AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ThrowAccuracy,
         AbilityKind.Bunt, AbilityKind.Steal, AbilityKind.Baserunning,
     };
-    // お任せ（練習計画を組んでいない選手の既定）で伸びる能力。入学時の下げ（IntakeDrop・issue #865）はこれだけに掛ける。
-    private static readonly IReadOnlyCollection<AbilityKind> GrownByDefaultPlan =
-        TrainingPresets.AbilitiesGrownBy(TrainingPlan.Default.Preset);
+    // お任せ（練習計画を組んでいない選手の既定）の土台で伸びる能力。入学時の下げ（IntakeDrop・issue #865）はこれだけに掛ける
+    // （issue #2085 で足した球速・変化球の少量は含めない＝TrainingPresets.IntakeDropAbilities）。
+    private static readonly IReadOnlyCollection<AbilityKind> GrownByDefaultPlan = TrainingPresets.IntakeDropAbilities();
 
     // 投手専門（球速を除く）: コントロール・球種ランク。
     private static readonly AbilityKind[] PitchingSkill =
