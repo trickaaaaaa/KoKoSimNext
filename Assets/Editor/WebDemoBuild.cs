@@ -18,11 +18,14 @@ namespace KokoSim.UnityEditorTools
     /// 容量を削るために、**ビルドの間だけ**次を変えて、終わったら必ず元へ戻す（製品版＝Windows には効かせない）:
     ///   ・球場メッシュは <see cref="KeptStadiumModels"/> だけ残す（ほかは Resources の外へ退避＝ビルドに入らない。
     ///     試合では標準の球場を寸法へ伸縮して描く既存の代わりに落ちる＝DuelStageRig.LoadStadiumAsset）
-    ///   ・Windows 体験版（PlayerBuilder）の DemoExcludedResourceDirs を隠す（いまは空。場内放送の声は 2026-12-05 から体験版にも入れる）
+    ///   ・Windows 体験版（PlayerBuilder）の DemoExcludedResourceDirs と、ブラウザ版だけで外す <see cref="WebExcludedResourceDirs"/> を隠す
+    ///     （場内放送の声。ブラウザ版では MatchAnnouncer.Available=false で鳴らさない）
     ///   ・曲の取り込みの品質とサンプルレートを下げる（Web には音の機種別設定が無いので既定値を一時的に書き換える。
     ///     効くのは品質で、サンプルレートだけ下げても変わらなかった。品質0.6/22.05kHz の音をオーナーが聞いて確認済み）
     ///   ・写真系の画像（イベント背景・立ち絵・タイトルの水彩）の WebGL 向け最大サイズを下げる（<see cref="TextureCaps"/>）。
     ///     Web の画面は 960×600 で、背景を 1600px・立ち絵（表示幅 208px）を 1024px のまま積む意味が無い
+    ///   ・球場の絵（地面・外野の背景・観客）を WebGL 向けに圧縮する（同じく <see cref="TextureCaps"/>）。
+    ///     取り込みが「圧縮なし」のままで、生の RGBA で約137MB（圧縮前）を積んでいた（2026-12-06 実測・Web 版 143MB）
     ///   ・IL2CPP のコード生成を「サイズ優先」（wasm 13.7MB→11.1MB）
     /// 途中で落ちて戻し損ねても、次に回したときに最初に戻す（<see cref="RestoreLeftovers"/>）。
     ///
@@ -39,22 +42,42 @@ namespace KokoSim.UnityEditorTools
         /// <summary>残す球場モデル（それ以外の DuelStadiumMesh_*.asset は外す）。standard は Resources 名に接尾辞が無い。</summary>
         internal static readonly string[] KeptStadiumModels = { DuelStadiumMesh.StandardModel, "koshien" };
 
+        /// <summary>
+        /// ブラウザ版だけビルドから外すフォルダ（Windows 体験版には入る）。隠し方は PlayerBuilder.DemoExcludedResourceDirs と同じ。
+        /// 場内放送の声（VOICEVOX:九州そら・約1,300本）は 2026-12-06 にオーナー判断で外した。ブラウザ版の音は1本ずつ
+        /// AAC・44.1kHz に作り直され、品質を 0.4→0.2 に落としても 3.7MB しか減らない（0.1 も 0.2 と同じ＝ビットレートの下限）。
+        /// 声を入れると 112〜116MB、外すと約90MB。
+        /// </summary>
+        internal static readonly string[] WebExcludedResourceDirs =
+        {
+            "Assets/KokoSim/Audio/Vendor/VoiceVox/Resources",
+        };
+
+        /// <summary>ビルドの間だけ隠すフォルダの全部（Windows 体験版と同じもの＋ブラウザ版だけのもの）。</summary>
+        internal static string[] HiddenResourceDirs =>
+            PlayerBuilder.DemoExcludedResourceDirs.Concat(WebExcludedResourceDirs).Distinct().ToArray();
+
         /// <summary>音のフォルダ → ビルドの間だけ使う品質とサンプルレート。</summary>
         internal static readonly (string Dir, float Quality, uint Rate)[] AudioRates =
         {
             ("Assets/KokoSim/Audio/Vendor/Suno", 0.6f, 22050),       // 応援の曲（素材は 44.1kHz）
-            ("Assets/KokoSim/Audio/Vendor/VoiceVox", 0.4f, 22050),   // 場内放送の声（素材は 24kHz・約1,300本。拡声器の響きをかけるので曲より落とす）
         };
 
         /// <summary>
-        /// 画像のフォルダと検索語 → ビルドの間だけ使う WebGL 向けの最大サイズ（長辺）。形式・圧縮は元のまま。
+        /// 画像のフォルダと検索語 → ビルドの間だけ使う WebGL 向けの設定。
+        /// MaxSize＝最大サイズ（長辺・0 は元のまま）、Compress＝「圧縮なし」の画像を圧縮する（形式は Automatic＝Web の既定）。
+        /// どちらも指定が無ければ形式・圧縮・大きさは元のまま。
         /// タイトルのロゴは文字の輪郭が甘くなるうえ gzip で 0.5MB しかないので触らない（水彩だけ）。
+        /// 球場の外野フェンスの数字（DuelFenceDigits）も同じ理由で圧縮しない（検索語に掛からない名前）。
         /// </summary>
-        internal static readonly (string Dir, string Filter, int MaxSize)[] TextureCaps =
+        internal static readonly (string Dir, string Filter, int MaxSize, bool Compress)[] TextureCaps =
         {
-            ("Assets/UI/Images/event-bg", "t:Texture2D", 1024),                            // イベント会話の背景（画面いっぱい・元は 1600×893）
-            ("Assets/UI/Images/title", "t:Texture2D title-koshien-watercolor", 1024),     // タイトルの水彩（画面いっぱい・元は 1376×768）
-            ("Assets/UI/Images/portraits", "t:Texture2D", 512),                           // 立ち絵（表示は幅 208px・元は 768×1024 前後）
+            ("Assets/UI/Images/event-bg", "t:Texture2D", 1024, false),                            // イベント会話の背景（画面いっぱい・元は 1600×893）
+            ("Assets/UI/Images/title", "t:Texture2D title-koshien-watercolor", 1024, false),     // タイトルの水彩（画面いっぱい・元は 1376×768）
+            ("Assets/UI/Images/portraits", "t:Texture2D", 512, false),                           // 立ち絵（表示は幅 208px・元は 768×1024 前後）
+            (StadiumDir, "t:Texture2D DuelGround", 0, true),     // 地面（DuelGround_standard 2048×4096・DuelGroundTex_*）
+            (StadiumDir, "t:Texture2D DuelBackdrop", 0, true),   // 外野の背景（観客の入り3段ぶん・各 2048 角）
+            (StadiumDir, "t:Texture2D DuelCrowdAtlas", 0, true), // 外野の観客の絵（1024×2048）
         };
 
         private const string StadiumDir = "Assets/KokoSim/Resources";
@@ -91,7 +114,7 @@ namespace KokoSim.UnityEditorTools
             string[] hidden = Array.Empty<string>();
             try
             {
-                hidden = PlayerBuilder.HideDirs(PlayerBuilder.DemoExcludedResourceDirs);
+                hidden = PlayerBuilder.HideDirs(HiddenResourceDirs);
                 ParkStadiums();
                 LowerAudioRates();
                 CapTextureSizes();
@@ -186,7 +209,7 @@ namespace KokoSim.UnityEditorTools
         internal static void CapTextureSizes()
         {
             Directory.CreateDirectory(TextureMetaBackupDir);
-            foreach (var (dir, filter, maxSize) in TextureCaps)
+            foreach (var (dir, filter, maxSize, compress) in TextureCaps)
             {
                 foreach (var guid in AssetDatabase.FindAssets(filter, new[] { dir }))
                 {
@@ -206,10 +229,17 @@ namespace KokoSim.UnityEditorTools
                         after.maxTextureSize = def.maxTextureSize;
                         after.overridden = true;
                     }
-                    if (after.maxTextureSize <= maxSize) continue;
+                    var shrink = maxSize > 0 && after.maxTextureSize > maxSize;
+                    var pack = compress && after.textureCompression == TextureImporterCompression.Uncompressed;
+                    if (!shrink && !pack) continue;
                     // 書き換える前に .meta を写す（ファイル名は GUID・中身は元の .meta そのまま）
                     File.Copy(path + ".meta", Path.Combine(TextureMetaBackupDir, guid), overwrite: true);
-                    after.maxTextureSize = maxSize;
+                    if (shrink) after.maxTextureSize = maxSize;
+                    if (pack)
+                    {
+                        after.format = TextureImporterFormat.Automatic;
+                        after.textureCompression = TextureImporterCompression.Compressed;
+                    }
                     imp.SetPlatformTextureSettings(after);
                     imp.SaveAndReimport();
                 }
@@ -222,7 +252,7 @@ namespace KokoSim.UnityEditorTools
         internal static void RestoreLeftovers()
         {
             var root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-            var leftHidden = PlayerBuilder.DemoExcludedResourceDirs
+            var leftHidden = HiddenResourceDirs
                 .Where(d => Directory.Exists(Path.Combine(root, d) + "~")).ToArray();
             if (leftHidden.Length > 0) PlayerBuilder.RestoreDirs(leftHidden);
 
