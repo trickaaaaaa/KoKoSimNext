@@ -6,7 +6,8 @@ namespace KokoSim.Engine.Season;
 /// <summary>
 /// 1週間の練習→能力成長（設計書02 §5.1）。
 /// Δexp = 基礎値 × 施設係数 × (1+指導力×0.005) × 性格係数 × 成長段階係数 × 合宿倍率。
-/// 必要exp(v→v+1) = LevelUpBase×LevelUpGrowth^v（既定 100×1.04^v）、才能上限で停止。乱数を使わない決定論。
+/// 必要exp(v→v+1) = LevelUpBase×LevelUpGrowth^v（既定 100×1.04^v）、才能上限で停止（練習で上限に届いた後の exp は
+/// 同じ分野の次の長所へ回す・1メニューが週の6割以上なら exp×1.2＝issue #2086・設計書02 §5.1c）。乱数を使わない決定論。
 /// </summary>
 public static class DevelopmentModel
 {
@@ -73,10 +74,14 @@ public static class DevelopmentModel
         var defenseStage = stages.Coefficient(p.DefenseGrowthType ?? p.GrowthType, stageIndex) * slowStarter;
 
         var refMinutes = (double)referenceWeekMinutes;
+        // 打ち込みボーナス（issue #2086・設計書02 §5.1c）の分母＝その週の配分の合計（休養を含む）。
+        var totalMinutes = 0;
+        foreach (var a in allocations) totalMinutes += Math.Max(0, a.Minutes);
         foreach (var (menu, minutes) in allocations)
         {
             if (minutes <= 0) continue;
             if (menu == TrainingMenu.Rest) continue;
+            var focusBonus = FocusBonus(minutes, totalMinutes, c);
 
             var scale = minutes / refMinutes;
             // 練習道具（設計書04 §1.4 備品）はメニューの分野にだけ掛かる。未所持は 1.0＝従来一致。
@@ -88,7 +93,7 @@ public static class DevelopmentModel
             var eff = TrainingMenus.Effects(menu);
             if (eff.Main is { } mainAbility)
             {
-                var delta = common * scale * stages.Coefficient(p.GrowthTypeFor(mainAbility), stageIndex) * slowStarter
+                var delta = common * scale * focusBonus * stages.Coefficient(p.GrowthTypeFor(mainAbility), stageIndex) * slowStarter
                     * CoachAdj(mainAbility, coaching, c, receptivity, baselineFactor)
                     * IndividualCoachingBonus(mainAbility, p, coaching, c, receptivity, baselineFactor);
                 if (menu == TrainingMenu.BreakingBall && FocusedLearnedPitchIndex(p) is { } focusIdx)
@@ -99,16 +104,16 @@ public static class DevelopmentModel
                 else if (mainAbility == AbilityKind.LaunchTendency)
                     ApplyLaunchTendencyExp(p, delta, eff.MainDirection, c);
                 else
-                    ApplyExp(p, mainAbility, delta, c);
+                    ApplyExp(p, mainAbility, delta, c, overflow: true);
             }
             foreach (var subAbility in eff.Subs)
             {
-                var delta = common * scale * stages.Coefficient(p.GrowthTypeFor(subAbility), stageIndex) * slowStarter
+                var delta = common * scale * focusBonus * stages.Coefficient(p.GrowthTypeFor(subAbility), stageIndex) * slowStarter
                     * c.SubFactorFor(menu, subAbility) * CoachAdj(subAbility, coaching, c, receptivity, baselineFactor);
                 if (subAbility == AbilityKind.LaunchTendency)
                     ApplyLaunchTendencyExp(p, delta, GrowthDirection.Up, c);
                 else
-                    ApplyExp(p, subAbility, delta, c);
+                    ApplyExp(p, subAbility, delta, c, overflow: true);
             }
             // シート打撃（issue #2067）: 実戦形式の練習＝練習試合の出場の3割の実戦経験（MatchGrowthModel と同じ入口）。
             // 実戦経験は施設・指導・道具の倍率を通さない（試合の出場と同じ物差しにする）。今は入る先の能力がまだ無い。
@@ -129,6 +134,16 @@ public static class DevelopmentModel
             }
         }
     }
+
+    /// <summary>
+    /// 打ち込みボーナスの倍率（issue #2086・設計書02 §5.1c）。このメニューの分（<paramref name="minutes"/>）が週の配分の合計
+    /// （<paramref name="totalMinutes"/>）の <see cref="TrainingCoefficients.FocusBonusShare"/> 以上なら
+    /// <see cref="TrainingCoefficients.FocusBonusMultiplier"/>、そうでなければ 1.0。
+    /// </summary>
+    internal static double FocusBonus(int minutes, int totalMinutes, TrainingCoefficients c)
+        => c.FocusBonusShare > 0.0 && totalMinutes > 0 && minutes >= c.FocusBonusShare * totalMinutes - 1e-9
+            ? c.FocusBonusMultiplier
+            : 1.0;
 
     /// <summary>
     /// 分野別指導力による「中立点との比」（Issue #115）。coaching=null なら 1.0（1ビット一致）。
@@ -262,9 +277,14 @@ public static class DevelopmentModel
     }
 
     // internal: 実戦成長（MatchGrowthModel, Q8）が走塁判断へ同じ式でexpを注ぐため。
-    internal static void ApplyExp(DevelopingPlayer p, AbilityKind ability, double delta, TrainingCoefficients c)
+    /// <param name="overflow">才能上限に届いた後の exp を次の長所へ回すか（練習だけ true・issue #2086・<see cref="TrainingCoefficients.CapOverflowRate"/>）。</param>
+    internal static void ApplyExp(DevelopingPlayer p, AbilityKind ability, double delta, TrainingCoefficients c, bool overflow = false)
     {
-        if (p.Level(ability) >= p.Cap(ability)) return;
+        if (p.Level(ability) >= p.Cap(ability))
+        {
+            if (overflow) Overflow(p, ability, delta, c);
+            return;
+        }
 
         p.AddExp(ability, ScaledExp(p, ability, delta, c));
         while (p.Level(ability) < p.Cap(ability))
@@ -276,11 +296,46 @@ public static class DevelopmentModel
             p.IncrementLevel(ability);
         }
 
-        // 上限到達時は余剰expを捨てる。
+        // 上限到達時は余剰expを捨てる（練習なら次の長所へ回す・issue #2086）。
         if (p.Level(ability) >= p.Cap(ability))
         {
-            p.ConsumeExp(ability, p.Exp(ability));
+            var left = p.Exp(ability);
+            p.ConsumeExp(ability, left);
+            if (overflow && left > 0.0)
+            {
+                // 残りは個体差の倍率を掛けた後の値なので、掛ける前の値へ戻してから回す（回し先は回し先の倍率で掛け直す）。
+                var unit = ScaledExp(p, ability, 1.0, c);
+                if (unit > 0.0) Overflow(p, ability, left / unit, c);
+            }
         }
+    }
+
+    /// <summary>
+    /// 才能上限に届いた能力 <paramref name="from"/> に入る exp（個体差の倍率を掛ける前の値 <paramref name="delta"/>）×
+    /// <see cref="TrainingCoefficients.CapOverflowRate"/> を、同じ分野で上限に届いていない能力のうち Lv の一番高いもの（次の長所）へ注ぐ
+    /// （issue #2086・設計書02 §5.1c）。同じ Lv なら <see cref="AbilityKinds.All"/> の並びで先のもの。弾道（型）と走塁判断（実戦でしか伸びない）は
+    /// 回し先にしない。回し先が上限に届いたら残りは捨てる（さらに回さない）。回し先が無ければ何もしない。乱数は使わない。
+    /// </summary>
+    internal static void Overflow(DevelopingPlayer p, AbilityKind from, double delta, TrainingCoefficients c)
+    {
+        if (c.CapOverflowRate <= 0.0 || delta <= 0.0) return;
+        if (OverflowTarget(p, from) is not { } target) return;
+        ApplyExp(p, target, delta * c.CapOverflowRate, c);
+    }
+
+    /// <summary>才能上限に届いた <paramref name="from"/> の exp の回し先（同じ分野・上限前・Lv が一番高い）。無ければ null。</summary>
+    public static AbilityKind? OverflowTarget(DevelopingPlayer p, AbilityKind from)
+    {
+        var domain = AbilityKinds.DomainOf(from);
+        AbilityKind? target = null;
+        foreach (var k in AbilityKinds.All)
+        {
+            if (k == from || k == AbilityKind.LaunchTendency || k == AbilityKind.Baserunning) continue;
+            if (AbilityKinds.DomainOf(k) != domain) continue;
+            if (p.Level(k) >= p.Cap(k)) continue;
+            if (target is null || p.Level(k) > p.Level(target.Value)) target = k;
+        }
+        return target;
     }
 
     /// <summary>

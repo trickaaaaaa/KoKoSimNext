@@ -225,6 +225,8 @@ public static class CoefficientsLoader
         public double PitchingScale { get; set; } = D.PitchingScale;
         public double OutfieldDefenseTopKnee { get; set; } = D.OutfieldDefenseTopKnee;
         public double OutfieldDefenseTopSlope { get; set; } = D.OutfieldDefenseTopSlope;
+        public double ContactUpperSlope { get; set; } = D.ContactUpperSlope;
+        public double SpeedUpperSlope { get; set; } = D.SpeedUpperSlope;
         public double Delta { get; set; } = D.Delta;
 
         public KokoSim.Engine.Players.AbilityEffectCoefficients ToModel()
@@ -241,6 +243,8 @@ public static class CoefficientsLoader
         {
             OutfieldDefenseTopKnee = OutfieldDefenseTopKnee,
             OutfieldDefenseTopSlope = OutfieldDefenseTopSlope,
+            ContactUpperSlope = ContactUpperSlope,
+            SpeedUpperSlope = SpeedUpperSlope,
             Pivot = Pivot,
             BattingScale = BattingScale,
             FieldingScale = FieldingScale,
@@ -2220,6 +2224,9 @@ public static class CoefficientsLoader
         public List<FacilityTierDto>? FacilityTiers { get; set; }
         public double LevelUpBase { get; set; } = D.LevelUpBase;
         public double LevelUpGrowth { get; set; } = D.LevelUpGrowth;
+        public double FocusBonusShare { get; set; } = D.FocusBonusShare;
+        public double FocusBonusMultiplier { get; set; } = D.FocusBonusMultiplier;
+        public double CapOverflowRate { get; set; } = D.CapOverflowRate;
         public double AptitudeRequiredExpFactor { get; set; } = D.AptitudeRequiredExpFactor;
         public double GroupDefenseFocusAptitudeWeight { get; set; } = D.GroupDefenseFocusAptitudeWeight;
         public double GroupDefenseOtherAptitudeWeight { get; set; } = D.GroupDefenseOtherAptitudeWeight;
@@ -2286,6 +2293,9 @@ public static class CoefficientsLoader
                 : FacilityTiers.Select(t => t.ToModel()).ToList(),
             LevelUpBase = LevelUpBase,
             LevelUpGrowth = LevelUpGrowth,
+            FocusBonusShare = FocusBonusShare,
+            FocusBonusMultiplier = FocusBonusMultiplier,
+            CapOverflowRate = CapOverflowRate,
             AptitudeRequiredExpFactor = AptitudeRequiredExpFactor,
             GroupDefenseFocusAptitudeWeight = GroupDefenseFocusAptitudeWeight,
             GroupDefenseOtherAptitudeWeight = GroupDefenseOtherAptitudeWeight,

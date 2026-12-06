@@ -732,6 +732,28 @@ public static class GrowthShape
         }).ToList();
     }
 
+    // ── 長所に集中とお任せの強さの差（Heavy・issue #2086） ──
+
+    /// <summary>1シードぶんの、お任せと長所に集中の強さ（全員50の基準チームとの対戦）。</summary>
+    public sealed record FocusVsAutoSeed(ulong Seed, Strength Auto, Strength Focus)
+    {
+        /// <summary>勝率差（集中 − お任せ）。</summary>
+        public double WinGap => Focus.WinRate - Auto.WinRate;
+    }
+
+    /// <summary>
+    /// お任せと長所に集中で同じ学校（同じ新入生）を育て、全員50の基準チームと戦わせた勝率をシードごとに出す（issue #2086・目標は
+    /// yaml の <c>growth_shape.focus_vs_auto</c>）。<see cref="Run"/> の強さの比較と同じ物差し。
+    /// </summary>
+    public static IReadOnlyList<FocusVsAutoSeed> FocusVsAuto(FocusVsAutoTarget t, int years = 3, SeasonContext? ctx = null)
+        => t.Seeds.Select(seed =>
+        {
+            var auto = Grow(Auto, t.Schools, years, seed, ctx, buildTeams: true);
+            var focus = Grow(Strengths, t.Schools, years, seed, ctx, buildTeams: true);
+            var st = CompareStrength(auto, new[] { focus }, t.GamesPerSchool, seed);
+            return new FocusVsAutoSeed(seed, st[0], st[1]);
+        }).ToList();
+
     // ── まとめて回す（CLI） ──
 
     public sealed record Options
