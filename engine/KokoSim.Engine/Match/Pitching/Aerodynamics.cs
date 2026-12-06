@@ -23,6 +23,17 @@ public sealed record Aerodynamics
     public double DragCoefficient { get; init; } = 0.35;
 
     /// <summary>
+    /// 打球の飛行（<see cref="BallisticIntegrator.IntegrateToGround"/>）にだけ掛ける抗力係数の倍率（issue #2131）。
+    /// 投球（<see cref="BallisticIntegrator.IntegrateToPlate"/>）には効かせない＝三振・変化量の校正を動かさない。
+    /// 1.0＝従来の弾道と1ビットも変わらない。1.2（2026-12-06・オーナー承認）で同じ初速・角度の飛距離が MLB と ±3m に入る。
+    /// </summary>
+    public double BattedBallDragScale { get; init; } = 1.2;
+
+    /// <summary>打球の飛行に使う空力（<see cref="BattedBallDragScale"/> を抗力係数へ掛けた写し。1.0 ならそのもの）。</summary>
+    public Aerodynamics ForBattedBall()
+        => BattedBallDragScale == 1.0 ? this : this with { DragCoefficient = DragCoefficient * BattedBallDragScale, BattedBallDragScale = 1.0 };
+
+    /// <summary>
     /// 揚力係数 Cl の対スピンファクター係数。Cl = min(此係数 × S, MaxLiftCoefficient)。
     /// S（スピンファクター）= r|ω| / |v|。
     /// </summary>

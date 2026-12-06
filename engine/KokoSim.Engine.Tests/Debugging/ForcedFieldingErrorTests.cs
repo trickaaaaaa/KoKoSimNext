@@ -42,8 +42,10 @@ public sealed class ForcedFieldingErrorTests
     public void WithoutForce_ErrorsAreRare_SoTheForceIsWhatMakesThem()
     {
         var withError = 0;
+        // 強制ありは最初の打球で失策になる＝見るのは最初の数打席。12打席では失策の帯（1試合 1.8〜3.6）の内側でも
+        // 半分近いシードで自然の失策が出る（issue #2131 で 6/10）ので、最初の4打席に絞る。
         for (ulong seed = 1; seed <= 10; seed++)
-            if (PlayUntilError(seed, force: false).Errors > 0) withError++;
+            if (PlayUntilError(seed, force: false, maxPas: 4).Errors > 0) withError++;
         Assert.True(withError <= 5, $"強制なしでも {withError}/10 で失策＝強制の効きを測れていない");
     }
 

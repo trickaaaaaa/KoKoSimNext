@@ -308,9 +308,10 @@ public sealed record BattingCoefficients
     /// （P30 150→156）で弱小校の本塁打はほぼ動かない。傾き 0.40 以下は強豪同士の打率が .20 に落ちる（安打も
     /// 初速に依る）ので採らない。帯は本塁打率 1.4%／二塁打÷本塁打 3.5 へ再校正。
     /// </summary>
-    public double ExitVeloInterceptKmh { get; init; } = 141.0;
+    /// <remarks>issue #2131（2026-12-06・オーナー承認）: 141＋0.50 → 121.5＋1.0（表示パワー20＝物理39 を軸に強打者ほど上げる）。経緯は coefficients.yaml。</remarks>
+    public double ExitVeloInterceptKmh { get; init; } = 121.5;
     /// <summary>打球初速上限[km/h] のパワー1あたり係数。</summary>
-    public double ExitVeloPerPower { get; init; } = 0.50;
+    public double ExitVeloPerPower { get; init; } = 1.0;
     /// <summary>
     /// コンタクト品質(0〜1)の平均（互角時）。issue #262 で打球が野手の間を抜けやすくなった分を 0.62→0.60 で吸収していたが、
     /// issue homerun-rate-explodes-at-high-power（2026-08-18）で本塁打判定の正し＋初速上限の上位圧縮により本塁打が
@@ -329,7 +330,8 @@ public sealed record BattingCoefficients
     /// <summary>コンタクト品質の標準偏差。</summary>
     public double QualitySigma { get; init; } = 0.17;
     /// <summary>コンタクト品質の上限（クランプ値。バレル＝1超で満初速を少し越える）。下限は <c>ContactModel.QualityMin</c>（品質の定義域の端で固定）。</summary>
-    public double QualityMax { get; init; } = 1.05;
+    /// <remarks>issue #2131（2026-12-06・オーナー承認）: 1.05→1.3（芯の当たりの裾から本塁打を出す）。</remarks>
+    public double QualityMax { get; init; } = 1.3;
     /// <summary>打球角度: 弾道1のときの平均角[deg]。</summary>
     public double LaunchAngleAtLt1 { get; init; } = -5.0;
     /// <summary>打球角度: 弾道100のときの平均角[deg]。</summary>
@@ -351,7 +353,8 @@ public sealed record BattingCoefficients
     /// </summary>
     public double LaunchAngleUpperHardKnee { get; init; } = 0.83;
     /// <summary>膝を超えた初速係数1あたりの上側の締まり。<see cref="LaunchAngleUpperHardKnee"/> 参照。</summary>
-    public double LaunchAngleUpperHardSlope { get; init; } = 6.0;
+    /// <remarks>issue #2131（2026-12-06・オーナー承認）: 6.0→0（無効）。打球の抗力 1.2 倍で飛距離が現実並みになり不要。</remarks>
+    public double LaunchAngleUpperHardSlope { get; init; } = 0.0;
     /// <summary>芯を食った当たりの上側の倍率の下限。<see cref="LaunchAngleUpperHardKnee"/> 参照。</summary>
     public double LaunchAngleUpperHardFloor { get; init; } = 0.2;
 
