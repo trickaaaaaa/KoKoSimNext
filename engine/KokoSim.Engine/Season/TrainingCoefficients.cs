@@ -6,6 +6,10 @@ namespace KokoSim.Engine.Season;
 /// <summary>育成式の係数（設計書02 §5.1, YAML駆動）。</summary>
 public sealed record TrainingCoefficients
 {
+    // ブラウザ版（IL2CPP→Emscripten）は record の自動の GetHashCode（全プロパティを1つの式でつなぐ）が大きいとコンパイルできない。
+    // 自分で書いて自動生成を止める（TacticsCoefficients と同じ・LargeRecordHashCodeTests が見張る）。
+    public override int GetHashCode() => GetType().GetHashCode();
+
     /// <summary>
     /// 主効果の練習基礎値[exp/週]。2026-08-15 に 85→130（案D。中核能力の3年間の伸び +4〜5 → +7）。
     /// 2026-11-12（issue #865・監督決定）: 130→290。施設なし・お任せ練習の3年の伸びを +7 → +16.4 にする改定。
@@ -111,6 +115,26 @@ public sealed record TrainingCoefficients
     /// </summary>
     public double LevelUpBase { get; init; } = 100.0;
     public double LevelUpGrowth { get; init; } = 1.04;
+
+    /// <summary>
+    /// 打ち込みボーナスの閾値（issue #2086・設計書02 §5.1c・オーナー決定 2026-12-07）: その週の配分の合計のうち、1つのメニューが
+    /// この割合以上を占めたら、そのメニューの主効果・副効果の exp に <see cref="FocusBonusMultiplier"/> を掛ける。
+    /// お任せ（バランス型）の一番多いメニューは 23.3%、プリセットの最大は守備重視の 50% なので、どれも発動しない。
+    /// 2つのメニューを半分ずつ振る形（50%/50%）も発動しない（50% にすると両方に掛かり、半々が一番強くなる）。0以下＝無効。
+    /// </summary>
+    public double FocusBonusShare { get; init; } = 0.6;
+
+    /// <summary>打ち込みボーナスの倍率（issue #2086）。守備位置適性の exp には掛けない。1.0＝無効。</summary>
+    public double FocusBonusMultiplier { get; init; } = 1.2;
+
+    /// <summary>
+    /// 才能上限に届いた後の exp の行き先（issue #2086・設計書02 §5.1c・オーナー決定 2026-12-07）: 練習で上限に届いた能力にさらに入る
+    /// exp（伸びしろ等の倍率を掛ける前の値）× この割合を、同じ分野（<see cref="AbilityKinds.DomainOf"/>）で上限に届いていない能力のうち
+    /// <b>Lv の一番高いもの</b>（次の長所）へ回す。弱点ではなく長所の隣が伸びる＝尖りを保ったまま、集中した練習が無駄にならない。
+    /// 回し先が上限に届いたら残りは捨てる（さらに回さない）。弾道（型）と走塁判断（実戦でしか伸びない）は回し先にしない。
+    /// 練習（<see cref="DevelopmentModel.TrainWeekPlan"/>）だけで、実戦成長・成長イベントは従来どおり上限で止める。0＝無効（従来どおり捨てる）。
+    /// </summary>
+    public double CapOverflowRate { get; init; } = 1.0;
 
     /// <summary>
     /// 能力別 trainability（伸ばしやすさ）係数（Issue #114）。exp加算時に乗算する内在特性。

@@ -287,7 +287,15 @@ public sealed record GrowthShapeTargets
     public double MinSurvival { get; init; } = 0.5;
     public CorrelationWatch CorrelationWatch { get; init; } = new(0.7, 0.3, Array.Empty<string>());
     public IReadOnlyList<GrowthArchetypeSpec> Archetypes { get; init; } = Array.Empty<GrowthArchetypeSpec>();
+    /// <summary>長所に集中とお任せの強さの差の基準（issue #2086）。null＝検査しない。</summary>
+    public FocusVsAutoTarget? FocusVsAuto { get; init; }
 }
+
+/// <summary>
+/// 長所に集中（メニュー1つだけ）とお任せの勝率差（集中 − お任せ・全員50の基準チームとの対戦）の基準（issue #2086・設計書25 段階7）。
+/// <see cref="Seeds"/> の平均の差の絶対値が <see cref="MaxWinGap"/> 以下なら合格。
+/// </summary>
+public sealed record FocusVsAutoTarget(double MaxWinGap, int Schools, int GamesPerSchool, IReadOnlyList<ulong> Seeds);
 
 public static class BalanceTargetsLoader
 {
@@ -521,6 +529,12 @@ public static class BalanceTargetsLoader
                 : new CorrelationWatch(w.MaxAbsR ?? d.CorrelationWatch.MaxAbsR, w.MaxRise ?? d.CorrelationWatch.MaxRise,
                     w.Baseline ?? new List<string>()),
             Archetypes = archetypes,
+            FocusVsAuto = t.FocusVsAuto is { } f
+                ? new FocusVsAutoTarget(
+                    f.MaxWinGap ?? throw new InvalidDataException("growth_shape.focus_vs_auto: max_win_gap が要る"),
+                    f.Schools ?? 400, f.GamesPerSchool ?? 10,
+                    f.Seeds is { Count: > 0 } seeds ? seeds : new List<ulong> { 42UL })
+                : null,
         };
     }
 
@@ -637,6 +651,15 @@ public static class BalanceTargetsLoader
         public double? MinSurvival { get; set; }
         public CorrelationWatchDto? CorrelationWatch { get; set; }
         public List<GrowthArchetypeDto>? Archetypes { get; set; }
+        public FocusVsAutoDto? FocusVsAuto { get; set; }
+    }
+
+    private sealed class FocusVsAutoDto
+    {
+        public double? MaxWinGap { get; set; }
+        public int? Schools { get; set; }
+        public int? GamesPerSchool { get; set; }
+        public List<ulong>? Seeds { get; set; }
     }
 
     private sealed class CorrelationWatchDto

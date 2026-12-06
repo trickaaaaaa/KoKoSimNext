@@ -218,11 +218,11 @@ public sealed class CoachingAndFacilityTests
         Assert.Equal(30, cp.LevelFor(AbilityKind.Speed));      // 走力＝走塁系
     }
 
-    // --- C. 実測レポート（完了条件）: 豪腕素質×名将＋フル施設で3年 +15〜20km/h ---
+    // --- C. 実測レポート（完了条件）: 豪腕素質×名将＋フル施設で3年 +15km/h 以上（上限 +33・#2086） ---
 
     [Trait("Category", "Heavy")]
     [Fact]
-    public void Report_PowerArmProspect_WithAceAndFullFacility_Gains15To20Kmh()
+    public void Report_PowerArmProspect_WithAceAndFullFacility_Gains15To33Kmh()
     {
         var bundle = CoefficientsLoader.LoadFromFile(BalanceRegressionTests.FindDataFile("coefficients.yaml"));
         var c = bundle.Training;
@@ -289,7 +289,9 @@ public sealed class CoachingAndFacilityTests
         // 上限 26→28（issue #908・2026-11-14）: 球速の換算を Lv90 から上で伸ばした（Lv99 149.6→156.8km/h・Lv100＝158）。
         // 到達する Lv は変わらず（この極端条件で Lv99）、km/h だけが伸びた＝130→156.8（+26.7）。現実の高校生の最速
         // （154〜158km/h）の範囲で、「鍛え上げれば150km/h台後半」はオーナー方針どおり。
-        Assert.True(aceFullGain <= 28.0, $"強豪環境の伸びが過大（実測 +{aceFullGain:F1}km/h）");
+        // 上限 28→33（issue #2086・2026-12-07 オーナー承認）: 打ち込みボーナス（A）と上限の手当て（③a）で、極端な集中育成
+        // （球速練習だけ×名将×施設Lv4×3年）が +31.9km/h（表示Lv99）に届く。尖った育て方のご褒美として受け入れる。main は +24.9。
+        Assert.True(aceFullGain <= 33.0, $"強豪環境の伸びが過大（実測 +{aceFullGain:F1}km/h）");
         // 差の基準は 8.0→7.0（2026-11-11 #865 オーナー承認）。施設を寝かせ（効き×0.35）、施設なしの伸びを
         // 上げたので 強豪+19.5 / 弱小+11.6 ＝差+7.9。強豪の伸びは弱小の1.7倍で、環境差は残っている。
         Assert.True(aceFullGain > weakNoneGain + 7.0,

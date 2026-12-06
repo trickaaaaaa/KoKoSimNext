@@ -77,8 +77,11 @@ public sealed class IndividualCoachingTests
         var rookie = CoachingProfile.FromManager(new KokoSim.Engine.Career.Manager());
         Assert.Equal(20, rookie.Pitching);
 
-        var withSlot = GainByTrainWeek(AbilityKind.Velocity, TrainingMenu.VelocityTraining, nominated: true, coaching: rookie, weeks: 15);
-        var withoutSlot = GainByTrainWeek(AbilityKind.Velocity, TrainingMenu.VelocityTraining, nominated: false, coaching: rookie, weeks: 15);
+        // issue #2086 の2つは個別指導と関係なく両方に同じだけ足され、伸びが進んで必要expの増え方で差が縮むので止めて比べる:
+        // 1メニューだけの週の打ち込みボーナス（A・×1.2）と、上限0のままの副効果（球威・スタミナ）の exp が球速へ回る分（③）。
+        var c = new TrainingCoefficients { FocusBonusMultiplier = 1.0, CapOverflowRate = 0.0 };
+        var withSlot = GainByTrainWeek(AbilityKind.Velocity, TrainingMenu.VelocityTraining, nominated: true, coaching: rookie, coefficients: c, weeks: 15);
+        var withoutSlot = GainByTrainWeek(AbilityKind.Velocity, TrainingMenu.VelocityTraining, nominated: false, coaching: rookie, coefficients: c, weeks: 15);
 
         Assert.True(withSlot >= withoutSlot * 1.3,
             $"新任監督の個別指導で伸びが変わらない（指名{withSlot} vs 非指名{withoutSlot}）");
@@ -116,7 +119,8 @@ public sealed class IndividualCoachingTests
     public void Nomination_DoesNotAffectSubEffectOrAptitude()
     {
         // Battingメニューの副効果(Discipline)・守備適性(なし)には個別指導の追加倍率が乗らない（主効果のみ）。
-        var c = new TrainingCoefficients();
+        // 主効果が上限に届いた後の exp を次の長所（選球眼）へ回す経路（issue #2086 ③）は主効果の続き＝指名の倍率が乗るので止めて比べる。
+        var c = new TrainingCoefficients { CapOverflowRate = 0.0 };
         var stages = new GrowthStageTable();
         var ace = new CoachingProfile { Batting = 90 };
 
