@@ -48,11 +48,11 @@ bands:
   - target: atbat_10k.home_run_rate
     measure: atbat
     coefficient: batting.exit_velo_intercept_kmh    # 満初速の切片（#2131 で上側の締め launch_angle_upper_hard_slope を外して付け替え）
-    min: 112.0
-    max: 125.0
+    min: 137.0
+    max: 150.0
     step: 0.5
     direction: up
-    note: "#2131: 10000打席×seed42 で 115.5→HR 0.82%・117→1.02%・118.5→1.28%・120→1.44%。打率も .247→.269 と一緒に動く。quality_max は 1.15〜1.3 でほぼ効かない（品質がそこまで届く当たりが約0.2%）ので使わない"
+    note: "#2142: 切片 143.5＋0.5×パワー＋物理60超の上乗せ1.0 で 10000打席×seed42 の HR 1.11%（範囲は #2131 の幅 13 を 143.5 の周りへずらしたもの）。#2131（118.5＋1.0×パワー）当時: 115.5→HR 0.82%・117→1.02%・118.5→1.28%・120→1.44%、打率も一緒に動く。quality_max は 1.15〜1.3 でほぼ効かない（品質がそこまで届く当たりが約0.2%）ので使わない"
 
   - target: atbat_10k.batting_average
     measure: atbat

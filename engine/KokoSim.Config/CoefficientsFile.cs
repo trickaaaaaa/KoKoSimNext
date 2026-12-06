@@ -722,6 +722,8 @@ public static class CoefficientsLoader
         public double StuffPerKmh { get; set; } = D.StuffPerKmh;
         public double ExitVeloInterceptKmh { get; set; } = D.ExitVeloInterceptKmh;
         public double ExitVeloPerPower { get; set; } = D.ExitVeloPerPower;
+        public double ExitVeloPowerBonusThreshold { get; set; } = D.ExitVeloPowerBonusThreshold;
+        public double ExitVeloPowerBonusPerPower { get; set; } = D.ExitVeloPowerBonusPerPower;
         public double QualityMean { get; set; } = D.QualityMean;
         public double QualityContactSlope { get; set; } = D.QualityContactSlope;
         public double QualitySigma { get; set; } = D.QualitySigma;
@@ -834,6 +836,8 @@ public static class CoefficientsLoader
             StuffPerKmh = StuffPerKmh,
             ExitVeloInterceptKmh = ExitVeloInterceptKmh,
             ExitVeloPerPower = ExitVeloPerPower,
+            ExitVeloPowerBonusThreshold = ExitVeloPowerBonusThreshold,
+            ExitVeloPowerBonusPerPower = ExitVeloPowerBonusPerPower,
             QualityMean = QualityMean,
             QualityContactSlope = QualityContactSlope,
             QualitySigma = QualitySigma,

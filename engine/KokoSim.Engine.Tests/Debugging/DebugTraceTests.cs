@@ -150,6 +150,9 @@ public sealed class DebugTraceTests
         Assert.Equal(result.AwayRuns, sink.End!.AwayRuns);
     }
 
+    /// <summary>1打席の球数の上限（AtBatResolver.MaxPitches は internal）。</summary>
+    private const int AtBatMaxPitchesForTest = 40;
+
     [Fact]
     public void Trace_PitchCountMatchesResultAndFieldsAreCoherent()
     {
@@ -161,7 +164,11 @@ public sealed class DebugTraceTests
         Assert.Equal(result.Log.Count, sink.PlateAppearances.Count);
         // 投球の観測件数＝両軍合計球数（敬遠は0球なので Log の Pitches 合計と一致する）。
         Assert.Equal(result.TotalPitches, sink.Pitches.Count);
-        Assert.Equal(result.Log.Sum(e => e.Pitches), sink.Pitches.Count);
+        // 速報ログは打席が終わったものだけ載る。サヨナラ暴投など打席の途中で試合が終わると、最後の打席の球は
+        // ログに無い（issue #2142 で seed 7 が9回裏 1球目のサヨナラになった）。その球は末尾の「終わらなかった打席」だけ。
+        var unfinished = sink.Pitches.Count - result.Log.Sum(e => e.Pitches);
+        Assert.InRange(unfinished, 0, AtBatMaxPitchesForTest);
+        Assert.Equal(Enumerable.Range(1, unfinished), sink.Pitches.Skip(sink.Pitches.Count - unfinished).Select(t => t.PitchNoInPa));
 
         // 通し番号は1始まりで欠番なし。
         Assert.Equal(Enumerable.Range(1, sink.Pitches.Count), sink.Pitches.Select(t => t.PitchNoInGame));

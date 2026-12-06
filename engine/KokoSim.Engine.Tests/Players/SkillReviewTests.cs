@@ -156,8 +156,10 @@ public sealed class SkillReviewTests
     public void TeamBatting_WithRunners_MoreRightSideGrounders_FewerHits()
     {
         var b = new BatterAttributes { Contact = 55, Power = 55, Bats = Handedness.Right };
-        var plain = Run(b, PitcherAttributes.LeagueAverage, SkillPlayMods.None, runnersOn: true);
-        var skilled = Run(b, PitcherAttributes.LeagueAverage, BatterMods(Skill.TeamBatting, runnersOn: true), runnersOn: true);
+        // 6000打席→20000打席（issue #2142）: 内野手の加速 6.0 で右方向のゴロが抜けやすくなり、打率の差が小さくなった
+        // （20000打席で −.003）。6000打席では揺れで .335 対 .333 と逆転した。
+        var plain = Run(b, PitcherAttributes.LeagueAverage, SkillPlayMods.None, pas: 20000, runnersOn: true);
+        var skilled = Run(b, PitcherAttributes.LeagueAverage, BatterMods(Skill.TeamBatting, runnersOn: true), pas: 20000, runnersOn: true);
 
         // 進塁打の形＝右方向（一塁側）のゴロ。
         static double RightGrounders(Tally t)

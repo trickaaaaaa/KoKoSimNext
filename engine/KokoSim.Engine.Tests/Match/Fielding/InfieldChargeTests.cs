@@ -115,7 +115,9 @@ public sealed class InfieldChargeTests
     public void AboveTheSlownessThreshold_NothingChangesAtAll()
     {
         var above = On with { ChargeSlowBallSpeedMps = 1.0 };
-        foreach (var exit in new[] { 16.0, 24.0, 32.0, 40.0 })
+        // 16m/s は外した（issue #2142・内野手の加速 6.0）: 内野で止まりかける緩いゴロは、待って捕る時点の打球速度が
+        // 1m/s を下回り、しきい 1m/s でも前進が効く（＝この検査の前提「事実上すべての打球がしきい以上」が崩れる）。
+        foreach (var exit in new[] { 20.0, 24.0, 32.0, 40.0 })
         {
             foreach (var bearing in new[] { -30.0, -18.0, -6.0, 8.0, 20.0 })
             {
@@ -151,9 +153,11 @@ public sealed class InfieldChargeTests
                 exit, on.FielderRole, advance, DistanceFromHome(off), DistanceFromHome(on)));
             Assert.Equal(FieldPosition.Shortstop, on.FielderRole);
         }
+        Assert.True(advances[0] > 0.0, "いちばん緩い打球でも前へ出ていない");
         for (var i = 1; i < advances.Count; i++)
         {
-            Assert.True(advances[i] < advances[i - 1],
+            // 0 まで落ちたら 0 のまま（issue #2142・内野手の加速 6.0 で 32m/s から前進 0）。
+            Assert.True(advances[i] < advances[i - 1] || (advances[i - 1] == 0.0 && advances[i] == 0.0),
                 $"打球が強くなったのに前進量が減らない（{advances[i - 1]:F2}m → {advances[i]:F2}m）");
             Assert.True(advances[i] >= 0.0, "後ろへ下がっている（前進捕球が逆向き）");
         }

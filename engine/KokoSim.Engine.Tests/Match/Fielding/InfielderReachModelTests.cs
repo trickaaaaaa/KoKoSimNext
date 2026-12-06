@@ -66,7 +66,7 @@ public sealed class InfielderReachModelTests
     {
         var withAccel = new FieldingCoefficients { FastGrounderReactionThresholdMps = 1_000_000.0 };
         var noAccel = withAccel with { InfielderAccelMps2 = 1_000_000.0 };
-        Assert.Equal(7.5, new FieldingCoefficients().InfielderAccelMps2);
+        Assert.Equal(6.0, new FieldingCoefficients().InfielderAccelMps2);
         var fielders = new[] { Shortstop() };
 
         int Cuts(FieldingCoefficients c)
