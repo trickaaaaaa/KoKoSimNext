@@ -170,11 +170,16 @@ public static class AbilityPairSweep
             var known = targets.KnownDefects.FirstOrDefault(d => d.Ability == p.Spec.Key && d.Side == KnownSide);
             foreach (var e in Effects(p, targets))
             {
+                if (IsExempt(p.Spec, e)) continue;
                 if (-e.Along > noiseZ * e.Noise) list.Add(new Reversal(p.Spec.Key, e, known?.Issue));
             }
         }
         return list;
     }
+
+    /// <summary>yaml の <c>exempt</c> に書いた、判定しないところか。</summary>
+    public static bool IsExempt(AbilityPairSpec spec, Effect e)
+        => spec.Exempt.Any(x => x.Ability == e.Ability && x.Measure == e.Measure && x.PartnerHigh == e.PartnerHigh);
 
     /// <summary>known_defects の side（組ごと）。</summary>
     public const string KnownSide = "pair";
@@ -221,7 +226,8 @@ public static class AbilityPairSweep
                 var high = effects.First(e => e.PartnerHigh && e.Ability == low.Ability && e.Measure == low.Measure);
                 var shrink = Shrink(low, high) is { } s ? s.ToString("0.00", c) : "-";
                 var rev = reversals.Where(x => x.Pair == p.Spec.Key && x.Effect.Ability == low.Ability && x.Effect.Measure == low.Measure).ToList();
-                var mark = rev.Count == 0 ? "-" : rev[0].KnownIssue is { } n ? $"あり（既知 #{n}）" : "**あり（新しい穴）**";
+                var exempt = IsExempt(p.Spec, low) || IsExempt(p.Spec, high);
+                var mark = exempt && rev.Count == 0 ? "対象外" : rev.Count == 0 ? "-" : rev[0].KnownIssue is { } n ? $"あり（既知 #{n}）" : "**あり（新しい穴）**";
                 var label = (p.A.Key == low.Ability ? p.A : p.B).Label;
                 sb.AppendLine($"| {label} | {MeasureLabel(low)} | {(low.Expect == SensitivityDirection.Up ? "↑" : "↓")} | {Num(low.Measure, low.Delta)} | {Num(high.Measure, high.Delta)} | {shrink} | {mark} |");
             }

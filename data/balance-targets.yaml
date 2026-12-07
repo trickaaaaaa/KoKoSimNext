@@ -507,7 +507,12 @@ ability_sensitivity:
   # 向きの期待は abilities.<id> の offense／defense／metrics をそのまま使う。`opponent:` は能力を変えたチームの相手側に当てる。
   pairs:
     - { a: contact,          b: power }
-    - { a: power,            b: launch }
+    # 非力な打者が打ち上げるとフライアウトが増え、得点は減る（野球として正しい・#1925 で非力な打者に外野が前に出てから main でも
+    # −0.5 前後。2026-12-07 オーナー決定で判定から外す）。Launch Angle・FB%・GB% の向きはパワーが低くても見張る。
+    - a: power
+      b: launch
+      exempt:
+        - { ability: launch, measure: offense, partner: low, reason: 非力な打者の打ち上げは凡飛になりやすく、得点が減るのが正しい（2026-12-07 オーナー決定） }
     - { a: contact,          b: "opponent:pitcher_velocity" }
     - { a: pitcher_control,  b: pitcher_sharpness }
     - { a: discipline,       b: "opponent:pitcher_control" }

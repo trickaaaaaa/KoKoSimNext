@@ -230,7 +230,16 @@ public sealed record AbilityPairSpec(string A, string B)
 
     /// <summary>known_defects の鍵（<c>a+b</c>）。</summary>
     public string Key => A + "+" + B;
+
+    /// <summary>この組で向きを判定しないところ（野球として正しい逆向き・理由つき）。レポートには値を出したまま「対象外」と書く。</summary>
+    public IReadOnlyList<PairExemption> Exempt { get; init; } = Array.Empty<PairExemption>();
 }
+
+/// <summary>
+/// 組の判定から外す1か所（<c>pairs[].exempt</c>）。<see cref="Ability"/> は組の a か b の鍵、<see cref="Measure"/> は
+/// <c>offense</c>／<c>defense</c>／<c>metric:指標Id</c>、<see cref="PartnerHigh"/> は相方の水準（yaml では <c>partner: low|high</c>）。
+/// </summary>
+public sealed record PairExemption(string Ability, string Measure, bool PartnerHigh, string Reason);
 
 /// <summary>
 /// 極端な値の健全範囲（設計書25 段階5・<c>extremes:</c>）。台帳の能力を表示1／99にしたチームと全員50のチームを戦わせ、
@@ -472,7 +481,24 @@ public static class BalanceTargetsLoader
         {
             if (string.IsNullOrWhiteSpace(p.A) || string.IsNullOrWhiteSpace(p.B))
                 throw new InvalidDataException("ability_sensitivity.pairs: a と b が要る");
-            pairs.Add(new AbilityPairSpec(p.A.Trim(), p.B.Trim()));
+            var spec = new AbilityPairSpec(p.A.Trim(), p.B.Trim());
+            var exempts = new List<PairExemption>();
+            foreach (var x in p.Exempt ?? new List<PairExemptDto>())
+            {
+                var ability = x.Ability?.Trim() ?? "";
+                if (ability != spec.A && ability != spec.B)
+                    throw new InvalidDataException($"ability_sensitivity.pairs.{spec.Key}.exempt: ability は a か b（{ability}）");
+                var measure = x.Measure?.Trim() ?? "";
+                if (measure != "offense" && measure != "defense" && !measure.StartsWith("metric:", StringComparison.Ordinal))
+                    throw new InvalidDataException($"ability_sensitivity.pairs.{spec.Key}.exempt: measure は offense／defense／metric:指標Id（{measure}）");
+                var partner = x.Partner?.Trim();
+                if (partner != "low" && partner != "high")
+                    throw new InvalidDataException($"ability_sensitivity.pairs.{spec.Key}.exempt: partner は low か high（{partner}）");
+                if (string.IsNullOrWhiteSpace(x.Reason))
+                    throw new InvalidDataException($"ability_sensitivity.pairs.{spec.Key}.exempt: 理由が要る");
+                exempts.Add(new PairExemption(ability, measure, partner == "high", x.Reason.Trim()));
+            }
+            pairs.Add(spec with { Exempt = exempts });
         }
         static ExtremeTargets? Extremes(ExtremesDto? e)
         {
@@ -699,6 +725,15 @@ public static class BalanceTargetsLoader
     {
         public string? A { get; set; }
         public string? B { get; set; }
+        public List<PairExemptDto>? Exempt { get; set; }
+    }
+
+    private sealed class PairExemptDto
+    {
+        public string? Ability { get; set; }
+        public string? Measure { get; set; }
+        public string? Partner { get; set; }
+        public string? Reason { get; set; }
     }
 
     private sealed class ExtremesDto

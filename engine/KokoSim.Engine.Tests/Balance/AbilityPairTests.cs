@@ -269,4 +269,45 @@ public sealed class AbilityPairTests
         Assert.Equal("", Problems("{ ability: all, side: extreme_low, issue: 1, note: x }"));
         Assert.Contains("台帳に無い能力", Problems("{ ability: nope, side: extreme_low, issue: 1, note: x }"));
     }
+    /// <summary>pairs[].exempt: 野球として正しい逆向きを、組・能力・測るもの・相方の水準を絞って判定から外す（理由つき）。</summary>
+    [Fact]
+    public void Exempt_SkipsOnlyTheNamedCorner()
+    {
+        var spec = BalanceTargetsLoader.ParseAbilitySensitivity("""
+            ability_sensitivity:
+              pairs:
+                - a: power
+                  b: launch
+                  exempt:
+                    - { ability: launch, measure: offense, partner: low, reason: x }
+            """).Pairs.Single();
+        var x = Assert.Single(spec.Exempt);
+        Assert.Equal(new PairExemption("launch", "offense", false, "x"), x);
+
+        AbilityPairSweep.Effect E(string ability, string measure, bool partnerHigh)
+            => new(ability, measure, partnerHigh, -1.0, 0.1, SensitivityDirection.Up);
+        Assert.True(AbilityPairSweep.IsExempt(spec, E("launch", "offense", false)));
+        Assert.False(AbilityPairSweep.IsExempt(spec, E("launch", "offense", true)));      // 相方が高いときは見る
+        Assert.False(AbilityPairSweep.IsExempt(spec, E("launch", "metric:B15", false)));  // 指標の向きは見る
+        Assert.False(AbilityPairSweep.IsExempt(spec, E("power", "offense", false)));
+
+        // 実際の yaml: パワー×弾道で外すのは「パワーが低いときの弾道の得点」だけ
+        var yaml = LoadTargets().Pairs.Single(p => p.Key == "power+launch");
+        Assert.Equal(new[] { ("launch", "offense", false) }, yaml.Exempt.Select(e => (e.Ability, e.Measure, e.PartnerHigh)).ToArray());
+    }
+
+    [Theory]
+    [InlineData("{ ability: contact, measure: offense, partner: low, reason: x }")]   // 組に無い能力
+    [InlineData("{ ability: launch, measure: runs, partner: low, reason: x }")]       // 測るものの書き方
+    [InlineData("{ ability: launch, measure: offense, partner: mid, reason: x }")]    // 相方の水準
+    [InlineData("{ ability: launch, measure: offense, partner: low }")]               // 理由が無い
+    public void Exempt_RejectsMalformedEntries(string entry)
+        => Assert.ThrowsAny<Exception>(() => BalanceTargetsLoader.ParseAbilitySensitivity($$"""
+            ability_sensitivity:
+              pairs:
+                - a: power
+                  b: launch
+                  exempt:
+                    - {{entry}}
+            """));
 }
