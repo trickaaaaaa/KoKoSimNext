@@ -641,9 +641,16 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .tp-ec--name { flex-grow: 1; flex-basis: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-ec--rank { width: var(--col-ent-rank); flex-shrink: 0; flex-direction: row; justify-content: center; }
 .tp-ec--app { width: var(--col-ent-app); flex-shrink: 0; -unity-text-align: middle-right; color: var(--tx-2); }
+/* 21世紀枠の印（issue #1937）を校名の右に置く行だけ、校名の欄を器にして中で校名＋印を横に組む
+   （校名は長ければ省略され、印は削らない）。行の Label の既定（字の大きさ・余白なし）より印の既定を勝たせる。 */
+.tp-ec--namebox { flex-grow: 1; flex-basis: 0; min-width: 0; flex-direction: row; align-items: center; overflow: hidden; }
+.tp-ec--namebox .tp-ec--name { flex-grow: 0; flex-basis: auto; flex-shrink: 1; }
+.tp-erow .century-mark { font-size: var(--fs-cap); margin-left: var(--sp-2); }
 
 /* 右ペイン（選んだ1校）。見出し・寸評は展望カードと同じ語彙・同じ物差しで出す。 */
-.tp-ed-name { font-size: 24px; color: var(--tx-1); margin-bottom: var(--sp-1); }
+/* 見出し行＝校名＋21世紀枠の印（issue #1937）。印が無い校は校名だけ＝従来どおり。 */
+.tp-ed-head { flex-direction: row; align-items: center; flex-wrap: wrap; margin-bottom: var(--sp-1); }
+.tp-ed-name { font-size: 24px; color: var(--tx-1); }
 .tp-ed-tag { font-size: var(--fs-label); color: var(--tx-2); margin-bottom: var(--sp-2); }
 .tp-ed-blurb { font-size: var(--fs-label); color: var(--tx-1); white-space: normal; margin-bottom: var(--sp-3); }
 /* 成績スコープの切替（県予選／甲子園）。部品辞書の SegTabs をそのまま置く器。 */

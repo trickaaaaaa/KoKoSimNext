@@ -103,6 +103,7 @@ namespace KokoSim.Unity.Tournament
                 sb.Append("<li").Append(s.IsManager ? " class=\"own\"" : "").Append("><a href=\"#s-").Append(i).Append("\">");
                 if (s.Region.Length > 0) sb.Append("<span class=\"rg\">").Append(Esc(s.Region)).Append("</span>");
                 sb.Append("<span class=\"nm\">").Append(Esc(s.Block.SchoolName)).Append("</span>")
+                  .Append(s.Block.IsCentury ? CenturyMark : "")
                   .Append(Rank(s.Block.TierLetter)).Append("</a></li>\n");
             }
             sb.Append("</ol>\n</nav>\n");
@@ -157,7 +158,8 @@ namespace KokoSim.Unity.Tournament
                 sb.Append("<article class=\"school").Append(s.IsManager ? " own" : "").Append("\" id=\"s-").Append(i).Append("\">\n")
                   .Append("<div class=\"sh\">");
                 if (s.Region.Length > 0) sb.Append("<span class=\"rg\">").Append(Esc(s.Region)).Append("</span>");
-                sb.Append("<h3>").Append(Esc(r.SchoolName)).Append("</h3>").Append(Rank(r.TierLetter))
+                sb.Append("<h3>").Append(Esc(r.SchoolName)).Append("</h3>")
+                  .Append(r.IsCentury ? CenturyMark : "").Append(Rank(r.TierLetter))
                   .Append("<span class=\"tag\">").Append(Esc(r.Tag)).Append(" ／ ").Append(Esc(r.StatsCaption)).Append("</span>")
                   .Append("<span class=\"axes\">打力<b>").Append(r.Batting).Append("</b>投手<b>").Append(r.Pitching)
                   .Append("</b>守備<b>").Append(r.Defense).Append("</b></span></div>\n")
@@ -291,6 +293,9 @@ namespace KokoSim.Unity.Tournament
 
         // ===== 小物 =====
 
+        /// <summary>21世紀枠の印（issue #1937）。画面の <c>UiComponents.CenturyMark</c> と同じ形＝墨の1px枠で囲んだ文字。</summary>
+        public const string CenturyMark = "<span class=\"cm\">21世紀枠</span>";
+
         /// <summary>ランクはレター＋色の併記（色だけに頼らない＝UI原則③）。</summary>
         private static string Rank(string letter)
             => "<span class=\"rk\"><i style=\"background:" + RankPalette.Hex(letter) + "\"></i>" + Esc(letter) + "</span>";
@@ -375,6 +380,7 @@ table.grid{border-collapse:collapse;width:100%;background:var(--card)}
 .stat{white-space:nowrap}
 .mk{font-size:18px;white-space:nowrap}
 .mk small{font-size:11px;color:var(--tx2);margin-left:4px}
+.cm{flex:none;display:inline-block;font-family:sans-serif;font-weight:400;font-size:12px;line-height:1.4;color:var(--ink);border:1px solid var(--ink);padding:0 6px;white-space:nowrap}
 .rk{display:inline-flex;align-items:center;gap:3px;font-weight:700;font-size:12px}
 .rk i{display:inline-block;width:10px;height:10px}
 .bracket{overflow-x:auto;background:var(--card);padding:8px}

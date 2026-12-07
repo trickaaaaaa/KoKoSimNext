@@ -110,7 +110,9 @@
                         </ui:VisualElement>
 
                         <ui:ScrollView mode="Vertical" name="tp-ent-detail" class="tp-ent-split__right">
-                            <ui:Label name="tp-ed-name" class="tp-ed-name f-display" text="" />
+                            <ui:VisualElement name="tp-ed-head" class="tp-ed-head">
+                                <ui:Label name="tp-ed-name" class="tp-ed-name f-display" text="" />
+                            </ui:VisualElement>
                             <ui:Label name="tp-ed-tag" class="tp-ed-tag" text="" />
                             <ui:Label name="tp-ed-blurb" class="tp-ed-blurb" text="" />
                             <ui:VisualElement name="tp-ed-bars" class="tp-bars" />

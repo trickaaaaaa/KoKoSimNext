@@ -920,6 +920,31 @@ public sealed class SaveCodecTests
         Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
     }
 
+    // ===== センバツ: 21世紀枠で選ばれた校（issue #1937） =====
+
+    [Fact]
+    public void SenbatsuCenturyIds_RoundTrip()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        state.SenbatsuCenturyIds = new List<int> { 120, -1 };
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
+        Assert.Equal(new List<int> { 120, -1 }, s.SenbatsuCenturyIds);
+    }
+
+    [Fact]
+    public void SaveWithoutSenbatsuCenturyIds_StillLoads_AsEmpty()
+    {
+        var json = SaveCodec.Serialize(SaveTestFixtures.BuildRichState());
+        const string key = ",\"senbatsuCenturyIds\":[]";
+        Assert.Contains(key, json);
+        var stripped = json.Replace(key, "");
+        Assert.DoesNotContain("\"senbatsuCenturyIds\"", stripped);
+
+        Assert.True(SaveCodec.TryDeserialize(stripped, out var s, out var err), err);
+        Assert.Empty(s.SenbatsuCenturyIds);
+        Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
+    }
+
     // ===== センバツ: 発表済み・開幕週待ちの控え（issue #1864） =====
 
     [Fact]

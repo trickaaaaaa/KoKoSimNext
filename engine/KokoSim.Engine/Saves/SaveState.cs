@@ -326,6 +326,13 @@ public sealed class SaveState
     public bool PendingSenbatsuManagerIsCentury { get; set; }
 
     /// <summary>
+    /// 直近のセンバツで21世紀枠で選ばれた校の校ID（issue #1937・大会展望とパンフレットの「21世紀枠」の印）。
+    /// 選考（神宮大会の後）で書き、次の年の選考まで持つ＝選考発表から大会が終わるまで印を出せる。
+    /// 版は上げず追加（旧セーブは空＝印なしとして読める）。
+    /// </summary>
+    public List<int> SenbatsuCenturyIds { get; set; } = new();
+
+    /// <summary>
     /// 選考発表済み・開幕週待ちのセンバツ32校の校ID（issue #1864）。選考発表週は読み上げるだけで通常モードへ戻り、
     /// 開幕日（<c>senbatsu_open_month/day</c>＝既定3月19日）が入る暦週になるまでここへ控える。
     /// 空＝控えなし（未発表 or 開幕済み）。版は上げず追加（旧セーブは空＝「控えなし」として読める）。

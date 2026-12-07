@@ -1040,6 +1040,37 @@ screens:
       - read: feed-list
       - shot: 02-home-feed-week44
 
+  - id: century-mark-1937
+    name: "センバツの展望：21世紀枠の印（名簿の一覧・選んだ1校の見出し・優勝争いの構図のカード）。デバッグ開始で自校を強くして21世紀枠で選ばせる（issue #1937）"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[2]
+      - wait: 3
+      - click: .sbk-seg__opt[1]
+      - wait: 3
+      - click: .sbk-seg__opt[4]
+      - wait: 3
+      - shot: 00-setup
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - advance_to_kind: SenbatsuKoshien
+      - read: =GameSession.Current.SenbatsuCenturyIds
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - shot: {name: 01-preview, h: 2400}
+      - click: .tp-ec--namebox[0]
+      - wait: 10
+      - read: tp-ed-head
+      - shot: {name: 02-detail-century, h: 2400}
+
   - id: senbatsu-not-entered-1732
     name: "秋の地区大会に出ていない年のセンバツ選考発表は第42週に1回だけ、短い場面で流す（issue #1732）"
     steps:
