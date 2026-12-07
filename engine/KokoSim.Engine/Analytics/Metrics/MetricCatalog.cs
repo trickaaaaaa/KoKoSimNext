@@ -371,6 +371,10 @@ public sealed class MetricCatalog
                 allPitchesText: "打者に許した、出塁率と長打率の合計"),
             T("F14", "奪三振率", "この球種で終わった打席のうち三振の割合", MetricFormat.Percent, Hi,
                 x => MetricRaw.Ratio(x.Faced.Count(p => p.Result == PlateAppearanceResult.Strikeout), x.Faced.Count), Typ),
+            // 球種ごとの制球（issue #2058・2026-12-07 オーナー決定）の主指標。申告敬遠は分子・分母とも数えない（A16 と同じ）。
+            T("F16", "四球率", "この球種で終わった打席のうち四球の割合", MetricFormat.Percent, Lo,
+                x => MetricRaw.Ratio(x.Faced.Count(p => p.Result == PlateAppearanceResult.Walk && !p.IntentionalWalk),
+                    x.Faced.Count(p => !p.IntentionalWalk)), Typ),
         };
     }
 }

@@ -1857,6 +1857,11 @@ training:
   # （守備位置適性には掛けない）。お任せの一番多いメニューは 23.3%・プリセットの最大は守備重視の 50%・半々（50/50）も発動しない。
   focus_bonus_share: 0.6
   focus_bonus_multiplier: 1.2
+  # 球種ごとの制球（投手の隠し能力・issue #2058・2026-12-07 オーナー決定）: 変化球練習で鍛える球種を選んだ週だけ、
+  # その球種の制球の差分へ、変化球練習の主効果の exp ×この割合を注ぐ（キレの球種の伸びとは別の係数＝副効果は小さめ）。
+  # 必要expは制球の Lv＋差分の物差しで引く。差分は hidden_pitch_control_max_lv で止まる（生成の打ち切りと同じ）。
+  hidden_pitch_control_exp_factor: 0.25
+  hidden_pitch_control_max_lv: 16.0
   # 才能上限に届いた後の exp: 同じ分野で上限に届いていない能力のうち Lv の一番高いもの（次の長所）へこの割合を回す（0＝捨てる）。
   # 必要expは 1.04^Lv で重く、上限を緩めるだけでは集中の差は縮まない（実測 −.20→−.17）。回すと A と合わせて −.01（growth-shape）。
   cap_overflow_rate: 1.0
@@ -2765,6 +2770,11 @@ roster:
   # 0.67〜1.5（ln で ±ln1.5）で打ち切り。生まれつき（伸びない）・見えない能力。効きは ControlScatter.Sample の1か所（pitching: control_to_sigma: shape_walk_exponent）。
   pitcher_control_shape_sigma_ratio: 1.25
   pitcher_control_shape_clip_ratio: 1.5
+  # 球種ごとの制球（投手・issue #2058・2026-12-07 オーナー決定）: 変化球8種それぞれが持つ、制球への差分[表示Lv]（ストレートは基準0＝持たない）。
+  # その球種を投げる球だけ、σ を出す前の制球（実効・本来の両方）に足す（ControlScatter・制球の形 #2057 の比はその後に掛ける）。平均0・σ 8・±16 で打ち切り。
+  # 変化球練習で鍛える球種に選ぶと副効果で伸びる（training: hidden_pitch_control_*）。
+  pitcher_pitch_control_sigma_lv: 8.0
+  pitcher_pitch_control_clip_lv: 16.0
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝

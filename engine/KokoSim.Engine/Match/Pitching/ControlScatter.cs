@@ -75,6 +75,14 @@ public static class ControlScatter
     }
 
     /// <summary>
+    /// 球種ごとの制球（投手の隠し能力・issue #2058・2026-12-07 オーナー決定 A-1）: その球種の差分 <paramref name="offsetLv"/>[表示Lv] を
+    /// 制球に足す（σ を出す前・実効と本来の両方に同じだけ）。差分は整数に丸め、1 を下回らない。
+    /// <b>0（ストレート・平均・持っていない投手）はそのまま返す</b>＝今までと1ビットも変わらない。
+    /// </summary>
+    public static int PitchControl(int control, double offsetLv)
+        => offsetLv == 0.0 ? control : Math.Max(1, control + (int)Math.Round(offsetLv, MidpointRounding.AwayFromZero));
+
+    /// <summary>
     /// 制球の形の値（定義表の物理量＝ln r・平均0）から縦÷横の比 r を出す。0（平均・持っていない投手）は 1.0 ちょうど。
     /// </summary>
     public static double ShapeRatio(double lnRatio) => lnRatio == 0.0 ? 1.0 : Math.Exp(lnRatio);

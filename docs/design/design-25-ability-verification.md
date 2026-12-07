@@ -588,6 +588,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | pitcher_groundball（ゴロ・フライを打たせる・#2056） | 打たれた打球の角度の中心から投手の値[°]を引く（`ContactModel.Resolve`・打者の弾道の項の隣＝和になる形）。＋＝ゴロ | PB15 被LA ↓、PB7 被FB% ↓、PB6 被GB% ↑、相手得点 ↓ |
 | pitcher_attack（攻め・かわし・#2061） | 狙いの中心を真ん中寄り（高い＝攻め）／四隅寄り（低い＝かわし）へ（`PitchSelection.Select`）。広さ（制球の倍率）は変えない。Lv・入口は投球 | PC9 Zone% ↑、D15 BB/9 ↓、PC8 F-Strike% ↑、PC4 被 Contact% ↑ |
 | pitcher_control_shape（制球の形・#2057） | 投球の散らばりの縦÷横の比 r（`ControlScatter.Sample` の1か所）。縦σ＝σ×√r×g・横σ＝σ÷√r×g、g＝r^α（四球率を揃える補正・側ごとの α）。広さの平均と狙い（配球）は変えない | E12 縦外れ率 ↑、D15 BB/9 不変（yaml の `invariant`） |
+| 球種ごとの制球（#2058）: pitcher_pitch_control_twoseam・pitcher_pitch_control_cutter・pitcher_pitch_control_slider・pitcher_pitch_control_curve・pitcher_pitch_control_fork・pitcher_pitch_control_changeup・pitcher_pitch_control_shuuto・pitcher_pitch_control_sinker | その球種の球だけ、σ を出す前の制球（実効・本来の両方）に差分[表示Lv]を足す（`ControlScatter.PitchControl`・`AtBatSession`）。制球の形（#2057）の比はその後に掛ける。狙い（配球AI）は変えない。ストレートは基準0 | F8@G14.〈球種〉ストライク率 ↑、F16@G14.〈球種〉四球率 ↓ |
 | pitcher_arm_deception（腕の振り・#2062） | 変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）と空振りの対数オッズ（`ContactModel.WhiffProbability`）に足す。変化量（弾道）は変えない | PC7@G16 SwStr%（対変化球）↑、PC3@G16 O-Swing%（対変化球）↑、PC7@G15（対ストレート）不変（yaml の `invariant`・#2119） |
 | pitcher_spin_efficiency（回転効率・#2054） | 変化に使う回転数＝回転数×(1＋値/100)（`PitchSpinModel.MovementSpin`・`AtBatSession.SpinForPlan`）。判定の特徴量の表と観測の弾道（3D）が同じ回転を引く。記録する回転数（E2・F5）は変えない | E11 Movement/Spin ↑、E9 Pitch Movement ↑、E2 不変（yaml の `invariant`・#2119）、相手得点 ↓ |
 | pitcher_release_height（リリースの高さ・#2078） | 空振りの対数オッズに 係数×(−Δ入射角)×着弾の高さ を足す（`ContactModel.WhiffProbability`・`ReleaseHeight.WhiffLogit`）。Δ入射角＝atan(癖のずれ/16.74m)、着弾の高さはゾーン中心0・縁±1。全球種。投法の中心・打球角度・反応球速は読まない／変えない | PC7@G18.High（高めの SwStr%）↓、PC7@G18.Low（低めの SwStr%）↑、E7 Release Height ↑、PC7（全体）不変（yaml の `invariant`） |
@@ -740,6 +741,32 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
   （±1σ の2人なら 0.1年）。能力で決まる分 0.84・混ざりなし。承認時の見込み（約1年）より速い＝読み取りの基準（在籍3年）は満たす。
 - **育ち方**: 生まれつき（伸びない）。定義表の行なので練習・実戦の成長には入らない。
 
+球種ごとの制球（pitcher_pitch_control_〈球種〉・#2058・2026-12-07 オーナー決定・入口は通さない＝制球の Lv に足す差分）:
+- **持ち方**（B-1）: 定義表 `HiddenTraitCatalog.PitchControls`（投手・物理量・単位は表示Lvの差・1Lv 刻み・Fork 0x20580〜0x20587）。
+  変化球8種が1行ずつ持つ（平均0・＋＝その球種だけ制球がよい）。**ストレートは基準0＝行を持たない**。まだ覚えていない球種の差分も入部時に決まっている。
+  画面の制球はそのまま（ストレートの制球）として残し、球種ごとの差は隠す（§4.8 の「見える総合値＋隠れた内訳」）。
+- **生成**: N(0, 8Lv)、±16Lv で打ち切り。`roster: pitcher_pitch_control_sigma_lv`（8）・`_clip_lv`（16）と C#既定。台帳の単位は生成のσ（8Lv）。
+- **効く所**（A-1）: `AtBatSession` で、その球の球種の差分を `ControlScatter.PitchControl` で制球（実効・本来の両方）に足してから
+  `ControlScatter.Sample` へ渡す＝σ の一次式・50未満／50超の上乗せがそのまま掛かる。制球の形（#2057）の縦横の比はその後に掛ける。
+  差分0（ストレート・平均）は足さない＝1ビットも変わらない。狙い（`PitchPlan` の制球50未満の狙いの傾き・配球AI）は変えない＝**苦手な球種を避けない**（オーナー決定）。
+- **育ち方**: 変化球練習で**鍛える球種**（#2067）に選んだ週だけ、その球種の差分へ副効果の exp が入る（`DevelopmentModel.ApplyHiddenTraitGrowth`）。
+  量は変化球練習の主効果の exp × `training: hidden_pitch_control_exp_factor`（キレの球種の伸びとは別の係数）、個体差の倍率は制球のもの、
+  必要expは「制球の Lv＋差分」の物差し。上限 `hidden_pitch_control_max_lv`（16）。均等（未指定）・ほかのメニューでは伸びない。
+  これが**練習で伸びる隠し能力の土台**（`HiddenTraitDefinition.Growth`・`HiddenTraitGrowth`・貯めた exp は `DevelopingPlayer.HiddenExp`＝セーブは `hiddenTraitExp` キー・版数なし）で、
+  #2044・#2063・#2047 が同じ形で使う。
+- **トレース**: in `pitcher_pitch_control_〈球種〉`（8つ・台帳の物差し＝σ）、mid `pitch_control_offset_lv`（その球の差分）。
+- **主指標**: F8@G14.〈球種〉ストライク率 ↑、F16@G14.〈球種〉四球率 ↓（その球種で終わった打席の四球の割合・設計書24 §7 に新設）。
+- **掃引**（`ability-sweep --metrics --steps 2`・1000試合×seed42・−2σ→+2σ＝±16Lv）: 掃引の投手（ストレート・スライダー・フォーク）が持っていない球種は、
+  最後の変化球をその球種に替えて測る（`HiddenTraitCatalog.ToAbility`）。8球種とも F8@G14 その球種のストライク率 +0.241〜+0.249（例 スライダー 56%→81%）、
+  F16@G14 四球率 −0.094〜−0.104（12.8%→2.9%）、D15 BB/9 約4.3→2.3、PC9 Zone% 46%→55%、相手得点 −0.78〜−1.30（1球種だけで、制球 20→80 の約3割）。
+  D15 は一緒に大きく動く＝invariant にはしない（オーナーの「候補」を実測で外した）。
+- **読み取り**（`ability-readability`・500試合・スライダーとカーブ）: F8@G14 を、差1σ（8Lv）の2人で 3.5〜3.9年（その球種の球 344〜382球・エースの1シーズン約98球）、
+  ±1σ の2人なら 0.9〜1.0年。F16 は打席が分母で遅い（差1σ 21〜29年・±1σ 5〜7年）。混ざりなし（F16 にほかの球種の制球が 0.2倍）。
+  在籍3年の基準は差1σ でわずかに超える＝強く尖った球種（±1σ 以上）だけが在籍中に読める。
+- **育ち方**（`PitchControlTests` と使い捨ての測定・係数 0.25）: 制球50・週の半分を変化球練習で鍛える球種スライダー → スライダーの制球 +1／+3／+4（1〜3年・同じ間にキレ +14／+24／+31）。
+  全部を変化球練習に振ると +5／+9／+13。制球が低いほど必要expが軽く速く伸びる（制球30・全部で1年 +10）。均等・ほかのメニューでは伸びない＝
+  `growth-shape`（プリセットは鍛える球種を選ばない）では0で、ほかの能力との相関は無い。
+
 回転効率（pitcher_spin_efficiency・#2054・2026-12-05・入口は通さない＝物理量 %）:
 - **持ち方**: 定義表 `HiddenTraitCatalog.SpinEfficiency`（投手・物理量・単位 %・＋＝よく曲がる・Fork 0x2054・0.1% 刻み）。生まれつき（練習・実戦で伸びない）。
 - **効く所**: 変化に使う回転＝回転ベクトル×(1＋値/100)（`PitchSpinModel.MovementSpin`・向きは変えない）。`AtBatSession.SpinForPlan` で掛ける＝
@@ -815,7 +842,6 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | 候補 | issue | 効き先（案） | 主指標の候補 | 注意 |
 |---|---|---|---|---|
 | 回転数 | #2053 | （2026-12-05 閉じた）直球の回転数＝球威で成り立っている（§4.5） | E2・F5 | 足さない |
-| 球種ごとの制球 | #2058 | 持ち球ごとの制球の差（±） | F8 | 横・縦と掛け合わせを増やしすぎない |
 | リリースの出所 | #2059 | （2026-12-05 見送り）エクステンションと経路も指標も同じ＝見分けられない | — | クセ球は外した（#2090）＝球速以上に打ちにくい投手はエクステンションが担う |
 | 連投耐性 | #2060 | 登板間の回復（`PitchRecoveryModel`） | 成績からはほぼ読めない | 見せ方（翌日の状態）を先に決める |
 | 緩急の幅 | #2063 | 遅い球をどれだけ落とせるか | F3・球速差の大きい球の空振り | 打者の緩急への強さと対で同時に入れる |

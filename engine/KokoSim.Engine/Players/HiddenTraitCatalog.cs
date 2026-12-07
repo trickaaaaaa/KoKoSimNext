@@ -39,7 +39,30 @@ public sealed record HiddenTraitDefinition(
 {
     /// <summary>平均の値（物理量0・Lv は表示の平均）。持っていない選手はこの値で読む。</summary>
     public double Neutral => Kind == HiddenTraitKind.Level ? AbilityScale.AverageDisplay : 0.0;
+
+    /// <summary>球種ごとの能力（issue #2058）なら、その球種。その球種を投げる球にだけ効き、掃引はその球種を持つ投手で測る。</summary>
+    public PitchType? Pitch { get; init; }
+
+    /// <summary>練習で伸びるなら、その伸び方（issue #2058 で土台）。null＝生まれつき（伸びない）。</summary>
+    public HiddenTraitGrowth? Growth { get; init; }
 }
+
+/// <summary>
+/// 練習で伸びる隠し能力の伸び方（issue #2058 で土台・#2044・#2063・#2047 が使う）。<see cref="Menu"/> の練習の主効果の exp
+/// （個体差の倍率は <see cref="ExpAs"/> のものを掛ける）× <see cref="Factor"/> を注ぎ、必要expぶん貯まるごとに値を
+/// <see cref="HiddenTraitDefinition.Step"/> だけ上げる（<see cref="Season.DevelopmentModel"/>）。必要expの物差しは、
+/// Lv の能力ならその値・Lv の差分（物理量）なら <see cref="ExpAs"/> の Lv＋差分。<see cref="Max"/> で止まる。乱数は使わない。
+/// </summary>
+/// <param name="Menu">exp が入る練習。</param>
+/// <param name="ExpAs">個体差の倍率（伸びしろ・伸びやすさ・投手センス）と必要expの物差しを借りる能力。</param>
+/// <param name="Factor">主効果の exp に掛ける割合（係数は <c>data/coefficients.yaml</c> の <c>training:</c>）。</param>
+/// <param name="Max">値の上限（平均の値からの差ではなく値そのもの）。</param>
+/// <param name="FocusedPitchOnly">変化球練習で鍛える球種（<see cref="Season.DevelopingPlayer.BreakingBallFocus"/>）に
+/// <see cref="HiddenTraitDefinition.Pitch"/> を選んだ週だけ伸びる。</param>
+public sealed record HiddenTraitGrowth(
+    TrainingMenu Menu, AbilityKind ExpAs,
+    Func<TrainingCoefficients, double> Factor, Func<TrainingCoefficients, double> Max,
+    bool FocusedPitchOnly = false);
 
 /// <summary>
 /// 隠し能力の定義表（親 issue #2043・設計書25 §2.7）。<b>新しい隠し能力はここに1行足す</b>（手順は §2.6・
@@ -117,6 +140,40 @@ public static class HiddenTraitCatalog
         "pitcher_control_shape", "投手:制球の形（縦÷横）", HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "ln(縦÷横)",
         0x2057UL, 0.001, c => Math.Log(c.PitcherControlShapeSigmaRatio), c => Math.Log(c.PitcherControlShapeClipRatio));
 
+    /// <summary>
+    /// 球種ごとの制球（投手・issue #2058・2026-12-07 オーナー決定）: 変化球8種それぞれが持つ、制球への差分[表示Lv]（平均0・
+    /// ＋＝その球種だけ制球がよい）。ストレートは基準0＝行を持たない。その球種の球だけ、σ を出す前の制球（実効・本来の両方）に足す
+    /// （<see cref="Match.Pitching.ControlScatter.PitchControl"/>・制球の形 #2057 の比はその後に掛ける）。狙い（配球AI）は変えない。
+    /// 変化球練習で鍛える球種に選ぶと副効果で伸びる（キレとは別の係数）。
+    /// </summary>
+    public static readonly IReadOnlyList<HiddenTraitDefinition> PitchControls = new[]
+    {
+        PitchType.TwoSeam, PitchType.Cutter, PitchType.Slider, PitchType.Curve,
+        PitchType.Fork, PitchType.Changeup, PitchType.Shuuto, PitchType.Sinker,
+    }.Select((t, i) => new HiddenTraitDefinition(
+        "pitcher_pitch_control_" + t.ToString().ToLowerInvariant(), $"投手:球種の制球（{PitchTypeJp(t)}）",
+        HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "Lv差",
+        0x20580UL + (ulong)i, 1.0, c => c.PitcherPitchControlSigmaLv, c => c.PitcherPitchControlClipLv)
+    {
+        Pitch = t,
+        Growth = new HiddenTraitGrowth(TrainingMenu.BreakingBall, AbilityKind.Control,
+            c => c.HiddenPitchControlExpFactor, c => c.HiddenPitchControlMaxLv, FocusedPitchOnly: true),
+    }).ToArray();
+
+    /// <summary>その球種の制球の差分の行。ストレート（基準）は null。</summary>
+    public static HiddenTraitDefinition? PitchControlOf(PitchType type)
+    {
+        foreach (var d in PitchControls) if (d.Pitch == type) return d;
+        return null;
+    }
+
+    private static string PitchTypeJp(PitchType t) => t switch
+    {
+        PitchType.TwoSeam => "ツーシーム", PitchType.Cutter => "カットボール", PitchType.Slider => "スライダー",
+        PitchType.Curve => "カーブ", PitchType.Fork => "フォーク", PitchType.Changeup => "チェンジアップ",
+        PitchType.Shuuto => "シュート", PitchType.Sinker => "シンカー", _ => t.ToString(),
+    };
+
     /// <summary>定義表（第1陣 #2045 から行が入る）。<b>新しい行は末尾に足す</b>。</summary>
     public static readonly IReadOnlyList<HiddenTraitDefinition> All = new[]
     {
@@ -127,7 +184,7 @@ public static class HiddenTraitCatalog
         PitcherArmDeception,
         SpinEfficiency,
         ControlShape,
-    };
+    }.Concat(PitchControls).ToArray();
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);
@@ -148,7 +205,23 @@ public static class HiddenTraitCatalog
         var sigma = d.Sigma(RosterCoefficients.Default);
         return new AbilityDefinition(d.Id, d.Label, AbilityVisibility.Hidden, scope, AbilityEntry.None,
             -2, 2, AbilityCatalog.SigmaUnit,
-            (p, v) => p.WithHidden(p.Hidden.With(d.Id, v * sigma)), covers, -2, 2);
+            (p, v) => { var q = Throwing(p, d.Pitch); return q.WithHidden(q.Hidden.With(d.Id, v * sigma)); }, covers, -2, 2);
+    }
+
+    /// <summary>
+    /// 球種ごとの能力（issue #2058）を掃引で測るために、投手がその球種を投げるようにする（持っていなければ最後の変化球を
+    /// その球種に替える＝球の強さはそのまま）。低い側・高い側の両方に同じように掛かるので差は能力の効きだけ。
+    /// </summary>
+    private static Player Throwing(Player p, PitchType? pitch)
+    {
+        if (pitch is not { } t || p.Pitching is not { } a) return p;
+        var rep = a.EffectiveRepertoire;
+        if (rep.Any(s => s.Type == t)) return p;
+        var last = -1;
+        for (var i = 0; i < rep.Count; i++) if (rep[i].Type != PitchType.Fastball) last = i;
+        if (last < 0) return p;
+        var swapped = rep.Select((s, i) => i == last ? s with { Type = t } : s).ToArray();
+        return AbilityCatalog.WithPitching(p, x => x with { Repertoire = swapped });
     }
 
     /// <summary>能力の台帳の <see cref="AbilityDefinition.Covers"/> に書く名前（<c>HiddenTraits.Id</c>）。</summary>
