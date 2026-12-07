@@ -31,7 +31,8 @@ echo "Category=Heavy: $(wc -l < "$WORK/all.txt" | tr -d ' ') 件"
 
 # ci.yml の heavy マトリクスから filter 行を抜き出す（filter: は heavy シャード定義にしか無い）。
 # bash 3.2（macOS 既定）でも動くよう mapfile は使わない。
-sed -n 's/^ *filter: "\(.*\)"$/\1/p' "$CI_YML" > "$WORK/filters.txt"
+# 同じ filter が複数あるのは KOKOSIM_ABILITY_SHARD で中を割ったシャード（issue #2165）＝テストの集合は1つとして数える。
+sed -n 's/^ *filter: "\(.*\)"$/\1/p' "$CI_YML" | awk '!seen[$0]++' > "$WORK/filters.txt"
 if [ ! -s "$WORK/filters.txt" ]; then
   echo "ci.yml から heavy シャードの filter を抽出できなかった" >&2
   exit 1

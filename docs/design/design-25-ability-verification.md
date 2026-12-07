@@ -116,7 +116,7 @@ extremes:                                       # 極端な値での健全範囲
 | 得点の向き（今まで） | `AbilitySensitivityTests` | 2点（20/80）・1000試合 | `offense`／`defense` |
 | 指標の向きと最小幅 | 同上 | 同じ実測に指標を足しただけ（試合数は増えない） | `metric:<指標Id>` |
 | 無効化 | 同上 `EveryCatalogAbility_MovesSomething` | 同上 | `inert` |
-| 段の逆転 | `AbilityLadderTests`（CI は単独シャード `ability-ladder`） | 5段・500試合（指標の期待がある能力だけ） | `ladder:<指標Id>` |
+| 段の逆転 | `AbilityLadderTests`（CI は `KOKOSIM_ABILITY_SHARD` で3つに割る `ability-ladder-1〜3`・#2165） | 5段・500試合（指標の期待がある能力だけ） | `ladder:<指標Id>` |
 | 期待の書き忘れ | `AbilityCatalogCoverageTests`（日常ループ） | — | — |
 
 段の逆転のしきい値は 2σ から 3σ に上げた（#2000）。期待のある指標33個×隣り合う段4つ＝132回の比較を片側2σで判定すると、

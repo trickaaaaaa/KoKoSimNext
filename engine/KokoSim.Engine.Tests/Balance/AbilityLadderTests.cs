@@ -9,7 +9,7 @@ namespace KokoSim.Engine.Tests.Balance;
 /// 揺れの3倍を超えて動くところが無いことを見張る（途中で効きが逆になる・頭打ちの先で戻る、を見つける）。
 ///
 /// <para>向きと最小幅は <see cref="AbilitySensitivityTests"/>（20/80・1000試合）。こちらは段を増やすぶん試合数を減らす。
-/// CI は単独シャード（ability-ladder）。能力を <c>KOKOSIM_ABILITY_SHARD=k/n</c> で分けて回すこともできる（<see cref="AbilityShard"/>・issue #2165）。既知の逆転は known_defects に <c>side: "ladder:指標Id"</c> で載せる
+/// CI は <c>KOKOSIM_ABILITY_SHARD=k/3</c> で3つに割る（ability-ladder-1〜3）。手元で環境変数なしなら全能力（<see cref="AbilityShard"/>・issue #2165）。既知の逆転は known_defects に <c>side: "ladder:指標Id"</c> で載せる
 /// （直ったのに外し忘れると赤）。</para>
 /// </summary>
 public sealed class AbilityLadderTests
