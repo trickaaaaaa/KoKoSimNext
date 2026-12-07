@@ -472,6 +472,9 @@ ability_sensitivity:
     # 20→80 を 2点・1000試合・seed42 で実測: 自軍得点 +2.18（パワー +6.27）・B13 +6.2km/h・B4 +0.172・B13@G17.Fast +9.0・B13@G17.Slow +5.0
     # （パワーは Fast +14.7・Slow +14.7 で同じ＝速い球と遅い球の初速の差でパワーと見分ける）。min は約半分。
     swing_speed: { offense: { expect: up, min_runs: 1.0 }, metrics: { B13: { expect: up, min: 3.0 }, B4: { expect: up, min: 0.085 }, B13@G17.Fast: { expect: up, min: 4.5 } } }
+    # 積極性（#2046・2026-12-07）: 掃引 20→80・1000試合で自軍得点 +0.56、C10 1st-Swing% 27.8%→43.4%、C2 Z-Swing% 55.2%→68.7%。min は約半分。
+    # C3 O-Swing% はボール球に効かせない約束の見張り（実測 −0.6 ポイント＝追い込まれる回数が減った分の間接の動き。max_abs はその約3倍）。
+    batter_aggressiveness: { offense: { expect: up, min_runs: 0.28 }, metrics: { C10: { expect: up, min: 0.078 }, C2: { expect: up, min: 0.067 }, C3: { expect: invariant, max_abs: 0.02 } } }
     # リリースの高さ（issue #2078・投げ方の癖 #1975・単位は生成のσ＝0.12m）: 空振りの対数オッズに 係数×(−Δ入射角)×着弾の高さ を足す。
     # 高いリリースは高めの空振り↓・低めの空振り↑（オーナー決定 2026-12-05）。−2σ→+2σ（±0.24m）を 2点・1000試合・seed42 で実測:
     # PC7@G18.High 8.8%→7.0%（−0.018）・PC7@G18.Low 6.7%→8.6%（+0.019）・E7 1.56→2.04m（+0.48）・PC7 +0.001・相手得点 5.26→5.08（揺れの中）。min は約半分。

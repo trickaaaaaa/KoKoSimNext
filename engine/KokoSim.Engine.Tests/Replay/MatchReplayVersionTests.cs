@@ -115,7 +115,8 @@ public sealed class MatchReplayVersionTests
             // issue #2029: 空振りの式の変更で 0.95倍でも越えなくなった。0.90倍へ（1.05・1.10倍でも越える＝境界から離した）。
             // issue #2091: 投球の高さの項で 0.90〜1.02倍は越えなくなった。1.10倍へ（0.85倍以下・1.05〜1.20倍で越える＝境界から離した）。
             // issue #2142（満初速の折れ線・内野手の加速 6.0＋#2122 の守備位置）: 1.02〜1.10倍は越えなくなった。0.85倍へ（0.70〜0.95倍・1.15倍以上で越える）。
-            ["LinerApexRangeRatio"] = ctx with { Fielding = f with { LinerApexRangeRatio = f.LinerApexRangeRatio * 0.85 } },
+            // issue #2046（積極性＝初球・0〜1ストライクのスイング）: 0.85〜0.95倍は越えなくなった。1.15倍へ（0.80倍以下・1.05〜1.40倍で越える）。
+            ["LinerApexRangeRatio"] = ctx with { Fielding = f with { LinerApexRangeRatio = f.LinerApexRangeRatio * 1.15 } },
         };
 
         var missed = changed

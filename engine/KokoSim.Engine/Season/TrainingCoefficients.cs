@@ -147,6 +147,15 @@ public sealed record TrainingCoefficients
     public double HiddenSwingSpeedMaxLv { get; init; } = 90.0;
 
     /// <summary>
+    /// 積極性（打者の隠し能力・issue #2046・2026-12-07 オーナー決定）の伸び: 打席に立った実戦の出場1回ぶん（シート打撃は換算した量）
+    /// に注ぐ exp（成長段階係数を掛ける・<see cref="Players.HiddenTraitExperienceGrowth"/>）。伸びは小さく＝ほぼ性分（3年のレギュラーで +5 程度）。
+    /// </summary>
+    public double HiddenAggressivenessExpPerAppearance { get; init; } = 40.0;
+
+    /// <summary>積極性（issue #2046）が実戦で届く上限[表示Lv]（生成の打ち切りの上側＝平均50＋40）。</summary>
+    public double HiddenAggressivenessMaxLv { get; init; } = 90.0;
+
+    /// <summary>
     /// 才能上限に届いた後の exp の行き先（issue #2086・設計書02 §5.1c・オーナー決定 2026-12-07）: 練習で上限に届いた能力にさらに入る
     /// exp（伸びしろ等の倍率を掛ける前の値）× この割合を、同じ分野（<see cref="AbilityKinds.DomainOf"/>）で上限に届いていない能力のうち
     /// <b>Lv の一番高いもの</b>（次の長所）へ回す。弱点ではなく長所の隣が伸びる＝尖りを保ったまま、集中した練習が無駄にならない。

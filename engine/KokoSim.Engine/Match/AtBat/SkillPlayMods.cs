@@ -9,7 +9,6 @@ namespace KokoSim.Engine.Match.AtBat;
 /// 既定 <see cref="None"/> は完全無効果＝スキルなしの打席と1ビットも変わらない。
 /// </summary>
 public readonly record struct SkillPlayMods(
-    double FirstPitchSwingProb, // 初球から振る: 初球にスイングを仕掛ける確率（0=スキルなし）
     double BearingPullFactor,   // 流し打ち（旧 広角打法）: 引っ張りバイアスの縮小倍率（<1＝どこへでも打ち返す）
     double FoulShareFactor,     // 粘り打ち: ファウル率の拡大倍率
     double StuffBonus)          // 荒れ球/火消し/立ち上がり難: 球速に依らない球威の上乗せ（負もあり）
@@ -23,10 +22,10 @@ public readonly record struct SkillPlayMods(
     /// <summary>流し打ち・つなぎの打撃（issue #907）: 打った打球の方向・質の補正。既定＝恒等。</summary>
     public BattedBallSkillMods BattedBall { get; init; }
 
-    public static SkillPlayMods None => new(0.0, 1.0, 1.0, 0.0);
+    public static SkillPlayMods None => new(1.0, 1.0, 0.0);
 
     public bool IsIdentity
-        => FirstPitchSwingProb == 0.0 && BearingPullFactor == 1.0 && FoulShareFactor == 1.0 && StuffBonus == 0.0
+        => BearingPullFactor == 1.0 && FoulShareFactor == 1.0 && StuffBonus == 0.0
            && BreakingContactBonus == 0.0 && BreakingDisciplineBonus == 0.0
            && BattedBall.IsIdentity;
 

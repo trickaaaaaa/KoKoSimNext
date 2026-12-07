@@ -33,8 +33,6 @@ public sealed record SkillCoefficients
     /// <remarks>issue #2131（2026-12-06 オーナー承認）: -0.005→-0.015。内野フライを減らした後、-0.005 では打率が下がらなかった
     /// （走者あり・2万打席で .336→.338。-0.015 で .330）。</remarks>
     public double TeamBattingQualityShift { get; init; } = -0.015;
-    /// <summary>初球から振る: 初球にスイングを仕掛ける確率。</summary>
-    public double FirstPitchSwingProb { get; init; } = 0.62;
     /// <summary>粘り打ち: ファウル率の拡大倍率（球数を吐かせる）。</summary>
     public double GrinderFoulFactor { get; init; } = 1.30;
     /// <summary>ムラっけ: 当日の出来（day-form）の振れ幅の拡大倍率。</summary>

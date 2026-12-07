@@ -391,6 +391,11 @@ batting:
   swing_speed_exit_per_lv: 0.008
   swing_speed_fast_quality_per_lv_kmh: 0.00015
   swing_speed_fast_ref_kmh: 121.5
+  # 積極性（打者の隠し能力・issue #2046・2026-12-07 オーナー決定・設計書25 §4.7）: d＝効き(A)−効き(50)。ゾーン内・2ストライク前だけ。
+  # 効き先A: 0〜1ストライクのゾーン内のスイング確率に zone_swing_per_lv×d を足す
+  # 効き先B: 初球（0-0）のゾーン内の様子見 first_pitch_swing_factor に first_pitch_factor_per_lv×d を足す（0〜1で止める）
+  aggressiveness_zone_swing_per_lv: 0.006
+  aggressiveness_first_pitch_factor_per_lv: 0.010
   timing_break_ref_m: 0.47           # ズレ寄与0の誘発変化合成量
   timing_per_break_m: 0.60           # 変化量[m]あたりの平均ズレ（正＝変化が大きいほど差し込まれる）
   timing_per_contact: 0.004          # ミート(−50)あたりのズレ縮小
@@ -1039,7 +1044,6 @@ skills:
   # issue #2131（2026-12-06 オーナー承認）: -0.005→-0.015。内野フライを 0.10→0.05 に減らした後は、打球を低くするだけでは
   # 打率が下がらなくなった（走者あり・2万打席で .336→.338）。実測: -0.010 .335／-0.015 .330／-0.020 .326。右方向のゴロは 6.8%→9.9% で不変
   team_batting_quality_shift: -0.015     # つなぎの打撃: 走者ありでコンタクト品質を下げる（ヒットになりにくい）
-  first_pitch_swing_prob: 0.62           # 初球から振る
   grinder_foul_factor: 1.30              # 粘り打ち: ファウル率拡大（球数を吐かせる）
   streaky_variance_factor: 1.7           # ムラっけ: 当日の出来の振れ幅拡大
   # 投手系（試合内・非線形）
@@ -1875,6 +1879,10 @@ training:
   # （長打50%のパワーとほぼ同じ速さ）。上限90。
   hidden_swing_speed_exp_factor: 2.0
   hidden_swing_speed_max_lv: 90.0
+  # 積極性（打者の隠し能力・issue #2046・2026-12-07 オーナー決定）: 打席に立った実戦の出場1回ぶん（シート打撃は換算した量）に注ぐ exp
+  # （成長段階係数を掛ける）。伸びは小さく＝ほぼ性分（3年のレギュラーで +5 程度）。上限は生成の打ち切りの上側（50＋40）。
+  hidden_aggressiveness_exp_per_appearance: 40.0
+  hidden_aggressiveness_max_lv: 90.0
   # 才能上限に届いた後の exp: 同じ分野で上限に届いていない能力のうち Lv の一番高いもの（次の長所）へこの割合を回す（0＝捨てる）。
   # 必要expは 1.04^Lv で重く、上限を緩めるだけでは集中の差は縮まない（実測 −.20→−.17）。回すと A と合わせて −.01（growth-shape）。
   cap_overflow_rate: 1.0
@@ -2793,6 +2801,10 @@ roster:
   # 効きは batting: swing_speed_*（打球初速と速い球の打球の質）。
   batter_swing_speed_sigma_lv: 10.0
   batter_swing_speed_clip_lv: 20.0
+  # 積極性（打者・issue #2046・2026-12-07 オーナー決定）: 表示Lv（平均50）。生まれつき大きめ（σ 20・±40）＝ほぼ性分。
+  # 実戦の出場とシート打撃で少しだけ伸びる（training: hidden_aggressiveness_*）。効きは batting: aggressiveness_*。
+  batter_aggressiveness_sigma_lv: 20.0
+  batter_aggressiveness_clip_lv: 40.0
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝

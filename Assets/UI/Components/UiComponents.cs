@@ -328,6 +328,7 @@ namespace KokoSim.Unity.Components
             KokoSim.Engine.Season.TrainingMenu.GroundBallHitting => "groundball",
             KokoSim.Engine.Season.TrainingMenu.SwingPractice => "swing",
             KokoSim.Engine.Season.TrainingMenu.PlateDiscipline => "discipline",
+            KokoSim.Engine.Season.TrainingMenu.ScrimmageBatting => "scrimmage",
             KokoSim.Engine.Season.TrainingMenu.Strength => "strength",
             KokoSim.Engine.Season.TrainingMenu.Throwing => "throwing",
             KokoSim.Engine.Season.TrainingMenu.BaseRunning => "baserun",

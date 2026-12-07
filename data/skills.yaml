@@ -21,11 +21,6 @@ skills:
     hidden_eligible: true
     name: ムラっけ
     description: 好不調の振れ幅が大きい（当たれば大きいが崩れやすい）
-  - id: FirstPitchSwinger
-    category: batting
-    hidden_eligible: false
-    name: 初球から振る
-    description: 初球からスイングを仕掛ける積極性
   - id: Grinder
     category: batting
     hidden_eligible: false

@@ -53,14 +53,18 @@ public static class MatchGrowthModel
     /// <paramref name="appearances"/> は出場の回数に換算した量で、公式戦・練習試合で打席に立った1試合＝1.0
     /// （<see cref="Apply"/>）、シート打撃は練習時間から <see cref="ScrimmageBattingAppearances"/> で換算した量
     /// （練習試合の出場の3割・2026-12-05 オーナー決定）。<paramref name="stageCoef"/> は成長段階係数。
-    /// <para>入る先は緩急への強さ（#2047）・変化球対応（#2048）・積極性（#2046）の予定で、それらの能力はまだ無い＝今は何も伸ばさない
-    /// （帯・決定論の指紋は不変）。各 issue がここに1行ずつ足す。精神力・走塁判断・捕手リードは「試合に出たこと」で伸びる能力
+    /// <para>入る先は定義表で実戦経験の伸び方（<see cref="Players.HiddenTraitDefinition.Experience"/>）を持つ行＝積極性（#2046）。
+    /// 緩急への強さ（#2047）・変化球対応（#2048）も行を足せばここから伸びる。精神力・走塁判断・捕手リードは「試合に出たこと」で伸びる能力
     /// （設計書02 §5.3a・Q8）なので、ここには入れない（シート打撃で伸ばさない）。</para>
     /// </summary>
     internal static void ApplyBattingExperience(DevelopingPlayer dp, double appearances, double stageCoef, TrainingCoefficients c)
     {
         if (appearances <= 0.0 || stageCoef <= 0.0) return;
-        // #2046〜#2048 の隠し能力が入ったら、ここで appearances × stageCoef × (その能力の1試合ぶんのexp) を注ぐ。
+        foreach (var d in Players.HiddenTraitCatalog.All)
+        {
+            if (d.Experience is not { } g) continue;
+            DevelopmentModel.AddHiddenTraitExp(dp, d, appearances * stageCoef * g.ExpPerAppearance(c), _ => 0.0, g.Max(c), c);
+        }
     }
 
     /// <summary>

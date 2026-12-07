@@ -589,6 +589,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | pitcher_attack（攻め・かわし・#2061） | 狙いの中心を真ん中寄り（高い＝攻め）／四隅寄り（低い＝かわし）へ（`PitchSelection.Select`）。広さ（制球の倍率）は変えない。Lv・入口は投球 | PC9 Zone% ↑、D15 BB/9 ↓、PC8 F-Strike% ↑、PC4 被 Contact% ↑ |
 | pitcher_control_shape（制球の形・#2057） | 投球の散らばりの縦÷横の比 r（`ControlScatter.Sample` の1か所）。縦σ＝σ×√r×g・横σ＝σ÷√r×g、g＝r^α（四球率を揃える補正・側ごとの α）。広さの平均と狙い（配球）は変えない | E12 縦外れ率 ↑、D15 BB/9 不変（yaml の `invariant`） |
 | swing_speed（スイングスピード・#2044） | A: 満初速のパワーの項に倍率 m＝1＋k1×d（`ContactModel.MaxExitVelocityKmh`・折れ線の境目は動かさない）。B: 反応球速が 121.5km/h を超える球だけ、コンタクトの質に k2×d×(反応球速−121.5)（`SwingSpeed.FastBallQualityShift`）。d＝効き(S)−効き(50)（入口は打撃）。遅い球・打球方向は変えない | B13 Exit Velocity ↑、B4 Hard-Hit% ↑、B13@G17.Fast（速い球の初速）↑。パワーとは速い球と遅い球の初速の差で見分ける |
+| batter_aggressiveness（積極性・#2046） | ゾーン内・2ストライク前だけ。A: 0〜1ストライクのゾーン内のスイング確率に k1×d（`BatterDecision.SwingProbability`）。B: 初球のゾーン内の様子見 0.65 に k2×d を足す（0〜1で止める・`Aggressiveness.FirstPitchFactor`）。d＝効き(A)−効き(50)（入口は打撃）。ボール球・2ストライク後は変えない | C10 1st-Swing% ↑、C2 Z-Swing% ↑、C3 O-Swing% 不変（見張り） |
 | 球種ごとの制球（#2058）: pitcher_pitch_control_twoseam・pitcher_pitch_control_cutter・pitcher_pitch_control_slider・pitcher_pitch_control_curve・pitcher_pitch_control_fork・pitcher_pitch_control_changeup・pitcher_pitch_control_shuuto・pitcher_pitch_control_sinker | その球種の球だけ、σ を出す前の制球（実効・本来の両方）に差分[表示Lv]を足す（`ControlScatter.PitchControl`・`AtBatSession`）。制球の形（#2057）の比はその後に掛ける。狙い（配球AI）は変えない。ストレートは基準0 | F8@G14.〈球種〉ストライク率 ↑、F16@G14.〈球種〉四球率 ↓ |
 | pitcher_arm_deception（腕の振り・#2062） | 変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）と空振りの対数オッズ（`ContactModel.WhiffProbability`）に足す。変化量（弾道）は変えない | PC7@G16 SwStr%（対変化球）↑、PC3@G16 O-Swing%（対変化球）↑、PC7@G15（対ストレート）不変（yaml の `invariant`・#2119） |
 | pitcher_spin_efficiency（回転効率・#2054） | 変化に使う回転数＝回転数×(1＋値/100)（`PitchSpinModel.MovementSpin`・`AtBatSession.SpinForPlan`）。判定の特徴量の表と観測の弾道（3D）が同じ回転を引く。記録する回転数（E2・F5）は変えない | E11 Movement/Spin ↑、E9 Pitch Movement ↑、E2 不変（yaml の `invariant`・#2119）、相手得点 ↓ |
@@ -793,6 +794,27 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 - **掃引**（`ability-sweep --metrics --steps 2`・1000試合×seed42・20→80）: 自軍得点 +2.18（パワー +6.27）、B13 133.5→139.6（+6.2）、B4 23.6%→40.8%、
   B13@G17.Fast +9.0・B13@G17.Slow +5.0。パワーは Fast +14.7・Slow +14.7（同じ）＝速い球と遅い球の初速の差（スイングスピード +4.0・パワー 0）で見分ける。
 
+積極性（batter_aggressiveness・#2046・2026-12-07 オーナー決定・入口は打撃）:
+- **持ち方**: 定義表 `HiddenTraitCatalog.Aggressiveness`（打者・Lv・平均50・Fork 0x2046・1Lv 刻み）。生成は N(50, 20Lv)、±40 で打ち切り
+  （`roster: batter_aggressiveness_sigma_lv`・`_clip_lv` と C#既定）。**生まれつき大きめ・伸びは小さく**（オーナー）＝ほぼ性分。
+  特殊能力「初球から振る」を置き換えた（設計書10 §2.1。旧スキルは初球を0.62で必ず振る両刃で、自軍得点 −0.48 だった）。
+- **効く所**（`Match/Batting/Aggressiveness.cs`・`BatterDecision.SwingProbability`）: d＝`effect.Batting(Lv) − effect.Batting(50)`。ゾーン内・2ストライク前の球だけ。
+  - A（ストライクを早く振る）: 0〜1ストライクのゾーン内のスイング確率に 0.006×d（`batting: aggressiveness_zone_swing_per_lv`）。
+  - B（初球の様子見）: 初球（0-0）のゾーン内の様子見の倍率 0.65（`first_pitch_swing_factor`）に 0.010×d（`aggressiveness_first_pitch_factor_per_lv`）を足す（0〜1で止める）。
+  - ボール球を振る率は選球眼の担当、2ストライク後は誰でも当てに行く＝どちらも変えない。選球眼のゾーン内スイングの効き（§7.2 の2）は残した（オーナー決定）。
+  - d＝0（平均・持っていない打者）はどちらも掛けない＝1ビットも変わらない。
+- **育ち方**: 打席に立った実戦経験（`MatchGrowthModel.ApplyBattingExperience`＝公式戦・練習試合で打席に立った1試合＝1.0・シート打撃は練習試合の3割で換算）。
+  出場1回ぶん `training: hidden_aggressiveness_exp_per_appearance`（40）×成長段階係数の exp を注ぐ（定義表の `HiddenTraitExperienceGrowth`・#2047・#2048 も同じ形で使える）。
+  必要expは積極性の Lv の物差し。3年のレギュラー（出場120回ほど）で 50→約55。上限 90（`hidden_aggressiveness_max_lv`＝生成の打ち切りの上側）。
+  極端な値の検査の高い側も 90（§2.7 の決まり＝届く上限で止める）。
+- **トレース**: in `batter_aggressiveness`（台帳の物差し＝表示＋Δ）、mid `aggressiveness_lv`（d）。
+- **主指標**: C10 1st-Swing% ↑（新設・設計書24 §4・2026-12-07 承認）・C2 Z-Swing% ↑。見張り C3 O-Swing% 不変（max_abs 0.02）。
+- **掃引**（`ability-sweep --metrics --steps 2`・1000試合×seed42・20→80）: 自軍得点 +0.56、C10 27.8%→43.4%、C2 55.2%→68.7%、C1 44.6%→51.0%、
+  K% 15.6%→12.3%、打率 .272→.293、BB% 8.1%→7.2%。C3 は −0.6 ポイント（追い込まれる回数が減った分の間接の動き）。ストライクを振るほうが得＝向きは上。
+- **読み取り**（`ability-readability`・500試合）: C2 Z-Swing% が一番読みやすく、差10 で 16.9年・±10 で 4.2年（選球眼の C3 と同じ速さ）。σ20 なので
+  ±1σ の2人（差40）なら約1年で読める。C10 は 27.7／6.9年。混ざりは小さい（C2 に選球眼 0.2倍・C10 に選球眼 逆0.3倍）。
+  逆に選球眼の C2 には積極性が 4.7倍混ざる＝選球眼は C3 で読む（今までどおり）。
+
 回転効率（pitcher_spin_efficiency・#2054・2026-12-05・入口は通さない＝物理量 %）:
 - **持ち方**: 定義表 `HiddenTraitCatalog.SpinEfficiency`（投手・物理量・単位 %・＋＝よく曲がる・Fork 0x2054・0.1% 刻み）。生まれつき（練習・実戦で伸びない）。
 - **効く所**: 変化に使う回転＝回転ベクトル×(1＋値/100)（`PitchSpinModel.MovementSpin`・向きは変えない）。`AtBatSession.SpinForPlan` で掛ける＝
@@ -854,7 +876,6 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 
 | 候補 | issue | 効き先（案） | 主指標の候補 | 注意 |
 |---|---|---|---|---|
-| 積極性 | #2046 | ゾーン内・早いカウントのスイング確率 | C1・C2・初球を振った割合・A16 | 初球から振るを置き換える。選球眼の Z-Swing の効きを移すかを決める |
 | 緩急への強さ | #2047 | 前の球との球速差によるタイミングのズレ | 球速差の大きい球の C4・C7 | 投手の緩急の幅と対。スイングスピード（球速そのもの）とは分ける |
 | 変化球対応 | #2048 | 変化球の空振り・ボール球を振る確率 | 変化球の C4・C7・C3 | 変化球打ちを置き換える。投手の腕の振りと対 |
 | コースの得意 | #2049 | 到達位置（内外・高低の2軸）でコンタクトの質 ± | ゾーン別の C5・B13 | 4つ独立にしない（読むのに4倍の球数） |
@@ -896,7 +917,6 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 |---|---|---|---|
 | skill_slow_starter_bat（目慣れ） | なし | 打席を重ねるほどミート＋ | C7 SwStr% −6.2σ・C4 Contact% +5.7σ・B13 Exit Velocity +4.9σ。自軍得点 +0.31 |
 | skill_streaky（ムラっけ） | なし | 当日の出来の振れ幅×1.7（平均は動かない両刃） | **動かない**（0個）。チームの1試合の得点の標準偏差も 3.39→3.41（6000試合・SE 0.03）で読めない＝振れ幅は本人の1試合の出来にだけ出る（`SkillTests` が倍率を固定）。**場面の問題でなく、平均を見る表の限界** |
-| skill_first_pitch_swinger（初球から振る） | なし | 初球のスイング確率 0.62 | C8 F-Strike% +124σ・C1 Swing% +103σ・A16 BB% 8.0→4.3%。両刃（自軍得点 −0.48） |
 | skill_grinder（粘り打ち） | なし | ファウル率×1.30 | A17 K% 14.1→17.8%（+21σ）・A12 打率 .273→.254。自軍得点 −0.43（§6） |
 | skill_slow_starter_pitch（尻上がり） | なし | 対戦打者数に応じて制球＋ | PC9 Zone% +12.6σ・D15 BB/9 −9.4σ。相手得点 −0.63 |
 | skill_second_time_through（打者一巡） | なし | 2巡目以降は制球・球威−（負） | PC9 Zone% −13.2σ・D15 BB/9 +10.3σ。相手得点 +0.61 |

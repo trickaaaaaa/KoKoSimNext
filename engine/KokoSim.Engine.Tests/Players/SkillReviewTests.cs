@@ -356,6 +356,7 @@ public sealed class SkillReviewTests
     [InlineData("SubmarineMastery", false, default(Skill))]
     [InlineData("DeceptiveBall", false, default(Skill))]
     [InlineData("FastballHitter", false, default(Skill))]
+    [InlineData("FirstPitchSwinger", false, default(Skill))]
     [InlineData("0", false, default(Skill))]
     [InlineData("", false, default(Skill))]
     public void TryParseSaved_RenamesOrSkips(string name, bool ok, Skill expected)

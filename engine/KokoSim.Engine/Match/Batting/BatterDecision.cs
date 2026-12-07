@@ -51,6 +51,10 @@ public static class BatterDecision
     /// 腕の振り（隠し能力・issue #2062）の平均からの実効Lvのずれ（<see cref="PitchPlan.ArmDeceptionLv"/>。変化球だけ0でない）。
     /// ゾーン外でだけ追いかけ率を上げる。既定0.0は恒等。
     /// </param>
+    /// <param name="aggressivenessLv">
+    /// 積極性（隠し能力・issue #2046）の平均からの実効Lvのずれ（<see cref="Aggressiveness.EffectLv"/>）。ゾーン内・2ストライク前だけ、
+    /// スイング確率に足し（A）、初球の様子見を弱める（B）。既定0.0は恒等。
+    /// </param>
     public static double SwingProbability(
         bool inZone,
         double distanceOutsideM,
@@ -65,7 +69,8 @@ public static class BatterDecision
         double leftExperienceDeficit = 0.0,
         double sidearmUnfamiliarity = 0.0,
         double relativeBreakMagnitudeM = 0.0,
-        double armDeceptionLv = 0.0)
+        double armDeceptionLv = 0.0,
+        double aggressivenessLv = 0.0)
     {
         double p;
         if (inZone)
@@ -94,6 +99,8 @@ public static class BatterDecision
                 p = coeff.ZoneSwingBase + (batter.Discipline - 50) * coeff.ZoneSwingDisciplineSlope
                     - coeff.ChaseBreakSlope * breakMagnitudeM
                     - coeff.ZoneEdgeSwingPenalty * zoneEdgeProximity;
+                // 積極性（隠し能力・issue #2046）A: ストライクを早く振る。平均の打者は0＝恒等。
+                if (aggressivenessLv != 0.0) p += Aggressiveness.ZoneSwingShift(aggressivenessLv, coeff);
             }
         }
         else
@@ -118,14 +125,15 @@ public static class BatterDecision
         // 「甘い球を見逃してストライクを先行される」＝実際の初球見送りの姿から外れる。
         if (inZone)
         {
-            if (balls == 0 && strikes == 0) p *= coeff.FirstPitchSwingFactor;
+            // 積極性（issue #2046）B: 初球の様子見を弱める。平均の打者は FirstPitchSwingFactor ちょうど。
+            if (balls == 0 && strikes == 0) p *= aggressivenessLv == 0.0 ? coeff.FirstPitchSwingFactor : Aggressiveness.FirstPitchFactor(aggressivenessLv, coeff);
             else if (strikes < 2 && balls < 3) p *= coeff.EarlyCountSwingFactor;
         }
 
         return MathUtil.Clamp(p * swingFactor, 0.02, 0.98);
     }
 
-    /// <summary>スイングするか。<paramref name="swingFactor"/>・<paramref name="zoneEdgeProximity"/>・<paramref name="strikes"/>・<paramref name="balls"/>・<paramref name="leftExperienceDeficit"/>・<paramref name="relativeBreakMagnitudeM"/>・<paramref name="armDeceptionLv"/> の意味は <see cref="SwingProbability"/> を参照。</summary>
+    /// <summary>スイングするか。<paramref name="swingFactor"/>・<paramref name="zoneEdgeProximity"/>・<paramref name="strikes"/>・<paramref name="balls"/>・<paramref name="leftExperienceDeficit"/>・<paramref name="relativeBreakMagnitudeM"/>・<paramref name="armDeceptionLv"/>・<paramref name="aggressivenessLv"/> の意味は <see cref="SwingProbability"/> を参照。</summary>
     public static bool DecideSwing(
         bool inZone,
         double distanceOutsideM,
@@ -141,8 +149,10 @@ public static class BatterDecision
         double leftExperienceDeficit = 0.0,
         double sidearmUnfamiliarity = 0.0,
         double relativeBreakMagnitudeM = 0.0,
-        double armDeceptionLv = 0.0)
+        double armDeceptionLv = 0.0,
+        double aggressivenessLv = 0.0)
         => MathUtil.Chance(
             SwingProbability(inZone, distanceOutsideM, breakMagnitudeM, batter, coeff, swingFactor, zoneEdgeProximity,
-                familiarityPa, strikes, balls, leftExperienceDeficit, sidearmUnfamiliarity, relativeBreakMagnitudeM, armDeceptionLv), rng);
+                familiarityPa, strikes, balls, leftExperienceDeficit, sidearmUnfamiliarity, relativeBreakMagnitudeM, armDeceptionLv,
+                aggressivenessLv), rng);
 }

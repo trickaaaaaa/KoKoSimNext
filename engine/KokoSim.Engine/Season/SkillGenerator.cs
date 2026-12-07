@@ -18,7 +18,7 @@ public static class SkillGenerator
     /// </summary>
     internal static readonly HashSet<Skill> HiddenIneligible = new()
     {
-        Skill.OppositeFieldHitter, Skill.FirstPitchSwinger, Skill.Grinder, Skill.EffectivelyWild,
+        Skill.OppositeFieldHitter, Skill.Grinder, Skill.EffectivelyWild,
         Skill.Moodmaker, Skill.PracticeLeader, Skill.Diligent,
         Skill.BreakingBallHitter, Skill.TeamBatting,
         Skill.QuickDelivery, Skill.SlowDelivery, Skill.Fireman,
@@ -39,7 +39,7 @@ public static class SkillGenerator
     // 野手寄りの選手が持ちうる打撃系（守備系は issue #907 で廃止）。
     private static readonly Skill[] BattingPool =
     {
-        Skill.SlowStarterBat, Skill.Streaky, Skill.OppositeFieldHitter, Skill.FirstPitchSwinger, Skill.Grinder,
+        Skill.SlowStarterBat, Skill.Streaky, Skill.OppositeFieldHitter, Skill.Grinder,
         Skill.ClutchHitter, Skill.BreakingBallHitter, Skill.TeamBatting,
     };
 
