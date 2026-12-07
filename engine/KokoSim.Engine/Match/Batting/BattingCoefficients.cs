@@ -317,7 +317,7 @@ public sealed record BattingCoefficients
     /// 初速に依る）ので採らない。帯は本塁打率 1.4%／二塁打÷本塁打 3.5 へ再校正。
     /// </summary>
     /// <remarks>issue #2131（2026-12-06・オーナー承認）: 141＋0.50 → 121.5＋1.0（表示パワー20＝物理39 を軸に強打者ほど上げる）、帯テストの経路で本塁打が出過ぎたため切片を 118.5 へ。経緯は coefficients.yaml。
-    /// issue #2142（2026-12-07・オーナー承認）: 118.5＋1.0 → 143.5＋0.5＋強打者の上乗せ（物理パワー60 超に 1.0）。非力なチームが格上に完封されすぎたため。経緯は coefficients.yaml。</remarks>
+    /// issue #2142（2026-12-07・オーナー承認）: 118.5＋1.0 → 143.5＋0.5＋強打者の上乗せ（物理パワー60 超に 0.75）。非力なチームが格上に完封されすぎたため。経緯は coefficients.yaml。</remarks>
     public double ExitVeloInterceptKmh { get; init; } = 143.5;
     /// <summary>打球初速上限[km/h] のパワー1あたり係数。</summary>
     public double ExitVeloPerPower { get; init; } = 0.5;
@@ -327,7 +327,8 @@ public sealed record BattingCoefficients
     /// </summary>
     public double ExitVeloPowerBonusThreshold { get; init; } = 60.0;
     /// <summary>境目を超えたパワー1あたりの満初速の上乗せ[km/h]。0＝直線のまま（恒等）。</summary>
-    public double ExitVeloPowerBonusPerPower { get; init; } = 1.0;
+    /// <remarks>issue #2142（2026-12-07・オーナー判断）: 1.0→0.75。1.0 だと全員パワー99 のチームが極端な値の健全範囲を超えた。</remarks>
+    public double ExitVeloPowerBonusPerPower { get; init; } = 0.75;
     /// <summary>
     /// コンタクト品質(0〜1)の平均（互角時）。issue #262 で打球が野手の間を抜けやすくなった分を 0.62→0.60 で吸収していたが、
     /// issue homerun-rate-explodes-at-high-power（2026-08-18）で本塁打判定の正し＋初速上限の上位圧縮により本塁打が

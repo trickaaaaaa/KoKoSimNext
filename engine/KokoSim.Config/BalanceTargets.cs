@@ -37,7 +37,8 @@ public sealed record GameTargets
     public required Band MinutesPerGame { get; init; }
     public required Band InningsPerGame { get; init; }
     /// <summary>本塁クロスプレー憤死/試合の参考帯（設計書12 §3 F2, Q9）。広め＝得点帯と競合させない warn 相当。</summary>
-    public Band HomePlayOutsPerGame { get; init; } = new(0.12, 0.50);
+    /// <remarks>上限 0.50→0.55（2026-12-07 オーナー承認・issue #2142。CI seed42 0.501）。</remarks>
+    public Band HomePlayOutsPerGame { get; init; } = new(0.12, 0.55);
     /// <summary>三塁憤死/試合の参考帯（単打の一塁→三塁レース, Issue #89, 設計書12 §3.5）。広め＝warn 相当。</summary>
     public Band ThirdPlayOutsPerGame { get; init; } = new(0.02, 0.45);
     /// <summary>併殺打/試合の参考帯（両軍計。GIDP, Issue #369。物理レース化後。実測≈1.06）。</summary>
@@ -143,10 +144,10 @@ public sealed record LowTierTargets
     /// <remarks>下限 1.6→1.5（2026-12-06 オーナー承認・issue #2131。seed2024 で 1.53）→1.6 へ戻した（2026-12-07 オーナー承認・issue #2142）。</remarks>
     public Band ManagerRunsVsC60 { get; init; } = new(1.6, 3.6);
     /// <summary>自校が完封される率（1ティア上）。校正前 0.212。</summary>
-    /// <remarks>上限 0.20→0.14（2026-12-07 オーナー承認・issue #2142。満初速の折れ線と内野手の加速 6.0 で 2000試合 10.8%）。</remarks>
+    /// <remarks>上限 0.20→0.14（2026-12-07 オーナー承認・issue #2142。満初速の折れ線と内野手の加速 6.0 で 2000試合 11.7%）。</remarks>
     public Band ManagerShutoutRateVsD50 { get; init; } = new(0.02, 0.14);
     /// <summary>自校が完封される率（2ティア上）。校正前 0.403。</summary>
-    /// <remarks>上限 0.32→0.34（2026-12-06 オーナー承認・issue #2131。seed2024 で 32.3%）→0.32 へ戻した（2026-12-07 オーナー承認・issue #2142。2000試合 27.2%）。</remarks>
+    /// <remarks>上限 0.32→0.34（2026-12-06 オーナー承認・issue #2131。seed2024 で 32.3%）→0.32 へ戻した（2026-12-07 オーナー承認・issue #2142。2000試合 26.8%）。</remarks>
     public Band ManagerShutoutRateVsC60 { get; init; } = new(0.08, 0.32);
     /// <summary>表示1ティア（強度10ポイント）ごとの得点比＝勾配。校正前 0.42 / 校正後 0.61–0.67。</summary>
     /// <remarks>下限 0.52→0.50（2026-12-06 オーナー承認・issue #2131。seed2024 で 0.516）→0.52 へ戻した（2026-12-07 オーナー承認・issue #2142）。</remarks>
