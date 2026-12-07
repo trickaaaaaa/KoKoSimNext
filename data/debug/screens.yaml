@@ -1073,10 +1073,10 @@ screens:
       - shot: {name: 02-detail-century, h: 2400}
       - scroll_to: .tp-ec--namebox[0]
       - wait: 5
-      - shot: {name: 03-entrants-first-century, h: 2400}
+      - shot: {name: 03-entrants-first-century, h: 3600}
       - scroll_to: .tp-ec--namebox[2]
       - wait: 5
-      - shot: {name: 04-entrants-last-century, h: 2400}
+      - shot: {name: 04-entrants-last-century, h: 3600}
       - call: ExportPamphlet()
 
   - id: senbatsu-not-entered-1732
