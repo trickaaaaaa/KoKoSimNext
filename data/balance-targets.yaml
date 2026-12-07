@@ -535,7 +535,9 @@ ability_sensitivity:
       strikeout_rate:  { min: 0.00, max: 0.70 }
       walk_rate:       { min: 0.00, max: 0.60 }
       home_run_rate:   { min: 0.00, max: 0.60 }
-      runs_per_game:   { min: 0.0,  max: 150 }
+      # 上限 150→200（2026-12-07 オーナー判断・issue #2046）。全能力最大のチームの得点は打者の隠し能力を足すたびに伸びる（#2044 で146・#2046 で154）。
+      # all は「壊れない・終わらない試合が無い」を見る検査なので余裕を持たせる。
+      runs_per_game:   { min: 0.0,  max: 200 }
   # 既知の不具合で今は満たせない項目（除外リスト）。直ったら**外す**（外し忘れは Heavy が「もう通っている」と赤くする）。
   known_defects:
     - { ability: catcher_arm,     side: defense, issue: 838, note: "向きは直った（肩20で相手得点+0.23）が min_runs 0.3 に届かない" }
