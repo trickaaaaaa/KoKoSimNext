@@ -445,6 +445,7 @@ namespace KokoSim.Unity.Training
             ShowIf("menu-lock-hint", v.DelegateOn && !_abilityFace);
             BuildBudget(v);
             BuildMenuRows(v);
+            BuildFocusRow(v);
             BuildGrowth(v);
             BuildAbilityFace(v);
             BuildTemplates(v);
@@ -606,6 +607,49 @@ namespace KokoSim.Unity.Training
                 defenseHost.Add(row);
             }
             _menuSig = sel + "|" + v.DelegateOn + "|" + v.Budget + "|" + fielderHost.childCount + "|" + defenseHost.childCount;
+        }
+
+        // 変化球練習で鍛える球種（issue #2067 案A）: 変化球の行のすぐ下に「均等＋変化球ごと」のチップを並べる。
+        // 練習の行は作り直さない（#1278）ので、この列だけ毎回作り直して変化球の行の直後へ差し込む。
+        private VisualElement _focusRow;
+
+        private void BuildFocusRow(TrainingPlanView v)
+        {
+            _focusRow?.RemoveFromHierarchy();
+            _focusRow = null;
+            var pitcherHost = _root.Q<VisualElement>("tpm-pitcher");
+            if (pitcherHost == null || v.FocusOptions.Count == 0) return;
+            var at = -1;
+            for (var i = 0; i < v.SelectedSlots.Count; i++)
+                if (v.SelectedSlots[i].Menu == TrainingMenu.BreakingBall) at = _menuRows.Count > i ? pitcherHost.IndexOf(_menuRows[i]) : -1;
+            if (at < 0) return;
+
+            var sel = v.SelectedIndex;
+            var row = new VisualElement();
+            row.AddToClassList("mfocus");
+            if (v.DelegateOn) row.AddToClassList("mfocus--locked");
+            foreach (var o in v.FocusOptions)
+            {
+                var type = o.Type; // 捕捉
+                var chip = new VisualElement();
+                chip.AddToClassList("mfocus__chip");
+                if (o.Selected) chip.AddToClassList("mfocus__chip--on");
+                var label = new Label(o.Jp);
+                label.AddToClassList("mfocus__name");
+                if (o.Selected) label.AddToClassList("f-body-bd");
+                chip.Add(label);
+                if (o.Grade.Length > 0)
+                {
+                    var rank = UiComponents.RankChipLegacy(o.Grade);
+                    rank.AddToClassList("mfocus__rank");
+                    chip.Add(rank);
+                }
+                if (!v.DelegateOn)
+                    chip.RegisterCallback<ClickEvent>(_ => { _state.SetBreakingBallFocus(sel, type); Render(); });
+                row.Add(chip);
+            }
+            pitcherHost.Insert(at + 1, row);
+            _focusRow = row;
         }
 
         /// <summary>

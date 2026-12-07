@@ -394,6 +394,29 @@
 .tp-root .mrow__btn--plus { border-left-width: 1px; border-left-color: var(--sbk-rule); }
 .tp-root .mrow__btn--off, .tp-root .mrow__btn--off:hover { color: var(--sbk-rule); background-color: rgba(0, 0, 0, 0); }
 .tp-root .mrow__btn--full, .tp-root .mrow__btn--full:hover { color: var(--sbk-mute-soft); background-color: rgba(0, 0, 0, 0); }
+/* 変化球練習で鍛える球種（issue #2067 案A）: 変化球の行の直下に並ぶチップ。左端は項目名に揃える（記号26＋間10）。
+   選択は墨の2px枠（UI原則②）。ランクは球種チャートと同じランクチップ。委任中は薄く押せない。 */
+.tp-root .mfocus {
+    flex-shrink: 0;
+    flex-direction: row; flex-wrap: wrap; align-items: center;
+    padding: 6px 0 6px 36px;
+    border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-faint);
+}
+.tp-root .mfocus__chip {
+    flex-direction: row; align-items: center;
+    height: 28px;
+    padding: 0 10px;
+    margin: 2px 6px 2px 0;
+    border-width: 1px; border-color: var(--sbk-rule); border-radius: 7px;
+    background-color: var(--sbk-card);
+}
+.tp-root .mfocus__chip:hover { border-color: var(--sbk-mute); }
+.tp-root .mfocus__chip--on, .tp-root .mfocus__chip--on:hover { border-width: 2px; border-color: var(--sbk-text); padding: 0 9px; }
+.tp-root .mfocus__name { font-size: 13px; color: var(--sbk-text); margin: 0; padding: 0; }
+.tp-root .mfocus__rank { width: 18px; min-width: 18px; height: 18px; margin: 0 0 0 6px; padding: 0; font-size: 11px; }
+.tp-root .mfocus--locked { opacity: 0.45; }
+.tp-root .mfocus--locked .mfocus__chip:hover { border-color: var(--sbk-rule); }
+
 /* 0分の行は薄く（記号30%・項目名と分数は淡色、項目名は細字） */
 .tp-root .mrow--zero .mrow__icon { opacity: 0.3; }
 .tp-root .mrow--zero .mrow__name, .tp-root .mrow--zero .mrow__min-v, .tp-root .mrow--zero .mrow__min-u { color: var(--sbk-mute); }
