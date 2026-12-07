@@ -209,6 +209,34 @@ public sealed class FumbleErrorTests
         Assert.True(found, "500シード内でファンブルが1件も出ない");
     }
 
+    /// <summary>
+    /// 弾いた球は野手の近くに落ちる＝拾い直すのは<b>弾いた地点</b>で、遅れるのは時刻だけ（issue #2142）。
+    /// 以前は「弾かなかった場合に遅れの秒だけ転がった先」で拾い直していて、強いゴロを弾くと40m奥の
+    /// フェンス際から返球し、絵の野手は脚力の上限を超えて走っていた（LegSpeedTests seed192）。
+    /// </summary>
+    [Fact]
+    public void Fumble_RetrievesWhereTheBallWasFumbled_OnlyLater()
+    {
+        var off = FumbleOnly(0.0);
+        var on = FumbleOnly(1.0, delayMeanSeconds: 3.0, maxProb: 1.0);
+
+        var found = false;
+        for (ulong seed = 1; seed <= 500 && !found; seed++)
+        {
+            var baseline = OutfieldSingle(off, leftFieldCatching: 50, seed);
+            var fumbled = OutfieldSingle(on, leftFieldCatching: 50, seed);
+            if (fumbled.ErrorKind != FieldingErrorKind.Fumble) continue;
+            found = true;
+            _out.WriteLine($"seed={seed}: ({baseline.FieldedX:F1},{baseline.FieldedZ:F1}) {baseline.FieldedAtSeconds:F2}s "
+                           + $"→ ({fumbled.FieldedX:F1},{fumbled.FieldedZ:F1}) {fumbled.FieldedAtSeconds:F2}s");
+            Assert.Equal(baseline.FieldedX!.Value, fumbled.FieldedX!.Value, 6);
+            Assert.Equal(baseline.FieldedZ!.Value, fumbled.FieldedZ!.Value, 6);
+            Assert.Equal(baseline.FieldedAtSeconds!.Value, fumbled.ErrorAtSeconds!.Value, 6);
+            Assert.True(fumbled.FieldedAtSeconds > baseline.FieldedAtSeconds);
+        }
+        Assert.True(found, "500シード内でファンブルが1件も出ない");
+    }
+
     [Fact]
     public void Timeline_MarksErrorAtTheMomentOfTheFumble_WhileKeepingTheHitSegments()
     {

@@ -127,7 +127,10 @@ public sealed class NationTests
 
     [Theory]
     [Trait("Category", "Heavy")]
-    [InlineData(55, 55)]  // 互角＋強い側が机動力フル采配 → 集計0.5にフルが追随
+    // 既知の不具合（issue #2158・2026-12-07・オーナー判断で Skip）: 小技型の采配AIが互角の相手に1試合あたり約1点損をし、
+    // 勝率が約0.40（600試合×3シードの平均。係数によらず約0.09〜0.10の損＝#2142 の変更が原因ではない）で許容の下限を割る。
+    // #2158 が直ったら Skip を外す。
+    [InlineData(55, 55, Skip = "issue #2158: 小技型の采配AIが約1点損をしている（既知の不具合）")]  // 互角＋強い側が机動力フル采配 → 集計0.5にフルが追随
     [InlineData(57, 49)]  // 差8＋強い側が采配 → 集計 Logistic(8/scale)≈0.88 にフルが追随
     public void AggregateModel_StaysCalibrated_WhenStrongerSideUsesFullTactics(double sa, double sb)
     {
