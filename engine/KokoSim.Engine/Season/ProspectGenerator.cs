@@ -715,6 +715,10 @@ public sealed record RosterCoefficients
     public double BatterSwingSpeedSigmaLv { get; init; } = 10.0;
     /// <summary>スイングスピード（issue #2044）の打ち切り[表示Lv]（±）。外は引き直す。素振りで伸びる上限はこの上側（training: hidden_swing_speed_max_lv）。</summary>
     public double BatterSwingSpeedClipLv { get; init; } = 20.0;
+    /// <summary>積極性（issue #2046・2026-12-07 オーナー決定）の生成のばらつき[表示Lv]（平均50）。生まれつき大きめ＝ほぼ性分（実戦での伸びは小さい）。</summary>
+    public double BatterAggressivenessSigmaLv { get; init; } = 20.0;
+    /// <summary>積極性（issue #2046）の打ち切り[表示Lv]（±）。外は引き直す。</summary>
+    public double BatterAggressivenessClipLv { get; init; } = 40.0;
 
     /// <summary>打順編成＋DH使用判断（issue #54, 設計書11 §4）。自校・AI校で共有する。</summary>
     public LineupCoefficients Lineup { get; init; } = new();

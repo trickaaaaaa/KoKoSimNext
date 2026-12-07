@@ -511,16 +511,16 @@ public sealed class AtBatSession
         }
 
         // ③ 打者判断（「待て」サインの初球は必ず見送り, 設計書09 §1）。1球指示（battingOverride）は
-        // 方針・初球からスイングのスキル抽選より常に優先し、いずれもRNGを追加消費しない（単純上書き）。
+        // 方針より常に優先し、RNGを追加消費しない（単純上書き）。
         var forcedTake = battingOverride == Tactics.PitchBattingOverride.ForceTake
             || (battingOverride is null && ctx.TakeFirstPitch && pitchIndex == 0);
-        // 初球から振る（設計書10）: 初球にスイングを仕掛ける（積極性の行動特性）。スキルなしは draw しない。
-        // 初球を指定のファウルにする強制（issue #1074 の撮影用）は初球を必ず振る
+        // 初球を指定のファウルにする強制（issue #1074 の撮影用）は初球を必ず振る。
+        // 特殊能力「初球から振る」は外した（issue #2046・隠し能力の積極性が初球の様子見を連続した値で担う）。
         var forcedFoulNow = pitchIndex == 0 && ctx.ForcedFoul != Debugging.ForcedOutcome.None;
         var forcedSwing = forcedFoulNow
-            || battingOverride == Tactics.PitchBattingOverride.ForceSwing
-            || (battingOverride is null && !forcedTake && pitchIndex == 0 && ctx.Skills.FirstPitchSwingProb > 0.0
-                && MathUtil.Chance(ctx.Skills.FirstPitchSwingProb, rng));
+            || battingOverride == Tactics.PitchBattingOverride.ForceSwing;
+        // 積極性（隠し能力・issue #2046）: 平均からの実効Lvのずれ。平均の打者は0＝スイング判断は今と同じ。
+        var aggressivenessLv = Aggressiveness.EffectLv(batter, batting.AbilityEffect);
         _forcedTakeThisPitch = forcedTake;   // 観測用の写し（issue #1908）
         _forcedSwingThisPitch = battingOverride == Tactics.PitchBattingOverride.ForceSwing;
         var distanceOutsideM = ctx.StrikeZone.DistanceOutsideM(loc.X, loc.Y);
@@ -535,12 +535,12 @@ public sealed class AtBatSession
             ? BatterDecision.SwingProbability(
                 inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting,
                 swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM,
-                plan.ArmDeceptionLv)
+                plan.ArmDeceptionLv, aggressivenessLv)
             : 0.0;
         if (!forcedSwing && (forcedTake
             || !BatterDecision.DecideSwing(inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting, rng,
                 swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM,
-                plan.ArmDeceptionLv)))
+                plan.ArmDeceptionLv, aggressivenessLv)))
         {
             if (inZone)
             {
@@ -803,6 +803,8 @@ public sealed class AtBatSession
         foreach (var d in HiddenTraitCatalog.PitchControls) bag.Add(d.Id, HiddenInSigma(d));
         // スイングスピード（#2044）: 台帳の物差し（表示＋Δ）。
         bag.Add(HiddenTraitCatalog.SwingSpeed.Id, _batting.AbilityEffect.Phys(b.Hidden.Get(HiddenTraitCatalog.SwingSpeed)));
+        // 積極性（#2046）: 台帳の物差し（表示＋Δ）。
+        bag.Add(HiddenTraitCatalog.Aggressiveness.Id, _batting.AbilityEffect.Phys(b.Hidden.Get(HiddenTraitCatalog.Aggressiveness)));
         return bag;
     }
 
@@ -840,7 +842,9 @@ public sealed class AtBatSession
             // スイングスピード（issue #2044）: 満初速のパワーの項の倍率（A）と、この球の質の上乗せ（B・速い球だけ）。
             .Add("swing_speed_exit_mult", SwingSpeed.ExitMultiplier(SwingSpeed.EffectLv(_batterThisPitch, _batting.AbilityEffect), _batting))
             .Add("swing_speed_quality_shift",
-                SwingSpeed.FastBallQualityShift(SwingSpeed.EffectLv(_batterThisPitch, _batting.AbilityEffect), plan.ReactionKmh, _batting));
+                SwingSpeed.FastBallQualityShift(SwingSpeed.EffectLv(_batterThisPitch, _batting.AbilityEffect), plan.ReactionKmh, _batting))
+            // 積極性（issue #2046）: 平均からの実効Lvのずれ（ゾーン内・2ストライク前のスイングと初球の様子見に効く）。
+            .Add("aggressiveness_lv", Aggressiveness.EffectLv(_batterThisPitch, _batting.AbilityEffect));
         if (pitchout || _lastPitchFeatures is not { } features) return bag;
 
         bag.Add("whiff_p", ContactModel.WhiffProbability(

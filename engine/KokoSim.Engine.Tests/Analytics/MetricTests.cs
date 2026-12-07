@@ -53,6 +53,9 @@ public sealed class MetricTests
 
         ["C1"] = (11 / 18.0, 11, 18), ["C2"] = (8 / 9.0, 8, 9), ["C3"] = (3 / 9.0, 3, 9), ["C4"] = (8 / 11.0, 8, 11),
         ["C5"] = (7 / 8.0, 7, 8), ["C6"] = (1 / 3.0, 1, 3), ["C7"] = (3 / 18.0, 3, 18), ["C8"] = (0.7, 7, 10), ["C9"] = (0.5, 9, 18),
+        // 初球を振った打席（issue #2046）: 分母は C8 と同じ10打席（申告敬遠・バントの球・死球を除く）、振ったのは インプレー5＋空振り2 のうち
+        // バントの打席を除いた6（三塁打・本塁打の空振り・三振の空振り・内野フライ・犠飛・ファウルフライ）。
+        ["C10"] = (0.6, 6, 10),
 
         ["D1"] = (1, 1, null), ["D2"] = (13.5, 3, 6), ["D3"] = (6, 6, null), ["D4"] = (4, 4, null), ["D5"] = (1, 1, null),
         ["D6"] = (3, 3, null), ["D7"] = (1, 1, null), ["D8"] = (4.5, 1, 6), ["D9"] = (1 / 12.0, 1, 12), ["D10"] = (4 / 7.0, 4, 7),
@@ -115,7 +118,8 @@ public sealed class MetricTests
         var b = Enumerable.Range(1, 16).Select(i => $"B{i}")
             // 投手の被打球（2026-12-05 承認・#2043）。方向（B10〜12）と Max EV（B14）は投手側に作らない。
             .Concat(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 15, 16 }.Select(i => $"PB{i}"));
-        var c = Enumerable.Range(1, 9).SelectMany(i => new[] { $"C{i}", $"PC{i}" });
+        // C10 1st-Swing%（2026-12-07 承認・#2046）。
+        var c = Enumerable.Range(1, 10).SelectMany(i => new[] { $"C{i}", $"PC{i}" });
         var d = Enumerable.Range(1, 21).Select(i => $"D{i}");
         var e = new[] { "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E11", "E12" };
         var f = Enumerable.Range(1, 16).Select(i => $"F{i}").Append("FE9");
@@ -236,6 +240,8 @@ public sealed class MetricTests
     [InlineData("PC8", "F-Strike%", "初球がストライクだった対戦打者の割合")]
     [InlineData("C9", "Zone%", "投球のうちゾーン内に来た割合")]
     [InlineData("PC9", "Zone%", "投球のうちゾーン内に投げた割合")]
+    [InlineData("C10", "1st-Swing%", "打席の初球を振った割合")]
+    [InlineData("PC10", "1st-Swing%", "打席の初球を振られた割合")]
     public void NameAndDescription(string id, string name, string description)
     {
         Assert.Equal(name, MetricCatalog.Default[id].Name);
@@ -295,6 +301,7 @@ public sealed class MetricTests
     [InlineData("F3", 20)]
     [InlineData("F11", 20)]
     [InlineData("PC8", 20)]
+    [InlineData("C10", 20)]
     public void Minimum_IsInclusive(string id, int min)
     {
         MetricState StateAt(int n)

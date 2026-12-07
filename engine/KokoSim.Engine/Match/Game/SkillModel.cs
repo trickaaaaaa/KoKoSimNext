@@ -77,11 +77,11 @@ public static class SkillModel
     public static SkillPlayMods PlayMods(SkillSet batterSkills, SkillSet pitcherSkills, int priorBf, SkillCoefficients c,
         int inning = 0, bool inRelief = false, bool runnersOn = false)
     {
-        double firstPitch = 0.0, bearingPull = 1.0, foul = 1.0, stuff = 0.0;
+        double bearingPull = 1.0, foul = 1.0, stuff = 0.0;
         double breakingContact = 0.0, breakingDiscipline = 0.0;
         double oppositeExit = 0.0, bearingShift = 0.0, launchShift = 0.0, qualityShift = 0.0;
 
-        if (batterSkills.Has(Skill.FirstPitchSwinger)) firstPitch = c.FirstPitchSwingProb;
+        // 初球から振るは外した（issue #2046・隠し能力の積極性が担う）。
         if (batterSkills.Has(Skill.Grinder)) foul = c.GrinderFoulFactor;
         // 流し打ち（旧 広角打法を置き換え・issue #907）: 引っ張りに偏らない方向の質＋逆方向の打球が強い。
         if (batterSkills.Has(Skill.OppositeFieldHitter))
@@ -110,7 +110,7 @@ public static class SkillModel
             stuff -= c.SecondTimeThroughStuffPenalty;
         if (pitcherSkills.Has(Skill.Monster)) stuff += c.MonsterStuffBonus;
 
-        var mods = new SkillPlayMods(firstPitch, bearingPull, foul, stuff);
+        var mods = new SkillPlayMods(bearingPull, foul, stuff);
         if (breakingContact == 0.0 && breakingDiscipline == 0.0 && oppositeExit == 0.0
             && bearingShift == 0.0 && launchShift == 0.0 && qualityShift == 0.0)
             return mods;

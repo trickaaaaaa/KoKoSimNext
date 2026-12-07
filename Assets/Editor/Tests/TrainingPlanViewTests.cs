@@ -193,6 +193,19 @@ namespace KokoSim.EditorTests
             Assert.AreEqual("", slots[i].MainEffectJp);
         }
 
+        /// <summary>シート打撃（issue #2046）は選球の直後に並ぶ。主効果（積極性）は見えない能力なので名前を出さない。</summary>
+        [Test]
+        public void ScrimmageBatting_FollowsPlateDiscipline_WithoutNamingItsHiddenEffect()
+        {
+            var slots = OpenFirst().BuildView().SelectedSlots;
+            var i = slots.FindIndex(s => s.Menu == TrainingMenu.ScrimmageBatting);
+            Assert.GreaterOrEqual(i, 1, "シート打撃が練習メニューに無い");
+            Assert.AreEqual(TrainingMenu.PlateDiscipline, slots[i - 1].Menu);
+            Assert.AreEqual("シート打撃", slots[i].MenuJp);
+            Assert.AreEqual("実", slots[i].Icon);
+            Assert.AreEqual("", slots[i].MainEffectJp);
+        }
+
         [Test]
         public void RowChips_HaveShortNames_AndAlternateDefenseShade()
         {

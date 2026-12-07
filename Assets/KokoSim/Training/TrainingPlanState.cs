@@ -188,7 +188,7 @@ namespace KokoSim.Unity.Training
         {
             TrainingMenu.Batting, TrainingMenu.PowerHitting, TrainingMenu.FlyBallHitting, TrainingMenu.GroundBallHitting,
             TrainingMenu.SwingPractice,
-            TrainingMenu.PlateDiscipline, TrainingMenu.Strength,
+            TrainingMenu.PlateDiscipline, TrainingMenu.ScrimmageBatting, TrainingMenu.Strength,
             TrainingMenu.Throwing, TrainingMenu.BaseRunning, TrainingMenu.Bunt,
             TrainingMenu.Pitching, TrainingMenu.BreakingBall, TrainingMenu.VelocityTraining, TrainingMenu.Running,
         };
@@ -199,7 +199,7 @@ namespace KokoSim.Unity.Training
         {
             TrainingMenu.Batting, TrainingMenu.PowerHitting, TrainingMenu.FlyBallHitting, TrainingMenu.GroundBallHitting,
             TrainingMenu.SwingPractice,
-            TrainingMenu.PlateDiscipline, TrainingMenu.Strength,
+            TrainingMenu.PlateDiscipline, TrainingMenu.ScrimmageBatting, TrainingMenu.Strength,
             TrainingMenu.Throwing, TrainingMenu.BaseRunning, TrainingMenu.Bunt,
             TrainingMenu.Pitching, TrainingMenu.BreakingBall, TrainingMenu.VelocityTraining, TrainingMenu.Running,
             TrainingMenu.InfieldDefense, TrainingMenu.OutfieldDefense, TrainingMenu.CatcherDefense,
@@ -955,6 +955,7 @@ namespace KokoSim.Unity.Training
             TrainingMenu.GroundBallHitting => "ゴロ打撃",
             TrainingMenu.SwingPractice => "素振り",
             TrainingMenu.PlateDiscipline => "選球",
+            TrainingMenu.ScrimmageBatting => "シート打撃",
             TrainingMenu.Strength => "筋力",
             TrainingMenu.BaseRunning => "走塁",
             TrainingMenu.InfieldDefense => "内野守備",
@@ -975,6 +976,7 @@ namespace KokoSim.Unity.Training
         {
             TrainingMenu.FlyBallHitting => "フライ",
             TrainingMenu.GroundBallHitting => "ゴロ",
+            TrainingMenu.ScrimmageBatting => "シート",
             TrainingMenu.InfieldDefense => "内守",
             TrainingMenu.OutfieldDefense => "外守",
             TrainingMenu.CatcherDefense => "捕守",
@@ -990,6 +992,7 @@ namespace KokoSim.Unity.Training
             TrainingMenu.GroundBallHitting => "地",
             TrainingMenu.SwingPractice => "振",
             TrainingMenu.PlateDiscipline => "選",
+            TrainingMenu.ScrimmageBatting => "実",
             TrainingMenu.Strength => "筋",
             TrainingMenu.BaseRunning => "走",
             TrainingMenu.InfieldDefense => "内",

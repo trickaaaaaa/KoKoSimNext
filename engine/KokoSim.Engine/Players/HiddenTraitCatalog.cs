@@ -45,7 +45,21 @@ public sealed record HiddenTraitDefinition(
 
     /// <summary>練習で伸びるなら、その伸び方（issue #2058 で土台）。null＝生まれつき（伸びない）。</summary>
     public HiddenTraitGrowth? Growth { get; init; }
+
+    /// <summary>打席に立った実戦経験（公式戦・練習試合・シート打撃）で伸びるなら、その伸び方（issue #2046 で土台）。null＝実戦では伸びない。</summary>
+    public HiddenTraitExperienceGrowth? Experience { get; init; }
 }
+
+/// <summary>
+/// 打席に立った実戦経験で伸びる隠し能力の伸び方（issue #2046 で土台・#2047・#2048 も使う予定）。出場1回ぶん（シート打撃は換算した量・
+/// <see cref="Season.MatchGrowthModel.ApplyBattingExperience"/>）に <see cref="ExpPerAppearance"/>×成長段階係数の exp を注ぎ、
+/// 必要expぶん貯まるごとに値を段（<see cref="HiddenTraitDefinition.Step"/>）ずつ上げる。必要expの物差しはその値（Lv の能力だけ）。
+/// <see cref="Max"/> で止まる。乱数は使わない。
+/// </summary>
+/// <param name="ExpPerAppearance">出場1回ぶんの exp（係数は <c>data/coefficients.yaml</c> の <c>training:</c>）。</param>
+/// <param name="Max">値の上限（値そのもの）。</param>
+public sealed record HiddenTraitExperienceGrowth(
+    Func<TrainingCoefficients, double> ExpPerAppearance, Func<TrainingCoefficients, double> Max);
 
 /// <summary>
 /// 練習で伸びる隠し能力の伸び方（issue #2058 で土台・#2044・#2063・#2047 が使う）。<see cref="Menu"/> の練習の主効果の exp
@@ -174,6 +188,19 @@ public static class HiddenTraitCatalog
             c => c.HiddenSwingSpeedExpFactor, c => c.HiddenSwingSpeedMaxLv),
     };
 
+    /// <summary>
+    /// 積極性（打者・Lv・issue #2046・2026-12-07 オーナー決定）。高い＝ストライクを早く振る。効きは2つ（<see cref="Match.Batting.Aggressiveness"/>・
+    /// 効きの入口は打撃）: A＝0〜1ストライクのゾーン内のスイング確率に足す・B＝初球のゾーン内の様子見を弱める。ボール球を振る率（選球眼）と
+    /// 2ストライク後には効かせない。生まれつき大きめ（σ20）で、打席に立った実戦経験で少しだけ伸びる。特殊能力「初球から振る」を置き換えた。
+    /// </summary>
+    public static readonly HiddenTraitDefinition Aggressiveness = new(
+        "batter_aggressiveness", "打者:積極性", HiddenTraitRole.Batter, HiddenTraitKind.Level, AbilityEntry.Batting,
+        AbilityCatalog.LvUnit, 0x2046UL, 1.0,
+        c => c.BatterAggressivenessSigmaLv, c => c.BatterAggressivenessClipLv)
+    {
+        Experience = new HiddenTraitExperienceGrowth(c => c.HiddenAggressivenessExpPerAppearance, c => c.HiddenAggressivenessMaxLv),
+    };
+
     /// <summary>その球種の制球の差分の行。ストレート（基準）は null。</summary>
     public static HiddenTraitDefinition? PitchControlOf(PitchType type)
     {
@@ -198,7 +225,7 @@ public static class HiddenTraitCatalog
         PitcherArmDeception,
         SpinEfficiency,
         ControlShape,
-    }.Concat(PitchControls).Append(SwingSpeed).ToArray();
+    }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).ToArray();
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);
@@ -224,11 +251,13 @@ public static class HiddenTraitCatalog
             (p, v) => { var q = Throwing(p, d.Pitch); return q.WithHidden(q.Hidden.With(d.Id, v * sigma)); }, covers, -2, 2);
     }
 
-    /// <summary>Lv の能力の極端な値の高い側[今の物差し]: 表示99か、練習で届く上限（既定の係数）の低い方。</summary>
+    /// <summary>Lv の能力の極端な値の高い側[今の物差し]: 表示99か、練習・実戦で届く上限（既定の係数）の低い方。</summary>
     internal static double ExtremeHighLevel(HiddenTraitDefinition d)
-        => d.Growth is { } g
-            ? Math.Min(AbilityCatalog.ExtremeHighLevel, AbilityScale.Phys(g.Max(new TrainingCoefficients())))
-            : AbilityCatalog.ExtremeHighLevel;
+    {
+        var c = new TrainingCoefficients();
+        var max = d.Growth?.Max(c) ?? d.Experience?.Max(c);
+        return max is { } m ? Math.Min(AbilityCatalog.ExtremeHighLevel, AbilityScale.Phys(m)) : AbilityCatalog.ExtremeHighLevel;
+    }
 
     /// <summary>
     /// 球種ごとの能力（issue #2058）を掃引で測るために、投手がその球種を投げるようにする（持っていなければ最後の変化球を

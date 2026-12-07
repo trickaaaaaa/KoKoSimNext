@@ -194,7 +194,6 @@ public static class AbilitySweep
         // 試合内で積み上がる・傾向を変えるもの（均一チームでも効く）。
         (Skill.SlowStarterBat, S("skill_slow_starter_bat", "特:目慣れ", AbilityScope.AllPlayers, Skill.SlowStarterBat)),
         (Skill.Streaky, S("skill_streaky", "特:ムラっけ（平均は動かない両刃）", AbilityScope.AllPlayers, Skill.Streaky)),
-        (Skill.FirstPitchSwinger, S("skill_first_pitch_swinger", "特:初球から振る", AbilityScope.AllPlayers, Skill.FirstPitchSwinger)),
         (Skill.Grinder, S("skill_grinder", "特:粘り打ち", AbilityScope.AllPlayers, Skill.Grinder)),
         (Skill.SlowStarterPitch, S("skill_slow_starter_pitch", "特:尻上がり", AbilityScope.Pitchers, Skill.SlowStarterPitch)),
         (Skill.SecondTimeThrough, S("skill_second_time_through", "特:打者一巡", AbilityScope.Pitchers, Skill.SecondTimeThrough)),

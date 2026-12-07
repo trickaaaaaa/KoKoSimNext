@@ -105,12 +105,11 @@ public sealed class SkillTests
     [Fact]
     public void PlayMods_ComposesBatterAndPitcherSkills()
     {
-        var batter = new SkillSet(new[] { Skill.OppositeFieldHitter, Skill.Grinder, Skill.FirstPitchSwinger });
+        var batter = new SkillSet(new[] { Skill.OppositeFieldHitter, Skill.Grinder });
         var pitcher = new SkillSet(new[] { Skill.EffectivelyWild });
         var m = SkillModel.PlayMods(batter, pitcher, 0, C);
         Assert.Equal(C.OppositeFieldPullFactor, m.BearingPullFactor);
         Assert.Equal(C.GrinderFoulFactor, m.FoulShareFactor);
-        Assert.Equal(C.FirstPitchSwingProb, m.FirstPitchSwingProb);
         Assert.Equal(C.EffectivelyWildStuffBonus, m.StuffBonus, 9);
     }
 
@@ -163,14 +162,6 @@ public sealed class SkillTests
         var plain = SimAtBats(SkillPlayMods.None).avg;
         var stuffed = SimAtBats(SkillPlayMods.None with { StuffBonus = C.EffectivelyWildStuffBonus }).avg;
         Assert.True(stuffed < plain, $"球威の上乗せで被打率が下がるはず: {stuffed:F3} vs {plain:F3}");
-    }
-
-    [Fact]
-    public void FirstPitchSwinger_ReducesPitchesPerPa()
-    {
-        var plain = SimAtBats(SkillPlayMods.None).pitchesPerPa;
-        var aggressive = SimAtBats(SkillPlayMods.None with { FirstPitchSwingProb = 0.9 }).pitchesPerPa;
-        Assert.True(aggressive < plain, $"初球から振ると球数が減るはず: {aggressive:F2} vs {plain:F2}");
     }
 
     // ===== 試合統合: スキルなしチームは完全に従来と一致 =====

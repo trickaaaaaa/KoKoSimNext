@@ -517,6 +517,16 @@ public sealed record BattingCoefficients
 
     /// <summary>スイングスピード（issue #2044）の効き先B の基準の反応球速[km/h]（これ以下の球には効かない＝遅い球は #2047 と分ける）。</summary>
     public double SwingSpeedFastRefKmh { get; init; } = 121.5;
+    /// <summary>
+    /// 積極性（隠し能力・issue #2046・2026-12-07 オーナー決定）の効き先A: 0〜1ストライクのゾーン内のスイング確率に
+    /// この値×d を足す（d＝効き(A)−効き(50)・<see cref="Aggressiveness.EffectLv"/>）。ボール球・2ストライク後には効かせない。
+    /// </summary>
+    public double AggressivenessZoneSwingPerLv { get; init; } = 0.006;
+    /// <summary>
+    /// 積極性（issue #2046）の効き先B: 初球（0-0）のゾーン内の様子見の倍率 <see cref="FirstPitchSwingFactor"/> に
+    /// この値×d を足す（0〜1で止める・<see cref="Aggressiveness.FirstPitchFactor"/>）。
+    /// </summary>
+    public double AggressivenessFirstPitchFactorPerLv { get; init; } = 0.010;
     /// <summary>ズレ寄与0となる誘発変化合成量[m]（リーグ平均球速×平均キレ）。</summary>
     public double TimingBreakRefM { get; init; } = 0.47;
     /// <summary>誘発変化合成量[m]あたりの平均ズレ。正＝変化が大きいほど差し込まれる。</summary>

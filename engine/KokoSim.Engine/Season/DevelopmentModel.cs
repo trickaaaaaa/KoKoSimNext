@@ -458,24 +458,35 @@ public static class DevelopmentModel
             if (delta <= 0.0) continue;
             if (g.FocusedPitchOnly && (d.Pitch is not { } pitch || p.BreakingBallFocus != pitch || FocusedLearnedPitchIndex(p) is null)) continue;
             var factor = g.Factor(c);
-            var max = g.Max(c);
-            var value = p.Hidden.Get(d);
-            if (factor <= 0.0 || value >= max) continue;
-
-            var exp = (p.HiddenExp.TryGet(d.Id, out var held) ? held : 0.0) + ScaledExp(p, g.ExpAs, delta * factor, c);
-            while (value < max)
-            {
-                var level = d.Kind == Players.HiddenTraitKind.Level ? value : p.Level(g.ExpAs) + value;
-                // 必要expは今の物差し（物理Lv）で引く（issue #1080・ApplyExp と同じ）。
-                var required = c.RequiredExp(Players.AbilityScale.Phys((int)Math.Round(level, MidpointRounding.AwayFromZero)));
-                if (exp < required) break;
-                exp -= required;
-                value = Math.Min(max, value + d.Step);
-            }
-            if (value >= max) exp = 0.0;
-            p.Hidden = p.Hidden.With(d.Id, value);
-            p.HiddenExp = p.HiddenExp.With(d.Id, exp);
+            if (factor <= 0.0) continue;
+            AddHiddenTraitExp(p, d, ScaledExp(p, g.ExpAs, delta * factor, c),
+                d.Kind == Players.HiddenTraitKind.Level ? _ => 0.0 : _ => p.Level(g.ExpAs), g.Max(c), c);
         }
+    }
+
+    /// <summary>
+    /// 隠し能力1行へ exp を注いで段ずつ上げる（練習 <see cref="ApplyHiddenTraitGrowth"/>・実戦 <see cref="MatchGrowthModel.ApplyBattingExperience"/> が共有）。
+    /// 必要expは今の物差し（物理Lv）で、値＋<paramref name="levelBase"/>（Lv の能力は0・Lv の差分は借りる能力の Lv）の段で引く。
+    /// 上限に届いたら余りは捨てる。乱数は使わない。上限に届いている・注ぐ exp が0以下なら何もしない。
+    /// </summary>
+    internal static void AddHiddenTraitExp(DevelopingPlayer p, Players.HiddenTraitDefinition d, double addExp,
+        Func<double, double> levelBase, double max, TrainingCoefficients c)
+    {
+        var value = p.Hidden.Get(d);
+        if (addExp <= 0.0 || value >= max) return;
+        var exp = (p.HiddenExp.TryGet(d.Id, out var held) ? held : 0.0) + addExp;
+        while (value < max)
+        {
+            var level = levelBase(value) + value;
+            // 必要expは今の物差し（物理Lv）で引く（issue #1080・ApplyExp と同じ）。
+            var required = c.RequiredExp(Players.AbilityScale.Phys((int)Math.Round(level, MidpointRounding.AwayFromZero)));
+            if (exp < required) break;
+            exp -= required;
+            value = Math.Min(max, value + d.Step);
+        }
+        if (value >= max) exp = 0.0;
+        p.Hidden = p.Hidden.With(d.Id, value);
+        p.HiddenExp = p.HiddenExp.With(d.Id, exp);
     }
 
     /// <summary>守備位置適性の育成（能力値と同じ必要exp曲線＋守備分野の伸びしろ）。設計書01 §1.1 / 03 §3.1。</summary>

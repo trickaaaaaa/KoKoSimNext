@@ -753,6 +753,8 @@ public static class CoefficientsLoader
         public double SwingSpeedExitPerLv { get; set; } = D.SwingSpeedExitPerLv;
         public double SwingSpeedFastQualityPerLvKmh { get; set; } = D.SwingSpeedFastQualityPerLvKmh;
         public double SwingSpeedFastRefKmh { get; set; } = D.SwingSpeedFastRefKmh;
+        public double AggressivenessZoneSwingPerLv { get; set; } = D.AggressivenessZoneSwingPerLv;
+        public double AggressivenessFirstPitchFactorPerLv { get; set; } = D.AggressivenessFirstPitchFactorPerLv;
         public double TimingBreakRefM { get; set; } = D.TimingBreakRefM;
         public double TimingPerBreakM { get; set; } = D.TimingPerBreakM;
         public double TimingPerContact { get; set; } = D.TimingPerContact;
@@ -869,6 +871,8 @@ public static class CoefficientsLoader
             SwingSpeedExitPerLv = SwingSpeedExitPerLv,
             SwingSpeedFastQualityPerLvKmh = SwingSpeedFastQualityPerLvKmh,
             SwingSpeedFastRefKmh = SwingSpeedFastRefKmh,
+            AggressivenessZoneSwingPerLv = AggressivenessZoneSwingPerLv,
+            AggressivenessFirstPitchFactorPerLv = AggressivenessFirstPitchFactorPerLv,
             TimingBreakRefM = TimingBreakRefM,
             TimingPerBreakM = TimingPerBreakM,
             TimingPerContact = TimingPerContact,
@@ -2260,6 +2264,8 @@ public static class CoefficientsLoader
         public double HiddenPitchControlMaxLv { get; set; } = D.HiddenPitchControlMaxLv;
         public double HiddenSwingSpeedExpFactor { get; set; } = D.HiddenSwingSpeedExpFactor;
         public double HiddenSwingSpeedMaxLv { get; set; } = D.HiddenSwingSpeedMaxLv;
+        public double HiddenAggressivenessExpPerAppearance { get; set; } = D.HiddenAggressivenessExpPerAppearance;
+        public double HiddenAggressivenessMaxLv { get; set; } = D.HiddenAggressivenessMaxLv;
         public double CapOverflowRate { get; set; } = D.CapOverflowRate;
         public double AptitudeRequiredExpFactor { get; set; } = D.AptitudeRequiredExpFactor;
         public double GroupDefenseFocusAptitudeWeight { get; set; } = D.GroupDefenseFocusAptitudeWeight;
@@ -2333,6 +2339,8 @@ public static class CoefficientsLoader
             HiddenPitchControlMaxLv = HiddenPitchControlMaxLv,
             HiddenSwingSpeedExpFactor = HiddenSwingSpeedExpFactor,
             HiddenSwingSpeedMaxLv = HiddenSwingSpeedMaxLv,
+            HiddenAggressivenessExpPerAppearance = HiddenAggressivenessExpPerAppearance,
+            HiddenAggressivenessMaxLv = HiddenAggressivenessMaxLv,
             CapOverflowRate = CapOverflowRate,
             AptitudeRequiredExpFactor = AptitudeRequiredExpFactor,
             GroupDefenseFocusAptitudeWeight = GroupDefenseFocusAptitudeWeight,
@@ -2455,7 +2463,6 @@ public static class CoefficientsLoader
         public double TeamBattingBearingShiftDeg { get; set; } = D.TeamBattingBearingShiftDeg;
         public double TeamBattingLaunchShiftDeg { get; set; } = D.TeamBattingLaunchShiftDeg;
         public double TeamBattingQualityShift { get; set; } = D.TeamBattingQualityShift;
-        public double FirstPitchSwingProb { get; set; } = D.FirstPitchSwingProb;
         public double GrinderFoulFactor { get; set; } = D.GrinderFoulFactor;
         public double StreakyVarianceFactor { get; set; } = D.StreakyVarianceFactor;
         public double SlowStarterPitchControlPerBf { get; set; } = D.SlowStarterPitchControlPerBf;
@@ -2511,7 +2518,6 @@ public static class CoefficientsLoader
             TeamBattingBearingShiftDeg = TeamBattingBearingShiftDeg,
             TeamBattingLaunchShiftDeg = TeamBattingLaunchShiftDeg,
             TeamBattingQualityShift = TeamBattingQualityShift,
-            FirstPitchSwingProb = FirstPitchSwingProb,
             GrinderFoulFactor = GrinderFoulFactor,
             StreakyVarianceFactor = StreakyVarianceFactor,
             SlowStarterPitchControlPerBf = SlowStarterPitchControlPerBf,
@@ -3580,6 +3586,8 @@ public static class CoefficientsLoader
         // スイングスピード（#2044）。
         public double BatterSwingSpeedSigmaLv { get; set; } = D.BatterSwingSpeedSigmaLv;
         public double BatterSwingSpeedClipLv { get; set; } = D.BatterSwingSpeedClipLv;
+        public double BatterAggressivenessSigmaLv { get; set; } = D.BatterAggressivenessSigmaLv;
+        public double BatterAggressivenessClipLv { get; set; } = D.BatterAggressivenessClipLv;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3735,6 +3743,8 @@ public static class CoefficientsLoader
             PitcherPitchControlClipLv = PitcherPitchControlClipLv,
             BatterSwingSpeedSigmaLv = BatterSwingSpeedSigmaLv,
             BatterSwingSpeedClipLv = BatterSwingSpeedClipLv,
+            BatterAggressivenessSigmaLv = BatterAggressivenessSigmaLv,
+            BatterAggressivenessClipLv = BatterAggressivenessClipLv,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,
