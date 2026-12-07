@@ -1398,9 +1398,13 @@ public static class FieldingResolver
             }
         }
 
+        // 弾いた球は野手の近くに落ちる＝拾い直すのは弾いた地点（issue #2142）。以前は「弾かなかった場合に
+        // 遅れの秒だけ転がった先」で拾い直していたため、秒速27mのゴロを弾くと40m奥のフェンス際から返球し、
+        // 送球距離（＝進塁）が伸び、絵の野手は脚力の上限を超えて走っていた（LegSpeedTests seed192）。
+        // 遅れの秒（拾い直すまでの時間）はそのまま＝時刻は effectiveRetrieveAt、場所は retrieveAt の球の位置。
+        var fieldedPoint = roll.PositionAt(retrieveAt);
         var result = ExtraBaseResolver.ResolveBases(
-            roll, retriever, effectiveRetrieveAt, field, batter, runnerTime, coeff);
-        var fieldedPoint = roll.PositionAt(effectiveRetrieveAt);
+            roll, retriever, effectiveRetrieveAt, field, batter, runnerTime, coeff, ballAt: fieldedPoint);
         return baseOf(result) with
         {
             FieldedX = fieldedPoint.X,

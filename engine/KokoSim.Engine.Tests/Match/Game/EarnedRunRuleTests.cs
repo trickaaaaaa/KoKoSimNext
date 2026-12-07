@@ -101,8 +101,11 @@ public sealed class EarnedRunRuleTests
     [Fact]
     public void BatterLeftOnByAForceOfAnInheritedRunner_BelongsToThePreviousPitcher()
     {
+        // issue #2122: 走者一塁で併殺態勢（二塁手・遊撃手が二塁寄り＋前）が付き、二塁封殺の物理レースが
+        // 速くなった分「野選（打者生存・一塁走者アウト）」の形がこの範囲では出なくなった（1〜60に0件、
+        // 2000件走査で42件・最小seed=63）。範囲を広げて選び直す。
         var seen = 0;
-        for (ulong seed = 1; seed <= 60; seed++)
+        for (ulong seed = 1; seed <= 300; seed++)
         {
             var p = new MatchProgression(DeterminismCards.Team("A"), DeterminismCards.Team("H"), new GameContext(), seed);
             Play(p, ForcedOutcome.Walk);

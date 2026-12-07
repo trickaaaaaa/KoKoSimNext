@@ -41,7 +41,6 @@ public enum Skill
     SlowStarterPitch,  // 尻上がり: イニングを追うごとに安定
     SecondTimeThrough, // 打者一巡: 2巡目以降に崩れやすい（対戦回数依存の癖・負）
     EffectivelyWild,   // 荒れ球: 軌道が不安定で打ちにくいが四球も増える（両刃）
-    DeceptiveBall,     // クセ球: 見た目より打ちにくい球質（物理では出しにくい質的個性）
     ClutchPitcher,     // ピンチ○: ピンチで圧による低下が消え、わずかに上がる（§0.1）
     ChokePitcher,      // ピンチ×: ピンチで圧による低下が大きい（§0.1）
     QuickDelivery,     // クイック○: 走者ありのクイックが速い＝盗塁されにくい

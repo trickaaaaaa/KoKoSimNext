@@ -205,6 +205,9 @@ namespace KokoSim.Unity.Debugging
                     Time.captureDeltaTime = 1f / _r.VideoFps;
                     int frames = Mathf.CeilToInt(_r.DuelSeconds * _r.VideoFps);
                     bool timeoutSent = false;
+                    // 采配カードの受付の区間（判定→次球の投手モーション開始）の実時間を測る（issue #2120）
+                    int acceptStartFrame = -1;
+                    var acceptSpans = new List<float>();
                     bool sceneSeen = false, restoreLogged = false;
                     int woMax = -1, woExpected = -1;
                     float woCelebrate = -1f;
@@ -249,12 +252,23 @@ namespace KokoSim.Unity.Debugging
                             woExpected = ctrl.WalkoffExpectedCountForCapture;
                             woCelebrate = Math.Max(woCelebrate, ctrl.DuelRigForCapture.WalkoffCelebrateSeconds);
                         }
+                        var inAccept = ctrl.PitchCallDoneForCapture && !ctrl.DuelHasCutToNextWindupForCapture;
+                        if (inAccept && acceptStartFrame < 0) acceptStartFrame = f;
+                        else if (!inAccept && acceptStartFrame >= 0)
+                        {
+                            if (ctrl.DuelHasCutToNextWindupForCapture) acceptSpans.Add((f - acceptStartFrame) / (float)_r.VideoFps);
+                            acceptStartFrame = -1;
+                        }
                         WriteProbes(f / (double)_r.VideoFps, ctrl.DuelRigForCapture);
                         yield return Capture(ctrl, Path.Combine(ddir, "f" + _videoFrames.ToString("000", CultureInfo.InvariantCulture) + ".png"));
                         _videoFrames++;
                         yield return null;
                     }
                     Time.captureDeltaTime = 0f;
+                    if (acceptSpans.Count > 0)
+                        File.WriteAllText(Path.Combine(_dir, "accept-window.txt"), string.Format(CultureInfo.InvariantCulture,
+                            "speed\t{0}\nspansSeconds\t{1}\n", _r.Speed,
+                            string.Join(",", acceptSpans.ConvertAll(x => x.ToString("F3", CultureInfo.InvariantCulture)))));
                     if (woMax >= 0)
                         File.WriteAllText(Path.Combine(_dir, "walkoff.txt"), string.Format(CultureInfo.InvariantCulture,
                             "celebrants\t{0}\nbenchEntry\t{1}\nmatch\t{2}\ncelebrateSeconds\t{3:F2}\n",

@@ -222,7 +222,7 @@ public sealed class AbilityGrowthAptitudeTests
         var c = new InsightCoefficients
         {
             BaseWeeklyProb = 1.0, ProbPerTalentEye = 0, RecentGrowthTopicProb = 0, PersonalityTopicProb = 0,
-            PitcherSenseTopicProb = 0, HiddenSkillTopicProb = 0, HiddenAbilityGrowthTopicProb = 0,
+            PitcherSenseTopicProb = 0, HiddenSkillTopicProb = 0,
             AbilityGrowthAptitudeTopicProb = 1.0,
         };
         var roster = Enumerable.Range(0, 50).Select(i =>
@@ -246,7 +246,7 @@ public sealed class AbilityGrowthAptitudeTests
         var c = new InsightCoefficients
         {
             BaseWeeklyProb = 1.0, ProbPerTalentEye = 0, RecentGrowthTopicProb = 0, PersonalityTopicProb = 0,
-            PitcherSenseTopicProb = 0, HiddenSkillTopicProb = 0, HiddenAbilityGrowthTopicProb = 0,
+            PitcherSenseTopicProb = 0, HiddenSkillTopicProb = 0,
             AbilityGrowthAptitudeTopicProb = 1.0, GrowthTypeTopicProb = 0,
         };
         var roster = Enumerable.Range(0, 20).Select(i => new DevelopingPlayer { Id = i + 1 }).ToList();

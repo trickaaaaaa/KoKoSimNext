@@ -1440,7 +1440,12 @@ public sealed class TimelineTests
                     b => b.Kind == BallSegmentKind.Throw && Near(b.From, third) && Near(b.To, first));
                 // 封殺だけで一塁へ転送しない残差（issue #797 と同じ A-3。ForceOnly）は一塁への送球自体が
                 // 絵に無い＝この打席はこのテストの対象外（Carry→Throw連鎖そのものの検査は次の候補で続ける）。
-                if (throwSeg is null) continue;
+                // 投げないときも二塁はアウトになっていること（自分で踏んだ封殺）だけは確かめる。
+                if (throwSeg is null)
+                {
+                    Assert.Contains(tl.Judgements, j => j.Kind == JudgementKind.Out && System.Math.Abs(j.T - carry.T1) < 1e-6);
+                    continue;
+                }
                 Assert.Equal(carry.FromRole, carry.ToRole); // 中継なし＝処理した本人がベースを踏む
                 Assert.Equal(carry.ToRole, throwSeg!.FromRole); // 投げ手も同一人物
                 Assert.True(carry.T1 <= throwSeg.T0 + 1e-6, "自己送球がベース到達より前に始まっている");
@@ -1483,7 +1488,14 @@ public sealed class TimelineTests
 
                 var throwSeg = tl.Ball.FirstOrDefault(
                     b => b.Kind == BallSegmentKind.Throw && Near(b.From, second) && Near(b.To, first));
-                Assert.NotNull(throwSeg);
+                // 二塁を自分で踏んだあと一塁が間に合わないと見て投げない打球もある（issue #2142 の内野手の加速 6.0 で初めて出た）。
+                // この検査は「投げるときの絵の繋がり」を見るので、一塁へ投げた打球だけを採る。
+                // 投げないときも二塁はアウトになっていること（自分で踏んだ封殺）だけは確かめる。
+                if (throwSeg is null)
+                {
+                    Assert.Contains(tl.Judgements, j => j.Kind == JudgementKind.Out && System.Math.Abs(j.T - carry.T1) < 1e-6);
+                    continue;
+                }
                 Assert.Equal(carry.FromRole, carry.ToRole); // 中継なし＝処理した本人がベースを踏む
                 Assert.True(carry.FromRole is FieldPosition.Shortstop or FieldPosition.SecondBase);
                 Assert.Equal(carry.ToRole, throwSeg!.FromRole); // 投げ手も同一人物（二塁カバーは入らない）

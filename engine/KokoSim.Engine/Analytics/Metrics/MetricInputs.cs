@@ -29,6 +29,7 @@ public sealed record BattingCounts
     public int HitByPitches { get; init; }
     public int StrikeOuts { get; init; }
     public int SacrificeFlies { get; init; }
+    public int SacrificeHits { get; init; }
     public int StolenBases { get; init; }
     public int CaughtStealing { get; init; }
     public int TotalBases => Hits + Doubles + 2 * Triples + 3 * HomeRuns;
@@ -37,7 +38,7 @@ public sealed record BattingCounts
     {
         Games = s.Games, PlateAppearances = s.PlateAppearances, AtBats = s.AtBats, Hits = s.Hits, Doubles = s.Doubles,
         Triples = s.Triples, HomeRuns = s.HomeRuns, Rbi = s.Rbi, Runs = s.Runs, Walks = s.Walks, HitByPitches = s.HitByPitches,
-        StrikeOuts = s.StrikeOuts, SacrificeFlies = s.SacrificeFlies, StolenBases = s.StolenBases, CaughtStealing = s.CaughtStealing,
+        StrikeOuts = s.StrikeOuts, SacrificeFlies = s.SacrificeFlies, SacrificeHits = s.SacrificeHits, StolenBases = s.StolenBases, CaughtStealing = s.CaughtStealing,
     };
 
     /// <summary>打席の記録から数える（試合数・盗塁は打席の外なので渡す）。</summary>
@@ -50,7 +51,7 @@ public sealed record BattingCounts
             Hits = pas.Count(p => p.Result is { } r && r.IsHit()),
             Doubles = Of(PlateAppearanceResult.Double), Triples = Of(PlateAppearanceResult.Triple), HomeRuns = Of(PlateAppearanceResult.HomeRun),
             Rbi = pas.Sum(p => p.Rbi), Walks = Of(PlateAppearanceResult.Walk), HitByPitches = Of(PlateAppearanceResult.HitByPitch),
-            StrikeOuts = Of(PlateAppearanceResult.Strikeout), SacrificeFlies = pas.Count(p => p.SacFly),
+            StrikeOuts = Of(PlateAppearanceResult.Strikeout), SacrificeFlies = pas.Count(p => p.SacFly), SacrificeHits = pas.Count(p => p.SacBunt),
             StolenBases = steals, CaughtStealing = caught,
         };
     }

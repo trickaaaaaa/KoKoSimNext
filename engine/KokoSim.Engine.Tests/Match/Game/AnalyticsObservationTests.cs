@@ -124,7 +124,7 @@ public sealed class AnalyticsObservationTests
         {
             if (ContactModel.Resolve(batter, plan, features, true, coeff, rng).Ball is not { } ball) continue;
             seen++;
-            Assert.Equal(coeff.ExitVeloInterceptKmh + batter.Power * coeff.ExitVeloPerPower, ball.MaxExitVelocityKmh!.Value, 9);
+            Assert.Equal(ContactModel.MaxExitVelocityKmh(batter.Power, coeff), ball.MaxExitVelocityKmh!.Value, 9);
             Assert.Equal(ball.ExitVelocityKmh,
                 ball.MaxExitVelocityKmh.Value * ContactModel.VeloFactor(ball.ContactQuality!.Value, coeff), 9);
         }

@@ -261,7 +261,7 @@ public static class ContactModel
                 + rng.NextGaussian(0, coeff.QualitySigma),
             QualityMin, coeff.QualityMax);
 
-        var maxExitKmh = coeff.ExitVeloInterceptKmh + batter.Power * coeff.ExitVeloPerPower;
+        var maxExitKmh = MaxExitVelocityKmh(batter.Power, coeff);
         var veloFactor = VeloFactor(quality, coeff);
         var exitMps = maxExitKmh * veloFactor / 3.6;
         // 球の重さ（issue #2055・投手の隠し能力）: 当てられた打球の初速だけを落とす（＋＝重い）。満初速（Hard／Med／Soft の物差し）は
@@ -335,6 +335,14 @@ public static class ContactModel
 
     /// <summary>コンタクト品質の下限（クランプ値）。</summary>
     internal const double QualityMin = 0.05;
+
+    /// <summary>
+    /// 満初速[km/h]＝切片＋パワー×傾き＋上乗せ×max(0, パワー−境目)（折れ線）。パワーは効きを通した物理パワー。
+    /// issue #2142: 境目より下は傾きだけ・上は傾き＋上乗せ＝非力な打者は上げずに強打者だけ飛ばす。上乗せ0なら直線。
+    /// </summary>
+    public static double MaxExitVelocityKmh(double power, BattingCoefficients coeff)
+        => coeff.ExitVeloInterceptKmh + power * coeff.ExitVeloPerPower
+            + coeff.ExitVeloPowerBonusPerPower * System.Math.Max(0.0, power - coeff.ExitVeloPowerBonusThreshold);
 
     /// <summary>
     /// コンタクト品質→初速係数（満初速に対する比）。基本は直線 min + (1−min)·品質。

@@ -113,7 +113,7 @@ public sealed record PitchingCoefficients
 
     /// <summary>
     /// 捕手リード→球威の傾き（設計書01 §2①）。球威 += (Lead−50)×これ。
-    /// 参考: 名捕手級リード100(+50)で ≈0.20（クセ球0.18相当）、平均50で 0。
+    /// 参考: 名捕手級リード100(+50)で ≈0.20、平均50で 0。
     /// </summary>
     public double CatcherLeadStuffPerPoint { get; init; } = 0.004;
 

@@ -12,7 +12,7 @@ public readonly record struct SkillPlayMods(
     double FirstPitchSwingProb, // 初球から振る: 初球にスイングを仕掛ける確率（0=スキルなし）
     double BearingPullFactor,   // 流し打ち（旧 広角打法）: 引っ張りバイアスの縮小倍率（<1＝どこへでも打ち返す）
     double FoulShareFactor,     // 粘り打ち: ファウル率の拡大倍率
-    double StuffBonus)          // クセ球/荒れ球/火消し/立ち上がり難: 球速に依らない球威の上乗せ（負もあり）
+    double StuffBonus)          // 荒れ球/火消し/立ち上がり難: 球速に依らない球威の上乗せ（負もあり）
 {
     /// <summary>速球打ち（issue #907）: ストレート系の球に対するミートの加算[能力点]。0＝スキルなし。</summary>
     public double FastballContactBonus { get; init; }

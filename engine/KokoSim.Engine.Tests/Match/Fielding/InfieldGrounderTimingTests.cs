@@ -154,7 +154,8 @@ public sealed class InfieldGrounderTimingTests
         // 前へ出る</b>のでここが最も効く＝率が半減するのは #630 の目的どおり（帯もそれに合わせて下げた）。
         // ⚠ ミドルの前進上限 4→10m（issue middle-infielder-charge-cap・2026-08-18）で遊撃が緩いゴロへ突っ込むように
         //    なり、緩いゴロ 41.0%→22.0% / 強いゴロ 15.5%→12.0%（母集団の内野安打率はもたつき 0.48→0.49 で水準維持）。
-        Assert.InRange(slow, 0.15, 0.60);
+        // ⚠ issue #2142（内野手の加速 7.5→6.0）で遊撃が緩いゴロへ着くのが遅れ、緩いゴロ 60.5% になったので上限 0.60→0.70。
+        Assert.InRange(slow, 0.15, 0.70);
         Assert.True(routine < 0.30, $"強いゴロが {routine:P1} も抜けている");
         Assert.True(slow > routine + 0.08, "緩いゴロと強いゴロで内野安打率が変わっていない（秒軸が効いていない）");
     }

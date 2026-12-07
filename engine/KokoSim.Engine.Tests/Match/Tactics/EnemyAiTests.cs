@@ -168,6 +168,21 @@ public sealed class EnemyAiTests
         }
     }
 
+    /// <summary>
+    /// 非力な打者への外野前進（issue #1925）も、既存の陣形調整と同じく DepthMinTier 未満の学校では引き出しにない＝普通のまま。
+    /// </summary>
+    [Fact]
+    public void Tier_LowTier_OutfieldInForWeakBatter_GatedByDepthMinTier()
+    {
+        var belowTier = Ai.DepthMinTier - 1;
+        var low = new AiTacticsBrain(new AiProfile(90, belowTier, SchoolStyle.Standard), baserunning: Br, aiCoeff: Ai);
+        var s = Sit(batter: P(power: 5));
+        Assert.Equal(DefenseDepth.Normal, low.CallDefense(s, new Xoshiro256Random(1)).Outfield);
+
+        var high = new AiTacticsBrain(new AiProfile(90, Ai.DepthMinTier, SchoolStyle.Standard), baserunning: Br, aiCoeff: Ai);
+        Assert.Equal(DefenseDepth.In, high.CallDefense(s, new Xoshiro256Random(1)).Outfield);
+    }
+
     // ===== 盗塁の始動種別（ギャンブル始動, 設計書12 §5, G3b） =====
 
     // 際どい見込みの盗塁（好機だがギャンブル検討域）。Standard/SmallBall どちらの StealMinSuccess も

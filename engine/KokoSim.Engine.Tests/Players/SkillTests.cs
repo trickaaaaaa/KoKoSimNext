@@ -35,10 +35,10 @@ public sealed class SkillTests
     [Fact]
     public void SkillSet_Reveal_MovesHiddenToVisible()
     {
-        var set = new SkillSet(hidden: new[] { Skill.DeceptiveBall }).Reveal(Skill.DeceptiveBall);
-        Assert.Contains(Skill.DeceptiveBall, set.Visible);
-        Assert.False(set.IsHidden(Skill.DeceptiveBall));
-        Assert.True(set.Has(Skill.DeceptiveBall));
+        var set = new SkillSet(hidden: new[] { Skill.ClutchPitcher }).Reveal(Skill.ClutchPitcher);
+        Assert.Contains(Skill.ClutchPitcher, set.Visible);
+        Assert.False(set.IsHidden(Skill.ClutchPitcher));
+        Assert.True(set.Has(Skill.ClutchPitcher));
     }
 
     // ===== SkillModel: 能力補正（尻上がり・怪物・荒れ球・打者一巡） =====
@@ -106,12 +106,12 @@ public sealed class SkillTests
     public void PlayMods_ComposesBatterAndPitcherSkills()
     {
         var batter = new SkillSet(new[] { Skill.OppositeFieldHitter, Skill.Grinder, Skill.FirstPitchSwinger });
-        var pitcher = new SkillSet(new[] { Skill.DeceptiveBall });
+        var pitcher = new SkillSet(new[] { Skill.EffectivelyWild });
         var m = SkillModel.PlayMods(batter, pitcher, 0, C);
         Assert.Equal(C.OppositeFieldPullFactor, m.BearingPullFactor);
         Assert.Equal(C.GrinderFoulFactor, m.FoulShareFactor);
         Assert.Equal(C.FirstPitchSwingProb, m.FirstPitchSwingProb);
-        Assert.Equal(C.DeceptiveBallStuffBonus, m.StuffBonus, 9);
+        Assert.Equal(C.EffectivelyWildStuffBonus, m.StuffBonus, 9);
     }
 
     [Fact]
@@ -155,13 +155,14 @@ public sealed class SkillTests
     }
 
     [Fact]
-    public void DeceptiveBall_LowersOpponentAverage()
+    public void StuffBonus_LowersOpponentAverage()
     {
+        // 球速に依らない球威の上乗せ（荒れ球の打ちにくさ側）で被打率が下がる。
         // 被打率の期待差は 0.01 程度で、独立乱数だと 6000打席のσ（≈0.008）に埋もれて符号が反転しうる。
         // SimAtBats は打席ごとに同じ種から引き直す（共通乱数法）ので、この差は安定して観測できる。
         var plain = SimAtBats(SkillPlayMods.None).avg;
-        var deceptive = SimAtBats(SkillPlayMods.None with { StuffBonus = C.DeceptiveBallStuffBonus }).avg;
-        Assert.True(deceptive < plain, $"クセ球で被打率が下がるはず: {deceptive:F3} vs {plain:F3}");
+        var stuffed = SimAtBats(SkillPlayMods.None with { StuffBonus = C.EffectivelyWildStuffBonus }).avg;
+        Assert.True(stuffed < plain, $"球威の上乗せで被打率が下がるはず: {stuffed:F3} vs {plain:F3}");
     }
 
     [Fact]
@@ -211,7 +212,7 @@ public sealed class SkillTests
     public void Game_WithSkills_IsDeterministic()
     {
         var ctx = new GameContext();
-        var ace = new SkillSet(new[] { Skill.DeceptiveBall, Skill.SlowStarterPitch });
+        var ace = new SkillSet(new[] { Skill.EffectivelyWild, Skill.SlowStarterPitch });
         for (ulong s = 0; s < 6; s++)
         {
             var a = GameEngine.Play(TeamOf("A", aceSkills: ace), TeamOf("H"), ctx, new Xoshiro256Random(s));
@@ -574,11 +575,13 @@ public sealed class SkillTests
     {
         // HiddenShare=1.0（必ず隠しを引く）でも、カテゴリ適合確率(w依存)の抽選には落ちうるので
         // w=0/1の両端×多シードで全プールを走査し、「一度でも付与されたら必ずvisible」を確認する。
+        // クイック×は負スキル（確率半分）で、先に引くクイック○を持つと捨てられる＝1シードで付くのは約4.5%。
+        // 50シードだと乱数の並び次第で一度も付かない（issue #2090 でクセ球を外し並びが変わって落ちた）ので400シード回す。
         var c = new SkillCoefficients { MaxSkillsPerPlayer = 99, CommonSkillProb = 1.0, HiddenShare = 1.0, MarqueeSkillProb = 0 };
         var everVisible = new HashSet<Skill>();
         var everHidden = new HashSet<Skill>();
         foreach (var w in new[] { 0.0, 1.0 })
-            for (ulong seed = 0; seed < 50; seed++)
+            for (ulong seed = 0; seed < 400; seed++)
             {
                 var set = SkillGenerator.Generate(pitcherWeight: w, leadership: 0, new Xoshiro256Random(seed), c);
                 foreach (var s in set.Visible) everVisible.Add(s);
@@ -597,7 +600,7 @@ public sealed class SkillTests
     {
         var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("coefficients.yaml");
         var b = KokoSim.Config.CoefficientsLoader.LoadFromFile(path);
-        Assert.Equal(new SkillCoefficients().DeceptiveBallStuffBonus, b.Skills.DeceptiveBallStuffBonus, 9);
+        Assert.Equal(new SkillCoefficients().EffectivelyWildStuffBonus, b.Skills.EffectivelyWildStuffBonus, 9);
         Assert.Equal(new SkillCoefficients().CommonSkillProb, b.Skills.CommonSkillProb, 9);
         Assert.Equal(new SkillCoefficients().MaxSkillsPerPlayer, b.Skills.MaxSkillsPerPlayer);
     }

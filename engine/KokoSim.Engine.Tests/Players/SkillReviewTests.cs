@@ -156,8 +156,10 @@ public sealed class SkillReviewTests
     public void TeamBatting_WithRunners_MoreRightSideGrounders_FewerHits()
     {
         var b = new BatterAttributes { Contact = 55, Power = 55, Bats = Handedness.Right };
-        var plain = Run(b, PitcherAttributes.LeagueAverage, SkillPlayMods.None, runnersOn: true);
-        var skilled = Run(b, PitcherAttributes.LeagueAverage, BatterMods(Skill.TeamBatting, runnersOn: true), runnersOn: true);
+        // 6000打席→20000打席（issue #2142）: 内野手の加速 6.0 で右方向のゴロが抜けやすくなり、打率の差が小さくなった
+        // （20000打席で −.003）。6000打席では揺れで .335 対 .333 と逆転した。
+        var plain = Run(b, PitcherAttributes.LeagueAverage, SkillPlayMods.None, pas: 20000, runnersOn: true);
+        var skilled = Run(b, PitcherAttributes.LeagueAverage, BatterMods(Skill.TeamBatting, runnersOn: true), pas: 20000, runnersOn: true);
 
         // 進塁打の形＝右方向（一塁側）のゴロ。
         static double RightGrounders(Tally t)
@@ -339,12 +341,40 @@ public sealed class SkillReviewTests
         Assert.False(skills.Has(Skill.SlowStarterBat));
     }
 
+    [Fact]
+    public void OldSave_WithDeceptiveBall_DropsItSilently()
+    {
+        // クセ球は外した（issue #2090）。持っていた選手は読み込みで黙って外れ、代わりの能力は付かない
+        // ＝見えている・隠しのどちらで持っていても、残りの能力は元のセーブと同じ。
+        var state = new SaveState { Roster = SaveTestFixtures.BuildManagerRoster() };
+        var json = SaveCodec.Serialize(state);
+        Assert.True(SaveCodec.TryDeserialize(json, out var baseline, out var baseErr), baseErr);
+        var old = json.Replace("\"Grinder\"", "\"DeceptiveBall\",\"Grinder\"")
+            .Replace("\"Monster\"", "\"Monster\",\"DeceptiveBall\"");
+        Assert.NotEqual(json, old);
+
+        Assert.True(SaveCodec.TryDeserialize(old, out var loaded, out var err), err);
+        Assert.Equal(baseline!.Roster.Count, loaded!.Roster.Count);
+        for (var i = 0; i < baseline.Roster.Count; i++)
+        {
+            var want = baseline.Roster[i].Skills;
+            var got = loaded.Roster[i].Skills;
+            Assert.Equal(want.Visible.OrderBy(x => x), got.Visible.OrderBy(x => x));
+            Assert.Equal(want.Hidden.OrderBy(x => x), got.Hidden.OrderBy(x => x));
+        }
+        Assert.Equal(new[] { Skill.Grinder, Skill.OppositeFieldHitter }.OrderBy(x => x),
+            loaded.Roster[4].Skills.Visible.OrderBy(x => x));
+        Assert.Equal(new[] { Skill.Monster }, loaded.Roster[4].Skills.Hidden.ToArray());
+        Assert.DoesNotContain("DeceptiveBall", Enum.GetNames(typeof(Skill)));
+    }
+
     [Theory]
     [InlineData("SprayHitter", true, Skill.OppositeFieldHitter)]
     [InlineData("OppositeFieldHitter", true, Skill.OppositeFieldHitter)]
     [InlineData("DoublePlayArtist", false, default(Skill))]
     [InlineData("MasterCatcher", false, default(Skill))]
     [InlineData("SubmarineMastery", false, default(Skill))]
+    [InlineData("DeceptiveBall", false, default(Skill))]
     [InlineData("0", false, default(Skill))]
     [InlineData("", false, default(Skill))]
     public void TryParseSaved_RenamesOrSkips(string name, bool ok, Skill expected)

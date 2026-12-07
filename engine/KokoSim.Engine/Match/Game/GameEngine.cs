@@ -989,7 +989,11 @@ public static class GameEngine
             // 守備指示→初期守備位置（陣形の効果は幾何＝物理から出る, §2.1）。基準配置を控えておき、陣形を
             // 1球単位で上書き（issue #492）するときはこの基準から組み直す。
             var baseAlignment = defense.DefensiveAlignment(ctx.Field, ctx.Fielding.AbilityEffect);
-            var fielders = AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics);
+            // 走者状況の初期守備位置（issue #2122・設計書09 §2.1 追補）: 一塁手のベース付き・併殺態勢・
+            // 二塁けん制。守備指示（AlignmentTactics）の後に重ねる純関数＝効果は物理からそのまま出る。
+            var fielders = RunnerAlignment.Adjust(
+                AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics),
+                bases.First is not null, bases.Second is not null, outs, defTactics, ctx.Tactics);
             // 打席文脈（守備配置・配球方針・捕手リード・スキル）。打席頭と束縛し直し（RebindMatchup）が同じ式を通る。
             AtBatContext BuildAtBatContext()
             {
@@ -1109,7 +1113,9 @@ public static class GameEngine
                     && batter.ChanceHitFactor != 1.0;
                 batterAttrs = BatterFor(offense.BattingApproach, brainHitAndRun);
                 baseAlignment = defense.DefensiveAlignment(ctx.Field, ctx.Fielding.AbilityEffect);   // 投野交代・守備交代で野手が代わりうる
-                fielders = AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics);
+                fielders = RunnerAlignment.Adjust(
+                    AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics),
+                    bases.First is not null, bases.Second is not null, outs, defTactics, ctx.Tactics);
                 abCtx = BuildAtBatContext();
                 session.RebindMatchup(batterAttrs, pitcher, abCtx, batter);
             }
@@ -1362,17 +1368,20 @@ public static class GameEngine
                         var secondBaseReceiver = defense.PlayerAtPosition(Field.FieldPosition.Shortstop);
                         // クイック○×（issue #907）: 投手ごとのクイックの秒の差。スキルなしは0＝従来と同じ。
                         var quickOffset = SkillModel.QuickDeliveryOffsetSeconds(currentPitcher.Skills, ctx.Skills);
+                        // 一塁手のベース付き（issue #2122）: 二塁は stealFeasible==Second で既に空と分かっている。
+                        // バントシフトでチャージしているときだけ付かない（RunnerAlignment と同じ条件）。
+                        var firstBaseHeldForSteal = !defTactics.BuntShift;
                         var steal = force switch
                         {
                             Debugging.ForcedOutcome.StealSuccess => StealResolver.Forced(
                                 bases.First, defense.Catcher, paBaserunning, StealResult.Safe, pitchout, stealStart,
-                                receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset),
+                                receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset, firstBaseHeld: firstBaseHeldForSteal),
                             Debugging.ForcedOutcome.StealCaught => StealResolver.Forced(
                                 bases.First, defense.Catcher, paBaserunning, StealResult.CaughtStealing, pitchout, stealStart,
-                                receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset),
+                                receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset, firstBaseHeld: firstBaseHeldForSteal),
                             _ => StealResolver.ResolveVerdict(
                                 bases.First, defense.Catcher, paBaserunning, rng, pitchout, stealStart,
-                                receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset),
+                                receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset, firstBaseHeld: firstBaseHeldForSteal),
                         };
                         var safe = steal.Safe;
                         offense.RecordSteal(bases.First, safe);
@@ -1564,20 +1573,22 @@ public static class GameEngine
                     && battingOverride is null && session.Strikes < 2)
                     battingOverride = PitchBattingOverride.ForceTake;
 
-                // 陣形（前進守備/長打警戒）を毎球評価（issue #492）: 深さ上書きがあればこの球だけ野手配列を
-                // 基準配置から組み直す。上書きなしなら打席頭の fielders を使う（＝従来と完全一致）。
-                IReadOnlyList<Field.Fielder>? fieldersOverride = null;
-                if (manualInfield is not null || manualOutfield is not null || manualBuntShift is not null)
-                {
-                    var dt = defTactics with
+                // 陣形（前進守備/長打警戒）＋走者状況（issue #2122）を毎球評価: 守備指示の上書き・塁状況の
+                // 変化（盗塁成功・牽制アウト等）をこの球の野手配列へ反映する。基準配置から毎球組み直す＝
+                // 判定が使う配置と絵が常に一致する（上書きが無く塁状況・アウト数も打席頭と同じ球では、
+                // AlignmentTactics/RunnerAlignment とも入力をそのまま返すので実質 no-op）。
+                var dt = (manualInfield is not null || manualOutfield is not null || manualBuntShift is not null)
+                    ? defTactics with
                     {
                         Infield = manualInfield ?? defTactics.Infield,
                         Outfield = manualOutfield ?? defTactics.Outfield,
                         // バントシフト（issue #1473）: 一・三塁手のチャージ＝初期守備位置の差し替え（効果は物理から出る）
                         BuntShift = manualBuntShift ?? defTactics.BuntShift,
-                    };
-                    fieldersOverride = AlignmentTactics.Adjust(baseAlignment, dt, ctx.Tactics);
-                }
+                    }
+                    : defTactics;
+                IReadOnlyList<Field.Fielder>? fieldersOverride = RunnerAlignment.Adjust(
+                    AlignmentTactics.Adjust(baseAlignment, dt, ctx.Tactics),
+                    bases.First is not null, bases.Second is not null, outs, dt, ctx.Tactics);
 
                 // スクイズの三塁走者を毎球取り直す（issue #492 C）。手動スクイズ（brain の squeezeSign 経由でない）は
                 // 打席途中に押されうるので、この球の三塁走者と外し確率を渡す＝打席頭スナップショットの null に

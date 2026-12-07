@@ -20,15 +20,16 @@ namespace KokoSim.Unity.Analytics
     /// 棒の長さ・マスの色・勝敗の札など見せ方のための値だけをここで決める。
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
-    public sealed class PlayerAnalyticsController : MonoBehaviour
+    public sealed partial class PlayerAnalyticsController : MonoBehaviour
     {
         private static readonly string[] ScopeLabels = { "通算", "公式戦通算", "大会別" };
         private static readonly (string Page, string Label)[] Tabs =
         {
-            ("pa-page-batting", "打撃"), ("pa-page-pitching", "投球"), ("pa-page-compare", "比較"),
+            ("pa-page-batting", "打撃"), ("pa-page-pitching", "投球"), ("pa-page-compare", "比較"), ("pa-page-list", "一覧"),
         };
         private const int PitchingTab = 1;
         private const int CompareTab = 2;
+        private const int ListTab = 3;
 
         // 表の行の高さ（行を均等に分けるときの下限。下回るほど行が多いと表の中だけスクロールする）。
         private const float GameRowMin = 22f;
@@ -70,12 +71,14 @@ namespace KokoSim.Unity.Analytics
 
             DecorateCards();
             BuildTabs();
+            InitList();
 
             var tourn = _root.Q<DropdownField>("pa-tourn");
             if (tourn != null) tourn.RegisterValueChangedCallback(e =>
             {
                 var i = tourn.choices.IndexOf(e.newValue);
-                if (i >= 0 && i < _view.TournamentOptions.Count) _tourn = (_view.TournamentOptions[i].Year, _view.TournamentOptions[i].Kind);
+                var options = TournamentOptionsInUse();
+                if (i >= 0 && i < options.Count) _tourn = (options[i].Year, options[i].Kind);
                 Render();
             });
 
@@ -206,10 +209,20 @@ namespace KokoSim.Unity.Analytics
                 var item = new Label(Tabs[i].Label);
                 item.AddToClassList("pa-tab");
                 item.AddToClassList("f-display");
-                item.RegisterCallback<ClickEvent>(_ => { _tab = index; ApplyTab(); RenderCompare(); });
+                item.RegisterCallback<ClickEvent>(_ => OnTabClicked(index));
                 host.Add(item);
                 _tabItems.Add(item);
             }
+        }
+
+        private void OnTabClicked(int index)
+        {
+            // ［一覧］へ出入りするときは範囲の選び方（大会の選択肢）が変わるので、集計し直す。
+            var crossing = (_tab == ListTab) != (index == ListTab);
+            _tab = index;
+            if (crossing) { Render(); return; }
+            ApplyTab();
+            RenderCompare();
         }
 
         private void ApplyTab()
@@ -222,11 +235,15 @@ namespace KokoSim.Unity.Analytics
                 _tabItems[i].style.display = i == PitchingTab && !_view.HasPitching ? DisplayStyle.None : DisplayStyle.Flex;
                 Show(Tabs[i].Page, i == shown);
             }
+            // ［一覧］の間は左の部員一覧と見出しを隠して表を全幅にする。
+            Show("pa-side", shown != ListTab);
+            Show("pa-head", shown != ListTab);
         }
 
         /// <summary>選手・範囲が変わったときだけ集計し直す。</summary>
         private void Render()
         {
+            _list = _tab == ListTab ? _state.BuildList((AnalyticsScopeSelection)_scope, _tourn) : null;
             _view = _state.BuildView(PlayerSelection.Index, (AnalyticsScopeSelection)_scope, _tourn);
 
             for (var i = 0; i < _rosterRows.Count; i++) _rosterRows[i].EnableInClassList("pa-rrow--on", i == PlayerSelection.Index);
@@ -250,22 +267,29 @@ namespace KokoSim.Unity.Analytics
             RenderBatting();
             if (_view.HasPitching) RenderPitching();
             RenderCompare();
+            RenderList();
 
             ApplyTab();
         }
+
+        /// <summary>大会別のドロップダウンの中身。［一覧］は部員のだれかが出た大会、ほかは見ている選手が出た大会。</summary>
+        private List<PlayerAnalyticsTournamentOption> TournamentOptionsInUse()
+            => _list != null ? _list.TournamentOptions : _view.TournamentOptions;
 
         private void RenderTournamentDropdown()
         {
             var tourn = _root.Q<DropdownField>("pa-tourn");
             if (tourn == null) return;
-            var hasOptions = _view.TournamentOptions.Count > 0;
+            var options = TournamentOptionsInUse();
+            var selectedIndex = _list != null ? _list.SelectedTournamentIndex : _view.SelectedTournamentIndex;
+            var hasOptions = options.Count > 0;
             tourn.style.display = _scope == 2 && hasOptions ? DisplayStyle.Flex : DisplayStyle.None;
             if (!hasOptions) return;
-            var labels = _view.TournamentOptions.Select(o => o.Label).ToList();
+            var labels = options.Select(o => o.Label).ToList();
             tourn.choices = labels;
             if (_scope != 2) return;
-            var sel = System.Math.Max(0, _view.SelectedTournamentIndex);
-            _tourn = (_view.TournamentOptions[sel].Year, _view.TournamentOptions[sel].Kind);
+            var sel = System.Math.Max(0, selectedIndex);
+            _tourn = (options[sel].Year, options[sel].Kind);
             tourn.SetValueWithoutNotify(labels[sel]);
         }
 

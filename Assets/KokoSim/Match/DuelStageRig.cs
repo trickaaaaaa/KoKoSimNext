@@ -3777,6 +3777,9 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public float BattedElapsedSeconds => _battedT;
 
+        /// <summary>打球（インプレー・ファウル）を対決ビューで見せている最中か。倍速の球間の調整から打球の再生を外すのに使う（issue #2120）。</summary>
+        public bool BattedBallInFlight => _battedT >= 0f;
+
         /// <summary>検査用: 打球を見せ始めてから <paramref name="t"/> 秒の球の位置（ステージローカル）。打球でなければ null。</summary>
         public Vector3? BattedPointForCapture(float t) => _batted == null ? (Vector3?)null : BattedPointAt(t);
 
@@ -7190,6 +7193,72 @@ namespace KokoSim.Unity.Match
 
         /// <summary>【実測プローブ用】打点（判定に使われた実着弾位置・ステージローカル）。</summary>
         internal Vector3 ContactPointLocalForCapture => BallPointAt(_ballArrival);
+
+        /// <summary>
+        /// 【実測プローブ】12fps の格子に依らない接触の測定（issue #2087）。打撃クリップを接触の時刻ちょうど
+        /// （<see cref="_swingAnchorClip"/>）へ頭出しして芯→打点を測り、補正を1つずつ外した値も並べる。
+        /// 頭出しでポーズを書き直すので、測ったあと元の時刻へ戻す（撮影の絵は測るコマで1回だけ評価し直しになる）。
+        /// </summary>
+        internal string BatContactExactForCapture()
+        {
+            if (_bat == null || _batter == null || _root == null || _batter.Clip == null) return "none";
+            if (_batter.Clip != _swingHitClip && _batter.Clip != _swingMissClip) return "swing=なし";
+            float orig = _batter.Time, anchor = _swingAnchorClip;
+            var savedCal = _cal;
+            bool savedOff = DuelTuning.BatterTopOpenOffForCapture;
+            float standX = _batter.BasePos.x;
+            var sb = new System.Text.StringBuilder("anchor=" + anchor.ToString("F2"));
+            void Measure(string name, System.Action setup)
+            {
+                setup();
+                _hipRefValid = false; _rearRefValid = false;
+                SeekBatter(HipRefSeekSec);
+                SeekBatter(anchor);
+                var tr = _root.transform;
+                var axis = (_bat.transform.rotation * Vector3.up).normalized;
+                float half = Mathf.Max(0.1f, _cal.BatLengthM) * 0.5f;
+                var sweet = tr.InverseTransformPoint(_bat.transform.position + axis * (half - BatSweetInsetM));
+                var contact = BallPointAt(_ballArrival);
+                var grip = tr.InverseTransformPoint(BatGripWorld());
+                sb.Append(" | ").Append(name)
+                  .Append(" 打点まで=").Append(Vector3.Distance(sweet, contact).ToString("F3"))
+                  .Append(" 握り→打点=").Append(Vector3.Distance(grip, contact).ToString("F3"))
+                  .Append(" 腕=").Append(Vector3.Distance(grip, sweet).ToString("F3"))
+                  .Append(" 握り=").Append(grip.ToString("F3"));
+            }
+            void Reset()
+            {
+                _cal = savedCal;
+                DuelTuning.BatterTopOpenOffForCapture = savedOff;
+                SetActorXZ(_batter, standX, _batter.BasePos.z);
+            }
+            try
+            {
+                Measure("現状", () => { });
+                Measure("旧", () =>
+                {
+                    Reset();
+                    if (!savedOff) { DuelTuning.BatterTopOpenOffForCapture = true; SetActorXZ(_batter, savedCal.BatterX + BatterStandShiftForCapture, _batter.BasePos.z); }
+                });
+                Measure("開きなし", () => { Reset(); _cal.TopOpenDeg = 0f; });
+                Measure("踏み出しなし", () => { Reset(); _cal.StrideSquare = 0f; });
+                Measure("腰なし", () => { Reset(); _cal.HipHold = 0f; });
+                Measure("バット立てなし", () => { Reset(); _cal.TopBatMinElevDeg = 0f; });
+                Measure("立ち位置を旧へ", () => { Reset(); SetActorXZ(_batter, standX - (savedOff ? 0f : DuelBatterTopOpen.StandCloserM), _batter.BasePos.z); });
+                Measure("踏み出し・腰なし", () => { Reset(); _cal.StrideSquare = 0f; _cal.HipHold = 0f; });
+                Measure("補正なし・立ち位置は現状", () => { Reset(); _cal.TopOpenDeg = 0f; _cal.StrideSquare = 0f; _cal.HipHold = 0f; _cal.TopBatMinElevDeg = 0f; });
+            }
+            finally
+            {
+                Reset();
+                _hipRefValid = false; _rearRefValid = false;
+                SeekBatter(HipRefSeekSec);
+                SeekBatter(orig);
+            }
+            return sb.ToString();
+        }
+
+        private const float HipRefSeekSec = 0.85f;
 
         /// <summary>【実測プローブ用】バット軸（ノブ→バレル）をステージローカルで返す（非表示なら0）。</summary>
         internal Vector3 BatAxisLocalForCapture

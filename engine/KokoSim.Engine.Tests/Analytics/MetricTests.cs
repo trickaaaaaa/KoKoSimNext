@@ -44,7 +44,7 @@ public sealed class MetricTests
         ["A11"] = (1, 1, null), ["A12"] = (4 / 7.0, 4, 7), ["A13"] = (7 / 11.0, 7, 11), ["A14"] = (10 / 7.0, 10, 7),
         ["A15"] = (7 / 11.0 + 10 / 7.0, null, null), ["A16"] = (1 / 11.0, 1, 11), ["A17"] = (1 / 12.0, 1, 12), ["A18"] = (2, 2, 1),
         ["A19"] = (6 / 7.0, 6, 7), ["A20"] = (0.5, 3, 6), ["A21"] = (2 / 3.0, 2, 3), ["A22"] = (0.5, 2, 4), ["A23"] = (2 / 3.0, 2, 3),
-        ["A24SB"] = (2, 2, null), ["A24CS"] = (1, 1, null), ["A25"] = (2 / 3.0, 2, 3), ["A26"] = (1, 1, null), ["G13B"] = (5, 60, 12),
+        ["A24SB"] = (2, 2, null), ["A24CS"] = (1, 1, null), ["A25"] = (2 / 3.0, 2, 3), ["A26"] = (1, 1, null), ["A27"] = (1, 1, null), ["A28"] = (1, 1, null), ["A29"] = (2, 2, null), ["A30"] = (1, 1, null), ["G13B"] = (5, 60, 12),
 
         ["B1"] = (0.5, 3, 6), ["B2"] = (2 / 6.0, 2, 6), ["B3"] = (1 / 6.0, 1, 6), ["B4"] = (0.5, 3, 6), ["B5"] = (2 / 6.0, 2, 6),
         ["B6"] = (1 / 6.0, 1, 6), ["B7"] = (4 / 6.0, 4, 6), ["B8"] = (1 / 6.0, 1, 6), ["B9"] = (0.25, 1, 4),
@@ -109,7 +109,7 @@ public sealed class MetricTests
     [Fact]
     public void Catalog_HasExactlyTheApprovedMetrics()
     {
-        var a = Enumerable.Range(1, 26).Where(i => i != 24).Select(i => $"A{i}").Concat(new[] { "A24SB", "A24CS", "G13B", "G13P" });
+        var a = Enumerable.Range(1, 30).Where(i => i != 24).Select(i => $"A{i}").Concat(new[] { "A24SB", "A24CS", "G13B", "G13P" });
         var b = Enumerable.Range(1, 16).Select(i => $"B{i}")
             // 投手の被打球（2026-12-05 承認・#2043）。方向（B10〜12）と Max EV（B14）は投手側に作らない。
             .Concat(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 15, 16 }.Select(i => $"PB{i}"));
@@ -150,6 +150,10 @@ public sealed class MetricTests
     [InlineData("A24CS", "盗塁死", "盗塁に失敗した数")]
     [InlineData("A25", "盗塁成功率 SB%", "盗塁を試みたうち成功した割合")]
     [InlineData("A26", "失策数", "失策の数")]
+    [InlineData("A27", "犠打", "犠牲バントの数")]
+    [InlineData("A28", "犠飛", "犠牲フライの数")]
+    [InlineData("A29", "四球", "選んだ四球の数（申告敬遠を含む）")]
+    [InlineData("A30", "死球", "受けた死球の数")]
     [InlineData("G13B", "対戦相手強度", "打席ごとに見た相手校の強さの平均")]
     [InlineData("B1", "Hard%", "自分の力を出し切れた強い打球の割合")]
     [InlineData("B2", "Med%", "中くらいに捉えた打球の割合")]
@@ -676,7 +680,8 @@ public sealed class MetricTests
                 Same("A25", b.StolenBaseRate, b.StolenBases + b.CaughtStealing > 0);
                 foreach (var (m, n) in new[] { ("A1", b.Games), ("A2", b.PlateAppearances), ("A3", b.AtBats), ("A4", b.Hits), ("A5", b.Doubles),
                              ("A6", b.Triples), ("A7", b.HomeRuns), ("A8", b.Rbi), ("A10", b.Walks + b.HitByPitches), ("A11", b.StrikeOuts),
-                             ("A24SB", b.StolenBases), ("A24CS", b.CaughtStealing), ("A26", s.Fielding.Errors) })
+                             ("A24SB", b.StolenBases), ("A24CS", b.CaughtStealing), ("A26", s.Fielding.Errors),
+                             ("A27", b.SacrificeHits), ("A28", b.SacrificeFlies), ("A29", b.Walks), ("A30", b.HitByPitches) })
                     Same(m, n, true);
                 Same("A9", b.Runs, true);
                 var p = s.Pitching;

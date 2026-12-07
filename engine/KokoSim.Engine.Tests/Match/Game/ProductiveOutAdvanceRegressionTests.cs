@@ -37,7 +37,8 @@ public sealed class ProductiveOutAdvanceRegressionTests
         // （二塁ゴロの標本が800試合でn=96まで下がり下限100を割った）。800試合で#797が保っていた余裕を
         // 取り戻すため試合数を増やす（このテストが数える場面自体には一塁走者が居ないので二塁の自己フォース
         // 自体は一切関与しない＝RNGストリームが先の打席で変わった副作用）。
-        const int games = 1000;
+        // 1000→1400（issue #2142）: 内野手の加速 6.0 でゴロが内野を抜けやすくなり、内野ゴロのアウトが減って 1000試合で n=388（下限 400）になった。
+        const int games = 1400;
         var advanced = new int[games];
         var held = new int[games];
         var outAtThird = new int[games];
@@ -49,6 +50,8 @@ public sealed class ProductiveOutAdvanceRegressionTests
         var firstBaseRan = new int[games];
         var firstBaseOut = new int[games];
         var frontRan = new int[games];
+        var behindSsN = new int[games];
+        var behindSsRan = new int[games];
 
         Parallel.For(0, games, i =>
         {
@@ -79,8 +82,15 @@ public sealed class ProductiveOutAdvanceRegressionTests
                 }
                 else if (fb is FieldPosition.Shortstop or FieldPosition.ThirdBase)
                 {
-                    frontN[i]++;
-                    if (!e.BaseSecondAfter) frontRan[i]++;
+                    // 走者の前かどうかは捕った位置（本塁−二塁の線より三塁側）で決まる（BaserunningModel・issue #1418）。
+                    // 併殺態勢・二塁けん制で遊撃手が二塁寄りに立つと（issue #2122）、線より一塁側＝走者の後ろで遊撃手が
+                    // 捕るゴロが出る。そこは進んでよい場面なので、ゴロの向き（着地点の X）で走者の前だけを数える。
+                    if (e.LandingX is { } x && x >= 0.0) { behindSsN[i]++; if (!e.BaseSecondAfter) behindSsRan[i]++; }
+                    else
+                    {
+                        frontN[i]++;
+                        if (!e.BaseSecondAfter) frontRan[i]++;
+                    }
                 }
             }
         });
@@ -92,7 +102,7 @@ public sealed class ProductiveOutAdvanceRegressionTests
         var b1N = firstBaseN.Sum(); var b1Ran = firstBaseRan.Sum(); var b1Out = firstBaseOut.Sum();
         _out.WriteLine($"n={total} advanced(2->3)={totalAdv} ({100.0 * totalAdv / total:F1}%) " +
                         $"held={totalHeld} ({100.0 * totalHeld / total:F1}%) outAtThird={totalOut} ({100.0 * totalOut / total:F1}%)");
-        _out.WriteLine($"二塁ゴロ n={sbN} 進塁={sbAdv} ／ 一塁ゴロ n={b1N} 走った={b1Ran} 三塁憤死={b1Out} ／ 遊撃・三塁ゴロ n={fN} 走った={fRan}");
+        _out.WriteLine($"二塁ゴロ n={sbN} 進塁={sbAdv} ／ 一塁ゴロ n={b1N} 走った={b1Ran} 三塁憤死={b1Out} ／ 遊撃・三塁ゴロ n={fN} 走った={fRan} ／ 線より一塁側の遊撃・三塁ゴロ n={behindSsN.Sum()} 走った={behindSsRan.Sum()}");
 
         Assert.True(total > 400, $"標本不足 n={total}");
         // 旧実装はこの場面で進塁0%（300試合270件中0件）。issue #1418 で遊撃・三塁ゴロは原則自重にしたので、

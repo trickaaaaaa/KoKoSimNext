@@ -1461,6 +1461,33 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
+        /// 2倍速のとき、判定から次球の投手モーション開始（采配カードの受付締切）までの区間で、1倍速の何割の実時間を残すか
+        /// （issue #2120）。0.75＝1倍速で約1.3秒の受付を約0.98秒残す（時計の倍率は 1/0.75≒1.33）。
+        /// 2倍速は「流し見しながら要所で采配する」速さとして使うため、球と球の間だけ少し開ける。
+        /// 0.5/1/4倍速は対象外（4倍速は采配をやめて流す速さ＝従来どおり縮む。設計書15 §8.3-2）。
+        /// </summary>
+        internal const float TacticsAcceptKeepAt2x = 0.75f;
+
+        /// <summary>
+        /// 球間の時計の倍率。受付の区間（<paramref name="inTacticsAcceptWindow"/>）の2倍速だけ <see cref="TacticsAcceptKeepAt2x"/>
+        /// ぶんの実時間を残す倍率へ下げ、それ以外は速度ボタンの倍率そのまま。
+        /// </summary>
+        internal static float PitchClockScale(float speed, bool inTacticsAcceptWindow)
+            => inTacticsAcceptWindow && Mathf.Approximately(speed, 2f) ? 1f / TacticsAcceptKeepAt2x : speed;
+
+        /// <summary>対決ビューで、判定を出してから次球の投手モーションが始まるまでの実時間[秒]。<paramref name="playSeconds"/>＝プレー時間での区間の長さ。</summary>
+        internal static float TacticsAcceptRealSeconds(float speed, float playSeconds)
+            => playSeconds / PitchClockScale(speed, true);
+
+        /// <summary>
+        /// 判定を出してから次球の投手モーションが始まるまでの区間か（采配カードの受付が開いている間の球間）。
+        /// 判定までの投球と、モーション開始後の振りかぶり〜リリース、ファウル・インプレーの打球は含まない＝倍速のまま。
+        /// </summary>
+        private bool InTacticsAcceptWindow()
+            => _stage == LiveStage.Pitch && _inPitchPhase && _pitchCallDone && !_battedHoldActive
+               && DuelPacingActive && !_duelRig.HasCutToNextWindup && !_duelRig.BattedBallInFlight;
+
+        /// <summary>
         /// 采配カードの受付ゲート（issue #493）。実際にエンジンへ指示が反映される締切（<see cref="ThrowFromWindow"/>
         /// が読む瞬間）は変えない——対決ビューで<b>次の1球の投手モーションが始まった</b>ら、見た目にも
         /// 押せなくする。俯瞰（デバッグ2D）は振りかぶりが無いので対象外＝常時受付のまま（球間そのものが窓）。
@@ -3558,9 +3585,12 @@ namespace KokoSim.Unity.Match
             // 対決ビューはポーズを12fps量子化で進める（タイム中断中は盤面と同様に凍結）。
             // 打球プレー中は俯瞰を出していても回す＝トグルで切り替えた瞬間に3Dが止まっていない（F9）。
             // 投球・打球の途中で出した交代テロップ（issue #920）の間も止める＝明けたら同じ場面から続く。
+            // 球間の時計の倍率。リグと _pitchClock は必ず同じ値で進める（別々に決めると振りかぶりとリリースがずれる。#770）ので、
+            // フレームの頭で1度だけ決める。
+            var clockScale = PitchClockScale(_speed, InTacticsAcceptWindow());
             if (!_paused && !(_subTelopOn && _subTelopFreezeRig)
                 && (_duelOn || FieldPlayActive || (_duelRig?.WalkoffSceneActive ?? false)))
-                _duelRig?.Tick(Time.deltaTime * _speed);
+                _duelRig?.Tick(Time.deltaTime * clockScale);
             RefreshDuelFieldLabels();   // 頭上フルネームラベル（issue #393）。ポーズ中も現在位置のまま表示を保つ
             RefreshMiniDiamond();       // 走者の小ダイヤ（issue #595）。同じくポーズ中も現在位置のまま残す
             RefreshPitchLocationChart(); // 投球チャート（issue #1541）。対決ビュー中だけ出す
@@ -3734,7 +3764,7 @@ namespace KokoSim.Unity.Match
                     }
                     return;
                 }
-                _pitchClock += Time.deltaTime * _speed;
+                _pitchClock += Time.deltaTime * clockScale;
                 // 対決ビュー中は打席の初球をワインドアップから見せる＝時計が負の間はリリース前（design-18 §7-2）
                 if (_pitchClock < 0f) return;
                 if (_pitchFirstPending)
@@ -6161,6 +6191,8 @@ namespace KokoSim.Unity.Match
 
         /// <summary>診断用: 対決ビューの投手が次球の振りかぶりへ既に切り替わったか（issue #493）。</summary>
         public bool DuelHasCutToNextWindupForCapture => _duelRig?.HasCutToNextWindup ?? false;
+        /// <summary>検査用: 投球フェーズで今の球の判定を出し終えたか。受付の区間（判定→次球の投手モーション開始）の頭の計測に使う（issue #2120）。</summary>
+        internal bool PitchCallDoneForCapture => _inPitchPhase && _pitchCallDone;
 
         /// <summary>スクショ用: いま止まっている采配窓の局面（回・表裏・カウント・塁）。無ければ null。</summary>
         public LiveAtBat CurrentAtBatForCapture => _atBat;
