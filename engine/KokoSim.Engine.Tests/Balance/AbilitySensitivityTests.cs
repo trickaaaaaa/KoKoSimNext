@@ -20,7 +20,7 @@ public sealed class AbilitySensitivityTests
     private const int Games = 1000;
     private const ulong Seed = 42UL;
 
-    private static readonly Lazy<(AbilitySensitivityTargets Targets, AbilitySweep.Result Result)> Sweep = new(() =>
+    private static readonly Lazy<(AbilitySensitivityTargets Targets, AbilityShard Shard, AbilitySweep.Result Result)> Sweep = new(() =>
     {
         var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(
             BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
@@ -28,15 +28,17 @@ public sealed class AbilitySensitivityTests
         // 指標も集める（設計書25 段階3）。揺れは期待を書いた指標だけ見積もる（全指標だと評価が約90×10組・#1994）。段は両端だけ＝試合数は指標を集めない頃と同じ（段の逆転は AbilityLadderTests）。
         var only = new HashSet<string>(targets.Abilities.Keys);
         only.UnionWith(AbilityCatalog.All.Select(a => a.Id).Where(id => !targets.InertExempt.ContainsKey(id)));
-        return (targets, AbilitySweep.Run(Games, Seed, coefficientsPath: null, only, metrics: true, steps: 2,
-            stdErrIds: AbilitySweep.ExpectedMetricIds(targets)));
+        // CI は KOKOSIM_ABILITY_SHARD=k/n で能力を分けて回す（issue #2165）。未設定は全部。
+        var shard = AbilityShard.FromEnvironment(only);
+        return (targets, shard, AbilitySweep.Run(Games, Seed, coefficientsPath: null, shard.Owned, metrics: true, steps: 2,
+            stdErrIds: AbilitySweep.ExpectedMetricIds(targets), includeSeries: shard.OwnsSeries));
     });
 
     [Trait("Category", "Heavy")]   // 約40条件 × 1000試合のフルエンジン実測
     [Fact]
     public void EveryAbility_MovesTheResult_InTheExpectedDirection()
     {
-        var (targets, result) = Sweep.Value;
+        var (targets, _, result) = Sweep.Value;
 
         var verdicts = AbilitySweep.Evaluate(result, targets);
         Assert.NotEmpty(verdicts);
@@ -63,13 +65,13 @@ public sealed class AbilitySensitivityTests
     [Fact]
     public void EveryCatalogAbility_MovesSomething()
     {
-        var (targets, result) = Sweep.Value;
+        var (targets, shard, result) = Sweep.Value;
         var inert = AbilitySweep.InertAbilities(result, targets);
         var newOnes = inert.Where(x => x.KnownIssue is null).Select(x => x.Ability).ToList();
         Assert.True(newOnes.Count == 0,
             "20→80 で得点も指標もどれも動かない台帳の能力: " + string.Join(", ", newOnes)
             + "。効く状況が無いだけなら inert_exempt に理由を書いて場面で測る。効いていないなら issue を立てて known_defects（side: inert）に載せる");
-        var stale = targets.KnownDefects.Where(d => d.Side == "inert" && inert.All(x => x.Ability != d.Ability)).ToList();
+        var stale = targets.KnownDefects.Where(d => d.Side == "inert" && shard.Judges(d.Ability) && inert.All(x => x.Ability != d.Ability)).ToList();
         Assert.True(stale.Count == 0,
             "known_defects（inert）の能力がもう動いている。外す: " + string.Join(", ", stale.Select(d => $"{d.Ability}（#{d.Issue}）")));
     }
@@ -78,7 +80,8 @@ public sealed class AbilitySensitivityTests
     [Fact]
     public void VelocityLadder_FallsMonotonically()
     {
-        var (targets, result) = Sweep.Value;
+        if (!AbilityShard.EnvironmentOwnsSeries()) return;   // 系列は1番目のシャードだけ（#2165）
+        var (targets, _, result) = Sweep.Value;
         var failures = AbilitySweep.VelocityLadderFailures(result.VelocityLadder, targets);
         AssertSeries("最速の梯子（100〜150km/h）", "velocity_ladder", failures, targets);
     }
@@ -87,7 +90,8 @@ public sealed class AbilitySensitivityTests
     [Fact]
     public void BreakingBalls_ReduceRunsAgainst()
     {
-        var (targets, result) = Sweep.Value;
+        if (!AbilityShard.EnvironmentOwnsSeries()) return;   // 系列は1番目のシャードだけ（#2165）
+        var (targets, _, result) = Sweep.Value;
         var failures = AbilitySweep.RepertoireFailures(result.Repertoire, targets);
         AssertSeries("球種構成", "repertoire", failures, targets);
     }
