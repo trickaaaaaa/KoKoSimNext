@@ -1475,11 +1475,15 @@ enemy_ai:
   defensive_sub_min_tier: 3         # D: 守備固め
   pitch_tactics_min_tier: 2        # E: 1球采配（カウント別の基本判断, 設計書15 §2.3）
   # ③ 校風層: 采配傾向の重み
-  small_ball_steal_factor: 1.7
-  small_ball_bunt_factor: 1.4
-  small_ball_bunt_inning_earlier: 2
+  # issue #2158（2026-12-07）: 機動力校フル采配が互角の相手に1点損・勝率0.40前後まで落ちていた。内訳の掃引で
+  # 盗塁の損益分岐を緩める side（旧0.08）が主因、送りバントの頻度・早め発動が副因と判明（EnemyAiCoefficients の
+  # コメント参照）。損益分岐の緩めは0へ戻し、頻度側（steal/bunt factor・bunt inning）を落として
+  # 数%の損（設計書11 §5 の想定）まで戻した。
+  small_ball_steal_factor: 1.4
+  small_ball_bunt_factor: 1.2
+  small_ball_bunt_inning_earlier: 1
   small_ball_hit_and_run_factor: 1.8
-  small_ball_steal_min_success_relax: 0.08 # issue #838 やること#3: 実測で確認済み。損する盗塁の増加要因ではない（内訳は三盗の既知クランプ＋無謀な盗塁の別メカニズム）
+  small_ball_steal_min_success_relax: 0.0 # issue #2158: 旧0.08は損益分岐を割る負のEV許容だった（不変条件違反）
   small_ball_gamble_start_factor: 1.8   # 機動力校はギャンブル始動を多用（G3b）
   power_bunt_factor: 0.30
   power_take_factor: 1.5
