@@ -549,6 +549,7 @@ namespace KokoSim.Unity.Tournament
 
         // ===== 出場校（甲子園。左＝49代表の名簿／右＝選んだ1校） =====
 
+        private System.Collections.Generic.HashSet<string> _centuryNames = new System.Collections.Generic.HashSet<string>();
         private string _entrantSchool;   // 右ペインに出している校名（null＝先頭を出す）
         private TournamentPreviewState.StatScope _entrantScope = TournamentPreviewState.StatScope.PrefQualifier;
 
@@ -577,6 +578,7 @@ namespace KokoSim.Unity.Tournament
                 if (rows[0].AppearanceLabel.Length > 0) head.Add(Cell("出場", "tp-ec--app"));
             }
 
+            _centuryNames = new System.Collections.Generic.HashSet<string>(rows.Where(x => x.IsCentury).Select(x => x.SchoolName));
             // 未選択・前回の選択が今年の出場校に居ない年は先頭（北の代表）を出す。
             if (_entrantSchool == null || !rows.Any(r => r.SchoolName == _entrantSchool))
                 _entrantSchool = rows[0].SchoolName;
@@ -590,6 +592,14 @@ namespace KokoSim.Unity.Tournament
             RenderEntrantDetail();
         }
 
+        private static Label CenturyMark(int variant)
+        {
+            var l = new Label(variant == 4 ? "21" : "21世紀枠");
+            l.AddToClassList("cm-mark");
+            l.AddToClassList("cm-mark--v" + variant);
+            return l;
+        }
+
         private VisualElement EntrantRow(TournamentPreviewState.EntrantRow r)
         {
             var row = new VisualElement();
@@ -601,7 +611,20 @@ namespace KokoSim.Unity.Tournament
             // 校名は明朝（書体3役ルール: 校名・人名は .f-display）。
             var name = Cell(r.SchoolName, "tp-ec--name");
             name.AddToClassList("f-display");
-            row.Add(name);
+            if (r.IsCentury && CenturyMarkProposal.Variant > 0)
+            {
+                var wrap = new VisualElement();
+                wrap.AddToClassList("tp-ec--name");
+                wrap.AddToClassList("tp-ec--name-wrap");
+                name.RemoveFromClassList("tp-ec--name");
+                name.style.flexShrink = 1;
+                var mark = CenturyMark(CenturyMarkProposal.Variant);
+                if (CenturyMarkProposal.Variant == 4) wrap.Add(mark);
+                wrap.Add(name);
+                if (CenturyMarkProposal.Variant != 4) wrap.Add(mark);
+                row.Add(wrap);
+            }
+            else row.Add(name);
 
             var rank = new VisualElement();
             rank.AddToClassList("tp-ec--rank");
@@ -642,6 +665,21 @@ namespace KokoSim.Unity.Tournament
             if (r == null) return;
 
             SetText("tp-ed-name", r.SchoolName);
+            {
+                var nameLabel = _root.Q<Label>("tp-ed-name");
+                var old = _root.Q<VisualElement>("tp-ed-century");
+                old?.RemoveFromHierarchy();
+                if (_centuryNames.Contains(r.SchoolName) && CenturyMarkProposal.Variant > 0 && nameLabel != null)
+                {
+                    var holder = new VisualElement { name = "tp-ed-century" };
+                    holder.style.flexDirection = FlexDirection.Row;
+                    holder.style.marginBottom = 4;
+                    var m = CenturyMark(CenturyMarkProposal.Variant == 4 ? 3 : CenturyMarkProposal.Variant);
+                    if (CenturyMarkProposal.Variant == 4) m.text = "21世紀枠";
+                    holder.Add(m);
+                    nameLabel.parent.Insert(nameLabel.parent.IndexOf(nameLabel) + 1, holder);
+                }
+            }
             SetText("tp-ed-tag", r.Tag + " ／ " + r.StatsCaption);
             SetText("tp-ed-blurb", r.Sub);
 

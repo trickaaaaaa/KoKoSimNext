@@ -81,6 +81,7 @@ namespace KokoSim.Unity.Tournament
             public string TierLetter;      // S..G（ランクチップ）
             public string AppearanceLabel; // 「3年ぶり4回目」「初出場」
             public bool IsManager;         // 自校の行（面で強調）
+            public bool IsCentury;         // 【印の案の撮影用・PRにしない】21世紀枠の行
             /// <summary>並び順（49区画の並び＝北から南へ）。表示しない。</summary>
             public int RegionOrder;
         }
@@ -420,6 +421,7 @@ namespace KokoSim.Unity.Tournament
             var managerId = KokoSim.Unity.Shell.NationService.ManagerSchoolId;
 
             var rows = new List<EntrantRow>(field.Count);
+            var ordinal = 0;
             foreach (var s in field)
             {
                 var label = records.For(s.Id).SpringAppearanceLabel;
@@ -430,8 +432,10 @@ namespace KokoSim.Unity.Tournament
                     TierLetter = ScoutedTier(s).ToString(),
                     AppearanceLabel = string.IsNullOrEmpty(label) ? "出場" : label,
                     IsManager = s.Id == managerId,
+                    IsCentury = CenturyMarkProposal.Variant > 0 && (ordinal % 11 == 4 || ordinal % 11 == 9),
                     RegionOrder = s.PrefectureId,
                 });
+                ordinal++;
             }
             rows.Sort((a, b) =>
             {

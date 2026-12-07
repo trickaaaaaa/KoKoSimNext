@@ -1040,6 +1040,28 @@ screens:
       - read: feed-list
       - shot: 02-home-feed-week44
 
+  - id: century-mark-proposal-1937
+    name: "【案の撮影用】センバツ出場校名簿の21世紀枠の印の4案（issue #1937）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_to_week: 42
+      - call: EventService.Clear()
+      - set: {CenturyMarkProposal.Variant: 0}
+      - show: TournamentPreview
+      - shot: {name: 00-base, h: 1400}
+      - set: {CenturyMarkProposal.Variant: 1}
+      - show: TournamentPreview
+      - shot: {name: 01-v1, h: 1400}
+      - set: {CenturyMarkProposal.Variant: 2}
+      - show: TournamentPreview
+      - shot: {name: 02-v2, h: 1400}
+      - set: {CenturyMarkProposal.Variant: 3}
+      - show: TournamentPreview
+      - shot: {name: 03-v3, h: 1400}
+      - set: {CenturyMarkProposal.Variant: 4}
+      - show: TournamentPreview
+      - shot: {name: 04-v4, h: 1400}
+
   - id: senbatsu-not-entered-1732
     name: "秋の地区大会に出ていない年のセンバツ選考発表は第42週に1回だけ、短い場面で流す（issue #1732）"
     steps:
