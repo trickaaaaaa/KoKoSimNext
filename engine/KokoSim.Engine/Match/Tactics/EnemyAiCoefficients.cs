@@ -45,18 +45,27 @@ public sealed record EnemyAiCoefficients
 
     // === ③ 校風層: 采配傾向の重み（設計書11 §3） ===
     // 機動力野球
-    public double SmallBallStealFactor { get; init; } = 1.7;
-    public double SmallBallBuntFactor { get; init; } = 1.4;
-    public int SmallBallBuntInningEarlier { get; init; } = 2;   // 送りバント開始回を早める
+    // issue #2158（2026-12-07）: 互角の相手にフル采配の機動力校が1試合あたり約1点損をし、勝率が0.40前後まで
+    // 落ちていた（NationTests.AggregateModel_StaysCalibrated_WhenStrongerSideUsesFullTactics の (55,55)/(57,49) が
+    // 下限ぎりぎり〜割れ）。内訳の掃引（強さ55vs55・TacticalSense80・600試合×seed1-3の平均、Nation/Issue2158DiagnosticsTEMP
+    // 相当）で切ったところ、損の主因は盗塁（二盗。三盗はTierRank3では引き出しにも乗らず無関係・スクイズ/エンドラン/
+    // ギャンブル始動もTierRank3では引き出し未満で無関係＝下のMinTier参照）: 盗塁の損益分岐
+    // （StealMinSuccessFor）を緩める側（旧0.08）は「損をする盗塁を選ばない」という不変条件を校風ぶんだけ
+    // 破る設計だったため、頻度（旧1.7）と合わさって負のEVの盗塁企図を積み重ねていた。緩めを0に戻し（損益分岐を
+    // 割らない）、頻度も1.4へ落として負けを数%（設計書11 §5 の想定）まで戻した。送りバントも早め発動
+    // （旧SacBuntFromInning-2）＋頻度1.4が二番目の損要因だったため、早めは-1・頻度は1.2へ落とした
+    // （完全に Standard と同じにはしない＝校風の色は残す）。
+    public double SmallBallStealFactor { get; init; } = 1.4;
+    public double SmallBallBuntFactor { get; init; } = 1.2;
+    public int SmallBallBuntInningEarlier { get; init; } = 1;   // 送りバント開始回を早める
     public double SmallBallHitAndRunFactor { get; init; } = 1.8;
-    // issue #838 やること#3（2026-11-10実測・確認のみ、変更なし）: 強肩捕手（肩80）に対して相手が
-    // 低い成功率で盗塁する場面を計測したが、内訳は①三盗（当時の StealThirdMinSuccess=0.045が緩め幅を引いても
-    // クランプ下限0.01に飽和し、本係数の値に無関係＝issue steal-thresholds-unreachable 2026-08-27 の既知事項。
-    // issue #949 で三盗の閾値は0.45・下限0.30に引き直した）
-    // と②RecklessOnMissProb（①能力値ミス層。閾値を見ずに走る別メカニズムで③校風層とは無関係）の合算で、
-    // 本係数（StealMinSuccessの緩め）を 0.04 に変えても同じ実測値（0.09/試合・4.4%）になり無関係だった。
-    // ＝③校風層の緩めは「損をする盗塁」を増やしていないと確認（0.08のまま）。
-    public double SmallBallStealMinSuccessRelax { get; init; } = 0.08; // 多少無理でも走る
+    /// <summary>
+    /// 盗塁の損益分岐（<see cref="TacticsCoefficients.StealMinSuccessFor"/>）を校風で緩めない（0＝緩めなし）。
+    /// 旧0.08は「多少無理でも走る」という意図的な負のEV許容だったが、issue #2158 の実測で損の主因と判明＝
+    /// 「損をする盗塁を選ばない」不変条件（<see cref="StandardTacticsBrain.AttemptSteal"/>）を校風層だけ破っていた。
+    /// 機動力の色は頻度（<see cref="SmallBallStealFactor"/>）側だけで出す。
+    /// </summary>
+    public double SmallBallStealMinSuccessRelax { get; init; } = 0.0;
     public double SmallBallGambleStartFactor { get; init; } = 1.8;     // 機動力校はギャンブル始動を多用（G3b）
     // 強打・待球
     public double PowerBuntFactor { get; init; } = 0.30;
