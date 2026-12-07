@@ -948,6 +948,12 @@ fatigue:
   onset_ratio: 0.6
   velocity_drop_at_guideline_kmh: 2.0
   control_drop_at_guideline: 5.0
+  # 疲れでキレ・球威も落とす（issue #2153・2026-12-08 オーナー決定 B）: 同じ曲線で、変化球のキレ（→変化量）と
+  # ストレートの球威（→ホップ量）を下げる[能力ポイント]。目安到達時に *_at_guideline、超過後は1球ごとに *_per_over_pitch。0＝無効。
+  sharpness_drop_at_guideline: 5.0
+  sharpness_drop_per_over_pitch: 0.12
+  stuff_drop_at_guideline: 2.5
+  stuff_drop_per_over_pitch: 0.06
   # hard_cap_pitches はハードキャップ撤廃（issue #356）で撤去。降板は目安投球数＋relieve_pitch_margin と
   # 疲労による能力低下だけで決まる。スタミナ自体も上限なし（伸ばした分だけ長く投げられる）。
 
