@@ -420,6 +420,15 @@ public sealed record BattingCoefficients
     /// </summary>
     public double LaunchAnglePerPitchHeightEdgeDeg { get; init; } = 5.0;
     /// <summary>
+    /// ゴロを打たせる投手（隠し能力 <see cref="Players.HiddenTraitCatalog.PitcherGroundball"/>・issue #2151・2026-12-08 オーナー決定の案1）:
+    /// ゴロになった打球（角度が <see cref="PitcherGroundballExitMaxLaunchDeg"/> 未満）に限り、初速を (1 − これ×値[deg]) 倍する
+    /// （<see cref="ContactModel.PitcherGroundballExitFactor"/>）。球の重さ（#2055）と同型。値は±対称＝フライを打たせる投手のゴロは少し強い。
+    /// 平均の投手（0°）・0 で無効＝今と1ビットも同じ。
+    /// </summary>
+    public double PitcherGroundballExitPerDeg { get; init; } = 0.01;
+    /// <summary>上の初速の割引をかける打球角度の上限[deg]（これ未満＝ゴロ。Statcast の GB の定義と同じ 10°）。</summary>
+    public double PitcherGroundballExitMaxLaunchDeg { get; init; } = 10.0;
+    /// <summary>
     /// 変化球の判定量の重み（issue #911・<see cref="PitchDeception.BreakM"/>）: 判定量＝そのストレートの誘発変化の合成量＋
     /// これ×ストレートからの外れ[m]。空振り・チェイス・打球質・タイミング・慣れの割引がすべてこの判定量を読む。
     /// </summary>

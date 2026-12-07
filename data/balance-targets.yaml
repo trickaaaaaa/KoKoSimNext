@@ -436,7 +436,10 @@ ability_sensitivity:
     # ゴロと外野フライの安打率がほぼ同じ（17.5% と 16〜17%）で、差はフライの長打（打球あたり 0.30 対 0.19 塁打）と本塁打だけ。
     # 角度は期待どおり動く（PB15 16.3→10.3°・PB6 27.4→40.5%）が、相手得点への効きは −0.1〜−0.2 点/試合で 1000試合の揺れの中。
     # ゴロの値打ちを足すかは別 issue で検討する。
-    pitcher_groundball: { metrics: { PB15: { expect: down, min: 3.0 }, PB7: { expect: down, min: 0.05 }, PB6: { expect: up, min: 0.06 } } }
+    # issue #2151（2026-12-08 オーナー決定の案1）: ゴロ（角度10°未満）になった打球だけ初速を (1 − 0.01×値[deg]) 倍する。
+    # −2σ→+2σ を 2点・1000試合・seed42 で実測: 相手得点 5.19→4.56（−0.63）・PB13 137.4→134.1（−3.3）・PB1 40.7%→30.6%・
+    # PB6 27.1%→41.4%。係数 0／0.005／0.01／0.02／0.04 で相手得点 −0.01／−0.19／−0.63／−1.27／−2.07。得点の期待を戻す。min は約半分。
+    pitcher_groundball: { defense: { expect: down, min_runs: 0.3 }, metrics: { PB15: { expect: down, min: 3.0 }, PB7: { expect: down, min: 0.05 }, PB6: { expect: up, min: 0.06 }, PB13: { expect: down, min: 1.6 } } }
     # 攻め・かわし（issue #2061・見えない能力・Lv）: 狙いの中心を真ん中寄り（攻め）／四隅寄り（かわし）へ。2点・1000試合・seed42 の実測
     # PC9 45.8%→53.2%・D15 4.27→2.61・PC8 60.0%→65.9%・PC4 83.3%→84.2%。min は約半分。得点は書かない（攻めとかわしの損得は決めない）。
     pitcher_attack:   { metrics: { PC9: { expect: up, min: 0.037 }, D15: { expect: down, min: 0.8 }, PC8: { expect: up, min: 0.03 }, PC4: { expect: up, min: 0.0045 } } }

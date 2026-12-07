@@ -877,6 +877,9 @@ public sealed class AtBatSession
         if (ball?.MaxExitVelocityKmh is { } maxExit) bag.Add("max_exit_kmh", maxExit);
         // 球の重さ（issue #2055）: 打球初速に掛ける倍率（純関数・全部の球に載せる）。
         bag.Add("heavy_ball_exit_factor", ContactModel.HeavyBallExitFactor(_pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall)));
+        // ゴロを打たせる投手（issue #2151）: ゴロ（角度が上限未満）の打球だけに掛ける初速の倍率（純関数・全部の球に載せる）。
+        bag.Add("pitcher_groundball_exit_factor",
+            ContactModel.PitcherGroundballExitFactor(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherGroundball), _batting));
         return bag;
     }
 
