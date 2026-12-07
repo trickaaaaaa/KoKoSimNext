@@ -22,7 +22,8 @@ public sealed record BalanceTargets
     /// <summary>長打率 SLG。</summary>
     public Band Slugging { get; init; } = new(0.340, 0.480);
     /// <summary>二塁打率（打席あたり）。</summary>
-    public Band DoubleRate { get; init; } = new(0.035, 0.065);
+    /// <remarks>下限 0.035→0.032（2026-12-07 オーナー承認・issue #2142。seed 7 で 3.41%）。</remarks>
+    public Band DoubleRate { get; init; } = new(0.032, 0.065);
     /// <summary>三塁打率（打席あたり）。</summary>
     public Band TripleRate { get; init; } = new(0.002, 0.015);
     /// <summary>二塁打÷本塁打。長打の「種類の配分」が壊れていないことを直接見る指標（実野球はおよそ2〜2.5）。</summary>
