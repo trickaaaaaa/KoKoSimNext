@@ -34,6 +34,7 @@
 #   click: name | .class[添字]   押す（ClickEvent。Button なら自動で決定キーと同じ NavigationSubmitEvent）
 #   submit: name               決定キーで押す
 #   hover / leave: name        マウスを載せる／離す（PointerEnter/Leave。:hover の見た目は変わらない）
+#   scroll_to: name | .class[添字]   その要素が見えるまで、いちばん近い ScrollView を送る（枠の中だけスクロールする一覧の下の方を撮る用）
 #   call: Method(1, "a")       表示中の画面のコントローラのメソッド
 #   call: ManagerService.Contracts.ScheduleCancel("scouting")   KokoSim の型から辿った先のメソッド
 #   set: {ManagerService.Manager.Funds: 20, RosterService.Active.0.IsCaptain: true}
@@ -1070,7 +1071,12 @@ screens:
       - wait: 10
       - read: tp-ed-head
       - shot: {name: 02-detail-century, h: 2400}
-      - shot: {name: 03-entrants-all, h: 3600}
+      - scroll_to: .tp-ec--namebox[0]
+      - wait: 5
+      - shot: {name: 03-entrants-first-century, h: 2400}
+      - scroll_to: .tp-ec--namebox[2]
+      - wait: 5
+      - shot: {name: 04-entrants-last-century, h: 2400}
       - call: ExportPamphlet()
 
   - id: senbatsu-not-entered-1732

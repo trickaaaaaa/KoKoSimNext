@@ -189,6 +189,7 @@ namespace KokoSim.Unity.Debugging
                     case "submit": return Press(s, submit: true);
                     case "hover": return Pointer(s, enter: true);
                     case "leave": return Pointer(s, enter: false);
+                    case "scroll_to": return ScrollTo(s);
                     case "call": return Call(s);
                     case "set": return Set(s);
                     case "wait": return Wait(s);
@@ -574,6 +575,23 @@ namespace KokoSim.Unity.Debugging
                 {
                     using (var e = PointerLeaveEvent.GetPooled()) { e.target = el; el.SendEvent(e); }
                 }
+                yield return null;
+                yield return null;
+            }
+
+            /// <summary>
+            /// 要素が見えるまで、いちばん近い ScrollView を送る（ScrollView.ScrollTo）。値は click と同じ書き方。
+            /// 撮影の解像度を伸ばしても枠の中だけスクロールする一覧（大会展望の出場校名簿など）の下の方を撮る用。
+            /// </summary>
+            private IEnumerator ScrollTo(ScreenStep s)
+            {
+                var root = CurrentRoot(s);
+                if (root == null) yield break;
+                var el = Find(root, s.Arg, out var why);
+                if (el == null) { Fail(s, why); yield break; }
+                var scroll = el.GetFirstAncestorOfType<ScrollView>();
+                if (scroll == null) { Fail(s, s.Arg + " を含む ScrollView が無い"); yield break; }
+                scroll.ScrollTo(el);
                 yield return null;
                 yield return null;
             }
