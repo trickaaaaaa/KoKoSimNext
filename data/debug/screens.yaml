@@ -1070,6 +1070,8 @@ screens:
       - wait: 10
       - read: tp-ed-head
       - shot: {name: 02-detail-century, h: 2400}
+      - shot: {name: 03-entrants-all, h: 3600}
+      - call: ExportPamphlet()
 
   - id: senbatsu-not-entered-1732
     name: "秋の地区大会に出ていない年のセンバツ選考発表は第42週に1回だけ、短い場面で流す（issue #1732）"
