@@ -70,7 +70,9 @@ namespace KokoSim.Unity.Shell
             var myFormat = RegionalFormatProvider.ForRegion(myRegion);
             var myViaAutumn = myFormat != null && myFormat.SinglePrefecture;
             var myMatches = myViaAutumn ? GameSession.Current.LastAutumnMatches : GameSession.Current.LastRegionalMatches;
-            SenbatsuQualifierStatsSim.Start(fieldIds, otherRegions, myRegionPlacement, myMatches, myViaAutumn, yearIndex, GameSeed.Master);
+            SenbatsuQualifierStatsSim.Start(
+                fieldIds, otherRegions, myRegionPlacement, myMatches, myViaAutumn,
+                GameSession.Current.LastAutumnMatches, yearIndex, GameSeed.Master);
         }
 
         /// <summary>

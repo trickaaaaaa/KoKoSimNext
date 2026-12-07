@@ -93,7 +93,7 @@ namespace KokoSim.Unity.Shell
             var yearIndex = GameClock.YearIndex;
             TournamentEntry.EnsureAutumnBackgroundResults(yearIndex);
             var otherRegions = JinguEntry.ComputeOtherRegions(myRegion, yearIndex);
-            SenbatsuQualifierStatsSim.Start(fieldIds, otherRegions, null, null, false, yearIndex, GameSeed.Master);
+            SenbatsuQualifierStatsSim.Start(fieldIds, otherRegions, null, null, false, null, yearIndex, GameSeed.Master);
         }
 
         private static bool HasStats(StatBook book) => book != null && book.Players.Count > 0;

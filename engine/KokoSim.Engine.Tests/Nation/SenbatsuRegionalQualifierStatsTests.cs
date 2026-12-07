@@ -139,6 +139,85 @@ public sealed class SenbatsuRegionalQualifierStatsTests
         Assert.All(field, id => Assert.True(HasStats(stats, id), $"校{id}"));
     }
 
+    /// <summary>21世紀枠（issue #1937）: 地区大会に出ていない校は、秋の県大会の道のりを打ち直して地区大会の成績に入る。</summary>
+    [Fact]
+    public void CenturyBerth_NotInAnyRegion_ReplaysPrefecturePathIntoRegionalStats()
+    {
+        var nation = MakeMiniNation();
+        var rosters = new NationRosters(new AiRosterDeps());
+        var results = RunAutumn(nation, rosters);
+        var pref = results.Single(r => r.PrefectureId == SinglePrefId);
+        var byId = nation.Schools.ToDictionary(s => s.Id);
+        var eliminatedEarly = pref.PlacementIds.Last();   // 地区大会の出場枠に届かなかった最下位
+        var stats = new NationTournamentStats();
+
+        var plan = QualifierStatsSim.PlanRegionalQualifier(
+            new[] { eliminatedEarly }, new RegionalResult[0], new int[0], null, false, results, id => byId[id], stats);
+
+        Assert.Equal(new[] { eliminatedEarly }, plan.Replays.Select(j => j.SchoolId));
+        Assert.Empty(plan.CopyFromAutumn);
+        Assert.False(HasStats(stats, eliminatedEarly));
+
+        Replay(plan, nation, rosters, stats);
+
+        Assert.True(HasStats(stats, eliminatedEarly));
+        Assert.Equal(
+            KnockoutPlacement.PathOf(pref.Matches, eliminatedEarly).Count,
+            stats.RegionalQualifierForSchool(eliminatedEarly)!.Players.Values.Max(p => p.Batting.Games));
+    }
+
+    /// <summary>21世紀枠の校が「この秋の道のり」を打ち直し済みなら、打ち直さず写す（通算を二重に積まない）。</summary>
+    [Fact]
+    public void CenturyBerth_WithAutumnBook_CopiesInsteadOfReplaying()
+    {
+        var nation = MakeMiniNation();
+        var rosters = new NationRosters(new AiRosterDeps());
+        var results = RunAutumn(nation, rosters);
+        var pref = results.Single(r => r.PrefectureId == SinglePrefId);
+        var byId = nation.Schools.ToDictionary(s => s.Id);
+        var school = pref.PlacementIds.Last();
+        var stats = new NationTournamentStats();
+        stats.BeginAutumnQualifier(1);
+        var resolver = new BackgroundMatchResolver(rosters, new GameContext(), 1, stats: null);
+        foreach (var j in QualifierStatsSim.PendingAutumnJobs(new[] { school }, results, id => byId[id], stats, MyPrefectureId))
+            QualifierStatsSim.ReplayPath(j.SchoolId, j.Path, id => byId[id], resolver, stats.FoldAutumnQualifier,
+                Schedule, QualifierStatsSim.RoundsFor(j.Entrants), 1, new Xoshiro256Random(11));
+        var careerBefore = stats.CareerForSchool(school)!.Players.Values.Sum(p => p.Batting.AtBats);
+
+        var plan = QualifierStatsSim.PlanRegionalQualifier(
+            new[] { school }, new RegionalResult[0], new int[0], null, false, results, id => byId[id], stats);
+
+        Assert.Equal(new[] { school }, plan.CopyFromAutumn);
+        Assert.Empty(plan.Replays);
+        Replay(plan, nation, rosters, stats);
+        Assert.True(HasStats(stats, school));
+        Assert.Equal(careerBefore, stats.CareerForSchool(school)!.Players.Values.Sum(p => p.Batting.AtBats));
+    }
+
+    /// <summary>自県の21世紀枠の校は、自校が出ず同期で解いた秋の県大会の全カードを自県の結果として渡せば打ち直せる。</summary>
+    [Fact]
+    public void CenturyBerth_OwnPrefecture_ReplaysFromSyncSolvedMatches()
+    {
+        var nation = MakeMiniNation();
+        var rosters = new NationRosters(new AiRosterDeps());
+        var other = RunAutumn(nation, rosters).Single(r => r.PrefectureId == SinglePrefId);
+        var byId = nation.Schools.ToDictionary(s => s.Id);
+        var school = other.PlacementIds.Last();
+        var ownPref = new AutumnPrefectureResult(
+            byId[school].PrefectureId, "自県", "kanto", new int[0], other.EntrantCount, null, other.Matches);
+        var stats = new NationTournamentStats();
+
+        var withoutOwn = QualifierStatsSim.PlanRegionalQualifier(
+            new[] { school }, new RegionalResult[0], new int[0], null, false, new AutumnPrefectureResult[0], id => byId[id], stats);
+        Assert.Empty(withoutOwn.Replays);
+
+        var plan = QualifierStatsSim.PlanRegionalQualifier(
+            new[] { school }, new RegionalResult[0], new int[0], null, false, new[] { ownPref }, id => byId[id], stats);
+        Assert.Equal(new[] { school }, plan.Replays.Select(j => j.SchoolId));
+        Replay(plan, nation, rosters, stats);
+        Assert.True(HasStats(stats, school));
+    }
+
     /// <summary>地区大会帳簿が空でない校（写し済み・打ち直し済み）と自校は、二度と対象にならない。</summary>
     [Fact]
     public void Plan_SkipsSchoolsThatAlreadyHaveRegionalStats_AndTheManager()

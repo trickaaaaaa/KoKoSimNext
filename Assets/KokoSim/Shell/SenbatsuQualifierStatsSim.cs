@@ -67,19 +67,25 @@ namespace KokoSim.Unity.Shell
         /// <param name="myRegionPlacement">自地区の順位付き出場校ID。</param>
         /// <param name="myRegionMatches">自校が出ず同期で解いた自地区の大会の全カード。null＝自校が対話で戦った（または無い）。</param>
         /// <param name="myRegionViaAutumn">自地区が東京・北海道か。</param>
+        /// <param name="myPrefectureMatches">自校が出ず同期で解いた自県の秋季県大会の全カード（null＝自校が対話で戦った）。
+        /// 自県の21世紀枠の校（地区大会に出ていない）の道のりを打ち直す入力（issue #1937）。</param>
         public static void Start(
             IReadOnlyList<int> fieldIds, IReadOnlyList<RegionalResult> otherRegions,
             IReadOnlyList<int> myRegionPlacement, IReadOnlyList<BracketMatch> myRegionMatches, bool myRegionViaAutumn,
-            int yearIndex, ulong seed)
+            IReadOnlyList<BracketMatch> myPrefectureMatches, int yearIndex, ulong seed)
         {
             // ブラウザ版は打ち直さない（甲子園代表の打ち直しと同じ理由・#1588）。大会展望の地区大会成績が空欄になるだけ。
             if (!BackgroundWork.RunsReplays) return;
             EnsureCompleted();   // 前年ぶんが残っていたら先に畳む（同じ帳簿を2本の走りが触らない）
 
             var stats = NationService.TournamentStats;
+            var prefectureResults = new List<AutumnPrefectureResult>(AutumnBackgroundSim.PrefectureResults);
+            if (myPrefectureMatches is { Count: > 0 })
+                prefectureResults.Add(new AutumnPrefectureResult(
+                    NationService.PrefectureId, "", "", Array.Empty<int>(), 0, null, myPrefectureMatches));
             var plan = QualifierStatsSim.PlanRegionalQualifier(
                 fieldIds, otherRegions, myRegionPlacement ?? (IReadOnlyCollection<int>)Array.Empty<int>(),
-                myRegionMatches, myRegionViaAutumn, AutumnBackgroundSim.PrefectureResults,
+                myRegionMatches, myRegionViaAutumn, prefectureResults,
                 NationService.SchoolById, stats, ManagerSchoolId);
             foreach (var id in plan.CopyFromAutumn) stats.CopyAutumnToRegionalQualifier(id);
             var pending = plan.Replays;
