@@ -119,6 +119,12 @@ public sealed class DevelopingPlayer
     public Players.HiddenTraits Hidden { get; set; } = Players.HiddenTraits.Empty;
 
     /// <summary>
+    /// 練習で伸びる隠し能力（<see cref="Players.HiddenTraitGrowth"/>・issue #2058）の、次の段までに貯めた exp（能力の Id → exp）。
+    /// 値の入れ物は隠し能力と同じ型を借りる（持っていない Id は0）。セーブはキー付き（版数を上げない）。
+    /// </summary>
+    public Players.HiddenTraits HiddenExp { get; set; } = Players.HiddenTraits.Empty;
+
+    /// <summary>
     /// 対左投手の経験（加重打席数。設計書02 §2.3「左のプレミア」・issue #1072）。入学時は個人差あり
     /// （<see cref="Season.ProspectGenerator.Intake"/> が中学での経験を独立Forkで抽選）。公式戦/練習試合で
     /// 左投手と対戦した打席ぶん、重み付き（公式戦1.0／練習試合0.5）で増える（<see cref="LeftExperienceGrowthModel"/>）。
@@ -473,6 +479,7 @@ public sealed class DevelopingPlayer
             ReleaseSideOffsetM = ReleaseSideOffsetM,
             ExtensionOffsetM = ExtensionOffsetM,
             Hidden = Hidden,
+            HiddenExp = HiddenExp,
             LeftExperiencePa = LeftExperiencePa,
             Archetype = Archetype,
             StyleOffset = StyleOffset,

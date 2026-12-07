@@ -456,6 +456,18 @@ ability_sensitivity:
     # min は約半分。D15 は補正が外れたとき（補正なしの r0.67→1.5 で BB% 1.5 ポイント≒BB/9 0.5〜0.6）を捕まえる max_abs 0.3（差の揺れ約0.08の約4倍）。
     # 得点の向きは書かない（死球が横に散る投手ほど多い＝個性。損得は決めない）。
     pitcher_control_shape: { metrics: { E12: { expect: up, min: 0.14 }, D15: { expect: invariant, max_abs: 0.3 } } }
+    # 球種ごとの制球（issue #2058・見えない能力・単位は生成のσ＝8Lv）: その球種の球だけ σ を出す前の制球に差分を足す（ControlScatter.PitchControl）。
+    # −2σ→+2σ（±16Lv）を 2点・1000試合・seed42 で実測（掃引の投手が持たない球種は最後の変化球を替えて測る）: 8球種とも
+    # F8@G14 その球種のストライク率 +0.241〜+0.249・F16@G14 その球種で終わった打席の四球率 −0.094〜−0.104・D15 BB/9 約4.3→2.3・相手得点 −0.78〜−1.30。
+    # min は約半分。D15 は一緒に動く（その球種の四球が減る）ので invariant にしない（設計書25 §4.7）。
+    pitcher_pitch_control_twoseam: { defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.TwoSeam: { expect: up, min: 0.12 }, F16@G14.TwoSeam: { expect: down, min: 0.045 } } }
+    pitcher_pitch_control_cutter: { defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.Cutter: { expect: up, min: 0.12 }, F16@G14.Cutter: { expect: down, min: 0.045 } } }
+    pitcher_pitch_control_slider: { defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.Slider: { expect: up, min: 0.12 }, F16@G14.Slider: { expect: down, min: 0.045 } } }
+    pitcher_pitch_control_curve: { defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.Curve: { expect: up, min: 0.12 }, F16@G14.Curve: { expect: down, min: 0.045 } } }
+    pitcher_pitch_control_fork: { defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.Fork: { expect: up, min: 0.12 }, F16@G14.Fork: { expect: down, min: 0.045 } } }
+    pitcher_pitch_control_changeup: { defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.Changeup: { expect: up, min: 0.12 }, F16@G14.Changeup: { expect: down, min: 0.045 } } }
+    pitcher_pitch_control_shuuto: { defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.Shuuto: { expect: up, min: 0.12 }, F16@G14.Shuuto: { expect: down, min: 0.045 } } }
+    pitcher_pitch_control_sinker: { defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.Sinker: { expect: up, min: 0.12 }, F16@G14.Sinker: { expect: down, min: 0.045 } } }
     # リリースの高さ（issue #2078・投げ方の癖 #1975・単位は生成のσ＝0.12m）: 空振りの対数オッズに 係数×(−Δ入射角)×着弾の高さ を足す。
     # 高いリリースは高めの空振り↓・低めの空振り↑（オーナー決定 2026-12-05）。−2σ→+2σ（±0.24m）を 2点・1000試合・seed42 で実測:
     # PC7@G18.High 8.8%→7.0%（−0.018）・PC7@G18.Low 6.7%→8.6%（+0.019）・E7 1.56→2.04m（+0.48）・PC7 +0.001・相手得点 5.26→5.08（揺れの中）。min は約半分。

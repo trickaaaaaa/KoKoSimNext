@@ -128,6 +128,16 @@ public sealed record TrainingCoefficients
     public double FocusBonusMultiplier { get; init; } = 1.2;
 
     /// <summary>
+    /// 球種ごとの制球（投手の隠し能力・issue #2058・2026-12-07 オーナー決定）の伸び: 変化球練習で鍛える球種を選んだ週だけ、
+    /// その球種の制球の差分へ、変化球練習の主効果の exp ×この割合を注ぐ（<see cref="DevelopmentModel"/>・
+    /// <see cref="Players.HiddenTraitGrowth"/>）。キレの球種の伸びとは別の係数＝副効果は小さめ。
+    /// </summary>
+    public double HiddenPitchControlExpFactor { get; init; } = 0.25;
+
+    /// <summary>球種ごとの制球（issue #2058）の差分が練習で届く上限[表示Lv]（生成の打ち切りと同じ）。</summary>
+    public double HiddenPitchControlMaxLv { get; init; } = 16.0;
+
+    /// <summary>
     /// 才能上限に届いた後の exp の行き先（issue #2086・設計書02 §5.1c・オーナー決定 2026-12-07）: 練習で上限に届いた能力にさらに入る
     /// exp（伸びしろ等の倍率を掛ける前の値）× この割合を、同じ分野（<see cref="AbilityKinds.DomainOf"/>）で上限に届いていない能力のうち
     /// <b>Lv の一番高いもの</b>（次の長所）へ回す。弱点ではなく長所の隣が伸びる＝尖りを保ったまま、集中した練習が無駄にならない。

@@ -2250,6 +2250,8 @@ public static class CoefficientsLoader
         public double LevelUpGrowth { get; set; } = D.LevelUpGrowth;
         public double FocusBonusShare { get; set; } = D.FocusBonusShare;
         public double FocusBonusMultiplier { get; set; } = D.FocusBonusMultiplier;
+        public double HiddenPitchControlExpFactor { get; set; } = D.HiddenPitchControlExpFactor;
+        public double HiddenPitchControlMaxLv { get; set; } = D.HiddenPitchControlMaxLv;
         public double CapOverflowRate { get; set; } = D.CapOverflowRate;
         public double AptitudeRequiredExpFactor { get; set; } = D.AptitudeRequiredExpFactor;
         public double GroupDefenseFocusAptitudeWeight { get; set; } = D.GroupDefenseFocusAptitudeWeight;
@@ -2319,6 +2321,8 @@ public static class CoefficientsLoader
             LevelUpGrowth = LevelUpGrowth,
             FocusBonusShare = FocusBonusShare,
             FocusBonusMultiplier = FocusBonusMultiplier,
+            HiddenPitchControlExpFactor = HiddenPitchControlExpFactor,
+            HiddenPitchControlMaxLv = HiddenPitchControlMaxLv,
             CapOverflowRate = CapOverflowRate,
             AptitudeRequiredExpFactor = AptitudeRequiredExpFactor,
             GroupDefenseFocusAptitudeWeight = GroupDefenseFocusAptitudeWeight,
@@ -3562,6 +3566,9 @@ public static class CoefficientsLoader
         // 制球の形（#2057）。
         public double PitcherControlShapeSigmaRatio { get; set; } = D.PitcherControlShapeSigmaRatio;
         public double PitcherControlShapeClipRatio { get; set; } = D.PitcherControlShapeClipRatio;
+        // 球種ごとの制球（#2058）。
+        public double PitcherPitchControlSigmaLv { get; set; } = D.PitcherPitchControlSigmaLv;
+        public double PitcherPitchControlClipLv { get; set; } = D.PitcherPitchControlClipLv;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3713,6 +3720,8 @@ public static class CoefficientsLoader
             PitcherSpinEfficiencyClipPct = PitcherSpinEfficiencyClipPct,
             PitcherControlShapeSigmaRatio = PitcherControlShapeSigmaRatio,
             PitcherControlShapeClipRatio = PitcherControlShapeClipRatio,
+            PitcherPitchControlSigmaLv = PitcherPitchControlSigmaLv,
+            PitcherPitchControlClipLv = PitcherPitchControlClipLv,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,

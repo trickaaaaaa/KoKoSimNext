@@ -72,6 +72,7 @@ public sealed class MetricTests
         ["F7"] = (30, 2.1, 7), ["FE9"] = (50, 3.5, 7), ["F8"] = (1, 7, 7), ["F9"] = (0, 0, 7), ["F10"] = (1, 7, 7),
         ["F11"] = (4 / 6.0, 4, 6), ["F12"] = (10 / 6.0, 10, 6), ["F13"] = (4 / 7.0 + 10 / 6.0, null, null), ["F14"] = (0, 0, 8),
         ["F15"] = (350000 / 16100.0, 3.5, 16100),
+        ["F16"] = (0, 0, 8),
     };
 
     private static readonly Dictionary<string, (double? Value, double? Num, double? Den)> KnownSlider = new()
@@ -80,6 +81,7 @@ public sealed class MetricTests
         ["F7"] = (-10, -1.1, 11), ["FE9"] = (10, 1.1, 11), ["F8"] = (5 / 11.0, 5, 11), ["F9"] = (3 / 11.0, 3, 11), ["F10"] = (0.25, 1, 4),
         ["F11"] = (0, 0, 1), ["F12"] = (0, 0, 1), ["F13"] = (2 / 3.0, null, null), ["F14"] = (1 / 3.0, 1, 3),
         ["F15"] = (110000 / 23100.0, 1.1, 23100),
+        ["F16"] = (1 / 3.0, 1, 3),
     };
 
     private static void AssertKnown(MetricValue v, (double? Value, double? Num, double? Den) k)
@@ -116,7 +118,7 @@ public sealed class MetricTests
         var c = Enumerable.Range(1, 9).SelectMany(i => new[] { $"C{i}", $"PC{i}" });
         var d = Enumerable.Range(1, 21).Select(i => $"D{i}");
         var e = new[] { "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E11", "E12" };
-        var f = Enumerable.Range(1, 15).Select(i => $"F{i}").Append("FE9");
+        var f = Enumerable.Range(1, 16).Select(i => $"F{i}").Append("FE9");
         Assert.Equal(a.Concat(b).Concat(c).Concat(d).Concat(e).Concat(f).OrderBy(x => x, StringComparer.Ordinal),
             MetricCatalog.Default.Definitions.Select(x => x.Id).OrderBy(x => x, StringComparer.Ordinal));
     }
@@ -215,6 +217,7 @@ public sealed class MetricTests
     [InlineData("F12", "被長打率", "この球種で終わった打席の被長打率")]
     [InlineData("F13", "被OPS", "この球種で終わった打席で打者に許した、出塁率と長打率の合計")]
     [InlineData("F14", "奪三振率", "この球種で終わった打席のうち三振の割合")]
+    [InlineData("F16", "四球率", "この球種で終わった打席のうち四球の割合")]
     [InlineData("C1", "Swing%", "投球に対して振った割合")]
     [InlineData("PC1", "Swing%", "投げた球を振られた割合")]
     [InlineData("C2", "Z-Swing%", "ゾーン内の球を振った割合")]

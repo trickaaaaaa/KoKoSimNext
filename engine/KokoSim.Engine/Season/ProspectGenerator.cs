@@ -704,6 +704,13 @@ public sealed record RosterCoefficients
     public double PitcherControlShapeSigmaRatio { get; init; } = 1.25;
     /// <summary>制球の形（issue #2057）の打ち切り＝比の上限（下限はその逆数・ln で ±ln この値）。外は引き直す。</summary>
     public double PitcherControlShapeClipRatio { get; init; } = 1.5;
+    /// <summary>
+    /// 球種ごとの制球（issue #2058・2026-12-07 オーナー決定）の生成のばらつき[表示Lv]。変化球8種それぞれが平均0の差分を持つ
+    /// （ストレートは基準0）。能力の台帳の単位「σ」はこの値。
+    /// </summary>
+    public double PitcherPitchControlSigmaLv { get; init; } = 8.0;
+    /// <summary>球種ごとの制球（issue #2058）の打ち切り[表示Lv]（±）。外は引き直す。</summary>
+    public double PitcherPitchControlClipLv { get; init; } = 16.0;
 
     /// <summary>打順編成＋DH使用判断（issue #54, 設計書11 §4）。自校・AI校で共有する。</summary>
     public LineupCoefficients Lineup { get; init; } = new();
