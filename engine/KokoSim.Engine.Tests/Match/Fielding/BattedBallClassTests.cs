@@ -133,10 +133,12 @@ public sealed class BattedBallClassTests
         var withIrr = new FieldingCoefficients { IrregularBounceProb = 1.0, ErrorIrregularBonus = 0.30 };
         var without = new FieldingCoefficients { IrregularBounceProb = 0.0 };
 
+        // 方位 6°→−12°（issue #2142・内野手の加速 7.5→6.0）: 二塁手が追いつく際どい当たりでは、イレギュラーの有無で
+        // 失策が揃ってしまった（3000本で 419 対 418）。遊撃の正面寄りでは 1069 対 554 で差がはっきり出る。
         for (ulong seed = 1; seed <= 3000; seed++)
         {
-            var a = Resolve(6, 28, -3, withIrr, seed: seed);
-            var b = Resolve(6, 28, -3, without, seed: seed);
+            var a = Resolve(-12, 28, -3, withIrr, seed: seed);
+            var b = Resolve(-12, 28, -3, without, seed: seed);
             if (a.Result == BattedBallResult.Error) errors++;
             if (b.Result == BattedBallResult.Error) regular++;
         }

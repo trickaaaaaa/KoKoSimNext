@@ -37,7 +37,8 @@ public sealed class ProductiveOutAdvanceRegressionTests
         // （二塁ゴロの標本が800試合でn=96まで下がり下限100を割った）。800試合で#797が保っていた余裕を
         // 取り戻すため試合数を増やす（このテストが数える場面自体には一塁走者が居ないので二塁の自己フォース
         // 自体は一切関与しない＝RNGストリームが先の打席で変わった副作用）。
-        const int games = 1000;
+        // 1000→1400（issue #2142）: 内野手の加速 6.0 でゴロが内野を抜けやすくなり、内野ゴロのアウトが減って 1000試合で n=388（下限 400）になった。
+        const int games = 1400;
         var advanced = new int[games];
         var held = new int[games];
         var outAtThird = new int[games];

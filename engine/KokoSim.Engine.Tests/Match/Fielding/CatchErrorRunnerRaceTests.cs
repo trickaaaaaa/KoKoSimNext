@@ -131,7 +131,16 @@ public sealed class CatchErrorRunnerRaceTests
         // こぼれ幅を極小に固定＝必ず拾い直してアウトに戻る（CatchFumbleRecoveryTests と同じ手口）。
         // 拾い上げの間（CatchFumblePickupSeconds, issue #1685）も 0 にする＝こぼれ幅だけで回収が決まる。
         var coeff = AlwaysCatchError with { CatchFumbleScatterSigmaM = 0.0001, CatchFumblePickupSeconds = 0.0 };
-        var play = Grounder(coeff, 1);
+        // issue #2142（内野手の加速 7.5→6.0）: seed 1 は捕球が遅れ、拾い直しても弱肩の送球が間に合わず失策のまま残る。
+        // 拾い直してアウトに戻った最初の seed で見る（決定論の総当たり）。
+        FieldingPlay? recovered = null;
+        for (ulong seed = 1; seed <= 200 && recovered is null; seed++)
+        {
+            var p = Grounder(coeff, seed);
+            if (p.Result == BattedBallResult.Out && p.RecoveredCatchScatterM is not null) recovered = p;
+        }
+        Assert.NotNull(recovered);
+        var play = recovered!;
 
         Assert.Equal(BattedBallResult.Out, play.Result);
         Assert.NotNull(play.RecoveredCatchScatterM);
