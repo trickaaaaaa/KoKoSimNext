@@ -1063,23 +1063,38 @@ screens:
       - set: {CenturyMarkProposal.Variant: 0}
       - click: .tp-erow[0]
       - wait: 10
-      - shot: {name: 00-v0, h: 2400}
+      - shot: {name: 00-v0-list, h: 2400}
+      - click: .tp-erow[4]
+      - wait: 10
+      - shot: {name: 00-v0-detail, h: 2400}
       - set: {CenturyMarkProposal.Variant: 1}
       - click: .tp-erow[0]
       - wait: 10
-      - shot: {name: 01-v1, h: 2400}
+      - shot: {name: 01-v1-list, h: 2400}
+      - click: .tp-erow[4]
+      - wait: 10
+      - shot: {name: 01-v1-detail, h: 2400}
       - set: {CenturyMarkProposal.Variant: 2}
       - click: .tp-erow[0]
       - wait: 10
-      - shot: {name: 02-v2, h: 2400}
+      - shot: {name: 02-v2-list, h: 2400}
+      - click: .tp-erow[4]
+      - wait: 10
+      - shot: {name: 02-v2-detail, h: 2400}
       - set: {CenturyMarkProposal.Variant: 3}
       - click: .tp-erow[0]
       - wait: 10
-      - shot: {name: 03-v3, h: 2400}
+      - shot: {name: 03-v3-list, h: 2400}
+      - click: .tp-erow[4]
+      - wait: 10
+      - shot: {name: 03-v3-detail, h: 2400}
       - set: {CenturyMarkProposal.Variant: 4}
       - click: .tp-erow[0]
       - wait: 10
-      - shot: {name: 04-v4, h: 2400}
+      - shot: {name: 04-v4-list, h: 2400}
+      - click: .tp-erow[4]
+      - wait: 10
+      - shot: {name: 04-v4-detail, h: 2400}
 
   - id: senbatsu-not-entered-1732
     name: "秋の地区大会に出ていない年のセンバツ選考発表は第42週に1回だけ、短い場面で流す（issue #1732）"

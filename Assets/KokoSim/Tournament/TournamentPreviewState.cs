@@ -432,8 +432,7 @@ namespace KokoSim.Unity.Tournament
                     TierLetter = ScoutedTier(s).ToString(),
                     AppearanceLabel = string.IsNullOrEmpty(label) ? "出場" : label,
                     IsManager = s.Id == managerId,
-                    IsCentury = CenturyMarkProposal.Variant > 0 && (ordinal % 11 == 4 || ordinal % 11 == 9),
-                    RegionOrder = s.PrefectureId,
+                                        RegionOrder = s.PrefectureId,
                 });
                 ordinal++;
             }
@@ -442,6 +441,8 @@ namespace KokoSim.Unity.Tournament
                 var c = a.RegionOrder.CompareTo(b.RegionOrder);
                 return c != 0 ? c : string.CompareOrdinal(a.SchoolName, b.SchoolName);
             });
+            if (CenturyMarkProposal.Variant > 0)
+                foreach (var i in new[] { 1, 4, 7 }) if (i < rows.Count) rows[i].IsCentury = true;
             return rows;
         }
 
