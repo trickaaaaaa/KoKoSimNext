@@ -90,6 +90,12 @@ public sealed record BaserunningCoefficients
     // === 盗塁（設計書02 §4.2）。すべて秒の時間軸で校正（🟡係数は設計書07で調整） ===
     /// <summary>リード後の残り走塁距離[m]（二盗）。</summary>
     public double StealLeadDistanceM { get; init; } = 23.5;
+    /// <summary>
+    /// 一塁手がベースに付いている（<see cref="Tactics.RunnerAlignment"/>・issue #2122）ときの、二盗の残り走塁距離への
+    /// 加算[m]。一塁手が見ているぶんリードを大きく取れない＝走る距離が延びる形で表す。
+    /// 牽制そのもの（刺す確率）は変えない（<see cref="PickoffBaseProb"/> は issue #661 のとおり既定0のまま）。
+    /// </summary>
+    public double StealHeldAtFirstLeadReductionM { get; init; } = 1.0;
     /// <summary>本塁→二塁の送球距離[m]（捕手ポップ）。</summary>
     public double CatchThrowDistanceM { get; init; } = 38.8;
     /// <summary>スタート遅延[s] = Intercept − Steal×Slope（盗塁パラメータでスタートが速くなる）。

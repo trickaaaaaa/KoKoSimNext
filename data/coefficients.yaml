@@ -613,6 +613,7 @@ baserunning:
   battery_miss_outside_m: 0.25     # ゾーン外へこの距離[m]以上外れた球（大きく外れた球）は捕り損ねうる
   # 盗塁（設計書02 §4.2）: すべて秒の時間軸で校正（🟡 設計書07で実タイムに合わせ込む）
   steal_lead_distance_m: 23.5
+  steal_held_at_first_lead_reduction_m: 1.0  # 一塁手がベースに付いている（RunnerAlignment・issue #2122）ときの二盗の残り距離への加算。牽制そのもの（pickoff_base_prob）は変えない（issue #661）
   catch_throw_distance_m: 38.8
   steal_reaction_intercept: 0.95   # スタート遅延[s] = intercept − steal×slope。issue #838 で 0.90→0.95（傾き倍化に合わせ、平均的な走者の遅延を 0.70→0.55 へ）
   steal_reaction_slope: 0.008   # issue #838: 盗塁能力の差が秒に出るよう倍化（盗塁50の遅延は 0.95−0.40＝0.55）
@@ -1336,6 +1337,13 @@ tactics:
   outfield_in_factor: 0.88
   outfield_deep_factor: 1.05   # issue #976 追補（オーナー決定 ②）: 1.10→1.05
   bunt_shift_corner_charge_factor: 0.60
+  # 走者状況の初期守備位置（issue #2122・設計書09 §2.1 追補）: AlignmentTactics の後に RunnerAlignment が重ねる
+  first_base_hold_foul_offset_m: 1.0   # 一塁手がベースに付く位置: 塁からファウル線側へのオフセット[m]
+  first_base_hold_home_offset_m: 0.3   # 同: 塁から本塁寄りへのオフセット[m]
+  double_play_lateral_shift_m: 2.5     # 併殺態勢（走者一塁・2アウト未満）: 二塁手・遊撃手の二塁方向への寄り[m]
+  double_play_forward_shift_m: 1.5     # 併殺態勢: 二塁手・遊撃手の本塁方向（前）への寄り[m]
+  second_base_pickoff_lateral_shift_m: 2.0  # 二塁走者へのけん制位置（走者二塁）: 遊撃手だけの二塁方向への寄り[m]
+  shortstop_max_lateral_shift_toward_second_m: 3.0  # 併殺態勢とけん制の寄りが重なるときの、遊撃手の横方向の寄りの合計上限[m]
   # 配球方針の重み（§2.2）
   fastball_heavy_share_delta: 0.25
   breaking_heavy_share_delta: -0.25

@@ -280,6 +280,23 @@ public sealed record TacticsCoefficients
     /// <summary>バントシフト: 一・三塁手が本塁方向へチャージする距離倍率。</summary>
     public double BuntShiftCornerChargeFactor { get; init; } = 0.60;
 
+    // ===== 走者状況の初期守備位置（issue #2122・設計書09 §2.1 追補）。
+    // 守備指示（上記3つ）より後に重ねる＝指示が入れば併殺態勢・二塁けん制は退くが、一塁手のベース付きは
+    // バントシフトのチャージにだけ負ける（オーナー決定2026-12-06）。判定式は RunnerAlignment に集約する。 =====
+    /// <summary>一塁手がベースに付く条件（走者一塁・二塁が空き）での立ち位置: 一塁ベースからのオフセット[m]
+    /// （ファウル線側=+X・本塁寄り=−Z）。実際の一塁手は走者を見ながらベースのすぐファウル側に立つ。</summary>
+    public double FirstBaseHoldFoulOffsetM { get; init; } = 1.0;
+    public double FirstBaseHoldHomeOffsetM { get; init; } = 0.3;
+    /// <summary>併殺態勢（走者一塁・2アウト未満）: 二塁手・遊撃手が二塁方向（横）へ寄る量[m]。</summary>
+    public double DoublePlayLateralShiftM { get; init; } = 2.5;
+    /// <summary>併殺態勢: 二塁手・遊撃手が本塁方向（前）へ寄る量[m]。</summary>
+    public double DoublePlayForwardShiftM { get; init; } = 1.5;
+    /// <summary>二塁走者へのけん制位置（走者二塁）: 遊撃手だけが二塁方向（横）へ寄る量[m]。</summary>
+    public double SecondBasePickoffLateralShiftM { get; init; } = 2.0;
+    /// <summary>併殺態勢とけん制の寄りが重なる場面（例: 一二塁）で、遊撃手が二塁ベースへ寄りすぎないための
+    /// 横方向の寄りの合計上限[m]（二塁手の併殺の寄りとは独立）。</summary>
+    public double ShortstopMaxLateralShiftTowardSecondM { get; init; } = 3.0;
+
     // ===== 1球采配（設計書15 §2.3, Phase C。C-1のno-opゲートで従来と完全一致を確認済み、C-2で実装） =====
     /// <summary>
     /// 追い込まれ矯正: 2ストライクで、見逃さない判断力（Contact）がある打者ほど一定確率でForceSwingへ。

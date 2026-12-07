@@ -372,7 +372,9 @@ ability_sensitivity:
     contact:          { offense: { expect: up, min_runs: 2.0 }, metrics: { C4: { expect: up, min: 0.05 }, C7: { expect: down, min: 0.025 }, A17: { expect: down, min: 0.04 } } }
     power:            { offense: { expect: up, min_runs: 2.0 }, metrics: { B4: { expect: up, min: 0.13 }, B5: { expect: up, min: 0.06 }, B13: { expect: up, min: 5.5 } } }
     # launch: min_runs 1.5→0.3（2026-12-06 オーナー判断・issue #2131）。打球に抗力の倍率を掛けて上げた打球の得が減り、CI +0.47（前回 +1.08）。向きは正しいまま
-    launch:           { offense: { expect: up, min_runs: 0.3 }, metrics: { B15: { expect: up, min: 9.5 }, B7: { expect: up, min: 0.17 }, B6: { expect: down, min: 0.18 } } }
+    # 0.3→0.2（2026-12-07 オーナー判断・issue #2122）。走者一塁で一塁手がベースに付き一二塁間が空くので、ゴロを打つ弾道20の打者が得をする
+    # （弾道20の得点 4.00→4.24・seed 42）。20→80 の差は seed 42 で +0.47→+0.28、seed 7 で +0.59→+0.44。実際の野球どおりとして受け入れ、向きだけ見張る
+    launch:           { offense: { expect: up, min_runs: 0.2 }, metrics: { B15: { expect: up, min: 9.5 }, B7: { expect: up, min: 0.17 }, B6: { expect: down, min: 0.18 } } }
     discipline:       { offense: { expect: up, min_runs: 0.5 }, metrics: { C3: { expect: down, min: 0.07 }, A16: { expect: up, min: 0.028 }, C2: { expect: up, min: 0.015 } } }
     speed:            { offense: { expect: up, min_runs: 0.5 }, defense: { expect: down, min_runs: 1.0 }, metrics: { A19: { expect: up, min: 0.016 }, D10: { expect: down, min: 0.014 } } }
     steal_fast:       { offense: { expect: up, min_runs: 0.10 }, metrics: { A25: { expect: up, min: 0.085 } } }   # 走力80の走者で盗塁20→80。#838 で一度逆向きになったが #1275 の再校正（steal_min_success 0.52）で直った。#1631 で打者能力の丸めを撤去した間接波及で +0.27 に薄まり、0.30→0.25 へ（2026-11-27 オーナー判断）。#1802 で外野の空中捕球に加速を入れた間接波及で CI +0.20（手元 seed42 +0.24）に薄まり、0.25→0.15 へ（2026-11-29 オーナー判断・向きは正しいまま）。#2074 で低いライナーの逆回転を弱めて単打（盗塁の機会）が減った間接波及で CI +0.119 に薄まり、0.15→0.10 へ（2026-12-06 オーナー判断・向きは正しいまま）
