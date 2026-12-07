@@ -88,7 +88,7 @@ public static class AbilityExtremes
         var a = AbilityCatalog.Get(id);
         var v = high ? a.ExtremeHigh : a.ExtremeLow;
         if (a.Unit != AbilityCatalog.LvUnit) return $"{v:0}{a.Unit}";
-        return v == AbilityCatalog.ExtremeLowLevel ? "1" : v == AbilityCatalog.ExtremeHighLevel ? "99" : v.ToString("0", CultureInfo.InvariantCulture);
+        return v == AbilityCatalog.ExtremeLowLevel ? "1" : v == AbilityCatalog.ExtremeHighLevel ? "99" : AbilityCatalog.Disp(v).ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>範囲を外れた1件。<see cref="Id"/>／<see cref="Side"/> は known_defects の鍵（ability／side）。</summary>

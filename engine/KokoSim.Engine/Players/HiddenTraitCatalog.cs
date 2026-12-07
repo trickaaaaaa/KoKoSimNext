@@ -206,6 +206,8 @@ public static class HiddenTraitCatalog
     /// <summary>
     /// 能力の台帳の1行に直す（掃引・読み取りやすさの表に載せる）。物理量は生成のσを単位に ±2σ を振る
     /// （エクステンションと同じ流儀）。Lv は今の物差しの 20／80（表示へ −Δ）。
+    /// 極端な値の高い側は表示99。ただし練習で伸びる Lv の能力は、練習で届く上限（<see cref="HiddenTraitGrowth.Max"/>）が99より低ければそこで止める
+    /// （実際には届かない値で検査しない。スイングスピードは上限90＝issue #2044 で、99 だと全能力同時の得点が健全範囲を外れた）。
     /// </summary>
     public static AbilityDefinition ToAbility(HiddenTraitDefinition d)
     {
@@ -215,12 +217,18 @@ public static class HiddenTraitCatalog
             return new AbilityDefinition(d.Id, d.Label, AbilityVisibility.Hidden, scope, d.Entry,
                 AbilityCatalog.LowLevel, AbilityCatalog.HighLevel, AbilityCatalog.LvUnit,
                 (p, v) => p.WithHidden(p.Hidden.With(d.Id, AbilityCatalog.Disp(v))), covers,
-                AbilityCatalog.ExtremeLowLevel, AbilityCatalog.ExtremeHighLevel);
+                AbilityCatalog.ExtremeLowLevel, ExtremeHighLevel(d));
         var sigma = d.Sigma(RosterCoefficients.Default);
         return new AbilityDefinition(d.Id, d.Label, AbilityVisibility.Hidden, scope, AbilityEntry.None,
             -2, 2, AbilityCatalog.SigmaUnit,
             (p, v) => { var q = Throwing(p, d.Pitch); return q.WithHidden(q.Hidden.With(d.Id, v * sigma)); }, covers, -2, 2);
     }
+
+    /// <summary>Lv の能力の極端な値の高い側[今の物差し]: 表示99か、練習で届く上限（既定の係数）の低い方。</summary>
+    internal static double ExtremeHighLevel(HiddenTraitDefinition d)
+        => d.Growth is { } g
+            ? Math.Min(AbilityCatalog.ExtremeHighLevel, AbilityScale.Phys(g.Max(new TrainingCoefficients())))
+            : AbilityCatalog.ExtremeHighLevel;
 
     /// <summary>
     /// 球種ごとの能力（issue #2058）を掃引で測るために、投手がその球種を投げるようにする（持っていなければ最後の変化球を

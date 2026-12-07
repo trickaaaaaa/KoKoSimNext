@@ -80,6 +80,15 @@ public sealed class SwingSpeedTests
         Assert.Equal(ContactModel.TimingOffsetMean(Batter(50), plan, features, C), ContactModel.TimingOffsetMean(Batter(76), plan, features, C));
     }
 
+    /// <summary>極端な値の検査は、練習で届く上限（90）で止める＝実際には届かない表示99で当てない。</summary>
+    [Fact]
+    public void ExtremeHigh_IsTheTrainingMax()
+    {
+        var a = AbilityCatalog.Get(HiddenTraitCatalog.SwingSpeed.Id);
+        Assert.Equal(AbilityScale.Phys(new TrainingCoefficients().HiddenSwingSpeedMaxLv), a.ExtremeHigh);
+        Assert.Equal(AbilityCatalog.ExtremeLowLevel, a.ExtremeLow);
+    }
+
     [Fact]
     public void FastballHitter_IsGone()
         => Assert.DoesNotContain("FastballHitter", System.Enum.GetNames(typeof(Skill)));
