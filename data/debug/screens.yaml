@@ -1043,8 +1043,16 @@ screens:
   - id: century-mark-proposal-1937
     name: "【案の撮影用】センバツ出場校名簿の21世紀枠の印の4案（issue #1937）"
     steps:
-      - new_game: {seed: 1}
-      - advance_to_week: 42
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[2]
+      - wait: 3
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - advance_to_kind: SenbatsuKoshien
+      - read: =GameSession.Current.Kind
       - call: EventService.Clear()
       - set: {CenturyMarkProposal.Variant: 0}
       - show: TournamentPreview
