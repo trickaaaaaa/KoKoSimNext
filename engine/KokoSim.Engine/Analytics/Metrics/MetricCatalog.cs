@@ -37,6 +37,7 @@ public sealed class MetricCatalog
     private static readonly Func<AnalyticsCoefficients, int> Swg = c => c.MinSwings;
     private static readonly Func<AnalyticsCoefficients, int> Bf = c => c.MinBattersFaced;
     private static readonly Func<AnalyticsCoefficients, int> Typ = c => c.MinPitchTypePitches;
+    private static readonly Func<AnalyticsCoefficients, int> Ooz = c => c.MinOutOfZonePitches;
     private const MetricBaseline Hi = MetricBaseline.HigherIsBetter, Lo = MetricBaseline.LowerIsBetter, Flat = MetricBaseline.None;
 
     // 静的フィールドの初期化は書いた順＝Default は下限の定義より後に置く。
@@ -308,6 +309,22 @@ public sealed class MetricCatalog
         return MetricRaw.Ratio(rows.Sum(r => f(r.Release)), rows.Count);
     }
 
+    /// <summary>
+    /// 縦外れ率（E12・制球の形 #2057 の主指標・2026-12-06 オーナー承認）＝ゾーン外の投球のうち、左右はゾーンの幅の中で
+    /// 上か下に外れた球の割合。四隅の外（左右も上下も外れた球）は分母にだけ入る。ピッチアウトは投げた球（R4）に入らない。
+    /// </summary>
+    private static MetricRaw VerticalMissShare(MetricInputs x)
+    {
+        int balls = 0, vertical = 0;
+        foreach (var p in x.Thrown)
+        {
+            if (x.InZone(p)) continue;
+            balls++;
+            if (Math.Abs(p.LocationX) <= x.Zone.HalfWidthM) vertical++;
+        }
+        return MetricRaw.Ratio(vertical, balls);
+    }
+
     private static IEnumerable<MetricDefinition> PitchQuality() => new[]
     {
         P("E1", "Velocity", "投げた球の平均球速（km/h）", MetricFormat.Decimal1, Hi, x => Mean(x, p => p.VelocityKmh), Pit),
@@ -321,6 +338,7 @@ public sealed class MetricCatalog
         P("E8", "Release Side", "リリースの横位置（m・投げ手側が＋）", MetricFormat.Decimal2, Flat, x => MeanRelease(x, r => r.SideM), Pit),
         P("E9", "Pitch Movement", "縦横を合わせた変化の大きさの平均（cm）", MetricFormat.Decimal1, Flat, Movement, Pit),
         P("E11", "Movement / Spin", "回転数1000あたりの変化の大きさ（cm）", MetricFormat.Decimal1, Flat, MovementPerSpin, Pit),
+        P("E12", "縦外れ率", "ボールのうち、ゾーンの上か下に外れた割合", MetricFormat.Percent, Flat, VerticalMissShare, Ooz),
     };
 
     // ===== §7 球種別 =====

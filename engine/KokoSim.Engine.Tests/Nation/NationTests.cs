@@ -117,7 +117,9 @@ public sealed class NationTests
         var engineRate = (double)engineWins / n;
         var modelRate = AggregateMatch.WinProbability(sa, sb, Coeff);
 
-        Assert.InRange(modelRate, engineRate - 0.08, engineRate + 0.08);
+        // 許容差 0.08→0.10（2026-12-06 オーナー承認・issue #2131/#2057）。#2131 で点が入りにくくなり強い側が勝ちやすくなった
+        // （2000試合: 60-50 main 0.851・#2057 0.870／55-45 0.835・0.862、集計モデル 0.800）。集計モデルの合わせ直しは #2156。
+        Assert.InRange(modelRate, engineRate - 0.10, engineRate + 0.10);
     }
 
     // --- 裏試合3層のキャリブレーション（設計書05 §1.4 / 11 §5） ---

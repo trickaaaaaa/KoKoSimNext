@@ -62,6 +62,8 @@ public sealed class MetricTests
         ["E3"] = (30, 210, 7), ["E6"] = (1.70, 1.70 * 18, 18), ["E7"] = (1.80, 1.80 * 18, 18), ["E8"] = (0.10, 0.10 * 18, 18),
         // 回転1000あたりの変化[cm]＝変化の合計 4.6m ÷ 回転数の合計 39200rpm（ストレート7球×2300＋スライダー11球×2100）。
         ["E11"] = (460000 / 39200.0, 4.6, 39200),
+        // ゾーン外の9球はどれも左右に外れた球（X 0.5m）＝縦外れ率 0/9（縦に外れた球は VerticalMissShare_* で見る）。
+        ["E12"] = (0, 0, 9),
     };
 
     private static readonly Dictionary<string, (double? Value, double? Num, double? Den)> KnownFastball = new()
@@ -113,7 +115,7 @@ public sealed class MetricTests
             .Concat(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 15, 16 }.Select(i => $"PB{i}"));
         var c = Enumerable.Range(1, 9).SelectMany(i => new[] { $"C{i}", $"PC{i}" });
         var d = Enumerable.Range(1, 21).Select(i => $"D{i}");
-        var e = new[] { "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E11" };
+        var e = new[] { "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E11", "E12" };
         var f = Enumerable.Range(1, 15).Select(i => $"F{i}").Append("FE9");
         Assert.Equal(a.Concat(b).Concat(c).Concat(d).Concat(e).Concat(f).OrderBy(x => x, StringComparer.Ordinal),
             MetricCatalog.Default.Definitions.Select(x => x.Id).OrderBy(x => x, StringComparer.Ordinal));
@@ -311,6 +313,39 @@ public sealed class MetricTests
         foreach (var id in new[] { "D8", "D13", "D14", "D15", "D16" }) Assert.Equal(MetricState.Normal, Pit(Sampled, id).State);
         Assert.Equal(MetricState.Insufficient, Bat(Sampled, "A12").State);
         Assert.NotNull(Bat(Sampled, "A12").Value);   // サンプル不足でも値は出す
+    }
+
+    /// <summary>
+    /// 縦外れ率（E12・issue #2057）: 分母はゾーン外の投球（ゾーン内・ピッチアウトは入らない）、分子は左右がゾーンの幅の中で
+    /// 上か下に外れた球。四隅の外は分母にだけ入る。ゾーンの縁ちょうど（|X|＝半幅）は幅の中。
+    /// </summary>
+    [Fact]
+    public void VerticalMissShare_CountsBallsAboveOrBelowTheZone_OverAllBalls()
+    {
+        var zone = new StrikeZone();
+        PitchEvent At(double x, double y, bool pitchout = false) => P(PitchKind.Ball, false, pitchout: pitchout) with { LocationX = x, LocationY = y };
+        var v = Pit(Calc(Pa(null,
+            At(0.0, zone.TopM + 0.1),              // 高めに外れ＝縦
+            At(-zone.HalfWidthM, zone.BottomM - 0.1),   // 低めに外れ・縁ちょうど＝縦
+            At(0.5, 0.8),                          // 外角に外れ＝横
+            At(0.5, zone.TopM + 0.1),              // 四隅の外＝分母だけ
+            At(0.0, 1.5, pitchout: true),          // ピッチアウトは数えない
+            P(PitchKind.CalledStrike, true))),     // ゾーン内は数えない
+            "E12");
+        Assert.Equal(2, v.Numerator);
+        Assert.Equal(4, v.Denominator);
+        Assert.Equal(0.5, v.Value);
+    }
+
+    /// <summary>縦外れ率の下限（R2）はゾーン外の投球100球（2026-12-06 オーナー承認）。</summary>
+    [Fact]
+    public void VerticalMissShare_Minimum_Is100Balls()
+    {
+        Assert.Equal(100, new AnalyticsCoefficients().MinOutOfZonePitches);
+        MetricState StateAt(int n) => Pit(Calc(Enumerable.Repeat(Pa(null, P(PitchKind.Ball, false)), n).ToArray()), "E12").State;
+        Assert.Equal(MetricState.None, StateAt(0));
+        Assert.Equal(MetricState.Insufficient, StateAt(99));
+        Assert.Equal(MetricState.Normal, StateAt(100));
     }
 
     /// <summary>四球／三振は三振0なら「なし」、下限は打席で判定する。OPS は打数0なら「なし」。</summary>

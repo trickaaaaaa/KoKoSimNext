@@ -596,6 +596,8 @@ public static class CoefficientsLoader
                 ControlSigmaMinCm = s.MinSigmaCm,
                 ControlSigmaExtraBelowCmPerPoint = s.ExtraBelowCmPerPoint,
                 ControlSigmaExtraAboveCmPerPoint = s.ExtraAboveCmPerPoint,
+                ControlShapeWideExponent = s.ShapeWideExponent,
+                ControlShapeTallExponent = s.ShapeTallExponent,
                 HbpBodyEdgeM = HbpBodyEdgeM,
                 HbpBodyBottomM = HbpBodyBottomM,
                 HbpBodyTopM = HbpBodyTopM,
@@ -663,6 +665,8 @@ public static class CoefficientsLoader
         public double MinSigmaCm { get; set; } = 2.0;
         public double ExtraBelowCmPerPoint { get; set; } = 0.27;
         public double ExtraAboveCmPerPoint { get; set; } = 0.25;
+        public double ShapeWideExponent { get; set; } = 0.12;
+        public double ShapeTallExponent { get; set; } = 0.03;
     }
 
     private sealed class BattingDto
@@ -3555,6 +3559,9 @@ public static class CoefficientsLoader
         // 回転効率（#2054）。
         public double PitcherSpinEfficiencySigmaPct { get; set; } = D.PitcherSpinEfficiencySigmaPct;
         public double PitcherSpinEfficiencyClipPct { get; set; } = D.PitcherSpinEfficiencyClipPct;
+        // 制球の形（#2057）。
+        public double PitcherControlShapeSigmaRatio { get; set; } = D.PitcherControlShapeSigmaRatio;
+        public double PitcherControlShapeClipRatio { get; set; } = D.PitcherControlShapeClipRatio;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3704,6 +3711,8 @@ public static class CoefficientsLoader
             PitcherArmDeceptionClipLv = PitcherArmDeceptionClipLv,
             PitcherSpinEfficiencySigmaPct = PitcherSpinEfficiencySigmaPct,
             PitcherSpinEfficiencyClipPct = PitcherSpinEfficiencyClipPct,
+            PitcherControlShapeSigmaRatio = PitcherControlShapeSigmaRatio,
+            PitcherControlShapeClipRatio = PitcherControlShapeClipRatio,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,
@@ -4148,6 +4157,7 @@ public static class CoefficientsLoader
         public int MinSwings { get; set; } = D.MinSwings;
         public int MinBattersFaced { get; set; } = D.MinBattersFaced;
         public int MinPitchTypePitches { get; set; } = D.MinPitchTypePitches;
+        public int MinOutOfZonePitches { get; set; } = D.MinOutOfZonePitches;
         public Dictionary<string, List<double>> Quantiles { get; set; } = new();
 
         public KokoSim.Engine.Analytics.AnalyticsCoefficients ToModel() => new()
@@ -4188,6 +4198,7 @@ public static class CoefficientsLoader
             MinSwings = MinSwings,
             MinBattersFaced = MinBattersFaced,
             MinPitchTypePitches = MinPitchTypePitches,
+            MinOutOfZonePitches = MinOutOfZonePitches,
             Quantiles = Quantiles.ToDictionary(x => x.Key, x => (IReadOnlyList<double>)x.Value.ToArray()),
         };
     }
