@@ -475,6 +475,13 @@ ability_sensitivity:
     # 積極性（#2046・2026-12-07）: 掃引 20→80・1000試合で自軍得点 +0.56、C10 1st-Swing% 27.8%→43.4%、C2 Z-Swing% 55.2%→68.7%。min は約半分。
     # C3 O-Swing% はボール球に効かせない約束の見張り（実測 −0.6 ポイント＝追い込まれる回数が減った分の間接の動き。max_abs はその約3倍）。
     batter_aggressiveness: { offense: { expect: up, min_runs: 0.28 }, metrics: { C10: { expect: up, min: 0.078 }, C2: { expect: up, min: 0.067 }, C3: { expect: invariant, max_abs: 0.02 } } }
+    # 緩急への強さ（#2047・2026-12-07）: 前の球との球速差で崩れる（空振り↑・打球が弱い）のを縮める。掃引 20→80・1000試合で自軍得点 +0.78、
+    # B13 Exit Velocity 134.8→137.5（+2.7）、B4 Hard-Hit% 29.3%→33.7%（+0.044）。min は約半分。
+    batter_speed_change: { offense: { expect: up, min_runs: 0.39 }, metrics: { B13: { expect: up, min: 1.35 }, B4: { expect: up, min: 0.022 } } }
+    # 緩急の幅（#2063・2026-12-07）: カーブとチェンジアップの球速比を下げる（掃引はその投手の最後の変化球をカーブに替えて測る）。
+    # 掃引 20→80・1000試合で E1 Velocity 119.4→116.7（全球の平均・−2.7km/h）、D9 K% 15.7%→17.0%（+0.013）、相手得点 −0.08〜−0.14（3回・揺れ程度）。
+    # 得点の向きは揺れに埋もれるので書かない（指標で見る）。min は約半分。
+    pitcher_speed_spread: { metrics: { E1: { expect: down, min: 1.35 }, D9: { expect: up, min: 0.0065 } } }
     # リリースの高さ（issue #2078・投げ方の癖 #1975・単位は生成のσ＝0.12m）: 空振りの対数オッズに 係数×(−Δ入射角)×着弾の高さ を足す。
     # 高いリリースは高めの空振り↓・低めの空振り↑（オーナー決定 2026-12-05）。−2σ→+2σ（±0.24m）を 2点・1000試合・seed42 で実測:
     # PC7@G18.High 8.8%→7.0%（−0.018）・PC7@G18.Low 6.7%→8.6%（+0.019）・E7 1.56→2.04m（+0.48）・PC7 +0.001・相手得点 5.26→5.08（揺れの中）。min は約半分。
@@ -511,6 +518,9 @@ ability_sensitivity:
     - { a: pitcher_heavy_ball, b: "opponent:power" }
     - { a: pitcher_groundball, b: "opponent:launch" }   # 投手のゴロ・フライ×相手打者の弾道（角度の中心で和になる・issue #2056）
     - { a: pitcher_attack,   b: pitcher_control }
+    # 緩急への強さ（打者・#2047）×相手投手の緩急の幅（#2063）: 同じ PR で入れた対（2026-12-07 オーナー決定）。緩急の幅が広い相手でも狭い相手でも、
+    # 緩急への強さの向き（自軍得点↑・打球が強くなる）が逆にならないことを見る＝二重に効いて打ち消し合っていないか。
+    - { a: batter_speed_change, b: "opponent:pitcher_speed_spread" }
     - { a: pitcher_arm_deception, b: "opponent:discipline" }   # 腕の振り×相手打者の選球眼（issue #2062）
     - { a: pitcher_spin_efficiency, b: pitcher_sharpness }
     - { a: pitcher_spin_efficiency, b: pitcher_stuff }

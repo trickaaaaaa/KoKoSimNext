@@ -527,6 +527,26 @@ public sealed record BattingCoefficients
     /// この値×d を足す（0〜1で止める・<see cref="Aggressiveness.FirstPitchFactor"/>）。
     /// </summary>
     public double AggressivenessFirstPitchFactorPerLv { get; init; } = 0.010;
+
+    // === 緩急（前の球との球速差・issue #2047・2026-12-07 オーナー決定）。Δ＝反応球速の前の球との差。<see cref="SpeedChange"/> ===
+    /// <summary>空振りの logit に |Δ|[km/h]1あたり足す量（平均の打者にも効く）。0＝効かない。</summary>
+    public double SpeedChangeWhiffPerKmh { get; init; } = 0.015;
+    /// <summary>コンタクトの質から |Δ|[km/h]1あたり引く量。0＝効かない。</summary>
+    public double SpeedChangeQualityPerKmh { get; init; } = 0.005;
+    /// <summary>タイミングのずれに Δ[km/h]1あたり足す量（符号付き・正＝振り遅れ）。0＝効かない。</summary>
+    public double SpeedChangeTimingPerKmh { get; init; } = 0.010;
+    /// <summary>緩急への強さ（打者の隠し能力）: 崩れやすさ r＝max(0, 1 − この値×d)（d＝効きの入口（打撃）を通した平均からのずれ）。</summary>
+    public double SpeedChangeResiliencePerLv { get; init; } = 0.033;
+    /// <summary>
+    /// 空振りの基準の |Δ|[km/h]。これを引くのでリーグ全体の三振率は今と揃う。振った球の |Δ| の平均は 5.3 だが、ロジスティックで直線でないので
+    /// 三振率が揃う値を simulate-games（4000試合・seed42／7）で合わせた。
+    /// </summary>
+    public double SpeedChangeWhiffRefKmh { get; init; } = 6.0;
+    /// <summary>
+    /// 打球の強さの基準の |Δ|[km/h]。前に飛んだ球の |Δ| の平均は 5.1 だが、打球の強さは質に対して直線でない（打ち切り・初速の折れ線）ので、
+    /// リーグの得点が今と揃う値を simulate-games（4000試合・seed42／7）で合わせた。
+    /// </summary>
+    public double SpeedChangeQualityRefKmh { get; init; } = 4.3;
     /// <summary>ズレ寄与0となる誘発変化合成量[m]（リーグ平均球速×平均キレ）。</summary>
     public double TimingBreakRefM { get; init; } = 0.47;
     /// <summary>誘発変化合成量[m]あたりの平均ズレ。正＝変化が大きいほど差し込まれる。</summary>

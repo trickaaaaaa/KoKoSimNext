@@ -43,6 +43,17 @@ public sealed record HiddenTraitDefinition(
     /// <summary>球種ごとの能力（issue #2058）なら、その球種。その球種を投げる球にだけ効き、掃引はその球種を持つ投手で測る。</summary>
     public PitchType? Pitch { get; init; }
 
+    /// <summary>
+    /// 決まった球種だけに効く能力（緩急の幅 #2063＝カーブ・チェンジアップ）なら、その球種。鍛える球種だけで伸びる行
+    /// （<see cref="HiddenTraitGrowth.FocusedPitchOnly"/>）はこのどれかを選んだ週に伸び、掃引は最初の球種を持つ投手で測る。
+    /// null＝<see cref="Pitch"/> の1球種（または球種によらない）。
+    /// </summary>
+    public IReadOnlyList<PitchType>? Pitches { get; init; }
+
+    /// <summary>効く球種の一覧（<see cref="Pitches"/>、無ければ <see cref="Pitch"/> の1つ）。球種によらない能力は空。</summary>
+    public IReadOnlyList<PitchType> TargetPitches
+        => Pitches ?? (Pitch is { } p ? new[] { p } : Array.Empty<PitchType>());
+
     /// <summary>練習で伸びるなら、その伸び方（issue #2058 で土台）。null＝生まれつき（伸びない）。</summary>
     public HiddenTraitGrowth? Growth { get; init; }
 
@@ -72,7 +83,7 @@ public sealed record HiddenTraitExperienceGrowth(
 /// <param name="Factor">主効果の exp に掛ける割合（係数は <c>data/coefficients.yaml</c> の <c>training:</c>）。</param>
 /// <param name="Max">値の上限（平均の値からの差ではなく値そのもの）。</param>
 /// <param name="FocusedPitchOnly">変化球練習で鍛える球種（<see cref="Season.DevelopingPlayer.BreakingBallFocus"/>）に
-/// <see cref="HiddenTraitDefinition.Pitch"/> を選んだ週だけ伸びる。</param>
+/// <see cref="HiddenTraitDefinition.TargetPitches"/> のどれかを選んだ週だけ伸びる。</param>
 public sealed record HiddenTraitGrowth(
     TrainingMenu Menu, AbilityKind ExpAs,
     Func<TrainingCoefficients, double> Factor, Func<TrainingCoefficients, double> Max,
@@ -201,6 +212,34 @@ public static class HiddenTraitCatalog
         Experience = new HiddenTraitExperienceGrowth(c => c.HiddenAggressivenessExpPerAppearance, c => c.HiddenAggressivenessMaxLv),
     };
 
+    /// <summary>
+    /// 緩急への強さ（打者・Lv・issue #2047・2026-12-07 オーナー決定）。高い＝前の球との球速差で崩れにくい。前の球との反応球速の差が生む
+    /// 空振り・弱い打球・方向のずれ（<see cref="Match.Batting.SpeedChange"/>・平均の打者にも効く）を縮める。効きの入口は打撃。
+    /// 生まれつき大きめ（σ20）で、打席に立った実戦経験で少しだけ伸びる（積極性と同じ形）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition SpeedChangeResilience = new(
+        "batter_speed_change", "打者:緩急への強さ", HiddenTraitRole.Batter, HiddenTraitKind.Level, AbilityEntry.Batting,
+        AbilityCatalog.LvUnit, 0x2047UL, 1.0,
+        c => c.BatterSpeedChangeSigmaLv, c => c.BatterSpeedChangeClipLv)
+    {
+        Experience = new HiddenTraitExperienceGrowth(c => c.HiddenSpeedChangeExpPerAppearance, c => c.HiddenSpeedChangeMaxLv),
+    };
+
+    /// <summary>
+    /// 緩急の幅（投手・Lv・issue #2063・2026-12-07 オーナー決定）。高い＝カーブとチェンジアップをストレートよりもっと遅く投げられる
+    /// （<see cref="Match.Pitching.SpeedSpread"/>・球速比を動かす・下限で止める・フォークは入れない）。効きの入口は投球。
+    /// 変化球練習でカーブかチェンジアップを鍛える球種に選んだ週の副効果で少し伸びる（キレとは別の係数）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition SpeedSpread = new(
+        "pitcher_speed_spread", "投手:緩急の幅", HiddenTraitRole.Pitcher, HiddenTraitKind.Level, AbilityEntry.Pitching,
+        AbilityCatalog.LvUnit, 0x2063UL, 1.0,
+        c => c.PitcherSpeedSpreadSigmaLv, c => c.PitcherSpeedSpreadClipLv)
+    {
+        Pitches = new[] { PitchType.Curve, PitchType.Changeup },
+        Growth = new HiddenTraitGrowth(TrainingMenu.BreakingBall, AbilityKind.Control,
+            c => c.HiddenSpeedSpreadExpFactor, c => c.HiddenSpeedSpreadMaxLv, FocusedPitchOnly: true),
+    };
+
     /// <summary>その球種の制球の差分の行。ストレート（基準）は null。</summary>
     public static HiddenTraitDefinition? PitchControlOf(PitchType type)
     {
@@ -225,7 +264,7 @@ public static class HiddenTraitCatalog
         PitcherArmDeception,
         SpinEfficiency,
         ControlShape,
-    }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).ToArray();
+    }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).ToArray();
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);
@@ -243,12 +282,12 @@ public static class HiddenTraitCatalog
         if (d.Kind == HiddenTraitKind.Level)
             return new AbilityDefinition(d.Id, d.Label, AbilityVisibility.Hidden, scope, d.Entry,
                 AbilityCatalog.LowLevel, AbilityCatalog.HighLevel, AbilityCatalog.LvUnit,
-                (p, v) => p.WithHidden(p.Hidden.With(d.Id, AbilityCatalog.Disp(v))), covers,
+                (p, v) => { var q = Throwing(p, FirstPitch(d)); return q.WithHidden(q.Hidden.With(d.Id, AbilityCatalog.Disp(v))); }, covers,
                 AbilityCatalog.ExtremeLowLevel, ExtremeHighLevel(d));
         var sigma = d.Sigma(RosterCoefficients.Default);
         return new AbilityDefinition(d.Id, d.Label, AbilityVisibility.Hidden, scope, AbilityEntry.None,
             -2, 2, AbilityCatalog.SigmaUnit,
-            (p, v) => { var q = Throwing(p, d.Pitch); return q.WithHidden(q.Hidden.With(d.Id, v * sigma)); }, covers, -2, 2);
+            (p, v) => { var q = Throwing(p, FirstPitch(d)); return q.WithHidden(q.Hidden.With(d.Id, v * sigma)); }, covers, -2, 2);
     }
 
     /// <summary>Lv の能力の極端な値の高い側[今の物差し]: 表示99か、練習・実戦で届く上限（既定の係数）の低い方。</summary>
@@ -263,6 +302,8 @@ public static class HiddenTraitCatalog
     /// 球種ごとの能力（issue #2058）を掃引で測るために、投手がその球種を投げるようにする（持っていなければ最後の変化球を
     /// その球種に替える＝球の強さはそのまま）。低い側・高い側の両方に同じように掛かるので差は能力の効きだけ。
     /// </summary>
+    private static PitchType? FirstPitch(HiddenTraitDefinition d) => d.TargetPitches.Count > 0 ? d.TargetPitches[0] : null;
+
     private static Player Throwing(Player p, PitchType? pitch)
     {
         if (pitch is not { } t || p.Pitching is not { } a) return p;

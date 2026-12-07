@@ -55,6 +55,8 @@ public sealed class AtBatSession
     /// <summary>デバッグ観測（設計書17 §4.1）。<c>CaptureTrace</c> のときだけ実体を持つ。</summary>
     private readonly List<Debugging.PitchTrace>? _pitchTraces;
     private PitchTrajectoryFeatures? _lastPitchFeatures;
+    // 緩急（issue #2047）: この打席で打者が前に見た球の反応球速。打席の頭は null＝前の球を打席の頭で忘れる。
+    private double? _previousReactionKmh;
     // この球が采配で見送り／スイングを強いられたか（観測専用・issue #1908）。毎球の頭で false に戻す。
     private bool _forcedTakeThisPitch;
     private bool _forcedSwingThisPitch;
@@ -337,6 +339,11 @@ public sealed class AtBatSession
         // 乱数非消費＝判定の乱数順は不変。スキルなしは同じインスタンス＝恒等。
         batter = ctx.Skills.ForPitch(batter, plan.Type);
         _batterThisPitch = batter;
+
+        // 緩急（issue #2047）: 前の球との反応球速の差をこの球に持たせ、この球を「前の球」として控える（ピッチアウトは打者が見ていない＝数えない）。
+        // 打席の頭の1球は0。乱数は使わない。
+        plan = plan with { SpeedChangeKmh = _previousReactionKmh is { } prev ? plan.ReactionKmh - prev : 0.0 };
+        _previousReactionKmh = plan.ReactionKmh;
 
         var pitchFamiliarityLevel = ctx.PitchFamiliarity?.Level(plan.Type);
         _pitchFamiliarityThisPitch = pitchFamiliarityLevel;
@@ -805,6 +812,9 @@ public sealed class AtBatSession
         bag.Add(HiddenTraitCatalog.SwingSpeed.Id, _batting.AbilityEffect.Phys(b.Hidden.Get(HiddenTraitCatalog.SwingSpeed)));
         // 積極性（#2046）: 台帳の物差し（表示＋Δ）。
         bag.Add(HiddenTraitCatalog.Aggressiveness.Id, _batting.AbilityEffect.Phys(b.Hidden.Get(HiddenTraitCatalog.Aggressiveness)));
+        // 緩急への強さ（#2047）・緩急の幅（#2063）: 台帳の物差し（表示＋Δ）。
+        bag.Add(HiddenTraitCatalog.SpeedChangeResilience.Id, _batting.AbilityEffect.Phys(b.Hidden.Get(HiddenTraitCatalog.SpeedChangeResilience)));
+        bag.Add(HiddenTraitCatalog.SpeedSpread.Id, _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.SpeedSpread)));
         return bag;
     }
 
@@ -844,7 +854,11 @@ public sealed class AtBatSession
             .Add("swing_speed_quality_shift",
                 SwingSpeed.FastBallQualityShift(SwingSpeed.EffectLv(_batterThisPitch, _batting.AbilityEffect), plan.ReactionKmh, _batting))
             // 積極性（issue #2046）: 平均からの実効Lvのずれ（ゾーン内・2ストライク前のスイングと初球の様子見に効く）。
-            .Add("aggressiveness_lv", Aggressiveness.EffectLv(_batterThisPitch, _batting.AbilityEffect));
+            .Add("aggressiveness_lv", Aggressiveness.EffectLv(_batterThisPitch, _batting.AbilityEffect))
+            // 緩急（issue #2047・#2063）: 前の球との反応球速の差・打者の崩れやすさ（平均1）・この球の球速比（既定の比なら球種の比）。
+            .Add("speed_change_kmh", plan.SpeedChangeKmh)
+            .Add("speed_change_susceptibility", SpeedChange.Susceptibility(SpeedChange.EffectLv(_batterThisPitch, _batting.AbilityEffect), _batting))
+            .Add("speed_ratio", plan.SpeedRatioOverride ?? _ctx.Pitching.AxisFor(plan.Type).SpeedRatio);
         if (pitchout || _lastPitchFeatures is not { } features) return bag;
 
         bag.Add("whiff_p", ContactModel.WhiffProbability(
@@ -913,7 +927,7 @@ public sealed class AtBatSession
         // この1球と同じ球速サンプル（球種の球速比を掛ける前）・その投手の球威で投げた1球＝球速差は飛翔時間の差で入る。
         // 表引きだけ（RNG非消費）。
         // 比べるストレートも回転効率（issue #2054）を掛けた後＝打者が見ているこの投手のストレートの曲がり。
-        var fastballKmh = plan.VelocityKmh / _ctx.Pitching.AxisFor(plan.Type).SpeedRatio;
+        var fastballKmh = plan.VelocityKmh / (plan.SpeedRatioOverride ?? _ctx.Pitching.AxisFor(plan.Type).SpeedRatio);
         var fbSpin = PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
         var fb = TrajectoryFeatureTable.LookupFeatures(
             _ctx.Aerodynamics, _ctx.Mound, PitchSpinModel.MovementSpin(fbSpin, SpinEfficiencyPct()), fastballKmh);

@@ -132,7 +132,8 @@ public sealed class SamePitchPlayResolutionTests
     public void ThirdStrikeWithFirstOccupied_WildPitchAdvancesOnce_BatterStaysOut()
     {
         var advanced = 0;
-        for (ulong seed = 1; seed <= 400; seed++)
+        // 600 シード（issue #2047: 打席の頭の1球は前の球が無く少し打ちやすくなり、初球の三振が減って 400 では 4 件だった）。
+        for (ulong seed = 1; seed <= 600; seed++)
         {
             var (log, _) = PlayFirstPas(TwoStrikeScenario(AlwaysMissCtx(dropReach: 1.0), seed, outs: 1, first: true, second: false, third: false));
             if (log.Count == 0 || !IsFirstPitchStrikeout(log[0])) continue;

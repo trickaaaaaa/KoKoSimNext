@@ -719,6 +719,14 @@ public sealed record RosterCoefficients
     public double BatterAggressivenessSigmaLv { get; init; } = 20.0;
     /// <summary>積極性（issue #2046）の打ち切り[表示Lv]（±）。外は引き直す。</summary>
     public double BatterAggressivenessClipLv { get; init; } = 40.0;
+    /// <summary>緩急への強さ（issue #2047・2026-12-07）の生成のばらつき[表示Lv]（平均50）。積極性と同じく生まれつき大きめ（実戦での伸びは小さい）。</summary>
+    public double BatterSpeedChangeSigmaLv { get; init; } = 20.0;
+    /// <summary>緩急への強さ（issue #2047）の打ち切り[表示Lv]（±）。</summary>
+    public double BatterSpeedChangeClipLv { get; init; } = 40.0;
+    /// <summary>緩急の幅（投手・issue #2063・2026-12-07）の生成のばらつき[表示Lv]（平均50）。</summary>
+    public double PitcherSpeedSpreadSigmaLv { get; init; } = 13.0;
+    /// <summary>緩急の幅（issue #2063）の打ち切り[表示Lv]（±）。練習で伸びる上限はこの上側（training: hidden_speed_spread_max_lv）。</summary>
+    public double PitcherSpeedSpreadClipLv { get; init; } = 26.0;
 
     /// <summary>打順編成＋DH使用判断（issue #54, 設計書11 §4）。自校・AI校で共有する。</summary>
     public LineupCoefficients Lineup { get; init; } = new();

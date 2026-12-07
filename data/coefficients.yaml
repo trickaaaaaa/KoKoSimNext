@@ -50,6 +50,12 @@ pitching:
   velocity_drop_mean_kmh: 4.0
   velocity_drop_sigma_kmh: 1.8
   velocity_drop_max_kmh: 10.0
+  # 緩急の幅（投手の隠し能力・issue #2063・2026-12-07 オーナー決定・設計書25 §4.7）: d＝効き(Lv)−効き(50)（投球の入口）。
+  # カーブとチェンジアップの球速比を speed_spread_ratio_per_lv×d だけ下げ、[min, max] で止める（フォークは入れない）。
+  # 実球速（表示）と反応球速の両方に同じ比を掛ける。平均の投手・ほかの球種は既定の比のまま。
+  speed_spread_ratio_per_lv: 0.003
+  speed_spread_min_ratio: 0.70
+  speed_spread_max_ratio: 0.92
   # 配球（Phase 簡略。設計書09で采配・慣れ §2.3b に接続）
   straight_share: 0.55
   catcher_lead_stuff_per_point: 0.004   # 捕手リード→球威（設計書01 §2①）。(Lead−50)×これ。50=恒等
@@ -396,6 +402,18 @@ batting:
   # 効き先B: 初球（0-0）のゾーン内の様子見 first_pitch_swing_factor に first_pitch_factor_per_lv×d を足す（0〜1で止める）
   aggressiveness_zone_swing_per_lv: 0.006
   aggressiveness_first_pitch_factor_per_lv: 0.010
+  # 緩急（前の球との球速差・issue #2047・2026-12-07 オーナー決定・設計書25 §4.7）: Δ＝この球の反応球速−同じ打席の前の球（打席の頭は0）。
+  # 平均の打者にも効く（緩急そのものの値打ち）。崩れやすさ r＝max(0, 1−resilience_per_lv×d)（d＝緩急への強さの効き(Lv)−効き(50)）を掛ける。
+  # 空振り: logit に whiff_per_kmh×|Δ|×r／打球の強さ: 質から quality_per_kmh×|Δ|×r を引く／方向: ずれに timing_per_kmh×Δ×r（符号付き）。
+  speed_change_whiff_per_kmh: 0.015
+  speed_change_quality_per_kmh: 0.005
+  speed_change_timing_per_kmh: 0.010
+  speed_change_resilience_per_lv: 0.033
+  # 空振り・打球の強さは (|Δ|×r − ref_kmh) で効かせる＝リーグ全体の率は今と揃い、緩急の差だけが残る。
+  # 空振り・打球の強さは効き方が直線でない（ロジスティック・打ち切り・初速の折れ線）ので、平均の |Δ|（振った球 5.3・前に飛んだ球 5.1）でなく、
+  # リーグの三振率・得点が今と揃う値を simulate-games（4000試合・seed42／7）で合わせた（得点 5.22→5.20・三振率 14.26%→14.26%）。
+  speed_change_whiff_ref_kmh: 6.0
+  speed_change_quality_ref_kmh: 4.3
   timing_break_ref_m: 0.47           # ズレ寄与0の誘発変化合成量
   timing_per_break_m: 0.60           # 変化量[m]あたりの平均ズレ（正＝変化が大きいほど差し込まれる）
   timing_per_contact: 0.004          # ミート(−50)あたりのズレ縮小
@@ -1883,6 +1901,13 @@ training:
   # （成長段階係数を掛ける）。伸びは小さく＝ほぼ性分（3年のレギュラーで +5 程度）。上限は生成の打ち切りの上側（50＋40）。
   hidden_aggressiveness_exp_per_appearance: 40.0
   hidden_aggressiveness_max_lv: 90.0
+  # 緩急への強さ（打者の隠し能力・issue #2047・2026-12-07 オーナー決定）: 積極性と同じ形で実戦の出場（とシート打撃）で少し伸びる。
+  hidden_speed_change_exp_per_appearance: 40.0
+  hidden_speed_change_max_lv: 90.0
+  # 緩急の幅（投手の隠し能力・issue #2063・2026-12-07 オーナー決定）: 変化球練習でカーブかチェンジアップを鍛える球種に選んだ週だけ、
+  # 主効果の exp×exp_factor を注ぐ（副効果は小さめ・キレとは別の係数）。上限は表示76（生成の打ち切りの上側＝平均46＋26 より少し上）。
+  hidden_speed_spread_exp_factor: 0.25
+  hidden_speed_spread_max_lv: 76.0
   # 才能上限に届いた後の exp: 同じ分野で上限に届いていない能力のうち Lv の一番高いもの（次の長所）へこの割合を回す（0＝捨てる）。
   # 必要expは 1.04^Lv で重く、上限を緩めるだけでは集中の差は縮まない（実測 −.20→−.17）。回すと A と合わせて −.01（growth-shape）。
   cap_overflow_rate: 1.0
@@ -2805,6 +2830,11 @@ roster:
   # 実戦の出場とシート打撃で少しだけ伸びる（training: hidden_aggressiveness_*）。効きは batting: aggressiveness_*。
   batter_aggressiveness_sigma_lv: 20.0
   batter_aggressiveness_clip_lv: 40.0
+  # 緩急への強さ（issue #2047）: 生まれつき大きめ（積極性と同じ）。緩急の幅（投手・issue #2063）: 投手の Lv の隠し能力と同じ σ13・±26。
+  batter_speed_change_sigma_lv: 20.0
+  batter_speed_change_clip_lv: 40.0
+  pitcher_speed_spread_sigma_lv: 13.0
+  pitcher_speed_spread_clip_lv: 26.0
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝

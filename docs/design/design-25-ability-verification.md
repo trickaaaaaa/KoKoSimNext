@@ -590,6 +590,8 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | pitcher_control_shape（制球の形・#2057） | 投球の散らばりの縦÷横の比 r（`ControlScatter.Sample` の1か所）。縦σ＝σ×√r×g・横σ＝σ÷√r×g、g＝r^α（四球率を揃える補正・側ごとの α）。広さの平均と狙い（配球）は変えない | E12 縦外れ率 ↑、D15 BB/9 不変（yaml の `invariant`） |
 | swing_speed（スイングスピード・#2044） | A: 満初速のパワーの項に倍率 m＝1＋k1×d（`ContactModel.MaxExitVelocityKmh`・折れ線の境目は動かさない）。B: 反応球速が 121.5km/h を超える球だけ、コンタクトの質に k2×d×(反応球速−121.5)（`SwingSpeed.FastBallQualityShift`）。d＝効き(S)−効き(50)（入口は打撃）。遅い球・打球方向は変えない | B13 Exit Velocity ↑、B4 Hard-Hit% ↑、B13@G17.Fast（速い球の初速）↑。パワーとは速い球と遅い球の初速の差で見分ける |
 | batter_aggressiveness（積極性・#2046） | ゾーン内・2ストライク前だけ。A: 0〜1ストライクのゾーン内のスイング確率に k1×d（`BatterDecision.SwingProbability`）。B: 初球のゾーン内の様子見 0.65 に k2×d を足す（0〜1で止める・`Aggressiveness.FirstPitchFactor`）。d＝効き(A)−効き(50)（入口は打撃）。ボール球・2ストライク後は変えない | C10 1st-Swing% ↑、C2 Z-Swing% ↑、C3 O-Swing% 不変（見張り） |
+| batter_speed_change（緩急への強さ・#2047） | 同じ打席の前の球との反応球速の差 Δ で崩れる3つの項に、崩れやすさ r＝max(0, 1−k×d) を掛ける（`SpeedChange`）: 空振りの対数オッズ（`ContactModel.WhiffProbability`）・コンタクトの質（`ContactModel.Resolve`）・タイミングのずれ（符号付き・`TimingOffsetMean`）。平均の打者（r＝1）にも効く。d＝効き(Lv)−効き(平均)（入口は打撃） | B13 Exit Velocity ↑、B4 Hard-Hit% ↑、自軍得点 ↑ |
+| pitcher_speed_spread（緩急の幅・#2063） | カーブとチェンジアップの球速比を k×d だけ下げる（下限0.70・上限0.92・`SpeedSpread.RatioOverride`・`PitchSelection.Select`）。実球速と反応球速の両方。ほかの球種・平均の投手は既定の比のまま | E1 Velocity ↓、D9 K% ↑ |
 | 球種ごとの制球（#2058）: pitcher_pitch_control_twoseam・pitcher_pitch_control_cutter・pitcher_pitch_control_slider・pitcher_pitch_control_curve・pitcher_pitch_control_fork・pitcher_pitch_control_changeup・pitcher_pitch_control_shuuto・pitcher_pitch_control_sinker | その球種の球だけ、σ を出す前の制球（実効・本来の両方）に差分[表示Lv]を足す（`ControlScatter.PitchControl`・`AtBatSession`）。制球の形（#2057）の比はその後に掛ける。狙い（配球AI）は変えない。ストレートは基準0 | F8@G14.〈球種〉ストライク率 ↑、F16@G14.〈球種〉四球率 ↓ |
 | pitcher_arm_deception（腕の振り・#2062） | 変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）と空振りの対数オッズ（`ContactModel.WhiffProbability`）に足す。変化量（弾道）は変えない | PC7@G16 SwStr%（対変化球）↑、PC3@G16 O-Swing%（対変化球）↑、PC7@G15（対ストレート）不変（yaml の `invariant`・#2119） |
 | pitcher_spin_efficiency（回転効率・#2054） | 変化に使う回転数＝回転数×(1＋値/100)（`PitchSpinModel.MovementSpin`・`AtBatSession.SpinForPlan`）。判定の特徴量の表と観測の弾道（3D）が同じ回転を引く。記録する回転数（E2・F5）は変えない | E11 Movement/Spin ↑、E9 Pitch Movement ↑、E2 不変（yaml の `invariant`・#2119）、相手得点 ↓ |
@@ -814,6 +816,33 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 - **読み取り**（`ability-readability`・500試合）: C2 Z-Swing% が一番読みやすく、差10 で 16.9年・±10 で 4.2年（選球眼の C3 と同じ速さ）。σ20 なので
   ±1σ の2人（差40）なら約1年で読める。C10 は 27.7／6.9年。混ざりは小さい（C2 に選球眼 0.2倍・C10 に選球眼 逆0.3倍）。
   逆に選球眼の C2 には積極性が 4.7倍混ざる＝選球眼は C3 で読む（今までどおり）。
+
+緩急（前の球との球速差）と、緩急への強さ（batter_speed_change・#2047）・緩急の幅（pitcher_speed_spread・#2063）（2026-12-07 オーナー決定・同じ PR で入れた対）:
+- **前提の見直し**（着手時・オーナー決定）: 当初案の「タイミングのずれを縮める」は打球の方向にしか効かず読めない（#2044 と同じ）。今の式では遅い球ほど強く打たれ
+  （`contact_quality_per_kmh` −0.005）・108km/h 未満は変化の欺きが割り引かれるので、「前の球との差で崩れる」効きが無いと遅い球を遅くした投手は損をするだけだった。
+  → 効き先を空振り＋打球の強さ（＋符号付きの方向）にし、**平均の打者にも効かせる**（緩急そのものに値打ちを出す）。
+- **緩急の効き**（`Match/Batting/SpeedChange.cs`）: Δ＝この球の反応球速−同じ打席の前の球（`AtBatSession` が `PitchPlan.SpeedChangeKmh` に入れる。打席の頭の1球は0＝前の球を
+  打席の頭で忘れる・ピッチアウトは数えない）。崩れやすさ r＝max(0, 1−0.033×d)（`batting: speed_change_resilience_per_lv`）。
+  - 空振り: 対数オッズに 0.015×(|Δ|×r − 6.0)（`speed_change_whiff_per_kmh`・`speed_change_whiff_ref_kmh`）。
+  - 打球の強さ: コンタクトの質から 0.005×(|Δ|×r − 4.3) を引く（`speed_change_quality_per_kmh`・`speed_change_quality_ref_kmh`）。
+    0.005 は今の「遅い球ほど強く打たれる」項（−0.005/km/h）と同じ大きさ＝緩急で遅くした分が帳消しになり、空振りの分だけ得になる。
+  - 方向: タイミングのずれに 0.010×Δ×r（符号付き・前より速い＝振り遅れ・遅い＝泳ぐ・`speed_change_timing_per_kmh`）。
+  - 基準（6.0・4.3）を引くので**リーグ全体の三振率・得点は今と揃う**（simulate-games 4000試合 seed42: 得点 5.22→5.20・三振率 14.26%→14.26%・本塁打率 0.72%→0.75%／seed7 も同程度）。
+    振った球の |Δ| の平均は 5.3・前に飛んだ球は 5.1 だが、効き方が直線でない（ロジスティック・打ち切り・初速の折れ線）ので揃う値を実測で合わせた。
+    基準を引かないと得点 −0.24・三振率 +0.7 ポイント（帯の中ではあるがオーナーの決定どおり戻した）。simulate-games の相手校の持ち球はストレート・フォーク・スライダーだけ。
+- **緩急への強さ**: 定義表 `HiddenTraitCatalog.SpeedChangeResilience`（打者・Lv・Fork 0x2047）。生成は N(平均, 20Lv)・±40（積極性と同じく生まれつき大きめ）。
+  実戦（とシート打撃）の出場で少し伸びる（`hidden_speed_change_exp_per_appearance` 40・上限 90・積極性と同じ形）。極端な値の高い側も 90。
+- **緩急の幅**: 定義表 `HiddenTraitCatalog.SpeedSpread`（投手・Lv・Fork 0x2063・`Pitches`＝カーブ・チェンジアップ）。生成は N(平均, 13Lv)・±26。
+  カーブとチェンジアップの球速比から 0.003×d を引く（`pitching: speed_spread_ratio_per_lv`・下限0.70・上限0.92）。変えた比は `PitchPlan.SpeedRatioOverride` に持たせ、
+  比べるストレートの球速を戻すときも同じ比で割る。変化球練習でカーブかチェンジアップを鍛える球種に選んだ週だけ、主効果の exp×0.25 で伸びる（`hidden_speed_spread_exp_factor`・
+  上限 表示76・キレより伸びは小さい）。掃引は投手の最後の変化球をカーブに替えて測る（定義表の `Pitches` の先頭）。
+- **トレース**: in `batter_speed_change`・`pitcher_speed_spread`（台帳の物差し＝表示＋Δ）、mid `speed_change_kmh`（Δ）・`speed_change_susceptibility`（r）・`speed_ratio`（この球の球速比）。
+- **主指標**: 緩急への強さ＝B13 Exit Velocity ↑・B4 Hard-Hit% ↑・自軍得点 ↑。緩急の幅＝E1 Velocity ↓（全球の平均）・D9 K% ↑。四隅（`pairs:`）で緩急への強さ×相手の緩急の幅。
+- **掃引**（`ability-sweep --metrics --steps 2`・1000試合×seed42・20→80）: 緩急への強さ＝自軍得点 +0.78、B13 134.8→137.5、B4 29.3%→33.7%、B1 Hard% 34.0%→38.6%、K% 14.6%→13.3%。
+  緩急の幅＝E1 119.4→116.7、D9 15.7%→17.0%、相手得点 −0.13（3回の測定で −0.08〜−0.14＝揺れ程度。期待には書かない）。
+- **読み取り**（`ability-readability`・500試合）: 緩急の幅は E1 で差10 2.4年・±10 0.6年（球種ごとの平均球速が画面に出る＝「データから分かる」能力）。
+  **緩急への強さは読めない**: B13 で差10 >100年・±10 36年（σ20 の ±1σ でも約9年）。効きは前の球との差が大きい球に集まるが、全体の打球で数えると薄まる。
+  前の球との差で切る切り口（未実装）で数えても数倍しか縮まらない見込み＝3年では読めない（12-05 の見込みどおり）。
 
 回転効率（pitcher_spin_efficiency・#2054・2026-12-05・入口は通さない＝物理量 %）:
 - **持ち方**: 定義表 `HiddenTraitCatalog.SpinEfficiency`（投手・物理量・単位 %・＋＝よく曲がる・Fork 0x2054・0.1% 刻み）。生まれつき（練習・実戦で伸びない）。
