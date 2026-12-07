@@ -23,6 +23,8 @@ namespace KokoSim.Unity.Tournament
             public bool IsFavorite;
             /// <summary>自校の行か（開幕の通知で「自校に印が付いた」を煽る・issue #1476）。</summary>
             public bool IsManager;
+            /// <summary>センバツの21世紀枠で選ばれた校か（校名の右に「21世紀枠」の印・issue #1937）。</summary>
+            public bool IsCentury;
             public string Name;
             public string TierLetter;   // S..G（gradeチップ）
             public string SeedLabel;    // 第1シード / ノーシード
@@ -65,6 +67,8 @@ namespace KokoSim.Unity.Tournament
             public string TierLetter;
             public string Sub;          // チーム寸評
             public string StatsCaption; // 「県予選 6試合」「この秋 7試合」（1試合もしていなければ「県予選 まだ試合なし」）
+            /// <summary>センバツの21世紀枠で選ばれた校か（見出しの校名の右に「21世紀枠」の印・issue #1937）。</summary>
+            public bool IsCentury;
             // 3軸（打力/投手/守備）。甲子園の右ペインは展望カードと同じ物差しをその場で出す。
             public int Batting, Pitching, Defense;
             public List<MemberRow> Members;
@@ -81,6 +85,7 @@ namespace KokoSim.Unity.Tournament
             public string TierLetter;      // S..G（ランクチップ）
             public string AppearanceLabel; // 「3年ぶり4回目」「初出場」
             public bool IsManager;         // 自校の行（面で強調）
+            public bool IsCentury;         // センバツの21世紀枠で選ばれた校（校名の右に印・issue #1937）
             /// <summary>並び順（49区画の並び＝北から南へ）。表示しない。</summary>
             public int RegionOrder;
         }
@@ -173,6 +178,7 @@ namespace KokoSim.Unity.Tournament
                     MarkLabel = TournamentPreviewBuilder.MarkLabel(c.Mark, stage),
                     IsFavorite = c.Mark == ContenderMark.Favorite,
                     IsManager = idByName.TryGetValue(c.Name, out var cid) && cid == KokoSim.Unity.Shell.NationService.ManagerSchoolId,
+                    IsCentury = idByName.TryGetValue(c.Name, out var centuryId) && IsCentury(d.Kind, centuryId),
                     Name = c.Name,
                     TierLetter = c.Tier.ToString(),
                     SeedLabel = TournamentPreviewBuilder.SeedLabel(c.Mark, c.Seed, stage),
@@ -245,6 +251,7 @@ namespace KokoSim.Unity.Tournament
                 Tag = "総合 " + excerpt.Tier + " ／ " + excerpt.SeedLabel,
                 Sub = history + excerpt.TeamBlurb,
                 StatsCaption = GamesCaption(book, scope),
+                IsCentury = IsCentury(d.Kind, school.Id),
                 Batting = excerpt.Rating.Batting,
                 Pitching = excerpt.Rating.Pitching,
                 Defense = excerpt.Rating.Defense,
@@ -409,6 +416,14 @@ namespace KokoSim.Unity.Tournament
         }
 
         /// <summary>
+        /// センバツの21世紀枠で選ばれた校か（issue #1937）。印を出すのはセンバツの展望だけ＝夏の甲子園や
+        /// 秋の大会では同じ校でも出さない。選ばれた校は選考の時点で控えた <c>GameSession.SenbatsuCenturyIds</c> から引く。
+        /// </summary>
+        public static bool IsCentury(TK kind, int schoolId)
+            => kind == TK.SenbatsuKoshien
+               && KokoSim.Unity.Shell.GameSession.Current.SenbatsuCenturyIds.Contains(schoolId);
+
+        /// <summary>
         /// センバツ本戦の出場校名簿（<see cref="BuildEntrants"/> のセンバツ版）。夏と違い分割区画
         /// （北北海道/南北海道等）の概念が無く1校=1都道府県なので県IDがそのまま JIS 順（北→南）になる
         /// （<see cref="PrefectureNames.JisOrder"/> は県IDを添字とする配列＝県ID自体が既に北から南への通し番号）。
@@ -430,6 +445,7 @@ namespace KokoSim.Unity.Tournament
                     TierLetter = ScoutedTier(s).ToString(),
                     AppearanceLabel = string.IsNullOrEmpty(label) ? "出場" : label,
                     IsManager = s.Id == managerId,
+                    IsCentury = IsCentury(TK.SenbatsuKoshien, s.Id),
                     RegionOrder = s.PrefectureId,
                 });
             }

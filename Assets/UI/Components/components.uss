@@ -2919,6 +2919,21 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     padding: 0;
 }
 
+/* ═══ CenturyMark（センバツの21世紀枠の印・issue #1937）═══
+   墨の1px枠で囲んだ「21世紀枠」（2026-12-08 オーナー決定の案B）。校名の右に置き、名簿の一覧・1校の見出し・
+   展望カードで同じ形。面は塗らない＝並んでも名簿の主役にならない。 */
+.century-mark {
+    flex-shrink: 0;
+    margin: 0 0 0 var(--sp-2);
+    padding: 0 var(--sp-2);
+    -unity-text-align: middle-center;
+    font-size: var(--fs-cap);
+    color: var(--tx-1);
+    border-width: 1px;
+    border-color: var(--ink);
+    white-space: nowrap;
+}
+
 /* ═══ SkillChip / SkillChips（特殊能力の名前チップ・issue #738）═══
    選手詳細・比較カード・試合中HUDで同じ部品。説明はホバー（tooltip）。字の高さを固定して行高を揃える
    （和文の行箱は級数の倍近くある＝詰めるには箱の高さを明示する）。 */

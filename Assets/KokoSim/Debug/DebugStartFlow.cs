@@ -209,6 +209,11 @@ namespace KokoSim.Unity.Debugging
             }
             GameSession.Current.SetPendingSenbatsuField(
                 ids, GameSession.Current.PendingSenbatsuJinguRegion, result == DebugSenbatsuResult.Century);
+            // 大会展望の「21世紀枠」の印（issue #1937）も選考結果に揃える＝自校は21世紀枠のときだけ印が付く。
+            var century = new List<int>(GameSession.Current.SenbatsuCenturyIds);
+            century.RemoveAll(id => !ids.Contains(id) || id == manager);
+            if (result == DebugSenbatsuResult.Century) century.Add(manager);
+            GameSession.Current.SetSenbatsuCenturyIds(century);
             report.Notes.Add("センバツの選考結果: " + result);
         }
 

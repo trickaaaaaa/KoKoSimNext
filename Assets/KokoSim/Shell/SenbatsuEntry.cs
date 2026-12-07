@@ -62,6 +62,9 @@ namespace KokoSim.Unity.Shell
             var fieldIds = field.Select(s => s.Id).ToList();
             var managerIsCentury = field.Any(s => s.Id == ManagerSchoolId) && generalOnly.All(s => s.Id != ManagerSchoolId);
             GameSession.Current.SetPendingSenbatsuField(fieldIds, jinguChampionRegion, managerIsCentury);
+            // 21世紀枠で選ばれた校＝一般選考（＋神宮枠）に居ない出場校。大会展望の印に使う（issue #1937）。
+            var generalIds = new HashSet<int>(generalOnly.Select(s => s.Id));
+            GameSession.Current.SetSenbatsuCenturyIds(fieldIds.Where(id => !generalIds.Contains(id)));
 
             // 選出校の地区大会成績を背景で打ち直す（設計書05 §1.5b）。選考発表までに終わっていれば
             // 「選手一人一人の地区大会成績」が実測で埋まる。終わっていなくても進行は止まらない（読み物なので）。

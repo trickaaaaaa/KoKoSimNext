@@ -397,6 +397,14 @@ namespace KokoSim.Unity.Shell
         /// 一般選考で選ばれた年は false。<see cref="SenbatsuEntry.Announce"/> が読んで専用の会話を出し分ける。</summary>
         public bool PendingSenbatsuManagerIsCentury { get; private set; }
 
+        /// <summary>直近のセンバツで21世紀枠で選ばれた校の校ID（issue #1937）。大会展望・パンフレットの「21世紀枠」の印に使う。
+        /// 選考（<see cref="SenbatsuEntry.ContinueFrom"/>）で書き、次の年の選考まで持つ＝発表から大会が終わるまで印を出せる。</summary>
+        public List<int> SenbatsuCenturyIds { get; private set; } = new List<int>();
+
+        /// <summary>21世紀枠で選ばれた校を控える（issue #1937）。</summary>
+        public void SetSenbatsuCenturyIds(IEnumerable<int> ids)
+            => SenbatsuCenturyIds = ids != null ? new List<int>(ids) : new List<int>();
+
         // ===== 発表済み・開幕週待ちのセンバツ（issue #1864） =====
         // 選考発表週（第42週）は発表の場面だけを出して通常モードに戻り、開幕日（既定3月19日）が入る
         // 暦週になったら大会モード（自校選出）／観るだけのセンバツ（選外・非候補）へ入る。その間の控え。
@@ -1567,6 +1575,7 @@ namespace KokoSim.Unity.Shell
             s.PendingSenbatsuFieldIds = new List<int>(PendingSenbatsuFieldIds);
             s.PendingSenbatsuJinguRegion = PendingSenbatsuJinguRegion;
             s.PendingSenbatsuManagerIsCentury = PendingSenbatsuManagerIsCentury;
+            s.SenbatsuCenturyIds = new List<int>(SenbatsuCenturyIds);
             s.PendingSenbatsuOpeningFieldIds = new List<int>(PendingSenbatsuOpeningFieldIds);
             s.PendingSenbatsuOpeningTitle = PendingSenbatsuOpeningTitle;
             s.PendingSenbatsuOpeningYearIndex = PendingSenbatsuOpeningYearIndex;
@@ -1696,6 +1705,8 @@ namespace KokoSim.Unity.Shell
                 ? new List<int>(s.PendingSenbatsuFieldIds) : new List<int>();
             PendingSenbatsuJinguRegion = s.PendingSenbatsuJinguRegion ?? "";
             PendingSenbatsuManagerIsCentury = s.PendingSenbatsuManagerIsCentury;   // 旧セーブは既定false（一般選考扱い）
+            SenbatsuCenturyIds = s.SenbatsuCenturyIds != null
+                ? new List<int>(s.SenbatsuCenturyIds) : new List<int>();   // 旧セーブは空＝印なし（issue #1937）
             // 開幕週待ちの控え（issue #1864）。旧セーブには無いので null→空（控えなし）で読む。
             PendingSenbatsuOpeningFieldIds = s.PendingSenbatsuOpeningFieldIds != null
                 ? new List<int>(s.PendingSenbatsuOpeningFieldIds) : new List<int>();
@@ -1812,6 +1823,7 @@ namespace KokoSim.Unity.Shell
             PendingSenbatsuFieldIds = new List<int>();
             PendingSenbatsuJinguRegion = "";
             PendingSenbatsuManagerIsCentury = false;
+            SenbatsuCenturyIds = new List<int>();
             PendingSenbatsuOpeningFieldIds = new List<int>();
             PendingSenbatsuOpeningTitle = "";
             PendingSenbatsuOpeningYearIndex = 0;

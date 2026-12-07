@@ -121,6 +121,7 @@ public static class SaveCodec
             .Add("senbatsu", TournamentSaves.ToJson(s.Senbatsu))
             .Add("pendingSenbatsuFieldIds", IntsToJson(s.PendingSenbatsuFieldIds))
             .Add("pendingSenbatsuJinguRegion", s.PendingSenbatsuJinguRegion)
+            .Add("senbatsuCenturyIds", IntsToJson(s.SenbatsuCenturyIds))
             .Add("pendingSenbatsuOpeningFieldIds", IntsToJson(s.PendingSenbatsuOpeningFieldIds))
             .Add("pendingSenbatsuOpeningTitle", s.PendingSenbatsuOpeningTitle)
             .Add("pendingSenbatsuOpeningYearIndex", s.PendingSenbatsuOpeningYearIndex)
@@ -770,6 +771,9 @@ public static class SaveCodec
             LastRegionalPlacementIds = IntsFromJson(root.Arr("lastRegionalPlacementIds")),
             LastJinguChampionId = NullableIntFromJson(root, "lastJinguChampionId"),
             PendingSenbatsuJinguRegion = root.Has("pendingSenbatsuJinguRegion") ? (root.Str("pendingSenbatsuJinguRegion") ?? "") : "",
+            // 21世紀枠で選ばれた校（issue #1937）は版を上げず追加。旧セーブに無ければ空＝印なしで読む。
+            SenbatsuCenturyIds = root.Has("senbatsuCenturyIds")
+                ? IntsFromJson(root.Arr("senbatsuCenturyIds")) : new List<int>(),
             // 開幕週待ちの控え（issue #1864）は版を上げず追加。旧セーブに無ければ「控えなし」で読む。
             PendingSenbatsuOpeningFieldIds = root.Has("pendingSenbatsuOpeningFieldIds")
                 ? IntsFromJson(root.Arr("pendingSenbatsuOpeningFieldIds")) : new List<int>(),

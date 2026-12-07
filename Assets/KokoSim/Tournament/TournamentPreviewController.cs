@@ -601,7 +601,16 @@ namespace KokoSim.Unity.Tournament
             // 校名は明朝（書体3役ルール: 校名・人名は .f-display）。
             var name = Cell(r.SchoolName, "tp-ec--name");
             name.AddToClassList("f-display");
-            row.Add(name);
+            if (r.IsCentury)
+            {
+                // 21世紀枠の印は校名の右（issue #1937）。校名の欄を器にして、校名＋印を横に組む。
+                var box = new VisualElement();
+                box.AddToClassList("tp-ec--namebox");
+                box.Add(name);
+                box.Add(UiComponents.CenturyMark());
+                row.Add(box);
+            }
+            else row.Add(name);
 
             var rank = new VisualElement();
             rank.AddToClassList("tp-ec--rank");
@@ -642,6 +651,13 @@ namespace KokoSim.Unity.Tournament
             if (r == null) return;
 
             SetText("tp-ed-name", r.SchoolName);
+            var head = _root.Q<VisualElement>("tp-ed-head");
+            if (head != null)
+            {
+                // 見出しの校名の右に21世紀枠の印（issue #1937）。選び直すたびに付け直す。
+                foreach (var m in head.Query<Label>(className: "century-mark").ToList()) m.RemoveFromHierarchy();
+                if (r.IsCentury) head.Add(UiComponents.CenturyMark());
+            }
             SetText("tp-ed-tag", r.Tag + " ／ " + r.StatsCaption);
             SetText("tp-ed-blurb", r.Sub);
 
@@ -731,6 +747,7 @@ namespace KokoSim.Unity.Tournament
             sub.AddToClassList("tp-team-sub");
             // 校名は常に太明朝＝SchoolName 部品（設計書16 §1 のシグネチャ規則）。
             sub.Add(UiComponents.SchoolName(c.Name));
+            if (c.IsCentury) sub.Add(UiComponents.CenturyMark());   // 21世紀枠の印は校名の右（issue #1937）
             var chip = UiComponents.RankChipLegacy(c.TierLetter);
             chip.text = "総合 " + c.TierLetter;
             chip.AddToClassList("tp-team-sub__rank");

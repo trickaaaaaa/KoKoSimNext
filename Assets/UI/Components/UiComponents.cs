@@ -635,6 +635,19 @@ namespace KokoSim.Unity.Components
             return row;
         }
 
+        // ===== CenturyMark（センバツの21世紀枠の印・issue #1937） =====
+
+        /// <summary>
+        /// 「21世紀枠」の印（墨の1px枠で囲んだ文字・2026-12-08 オーナー決定の案B）。校名の右に置く。
+        /// 出場校名簿の一覧・選んだ1校の見出し・「優勝争いの構図」のカードで同じ形（パンフレットHTMLも同じ見た目）。
+        /// </summary>
+        public static Label CenturyMark()
+        {
+            var mark = new Label("21世紀枠");
+            mark.AddToClassList("century-mark");
+            return mark;
+        }
+
         // ===== SkillChip / SkillChips（特殊能力の名前チップ・issue #738） =====
 
         /// <summary>特殊能力1つの名前チップ。説明はホバー（tooltip）で出す。選手詳細の名前表示もこれ。</summary>

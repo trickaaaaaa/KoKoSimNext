@@ -55,6 +55,7 @@ namespace KokoSim.Unity.Tournament
                 new TournamentPamphletHtml.School { Block = Block("丙高", "E") },
                 new TournamentPamphletHtml.School { Block = Block("丁高", "G") },
             };
+            schools[2].Block.IsCentury = true;   // 21世紀枠の印（issue #1937）
 
             BracketSlot S(string n, bool w = false, int? sc = null, bool m = false) => new BracketSlot(n, m, w, sc);
             var bv = new TournamentBracketView("テスト", new List<BracketMatch>(), null, false, false, new List<BracketRound>
@@ -85,6 +86,9 @@ namespace KokoSim.Unity.Tournament
             Check(!html.Contains("未定"), "「未定」を書かない");
             Check(html.Contains("<tspan class=\"cap\">優勝</tspan></text>"), "優勝校が決まるまで名前を出さない");
             Check(html.Contains("background:#E19900") && html.Contains(">S</span>"), "ランクはレター＋色の併記");
+            Check(html.Contains("<span class=\"nm\">丙高</span><span class=\"cm\">21世紀枠</span>"), "索引: 21世紀枠の校は校名の右に印");
+            Check(html.Contains("<h3>丙高</h3><span class=\"cm\">21世紀枠</span>"), "登録メンバー表の見出し: 21世紀枠の校は校名の右に印");
+            Check(System.Text.RegularExpressions.Regex.Matches(html, "class=\"cm\">21世紀枠").Count == 2, "印は21世紀枠の校だけ（索引＋見出しの2か所）");
             Check(!html.Contains("<script") && !html.Contains("@font-face") && !html.Contains("<link") && !html.Contains("<img"),
                 "単一ファイル完結（script/link/img/@font-face なし）");
 
