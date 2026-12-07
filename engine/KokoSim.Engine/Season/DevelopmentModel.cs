@@ -106,7 +106,16 @@ public static class DevelopmentModel
                 else
                     ApplyExp(p, mainAbility, delta, c, overflow: true);
                 // 練習で伸びる隠し能力（issue #2058）: このメニューで伸びる行へ、主効果の exp の一部を注ぐ。
-                ApplyHiddenTraitGrowth(p, menu, delta, c);
+                ApplyHiddenTraitGrowth(p, menu, _ => delta, c);
+            }
+            else
+            {
+                // 主効果が隠し能力だけのメニュー（素振り＝スイングスピード・issue #2044）: 見える主効果と同じ式の exp を、
+                // その行が借りる能力（成長タイプ・指導）で作って注ぐ。伸びる行が無いメニューは何もしない。
+                ApplyHiddenTraitGrowth(p, menu, ability => common * scale * focusBonus
+                    * stages.Coefficient(p.GrowthTypeFor(ability), stageIndex) * slowStarter
+                    * CoachAdj(ability, coaching, c, receptivity, baselineFactor)
+                    * IndividualCoachingBonus(ability, p, coaching, c, receptivity, baselineFactor), c);
             }
             foreach (var subAbility in eff.Subs)
             {
@@ -434,17 +443,19 @@ public static class DevelopmentModel
 
     /// <summary>
     /// 練習で伸びる隠し能力（<see cref="Players.HiddenTraitGrowth"/>・issue #2058 で土台）。<paramref name="menu"/> で伸びる行へ、
-    /// 主効果の exp（個体差の倍率を掛ける前の <paramref name="delta"/>）×割合を、その行が借りる能力の個体差の倍率で掛けて注ぐ。
+    /// 主効果の exp（個体差の倍率を掛ける前・<paramref name="deltaFor"/> にその行が借りる能力を渡して得る。見える主効果のあるメニューは
+    /// その exp・主効果が隠し能力だけのメニューは借りる能力で作った exp）×割合を、その行が借りる能力の個体差の倍率で掛けて注ぐ。
     /// 必要expは Lv の能力ならその値・Lv の差分なら借りる能力の Lv＋差分の物差しで引き、段（<see cref="Players.HiddenTraitDefinition.Step"/>）ずつ上げる。
     /// 上限に届いたら余りは捨てる。鍛える球種だけの行（球種ごとの制球）は、鍛える球種にその球種を選んだ週だけ。乱数は使わない。
     /// 伸びる行が無いメニューは何もしない＝従来と1ビット一致。
     /// </summary>
-    internal static void ApplyHiddenTraitGrowth(DevelopingPlayer p, TrainingMenu menu, double delta, TrainingCoefficients c)
+    internal static void ApplyHiddenTraitGrowth(DevelopingPlayer p, TrainingMenu menu, Func<AbilityKind, double> deltaFor, TrainingCoefficients c)
     {
-        if (delta <= 0.0) return;
         foreach (var d in Players.HiddenTraitCatalog.All)
         {
             if (d.Growth is not { } g || g.Menu != menu) continue;
+            var delta = deltaFor(g.ExpAs);
+            if (delta <= 0.0) continue;
             if (g.FocusedPitchOnly && (d.Pitch is not { } pitch || p.BreakingBallFocus != pitch || FocusedLearnedPitchIndex(p) is null)) continue;
             var factor = g.Factor(c);
             var max = g.Max(c);

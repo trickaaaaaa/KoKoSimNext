@@ -588,6 +588,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | pitcher_groundball（ゴロ・フライを打たせる・#2056） | 打たれた打球の角度の中心から投手の値[°]を引く（`ContactModel.Resolve`・打者の弾道の項の隣＝和になる形）。＋＝ゴロ | PB15 被LA ↓、PB7 被FB% ↓、PB6 被GB% ↑、相手得点 ↓ |
 | pitcher_attack（攻め・かわし・#2061） | 狙いの中心を真ん中寄り（高い＝攻め）／四隅寄り（低い＝かわし）へ（`PitchSelection.Select`）。広さ（制球の倍率）は変えない。Lv・入口は投球 | PC9 Zone% ↑、D15 BB/9 ↓、PC8 F-Strike% ↑、PC4 被 Contact% ↑ |
 | pitcher_control_shape（制球の形・#2057） | 投球の散らばりの縦÷横の比 r（`ControlScatter.Sample` の1か所）。縦σ＝σ×√r×g・横σ＝σ÷√r×g、g＝r^α（四球率を揃える補正・側ごとの α）。広さの平均と狙い（配球）は変えない | E12 縦外れ率 ↑、D15 BB/9 不変（yaml の `invariant`） |
+| swing_speed（スイングスピード・#2044） | A: 満初速のパワーの項に倍率 m＝1＋k1×d（`ContactModel.MaxExitVelocityKmh`・折れ線の境目は動かさない）。B: 反応球速が 121.5km/h を超える球だけ、コンタクトの質に k2×d×(反応球速−121.5)（`SwingSpeed.FastBallQualityShift`）。d＝効き(S)−効き(50)（入口は打撃）。遅い球・打球方向は変えない | B13 Exit Velocity ↑、B4 Hard-Hit% ↑、B13@G17.Fast（速い球の初速）↑。パワーとは速い球と遅い球の初速の差で見分ける |
 | 球種ごとの制球（#2058）: pitcher_pitch_control_twoseam・pitcher_pitch_control_cutter・pitcher_pitch_control_slider・pitcher_pitch_control_curve・pitcher_pitch_control_fork・pitcher_pitch_control_changeup・pitcher_pitch_control_shuuto・pitcher_pitch_control_sinker | その球種の球だけ、σ を出す前の制球（実効・本来の両方）に差分[表示Lv]を足す（`ControlScatter.PitchControl`・`AtBatSession`）。制球の形（#2057）の比はその後に掛ける。狙い（配球AI）は変えない。ストレートは基準0 | F8@G14.〈球種〉ストライク率 ↑、F16@G14.〈球種〉四球率 ↓ |
 | pitcher_arm_deception（腕の振り・#2062） | 変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）と空振りの対数オッズ（`ContactModel.WhiffProbability`）に足す。変化量（弾道）は変えない | PC7@G16 SwStr%（対変化球）↑、PC3@G16 O-Swing%（対変化球）↑、PC7@G15（対ストレート）不変（yaml の `invariant`・#2119） |
 | pitcher_spin_efficiency（回転効率・#2054） | 変化に使う回転数＝回転数×(1＋値/100)（`PitchSpinModel.MovementSpin`・`AtBatSession.SpinForPlan`）。判定の特徴量の表と観測の弾道（3D）が同じ回転を引く。記録する回転数（E2・F5）は変えない | E11 Movement/Spin ↑、E9 Pitch Movement ↑、E2 不変（yaml の `invariant`・#2119）、相手得点 ↓ |
@@ -767,6 +768,28 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
   全部を変化球練習に振ると +5／+9／+13。制球が低いほど必要expが軽く速く伸びる（制球30・全部で1年 +10）。均等・ほかのメニューでは伸びない＝
   `growth-shape`（プリセットは鍛える球種を選ばない）では0で、ほかの能力との相関は無い。
 
+スイングスピード（swing_speed・#2044・2026-12-07 オーナー決定・入口は打撃）:
+- **持ち方**: 定義表 `HiddenTraitCatalog.SwingSpeed`（打者・Lv・平均50・Fork 0x2044・1Lv 刻み）。生成は N(50, 10Lv)、±20 で打ち切り
+  （`roster: batter_swing_speed_sigma_lv`・`_clip_lv` と C#既定）。**練習で上げる能力**（2026-12-07 オーナー）＝生まれつきの差は小さめにし、
+  差は主に素振りで付ける（出発点の σ 13・±26 から下げ、伸びを倍にした）。特殊能力「速球打ち」を置き換えた（設計書10 §2.1）。
+- **効く所**（`Match/Batting/SwingSpeed.cs`・`ContactModel.Resolve`）: d＝`effect.Batting(Lv) − effect.Batting(50)`。
+  - A（打球初速）: 満初速＝143.5＋m×（0.5×パワー＋0.75×max(0, パワー−60)）、m＝1＋0.008×d（`batting: swing_speed_exit_per_lv`）。
+    パワーの項全体に掛ける＝境目は動かさず、非力な打者への効きは小さく強打者ほど大きい（オーナー決定）。
+  - B（速い球に差し込まれない）: 反応球速が 121.5km/h（`swing_speed_fast_ref_kmh`）を超える球だけ、コンタクトの質に
+    0.00015×d×(反応球速−121.5)（`swing_speed_fast_quality_per_lv_kmh`）。遅い球は変えない（#2047 緩急への強さと分ける）。
+    当初案（2026-12-07 承認）は「振り遅れ（タイミングのズレ）の傾きを、遅れる側だけ緩める」だったが、ズレは打球方向にしか効かず、
+    20→80 で速い球の Pull% が +0.1 ポイントしか動かなかった＝パワーと見分ける単独の効き先にならないので、同日のオーナー決定でこの形に替えた。
+  - d＝0（平均・持っていない打者）はどちらも掛けない＝1ビットも変わらない。
+- **育ち方**: 素振り（`TrainingMenu.SwingPractice`）の主効果（`HiddenTraitGrowth`・#2058 の土台）。量は見える主効果と同じ式の exp ×
+  `training: hidden_swing_speed_exp_factor`（2.0）、成長タイプ・指導・個体差の倍率はパワーのものを借りる。上限 90（`hidden_swing_speed_max_lv`）。
+  使い捨ての測定（全能力30・残りを打撃）: 素振り50%で 50→61／68／75（1〜3年）＝長打50%のパワー 30→41／50／56 とほぼ同じ速さ。
+  素振り25%で 56／61／65、全部で 71／82／91。係数 1.0 だと50%で 3年 +15 しか伸びなかった（必要expが Lv 50 の物差しで重い）。
+  プリセットは素振りを含まない＝委任・プリセットのまま鍛えた選手は伸びない（プレイヤーが選んで振る練習）。主効果が隠し能力だけのメニューは、見える主効果と同じ式の exp を借りる能力で作る（`DevelopmentModel`）。
+- **トレース**: in `swing_speed`（台帳の物差し＝表示＋Δ）、mid `swing_speed_exit_mult`（m）・`swing_speed_quality_shift`（その球の質の上乗せ）。
+- **主指標**: B13 Exit Velocity ↑・B4 Hard-Hit% ↑・B13@G17.Fast ↑。
+- **掃引**（`ability-sweep --metrics --steps 2`・1000試合×seed42・20→80）: 自軍得点 +2.18（パワー +6.27）、B13 133.5→139.6（+6.2）、B4 23.6%→40.8%、
+  B13@G17.Fast +9.0・B13@G17.Slow +5.0。パワーは Fast +14.7・Slow +14.7（同じ）＝速い球と遅い球の初速の差（スイングスピード +4.0・パワー 0）で見分ける。
+
 回転効率（pitcher_spin_efficiency・#2054・2026-12-05・入口は通さない＝物理量 %）:
 - **持ち方**: 定義表 `HiddenTraitCatalog.SpinEfficiency`（投手・物理量・単位 %・＋＝よく曲がる・Fork 0x2054・0.1% 刻み）。生まれつき（練習・実戦で伸びない）。
 - **効く所**: 変化に使う回転＝回転ベクトル×(1＋値/100)（`PitchSpinModel.MovementSpin`・向きは変えない）。`AtBatSession.SpinForPlan` で掛ける＝
@@ -828,7 +851,6 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 
 | 候補 | issue | 効き先（案） | 主指標の候補 | 注意 |
 |---|---|---|---|---|
-| スイングスピード | #2044 | 打球初速（パワー×スイングスピード）・振り出しを遅らせられる時間（単独） | B13・B4／速い球に対する C4・C7・B12 | 速球打ちを置き換える。掛け算だけだと積しか読めないので、振り出しの効きで見分ける |
 | 積極性 | #2046 | ゾーン内・早いカウントのスイング確率 | C1・C2・初球を振った割合・A16 | 初球から振るを置き換える。選球眼の Z-Swing の効きを移すかを決める |
 | 緩急への強さ | #2047 | 前の球との球速差によるタイミングのズレ | 球速差の大きい球の C4・C7 | 投手の緩急の幅と対。スイングスピード（球速そのもの）とは分ける |
 | 変化球対応 | #2048 | 変化球の空振り・ボール球を振る確率 | 変化球の C4・C7・C3 | 変化球打ちを置き換える。投手の腕の振りと対 |

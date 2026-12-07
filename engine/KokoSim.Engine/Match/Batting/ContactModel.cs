@@ -252,16 +252,22 @@ public static class ContactModel
         // フェア: コンタクト品質 → 初速・角度・方向。バレル(品質>1)で満初速を少し越える。
         // 投手側の寄与（球速/制球/キレ）が入るため、同じ打者でも「打たせて取る」投手には弱い打球になる。
         // 球種の慣れ（設計書02 §2.3b 案A・issue #836）: 同じ球種を連投されるほど打球の質も上がる。
+        // スイングスピード（issue #2044）: 効きの入口（打撃）を通した平均からの実効Lvの差。効き先A（満初速）と B（速い球の質）で使う。
+        var swingLv = SwingSpeed.EffectLv(batter, coeff.AbilityEffect);
         var quality = MathUtil.Clamp(
             coeff.QualityMean + coeff.QualityContactSlope * (batter.Contact - 50)
                 + PitcherContactQualityBias(plan, features, coeff)
                 + coeff.PitchFamiliarityQualityPerLevel * PitchFamiliarityEffect(pitchFamiliarityLevel, plan.PitchRank, coeff)
                 // つなぎの打撃（設計書10 §2.1・issue #907）: 走者ありで打球が少し弱くなる。スキルなしは0＝恒等。
                 + skillMods.QualityShift
+                // スイングスピード（issue #2044・効き先B・2026-12-07 オーナー決定）: 速い球だけ、差し込まれずに芯で捉える。
+                // 平均の打者・遅い球は0＝恒等。乱数は引かない。
+                + SwingSpeed.FastBallQualityShift(swingLv, plan.ReactionKmh, coeff)
                 + rng.NextGaussian(0, coeff.QualitySigma),
             QualityMin, coeff.QualityMax);
 
-        var maxExitKmh = MaxExitVelocityKmh(batter.Power, coeff);
+        // スイングスピード（issue #2044・効き先A）: パワーの項に倍率。平均の打者は 1.0＝今と1ビットも同じ。
+        var maxExitKmh = MaxExitVelocityKmh(batter.Power, coeff, SwingSpeed.ExitMultiplier(swingLv, coeff));
         var veloFactor = VeloFactor(quality, coeff);
         var exitMps = maxExitKmh * veloFactor / 3.6;
         // 球の重さ（issue #2055・投手の隠し能力）: 当てられた打球の初速だけを落とす（＋＝重い）。満初速（Hard／Med／Soft の物差し）は
@@ -343,6 +349,16 @@ public static class ContactModel
     public static double MaxExitVelocityKmh(double power, BattingCoefficients coeff)
         => coeff.ExitVeloInterceptKmh + power * coeff.ExitVeloPerPower
             + coeff.ExitVeloPowerBonusPerPower * System.Math.Max(0.0, power - coeff.ExitVeloPowerBonusThreshold);
+
+    /// <summary>
+    /// スイングスピードの倍率 <paramref name="swingMultiplier"/>（issue #2044・効き先A・2026-12-07 オーナー決定）を、パワーの項
+    /// （傾き×パワー＋上乗せ×max(0, パワー−境目)）全体に掛けた満初速。境目は動かさない。倍率 1.0 は上の式そのもの（1ビット一致）。
+    /// </summary>
+    public static double MaxExitVelocityKmh(double power, BattingCoefficients coeff, double swingMultiplier)
+        => swingMultiplier == 1.0
+            ? MaxExitVelocityKmh(power, coeff)
+            : coeff.ExitVeloInterceptKmh + swingMultiplier * (power * coeff.ExitVeloPerPower
+                + coeff.ExitVeloPowerBonusPerPower * System.Math.Max(0.0, power - coeff.ExitVeloPowerBonusThreshold));
 
     /// <summary>
     /// コンタクト品質→初速係数（満初速に対する比）。基本は直線 min + (1−min)·品質。

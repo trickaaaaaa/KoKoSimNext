@@ -77,17 +77,7 @@ public sealed class SkillReviewTests
         },
     };
 
-    // ===== 速球打ち・変化球打ち =====
-
-    [Fact]
-    public void ForPitch_FastballHitter_OnlyOnFastballFamily()
-    {
-        var mods = BatterMods(Skill.FastballHitter);
-        var b = new BatterAttributes { Contact = 50, Discipline = 50 };
-        Assert.Equal(56, mods.ForPitch(b, PitchType.Fastball).Contact);
-        Assert.Equal(56, mods.ForPitch(b, PitchType.TwoSeam).Contact);
-        Assert.Same(b, mods.ForPitch(b, PitchType.Slider));
-    }
+    // ===== 変化球打ち（速球打ちは外した・issue #2044＝スイングスピードが担う） =====
 
     [Fact]
     public void ForPitch_BreakingBallHitter_OnlyOnBreakingBalls()
@@ -98,16 +88,6 @@ public sealed class SkillReviewTests
         var s = mods.ForPitch(b, PitchType.Fork);
         Assert.Equal(55, s.Contact);
         Assert.Equal(56, s.Discipline);
-    }
-
-    [Fact]
-    public void FastballHitter_StrikesOutLess_AndHitsMore_AgainstFastballs()
-    {
-        var b = BatterAttributes.LeagueAverage;
-        var plain = Run(b, FastballOnly, SkillPlayMods.None);
-        var skilled = Run(b, FastballOnly, BatterMods(Skill.FastballHitter));
-        Assert.True(skilled.KRate < plain.KRate, $"K% {skilled.KRate:P2} < {plain.KRate:P2}");
-        Assert.True(skilled.Avg > plain.Avg, $"打率 {skilled.Avg:F3} > {plain.Avg:F3}");
     }
 
     [Fact]
@@ -375,6 +355,7 @@ public sealed class SkillReviewTests
     [InlineData("MasterCatcher", false, default(Skill))]
     [InlineData("SubmarineMastery", false, default(Skill))]
     [InlineData("DeceptiveBall", false, default(Skill))]
+    [InlineData("FastballHitter", false, default(Skill))]
     [InlineData("0", false, default(Skill))]
     [InlineData("", false, default(Skill))]
     public void TryParseSaved_RenamesOrSkips(string name, bool ok, Skill expected)
@@ -395,7 +376,7 @@ public sealed class SkillReviewTests
         { Skill.ClutchPitcher, Skill.ChokePitcher, Skill.QuickDelivery, Skill.SlowDelivery, Skill.Fireman, Skill.ShakyStart };
 
     private static readonly Skill[] NewBatting =
-        { Skill.ClutchHitter, Skill.ChokeHitter, Skill.FastballHitter, Skill.BreakingBallHitter, Skill.OppositeFieldHitter, Skill.TeamBatting };
+        { Skill.ClutchHitter, Skill.ChokeHitter, Skill.BreakingBallHitter, Skill.OppositeFieldHitter, Skill.TeamBatting };
 
     [Fact]
     public void Generation_PitchingSkillsGoToPitchers_BattingSkillsToFielders()

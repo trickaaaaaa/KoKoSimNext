@@ -801,6 +801,8 @@ public sealed class AtBatSession
             .Add(HiddenTraitCatalog.ControlShape.Id, HiddenInSigma(HiddenTraitCatalog.ControlShape));   // 制球の形（#2057）: 台帳の物差し（生成のσ＝ln1.25）
         // 球種ごとの制球（#2058）: 台帳の物差し（生成のσ＝8Lv）。8球種ぶん。
         foreach (var d in HiddenTraitCatalog.PitchControls) bag.Add(d.Id, HiddenInSigma(d));
+        // スイングスピード（#2044）: 台帳の物差し（表示＋Δ）。
+        bag.Add(HiddenTraitCatalog.SwingSpeed.Id, _batting.AbilityEffect.Phys(b.Hidden.Get(HiddenTraitCatalog.SwingSpeed)));
         return bag;
     }
 
@@ -834,7 +836,11 @@ public sealed class AtBatSession
             // 制球の形（issue #2057）: 縦÷横の散らばりの比 r（散布の縦σ＝σ×√r×g・横σ＝σ÷√r×g）。
             .Add("control_shape_ratio", ControlShapeRatio())
             // 球種ごとの制球（issue #2058）: この球種の差分[表示Lv]（σ を出す前の制球に足す・ストレートは0）。
-            .Add("pitch_control_offset_lv", PitchControlOffset(plan.Type));
+            .Add("pitch_control_offset_lv", PitchControlOffset(plan.Type))
+            // スイングスピード（issue #2044）: 満初速のパワーの項の倍率（A）と、この球の質の上乗せ（B・速い球だけ）。
+            .Add("swing_speed_exit_mult", SwingSpeed.ExitMultiplier(SwingSpeed.EffectLv(_batterThisPitch, _batting.AbilityEffect), _batting))
+            .Add("swing_speed_quality_shift",
+                SwingSpeed.FastBallQualityShift(SwingSpeed.EffectLv(_batterThisPitch, _batting.AbilityEffect), plan.ReactionKmh, _batting));
         if (pitchout || _lastPitchFeatures is not { } features) return bag;
 
         bag.Add("whiff_p", ContactModel.WhiffProbability(

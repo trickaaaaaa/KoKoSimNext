@@ -180,6 +180,19 @@ namespace KokoSim.EditorTests
             Assert.AreEqual("テンプレ1", state.BuildView().ActiveTemplate);
         }
 
+        /// <summary>素振り（issue #2044）は打撃系の最後＝ゴロ打撃の直後に並ぶ。主効果（スイングスピード）は見えない能力なので名前を出さない。</summary>
+        [Test]
+        public void SwingPractice_FollowsGroundBallHitting_WithoutNamingItsHiddenEffect()
+        {
+            var slots = OpenFirst().BuildView().SelectedSlots;
+            var i = slots.FindIndex(s => s.Menu == TrainingMenu.SwingPractice);
+            Assert.GreaterOrEqual(i, 1, "素振りが練習メニューに無い");
+            Assert.AreEqual(TrainingMenu.GroundBallHitting, slots[i - 1].Menu);
+            Assert.AreEqual("素振り", slots[i].MenuJp);
+            Assert.AreEqual("振", slots[i].Icon);
+            Assert.AreEqual("", slots[i].MainEffectJp);
+        }
+
         [Test]
         public void RowChips_HaveShortNames_AndAlternateDefenseShade()
         {

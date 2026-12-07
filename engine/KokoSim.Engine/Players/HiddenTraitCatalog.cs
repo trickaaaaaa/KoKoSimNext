@@ -160,6 +160,20 @@ public static class HiddenTraitCatalog
             c => c.HiddenPitchControlExpFactor, c => c.HiddenPitchControlMaxLv, FocusedPitchOnly: true),
     }).ToArray();
 
+    /// <summary>
+    /// スイングスピード（打者・Lv・issue #2044・2026-12-07 オーナー決定）。高い＝バットが速い。効きは2つ（<see cref="Match.Batting.SwingSpeed"/>・
+    /// 効きの入口は打撃）: A＝満初速のパワーの項に倍率（強打者ほど効く）・B＝速い球だけコンタクトの質を上げる（差し込まれない・遅い球は変えない）。
+    /// 素振りの主効果で伸びる（上限は生成の打ち切りの上側）。特殊能力「速球打ち」を置き換えた。
+    /// </summary>
+    public static readonly HiddenTraitDefinition SwingSpeed = new(
+        "swing_speed", "打者:スイングスピード", HiddenTraitRole.Batter, HiddenTraitKind.Level, AbilityEntry.Batting,
+        AbilityCatalog.LvUnit, 0x2044UL, 1.0,
+        c => c.BatterSwingSpeedSigmaLv, c => c.BatterSwingSpeedClipLv)
+    {
+        Growth = new HiddenTraitGrowth(TrainingMenu.SwingPractice, AbilityKind.Power,
+            c => c.HiddenSwingSpeedExpFactor, c => c.HiddenSwingSpeedMaxLv),
+    };
+
     /// <summary>その球種の制球の差分の行。ストレート（基準）は null。</summary>
     public static HiddenTraitDefinition? PitchControlOf(PitchType type)
     {
@@ -184,7 +198,7 @@ public static class HiddenTraitCatalog
         PitcherArmDeception,
         SpinEfficiency,
         ControlShape,
-    }.Concat(PitchControls).ToArray();
+    }.Concat(PitchControls).Append(SwingSpeed).ToArray();
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);

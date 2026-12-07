@@ -78,7 +78,7 @@ public static class SkillModel
         int inning = 0, bool inRelief = false, bool runnersOn = false)
     {
         double firstPitch = 0.0, bearingPull = 1.0, foul = 1.0, stuff = 0.0;
-        double fastball = 0.0, breakingContact = 0.0, breakingDiscipline = 0.0;
+        double breakingContact = 0.0, breakingDiscipline = 0.0;
         double oppositeExit = 0.0, bearingShift = 0.0, launchShift = 0.0, qualityShift = 0.0;
 
         if (batterSkills.Has(Skill.FirstPitchSwinger)) firstPitch = c.FirstPitchSwingProb;
@@ -89,8 +89,7 @@ public static class SkillModel
             bearingPull = c.OppositeFieldPullFactor;
             oppositeExit = c.OppositeFieldExitBonus;
         }
-        // 速球打ち・変化球打ち（issue #907）: 球種が決まった球ごとに AtBatSession が実効能力へ足す。
-        if (batterSkills.Has(Skill.FastballHitter)) fastball = c.FastballHitterContactBonus;
+        // 変化球打ち（issue #907）: 球種が決まった球ごとに AtBatSession が実効能力へ足す。速球打ちは外した（issue #2044・スイングスピードが担う）。
         if (batterSkills.Has(Skill.BreakingBallHitter))
         {
             breakingContact = c.BreakingBallHitterContactBonus;
@@ -112,12 +111,11 @@ public static class SkillModel
         if (pitcherSkills.Has(Skill.Monster)) stuff += c.MonsterStuffBonus;
 
         var mods = new SkillPlayMods(firstPitch, bearingPull, foul, stuff);
-        if (fastball == 0.0 && breakingContact == 0.0 && breakingDiscipline == 0.0 && oppositeExit == 0.0
+        if (breakingContact == 0.0 && breakingDiscipline == 0.0 && oppositeExit == 0.0
             && bearingShift == 0.0 && launchShift == 0.0 && qualityShift == 0.0)
             return mods;
         return mods with
         {
-            FastballContactBonus = fastball,
             BreakingContactBonus = breakingContact,
             BreakingDisciplineBonus = breakingDiscipline,
             BattedBall = new BattedBallSkillMods(

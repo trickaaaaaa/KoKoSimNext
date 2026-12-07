@@ -187,6 +187,7 @@ namespace KokoSim.Unity.Training
         private static readonly TrainingMenu[] EditableMenus =
         {
             TrainingMenu.Batting, TrainingMenu.PowerHitting, TrainingMenu.FlyBallHitting, TrainingMenu.GroundBallHitting,
+            TrainingMenu.SwingPractice,
             TrainingMenu.PlateDiscipline, TrainingMenu.Strength,
             TrainingMenu.Throwing, TrainingMenu.BaseRunning, TrainingMenu.Bunt,
             TrainingMenu.Pitching, TrainingMenu.BreakingBall, TrainingMenu.VelocityTraining, TrainingMenu.Running,
@@ -197,6 +198,7 @@ namespace KokoSim.Unity.Training
         private static readonly TrainingMenu[] BarMenuOrder =
         {
             TrainingMenu.Batting, TrainingMenu.PowerHitting, TrainingMenu.FlyBallHitting, TrainingMenu.GroundBallHitting,
+            TrainingMenu.SwingPractice,
             TrainingMenu.PlateDiscipline, TrainingMenu.Strength,
             TrainingMenu.Throwing, TrainingMenu.BaseRunning, TrainingMenu.Bunt,
             TrainingMenu.Pitching, TrainingMenu.BreakingBall, TrainingMenu.VelocityTraining, TrainingMenu.Running,
@@ -951,6 +953,7 @@ namespace KokoSim.Unity.Training
             TrainingMenu.PowerHitting => "長打",
             TrainingMenu.FlyBallHitting => "フライ打撃",
             TrainingMenu.GroundBallHitting => "ゴロ打撃",
+            TrainingMenu.SwingPractice => "素振り",
             TrainingMenu.PlateDiscipline => "選球",
             TrainingMenu.Strength => "筋力",
             TrainingMenu.BaseRunning => "走塁",
@@ -985,6 +988,7 @@ namespace KokoSim.Unity.Training
             TrainingMenu.PowerHitting => "長",
             TrainingMenu.FlyBallHitting => "飛",
             TrainingMenu.GroundBallHitting => "地",
+            TrainingMenu.SwingPractice => "振",
             TrainingMenu.PlateDiscipline => "選",
             TrainingMenu.Strength => "筋",
             TrainingMenu.BaseRunning => "走",

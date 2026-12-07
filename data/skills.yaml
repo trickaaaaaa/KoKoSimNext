@@ -41,11 +41,6 @@ skills:
     hidden_eligible: true
     name: チャンス×
     description: 得点圏で当たりの落ち方が大きい
-  - id: FastballHitter
-    category: batting
-    hidden_eligible: false
-    name: 速球打ち
-    description: ストレート系の球に強い（ミートが上がる）
   - id: BreakingBallHitter
     category: batting
     hidden_eligible: false

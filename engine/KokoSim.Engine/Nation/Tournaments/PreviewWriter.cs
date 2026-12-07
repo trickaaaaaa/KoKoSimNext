@@ -445,7 +445,7 @@ internal static class PreviewWriter
     /// </summary>
     internal static readonly IReadOnlyList<Skill> BatterNoteSkills = new[]
     {
-        Skill.ClutchHitter, Skill.FastballHitter, Skill.BreakingBallHitter, Skill.OppositeFieldHitter, Skill.Grinder,
+        Skill.ClutchHitter, Skill.BreakingBallHitter, Skill.OppositeFieldHitter, Skill.Grinder,
         Skill.TeamBatting, Skill.FirstPitchSwinger, Skill.SlowStarterBat,
         Skill.Moodmaker, Skill.SpiritualPillar, Skill.PracticeLeader, Skill.RoleModel, Skill.Diligent, Skill.Durable,
     };
