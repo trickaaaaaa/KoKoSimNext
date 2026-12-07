@@ -1054,7 +1054,8 @@ screens:
       - advance_to_kind: SenbatsuKoshien
       - read: =GameSession.Current.Kind
       - call: EventService.Clear()
-      - set: {CenturyMarkProposal.Variant: 0}
+      - show: HomeDashboard
+      - wait: 10
       - show: TournamentPreview
       - wait: 20
       - click: tp-go-preview
