@@ -84,7 +84,7 @@ public static class SkillAcquisitionModel
     /// <summary>覚醒・実戦で付きうる打撃系の有益スキル（両刃・行動特性は除く＝活躍の結果として不自然なもの）。</summary>
     internal static readonly Skill[] BattingGain =
     {
-        Skill.SlowStarterBat, Skill.Grinder, Skill.ClutchHitter, Skill.FastballHitter,
+        Skill.SlowStarterBat, Skill.Grinder, Skill.ClutchHitter,
         Skill.BreakingBallHitter, Skill.OppositeFieldHitter,
     };
 

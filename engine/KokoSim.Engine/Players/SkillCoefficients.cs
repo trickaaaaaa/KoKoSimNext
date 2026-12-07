@@ -21,7 +21,6 @@ public sealed record SkillCoefficients
     /// <summary>流し打ち: 「逆方向」とみなす打球方向[deg]（中堅からこれ以上逆方向へ寄った打球だけ強くなる）。</summary>
     public double OppositeFieldMinBearingDeg { get; init; } = 10.0;
     /// <summary>速球打ち: ストレート系（ストレート・ツーシーム）の球に対するミートの加算[能力点]。</summary>
-    public double FastballHitterContactBonus { get; init; } = 6.0;
     /// <summary>変化球打ち: 変化球に対するミートの加算[能力点]（空振りが減る）。</summary>
     public double BreakingBallHitterContactBonus { get; init; } = 5.0;
     /// <summary>変化球打ち: 変化球に対する選球眼の加算[能力点]（ボール球を振りにくい）。</summary>

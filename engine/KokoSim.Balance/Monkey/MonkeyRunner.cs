@@ -7,6 +7,16 @@ namespace KokoSim.Balance.Monkey;
 /// <summary>ケースの実行（時間切れ検出つき）・縮小・まとめ・レポート（設計書26 §8・M5）。</summary>
 public static class MonkeyRunner
 {
+    /// <summary>天候の全気温を覆う弾道の表を作っておく（Unity の起動時の温めと同じ範囲・<c>TrajectoryTableWarmup</c>）。</summary>
+    public static void PrewarmTrajectoryTables(int maxParallelism)
+    {
+        var ctx = new KokoSim.Engine.Match.Game.GameContext();
+        var w = KokoSim.Engine.Match.Game.WeatherModel.Base;
+        var min = KokoSim.Engine.Match.Game.WeatherModel.AirDensityAt(KokoSim.Engine.Match.Game.WeatherModel.HottestTemperatureC, ctx.Aerodynamics.AirDensity, w);
+        var max = KokoSim.Engine.Match.Game.WeatherModel.AirDensityAt(KokoSim.Engine.Match.Game.WeatherModel.CoolestTemperatureC, ctx.Aerodynamics.AirDensity, w);
+        KokoSim.Engine.Match.Pitching.TrajectoryFeatureTable.Prewarm(ctx.Aerodynamics, ctx.Mound, min, max, Math.Max(1, maxParallelism));
+    }
+
     /// <summary>1ケースの上限。正常なケースは試合で1秒未満・全国で数十秒。これを超えたら「終わらない」とみなす。</summary>
     public static TimeSpan TimeoutFor(MonkeyKind kind) => kind == MonkeyKind.Nation ? TimeSpan.FromSeconds(180) : TimeSpan.FromSeconds(30);
 
@@ -148,6 +158,11 @@ public static class MonkeyRunner
         var leakBase = LeakedThreads;
         var outcomes = new System.Collections.Concurrent.ConcurrentBag<CaseOutcome>();
         var problems = new List<string>();
+
+        // 弾道の表（天候の全気温ぶん）を時間を数える前に作っておく。表は最初に引いた試合が作り、手元でも約3.5秒かかる＝
+        // 混んだ CI では最初の天候ありの試合だけが 30 秒の上限を超え「終わらない」と誤って赤になった（2026-12-07・PR #2162）。
+        // 上限は無限ループを見るためのもので、プロセスに1回だけの準備は数えない。表の中身・引き方は同じ＝ケースの結果は変わらない。
+        PrewarmTrajectoryTables(o.Workers);
 
         // コーパス: 既知でないものは緑でなければならない。既知のものは壊れたままでなければならない（直ったら外し忘れを赤にする）。
         var corpusRun = 0;

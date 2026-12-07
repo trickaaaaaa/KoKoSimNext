@@ -382,6 +382,15 @@ batting:
   timing_sigma: 1.0                  # ズレの標準偏差（無次元。bearing_pull_per_timing の単位になる）
   timing_ref_kmh: 121.5              # ズレ寄与0の実投球速度
   timing_per_kmh: 0.010              # 実投球速度1km/hあたりの平均ズレ（正＝速い球は差し込まれる）
+  # スイングスピード（打者の隠し能力・issue #2044・2026-12-07 オーナー決定）。d＝効き(S)−効き(50)（効きの入口 ability_effect の打撃を通した実効Lvの差）。
+  # 効き先A: 満初速＝切片＋m×（パワーの項＝傾き×パワー＋上乗せ×max(0, パワー−境目)）、m＝1＋exit_per_lv×d（折れ線の境目は動かさない）。
+  # 効き先B: 反応球速が swing_speed_fast_ref_kmh を超える球だけ、コンタクトの質に fast_quality_per_lv_kmh×d×(反応球速−基準) を足す
+  # （速い球に差し込まれない）。遅い球は変えない（#2047 と分ける）。当初案の「振り遅れの傾きを緩める」はズレが打球方向にしか効かず
+  # 速い球の Pull% が 20→80 で +0.1 ポイントしか動かなかったので、この形にした（2026-12-07 オーナー決定）。
+  # d＝0（平均・持っていない打者）は足さない＝1ビットも変わらない。
+  swing_speed_exit_per_lv: 0.008
+  swing_speed_fast_quality_per_lv_kmh: 0.00015
+  swing_speed_fast_ref_kmh: 121.5
   timing_break_ref_m: 0.47           # ズレ寄与0の誘発変化合成量
   timing_per_break_m: 0.60           # 変化量[m]あたりの平均ズレ（正＝変化が大きいほど差し込まれる）
   timing_per_contact: 0.004          # ミート(−50)あたりのズレ縮小
@@ -1023,7 +1032,6 @@ skills:
   opposite_field_pull_factor: 0.55       # 流し打ち（旧 広角打法 spray_pull_factor・issue #907）: 引っ張りバイアスの縮小倍率（issue #262）
   opposite_field_exit_bonus: 0.04        # 流し打ち: 逆方向へ飛んだ打球の初速 +4%
   opposite_field_min_bearing_deg: 10.0   # 流し打ち: 中堅からこれ以上逆方向へ寄った打球を「逆方向」とみなす[deg]
-  fastball_hitter_contact_bonus: 6.0     # 速球打ち: ストレート系（ストレート・ツーシーム）へのミート加算
   breaking_ball_hitter_contact_bonus: 5.0    # 変化球打ち: 変化球へのミート加算（空振り減）
   breaking_ball_hitter_discipline_bonus: 6.0 # 変化球打ち: 変化球への選球眼加算（ボール球振り減）
   team_batting_bearing_shift_deg: 5.0   # つなぎの打撃: 走者ありで打球方向を右方向へ[deg]
@@ -1862,6 +1870,11 @@ training:
   # 必要expは制球の Lv＋差分の物差しで引く。差分は hidden_pitch_control_max_lv で止まる（生成の打ち切りと同じ）。
   hidden_pitch_control_exp_factor: 0.25
   hidden_pitch_control_max_lv: 16.0
+  # スイングスピード（打者の隠し能力・issue #2044・2026-12-07 オーナー決定）: 素振りの主効果。主効果の exp ×この割合を注ぐ
+  # （個体差の倍率はパワーのもの・必要expはスイングスピードの Lv の物差し）。練習で上げる能力（オーナー）＝素振り50%で3年 約+25
+  # （長打50%のパワーとほぼ同じ速さ）。上限90。
+  hidden_swing_speed_exp_factor: 2.0
+  hidden_swing_speed_max_lv: 90.0
   # 才能上限に届いた後の exp: 同じ分野で上限に届いていない能力のうち Lv の一番高いもの（次の長所）へこの割合を回す（0＝捨てる）。
   # 必要expは 1.04^Lv で重く、上限を緩めるだけでは集中の差は縮まない（実測 −.20→−.17）。回すと A と合わせて −.01（growth-shape）。
   cap_overflow_rate: 1.0
@@ -2775,6 +2788,11 @@ roster:
   # 変化球練習で鍛える球種に選ぶと副効果で伸びる（training: hidden_pitch_control_*）。
   pitcher_pitch_control_sigma_lv: 8.0
   pitcher_pitch_control_clip_lv: 16.0
+  # スイングスピード（打者・issue #2044・2026-12-07 オーナー決定）: 表示Lv（平均50）。練習で上げる能力（オーナー）なので
+  # 生まれつきの差は小さめ（σ 10・±20）にし、差は主に素振りで付く（training: hidden_swing_speed_*）。
+  # 効きは batting: swing_speed_*（打球初速と速い球の打球の質）。
+  batter_swing_speed_sigma_lv: 10.0
+  batter_swing_speed_clip_lv: 20.0
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝

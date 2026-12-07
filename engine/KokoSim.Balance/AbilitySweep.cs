@@ -182,7 +182,6 @@ public static class AbilitySweep
     {
         (Skill.ClutchHitter, S("skill_clutch_hitter", "特:チャンス○（精神力20）", AbilityScope.AllPlayers, Skill.ClutchHitter, p => p with { Mental = LowLevel - AbilityScale.Delta })),
         (Skill.ChokeHitter, S("skill_choke_hitter", "特:チャンス×", AbilityScope.AllPlayers, Skill.ChokeHitter)),
-        (Skill.FastballHitter, S("skill_fastball_hitter", "特:速球打ち", AbilityScope.AllPlayers, Skill.FastballHitter)),
         (Skill.BreakingBallHitter, S("skill_breaking_ball_hitter", "特:変化球打ち", AbilityScope.AllPlayers, Skill.BreakingBallHitter)),
         (Skill.OppositeFieldHitter, S("skill_opposite_field_hitter", "特:流し打ち", AbilityScope.AllPlayers, Skill.OppositeFieldHitter)),
         (Skill.TeamBatting, S("skill_team_batting", "特:つなぎの打撃", AbilityScope.AllPlayers, Skill.TeamBatting)),

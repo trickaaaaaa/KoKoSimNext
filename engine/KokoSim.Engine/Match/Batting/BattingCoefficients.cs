@@ -502,6 +502,21 @@ public sealed record BattingCoefficients
     public double TimingRefKmh { get; init; } = 121.5;
     /// <summary>実投球速度1km/hあたりの平均ズレ。正＝速い球ほど差し込まれる。</summary>
     public double TimingPerKmh { get; init; } = 0.010;
+
+    /// <summary>
+    /// スイングスピード（打者の隠し能力・issue #2044・2026-12-07 オーナー決定）の効き先A: 満初速のパワーの項に掛ける倍率
+    /// m＝1＋この値×d（d＝効き(S)−効き(50)・<see cref="SwingSpeed.EffectLv"/>）。折れ線の境目は動かさない。
+    /// </summary>
+    public double SwingSpeedExitPerLv { get; init; } = 0.008;
+
+    /// <summary>
+    /// スイングスピード（issue #2044）の効き先B: 反応球速が <see cref="SwingSpeedFastRefKmh"/> を超える球だけ、コンタクトの質に
+    /// この値×d×(反応球速−基準) を足す（速い球に差し込まれない・<see cref="SwingSpeed.FastBallQualityShift"/>）。
+    /// </summary>
+    public double SwingSpeedFastQualityPerLvKmh { get; init; } = 0.00015;
+
+    /// <summary>スイングスピード（issue #2044）の効き先B の基準の反応球速[km/h]（これ以下の球には効かない＝遅い球は #2047 と分ける）。</summary>
+    public double SwingSpeedFastRefKmh { get; init; } = 121.5;
     /// <summary>ズレ寄与0となる誘発変化合成量[m]（リーグ平均球速×平均キレ）。</summary>
     public double TimingBreakRefM { get; init; } = 0.47;
     /// <summary>誘発変化合成量[m]あたりの平均ズレ。正＝変化が大きいほど差し込まれる。</summary>

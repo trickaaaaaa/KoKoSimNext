@@ -14,9 +14,6 @@ public readonly record struct SkillPlayMods(
     double FoulShareFactor,     // 粘り打ち: ファウル率の拡大倍率
     double StuffBonus)          // 荒れ球/火消し/立ち上がり難: 球速に依らない球威の上乗せ（負もあり）
 {
-    /// <summary>速球打ち（issue #907）: ストレート系の球に対するミートの加算[能力点]。0＝スキルなし。</summary>
-    public double FastballContactBonus { get; init; }
-
     /// <summary>変化球打ち（issue #907）: 変化球に対するミートの加算[能力点]。0＝スキルなし。</summary>
     public double BreakingContactBonus { get; init; }
 
@@ -30,23 +27,19 @@ public readonly record struct SkillPlayMods(
 
     public bool IsIdentity
         => FirstPitchSwingProb == 0.0 && BearingPullFactor == 1.0 && FoulShareFactor == 1.0 && StuffBonus == 0.0
-           && FastballContactBonus == 0.0 && BreakingContactBonus == 0.0 && BreakingDisciplineBonus == 0.0
+           && BreakingContactBonus == 0.0 && BreakingDisciplineBonus == 0.0
            && BattedBall.IsIdentity;
 
-    /// <summary>ストレート系（速球打ちが効く球）。ストレート・ツーシーム。それ以外は変化球（変化球打ちが効く球）。</summary>
+    /// <summary>ストレート系（ストレート・ツーシーム）。それ以外は変化球（変化球打ちが効く球）。速球打ちは外した（issue #2044・スイングスピードが担う）。</summary>
     public static bool IsFastballFamily(PitchType t) => t is PitchType.Fastball or PitchType.TwoSeam;
 
     /// <summary>
-    /// この球の球種に応じて実効打者能力を補正する（速球打ち・変化球打ち）。補正が無ければ同じインスタンスを返す。
+    /// この球の球種に応じて実効打者能力を補正する（変化球打ち）。補正が無ければ同じインスタンスを返す。
     /// 乱数は使わない＝判定の乱数消費順は変わらない。
     /// </summary>
     public BatterAttributes ForPitch(BatterAttributes b, PitchType type)
     {
-        if (IsFastballFamily(type))
-        {
-            if (FastballContactBonus == 0.0) return b;
-            return b with { Contact = Clamp(b.Contact + FastballContactBonus) };
-        }
+        if (IsFastballFamily(type)) return b;
         if (BreakingContactBonus == 0.0 && BreakingDisciplineBonus == 0.0) return b;
         return b with
         {

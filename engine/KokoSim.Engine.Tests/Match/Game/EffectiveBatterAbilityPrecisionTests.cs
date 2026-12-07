@@ -35,9 +35,9 @@ public sealed class EffectiveBatterAbilityPrecisionTests
         var expectedAfterApproach = 50.4 * 1.003;
         Assert.Equal(expectedAfterApproach, b2.Contact, precision: 9);
 
-        // 3段目: 速球打ち（issue #907）の加算補正。
-        var mods = SkillPlayMods.None with { FastballContactBonus = 0.05 };
-        var b3 = mods.ForPitch(b2, PitchType.Fastball);
+        // 3段目: 変化球打ち（issue #907）の加算補正（速球打ちは issue #2044 で外した）。
+        var mods = SkillPlayMods.None with { BreakingContactBonus = 0.05 };
+        var b3 = mods.ForPitch(b2, PitchType.Slider);
         var expectedFinal = expectedAfterApproach + 0.05;
         Assert.Equal(expectedFinal, b3.Contact, precision: 9);
 
