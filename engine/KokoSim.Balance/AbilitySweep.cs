@@ -385,9 +385,12 @@ public static class AbilitySweep
     /// <paramref name="only"/> を渡すとその Id の能力だけ測る（回帰テストは期待のある能力だけで足りる）。
     /// 最速の梯子は能力表の 110 / 150km/h と同じ条件を再利用する。
     /// <paramref name="stdErrIds"/> を渡すと指標の揺れはその Id の指標だけ見積もる（Heavy は <see cref="ExpectedMetricIds"/>。null＝全指標）。
+    /// <paramref name="includeSeries"/> を false にすると最速の梯子と球種構成（能力に属さない系列）を測らず空で返す
+    /// （CI で能力を分けて回すとき、系列を持つシャード以外で測り直さないため。能力の測定結果は変わらない・issue #2165）。
     /// </summary>
     public static Result Run(int games, ulong seed, string? coefficientsPath = null, IReadOnlySet<string>? only = null,
-        bool metrics = false, int steps = LadderSteps, IReadOnlySet<string>? stdErrIds = null, IReadOnlyCollection<string>? splitKeys = null)
+        bool metrics = false, int steps = LadderSteps, IReadOnlySet<string>? stdErrIds = null, IReadOnlyCollection<string>? splitKeys = null,
+        bool includeSeries = true)
     {
         // 打ち間違いの Id は黙って空の表になる（issue #1232）ので、知らない Id があれば止める
         if (only is not null)
@@ -421,6 +424,9 @@ public static class AbilitySweep
             abilities.Add((c, cells[0], cells[^1]));
             ladders.Add((c, cells));
         }
+
+        if (!includeSeries)
+            return new Result(games, seed, baseline, abilities, Array.Empty<Cell>(), Array.Empty<Cell>(), ladders);
 
         var velocity = Conditions.First(c => c.Id == "pitcher_velocity");
         var known = abilities.FirstOrDefault(a => a.Item1.Id == velocity.Id);
