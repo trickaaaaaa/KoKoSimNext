@@ -72,6 +72,18 @@ namespace KokoSim.Unity.Training
         public bool Selected;
     }
 
+    /// <summary>
+    /// 変化球練習で鍛える球種の選択肢1つ（設計書03 §3.1・issue #2067 案A）。Type＝null は「均等」（未指定）。
+    /// Grade は球種チャートと同じキレのランク（均等は空）。
+    /// </summary>
+    public sealed class FocusOption
+    {
+        public PitchType? Type;
+        public string Jp = "";
+        public string Grade = "";
+        public bool Selected;
+    }
+
     /// <summary>守備練習（内野/外野/捕手）の行の割当（issue #1636）。</summary>
     public sealed class DefenseSlot
     {
@@ -141,6 +153,8 @@ namespace KokoSim.Unity.Training
         public List<MenuSlot> SelectedSlots = new List<MenuSlot>();   // 選択選手のメニュー別 分（野手→投手の順）
         public List<DefenseSlot> DefenseSlots = new List<DefenseSlot>(); // 守備練習（内野/外野/捕手・issue #1636）
         public List<PresetOption> PresetOptions = new List<PresetOption>(); // メニューの型
+        // 変化球練習で鍛える球種（issue #2067 案A）。変化球が2つ未満なら空＝選ぶ所を出さない（1つなら均等と同じ量）。
+        public List<FocusOption> FocusOptions = new List<FocusOption>();
         public List<MenuSlot> SelectedChips = new List<MenuSlot>();   // 1日の配分の横棒（一覧と同じ順）
         public List<GainBar> SelectedGrowth = new List<GainBar>();    // この配分で伸びる能力（野手11→投手5）
         // 能力の面（issue #1839）: 野手能力｜投手能力＋持ち球｜守備適性の3つ
@@ -275,6 +289,7 @@ namespace KokoSim.Unity.Training
             public TrainingPlan[] Plans;   // null＝お任せ（未設定）もそのまま戻す
             public bool[] Delegated;
             public bool[] Nominated;
+            public PitchType?[] Focus;   // 変化球練習で鍛える球種（issue #2067）
         }
 
         private EditSnapshot _editSnapshot;
@@ -289,6 +304,7 @@ namespace KokoSim.Unity.Training
                 Plans = new TrainingPlan[n],
                 Delegated = new bool[n],
                 Nominated = new bool[n],
+                Focus = new PitchType?[n],
             };
             for (var i = 0; i < n; i++)
             {
@@ -296,6 +312,7 @@ namespace KokoSim.Unity.Training
                 snap.Plans[i] = _roster[i].Plan;
                 snap.Delegated[i] = _delegated[i];
                 snap.Nominated[i] = _roster[i].IndividualCoaching;
+                snap.Focus[i] = _roster[i].BreakingBallFocus;
             }
             _editSnapshot = snap;
         }
@@ -314,6 +331,7 @@ namespace KokoSim.Unity.Training
                 var p = snap.Players[i];
                 p.Plan = snap.Plans[i];
                 p.IndividualCoaching = snap.Nominated[i];
+                p.BreakingBallFocus = snap.Focus[i];
                 var at = IndexOfPlayer(p);
                 if (at >= 0) _delegated[at] = snap.Delegated[i];
             }
@@ -373,6 +391,13 @@ namespace KokoSim.Unity.Training
 
         /// <summary>選手のプリセットを設定（統合モーダルから選択）。委任中は無効。
         /// Custom は現在の解決済み配分を引き継いで手動編集の起点にする。</summary>
+        /// <summary>変化球練習で鍛える球種を選ぶ（issue #2067 案A）。null＝均等（未指定）。委任中は変えない。</summary>
+        public void SetBreakingBallFocus(int index, PitchType? type)
+        {
+            if (index < 0 || index >= _roster.Count || _delegated[index]) return;
+            _roster[index].BreakingBallFocus = type;
+        }
+
         public void SetPreset(int index, TrainingPreset preset)
         {
             if (index < 0 || index >= _roster.Count || _delegated[index]) return;
@@ -643,6 +668,7 @@ namespace KokoSim.Unity.Training
             view.SelPitches = KokoSim.Unity.Players.PitchData.ToPitchChartData(
                 KokoSim.Unity.Players.PlayerDetailState.BuildPitchData(sel),
                 (int)System.Math.Round(PitcherAttributes.VelocityKmhFromLevel(sel.Level(AbilityKind.Velocity))));
+            BuildFocusOptions(view, sel);
             foreach (var pos in AptitudePositions)
                 view.SelDefenseAptitudes.Add(new AbilityRowInfo
                 {
@@ -650,6 +676,23 @@ namespace KokoSim.Unity.Training
                     Value = sel.Aptitude(pos),
                     Grade = Tiers.FromStrength(sel.Aptitude(pos)).ToString(),
                 });
+        }
+
+        /// <summary>
+        /// 鍛える球種の選択肢（issue #2067 案A）。並びとランクは球種チャート（SelPitches）と同じ＝単一ソース。
+        /// 変化球が2つ未満なら出さない（1つなら選んでも均等と同じ量・設計書03 §3.1）。
+        /// 選んだ球種が持ち球に無い（未習得）ときはエンジンと同じく均等として扱う。
+        /// </summary>
+        private static void BuildFocusOptions(TrainingPlanView view, DevelopingPlayer sel)
+        {
+            var breaking = new List<KokoSim.Unity.Components.PitchChartDatum>();
+            foreach (var d in view.SelPitches) if (!d.IsFastball) breaking.Add(d);
+            if (breaking.Count < 2) return;
+            PitchType? focus = null;
+            foreach (var d in breaking) if (sel.BreakingBallFocus == d.Type) focus = d.Type;
+            view.FocusOptions.Add(new FocusOption { Type = null, Jp = "均等", Selected = focus == null });
+            foreach (var d in breaking)
+                view.FocusOptions.Add(new FocusOption { Type = d.Type, Jp = d.Name, Grade = d.Kire, Selected = focus == d.Type });
         }
 
         // 能力の面の表示順。野手は「この配分で伸びる能力」と同じ9個・同じ順（FielderGrowthOrder）。
@@ -794,7 +837,18 @@ namespace KokoSim.Unity.Training
         private double LevelProgress(DevelopingPlayer p, AbilityKind k)
         {
             var req = _training.RequiredExp(p.Level(k));
-            return p.Level(k) + (req > 0 ? p.Exp(k) / req : 0.0);
+            var progress = p.Level(k) + (req > 0 ? p.Exp(k) / req : 0.0);
+            if (k != AbilityKind.PitchRank || p.LearnedPitches.Count == 0) return progress;
+            // 表示のキレ＝土台＋球種ごとの鍛えた分の平均（issue #2067）。鍛える球種を選ぶと経験値は共有の PitchRank でなく
+            // その球種の鍛えた分へ入るので、鍛えた分の進み具合も平均して足す（足さないと選んだ週の伸びが0に見える）。
+            // 必要expはエンジン（DevelopmentModel.ApplyLearnedPitchExp）と同じくその球種のいまのランクで引く。
+            var focus = 0.0;
+            foreach (var lp in p.LearnedPitches)
+            {
+                var reqP = _training.RequiredExp(AbilityScale.Phys(p.Level(k) + lp.SharpnessOffset + lp.FocusGain));
+                focus += lp.FocusGain + (reqP > 0 ? lp.FocusExp / reqP : 0.0);
+            }
+            return progress + focus / p.LearnedPitches.Count;
         }
 
         /// <summary>今の配分と中身が同じ週テンプレの名前（無ければ空）。選択欄の表示に使う。</summary>
