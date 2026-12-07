@@ -180,6 +180,8 @@ public static class QualifierStatsSim
     /// （<see cref="AutumnPrefectureResult.Matches"/>）。「この秋の道のり」帳簿が既にあれば打ち直さず写す。</item>
     /// <item>自地区＝<paramref name="myRegionMatches"/>（自校が出ず同期で解いた大会の全カード）。null なら
     /// 自校が対話で戦った大会＝成績は今大会スコープの写しで既に入っている（打ち直さない）。</item>
+    /// <item>どの地区大会の出場校でもない校（21世紀枠・issue #1937）＝その校の県の秋季県大会の全カード。
+    /// 自県の校を打ち直すには <paramref name="prefectureResults"/> に自県の結果（自校が出ず同期で解いた全カード）も足して渡す。</item>
     /// </list>
     /// 除くのは: 自校・地区大会帳簿が空でない校（写し済み・打ち直し済み）・道のりが空の校。並びは校ID順＝並列消化が順不同でも同じ列。
     /// </summary>
@@ -221,7 +223,7 @@ public static class QualifierStatsSim
             var existing = stats.RegionalQualifierForSchool(id);
             if (existing is not null && existing.Players.Count > 0) continue;
 
-            if (viaAutumn.Contains(id))
+            if (viaAutumn.Contains(id) || (!recordsOf.ContainsKey(id) && !bracketOf.ContainsKey(id)))
             {
                 var done = stats.AutumnQualifierForSchool(id);
                 if (done is not null && done.Players.Count > 0) { copies.Add(id); continue; }
@@ -238,6 +240,12 @@ public static class QualifierStatsSim
             {
                 path = KnockoutPlacement.PathOf(bracket, id);
                 rounds = bracket.Where(m => !m.IsThirdPlace).Max(m => m.RoundsRemaining);
+            }
+            else if (byPref.TryGetValue(schoolById(id)?.PrefectureId ?? -1, out var ownPref) && ownPref.Matches.Count > 0)
+            {
+                // 地区大会に出ていない校（21世紀枠・issue #1937）＝秋の県大会の道のりを打ち直して地区大会の帳簿に積む。
+                path = KnockoutPlacement.PathOf(ownPref.Matches, id);
+                rounds = ownPref.Matches.Where(m => !m.IsThirdPlace).Max(m => m.RoundsRemaining);
             }
             else continue;
             if (path.Count == 0) continue;

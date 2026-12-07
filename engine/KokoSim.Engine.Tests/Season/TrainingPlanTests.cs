@@ -83,8 +83,8 @@ public sealed class TrainingPlanTests
             new[] { new MenuAllocation(TrainingMenu.Batting, Ref / 2), new MenuAllocation(TrainingMenu.InfieldDefense, Ref / 2) },
             Ref, 0, 1.0, stages, c);
 
-        // ミートは満額の半分の exp。
-        Assert.Equal(full.Exp(AbilityKind.Contact) / 2.0, half.Exp(AbilityKind.Contact), 6);
+        // ミートは満額の半分の exp（満額＝1メニューだけ は打ち込みボーナス ×FocusBonusMultiplier が掛かる・半々は掛からない・issue #2086）。
+        Assert.Equal(full.Exp(AbilityKind.Contact) / 2.0 / c.FocusBonusMultiplier, half.Exp(AbilityKind.Contact), 6);
         // 守備も伸びている（別メニュー同時進行）。
         Assert.True(half.Exp(AbilityKind.Fielding) > 0);
     }

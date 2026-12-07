@@ -100,8 +100,12 @@ public static class StealResolver
     /// 二盗は<see cref="BaserunningCoefficients.StealLeadDistanceM"/>、三盗は塁間−二塁走者のリード
     /// （<see cref="BaserunningCoefficients.StealThirdLeadM"/>・issue #949）。<see cref="StealTarget.Home"/>
     /// （一・三塁の重盗で本塁を突く三塁走者）は三塁からの距離（<see cref="BaserunningCoefficients.StealHomeDistanceM"/>・issue #637）。</summary>
+    /// <param name="firstBaseHeld">
+    /// 一塁手がベースに付いているか（<see cref="Tactics.RunnerAlignment"/>・issue #2122。二塁への二盗にだけ効く）。
+    /// true なら一塁走者のリードが縮む＝残り距離が <see cref="BaserunningCoefficients.StealHeldAtFirstLeadReductionM"/> だけ延びる。
+    /// </param>
     public static double RunnerTimeSeconds(Player runner, BaserunningCoefficients c, StartType startType = StartType.Normal,
-        StealTarget target = StealTarget.Second)
+        StealTarget target = StealTarget.Second, bool firstBaseHeld = false)
     {
         var startDelay = Math.Max(c.StealStartDelayFloorSeconds, c.StealReactionIntercept - c.AbilityEffect.Running(runner.Steal) * c.StealReactionSlope);
         if (startType == StartType.Gamble) startDelay = Math.Max(c.StealGambleStartDelayFloorSeconds, startDelay - c.GambleJumpBonusSeconds);
@@ -112,7 +116,7 @@ public static class StealResolver
         {
             StealTarget.Home => c.StealHomeDistanceM,
             StealTarget.Third => BasePathM - c.StealThirdLeadM,   // 二塁走者は一塁より大きく出られる（issue #949）
-            _ => c.StealLeadDistanceM,
+            _ => c.StealLeadDistanceM + (firstBaseHeld ? c.StealHeldAtFirstLeadReductionM : 0.0),
         };
         return distance / runner.ToFielder(c.AbilityEffect).SprintSpeedMps + startDelay;
     }
@@ -181,14 +185,15 @@ public static class StealResolver
     /// 「三盗は二盗より下」は二塁走者のリードと送球距離の差で出る）。
     /// <paramref name="receiver"/>（二塁カバー＝遊撃手／三塁カバー＝三塁手）の送球精度・捕球の効きを
     /// 判定と揃える（issue #841「判定と読みを一致させる」）。</summary>
+    /// <param name="firstBaseHeld">一塁手がベースに付いているか（issue #2122）。<see cref="RunnerTimeSeconds"/> 参照。</param>
     public static double SuccessProbability(
         Player runner, Player catcher, BaserunningCoefficients c,
         bool pitchout = false, StartType startType = StartType.Normal, StealTarget target = StealTarget.Second,
-        Player? receiver = null, double pitcherQuickOffsetSeconds = 0.0)
+        Player? receiver = null, double pitcherQuickOffsetSeconds = 0.0, bool firstBaseHeld = false)
     {
         var bias = c.StealSuccessBias;
         var margin = DefenseTimeSeconds(catcher, c, pitchout, startType, target, receiver, pitcherQuickOffsetSeconds)
-                     - RunnerTimeSeconds(runner, c, startType, target) + bias;
+                     - RunnerTimeSeconds(runner, c, startType, target, firstBaseHeld) + bias;
         return MathUtil.Clamp(MathUtil.Logistic(margin / c.StealMarginScale), 0.01, 0.99);
     }
 
@@ -201,20 +206,20 @@ public static class StealResolver
     public static double ExpectedSuccessProbability(
         Player runner, Player catcher, Player pitcher, BaserunningCoefficients c,
         StartType startType = StartType.Normal, StealTarget target = StealTarget.Second, Player? receiver = null,
-        double pitcherQuickOffsetSeconds = 0.0)
+        double pitcherQuickOffsetSeconds = 0.0, bool firstBaseHeld = false)
     {
         var q = StealReadModel.PitchoutProbability(
             catcher, pitcher, StealReadModel.Expectedness(runner, startType, c), c);
-        var plain = SuccessProbability(runner, catcher, c, pitchout: false, startType, target, receiver, pitcherQuickOffsetSeconds);
-        var read = SuccessProbability(runner, catcher, c, pitchout: true, startType, target, receiver, pitcherQuickOffsetSeconds);
+        var plain = SuccessProbability(runner, catcher, c, pitchout: false, startType, target, receiver, pitcherQuickOffsetSeconds, firstBaseHeld);
+        var read = SuccessProbability(runner, catcher, c, pitchout: true, startType, target, receiver, pitcherQuickOffsetSeconds, firstBaseHeld);
         return (1.0 - q) * plain + q * read;
     }
 
     public static StealResult Resolve(
         Player runner, Player catcher, BaserunningCoefficients c, IRandomSource rng,
         bool pitchout = false, StartType startType = StartType.Normal, StealTarget target = StealTarget.Second,
-        Player? receiver = null, double pitcherQuickOffsetSeconds = 0.0)
-        => ResolveVerdict(runner, catcher, c, rng, pitchout, startType, target, receiver, pitcherQuickOffsetSeconds).Result;
+        Player? receiver = null, double pitcherQuickOffsetSeconds = 0.0, bool firstBaseHeld = false)
+        => ResolveVerdict(runner, catcher, c, rng, pitchout, startType, target, receiver, pitcherQuickOffsetSeconds, firstBaseHeld).Result;
 
     /// <summary>
     /// 盗塁1回を解決し、<b>判定に使った秒</b>（ゆらぎ込み）も返す。絵はこの秒をそのまま描く。
@@ -230,7 +235,7 @@ public static class StealResolver
     public static StealVerdict ResolveVerdict(
         Player runner, Player catcher, BaserunningCoefficients c, IRandomSource rng,
         bool pitchout = false, StartType startType = StartType.Normal, StealTarget target = StealTarget.Second,
-        Player? receiver = null, double pitcherQuickOffsetSeconds = 0.0)
+        Player? receiver = null, double pitcherQuickOffsetSeconds = 0.0, bool firstBaseHeld = false)
     {
         var catcherFielder = catcher.ToFielder(c.AbilityEffect);
         var sigmaCm = catcherFielder.ThrowScatterSigmaCm;
@@ -249,7 +254,7 @@ public static class StealResolver
                               + (sampledDelay - ownExpectedDelay);
         var wild = ThrowScatterModel.IsWild(scatter, c.StealThrowWildThresholdCm);
 
-        var runnerSeconds = RunnerTimeSeconds(runner, c, startType, target);
+        var runnerSeconds = RunnerTimeSeconds(runner, c, startType, target, firstBaseHeld);
         var bias = c.StealSuccessBias;
         var p = MathUtil.Clamp(MathUtil.Logistic((defenseSeconds - runnerSeconds + bias) / c.StealMarginScale), 0.01, 0.99);
 
@@ -266,9 +271,9 @@ public static class StealResolver
     public static StealVerdict Forced(
         Player runner, Player catcher, BaserunningCoefficients c, StealResult result,
         bool pitchout = false, StartType startType = StartType.Normal, StealTarget target = StealTarget.Second,
-        Player? receiver = null, double pitcherQuickOffsetSeconds = 0.0)
+        Player? receiver = null, double pitcherQuickOffsetSeconds = 0.0, bool firstBaseHeld = false)
         => Times(
-            RunnerTimeSeconds(runner, c, startType, target),
+            RunnerTimeSeconds(runner, c, startType, target, firstBaseHeld),
             DefenseTimeSeconds(catcher, c, pitchout, startType, target, receiver, pitcherQuickOffsetSeconds),
             0.0, result == StealResult.Safe);
 

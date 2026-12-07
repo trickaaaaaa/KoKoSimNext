@@ -624,6 +624,7 @@ baserunning:
   battery_miss_outside_m: 0.25     # ゾーン外へこの距離[m]以上外れた球（大きく外れた球）は捕り損ねうる
   # 盗塁（設計書02 §4.2）: すべて秒の時間軸で校正（🟡 設計書07で実タイムに合わせ込む）
   steal_lead_distance_m: 23.5
+  steal_held_at_first_lead_reduction_m: 1.0  # 一塁手がベースに付いている（RunnerAlignment・issue #2122）ときの二盗の残り距離への加算。牽制そのもの（pickoff_base_prob）は変えない（issue #661）
   catch_throw_distance_m: 38.8
   steal_reaction_intercept: 0.95   # スタート遅延[s] = intercept − steal×slope。issue #838 で 0.90→0.95（傾き倍化に合わせ、平均的な走者の遅延を 0.70→0.55 へ）
   steal_reaction_slope: 0.008   # issue #838: 盗塁能力の差が秒に出るよう倍化（盗塁50の遅延は 0.95−0.40＝0.55）
@@ -1284,6 +1285,11 @@ tactics:
   # 外野後退の相対基準（issue #976 追補・オーナー決定 2026-11-15 ①）: パワー≥上の値 かつ 打線の平均＋これ 以上の打者だけに外野を下げる。
   # 各県の最強校は打者の81%がパワー72以上で、全打席で外野が下がり三塁打がほぼ消えていた（甲子園 0.03%）。0以下＝相対基準なし。
   outfield_deep_above_lineup_mean: 10.0
+  # 外野前進の対象となる非力な打者の上限（issue #1925）。他の采配のしきい値と同じ物差し（表示Lv＋7・P()）で、13＝表示パワー6以下。
+  # 打席の計算に入るパワー（効きを通した値）では 31 以下にあたる。実測（AtBatResolver.ResolveDetailed・同じ乱数の対で
+  # Normal/In 比較・各4万打席）で、その値 29〜31 は前進で100打席あたり 0.6〜1.3 点の得、33 以上は損（三塁打が増える）。
+  # 打線平均との相対基準は設けない（表示6以下は母集団のごく一部で、打線全体がこれを満たすことは実質ない）。
+  outfield_in_max_power: 13
   control_first_max_control: 38
   keep_low_min_power: 75
   gear_push_innings_left: 1
@@ -1342,6 +1348,13 @@ tactics:
   outfield_in_factor: 0.88
   outfield_deep_factor: 1.05   # issue #976 追補（オーナー決定 ②）: 1.10→1.05
   bunt_shift_corner_charge_factor: 0.60
+  # 走者状況の初期守備位置（issue #2122・設計書09 §2.1 追補）: AlignmentTactics の後に RunnerAlignment が重ねる
+  first_base_hold_foul_offset_m: 1.0   # 一塁手がベースに付く位置: 塁からファウル線側へのオフセット[m]
+  first_base_hold_home_offset_m: 0.3   # 同: 塁から本塁寄りへのオフセット[m]
+  double_play_lateral_shift_m: 2.5     # 併殺態勢（走者一塁・2アウト未満）: 二塁手・遊撃手の二塁方向への寄り[m]
+  double_play_forward_shift_m: 1.5     # 併殺態勢: 二塁手・遊撃手の本塁方向（前）への寄り[m]
+  second_base_pickoff_lateral_shift_m: 2.0  # 二塁走者へのけん制位置（走者二塁）: 遊撃手だけの二塁方向への寄り[m]
+  shortstop_max_lateral_shift_toward_second_m: 3.0  # 併殺態勢とけん制の寄りが重なるときの、遊撃手の横方向の寄りの合計上限[m]
   # 配球方針の重み（§2.2）
   fastball_heavy_share_delta: 0.25
   breaking_heavy_share_delta: -0.25
@@ -1832,6 +1845,14 @@ training:
   # 加速してしまう（実測: 1.017へ緩めただけで3年のリード成長が旧期待値レンジの2倍超に膨らんだ）。
   # base_main_exp 側だけで +15〜20 を作る方を選んだ（out/overnight/issue-865 実測）。
   level_up_growth: 1.04
+  # 尖った育て方が損にならないようにする（issue #2086・設計書02 §5.1c・オーナー決定 2026-12-07）。
+  # 打ち込みボーナス: その週の配分の合計のうち1つのメニューが focus_bonus_share 以上なら、そのメニューの主効果・副効果の exp ×倍率
+  # （守備位置適性には掛けない）。お任せの一番多いメニューは 23.3%・プリセットの最大は守備重視の 50%・半々（50/50）も発動しない。
+  focus_bonus_share: 0.6
+  focus_bonus_multiplier: 1.2
+  # 才能上限に届いた後の exp: 同じ分野で上限に届いていない能力のうち Lv の一番高いもの（次の長所）へこの割合を回す（0＝捨てる）。
+  # 必要expは 1.04^Lv で重く、上限を緩めるだけでは集中の差は縮まない（実測 −.20→−.17）。回すと A と合わせて −.01（growth-shape）。
+  cap_overflow_rate: 1.0
   aptitude_required_exp_factor: 0.6   # 守備位置適性は能力より緩い必要exp（<1.0で速く伸びる, 守備適性 未決1）
   # 守備練習（内野/外野/捕手・issue #1636）の適性への効き。重く伸ばす位置＝スタメンで就いている位置（グループ内にあれば）、
   # 無ければ（控え・DH）グループ内で一番得意な位置。同じグループの他の位置はその半分くらい。

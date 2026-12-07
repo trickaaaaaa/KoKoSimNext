@@ -1158,6 +1158,7 @@ public static class CoefficientsLoader
         public double BatteryMissOutsideM { get; set; } = D.BatteryMissOutsideM;
         // 盗塁（設計書02 §4.2）
         public double StealLeadDistanceM { get; set; } = D.StealLeadDistanceM;
+        public double StealHeldAtFirstLeadReductionM { get; set; } = D.StealHeldAtFirstLeadReductionM;
         public double CatchThrowDistanceM { get; set; } = D.CatchThrowDistanceM;
         public double StealReactionIntercept { get; set; } = D.StealReactionIntercept;
         public double StealReactionSlope { get; set; } = D.StealReactionSlope;
@@ -1380,6 +1381,7 @@ public static class CoefficientsLoader
             BatteryMissLowY = BatteryMissLowYM,
             BatteryMissOutsideM = BatteryMissOutsideM,
             StealLeadDistanceM = StealLeadDistanceM,
+            StealHeldAtFirstLeadReductionM = StealHeldAtFirstLeadReductionM,
             CatchThrowDistanceM = CatchThrowDistanceM,
             StealReactionIntercept = StealReactionIntercept,
             StealReactionSlope = StealReactionSlope,
@@ -2242,6 +2244,9 @@ public static class CoefficientsLoader
         public List<FacilityTierDto>? FacilityTiers { get; set; }
         public double LevelUpBase { get; set; } = D.LevelUpBase;
         public double LevelUpGrowth { get; set; } = D.LevelUpGrowth;
+        public double FocusBonusShare { get; set; } = D.FocusBonusShare;
+        public double FocusBonusMultiplier { get; set; } = D.FocusBonusMultiplier;
+        public double CapOverflowRate { get; set; } = D.CapOverflowRate;
         public double AptitudeRequiredExpFactor { get; set; } = D.AptitudeRequiredExpFactor;
         public double GroupDefenseFocusAptitudeWeight { get; set; } = D.GroupDefenseFocusAptitudeWeight;
         public double GroupDefenseOtherAptitudeWeight { get; set; } = D.GroupDefenseOtherAptitudeWeight;
@@ -2308,6 +2313,9 @@ public static class CoefficientsLoader
                 : FacilityTiers.Select(t => t.ToModel()).ToList(),
             LevelUpBase = LevelUpBase,
             LevelUpGrowth = LevelUpGrowth,
+            FocusBonusShare = FocusBonusShare,
+            FocusBonusMultiplier = FocusBonusMultiplier,
+            CapOverflowRate = CapOverflowRate,
             AptitudeRequiredExpFactor = AptitudeRequiredExpFactor,
             GroupDefenseFocusAptitudeWeight = GroupDefenseFocusAptitudeWeight,
             GroupDefenseOtherAptitudeWeight = GroupDefenseOtherAptitudeWeight,
@@ -2831,6 +2839,7 @@ public static class CoefficientsLoader
         public int InfieldInMaxLead { get; set; } = D.InfieldInMaxLead;
         public int OutfieldDeepMinPower { get; set; } = D.OutfieldDeepMinPower;
         public double OutfieldDeepAboveLineupMean { get; set; } = D.OutfieldDeepAboveLineupMean;
+        public int OutfieldInMaxPower { get; set; } = D.OutfieldInMaxPower;
         public int ControlFirstMaxControl { get; set; } = D.ControlFirstMaxControl;
         public int KeepLowMinPower { get; set; } = D.KeepLowMinPower;
         public int GearPushInningsLeft { get; set; } = D.GearPushInningsLeft;
@@ -2889,6 +2898,13 @@ public static class CoefficientsLoader
         public double OutfieldInFactor { get; set; } = D.OutfieldInFactor;
         public double OutfieldDeepFactor { get; set; } = D.OutfieldDeepFactor;
         public double BuntShiftCornerChargeFactor { get; set; } = D.BuntShiftCornerChargeFactor;
+        // 走者状況の初期守備位置（issue #2122）
+        public double FirstBaseHoldFoulOffsetM { get; set; } = D.FirstBaseHoldFoulOffsetM;
+        public double FirstBaseHoldHomeOffsetM { get; set; } = D.FirstBaseHoldHomeOffsetM;
+        public double DoublePlayLateralShiftM { get; set; } = D.DoublePlayLateralShiftM;
+        public double DoublePlayForwardShiftM { get; set; } = D.DoublePlayForwardShiftM;
+        public double SecondBasePickoffLateralShiftM { get; set; } = D.SecondBasePickoffLateralShiftM;
+        public double ShortstopMaxLateralShiftTowardSecondM { get; set; } = D.ShortstopMaxLateralShiftTowardSecondM;
         // 配球方針の重み
         public double FastballHeavyShareDelta { get; set; } = D.FastballHeavyShareDelta;
         public double BreakingHeavyShareDelta { get; set; } = D.BreakingHeavyShareDelta;
@@ -2981,6 +2997,7 @@ public static class CoefficientsLoader
             InfieldInMaxLead = InfieldInMaxLead,
             OutfieldDeepMinPower = OutfieldDeepMinPower,
             OutfieldDeepAboveLineupMean = OutfieldDeepAboveLineupMean,
+            OutfieldInMaxPower = OutfieldInMaxPower,
             ControlFirstMaxControl = ControlFirstMaxControl,
             KeepLowMinPower = KeepLowMinPower,
             GearPushInningsLeft = GearPushInningsLeft,
@@ -3033,6 +3050,12 @@ public static class CoefficientsLoader
             OutfieldInFactor = OutfieldInFactor,
             OutfieldDeepFactor = OutfieldDeepFactor,
             BuntShiftCornerChargeFactor = BuntShiftCornerChargeFactor,
+            FirstBaseHoldFoulOffsetM = FirstBaseHoldFoulOffsetM,
+            FirstBaseHoldHomeOffsetM = FirstBaseHoldHomeOffsetM,
+            DoublePlayLateralShiftM = DoublePlayLateralShiftM,
+            DoublePlayForwardShiftM = DoublePlayForwardShiftM,
+            SecondBasePickoffLateralShiftM = SecondBasePickoffLateralShiftM,
+            ShortstopMaxLateralShiftTowardSecondM = ShortstopMaxLateralShiftTowardSecondM,
             FastballHeavyShareDelta = FastballHeavyShareDelta,
             BreakingHeavyShareDelta = BreakingHeavyShareDelta,
             ControlFirstAimSigmaFactor = ControlFirstAimSigmaFactor,
