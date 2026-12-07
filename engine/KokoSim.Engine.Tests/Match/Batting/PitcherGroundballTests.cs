@@ -23,8 +23,15 @@ public sealed class PitcherGroundballTests
         Type = PitchType.Fastball, AimX = 0.0, AimY = 0.5, VelocityKmh = 140.0, Stuff = 0.0,
     };
 
-    /// <summary>空振り・ファウル・ポップフライを消した係数＝毎回フェアの打球が出て、角度は中心＋同じ乱数のずれだけ。</summary>
-    private static readonly BattingCoefficients AlwaysInPlay = new() { WhiffIntercept = -30.0, FoulShare = 0.0, PopupShare = 0.0 };
+    /// <summary>空振り・ファウル・ポップフライを消した係数＝毎回フェアの打球が出て、角度は中心＋同じ乱数のずれだけ。
+    /// ゴロの初速の割引（#2151）も消して角度の効きだけを見る。</summary>
+    private static readonly BattingCoefficients AlwaysInPlay = new()
+    {
+        WhiffIntercept = -30.0, FoulShare = 0.0, PopupShare = 0.0, PitcherGroundballExitPerDeg = 0.0,
+    };
+
+    /// <summary>上の係数にゴロの初速の割引（#2151）を入れたもの。</summary>
+    private static readonly BattingCoefficients WithExit = AlwaysInPlay with { PitcherGroundballExitPerDeg = 0.02 };
 
     private static BattedBall Ball(ulong seed, double groundballDeg, BattingCoefficients coeff)
     {
@@ -128,6 +135,8 @@ public sealed class PitcherGroundballTests
             if (i < 0) continue;
             Assert.True(b.Count > i && b[i].Mids.TryGet("contact_quality", out _));
             Assert.Equal(a[i].LaunchAngleDeg!.Value - deg, b[i].LaunchAngleDeg!.Value, 9);
+            Assert.Equal(1.0, a[i].Mids.GetValue("pitcher_groundball_exit_factor"));
+            Assert.Equal(ContactModel.PitcherGroundballExitFactor(deg, ctx.Batting), b[i].Mids.GetValue("pitcher_groundball_exit_factor"), 12);
             compared++;
         }
         Assert.True(compared >= 10, $"打球が出た打席が少ない: {compared}");
@@ -139,5 +148,44 @@ public sealed class PitcherGroundballTests
             while (!session.IsComplete) session.ThrowNextPitch(rng);
             return session.PitchTraces.ToList();
         }
+    }
+
+    [Theory]
+    [InlineData(3.0)]
+    [InlineData(-3.0)]
+    [InlineData(1.5)]
+    public void GroundBallsOnly_LoseExitVelocity_ByTheFactor_AirBallsAreUntouched(double deg)
+    {
+        // issue #2151（案1）: 角度が上限（10°）未満になった打球だけ、初速が (1 − 係数×値) 倍。それ以外の打球の初速は変わらない。
+        // 角度・品質は割引なしと1ビットも同じ＝新しい乱数を引かない。−（フライを打たせる）はゴロが少し強くなる。
+        var factor = ContactModel.PitcherGroundballExitFactor(deg, WithExit);
+        Assert.Equal(1.0 - 0.02 * deg, factor, 12);
+        int grounders = 0, air = 0;
+        for (ulong seed = 1; seed <= 300; seed++)
+        {
+            var angleOnly = Ball(seed, deg, AlwaysInPlay);
+            var b = Ball(seed, deg, WithExit);
+            Assert.Equal(angleOnly.LaunchAngleDeg, b.LaunchAngleDeg);
+            Assert.Equal(angleOnly.ContactQuality, b.ContactQuality);
+            if (b.LaunchAngleDeg < WithExit.PitcherGroundballExitMaxLaunchDeg)
+            {
+                Assert.Equal(angleOnly.ExitVelocityMps * factor, b.ExitVelocityMps, 9);
+                grounders++;
+            }
+            else
+            {
+                Assert.Equal(angleOnly.ExitVelocityMps, b.ExitVelocityMps);
+                air++;
+            }
+        }
+        Assert.True(grounders >= 30 && air >= 30, $"ゴロ {grounders}・それ以外 {air}");
+    }
+
+    [Fact]
+    public void NeutralPitcher_GetsNoExitDiscount_EvenWithTheCoefficientOn()
+    {
+        Assert.Equal(1.0, ContactModel.PitcherGroundballExitFactor(0.0, WithExit));
+        for (ulong seed = 1; seed <= 100; seed++)
+            Assert.Equal(Ball(seed, 0.0, AlwaysInPlay).ExitVelocityMps, Ball(seed, 0.0, WithExit).ExitVelocityMps);
     }
 }

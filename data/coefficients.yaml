@@ -350,6 +350,10 @@ batting:
   # 投球の高さによる打球角度のずれ（issue #2091・2026-12-05 オーナー決定「中」）: ゾーンの縁で角度の中心を ±これ[deg]
   # （高め＝打ち上がる・低め＝ゴロ）。ゾーン中心からの高さのずれに比例し、ゾーンの外は縁の値で打ち切る。上下対称・角度だけ。
   launch_angle_per_pitch_height_edge_deg: 5.0
+  # ゴロを打たせる投手（隠し能力 pitcher_groundball・issue #2151・2026-12-08 オーナー決定の案1）: ゴロになった打球
+  # （角度が max_launch_deg 未満）に限り初速を (1 − per_deg×値[deg]) 倍する。球の重さ（#2055）と同型・±対称。0＝無効。
+  pitcher_groundball_exit_per_deg: 0.01
+  pitcher_groundball_exit_max_launch_deg: 10.0
   relative_break_weight: 0.16              # 判定量＝ストレートの合成量＋これ×外れ[m]
   bearing_sigma: 19.0            # 打球方向の「残差」σ（引っ張り/流しを引いた後のばらつき）
   min_quality_velo_factor: 0.55

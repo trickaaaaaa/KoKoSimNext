@@ -298,6 +298,11 @@ public static class ContactModel
         var launchAngle = coeff.MeanLaunchAngle(batter.LaunchTendency) - pitcherGroundballDeg + breakAngleShift + skillMods.LaunchShiftDeg
                           + pitchHeightShiftDeg + angleNoise;
 
+        // ゴロを打たせる投手（issue #2151・案1）: ゴロになった打球に限り初速も落とす（角度の項に加えて）。平均の投手（0°）・
+        // 係数0は掛けない＝今と1ビットも同じ。乱数は引かない。ポップフライは下で初速を引き直す（角度の下限が上なので掛からない）。
+        if (pitcherGroundballDeg != 0.0 && launchAngle < coeff.PitcherGroundballExitMaxLaunchDeg)
+            exitMps *= PitcherGroundballExitFactor(pitcherGroundballDeg, coeff);
+
         // ④ タイミングのズレ（設計書01 §2④）→ ⑤ 打球方向（§2⑤）。issue #262 で案C＝ズレ変数を正式導入。
         var timing = TimingOffsetMean(batter, plan, features, coeff) + rng.NextGaussian(0, coeff.TimingSigma);
         var bearing = BearingDeg(batter, timing, launchAngle, coeff, rng)
@@ -341,6 +346,13 @@ public static class ContactModel
     /// ポップフライ（芯の下を叩いた当たり）の初速は専用の分布で引き直すので掛からない。
     /// </summary>
     public static double HeavyBallExitFactor(double heavyBallPct) => 1.0 - heavyBallPct / 100.0;
+
+    /// <summary>
+    /// ゴロを打たせる投手（issue #2151）による、ゴロになった打球の初速の倍率＝1 − <see cref="BattingCoefficients.PitcherGroundballExitPerDeg"/>×値[deg]。
+    /// ＋＝ゴロを打たせる（弱いゴロ）・−＝フライを打たせる（ゴロが少し強い）。平均の投手（0°）で 1。
+    /// </summary>
+    public static double PitcherGroundballExitFactor(double pitcherGroundballDeg, BattingCoefficients coeff)
+        => 1.0 - coeff.PitcherGroundballExitPerDeg * pitcherGroundballDeg;
 
     /// <summary>ポップフライ（issue #830 ②）の Fork 用ストリーム番号。</summary>
     private const ulong PopupStreamId = 0x830B0B1UL;
