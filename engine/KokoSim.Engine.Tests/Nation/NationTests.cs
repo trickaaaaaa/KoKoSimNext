@@ -108,7 +108,7 @@ public sealed class NationTests
 
     [Theory]
     [Trait("Category", "Heavy")] // フルエンジンで多数試合を回すキャリブレーション照合（約40秒）
-    [InlineData(55, 45)]  // 差10 → エンジン実測 ≈0.92
+    [InlineData(55, 45)]  // 差10 → エンジン実測 ≈0.83（2026-12-07・issue #2156）
     [InlineData(60, 50)]
     public void AggregateModel_MatchesGameEngineWinRate(double sa, double sb)
     {
@@ -117,9 +117,10 @@ public sealed class NationTests
         var engineRate = (double)engineWins / n;
         var modelRate = AggregateMatch.WinProbability(sa, sb, Coeff);
 
-        // 許容差 0.08→0.10（2026-12-06 オーナー承認・issue #2131/#2057）。#2131 で点が入りにくくなり強い側が勝ちやすくなった
-        // （2000試合: 60-50 main 0.851・#2057 0.870／55-45 0.835・0.862、集計モデル 0.800）。集計モデルの合わせ直しは #2156。
-        Assert.InRange(modelRate, engineRate - 0.10, engineRate + 0.10);
+        // 許容差 0.08→0.10（2026-12-06・#2131/#2057）→0.08 へ戻した（2026-12-07 オーナー承認・issue #2156・aggregate_scale 7.2 据え置き）。
+        // #2142 の後は強い側の勝ちすぎが縮んだ（2000試合・先攻後攻半々: 60-50 采配なし 0.813／55-45 0.826、両校AI采配 0.79前後、集計 0.800）。
+        // 差5〜30・基準40/50/60 の当てはめは采配なし 6.35・両校AI采配 6.95（実際の裏試合に近いのは後者）。
+        Assert.InRange(modelRate, engineRate - 0.08, engineRate + 0.08);
     }
 
     // --- 裏試合3層のキャリブレーション（設計書05 §1.4 / 11 §5） ---
