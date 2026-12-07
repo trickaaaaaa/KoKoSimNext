@@ -64,7 +64,9 @@ public static class ContactModel
                 + coeff.ArmDeceptionWhiffPerLevel * plan.ArmDeceptionLv
                 // リリースの高さ（投げ方の癖・issue #2078）: 係数×(−Δ入射角)×着弾の高さ（<see cref="ReleaseHeight.WhiffLogit"/>）。
                 // 高いリリースは高めの空振り↓・低めの空振り↑。ずれ0の投手・既定引数は0＝恒等。
-                + releaseHeightWhiffLogit;
+                + releaseHeightWhiffLogit
+                // 緩急（issue #2047）: 前の球との球速差が大きいほど空振りが増える。緩急への強さで縮む。打席の頭の1球は0。
+                + SpeedChange.WhiffLogit(batter, plan.SpeedChangeKmh, coeff);
         if (!inZone)
         {
             z += coeff.WhiffOutOfZonePenalty;
@@ -177,7 +179,9 @@ public static class ContactModel
         => coeff.TimingPerKmh * (plan.ReactionKmh - coeff.TimingRefKmh)
            + coeff.TimingPerBreakM
                * (PitchDeception.BreakM(features, coeff) * BreakDeceptionFactor(plan.VelocityKmh, coeff) - coeff.TimingBreakRefM)
-           - coeff.TimingPerContact * (batter.Contact - 50);
+           - coeff.TimingPerContact * (batter.Contact - 50)
+           // 緩急（issue #2047）: 前より速い球は振り遅れ・遅い球は泳ぐ（符号付き）。緩急への強さで縮む。打席の頭の1球は0。
+           + SpeedChange.TimingShift(batter, plan.SpeedChangeKmh, coeff);
 
     /// <summary>
     /// 打球方向[deg]（設計書01 §2⑤, issue #262）。−＝左翼（三塁側）／＋＝右翼（一塁側）。
@@ -263,6 +267,8 @@ public static class ContactModel
                 // スイングスピード（issue #2044・効き先B・2026-12-07 オーナー決定）: 速い球だけ、差し込まれずに芯で捉える。
                 // 平均の打者・遅い球は0＝恒等。乱数は引かない。
                 + SwingSpeed.FastBallQualityShift(swingLv, plan.ReactionKmh, coeff)
+                // 緩急（issue #2047）: 前の球との球速差が大きいほど当たっても弱い。緩急への強さで縮む。打席の頭の1球は0。
+                + SpeedChange.QualityShift(batter, plan.SpeedChangeKmh, coeff)
                 + rng.NextGaussian(0, coeff.QualitySigma),
             QualityMin, coeff.QualityMax);
 

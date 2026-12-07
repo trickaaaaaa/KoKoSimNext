@@ -64,6 +64,18 @@ public sealed record PitchPlan
     /// 既定0＝平均の投手・ストレート・テスト等で直接組んだ PitchPlan（恒等）。
     /// </summary>
     public double ArmDeceptionLv { get; init; }
+
+    /// <summary>
+    /// 緩急の幅（隠し能力・issue #2063）で動かしたこの球の球速比（<see cref="SpeedSpread.RatioOverride"/>）。null＝球種の既定の比
+    /// （平均の投手・カーブとチェンジアップ以外・テスト等で直接組んだ PitchPlan）。比べるストレートの球速を戻すときに読む。
+    /// </summary>
+    public double? SpeedRatioOverride { get; init; }
+
+    /// <summary>
+    /// 前の球との球速差[km/h]（反応球速・issue #2047）。＋＝前の球より速い。打席の頭の1球は0（前の球を打席の頭で忘れる）。
+    /// <see cref="Batting.SpeedChange"/> が空振り・打球の強さ・方向に効かせる。打席の進行（AtBatSession）が入れる。既定0＝恒等。
+    /// </summary>
+    public double SpeedChangeKmh { get; init; }
 }
 
 /// <summary>
@@ -147,7 +159,10 @@ public static class PitchSelection
         var rawVelo = ceiling - drop;
 
         // 球種の球速比を掛けた実投球速度（表示・実況・タイムライン用）。
-        var pitchVelo = rawVelo * pitching.AxisFor(slot.Type).SpeedRatio;
+        // 緩急の幅（隠し能力・issue #2063）: カーブとチェンジアップの比を投手ごとに動かす。平均の投手・ほかの球種は既定の比＝恒等。
+        var ratioOverride = SpeedSpread.RatioOverride(pitcher, slot.Type, pitching, coeff.AbilityEffect);
+        var speedRatio = ratioOverride ?? pitching.AxisFor(slot.Type).SpeedRatio;
+        var pitchVelo = rawVelo * speedRatio;
         // 打者の反応に使う球速（設計書21）: 効きが焼いた反応オフセット（速い投手ほど負）を足す＝ストレートの速さの差だけを
         // Lv50=132km/h 軸で寝かせ、消耗・ギア・ドロップ・球種の緩急はそのまま。オフセット0（効き1.0／平均投手）で rawVelo と同値。
         // エクステンション（issue #1975）は d0/(d0−e) 倍で入る。入口は PitchReaction だけ（バントと共有）。
@@ -166,12 +181,13 @@ public static class PitchSelection
             AimX = aimX,
             AimY = aimY,
             VelocityKmh = pitchVelo,
-            ReactionVelocityKmh = reactionRaw * pitching.AxisFor(slot.Type).SpeedRatio,
+            ReactionVelocityKmh = reactionRaw * speedRatio,
             Stuff = stuff,
             ControlLevel = pitcher.Control,
             PitchRank = slot.Rank,
             AimAttackShiftSigma = attackShift,
             ArmDeceptionLv = ArmDeception.EffectLv(pitcher, slot.Type, coeff.AbilityEffect),
+            SpeedRatioOverride = ratioOverride,
         };
     }
 

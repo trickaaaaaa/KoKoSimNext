@@ -456,7 +456,7 @@ public static class DevelopmentModel
             if (d.Growth is not { } g || g.Menu != menu) continue;
             var delta = deltaFor(g.ExpAs);
             if (delta <= 0.0) continue;
-            if (g.FocusedPitchOnly && (d.Pitch is not { } pitch || p.BreakingBallFocus != pitch || FocusedLearnedPitchIndex(p) is null)) continue;
+            if (g.FocusedPitchOnly && (p.BreakingBallFocus is not { } focus || !System.Linq.Enumerable.Contains(d.TargetPitches, focus) || FocusedLearnedPitchIndex(p) is null)) continue;
             var factor = g.Factor(c);
             if (factor <= 0.0) continue;
             AddHiddenTraitExp(p, d, ScaledExp(p, g.ExpAs, delta * factor, c),

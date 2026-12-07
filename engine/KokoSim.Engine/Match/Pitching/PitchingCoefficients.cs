@@ -107,6 +107,14 @@ public sealed record PitchingCoefficients
     /// <summary>落差の最大[km/h]（大暴落防止）。</summary>
     public double VelocityDropMaxKmh { get; init; } = 10.0;
 
+    // === 緩急の幅（投手の隠し能力・issue #2063・2026-12-07 オーナー決定）。Match.Pitching.SpeedSpread ===
+    /// <summary>カーブ・チェンジアップの球速比を実効Lv1あたり下げる量（d＝効きの入口（投球）を通した平均からのずれ）。0＝効かない。</summary>
+    public double SpeedSpreadRatioPerLv { get; init; } = 0.003;
+    /// <summary>動かした球速比の下限（直球比が暴れないように）。</summary>
+    public double SpeedSpreadMinRatio { get; init; } = 0.70;
+    /// <summary>動かした球速比の上限（緩急の幅が狭い投手でも遅い球はストレートより遅い）。</summary>
+    public double SpeedSpreadMaxRatio { get; init; } = 0.92;
+
     // === 配球（Phase 簡略。設計書09で采配に接続） ===
     /// <summary>ストレートを選ぶ基礎シェア（残りを変化球で等分）。</summary>
     public double StraightShare { get; init; } = 0.55;
