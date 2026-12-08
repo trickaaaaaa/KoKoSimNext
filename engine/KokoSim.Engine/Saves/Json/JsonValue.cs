@@ -47,9 +47,9 @@ public abstract class JsonValue
     // --- 生成ヘルパ（暗黙変換は使わず明示的に。null は JsonNull へ寄せる） ---
     public static JsonValue Of(string? s) => s is null ? JsonNull.Instance : new JsonString(s);
     public static JsonValue Of(bool b) => new JsonBool(b);
-    public static JsonValue Of(int v) => new JsonNumber(v.ToString(CultureInfo.InvariantCulture));
-    public static JsonValue Of(long v) => new JsonNumber(v.ToString(CultureInfo.InvariantCulture));
-    public static JsonValue Of(ulong v) => new JsonNumber(v.ToString(CultureInfo.InvariantCulture));
+    public static JsonValue Of(int v) => JsonNumber.FromLong(v);
+    public static JsonValue Of(long v) => JsonNumber.FromLong(v);
+    public static JsonValue Of(ulong v) => JsonNumber.Integer(v, false);
 
     /// <summary>double は round-trippable（G17）で整形。NaN/∞ は JSON にできないので null。</summary>
     public static JsonValue Of(double v) =>
@@ -68,15 +68,27 @@ public abstract class JsonValue
 /// </summary>
 public sealed class JsonObject : JsonValue
 {
-    /// <summary>この数を超えたら索引を作る。</summary>
-    private const int IndexThreshold = 8;
+    /// <summary>この数を超えたら索引を作る。読み手はほぼ書いた順にキーを引くので、前に見つけた位置の次から探せば
+    /// 線形でもほぼ1回で当たる（issue #2191）。索引は数十キーを超える大きなオブジェクトにだけ作る。</summary>
+    private const int IndexThreshold = 32;
 
-    private readonly List<string> _keys = new();
-    private readonly List<JsonValue> _values = new();
+    private string[] _keys;
+    private JsonValue[] _values;
+    private int _count;
+    private int _lastHit = -1;
     private Dictionary<string, int>? _index;
 
-    public IReadOnlyList<string> Keys => _keys;
-    public int Count => _keys.Count;
+    public JsonObject() : this(4) { }
+
+    /// <summary>キーの数が分かっているときに、ちょうどの大きさで作る（読み手用・issue #2191）。</summary>
+    internal JsonObject(int capacity)
+    {
+        _keys = capacity == 0 ? Array.Empty<string>() : new string[capacity];
+        _values = capacity == 0 ? Array.Empty<JsonValue>() : new JsonValue[capacity];
+    }
+
+    public IReadOnlyList<string> Keys => new ArraySegment<string>(_keys, 0, _count);
+    public int Count => _count;
     public bool Has(string key) => IndexOf(key) >= 0;
 
     public JsonValue this[string key] =>
@@ -85,8 +97,17 @@ public sealed class JsonObject : JsonValue
     private int IndexOf(string key)
     {
         if (_index != null) return _index.TryGetValue(key, out var i) ? i : -1;
-        for (var i = 0; i < _keys.Count; i++)
-            if (string.Equals(_keys[i], key, StringComparison.Ordinal)) return i;
+        var n = _count;
+        if (n == 0) return -1;
+        // 前に見つけた位置の次から一周する（順に読むときはここで1回で当たる）。
+        var start = _lastHit + 1;
+        if (start >= n) start = 0;
+        for (var k = 0; k < n; k++)
+        {
+            var i = start + k;
+            if (i >= n) i -= n;
+            if (string.Equals(_keys[i], key, StringComparison.Ordinal)) { _lastHit = i; return i; }
+        }
         return -1;
     }
 
@@ -95,13 +116,20 @@ public sealed class JsonObject : JsonValue
     {
         var at = IndexOf(key);
         if (at >= 0) { _values[at] = value; return this; }
-        _keys.Add(key);
-        _values.Add(value);
-        if (_index != null) _index[key] = _keys.Count - 1;
-        else if (_keys.Count > IndexThreshold)
+        if (_count == _keys.Length)
         {
-            _index = new Dictionary<string, int>(_keys.Count * 2, StringComparer.Ordinal);
-            for (var i = 0; i < _keys.Count; i++) _index[_keys[i]] = i;
+            var cap = Math.Max(4, _keys.Length * 2);
+            Array.Resize(ref _keys, cap);
+            Array.Resize(ref _values, cap);
+        }
+        _keys[_count] = key;
+        _values[_count] = value;
+        _count++;
+        if (_index != null) _index[key] = _count - 1;
+        else if (_count > IndexThreshold)
+        {
+            _index = new Dictionary<string, int>(_count * 2, StringComparer.Ordinal);
+            for (var i = 0; i < _count; i++) _index[_keys[i]] = i;
         }
         return this;
     }
@@ -129,7 +157,7 @@ public sealed class JsonObject : JsonValue
     public override void Write(StringBuilder sb)
     {
         sb.Append('{');
-        for (var i = 0; i < _keys.Count; i++)
+        for (var i = 0; i < _count; i++)
         {
             if (i > 0) sb.Append(',');
             JsonString.WriteEscaped(sb, _keys[i]);
@@ -143,7 +171,12 @@ public sealed class JsonObject : JsonValue
 /// <summary>順序保存の配列。</summary>
 public sealed class JsonArray : JsonValue
 {
-    private readonly List<JsonValue> _items = new();
+    private readonly List<JsonValue> _items;
+
+    public JsonArray() => _items = new List<JsonValue>();
+
+    /// <summary>要素の数が分かっているときに、ちょうどの大きさで作る（読み手用・issue #2191）。</summary>
+    internal JsonArray(int capacity) => _items = new List<JsonValue>(capacity);
 
     public IReadOnlyList<JsonValue> Items => _items;
     public int Count => _items.Count;
@@ -217,20 +250,83 @@ public sealed class JsonString : JsonValue
     }
 }
 
-/// <summary>数値。元のトークン文字列を保持し、要求時に型変換する（往復で丸めない）。</summary>
+/// <summary>
+/// 数値。往復で丸めない（issue #507）。整数は読んだときに値（符号＋絶対値の ulong）で持ち、文字列は要るまで作らない
+/// （セーブは数百万個の整数でできていて、1個ごとに文字列を切り出すと Unity(Mono) で秒単位かかる＝issue #2191）。
+/// 小数・指数と、書き方が正規でない整数（先頭の0・"-0"・ulong に収まらない桁）は元のトークン文字列のまま持つ。
+/// どちらで持っても、書き出す文字と型付きゲッタの返す値は「元のトークン文字列から読んだとき」と同じ。
+/// </summary>
 public sealed class JsonNumber : JsonValue
 {
-    public string Token { get; }
-    public JsonNumber(string token) => Token = token;
+    private string? _token;
+    private readonly ulong _magnitude;
+    private readonly bool _negative;
+    private readonly bool _isInteger;
 
-    public int AsInt() => int.Parse(Token, NumberStyles.Integer, CultureInfo.InvariantCulture);
-    public long AsLong() => long.Parse(Token, NumberStyles.Integer, CultureInfo.InvariantCulture);
-    public ulong AsULong() => ulong.Parse(Token, NumberStyles.Integer, CultureInfo.InvariantCulture);
+    public JsonNumber(string token) => _token = token;
 
-    public double AsDouble() =>
-        double.Parse(Token, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture);
+    /// <summary>正規の整数（先頭の0なし・"-0" なし）を値で持つ。</summary>
+    internal JsonNumber(ulong magnitude, bool negative)
+    {
+        _magnitude = magnitude;
+        _negative = negative && magnitude != 0;
+        _isInteger = true;
+    }
 
-    public override void Write(StringBuilder sb) => sb.Append(Token);
+    // よく出る小さな整数（成績の0や能力の値）は部品を使い回す（issue #2191）。値は変わらないので共有してよい。
+    private const int SmallCount = 1024;
+    private static readonly JsonNumber[] Small = BuildSmall();
+
+    private static JsonNumber[] BuildSmall()
+    {
+        var a = new JsonNumber[SmallCount];
+        for (var i = 0; i < SmallCount; i++) a[i] = new JsonNumber((ulong)i, false);
+        return a;
+    }
+
+    /// <summary>正規の整数の部品（小さい非負の値は使い回す）。</summary>
+    internal static JsonNumber Integer(ulong magnitude, bool negative) =>
+        !negative && magnitude < SmallCount ? Small[magnitude] : new JsonNumber(magnitude, negative);
+
+    internal static JsonNumber FromLong(long v) =>
+        v < 0 ? new JsonNumber(unchecked((ulong)(-(v + 1))) + 1UL, true) : Integer((ulong)v, false);
+
+    /// <summary>元のトークン文字列（整数を値で持っているときは、正規の書き方で作る）。</summary>
+    public string Token => _token ??= (_negative ? "-" : "") + _magnitude.ToString(CultureInfo.InvariantCulture);
+
+    public int AsInt() => _isInteger ? checked((int)AsLong()) : int.Parse(Token, NumberStyles.Integer, CultureInfo.InvariantCulture);
+
+    public long AsLong()
+    {
+        if (!_isInteger) return long.Parse(Token, NumberStyles.Integer, CultureInfo.InvariantCulture);
+        if (!_negative) return checked((long)_magnitude);
+        // -2^63 まで（long.Parse と同じ範囲）。
+        if (_magnitude > 9223372036854775808UL) throw new OverflowException();
+        return unchecked(-(long)_magnitude);
+    }
+
+    public ulong AsULong()
+    {
+        if (!_isInteger) return ulong.Parse(Token, NumberStyles.Integer, CultureInfo.InvariantCulture);
+        if (_negative) throw new OverflowException();
+        return _magnitude;
+    }
+
+    public double AsDouble()
+    {
+        if (!_isInteger)
+            return double.Parse(Token, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture);
+        // 2^53 以下は正確。それを超える桁は文字列から読む（double.Parse と同じ丸めにそろえる）。
+        if (_magnitude <= 9007199254740992UL) return _negative ? -(double)_magnitude : _magnitude;
+        return double.Parse(Token, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture);
+    }
+
+    public override void Write(StringBuilder sb)
+    {
+        if (_token != null) { sb.Append(_token); return; }
+        if (_negative) sb.Append('-');
+        sb.Append(_magnitude);
+    }
 }
 
 public sealed class JsonBool : JsonValue
