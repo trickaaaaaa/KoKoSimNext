@@ -560,6 +560,7 @@ ability_sensitivity:
   # 既知の不具合で今は満たせない項目（除外リスト）。直ったら**外す**（外し忘れは Heavy が「もう通っている」と赤くする）。
   known_defects:
     - { ability: catcher_arm,     side: defense, issue: 838, note: "向きは直った（肩20で相手得点+0.23）が min_runs 0.3 に届かない" }
+    - { ability: arm,             side: "ladder:D17", issue: 2175, note: "35→50 で LOB% が逆向き（35 の段だけ高い・seed 42/7 とも・main でも出る）" }
 
 # --- 育成の形（設計書25 段階7・issue #2065・オーナー決定 2026-12-05） ---
 # 新入生を練習の当て方（お任せ／1つのメニューに集中）ごとに3年育て（SeasonEngine の週次育成＝実ゲームと同じ式）、
