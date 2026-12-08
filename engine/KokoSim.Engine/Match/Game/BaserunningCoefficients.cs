@@ -94,8 +94,11 @@ public sealed record BaserunningCoefficients
     /// 一塁手がベースに付いている（<see cref="Tactics.RunnerAlignment"/>・issue #2122）ときの、二盗の残り走塁距離への
     /// 加算[m]。一塁手が見ているぶんリードを大きく取れない＝走る距離が延びる形で表す。
     /// 牽制そのもの（刺す確率）は変えない（<see cref="PickoffBaseProb"/> は issue #661 のとおり既定0のまま）。
+    /// <para>issue #2169（2026-12-08 オーナー判断）: 1.0→0.1。1.0 は盗塁の試みを1チーム0.22回/試合まで減らし、
+    /// 帯（1.0〜2.0回・#1275）を割っていた（采配AIの見込みが判定と揃う前は、この縮みを読まずに成功51%で走っていた）。
+    /// 2000試合 seed42 の実測で 0m=1.44回・0.3m=0.89回・1.0m=0.22回、成功率はどれも64%前後。</para>
     /// </summary>
-    public double StealHeldAtFirstLeadReductionM { get; init; } = 1.0;
+    public double StealHeldAtFirstLeadReductionM { get; init; } = 0.1;
     /// <summary>本塁→二塁の送球距離[m]（捕手ポップ）。</summary>
     public double CatchThrowDistanceM { get; init; } = 38.8;
     /// <summary>スタート遅延[s] = Intercept − Steal×Slope（盗塁パラメータでスタートが速くなる）。
@@ -133,8 +136,14 @@ public sealed record BaserunningCoefficients
     /// <para>⚠ <see cref="PopTransferSeconds"/> に足し込まず別項にするのは、あちらが守備力で伸縮する
     /// （<see cref="TransferFieldingSlope"/>）ため。足し込むと捕手ごとに移した秒が変わり
     /// 「校正項を移しただけ」でなくなる。立ち上がりは技術で縮められない部分＝固定が物理的にも正しい。</para>
+    ///
+    /// <para>issue #2169（2026-12-08 オーナー判断）: 0.19→0.32。走る線（<see cref="Tactics.TacticsCoefficients.StealMinSuccess"/>）を
+    /// 0.52→0.65 へ上げたぶんの盗塁の回数を、守備−走者の差を +0.13秒して戻す（2000試合 seed42: +0.10秒＝1.03回・+0.13秒＝1.48回・
+    /// +0.15秒＝1.80回/チーム・試合、成功率はどれも73%前後）。最初は走者のジャンプ（<see cref="StealJumpCreditSeconds"/>）で足したが、
+    /// 一塁→二塁が 3.52秒と高校生の実測（3.6〜3.8秒）より速くなったので、帯に余裕のあるポップタイム側（2.06→2.19秒・実測 2.0〜2.3秒）へ移した。
+    /// どちらも盗塁の判定にしか使わない＝差が同じなら成功率・回数は同じ。</para>
     /// </summary>
-    public double CatcherPopRiseSeconds { get; init; } = 0.19;
+    public double CatcherPopRiseSeconds { get; init; } = 0.32;
     /// <summary>
     /// トランスファー倍率の守備(Fielding)傾き（Issue #36）。走塁系の各握り替え（捕手ポップ/外野返球/中継/帰塁）
     /// に共通。倍率 = max(min, 1 − (Fielding−50)×この値)。守備50で×1.0＝恒等（帯不変）。

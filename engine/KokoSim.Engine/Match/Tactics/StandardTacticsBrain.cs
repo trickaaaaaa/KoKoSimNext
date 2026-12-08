@@ -218,12 +218,12 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
     {
         if (s.OnFirst is not null && s.OnSecond is null && s.Outs < 2)
         {
-            return AttemptSteal(s.OnFirst, s.Catcher, s.Pitcher, StealTarget.Second, _c.StealMinSuccessFor(s.Outs), _c.StealProb, rng);
+            return AttemptSteal(s.OnFirst, s, StealTarget.Second, _c.StealMinSuccessFor(s.Outs), _c.StealProb, rng);
         }
         if (s.OnFirst is null && s.OnSecond is not null && s.OnThird is null
             && s.Outs <= _c.StealThirdMaxOuts && System.Math.Abs(s.ScoreDiff) <= _c.StealThirdMaxDiffAbs)
         {
-            return AttemptSteal(s.OnSecond, s.Catcher, s.Pitcher, StealTarget.Third, _c.StealThirdMinSuccess, _c.StealThirdProb, rng);
+            return AttemptSteal(s.OnSecond, s, StealTarget.Third, _c.StealThirdMinSuccess, _c.StealThirdProb, rng);
         }
         // 単独の本盗（三塁のみ在塁）は採用しない（issue #788・2026-11-08 監督決定）。
         return null;
@@ -250,13 +250,20 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
     /// 受け手の捕球能力ぶんの読みは近似（実際の判定は<see cref="KokoSim.Engine.Match.Game.GameEngine"/>
     /// が実際のカバー役で解決する）。</para></summary>
     private (StartType Start, StealTarget Target)? AttemptSteal(
-        Player runner, Player catcher, Player pitcher, StealTarget target, double minSuccess, double attemptProb, IRandomSource rng)
+        Player runner, in TacticsSituation s, StealTarget target, double minSuccess, double attemptProb, IRandomSource rng)
     {
+        var pitcher = s.Pitcher;
         // 読まれる（ピッチアウト）確率まで込みの見込み（issue #838）。読まれない場合だけの見込みで判断すると、
         // 盗塁のうまい走者ほど読まれて実成功が見込みを7ポイントほど下回り、損益分岐を守っても損をしていた。
         // クイック○×（issue #907）: 投手のクイックの差も見込みへ入れる＝判定（GameEngine）と同じ秒で読む。
-        var estimate = StealResolver.ExpectedSuccessProbability(runner, catcher, pitcher, _br, target: target,
-            pitcherQuickOffsetSeconds: SkillModel.QuickDeliveryOffsetSeconds(pitcher.Skills, _skills));
+        // 実際の判定（GameEngine の二盗・三盗の解決）と同じ条件で読む（issue #2169・#2175）: 二盗は一塁手のベース付きで
+        // リードが縮む・送球の受け手は二盗＝遊撃手／三盗＝三塁手・ピッチアウトの読みは守備側の倍率込み。
+        // 以前はこれらを入れず、実成功が見込みを大きく下回って（5割前後）損をする盗塁を走っていた。
+        var estimate = StealResolver.ExpectedSuccessProbability(runner, s.Catcher, pitcher, _br, target: target,
+            receiver: target == StealTarget.Third ? s.OpponentThirdBaseCover : s.OpponentSecondBaseCover,
+            pitcherQuickOffsetSeconds: SkillModel.QuickDeliveryOffsetSeconds(pitcher.Skills, _skills),
+            firstBaseHeld: target == StealTarget.Second && s.OpponentFirstBaseHeld,
+            readMultiplier: s.OpponentReadMultiplier);
         var margin = estimate - minSuccess;
         // 乱数は余裕の符号に関わらず常に1本引く（0付近の浮動小数点誤差で引く本数が割れ、乱数の並びがずれるのを防ぐ・issue #2025）
         var roll = rng.NextDouble();

@@ -136,12 +136,20 @@ public sealed class TacticsTests
         // 試みが発生するために StealMinSuccess 以上、ギャンブル対象になるために
         // GambleStartMaxSuccess(0.82) 未満の帯を狙う（設計書15 Phase D-2d で両判定が1メソッドに統合された）。
         // 見込みは読まれる確率込み（issue #838・AI が実際に比べる値）。
+        // 走者は見込みが帯の真ん中に来る走力を探す（issue #2169: 走る線 0.65 で固定の 65/65 は余裕の側へ移った）。
         var brain = new StandardTacticsBrain(C, Br);
-        var runner = P(speed: 65, steal: 65);
         var catcher = P(arm: 50, pos: FieldPosition.Catcher);
-        var est = StealResolver.ExpectedSuccessProbability(runner, catcher, Pitcher(), Br);
+        var mid = (C.StealMinSuccess + C.GambleStartMaxSuccess) / 2.0;
+        TacticsSituation s = default;
+        var est = double.NaN;
+        for (var lv = 30; lv <= 99; lv++)
+        {
+            var cand = Situation(first: P(speed: lv, steal: lv), catcher: catcher);
+            var e = StealResolver.ExpectedSuccessProbability(cand.OnFirst!, catcher, cand.Pitcher, Br,
+                receiver: cand.OpponentSecondBaseCover, firstBaseHeld: cand.OpponentFirstBaseHeld, readMultiplier: cand.OpponentReadMultiplier);
+            if (double.IsNaN(est) || System.Math.Abs(e - mid) < System.Math.Abs(est - mid)) { est = e; s = cand; }
+        }
         Assert.True(est >= C.StealMinSuccess && est < C.GambleStartMaxSuccess, $"前提: 際どい見込みのはず est={est}");
-        var s = Situation(first: runner, catcher: catcher);
         Assert.True(GambleCount(brain, s, 300) > 0, "際どい盗塁でギャンブル始動が一度も出ない");
     }
 

@@ -40,9 +40,11 @@ public sealed class BaserunningPlaysTests
     [Fact]
     public void Steal_LeagueAverage_IsPlausible()
     {
-        // 平均走者×平均肩は五分〜やや不利（Step4校正: 走ってよいのは俊足のみ、という現実的な帯に再ベースライン）。
+        // 平均走者×平均肩は五分〜やや有利（読まれない・一塁手がベースに付かない素の判定）。issue #2169 で走る線を 0.65 へ上げ、
+        // 捕手の立ち上がりを +0.13秒したので、素の判定は約64%。采配AIが比べる見込み（読み・ベース付き込み）は走る線 0.65 を下回る＝
+        // 平均の走者は走らない（走ってよいのは俊足のみ、は采配の側で保つ）。
         var rate = SbRate(new Player { Speed = 50 - AbilityScale.Delta, Steal = 50 - AbilityScale.Delta }, Catcher(50));
-        Assert.InRange(rate, 0.30, 0.60);
+        Assert.InRange(rate, 0.40, 0.70);
     }
 
     [Fact]

@@ -206,10 +206,12 @@ public static class StealResolver
     public static double ExpectedSuccessProbability(
         Player runner, Player catcher, Player pitcher, BaserunningCoefficients c,
         StartType startType = StartType.Normal, StealTarget target = StealTarget.Second, Player? receiver = null,
-        double pitcherQuickOffsetSeconds = 0.0, bool firstBaseHeld = false)
+        double pitcherQuickOffsetSeconds = 0.0, bool firstBaseHeld = false, double readMultiplier = 1.0)
     {
-        var q = StealReadModel.PitchoutProbability(
-            catcher, pitcher, StealReadModel.Expectedness(runner, startType, c), c);
+        // 読みの倍率は実際の抽選（StealReadModel.RollPitchout）と同じ掛け方・同じ上限（issue #2169）。
+        var q = MathUtil.Clamp(
+            StealReadModel.PitchoutProbability(catcher, pitcher, StealReadModel.Expectedness(runner, startType, c), c) * readMultiplier,
+            0.0, c.MaxPitchoutProb);
         var plain = SuccessProbability(runner, catcher, c, pitchout: false, startType, target, receiver, pitcherQuickOffsetSeconds, firstBaseHeld);
         var read = SuccessProbability(runner, catcher, c, pitchout: true, startType, target, receiver, pitcherQuickOffsetSeconds, firstBaseHeld);
         return (1.0 - q) * plain + q * read;

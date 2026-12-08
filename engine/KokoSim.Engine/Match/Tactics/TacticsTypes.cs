@@ -128,6 +128,21 @@ public readonly record struct TacticsSituation(
     /// 攻撃側の判断（<see cref="TacticsCoefficients.SqueezeVsInfieldInFactor"/> 等）が読む。既定 Normal＝読みなし。
     /// </summary>
     public DefenseDepth OpponentInfield { get; init; } = DefenseDepth.Normal;
+
+    // --- 盗塁の見込みを実際の判定と同じ条件で読むための守備側の情報（issue #2169・#2175）。
+    //     GameEngine が守備の指示の後に埋める。既定は実際の判定の既定と同じ（一塁手はベースに付く・受け手は平均・読みの倍率1）。
+
+    /// <summary>守備側の一塁手がベースに付いているか（issue #2122。バントシフトのときだけ付かない）。二盗の走者のリードが縮む。</summary>
+    public bool OpponentFirstBaseHeld { get; init; } = true;
+
+    /// <summary>二盗の送球を受ける守備側の遊撃手（送球の逸れの受け手）。null＝平均の受け手。</summary>
+    public Player? OpponentSecondBaseCover { get; init; }
+
+    /// <summary>三盗の送球を受ける守備側の三塁手。null＝平均の受け手。</summary>
+    public Player? OpponentThirdBaseCover { get; init; }
+
+    /// <summary>守備側がピッチアウトで盗塁を読む強さの倍率（<c>TeamState.ReadMultiplier</c>・AI の采配能力）。</summary>
+    public double OpponentReadMultiplier { get; init; } = 1.0;
 }
 
 /// <summary>
