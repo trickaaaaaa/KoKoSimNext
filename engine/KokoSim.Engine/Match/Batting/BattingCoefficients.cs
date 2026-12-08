@@ -62,6 +62,12 @@ public sealed record BattingCoefficients
     /// （攻めは真ん中を越えない）。散らばりの広さ（制球の倍率）は掛けない＝制球とは別の軸。平均の Lv で0＝今と1ビットも同じ。
     /// </summary>
     public double AimAttackShiftSigmaPerPoint { get; init; } = 0.015;
+    /// <summary>
+    /// 伸びで狙いの高さを変える（配球・issue #2179・2026-12-08 オーナー決定 案A）: ストレートに決まった球の狙いを、
+    /// これ × 球威の実効値（試合に入る値）の 50 からのずれ × バッテリーの配球力（(リード＋投手センスの寄与 − 50)/50）× ゾーンの半分の高さ[m] だけ上へずらす。
+    /// 伸びる投手×良い捕手は高めへ・伸びない投手は低めへ（配球力が50未満なら逆）。0＝無効。
+    /// </summary>
+    public double AimRideHeightShiftPerEffect { get; init; } = 0.04;
 
     // --- 打者判断（スイング/見逃し） ---
     /// <summary>ゾーン内球へのスイング率の基準。</summary>
