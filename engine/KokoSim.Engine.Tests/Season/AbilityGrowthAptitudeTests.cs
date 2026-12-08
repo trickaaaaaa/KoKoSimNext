@@ -139,12 +139,13 @@ public sealed class AbilityGrowthAptitudeTests
     [Fact]
     public void Hidden_And_LaunchTendency_StayNeutral()
     {
-        // 隠し能力・弾道は今回対象外（オーナー決定2026-12-05）＝常に1.0のまま。
+        // 隠し能力（選球眼・弾道・球威）は今回対象外（オーナー決定2026-12-05）＝常に1.0のまま。
+        // 盗塁は決定の後に隠した（#2052）。育ち方は今のまま（issue の方針）＝伸びやすさは振ったまま残す。
         var cohort = Cohort(new RosterCoefficients(), seeds: 10);
         foreach (var p in cohort)
-            foreach (var k in AbilityKinds.All)
-                if (AbilityKinds.IsHidden(k))
-                    Assert.Equal(1.0, p.AbilityGrowthAptitude(k));
+            foreach (var k in new[] { AbilityKind.Discipline, AbilityKind.LaunchTendency, AbilityKind.Stuff })
+                Assert.Equal(1.0, p.AbilityGrowthAptitude(k));
+        Assert.Contains(cohort, p => p.AbilityGrowthAptitude(AbilityKind.Steal) != 1.0);
     }
 
     // --- SetGrowthAptitude（相関ロール本体）の直接検証 ---

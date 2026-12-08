@@ -14,10 +14,10 @@ public sealed class HiddenAbilityDisplayTests
     private static readonly TeamStrengthCoefficients Tsc = new();
 
     [Fact]
-    public void HiddenAbilities_AreDiscipline_LaunchTendency_AndStuff_Only()
+    public void HiddenAbilities_AreDiscipline_LaunchTendency_Stuff_AndSteal_Only()
     {
         Assert.Equal(
-            new[] { AbilityKind.LaunchTendency, AbilityKind.Discipline, AbilityKind.Stuff }.OrderBy(k => k),
+            new[] { AbilityKind.LaunchTendency, AbilityKind.Discipline, AbilityKind.Stuff, AbilityKind.Steal }.OrderBy(k => k),
             AbilityKinds.All.Where(AbilityKinds.IsHidden).OrderBy(k => k));
     }
 

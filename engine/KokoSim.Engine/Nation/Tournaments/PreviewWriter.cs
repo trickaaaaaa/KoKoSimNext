@@ -214,9 +214,10 @@ internal static class PreviewWriter
 
         // 足・守り（3軸より細かい形）。校風の締め・3軸の特徴と同じことを言う学校では書かない。
         double Avg(Player p, params System.Func<Player, int>[] fs) => fs.Average(f => f(p));
-        var all = starters.Average(p => Avg(p, x => x.Contact, x => x.Power, x => x.Speed, x => x.Steal, x => x.Baserunning,
+        // 盗塁は見えない能力（#2052）なので読まない（見えない能力で文を変えない・#2099）。
+        var all = starters.Average(p => Avg(p, x => x.Contact, x => x.Power, x => x.Speed, x => x.Baserunning,
             x => x.Fielding, x => x.Catching, x => x.ThrowAccuracy, x => x.ArmStrength, x => x.Bunt));
-        var run = starters.Average(p => Avg(p, x => x.Speed, x => x.Steal, x => x.Baserunning));
+        var run = starters.Average(p => Avg(p, x => x.Speed, x => x.Baserunning));
         var def = starters.Average(p => Avg(p, x => x.Fielding, x => x.Catching, x => x.ThrowAccuracy));
         if (run - all >= RunTeamMargin && school.Style != SchoolStyle.SmallBall) cands.Add(("school.note.run", none));
         if (def - all >= DefenseTeamMargin && school.Style != SchoolStyle.DefensiveMinded
@@ -284,7 +285,6 @@ internal static class PreviewWriter
         new("power", "power", p => p.Power, 0),
         new("contact", "contact", p => p.Contact, 15),
         new("speed", "speed", p => p.Speed, 4),
-        new("steal", "steal", p => p.Steal, 4),
         new("running", "baserunning", p => p.Baserunning, 4),
         new("arm", "arm", p => p.ArmStrength, 12),
         new("accuracy", "throw_accuracy", p => p.ThrowAccuracy, 2),
