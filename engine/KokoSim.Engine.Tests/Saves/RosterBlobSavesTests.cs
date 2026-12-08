@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using KokoSim.Engine.Nation.Roster;
+using KokoSim.Engine.Players;
+using KokoSim.Engine.Saves;
+using KokoSim.Engine.Saves.Binary;
+using KokoSim.Engine.Saves.Json;
+using Xunit;
+
+namespace KokoSim.Engine.Tests.Saves;
+
+/// <summary>
+/// 全国ロスターの詰めたバイト列（v61・issue #2192）。中身が往復で変わらないことは、今までの書き方
+/// （<see cref="AiRosterSaves.SchoolRosterToJson"/>＝キー付きの JSON）で書いた文字列を前後で突き合わせて確かめる。
+/// </summary>
+public sealed class RosterBlobSavesTests
+{
+    private const int Year = 4;
+
+    private static List<AiSchoolRoster> Rosters(int schools = 6)
+    {
+        var nation = SaveTestFixtures.BuildNation();
+        var rosters = new NationRosters(new AiRosterDeps());
+        foreach (var s in nation.InPrefecture(13).Take(schools)) rosters.GetOrBootstrap(s, Year);
+        return rosters.Snapshot().ToList();
+    }
+
+    private static string Legacy(IEnumerable<AiSchoolRoster> rosters)
+        => string.Join("\n", rosters.OrderBy(r => r.SchoolId).Select(r => AiRosterSaves.SchoolRosterToJson(r).ToString()));
+
+    [Fact]
+    public void RoundTrip_KeepsEveryPlayerExactly()
+    {
+        var rosters = Rosters();
+        var json = RosterBlobSaves.ToJson(rosters);
+        var back = RosterBlobSaves.FromJson(JsonValue.Parse(json.ToString()).AsObject());
+        Assert.Equal(Legacy(rosters), Legacy(back));
+        Assert.Equal(rosters.OrderBy(r => r.SchoolId).Select(r => r.NextPlayerId), back.Select(r => r.NextPlayerId));
+        // 生成された名簿は隠し能力・球種・スキルを持つ（往復の検査が空回りしていない）。
+        Assert.Contains(back.SelectMany(r => r.Players), p => p.Snapshot.Hidden.Count > 0);
+        Assert.Contains(back.SelectMany(r => r.Players), p => p.Snapshot.Pitching.Repertoire is { Count: > 0 });
+    }
+
+    [Fact]
+    public void SaveCodec_WritesTheBlob_AndReadsItBack()
+    {
+        var rosters = Rosters(3);
+        var json = SaveCodec.Serialize(new SaveState { NationRosters = rosters });
+        Assert.IsType<JsonObject>(JsonValue.Parse(json).AsObject()["nationRosters"]);
+        Assert.True(SaveCodec.TryDeserialize(json, out var s, out var err), err);
+        Assert.Equal(Legacy(rosters), Legacy(s.NationRosters));
+        Assert.Equal(json, SaveCodec.Serialize(s));
+    }
+
+    /// <summary>v60 以前（名簿が配列）のセーブも今までどおり読める。</summary>
+    [Fact]
+    public void OldArrayForm_StillLoads()
+    {
+        var rosters = Rosters(3);
+        var root = JsonValue.Parse(SaveCodec.Serialize(new SaveState { NationRosters = rosters })).AsObject();
+        var legacy = new JsonArray();
+        foreach (var r in rosters.OrderBy(r => r.SchoolId)) legacy.Add(AiRosterSaves.SchoolRosterToJson(r));
+        root.Add("nationRosters", legacy);
+        root.Add("version", 60);
+        Assert.True(SaveCodec.TryDeserialize(root.ToString(), out var s, out var err), err);
+        Assert.Equal(Legacy(rosters), Legacy(s.NationRosters));
+    }
+
+    /// <summary>知らない項目は読み飛ばし、無い項目は既定値で読む（項目を足しても版を上げずに済む）。</summary>
+    [Fact]
+    public void UnknownField_IsSkipped_AndMissingField_ReadsTheDefault()
+    {
+        var rosters = Rosters(2);
+        var o = RosterBlobSaves.ToJson(rosters);
+        var fields = o.Arr("fields");
+        var at = Enumerable.Range(0, fields.Count).Single(i => fields.Str(i) == "contact");
+        fields.Set(at, JsonValue.Of("aFieldFromTheFuture"));
+
+        var back = RosterBlobSaves.FromJson(JsonValue.Parse(o.ToString()).AsObject());
+
+        var defaults = new Player();
+        Assert.All(back.SelectMany(r => r.Players), p => Assert.Equal(defaults.Contact, p.Snapshot.Contact));
+        // ほかの項目はずれない。
+        var original = rosters.OrderBy(r => r.SchoolId).SelectMany(r => r.Players).ToList();
+        var read = back.SelectMany(r => r.Players).ToList();
+        Assert.Equal(original.Select(p => p.Snapshot.Power), read.Select(p => p.Snapshot.Power));
+        Assert.Equal(original.Select(p => p.Snapshot.Name), read.Select(p => p.Snapshot.Name));
+    }
+
+    /// <summary>小数は往復で1ビットも変わらない（短い小数を整数＋桁で書く道も、8 バイトの道も）。</summary>
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(-0.0)]
+    [InlineData(0.1)]
+    [InlineData(130.59)]
+    [InlineData(2.6249998211860657)]
+    [InlineData(-0.01195609430013369)]
+    [InlineData(0.30000000000000004)]
+    [InlineData(1e-300)]
+    [InlineData(123456789012345.0)]
+    [InlineData(double.MaxValue)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(-5.0)]
+    public void Doubles_RoundTripBitForBit(double v)
+    {
+        var w = new BlobWriter();
+        w.Double(v);
+        var r = new BlobReader(w.ToArray());
+        var back = r.Value().AsDouble(double.NaN);
+        Assert.Equal(BitConverter.DoubleToInt64Bits(v), BitConverter.DoubleToInt64Bits(back));
+        Assert.True(r.AtEnd);
+    }
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(-1L)]
+    [InlineData(63L)]
+    [InlineData(-64L)]
+    [InlineData(long.MaxValue)]
+    [InlineData(long.MinValue)]
+    public void Integers_RoundTrip(long v)
+    {
+        var w = new BlobWriter();
+        w.Int(v);
+        Assert.Equal(v, new BlobReader(w.ToArray()).Value().Int);
+    }
+
+    /// <summary>壊れた塊はセーブ全体を「読めないセーブ」にする（例外で落ちない）。</summary>
+    [Fact]
+    public void CorruptBlob_FailsTheLoad_WithoutThrowing()
+    {
+        var root = JsonValue.Parse(SaveCodec.Serialize(new SaveState { NationRosters = Rosters(1) })).AsObject();
+        var school = root.Obj("nationRosters").Arr("schools").Obj(0);
+        var bytes = Convert.FromBase64String(school.Str("blob")!);
+        school.Add("blob", Convert.ToBase64String(bytes.Take(bytes.Length / 2).ToArray()));
+        Assert.False(SaveCodec.TryDeserialize(root.ToString(), out _, out var err));
+        Assert.False(string.IsNullOrEmpty(err));
+    }
+
+    /// <summary>デバッグ用の書き出し（Balance の save-json）は、名簿をキー付きの配列に戻す。</summary>
+    [Fact]
+    public void ReadableJson_ExpandsTheRosters()
+    {
+        var rosters = Rosters(2);
+        var readable = JsonValue.Parse(SaveCodec.ToReadableJson(SaveCodec.Serialize(new SaveState { NationRosters = rosters }))).AsObject();
+        var arr = Assert.IsType<JsonArray>(readable["nationRosters"]);
+        Assert.Equal(Legacy(rosters), string.Join("\n", arr.Items.Select(v => v.ToString())));
+        // 書き出したものも読める（v60 までの形）。
+        Assert.True(SaveCodec.TryDeserialize(readable.ToString(), out var s, out var err), err);
+        Assert.Equal(Legacy(rosters), Legacy(s.NationRosters));
+    }
+}

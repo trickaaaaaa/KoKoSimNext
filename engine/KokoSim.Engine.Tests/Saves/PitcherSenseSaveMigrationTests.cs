@@ -21,6 +21,8 @@ public sealed class PitcherSenseSaveMigrationTests
         Assert.Contains("\"pitcherSense\":", json);
         json = Regex.Replace(json, "\"pitcherSenseReading\":(null|-?\\d+),", "");
         json = Regex.Replace(json, "\"pitcherSense\":-?\\d+,", "");
+        // 全国ロスター（v61・詰めたバイト列）は項目名の表に名前がある。知らない名前に替える＝その項目が無いセーブと同じに読む。
+        json = json.Replace("\"pitcherSense\",\"bunt\"", "\"droppedForLegacyTest\",\"bunt\"");
         Assert.DoesNotContain("\"pitcherSense", json);
         return json.Replace($"\"version\":{SaveCodec.CurrentVersion}", "\"version\":43");
     }

@@ -43,7 +43,23 @@ public readonly record struct SaveHeader(int Version, int Week, int YearIndex, s
 public static class SaveCodec
 {
     /// <summary>現行スキーマ版。項目を増やす破壊的変更のたびに +1 し、<see cref="Migrate"/> に移行を足す。</summary>
-    public const int CurrentVersion = 60;
+    public const int CurrentVersion = 61;
+
+    /// <summary>
+    /// セーブの JSON を、人が読める形に書き直す（デバッグ用・issue #2192）。全国ロスター（v61 から詰めたバイト列）を
+    /// キー付きの配列（v60 までの形）に戻す。ほかの項目はそのまま。読めない入力は例外。
+    /// </summary>
+    public static string ToReadableJson(string json)
+    {
+        var root = JsonValue.Parse(json).AsObject();
+        if (root.Has("nationRosters") && root["nationRosters"] is JsonObject blob)
+        {
+            var arr = new JsonArray();
+            foreach (var r in RosterBlobSaves.FromJson(blob)) arr.Add(AiRosterSaves.SchoolRosterToJson(r));
+            root.Add("nationRosters", arr);
+        }
+        return root.ToString();
+    }
 
     // ===== Serialize =====
 
@@ -76,7 +92,7 @@ public static class SaveCodec
             .Add("managerBlowoutLossThisYear", s.ManagerBlowoutLossThisYear)
             .Add("managerPowerhouseSchoolId", s.ManagerPowerhouseSchoolId)
             .Add("practiceLastPlayedWeek", s.PracticeLastPlayedWeek.HasValue ? JsonValue.Of(s.PracticeLastPlayedWeek.Value) : JsonNull.Instance)
-            .Add("nationRosters", NationRostersToJson(s.NationRosters))
+            .Add("nationRosters", RosterBlobSaves.ToJson(s.NationRosters))
             .Add("nationTournamentStats", StatsSaves.NationStatsToJson(s.TournamentStats))
             .Add("nationCareerStats", StatsSaves.NationCareerToJson(s.TournamentStats))
             .Add("nationPrefQualifierStats", StatsSaves.NationPrefQualifierToJson(s.TournamentStats))
@@ -566,6 +582,8 @@ public static class SaveCodec
         // 読み込み側が0で読み、読み込み後に DeliveryQuirkSaveMigration が埋める（木は書き換えない）。
         // v60（issue #1975）: 自校の試合の記録の見出しに投手ごとの投げ方（"rl"＝E3・E6〜E8 の元データ）が増えた。
         // キーが無い旧セーブは読み込み側（AnalyticsSaves）が空で読む＝移行ブロックは要らない（過去の試合は「-」）。
+        // v61（issue #2192）: 全国ロスター（nationRosters）を学校ごとの詰めたバイト列（RosterBlobSaves）にした。
+        // 読み込み側が値の形（配列＝旧・オブジェクト＝新）で分ける＝木を書き換える移行ブロックは要らない。
         return root;
     }
 
@@ -698,7 +716,10 @@ public static class SaveCodec
             ManagerPowerhouseSchoolId = root.Has("managerPowerhouseSchoolId") ? root.Int("managerPowerhouseSchoolId") : -1,
             // 練習試合の最終消化週は v36 で追加。Migrate が旧セーブへ null を補うので素直に読む。
             PracticeLastPlayedWeek = root.IsNull("practiceLastPlayedWeek") ? null : root.Int("practiceLastPlayedWeek"),
-            NationRosters = NationRostersFromJson(root.Arr("nationRosters")),
+            // v61（issue #2192）から名簿は詰めたバイト列（オブジェクト）。v60 以前は配列＝形で分けて今までどおり読む。
+            NationRosters = root["nationRosters"] is JsonObject blobRosters
+                ? RosterBlobSaves.FromJson(blobRosters)
+                : NationRostersFromJson(root.Arr("nationRosters")),
             // AI校の進化状態・年間勝数は v13 で追加。Migrate が旧セーブへ空配列を補うので素直に読む。
             NationSchools = NationSchoolsFromJson(root.Arr("nationSchools")),
             NationYearWins = IntMapFromJson(root.Arr("nationYearWins")),
@@ -877,16 +898,6 @@ public static class SaveCodec
         var list = new List<DevelopingPlayer>(arr.Count);
         foreach (var v in arr.Items) list.Add(DevelopingPlayerSaves.FromJson(v.AsObject()));
         return list;
-    }
-
-    private static JsonArray NationRostersToJson(List<AiSchoolRoster> rosters)
-    {
-        // 校ID昇順で固定（往復の再直列化を安定させる）。
-        var sorted = new List<AiSchoolRoster>(rosters);
-        sorted.Sort((a, b) => a.SchoolId.CompareTo(b.SchoolId));
-        var arr = new JsonArray();
-        foreach (var r in sorted) arr.Add(AiRosterSaves.SchoolRosterToJson(r));
-        return arr;
     }
 
     private static List<AiSchoolRoster> NationRostersFromJson(JsonArray arr)
