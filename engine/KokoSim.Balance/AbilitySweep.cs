@@ -293,7 +293,18 @@ public static class AbilitySweep
     public static Cell Measure(string id, string label, double value, Team focus, Team opponent,
         int games, ulong seed, string? coefficientsPath = null, bool metrics = false, IReadOnlySet<string>? stdErrIds = null,
         IReadOnlyCollection<string>? splitKeys = null)
+        => MeasureWithPrefix(id, label, value, focus, opponent, games, 0, seed, coefficientsPath, metrics, stdErrIds, splitKeys).Full;
+
+    /// <summary>
+    /// <see cref="Measure"/> と同じ試合を回し、全試合の集計に加えて<b>先頭 <paramref name="prefixGames"/> 試合だけの集計</b>も返す
+    /// （0 なら null）。試合 i の乱数は <c>Fork(i)</c>・合計は整数の和・指標は試合の順に集める＝先頭の集計は
+    /// <c>Measure(games: prefixGames)</c> とビット単位で同じ（issue #2174・能力感度 1000試合と段の逆転 500試合の共有）。
+    /// </summary>
+    public static (Cell Full, Cell? Prefix) MeasureWithPrefix(string id, string label, double value, Team focus, Team opponent,
+        int games, int prefixGames, ulong seed, string? coefficientsPath = null, bool metrics = false, IReadOnlySet<string>? stdErrIds = null,
+        IReadOnlyCollection<string>? splitKeys = null)
     {
+        if (prefixGames < 0 || prefixGames > games) throw new ArgumentOutOfRangeException(nameof(prefixGames));
         var ctx = GameSimulation.BuildContext(coefficientsPath) with { Weather = null };
         var brain = new StandardTacticsBrain(ctx.Tactics, ctx.Baserunning);
         // 指標を出すときは、変えたチームの全員に同じ ID を振ってチームを1人として数える（試合は変わらない）。
@@ -320,6 +331,8 @@ public static class AbilitySweep
         var focusTotal = new Totals();
         var oppTotal = new Totals();
         long dp = 0, wp = 0, capped = 0;
+        // 先頭の集計（prefixGames>0 のときだけ）。試合ごとの値を添字で持ち、終わってから先頭だけ足す（整数の和＝順序に依らない）。
+        var perGame = prefixGames > 0 ? new (Totals F, Totals O, long Dp, long Wp, long Cap)[prefixGames] : null;
         Parallel.For(0, games,
             () => (F: new Totals(), O: new Totals(), Dp: 0L, Wp: 0L, Cap: 0L),
             (i, _, local) =>
@@ -339,6 +352,14 @@ public static class AbilitySweep
                 // 延長上限まで行って決着しない試合（引き分け）＝極端な値で試合が終わらなくなっていないかの目安
                 var capped1 = r.AwayRuns == r.HomeRuns
                               && Math.Max(r.AwayLineScore.Count, r.HomeLineScore.Count) >= ctx.MaxInnings ? 1L : 0L;
+                if (perGame is not null && i < prefixGames)
+                {
+                    var gf = new Totals();
+                    var go = new Totals();
+                    AddSide(gf, r, away: focusAway);
+                    AddSide(go, r, away: !focusAway);
+                    perGame[i] = (gf, go, r.DoublePlayCount, r.WildPitchCount, capped1);
+                }
                 return (local.F, local.O, local.Dp + r.DoublePlayCount, local.Wp + r.WildPitchCount, local.Cap + capped1);
             },
             local =>
@@ -354,7 +375,22 @@ public static class AbilitySweep
             });
 
         var set = logs is null ? null : AbilityMetricMatrix.Collect(logs, ctx.StrikeZone, stdErrIds, splitKeys);
-        return new Cell(id, label, value, games, focusTotal, oppTotal, dp, wp, set, capped);
+        var full = new Cell(id, label, value, games, focusTotal, oppTotal, dp, wp, set, capped);
+        if (perGame is null) return (full, null);
+
+        var pf = new Totals();
+        var po = new Totals();
+        long pdp = 0, pwp = 0, pcap = 0;
+        foreach (var g in perGame)
+        {
+            pf.Merge(g.F);
+            po.Merge(g.O);
+            pdp += g.Dp;
+            pwp += g.Wp;
+            pcap += g.Cap;
+        }
+        var pset = logs is null ? null : AbilityMetricMatrix.Collect(logs.Take(prefixGames).ToArray(), ctx.StrikeZone, stdErrIds, splitKeys);
+        return (full, new Cell(id, label, value, prefixGames, pf, po, pdp, pwp, pset, pcap));
     }
 
     private static void AddSide(Totals t, GameResult r, bool away)
@@ -428,6 +464,14 @@ public static class AbilitySweep
         if (!includeSeries)
             return new Result(games, seed, baseline, abilities, Array.Empty<Cell>(), Array.Empty<Cell>(), ladders);
 
+        var (ladder, repertoire) = Series(games, seed, coefficientsPath, baseline, abilities, ladders, opp);
+        return new Result(games, seed, baseline, abilities, ladder, repertoire, ladders);
+    }
+
+    /// <summary>最速の梯子と球種構成（能力に属さない系列）。測った能力の段を使い回す。</summary>
+    private static (List<Cell> Ladder, List<Cell> Repertoire) Series(int games, ulong seed, string? coefficientsPath, Cell baseline,
+        List<(Condition, Cell, Cell)> abilities, List<(Condition, IReadOnlyList<Cell>)>? ladders, Team opp)
+    {
         var velocity = Conditions.First(c => c.Id == "pitcher_velocity");
         var known = abilities.FirstOrDefault(a => a.Item1.Id == velocity.Id);
         var ladder = new List<Cell>(VelocityLadderKmh.Length);
@@ -455,8 +499,67 @@ public static class AbilitySweep
             repertoire.Add(Measure("repertoire", "変化球の本数", breaking,
                 UniformTeam("自校", breaking), opp, games, seed, coefficientsPath));
         }
+        return (ladder, repertoire);
+    }
 
-        return new Result(games, seed, baseline, abilities, ladder, repertoire, ladders);
+    /// <summary>
+    /// 能力感度（両端だけ・<paramref name="games"/> 試合）と段の逆転（<paramref name="steps"/> 段・<paramref name="ladderGames"/> 試合）を
+    /// 1回の掃引で作る（issue #2174）。段の両端は能力感度の両端の試合の先頭 <paramref name="ladderGames"/> 試合を使い回す
+    /// （<see cref="MeasureWithPrefix"/>＝別々に回したときとビット単位で同じ）。段の途中だけを <paramref name="ladderGames"/> 試合で測る。
+    /// 返す2つは、<see cref="Run"/>（steps: 2・<paramref name="games"/>）と <see cref="Run"/>（steps・<paramref name="ladderGames"/>・系列なし）と同じ値。
+    /// <paramref name="ladderOnly"/> は <paramref name="only"/> に含まれること。
+    /// </summary>
+    public static (Result Sensitivity, Result Ladder) RunShared(int games, int ladderGames, ulong seed,
+        IReadOnlySet<string> only, IReadOnlySet<string> ladderOnly, int steps = LadderSteps,
+        IReadOnlySet<string>? stdErrIds = null, IReadOnlyCollection<string>? splitKeys = null, bool includeSeries = true)
+    {
+        if (ladderOnly.Any(id => !only.Contains(id)))
+            throw new ArgumentException("段の逆転の能力は能力感度の能力に含まれること: " + string.Join(", ", ladderOnly.Where(id => !only.Contains(id))));
+        var unknown = only.Where(id => Conditions.All(c => c.Id != id)).ToList();
+        if (unknown.Count > 0) throw new ArgumentException($"知らない能力 Id: {string.Join(", ", unknown)}");
+
+        var opp = UniformTeam("相手校");
+        var (baseline, ladderBaseline) = MeasureWithPrefix("baseline", "基準（全員50）", BaseLevel, UniformTeam("自校"), opp,
+            games, ladderGames, seed, null, metrics: true, stdErrIds, splitKeys);
+
+        var abilities = new List<(Condition, Cell, Cell)>();
+        var twoStep = new List<(Condition, IReadOnlyList<Cell>)>();
+        var ladderAbilities = new List<(Condition, Cell, Cell)>();
+        var ladders = new List<(Condition, IReadOnlyList<Cell>)>();
+        foreach (var c in Conditions)
+        {
+            if (!only.Contains(c.Id)) continue;
+            var opponent = c.OpponentPrelude is { } op ? Mutate(opp, AbilityScope.AllPlayers, op) : opp;
+            Team TeamAt(double v)
+            {
+                var team = Mutate(UniformTeam("自校"), c.Scope, p => c.Apply(c.Prelude?.Invoke(p) ?? p, v));
+                return c.TeamPrelude?.Invoke(team) ?? team;
+            }
+            var inLadder = ladderOnly.Contains(c.Id);
+            var ends = Levels(c, 2);
+            var (low, lowPrefix) = MeasureWithPrefix(c.Id, c.Label, ends[0], TeamAt(ends[0]), opponent, games, inLadder ? ladderGames : 0, seed, null, true, stdErrIds, splitKeys);
+            var (high, highPrefix) = MeasureWithPrefix(c.Id, c.Label, ends[^1], TeamAt(ends[^1]), opponent, games, inLadder ? ladderGames : 0, seed, null, true, stdErrIds, splitKeys);
+            abilities.Add((c, low, high));
+            twoStep.Add((c, new[] { low, high }));
+            if (!inLadder) continue;
+
+            var levels = Levels(c, steps);
+            var cells = new List<Cell>(levels.Count);
+            for (var k = 0; k < levels.Count; k++)
+            {
+                if (k == 0 && levels[k] == ends[0]) cells.Add(lowPrefix!);
+                else if (k == levels.Count - 1 && levels[k] == ends[^1]) cells.Add(highPrefix!);
+                else cells.Add(Measure(c.Id, c.Label, levels[k], TeamAt(levels[k]), opponent, ladderGames, seed, null, true, stdErrIds, splitKeys));
+            }
+            ladderAbilities.Add((c, cells[0], cells[^1]));
+            ladders.Add((c, cells));
+        }
+
+        var ladderResult = new Result(ladderGames, seed, ladderBaseline!, ladderAbilities, Array.Empty<Cell>(), Array.Empty<Cell>(), ladders);
+        if (!includeSeries)
+            return (new Result(games, seed, baseline, abilities, Array.Empty<Cell>(), Array.Empty<Cell>(), twoStep), ladderResult);
+        var (velocityLadder, repertoire) = Series(games, seed, null, baseline, abilities, twoStep, opp);
+        return (new Result(games, seed, baseline, abilities, velocityLadder, repertoire, twoStep), ladderResult);
     }
 
     /// <summary>段の数（<c>--metrics</c>）。特殊能力の有無は2段。</summary>
