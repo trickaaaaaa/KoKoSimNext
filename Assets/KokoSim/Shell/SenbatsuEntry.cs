@@ -208,17 +208,19 @@ namespace KokoSim.Unity.Shell
         /// <summary>21世紀枠（issue #1866）の候補を全47県の秋の県大会の順位＋参加校数から組む。他46県は背景シム
         /// （<see cref="AutumnBackgroundSim.PrefectureResults"/>・この時点で確定済み＝<see cref="JinguEntry.ComputeOtherRegions"/>
         /// が直前に同じ値を読んでいる）、自県は <see cref="GameSession.LastAutumnPlacementIds"/>（全参加校の順位）。
-        /// 地区大会の出場枠に絞られる前の全員が候補の対象になる。</summary>
+        /// 地区大会の出場枠に絞られる前の全員が候補の対象になり、選考で県で1校→地区で1校→2校に絞る（issue #2183）。</summary>
         private static List<CenturyCandidate> BuildCenturyCandidates()
         {
             var list = new List<CenturyCandidate>();
             var myPlacement = GameSession.Current.LastAutumnPlacementIds;
             if (myPlacement != null && myPlacement.Count > 0)
             {
+                // 所属地区は21世紀枠の「県で1校→地区で1校」の絞り込みに使う（issue #2183）。
+                var myRegion = KokoSim.Engine.Nation.PrefectureNames.RegionOf(NationService.PrefectureId);
                 for (var i = 0; i < myPlacement.Count; i++)
                 {
                     var s = myPlacement[i] == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(myPlacement[i]);
-                    if (s != null) list.Add(new CenturyCandidate(s, i + 1, myPlacement.Count));
+                    if (s != null) list.Add(new CenturyCandidate(s, i + 1, myPlacement.Count, myRegion));
                 }
             }
             foreach (var r in AutumnBackgroundSim.PrefectureResults)
@@ -226,7 +228,7 @@ namespace KokoSim.Unity.Shell
                 for (var i = 0; i < r.PlacementIds.Count; i++)
                 {
                     var s = NationService.SchoolById(r.PlacementIds[i]);
-                    if (s != null) list.Add(new CenturyCandidate(s, i + 1, r.EntrantCount));
+                    if (s != null) list.Add(new CenturyCandidate(s, i + 1, r.EntrantCount, r.RegionRomaji));
                 }
             }
             return list;
