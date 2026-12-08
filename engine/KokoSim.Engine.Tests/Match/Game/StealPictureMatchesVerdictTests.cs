@@ -135,11 +135,12 @@ public sealed class StealPictureMatchesVerdictTests
     /// 完全一致する（二盗・三盗）。＝帯も決定論ダイジェストも動かないことの根拠。
     /// issue #1139 でタッチ 0.10→0.22（+0.12）にした分はジャンプ 0.19→0.07 から引いたので、旧係数側は
     /// タッチ 0.10 で比べる（守備+0.19+0.12・走者の差し引き0.07＝合計0.38 で旧バイアスと一致）。
+    /// issue #2169 で捕手の立ち上がりを 0.19→0.32（+0.13）にしたので、旧係数側のバイアスも 0.38+0.13＝0.51 で比べる。
     /// </summary>
     [Fact]
     public void MovingTheBias_DoesNotChangeAnySuccessProbability()
     {
-        var old = C with { StealSuccessBias = 0.38, StealJumpCreditSeconds = 0.0, CatcherPopRiseSeconds = 0.0, TagSeconds = 0.10 };
+        var old = C with { StealSuccessBias = 0.51, StealJumpCreditSeconds = 0.0, CatcherPopRiseSeconds = 0.0, TagSeconds = 0.10 };
         foreach (var legs in new[] { 20, 40, 55, 70, 90, 100 })
             foreach (var arm in new[] { 20, 50, 75, 95 })
                 foreach (var fielding in new[] { 20, 50, 90 })

@@ -867,7 +867,15 @@ public static class GameEngine
                 {
                     // 内野の深さ読み（設計書12 §5.2・issue #1491）: 守備の指示（プレイヤーの常時方針込み）が決まった後の
                     // 深さを攻撃側へ見せる。守備→攻撃の順で呼んでいるので、読むだけ（乱数非消費）。
-                    situation = situation with { OpponentInfield = defense.ApplyStandingDefense(defTactics).Infield };
+                    situation = situation with
+                    {
+                        OpponentInfield = defense.ApplyStandingDefense(defTactics).Infield,
+                        // 盗塁の見込みを実際の判定（下の二盗・三盗の解決）と同じ条件で読む（issue #2169・#2175）。読むだけ＝乱数非消費。
+                        OpponentFirstBaseHeld = !defTactics.BuntShift,
+                        OpponentSecondBaseCover = defense.PlayerAtPosition(Field.FieldPosition.Shortstop),
+                        OpponentThirdBaseCover = defense.PlayerAtPosition(Field.FieldPosition.ThirdBase),
+                        OpponentReadMultiplier = defense.ReadMultiplier,
+                    };
                     // 攻撃伝令（打者へ, §3）: 打者の緊張を数打席のあいだ緩和。本流rng非引用（issue #1644）。
                     if (offense.Tactics.CallOffenseTimeout(
                             situation, rng.Fork(TacticsCallStreamId(inning, isTop, log.Count, CallOffenseTimeoutSalt)))

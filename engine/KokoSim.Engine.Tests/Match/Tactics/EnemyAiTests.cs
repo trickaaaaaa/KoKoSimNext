@@ -188,8 +188,23 @@ public sealed class EnemyAiTests
     // 際どい見込みの盗塁（好機だがギャンブル検討域）。Standard/SmallBall どちらの StealMinSuccess も
     // 超える帯（設計書15 Phase D-2d で「試みるか」と「始動種別」が1メソッドに統合されたため、
     // どちらの校風でも試み自体は発生する見込みを選ぶ）。
+    /// <summary>際どい盗塁の場面: 見込み（采配AIが比べる値・判定と同じ条件）が走る線とギャンブルの上限の真ん中に来る走者を探して置く
+    /// （issue #2169: 走る線 0.65・捕手の立ち上がり 0.32 秒で、固定の 70/70 は余裕の側へ移った。値を変えるたびに直さないで済むよう探す）。</summary>
     private static TacticsSituation MarginalStealSit()
-        => Sit(inning: 8, outs: 0, first: P(speed: 70, steal: 70), batter: P(power: 72));  // issue #838 の物理見直しで 80/80 は余裕の側へ移った
+    {
+        var tc = new TacticsCoefficients();
+        var mid = (tc.StealMinSuccess + tc.GambleStartMaxSuccess) / 2.0;
+        TacticsSituation? best = null;
+        var bestGap = double.MaxValue;
+        for (var lv = 30; lv <= 99; lv++)
+        {
+            var s = Sit(inning: 8, outs: 0, first: P(speed: lv, steal: lv), batter: P(power: 72));
+            var est = StealResolver.ExpectedSuccessProbability(s.OnFirst!, s.Catcher, s.Pitcher, Br,
+                receiver: s.OpponentSecondBaseCover, firstBaseHeld: s.OpponentFirstBaseHeld, readMultiplier: s.OpponentReadMultiplier);
+            if (System.Math.Abs(est - mid) < bestGap) { bestGap = System.Math.Abs(est - mid); best = s; }
+        }
+        return best!.Value;
+    }
 
     private static int CountGambles(SchoolStyle style, int tier, int n = 600)
     {

@@ -680,7 +680,7 @@ baserunning:
   battery_miss_outside_m: 0.25     # ゾーン外へこの距離[m]以上外れた球（大きく外れた球）は捕り損ねうる
   # 盗塁（設計書02 §4.2）: すべて秒の時間軸で校正（🟡 設計書07で実タイムに合わせ込む）
   steal_lead_distance_m: 23.5
-  steal_held_at_first_lead_reduction_m: 1.0  # 一塁手がベースに付いている（RunnerAlignment・issue #2122）ときの二盗の残り距離への加算。牽制そのもの（pickoff_base_prob）は変えない（issue #661）
+  steal_held_at_first_lead_reduction_m: 0.1  # 一塁手がベースに付いている（RunnerAlignment・issue #2122）ときの二盗の残り距離への加算。#2169 で 1.0→0.1（1.0 では盗塁の試みが1チーム0.22回/試合で帯 1.0〜2.0 を割った・2026-12-08 オーナー判断）。牽制そのもの（pickoff_base_prob）は変えない（issue #661）
   catch_throw_distance_m: 38.8
   steal_reaction_intercept: 0.95   # スタート遅延[s] = intercept − steal×slope。issue #838 で 0.90→0.95（傾き倍化に合わせ、平均的な走者の遅延を 0.70→0.55 へ）
   steal_reaction_slope: 0.008   # issue #838: 盗塁能力の差が秒に出るよう倍化（盗塁50の遅延は 0.95−0.40＝0.55）
@@ -688,7 +688,7 @@ baserunning:
   steal_jump_credit_seconds: 0.07  # issue #1139: tag_seconds の増分(+0.12)を引いて 0.19→0.07。 # ジャンプ[s]。走者は投手の始動を読んで既に動き出している＝遅延から差し引く（床の後に引く）。steal_success_bias 0.38 を物理層へ移した半分（2026-08-14）。走力50/盗塁50の二塁到達 3.94→3.75秒（高校生の実測3.6〜3.8秒へ）は #1139 前の値。jump_credit 0.07 の現在はおよそ3.87秒（要再測）
   pitcher_quick_seconds: 1.40      # 投手クイック（投法補正は後回し）
   pop_transfer_seconds: 0.70       # 捕手の握り替え（ポップ = これ＋立ち上がり＋送球時間）
-  catcher_pop_rise_seconds: 0.19   # 捕手の立ち上がり[s]（守備力で縮まない固定部分）。steal_success_bias 0.38 を物理層へ移した残り半分（2026-08-14）。肩50のポップタイム 1.91→2.10秒（高校生の実測2.0〜2.3秒へ）。⚠ pop_transfer_seconds へ足し込むと守備力で伸縮して「移しただけ」でなくなる
+  catcher_pop_rise_seconds: 0.32   # issue #2169: 0.19→0.32（走る線 0.65 へ上げたぶんの盗塁の回数を戻す・2026-12-08 オーナー判断。走者のジャンプで足すと一塁→二塁が 3.52秒と速すぎたので、ポップタイム 2.06→2.19秒の側へ）。捕手の立ち上がり[s]（守備力で縮まない固定部分）。steal_success_bias 0.38 を物理層へ移した残り半分（2026-08-14）。肩50のポップタイム 1.91→2.10秒（高校生の実測2.0〜2.3秒へ）。⚠ pop_transfer_seconds へ足し込むと守備力で伸縮して「移しただけ」でなくなる
   transfer_fielding_slope: 0.004   # 走塁系トランスファーの守備連動（Issue #36）。fielding.throw_transfer_fielding_slope と揃える
   transfer_factor_min: 0.70        # 走塁系トランスファー倍率の下限（Issue #36）
   tag_seconds: 0.22                           # 二塁タッチ[s]（issue #1139: 0.10→0.22・フォースと区別。増分+0.12は steal_jump_credit_seconds から同じだけ引いて判定の差を不変に保つ）
@@ -1301,7 +1301,7 @@ tactics:
   # issue steal-thresholds-unreachable（2026-08-27）: 旧0.72は実ロスター実測の到達可能上限（p99=60.7%・
   # max=65.8%）を超えていて原理的に一度も通らない死にコードだった。当時の引き直し先 0.50 は概ねp70相当（詳細は
   # TacticsCoefficients.StealMinSuccess のコメント参照）。現行値は下の 0.52（#838 で 0.65 → #1275 で 0.52）。
-  steal_min_success: 0.52          # 読まれる確率込みの成功見込みがこの値以上で仕掛ける（0アウトの閾値）。#838 で 0.65 に上げたら企図が1チーム0.25回/試合まで減ったので、目標（1チームあたり1.0〜2.0回/試合）へ #1275 で 0.52（≈1.45回・成功率≈64%）へ再校正。
+  steal_min_success: 0.65          # issue #2169: 0.52→0.65（見込みを判定と揃えたら 0.52 では弱肩の捕手のほうが失点が少ない逆向きが出た・捕手の立ち上がり 0.32 秒とセット・2026-12-08 オーナー判断）。読まれる確率込みの成功見込みがこの値以上で仕掛ける（0アウトの閾値）。#838 で 0.65 に上げたら企図が1チーム0.25回/試合まで減ったので、目標（1チームあたり1.0〜2.0回/試合）へ #1275 で 0.52（≈1.45回・成功率≈64%）へ再校正。
   steal_prob: 0.45
   # issue #838: 損益分岐のアウト数別オフセット（セイバーメトリクス近似）と、閾値直上の崖をなだらかにする傾き。
   steal_min_success_one_out_offset: -0.03
