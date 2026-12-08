@@ -550,7 +550,8 @@ ability_sensitivity:
     strikeout_rate:  { min: 0.03, max: 0.40 }
     walk_rate:       { min: 0.01, max: 0.35 }
     home_run_rate:   { min: 0.00, max: 0.08 }
-    runs_per_game:   { min: 0.5,  max: 20 }
+    # 上限 20→22（2026-12-08 オーナー判断・PR #2197）。盗塁を走りやすくした分でパワー99の得点が 19.95→20.10（+0.15）になった。極端な値として許容
+    runs_per_game:   { min: 0.5,  max: 22 }
     all:
       batting_average: { min: 0.03, max: 0.90 }
       strikeout_rate:  { min: 0.00, max: 0.70 }
