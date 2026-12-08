@@ -63,6 +63,8 @@ public static class MonkeyCommand
             Console.Error.WriteLine($"再現トークンを読めません: {token}（形式 mk1:<kind>:<seed16桁>[:<印>,...]）");
             return 2;
         }
+        // 乱打と同じく弾道の表を先に作る＝表を作る時間を「このケースの所要」に数えない（天候ありの試合が約5秒に見えていた・#2157）。
+        MonkeyRunner.PrewarmTrajectoryTables(Environment.ProcessorCount);
         var outcome = MonkeyRunner.RunCase(c);
         Console.WriteLine($"ケース: {c}");
         Console.WriteLine($"条件: {outcome.Description}");
