@@ -273,64 +273,99 @@ internal static class StatsSaves
 
     // ===== PlayerStats =====
 
-    public static JsonObject PlayerStatsToJson(PlayerStats p) => new JsonObject()
-        .Add("id", p.SourceId)
-        .Add("bat", BattingToJson(p.Batting))
-        .Add("pit", PitchingToJson(p.Pitching))
-        .Add("fld", FieldingToJson(p.Fielding));
+    // 0の欄はキーごと書かない（issue #2190）。打撃・投球・守備の欄がすべて0なら、その塊ごと書かない。
+    // 読むときはキーが無ければ0（全部書いてある旧セーブもそのまま読める）。復元先は生成直後＝全部0。
+    public static JsonObject PlayerStatsToJson(PlayerStats p)
+    {
+        var o = new JsonObject().Add("id", p.SourceId);
+        AddIfAny(o, "bat", BattingToJson(p.Batting));
+        AddIfAny(o, "pit", PitchingToJson(p.Pitching));
+        AddIfAny(o, "fld", FieldingToJson(p.Fielding));
+        return o;
+    }
+
+    private static void AddIfAny(JsonObject target, string key, JsonObject block)
+    {
+        if (block.Count > 0) target.Add(key, block);
+    }
+
+    private static JsonObject AddNz(this JsonObject o, string key, int v) => v == 0 ? o : o.Add(key, v);
+
+    private static JsonObject AddNz(this JsonObject o, string key, double v) => v == 0 ? o : o.Add(key, v);
+
+    private static int IntOr0(JsonObject o, string key) => o.Has(key) ? o.Int(key) : 0;
+
+    private static double DoubleOr0(JsonObject o, string key) => o.Has(key) ? o.Double(key) : 0.0;
 
     private static void RestorePlayerStatsInto(PlayerStats target, JsonObject o)
     {
-        RestoreBattingInto(target.Batting, o.Obj("bat"));
-        RestorePitchingInto(target.Pitching, o.Obj("pit"));
-        RestoreFieldingInto(target.Fielding, o.Obj("fld"));
+        if (o.Has("bat")) RestoreBattingInto(target.Batting, o.Obj("bat"));
+        if (o.Has("pit")) RestorePitchingInto(target.Pitching, o.Obj("pit"));
+        if (o.Has("fld")) RestoreFieldingInto(target.Fielding, o.Obj("fld"));
     }
 
     // ===== BattingStatLine =====
 
     public static JsonObject BattingToJson(BattingStatLine b) => new JsonObject()
-        .Add("g", b.Games)
-        .Add("pa", b.PlateAppearances)
-        .Add("ab", b.AtBats)
-        .Add("h", b.Hits)
-        .Add("2b", b.Doubles)
-        .Add("3b", b.Triples)
-        .Add("hr", b.HomeRuns)
-        .Add("rbi", b.Rbi)
-        .Add("bb", b.Walks)
-        .Add("hbp", b.HitByPitches)
-        .Add("so", b.StrikeOuts)
-        .Add("sb", b.StolenBases)
-        .Add("cs", b.CaughtStealing)
-        .Add("r", b.Runs)
-        .Add("sf", b.SacrificeFlies)
-        .Add("sh", b.SacrificeHits)
-        .Add("bbn", b.BattedBalls)
-        .Add("evs", b.ExitVelocitySumKmh)
-        .Add("las", b.LaunchAngleSumDeg)
-        .Add("mev", b.MaxExitVelocityKmh)
-        .Add("lhr", b.LongestHomeRunM)
-        .Add("mh", b.MaxHitsInGame)
-        .Add("mrbi", b.MaxRbiInGame)
-        .Add("mhr", b.MaxHomeRunsInGame);
+        .AddNz("g", b.Games)
+        .AddNz("pa", b.PlateAppearances)
+        .AddNz("ab", b.AtBats)
+        .AddNz("h", b.Hits)
+        .AddNz("2b", b.Doubles)
+        .AddNz("3b", b.Triples)
+        .AddNz("hr", b.HomeRuns)
+        .AddNz("rbi", b.Rbi)
+        .AddNz("bb", b.Walks)
+        .AddNz("hbp", b.HitByPitches)
+        .AddNz("so", b.StrikeOuts)
+        .AddNz("sb", b.StolenBases)
+        .AddNz("cs", b.CaughtStealing)
+        .AddNz("r", b.Runs)
+        .AddNz("sf", b.SacrificeFlies)
+        .AddNz("sh", b.SacrificeHits)
+        .AddNz("bbn", b.BattedBalls)
+        .AddNz("evs", b.ExitVelocitySumKmh)
+        .AddNz("las", b.LaunchAngleSumDeg)
+        .AddNz("mev", b.MaxExitVelocityKmh)
+        .AddNz("lhr", b.LongestHomeRunM)
+        .AddNz("mh", b.MaxHitsInGame)
+        .AddNz("mrbi", b.MaxRbiInGame)
+        .AddNz("mhr", b.MaxHomeRunsInGame);
 
-    // sh は issue sacrifice-bunt-counted-as-at-bat で追加。旧セーブは項目ごと無い＝0で読む。
-    // bbn〜mhr（打球データ・キャリアハイ）は設計書06 §3.2b（issue #1493）で追加。旧セーブは未記録＝0。
+    // 欄が無ければ0で読む（0を省いた新形式・sh/bbn〜mhr が無い旧セーブとも同じ経路）。
     public static void RestoreBattingInto(BattingStatLine target, JsonObject o)
     {
         target.Restore(
-            o.Int("g"), o.Int("pa"), o.Int("ab"), o.Int("h"), o.Int("2b"), o.Int("3b"), o.Int("hr"),
-            o.Int("rbi"), o.Int("bb"), o.Int("hbp"), o.Int("so"), o.Int("sb"), o.Int("cs"), o.Int("r"), o.Int("sf"),
-            o.Has("sh") ? o.Int("sh") : 0);
-        if (!o.Has("bbn")) return;
-        target.RestorePhysical(o.Int("bbn"), o.Double("evs"), o.Double("las"), o.Double("mev"), o.Double("lhr"),
-            o.Int("mh"), o.Int("mrbi"), o.Int("mhr"));
+            IntOr0(o, "g"), IntOr0(o, "pa"), IntOr0(o, "ab"), IntOr0(o, "h"), IntOr0(o, "2b"), IntOr0(o, "3b"), IntOr0(o, "hr"),
+            IntOr0(o, "rbi"), IntOr0(o, "bb"), IntOr0(o, "hbp"), IntOr0(o, "so"), IntOr0(o, "sb"), IntOr0(o, "cs"), IntOr0(o, "r"),
+            IntOr0(o, "sf"), IntOr0(o, "sh"));
+        target.RestorePhysical(IntOr0(o, "bbn"), DoubleOr0(o, "evs"), DoubleOr0(o, "las"), DoubleOr0(o, "mev"),
+            DoubleOr0(o, "lhr"), IntOr0(o, "mh"), IntOr0(o, "mrbi"), IntOr0(o, "mhr"));
     }
 
     // ===== PitchingStatLine =====
 
     public static JsonObject PitchingToJson(PitchingStatLine p)
     {
+        var o = new JsonObject()
+            .AddNz("g", p.Games)
+            .AddNz("gs", p.GamesStarted)
+            .AddNz("outs", p.Outs)
+            .AddNz("bf", p.BattersFaced)
+            .AddNz("h", p.Hits)
+            .AddNz("r", p.Runs)
+            .AddNz("er", p.EarnedRuns)
+            .AddNz("so", p.StrikeOuts)
+            .AddNz("bb", p.Walks)
+            .AddNz("hb", p.HitBatters)
+            .AddNz("np", p.Pitches)
+            .AddNz("hra", p.HomeRunsAllowed)
+            .AddNz("vn", p.VelocitySamples)
+            .AddNz("vs", p.VelocitySumKmh)
+            .AddNz("mv", p.MaxVelocityKmh)
+            .AddNz("mso", p.MaxStrikeOutsInGame)
+            .AddNz("mouts", p.MaxOutsInGame);
+        if (p.BattingAgainstByPitch.Count == 0) return o;
         var byPitch = new JsonArray();
         var keys = new List<PitchType>(p.BattingAgainstByPitch.Keys);
         keys.Sort((a, b) => ((int)a).CompareTo((int)b));
@@ -339,54 +374,36 @@ internal static class StatsSaves
             var line = p.BattingAgainstByPitch[k];
             byPitch.Add(new JsonObject()
                 .Add("type", EnumJson.Write(k))
-                .Add("ab", line.AtBats)
-                .Add("h", line.Hits)
-                .Add("hr", line.HomeRuns));
+                .AddNz("ab", line.AtBats)
+                .AddNz("h", line.Hits)
+                .AddNz("hr", line.HomeRuns));
         }
-        return new JsonObject()
-            .Add("g", p.Games)
-            .Add("gs", p.GamesStarted)
-            .Add("outs", p.Outs)
-            .Add("bf", p.BattersFaced)
-            .Add("h", p.Hits)
-            .Add("r", p.Runs)
-            .Add("er", p.EarnedRuns)
-            .Add("so", p.StrikeOuts)
-            .Add("bb", p.Walks)
-            .Add("hb", p.HitBatters)
-            .Add("np", p.Pitches)
-            .Add("hra", p.HomeRunsAllowed)
-            .Add("vn", p.VelocitySamples)
-            .Add("vs", p.VelocitySumKmh)
-            .Add("mv", p.MaxVelocityKmh)
-            .Add("mso", p.MaxStrikeOutsInGame)
-            .Add("mouts", p.MaxOutsInGame)
-            .Add("byPitch", byPitch);
+        return o.Add("byPitch", byPitch);
     }
 
     // w/l（勝敗投手）は概念ごと撤去（監督判断2026-08-27）。旧セーブに残る "w"/"l" キーは読まずに無視する
     // だけで済む（余分なキーがあるだけ）。SaveCodec.CurrentVersion は上げない＝キー削除だけなので
     // 旧セーブの読み込み自体は壊れない（Migrate 側の対応も不要）。
+    // 欄が無ければ0で読む（0を省いた新形式・vn〜mouts が無い旧セーブとも同じ経路）。byPitch が無ければ空。
     public static void RestorePitchingInto(PitchingStatLine target, JsonObject o)
     {
         target.Restore(
-            o.Int("g"), o.Int("gs"), o.Int("outs"), o.Int("bf"), o.Int("h"),
-            o.Int("r"), o.Int("er"), o.Int("so"), o.Int("bb"), o.Int("hb"), o.Int("np"), o.Int("hra"));
-        // vn〜mouts（球速・キャリアハイ）は設計書06 §3.2b（issue #1493）で追加。旧セーブは未記録＝0。
-        if (o.Has("vn"))
-            target.RestorePhysical(o.Int("vn"), o.Double("vs"), o.Double("mv"), o.Int("mso"), o.Int("mouts"));
+            IntOr0(o, "g"), IntOr0(o, "gs"), IntOr0(o, "outs"), IntOr0(o, "bf"), IntOr0(o, "h"),
+            IntOr0(o, "r"), IntOr0(o, "er"), IntOr0(o, "so"), IntOr0(o, "bb"), IntOr0(o, "hb"), IntOr0(o, "np"), IntOr0(o, "hra"));
+        target.RestorePhysical(IntOr0(o, "vn"), DoubleOr0(o, "vs"), DoubleOr0(o, "mv"), IntOr0(o, "mso"), IntOr0(o, "mouts"));
+        if (!o.Has("byPitch")) return;
         foreach (var v in o.Arr("byPitch").Items)
         {
             var bo = v.AsObject();
-            target.RestorePitchType(EnumJson.Read<PitchType>(bo.Str("type")), bo.Int("ab"), bo.Int("h"), bo.Int("hr"));
+            target.RestorePitchType(EnumJson.Read<PitchType>(bo.Str("type")), IntOr0(bo, "ab"), IntOr0(bo, "h"), IntOr0(bo, "hr"));
         }
     }
 
     // ===== FieldingStatLine =====
 
-    public static JsonObject FieldingToJson(FieldingStatLine f) => new JsonObject().Add("e", f.Errors);
+    public static JsonObject FieldingToJson(FieldingStatLine f) => new JsonObject().AddNz("e", f.Errors);
 
-    public static void RestoreFieldingInto(FieldingStatLine target, JsonObject o) => target.Restore(o.Int("e"));
+    public static void RestoreFieldingInto(FieldingStatLine target, JsonObject o) => target.Restore(IntOr0(o, "e"));
 
     // ===== TournamentArchive =====
 
@@ -409,12 +426,13 @@ internal static class StatsSaves
             foreach (var id in ids)
             {
                 var a = slot[id];
-                players.Add(new JsonObject()
+                var po = new JsonObject()
                     .Add("id", id)
                     .Add("num", a.UniformNumber)
-                    .Add("year", a.Year)
-                    .Add("bat", BattingToJson(a.Batting))
-                    .Add("pit", PitchingToJson(a.Pitching)));
+                    .Add("year", a.Year);
+                AddIfAny(po, "bat", BattingToJson(a.Batting));
+                AddIfAny(po, "pit", PitchingToJson(a.Pitching));
+                players.Add(po);
             }
             arr.Add(new JsonObject()
                 .Add("grade", key.Grade)
@@ -438,8 +456,8 @@ internal static class StatsSaves
                 a.UniformNumber = po.Int("num");
                 // year は v8（issue #600）で追加。旧セーブは項目ごと無い＝0（年不明）で読む。
                 a.Year = po.Has("year") ? po.Int("year") : 0;
-                RestoreBattingInto(a.Batting, po.Obj("bat"));
-                RestorePitchingInto(a.Pitching, po.Obj("pit"));
+                if (po.Has("bat")) RestoreBattingInto(a.Batting, po.Obj("bat"));
+                if (po.Has("pit")) RestorePitchingInto(a.Pitching, po.Obj("pit"));
             }
         }
     }
