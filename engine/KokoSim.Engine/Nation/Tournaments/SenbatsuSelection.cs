@@ -82,9 +82,10 @@ public sealed record CenturyBerthCoefficients
 }
 
 /// <summary>21世紀枠の候補1校ぶんの入力（設計書05 §4・issue #1866）。<paramref name="PrefecturePlacement"/>は
-/// 秋の県大会の順位（1＝優勝）、<paramref name="PrefectureEntrantCount"/>はその県の秋の県大会の参加校数。</summary>
+/// 秋の県大会の順位（1＝優勝）、<paramref name="PrefectureEntrantCount"/>はその県の秋の県大会の参加校数。
+/// <paramref name="Region"/>はその県の所属地区（data/prefectures.yaml の region。関東と東京は選考で1つの地区にまとめる・issue #2183）。</summary>
 public sealed record CenturyCandidate(
-    School School, int PrefecturePlacement, int PrefectureEntrantCount);
+    School School, int PrefecturePlacement, int PrefectureEntrantCount, string Region = "");
 
 /// <summary>センバツ選考（設計書05 §4）。前年秋の地区大会順位＋神宮枠から機械的に選ぶ。</summary>
 public static class SenbatsuSelection
@@ -133,8 +134,17 @@ public static class SenbatsuSelection
         return selected;
     }
 
-    /// <summary>21世紀枠（issue #1866）。候補を推薦条件で絞り、「公立・遠ざかった年数・県大会の順位」で重みを付けた
-    /// 抽選を人数ぶん繰り返す（重複なし）。</summary>
+    /// <summary>
+    /// 21世紀枠（issue #1866・#2183）。実際と同じ3段階で絞る（2026-12-08 オーナー決定）。
+    /// 推薦条件（県大会の順位・甲子園から遠ざかっている）を満たす学校だけを対象に、どの段階も
+    /// 「公立・遠ざかった年数・県大会の順位」の重みで引く。
+    /// <list type="number">
+    /// <item>県で1校（条件を満たす学校が無い県は推薦なし）</item>
+    /// <item>9つの地区で1校（関東と東京は1つの地区。推薦校が無い地区は候補なし）</item>
+    /// <item>地区の候補から人数ぶん（重複なし）</item>
+    /// </list>
+    /// 県は県Id順・地区は地区名順に引く＝同じ乱数から同じ結果（決定論）。同じ県・同じ地区から2校は選ばれない。
+    /// </summary>
     private static IReadOnlyList<School> SelectCentury(
         IReadOnlyList<CenturyCandidate> candidates, HashSet<int> alreadySelectedIds,
         CenturyBerthCoefficients coeff, SchoolRecordBook? records, int calendarYear, IRandomSource rng)
@@ -145,16 +155,37 @@ public static class SenbatsuSelection
             .Where(c => MeetsAwayCondition(c.School.Id, records, calendarYear, coeff))
             .ToList();
 
+        double Weight(CenturyCandidate c) => WeightOf(c, records, calendarYear, coeff);
+        CenturyCandidate PickOne(IReadOnlyList<CenturyCandidate> group)
+            => group[WeightedPickIndex(rng, group.Select(Weight).ToList())];
+
+        // 1) 県で1校。
+        var prefectureNominees = pool
+            .GroupBy(c => c.School.PrefectureId)
+            .OrderBy(g => g.Key)
+            .Select(g => PickOne(g.ToList()))
+            .ToList();
+
+        // 2) 地区で1校。
+        var finalists = prefectureNominees
+            .GroupBy(c => CenturyDistrictOf(c.Region))
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => PickOne(g.ToList()))
+            .ToList();
+
+        // 3) 地区の候補から人数ぶん。
         var picked = new List<School>();
-        for (var i = 0; i < coeff.Count && pool.Count > 0; i++)
+        for (var i = 0; i < coeff.Count && finalists.Count > 0; i++)
         {
-            var weights = pool.Select(c => WeightOf(c, records, calendarYear, coeff)).ToList();
-            var idx = WeightedPickIndex(rng, weights);
-            picked.Add(pool[idx].School);
-            pool.RemoveAt(idx);
+            var idx = WeightedPickIndex(rng, finalists.Select(Weight).ToList());
+            picked.Add(finalists[idx].School);
+            finalists.RemoveAt(idx);
         }
         return picked;
     }
+
+    /// <summary>21世紀枠の選考で使う地区（9地区）。関東と東京は1つの地区にまとめる。</summary>
+    internal static string CenturyDistrictOf(string region) => IsKantoTokyo(region) ? Kanto : region;
 
     /// <summary>推薦の条件（県の参加校数で32/16を切る・2013年以降の実際の運用）を満たすか。</summary>
     internal static bool MeetsRankThreshold(CenturyCandidate c, CenturyBerthCoefficients coeff)
