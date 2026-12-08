@@ -727,11 +727,11 @@ namespace KokoSim.Unity.Training
         }
 
         // 「この配分で伸びる能力」に並べる能力。野手9→投手4（球威は見えない能力なので並べない・issue #1976）。変化球（球種）は出さない（キレに含まれる）。
-        // 弾道・選球眼は見えない能力なので並べない（伸びは気づきで知らせる・issue #1914）。
+        // 弾道・選球眼・盗塁は見えない能力なので並べない（伸びは言葉で知らせる・issue #1914・#2068・#2052）。
         private static readonly AbilityKind[] FielderGrowthOrder =
         {
             AbilityKind.Contact, AbilityKind.Power, AbilityKind.Bunt,
-            AbilityKind.Speed, AbilityKind.Steal, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy, AbilityKind.Fielding, AbilityKind.Catching,
+            AbilityKind.Speed, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy, AbilityKind.Fielding, AbilityKind.Catching,
         };
         private static readonly AbilityKind[] PitcherGrowthOrder =
         {

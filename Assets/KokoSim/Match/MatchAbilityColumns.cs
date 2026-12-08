@@ -58,14 +58,13 @@ namespace KokoSim.Unity.Match
         /// 野手能力の列（打撃・走塁・守備＋精神力）。
         /// 並びはメンバー設定・スタメン設定（<c>PlayerCompareTabs</c>）と同じ相対順にする
         /// ＝画面をまたいでも目が滑らない。ここに無いのは バント／送球／リード の3つ（向こうにだけ有る）と、
-        /// 見えない能力の弾道・選球眼（issue #1914）。
+        /// 見えない能力の弾道・選球眼・盗塁（issue #1914・#2052）。
         /// </summary>
         public static readonly IReadOnlyList<AbilityColumn> Fielder = new[]
         {
             Col(AbilityKind.Contact, "ミ", p => p?.Contact ?? -1),
             Col(AbilityKind.Power, "パ", p => p?.Power ?? -1),
             Col(AbilityKind.Speed, "走", p => p?.Speed ?? -1),
-            Col(AbilityKind.Steal, "盗", p => p?.Steal ?? -1),
             Col(AbilityKind.Baserunning, "塁", p => p?.Baserunning ?? -1),
             Col(AbilityKind.Fielding, "守", p => p?.Fielding ?? -1),
             Col(AbilityKind.Catching, "捕", p => p?.Catching ?? -1),

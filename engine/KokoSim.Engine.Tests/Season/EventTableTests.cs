@@ -154,6 +154,7 @@ events:
             "pitcher_talent_hint", "pitcher_talent_discovered",
             // 見えない能力の伸びの言葉（issue #2068）。IDは HiddenGrowthWordText（Unity）が種類から組み立てる。
             "hidden_growth_discipline_up", "hidden_growth_launch_up", "hidden_growth_launch_down", "hidden_growth_stuff_up",
+            "hidden_growth_steal_up",   // 盗塁（issue #2052）
             // 特殊能力の変化（issue #1471）。IDは SkillChangeText（Unity）にベタ書き。
             "skill_insight_revealed", "skill_awakening", "skill_match_acquired",
             "skill_overcome_match", "skill_overcome_grade",

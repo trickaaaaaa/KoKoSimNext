@@ -107,11 +107,7 @@ public static class StealResolver
     public static double RunnerTimeSeconds(Player runner, BaserunningCoefficients c, StartType startType = StartType.Normal,
         StealTarget target = StealTarget.Second, bool firstBaseHeld = false)
     {
-        var startDelay = Math.Max(c.StealStartDelayFloorSeconds, c.StealReactionIntercept - c.AbilityEffect.Running(runner.Steal) * c.StealReactionSlope);
-        if (startType == StartType.Gamble) startDelay = Math.Max(c.StealGambleStartDelayFloorSeconds, startDelay - c.GambleJumpBonusSeconds);
-        // ジャンプ（投手の始動を読んで既に動き出している分）。床の**後**に引く＝全走者から同じ秒だけ
-        // 引かれる（理由は StealJumpCreditSeconds のコメント）。
-        startDelay -= c.StealJumpCreditSeconds;
+        var startDelay = StartDelaySeconds(runner, c, startType);
         var distance = target switch
         {
             StealTarget.Home => c.StealHomeDistanceM,
@@ -119,6 +115,19 @@ public static class StealResolver
             _ => c.StealLeadDistanceM + (firstBaseHeld ? c.StealHeldAtFirstLeadReductionM : 0.0),
         };
         return distance / runner.ToFielder(c.AbilityEffect).SprintSpeedMps + startDelay;
+    }
+
+    /// <summary>
+    /// スタートの出遅れ[s]（盗塁の能力が効く所・issue #2052 で1球トレースの途中の値に載せる）。乱数を使わない純関数。
+    /// ギャンブル始動は好ジャンプで短縮し、ジャンプの分（<see cref="BaserunningCoefficients.StealJumpCreditSeconds"/>）を床の後に引く。
+    /// </summary>
+    public static double StartDelaySeconds(Player runner, BaserunningCoefficients c, StartType startType = StartType.Normal)
+    {
+        var startDelay = Math.Max(c.StealStartDelayFloorSeconds, c.StealReactionIntercept - c.AbilityEffect.Running(runner.Steal) * c.StealReactionSlope);
+        if (startType == StartType.Gamble) startDelay = Math.Max(c.StealGambleStartDelayFloorSeconds, startDelay - c.GambleJumpBonusSeconds);
+        // ジャンプ（投手の始動を読んで既に動き出している分）。床の**後**に引く＝全走者から同じ秒だけ
+        // 引かれる（理由は StealJumpCreditSeconds のコメント）。
+        return startDelay - c.StealJumpCreditSeconds;
     }
 
     /// <summary>守備所要時間[s]（投手クイック＋捕手ポップ＋タッチ＋送球の逸れの期待遅れ）。ピッチアウト成立で

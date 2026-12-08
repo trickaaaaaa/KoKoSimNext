@@ -33,7 +33,7 @@ public sealed class PreviewPhrasesTests
     private static readonly string[] Styles = { "smallball", "power", "defense", "total", "ace", "standard" };
     /// <summary>水準で見出しを分ける特徴（見える能力・エースの球質タイプ）。</summary>
     private static readonly string[] Traits =
-        { "power", "contact", "speed", "steal", "running", "arm", "accuracy", "glove", "catch", "bunt", "mental",
+        { "power", "contact", "speed", "running", "arm", "accuracy", "glove", "catch", "bunt", "mental",
           "ace.power", "ace.finesse", "ace.soft", "ace.balanced",
           "ace.flamethrower", "ace.pinpoint", "ace.artist" };   // 尖った型（issue #908）
     /// <summary>成績で選ぶ特徴（見出しは水準で分けない・issue #2099）。</summary>
