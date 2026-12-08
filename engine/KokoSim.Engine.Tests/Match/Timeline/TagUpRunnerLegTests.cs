@@ -159,15 +159,11 @@ public sealed class TagUpRunnerLegTests
     /// <summary>犠飛（フライ捕球＋生還）のプレーを実試合から拾う。</summary>
     private static IEnumerable<(PlayLogEntry Entry, PlaybackPlay Play)> SacFlyPlays()
     {
-        for (ulong seed = 1; seed <= Games; seed++)
+        // 試合は全員50のチーム同士の共有の試合群（issue #2174 案4）から取る。
+        foreach (var e in AllFiftyTimelineGames.Plays(Games))
         {
-            var r = GameEngine.Play(BuildTeam("A"), BuildTeam("H"),
-                new GameContext { CaptureTimelines = true }, new Xoshiro256Random(seed));
-            foreach (var e in r.Log)
-            {
-                if (!e.IsSacFly || e.Timeline is null || e.RunsScored <= 0) continue;
-                yield return (e, PlayTimelineAdapter.ToPlaybackPlay(e.Timeline));
-            }
+            if (!e.IsSacFly || e.Timeline is null || e.RunsScored <= 0) continue;
+            yield return (e, PlayTimelineAdapter.ToPlaybackPlay(e.Timeline));
         }
     }
 
@@ -201,29 +197,5 @@ public sealed class TagUpRunnerLegTests
         Speed = speed, Baserunning = baserunning, ArmStrength = 50, Fielding = 50, Catching = 50,
     };
 
-    private static Player Pos(FieldPosition pos) => new()
-    {
-        Position = pos,
-        Contact = 50, Power = 50, LaunchTendency = 50, Discipline = 50,
-        Speed = 50, ArmStrength = 50, Fielding = 50, Catching = 50,
-    };
 
-    private static Team BuildTeam(string name)
-    {
-        var order = new List<Player>
-        {
-            Pos(FieldPosition.Catcher), Pos(FieldPosition.FirstBase), Pos(FieldPosition.SecondBase),
-            Pos(FieldPosition.ThirdBase), Pos(FieldPosition.Shortstop), Pos(FieldPosition.LeftField),
-            Pos(FieldPosition.CenterField), Pos(FieldPosition.RightField),
-            Pos(FieldPosition.Pitcher) with { Name = name + "P", Pitching = PitcherAttributes.LeagueAverage },
-        };
-        return new Team
-        {
-            Name = name, BattingOrder = order, PitcherSlot = 8,
-            Reserves = new[]
-            {
-                Pos(FieldPosition.Pitcher) with { Name = name + "R", Pitching = PitcherAttributes.LeagueAverage },
-            },
-        };
-    }
 }
