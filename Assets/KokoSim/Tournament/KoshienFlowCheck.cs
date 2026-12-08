@@ -30,6 +30,7 @@ namespace KokoSim.Unity.Tournament
 
             // 実フローと同じ入口で夏の県大会へ入る（全国46県の背景シムもここで走る）。
             GameClock.Reset();
+            GameSession.Current.DecideSpring(false);   // 春季大会は辞退して夏から確かめる（issue #1813）
             GameClock.Advance(13);           // 第13週＝夏の県大会の開幕週
             Check("県大会に入った", GameSession.Current.InTournament);
             Check("種別が夏の県大会", GameSession.Current.Kind == TournamentKind.Summer);

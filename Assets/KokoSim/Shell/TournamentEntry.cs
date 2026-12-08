@@ -98,6 +98,9 @@ namespace KokoSim.Unity.Shell
             // で発見・実測で影響は小さいと確認＝15〜30年シムで標準偏差の広がりが約1.03〜1.04倍）。
             if (kind == TournamentKind.Summer) StartSummerBackgroundSim(yearIndex, calendarYear, stats, brains);
 
+            // 春季県大会（issue #1813）は自校の県だけを戦う。他県の背景シムは回さない（春季地区大会・自地区への絞り込みで
+            // 初めて他県の結果が要る＝春季大会③④）。県内の裏カードは上の homeBg が解く。
+
             // 秋季県大会は地区大会の出場枠判定に順位（優勝校だけでなく）が要るため、47県ぶんを別途
             // 順位付きで背景シムする（設計書05 §1.5b・RegionalEntry が読む）。夏は使わない。
             if (kind == TournamentKind.Autumn) StartAutumnBackgroundSim(yearIndex, calendarYear, stats, brains);
@@ -198,7 +201,7 @@ namespace KokoSim.Unity.Shell
             if (!BackgroundWork.RunsFullBackgroundGames) return null;
             var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
             brains ??= new EnemyAiBrainFactory();
-            if (kind is TournamentKind.Summer or TournamentKind.Autumn or TournamentKind.AutumnDistrict)
+            if (kind is TournamentKind.Summer or TournamentKind.Autumn or TournamentKind.AutumnDistrict or TournamentKind.Spring)
             {
                 var weatherCtx = new GameContext { Weather = WeatherModel.ForTournament(Schedule, kind) };   // Issue #803/#971
                 return new MemoizingBackgroundResolver(
@@ -328,6 +331,7 @@ namespace KokoSim.Unity.Shell
             var year = SeasonClock.SeasonBaseYear + (GameClock.YearIndex - 1);
             var pref = NationService.PrefectureId;
             if (kind == TournamentKind.Summer) return year + "年 " + KokoSim.Engine.Season.DisplayNames.Current.PrefSummerPrefix + PrefectureNames.ShortOf(pref) + "大会";
+            if (kind == TournamentKind.Spring) return year + "年 春季" + PrefectureNames.JapaneseOf(pref) + "大会";
             if (kind == TournamentKind.AutumnDistrict)
             {
                 // 自校が戦う地区を添える（例「秋季神奈川県地区予選（湘南地区）」。issue #725）。

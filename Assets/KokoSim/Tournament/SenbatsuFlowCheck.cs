@@ -34,6 +34,7 @@ namespace KokoSim.Unity.Tournament
             var cal = new SeasonCalendar();
 
             GameClock.Reset();
+            GameSession.Current.DecideSpring(false);   // 春季大会は辞退して夏から確かめる（issue #1813）
             // 第13週＝夏の県大会の開幕週。秋季(23週)より前にここを跨ぐため、夏を消化しないまま23週へ
             // 直行すると「夏の県大会が対話モードのまま止まっている」状態で足止めされる（Mode!=Normal の間は
             // 週ループの大会開幕フックが働かない）。夏→(甲子園) を先に片づけてから秋へ進む。

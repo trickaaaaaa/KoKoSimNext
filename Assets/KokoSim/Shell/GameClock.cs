@@ -79,7 +79,7 @@ namespace KokoSim.Unity.Shell
         {
             var w = Week + 1;
             if (w >= Calendar.WeeksPerYear) return true;   // 年度替わり
-            return Calendar.TournamentStartingAt(w) != null
+            return Calendar.TournamentStartingAt(w, GameSession.Current.SpringDeclinedThisYear) != null
                    || Calendar.IsRecruitListWeek(w)
                    || Calendar.IsSenbatsuAnnounceWeek(w)
                    || IsSenbatsuOpenWeek(w)
@@ -135,7 +135,8 @@ namespace KokoSim.Unity.Shell
             // 夏の敗退直後に新チームを発足させた年（issue #954・SummerRetirementService）は、第18週の引退は
             // 安全網として素通りする（指名済みの主将を自動選出で上書きせず、指名モーダルを二度開かない）。
             var t = SeasonTransitions.OnWeekEntered(RosterService.Roster, Week, Calendar,
-                newTeamAlreadyStarted: NewTeamService.IsStartedThisYear);
+                newTeamAlreadyStarted: NewTeamService.IsStartedThisYear,
+                springDeclined: GameSession.Current.SpringDeclinedThisYear);
 
             // 成長推移（設計書06 §3.2・issue #1027）: 月の頭に部員の能力を1点残す。観測だけ＝乱数・能力に触れない。
             // 引退フラグ（上の OnWeekEntered）の後に呼ぶ＝引退した週の3年生は引退時の値で線を閉じる。
@@ -334,7 +335,8 @@ namespace KokoSim.Unity.Shell
                 if (GameSession.Current.PendingJinguOpeningHasManager)
                     return (TournamentKind.Jingu, Math.Max(0,
                         TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.Jingu) - Week));
-                return Calendar.NextTournament(Week, GameSession.Current.EnteredUpcomingKinds);
+                return Calendar.NextTournament(Week, GameSession.Current.EnteredUpcomingKinds,
+                    GameSession.Current.SpringDeclinedThisYear);
             }
         }
     }

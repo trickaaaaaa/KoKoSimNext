@@ -35,11 +35,15 @@ public static class SeasonTransitions
     /// <para><paramref name="newTeamAlreadyStarted"/>＝その年度の新チームを夏の敗退直後にもう発足させている
     /// （issue #954・<see cref="SummerRetirement"/>）。そのときの第18週は安全網として何もしない＝引退も
     /// 暫定主将の選び直しもしない（指名済みの主将を上書きせず、指名を二度開かない）。既定 false＝従来一致。</para>
+    ///
+    /// <para><paramref name="springDeclined"/>＝自校が今年の春季大会を辞退した（issue #1813）。辞退した年は春季県大会の
+    /// 開幕週でも大会に入らない。既定 false。</para>
     /// </summary>
     public static SeasonWeekTransition OnWeekEntered(
-        IReadOnlyList<DevelopingPlayer> roster, int week, SeasonCalendar calendar, bool newTeamAlreadyStarted = false)
+        IReadOnlyList<DevelopingPlayer> roster, int week, SeasonCalendar calendar, bool newTeamAlreadyStarted = false,
+        bool springDeclined = false)
     {
-        var tournament = calendar.TournamentStartingAt(week);
+        var tournament = calendar.TournamentStartingAt(week, springDeclined);
         var newTeam = newTeamAlreadyStarted ? null : RosterLifecycle.OnWeekEntered(roster, week, calendar);
         return new SeasonWeekTransition(tournament, newTeam);
     }

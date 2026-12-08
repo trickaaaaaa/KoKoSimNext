@@ -64,14 +64,16 @@ public sealed class SeasonCalendarTests
     // --- 次の公式戦（issue #582: トップバーのカウントダウン） ---
 
     [Theory]
-    [InlineData(0, TournamentKind.Summer, 13)]   // シーズン頭 → 夏まで13週
+    [InlineData(0, TournamentKind.Spring, 2)]    // シーズン頭 → 春季県大会まで2週（issue #1813）
+    [InlineData(2, TournamentKind.Spring, 0)]    // 春の開幕週＝開催中
+    [InlineData(3, TournamentKind.Summer, 10)]   // 春の翌週からは夏を指す
     [InlineData(12, TournamentKind.Summer, 1)]   // 夏の前週
     [InlineData(13, TournamentKind.Summer, 0)]   // 夏の開幕週＝開催中
     [InlineData(14, TournamentKind.Autumn, 9)]   // 夏の翌週からは秋を指す（旧実装はここから負＝ずっと開催中だった）
     [InlineData(22, TournamentKind.Autumn, 1)]   // 秋の前週
     [InlineData(23, TournamentKind.Autumn, 0)]   // 秋の開幕週＝開催中
-    [InlineData(24, TournamentKind.Summer, 39)]  // 秋の翌週からは翌年の夏へ折り返す
-    [InlineData(49, TournamentKind.Summer, 14)]  // 最終週 → 翌年の夏まで14週
+    [InlineData(24, TournamentKind.Spring, 28)]  // 秋の翌週からは翌年の春へ折り返す
+    [InlineData(49, TournamentKind.Spring, 3)]   // 最終週 → 翌年の春まで3週
     public void NextTournament_SwitchesKindAndWrapsAtYearEnd(int week, TournamentKind kind, int weeksLeft)
     {
         Assert.Equal((kind, weeksLeft), _cal.NextTournament(week));
@@ -142,7 +144,7 @@ public sealed class SeasonCalendarTests
             Assert.True(left >= 0, $"第{w}週の残り週が負: {left}");
             if (left == 0) live++;
         }
-        Assert.Equal(2, live);
+        Assert.Equal(3, live);   // 春・夏・秋の開幕週
 
         // 週が1つ進むと残りはちょうど1つ減る（開幕週で次の大会へ乗り換わる所を除く）。
         for (var w = 0; w < _cal.WeeksPerYear - 1; w++)

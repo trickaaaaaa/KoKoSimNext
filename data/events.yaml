@@ -83,6 +83,76 @@ events:
           - who: narration
             say: "揃わない声が、グラウンドの端まで届いた。"
 
+  # 春季大会の参加確認（issue #1813・オーナー決定 2026-12-08）。開幕の1週前（週1）にマネージャーが「出ますか？」と聞く。
+  # 「出場する」＝翌週から春季県大会へ入る。「辞退する」＝その週はふつうの練習週で、夏はノーシード（ほかの罰は無い・設計書05 §1.1a）。
+  # 好転/悪化は無い（improve_prob: 1.0＝結果は improved だけ）。結果行は提示層が足す（yaml には書かない）。
+  - id: spring_entry
+    kind: Fixed
+    scene: clubroom
+    calendar_week: 1
+    text: "来週から春季大会。マネージャーが、出場するか聞いてきた。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "監督、来週から春季大会です。出場しますか？"
+          - who: team_manager
+            say: "優勝しても{koshien}にはつながりません。でも、夏のシード権に直結しますし、選手が実戦で育ちます。"
+          - who: team_manager
+            say: "辞退すれば、その週は普通に練習できます。どうしますか、監督。"
+      - lines:
+          - who: captain
+            say: "春の大会、出たいです。夏の前に、本番の空気を吸っておきたいんで。"
+          - who: team_manager
+            say: "シードがかかっているのは本当です。ただ、練習の時間は削れますし、{koshien}にはつながりませんよ。"
+          - who: team_manager
+            say: "どうしますか、監督。"
+    choices:
+      - stance: spring_enter
+        label: "出場する"
+        improve_prob: 1.0
+      - stance: spring_decline
+        label: "辞退して練習に専念する"
+        improve_prob: 1.0
+    outcomes:
+      - stance: spring_enter
+        result: improved
+        lines:
+          - who: team_manager
+            say: "分かりました。エントリー用紙、出しておきます。"
+          - who: captain
+            say: "よし、腕試しだ。初戦から飛ばすぞ。"
+          - who: narration
+            say: "部室のホワイトボードに、赤い字で『春』と書かれた。"
+      - stance: spring_enter
+        result: improved
+        lines:
+          - who: team_manager
+            say: "出場で受け付けました。お弁当の数、数えておきますね。"
+          - who: player
+            name: "{player}"
+            say: "春から公式戦ですか。緊張して、昨日の夜から胃が痛いです。"
+          - who: captain
+            say: "それ、ただの食いすぎだろ。"
+      - stance: spring_decline
+        result: improved
+        lines:
+          - who: team_manager
+            say: "分かりました。今回は辞退で連絡しておきます。"
+          - who: captain
+            say: "そのぶん、グラウンドで鍛え直します。夏に笑われないように。"
+          - who: narration
+            say: "ベンチ前のボールかごが、いつもより多く、いつもより早く空になった。"
+      - stance: spring_decline
+        result: improved
+        lines:
+          - who: team_manager
+            say: "辞退の連絡、済みました。夏のシードは、ありませんけど。"
+          - who: player
+            name: "{player}"
+            say: "ノーシードなら、一戦ずつ勝つだけっすね。"
+          - who: narration
+            say: "来週の練習メニューが、ホワイトボードにびっしり書き足された。"
+
   # 合宿（issue #1482）。週の頭にマネージャーが「合宿をしますか？」と聞く＝費用・期間・効果を先に見せて、する／しないを選ぶ。
   # 「しない」を選ぶと倍率・結束・費用がすべてなくなる（AI校は従来どおり必ず合宿する）。
   # する→結果の会話は「いつもの合宿の様子」と、結束がもう一段上がる夜の語らい・不和の解消（effects: cohesion）から1つ。

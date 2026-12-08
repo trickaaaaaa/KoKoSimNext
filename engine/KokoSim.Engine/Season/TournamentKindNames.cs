@@ -26,6 +26,9 @@ public static class TournamentKindNames
     public static bool IsPrefectural(TournamentKind kind)
         => kind is TournamentKind.Summer or TournamentKind.Autumn or TournamentKind.AutumnDistrict or TournamentKind.Spring;
 
+    /// <summary>春季大会（県・地区）か。自校の県だけが戦う大会なので、全国対称を前提にする集計（AI校の年次進化）から外す判定に使う。</summary>
+    public static bool IsSpring(TournamentKind kind) => kind is TournamentKind.Spring or TournamentKind.SpringRegional;
+
     /// <summary>日付の小書き用（"夏の大会" / "甲子園" / "センバツ"）。夏・秋・春だけ「の大会」を足す。</summary>
     public static string Short(TournamentKind kind)
         => kind is TournamentKind.Summer or TournamentKind.Autumn or TournamentKind.Spring ? Of(kind) + "の大会" : Of(kind);

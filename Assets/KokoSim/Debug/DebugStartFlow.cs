@@ -217,6 +217,9 @@ namespace KokoSim.Unity.Debugging
             report.Notes.Add("センバツの選考結果: " + result);
         }
 
+        /// <summary>春季大会の参加確認に「出場する」と答えるか。既定 false＝辞退（<see cref="SettlePending"/>）。</summary>
+        public static bool SpringEnters { get; set; }
+
         /// <summary>
         /// 週送りの途中でホームが順に出す「答え待ち」に、本番の既定どおり答える（プレイヤーが既定のまま決定を押すのと同じ）。
         /// 新チームの主将（暫定主将＝画面の初期選択、無ければ候補の先頭）／背番号の振り直し／年契約の更新（いまの段のまま）／
@@ -224,6 +227,15 @@ namespace KokoSim.Unity.Debugging
         /// </summary>
         public static void SettlePending(Action<string> note)
         {
+            // 春季大会の参加確認（issue #1813）。撮影・場面ジャンプは夏・秋の場面に着くのが目的なので、既定は辞退して
+            // 春の大会に入らず進む（春そのものを撮る手順だけ SpringEnters を立てる）。
+            foreach (var e in new List<PresentedEvent>(EventService.Pending))
+            {
+                if (e.Id != "spring_entry" || !e.AwaitingChoice) continue;
+                EventService.Choose(e, SpringEnters ? KokoSim.Engine.Season.Events.EventStance.SpringEnter
+                                                    : KokoSim.Engine.Season.Events.EventStance.SpringDecline);
+                note?.Invoke(SpringEnters ? "自動: 春季大会に出場" : "自動: 春季大会を辞退");
+            }
             if (NewTeamService.Pending)
             {
                 var view = NewTeamService.BuildView();

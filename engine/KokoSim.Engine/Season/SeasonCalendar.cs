@@ -62,9 +62,12 @@ public sealed record SeasonCalendar
     public int WinterCampWeek { get; init; } = 38;
 
     /// <summary>春季県大会が開幕する週（4月3週目 ≒ 第2週。週0は入学・仮入部の週なので1週間置く。春季大会計画 §1）。
-    /// 定数だけで、<see cref="TournamentStartingAt"/>・<see cref="NextTournament(int)"/> にはまだ配線しない（大会には入れない）。
+    /// 自校は参加を辞退できる（<see cref="SpringEntryAskWeek"/> の会話で選ぶ。辞退した年は <see cref="TournamentStartingAt"/> が null を返す）。
     /// 地区大会（<see cref="TournamentKind.SpringRegional"/>）は暦の週を持たず県大会の後始末から連鎖する。</summary>
     public int SpringTournamentStartWeek { get; init; } = 2;
+
+    /// <summary>マネージャーが春季大会に出るかを聞く週（開幕の1週前。data/events.yaml の spring_entry の calendar_week と一致させる）。</summary>
+    public int SpringEntryAskWeek => SpringTournamentStartWeek - 1;
 
     /// <summary>夏の地方大会が開幕する週（7月1週目 ≒ 第13週。現実の夏の地方予選は7月上旬開幕。設計書05 §1.1 / OPEN-QUESTIONS Q23）。
     /// 大会は「大会モード」1週ターン内で抽象日を一気消化するため、開幕週はトーナメント内部日程(MatchDay)には影響しない
@@ -131,17 +134,25 @@ public sealed record SeasonCalendar
 
     /// <summary>
     /// その週から見た「次の公式戦」と開幕までの残り週（issue #582）。トップバーのカウントダウンの単一ソース。
-    /// 開幕週ちょうどは残り0＝開催中。年をまたぐ折り返し（秋の後→翌年の夏）もここで畳む。
+    /// 開幕週ちょうどは残り0＝開催中。年をまたぐ折り返し（秋の後→翌年の春）もここで畳む。
     ///
     /// 「夏までの残り週」を素朴に引き算すると夏の後がずっと負（＝開催中の表示）になり、
     /// 第14〜49週が1年の大半にわたって「開催中」と出る。次の大会が何かを決めてから引くこと。
     /// </summary>
     public (TournamentKind Kind, int WeeksLeft) NextTournament(int week)
+        => NextTournament(week, springDeclined: false);
+
+    /// <summary>
+    /// <see cref="NextTournament(int)"/> に「自校が今年の春季大会を辞退したか」を加えた版。辞退した年は春を数えず夏へ進む。
+    /// </summary>
+    public (TournamentKind Kind, int WeeksLeft) NextTournament(int week, bool springDeclined)
     {
+        if (!springDeclined && week <= SpringTournamentStartWeek)
+            return (TournamentKind.Spring, SpringTournamentStartWeek - week);
         if (week <= SummerTournamentStartWeek) return (TournamentKind.Summer, SummerTournamentStartWeek - week);
         if (week <= AutumnTournamentStartWeek) return (TournamentKind.Autumn, AutumnTournamentStartWeek - week);
-        // 秋の後は翌年の夏まで（今年の残り週＋来年の開幕週）。
-        return (TournamentKind.Summer, WeeksPerYear - week + SummerTournamentStartWeek);
+        // 秋の後は翌年の春まで（今年の残り週＋来年の開幕週）。来年の参加はまだ聞いていないので辞退は見ない。
+        return (TournamentKind.Spring, WeeksPerYear - week + SpringTournamentStartWeek);
     }
 
     /// <summary>
@@ -156,7 +167,8 @@ public sealed record SeasonCalendar
     /// <para>地区大会・神宮大会は暦の週を持たず県大会の後始末から直接つながる（開幕待ちが週をまたがない）ので、
     /// 決まっていれば残り0＝開催中として返す。</para>
     /// </summary>
-    public (TournamentKind Kind, int WeeksLeft) NextTournament(int week, IReadOnlyCollection<TournamentKind>? entered)
+    public (TournamentKind Kind, int WeeksLeft) NextTournament(
+        int week, IReadOnlyCollection<TournamentKind>? entered, bool springDeclined = false)
     {
         if (entered != null && week > AutumnTournamentStartWeek && week <= SenbatsuAnnounceWeek)
         {
@@ -165,7 +177,7 @@ public sealed record SeasonCalendar
             if (entered.Contains(TournamentKind.SenbatsuKoshien))
                 return (TournamentKind.SenbatsuKoshien, SenbatsuAnnounceWeek - week);
         }
-        return NextTournament(week);
+        return NextTournament(week, springDeclined);
     }
 
     /// <summary>
@@ -173,9 +185,12 @@ public sealed record SeasonCalendar
     ///
     /// <para><b><see cref="TournamentKind.SummerKoshien"/> は決して返さない。</b> 甲子園は暦の週でなく
     /// 夏の県大会の後始末から直接つなぐ（設計書05 §1.1a）＝ここへ足すと3年引退・夏合宿の週と衝突する。</para>
+    ///
+    /// <para>春季県大会（<see cref="TournamentKind.Spring"/>）は <paramref name="springDeclined"/> が true の年（自校が辞退した年）は返さない。</para>
     /// </summary>
-    public TournamentKind? TournamentStartingAt(int week)
+    public TournamentKind? TournamentStartingAt(int week, bool springDeclined = false)
     {
+        if (week == SpringTournamentStartWeek && !springDeclined) return TournamentKind.Spring;
         if (week == SummerTournamentStartWeek) return TournamentKind.Summer;
         if (week == AutumnTournamentStartWeek) return TournamentKind.Autumn;
         return null;

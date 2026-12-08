@@ -168,6 +168,7 @@ public static class SaveCodec
             .Add("cohesionDelta", s.CohesionDelta)
             .Add("summerCampSkipped", s.SummerCampSkipped)
             .Add("winterCampSkipped", s.WinterCampSkipped)
+            .Add("springDeclinedYear", s.SpringDeclinedYear)
             .Add("managerPostings", ManagerPostingSaves.ClosedToJson(s.ManagerPostings))
             .Add("managerPostingStartYearIndex", s.ManagerPostingStartYearIndex)
             .Add("managerPostingBaselineWins", s.ManagerPostingBaselineWins)
@@ -827,6 +828,8 @@ public static class SaveCodec
             // 合宿の見送りは v49（issue #1482）で追加。キーが無い旧セーブは「どちらも行う」＝false。
             SummerCampSkipped = root.Has("summerCampSkipped") && root.Bool("summerCampSkipped"),
             WinterCampSkipped = root.Has("winterCampSkipped") && root.Bool("winterCampSkipped"),
+            // 春季大会の辞退は #1813 で追加（版数は上げない）。キーが無いセーブは「辞退していない」＝0。
+            SpringDeclinedYear = root.Has("springDeclinedYear") ? root.Int("springDeclinedYear") : 0,
             // 監督の赴任履歴は v32 で追加。Migrate が旧セーブへ空配列/0を補うので素直に読む。
             ManagerPostings = ManagerPostingSaves.ClosedFromJson(root.Arr("managerPostings")),
             ManagerPostingStartYearIndex = root.Int("managerPostingStartYearIndex"),
