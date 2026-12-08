@@ -34,7 +34,8 @@ public static class ContactModel
         double? pitchFamiliarityLevel = null,
         double leftExperienceDeficit = 0.0,
         double sidearmUnfamiliarity = 0.0,
-        double releaseHeightWhiffLogit = 0.0)
+        double releaseHeightWhiffLogit = 0.0,
+        double heightInZone = 0.0)
     {
         // 誘発変化量の欺瞞効果は実球速で割り引く（issue #837・設計書21 §3.5）。遅い球ほど見る時間が長く、
         // 大きなホップに欺かれにくい＝球威・タイミング・打球質の球速項（反応球速で寝かせ済み）と対称に扱う。
@@ -66,7 +67,9 @@ public static class ContactModel
                 // 高いリリースは高めの空振り↓・低めの空振り↑。ずれ0の投手・既定引数は0＝恒等。
                 + releaseHeightWhiffLogit
                 // 緩急（issue #2047）: 前の球との球速差が大きいほど空振りが増える。緩急への強さで縮む。打席の頭の1球は0。
-                + SpeedChange.WhiffLogit(batter, plan.SpeedChangeKmh, coeff);
+                + SpeedChange.WhiffLogit(batter, plan.SpeedChangeKmh, coeff)
+                // 高めの直球の伸び（issue #2178）: 伸びる球は高めで空振り↑・低めで↓。変化球・高さ0は0。
+                + RideHeightWhiffTerm(features, plan.VelocityKmh, heightInZone, coeff);
         if (!inZone)
         {
             z += coeff.WhiffOutOfZonePenalty;
@@ -80,6 +83,18 @@ public static class ContactModel
     /// （<see cref="WhiffSpreadReference"/>）からのずれに、実球速の割引（<see cref="BreakDeceptionFactor"/>）と傾きを掛ける。
     /// 基準が球種・球速ごとに中心に合うので、球種ごとの平均の空振り率はほとんど動かない。基準が無ければ0（従来どおり）。
     /// </summary>
+    /// <summary>
+    /// 高めの直球の伸び（issue #2178）: ストレートだけ、<see cref="BattingCoefficients.WhiffRideHeightSlope"/> × 伸びのずれ × 着弾の高さ。
+    /// 伸びのずれは <see cref="WhiffSpreadTerm"/> と同じ（能力50の球からの変化量のずれ・実球速の割引つき）。変化球・基準が無い・高さ0・傾き0は0。
+    /// 乱数は使わない。
+    /// </summary>
+    public static double RideHeightWhiffTerm(PitchTrajectoryFeatures features, double velocityKmh, double heightInZone, BattingCoefficients coeff)
+    {
+        if (coeff.WhiffRideHeightSlope == 0.0 || heightInZone == 0.0 || features.Fastball is not null) return 0.0;
+        if (features.SpreadReference is not { } r) return 0.0;
+        return coeff.WhiffRideHeightSlope * BreakDeceptionFactor(velocityKmh, coeff) * (features.BreakMagnitudeM - r.FastballBreakM) * heightInZone;
+    }
+
     public static double WhiffSpreadTerm(PitchTrajectoryFeatures features, double velocityKmh, BattingCoefficients coeff)
     {
         if (features.SpreadReference is not { } r) return 0.0;
@@ -235,11 +250,12 @@ public static class ContactModel
         double heavyBallPct = 0.0,
         double pitcherGroundballDeg = 0.0,
         double pitchHeightShiftDeg = 0.0,
-        double releaseHeightWhiffLogit = 0.0)
+        double releaseHeightWhiffLogit = 0.0,
+        double heightInZone = 0.0)
     {
         var whiffProb = WhiffProbability(
             batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit, sidearmUnfamiliarity,
-            releaseHeightWhiffLogit);
+            releaseHeightWhiffLogit, heightInZone);
         if (MathUtil.Chance(whiffProb, rng))
         {
             return (ContactOutcome.Whiff, null);
