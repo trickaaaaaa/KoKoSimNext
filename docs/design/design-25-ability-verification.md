@@ -515,6 +515,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | 球威の上乗せ | `PitchSelection.Select`（PitchPlan.cs:136） | 球威↑ → 空振り↑ |
 | 球種の選び方 | `ChoosePitch`（:164） | 投手の強い軸へ寄せる |
 | 盗塁の読み | `StealReadModel.cs:33` | — |
+| 配球の高さ（#2179・2026-12-08 案A） | `PitchSelection.RideAimShiftM`（`aim_ride_height_shift_per_effect` 0.04） | 伸びる投手は高め・伸びない投手は低めへ（効きは小さい＝球威×リードの四隅 2000試合で、リード高のとき球威の相手得点の効き −1.11→−1.30） |
 
 - 主指標（案）: 投手側の PC7 SwStr% ↑、相手得点 ↓
 - 読むのは `Player.Lead`（GameEngine.cs:999 と StealReadModel.cs:33）。`FielderAttributes.Lead` は #1986 で消した（§6）。

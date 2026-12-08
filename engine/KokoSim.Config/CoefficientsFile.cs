@@ -683,6 +683,7 @@ public static class CoefficientsLoader
         public double AimSpreadControlSlopePerPoint { get; set; } = D.AimSpreadControlSlopePerPoint;
         public double AimSpreadControlSlopeBelowPerPoint { get; set; } = D.AimSpreadControlSlopeBelowPerPoint;
         public double AimAttackShiftSigmaPerPoint { get; set; } = D.AimAttackShiftSigmaPerPoint;
+        public double AimRideHeightShiftPerEffect { get; set; } = D.AimRideHeightShiftPerEffect;
         public double ZoneSwingBase { get; set; } = D.ZoneSwingBase;
         public double ChaseBase { get; set; } = D.ChaseBase;
         public double ChaseDisciplineSlope { get; set; } = D.ChaseDisciplineSlope;
@@ -811,6 +812,7 @@ public static class CoefficientsLoader
             AimSpreadControlSlopePerPoint = AimSpreadControlSlopePerPoint,
             AimSpreadControlSlopeBelowPerPoint = AimSpreadControlSlopeBelowPerPoint,
             AimAttackShiftSigmaPerPoint = AimAttackShiftSigmaPerPoint,
+            AimRideHeightShiftPerEffect = AimRideHeightShiftPerEffect,
             ZoneSwingBase = ZoneSwingBase,
             ChaseBase = ChaseBase,
             ChaseDisciplineSlope = ChaseDisciplineSlope,

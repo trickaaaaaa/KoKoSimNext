@@ -145,6 +145,10 @@ public static class PitchSelection
         //    投手センス（issue #1472）も選び分けの配球力に足す（球威の上乗せには足さない）。
         var slot = ChoosePitch(pitcher, pitching, rng, d.StraightShareDelta,
             catcherLead + (pitcherSense - 50) * pitching.PitcherSenseLeadWeight);
+        // 伸びで狙いの高さを変える（issue #2179）: ストレートに決まった球だけ、伸びる投手×良い捕手は高めへ・伸びない投手は低めへ。
+        // 「くさい所」の指示があるときは触らない。乱数は使わない（リード50・平均の球威は0＝今と1ビットも同じ）。
+        if (d.Edge is null && slot.Type == PitchType.Fastball)
+            aimY += RideAimShiftM(slot.Power, catcherLead + (pitcherSense - 50) * pitching.PitcherSenseLeadWeight, zone, coeff);
 
         // ② 毎球の球速サンプリング（§1.1d）: 最速（ギア補正込み）を天井に、平均−3〜5km/hの分布。
         var ceiling = pitcher.MaxVelocityKmh + gear switch
@@ -303,6 +307,21 @@ public static class PitchSelection
             r -= w;
         }
         return fallback;
+    }
+
+    /// <summary>
+    /// 伸びで狙いの高さを変える量[m]（issue #2179・＋＝上）。<see cref="BattingCoefficients.AimRideHeightShiftPerEffect"/> ×
+    /// 球威の実効値（試合に入る <see cref="PitchSlot.Power"/>＝効きを通し済み・不変条件#1）の 50 からのずれ ×
+    /// バッテリーの配球力 (<paramref name="battery"/>−50)/50（±1で止める）× ゾーンの半分の高さ。
+    /// </summary>
+    public static double RideAimShiftM(int stuffPower, double battery, Field.StrikeZone zone, BattingCoefficients coeff)
+    {
+        if (coeff.AimRideHeightShiftPerEffect == 0.0) return 0.0;
+        // 試合に入る球威（PitchSlot.Power）は効きを通した実効値＝回転数の式（PitchSpinModel.FastballSpin）と同じく 50 が平均。
+        var effect = stuffPower - 50;
+        var lead = MathUtil.Clamp((battery - 50) / 50.0, -1.0, 1.0);
+        if (effect == 0 || lead == 0.0) return 0.0;
+        return coeff.AimRideHeightShiftPerEffect * effect * lead * zone.HalfHeightM;
     }
 
     private static int CountFastballs(IReadOnlyList<PitchSlot> rep)
