@@ -32,8 +32,60 @@ public static class HiddenTraitSampler
     {
         var defs = catalog ?? HiddenTraitCatalog.All;
         foreach (var d in defs)
-            if (!t.Has(d.Id)) t = t.With(d.Id, Draw(d, root.Fork(d.StreamSalt), c));
+        {
+            if (t.Has(d.Id)) continue;
+            t = d.ZeroSumGroup is { } g ? DrawGroup(t, g, defs, root, c) : t.With(d.Id, Draw(d, root.Fork(d.StreamSalt), c));
+        }
         return t;
+    }
+
+    /// <summary>
+    /// 平均0にそろえる組（守備の内訳 #2071）の持っていない行をまとめて引く。行ごとの Fork で打ち切り正規分布を引き、
+    /// 組の合計（持っている行も含む）が0になるよう持っていない行の平均を引き、格子に丸めて端数を合計0に戻す
+    /// （丸めのずれが大きい行から1段ずつ・同点は表の順）。
+    /// </summary>
+    private static HiddenTraits DrawGroup(HiddenTraits t, string group, IReadOnlyList<HiddenTraitDefinition> defs,
+        IRandomSource root, RosterCoefficients c)
+    {
+        var missing = new List<HiddenTraitDefinition>();
+        var present = 0.0;
+        foreach (var d in defs)
+        {
+            if (d.ZeroSumGroup != group) continue;
+            if (t.TryGet(d.Id, out var v)) present += v - d.Neutral;
+            else missing.Add(d);
+        }
+        var raw = new double[missing.Count];
+        for (var i = 0; i < raw.Length; i++)
+            raw[i] = Truncated(root.Fork(missing[i].StreamSalt), missing[i].Sigma(c), missing[i].Clip(c));
+        var shift = (present + Sum(raw)) / raw.Length;
+        var step = missing[0].Step;
+        var snapped = new double[raw.Length];
+        for (var i = 0; i < raw.Length; i++)
+        {
+            raw[i] -= shift;
+            snapped[i] = Snap(raw[i], step);
+        }
+        // 丸めの端数で合計が present の打ち消しからずれたら、ずれの大きい行から1段ずつ戻す。
+        var excess = (int)Math.Round((Sum(snapped) + present) / step);
+        while (excess != 0)
+        {
+            var dir = Math.Sign(excess);
+            var pick = -1;
+            for (var i = 0; i < raw.Length; i++)
+                if (pick < 0 || (snapped[i] - raw[i]) * dir > (snapped[pick] - raw[pick]) * dir) pick = i;
+            snapped[pick] = Snap(snapped[pick] - dir * step, step);
+            excess -= dir;
+        }
+        for (var i = 0; i < raw.Length; i++) t = t.With(missing[i].Id, Snap(missing[i].Neutral + snapped[i], step));
+        return t;
+    }
+
+    private static double Sum(double[] xs)
+    {
+        var s = 0.0;
+        foreach (var x in xs) s += x;
+        return s;
     }
 
     /// <summary>1行を引く（打ち切り正規分布→格子に丸め→Lv は表示の 1〜99 に収める）。</summary>

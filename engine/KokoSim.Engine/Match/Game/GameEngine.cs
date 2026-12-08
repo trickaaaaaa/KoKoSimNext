@@ -342,6 +342,22 @@ public static class GameEngine
     }
 
     /// <summary>観測レコード上の選手識別子。成績集計と同じ SourceId を優先し、無ければ名前。</summary>
+    /// <summary>
+    /// 打球を処理した野手の守備の内訳（見えない能力・issue #2071）を1球トレースに載せる。入力は見える守備と内訳3つの Lv（差を足した値）、
+    /// 途中は内訳が効く量（反応の遅れ秒・走路の倍率・内野の握り替えの倍率）。どれも純関数＝乱数を使わない（観測専用）。
+    /// </summary>
+    private static void TraceFieldingBreakdown(Debugging.PitchTrace rec, Player fielder, Match.Fielding.FieldingCoefficients fc)
+    {
+        rec.Inputs.Add("fielding", fielder.Fielding);
+        rec.Inputs.Add(Players.HiddenTraitCatalog.FieldingFirstStep.Id, fielder.FieldingPart(Players.HiddenTraitCatalog.FieldingFirstStep));
+        rec.Inputs.Add(Players.HiddenTraitCatalog.FieldingRoute.Id, fielder.FieldingPart(Players.HiddenTraitCatalog.FieldingRoute));
+        rec.Inputs.Add(Players.HiddenTraitCatalog.FieldingTransfer.Id, fielder.FieldingPart(Players.HiddenTraitCatalog.FieldingTransfer));
+        var a = fielder.ToFielder(fc.AbilityEffect);
+        rec.Mids.Add("fielder_reaction_s", a.ReactionDelaySeconds);
+        rec.Mids.Add("fielder_route_factor", Match.Fielding.FieldingResolver.RouteFactor(a, fc));
+        rec.Mids.Add("fielder_transfer_factor", a.TransferFactor(fc.InfieldTransferFieldingSlope, fc.InfieldTransferFactorMin));
+    }
+
     private static string TraceIdOf(Player p)
         => p.SourceId is { } id ? "#" + id.ToString(System.Globalization.CultureInfo.InvariantCulture) : p.Name;
 
@@ -1887,6 +1903,9 @@ public static class GameEngine
                         rec.Inputs.Add("steal", stealer.Steal);
                         rec.Mids.Add("steal_start_delay_s", StealResolver.StartDelaySeconds(stealer, paBaserunning, traceStealStart));
                     }
+                    if (session.IsComplete && session.Result.Play is { FielderRole: { } fieldedBy }
+                        && defense.PlayerAtPosition(fieldedBy) is { } tracedFielder)
+                        TraceFieldingBreakdown(rec, tracedFielder, ctx.Fielding);
                     traceSink.OnPitch(rec);
                 }
 

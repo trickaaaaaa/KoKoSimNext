@@ -731,6 +731,13 @@ public sealed record RosterCoefficients
     public double PitcherRecoverySigmaDays { get; init; } = 1.5;
     /// <summary>連投耐性（issue #2060）の打ち切り[日]（±）。</summary>
     public double PitcherRecoveryClipDays { get; init; } = 3.0;
+    /// <summary>
+    /// 守備の内訳3つ（一歩目・打球判断・握り替え・issue #2071・2026-12-08 オーナー決定）の生成のばらつき[表示Lv]。見える守備からの差（Lv差）を
+    /// 3つこのσで引き（±打ち切り）、3つの平均を引いてそろえる（見える守備＝内訳の平均・そろえた後は各約 σ×√(2/3)）。生まれつき（伸びない）。
+    /// </summary>
+    public double FieldingBreakdownSigmaLv { get; init; } = 10.0;
+    /// <summary>守備の内訳（issue #2071）の打ち切り[表示Lv]（±・そろえる前の1つずつ）。</summary>
+    public double FieldingBreakdownClipLv { get; init; } = 20.0;
 
     /// <summary>打順編成＋DH使用判断（issue #54, 設計書11 §4）。自校・AI校で共有する。</summary>
     public LineupCoefficients Lineup { get; init; } = new();

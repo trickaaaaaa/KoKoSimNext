@@ -834,14 +834,15 @@ public static partial class TimelineBuilder
                     // （issue fielder-body-far-from-ball-at-catch）: 判定は「体が実効リーチまで寄れた時刻」で処理点を
                     // 採るので、絵の出足が判定より遅いと守備の巧い野手ほど体が球に届かない絵になる。
                     var reaction = isBallFielder ? Math.Min(0.35, fielder.Attributes.ReactionDelaySeconds) : 0.35;
-                    // 走路取りの巧さ（issue fielder-body-far-from-ball-at-catch 案C）: 判定は守備力>50 の野手に
+                    // 走路取りの巧さ（issue fielder-body-far-from-ball-at-catch 案C）: 判定は打球判断（守備の内訳・#2071）が50より上の野手に
                     // 滞空時間比例の到達猶予（CatchTimeBudget の routeFactor）を与える＝「脚力より長く走れる」ことにして
                     // いるので、絵の出足を接触＋反応にしたままだと体が落下点に届かない（守備80で 2%・最大 3.4m）。
                     // 猶予ぶんだけ出足を早める（打った瞬間の読み＝接触の少し前まで）。判定は不変・表示専用。
+                    // 打球判断が50未満で捕れなかったフライは、取り損ねたフライの追い方（落ちた後に着く）がそのまま合わせる（RoutePictureTests）。
                     if (isBallFielder && play.IsFly && play.Result == BattedBallResult.Out && fieldingCoeff is { } fc)
                     {
                         var routeBudget = Math.Min(play.HangTimeSeconds * fc.CatchReachFactorFor(a.Position), fc.CatchReachCapSeconds);
-                        var routeBonus = routeBudget * (fielder.Attributes.Fielding - 50) * fc.CatchReachFieldingSlope;
+                        var routeBonus = routeBudget * (fielder.Attributes.Route - 50) * fc.CatchReachFieldingSlope;
                         if (routeBonus > 0) reaction = Math.Max(-FlyJumpAnticipationSeconds, reaction - routeBonus);
                     }
                     var t0 = diveEnd is not null ? Math.Max(ContactAt + reaction, diveT1 + 0.1) : ContactAt + reaction;

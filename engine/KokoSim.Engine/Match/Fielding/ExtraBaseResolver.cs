@@ -340,7 +340,7 @@ public static class ExtraBaseResolver
     {
         // ballAt: 回収点を経路から取らずに与える（外野手のファンブル＝弾いた地点で拾い直す・issue #2142）。null＝従来どおり。
         var ball = ballAt ?? path.PositionAt(retrieveAtSeconds);
-        var ready = ReadySeconds(retrieveAtSeconds, retriever.Attributes.Fielding, c);
+        var ready = ReadySeconds(retrieveAtSeconds, retriever.Attributes.Transfer, c);
         var arm = retriever.Attributes.ThrowSpeedMps;
 
         double ThrowArrivesAt(Vector3D target)
