@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Players;
 
@@ -23,6 +25,18 @@ public sealed record FatigueCoefficients
     public double VelocityDropAtGuidelineKmh { get; init; } = 2.0;
     /// <summary>目安到達時の制球の低下[能力ポイント]。</summary>
     public double ControlDropAtGuideline { get; init; } = 5.0;
+    // --- 疲れでキレ・球威も落とす（issue #2153・2026-12-08 オーナー決定 B）。球速・制球と同じ曲線（目安×OnsetRatio から二次・
+    //     目安到達時に AtGuideline・超過後は1球ごとに PerOverPitch）。変化球はキレ（Sharpness→rpm→変化量）、ストレートは
+    //     球威（Power→rpm→ホップ量）を下げる（調子の補正 FormModel.ApplyPitchAxisForm と同じ「有効軸」）。0＝無効。
+    //     大きさはキレ＝制球と同じ（目安で −5・超過1球 −0.12）、球威はその半分から（オーナー決定の初期値）。
+    /// <summary>目安到達時の変化球のキレの低下[能力ポイント]。</summary>
+    public double SharpnessDropAtGuideline { get; init; } = 5.0;
+    /// <summary>目安超過1球あたりの変化球のキレの低下[能力ポイント]。</summary>
+    public double SharpnessDropPerOverPitch { get; init; } = 0.12;
+    /// <summary>目安到達時のストレートの球威の低下[能力ポイント]。</summary>
+    public double StuffDropAtGuideline { get; init; } = 2.5;
+    /// <summary>目安超過1球あたりのストレートの球威の低下[能力ポイント]。</summary>
+    public double StuffDropPerOverPitch { get; init; } = 0.06;
     // ハードキャップ（旧 HardCapPitches=130）は撤廃（issue #356・2026-07-30 監督判定）。降板は目安投球数からの
     // 相対マージン（RelievePitchMargin）と疲労による能力低下（Effective の球速天井・制球低下）だけで決まる。
 }
@@ -66,12 +80,60 @@ public static class PitchingFatigue
 
         var vel = basep.MaxVelocityKmh - velDrop;
         var ctrl = (int)MathUtil.Clamp(basep.Control - ctrlDrop, 5, 100);
+        var (sharpDrop, stuffDrop) = PitchAxisDrops(fatiguePitches, effectiveStaminaPitches, c);
         return basep with
         {
             MaxVelocityKmh = System.Math.Max(105, vel),
             Control = ctrl,
             NativeControl = basep.BaseControl, // 疲れる前の制球を残す（issue #1589）
+            // キレ・球威（issue #2153）: 落ちる量が丸めて0なら球種表は元のまま（同じ参照）＝係数0・疲れの出始めは今と1ビットも同じ。
+            PitchRank = AxisAfter(basep.PitchRank, stuffDrop),
+            Repertoire = basep.Repertoire is null ? null : TiredRepertoire(basep.Repertoire, sharpDrop, stuffDrop),
         };
+    }
+
+    /// <summary>
+    /// 疲れによる球種の有効軸の低下（issue #2153）: 消費球数 → (変化球のキレの低下, ストレートの球威の低下)[能力ポイント]。
+    /// <see cref="Drops"/> と同じ曲線（目安×OnsetRatio まで0・目安まで二次・超過後は1球ごとの勾配）。
+    /// </summary>
+    public static (double Sharpness, double Stuff) PitchAxisDrops(double fatiguePitches, double staminaPitches, FatigueCoefficients c)
+    {
+        var over = fatiguePitches - staminaPitches;
+        if (over >= 0.0)
+            return (c.SharpnessDropAtGuideline + over * c.SharpnessDropPerOverPitch,
+                    c.StuffDropAtGuideline + over * c.StuffDropPerOverPitch);
+        var ramp = Ramp(fatiguePitches, staminaPitches, c);
+        return (c.SharpnessDropAtGuideline * ramp, c.StuffDropAtGuideline * ramp);
+    }
+
+    /// <summary>有効軸（ストレート＝球威・変化球＝キレ）を疲れの分だけ下げた球種表。どれも変わらなければ元の参照を返す。</summary>
+    private static IReadOnlyList<PitchSlot> TiredRepertoire(IReadOnlyList<PitchSlot> rep, double sharpDrop, double stuffDrop)
+    {
+        PitchSlot[]? result = null;
+        for (var i = 0; i < rep.Count; i++)
+        {
+            var slot = rep[i];
+            var tired = PitchSlot.IsSpinByPower(slot.Type)
+                ? slot with { Power = AxisAfter(slot.Power, stuffDrop) }
+                : slot with { Sharpness = AxisAfter(slot.Sharpness, sharpDrop) };
+            if (tired.Power == slot.Power && tired.Sharpness == slot.Sharpness) continue;
+            result ??= rep.ToArray();
+            result[i] = tired;
+        }
+        return result ?? rep;
+    }
+
+    /// <summary>能力ポイントを下げて四捨五入し 1〜100 に収める（下げる量0なら元の値）。</summary>
+    private static int AxisAfter(int value, double drop)
+        => drop <= 0.0 ? value : (int)MathUtil.Clamp(System.Math.Round(value - drop, System.MidpointRounding.AwayFromZero), 1, 100);
+
+    /// <summary>目安の手前の二次の立ち上がり（0..1）。目安×OnsetRatio まで0。</summary>
+    private static double Ramp(double fatiguePitches, double staminaPitches, FatigueCoefficients c)
+    {
+        var onset = staminaPitches * MathUtil.Clamp(c.OnsetRatio, 0.0, 1.0);
+        if (fatiguePitches <= onset || staminaPitches <= onset) return 0.0;
+        var t = (fatiguePitches - onset) / (staminaPitches - onset);   // 0..1
+        return t * t;
     }
 
     /// <summary>
@@ -86,10 +148,7 @@ public static class PitchingFatigue
             return (c.VelocityDropAtGuidelineKmh + over * c.VelocityDropPerOverPitch,
                     c.ControlDropAtGuideline + over * c.ControlDropPerOverPitch);
 
-        var onset = staminaPitches * MathUtil.Clamp(c.OnsetRatio, 0.0, 1.0);
-        if (fatiguePitches <= onset || staminaPitches <= onset) return (0.0, 0.0);
-        var t = (fatiguePitches - onset) / (staminaPitches - onset);   // 0..1
-        var ramp = t * t;
+        var ramp = Ramp(fatiguePitches, staminaPitches, c);
         return (c.VelocityDropAtGuidelineKmh * ramp, c.ControlDropAtGuideline * ramp);
     }
 

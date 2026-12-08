@@ -1611,6 +1611,10 @@ public static class CoefficientsLoader
         public double OnsetRatio { get; set; } = D.OnsetRatio;
         public double VelocityDropAtGuidelineKmh { get; set; } = D.VelocityDropAtGuidelineKmh;
         public double ControlDropAtGuideline { get; set; } = D.ControlDropAtGuideline;
+        public double SharpnessDropAtGuideline { get; set; } = D.SharpnessDropAtGuideline;
+        public double SharpnessDropPerOverPitch { get; set; } = D.SharpnessDropPerOverPitch;
+        public double StuffDropAtGuideline { get; set; } = D.StuffDropAtGuideline;
+        public double StuffDropPerOverPitch { get; set; } = D.StuffDropPerOverPitch;
         // HardCapPitches はハードキャップ撤廃（issue #356）で撤去。
 
         public FatigueCoefficients ToModel() => new()
@@ -1621,6 +1625,10 @@ public static class CoefficientsLoader
             OnsetRatio = OnsetRatio,
             VelocityDropAtGuidelineKmh = VelocityDropAtGuidelineKmh,
             ControlDropAtGuideline = ControlDropAtGuideline,
+            SharpnessDropAtGuideline = SharpnessDropAtGuideline,
+            SharpnessDropPerOverPitch = SharpnessDropPerOverPitch,
+            StuffDropAtGuideline = StuffDropAtGuideline,
+            StuffDropPerOverPitch = StuffDropPerOverPitch,
         };
     }
 
