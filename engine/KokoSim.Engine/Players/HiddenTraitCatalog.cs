@@ -240,6 +240,17 @@ public static class HiddenTraitCatalog
             c => c.HiddenSpeedSpreadExpFactor, c => c.HiddenSpeedSpreadMaxLv, FocusedPitchOnly: true),
     };
 
+    /// <summary>
+    /// 連投耐性（投手・issue #2060・2026-12-08 オーナー決定）[日]（＋＝戻りやすい）。登板間の回復
+    /// （<see cref="Nation.Tournaments.PitchRecoveryLookup.BuildFor"/>）で、前の登板からの休養日数にこの日数を足して数える
+    /// （中1日でも＋1.5なら中2.5日ぶん戻っている）。戻りきっていない投手は、試合開始時（初登板）から疲れを溜めた状態で始める
+    /// （<see cref="Match.Game.TeamState.RecoveryDeficitPitches"/>）＝スタミナバーと実際の球の落ち方が同じ量だけ欠ける。
+    /// 大会の外の試合（台帳が無い）・十分に休んだ投手には効かない。生まれつき（伸びない）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition PitcherRecovery = new(
+        "pitcher_recovery", "投手:連投耐性", HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "日",
+        0x2060UL, 0.1, c => c.PitcherRecoverySigmaDays, c => c.PitcherRecoveryClipDays);
+
     /// <summary>その球種の制球の差分の行。ストレート（基準）は null。</summary>
     public static HiddenTraitDefinition? PitchControlOf(PitchType type)
     {
@@ -264,7 +275,7 @@ public static class HiddenTraitCatalog
         PitcherArmDeception,
         SpinEfficiency,
         ControlShape,
-    }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).ToArray();
+    }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).Append(PitcherRecovery).ToArray();
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);

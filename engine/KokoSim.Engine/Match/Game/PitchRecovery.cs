@@ -29,9 +29,10 @@ public static class PitchRecoveryModel
     /// <summary>
     /// 休養日数×直近球数から実効の目安投球数を返す。
     /// restDays=前登板からの経過日（同日=0）、recentPitches=回復ウィンドウ内の累計球数。
+    /// restDays は小数も受ける（連投耐性 #2060 が足す日数込み。0未満は0として読む）。
     /// </summary>
     public static double EffectiveStaminaPitches(
-        double baseStaminaPitches, int restDays, int recentPitches, PitchRecoveryCoefficients c)
+        double baseStaminaPitches, double restDays, int recentPitches, PitchRecoveryCoefficients c)
     {
         // 完全回復（十分な休養）＝目安投球数そのまま。直近登板がゼロなら休養に関わらず減衰しない。
         if (restDays >= c.FullRecoveryDays || recentPitches <= 0 || baseStaminaPitches <= 0)
