@@ -70,6 +70,29 @@ public sealed class NationTournamentStats
         }
     }
 
+    /// <summary>
+    /// 卒業した他校の選手の通算成績を消す（issue #2194・2026-12-08 オーナー決定）。名簿を持つ学校は、名簿に居ない選手の行を
+    /// 落とし、行が無くなった学校は帳簿ごと消す。名簿を持たない学校は誰が卒業したか分からないので触らない。
+    /// 通算成績は画面（相手校の成績・試合中の成績欄）にしか使わない＝試合結果は変わらない。
+    /// 夏の代替わり（AI校の3年生の引退）の直後と、セーブの読み込みで呼ぶ。消した行の数を返す。
+    /// </summary>
+    public int DropCareerOfPlayersNotOn(IEnumerable<Nation.Roster.AiSchoolRoster> rosters)
+    {
+        var dropped = 0;
+        lock (_gate)
+        {
+            foreach (var roster in rosters)
+            {
+                if (!_careerBySchool.TryGetValue(roster.SchoolId, out var book)) continue;
+                var ids = new HashSet<int>();
+                foreach (var p in roster.Players) ids.Add(p.Id);
+                dropped += book.RetainOnly(ids.Contains);
+                if (book.Players.Count == 0) _careerBySchool.Remove(roster.SchoolId);
+            }
+        }
+        return dropped;
+    }
+
     /// <summary>学校の通算帳簿を捨てる（v37以前のセーブに残る、率いている学校の古い帳簿の掃除。issue #1261）。</summary>
     internal void DropCareerBook(int schoolId) { lock (_gate) _careerBySchool.Remove(schoolId); }
 
