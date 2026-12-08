@@ -27,17 +27,18 @@ public sealed class JsonRoundTripTests
     public void Object_ManyKeys_LookupOverwriteAndOrder_AcrossIndexThreshold()
     {
         var o = new JsonObject();
-        for (var i = 0; i < 20; i++) o.Add("k" + i, i);
+        // 索引の閾値は issue #2191 で 32 に上げた（40キーで閾値をまたぐ）。
+        for (var i = 0; i < 40; i++) o.Add("k" + i, i);
         o.Add("k3", 300);    // 索引ができる前に入ったキーの上書き
-        o.Add("k15", 1500);  // 索引ができた後に入ったキーの上書き
-        Assert.Equal(20, o.Count);
+        o.Add("k35", 3500);  // 索引ができた後に入ったキーの上書き
+        Assert.Equal(40, o.Count);
         Assert.Equal(300, o.Int("k3"));
-        Assert.Equal(1500, o.Int("k15"));
-        Assert.Equal(19, o.Int("k19"));
-        Assert.False(o.Has("k20"));
-        Assert.Throws<System.Collections.Generic.KeyNotFoundException>(() => o.Int("k20"));
+        Assert.Equal(3500, o.Int("k35"));
+        Assert.Equal(39, o.Int("k39"));
+        Assert.False(o.Has("k40"));
+        Assert.Throws<System.Collections.Generic.KeyNotFoundException>(() => o.Int("k40"));
         Assert.Equal("k3", o.Keys[3]);
-        Assert.Equal("k15", o.Keys[15]);
+        Assert.Equal("k35", o.Keys[35]);
         var json = o.ToString();
         Assert.StartsWith("{\"k0\":0,\"k1\":1,\"k2\":2,\"k3\":300,", json);
         Assert.Equal(json, Roundtrip(json));
