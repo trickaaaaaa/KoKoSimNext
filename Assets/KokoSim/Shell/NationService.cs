@@ -467,7 +467,12 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>夏大会後の代替わり: 生成済み全校の3年生を引退させる（秋の新チーム＝下級生のみ）。</summary>
-        public static void RetireAiGraduates() => Rosters.RetireGraduatesAll();
+        public static void RetireAiGraduates()
+        {
+            Rosters.RetireGraduatesAll();
+            // 卒業した他校の選手の通算成績は持ち続けない（issue #2194）。
+            TournamentStats.DropCareerOfPlayersNotOn(Rosters.Snapshot());
+        }
 
         /// <summary>
         /// 年度替わり（4月）: 生成済み全校で進級・新入生加入を適用し、ずれた分（学校の進化・新入生・丸め）だけ

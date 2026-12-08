@@ -819,6 +819,8 @@ public static class SaveCodec
         StatsSaves.RestoreInto(s.TournamentStats, root.Arr("nationTournamentStats"));
         // 通算スコープは v9 で追加。Migrate が旧セーブへ空配列を補うので素直に読む。
         StatsSaves.RestoreCareerInto(s.TournamentStats, root.Arr("nationCareerStats"));
+        // 卒業した他校の選手の行は読み込みで落とす（issue #2194・版は上げない＝古いセーブも同じ道で軽くなる）。
+        s.TournamentStats.DropCareerOfPlayersNotOn(s.NationRosters);
         // 県予選スコープは v15 で追加。Migrate が旧セーブへ空配列を補うので素直に読む。
         StatsSaves.RestorePrefQualifierInto(s.TournamentStats, root.Arr("nationPrefQualifierStats"));
         // 地区大会スコープは v17 で追加。Migrate が旧セーブへ空配列を補うので素直に読む。

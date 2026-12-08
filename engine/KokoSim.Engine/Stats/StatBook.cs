@@ -22,6 +22,17 @@ public sealed class StatBook
     /// <summary>全消去（今大会スコープの大会切替時に使う）。</summary>
     public void Clear() => _players.Clear();
 
+    /// <summary><paramref name="keep"/> が false の選手IDの行を消す。消した行の数を返す（issue #2194）。</summary>
+    public int RetainOnly(System.Func<int, bool> keep)
+    {
+        List<int>? drop = null;
+        foreach (var id in _players.Keys)
+            if (!keep(id)) (drop ??= new List<int>()).Add(id);
+        if (drop is null) return 0;
+        foreach (var id in drop) _players.Remove(id);
+        return drop.Count;
+    }
+
     /// <summary>
     /// <paramref name="source"/> の中身をこの帳簿へ複写する（元の中身は捨てる）。
     ///
