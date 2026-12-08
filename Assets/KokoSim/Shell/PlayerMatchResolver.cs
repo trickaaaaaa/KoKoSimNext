@@ -27,8 +27,10 @@ namespace KokoSim.Unity.Shell
             TournamentMatchContext? context = null)
         {
             // 取材の後の最初の公式戦は自校側だけプレッシャー +1（issue #1467 P2）。この resolver は公式戦専用。
-            var mgrTeam = BuildManagerTeam(manager.Name) with { ExtraPressure = GameSession.Current.PendingMatchPressure };
-            var oppTeam = BuildOpponentTeam(opponent, AceRestContext.From(context, manager.Tier));
+            // 学校の強さは格下の上振れ（issue #2185）が読む（裏試合と同じ School.Strength）。
+            var mgrTeam = BuildManagerTeam(manager.Name)
+                with { ExtraPressure = GameSession.Current.PendingMatchPressure, SchoolStrength = manager.Strength };
+            var oppTeam = BuildOpponentTeam(opponent, AceRestContext.From(context, manager.Tier)) with { SchoolStrength = opponent.Strength };
             var (field, stadiumName, stadiumId) = Stadium(context, rng, manager.PrefectureId);
             var ctx = Rules.ApplyTo(
                 new GameContext
@@ -71,8 +73,10 @@ namespace KokoSim.Unity.Shell
             // 設計書15 §8）。いずれも RNG 中立なので、全打席を進めた結果は Resolve のボックススコアと
             // 一致する＝観戦しても大会結果は変わらない。
             // 取材の後の最初の公式戦は自校側だけプレッシャー +1（issue #1467 P2）。この resolver は公式戦専用。
-            var mgrTeam = BuildManagerTeam(manager.Name) with { ExtraPressure = GameSession.Current.PendingMatchPressure };
-            var oppTeam = BuildOpponentTeam(opponent, AceRestContext.From(context, manager.Tier));
+            // 学校の強さは格下の上振れ（issue #2185）が読む（裏試合と同じ School.Strength）。
+            var mgrTeam = BuildManagerTeam(manager.Name)
+                with { ExtraPressure = GameSession.Current.PendingMatchPressure, SchoolStrength = manager.Strength };
+            var oppTeam = BuildOpponentTeam(opponent, AceRestContext.From(context, manager.Tier)) with { SchoolStrength = opponent.Strength };
             var (field, stadiumName, stadiumId) = Stadium(context, rng, manager.PrefectureId);
             var ctx = Rules.ApplyTo(
                 new GameContext

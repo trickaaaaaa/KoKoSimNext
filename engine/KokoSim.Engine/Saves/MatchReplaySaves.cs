@@ -144,6 +144,7 @@ internal static class MatchReplaySaves
             .Add("sense", team.ManagerTacticalSense is int ts ? JsonValue.Of(ts) : JsonNull.Instance)
             .Add("relief", team.RelieveMarginFactor)
             .Add("momentum", team.MomentumLevel)
+            .Add("strength", team.SchoolStrength is double st ? JsonValue.Of(st) : JsonNull.Instance)
             .Add("morale", team.Morale is double mo ? JsonValue.Of(mo) : JsonNull.Instance)
             .Add("xp", team.ExtraPressure)
             .Add("cohesion", team.CohesionDelta);
@@ -200,6 +201,8 @@ internal static class MatchReplaySaves
             ManagerTacticalSense = o.IsNull("sense") ? (int?)null : o.Int("sense"),
             RelieveMarginFactor = o.Double("relief"),
             MomentumLevel = o.Int("momentum"),
+            // 学校の強さ（issue #2185）。キーが無い記録は格下の上振れが無かった頃のもの＝null で同じ試合になる。
+            SchoolStrength = o.Has("strength") && !o.IsNull("strength") ? o.Double("strength") : (double?)null,
             Morale = o.IsNull("morale") ? (double?)null : o.Double("morale"),
             ExtraPressure = o.Int("xp"),
             CohesionDelta = o.Double("cohesion"),
