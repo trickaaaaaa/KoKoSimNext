@@ -122,6 +122,7 @@ public static class SaveCodec
             .Add("pendingSenbatsuFieldIds", IntsToJson(s.PendingSenbatsuFieldIds))
             .Add("pendingSenbatsuJinguRegion", s.PendingSenbatsuJinguRegion)
             .Add("senbatsuCenturyIds", IntsToJson(s.SenbatsuCenturyIds))
+            .Add("pendingSenbatsuManagerIsCentury", s.PendingSenbatsuManagerIsCentury)
             .Add("pendingSenbatsuOpeningFieldIds", IntsToJson(s.PendingSenbatsuOpeningFieldIds))
             .Add("pendingSenbatsuOpeningTitle", s.PendingSenbatsuOpeningTitle)
             .Add("pendingSenbatsuOpeningYearIndex", s.PendingSenbatsuOpeningYearIndex)
@@ -774,6 +775,8 @@ public static class SaveCodec
             // 21世紀枠で選ばれた校（issue #1937）は版を上げず追加。旧セーブに無ければ空＝印なしで読む。
             SenbatsuCenturyIds = root.Has("senbatsuCenturyIds")
                 ? IntsFromJson(root.Arr("senbatsuCenturyIds")) : new List<int>(),
+            // 自校が21世紀枠で選ばれたか（issue #2182）。キーの無い旧セーブは false（版は上げない）。
+            PendingSenbatsuManagerIsCentury = root.Has("pendingSenbatsuManagerIsCentury") && root.Bool("pendingSenbatsuManagerIsCentury"),
             // 開幕週待ちの控え（issue #1864）は版を上げず追加。旧セーブに無ければ「控えなし」で読む。
             PendingSenbatsuOpeningFieldIds = root.Has("pendingSenbatsuOpeningFieldIds")
                 ? IntsFromJson(root.Arr("pendingSenbatsuOpeningFieldIds")) : new List<int>(),
