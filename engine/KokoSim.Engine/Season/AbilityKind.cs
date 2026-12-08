@@ -62,12 +62,13 @@ public static class AbilityKinds
         or AbilityKind.Stamina or AbilityKind.PitchRank or AbilityKind.Stuff;
 
     /// <summary>
-    /// 画面に値を出さない能力（弾道・選球眼＝成績から読む能力。設計書24 §13・issue #1914。球威は回転数を分析画面で読む・issue #1976）。
+    /// 画面に値を出さない能力（弾道・選球眼＝成績から読む能力。設計書24 §13・issue #1914。球威は回転数を分析画面で読む・issue #1976。
+    /// 盗塁はスタートの速さ＝成績からも3年では読めない前提で隠し、伸びは言葉で返す・issue #2052）。
     /// 値・解決式・総合ランク／スカウト寸評／ドラフト注目度への寄与は変わらない＝表示だけを消す。
     /// 台帳（<see cref="Players.AbilityCatalog"/>）の <c>Hidden</c> と一致する（テストで固定）。
     /// </summary>
     public static bool IsHidden(AbilityKind k)
-        => k is AbilityKind.LaunchTendency or AbilityKind.Discipline or AbilityKind.Stuff;
+        => k is AbilityKind.LaunchTendency or AbilityKind.Discipline or AbilityKind.Stuff or AbilityKind.Steal;
 
     /// <summary>守備系（伸びしろ分野の判定に使用, 設計書01 §1.1）。</summary>
     public static bool IsDefense(AbilityKind k) => k is AbilityKind.Fielding or AbilityKind.Catching

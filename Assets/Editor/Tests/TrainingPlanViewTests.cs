@@ -39,7 +39,7 @@ namespace KokoSim.EditorTests
             CollectionAssert.AreEqual(new[]
             {
                 AbilityKind.Contact, AbilityKind.Power, AbilityKind.Bunt,
-                AbilityKind.Speed, AbilityKind.Steal, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy,
+                AbilityKind.Speed, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy,
                 AbilityKind.Fielding, AbilityKind.Catching,
             }, fielder);
             CollectionAssert.AreEqual(new[]
@@ -68,7 +68,7 @@ namespace KokoSim.EditorTests
             CollectionAssert.AreEqual(new[]
             {
                 AbilityKind.Contact, AbilityKind.Power, AbilityKind.Bunt,
-                AbilityKind.Speed, AbilityKind.Steal, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy,
+                AbilityKind.Speed, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy,
                 AbilityKind.Fielding, AbilityKind.Catching,
             }.Select(AbilityLabels.Jp).ToArray(), v.SelFielderAbilities.Select(a => a.Jp).ToArray());
             CollectionAssert.AreEqual(new[]

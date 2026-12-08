@@ -15,12 +15,12 @@ public enum CompareTab
 public static class AbilityCompareTabs
 {
     /// <summary>
-    /// 野手能力タブの AbilityKind（打撃＋走塁＋守備）。弾道・選球眼は見えない能力なので出さない（issue #1914）。
+    /// 野手能力タブの AbilityKind（打撃＋走塁＋守備）。弾道・選球眼・盗塁は見えない能力なので出さない（issue #1914・#2052）。
     /// </summary>
     public static readonly AbilityKind[] FielderAbilities =
     {
         AbilityKind.Contact, AbilityKind.Power,
-        AbilityKind.Speed, AbilityKind.Bunt, AbilityKind.Steal, AbilityKind.Baserunning,
+        AbilityKind.Speed, AbilityKind.Bunt, AbilityKind.Baserunning,
         AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ArmStrength, AbilityKind.ThrowAccuracy,
     };
 

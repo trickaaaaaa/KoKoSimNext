@@ -6,7 +6,7 @@ using UnityEngine;
 namespace KokoSim.Unity.Shell
 {
     /// <summary>
-    /// 見えない能力（選球眼・弾道・球威）の伸びの言葉（issue #2068）の文言の単一ソース。通知フィードの1行・ノベルのイベントID・
+    /// 見えない能力（選球眼・弾道・球威・盗塁）の伸びの言葉（issue #2068）の文言の単一ソース。通知フィードの1行・ノベルのイベントID・
     /// 会話の最終行の結果行・覚醒の結果行に並べる言い切りを、ここだけで決める（<see cref="PitcherTalentText"/> と同じ作法）。
     /// 語彙は data/hidden-growth-words.yaml（<see cref="HiddenGrowthWordsParser"/>）。数字は出さない・監督には語らせない。
     /// </summary>

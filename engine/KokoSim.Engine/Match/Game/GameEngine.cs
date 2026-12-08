@@ -1331,6 +1331,9 @@ public static class GameEngine
                 var manualPitchout = defense.ConsumePendingPitchout() && StealReadModel.CanPitchout(session.Balls);
                 var pitchoutThisPitch = manualPitchout;  // この球がピッチアウトか（issue #986: ボール1つとして数える）
                 StartType? stealStartApplied = null; // 実際に走った始動種別（打球の球でだけ活かす）
+                // この球で盗塁を試みた走者と始動（1球トレースに出遅れ秒を載せる・issue #2052。観測専用）。
+                Player? traceStealRunner = null;
+                var traceStealStart = StartType.Normal;
 
                 // 盗塁/牽制/重盗（設計書02 §4.2・設計書09 §1・design-14 P1-4/P1-5・設計書15 Phase D-2d）:
                 // カウントは消費せず（実球はこの後も通常どおり投げる）、この球の前に走者だけが動く。
@@ -1420,6 +1423,7 @@ public static class GameEngine
                         offense.RecordSteal(bases.First, safe);
                         LogSteal(secondStealer, StealTarget.Second, safe, pitchout);
                         stealRecRunner = secondStealer; stealRecSuccess = safe;   // issue #626: 巻き戻し対象
+                        traceStealRunner = secondStealer; traceStealStart = stealStart;
                         runnersStartedMask |= 1 << 1;
                         stealStartApplied = stealStart;
                         // 全力疾走・スライディング（設計書03 §3.5）: 盗塁企図ごとに走者が受傷しうる。
@@ -1529,6 +1533,7 @@ public static class GameEngine
                         offense.RecordSteal(bases.Second, safe, third: true);
                         LogSteal(thirdStealer, StealTarget.Third, safe, pitchout);
                         stealRecRunner = thirdStealer; stealRecSuccess = safe; stealRecThird = true;   // issue #626: 巻き戻し対象
+                        traceStealRunner = thirdStealer; traceStealStart = thirdStart;
                         runnersStartedMask |= 1 << 2;
                         if (bases.Second is { } thirdSlider)
                         {
@@ -1854,7 +1859,7 @@ public static class GameEngine
                     if (traceSink is null) return;
                     var traces = session.PitchTraces;
                     if (traces.Count <= tracesBeforePitch) return; // 敬遠など1球も投げずに確定した打席
-                    traceSink.OnPitch(traces[traces.Count - 1] with
+                    var rec = traces[traces.Count - 1] with
                     {
                         Inning = inning,
                         IsTop = isTop,
@@ -1875,7 +1880,14 @@ public static class GameEngine
                         RngStreamId = rngStats?.LastForkStreamId ?? 0UL,
                         RngDrawsInPitch = (int)((rngStats?.Draws ?? 0) - drawsAtPitchStart),
                         Forced = forcedThisPa,
-                    });
+                    };
+                    if (traceStealRunner is { } stealer)
+                    {
+                        // 盗塁（見えない能力・issue #2052）: 走った走者の盗塁と、スタートの出遅れ秒（純関数・乱数を使わない）。
+                        rec.Inputs.Add("steal", stealer.Steal);
+                        rec.Mids.Add("steal_start_delay_s", StealResolver.StartDelaySeconds(stealer, paBaserunning, traceStealStart));
+                    }
+                    traceSink.OnPitch(rec);
                 }
 
                 // 盗塁死・エンドランの憤死で3アウト目（issue #779）: 投げた球の観測（盗塁の再生データ込み）を
