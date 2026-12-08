@@ -103,6 +103,30 @@ public sealed class HiddenTraits : IEquatable<HiddenTraits>
         return t;
     }
 
+    /// <summary>
+    /// Id と値の並びからまとめて作る（セーブの読み込み用・issue #2192）。<see cref="With"/> を1つずつ重ねると能力の数だけ
+    /// 配列を作り直す（20個で40本）＝Unity の GC に重い。Id が序数順・重複なしならそのまま持つ（配列は渡したものを使う
+    /// ＝呼び手は後で書き換えない。<paramref name="ids"/> は選手の間で共有してよい）。順でなければ1つずつ足す道に落とす＝結果は同じ。
+    /// </summary>
+    internal static HiddenTraits FromSorted(string[] ids, double[] values)
+    {
+        if (ids.Length != values.Length) throw new ArgumentException($"隠し能力の Id（{ids.Length}）と値（{values.Length}）の数が合わない");
+        if (ids.Length == 0) return Empty;
+        for (var i = 0; i < ids.Length; i++)
+        {
+            if (string.IsNullOrEmpty(ids[i])) throw new ArgumentException("隠し能力の Id が空", nameof(ids));
+            if (double.IsNaN(values[i]) || double.IsInfinity(values[i]))
+                throw new ArgumentException($"隠し能力 {ids[i]} の値が有限でない: {values[i]}");
+            if (i > 0 && string.CompareOrdinal(ids[i - 1], ids[i]) >= 0)
+            {
+                var t = Empty;
+                for (var k = 0; k < ids.Length; k++) t = t.With(ids[k], values[k]);
+                return t;
+            }
+        }
+        return new HiddenTraits(ids, values);
+    }
+
     /// <summary>指紋用の文字列（<c>id=値;</c> を Id の序数順・値は不変カルチャの往復表記）。空なら空文字列。</summary>
     public string ToFingerprint()
     {

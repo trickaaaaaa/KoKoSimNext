@@ -68,10 +68,18 @@ internal static class HiddenTraitSaves
     {
         if (a.Count != header.Count)
             throw new FormatException($"隠し能力の値の数（{a.Count}）が見出し（{header.Count}）と合わない");
-        var t = HiddenTraits.Empty;
-        for (var i = 0; i < header.Count; i++)
-            if (!a.IsNull(i)) t = t.With(header[i], a.Double(i));
-        return t;
+        // まとめて作る（1つずつ With で足すと能力の数だけ配列を作り直す・issue #2192）。
+        var n = 0;
+        for (var i = 0; i < header.Count; i++) if (!a.IsNull(i)) n++;
+        var ids = new string[n];
+        var values = new double[n];
+        for (int i = 0, k = 0; i < header.Count; i++)
+        {
+            if (a.IsNull(i)) continue;
+            ids[k] = header[i];
+            values[k++] = a.Double(i);
+        }
+        return HiddenTraits.FromSorted(ids, values);
     }
 
     /// <summary>往復で同じ値に戻る最短の表記（15桁で戻らなければ17桁）。ランタイムによらず同じ文字列になる。</summary>

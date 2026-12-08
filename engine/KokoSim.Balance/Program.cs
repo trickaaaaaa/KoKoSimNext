@@ -66,6 +66,7 @@ internal static class CommandLine
             "home-throws" => RunHomeThrows(args[1..]),
             "pitcher-role-calibration" => RunPitcherRoleCalibration(args[1..]),
             "monkey" => KokoSim.Balance.Monkey.MonkeyCommand.Run(args[1..]),
+            "save-json" => RunSaveJson(args[1..]),
             _ => Fail($"未知のコマンド: {args[0]}"),
         };
     }
@@ -1318,6 +1319,34 @@ internal static class CommandLine
         return args[++i];
     }
 
+    /// <summary>セーブ（.sav＝gzip、または展開済みの JSON）を人が読める JSON に書き出す（issue #2192・全国ロスターを戻す）。</summary>
+    private static int RunSaveJson(string[] args)
+    {
+        string? input = null, output = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--in": input = RequireValue(args, ref i); break;
+                case "--out": output = RequireValue(args, ref i); break;
+                default: return Fail($"未知の引数: {args[i]}");
+            }
+        }
+        if (input is null || output is null) return Fail("save-json には --in と --out が要る");
+        string text;
+        using (var fs = File.OpenRead(input))
+        {
+            var gz = fs.ReadByte() == 0x1f && fs.ReadByte() == 0x8b;
+            fs.Position = 0;
+            using Stream s = gz ? new System.IO.Compression.GZipStream(fs, System.IO.Compression.CompressionMode.Decompress) : fs;
+            using var reader = new StreamReader(s, System.Text.Encoding.UTF8);
+            text = reader.ReadToEnd();
+        }
+        File.WriteAllText(output, KokoSim.Engine.Saves.SaveCodec.ToReadableJson(text));
+        Console.WriteLine($"書き出しました: {output}");
+        return 0;
+    }
+
     private static void PrintUsage()
     {
         Console.WriteLine("KokoSim.Balance — ヘッドレスシミュレーションCLI");
@@ -1328,6 +1357,7 @@ internal static class CommandLine
         Console.WriteLine("  over-the-head   [--at-bats N] [--seed S] [--report path] [--stadium ID]   # 「頭を越えた！」字幕の対象打球の実測（issue #1738・計測のみ）");
         Console.WriteLine("  pitcher-role-calibration [--cohorts N] [--seed S] [--report path] [--coefficients path]   # 入部時点の投手寄り率の実測（issue #1792・計測のみ）");
         Console.WriteLine("  monkey [--seed S] [--minutes M] [--max-cases N] [--kinds match,illegal,save,nation] [--corpus path] [--report path] [--json path] [--replay mk1:...]   # 乱打して壊れ方を探す（設計書26・issue #2077）");
+        Console.WriteLine("  save-json --in path.sav --out path.json   # セーブを人が読める JSON に書き出す（全国ロスターを戻す・issue #2192）");
         Console.WriteLine("  analytics-profile [--games N] [--seed S] [--skills-only] [--report path]");
         Console.WriteLine("  hr-measure      [--games N]   [--seed S] [--report path] [--save path/to.sav] [--only id,id] [--coefficients path]");
         Console.WriteLine("                  # 本塁打の実測（issue #1014・計測のみ）: 帯の条件／球場別／季節の気温／実ゲーム条件（県大会・甲子園）／ティア格子／監督の試合");
