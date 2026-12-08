@@ -67,7 +67,8 @@ public sealed class SeasonTransitionsTests
         int? retireWeek = null;
         for (var week = 0; week <= calendar.SummerRetireWeek + 1; week++)
         {
-            var t = SeasonTransitions.OnWeekEntered(roster, week, calendar);
+            // 春季大会を辞退した年（issue #1813）。辞退しなければ最初の大会入りは春の週になる。
+            var t = SeasonTransitions.OnWeekEntered(roster, week, calendar, springDeclined: true);
             if (t.EntersTournament && tournamentWeek is null) tournamentWeek = week;
             if (t.StartsNewTeam && retireWeek is null) retireWeek = week;
         }

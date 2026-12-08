@@ -35,6 +35,12 @@ public enum EventStance
     SeminarJoin,
     /// <summary>講習会を見送る。費用はかからず、何も起きない。</summary>
     SeminarSkip,
+
+    // ── 春季大会の参加確認（issue #1813）。好転/悪化は無い（improve_prob 1.0）。辞退すると夏はノーシード ──
+    /// <summary>春季大会に出場する。</summary>
+    SpringEnter,
+    /// <summary>春季大会を辞退する。その週はふつうの練習週で、ほかの罰は無い（夏はノーシード）。</summary>
+    SpringDecline,
 }
 
 /// <summary>対応の性質。</summary>
@@ -51,6 +57,9 @@ public static class EventStances
 
     /// <summary>指導者講習会に参加するか見送るかの選択か（issue #1483）。提示層が費用と指導力を動かす。</summary>
     public static bool IsSeminarDecision(EventStance s) => s is EventStance.SeminarJoin or EventStance.SeminarSkip;
+
+    /// <summary>春季大会に出るか辞退するかの選択か（issue #1813）。提示層が自校の参加の決定を据える。</summary>
+    public static bool IsSpringDecision(EventStance s) => s is EventStance.SpringEnter or EventStance.SpringDecline;
 }
 
 /// <summary>

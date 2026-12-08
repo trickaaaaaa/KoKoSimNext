@@ -261,6 +261,19 @@ namespace KokoSim.Unity.Shell
         /// <summary>年度末の総括で費用を引いたあと、見送りの記録を落とす（次の年度は「行う」から）。</summary>
         public void ResetCampSkips() => CampSkips = CampSkips.None;
 
+        /// <summary>
+        /// 春季大会を辞退した年度（<see cref="GameClock.YearIndex"/>・issue #1813）。0＝辞退していない。開幕の1週前に
+        /// マネージャーが聞き（<see cref="SeasonCalendar.SpringEntryAskWeek"/>）、「辞退する」を選ぶとその年度が入る。
+        /// 年度で持つので次の年度の春には自然に効かなくなる（落とす処理は要らない）。**セーブに載る**（版数は上げない）。
+        /// </summary>
+        public int SpringDeclinedYear { get; private set; }
+
+        /// <summary>今年度の春季大会を辞退したか。辞退した年は春季県大会に入らず、夏はノーシードになる。</summary>
+        public bool SpringDeclinedThisYear => SpringDeclinedYear == GameClock.YearIndex;
+
+        /// <summary>春季大会に出る／辞退するを記録する（同じ年に選び直しても最後の選択が残る）。</summary>
+        public void DecideSpring(bool enter) => SpringDeclinedYear = enter ? 0 : GameClock.YearIndex;
+
         /// <summary>結束を直接動かす（合宿の夜の語らいなど、効果つきの結果。issue #1482）。</summary>
         public void AddCohesion(double delta)
             => CohesionDelta = Cohesion.ClampDelta(Cohesion.AfterEvent(CohesionDelta, delta));
@@ -1418,7 +1431,9 @@ namespace KokoSim.Unity.Shell
                 History.Fold(matches, kind, year, NationService.ManagerSchoolId, champion, NationService.PrefectureId);
             // AI校の年次進化の材料（issue wire-ai-school-evolve-into-game）: 自県ブラケットの校別勝数を台帳へ。
             // 自校の勝ちも積まれるが Nation に自校は居ないので進化には効かない（自校の強さは共有ロスター由来）。
-            NationService.YearLedger.AddMatches(matches);
+            // 春季大会（県・地区）は台帳へ積まない（春季大会計画 §3.2）。自校の県だけが春を戦うので、積むと自県のAI校だけが
+            // 毎年余分な勝利を受け取り、年次進化で他県より系統的に伸びてしまう（県は強さの式に入らない・設計書05 §2.2a）。
+            if (!TournamentKindNames.IsSpring(kind)) NationService.YearLedger.AddMatches(matches);
             // 甲子園の王者は年度末の進化で「全国制覇」の上乗せを受ける（8月に決まり進化は翌4月＝台帳が持ち回る）。
             // センバツ（3月）も同じ枠を使う＝同年度に夏春とも王者が決まれば後勝ち（既知の簡略化）。
             if (kind is TournamentKind.SummerKoshien or TournamentKind.SenbatsuKoshien && champion is { } c)
@@ -1524,6 +1539,9 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         private void ArchiveTournamentStats()
         {
+            // 春季大会は大会別アーカイブへ焼かない（春だけの成績スコープは作らない・Q66）。夏の県大会の枠へ入れると
+            // 同じ学年の「夏の県大会」の成績に春の試合が混ざるため。公式戦通算（Official）には FoldGame で積まれている。
+            if (TournamentKindNames.IsSpring(Kind)) return;
             var slot = Kind switch
             {
                 TournamentKind.AutumnDistrict or TournamentKind.Autumn or TournamentKind.Regional
@@ -1612,6 +1630,7 @@ namespace KokoSim.Unity.Shell
             s.CohesionDelta = CohesionDelta;
             s.SummerCampSkipped = CampSkips.Summer;
             s.WinterCampSkipped = CampSkips.Winter;
+            s.SpringDeclinedYear = SpringDeclinedYear;
             s.MatchInjurySeq = _matchInjurySeq;
             s.BigStageSeq = _bigStageSeq;
         }
@@ -1699,6 +1718,7 @@ namespace KokoSim.Unity.Shell
             BatteryLedger = BatteryLedger.From(s.BatteryInnings ?? new List<BatteryInningsEntry>());   // 同上（v28・issue #933）
             CohesionDelta = s.CohesionDelta;   // 同上（v29・issue #934）
             CampSkips = new CampSkips(s.SummerCampSkipped, s.WinterCampSkipped);   // 同上（v49・issue #1482）
+            SpringDeclinedYear = s.SpringDeclinedYear;   // 同上（issue #1813）
             _matchInjurySeq = s.MatchInjurySeq;   // 同上（試合ごとの乱数の連番・issue #1249）
             _bigStageSeq = s.BigStageSeq;
             PendingSenbatsuFieldIds = s.PendingSenbatsuFieldIds != null
@@ -1792,6 +1812,7 @@ namespace KokoSim.Unity.Shell
             BatteryLedger = new BatteryLedger();
             CohesionDelta = 0.0;
             CampSkips = CampSkips.None;
+            SpringDeclinedYear = 0;
             ClearTransient();
         }
 

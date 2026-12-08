@@ -63,7 +63,7 @@ namespace KokoSim.EditorTests
             GameSession.Current.SetPendingSenbatsuField(Field32WithManager, "");
 
             Assert.AreEqual(Calendar.NextTournament(30), NextAt(30));
-            Assert.AreEqual(TournamentKind.Summer, NextAt(30).Kind);
+            Assert.AreEqual(TournamentKind.Spring, NextAt(30).Kind);   // 秋の後は翌年の春季大会（issue #1813）
         }
 
         [Test]

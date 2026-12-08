@@ -6,7 +6,7 @@ using Xunit;
 
 namespace KokoSim.Engine.Tests.Season;
 
-/// <summary>春季大会①の骨格（春季大会計画 §2.1・§2.3）。まだ大会には入れない＝既存の暦の動きは変わらない。</summary>
+/// <summary>春季大会①の骨格（春季大会計画 §2.1・§2.3）。暦への配線は春季大会②（SpringEntryTests）。</summary>
 public sealed class SpringTournamentSkeletonTests
 {
     private readonly SeasonCalendar _cal = new();
@@ -28,20 +28,6 @@ public sealed class SpringTournamentSkeletonTests
         Assert.True(_cal.SpringTournamentStartWeek < _cal.SummerTournamentStartWeek);
         var (month, day) = TournamentDate.OpeningOf(_schedule, TournamentKind.Spring);
         Assert.Equal(_cal.SpringTournamentStartWeek, _cal.WeekOf(month, day));
-    }
-
-    [Fact]
-    public void Calendar_DoesNotStartOrAnnounceSpring_Yet()
-    {
-        for (var w = 0; w < _cal.WeeksPerYear; w++)
-        {
-            var started = _cal.TournamentStartingAt(w);
-            Assert.NotEqual(TournamentKind.Spring, started);
-            Assert.NotEqual(TournamentKind.SpringRegional, started);
-            var next = _cal.NextTournament(w).Kind;
-            Assert.True(next is TournamentKind.Summer or TournamentKind.Autumn, $"week {w}: {next}");
-        }
-        Assert.Null(_cal.TournamentStartingAt(_cal.SpringTournamentStartWeek));
     }
 
     [Fact]

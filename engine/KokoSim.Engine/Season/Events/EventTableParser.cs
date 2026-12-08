@@ -336,6 +336,8 @@ public static class EventTableParser
         "camp_skip" => EventStance.CampSkip,
         "seminar_join" => EventStance.SeminarJoin,
         "seminar_skip" => EventStance.SeminarSkip,
+        "spring_enter" => EventStance.SpringEnter,
+        "spring_decline" => EventStance.SpringDecline,
         _ => throw new FormatException($"stance に未知の語: {v}"),
     };
 

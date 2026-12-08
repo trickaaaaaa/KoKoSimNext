@@ -459,6 +459,12 @@ public sealed class SaveState
     public bool WinterCampSkipped { get; set; }
 
     /// <summary>
+    /// 春季大会を辞退した年度（YearIndex・issue #1813）。0＝辞退していない。キーが無い旧セーブも0で補う。
+    /// 版数は上げない（旧セーブで欠けても「辞退していない」で正しい・セーブの版は春季大会⑦でまとめて上げる）。
+    /// </summary>
+    public int SpringDeclinedYear { get; set; }
+
+    /// <summary>
     /// 退任済みの赴任履歴（issue #980・v32）。<see cref="ManagerPostingHistory.Closed"/>。
     /// 旧セーブは転任が一度も記録されていない＝空で補う。
     /// </summary>

@@ -569,6 +569,15 @@ namespace KokoSim.Unity.Shell
                     if (!outcomeHasCohesion) parts.Add("チーム状態が良くなった");
                 }
             }
+            // 春季大会の参加確認（issue #1813）: 「辞退する」を選ぶとその年度の春季県大会には入らず、夏はノーシード。
+            // 辞退した週はふつうの練習週で、ほかの罰は無い。結果行は決めた中身をそのまま言う。
+            if (EventStances.IsSpringDecision(stance))
+            {
+                var enter = stance == EventStance.SpringEnter;
+                GameSession.Current.DecideSpring(enter);
+                parts.Add(enter ? "来週から春季大会" : "夏はノーシード");
+                bad = !enter;
+            }
             // 指導者講習会の決断（issue #1483）: 「参加する」は費用を払ってその場でテーマの指導力が上がる（確定・抽選なし）。
             // 「見送る」は何も起きない。結果行は実際に動いた量で書く。
             if (stance == EventStance.SeminarJoin)

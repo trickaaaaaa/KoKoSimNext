@@ -333,13 +333,14 @@ namespace KokoSim.Unity.Debugging
                 if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
                 if (!Enum.TryParse<KokoSim.Engine.Season.TournamentKind>(s.Arg, out var kind)) { Fail(s, "TournamentKind の名前で（例: Regional）"); yield break; }
                 _stopAtKind = kind;
+                DebugStartFlow.SpringEnters = kind == KokoSim.Engine.Season.TournamentKind.Spring;
                 int guard = 0;
                 while (!(GameSession.Current.InTournament && GameSession.Current.Kind == kind) && guard++ < 400)
                 {
                     if (GameSession.Current.InTournament)
                     {
                         foreach (var x in PlayWhileInTournament(s)) yield return x;
-                        if (_failed) { _stopAtKind = null; yield break; }
+                        if (_failed) { _stopAtKind = null; DebugStartFlow.SpringEnters = false; yield break; }
                         continue;
                     }
                     HomeState.Current.AdvanceWeek();
@@ -348,6 +349,7 @@ namespace KokoSim.Unity.Debugging
                     SettlePending();
                 }
                 _stopAtKind = null;
+                DebugStartFlow.SpringEnters = false;
                 if (!(GameSession.Current.InTournament && GameSession.Current.Kind == kind)) { Fail(s, kind + " に入れなかった（自校が出場できない年・負けた）"); yield break; }
                 _notes.Add($"advance_to_kind: {kind} 第{GameClock.Week}週");
             }
