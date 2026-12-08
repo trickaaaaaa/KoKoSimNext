@@ -591,7 +591,8 @@ public sealed class AtBatSession
             _pitcher.Hidden.Get(HiddenTraitCatalog.HeavyBall),
             _pitcher.Hidden.Get(HiddenTraitCatalog.PitcherGroundball),
             ContactModel.PitchHeightLaunchShiftDeg(loc.Y, ctx.StrikeZone, batting),
-            ReleaseHeightWhiffLogit(loc.Y, batting));
+            ReleaseHeightWhiffLogit(loc.Y, batting),
+            ReleaseHeight.HeightInZone(loc.Y, ctx.StrikeZone));
         switch (outcome)
         {
             case ContactOutcome.Whiff:
@@ -863,7 +864,10 @@ public sealed class AtBatSession
 
         bag.Add("whiff_p", ContactModel.WhiffProbability(
                 _batterThisPitch, plan, features, inZone, _batting, _ctx.FamiliarityPa, _pitchFamiliarityThisPitch,
-                _ctx.LeftExperienceDeficit, releaseHeightWhiffLogit: ReleaseHeightWhiffLogit(locationY, _batting)))
+                _ctx.LeftExperienceDeficit, releaseHeightWhiffLogit: ReleaseHeightWhiffLogit(locationY, _batting),
+                heightInZone: ReleaseHeight.HeightInZone(locationY, _ctx.StrikeZone)))
+           // 高めの直球の伸び（issue #2178）: 空振りの対数オッズに足した項（変化球・高さ0は0）。
+           .Add("ride_height_whiff_logit", ContactModel.RideHeightWhiffTerm(features, plan.VelocityKmh, ReleaseHeight.HeightInZone(locationY, _ctx.StrikeZone), _batting))
            // リリースの高さ（issue #2078）: 空振りの対数オッズに足した項（ずれ0の投手は0）。
            .Add("release_height_whiff_logit", ReleaseHeightWhiffLogit(locationY, _batting))
            .Add("timing_offset_mean", ContactModel.TimingOffsetMean(_batterThisPitch, plan, features, _batting))

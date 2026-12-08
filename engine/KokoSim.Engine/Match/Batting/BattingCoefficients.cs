@@ -175,6 +175,13 @@ public sealed record BattingCoefficients
     /// 対数オッズ/m。同じ球速・同じ球種のキレ50の球からのずれに掛ける。目安はキレの ±10 を10年以内。
     /// </summary>
     public double WhiffSharpnessSpreadSlope { get; init; } = 2.5;
+
+    /// <summary>
+    /// 高めの直球の伸び（issue #2178・2026-12-08 オーナー決定 案A）: ストレートの伸びのずれ（<see cref="WhiffStuffSpreadSlope"/> と同じ
+    /// 「能力50の球からの変化量のずれ」[m]・実球速の割引つき）× 着弾の高さ（ゾーン中心0・上端+1・下端−1）に掛ける傾き。
+    /// 伸びる球は高めで空振り↑・低めで↓、伸びない球は逆。ずれも高さも平均0なのでリーグ全体の空振り率は動かない。0＝無効。
+    /// </summary>
+    public double WhiffRideHeightSlope { get; init; } = 14.4;
     /// <summary>
     /// 投打差（球威 − ミート項）の対数オッズ寄与を頭打ちにする soft-cap（issue matchup-gap-saturation-k-rate）。
     /// z 寄与 = cap × tanh(d / cap)。互角近傍（|d| ≪ cap）は従来の線形と一致し、大差では ±cap で飽和する
