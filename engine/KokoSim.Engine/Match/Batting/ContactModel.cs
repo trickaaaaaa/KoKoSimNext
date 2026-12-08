@@ -348,11 +348,11 @@ public static class ContactModel
     public static double HeavyBallExitFactor(double heavyBallPct) => 1.0 - heavyBallPct / 100.0;
 
     /// <summary>
-    /// ゴロを打たせる投手（issue #2151）による、ゴロになった打球の初速の倍率＝1 − <see cref="BattingCoefficients.PitcherGroundballExitPerDeg"/>×値[deg]。
-    /// ＋＝ゴロを打たせる（弱いゴロ）・−＝フライを打たせる（ゴロが少し強い）。平均の投手（0°）で 1。
+    /// ゴロを打たせる投手（issue #2151）による、ゴロになった打球の初速の倍率＝1 − <see cref="BattingCoefficients.PitcherGroundballExitPerDeg"/>×max(0, 値[deg])。
+    /// ＋＝ゴロを打たせる（弱いゴロ）。平均の投手（0°）とフライを打たせる投手（−）は 1＝ゴロを強くしない。
     /// </summary>
     public static double PitcherGroundballExitFactor(double pitcherGroundballDeg, BattingCoefficients coeff)
-        => 1.0 - coeff.PitcherGroundballExitPerDeg * pitcherGroundballDeg;
+        => 1.0 - coeff.PitcherGroundballExitPerDeg * System.Math.Max(0.0, pitcherGroundballDeg);
 
     /// <summary>ポップフライ（issue #830 ②）の Fork 用ストリーム番号。</summary>
     private const ulong PopupStreamId = 0x830B0B1UL;

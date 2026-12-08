@@ -421,11 +421,12 @@ public sealed record BattingCoefficients
     public double LaunchAnglePerPitchHeightEdgeDeg { get; init; } = 5.0;
     /// <summary>
     /// ゴロを打たせる投手（隠し能力 <see cref="Players.HiddenTraitCatalog.PitcherGroundball"/>・issue #2151・2026-12-08 オーナー決定の案1）:
-    /// ゴロになった打球（角度が <see cref="PitcherGroundballExitMaxLaunchDeg"/> 未満）に限り、初速を (1 − これ×値[deg]) 倍する
-    /// （<see cref="ContactModel.PitcherGroundballExitFactor"/>）。球の重さ（#2055）と同型。値は±対称＝フライを打たせる投手のゴロは少し強い。
+    /// ゴロになった打球（角度が <see cref="PitcherGroundballExitMaxLaunchDeg"/> 未満）に限り、初速を (1 − これ×max(0, 値[deg])) 倍する
+    /// （<see cref="ContactModel.PitcherGroundballExitFactor"/>）。球の重さ（#2055）と同型。ゴロを打たせる側（＋）だけ＝フライを打たせる投手の
+    /// ゴロは強くしない（±対称だと相手打者の弾道との組で向きが逆になった）。
     /// 平均の投手（0°）・0 で無効＝今と1ビットも同じ。
     /// </summary>
-    public double PitcherGroundballExitPerDeg { get; init; } = 0.01;
+    public double PitcherGroundballExitPerDeg { get; init; } = 0.02;
     /// <summary>上の初速の割引をかける打球角度の上限[deg]（これ未満＝ゴロ。Statcast の GB の定義と同じ 10°）。</summary>
     public double PitcherGroundballExitMaxLaunchDeg { get; init; } = 10.0;
     /// <summary>
