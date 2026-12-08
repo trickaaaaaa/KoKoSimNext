@@ -157,9 +157,9 @@ public sealed class PitcherGroundballTests
     public void GroundBallsOnly_LoseExitVelocity_ByTheFactor_AirBallsAreUntouched(double deg)
     {
         // issue #2151（案1）: 角度が上限（10°）未満になった打球だけ、初速が (1 − 係数×値) 倍。それ以外の打球の初速は変わらない。
-        // 角度・品質は割引なしと1ビットも同じ＝新しい乱数を引かない。−（フライを打たせる）はゴロが少し強くなる。
+        // 角度・品質は割引なしと1ビットも同じ＝新しい乱数を引かない。−（フライを打たせる）は割り引かない（倍率1）。
         var factor = ContactModel.PitcherGroundballExitFactor(deg, WithExit);
-        Assert.Equal(1.0 - 0.02 * deg, factor, 12);
+        Assert.Equal(deg > 0 ? 1.0 - 0.02 * deg : 1.0, factor, 12);
         int grounders = 0, air = 0;
         for (ulong seed = 1; seed <= 300; seed++)
         {
