@@ -85,20 +85,70 @@ public sealed class PitchRecoveryWiringTests
     }
 
     [Fact]
-    public void TeamState_EffectiveBaseStamina_FallsBackToRaw_WhenNoOverrideRegistered()
+    public void TeamState_RecoveryDeficit_IsRawMinusEffective_AndTankStaysRaw()
     {
+        // issue #2060（A2）: 連戦の消耗はタンク（目安）を縮めず、開始時の疲れ（欠け）として持つ。
         var (away, home, starter) = Teams(11);
         var state = new TeamState(home);
-        Assert.Equal(starter.Pitching.StaminaPitches, state.EffectiveBaseStamina(starter));
+        Assert.Equal(0.0, state.RecoveryDeficitPitches(starter));
 
         state.SetPitchRecovery(new Dictionary<Player, double> { [starter] = 42.0 });
-        Assert.Equal(42.0, state.EffectiveBaseStamina(starter));
+        Assert.Equal(starter.Pitching.StaminaPitches, state.EffectiveBaseStamina(starter));
+        Assert.Equal(starter.Pitching.StaminaPitches - 42.0, state.RecoveryDeficitPitches(starter), 9);
 
-        // 別の投手（辞書未登録）は素の値のまま。
+        // 別の投手（辞書未登録）は欠けなし。
         var reliever = home.Reserves[0];
-        Assert.Equal(reliever.Pitching.StaminaPitches, state.EffectiveBaseStamina(reliever));
+        Assert.Equal(0.0, state.RecoveryDeficitPitches(reliever));
 
         state.SetPitchRecovery(null);
-        Assert.Equal(starter.Pitching.StaminaPitches, state.EffectiveBaseStamina(starter));
+        Assert.Equal(0.0, state.RecoveryDeficitPitches(starter));
+    }
+
+    [Fact]
+    public void StartingPitcher_BeginsTired_StaminaBarMatchesEffectiveOverRaw()
+    {
+        // 戻りきっていない先発は、1球目の前からスタミナバーが「実効÷素の目安」まで欠けている（issue #2060・2026-12-06 オーナー決定）。
+        var (_, home, starter) = Teams(11);
+        var state = new TeamState(home);
+        state.SetPitchRecovery(new Dictionary<Player, double> { [starter] = 42.0 });
+        state.BeginWithRecoveryDeficit();
+
+        Assert.Equal(0, state.PitchesThrown);
+        Assert.Equal(starter.Pitching.StaminaPitches - 42.0, state.FatiguePitches, 9);
+        Assert.Equal(42.0 / starter.Pitching.StaminaPitches, state.LivePitcherLine().StaminaRemaining, 9);
+    }
+
+    [Fact]
+    public void StartingPitcher_FullyRested_BeginsFresh()
+    {
+        var (_, home, starter) = Teams(11);
+        var state = new TeamState(home);
+        state.SetPitchRecovery(new Dictionary<Player, double> { [starter] = starter.Pitching.StaminaPitches });
+        state.BeginWithRecoveryDeficit();
+        Assert.Equal(0.0, state.FatiguePitches);
+        Assert.Equal(1.0, state.LivePitcherLine().StaminaRemaining);
+    }
+
+    [Fact]
+    public void TiredStarter_ReachesReliefAtSamePitchCount_ButTiresEarlier()
+    {
+        // 継投の判定に届く球数は、タンクを縮めていた今までと同じ（実効目安＋マージン）。違うのは開始時から疲れが溜まっていること＝
+        // 実効目安の手前から球が落ち始める（バテ始めはタンク×OnsetRatio＝素の目安の6割の疲れで来る）。
+        var (_, home, starter) = Teams(11);
+        var fatigue = new FatigueCoefficients();
+        var raw = starter.Pitching.StaminaPitches;
+        const double effective = 30.0;
+        var state = new TeamState(home);
+        state.SetPitchRecovery(new Dictionary<Player, double> { [starter] = effective });
+        state.BeginWithRecoveryDeficit();
+
+        var stamina = state.EffectiveBaseStamina(starter);
+        // 継投の線（目安−マージン）までに投げられる球数＝実効目安−マージン（今までと同じ）。
+        Assert.Equal(effective - fatigue.RelievePitchMargin, stamina - fatigue.RelievePitchMargin - state.FatiguePitches, 9);
+
+        // 1球目からもう落ち始めている（素の目安の6割より多く欠けている投手）。
+        Assert.True(raw - effective > raw * fatigue.OnsetRatio);
+        var (velDrop, _) = PitchingFatigue.Drops(state.FatiguePitches, stamina, fatigue);
+        Assert.True(velDrop > 0.0, $"開始時に球速が落ちていない（疲れ {state.FatiguePitches:F1} / 目安 {stamina:F1}）");
     }
 }

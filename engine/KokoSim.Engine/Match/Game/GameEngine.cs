@@ -259,6 +259,9 @@ public static class GameEngine
             : 1.0;
         away.SetWeatherStaminaFactor(weatherStaminaFactor);
         home.SetWeatherStaminaFactor(weatherStaminaFactor);
+        // 連戦で戻りきっていない先発は、開始時から疲れを溜めた状態で始める（issue #2060・回復の注入が無ければ0）。
+        away.BeginWithRecoveryDeficit();
+        home.BeginWithRecoveryDeficit();
 
         // 試合限りの好不調（設計書02 §3.3b）: 試合開始時に全選手へ当日の揺らぎを付与。
         // 大半は微小・スパイクは十数試合に一度。事前に見えない（投げて/打って初めて分かる）。

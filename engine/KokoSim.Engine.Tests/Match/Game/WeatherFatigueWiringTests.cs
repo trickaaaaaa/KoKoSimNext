@@ -36,12 +36,13 @@ public sealed class WeatherFatigueWiringTests
         state.SetWeatherStaminaFactor(0.9);
         Assert.Equal(baseStamina * 0.9, state.EffectiveBaseStamina(starter), 9);
 
-        // 試合間の回復モデル（PitchRecovery）と乗算で重なる＝連戦の消耗＋暑さの両方が効く。
+        // 試合間の回復モデル（PitchRecovery）と乗算で重なる＝連戦の消耗＋暑さの両方が効く。issue #2060 から連戦の消耗は
+        // タンクでなく開始時の疲れ（欠け）で持つ＝残りの目安（タンク−欠け）が 実効×気温 になる。
         state.SetPitchRecovery(new Dictionary<Player, double> { [starter] = 50.0 });
-        Assert.Equal(45.0, state.EffectiveBaseStamina(starter), 9);
+        Assert.Equal(45.0, state.EffectiveBaseStamina(starter) - state.RecoveryDeficitPitches(starter), 9);
 
         state.SetWeatherStaminaFactor(1.0);
-        Assert.Equal(50.0, state.EffectiveBaseStamina(starter), 9);
+        Assert.Equal(50.0, state.EffectiveBaseStamina(starter) - state.RecoveryDeficitPitches(starter), 9);
     }
 
     [Fact]

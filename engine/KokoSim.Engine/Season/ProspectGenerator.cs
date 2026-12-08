@@ -727,6 +727,10 @@ public sealed record RosterCoefficients
     public double PitcherSpeedSpreadSigmaLv { get; init; } = 13.0;
     /// <summary>緩急の幅（issue #2063）の打ち切り[表示Lv]（±）。練習で伸びる上限はこの上側（training: hidden_speed_spread_max_lv）。</summary>
     public double PitcherSpeedSpreadClipLv { get; init; } = 26.0;
+    /// <summary>連投耐性（投手・issue #2060・2026-12-08 オーナー決定）の生成のばらつき[日]（平均0）。休養日数を何日ぶん多く／少なく数えるか。</summary>
+    public double PitcherRecoverySigmaDays { get; init; } = 1.5;
+    /// <summary>連投耐性（issue #2060）の打ち切り[日]（±）。</summary>
+    public double PitcherRecoveryClipDays { get; init; } = 3.0;
 
     /// <summary>打順編成＋DH使用判断（issue #54, 設計書11 §4）。自校・AI校で共有する。</summary>
     public LineupCoefficients Lineup { get; init; } = new();

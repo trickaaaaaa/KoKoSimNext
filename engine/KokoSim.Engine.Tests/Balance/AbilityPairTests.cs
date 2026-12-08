@@ -20,18 +20,29 @@ public sealed class AbilityPairTests
     private static AbilitySensitivityTargets LoadTargets()
         => BalanceTargetsLoader.LoadAbilitySensitivityFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
 
-    private static readonly Lazy<(AbilitySensitivityTargets Targets, AbilityPairSweep.Result Result)> Sweep = new(() =>
+    /// <summary>
+    /// CI は <c>KOKOSIM_ABILITY_SHARD=k/n</c> で組を割って回す（ability-pairs-1〜n・issue #2174）。yaml の pairs の並びの
+    /// k 番目、k+n 番目、… の組だけを測る。未設定は全部（手元）。組ごとの測定は互いに依存しない（同じシード）＝分けても結果は同じ。
+    /// </summary>
+    internal static IReadOnlyList<AbilityPairSpec> OwnedPairs(IReadOnlyList<AbilityPairSpec> pairs, string? shard)
+    {
+        var (index, count) = AbilityShard.Parse(shard);
+        return pairs.Where((_, i) => i % count == index - 1).ToList();
+    }
+
+    private static readonly Lazy<(AbilitySensitivityTargets Targets, IReadOnlyList<AbilityPairSpec> Owned, AbilityPairSweep.Result Result)> Sweep = new(() =>
     {
         var targets = LoadTargets();
-        return (targets, AbilityPairSweep.Run(targets.Pairs, Games, Seed, splitKeys: AbilitySweep.SplitMetricKeys(targets)));
+        var owned = OwnedPairs(targets.Pairs, Environment.GetEnvironmentVariable(AbilityShard.EnvName));
+        return (targets, owned, AbilityPairSweep.Run(owned, Games, Seed, splitKeys: AbilitySweep.SplitMetricKeys(targets)));
     });
 
-    [Trait("Category", "Heavy")]   // 7組 × 四隅 × 500試合（指標つき）
+    [Trait("Category", "Heavy")]   // 組 × 四隅 × 500試合（指標つき）。CI は組を割って回す
     [Fact]
     public void PairDirections_DoNotReverse()
     {
-        var (targets, result) = Sweep.Value;
-        Assert.Equal(targets.Pairs.Count, result.Pairs.Count);
+        var (targets, owned, result) = Sweep.Value;
+        Assert.Equal(owned.Count, result.Pairs.Count);
         Assert.All(result.Pairs, p => Assert.NotEmpty(AbilityPairSweep.Effects(p, targets)));   // 測るものが無い組は素通りになる
         var reversals = AbilityPairSweep.Reversals(result, targets);
 
@@ -42,13 +53,30 @@ public sealed class AbilityPairTests
             "相方の水準で向きが変わった能力（新しい穴）:\n" + string.Join("\n", newOnes)
             + "\n既知の不具合なら known_defects に ability: a+b・side: pair で issue 番号付きで載せる。");
 
+        // 外し忘れの判定は、その組を測ったシャードだけ（yaml の pairs に無い組の既知は 1 番目のシャード）。
+        var ownedKeys = owned.Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
+        var allKeys = targets.Pairs.Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
+        var firstShard = AbilityShard.Parse(Environment.GetEnvironmentVariable(AbilityShard.EnvName)).Index == 1;
         var stale = targets.KnownDefects
-            .Where(d => d.Side == AbilityPairSweep.KnownSide && reversals.All(x => x.Pair != d.Ability))
+            .Where(d => d.Side == AbilityPairSweep.KnownSide && (ownedKeys.Contains(d.Ability) || (firstShard && !allKeys.Contains(d.Ability))))
+            .Where(d => reversals.All(x => x.Pair != d.Ability))
             .Select(d => $"{d.Ability}（#{d.Issue}）").ToList();
         Assert.True(stale.Count == 0, "known_defects の組み合わせの逆転がもう起きていない。外す:\n" + string.Join("\n", stale));
     }
 
     // ── 以下は日常ループ（fast） ──
+
+    [Fact]
+    public void OwnedPairs_SplitTheYamlPairsWithoutGapsOrOverlaps()
+    {
+        var pairs = LoadTargets().Pairs;
+        Assert.Equal(pairs, OwnedPairs(pairs, null));
+        const int n = 3;
+        var parts = Enumerable.Range(1, n).Select(k => OwnedPairs(pairs, $"{k}/{n}")).ToList();
+        Assert.Equal(pairs.Count, parts.Sum(p => p.Count));
+        Assert.Equal(pairs.Select(p => p.Key).OrderBy(k => k, StringComparer.Ordinal),
+            parts.SelectMany(p => p).Select(p => p.Key).OrderBy(k => k, StringComparer.Ordinal));
+    }
 
     [Fact]
     public void YamlPairs_ResolveToCatalogAbilities_WithExpectationsToJudge()

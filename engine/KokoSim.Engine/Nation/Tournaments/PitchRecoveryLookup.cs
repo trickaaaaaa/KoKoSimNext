@@ -28,8 +28,11 @@ public static class PitchRecoveryLookup
         foreach (var player in roster)
         {
             var key = keyOf(player);
-            var restDays = ledger.RestDays(key, matchDay) ?? int.MaxValue;   // 未登板＝フレッシュ扱い
             var recentPitches = ledger.PitchesWithin(key, matchDay, windowDays);
+            // 未登板＝フレッシュ扱い。連投耐性（issue #2060）は休養日数に足す日数（平均0＝今と同じ）。
+            var restDays = ledger.RestDays(key, matchDay) is { } rd
+                ? rd + player.Hidden.Get(HiddenTraitCatalog.PitcherRecovery)
+                : double.MaxValue;
             map[player] = PitchRecoveryModel.EffectiveStaminaPitches(
                 player.Pitching.StaminaPitches, restDays, recentPitches, coeff);
         }
