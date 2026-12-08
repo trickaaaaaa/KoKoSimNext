@@ -816,6 +816,8 @@ public sealed class AtBatSession
         // 緩急への強さ（#2047）・緩急の幅（#2063）: 台帳の物差し（表示＋Δ）。
         bag.Add(HiddenTraitCatalog.SpeedChangeResilience.Id, _batting.AbilityEffect.Phys(b.Hidden.Get(HiddenTraitCatalog.SpeedChangeResilience)));
         bag.Add(HiddenTraitCatalog.SpeedSpread.Id, _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.SpeedSpread)));
+        // 連投耐性（#2060）: 台帳の物差し（生成のσ）。効きは試合前（登板間の回復）で、途中の値は1球ごとの疲れ（PitchingFatigue）に出る。
+        bag.Add(HiddenTraitCatalog.PitcherRecovery.Id, HiddenInSigma(HiddenTraitCatalog.PitcherRecovery));
         return bag;
     }
 

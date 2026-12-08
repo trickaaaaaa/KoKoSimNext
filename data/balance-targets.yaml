@@ -505,6 +505,7 @@ ability_sensitivity:
     pitcher_stamina: 効きは継投の回数（指標に無い）に出る。均一チームは控え投手も同じ能力なので失点に出ない
     receptiveness: 伝令の落ち着きだけに効く（伝令が出る場面が少ない・得点の向きは offense.min_runs で見ている）
     diligence: 試合では効かない（自主成長だけ）。50 から動かすと結束が変わるが 20 と 80 は同じ結果
+    pitcher_recovery: 登板間の回復（大会の台帳）にだけ効く。掃引は大会の外の単発の試合で連投が起きない。効きは PitchRecoveryLookupTests・PitchRecoveryWiringTests が式どおりに固定（#2060）
     pitcher_sense: 均一チームは軸の差が無く選び方が動かない。場面 pitcher_sense_lopsided の E9 で見る（#2030。得点は揺れの中＝小さな味付け・オーナー決定 2026-12-04）
   # 能力の組み合わせ（設計書25 段階5・issue #1983）: 2つの能力を 20/80 の四隅で測り、片方の 20→80 の向きがもう片方の水準で
   # 変わらないこと（期待と逆向きに揺れの3倍超＝赤）を見る。効きの縮み方はレポートに出すだけ（`ability-sweep --pairs`）。

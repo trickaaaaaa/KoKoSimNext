@@ -597,6 +597,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | batter_aggressiveness（積極性・#2046） | ゾーン内・2ストライク前だけ。A: 0〜1ストライクのゾーン内のスイング確率に k1×d（`BatterDecision.SwingProbability`）。B: 初球のゾーン内の様子見 0.65 に k2×d を足す（0〜1で止める・`Aggressiveness.FirstPitchFactor`）。d＝効き(A)−効き(50)（入口は打撃）。ボール球・2ストライク後は変えない | C10 1st-Swing% ↑、C2 Z-Swing% ↑、C3 O-Swing% 不変（見張り） |
 | batter_speed_change（緩急への強さ・#2047） | 同じ打席の前の球との反応球速の差 Δ で崩れる3つの項に、崩れやすさ r＝max(0, 1−k×d) を掛ける（`SpeedChange`）: 空振りの対数オッズ（`ContactModel.WhiffProbability`）・コンタクトの質（`ContactModel.Resolve`）・タイミングのずれ（符号付き・`TimingOffsetMean`）。平均の打者（r＝1）にも効く。d＝効き(Lv)−効き(平均)（入口は打撃） | B13 Exit Velocity ↑、B4 Hard-Hit% ↑、自軍得点 ↑ |
 | pitcher_speed_spread（緩急の幅・#2063） | カーブとチェンジアップの球速比を k×d だけ下げる（下限0.70・上限0.92・`SpeedSpread.RatioOverride`・`PitchSelection.Select`）。実球速と反応球速の両方。ほかの球種・平均の投手は既定の比のまま | E1 Velocity ↓、D9 K% ↑ |
+| pitcher_recovery（連投耐性・#2060） | 登板間の回復（`PitchRecoveryLookup.BuildFor`）で、前の登板からの休養日数に値[日]を足して数える（`PitchRecoveryModel.EffectiveStaminaPitches`）。戻りきっていない分（素の目安−実効の目安）は、初登板の開始時から疲れとして積む（`TeamState.RecoveryDeficitPitches`・試合開始の `BeginWithRecoveryDeficit`・継投の `LoadStintOf`）。大会の外の試合（台帳が無い）・十分に休んだ投手・窓（7日）の外は効かない | 短い休養で登板した試合の開始時のスタミナ ↑（掃引は大会の外＝`inert_exempt`。効きは `PitchRecoveryLookupTests`・`PitchRecoveryWiringTests` で式どおりに固定） |
 | 球種ごとの制球（#2058）: pitcher_pitch_control_twoseam・pitcher_pitch_control_cutter・pitcher_pitch_control_slider・pitcher_pitch_control_curve・pitcher_pitch_control_fork・pitcher_pitch_control_changeup・pitcher_pitch_control_shuuto・pitcher_pitch_control_sinker | その球種の球だけ、σ を出す前の制球（実効・本来の両方）に差分[表示Lv]を足す（`ControlScatter.PitchControl`・`AtBatSession`）。制球の形（#2057）の比はその後に掛ける。狙い（配球AI）は変えない。ストレートは基準0 | F8@G14.〈球種〉ストライク率 ↑、F16@G14.〈球種〉四球率 ↓ |
 | pitcher_arm_deception（腕の振り・#2062） | 変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）と空振りの対数オッズ（`ContactModel.WhiffProbability`）に足す。変化量（弾道）は変えない | PC7@G16 SwStr%（対変化球）↑、PC3@G16 O-Swing%（対変化球）↑、PC7@G15（対ストレート）不変（yaml の `invariant`・#2119） |
 | pitcher_spin_efficiency（回転効率・#2054） | 変化に使う回転数＝回転数×(1＋値/100)（`PitchSpinModel.MovementSpin`・`AtBatSession.SpinForPlan`）。判定の特徴量の表と観測の弾道（3D）が同じ回転を引く。記録する回転数（E2・F5）は変えない | E11 Movement/Spin ↑、E9 Pitch Movement ↑、E2 不変（yaml の `invariant`・#2119）、相手得点 ↓ |
@@ -859,6 +860,16 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
   **緩急への強さは読めない**: B13 で差10 >100年・±10 36年（σ20 の ±1σ でも約9年）。効きは前の球との差が大きい球に集まるが、全体の打球で数えると薄まる。
   前の球との差で切る切り口（未実装）で数えても数倍しか縮まらない見込み＝3年では読めない（12-05 の見込みどおり）。
 
+連投耐性（pitcher_recovery・#2060・2026-12-08・入口は通さない＝物理量 日）:
+- **持ち方**: 定義表 `HiddenTraitCatalog.PitcherRecovery`（投手・物理量・単位 日・＋＝戻りやすい・Fork 0x2060・0.1日刻み）。σ 1.5日・±3日（`roster: pitcher_recovery_*`）。生まれつき（伸びない）。
+- **効く所**: 登板間の回復の休養日数（案 B2・2026-12-07 オーナー決定）。目安120球の投手が前日に100球以上投げた翌日の目安は、平均69球・±1σ で 56〜81球・極端で 43〜94球。
+- **見せ方（A2・2026-12-06〜07 オーナー決定）**: 連戦の消耗をタンク（目安）の縮みでなく、**開始時の疲れ**で持つ＝スタミナバーが1球目の前から欠け、
+  球の落ち始め（目安×OnsetRatio）もその分早く来る。継投・投げすぎの故障に届く球数は今までと同じ（実効の目安＋マージン）。
+  この持ち方の変更は全投手に効く（連投耐性が平均の投手も、戻りきっていなければ序盤から少し落ちる）。
+- **トレース**: in `pitcher_recovery`（台帳の物差し＝σ）。途中の値は1球ごとの疲れ（`PitchingFatigue`）に出る（開始時から欠けている）。
+- **主指標・読み取り**: 掃引（`ability-sweep`）は大会の外の単発の試合で、連投が起きない＝効かない（`inert_exempt`）。成績からもほぼ読めない
+  （連投の機会が少ない）。プレイヤーには試合開始時のスタミナバーの欠け方で見せる。
+
 回転効率（pitcher_spin_efficiency・#2054・2026-12-05・入口は通さない＝物理量 %）:
 - **持ち方**: 定義表 `HiddenTraitCatalog.SpinEfficiency`（投手・物理量・単位 %・＋＝よく曲がる・Fork 0x2054・0.1% 刻み）。生まれつき（練習・実戦で伸びない）。
 - **効く所**: 変化に使う回転＝回転ベクトル×(1＋値/100)（`PitchSpinModel.MovementSpin`・向きは変えない）。`AtBatSession.SpinForPlan` で掛ける＝
@@ -933,7 +944,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 |---|---|---|---|---|
 | 回転数 | #2053 | （2026-12-05 閉じた）直球の回転数＝球威で成り立っている（§4.5） | E2・F5 | 足さない |
 | リリースの出所 | #2059 | （2026-12-05 見送り）エクステンションと経路も指標も同じ＝見分けられない | — | クセ球は外した（#2090）＝球速以上に打ちにくい投手はエクステンションが担う |
-| 連投耐性 | #2060 | 登板間の回復（`PitchRecoveryModel`） | 成績からはほぼ読めない | 見せ方（翌日の状態）を先に決める |
+| 連投耐性 | #2060 | 登板間の回復（`PitchRecoveryModel`） | 成績からはほぼ読めない | **入れた（2026-12-08）**＝§4.7 の pitcher_recovery。開始時のスタミナバーの欠けで見せる |
 | 緩急の幅 | #2063 | 遅い球をどれだけ落とせるか | F3・球速差の大きい球の空振り | 打者の緩急への強さと対で同時に入れる |
 
 ### 4.9 読み取りの前提（シーズンの分母の目安・段階6）
