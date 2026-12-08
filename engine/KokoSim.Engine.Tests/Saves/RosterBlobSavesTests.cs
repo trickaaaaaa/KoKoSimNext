@@ -40,6 +40,8 @@ public sealed class RosterBlobSavesTests
         // 生成された名簿は隠し能力・球種・スキルを持つ（往復の検査が空回りしていない）。
         Assert.Contains(back.SelectMany(r => r.Players), p => p.Snapshot.Hidden.Count > 0);
         Assert.Contains(back.SelectMany(r => r.Players), p => p.Snapshot.Pitching.Repertoire is { Count: > 0 });
+        // 隠し能力は投手能力の写しにも同じものが入る（Player.WithHidden と同じ）。
+        Assert.All(back.SelectMany(r => r.Players), p => Assert.Equal(p.Snapshot.Hidden, p.Snapshot.Pitching.Hidden));
     }
 
     [Fact]
@@ -91,7 +93,6 @@ public sealed class RosterBlobSavesTests
     /// <summary>小数は往復で1ビットも変わらない（短い小数を整数＋桁で書く道も、8 バイトの道も）。</summary>
     [Theory]
     [InlineData(0.0)]
-    [InlineData(-0.0)]
     [InlineData(0.1)]
     [InlineData(130.59)]
     [InlineData(2.6249998211860657)]
@@ -112,6 +113,10 @@ public sealed class RosterBlobSavesTests
         Assert.Equal(BitConverter.DoubleToInt64Bits(v), BitConverter.DoubleToInt64Bits(back));
         Assert.True(r.AtEnd);
     }
+
+    /// <summary>-0 は短い道に乗せず 8 バイトで書く（InlineData では 0.0 と同じ扱いになるので別に置く）。</summary>
+    [Fact]
+    public void NegativeZero_RoundTripsBitForBit() => Doubles_RoundTripBitForBit(-0.0);
 
     [Theory]
     [InlineData(0L)]
@@ -150,5 +155,23 @@ public sealed class RosterBlobSavesTests
         // 書き出したものも読める（v60 までの形）。
         Assert.True(SaveCodec.TryDeserialize(readable.ToString(), out var s, out var err), err);
         Assert.Equal(Legacy(rosters), Legacy(s.NationRosters));
+    }
+
+    /// <summary>隠し能力をまとめて作る道は、1つずつ足す道と同じものを作る（順でない・重複のある並びは足す道に落ちる）。</summary>
+    [Theory]
+    [InlineData("a,b,c")]
+    [InlineData("c,a,b")]
+    [InlineData("a,a,b")]
+    [InlineData("")]
+    public void HiddenTraits_FromSorted_MatchesWith(string list)
+    {
+        var ids = list.Length == 0 ? Array.Empty<string>() : list.Split(',');
+        var values = ids.Select((_, i) => 0.5 + i).ToArray();
+        var expected = HiddenTraits.Empty;
+        for (var i = 0; i < ids.Length; i++) expected = expected.With(ids[i], values[i]);
+        var actual = HiddenTraits.FromSorted(ids, values);
+        Assert.Equal(expected, actual);
+        Assert.Equal(expected.ToFingerprint(), actual.ToFingerprint());
+        Assert.Throws<ArgumentException>(() => HiddenTraits.FromSorted(new[] { "a" }, new[] { double.NaN }));
     }
 }

@@ -46,6 +46,32 @@ internal static class RosterBlobSaves
     private static readonly Dictionary<string, int> FieldIndex =
         Fields.Select((f, i) => (f, i)).ToDictionary(x => x.f, x => x.i, StringComparer.Ordinal);
 
+    /// <summary>項目の位置（読むときに名前を毎回引かない＝1人55回の辞書引きを省く）。名前は <c>nameof</c> で <see cref="Fields"/> と突き合わせる。</summary>
+    private static class Ix
+    {
+        private static int Of(string name) => FieldIndex[name];
+#pragma warning disable IDE1006
+        public static readonly int id = Of(nameof(id)), enrollYear = Of(nameof(enrollYear)), apt = Of(nameof(apt)),
+            phenom = Of(nameof(phenom)), grade = Of(nameof(grade)), pendingBudget = Of(nameof(pendingBudget)),
+            pendingPitchBudget = Of(nameof(pendingPitchBudget)), name = Of(nameof(name)), throws = Of(nameof(throws)),
+            bats = Of(nameof(bats)), contact = Of(nameof(contact)), power = Of(nameof(power)), launch = Of(nameof(launch)),
+            disc = Of(nameof(disc)), speed = Of(nameof(speed)), arm = Of(nameof(arm)), throwAcc = Of(nameof(throwAcc)),
+            fielding = Of(nameof(fielding)), catching = Of(nameof(catching)), lead = Of(nameof(lead)),
+            pitcherSense = Of(nameof(pitcherSense)), bunt = Of(nameof(bunt)), steal = Of(nameof(steal)),
+            baserunning = Of(nameof(baserunning)), mental = Of(nameof(mental)), leadership = Of(nameof(leadership)),
+            receptiveness = Of(nameof(receptiveness)), diligence = Of(nameof(diligence)), selflessness = Of(nameof(selflessness)),
+            selfGrowthJitter = Of(nameof(selfGrowthJitter)), buntSuccessBonus = Of(nameof(buntSuccessBonus)),
+            chanceHitFactor = Of(nameof(chanceHitFactor)), skillsVisible = Of(nameof(skillsVisible)),
+            skillsHidden = Of(nameof(skillsHidden)), batterArchetype = Of(nameof(batterArchetype)),
+            batterArchetypeFocus = Of(nameof(batterArchetypeFocus)), batterArchetypeIntensity = Of(nameof(batterArchetypeIntensity)),
+            cond = Of(nameof(cond)), condVal = Of(nameof(condVal)), injury = Of(nameof(injury)), injuryRes = Of(nameof(injuryRes)),
+            maxKmh = Of(nameof(maxKmh)), control = Of(nameof(control)), stamina = Of(nameof(stamina)),
+            pitchRank = Of(nameof(pitchRank)), style = Of(nameof(style)), pitcherArchetype = Of(nameof(pitcherArchetype)),
+            repertoire = Of(nameof(repertoire)), quirkTilt = Of(nameof(quirkTilt)), quirkHeight = Of(nameof(quirkHeight)),
+            quirkSide = Of(nameof(quirkSide)), quirkExtension = Of(nameof(quirkExtension)), hidden = Of(nameof(hidden));
+#pragma warning restore IDE1006
+    }
+
     private const double QuirkDegScale = 100.0;
     private const double QuirkMeterScale = 1000.0;
     private static readonly Player Defaults = new();
@@ -189,92 +215,104 @@ internal static class RosterBlobSaves
         return players;
     }
 
-    private static BlobValue F(BlobValue[] v, string name) => v[FieldIndex[name]];
-
     private static AiPlayer ReadPlayer(BlobValue[] v, string[] header)
     {
-        var id = F(v, "id").AsInt(0);
-        var grade = F(v, "grade").AsInt(1);
-        var phenom = EnumNames<PhenomType>.Read(F(v, "phenom").AsString());
-        var aptList = F(v, "apt").List ?? Array.Empty<BlobValue>();
+        var id = v[Ix.id].AsInt(0);
+        var grade = v[Ix.grade].AsInt(1);
+        var phenom = EnumNames<PhenomType>.Read(v[Ix.phenom].AsString());
+        var aptList = v[Ix.apt].List ?? Array.Empty<BlobValue>();
         var apt = new int[aptList.Length];
         for (var i = 0; i < apt.Length; i++) apt[i] = aptList[i].AsInt(0);
 
+        var hidden = Hidden(v[Ix.hidden], header);
         var d = Defaults;
         var dp = d.Pitching;
+        // 隠し能力は Hidden と投手能力の写しの両方に入れる（Player.WithHidden と同じ・写しを作り直さない）。
         var p = new Player
         {
-            Name = F(v, "name").AsString() ?? d.Name,
+            Hidden = hidden,
+            Name = v[Ix.name].AsString() ?? d.Name,
             SourceId = id,
             Grade = grade,
             Phenom = phenom,
-            Throws = EnumNames<Handedness>.Read(F(v, "throws").AsString()),
-            Bats = EnumNames<Handedness>.Read(F(v, "bats").AsString()),
-            Contact = F(v, "contact").AsInt(d.Contact),
-            Power = F(v, "power").AsInt(d.Power),
-            LaunchTendency = F(v, "launch").AsInt(d.LaunchTendency),
-            Discipline = F(v, "disc").AsInt(d.Discipline),
-            Speed = F(v, "speed").AsInt(d.Speed),
-            ArmStrength = F(v, "arm").AsInt(d.ArmStrength),
-            ThrowAccuracy = F(v, "throwAcc").AsInt(d.ThrowAccuracy),
-            Fielding = F(v, "fielding").AsInt(d.Fielding),
-            Catching = F(v, "catching").AsInt(d.Catching),
-            Lead = F(v, "lead").AsInt(d.Lead),
-            PitcherSense = F(v, "pitcherSense").AsInt(d.PitcherSense),
-            Bunt = F(v, "bunt").AsInt(d.Bunt),
-            Steal = F(v, "steal").AsInt(d.Steal),
-            Baserunning = F(v, "baserunning").AsInt(d.Baserunning),
-            Mental = F(v, "mental").AsInt(d.Mental),
-            Leadership = F(v, "leadership").AsInt(d.Leadership),
-            Receptiveness = F(v, "receptiveness").AsInt(d.Receptiveness),
-            Diligence = F(v, "diligence").AsInt(d.Diligence),
-            Selflessness = F(v, "selflessness").AsInt(d.Selflessness),
-            SelfGrowthJitter = F(v, "selfGrowthJitter").AsDouble(d.SelfGrowthJitter),
-            BuntSuccessBonus = F(v, "buntSuccessBonus").AsDouble(d.BuntSuccessBonus),
-            ChanceHitFactor = F(v, "chanceHitFactor").AsDouble(d.ChanceHitFactor),
-            Skills = new SkillSet(Skills(F(v, "skillsVisible")), Skills(F(v, "skillsHidden"))),
-            BatterArchetype = EnumNames<BatterArchetype>.ReadNullable(F(v, "batterArchetype").AsString()),
-            BatterArchetypeFocus = EnumNames<BatterAttribute>.ReadNullable(F(v, "batterArchetypeFocus").AsString()),
-            BatterArchetypeIntensity = F(v, "batterArchetypeIntensity").AsDouble(d.BatterArchetypeIntensity),
-            Condition = EnumNames<Condition>.Read(F(v, "cond").AsString()),
-            ConditionValue = F(v, "condVal").AsDouble(d.ConditionValue),
-            Injury = EnumNames<InjurySeverity>.Read(F(v, "injury").AsString()),
-            InjuryResistance = F(v, "injuryRes").AsDouble(d.InjuryResistance),
+            Throws = EnumNames<Handedness>.Read(v[Ix.throws].AsString()),
+            Bats = EnumNames<Handedness>.Read(v[Ix.bats].AsString()),
+            Contact = v[Ix.contact].AsInt(d.Contact),
+            Power = v[Ix.power].AsInt(d.Power),
+            LaunchTendency = v[Ix.launch].AsInt(d.LaunchTendency),
+            Discipline = v[Ix.disc].AsInt(d.Discipline),
+            Speed = v[Ix.speed].AsInt(d.Speed),
+            ArmStrength = v[Ix.arm].AsInt(d.ArmStrength),
+            ThrowAccuracy = v[Ix.throwAcc].AsInt(d.ThrowAccuracy),
+            Fielding = v[Ix.fielding].AsInt(d.Fielding),
+            Catching = v[Ix.catching].AsInt(d.Catching),
+            Lead = v[Ix.lead].AsInt(d.Lead),
+            PitcherSense = v[Ix.pitcherSense].AsInt(d.PitcherSense),
+            Bunt = v[Ix.bunt].AsInt(d.Bunt),
+            Steal = v[Ix.steal].AsInt(d.Steal),
+            Baserunning = v[Ix.baserunning].AsInt(d.Baserunning),
+            Mental = v[Ix.mental].AsInt(d.Mental),
+            Leadership = v[Ix.leadership].AsInt(d.Leadership),
+            Receptiveness = v[Ix.receptiveness].AsInt(d.Receptiveness),
+            Diligence = v[Ix.diligence].AsInt(d.Diligence),
+            Selflessness = v[Ix.selflessness].AsInt(d.Selflessness),
+            SelfGrowthJitter = v[Ix.selfGrowthJitter].AsDouble(d.SelfGrowthJitter),
+            BuntSuccessBonus = v[Ix.buntSuccessBonus].AsDouble(d.BuntSuccessBonus),
+            ChanceHitFactor = v[Ix.chanceHitFactor].AsDouble(d.ChanceHitFactor),
+            Skills = new SkillSet(Skills(v[Ix.skillsVisible]), Skills(v[Ix.skillsHidden])),
+            BatterArchetype = EnumNames<BatterArchetype>.ReadNullable(v[Ix.batterArchetype].AsString()),
+            BatterArchetypeFocus = EnumNames<BatterAttribute>.ReadNullable(v[Ix.batterArchetypeFocus].AsString()),
+            BatterArchetypeIntensity = v[Ix.batterArchetypeIntensity].AsDouble(d.BatterArchetypeIntensity),
+            Condition = EnumNames<Condition>.Read(v[Ix.cond].AsString()),
+            ConditionValue = v[Ix.condVal].AsDouble(d.ConditionValue),
+            Injury = EnumNames<InjurySeverity>.Read(v[Ix.injury].AsString()),
+            InjuryResistance = v[Ix.injuryRes].AsDouble(d.InjuryResistance),
             Pitching = new PitcherAttributes
             {
-                MaxVelocityKmh = F(v, "maxKmh").AsDouble(dp.MaxVelocityKmh),
-                Control = F(v, "control").AsInt(dp.Control),
-                StaminaPitches = F(v, "stamina").AsDouble(dp.StaminaPitches),
-                PitchRank = F(v, "pitchRank").AsInt(dp.PitchRank),
-                Style = EnumNames<ThrowingStyle>.Read(F(v, "style").AsString()),
-                Archetype = EnumNames<PitcherArchetype>.ReadNullable(F(v, "pitcherArchetype").AsString()),
-                Repertoire = Repertoire(F(v, "repertoire")),
+                MaxVelocityKmh = v[Ix.maxKmh].AsDouble(dp.MaxVelocityKmh),
+                Control = v[Ix.control].AsInt(dp.Control),
+                StaminaPitches = v[Ix.stamina].AsDouble(dp.StaminaPitches),
+                PitchRank = v[Ix.pitchRank].AsInt(dp.PitchRank),
+                Style = EnumNames<ThrowingStyle>.Read(v[Ix.style].AsString()),
+                Archetype = EnumNames<PitcherArchetype>.ReadNullable(v[Ix.pitcherArchetype].AsString()),
+                Repertoire = Repertoire(v[Ix.repertoire]),
                 // 無い（古い形）は0で読み、SaveCodec が読み込み後に DeliveryQuirkSaveMigration で埋める（JSON の形と同じ）。
-                SpinTiltQuirkDeg = F(v, "quirkTilt").AsInt(0) / QuirkDegScale,
-                ReleaseHeightOffsetM = F(v, "quirkHeight").AsInt(0) / QuirkMeterScale,
-                ReleaseSideOffsetM = F(v, "quirkSide").AsInt(0) / QuirkMeterScale,
-                ExtensionOffsetM = F(v, "quirkExtension").AsInt(0) / QuirkMeterScale,
+                SpinTiltQuirkDeg = v[Ix.quirkTilt].AsInt(0) / QuirkDegScale,
+                ReleaseHeightOffsetM = v[Ix.quirkHeight].AsInt(0) / QuirkMeterScale,
+                ReleaseSideOffsetM = v[Ix.quirkSide].AsInt(0) / QuirkMeterScale,
+                ExtensionOffsetM = v[Ix.quirkExtension].AsInt(0) / QuirkMeterScale,
+                Hidden = hidden,
             },
         };
-        // 隠し能力: 見出しの順の値。無い（見出しが空・項目が無い）＝持っていない。読み込み後に HiddenTraitSaveFill が埋める。
-        var hidden = F(v, "hidden");
-        if (hidden.List is { Length: > 0 } hv)
-        {
-            if (hv.Length != header.Length)
-                throw new FormatException($"隠し能力の値の数（{hv.Length}）が見出し（{header.Length}）と合わない");
-            var t = HiddenTraits.Empty;
-            for (var i = 0; i < header.Length; i++)
-                if (!hv[i].IsNullOrAbsent) t = t.With(header[i], hv[i].AsDouble(0));
-            p = p.WithHidden(t);
-        }
-
-        var budget = F(v, "pendingBudget").AsDouble(0);
-        return new AiPlayer(id, F(v, "enrollYear").AsInt(0), apt, phenom, grade, p)
+        var budget = v[Ix.pendingBudget].AsDouble(0);
+        return new AiPlayer(id, v[Ix.enrollYear].AsInt(0), apt, phenom, grade, p)
         {
             PendingBudget = budget,
             // issue #1066。無い（古い形）は打者と同じ予算（JSON の形と同じ）。
-            PendingPitchBudget = F(v, "pendingPitchBudget").AsDouble(budget),
+            PendingPitchBudget = v[Ix.pendingPitchBudget].AsDouble(budget),
         };
+    }
+
+    /// <summary>
+    /// 隠し能力: 見出しの順の値。無い（見出しが空・項目が無い）＝持っていない。読み込み後に HiddenTraitSaveFill が埋める。
+    /// 全部持っている（ふつう）なら見出しの配列を学校の選手で共有する（見出しは Id の序数順で書いている）。
+    /// </summary>
+    private static HiddenTraits Hidden(BlobValue hidden, string[] header)
+    {
+        if (hidden.List is not { Length: > 0 } hv) return HiddenTraits.Empty;
+        if (hv.Length != header.Length)
+            throw new FormatException($"隠し能力の値の数（{hv.Length}）が見出し（{header.Length}）と合わない");
+        var n = 0;
+        foreach (var x in hv) if (!x.IsNullOrAbsent) n++;
+        var ids = n == header.Length ? header : new string[n];
+        var values = new double[n];
+        for (int i = 0, k = 0; i < hv.Length; i++)
+        {
+            if (hv[i].IsNullOrAbsent) continue;
+            if (!ReferenceEquals(ids, header)) ids[k] = header[i];
+            values[k++] = hv[i].AsDouble(0);
+        }
+        return HiddenTraits.FromSorted(ids, values);
     }
 
     private static List<Skill> Skills(BlobValue v)
