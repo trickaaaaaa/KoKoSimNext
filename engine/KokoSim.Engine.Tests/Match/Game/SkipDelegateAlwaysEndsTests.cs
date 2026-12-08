@@ -31,15 +31,39 @@ public sealed class SkipDelegateAlwaysEndsTests
     }
 
     /// <summary>
-    /// 1球ごとの窓すべてを押下点として総当たりする。コールド有効（県大会と同じ）。
+    /// 押下点の間引きの間隔（issue #2174 案3）。実プレイの配置以外は、日常ループでは <c>(窓+シード) % Stride == 0</c>
+    /// の押下点だけ試し、残りは Heavy（<see cref="SkipAtRemainingPitchWindows_AlwaysFinishes"/>）が試す＝2つ合わせて総当たり。
+    /// </summary>
+    private const int Stride = 4;
+
+    private static bool InDailySample(int seed, int stop) => (stop + seed) % Stride == 0;
+
+    /// <summary>
+    /// 1球ごとの窓を押下点として試す。コールド有効（県大会と同じ）。
     /// <paramref name="managerHasBrain"/>=false が実プレイの自校（人間が采配＝Tactics は null）。
     /// 相手側の brain の有無も振る＝練習試合・デモ観戦のように両方 null の配置も通す。
+    /// 実プレイの配置（自校=人間 / 相手=AI）は日常ループで全部の窓、ほかの2つは間引いた窓（残りは Heavy）。
     /// </summary>
     [Theory]
     [InlineData(false, true)]    // 実プレイ（自校=人間 / 相手=AI）
     [InlineData(false, false)]   // 両方 brain 無し
     [InlineData(true, true)]     // 両方 AI（観戦）
     public void SkipAtEveryPitchWindow_AlwaysFinishes(bool managerHasBrain, bool opponentHasBrain)
+    {
+        var realPlay = !managerHasBrain && opponentHasBrain;
+        AssertSkipAlwaysFinishes(managerHasBrain, opponentHasBrain,
+            realPlay ? (_, _) => true : InDailySample);
+    }
+
+    /// <summary>日常ループで間引いた押下点の残り（issue #2174 案3）。日常ループの分と合わせて全部の窓になる。</summary>
+    [Theory]
+    [Trait("Category", "Heavy")]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void SkipAtRemainingPitchWindows_AlwaysFinishes(bool managerHasBrain, bool opponentHasBrain)
+        => AssertSkipAlwaysFinishes(managerHasBrain, opponentHasBrain, (seed, stop) => !InDailySample(seed, stop));
+
+    private static void AssertSkipAlwaysFinishes(bool managerHasBrain, bool opponentHasBrain, Func<int, int, bool> include)
     {
         var ctx = new GameContext { MercyRuleEnabled = true, CaptureTimelines = true, CapturePitches = true };
         var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
@@ -57,9 +81,11 @@ public sealed class SkipDelegateAlwaysEndsTests
             while (probe.AdvancePitch() != AdvancePitchResult.Finished) count++;
 
             // 押下点ごとに試合を頭から作り直す＝各押下点は独立（共有するのは不変の ctx だけ）。
-            // 総当たりのまま並列化する（issue #639: 直列だとこの1クラスが日常ループの壁時間を決めていた）。
+            // 進行体は列挙子（GameEngine.Steps）に状態を持つので途中から写せない＝作り直すしかない。
+            // 並列化する（issue #639: 直列だとこの1クラスが日常ループの壁時間を決めていた）。
             System.Threading.Tasks.Parallel.For(0, count + 1, stop =>
             {
+                if (!include(s, stop)) return;
                 var prog = New();
                 for (var i = 0; i < stop; i++)
                     if (prog.AdvancePitch() == AdvancePitchResult.Finished) return;

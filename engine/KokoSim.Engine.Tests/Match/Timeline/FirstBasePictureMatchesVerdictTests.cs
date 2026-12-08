@@ -73,13 +73,13 @@ public sealed class FirstBasePictureMatchesVerdictTests
     {
         // 内野安打（失策を除く）は 50 試合で 7 件前後しか採れない。分位を見るには足りないので、シードを増やして並列に回す
         // （issue #1836。同じシードは同じ試合＝並列でも結果は決まる）。
-        var perSeed = new List<double>[300];
-        Parallel.For(1, perSeed.Length + 1, seed =>
+        // 試合は全員50のチーム同士の共有の試合群（issue #2174 案4）から取る。
+        var games = AllFiftyTimelineGames.Games(300);
+        var perSeed = new List<double>[games.Length];
+        Parallel.For(0, games.Length, i =>
         {
             var list = new List<double>();
-            var r = GameEngine.Play(BuildTeam("A"), BuildTeam("H"),
-                new GameContext { CaptureTimelines = true }, new Xoshiro256Random((ulong)seed));
-            foreach (var e in r.Log)
+            foreach (var e in games[i])
             {
                 if (e.Timeline is null || e.Result is PlateAppearanceResult.InPlayOut or PlateAppearanceResult.ReachedOnError) continue;
                 var leg = e.Timeline.Runners.FirstOrDefault(x => x.Label == "打");
@@ -88,7 +88,7 @@ public sealed class FirstBasePictureMatchesVerdictTests
                 if (leg is null || throwToFirst is null) continue;
                 list.Add(throwToFirst.T1 - leg.T1);   // 正＝走者が勝った量
             }
-            perSeed[seed - 1] = list;
+            perSeed[i] = list;
         });
         var margins = perSeed.SelectMany(l => l).ToList();
 
@@ -107,37 +107,9 @@ public sealed class FirstBasePictureMatchesVerdictTests
 
     private static IEnumerable<PlayLogEntry> Plays()
     {
-        for (ulong seed = 1; seed <= 50; seed++) // issue #1802: 外野の判定の見直しで40試合の件数が下限を割ったので 40→50
-        {
-            var r = GameEngine.Play(BuildTeam("A"), BuildTeam("H"),
-                new GameContext { CaptureTimelines = true }, new Xoshiro256Random(seed));
-            foreach (var e in r.Log) yield return e;
-        }
+        // issue #1802: 外野の判定の見直しで40試合の件数が下限を割ったので 40→50。試合は共有の試合群（issue #2174 案4）。
+        return AllFiftyTimelineGames.Plays(50);
     }
 
-    private static Player Pos(FieldPosition pos) => new()
-    {
-        Position = pos,
-        Contact = 50, Power = 50, LaunchTendency = 50, Discipline = 50,
-        Speed = 50, ArmStrength = 50, Fielding = 50, Catching = 50,
-    };
 
-    private static Team BuildTeam(string name)
-    {
-        var order = new List<Player>
-        {
-            Pos(FieldPosition.Catcher), Pos(FieldPosition.FirstBase), Pos(FieldPosition.SecondBase),
-            Pos(FieldPosition.ThirdBase), Pos(FieldPosition.Shortstop), Pos(FieldPosition.LeftField),
-            Pos(FieldPosition.CenterField), Pos(FieldPosition.RightField),
-            Pos(FieldPosition.Pitcher) with { Name = name + "P", Pitching = PitcherAttributes.LeagueAverage },
-        };
-        return new Team
-        {
-            Name = name, BattingOrder = order, PitcherSlot = 8,
-            Reserves = new[]
-            {
-                Pos(FieldPosition.Pitcher) with { Name = name + "R", Pitching = PitcherAttributes.LeagueAverage },
-            },
-        };
-    }
 }

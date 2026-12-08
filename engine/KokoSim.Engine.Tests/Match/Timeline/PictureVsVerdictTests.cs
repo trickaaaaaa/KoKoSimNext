@@ -268,32 +268,11 @@ public sealed class PictureVsVerdictTests
 
     // ---- 補助 ----
 
-    /// <summary>テストが使う試合数の上限（<see cref="RunnerOutAtSecond_AlwaysHasABallToSecond"/> の400）。</summary>
-    private const int MaxGames = 400;
-
-    /// <summary>
-    /// シード1〜<see cref="MaxGames"/> の試合のタイムラインを1回だけ並列に作り、全テストで共有する。
-    /// 以前はテストごとに同じ試合を最初から回し直していた（xUnit は同じクラスを直列に回すので
-    /// クラス計300秒＝日常ループの壁時間を決めていた）。各試合はシードもチームも独立で、
-    /// 並びはシード順に固定してあるので、テストが見る中身は回し直していた頃と同じ。
-    /// </summary>
-    private static readonly Lazy<IReadOnlyList<PlayTimeline>[]> TimelinesBySeed = new(() =>
-    {
-        var bySeed = new IReadOnlyList<PlayTimeline>[MaxGames];
-        Parallel.For(0, MaxGames, i =>
-        {
-            var r = GameEngine.Play(BuildTeam("A"), BuildTeam("H"),
-                new GameContext { CaptureTimelines = true }, new Xoshiro256Random((ulong)i + 1));
-            bySeed[i] = r.Log.Where(e => e.Timeline is not null).Select(e => e.Timeline!).ToList();
-        });
-        return bySeed;
-    });
-
     /// <summary>実試合（シード1〜games）のタイムライン（打球プレーのみ）。</summary>
     private static IEnumerable<PlayTimeline> Timelines(int games = Games)
     {
-        if (games > MaxGames) throw new ArgumentOutOfRangeException(nameof(games), $"上限 {MaxGames} を上げること");
-        return TimelinesBySeed.Value.Take(games).SelectMany(t => t);
+        // 試合は全員50のチーム同士の共有の試合群（issue #2174 案4）から取る。
+        return AllFiftyTimelineGames.Plays(games).Where(e => e.Timeline is not null).Select(e => e.Timeline!);
     }
 
     /// <summary>指定の塁へ着く球（送球・保持運び）の到達時刻。無ければ null。</summary>
@@ -328,29 +307,5 @@ public sealed class PictureVsVerdictTests
         Speed = 50, ArmStrength = arm, Fielding = 50, Catching = 50,
     };
 
-    private static Player Pos(FieldPosition pos) => new()
-    {
-        Position = pos,
-        Contact = 50, Power = 50, LaunchTendency = 50, Discipline = 50,
-        Speed = 50, ArmStrength = 50, Fielding = 50, Catching = 50,
-    };
 
-    private static Team BuildTeam(string name)
-    {
-        var order = new List<Player>
-        {
-            Pos(FieldPosition.Catcher), Pos(FieldPosition.FirstBase), Pos(FieldPosition.SecondBase),
-            Pos(FieldPosition.ThirdBase), Pos(FieldPosition.Shortstop), Pos(FieldPosition.LeftField),
-            Pos(FieldPosition.CenterField), Pos(FieldPosition.RightField),
-            Pos(FieldPosition.Pitcher) with { Name = name + "P", Pitching = PitcherAttributes.LeagueAverage },
-        };
-        return new Team
-        {
-            Name = name, BattingOrder = order, PitcherSlot = 8,
-            Reserves = new[]
-            {
-                Pos(FieldPosition.Pitcher) with { Name = name + "R", Pitching = PitcherAttributes.LeagueAverage },
-            },
-        };
-    }
 }
