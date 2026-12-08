@@ -46,6 +46,19 @@ public sealed record FormCoefficients
     /// <summary>キレへの当日補正（issue #49）。Controlと同スケール。</summary>
     public double SharpnessPerDayForm { get; init; } = 5.0;
 
+    // --- 格下の上振れ（issue #2185・2026-12-08 オーナー決定 V2）: 強さの差に比例して、格下のチーム全員の当日の出来がそろって上がる。
+    //     強い方の下振れは入れない。両校の強さ（Team.SchoolStrength）が揃った試合だけ・差が GapStart 未満は起きない。
+    /// <summary>起きる割合の最大（強さの差が <see cref="UnderdogSurgeGapFull"/> 以上のとき）。0＝無効。</summary>
+    public double UnderdogSurgeMaxProb { get; init; } = 0.35;
+    /// <summary>この強さの差[点]未満では起きない。</summary>
+    public double UnderdogSurgeGapStart { get; init; } = 3.0;
+    /// <summary>この強さの差[点]以上で最大の割合。間は直線。</summary>
+    public double UnderdogSurgeGapFull { get; init; } = 15.0;
+    /// <summary>起きたときに格下の全員の当日の出来へ足す量の下限（当日の出来の単位）。</summary>
+    public double UnderdogSurgeMin { get; init; } = 2.0;
+    /// <summary>同・上限（下限〜上限の一様）。</summary>
+    public double UnderdogSurgeMax { get; init; } = 3.0;
+
     // --- 週次の波（§3.3: 数日〜数週間続く。毎試合振り直さない） ---
     /// <summary>前週の持ち越し（1に近いほど波が長い）。</summary>
     public double WeeklyPersistence { get; init; } = 0.75;
@@ -182,6 +195,27 @@ public static class FormModel
     /// まれにスパイク（十数試合に一度、±0.6〜1.0）→「今日はどうもおかしい/やけに走っている」。
     /// 事前に見えない（UIには出さない）。
     /// </summary>
+    /// <summary>
+    /// 格下の上振れ（issue #2185）が起きる割合。強さの差 <paramref name="strengthGap"/>[点] が GapStart 未満で0、GapFull 以上で最大、間は直線。
+    /// </summary>
+    public static double UnderdogSurgeProb(double strengthGap, FormCoefficients f)
+    {
+        if (f.UnderdogSurgeMaxProb <= 0.0 || f.UnderdogSurgeGapFull <= f.UnderdogSurgeGapStart) return 0.0;
+        var t = MathUtil.Clamp((strengthGap - f.UnderdogSurgeGapStart) / (f.UnderdogSurgeGapFull - f.UnderdogSurgeGapStart), 0.0, 1.0);
+        return f.UnderdogSurgeMaxProb * t;
+    }
+
+    /// <summary>
+    /// 格下の上振れ（issue #2185）を引く。起きなければ 0、起きれば格下の全員の当日の出来へ足す量（Min〜Max）。
+    /// 乱数は呼び出し側が本流から Fork した専用の流れ（起きない試合でも本流は進まない）。
+    /// </summary>
+    public static double SampleUnderdogSurge(double strengthGap, IRandomSource rng, FormCoefficients f)
+    {
+        var p = UnderdogSurgeProb(strengthGap, f);
+        if (p <= 0.0 || rng.NextDouble() >= p) return 0.0;
+        return f.UnderdogSurgeMin + rng.NextDouble() * (f.UnderdogSurgeMax - f.UnderdogSurgeMin);
+    }
+
     public static double SampleDayForm(IRandomSource rng, FormCoefficients f, double varianceFactor = 1.0)
     {
         if (rng.NextDouble() < f.DayFormSpikeProb)

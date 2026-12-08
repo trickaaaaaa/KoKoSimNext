@@ -150,6 +150,7 @@ public sealed class MatchReplayTests
         return team with
         {
             ManagerTacticalSense = 62, MomentumLevel = 2, Morale = 57.5, ExtraPressure = 1, CohesionDelta = -3.25,
+            SchoolStrength = 40.5,   // 相手（66）との差で格下の上振れ（issue #2185）が引かれる
             Captain = team.BattingOrder[3],
             BatteryInnings = new Dictionary<(int PitcherId, int CatcherId), double> { [(1, 2)] = 12.5, [(3, 4)] = 4.0 },
             PromiseGuard = new MatchPromiseGuard(ids.Take(1), ids.Skip(1).Take(1), ids.Skip(2).Take(1), Array.Empty<int>()),
@@ -162,7 +163,7 @@ public sealed class MatchReplayTests
         var school = Sch(931, 66);
         school.ManagerTraits = new[] { ManagerTrait.BuntHeavy };
         spec = ReplayBrainSpec.FromSchool(school);
-        return StrengthTeamFactory.Create(66.0, "相手校", rng.Fork(2)) with { Tactics = spec.Build() };
+        return StrengthTeamFactory.Create(66.0, "相手校", rng.Fork(2)) with { Tactics = spec.Build(), SchoolStrength = 66.0 };
     }
 
     [Theory]
@@ -372,6 +373,7 @@ public sealed class MatchReplayTests
             "Name", "BattingOrder", "PitcherSlot", "Reserves", "ManagerTacticalSense", "Captain", "DhSlot",
             "StartingPitcher", "RelieveMarginFactor", "MomentumLevel", "Morale", "ExtraPressure", "BatteryInnings",
             "CohesionDelta", "PromiseGuard",
+            "SchoolStrength",   // 格下の上振れ（issue #2185）: "strength"。キーの無い古い記録は null
             "Tactics",   // 敵AIは ReplayBrainSpec から組み直す。自校は決定列
         };
         var derived = new HashSet<string> { "BenchEntry", "UsesDh" };

@@ -93,8 +93,11 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver
     {
         var awayAceRest = AceRestContext.From(context, home.Tier);
         var homeAceRest = AceRestContext.From(context, away.Tier);
-        var awayTeam = WithBrain(_rosters.TeamFor(away, _yearIndex, _modernRules, _calendarYear, awayAceRest), away);
-        var homeTeam = WithBrain(_rosters.TeamFor(home, _yearIndex, _modernRules, _calendarYear, homeAceRest), home);
+        // 学校の強さは格下の上振れ（issue #2185）が読む。
+        var awayTeam = WithBrain(_rosters.TeamFor(away, _yearIndex, _modernRules, _calendarYear, awayAceRest), away)
+            with { SchoolStrength = away.Strength };
+        var homeTeam = WithBrain(_rosters.TeamFor(home, _yearIndex, _modernRules, _calendarYear, homeAceRest), home)
+            with { SchoolStrength = home.Strength };
         // 試合間の回復モデル（設計書02 §1.1e-2）。裏試合は自校非関与＝両校とも (校ID, 背番号) キー。
         var (awayRecovery, homeRecovery) = PitchRecoveryLookup.ForMatch(
             context, _ctx.PitchRecovery,

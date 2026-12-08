@@ -267,6 +267,7 @@ public static class GameEngine
         // 別校の選手が偶然全属性一致したとき同一キーに潰れかねない（校内は背番号が一意なので
         // 同一チーム内では衝突しない）。
         var (awayDayForm, homeDayForm) = SampleDayForms(awayTeam, homeTeam, ctx, rng);
+        ApplyUnderdogSurge(awayTeam, homeTeam, awayDayForm, homeDayForm, ctx, rng);
         away.SetDayForm(awayDayForm);
         home.SetDayForm(homeDayForm);
 
@@ -506,6 +507,27 @@ public static class GameEngine
 
     /// <summary>当日の出来のうち「控えの残り」を引く専用ストリーム（主乱数を消費しない Fork）。</summary>
     private const ulong ReserveDayFormStreamId = 0x5245_5344_4159_464DUL;
+
+    /// <summary>格下の上振れ（issue #2185）の Fork 用ストリーム番号。</summary>
+    private const ulong UnderdogSurgeStreamId = 0x2185_5552_4745UL;
+
+    /// <summary>
+    /// 格下の上振れ（issue #2185・2026-12-08 オーナー決定 V2）: 両校の強さがあり差があるとき、差に比例した割合で
+    /// 格下のチーム全員（控えを含む）の当日の出来に同じ量を足す。強い方は下げない。専用 Fork の乱数だけを使う＝
+    /// 本流の乱数列は進まない（起きない試合・強さの無い試合は今と1ビットも同じ）。
+    /// </summary>
+    private static void ApplyUnderdogSurge(
+        Team awayTeam, Team homeTeam, Dictionary<Player, double> awayDayForm, Dictionary<Player, double> homeDayForm,
+        GameContext ctx, IRandomSource rng)
+    {
+        if (awayTeam.SchoolStrength is not { } a || homeTeam.SchoolStrength is not { } h || a == h) return;
+        var gap = System.Math.Abs(a - h);
+        if (Players.FormModel.UnderdogSurgeProb(gap, ctx.Form) <= 0.0) return;
+        var surge = Players.FormModel.SampleUnderdogSurge(gap, rng.Fork(UnderdogSurgeStreamId), ctx.Form);
+        if (surge == 0.0) return;
+        var weak = a < h ? awayDayForm : homeDayForm;
+        foreach (var p in new List<Player>(weak.Keys)) weak[p] += surge;
+    }
 
     // ロードの塩（issue #1855）で試合の乱数を差し替える専用ストリーム識別子（"SALT"）。
     private const ulong MatchSaltStreamId = 0x53_41_4C_54_00_00_00_00UL;

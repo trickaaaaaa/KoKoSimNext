@@ -92,6 +92,12 @@ public sealed record Team
     public int MomentumLevel { get; init; } = 0;
 
     /// <summary>
+    /// 学校の強さ（<c>School.Strength</c>・0〜100）。格下の上振れ（issue #2185・<see cref="Players.FormModel.UnderdogSurgeProb"/>）で
+    /// どちらが格下かと強さの差を読む。両校とも値があるときだけ効く＝null（統計シム・能力の掃引・デバッグの試合）は恒等。
+    /// </summary>
+    public double? SchoolStrength { get; init; }
+
+    /// <summary>
     /// 士気（0〜100・設計書02 §3・issue #1270 M1）。自校だけが持ち、値はチーム状態＝結束 U（Unity側が渡す・issue #1603）。
     /// プレッシャーの負側の緩和に土台を足す（<see cref="PressureModel.MoraleMitigation"/>）。
     /// null＝士気を持たない（AI校・裏試合・統計シム）＝恒等＝帯不変。

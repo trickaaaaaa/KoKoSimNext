@@ -1755,6 +1755,11 @@ public static class CoefficientsLoader
         public double DayFormSpikeProb { get; set; } = D.DayFormSpikeProb;
         public double DayFormSpikeMin { get; set; } = D.DayFormSpikeMin;
         public double DayFormSpikeMax { get; set; } = D.DayFormSpikeMax;
+        public double UnderdogSurgeMaxProb { get; set; } = D.UnderdogSurgeMaxProb;
+        public double UnderdogSurgeGapStart { get; set; } = D.UnderdogSurgeGapStart;
+        public double UnderdogSurgeGapFull { get; set; } = D.UnderdogSurgeGapFull;
+        public double UnderdogSurgeMin { get; set; } = D.UnderdogSurgeMin;
+        public double UnderdogSurgeMax { get; set; } = D.UnderdogSurgeMax;
         public double ContactPerDayForm { get; set; } = D.ContactPerDayForm;
         public double PowerPerDayForm { get; set; } = D.PowerPerDayForm;
         public double ControlPerDayForm { get; set; } = D.ControlPerDayForm;
@@ -1790,6 +1795,11 @@ public static class CoefficientsLoader
             DayFormSpikeProb = DayFormSpikeProb,
             DayFormSpikeMin = DayFormSpikeMin,
             DayFormSpikeMax = DayFormSpikeMax,
+            UnderdogSurgeMaxProb = UnderdogSurgeMaxProb,
+            UnderdogSurgeGapStart = UnderdogSurgeGapStart,
+            UnderdogSurgeGapFull = UnderdogSurgeGapFull,
+            UnderdogSurgeMin = UnderdogSurgeMin,
+            UnderdogSurgeMax = UnderdogSurgeMax,
             ContactPerDayForm = ContactPerDayForm,
             PowerPerDayForm = PowerPerDayForm,
             ControlPerDayForm = ControlPerDayForm,

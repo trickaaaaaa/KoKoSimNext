@@ -1049,6 +1049,15 @@ form:
   velocity_per_day_form_kmh: 1.5
   velocity_floor_kmh: 105.0  # 調子補正後の最高球速の床[km/h]
   sharpness_per_day_form: 5.0  # キレへの当日補正。Controlと同スケール（issue #49）
+  # 格下の上振れ（issue #2185・2026-12-08 オーナー決定 V2）: 強さの差に比例して、格下のチーム全員の当日の出来がそろって上がる
+  # （強い方の下振れは入れない）。差 gap_start 未満は起きず、gap_full 以上で max_prob、間は直線。起きたら全員に min〜max を足す。
+  # 実測（全国4つ×47県の県大会・各 14,275 試合）: D が B に勝つ 5.9%→12.6%・A が B に勝つ 80.7%→73.7%・
+  # 県で1位の学校の優勝 51.6%→38.8%・差 0〜5 点の格下の勝率 41.3%→42.3%（逆転なし）・1チームの得点 6.32→6.00。
+  underdog_surge_max_prob: 0.35
+  underdog_surge_gap_start: 3.0
+  underdog_surge_gap_full: 15.0
+  underdog_surge_min: 2.0
+  underdog_surge_max: 3.0
   # 週次の波（数日〜数週間続く。毎試合振り直さない）
   weekly_persistence: 0.75
   weekly_sigma: 0.28
