@@ -9,23 +9,16 @@ namespace KokoSim.Engine.Tests.Balance;
 /// 揺れの3倍を超えて動くところが無いことを見張る（途中で効きが逆になる・頭打ちの先で戻る、を見つける）。
 ///
 /// <para>向きと最小幅は <see cref="AbilitySensitivityTests"/>（20/80・1000試合）。こちらは段を増やすぶん試合数を減らす。
-/// CI は <c>KOKOSIM_ABILITY_SHARD=k/3</c> で3つに割る（ability-ladder-1〜3）。手元で環境変数なしなら全能力（<see cref="AbilityShard"/>・issue #2165）。既知の逆転は known_defects に <c>side: "ladder:指標Id"</c> で載せる
+/// CI は能力感度と同じシャード（ability-1〜n）で、<c>KOKOSIM_ABILITY_SHARD=k/n</c> で能力を割る（issue #2174）。手元で環境変数なしなら全能力（<see cref="AbilityShard"/>・issue #2165）。既知の逆転は known_defects に <c>side: "ladder:指標Id"</c> で載せる
 /// （直ったのに外し忘れると赤）。</para>
 /// </summary>
 public sealed class AbilityLadderTests
 {
-    private const int Games = 500;
-    private const ulong Seed = 42UL;
-
+    // 測定は能力感度と共有する1回の掃引（issue #2174・AbilitySweepHeavy）。段の両端は能力感度の両端の先頭500試合。
     private static readonly Lazy<(AbilitySensitivityTargets Targets, AbilityShard Shard, AbilitySweep.Result Result)> Sweep = new(() =>
     {
-        var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
-        var only = targets.Abilities.Where(a => a.Value.Metrics.Count > 0).Select(a => a.Key).ToHashSet();
-        var shard = AbilityShard.FromEnvironment(only);
-        // 最速の梯子・球種構成はこのテストでは使わない＝測らない（能力の結果は変わらない）。
-        return (targets, shard, AbilitySweep.Run(Games, Seed, coefficientsPath: null, shard.Owned, metrics: true, steps: AbilitySweep.LadderSteps,
-            stdErrIds: AbilitySweep.ExpectedMetricIds(targets), includeSeries: false));
+        var s = AbilitySweepHeavy.Shared.Value;
+        return (s.Targets, s.Shard, s.Ladder);
     });
 
     [Trait("Category", "Heavy")]   // 指標の期待がある能力 × 5段 × 500試合

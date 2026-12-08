@@ -17,21 +17,11 @@ namespace KokoSim.Engine.Tests.Balance;
 /// </summary>
 public sealed class AbilitySensitivityTests
 {
-    private const int Games = 1000;
-    private const ulong Seed = 42UL;
-
+    // 測定は段の逆転と共有する1回の掃引（issue #2174・AbilitySweepHeavy）。
     private static readonly Lazy<(AbilitySensitivityTargets Targets, AbilityShard Shard, AbilitySweep.Result Result)> Sweep = new(() =>
     {
-        var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
-        // 実ゲームと同じ C#既定の係数で測る。期待のある能力と、台帳の能力（場面でだけ効くものを除く）を測る。
-        // 指標も集める（設計書25 段階3）。揺れは期待を書いた指標だけ見積もる（全指標だと評価が約90×10組・#1994）。段は両端だけ＝試合数は指標を集めない頃と同じ（段の逆転は AbilityLadderTests）。
-        var only = new HashSet<string>(targets.Abilities.Keys);
-        only.UnionWith(AbilityCatalog.All.Select(a => a.Id).Where(id => !targets.InertExempt.ContainsKey(id)));
-        // CI は KOKOSIM_ABILITY_SHARD=k/n で能力を分けて回す（issue #2165）。未設定は全部。
-        var shard = AbilityShard.FromEnvironment(only);
-        return (targets, shard, AbilitySweep.Run(Games, Seed, coefficientsPath: null, shard.Owned, metrics: true, steps: 2,
-            stdErrIds: AbilitySweep.ExpectedMetricIds(targets), includeSeries: shard.OwnsSeries));
+        var s = AbilitySweepHeavy.Shared.Value;
+        return (s.Targets, s.Shard, s.Sensitivity);
     });
 
     [Trait("Category", "Heavy")]   // 約40条件 × 1000試合のフルエンジン実測
