@@ -68,11 +68,12 @@ public sealed class TournamentNewspaperTests
     }
 
     [Fact]
-    public void Upset_NeedsTwoTierGap_AnyRound_AndReplacesResultLine()
+    public void Upset_NeedsThreeTierGap_AnyRound_AndReplacesResultLine()
     {
         var weak = S(1, "弱高", 45);   // E
         var strong = S(2, "強高", 72);  // B
         var near = S(3, "並高", 62);    // C（Bとは1段差）
+        var mid = S(4, "中高", 55);     // D（Bとは2段差＝今は番狂わせにしない）
 
         var early = TournamentNewspaper.Compose(new[] { R(5, weak, strong, G(4, 3)) }, None);
         Assert.Single(early);
@@ -87,6 +88,9 @@ public sealed class TournamentNewspaperTests
 
         var oneTier = TournamentNewspaper.Compose(new[] { R(5, near, strong, G(4, 3)) }, None);
         Assert.Empty(oneTier);
+
+        var twoTier = TournamentNewspaper.Compose(new[] { R(5, mid, strong, G(4, 3)) }, None);
+        Assert.Empty(twoTier);
 
         var favouriteWins = TournamentNewspaper.Compose(new[] { R(5, weak, strong, G(1, 3)) }, None);
         Assert.Empty(favouriteWins);

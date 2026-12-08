@@ -25,8 +25,9 @@ public sealed record NewspaperLine(NewspaperKind Kind, string Text, int SchoolId
 /// </summary>
 public static class TournamentNewspaper
 {
-    /// <summary>番狂わせとみなすティア差（勝った側が何段下か）。</summary>
-    public const int UpsetTierGap = 2;
+    /// <summary>番狂わせとみなすティア差（勝った側が何段下か）。2段では県大会の序盤から毎回上限まで埋まって出過ぎたので、
+    /// 3段に上げた（2026-12-08 オーナー判断）。</summary>
+    public const int UpsetTierGap = 3;
 
     /// <summary>1回の取りまとめで載せる番狂わせ＋怪物の行数の上限（結果の行は削らない）。</summary>
     public const int MaxExtraLines = 3;
