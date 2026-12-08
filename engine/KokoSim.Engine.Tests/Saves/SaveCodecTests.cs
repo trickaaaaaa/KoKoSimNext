@@ -945,6 +945,33 @@ public sealed class SaveCodecTests
         Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
     }
 
+    // ===== センバツ: 自校が21世紀枠で選ばれたか（issue #2182） =====
+
+    [Fact]
+    public void PendingSenbatsuManagerIsCentury_RoundTrip()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        state.PendingSenbatsuManagerIsCentury = true;
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
+        Assert.True(s.PendingSenbatsuManagerIsCentury);
+    }
+
+    [Fact]
+    public void SaveWithoutPendingSenbatsuManagerIsCentury_StillLoads_AsFalse()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        state.PendingSenbatsuManagerIsCentury = true;
+        var json = SaveCodec.Serialize(state);
+        const string key = ",\"pendingSenbatsuManagerIsCentury\":true";
+        Assert.Contains(key, json);
+        var stripped = json.Replace(key, "");
+        Assert.DoesNotContain("\"pendingSenbatsuManagerIsCentury\"", stripped);
+
+        Assert.True(SaveCodec.TryDeserialize(stripped, out var s, out var err), err);
+        Assert.False(s.PendingSenbatsuManagerIsCentury);
+        Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
+    }
+
     // ===== センバツ: 発表済み・開幕週待ちの控え（issue #1864） =====
 
     [Fact]
