@@ -3644,6 +3644,8 @@ public static class CoefficientsLoader
         public double BatterSpeedChangeClipLv { get; set; } = D.BatterSpeedChangeClipLv;
         public double PitcherSpeedSpreadSigmaLv { get; set; } = D.PitcherSpeedSpreadSigmaLv;
         public double PitcherSpeedSpreadClipLv { get; set; } = D.PitcherSpeedSpreadClipLv;
+        public double PitcherRecoverySigmaDays { get; set; } = D.PitcherRecoverySigmaDays;
+        public double PitcherRecoveryClipDays { get; set; } = D.PitcherRecoveryClipDays;
         // 打者の型（issue #1066）: 出現割合と配分オフセット。AI校の永続ロスターだけが使う。
         public double BatterArchetypePowerHitterShare { get; set; } = BAD.PowerHitterShare;
         public double BatterArchetypeRawSluggerShare { get; set; } = BAD.RawSluggerShare;
@@ -3805,6 +3807,8 @@ public static class CoefficientsLoader
             BatterSpeedChangeClipLv = BatterSpeedChangeClipLv,
             PitcherSpeedSpreadSigmaLv = PitcherSpeedSpreadSigmaLv,
             PitcherSpeedSpreadClipLv = PitcherSpeedSpreadClipLv,
+            PitcherRecoverySigmaDays = PitcherRecoverySigmaDays,
+            PitcherRecoveryClipDays = PitcherRecoveryClipDays,
             BatterArchetypes = new KokoSim.Engine.Players.BatterArchetypeCoefficients
             {
                 PowerHitterShare = BatterArchetypePowerHitterShare,

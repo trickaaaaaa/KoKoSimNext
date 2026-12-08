@@ -1225,14 +1225,36 @@ public sealed class TeamState
     public void SetWeatherStaminaFactor(double factor) => _weatherStaminaFactor = factor;
 
     /// <summary>
-    /// その投手の実効目安投球数（連戦の消耗＋気温による縮小を反映済み。上書きが無ければ素の目安投球数）。
-    /// これを縮めるだけで、バテ始め（OnsetRatio）・目安到達時の低下量・<see cref="PitchingFatigue.ShouldRelieve"/>
-    /// （継投判断）が同じ式で全部ついてくる（issue #1071）。
+    /// その投手の実効目安投球数（気温による縮小を反映済みの、素の目安投球数）。これを縮めるだけで、バテ始め（OnsetRatio）・
+    /// 目安到達時の低下量・<see cref="PitchingFatigue.ShouldRelieve"/>（継投判断）が同じ式で全部ついてくる（issue #1071）。
+    ///
+    /// <para>連戦の消耗（<see cref="SetPitchRecovery"/>）は、ここ（タンクの大きさ）では縮めず、初登板の開始時に
+    /// <see cref="RecoveryDeficitPitches"/> ぶんの疲れを最初から積む形で表す（issue #2060・2026-12-07 オーナー決定 A2）。
+    /// 目安・継投・投げすぎの故障に届く球数は今までと同じで、スタミナバーと球の落ち始めだけが開始時から欠ける。</para>
     /// </summary>
-    public double EffectiveBaseStamina(Player pitcher)
+    public double EffectiveBaseStamina(Player pitcher) => pitcher.Pitching.StaminaPitches * _weatherStaminaFactor;
+
+    /// <summary>
+    /// 連戦で戻りきっていない分[実効消費球数]（issue #2060）＝(素の目安 − 回復モデルの実効目安)×気温の倍率。初登板の開始時の疲れ。
+    /// 回復の注入が無い・十分に休んだ投手は0（＝今と1ビットも同じ）。
+    /// </summary>
+    public double RecoveryDeficitPitches(Player pitcher)
+    {
         // 守備位置を書き換えた選手（Rekey）も元の選手のキーで引く（issue #2091 で見つけた・調子と同じ穴）。
-        => (_pitchRecovery is not null && _pitchRecovery.TryGetValue(KeyOf(pitcher), out var v)
-            ? v : pitcher.Pitching.StaminaPitches) * _weatherStaminaFactor;
+        if (_pitchRecovery is null || !_pitchRecovery.TryGetValue(KeyOf(pitcher), out var effective)) return 0.0;
+        var deficit = (pitcher.Pitching.StaminaPitches - effective) * _weatherStaminaFactor;
+        return deficit > 0.0 ? deficit : 0.0;
+    }
+
+    /// <summary>
+    /// 試合開始時の先発投手に、連戦で戻りきっていない分の疲れを積む（issue #2060）。<see cref="SetPitchRecovery"/>・
+    /// <see cref="SetWeatherStaminaFactor"/> の後に1回だけ呼ぶ（<see cref="GameEngine"/> の試合開始）。継投で上がる投手は
+    /// 初登板のとき <see cref="LoadStintOf"/> が同じ量を積む。
+    /// </summary>
+    public void BeginWithRecoveryDeficit()
+    {
+        if (PitchesThrown == 0 && FatiguePitches == 0.0) FatiguePitches = RecoveryDeficitPitches(CurrentPitcher);
+    }
 
     // ===== 試合限りの好不調 dayForm（設計書02 §3.3b, issue dayform-dictionary-shared-across-teams） =====
     private IReadOnlyDictionary<Player, double>? _dayForm;
@@ -1937,11 +1959,11 @@ public sealed class TeamState
     /// <summary>この回（<see cref="NoteInning"/> で知らされた回）にすでに投手が替わっているか。0＝回を知らされていない＝常に false。</summary>
     public bool PitcherChangedInInning(int inning) => inning > 0 && _lastPitcherChangeInning == inning;
 
-    /// <summary>その投手の前回降板時点の球数・疲労を復元する（初登板なら0＝従来どおり）。</summary>
+    /// <summary>その投手の前回降板時点の球数・疲労を復元する（初登板なら球数0・疲れは連戦で戻りきっていない分＝issue #2060）。</summary>
     private void LoadStintOf(Player pitcher)
     {
         if (_stint.TryGetValue(pitcher, out var s)) { PitchesThrown = s.Pitches; FatiguePitches = s.Fatigue; }
-        else { PitchesThrown = 0; FatiguePitches = 0; }
+        else { PitchesThrown = 0; FatiguePitches = RecoveryDeficitPitches(pitcher); }
     }
 
     /// <summary>

@@ -58,6 +58,40 @@ public sealed class PitchRecoveryLookupTests
         Assert.Equal(110.0, restedMap[ace], 6);
     }
 
+    [Theory]
+    [InlineData(1.5)]
+    [InlineData(-1.5)]
+    public void BuildFor_RecoveryTrait_CountsExtraRestDays(double traitDays)
+    {
+        // 連投耐性（issue #2060）: 休養日数にその日数を足して数える＝中1日の＋1.5日は中2.5日と同じ目安。
+        var ledger = new TournamentPitchLedger();
+        var plain = MakePitcher(1, null, 120.0);
+        var ace = plain.WithHidden(plain.Hidden.With(HiddenTraitCatalog.PitcherRecovery.Id, traitDays));
+        var key = PitcherLedgerKey.ForOpponent(7, ace.UniformNumber);
+        ledger.Record(key, 110, matchDay: 1);
+
+        var map = PitchRecoveryLookup.BuildFor(new[] { ace }, _ => key, ledger, matchDay: 2, Coeff);
+        var expected = PitchRecoveryModel.EffectiveStaminaPitches(120.0, 1.0 + traitDays, 110, Coeff);
+        Assert.Equal(expected, map[ace], 9);
+        var neutral = PitchRecoveryLookup.BuildFor(new[] { plain }, _ => key, ledger, matchDay: 2, Coeff);
+        if (traitDays > 0) Assert.True(map[ace] > neutral[plain]);
+        else Assert.True(map[ace] < neutral[plain]);
+    }
+
+    [Fact]
+    public void BuildFor_RecoveryTrait_DoesNotTouchRestedOrUnusedPitchers()
+    {
+        // 登板していない投手・窓（7日）の外まで休んだ投手には、弱い連投耐性でも効かない。
+        var ledger = new TournamentPitchLedger();
+        var plain = MakePitcher(1, null, 120.0);
+        var weak = plain.WithHidden(plain.Hidden.With(HiddenTraitCatalog.PitcherRecovery.Id, -3.0));
+        var key = PitcherLedgerKey.ForOpponent(7, weak.UniformNumber);
+        Assert.Equal(120.0, PitchRecoveryLookup.BuildFor(new[] { weak }, _ => key, ledger, matchDay: 1, Coeff)[weak], 9);
+
+        ledger.Record(key, 110, matchDay: 1);
+        Assert.Equal(120.0, PitchRecoveryLookup.BuildFor(new[] { weak }, _ => key, ledger, matchDay: 9, Coeff)[weak], 9);
+    }
+
     [Fact]
     public void ForMatch_NullContext_ReturnsEmptyMapsForBothTeams()
     {

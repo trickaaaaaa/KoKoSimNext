@@ -17,8 +17,12 @@ public sealed class CenturyBerthSelectionTests
     private static readonly IReadOnlyDictionary<string, IReadOnlyList<School>> EmptyPlacements
         = new Dictionary<string, IReadOnlyList<School>>();
 
-    private static School Sch(int id, Establishment est = Establishment.Public)
-        => new() { Id = id, Name = $"校{id}", PrefectureId = 0, Establishment = est };
+    private static School Sch(int id, Establishment est = Establishment.Public, int prefectureId = 0)
+        => new() { Id = id, Name = $"校{id}", PrefectureId = prefectureId, Establishment = est };
+
+    /// <summary>9つの地区（21世紀枠の選考単位）を1県ずつ。関東と東京は同じ地区。</summary>
+    private static readonly string[] Regions =
+        { "hokkaido", "tohoku", "kanto", "tokai", "hokushinetsu", "kinki", "chugoku", "shikoku", "kyushu" };
 
     // ===== 推薦条件: 参加校数の境目（128校／129校・2013年以降の実際の運用） =====
 
@@ -86,12 +90,18 @@ public sealed class CenturyBerthSelectionTests
     public void Select_Century_AddsOnlyEligibleCandidates()
     {
         var berths = Berths with { GeneralByRegion = new Dictionary<string, int>(), KantoTokyoShared = 0 };
-        // 1〜16位は対象、17〜20位は対象外（ベスト16基準・20校の県）。
-        var candidates = Enumerable.Range(1, 20).Select(i => new CenturyCandidate(Sch(i), i, 20)).ToList();
+        // 1〜16位は対象、17〜20位は対象外（ベスト16基準・20校の県）。地区の違う2県に同じ並びの学校を置く。
+        var candidates = Enumerable.Range(1, 20)
+            .SelectMany(i => new[]
+            {
+                new CenturyCandidate(Sch(i, prefectureId: 1), i, 20, "tohoku"),
+                new CenturyCandidate(Sch(100 + i, prefectureId: 2), i, 20, "kinki"),
+            })
+            .ToList();
         var field = SenbatsuSelection.Select(
             EmptyPlacements, berths, null, null, candidates, null, 2026, new Xoshiro256Random(1));
         Assert.Equal(berths.Century.Count, field.Count);
-        Assert.All(field, s => Assert.InRange(s.Id, 1, 16));
+        Assert.All(field, s => Assert.InRange(s.Id % 100, 1, 16));
     }
 
     [Fact]
@@ -130,7 +140,8 @@ public sealed class CenturyBerthSelectionTests
     public void Select_Century_IsDeterministic()
     {
         var berths = Berths with { GeneralByRegion = new Dictionary<string, int>(), KantoTokyoShared = 0 };
-        var candidates = Enumerable.Range(1, 30).Select(i => new CenturyCandidate(Sch(i), (i % 16) + 1, 16)).ToList();
+        var candidates = Enumerable.Range(1, 30)
+            .Select(i => new CenturyCandidate(Sch(i, prefectureId: i % 9), (i % 16) + 1, 16, Regions[i % 9])).ToList();
         var a = SenbatsuSelection.Select(EmptyPlacements, berths, null, null, candidates, null, 2026, new Xoshiro256Random(99))
             .Select(s => s.Id).ToList();
         var b = SenbatsuSelection.Select(EmptyPlacements, berths, null, null, candidates, null, 2026, new Xoshiro256Random(99))
@@ -160,5 +171,89 @@ public sealed class CenturyBerthSelectionTests
         var candidates = new List<CenturyCandidate> { new(Sch(1), 1, 16) };
         var field = SenbatsuSelection.Select(EmptyPlacements, Berths, null, null, candidates);
         Assert.Empty(field);
+    }
+
+    // ===== 3段階（県で1校→地区で1校→人数ぶん・issue #2183） =====
+
+    /// <summary>47県ぶんの候補（県ごとに16校・地区は data/prefectures.yaml と同じ数え方）。</summary>
+    private static List<CenturyCandidate> NationwideCandidates()
+    {
+        var regionOfPref = new List<string>();
+        void Add(string region, int n) { for (var i = 0; i < n; i++) regionOfPref.Add(region); }
+        Add("hokkaido", 1); Add("tohoku", 6); Add("kanto", 7); Add("tokyo", 1); Add("hokushinetsu", 5);
+        Add("tokai", 4); Add("kinki", 6); Add("chugoku", 5); Add("shikoku", 4); Add("kyushu", 8);
+        var list = new List<CenturyCandidate>();
+        for (var p = 0; p < regionOfPref.Count; p++)
+            for (var rank = 1; rank <= 16; rank++)
+                list.Add(new CenturyCandidate(Sch(p * 100 + rank, prefectureId: p), rank, 64, regionOfPref[p]));
+        return list;
+    }
+
+    private static readonly SenbatsuBerths CenturyOnly = Berths with
+    {
+        GeneralByRegion = new Dictionary<string, int>(), KantoTokyoShared = 0,
+    };
+
+    [Fact]
+    public void Select_Century_NeverTwoFromTheSamePrefectureOrDistrict()
+    {
+        var candidates = NationwideCandidates();
+        var regionOf = candidates.ToDictionary(c => c.School.Id, c => SenbatsuSelection.CenturyDistrictOf(c.Region));
+        var prefOf = candidates.ToDictionary(c => c.School.Id, c => c.School.PrefectureId);
+        for (ulong seed = 1; seed <= 300; seed++)
+        {
+            var field = SenbatsuSelection.Select(
+                EmptyPlacements, CenturyOnly, null, null, candidates, null, 2026, new Xoshiro256Random(seed));
+            Assert.Equal(CenturyOnly.Century.Count, field.Count);
+            Assert.Equal(field.Count, field.Select(s => prefOf[s.Id]).Distinct().Count());
+            Assert.Equal(field.Count, field.Select(s => regionOf[s.Id]).Distinct().Count());
+        }
+    }
+
+    [Fact]
+    public void Select_Century_KantoAndTokyo_AreOneDistrict()
+    {
+        // 関東の1県と東京だけに候補がある＝同じ地区なので、枠が2でも選ばれるのは1校。
+        var candidates = new List<CenturyCandidate>
+        {
+            new(Sch(1, prefectureId: 1), 1, 64, "kanto"),
+            new(Sch(2, prefectureId: 2), 1, 64, "tokyo"),
+        };
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var field = SenbatsuSelection.Select(
+                EmptyPlacements, CenturyOnly, null, null, candidates, null, 2026, new Xoshiro256Random(seed));
+            Assert.Single(field);
+        }
+    }
+
+    [Fact]
+    public void Select_Century_PrefectureWithoutEligibleSchool_NominatesNone()
+    {
+        // 県1は推薦ラインの外（20位・ベスト16基準）だけ＝推薦なし。地区の違う県2の1校だけが残る。
+        var candidates = new List<CenturyCandidate>
+        {
+            new(Sch(1, prefectureId: 1), 20, 20, "tohoku"),
+            new(Sch(2, prefectureId: 2), 1, 20, "kinki"),
+        };
+        var field = SenbatsuSelection.Select(
+            EmptyPlacements, CenturyOnly, null, null, candidates, null, 2026, new Xoshiro256Random(3));
+        Assert.Equal(new[] { 2 }, field.Select(s => s.Id));
+    }
+
+    [Fact]
+    public void Select_Century_EveryDistrictGetsPickedOverManyYears()
+    {
+        // 9地区すべてが、どこかの年で選ばれる（偏って一度も選ばれない地区が無い）。
+        var candidates = NationwideCandidates();
+        var regionOf = candidates.ToDictionary(c => c.School.Id, c => SenbatsuSelection.CenturyDistrictOf(c.Region));
+        var counts = new Dictionary<string, int>();
+        for (ulong seed = 1; seed <= 900; seed++)
+            foreach (var s in SenbatsuSelection.Select(
+                         EmptyPlacements, CenturyOnly, null, null, candidates, null, 2026, new Xoshiro256Random(seed)))
+                counts[regionOf[s.Id]] = counts.GetValueOrDefault(regionOf[s.Id]) + 1;
+        Assert.Equal(9, counts.Count);
+        // 9地区から2校＝地区あたり 900×2/9＝200 回前後（重みが全校同じなので一様）。
+        Assert.All(counts.Values, n => Assert.InRange(n, 140, 260));
     }
 }

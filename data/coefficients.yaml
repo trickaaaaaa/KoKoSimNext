@@ -2871,6 +2871,10 @@ roster:
   batter_speed_change_clip_lv: 40.0
   pitcher_speed_spread_sigma_lv: 13.0
   pitcher_speed_spread_clip_lv: 26.0
+  # 連投耐性（投手・issue #2060・2026-12-08 オーナー決定）: 休養日数を何日ぶん多く／少なく数えるか[日]（平均0・＋＝戻りやすい）。
+  # σ 1.5日・±3日。前日に100球以上投げた目安120球の投手の翌日の目安は、平均69球・±1σ で 56〜81球。生まれつき（伸びない）。
+  pitcher_recovery_sigma_days: 1.5
+  pitcher_recovery_clip_days: 3.0
   # 打者の型（issue #1066・オーナー承認 2026-11-17）: 打者総合は変えず、能力の伸び方の重みだけを変える。
   # 現状は AI校の永続ロスターだけが持つ（自校の ProspectGenerator は未配線＝issue本文で別issue可とされた範囲）。
   # 長所は正・短所は負のオフセットで、ai_batter_cap_* のやわらかい天井を通してから適用する（型の合計は揃えない＝
