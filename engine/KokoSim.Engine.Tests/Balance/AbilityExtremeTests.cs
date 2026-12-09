@@ -19,13 +19,13 @@ public sealed class AbilityExtremeTests
     private static AbilitySensitivityTargets LoadTargets()
         => BalanceTargetsLoader.LoadAbilitySensitivityFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
 
-    [Trait("Category", "Heavy")]   // 台帳の能力 × 低高 ＋ 全能力同時 × 200試合
+    [Trait("Category", "Heavy")]   // 台帳の能力 × 低高 ＋ 全能力同時 × 100試合（パワーだけ200・yaml の extremes.games）
     [Fact]
     public void ExtremeValues_StayHealthy()
     {
         var targets = LoadTargets();
         Assert.NotNull(targets.Extremes);
-        var result = AbilityExtremes.Run(Games, Seed);
+        var result = AbilityExtremes.Run(targets.ExtremeGames ?? Games, Seed, gamesById: targets.ExtremeGamesByAbility);
         Assert.Equal((AbilityCatalog.All.Count + 1) * 2, result.Rows.Count);   // 途中で止まっていない（終わらない試合が無い）
 
         var violations = AbilityExtremes.Violations(result, targets);

@@ -9,11 +9,13 @@ namespace KokoSim.Engine.Tests.Balance;
 /// 使う1回の掃引（issue #2174 案2）。段の両端は能力感度の両端の先頭500試合をそのまま使う（<see cref="AbilitySweep.RunShared"/>・
 /// 別々に回したときとビット単位で同じ＝<see cref="AbilitySweepSharedTests"/>）。CI は2つのテストを同じシャード（ability-1〜n）で回し、
 /// <c>KOKOSIM_ABILITY_SHARD=k/n</c> で能力を割る（両方とも能力感度の能力の並びで割る＝段の逆転の能力は同じシャードに入る）。
+/// 能力感度の試合数は能力ごと（yaml の <c>games:</c>・無ければ <see cref="SensitivityGames"/>・issue #2216）。段の逆転のある能力は
+/// <see cref="LadderGames"/> 以上（先頭を使い回すため）。
 /// </summary>
 internal static class AbilitySweepHeavy
 {
     public const int SensitivityGames = 1000;
-    public const int LadderGames = 500;
+    public const int LadderGames = AbilityMargins.LadderFloor;
     public const ulong Seed = 42UL;
 
     public sealed record Sweep(
@@ -35,7 +37,8 @@ internal static class AbilitySweepHeavy
         var owned = shard.Owned;
         var ownedLadder = ladderOnly.Where(owned.Contains).ToHashSet();
         var (sens, ladder) = AbilitySweep.RunShared(SensitivityGames, LadderGames, Seed, owned, ownedLadder,
-            AbilitySweep.LadderSteps, AbilitySweep.ExpectedMetricIds(targets), includeSeries: shard.OwnsSeries);
+            AbilitySweep.LadderSteps, AbilitySweep.ExpectedMetricIds(targets), includeSeries: shard.OwnsSeries,
+            gamesByAbility: AbilitySweep.GamesByAbility(targets));
         return new Sweep(targets, shard, sens, ladder);
     });
 }

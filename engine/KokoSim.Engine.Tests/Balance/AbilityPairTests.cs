@@ -34,10 +34,11 @@ public sealed class AbilityPairTests
     {
         var targets = LoadTargets();
         var owned = OwnedPairs(targets.Pairs, Environment.GetEnvironmentVariable(AbilityShard.EnvName));
-        return (targets, owned, AbilityPairSweep.Run(owned, Games, Seed, splitKeys: AbilitySweep.SplitMetricKeys(targets)));
+        // 1隅あたりの試合数は組ごと（yaml の games:・無ければ Games・issue #2216）。
+        return (targets, owned, AbilityPairSweep.Run(owned, Games, Seed, splitKeys: AbilitySweep.SplitMetricKeys(targets), useSpecGames: true));
     });
 
-    [Trait("Category", "Heavy")]   // 組 × 四隅 × 500試合（指標つき）。CI は組を割って回す
+    [Trait("Category", "Heavy")]   // 組 × 四隅 × 500試合（一部の組は 250・指標つき）。CI は組を割って回す
     [Fact]
     public void PairDirections_DoNotReverse()
     {

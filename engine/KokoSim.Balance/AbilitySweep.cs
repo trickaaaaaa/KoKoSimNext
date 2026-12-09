@@ -508,11 +508,19 @@ public static class AbilitySweep
     /// （<see cref="MeasureWithPrefix"/>＝別々に回したときとビット単位で同じ）。段の途中だけを <paramref name="ladderGames"/> 試合で測る。
     /// 返す2つは、<see cref="Run"/>（steps: 2・<paramref name="games"/>）と <see cref="Run"/>（steps・<paramref name="ladderGames"/>・系列なし）と同じ値。
     /// <paramref name="ladderOnly"/> は <paramref name="only"/> に含まれること。
+    /// <paramref name="gamesByAbility"/> は能力ごとの試合数（yaml の <c>games:</c>・issue #2216。無い能力は <paramref name="games"/>）。
+    /// 少ない試合数は多い試合数の先頭と同じ試合（試合ごとに乱数を分けている）。段の逆転のある能力は <paramref name="ladderGames"/> 以上であること。
+    /// 基準・最速の梯子・球種構成は <paramref name="games"/> のまま。
     /// </summary>
     public static (Result Sensitivity, Result Ladder) RunShared(int games, int ladderGames, ulong seed,
         IReadOnlySet<string> only, IReadOnlySet<string> ladderOnly, int steps = LadderSteps,
-        IReadOnlySet<string>? stdErrIds = null, IReadOnlyCollection<string>? splitKeys = null, bool includeSeries = true)
+        IReadOnlySet<string>? stdErrIds = null, IReadOnlyCollection<string>? splitKeys = null, bool includeSeries = true,
+        IReadOnlyDictionary<string, int>? gamesByAbility = null)
     {
+        int GamesOf(string id) => gamesByAbility is not null && gamesByAbility.TryGetValue(id, out var g) ? g : games;
+        var tooFew = ladderOnly.Where(id => GamesOf(id) < ladderGames).ToList();
+        if (tooFew.Count > 0)
+            throw new ArgumentException($"段の逆転のある能力は {ladderGames} 試合以上（先頭を使い回す）: " + string.Join(", ", tooFew));
         if (ladderOnly.Any(id => !only.Contains(id)))
             throw new ArgumentException("段の逆転の能力は能力感度の能力に含まれること: " + string.Join(", ", ladderOnly.Where(id => !only.Contains(id))));
         var unknown = only.Where(id => Conditions.All(c => c.Id != id)).ToList();
@@ -537,8 +545,9 @@ public static class AbilitySweep
             }
             var inLadder = ladderOnly.Contains(c.Id);
             var ends = Levels(c, 2);
-            var (low, lowPrefix) = MeasureWithPrefix(c.Id, c.Label, ends[0], TeamAt(ends[0]), opponent, games, inLadder ? ladderGames : 0, seed, null, true, stdErrIds, splitKeys);
-            var (high, highPrefix) = MeasureWithPrefix(c.Id, c.Label, ends[^1], TeamAt(ends[^1]), opponent, games, inLadder ? ladderGames : 0, seed, null, true, stdErrIds, splitKeys);
+            var n = GamesOf(c.Id);
+            var (low, lowPrefix) = MeasureWithPrefix(c.Id, c.Label, ends[0], TeamAt(ends[0]), opponent, n, inLadder ? ladderGames : 0, seed, null, true, stdErrIds, splitKeys);
+            var (high, highPrefix) = MeasureWithPrefix(c.Id, c.Label, ends[^1], TeamAt(ends[^1]), opponent, n, inLadder ? ladderGames : 0, seed, null, true, stdErrIds, splitKeys);
             abilities.Add((c, low, high));
             twoStep.Add((c, new[] { low, high }));
             if (!inLadder) continue;
@@ -630,6 +639,10 @@ public static class AbilitySweep
         }
         return verdicts;
     }
+
+    /// <summary>yaml の <c>games:</c> を書いた能力の試合数（issue #2216）。書いていない能力は載らない＝検査の既定。</summary>
+    public static IReadOnlyDictionary<string, int> GamesByAbility(AbilitySensitivityTargets targets)
+        => targets.Abilities.Where(a => a.Value.Games is not null).ToDictionary(a => a.Key, a => a.Value.Games!.Value);
 
     /// <summary>期待（balance-targets.yaml の <c>metrics:</c>）を書いた指標の Id（全能力の和集合）。Heavy が揺れを見積もる指標。</summary>
     public static IReadOnlySet<string> ExpectedMetricIds(AbilitySensitivityTargets targets)
