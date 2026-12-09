@@ -131,6 +131,21 @@ public sealed class MatchSuccessBonusTests
     }
 
     [Fact]
+    public void SpringRegional_GivesTheRegionalBonus_SpringPrefectureThePrefecturalOne()
+    {
+        double Gain(TournamentKind? kind)
+        {
+            var p = Player(1);
+            Run(Game(new[] { Bat(1, FieldPosition.LeftField, hits: 3) }, errors: 1), new[] { p }, kind);
+            return p.Exp(AbilityKind.Contact);
+        }
+
+        Assert.Equal(Gain(TournamentKind.Summer), Gain(TournamentKind.Spring), 9);
+        Assert.Equal(Gain(TournamentKind.Regional), Gain(TournamentKind.SpringRegional), 9);
+        Assert.True(Gain(TournamentKind.Spring) < Gain(TournamentKind.SpringRegional));
+    }
+
+    [Fact]
     public void BiggerStage_GivesBiggerBonus_PracticeIsSmallest()
     {
         double Gain(TournamentKind? kind)
