@@ -42,9 +42,11 @@ public static class AbilityExtremes
     /// <summary>
     /// 全部測る。1条件が <paramref name="cellTimeout"/> 以内に終わらなければ、その条件を「試合が終わらない」として残りを測らず止める
     /// （終わらない試合は Parallel.For を止めてしまうので、検査自身が固まらないように別タスクで待つ）。
+    /// <paramref name="gamesById"/> は条件ごとの試合数（yaml の <c>extremes.games_by_ability</c>・鍵＝台帳の Id か <see cref="AllId"/>・issue #2216）。
+    /// 無い条件は <paramref name="games"/>。
     /// </summary>
     public static Result Run(int games, ulong seed, string? coefficientsPath = null, IReadOnlySet<string>? only = null,
-        TimeSpan? cellTimeout = null)
+        TimeSpan? cellTimeout = null, IReadOnlyDictionary<string, int>? gamesById = null)
     {
         var timeout = cellTimeout ?? TimeSpan.FromMinutes(5);
         var cases = new List<(string Id, string Label, IReadOnlyList<AbilityDefinition> Abilities)>();
@@ -58,15 +60,16 @@ public static class AbilityExtremes
         var rows = new List<Row>();
         foreach (var (id, label, abilities) in cases)
         {
+            var n = gamesById is not null && gamesById.TryGetValue(id, out var g) ? g : games;
             foreach (var high in new[] { false, true })
             {
                 var focus = Apply(AbilitySweep.UniformTeam("自校"), abilities, high);
-                var task = Task.Run(() => AbilitySweep.Measure(id, label, high ? 1 : 0, focus, opponent, games, seed, coefficientsPath));
+                var task = Task.Run(() => AbilitySweep.Measure(id, label, high ? 1 : 0, focus, opponent, n, seed, coefficientsPath));
                 try
                 {
                     if (!task.Wait(timeout))
                     {
-                        rows.Add(new Row(id, label, high, null, $"試合が終わらない（{timeout.TotalSeconds:0}秒たっても {games} 試合が終わらない）"));
+                        rows.Add(new Row(id, label, high, null, $"試合が終わらない（{timeout.TotalSeconds:0}秒たっても {n} 試合が終わらない）"));
                         return new Result(games, seed, rows);
                     }
                     rows.Add(new Row(id, label, high, task.Result, null));

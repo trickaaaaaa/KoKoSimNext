@@ -87,10 +87,11 @@ public static class AbilityPairSweep
 
     /// <summary>
     /// 四隅を測る。<paramref name="only"/> を渡すと、その Id の能力を含む組だけ（<c>opponent:</c> は外して比べる）。
-    /// 四隅のシードは同じ（共通乱数）。指標も集める。
+    /// 四隅のシードは同じ（共通乱数）。指標も集める。<paramref name="useSpecGames"/> なら yaml の組の <c>games:</c>
+    /// （issue #2216）を優先し、無い組は <paramref name="games"/>。結果の <see cref="Result.Games"/> は既定の試合数で、組ごとの試合数は隅の Cell が持つ。
     /// </summary>
     public static Result Run(IReadOnlyList<AbilityPairSpec> pairs, int games, ulong seed, string? coefficientsPath = null,
-        IReadOnlySet<string>? only = null, IReadOnlyCollection<string>? splitKeys = null)
+        IReadOnlySet<string>? only = null, IReadOnlyCollection<string>? splitKeys = null, bool useSpecGames = false)
     {
         var results = new List<PairResult>(pairs.Count);
         foreach (var spec in pairs)
@@ -103,7 +104,7 @@ public static class AbilityPairSweep
                 var vb = bHigh ? b.Ability.High : b.Ability.Low;
                 var (focus, opponent) = BuildTeams(a, va, b, vb);
                 return AbilitySweep.Measure(spec.Key, $"{a.Label} {va:0} × {b.Label} {vb:0}", 0, focus, opponent,
-                    games, seed, coefficientsPath, metrics: true, splitKeys: splitKeys);
+                    useSpecGames ? spec.Games ?? games : games, seed, coefficientsPath, metrics: true, splitKeys: splitKeys);
             }
             results.Add(new PairResult(spec, a, b, Corner(false, false), Corner(false, true), Corner(true, false), Corner(true, true)));
         }

@@ -213,6 +213,9 @@ public sealed record AbilityExpectation
     public SideExpectation? Defense { get; init; }
     /// <summary>指標の期待（鍵＝MetricCatalog の指標 Id）。</summary>
     public IReadOnlyDictionary<string, MetricExpectation> Metrics { get; init; } = new Dictionary<string, MetricExpectation>();
+    /// <summary>能力感度（Heavy）でこの能力を測る試合数（yaml の <c>games:</c>・issue #2216）。null＝検査の既定（1000）。
+    /// 一番きわどい判定の余裕が 3σ 残る最小の試合数を段（250/500/750/1000）に切り上げた値。余裕は <c>ability-sweep --margins</c> で出す。</summary>
+    public int? Games { get; init; }
 }
 
 /// <summary>既知の不具合で今は満たせない項目（除外リスト）。直ったら外す＝外し忘れは検査が赤くする。</summary>
@@ -232,6 +235,9 @@ public sealed record AbilityPairSpec(string A, string B)
 
     /// <summary>この組で向きを判定しないところ（野球として正しい逆向き・理由つき）。レポートには値を出したまま「対象外」と書く。</summary>
     public IReadOnlyList<PairExemption> Exempt { get; init; } = Array.Empty<PairExemption>();
+
+    /// <summary>この組の1隅あたりの試合数（yaml の <c>games:</c>・issue #2216）。null＝検査の既定（500）。</summary>
+    public int? Games { get; init; }
 }
 
 /// <summary>
@@ -277,6 +283,10 @@ public sealed record AbilitySensitivityTargets
     public IReadOnlyList<AbilityPairSpec> Pairs { get; init; } = Array.Empty<AbilityPairSpec>();
     /// <summary>極端な値の健全範囲（設計書25 段階5）。無ければ極端な値の検査はしない。</summary>
     public ExtremeTargets? Extremes { get; init; }
+    /// <summary>極端な値の1条件あたりの試合数（yaml の <c>extremes.games</c>・issue #2216）。null＝検査の既定（200）。</summary>
+    public int? ExtremeGames { get; init; }
+    /// <summary>極端な値で、既定と違う試合数で測る能力（yaml の <c>extremes.games_by_ability</c>・鍵＝台帳の Id か <c>all</c>）。</summary>
+    public IReadOnlyDictionary<string, int> ExtremeGamesByAbility { get; init; } = new Dictionary<string, int>();
 }
 
 /// <summary>
@@ -446,6 +456,10 @@ public static class BalanceTargetsLoader
             return new MetricExpectation(dir, m.Min ?? 0);
         }
 
+        // 試合数（issue #2216）: 書いたなら正の整数。
+        static int? Games(int? g, string where)
+            => g is { } n && n <= 0 ? throw new InvalidDataException($"ability_sensitivity.{where}: 試合数は正の整数（{n}）") : g;
+
         var catalog = MetricCatalog.Default;
         var abilities = new Dictionary<string, AbilityExpectation>();
         foreach (var (id, a) in t.Abilities ?? new Dictionary<string, AbilityDto>())
@@ -465,6 +479,7 @@ public static class BalanceTargetsLoader
                 Offense = Side(a.Offense, id + ".offense"),
                 Defense = Side(a.Defense, id + ".defense"),
                 Metrics = metrics,
+                Games = Games(a.Games, $"abilities.{id}.games"),
             };
         }
         var exempt = new Dictionary<string, string>();
@@ -496,11 +511,13 @@ public static class BalanceTargetsLoader
                     throw new InvalidDataException($"ability_sensitivity.pairs.{spec.Key}.exempt: 理由が要る");
                 exempts.Add(new PairExemption(ability, measure, partner == "high", x.Reason.Trim()));
             }
-            pairs.Add(spec with { Exempt = exempts });
+            pairs.Add(spec with { Exempt = exempts, Games = Games(p.Games, $"pairs.{spec.Key}.games") });
         }
         static ExtremeTargets? Extremes(ExtremesDto? e)
         {
             if (e is null) return null;
+            if (e.All is { } all && (all.Games is not null || all.GamesByAbility is not null))
+                throw new InvalidDataException("ability_sensitivity.extremes.all: 試合数は extremes.games／games_by_ability（鍵 all）に書く");
             var x = new ExtremeTargets();
             return new ExtremeTargets
             {
@@ -513,10 +530,15 @@ public static class BalanceTargetsLoader
             };
         }
         var extremes = Extremes(t.Extremes);
+        var extremeGamesByAbility = new Dictionary<string, int>();
+        foreach (var (id, g) in t.Extremes?.GamesByAbility ?? new Dictionary<string, int>())
+            extremeGamesByAbility[id] = Games(g, $"extremes.games_by_ability.{id}")!.Value;
         return new AbilitySensitivityTargets
         {
             Pairs = pairs,
             Extremes = extremes,
+            ExtremeGames = Games(t.Extremes?.Games, "extremes.games"),
+            ExtremeGamesByAbility = extremeGamesByAbility,
             NoiseRuns = t.NoiseRuns ?? d.NoiseRuns,
             Abilities = abilities,
             KnownDefects = (t.KnownDefects ?? new List<KnownDefectDto>())
@@ -724,6 +746,7 @@ public static class BalanceTargetsLoader
         public string? A { get; set; }
         public string? B { get; set; }
         public List<PairExemptDto>? Exempt { get; set; }
+        public int? Games { get; set; }
     }
 
     private sealed class PairExemptDto
@@ -742,6 +765,8 @@ public static class BalanceTargetsLoader
         public BandDto? HomeRunRate { get; set; }
         public BandDto? RunsPerGame { get; set; }
         public ExtremesDto? All { get; set; }
+        public int? Games { get; set; }
+        public Dictionary<string, int>? GamesByAbility { get; set; }
     }
 
     private sealed class AbilityDto
@@ -749,6 +774,7 @@ public static class BalanceTargetsLoader
         public SideDto? Offense { get; set; }
         public SideDto? Defense { get; set; }
         public Dictionary<string, MetricDto>? Metrics { get; set; }
+        public int? Games { get; set; }
     }
 
     private sealed class MetricDto

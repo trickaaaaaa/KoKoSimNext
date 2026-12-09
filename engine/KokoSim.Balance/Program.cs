@@ -341,15 +341,20 @@ internal static class CommandLine
         var steps = AbilitySweep.LadderSteps;
         var pairs = false;
         var extremes = false;
+        var margins = false;
+        var gamesGiven = false;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); gamesGiven = true; break;
                 case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 case "--targets": targetsPath = RequireValue(args, ref i); break;
+                // 判定の余裕（issue #2216）: 両端を測り、能力ごとに一番きわどい判定の余裕（σ）と、余裕が3σ残る試合数を出す。
+                // yaml の games:（能力ごとの試合数）を決め直すときに使う。既定は 1000 試合（Heavy の能力感度と同じ）。
+                case "--margins": margins = true; break;
                 // 能力の組み合わせ（設計書25 段階5）: yaml の pairs の四隅。付けるとその章だけ出す（20/80 の掃引は --metrics を足したときだけ）。
                 case "--pairs": pairs = true; break;
                 // 極端な値（設計書25 段階5）: 台帳の能力を表示1／99にして健全範囲を見る。
@@ -368,7 +373,15 @@ internal static class CommandLine
         var targets = targetsPath is null ? null : BalanceTargetsLoader.LoadAbilitySensitivityFromFile(targetsPath);
 
         var report = "";
-        if (!(pairs || extremes) || metrics)
+        if (margins)
+        {
+            if (targets is null) return Fail("--margins には balance-targets.yaml（--targets）が要ります。");
+            const int heavyDefault = 1000;   // AbilitySweepHeavy.SensitivityGames と同じ
+            var result = AbilitySweep.Run(gamesGiven ? games : heavyDefault, seed, coefficientsPath, only, metrics: true, steps: 2,
+                stdErrIds: AbilitySweep.ExpectedMetricIds(targets), splitKeys: AbilitySweep.SplitMetricKeys(targets), includeSeries: false);
+            report = AbilityMargins.Report(result, targets, heavyDefault);
+        }
+        else if (!(pairs || extremes) || metrics)
         {
             var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics, steps, splitKeys: AbilitySweep.SplitMetricKeys(targets));
             report = AbilitySweep.Report(result, targets);
@@ -1375,6 +1388,7 @@ internal static class CommandLine
         Console.WriteLine("                  # 前提: AbilitySensitivityTests（能力の効き・逆向き）が緑。終了コード 0=帯の中／2=時間切れ（--resume で続き）／3=人に戻す");
         Console.WriteLine("  ability-sweep   [--games N]   [--seed S] [--report path] [--coefficients ...] [--targets data/balance-targets.yaml] [--only id,id] [--metrics] [--steps N]");
         Console.WriteLine("                  [--pairs] [--extremes]   # 組み合わせ（yaml の pairs の四隅）／極端な値（表示1・99）の章だけ出す（設計書25 段階5）");
+        Console.WriteLine("                  [--margins]   # 能力ごとの判定の余裕（σ）と、余裕が3σ残る試合数（yaml の games: を決め直す表・issue #2216。既定 1000 試合）");
         Console.WriteLine("                  # 能力を1つずつ20/80に振り結果が動くかを見る（issue #840・片側だけ変更・先攻後攻入れ替え）");
         Console.WriteLine("  ability-readability [--games N] [--spread-games N] [--seed S] [--report path] [--only id,id] [--delta 10] [--official-games 10] [--practice-games 15] [--ace-share 0.5]");
         Console.WriteLine("                  # 見えない能力の読み取りやすさ（主指標を何年で読めるか・ほかの能力との混ざり・能力で決まる分。設計書25 段階6・計測のみ）");
