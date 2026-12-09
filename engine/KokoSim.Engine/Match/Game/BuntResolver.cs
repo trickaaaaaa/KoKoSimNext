@@ -62,17 +62,24 @@ public static class BuntResolver
             0.05, 0.98);
     }
 
-    /// <summary>左打席の一塁への一歩目の有利[s]。打席側（<see cref="HandednessExtensions.EffectiveBats"/> 解決済み）で見る。</summary>
-    public static double FirstStepBonusSeconds(Handedness side, BaserunningCoefficients c)
-        => side.IsLeftSide() ? c.BuntLeftFirstStepBonusSeconds : 0.0;
+    /// <summary>
+    /// 左打席の一塁への一歩目の有利[s]。打席側（<see cref="HandednessExtensions.EffectiveBats"/> 解決済み）で見る。
+    /// 値は内野安打の打者走者と同じ1本（<see cref="FieldingCoefficients.LeftBatterFirstStepBonusSeconds"/>・issue #2198）。
+    /// </summary>
+    public static double FirstStepBonusSeconds(Handedness side, FieldingCoefficients f)
+        => side.IsLeftSide() ? f.LeftBatterFirstStepBonusSeconds : 0.0;
 
-    /// <summary>打者走者→一塁の所要[s]（接触基準。バント構えの遅延込み）。判定・絵が共有する。</summary>
-    public static double BatterToFirstSeconds(Player batter, bool safety, Handedness side, BaserunningCoefficients c)
+    /// <summary>
+    /// 打者走者→一塁の所要[s]（接触基準。バント構えの遅延込み）。判定・絵が共有する。
+    /// 走り出しの反応は内野安打の打者走者と同じ1本（<see cref="FieldingCoefficients.RunnerReactionSeconds"/>・issue #2198）。
+    /// </summary>
+    public static double BatterToFirstSeconds(
+        Player batter, bool safety, Handedness side, BaserunningCoefficients c, FieldingCoefficients f)
     {
-        var handednessBonus = FirstStepBonusSeconds(side, c);
+        var handednessBonus = FirstStepBonusSeconds(side, f);
         var squareDelay = safety ? c.SafetyBuntSquareDelaySeconds : c.SacrificeBuntSquareDelaySeconds;
         return c.BuntBaseDistanceM / batter.ToBatter(c.AbilityEffect).SpeedToFirstMps()
-               + c.BuntRunnerReactionSeconds + squareDelay - handednessBonus;
+               + f.RunnerReactionSeconds + squareDelay - handednessBonus;
     }
 
     /// <summary>
@@ -85,9 +92,9 @@ public static class BuntResolver
     /// <param name="throwNoiseSeconds">一塁送球の逸れによる遅れ（期待値との差, issue #859）を守備側へ足した確率。</param>
     public static double InfieldHitProbability(
         Player batter, bool safety, Handedness side, FieldGeometry field, BuntFielding fielding,
-        BaserunningCoefficients c, double throwNoiseSeconds = 0.0)
+        BaserunningCoefficients c, FieldingCoefficients f, double throwNoiseSeconds = 0.0)
     {
-        var batterTime = BatterToFirstSeconds(batter, safety, side, c);
+        var batterTime = BatterToFirstSeconds(batter, safety, side, c, f);
         var defenseTime = HomePlayResolver.DefenseTimeSeconds(fielding.Situation, field.FirstBase, c.FirstForceTagSeconds, c);
         var margin = defenseTime - batterTime + throwNoiseSeconds;
         return MathUtil.Clamp(MathUtil.Logistic(margin / c.BuntInfieldHitTimeScale), 0.01, 0.95);
@@ -307,7 +314,7 @@ public static class BuntResolver
         var rolled = RollFielding(batter, side, fielders, fieldingCoeff, c, rng, veloPenalty, stuffPenalty);
         fielding = rolled;
 
-        var infieldHitP = InfieldHitProbability(batter, safety, side, field, rolled, c);
+        var infieldHitP = InfieldHitProbability(batter, safety, side, field, rolled, c, fieldingCoeff);
         // 処理野手の送球1本の逸れ（issue #859）。どの塁へ投げるかは期待値（下の比較）で選び、
         // 選んだ塁との勝負にだけその本の遅れ（期待値との差＝ゼロ平均）を足す。実際に処理した野手の
         // 送球精度（rolled.Situation.ThrowerThrowAccuracy, issue #1092）で引く＝「誰が処理したか特定しない」簡略化の撤去。
@@ -361,7 +368,7 @@ public static class BuntResolver
             return MathUtil.Chance(realizedSafeP(), rng) ? BuntResult.InfieldHit : bestResult;
 
         // 犠打・セーフティ共通の内野安打判定（時間軸）。セーフティは構え遅延が小さく生きやすい。
-        if (MathUtil.Chance(InfieldHitProbability(batter, safety, side, field, rolled, c, noise), rng)) return BuntResult.InfieldHit;
+        if (MathUtil.Chance(InfieldHitProbability(batter, safety, side, field, rolled, c, fieldingCoeff, noise), rng)) return BuntResult.InfieldHit;
         return BuntResult.SacrificeSuccess;
 
         double ForceSafeP(Player runner, int fromBase, HomePlayResolver.BasePlayParams bp, double delay)

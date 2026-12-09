@@ -726,8 +726,7 @@ baserunning:
   bunt_misroll_foul_share: 0.75   # 実測（tactics 2000試合×seed 42/2024）: 犠打72〜74% / 封殺7.5〜7.6% / 内野安打4.4〜5.3%
   # バント内野安打の時間軸判定（設計書02 §4.1b, Step4-②）: 打者走者→一塁 対 バント処理→送球
   bunt_base_distance_m: 27.4
-  bunt_runner_reaction_seconds: 0.45   # 守備側 runner_reaction_seconds と同軸
-  bunt_left_first_step_bonus_seconds: 0.13
+  # 打者走者の反応・左打者の一歩目は fielding.runner_reaction_seconds / left_batter_first_step_bonus_seconds の1本（issue #2198）
   sacrifice_bunt_square_delay_seconds: 0.35  # 犠打は早く構えて走り出しが遅い
   safety_bunt_square_delay_seconds: 0.12     # セーフティは走りながら転がす
   bunt_infield_hit_time_scale: 0.20          # margin→確率のlogistic幅（defenseTimeは物理レースの処理点から引く, issue #1092）

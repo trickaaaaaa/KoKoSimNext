@@ -51,7 +51,8 @@ public sealed class TagUpRunnerLegTests
         var display = s.BallFieldedAtSeconds
                       + RunnerClock.SegmentSeconds(runner, c.AbilityEffect, 3, 4, HomePlayResolver.TagUpContextOf(runner, c), field);
 
-        Assert.Equal(verdict, display, 9);
+        // 判定側も RunnerClock を呼ぶ（issue #2198）＝桁の許容なしで同じ秒。
+        Assert.Equal(verdict, display);
     }
 
     /// <summary>

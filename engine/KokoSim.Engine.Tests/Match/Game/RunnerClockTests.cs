@@ -243,4 +243,35 @@ public sealed class RunnerClockTests
         }
         Assert.Equal(0.154, HomePlayResolver.RunnerContextOf(RunnerWith(50, 99), c).StartDelaySeconds, 6);
     }
+
+    // ── 打者走者→一塁の反応と左打ちの一歩目は1本（issue #2198） ──
+
+    /// <summary>
+    /// バントの打者走者は、内野安打の打者走者と同じ反応・左打ちの一歩目（守備側の係数）を読む。
+    /// 以前はバント側に同じ値の複製（bunt_runner_reaction_seconds 等）があり、片方だけ動かすと食い違った。
+    /// </summary>
+    [Theory]
+    [InlineData(Handedness.Right)]
+    [InlineData(Handedness.Left)]
+    public void BuntBatterRunner_ReadsTheSameReactionAndLeftStep_AsAnInfieldHit(Handedness bats)
+    {
+        var batter = RunnerWith(60, 50) with { Bats = bats };
+        var bc = new BaserunningCoefficients();
+        var f = new FieldingCoefficients();
+        var shifted = f with { RunnerReactionSeconds = f.RunnerReactionSeconds + 0.10, LeftBatterFirstStepBonusSeconds = 0.50 };
+
+        foreach (var safety in new[] { false, true })
+        {
+            var bunt = BuntResolver.BatterToFirstSeconds(batter, safety, bats, bc, f);
+            var buntShifted = BuntResolver.BatterToFirstSeconds(batter, safety, bats, bc, shifted);
+            var leftGain = bats == Handedness.Left ? 0.50 - f.LeftBatterFirstStepBonusSeconds : 0.0;
+            Assert.Equal(0.10 - leftGain, buntShifted - bunt, 9);
+        }
+
+        var hit = FieldingResolver.BatterToFirstSeconds(Field, batter.ToBatter(bc.AbilityEffect), f);
+        var hitShifted = FieldingResolver.BatterToFirstSeconds(Field, batter.ToBatter(bc.AbilityEffect), shifted);
+        Assert.Equal(
+            BuntResolver.BatterToFirstSeconds(batter, false, bats, bc, shifted) - BuntResolver.BatterToFirstSeconds(batter, false, bats, bc, f),
+            hitShifted - hit, 9);
+    }
 }

@@ -253,10 +253,8 @@ public sealed record BaserunningCoefficients
     // これにより快足×好バントが送りバントでも数%生きる（従来は safety のみ内野安打枝を持ち0%だった）。
     /// <summary>本塁→一塁の塁間[m]（守備側 BaseDistanceM と同一軸）。</summary>
     public double BuntBaseDistanceM { get; init; } = 27.4;
-    /// <summary>打者走者の実戦反応オフセット[s]（守備側 RunnerReactionSeconds と同値で揃える）。</summary>
-    public double BuntRunnerReactionSeconds { get; init; } = 0.45;
-    /// <summary>左打者の駆け抜け短縮[s]（守備側 LeftBatterFirstStepBonusSeconds と同値）。</summary>
-    public double BuntLeftFirstStepBonusSeconds { get; init; } = 0.13;
+    // 打者走者の反応・左打者の一歩目は守備側の1本（FieldingCoefficients.RunnerReactionSeconds /
+    // LeftBatterFirstStepBonusSeconds）を読む。以前はここに同じ値の複製を持っていた（issue #2198）。
     /// <summary>犠打の構え遅延[s]（早く見せて走り出しが遅れる）。</summary>
     public double SacrificeBuntSquareDelaySeconds { get; init; } = 0.35;
     /// <summary>セーフティ（プッシュ/ドラッグ）の構え遅延[s]（走りながら転がすので小さい）。</summary>

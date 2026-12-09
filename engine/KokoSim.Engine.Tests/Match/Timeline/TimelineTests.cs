@@ -2546,8 +2546,8 @@ public sealed class TimelineTests
             batter, fielders, BuntResult.SacrificeSuccess,
             null, null, null, null, null, null, c, field, fielding: TestFielding(c), safetyBunt: true);
 
-        var expectedDelta = BuntResolver.BatterToFirstSeconds(batter, true, batter.Bats, c)
-            - BuntResolver.BatterToFirstSeconds(batter, false, batter.Bats, c);
+        var expectedDelta = BuntResolver.BatterToFirstSeconds(batter, true, batter.Bats, c, new FieldingCoefficients())
+            - BuntResolver.BatterToFirstSeconds(batter, false, batter.Bats, c, new FieldingCoefficients());
         Assert.NotEqual(0.0, expectedDelta);
         var sacArrive = Assert.Single(sac.Runners).T1;
         var safetyArrive = Assert.Single(safety.Runners).T1;

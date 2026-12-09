@@ -558,11 +558,9 @@ public static class HomePlayResolver
     /// </summary>
     public static double TagUpRunnerTimeSeconds(
         Player runner, int fromBase, int toBase, HomePlaySituation s, FieldGeometry field, BaserunningCoefficients c)
-    {
-        var startDelay = Math.Max(c.HomeRunnerStartDelayFloorSeconds, c.HomeRunnerReactionIntercept - c.AbilityEffect.Running(runner.Baserunning) * c.HomeRunnerReactionSlope);
-        var distance = (toBase - fromBase) * field.BaseDistanceM; // 二次リードなし＝全塁間
-        return s.BallFieldedAtSeconds + distance / runner.ToFielder(c.AbilityEffect).SprintSpeedMps + startDelay;
-    }
+        // 走る秒は走者の時計（RunnerClock）の1本だけ（issue #2198）。文脈はタッチアップ（二次リードなし・静止から）。
+        => s.BallFieldedAtSeconds
+           + RunnerClock.SegmentSeconds(runner, c.AbilityEffect, fromBase, toBase, TagUpContextOf(runner, c), field);
 
     /// <summary>タッチアップ到達の margin[s]（守備所要−走者所要＋バイアス）。塁は <paramref name="p"/> で指定。</summary>
     public static double TagUpMargin(

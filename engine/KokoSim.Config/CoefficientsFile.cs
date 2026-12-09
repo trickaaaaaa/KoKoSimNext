@@ -1239,8 +1239,6 @@ public static class CoefficientsLoader
         public double BuntPopShare { get; set; } = D.BuntPopShare;
         public double BuntMisrollFoulShare { get; set; } = D.BuntMisrollFoulShare;
         public double BuntBaseDistanceM { get; set; } = D.BuntBaseDistanceM;
-        public double BuntRunnerReactionSeconds { get; set; } = D.BuntRunnerReactionSeconds;
-        public double BuntLeftFirstStepBonusSeconds { get; set; } = D.BuntLeftFirstStepBonusSeconds;
         public double SacrificeBuntSquareDelaySeconds { get; set; } = D.SacrificeBuntSquareDelaySeconds;
         public double SafetyBuntSquareDelaySeconds { get; set; } = D.SafetyBuntSquareDelaySeconds;
         public double BuntInfieldHitTimeScale { get; set; } = D.BuntInfieldHitTimeScale;
@@ -1460,8 +1458,6 @@ public static class CoefficientsLoader
             BuntPopShare = BuntPopShare,
             BuntMisrollFoulShare = BuntMisrollFoulShare,
             BuntBaseDistanceM = BuntBaseDistanceM,
-            BuntRunnerReactionSeconds = BuntRunnerReactionSeconds,
-            BuntLeftFirstStepBonusSeconds = BuntLeftFirstStepBonusSeconds,
             SacrificeBuntSquareDelaySeconds = SacrificeBuntSquareDelaySeconds,
             SafetyBuntSquareDelaySeconds = SafetyBuntSquareDelaySeconds,
             BuntInfieldHitTimeScale = BuntInfieldHitTimeScale,

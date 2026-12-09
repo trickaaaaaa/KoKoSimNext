@@ -999,9 +999,12 @@ public static partial class TimelineBuilder
         Player? preFirst, Player? preSecond, Player? preThird,
         Player? postFirst, Player? postSecond, Player? postThird,
         BaserunningCoefficients c, FieldGeometry field, bool isSqueeze = false, Handedness? batterSide = null,
-        BuntResolver.BuntFielding? fielding = null, bool safetyBunt = false, bool homeThrow = false)
+        BuntResolver.BuntFielding? fielding = null, bool safetyBunt = false, bool homeThrow = false,
+        FieldingCoefficients? fieldingCoeff = null)
     {
         var side = batterSide ?? batter.Bats;
+        // 打者走者の反応・左打ちの一歩目は内野安打と同じ1本（issue #2198）。既定は判定と同じ既定値。
+        var fc = fieldingCoeff ?? new FieldingCoefficients();
         var resolvedFielding = fielding ?? DefaultFielding(c);
         var firstPt = BasePoint(field, "first");
         var ball = new List<BallSegment>
@@ -1105,9 +1108,8 @@ public static partial class TimelineBuilder
             // 飛翔に入り山なりになる）。到達時刻＝判定の秒は不変。
             var throwRelease = ContactAt + throwPath.ReleaseAtSeconds;
 
-            var handednessBonus = BuntResolver.FirstStepBonusSeconds(side, c);
-            var battingTime = c.BuntBaseDistanceM / batter.ToBatter(c.AbilityEffect).SpeedToFirstMps()
-                + c.BuntRunnerReactionSeconds + c.SacrificeBuntSquareDelaySeconds - handednessBonus;
+            // 封殺の枝は犠打の構えの遅れで描く（従来どおり・issue #2198 で式の複製だけ畳んだ）。
+            var battingTime = BuntResolver.BatterToFirstSeconds(batter, safety: false, side, c, fc);
             var batterArrive = ContactAt + battingTime;
             var r1ArriveRaw = preFirst is null
                 ? throwArrive
@@ -1166,9 +1168,8 @@ public static partial class TimelineBuilder
             var throwArrive = ContactAt + throwPath.ArriveAtSeconds;
             var throwRelease = ContactAt + throwPath.ReleaseAtSeconds; // 握り替えの後に投げる（issue #1089）
 
-            var handednessBonus = BuntResolver.FirstStepBonusSeconds(side, c);
-            var battingTime = c.BuntBaseDistanceM / batter.ToBatter(c.AbilityEffect).SpeedToFirstMps()
-                + c.BuntRunnerReactionSeconds + c.SacrificeBuntSquareDelaySeconds - handednessBonus;
+            // 封殺の枝は犠打の構えの遅れで描く（従来どおり・issue #2198 で式の複製だけ畳んだ）。
+            var battingTime = BuntResolver.BatterToFirstSeconds(batter, safety: false, side, c, fc);
             var batterArrive = ContactAt + battingTime;
             var r2ArriveRaw = preSecond is null
                 ? throwArrive
@@ -1226,9 +1227,8 @@ public static partial class TimelineBuilder
             var throwArrive = ContactAt + throwPath.ArriveAtSeconds;
             var throwRelease = ContactAt + throwPath.ReleaseAtSeconds; // 握り替えの後に投げる（issue #1089）
 
-            var handednessBonus = BuntResolver.FirstStepBonusSeconds(side, c);
-            var battingTime = c.BuntBaseDistanceM / batter.ToBatter(c.AbilityEffect).SpeedToFirstMps()
-                + c.BuntRunnerReactionSeconds + c.SacrificeBuntSquareDelaySeconds - handednessBonus;
+            // 封殺の枝は犠打の構えの遅れで描く（従来どおり・issue #2198 で式の複製だけ畳んだ）。
+            var battingTime = BuntResolver.BatterToFirstSeconds(batter, safety: false, side, c, fc);
             var batterArrive = ContactAt + battingTime;
             var r3ArriveRaw = preThird is null
                 ? throwArrive
@@ -1342,7 +1342,7 @@ public static partial class TimelineBuilder
             var throwArrive = ContactAt + throwPath.ArriveAtSeconds;
             var throwRelease = ContactAt + throwPath.ReleaseAtSeconds;
 
-            var battingTime = BuntResolver.BatterToFirstSeconds(batter, safetyBunt, side, c);
+            var battingTime = BuntResolver.BatterToFirstSeconds(batter, safetyBunt, side, c, fc);
             var batterArriveRaw = ContactAt + battingTime;
             var safe = result is BuntResult.InfieldHit or BuntResult.FieldersChoice;
             // 矛盾ガード（他の封殺枝と同じ考え方): 確定済みの結果と食い違う到達順にしない。送球は物理レースの
