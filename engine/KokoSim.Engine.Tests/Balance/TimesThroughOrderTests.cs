@@ -35,9 +35,13 @@ public sealed class TimesThroughOrderTests
         // ⚠ 600シードでは足りない（実測 2026-08-30: 送球逸れの回収レース導入でrng列がずれ delta=-.003 に逆転。
         // 1200シードでも±.000で拮抗）。慣れの効果自体が小さく、乱数列がずれると試合ごとの揺れに埋もれる
         // ＝母数で殺す（3000シード）。
-        var byPass = new[] { new Acc(), new Acc(), new Acc(), new Acc() };   // 添字＝巡目−1（4巡目以降は3へ畳む）
-        for (ulong seed = 1; seed <= 3000; seed++)
+        // 1試合=独立シード。試合ごとの整数カウンタに書いて最後に足す＝並列でも順序によらずビット単位で同じ結果。
+        const int Games = 3000;
+        var perGame = new Acc[Games][];
+        System.Threading.Tasks.Parallel.For(0, Games, i =>
         {
+            var seed = (ulong)(i + 1);
+            var local = new[] { new Acc(), new Acc(), new Acc(), new Acc() };   // 添字＝巡目−1（4巡目以降は3へ畳む）
             var away = StrengthTeamFactory.Create(50, "A" + seed, new Xoshiro256Random(seed * 3));
             var home = StrengthTeamFactory.Create(50, "H" + seed, new Xoshiro256Random(seed * 3 + 1));
             var r = GameEngine.Play(away, home, new GameContext(), new Xoshiro256Random(seed));
@@ -47,7 +51,7 @@ public sealed class TimesThroughOrderTests
                 var key = (e.BatterName + "|" + (e.IsTop ? "T" : "B"), e.PitcherName ?? "");
                 var n = seen.TryGetValue(key, out var v) ? v : 0;
                 seen[key] = n + 1;
-                var acc = byPass[System.Math.Min(n, 3)];
+                var acc = local[System.Math.Min(n, 3)];
                 acc.Pa++;
                 if (e.Result.IsAtBat()) acc.Ab++;
                 if (e.Result.IsHit()) acc.H++;
@@ -55,7 +59,15 @@ public sealed class TimesThroughOrderTests
                 if (e.Result is PlateAppearanceResult.Walk or PlateAppearanceResult.HitByPitch) acc.Bb++;
                 if (e.Result == PlateAppearanceResult.Strikeout) acc.So++;
             }
-        }
+            perGame[i] = local;
+        });
+        var byPass = new[] { new Acc(), new Acc(), new Acc(), new Acc() };
+        foreach (var local in perGame)
+            for (var k = 0; k < 4; k++)
+            {
+                byPass[k].Pa += local[k].Pa; byPass[k].Ab += local[k].Ab; byPass[k].H += local[k].H;
+                byPass[k].Tb += local[k].Tb; byPass[k].Bb += local[k].Bb; byPass[k].So += local[k].So;
+            }
         for (var i = 0; i < 4; i++)
             _out.WriteLine($"{i + 1}巡目{(i == 3 ? "以降" : "")}: PA {byPass[i].Pa} OBP {byPass[i].Obp:.000} SLG {byPass[i].Slg:.000} OPS {byPass[i].Ops:.000} K% {byPass[i].K:P1}");
 
