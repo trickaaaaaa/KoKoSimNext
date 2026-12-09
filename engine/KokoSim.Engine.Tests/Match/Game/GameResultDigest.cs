@@ -81,6 +81,15 @@ public static class DeterminismCards
     /// <summary>代表カード名。</summary>
     public static readonly string[] CardNames = { "avg", "tactics", "modern", "pitch-tactics", "messenger", "dh-weather" };
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, ulong), System.Lazy<GameResult>> SharedRuns = new();
+
+    /// <summary>
+    /// <see cref="Run"/> の結果をカード×シードごとに1回だけ作って複数のテストで使い回す（読むだけ用）。
+    /// 返す GameResult は共有なので、書き換えるテストはここを使わず <see cref="Run"/> を呼ぶこと。
+    /// </summary>
+    public static GameResult RunShared(string card, ulong seed)
+        => SharedRuns.GetOrAdd((card, seed), k => new System.Lazy<GameResult>(() => Run(k.Item1, k.Item2))).Value;
+
     public static GameResult Run(string card, ulong seed)
     {
         var rng = new Xoshiro256Random(seed);

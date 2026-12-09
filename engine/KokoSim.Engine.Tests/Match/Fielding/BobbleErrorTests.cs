@@ -100,10 +100,10 @@ public class BobbleErrorTests
     [InlineData(55)]
     public void Bobble_StillHappensForFielderAboveFifty(int fielding)
     {
-        var n = 0;
-        for (ulong s = 1; s <= 20000; s++)
-            if (Resolve(s * 7919, fielding: fielding).ErrorKind == FieldingErrorKind.Bobble) n++;
-        Assert.True(n > 0, $"守備{fielding}でお手玉の失策が1件も出ない");
+        var found = false;
+        for (ulong s = 1; s <= 20000 && !found; s++)
+            found = Resolve(s * 7919, fielding: fielding).ErrorKind == FieldingErrorKind.Bobble;
+        Assert.True(found, $"守備{fielding}でお手玉の失策が1件も出ない");
     }
 
     [Fact]
@@ -116,7 +116,9 @@ public class BobbleErrorTests
                 if (Resolve(s * 7919, fielding: fielding).ErrorKind == FieldingErrorKind.Bobble) n++;
             return n;
         }
-        var counts = new[] { 40, 45, 49, 50, 51, 52, 55, 60 }.Select(Count).ToArray();
+        var levels = new[] { 40, 45, 49, 50, 51, 52, 55, 60 };
+        var counts = new int[levels.Length];
+        System.Threading.Tasks.Parallel.For(0, levels.Length, i => counts[i] = Count(levels[i]));
         for (var i = 1; i < counts.Length; i++)
             Assert.True(counts[i] <= counts[i - 1], $"お手玉の件数が守備で逆向き: {string.Join(",", counts)}");
         Assert.True(counts[3] > 0 && counts[4] > 0 && counts[5] > 0, $"守備50〜52で0件: {string.Join(",", counts)}");

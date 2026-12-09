@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Match.Game;
@@ -20,16 +21,20 @@ public sealed class EngineDeterminismGateTests
         var missing = new List<string>();
         var chec0 = 0;
 
-        foreach (var card in DeterminismCards.CardNames)
-            foreach (var seed in DeterminismCards.Seeds())
-            {
-                var key = $"{card} {seed}";
-                if (!baseline.TryGetValue(key, out var expected)) { missing.Add(key); continue; }
+        // 試合は並列に作る（共有キャッシュ。結果は同じ）。照合は決まった順に直列で行う。
+        var keys = DeterminismCards.CardNames
+            .SelectMany(card => DeterminismCards.Seeds().Select(seed => (card, seed))).ToList();
+        System.Threading.Tasks.Parallel.ForEach(keys, k => DeterminismCards.RunShared(k.card, k.seed));
 
-                var actual = GameResultDigest.Sha256Of(DeterminismCards.Run(card, seed));
-                chec0++;
-                if (actual != expected) mismatches.Add($"{key}: expected {expected} got {actual}");
-            }
+        foreach (var (card, seed) in keys)
+        {
+            var key = $"{card} {seed}";
+            if (!baseline.TryGetValue(key, out var expected)) { missing.Add(key); continue; }
+
+            var actual = GameResultDigest.Sha256Of(DeterminismCards.RunShared(card, seed));
+            chec0++;
+            if (actual != expected) mismatches.Add($"{key}: expected {expected} got {actual}");
+        }
 
         Assert.True(missing.Count == 0, "ベースライン欠落: " + string.Join(", ", missing));
         Assert.True(mismatches.Count == 0,
