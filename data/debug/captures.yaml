@@ -1977,6 +1977,7 @@ captures:
     name: "本塁で球が少し先に着いたがタッチが間に合わずセーフ（issue #1870 案C）。捕手がタッチにいく・走者が先に還る"
     scenario: relay-home-safe-lab
     manager: home
+    force: None   # 単打の強制は3Dの守備ビューを通らない＝強制なしの自然な打席（同じ単打になる）で撮る
     shots: [result-0.6, result-0.3, result, end]
     video: {from: result-1.2, to: end, fps: 15}
     probes: [TagOutDiag]
@@ -1985,6 +1986,7 @@ captures:
     name: "外野からの直接返球で本塁タッチアウト（issue #1870 案C）。捕手が受けてから走者が来るまでの待ち"
     scenario: home-tag-out-lab
     manager: home
+    force: None   # 単打の強制は3Dの守備ビューを通らない＝強制なしの自然な打席（同じ単打になる）で撮る
     shots: [judgement-0.6, judgement-0.3, judgement, end]
     video: {from: judgement-1.2, to: end, fps: 15}
     probes: [TagOutDiag]
