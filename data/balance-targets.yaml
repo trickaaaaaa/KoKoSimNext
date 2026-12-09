@@ -499,6 +499,12 @@ ability_sensitivity:
     # 自軍得点 +1.51・C4@G16 Contact% 75.6%→88.7%（+0.131）・C7@G16 SwStr% 12.9%→5.2%（−0.077）・C3@G16 O-Swing% 42.1%→28.9%（−0.132）。min は約半分。
     # 対ストレート（C7@G15）は項が0（ストレートでは効かない）で、実測も +0.001＝カウントの巡りだけ。腕の振りと同じ流儀で invariant で見張る（issue #2119）。
     batter_curveball_adjustment: { offense: { expect: up, min_runs: 0.75 }, metrics: { C4@G16: { expect: up, min: 0.065 }, C7@G16: { expect: down, min: 0.038 }, C3@G16: { expect: down, min: 0.066 }, C7@G15: { expect: invariant, max_abs: 0.01 } } }
+    # コースの得意（隠し能力・issue #2049・2026-12-09 オーナー決定＝打球の強さだけ・σ 0.03）: 到達位置の比×値を品質に足す。
+    # 掃引 −2σ→+2σ（±0.06）・1000試合×seed42: 内外 B13@G19.Inside 130.4→139.5（+9.1）・B13@G19.Outside 139.6→130.2（−9.4）・
+    # B4@G19.Inside 21.4%→38.5%・B4@G19.Outside 38.7%→21.3%。高低 B13@G18.High 130.7→139.2（+8.5）・B13@G18.Low 139.7→130.7（−9.0）・
+    # B4@G18.High 22.1%→37.6%・B4@G18.Low 39.0%→22.4%。得点は揺れの中（内外 +0.16・高低 +0.10）＝得点の向きは書かない。min は約半分。
+    batter_zone_side:   { games: 500, metrics: { B13@G19.Inside: { expect: up, min: 4.5 }, B13@G19.Outside: { expect: down, min: 4.5 }, B4@G19.Inside: { expect: up, min: 0.08 }, B4@G19.Outside: { expect: down, min: 0.08 } } }
+    batter_zone_height: { games: 500, metrics: { B13@G18.High: { expect: up, min: 4.2 }, B13@G18.Low: { expect: down, min: 4.5 }, B4@G18.High: { expect: up, min: 0.075 }, B4@G18.Low: { expect: down, min: 0.08 } } }
     # 緩急の幅（#2063・2026-12-07）: カーブとチェンジアップの球速比を下げる（掃引はその投手の最後の変化球をカーブに替えて測る）。
     # 掃引 20→80・1000試合で E1 Velocity 119.4→116.7（全球の平均・−2.7km/h）、D9 K% 15.7%→17.0%（+0.013）、相手得点 −0.08〜−0.14（3回・揺れ程度）。
     # 得点の向きは揺れに埋もれるので書かない（指標で見る）。min は約半分。

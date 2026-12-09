@@ -274,6 +274,24 @@ public static class HiddenTraitCatalog
     /// <summary>守備の内訳（issue #2071）の組の名前（<see cref="HiddenTraitDefinition.ZeroSumGroup"/>）。</summary>
     public const string FieldingBreakdownGroup = "fielding_breakdown";
 
+    /// <summary>
+    /// コースの得意・内外（打者・issue #2049・2026-12-09 オーナー決定）。コンタクトの質（品質）の加算の大きさ。＋＝内角が得意
+    /// （内角の球を強く打ち返し、外角の球は弱い）。到達位置の横の比（打者の内角側の縁で＋1・外角側の縁で−1・外は±1で打ち切り）を
+    /// 掛けて品質に足す（<see cref="Match.Batting.ZonePreference"/>）＝真ん中の球と平均（0）の打者は今と同じ。空振り・スイング判断には効かせない。
+    /// 生まれつき（伸びない）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition BatterZoneSide = new(
+        "batter_zone_side", "打者:コースの得意（内外）", HiddenTraitRole.Batter, HiddenTraitKind.Physical, AbilityEntry.None, "品質",
+        0x20490UL, 0.001, c => c.BatterZoneSideSigma, c => c.BatterZoneSideClip);
+
+    /// <summary>
+    /// コースの得意・高低（打者・issue #2049・2026-12-09 オーナー決定）。＋＝高めが得意。到達位置の縦の比（ゾーンの上端で＋1・下端で−1・
+    /// 外は±1で打ち切り）を掛けて品質に足す。内外（<see cref="BatterZoneSide"/>）と同じ形。生まれつき（伸びない）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition BatterZoneHeight = new(
+        "batter_zone_height", "打者:コースの得意（高低）", HiddenTraitRole.Batter, HiddenTraitKind.Physical, AbilityEntry.None, "品質",
+        0x20491UL, 0.001, c => c.BatterZoneHeightSigma, c => c.BatterZoneHeightClip);
+
     private static HiddenTraitDefinition FieldingPart(string id, string label, ulong salt) => new(
         id, label, HiddenTraitRole.Batter, HiddenTraitKind.Physical, AbilityEntry.None, "Lv差",
         salt, 1.0, c => c.FieldingBreakdownSigmaLv, c => c.FieldingBreakdownClipLv)
@@ -325,7 +343,8 @@ public static class HiddenTraitCatalog
         SpinEfficiency,
         ControlShape,
     }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).Append(PitcherRecovery)
-      .Append(FieldingFirstStep).Append(FieldingRoute).Append(FieldingTransfer).Append(BatterCurveballAdjustment).ToArray();
+      .Append(FieldingFirstStep).Append(FieldingRoute).Append(FieldingTransfer).Append(BatterCurveballAdjustment)
+      .Append(BatterZoneSide).Append(BatterZoneHeight).ToArray();
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);
