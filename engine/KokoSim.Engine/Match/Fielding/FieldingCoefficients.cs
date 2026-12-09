@@ -455,6 +455,13 @@ public sealed record FieldingCoefficients
     public double FenceCaromSeconds { get; init; } = 1.00;
 
     /// <summary>
+    /// 跳ね返りの遅れの立ち上がり[s]（issue #1930）。壁に当たった後に着いた野手ほど、跳ね返りを待つ秒が
+    /// 0→<see cref="FenceCaromSeconds"/> へ線形に増える（当たった瞬間に着けば待たない・この秒以上遅れて着けば従来どおり）。
+    /// 0以下＝無効（従来の段差＝わずかに遅れて着くだけで回収が1秒遅れる）。
+    /// </summary>
+    public double FenceCaromRampSeconds { get; init; } = 0.5;
+
+    /// <summary>
     /// フェンスの反発係数（issue fence-carom-and-over-the-head-cues）。跳ね返り初速＝
     /// フェンス到達時の残速 × これ。**表示専用**（判定＝回収時刻・塁打数は
     /// <see cref="FenceCaromSeconds"/> のままで一切変わらない）。
@@ -659,6 +666,12 @@ public sealed record FieldingCoefficients
     /// （<see cref="FieldingResolver.ReachTime"/> の注記）。</para>
     /// </summary>
     public double OutfielderAccelMps2 { get; init; } = 6.0;
+
+    /// <summary>
+    /// 外野手が転がる球を拾いに行くときの加速度[m/s²]（issue #1930）。0以下＝無効（一歩目から全力の旧式）。
+    /// 空中捕球（<see cref="OutfielderAccelMps2"/>）とは別の係数＝長打・進塁への効きを独立に校正する。
+    /// </summary>
+    public double OutfielderRetrieveAccelMps2 { get; init; } = 20.0;
 
     /// <summary>
     /// 外野手が後ろ（本塁から遠ざかる向き）へ走るときのトップスピード倍率（issue #1802）。背走は前や横より遅い

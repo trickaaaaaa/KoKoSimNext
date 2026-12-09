@@ -285,7 +285,18 @@ public static class ExtraBaseResolver
         var hitAt = path.HangTimeSeconds + (path.InitialSpeedMps - Math.Sqrt(disc)) / decel;
         // 壁に当たる前に（転がり途中で）回収できたなら跳ね返りは起きない。
         if (retrieveAt < hitAt - 1e-9) return retrieveAt;
-        return Math.Max(retrieveAt, hitAt + c.FenceCaromSeconds);
+        return Math.Max(retrieveAt, hitAt + CaromDelaySeconds(retrieveAt - hitAt, c));
+    }
+
+    /// <summary>
+    /// 壁に当たってから <paramref name="lateSeconds"/> 後に着いた野手が待つ跳ね返りの秒（issue #1930）。
+    /// 立ち上がり（<see cref="FieldingCoefficients.FenceCaromRampSeconds"/>）の間は 0→<see cref="FieldingCoefficients.FenceCaromSeconds"/>
+    /// へ線形。以前は当たった後に着けば必ず満額＝壁の手前で捕れるかどうかの境で回収が1秒跳んだ。
+    /// </summary>
+    internal static double CaromDelaySeconds(double lateSeconds, FieldingCoefficients c)
+    {
+        if (c.FenceCaromRampSeconds <= 0.0) return c.FenceCaromSeconds;
+        return c.FenceCaromSeconds * Math.Min(1.0, Math.Max(0.0, lateSeconds) / c.FenceCaromRampSeconds);
     }
 
     /// <summary>

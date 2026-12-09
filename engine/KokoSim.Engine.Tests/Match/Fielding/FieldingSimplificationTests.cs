@@ -134,8 +134,9 @@ public sealed class FieldingSimplificationTests
         var stop = roll.StopPosition;
         // 停止点の近くで待つ中堅手。
         var deep = new Fielder(FieldPosition.CenterField, new Vector3D(0, 0, stop.Z - 1.0), FielderAttributes.LeagueAverage);
-        // 球筋の途中（停止点よりかなり手前）へ横から詰める左翼手。
-        var gap = new Fielder(FieldPosition.LeftField, new Vector3D(-14, 0, 78), FielderAttributes.LeagueAverage);
+        // 球筋の途中（停止点よりかなり手前）へ横から詰める左翼手。回収の走りは止まった所から加速する（issue #1930）ので、
+        // 加速の分だけ近くに置く（一歩目から全力の旧式では (−14, 78) からでも間に合った。今は中堅手が前へ詰めて先に着く）。
+        var gap = new Fielder(FieldPosition.LeftField, new Vector3D(-9, 0, 88), FielderAttributes.LeagueAverage);
 
         var (soloFielder, soloAt) = ExtraBaseResolver.Retrieve(new[] { deep }, roll, Coeff);
         Assert.Equal(FieldPosition.CenterField, soloFielder.Position);

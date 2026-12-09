@@ -563,6 +563,7 @@ fielding:
   roll_retention_flat: 0.72      # 水平に近いライナーがバウンドで保持する前進速度の割合（滑って伸びる）
   roll_retention_steep: 0.25     # 真上から落ちる大飛球が保持する割合（失速して死ぬ）
   fence_carom_seconds: 1.00      # フェンス到達打球の跳ね返り処理の追加時間（壁際の回収は「当たってから これ 秒後」より早くならない。#976 追補まで判定に乗っていなかった。オーナー決定 ④ で 0.40→1.00）
+  fence_carom_ramp_seconds: 0.5  # issue #1930: 壁に当たった後に着いた野手の跳ね返り待ちを 0→fence_carom_seconds へ線形に立ち上げる秒。0以下=無効（従来の段差）
   fence_restitution: 0.35        # フェンスの反発係数（跳ね返り初速＝到達時の残速×これ。表示専用・判定不変）
   outfield_pickup_seconds: 0.30  # 転がる打球を拾い上げる時間
   # 外野手のファンブル（回収時に弾く・後逸, issue #811 / design-14 P1-6 追記）。安打の記録は変えず失策だけ外野手に付く。
@@ -618,6 +619,7 @@ fielding:
   infielder_accel_mps2: 6.0
   infielder_lateral_speed_factor: 1.0  # issue #1789（2026-11-29・オーナー承認 案R）: 横（一塁/三塁側）へ動くときのトップスピード倍率。1.0=割引なし。実測で 0.9 でも抜ける割合が 2.0→2.6% しか動かず得点だけ +0.1 したため今回はオフ（式は残す） 横（一塁/三塁側）へ動くときのトップスピード倍率。1.0=割引なし（無効値・現状オフ）
   outfielder_accel_mps2: 6.0  # issue #1802: 外野手の加速度[m/s²]。空中捕球（着地点・通り道のライナー）だけに効く（回収は旧式のまま）。0以下=無効（一歩目から全力の旧式）。打ってから2.28sで10.4m先の打球の捕球率 97%→66%（Statcast 6%。outfield_catch_reach_factor 1.08 と組で外野の捕球率 53.0% は不変）
+  outfielder_retrieve_accel_mps2: 20.0  # issue #1930（2026-12-09 オーナー決定で 10→20・帯に入れる）: 外野手が転がる球を拾いに行くときの加速度[m/s²]（空中捕球の outfielder_accel_mps2 とは別）。0以下=無効（一歩目から全力の旧式）
   outfielder_back_speed_factor: 1.0  # issue #1802: 外野手が後ろへ走るときのトップスピード倍率。1.0=割引なし（現状オフ・式は残す。背走の難しさの数字の出典が無いため）
   fast_grounder_reaction_threshold_mps: 30.0  # 一歩目が遅れ始める打球速度のしきい（≈108km/h）。∞=無効値。3つのうち唯一の有効値
   fast_grounder_reaction_extra_sec_per_mps: 0.02  # しきいを超える1m/sあたりの追加反応遅延
