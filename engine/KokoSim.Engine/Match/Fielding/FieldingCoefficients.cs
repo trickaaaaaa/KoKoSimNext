@@ -671,7 +671,7 @@ public sealed record FieldingCoefficients
     /// 外野手が転がる球を拾いに行くときの加速度[m/s²]（issue #1930）。0以下＝無効（一歩目から全力の旧式）。
     /// 空中捕球（<see cref="OutfielderAccelMps2"/>）とは別の係数＝長打・進塁への効きを独立に校正する。
     /// </summary>
-    public double OutfielderRetrieveAccelMps2 { get; init; } = 10.0;
+    public double OutfielderRetrieveAccelMps2 { get; init; } = 20.0;
 
     /// <summary>
     /// 外野手が後ろ（本塁から遠ざかる向き）へ走るときのトップスピード倍率（issue #1802）。背走は前や横より遅い
