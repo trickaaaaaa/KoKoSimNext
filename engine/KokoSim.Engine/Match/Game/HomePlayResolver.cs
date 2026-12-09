@@ -44,8 +44,8 @@ public static class HomePlayResolver
     /// <param name="TagSeconds">その塁でのタッチ[s]。</param>
     /// <param name="SuccessBias">到達確率バイアス[s]（走者物理の保守性を吸収する校正項）。</param>
     /// <param name="MarginScale">margin→確率の logistic 幅[s]。</param>
-    /// <param name="OutfieldHoldSeconds">外野で処理した球のときだけ使う外野手の捕球→送球[s]（issue #1870 案A）。
-    /// null＝使わない（タッチアップ・三塁など、本塁レース以外の係数束）。</param>
+    /// <param name="OutfieldHoldSeconds">外野で処理した球のときだけ使う外野手の捕球→送球[s]（issue #1870 案A・
+    /// 犠飛のタッチアップは issue #2225 案A'）。null＝使わない（三塁・二塁など、本塁へ投げない係数束）。</param>
     /// <param name="OutfieldSuccessBias">外野で処理した球のときだけ使う校正項[s]（<paramref name="OutfieldHoldSeconds"/> と組）。</param>
     public readonly record struct BasePlayParams(
         int TargetBase, Vector3D TargetPoint, double TagSeconds, double SuccessBias, double MarginScale,
@@ -60,7 +60,8 @@ public static class HomePlayResolver
     /// 外野で処理した球を本塁へ投げる本塁レースの持ち替え秒（issue #1870 案A）。外野（<see cref="FieldGeometry.OutfieldBoundaryM"/>
     /// より遠く）で処理した球だけ <see cref="BaserunningCoefficients.HomeThrowHoldSeconds"/>、それ以外は null（＝従来の
     /// <see cref="BaserunningCoefficients.OutfieldTransferSeconds"/>）。判定（<see cref="Margin(Player,int,HomePlaySituation,FieldGeometry,BaserunningCoefficients,in BasePlayParams,double,double?)"/>）と
-    /// 絵（<c>TimelineBuilder.AppendBackHomeThrows</c>）が同じ秒を使うための単一ソース。タッチアップの送球には使わない。
+    /// 絵（<c>TimelineBuilder.AppendBackHomeThrows</c>）が同じ秒を使うための単一ソース。犠飛のタッチアップの本塁送球も
+    /// 同じ秒（issue #2225 案A'）。
     /// </summary>
     public static double? OutfieldHomeHoldSeconds(HomePlaySituation s, BaserunningCoefficients c)
         => IsOutfield(s) ? c.HomeThrowHoldSeconds : null;
@@ -570,9 +571,12 @@ public static class HomePlayResolver
 
     /// <summary>犠飛のタッチアップ用レース係数束（本塁へ還す想定）。送球先=本塁・タッチ=HomeTagSeconds、
     /// バイアス/幅はタッチアップ固有（<see cref="BaserunningCoefficients.TagUpSuccessBias"/> /
-    /// <see cref="BaserunningCoefficients.TagUpMarginScale"/>）。</summary>
+    /// <see cref="BaserunningCoefficients.TagUpMarginScale"/>）。外野で捕ったフライは本塁レースと同じ持ち替え
+    /// （<see cref="BaserunningCoefficients.HomeThrowHoldSeconds"/>）と外野用の校正項
+    /// （<see cref="BaserunningCoefficients.TagUpOutfieldSuccessBias"/>）を使う（issue #2225 案A'）。</summary>
     public static BasePlayParams TagUpHomeParams(BaserunningCoefficients c)
-        => new(4, new Vector3D(0, 0, 0), c.HomeTagSeconds, c.TagUpSuccessBias, c.TagUpMarginScale);
+        => new(4, new Vector3D(0, 0, 0), c.HomeTagSeconds, c.TagUpSuccessBias, c.TagUpMarginScale,
+            c.HomeThrowHoldSeconds, c.TagUpOutfieldSuccessBias);
 
     /// <summary>タッチアップ（二塁→三塁）のレース係数束（design-14 P3-11）。送球先=三塁・タッチは三塁レースと
     /// 同軸（<see cref="BaserunningCoefficients.ThirdTagSeconds"/>）、幅はタッチアップ共通、バイアスだけ塁固有。</summary>
@@ -595,11 +599,15 @@ public static class HomePlayResolver
         => s.BallFieldedAtSeconds
            + RunnerClock.SegmentSeconds(runner, c.AbilityEffect, fromBase, toBase, TagUpContextOf(runner, c), field);
 
-    /// <summary>タッチアップ到達の margin[s]（守備所要−走者所要＋バイアス）。塁は <paramref name="p"/> で指定。</summary>
+    /// <summary>タッチアップ到達の margin[s]（守備所要−走者所要＋バイアス）。塁は <paramref name="p"/> で指定。
+    /// 外野の持ち替えと校正項は本塁レースと同じ決め方（<see cref="HoldAndBias"/>・issue #2225 案A'）。</summary>
     public static double TagUpMargin(
         Player runner, int fromBase, HomePlaySituation s, FieldGeometry field, BaserunningCoefficients c, in BasePlayParams p)
-        => DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c)
-           - TagUpRunnerTimeSeconds(runner, fromBase, p.TargetBase, s, field, c) + p.SuccessBias;
+    {
+        var (transfer, bias) = HoldAndBias(s, p, null);
+        return DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c, transfer)
+               - TagUpRunnerTimeSeconds(runner, fromBase, p.TargetBase, s, field, c) + bias;
+    }
 
     /// <summary>タッチアップ生還成功確率（走塁と同式の logistic）。塁は <paramref name="p"/> で指定。</summary>
     public static double TagUpSuccessProbability(
@@ -615,9 +623,10 @@ public static class HomePlayResolver
         // 送球1本の逸れ（issue #859。ResolveRace と同じ）。
         var (scatter, noise) = SampleThrowScatter(s.ThrowerThrowAccuracy, c, rng);
         // TagUpMargin と同じ式・同じ加算順に、逸れのゆらぎを足す（出遅れの扱いは ResolveRace と同じ）。
-        var defenseMinusRunner = DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c)
+        var (transfer, bias) = HoldAndBias(s, p, null);
+        var defenseMinusRunner = DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c, transfer)
             - TagUpRunnerTimeSeconds(runner, fromBase, p.TargetBase, s, field, c);
-        return DrawRace(defenseMinusRunner + noise + p.SuccessBias, p.MarginScale, defenseMinusRunner + Math.Max(0.0, noise),
+        return DrawRace(defenseMinusRunner + noise + bias, p.MarginScale, defenseMinusRunner + Math.Max(0.0, noise),
             QuickHandlingSeconds(s, p.TargetPoint, c), rng, scatter);
     }
 

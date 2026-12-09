@@ -697,8 +697,15 @@ public sealed record BaserunningCoefficients
     /// Issue #1139 で本塁タッチ秒を共有する <see cref="HomeTagSeconds"/> を 0.12→0.28（+0.16）にした分を
     /// さらに差し引いて 1.50 → 1.34（同じ作法。margin は不変＝帯は動かない）。
     /// issue #1870 案C で <see cref="HomeTagSeconds"/> を 0.28→0.45（+0.17）にした分も引いて 1.34 → 1.17
-    /// （タッチアップの下駄そのものは #2225 で扱う）。</summary>
+    /// （タッチアップの下駄そのものは #2225 で扱う）。
+    /// issue #2225 案A' 以降、外野で捕ったフライ（＝犠飛のほぼすべて）は <see cref="TagUpOutfieldSuccessBias"/> を使い、
+    /// この値は内野で捕った球のタッチアップだけが読む。</summary>
     public double TagUpSuccessBias { get; init; } = 1.17;
+    /// <summary>外野で捕ったフライのタッチアップ（本塁）の校正項[s]（issue #2225 案A'・2026-12-09 オーナー決定）。
+    /// 本塁レース（#1870 案A）と同じく、外野手の捕球→送球を <see cref="HomeThrowHoldSeconds"/>（1.00秒）で数え、
+    /// 延ばした秒（1.00−<see cref="OutfieldTransferSeconds"/> 0.60＝0.40）を <see cref="TagUpSuccessBias"/> から引いた値
+    /// （1.17−0.40＝0.77）。守備50なら判定の margin は移す前と同じ＝帯は動かない。</summary>
+    public double TagUpOutfieldSuccessBias { get; init; } = 0.77;
 
     // === 犠飛以外のタッチアップ（一塁→二塁 / 二塁→三塁, design-14 P3-11）===
     // 犠飛（三塁→本塁）と同じ機構を目標塁だけ替えて使う（走者の式・幅は共有し、塁固有はバイアスだけ分離）。
