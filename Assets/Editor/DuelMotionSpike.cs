@@ -2273,10 +2273,10 @@ namespace KokoSim.EditorTools
         private static void RunRunnerArriveProbeMenu() => RunRunnerArriveProbe();
 
         /// <summary>
-        /// 頭から突っ込む帰塁（牽制の帰塁）に使う**切り取り位置**を実測する。
+        /// 頭から突っ込む帰塁に使う**切り取り位置**を実測する。
         ///
         /// <see cref="RunRunnerArriveProbe"/> は「塁に触る瞬間」だけを出すので、
-        /// <c>Sliding_Type02_Succ</c> は「触るまで 1.34s」としか分からない。牽制の帰塁レッグは
+        /// <c>Sliding_Type02_Succ</c> は「触るまで 1.34s」としか分からない。短い帰塁レッグは
         /// 0.5〜0.75s しか無いので、**そのうち何秒ぶんを見せれば頭から突っ込む形になるか**＝
         /// 収録のどこから再生すればいいかを決める必要がある（design-18 §4.5-⑬「収録の要らない
         /// 芝居は尺でなく補正窓で消す」の、窓の端を実測で決める作業）。

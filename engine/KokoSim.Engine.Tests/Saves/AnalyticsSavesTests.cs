@@ -35,7 +35,7 @@ public sealed class AnalyticsSavesTests
         var ctx = new GameContext { TieBreakEnabled = true, StadiumId = "jingu" };
         if (eventful) ctx = ctx with
         {
-            Baserunning = ctx.Baserunning with { PickoffBaseProb = 0.1, DropThirdStrikeReachProb = 0.5 },
+            Baserunning = ctx.Baserunning with { DropThirdStrikeReachProb = 0.5 },
             Fielding = ctx.Fielding with { ErrorBaseProb = 0.1 },
         };
         var brain = new AiTacticsBrain(
@@ -76,8 +76,9 @@ public sealed class AnalyticsSavesTests
     public void RoundTrip_KeepsEveryRecord()
     {
         var store = Store(40);
-        // 材料がそろっている試合で比べる（どれかが空なら往復を確かめたことにならない）。
-        Assert.True(store.Games.Any(g => g.BaseRunning.Count > 0) && store.Games.Any(g => g.RunnerOuts.Count > 0)
+        // 材料がそろっている試合で比べる（どれかが空なら往復を確かめたことにならない）。打席の外の走塁アウトは
+        // 牽制をなくして（#2154）から試合ではまれ＝RoundTrip_KeepsRareFields で直接確かめる。
+        Assert.True(store.Games.Any(g => g.BaseRunning.Count > 0)
             && store.Games.Any(g => g.Fielding.Count > 0) && store.Games.All(g => g.Runs.Count > 0 && g.Header.Spins.Count > 0 && g.Header.Releases.Count > 0));
         // 未決着の打席は RoundTrip_KeepsRareFields。
         Assert.Contains(store.Games, g => g.PlateAppearances.Any(p => p.Pitches.Any(x => x.Sign is not null)));
@@ -116,6 +117,11 @@ public sealed class AnalyticsSavesTests
             Header = g0.Header with { SchoolId = 5, OpponentId = GameEventHeader.UnknownOpponent, OpponentLinked = false, StadiumId = null, OpponentName = "\"改行\n" },
             PlateAppearances = new[] { odd },
             Fielding = new[] { new FieldingEvent(-1, true, null, null, null) },
+            RunnerOuts = new[]
+            {
+                new RunnerOutRecord(0, 2, true, 11, 22, RunnerOutKind.HitAndRun),
+                new RunnerOutRecord(-1, 1, false, null, null, RunnerOutKind.SqueezeRundown),
+            },
         }));
         Assert.Equal(Dump(store), Dump(Reload(store).Analytics));
     }

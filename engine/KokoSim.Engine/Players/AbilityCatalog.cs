@@ -172,7 +172,7 @@ public static class AbilityCatalog
         }), new[] { "PitchSlot.Sharpness" }),
 
         // ── 隠し能力（§4.7） ──
-        // 投手センス（issue #1472）: 配球の選び方・盗塁の読み・牽制。全選手が持つが、効くのはマウンドにいる投手だけ。
+        // 投手センス（issue #1472）: 配球の選び方・盗塁の読み。全選手が持つが、効くのはマウンドにいる投手だけ。
         A("pitcher_sense", "投手:投手センス", AbilityScope.Pitchers, AbilityEntry.Pitching,
             (p, v) => p with { PitcherSense = Disp(v) }, new[] { "Player.PitcherSense" }, AbilityVisibility.Hidden),
         // エクステンション（issue #1975）: 投法の中心からのリリースの前後のずれ。物差しの外の物理量＝値は生成のσ単位

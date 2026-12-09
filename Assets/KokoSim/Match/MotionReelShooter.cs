@@ -24,7 +24,7 @@ namespace KokoSim.Unity.Match
     /// スイングが丸ごと落ちる。毎フレーム輪（<see cref="PreRollFrames"/> コマ）へ入れ続け、種類が判った
     /// 時点で輪の中身を先に書き出す。
     ///
-    /// <b>なぜ確率を持ち上げるか</b>: 牽制 0.05・暴投 0.0012・捕逸 0.0008・振り逃げ 0.001 は素の試合では
+    /// <b>なぜ確率を持ち上げるか</b>: 暴投 0.0012・捕逸 0.0008・振り逃げ 0.001 は素の試合では
     /// 出ない（<see cref="MidPaPlayShooter"/> と同じ理由）。<see cref="MatchLiveController.CaptureContextOverride"/>
     /// で撮影中のこのプロセスだけ差し替える＝本番の乱数順・統計帯には触れない。
     ///
@@ -64,8 +64,6 @@ namespace KokoSim.Unity.Match
             ("bunt",         "バント"),
             ("steal-safe",   "盗塁成功"),
             ("steal-out",    "タッチアウト（盗塁死）"),
-            ("pickoff",      "牽制"),
-            ("pickoff-out",  "牽制死"),
             ("wild-pitch",   "暴投・捕逸"),
             ("drop-third",   "振り逃げ"),
             ("strikeout",    "三振"),
@@ -125,8 +123,6 @@ namespace KokoSim.Unity.Match
         private static GameContext Boost(GameContext ctx)
         {
             var b = ctx.Baserunning;
-            if (!_already.Contains("pickoff") || !_already.Contains("pickoff-out"))
-                b = b with { PickoffBaseProb = 0.35, PickoffMaxProb = 0.70 };   // 既定 0.05 / 0.08
             if (!_already.Contains("wild-pitch"))
                 b = b with { WildPitchProb = 0.06, PassedBallProb = 0.06 };     // 既定 0.0012 / 0.0008
             if (!_already.Contains("drop-third"))
@@ -230,7 +226,7 @@ namespace KokoSim.Unity.Match
                         // まだ撮れていない稀プレーを**強制で出す**（設計書17 §6.1・ForcedOutcome）。
                         // 確率を上げて起きるまで待つ必要は無く、該当ゲートの抽選を1.0へ寄せて1打席で出す。
                         // 強制した試合は HasForcedOutcomes が立って digest・統計から自動的に外れる。
-                        // ⚠ 走塁系（牽制・重盗）は**走者一塁・二塁空き**でしか効かないので状況を見て予約する。
+                        // ⚠ 走塁系（重盗）は**走者一塁・二塁空き**でしか効かないので状況を見て予約する。
                         var want = NextForced();
                         if (want != ForcedOutcome.None) _ctrl.ForceNextForCapture(want);
 
@@ -337,10 +333,6 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private ForcedOutcome NextForced()
         {
-            // 走塁系は走者一塁・二塁空きが要る（GameEngine の ForcesStealAttempt の分岐）。
-            if (_ctrl.CanForceStealPlayForCapture && !_done.Contains("pickoff-out"))
-                return ForcedOutcome.PickoffOut;
-
             // 打席で完結する稀プレー。塁状況を問わない。
             if (!_done.Contains("wild-pitch")) return ForcedOutcome.WildPitch;
             if (!_done.Contains("drop-third")) return ForcedOutcome.DroppedThirdStrike;
@@ -364,7 +356,6 @@ namespace KokoSim.Unity.Match
                 var slug = mid switch
                 {
                     "steal" => res == "盗塁死" ? "steal-out" : "steal-safe",
-                    "pickoff" => res == "牽制死" ? "pickoff-out" : "pickoff",
                     "battery-miss" => "wild-pitch",
                     "drop-third" => "drop-third",
                     _ => null,

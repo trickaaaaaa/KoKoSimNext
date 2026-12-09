@@ -37,8 +37,6 @@ public sealed record StealAttemptEvent(
 /// <summary>打席の外の走塁アウトの種類（盗塁死は <see cref="StealAttemptEvent"/> に載る）。</summary>
 public enum RunnerOutKind
 {
-    /// <summary>牽制死。</summary>
-    Pickoff,
     /// <summary>エンドランの空振りで刺された。</summary>
     HitAndRun,
     /// <summary>スクイズを外されて挟殺された。</summary>
@@ -47,7 +45,7 @@ public enum RunnerOutKind
 
 /// <summary>
 /// 盗塁死を除く、打席の外の走塁アウト1つ（設計書24 §9・issue #1909）。打席ログのアウト＋盗塁死＋これで投手のアウト数になる。
-/// <see cref="PitchNumber"/> はその打席の何球目か（牽制死は次に投げるはずだった球）。観測専用。
+/// <see cref="PitchNumber"/> はその打席の何球目か。観測専用。
 /// </summary>
 public sealed record RunnerOutEvent(
     int Inning, bool IsTop, int LogIndex, int PitchNumber, RunnerOutKind Kind,

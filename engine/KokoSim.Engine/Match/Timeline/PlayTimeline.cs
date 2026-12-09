@@ -172,14 +172,14 @@ public sealed record RunnerLeg
     /// </summary>
     public bool Force { get; init; }
     /// <summary>
-    /// 表示専用（issue #524）: このレッグが帰塁（いま占有している塁へ戻るレッグ）か。牽制の走者レッグで
-    /// true になる（<see cref="TimelineBuilder.BuildPickoff"/>）。盗塁・進塁のレッグは常に false。
+    /// 表示専用（issue #524）: このレッグが帰塁（いま占有している塁へ戻るレッグ）か。タッチアップ待ち・
+    /// エンドランの戻りなど、元の塁へ戻る走者レッグで true になる。盗塁・進塁のレッグは常に false。
     /// 判定・帯には無関係＝到達演技の選択（頭から突っ込む）にのみ使う。
     /// </summary>
     public bool Returning { get; init; }
     /// <summary>
     /// 表示専用（issue #1765）: 外野への単打で一塁を回った打者走者が、返球が内野へ戻ったあと一塁へ歩いて戻るレッグ。
-    /// 帰塁（<see cref="Returning"/>＝牽制で頭から戻る）とは別物＝到達演技（滑り込み）を出さず、守備ビューの
+    /// 帰塁（<see cref="Returning"/>＝頭から戻る）とは別物＝到達演技（滑り込み）を出さず、守備ビューの
     /// 「まだ見るもの」の終わりにも数えない。判定・帯には無関係。
     /// </summary>
     public bool WalkBack { get; init; }

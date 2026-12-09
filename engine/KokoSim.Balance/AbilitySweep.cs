@@ -165,7 +165,7 @@ public static class AbilitySweep
         // 走塁（進塁の判断）は、走力50の均一チームでは差が得点に出ない（台帳の baserunning は動かない）。走力80の走者で測る。
         C("baserunning_fast", "走塁（走力80の走者）", AbilityScope.AllPlayers, (p, v) => p with { Baserunning = Disp(v) },
             prelude: p => p with { Speed = HighLevel - AbilityScale.Delta }),
-        // 投手センスの盗塁の読み・牽制（#1989）: 均一チームは誰も盗塁しない。相手に走力80・盗塁80の走者を置いて測る。
+        // 投手センスの盗塁の読み（#1989）: 均一チームは誰も盗塁しない。相手に走力80・盗塁80の走者を置いて測る。
         C("pitcher_sense_vs_runners", "投手:投手センス（相手が走力80・盗塁80）", AbilityScope.Pitchers,
             (p, v) => p with { PitcherSense = Disp(v) },
             opponentPrelude: p => p with { Speed = HighLevel - AbilityScale.Delta, Steal = HighLevel - AbilityScale.Delta }),

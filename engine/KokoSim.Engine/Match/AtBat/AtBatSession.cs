@@ -30,7 +30,7 @@ public readonly record struct PitchResolution(bool EndsPlateAppearance, bool Squ
 /// 従来の密ループと <b>打席結果・消費RNG・球数まで完全一致</b>する。1球内のRNG消費順（配球→散布→打者判断
 /// →コンタクト→守備）は現行と1ビットも変えない。yield（球間の采配窓）は乱数を消費しない。</para>
 ///
-/// <para>Phase A では通常打席の投球ループだけを担う。バント/スクイズ/盗塁/牽制/敬遠は GameEngine 側の
+/// <para>Phase A では通常打席の投球ループだけを担う。バント/スクイズ/盗塁/敬遠は GameEngine 側の
 /// 従来経路のまま温存する（統一は Phase D）。</para>
 /// </summary>
 public sealed class AtBatSession
@@ -266,7 +266,7 @@ public sealed class AtBatSession
         _runnersNow = basesNow is null
             ? (_firstBaseRunner, _secondBaseRunner, _thirdBaseRunner)
             : (basesNow.First, basesNow.Second, basesNow.Third);
-        // 打席の頭で決めたスクイズの間に三塁走者が居なくなった（同じ打席の本盗・牽制死など）: 還す走者が居ないので
+        // 打席の頭で決めたスクイズの間に三塁走者が居なくなった（同じ打席の重盗の本盗など）: 還す走者が居ないので
         // 送りバントとして転がす（以前は打席頭の走者＝もう塁に居ない走者でスクイズを解いていた）。
         if (battingOverride == Tactics.PitchBattingOverride.Squeeze && thirdRunnerOverride is null
             && basesNow is not null && basesNow.Third is null)

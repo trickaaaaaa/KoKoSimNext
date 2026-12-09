@@ -13,11 +13,11 @@ using UnityEngine;
 namespace KokoSim.UnityEditorTools
 {
     /// <summary>
-    /// 【開発用・エディタ限定】盗塁・牽制の送球で捕手／投手が的（二塁・一塁等）を向いて
+    /// 【開発用・エディタ限定】盗塁の送球で捕手が的（二塁）を向いて
     /// 投げ始めているかの確認撮影（issue #511）。<see cref="DuelThrowFacingShot"/> と同じ物差し
-    /// （<c>DuelStageRig.FieldThrowDiagForCapture</c> の実測）だが、盗塁・牽制は
+    /// （<c>DuelStageRig.FieldThrowDiagForCapture</c> の実測）だが、盗塁は
     /// <see cref="Playback.PlaybackSamples"/> に収録が無い（打球が出ないプレー）ので、
-    /// <see cref="TimelineBuilder.BuildSteal"/>/<see cref="TimelineBuilder.BuildPickoff"/> で直接組む。
+    /// <see cref="TimelineBuilder.BuildSteal"/> で直接組む。
     /// </summary>
     public static class DuelStealThrowFacingShot
     {
@@ -118,14 +118,11 @@ namespace KokoSim.UnityEditorTools
             var field = new FieldGeometry();
             var runner = new Player { Speed = 80, Steal = 75 };
             var catcher = new Player { Position = FieldPosition.Catcher, ArmStrength = 60 };
-            var pitcher = new Player { Position = FieldPosition.Pitcher, ArmStrength = 55 };
 
             yield return ("steal2nd-safe", PlayTimelineAdapter.ToPlaybackPlay(
                 TimelineBuilder.BuildSteal(runner, catcher, StealResult.Safe, c, field)));
             yield return ("steal2nd-out", PlayTimelineAdapter.ToPlaybackPlay(
                 TimelineBuilder.BuildSteal(runner, catcher, StealResult.CaughtStealing, c, field)));
-            yield return ("pickoff1st-out", PlayTimelineAdapter.ToPlaybackPlay(
-                TimelineBuilder.BuildPickoff(runner, pitcher, "first", true, c, field)));
         }
 
         private static void AimAtThrower(DuelStageRig rig, PlaybackPlay play, ThrowPlan p, float t)

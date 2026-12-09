@@ -12,7 +12,7 @@ using Xunit;
 namespace KokoSim.Engine.Tests.Match.Game;
 
 /// <summary>
-/// 打席の途中の走者アウト（盗塁死・牽制死・スクイズ挟殺・エンドラン憤死）で3アウトになった直後、
+/// 打席の途中の走者アウト（盗塁死・スクイズ挟殺・エンドラン憤死）で3アウトになった直後、
 /// 次の半回の最初の打席の采配窓で交代パネルの攻守判定が正しいこと（issue #1050）。
 /// 旧実装は局面スナップショット（塁・アウト・表裏）を打席の決着時にしか更新せず、打席未決着で半回を
 /// 抜ける経路では前の半回のまま残っていた＝守備側が「攻撃中」と判定され代打・代走しか出せなかった。
@@ -27,14 +27,6 @@ public sealed class MidPaThirdOutSideJudgementTests
         var seen = RunUntilMidPaThirdOut(TwoOutsOnFirst, prog =>
             prog.SetStealAttempt(offenseIsAway: true, StartType.Normal, StealTarget.Second));
         Assert.True(seen > 0, "2アウトの盗塁死が一度も起きない");
-    }
-
-    [Fact]
-    public void PickedOff_ThirdOut_NextHalfFirstPitchWindow_JudgesSidesCorrectly()
-    {
-        var seen = RunUntilMidPaThirdOut(TwoOutsOnFirst, prog => prog.ForceNext(ForcedOutcome.PickoffOut),
-            forceBeforeFirstWindow: true);
-        Assert.True(seen > 0, "2アウトの牽制死が一度も起きない");
     }
 
     [Fact]
@@ -84,16 +76,14 @@ public sealed class MidPaThirdOutSideJudgementTests
     /// 最初の打席の采配窓で <paramref name="arm"/>（盗塁予約等）を仕掛けて1球進め、その球で打席未決着のまま
     /// 3アウトになったら、次の半回の最初の打席の最初の采配窓まで進めて攻守判定を確かめる。成立した回数を返す。
     /// </summary>
-    private static int RunUntilMidPaThirdOut(ScenarioStart start, Action<MatchProgression> arm,
-        bool forceBeforeFirstWindow = false, int seeds = 60)
+    private static int RunUntilMidPaThirdOut(ScenarioStart start, Action<MatchProgression> arm, int seeds = 60)
     {
         var seen = 0;
         for (ulong seed = 1; seed <= (ulong)seeds; seed++)
         {
             var prog = new MatchProgression(Team("A"), Team("H"),
                 new GameContext { CaptureTimelines = true, CapturePitches = true }, seed, start);
-            if (forceBeforeFirstWindow) arm(prog);
-            var armed = forceBeforeFirstWindow;
+            var armed = false;
 
             // 最初の打席が決着しないまま半回が変わったか（＝打席途中の走者アウトで3アウト）。
             var midPaThirdOut = false;
@@ -108,7 +98,7 @@ public sealed class MidPaThirdOutSideJudgementTests
                     continue;   // 同じ打席の続き
                 }
                 // 半回が変わった最初の窓: 直前の球が打席を終わらせていなければ打席途中の3アウト
-                // （牽制死は球を投げない＝LastPitch なし。スクイズ挟殺の球は挟殺前のアウト数で観測される）。
+                // （スクイズ挟殺の球は挟殺前のアウト数で観測される）。
                 midPaThirdOut = ab.PitchNumberInPa == 1
                     && (prog.LastPitch is null || prog.LastPitch is { EndsPlateAppearance: false });
                 break;

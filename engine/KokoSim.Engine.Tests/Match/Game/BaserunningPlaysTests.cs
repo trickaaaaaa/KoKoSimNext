@@ -658,56 +658,6 @@ public sealed class BaserunningPlaysTests
         Assert.Null(bases.Third);
     }
 
-    // --- 牽制アウト／離塁刺殺（design-14 P1-5）: 既定オフでは rng 消費ゼロ・常に不発 ---
-
-    [Fact]
-    public void Pickoff_Disabled_NeverFires()
-    {
-        // 既定は issue #402 で正値化されたため、無効ゲートは明示的に 0 を指定して検証する。
-        var off = C with { PickoffBaseProb = 0.0 };
-        for (ulong seed = 0; seed < 300; seed++)
-        {
-            var runner = new Player { Steal = 95 };
-            var pitcher = new Player { Mental = 5 };
-            Assert.False(PickoffResolver.Resolve(runner, pitcher, off, new Xoshiro256Random(seed)));
-        }
-    }
-
-    [Fact]
-    public void Pickoff_Rate_RisesWithRunnerLead_FallsWithPitcherSense()
-    {
-        double Rate(int steal, int sense, int trials = 3000, ulong seed = 21)
-        {
-            var coeff = C with { PickoffBaseProb = 0.03 };
-            var rng = new Xoshiro256Random(seed);
-            var runner = new Player { Steal = steal };
-            var pitcher = new Player { PitcherSense = sense };
-            var hits = 0;
-            for (var i = 0; i < trials; i++)
-                if (PickoffResolver.Resolve(runner, pitcher, coeff, rng)) hits++;
-            return (double)hits / trials;
-        }
-
-        Assert.True(Rate(90, 50) > Rate(20, 50), "走者Stealのリードで牽制率が上がらない");
-        Assert.True(Rate(50, 20) > Rate(50, 90), "投手センスで牽制率が下がらない（issue #1472）");
-    }
-
-    [Fact]
-    public void Pickoff_Enabled_ChangesOutcomesForStealHeavyTeams()
-    {
-        Team Brainy(string name) => FastTeam(name) with { Tactics = new StandardTacticsBrain(new TacticsCoefficients()) };
-        var off = new GameContext { Baserunning = C with { PickoffBaseProb = 0.0 } }; // 明示的に0で対比（既定は #661 でオフ）
-        var on = new GameContext { Baserunning = C with { PickoffBaseProb = 0.08 } };
-        var differs = false;
-        for (ulong s = 0; s < 40 && !differs; s++)
-        {
-            var a = GameEngine.Play(Brainy("A"), Brainy("H"), off, new Xoshiro256Random(s));
-            var b = GameEngine.Play(Brainy("A"), Brainy("H"), on, new Xoshiro256Random(s));
-            differs = a.TotalRuns != b.TotalRuns || a.AwayTactics.StealAttempts != b.AwayTactics.StealAttempts;
-        }
-        Assert.True(differs, "牽制を有効化しても試合結果が一切変わらない");
-    }
-
     // --- 一・三塁の重盗（design-14 P1-4）: 既定オフでは単独二盗と完全一致 ---
 
     [Fact]

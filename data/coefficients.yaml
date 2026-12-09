@@ -682,7 +682,7 @@ baserunning:
   battery_miss_outside_m: 0.25     # ゾーン外へこの距離[m]以上外れた球（大きく外れた球）は捕り損ねうる
   # 盗塁（設計書02 §4.2）: すべて秒の時間軸で校正（🟡 設計書07で実タイムに合わせ込む）
   steal_lead_distance_m: 23.5
-  steal_held_at_first_lead_reduction_m: 0.1  # 一塁手がベースに付いている（RunnerAlignment・issue #2122）ときの二盗の残り距離への加算。#2169 で 1.0→0.1（1.0 では盗塁の試みが1チーム0.22回/試合で帯 1.0〜2.0 を割った・2026-12-08 オーナー判断）。牽制そのもの（pickoff_base_prob）は変えない（issue #661）
+  steal_held_at_first_lead_reduction_m: 0.1  # 一塁手がベースに付いている（RunnerAlignment・issue #2122）ときの二盗の残り距離への加算。#2169 で 1.0→0.1（1.0 では盗塁の試みが1チーム0.22回/試合で帯 1.0〜2.0 を割った・2026-12-08 オーナー判断）
   catch_throw_distance_m: 38.8
   steal_reaction_intercept: 0.95   # スタート遅延[s] = intercept − steal×slope。issue #838 で 0.90→0.95（傾き倍化に合わせ、平均的な走者の遅延を 0.70→0.55 へ）
   steal_reaction_slope: 0.008   # issue #838: 盗塁能力の差が秒に出るよう倍化（盗塁50の遅延は 0.95−0.40＝0.55）
@@ -700,10 +700,6 @@ baserunning:
   steal_third_lead_m: 6.0          # 三盗の二塁走者のリード[m]（issue #949）。走る距離＝塁間27.43m−これ。旧 steal_third_success_bias −0.35（判定にだけ効き絵に出ない補正）を撤去し物理だけで決める。「同じ走力・同じ捕手で二盗より少し下」に校正（起票時の3〜4mでは二盗の4〜6割にしかならず、監督決定で6.0mに改訂・2026-11-14）
   steal_home_distance_m: 21.5      # 三塁走者が本塁を突くときの残り距離[m]（issue #637）。三塁→本塁27.43mからリード約6mを引く。単独本盗は採用しない（issue #788）ので一・三塁重盗の絵の到達時刻にだけ使う
   double_steal_third_break_prob: 0.12  # 一・三塁重盗（design-14 P1-4）: 三塁走者も同時スタート（2026-07-17校正・#1275 で 0.4→0.12＝二盗の企図を目標の約6倍へ上げた結果 重盗が 0.017→0.118/試合に増え、参考帯 0〜0.05 を超えたので企図に対する割合を絞った）
-  pickoff_base_prob: 0.0           # 牽制アウト（design-14 P1-5）の基準確率。issue #661 でオフ（0.05→0）＝牽制は盗塁企図の球にしか出ず、映った瞬間に盗塁が読めるため。0の間は判定も絵も出ない
-  pickoff_runner_lead_slope: 0.0015
-  pickoff_pitcher_sense_slope: 0.001
-  pickoff_max_prob: 0.08
   # 送球の逸れ（捕手の盗塁送球, issue #841）: 送球精度から決まる散布σ（FielderAttributes.ThrowScatterSigmaCm）を
   # ThrowScatterModel で2次元正規分布へサンプリングし、横・浮き・ショートバウンドをそれぞれ重みづけて受け手の
   # タッチ/捕球までの秒へ加算する。受け手の捕球能力(Catching)で縮む。

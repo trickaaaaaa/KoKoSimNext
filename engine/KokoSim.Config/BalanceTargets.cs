@@ -65,7 +65,6 @@ public sealed record GameTargets
 public sealed record GameTacticsTargets
 {
     public required Band RunsPerTeam { get; init; }
-    public Band PickoffPerGame { get; init; } = new(0.0, 0.05);
     public Band IntentionalWalkPerGame { get; init; } = new(0.01, 0.3);
     public Band DoubleStealThirdBreakPerGame { get; init; } = new(0.0, 0.05);
     /// <summary>単独盗塁（二盗・三盗・本盗計）の企図/試合。issue steal-thresholds-unreachable（2026-08-27）:
@@ -389,7 +388,6 @@ public static class BalanceTargetsLoader
         return new GameTacticsTargets
         {
             RunsPerTeam = g.RunsPerTeam!.ToBand(),
-            PickoffPerGame = g.PickoffPerGame?.ToBand() ?? d.PickoffPerGame,
             IntentionalWalkPerGame = g.IntentionalWalkPerGame?.ToBand() ?? d.IntentionalWalkPerGame,
             DoubleStealThirdBreakPerGame = g.DoubleStealThirdBreakPerGame?.ToBand() ?? d.DoubleStealThirdBreakPerGame,
             StealAttemptPerGame = g.StealAttemptPerGame?.ToBand() ?? d.StealAttemptPerGame,
@@ -848,7 +846,6 @@ public static class BalanceTargetsLoader
     private sealed class GamesTacticsDto
     {
         public BandDto? RunsPerTeam { get; set; }
-        public BandDto? PickoffPerGame { get; set; }
         public BandDto? IntentionalWalkPerGame { get; set; }
         public BandDto? DoubleStealThirdBreakPerGame { get; set; }
         public BandDto? StealAttemptPerGame { get; set; }

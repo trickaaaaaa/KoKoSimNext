@@ -75,7 +75,7 @@ public sealed class GameRegressionTests
     }
 
     /// <summary>
-    /// design-14 第1段（P1）のうち敬遠・重盗・牽制は采配Brainが盗塁/敬遠を選ばない限り発火しないため、
+    /// design-14 第1段（P1）のうち敬遠・重盗は采配Brainが盗塁/敬遠を選ばない限り発火しないため、
     /// 両チームに StandardTacticsBrain を付与した専用シミュレーションで検証する（games_10k_tactics）。
     /// </summary>
     [Theory]
@@ -91,8 +91,6 @@ public sealed class GameRegressionTests
 
         Assert.True(targets.RunsPerTeam.Contains(s.AverageRunsPerTeam),
             $"（Brainつき）得点/チーム {s.AverageRunsPerTeam:F2} が帯外");
-        Assert.True(targets.PickoffPerGame.Contains(s.PickoffsPerGame),
-            $"牽制アウト/試合 {s.PickoffsPerGame:F3} が参考帯外");
         Assert.True(targets.IntentionalWalkPerGame.Contains(s.IntentionalWalksPerGame),
             $"敬遠/試合 {s.IntentionalWalksPerGame:F3} が参考帯外");
         Assert.True(targets.DoubleStealThirdBreakPerGame.Contains(s.DoubleStealThirdBreaksPerGame),

@@ -244,7 +244,7 @@ public static class MatchInvariants
     {
         var sb = new StringBuilder();
         sb.Append(FormattableString.Invariant($"{r.AwayName}|{r.HomeName}|{r.AwayRuns}-{r.HomeRuns}|IP{r.InningsPlayed}|TP{r.TotalPitches}|PC{r.PitcherChanges}|M{r.MercyEnded}\n"));
-        sb.Append(FormattableString.Invariant($"sub{r.AwaySubstitutions}/{r.HomeSubstitutions} dp{r.DoublePlayCount} fc{r.FieldersChoiceCount} d3{r.DroppedThirdStrikeCount} pk{r.PickoffCount} iw{r.IntentionalWalkCount} wp{r.WildPitchCount}\n"));
+        sb.Append(FormattableString.Invariant($"sub{r.AwaySubstitutions}/{r.HomeSubstitutions} dp{r.DoublePlayCount} fc{r.FieldersChoiceCount} d3{r.DroppedThirdStrikeCount} iw{r.IntentionalWalkCount} wp{r.WildPitchCount}\n"));
         sb.Append(FormattableString.Invariant($"A:{string.Join(",", r.AwayLineScore)} H:{string.Join(",", r.HomeLineScore)} hits{r.AwayHits}/{r.HomeHits} err{r.AwayErrors}/{r.HomeErrors}\n"));
         sb.Append(FormattableString.Invariant($"tac {r.AwayTactics} {r.HomeTactics}\n"));
         foreach (var e in r.Log)

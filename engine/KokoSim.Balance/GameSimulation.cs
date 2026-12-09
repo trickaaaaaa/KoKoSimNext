@@ -87,7 +87,6 @@ public static partial class GameSimulation
         public long TotalCatchErrorSecondRunner { get; init; }
         public long TotalCatchErrorSecondRunnerOutAtThird { get; init; }
         public long TotalCatchErrorSecondRunnerHeld { get; init; }
-        public long TotalPickoffs { get; init; }
         public long TotalIntentionalWalks { get; init; }
         public long TotalDoubleStealThirdBreaks { get; init; }
         public long TotalWildPitches { get; init; }
@@ -196,7 +195,6 @@ public static partial class GameSimulation
         public double DroppedThirdStrikePerGame => Games > 0 ? (double)TotalDroppedThirdStrike / Games : 0;
         public double ErrorExtraAdvancePerGame => Games > 0 ? (double)TotalErrorExtraAdvance / Games : 0;
         public double ErrorPlayRunnerOutsPerGame => Games > 0 ? (double)TotalErrorPlayRunnerOuts / Games : 0;
-        public double PickoffsPerGame => Games > 0 ? (double)TotalPickoffs / Games : 0;
         public double IntentionalWalksPerGame => Games > 0 ? (double)TotalIntentionalWalks / Games : 0;
         public double DoubleStealThirdBreaksPerGame => Games > 0 ? (double)TotalDoubleStealThirdBreaks / Games : 0;
         public double WildPitchesPerGame => Games > 0 ? (double)TotalWildPitches / Games : 0;
@@ -237,7 +235,7 @@ public static partial class GameSimulation
 
     /// <summary>
     /// <paramref name="useTacticsBrain"/>=true で両チームに <see cref="StandardTacticsBrain"/>（YAML係数駆動）を
-    /// 付与する（design-14 第1段の敬遠・重盗・牽制は采配Brainが盗塁/敬遠を選ばない限り発火しないため）。
+    /// 付与する（design-14 第1段の敬遠・重盗は采配Brainが盗塁/敬遠を選ばない限り発火しないため）。
     /// 既定 false は従来通り無指示＝Brainなしの試合（K/9・BB/9等の既存帯はこちらで校正済み、非破壊）。
     /// </summary>
     /// <param name="applyWeather">
@@ -301,7 +299,7 @@ public static partial class GameSimulation
         public readonly int[] Hist = new int[30];
         public long TotalRuns, TotalPitches, TotalInnings, TotalChanges, TotalHomePlayOuts, TotalThirdPlayOuts, TotalErrors;
         public long TotalDoublePlays;
-        public long TotalFc, TotalDropThird, TotalErrorExtra, TotalPickoffs, TotalIntentionalWalks, TotalDoubleSteal;
+        public long TotalFc, TotalDropThird, TotalErrorExtra, TotalIntentionalWalks, TotalDoubleSteal;
         public long TotalErrorRunnerOuts, TotalCeR2, TotalCeR2Out, TotalCeR2Held;
         public long TotalWildPitches;
         public long TotalStealAttempts, TotalStealSuccesses, TotalStealThirdAttempts, TotalStealThirdSuccesses;
@@ -350,7 +348,6 @@ public static partial class GameSimulation
             TotalCeR2 += r.CatchErrorSecondRunnerCount;
             TotalCeR2Out += r.CatchErrorSecondRunnerOutAtThird;
             TotalCeR2Held += r.CatchErrorSecondRunnerHeld;
-            TotalPickoffs += r.PickoffCount;
             TotalIntentionalWalks += r.IntentionalWalkCount;
             TotalDoubleSteal += r.DoubleStealThirdBreakCount;
             TotalWildPitches += r.WildPitchCount;
@@ -462,7 +459,6 @@ public static partial class GameSimulation
             TotalCeR2 += o.TotalCeR2;
             TotalCeR2Out += o.TotalCeR2Out;
             TotalCeR2Held += o.TotalCeR2Held;
-            TotalPickoffs += o.TotalPickoffs;
             TotalIntentionalWalks += o.TotalIntentionalWalks;
             TotalDoubleSteal += o.TotalDoubleSteal;
             TotalWildPitches += o.TotalWildPitches;
@@ -550,7 +546,6 @@ public static partial class GameSimulation
             TotalCatchErrorSecondRunner = TotalCeR2,
             TotalCatchErrorSecondRunnerOutAtThird = TotalCeR2Out,
             TotalCatchErrorSecondRunnerHeld = TotalCeR2Held,
-            TotalPickoffs = TotalPickoffs,
             TotalIntentionalWalks = TotalIntentionalWalks,
             TotalDoubleStealThirdBreaks = TotalDoubleSteal,
             TotalWildPitches = TotalWildPitches,
@@ -756,7 +751,6 @@ public static partial class GameSimulation
         sb.AppendLine(c, $"| 失策連鎖 | {s.ErrorExtraAdvancePerGame:F3} |");
         sb.AppendLine(c, $"| 失策の打席の走者アウト | {s.ErrorPlayRunnerOutsPerGame:F3} |");
         sb.AppendLine(c, $"| 捕球ミス×非フォース二塁走者（件数: 計/三塁で刺殺/二塁に留まる） | {s.TotalCatchErrorSecondRunner}/{s.TotalCatchErrorSecondRunnerOutAtThird}/{s.TotalCatchErrorSecondRunnerHeld} |");
-        sb.AppendLine(c, $"| 牽制アウト | {s.PickoffsPerGame:F3} |");
         sb.AppendLine(c, $"| 敬遠 | {s.IntentionalWalksPerGame:F3} |");
         sb.AppendLine(c, $"| 一・三塁重盗 | {s.DoubleStealThirdBreaksPerGame:F3} |");
         sb.AppendLine(c, $"| 暴投・パスボール | {s.WildPitchesPerGame:F3} |");

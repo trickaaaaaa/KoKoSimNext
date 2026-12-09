@@ -45,9 +45,6 @@ public static partial class TimelineBuilder
         }
         return list;
     }
-    /// <summary>牽制球のリリース→走者が帰塁を始めるまでの反応[s]（演出用の固定値）。
-    /// <see cref="PickoffResolver"/> は時間の勝負を持たない単発のベルヌーイ試行なので流用元が無い。</summary>
-    private const double PickoffReactionSeconds = 0.05;
     /// <summary>暴投・捕逸（issue #487）: 後逸から捕手が動き出すまでの反応[s]（演出用の固定値）。
     /// <see cref="BaserunningModel.ApplyBatteryMiss"/> は距離・速度を持たない無条件の進塁なので流用元が無い。</summary>
     private const double BatteryMissReactionSeconds = 0.10;
@@ -67,7 +64,7 @@ public static partial class TimelineBuilder
     private const double RundownReceiveFraction = 0.10;
     /// <summary>振り逃げ（issue #488）: 捕手が三振球を落としてから動き出すまでの反応[s]（演出用の固定値。
     /// <see cref="BaserunningCoefficients.DropThirdStrikeReachProb"/> は成否のみの単純なベルヌーイ試行で、
-    /// 暴投・牽制と同じく距離・速度を持たないため、絵の秒はここで新規に組む）。</summary>
+    /// 暴投と同じく距離・速度を持たないため、絵の秒はここで新規に組む）。</summary>
     private const double DropThirdStrikeReactionSeconds = 0.12;
     /// <summary>振り逃げ: 落球が転がって止まるまでの所要秒の下限・上限[s]。実際の秒は「送球が打者走者の一塁到達に
     /// 合う拾い時刻」から逆算して両端の間に収める（捕手は拾ったらすぐ投げる＝待ちを持ち替えでなく
@@ -482,113 +479,12 @@ public static partial class TimelineBuilder
         };
     }
 
-    /// <summary>牽制球のタイムライン（design-14 P1-5, issue #486）。乱数不使用——判定
-    /// （<see cref="PickoffResolver.Resolve"/>）は呼び出し元で既に確定済みの結果 <paramref name="pickedOff"/> を
-    /// 渡すだけで、ここでは新たな抽選をしない。
-    ///
-    /// <para><see cref="PickoffResolver"/> は <see cref="StealResolver"/> と違って「時間の勝負」を持たない
-    /// 単発のベルヌーイ試行（走者のリード・投手のセンスは確率にしか効かず、送球や帰塁の所要秒を一切持たない）。
-    /// そのため絵の秒（送球の飛翔時間・走者の帰塁時間）は投手の肩・走者の脚力から新規に組み、
-    /// タッチの前後関係だけを確定済みの <paramref name="pickedOff"/> と矛盾しないよう
-    /// <see cref="BaserunningCoefficients.TagSeconds"/>（盗塁と共通）で寄せる。</para>
-    ///
-    /// <para>判定結果に関わらず、牽制球が投じられた球は必ず呼び出す（2026-08-05 issue決定）。
-    /// アウト/セーフで呼び出しの有無を分岐させない・独自の間引きをしない＝呼び出し元の責務。</para></summary>
-    /// <param name="baseName">牽制の対象塁＝走者が現在占有している塁（"first"/"second"/"third"）。</param>
-    public static PlayTimeline BuildPickoff(
-        Player runner, Player pitcher, string baseName, bool pickedOff, BaserunningCoefficients c, FieldGeometry field)
-    {
-        var basePt = BasePoint(field, baseName);
-        var baseIndex = baseName switch { "second" => 2, "third" => 3, _ => 1 };
-        var receiver = baseName switch
-        {
-            "second" => FieldPosition.Shortstop, // 二塁カバーは遊撃手（BuildSteal の二盗送球と同じ約束）
-            "third" => FieldPosition.ThirdBase,
-            _ => FieldPosition.FirstBase,
-        };
-        var baseLabel = baseName switch { "second" => "二塁", "third" => "三塁", _ => "一塁" };
-
-        // 走者のリード位置（次塁方向へ HomeLeadDistanceM ぶん）。本塁クロスプレーの二次リードと同じ量を流用。
-        var leadPt = LeadPoint(field, baseIndex, c.HomeLeadDistanceM);
-
-        var flight = Distance(Mound, basePt) / pitcher.ToFielder(c.AbilityEffect).ThrowSpeedMps;
-        var naturalReturn = PickoffReactionSeconds + Distance(leadPt, basePt) / runner.ToFielder(c.AbilityEffect).SprintSpeedMps;
-        // 受け手が標準位置から人の脚力で塁へ入れる最短（走者・野手の脚を速度上限で縛る＝絵が人の脚力を超えない）。
-        var receiverStart = StandardStarts()[receiver];
-        var receiverMin = Distance(receiverStart, basePt) / new FielderAttributes().SprintSpeedMps;
-        // 送球の到達は、受け手が入ってから（＋0.15秒）・セーフなら走者が自然な脚で帰塁し切ってから（＋タッチ）。
-        // 足りない分は投げ始め（投手の振り向き・間）を遅らせて埋める＝飛翔は肩どおりのまま。
-        var throwT1 = Math.Max(flight, receiverMin + 0.15);
-        if (!pickedOff) throwT1 = Math.Max(throwT1, naturalReturn + c.TagSeconds);
-        var throwT0 = throwT1 - flight;
-        var runnerT1 = pickedOff
-            ? Math.Max(naturalReturn, throwT1 + c.TagSeconds)
-            : naturalReturn;
-        var resolvedAt = Math.Max(throwT1, runnerT1);
-
-        var ball = new List<BallSegment>();
-        if (throwT0 > 1e-6)
-        {
-            ball.Add(new BallSegment
-            {
-                Kind = BallSegmentKind.Carry, T0 = 0.0, T1 = throwT0, From = Mound, To = Mound,
-                FromRole = FieldPosition.Pitcher, ToRole = FieldPosition.Pitcher,
-            });
-        }
-        ball.Add(new BallSegment
-        {
-            Kind = BallSegmentKind.Throw, T0 = throwT0, T1 = throwT1, From = Mound, To = basePt,
-            FromRole = FieldPosition.Pitcher, ToRole = receiver, ToBase = baseName,
-        });
-        var moves = new[]
-        {
-            new FielderMove
-            {
-                Role = receiver, T0 = 0.0, T1 = Math.Max(0.3, throwT1 - 0.15), To = basePt, Task = FielderTask.CoverBase,
-            },
-        };
-        var runners = new[]
-        {
-            new RunnerLeg
-            {
-                Label = "走", T0 = PickoffReactionSeconds, T1 = runnerT1, From = leadPt, To = basePt,
-                // 牽制死は常にタッチプレー（Force既定false, issue #489）。盗塁死と同じくフォース概念が無い。
-                OutAtEnd = pickedOff, Runner = runner,
-                // 表示専用（issue #524）: 牽制の走者レッグは常に帰塁＝頭から突っ込む到達演技を選ばせる。
-                Returning = true,
-            },
-        };
-        // 判定イベント（Issue #260の表示条件を踏襲）: アウトは常時表示。セーフは際どさを未評価のため
-        // 積まない（盗塁と同じ扱い＝BuildSteal 参照）。
-        var judgements = pickedOff
-            ? new[] { new JudgementEvent { Label = "走", T = runnerT1, Kind = JudgementKind.Out } }
-            : System.Array.Empty<JudgementEvent>();
-        var captions = new[]
-        {
-            new TimelineCaption(0.0, $"牽制——{baseLabel}へ！"),
-            new TimelineCaption(resolvedAt, pickedOff ? "アウト！ 牽制死" : "セーフ！ 帰塁"),
-        };
-
-        return new PlayTimeline
-        {
-            Duration = resolvedAt + 1.0,
-            Result = pickedOff ? "牽制死" : "牽制",
-            ResolvedAt = resolvedAt,
-            FielderStarts = StandardStarts(),
-            Ball = ball,
-            Moves = moves,
-            Runners = runners,
-            Judgements = judgements,
-            Captions = captions,
-        };
-    }
-
     /// <summary>暴投・捕逸のタイムライン（design-14 P2-8, issue #487）。乱数不使用——進塁
     /// （<see cref="BaserunningModel.ApplyBatteryMiss"/>）は呼び出し元で既に確定済み（アウトが起こり得ない
     /// 無条件の全走者1つ進塁）で、ここでは進塁前の走者配置を走者ごとのレッグへ変換するだけ。
     ///
     /// <para>暴投（投手責）とパスボール（捕手責）は同じ絵で描く（2026-08-05 issue決定。engine 側に
-    /// 責任種別のフィールドを足さない）。<see cref="BuildPickoff"/> と同様、<see cref="BaserunningModel.ApplyBatteryMiss"/>
+    /// 責任種別のフィールドを足さない）。<see cref="BaserunningModel.ApplyBatteryMiss"/>
     /// は「時間の勝負」を持たないため、絵の秒（後逸したボールが転がる距離・捕手/走者の脚力）は新規に組む。</para></summary>
     /// <param name="first">進塁前の一塁走者（いなければ null）。進塁後は二塁への走者レッグになる。</param>
     /// <param name="second">進塁前の二塁走者（いなければ null）。進塁後は三塁への走者レッグになる。</param>
@@ -624,7 +520,7 @@ public static partial class TimelineBuilder
             + c.PopTransferSeconds * catcherAbility.TransferFactor(c.TransferFieldingSlope, c.TransferFactorMin);
 
         // 走者レッグ（design-14 P2-8: 全走者1つ進塁、三塁走者は生還）。ApplyBatteryMiss はアウトを作らない
-        // ため、判定オーバーレイ（Judgements）は積まない（盗塁・牽制の「セーフのみ際どさ未評価」と同じ扱い）。
+        // ため、判定オーバーレイ（Judgements）は積まない（盗塁の「セーフのみ際どさ未評価」と同じ扱い）。
         var runners = new List<RunnerLeg>();
         double? firstArrive = null, secondArrive = null;
         if (first is not null)
@@ -841,7 +737,7 @@ public static partial class TimelineBuilder
     /// 区別しない（成否は「出塁したか」の二択）ため、<b>このビルダーは打者が出塁した場合にだけ呼ばれる</b>
     /// ＝常に出塁の絵になる。
     ///
-    /// <para><see cref="BuildPickoff"/>/<see cref="BuildBatteryMiss"/> と同様、時間の勝負を持たない判定
+    /// <para><see cref="BuildBatteryMiss"/> と同様、時間の勝負を持たない判定
     /// なので、絵の秒（落球の転がり・捕手の反応/送球・打者走者の一塁到達）は新規に組む。出塁が確定済みの
     /// ため、送球到達は走者到達より先に見えないよう詰める（矛盾ガード。<see cref="GuardAgainstVerdict"/>
     /// と同じ「物理優先＋矛盾ガード」の考え方）。</para></summary>
@@ -893,7 +789,7 @@ public static partial class TimelineBuilder
             ToBase = "first",
         });
 
-        // 一塁カバー（BuildPickoff と同じ約束＝ベース付近に既に立っている想定の短い移動）。
+        // 一塁カバー（ベース付近に既に立っている想定の短い移動）。
         moves.Add(new FielderMove
         {
             Role = FieldPosition.FirstBase, T0 = 0.0, T1 = Math.Max(0.3, throwArrive - 0.15), To = firstPt,
@@ -935,7 +831,7 @@ public static partial class TimelineBuilder
             scoreAt = t1;
         }
 
-        // セーフは際どさを未評価のため判定オーバーレイは積まない（盗塁・牽制と同じ表示条件, Issue #59）。
+        // セーフは際どさを未評価のため判定オーバーレイは積まない（盗塁と同じ表示条件, Issue #59）。
         var captions = new List<TimelineCaption>
         {
             new(0.0, "振り逃げ——キャッチャーが弾いた！"),
@@ -960,7 +856,7 @@ public static partial class TimelineBuilder
     /// （<see cref="BuntResolver"/>/<see cref="SqueezeResolver"/>）は呼び出し元で既に確定済みの結果
     /// <paramref name="result"/> を渡すだけで、ここでは新たな抽選をしない。
     ///
-    /// <para><see cref="BuildPickoff"/>/<see cref="BuildBatteryMiss"/> と同様「時間の勝負」を持たない
+    /// <para><see cref="BuildBatteryMiss"/> と同様「時間の勝負」を持たない
     /// 判定（成否のみのベルヌーイ試行）なので、絵の秒（転がり・処理・送球）は新規に組まない。処理野手・
     /// 処理点・処理時刻は <paramref name="fielding"/>（<see cref="BuntResolver.RollFielding"/> の物理レース,
     /// issue #1092）をそのまま使い、送球は封殺の各枝と同じ <see cref="HomePlayResolver.ResolveThrowPath"/>
@@ -1386,7 +1282,7 @@ public static partial class TimelineBuilder
             captions.Add(new TimelineCaption(resolvedAt, safe
                 ? (result == BuntResult.FieldersChoice ? "セーフ！ 野選" : "セーフ！ 内野安打")
                 : "アウト——一塁で刺した"));
-            // セーフは際どさ未評価のため判定オーバーレイは積まない（盗塁・牽制と同じ表示条件, Issue #59）。
+            // セーフは際どさ未評価のため判定オーバーレイは積まない（盗塁と同じ表示条件, Issue #59）。
             if (!safe) judgements.Add(new JudgementEvent { Label = "打", T = resolvedAt, Kind = JudgementKind.Out });
         }
 

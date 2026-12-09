@@ -15,7 +15,7 @@ namespace KokoSim.Engine.Tests.Match.Timeline;
 /// <summary>
 /// フォース／タッチプレーの表示専用フラグ（issue #489）。<see cref="RunnerMove.Force"/> /
 /// <see cref="RunnerLeg.Force"/> が「一塁封殺・封殺の二塁・満塁の本塁封殺」の3種でだけ true になり、
-/// それ以外（本塁クロスプレー・盗塁死・牽制死・進塁レースでの走塁死）は既定の false（タッチ）のまま
+/// それ以外（本塁クロスプレー・盗塁死・進塁レースでの走塁死）は既定の false（タッチ）のまま
 /// であることを担保する。判定・帯には一切影響しない表示専用の契約テスト。
 /// </summary>
 public sealed class ForceTagDisplayTests
@@ -184,7 +184,7 @@ public sealed class ForceTagDisplayTests
         Assert.True(found > 0, "三塁での走塁死 RunnerMove が1件も観測されない（帯・設定を見直す）");
     }
 
-    // ---- 盗塁死・牽制死（フォース概念が無い＝常にタッチ） ----
+    // ---- 盗塁死（フォース概念が無い＝常にタッチ） ----
 
     [Fact]
     public void StealTimeline_CaughtStealing_IsTag()
@@ -195,17 +195,6 @@ public sealed class ForceTagDisplayTests
         var leg = Assert.Single(tl.Runners);
         Assert.True(leg.OutAtEnd);
         Assert.False(leg.Force, "盗塁死はタッチプレーのはず");
-    }
-
-    [Fact]
-    public void PickoffTimeline_PickedOff_IsTag()
-    {
-        var runner = new Player { Speed = 70, Steal = 60 };
-        var pitcher = new Player { Position = FieldPosition.Pitcher, ArmStrength = 55, Mental = 50 };
-        var tl = TimelineBuilder.BuildPickoff(runner, pitcher, "first", pickedOff: true, C, Field);
-        var leg = Assert.Single(tl.Runners);
-        Assert.True(leg.OutAtEnd);
-        Assert.False(leg.Force, "牽制死はタッチプレーのはず");
     }
 
     // ---- AppendRunnerLegs: Force は決着レッグにだけ乗る（CloseCall と同じ流儀） ----
