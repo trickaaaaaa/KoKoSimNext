@@ -1291,6 +1291,7 @@ public static class CoefficientsLoader
         public double RunnerTopSpeedFactor { get; set; } = D.RunnerTopSpeedFactor;
         public double RunnerBaseTurnSeconds { get; set; } = D.RunnerBaseTurnSeconds;
         public double OutfieldTransferSeconds { get; set; } = D.OutfieldTransferSeconds;
+        public double HomeThrowHoldSeconds { get; set; } = D.HomeThrowHoldSeconds;
         public double RelayTransferSeconds { get; set; } = D.RelayTransferSeconds;
         public double RelayThrowSpeedMps { get; set; } = D.RelayThrowSpeedMps;
         public double CutoffFractionFromHome { get; set; } = D.CutoffFractionFromHome;
@@ -1310,6 +1311,7 @@ public static class CoefficientsLoader
         public double HomeTagSeconds { get; set; } = D.HomeTagSeconds;
         public double HomeMarginScale { get; set; } = D.HomeMarginScale;
         public double HomeSuccessBias { get; set; } = D.HomeSuccessBias;
+        public double OutfieldHomeSuccessBias { get; set; } = D.OutfieldHomeSuccessBias;
         public double HomeGrounderStartDelaySeconds { get; set; } = D.HomeGrounderStartDelaySeconds;
         public double NormalDepthHomeThrowMaxRunnerSuccess { get; set; } = D.NormalDepthHomeThrowMaxRunnerSuccess;
         // 本塁でのダブルタッチアウト（issue #984, OPEN-QUESTIONS Q27選択肢2）
@@ -1500,6 +1502,7 @@ public static class CoefficientsLoader
             RunnerTopSpeedFactor = RunnerTopSpeedFactor,
             RunnerBaseTurnSeconds = RunnerBaseTurnSeconds,
             OutfieldTransferSeconds = OutfieldTransferSeconds,
+            HomeThrowHoldSeconds = HomeThrowHoldSeconds,
             RelayTransferSeconds = RelayTransferSeconds,
             RelayThrowSpeedMps = RelayThrowSpeedMps,
             CutoffFractionFromHome = CutoffFractionFromHome,
@@ -1517,6 +1520,7 @@ public static class CoefficientsLoader
             HomeTagSeconds = HomeTagSeconds,
             HomeMarginScale = HomeMarginScale,
             HomeSuccessBias = HomeSuccessBias,
+            OutfieldHomeSuccessBias = OutfieldHomeSuccessBias,
             HomeGrounderStartDelaySeconds = HomeGrounderStartDelaySeconds,
             NormalDepthHomeThrowMaxRunnerSuccess = NormalDepthHomeThrowMaxRunnerSuccess,
             HomeDoubleTagSeconds = HomeDoubleTagSeconds,

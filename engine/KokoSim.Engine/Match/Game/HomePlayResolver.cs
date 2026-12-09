@@ -44,12 +44,40 @@ public static class HomePlayResolver
     /// <param name="TagSeconds">その塁でのタッチ[s]。</param>
     /// <param name="SuccessBias">到達確率バイアス[s]（走者物理の保守性を吸収する校正項）。</param>
     /// <param name="MarginScale">margin→確率の logistic 幅[s]。</param>
+    /// <param name="OutfieldHoldSeconds">外野で処理した球のときだけ使う外野手の捕球→送球[s]（issue #1870 案A）。
+    /// null＝使わない（タッチアップ・三塁など、本塁レース以外の係数束）。</param>
+    /// <param name="OutfieldSuccessBias">外野で処理した球のときだけ使う校正項[s]（<paramref name="OutfieldHoldSeconds"/> と組）。</param>
     public readonly record struct BasePlayParams(
-        int TargetBase, Vector3D TargetPoint, double TagSeconds, double SuccessBias, double MarginScale);
+        int TargetBase, Vector3D TargetPoint, double TagSeconds, double SuccessBias, double MarginScale,
+        double? OutfieldHoldSeconds = null, double OutfieldSuccessBias = 0.0);
 
-    /// <summary>本塁レースの係数束（現状値。挙動は据え置き）。</summary>
+    /// <summary>本塁レースの係数束。外野で処理した球は持ち替えと校正項を外野用に替える（issue #1870 案A）。</summary>
     public static BasePlayParams HomeParams(BaserunningCoefficients c)
-        => new(4, new Vector3D(0, 0, 0), c.HomeTagSeconds, c.HomeSuccessBias, c.HomeMarginScale);
+        => new(4, new Vector3D(0, 0, 0), c.HomeTagSeconds, c.HomeSuccessBias, c.HomeMarginScale,
+            c.HomeThrowHoldSeconds, c.OutfieldHomeSuccessBias);
+
+    /// <summary>
+    /// 外野で処理した球を本塁へ投げる本塁レースの持ち替え秒（issue #1870 案A）。外野（<see cref="FieldGeometry.OutfieldBoundaryM"/>
+    /// より遠く）で処理した球だけ <see cref="BaserunningCoefficients.HomeThrowHoldSeconds"/>、それ以外は null（＝従来の
+    /// <see cref="BaserunningCoefficients.OutfieldTransferSeconds"/>）。判定（<see cref="Margin(Player,int,HomePlaySituation,FieldGeometry,BaserunningCoefficients,in BasePlayParams,double,double?)"/>）と
+    /// 絵（<c>TimelineBuilder.AppendBackHomeThrows</c>）が同じ秒を使うための単一ソース。タッチアップの送球には使わない。
+    /// </summary>
+    public static double? OutfieldHomeHoldSeconds(HomePlaySituation s, BaserunningCoefficients c)
+        => IsOutfield(s) ? c.HomeThrowHoldSeconds : null;
+
+    private static bool IsOutfield(HomePlaySituation s)
+    {
+        var p = s.BallFieldedPoint;
+        return Math.Sqrt(p.X * p.X + p.Z * p.Z) > FieldGeometry.OutfieldBoundaryM;
+    }
+
+    /// <summary>係数束と場面から、守備の持ち替え秒と校正項を決める（issue #1870 案A）。握り替えの差し替え
+    /// （<paramref name="transferSecondsOverride"/>＝内野の転送）がある場面は外野の持ち替えを使わない。</summary>
+    private static (double? Transfer, double Bias) HoldAndBias(
+        HomePlaySituation s, in BasePlayParams p, double? transferSecondsOverride)
+        => transferSecondsOverride is null && p.OutfieldHoldSeconds is { } hold && IsOutfield(s)
+            ? (hold, p.OutfieldSuccessBias)
+            : (transferSecondsOverride, p.SuccessBias);
 
     /// <summary>三塁レースの係数束（Issue #89）。送球先は三塁ベース、タッチ/バイアス/幅は三塁固有。</summary>
     public static BasePlayParams ThirdParams(FieldGeometry field, BaserunningCoefficients c)
@@ -271,8 +299,11 @@ public static class HomePlayResolver
     public static double Margin(
         Player runner, int fromBase, HomePlaySituation s, FieldGeometry field, BaserunningCoefficients c,
         in BasePlayParams p, double extraStartDelaySeconds = 0.0, double? transferSecondsOverride = null)
-        => DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c, transferSecondsOverride)
-           - RunnerTimeSeconds(runner, fromBase, p.TargetBase, field, c, extraStartDelaySeconds) + p.SuccessBias;
+    {
+        var (transfer, bias) = HoldAndBias(s, p, transferSecondsOverride);
+        return DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c, transfer)
+               - RunnerTimeSeconds(runner, fromBase, p.TargetBase, field, c, extraStartDelaySeconds) + bias;
+    }
 
     /// <summary>本塁 margin[s]（後方互換: HomeParams 固定）。</summary>
     public static double Margin(
@@ -383,10 +414,12 @@ public static class HomePlayResolver
         // 送球1本の逸れ（issue #859）: その本の実際の遅れと期待値の差を守備側へ足す（ゼロ平均）。
         var (scatter, noise) = SampleThrowScatter(s.ThrowerThrowAccuracy, c, rng);
         // Margin と同じ式・同じ加算順（守備−走者＋バイアス）に、逸れのゆらぎを足す。
-        var defenseMinusRunner = DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c, transferSecondsOverride)
+        var (transfer, bias) = HoldAndBias(s, p, transferSecondsOverride);
+        var defenseMinusRunner = DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c, transfer)
             - RunnerTimeSeconds(runner, fromBase, p.TargetBase, field, c, extraStartDelaySeconds);
         // 走者の出遅れ（絵）は、絵の送球の秒（期待値）より速く刺したことにならないよう、ゆらぎの遅い側だけで測る。
-        return DrawRace(defenseMinusRunner + noise + p.SuccessBias, p.MarginScale, defenseMinusRunner + Math.Max(0.0, noise),
+        // 縮められる持ち替え（QuickHandlingSeconds）は従来どおり差し替えの秒だけ＝外野の持ち替えは数えない（#1870）。
+        return DrawRace(defenseMinusRunner + noise + bias, p.MarginScale, defenseMinusRunner + Math.Max(0.0, noise),
             QuickHandlingSeconds(s, p.TargetPoint, c, transferSecondsOverride), rng, scatter);
     }
 

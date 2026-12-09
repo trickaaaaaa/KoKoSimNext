@@ -17,7 +17,14 @@ public sealed class HomePlayResolverTests
     // 単体は接戦帯で単調性を見るため、生産校正値(HomeSuccessBias)に依存しない固定バイアスに固定する。
     // issue #1139: HomeTagSeconds が 0.12→0.28（+0.16）になり margin が一様にシフトしたため、
     // この単体固有のバイアスも同じ作法（増分を差し引く）で 0.6→0.44 にして探索域の意味を保つ。
-    private static readonly BaserunningCoefficients C = new() { HomeSuccessBias = 0.44 };
+    // issue #1870 案A: 外野の本塁レースは持ち替えを延ばした分を外野専用の校正項で引く＝同じ作法で 0.44 から差し引く。
+    private static readonly BaserunningCoefficients C = WithHomeBias(0.44);
+
+    private static BaserunningCoefficients WithHomeBias(double bias)
+    {
+        var d = new BaserunningCoefficients();
+        return d with { HomeSuccessBias = bias, OutfieldHomeSuccessBias = bias - (d.HomeThrowHoldSeconds - d.OutfieldTransferSeconds) };
+    }
     private static readonly FieldGeometry Field = new();
 
     /// <summary>外野の処理点（方位0=センター方向, 距離d）。</summary>

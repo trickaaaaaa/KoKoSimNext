@@ -794,6 +794,7 @@ baserunning:
   runner_top_speed_factor: 1.15               # 動き出している走者はスプリント速度より速い
   runner_base_turn_seconds: 0.30              # 目標塁の手前で回る塁1つあたりの損失[s]（三塁→本塁は0回）
   outfield_transfer_seconds: 0.60            # 外野の捕球→送球（グラブ離し）
+  home_throw_hold_seconds: 1.00              # issue #1870 案A: 外野で処理した球を本塁へ投げるときだけの捕球→送球（塁打数の判定の拾い上げ0.30＋握り替え0.70に揃える）。タッチアップ・三塁・内野の本塁は outfield_transfer_seconds のまま
   relay_transfer_seconds: 0.55               # 中継の握り替え
   relay_throw_speed_mps: 32.0                # 中継野手の送球速度（リーグ平均内野肩）
   cutoff_fraction_from_home: 0.5             # カットマン位置（本塁からの距離割合）
@@ -835,6 +836,7 @@ baserunning:
   normal_depth_home_throw_max_runner_success: 0.70
   home_margin_scale: 0.25                    # margin→生還確率のlogistic幅
   home_success_bias: 1.41                    # #316: 走者の加速をモデル化した分(-0.43s)を引いて 2.00→1.57。issue #1139: home_tag_secondsの増分(+0.16)をさらに引いて 1.57→1.41
+  outfield_home_success_bias: 1.01           # issue #1870 案A: 外野で処理した球の本塁レースの校正項。home_success_bias から持ち替えの延び(1.00−0.60)を引いた値＝margin不変。内野ゴロの本塁・スクイズは home_success_bias のまま
   # 本塁でのダブルタッチアウト（issue #984, OPEN-QUESTIONS Q27選択肢2, 監督決定2026-11-15）: 1人目を本塁で
   # 刺した直後、同じボールを持った捕手がそのまま2人目にもタッチできるかを物理層で解く。新しい送球は
   # 引かない＝守備所要は「1人目のタッチ完了時刻（送球到達＋タッチと1人目の到達の遅い方）＋切り替え秒」だけ
