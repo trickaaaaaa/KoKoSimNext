@@ -333,7 +333,7 @@ namespace KokoSim.Unity.Debugging
                 if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
                 if (!Enum.TryParse<KokoSim.Engine.Season.TournamentKind>(s.Arg, out var kind)) { Fail(s, "TournamentKind の名前で（例: Regional）"); yield break; }
                 _stopAtKind = kind;
-                DebugStartFlow.SpringEnters = kind == KokoSim.Engine.Season.TournamentKind.Spring;
+                DebugStartFlow.SpringEnters = KokoSim.Engine.Season.TournamentKindNames.IsSpring(kind);
                 int guard = 0;
                 while (!(GameSession.Current.InTournament && GameSession.Current.Kind == kind) && guard++ < 400)
                 {

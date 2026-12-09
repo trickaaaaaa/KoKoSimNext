@@ -201,7 +201,8 @@ namespace KokoSim.Unity.Shell
             if (!BackgroundWork.RunsFullBackgroundGames) return null;
             var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
             brains ??= new EnemyAiBrainFactory();
-            if (kind is TournamentKind.Summer or TournamentKind.Autumn or TournamentKind.AutumnDistrict or TournamentKind.Spring)
+            if (kind is TournamentKind.Summer or TournamentKind.Autumn or TournamentKind.AutumnDistrict
+                or TournamentKind.Spring or TournamentKind.SpringRegional)
             {
                 var weatherCtx = new GameContext { Weather = WeatherModel.ForTournament(Schedule, kind) };   // Issue #803/#971
                 return new MemoizingBackgroundResolver(
@@ -210,7 +211,8 @@ namespace KokoSim.Unity.Shell
                         // 県大会（夏・秋・秋季地区予選）＝自校の試合と同じ汎用ティア球場（issue #636・MatchStadium と同じ判定）
                         useRegionalStadiumTier: true, summerStadiums: kind == TournamentKind.Summer,
                         // 秋季地区予選は県の決勝球場を使わない（決定27・MatchStadium と同じ・issue #1020）
-                        prefectureFinalStadiums: kind != TournamentKind.AutumnDistrict,
+                        // 春季地区大会も県の決勝球場を使わない（開催県を持たない・MatchStadium と同じ・issue #1814）
+                        prefectureFinalStadiums: kind != TournamentKind.AutumnDistrict && kind != TournamentKind.SpringRegional,
                         // 自県の上位ティア校の試合は再生データを残す（issue #1580）
                         replays: new MatchReplayCollector(kind, yearIndex)));
             }

@@ -62,7 +62,8 @@ namespace KokoSim.Unity.Shell
                     => RegionalStadiumTier.ForStadium(roundsRemaining, rng, host, summer: false),
                 TournamentKind.Summer or TournamentKind.Autumn or TournamentKind.Spring
                     => RegionalStadiumTier.ForStadium(roundsRemaining, rng, prefectureId, summer: kind == TournamentKind.Summer),
-                TournamentKind.AutumnDistrict
+                // 春季地区大会は開催県を持たない（枠の表に host が無い・issue #1814）＝県の決勝球場へ流さず汎用に戻す。
+                TournamentKind.AutumnDistrict or TournamentKind.SpringRegional
                     => RegionalStadiumTier.ForStadium(roundsRemaining, rng, prefectureId: null),
                 _ => ForStadium(kind),
             };

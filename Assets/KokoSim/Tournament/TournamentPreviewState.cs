@@ -287,6 +287,7 @@ namespace KokoSim.Unity.Tournament
                 TK.SummerKoshien => (PreviewStage.SummerKoshien, 1, ""),
                 TK.Regional => (PreviewStage.Regional, 1, KokoSim.Engine.Season.DisplayNames.Current.Jingu),
                 TK.Jingu => (PreviewStage.Jingu, 1, ""),
+                TK.SpringRegional => (PreviewStage.Autumn, 1, ""),   // 春の地区大会は後に続く大会が無い（issue #1814）
                 TK.SenbatsuKoshien => (PreviewStage.SenbatsuKoshien, 1, ""),
                 _ => (PreviewStage.Autumn, 2, "地区大会"),
             };
