@@ -84,7 +84,9 @@ namespace KokoSim.Unity.Shell
                     onBackgroundMatch: FoldBackgroundMatch)
                 : new TournamentRunner(field, manager, NationCoeff, new Xoshiro256Random(seed), Schedule,
                     TournamentTitle(actualKind), new PlayerMatchResolver(), homeBg,
-                    onBackgroundMatch: FoldBackgroundMatch, thirdPlaceMatch: ThirdPlaceRule.AppliesTo(actualKind));
+                    onBackgroundMatch: FoldBackgroundMatch, thirdPlaceMatch: ThirdPlaceRule.AppliesTo(actualKind),
+                    // 夏のシードは春季県大会の順位で決める（春を辞退した自校は順位が無く最後尾・issue #1816）。
+                    springRanks: kind == TournamentKind.Summer ? SpringSeeding.RanksForSummer() : null);
             // field も渡す（大会展望が実際の出場校＝自校＋県内校を引くため）。
             GameSession.Current.EnterTournament(actualKind, TournamentTitle(actualKind), runner, field);
             GameSession.Current.Year = yearIndex;

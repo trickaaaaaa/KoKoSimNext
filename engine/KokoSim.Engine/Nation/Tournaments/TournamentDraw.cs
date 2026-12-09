@@ -52,17 +52,18 @@ public static class TournamentDraw
     /// <para><paramref name="drawRng"/> は<b>Fork 済みの抽選専用ストリーム</b>を渡すこと（本編を進めない）。
     /// null を渡すと抽選せず従来どおりの純シード配置になる（回帰確認・移行用）。</para>
     ///
-    /// <para>シードの根拠は <c>School.Strength</c>。設計書05 §1.2 は「春季大会実績から算出」と規定するが
-    /// <b>春季大会が未実装</b>のため当面は総合力で代用する（春季大会の実装時にここを差し替える）。</para>
+    /// <para>シードの序列は <see cref="SeedRanking.Order"/>（春の順位があれば順位、無ければ <c>School.Strength</c>）。
+    /// <paramref name="springRanks"/> は夏の県大会のときだけ渡す（校ID→春季県大会の順位）。null＝強さ順。</para>
     /// </summary>
     public static School?[] Arrange(
-        IReadOnlyList<School> entrants, IRandomSource? drawRng, int? seedCount = null)
+        IReadOnlyList<School> entrants, IRandomSource? drawRng, int? seedCount = null,
+        IReadOnlyDictionary<int, int>? springRanks = null)
     {
         if (entrants is null) throw new System.ArgumentNullException(nameof(entrants));
         if (entrants.Count == 0) throw new System.ArgumentException("参加校が空です。", nameof(entrants));
 
-        // 序列＝強さ順（同値は Id で決定化）。抽選をしてもこの序列自体は乱数に依存しない。
-        var ranked = entrants.OrderByDescending(s => s.Strength).ThenBy(s => s.Id).ToList();
+        // 序列は乱数に依存しない（抽選をしても変わらない）。
+        var ranked = SeedRanking.Order(entrants, springRanks);
         var size = TournamentEngine.NextPowerOfTwo(ranked.Count);
         var order = TournamentEngine.SeedOrder(size);   // slot → 1-based シード番号
 

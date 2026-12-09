@@ -655,6 +655,20 @@ namespace KokoSim.Unity.Shell
         public IReadOnlyList<int> LastSpringPlacementIds { get; private set; }
 
         /// <summary>
+        /// 夏の県大会のシードに使う春季県大会の順位（校ID→順位・0＝優勝・issue #1816）と、その年度（<see cref="GameClock.YearIndex"/>）。
+        /// 引くのは <see cref="SpringSeeding.RanksForSummer"/> だけ。セーブには載せない（ロードで消えると強さ順へ戻る。
+        /// 載せるのは春季大会⑦）。
+        /// </summary>
+        public IReadOnlyDictionary<int, int> SpringSeedRanks { get; private set; }
+        public int SpringSeedRanksYear { get; private set; }
+
+        internal void SetSpringSeedRanks(int yearIndex, IReadOnlyDictionary<int, int> ranks)
+        {
+            SpringSeedRanksYear = yearIndex;
+            SpringSeedRanks = ranks;
+        }
+
+        /// <summary>
         /// 自校が出場しなかった秋季県大会（地区予選の進出圏外・issue #688）を同期解決した順位を控える。
         /// 出場した年は <see cref="FoldTournamentRecords"/> が同じ値を畳み込みで入れる（地区大会の判定の材料）。
         /// </summary>
@@ -1382,6 +1396,7 @@ namespace KokoSim.Unity.Shell
                 var byIdSpring = (System.Func<int, School>)(id => id == NationService.ManagerSchoolId
                     ? NationService.ManagerSchool() : NationService.SchoolById(id));
                 LastSpringPlacementIds = KnockoutPlacement.FromMatches(matches, byIdSpring).Select(s => s.Id).ToList();
+                SetSpringSeedRanks(year, SeedRanking.RanksFromPlacement(LastSpringPlacementIds));
             }
             // 秋季地区予選の優勝校＝秋季県大会の自地区代表。自校の県が地区予選を持つ年だけここを通る
             // （持たない県は DistrictEntry を経由せず TournamentEntry.Enter が直接 Autumn を開くため）。
@@ -1875,6 +1890,8 @@ namespace KokoSim.Unity.Shell
             LastAutumnPlacementIds = null;
             LastSummerPlacementIds = null;
             LastSpringPlacementIds = null;
+            SpringSeedRanks = null;
+            SpringSeedRanksYear = 0;
             LastRegionalChampionId = null;
             LastRegionalPlacementIds = null;
             LastRegionalLossMargins = null;

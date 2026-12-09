@@ -421,9 +421,10 @@ public sealed class TournamentRunner : ITournamentRunner
         IBackgroundMatchResolver? backgroundResolver = null,
         bool isNationalTournament = false,
         Action<int, int, GameResult>? onBackgroundMatch = null,
-        bool thirdPlaceMatch = false)
+        bool thirdPlaceMatch = false,
+        IReadOnlyDictionary<int, int>? springRanks = null)
         : this(entrants, ManagerIdIn(entrants, manager), coeff, rng, schedule, title,
-               playerResolver, backgroundResolver, isNationalTournament, onBackgroundMatch, thirdPlaceMatch)
+               playerResolver, backgroundResolver, isNationalTournament, onBackgroundMatch, thirdPlaceMatch, springRanks)
     {
     }
 
@@ -462,7 +463,8 @@ public sealed class TournamentRunner : ITournamentRunner
     {
         if (entrants.Count == 0) throw new ArgumentException("参加校が空です。");
         return new TournamentRunner(entrants, NoManagerId, coeff, rng, schedule, title,
-            playerResolver: null, backgroundResolver, isNationalTournament, onBackgroundMatch, thirdPlaceMatch);
+            playerResolver: null, backgroundResolver, isNationalTournament, onBackgroundMatch, thirdPlaceMatch,
+            springRanks: null);
     }
 
     private TournamentRunner(
@@ -476,7 +478,8 @@ public sealed class TournamentRunner : ITournamentRunner
         IBackgroundMatchResolver? backgroundResolver,
         bool isNationalTournament,
         Action<int, int, GameResult>? onBackgroundMatch,
-        bool thirdPlaceMatch)
+        bool thirdPlaceMatch,
+        IReadOnlyDictionary<int, int>? springRanks)
     {
         _coeff = coeff;
         _rng = rng;
@@ -492,7 +495,8 @@ public sealed class TournamentRunner : ITournamentRunner
         // 組み合わせ抽選（issue #631）: 上位K校をシードとして対角へ、残りは抽選で空きへ。不足分は不戦勝(null)。
         // 抽選は Fork した専用ストリーム＝本編の乱数列を進めない（試合結果・統計帯は動かない）。
         // rng は大会ごとに（母種＾年＾種別で）違うので、同じ年でも夏と秋で別の表になる。
-        _current = TournamentDraw.Arrange(entrants, rng.Fork(TournamentDraw.DrawStreamId));
+        // 夏の県大会だけ春の順位をシードの根拠に混ぜる（springRanks・issue #1816）。
+        _current = TournamentDraw.Arrange(entrants, rng.Fork(TournamentDraw.DrawStreamId), springRanks: springRanks);
         _totalRounds = TournamentRecorder.RoundsRemaining(_current.Length);
         _fieldSize = _current.Count(x => x is not null);
 
