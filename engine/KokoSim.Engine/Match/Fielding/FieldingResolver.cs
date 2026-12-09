@@ -1673,7 +1673,10 @@ public static class FieldingResolver
     internal static double ReachTime(Fielder f, Vector3D target, FieldingCoefficients coeff, bool airCatch = true)
     {
         var d = target - f.Location;
-        var run = airCatch ? RunSeconds(f, d.Length, d.X, d.Z, coeff) : d.Length / f.Attributes.SprintSpeedMps;
+        // 転がる球の回収は、外野手だけ立ち上がり（加速）を掛ける（issue #1930。無効値なら距離÷脚力と一致）。
+        var run = airCatch ? RunSeconds(f, d.Length, d.X, d.Z, coeff)
+            : IsOutfield(f.Position) ? RunUpSeconds(d.Length, f.Attributes.SprintSpeedMps, coeff.OutfielderRetrieveAccelMps2)
+            : d.Length / f.Attributes.SprintSpeedMps;
         return run + f.Attributes.ReactionDelaySeconds;
     }
 

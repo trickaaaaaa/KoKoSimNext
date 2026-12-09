@@ -996,6 +996,7 @@ public static class CoefficientsLoader
         public double RollRetentionFlat { get; set; } = D.RollRetentionFlat;
         public double RollRetentionSteep { get; set; } = D.RollRetentionSteep;
         public double FenceCaromSeconds { get; set; } = D.FenceCaromSeconds;
+        public double FenceCaromRampSeconds { get; set; } = D.FenceCaromRampSeconds;
         public double FenceRestitution { get; set; } = D.FenceRestitution;
         public double OutfieldPickupSeconds { get; set; } = D.OutfieldPickupSeconds;
         public double OutfieldFumbleBaseProb { get; set; } = D.OutfieldFumbleBaseProb;
@@ -1032,6 +1033,7 @@ public static class CoefficientsLoader
         public double InfielderAccelMps2 { get; set; } = D.InfielderAccelMps2;
         public double InfielderLateralSpeedFactor { get; set; } = D.InfielderLateralSpeedFactor;
         public double OutfielderAccelMps2 { get; set; } = D.OutfielderAccelMps2;
+        public double OutfielderRetrieveAccelMps2 { get; set; } = D.OutfielderRetrieveAccelMps2;
         public double OutfielderBackSpeedFactor { get; set; } = D.OutfielderBackSpeedFactor;
         public double FastGrounderReactionThresholdMps { get; set; } = D.FastGrounderReactionThresholdMps;
         public double FastGrounderReactionExtraSecPerMps { get; set; } = D.FastGrounderReactionExtraSecPerMps;
@@ -1113,6 +1115,7 @@ public static class CoefficientsLoader
             RollRetentionFlat = RollRetentionFlat,
             RollRetentionSteep = RollRetentionSteep,
             FenceCaromSeconds = FenceCaromSeconds,
+            FenceCaromRampSeconds = FenceCaromRampSeconds,
             FenceRestitution = FenceRestitution,
             OutfieldPickupSeconds = OutfieldPickupSeconds,
             OutfieldFumbleBaseProb = OutfieldFumbleBaseProb,
@@ -1148,6 +1151,7 @@ public static class CoefficientsLoader
             InfielderAccelMps2 = InfielderAccelMps2,
             InfielderLateralSpeedFactor = InfielderLateralSpeedFactor,
             OutfielderAccelMps2 = OutfielderAccelMps2,
+            OutfielderRetrieveAccelMps2 = OutfielderRetrieveAccelMps2,
             OutfielderBackSpeedFactor = OutfielderBackSpeedFactor,
             FastGrounderReactionThresholdMps = FastGrounderReactionThresholdMps,
             FastGrounderReactionExtraSecPerMps = FastGrounderReactionExtraSecPerMps,

@@ -45,8 +45,8 @@ public sealed class FenceCaromTests
         // 跳ね返りの秒が無ければ、壁に着いた瞬間に拾う（当たった後に着くので回収＞当たった時刻）。
         var (_, arrive) = ExtraBaseResolver.Retrieve(chaser, roll, C with { FenceCaromSeconds = 0.0 });
         Assert.True(arrive > hitAt, $"壁に着く前に拾っている（{arrive:F2} ≤ {hitAt:F2}）");
-        // 跳ね返りの処理が長ければ、着いてからもその分待たされる（＝判定に乗る）。
-        var longCarom = C with { FenceCaromSeconds = arrive - hitAt + 1.0 };
+        // 跳ね返りの処理が長ければ、着いてからもその分待たされる（＝判定に乗る）。立ち上がりは切って満額で見る（#1930）。
+        var longCarom = C with { FenceCaromSeconds = arrive - hitAt + 1.0, FenceCaromRampSeconds = 0.0 };
         var (_, at) = ExtraBaseResolver.Retrieve(chaser, roll, longCarom);
         Assert.Equal(hitAt + longCarom.FenceCaromSeconds, at, 6);
         // 跳ね返りが野手の到着より先に済めば、到着時刻のまま。
@@ -223,4 +223,66 @@ public sealed class FenceCaromTests
     }
 
 
+
+    // ---- 跳ね返り待ちの立ち上がりと回収の加速（issue #1930） ----
+
+    /// <summary>
+    /// 跳ね返り待ちは、壁に当たってから着くまでの遅れに比例して 0→満額へ立ち上がる。以前は当たった後に
+    /// 着けば必ず満額＝壁の手前で捕れるかどうかの境で回収が1秒跳び、三塁打がその境に集まりうる段差だった。
+    /// </summary>
+    [Fact]
+    public void CaromDelay_RampsFromZero_AndReachesTheFullCaromAfterTheRamp()
+    {
+        var c = C with { FenceCaromSeconds = 1.0, FenceCaromRampSeconds = 0.5 };
+        Assert.Equal(0.0, ExtraBaseResolver.CaromDelaySeconds(0.0, c), 9);
+        Assert.Equal(0.5, ExtraBaseResolver.CaromDelaySeconds(0.25, c), 9);
+        Assert.Equal(1.0, ExtraBaseResolver.CaromDelaySeconds(0.5, c), 9);
+        Assert.Equal(1.0, ExtraBaseResolver.CaromDelaySeconds(3.0, c), 9);
+        // 0以下＝無効＝従来の段差（遅れに関係なく満額）。
+        Assert.Equal(1.0, ExtraBaseResolver.CaromDelaySeconds(0.01, c with { FenceCaromRampSeconds = 0.0 }), 9);
+    }
+
+    /// <summary>当たった直後に着いた野手の回収は、着いた時刻からほとんど遅れない（段差が無い）。</summary>
+    [Fact]
+    public void Retrieve_JustAfterTheHit_IsContinuousAtTheHit()
+    {
+        var roll = ExtraBaseResolver.RollFrom(
+            new Vector3D(0, 0, 110), new Vector3D(0, 0, 1), speedMps: 30.0, startSeconds: 3.0,
+            fenceDistanceM: 118.0, C);
+        var hitAt = ExtraBaseResolver.ComputeFenceCarom(roll, C)!.Value.HitAtSeconds;
+        var noCarom = C with { FenceCaromSeconds = 0.0 };
+        // 壁際を横から追う中堅手を、当たった直後に着く位置まで横に探す（横からなので転がり途中では捕れない）。
+        foreach (var x in Enumerable.Range(0, 2000).Select(i => 2.0 + i * 0.02))
+        {
+            var chaser = new[] { new Fielder(FieldPosition.CenterField, new Vector3D(x, 0, 117.5), FielderAttributes.LeagueAverage) };
+            var (_, arrive) = ExtraBaseResolver.Retrieve(chaser, roll, noCarom);
+            if (arrive <= hitAt || arrive > hitAt + 0.05) continue;
+            var (_, at) = ExtraBaseResolver.Retrieve(chaser, roll, C);
+            Assert.InRange(at - arrive, 0.0, 2 * (arrive - hitAt) * C.FenceCaromSeconds / C.FenceCaromRampSeconds + 1e-9);
+            return;
+        }
+        Assert.Fail("当たった直後に着く位置が見つからない");
+    }
+
+    /// <summary>
+    /// 外野手が転がる球を拾いに行くときも、止まった状態から加速する（空中捕球と同じ立ち上がり）。
+    /// 無効値なら距離÷脚力と一致。内野手の回収は変えない。
+    /// </summary>
+    [Fact]
+    public void Retrieve_OutfielderAccelerates_InfielderDoesNot()
+    {
+        var target = new Vector3D(10, 0, 90);
+        var of = new Fielder(FieldPosition.CenterField, new Vector3D(0, 0, 80), FielderAttributes.LeagueAverage);
+        var inf = of with { Position = FieldPosition.Shortstop };
+        var off = C with { OutfielderRetrieveAccelMps2 = 0.0 };
+        var dist = (target - of.Location).Length;
+        var flat = dist / of.Attributes.SprintSpeedMps + of.Attributes.ReactionDelaySeconds;
+
+        Assert.Equal(flat, FieldingResolver.ReachTime(of, target, off, airCatch: false), 9);
+        Assert.True(FieldingResolver.ReachTime(of, target, C, airCatch: false) > flat);
+        Assert.Equal(flat, FieldingResolver.ReachTime(inf, target, C, airCatch: false), 9);
+        // 加速が弱いほど遅い。
+        Assert.True(FieldingResolver.ReachTime(of, target, C with { OutfielderRetrieveAccelMps2 = 5.0 }, airCatch: false)
+                    > FieldingResolver.ReachTime(of, target, C, airCatch: false));
+    }
 }
