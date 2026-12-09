@@ -18,6 +18,9 @@ Shader "KokoSim/DuelGroundDecal"
             ZTest LEqual
             Offset -1, -1
             Blend SrcAlpha OneMinusSrcAlpha
+            // 描画先のアルファには書かない。書くと縁の半透明の帯でアルファが a²+(1−a) に下がり、
+            // 画面を重ねるときに後ろの暗い背景が透けて、絵の縁が暗い四角い枠に見えた（2026-12-09 オーナー指摘）
+            ColorMask RGB
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
