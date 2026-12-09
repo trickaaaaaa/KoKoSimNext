@@ -7,7 +7,7 @@ namespace KokoSim.Engine.Tests.Season;
 
 /// <summary>
 /// 尖った育て方が損にならないようにする（issue #2086・設計書02 §5.1c）。
-/// A 打ち込みボーナス（1メニューが週の6割以上なら exp×1.2）／③ 才能上限に届いた後の exp を同じ分野の次の長所へ回す。
+/// A 打ち込みボーナス（1メニューが週の6割以上なら exp×1.3）／③ 才能上限に届いた後の exp を同じ分野の次の長所へ回す。
 /// </summary>
 public sealed class FocusTrainingTests
 {
@@ -39,10 +39,10 @@ public sealed class FocusTrainingTests
     {
         var c = new TrainingCoefficients();
         Assert.Equal(0.6, c.FocusBonusShare);
-        Assert.Equal(1.2, c.FocusBonusMultiplier);
+        Assert.Equal(1.3, c.FocusBonusMultiplier);   // 1.2→1.3（2026-12-09 オーナー判断・#2086 の後の勝率差の戻り）
     }
 
-    /// <summary>1メニューだけ（100%）は主効果・副効果とも ×1.2。守備位置適性には掛けない。</summary>
+    /// <summary>1メニューだけ（100%）は主効果・副効果とも ×倍率（1.3）。守備位置適性には掛けない。</summary>
     [Fact]
     public void FocusBonus_SingleMenu_MultipliesMainAndSubExp()
     {
@@ -52,8 +52,8 @@ public sealed class FocusTrainingTests
         var b = Batter();
         Train(a, on, new MenuAllocation(TrainingMenu.Batting, Ref));
         Train(b, off, new MenuAllocation(TrainingMenu.Batting, Ref));
-        Assert.Equal(b.Exp(AbilityKind.Contact) * 1.2, a.Exp(AbilityKind.Contact), 6);
-        Assert.Equal(b.Exp(AbilityKind.Discipline) * 1.2, a.Exp(AbilityKind.Discipline), 6);
+        Assert.Equal(b.Exp(AbilityKind.Contact) * on.FocusBonusMultiplier, a.Exp(AbilityKind.Contact), 6);
+        Assert.Equal(b.Exp(AbilityKind.Discipline) * on.FocusBonusMultiplier, a.Exp(AbilityKind.Discipline), 6);
 
         var d1 = Batter();
         var d2 = Batter();
@@ -74,7 +74,7 @@ public sealed class FocusTrainingTests
         var alloc = new[] { new MenuAllocation(TrainingMenu.PowerHitting, 180), new MenuAllocation(TrainingMenu.BaseRunning, 120) };
         Train(a, on, alloc);
         Train(b, off, alloc);
-        Assert.Equal(b.Exp(AbilityKind.Power) * 1.2, a.Exp(AbilityKind.Power), 6);
+        Assert.Equal(b.Exp(AbilityKind.Power) * on.FocusBonusMultiplier, a.Exp(AbilityKind.Power), 6);
         Assert.Equal(b.Exp(AbilityKind.Speed), a.Exp(AbilityKind.Speed), 9);
     }
 

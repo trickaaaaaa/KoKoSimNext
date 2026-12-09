@@ -124,8 +124,8 @@ public sealed record TrainingCoefficients
     /// </summary>
     public double FocusBonusShare { get; init; } = 0.6;
 
-    /// <summary>打ち込みボーナスの倍率（issue #2086）。守備位置適性の exp には掛けない。1.0＝無効。</summary>
-    public double FocusBonusMultiplier { get; init; } = 1.2;
+    /// <summary>打ち込みボーナスの倍率（issue #2086・2026-12-09 に 1.2→1.3＝設計書02 §5.1c）。守備位置適性の exp には掛けない。1.0＝無効。</summary>
+    public double FocusBonusMultiplier { get; init; } = 1.3;
 
     /// <summary>
     /// 球種ごとの制球（投手の隠し能力・issue #2058・2026-12-07 オーナー決定）の伸び: 変化球練習で鍛える球種を選んだ週だけ、
