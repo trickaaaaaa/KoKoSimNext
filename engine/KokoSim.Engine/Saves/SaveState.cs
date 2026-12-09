@@ -401,6 +401,18 @@ public sealed class SaveState
     /// <summary>直近に終わった夏の県大会の順位付き出場校ID（秋季地区予選のブロック分けのシード分散・v23・issue #772）。空＝未確定。</summary>
     public List<int> LastSummerPlacementIds { get; set; } = new();
 
+    /// <summary>直近に自校が戦い終えた春季県大会の順位付き出場校ID（優勝校が先頭・春季地区大会の出場枠判定の材料・
+    /// issue #1814・v63）。空＝未確定（春季大会を行わなかった・まだ決まっていない）。</summary>
+    public List<int> LastSpringPlacementIds { get; set; } = new();
+
+    /// <summary>夏の県大会のシードに使う春季県大会の順位（校ID→順位・0＝優勝・issue #1816・v63）と、
+    /// その年度（<see cref="YearIndex"/> と同じ基準の年度インデックス）。年度が今年度と違えば無効
+    /// （読み込み側が <see cref="SpringSeedRanksYear"/> を見て判断する）。空＝未確定。</summary>
+    public Dictionary<int, int> SpringSeedRanks { get; set; } = new();
+
+    /// <inheritdoc cref="SpringSeedRanks"/>
+    public int SpringSeedRanksYear { get; set; }
+
     /// <summary>直近に終わった地区大会の優勝校ID（＝明治神宮大会の自地区代表）。null＝未確定。</summary>
     public int? LastRegionalChampionId { get; set; }
 
@@ -460,7 +472,9 @@ public sealed class SaveState
 
     /// <summary>
     /// 春季大会を辞退した年度（YearIndex・issue #1813）。0＝辞退していない。キーが無い旧セーブも0で補う。
-    /// 版数は上げない（旧セーブで欠けても「辞退していない」で正しい・セーブの版は春季大会⑦でまとめて上げる）。
+    /// この項目自体は版数を上げずに追加された（旧セーブで欠けても「辞退していない」で正しい）。
+    /// セーブの版は春季大会⑦（issue #1818・v63）で <see cref="LastSpringPlacementIds"/>／<see cref="SpringSeedRanks"/>
+    /// とまとめて上がった。
     /// </summary>
     public int SpringDeclinedYear { get; set; }
 

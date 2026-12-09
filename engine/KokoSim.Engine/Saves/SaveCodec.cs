@@ -43,7 +43,7 @@ public readonly record struct SaveHeader(int Version, int Week, int YearIndex, s
 public static class SaveCodec
 {
     /// <summary>現行スキーマ版。項目を増やす破壊的変更のたびに +1 し、<see cref="Migrate"/> に移行を足す。</summary>
-    public const int CurrentVersion = 62;
+    public const int CurrentVersion = 63;
 
     /// <summary>
     /// セーブの JSON を、人が読める形に書き直す（デバッグ用・issue #2192）。全国ロスター（v61 から詰めたバイト列）を
@@ -156,6 +156,9 @@ public static class SaveCodec
             .Add("lastAutumnMatches", TournamentSaves.MatchesToJson(s.LastAutumnMatches))
             .Add("lastRegionalMatches", TournamentSaves.MatchesToJson(s.LastRegionalMatches))
             .Add("lastSummerPlacementIds", IntsToJson(s.LastSummerPlacementIds))
+            .Add("lastSpringPlacementIds", IntsToJson(s.LastSpringPlacementIds))
+            .Add("springSeedRanks", IntMapToJson(s.SpringSeedRanks))
+            .Add("springSeedRanksYear", s.SpringSeedRanksYear)
             .Add("lastDistrictChampionId", NullableIntToJson(s.LastDistrictChampionId))
             .Add("lastDistrictQualifierIds", IntsToJson(s.LastDistrictQualifierIds))
             .Add("lastRegionalChampionId", NullableIntToJson(s.LastRegionalChampionId))
@@ -587,6 +590,11 @@ public static class SaveCodec
         // 読み込み側が値の形（配列＝旧・オブジェクト＝新）で分ける＝木を書き換える移行ブロックは要らない。
         // v62（issue #2071）: 自校の試合の記録に打球ごとの平均的な野手での余裕と担当（"am"＝守備の指標 H1〜H4 の元データ）が増えた。
         // キーが無い旧セーブは読み込み側（AnalyticsSaves）が null で読む＝移行ブロックは要らない（過去の試合は数えない）。
+        // v63（issue #1818・春季大会⑦）: 春季大会の状態（県大会の順位付き出場校ID"lastSpringPlacementIds"・
+        // 夏のシードに使う春の順位"springSeedRanks"とその年度"springSeedRanksYear"）が増えた。これまで
+        // 「春季県大会の後始末で即座に使うのでセーブには載せない」としていた一時値を、大会連鎖の中継値
+        // （v19と同種）として素直に載せる形へ変えた。キーが無い旧セーブは「春季大会の状態が無い」＝
+        // 空リスト/空辞書/0で読む＝移行ブロックは要らない（Read側のHas分岐で吸収）。
         return root;
     }
 
@@ -790,6 +798,13 @@ public static class SaveCodec
             LastRegionalMatches = root.Has("lastRegionalMatches")
                 ? TournamentSaves.MatchesFromJson(root.Arr("lastRegionalMatches")) : new(),
             LastSummerPlacementIds = IntsFromJson(root.Arr("lastSummerPlacementIds")),
+            // 春季県大会の順位・夏のシード用の春の順位は春季大会⑦（issue #1818・v63）で追加。キーが無い旧セーブは
+            // 「春季大会の状態が無い」＝空/0で読む（Has 分岐・木を書き換える移行ブロックは要らない）。
+            LastSpringPlacementIds = root.Has("lastSpringPlacementIds")
+                ? IntsFromJson(root.Arr("lastSpringPlacementIds")) : new List<int>(),
+            SpringSeedRanks = root.Has("springSeedRanks")
+                ? IntMapFromJson(root.Arr("springSeedRanks")) : new Dictionary<int, int>(),
+            SpringSeedRanksYear = root.Has("springSeedRanksYear") ? root.Int("springSeedRanksYear") : 0,
             LastDistrictChampionId = NullableIntFromJson(root, "lastDistrictChampionId"),
             LastDistrictQualifierIds = IntsFromJson(root.Arr("lastDistrictQualifierIds")),
             LastRegionalChampionId = NullableIntFromJson(root, "lastRegionalChampionId"),

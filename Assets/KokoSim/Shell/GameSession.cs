@@ -649,15 +649,19 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// 直近に自校が戦い終えた春季県大会の順位付き出場校ID（優勝校が先頭・issue #1814）。春季地区大会の出場枠判定の材料で、
-        /// <see cref="SpringRegionalEntry"/> だけが読む。春季県大会の後始末で即座に使うのでセーブには載せない
-        /// （結果表示の途中でロードすると春季地区大会へは繋がらない＝夏はふつうに来る。セーブへの追加は春季大会⑦）。
+        /// <see cref="SpringRegionalEntry"/> だけが読む。大会連鎖の中継値（v19と同種）＝<b>セーブに載る</b>
+        /// （issue #1818・v63。結果表示の途中でロードしても春季地区大会へ繋がる）。
         /// </summary>
         public IReadOnlyList<int> LastSpringPlacementIds { get; private set; }
 
+        /// <summary>テスト用（セーブ往復の検証）。本番は <see cref="FoldTournamentRecords"/> だけが設定する。</summary>
+        internal void SetLastSpringPlacementIdsForTest(IReadOnlyList<int> placementIds)
+            => LastSpringPlacementIds = placementIds != null ? new List<int>(placementIds) : null;
+
         /// <summary>
         /// 夏の県大会のシードに使う春季県大会の順位（校ID→順位・0＝優勝・issue #1816）と、その年度（<see cref="GameClock.YearIndex"/>）。
-        /// 引くのは <see cref="SpringSeeding.RanksForSummer"/> だけ。セーブには載せない（ロードで消えると強さ順へ戻る。
-        /// 載せるのは春季大会⑦）。
+        /// 引くのは <see cref="SpringSeeding.RanksForSummer"/> だけ。<b>セーブに載る</b>（issue #1818・v63。
+        /// 以前はロードで消えて強さ順へ戻っていた）。
         /// </summary>
         public IReadOnlyDictionary<int, int> SpringSeedRanks { get; private set; }
         public int SpringSeedRanksYear { get; private set; }
@@ -1643,6 +1647,12 @@ namespace KokoSim.Unity.Shell
                 ? new List<int>(LastAutumnPlacementIds) : new List<int>();
             s.LastSummerPlacementIds = LastSummerPlacementIds != null
                 ? new List<int>(LastSummerPlacementIds) : new List<int>();
+            // 春季大会の中継値（issue #1818・v63）。null は「未確定」の意味を持つので、空リスト/空辞書へ潰して
+            // 保存し Restore 側で null へ戻す（上の大会連鎖の中継値と同じ約束）。
+            s.LastSpringPlacementIds = LastSpringPlacementIds != null
+                ? new List<int>(LastSpringPlacementIds) : new List<int>();
+            s.SpringSeedRanks = CopyMargins(SpringSeedRanks) ?? new Dictionary<int, int>();
+            s.SpringSeedRanksYear = SpringSeedRanksYear;
             s.LastRegionalChampionId = LastRegionalChampionId;
             s.LastRegionalPlacementIds = LastRegionalPlacementIds != null
                 ? new List<int>(LastRegionalPlacementIds) : new List<int>();
@@ -1783,6 +1793,12 @@ namespace KokoSim.Unity.Shell
                 ? new List<int>(s.LastAutumnPlacementIds) : null;
             LastSummerPlacementIds = s.LastSummerPlacementIds != null && s.LastSummerPlacementIds.Count > 0
                 ? new List<int>(s.LastSummerPlacementIds) : null;
+            // 春季大会の中継値（issue #1818・v63）。空リスト/空辞書は null へ戻す（上の大会連鎖の中継値と同じ約束。
+            // SpringRegionalEntry/SpringSeeding は null＝未確定で判定している）。
+            LastSpringPlacementIds = s.LastSpringPlacementIds != null && s.LastSpringPlacementIds.Count > 0
+                ? new List<int>(s.LastSpringPlacementIds) : null;
+            SpringSeedRanks = CopyMargins(s.SpringSeedRanks);
+            SpringSeedRanksYear = SpringSeedRanks != null ? s.SpringSeedRanksYear : 0;
             LastRegionalChampionId = s.LastRegionalChampionId;
             LastRegionalPlacementIds = s.LastRegionalPlacementIds != null && s.LastRegionalPlacementIds.Count > 0
                 ? new List<int>(s.LastRegionalPlacementIds) : null;
