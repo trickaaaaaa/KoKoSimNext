@@ -102,7 +102,7 @@ public sealed record FieldingPlay
     public bool IsFly { get; init; }
     /// <summary>処理野手の送球速度[m/s]（本塁クロスプレーの中継起点, 設計書12 §3 F2）。処理野手なしでは null。</summary>
     public double? FielderThrowSpeedMps { get; init; }
-    /// <summary>処理野手の守備(Fielding)。返球・中継の握り替えの能力伸縮に使う（Issue #36）。既定50＝恒等。</summary>
+    /// <summary>処理野手の握り替え（守備の内訳 <see cref="Players.FielderAttributes.Transfer"/>・issue #2071）。返球・中継の握り替えの能力伸縮に使う（Issue #36）。既定50＝恒等。</summary>
     public int FielderFielding { get; init; } = 50;
     /// <summary>処理野手の送球精度(ThrowAccuracy)。失策連鎖の能力駆動に使う（Issue #37）。既定50＝恒等。</summary>
     public int FielderThrowAccuracy { get; init; } = 50;
@@ -381,7 +381,7 @@ public static class FieldingResolver
                 FielderRole = ldc.Fielder.Position,
                 FieldedAtSeconds = ldc.TimeSeconds,
                 FielderThrowSpeedMps = ldc.Fielder.Attributes.ThrowSpeedMps,
-                FielderFielding = ldc.Fielder.Attributes.Fielding,
+                FielderFielding = ldc.Fielder.Attributes.Transfer,
                 FielderThrowAccuracy = ldc.Fielder.Attributes.ThrowAccuracy,
                 CatchMarginSeconds = catchMargin,
                 ErrorKind = result == BattedBallResult.Error ? FieldingErrorKind.Catch : null,
@@ -468,7 +468,7 @@ public static class FieldingResolver
                     FielderRole = catcher.Position,
                     FieldedAtSeconds = ground.HangTimeSeconds,
                     FielderThrowSpeedMps = catcher.Attributes.ThrowSpeedMps,
-                    FielderFielding = catcher.Attributes.Fielding,
+                    FielderFielding = catcher.Attributes.Transfer,
                     FielderThrowAccuracy = catcher.Attributes.ThrowAccuracy,
                     CatchMarginSeconds = catchMargin,
                     // 空中捕球のエラーは常に捕球エラー（落球）。ロール結果の記録だけ＝新規RNGなし（issue #439）
@@ -557,7 +557,7 @@ public static class FieldingResolver
             // もたつき（判定境界の校正項を物理層へ移した項）。**引いた値がそのまま絵の秒**になる
             // ＝送球開始が遅れる形で見える。守備力で伸縮（issue #765: 名手はほぼもたつかず、下手ほど握り損ねる）。
             // 乱数は守備に関係なく必ず1つ引く（不変条件#2）。
-            var jitterFactor = infielder.Attributes.TransferFactor(coeff.InfieldHandleJitterFieldingSlope, coeff.InfieldHandleJitterFactorMin);
+            var jitterFactor = infielder.Attributes.FieldingFactor(coeff.InfieldHandleJitterFieldingSlope, coeff.InfieldHandleJitterFactorMin);
             var handleJitter = DrawHandleJitter(coeff, rng, jitterFactor);
             // 送球の逸れ（issue #858）: 送球精度から決まる期待遅れの、リーグ平均（精度50）からの差分だけを
             // 送球時間へ乗せる（ThrowScatterCenteredBiasSeconds）。精度50では常に0（定義により厳密に0.0。
@@ -717,7 +717,7 @@ public static class FieldingResolver
                     ThrowArriveSeconds = defenseTime,
                     UnassistedPutout = unassistedPutout,
                     FielderThrowSpeedMps = infielder.Attributes.ThrowSpeedMps,
-                    FielderFielding = infielder.Attributes.Fielding,
+                    FielderFielding = infielder.Attributes.Transfer,
                     FielderThrowAccuracy = throwAccuracy,
                     JudgementMarginSeconds = judgementMargin,
                     ErrorKind = errorKind,
@@ -759,7 +759,7 @@ public static class FieldingResolver
                     ThrowArriveSeconds = defenseTime,
                     UnassistedPutout = unassistedPutout,
                     FielderThrowSpeedMps = infielder.Attributes.ThrowSpeedMps,
-                    FielderFielding = infielder.Attributes.Fielding,
+                    FielderFielding = infielder.Attributes.Transfer,
                     FielderThrowAccuracy = throwAccuracy,
                     JudgementMarginSeconds = judgementMargin,
                     ErrorKind = FieldingErrorKind.Bobble,
@@ -781,7 +781,7 @@ public static class FieldingResolver
                 ThrowArriveSeconds = defenseTime,
                 UnassistedPutout = unassistedPutout,
                 FielderThrowSpeedMps = infielder.Attributes.ThrowSpeedMps,
-                FielderFielding = infielder.Attributes.Fielding,
+                FielderFielding = infielder.Attributes.Transfer,
                 FielderThrowAccuracy = throwAccuracy,
                 JudgementMarginSeconds = judgementMargin,
                 FirstThrowScatter = firstThrowScatter,
@@ -1424,7 +1424,7 @@ public static class FieldingResolver
             FielderRole = retriever.Position,
             FieldedAtSeconds = effectiveRetrieveAt,
             FielderThrowSpeedMps = retriever.Attributes.ThrowSpeedMps,
-            FielderFielding = retriever.Attributes.Fielding,
+            FielderFielding = retriever.Attributes.Transfer,
             FielderThrowAccuracy = retriever.Attributes.ThrowAccuracy,
             // 安打＋失策（issue #811）: Result はそのまま安打（Single/Double/Triple）のまま変えず、
             // 失策だけ外野手に付ける。ErrorAtSeconds は弾いた瞬間（＝遅延前の回収時刻）の写し。
@@ -1473,15 +1473,23 @@ public static class FieldingResolver
 
     /// <summary>
     /// 空中捕球で走れる時間の上限[s]。滞空時間比例（＝深い飛球ほど守備範囲が広がる）に
-    /// 絶対上限を掛け、走路取りの巧拙（守備力）で伸縮させる。守備50・上限未満では従来と同一。
+    /// 絶対上限を掛け、走路取りの巧拙（守備の内訳の打球判断）で伸縮させる。打球判断50・上限未満では従来と同一。
     /// </summary>
-    private static double CatchTimeBudget(double hangTime, Fielder fielder, FieldingCoefficients coeff)
+    internal static double CatchTimeBudget(double hangTime, Fielder fielder, FieldingCoefficients coeff)
     {
-        // 守備の巧さは上乗せだけ（issue #740）。守備50未満で予算を滞空時間より短くすると、反応＋脚力で走る絵では
-        // 落下点に先着しているのに安打になる。下手さは反応遅延（ReactionDelaySeconds）で判定にも絵にも既に出ている。
-        var routeFactor = Math.Max(1.0, 1.0 + (fielder.Attributes.Fielding - 50) * coeff.CatchReachFieldingSlope);
+        // 打球判断（守備の内訳・issue #2071）は上にも下にも効く。以前は守備50未満で削らなかった（issue #740：反応＋脚力で
+        // 走る絵では落下点に先着しているのに安打になる）。2026-12-08 オーナー決定で下手さも効かせる。絵は、捕れなかった
+        // フライの処理野手が落ちた後に着く今の追い方が合わせる（RoutePictureTests が見張る）。
+        var routeFactor = RouteFactor(fielder.Attributes, coeff);
         return Math.Min(hangTime * coeff.CatchReachFactorFor(fielder.Position), coeff.CatchReachCapSeconds) * routeFactor;
     }
+
+    /// <summary>
+    /// 走路取りの倍率（守備の内訳の打球判断・issue #2071）。打球判断50で×1.0、上手いほど走れる時間が伸び、下手なほど縮む。
+    /// 判定（<see cref="CatchTimeBudget"/>）と1球トレースが読む。
+    /// </summary>
+    internal static double RouteFactor(Players.FielderAttributes a, FieldingCoefficients coeff)
+        => 1.0 + (a.Route - 50) * coeff.CatchReachFieldingSlope;
 
     /// <summary>捕球エラー（Catching）ロール。実際に捕った野手 <paramref name="f"/> の Catching で引く（issue #985）。rng を1回消費（守備力連動, issue #123）。
     /// extraProb はイレギュラーバウンド等の失策確率への加算（Issue #63・既定0で恒等）。</summary>
@@ -1494,7 +1502,7 @@ public static class FieldingResolver
         var slope = catchingDelta < 0 ? coeff.ErrorCatchingSlope : coeff.ErrorCatchingSlopeStrong;
         // 守備（手さばき）の倍率（issue #1685）: 下手な内野手ほど握り損ね・お手玉が増える。守備50で×1.0。
         // 以前はもたつき（指数分布）の守備伸縮とお手玉のしきい値がこの差を作っていた。
-        var handling = f.Attributes.TransferFactor(coeff.CatchErrorFieldingSlope, coeff.CatchErrorFieldingFactorMin);
+        var handling = f.Attributes.FieldingFactor(coeff.CatchErrorFieldingSlope, coeff.CatchErrorFieldingFactorMin);
         var errProb = (coeff.ErrorBaseProb - catchingDelta * slope) * handling + extraProb;
         return MathUtil.Chance(MathUtil.Clamp(errProb, coeff.ErrorMinProb, coeff.ErrorMaxProb), rng);
     }
@@ -1632,7 +1640,7 @@ public static class FieldingResolver
             FielderRole = best.Position,
             FieldedAtSeconds = ground.HangTimeSeconds,
             FielderThrowSpeedMps = best.Attributes.ThrowSpeedMps,
-            FielderFielding = best.Attributes.Fielding,
+            FielderFielding = best.Attributes.Transfer,
             FielderThrowAccuracy = best.Attributes.ThrowAccuracy,
             CatchMarginSeconds = budget - bestReach,
         };

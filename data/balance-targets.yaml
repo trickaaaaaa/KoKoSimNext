@@ -343,7 +343,10 @@ games_10k_summer:
   # issue #1789（2026-11-29・オーナー承認）: 内野の到達の式に加速を入れて間を抜けるゴロを増やした（内野を抜ける割合 2.0%→6.7%・
   # 内野安打 8.9%→3.4%）。平時はほぼ不変（5.59/5.62→5.65/5.68）だが、夏場は 6.22/6.27→6.26/6.37 で seed 2024 が上限を +0.02 超えた。
   # 上限 6.35→6.45。
-  runs_per_team: { min: 5.45, max: 6.45 }
+  # issue #2071（2026-12-09・オーナー承認「今のまま、帯を直す」）: 打球判断（守備の内訳）を下にも効かせた（#740 の見直し）。
+  # 見える守備が50未満の野手もフライの走れる時間が縮み、夏場 6.09/6.35→6.29/6.47（seed42/2024・2000試合・内訳の差を持たない
+  # 帯のチームでも動く＝見直しだけの効き。見直しを戻すと main と同値）。#1589 の規則（実測min−0.6／実測max+0.25・0.05刻み）で 5.70–6.70。
+  runs_per_team: { min: 5.70, max: 6.70 }
 
 # --- 県内の寡占（issue prefecture-dominance・2026-08-18） ---
 # 帯4本＋tiers_low は大会も勢力図も測っていないので「同じ校が27大会連続優勝」は帯が全部緑のまま起きた。
@@ -394,6 +397,11 @@ ability_sensitivity:
     throw_accuracy:   { defense: { expect: down, min_runs: 0.1 } }
     fielding:         { defense: { expect: down, min_runs: 2.0 }, metrics: { D10: { expect: down, min: 0.034 }, D14: { expect: down, min: 0.22 } } }
     catching:         { defense: { expect: down, min_runs: 0.3 } }
+    # 守備の内訳3つ（見えない能力・issue #2071）。掃引は ±2σ（±20Lv）。500試合×seed42 の実測: 相手得点 一歩目 −0.94・打球判断 −1.23・握り替え −0.49、
+    # 被打率 一歩目 .301→.275・打球判断 .313→.272、WHIP 打球判断 1.71→1.46。min は実測の約半分。
+    fielding_first_step: { defense: { expect: down, min_runs: 0.45 }, metrics: { D10: { expect: down, min: 0.012 } } }
+    fielding_route:      { defense: { expect: down, min_runs: 0.6 }, metrics: { D10: { expect: down, min: 0.02 }, D14: { expect: down, min: 0.12 } } }
+    fielding_transfer:   { defense: { expect: down, min_runs: 0.2 } }
     mental:           { offense: { expect: up, min_runs: -0.15 }, defense: { expect: down, min_runs: 0.05 }, metrics: { D15: { expect: down, min: 0.2 } } }   # 打者側は弱い＝はっきり逆向きでないことだけ見る（2026-11-09 #835: 3シード −0.04/+0.10/+0.11・1回の揺れ±0.1 で 0.00 は揺れで割れる）。投手側 0.1→0.05（2026-11-20 #1092: seed 42/7/2024 で 0.09/0.16/0.27＝向きは常に正しく、42だけ揺れの下振れで割れた）
     condition:        { offense: { expect: up, min_runs: 1.0 }, defense: { expect: down, min_runs: 1.0 }, metrics: { E1: { expect: up, min: 1.0 }, B13: { expect: up, min: 2.5 } } }
     catcher_arm:      { defense: { expect: down, min_runs: 0.3 } }   # 弱肩の捕手が相手得点を減らす(#838)
@@ -507,6 +515,7 @@ ability_sensitivity:
     pitcher_stamina: 効きは継投の回数（指標に無い）に出る。均一チームは控え投手も同じ能力なので失点に出ない
     receptiveness: 伝令の落ち着きだけに効く（伝令が出る場面が少ない・得点の向きは offense.min_runs で見ている）
     diligence: 試合では効かない（自主成長だけ）。50 から動かすと結束が変わるが 20 と 80 は同じ結果
+    fielding_transfer: 効きは握り替えの秒（失策・相手の盗塁企図・併殺に出る）＝今の指標に無い。得点の向きは defense.min_runs 0.2 で見ている。主指標（H5〜H7）は #2071 の後半で足す
     pitcher_recovery: 登板間の回復（大会の台帳）にだけ効く。掃引は大会の外の単発の試合で連投が起きない。効きは PitchRecoveryLookupTests・PitchRecoveryWiringTests が式どおりに固定（#2060）
     pitcher_sense: 均一チームは軸の差が無く選び方が動かない。場面 pitcher_sense_lopsided の E9 で見る（#2030。得点は揺れの中＝小さな味付け・オーナー決定 2026-12-04）
   # 能力の組み合わせ（設計書25 段階5・issue #1983）: 2つの能力を 20/80 の四隅で測り、片方の 20→80 の向きがもう片方の水準で

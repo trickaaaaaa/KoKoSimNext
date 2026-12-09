@@ -143,7 +143,7 @@ public static class BuntResolver
         var fieldedAt = reachAt + c.BuntBarehandPenaltySeconds;
         var situation = new HomePlaySituation(
             fieldedPoint, fieldedAt, fielder.Attributes.ThrowSpeedMps,
-            fielder.Attributes.Fielding, fielder.Attributes.ThrowAccuracy);
+            fielder.Attributes.Transfer, fielder.Attributes.ThrowAccuracy);
         return new BuntFielding(fielder.Position, situation, speedMps, bearingDeg);
     }
 

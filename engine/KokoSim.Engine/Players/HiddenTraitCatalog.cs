@@ -59,6 +59,12 @@ public sealed record HiddenTraitDefinition(
 
     /// <summary>打席に立った実戦経験（公式戦・練習試合・シート打撃）で伸びるなら、その伸び方（issue #2046 で土台）。null＝実戦では伸びない。</summary>
     public HiddenTraitExperienceGrowth? Experience { get; init; }
+
+    /// <summary>
+    /// 平均0にそろえる組（守備の内訳 #2071）。同じ組の行はまとめて引き、組の平均を引いてそろえる（<see cref="Season.HiddenTraitSampler"/>）
+    /// ＝見える能力が内訳の平均のまま。null＝1行ずつ独立に引く。
+    /// </summary>
+    public string? ZeroSumGroup { get; init; }
 }
 
 /// <summary>
@@ -251,6 +257,35 @@ public static class HiddenTraitCatalog
         "pitcher_recovery", "投手:連投耐性", HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "日",
         0x2060UL, 0.1, c => c.PitcherRecoverySigmaDays, c => c.PitcherRecoveryClipDays);
 
+    /// <summary>守備の内訳（issue #2071）の組の名前（<see cref="HiddenTraitDefinition.ZeroSumGroup"/>）。</summary>
+    public const string FieldingBreakdownGroup = "fielding_breakdown";
+
+    private static HiddenTraitDefinition FieldingPart(string id, string label, ulong salt) => new(
+        id, label, HiddenTraitRole.Batter, HiddenTraitKind.Physical, AbilityEntry.None, "Lv差",
+        salt, 1.0, c => c.FieldingBreakdownSigmaLv, c => c.FieldingBreakdownClipLv)
+    {
+        ZeroSumGroup = FieldingBreakdownGroup,
+    };
+
+    /// <summary>
+    /// 守備の内訳・一歩目（issue #2071・2026-12-08 オーナー決定）: 見える守備からの差[表示Lv]。反応の遅れ
+    /// （<see cref="FielderAttributes.ReactionDelaySeconds"/>＝ゴロ・フライ・バントの到達・ファウルの追い・絵の出足）にだけ効く。
+    /// 3つの内訳は平均0にそろえる（見える守備＝内訳の平均）。生まれつき（伸びない）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition FieldingFirstStep = FieldingPart("fielding_first_step", "野手:一歩目", 0x20710UL);
+
+    /// <summary>
+    /// 守備の内訳・打球判断（issue #2071）: 見える守備からの差[表示Lv]。フライの走路取り（<see cref="Match.Fielding.FieldingResolver"/> の
+    /// 走れる時間・守備50未満でも削る＝#740 の見直し）と、内野の横の守備範囲（<see cref="FielderAttributes.InfielderFieldingRadiusM"/>）に効く。
+    /// </summary>
+    public static readonly HiddenTraitDefinition FieldingRoute = FieldingPart("fielding_route", "野手:打球判断", 0x20711UL);
+
+    /// <summary>
+    /// 守備の内訳・握り替え（issue #2071）: 見える守備からの差[表示Lv]。捕ってから投げるまで（<see cref="FielderAttributes.TransferFactor"/>＝
+    /// 内野の送球・外野の返球・併殺・飛び出しの帰塁送球・捕手の盗塁と本塁の送球）に効く。もたつき・お手玉は見える守備のまま。
+    /// </summary>
+    public static readonly HiddenTraitDefinition FieldingTransfer = FieldingPart("fielding_transfer", "野手:握り替え", 0x20712UL);
+
     /// <summary>その球種の制球の差分の行。ストレート（基準）は null。</summary>
     public static HiddenTraitDefinition? PitchControlOf(PitchType type)
     {
@@ -275,7 +310,8 @@ public static class HiddenTraitCatalog
         PitcherArmDeception,
         SpinEfficiency,
         ControlShape,
-    }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).Append(PitcherRecovery).ToArray();
+    }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).Append(PitcherRecovery)
+      .Append(FieldingFirstStep).Append(FieldingRoute).Append(FieldingTransfer).ToArray();
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);
