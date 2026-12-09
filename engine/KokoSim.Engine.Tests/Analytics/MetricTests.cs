@@ -106,6 +106,7 @@ public sealed class MetricTests
                 foreach (var (type, known) in new[] { (PitchType.Fastball, KnownFastball), (PitchType.Slider, KnownSlider) })
                     AssertKnown(Sampled.Evaluate(d.Id, new AnalyticsQuery(Pitcher) { PitchType = type }), known[d.Id]);
             }
+            else if (d.Subject == MetricSubject.Fielder) continue;   // 守備の手計算は FieldingMetricTests
             else if (d.Id.StartsWith("PC") || d.Id.StartsWith("PB")) AssertKnown(Pit(Sampled, d.Id), Known[d.Id.Substring(1)]);   // 投手側は同じ球・打球を裏から見る
             else AssertKnown(d.Subject == MetricSubject.Batter ? Bat(Sampled, d.Id) : Pit(Sampled, d.Id), Known[d.Id]);
     }
@@ -123,7 +124,9 @@ public sealed class MetricTests
         var d = Enumerable.Range(1, 21).Select(i => $"D{i}");
         var e = new[] { "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E11", "E12" };
         var f = Enumerable.Range(1, 16).Select(i => $"F{i}").Append("FE9");
-        Assert.Equal(a.Concat(b).Concat(c).Concat(d).Concat(e).Concat(f).OrderBy(x => x, StringComparer.Ordinal),
+        // 守備（2026-12-08 承認・#2071・設計書24 §3.3）。
+        var h = Enumerable.Range(1, 7).Select(i => $"H{i}");
+        Assert.Equal(a.Concat(b).Concat(c).Concat(d).Concat(e).Concat(f).Concat(h).OrderBy(x => x, StringComparer.Ordinal),
             MetricCatalog.Default.Definitions.Select(x => x.Id).OrderBy(x => x, StringComparer.Ordinal));
     }
 

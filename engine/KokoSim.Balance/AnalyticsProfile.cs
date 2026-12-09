@@ -280,7 +280,8 @@ public static class AnalyticsProfile
             foreach (var id in ids)
             {
                 var q = new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, id));
-                foreach (var v in calc.EvaluateAll(MetricSubject.Batter, q).Concat(calc.EvaluateAll(MetricSubject.Pitcher, q)))
+                foreach (var v in calc.EvaluateAll(MetricSubject.Batter, q).Concat(calc.EvaluateAll(MetricSubject.Pitcher, q))
+                    .Concat(calc.EvaluateAll(MetricSubject.Fielder, q)))
                 {
                     var def = calc.Catalog[v.MetricId];
                     // 個数は出場の多さを映すだけ、ティアは相手が一定＝対象外。下限の無い率は、母数が少ない選手を除くため分母10以上。

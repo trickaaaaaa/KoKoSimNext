@@ -45,7 +45,8 @@ public sealed class MetricCatalog
 
     private static IEnumerable<MetricDefinition> Build()
         => BatterBasic().Concat(BattedBall(pitcher: false)).Concat(Discipline(pitcher: false))
-            .Concat(PitcherBasic()).Concat(Discipline(pitcher: true)).Concat(BattedBall(pitcher: true)).Concat(PitchQuality()).Concat(ByPitchType());
+            .Concat(PitcherBasic()).Concat(Discipline(pitcher: true)).Concat(BattedBall(pitcher: true)).Concat(PitchQuality()).Concat(ByPitchType())
+            .Concat(Fielding());
 
     private static MetricDefinition B(string id, string name, string text, MetricFormat f, MetricBaseline b,
         Func<MetricInputs, MetricRaw> compute, Func<AnalyticsCoefficients, int>? min = null)
@@ -343,6 +344,71 @@ public sealed class MetricCatalog
         P("E9", "Pitch Movement", "縦横を合わせた変化の大きさの平均（cm）", MetricFormat.Decimal1, Flat, Movement, Pit),
         P("E11", "Movement / Spin", "回転数1000あたりの変化の大きさ（cm）", MetricFormat.Decimal1, Flat, MovementPerSpin, Pit),
         P("E12", "縦外れ率", "ボールのうち、ゾーンの上か下に外れた割合", MetricFormat.Percent, Flat, VerticalMissShare, Ooz),
+    };
+
+    // ===== §3.3 守備（守備の内訳の主指標・issue #2071・2026-12-08 オーナー承認。画面に出すかは別に決める） =====
+
+    // 下限はメソッドで持つ（静的フィールドだと Default より後に初期化され null になる）。
+    private static int Fld(AnalyticsCoefficients c) => c.MinFieldingPlays;
+    private static int Dpc(AnalyticsCoefficients c) => c.MinDoublePlayChances;
+    private static int Sba(AnalyticsCoefficients c) => c.MinStealAttempts;
+
+    private static MetricDefinition D(string id, string name, string text, MetricFormat f, MetricBaseline b,
+        Func<MetricInputs, MetricRaw> compute, Func<AnalyticsCoefficients, int>? min = null)
+        => new(id, name, text, MetricSubject.Fielder, f, b, compute, min);
+
+    private static bool IsInfieldPosition(FieldPosition? p)
+        => p is FieldPosition.Pitcher or FieldPosition.FirstBase or FieldPosition.SecondBase or FieldPosition.ThirdBase or FieldPosition.Shortstop;
+    private static bool IsOutfieldPosition(FieldPosition? p)
+        => p is FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField;
+    private static bool IsGround(BattedBallEvent b) => b.Class is BattedBallClass.Grounder or BattedBallClass.Bouncer;
+
+    /// <summary>難しい打球（H1・H2）: 担当の打球のうち、平均的な野手での余裕が ±閾値以内。内野＝ゴロ、外野＝フライ・ライナー。</summary>
+    private static IEnumerable<(PlateAppearanceEvent Pa, BattedBallEvent Ball)> HardPlays(MetricInputs x, bool infield)
+        => x.Responsible.Where(r => Math.Abs(r.Ball.AverageMarginSeconds!.Value) <= x.Coefficients.HardPlayMarginSeconds
+            && (infield ? IsInfieldPosition(r.Ball.ResponsibleBy) && IsGround(r.Ball)
+                        : IsOutfieldPosition(r.Ball.ResponsibleBy) && !IsGround(r.Ball)));
+
+    /// <summary>本人がアウトにしたか（処理した野手が本人で、打席がアウトで終わった）。</summary>
+    private static MetricRaw OutRate(MetricInputs x, IEnumerable<(PlateAppearanceEvent Pa, BattedBallEvent Ball)> plays)
+    {
+        int n = 0, outs = 0;
+        foreach (var (_, b) in plays)
+        {
+            n++;
+            if (b.Result == PlateAppearanceResult.InPlayOut && b.FielderId == x.PlayerId) outs++;
+        }
+        return MetricRaw.Ratio(outs, n);
+    }
+
+    private static IEnumerable<(PlateAppearanceEvent Pa, BattedBallEvent Ball)> InfieldGroundersHandled(MetricInputs x)
+        => x.Handled.Where(h => IsInfieldPosition(h.Ball.FieldedBy) && IsGround(h.Ball));
+
+    private static IEnumerable<MetricDefinition> Fielding() => new[]
+    {
+        D("H1", "難しい打球のアウト率（内野）", "平均的な野手で際どいゴロ（余裕 ±0.3秒）を自分でアウトにした割合", MetricFormat.Percent, Hi,
+            x => OutRate(x, HardPlays(x, infield: true)), Fld),
+        D("H2", "難しい打球のアウト率（外野）", "平均的な野手で際どいフライ・ライナー（余裕 ±0.3秒）を自分で捕った割合", MetricFormat.Percent, Hi,
+            x => OutRate(x, HardPlays(x, infield: false)), Fld),
+        D("H3", "強い打球の処理率", "難しい打球のうち、初速150km/h以上の打球をアウトにした割合", MetricFormat.Percent, Hi,
+            x => OutRate(x, HardPlays(x, infield: true).Concat(HardPlays(x, infield: false))
+                .Where(r => r.Ball.ExitVelocityKmh >= x.Coefficients.StrongBallMinKmh)), Fld),
+        D("H4", "高いフライの処理率", "外野の難しい打球のうち、滞空4秒以上のフライを捕った割合", MetricFormat.Percent, Hi,
+            x => OutRate(x, HardPlays(x, infield: false).Where(r => r.Ball.HangTimeSeconds >= x.Coefficients.HighFlyMinHangSeconds)), Fld),
+        D("H5", "併殺完成率", "一塁に走者がいて2アウト未満で自分が処理したゴロのうち、併殺にした割合", MetricFormat.Percent, Hi,
+            x =>
+            {
+                var chances = InfieldGroundersHandled(x).Where(h => h.Pa.BaseFirstBefore && h.Pa.OutsBefore < 2).ToList();
+                return MetricRaw.Ratio(chances.Count(h => h.Pa.DoublePlay), chances.Count);
+            }, Dpc),
+        D("H6", "内野安打を許した率", "自分が処理した内野ゴロのうち、内野安打になった割合", MetricFormat.Percent, Lo,
+            x =>
+            {
+                var grounders = InfieldGroundersHandled(x).ToList();
+                return MetricRaw.Ratio(grounders.Count(h => h.Ball.Result == PlateAppearanceResult.Single), grounders.Count);
+            }, Fld),
+        D("H7", "盗塁阻止率", "捕手のときに受けた盗塁の企図のうち、刺した割合", MetricFormat.Percent, Hi,
+            x => MetricRaw.Ratio(x.CaughtStealingByCatcher, x.StealAttemptsAgainst), Sba),
     };
 
     // ===== §7 球種別 =====

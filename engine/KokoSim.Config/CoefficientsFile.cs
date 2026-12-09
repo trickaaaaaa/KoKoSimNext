@@ -4258,6 +4258,12 @@ public static class CoefficientsLoader
         public int MinBattersFaced { get; set; } = D.MinBattersFaced;
         public int MinPitchTypePitches { get; set; } = D.MinPitchTypePitches;
         public int MinOutOfZonePitches { get; set; } = D.MinOutOfZonePitches;
+        public double HardPlayMarginSeconds { get; set; } = D.HardPlayMarginSeconds;
+        public double StrongBallMinKmh { get; set; } = D.StrongBallMinKmh;
+        public double HighFlyMinHangSeconds { get; set; } = D.HighFlyMinHangSeconds;
+        public int MinFieldingPlays { get; set; } = D.MinFieldingPlays;
+        public int MinDoublePlayChances { get; set; } = D.MinDoublePlayChances;
+        public int MinStealAttempts { get; set; } = D.MinStealAttempts;
         public Dictionary<string, List<double>> Quantiles { get; set; } = new();
 
         public KokoSim.Engine.Analytics.AnalyticsCoefficients ToModel() => new()
@@ -4299,6 +4305,12 @@ public static class CoefficientsLoader
             MinBattersFaced = MinBattersFaced,
             MinPitchTypePitches = MinPitchTypePitches,
             MinOutOfZonePitches = MinOutOfZonePitches,
+            HardPlayMarginSeconds = HardPlayMarginSeconds,
+            StrongBallMinKmh = StrongBallMinKmh,
+            HighFlyMinHangSeconds = HighFlyMinHangSeconds,
+            MinFieldingPlays = MinFieldingPlays,
+            MinDoublePlayChances = MinDoublePlayChances,
+            MinStealAttempts = MinStealAttempts,
             Quantiles = Quantiles.ToDictionary(x => x.Key, x => (IReadOnlyList<double>)x.Value.ToArray()),
         };
     }

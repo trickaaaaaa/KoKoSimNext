@@ -45,6 +45,7 @@ public static class GameEventRounding
                     ContactQuality = R(b.ContactQuality, Fine), PitchX = R(b.PitchX, Fine), PitchY = R(b.PitchY, Fine),
                     LandingX = R(b.LandingX, Cm), LandingZ = R(b.LandingZ, Cm), RangeM = R(b.RangeM, Cm),
                     HangTimeSeconds = R(b.HangTimeSeconds, Cm),
+                    AverageMarginSeconds = R(b.AverageMarginSeconds, Fine),
                 },
             });
         }

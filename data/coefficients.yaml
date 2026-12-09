@@ -2196,6 +2196,9 @@ analytics:
   autumn_last_week: 49                  # 秋＝第18〜49週
   velocity_band_middle_min_kmh: 120.0   # 球速帯（G17）＝119以下／120〜129／130以上（平均的なチーム同士で全球の41%・41%・18%）
   velocity_band_fast_min_kmh: 130.0
+  hard_play_margin_seconds: 0.3         # 難しい打球（守備の H1〜H4）＝平均的な野手での余裕が ±この秒以内（issue #2071・2026-12-08 オーナー承認）
+  strong_ball_min_kmh: 150.0            # 強い打球（H3）の初速の下限
+  high_fly_min_hang_seconds: 4.0        # 高いフライ（H4）の滞空の下限
   min_plate_appearances: 20             # 打数・打席系の下限
   min_batted_balls: 15                  # 打球系
   min_fly_balls: 10                     # フライを分母にする指標
@@ -2204,6 +2207,9 @@ analytics:
   min_batters_faced: 20                 # 投手の対戦打者系
   min_pitch_type_pitches: 20            # 球種別
   min_out_of_zone_pitches: 100          # ゾーン外の投球を分母にする指標（E12 縦外れ率・issue #2057・2026-12-06 オーナー承認）
+  min_fielding_plays: 20                # 守備の打球を分母にする指標（H1〜H4・H6）
+  min_double_play_chances: 10           # 併殺の機会（H5）
+  min_steal_attempts: 5                 # 盗塁の企図（H7・捕手）
   quantiles:                            # 平均的なチームの20試合での 10・25・50・75・90%点（#1911 の8000試合。能力で決まる分が0.10以上の指標だけ）
     A12: [0.182, 0.221, 0.262, 0.304, 0.343]
     A13: [0.249, 0.288, 0.329, 0.371, 0.409]

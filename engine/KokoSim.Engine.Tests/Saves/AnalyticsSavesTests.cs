@@ -82,6 +82,8 @@ public sealed class AnalyticsSavesTests
         // 未決着の打席は RoundTrip_KeepsRareFields。
         Assert.Contains(store.Games, g => g.PlateAppearances.Any(p => p.Pitches.Any(x => x.Sign is not null)));
         Assert.Contains(store.Games, g => g.Header.Kind is null);
+        // 平均的な野手での余裕と担当（v62・issue #2071）。
+        Assert.Contains(store.Games, g => g.PlateAppearances.Any(p => p.BattedBall is { AverageMarginSeconds: not null, ResponsibleId: not null }));
         Assert.All(store.Games, g => Assert.Equal("jingu", g.Header.StadiumId));
         Assert.Equal(Enumerable.Range(1, 40), store.Games.Select(g => g.Header.Sequence));
 
@@ -204,6 +206,24 @@ public sealed class AnalyticsSavesTests
         Assert.Equal(2, s.Analytics.Games.Count);
         Assert.All(s.Analytics.Games, g => Assert.Empty(g.Header.Releases));
         Assert.Equal(store.Games.Select(g => g.PlateAppearances.Count), s.Analytics.Games.Select(g => g.PlateAppearances.Count));
+    }
+
+    /// <summary>v61 以前の記録には平均的な野手での余裕と担当（"am"）が無い＝null で読み、ほかの打球の値はそのまま（H1〜H4 に数えない）。</summary>
+    [Fact]
+    public void V61Save_WithoutAverageMargins_LoadsNull()
+    {
+        var store = Store(2);
+        var json = SaveCodec.Serialize(new SaveState { Analytics = store });
+        var v61 = System.Text.RegularExpressions.Regex.Replace(json, ",\"am\":\"[^\"]*\"", "")
+            .Replace($"\"version\":{SaveCodec.CurrentVersion}", "\"version\":61");
+        Assert.DoesNotContain("\"am\"", v61);
+        Assert.True(SaveCodec.TryDeserialize(v61, out var s, out var err), err);
+        var balls = s.Analytics.Games.SelectMany(g => g.PlateAppearances).Select(p => p.BattedBall).Where(b => b is not null).ToList();
+        Assert.NotEmpty(balls);
+        Assert.All(balls, b => Assert.True(b!.AverageMarginSeconds is null && b.ResponsibleBy is null && b.ResponsibleId is null));
+        var original = store.Games.SelectMany(g => g.PlateAppearances).Select(p => p.BattedBall).Where(b => b is not null)
+            .Select(b => b! with { AverageMarginSeconds = null, ResponsibleBy = null, ResponsibleId = null });
+        Assert.Equal(original, balls);
     }
 
     [Theory]

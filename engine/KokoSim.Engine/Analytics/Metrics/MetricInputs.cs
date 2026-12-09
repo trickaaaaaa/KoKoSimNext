@@ -86,6 +86,8 @@ public sealed record PitchingCounts
 public sealed class MetricInputs
 {
     public AnalyticsCoefficients Coefficients { get; private set; } = new();
+    /// <summary>問い合わせた選手の ID（守備の指標が「本人が処理したか」を見る）。</summary>
+    public int PlayerId { get; private set; }
     public StrikeZone Zone { get; private set; } = new();
 
     /// <summary>打撃の基本の数。</summary>
@@ -118,6 +120,19 @@ public sealed class MetricInputs
     public IReadOnlyList<(PitchEvent Pitch, PitcherReleaseLine Release)> ThrownReleases { get; private set; } = new List<(PitchEvent, PitcherReleaseLine)>();
     /// <summary>投げた球の総数（R4・全球種）。</summary>
     public int AllThrown { get; private set; }
+
+    /// <summary>
+    /// 守備（H1〜H4）: 平均的な野手での担当がこの選手だった打球（平均の余裕があるものだけ・ファウルフライを除く）と、その打席。
+    /// 担当は守備位置で決まる（<see cref="BattedBallEvent.ResponsibleId"/>）＝本人の上手い下手で分母が動かない。
+    /// </summary>
+    public IReadOnlyList<(PlateAppearanceEvent Pa, BattedBallEvent Ball)> Responsible { get; private set; } = new List<(PlateAppearanceEvent, BattedBallEvent)>();
+    /// <summary>守備（H5・H6）: この選手が実際に処理した打球（ファウルフライを除く）と、その打席。</summary>
+    public IReadOnlyList<(PlateAppearanceEvent Pa, BattedBallEvent Ball)> Handled { get; private set; } = new List<(PlateAppearanceEvent, BattedBallEvent)>();
+    /// <summary>捕手として受けた盗塁の企図と、そのうちの盗塁死（H7）。</summary>
+    public int StealAttemptsAgainst { get; private set; }
+    public int CaughtStealingByCatcher { get; private set; }
+    /// <summary>守備の記録（担当・処理・盗塁の企図）がある試合の数。</summary>
+    public int FieldingGames { get; private set; }
 
     /// <summary>相手校のティア（打席ごと＝打者／対戦打者ごと＝投手。自校の選手だけ）。</summary>
     public IReadOnlyList<int> BattingOpponentTiers { get; private set; } = new List<int>();
@@ -166,6 +181,9 @@ public sealed class MetricInputs
         var thrownSpin = new List<(PitchEvent, double)>();
         var thrownRelease = new List<(PitchEvent, PitcherReleaseLine)>();
         var balls = new List<(BattedBallEvent, Handedness)>();
+        var responsible = new List<(PlateAppearanceEvent, BattedBallEvent)>();
+        var handled = new List<(PlateAppearanceEvent, BattedBallEvent)>();
+        int stealsAgainst = 0, caughtByCatcher = 0, fieldGames = 0;
         List<int> batTiers = new(), pitTiers = new();
         int batGames = 0, pitGames = 0, starts = 0, steals = 0, caught = 0, errors = 0, outs = 0, all = 0, scored = 0, allowed = 0, earned = 0;
         foreach (var g in games)
@@ -173,7 +191,7 @@ public sealed class MetricInputs
             var away = IsAway(g);
             var own = g.Header.SchoolId == school;
             var (batOk, pitOk) = (q.Splits.All(s => s.PassesGame(batCtx, g)), q.Splits.All(s => s.PassesGame(pitCtx, g)));
-            var (batted, pitched) = (false, false);
+            var (batted, pitched, fielded) = (false, false, false);
             Dictionary<PitchType, double>? spins = null;
             PitcherReleaseLine? release = null;
             var releaseLooked = false;
@@ -192,6 +210,14 @@ public sealed class MetricInputs
                 }
                 else
                 {
+                    // 守備（H1〜H6）。切り口は打者の側の文脈で通す（守備だけの出場はまれ・出場の新しさは打席で数える）。
+                    if (batOk && pa.IsResolved && pa.BattedBall is { FoulFly: false } fb && (fb.ResponsibleId == id || fb.FielderId == id)
+                        && Pa(batCtx, pa))
+                    {
+                        fielded = true;
+                        if (fb.ResponsibleId == id && fb.AverageMarginSeconds is not null) responsible.Add((pa, fb));
+                        if (fb.FielderId == id) handled.Add((pa, fb));
+                    }
                     if (!pitOk) continue;
                     foreach (var p in pa.Pitches)
                     {
@@ -220,6 +246,12 @@ public sealed class MetricInputs
             {
                 if (batOk && s.IsTop == away && s.RunnerId == id && PaAt(batCtx, g, s.PaIndex)) { if (s.Success) steals++; else caught++; }
                 if (pitOk && s.IsTop != away && s.PitcherId == id && !s.Success && PaAt(pitCtx, g, s.PaIndex)) { outs++; pitched = true; }
+                if (batOk && s.IsTop != away && s.CatcherId == id && PaAt(batCtx, g, s.PaIndex))
+                {
+                    stealsAgainst++;
+                    if (!s.Success) caughtByCatcher++;
+                    fielded = true;
+                }
             }
             foreach (var o in g.RunnerOuts)
                 if (pitOk && o.IsTop != away && o.PitcherId == id && PaAt(pitCtx, g, o.PaIndex)) { outs++; pitched = true; }
@@ -232,6 +264,7 @@ public sealed class MetricInputs
                 if (pitOk) { allowed += l.Allowed; earned += l.EarnedAllowed; }
             }
             if (batted) batGames++;
+            if (fielded) fieldGames++;
             if (pitched)
             {
                 pitGames++;
@@ -251,7 +284,7 @@ public sealed class MetricInputs
         };
         return new MetricInputs
         {
-            Coefficients = c, Zone = zone,
+            Coefficients = c, Zone = zone, PlayerId = id,
             Batting = batLine is not null ? BattingCounts.From(batLine) : BattingCounts.From(pas, batGames, steals, caught) with { Runs = paless ? scored : (int?)null },
             Pitching = pitLine is not null ? PitchingCounts.From(pitLine) : recorded, RecordedPitching = recorded,
             Errors = fieldLine?.Errors ?? errors,
@@ -259,6 +292,8 @@ public sealed class MetricInputs
             FacedBalls = faced.Where(p => p.BattedBall is { FoulFly: false }).Select(p => (p.BattedBall!, p.BatterSide)).ToList(),
             ThrownSpins = thrownSpin, ThrownSpinRpm = thrownSpin.Select(x => x.Item2).ToList(), ThrownReleases = thrownRelease,
             BattingOpponentTiers = batTiers, PitchingOpponentTiers = pitTiers,
+            Responsible = responsible, Handled = handled,
+            StealAttemptsAgainst = stealsAgainst, CaughtStealingByCatcher = caughtByCatcher, FieldingGames = fieldGames,
         };
     }
 

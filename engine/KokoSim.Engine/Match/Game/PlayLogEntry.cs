@@ -105,6 +105,11 @@ public sealed record PlayLogEntry(
     /// <summary><see cref="FieldedBy"/> の守備位置に就いていた選手のID（失策では失策が付く側）。</summary>
     public int? FieldedBySourceId { get; init; }
 
+    /// <summary>平均的な野手での余裕[s]と担当の守備位置・その位置の選手ID（<see cref="Fielding.FieldingPlay.AverageMarginSeconds"/> の写し・issue #2071）。</summary>
+    public double? AverageMarginSeconds { get; init; }
+    public FieldPosition? AverageResponsible { get; init; }
+    public int? AverageResponsibleSourceId { get; init; }
+
     /// <summary>決着した球の直前の攻撃側／守備側の得点（この打席の得点 <see cref="RunsScored"/> を除いた値）。
     /// <see cref="OutsBefore"/>・塁の Before と同じ時点＝決着球と同時の暴投・重盗で先に入った点は含む。</summary>
     public int OffenseRunsBefore { get; init; }

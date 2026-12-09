@@ -6,7 +6,7 @@ using KokoSim.Engine.Stats;
 namespace KokoSim.Engine.Analytics.Metrics;
 
 /// <summary>指標の対象。</summary>
-public enum MetricSubject { Batter, Pitcher, PitchType }
+public enum MetricSubject { Batter, Pitcher, PitchType, Fielder }
 
 /// <summary>書式。</summary>
 public enum MetricFormat
