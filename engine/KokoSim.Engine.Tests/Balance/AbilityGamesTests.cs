@@ -59,7 +59,7 @@ public sealed class AbilityGamesTests
     public void Loader_RejectsNonPositiveGames_AndGamesUnderAll(string yaml)
         => Assert.Throws<InvalidDataException>(() => BalanceTargetsLoader.ParseAbilitySensitivity(yaml));
 
-    /// <summary>yaml の試合数は段（250/500/750/1000）のどれかで、段の逆転のある能力（指標の期待あり）は段の試合数以上。</summary>
+    /// <summary>yaml の試合数は段（<see cref="AbilityMargins.GameSteps"/>）のどれかで、段の逆転のある能力（指標の期待あり）は段の試合数以上。</summary>
     [Fact]
     public void YamlGames_AreOnTheStepsAndKeepTheLadderPrefix()
     {
@@ -146,11 +146,12 @@ public sealed class AbilityGamesTests
         var metric = rows.Single(x => x.Side == "metric:C4");
         Assert.Equal(0.005, metric.Sigma, 12);
         Assert.Equal(2.0, metric.Z, 6);
-        // 一番きわどいのは指標。3σ に要る試合数＝1000×(3/2)²＝2250 → 1000 でも足りない
+        // 一番きわどいのは指標。3σ に要る試合数＝1000×(3/2)²＝2250 → 段は 3000
         var tight = AbilityMargins.Tightest(rows).Single();
         Assert.Equal("metric:C4", tight.Side);
         Assert.Equal(2250, tight.GamesForTarget!.Value, 6);
-        Assert.Null(AbilityMargins.SufficientStep(tight));
+        Assert.Equal(3000, AbilityMargins.SufficientStep(tight));
+        Assert.Null(AbilityMargins.SufficientStep(tight with { Sigma = 0.01 }));   // 1000×(3/1)²＝9000 → どの段でも足りない
         // 250試合での余裕は 2σ×√(250/1000)＝1σ
         Assert.Equal(1.0, tight.ZAt(250), 6);
         Assert.Contains("⚠", AbilityMargins.Report(r, t, 1000));

@@ -15,8 +15,8 @@ public static class AbilityMargins
     /// <summary>この倍率の余裕が残れば、1回の偶然の外れは約0.1%（片側）。</summary>
     public const double TargetZ = 3.0;
 
-    /// <summary>試合数の段（この中から足りる最小を選ぶ）。</summary>
-    public static readonly int[] GameSteps = { 250, 500, 750, 1000 };
+    /// <summary>試合数の段（この中から足りる最小を選ぶ）。1000 を超える段は、指標の見張りが無く得点だけで見る能力用（#2229）。</summary>
+    public static readonly int[] GameSteps = { 250, 500, 750, 1000, 1500, 2000, 3000 };
 
     /// <summary>段の逆転（指標の期待）のある能力の試合数の下限。段の掃引の先頭を使い回すため、これより少なくできない（オーナー決定 2026-12-09）。</summary>
     public const int LadderFloor = 500;
@@ -79,7 +79,7 @@ public static class AbilityMargins
         sb.AppendLine(c, $"- 測った試合数: {r.Games}・シード {r.Seed}。能力ごとに一番きわどい判定だけを出す（余裕の小さい順）。");
         sb.AppendLine(c, $"- 余裕＝（効き−下限）÷揺れ（不変は（上限−|差|）÷揺れ）。{TargetZ:0}σ あれば1回の偶然の外れは約0.1%。");
         sb.AppendLine(c, $"- 「yaml の試合数」は balance-targets.yaml の games:（無ければ検査の既定 {defaultGames}）。その試合数での余裕は揺れを試合数の平方根で引き伸ばした見込み。");
-        sb.AppendLine(c, $"- 「足りる段」は 250/500/750/1000 のうち余裕が 3σ 残る最小（段の逆転のある能力は {LadderFloor} 未満にしない）。");
+        sb.AppendLine(c, $"- 「足りる段」は {string.Join("/", GameSteps)} のうち余裕が 3σ 残る最小（段の逆転のある能力は {LadderFloor} 未満にしない）。");
         sb.AppendLine();
         sb.AppendLine("| 能力 | 一番きわどい判定 | 効き ／ 下限 | 揺れ | 余裕 | yaml の試合数 | その試合数での余裕 | 3σ に要る試合数 | 足りる段 |");
         sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
@@ -90,7 +90,7 @@ public static class AbilityMargins
             var floor = hasExp && exp!.Metrics.Count > 0 ? LadderFloor : 0;
             var zAt = x.ZAt(yamlGames);
             var need = x.GamesForTarget is { } n ? n.ToString("0", c) : "—（満たしていない）";
-            var step = SufficientStep(x, floor) is { } s ? s.ToString(c) : "1000 でも足りない";
+            var step = SufficientStep(x, floor) is { } s ? s.ToString(c) : $"{GameSteps[^1]} でも足りない";
             var limit = x.Invariant ? $"±{x.Limit.ToString("0.000", c)}" : x.Limit.ToString("0.000", c);
             var flag = zAt < TargetZ ? " ⚠" : "";
             sb.AppendLine(c, $"| {x.Ability} | {x.Side} | {x.Effect:+0.000;-0.000;0.000} ／ {limit} | {x.Sigma:0.000} | {x.Z:0.0}σ | {yamlGames} | {zAt:0.0}σ{flag} | {need} | {step} |");
