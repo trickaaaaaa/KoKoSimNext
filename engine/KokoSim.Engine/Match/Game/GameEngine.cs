@@ -2125,7 +2125,7 @@ public static class GameEngine
                         bases.First, bases.Second, bases.Third,
                         paBaserunning, ctx.Field,
                         batterSide: batter.Bats.EffectiveBats(currentPitcher.Throws),
-                        fielding: res.BuntFielding, safetyBunt: res.BuntSafety)
+                        fielding: res.BuntFielding, safetyBunt: res.BuntSafety, fieldingCoeff: paCtx.Fielding)
                     : null;
                 buntTimeline = WithThrowScatter(buntTimeline,
                     res.BuntThrowScatter is { } buntThrow
@@ -2216,7 +2216,7 @@ public static class GameEngine
                         bases.First, bases.Second, bases.Third,
                         paBaserunning, ctx.Field, isSqueeze: true,
                         batterSide: batter.Bats.EffectiveBats(currentPitcher.Throws),
-                        fielding: sq.BuntFielding, homeThrow: sq.ThrewHome)
+                        fielding: sq.BuntFielding, homeThrow: sq.ThrewHome, fieldingCoeff: paCtx.Fielding)
                     : null;
                 sqTimeline = WithThrowScatter(sqTimeline,
                     sq.BuntThrowScatter is { } sqThrow
