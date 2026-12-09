@@ -3019,9 +3019,14 @@ public static class GameEngine
         {
             outs = seeded.Outs;
             // 走者はタイブレークと同じ流儀で「直前の打者たち」を置く（誰を置くかを宣言せずに済ませる割り切り）。
-            bases.Third = seeded.OnThird ? offense.PreviousBatter(3) : null;
-            bases.Second = seeded.OnSecond ? offense.PreviousBatter(2) : null;
-            bases.First = seeded.OnFirst ? offense.PreviousBatter(1) : null;
+            // 走者を1人も宣言せず、かつタイブレークの回なら、エンジンが置く無死一・二塁をそのまま残す
+            // （タイブレークの回に走者なしで始まる局面は実戦に無い＝「走者を置かずにエンジンの配線を通す」ための口）。
+            if (!tieBreak || seeded.OnFirst || seeded.OnSecond || seeded.OnThird)
+            {
+                bases.Third = seeded.OnThird ? offense.PreviousBatter(3) : null;
+                bases.Second = seeded.OnSecond ? offense.PreviousBatter(2) : null;
+                bases.First = seeded.OnFirst ? offense.PreviousBatter(1) : null;
+            }
             pendingBalls = seeded.Balls;
             pendingStrikes = seeded.Strikes;
             // 半回頭の ClearRattled の後に注ぐ（先に注ぐと消える）。守備側投手が動揺した状態で始める（issue #1178）。
