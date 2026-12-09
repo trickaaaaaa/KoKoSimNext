@@ -105,6 +105,10 @@ public static class TournamentPreviewBuilder
     /// <param name="stage">
     /// 大会の舞台（リード文・メタ文言の出し分け）。既定は従来どおり秋の県大会の文言。
     /// </param>
+    /// <param name="springRanks">
+    /// 夏の県大会だけ渡す、校ID→春季県大会の順位（0＝優勝）。シードの序列が抽選と同じになる（issue #1816・<see cref="SeedRanking"/>）。
+    /// 省略＝強さ順。
+    /// </param>
     public static TournamentPreview Build(
         string title, IReadOnlyList<School> entrants, int berths, string nextStageName, int yearIndex = 1,
         System.Func<School, int, Match.Game.Team>? teamProvider = null,
@@ -112,14 +116,15 @@ public static class TournamentPreviewBuilder
         PreviewStage stage = PreviewStage.Autumn,
         PreviewPhrases? phrases = null,
         TeamStrengthCoefficients? strengthCoefficients = null,
-        string? statPeriodLabel = null)
+        string? statPeriodLabel = null,
+        IReadOnlyDictionary<int, int>? springRanks = null)
     {
         if (entrants.Count == 0) throw new System.ArgumentException("出場校が空です。");
         var ph = phrases ?? PreviewPhrases.Fallback;
         var strengthCoeff = strengthCoefficients ?? new TeamStrengthCoefficients();
 
         // シード＝強さ順（Knockout と同じ序列）。同強さは Id で安定化。
-        var ranked = entrants.OrderByDescending(s => s.Strength).ThenBy(s => s.Id).ToList();
+        var ranked = SeedRanking.Order(entrants, springRanks);
         var ratings = ranked.ToDictionary(s => s.Id, Rate);
         var marks = ComputeMarks(ranked, ratings, berths);
 
@@ -197,10 +202,11 @@ public static class TournamentPreviewBuilder
         PreviewStage stage = PreviewStage.Autumn,
         PreviewPhrases? phrases = null,
         TeamStrengthCoefficients? strengthCoefficients = null,
-        System.Func<int, Stats.StatBook?>? statsForSchool = null)
+        System.Func<int, Stats.StatBook?>? statsForSchool = null,
+        IReadOnlyDictionary<int, int>? springRanks = null)
     {
         var ph = phrases ?? PreviewPhrases.Fallback;
-        var ranked = entrants.OrderByDescending(s => s.Strength).ThenBy(s => s.Id).ToList();
+        var ranked = SeedRanking.Order(entrants, springRanks);
         var seed = ranked.FindIndex(s => s.Id == school.Id) + 1;
         if (seed <= 0) throw new System.ArgumentException("school が entrants に含まれていません。", nameof(school));
 
@@ -244,18 +250,20 @@ public static class TournamentPreviewBuilder
 
     /// <summary>出場校全体の寸評（校ID→文）。テストで「同じ大会で被らない」を確かめる窓口。</summary>
     internal static Dictionary<int, string> SchoolBlurbsFor(
-        IReadOnlyList<School> entrants, int berths, PreviewStage stage, int yearIndex, PreviewPhrases phrases)
+        IReadOnlyList<School> entrants, int berths, PreviewStage stage, int yearIndex, PreviewPhrases phrases,
+        IReadOnlyDictionary<int, int>? springRanks = null)
     {
-        var ranked = entrants.OrderByDescending(s => s.Strength).ThenBy(s => s.Id).ToList();
+        var ranked = SeedRanking.Order(entrants, springRanks);
         var ratings = ranked.ToDictionary(s => s.Id, Rate);
         return PreviewWriter.SchoolBlurbs(ranked, ratings, ComputeMarks(ranked, ratings, berths), stage, yearIndex, phrases);
     }
 
     /// <summary>1校の注目選手の紹介文（導入を除く）。テストの窓口。</summary>
     internal static string NotableBlurbFor(
-        School school, IReadOnlyList<School> entrants, PreviewStage stage, int yearIndex, PreviewPhrases phrases)
+        School school, IReadOnlyList<School> entrants, PreviewStage stage, int yearIndex, PreviewPhrases phrases,
+        IReadOnlyDictionary<int, int>? springRanks = null)
     {
-        var ranked = entrants.OrderByDescending(s => s.Strength).ThenBy(s => s.Id).ToList();
+        var ranked = SeedRanking.Order(entrants, springRanks);
         var seed = ranked.FindIndex(s => s.Id == school.Id) + 1;
         var rating = Rate(school);
         var pick = PreviewWriter.ChooseNotable(StrengthTeamFactory.ForSchool(school, yearIndex),

@@ -146,7 +146,8 @@ namespace KokoSim.Unity.Tournament
                 stage: stage,
                 phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default,
                 strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default,
-                statPeriodLabel: ScopeLabel(statScope));
+                statPeriodLabel: ScopeLabel(statScope),
+                springRanks: SpringRanksOf(d.Kind));
 
             var v = new View
             {
@@ -216,6 +217,10 @@ namespace KokoSim.Unity.Tournament
         /// 成績6列のスコープ。省略したらその大会の既定（<see cref="DefaultScopeOf"/>）。甲子園では<b>県予選</b>を選べる
         /// （設計書05 §1.4b・要望「選手一人一人の県予選成績が見れる」）。
         /// </param>
+        /// <summary>夏の県大会だけ、シードの根拠になる春の順位を渡す（抽選と同じ序列にする・issue #1816）。</summary>
+        private static IReadOnlyDictionary<int, int> SpringRanksOf(TK kind)
+            => kind == TK.Summer ? KokoSim.Unity.Shell.SpringSeeding.RanksForSummer() : null;
+
         public static RosterBlock BuildSchoolDetail(string schoolName, StatScope? requestedScope = null)
         {
             var d = KokoSim.Unity.Shell.GameSession.Current.Display;
@@ -235,7 +240,8 @@ namespace KokoSim.Unity.Tournament
                 teamProvider: TeamFor, stage: stage,
                 phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default,
                 strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default,
-                statsForSchool: id => BookFor(id, blurbScope));
+                statsForSchool: id => BookFor(id, blurbScope),
+                springRanks: SpringRanksOf(d.Kind));
 
             // 通算戦績（issue #84）は寸評の頭に付け足す（展望の Contenders 行と同じ扱い）。
             var history = KoshienHistoryText(session.Records.For(school.Id));
