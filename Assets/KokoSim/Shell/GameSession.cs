@@ -648,6 +648,13 @@ namespace KokoSim.Unity.Shell
         public IReadOnlyList<int> LastSummerPlacementIds { get; private set; }
 
         /// <summary>
+        /// 直近に自校が戦い終えた春季県大会の順位付き出場校ID（優勝校が先頭・issue #1814）。春季地区大会の出場枠判定の材料で、
+        /// <see cref="SpringRegionalEntry"/> だけが読む。春季県大会の後始末で即座に使うのでセーブには載せない
+        /// （結果表示の途中でロードすると春季地区大会へは繋がらない＝夏はふつうに来る。セーブへの追加は春季大会⑦）。
+        /// </summary>
+        public IReadOnlyList<int> LastSpringPlacementIds { get; private set; }
+
+        /// <summary>
         /// 自校が出場しなかった秋季県大会（地区予選の進出圏外・issue #688）を同期解決した順位を控える。
         /// 出場した年は <see cref="FoldTournamentRecords"/> が同じ値を畳み込みで入れる（地区大会の判定の材料）。
         /// </summary>
@@ -1369,6 +1376,13 @@ namespace KokoSim.Unity.Shell
                     ? NationService.ManagerSchool() : NationService.SchoolById(id));
                 LastSummerPlacementIds = KnockoutPlacement.FromMatches(matches, byIdSummer).Select(s => s.Id).ToList();
             }
+            // 春季県大会の順位＝春季地区大会の出場枠判定の材料（issue #1814）
+            if (kind == TournamentKind.Spring)
+            {
+                var byIdSpring = (System.Func<int, School>)(id => id == NationService.ManagerSchoolId
+                    ? NationService.ManagerSchool() : NationService.SchoolById(id));
+                LastSpringPlacementIds = KnockoutPlacement.FromMatches(matches, byIdSpring).Select(s => s.Id).ToList();
+            }
             // 秋季地区予選の優勝校＝秋季県大会の自地区代表。自校の県が地区予選を持つ年だけここを通る
             // （持たない県は DistrictEntry を経由せず TournamentEntry.Enter が直接 Autumn を開くため）。
             if (kind == TournamentKind.AutumnDistrict && runner is BlockLeagueRunner league)
@@ -1860,6 +1874,7 @@ namespace KokoSim.Unity.Shell
             LastDistrictQualifierIds = null;
             LastAutumnPlacementIds = null;
             LastSummerPlacementIds = null;
+            LastSpringPlacementIds = null;
             LastRegionalChampionId = null;
             LastRegionalPlacementIds = null;
             LastRegionalLossMargins = null;

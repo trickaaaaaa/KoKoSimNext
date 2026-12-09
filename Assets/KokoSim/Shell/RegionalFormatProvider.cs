@@ -16,29 +16,39 @@ namespace KokoSim.Unity.Shell
     {
         private const string RelativePath = "KokoSim/pref-formats/regional-tournaments.yaml";
 
-        private static RegionalFormatSet _cached;
+        // 春季地区大会（data/spring-regional-tournaments.yaml・issue #1814）。秋と同じ形・同じパーサ。
+        private const string SpringRelativePath = "KokoSim/spring-regional-tournaments.yaml";
 
-        public static RegionalFormatSet Set => _cached ?? (_cached = Load());
+        private static RegionalFormatSet _cached;
+        private static RegionalFormatSet _springCached;
+
+        public static RegionalFormatSet Set => _cached ?? (_cached = Load(RelativePath));
+
+        /// <summary>春季地区大会の枠配分。</summary>
+        public static RegionalFormatSet SpringSet => _springCached ?? (_springCached = Load(SpringRelativePath));
 
         /// <summary>指定地区（ローマ字。<see cref="PrefectureNames.RegionOf"/> と同じキー）の枠配分。</summary>
         public static RegionalFormat ForRegion(string region) => Set.ForRegion(region);
 
-        private static RegionalFormatSet Load()
+        /// <summary>指定地区の春季地区大会の枠配分。</summary>
+        public static RegionalFormat SpringForRegion(string region) => SpringSet.ForRegion(region);
+
+        private static RegionalFormatSet Load(string relativePath)
         {
             try
             {
-                var path = DataFiles.Describe(RelativePath);
-                if (DataFiles.TryReadText(RelativePath, out var text))
+                var path = DataFiles.Describe(relativePath);
+                if (DataFiles.TryReadText(relativePath, out var text))
                 {
                     var set = RegionalFormatParser.Parse(text);
-                    Debug.Log($"[地区大会枠] 読込成功: {set.Regions.Count} 地区");
+                    Debug.Log($"[地区大会枠] 読込成功（{relativePath}）: {set.Regions.Count} 地区");
                     return set;
                 }
-                Debug.LogWarning($"[地区大会枠] Resources に regional-tournaments.yaml が無い（{path}）。空で継続。");
+                Debug.LogWarning($"[地区大会枠] Resources に {relativePath} が無い（{path}）。空で継続。");
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[地区大会枠] 読込失敗（{e.Message}）。空で継続。");
+                Debug.LogWarning($"[地区大会枠] 読込失敗（{relativePath}・{e.Message}）。空で継続。");
             }
             return new RegionalFormatSet(Array.Empty<RegionalFormat>());
         }

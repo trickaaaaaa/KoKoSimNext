@@ -33,6 +33,7 @@ namespace KokoSim.EditorTests
         [TestCase("KokoSim/stadiums.yaml")]
         [TestCase("KokoSim/display-names.yaml")]
         [TestCase("KokoSim/pref-formats/regional-tournaments.yaml")]
+        [TestCase("KokoSim/spring-regional-tournaments.yaml")]
         public void EveryDataFile_IsReadableFromResources(string relativePath)
         {
             Assert.IsTrue(DataFiles.TryReadText(relativePath, out var text),
