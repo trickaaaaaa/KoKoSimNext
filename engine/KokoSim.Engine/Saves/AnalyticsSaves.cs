@@ -87,12 +87,18 @@ internal static class AnalyticsSaves
             rw.Num(l.ExtensionM, 1000.0); rw.Num(l.HeightM, 1000.0); rw.Num(l.SideM, 1000.0);
         }
 
+        // 平均的な野手での余裕と担当（守備の指標・v62・issue #2071）は別の並び1本＝打球のある打席の順に3つずつ。
+        // キーが無い旧セーブは null で読む。
+        var aw = new Writer();
+        foreach (var pa in g.PlateAppearances)
+            if (pa.BattedBall is { } b) { aw.Num(b.AverageMarginSeconds, GameEventRounding.Fine); aw.Enum(b.ResponsibleBy); aw.Int(b.ResponsibleId); }
+
         return new JsonObject()
             .Add("sid", h.SchoolId).Add("y", h.Year).Add("w", h.Week).Add("m", h.Month).Add("d", h.Day).Add("q", h.Sequence)
             .Add("k", EnumJson.WriteNullable(h.Kind)).Add("rd", h.RoundName).Add("of", h.IsOfficial)
             .Add("oid", h.OpponentId).Add("opp", h.OpponentName).Add("ot", EnumJson.Write(h.OpponentTier))
             .Add("ol", h.OpponentLinked).Add("st", h.StadiumId).Add("away", h.ManagerIsAway)
-            .Add("n", w.ToString()).Add("rl", rw.ToString());
+            .Add("n", w.ToString()).Add("rl", rw.ToString()).Add("am", aw.ToString());
     }
 
     private static GameEventLog GameFromJson(JsonObject o, EnumCodes codes)
@@ -131,6 +137,14 @@ internal static class AnalyticsSaves
             for (var n = rr.Int(); n > 0; n--)
                 releases.Add(new PitcherReleaseLine(rr.Bool(), rr.Int(), rr.Num(100.0), rr.Num(1000.0), rr.Num(1000.0), rr.Num(1000.0)));
             rr.ExpectEnd();
+        }
+        if (o.Has("am") && o.Str("am") is { Length: > 0 } am)
+        {
+            var ar = new Reader(am, codes);
+            for (var i = 0; i < pas.Count; i++)
+                if (pas[i].BattedBall is { } b)
+                    pas[i] = pas[i] with { BattedBall = b with { AverageMarginSeconds = ar.NumN(GameEventRounding.Fine), ResponsibleBy = ar.EnumN<FieldPosition>(), ResponsibleId = ar.IntN() } };
+            ar.ExpectEnd();
         }
 
         return new GameEventLog(new GameEventHeader

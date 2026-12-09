@@ -119,6 +119,18 @@ public sealed record FieldingPlay
     public double? CatchMarginSeconds { get; init; }
 
     /// <summary>
+    /// 平均的な野手での余裕[s]（守備の内訳の指標・issue #2071・設計書24 §3.3）。守備位置はそのままで全員の能力を50にした
+    /// 野手が同じ打球を処理したときの余裕（正＝余裕あり・負＝間に合わない）。ゴロ＝一塁送球が走者より先に着く余裕、
+    /// 内野を抜けた打球＝最も惜しかった内野手の届かなさ（負）、フライ・ライナー＝捕球の予算−到達。乱数は引かない＝
+    /// もたつきは期待値・送球の逸れは精度50の期待値（0）で見る。本塁打・柵の高い所に当たった打球・外野へ転がる低い打球・
+    /// ファウルは null。判定には使わない（記録の写しだけ）。
+    /// </summary>
+    public double? AverageMarginSeconds { get; init; }
+
+    /// <summary><see cref="AverageMarginSeconds"/> のときに処理する（内野を抜けた打球では最も惜しかった）守備位置＝「担当」。</summary>
+    public FieldPosition? AverageResponsible { get; init; }
+
+    /// <summary>
     /// 本塁打の当たりの種類（issue #704・表示専用）。フェンス上の余裕と打球角度から
     /// <see cref="Timeline.HomeRunStyles.Classify"/> で分けた値。本塁打以外は null。
     /// 既に決まった弾道の写し＝新規の乱数消費・判定への影響はゼロ。
@@ -318,6 +330,23 @@ public static class FieldingResolver
         FieldingCoefficients coeff,
         IRandomSource rng)
     {
+        var avg = new AverageInputs();
+        var play = ResolveCore(ball, field, aero, batter, fielders, coeff, rng, avg);
+        if (avg.Ground is not { } ground) return play;
+        var (margin, role) = AverageFielderMargin(field, fielders, coeff, play.BatterToFirstSeconds, ground, avg);
+        return margin is null ? play : play with { AverageMarginSeconds = margin, AverageResponsible = role };
+    }
+
+    private static FieldingPlay ResolveCore(
+        BattedBall ball,
+        FieldGeometry field,
+        Aerodynamics aero,
+        BatterAttributes batter,
+        IReadOnlyList<Fielder> fielders,
+        FieldingCoefficients coeff,
+        IRandomSource rng,
+        AverageInputs avg)
+    {
         var runnerTime = BatterToFirstSeconds(field, batter, coeff);
 
         // フェア/ファウル: 方位角が±45°を越えたらファウル。
@@ -342,6 +371,9 @@ public static class FieldingResolver
         var ground = BallisticIntegrator.IntegrateToGround(
             ball.ContactPoint(), ball.InitialVelocity(), ball.SpinVector(), aero, fenceDistanceM: fenceDist,
             sampleStepSeconds: coeff.LineDriveScanStepSeconds, samples: flightSamples, wind: field.Wind);
+        avg.Ground = ground;
+        avg.Samples = flightSamples;
+        avg.FenceDistanceM = fenceDist;
 
         // 通り道のライナー捕球（issue #1135）: 着地点（本塁打／フェンス直撃の判定より先）を待たず、
         // 飛行経路の途中で野手が正面にいればノーバウンド捕球でアウトにする。遊撃手の胸の高さを通って
@@ -485,6 +517,7 @@ public static class FieldingResolver
         {
             // イレギュラーはここで一律確率で抽選する（Issue #63 (c)）。
             var irregular = DrawIrregular(coeff, rng);
+            avg.Irregular = irregular;
             var path = BouncePath.Compute(landing, ground.LandingVelocity, ground.HangTimeSeconds, coeff, irregular);
             var groundClass = path.MaxBounceApexM >= coeff.BouncerApexThresholdM
                 ? BattedBallClass.Bouncer : BattedBallClass.Grounder;
@@ -872,6 +905,95 @@ public static class FieldingResolver
         return away * speed / sprint;
     }
 
+    /// <summary>平均的な野手での余裕（<see cref="FieldingPlay.AverageMarginSeconds"/>）の材料。本体の解決が積分した弾道を写すだけ。</summary>
+    private sealed class AverageInputs
+    {
+        public BallisticIntegrator.GroundResult? Ground;
+        public List<BallisticIntegrator.FlightSample>? Samples;
+        public double FenceDistanceM;
+        public IrregularBounce Irregular = IrregularBounce.None;
+    }
+
+    /// <summary>平均的な野手（守備位置はそのまま・能力は全部50）。</summary>
+    internal static IReadOnlyList<Fielder> AverageFielders(IReadOnlyList<Fielder> fielders)
+    {
+        var avg = new List<Fielder>(fielders.Count);
+        var attributes = new FielderAttributes();
+        foreach (var f in fielders) avg.Add(f with { Attributes = attributes });
+        return avg;
+    }
+
+    /// <summary>
+    /// 平均的な野手での余裕と担当（issue #2071・設計書24 §3.3）。本体の解決と同じ順（通り道のライナー→本塁打→空中捕球→内野ゴロ）で、
+    /// 野手だけを平均にして解き直す。乱数は引かない: もたつきは平均の野手の期待値、送球の逸れは期待値の差分（精度50で0）、
+    /// イレギュラーは本体が引いた跳ね方（打球の性質）をそのまま使う。
+    /// </summary>
+    private static (double? Margin, FieldPosition? Role) AverageFielderMargin(
+        FieldGeometry field, IReadOnlyList<Fielder> fielders, FieldingCoefficients coeff, double runnerTime,
+        BallisticIntegrator.GroundResult ground, AverageInputs a)
+    {
+        var avg = AverageFielders(fielders);
+        var fenceDist = a.FenceDistanceM;
+        var natural = ground.LandingPosition;
+        var naturalRange = Math.Sqrt(natural.X * natural.X + natural.Z * natural.Z);
+        if (a.Samples is { Count: > 0 } samples
+            && TryLineDriveCatch(avg, samples, ground.HangTimeSeconds, ground.ApexHeightM, coeff.WallCatchPenalty(fenceDist - naturalRange), coeff) is { } ldc)
+            return (ldc.BudgetSeconds - ldc.ReachSeconds, ldc.Fielder.Position);
+
+        var clearsFence = ground.CrossedFence && ground.FenceCrossPosition.Y >= field.FenceHeightM;
+        if (clearsFence) return (null, null);
+        var fenceHitAboveReach = ground.CrossedFence && coeff.LineDriveReachHeightM > 0.0
+            && ground.FenceCrossPosition.Y > coeff.LineDriveReachHeightM;
+        if (ground.CrossedFence)
+        {
+            var hit = ground.FenceCrossPosition;
+            ground = new BallisticIntegrator.GroundResult(
+                ground.FenceCrossSeconds, new Vector3D(hit.X, 0.0, hit.Z), ground.FenceCrossVelocity, ground.ApexHeightM);
+        }
+        var landing = ground.LandingPosition;
+        var range = Math.Sqrt(landing.X * landing.X + landing.Z * landing.Z);
+
+        if (ground.ApexHeightM >= coeff.FlyApexThresholdM)
+        {
+            if (fenceHitAboveReach) return (null, null);   // グラブの届かない高さで柵に当たる＝誰の担当でもない
+            var (catcher, reach, budget) = BestAirCatcher(
+                avg, landing, ground.HangTimeSeconds, coeff.WallCatchPenalty(fenceDist - range), coeff);
+            return (budget - reach, catcher.Position);
+        }
+        if (range > coeff.InfieldDepthM) return (null, null);   // 外野へ落ちる低い打球＝内野ゴロでもフライでもない
+
+        var path = BouncePath.Compute(landing, ground.LandingVelocity, ground.HangTimeSeconds, coeff, a.Irregular);
+        if (path.TimeCrossingRange(coeff.InfieldDepthM, coeff.InfieldInterceptStepSeconds) is not null
+            && !InfielderCanCutOff(avg, path, coeff))
+            return ClosestInfielderMiss(avg, path, coeff) is { } miss ? (-miss.ShortfallSeconds, miss.Fielder.Position) : (null, null);
+
+        var (infielder, fieldTimeRaw, catchPoint, advanceM) = FieldInfieldGrounder(avg, path, coeff);
+        var fieldTime = fieldTimeRaw;
+        if (path.MaxBounceApexM >= coeff.BouncerApexThresholdM)
+            fieldTime += coeff.ChopperWaitFactor * Math.Sqrt(2.0 * path.MaxBounceApexM / BouncePath.GravityMps2);
+        var throwDist = (field.FirstBase - catchPoint).Length;
+        var chargeFrac = MaxChargeAdvanceM(infielder.Position, coeff) is var maxAdvance and > 0.0
+            ? MathUtil.Clamp(advanceM / maxAdvance, 0.0, 1.0)
+            : 0.0;
+        var throwAccuracy = (int)Math.Round(infielder.Attributes.ThrowAccuracy - coeff.ChargeThrowAccuracyPenalty * chargeFrac);
+        var handFactor = infielder.Attributes.TransferFactor(coeff.InfieldTransferFieldingSlope, coeff.InfieldTransferFactorMin);
+        var transfer = coeff.ThrowTransferSeconds * handFactor + coeff.ChargeThrowPenaltySeconds * chargeFrac;
+        var handleJitter = ExpectedHandleJitterSeconds(coeff);
+        var throwScatterBias = coeff.ThrowErrorBaseProb > 0.0 ? ThrowScatterCenteredBiasSeconds(throwAccuracy, coeff) : 0.0;
+        var throwFlight = FirstBaseThrowFlightSeconds(
+            throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw, field.FirstBase), coeff, handFactor);
+        var defenseTime = fieldTime + coeff.InfieldPlayOverheadSeconds + transfer + handleJitter + throwFlight + throwScatterBias;
+        if (infielder.Position == FieldPosition.FirstBase)
+            defenseTime = Math.Min(defenseTime,
+                fieldTime + coeff.InfieldPlayOverheadSeconds + handleJitter + throwDist / infielder.Attributes.SprintSpeedMps);
+        return (runnerTime - (defenseTime + coeff.ForceOutMarginSeconds), infielder.Position);
+    }
+
+    /// <summary>平均の野手（守備倍率1.0）のもたつきの期待値[s]＝頭打ちつき指数分布の平均 m(1−e^(−c))。</summary>
+    internal static double ExpectedHandleJitterSeconds(FieldingCoefficients coeff)
+        => coeff.InfieldHandleJitterMeanSeconds <= 0.0 ? 0.0
+            : coeff.InfieldHandleJitterMeanSeconds * (1.0 - Math.Exp(-coeff.InfieldHandleJitterMaxFactor));
+
     internal static double DrawHandleJitter(FieldingCoefficients coeff, IRandomSource rng, double jitterFactor = 1.0)
     {
         var u = rng.NextDouble();
@@ -1000,6 +1122,11 @@ public static class FieldingResolver
     /// </summary>
     internal static (Fielder Fielder, Vector3D Point, ChaseTiming Chase)? FindClosestInfielderMiss(
         IReadOnlyList<Fielder> fielders, BouncePath path, FieldingCoefficients coeff)
+        => ClosestInfielderMiss(fielders, path, coeff) is { } m ? (m.Fielder, m.Point, m.Chase) : null;
+
+    /// <summary><see cref="FindClosestInfielderMiss"/> の本体。届かなかった秒（正＝間に合わない）も返す。</summary>
+    private static (Fielder Fielder, Vector3D Point, ChaseTiming Chase, double ShortfallSeconds)? ClosestInfielderMiss(
+        IReadOnlyList<Fielder> fielders, BouncePath path, FieldingCoefficients coeff)
     {
         var step = Math.Max(0.005, coeff.InfieldInterceptStepSeconds);
         Fielder? best = null;
@@ -1027,7 +1154,7 @@ public static class FieldingResolver
                 }
             }
         }
-        return best is null ? null : (best, bestPoint, ChaseTimingTo(best, bestPoint, bestBallSpeed, coeff));
+        return best is null ? null : (best, bestPoint, ChaseTimingTo(best, bestPoint, bestBallSpeed, coeff), bestShortfall);
     }
 
     /// <summary>

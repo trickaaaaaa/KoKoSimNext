@@ -43,7 +43,7 @@ public readonly record struct SaveHeader(int Version, int Week, int YearIndex, s
 public static class SaveCodec
 {
     /// <summary>現行スキーマ版。項目を増やす破壊的変更のたびに +1 し、<see cref="Migrate"/> に移行を足す。</summary>
-    public const int CurrentVersion = 61;
+    public const int CurrentVersion = 62;
 
     /// <summary>
     /// セーブの JSON を、人が読める形に書き直す（デバッグ用・issue #2192）。全国ロスター（v61 から詰めたバイト列）を
@@ -585,6 +585,8 @@ public static class SaveCodec
         // キーが無い旧セーブは読み込み側（AnalyticsSaves）が空で読む＝移行ブロックは要らない（過去の試合は「-」）。
         // v61（issue #2192）: 全国ロスター（nationRosters）を学校ごとの詰めたバイト列（RosterBlobSaves）にした。
         // 読み込み側が値の形（配列＝旧・オブジェクト＝新）で分ける＝木を書き換える移行ブロックは要らない。
+        // v62（issue #2071）: 自校の試合の記録に打球ごとの平均的な野手での余裕と担当（"am"＝守備の指標 H1〜H4 の元データ）が増えた。
+        // キーが無い旧セーブは読み込み側（AnalyticsSaves）が null で読む＝移行ブロックは要らない（過去の試合は数えない）。
         return root;
     }
 

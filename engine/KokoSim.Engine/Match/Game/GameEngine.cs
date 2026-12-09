@@ -3265,6 +3265,9 @@ public static class GameEngine
             HangTimeSeconds = play?.HangTimeSeconds,
             FoulFly = play?.FoulFly ?? false,
             FieldedBySourceId = fieldedBy is { } pos ? defense.PlayerAtPosition(pos)?.SourceId : null,
+            AverageMarginSeconds = play?.AverageMarginSeconds,
+            AverageResponsible = play?.AverageResponsible,
+            AverageResponsibleSourceId = play?.AverageResponsible is { } avgPos ? defense.PlayerAtPosition(avgPos)?.SourceId : null,
             OffenseRunsBefore = offense.Runs - runs,   // 得点は呼び出しの前に加算済み
             DefenseRunsBefore = defense.Runs,
             Rbi = rbi ?? runs,

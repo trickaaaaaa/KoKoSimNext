@@ -115,6 +115,7 @@ public static class AbilityMetricMatrix
         var q = new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, TeamPlayerId));
         if (only is not null) return calc.EvaluateKeys(only, q).ToDictionary(kv => kv.Key, kv => kv.Value);
         var all = calc.EvaluateAll(MetricSubject.Batter, q).Concat(calc.EvaluateAll(MetricSubject.Pitcher, q))
+            .Concat(calc.EvaluateAll(MetricSubject.Fielder, q))
             .Where(v => IsShown(calc.Catalog[v.MetricId]))
             .ToDictionary(v => v.MetricId);
         if (extra is { Length: > 0 })

@@ -95,13 +95,16 @@ public sealed record PitchEvent(
 /// <summary>
 /// 打席を終わらせた打球（物理層が作ったもの。バント・スクイズと、打席を終わらせないファウルには無い）。
 /// Barrel・Hard などの判定は持たない（表示のたびに閾値から出す＝設計書24 §9）。
+/// <see cref="AverageMarginSeconds"/>・<see cref="ResponsibleBy"/>・<see cref="ResponsibleId"/> は平均的な野手（守備位置はそのまま・
+/// 能力は全部50）で解き直したときの余裕[s]と担当（守備の指標 H1〜H4・設計書24 §3.3・issue #2071。セーブ v62 より前の試合は null）。
 /// </summary>
 public sealed record BattedBallEvent(
     double ExitVelocityKmh, double LaunchAngleDeg, double BearingDeg, BattedBallClass? Class,
     double? MaxExitVelocityKmh, double? ContactQuality, double PitchX, double PitchY,
     FieldPosition? FieldedBy, int? FielderId,
     double? LandingX, double? LandingZ, double? RangeM, double? HangTimeSeconds, bool FoulFly,
-    PlateAppearanceResult Result);
+    PlateAppearanceResult Result,
+    double? AverageMarginSeconds = null, FieldPosition? ResponsibleBy = null, int? ResponsibleId = null);
 
 /// <summary>打席途中の交代。<see cref="PitchNumber"/> は替わった選手の最初の球（1始まり）。</summary>
 public sealed record AtBatChangeEvent(int PitchNumber, bool IsPitcher, int? OutId, int? InId);

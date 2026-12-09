@@ -54,6 +54,12 @@ public sealed class AnalyticsCoefficients
     public double VelocityBandMiddleMinKmh { get; set; } = 120.0;
     /// <summary>球速帯（G17）の速い帯の下限[km/h]。全球の18%・ストレートの32%が速い帯。</summary>
     public double VelocityBandFastMinKmh { get; set; } = 130.0;
+    /// <summary>難しい打球（守備の H1〜H4）＝平均的な野手での余裕がこの秒以内（±・issue #2071・2026-12-08 オーナー承認）。</summary>
+    public double HardPlayMarginSeconds { get; set; } = 0.3;
+    /// <summary>強い打球（H3）の初速の下限[km/h]。</summary>
+    public double StrongBallMinKmh { get; set; } = 150.0;
+    /// <summary>高いフライ（H4）の滞空の下限[s]。</summary>
+    public double HighFlyMinHangSeconds { get; set; } = 4.0;
 
     // --- 下限（R2。分母がこれ未満なら「サンプル不足」） ---
     /// <summary>打数・打席系。</summary>
@@ -72,6 +78,12 @@ public sealed class AnalyticsCoefficients
     public int MinPitchTypePitches { get; set; } = 20;
     /// <summary>ゾーン外の投球を分母にする指標（E12 縦外れ率・issue #2057・2026-12-06 オーナー承認）。</summary>
     public int MinOutOfZonePitches { get; set; } = 100;
+    /// <summary>守備の打球を分母にする指標（H1〜H4・H6）。</summary>
+    public int MinFieldingPlays { get; set; } = 20;
+    /// <summary>併殺の機会（H5）。</summary>
+    public int MinDoublePlayChances { get; set; } = 10;
+    /// <summary>盗塁の企図（H7・捕手）。</summary>
+    public int MinStealAttempts { get; set; } = 5;
 
     /// <summary>
     /// 指標ごとの 10・25・50・75・90%点（平均的なチームの20試合。画面で比べる基準。issue #1911 の8000試合で測った値）。

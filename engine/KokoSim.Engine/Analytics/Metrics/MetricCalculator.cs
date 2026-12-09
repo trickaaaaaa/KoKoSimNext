@@ -83,7 +83,12 @@ public sealed class MetricCalculator
                 var q = query with { Splits = query.Splits.Append(split).ToList() };
                 var inputs = InputsFor(q);
                 var def = Catalog[metricId];
-                var played = def.Subject == MetricSubject.Batter ? inputs.Batting.Games : inputs.Pitching.Games;
+                var played = def.Subject switch
+                {
+                    MetricSubject.Batter => inputs.Batting.Games,
+                    MetricSubject.Fielder => inputs.FieldingGames,
+                    _ => inputs.Pitching.Games,
+                };
                 points.Add((grade, period, played > 0 ? Compute(def, inputs) : new MetricValue(metricId, null, null, null, MetricState.None)));
             }
         return points;

@@ -158,7 +158,8 @@ public static class GameEventFactory
             ball.ExitVelocityKmh, ball.LaunchAngleDeg, ball.BearingDeg, e.BattedClass,
             ball.MaxExitVelocityKmh, ball.ContactQuality, last.LocationX, last.LocationY,
             e.FieldedBy, e.FieldedBySourceId,
-            e.LandingX, e.LandingZ, e.RangeM, e.HangTimeSeconds, e.FoulFly, e.Result);
+            e.LandingX, e.LandingZ, e.RangeM, e.HangTimeSeconds, e.FoulFly, e.Result,
+            e.AverageMarginSeconds, e.AverageResponsible, e.AverageResponsibleSourceId);
     }
 
     /// <summary>実際に投げた投手の行だけを残す。</summary>
