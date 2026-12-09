@@ -2895,16 +2895,15 @@ public static partial class TimelineBuilder
     /// 着く＝200〜370 m/s の絵になっていた。描くカットマン座標は陣形が配置した野手（#136）なので総所要は
     /// エンジンの理論値と厳密一致はしない。判定との食い違いは <see cref="GuardAgainstVerdict"/> が吸収する。
     /// coefficients=null なら既定係数（Unity 実プレーが使う C# 既定と同一）。
-    /// <paramref name="tagUp"/>＝犠飛のタッチアップの本塁送球。外野手の持ち替えは判定（<c>TagUpHomeParams</c>）と同じ
-    /// 従来の秒のまま。それ以外の外野からの本塁送球は、判定の本塁レースと同じ持ち替え
-    /// （<see cref="HomePlayResolver.OutfieldHomeHoldSeconds"/>・issue #1870 案A）で描く。
+    /// 外野からの本塁送球は、判定の本塁レースと同じ持ち替え（<see cref="HomePlayResolver.OutfieldHomeHoldSeconds"/>・
+    /// issue #1870 案A）で描く。犠飛のタッチアップの本塁送球も判定（<c>TagUpHomeParams</c>）と同じ持ち替え（issue #2225 案A'）。
     /// 矛盾ガードは球の到着でなく<b>タッチ完了</b>（到着＋<see cref="BaserunningCoefficients.HomeTagSeconds"/>）で見る
     /// （issue #1870 案C）: セーフは球が少し先に着いてもタッチが走者の到着に間に合わない絵、アウトはタッチが走者の
     /// 到着までに済む絵。
     /// </summary>
     public static PlayTimeline AppendBackHomeThrows(
         PlayTimeline timeline, FieldingPlay play, FieldGeometry field, double homeArriveAnchor, bool runnerOut,
-        BaserunningCoefficients? coefficients = null, bool tagUp = false)
+        BaserunningCoefficients? coefficients = null)
     {
         var c = coefficients ?? new BaserunningCoefficients();
         var fieldPoint = FieldPointOf(play);
@@ -2921,8 +2920,8 @@ public static partial class TimelineBuilder
         // エンジンの本塁レースと同一の判断・同一の係数（中継しきい値／理論カットマン位置／握り替え）。
         var situation = new HomePlaySituation(
             new Core.Vector3D(fieldPoint.X, 0, fieldPoint.Z), fieldedAt, ThrowSpeedOf(play), play.FielderFielding);
-        // 外野手の持ち替え: 判定の本塁レースと同じ秒（issue #1870 案A）。タッチアップは従来の秒（判定と同じ）。
-        var hold = tagUp ? null : HomePlayResolver.OutfieldHomeHoldSeconds(situation, c);
+        // 外野手の持ち替え: 判定の本塁レース・タッチアップと同じ秒（issue #1870 案A・#2225 案A'）。
+        var hold = HomePlayResolver.OutfieldHomeHoldSeconds(situation, c);
         var holdSeconds = hold ?? c.OutfieldTransferSeconds;
         var path = HomePlayResolver.ResolveThrowPath(situation, new Core.Vector3D(0, 0, 0), c, hold);
         var transferFactor = new Players.FielderAttributes { Fielding = play.FielderFielding }

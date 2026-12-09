@@ -1358,6 +1358,7 @@ public static class CoefficientsLoader
         // 犠飛のタッチアップ（Issue #90）
         public double TagUpMarginScale { get; set; } = D.TagUpMarginScale;
         public double TagUpSuccessBias { get; set; } = D.TagUpSuccessBias;
+        public double TagUpOutfieldSuccessBias { get; set; } = D.TagUpOutfieldSuccessBias;
         // 犠飛以外のタッチアップ（一塁→二塁 / 二塁→三塁, design-14 P3-11）
         public double TagUpThirdSuccessBias { get; set; } = D.TagUpThirdSuccessBias;
         public double TagUpSecondSuccessBias { get; set; } = D.TagUpSecondSuccessBias;
@@ -1560,6 +1561,7 @@ public static class CoefficientsLoader
             SecondTagSuccessBias = SecondTagSuccessBias,
             TagUpMarginScale = TagUpMarginScale,
             TagUpSuccessBias = TagUpSuccessBias,
+            TagUpOutfieldSuccessBias = TagUpOutfieldSuccessBias,
             TagUpThirdSuccessBias = TagUpThirdSuccessBias,
             TagUpSecondSuccessBias = TagUpSecondSuccessBias,
             CloseCallMarginSeconds = CloseCallMarginSeconds,
