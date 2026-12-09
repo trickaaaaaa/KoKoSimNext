@@ -2054,6 +2054,14 @@ public static partial class TimelineBuilder
     internal const double DirectThrowMaxHoldSeconds = 1.0;
 
     /// <summary>
+    /// 外野の本塁送球で持ち替えを本塁用に延ばした秒（issue #1870 案A・守備の倍率込み）。
+    /// <see cref="DirectThrowMaxHoldSeconds"/> は判定の遅れで持つ分に対する上限なので、この秒は数えない。
+    /// </summary>
+    internal static double HomeHoldExtensionSeconds(int fielderFielding, double holdSeconds, BaserunningCoefficients c)
+        => (holdSeconds - c.OutfieldTransferSeconds)
+           * new Players.FielderAttributes { Fielding = fielderFielding }.TransferFactor(c.TransferFieldingSlope, c.TransferFactorMin);
+
+    /// <summary>
     /// 一塁の内野安打で、物理の送球到達が走者より後ろならそのまま描き、前へ出てしまうときだけ寄せる最小の間[s]（issue #1836）。
     /// 0.20 のままだと、走者の勝ち幅が 0.20 秒未満のプレーが全部 0.20 秒へ丸まり、際どさの濃淡が絵から消える。
     /// 送球到達 ≦ 走者到達 を「送球が先着」と読む照合（<c>ThrowArrivalOrder_NeverContradictsTheCall</c>）が割れない最小の値。
@@ -2887,10 +2895,13 @@ public static partial class TimelineBuilder
     /// 着く＝200〜370 m/s の絵になっていた。描くカットマン座標は陣形が配置した野手（#136）なので総所要は
     /// エンジンの理論値と厳密一致はしない。判定との食い違いは <see cref="GuardAgainstVerdict"/> が吸収する。
     /// coefficients=null なら既定係数（Unity 実プレーが使う C# 既定と同一）。
+    /// <paramref name="tagUp"/>＝犠飛のタッチアップの本塁送球。外野手の持ち替えは判定（<c>TagUpHomeParams</c>）と同じ
+    /// 従来の秒のまま。それ以外の外野からの本塁送球は、判定の本塁レースと同じ持ち替え
+    /// （<see cref="HomePlayResolver.OutfieldHomeHoldSeconds"/>・issue #1870 案A）で描く。
     /// </summary>
     public static PlayTimeline AppendBackHomeThrows(
         PlayTimeline timeline, FieldingPlay play, FieldGeometry field, double homeArriveAnchor, bool runnerOut,
-        BaserunningCoefficients? coefficients = null)
+        BaserunningCoefficients? coefficients = null, bool tagUp = false)
     {
         var c = coefficients ?? new BaserunningCoefficients();
         var fieldPoint = FieldPointOf(play);
@@ -2907,7 +2918,10 @@ public static partial class TimelineBuilder
         // エンジンの本塁レースと同一の判断・同一の係数（中継しきい値／理論カットマン位置／握り替え）。
         var situation = new HomePlaySituation(
             new Core.Vector3D(fieldPoint.X, 0, fieldPoint.Z), fieldedAt, ThrowSpeedOf(play), play.FielderFielding);
-        var path = HomePlayResolver.ResolveThrowPath(situation, new Core.Vector3D(0, 0, 0), c);
+        // 外野手の持ち替え: 判定の本塁レースと同じ秒（issue #1870 案A）。タッチアップは従来の秒（判定と同じ）。
+        var hold = tagUp ? null : HomePlayResolver.OutfieldHomeHoldSeconds(situation, c);
+        var holdSeconds = hold ?? c.OutfieldTransferSeconds;
+        var path = HomePlayResolver.ResolveThrowPath(situation, new Core.Vector3D(0, 0, 0), c, hold);
         var transferFactor = new Players.FielderAttributes { Fielding = play.FielderFielding }
             .TransferFactor(c.TransferFieldingSlope, c.TransferFactorMin);
         var releaseAt = path.ReleaseAtSeconds;
@@ -2935,8 +2949,10 @@ public static partial class TimelineBuilder
                 releaseAt, GuardAgainstVerdict(releaseAt + direct, releaseAt + direct, homeArriveAnchor, runnerOut),
                 direct, 0.0, 0.0, hasRelay: false,
                 VerdictLagCapsFor(play.FielderFielding, Distance(fieldPoint, Home), flat, 0.0, 0.0,
-                    c.OutfieldTransferSeconds, c.RelayTransferSeconds, c));
-            relayDrawn = directPlan.Leg1T0 - fieldedAt > DirectThrowMaxHoldSeconds;
+                    holdSeconds, c.RelayTransferSeconds, c));
+            // 上限は判定の遅れで持つ分に対するもの＝持ち替えを本塁用に延ばした分（issue #1870 案A）は数えない。
+            relayDrawn = directPlan.Leg1T0 - fieldedAt
+                         - HomeHoldExtensionSeconds(play.FielderFielding, holdSeconds, c) > DirectThrowMaxHoldSeconds;
         }
         TimelinePoint? cutoff = relayDrawn ? FindCutoffFielderPoint(timeline) ?? linePoint : null;
 
@@ -2955,7 +2971,7 @@ public static partial class TimelineBuilder
         var caps = VerdictLagCapsFor(
             play.FielderFielding, Distance(fieldPoint, cutoff ?? Home), leg1Flat,
             cutoff is { } cut2 ? Distance(cut2, Home) : 0.0, leg2,
-            c.OutfieldTransferSeconds, c.RelayTransferSeconds, c);
+            holdSeconds, c.RelayTransferSeconds, c);
         if (runnerOut)
         {
             // 刺すときに捕手が長く待つ絵にしない（issue #1944）。待ちの一部を外野手の握り替え・送球の球速・中継へ回す。

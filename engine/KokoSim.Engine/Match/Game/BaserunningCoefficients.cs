@@ -396,6 +396,14 @@ public sealed record BaserunningCoefficients
     public double RunnerBaseTurnSeconds { get; init; } = 0.30;
     /// <summary>外野手の捕球→送球（グラブ離し）[s]。</summary>
     public double OutfieldTransferSeconds { get; init; } = 0.60;
+    /// <summary>
+    /// 外野で処理した球を本塁へ投げるときの、外野手の捕球→送球[s]（issue #1870 案A・2026-12-09 オーナー決定）。
+    /// 本塁レース（<see cref="HomePlayResolver.HomeParams"/>）でだけ <see cref="OutfieldTransferSeconds"/> の代わりに使う。
+    /// 塁打数の判定が同じ外野手に使う秒（拾い上げ 0.30＋握り替え 0.70＝<c>ExtraBaseResolver.ReadySeconds</c>）に揃えた。
+    /// タッチアップ・三塁・内野の本塁送球は使わない。延ばした 0.40 秒は <see cref="OutfieldHomeSuccessBias"/> で
+    /// 校正項から引く＝判定の margin は変わらない（守備50のとき）。
+    /// </summary>
+    public double HomeThrowHoldSeconds { get; init; } = 1.00;
     /// <summary>中継（カットマン）の握り替え[s]。</summary>
     public double RelayTransferSeconds { get; init; } = 0.55;
     /// <summary>中継野手の送球速度[m/s]（リーグ平均内野肩）。</summary>
@@ -484,6 +492,12 @@ public sealed record BaserunningCoefficients
     /// （同じ作法＝直した秒数をそのまま引く。margin は不変＝帯は動かない）。
     /// Heavy 実測: 本塁憤死 0.324–0.338/試合・得点 6.64–6.66/チーム（いずれも帯内）。</summary>
     public double HomeSuccessBias { get; init; } = 1.41;
+    /// <summary>
+    /// 外野で処理した球の本塁レースの校正項[s]（issue #1870 案A）。<see cref="HomeSuccessBias"/>（1.41）から、
+    /// 外野手の持ち替えを <see cref="HomeThrowHoldSeconds"/> へ延ばした分（1.00−0.60＝0.40）を引いた値。
+    /// 内野ゴロの本塁・スクイズは <see cref="HomeSuccessBias"/> のまま（2026-12-09 オーナー決定＝外野専用に分ける）。
+    /// </summary>
+    public double OutfieldHomeSuccessBias { get; init; } = 1.01;
     /// <summary>ゴロ凡打で三塁走者が本塁を狙う際の追加スタート遅延[s]（G1, 設計書12 §4）。
     /// ヒットの走者(既に進行中)と違い、打球を読んでから走り出すぶん遅い＝内野前進で刺せる余地を作る。
     /// 1.55 で「内野前進は生還率を抑える(通常より下)＝AIの前進判断が正しく報われる」。</summary>

@@ -2541,10 +2541,12 @@ public static class GameEngine
                 if (res.Play is { FielderThrowSpeedMps: not null } bhPlay && !selfForceAtHome)
                 {
                     var (outAtHome, safeAtHome) = FindHomeArrivals(timeline, runnerMoves);
+                    // 犠飛のタッチアップで本塁へ投げた球か（外野手の持ち替えが本塁レースと違う＝issue #1870 案A）。
+                    var tagUpHome = runnerMoves.Any(m => m.ToBase == 4 && m.TagUpCatchAtSeconds is not null);
                     if (outAtHome is { } o)
                     {
                         timeline = Match.Timeline.TimelineBuilder.AppendBackHomeThrows(
-                            timeline, bhPlay, ctx.Field, o.T1, runnerOut: true, paBaserunning);
+                            timeline, bhPlay, ctx.Field, o.T1, runnerOut: true, paBaserunning, tagUpHome);
                         homeThrowAdded = true;
                         // 本封→一封（issue #741）: 本塁封殺のあと捕手が一塁へ転送した。打者の生死は判定どおり。
                         if (runnerMoves.Any(m => m.HomeForceRelay))
@@ -2573,7 +2575,7 @@ public static class GameEngine
                         // ここで本塁への演出用送球を描くと、実際にアウトを取った送球が下のブロックで
                         // 握りつぶされてしまう（issue outfield-hit-home-safe-and-third-out-throw-missing）。
                         timeline = Match.Timeline.TimelineBuilder.AppendBackHomeThrows(
-                            timeline, bhPlay, ctx.Field, s.T1, runnerOut: false, paBaserunning);
+                            timeline, bhPlay, ctx.Field, s.T1, runnerOut: false, paBaserunning, tagUpHome);
                         homeThrowAdded = true;
                     }
                 }

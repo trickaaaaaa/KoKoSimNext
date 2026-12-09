@@ -1679,6 +1679,12 @@ public sealed class TimelineTests
         Assert.Equal(t.T0, t2.T0, 6);
     }
 
+    private static double HomeHoldExtension(FieldingPlay play)
+    {
+        var c = new BaserunningCoefficients();
+        return TimelineBuilder.HomeHoldExtensionSeconds(play.FielderFielding, c.HomeThrowHoldSeconds, c);
+    }
+
     /// <summary>
     /// issue #1862: 判定が直接返球でも、セーフの判定に合わせる遅れで外野手が1秒を超えて持つなら中継で描く。
     /// アウトと際どいセーフは直接のまま。
@@ -1704,8 +1710,8 @@ public sealed class TimelineTests
             .Ball.Where(b => b.Kind == BallSegmentKind.Throw).OrderBy(b => b.T0).ToList();
 
         Assert.Equal(expectedThrows, throws.Count);
-        Assert.True(throws[0].T0 - fieldedAt <= TimelineBuilder.DirectThrowMaxHoldSeconds + 1e-6,
-            $"外野手が {throws[0].T0 - fieldedAt:F2} 秒持っている");
+        var held = throws[0].T0 - fieldedAt - HomeHoldExtension(play); // 本塁用に延ばした持ち替え（#1870 案A）は数えない
+        Assert.True(held <= TimelineBuilder.DirectThrowMaxHoldSeconds + 1e-6, $"外野手が {held:F2} 秒持っている");
         if (!runnerOut)
             Assert.True(throws[^1].T1 > physical + runnerAfterThrowSeconds, "セーフなのに球が走者より先に着く");
     }
@@ -1732,8 +1738,8 @@ public sealed class TimelineTests
         var arrive = throws[0].T1;
         Assert.True(arrive > physical + 0.1, $"待ちが縮んでいない（{anchor - arrive:F2} 秒待つ）");
         Assert.True(arrive <= anchor - TimelineBuilder.TagWaitMinSeconds + 1e-6, "アウトなのに球が走者と同時か後に着く");
-        Assert.True(throws[0].T0 - fieldedAt <= TimelineBuilder.DirectThrowMaxHoldSeconds + 1e-6,
-            $"外野手が {throws[0].T0 - fieldedAt:F2} 秒持っている");
+        var held = throws[0].T0 - fieldedAt - HomeHoldExtension(play); // 本塁用に延ばした持ち替え（#1870 案A）は数えない
+        Assert.True(held <= TimelineBuilder.DirectThrowMaxHoldSeconds + 1e-6, $"外野手が {held:F2} 秒持っている");
         var weakArm = new FielderAttributes { ArmStrength = 20 }.ThrowSpeedMps;
         Assert.True(throws[0].T1 - throws[0].T0 <= HomePlayResolver.DirectThrowSeconds(
                 Math.Sqrt(throws[0].From.X * throws[0].From.X + throws[0].From.Z * throws[0].From.Z), weakArm, new BaserunningCoefficients()) + 1e-6,
