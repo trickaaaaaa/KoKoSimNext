@@ -63,6 +63,8 @@ public static class ContactModel
                 + coeff.SidearmSameSideWhiffBonus * sidearmUnfamiliarity
                 // 腕の振り（隠し能力・issue #2062）: 変化球に気づくのが遅いほど空振りが増える。ストレート・平均の投手は0＝恒等。
                 + coeff.ArmDeceptionWhiffPerLevel * plan.ArmDeceptionLv
+                // 変化球対応（隠し能力・issue #2048）: 変化球の変化量に付いていけるほど空振りが減る。ストレート・平均の打者は0＝恒等。
+                - coeff.BatterCurveballAdjustmentWhiffPerLevel * BatterCurveballAdjustment.EffectLv(batter, plan.Type, coeff.AbilityEffect)
                 // リリースの高さ（投げ方の癖・issue #2078）: 係数×(−Δ入射角)×着弾の高さ（<see cref="ReleaseHeight.WhiffLogit"/>）。
                 // 高いリリースは高めの空振り↓・低めの空振り↑。ずれ0の投手・既定引数は0＝恒等。
                 + releaseHeightWhiffLogit

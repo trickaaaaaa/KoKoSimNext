@@ -20,7 +20,7 @@ public static class SkillGenerator
     {
         Skill.OppositeFieldHitter, Skill.Grinder, Skill.EffectivelyWild,
         Skill.Moodmaker, Skill.PracticeLeader, Skill.Diligent,
-        Skill.BreakingBallHitter, Skill.TeamBatting,
+        Skill.TeamBatting,
         Skill.QuickDelivery, Skill.SlowDelivery, Skill.Fireman,
     };
 
@@ -40,7 +40,7 @@ public static class SkillGenerator
     private static readonly Skill[] BattingPool =
     {
         Skill.SlowStarterBat, Skill.Streaky, Skill.OppositeFieldHitter, Skill.Grinder,
-        Skill.ClutchHitter, Skill.BreakingBallHitter, Skill.TeamBatting,
+        Skill.ClutchHitter, Skill.TeamBatting,
     };
 
     private static readonly Skill[] BattingNegative =

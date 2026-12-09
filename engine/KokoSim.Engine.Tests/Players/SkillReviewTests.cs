@@ -67,38 +67,7 @@ public sealed class SkillReviewTests
 
     private static PitcherAttributes FastballOnly => new() { Repertoire = new[] { PitchSlot.FastballOf(50) } };
 
-    private static PitcherAttributes BreakingHeavy => new()
-    {
-        Repertoire = new[]
-        {
-            PitchSlot.FastballOf(50),
-            new PitchSlot { Type = PitchType.Slider, Power = 50, Sharpness = 60 },
-            new PitchSlot { Type = PitchType.Fork, Power = 50, Sharpness = 60 },
-        },
-    };
-
-    // ===== 変化球打ち（速球打ちは外した・issue #2044＝スイングスピードが担う） =====
-
-    [Fact]
-    public void ForPitch_BreakingBallHitter_OnlyOnBreakingBalls()
-    {
-        var mods = BatterMods(Skill.BreakingBallHitter);
-        var b = new BatterAttributes { Contact = 50, Discipline = 50 };
-        Assert.Same(b, mods.ForPitch(b, PitchType.Fastball));
-        var s = mods.ForPitch(b, PitchType.Fork);
-        Assert.Equal(55, s.Contact);
-        Assert.Equal(56, s.Discipline);
-    }
-
-    [Fact]
-    public void BreakingBallHitter_StrikesOutLess_AgainstBreakingBalls()
-    {
-        var b = BatterAttributes.LeagueAverage;
-        var plain = Run(b, BreakingHeavy, SkillPlayMods.None);
-        var skilled = Run(b, BreakingHeavy, BatterMods(Skill.BreakingBallHitter));
-        Assert.True(skilled.KRate < plain.KRate, $"K% {skilled.KRate:P2} < {plain.KRate:P2}");
-        Assert.True(skilled.Obp > plain.Obp, $"出塁率 {skilled.Obp:F3} > {plain.Obp:F3}");
-    }
+    // ===== 変化球打ち・速球打ちは外した（issue #2044・#2048＝スイングスピード・変化球対応が担う） =====
 
     // ===== 流し打ち =====
 
@@ -356,6 +325,7 @@ public sealed class SkillReviewTests
     [InlineData("SubmarineMastery", false, default(Skill))]
     [InlineData("DeceptiveBall", false, default(Skill))]
     [InlineData("FastballHitter", false, default(Skill))]
+    [InlineData("BreakingBallHitter", false, default(Skill))]
     [InlineData("FirstPitchSwinger", false, default(Skill))]
     [InlineData("0", false, default(Skill))]
     [InlineData("", false, default(Skill))]
@@ -377,7 +347,7 @@ public sealed class SkillReviewTests
         { Skill.ClutchPitcher, Skill.ChokePitcher, Skill.QuickDelivery, Skill.SlowDelivery, Skill.Fireman, Skill.ShakyStart };
 
     private static readonly Skill[] NewBatting =
-        { Skill.ClutchHitter, Skill.ChokeHitter, Skill.BreakingBallHitter, Skill.OppositeFieldHitter, Skill.TeamBatting };
+        { Skill.ClutchHitter, Skill.ChokeHitter, Skill.OppositeFieldHitter, Skill.TeamBatting };
 
     [Fact]
     public void Generation_PitchingSkillsGoToPitchers_BattingSkillsToFielders()

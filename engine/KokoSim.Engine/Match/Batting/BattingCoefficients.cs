@@ -287,6 +287,16 @@ public sealed record BattingCoefficients
     /// <summary>腕の振りの実効Lv 1あたりの、変化球の空振り対数オッズの上昇。</summary>
     public double ArmDeceptionWhiffPerLevel { get; init; } = 0.030;
 
+    // --- 変化球対応（隠し能力・issue #2048・設計書25 §4.7・2026-12-09 オーナー決定「案A」） ---
+    // 投手の「腕の振り」（#2062）と対＝同じ2経路（追いかけ率・空振り）に符号だけ逆で効く。変化球のときだけ、
+    // 打者が変化量に付いていける＝ボール球を振る・空振りが減る。変化量（弾道）は変えない。入力は効きの入口
+    // （AbilityEffect.Batting）を通した実効Lvの平均からのずれ（BatterCurveballAdjustment.EffectLv）＝平均の打者・ストレートは0。
+    // 係数は腕の振りと同じ大きさ（2026-12-08 の試作測定・ability-readability で ±10 が4.0年）。
+    /// <summary>変化球対応の実効Lv 1あたりの、変化球の追いかけ率（ゾーン外スイング確率）の低下。</summary>
+    public double BatterCurveballAdjustmentChasePerLevel { get; init; } = 0.0045;
+    /// <summary>変化球対応の実効Lv 1あたりの、変化球の空振り対数オッズの低下。</summary>
+    public double BatterCurveballAdjustmentWhiffPerLevel { get; init; } = 0.030;
+
     // --- リリースの高さ（投げ方の癖・issue #2078・2026-12-05 オーナー承認） ---
     /// <summary>
     /// リリースの高さのずれによる入射角の変化（<see cref="Pitching.ReleaseHeight.ApproachAngleShiftDeg"/>・＋＝急に入る）1°あたりの、

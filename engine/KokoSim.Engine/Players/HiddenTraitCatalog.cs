@@ -257,6 +257,20 @@ public static class HiddenTraitCatalog
         "pitcher_recovery", "投手:連投耐性", HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "日",
         0x2060UL, 0.1, c => c.PitcherRecoverySigmaDays, c => c.PitcherRecoveryClipDays);
 
+    /// <summary>
+    /// 変化球対応（打者・Lv・issue #2048・2026-12-09 オーナー決定「案A」）。高い＝変化球の変化量に付いていける＝
+    /// 変化球のときだけ、ボール球スイングと空振りを下げる（<see cref="Match.Batting.BatterCurveballAdjustment"/>・
+    /// 効きの入口 AbilityEffect.Batting を通す・平均で0）。腕の振り（#2062・投手）と対（符号だけ逆）。
+    /// 特殊能力「変化球打ち」を置き換えた。実戦の出場とシート打撃で少しだけ伸びる（2026-12-04 決定・#2067）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition BatterCurveballAdjustment = new(
+        "batter_curveball_adjustment", "打者:変化球対応", HiddenTraitRole.Batter, HiddenTraitKind.Level, AbilityEntry.Batting,
+        AbilityCatalog.LvUnit, 0x2048UL, 1.0,
+        c => c.BatterCurveballAdjustmentSigmaLv, c => c.BatterCurveballAdjustmentClipLv)
+    {
+        Experience = new HiddenTraitExperienceGrowth(c => c.HiddenCurveballAdjustmentExpPerAppearance, c => c.HiddenCurveballAdjustmentMaxLv),
+    };
+
     /// <summary>守備の内訳（issue #2071）の組の名前（<see cref="HiddenTraitDefinition.ZeroSumGroup"/>）。</summary>
     public const string FieldingBreakdownGroup = "fielding_breakdown";
 
@@ -311,7 +325,7 @@ public static class HiddenTraitCatalog
         SpinEfficiency,
         ControlShape,
     }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).Append(PitcherRecovery)
-      .Append(FieldingFirstStep).Append(FieldingRoute).Append(FieldingTransfer).ToArray();
+      .Append(FieldingFirstStep).Append(FieldingRoute).Append(FieldingTransfer).Append(BatterCurveballAdjustment).ToArray();
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);

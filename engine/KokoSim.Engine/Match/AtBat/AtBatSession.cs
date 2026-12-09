@@ -335,10 +335,6 @@ public sealed class AtBatSession
         // 球種の慣れ（設計書02 §2.3b 案A・issue #836）: この球を履歴へ畳み込む前の見慣れ度を読み（＝この球の
         // 判定にはまだ含めない）、読んだ直後に Advance で畳み込む（毎球必ず1回＝球種が決まった実球すべてに効く。
         // 敬遠・強制発動はこの行より前で return 済みなので対象外＝ RNG 非消費のまま）。
-        // 速球打ち・変化球打ち（設計書10 §2.1・issue #907）: 球種が決まったこの球だけ実効ミート・選球眼を補正する。
-        // 乱数非消費＝判定の乱数順は不変。スキルなしは同じインスタンス＝恒等。
-        batter = ctx.Skills.ForPitch(batter, plan.Type);
-        _batterThisPitch = batter;
 
         // 緩急（issue #2047）: 前の球との反応球速の差をこの球に持たせ、この球を「前の球」として控える（ピッチアウトは打者が見ていない＝数えない）。
         // 打席の頭の1球は0。乱数は使わない。
@@ -528,6 +524,8 @@ public sealed class AtBatSession
             || battingOverride == Tactics.PitchBattingOverride.ForceSwing;
         // 積極性（隠し能力・issue #2046）: 平均からの実効Lvのずれ。平均の打者は0＝スイング判断は今と同じ。
         var aggressivenessLv = Aggressiveness.EffectLv(batter, batting.AbilityEffect);
+        // 変化球対応（隠し能力・issue #2048）: 平均からの実効Lvのずれ。変化球だけ0でない（腕の振りと対）。
+        var curveballAdjustmentLv = BatterCurveballAdjustment.EffectLv(batter, plan.Type, batting.AbilityEffect);
         _forcedTakeThisPitch = forcedTake;   // 観測用の写し（issue #1908）
         _forcedSwingThisPitch = battingOverride == Tactics.PitchBattingOverride.ForceSwing;
         var distanceOutsideM = ctx.StrikeZone.DistanceOutsideM(loc.X, loc.Y);
@@ -542,12 +540,12 @@ public sealed class AtBatSession
             ? BatterDecision.SwingProbability(
                 inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting,
                 swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM,
-                plan.ArmDeceptionLv, aggressivenessLv)
+                plan.ArmDeceptionLv, aggressivenessLv, curveballAdjustmentLv)
             : 0.0;
         if (!forcedSwing && (forcedTake
             || !BatterDecision.DecideSwing(inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting, rng,
                 swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM,
-                plan.ArmDeceptionLv, aggressivenessLv)))
+                plan.ArmDeceptionLv, aggressivenessLv, curveballAdjustmentLv)))
         {
             if (inZone)
             {
@@ -816,6 +814,8 @@ public sealed class AtBatSession
         // 緩急への強さ（#2047）・緩急の幅（#2063）: 台帳の物差し（表示＋Δ）。
         bag.Add(HiddenTraitCatalog.SpeedChangeResilience.Id, _batting.AbilityEffect.Phys(b.Hidden.Get(HiddenTraitCatalog.SpeedChangeResilience)));
         bag.Add(HiddenTraitCatalog.SpeedSpread.Id, _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.SpeedSpread)));
+        // 変化球対応（#2048）: 台帳の物差し（表示＋Δ）。
+        bag.Add(HiddenTraitCatalog.BatterCurveballAdjustment.Id, _batting.AbilityEffect.Phys(b.Hidden.Get(HiddenTraitCatalog.BatterCurveballAdjustment)));
         // 連投耐性（#2060）: 台帳の物差し（生成のσ）。効きは試合前（登板間の回復）で、途中の値は1球ごとの疲れ（PitchingFatigue）に出る。
         bag.Add(HiddenTraitCatalog.PitcherRecovery.Id, HiddenInSigma(HiddenTraitCatalog.PitcherRecovery));
         return bag;
@@ -858,6 +858,8 @@ public sealed class AtBatSession
                 SwingSpeed.FastBallQualityShift(SwingSpeed.EffectLv(_batterThisPitch, _batting.AbilityEffect), plan.ReactionKmh, _batting))
             // 積極性（issue #2046）: 平均からの実効Lvのずれ（ゾーン内・2ストライク前のスイングと初球の様子見に効く）。
             .Add("aggressiveness_lv", Aggressiveness.EffectLv(_batterThisPitch, _batting.AbilityEffect))
+            // 変化球対応（issue #2048）: 平均からの実効Lvのずれ（変化球だけ0でない。腕の振りと対）。
+            .Add("curveball_adjustment_lv", BatterCurveballAdjustment.EffectLv(_batterThisPitch, plan.Type, _batting.AbilityEffect))
             // 緩急（issue #2047・#2063）: 前の球との反応球速の差・打者の崩れやすさ（平均1）・この球の球速比（既定の比なら球種の比）。
             .Add("speed_change_kmh", plan.SpeedChangeKmh)
             .Add("speed_change_susceptibility", SpeedChange.Susceptibility(SpeedChange.EffectLv(_batterThisPitch, _batting.AbilityEffect), _batting))

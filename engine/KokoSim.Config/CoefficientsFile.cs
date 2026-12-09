@@ -728,6 +728,8 @@ public static class CoefficientsLoader
         public double SidearmSameSideChaseBonus { get; set; } = D.SidearmSameSideChaseBonus;
         public double ArmDeceptionChasePerLevel { get; set; } = D.ArmDeceptionChasePerLevel;
         public double ArmDeceptionWhiffPerLevel { get; set; } = D.ArmDeceptionWhiffPerLevel;
+        public double BatterCurveballAdjustmentChasePerLevel { get; set; } = D.BatterCurveballAdjustmentChasePerLevel;
+        public double BatterCurveballAdjustmentWhiffPerLevel { get; set; } = D.BatterCurveballAdjustmentWhiffPerLevel;
         public double ReleaseHeightWhiffPerApproachDeg { get; set; } = D.ReleaseHeightWhiffPerApproachDeg;
         public double FoulShare { get; set; } = D.FoulShare;
         public double StuffBaseVelocityKmh { get; set; } = D.StuffBaseVelocityKmh;
@@ -857,6 +859,8 @@ public static class CoefficientsLoader
             SidearmSameSideChaseBonus = SidearmSameSideChaseBonus,
             ArmDeceptionChasePerLevel = ArmDeceptionChasePerLevel,
             ArmDeceptionWhiffPerLevel = ArmDeceptionWhiffPerLevel,
+            BatterCurveballAdjustmentChasePerLevel = BatterCurveballAdjustmentChasePerLevel,
+            BatterCurveballAdjustmentWhiffPerLevel = BatterCurveballAdjustmentWhiffPerLevel,
             ReleaseHeightWhiffPerApproachDeg = ReleaseHeightWhiffPerApproachDeg,
             FoulShare = FoulShare,
             StuffBaseVelocityKmh = StuffBaseVelocityKmh,
@@ -2308,6 +2312,8 @@ public static class CoefficientsLoader
         public double HiddenAggressivenessMaxLv { get; set; } = D.HiddenAggressivenessMaxLv;
         public double HiddenSpeedChangeExpPerAppearance { get; set; } = D.HiddenSpeedChangeExpPerAppearance;
         public double HiddenSpeedChangeMaxLv { get; set; } = D.HiddenSpeedChangeMaxLv;
+        public double HiddenCurveballAdjustmentExpPerAppearance { get; set; } = D.HiddenCurveballAdjustmentExpPerAppearance;
+        public double HiddenCurveballAdjustmentMaxLv { get; set; } = D.HiddenCurveballAdjustmentMaxLv;
         public double HiddenSpeedSpreadExpFactor { get; set; } = D.HiddenSpeedSpreadExpFactor;
         public double HiddenSpeedSpreadMaxLv { get; set; } = D.HiddenSpeedSpreadMaxLv;
         public double CapOverflowRate { get; set; } = D.CapOverflowRate;
@@ -2387,6 +2393,8 @@ public static class CoefficientsLoader
             HiddenAggressivenessMaxLv = HiddenAggressivenessMaxLv,
             HiddenSpeedChangeExpPerAppearance = HiddenSpeedChangeExpPerAppearance,
             HiddenSpeedChangeMaxLv = HiddenSpeedChangeMaxLv,
+            HiddenCurveballAdjustmentExpPerAppearance = HiddenCurveballAdjustmentExpPerAppearance,
+            HiddenCurveballAdjustmentMaxLv = HiddenCurveballAdjustmentMaxLv,
             HiddenSpeedSpreadExpFactor = HiddenSpeedSpreadExpFactor,
             HiddenSpeedSpreadMaxLv = HiddenSpeedSpreadMaxLv,
             CapOverflowRate = CapOverflowRate,
@@ -2506,8 +2514,6 @@ public static class CoefficientsLoader
         public double OppositeFieldPullFactor { get; set; } = D.OppositeFieldPullFactor;
         public double OppositeFieldExitBonus { get; set; } = D.OppositeFieldExitBonus;
         public double OppositeFieldMinBearingDeg { get; set; } = D.OppositeFieldMinBearingDeg;
-        public double BreakingBallHitterContactBonus { get; set; } = D.BreakingBallHitterContactBonus;
-        public double BreakingBallHitterDisciplineBonus { get; set; } = D.BreakingBallHitterDisciplineBonus;
         public double TeamBattingBearingShiftDeg { get; set; } = D.TeamBattingBearingShiftDeg;
         public double TeamBattingLaunchShiftDeg { get; set; } = D.TeamBattingLaunchShiftDeg;
         public double TeamBattingQualityShift { get; set; } = D.TeamBattingQualityShift;
@@ -2561,8 +2567,6 @@ public static class CoefficientsLoader
             OppositeFieldPullFactor = OppositeFieldPullFactor,
             OppositeFieldExitBonus = OppositeFieldExitBonus,
             OppositeFieldMinBearingDeg = OppositeFieldMinBearingDeg,
-            BreakingBallHitterContactBonus = BreakingBallHitterContactBonus,
-            BreakingBallHitterDisciplineBonus = BreakingBallHitterDisciplineBonus,
             TeamBattingBearingShiftDeg = TeamBattingBearingShiftDeg,
             TeamBattingLaunchShiftDeg = TeamBattingLaunchShiftDeg,
             TeamBattingQualityShift = TeamBattingQualityShift,
@@ -3622,6 +3626,9 @@ public static class CoefficientsLoader
         // 腕の振り（#2062）。
         public double PitcherArmDeceptionSigmaLv { get; set; } = D.PitcherArmDeceptionSigmaLv;
         public double PitcherArmDeceptionClipLv { get; set; } = D.PitcherArmDeceptionClipLv;
+        // 変化球対応（#2048）。
+        public double BatterCurveballAdjustmentSigmaLv { get; set; } = D.BatterCurveballAdjustmentSigmaLv;
+        public double BatterCurveballAdjustmentClipLv { get; set; } = D.BatterCurveballAdjustmentClipLv;
         // 回転効率（#2054）。
         public double PitcherSpinEfficiencySigmaPct { get; set; } = D.PitcherSpinEfficiencySigmaPct;
         public double PitcherSpinEfficiencyClipPct { get; set; } = D.PitcherSpinEfficiencyClipPct;
@@ -3791,6 +3798,8 @@ public static class CoefficientsLoader
             PitcherAttackClipLv = PitcherAttackClipLv,
             PitcherArmDeceptionSigmaLv = PitcherArmDeceptionSigmaLv,
             PitcherArmDeceptionClipLv = PitcherArmDeceptionClipLv,
+            BatterCurveballAdjustmentSigmaLv = BatterCurveballAdjustmentSigmaLv,
+            BatterCurveballAdjustmentClipLv = BatterCurveballAdjustmentClipLv,
             PitcherSpinEfficiencySigmaPct = PitcherSpinEfficiencySigmaPct,
             PitcherSpinEfficiencyClipPct = PitcherSpinEfficiencyClipPct,
             PitcherControlShapeSigmaRatio = PitcherControlShapeSigmaRatio,

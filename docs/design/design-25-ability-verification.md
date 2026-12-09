@@ -630,6 +630,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | pitcher_recovery（連投耐性・#2060） | 登板間の回復（`PitchRecoveryLookup.BuildFor`）で、前の登板からの休養日数に値[日]を足して数える（`PitchRecoveryModel.EffectiveStaminaPitches`）。戻りきっていない分（素の目安−実効の目安）は、初登板の開始時から疲れとして積む（`TeamState.RecoveryDeficitPitches`・試合開始の `BeginWithRecoveryDeficit`・継投の `LoadStintOf`）。大会の外の試合（台帳が無い）・十分に休んだ投手・窓（7日）の外は効かない | 短い休養で登板した試合の開始時のスタミナ ↑（掃引は大会の外＝`inert_exempt`。効きは `PitchRecoveryLookupTests`・`PitchRecoveryWiringTests` で式どおりに固定） |
 | 球種ごとの制球（#2058）: pitcher_pitch_control_twoseam・pitcher_pitch_control_cutter・pitcher_pitch_control_slider・pitcher_pitch_control_curve・pitcher_pitch_control_fork・pitcher_pitch_control_changeup・pitcher_pitch_control_shuuto・pitcher_pitch_control_sinker | その球種の球だけ、σ を出す前の制球（実効・本来の両方）に差分[表示Lv]を足す（`ControlScatter.PitchControl`・`AtBatSession`）。制球の形（#2057）の比はその後に掛ける。狙い（配球AI）は変えない。ストレートは基準0 | F8@G14.〈球種〉ストライク率 ↑、F16@G14.〈球種〉四球率 ↓ |
 | pitcher_arm_deception（腕の振り・#2062） | 変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）と空振りの対数オッズ（`ContactModel.WhiffProbability`）に足す。変化量（弾道）は変えない | PC7@G16 SwStr%（対変化球）↑、PC3@G16 O-Swing%（対変化球）↑、PC7@G15（対ストレート）不変（yaml の `invariant`・#2119） |
+| batter_curveball_adjustment（変化球対応・#2048） | 腕の振り（#2062）と対＝同じ2経路に符号だけ逆。変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）を下げ、空振りの対数オッズ（`ContactModel.WhiffProbability`）を下げる。変化量（弾道）は変えない。特殊能力「変化球打ち」を置き換えた | C7@G16 SwStr%（対変化球）↓、C4@G16 Contact%（対変化球）↑、C3@G16 O-Swing%（対変化球）↓、C7@G15（対ストレート）不変（yaml の `invariant`） |
 | pitcher_spin_efficiency（回転効率・#2054） | 変化に使う回転数＝回転数×(1＋値/100)（`PitchSpinModel.MovementSpin`・`AtBatSession.SpinForPlan`）。判定の特徴量の表と観測の弾道（3D）が同じ回転を引く。記録する回転数（E2・F5）は変えない | E11 Movement/Spin ↑、E9 Pitch Movement ↑、E2 不変（yaml の `invariant`・#2119）、相手得点 ↓ |
 | pitcher_release_height（リリースの高さ・#2078） | 空振りの対数オッズに 係数×(−Δ入射角)×着弾の高さ を足す（`ContactModel.WhiffProbability`・`ReleaseHeight.WhiffLogit`）。Δ入射角＝atan(癖のずれ/16.74m)、着弾の高さはゾーン中心0・縁±1。全球種。投法の中心・打球角度・反応球速は読まない／変えない | PC7@G18.High（高めの SwStr%）↓、PC7@G18.Low（低めの SwStr%）↑、E7 Release Height ↑、PC7（全体）不変（yaml の `invariant`） |
 
@@ -756,6 +757,29 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
   σ はこれで決めた。最初の係数（追いかけ 0.0075・空振り 0.05）では 20→80 の相手得点 −1.89（最速 110→150km/h 並み）で、
   σ 12 で 1.1年と読めすぎたので、選球眼・ミートと同じ傾きに下げて σ を少し広げた。
 - **育ち方**（`growth-shape --years 3 --seed 42`）: どの当て方でも伸びは 0.0。ほかの能力との相関は |r| ≤ 0.02。
+
+変化球対応（batter_curveball_adjustment・#2048・2026-12-09 オーナー決定「案A」・入口は打撃＝Lv・実戦＋シート打撃で伸びる）:
+- **効く所**: 腕の振り（pitcher_arm_deception・#2062）と対＝同じ2経路に符号だけ逆で効く。読むのは
+  `BatterDecision.SwingProbability`（ゾーン外の追いかけの項）と `ContactModel.WhiffProbability`（空振りの対数オッズ）だけ。
+  変化量（弾道）は変えない。新しい乱数は引かない。特殊能力「変化球打ち」（旧 `Skill.BreakingBallHitter`）を置き換えた。
+- **変化球の判定**: `PitchSlot.IsBreaking`＝ストレート以外の8球種（ツーシームを含む）。腕の振り・分析の切り口 G16 と同じ関数を読む＝
+  主指標と効きの対象がずれない。
+- **途中の値**: `BatterCurveballAdjustment.EffectLv`＝`effect.Batting(Lv) − effect.Batting(平均)`（実効Lv・不変条件1）。
+  ストレート・平均の打者（持っていない打者を含む）は0。トレースは入力 `batter_curveball_adjustment`（台帳の物差しの Lv）・
+  途中 `curveball_adjustment_lv`。
+- **係数**: 追いかけ率 −0.0045／実効Lv（`batter_curveball_adjustment_chase_per_level`・腕の振りと同じ大きさで符号だけ逆）・
+  空振りの対数オッズ −0.030／実効Lv（`batter_curveball_adjustment_whiff_per_level`・同上）。
+- **ばらつき**: σ 13（表示Lv）・打ち切り ±26（`roster: batter_curveball_adjustment_*`）。腕の振りと揃えた
+  （対になる能力どうしで分布を揃える以外に測定上の根拠はない・2026-12-08 の試作測定）。台帳の 20／80 は約 ±2.3σ。
+- **頭打ち**: 追いかけ率は 0.02〜0.98 で切る。空振りはロジットの足し算で、投打差の飽和（`WhiffMatchupCap`）の外に置く（腕の振りと同じ）。
+- **実測**（2026-12-08・試作・均一チーム・`ability-sweep --metrics --only batter_curveball_adjustment`・500試合×seed42・20→80）:
+  C4@G16 Contact%（対変化球）75.6%→88.7%、C7@G16 SwStr%（対変化球）12.9%→5.2%、C3@G16 O-Swing%（対変化球）42.1%→28.9%、
+  C7@G15（対ストレート）は +0.001pt（恒等の確認）。自軍得点Δ +1.51（相手得点は揺れの中・−0.06）。
+- **読み取り**（`ability-readability`・主指標 C7@G16 SwStr%）: 差10（Lv10違う2人）の年 15.9年、**±10（平均から±10の2人）の年 4.0年**。
+  頭打ちなしの直線。測った範囲で混ざりなし（特殊能力「変化球打ち」は置き換え対象のため掃引の条件に未投入）。
+  見える能力のミート（4.6年）・選球眼（4.9年）と同程度で、3年ちょうどには届かないが許容範囲と判断（2026-12-09 オーナー決定）。
+- **育ち方**: 実戦の出場（公式戦・練習試合）とシート打撃で少しだけ伸びる（`HiddenTraitExperienceGrowth`・
+  `training: hidden_curveball_adjustment_exp_per_appearance`／`_max_lv`）。積極性（#2046）・緩急への強さ（#2047）と同じ形。
 
 制球の形（pitcher_control_shape・#2057・2026-12-06 オーナー承認・入口は通さない＝物理量）:
 - **持ち方**: 定義表 `HiddenTraitCatalog.ControlShape`（投手・物理量・**ln r** で持つ＝平均0が r 1.0・Fork 0x2057・0.001 刻み）。
@@ -962,7 +986,6 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | 候補 | issue | 効き先（案） | 主指標の候補 | 注意 |
 |---|---|---|---|---|
 | 緩急への強さ | #2047 | 前の球との球速差によるタイミングのズレ | 球速差の大きい球の C4・C7 | 投手の緩急の幅と対。スイングスピード（球速そのもの）とは分ける |
-| 変化球対応 | #2048 | 変化球の空振り・ボール球を振る確率 | 変化球の C4・C7・C3 | 変化球打ちを置き換える。投手の腕の振りと対 |
 | コースの得意 | #2049 | 到達位置（内外・高低の2軸）でコンタクトの質 ± | ゾーン別の C5・B13 | 4つ独立にしない（読むのに4倍の球数） |
 | 左右対応 | #2050 | 投げ手の左右での効き | A22・A23 | 左投手が少ない。先に読み取りの表で確かめる |
 | 球種の苦手 | #2051 | その球種のコンタクト・見極め（隠しスキル） | 球種で切った C4・C7 | 能力でなく有無フラグ（設計書10） |

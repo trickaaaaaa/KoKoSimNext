@@ -285,6 +285,11 @@ batting:
   # 変化量（弾道）は変えない。入力は効きの入口（ability_effect の pitching）を通した実効Lvの平均からのずれ＝平均の投手・ストレートは0。
   arm_deception_chase_per_level: 0.0045   # 実効Lv 1あたりの追いかけ率の上昇（選球眼の chase_discipline_slope と同じ＝1Lv ずつ打ち消し合う）
   arm_deception_whiff_per_level: 0.030    # 実効Lv 1あたりの空振り対数オッズの上昇（ミートの whiff_contact_slope と同じ）
+  # 変化球対応（隠し能力・issue #2048・設計書25 §4.7・2026-12-09 オーナー決定「案A」）: 腕の振りと対＝同じ2経路に符号だけ逆で効く。
+  # 変化球のときだけ、打者が変化量に付いていける＝ボール球を振る・空振りが減る。変化量（弾道）は変えない。
+  # 入力は効きの入口（ability_effect の batting）を通した実効Lvの平均からのずれ＝平均の打者・ストレートは0。係数は腕の振りと同じ大きさ。
+  batter_curveball_adjustment_chase_per_level: 0.0045   # 実効Lv 1あたりの追いかけ率の低下
+  batter_curveball_adjustment_whiff_per_level: 0.030    # 実効Lv 1あたりの空振り対数オッズの低下
   # リリースの高さ（投げ方の癖・issue #2078（2026-12-05・オーナー承認））: 空振りの対数オッズに
   #   係数×(−Δ入射角[deg])×着弾の高さ（ゾーン中心0・上端+1・下端−1・外は±1で打ち切り）を足す。
   #   Δ入射角＝atan(リリースの高さのずれ／リリース〜本塁 16.74m)（＋＝上から急に入る）。高いリリースは高めの空振り↓・低めの空振り↑。
@@ -1086,8 +1091,6 @@ skills:
   opposite_field_pull_factor: 0.55       # 流し打ち（旧 広角打法 spray_pull_factor・issue #907）: 引っ張りバイアスの縮小倍率（issue #262）
   opposite_field_exit_bonus: 0.04        # 流し打ち: 逆方向へ飛んだ打球の初速 +4%
   opposite_field_min_bearing_deg: 10.0   # 流し打ち: 中堅からこれ以上逆方向へ寄った打球を「逆方向」とみなす[deg]
-  breaking_ball_hitter_contact_bonus: 5.0    # 変化球打ち: 変化球へのミート加算（空振り減）
-  breaking_ball_hitter_discipline_bonus: 6.0 # 変化球打ち: 変化球への選球眼加算（ボール球振り減）
   team_batting_bearing_shift_deg: 5.0   # つなぎの打撃: 走者ありで打球方向を右方向へ[deg]
   team_batting_launch_shift_deg: -2.0    # つなぎの打撃: 走者ありで打球角を低く[deg]（ゴロ寄り）
   # issue #2131（2026-12-06 オーナー承認）: -0.005→-0.015。内野フライを 0.10→0.05 に減らした後は、打球を低くするだけでは
@@ -1939,6 +1942,9 @@ training:
   # 緩急への強さ（打者の隠し能力・issue #2047・2026-12-07 オーナー決定）: 積極性と同じ形で実戦の出場（とシート打撃）で少し伸びる。
   hidden_speed_change_exp_per_appearance: 40.0
   hidden_speed_change_max_lv: 90.0
+  # 変化球対応（打者の隠し能力・issue #2048・2026-12-09 オーナー決定）: 積極性・緩急への強さと同じ形で実戦の出場（とシート打撃）で少し伸びる。
+  hidden_curveball_adjustment_exp_per_appearance: 40.0
+  hidden_curveball_adjustment_max_lv: 90.0
   # 緩急の幅（投手の隠し能力・issue #2063・2026-12-07 オーナー決定）: 変化球練習でカーブかチェンジアップを鍛える球種に選んだ週だけ、
   # 主効果の exp×exp_factor を注ぐ（副効果は小さめ・キレとは別の係数）。上限は表示76（生成の打ち切りの上側＝平均46＋26 より少し上）。
   hidden_speed_spread_exp_factor: 0.25
@@ -2850,6 +2856,9 @@ roster:
   # 腕の振り（issue #2062・表示Lv・平均の値＝表示の平均43）。σ は ability-readability で決めた（差σ＝13 の2人を PC7@G16 で2.5年・設計書25 §4.7）。打ち切りは2σ。
   pitcher_arm_deception_sigma_lv: 13.0
   pitcher_arm_deception_clip_lv: 26.0
+  # 変化球対応（issue #2048・表示Lv・平均の値＝表示の平均43）。腕の振りと揃えた（2026-12-08 の試作測定・ability-readability で ±10 が4.0年）。打ち切りは2σ。
+  batter_curveball_adjustment_sigma_lv: 13.0
+  batter_curveball_adjustment_clip_lv: 26.0
   # 回転効率（投手・#2054）: 変化に使う回転数＝回転数×(1＋値/100)[%]（＋＝よく曲がる）。記録する回転数（E2）は変えない。σ は 5→3%（#2118・オーナー決定 2026-12-05：±2σで相手得点−3.05と効きが大きすぎた）。打ち切りは2σ。
   pitcher_spin_efficiency_sigma_pct: 3.0
   pitcher_spin_efficiency_clip_pct: 6.0

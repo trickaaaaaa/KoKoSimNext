@@ -85,7 +85,7 @@ public static class SkillAcquisitionModel
     internal static readonly Skill[] BattingGain =
     {
         Skill.SlowStarterBat, Skill.Grinder, Skill.ClutchHitter,
-        Skill.BreakingBallHitter, Skill.OppositeFieldHitter,
+        Skill.OppositeFieldHitter,
     };
 
     /// <summary>覚醒・先発の活躍で付きうる投手系の有益スキル。</summary>

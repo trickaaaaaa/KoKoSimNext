@@ -693,6 +693,10 @@ public sealed record RosterCoefficients
     public double PitcherArmDeceptionSigmaLv { get; init; } = 13.0;
     /// <summary>腕の振り（issue #2062）の打ち切り[表示Lv]（±）。外は引き直す。</summary>
     public double PitcherArmDeceptionClipLv { get; init; } = 26.0;
+    /// <summary>変化球対応（issue #2048）の生成のσ[表示Lv]。腕の振りと揃えた（2026-12-09 オーナー決定・設計書25 §4.7）。</summary>
+    public double BatterCurveballAdjustmentSigmaLv { get; init; } = 13.0;
+    /// <summary>変化球対応（issue #2048）の打ち切り[表示Lv]（±）。外は引き直す。</summary>
+    public double BatterCurveballAdjustmentClipLv { get; init; } = 26.0;
     /// <summary>回転効率（issue #2054）のσ[%]（＋＝よく曲がる＝変化に使う回転数が (1＋値/100) 倍）。能力の台帳の単位「σ」もこれ。</summary>
     public double PitcherSpinEfficiencySigmaPct { get; init; } = 3.0;
     /// <summary>回転効率（issue #2054）の打ち切り[%]（±）。</summary>
