@@ -161,6 +161,12 @@ public sealed record TrainingCoefficients
     /// <summary>緩急への強さ（issue #2047）が実戦で届く上限[表示Lv]（積極性と同じ90＝生成の打ち切りの上側 平均46＋40 より少し上）。</summary>
     public double HiddenSpeedChangeMaxLv { get; init; } = 90.0;
 
+    /// <summary>変化球対応（打者の隠し能力・issue #2048・2026-12-09 オーナー決定）の伸び: 実戦の出場1回ぶんの exp（積極性・緩急への強さと同じ形・伸びは小さく）。</summary>
+    public double HiddenCurveballAdjustmentExpPerAppearance { get; init; } = 40.0;
+
+    /// <summary>変化球対応（issue #2048）が実戦で届く上限[表示Lv]（積極性・緩急への強さと同じ90＝生成の打ち切りの上側より少し上）。</summary>
+    public double HiddenCurveballAdjustmentMaxLv { get; init; } = 90.0;
+
     /// <summary>
     /// 緩急の幅（投手の隠し能力・issue #2063・2026-12-07 オーナー決定）の伸び: 変化球練習でカーブかチェンジアップを鍛える球種に選んだ週だけ、
     /// 主効果の exp にこの割合を掛けて注ぐ（副効果は小さめ・キレとは別の係数）。

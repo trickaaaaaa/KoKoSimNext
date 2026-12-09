@@ -8,16 +8,18 @@ namespace KokoSim.Engine.Tests.Match.Game;
 
 /// <summary>
 /// 試合中の実効打者能力（<see cref="BatterAttributes"/>）は丸めない（issue #1631）。
-/// プレッシャー等の倍率chain・打撃姿勢・速球打ち/変化球打ちの補正は、物理層へ渡る直前まで
+/// プレッシャー等の倍率chain・打撃姿勢の補正は、物理層へ渡る直前まで
 /// double のまま積み重なり、修正前のように段ごとに int へ丸めて小さな効きが消えたり、
 /// 掛ける順で結果が変わったりしないことを固定する。
 /// </summary>
 public sealed class EffectiveBatterAbilityPrecisionTests
 {
     /// <summary>
-    /// 小さな倍率（制球/ミート50×1.008）が、プレッシャー→打撃姿勢→速球打ちの3段を経ても
+    /// 小さな倍率（制球/ミート50×1.008）が、プレッシャー→打撃姿勢の2段を経ても
     /// 丸めで消えずに物理層の入力（最終 Contact）へ届くこと。修正前（各段で int に丸める実装）だと
     /// 1段目の 50.4 が即 50 に丸まり、以降の補正もすべて 50 基準になってズレる。
+    /// 速球打ち・変化球打ち（<see cref="SkillPlayMods"/> の加算補正）はそれぞれ issue #2044・#2048 で
+    /// 外した（スイングスピード・変化球対応が効きの入口を通した連続した値で担う）ので、この段は無い。
     /// </summary>
     [Fact]
     public void SmallMultiplier_SurvivesThroughFullCorrectionChain()
@@ -35,15 +37,9 @@ public sealed class EffectiveBatterAbilityPrecisionTests
         var expectedAfterApproach = 50.4 * 1.003;
         Assert.Equal(expectedAfterApproach, b2.Contact, precision: 9);
 
-        // 3段目: 変化球打ち（issue #907）の加算補正（速球打ちは issue #2044 で外した）。
-        var mods = SkillPlayMods.None with { BreakingContactBonus = 0.05 };
-        var b3 = mods.ForPitch(b2, PitchType.Slider);
-        var expectedFinal = expectedAfterApproach + 0.05;
-        Assert.Equal(expectedFinal, b3.Contact, precision: 9);
-
         // 丸めていれば 50 or 51 のどちらかに落ちてしまう小さな効き（0.5点未満）が、分数のまま残っている。
-        Assert.NotEqual(50.0, b3.Contact);
-        Assert.NotEqual(51.0, b3.Contact);
+        Assert.NotEqual(50.0, b2.Contact);
+        Assert.NotEqual(51.0, b2.Contact);
     }
 
     /// <summary>

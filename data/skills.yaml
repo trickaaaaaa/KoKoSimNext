@@ -36,11 +36,6 @@ skills:
     hidden_eligible: true
     name: チャンス×
     description: 得点圏で当たりの落ち方が大きい
-  - id: BreakingBallHitter
-    category: batting
-    hidden_eligible: false
-    name: 変化球打ち
-    description: 変化球に強い（空振り・ボール球の振りが減る）
   - id: OppositeFieldHitter
     category: batting
     hidden_eligible: false

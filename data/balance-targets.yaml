@@ -491,6 +491,11 @@ ability_sensitivity:
     # 緩急への強さ（#2047・2026-12-07）: 前の球との球速差で崩れる（空振り↑・打球が弱い）のを縮める。掃引 20→80・1000試合で自軍得点 +0.78、
     # B13 Exit Velocity 134.8→137.5（+2.7）、B4 Hard-Hit% 29.3%→33.7%（+0.044）。min は約半分。
     batter_speed_change: { offense: { expect: up, min_runs: 0.39 }, metrics: { B13: { expect: up, min: 1.35 }, B4: { expect: up, min: 0.022 } } }
+    # 変化球対応（隠し能力・issue #2048・設計書25 §4.7・2026-12-09 オーナー決定「案A」）: 腕の振り（#2062）と対＝変化球のときだけ、
+    # ボール球スイングと空振りを下げる（変化量は変えない）。2026-12-08 の試作（500試合×seed42・20→80）の実測:
+    # 自軍得点 +1.51・C4@G16 Contact% 75.6%→88.7%（+0.131）・C7@G16 SwStr% 12.9%→5.2%（−0.077）・C3@G16 O-Swing% 42.1%→28.9%（−0.132）。min は約半分。
+    # 対ストレート（C7@G15）は項が0（ストレートでは効かない）で、実測も +0.001＝カウントの巡りだけ。腕の振りと同じ流儀で invariant で見張る（issue #2119）。
+    batter_curveball_adjustment: { offense: { expect: up, min_runs: 0.75 }, metrics: { C4@G16: { expect: up, min: 0.065 }, C7@G16: { expect: down, min: 0.038 }, C3@G16: { expect: down, min: 0.066 }, C7@G15: { expect: invariant, max_abs: 0.01 } } }
     # 緩急の幅（#2063・2026-12-07）: カーブとチェンジアップの球速比を下げる（掃引はその投手の最後の変化球をカーブに替えて測る）。
     # 掃引 20→80・1000試合で E1 Velocity 119.4→116.7（全球の平均・−2.7km/h）、D9 K% 15.7%→17.0%（+0.013）、相手得点 −0.08〜−0.14（3回・揺れ程度）。
     # 得点の向きは揺れに埋もれるので書かない（指標で見る）。min は約半分。
@@ -544,6 +549,9 @@ ability_sensitivity:
     # 緩急への強さの向き（自軍得点↑・打球が強くなる）が逆にならないことを見る＝二重に効いて打ち消し合っていないか。
     - { a: batter_speed_change, b: "opponent:pitcher_speed_spread" }
     - { a: pitcher_arm_deception, b: "opponent:discipline" }   # 腕の振り×相手打者の選球眼（issue #2062）
+    # 変化球対応（打者・#2048）×相手投手の腕の振り（#2062）: 対になる能力どうし（2026-12-09 オーナー決定）。
+    # 腕の振りが強い相手でも弱い相手でも、変化球対応の向き（自軍得点↑・対変化球が当てやすくなる）が逆にならないか見る＝二重に効いて打ち消し合っていないか。
+    - { a: batter_curveball_adjustment, b: "opponent:pitcher_arm_deception" }
     - { a: pitcher_spin_efficiency, b: pitcher_sharpness }
     - { a: pitcher_spin_efficiency, b: pitcher_stuff }
     - { a: pitcher_control_shape, b: pitcher_control, games: 250 }   # 制球の形×制球（σ の広さ・下限 2cm で縦横の比が縮まないか・issue #2057）
@@ -575,7 +583,9 @@ ability_sensitivity:
       # all は「壊れない・終わらない試合が無い」を見る検査なので余裕を持たせる。
       # 上限 200→250（2026-12-08 オーナー判断・issue #2153）。疲れでキレ・球威も落ちるようにしたら 174.85→207.51 になった
       # （相手の投手が全員目安を大きく超えて投げ続け、超過後の低下に下限が無い。普通の試合は目安＋25球で継投するので届かない）。
-      runs_per_game:   { min: 0.0,  max: 250 }
+      # 上限 250→350（2026-12-09 オーナー判断・issue #2048）。変化球対応（打者の隠し能力）を足したら 296.92（CI・200試合）になった。
+      # 打者の隠し能力はまだ続く（#2049・#2051）ので少し余裕を持たせた。
+      runs_per_game:   { min: 0.0,  max: 350 }
   # 既知の不具合で今は満たせない項目（除外リスト）。直ったら**外す**（外し忘れは Heavy が「もう通っている」と赤くする）。
   known_defects:
     - { ability: catcher_arm,     side: defense, issue: 838, note: "向きは直った（肩20で相手得点+0.23）が min_runs 0.3 に届かない" }
