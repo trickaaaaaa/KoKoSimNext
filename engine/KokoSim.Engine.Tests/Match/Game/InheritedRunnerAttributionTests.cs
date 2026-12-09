@@ -166,7 +166,7 @@ public sealed class InheritedRunnerAttributionTests
     {
         foreach (var seed in DeterminismCards.Seeds())
         {
-            var r = DeterminismCards.Run(card, seed);
+            var r = DeterminismCards.RunShared(card, seed);
             Assert.True(r.AwayRuns == r.HomePitching.Sum(p => p.Runs),
                 $"{card} seed={seed}: away {r.AwayRuns} vs home pitchers {r.HomePitching.Sum(p => p.Runs)}");
             Assert.True(r.HomeRuns == r.AwayPitching.Sum(p => p.Runs),

@@ -203,12 +203,16 @@ public sealed class CameraPlanBuilderRealOutputTests
         LooseBallFollowsChaser: true, ThrowBoxGrowsWithBall: true, KeepSubjectFramed: true, ReturnsToWide: false,
         InfieldCatchMinFrameH: infieldCatchMinFrameH);
 
+    private static readonly Lazy<(List<PlaybackPlay> InfieldAirCatches, List<PlaybackPlay> Others)> OutsByKind = new(CollectOutsByKind);
+
     private static (List<PlaybackPlay> InfieldAirCatches, List<PlaybackPlay> Others) CollectOutsByKind()
     {
-        var air = new List<PlaybackPlay>();
-        var others = new List<PlaybackPlay>();
-        for (var seed = 1UL; seed <= 80; seed++)
+        var perSeed = new (List<PlaybackPlay> Air, List<PlaybackPlay> Others)[80];
+        System.Threading.Tasks.Parallel.For(0, perSeed.Length, i =>
         {
+            var seed = (ulong)(i + 1);
+            var air = new List<PlaybackPlay>();
+            var others = new List<PlaybackPlay>();
             var r = GameEngine.Play(BuildTeam("A"), BuildTeam("H"),
                 new GameContext { CaptureTimelines = true }, new Xoshiro256Random(seed));
             foreach (var e in r.Log)
@@ -223,8 +227,10 @@ public sealed class CameraPlanBuilderRealOutputTests
                 if (segs.All(b => b.Kind == BallSegmentKind.Flight) && inField) air.Add(play);
                 else others.Add(play);
             }
-        }
-        return (air, others);
+            perSeed[i] = (air, others);
+        });
+        // シード順に並べ直す（Take(60) が今と同じプレーを見る）
+        return (perSeed.SelectMany(x => x.Air).ToList(), perSeed.SelectMany(x => x.Others).ToList());
     }
 
     private static double MinFrameH(PlaybackPlay play, IReadOnlyList<CameraKeyframe> plan, double from)
@@ -238,7 +244,7 @@ public sealed class CameraPlanBuilderRealOutputTests
     [Fact]
     public void Build_KeepsInfieldAirCatch_AtOrAboveTheMinimumFrameHeight()
     {
-        var (air, _) = CollectOutsByKind();
+        var (air, _) = OutsByKind.Value;
         Assert.True(air.Count >= 10, $"内野の空中捕球が少ない: {air.Count}");
 
         var baselineTightest = double.MaxValue;
@@ -258,7 +264,7 @@ public sealed class CameraPlanBuilderRealOutputTests
     [Fact]
     public void Build_InfieldCatchMinimum_DoesNotChangeOtherPlays()
     {
-        var (_, others) = CollectOutsByKind();
+        var (_, others) = OutsByKind.Value;
         Assert.True(others.Count >= 10, $"検証できたプレーが少ない: {others.Count}");
 
         foreach (var play in others.Take(60))

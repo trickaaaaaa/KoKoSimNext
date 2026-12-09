@@ -24,7 +24,7 @@ public sealed class PitcherOutsAccountingTests
         foreach (var card in new[] { "tactics", "pitch-tactics" })
         foreach (var seed in DeterminismCards.Seeds())
         {
-            var r = DeterminismCards.Run(card, seed);
+            var r = DeterminismCards.RunShared(card, seed);
             Assert.Equal(3 * r.AwayLineScore.Count, r.HomePitching.Sum(p => p.Outs));
             awayCaughtStealing += r.AwayTactics.StealAttempts - r.AwayTactics.StealSuccesses;
             pickoffs += r.PickoffCount;

@@ -88,7 +88,7 @@ public sealed class PitchingAppearanceLinesTests
         foreach (var card in new[] { "tactics", "pitch-tactics" })
         foreach (var seed in DeterminismCards.Seeds().Take(30))
         {
-            var r = DeterminismCards.Run(card, seed);
+            var r = DeterminismCards.RunShared(card, seed);
             foreach (var (apps, lines) in new[] { (r.AwayPitchingAppearances, r.AwayPitching), (r.HomePitchingAppearances, r.HomePitching) })
             {
                 Assert.Equal(lines.Sum(l => l.Outs), apps.Sum(s => s.Outs));

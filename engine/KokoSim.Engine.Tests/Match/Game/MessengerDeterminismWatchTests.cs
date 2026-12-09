@@ -26,9 +26,9 @@ public sealed class MessengerDeterminismWatchTests
         var changed = Enumerable.Range(1, 500)
             .Select(i => (ulong)i)
             .AsParallel()
-            .Count(seed => GameResultDigest.Sha256Of(DeterminismCards.RunMessenger(seed, new GameContext()))
+            .Any(seed => GameResultDigest.Sha256Of(DeterminismCards.RunMessenger(seed, new GameContext()))
                         != GameResultDigest.Sha256Of(DeterminismCards.RunMessenger(seed, neutral)));
-        Assert.True(changed > 0, "伝令役の係数を中立にしても digest が1つも変わらない＝人選が試合に届いていない（見張りが効かない）");
+        Assert.True(changed, "伝令役の係数を中立にしても digest が1つも変わらない＝人選が試合に届いていない（見張りが効かない）");
     }
 
     [Fact]

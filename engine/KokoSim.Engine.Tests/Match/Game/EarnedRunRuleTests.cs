@@ -130,7 +130,7 @@ public sealed class EarnedRunRuleTests
     [InlineData("modern")]
     public void EarnedRuns_AreBetweenZeroAndRuns(string card)
     {
-        foreach (var r in Enumerable.Range(1, 15).Select(s => DeterminismCards.Run(card, (ulong)s)))
+        foreach (var r in Enumerable.Range(1, 15).Select(s => DeterminismCards.RunShared(card, (ulong)s)))
         {
             Assert.All(r.AwayPitching.Concat(r.HomePitching), x => Assert.InRange(x.EarnedRuns, 0, x.Runs));
             Assert.Equal((r.HomeRuns, r.AwayRuns), (r.AwayPitching.Sum(x => x.Runs), r.HomePitching.Sum(x => x.Runs)));
