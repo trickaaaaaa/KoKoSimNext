@@ -436,7 +436,7 @@ public static class PlaybackEvaluator
     /// 時刻 t でこの走者が<b>既にアウトになっているか</b>（issue #595・小ダイヤモンドの消灯判定）。
     ///
     /// <para><see cref="PlaybackRunner.HideAt"/> は「塁で決着したアウト」（封殺・タッチ・憤死・
-    /// 牽制死・盗塁死）しか持たない——<b>飛球の捕球アウトは打者走者のレッグに載らない</b>
+    /// 盗塁死）しか持たない——<b>飛球の捕球アウトは打者走者のレッグに載らない</b>
     /// （<c>TimelineBuilder</c> の <c>batterOut = Out &amp;&amp; !IsFly</c>）。捕球アウトの確定時刻は
     /// 判定イベント側（<c>Label="打"</c> の <see cref="JudgementKind.Out"/>）にだけ有るので、
     /// HideAt を持たない走者はそちらで補う＝<b>どの種類のアウトでも走者を残さない</b>。</para>

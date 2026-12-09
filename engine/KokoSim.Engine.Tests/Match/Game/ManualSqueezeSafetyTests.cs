@@ -13,7 +13,7 @@ namespace KokoSim.Engine.Tests.Match.Game;
 /// <summary>
 /// issue #619: 手動スクイズの予約を消費する時点で三塁走者が消えていても、engine は例外を投げない。
 ///
-/// <para>1球ループは「盗塁・牽制の解決 → 手動1球指示の消費」の順に走る（GameEngine）。本盗・牽制死・
+/// <para>1球ループは「盗塁の解決 → 手動1球指示の消費」の順に走る（GameEngine）。本盗・
 /// 重盗で <c>bases.Third</c> が null になった後にスクイズ予約が消費されると、三塁走者 null のまま
 /// <see cref="AtBatSession"/> へ渡って <see cref="System.InvalidOperationException"/> が飛び、
 /// ライブ進行に try/catch が無いため試合がその場で強制終了していた。</para>

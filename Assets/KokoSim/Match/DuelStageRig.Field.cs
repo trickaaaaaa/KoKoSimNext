@@ -2825,7 +2825,7 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// 種付けの時点（<paramref name="t0"/>）で「もう投げ始めているはず」の送球があれば、
         /// その的の向き[度]を返す（issue #511・<c>BeginFieldPlay</c> の <c>_loco</c> 初期化専用）。
-        /// 対決ビューから続く送球（盗塁の二塁送球・牽制）は投げ手の「前」のコマを見せていないので、
+        /// 対決ビューから続く送球（盗塁の送球）は投げ手の「前」のコマを見せていないので、
         /// この場での直接種付けは #505 が禁じた「捕球中の姿からの瞬間移動」に当たらない
         /// （見せた前の姿が無いので跳ぶ絵自体が存在しない）。
         /// </summary>
@@ -3270,7 +3270,7 @@ namespace KokoSim.Unity.Match
 
         /// <summary>
         /// 据え置き送球（<see cref="TryBeginDuelThrow"/>）を守備ビューへ渡す時刻（プレーの絶対時刻）。
-        /// 捕手は <see cref="CatcherDuelThrowShowUntilClip"/> の瞬間（リリースより前）、投手（牽制）はリリース。
+        /// 捕手は <see cref="CatcherDuelThrowShowUntilClip"/> の瞬間（リリースより前）、投手はリリース。
         /// 準備していなければ NaN。
         /// </summary>
         public float DuelThrowHandoffAt
@@ -3492,7 +3492,7 @@ namespace KokoSim.Unity.Match
         }
 
         // ── 対決ビュー据え置きの送球直乗せ（issue #512） ──────────────────────
-        // 盗塁・牽制は打席途中プレーの投球を対決ビューで見せ終えた直後に始まる。BeginFieldPlay を
+        // 盗塁は打席途中プレーの投球を対決ビューで見せ終えた直後に始まる。BeginFieldPlay を
         // 頭から呼ぶとカメラが即座に守備ビュー（ApplyFieldCamera）へスナップする（SetFieldTime(t0) が
         // 内部時計を直接 t0 へ合わせるため、振りかぶり区間が1コマも描かれない＝issue #512 の症状）。
         // 対決ビューの固定構図（ApplyCalibration）を保ったまま投げ手（捕手/投手。対決4体と共有の
@@ -3523,7 +3523,7 @@ namespace KokoSim.Unity.Match
         private Quaternion _duelThrowBaseRot;
 
         /// <summary>
-        /// この一投の頭出しを準備する。対象は投げ手が捕手/投手の1本だけ（盗塁・牽制はどちらも
+        /// この一投の頭出しを準備する。対象は投げ手が捕手/投手の1本だけ（盗塁は
         /// <c>play.Ball</c> に送球区間を1本しか持たない）。投げ手が捕手/投手でない・クリップが
         /// 見つからない等の対象外なら false を返す＝呼び出し側は従来どおり即座に BeginFieldPlay してよい。
         /// </summary>
@@ -4120,9 +4120,9 @@ namespace KokoSim.Unity.Match
         private static readonly RunnerArriveAnchor ArriveSlideOut =
             new("AA_Baseball_Offense_Base_Sliding_Type01_Fail", 0.58f, -0.003f, 0.530f);
         /// <summary>
-        /// 牽制で帰塁する走者が頭から突っ込む到達演技（issue #524）。<c>Sliding_Type02_Succ</c>
+        /// 帰塁する走者（タッチアップ待ち・エンドランの戻り等）が頭から突っ込む到達演技（issue #524）。<c>Sliding_Type02_Succ</c>
         /// （頭から滑る収録）を使うが、全尺は使わず突っ込む区間（clip 0.50s〜1.34s）だけを切り取る＝
-        /// <see cref="Touch"/>=1.34 を短い牽制の帰塁レッグに当てると <c>tStart</c> が自動的に負になり、
+        /// <see cref="Touch"/>=1.34 を短い帰塁レッグに当てると <c>tStart</c> が自動的に負になり、
         /// クリップは自動的に途中（伸び切り〜着地〜触る）から始まる（issue #524 実測④）。
         /// </summary>
         private static readonly RunnerArriveAnchor ArriveDiveBack =
@@ -4376,7 +4376,7 @@ namespace KokoSim.Unity.Match
 
         /// <summary>
         /// 一塁以外の到達演技を選ぶ**純関数**（乱数を引かない）。まず帰塁（issue #524）で分岐する:
-        /// 牽制で帰塁する走者は常に頭から突っ込む（<see cref="ArriveDiveBack"/>）＝アウト/セーフで
+        /// 帰塁する走者は常に頭から突っ込む（<see cref="ArriveDiveBack"/>）＝アウト/セーフで
         /// 演技を分けない（アウトの理由は受け手のタッグ演技 <see cref="DefenderTagOut"/> と判定
         /// オーバーレイが持つ）。帰塁でなければ従来どおりフォースとタッチを区別する
         /// （issue #489・2026-08-05 監督判断で #417 の方針を改める）: タッチプレーのアウトは
@@ -4710,7 +4710,7 @@ namespace KokoSim.Unity.Match
             yield return ArriveRunThrough.Clip;
             yield return ArriveSlideSafe.Clip;
             yield return ArriveSlideOut.Clip;
-            yield return ArriveDiveBack.Clip;   // 牽制の帰塁（issue #524）
+            yield return ArriveDiveBack.Clip;   // 帰塁（issue #524）
             yield return OverrunClipName; // 一塁駆け抜け（issue #443）
 
             // 伝令の場面（守備＝issue #1174・攻撃＝issue #1175）
@@ -5198,13 +5198,8 @@ namespace KokoSim.Unity.Match
         /// 引きずり、**頭が全景のまま**になって寄り切る前にプレーが終わる
         /// （実測 2026-08-06: 盗塁の頭1.5秒が枠64.7m＝人18px／バント打球も頭が枠64.3m）。
         ///
-        /// 牽制（issue #515）だけは <see cref="DuelTuning.FieldThrowFollowsBall"/> を使わない。送球1本だけの短い
-        /// プレー（<c>BuildPickoff</c> の出力＝マウンド始点・投手が投げ手）に「球を追う」枠（0.25秒先取り
-        /// ＋0.6秒先読み）を適用すると、頭出しの時点で既にサンプル先の球が一塁付近まで進んでおり、
-        /// 最初のキーフレームからマウンド（＝投げ手の投手）が枠外になる（実測: 一塁側に寄った絵で始まる）。
-        /// 2D俯瞰と同じ「始点・終点を両方収める」枠に切り替え、投手が画角に入った状態から始める。
-        ///
-        /// 暴投・捕逸の**投げ返し**（issue #566）も同じ扱いにする。捕手がバックネット（本塁後方6m）で
+        /// 暴投・捕逸の**投げ返し**（issue #566）だけは <see cref="DuelTuning.FieldThrowFollowsBall"/> を使わず、
+        /// 2D俯瞰と同じ「始点・終点を両方収める」枠にする。捕手がバックネット（本塁後方6m）で
         /// 拾ってマウンド（本塁前18.4m）へ返す24mの送球1本で、球を追うと枠4〜5mのまま毎秒12画面ぶんの
         /// 速さで地面を舐める＝投げ手も受け手も枠外の区間ができる（実測 2026-08-10: 0.15秒）。
         /// 見分けは「送球が1本だけで、その受け手が投手」＝球を投手へ戻すだけの送球。盗塁（捕手→二塁）・
@@ -5248,7 +5243,7 @@ namespace KokoSim.Unity.Match
 
 
         /// <summary>
-        /// 「始点と終点を両方収める」枠にすべき短い送球1本のプレーか（牽制 issue #515／暴投・捕逸の
+        /// 「始点と終点を両方収める」枠にすべき短い送球1本のプレーか（暴投・捕逸の
         /// 投げ返し issue #566）。球を追う枠は、投げ手と受け手のどちらも枠に入らない瞬間を作る。
         /// </summary>
         private static bool IsEndpointFramedThrow(PlaybackPlay play)
@@ -5262,7 +5257,7 @@ namespace KokoSim.Unity.Match
                 only = seg;
             }
             if (only == null) return false;
-            // 牽制＝投手が投げる（受け手は塁）／投げ返し＝受け手が投手。
+            // 投手が投げる／投げ返し＝受け手が投手。
             return only.FromRole == FieldPosition.Pitcher || only.ToRole == FieldPosition.Pitcher;
         }
 
@@ -5755,7 +5750,7 @@ namespace KokoSim.Unity.Match
             SetFieldCastVisible(true);
             _fieldPlay = play;
             _fieldT0 = t0;
-            // 対決ビュー据え置きの送球（盗塁・牽制）から続く場合、投げ手の基準を対決の構えへ戻してから控える
+            // 対決ビュー据え置きの送球（盗塁）から続く場合、投げ手の基準を対決の構えへ戻してから控える
             // （呼び出し側も EndDuelThrow を先に呼ぶが、順序を構造で保証する。EndDuelThrow の項）
             EndDuelThrow();
             // EndDuelThrow は見えている送球の姿勢（Clip/Time）をあえて触らない＝ここで素直に Snapshot すると
@@ -5829,10 +5824,10 @@ namespace KokoSim.Unity.Match
                         ? new Vector2(lp.x - (float)want.Pos.X, lp.z - (float)want.Pos.Y)
                         : Vector2.zero,
                 };
-                // 対決ビューから続く送球（盗塁の二塁送球・牽制）は、的へ向く「前」のコマを
+                // 対決ビューから続く送球（盗塁の送球）は、的へ向く「前」のコマを
                 // 一枚も見せていない＝カットの初手がそのまま送球の全て（issue #511）。
                 // 未初期化の 0° を渡すと FireDueThrows が的とのズレ全部を回頭レートへ乗せる上、
-                // 間に合わないぶんはこの最初のコマにそのまま出る（実測: 牽制で腰が的から68°
+                // 間に合わないぶんはこの最初のコマにそのまま出る（実測: 投手の送球で腰が的から68°
                 // ずれて残り87°/最大1046°/sの回頭要求＝1コマ目は絵で見える形で外れる）。
                 // ここで的へ直接種付けする＝前の姿を見せていないので「瞬間移動」にはならない。
                 if (TryDueThrowYaw(pos, t0, out var dueYaw))

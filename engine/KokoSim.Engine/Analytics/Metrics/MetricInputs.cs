@@ -172,7 +172,7 @@ public sealed class MetricInputs
         var pitCtx = ContextOf(Pitched);
         bool Pa(SplitContext ctx, PlateAppearanceEvent p) => q.Splits.All(s => s.PassesPa(ctx, p));
         bool Pit(SplitContext ctx, PlateAppearanceEvent pa, PitchEvent p) => q.Splits.All(s => s.PassesPitch(ctx, pa, p));
-        // 打席に紐づかない出来事（1球も投げずに起きた牽制死）は、打席・球の条件が無い切り口でだけ数える。
+        // 打席に紐づかない出来事（1球も投げていない打席の走塁アウト）は、打席・球の条件が無い切り口でだけ数える。
         var paless = q.Splits.All(s => s.Pa is null && s.Pitch is null);
         bool PaAt(SplitContext ctx, GameEventLog g, int index) => index < 0 ? paless : Pa(ctx, g.PlateAppearances[index]);
 

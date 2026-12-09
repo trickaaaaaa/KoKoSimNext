@@ -33,7 +33,7 @@ public sealed class GameEventFactoryTests
     };
 
     /// <summary>代表カード。どれも両校の選手にIDを振る。</summary>
-    public static IEnumerable<object[]> Cards() => new[] { "ai", "no-tactics", "dh", "wild", "endrun", "pickoff" }.Select(c => new object[] { c });
+    public static IEnumerable<object[]> Cards() => new[] { "ai", "no-tactics", "dh", "wild", "endrun" }.Select(c => new object[] { c });
 
     private static GameResult Play(string card, ulong seed)
     {
@@ -55,11 +55,6 @@ public sealed class GameEventFactoryTests
                 {
                     Baserunning = ctx.Baserunning with { WildPitchProb = 0.2, DropThirdStrikeReachProb = 0.5, DoubleStealThirdBreakProb = 1.0 },
                     Fielding = ctx.Fielding with { ErrorBaseProb = 0.1 },
-                }, rng.Fork(9));
-            case "pickoff":
-                return GameEngine.Play(Make(50, "A", 100, Ai(SchoolStyle.SmallBall)), Make(50, "B", 200, Ai(SchoolStyle.SmallBall)), ctx with
-                {
-                    Baserunning = ctx.Baserunning with { PickoffBaseProb = 0.4 },
                 }, rng.Fork(9));
             case "endrun": // 走者一塁のたびにエンドラン・スクイズを押す（プレイヤーの采配）
                 var prog = new MatchProgression(Make(50, "A", 100, null), Make(50, "B", 200, null), ctx with { CapturePitches = true }, seed);
@@ -168,7 +163,6 @@ public sealed class GameEventFactoryTests
         Assert.Contains(ai.SelectMany(g => g.PlateAppearances), p => p.SacBunt);
         Assert.Contains(ai.SelectMany(g => g.PlateAppearances), p => p.SacFly);
         Assert.Contains(Logs("wild").SelectMany(g => g.Fielding), f => f.Kind is not null);
-        Assert.Contains(Logs("pickoff").SelectMany(g => g.RunnerOuts), o => o.Kind == RunnerOutKind.Pickoff);
         var endrun = Logs("endrun");
         Assert.Contains(endrun.SelectMany(g => g.RunnerOuts), o => o.Kind == RunnerOutKind.HitAndRun);
         Assert.Contains(endrun.SelectMany(g => g.RunnerOuts), o => o.Kind == RunnerOutKind.SqueezeRundown);

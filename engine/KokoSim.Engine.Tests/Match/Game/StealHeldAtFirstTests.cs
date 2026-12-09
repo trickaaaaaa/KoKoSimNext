@@ -9,9 +9,7 @@ namespace KokoSim.Engine.Tests.Match.Game;
 
 /// <summary>
 /// 一塁手がベースに付いている（<see cref="RunnerAlignment"/>・issue #2122）ときの走者側の効き:
-/// リードが縮む＝二盗の成功率が下がる。牽制そのもの（刺す確率）は変えない
-/// （<see cref="BaserunningCoefficients.PickoffBaseProb"/> は issue #661 のとおり既定0のまま＝盗塁企図の球にしか
-/// 出ない牽制を再導入すると「牽制が見えた瞬間に盗塁企図だと分かる」を再発させるため、この issue では見送る）。
+/// リードが縮む＝二盗の成功率が下がる。牽制球は無い（issue #2154 で仕組みごと外した）。
 /// </summary>
 public sealed class StealHeldAtFirstTests
 {

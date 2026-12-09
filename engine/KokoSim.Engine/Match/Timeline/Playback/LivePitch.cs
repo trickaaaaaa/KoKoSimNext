@@ -67,7 +67,7 @@ public sealed record LivePitch
     /// <summary>この球で打席が決着したか（次の <see cref="MatchProgression.AdvancePitch"/> が打席を返す見込み）。</summary>
     public bool EndsPlateAppearance { get; init; }
 
-    // ── この球を投げ終えた直後の状態（盗塁・牽制死で打席途中に動く）──
+    // ── この球を投げ終えた直後の状態（盗塁・盗塁死で打席途中に動く）──
     public int Outs { get; init; }
     public bool BaseFirst { get; init; }
     public bool BaseSecond { get; init; }
@@ -104,7 +104,7 @@ public sealed record LivePitch
     /// この球で<b>投球と同時にスタートを切った走者</b>の元の塁（issue #696）。bit1=一塁・bit2=二塁・bit3=三塁。
     /// 盗塁（単独・重盗・三盗・本盗）・エンドラン・スクイズをまとめた1つの読み口で、表示側は種類ごとに
     /// 判定を書かない。盗塁が打球・ファウルで取り消されても「走った」事実は残る（<see cref="StealPlay"/> は消える）。
-    /// 牽制で刺された走者はスタートを切っていない＝含まない。観測専用（乱数を引かない）。
+    /// 観測専用（乱数を引かない）。
     /// </summary>
     public int RunnersStarted { get; init; }
 
@@ -112,19 +112,8 @@ public sealed record LivePitch
     public bool RunnerStarted(int fromBase) => (RunnersStarted & (1 << fromBase)) != 0;
 
     /// <summary>
-    /// この球の前に起きた牽制（アウト/セーフいずれも, issue #486）の再生データ。盗塁企図の裏で
-    /// <see cref="Game.PickoffResolver.Resolve"/> が発火した球にだけ載る（判定結果に関わらず載る＝
-    /// アウト/セーフで再生の有無を分岐させない、2026-08-05 issue決定）。<see cref="StealPlay"/> と同じ球に
-    /// 同時に載ることがある（牽制がセーフだった直後、同じ球で盗塁企図の勝負に入るため）——再生側は
-    /// <see cref="PickoffPlay"/>→<see cref="StealPlay"/> の順で連結して再生する。
-    /// <see cref="TimelineBuilder.BuildPickoff"/> の出力を <see cref="PlayTimelineAdapter.ToPlaybackPlay"/> で
-    /// 変換した純関数の写し＝乱数消費ゼロ・帯不変。<see cref="GameContext.CaptureTimelines"/> が真のときだけ非null。
-    /// </summary>
-    public PlaybackPlay? PickoffPlay { get; init; }
-
-    /// <summary>
-    /// この球で起きた暴投・捕逸（design-14 P2-8, issue #487）の再生データ。<see cref="StealPlay"/>/
-    /// <see cref="PickoffPlay"/> と違い、この球そのものの結果（キャッチャーが後逸した）として起きるため
+    /// この球で起きた暴投・捕逸（design-14 P2-8, issue #487）の再生データ。<see cref="StealPlay"/> と
+    /// 違い、この球そのものの結果（キャッチャーが後逸した）として起きるため
     /// 「この球の前」ではなく「この球の後」に載る。<see cref="TimelineBuilder.BuildBatteryMiss"/> の出力を
     /// <see cref="PlayTimelineAdapter.ToPlaybackPlay"/> で変換した純関数の写し＝乱数消費ゼロ・帯不変。
     /// <see cref="GameContext.CaptureTimelines"/> が真のときだけ非null（統計シム・裏試合はゼロコスト）。
@@ -143,7 +132,7 @@ public sealed record LivePitch
     /// <summary>
     /// この球で起きた振り逃げ（第3ストライク不捕球, design-14 P1-2, issue #488）の再生データ。
     /// <see cref="BatteryMissPlay"/> と同様「この球の前」ではなく「この球そのものの結果」として起きる。
-    /// 三振が確定した直後（イニング後処理の前）にしか判定しないため、盗塁・牽制・暴投/捕逸のいずれよりも
+    /// 三振が確定した直後（イニング後処理の前）にしか判定しないため、盗塁・暴投/捕逸のいずれよりも
     /// 後に解決する＝再生も最後に連結する。<see cref="TimelineBuilder.BuildDropThirdStrike"/> の出力を
     /// <see cref="PlayTimelineAdapter.ToPlaybackPlay"/> で変換した純関数の写し＝乱数消費ゼロ・帯不変。
     /// <see cref="GameContext.CaptureTimelines"/> が真のときだけ非null（統計シム・裏試合はゼロコスト）。

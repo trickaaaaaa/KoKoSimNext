@@ -17,8 +17,7 @@ namespace KokoSim.Engine.Tests.Match.Game;
 /// ここでは<b>巻き戻しが漏れなく効いているか</b>を球単位の観測（<see cref="LivePitch"/>）で固定する。</para>
 ///
 /// <para>強制発動にファウルを作る手段が無いので、狙い撃ちではなく「全球で盗塁を試みる試合」を回して
-/// 不変条件で殺す。牽制（<see cref="LivePitch.PickoffPlay"/> が載る球）は盗塁と独立に塁・アウトを動かせる
-/// 正当な事象（issue #402 で PickoffBaseProb が 0→0.05 に正値化済み）なので、その球自体は比較から除く。</para>
+/// 不変条件で殺す。</para>
 /// </summary>
 public sealed class StealOnDeadBallTests
 {
@@ -70,25 +69,6 @@ public sealed class StealOnDeadBallTests
         return (prog.BuildResult(), pitches);
     }
 
-    /// <summary>
-    /// issue #661: 牽制は既定でオフ。牽制球が映ると「この後、盗塁だ」と分かってしまうので、
-    /// 全球で盗塁を試みる試合でも牽制の絵（<see cref="LivePitch.PickoffPlay"/>）も牽制死も出ない。
-    /// </summary>
-    [Theory]
-    [InlineData(1UL, StealTarget.Second)]
-    [InlineData(8UL, StealTarget.Third)]   // issue #1135 で打球判定が変わり seed 7 は三盗が起きなくなった（前提が崩れる）ため 8 へ
-    [InlineData(42UL, StealTarget.Second)]
-    public void PickoffIsOffByDefault_NoPickoffPlayNorPickoffOut(ulong seed, StealTarget target)
-    {
-        Assert.Equal(0.0, new BaserunningCoefficients().PickoffBaseProb);
-
-        var (result, pitches) = PlayStealingEveryPitch(seed, target);
-
-        Assert.All(pitches, p => Assert.Null(p.PickoffPlay));
-        Assert.Equal(0, result.PickoffCount);
-        Assert.Contains(pitches, p => p.StealPlay is not null);   // 前提: 盗塁自体は起きている
-    }
-
     /// <summary>ファウル・打球の球には盗塁の再生データが載らない（＝絵にも出ない）。</summary>
     [Theory]
     [InlineData(1UL)]
@@ -111,9 +91,7 @@ public sealed class StealOnDeadBallTests
 
     /// <summary>
     /// ファウルはボールデッド＝盗塁企図だけではその球で塁・アウトが動かない。
-    /// 打席の2球目以降だけを見る（初球は打席頭との比較先が無い）。牽制
-    /// （<see cref="LivePitch.PickoffPlay"/> が載る球）は投球そのものと独立に塁・アウトを動かせる
-    /// 正当な事象なので比較から除く（ファウルかどうかとは無関係に牽制刺殺が起きうる）。
+    /// 打席の2球目以降だけを見る（初球は打席頭との比較先が無い）。
     /// </summary>
     [Theory]
     [InlineData(1UL)]
@@ -129,7 +107,6 @@ public sealed class StealOnDeadBallTests
             var cur = pitches[i];
             if (cur.Pitch.Kind != PitchKind.Foul) continue;
             if (cur.PitchNumberInPa <= 1) continue;      // 同じ打席の前の球が無い
-            if (cur.PickoffPlay is not null) continue;   // 牽制は投球と独立に塁・アウトを動かせる正当な事象
             var prev = pitches[i - 1];
             // 直前の球が暴投・捕逸になりうる球（ボール・見逃し・空振り）だと、その球の観測（LivePitch の塁）は
             // 暴投の進塁を反映する前の値＝次の球の局面と食い違うのは正当（ファウルのせいではない）。

@@ -637,11 +637,11 @@ public sealed class MetricTests
         Assert.Equal("E", MetricCatalog.Default["G13B"].Text(v));   // 1.75 → 2＝E
     }
 
-    /// <summary>1球も投げずに起きた牽制死は、打席の条件がある切り口では数えない。</summary>
+    /// <summary>打席に紐づかない走塁アウトは、打席の条件がある切り口では数えない。</summary>
     [Fact]
     public void RunnerOutWithoutAPitch_CountsOnlyWhenTheSplitIsAboutGames()
     {
-        var g = Game(Header(), Pa(R.Strikeout)) with { RunnerOuts = new[] { new RunnerOutRecord(-1, 1, true, 5, 50, RunnerOutKind.Pickoff) } };
+        var g = Game(Header(), Pa(R.Strikeout)) with { RunnerOuts = new[] { new RunnerOutRecord(-1, 1, true, 5, 50, RunnerOutKind.HitAndRun) } };
         var calc = new MetricCalculator(Store(g));
         Assert.Equal(2.0, Pit(calc, "D3").Value);
         Assert.Equal(2.0, Pit(calc, "D3", AnalyticsSplits.LocalTournament).Value);

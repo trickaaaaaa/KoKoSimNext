@@ -44,7 +44,6 @@ public enum ForcedOutcome
     DroppedThirdStrike,
     FieldersChoice,
     DoublePlay,
-    PickoffOut,
     DoubleSteal,
     /// <summary>
     /// 送りバントを必ず転がす（空振り・ファウル・小フライ・ボール球の見送りを0にし、転がしの成功率を上限へ）。
@@ -194,8 +193,7 @@ public static class ForcedOutcomes
 
     /// <summary>盗塁企図そのものを起こす種別か（走者一塁・二塁空きが前提）。</summary>
     public static bool ForcesStealAttempt(this ForcedOutcome f)
-        => f is ForcedOutcome.StealSuccess or ForcedOutcome.StealCaught
-            or ForcedOutcome.PickoffOut or ForcedOutcome.DoubleSteal;
+        => f is ForcedOutcome.StealSuccess or ForcedOutcome.StealCaught or ForcedOutcome.DoubleSteal;
 
     /// <summary>
     /// 稀プレーのゲート確率を1.0へ寄せた1打席ぶんの走塁係数を作る。抽選自体は残るので
@@ -213,18 +211,6 @@ public static class ForcedOutcomes
         ForcedOutcome.DroppedThirdStrike => c with { DropThirdStrikeReachProb = 1.0, DropThirdStrikeCatchingSlope = 0.0 },
         ForcedOutcome.FieldersChoice => c with { FieldersChoiceProb = 1.0, DoublePlayProb = 0.0 },
         ForcedOutcome.DoublePlay => c with { DoublePlayProb = 1.0, SpeedSlope = 0.0 },
-        // ⚠ 牽制だけは確率が「上限係数でクランプされる」形（PickoffResolver.Probability は
-        //    Clamp(Base + 走者リード − 投手センス, 0, PickoffMaxProb)）なので、Base を 1.0 に
-        //    しても上限 0.08 で頭打ちになり**強制にならなかった**（実測: 8%。200打席×2試合を
-        //    流しても牽制死が撮れなかったのはこれが原因）。上限と傾きも一緒に潰す
-        //    （DoublePlay が SpeedSlope、DroppedThirdStrike が CatchingSlope を潰しているのと同じ作法）。
-        ForcedOutcome.PickoffOut => c with
-        {
-            PickoffBaseProb = 1.0,
-            PickoffMaxProb = 1.0,
-            PickoffRunnerLeadSlope = 0.0,
-            PickoffPitcherSenseSlope = 0.0,
-        },
         ForcedOutcome.DoubleSteal => c with { DoubleStealThirdBreakProb = 1.0 },
         ForcedOutcome.BuntInPlay => BuntInPlay(c),
         // 本塁へ投げる（threshold 超＝走者が間に合う見込みでも投げる）。勝負の側は到達バイアスを大きく振って固定する

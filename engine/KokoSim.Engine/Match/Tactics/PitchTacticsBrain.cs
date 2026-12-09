@@ -21,7 +21,7 @@ public enum PitchBattingOverride
 /// <summary>
 /// 1球采配の判断に渡す状況（設計書15 §2.3）。打席頭の <see cref="TacticsSituation"/> に、
 /// カウント・球数・直前の球の結果を足したもの。打撃・スコア等は打席内で不変だが、塁上/アウト数は
-/// 設計書15 Phase D-2d（盗塁/牽制/重盗の毎球化）以降、盗塁の成否で打席途中に変わりうる
+/// 設計書15 Phase D-2d（盗塁/重盗の毎球化）以降、盗塁の成否で打席途中に変わりうる
 /// （呼び出し側 GameEngine が毎球フレッシュに Base を作り直す）。
 /// </summary>
 public readonly record struct PitchTacticsSituation(
@@ -40,7 +40,7 @@ public readonly record struct PitchTacticsSituation(
 /// <param name="StealAttempt">
 /// この球で走者に盗塁を試みさせるか（設計書15 Phase D-2d／issue #67で三盗へ拡張。単独本盗は不採用・#788）。null=試みない。
 /// 非null=その始動種別（Normal/Gamble）で試みる。打席頭一度きりだった判断（旧 ITacticsBrain.CallOffense/
-/// CallStartType）を毎球の独立試行へ置き換えたもの。解決自体（PickoffResolver/StealReadModel/StealResolver）は
+/// CallStartType）を毎球の独立試行へ置き換えたもの。解決自体（StealReadModel/StealResolver）は
 /// GameEngine がこの指示を受けてから行う（ここでは「試みるか」だけを返す）。
 /// </param>
 /// <param name="StealTarget">狙う塁（既定Second＝従来どおり一塁→二塁）。StealAttemptがnullなら無視される。</param>

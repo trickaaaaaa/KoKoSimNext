@@ -8,7 +8,7 @@ namespace KokoSim.Engine.Match.Game;
 /// <summary>塁が動いた出来事の種類（自責点の数え直しが進塁の扱いを決めるのに使う）。</summary>
 public enum EarnedRunEvent
 {
-    /// <summary>打席の外の走塁（盗塁・牽制・暴投）と、暴投の振り逃げ。失策でない進塁。</summary>
+    /// <summary>打席の外の走塁（盗塁・暴投）と、暴投の振り逃げ。失策でない進塁。</summary>
     Running,
     /// <summary>捕逸（振り逃げを含む）。無かったものとして数え直す。</summary>
     PassedBall,

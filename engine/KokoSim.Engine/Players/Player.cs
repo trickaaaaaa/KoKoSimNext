@@ -80,7 +80,7 @@ public sealed record Player
     public int Lead { get; init; } = AbilityScale.AverageDisplay;
 
     /// <summary>
-    /// 投手センス（隠し能力・設計書01 §1.3・issue #1472）。配球の質（球種の選び方）と、盗塁の読み・牽制の鋭さに効く。
+    /// 投手センス（隠し能力・設計書01 §1.3・issue #1472）。配球の質（球種の選び方）と、盗塁の読みに効く。
     /// 全選手が持つ（投手は配置であって属性ではない）。表示Lv（物差し −Δ）で持ち、解決式は
     /// <see cref="AbilityEffectCoefficients.Pitching(int)"/> を通して読む（不変条件#1）。既定は平均＝恒等。
     /// 選手画面の能力表には出さない（見極めで推定だけが分かる）。

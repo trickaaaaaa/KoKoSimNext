@@ -93,7 +93,6 @@ public sealed record BaserunningCoefficients
     /// <summary>
     /// 一塁手がベースに付いている（<see cref="Tactics.RunnerAlignment"/>・issue #2122）ときの、二盗の残り走塁距離への
     /// 加算[m]。一塁手が見ているぶんリードを大きく取れない＝走る距離が延びる形で表す。
-    /// 牽制そのもの（刺す確率）は変えない（<see cref="PickoffBaseProb"/> は issue #661 のとおり既定0のまま）。
     /// <para>issue #2169（2026-12-08 オーナー判断）: 1.0→0.1。1.0 は盗塁の試みを1チーム0.22回/試合まで減らし、
     /// 帯（1.0〜2.0回・#1275）を割っていた（采配AIの見込みが判定と揃う前は、この縮みを読まずに成功51%で走っていた）。
     /// 2000試合 seed42 の実測で 0m=1.44回・0.3m=0.89回・1.0m=0.22回、成功率はどれも64%前後。</para>
@@ -197,16 +196,6 @@ public sealed record BaserunningCoefficients
     /// 投げた塁（二塁）だけがアウト対象という原則から、成立時の三塁走者は無条件生還。
     /// issue #402で 0.0→0.4 に正値化＝実ゲームで一・三塁重盗が発火（YAML校正値と一致）。</summary>
     public double DoubleStealThirdBreakProb { get; init; } = 0.12;
-    /// <summary>牽制アウト（design-14 P1-5）の基準確率。走者の盗塁パラメータ(Steal)が高いほどリードが大きく上昇、
-    /// 投手センス（牽制の鋭さ・issue #1472。旧実装は Mental で代用）が高いほど下降。issue #402で 0.0→0.05 に正値化したが、issue #661 で 0.0 に戻した＝牽制は<b>盗塁企図の球にしか出ない</b>ので、
-    /// 牽制球が映った瞬間に「この後、盗塁だ」と分かってしまう。0 の間は牽制の判定も絵も出ない（乱数も消費しない）。</summary>
-    public double PickoffBaseProb { get; init; } = 0.0;
-    /// <summary>走者Steal(-50)あたりの牽制アウト確率の上昇幅。</summary>
-    public double PickoffRunnerLeadSlope { get; init; } = 0.0015;
-    /// <summary>投手センス（効き Pitching 通し・issue #1472）(−50)あたりの牽制アウト確率の減少幅。</summary>
-    public double PickoffPitcherSenseSlope { get; init; } = 0.001;
-    /// <summary>牽制アウト確率の上限。</summary>
-    public double PickoffMaxProb { get; init; } = 0.08;
 
     // === 送球の逸れ（捕手の盗塁送球, issue #841）===
     // 送球精度(ThrowAccuracy)から決まる散布σ（FielderAttributes.ThrowScatterSigmaCm）を

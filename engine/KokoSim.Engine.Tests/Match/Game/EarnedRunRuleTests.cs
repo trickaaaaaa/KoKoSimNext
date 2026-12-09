@@ -222,7 +222,7 @@ public sealed class EarnedRunRuleTests
             return GameEngine.Play(Make("A", 1), Make("B", 2), new GameContext
             {
                 Baserunning = noPassedBall with
-                    { WildPitchProb = 0.2, DropThirdStrikeReachProb = 0.5, DoubleStealThirdBreakProb = 1.0, PickoffBaseProb = 0.05 },
+                    { WildPitchProb = 0.2, DropThirdStrikeReachProb = 0.5, DoubleStealThirdBreakProb = 1.0 },
             }, rng.Fork(9));
         }
         int games = 0, steals = 0, bunts = 0, wild = 0, dropped = 0;

@@ -11,11 +11,11 @@ using Xunit;
 namespace KokoSim.Engine.Tests.Match.AtBat;
 
 /// <summary>
-/// 設計書15 Phase D-2d の合否テスト。盗塁/牽制/重盗を GameEngine の毎球ループへ統一したことで、
+/// 設計書15 Phase D-2d の合否テスト。盗塁/重盗を GameEngine の毎球ループへ統一したことで、
 /// (1) 盗塁の「試みるか」判定が打席頭一度きり（旧 CallOffense/CallStartType）ではなく毎球の
 ///     独立試行（IPitchTacticsBrain.CallPitchAction）になり、最初の1球で試みない場合でも後続の球で
 ///     発動しうる（＝旧アーキテクチャでは不可能だったタイミング）、
-/// (2) 解決式（PickoffResolver/StealReadModel/StealResolver/重盗ロール）は変更なしのまま機能し、
+/// (2) 解決式（StealReadModel/StealResolver/重盗ロール）は変更なしのまま機能し、
 ///     試合が例外なく最後まで進む（塁状況が壊れて破綻しないことの回帰確認）。
 /// </summary>
 public sealed class StealUnificationTests

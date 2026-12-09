@@ -35,7 +35,7 @@ public sealed class AnalyticsSavesTests
         var ctx = new GameContext { TieBreakEnabled = true, StadiumId = "jingu" };
         if (eventful) ctx = ctx with
         {
-            Baserunning = ctx.Baserunning with { PickoffBaseProb = 0.1, DropThirdStrikeReachProb = 0.5 },
+            Baserunning = ctx.Baserunning with { DropThirdStrikeReachProb = 0.5 },
             Fielding = ctx.Fielding with { ErrorBaseProb = 0.1 },
         };
         var brain = new AiTacticsBrain(

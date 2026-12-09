@@ -42,7 +42,6 @@ public sealed record GameResult
     public int CatchErrorSecondRunnerOutAtThird { get; init; }
     /// <summary>うち二塁走者が二塁に留まった数（issue #903）。</summary>
     public int CatchErrorSecondRunnerHeld { get; init; }
-    public int PickoffCount { get; init; }
     public int IntentionalWalkCount { get; init; }
     public int DoubleStealThirdBreakCount { get; init; }
     public int WildPitchCount { get; init; }
@@ -481,7 +480,6 @@ public static class GameEngine
             CatchErrorSecondRunnerCount = away.CatchErrorSecondRunnerCount + home.CatchErrorSecondRunnerCount,
             CatchErrorSecondRunnerOutAtThird = away.CatchErrorSecondRunnerOutAtThird + home.CatchErrorSecondRunnerOutAtThird,
             CatchErrorSecondRunnerHeld = away.CatchErrorSecondRunnerHeld + home.CatchErrorSecondRunnerHeld,
-            PickoffCount = away.PickoffCount + home.PickoffCount,
             IntentionalWalkCount = away.IntentionalWalkCount + home.IntentionalWalkCount,
             DoubleStealThirdBreakCount = away.DoubleStealThirdBreakCount + home.DoubleStealThirdBreakCount,
             WildPitchCount = away.WildPitchCount + home.WildPitchCount,
@@ -764,7 +762,7 @@ public static class GameEngine
                 defense.ChargeRuns(ResponsibleFor(runner), sign, sign);
                 if (sign > 0) ranHome.Add(runner); else ranHome.Remove(runner);
             }
-            // 打席の外の走塁（盗塁・牽制・挟殺・暴投）を台帳へ。何も動いていなければ何も起きない。
+            // 打席の外の走塁（盗塁・挟殺・暴投）を台帳へ。何も動いていなければ何も起きない。
             void SyncRunning(EarnedRunEvent kind = EarnedRunEvent.Running)
             {
                 ledger.Apply(kind, null, 0, bases, ranHome, ResponsibleFor);
@@ -1101,7 +1099,7 @@ public static class GameEngine
             // 最後に投げた球の直前の局面（未決着で終わった打席の記録用・issue #1908）。
             (int Outs, bool First, bool Second, bool Third, int OffenseRuns, int DefenseRuns) beforeLastPitch = default;
 
-            // 未決着で終わった打席の球を控える（issue #1908・観測専用）。牽制死などで1球も投げていなければ何もしない。
+            // 未決着で終わった打席の球を控える（issue #1908・観測専用）。1球も投げていなければ何もしない。
             void RecordUnresolved()
             {
                 if (session.PitchLog.Count == 0) return;
@@ -1295,7 +1293,7 @@ public static class GameEngine
                 }
 
                 // 強制発動の走塁系（設計書17 §6.1, F4）: 采配Brainが無くても盗塁企図そのものを起こす。
-                // 成否は下の StealResolver をスキップして固定する（PickoffOut/DoubleSteal はゲート確率1.0側で効く）。
+                // 成否は下の StealResolver をスキップして固定する（DoubleSteal はゲート確率1.0側で効く）。
                 if (forcedThisPa && Debugging.ForcedOutcomes.ForcesStealAttempt(force) && session.PitchCount == 0
                     && bases.First is not null && bases.Second is null)
                 {
@@ -1316,15 +1314,10 @@ public static class GameEngine
                 // 盗塁の再生データ（issue #485）: 盗塁企図が「実際の走塁勝負」で解決した球にだけ載る観測。
                 // CaptureTimelines が真のときだけ組む＝統計シム・裏試合はゼロコスト・乱数消費ゼロ（BuildBattedBall と同作法）。
                 Timeline.Playback.PlaybackPlay? stealPlay = null;
-                // 牽制の再生データ（issue #486）: PickoffResolver.Resolve が発火した球にだけ載る観測。
-                // 判定結果（アウト/セーフ）に関わらず組む＝分岐させない（2026-08-05 issue決定）。
-                Timeline.Playback.PlaybackPlay? pickoffPlay = null;
 
                 // issue #626: 盗塁が無効になる球（ファウル＝ボールデッド／打球＝打球優先）のための控え。
                 // 盗塁は実球より前に完全解決する構造で、その球が無効だったと判るのは投げた後になる。
                 // 解決順・乱数消費順は<b>一切動かさず</b>、適用結果だけを後から巻き戻す（不変条件#2）。
-                // 牽制（PickoffResolver）は投球前の独立事象なので巻き戻さない＝牽制で決着した球には
-                // そもそも盗塁が走らないので、下の stealRolledBack 系は立たない。
                 var steal0First = bases.First;
                 var steal0Second = bases.Second;
                 var steal0Third = bases.Third;
@@ -1351,15 +1344,15 @@ public static class GameEngine
                 Player? traceStealRunner = null;
                 var traceStealStart = StartType.Normal;
 
-                // 盗塁/牽制/重盗（設計書02 §4.2・設計書09 §1・design-14 P1-4/P1-5・設計書15 Phase D-2d）:
+                // 盗塁/重盗（設計書02 §4.2・設計書09 §1・design-14 P1-4・設計書15 Phase D-2d）:
                 // カウントは消費せず（実球はこの後も通常どおり投げる）、この球の前に走者だけが動く。
-                // PickoffResolver→StealReadModel.RollPitchout→StealResolver→重盗ロールの呼び出し順は
+                // StealReadModel.RollPitchout→StealResolver→重盗ロールの呼び出し順は
                 // 旧来の打席頭一括判定と不変。3アウト目ならこの打席は未決着のまま次イニングへ
                 // （スクイズの挟殺と同じ扱い＝設計書15 Phase D-2c の squeezeAbandoned を踏襲）。
                 // 狙える塁の判定は StealTargets が単一ソース（issue #622）。UI の可否・ラベルも同じ式を引く
                 // ＝「押せたのに engine が解決しない指示」を構造的に作らない。各分岐に残っている
                 // `bases.X is { }` は判定の重複ではなく**コンパイラへの非null証明**（走者をそのまま
-                // 牽制・盗塁解決へ渡すため。式が bool 経由になると null 解析が届かない）。
+                // 盗塁解決へ渡すため。式が bool 経由になると null 解析が届かない）。
                 var stealFeasible = StealTargets.FromBases(
                     bases.First is not null, bases.Second is not null, bases.Third is not null);
 
@@ -1379,198 +1372,155 @@ public static class GameEngine
                 if (stealAttempt is { } stealStart && stealTarget == StealTarget.Second
                     && stealFeasible == StealTarget.Second && bases.First is { })
                 {
-                    // 牽制アウト／離塁刺殺（design-14 P1-5）: 盗塁企図の裏で低確率の刺殺。既定オフ（issue #661）
-                    // (PickoffBaseProb=0)では PickoffResolver.Resolve 内のガードでrng消費ゼロ、牽制の絵も出さない。
-                    var pickedOffFirst = PickoffResolver.Resolve(bases.First, currentPitcher, paBaserunning, rng);
-                    // 再生データ（issue #486）: 判定結果（アウト/セーフ）に関わらず、牽制球が投じられた
-                    // 球は絵にする＝分岐させない。乱数不使用（BuildPickoff は既に確定した pickedOffFirst の写し）。
-                    if (ctx.CaptureTimelines && paBaserunning.PickoffBaseProb > 0.0)
-                        pickoffPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
-                            WithThrowScatter(Timeline.TimelineBuilder.BuildPickoff(
-                                bases.First, currentPitcher, "first", pickedOffFirst, paBaserunning, ctx.Field),
-                                System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(), defense, ctx, rng, (ulong)log.Count * 16 + 1)!);
-                    if (pickedOffFirst)
+                    // 走塁勝負に入る一塁走者と、重盗で本塁生還する三塁走者（成立時のみ）を絵のために控える
+                    // （下で bases.First は二塁移動 or アウトで、bases.Third は生還で null になる）。表示専用。
+                    var secondStealer = bases.First!;
+                    Player? doubleScorer = null;
+                    // G3: 守備の読み → ピッチアウト（設計書09 §1, 12 §5）。捕手リード＋投手センス vs 意外性で
+                    // 読み切れば捕手が優位に立ち刺されやすい。始動種別は采配（G3b）＝ギャンブルは好ジャンプだが
+                    // 意表ゆえ読まれにくい一方、読まれると最も無防備。
+                    // 抽選は常に引く（乱数順を動かさない）が、3ボールなら外せない（四球になるため・issue #986）。
+                    var pitchout = StealReadModel.RollPitchout(
+                        bases.First, defense.Catcher, currentPitcher, stealStart, paBaserunning, rng, defense.ReadMultiplier)
+                        && StealReadModel.CanPitchout(session.Balls)
+                        || manualPitchout;   // プレイヤーのウエスト（抽選は上で必ず引く＝乱数順は不変）
+                    pitchoutThisPitch = pitchout;
+                    // 強制発動（F4）は抽選をスキップして成否を固定する。ここだけ乱数の消費順が変わるが、
+                    // 強制した試合は HasForcedOutcomes で digest・統計から丸ごと外れるので影響が漏れない。
+                    // 非強制時 paBaserunning は ctx.Baserunning と同一参照＝従来の乱数順・結果に不変。
+                    // 送球の逸れ（issue #841）の受け手＝二塁カバーの遊撃手（BuildSteal の二盗送球と同じ約束）。
+                    var secondBaseReceiver = defense.PlayerAtPosition(Field.FieldPosition.Shortstop);
+                    // クイック○×（issue #907）: 投手ごとのクイックの秒の差。スキルなしは0＝従来と同じ。
+                    var quickOffset = SkillModel.QuickDeliveryOffsetSeconds(currentPitcher.Skills, ctx.Skills);
+                    // 一塁手のベース付き（issue #2122）: 二塁は stealFeasible==Second で既に空と分かっている。
+                    // バントシフトでチャージしているときだけ付かない（RunnerAlignment と同じ条件）。
+                    var firstBaseHeldForSteal = !defTactics.BuntShift;
+                    var steal = force switch
                     {
-                        offense.PickoffCount++;
-                        outs++;
-                        defense.RecordRunnerOut(currentPitcher); // 牽制死も投球回に数える（完投=27アウトの保証）
-                        LogRunnerOut(bases.First, RunnerOutKind.Pickoff, session.PitchCount + 1);
-                        bases.First = null;
-                        if (outs >= 3) { stealEndedHalf = true; break; }
+                        Debugging.ForcedOutcome.StealSuccess => StealResolver.Forced(
+                            bases.First, defense.Catcher, paBaserunning, StealResult.Safe, pitchout, stealStart,
+                            receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset, firstBaseHeld: firstBaseHeldForSteal),
+                        Debugging.ForcedOutcome.StealCaught => StealResolver.Forced(
+                            bases.First, defense.Catcher, paBaserunning, StealResult.CaughtStealing, pitchout, stealStart,
+                            receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset, firstBaseHeld: firstBaseHeldForSteal),
+                        _ => StealResolver.ResolveVerdict(
+                            bases.First, defense.Catcher, paBaserunning, rng, pitchout, stealStart,
+                            receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset, firstBaseHeld: firstBaseHeldForSteal),
+                    };
+                    var safe = steal.Safe;
+                    offense.RecordSteal(bases.First, safe);
+                    LogSteal(secondStealer, StealTarget.Second, safe, pitchout);
+                    stealRecRunner = secondStealer; stealRecSuccess = safe;   // issue #626: 巻き戻し対象
+                    traceStealRunner = secondStealer; traceStealStart = stealStart;
+                    runnersStartedMask |= 1 << 1;
+                    stealStartApplied = stealStart;
+                    // 全力疾走・スライディング（設計書03 §3.5）: 盗塁企図ごとに走者が受傷しうる。
+                    if (bases.First is { } slider)
+                    {
+                        Hurt(MatchInjuryModel.Roll(
+                            InjuryScene.Sliding, ctx.MatchInjury.SlidingProb, slider, offense.Name,
+                            inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog,
+                            sub: session.PitchCount));
+                    }
+                    if (safe)
+                    {
+                        bases.Second = bases.First;
                     }
                     else
                     {
-                        // 走塁勝負に入る一塁走者と、重盗で本塁生還する三塁走者（成立時のみ）を絵のために控える
-                        // （下で bases.First は二塁移動 or アウトで、bases.Third は生還で null になる）。表示専用。
-                        var secondStealer = bases.First!;
-                        Player? doubleScorer = null;
-                        // G3: 守備の読み → ピッチアウト（設計書09 §1, 12 §5）。捕手リード＋投手センス vs 意外性で
-                        // 読み切れば捕手が優位に立ち刺されやすい。始動種別は采配（G3b）＝ギャンブルは好ジャンプだが
-                        // 意表ゆえ読まれにくい一方、読まれると最も無防備。
-                        // 抽選は常に引く（乱数順を動かさない）が、3ボールなら外せない（四球になるため・issue #986）。
-                        var pitchout = StealReadModel.RollPitchout(
-                            bases.First, defense.Catcher, currentPitcher, stealStart, paBaserunning, rng, defense.ReadMultiplier)
-                            && StealReadModel.CanPitchout(session.Balls)
-                            || manualPitchout;   // プレイヤーのウエスト（抽選は上で必ず引く＝乱数順は不変）
-                        pitchoutThisPitch = pitchout;
-                        // 強制発動（F4）は抽選をスキップして成否を固定する。ここだけ乱数の消費順が変わるが、
-                        // 強制した試合は HasForcedOutcomes で digest・統計から丸ごと外れるので影響が漏れない。
-                        // 非強制時 paBaserunning は ctx.Baserunning と同一参照＝従来の乱数順・結果に不変。
-                        // 送球の逸れ（issue #841）の受け手＝二塁カバーの遊撃手（BuildSteal の二盗送球と同じ約束）。
-                        var secondBaseReceiver = defense.PlayerAtPosition(Field.FieldPosition.Shortstop);
-                        // クイック○×（issue #907）: 投手ごとのクイックの秒の差。スキルなしは0＝従来と同じ。
-                        var quickOffset = SkillModel.QuickDeliveryOffsetSeconds(currentPitcher.Skills, ctx.Skills);
-                        // 一塁手のベース付き（issue #2122）: 二塁は stealFeasible==Second で既に空と分かっている。
-                        // バントシフトでチャージしているときだけ付かない（RunnerAlignment と同じ条件）。
-                        var firstBaseHeldForSteal = !defTactics.BuntShift;
-                        var steal = force switch
-                        {
-                            Debugging.ForcedOutcome.StealSuccess => StealResolver.Forced(
-                                bases.First, defense.Catcher, paBaserunning, StealResult.Safe, pitchout, stealStart,
-                                receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset, firstBaseHeld: firstBaseHeldForSteal),
-                            Debugging.ForcedOutcome.StealCaught => StealResolver.Forced(
-                                bases.First, defense.Catcher, paBaserunning, StealResult.CaughtStealing, pitchout, stealStart,
-                                receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset, firstBaseHeld: firstBaseHeldForSteal),
-                            _ => StealResolver.ResolveVerdict(
-                                bases.First, defense.Catcher, paBaserunning, rng, pitchout, stealStart,
-                                receiver: secondBaseReceiver, pitcherQuickOffsetSeconds: quickOffset, firstBaseHeld: firstBaseHeldForSteal),
-                        };
-                        var safe = steal.Safe;
-                        offense.RecordSteal(bases.First, safe);
-                        LogSteal(secondStealer, StealTarget.Second, safe, pitchout);
-                        stealRecRunner = secondStealer; stealRecSuccess = safe;   // issue #626: 巻き戻し対象
-                        traceStealRunner = secondStealer; traceStealStart = stealStart;
-                        runnersStartedMask |= 1 << 1;
-                        stealStartApplied = stealStart;
-                        // 全力疾走・スライディング（設計書03 §3.5）: 盗塁企図ごとに走者が受傷しうる。
-                        if (bases.First is { } slider)
-                        {
-                            Hurt(MatchInjuryModel.Roll(
-                                InjuryScene.Sliding, ctx.MatchInjury.SlidingProb, slider, offense.Name,
-                                inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog,
-                                sub: session.PitchCount));
-                        }
-                        if (safe)
-                        {
-                            bases.Second = bases.First;
-                        }
-                        else
-                        {
-                            outs++;
-                            defense.RecordRunnerOut(currentPitcher); // 盗塁死も投球回に数える（下の巻き戻しと対）
-                        }
-                        bases.First = null;
-
-                        // 一・三塁の重盗（design-14 P1-4）: 二盗の送球中に三塁走者も本塁を狙う。既定は
-                        // DoubleStealThirdBreakProb=0.4（issue #402 で正値化）。0（無効）にすると分岐自体に入らずrng消費ゼロ＝単独二盗と完全一致。
-                        // 投げた塁（二塁）だけがアウト対象という原則から、成立時の三塁走者は無条件生還。
-                        // issue #619: 未消費の手動スクイズ予約があるときは三塁走者を
-                        // 走らせない（同じ球で三塁走者がスクイズと重盗の両方に使われるのを防ぐ）。
-                        // DoubleStealThirdBreakProb=0（無効）のときは従来どおりこの分岐に入らず乱数消費ゼロ。
-                        // 一塁走者の盗塁死が3アウト目なら、三塁走者の本塁到達は認めない（issue #1206）。
-                        if (bases.Third is not null && paBaserunning.DoubleStealThirdBreakProb > 0.0
-                            && outs < 3
-                            && offense.PendingPitchBattingOverride != PitchBattingOverride.Squeeze
-                            && MathUtil.Chance(paBaserunning.DoubleStealThirdBreakProb, rng))
-                        {
-                            offense.DoubleStealThirdBreakCount++;
-                            stealDoubleBreak = true;         // issue #626: 巻き戻し対象
-                            runnersStartedMask |= 1 << 3;
-                            offense.Runs += 1;
-                            runsThisHalf += 1;
-                            if (bases.Third is { } dsScorer)
-                            {
-                                offense.RecordRun(dsScorer); // 得点帰属（issue #77）
-                                ChargeRunnerScored(dsScorer); // 失点は責任投手へ
-                                doubleScorer = dsScorer;     // 重盗の絵（issue #485）
-                                stealRecScorer = dsScorer;   // issue #626: 巻き戻し対象
-                            }
-                            bases.Third = null;
-                        }
-
-                        // 再生データ（issue #485）: 二盗の走塁勝負＋（成立時）重盗の三塁走者生還を絵にする。
-                        if (ctx.CaptureTimelines)
-                            stealPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
-                                Timeline.TimelineBuilder.BuildSteal(
-                                    secondStealer, defense.Catcher, steal.Result,
-                                    paBaserunning, ctx.Field, StealTarget.Second, pitchout, stealStart, doubleScorer,
-                                    steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter, quickOffset));
-
-                        // 3アウト目の盗塁死でもこの球は投げる（issue #779）。成否はこの球の結果で決まる（下）。
-                        if (outs >= 3) runnerOutEndsHalf = true;
+                        outs++;
+                        defense.RecordRunnerOut(currentPitcher); // 盗塁死も投球回に数える（下の巻き戻しと対）
                     }
+                    bases.First = null;
+
+                    // 一・三塁の重盗（design-14 P1-4）: 二盗の送球中に三塁走者も本塁を狙う。既定は
+                    // DoubleStealThirdBreakProb=0.4（issue #402 で正値化）。0（無効）にすると分岐自体に入らずrng消費ゼロ＝単独二盗と完全一致。
+                    // 投げた塁（二塁）だけがアウト対象という原則から、成立時の三塁走者は無条件生還。
+                    // issue #619: 未消費の手動スクイズ予約があるときは三塁走者を
+                    // 走らせない（同じ球で三塁走者がスクイズと重盗の両方に使われるのを防ぐ）。
+                    // DoubleStealThirdBreakProb=0（無効）のときは従来どおりこの分岐に入らず乱数消費ゼロ。
+                    // 一塁走者の盗塁死が3アウト目なら、三塁走者の本塁到達は認めない（issue #1206）。
+                    if (bases.Third is not null && paBaserunning.DoubleStealThirdBreakProb > 0.0
+                        && outs < 3
+                        && offense.PendingPitchBattingOverride != PitchBattingOverride.Squeeze
+                        && MathUtil.Chance(paBaserunning.DoubleStealThirdBreakProb, rng))
+                    {
+                        offense.DoubleStealThirdBreakCount++;
+                        stealDoubleBreak = true;         // issue #626: 巻き戻し対象
+                        runnersStartedMask |= 1 << 3;
+                        offense.Runs += 1;
+                        runsThisHalf += 1;
+                        if (bases.Third is { } dsScorer)
+                        {
+                            offense.RecordRun(dsScorer); // 得点帰属（issue #77）
+                            ChargeRunnerScored(dsScorer); // 失点は責任投手へ
+                            doubleScorer = dsScorer;     // 重盗の絵（issue #485）
+                            stealRecScorer = dsScorer;   // issue #626: 巻き戻し対象
+                        }
+                        bases.Third = null;
+                    }
+
+                    // 再生データ（issue #485）: 二盗の走塁勝負＋（成立時）重盗の三塁走者生還を絵にする。
+                    if (ctx.CaptureTimelines)
+                        stealPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
+                            Timeline.TimelineBuilder.BuildSteal(
+                                secondStealer, defense.Catcher, steal.Result,
+                                paBaserunning, ctx.Field, StealTarget.Second, pitchout, stealStart, doubleScorer,
+                                steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter, quickOffset));
+
+                    // 3アウト目の盗塁死でもこの球は投げる（issue #779）。成否はこの球の結果で決まる（下）。
+                    if (outs >= 3) runnerOutEndsHalf = true;
                 }
                 // 三盗（issue #67）: 二塁のみ在塁でのみ判断側が返す（塁状況が排他のため一・三塁の重盗とは無競合）。
                 else if (stealAttempt is { } thirdStart && stealTarget == StealTarget.Third
                     && stealFeasible == StealTarget.Third && bases.Second is { })
                 {
-                    // 走塁係数は paBaserunning（issue #1644・設計書17 §6.1, F4。一塁側の牽制/盗塁判定と揃える）。
-                    // 非強制時は ctx.Baserunning と同一参照＝従来の乱数順・結果に不変。
-                    var pickedOffSecond = PickoffResolver.Resolve(bases.Second, currentPitcher, paBaserunning, rng);
-                    // 再生データ（issue #486）: 判定結果に関わらず、牽制球が投じられた球は絵にする。
-                    if (ctx.CaptureTimelines && paBaserunning.PickoffBaseProb > 0.0)
-                        pickoffPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
-                            WithThrowScatter(Timeline.TimelineBuilder.BuildPickoff(
-                                bases.Second, currentPitcher, "second", pickedOffSecond, paBaserunning, ctx.Field),
-                                System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(), defense, ctx, rng, (ulong)log.Count * 16 + 7)!);
-                    if (pickedOffSecond)
+                    var thirdStealer = bases.Second!; // 三盗の走者（下で bases.Second は三塁移動 or アウトで null）
+                    var pitchout = StealReadModel.RollPitchout(
+                        bases.Second, defense.Catcher, currentPitcher, thirdStart, paBaserunning, rng, defense.ReadMultiplier)
+                        && StealReadModel.CanPitchout(session.Balls)
+                        || manualPitchout;   // プレイヤーのウエスト（抽選は上で必ず引く＝乱数順は不変）
+                    pitchoutThisPitch = pitchout;
+                    // 送球の逸れ（issue #841）の受け手＝三塁カバーの三塁手（BuildSteal の三盗送球と同じ約束）。
+                    var thirdBaseReceiver = defense.PlayerAtPosition(Field.FieldPosition.ThirdBase);
+                    var thirdQuickOffset = SkillModel.QuickDeliveryOffsetSeconds(currentPitcher.Skills, ctx.Skills);
+                    var steal = force switch
                     {
-                        offense.PickoffCount++;
-                        outs++;
-                        defense.RecordRunnerOut(currentPitcher); // 牽制死も投球回に数える
-                        LogRunnerOut(bases.Second, RunnerOutKind.Pickoff, session.PitchCount + 1);
-                        bases.Second = null;
-                        if (outs >= 3) { stealEndedHalf = true; break; }
-                    }
-                    else
+                        Debugging.ForcedOutcome.StealSuccess => StealResolver.Forced(
+                            bases.Second, defense.Catcher, paBaserunning, StealResult.Safe, pitchout, thirdStart, StealTarget.Third,
+                            receiver: thirdBaseReceiver, pitcherQuickOffsetSeconds: thirdQuickOffset),
+                        Debugging.ForcedOutcome.StealCaught => StealResolver.Forced(
+                            bases.Second, defense.Catcher, paBaserunning, StealResult.CaughtStealing, pitchout, thirdStart, StealTarget.Third,
+                            receiver: thirdBaseReceiver, pitcherQuickOffsetSeconds: thirdQuickOffset),
+                        _ => StealResolver.ResolveVerdict(
+                            bases.Second, defense.Catcher, paBaserunning, rng, pitchout, thirdStart, StealTarget.Third,
+                            receiver: thirdBaseReceiver, pitcherQuickOffsetSeconds: thirdQuickOffset),
+                    };
+                    var safe = steal.Safe;
+                    offense.RecordSteal(bases.Second, safe, third: true);
+                    LogSteal(thirdStealer, StealTarget.Third, safe, pitchout);
+                    stealRecRunner = thirdStealer; stealRecSuccess = safe; stealRecThird = true;   // issue #626: 巻き戻し対象
+                    traceStealRunner = thirdStealer; traceStealStart = thirdStart;
+                    runnersStartedMask |= 1 << 2;
+                    if (bases.Second is { } thirdSlider)
                     {
-                        var thirdStealer = bases.Second!; // 三盗の走者（下で bases.Second は三塁移動 or アウトで null）
-                        var pitchout = StealReadModel.RollPitchout(
-                            bases.Second, defense.Catcher, currentPitcher, thirdStart, paBaserunning, rng, defense.ReadMultiplier)
-                            && StealReadModel.CanPitchout(session.Balls)
-                            || manualPitchout;   // プレイヤーのウエスト（抽選は上で必ず引く＝乱数順は不変）
-                        pitchoutThisPitch = pitchout;
-                        // 送球の逸れ（issue #841）の受け手＝三塁カバーの三塁手（BuildSteal の三盗送球と同じ約束）。
-                        var thirdBaseReceiver = defense.PlayerAtPosition(Field.FieldPosition.ThirdBase);
-                        var thirdQuickOffset = SkillModel.QuickDeliveryOffsetSeconds(currentPitcher.Skills, ctx.Skills);
-                        var steal = force switch
-                        {
-                            Debugging.ForcedOutcome.StealSuccess => StealResolver.Forced(
-                                bases.Second, defense.Catcher, paBaserunning, StealResult.Safe, pitchout, thirdStart, StealTarget.Third,
-                                receiver: thirdBaseReceiver, pitcherQuickOffsetSeconds: thirdQuickOffset),
-                            Debugging.ForcedOutcome.StealCaught => StealResolver.Forced(
-                                bases.Second, defense.Catcher, paBaserunning, StealResult.CaughtStealing, pitchout, thirdStart, StealTarget.Third,
-                                receiver: thirdBaseReceiver, pitcherQuickOffsetSeconds: thirdQuickOffset),
-                            _ => StealResolver.ResolveVerdict(
-                                bases.Second, defense.Catcher, paBaserunning, rng, pitchout, thirdStart, StealTarget.Third,
-                                receiver: thirdBaseReceiver, pitcherQuickOffsetSeconds: thirdQuickOffset),
-                        };
-                        var safe = steal.Safe;
-                        offense.RecordSteal(bases.Second, safe, third: true);
-                        LogSteal(thirdStealer, StealTarget.Third, safe, pitchout);
-                        stealRecRunner = thirdStealer; stealRecSuccess = safe; stealRecThird = true;   // issue #626: 巻き戻し対象
-                        traceStealRunner = thirdStealer; traceStealStart = thirdStart;
-                        runnersStartedMask |= 1 << 2;
-                        if (bases.Second is { } thirdSlider)
-                        {
-                            Hurt(MatchInjuryModel.Roll(
-                                InjuryScene.Sliding, ctx.MatchInjury.SlidingProb, thirdSlider, offense.Name,
-                                inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog,
-                                sub: session.PitchCount));
-                        }
-                        if (safe) { bases.Third = bases.Second; }
-                        else { outs++; defense.RecordRunnerOut(currentPitcher); } // 三盗死も投球回に数える
-                        bases.Second = null;
-                        // 再生データ（issue #485）: 三盗の走塁勝負を絵にする（送球先＝三塁・受け手＝三塁手）。
-                        if (ctx.CaptureTimelines)
-                            stealPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
-                                Timeline.TimelineBuilder.BuildSteal(
-                                    thirdStealer, defense.Catcher, steal.Result,
-                                    paBaserunning, ctx.Field, StealTarget.Third, pitchout, thirdStart,
-                                    doubleStealScorer: null, steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter,
-                                    thirdQuickOffset));
-                        if (outs >= 3) runnerOutEndsHalf = true;   // issue #779: この球は投げる
+                        Hurt(MatchInjuryModel.Roll(
+                            InjuryScene.Sliding, ctx.MatchInjury.SlidingProb, thirdSlider, offense.Name,
+                            inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog,
+                            sub: session.PitchCount));
                     }
+                    if (safe) { bases.Third = bases.Second; }
+                    else { outs++; defense.RecordRunnerOut(currentPitcher); } // 三盗死も投球回に数える
+                    bases.Second = null;
+                    // 再生データ（issue #485）: 三盗の走塁勝負を絵にする（送球先＝三塁・受け手＝三塁手）。
+                    if (ctx.CaptureTimelines)
+                        stealPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
+                            Timeline.TimelineBuilder.BuildSteal(
+                                thirdStealer, defense.Catcher, steal.Result,
+                                paBaserunning, ctx.Field, StealTarget.Third, pitchout, thirdStart,
+                                doubleStealScorer: null, steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter,
+                                thirdQuickOffset));
+                    if (outs >= 3) runnerOutEndsHalf = true;   // issue #779: この球は投げる
                 }
                 // 単独の本盗は採用しない（issue #788・2026-11-08 監督決定）＝三塁のみ在塁では StealTargets が null を返し、
                 // ここまで来ない。一・三塁の重盗で三塁走者が本塁を突くプレーは二盗の分岐の中に残っている。
@@ -1628,7 +1578,7 @@ public static class GameEngine
                     battingOverride = PitchBattingOverride.ForceTake;
 
                 // 陣形（前進守備/長打警戒）＋走者状況（issue #2122）を毎球評価: 守備指示の上書き・塁状況の
-                // 変化（盗塁成功・牽制アウト等）をこの球の野手配列へ反映する。基準配置から毎球組み直す＝
+                // 変化（盗塁成功・盗塁死等）をこの球の野手配列へ反映する。基準配置から毎球組み直す＝
                 // 判定が使う配置と絵が常に一致する（上書きが無く塁状況・アウト数も打席頭と同じ球では、
                 // AlignmentTactics/RunnerAlignment とも入力をそのまま返すので実質 no-op）。
                 var dt = (manualInfield is not null || manualOutfield is not null || manualBuntShift is not null)
@@ -1652,8 +1602,8 @@ public static class GameEngine
                 if (battingOverride == PitchBattingOverride.Squeeze && squeezeSign is null)
                 {
                     // issue #619: 予約を消費した時点で三塁が空なら、スクイズが成立しない場面なので
-                    // 無指示（強攻）へ落とす。盗塁・牽制の解決は手動指示の消費より前に走るため、
-                    // 「窓を開けた時は三塁走者が居たのに、投球の直前に本盗・牽制死・重盗で消えた」が起こりうる。
+                    // 無指示（強攻）へ落とす。盗塁の解決は手動指示の消費より前に走るため、
+                    // 「窓を開けた時は三塁走者が居たのに、投球の直前に本盗・重盗で消えた」が起こりうる。
                     // ここで落とさないと ①両方nullで AtBatSession が例外を投げて試合が止まる
                     // ②打席頭スナップショット（_thirdBaseRunner）が生きていると、もう三塁に居ない走者で
                     // スクイズが解決される（幽霊走者）— のどちらかになる。
@@ -1847,7 +1797,7 @@ public static class GameEngine
                         Pitch = Timeline.Playback.PitchTokenFactory.From(rec, ctx,
                             bases.First is not null, bases.Second is not null, bases.Third is not null),
                         EndsPlateAppearance = pitchRes.EndsPlateAppearance,
-                        // 塁・アウトはこの球を投げ終えた時点の実状態（盗塁・牽制死で打席途中に動く）。
+                        // 塁・アウトはこの球を投げ終えた時点の実状態（盗塁・盗塁死で打席途中に動く）。
                         Outs = outs,
                         BaseFirst = bases.First is not null,
                         BaseSecond = bases.Second is not null,
@@ -1861,8 +1811,6 @@ public static class GameEngine
                         // 打席途中の盗塁はこの1球観測が唯一の運び口（打球は Current.Play が運ぶ）。
                         StealPlay = stealPlay,
                         RunnersStarted = runnersStartedMask,
-                        // この球の前に牽制が発火していれば、その再生データを載せる（issue #486）。
-                        PickoffPlay = pickoffPlay,
                         // スクイズ不成立で三塁走者が挟殺された再生データ（issue #1061）。
                         SqueezeRundownPlay = squeezeRundownPlay,
                     };
@@ -2035,7 +1983,7 @@ public static class GameEngine
             }
 
             // 打順消費（設計書15 Phase D-2e・旧Q13）: 打席が実際に確定した時のみ1回だけ進める。三塁走者/一塁
-            // 走者の挟殺・盗塁死・牽制死で3アウト目になり打席未決着のまま終わる場合は上のcontinueで抜けるため
+            // 走者の挟殺・盗塁死で3アウト目になり打席未決着のまま終わる場合は上のcontinueで抜けるため
             // ここへ来ない＝中断された打者自身が次イニング先頭になる（次打席は新規AtBatSessionなのでカウントは
             // 自動的に0-0からリセットされる）。旧実装はこの呼び出しをAtBatSession開始前（投球ループへ入る前）に
             // 無条件で行っていたため、3アウト目中断時に「次の打者」が誤って次イニング先頭になっていた
@@ -3048,7 +2996,7 @@ public static class GameEngine
         // 既定Brain（Standard／無指示）は常に「解除しない」を返すので従来一致。
         MaybeReleaseDh(defense, offense, ctx, rng, inning, isTop);
 
-        // issue #619: 1球指示の予約は半回をまたがない。盗塁・牽制が3アウト目になった球は
+        // issue #619: 1球指示の予約は半回をまたがない。盗塁死が3アウト目になった球は
         // 予約を消費しないまま半回が終わる（stealEndedHalf）ため、消さないと次の攻撃回の
         // 先頭打者へ持ち越される。予約は「押した次の1球」の寿命なので、ここで捨てるのが正しい。
         // 読み書きのみで乱数を消費しない＝無指示のシム・統計帯は不変。

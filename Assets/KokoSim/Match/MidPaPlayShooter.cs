@@ -14,7 +14,7 @@ namespace KokoSim.Unity.Match
     /// <summary>
     /// 【開発用・エディタ限定】夜間ランで撮れなかった「打席途中プレーの絵」の受け入れ（issue #485〜#490）。
     ///
-    /// <b>なぜ専用ハーネスが要るか</b>: 牽制 0.05・暴投 0.0012・捕逸 0.0008・振り逃げ 0.001 は、
+    /// <b>なぜ専用ハーネスが要るか</b>: 暴投 0.0012・捕逸 0.0008・振り逃げ 0.001 は、
     /// 素の試合を何試合流しても検証に足る回数が出ない。<see cref="MatchLiveController.CaptureContextOverride"/>
     /// で確率だけを上げた <see cref="GameContext"/> を挿し、盗塁・バントは采配カードを押して起こす。
     /// 係数の差し替えは撮影中のこのプロセスだけ＝本番の乱数順・統計帯には触れない。
@@ -55,16 +55,14 @@ namespace KokoSim.Unity.Match
         private const int StripMaxFrames = 14;
 
         /// <summary>
-        /// 撮る組。<b>1試合で5種類は撮れない</b>ので2回に分ける（issue #489 実測）。
-        /// 牽制・盗塁・バントはどれも「一塁走者が居る球」を取り合うが、その窓は1試合で 11 回しか無く、
-        /// 牽制を <c>PickoffBaseProb=0.55 / MaxProb=0.90</c> まで持ち上げると走者がその場で消えて
-        /// 盗塁の番が回ってこない（実測: 一塁走者あり11窓・盗塁カード押下8回で盗塁 0 件）。
+        /// 撮る組。<b>1試合で全種類は撮れない</b>ので2回に分ける（issue #489 実測）。
+        /// 暴投・捕逸は一塁走者を二塁へ進めてしまい、「一塁走者が居る球」を使う盗塁・バントの番を減らす。
         /// </summary>
         public enum Set
         {
-            /// <summary>暴投・捕逸・振り逃げ・牽制（電池まわりの稀プレー）。牽制を強く持ち上げる。</summary>
+            /// <summary>暴投・捕逸・振り逃げ（電池まわりの稀プレー）。</summary>
             Battery,
-            /// <summary>盗塁死・バント（走者を使うプレー）。牽制と暴投・捕逸は既定へ戻して走者を残す。</summary>
+            /// <summary>盗塁死・バント（走者を使うプレー）。暴投・捕逸は既定へ戻して走者を残す。</summary>
             Runners,
         }
 
@@ -97,9 +95,6 @@ namespace KokoSim.Unity.Match
         {
             Baserunning = ctx.Baserunning with
             {
-                // 一塁走者を取り合う牽制は Battery 組でだけ持ち上げる（Runners 組では既定＝走者が残る）。
-                PickoffBaseProb = _set == Set.Battery ? 0.55 : ctx.Baserunning.PickoffBaseProb,  // 既定 0.05
-                PickoffMaxProb = _set == Set.Battery ? 0.90 : ctx.Baserunning.PickoffMaxProb,    // 既定 0.08
                 // 暴投・捕逸は一塁走者を二塁へ進めてしまう＝これも Battery 組でだけ持ち上げる。
                 WildPitchProb = _set == Set.Battery ? 0.10 : ctx.Baserunning.WildPitchProb,      // 既定 0.0012
                 PassedBallProb = _set == Set.Battery ? 0.10 : ctx.Baserunning.PassedBallProb,    // 既定 0.0008
@@ -114,7 +109,7 @@ namespace KokoSim.Unity.Match
         /// <summary>この組で撮り切るべき種類。</summary>
         private static string[] Wanted =>
             _set == Set.Battery
-                ? new[] { "pickoff", "battery-miss", "drop-third" }
+                ? new[] { "battery-miss", "drop-third" }
                 : new[] { "steal", "bunt" };
 
         // 撮影用の static を Play 終了で元へ戻す（Domain Reload 無効でも次の Play へ引きずらない）

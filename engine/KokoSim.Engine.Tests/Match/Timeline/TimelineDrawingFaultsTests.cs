@@ -17,7 +17,7 @@ using Xunit;
 namespace KokoSim.Engine.Tests.Match.Timeline;
 
 /// <summary>
-/// タイムライン（絵）の不具合の続き（issue #1242）。バント・牽制・盗塁・ファウルフライ・自己フォースの絵が、
+/// タイムライン（絵）の不具合の続き（issue #1242）。バント・盗塁・ファウルフライ・自己フォースの絵が、
 /// 判定・物理・人の脚力とずれないことを固定する。どれも結果は変えない（表示専用）。
 /// </summary>
 public sealed class TimelineDrawingFaultsTests
@@ -208,31 +208,7 @@ public sealed class TimelineDrawingFaultsTests
         AssertHumanLegs(tl, "小フライ併殺", r1);
     }
 
-    // ───────── ④ 牽制・盗塁・暴投の脚力 ─────────
-
-    [Theory]
-    [InlineData("first", true, 50)]
-    [InlineData("first", false, 90)]
-    [InlineData("second", true, 50)]
-    [InlineData("second", false, 20)]
-    [InlineData("second", false, 90)]
-    [InlineData("third", true, 80)]
-    [InlineData("third", false, 90)]
-    public void Pickoff_LegsStayWithinHumanSpeed(string baseName, bool pickedOff, int runnerSpeed)
-    {
-        var runner = new Player { Speed = runnerSpeed, Steal = 60 };
-        var pitcher = new Player { Position = FieldPosition.Pitcher, ArmStrength = 80, Mental = 50 };
-
-        var tl = TimelineBuilder.BuildPickoff(runner, pitcher, baseName, pickedOff, C, Field);
-
-        AssertHumanLegs(tl, $"牽制 {baseName} pickedOff={pickedOff}", runner);
-        var throwSeg = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw);
-        var leg = tl.Runners.Single();
-        Assert.True(pickedOff ? leg.T1 >= throwSeg.T1 : leg.T1 <= throwSeg.T1, "判定と到達の前後が合わない");
-        // 受け手は球より先に塁へ入る
-        var cover = tl.Moves.Single(m => m.Task == FielderTask.CoverBase);
-        Assert.True(cover.T1 <= throwSeg.T1 + 1e-9, "受け手が球より後に塁へ着いている");
-    }
+    // ───────── ④ 盗塁・暴投の脚力 ─────────
 
     [Theory]
     [InlineData(StealTarget.Second, StealResult.Safe)]

@@ -13,7 +13,7 @@ namespace KokoSim.Engine.Tests.Season;
 /// <summary>
 /// 投手センス（隠し能力・設計書01 §1.3・issue #1472）: 選手に持たせ、投手系の伸びやすさ・見極めの見立てに効く。
 /// 生成は全員に独立の乱数で引く（issue #1523）。見出し（見立て→外部コーチ）は <see cref="PitcherTalentTests"/>。
-/// 試合側の効き（配球の選び分け・盗塁の読み・牽制）は Match 側のテストが見る。
+/// 試合側の効き（配球の選び分け・盗塁の読み）は Match 側のテストが見る。
 /// </summary>
 public sealed class PitcherSenseTests
 {

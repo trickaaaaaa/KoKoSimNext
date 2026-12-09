@@ -87,7 +87,7 @@ namespace KokoSim.Unity.Match
 
 #if UNITY_EDITOR
         /// <summary>
-        /// 【開発用・エディタ限定】試合係数の差し替え口。牽制・暴投・捕逸・振り逃げは実確率が 0.05〜0.001 で、
+        /// 【開発用・エディタ限定】試合係数の差し替え口。暴投・捕逸・振り逃げは実確率が 0.05〜0.001 で、
         /// 素の試合を流しても絵の検証に必要な回数が出ない。撮影ハーネスだけがここへ確率を上げた
         /// <see cref="GameContext"/> を返す関数を挿す。既定 null＝恒等＝本番の乱数順・統計帯には一切触れない。
         /// </summary>
@@ -465,27 +465,12 @@ namespace KokoSim.Unity.Match
         // _stealReleaseAt = FieldCutMomentOf(steal)＝BeginFieldPlay へ渡す t0 と同じ定義（TRelease）。
         private double _stealReleaseAt;
         // 実際に守備ビューへ渡す時刻（issue #662）。捕手の送球はリリースより前（腕を横へ張り出す前）で渡す
-        // ＝正面の構図だと張り出し→振りが「三塁へ横振り」に映るため。投手（牽制）・頭出しできない時はリリース。
+        // ＝正面の構図だと張り出し→振りが「三塁へ横振り」に映るため。頭出しできない時はリリース。
         private double _stealHandoffAt;
         private bool _stealHandedOff;
 
-        // 打席途中の牽制の再生（issue #486）。盗塁と同型だが、判定結果（アウト/セーフ）に関わらず
-        // 牽制球が投じられた球は必ず再生する（分岐させない、2026-08-05 issue決定）。この球の**前**に
-        // 再生する（issue #515。従来はこの球を描き切ってから再生していた＝順序が逆だった）。同じ球に
-        // 盗塁も解決していても、盗塁企図は走者が投手の投球動作を見てスタートする＝牽制の直後には連結
-        // せず、常にこの球を仕切り直して投げる側へ戻す（BeginPitchWindupOrBall）。盗塁は従来どおり
-        // この球を投げ終えた後（_pitchCallDone）に再生する（issue #523。#515 で牽制と一緒に投球前へ
-        // 連結してしまっていたのが誤りだった）。
-        private PlaybackPlay _pickoffPlay;
-        private double _pickoffEndAt;
-        // 投手の牽制送球を対決ビューの寄りで見せてからリリースで守備ビューへ引き渡す（issue #512）。
-        // _pickoffReleaseAt = FieldCutMomentOf(pickoff)＝BeginFieldPlay へ渡す t0 と同じ定義（TRelease）。
-        private double _pickoffReleaseAt;
-        private bool _pickoffHandedOff;
-
-        // 打席途中の暴投・捕逸の再生（issue #487）。盗塁・牽制と同型だが、この球そのものの結果
-        // （キャッチャーが後逸した）として起きるため、盗塁・牽制（この球の前）より後にチェックする
-        // （＝この球の判定が出た直後）。再生経路は盗塁・牽制と共有（EnterStealPlay と同型）。
+        // 打席途中の暴投・捕逸の再生（issue #487）。盗塁と同型で、この球そのものの結果
+        // （キャッチャーが後逸した）として起きる（＝この球の判定が出た直後）。再生経路は盗塁と共有（EnterStealPlay と同型）。
         private PlaybackPlay _batteryMissPlay;
         private double _batteryMissEndAt;
 
@@ -502,8 +487,8 @@ namespace KokoSim.Unity.Match
         private double _squeezeRundownEndAt;
 
         // 打席途中の振り逃げの再生（issue #488）。暴投・捕逸と同型だが、三振確定後の後処理として
-        // 判定されるため、盗塁・牽制・暴投/捕逸のいずれよりも後にチェックする（＝この球の最後の連結先）。
-        // 再生経路は盗塁・牽制・暴投/捕逸と共有（EnterStealPlay と同型）。
+        // 判定されるため、盗塁・暴投/捕逸のいずれよりも後にチェックする（＝この球の最後の連結先）。
+        // 再生経路は盗塁・暴投/捕逸と共有（EnterStealPlay と同型）。
         private PlaybackPlay _dropThirdStrikePlay;
         private double _dropThirdStrikeEndAt;
 
@@ -543,7 +528,7 @@ namespace KokoSim.Unity.Match
         }
         private PreResolvedStep? _preStep;
         // 打席途中の守備ビュー（盗塁・暴投捕逸・振り逃げ）から戻った直後の球は振りかぶりから見せる（issue #696）。
-        // 戻った投手はセット姿勢で止まっている（DuelStageRig.EndFieldPlay）＝牽制の投げ直しと同じ扱い。
+        // 戻った投手はセット姿勢で止まっている（DuelStageRig.EndFieldPlay）。
         // 振りかぶりが無いと「走った！」を出す投球動作の頭が無い（従来はセット姿勢からリリースへ跳んでいた）。
         private bool _windupAfterFieldPlay;
         /// <summary>エンジンが画面より1球先へ進んでいる（振りかぶりで解決済み・リリース前）。</summary>
@@ -885,7 +870,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 打席途中の再生状態（盗塁・牽制・暴投捕逸・スクイズ挟殺・振り逃げ・守備ビューのファウル、打球の据え置き、
+        /// 打席途中の再生状態（盗塁・暴投捕逸・スクイズ挟殺・振り逃げ・守備ビューのファウル、打球の据え置き、
         /// 待たせていた押し出しの掲示、投球フェーズ）を全部畳む。Update の再生分岐は先頭の非nullを再生するので、
         /// 1つでも取り残すと次の打席が前の打席のプレーを再生する。後始末（EndFieldPlay・判定の消灯・塁/アウト/得点の反映）は
         /// 呼び出し側の仕事＝ここはフィールドを戻すだけ。
@@ -893,7 +878,6 @@ namespace KokoSim.Unity.Match
         private void ClearMidPaPlayState()
         {
             _stealPlay = null;
-            _pickoffPlay = null;
             _batteryMissPlay = null;
             _foulFieldPlay = null;
             _squeezeRundownPlay = null;
@@ -2338,44 +2322,14 @@ namespace KokoSim.Unity.Match
         // ── 1球の描画 ──
 
         /// <summary>
-        /// 投球列の index 球目を描き始める。
-        ///
-        /// 打席途中の牽制（issue #486/#515）: この球の前に牽制球が投じられていれば、engine の意味づけ
-        /// （「この球の前」）どおり、この球の振りかぶりに入る**前**に守備ビューで再生する。従来はここで
-        /// 素通りして投球を描き切ってから（判定後の _pitchCallDone で）牽制をチェックしていたため、
-        /// 投手が打者へ投げ切ってから一塁の絵へハードカットしていた＝順序が逆だった（issue #515）。
-        /// 前の球のチップが残ったまま牽制の絵に重なると混乱するので先に畳む。牽制が終わったら
-        /// <see cref="FinishPickoffView"/> が同じ球を <see cref="BeginPitchWindupOrBall"/> で仕切り直して
-        /// 投げる（同じ球に盗塁企図が続いていても、走者は投球動作を見てスタートするため投球後まで
-        /// 連結しない＝issue #523）。
-        /// </summary>
-        private void BeginPitchRender(int index)
-        {
-            if (index >= 0 && index < _paQueue.Count && _paQueue[index].Live?.PickoffPlay is { } pickoffPlay)
-            {
-                _pitchIdx = index;
-                HidePitchCall();   // 直前の球の球種チップを残さない（issue #515）
-                EnterPickoffPlay(pickoffPlay);
-                return;
-            }
-            BeginPitchWindupOrBall(index, forceWindup: false);
-        }
-
-        /// <summary>
         /// index 球目の振りかぶり（または継続球のリリース直結）を実際に描き始める。打席の最初の球だけ、
         /// 対決ビューでは振りかぶりから見せるため時計を実尺ぶん巻き戻して待つ（design-18 §7-2。
         /// 2球目以降は前の球の OnPitchReleased が予約済み）。
-        ///
-        /// <paramref name="forceWindup"/>: 牽制（issue #515）の直後にこの球を投げ直す場合は index が
-        /// 0でなくても振りかぶりから見せる。3D守備ビューへ逃げていた間、対決ビューの投手は
-        /// 逃げた瞬間のポーズで凍っている（<c>DuelStageRig.EndFieldPlay</c> の Restore）ので、
-        /// 前の球のフォロースルーの「続き」として carry では繋がず、必ずセット〜振りかぶりへ
-        /// 仕切り直す（<c>DuelStageRig.OnPitchWindup</c> が内部で <c>ResetForNewPlateAppearance</c> を呼ぶ）。
         /// </summary>
-        private void BeginPitchWindupOrBall(int index, bool forceWindup)
+        private void BeginPitchRender(int index)
         {
             // 「走った！」（issue #696）: この球でスタートを切った走者がいれば、投球動作の始まりで出す。
-            // 打席の初球（と牽制後の投げ直し）はここが振りかぶりの頭。打席途中の球は振りかぶりの頭で
+            // 打席の初球はここが振りかぶりの頭。打席途中の球は振りかぶりの頭で
             // 先に解決して出し済み（TryPreResolveNextPitch）＝同じ球は ShowRunnerGo が二度出さない。
             // 先に解決できなかった球（守備ビュー帰り等）だけ、ここ＝リリースで出る。
             ShowRunnerGo(index >= 0 && index < _paQueue.Count ? _paQueue[index].Live : null);
@@ -2407,7 +2361,7 @@ namespace KokoSim.Unity.Match
             // 打席の途中でも、投手がセット姿勢で止まっていれば振りかぶりから（継投で左右を当て直した窓の後。
             // issue #818）。前の球の予約は当て直しのときに捨ててあるので、予約頼みでは投げ始めない
             var awaitsWindup = _duelRig != null && _duelRig.Available && _duelRig.PitcherAwaitsWindup;
-            var useWindup = (index == 0 || forceWindup || afterField || awaitsWindup) && DuelPacingActive;
+            var useWindup = (index == 0 || afterField || awaitsWindup) && DuelPacingActive;
             PrepareBuntStance(buntNow && !safetyNow, useWindup ? DuelStageRig.WindupSeconds : 0f);
 
             if (useWindup)
@@ -3152,7 +3106,7 @@ namespace KokoSim.Unity.Match
             AdvanceToNextWindow();   // タイム中断中・スクショ時は内部で待つ（起こさない）
         }
 
-        // ── 打席途中プレーの共通部品（盗塁・牽制・暴投/捕逸・ファウル守備・挟殺・振り逃げ） ──
+        // ── 打席途中プレーの共通部品（盗塁・暴投/捕逸・ファウル守備・挟殺・振り逃げ） ──
 
         /// <summary>対決ビューが球の到達のあとも打者の空振りを見せていた秒数（issue #1857）。守備ビューの頭をこの分だけ進め、
         /// 同じ区間を二度描かない。投球直後に入る暴投・捕逸／振り逃げだけが立てる（盗塁などからの連結では0のまま）。</summary>
@@ -3187,7 +3141,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>打席途中プレーの再生が終わった共通の後始末: 守備陣・走者を伏せて対決の構図へ戻す。
-        /// <paramref name="windupNext"/>＝次の球は振りかぶりから（issue #696。牽制は投げ直しで別に強制する）。</summary>
+        /// <paramref name="windupNext"/>＝次の球は振りかぶりから（issue #696）。</summary>
         private void EndMidPaFieldView(bool windupNext = true)
         {
             EndFieldPlay();
@@ -3223,7 +3177,7 @@ namespace KokoSim.Unity.Match
         // ── 打席途中の盗塁の3D再生（issue #485） ──
         // 打球の EnterBattedBallOrHold と同型（守備ビューを開いて再生し、終わったら対決構図へ戻す）だが、
         // 盗塁は打席を終わらせないので、終端では FinishPaView（次打席へ）ではなく打席の続きへ戻す。
-        // ここが牽制（#486）・暴投/捕逸（#487）・振り逃げ（#488）が乗る「打席途中プレーの再生経路」の土台。
+        // ここが暴投/捕逸（#487）・振り逃げ（#488）が乗る「打席途中プレーの再生経路」の土台。
 
         /// <summary>盗塁プレーを守備ビューで再生し始める。走者・捕手送球・判定は engine の <see cref="PlaybackPlay"/>
         /// （<c>BuildSteal</c> の出力）が単一ソース＝打球と同じ経路で描く。</summary>
@@ -3277,7 +3231,7 @@ namespace KokoSim.Unity.Match
             if (_caption != null) _caption.text = PlaybackEvaluator.CaptionAt(_stealPlay, _t);
         }
 
-        /// <summary>打席途中プレー（盗塁・牽制・暴投/捕逸・挟殺・振り逃げ）の打ち切り時刻。<see cref="PlayEndTime"/> と
+        /// <summary>打席途中プレー（盗塁・暴投/捕逸・挟殺・振り逃げ）の打ち切り時刻。<see cref="PlayEndTime"/> と
         /// 同じ規則（動く走者レッグ・球・判定の最後＋余韻）だが、打席の表示同期（結果テキスト・得点）は無いのでプレー単体から出す。</summary>
         private double MidPaPlayEndTime(PlaybackPlay play)
         {
@@ -3295,8 +3249,7 @@ namespace KokoSim.Unity.Match
             return ClampBeforeWideCameraCut(end, play);
         }
 
-        /// <summary>盗塁再生が終わった（この球そのものを描き切った後・issue #523で牽制からの連結を
-        /// 廃止したため常にこの経路）: 対決構図へ戻し、盗塁が動かした塁・アウトを反映してから打席の
+        /// <summary>盗塁再生が終わった（この球そのものを描き切った後）: 対決構図へ戻し、盗塁が動かした塁・アウトを反映してから打席の
         /// 続きへ。同じ球で暴投・捕逸も解決していれば（issue #487。走者ありの実球は盗塁企図の後にも
         /// 投げられる）、盤面を動かす前にその再生へ連結する（先に塁を動かすと二重に見える）。
         /// 暴投・捕逸が無く振り逃げだけ解決していれば（issue #488。盗塁成功で一塁が空いた直後に
@@ -3329,77 +3282,16 @@ namespace KokoSim.Unity.Match
             ResumeAtBatAfterMidPaPlay();
         }
 
-        // ── 打席途中の牽制の3D再生（issue #486） ──
-        // EnterStealPlay 系（issue #485）と同型。判定結果（アウト/セーフ）に関わらず、牽制球が
-        // 投じられた球は必ずこの経路で再生する（分岐させない・独自の間引きをしない、2026-08-05 issue決定）。
-
-        /// <summary>牽制プレーを守備ビューで再生し始める。投手の送球・走者の帰塁・判定は engine の
-        /// <see cref="PlaybackPlay"/>（<c>BuildPickoff</c> の出力）が単一ソース＝盗塁・打球と同じ経路で描く。</summary>
-        private void EnterPickoffPlay(PlaybackPlay pickoff)
-        {
-            BeginMidPaPlayStage();
-            _pickoffPlay = pickoff;
-            // 投球は対決ビューで見せ終わっている＝その続きから再生する（頭が全景にならない）。
-            _pickoffReleaseAt = FieldCutMomentOf(pickoff);
-            _pickoffEndAt = MidPaPlayEndTime(pickoff);
-            _view.SetPlay(pickoff);
-            // 対決ビュー据え置きのまま投手へ牽制送球クリップを直乗せする（issue #512。EnterStealPlay
-            // と同型）。頭出しできなければ従来どおり即座に守備ビューへ切り替える。
-            _pickoffHandedOff = false;
-            if (_duelRig != null && _duelRig.Available && _duelRig.TryBeginDuelThrow(pickoff, out var fireAt))
-            {
-                _t = fireAt;
-            }
-            else
-            {
-                _t = _pickoffReleaseAt;
-                HandOffPickoffToFieldView();
-            }
-            RenderPickoffFrame();
-        }
-
-        /// <summary>投手の牽制送球を対決ビューの寄りで見せ終わり、守備ビューへ引き渡す（issue #512）。</summary>
-        private void HandOffPickoffToFieldView()
-        {
-            _pickoffHandedOff = true;
-            BeginMidPaFieldPlay(_pickoffPlay, (float)_pickoffReleaseAt, endDuelThrow: true);
-        }
-
-        /// <summary>牽制再生の1フレーム（<see cref="RenderStealFrame"/> と同型）。</summary>
-        private void RenderPickoffFrame()
-        {
-            if (_pickoffPlay == null) return;
-            _view.SetTime(_t);
-            if (!_pickoffHandedOff && _t >= _pickoffReleaseAt) HandOffPickoffToFieldView();
-            if (FieldPlayActive) _duelRig.SetFieldTime((float)_t);
-            else _duelRig?.StepDuelThrow((float)_t);
-            if (_caption != null) _caption.text = PlaybackEvaluator.CaptionAt(_pickoffPlay, _t);
-        }
-
-        /// <summary>牽制再生が終わった: 対決構図へ戻し、この球を仕切り直して投げる
-        /// （<see cref="BeginPitchWindupOrBall"/>）。牽制は「この球の前」の事象（issue #515）だが、
-        /// 盗塁企図は走者が投手の投球動作を見てスタートするプレーなので、牽制セーフの直後であっても
-        /// ここでは連結しない——投球を挟んでから、従来どおり投げ終わった時点（_pitchCallDone）で
-        /// チェックされる（issue #523。牽制と一緒に投球前へ連結していたため、捕手がまだ受けていない
-        /// 球で送球する順序になっていた）。</summary>
-        private void FinishPickoffView()
-        {
-            EndMidPaFieldView(windupNext: false);
-            _pickoffPlay = null;
-            BeginPitchWindupOrBall(_pitchIdx, forceWindup: true);
-        }
-
         // ── 打席途中の暴投・捕逸の3D再生（issue #487） ──
-        // EnterPickoffPlay 系（issue #486）と同型。盗塁・牽制と違い「この球の前」ではなく
-        // 「この球そのものの結果」として起きるため、この球を実際に投げ終えた後（_pitchCallDone）で
-        // チェックする。牽制は投球前に既に再生済み（issue #515）。盗塁は同じ_pitchCallDoneブロック内で
+        // EnterStealPlay 系（issue #485）と同型。「この球そのものの結果」として起きるため、
+        // この球を実際に投げ終えた後（_pitchCallDone）でチェックする。盗塁は同じ_pitchCallDoneブロック内で
         // 直前にチェックされ、乗っていれば先にそちらへ連結する（issue #523・#485）ため、ここに
         // 辿り着く時点で盗塁も解決済み。同じ球で振り逃げも解決していれば（issue #488。三振確定後の
         // 後処理として判定される）、続けてそちらへ連結する（FinishBatteryMissView）。
 
         /// <summary>暴投・捕逸のプレーを守備ビューで再生し始める。ボールの後逸・捕手の返球・走者の進塁は
         /// engine の <see cref="PlaybackPlay"/>（<c>BuildBatteryMiss</c> の出力）が単一ソース＝
-        /// 盗塁・牽制・打球と同じ経路で描く。</summary>
+        /// 盗塁・打球と同じ経路で描く。</summary>
         private void EnterBatteryMissPlay(PlaybackPlay batteryMiss)
         {
             BeginMidPaPlayStage();
@@ -3412,7 +3304,7 @@ namespace KokoSim.Unity.Match
             RenderBatteryMissFrame();
         }
 
-        /// <summary>暴投・捕逸再生の1フレーム（<see cref="RenderPickoffFrame"/> と同型）。</summary>
+        /// <summary>暴投・捕逸再生の1フレーム（<see cref="RenderStealFrame"/> と同型）。</summary>
         private void RenderBatteryMissFrame()
         {
             if (_batteryMissPlay == null) return;
@@ -3532,13 +3424,13 @@ namespace KokoSim.Unity.Match
         }
 
         // ── 打席途中の振り逃げの3D再生（issue #488） ──
-        // EnterBatteryMissPlay 系（issue #487）と同型。盗塁・牽制・暴投/捕逸のいずれとも異なり
+        // EnterBatteryMissPlay 系（issue #487）と同型。盗塁・暴投/捕逸のいずれとも異なり
         // 三振確定後の後処理（イニング後処理の前）として判定されるため、これらの再生（あれば）が
         // すべて終わった後に連結する（FinishBatteryMissView 参照）＝この球で最後にチェックする事象。
 
         /// <summary>振り逃げのプレーを守備ビューで再生し始める。捕手の落球・打者走者の一塁到達・
         /// 一塁への送球は engine の <see cref="PlaybackPlay"/>（<c>BuildDropThirdStrike</c> の出力）が
-        /// 単一ソース＝盗塁・牽制・暴投/捕逸・打球と同じ経路で描く。</summary>
+        /// 単一ソース＝盗塁・暴投/捕逸・打球と同じ経路で描く。</summary>
         private void EnterDropThirdStrikePlay(PlaybackPlay dropThirdStrike)
         {
             BeginMidPaPlayStage();
@@ -3787,13 +3679,9 @@ namespace KokoSim.Unity.Match
                     // 球数もこの瞬間に1増やす（issue #1689）。HUD 全体は組み直さない＝打球の結果（今日の成績）を先に出さない。
                     _paPitchesCalled = System.Math.Max(_paPitchesCalled, _pitchIdx + 1);
                     UpdateShownPitchCounts();
-                    // 打席途中の牽制（issue #486/#515）はもうここでは見ない――この球の**前**の事象なので
-                    // BeginPitchRender の頭（この球の振りかぶりに入る前）で既に再生済み。
                     // 打席途中の盗塁（issue #485）: この球を実際に投げ終えた今、守備ビューで
                     // 「走者が走る→捕手が投げる→塁で判定」を見せてから塁・アウトを動かす（先に動かすと
                     // 走る前に着いて見える）。再生が終わったら打席の続きへ戻る（次打席へは進めない）。
-                    // 同じ球に牽制が乗っていても（牽制セーフの直後の盗塁企図）ここで初めて再生する
-                    // （issue #523。走者は投手の投球動作を見てスタートするため、投球より前には走らない）。
                     if (q.Live?.StealPlay is { } stealPlay)
                     {
                         EnterStealPlay(stealPlay);
@@ -3806,15 +3694,15 @@ namespace KokoSim.Unity.Match
                         EnterSqueezeRundownPlay(squeezeRundownPlay);
                         return;
                     }
-                    // 打席途中の暴投・捕逸（issue #487）: 盗塁・牽制と違い「この球の前」ではなく
-                    // 「この球そのものの結果」として起きるため、盗塁・牽制の判定を終えたこの位置でチェックする。
+                    // 打席途中の暴投・捕逸（issue #487）: 「この球そのものの結果」として起きるため、
+                    // 盗塁の判定を終えたこの位置でチェックする。
                     if (q.Live?.BatteryMissPlay is { } batteryMissPlay)
                     {
                         _midPaCutLeadSeconds = _duelRig?.PostArrivalLingerSeconds ?? 0f;
                         EnterBatteryMissPlay(batteryMissPlay);
                         return;
                     }
-                    // 振り逃げ（issue #488）: 三振確定後の後処理として判定されるため、盗塁・牽制・
+                    // 振り逃げ（issue #488）: 三振確定後の後処理として判定されるため、盗塁・
                     // 暴投/捕逸のいずれよりも後にチェックする（＝この球で最後に見る事象）。
                     if (q.Live?.DropThirdStrikePlay is { } dropThirdStrikePlay)
                     {
@@ -3823,7 +3711,7 @@ namespace KokoSim.Unity.Match
                         return;
                     }
                     // 1球ごとの観測があるときは、その球を投げ終えた実状態でアウト・塁も動かす
-                    //（打席途中の牽制死等がその場で絵に出る。合成投球列には無いので触らない）。
+                    //（打席途中の盗塁死等がその場で絵に出る。合成投球列には無いので触らない）。
                     if (q.Live != null)
                     {
                         SetOuts(q.Live.Outs);
@@ -3929,13 +3817,6 @@ namespace KokoSim.Unity.Match
             }
 
             _t += Time.deltaTime * _speed;
-            // 打席途中の牽制の再生（issue #486）: 盗塁より先に解決する事象なので盗塁より先にチェックする。
-            if (_pickoffPlay != null)
-            {
-                RenderPickoffFrame();
-                if (_t > _pickoffEndAt + FinishGraceSeconds) FinishPickoffView();
-                return;
-            }
             // 打席途中の盗塁の再生（issue #485）: 打球（_current.Play）とは別プレーなので専用に回し、
             // 終わったら FinishPaView（次打席へ）ではなく打席の続きへ戻す（FinishStealView）。
             if (_stealPlay != null)
@@ -3966,7 +3847,7 @@ namespace KokoSim.Unity.Match
                 if (_t > _foulFieldEndAt + FinishGraceSeconds) FinishFoulFieldView();
                 return;
             }
-            // 打席途中の振り逃げの再生（issue #488）: 盗塁・牽制・暴投/捕逸の再生（あれば）が
+            // 打席途中の振り逃げの再生（issue #488）: 盗塁・暴投/捕逸の再生（あれば）が
             // すべて終わった後に連結されるので、最後にチェックする。
             if (_dropThirdStrikePlay != null)
             {
@@ -4008,7 +3889,7 @@ namespace KokoSim.Unity.Match
         private const double FinishGraceSeconds = 0.3;
 
         /// <summary>
-        /// 打席途中プレー（盗塁・牽制・暴投捕逸・振り逃げ）の打ち切り時刻を、3D守備カメラが
+        /// 打席途中プレー（盗塁・暴投捕逸・振り逃げ）の打ち切り時刻を、3D守備カメラが
         /// 全景へハードカットする時刻（<see cref="CameraPlanBuilder.WideStartTime"/>）より
         /// 確実に手前で止める（issue #522）。
         ///
@@ -4023,7 +3904,7 @@ namespace KokoSim.Unity.Match
         /// <para>⚠ 全景ハードカットは廃止した（issue field-view-cut-back-sooner ④・
         /// <see cref="DuelTuning.FieldReturnsToWide"/>）ので、この clamp が守っていた「全景の1コマ」
         /// はもう出ない。それでも残しているのは<b>打席途中プレーの尺そのもの</b>が
-        /// この値で決まっているため（外すと盗塁・牽制の再生が伸びる＝この issue が頼まれていない変更に
+        /// この値で決まっているため（外すと盗塁の再生が伸びる＝この issue が頼まれていない変更に
         /// なる）。旧挙動（FieldReturnsToWide=true）へ戻したときの保険も兼ねる。</para>
         /// </summary>
         private static double ClampBeforeWideCameraCut(double end, PlaybackPlay play)
@@ -4648,7 +4529,7 @@ namespace KokoSim.Unity.Match
                 // 盤面に張り付いたまま高速試合モードの間じゅう残る（EndGame の EndFieldPlay と同じ理由）。
                 // サヨナラの予約は先に畳む（EndFieldPlay が予約した場面をその場で始めてしまい、以後 Tick されず凍る）。
                 _duelRig?.EndWalkoffScene();
-                _duelRig?.EndDuelThrow();   // 盗塁・牽制の送球を対決ビューで見せている最中（守備ビューへ渡す前）に入った場合
+                _duelRig?.EndDuelThrow();   // 盗塁の送球を対決ビューで見せている最中（守備ビューへ渡す前）に入った場合
                 EndFieldPlay();
                 // 打席途中の再生状態も戻す。残すと戻った後の次の打席が前の打席の盗塁等を再生する。
                 ClearMidPaPlayState();
@@ -5969,10 +5850,10 @@ namespace KokoSim.Unity.Match
         /// <summary>3Dの守備ビューが走っているか。</summary>
         public bool FieldPlayActiveForCapture => FieldPlayActive;
 
-        /// <summary>スクショ用: 守備ビューで再生中のプレー。打席途中のプレー（ファウル・盗塁・牽制・暴投/捕逸等）を
+        /// <summary>スクショ用: 守備ビューで再生中のプレー。打席途中のプレー（ファウル・盗塁・暴投/捕逸等）を
         /// 先に見て、無ければ打席の打球（<c>_current.Play</c>）。撮影の節目はこのプレーの時刻で解く。</summary>
         public PlaybackPlay PlayingForCapture =>
-            _foulFieldPlay ?? _stealPlay ?? _pickoffPlay ?? _batteryMissPlay ?? _squeezeRundownPlay ?? _dropThirdStrikePlay
+            _foulFieldPlay ?? _stealPlay ?? _batteryMissPlay ?? _squeezeRundownPlay ?? _dropThirdStrikePlay
             ?? _current?.Play;
 
         /// <summary>スクショ用: <see cref="PlayingForCapture"/> の再生を閉じる時計[秒]（この時刻を過ぎたコマで閉じる）。
@@ -5981,7 +5862,6 @@ namespace KokoSim.Unity.Match
         public double PlayCloseAtForCapture =>
             (_foulFieldPlay != null ? _foulFieldEndAt
             : _stealPlay != null ? _stealEndAt
-            : _pickoffPlay != null ? _pickoffEndAt
             : _batteryMissPlay != null ? _batteryMissEndAt
             : _squeezeRundownPlay != null ? _squeezeRundownEndAt
             : _dropThirdStrikePlay != null ? _dropThirdStrikeEndAt
@@ -6071,17 +5951,16 @@ namespace KokoSim.Unity.Match
         /// 打球（<see cref="FieldPlayActiveForCapture"/>）とは別経路なので別の口で見る。</summary>
         public string MidPaPlayForCapture =>
             _stealPlay != null ? "steal"
-            : _pickoffPlay != null ? "pickoff"
             : _batteryMissPlay != null ? "battery-miss"
             : _foulFieldPlay != null ? "foul"
             : _squeezeRundownPlay != null ? "squeeze-rundown"
             : _dropThirdStrikePlay != null ? "drop-third"
             : null;
 
-        /// <summary>スクショ用: 再生中の打席途中プレーの結果テキスト（盗塁成功/盗塁死/牽制/牽制死/暴投・捕逸/振り逃げ）。
+        /// <summary>スクショ用: 再生中の打席途中プレーの結果テキスト（盗塁成功/盗塁死/暴投・捕逸/振り逃げ）。
         /// 種類（<see cref="MidPaPlayForCapture"/>）だけでは盗塁の成否＝タッチアウトの有無が分からない。</summary>
         public string MidPaPlayResultForCapture =>
-            _stealPlay?.Result ?? _pickoffPlay?.Result
+            _stealPlay?.Result
             ?? _batteryMissPlay?.Result ?? _squeezeRundownPlay?.Result ?? _dropThirdStrikePlay?.Result;
 
         /// <summary>スクショ用: 1球進行のいまの段（Idle/Window/Pitch/Play/Over）。
@@ -6176,7 +6055,7 @@ namespace KokoSim.Unity.Match
         /// 1.0 へ寄せて1打席で出す。強制した試合は <c>GameResult.HasForcedOutcomes</c> が立って
         /// digest・統計から自動的に外れるので、本番の帯には触れない。
         ///
-        /// ⚠ 走塁系（盗塁・牽制・重盗）は<b>走者一塁・二塁空き・その打席の初球</b>でしか効かない
+        /// ⚠ 走塁系（盗塁・重盗）は<b>走者一塁・二塁空き・その打席の初球</b>でしか効かない
         /// （<c>GameEngine</c> の <c>ForcesStealAttempt</c> の分岐）。打席の頭で予約すること。
         /// </summary>
         public void ForceNextForCapture(KokoSim.Engine.Debugging.ForcedOutcome outcome)

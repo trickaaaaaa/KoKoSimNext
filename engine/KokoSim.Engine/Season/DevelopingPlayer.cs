@@ -241,7 +241,7 @@ public sealed class DevelopingPlayer
 
     /// <summary>
     /// 投手センス（隠し能力・設計書01 §1.3・issue #1472）。生成時に球速の土台として引いた値をそのまま持つ
-    /// （<see cref="ProspectGenerator"/>）。効きは3つ: 配球の質・盗塁の読みと牽制（試合へ投影）／投手系能力の伸びやすさ
+    /// （<see cref="ProspectGenerator"/>）。効きは3つ: 配球の質・盗塁の読み（試合へ投影）／投手系能力の伸びやすさ
     /// （<see cref="DevelopmentModel"/>・打撃の才能とは独立）。練習では伸びない。表示Lv（物差し −Δ）で持つ。
     /// 選手画面の能力表には出さず、見極め（<see cref="InsightModel"/>）で推定が <see cref="PitcherSenseReading"/> に残る。
     /// </summary>

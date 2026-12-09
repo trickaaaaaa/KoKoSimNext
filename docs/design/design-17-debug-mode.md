@@ -350,7 +350,7 @@ public enum ForcedOutcome
     WildPitch, PassedBall, DroppedThirdStrike, FieldersChoice, Error, DoublePlay, TriplePlay,
     IntentionalWalk, Squeeze, Balk,
     // 走塁
-    StealSuccess, StealCaught, PickoffOut, DoubleSteal,
+    StealSuccess, StealCaught, DoubleSteal,   // 牽制死 PickoffOut は #2154 で外した
     // 試合状況
     EnterTieBreak, WalkOff,
 }

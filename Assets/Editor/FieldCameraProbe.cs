@@ -21,7 +21,7 @@ namespace KokoSim.Unity.EditorTools
     /// （<c>WorldToViewportPoint</c>）で被写体が枠に入っているかを 0.05秒刻みで数える
     /// ＝どの区間で誰が外れているかを数字で出す。</para>
     ///
-    /// <para>全プレー（打球7種・盗塁・牽制・振り逃げ・暴投）を同じ物差しで並べるのが要点。
+    /// <para>全プレー（打球7種・盗塁・振り逃げ・暴投）を同じ物差しで並べるのが要点。
     /// 暴投だけ直しても、他のプレーの構図が動いていたら退行なので、
     /// <b>変更の有無まで含めて1枚の表にする</b>（issue #566 の完了条件）。</para>
     ///
@@ -204,11 +204,9 @@ namespace KokoSim.Unity.EditorTools
                 Adapt(TimelineBuilder.BuildSteal(Guy("走一"), Catcher(), StealResult.Safe, c, field)), 0f);
             yield return ("⑨ 二盗（刺す）",
                 Adapt(TimelineBuilder.BuildSteal(Guy("走一"), Catcher(), StealResult.CaughtStealing, c, field)), 0f);
-            yield return ("⑩ 牽制（一塁・帰塁）",
-                Adapt(TimelineBuilder.BuildPickoff(Guy("走一"), Guy("投手"), "first", false, c, field)), 0f);
-            yield return ("⑪ 振り逃げ",
+            yield return ("⑩ 振り逃げ",
                 Adapt(TimelineBuilder.BuildDropThirdStrike(Guy("打者"), Catcher(), c, field)), 0f);
-            yield return ("⑫ 暴投・捕逸（一・三塁）",
+            yield return ("⑪ 暴投・捕逸（一・三塁）",
                 Adapt(TimelineBuilder.BuildBatteryMiss(Guy("走一"), null, Guy("走三"), Guy("投手"), Catcher(), c, field)), 0f);
         }
 
