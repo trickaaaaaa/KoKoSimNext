@@ -393,6 +393,27 @@ screens:
       - wait: 10
       - shot: 02-next-is-summer
 
+  # ── 春季地区大会（issue #1814）。春季県大会の上位校は、後始末から春季地区大会へ即座連鎖する ──
+  - id: spring-regional-1814
+    name: "春季県大会（出場）→上位で終わると春季地区大会へ連鎖→地区大会を消化→夏へ（神奈川＝関東・issue #1814）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - boost_roster: {level: 95, cap: 99}
+      - advance_to_kind: SpringRegional
+      - read: =GameSession.Current.Kind
+      - read: =GameSession.Current.Title
+      - read: =GameSession.Current.Field.Count
+      - read: =GameSession.Current.LastSpringPlacementIds
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-spring-regional-banner
+      - play_tournament: ""
+      - read: =GameSession.Current.InTournament
+      - read: =GameClock.Week
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 02-after-spring-regional
+
   # ── 指導者講習会（issue #1483）。冬のオフ（第42週）に出る質問（費用・今年のテーマ・効果）→ 選ぶ → 何を学んで何が上がったか ──
   - id: seminar-join-1483
     name: "指導者講習会の誘い→参加する（テーマの指導力が上がり部費が減る・結果行・issue #1483）"
