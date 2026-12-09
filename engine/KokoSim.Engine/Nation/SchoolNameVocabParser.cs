@@ -10,7 +10,8 @@ namespace KokoSim.Engine.Nation;
 ///   - 全行コメント（先頭が <c>#</c>）と空行は無視
 ///   - <c>key: [a, b, c]</c> のフロー・リスト（複数行に跨って良い＝括弧が閉じるまで連結）
 ///   - <c>key: 0.30</c> のスカラ（private_ratio）
-///   - <c>places_by_prefecture:</c> 直下の2字下げ <c>name: [..]</c>（name はローマ字県名 or 数値Id）
+///   - <c>places_by_prefecture:</c> 直下の2字下げ <c>name: [..]</c>（name はローマ字県名 or 数値Id）。
+///     もじり校名の <c>parody_private_by_prefecture:</c>／<c>parody_public_by_prefecture:</c> も同じ形（issue #2208）
 /// </summary>
 public static class SchoolNameVocabParser
 {
@@ -22,6 +23,8 @@ public static class SchoolNameVocabParser
         List<string>? publicSuffixes = null, privateStems = null, privateSuffixes = null, placePrefixes = null, excluded = null, excludedPublic = null;
         double? privateRatio = null;
         var places = new Dictionary<int, IReadOnlyList<string>>();
+        var parodyPrivate = new Dictionary<int, IReadOnlyList<string>>();
+        var parodyPublic = new Dictionary<int, IReadOnlyList<string>>();
 
         string? currentTop = null;
         foreach (var line in lines)
@@ -54,14 +57,20 @@ public static class SchoolNameVocabParser
                         break;
                 }
             }
-            else if (currentTop == "places_by_prefecture")
+            else if (currentTop is "places_by_prefecture" or "parody_private_by_prefecture" or "parody_public_by_prefecture")
             {
+                var target = currentTop switch
+                {
+                    "parody_private_by_prefecture" => parodyPrivate,
+                    "parody_public_by_prefecture" => parodyPublic,
+                    _ => places,
+                };
                 var id = int.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numeric)
                     ? numeric
                     : PrefectureNames.IdOf(key);
                 if (id < 0) continue; // 未知の県名は無視（フォールバックに委ねる）
                 var list = ParseList(value);
-                if (list.Count > 0) places[id] = list;
+                if (list.Count > 0) target[id] = list;
             }
         }
 
@@ -75,6 +84,8 @@ public static class SchoolNameVocabParser
             PlacesByPrefecture = places,
             ExcludedPrivateNames = excluded != null ? new HashSet<string>(excluded) : d.ExcludedPrivateNames,
             ExcludedPublicNames = excludedPublic != null ? new HashSet<string>(excludedPublic) : d.ExcludedPublicNames,
+            ParodyPrivateByPrefecture = parodyPrivate,
+            ParodyPublicByPrefecture = parodyPublic,
         };
     }
 
