@@ -2898,6 +2898,9 @@ public static partial class TimelineBuilder
     /// <paramref name="tagUp"/>＝犠飛のタッチアップの本塁送球。外野手の持ち替えは判定（<c>TagUpHomeParams</c>）と同じ
     /// 従来の秒のまま。それ以外の外野からの本塁送球は、判定の本塁レースと同じ持ち替え
     /// （<see cref="HomePlayResolver.OutfieldHomeHoldSeconds"/>・issue #1870 案A）で描く。
+    /// 矛盾ガードは球の到着でなく<b>タッチ完了</b>（到着＋<see cref="BaserunningCoefficients.HomeTagSeconds"/>）で見る
+    /// （issue #1870 案C）: セーフは球が少し先に着いてもタッチが走者の到着に間に合わない絵、アウトはタッチが走者の
+    /// 到着までに済む絵。
     /// </summary>
     public static PlayTimeline AppendBackHomeThrows(
         PlayTimeline timeline, FieldingPlay play, FieldGeometry field, double homeArriveAnchor, bool runnerOut,
@@ -2925,6 +2928,8 @@ public static partial class TimelineBuilder
         var transferFactor = new Players.FielderAttributes { Fielding = play.FielderFielding }
             .TransferFactor(c.TransferFieldingSlope, c.TransferFactorMin);
         var releaseAt = path.ReleaseAtSeconds;
+        // タッチ完了で判定と合わせる（issue #1870 案C）: 球の到着をこの時刻と比べれば、タッチ完了を走者の到着と比べたのと同じ。
+        var tagAnchor = homeArriveAnchor - c.HomeTagSeconds;
 
         // 中継: カットマン位置は陣形ルールが実際に配置した中継野手と同一座標ソースにする（#136）。
         // 陣形は送球先を知らず中継を二塁寄りに置くので、判定と同じ理論位置（捕球点→本塁の直線上）へ引き直す。
@@ -2946,7 +2951,7 @@ public static partial class TimelineBuilder
             var flat = LegSeconds(Distance(fieldPoint, Home), arm);
             var direct = HomePlayResolver.DirectThrowSeconds(Distance(fieldPoint, Home), arm, c);
             var directPlan = PlanThrowChain(
-                releaseAt, GuardAgainstVerdict(releaseAt + direct, releaseAt + direct, homeArriveAnchor, runnerOut),
+                releaseAt, GuardAgainstVerdict(releaseAt + direct, releaseAt + direct, tagAnchor, runnerOut),
                 direct, 0.0, 0.0, hasRelay: false,
                 VerdictLagCapsFor(play.FielderFielding, Distance(fieldPoint, Home), flat, 0.0, 0.0,
                     holdSeconds, c.RelayTransferSeconds, c));
@@ -2963,10 +2968,10 @@ public static partial class TimelineBuilder
         // アウトでは、失速で走者の到達に遅れる分だけ失速を詰める（等速より速くはしない）。
         var leg1 = HomePlayResolver.DirectThrowSeconds(Distance(fieldPoint, cutoff ?? Home), arm, c);
         if (runnerOut)
-            leg1 = Math.Max(leg1Flat, Math.Min(leg1, homeArriveAnchor - releaseAt - relayHold - leg2));
+            leg1 = Math.Max(leg1Flat, Math.Min(leg1, tagAnchor - releaseAt - relayHold - leg2));
         var physicalArrive = releaseAt + leg1 + relayHold + leg2;
         var homeArrive = GuardAgainstVerdict(
-            physicalArrive, releaseAt + leg1 + leg2, homeArriveAnchor, runnerOut);
+            physicalArrive, releaseAt + leg1 + leg2, tagAnchor, runnerOut);
         // 判定に合わせて遅れる分は、中継の内野手に全部持たせず外野手の握り替え・送球の球速・中継の握り替えへ散らす（issue #1854）
         var caps = VerdictLagCapsFor(
             play.FielderFielding, Distance(fieldPoint, cutoff ?? Home), leg1Flat,
@@ -2979,7 +2984,8 @@ public static partial class TimelineBuilder
             var weakLeg1 = HomePlayResolver.DirectThrowSeconds(
                 Distance(fieldPoint, cutoff ?? Home), new Players.FielderAttributes { ArmStrength = WeakFielderPhysical }.ThrowSpeedMps, c);
             caps = (caps with { Leg1Slowdown = Math.Max(0.0, weakLeg1 - leg1) }).Scaled(TagWaitSpreadScale);
-            homeArrive += TagWaitSpread(homeArrive, homeArriveAnchor, caps, cutoff is not null);
+            homeArrive += TagWaitSpread(homeArrive, homeArriveAnchor, caps, cutoff is not null,
+                Math.Max(TagWaitMinSeconds, c.HomeTagSeconds));
         }
         var plan = PlanThrowChain(releaseAt, homeArrive, leg1, leg2, relayHold, cutoff is not null, caps);
 
@@ -2991,7 +2997,8 @@ public static partial class TimelineBuilder
         var captions = new List<TimelineCaption>(timeline.Captions)
         {
             new(ball[ball.Count - (cutoff is null ? 1 : 2)].T0, "本塁へ突っ込む——送球！"),
-            new(homeArrive, runnerOut ? "タッチアウト！ 本塁で憤死" : "際どいセーフ、還った！"),
+            // セーフは球が走者より先に着くことがある（タッチが間に合わない）＝走者が還ってから言う。
+            new(runnerOut ? homeArrive : Math.Max(homeArrive, homeArriveAnchor), runnerOut ? "タッチアウト！ 本塁で憤死" : "際どいセーフ、還った！"),
         };
         // ダブルタッチアウト（issue #984）: 本塁で刺した後、球を持ったままの捕手が続く走者にもタッチした。
         // 新しい送球は無い（同じ球）＝2人目は走者レッグの終端（判定の到達時刻）に実況だけ足す。

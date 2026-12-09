@@ -137,10 +137,11 @@ public sealed class VerdictLagSplitTests
             .TransferFactor(c.TransferFieldingSlope, c.TransferFactorMin);
         var nominalHold = c.RelayTransferSeconds * transferFactor;
 
-        // 物理の到達 = 最速 + 握り替え。走者の到達を「物理 + lag − 0.2」に置く＝セーフ側のガードが lag ぶん遅らせる
+        // 物理の到達 = 最速 + 握り替え。走者の到達を「物理 + lag − 0.2 + タッチ秒」に置く＝セーフ側のガード（タッチ完了で
+        // 見る・issue #1870 案C）が lag ぶん遅らせる
         var physical = floor + nominalHold;
         var tl = TimelineBuilder.AppendBackHomeThrows(
-            baseTl, play, field, homeArriveAnchor: physical + lagSeconds - 0.20, runnerOut: false);
+            baseTl, play, field, homeArriveAnchor: physical + lagSeconds - 0.20 + c.HomeTagSeconds, runnerOut: false);
 
         var throws = tl.Ball.Where(b => b.Kind == BallSegmentKind.Throw).OrderBy(b => b.T0).ToList();
         Assert.Equal(2, throws.Count);
@@ -159,7 +160,7 @@ public sealed class VerdictLagSplitTests
 
         // 同じ入力なら同じ絵（乱数不使用）
         var again = TimelineBuilder.AppendBackHomeThrows(
-            baseTl, play, field, homeArriveAnchor: physical + lagSeconds - 0.20, runnerOut: false);
+            baseTl, play, field, homeArriveAnchor: physical + lagSeconds - 0.20 + c.HomeTagSeconds, runnerOut: false);
         Assert.Equal(tl.Ball.Select(b => (b.T0, b.T1)), again.Ball.Select(b => (b.T0, b.T1)));
     }
 }

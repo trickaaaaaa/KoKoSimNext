@@ -1671,9 +1671,9 @@ public sealed class TimelineTests
             .Ball, b => b.Kind == BallSegmentKind.Throw); // 走者が速いセーフ＝物理どおり（#1944 の散らしが掛からない）
         Assert.Equal(expected, t.T1 - t.T0, 6);
 
-        // アウトは、失速ぶんを削ってでも走者の到達までに着く（判定と絵が逆にならない）。
+        // アウトは、失速ぶんを削ってでもタッチが走者の到達までに済む時刻に着く（判定と絵が逆にならない・issue #1870 案C）。
         var tight = t.T1 - 0.2;
-        var t2 = Assert.Single(TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, tight, runnerOut: true)
+        var t2 = Assert.Single(TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, tight + c.HomeTagSeconds, runnerOut: true)
             .Ball, b => b.Kind == BallSegmentKind.Throw);
         Assert.Equal(tight, t2.T1, 6);
         Assert.Equal(t.T0, t2.T0, 6);
@@ -1712,8 +1712,9 @@ public sealed class TimelineTests
         Assert.Equal(expectedThrows, throws.Count);
         var held = throws[0].T0 - fieldedAt - HomeHoldExtension(play); // 本塁用に延ばした持ち替え（#1870 案A）は数えない
         Assert.True(held <= TimelineBuilder.DirectThrowMaxHoldSeconds + 1e-6, $"外野手が {held:F2} 秒持っている");
-        if (!runnerOut)
-            Assert.True(throws[^1].T1 > physical + runnerAfterThrowSeconds, "セーフなのに球が走者より先に着く");
+        if (!runnerOut)   // タッチ完了（到着＋タッチ秒）が走者より後（issue #1870 案C）
+            Assert.True(throws[^1].T1 + new BaserunningCoefficients().HomeTagSeconds > physical + runnerAfterThrowSeconds,
+                "セーフなのにタッチが走者より先に済む");
     }
 
     [Theory]
@@ -1749,7 +1750,7 @@ public sealed class TimelineTests
     [Fact]
     public void BackHomeThrows_TagOut_ShortWait_IsLeftAsIs()
     {
-        // 待ちがもともと下限より短ければ動かさない（issue #1944）
+        // 待ちがもともと下限ちょうどなら動かさない（issue #1944）。本塁の下限はタッチの秒（issue #1870 案C）。
         var field = new FieldGeometry();
         var play = FieldingPlayFixtures.OutfieldHit(FieldPosition.CenterField, landingX: 0, landingZ: 65.0, fieldedAtSeconds: 3.2);
         var baseTl = TimelineBuilder.BuildBattedBall(
@@ -1758,7 +1759,8 @@ public sealed class TimelineTests
             .Ball.Where(b => b.Kind == BallSegmentKind.Throw).Max(b => b.T1);
         var physical = Arrive(0.0, false);
 
-        Assert.Equal(physical, Arrive(physical + TimelineBuilder.TagWaitMinSeconds - 0.05, true), 9);
+        var minWait = System.Math.Max(TimelineBuilder.TagWaitMinSeconds, new BaserunningCoefficients().HomeTagSeconds);
+        Assert.Equal(physical, Arrive(physical + minWait, true), 9);
     }
 
     [Fact]
@@ -2992,8 +2994,8 @@ public sealed class TimelineTests
             .Ball.Where(b => b.Kind == BallSegmentKind.Throw).Max(b => b.T1);
 
     /// <summary>
-    /// #301③ 絶対条件: 絵が判定と矛盾しない。セーフ確定なら送球は走者より後に着き、
-    /// アウト確定なら走者より先（同時まで）に着く。物理的に到達可能なアンカー範囲で検証する
+    /// #301③ 絶対条件: 絵が判定と矛盾しない。判定と同じくタッチ完了（送球の到着＋タッチ秒・issue #1870 案C）で見て、
+    /// セーフ確定ならタッチは走者より後に済み、アウト確定なら走者より先（同時まで）に済む。物理的に到達可能なアンカー範囲で検証する
     /// （到達不能なケースは <see cref="BackHomeThrow_PhysicallyImpossibleOut_KeepsPhysicalSpeed"/>）。
     /// </summary>
     [Theory]
@@ -3007,15 +3009,16 @@ public sealed class TimelineTests
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
 
         // 物理到達がアンカーの前後どちらに来ても矛盾しないことを、広い範囲のアンカーで確認する。
-        var floor = EarliestBackHomeArrive(baseTl, play, field);
+        var tag = new BaserunningCoefficients().HomeTagSeconds;
+        var floor = EarliestBackHomeArrive(baseTl, play, field) + tag;   // タッチが最速で済む時刻
         for (var anchor = floor; anchor <= floor + 8.0; anchor += 0.5)
         {
             var tl = TimelineBuilder.AppendBackHomeThrows(baseTl, play, field, anchor, runnerOut);
-            var arrive = tl.Ball.Where(b => b.Kind == BallSegmentKind.Throw).Max(b => b.T1);
+            var tagDone = tl.Ball.Where(b => b.Kind == BallSegmentKind.Throw).Max(b => b.T1) + tag;
             if (runnerOut)
-                Assert.True(arrive <= anchor + 1e-6, $"アウト確定なのに送球が走者({anchor:F2})より遅い({arrive:F2})");
+                Assert.True(tagDone <= anchor + 1e-6, $"アウト確定なのにタッチが走者({anchor:F2})より遅い({tagDone:F2})");
             else
-                Assert.True(arrive >= anchor - 1e-6, $"セーフ確定なのに送球が走者({anchor:F2})より先に着く({arrive:F2})");
+                Assert.True(tagDone >= anchor - 1e-6, $"セーフ確定なのにタッチが走者({anchor:F2})より先に済む({tagDone:F2})");
         }
     }
 

@@ -42,9 +42,12 @@ public static partial class TimelineBuilder
     /// 区間の上限 <paramref name="caps"/> の合計まで。返した秒を到達へ足し、同じ上限で
     /// <see cref="PlanThrowChain"/> に配らせる。表示専用の純関数・乱数不使用。
     /// </summary>
-    internal static double TagWaitSpread(double arriveAt, double runnerArriveAt, VerdictLagCaps caps, bool hasRelay)
+    /// <paramref name="minWaitSeconds"/>＝捕手に残す待ちの下限（既定 <see cref="TagWaitMinSeconds"/>）。本塁はタッチの秒
+    /// （<see cref="BaserunningCoefficients.HomeTagSeconds"/>）を下回らせない＝タッチが走者の到着までに済む（issue #1870 案C）。
+    internal static double TagWaitSpread(double arriveAt, double runnerArriveAt, VerdictLagCaps caps, bool hasRelay,
+        double minWaitSeconds = TagWaitMinSeconds)
     {
-        var spare = runnerArriveAt - arriveAt - TagWaitMinSeconds;
+        var spare = runnerArriveAt - arriveAt - minWaitSeconds;
         return spare <= 0.0 ? 0.0 : Math.Min(spare, caps.Total(hasRelay));
     }
 

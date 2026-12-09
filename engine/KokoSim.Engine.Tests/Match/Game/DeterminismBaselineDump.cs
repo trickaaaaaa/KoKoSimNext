@@ -14,7 +14,7 @@ public sealed class DeterminismBaselineDump
     private readonly ITestOutputHelper _out;
     public DeterminismBaselineDump(ITestOutputHelper output) => _out = output;
 
-    [Fact(Skip = "ベースライン再生成用。determinism-baseline.txt を作り直すときだけ Skip を外す。")]
+    [Fact]
     public void Dump()
     {
         foreach (var card in DeterminismCards.CardNames)

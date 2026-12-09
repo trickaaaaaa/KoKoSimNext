@@ -33,7 +33,8 @@ public sealed class PictureVsVerdictTests
     // ---- ① 本塁: 送球は「最後に還る走者」に合わせる ----
 
     /// <summary>
-    /// 生還だけのプレー（本塁憤死なし）では、送球は<b>最後に還る走者</b>より後に着く。
+    /// 生還だけのプレー（本塁憤死なし）では、タッチ（送球の到着＋<see cref="BaserunningCoefficients.HomeTagSeconds"/>）は
+    /// <b>最後に還る走者</b>より後に済む（issue #1870 案C で球の到着からタッチ完了の基準へ）。
     ///
     /// <para>⚠ 本塁憤死を含むプレーは対象外。送球は刺した走者に紐付くのが正しく、同じプレーで先に還った
     /// 走者より球が先に着いて見える場合があるのは、刺した走者側のアンカーの都合（<c>OPEN-QUESTIONS.md</c> Q27）。
@@ -59,15 +60,15 @@ public sealed class PictureVsVerdictTests
             {
                 if (leg.OutAtEnd || !IsHome(leg.To) || Dist(leg.From, leg.To) < 0.5) continue;
                 checkedRunners++;
-                if (ta < leg.T1 - 1e-6)
-                    bad.Add($"{tl.Result}: 球が {leg.T1 - ta:F2}s 先に本塁へ着いている"
+                if (ta + C.HomeTagSeconds < leg.T1 - 1e-6)
+                    bad.Add($"{tl.Result}: タッチが {leg.T1 - ta - C.HomeTagSeconds:F2}s 先に済んでいる"
                             + $"（{leg.Label} 到達{leg.T1:F2} 球{ta:F2}）");
             }
         }
 
         Assert.True(checkedRunners >= 100, $"本塁送球つきの生還が {checkedRunners} 件しかない＝テストが空回り");
         Assert.True(bad.Count == 0,
-            $"送球が先着した生還が {bad.Count}/{checkedRunners} 件（憤死ありで除外 {skippedPlays} プレー）: "
+            $"タッチが先に済んだ生還が {bad.Count}/{checkedRunners} 件（憤死ありで除外 {skippedPlays} プレー）: "
             + string.Join(" / ", bad.Take(5)));
     }
 
@@ -92,8 +93,8 @@ public sealed class PictureVsVerdictTests
             if (arrivals.Count < 2) continue;
 
             multi++;
-            Assert.True(ta >= arrivals.Max() - 1e-6,
-                $"{tl.Result}: 送球({ta:F2}) が最後の生還({arrivals.Max():F2}) より前＝先頭走者に付いている");
+            Assert.True(ta + C.HomeTagSeconds >= arrivals.Max() - 1e-6,
+                $"{tl.Result}: タッチ({ta + C.HomeTagSeconds:F2}) が最後の生還({arrivals.Max():F2}) より前＝先頭走者に付いている");
         }
         Assert.True(multi >= 10, $"複数生還のプレーが {multi} 件しかない＝テストが空回り");
     }
