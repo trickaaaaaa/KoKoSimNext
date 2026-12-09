@@ -32,6 +32,17 @@ public sealed record SchoolNameVocab
     /// <c>tools/check-real-school-names.py</c> が出す。
     /// </summary>
     public IReadOnlyCollection<string> ExcludedPublicNames { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// もじり校名（issue #2208）。県（Prefecture.Id）ごとの私立の名前（「高校」は付けない）。全国を作ったあと、
+    /// 県の強さ上位の私立校に表の順で当てる（<see cref="NationGenerator"/>）。無い県は差し替えない。
+    /// </summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<string>> ParodyPrivateByPrefecture { get; init; }
+        = new Dictionary<int, IReadOnlyList<string>>();
+
+    /// <summary>もじり校名の公立版（<see cref="ParodyPrivateByPrefecture"/> と同じ使い方・issue #2208）。</summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<string>> ParodyPublicByPrefecture { get; init; }
+        = new Dictionary<int, IReadOnlyList<string>>();
 }
 
 /// <summary>校名ジェネレータ。公立=地名＋特徴、私立=語幹＋接尾。乱数は注入（決定論）。</summary>

@@ -31,6 +31,16 @@ public sealed class School
     /// <summary>作ったとき（全国生成・転任で追加）の名前。改名を取り消すとこれに戻る。</summary>
     public string GeneratedName { get; private set; } = "";
 
+    /// <summary>
+    /// 生成時の名前ごと差し替える（全国生成の後段だけが使う・issue #2208 のもじり校名）。改名（<see cref="Rename"/>）と違い、
+    /// 「元に戻す」の戻り先もこの名前になる。
+    /// </summary>
+    internal void ReplaceGeneratedName(string fullName)
+    {
+        _name = fullName;
+        GeneratedName = fullName;
+    }
+
     /// <summary>改名する（issue #946）。null なら生成時の名前に戻す。</summary>
     public void Rename(string? fullName) => _name = string.IsNullOrEmpty(fullName) ? GeneratedName : fullName;
     public required int PrefectureId { get; init; }

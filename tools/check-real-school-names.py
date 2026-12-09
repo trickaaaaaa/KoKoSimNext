@@ -35,7 +35,7 @@ def parse_vocab(text):
         if depth <= 0:
             lines.append(buf)
             depth = 0
-    top, flat, places = None, {}, set()
+    top, flat, places, parody = None, {}, set(), set()
     for line in lines:
         indent = len(line) - len(line.lstrip(" "))
         key, _, value = line.strip().partition(":")
@@ -47,7 +47,9 @@ def parse_vocab(text):
             flat[key] = items
         elif top == "places_by_prefecture":
             places.update(items)
-    return flat, places
+        elif top in ("parody_private_by_prefecture", "parody_public_by_prefecture"):
+            parody.update(items)
+    return flat, places, parody
 
 
 def candidates(raw):
@@ -57,6 +59,9 @@ def candidates(raw):
     s = TAIL.sub("", s)
     out = {s}
     bare = PREFECTURE.sub("", s)
+    # 「鹿児島県立〇〇」「東京都立〇〇」は県名を外すと「立〇〇」が残る＝設置者の「立」も落とす（issue #2208 で発見）。
+    if bare != s and bare.startswith("立"):
+        bare = bare[1:]
     out.add(bare)
     out.add(OWNER.sub("", bare))
     out.add(OWNER.sub("", s))
@@ -72,7 +77,7 @@ def main():
         print(f"実在校名の一覧が無い: {a.list}\n非公開リポジトリ KoKoSimNext-assets の school-names/real-high-schools.txt を置くか --list で指す", file=sys.stderr)
         return 2
 
-    flat, places = parse_vocab(open(a.yaml, encoding="utf-8").read())
+    flat, places, parody = parse_vocab(open(a.yaml, encoding="utf-8").read())
     places.update(flat.get("place_prefixes", []))
     pub_suffixes = flat.get("public_suffixes", [])
     public = {p + s for p in places for s in pub_suffixes
@@ -95,7 +100,12 @@ def main():
         print("\n# excluded_public_names に足す:\n" + ", ".join(new_pub))
     if new_pri:
         print("\n# excluded_private_names に足す:\n" + ", ".join(new_pri))
-    return 1 if (new_pub or new_pri) else 0
+    # もじり校名（issue #2208）は除外リストで避けられない（表に直接書いた名前）＝当たったら表の名前を替える。
+    hit_parody = sorted(parody & real)
+    print(f"もじり校名: {len(parody)} 名のうち実在と一致 {len(hit_parody)}")
+    if hit_parody:
+        print("\n# もじり校名の表（parody_*_by_prefecture）で替える:\n" + ", ".join(hit_parody))
+    return 1 if (new_pub or new_pri or hit_parody) else 0
 
 
 if __name__ == "__main__":

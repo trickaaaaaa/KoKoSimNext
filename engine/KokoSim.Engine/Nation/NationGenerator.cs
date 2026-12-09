@@ -130,13 +130,53 @@ public static class NationGenerator
             districtWeights?.TryGetValue(pref.Id, out weights);
             // 校名は県内でユニーク（同一県の大会・プレビューで同名校が並ばない）。県をまたぐ重複は許容（実在同様）。
             var usedNames = new HashSet<string>();
+            var first = schools.Count;
             for (var j = 0; j < pref.SchoolCount; j++)
             {
                 schools.Add(CreateSchool(id++, pref.Id, vocab, coeff, rng, usedNames, districtCount, weights));
             }
+            ApplyParodyNames(schools.GetRange(first, schools.Count - first), pref.Id, vocab, usedNames);
         }
 
         return new Nation(prefectures, schools);
+    }
+
+    /// <summary>もじり校名を当てる県内の上位校の数（issue #2208・2026-12-08 オーナー決定「各県1〜2校」）。</summary>
+    internal const int ParodyTopCount = 2;
+
+    /// <summary>
+    /// もじり校名（issue #2208）。県の学校を作り終えたあと、強さの上位 <see cref="ParodyTopCount"/> 校を強い順に見て、
+    /// その学校の区分（公立/私立）に合う名前を表の順に当てる。区分は書き換えない＝合う名前が残っていなければ差し替えない
+    /// （2026-12-09 オーナー決定・案A）。乱数は引かない＝強さ・名声・校風・地区・試合の指紋は変わらない。
+    /// 県内の重複判定（<paramref name="usedNames"/>）にも入れ、県内で同じ名前を作らない。
+    /// </summary>
+    private static void ApplyParodyNames(List<School> prefSchools, int prefId, SchoolNameVocab vocab, HashSet<string> usedNames)
+    {
+        vocab.ParodyPrivateByPrefecture.TryGetValue(prefId, out var privateNames);
+        vocab.ParodyPublicByPrefecture.TryGetValue(prefId, out var publicNames);
+        if ((privateNames is null || privateNames.Count == 0) && (publicNames is null || publicNames.Count == 0)) return;
+
+        var top = prefSchools
+            .OrderByDescending(s => s.Strength)
+            .ThenBy(s => s.Id)
+            .Take(ParodyTopCount);
+        int nextPrivate = 0, nextPublic = 0;
+        foreach (var school in top)
+        {
+            var isPrivate = school.Establishment == Establishment.Private;
+            var names = isPrivate ? privateNames : publicNames;
+            if (names is null) continue;
+            ref var next = ref isPrivate ? ref nextPrivate : ref nextPublic;
+            while (next < names.Count)
+            {
+                var full = names[next++] + "高校";
+                if (usedNames.Contains(full)) continue;
+                usedNames.Remove(school.Name);
+                usedNames.Add(full);
+                school.ReplaceGeneratedName(full);
+                break;
+            }
+        }
     }
 
     // 実在の慣例に沿う地名接尾（語彙が尽きたときの一意化に使う。〇〇東・〇〇西…）。
