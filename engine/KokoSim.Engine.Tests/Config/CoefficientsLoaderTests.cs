@@ -173,7 +173,7 @@ public sealed class CoefficientsLoaderTests
 
         // 本塁クロスプレー係数（F2, 設計書12 §3）が YAML から実際に束縛される
         // （IgnoreUnmatchedProperties のため綴り違いは黙って既定値になる＝ここで実値を固定して検出する）。
-        Assert.Equal(1.41, bundle.Baserunning.HomeSuccessBias, 6);   // #316 で 2.00→1.57、issue #1139 で HomeTagSeconds+0.16 を引いて 1.41
+        Assert.Equal(1.24, bundle.Baserunning.HomeSuccessBias, 6);   // #316 で 2.00→1.57、issue #1139 で HomeTagSeconds+0.16 を引いて 1.41、issue #1870 案C で +0.17 を引いて 1.24
         Assert.Equal(0.25, bundle.Baserunning.HomeMarginScale, 6);
         // 走者の物理（Issue #316）: 打者走者側（fielding）と同値でなければならない。
         Assert.Equal(1.15, bundle.Baserunning.RunnerTopSpeedFactor, 6);

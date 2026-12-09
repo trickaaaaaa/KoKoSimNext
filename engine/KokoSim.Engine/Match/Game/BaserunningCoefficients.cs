@@ -480,8 +480,11 @@ public sealed record BaserunningCoefficients
     /// <summary>本塁でのタッチ[s]（捕手がグラブを走者へ下ろすまでの遅れ。本塁は捕手のブロック体勢が絡むぶん
     /// 他塁よりやや長め）。issue #1139: 0.10→0.28（フォース・従来の0.10〜0.12と区別）。
     /// <see cref="HomeSuccessBias"/> と <see cref="TagUpSuccessBias"/>（本塁を共有）を増分(0.16)ぶん差し引いて
-    /// margin（＝帯）を不変に保つ（#316と同じ作法）。</summary>
-    public double HomeTagSeconds { get; init; } = 0.28;
+    /// margin（＝帯）を不変に保つ（#316と同じ作法）。
+    /// issue #1870 案C（2026-12-09 オーナー決定）: 0.28→0.45（ブロック・スイープタッチの現実の長さ 0.4〜0.5 の中央）。
+    /// 増分(0.17)を <see cref="HomeSuccessBias"/>・<see cref="OutfieldHomeSuccessBias"/>・<see cref="TagUpSuccessBias"/>
+    /// から同じだけ引いて margin は不変。絵の矛盾ガードも球の到着でなくタッチ完了（到着＋この秒）で見る。</summary>
+    public double HomeTagSeconds { get; init; } = 0.45;
     /// <summary>margin→生還確率の logistic 幅[s]。</summary>
     public double HomeMarginScale { get; init; } = 0.25;
     /// <summary>生還確率バイアス[s]（憤死頻度・得点帯を現実値へ寄せる校正項）。
@@ -490,14 +493,16 @@ public sealed record BaserunningCoefficients
     /// 吸収していたぶんを差し引いて 2.00 → 1.57（実測に合わせたのではなく、直した秒数をそのまま引いた値）。
     /// Issue #1139 で <see cref="HomeTagSeconds"/> を 0.12→0.28（+0.16）にした分をさらに差し引いて 1.57 → 1.41
     /// （同じ作法＝直した秒数をそのまま引く。margin は不変＝帯は動かない）。
-    /// Heavy 実測: 本塁憤死 0.324–0.338/試合・得点 6.64–6.66/チーム（いずれも帯内）。</summary>
-    public double HomeSuccessBias { get; init; } = 1.41;
+    /// Heavy 実測: 本塁憤死 0.324–0.338/試合・得点 6.64–6.66/チーム（いずれも帯内）。
+    /// issue #1870 案C で <see cref="HomeTagSeconds"/> を 0.28→0.45（+0.17）にした分を引いて 1.41 → 1.24（同じ作法）。</summary>
+    public double HomeSuccessBias { get; init; } = 1.24;
     /// <summary>
-    /// 外野で処理した球の本塁レースの校正項[s]（issue #1870 案A）。<see cref="HomeSuccessBias"/>（1.41）から、
+    /// 外野で処理した球の本塁レースの校正項[s]（issue #1870 案A）。<see cref="HomeSuccessBias"/> から、
     /// 外野手の持ち替えを <see cref="HomeThrowHoldSeconds"/> へ延ばした分（1.00−0.60＝0.40）を引いた値。
     /// 内野ゴロの本塁・スクイズは <see cref="HomeSuccessBias"/> のまま（2026-12-09 オーナー決定＝外野専用に分ける）。
+    /// 案C のタッチ秒の増分(0.17)も同じく引いて 1.01 → 0.84。
     /// </summary>
-    public double OutfieldHomeSuccessBias { get; init; } = 1.01;
+    public double OutfieldHomeSuccessBias { get; init; } = 0.84;
     /// <summary>ゴロ凡打で三塁走者が本塁を狙う際の追加スタート遅延[s]（G1, 設計書12 §4）。
     /// ヒットの走者(既に進行中)と違い、打球を読んでから走り出すぶん遅い＝内野前進で刺せる余地を作る。
     /// 1.55 で「内野前進は生還率を抑える(通常より下)＝AIの前進判断が正しく報われる」。</summary>
@@ -690,8 +695,10 @@ public sealed record BaserunningCoefficients
     /// Heavy 実測で校正（Issue #90）: 1.50 で 得点≈5.1/チーム・本塁憤死≈0.365/試合（帯内）かつ球質タイプの
     /// 実戦バランス中立（Archetypes_AreBalanceNeutral_InActualGames）を維持。
     /// Issue #1139 で本塁タッチ秒を共有する <see cref="HomeTagSeconds"/> を 0.12→0.28（+0.16）にした分を
-    /// さらに差し引いて 1.50 → 1.34（同じ作法。margin は不変＝帯は動かない）。</summary>
-    public double TagUpSuccessBias { get; init; } = 1.34;
+    /// さらに差し引いて 1.50 → 1.34（同じ作法。margin は不変＝帯は動かない）。
+    /// issue #1870 案C で <see cref="HomeTagSeconds"/> を 0.28→0.45（+0.17）にした分も引いて 1.34 → 1.17
+    /// （タッチアップの下駄そのものは #2225 で扱う）。</summary>
+    public double TagUpSuccessBias { get; init; } = 1.17;
 
     // === 犠飛以外のタッチアップ（一塁→二塁 / 二塁→三塁, design-14 P3-11）===
     // 犠飛（三塁→本塁）と同じ機構を目標塁だけ替えて使う（走者の式・幅は共有し、塁固有はバイアスだけ分離）。

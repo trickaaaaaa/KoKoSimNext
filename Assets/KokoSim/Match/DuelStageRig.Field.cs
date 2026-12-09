@@ -2461,11 +2461,15 @@ namespace KokoSim.Unity.Match
                 float t1;
                 bool outAtEnd, closeCall, force;
                 if (!RunnerFinal(r, out t1, out outAtEnd, out closeCall, out force, out _)) continue;
-                if (!outAtEnd || force) continue;              // フォースのアウトは演技を変えない（#417）
+                if (force) continue;                           // フォースのアウトは演技を変えない（#417）
                 if (IsBatterArrivingAtFirst(r)) continue;      // 一塁は常に駆け抜け（#443）
 
                 var last = r.Segs[r.Segs.Count - 1];
                 var bag = new Vector2((float)last.To.X, (float)last.To.Y);
+                // 本塁のセーフで球が走者より先に着いた（issue #1870 案C）: 判定はタッチ完了（捕球＋タッチ秒）で見るので、
+                // 捕手はタッチにいくが走者の到着に間に合わない。それ以外のセーフはタッチの芝居を作らない。
+                bool lateTag = !outAtEnd;
+                if (lateTag && bag.magnitude > HomeBagRadiusM) continue;
 
                 // その塁で球を受けた野手を捕球の予定表から引く（時刻が t1 に最も近いもの）。
                 int best = -1;
@@ -2475,6 +2479,7 @@ namespace KokoSim.Unity.Match
                     var c = _catchEvents[i];
                     if (!HoldsBall(c.Kind)) continue;          // 球を持っていない＝タッチしにいけない
                     if (c.TCatch > t1 + 1e-3f) continue;       // タッチより後に捕る球は関係ない
+                    if (lateTag && c.TCatch >= t1) continue;   // セーフで球が走者より後なら、タッチにいく間が無い
                     var d = new Vector2(c.Point.x, c.Point.z) - bag;
                     if (d.magnitude > TagReceiverRadiusM) continue;
                     float dtc = t1 - c.TCatch;
@@ -2487,7 +2492,16 @@ namespace KokoSim.Unity.Match
                 // 球を持ってからタッチまでの猶予。足りなければ再生倍率で詰める（頭出しは負にしない）。
                 float avail = Mathf.Max(1e-3f, t1 - recv.TCatch);
                 float tTag = t1, tagStart, rate, head = 0f;
-                if (recv.ScatterShown && firstTagOnCatch)
+                if (lateTag)
+                {
+                    // タッチの瞬間＝捕球＋判定のタッチ秒。走者の到着より後でなければ（＝間に合う）芝居を作らない。
+                    tTag = recv.TCatch + HomeTagSecondsF;
+                    if (tTag <= t1) continue;
+                    rate = Mathf.Clamp(DefenderTagOut.Moment / HomeTagSecondsF, 1f, TagMaxRate);
+                    tagStart = tTag - DefenderTagOut.Moment / rate;
+                    _tagRateMax = Mathf.Max(_tagRateMax, DefenderTagOut.Moment / HomeTagSecondsF);
+                }
+                else if (recv.ScatterShown && firstTagOnCatch)
                 {
                     // 逸れを捕る形を見せてからタッチへ移る（issue #979）。タッチの収録で上書きすると、捕る形が
                     // 絵に出る前に消える（猶予は TagSeconds＝盗塁0.22s・三塁0.22s 程度しかなく、倍率を上げて詰めると捕球の前から始まる）。
@@ -4164,6 +4178,14 @@ namespace KokoSim.Unity.Match
 
         /// <summary>タッチの形を見せてから待機へ戻るまでの据え置き[s]（捕球の <c>CatchHoldSeconds</c> と同型）。</summary>
         private const float TagHoldSeconds = 0.45f;
+
+        /// <summary>本塁でタッチする間[s]＝判定のタッチ秒（実ゲームは C#既定で走る＝<c>data/coefficients.yaml</c> の
+        /// <c>home_tag_seconds</c> と同じ値）。セーフで球が先に着いた本塁で、間に合わないタッチの時刻を決める（issue #1870 案C）。</summary>
+        private static readonly float HomeTagSecondsF =
+            (float)new KokoSim.Engine.Match.Game.BaserunningCoefficients().HomeTagSeconds;
+
+        /// <summary>レッグの終点を本塁と見なす半径[m]（本塁は原点）。</summary>
+        private const float HomeBagRadiusM = 0.5f;
 
         /// <summary>
         /// タッチの受け手が球を持ってからタッチするまでに使える時間が <see cref="TagOutAnchor.Moment"/> に

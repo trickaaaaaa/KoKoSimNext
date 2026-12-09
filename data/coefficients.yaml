@@ -829,14 +829,14 @@ baserunning:
   throw_scatter_short_hop_sec_per_cm: 0.0015
   throw_scatter_catching_relief_slope: 0.004
   throw_scatter_catching_relief_min_factor: 0.60
-  home_tag_seconds: 0.28                      # issue #1139: 0.12→0.28（捕手ブロック込みでやや長め）。home_success_bias/tag_up_success_bias を増分(0.16)差し引いてmargin不変
+  home_tag_seconds: 0.45                      # issue #1139: 0.12→0.28（捕手ブロック込みでやや長め）。issue #1870 案C: 0.28→0.45（ブロック・スイープタッチの現実の長さ）。どちらも home_success_bias/outfield_home_success_bias/tag_up_success_bias から増分を差し引いてmargin不変
   home_grounder_start_delay_seconds: 1.55    # ゴロ凡打の三塁走者は打球を読んでから走る＝遅い(G1)
   # 通常守備（G1）で三塁走者の生還見込み(P_r3_safe)がこれを超えたら守備は本塁を狙わず一塁で確実に打者を取る
   # （1点は渡すが追加アウトのリスクを負わない。issue #1788・design-12 §4.6）。これ以下なら本塁へ投げて勝負する。
   normal_depth_home_throw_max_runner_success: 0.70
   home_margin_scale: 0.25                    # margin→生還確率のlogistic幅
-  home_success_bias: 1.41                    # #316: 走者の加速をモデル化した分(-0.43s)を引いて 2.00→1.57。issue #1139: home_tag_secondsの増分(+0.16)をさらに引いて 1.57→1.41
-  outfield_home_success_bias: 1.01           # issue #1870 案A: 外野で処理した球の本塁レースの校正項。home_success_bias から持ち替えの延び(1.00−0.60)を引いた値＝margin不変。内野ゴロの本塁・スクイズは home_success_bias のまま
+  home_success_bias: 1.24                    # #316: 走者の加速をモデル化した分(-0.43s)を引いて 2.00→1.57。issue #1139: home_tag_secondsの増分(+0.16)をさらに引いて 1.57→1.41。issue #1870 案C: タッチ秒の増分(+0.17)を引いて 1.41→1.24
+  outfield_home_success_bias: 0.84           # issue #1870 案A: 外野で処理した球の本塁レースの校正項。home_success_bias から持ち替えの延び(1.00−0.60)を引いた値＝margin不変。内野ゴロの本塁・スクイズは home_success_bias のまま。案C: タッチ秒の増分(+0.17)も引いて 1.01→0.84
   # 本塁でのダブルタッチアウト（issue #984, OPEN-QUESTIONS Q27選択肢2, 監督決定2026-11-15）: 1人目を本塁で
   # 刺した直後、同じボールを持った捕手がそのまま2人目にもタッチできるかを物理層で解く。新しい送球は
   # 引かない＝守備所要は「1人目のタッチ完了時刻（送球到達＋タッチと1人目の到達の遅い方）＋切り替え秒」だけ
@@ -896,7 +896,7 @@ baserunning:
   # 犠飛のタッチアップ（Issue #90, 設計書12 §3.5）: 走者は捕球時刻にスタート（二次リードなし＝全塁間27.4mを走る）、
   # 守備も同じ捕球時刻から送球＝共通起点が捕球時刻。深い外野フライは送球が長く生還、浅いフライは自重/憤死。
   tag_up_margin_scale: 0.40                   # margin→生還確率のlogistic幅（本塁クロスプレーより広め＝深さ・肩を効かせる）
-  tag_up_success_bias: 1.34                   # 生還率・本塁憤死頻度を現実値へ校正（Heavy実測, Issue #90。球質タイプ中立を維持）。issue #1139: home_tag_secondsの増分(+0.16)を引いて 1.50→1.34
+  tag_up_success_bias: 1.17                   # 生還率・本塁憤死頻度を現実値へ校正（Heavy実測, Issue #90。球質タイプ中立を維持）。issue #1139: home_tag_secondsの増分(+0.16)を引いて 1.50→1.34。issue #1870 案C: タッチ秒の増分(+0.17)を引いて 1.34→1.17
   # 犠飛以外のタッチアップ（一塁→二塁 / 二塁→三塁, design-14 P3-11）: 置換前は両方とも
   # productive_out_advance_prob の18%固定で深さ・肩・走力を見ていなかった（浅いライトフライでも一塁走者が
   # 18%で二塁へ）。塁ごとに送球距離が大きく違うため、本塁用の tag_up_success_bias(1.34) は流用せず塁固有に持つ。

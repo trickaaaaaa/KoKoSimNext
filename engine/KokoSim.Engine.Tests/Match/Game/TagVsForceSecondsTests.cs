@@ -26,21 +26,22 @@ public sealed class TagVsForceSecondsTests
         // タッチ系の秒数（issue #1139 で分離）: いずれもフォースの基準0.10秒より長く、目安0.2〜0.3秒に収まる。
         // 盗塁の二塁タッチ(tag_seconds)だけは+0.03（目安より控えめ）に留めている＝盗塁は steal_success_bias で
         // 増分を打ち消せない（打ち消すと「送球が先着した絵なのにセーフ」が戻る、XMLコメント参照）ため、
+        // 本塁だけは捕手のブロック・スイープタッチの長さとして 0.4〜0.5秒（issue #1870 案C・2026-12-09 オーナー決定で 0.45）。
         // 増分がそのまま帯・感度テストへ効く。+0.10だとSteal_LeagueAverage_IsPlausible（0.30-0.60）を0.608で
         // 超え、+0.06でもHeavyのdouble_steal_third_break_per_gameとAbilitySensitivityTestsのmental/defenseを
         // 割るため、「タッチ>フォース」を満たす最小限の+0.03に留めた（TagSeconds のXMLコメント参照）。
-        foreach (var (name, tagSeconds, min) in new[]
+        foreach (var (name, tagSeconds, min, max) in new[]
                  {
-                     ("tag_seconds（盗塁の二塁タッチ）", C.TagSeconds, 0.11),
-                     ("third_tag_seconds（一塁→三塁）", C.ThirdTagSeconds, 0.18),
-                     ("advance_tag_seconds（ゴロ進塁打の二塁→三塁）", C.AdvanceTagSeconds, 0.18),
-                     ("second_tag_seconds（3-6のタッチ併殺）", C.SecondTagSeconds, 0.18),
-                     ("doubled_off_tag_seconds（帰塁）", C.DoubledOffTagSeconds, 0.18),
-                     ("home_tag_seconds（本塁クロスプレー）", C.HomeTagSeconds, 0.18),
+                     ("tag_seconds（盗塁の二塁タッチ）", C.TagSeconds, 0.11, 0.32),
+                     ("third_tag_seconds（一塁→三塁）", C.ThirdTagSeconds, 0.18, 0.32),
+                     ("advance_tag_seconds（ゴロ進塁打の二塁→三塁）", C.AdvanceTagSeconds, 0.18, 0.32),
+                     ("second_tag_seconds（3-6のタッチ併殺）", C.SecondTagSeconds, 0.18, 0.32),
+                     ("doubled_off_tag_seconds（帰塁）", C.DoubledOffTagSeconds, 0.18, 0.32),
+                     ("home_tag_seconds（本塁クロスプレー）", C.HomeTagSeconds, 0.40, 0.50),
                  })
         {
             Assert.True(tagSeconds > 0.10, $"{name} がフォース基準(0.10秒)以下: {tagSeconds}");
-            Assert.InRange(tagSeconds, min, 0.32);
+            Assert.InRange(tagSeconds, min, max);
         }
     }
 

@@ -361,8 +361,9 @@ public sealed class JudgementOverlayTests
     // --- BaserunningModel: 本塁クロスプレーのCloseCallはしきい値駆動（境界=coeff.CloseCallMarginSeconds） ---
 
     // 処理点は外野（70m）＝外野の本塁レースの校正項（issue #1870 案A・持ち替えを延ばした 0.40 秒を引いた値）も揃える。
-    private static readonly BaserunningCoefficients LargeThreshold = new() { HomeSuccessBias = 0.6, OutfieldHomeSuccessBias = 0.2, CloseCallMarginSeconds = 1000.0 };
-    private static readonly BaserunningCoefficients TinyThreshold = new() { HomeSuccessBias = 0.6, OutfieldHomeSuccessBias = 0.2, CloseCallMarginSeconds = 1e-9 };
+    // 案C のタッチ秒の増分(0.17)も同じく引く（0.6→0.43・0.2→0.03）。
+    private static readonly BaserunningCoefficients LargeThreshold = new() { HomeSuccessBias = 0.43, OutfieldHomeSuccessBias = 0.03, CloseCallMarginSeconds = 1000.0 };
+    private static readonly BaserunningCoefficients TinyThreshold = new() { HomeSuccessBias = 0.43, OutfieldHomeSuccessBias = 0.03, CloseCallMarginSeconds = 1e-9 };
 
     private static HomePlayContext HomeContext(BaserunningCoefficients c)
     {
