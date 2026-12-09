@@ -900,42 +900,32 @@ public sealed class TacticsTests
     public void TieBreak_ExtraInnings_ScoreMuchMore()
     {
         // 無死一・二塁スタートの直接効果＝延長イニングの得点率が跳ね上がることを検証する。
+        // 10回表・同点の場面から始め（ScenarioStart・設計書17 §3.4）、その半回の得点だけを数える。
+        // 走者は宣言しない＝タイブレークが有効ならエンジンが自分で無死一・二塁を置く配線も通る。
+        // 旧形は試合を丸ごと1500試合×2回して延長にもつれるのを待っていた（CPU換算約330秒）。
+        // 決定論を保った並列化（シードは添字から確定、チーム生成は試合ローカル、集計は整数部分和）。
+        const int samples = 2000;
         double ExtraRunRate(GameContext ctx)
         {
-            // 標本数: 延長にもつれる試合だけを数えるので、80試合では延長イニングが十数個しか集まらず
-            // 揺れで逆転しうる（issue #262 の得点環境変更で顕在化）。300試合まで増やして安定させる。
-            // 2026-11-03（お手玉の失策）: 300試合でも延長のイニングは百前後で、結果が少し入れ替わるだけで
-            // 比が 1.46→1.18 と揺れた。1500試合で比は 2.09（失策化なし）/1.93（あり）＝十分に安定。
-            // 決定論を保った並列化（GameSimulation.Run と同じ作法。issue #361）: シードは添字から確定、
-            // チーム生成は試合ローカル、集計は整数部分和 → 逐次実行と同一の値になる（不変条件#2）。
-            long runs = 0, halves = 0;
-            System.Threading.Tasks.Parallel.For(0, 1500,
-                () => (Runs: 0L, Halves: 0L),
+            var start = new KokoSim.Engine.Debugging.ScenarioStart { Inning = 10, IsTop = true };
+            long runs = 0;
+            System.Threading.Tasks.Parallel.For(0, samples,
+                () => 0L,
                 (s, _, local) =>
                 {
-                    var r = GameEngine.Play(TeamOf("A"), TeamOf("H"), ctx, new Xoshiro256Random((ulong)s));
-                    foreach (var line in new[] { r.AwayLineScore, r.HomeLineScore })
-                    {
-                        for (var i = 9; i < line.Count; i++)
-                        {
-                            local.Runs += line[i];
-                            local.Halves++;
-                        }
-                    }
-                    return local;
+                    var p = GameEngine.NewProgress(TeamOf("A"), TeamOf("H"), ctx, new Xoshiro256Random((ulong)s),
+                        scenarioStart: start);
+                    foreach (var _x in GameEngine.Steps(p)) { /* drain */ }
+                    return local + GameEngine.BuildResult(p).AwayLineScore[9];
                 },
-                local =>
-                {
-                    System.Threading.Interlocked.Add(ref runs, local.Runs);
-                    System.Threading.Interlocked.Add(ref halves, local.Halves);
-                });
-            Assert.True(halves > 0, "延長にもつれる試合が1つもない（テスト前提が崩れている）");
-            return (double)runs / halves;
+                local => System.Threading.Interlocked.Add(ref runs, local));
+            return (double)runs / samples;
         }
 
-        var plainRate = ExtraRunRate(new GameContext { MaxInnings = 12 });
-        var tbRate = ExtraRunRate(new GameContext { MaxInnings = 12, TieBreakEnabled = true, TieBreakStartInning = 10 });
-        // 1.5→1.4: 初球・序盤カウントの見送り（issue #683）で延長の通常回の得点率が上がり、比は約1.46倍（tb 1.15 / plain 0.79）。タイブレークの効きは健在。
+        var plainRate = ExtraRunRate(new GameContext { MaxInnings = 10 });
+        var tbRate = ExtraRunRate(new GameContext { MaxInnings = 10, TieBreakEnabled = true, TieBreakStartInning = 10 });
+        Assert.True(plainRate > 0, "通常の延長回で1点も入らない（テスト前提が崩れている）");
+        // 1.5→1.4: 初球・序盤カウントの見送り（issue #683）で延長の通常回の得点率が上がり、比は約1.46倍。タイブレークの効きは健在。
         Assert.True(tbRate > plainRate * 1.4, $"タイブレークで延長の得点率が上がるはず: tb={tbRate:F3} plain={plainRate:F3}");
     }
 
