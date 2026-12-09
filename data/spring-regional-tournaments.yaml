@@ -1,0 +1,49 @@
+# 春季地区大会の地区割りと出場枠（春季大会③・issue #1814・計画書 design-05-spring-tournament-plan §2.2）
+# 地区割りは秋季地区大会（pref-formats/regional-tournaments.yaml）と同じ10地区。春は県大会の上位校がそのまま地区大会へ進む。
+# 県ごとの出場枠は秋の値をいったん流用する（実在の春季地区大会の枠配分の真正性は後続 #春季大会⑧）。
+# 秋と違う点: 開催県ボーナス・近畿の出場校決定戦は採らない／全国大会（明治神宮）は無い＝champion_to_jingu は常に false。
+# 東京・北海道は県大会が地区大会を兼ねる（single_prefecture）＝春季地区大会は開かない。
+# 近畿は隔年制（2025年を奇数年の基準）のまま秋の表を使う。
+
+regions:
+  - region: tohoku
+    berths_per_pref: { aomori: 3, iwate: 3, miyagi: 3, akita: 3, yamagata: 3, fukushima: 3 }
+    host_prefecture_bonus: false
+    champion_to_jingu: false
+  - region: kanto
+    berths_per_pref: { ibaraki: 2, tochigi: 2, gunma: 2, saitama: 2, chiba: 2, kanagawa: 2, yamanashi: 2 }
+    host_prefecture_bonus: false
+    champion_to_jingu: false
+  - region: tokyo                     # 都大会が地区大会を兼任
+    single_prefecture: true
+    champion_to_jingu: false
+  - region: hokushinetsu
+    berths_per_pref: { niigata: 3, nagano: 3, toyama: 3, ishikawa: 3, fukui: 3 }
+    host_prefecture_bonus: false
+    champion_to_jingu: false
+  - region: tokai
+    berths_per_pref: { shizuoka: 3, aichi: 3, gifu: 3, mie: 3 }
+    host_prefecture_bonus: false
+    champion_to_jingu: false
+  - region: kinki
+    fixed: { osaka: 3, hyogo: 3 }
+    biennial_rotation:
+      odd_year:  { shiga: 3, nara: 3, kyoto: 2, wakayama: 2 }
+      even_year: { shiga: 2, nara: 2, kyoto: 3, wakayama: 3 }
+    host_prefecture_bonus: false
+    champion_to_jingu: false
+  - region: chugoku
+    berths_per_pref: { tottori: 3, shimane: 3, okayama: 3, hiroshima: 3, yamaguchi: 3 }
+    host_prefecture_bonus: false
+    champion_to_jingu: false
+  - region: shikoku
+    berths_per_pref: { kagawa: 3, tokushima: 3, ehime: 3, kochi: 3 }
+    host_prefecture_bonus: false
+    champion_to_jingu: false
+  - region: kyushu
+    berths_per_pref: { fukuoka: 2, saga: 2, nagasaki: 2, kumamoto: 2, oita: 2, miyazaki: 2, kagoshima: 2, okinawa: 2 }
+    host_prefecture_bonus: false
+    champion_to_jingu: false
+  - region: hokkaido                  # 全道大会が地区大会を兼任
+    single_prefecture: true
+    champion_to_jingu: false

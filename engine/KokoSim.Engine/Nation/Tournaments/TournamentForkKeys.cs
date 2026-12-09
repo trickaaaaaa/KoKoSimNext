@@ -11,6 +11,8 @@ public enum ForkScope
     AutumnRoot,
     /// <summary>秋季地区大会の基準乱数（地区ごとに分岐）。</summary>
     RegionalRoot,
+    /// <summary>春季県大会の基準乱数（自地区の他県ごとに分岐・春季大会③）。</summary>
+    SpringRoot,
     /// <summary>1つの大会（勝ち抜き・リーグ・地区大会の1地区）が持つ乱数から分岐するもの。</summary>
     Tournament,
     /// <summary>Fork ではなく <c>new Xoshiro256Random(seed)</c> のシードへ混ぜるもの（エース温存の抽選）。</summary>
@@ -34,6 +36,7 @@ public static class TournamentForkKeys
     public const ulong SummerPrefecture = 0xF00D_0000UL;
     public const ulong AutumnPrefecture = 0xACE0_0000UL;
     public const ulong RegionalRegion = 0xB10C_0000UL;
+    public const ulong SpringPrefecture = 0x5A91_0000UL;
     /// <summary>21世紀枠の重み付き抽選（issue #1866）。<see cref="AutumnFlowEngine"/> の年次 rng から直接分岐する
     /// （県・地区ごとの可変混ぜは無し＝1年に1回だけ消費）。</summary>
     public const ulong CenturyBerthDraw = 0x2151_0000UL;
@@ -63,6 +66,7 @@ public static class TournamentForkKeys
         new(nameof(AutumnPrefecture), AutumnPrefecture, PrefectureIdBits, ForkScope.AutumnRoot),
         new(nameof(CenturyBerthDraw), CenturyBerthDraw, 0, ForkScope.AutumnRoot),
         new(nameof(RegionalRegion), RegionalRegion, 0xFFFF_FFFFUL, ForkScope.RegionalRoot),
+        new(nameof(SpringPrefecture), SpringPrefecture, PrefectureIdBits, ForkScope.SpringRoot),
         new(nameof(TournamentDraw), TournamentDraw, 0, ForkScope.Tournament),
         new(nameof(RegionalPlayoffDraw), RegionalPlayoffDraw, 0, ForkScope.Tournament),
         new(nameof(BlockDraw), BlockDraw, 0, ForkScope.Tournament),
@@ -87,6 +91,8 @@ public static class TournamentForkKeys
     }
 
     public static ulong AutumnPrefectureStream(int prefectureId) => AutumnPrefecture ^ (uint)prefectureId;
+
+    public static ulong SpringPrefectureStream(int prefectureId) => SpringPrefecture ^ (uint)prefectureId;
 
     /// <summary>カード単位（ラウンド×スロット×引き分け再試合回）の Fork ID。再試合回は上位ビットへ載せる＝0回目はラウンド×スロットだけのIDと一致。</summary>
     public static ulong CardStream(ulong key, int round, int slot, int attempt = 0)
