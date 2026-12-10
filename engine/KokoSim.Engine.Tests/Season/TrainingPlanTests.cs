@@ -168,10 +168,13 @@ public sealed class TrainingPlanTests
             TrainingMenu.Strength, TrainingMenu.InfieldDefense, TrainingMenu.BaseRunning,
             TrainingMenu.Throwing, TrainingMenu.Bunt, TrainingMenu.Rest,
         };
+        // 旧サイクルは毎週1メニュー満額＝打ち込みボーナス（issue #2086）の条件に毎週当たる。ボーナスより前の仕組みとの
+        // 配分の等価性を見るので、旧サイクル側はボーナスなし（×1.0）で回す（倍率を 1.3 へ上げたときに比が 0.82 へずれた・2026-12-09）。
+        var legacyC = c with { FocusBonusMultiplier = 1.0 };
         var legacy = HighCapBatter();
         for (var w = 0; w < weeks; w++)
             DevelopmentModel.TrainWeek(legacy, legacyCycle[w % legacyCycle.Length],
-                0, 1.0, stages, c);
+                0, 1.0, stages, legacyC);
 
         // 新お任せ（BatterAuto を毎週 budget=300 で按分）。
         var auto = HighCapBatter();

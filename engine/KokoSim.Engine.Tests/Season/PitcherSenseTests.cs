@@ -183,7 +183,9 @@ public sealed class PitcherSenseTests
         var p = src.Clone();
         p.PitcherSense = AbilityScale.Disp(sensePhys);
         if (discovered) PitcherTalentModel.Discover(p, new InsightCoefficients());
-        var c = coeff ?? new TrainingCoefficients();
+        // 週替わりで1メニュー満額＝打ち込みボーナス（issue #2086）の条件に毎週当たる。実際の投手の育て方（プリセット・1メニュー最大50%）
+        // では掛からないので、センスの差だけを見るためにボーナスなし（×1.0）で回す（倍率 1.3 で 高/低 が 2.04→1.99 に薄まった・2026-12-09）。
+        var c = coeff ?? new TrainingCoefficients { FocusBonusMultiplier = 1.0 };
         var stages = new GrowthStageTable();
         var kmh0 = PitcherAttributes.VelocityKmhFromLevel(p.Level(AbilityKind.Velocity));
         var c0 = p.Level(AbilityKind.Control);
