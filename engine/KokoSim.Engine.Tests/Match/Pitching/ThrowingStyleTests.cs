@@ -17,7 +17,7 @@ public sealed class ThrowingStyleTests
 
     private static PitchTrajectory TrajFor(PitchType type, ThrowingStyle style, int fastballPower = 50, int sharpness = 50)
     {
-        var spin = PitchSpinModel.SpinFor(Coeff, type, sharpness, fastballPower, style);
+        var spin = PitchSpinModel.SpinFor(Coeff, 145.0, type, sharpness, fastballPower, style);
         var axis = Coeff.AxisFor(type);
         var spec = new PitchSpec { SpeedKmh = 140.0 * axis.SpeedRatio, SpinRadPerSec = spin };
         return PitchSimulator.Simulate(spec, Aero, Mound);
@@ -46,7 +46,7 @@ public sealed class ThrowingStyleTests
         Assert.True(sidearm > overhand * 1.15, $"横手のスライダー({sidearm:F3}m)は上手({overhand:F3}m)より15%以上大きく曲がるはず");
 
         var noScale = new PitchingCoefficients { SidearmSliderRpmScale = 1.0 };
-        var spin = PitchSpinModel.SpinFor(noScale, PitchType.Slider, 50, 50, ThrowingStyle.Sidearm);
+        var spin = PitchSpinModel.SpinFor(noScale, 145.0, PitchType.Slider, 50, 50, ThrowingStyle.Sidearm);
         var plain = PitchSimulator.Simulate(new PitchSpec { SpeedKmh = 140.0 * Coeff.AxisFor(PitchType.Slider).SpeedRatio, SpinRadPerSec = spin }, Aero, Mound);
         Assert.True(System.Math.Abs(plain.InducedHorizontalBreakM) < sidearm, "倍率を1.0にすると横幅が戻る（倍率が効いている）");
     }

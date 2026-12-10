@@ -310,16 +310,22 @@ public static class AbilitySweep
         var f = (metrics ? AbilityMetricMatrix.WithTeamId(focus) : focus) with { Tactics = brain };
         var logs = metrics ? new GameEventLog[games] : null;
         var o = opponent with { Tactics = brain };
-        // 記録の見出しに、変えたチームの回転数の行（E2・E11・F5・F15 の分母）を載せる。実ゲームの記録（AnalyticsEventStore.Record）と
-        // 同じ PitchSpinLines。相手（ID 無し）は行を持たない。先攻・後攻で向きが変わるので2通り作っておく。
-        var spinsAway = metrics ? PitchSpinLines.Of(f, true, ctx.Pitching, ctx.Batting.AbilityEffect) : null;
-        var spinsHome = metrics ? PitchSpinLines.Of(f, false, ctx.Pitching, ctx.Batting.AbilityEffect) : null;
         // 投げ方の行（E3・E6〜E8 の元・issue #2078 でリリースの高さの副指標 E7 を見るために足した）。実ゲームと同じ PitcherReleaseLines の1人の行。
         // チーム全員が同じ ID なので、チームの行（ベンチ入りの先頭）では野手の値になる＝投手（先発＝DH制の先発投手か打順の投手）の行を1つだけ載せる。
+        var startingPitcher = metrics ? f.StartingPitcher ?? f.BenchEntry.FirstOrDefault(p => p.Position == FieldPosition.Pitcher) : null;
         IReadOnlyList<PitcherReleaseLine>? ReleasesOf(bool away)
-            => metrics && (f.StartingPitcher ?? f.BenchEntry.FirstOrDefault(p => p.Position == FieldPosition.Pitcher)) is { } sp
+            => startingPitcher is { } sp
                 ? new[] { PitcherReleaseLines.Of(sp, away, AbilityMetricMatrix.TeamPlayerId, ctx.Pitching, ctx.Mound) }
                 : Array.Empty<PitcherReleaseLine>();
+        // 記録の見出しに、変えたチームの回転数の行（E2・E11・F5・F15 の分母）を載せる。実ゲームの記録（AnalyticsEventStore.Record）と
+        // 同じ PitchSpinLines。相手（ID 無し）は行を持たない。先攻・後攻で向きが変わるので2通り作っておく。
+        // 投げ方の行と同じく投手の行だけ（issue #2250: チームの行＝ベンチ入りの先頭の野手の回転数が載り、最速・球威を変えても E2 が動かなかった）。
+        IReadOnlyList<PitchSpinLine>? SpinsOf(bool away)
+            => startingPitcher is { } sp
+                ? PitchSpinLines.Of(sp, away, AbilityMetricMatrix.TeamPlayerId, ctx.Pitching, ctx.Batting.AbilityEffect)
+                : metrics ? Array.Empty<PitchSpinLine>() : null;
+        var spinsAway = SpinsOf(true);
+        var spinsHome = SpinsOf(false);
         var releasesAway = ReleasesOf(true);
         var releasesHome = ReleasesOf(false);
 

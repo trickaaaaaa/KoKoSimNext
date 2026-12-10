@@ -578,7 +578,7 @@ public sealed class PitchModelTests
         var coeffs = new PitchingCoefficients();
 
         // ストレートの有効軸=Power。Sharpness=50固定。
-        double RpmForPower(int power) => coeffs.SpinRpmBase + (power - 50) * coeffs.SpinRpmPerPower;
+        double RpmForPower(int power) => PitchSpinModel.FastballRpm(coeffs, 140.0, power);
 
         var rpmLow = RpmForPower(20);
         var rpmHigh = RpmForPower(80);
@@ -605,7 +605,7 @@ public sealed class PitchModelTests
         var coeffs = new PitchingCoefficients();
 
         PitchTrajectory Sim(PitchType type, int sharpness) => PitchSimulator.Simulate(
-            new PitchSpec { SpeedKmh = 125, SpinRadPerSec = PitchSpinModel.SpinFor(coeffs, type, sharpness, 50) }, aero, mound);
+            new PitchSpec { SpeedKmh = 125, SpinRadPerSec = PitchSpinModel.SpinFor(coeffs, 145.0, type, sharpness, 50) }, aero, mound);
         var fb = Sim(PitchType.Fastball, 50);
         double Diff(PitchTrajectory t) => System.Math.Sqrt(
             System.Math.Pow(t.InducedVerticalBreakM - fb.InducedVerticalBreakM, 2)
@@ -624,9 +624,9 @@ public sealed class PitchModelTests
     public void Fastball_UnusedAxis_Sharpness_DoesNotAffectRpm()
     {
         var coeffs = new PitchingCoefficients();
-        var expected = PitchSpinModel.FastballSpin(coeffs, 50);
+        var expected = PitchSpinModel.FastballSpin(coeffs, 145.0, 50);
         foreach (var sharpness in new[] { 1, 20, 80, 100 })
-            Assert.Equal(expected, PitchSpinModel.SpinFor(coeffs, PitchType.Fastball, sharpness, 50));
+            Assert.Equal(expected, PitchSpinModel.SpinFor(coeffs, 145.0, PitchType.Fastball, sharpness, 50));
         Assert.True(PitchSlot.IsSpinByPower(PitchType.Fastball), "ストレートの有効軸はPower");
         Assert.False(PitchSlot.IsSpinByPower(PitchType.Slider), "変化球の有効軸はSharpness");
     }
@@ -641,10 +641,10 @@ public sealed class PitchModelTests
         var coeffs = new PitchingCoefficients();
         foreach (var type in new[] { PitchType.Curve, PitchType.Fork, PitchType.Slider })
         {
-            var nominal = PitchSpinModel.NominalSpin(coeffs, type);
+            var nominal = PitchSpinModel.NominalSpin(coeffs, 145.0, type);
             foreach (var power in new[] { 20, 50, 80 })
             {
-                var spin = PitchSpinModel.SpinFor(coeffs, type, 50, power);
+                var spin = PitchSpinModel.SpinFor(coeffs, 145.0, type, 50, power);
                 Assert.Equal(nominal.X, spin.X, 9);
                 Assert.Equal(nominal.Y, spin.Y, 9);
             }

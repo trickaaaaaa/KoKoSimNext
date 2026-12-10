@@ -407,9 +407,11 @@ ability_sensitivity:
     mental:           { offense: { expect: up, min_runs: -0.26 }, defense: { expect: down, min_runs: -0.11 }, metrics: { D15: { expect: down, min: 0.04 } } }   # 打者側は弱い＝はっきり逆向きでないことだけ見る（2026-11-09 #835: 3シード −0.04/+0.10/+0.11・1回の揺れ±0.1 で 0.00 は揺れで割れる）。投手側 0.1→0.05（2026-11-20 #1092: seed 42/7/2024 で 0.09/0.16/0.27＝向きは常に正しく、42だけ揺れの下振れで割れた）
     condition:        { games: 500, offense: { expect: up, min_runs: 1.0 }, defense: { expect: down, min_runs: 1.0 }, metrics: { E1: { expect: up, min: 1.0 }, B13: { expect: up, min: 2.5 } } }
     catcher_arm:      { defense: { expect: down, min_runs: 0.3 } }   # 弱肩の捕手が相手得点を減らす(#838)
-    pitcher_velocity: { games: 500, defense: { expect: down, min_runs: 0.4 }, metrics: { E1: { expect: up, min: 19 }, PC7: { expect: up, min: 0.055 }, D8: { expect: up, min: 3.2 } } }   # 110→150km/h
+    # issue #2250: 回転数は代表の球速に比例する＝E2 Spin Rate も球速で上がる（実測 1000試合 1246→1717rpm・+471。全球種の平均）。min は約半分。
+    pitcher_velocity: { games: 500, defense: { expect: down, min_runs: 0.4 }, metrics: { E1: { expect: up, min: 19 }, PC7: { expect: up, min: 0.055 }, D8: { expect: up, min: 3.2 }, E2: { expect: up, min: 235 } } }   # 110→150km/h
     pitcher_control:  { games: 500, defense: { expect: down, min_runs: 2.0 }, metrics: { PC9: { expect: up, min: 0.095 }, D15: { expect: down, min: 3.3 }, D18: { expect: down, min: 1.3 } } }
-    pitcher_stuff:    { games: 500, defense: { expect: down, min_runs: 0.25 }, metrics: { E9: { expect: up, min: 1.0 }, D10: { expect: down, min: 0.014 }, PC7: { expect: up, min: 0.004 }, D8: { expect: up, min: 0.15 }, PC7@G18.High: { expect: up, min: 0.02 } } }
+    # issue #2250: E2 Spin Rate（球威＝同じ球速の中での回転の多さ）を足した。実測 1000試合 1466→1546rpm（+80・全球種の平均）。min は約半分。
+    pitcher_stuff:    { games: 500, defense: { expect: down, min_runs: 0.25 }, metrics: { E9: { expect: up, min: 1.0 }, D10: { expect: down, min: 0.014 }, PC7: { expect: up, min: 0.004 }, D8: { expect: up, min: 0.15 }, PC7@G18.High: { expect: up, min: 0.02 }, E2: { expect: up, min: 40 } } }
     # issue #2178（2026-12-08・案A 係数14.4）: 伸びの差を高めの空振りに集めた。PC7@G18.High（高めの SwStr%）を主指標に追加（500試合×seed42 で 20→80 +0.040・min はその半分）。
     # issue #976: 0.25→0.10。キレの効きの一部は「芯を外させて本塁打を減らす」経路だったので、本塁打を削ると小さくなる
     # （2000試合×seed42 で −0.61→−0.33（甲子園の三塁打の対策後）。向きは保たれている。監督了承 2026-11-15）。
@@ -466,6 +468,7 @@ ability_sensitivity:
     # issue #2118（2026-12-06）: σ 5→3% に下げて測り直した。−2σ→+2σ（±6%）を 2点・1000試合・seed42 で実測: E11 20.9→23.6・E9 36.9→41.6cm・
     # 相手得点 5.92→4.27（−1.66）。E2 は動かない（単体テストで固定）。min は約半分（σ 5% のときは E11 +4.5・E9 +7.8・相手得点 −3.05）。
     # E2 は invariant で試合の結果でも見張る（issue #2119）: 実測 0.000rpm。max_abs 10rpm＝記録する回転数に効率が漏れたとき（±10%＝数百rpm）より十分小さい。
+    # issue #2250: 掃引が投手の行（以前はベンチ入りの先頭の野手の行＝常に同じ値）を載せるようにしたので、球種の配分の揺れが入り実測 −1.7rpm（1000試合）。
     pitcher_spin_efficiency: { games: 500, defense: { expect: down, min_runs: 0.8 }, metrics: { E11: { expect: up, min: 1.3 }, E9: { expect: up, min: 2.3 }, E2: { expect: invariant, max_abs: 10 } } }
     # 制球の形（issue #2057・見えない能力・単位は生成のσ＝ln1.25）: 散らばりの縦÷横の比 r。四球率が揃うよう広さを補正（案a・pitching: control_to_sigma: shape_*_exponent）。
     # −2σ→+2σ（r 0.64→1.56）を 2点・1000試合・seed42 で実測: E12 縦外れ率 23.7%→51.3%（+0.275）・D15 BB/9 −0.012・相手得点 5.41→5.06（死球の差・揺れの3倍程度）。

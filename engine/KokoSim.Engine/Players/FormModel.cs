@@ -168,6 +168,8 @@ public static class FormModel
             Control = ClampAbility(p.Control + step * f.ControlPerStep + dayForm * f.ControlPerDayForm),
             MaxVelocityKmh = Math.Max(f.VelocityFloorKmh,
                 p.MaxVelocityKmh + step * f.VelocityPerStepKmh + dayForm * f.VelocityPerDayFormKmh),
+            // 調子で動く前の最速を残す＝回転数は調子の最速では動かさない（調子は有効軸＝球威・キレで回転に入る。issue #2250）
+            NativeMaxVelocityKmh = p.BaseMaxVelocityKmh,
             PitchRank = ClampAbility(p.PitchRank + axisDelta),
             Repertoire = p.Repertoire is null ? null : ApplyPitchAxisForm(p.Repertoire, axisDelta),
         };

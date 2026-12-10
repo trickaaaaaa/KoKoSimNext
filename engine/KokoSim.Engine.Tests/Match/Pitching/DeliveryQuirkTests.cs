@@ -28,7 +28,7 @@ public sealed class DeliveryQuirkTests
     [Fact]
     public void LongerExtension_ArrivesSooner()
     {
-        var spin = PitchSpinModel.FastballSpin(Coeff, 50);
+        var spin = PitchSpinModel.FastballSpin(Coeff, 145.0, 50);
         var times = Extensions.Select(e =>
         {
             var pitcher = new PitcherAttributes { ExtensionOffsetM = e };
@@ -110,7 +110,7 @@ public sealed class DeliveryQuirkTests
     [Fact]
     public void LowerRelease_GivesAShallowerEntryAngle_ForTheSameFastball()
     {
-        var spin = PitchSpinModel.FastballSpin(Coeff, 50);
+        var spin = PitchSpinModel.FastballSpin(Coeff, 145.0, 50);
         double[] offsets = { 0.23, 0.0, -0.23 };
         var angles = offsets.Select(h =>
             EntryAngleAtHeight(PitchSpinModel.ReleasePositionFor(Coeff, ThrowingStyle.Overhand, Handedness.Right, heightOffsetM: h), spin, 0.75)).ToArray();
@@ -145,32 +145,32 @@ public sealed class DeliveryQuirkTests
     [InlineData(PitchType.Fork, ThrowingStyle.Overhand, 3.0)]
     public void TiltQuirk_AddsExactlyQ_AfterTheStyleShift_OnTheArmSideForBothHands(PitchType type, ThrowingStyle style, double q)
     {
-        var baseTilt = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.NominalSpin(Coeff, type, style)).TiltDeg;
+        var baseTilt = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.NominalSpin(Coeff, 145.0, type, style)).TiltDeg;
         var quirk = new PitchDelivery(style, q);
         Assert.Equal(PitchSpinModel.TiltForStyle(Coeff.AxisFor(type).TiltDeg, style, Coeff) + q,
             PitchSpinModel.TiltForStyle(Coeff.AxisFor(type).TiltDeg, quirk, Coeff), 9);
 
         // 左投手（反転なし）: 軸がちょうど +q
-        var left = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.ForThrower(PitchSpinModel.NominalSpin(Coeff, type, quirk), Handedness.Left)).TiltDeg;
+        var left = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.ForThrower(PitchSpinModel.NominalSpin(Coeff, 145.0, type, quirk), Handedness.Left)).TiltDeg;
         Assert.Equal(baseTilt + q, left, 6);
         // 右投手（横を反転）: 物理層では −(基準+q)＝投げ腕の側へ同じだけ
-        var rightBase = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.ForThrower(PitchSpinModel.NominalSpin(Coeff, type, style), Handedness.Right)).TiltDeg;
-        var right = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.ForThrower(PitchSpinModel.NominalSpin(Coeff, type, quirk), Handedness.Right)).TiltDeg;
+        var rightBase = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.ForThrower(PitchSpinModel.NominalSpin(Coeff, 145.0, type, style), Handedness.Right)).TiltDeg;
+        var right = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.ForThrower(PitchSpinModel.NominalSpin(Coeff, 145.0, type, quirk), Handedness.Right)).TiltDeg;
         Assert.Equal(rightBase - q, right, 6);
 
         // 回転数は変わらない（向きだけ）
-        Assert.Equal(PitchSpinModel.ToRpmAndTilt(PitchSpinModel.NominalSpin(Coeff, type, style)).Rpm,
-            PitchSpinModel.ToRpmAndTilt(PitchSpinModel.NominalSpin(Coeff, type, quirk)).Rpm, 6);
+        Assert.Equal(PitchSpinModel.ToRpmAndTilt(PitchSpinModel.NominalSpin(Coeff, 145.0, type, style)).Rpm,
+            PitchSpinModel.ToRpmAndTilt(PitchSpinModel.NominalSpin(Coeff, 145.0, type, quirk)).Rpm, 6);
     }
 
     [Fact]
     public void TiltQuirk_ArmSide_TailsTheFastballTowardTheArm()
     {
         // 左投手の腕側＝物理層の +x。腕側へ傾けたストレートは横変化が腕側へ増える。
-        var plain = PitchSimulator.Simulate(new PitchSpec { SpeedKmh = 140, SpinRadPerSec = PitchSpinModel.FastballSpin(Coeff, 50) }, Aero, Mound);
+        var plain = PitchSimulator.Simulate(new PitchSpec { SpeedKmh = 140, SpinRadPerSec = PitchSpinModel.FastballSpin(Coeff, 145.0, 50) }, Aero, Mound);
         var tilted = PitchSimulator.Simulate(new PitchSpec
         {
-            SpeedKmh = 140, SpinRadPerSec = PitchSpinModel.FastballSpin(Coeff, 50, new PitchDelivery(ThrowingStyle.Overhand, 8.3)),
+            SpeedKmh = 140, SpinRadPerSec = PitchSpinModel.FastballSpin(Coeff, 145.0, 50, new PitchDelivery(ThrowingStyle.Overhand, 8.3)),
         }, Aero, Mound);
         Assert.True(tilted.InducedHorizontalBreakM > plain.InducedHorizontalBreakM);
     }
@@ -183,10 +183,10 @@ public sealed class DeliveryQuirkTests
         var zero = PitchDelivery.Of(new PitcherAttributes { Style = style });
         foreach (var type in Enum.GetValues<PitchType>())
         {
-            Assert.Equal(PitchSpinModel.SpinFor(Coeff, type, 63, 41, style), PitchSpinModel.SpinFor(Coeff, type, 63, 41, zero));
-            Assert.Equal(PitchSpinModel.NominalSpin(Coeff, type, style), PitchSpinModel.NominalSpin(Coeff, type, zero));
+            Assert.Equal(PitchSpinModel.SpinFor(Coeff, 145.0, type, 63, 41, style), PitchSpinModel.SpinFor(Coeff, 145.0, type, 63, 41, zero));
+            Assert.Equal(PitchSpinModel.NominalSpin(Coeff, 145.0, type, style), PitchSpinModel.NominalSpin(Coeff, 145.0, type, zero));
         }
-        Assert.Equal(PitchSpinModel.FastballSpin(Coeff, 50), PitchSpinModel.FastballSpin(Coeff, 50, default));
+        Assert.Equal(PitchSpinModel.FastballSpin(Coeff, 145.0, 50), PitchSpinModel.FastballSpin(Coeff, 145.0, 50, default));
     }
 
     [Fact]

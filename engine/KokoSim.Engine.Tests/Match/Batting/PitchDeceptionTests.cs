@@ -20,9 +20,9 @@ public sealed class PitchDeceptionTests
     private static PitchTrajectoryFeatures Features(PitchType type, double topKmh = 140.0, int sharpness = 50)
     {
         var f = TrajectoryFeatureTable.LookupFeatures(
-            Aero, Mound, PitchSpinModel.SpinFor(Pitching, type, sharpness, 50), topKmh * Pitching.AxisFor(type).SpeedRatio);
+            Aero, Mound, PitchSpinModel.SpinFor(Pitching, 145.0, type, sharpness, 50), topKmh * Pitching.AxisFor(type).SpeedRatio);
         if (type == PitchType.Fastball) return f;
-        var fb = TrajectoryFeatureTable.LookupFeatures(Aero, Mound, PitchSpinModel.FastballSpin(Pitching, 50), topKmh);
+        var fb = TrajectoryFeatureTable.LookupFeatures(Aero, Mound, PitchSpinModel.FastballSpin(Pitching, 145.0, 50), topKmh);
         return f with { Fastball = new FastballReference(fb.InducedVerticalBreakM, fb.InducedHorizontalBreakM, fb.FlightTimeSeconds) };
     }
 
@@ -42,7 +42,7 @@ public sealed class PitchDeceptionTests
     public void SlowerPitch_WithSameSpin_DropsBelowTheFastball()
     {
         var fb = Features(PitchType.Fastball);
-        var slow = TrajectoryFeatureTable.LookupFeatures(Aero, Mound, 0.0, 120.0, Pitching.SpinRpmBase)
+        var slow = TrajectoryFeatureTable.LookupFeatures(Aero, Mound, 0.0, 120.0, (145.0 * Pitching.SpinRpmPerKmh))
             with { Fastball = new FastballReference(fb.InducedVerticalBreakM, fb.InducedHorizontalBreakM, fb.FlightTimeSeconds) };
         var expected = (slow.InducedVerticalBreakM - fb.InducedVerticalBreakM)
                        - 9.81 / 2.0 * (slow.FlightTimeSeconds * slow.FlightTimeSeconds - fb.FlightTimeSeconds * fb.FlightTimeSeconds);
@@ -102,8 +102,8 @@ public sealed class PitchDeceptionTests
     [Fact]
     public void Fork_SharpnessReducesSpin()
     {
-        var low = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.SpinFor(Pitching, PitchType.Fork, 20, 50)).Rpm;
-        var high = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.SpinFor(Pitching, PitchType.Fork, 80, 50)).Rpm;
+        var low = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.SpinFor(Pitching, 145.0, PitchType.Fork, 20, 50)).Rpm;
+        var high = PitchSpinModel.ToRpmAndTilt(PitchSpinModel.SpinFor(Pitching, 145.0, PitchType.Fork, 80, 50)).Rpm;
         Assert.True(high < low, $"キレ80 {high:F0}rpm / キレ20 {low:F0}rpm");
         Assert.True(Features(PitchType.Fork, sharpness: 80).InducedVerticalBreakM
                     < Features(PitchType.Fork, sharpness: 20).InducedVerticalBreakM);

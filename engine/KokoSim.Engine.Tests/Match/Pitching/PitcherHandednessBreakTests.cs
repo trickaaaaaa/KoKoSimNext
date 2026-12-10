@@ -19,7 +19,7 @@ public sealed class PitcherHandednessBreakTests
 
     private static double HorizontalBreakM(PitchType type, Handedness throws)
     {
-        var spin = PitchSpinModel.ForThrower(PitchSpinModel.SpinFor(Coeff, type, 50, 50), throws);
+        var spin = PitchSpinModel.ForThrower(PitchSpinModel.SpinFor(Coeff, 145.0, type, 50, 50), throws);
         var ratio = Coeff.AxisFor(type).SpeedRatio;
         var sim = PitchSimulator.Simulate(new PitchSpec { SpeedKmh = 130.0 * ratio, SpinRadPerSec = spin }, Aero, Mound);
         var table = TrajectoryFeatureTable.LookupFeatures(Aero, Mound, spin, 130.0 * ratio);

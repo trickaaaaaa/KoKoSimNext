@@ -191,7 +191,8 @@ public static class GameEventFactory
     }
 }
 
-/// <summary>投手×球種の回転数（<see cref="PitchSpinModel"/> の計算値）。当日の調子・疲れは含まない地の値。</summary>
+/// <summary>投手×球種の回転数（<see cref="PitchSpinModel"/> の計算値）。当日の調子・疲れは含まない地の値。
+/// 球速は試合と同じ代表の球速（<see cref="PitchSpinModel.SpinVelocityKmh"/>・issue #2250）。</summary>
 public static class PitchSpinLines
 {
     /// <summary>そのチームのベンチ入り全員ぶん（野手も登板しうる）。IDの無い選手は入らない。</summary>
@@ -203,16 +204,32 @@ public static class PitchSpinLines
         foreach (var p in team.BenchEntry)
         {
             if (p.SourceId is not { } id || !seen.Add(id)) continue;
-            var repertoire = effect.Pitcher(p.Pitching).EffectiveRepertoire;
-            var fastballPower = 50;   // ストレートを持たない投手の扱いは AtBatSession と同じ
-            // 投法も AtBatSession と同じく渡す（横手のスライダーの回転×sidearm_slider_rpm_scale が記録に出ていなかった・issue #1975）
-            foreach (var slot in repertoire)
-                if (slot.Type == PitchType.Fastball) { fastballPower = slot.Power; break; }
-            foreach (var slot in repertoire)
-                list.Add(new PitchSpinLine(isAway, id, slot.Type, PitchSpinModel.ToRpmAndTilt(
-                    PitchSpinModel.SpinFor(pitching, slot.Type, slot.Sharpness, fastballPower, PitchDelivery.Of(p.Pitching))).Rpm));
+            AddLines(list, p, isAway, id, pitching, effect);
         }
         return list;
+    }
+
+    /// <summary>投手1人ぶん（ID を指定）。チーム全員に同じ ID を振る掃引（<c>AbilitySweep</c>）が投手の行だけを載せるのに使う。</summary>
+    public static IReadOnlyList<PitchSpinLine> Of(
+        Player p, bool isAway, int id, PitchingCoefficients pitching, AbilityEffectCoefficients effect)
+    {
+        var list = new List<PitchSpinLine>();
+        AddLines(list, p, isAway, id, pitching, effect);
+        return list;
+    }
+
+    private static void AddLines(
+        List<PitchSpinLine> list, Player p, bool isAway, int id, PitchingCoefficients pitching, AbilityEffectCoefficients effect)
+    {
+        var repertoire = effect.Pitcher(p.Pitching).EffectiveRepertoire;
+        var fastballPower = 50;   // ストレートを持たない投手の扱いは AtBatSession と同じ
+        // 投法も AtBatSession と同じく渡す（横手のスライダーの回転×sidearm_slider_rpm_scale が記録に出ていなかった・issue #1975）
+        foreach (var slot in repertoire)
+            if (slot.Type == PitchType.Fastball) { fastballPower = slot.Power; break; }
+        var spinKmh = PitchSpinModel.SpinVelocityKmh(pitching, p.Pitching);
+        foreach (var slot in repertoire)
+            list.Add(new PitchSpinLine(isAway, id, slot.Type, PitchSpinModel.ToRpmAndTilt(
+                PitchSpinModel.SpinFor(pitching, spinKmh, slot.Type, slot.Sharpness, fastballPower, PitchDelivery.Of(p.Pitching))).Rpm));
     }
 }
 
@@ -237,11 +254,11 @@ public static class PitcherReleaseLines
         return list;
     }
 
-    /// <summary>投手1人の行。ストレートの向きは球威に依らない（回転軸は球種・投法・癖だけで決まる）ので球威は既定で引く。</summary>
+    /// <summary>投手1人の行。ストレートの向きは球威・球速に依らない（回転軸は球種・投法・癖だけで決まる）ので球威は既定で引く。</summary>
     public static PitcherReleaseLine Of(Player p, bool isAway, int id, PitchingCoefficients pitching, MoundGeometry mound)
     {
         var a = p.Pitching;
-        var spin = PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(pitching, 50, PitchDelivery.Of(a)), p.Throws);
+        var spin = PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(pitching, PitchSpinModel.SpinVelocityKmh(pitching, a), 50, PitchDelivery.Of(a)), p.Throws);
         var release = PitchSpinModel.ReleasePositionFor(pitching, a, p.Throws);
         var armSide = p.Throws == Handedness.Left ? release.X : -release.X;
         var extension = FieldGeometry.MoundM - PitchReaction.ReleaseToPlateM(a, mound.ReleaseToPlateDistanceM);

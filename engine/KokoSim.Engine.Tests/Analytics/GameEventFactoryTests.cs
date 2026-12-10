@@ -426,14 +426,16 @@ public sealed class GameEventFactoryTests
         var all = PitchSpinLines.Of(away, true, ctx.Pitching, ctx.Batting.AbilityEffect)
             .Concat(PitchSpinLines.Of(home, false, ctx.Pitching, ctx.Batting.AbilityEffect)).ToArray();
 
-        // 既知の値: 球威が物差しの中央（今の物差しで50）のストレートは基準回転数。
+        // 既知の値: 球威が物差しの中央（今の物差しで50）のストレートは基準回転数＝代表の球速（最速132−平均の落ち4＝128km/h）×15.17
+        // ＝約1942rpm（issue #2250）。
         var average = away.BattingOrder[0] with
         {
             SourceId = 1, Pitching = new PitcherAttributes { Repertoire = new[] { PitchSlot.FastballOf(50 - AbilityScale.Delta) } },
         };
         var line = PitchSpinLines.Of(away with { BattingOrder = away.BattingOrder.Select((p, i) => i == 0 ? average : p).ToArray() },
             true, ctx.Pitching, ctx.Batting.AbilityEffect).Single(s => s.PlayerId == 1);
-        Assert.Equal(ctx.Pitching.SpinRpmBase * ctx.Pitching.AxisFor(PitchType.Fastball).RpmScale, line.Rpm, 6);
+        Assert.Equal(128.0 * ctx.Pitching.SpinRpmPerKmh * ctx.Pitching.AxisFor(PitchType.Fastball).RpmScale, line.Rpm, 6);
+        Assert.Equal(1941.76, line.Rpm, 2);
 
         var r = GameEngine.Play(away, home, ctx, rng.Fork(3));
         var log = GameEventFactory.From(r, Header() with { Spins = all });

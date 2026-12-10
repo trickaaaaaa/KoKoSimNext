@@ -150,14 +150,20 @@ public sealed record PitchingCoefficients
     public double PitcherSenseLeadWeight { get; init; } = 4.0;
 
     // === 回転のマッピング（設計書02 §2.1・設計書15 Phase E。式は PitchSpinModel に集約） ===
-    // Issue #274: 球種分岐で有効軸を切り替える。
-    //   ストレート: 球威(Power) → SpinRpmBase + (Power-50) × SpinRpmPerPower
-    //   変化球:     キレ(Sharpness) → ストレートからの回転の外れ（ベクトル）を g = 1 + (Sharpness−50)×SharpnessDeviationPerLevel 倍
-    //               （issue #911・2026-11-14 監督決定「キレ＝ストレートからの回転の外れの大きさ」）
-    /// <summary>基準回転数[rpm]（能力=50 のとき・145km/h・2200rpm はCLAUDE.md検証値）。</summary>
-    public double SpinRpmBase { get; init; } = 2200.0;
-    /// <summary>ストレート: 球威(Power-50)あたりの回転数の傾き[rpm/能力1]（Issue #274）。</summary>
-    public double SpinRpmPerPower { get; init; } = 6.0;
+    // Issue #274: 球種分岐で有効軸を切り替える。issue #2250: 回転数は球速に比例させる（2026-12-10 オーナー決定 案A）。
+    //   ストレート: 代表の球速v（本来の最速−毎球の平均の落ち）× SpinRpmPerKmh × (1 + (Power−50) × SpinPowerRatioPerLevel)
+    //   変化球:     球種の基準回転＝v × SpinRpmPerKmh × rpm_scale。キレ(Sharpness) → ストレートからの回転の外れ（ベクトル）を
+    //               g = 1 + (Sharpness−50)×SharpnessDeviationPerLevel 倍（issue #911・2026-11-14 監督決定「キレ＝ストレートからの回転の外れの大きさ」）
+    /// <summary>
+    /// ストレートの回転数の球速比[rpm per km/h]（球威50・issue #2250）。145km/h で約2200rpm＝24.4 rpm/mph
+    /// （MLB の平均 24.0〜24.6 rpm/mph・Rapsodo／Pitcher List／Statcast）。比が球速によらず一定なので、ホップ量は球速によらずほぼ一定になる。
+    /// </summary>
+    public double SpinRpmPerKmh { get; init; } = 15.17;
+    /// <summary>
+    /// ストレート: 球威(Power−50)1あたりの回転数の割合（issue #2250・案A）。球威25／75で ±6.8%
+    /// （MLB の同じ球速の中の散らばり σ1.5/24.3≈±6% とほぼ同じ）。145km/h では今までの 6rpm/能力1 と同じ。
+    /// </summary>
+    public double SpinPowerRatioPerLevel { get; init; } = 0.00273;
     /// <summary>
     /// 変化球: キレ(Sharpness−50)1あたりの「ストレートからの回転の外れ」の伸び縮み（issue #911・<see cref="PitchSpinModel"/>）。
     /// 回転ベクトル＝ストレート＋g×(球種の基準回転−ストレート)、g＝1＋(キレ−50)×これ（下限0）。
@@ -248,7 +254,7 @@ public sealed record PitchAxisCoefficients
     /// <summary>回転軸角度[deg]（0=純バックスピン／180=純トップスピン／±90=純サイドスピン）。</summary>
     public double TiltDeg { get; init; }
 
-    /// <summary>基準回転数（<see cref="PitchingCoefficients.SpinRpmBase"/> 系）に対する実効回転数の倍率。</summary>
+    /// <summary>基準回転数（代表の球速×<see cref="PitchingCoefficients.SpinRpmPerKmh"/>・issue #2250）に対する実効回転数の倍率。</summary>
     public double RpmScale { get; init; } = 1.0;
 
     /// <summary>球速比（設計書02 §2.1）。実投球速度＝サンプリング球速×これ（反応球速・球威・変化量の割引にも直接効く）。</summary>

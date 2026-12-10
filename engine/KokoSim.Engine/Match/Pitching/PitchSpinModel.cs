@@ -7,11 +7,14 @@ namespace KokoSim.Engine.Match.Pitching;
 /// 表示能力（球威・キレ）→ 回転ベクトル（物理層）の変換（設計書02 §2.1・issue #911）。<b>回転の入口はここだけ</b>
 /// （判定用の特徴量 <see cref="TrajectoryFeatureTable"/>・観測用の弾道 <see cref="PitchSimulator"/> の両方がここを通る）。
 ///
-/// <para>ストレート: 球威(Power) → 回転数 <c>SpinRpmBase + (Power−50)×SpinRpmPerPower</c>（×ストレートの rpm_scale）、
+/// <para>回転数は<b>代表の球速</b> v（<see cref="SpinVelocityKmh"/>＝本来の最速−毎球の平均の落ち）に比例する（issue #2250・
+/// 2026-12-10 オーナー決定 案A）。1球ごとの実球速ではなく投手ごとの値＝選手分析の回転数（E2）と判定が同じ回転から出る。</para>
+///
+/// <para>ストレート: 球威(Power) → 回転数 <c>v×SpinRpmPerKmh×(1+(Power−50)×SpinPowerRatioPerLevel)</c>（×ストレートの rpm_scale）、
 /// 回転軸はストレートの tilt。</para>
 ///
 /// <para>変化球: <b>キレ＝ストレートからの回転の外れの大きさ</b>（2026-11-14 監督決定）。
-/// 球種の基準回転（キレ50の回転＝<c>SpinRpmBase×rpm_scale</c>・球種の tilt）と、その投手のストレートの回転との差
+/// 球種の基準回転（キレ50の回転＝<c>v×SpinRpmPerKmh×rpm_scale</c>・球種の tilt）と、その投手のストレートの回転との差
 /// Δ だけをキレで伸び縮みさせる:
 /// <c>ω = ω_ストレート + g(キレ)·(ω_球種基準 − ω_ストレート)</c>、<c>g = max(0, 1 + (キレ−50)×SharpnessDeviationPerLevel)</c>。
 /// キレが上がれば必ずストレートとの回転の差が広がる（回転→誘発変化はほぼ線形なので、変化の差も広がる）。
@@ -22,23 +25,36 @@ namespace KokoSim.Engine.Match.Pitching;
 /// </summary>
 public static class PitchSpinModel
 {
-    /// <summary>ストレートの回転ベクトル[rad/s]（球威 <paramref name="power"/> から）。<paramref name="delivery"/> の投法が
-    /// Sidearm なら回転軸を <see cref="TiltForStyle"/> で寄せ、回転軸の癖を足す（既定＝上手投げ・癖0は恒等）。</summary>
-    public static Vector3D FastballSpin(PitchingCoefficients c, int power, PitchDelivery delivery = default)
+    /// <summary>
+    /// 回転数を決める代表の球速[km/h]（issue #2250）＝本来の最速（<see cref="PitcherAttributes.BaseMaxVelocityKmh"/>＝疲れ・調子で
+    /// 下がる前）−毎球の平均の落ち（<see cref="PitchingCoefficients.VelocityDropMeanKmh"/>）。1球ごとの実球速・ギアは読まない
+    /// ＝回転数は投手ごとに決まる。疲れは球威の低下（<c>stuff_drop_*</c>）だけで回転に入る＝最速の低下と二重に下げない。
+    /// </summary>
+    public static double SpinVelocityKmh(PitchingCoefficients c, PitcherAttributes pitcher)
+        => pitcher.BaseMaxVelocityKmh - c.VelocityDropMeanKmh;
+
+    /// <summary>ストレートの回転数[rpm]（rpm_scale を掛ける前）＝v×SpinRpmPerKmh×(1+(球威−50)×SpinPowerRatioPerLevel)（issue #2250）。</summary>
+    public static double FastballRpm(PitchingCoefficients c, double spinKmh, int power)
+        => spinKmh * c.SpinRpmPerKmh * (1.0 + (power - 50) * c.SpinPowerRatioPerLevel);
+
+    /// <summary>ストレートの回転ベクトル[rad/s]（代表の球速 <paramref name="spinKmh"/>・球威 <paramref name="power"/> から）。
+    /// <paramref name="delivery"/> の投法が Sidearm なら回転軸を <see cref="TiltForStyle"/> で寄せ、回転軸の癖を足す（既定＝上手投げ・癖0は恒等）。</summary>
+    public static Vector3D FastballSpin(PitchingCoefficients c, double spinKmh, int power, PitchDelivery delivery = default)
     {
         var axis = c.AxisFor(PitchType.Fastball);
-        var rpm = (c.SpinRpmBase + (power - 50) * c.SpinRpmPerPower) * axis.RpmScale;
+        var rpm = FastballRpm(c, spinKmh, power) * axis.RpmScale;
         return PitchSpec.SpinFromRpmAndTilt(rpm, TiltForStyle(axis.TiltDeg, delivery, c));
     }
 
-    /// <summary>球種の基準回転（キレ50）[rad/s]＝基準回転数×rpm_scale・球種の回転軸（<paramref name="delivery"/> ぶん寄せ・癖込み）。
-    /// 空振りの差の基準（issue #2029）もこれを使う＝回転軸の癖は基準にも入る（癖が差として数えられない）。</summary>
-    public static Vector3D NominalSpin(PitchingCoefficients c, PitchType type, PitchDelivery delivery = default)
+    /// <summary>球種の基準回転（キレ50）[rad/s]＝代表の球速×SpinRpmPerKmh×rpm_scale・球種の回転軸（<paramref name="delivery"/> ぶん寄せ・癖込み）。
+    /// 空振りの差の基準（issue #2029）もこれを使う＝回転軸の癖は基準にも入る（癖が差として数えられない）。
+    /// 基準回転も代表の球速に比例する（issue #2250）＝遅い投手は変化球の回転も少ない。</summary>
+    public static Vector3D NominalSpin(PitchingCoefficients c, double spinKmh, PitchType type, PitchDelivery delivery = default)
     {
         var axis = c.AxisFor(type);
         // 横手のスライダーは曲がる回転を増やす（軸は既に真横近くで寄せが効かない。issue #1974）。
         var styleScale = delivery.Style == ThrowingStyle.Sidearm && type == PitchType.Slider ? c.SidearmSliderRpmScale : 1.0;
-        return PitchSpec.SpinFromRpmAndTilt(c.SpinRpmBase * axis.RpmScale * styleScale, TiltForStyle(axis.TiltDeg, delivery, c));
+        return PitchSpec.SpinFromRpmAndTilt(spinKmh * c.SpinRpmPerKmh * axis.RpmScale * styleScale, TiltForStyle(axis.TiltDeg, delivery, c));
     }
 
     /// <summary>キレ → ストレートからの外れの倍率 g（キレ50で1・下限0）。</summary>
@@ -75,14 +91,15 @@ public static class PitchSpinModel
     /// <summary>
     /// 球種の回転ベクトル[rad/s]。ストレートは球威だけで決まる（<paramref name="sharpness"/> は読まない）。
     /// 変化球は <c>ω_ストレート + g(キレ)·(ω_球種基準 − ω_ストレート)</c>（<paramref name="fastballPower"/> はその投手のストレートの球威）。
+    /// <paramref name="spinKmh"/> は代表の球速（<see cref="SpinVelocityKmh"/>）＝ストレート・球種基準の両方の回転数に比例で効く。
     /// <paramref name="delivery"/>（投法・回転軸の癖）は <see cref="TiltForStyle"/> 経由でストレート・球種基準の両方に効く。
     /// </summary>
-    public static Vector3D SpinFor(PitchingCoefficients c, PitchType type, int sharpness, int fastballPower, PitchDelivery delivery = default)
+    public static Vector3D SpinFor(PitchingCoefficients c, double spinKmh, PitchType type, int sharpness, int fastballPower, PitchDelivery delivery = default)
     {
-        var fb = FastballSpin(c, fastballPower, delivery);
+        var fb = FastballSpin(c, spinKmh, fastballPower, delivery);
         if (PitchSlot.IsSpinByPower(type)) return fb;
         var g = DeviationScale(c, sharpness);
-        return fb + (NominalSpin(c, type, delivery) - fb) * g;
+        return fb + (NominalSpin(c, spinKmh, type, delivery) - fb) * g;
     }
 
     /// <summary>

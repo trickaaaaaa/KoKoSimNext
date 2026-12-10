@@ -250,7 +250,7 @@ public sealed class PitchFlightPathTests
         var spec = new PitchSpec
         {
             SpeedKmh = topKmh * pitching.AxisFor(type).SpeedRatio,
-            SpinRadPerSec = PitchSpinModel.SpinFor(pitching, type, sharpness, 50),
+            SpinRadPerSec = PitchSpinModel.SpinFor(pitching, 145.0, type, sharpness, 50),
         };
         return PitchSimulator.Simulate(spec, new Aerodynamics(), new MoundGeometry());
     }
