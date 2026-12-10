@@ -2,6 +2,7 @@ using System.Linq;
 using KokoSim.Engine.Saves;
 using KokoSim.Engine.Season;
 using KokoSim.Engine.Season.Events;
+using KokoSim.Engine.Tests.Saves;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Season;
@@ -106,6 +107,85 @@ public sealed class SpringEntryTests
         Assert.DoesNotContain("springDeclinedYear", stripped);
         Assert.True(SaveCodec.TryDeserialize(stripped, out var old, out var err2), err2);
         Assert.Equal(0, old.SpringDeclinedYear);
+    }
+
+    [Fact]
+    public void LastSpringPlacementIdsAndSeedRanks_RoundTripThroughTheSave_AsOfV63()
+    {
+        var state = new SaveState
+        {
+            LastSpringPlacementIds = new System.Collections.Generic.List<int> { -1, 3848, 3867 },
+            SpringSeedRanks = new System.Collections.Generic.Dictionary<int, int> { [-1] = 0, [3848] = 1, [3867] = 2 },
+            SpringSeedRanksYear = 5,
+        };
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
+        Assert.Equal(new System.Collections.Generic.List<int> { -1, 3848, 3867 }, s.LastSpringPlacementIds);
+        Assert.Equal(state.SpringSeedRanks, s.SpringSeedRanks);
+        Assert.Equal(5, s.SpringSeedRanksYear);
+    }
+
+    [Fact]
+    public void LastSpringPlacementIdsAndSeedRanks_Unset_RoundTripsAsEmpty()
+    {
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(new SaveState()), out var s, out var err), err);
+        Assert.Empty(s.LastSpringPlacementIds);
+        Assert.Empty(s.SpringSeedRanks);
+        Assert.Equal(0, s.SpringSeedRanksYear);
+    }
+
+    /// <summary>v62以前（本項目の追加前）のセーブはキーが無い＝「春季大会の状態が無い」で読める（issue #1818・v63）。</summary>
+    [Fact]
+    public void V62Save_WithoutSpringPlacementIdsAndSeedRanks_StillLoads_AsEmpty()
+    {
+        var state = new SaveState
+        {
+            LastSpringPlacementIds = new System.Collections.Generic.List<int> { -1, 3848 },
+            SpringSeedRanks = new System.Collections.Generic.Dictionary<int, int> { [-1] = 0, [3848] = 1 },
+            SpringSeedRanksYear = 5,
+            ManagerLastGrownYear = 1,
+        };
+        var json = SaveCodec.Serialize(state);
+        var start = json.IndexOf(",\"lastSpringPlacementIds\":", System.StringComparison.Ordinal);
+        Assert.True(start >= 0, "lastSpringPlacementIds が直列化されていない");
+        var end = json.IndexOf(",\"lastDistrictChampionId\":", System.StringComparison.Ordinal);
+        Assert.True(end > start, "lastDistrictChampionId が春季大会の中継値の後に居ない");
+        var v62 = json.Remove(start, end - start)
+            .Replace($"\"version\":{SaveCodec.CurrentVersion}", "\"version\":62");
+        Assert.DoesNotContain("\"lastSpringPlacementIds\"", v62);
+        Assert.DoesNotContain("\"springSeedRanks\"", v62);
+        Assert.DoesNotContain("\"springSeedRanksYear\"", v62);
+
+        Assert.True(SaveCodec.TryDeserialize(v62, out var s, out var err), err);
+        Assert.Empty(s.LastSpringPlacementIds);
+        Assert.Empty(s.SpringSeedRanks);
+        Assert.Equal(0, s.SpringSeedRanksYear);
+        Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
+    }
+
+    /// <summary>
+    /// 春の大会の途中（試合と試合の間）でセーブしても、大会の種別・ブラケット・進み具合が往復して続きから戦える
+    /// （issue #1818 の完了条件）。大会途中の状態は種別によらず <see cref="TournamentSaveState"/> に載るので、
+    /// 春の2種別が名前で書けて読めることを固定する。
+    /// </summary>
+    [Theory]
+    [InlineData(TournamentKind.Spring)]
+    [InlineData(TournamentKind.SpringRegional)]
+    public void SpringTournamentInProgress_RoundTripsThroughTheSave(TournamentKind kind)
+    {
+        var s = SaveTestFixtures.BuildRichState();
+        s.Tournament = SaveTestFixtures.BuildTournamentState();
+        s.Tournament.Kind = kind;
+
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(s), out var back, out var err), err);
+
+        var a = s.Tournament.Runner;
+        var b = back.Tournament!.Runner;
+        Assert.Equal(kind, back.Tournament.Kind);
+        Assert.Equal(a.RoundIndex, b.RoundIndex);
+        Assert.Equal(a.RngState, b.RngState);
+        Assert.Equal(a.Current, b.Current);
+        Assert.Equal(a.Matches, b.Matches);
+        Assert.Equal(s.Tournament.FieldSchoolIds, back.Tournament.FieldSchoolIds);
     }
 
     [Fact]
