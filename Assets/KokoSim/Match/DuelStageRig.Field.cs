@@ -547,6 +547,8 @@ namespace KokoSim.Unity.Match
             public int StartClip;
             /// <summary>本塁打の一周の待機中に、目で追う先へ体を回している最中か（issue #978・不感帯のヒステリシス）。</summary>
             public bool PostHrTurning;
+            /// <summary>次に走りの段がクリップを替えるとき、位相合わせでなくクロスフェードで入る（捕球の収録の途中から渡す。issue #2243 D）。</summary>
+            public bool FadeIntoLadder;
         }
 
         private readonly Dictionary<FieldPosition, FielderMotion> _loco = new();
@@ -602,6 +604,8 @@ namespace KokoSim.Unity.Match
             st.ThrowYawRate = 0f;   // 窓を抜けたら回頭は畳む（走りの段の管理へ戻す）
             if (st.CatchEvent >= 0 && t >= st.CatchUntil)
             {
+                // 走りながら掬った外野手を捕った直後に返す（issue #2243 D）＝捕球の収録の途中なので位相が対応しない
+                st.FadeIntoLadder = st.CatchEvent < _catchEvents.Count && _catchEvents[st.CatchEvent].RunThrough;
                 st.CatchEvent = -1;
                 st.Ladder = -1;   // 走り／待機の管理へ戻す
                 st.StartClip = -1; st.StartUntil = 0f;   // 捕球に奪われた発進は再開しない
@@ -816,7 +820,7 @@ namespace KokoSim.Unity.Match
                     // 直立→構えは別の姿勢へ移るので、位相合わせでなく短くクロスフェードする（体が跳ばない）
                     else if (want < 0 && clip != IdleClipFor(pos) && clip.name != a.Clip?.name)
                         CrossfadeActorToClip(a, clip, 0f, 0f, DuelTuning.HomeRunCrouchFadeSeconds);
-                    else if (handoffFromStart && want >= 0)
+                    else if ((handoffFromStart && want >= 0) || st.FadeIntoLadder)
                         CrossfadeActorToClip(a, clip, 0f, 0f, StartHandoffFadeSeconds);
                     else
                         SetActorClip(a, clip, phase * clip.length, 0f);
@@ -825,6 +829,7 @@ namespace KokoSim.Unity.Match
                 }
                 st.Ladder = want;
                 st.LadderTable = wantTable;
+                st.FadeIntoLadder = false;
             }
             // ⚠ Speed は SetActorClip では戻らない。毎コマ入れ直す（差し替えの前後で持ち越さない）
             a.Speed = want < 0 ? 1f : mul;
@@ -1297,6 +1302,20 @@ namespace KokoSim.Unity.Match
         private const float RunThroughEndHoldSeconds = 0.6f;
 
         /// <summary>
+        /// 走りながら掬った外野手（issue #1079）を、捕った何秒後に走りの段へ返すか（issue #2243 D）。engine は捕球の後も
+        /// 勢いのまま数歩（最大 0.35 秒・2m）運ぶ。旧は捕球の収録（掬って踏み出す・根の速さ 1.24m/s）を流したまま
+        /// 体だけが 7m/s から減速して運ばれ、捕った球が体と一緒に約1m横へ引きずられて見えた。掬い終わりで走りへ戻し、
+        /// 運ぶ間は足で走って運ぶ（球はグラブのまま）。
+        /// </summary>
+        private const float RunThroughHandbackSeconds = 0.10f;
+
+#if UNITY_EDITOR
+        private static bool RunThroughHandbackOff => DuelTuning.RunThroughHandbackOffForCapture;
+#else
+        private static bool RunThroughHandbackOff => false;
+#endif
+
+        /// <summary>
         /// 飛び込み・お手玉の後、収録の尻尾（着地〜起き上がり）を見せる上限[s]。
         /// 収録の実尺は 1.6〜2.0 秒だが、engine の回収時刻はこちらの都合を待たない＝
         /// 上限で頭打ちにして、走りの段へ戻す（起き上がりの途中でも engine の予定が優先）。
@@ -1601,8 +1620,13 @@ namespace KokoSim.Unity.Match
             /// 球は予定どおりこの野手のグラブへ入る（倒れたまま掴む絵になる）。</para>
             /// </summary>
             public bool SkipClip;
-            /// <summary>クリップの頭を捨てる量[s]（送球の捕球だけ。<see cref="ThrowCatchLeadSeconds"/>）。</summary>
+            /// <summary>クリップの頭を捨てる量[s]（送球の捕球 <see cref="ThrowCatchLeadSeconds"/>・動いたまま捕るゴロ <see cref="MovingCatchLeadSeconds"/>）。</summary>
             public float ClipHead;
+            /// <summary>
+            /// 動いたまま捕るゴロで、捕球の収録を捕る直前だけ流す予定か（issue #2243）。走りの段からクロスフェードで入り、
+            /// グラブを球へ向ける体の回しも一度に跳ばずに捕る1コマ前までに回し切る。
+            /// </summary>
+            public bool LateClip;
             /// <summary>
             /// 逸れた送球を、逸れに合わせた形（掬う・伸び上がる・横へ寄る）で捕る予定か（issue #979）。
             /// タッチプレーではこの形をタッチの収録が上書きしないよう、タッチの組み立てが読む。
@@ -2110,6 +2134,15 @@ namespace KokoSim.Unity.Match
                     pt.y = Mathf.Clamp(hb, an.GloveY - CatchGloveDropMaxM, an.GloveY + CatchGloveRiseMaxM);
                 }
                 bool rollingCatch = !isThrow && (eb != null ? eb.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce : seg is RollSegment);
+                // 動いたまま捕るゴロ（issue #2243）: 捕球の収録は捕る直前だけにし、それまでは走りの段で寄る＝体の流れと足が合う。
+                // 速さは収録を流していた区間（捕る Moment 秒前→捕球）の engine の野手の平均。止まって捕る捕球・飛球・送球は従来どおり
+                float lateHead = 0f;
+                if (rollingCatch && kind == FieldCatchKind.Catch && !an.RootDrivenY && an.Moment > MovingCatchLeadSeconds + 1e-3f)
+                {
+                    var p0 = PlaybackEvaluator.FielderAt(play, who, Mathf.Max(0f, tc - an.Moment)).Pos;
+                    float vAvg = new Vector2((float)(fp.X - p0.X), (float)(fp.Y - p0.Y)).magnitude / an.Moment;
+                    if (vAvg >= MovingCatchSpeedMps) lateHead = an.Moment - MovingCatchLeadSeconds;
+                }
                 _catchEvents.Add(new FieldCatchEvent
                 {
                     BodyShift = bodyShift,
@@ -2126,8 +2159,9 @@ namespace KokoSim.Unity.Match
                     TCatch = tc,
                     // 送球の捕球は構えてから捕るまでを短く切る（issue #859）。頭上・掬う収録は捕る1秒前から
                     // グラブが動き出し、逸れた送球を「投げる前から知っていた」ように見えた（試作の粗）。
-                    TStart = tc - (isThrow ? Mathf.Min(an.Moment, ThrowCatchLeadSeconds) : an.Moment),
-                    ClipHead = isThrow ? Mathf.Max(0f, an.Moment - ThrowCatchLeadSeconds) : 0f,
+                    TStart = tc - (isThrow ? Mathf.Min(an.Moment, ThrowCatchLeadSeconds) : an.Moment - lateHead),
+                    ClipHead = isThrow ? Mathf.Max(0f, an.Moment - ThrowCatchLeadSeconds) : lateHead,
+                    LateClip = lateHead > 0f,
                     Kind = kind,
                     Anchor = anchor,
                     Point = pt,
@@ -2245,6 +2279,20 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private const float ThrowCatchLeadSeconds = 0.45f;
 
+        /// <summary>
+        /// 動いたまま捕るゴロで、捕球の収録を捕る何秒前から流すか（issue #2243）。それまでは走りの段で寄る。
+        /// 捕球の収録の区間は体が engine の位置で動き続ける（足の運びは収録の根の速さ＝約1m/s）ので、
+        /// 6m/s で寄る捕球を Moment（0.64〜0.76s）ぶん流すと体が足の6〜7倍動いて滑って見えた（実測 2026-12-10・58件）。
+        /// 捕る形へ屈むのと、グラブの IK（捕る 0.28 秒前から）が間に合う長さにする。
+        /// </summary>
+        private const float MovingCatchLeadSeconds = 0.30f;
+
+        /// <summary>捕る直前だけ収録を流すゴロの、engine の野手の速さの下限[m/s]（収録の区間の平均。止まって捕る捕球は従来どおり）。</summary>
+        private const float MovingCatchSpeedMps = 2.0f;
+
+        /// <summary>走りの段から捕球の収録の途中へ移るクロスフェード[s]（位相が対応しない）。</summary>
+        private const float MovingCatchFadeSeconds = 0.12f;
+
         /// <summary>【撮影専用】守備ビューのカメラを固定する（ルート相対の位置・注視点・縦に収める実寸[m]）。null＝通常のカメラ。</summary>
         public static (Vector3 Pos, Vector3 Look, float FrameH)? FieldCameraOverrideForCapture;
 
@@ -2359,7 +2407,9 @@ namespace KokoSim.Unity.Match
                     // 走りながら掬う外野ゴロ（issue #1079）: 捕った形で止めず収録を最後まで流す＝TypeF は捕った後も
                     // 前へ踏み出し続けるので、engine が勢いのまま運ぶ間（RunOut）に足が動く。最後のコマで送球まで待つ
                     if (e.RunThrough || IsHoldFollow(e)) endAt = clip.length - 1e-3f;
-                    SetActorClip(a, clip, t - e.TStart + e.ClipHead, endAt);
+                    // 走りの段から収録の途中へ入る（動いたまま捕るゴロ・issue #2243）＝位相が対応しないのでクロスフェード
+                    if (e.LateClip) CrossfadeActorToClip(a, clip, t - e.TStart + e.ClipHead, endAt, MovingCatchFadeSeconds);
+                    else SetActorClip(a, clip, t - e.TStart + e.ClipHead, endAt);
                     a.Speed = 1f;                       // 走りの倍率を持ち越さない
                     bool holdFollow = IsHoldFollow(e);
                     a.HoldSeconds = cutOnMiss ? MissHoldSeconds
@@ -2380,7 +2430,7 @@ namespace KokoSim.Unity.Match
                         // 届かなかった芝居は着地で打ち切って短く据え置く（issue #1075 追記3）
                         st.CatchUntil = holdFollow ? _holdFollow.Until
                             : e.TCatch + (e.RunThrough
-                                ? clip.length - anchor.Moment + RunThroughEndHoldSeconds
+                                ? (RunThroughHandbackOff ? clip.length - anchor.Moment + RunThroughEndHoldSeconds : RunThroughHandbackSeconds)
                                 : CatchTailSeconds(e.Kind, anchor));
                         st.CatchEvent = i;
                         // **グラブが球の来る方を向くように体を回す**。走る向きを速度ベクトルへ
@@ -2393,6 +2443,7 @@ namespace KokoSim.Unity.Match
                         //    引き寄せた狙点はグラブの居場所そのものなので、**向きを合わせて初めて一致する**
                         // 左投げ（鏡映中・issue #795）はグラブが体の反対側＝横の符号を返す
                         var gh = new Vector2(anchor.GloveX * MirrorSign(a), anchor.GloveZ);
+                        float yawGoal = st.Yaw;
                         // 届かない芝居（issue #1084）は走る向きのまま＝球へ向け直さない（向け直すと走る向きと食い違う）
                         if (gh.magnitude > 0.05f && e.Kind != FieldCatchKind.DiveMiss)
                         {
@@ -2401,15 +2452,24 @@ namespace KokoSim.Unity.Match
                             var toBall = new Vector2(e.Point.x - ((float)here.X + e.BodyShift.x),
                                                      e.Point.z - ((float)here.Y + e.BodyShift.y));
                             if (toBall.sqrMagnitude > 1e-6f)
-                                st.Yaw = Mathf.Atan2(toBall.x, toBall.y) * Mathf.Rad2Deg
-                                         - Mathf.Atan2(gh.x, gh.y) * Mathf.Rad2Deg;
+                                yawGoal = Mathf.Atan2(toBall.x, toBall.y) * Mathf.Rad2Deg
+                                          - Mathf.Atan2(gh.x, gh.y) * Mathf.Rad2Deg;
                         }
                         // **捕りながら的へ開く**（監督決定 2026-08-06・issue #505 ②）。engine の時計では
                         // 捕球と送球が同じ瞬間（実測: 送球の TFire は5本とも捕球時刻ちょうど）なので、
                         // 捕ってから回すと 51〜173° を1コマで反転することになる（実測。絵は瞬間移動）。
                         // 実物の内野手と同じく**捕る前から体を的へ開いておく**。開ける量はグラブが
                         // ずれる量で頭打ちにする＝グラブは球の位置に居なければならない（上の掟）
-                        st.Yaw += PreOpenTowardThrow(e.Pos, e.TCatch, st.Yaw, gh.magnitude);
+                        yawGoal += PreOpenTowardThrow(e.Pos, e.TCatch, yawGoal, gh.magnitude);
+                        if (e.LateClip)
+                        {
+                            // 走ってきた向きから、捕る1コマ前までに回し切る（一度に跳ばない・issue #2243）。
+                            // 捕球の区間の回頭（送球の残りの回頭と同じ経路）に任せる
+                            float turnBy = Mathf.Max(1f / PoseFps, e.TCatch - 1f / PoseFps - t);
+                            st.ThrowYawTo = yawGoal;
+                            st.ThrowYawRate = Mathf.Abs(Mathf.DeltaAngle(st.Yaw, yawGoal)) / turnBy;
+                        }
+                        else st.Yaw = yawGoal;
                         _loco[e.Pos] = st;
                         var catchPos = PlaybackEvaluator.FielderAt(_fieldPlay, e.Pos, t).Pos;
                         var catchEntry = EntryOffsetAt(st, t);
@@ -3076,6 +3136,13 @@ namespace KokoSim.Unity.Match
             for (int i = 1; i < _trail.Count; i++)
                 gap = Mathf.Max(gap, Vector3.Distance((Vector3)_trail[i - 1], (Vector3)_trail[i]));
             return (_trail.Count, gap);
+        }
+
+        /// <summary>EditMode テスト用（issue #2243）: その野手がいま流しているクリップの名前（無ければ空）。</summary>
+        internal string FielderClipForTest(FieldPosition pos)
+        {
+            var a = FielderActor(pos);
+            return a?.Clip != null ? a.Clip.name : "";
         }
 
         /// <summary>EditMode テスト用: 組んだ送球の予定（投げ手・流し始め・リリース）。</summary>
@@ -3854,6 +3921,9 @@ namespace KokoSim.Unity.Match
                     //    手は 12.9m/s 出るので、1コマぶん（83ms）で 1m 動く＝幾何解に貼ると
                     //    リリースの瞬間に球が手から1m飛ぶ
                     var h = ThrowHandNow(e);
+                    // 捕球と同時に投げ始める送球（握り替えの窓が短い）は、捕ったコマで球が投げる手へ跳ばないよう
+                    // 捕球点から手へ短く運ぶ（issue #2243 F）
+                    if (TryExchangeFromCatch(e, t, out var exFrom, out float exW)) h = Vector3.Lerp(exFrom, h, exW);
                     e.HandAtRelease = h;
                     _throwEvents[i] = e;
                     _ballHeldNow = true;
@@ -3996,6 +4066,40 @@ namespace KokoSim.Unity.Match
         private float _throwFacingWorst, _throwFacingSwingWorst, _throwFacingPreWorst;
         private float _throwTurnRestMax, _throwTurnRateMax;
         private int _trailOnThrowFrames;
+
+        /// <summary>
+        /// 捕球と同時に始まる送球で、球をグラブから投げる手へ運ぶ秒（issue #2243 F）。送球の収録は捕球のコマから流れ、
+        /// 球は描かれている投げる手に付くので、そのままだと捕ったコマで球が約1m跳んだ（実測: 同時に投げ始める9件中8件）。
+        /// </summary>
+        private const float ThrowExchangeSeconds = 0.15f;
+
+        /// <summary>この秒以内に捕った球を投げる送球を「捕球と同時に始まる」とみなす[s]。</summary>
+        private const float ThrowExchangeMatchSeconds = 0.05f;
+
+        /// <summary>
+        /// 送球 <paramref name="e"/> が捕球と同時に始まるなら、運び始めの点（捕球点を、捕ってから体が進んだぶん運んだ点）と
+        /// 投げる手への重み（0→1）を返す。捕球の後しばらく持ってから投げる送球（球はグラブに収まってから投げる収録へ渡る）は対象外。
+        /// </summary>
+        private bool TryExchangeFromCatch(FieldThrowEvent e, float t, out Vector3 from, out float w)
+        {
+            from = Vector3.zero;
+            w = 1f;
+            float span = Mathf.Min(ThrowExchangeSeconds, 0.5f * (e.TRelease - e.TFire));
+            if (span <= 1e-3f || t >= e.TFire + span || _fieldPlay == null) return false;
+            for (int i = 0; i < _catchEvents.Count; i++)
+            {
+                var c = _catchEvents[i];
+                if (c.Pos != e.From || !HoldsBall(c.Kind) || Mathf.Abs(c.TCatch - e.TFire) > ThrowExchangeMatchSeconds) continue;
+                // 捕った瞬間の球の位置＝捕球点。体（engine の位置＋捕球の寄せ）が進んだぶんだけ一緒に運ぶ
+                var p0 = PlaybackEvaluator.FielderAt(_fieldPlay, c.Pos, c.TCatch).Pos;
+                var p1 = PlaybackEvaluator.FielderAt(_fieldPlay, c.Pos, t).Pos;
+                from = c.Point + new Vector3((float)(p1.X - p0.X), 0f, (float)(p1.Y - p0.Y));
+                float u = Mathf.Clamp01((t - e.TFire) / span);
+                w = u * u * (3f - 2f * u);
+                return true;
+            }
+            return false;
+        }
 
         /// <summary>いま描かれている利き手の中の球の位置（stage-local）。</summary>
         private Vector3 ThrowHandNow(FieldThrowEvent e)

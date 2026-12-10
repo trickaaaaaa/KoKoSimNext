@@ -2103,6 +2103,15 @@ captures:
     view: rig
     video: {from: catch-1.0, to: catch+0.4, fps: 60}
     probes: [SideCatchDiag, FieldCatchLineDiag]
+  # D（捕った後に走りの段へ返す）を外した見比べ（A・F だけ。issue #2243）
+  - id: side-catch-2243-lf-runner-noD
+    name: "左翼ゴロを走りながら掬う・D なし（issue #2243 の見比べ）"
+    scenario: of-grounder-runner-lf-lab
+    manager: home
+    view: rig
+    overrides: {DuelTuning.RunThroughHandbackOffForCapture: true}
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
   - id: side-catch-2243-cf-runner
     name: "中堅ゴロを走りながら掬う（issue #2243）"
     scenario: of-grounder-runner-cf-lab

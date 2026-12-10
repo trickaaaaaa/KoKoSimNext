@@ -389,6 +389,9 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public static bool BatterTopOpenOffForCapture;
 
+        /// <summary>スクショ用（issue #2243 の見比べ）: 真にすると走りながら掬った外野手を捕った後も捕球の収録のまま運ぶ（D の前）。</summary>
+        public static bool RunThroughHandbackOffForCapture;
+
         /// <summary>スクショ用: 打者を必ず左打席に立たせる（左打者の絵を確かめる用）。</summary>
         public static bool BatterForceLeftForCapture;
 
