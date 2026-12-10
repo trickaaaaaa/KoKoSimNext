@@ -697,6 +697,17 @@ public sealed record RosterCoefficients
     public double BatterCurveballAdjustmentSigmaLv { get; init; } = 13.0;
     /// <summary>変化球対応（issue #2048）の打ち切り[表示Lv]（±）。外は引き直す。</summary>
     public double BatterCurveballAdjustmentClipLv { get; init; } = 26.0;
+    /// <summary>
+    /// コースの得意・内外（issue #2049）のσ[品質]（＋＝内角が得意）。試作 0.04 の 3/4（2026-12-09 オーナー決定: 半分の 0.02 では
+    /// 読み取りの表で ±10 が 5.8年＝在籍3年で読めなかった）。能力の台帳の単位「σ」もこれ。
+    /// </summary>
+    public double BatterZoneSideSigma { get; init; } = 0.03;
+    /// <summary>コースの得意・内外（issue #2049）の打ち切り[品質]（±・2σ）。外は引き直す。</summary>
+    public double BatterZoneSideClip { get; init; } = 0.06;
+    /// <summary>コースの得意・高低（issue #2049）のσ[品質]（＋＝高めが得意）。内外と同じ。</summary>
+    public double BatterZoneHeightSigma { get; init; } = 0.03;
+    /// <summary>コースの得意・高低（issue #2049）の打ち切り[品質]（±・2σ）。</summary>
+    public double BatterZoneHeightClip { get; init; } = 0.06;
     /// <summary>回転効率（issue #2054）のσ[%]（＋＝よく曲がる＝変化に使う回転数が (1＋値/100) 倍）。能力の台帳の単位「σ」もこれ。</summary>
     public double PitcherSpinEfficiencySigmaPct { get; init; } = 3.0;
     /// <summary>回転効率（issue #2054）の打ち切り[%]（±）。</summary>

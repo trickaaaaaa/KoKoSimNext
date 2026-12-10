@@ -253,7 +253,8 @@ public static class ContactModel
         double pitcherGroundballDeg = 0.0,
         double pitchHeightShiftDeg = 0.0,
         double releaseHeightWhiffLogit = 0.0,
-        double heightInZone = 0.0)
+        double heightInZone = 0.0,
+        double zoneQualityShift = 0.0)
     {
         var whiffProb = WhiffProbability(
             batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit, sidearmUnfamiliarity,
@@ -287,6 +288,9 @@ public static class ContactModel
                 + SwingSpeed.FastBallQualityShift(swingLv, plan.ReactionKmh, coeff)
                 // 緩急（issue #2047）: 前の球との球速差が大きいほど当たっても弱い。緩急への強さで縮む。打席の頭の1球は0。
                 + SpeedChange.QualityShift(batter, plan.SpeedChangeKmh, coeff)
+                // コースの得意（issue #2049）: 得意なコースの球ほど強く打ち返す（ZonePreference.QualityShift）。
+                // 空振りには効かせない。平均の打者・真ん中の球は0＝恒等。乱数は引かない。
+                + zoneQualityShift
                 + rng.NextGaussian(0, coeff.QualitySigma),
             QualityMin, coeff.QualityMax);
 

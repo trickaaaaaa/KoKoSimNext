@@ -3631,6 +3631,11 @@ public static class CoefficientsLoader
         // 変化球対応（#2048）。
         public double BatterCurveballAdjustmentSigmaLv { get; set; } = D.BatterCurveballAdjustmentSigmaLv;
         public double BatterCurveballAdjustmentClipLv { get; set; } = D.BatterCurveballAdjustmentClipLv;
+        // コースの得意（#2049）。
+        public double BatterZoneSideSigma { get; set; } = D.BatterZoneSideSigma;
+        public double BatterZoneSideClip { get; set; } = D.BatterZoneSideClip;
+        public double BatterZoneHeightSigma { get; set; } = D.BatterZoneHeightSigma;
+        public double BatterZoneHeightClip { get; set; } = D.BatterZoneHeightClip;
         // 回転効率（#2054）。
         public double PitcherSpinEfficiencySigmaPct { get; set; } = D.PitcherSpinEfficiencySigmaPct;
         public double PitcherSpinEfficiencyClipPct { get; set; } = D.PitcherSpinEfficiencyClipPct;
@@ -3802,6 +3807,10 @@ public static class CoefficientsLoader
             PitcherArmDeceptionClipLv = PitcherArmDeceptionClipLv,
             BatterCurveballAdjustmentSigmaLv = BatterCurveballAdjustmentSigmaLv,
             BatterCurveballAdjustmentClipLv = BatterCurveballAdjustmentClipLv,
+            BatterZoneSideSigma = BatterZoneSideSigma,
+            BatterZoneSideClip = BatterZoneSideClip,
+            BatterZoneHeightSigma = BatterZoneHeightSigma,
+            BatterZoneHeightClip = BatterZoneHeightClip,
             PitcherSpinEfficiencySigmaPct = PitcherSpinEfficiencySigmaPct,
             PitcherSpinEfficiencyClipPct = PitcherSpinEfficiencyClipPct,
             PitcherControlShapeSigmaRatio = PitcherControlShapeSigmaRatio,

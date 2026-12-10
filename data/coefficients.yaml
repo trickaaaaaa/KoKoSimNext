@@ -2861,6 +2861,13 @@ roster:
   # 変化球対応（issue #2048・表示Lv・平均の値＝表示の平均43）。腕の振りと揃えた（2026-12-08 の試作測定・ability-readability で ±10 が4.0年）。打ち切りは2σ。
   batter_curveball_adjustment_sigma_lv: 13.0
   batter_curveball_adjustment_clip_lv: 26.0
+  # コースの得意（issue #2049・2026-12-09 オーナー決定）: 内外・高低の2軸。品質（コンタクトの質）への加算の大きさ。
+  # 到達位置の比（内角側／上端で＋1・外角側／下端で−1）を掛けて足す＝真ん中の球は0。σ は試作 0.04 の 3/4（半分の 0.02 では
+  # ability-readability で ±10 が 5.8〜6.0年＝在籍3年で読めず、0.03 にした・2026-12-09 オーナー決定）。打ち切りは2σ。
+  batter_zone_side_sigma: 0.03
+  batter_zone_side_clip: 0.06
+  batter_zone_height_sigma: 0.03
+  batter_zone_height_clip: 0.06
   # 回転効率（投手・#2054）: 変化に使う回転数＝回転数×(1＋値/100)[%]（＋＝よく曲がる）。記録する回転数（E2）は変えない。σ は 5→3%（#2118・オーナー決定 2026-12-05：±2σで相手得点−3.05と効きが大きすぎた）。打ち切りは2σ。
   pitcher_spin_efficiency_sigma_pct: 3.0
   pitcher_spin_efficiency_clip_pct: 6.0
