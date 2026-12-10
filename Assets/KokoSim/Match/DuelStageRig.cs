@@ -2175,17 +2175,18 @@ namespace KokoSim.Unity.Match
             lead = Mathf.Clamp(lead, 0f, releaseIn - 0.05f);
             _preLoadStartClip = Mathf.Max(0f,
                 TakeLoadStopSec - kLoad * (lead + flight - TakeLoadLeadSeconds));
-            _preLoadCountdown = releaseIn - lead;
+            // ポーズは 12fps の格子でまとめて進む＝予約の時刻から次の格子までの秒（0〜1コマ）ぶん足上げが先へ出る。
+            // 予約を半コマ遅らせて、その先行を ±半コマに均す（issue #2246）。頭出しを手前へずらして消す手は採らない:
+            // フェードの明けるクリップ時刻が動き、ルートモーションの溜まりが変わってトップ〜接触の体の向きが毎球ぶれる（実測で約8°）
+            _preLoadCountdown = releaseIn - lead + 0.5f / PoseFps;
         }
 
         /// <summary>
         /// PreLoad の発火。打者が待機中（バント構えでも一発物の途中でもない）なら足上げ〜トップを LoadSpeed で始める。
         /// 止める形・据え置きは見逃しと同じ（リリースで振ると決まれば <see cref="SetSwing"/> が倍率と打ち切りを差し替える）。
-        /// <paramref name="sinceLastPose"/> は、最後にポーズを進めた時刻から予約の時刻までの秒。ポーズは 12fps の格子で
-        /// まとめて進むので、そのまま頭出しすると次の格子でこの秒ぶんまで先へ進む（足上げが予約より最大 0.1 クリップ秒
-        /// 先行し、リリースで倍率を落とす原因になっていた。issue #2246）。そのぶん手前から始める。
+        /// 頭出しは常に <see cref="_preLoadStartClip"/>（フェードの明けるクリップ時刻を毎球そろえる。格子の先行は予約側で均す）。
         /// </summary>
-        private void StartPreLoad(float sinceLastPose)
+        private void StartPreLoad()
         {
             if (_batter == null || _swingMissClip == null || _batterBunting || _safetySquareCountdown >= 0f)
             {
@@ -2196,7 +2197,7 @@ namespace KokoSim.Unity.Match
                         && _batter.HoldRemaining <= 0f && _swingCountdown < 0f;
             if (!idle) { PldOnPreLoadFire("not-idle", 0f, 0f); return; }
             float kLoad = Mathf.Max(0.1f, _cal.LoadSpeed);
-            float seek = Mathf.Max(0f, _preLoadStartClip - kLoad * Mathf.Max(0f, sinceLastPose));
+            float seek = _preLoadStartClip;
             PldOnPreLoadFire(null, seek, kLoad);   // 撮影用（issue #2246）
             StartSwing(_swingMissClip, TakeLoadStopSec, seek, TakeLoadStopSec, kLoad, TakeLoadHoldSeconds, isLoad: true);
             _batterPreLoaded = true;
@@ -2455,6 +2456,11 @@ namespace KokoSim.Unity.Match
         public int TimingPitcherKey { get; set; } = -1;
 
         /// <summary>【撮影・検査用】いまの打者の再生倍率 ÷ 足上げの基準倍率（LoadSpeed）。足上げの途中の減速を見る（issue #2246）。</summary>
+        /// <summary>テスト用: 打者がいま流しているクリップ時刻・足上げのクリップか・クロスフェード中か。</summary>
+        internal (float Time, bool OnSwingClip, bool Fading) BatterClipForTest
+            => _batter == null ? (-1f, false, false)
+                : (_batter.Time, _batter.Clip == _swingMissClip, _batter.FadeRemaining > 0f);
+
         internal float BatterLoadRatioForCapture
             => _batter == null ? float.NaN : _batter.Speed / Mathf.Max(0.1f, _cal.LoadSpeed);
 
@@ -3963,8 +3969,7 @@ namespace KokoSim.Unity.Match
             if (_preLoadCountdown >= 0f)
             {
                 _preLoadCountdown -= deltaTime;
-                // 予約の時刻は「最後にポーズを進めた時刻 + _acc + deltaTime − 行き過ぎ」＝その差を渡す（StartPreLoad 参照）
-                if (_preLoadCountdown < 0f) StartPreLoad(_acc + deltaTime + _preLoadCountdown);
+                if (_preLoadCountdown < 0f) StartPreLoad();
             }
 
             // スイングの開始予約（頭出しでは間に合わない速い再生用。issue #368）。

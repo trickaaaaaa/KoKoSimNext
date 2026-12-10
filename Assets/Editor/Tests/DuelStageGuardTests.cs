@@ -1393,6 +1393,32 @@ namespace KokoSim.EditorTests
             Assert.That(ratio, Is.InRange(0.8f, 1.2f), $"リリースで足上げの倍率が {ratio:F2} 倍に変わった（到達 {flight:F2}s・{outcome}）");
         }
 
+        /// <summary>
+        /// 足上げへのクロスフェードが明けるクリップ時刻は、ポーズの格子（12fps）の位相に依らず毎球同じであること。
+        /// 打者はルートモーションで動き、フェードの間だけ切っている＝明ける時刻がずれると、そこから溜まる体の向きと位置が
+        /// 変わり、トップ〜接触の形が毎球ぶれる（頭出しを手前へずらした試作で、右打者の肩・腰の線が約8°閉じた。issue #2246）。
+        /// </summary>
+        [TestCase(0f)]
+        [TestCase(0.021f)]
+        [TestCase(0.047f)]
+        [TestCase(0.071f)]
+        public void PreLoad_FadeEndsAtTheSameClipTime_WhateverThePosePhase(float phase)
+        {
+            var rig = Rig;
+            const float dt = 1f / 60f;
+            if (phase > 0f) rig.Tick(phase);
+            rig.OnPitchWindup(0.54f);
+            float fadeEnd = -1f;
+            for (float t = 0f; t < DuelStageRig.WindupSeconds && fadeEnd < 0f; t += dt)
+            {
+                rig.Tick(dt);
+                var b = rig.BatterClipForTest;
+                if (b.OnSwingClip && !b.Fading) fadeEnd = b.Time;
+            }
+            Assert.That(fadeEnd, Is.GreaterThan(0f), "足上げのクロスフェードが明けなかった");
+            Assert.That(fadeEnd, Is.EqualTo(0.45f).Within(0.002f), $"フェードの明けがクリップ {fadeEnd:F3} 秒（位相 {phase:F3}）");
+        }
+
         /// <summary>見込みは投手ごとの直近の到達時間の中央値（たまの変化球で振れない）。数がたまるまでは実測の中央値。</summary>
         [Test]
         public void PreLoadFlight_IsThePitchersRecentMedian()
