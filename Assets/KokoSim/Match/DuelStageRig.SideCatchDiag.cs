@@ -47,6 +47,14 @@ namespace KokoSim.Unity.Match
             public Vector3 BallAtCatch;
             public float DragAcross, DragAlong, DragPath;
             public bool Done;
+            // 毎コマの足の運び（いま流しているクリップの根の速さ×倍率×dt）と体の移動の比（走りの段も含む・issue #2243 の直し）
+            public float FeetPath, PrevT = float.NaN;
+            public int Frames, BandFrames;
+            // 捕った後（TCatch→+0.3s）の体の移動と足の運び（走りながら掬う外野ゴロの運び）
+            public float BodyAfterPath, FeetAfterPath;
+            public Vector2 BodyAtCatch, BodyAtCatchPrev;
+            public bool HaveBodyAtCatch;
+            public float BodyDragAcross;
         }
 
         private readonly List<ScdTrack> _scdTracks = new();
@@ -73,7 +81,8 @@ namespace KokoSim.Unity.Match
                 var tr = _scdTracks.Find(x => ReferenceEquals(x.Play, _fieldPlay) && x.Index == i);
                 if (tr == null)
                 {
-                    if (t < e.TStart - 1e-4f) continue;
+                    // 収録の区間は「捕る瞬間の Moment 秒前から」で揃える（捕る直前だけ収録を流す直しの後も同じ区間を測る）
+                    if (t < e.TStart - e.ClipHead - 1e-4f) continue;
                     var an = AnchorOf(e.Kind, e.Anchor);
                     var clip = LoadClip(an.Clip);
                     var sp = clip != null ? clip.averageSpeed : Vector3.zero;
@@ -84,7 +93,7 @@ namespace KokoSim.Unity.Match
                         ? new Vector2((float)(b1.Value.X - b0.Value.X), (float)(b1.Value.Y - b0.Value.Y)) : Vector2.zero;
                     tr = new ScdTrack
                     {
-                        Play = _fieldPlay, Index = i, Pos = e.Pos, TStart = e.TStart, TCatch = e.TCatch,
+                        Play = _fieldPlay, Index = i, Pos = e.Pos, TStart = e.TStart - e.ClipHead, TCatch = e.TCatch,
                         Clip = an.Clip.Replace("AA_Baseball_Defender_", "").Replace("Movement_", ""),
                         ClipSpeed = new Vector2(sp.x, sp.z).magnitude,
                         LineDir = dir.sqrMagnitude > 1e-8f ? dir.normalized : Vector2.zero,
@@ -107,6 +116,37 @@ namespace KokoSim.Unity.Match
             var root = new Vector2(root3.x, root3.z);
             var engP = PlaybackEvaluator.FielderAt(_fieldPlay, tr.Pos, t).Pos;
             var eng = new Vector2((float)engP.X, (float)engP.Y);
+
+            // ── 毎コマの体の移動÷足の運び（いま流しているクリップの根の速さ×倍率） ──
+            float fdt = float.IsNaN(tr.PrevT) ? 0f : t - tr.PrevT;
+            if (fdt > 1e-5f && tr.HaveRoot)
+            {
+                var cs = a.Clip != null ? a.Clip.averageSpeed : Vector3.zero;
+                float feet = new Vector2(cs.x, cs.z).magnitude * Mathf.Abs(a.Speed) * fdt;
+                float body = (root - (t <= tr.TCatch + 1e-4f ? tr.RootPrev : tr.BodyAtCatchPrev)).magnitude;
+                if (t <= tr.TCatch + 1e-4f)
+                {
+                    tr.FeetPath += feet;
+                    tr.Frames++;
+                    float r = feet > 1e-5f ? body / feet : (body < 1e-4f ? 1f : float.PositiveInfinity);
+                    if (r >= 0.87f && r <= 1.15f) tr.BandFrames++;
+                }
+                else if (t <= tr.TCatch + ScdAfterSeconds + 1e-4f)
+                {
+                    tr.FeetAfterPath += feet;
+                    tr.BodyAfterPath += body;
+                }
+            }
+            tr.PrevT = t;
+            if (t > tr.TCatch + 1e-4f)
+            {
+                if (!tr.HaveBodyAtCatch) { tr.HaveBodyAtCatch = true; tr.BodyAtCatch = root; }
+                var db = root - tr.BodyAtCatch;
+                var dl = tr.LineDir;
+                if (t <= tr.TCatch + ScdAfterSeconds + 1e-4f)
+                    tr.BodyDragAcross = Mathf.Max(tr.BodyDragAcross, Mathf.Abs(db.x * dl.y - db.y * dl.x));
+            }
+            tr.BodyAtCatchPrev = root;
 
             // ── 収録の区間（TStart→TCatch）: 体の根の道のり・engine の道のり・接地している足の滑り ──
             if (t <= tr.TCatch + 1e-4f)
@@ -238,14 +278,18 @@ namespace KokoSim.Unity.Match
                 + "\tpulled={19:F2}\tbodyShift={20:F2}\tlineOff={21:F2}\tgap={22:F2}"
                 + "\tballAcrossMax={23:F3}\tballAlongAtCatch={24:F3}\tspeedRatioMin={25:F2}\tspeedRatioLast={26:F2}"
                 + "\tgloveBall@-0.3={27:F2}\tgloveBall@last={28:F3}\tstepBefore={29:F3}\tstepAtCatch={30:F3}\tengStepAtCatch={31:F3}"
-                + "\tdragPath={32:F2}\tdragAcross={33:F2}\tdragAlong={34:F2}\ttc={35:F2}\tthrowFireAfterCatch={36:F3}",
+                + "\tdragPath={32:F2}\tdragAcross={33:F2}\tdragAlong={34:F2}\ttc={35:F2}\tthrowFireAfterCatch={36:F3}"
+                + "\tfeetPath={37:F2}\tfeetRatio={38:F2}\tbandFrames={39}/{40}\tbodyAfter={41:F2}\tfeetAfter={42:F2}\tafterRatio={43:F2}\tbodyDragAcross={44:F2}",
                 _scdCount, tr.Pos, tr.Outfield ? "OF" : "IF", tr.Clip, tr.RunThrough ? 1 : 0, win, ve.magnitude, vAcross, vToward, tr.VEngMax,
                 tr.RootPath, tr.EngPath, tr.ClipSpeed, clipTravel, ratio, tr.FootSlip, tr.FootFrames,
                 tr.FootSlip / win, tr.FootSlipMaxStep,
                 tr.Pulled, tr.BodyShift, tr.LineOff, tr.Gap,
                 tr.AcrossMax, tr.AlongAtCatch, tr.SpeedRatioMin, tr.SpeedRatioLast,
                 tr.GloveBallAtBlend, tr.GloveBallLast, tr.StepBeforeCatch, tr.StepAtCatch, tr.EngStepAtCatch,
-                tr.DragPath, tr.DragAcross, tr.DragAlong, tr.TCatch, throwAfter));
+                tr.DragPath, tr.DragAcross, tr.DragAlong, tr.TCatch, throwAfter,
+                tr.FeetPath, tr.FeetPath > 1e-3f ? tr.RootPath / tr.FeetPath : float.NaN, tr.BandFrames, tr.Frames,
+                tr.BodyAfterPath, tr.FeetAfterPath, tr.FeetAfterPath > 1e-3f ? tr.BodyAfterPath / tr.FeetAfterPath : float.NaN,
+                tr.BodyDragAcross));
         }
 
         private void ScdFlushAll()
