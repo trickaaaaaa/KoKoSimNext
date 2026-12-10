@@ -136,9 +136,12 @@ namespace KokoSim.Unity.Audio
     internal sealed class AnnouncerHost : MonoBehaviour
     {
         private const double LeadSeconds = 0.05;   // 予約の頭の余裕（今すぐ鳴らすと頭が欠けることがある）
-        private const float GapSeconds = 0.18f;    // 部品と部品の間（「4番、」「キャッチャー、」の読点の間）
+        // 部品と部品の間（「4番、」「キャッチャー、」の読点の間）。0.18→0.08（issue #2241・オーナーが聞き比べで選んだ「B」）
+        private const float GapSeconds = 0.08f;
         private const float TailSeconds = 2.5f;    // 残響の尾（末尾に足す無音。ダッキングもここまで続く）
-        private static float Volume => 1f * KokoSim.Unity.Shell.GameSettings.AnnouncerScale;   // 設定の場内放送の音量（#1315）
+        // 基準の音量×設定の場内放送の音量（#1315）。基準は 1→0.8（issue #2241・オーナー指示で今の8割に下げた）
+        private const float BaseVolume = 0.8f;
+        private static float Volume => BaseVolume * KokoSim.Unity.Shell.GameSettings.AnnouncerScale;
 
         private AudioSource _source;
         private AudioClip _merged;

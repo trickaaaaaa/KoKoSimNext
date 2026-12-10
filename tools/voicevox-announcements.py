@@ -117,12 +117,14 @@ def post(path, params, body=None):
 
 def query(text, merge=False):
     q = json.loads(post("/audio_query", {"text": text, "speaker": SPEAKER}))
-    q["speedScale"] = 0.95       # 場内放送らしく少しゆっくり
+    # 速さと前後の無音は 2026-12-10 にオーナーが聞き比べで選んだ「B」（issue #2241）。以前は 0.95／0.05／0.1 で
+    # 1打席の放送が約3.1秒かかり、放送が終わるまで1球目を待たせるので試合のテンポが落ちていた（B で約2.2秒）。
+    q["speedScale"] = 1.2
     q["intonationScale"] = 1.0
     q["pitchScale"] = 0.0
     q["volumeScale"] = 1.3
-    q["prePhonemeLength"] = 0.05
-    q["postPhonemeLength"] = 0.1
+    q["prePhonemeLength"] = 0.0
+    q["postPhonemeLength"] = 0.05
     if merge:
         q = one_word(q)
     if text.endswith("くん。"):
