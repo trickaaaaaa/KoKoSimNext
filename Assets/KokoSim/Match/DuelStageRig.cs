@@ -2739,6 +2739,14 @@ namespace KokoSim.Unity.Match
         {
             if (!Available || _pitcher == null) return;
             PldOnReleaseBegin();   // 撮影用（issue #2246）: 次球の予約で上書きされる前に控える
+            // 足上げの予約がまだ発火していない（到達の長い球は予約がリリース間際になり、フレームの刻みでリリースが先に来る）。
+            // このままだと合わせ直しの相手が無く、構えから打撃クリップの頭を2倍速で振る＝足上げの無いスイングになる。
+            // その場で足上げを始めて、下の合わせ直しに渡す（issue #2246）
+            if (_preLoadCountdown >= 0f)
+            {
+                _preLoadCountdown = -1f;
+                StartPreLoad();
+            }
             // ⚠ ここで構えを切り替えない（issue #490 実機確認 2026-08-06）。リリース時点から始めると
             // 移行 1.10秒に対して着弾まで 0.45秒しかなく squaring の途中で球が来る。構えは
             // 振りかぶりの前に PrepareBatterBunt で入れる＝**この球の指示だけを見て下ろすと、

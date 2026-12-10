@@ -1399,6 +1399,34 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>
+        /// 到達の長い球（遅い変化球）でも、リリースまでに足上げが始まっていること。足上げの予約はリリースの
+        /// (足上げの実秒 − 到達の見込み) 前なので、到達が長いほどリリース間際になり、0.8秒級では予約がリリースより後になる。
+        /// 予約が発火しないままリリースが来ると、構えから打撃クリップの頭を2倍速で振る＝足上げの無いスイングになる
+        /// （2026-12-10 の撮影で1球目に出た。issue #2246）。リリースの時点で足上げに入っていて（頭出しへ落ちていない）、倍率が保たれること。
+        /// </summary>
+        [TestCase(0.70f, DuelPitchOutcome.SwingMiss, 0f)]
+        [TestCase(0.70f, DuelPitchOutcome.SwingMiss, 0.047f)]
+        [TestCase(0.80f, DuelPitchOutcome.SwingMiss, 0f)]
+        [TestCase(0.80f, DuelPitchOutcome.SwingMiss, 0.047f)]
+        [TestCase(0.80f, DuelPitchOutcome.Take, 0.021f)]
+        public void PreLoad_StartsByTheRelease_ForLongFlights(float flight, DuelPitchOutcome outcome, float phase)
+        {
+            var rig = Rig;
+            var pitch = new DuelPitchFlight(0f, 0.6f, 0f, 0.6f, flight, 0.05f, 0.2f, 130f);
+            if (phase > 0f) rig.Tick(phase);
+            rig.OnPitchWindup(flight);
+            const float dt = 1f / 60f;
+            for (float t = dt; t < DuelStageRig.WindupSeconds + 1e-4f; t += dt) rig.Tick(dt);
+            rig.OnPitchReleased(-1f, outcome, pitch, null);
+            var b = rig.BatterClipForTest;
+            Assert.That(b.OnSwingClip, Is.True, "リリースで打撃クリップに入っていない");
+            // 足上げの頭は 0.15 秒（到達が長いと予約が詰まって 0.145 秒ほどから）。合わせ直しが効かずに頭出しへ落ちると 0 秒から振る
+            Assert.That(b.Time, Is.GreaterThanOrEqualTo(0.10f), $"打撃クリップの頭（{b.Time:F3} 秒）から振った＝足上げなしの振り");
+            float ratio = rig.BatterLoadRatioForCapture;
+            Assert.That(ratio, Is.InRange(0.6f, 1.5f), $"リリースで足上げの倍率が {ratio:F2} 倍（到達 {flight:F2}s・{outcome}・位相 {phase:F3}）");
+        }
+
+        /// <summary>
         /// 足上げへのクロスフェードが明けるクリップ時刻は、ポーズの格子（12fps）の位相に依らず毎球同じであること。
         /// 打者はルートモーションで動き、フェードの間だけ切っている＝明ける時刻がずれると、そこから溜まる体の向きと位置が
         /// 変わり、トップ〜接触の形が毎球ぶれる（頭出しを手前へずらした試作で、右打者の肩・腰の線が約8°閉じた。issue #2246）。
