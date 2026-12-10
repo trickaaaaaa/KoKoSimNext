@@ -13,7 +13,7 @@ namespace KokoSim.Engine.Nation.Tournaments;
 /// Team を組み、<see cref="GameEngine.Play"/> で1球単位に解決し、ボックススコアを全国通算成績へ畳み込む。
 /// 敵AI采配（<see cref="IEnemyBrainFactory"/>）を注入すれば全校の継投・交代も駆動する（既定 null＝無指示）。
 /// </summary>
-public sealed class BackgroundMatchResolver : IBackgroundMatchResolver
+public sealed class BackgroundMatchResolver : IBackgroundMatchResolver, IReplayDeferringResolver
 {
     private readonly NationRosters _rosters;
     private readonly GameContext _ctx;
@@ -91,6 +91,19 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver
 
     public GameResult Resolve(School away, School home, IRandomSource rng, TournamentMatchContext? context = null)
     {
+        var result = ResolveDeferringReplay(away, home, rng, context, out var replay);
+        if (replay is not null) PublishReplay(replay);
+        return result;
+    }
+
+    /// <inheritdoc/>
+    public void PublishReplay(MatchReplayRecord replay) => _replays?.Collect(replay);
+
+    /// <inheritdoc/>
+    public GameResult ResolveDeferringReplay(
+        School away, School home, IRandomSource rng, TournamentMatchContext? context, out MatchReplayRecord? replay)
+    {
+        replay = null;
         var awayAceRest = AceRestContext.From(context, home.Tier);
         var homeAceRest = AceRestContext.From(context, away.Tier);
         // 学校の強さは格下の上振れ（issue #2185）が読む。
@@ -114,11 +127,10 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver
         var replayState = replayReasons != NotableReason.None ? (matchRng as Core.Xoshiro256Random)?.CaptureState() : null;
         var result = GameEngine.Play(
             awayTeam, homeTeam, ctx, matchRng, awayPitchRecovery: awayRecovery, homePitchRecovery: homeRecovery);
-        if (replayState is not null
-            && MatchReplayFactory.ForBackground(
-                away, home, awayTeam, homeTeam, ctx, replayState, awayRecovery, homeRecovery, result, replayReasons, context)
-                is { } replay)
-            _replays!.Collect(replay);
+        // 再生データは積まずに返す（積むのは Resolve＝ランナーが記録したとき・issue #2240）。
+        if (replayState is not null)
+            replay = MatchReplayFactory.ForBackground(
+                away, home, awayTeam, homeTeam, ctx, replayState, awayRecovery, homeRecovery, result, replayReasons, context);
         _stats?.FoldMatch(away.Id, home.Id, result);
         _onMatch?.Invoke(away.Id, home.Id, result);
         _afterMatch?.Invoke();   // #208: 試合の合間でワーカーがスロットル（Paused=停止）を反映できる継ぎ目。

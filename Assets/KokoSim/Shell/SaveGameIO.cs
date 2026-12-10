@@ -266,6 +266,8 @@ namespace KokoSim.Unity.Shell
             WebStorage.Flush();   // ブラウザ版は IndexedDB へ書き出さないと開き直しで消える
             LastSavedAt = (state.YearIndex, state.Week);
             ActivePath = path;
+            // セーブの前に止めた自校の山の外の先読み（issue #2240）を続きから始め直す（解き終えた分はキャッシュに当たる）
+            GameSession.Current?.ResumeLookahead();
         }
 
         /// <summary>
