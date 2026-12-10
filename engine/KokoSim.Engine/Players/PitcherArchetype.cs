@@ -53,8 +53,8 @@ public sealed record PitcherArchetypeCoefficients
     public double BreakingBallArtistShare { get; init; } = 0.03;
 
     // --- 本格派: 球速↑・キレ↑（代償は制球とスタミナ） ---
-    public double PowerVelocity { get; init; } = 10;
-    public double PowerControl { get; init; } = -4;   // 2026-08-16: −12→−7 ／ 2026-08-18: −7→−4・球速 8→10（投手の打球品質寄与×3 で制球の価値がさらに上がった分。issue pitcher-barely-affects-contact-quality）
+    public double PowerVelocity { get; init; } = 7;   // 10→7: issue #2250（data/coefficients.yaml のコメント参照）
+    public double PowerControl { get; init; } = -7;   // 2026-08-16: −12→−7 ／ 2026-08-18: −7→−4・球速 8→10（投手の打球品質寄与×3 で制球の価値がさらに上がった分。issue pitcher-barely-affects-contact-quality）／issue #2250: −4→−7
     public double PowerStamina { get; init; } = -2;
     public double PowerPitchRank { get; init; } = 2;
 
@@ -65,13 +65,13 @@ public sealed record PitcherArchetypeCoefficients
     public double FinessePitchRank { get; init; } = 2;
 
     // --- 軟投派: 球速↓↓ 制球・キレ↑（上乗せは Issue #24 の打球変更後に実戦で再校正済み） ---
-    public double SoftTossVelocity { get; init; } = -11;
-    public double SoftTossControl { get; init; } = 2;
+    public double SoftTossVelocity { get; init; } = -10;  // issue #2250: −11→−10
+    public double SoftTossControl { get; init; } = 5;    // issue #2250: 2→5
     public double SoftTossStamina { get; init; } = 2;
     public double SoftTossPitchRank { get; init; } = 2;
 
     // --- 剛腕: 全国屈指の球速だが制球は壊滅的（四球も三振も多く試合が荒れる）（issue #908。実戦の失点が他の型と揃うよう実測で校正） ---
-    public double FlamethrowerVelocity { get; init; } = 30;
+    public double FlamethrowerVelocity { get; init; } = 22;   // issue #2250: 30→22
     /// <summary>
     /// 剛腕の制球は足し算でなく<b>割合</b>で決める（issue #908・オーナー決定 2026-11-14「1＋2」）: 制球＝地力×これ＋<see cref="FlamethrowerControl"/>。
     /// 足し算（旧 −22）だと強豪校は地力が上限 99 に溢れて制球77（B）になり「荒れ球」にならなかった。割合なら学校の水準に
@@ -86,11 +86,11 @@ public sealed record PitcherArchetypeCoefficients
     /// 剛腕がバランス型より強くなった（Lv68 で −0.07〜−0.21）。オーナー決定（2026-11-15）「平均すると少し弱い」に戻すため +3 へ
     /// （実測 1200試合: 剛腕−バランス型 Lv55 +0.15・Lv68 +0.15・Lv80 +0.54。球速 +30・荒れ球はそのまま＝三振の山は残る）。
     /// </summary>
-    public double FlamethrowerPitchRank { get; init; } = 30;   // 3→30: issue #1988
+    public double FlamethrowerPitchRank { get; init; } = 3;   // 3→30: issue #1988 ／ 30→3: issue #2250（球速の効きが上がり剛腕が強くなりすぎた）
 
     // --- 精密機械: 球は遅いが四球をほとんど出さない（issue #908。実戦の失点が他の型と揃うよう実測で校正） ---
-    public double PinpointVelocity { get; init; } = -24;
-    public double PinpointControl { get; init; } = 12;
+    public double PinpointVelocity { get; init; } = -18;  // issue #2250: −24→−18
+    public double PinpointControl { get; init; } = 14;   // issue #2250: 12→14
     public double PinpointStamina { get; init; } = 2;
     public double PinpointPitchRank { get; init; } = -4;
 

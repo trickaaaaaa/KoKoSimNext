@@ -2789,8 +2789,14 @@ roster:
   # 上がり、本格派 3.35 vs 技巧派 2.49（spread 0.86）に開いた。制球の振れ幅を縮め（本格 −7→−4・技巧 +6→+3）球速の振れ幅を
   # 広げ（本格 +8→+10・技巧 −7→−8・軟投 −10→−11）、キレを +2 で揃えて実戦中立へ（400試合: バランス2.97／本格2.99／技巧2.74／
   # 軟投2.79＝spread 0.26。守備依存 swing 本格 8.86 vs 技巧・軟投 9.27 で「打たせて取る＝守備依存」も維持）。
-  archetype_power_velocity: 10
-  archetype_power_control: -4
+  # issue #2250（2026-12-10 オーナー決定「型の配り方を測り直す」）: 回転数を球速に比例させ球速の効きが約2.3倍になり、速い型ほど失点が減った
+  # （2400試合＠Lv68・バランス型2.80: 本格2.56／技巧2.89／軟投3.02／剛腕2.42／精密3.35／魔術師2.83＝spread 0.79・剛腕−バランス −0.38）。
+  # 型の性格（本格＝速い・軟投＝遅い・精密＝最も遅く制球・剛腕＝最も速く荒い）は保ち、量だけ動かした:
+  # 本格 球速+10→+7・制球−4→−7／軟投 球速−11→−10・制球+2→+5／精密 球速−24→−18・制球+12→+14／剛腕 球速+30→+22・キレ+30→+3。
+  # 実測（2400試合）Lv68: バランス2.80／本格2.78／技巧2.89／軟投2.92／精密3.09／魔術師2.83／剛腕3.16＝spread 0.31・剛腕−バランス +0.36
+  # （main 0.29・+0.38）。Lv45: spread 0.35（main 0.83）・剛腕 +0.97（main +0.61）。Lv80: spread 0.48（main 0.26）・剛腕 +0.07（main +0.65）。
+  archetype_power_velocity: 7
+  archetype_power_control: -7
   archetype_power_stamina: -2
   archetype_power_pitch_rank: 2
   archetype_finesse_velocity: -8
@@ -2801,8 +2807,8 @@ roster:
   # 決めるようにした結果、打球初速の低さ（＝転がらない＝長打になりにくい）が以前より価値を持ち、
   # 軟投派だけ失点が下がった（実測 3.65 vs 技巧派 3.96）。キレ+5→+3・制球+4→+3 で実戦中立へ戻す
   # （Archetypes_AreBalanceNeutral_InActualGames）。
-  archetype_soft_toss_velocity: -11
-  archetype_soft_toss_control: 2
+  archetype_soft_toss_velocity: -10
+  archetype_soft_toss_control: 5
   archetype_soft_toss_stamina: 2
   archetype_soft_toss_pitch_rank: 2
   # 尖った型のオフセット（issue #908）。「平均の失点は他の型と揃える（オーナー決定 2026-11-14）」を実測で校正
@@ -2813,7 +2819,7 @@ roster:
   #            （オーナー決定 2026-11-14「平均すると少し弱いが当たる日は三振の山」。強すぎるより弱い側に倒す）
   #   精密機械 失点4.10/3.30/2.62・K13.2%・BB6.0%（制球は高価値＝球速を大きく削って釣り合う）
   #   魔術師   失点4.41/3.47/2.78・K16.3%・BB7.2%（キレは奪三振にほとんど効かない＝いまの物理モデルの性質）
-  archetype_flamethrower_velocity: 30
+  archetype_flamethrower_velocity: 22
   # 剛腕の制球は割合（オーナー決定「1＋2」2026-11-14）: 制球＝地力×factor＋control。足し算だと強豪校は地力が99へ溢れて
   # 制球77（B）になり荒れ球にならなかった。割合なら地力45→G・68→F・99→D（その学校で一番荒れている）。
   # issue #1988（2026-12-04 オーナー決定「剛腕の生成を調整」）: 制球50超を強めたら、制球の低い剛腕だけ取り残され
@@ -2825,9 +2831,10 @@ roster:
   archetype_flamethrower_stamina: 0
   # issue #976（2026-11-15 オーナー決定「剛腕は平均すると少し弱い」を戻す）: キレ +30→+3。本塁打の校正で三振の多い型ほど
   # 相対的に失点が減り剛腕がバランス型より強くなった（Lv68 −0.21）。実測（1200試合）剛腕−バランス型 Lv55 +0.15・Lv68 +0.15・Lv80 +0.54。
-  archetype_flamethrower_pitch_rank: 30
-  archetype_pinpoint_velocity: -24
-  archetype_pinpoint_control: 12
+  # issue #2250: 球速の効きが約2.3倍になり剛腕がバランス型より強くなった（Lv68 −0.38）。キレ +30→+3・球速 +30→+22 で +0.36 に戻した。
+  archetype_flamethrower_pitch_rank: 3
+  archetype_pinpoint_velocity: -18
+  archetype_pinpoint_control: 14
   archetype_pinpoint_stamina: 2
   archetype_pinpoint_pitch_rank: -4
   archetype_breaking_ball_artist_velocity: -8
