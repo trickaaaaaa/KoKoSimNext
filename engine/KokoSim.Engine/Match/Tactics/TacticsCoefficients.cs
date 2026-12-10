@@ -293,11 +293,11 @@ public sealed record TacticsCoefficients
     public double FirstBaseHoldFoulOffsetM { get; init; } = 1.0;
     public double FirstBaseHoldHomeOffsetM { get; init; } = 0.3;
     /// <summary>併殺態勢（走者一塁・2アウト未満）: 二塁手・遊撃手が二塁方向（横）へ寄る量[m]。</summary>
-    public double DoublePlayLateralShiftM { get; init; } = 2.5;
+    public double DoublePlayLateralShiftM { get; init; } = 1.5;
     /// <summary>併殺態勢: 二塁手・遊撃手が本塁方向（前）へ寄る量[m]。</summary>
     public double DoublePlayForwardShiftM { get; init; } = 1.5;
     /// <summary>二塁走者へのけん制位置（走者二塁）: 遊撃手だけが二塁方向（横）へ寄る量[m]。</summary>
-    public double SecondBasePickoffLateralShiftM { get; init; } = 2.0;
+    public double SecondBasePickoffLateralShiftM { get; init; } = 1.0;
     /// <summary>併殺態勢とけん制の寄りが重なる場面（例: 一二塁）で、遊撃手が二塁ベースへ寄りすぎないための
     /// 横方向の寄りの合計上限[m]（二塁手の併殺の寄りとは独立）。</summary>
     public double ShortstopMaxLateralShiftTowardSecondM { get; init; } = 3.0;

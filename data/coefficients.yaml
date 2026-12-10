@@ -1423,9 +1423,9 @@ tactics:
   # 走者状況の初期守備位置（issue #2122・設計書09 §2.1 追補）: AlignmentTactics の後に RunnerAlignment が重ねる
   first_base_hold_foul_offset_m: 1.0   # 一塁手がベースに付く位置: 塁からファウル線側へのオフセット[m]
   first_base_hold_home_offset_m: 0.3   # 同: 塁から本塁寄りへのオフセット[m]
-  double_play_lateral_shift_m: 2.5     # 併殺態勢（走者一塁・2アウト未満）: 二塁手・遊撃手の二塁方向への寄り[m]
+  double_play_lateral_shift_m: 1.5     # 併殺態勢（走者一塁・2アウト未満）: 二塁手・遊撃手の二塁方向への寄り[m]。issue #2249（オーナー決定 2026-12-10）: 2.5→1.5＝二遊間が5m狭まり中前のゴロがほぼ抜けなかった。出典の「二塁方向へ2〜4歩」の内側
   double_play_forward_shift_m: 1.5     # 併殺態勢: 二塁手・遊撃手の本塁方向（前）への寄り[m]
-  second_base_pickoff_lateral_shift_m: 2.0  # 二塁走者へのけん制位置（走者二塁）: 遊撃手だけの二塁方向への寄り[m]
+  second_base_pickoff_lateral_shift_m: 1.0  # 二塁走者へのけん制位置（走者二塁）: 遊撃手だけの二塁方向への寄り[m]。issue #2249: 2.0→1.0＝遊撃手は投球と同時に守る位置へ戻るので、打球が飛ぶ時点の寄りは小さい
   shortstop_max_lateral_shift_toward_second_m: 3.0  # 併殺態勢とけん制の寄りが重なるときの、遊撃手の横方向の寄りの合計上限[m]
   # 配球方針の重み（§2.2）
   fastball_heavy_share_delta: 0.25
