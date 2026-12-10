@@ -80,7 +80,7 @@ namespace KokoSim.Unity.Match
             return string.Join(" ", head);
         }
 
-        /// <summary>投打の表記「右投右打」。</summary>
-        public static string HandText(Handedness throws, Handedness bats, ThrowingStyle style) => HandednessLabels.Combined(throws, bats, style);
+        /// <summary>投打の表記「右投右打」。投法（オーバースロー等）は出さない（issue #2248・オーナー決定 2026-12-10）。</summary>
+        public static string HandText(Handedness throws, Handedness bats) => HandednessLabels.Combined(throws, bats);
     }
 }

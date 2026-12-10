@@ -1621,7 +1621,7 @@ namespace KokoSim.Unity.Match
                 Name = who.BatterName,
                 Detail = TimeoutPopupModel.BatterDetail(who.BatterOrder, slot?.Position ?? who.BatterPosition),
                 Grade = slot?.Grade ?? 0,
-                Hand = TimeoutPopupModel.HandText(slot?.Throws ?? Handedness.Right, slot?.Bats ?? who.BatterBats, slot?.Style ?? ThrowingStyle.Overhand),
+                Hand = TimeoutPopupModel.HandText(slot?.Throws ?? Handedness.Right, slot?.Bats ?? who.BatterBats),
                 Stats = new List<(string, string)>
                 {
                     ("打率", MatchLiveStatsProvider.LiveAvg(career, slot?.AtBats ?? 0, slot?.Hits ?? 0)),
@@ -1637,7 +1637,7 @@ namespace KokoSim.Unity.Match
                     Number = NumText(def.Number),
                     Name = def.Name,
                     Grade = def.Grade,
-                    Hand = TimeoutPopupModel.HandText(def.Throws, def.Bats, def.Style),
+                    Hand = TimeoutPopupModel.HandText(def.Throws, def.Bats),
                     // 球数だけ（目安投球数・ゲージは出さない）。確定球数＋進行中の打席ぶん（issue #397）。
                     Stats = new List<(string, string)> { ("球数", ShownPitchTotal(def).ToString()) },
                     Condition = _statsProvider.ConditionOf(defenseSchoolId, def.SourceId, def.ConditionValue, def.Name),
