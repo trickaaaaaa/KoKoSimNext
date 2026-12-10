@@ -2515,6 +2515,7 @@ public static class GameEngine
 
                 // 打席前から塁上にいて動かなかった走者を静止トークンで描く（#3）。移動走者とは二重に描かない。
                 // 2アウトのフライアウトはタッチアップ不要のため、静止させず接触直後にスタートさせる（#299）。
+                // 2アウトのゴロアウトもフォースの有無に関係なく全走者が走り、打者が一塁でアウトになる時刻で止まる（#625・#2245）。
                 timeline = Match.Timeline.TimelineBuilder.AppendHeldRunners(
                     timeline, preFirst, preSecond, preThird,
                     preFirstPlayer, preSecondPlayer, preThirdPlayer,

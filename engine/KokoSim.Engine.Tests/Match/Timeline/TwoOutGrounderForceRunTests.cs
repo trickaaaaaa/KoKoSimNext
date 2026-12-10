@@ -18,7 +18,8 @@ namespace KokoSim.Engine.Tests.Match.Timeline;
 /// 1件も積まれないため、表示側で拾わないと走者が塁に張り付いて見える。止める時刻は
 /// <b>打者が一塁でアウトになる瞬間</b>（監督決定 2026-08-13・案B＝走り切らせない）。</para>
 ///
-/// <para>フォースの無い走者・0/1アウトは従来どおり静止（回帰）。
+/// <para>フォースの無い走者（走者二塁だけ・三塁だけ・一三塁の三塁走者）も、2アウトなら打った瞬間に走る
+/// （issue #2245。#625 では静止にしていたが、2アウトの走者は無条件で走る）。0/1アウトは従来どおり静止（回帰）。
 /// 表示専用の契約テスト（判定・乱数順には触れない）。</para>
 /// </summary>
 public sealed class TwoOutGrounderForceRunTests
@@ -90,17 +91,54 @@ public sealed class TwoOutGrounderForceRunTests
         Assert.Equal(atOut.Y, end.Y, 3);
     }
 
-    /// <summary>フォースの無い走者は静止のまま（engine も進塁を解いていない）。</summary>
-    [Fact]
-    public void TwoOuts_GroundOut_UnforcedRunnerOnSecond_StaysStatic()
+    /// <summary>
+    /// 走者が塁から走り出し、打者が一塁でアウトになる時刻に次塁寄りの位置で止まる（案B＝走り切らせない）。
+    /// </summary>
+    private static void AssertStartsAndStopsAtBatterOut(
+        PlayTimeline tl, string label, Vector3D fromBase, Vector3D nextBase)
     {
-        var runner = new Player { Speed = 50 };
-        var tl = Build(first: false, second: true, third: false, outsBefore: 2, s: runner);
         var play = PlayTimelineAdapter.ToPlaybackPlay(tl);
-        var r = Assert.Single(play.Runners, x => x.Label == "走二");
+        var r = Assert.Single(play.Runners, x => x.Label == label);
 
-        foreach (var t in new[] { 0.0, 0.5, BatterArriveOf(tl), tl.Duration })
-            Assert.Equal(0.0, DistanceFrom(PlaybackEvaluator.RunnerAt(r, t)!.Value, Field.SecondBase), 3);
+        Assert.True(DistanceFrom(PlaybackEvaluator.RunnerAt(r, 0.0)!.Value, fromBase) < 0.01,
+            $"{label}: 投球開始時に塁に居ない");
+        var beforeContact = PlaybackEvaluator.RunnerAt(r, 0.5)!.Value;
+
+        var outAt = BatterArriveOf(tl);
+        var atOut = PlaybackEvaluator.RunnerAt(r, outAt)!.Value;
+        Assert.True(DistanceFrom(atOut, fromBase) > 1.0, $"{label}: 2アウトのゴロでスタートを切っていない");
+        Assert.True(DistanceFrom(atOut, nextBase) < DistanceFrom(beforeContact, nextBase),
+            $"{label}: 次の塁へ近づいていない");
+
+        var end = PlaybackEvaluator.RunnerAt(r, tl.Duration)!.Value;
+        Assert.Equal(atOut.X, end.X, 3);
+        Assert.Equal(atOut.Y, end.Y, 3);
+    }
+
+    /// <summary>フォースの無い二塁走者（走者二塁だけ）も2アウトなら走る（issue #2245）。</summary>
+    [Fact]
+    public void TwoOuts_GroundOut_UnforcedRunnerOnSecond_StartsAndStopsAtBatterOut()
+    {
+        var tl = Build(first: false, second: true, third: false, outsBefore: 2, s: new Player { Speed = 50 });
+        AssertStartsAndStopsAtBatterOut(tl, "走二", Field.SecondBase, Field.ThirdBase);
+    }
+
+    /// <summary>フォースの無い三塁走者（走者三塁だけ）も2アウトなら本塁へ走る（issue #2245）。</summary>
+    [Fact]
+    public void TwoOuts_GroundOut_UnforcedRunnerOnThird_StartsAndStopsAtBatterOut()
+    {
+        var tl = Build(first: false, second: false, third: true, outsBefore: 2, t: new Player { Speed = 50 });
+        AssertStartsAndStopsAtBatterOut(tl, "走三", Field.ThirdBase, Vector3D.Zero);
+    }
+
+    /// <summary>一三塁の三塁走者（フォース無し）も一塁走者と一緒に走る（issue #2245）。</summary>
+    [Fact]
+    public void TwoOuts_GroundOut_FirstAndThird_BothRunnersStart()
+    {
+        var tl = Build(first: true, second: false, third: true, outsBefore: 2,
+            f: new Player { Speed = 50 }, t: new Player { Speed = 50 });
+        AssertStartsAndStopsAtBatterOut(tl, "走一", Field.FirstBase, Field.SecondBase);
+        AssertStartsAndStopsAtBatterOut(tl, "走三", Field.ThirdBase, Vector3D.Zero);
     }
 
     /// <summary>一塁が埋まっていれば二塁走者もフォース＝動く（連なりが効いている）。</summary>
