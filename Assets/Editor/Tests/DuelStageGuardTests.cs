@@ -879,6 +879,106 @@ namespace KokoSim.EditorTests
                 $"送球クリップを流している間（{e.TFire:F2}〜{e.TRelease:F2}s）に engine の位置が {moved:F2}m 動く＝体が滑る");
         }
 
+        // ---- 動いたまま捕るゴロの滑りと、捕った瞬間の球の跳び（issue #2243） ----
+
+        /// <summary>
+        /// 走りながら掬う外野ゴロ（7m/s 前後で寄る）では、捕球の収録は捕る直前（0.3秒）だけ流し、それまでは走りの段で寄る（A）。
+        /// 捕った後は engine が勢いのまま数歩運ぶので、すぐ走りの段へ返す（D）。捕球の収録を Moment（0.64秒）ぶん流したまま
+        /// 体だけ engine の位置で動かすと、体が足の6〜7倍動いて滑り、捕った球が体と一緒に横へ引きずられて見えた。
+        /// </summary>
+        [Test]
+        public void MovingGrounderCatch_RunsInAndOut_AroundTheCatchClip()
+        {
+            var rig = Rig;
+            var play = RunThroughPlay(3.8, 4.98);
+            var lf = KokoSim.Engine.Match.Field.FieldPosition.LeftField;
+            rig.BeginFieldPlay(play, 0f);
+            var plan = rig.CatchPlanForTest();
+            Assert.That(plan.Length, Is.GreaterThan(0), "前提: 捕球の予定が組まれた");
+            float tc = plan[0].TCatch;
+            string before = null, near = null, after = null;
+            const float step = 1f / 60f;
+            for (float t = 0f; t < tc + 0.3f; t += step)
+            {
+                rig.SetFieldTime(t);
+                rig.Tick(step);
+                string clip = rig.FielderClipForTest(lf);
+                if (before == null && t >= tc - 0.5f) before = clip;
+                if (near == null && t >= tc - 0.08f) near = clip;
+                if (after == null && t >= tc + 0.25f) after = clip;
+            }
+            rig.EndFieldPlay();
+            Assert.That(near, Does.Contain("Catching"), "前提: 捕る直前に捕球の収録を流していない");
+            Assert.That(before, Does.Not.Contain("Catching"), $"捕る0.5秒前から捕球の収録（{before}）＝体が足より速く滑る");
+            Assert.That(after, Does.Not.Contain("Catching"), $"捕った0.25秒後も捕球の収録（{after}）のまま運ばれる＝球と体が引きずられる");
+        }
+
+        /// <summary>
+        /// 捕球と同時に投げ始める送球（握り替えの窓が短い）で、捕ったコマに球が投げる手へ跳ばないこと（F）。
+        /// 送球の収録は捕球のコマから流れ、球は描かれている投げる手に付くので、旧は捕ったコマで球が約1m跳んだ。
+        /// </summary>
+        [Test]
+        public void ThrowStartingAtTheCatch_DoesNotJumpTheBallToTheThrowingHand()
+        {
+            var rig = Rig;
+            var third = new KokoSim.Engine.Match.Timeline.TimelinePoint(-18.0, 24.0);
+            var first = new KokoSim.Engine.Match.Timeline.TimelinePoint(
+                KokoSim.Engine.Match.Field.FieldDiagramGeometry.First.X,
+                KokoSim.Engine.Match.Field.FieldDiagramGeometry.First.Y);
+            var tl = new KokoSim.Engine.Match.Timeline.PlayTimeline
+            {
+                Ball = new List<KokoSim.Engine.Match.Timeline.BallSegment>
+                {
+                    new KokoSim.Engine.Match.Timeline.BallSegment
+                    {
+                        Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Roll, T0 = 0.85, T1 = 1.6,
+                        From = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 0), To = third,
+                    },
+                    new KokoSim.Engine.Match.Timeline.BallSegment
+                    {
+                        Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Throw, T0 = 1.9, T1 = 2.6,
+                        From = third, To = first,
+                        FromRole = KokoSim.Engine.Match.Field.FieldPosition.ThirdBase,
+                        ToRole = KokoSim.Engine.Match.Field.FieldPosition.FirstBase,
+                    },
+                },
+                FielderStarts = new Dictionary<KokoSim.Engine.Match.Field.FieldPosition, KokoSim.Engine.Match.Timeline.TimelinePoint>
+                {
+                    [KokoSim.Engine.Match.Field.FieldPosition.ThirdBase] = third,
+                    [KokoSim.Engine.Match.Field.FieldPosition.FirstBase] = first,
+                },
+                Result = "テスト", Duration = 4.0, ResolvedAt = 4.0,
+            };
+            var play = KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(tl);
+            rig.BeginFieldPlay(play, 0f);
+            var throws = rig.ThrowPlanForTest();
+            var catches = rig.CatchPlanForTest();
+            Assert.That(throws.Length, Is.GreaterThan(0), "前提: 送球の予定が組まれた");
+            float tc = -1f;
+            foreach (var c in catches) if (c.Pos == KokoSim.Engine.Match.Field.FieldPosition.ThirdBase) tc = c.TCatch;
+            Assert.That(Mathf.Abs(throws[0].TFire - tc), Is.LessThan(0.05f), $"前提: 送球が捕球と同時に始まる（捕球 {tc:F2}s・流し始め {throws[0].TFire:F2}s）");
+            const float step = 1f / 60f;
+            float worst = 0f, at = 0f;
+            Vector3 prev = Vector3.zero;
+            bool have = false;
+            for (float t = 0f; t < tc + 0.25f; t += step)
+            {
+                rig.SetFieldTime(t);
+                rig.Tick(step);
+                var p = rig.BallLocalPointForTest();
+                if (have && t >= tc - step && t <= tc + 0.2f)
+                {
+                    // 捕った後の球は体と一緒に動くだけ＝1コマ（1/60秒）で 0.25m を超えて動かない（旧は約1m）
+                    float d = Vector3.Distance(p, prev);
+                    if (d > worst) { worst = d; at = t - tc; }
+                }
+                prev = p;
+                have = true;
+            }
+            rig.EndFieldPlay();
+            Assert.That(worst, Is.LessThan(0.25f), $"捕った直後の1コマで球が {worst:F2}m 跳んだ（捕球の {at:+0.00;-0.00}s）");
+        }
+
         // ---- 内野手がライナーをノーバウンドで捕った後の滑り（issue #1724） ----
 
         /// <summary>

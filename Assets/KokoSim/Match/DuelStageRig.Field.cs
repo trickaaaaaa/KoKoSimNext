@@ -3138,6 +3138,13 @@ namespace KokoSim.Unity.Match
             return (_trail.Count, gap);
         }
 
+        /// <summary>EditMode テスト用（issue #2243）: その野手がいま流しているクリップの名前（無ければ空）。</summary>
+        internal string FielderClipForTest(FieldPosition pos)
+        {
+            var a = FielderActor(pos);
+            return a?.Clip != null ? a.Clip.name : "";
+        }
+
         /// <summary>EditMode テスト用: 組んだ送球の予定（投げ手・流し始め・リリース）。</summary>
         internal (FieldPosition From, float TFire, float TRelease)[] ThrowPlanForTest()
         {
