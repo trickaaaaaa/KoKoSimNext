@@ -54,6 +54,7 @@ internal static class CommandLine
             "corner-line-profile" => RunCornerLineProfile(args[1..]),
             "corner-line-games" => RunCornerLineGames(args[1..]),
             "grounder-gap-profile" => RunGrounderGapProfile(args[1..]),
+            "grounder-gap-games" => RunGrounderGapGames(args[1..]),
             "outfield-reach-profile" => RunOutfieldReachProfile(args[1..]),
             "error-kinds" => RunErrorKinds(args[1..]),
             "grounder-advance" => RunGrounderAdvance(args[1..]),
@@ -1070,6 +1071,55 @@ internal static class CommandLine
         Console.WriteLine($"# 内野ゴロの向き別：止まった/抜けた（seed {seed}・{atBats}打席）");
         Console.WriteLine();
         Console.Write(p.ToMarkdown());
+        return 0;
+    }
+
+    /// <summary>
+    /// 試合の経路でセンター方向のゴロの抜け方を走者の状況別・内野の配置別に測る（issue #2249）。測るだけ。
+    /// <c>--brain none|standard|ai</c>（既定 none＝simulate-games と同じ試合）。<c>--no-runner-alignment</c> で
+    /// 併殺態勢・二塁けん制の寄せ量を0にした反実仮想を回す。
+    /// </summary>
+    private static int RunGrounderGapGames(string[] args)
+    {
+        var games = 10000;
+        var seed = 42UL;
+        string? coefficientsPath = null;
+        string? reportPath = null;
+        var brain = KokoSim.Balance.GrounderGapGames.BrainKind.None;
+        var noRunnerAlignment = false;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                case "--no-runner-alignment": noRunnerAlignment = true; break;
+                case "--check-through":
+                {
+                    // 「抜けた」の定義（処理野手が外野手）と ThroughInfield の食い違いを打席の経路で数えて終わる。
+                    var n = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    var (g, both, flagOnly, roleOnly) = AtBatSimulation.CheckThroughDefinition(n, seed);
+                    Console.WriteLine($"ゴロ系 {g}: 両方 {both}・ThroughInfield だけ {flagOnly}・処理野手が外野だけ {roleOnly}");
+                    return 0;
+                }
+                case "--brain":
+                    brain = RequireValue(args, ref i) switch
+                    {
+                        "none" => KokoSim.Balance.GrounderGapGames.BrainKind.None,
+                        "standard" => KokoSim.Balance.GrounderGapGames.BrainKind.Standard,
+                        "ai" => KokoSim.Balance.GrounderGapGames.BrainKind.Ai,
+                        var v => throw new ArgumentException($"--brain は none|standard|ai: {v}"),
+                    };
+                    break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        var p = KokoSim.Balance.GrounderGapGames.Run(games, seed, brain, noRunnerAlignment, coefficientsPath);
+        var text = KokoSim.Balance.GrounderGapGames.ToMarkdown(p, brain, noRunnerAlignment, seed);
+        Console.Write(text);
+        WriteReport(reportPath, text);
         return 0;
     }
 
