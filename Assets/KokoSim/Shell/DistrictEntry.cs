@@ -88,7 +88,8 @@ namespace KokoSim.Unity.Shell
                 TournamentEntry.Schedule, title, new PlayerMatchResolver(),
                 TournamentEntry.BackgroundResolverFor(TournamentKind.Autumn, yearIndex),
                 onBackgroundMatch: TournamentEntry.FoldBackgroundMatch,
-                thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.Autumn));
+                thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.Autumn),
+                drawSalt: TournamentEntry.PlayerDrawSalt);
             GameSession.Current.EnterTournament(TournamentKind.Autumn, title, runner, field);
             GameSession.Current.Year = yearIndex;
             return true;
@@ -136,9 +137,12 @@ namespace KokoSim.Unity.Shell
         /// 抽選は大会シードから Fork した専用ストリーム（進行体の乱数列とは別）。自校の地区（対話）と
         /// 他地区（<see cref="ResolveOtherDistrict"/>）が同じ規則で組む唯一の入口。
         /// </summary>
-        public static IReadOnlyList<IReadOnlyList<School>> DrawBlocks(IReadOnlyList<School> entrants, int prefectureId, ulong seed)
+        /// <param name="drawSalt">抽選の塩（issue #2251）。自校の地区だけ <see cref="TournamentEntry.PlayerDrawSalt"/> を渡す。
+        /// 他地区（観るだけ）は 0＝塩を入れる前と同じ分け方。</param>
+        public static IReadOnlyList<IReadOnlyList<School>> DrawBlocks(
+            IReadOnlyList<School> entrants, int prefectureId, ulong seed, ulong drawSalt = 0UL)
             => BlockDraw.Split(entrants, DistrictPlanProvider.TeamsPerBlockOf(prefectureId), SummerSeedRank(),
-                new Xoshiro256Random(seed).Fork(BlockDraw.DrawStreamId));
+                TournamentDraw.Salted(new Xoshiro256Random(seed).Fork(BlockDraw.DrawStreamId), drawSalt));
 
         /// <summary>夏の県大会の順位（0＝優勝）。控えが無い年（初年度・旧セーブ）は null＝全校抽選。</summary>
         private static Func<School, int?> SummerSeedRank()

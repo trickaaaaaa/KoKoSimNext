@@ -263,7 +263,7 @@ namespace KokoSim.Unity.Shell
             return new TournamentRunner(
                 field, RegionalEntry.ManagerSchool(), NationCoeff, new Xoshiro256Random(seed),
                 TournamentEntry.Schedule, title, new PlayerMatchResolver(), BackgroundResolver(yearIndex),
-                isNationalTournament: true, onBackgroundMatch: FoldBackgroundMatch);
+                isNationalTournament: true, onBackgroundMatch: FoldBackgroundMatch, drawSalt: TournamentEntry.PlayerDrawSalt);
         }
 
         private static TournamentRunner BuildSpectatedRunner(
