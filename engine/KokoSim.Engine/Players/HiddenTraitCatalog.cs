@@ -271,6 +271,16 @@ public static class HiddenTraitCatalog
         Experience = new HiddenTraitExperienceGrowth(c => c.HiddenCurveballAdjustmentExpPerAppearance, c => c.HiddenCurveballAdjustmentMaxLv),
     };
 
+    /// <summary>
+    /// 縦横の得手（打者・issue #2051・2026-12-10 オーナー決定「符号つき1行」）。＋＝縦に落ちる球（カーブ・フォーク・チェンジアップ・シンカー）に強く
+    /// 横に曲がる球（ツーシーム・カット・スライダー・シュート）に弱い／−＝逆。縦の球にはその値、横の球には符号を逆にした値を、
+    /// 変化球対応（<see cref="BatterCurveballAdjustment"/>）の Lv に足してから効きの入口を通す＝同じ2経路（ボール球スイング・空振り）に効く。
+    /// ストレートには効かない。生まれつき（伸びない）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition BatterVerticalBreaking = new(
+        "batter_vertical_breaking", "打者:縦横の得手", HiddenTraitRole.Batter, HiddenTraitKind.Physical, AbilityEntry.None, "Lv差",
+        0x2051UL, 1.0, c => c.BatterVerticalBreakingSigmaLv, c => c.BatterVerticalBreakingClipLv);
+
     /// <summary>守備の内訳（issue #2071）の組の名前（<see cref="HiddenTraitDefinition.ZeroSumGroup"/>）。</summary>
     public const string FieldingBreakdownGroup = "fielding_breakdown";
 
@@ -344,7 +354,7 @@ public static class HiddenTraitCatalog
         ControlShape,
     }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).Append(PitcherRecovery)
       .Append(FieldingFirstStep).Append(FieldingRoute).Append(FieldingTransfer).Append(BatterCurveballAdjustment)
-      .Append(BatterZoneSide).Append(BatterZoneHeight).ToArray();
+      .Append(BatterZoneSide).Append(BatterZoneHeight).Append(BatterVerticalBreaking).ToArray();
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);

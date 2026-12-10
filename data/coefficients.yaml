@@ -2884,6 +2884,11 @@ roster:
   batter_zone_side_clip: 0.06
   batter_zone_height_sigma: 0.03
   batter_zone_height_clip: 0.06
+  # 縦横の得手（issue #2051・2026-12-10 オーナー決定）: 縦に落ちる球（カーブ・フォーク・チェンジアップ・シンカー）と横に曲がる球（ツーシーム・
+  # カット・スライダー・シュート）の得手不得手を符号つき1行で持つ（＋＝縦に強く横に弱い）。変化球対応の Lv に足して効きの入口を通す。
+  # σ15（試作の読み取り: 縦−横の差で1σの人が約1.9年）。打ち切りは2σ。
+  batter_vertical_breaking_sigma_lv: 15.0
+  batter_vertical_breaking_clip_lv: 30.0
   # 回転効率（投手・#2054）: 変化に使う回転数＝回転数×(1＋値/100)[%]（＋＝よく曲がる）。記録する回転数（E2）は変えない。σ は 5→3%（#2118・オーナー決定 2026-12-05：±2σで相手得点−3.05と効きが大きすぎた）。打ち切りは2σ。
   pitcher_spin_efficiency_sigma_pct: 3.0
   pitcher_spin_efficiency_clip_pct: 6.0

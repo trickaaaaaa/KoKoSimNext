@@ -818,7 +818,8 @@ public sealed class AtBatSession
         // 変化球対応（#2048）: 台帳の物差し（表示＋Δ）。
         bag.Add(HiddenTraitCatalog.BatterCurveballAdjustment.Id, _batting.AbilityEffect.Phys(b.Hidden.Get(HiddenTraitCatalog.BatterCurveballAdjustment)));
         // コースの得意（#2049）: 台帳の物差し（生成のσ）。
-        foreach (var d in new[] { HiddenTraitCatalog.BatterZoneSide, HiddenTraitCatalog.BatterZoneHeight })
+        // 縦横の得手（#2051）も同じ（生成のσ）。
+        foreach (var d in new[] { HiddenTraitCatalog.BatterZoneSide, HiddenTraitCatalog.BatterZoneHeight, HiddenTraitCatalog.BatterVerticalBreaking })
             bag.Add(d.Id, b.Hidden.Get(d) / d.Sigma(Season.RosterCoefficients.Default));
         // 連投耐性（#2060）: 台帳の物差し（生成のσ）。効きは試合前（登板間の回復）で、途中の値は1球ごとの疲れ（PitchingFatigue）に出る。
         bag.Add(HiddenTraitCatalog.PitcherRecovery.Id, HiddenInSigma(HiddenTraitCatalog.PitcherRecovery));
@@ -864,6 +865,8 @@ public sealed class AtBatSession
             .Add("aggressiveness_lv", Aggressiveness.EffectLv(_batterThisPitch, _batting.AbilityEffect))
             // 変化球対応（issue #2048）: 平均からの実効Lvのずれ（変化球だけ0でない。腕の振りと対）。
             .Add("curveball_adjustment_lv", BatterCurveballAdjustment.EffectLv(_batterThisPitch, plan.Type, _batting.AbilityEffect))
+            // 縦横の得手（issue #2051）: この球の Lv に足した量（縦の球＋・横の球−・ストレート0。curveball_adjustment_lv にはこれも入っている）。
+            .Add("vertical_breaking_shift_lv", BatterCurveballAdjustment.VerticalBreakingShiftLv(_batterThisPitch, plan.Type))
             // 緩急（issue #2047・#2063）: 前の球との反応球速の差・打者の崩れやすさ（平均1）・この球の球速比（既定の比なら球種の比）。
             .Add("speed_change_kmh", plan.SpeedChangeKmh)
             .Add("speed_change_susceptibility", SpeedChange.Susceptibility(SpeedChange.EffectLv(_batterThisPitch, _batting.AbilityEffect), _batting))

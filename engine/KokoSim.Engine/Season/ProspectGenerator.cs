@@ -708,6 +708,10 @@ public sealed record RosterCoefficients
     public double BatterZoneHeightSigma { get; init; } = 0.03;
     /// <summary>コースの得意・高低（issue #2049）の打ち切り[品質]（±・2σ）。</summary>
     public double BatterZoneHeightClip { get; init; } = 0.06;
+    /// <summary>縦横の得手（issue #2051）のσ[Lv差]（＋＝縦に強く横に弱い）。能力の台帳の単位「σ」もこれ。2026-12-10 オーナー決定（σ15）。</summary>
+    public double BatterVerticalBreakingSigmaLv { get; init; } = 15.0;
+    /// <summary>縦横の得手（issue #2051）の打ち切り[Lv差]（±・2σ）。外は引き直す。</summary>
+    public double BatterVerticalBreakingClipLv { get; init; } = 30.0;
     /// <summary>回転効率（issue #2054）のσ[%]（＋＝よく曲がる＝変化に使う回転数が (1＋値/100) 倍）。能力の台帳の単位「σ」もこれ。</summary>
     public double PitcherSpinEfficiencySigmaPct { get; init; } = 3.0;
     /// <summary>回転効率（issue #2054）の打ち切り[%]（±）。</summary>
