@@ -958,7 +958,10 @@ namespace KokoSim.EditorTests
             foreach (var c in catches) if (c.Pos == KokoSim.Engine.Match.Field.FieldPosition.ThirdBase) tc = c.TCatch;
             Assert.That(Mathf.Abs(throws[0].TFire - tc), Is.LessThan(0.05f), $"前提: 送球が捕球と同時に始まる（捕球 {tc:F2}s・流し始め {throws[0].TFire:F2}s）");
             const float step = 1f / 60f;
-            float worst = 0f, at = 0f;
+            // 捕る前の球は転がっている（この打球は約40m/s＝1コマ0.66m）。捕ったコマは「転がりの1コマ」を超えて跳ばず、
+            // 捕った後の 0.1 秒は体と一緒に動くだけ＝1コマで 0.25m を超えて動かないこと（旧は捕った直後に約1m）。
+            // それより後は送球の腕の振り（リリース前の手は1コマ0.5m近く動く）なので見ない
+            float worst = 0f, at = 0f, rollStep = 0f, catchExcess = 0f;
             Vector3 prev = Vector3.zero;
             bool have = false;
             for (float t = 0f; t < tc + 0.25f; t += step)
@@ -966,17 +969,19 @@ namespace KokoSim.EditorTests
                 rig.SetFieldTime(t);
                 rig.Tick(step);
                 var p = rig.BallLocalPointForTest();
-                if (have && t >= tc - step && t <= tc + 0.2f)
+                if (have)
                 {
-                    // 捕った後の球は体と一緒に動くだけ＝1コマ（1/60秒）で 0.25m を超えて動かない（旧は約1m）
                     float d = Vector3.Distance(p, prev);
-                    if (d > worst) { worst = d; at = t - tc; }
+                    if (t < tc - 1e-4f) rollStep = d;
+                    else if (t < tc + step - 1e-4f) catchExcess = d - rollStep;
+                    else if (t <= tc + 0.1f && d > worst) { worst = d; at = t - tc; }
                 }
                 prev = p;
                 have = true;
             }
             rig.EndFieldPlay();
-            Assert.That(worst, Is.LessThan(0.25f), $"捕った直後の1コマで球が {worst:F2}m 跳んだ（捕球の {at:+0.00;-0.00}s）");
+            Assert.That(catchExcess, Is.LessThan(0.25f), $"捕ったコマで球が転がりの1コマ（{rollStep:F2}m）より {catchExcess:F2}m 余計に跳んだ");
+            Assert.That(worst, Is.LessThan(0.25f), $"捕った後の1コマで球が {worst:F2}m 跳んだ（捕球の {at:+0.00;-0.00}s）");
         }
 
         // ---- 内野手がライナーをノーバウンドで捕った後の滑り（issue #1724） ----
