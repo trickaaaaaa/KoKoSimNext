@@ -226,20 +226,26 @@ namespace KokoSim.Unity.Match
             var d = tr.LineDir;
             float vAcross = Mathf.Abs(ve.x * d.y - ve.y * d.x);
             float vToward = -Vector2.Dot(ve, d);
+            // 捕った後の最初の送球（その野手の）。捕球と同時に送球の収録が始まると、球は投げる手へ移る
+            float throwAfter = float.NaN;
+            if (ReferenceEquals(tr.Play, _fieldPlay))
+                foreach (var th in _throwEvents)
+                    if (th.From == tr.Pos && th.TFire >= tr.TCatch - 0.05f && (float.IsNaN(throwAfter) || th.TFire - tr.TCatch < throwAfter))
+                        throwAfter = th.TFire - tr.TCatch;
             _scdLines.Add(string.Format(ci,
                 "SCD\t#{0}\t{1}\t{2}\tclip={3}\trunThrough={4}\twin={5:F2}s\tvEngAvg={6:F2}\tvAcross={7:F2}\tvToward={8:F2}\tvEngMax={9:F2}"
                 + "\tbodyPath={10:F2}\tengPath={11:F2}\tclipV={12:F2}\tclipTravel={13:F2}\tslipRatio={14:F2}\tfootSlip={15:F3}m/{16}f\tfootSlipRate={17:F2}m/s\tfootStepMax={18:F3}"
                 + "\tpulled={19:F2}\tbodyShift={20:F2}\tlineOff={21:F2}\tgap={22:F2}"
                 + "\tballAcrossMax={23:F3}\tballAlongAtCatch={24:F3}\tspeedRatioMin={25:F2}\tspeedRatioLast={26:F2}"
                 + "\tgloveBall@-0.3={27:F2}\tgloveBall@last={28:F3}\tstepBefore={29:F3}\tstepAtCatch={30:F3}\tengStepAtCatch={31:F3}"
-                + "\tdragPath={32:F2}\tdragAcross={33:F2}\tdragAlong={34:F2}\ttc={35:F2}",
+                + "\tdragPath={32:F2}\tdragAcross={33:F2}\tdragAlong={34:F2}\ttc={35:F2}\tthrowFireAfterCatch={36:F3}",
                 _scdCount, tr.Pos, tr.Outfield ? "OF" : "IF", tr.Clip, tr.RunThrough ? 1 : 0, win, ve.magnitude, vAcross, vToward, tr.VEngMax,
                 tr.RootPath, tr.EngPath, tr.ClipSpeed, clipTravel, ratio, tr.FootSlip, tr.FootFrames,
                 tr.FootSlip / win, tr.FootSlipMaxStep,
                 tr.Pulled, tr.BodyShift, tr.LineOff, tr.Gap,
                 tr.AcrossMax, tr.AlongAtCatch, tr.SpeedRatioMin, tr.SpeedRatioLast,
                 tr.GloveBallAtBlend, tr.GloveBallLast, tr.StepBeforeCatch, tr.StepAtCatch, tr.EngStepAtCatch,
-                tr.DragPath, tr.DragAcross, tr.DragAlong, tr.TCatch));
+                tr.DragPath, tr.DragAcross, tr.DragAlong, tr.TCatch, throwAfter));
         }
 
         private void ScdFlushAll()
