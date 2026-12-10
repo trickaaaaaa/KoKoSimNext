@@ -2142,6 +2142,7 @@ namespace KokoSim.Unity.Match
         public void ShiftNextRelease(float deltaSeconds)
         {
             if (!Available || Mathf.Abs(deltaSeconds) < 1e-4f) return;
+            PldOnShift(deltaSeconds);   // 撮影用（issue #2246）
             if (_cutCountdown >= 0f) _cutCountdown = Mathf.Max(0f, _cutCountdown + deltaSeconds);
             if (_preLoadCountdown >= 0f) _preLoadCountdown = Mathf.Max(0f, _preLoadCountdown + deltaSeconds);
         }
@@ -2155,6 +2156,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void SchedulePreLoad(float releaseIn)
         {
+            PldOnSchedule(releaseIn, Mathf.Approximately(releaseIn, WindupSeconds));   // 撮影用（issue #2246）
             _preLoadCountdown = -1f;
             if (_batter == null || _swingMissClip == null || releaseIn <= 0.05f) return;
             float kLoad = Mathf.Max(0.1f, _cal.LoadSpeed);
@@ -2172,10 +2174,15 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void StartPreLoad()
         {
-            if (_batter == null || _swingMissClip == null || _batterBunting || _safetySquareCountdown >= 0f) return;
+            if (_batter == null || _swingMissClip == null || _batterBunting || _safetySquareCountdown >= 0f)
+            {
+                PldOnPreLoadFire(_batterBunting ? "bunting" : _safetySquareCountdown >= 0f ? "safety" : "noclip", 0f, 0f);
+                return;
+            }
             bool idle = _batter.Clip == _batter.IdleClip && Mathf.Approximately(_batter.EndAt, _batter.IdleEndAt)
                         && _batter.HoldRemaining <= 0f && _swingCountdown < 0f;
-            if (!idle) return;
+            if (!idle) { PldOnPreLoadFire("not-idle", 0f, 0f); return; }
+            PldOnPreLoadFire(null, _preLoadStartClip, Mathf.Max(0.1f, _cal.LoadSpeed));   // 撮影用（issue #2246）
             StartSwing(_swingMissClip, TakeLoadStopSec, _preLoadStartClip, TakeLoadStopSec,
                 Mathf.Max(0.1f, _cal.LoadSpeed), TakeLoadHoldSeconds, isLoad: true);
             _batterPreLoaded = true;
@@ -2189,10 +2196,11 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private bool TryRetimePreLoaded(float anchorClipSec, float timeToAnchor, float endAt, float hold, bool isLoad)
         {
-            if (!_batterPreLoaded || _batter == null || _batter.Clip != _swingMissClip) return false;
-            if (_batter.HoldRemaining > 0f || timeToAnchor <= 0.03f) return false;
+            if (!_batterPreLoaded || _batter == null || _batter.Clip != _swingMissClip) { PldFail(_batterPreLoaded ? "clip" : "not-preloaded"); return false; }
+            if (_batter.HoldRemaining > 0f) { PldFail(isLoad ? "hold-take" : "hold-swing"); return false; }
+            if (timeToAnchor <= 0.03f) { PldFail("short-time"); return false; }
             float T = _batter.Time;
-            if (T >= anchorClipSec - 1e-3f) return false;
+            if (T >= anchorClipSec - 1e-3f) { PldFail(isLoad ? "at-stop-take" : "past-anchor"); return false; }
             float S = TakeLoadStopSec;
             float kLoad = Mathf.Max(0.1f, _cal.LoadSpeed);
             float kSwing = Mathf.Max(0.1f, _cal.SwingSpeed);
@@ -2206,16 +2214,18 @@ namespace KokoSim.Unity.Match
                 // 単一区間: 残りを timeToAnchor で
                 float nominal = isLoad ? kLoad : kSwing;
                 speed = (anchorClipSec - T) / timeToAnchor;
-                if (!Ok(speed, nominal)) return false;
+                if (!Ok(speed, nominal)) { PldFail((speed > 2.5f * nominal ? "too-fast" : "too-slow") + (isLoad ? "-take" : "-swing1")); return false; }
+                PldRetimed(speed, nominal);
             }
             else
             {
                 // 二区間: S→接触は SwingSpeed のまま、足上げ側の倍率で帳尻を合わせる
                 float tail = (anchorClipSec - S) / kSwing;
                 float tLoad = timeToAnchor - tail;
-                if (tLoad <= 0.03f) return false;
+                if (tLoad <= 0.03f) { PldFail("short-load"); return false; }
                 speed = (S - T) / tLoad;
-                if (!Ok(speed, kLoad)) return false;
+                if (!Ok(speed, kLoad)) { PldFail(speed > 2.5f * kLoad ? "too-fast-swing" : "too-slow-swing"); return false; }
+                PldRetimed(speed, kLoad);
                 switchAt = S;
             }
             _batter.Speed = speed;
@@ -2698,6 +2708,7 @@ namespace KokoSim.Unity.Match
             bool isCalledStrikeout, bool batterSwung)
         {
             if (!Available || _pitcher == null) return;
+            PldOnReleaseBegin();   // 撮影用（issue #2246）: 次球の予約で上書きされる前に控える
             // ⚠ ここで構えを切り替えない（issue #490 実機確認 2026-08-06）。リリース時点から始めると
             // 移行 1.10秒に対して着弾まで 0.45秒しかなく squaring の途中で球が来る。構えは
             // 振りかぶりの前に PrepareBatterBunt で入れる＝**この球の指示だけを見て下ろすと、
@@ -2786,6 +2797,7 @@ namespace KokoSim.Unity.Match
             }
             ScheduleReactions(outcome, nextReleaseIn, flight, catchIndex, isStrike, isBuntAttempt,
                 isCalledStrikeout, pitch, batterSwung);
+            PldOnReleaseEnd(outcome, flight);   // 撮影用（issue #2246）
         }
 
         /// <summary>打者・捕手・球審の結果分岐（§7-2第2弾）。クリップが無い分岐は待機のまま何もしない。
@@ -2923,11 +2935,16 @@ namespace KokoSim.Unity.Match
             bool isLoad = false)
         {
             if (_batter == null || clip == null) return;
+            float pldT = _batter.Time;   // 撮影用（issue #2246）: 頭出しへ落ちる前の打者の位置
+            bool pldIdle = _batter.Clip == _batter.IdleClip && Mathf.Approximately(_batter.EndAt, _batter.IdleEndAt)
+                           && _batter.HoldRemaining <= 0f;
+            if (clip != _swingMissClip) PldFail("bunt-clip");
             // 足上げを先に始めている（PreLoad）なら頭出しし直さず倍率だけ合わせる（issue batter-timing-load-earlier）
             if (clip == _swingMissClip && TryRetimePreLoaded(anchorClipSec, flight, endAt, hold, isLoad)) return;
             _batterPreLoaded = false;
             float k = Mathf.Max(0.1f, _cal.SwingSpeed);
             float seek = anchorClipSec - flight * k;
+            PldFallback(seek, seek < 0f ? flight - anchorClipSec / k : -1f, pldT, pldIdle);
             _swingCountdown = -1f;
             if (seek < 0f)
             {
@@ -3882,6 +3899,7 @@ namespace KokoSim.Unity.Match
             AdvanceCatcherBareHand(deltaTime);  // 捕手の素手を腰の後ろへ回す効き（issue #2244）
             AdvanceRattledFx(deltaTime);        // 動揺の渦巻き・投球前の汗（issue #1178）
 
+            PldTick(deltaTime);   // 撮影用（issue #2246）: 予約と同じ時計
             // カットバック予約（アンカー同期のプリロール）。量子化と独立にプレー時間で数える
             if (_cutCountdown >= 0f)
             {

@@ -6135,6 +6135,7 @@ namespace KokoSim.Unity.Match
                 }
             }
 
+            SideCatchDiagSample(t, dt);   // 撮影用（issue #2243）: 横へ動きながら捕るゴロの滑り・吸い込み
             ApplyFieldCamera(t, dt);
             // 撮影専用（issue #859 の確認）: 守備ビューのカメラを固定する。null の間は何もしない
             if (FieldCameraOverrideForCapture is { } co) FramePreview(co.Pos, co.Look, co.FrameH);

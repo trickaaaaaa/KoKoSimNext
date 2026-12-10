@@ -59,6 +59,8 @@ namespace KokoSim.Unity.Debugging
         /// <summary>duel_seconds の撮り始め（duel_from: launch＝試合の画面が出た瞬間から。プレイボールのテロップ等
         /// 最初の球より前を撮るとき。issue #1179）。既定 false＝最初の球が投げられた瞬間から。</summary>
         public bool DuelFromLaunch;
+        /// <summary>duel_seconds の連番を書くか（duel_frames: false＝絵は書かず probes だけ毎コマ採る。長い通しの実測用・issue #2246）。</summary>
+        public bool DuelFrames = true;
         /// <summary>timeout_at の伝令を、画面の操作と同じ流れ（中断→伝令役を選ぶ→再開）で送るか（issue #1174）。
         /// true のとき守備伝令の場面が流れる。送れる瞬間（球の合間）まで毎コマ試す。</summary>
         public bool TimeoutViaMenu;
@@ -219,6 +221,7 @@ namespace KokoSim.Unity.Debugging
                     r.View = Unquote(v);
                     return r.View == "board" || r.View == "panel" || r.View == "rig";
                 case "game_scale": return bool.TryParse(Unquote(v), out r.GameScale);
+                case "duel_frames": return bool.TryParse(Unquote(v), out r.DuelFrames);
                 case "size":
                 {
                     var map = FlowMap(v);
