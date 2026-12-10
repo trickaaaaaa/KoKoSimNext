@@ -63,6 +63,13 @@ public interface ITournamentRunner
     /// 返した仕事をどの順・どの刻みで回しても結果は同じ。状況により空。
     /// </summary>
     IReadOnlyList<Action> CurrentRoundPrefetchJobs();
+    /// <summary>
+    /// 自校の山に関係しない裏カードを、次のラウンド以降まで先に解く先読みを作る（issue #2240・<see cref="BracketLookahead"/>）。
+    /// メインスレッドで呼ぶ（樹形図・球数の台帳の写し・乱数の Fork をここで取る）。返したものは背景スレッドで回してよい。
+    /// 解く結果は本解決と同じ（BackgroundPrefetchTests）。先読みできない（集計モデル・自校の大会が終わった・観戦中・
+    /// 解くカードが無い・リーグ戦）なら null。
+    /// </summary>
+    BracketLookahead? CreateLookahead();
 
     bool BracketResolutionPending { get; }
     int RemainingBracketRounds { get; }

@@ -305,8 +305,16 @@ public sealed class BlockLeagueRunner : ITournamentRunner
             var context = MatchContextOf(_roundIndex, matchDay);
             jobs.Add((c.A, c.B, _rng.Fork(BackgroundStream(_roundIndex, c.Index)), context));
         }
-        return jobs.ConvertAll<Action>(j => () => resolver.Resolve(j.A, j.B, j.Rng, j.Context));
+        // 温めるだけ＝再生データは積まない（積むのはランナーが記録したとき・issue #2240）。
+        return jobs.ConvertAll<Action>(j => () => MemoizingBackgroundResolver.WarmOrResolve(resolver, j.A, j.B, j.Rng, j.Context));
     }
+
+    /// <summary>
+    /// リーグ戦は先読みしない（issue #2240）。自校が出るリーグには「敗退した後の残りの消化」が無い
+    /// （<see cref="BracketResolutionPending"/> は観るだけのときしか真にならない）＝敗退後の待ちが生まれない。
+    /// 節ごとの裏カードは <see cref="CurrentRoundPrefetchJobs"/> が温める。
+    /// </summary>
+    public BracketLookahead? CreateLookahead() => null;
 
     // ===== 自校が出ない（観るだけ）の消化 =====
 

@@ -58,9 +58,17 @@ namespace KokoSim.Unity.Shell
 
             _total = runner.RemainingBracketRounds;
             Volatile.Write(ref _done, 0);
+            // 計測（issue #2240）: 負けた後に記録した裏カードの数と、そのうちキャッシュに無く新たに解いた数
+            // （差＝自校の試合の前後の先読みで済んでいた数。先読みの途中だったカードが負けた後に終わった分は新たに解いた側に入らない）。
+            var knockout = runner as TournamentRunner;
+            var computedBefore = knockout?.BackgroundCardsComputed ?? 0;
+            var matchesBefore = runner.BuildBracketView().Matches.Count;
             _task = BackgroundWork.RunSteps(() => Step(runner)).ContinueWith(_ =>
                 MainThreadDispatcher.Enqueue(() =>
                 {
+                    WrapUpTimings.Count("2' 負けた後に記録した残りの試合", runner.BuildBracketView().Matches.Count - matchesBefore);
+                    if (knockout != null)
+                        WrapUpTimings.Count("2' そのうち負けた後に新たに解いた試合", knockout.BackgroundCardsComputed - computedBefore);
                     _task = null;
                     _total = 0;
                     onComplete?.Invoke();

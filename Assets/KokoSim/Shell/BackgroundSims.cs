@@ -12,6 +12,8 @@ namespace KokoSim.Unity.Shell
     /// 代表校の県予選・地区大会成績の打ち直し（設計書05 §1.4b/§1.5b）</item>
     /// <item><see cref="AutumnQualifierStatsSim"/> — 秋の地区大会・神宮大会に出る他県校の県大会の道のりの成績の打ち直し（#1850）</item>
     /// <item><see cref="GameSession.JoinPrefetch"/> — 自県裏カード・観るだけの甲子園／センバツの先読み（本解決と同じ <c>NationRosters</c> を読む）</item>
+    /// <item><see cref="GameSession.JoinLookahead"/> — 自校の山の外の先読み（issue #2240）。待ち切らずに止める＝<see cref="AnyRunning"/> には入れない
+    /// （入れると、セーブの前などに次のラウンド以降の先読みを最後まで待たせてしまう）</item>
     /// </list>
     ///
     /// どれも未開始なら即返るので、呼び先が都度「要るか」を判定する必要はない。
@@ -40,6 +42,7 @@ namespace KokoSim.Unity.Shell
             using (WrapUpTimings.Measure("5 週送り内の完了待ち SenbatsuQualifierStatsSim", 1)) SenbatsuQualifierStatsSim.EnsureCompleted();
             using (WrapUpTimings.Measure("5 週送り内の完了待ち AutumnQualifierStatsSim", 1)) AutumnQualifierStatsSim.EnsureCompleted();
             using (WrapUpTimings.Measure("5 週送り内の完了待ち JoinPrefetch", 1)) GameSession.Current.JoinPrefetch();
+            GameSession.Current.JoinLookahead();   // 自校の山の外の先読み（issue #2240）は止めてから待つ（解き終えた分は残る）
             if (rostersMayChange) GameSession.Current.DiscardSpectatedPrefetch();
         }
     }

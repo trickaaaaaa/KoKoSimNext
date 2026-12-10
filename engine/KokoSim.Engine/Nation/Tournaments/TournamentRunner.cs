@@ -922,7 +922,8 @@ public sealed class TournamentRunner : ITournamentRunner
         }
         // ResolveRound の裏カード分岐と同一呼び出し（結果は捨てる＝メモ化 resolver が温める）。
         // 1校は1ラウンドに1カードにしか出ない＝カード同士でロスターを取り合わない。
-        return jobs.ConvertAll<Action>(j => () => resolver.Resolve(j.A, j.B, j.Rng, j.Context));
+        // 温めるだけ＝再生データは積まない（積むのはランナーが記録したとき・issue #2240）。
+        return jobs.ConvertAll<Action>(j => () => MemoizingBackgroundResolver.WarmOrResolve(resolver, j.A, j.B, j.Rng, j.Context));
     }
 
     /// <summary>
@@ -934,6 +935,66 @@ public sealed class TournamentRunner : ITournamentRunner
     public void DiscardPrefetchedBackgroundCards()
     {
         if (_backgroundResolver is MemoizingBackgroundResolver memo) memo.Clear();
+    }
+
+    /// <summary>
+    /// 裏カードを内部 resolver で実際に解いた（キャッシュに当たらなかった）累計（計測用・issue #2240）。
+    /// メモ化 resolver でなければ 0。
+    /// </summary>
+    public int BackgroundCardsComputed => (_backgroundResolver as MemoizingBackgroundResolver)?.ComputedCount ?? 0;
+
+    /// <inheritdoc />
+    public BracketLookahead? CreateLookahead()
+    {
+        // 集計モデル（resolver 無し）は本流の乱数を順に引く＝先読みできない（そもそも速いので要らない）。
+        if (_backgroundResolver is not MemoizingBackgroundResolver memo) return null;
+        // 自校が負けた後の残りは BracketFinishSim がラウンドごとに解く。観戦中（Begin〜Complete）はラウンドが途中なので作らない。
+        if (Finished || _pending is not null || _current.Length < 2) return null;
+
+        // 樹形図の構造だけで計画を作る（どの枠が自校の山か・不戦勝の穴か）。勝者が誰かは解きながら決まる。
+        const int blocked = 0, empty = 1, filled = 2;
+        var state = new int[_current.Length];
+        for (var i = 0; i < state.Length; i++)
+            state[i] = _current[i] is not { } s ? empty : s.Id == _managerId ? blocked : filled;
+
+        var rounds = new List<BracketLookahead.RoundPlan>();
+        var lastWithGame = -1;
+        while (state.Length >= 2)
+        {
+            var roundsRemaining = TournamentRecorder.RoundsRemaining(state.Length);
+            var cards = new BracketLookahead.CardPlan[state.Length / 2];
+            var next = new int[cards.Length];
+            for (var i = 0; i < cards.Length; i++)
+            {
+                var a = state[2 * i];
+                var b = state[2 * i + 1];
+                // ResolveRound と同じ枝分かれ。自校の山が片側にでもあれば、勝ち上がる側は自校の結果しだい＝解かない。
+                if (a == blocked || b == blocked) { cards[i] = new(BracketLookahead.CardKind.Blocked); next[i] = blocked; }
+                else if (a == empty && b == empty) { cards[i] = new(BracketLookahead.CardKind.Empty); next[i] = empty; }
+                else if (a == empty) { cards[i] = new(BracketLookahead.CardKind.PassBottom); next[i] = filled; }
+                else if (b == empty) { cards[i] = new(BracketLookahead.CardKind.PassTop); next[i] = filled; }
+                else
+                {
+                    // 本解決（ResolveBackgroundCard）と同じ試合日・同じ Fork の鍵。引き分け再試合の回のぶんも先に Fork する
+                    // （Fork は親を進めない純導出＝ここで作っても本流の乱数は動かない。背景から _rng を読ませない）。
+                    var rngs = new IRandomSource[MaxTieReplays + 1];
+                    for (var t = 0; t < rngs.Length; t++) rngs[t] = _rng.Fork(BackgroundStream(roundsRemaining, i, t));
+                    cards[i] = new(BracketLookahead.CardKind.Game, MatchDayOf(roundsRemaining, i), rngs);
+                    next[i] = filled;
+                    lastWithGame = rounds.Count;
+                }
+            }
+            rounds.Add(new BracketLookahead.RoundPlan(roundsRemaining, cards));
+            state = next;
+        }
+        if (lastWithGame < 0) return null;
+        rounds.RemoveRange(lastWithGame + 1, rounds.Count - lastWithGame - 1);
+
+        // 台帳は写しを渡す（本物はメインスレッドが書き換える）。中身は今までに記録した全試合＝先読みの起点。
+        var ledger = new TournamentPitchLedger();
+        ledger.RestoreState(_pitchLedger.CaptureState());
+        return new BracketLookahead(
+            memo, (School?[])_current.Clone(), _managerId, ledger, TournamentMatchContext.AceRestSaltOf(_rng), rounds);
     }
 
     // ===== 内部進行 =====

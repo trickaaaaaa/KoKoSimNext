@@ -846,6 +846,113 @@ namespace KokoSim.Unity.Shell
                 try { runner.PrefetchCurrentRoundBackgroundCards(BackgroundWork.PrefetchParallelism); }
                 catch (Exception e) { UnityEngine.Debug.LogException(e); }   // 本解決がフォールバックで解くので進行は止めない（issue #1226・ログだけ出す）
             });
+            KickLookahead();   // 現ラウンドを温め終えたら、自校の山の外を次のラウンド以降まで（issue #2240）
+        }
+
+        // ===== 自校の山の外の先読み（issue #2240） =====
+        // 自校が負けた後の「他校の試合結果を集計しています」（BracketFinishSim）で解く試合のうち、自校の結果に左右されない
+        // カード（自校の山の外）を、次のラウンド以降の分まで、試合の前（ホーム・対戦カードの画面）と試合の後（結果の画面）に
+        // 裏で先に解いておく。負けた後に残るのは、各ラウンドで自校の山から勝ち上がった校が出るカードだけになる。
+        // ・観戦中（MatchLive＝NationBackgroundSim.Throttle が Paused）はカードとカードの間で止まる（#208 は変えない）。
+        // ・本解決の前に待たない（JoinPrefetch に入れない＝試合を始めるのを遅らせない）。メモ化 resolver が同じカードを
+        //   1回だけ解くので、本解決と重なっても結果は同じ（BracketLookaheadTests）。
+        // ・全国のロスター・状態を書き換える節目（BackgroundSims.EnsureAllCompleted＝セーブ・ロード・時計送り等）の前には止める。
+        // ・結果は先読み無しとバイト一致（台帳は先読み専用の写し・自校の山は解かない・BracketLookaheadTests）。
+        private sealed class LookaheadJob
+        {
+            public BracketLookahead Plan;
+            public Task Task;
+            public volatile bool Stop;
+        }
+
+        private LookaheadJob _lookahead;
+        private const int LookaheadPausedPollMs = 16;
+
+        /// <summary>自校の山の外の先読みを裏で始める（走っていれば何もしない＝計画は自校の結果で変わらない）。メインスレッドから。</summary>
+        private void KickLookahead()
+        {
+            if (!BackgroundWork.Threaded) return;   // ブラウザ版の裏カードは集計モデル（先読みの仕事が無い・#1588）
+            var runner = Runner;
+            if (runner == null || runner.Finished) return;
+            var running = _lookahead;
+            if (running != null && !running.Stop && !running.Task.IsCompleted) return;
+            StopLookahead(wait: true);   // 止めた古い先読みが残っていれば片付けてから
+            var plan = runner.CreateLookahead();   // 樹形図・台帳の写し・乱数の Fork はここ（メインスレッド）で取る
+            if (plan == null) return;
+            var job = new LookaheadJob { Plan = plan };
+            var before = _prefetchTask;   // 現ラウンドの先読み（本解決が待つ）を先に終わらせる
+            job.Task = BackgroundWork.Run(() =>
+            {
+                try { before?.Wait(); } catch (Exception) { }   // 失敗のログは KickPrefetch 側で出している
+                try
+                {
+                    // 観戦中はこのスレッド1本だけが待つ（並列の作業スレッドはラウンドを途中でやめて返る＝スレッドを握らない）。
+                    // やめたラウンドは観戦が終わってからやり直す（解き終えたカードはキャッシュに当たる）。
+                    while (!job.Stop && !plan.Completed)
+                    {
+                        WaitWhileMatchLive(job);
+                        if (job.Stop) break;
+                        plan.StepRound(BackgroundWork.PrefetchParallelism, () => LookaheadMayContinue(job));
+                    }
+                }
+                catch (Exception e) { UnityEngine.Debug.LogException(e); }   // 本解決が解くので進行は止めない（ログだけ出す）
+            });
+            _lookahead = job;
+        }
+
+        /// <summary>カードを1つ解く前に呼ぶ（背景スレッド）。観戦中か、止めるよう言われたら false＝そのラウンドを途中でやめる。</summary>
+        private static bool LookaheadMayContinue(LookaheadJob job)
+            => !job.Stop && NationBackgroundSim.Throttle != NationBackgroundSim.SimThrottle.Paused;
+
+        /// <summary>観戦中（#208 の Paused）は待つ。止めるよう言われたらすぐ返る。</summary>
+        private static void WaitWhileMatchLive(LookaheadJob job)
+        {
+            while (!job.Stop && NationBackgroundSim.Throttle == NationBackgroundSim.SimThrottle.Paused)
+                BackgroundWork.Sleep(LookaheadPausedPollMs);
+        }
+
+        /// <summary>
+        /// 自校の山の外の先読みを止める。<paramref name="wait"/> なら解いている途中のカード（1本あたり1試合ぶん）が終わるまで待つ。
+        /// 解き終えたカードはキャッシュに残る＝本解決・BracketFinishSim が拾う。
+        /// </summary>
+        private void StopLookahead(bool wait)
+        {
+            var job = _lookahead;
+            if (job == null) return;
+            job.Stop = true;
+            if (!wait) return;
+            try { BackgroundWork.Wait(job.Task); } catch (Exception e) { UnityEngine.Debug.LogException(e); }
+            _lookahead = null;
+        }
+
+        /// <summary>
+        /// 自校の山の外の先読みの完了待ち（止めてから待つ）。全国のロスター・状態を書き換える節目の前に
+        /// <see cref="BackgroundSims.EnsureAllCompleted"/> から呼ぶ。本解決の前（<see cref="JoinPrefetch"/>）では待たない。
+        /// </summary>
+        public void JoinLookahead()
+        {
+            using (WrapUpTimings.Measure("5 週送り内の完了待ち 自校の山の外の先読み", 1)) StopLookahead(wait: true);
+        }
+
+        /// <summary>
+        /// セーブを書き終えた後に、止めた先読みを続きから始め直す（キャッシュに入った分は当たる）。大会の外・自校の大会が終わった後は何もしない。
+        /// </summary>
+        public void ResumeLookahead()
+        {
+            if (InTournament) KickLookahead();
+        }
+
+        /// <summary>
+        /// 負けた時点の先読みの進み具合を計測へ残して止める（待たない＝解いている途中のカードはキャッシュに入り、
+        /// BracketFinishSim が拾う）。残りは BracketFinishSim がラウンドごとに解く。
+        /// </summary>
+        private void StopLookaheadOnElimination()
+        {
+            var job = _lookahead;
+            if (job == null) return;
+            WrapUpTimings.Count("2'' 負けた時点で先読みが解いていた自校の山の外の試合", job.Plan.ResolvedCards);
+            WrapUpTimings.Count("2'' 先読みの計画（自校の山の外の試合）", job.Plan.PlannedCards);
+            StopLookahead(wait: false);
         }
 
         /// <summary>自県裏カード・観るだけの甲子園／センバツの先読みがまだ走っているか（待たずに見るだけ）。</summary>
@@ -1410,6 +1517,9 @@ namespace KokoSim.Unity.Shell
         {
             if (Runner == null || !Runner.Finished) return;
             var runner = Runner;
+            // 自校の山の外の先読み（issue #2240）は止める＝残りは BracketFinishSim がラウンドごとに解く（解き終えた分はキャッシュに残る）。
+            if (runner.BracketResolutionPending) StopLookaheadOnElimination();
+            else StopLookahead(wait: false);
 
             // 大会別アーカイブ（issue #77）: 今大会成績を「当時の学年×大会枠」＋当時の背番号で確定する。
             // ロスター情報だけで完結する＝ブラケットの残り消化を待たずに確定してよい。
@@ -2031,6 +2141,7 @@ namespace KokoSim.Unity.Shell
             // タスクを握ったまま参照だけ切ると、旧進行のプレフェッチが新しい NationRosters を背景で
             // 読み続ける（issue #1226）。Join で完了を待ってから外す（未開始/既完了なら即返る）。
             JoinPrefetch();
+            StopLookahead(wait: true);   // 自校の山の外の先読みも同じ全国ロスターを読む（issue #2240）
             // 新規ゲーム/ロードは Records を丸ごと差し替える＝背景消化中だった旧大会の FoldTournament は
             // 適用先を失うので参照だけ切る（issue #529。CompleteBracketFold は null チェックで安全に無視する）。
             _bracketFoldRunner = null;
