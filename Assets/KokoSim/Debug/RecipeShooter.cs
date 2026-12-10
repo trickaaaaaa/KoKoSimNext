@@ -260,8 +260,11 @@ namespace KokoSim.Unity.Debugging
                             acceptStartFrame = -1;
                         }
                         WriteProbes(f / (double)_r.VideoFps, ctrl.DuelRigForCapture);
-                        yield return Capture(ctrl, Path.Combine(ddir, "f" + _videoFrames.ToString("000", CultureInfo.InvariantCulture) + ".png"));
-                        _videoFrames++;
+                        if (_r.DuelFrames)
+                        {
+                            yield return Capture(ctrl, Path.Combine(ddir, "f" + _videoFrames.ToString("000", CultureInfo.InvariantCulture) + ".png"));
+                            _videoFrames++;
+                        }
                         yield return null;
                     }
                     Time.captureDeltaTime = 0f;

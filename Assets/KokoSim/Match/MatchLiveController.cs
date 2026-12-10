@@ -2370,7 +2370,10 @@ namespace KokoSim.Unity.Match
                 // 巻き戻すのは ReleaseTime ではなく WindupSeconds。
                 _pitchClock = -DuelStageRig.WindupSeconds + carry;
                 _pitchFirstPending = true;
-                _duelRig.OnPitchWindup();
+                // 打者の足上げの予約に、この球の到達時間と投手を渡す（この球は解決済み。issue #2246）
+                _duelRig.TimingPitcherKey = DuelTimingPitcherKey();
+                _duelRig.OnPitchWindup(index >= 0 && index < _paQueue.Count
+                    ? FlightOf(_paQueue[index].Token)?.FlightSeconds ?? 0f : 0f);
                 if (safetyNow) ScheduleSafetySquare(DuelStageRig.WindupSeconds);   // OnPitchWindup が打者を構えへ戻すので、その後に予約する
                 return;
             }
@@ -2957,6 +2960,7 @@ namespace KokoSim.Unity.Match
                 // 捕り損ねる球で打者が振ったか（issue #525）。分類は捕手側の事情しか表せないので、
                 // 振り逃げ（＝ほぼ空振り三振）のスイングが消えないよう別に渡す
                 bool batterSwung = pt.Kind == KokoSim.Engine.Match.AtBat.PitchKind.SwingingStrike;
+                _duelRig.TimingPitcherKey = DuelTimingPitcherKey();   // 次球の足上げの見込みを投手ごとに（issue #2246）
                 _duelRig.OnPitchReleased(isLast ? -1f : duelPitchIntervalSeconds, outcome,
                     FlightOf(pt), BattedOf(pt, isLast), isBuntAttempt, isCalledStrikeout, batterSwung);
             }
@@ -2980,6 +2984,12 @@ namespace KokoSim.Unity.Match
         /// 狙い位置（issue #396）は実着弾位置と同じ球にしか載らない（同じ <c>PitchRecord</c> 由来で必ず対）
         /// ため、欠けていた場合だけ実着弾位置へ落とす（=旧挙動と同じ「狙い＝実着弾」の縮退）。
         /// </summary>
+        /// <summary>
+        /// 対決ビューの打者の足上げの見込み（到達時間）を分ける投手の鍵＝いまの対戦投手の選手ID（issue #2246）。
+        /// 不明は −1（全員共通の履歴）。表示専用。
+        /// </summary>
+        private int DuelTimingPitcherKey() => _atBat?.PitcherSourceId ?? _current?.PitcherSourceId ?? -1;
+
         private static DuelPitchFlight? FlightOf(KokoSim.Engine.Match.Timeline.Playback.PitchToken pt)
         {
             if (pt.LocationX is not { } x || pt.LocationY is not { } y) return null;

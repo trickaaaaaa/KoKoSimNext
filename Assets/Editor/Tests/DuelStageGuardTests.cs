@@ -1368,6 +1368,112 @@ namespace KokoSim.EditorTests
 
         // ---- 打者のトップ・踏み出しの補正（DuelBatterTopOpen。design-18 §4.5-㉗） ----
 
+        // ---- 足上げ（PreLoad）の速さ（issue #2246） ----
+
+        /// <summary>
+        /// 足上げはリリースの前に始めるので、球の到達を見込みで予約し、リリースで倍率だけ合わせ直す。見込みが実際より
+        /// 短いと、トップへ早く着きすぎて残りをゆっくり流す＝毎球「速い→急にゆっくり→速い」になる（旧 0.45 秒固定で、
+        /// 実測の中央値 0.536 秒に対し倍率の中央値 0.6）。見込みどおりの球なら、合わせ直しの倍率が基準からほぼ動かないこと。
+        /// 振る球は振り出し→接触を SwingSpeed で回すぶん足上げ側が少し遅くなる（空振りで約0.85）。
+        /// ポーズは 12fps の格子で進むので、リリースの時点のクリップ時刻は最後の格子の値＝格子の位相で倍率が最大で約2割
+        /// 上へ振れる（位相 0〜1コマで 1.01〜1.23 倍。2026-12-10 実測）。範囲はその振れを含めて取る。
+        /// </summary>
+        [TestCase(0.50f, DuelPitchOutcome.Take, 0f)]
+        [TestCase(0.54f, DuelPitchOutcome.Take, 0f)]
+        [TestCase(0.54f, DuelPitchOutcome.Take, 0.047f)]
+        [TestCase(0.63f, DuelPitchOutcome.Take, 0f)]
+        [TestCase(0.54f, DuelPitchOutcome.CalledStrike, 0f)]
+        [TestCase(0.54f, DuelPitchOutcome.SwingMiss, 0f)]
+        [TestCase(0.54f, DuelPitchOutcome.SwingMiss, 0.047f)]
+        public void PreLoad_KeepsTheLoadSpeedThroughTheRelease(float flight, DuelPitchOutcome outcome, float phase)
+        {
+            var rig = Rig;
+            var pitch = new DuelPitchFlight(0f, 0.6f, 0f, 0.6f, flight, 0.05f, 0.2f, 130f);
+            if (phase > 0f) rig.Tick(phase);
+            rig.OnPitchWindup(flight);
+            const float dt = 1f / 60f;
+            for (float t = dt; t < DuelStageRig.WindupSeconds + 1e-4f; t += dt) rig.Tick(dt);
+            rig.OnPitchReleased(-1f, outcome, pitch, null);
+            float ratio = rig.BatterLoadRatioForCapture;
+            Assert.That(ratio, Is.InRange(0.8f, 1.3f), $"リリースで足上げの倍率が {ratio:F2} 倍に変わった（到達 {flight:F2}s・{outcome}・位相 {phase:F3}）");
+        }
+
+        /// <summary>
+        /// 到達の長い球（遅い変化球）でも、リリースまでに足上げが始まっていること。足上げの予約はリリースの
+        /// (足上げの実秒 − 到達の見込み) 前なので、到達が長いほどリリース間際になり、0.8秒級では予約がリリースより後になる。
+        /// 予約が発火しないままリリースが来ると、構えから打撃クリップの頭を2倍速で振る＝足上げの無いスイングになる
+        /// （2026-12-10 の撮影で1球目に出た。issue #2246）。リリースの時点で足上げに入っていて（頭出しへ落ちていない）、倍率が保たれること。
+        /// </summary>
+        [TestCase(0.70f, DuelPitchOutcome.SwingMiss, 0f)]
+        [TestCase(0.70f, DuelPitchOutcome.SwingMiss, 0.047f)]
+        [TestCase(0.80f, DuelPitchOutcome.SwingMiss, 0f)]
+        [TestCase(0.80f, DuelPitchOutcome.SwingMiss, 0.047f)]
+        [TestCase(0.80f, DuelPitchOutcome.Take, 0.021f)]
+        public void PreLoad_StartsByTheRelease_ForLongFlights(float flight, DuelPitchOutcome outcome, float phase)
+        {
+            var rig = Rig;
+            var pitch = new DuelPitchFlight(0f, 0.6f, 0f, 0.6f, flight, 0.05f, 0.2f, 130f);
+            if (phase > 0f) rig.Tick(phase);
+            rig.OnPitchWindup(flight);
+            const float dt = 1f / 60f;
+            for (float t = dt; t < DuelStageRig.WindupSeconds + 1e-4f; t += dt) rig.Tick(dt);
+            rig.OnPitchReleased(-1f, outcome, pitch, null);
+            var b = rig.BatterClipForTest;
+            Assert.That(b.OnSwingClip, Is.True, "リリースで打撃クリップに入っていない");
+            // 足上げの頭は 0.15 秒（到達が長いと予約が詰まって 0.145 秒ほどから）。合わせ直しが効かずに頭出しへ落ちると 0 秒から振る
+            Assert.That(b.Time, Is.GreaterThanOrEqualTo(0.10f), $"打撃クリップの頭（{b.Time:F3} 秒）から振った＝足上げなしの振り");
+            float ratio = rig.BatterLoadRatioForCapture;
+            Assert.That(ratio, Is.InRange(0.6f, 1.5f), $"リリースで足上げの倍率が {ratio:F2} 倍（到達 {flight:F2}s・{outcome}・位相 {phase:F3}）");
+        }
+
+        /// <summary>
+        /// 足上げへのクロスフェードが明けるクリップ時刻は、ポーズの格子（12fps）の位相に依らず毎球同じであること。
+        /// 打者はルートモーションで動き、フェードの間だけ切っている＝明ける時刻がずれると、そこから溜まる体の向きと位置が
+        /// 変わり、トップ〜接触の形が毎球ぶれる（頭出しを手前へずらした試作で、右打者の肩・腰の線が約8°閉じた。issue #2246）。
+        /// </summary>
+        [TestCase(0f)]
+        [TestCase(0.021f)]
+        [TestCase(0.047f)]
+        [TestCase(0.071f)]
+        public void PreLoad_FadeEndsAtTheSameClipTime_WhateverThePosePhase(float phase)
+        {
+            var rig = Rig;
+            const float dt = 1f / 60f;
+            if (phase > 0f) rig.Tick(phase);
+            rig.OnPitchWindup(0.54f);
+            float fadeEnd = -1f;
+            for (float t = 0f; t < DuelStageRig.WindupSeconds + 0.5f && fadeEnd < 0f; t += dt)
+            {
+                rig.Tick(dt);
+                var b = rig.BatterClipForTest;
+                if (b.OnSwingClip && !b.Fading) fadeEnd = b.Time;
+            }
+            Assert.That(fadeEnd, Is.GreaterThan(0f), "足上げのクロスフェードが明けなかった");
+            Assert.That(fadeEnd, Is.EqualTo(0.45f).Within(0.002f), $"フェードの明けがクリップ {fadeEnd:F3} 秒（位相 {phase:F3}）");
+        }
+
+        /// <summary>見込みは投手ごとの直近の到達時間の中央値（たまの変化球で振れない）。数がたまるまでは実測の中央値。</summary>
+        [Test]
+        public void PreLoadFlight_IsThePitchersRecentMedian()
+        {
+            var est = new DuelPreLoadFlight();
+            Assert.That(est.Estimate(7), Is.EqualTo(DuelPreLoadFlight.DefaultSeconds), "履歴が無いのに既定でない");
+            est.Record(7, 0.47f);
+            est.Record(7, 0.48f);
+            Assert.That(est.Estimate(7), Is.EqualTo(DuelPreLoadFlight.DefaultSeconds), "2球で見込みを決めた");
+            est.Record(7, 0.66f);   // 変化球
+            est.Record(7, 0.47f);
+            est.Record(7, 0.49f);
+            Assert.That(est.Estimate(7), Is.EqualTo(0.48f).Within(1e-5f), "中央値でない（変化球で振れた）");
+            Assert.That(est.Estimate(8), Is.EqualTo(DuelPreLoadFlight.DefaultSeconds), "別の投手の履歴が混ざった");
+            est.Record(8, 0f);   // 弾道の無い球は記録しない
+            est.Record(8, 0f);
+            est.Record(8, 0f);
+            Assert.That(est.Estimate(8), Is.EqualTo(DuelPreLoadFlight.DefaultSeconds), "弾道の無い球を記録した");
+            for (int i = 0; i < 20; i++) est.Record(7, 0.60f);
+            Assert.That(est.Estimate(7), Is.EqualTo(0.60f).Within(1e-5f), "古い球が窓から抜けない");
+        }
+
         /// <summary>
         /// 開き戻しは足上げ〜トップの間だけで、接触（打撃クリップ 1.17秒）と構え（頭）では 0 であること。
         /// 接触まで残ると、腕が届く時刻と立ち位置で解いた接触の形（§4.5-⑪）が黙って崩れる。

@@ -29,6 +29,7 @@
 #                       judgement（最初の判定）/ result / end（再生が閉じる直前＝長さの0.15秒手前）
 #   video       : {from: catch-0.8, to: release+0.9, fps: 30}＝その区間を連番で撮る
 #   duel_seconds: 対決ビューのまま撮る秒数（最初の球から）。duel_from: launch で試合の画面が出た瞬間から（プレイボール等）
+#   duel_frames : false＝duel_seconds の連番を書かず probes だけ毎コマ採る（長い通しの実測用・issue #2246）
 #   probes      : 毎コマ probes.jsonl に書く実測（DuelStageRig の *ForCapture。ForCapture は省略可）
 #   overrides   : 見比べ用の切り替え（{DuelTuning.Xxx: true} の形。static のフィールド/プロパティ）。終わったら戻す
 #   timeout_at  : duel_seconds の撮影で、開始から何秒後に監督が守備伝令を送るか（issue #1178。動揺が解ける絵）
@@ -2031,3 +2032,116 @@ captures:
     shots: [judgement-0.6, judgement-0.3, judgement, end]
     video: {from: judgement-1.2, to: end, fps: 15}
     probes: [TagOutDiag]
+
+  # ── 打者の足上げの2度上げ（issue #2246）。普通の試合を通しで流し、1球ごとに「予約したリリース」と実際のリリースの差、
+  # 足上げ（PreLoad）の状態、投げた瞬間の合わせ直しの成否と落ちた理由を PreLoadDiag に書く。絵は書かない（duel_frames: false）。
+  # 守備ビューの球を捕る芝居（ゴロ）も SideCatchDiag で拾う（issue #2243 の自然な分布）──
+  - id: preload-relift-2246
+    name: "打者の足上げの合わせ直し：普通の試合を通しで数える（issue #2246）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 1500
+    duel_frames: false
+    probes: [PreLoadDiag, SideCatchDiag]
+  - id: preload-relift-2246-2x
+    name: "同・2倍速（issue #2246）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    speed: 2
+    duel_seconds: 750
+    duel_frames: false
+    probes: [PreLoadDiag, SideCatchDiag]
+  # 代表のコマ（足上げを絵で見る）。上の通しと同じシードの頭から 60 秒
+  - id: preload-relift-2246-video
+    name: "打者の足上げの合わせ直し：頭から60秒の連番（issue #2246）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 60
+    video: {from: start, to: end, fps: 30}
+    probes: [PreLoadDiag, BatterFootDiag]
+  # 同じ頭から 20 秒だけ（直した前後のコマ送りの見比べ用。1球目の足上げ〜振り出しは f026〜f060 前後）
+  - id: preload-relift-2246-video20
+    name: "打者の足上げ：頭から20秒の連番（issue #2246 の前後比較）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 20
+    video: {from: start, to: end, fps: 30}
+    probes: [PreLoadDiag, BatterFootDiag]
+  # 足の高さの波形だけ（絵なし）を長めに。左右の打者・見逃し/振るの両方を拾う
+  - id: preload-foot-2246
+    name: "打者の足の高さの波形（絵なし・issue #2246）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 400
+    duel_frames: false
+    probes: [PreLoadDiag, BatterFootDiag]
+
+  # ── 左右へ動きながらゴロを捕るときの滑り・吸い込み（issue #2243・#2247）。SideCatchDiag が球を捕る芝居（ゴロ）ごとに
+  # 捕球の収録の間の体の道のり÷収録の足の運び（slipRatio）・接地した足の滑り・球の線からのずれ・速さの比・グラブ→球・
+  # 捕球のコマの球の飛び・捕った後の球の引きずりを1行に書く ──
+  - id: side-catch-2243-lf-norunner
+    name: "左翼ゴロを走者なしで捕る（issue #2243）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: rig
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-lf-runner
+    name: "左翼ゴロを走りながら掬う（issue #2243）"
+    scenario: of-grounder-runner-lf-lab
+    manager: home
+    view: rig
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-cf-runner
+    name: "中堅ゴロを走りながら掬う（issue #2243）"
+    scenario: of-grounder-runner-cf-lab
+    manager: home
+    view: rig
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-rf-runner
+    name: "右翼ゴロを走りながら掬う（issue #2243）"
+    scenario: of-grounder-runner-rf-lab
+    manager: home
+    view: rig
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-3b
+    name: "三塁ゴロ（issue #2243）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-ss
+    name: "遊撃ゴロ（併殺 6-6-3。issue #2243）"
+    scenario: dp-663-lab
+    manager: home
+    view: rig
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-2b
+    name: "二塁ゴロ（併殺 4-4-3。issue #2243）"
+    scenario: dp-443-lab
+    manager: home
+    view: rig
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-2b-wild
+    name: "二塁ゴロ（走者二塁。issue #2243）"
+    scenario: wild-recover-runner-lab
+    manager: home
+    view: rig
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
