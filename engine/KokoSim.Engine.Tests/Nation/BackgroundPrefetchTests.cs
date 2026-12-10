@@ -19,10 +19,10 @@ namespace KokoSim.Engine.Tests.Nation;
 /// </summary>
 public sealed class BackgroundPrefetchTests
 {
-    private static readonly NationCoefficients Coeff = new();
-    private static readonly TournamentSchedule Schedule = new();
+    internal static readonly NationCoefficients Coeff = new();
+    internal static readonly TournamentSchedule Schedule = new();
 
-    private static List<School> MakePrefecture(int baseId, int count)
+    internal static List<School> MakePrefecture(int baseId, int count)
     {
         var schools = new List<School>(count);
         for (var i = 0; i < count; i++)
@@ -66,7 +66,7 @@ public sealed class BackgroundPrefetchTests
         return (runner.ChampionName, stats);
     }
 
-    private static (int Hits, int AtBats, int K, int Runs) StatTotals(NationTournamentStats s)
+    internal static (int Hits, int AtBats, int K, int Runs) StatTotals(NationTournamentStats s)
     {
         int Sum(Func<PlayerStats, int> pick) => s.Schools.OrderBy(x => x).Sum(
             id => s.ForSchool(id)!.Players.Values.Sum(pick));
@@ -242,5 +242,108 @@ public sealed class BackgroundPrefetchTests
         var champBefore = runner.ChampionName;
         runner.PrefetchCurrentRoundBackgroundCards();   // 終了後は何もしない
         Assert.Equal(champBefore, runner.ChampionName);
+    }
+}
+
+/// <summary>
+/// 観るだけの甲子園・センバツの先読み（issue #2239）の決定論回帰。<see cref="BackgroundPrefetchTests"/> と同じ形で、
+/// 自校が出ない進行体（<see cref="TournamentRunner.Spectated"/>）を「暇な時間に次のラウンドを温める→週送りで解く直前に
+/// 残りを並列で温める→本解決」で消化しても、先読み無しとバイト一致することを確かめる。xUnit は同じクラスのテストを
+/// 直列に回すので、重い <see cref="BackgroundPrefetchTests"/> とはクラスを分けて並列に回す（日常ループを延ばさない）。
+/// </summary>
+public sealed class SpectatedPrefetchTests
+{
+    /// <summary>観るだけの大会（自校が出ない）の進行体。全カードが裏試合で、週送りが <see cref="TournamentRunner.StepBracketResolution"/> で刻む。</summary>
+    private static (TournamentRunner Runner, NationTournamentStats Stats, NationRosters Rosters) Spectated(
+        List<School> schools, ulong seed, bool memoize)
+    {
+        var stats = new NationTournamentStats();
+        var rosters = new NationRosters(new AiRosterDeps());
+        IBackgroundMatchResolver bg = new BackgroundMatchResolver(rosters, new GameContext(), 1, stats: null);
+        if (memoize) bg = new MemoizingBackgroundResolver(bg);
+        var runner = TournamentRunner.Spectated(
+            schools, BackgroundPrefetchTests.Coeff, new Xoshiro256Random(seed), BackgroundPrefetchTests.Schedule, "観", bg, isNationalTournament: true,
+            onBackgroundMatch: (a, h, g) => stats.FoldMatch(a, h, g));
+        return (runner, stats, rosters);
+    }
+
+    private static void AssertSameResults(
+        (string? Champion, NationTournamentStats Stats) expected, string? champion, NationTournamentStats stats)
+    {
+        Assert.Equal(expected.Champion, champion);
+        Assert.Equal(BackgroundPrefetchTests.StatTotals(expected.Stats), BackgroundPrefetchTests.StatTotals(stats));
+        Assert.Equal(expected.Stats.Schools.OrderBy(x => x), stats.Schools.OrderBy(x => x));
+        foreach (var id in expected.Stats.Schools)
+            Assert.Equal(
+                expected.Stats.ForSchool(id)!.Players.Values.Sum(p => p.Batting.Hits),
+                stats.ForSchool(id)!.Players.Values.Sum(p => p.Batting.Hits));
+    }
+
+    /// <summary>
+    /// 観るだけの甲子園・センバツの Shell の運用（入った直後とラウンドを解いた後に次のラウンドを裏で温め、週送りでは
+    /// 解く直前に残りを並列で温めてから本解決）が、先読み無しで1ラウンドずつ解いた結果とバイト一致すること。
+    /// 49校＝夏の甲子園の出場校数（不戦勝が混じる）。
+    /// </summary>
+    [Theory]
+    [InlineData(49, 42UL)]
+    public void Spectated_IdleAndParallelPrefetch_MatchesPlain(int count, ulong seed)
+    {
+        var plain = Spectated(BackgroundPrefetchTests.MakePrefecture(6000, count), seed, memoize: false);
+        Assert.True(plain.Runner.BracketResolutionPending, "観るだけの進行体なのに消化待ちになっていない");
+        plain.Runner.DrainBracketResolution();
+
+        var warm = Spectated(BackgroundPrefetchTests.MakePrefecture(6000, count), seed, memoize: true);
+        var warmed = 0;
+        warm.Runner.PrefetchCurrentRoundBackgroundCards(maxParallelism: 4);   // 入った直後の暇な時間
+        while (warm.Runner.BracketResolutionPending)
+        {
+            warmed += warm.Runner.CurrentRoundPrefetchJobs().Count;
+            warm.Runner.PrefetchCurrentRoundBackgroundCards(maxParallelism: 4);   // 週送りで解く直前（温め済みは命中）
+            warm.Runner.StepBracketResolution();
+            warm.Runner.PrefetchCurrentRoundBackgroundCards(maxParallelism: 4);   // 解いた後の暇な時間に次のラウンド
+        }
+
+        Assert.True(warmed > 0, "観るだけの大会で先読みの仕事が1つも返らない");
+        AssertSameResults((plain.Runner.ChampionName, plain.Stats), warm.Runner.ChampionName, warm.Stats);
+    }
+
+    /// <summary>
+    /// 次のラウンドを温めた後に全国のロスターが書き換わっても（年度替わり・AI校の代替わり・節目成長）、温めた結果を
+    /// 捨ててから解けば、先読み無しで「書き換え後のロスターで解いた」結果とバイト一致すること。捨てないと古いロスターで
+    /// 解いた結果が残ってずれる（＝捨てる手当てが要る）ことも確かめる。センバツの途中で年度がかわる・甲子園の途中で
+    /// 3年が引退する、を模す。
+    /// </summary>
+    [Fact]
+    public void Spectated_DiscardAfterRosterChange_MatchesPlain()
+    {
+        const int count = 16;
+        const ulong seed = 11UL;
+
+        var plain = Spectated(BackgroundPrefetchTests.MakePrefecture(7000, count), seed, memoize: false);
+        plain.Runner.StepBracketResolution();
+        plain.Rosters.RetireGraduatesAll();
+        plain.Runner.DrainBracketResolution();
+
+        (TournamentRunner Runner, NationTournamentStats Stats) RunWarm(bool discard)
+        {
+            var warm = Spectated(BackgroundPrefetchTests.MakePrefecture(7000, count), seed, memoize: true);
+            warm.Runner.PrefetchCurrentRoundBackgroundCards(maxParallelism: 4);
+            warm.Runner.StepBracketResolution();
+            warm.Runner.PrefetchCurrentRoundBackgroundCards(maxParallelism: 4);   // 次のラウンドを古いロスターで温める
+            if (discard) warm.Runner.DiscardPrefetchedBackgroundCards();
+            warm.Rosters.RetireGraduatesAll();
+            while (warm.Runner.BracketResolutionPending)
+            {
+                warm.Runner.PrefetchCurrentRoundBackgroundCards(maxParallelism: 4);
+                warm.Runner.StepBracketResolution();
+            }
+            return (warm.Runner, warm.Stats);
+        }
+
+        var discarded = RunWarm(discard: true);
+        AssertSameResults((plain.Runner.ChampionName, plain.Stats), discarded.Runner.ChampionName, discarded.Stats);
+
+        var stale = RunWarm(discard: false);
+        Assert.NotEqual(BackgroundPrefetchTests.StatTotals(plain.Stats), BackgroundPrefetchTests.StatTotals(stale.Stats));
     }
 }

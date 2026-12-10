@@ -86,8 +86,17 @@ namespace KokoSim.Unity.Shell
                    || IsRegionalOpenWeek(w)
                    || IsJinguOpenWeek(w)
                    || Calendar.IsWinterGrowthNodeWeek(w)
-                   || CaptainSelector.IsNewTeamStartWeek(w, Calendar);
+                   || CaptainSelector.IsNewTeamStartWeek(w, Calendar)
+                   || SpectatedRoundsDueNextWeek();
         }
+
+        /// <summary>
+        /// 次の1週で観るだけの甲子園／センバツのラウンドを解くか（issue #2239）。1回戦負けの年の最初の週送りは
+        /// 1〜3回戦の41試合をフルシムで解く＝「進行中」を出す。ブラウザ版は裏カードを集計モデルで解く（軽い）ので出さない。
+        /// 判定は <see cref="EnterWeek"/> の <c>AdvanceSpectatedKoshien(7)</c>／<c>AdvanceSpectatedSenbatsu(7)</c> と同じ日程の問い合わせ。
+        /// </summary>
+        private static bool SpectatedRoundsDueNextWeek()
+            => BackgroundWork.RunsFullBackgroundGames && GameSession.Current.SpectatedRoundDueWithin(7);
 
         /// <summary>次の1週が年度替わりか（ポップアップの一言を選ぶのに使う）。</summary>
         public static bool NextWeekIsNewYear() => Week + 1 >= Calendar.WeeksPerYear;

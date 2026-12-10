@@ -206,6 +206,13 @@ namespace KokoSim.Unity.Shell
         /// <summary>同時に回す本数。ブラウザ版は1本。</summary>
         public static int Parallelism(int wanted) => Threaded ? Math.Max(1, wanted) : 1;
 
+        /// <summary>
+        /// 裏カードの先読み（自県の裏カード・敗退後の残りブラケット・観るだけの甲子園／センバツ）で同時に解くカード数の
+        /// 唯一の定数。メインと描画に2コア残し、残りは全部使う（issue #2239。以前は6本で頭打ちだった）。
+        /// 何本で解いても結果は同じ（カードごとに独立に Fork した乱数・BackgroundPrefetchTests）。ブラウザ版は1本。
+        /// </summary>
+        public static int PrefetchParallelism => Parallelism(Math.Max(1, Environment.ProcessorCount - 2));
+
 #if UNITY_EDITOR
         /// <summary>テストの後始末。残った歩み・操作を捨てる。</summary>
         internal static void ResetForTests()

@@ -20,8 +20,6 @@ namespace KokoSim.Unity.Shell
     {
         private const int StepSleepMs = 2;     // ラウンド間でメインへ時間を譲る（#208 と同じ作法）。
         private const int PausedPollMs = 16;
-        private static readonly int PrefetchParallelism =
-            BackgroundWork.Parallelism(Math.Max(1, Math.Min(6, Environment.ProcessorCount - 2)));
 
         private static volatile Task _task;
         private static int _done;            // Interlocked。消化済みラウンド数（進捗バーの分子）。
@@ -82,7 +80,7 @@ namespace KokoSim.Unity.Shell
             // （本解決はキャッシュ命中で即返る。結果は逐次と一致＝BackgroundPrefetchTests・issue #1747）。
             using (WrapUpTimings.Measure("2' 残りブラケットの1ラウンド（先読み＋本解決）", 1))
             {
-                runner.PrefetchCurrentRoundBackgroundCards(PrefetchParallelism);
+                runner.PrefetchCurrentRoundBackgroundCards(BackgroundWork.PrefetchParallelism);
                 runner.StepBracketResolution();
             }
             Interlocked.Increment(ref _done);
