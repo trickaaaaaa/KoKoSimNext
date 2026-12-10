@@ -78,7 +78,7 @@ namespace KokoSim.Unity.Shell
             // 少数校ブロックに分けて総当たりする（同じ口＝ITournamentRunner で Shell は同じ手順で進める）。
             ITournamentRunner runner = actualKind == TournamentKind.AutumnDistrict
                                        && DistrictPlanProvider.IsBlockLeagueOf(manager.PrefectureId)
-                ? new BlockLeagueRunner(DistrictEntry.DrawBlocks(field, manager.PrefectureId, seed), manager,
+                ? new BlockLeagueRunner(DistrictEntry.DrawBlocks(field, manager.PrefectureId, seed, PlayerDrawSalt), manager,
                     DistrictPlanProvider.AdvancePerBlockOf(manager.PrefectureId), NationCoeff,
                     new Xoshiro256Random(seed), Schedule, TournamentTitle(actualKind), new PlayerMatchResolver(), homeBg,
                     onBackgroundMatch: FoldBackgroundMatch)
@@ -86,7 +86,8 @@ namespace KokoSim.Unity.Shell
                     TournamentTitle(actualKind), new PlayerMatchResolver(), homeBg,
                     onBackgroundMatch: FoldBackgroundMatch, thirdPlaceMatch: ThirdPlaceRule.AppliesTo(actualKind),
                     // 夏のシードは春季県大会の順位で決める（春を辞退した自校は順位が無く最後尾・issue #1816）。
-                    springRanks: kind == TournamentKind.Summer ? SpringSeeding.RanksForSummer() : null);
+                    springRanks: kind == TournamentKind.Summer ? SpringSeeding.RanksForSummer() : null,
+                    drawSalt: PlayerDrawSalt);
             // field も渡す（大会展望が実際の出場校＝自校＋県内校を引くため）。
             GameSession.Current.EnterTournament(actualKind, TournamentTitle(actualKind), runner, field);
             GameSession.Current.Year = yearIndex;
@@ -182,6 +183,17 @@ namespace KokoSim.Unity.Shell
         /// <see cref="TournamentSeed"/> から引く＝<see cref="Enter"/> と食い違いようがない形にしておく。</summary>
         private static ulong SummerBackgroundSeed(int yearIndex)
             => TournamentSeed(TournamentKind.Summer, yearIndex);
+
+        /// <summary>
+        /// 自校が出る大会の抽選へ混ぜる塩（issue #2251）。ロードのたびに変わる値（<see cref="GameSeed.LoadSalt"/>・#1855）を
+        /// そのまま使う＝<b>大会に入る前のセーブ</b>からやり直すと組み合わせが変わる。大会の途中のセーブは抽選済みの表を
+        /// 持っている（<c>TournamentRunnerState.Current</c>・<c>RoundEntrants</c>）ので、ロードしても表は変わらない。
+        ///
+        /// <para>混ぜるのは抽選の列だけ（<see cref="TournamentDraw.Salted"/>）＝試合の列・他県の大会（裏の全国シム）は
+        /// 今のまま（オーナー決定 2026-12-10）。新規ゲームの「ロードしても同じ」を選んだセーブ・まだ一度もロードしていない間は 0
+        /// ＝塩を入れる前と同じ表。観るだけの大会（自校が出ない大会）には渡さない。</para>
+        /// </summary>
+        internal static ulong PlayerDrawSalt => GameSeed.LoadSalt;
 
         /// <summary>大会シード（母種＋年＋種別）。<see cref="Enter"/> の進行体と
         /// <see cref="SummerBackgroundSeed"/> の唯一の出どころ。地区予選から続く秋季県大会

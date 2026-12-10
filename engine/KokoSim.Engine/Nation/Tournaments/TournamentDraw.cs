@@ -27,6 +27,16 @@ public static class TournamentDraw
     /// <summary>抽選ストリームの分岐ID（'DRAW'）。呼び出し側は <c>rng.Fork(DrawStreamId)</c> を渡す。</summary>
     public const ulong DrawStreamId = TournamentForkKeys.TournamentDraw;
 
+    /// <summary>
+    /// 抽選の列へ「抽選の塩」を混ぜる（issue #2251）。塩 0 は <paramref name="drawStream"/> をそのまま返す
+    /// ＝塩を入れる前と1ビットも変わらない。0 以外は抽選の列からさらに Fork した列＝試合の列（本編）とは交わらない。
+    ///
+    /// <para>塩は Shell が外から渡す値（ロードのたびに変わる <c>GameSeed.LoadSalt</c>）で、engine は受け取るだけ
+    /// （不変条件#2）。同じ塩なら同じ表になる。ブロック分け（<see cref="BlockDraw"/>）も同じ口を通す。</para>
+    /// </summary>
+    public static IRandomSource Salted(IRandomSource drawStream, ulong drawSalt)
+        => drawSalt == 0UL ? drawStream : drawStream.Fork(drawSalt);
+
     /// <summary>シード校数の上限（実際の県大会のシードは多くても16校規模）。</summary>
     public const int MaxSeeds = 16;
 

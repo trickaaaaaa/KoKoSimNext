@@ -146,7 +146,7 @@ namespace KokoSim.Unity.Shell
                 var runner = new TournamentRunner(
                     field, manager, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule,
                     title, new PlayerMatchResolver(), TournamentEntry.BackgroundResolverFor(TournamentKind.Jingu, yearIndex),
-                    onBackgroundMatch: TournamentEntry.FoldBackgroundMatch);
+                    onBackgroundMatch: TournamentEntry.FoldBackgroundMatch, drawSalt: TournamentEntry.PlayerDrawSalt);
                 GameSession.Current.EnterTournament(TournamentKind.Jingu, title, runner, field);
                 GameSession.Current.Year = yearIndex;
                 return true;

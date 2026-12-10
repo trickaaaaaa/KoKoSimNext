@@ -422,9 +422,11 @@ public sealed class TournamentRunner : ITournamentRunner
         bool isNationalTournament = false,
         Action<int, int, GameResult>? onBackgroundMatch = null,
         bool thirdPlaceMatch = false,
-        IReadOnlyDictionary<int, int>? springRanks = null)
+        IReadOnlyDictionary<int, int>? springRanks = null,
+        ulong drawSalt = 0UL)
         : this(entrants, ManagerIdIn(entrants, manager), coeff, rng, schedule, title,
-               playerResolver, backgroundResolver, isNationalTournament, onBackgroundMatch, thirdPlaceMatch, springRanks)
+               playerResolver, backgroundResolver, isNationalTournament, onBackgroundMatch, thirdPlaceMatch, springRanks,
+               drawSalt)
     {
     }
 
@@ -464,7 +466,7 @@ public sealed class TournamentRunner : ITournamentRunner
         if (entrants.Count == 0) throw new ArgumentException("参加校が空です。");
         return new TournamentRunner(entrants, NoManagerId, coeff, rng, schedule, title,
             playerResolver: null, backgroundResolver, isNationalTournament, onBackgroundMatch, thirdPlaceMatch,
-            springRanks: null);
+            springRanks: null, drawSalt: 0UL);
     }
 
     private TournamentRunner(
@@ -479,7 +481,8 @@ public sealed class TournamentRunner : ITournamentRunner
         bool isNationalTournament,
         Action<int, int, GameResult>? onBackgroundMatch,
         bool thirdPlaceMatch,
-        IReadOnlyDictionary<int, int>? springRanks)
+        IReadOnlyDictionary<int, int>? springRanks,
+        ulong drawSalt)
     {
         _coeff = coeff;
         _rng = rng;
@@ -496,7 +499,10 @@ public sealed class TournamentRunner : ITournamentRunner
         // 抽選は Fork した専用ストリーム＝本編の乱数列を進めない（試合結果・統計帯は動かない）。
         // rng は大会ごとに（母種＾年＾種別で）違うので、同じ年でも夏と秋で別の表になる。
         // 夏の県大会だけ春の順位をシードの根拠に混ぜる（springRanks・issue #1816）。
-        _current = TournamentDraw.Arrange(entrants, rng.Fork(TournamentDraw.DrawStreamId), springRanks: springRanks);
+        // 抽選の塩（drawSalt・issue #2251）は抽選の列にだけ混ぜる＝大会前のセーブからやり直すと表が変わるが、
+        // 試合の列（_rng）は変えない。塩 0 は塩を入れる前と同じ表。観るだけの大会（Spectated）は常に 0。
+        _current = TournamentDraw.Arrange(
+            entrants, TournamentDraw.Salted(rng.Fork(TournamentDraw.DrawStreamId), drawSalt), springRanks: springRanks);
         _totalRounds = TournamentRecorder.RoundsRemaining(_current.Length);
         _fieldSize = _current.Count(x => x is not null);
 

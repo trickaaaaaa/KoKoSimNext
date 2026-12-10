@@ -71,7 +71,8 @@ namespace KokoSim.Unity.Shell
                 title, new PlayerMatchResolver(),
                 TournamentEntry.BackgroundResolverFor(TournamentKind.SpringRegional, yearIndex),
                 onBackgroundMatch: TournamentEntry.FoldBackgroundMatch,
-                thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.SpringRegional));
+                thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.SpringRegional),
+                drawSalt: TournamentEntry.PlayerDrawSalt);
             GameSession.Current.EnterTournament(TournamentKind.SpringRegional, title, runner, field);
             GameSession.Current.Year = yearIndex;
             return true;

@@ -231,7 +231,8 @@ namespace KokoSim.Unity.Shell
                 field, manager, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule,
                 title, new PlayerMatchResolver(), TournamentEntry.BackgroundResolverFor(TournamentKind.Regional, yearIndex),
                 onBackgroundMatch: TournamentEntry.FoldBackgroundMatch,
-                thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.Regional));
+                thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.Regional),
+                drawSalt: TournamentEntry.PlayerDrawSalt);
             GameSession.Current.EnterTournament(TournamentKind.Regional, title, playerRunner, field);
             GameSession.Current.Year = yearIndex;
             return true;

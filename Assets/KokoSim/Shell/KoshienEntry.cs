@@ -225,7 +225,7 @@ namespace KokoSim.Unity.Shell
                 title, new PlayerMatchResolver(), BackgroundResolver(yearIndex),
                 // 甲子園本戦はコールドなし（設計書05 §1.3。地方大会の決勝と同じ扱い）。
                 isNationalTournament: true,
-                onBackgroundMatch: FoldBackgroundMatch);
+                onBackgroundMatch: FoldBackgroundMatch, drawSalt: TournamentEntry.PlayerDrawSalt);
         }
 
         private static TournamentRunner BuildSpectatedRunner(
