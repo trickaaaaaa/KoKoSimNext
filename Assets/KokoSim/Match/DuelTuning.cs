@@ -317,6 +317,12 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public static Vector3 TimeoutCameraPos = new Vector3(5.5f, 7.0f, 5.0f);
 
+        /// <summary>撮影用: 0以上なら対決ビューのカメラを捕手の寄りにする（捕手の正面から時計回りの角度[度]。issue #2244）。</summary>
+        public static float DuelCatcherCamAzimuthForCapture = -1f;
+
+        /// <summary>撮影用: 捕手の素手を腰の後ろへ回す補正を切る（直す前の絵を撮る・issue #2244）。</summary>
+        public static bool CatcherBareHandBackOffForCapture;
+
         /// <summary>撮影用: 0以上なら伝令の場面のカメラを輪の捕手の寄りにする（捕手の正面から時計回りの角度[度]。issue #1791）。</summary>
         public static float TimeoutCatcherCamAzimuthForCapture = -1f;
 

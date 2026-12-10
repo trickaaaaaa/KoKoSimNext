@@ -385,6 +385,47 @@ captures:
     timeout_at: 0.5
     timeout_messenger: 0
     video: {from: start, to: end, fps: 24}
+  # 構えた捕手の素手（右手）が腰の後ろにあるか（issue #2244）。probes は 効き・右手の位置（腰から: x=一塁側, y=上, z=マウンド）・目標との距離。
+  # 横（90）から寄りで、構え→捕球→次の構えを追う。before は補正を切った絵（直す前）。走者ありでも同じ形（オーナー決定 2026-12-10）
+  - id: catcher-hand-side-before-2244
+    name: "捕手の素手・横から・直す前（issue #2244）"
+    scenario: fresh-start
+    view: rig
+    duel_seconds: 9.0
+    probes: [CatcherBareHandDiag]
+    video: {from: start, to: end, fps: 12}
+    overrides: {DuelTuning.DuelCatcherCamAzimuthForCapture: 90, DuelTuning.CatcherBareHandBackOffForCapture: true}
+  - id: catcher-hand-side-2244
+    name: "捕手の素手・横から（issue #2244）"
+    scenario: fresh-start
+    view: rig
+    duel_seconds: 9.0
+    probes: [CatcherBareHandDiag]
+    video: {from: start, to: end, fps: 12}
+    overrides: {DuelTuning.DuelCatcherCamAzimuthForCapture: 90}
+  - id: catcher-hand-back-2244
+    name: "捕手の素手・後ろ斜めから（issue #2244）"
+    scenario: fresh-start
+    view: rig
+    duel_seconds: 9.0
+    probes: [CatcherBareHandDiag]
+    video: {from: start, to: end, fps: 12}
+    overrides: {DuelTuning.DuelCatcherCamAzimuthForCapture: 125}
+  - id: catcher-hand-duel-2244
+    name: "捕手の素手・試合の構図のまま（issue #2244）"
+    scenario: fresh-start
+    view: rig
+    duel_seconds: 9.0
+    probes: [CatcherBareHandDiag]
+    video: {from: start, to: end, fps: 12}
+  - id: catcher-hand-runner-2244
+    name: "捕手の素手・走者一塁・横から（issue #2244）"
+    scenario: steal-sign-lab
+    view: rig
+    duel_seconds: 9.0
+    probes: [CatcherBareHandDiag]
+    video: {from: start, to: end, fps: 12}
+    overrides: {DuelTuning.DuelCatcherCamAzimuthForCapture: 90}
   # 立った捕手の防具（胸プロテクター・レガース）が体に沿っているか（issue #1791）。probes の数字は
   # 構え（しゃがみ・対決ビュー）→歩き→立ち話の同じ式の並び。絵は捕手を正面(0)・斜め(45)・横(90)から寄りで追う
   - id: catcher-gear-stand-1791

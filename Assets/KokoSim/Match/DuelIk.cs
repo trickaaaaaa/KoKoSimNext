@@ -21,9 +21,11 @@ namespace KokoSim.Unity.Match
         /// 2ボーンIK。tip（手首・足首）を target へ運ぶ。
         /// 肘（膝）は**今向いている側にそのまま置く**＝解の分岐を選ばないので裏返らない
         /// （角度で組むと符号を1つ間違えるだけで肘が180°裏返り、脇が開いた絵になる。2026-07-29 実害）。
+        /// <paramref name="poleHint"/> を渡したときだけ、肘をその向き（ワールド）へ張らせる＝収録の肘の向きが
+        /// 目標と合わない補正（捕手の素手を背中へ回す #2244）用。渡さなければ従来どおり。
         /// </summary>
         internal static void TwoBoneIk(Transform root, Transform mid, Transform tip, Vector3 target,
-            float poleDeg)
+            float poleDeg, Vector3? poleHint = null)
         {
             Vector3 s = root.position, e = mid.position, w = tip.position;
             float l1 = Vector3.Distance(s, e), l2 = Vector3.Distance(e, w);
@@ -36,7 +38,7 @@ namespace KokoSim.Unity.Match
             else if (d < dmin) { t = s + (t - s).normalized * dmin; d = dmin; }
             Vector3 axis = (t - s).normalized;
             // 今の肘の「横へのはみ出し」方向＝ポール。これを保つ限り解は一意に決まる
-            Vector3 pole = Vector3.ProjectOnPlane(e - s, axis);
+            Vector3 pole = Vector3.ProjectOnPlane(poleHint ?? (e - s), axis);
             if (pole.sqrMagnitude < 1e-8f)
                 pole = Vector3.ProjectOnPlane(Vector3.up, axis);
             if (pole.sqrMagnitude < 1e-8f) return;
