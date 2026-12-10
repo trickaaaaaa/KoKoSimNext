@@ -2,6 +2,7 @@ using System.Linq;
 using KokoSim.Engine.Saves;
 using KokoSim.Engine.Season;
 using KokoSim.Engine.Season.Events;
+using KokoSim.Engine.Tests.Saves;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Season;
@@ -159,6 +160,32 @@ public sealed class SpringEntryTests
         Assert.Empty(s.SpringSeedRanks);
         Assert.Equal(0, s.SpringSeedRanksYear);
         Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
+    }
+
+    /// <summary>
+    /// 春の大会の途中（試合と試合の間）でセーブしても、大会の種別・ブラケット・進み具合が往復して続きから戦える
+    /// （issue #1818 の完了条件）。大会途中の状態は種別によらず <see cref="TournamentSaveState"/> に載るので、
+    /// 春の2種別が名前で書けて読めることを固定する。
+    /// </summary>
+    [Theory]
+    [InlineData(TournamentKind.Spring)]
+    [InlineData(TournamentKind.SpringRegional)]
+    public void SpringTournamentInProgress_RoundTripsThroughTheSave(TournamentKind kind)
+    {
+        var s = SaveTestFixtures.BuildRichState();
+        s.Tournament = SaveTestFixtures.BuildTournamentState();
+        s.Tournament.Kind = kind;
+
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(s), out var back, out var err), err);
+
+        var a = s.Tournament.Runner;
+        var b = back.Tournament!.Runner;
+        Assert.Equal(kind, back.Tournament.Kind);
+        Assert.Equal(a.RoundIndex, b.RoundIndex);
+        Assert.Equal(a.RngState, b.RngState);
+        Assert.Equal(a.Current, b.Current);
+        Assert.Equal(a.Matches, b.Matches);
+        Assert.Equal(s.Tournament.FieldSchoolIds, back.Tournament.FieldSchoolIds);
     }
 
     [Fact]
