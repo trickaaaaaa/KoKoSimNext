@@ -1141,6 +1141,11 @@ namespace KokoSim.Unity.Match
             public AnimationClip FadeFromClip;       // 退場側の素のクリップ参照（SyncBatterYawが家系判定に使う）
             public float FadeRemaining;
             public float FadeDuration;
+            /// <summary>
+            /// 退場側を実時間1秒あたり何クリップ秒進めるか（0＝止める＝既定）。走りの段から捕球の収録へ移る間だけ、
+            /// 退場する走りの足を止めずに回す（issue #2243）。<see cref="CancelFade"/> で 0 へ戻す。
+            /// </summary>
+            public float FadeFromSpeed;
             public bool RootMotionBeforeFade;        // フェード開始前の applyRootMotion（CancelFade で元の値へ戻す）
             public bool FadeRootMotionSaved;         // ↑を控えている間だけ true（二重フェードで false を控え直さない）
             public Vector3 BasePos;
@@ -5351,8 +5356,11 @@ namespace KokoSim.Unity.Match
         /// 順序が要点: <see cref="SetActorClip"/> は頭で <see cref="CancelFade"/> を呼ぶので、
         /// **差し替えを済ませてから**退場側を繋ぐ。AnimationClip 自体は参照が生きているので後から使える。
         /// </summary>
+        /// <param name="fromSpeed">退場側を実時間1秒あたり何クリップ秒進めるか（0＝止める）。0 より大きいと退場側を
+        /// 止めずに回す＝走りの足を回したまま次の収録へ移る（issue #2243）。グラフは入場側の倍率（<see cref="Actor.Speed"/>）で
+        /// 進むので、呼び元は入場側の倍率を決めてから <see cref="SetFadeFromSpeed"/> で合わせ直すこと。</param>
         private static void CrossfadeActorToClip(Actor a, AnimationClip clip, float seekTo, float endAt,
-            float seconds)
+            float seconds, float fromSpeed = 0f)
         {
             if (a == null || clip == null || a.Go == null || !a.Graph.IsValid()) return;
             var fromClip = a.Clip;
@@ -5371,6 +5379,21 @@ namespace KokoSim.Unity.Match
             a.FadeDuration = seconds;
             a.FadeRemaining = seconds;
             SuspendRootMotionForFade(a);   // 混合ルート姿勢の差分が乗る（掟。CancelFadeで戻す）
+            if (fromSpeed > 0f) SetFadeFromSpeed(a, fromSpeed);
+        }
+
+        /// <summary>
+        /// 退場側を実時間1秒あたり <paramref name="fromSpeed"/> クリップ秒で回す（issue #2243）。グラフは
+        /// <see cref="EvaluateGraph"/> に入場側の倍率を掛けた秒を渡すので、退場側の Playable の速さはその比にする。
+        /// ルートモーションはフェードの間は切ってある（<see cref="SuspendRootMotionForFade"/>）ので、回しても根は動かない。
+        /// </summary>
+        private static void SetFadeFromSpeed(Actor a, float fromSpeed)
+        {
+            if (a == null || !a.FadeFrom.IsValid()) return;
+            a.FadeFromSpeed = Mathf.Max(0f, fromSpeed);
+            if (a.FadeFromSpeed <= 0f) { a.FadeFrom.Pause(); return; }
+            a.FadeFrom.SetSpeed(a.FadeFromSpeed / Mathf.Max(0.01f, a.Speed));
+            a.FadeFrom.Play();
         }
 
         private static void CrossfadeActorTo(Actor a, float clipTime, float seconds)
@@ -5428,6 +5451,7 @@ namespace KokoSim.Unity.Match
             if (a == null || !a.Graph.IsValid()) return;
             a.FadeRemaining = 0f;
             a.FadeDuration = 0f;
+            a.FadeFromSpeed = 0f;
             bool wasFading = a.FadeFrom.IsValid();
             if (wasFading)
             {

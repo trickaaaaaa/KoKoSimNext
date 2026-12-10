@@ -55,6 +55,13 @@ namespace KokoSim.Unity.Match
             public Vector2 BodyAtCatch, BodyAtCatchPrev;
             public bool HaveBodyAtCatch;
             public float BodyDragAcross;
+            // 区間の内訳（issue #2243 の続き）: 走りの段・捕球の収録へのクロスフェード・捕球の収録（フェード後）。
+            // 体の移動と足の運び（いま流しているクリップの根の平均の速さ×倍率×dt）を区分ごとに溜める
+            public AnimationClip CatchClip;
+            public float LadBody, LadFeet, FadeBody, FadeFeet, CatBody, CatFeet, CatFeetLocal;
+            public int LadFrames, FadeFrames, CatFrames;
+            public float LadMulMax, LadMulMin = float.PositiveInfinity, LadSpeedMax;
+            public float CatClip0 = float.NaN, CatClip1 = float.NaN;
         }
 
         private readonly List<ScdTrack> _scdTracks = new();
@@ -82,8 +89,8 @@ namespace KokoSim.Unity.Match
                 if (tr == null)
                 {
                     // 収録の区間は「捕る瞬間の Moment 秒前から」で揃える（捕る直前だけ収録を流す直しの後も同じ区間を測る）
-                    if (t < e.TStart - e.ClipHead - 1e-4f) continue;
                     var an = AnchorOf(e.Kind, e.Anchor);
+                    if (t < e.TCatch - an.Moment - 1e-4f) continue;
                     var clip = LoadClip(an.Clip);
                     var sp = clip != null ? clip.averageSpeed : Vector3.zero;
                     // 球が捕球点へ来る向き（engine の球）
@@ -93,7 +100,8 @@ namespace KokoSim.Unity.Match
                         ? new Vector2((float)(b1.Value.X - b0.Value.X), (float)(b1.Value.Y - b0.Value.Y)) : Vector2.zero;
                     tr = new ScdTrack
                     {
-                        Play = _fieldPlay, Index = i, Pos = e.Pos, TStart = e.TStart - e.ClipHead, TCatch = e.TCatch,
+                        Play = _fieldPlay, Index = i, Pos = e.Pos, TStart = e.TCatch - an.Moment, TCatch = e.TCatch,
+                        CatchClip = clip,
                         Clip = an.Clip.Replace("AA_Baseball_Defender_", "").Replace("Movement_", ""),
                         ClipSpeed = new Vector2(sp.x, sp.z).magnitude,
                         LineDir = dir.sqrMagnitude > 1e-8f ? dir.normalized : Vector2.zero,
@@ -122,12 +130,38 @@ namespace KokoSim.Unity.Match
             if (fdt > 1e-5f && tr.HaveRoot)
             {
                 var cs = a.Clip != null ? a.Clip.averageSpeed : Vector3.zero;
-                float feet = new Vector2(cs.x, cs.z).magnitude * Mathf.Abs(a.Speed) * fdt;
+                // クロスフェード中は入場側をその重みぶん、退場側（止めていれば 0）を残りの重みぶん足す
+                bool fading = a.FadeRemaining > 0f && a.FadeDuration > 1e-4f;
+                float w = 1f;
+                if (fading)
+                {
+                    float u = Mathf.Clamp01(1f - a.FadeRemaining / a.FadeDuration);
+                    w = u * u * (3f - 2f * u);
+                }
+                var fs = fading && a.FadeFromClip != null ? a.FadeFromClip.averageSpeed : Vector3.zero;
+                float runFeet = (1f - w) * new Vector2(fs.x, fs.z).magnitude * a.FadeFromSpeed * fdt;
+                float feet = w * new Vector2(cs.x, cs.z).magnitude * Mathf.Abs(a.Speed) * fdt + runFeet;
                 float body = (root - (t <= tr.TCatch + 1e-4f ? tr.RootPrev : tr.BodyAtCatchPrev)).magnitude;
                 if (t <= tr.TCatch + 1e-4f)
                 {
                     tr.FeetPath += feet;
                     tr.Frames++;
+                    if (a.Clip != null && a.Clip == tr.CatchClip)
+                    {
+                        if (fading) { tr.FadeBody += body; tr.FadeFeet += feet; tr.FadeFrames++; }
+                        else { tr.CatBody += body; tr.CatFeet += feet; tr.CatFrames++; }
+                        // 捕球の収録の根が実際に進んだ量（平均の速さでなく、いま流している区間の根の動き）＋退場する走りの足
+                        tr.CatFeetLocal += w * ScdClipRootStep(a.Clip, tr.CatClip1, a.Time) + runFeet;
+                        if (float.IsNaN(tr.CatClip0)) tr.CatClip0 = a.Time;
+                        tr.CatClip1 = a.Time;
+                    }
+                    else
+                    {
+                        tr.LadBody += body; tr.LadFeet += feet; tr.LadFrames++;
+                        tr.LadMulMax = Mathf.Max(tr.LadMulMax, Mathf.Abs(a.Speed));
+                        tr.LadMulMin = Mathf.Min(tr.LadMulMin, Mathf.Abs(a.Speed));
+                        tr.LadSpeedMax = Mathf.Max(tr.LadSpeedMax, body / fdt);
+                    }
                     float r = feet > 1e-5f ? body / feet : (body < 1e-4f ? 1f : float.PositiveInfinity);
                     if (r >= 0.87f && r <= 1.15f) tr.BandFrames++;
                 }
@@ -279,7 +313,10 @@ namespace KokoSim.Unity.Match
                 + "\tballAcrossMax={23:F3}\tballAlongAtCatch={24:F3}\tspeedRatioMin={25:F2}\tspeedRatioLast={26:F2}"
                 + "\tgloveBall@-0.3={27:F2}\tgloveBall@last={28:F3}\tstepBefore={29:F3}\tstepAtCatch={30:F3}\tengStepAtCatch={31:F3}"
                 + "\tdragPath={32:F2}\tdragAcross={33:F2}\tdragAlong={34:F2}\ttc={35:F2}\tthrowFireAfterCatch={36:F3}"
-                + "\tfeetPath={37:F2}\tfeetRatio={38:F2}\tbandFrames={39}/{40}\tbodyAfter={41:F2}\tfeetAfter={42:F2}\tafterRatio={43:F2}\tbodyDragAcross={44:F2}",
+                + "\tfeetPath={37:F2}\tfeetRatio={38:F2}\tbandFrames={39}/{40}\tbodyAfter={41:F2}\tfeetAfter={42:F2}\tafterRatio={43:F2}\tbodyDragAcross={44:F2}"
+                + "\tladBody={45:F2}\tladFeet={46:F2}\tladRatio={47:F2}\tladFrames={48}\tladMul={49:F2}..{50:F2}"
+                + "\tfadeBody={51:F2}\tfadeFeet={52:F2}\tfadeFrames={53}"
+                + "\tcatBody={54:F2}\tcatFeet={55:F2}\tcatFeetLocal={56:F2}\tcatRatio={57:F2}\tcatLocalRatio={58:F2}\tcatFrames={59}\tcatClip={60:F2}..{61:F2}",
                 _scdCount, tr.Pos, tr.Outfield ? "OF" : "IF", tr.Clip, tr.RunThrough ? 1 : 0, win, ve.magnitude, vAcross, vToward, tr.VEngMax,
                 tr.RootPath, tr.EngPath, tr.ClipSpeed, clipTravel, ratio, tr.FootSlip, tr.FootFrames,
                 tr.FootSlip / win, tr.FootSlipMaxStep,
@@ -289,7 +326,51 @@ namespace KokoSim.Unity.Match
                 tr.DragPath, tr.DragAcross, tr.DragAlong, tr.TCatch, throwAfter,
                 tr.FeetPath, tr.FeetPath > 1e-3f ? tr.RootPath / tr.FeetPath : float.NaN, tr.BandFrames, tr.Frames,
                 tr.BodyAfterPath, tr.FeetAfterPath, tr.FeetAfterPath > 1e-3f ? tr.BodyAfterPath / tr.FeetAfterPath : float.NaN,
-                tr.BodyDragAcross));
+                tr.BodyDragAcross,
+                tr.LadBody, tr.LadFeet, tr.LadFeet > 1e-3f ? tr.LadBody / tr.LadFeet : float.NaN, tr.LadFrames,
+                float.IsPositiveInfinity(tr.LadMulMin) ? 0f : tr.LadMulMin, tr.LadMulMax,
+                tr.FadeBody, tr.FadeFeet, tr.FadeFrames,
+                tr.CatBody, tr.CatFeet, tr.CatFeetLocal,
+                tr.FadeFeet + tr.CatFeet > 1e-3f ? (tr.FadeBody + tr.CatBody) / (tr.FadeFeet + tr.CatFeet) : float.NaN,
+                tr.CatFeetLocal > 1e-3f ? (tr.FadeBody + tr.CatBody) / tr.CatFeetLocal : float.NaN, tr.CatFrames,
+                tr.CatClip0, tr.CatClip1));
+        }
+
+        private static readonly Dictionary<AnimationClip, (AnimationCurve X, AnimationCurve Z, float Scale)> _scdRootCurves = new();
+
+        /// <summary>
+        /// 収録の根（Humanoid の RootT）が clip 秒 <paramref name="from"/>→<paramref name="to"/> で水平に進んだ量[m]。
+        /// RootT の単位は体格で正規化されているので、収録全体の変位を <c>averageSpeed</c>×尺に合わせて換算する。
+        /// 曲線が読めない（エディタ外・非 Humanoid）ときは平均の速さで代える。
+        /// </summary>
+        private static float ScdClipRootStep(AnimationClip clip, float from, float to)
+        {
+            if (clip == null || float.IsNaN(from) || to <= from) return 0f;
+#if UNITY_EDITOR
+            if (!_scdRootCurves.TryGetValue(clip, out var c))
+            {
+                AnimationCurve cx = null, cz = null;
+                foreach (var b in UnityEditor.AnimationUtility.GetCurveBindings(clip))
+                {
+                    if (b.propertyName == "RootT.x") cx = UnityEditor.AnimationUtility.GetEditorCurve(clip, b);
+                    else if (b.propertyName == "RootT.z") cz = UnityEditor.AnimationUtility.GetEditorCurve(clip, b);
+                }
+                float scale = 0f;
+                if (cx != null && cz != null)
+                {
+                    var d = new Vector2(cx.Evaluate(clip.length) - cx.Evaluate(0f), cz.Evaluate(clip.length) - cz.Evaluate(0f));
+                    var av = clip.averageSpeed;
+                    float want = new Vector2(av.x, av.z).magnitude * clip.length;
+                    scale = d.magnitude > 1e-4f ? want / d.magnitude : 1f;
+                }
+                c = (cx, cz, scale);
+                _scdRootCurves[clip] = c;
+            }
+            if (c.X != null && c.Z != null)
+                return new Vector2(c.X.Evaluate(to) - c.X.Evaluate(from), c.Z.Evaluate(to) - c.Z.Evaluate(from)).magnitude * c.Scale;
+#endif
+            var sp = clip.averageSpeed;
+            return new Vector2(sp.x, sp.z).magnitude * (to - from);
         }
 
         private void ScdFlushAll()
