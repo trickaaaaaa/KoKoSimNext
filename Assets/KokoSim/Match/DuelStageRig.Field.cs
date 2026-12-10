@@ -547,6 +547,8 @@ namespace KokoSim.Unity.Match
             public int StartClip;
             /// <summary>本塁打の一周の待機中に、目で追う先へ体を回している最中か（issue #978・不感帯のヒステリシス）。</summary>
             public bool PostHrTurning;
+            /// <summary>次に走りの段がクリップを替えるとき、位相合わせでなくクロスフェードで入る（捕球の収録の途中から渡す。issue #2243 D）。</summary>
+            public bool FadeIntoLadder;
         }
 
         private readonly Dictionary<FieldPosition, FielderMotion> _loco = new();
@@ -602,6 +604,8 @@ namespace KokoSim.Unity.Match
             st.ThrowYawRate = 0f;   // 窓を抜けたら回頭は畳む（走りの段の管理へ戻す）
             if (st.CatchEvent >= 0 && t >= st.CatchUntil)
             {
+                // 走りながら掬った外野手を捕った直後に返す（issue #2243 D）＝捕球の収録の途中なので位相が対応しない
+                st.FadeIntoLadder = st.CatchEvent < _catchEvents.Count && _catchEvents[st.CatchEvent].RunThrough;
                 st.CatchEvent = -1;
                 st.Ladder = -1;   // 走り／待機の管理へ戻す
                 st.StartClip = -1; st.StartUntil = 0f;   // 捕球に奪われた発進は再開しない
@@ -816,7 +820,7 @@ namespace KokoSim.Unity.Match
                     // 直立→構えは別の姿勢へ移るので、位相合わせでなく短くクロスフェードする（体が跳ばない）
                     else if (want < 0 && clip != IdleClipFor(pos) && clip.name != a.Clip?.name)
                         CrossfadeActorToClip(a, clip, 0f, 0f, DuelTuning.HomeRunCrouchFadeSeconds);
-                    else if (handoffFromStart && want >= 0)
+                    else if ((handoffFromStart && want >= 0) || st.FadeIntoLadder)
                         CrossfadeActorToClip(a, clip, 0f, 0f, StartHandoffFadeSeconds);
                     else
                         SetActorClip(a, clip, phase * clip.length, 0f);
@@ -825,6 +829,7 @@ namespace KokoSim.Unity.Match
                 }
                 st.Ladder = want;
                 st.LadderTable = wantTable;
+                st.FadeIntoLadder = false;
             }
             // ⚠ Speed は SetActorClip では戻らない。毎コマ入れ直す（差し替えの前後で持ち越さない）
             a.Speed = want < 0 ? 1f : mul;
@@ -1295,6 +1300,20 @@ namespace KokoSim.Unity.Match
         private const float CatchHoldSeconds = 0.35f;
         /// <summary>走りながら掬った収録を流し切った後、最後のコマで送球を待つ上限[s]（issue #1079。送球が来ればそこで替わる）。</summary>
         private const float RunThroughEndHoldSeconds = 0.6f;
+
+        /// <summary>
+        /// 走りながら掬った外野手（issue #1079）を、捕った何秒後に走りの段へ返すか（issue #2243 D）。engine は捕球の後も
+        /// 勢いのまま数歩（最大 0.35 秒・2m）運ぶ。旧は捕球の収録（掬って踏み出す・根の速さ 1.24m/s）を流したまま
+        /// 体だけが 7m/s から減速して運ばれ、捕った球が体と一緒に約1m横へ引きずられて見えた。掬い終わりで走りへ戻し、
+        /// 運ぶ間は足で走って運ぶ（球はグラブのまま）。
+        /// </summary>
+        private const float RunThroughHandbackSeconds = 0.10f;
+
+#if UNITY_EDITOR
+        private static bool RunThroughHandbackOff => DuelTuning.RunThroughHandbackOffForCapture;
+#else
+        private static bool RunThroughHandbackOff => false;
+#endif
 
         /// <summary>
         /// 飛び込み・お手玉の後、収録の尻尾（着地〜起き上がり）を見せる上限[s]。
@@ -2411,7 +2430,7 @@ namespace KokoSim.Unity.Match
                         // 届かなかった芝居は着地で打ち切って短く据え置く（issue #1075 追記3）
                         st.CatchUntil = holdFollow ? _holdFollow.Until
                             : e.TCatch + (e.RunThrough
-                                ? clip.length - anchor.Moment + RunThroughEndHoldSeconds
+                                ? (RunThroughHandbackOff ? clip.length - anchor.Moment + RunThroughEndHoldSeconds : RunThroughHandbackSeconds)
                                 : CatchTailSeconds(e.Kind, anchor));
                         st.CatchEvent = i;
                         // **グラブが球の来る方を向くように体を回す**。走る向きを速度ベクトルへ
