@@ -919,6 +919,17 @@ public sealed class TournamentRunner : ITournamentRunner
         return jobs.ConvertAll<Action>(j => () => resolver.Resolve(j.A, j.B, j.Rng, j.Context));
     }
 
+    /// <summary>
+    /// 先読みで温めた裏カードの結果を捨てる（issue #2239・<see cref="MemoizingBackgroundResolver.Clear"/>）。
+    /// 先読みの後に全国のロスターが書き換わるときに呼ぶ＝本解決がその時点のロスターで解き直し、先読み無しと一致する。
+    /// メモ化 resolver でなければ何もしない。背景の先読みを止めてから、ラウンドの合間（<see cref="StepBracketResolution"/>
+    /// の前後）で呼ぶこと（自校のラウンドの途中では呼ばない）。
+    /// </summary>
+    public void DiscardPrefetchedBackgroundCards()
+    {
+        if (_backgroundResolver is MemoizingBackgroundResolver memo) memo.Clear();
+    }
+
     // ===== 内部進行 =====
 
     /// <summary>自校が実対戦相手を得るまでラウンドを進める（不戦勝は解決して次へ）。</summary>

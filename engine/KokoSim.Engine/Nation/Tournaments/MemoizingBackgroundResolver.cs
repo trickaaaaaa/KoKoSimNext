@@ -41,4 +41,14 @@ public sealed class MemoizingBackgroundResolver : IBackgroundMatchResolver
             () => _inner.Resolve(away, home, rng, context), LazyThreadSafetyMode.ExecutionAndPublication));
         return lazy.Value;
     }
+
+    /// <summary>
+    /// 温めた結果を全部捨てる（issue #2239）。先読みした後に全国のロスターが書き換わる節目（年度替わり・
+    /// AI校の代替わり・節目成長）が来ると、温めた結果は古いロスターで解いたものになり、先読みしなかった場合
+    /// （本解決の時点のロスターで解く）とずれる。捨てれば本解決がその時点のロスターで解き直す＝結果は先読み無しと一致する。
+    ///
+    /// <para>呼び出し規約: 背景の先読みが止まっている（Join 済み）ときに、ラウンドとラウンドの合間で呼ぶ。
+    /// ランナーが記録済みのカードはもう引かれないので、捨てても結果は変わらない。</para>
+    /// </summary>
+    public void Clear() => _cache.Clear();
 }

@@ -566,6 +566,7 @@ namespace KokoSim.Unity.Shell
             SenbatsuDay = 0;
             _senbatsuTotalRounds = runner.RemainingBracketRounds;
             PendingSenbatsuChampion = null;
+            KickSpectatedPrefetch();   // 1回戦を暇な時間に温める（issue #2239）
         }
 
         /// <summary>セーブから観るだけのセンバツへ復帰する（<see cref="SenbatsuEntry.RestoreSpectated"/> から）。</summary>
@@ -585,13 +586,12 @@ namespace KokoSim.Unity.Shell
             if (runner == null) return;
             SenbatsuDay += Math.Max(0, days);
 
-            while (runner.BracketResolutionPending)
+            using (WrapUpTimings.Measure("6 観るだけのセンバツの週送り（ラウンドの解決）", 1))
+                StepSpectatedRounds(runner, SenbatsuDay, _senbatsuTotalRounds);
+            if (runner.BracketResolutionPending)
             {
-                var roundIndex = _senbatsuTotalRounds - runner.RemainingBracketRounds;
-                // そのラウンドの全カードが終わる日（カードの消化順は混ぜてあるので最後の添字＝最終日ではない。#723）。
-                var lastCardDay = TournamentEntry.Schedule.RoundLastDay(_senbatsuTotalRounds, roundIndex, runner.FieldSize);
-                if (SenbatsuDay < lastCardDay) return;
-                runner.StepBracketResolution();
+                KickSpectatedPrefetch();   // 次のラウンドを暇な時間に温める（issue #2239）
+                return;
             }
 
             FoldTournamentRecords(runner, TournamentKind.SenbatsuKoshien, Year);
@@ -818,10 +818,6 @@ namespace KokoSim.Unity.Shell
         // 決定論は不変（BackgroundPrefetchTests でプレフェッチ有無のバイト一致を担保）。
         private Task _prefetchTask;
 
-        // 先読みの同時カード数。1回戦は約100カード×約160ms（Mono Editor 実測 2026-11-10）＝逐次だと約16秒かかり、
-        // 対戦カード画面ですぐ「試合開始」を押すと残りを丸ごと待たされていた。メインと描画に2コア残す。
-        private static readonly int PrefetchParallelism = BackgroundWork.Parallelism(Math.Max(1, Math.Min(6, Environment.ProcessorCount - 2)));
-
         /// <summary>現ラウンドの自県裏カードを背景スレッドで先行解決（キャッシュを温める）。自校の実対戦カードは対象外。</summary>
         private void KickPrefetch()
         {
@@ -845,23 +841,135 @@ namespace KokoSim.Unity.Shell
             }
             _prefetchTask = BackgroundWork.Run(() =>
             {
-                try { runner.PrefetchCurrentRoundBackgroundCards(PrefetchParallelism); }
+                // 同時カード数は BackgroundWork.PrefetchParallelism（1回戦は約100カード×約160ms・Mono Editor 実測 2026-11-10
+                // ＝逐次だと約16秒かかり、対戦カード画面ですぐ「試合開始」を押すと残りを丸ごと待たされていた）。
+                try { runner.PrefetchCurrentRoundBackgroundCards(BackgroundWork.PrefetchParallelism); }
                 catch (Exception e) { UnityEngine.Debug.LogException(e); }   // 本解決がフォールバックで解くので進行は止めない（issue #1226・ログだけ出す）
             });
         }
 
-        /// <summary>自県裏カードの先読みがまだ走っているか（待たずに見るだけ）。</summary>
-        public bool PrefetchRunning { get { var t = _prefetchTask; return t != null && !t.IsCompleted; } }
+        /// <summary>自県裏カード・観るだけの甲子園／センバツの先読みがまだ走っているか（待たずに見るだけ）。</summary>
+        public bool PrefetchRunning
+        {
+            get
+            {
+                var t = _prefetchTask;
+                var st = _spectatedPrefetchTask;
+                return (t != null && !t.IsCompleted) || (st != null && !st.IsCompleted);
+            }
+        }
 
         /// <summary>プレフェッチ完了を待つ（本解決の直前・static状態を書き換える節目の前に呼び、背景と前景の
         /// 同時アクセスを避ける。issue #1226 で <see cref="BackgroundSims"/> からも呼べるよう公開）。
         /// 通常は既に完了済み＝即返る。</summary>
         public void JoinPrefetch()
         {
+            JoinSpectatedPrefetch();   // 観るだけの甲子園／センバツの先読みも同じ全国ロスターを読む（issue #2239）
             var t = _prefetchTask;
             if (t == null) return;
             try { BackgroundWork.Wait(t); } catch (Exception e) { UnityEngine.Debug.LogException(e); }   // 上の catch と同様にログだけ出す
             _prefetchTask = null;
+        }
+
+        // ===== 観るだけの甲子園・センバツの先読み（issue #2239） =====
+        // 夏の県大会で負けた年は、観るだけの甲子園の最初の週送りで1〜3回戦の41試合（1試合のフルシムは Editor で
+        // 約0.5秒）をメインスレッドで1試合ずつ解いていて、10〜20秒ほど画面が固まっていた。自県の裏カードと同じ作法で、
+        // 次に解くラウンドを暇な時間（大会に入った直後・週送りでラウンドを解いた後）に裏で温め、週送りでは解く直前に
+        // 残りを並列で温めてから本解決する（本解決はキャッシュ命中で即返る）。先読みと本解決は Join で必ず時間的に
+        // 排他する（#1226）。結果は先読み無しとバイト一致（BackgroundPrefetchTests.Spectated_*）。
+        private Task _spectatedPrefetchTask;
+
+        /// <summary>観るだけの甲子園／センバツの次のラウンドを裏で温める（大会に入った直後と、週送りでラウンドを解いた後）。</summary>
+        private void KickSpectatedPrefetch()
+        {
+            JoinSpectatedPrefetch();   // 前の先読みが残っていれば止めてから（同じランナーを2本で読まない）
+            var runners = new List<TournamentRunner>(2);
+            if (KoshienRunner is { BracketResolutionPending: true } k) runners.Add(k);
+            if (SenbatsuRunner is { BracketResolutionPending: true } s) runners.Add(s);
+            if (runners.Count == 0) return;
+            if (!BackgroundWork.Threaded)
+            {
+                // ブラウザ版は裏カードを集計モデルで解く（resolver が無い＝仕事は空）。形だけ自県と同じく1カードずつ回す（#1588）。
+                var jobs = new List<Action>();
+                foreach (var r in runners) jobs.AddRange(r.CurrentRoundPrefetchJobs());
+                if (jobs.Count == 0) return;
+                var next = 0;
+                _spectatedPrefetchTask = BackgroundWork.RunSteps(() =>
+                {
+                    if (next >= jobs.Count) return false;
+                    try { jobs[next](); }
+                    catch (Exception e) { UnityEngine.Debug.LogException(e); }   // 本解決がフォールバックで解く
+                    next++;
+                    return next < jobs.Count;
+                }, holdsActions: false);   // 週送りは待たせない（温めるだけ）
+                return;
+            }
+            _spectatedPrefetchTask = BackgroundWork.Run(() =>
+            {
+                foreach (var r in runners)
+                {
+                    try { r.PrefetchCurrentRoundBackgroundCards(BackgroundWork.PrefetchParallelism); }
+                    catch (Exception e) { UnityEngine.Debug.LogException(e); }   // 本解決がフォールバックで解くので進行は止めない
+                }
+            });
+        }
+
+        /// <summary>観るだけの甲子園／センバツの先読みの完了を待つ（本解決の直前・全国ロスターを書き換える節目の前）。</summary>
+        private void JoinSpectatedPrefetch()
+        {
+            var t = _spectatedPrefetchTask;
+            if (t == null) return;
+            using (WrapUpTimings.Measure("6 観るだけの甲子園／センバツの先読みの完了待ち", 1))
+            {
+                try { BackgroundWork.Wait(t); } catch (Exception e) { UnityEngine.Debug.LogException(e); }
+            }
+            _spectatedPrefetchTask = null;
+        }
+
+        /// <summary>
+        /// 観るだけの甲子園／センバツで温めた結果を捨てる（<see cref="BackgroundSims.EnsureAllCompleted"/> から・issue #2239）。
+        /// 全国のロスターを書き換える節目（年度替わり＝センバツの途中・AI校の代替わり＝甲子園の途中など）の前に呼ぶ。
+        /// 温めた結果は書き換え前のロスターで解いたもので、先読みしなかった場合（本解決の時点のロスターで解く）とずれるため。
+        /// 捨てたぶんは次の週送りで解く直前に並列で解き直す。
+        /// </summary>
+        public void DiscardSpectatedPrefetch()
+        {
+            JoinSpectatedPrefetch();
+            KoshienRunner?.DiscardPrefetchedBackgroundCards();
+            SenbatsuRunner?.DiscardPrefetchedBackgroundCards();
+        }
+
+        /// <summary>
+        /// 観るだけの甲子園／センバツを <paramref name="days"/> 日進めたら、ラウンドを1つ以上解くか（週送りの「進行中」を
+        /// 出すかの判定・<see cref="GameClock.NextWeekIsHeavy"/>）。<see cref="StepSpectatedRounds"/> と同じ日程の問い合わせ。
+        /// </summary>
+        public bool SpectatedRoundDueWithin(int days)
+            => SpectatedRoundDue(KoshienRunner, KoshienDay + Math.Max(0, days), _koshienTotalRounds)
+               || SpectatedRoundDue(SenbatsuRunner, SenbatsuDay + Math.Max(0, days), _senbatsuTotalRounds);
+
+        private static bool SpectatedRoundDue(TournamentRunner runner, int day, int totalRounds)
+        {
+            if (runner == null || !runner.BracketResolutionPending) return false;
+            var roundIndex = totalRounds - runner.RemainingBracketRounds;
+            return day >= TournamentEntry.Schedule.RoundLastDay(totalRounds, roundIndex, runner.FieldSize);
+        }
+
+        /// <summary>
+        /// 観るだけの大会で <paramref name="day"/> 日目までに終わるラウンドを解く（甲子園・センバツ共通）。
+        /// 先読みを止めてから、ラウンドごとに温めていない残りを並列で解いて本解決する（<see cref="BracketFinishSim"/> と同じ形）。
+        /// </summary>
+        private void StepSpectatedRounds(TournamentRunner runner, int day, int totalRounds)
+        {
+            JoinSpectatedPrefetch();   // 背景と前景を排他（#1226）
+            while (runner.BracketResolutionPending)
+            {
+                var roundIndex = totalRounds - runner.RemainingBracketRounds;
+                // そのラウンドの全カードが終わる日（カードの消化順は混ぜてあるので最後の添字＝最終日ではない。#723）。
+                var lastCardDay = TournamentEntry.Schedule.RoundLastDay(totalRounds, roundIndex, runner.FieldSize);
+                if (day < lastCardDay) return;   // まだそのラウンドの日に届いていない
+                runner.PrefetchCurrentRoundBackgroundCards(BackgroundWork.PrefetchParallelism);   // 温め済みは命中で即返る
+                runner.StepBracketResolution();
+            }
         }
 
         public void ConsumeBanner() => BannerPending = false;
@@ -1488,6 +1596,7 @@ namespace KokoSim.Unity.Shell
             KoshienDay = 0;
             _koshienTotalRounds = runner.RemainingBracketRounds;   // 生成直後＝まだ1ラウンドも消化していない
             PendingKoshienChampion = null;
+            KickSpectatedPrefetch();   // 1回戦を暇な時間に温める（issue #2239）
         }
 
         /// <summary>セーブから観るだけの甲子園へ復帰する（<see cref="KoshienEntry.RestoreSpectated"/> から）。</summary>
@@ -1521,13 +1630,13 @@ namespace KokoSim.Unity.Shell
             if (runner == null) return;
             KoshienDay += Math.Max(0, days);
 
-            while (runner.BracketResolutionPending)
+            // 1回戦負けの年の最初の週送りは1〜3回戦の41試合を解く（issue #2239）。直す前と後の所要時間をここで残す。
+            using (WrapUpTimings.Measure("6 観るだけの甲子園の週送り（ラウンドの解決）", 1))
+                StepSpectatedRounds(runner, KoshienDay, _koshienTotalRounds);
+            if (runner.BracketResolutionPending)
             {
-                var roundIndex = _koshienTotalRounds - runner.RemainingBracketRounds;
-                // そのラウンドの全カードが終わる日（カードの消化順は混ぜてあるので最後の添字＝最終日ではない。#723）。
-                var lastCardDay = TournamentEntry.Schedule.RoundLastDay(_koshienTotalRounds, roundIndex, runner.FieldSize);
-                if (KoshienDay < lastCardDay) return;   // まだそのラウンドの日に届いていない
-                runner.StepBracketResolution();
+                KickSpectatedPrefetch();   // 次のラウンドを暇な時間に温める（issue #2239）
+                return;
             }
 
             // 決着（優勝校が確定）。通算戦績・最高成績・年次進化の材料をここで一度だけ確定する。

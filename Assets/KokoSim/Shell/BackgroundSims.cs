@@ -11,7 +11,7 @@ namespace KokoSim.Unity.Shell
     /// <item><see cref="KoshienQualifierStatsSim"/> / <see cref="SenbatsuQualifierStatsSim"/> — 甲子園/センバツ
     /// 代表校の県予選・地区大会成績の打ち直し（設計書05 §1.4b/§1.5b）</item>
     /// <item><see cref="AutumnQualifierStatsSim"/> — 秋の地区大会・神宮大会に出る他県校の県大会の道のりの成績の打ち直し（#1850）</item>
-    /// <item><see cref="GameSession.JoinPrefetch"/> — 自県裏カードの先読み（本解決と同じ <c>NationRosters</c> を読む）</item>
+    /// <item><see cref="GameSession.JoinPrefetch"/> — 自県裏カード・観るだけの甲子園／センバツの先読み（本解決と同じ <c>NationRosters</c> を読む）</item>
     /// </list>
     ///
     /// どれも未開始なら即返るので、呼び先が都度「要るか」を判定する必要はない。
@@ -28,7 +28,10 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>上の全シムの完了を待つ。ロード・冬の節目・年度替わり・監督の転任など、
         /// static 状態を書き換える直前に必ず呼ぶ。</summary>
-        public static void EnsureAllCompleted()
+        /// <param name="rostersMayChange">この後で全国のロスターを書き換えうるか。true（既定）なら観るだけの甲子園／
+        /// センバツで温めた結果も捨てる（書き換え前のロスターで解いた結果が残ると、先読みしなかった場合とずれる・issue #2239）。
+        /// 書き換えないと分かっている呼び先（セーブ）だけ false を渡して温めた結果を残す。</param>
+        public static void EnsureAllCompleted(bool rostersMayChange = true)
         {
             // 1ms 以上待ったものだけ後始末の計測（WrapUpTimings）へ残す
             using (WrapUpTimings.Measure("5 週送り内の完了待ち NationBackgroundSim", 1)) NationBackgroundSim.EnsureCompleted();
@@ -37,6 +40,7 @@ namespace KokoSim.Unity.Shell
             using (WrapUpTimings.Measure("5 週送り内の完了待ち SenbatsuQualifierStatsSim", 1)) SenbatsuQualifierStatsSim.EnsureCompleted();
             using (WrapUpTimings.Measure("5 週送り内の完了待ち AutumnQualifierStatsSim", 1)) AutumnQualifierStatsSim.EnsureCompleted();
             using (WrapUpTimings.Measure("5 週送り内の完了待ち JoinPrefetch", 1)) GameSession.Current.JoinPrefetch();
+            if (rostersMayChange) GameSession.Current.DiscardSpectatedPrefetch();
         }
     }
 }

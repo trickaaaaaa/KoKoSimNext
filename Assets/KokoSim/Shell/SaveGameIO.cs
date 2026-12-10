@@ -245,7 +245,9 @@ namespace KokoSim.Unity.Shell
         public static SaveState BeginSave()
         {
             if (!CanSave) return null;
-            BackgroundSims.EnsureAllCompleted();   // issue #1226: 待つシムの組み合わせを呼び先ごとに書き分けない
+            // issue #1226: 待つシムの組み合わせを呼び先ごとに書き分けない。セーブは全国のロスターを書き換えない＝
+            // 観るだけの甲子園／センバツで温めた結果は残す（issue #2239）。
+            BackgroundSims.EnsureAllCompleted(rostersMayChange: false);
             return Capture();
         }
 
