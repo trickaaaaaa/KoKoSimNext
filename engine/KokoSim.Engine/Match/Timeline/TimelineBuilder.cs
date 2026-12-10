@@ -1957,13 +1957,15 @@ public static partial class TimelineBuilder
     ///
     /// <para>2アウトの<b>ゴロアウト</b>も同じ扱いにする（issue #625）。判定側（<c>BaserunningModel</c>）は
     /// 3アウト目の凡打で進塁計算を打ち切る＝移動レッグが1件も積まれないため、直さないと
-    /// フォースされた走者が塁に張り付いて見える。止める時刻は<b>打者が一塁でアウトになる瞬間</b>
+    /// 走者が塁に張り付いて見える。止める時刻は<b>打者が一塁でアウトになる瞬間</b>
     /// （＝3アウト目の成立。送球が塁へ着いた判定イベントの時刻で、打者の一塁到達より早い）で、フライの捕球時刻と同じ役割。
     /// 走り切らせない（監督決定 2026-08-13・案B）。</para>
     ///
-    /// <para>フライは走者全員が対象だが、<b>ゴロはフォースされている塁だけ</b>（一塁は常に／
-    /// 二塁は一塁が埋まっていれば／三塁は一・二塁が埋まっていれば）。フォースの無い走者は
-    /// 走る義務が無く、engine も進塁を解いていないので静止のままにする。
+    /// <para>フライと同じく<b>ゴロも走者全員が対象</b>（issue #2245）。2アウトの走者は打った瞬間に
+    /// フォースの有無に関係なく走る（失うものが無い）。設計書12 §4.9 の読みのモデル（2アウトの全走者が
+    /// 接触と同時に走る）・<c>FlyReadModel.ReadGo</c>（2アウトは常に走る）とも揃う。#625 では
+    /// フォースされている塁だけを走らせていたが、フォースの無い走者（走者二塁だけ・三塁だけ・一三塁の三塁走者）が
+    /// 塁に張り付いて見えていた。
     /// <c>IsFly</c> は「空中で捕った」の意味なので、<c>IsFly: false</c> がそのまま
     /// 「地面に落ちた＝タッチアップの要らない打球」と一致する。</para>
     ///
@@ -1979,18 +1981,18 @@ public static partial class TimelineBuilder
         foreach (var m in moves) movedFrom.Add(m.FromBase); // 1/2/3（0=打者）
 
         var flyAutoRun = outsBefore == 2 && play is { IsFly: true, Result: BattedBallResult.Out };
-        var groundForceRun = outsBefore == 2 && play is { IsFly: false, Result: BattedBallResult.Out };
+        var groundAutoRun = outsBefore == 2 && play is { IsFly: false, Result: BattedBallResult.Out };
         // 止める時刻＝イニングが終わる瞬間。フライは捕球、ゴロは打者が一塁でアウトになる時刻。
         var stopAt = flyAutoRun ? ContactAt + (play!.FieldedAtSeconds ?? play.HangTimeSeconds)
-            : groundForceRun ? FindBatterOutAt(timeline)
+            : groundAutoRun ? FindBatterOutAt(timeline)
             : 0.0;
 
         var legs = new List<RunnerLeg>(timeline.Runners);
-        void AddHeld(int b, bool occupied, Player? runner, string name, string nextName, string label, bool forced)
+        void AddHeld(int b, bool occupied, Player? runner, string name, string nextName, string label)
         {
             if (!occupied || movedFrom.Contains(b)) return;
             var pt = BasePoint(field, name);
-            if ((flyAutoRun || (groundForceRun && forced)) && runner is not null)
+            if ((flyAutoRun || groundAutoRun) && runner is not null)
             {
                 // 走者の時計は判定と共通（Issue #316）。塁上からのスタートなので
                 // AppendRunnerLegs の「塁上から」文脈とまったく同じ扱いにする。
@@ -2015,10 +2017,9 @@ public static partial class TimelineBuilder
             }
             legs.Add(new RunnerLeg { Label = label, T0 = 0, T1 = timeline.Duration, From = pt, To = pt, OutAtEnd = false, Runner = runner });
         }
-        // フォースは打者走者から連なる（一塁は常に／二塁は一塁が埋まっていれば／三塁は一・二塁が埋まっていれば）。
-        AddHeld(1, first, firstPlayer, "first", "second", "走一", forced: true);
-        AddHeld(2, second, secondPlayer, "second", "third", "走二", forced: first);
-        AddHeld(3, third, thirdPlayer, "third", "home", "走三", forced: first && second);
+        AddHeld(1, first, firstPlayer, "first", "second", "走一");
+        AddHeld(2, second, secondPlayer, "second", "third", "走二");
+        AddHeld(3, third, thirdPlayer, "third", "home", "走三");
 
         if (legs.Count == timeline.Runners.Count) return timeline;
         return timeline with { Runners = legs };
