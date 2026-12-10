@@ -1375,22 +1375,27 @@ namespace KokoSim.EditorTests
         /// 短いと、トップへ早く着きすぎて残りをゆっくり流す＝毎球「速い→急にゆっくり→速い」になる（旧 0.45 秒固定で、
         /// 実測の中央値 0.536 秒に対し倍率の中央値 0.6）。見込みどおりの球なら、合わせ直しの倍率が基準からほぼ動かないこと。
         /// 振る球は振り出し→接触を SwingSpeed で回すぶん足上げ側が少し遅くなる（空振りで約0.85）。
+        /// ポーズは 12fps の格子で進むので、リリースの時点のクリップ時刻は最後の格子の値＝格子の位相で倍率が最大で約2割
+        /// 上へ振れる（位相 0〜1コマで 1.01〜1.23 倍。2026-12-10 実測）。範囲はその振れを含めて取る。
         /// </summary>
-        [TestCase(0.50f, DuelPitchOutcome.Take)]
-        [TestCase(0.54f, DuelPitchOutcome.Take)]
-        [TestCase(0.63f, DuelPitchOutcome.Take)]
-        [TestCase(0.54f, DuelPitchOutcome.CalledStrike)]
-        [TestCase(0.54f, DuelPitchOutcome.SwingMiss)]
-        public void PreLoad_KeepsTheLoadSpeedThroughTheRelease(float flight, DuelPitchOutcome outcome)
+        [TestCase(0.50f, DuelPitchOutcome.Take, 0f)]
+        [TestCase(0.54f, DuelPitchOutcome.Take, 0f)]
+        [TestCase(0.54f, DuelPitchOutcome.Take, 0.047f)]
+        [TestCase(0.63f, DuelPitchOutcome.Take, 0f)]
+        [TestCase(0.54f, DuelPitchOutcome.CalledStrike, 0f)]
+        [TestCase(0.54f, DuelPitchOutcome.SwingMiss, 0f)]
+        [TestCase(0.54f, DuelPitchOutcome.SwingMiss, 0.047f)]
+        public void PreLoad_KeepsTheLoadSpeedThroughTheRelease(float flight, DuelPitchOutcome outcome, float phase)
         {
             var rig = Rig;
             var pitch = new DuelPitchFlight(0f, 0.6f, 0f, 0.6f, flight, 0.05f, 0.2f, 130f);
+            if (phase > 0f) rig.Tick(phase);
             rig.OnPitchWindup(flight);
             const float dt = 1f / 60f;
             for (float t = dt; t < DuelStageRig.WindupSeconds + 1e-4f; t += dt) rig.Tick(dt);
             rig.OnPitchReleased(-1f, outcome, pitch, null);
             float ratio = rig.BatterLoadRatioForCapture;
-            Assert.That(ratio, Is.InRange(0.8f, 1.2f), $"リリースで足上げの倍率が {ratio:F2} 倍に変わった（到達 {flight:F2}s・{outcome}）");
+            Assert.That(ratio, Is.InRange(0.8f, 1.3f), $"リリースで足上げの倍率が {ratio:F2} 倍に変わった（到達 {flight:F2}s・{outcome}・位相 {phase:F3}）");
         }
 
         /// <summary>
@@ -1409,7 +1414,7 @@ namespace KokoSim.EditorTests
             if (phase > 0f) rig.Tick(phase);
             rig.OnPitchWindup(0.54f);
             float fadeEnd = -1f;
-            for (float t = 0f; t < DuelStageRig.WindupSeconds && fadeEnd < 0f; t += dt)
+            for (float t = 0f; t < DuelStageRig.WindupSeconds + 0.5f && fadeEnd < 0f; t += dt)
             {
                 rig.Tick(dt);
                 var b = rig.BatterClipForTest;
