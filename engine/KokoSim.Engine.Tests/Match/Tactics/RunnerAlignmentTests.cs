@@ -136,10 +136,12 @@ public sealed class RunnerAlignmentTests
         // 一二塁・2アウト未満: 併殺態勢（一塁の条件）＋二塁けん制（二塁の条件）が遊撃手に重なる。
         // 単純加算なら DoublePlayLateralShiftM(2.5) + SecondBasePickoffLateralShiftM(2.0) = 4.5 だが、
         // 上限 ShortstopMaxLateralShiftTowardSecondM(3.0) で止まる。
+        // 既定の寄り（issue #2249 で 1.5＋1.0＝2.5）は上限に届かないので、上限の仕組みは旧値で確かめる。
+        var c = C with { DoublePlayLateralShiftM = 2.5, SecondBasePickoffLateralShiftM = 2.0 };
         var standard = Standard();
-        var onlyFirst = RunnerAlignment.Adjust(standard, onFirst: true, onSecond: false, outs: 0, DefensiveTactics.Default, C);
-        var onlySecond = RunnerAlignment.Adjust(standard, onFirst: false, onSecond: true, outs: 0, DefensiveTactics.Default, C);
-        var both = RunnerAlignment.Adjust(standard, onFirst: true, onSecond: true, outs: 0, DefensiveTactics.Default, C);
+        var onlyFirst = RunnerAlignment.Adjust(standard, onFirst: true, onSecond: false, outs: 0, DefensiveTactics.Default, c);
+        var onlySecond = RunnerAlignment.Adjust(standard, onFirst: false, onSecond: true, outs: 0, DefensiveTactics.Default, c);
+        var both = RunnerAlignment.Adjust(standard, onFirst: true, onSecond: true, outs: 0, DefensiveTactics.Default, c);
 
         var ssBase = LocOf(standard, FieldPosition.Shortstop).X;
         var ssOnlyFirstShift = LocOf(onlyFirst, FieldPosition.Shortstop).X - ssBase;
@@ -148,7 +150,7 @@ public sealed class RunnerAlignmentTests
 
         Assert.True(ssBothShift > ssOnlyFirstShift, "一二塁の寄りが一塁だけより大きくない");
         Assert.True(ssBothShift > ssOnlySecondShift, "一二塁の寄りが二塁だけより大きくない");
-        Assert.True(ssBothShift <= C.ShortstopMaxLateralShiftTowardSecondM + 1e-9, "遊撃手が二塁へ寄りすぎている（上限超え）");
+        Assert.True(ssBothShift <= c.ShortstopMaxLateralShiftTowardSecondM + 1e-9, "遊撃手が二塁へ寄りすぎている（上限超え）");
         Assert.True(ssBothShift < ssOnlyFirstShift + ssOnlySecondShift - 1e-9, "単純加算のまま＝上限が効いていない");
     }
 
