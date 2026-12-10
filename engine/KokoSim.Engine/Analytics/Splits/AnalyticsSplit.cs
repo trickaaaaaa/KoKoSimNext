@@ -135,7 +135,7 @@ public static class AnalyticsSplits
             && g.Header.OwnGrades.TryGetValue(c.Player.PlayerId, out var at) && at == grade
             && PeriodOf(g.Header, c.Coefficients) == period);
 
-    // ── 球で切る切り口（G14〜G19・2026-12-05 オーナー承認・親 issue #2043） ──
+    // ── 球で切る切り口（G14〜G20・2026-12-05 オーナー承認・親 issue #2043） ──
     // 1球を数える指標はその球で、打席・打球を数える指標は決着した球（打席の最後の球）で判定する（F11 の「その球種で終わった打席」と同じ）。
     // 申告敬遠は1球も投げないので、どの切り口にも入らない。値ごとの切り口は Id に値を付ける（例 G17.Fast）＝Find で引き直せる。
 
@@ -164,6 +164,13 @@ public static class AnalyticsSplits
         => ByPitch($"G19.{side}", side switch { ZoneSide.Inside => "内角", ZoneSide.Middle => "真ん中のコース", _ => "外角" },
             (c, p) => SideOf(c.Zone, p.LocationX, p.LocationY, p.BatterSide) == side);
 
+    /// <summary>
+    /// G20 変化球の縦／横（縦＝カーブ・フォーク・チェンジアップ・シンカー／横＝ツーシーム・カット・スライダー・シュート・issue #2051）。
+    /// ストレートはどちらにも入らない。区分は <see cref="PitchSlot.GroupOf"/>＝縦横の得手（隠し能力）の効きと同じ。
+    /// </summary>
+    public static AnalyticsSplit OfPitchGroup(PitchGroup group)
+        => ByPitch($"G20.{group}", group == PitchGroup.Vertical ? "対縦の変化球" : "対横の変化球", (_, p) => PitchSlot.GroupOf(p.Type) == group);
+
     private static string PitchTypeName(PitchType t) => t switch
     {
         PitchType.Fastball => "ストレート", PitchType.TwoSeam => "ツーシーム", PitchType.Cutter => "カットボール",
@@ -189,7 +196,7 @@ public static class AnalyticsSplits
     }
 
     /// <summary>
-    /// 切り口を Id から引く（引数の要らないものと、値を付けた G14・G17〜G19）。G5・G12 は引けない（値が多すぎる・画面の範囲で決まる）。
+    /// 切り口を Id から引く（引数の要らないものと、値を付けた G14・G17〜G20）。G5・G12 は引けない（値が多すぎる・画面の範囲で決まる）。
     /// 能力の掃引の主指標（<c>PC7@G16</c> の右側）がここを通る。知らない Id は null。
     /// </summary>
     public static AnalyticsSplit? Find(string id)
@@ -205,6 +212,7 @@ public static class AnalyticsSplits
             "G17" when Enum.TryParse<VelocityBand>(value, out var b) && b.ToString() == value => OfVelocity(b),
             "G18" when Enum.TryParse<ZoneHeight>(value, out var h) && h.ToString() == value => OfHeight(h),
             "G19" when Enum.TryParse<ZoneSide>(value, out var s) && s.ToString() == value => OfSide(s),
+            "G20" when Enum.TryParse<PitchGroup>(value, out var g) && g != PitchGroup.None && g.ToString() == value => OfPitchGroup(g),
             _ => null,
         };
     }

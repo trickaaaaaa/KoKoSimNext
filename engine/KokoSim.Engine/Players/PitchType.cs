@@ -17,6 +17,13 @@ public enum PitchType
 }
 
 /// <summary>
+/// 変化球の2グループ（issue #2051・2026-12-09 オーナー決定）。縦＝縦に落ちる球（カーブ・フォーク・チェンジアップ・シンカー）／
+/// 横＝横に曲がる球（ツーシーム・カット・スライダー・シュート）。ストレートはどちらにも入れない。打者の苦手（隠し能力）と
+/// 分析の切り口 G20 が同じ区分を読む。
+/// </summary>
+public enum PitchGroup { None, Vertical, Horizontal }
+
+/// <summary>
 /// 保有球種1つ（設計書02 §2.2）。ランクの内部は2軸（表示はランク1本に集約）:
 /// ストレート: 球威(Power)→rpm→ホップ量 が有効軸。キレ(Sharpness)は将来拡張のために残す（未使用）。
 /// 変化球: キレ(Sharpness)→rpm→変化量 が有効軸。球威(Power)は将来拡張のために残す（未使用）。
@@ -46,6 +53,14 @@ public sealed record PitchSlot
     /// （腕の振り・issue #2062）が同じ定義を読む＝指標と効きの対象がずれない。
     /// </summary>
     public static bool IsBreaking(PitchType type) => type != PitchType.Fastball;
+
+    /// <summary>球種の変化球グループ（<see cref="PitchGroup"/>）。ストレートは <see cref="PitchGroup.None"/>。</summary>
+    public static PitchGroup GroupOf(PitchType type) => type switch
+    {
+        PitchType.Curve or PitchType.Fork or PitchType.Changeup or PitchType.Sinker => PitchGroup.Vertical,
+        PitchType.TwoSeam or PitchType.Cutter or PitchType.Slider or PitchType.Shuuto => PitchGroup.Horizontal,
+        _ => PitchGroup.None,
+    };
 
     /// <summary>指定ランクのストレート（全投手必修・野手の既定レパートリー）。</summary>
     public static PitchSlot FastballOf(int rank) => new()

@@ -14,7 +14,7 @@ using R = KokoSim.Engine.Match.AtBat.PlateAppearanceResult;
 namespace KokoSim.Engine.Tests.Analytics;
 
 /// <summary>
-/// 球で切る切り口（G14〜G19）と「指標×切り口」のキー（2026-12-05 オーナー承認・親 issue #2043・設計書24 §8）。
+/// 球で切る切り口（G14〜G20）と「指標×切り口」のキー（2026-12-05 オーナー承認・親 issue #2043・設計書24 §8）。
 /// 見本（<see cref="MetricTestData.Sample"/>）は、打球になった球がストレート（140km/h）、それ以外がスライダー（120km/h）。
 /// 球は全部 y=0.8（真ん中の高さ）で、x=0（真ん中）か x=0.5（右打者の外角・ゾーン外）。
 /// </summary>
@@ -124,10 +124,25 @@ public sealed class PitchSplitTests
             .Concat(Enum.GetValues<VelocityBand>().Select(AnalyticsSplits.OfVelocity))
             .Concat(Enum.GetValues<ZoneHeight>().Select(AnalyticsSplits.OfHeight))
             .Concat(Enum.GetValues<ZoneSide>().Select(AnalyticsSplits.OfSide))
+            .Concat(new[] { PitchGroup.Vertical, PitchGroup.Horizontal }.Select(AnalyticsSplits.OfPitchGroup))
             .ToList();
         Assert.Equal(splits.Count, splits.Select(s => s.Id).Distinct().Count());
         foreach (var s in splits) Assert.Equal((s.Id, s.Name), (AnalyticsSplits.Find(s.Id)!.Id, AnalyticsSplits.Find(s.Id)!.Name));
-        foreach (var bad in new[] { "G5", "G12", "G14.3", "G14.slider", "G17", "G18.Top", "X1" }) Assert.Null(AnalyticsSplits.Find(bad));
+        foreach (var bad in new[] { "G5", "G12", "G14.3", "G14.slider", "G17", "G18.Top", "G20", "G20.None", "G20.Up", "X1" }) Assert.Null(AnalyticsSplits.Find(bad));
+    }
+
+    /// <summary>G20（#2051）: 縦＝カーブ・フォーク・チェンジアップ・シンカー／横＝ツーシーム・カット・スライダー・シュート。ストレートはどちらにも入らない。</summary>
+    [Fact]
+    public void PitchGroup_SplitsTheEightBreakingBallsIntoFourAndFour()
+    {
+        Assert.Equal(PitchGroup.None, PitchSlot.GroupOf(PitchType.Fastball));
+        var vertical = new[] { PitchType.Curve, PitchType.Fork, PitchType.Changeup, PitchType.Sinker };
+        var horizontal = new[] { PitchType.TwoSeam, PitchType.Cutter, PitchType.Slider, PitchType.Shuuto };
+        foreach (var t in vertical) Assert.Equal(PitchGroup.Vertical, PitchSlot.GroupOf(t));
+        foreach (var t in horizontal) Assert.Equal(PitchGroup.Horizontal, PitchSlot.GroupOf(t));
+        foreach (var t in Enum.GetValues<PitchType>()) Assert.Equal(PitchSlot.IsBreaking(t), PitchSlot.GroupOf(t) != PitchGroup.None);
+        Assert.Equal(("G20.Vertical", "対縦の変化球"), (AnalyticsSplits.OfPitchGroup(PitchGroup.Vertical).Id, AnalyticsSplits.OfPitchGroup(PitchGroup.Vertical).Name));
+        Assert.Equal("Swing%（対横の変化球）", MetricKeys.NameOf(MetricCatalog.Default, "C1@G20.Horizontal"));
     }
 
     [Fact]

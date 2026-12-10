@@ -24,12 +24,24 @@ public static class BatterCurveballAdjustment
     /// <summary>
     /// この球の変化球対応の、平均からの実効Lvのずれ。効きの入口 <see cref="AbilityEffectCoefficients.Batting(int)"/> を
     /// 通す（不変条件#1）＝<c>effect(Lv) − effect(平均)</c>。平均の打者（持っていない打者を含む）とストレートは0。
+    /// 縦横の得手（<see cref="HiddenTraitCatalog.BatterVerticalBreaking"/>・#2051）は縦の球に＋値・横の球に−値で Lv に足してから通す（1〜99で打ち切り）。
     /// </summary>
     public static double EffectLv(BatterAttributes batter, PitchType type, AbilityEffectCoefficients effect)
     {
         if (!AppliesTo(type)) return 0.0;
-        var lv = (int)Math.Round(batter.Hidden.Get(Definition), MidpointRounding.AwayFromZero);
+        var lv = (int)Math.Round(batter.Hidden.Get(Definition) + VerticalBreakingShiftLv(batter, type), MidpointRounding.AwayFromZero);
+        lv = Math.Clamp(lv, 1, 99);
         if (lv == AbilityScale.AverageDisplay) return 0.0;
         return effect.Batting(lv) - effect.Batting(AbilityScale.AverageDisplay);
+    }
+
+    /// <summary>
+    /// 縦横の得手（#2051）がこの球の Lv に足す量。縦の球は＋値・横の球は−値・ストレートと値0の打者は0（今と1ビットも同じ）。
+    /// </summary>
+    public static double VerticalBreakingShiftLv(BatterAttributes batter, PitchType type)
+    {
+        var v = batter.Hidden.Get(HiddenTraitCatalog.BatterVerticalBreaking);
+        if (v == 0.0) return 0.0;
+        return PitchSlot.GroupOf(type) switch { PitchGroup.Vertical => v, PitchGroup.Horizontal => -v, _ => 0.0 };
     }
 }
