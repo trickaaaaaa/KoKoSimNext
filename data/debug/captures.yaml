@@ -2065,6 +2065,16 @@ captures:
     duel_seconds: 60
     video: {from: start, to: end, fps: 30}
     probes: [PreLoadDiag, BatterFootDiag]
+  # 同じ頭から 20 秒だけ（直した前後のコマ送りの見比べ用。1球目の足上げ〜振り出しは f026〜f060 前後）
+  - id: preload-relift-2246-video20
+    name: "打者の足上げ：頭から20秒の連番（issue #2246 の前後比較）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 20
+    video: {from: start, to: end, fps: 30}
+    probes: [PreLoadDiag, BatterFootDiag]
   # 足の高さの波形だけ（絵なし）を長めに。左右の打者・見逃し/振るの両方を拾う
   - id: preload-foot-2246
     name: "打者の足の高さの波形（絵なし・issue #2246）"
