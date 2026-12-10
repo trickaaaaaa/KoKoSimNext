@@ -3879,6 +3879,7 @@ namespace KokoSim.Unity.Match
             if (_woActive) { TickWalkoffScene(deltaTime); return; }
             AdvanceSetGloveWeight(deltaTime);   // セットで握りを隠す補正の効き（issue #927）
             AdvanceSetHeadWeight(deltaTime);    // セットで待つ間の首の補正の効き（issue #912）
+            AdvanceCatcherBareHand(deltaTime);  // 捕手の素手を腰の後ろへ回す効き（issue #2244）
             AdvanceRattledFx(deltaTime);        // 動揺の渦巻き・投球前の汗（issue #1178）
 
             // カットバック予約（アンカー同期のプリロール）。量子化と独立にプレー時間で数える
@@ -3943,6 +3944,7 @@ namespace KokoSim.Unity.Match
                     SetActorClip(_catcher, _catchClips[_catchIndex], 0f, CatchAnchors[_catchIndex].Moment);
                     _catcher.HoldSeconds = CatcherLingerSeconds(_catchIsStrike);
                     FixCatcherPose();   // 差し替え直後のポーズにも当てる（この同じフレームで球が着くことがある）
+                    FixCatcherBareHand();
                 }
             }
 
@@ -3995,7 +3997,11 @@ namespace KokoSim.Unity.Match
                     FixBatterPose();   // 収録の破綻を骨へ当て直す（バット整列より前＝詰めた手から軸を採る）
                 AlignBat();            // バットは骨から毎コマ組み直す純関数＝二度当てが無いので常に呼ぶ
                 if (_catcher != null && _catcher.PoseAdvanced)
-                    FixCatcherPose();  // ミットを実着弾点へ寄せる（5方向クリップの残差を吸収）
+                {
+                    FixCatcherPose();      // ミットを実着弾点へ寄せる（5方向クリップの残差を吸収）
+                    FixCatcherBareHand();  // 素手を腰の後ろへ（ミット寄せで胴を倒した後の腰から測る・issue #2244）
+                }
+                FollowDuelCatcherForCapture();
                 RefreshHeldPitcherForSetFixes();   // 静止中に補正の効きが動いたら評価し直す（issue #912）
                 if (_pitcher != null && _pitcher.PoseAdvanced)
                 {
@@ -4127,6 +4133,68 @@ namespace KokoSim.Unity.Match
             // 狙うのは手の中心でなくミットのポケット＝捕った球を置き直さずに済む位置（issue #1078）
             DuelCatcherPose.ReachMitt(_catcher.Animator,
                 _root.transform.TransformPoint(_ballCatchPoint), w, FindCatcherMitt(), MittPocketBallLocal);
+        }
+
+        /// <summary>素手を腰の後ろへ回す補正の効き（0〜1・issue #2244）。プレー時間で動かす。</summary>
+        private float _catcherBareHandW;
+
+        /// <summary>構え（Idle）か捕球の収録の間だけ素手を腰の後ろへ回す。後逸・送球・タッチなど別の収録では抜く。</summary>
+        private bool CatcherHoldsBareHandBack()
+        {
+            if (DuelTuning.CatcherBareHandBackOffForCapture || _catcher == null || _catcher.Clip == null) return false;
+            if (_catcher.Clip.name == CatcherIdleClipName) return true;
+            if (_catchClips != null)
+                foreach (var c in _catchClips)
+                    if (c != null && _catcher.Clip == c) return true;
+            return false;
+        }
+
+        private void AdvanceCatcherBareHand(float deltaTime)
+            => _catcherBareHandW = DuelCatcherBareHand.Advance(_catcherBareHandW, CatcherHoldsBareHandBack(), deltaTime);
+
+        /// <summary>捕手の素手を腰の後ろへ（<see cref="DuelCatcherBareHand"/>）。捕手のポーズを評価した直後だけ呼ぶ。</summary>
+        private void FixCatcherBareHand()
+        {
+            if (_catcher == null || _catcher.Animator == null || _root == null) return;
+            DuelCatcherBareHand.Apply(_catcher.Animator, _root.transform, _catcherBareHandW);
+        }
+
+        /// <summary>撮影用: 対決ビューのカメラを捕手の寄りにする（<see cref="DuelTuning.DuelCatcherCamAzimuthForCapture"/>・issue #2244）。</summary>
+        private void FollowDuelCatcherForCapture()
+        {
+            float az = DuelTuning.DuelCatcherCamAzimuthForCapture;
+            if (az < 0f || _catcher?.Go == null || _root == null) return;
+            var c = _root.transform.InverseTransformPoint(_catcher.Go.transform.position);
+            // 捕手の正面（+z＝マウンド）から時計回りに az 度の方向から、2.2m 離れて腰の高さを見る
+            float yaw = az * Mathf.Deg2Rad;
+            var cam = c + new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw)) * 2.2f + Vector3.up * 0.9f;
+            FramePreview(cam, c + Vector3.up * 0.6f, 1.6f);
+        }
+
+        /// <summary>
+        /// 捕手の素手の実測（issue #2244）。タブ区切り1行: クリップ@時刻・効き・右手の位置（腰から・ステージの向き: x=一塁側, y=上, z=マウンド）・
+        /// 目標との距離[m]。
+        /// </summary>
+        internal string CatcherBareHandDiagForCapture()
+        {
+            var a = _catcher;
+            if (a?.Go == null || a.Animator == null || _root == null) return "-";
+            var hips = a.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            var hand = a.Animator.GetBoneTransform(HumanBodyBones.RightHand);
+            if (hips == null || hand == null) return "-";
+            var rel = _root.transform.InverseTransformVector(hand.position - hips.position);
+            float miss = Vector3.Distance(hand.position, DuelCatcherBareHand.TargetWorld(a.Animator, _root.transform));
+            var up = a.Animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var lo = a.Animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            var sh = up != null ? _root.transform.InverseTransformVector(up.position - hips.position) : Vector3.zero;
+            var el = lo != null ? _root.transform.InverseTransformVector(lo.position - hips.position) : Vector3.zero;
+            float arm = up != null && lo != null
+                ? Vector3.Distance(up.position, lo.position) + Vector3.Distance(lo.position, hand.position) : 0f;
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            return string.Format(ci, "{0}@{1:0.000}\tw={2:0.00}\thand=({3:0.000},{4:0.000},{5:0.000})\tmiss={6:0.000}"
+                + "\tsh=({7:0.000},{8:0.000},{9:0.000})\telbow=({10:0.000},{11:0.000},{12:0.000})\tarm={13:0.000}",
+                a.Clip != null ? a.Clip.name.Replace("AA_Baseball_", "") : "-", a.Time, _catcherBareHandW,
+                rel.x, rel.y, rel.z, miss, sh.x, sh.y, sh.z, el.x, el.y, el.z, arm);
         }
 
         /// <summary>
