@@ -2055,16 +2055,26 @@ captures:
     duel_seconds: 750
     duel_frames: false
     probes: [PreLoadDiag, SideCatchDiag]
-  # 代表のコマ（2度上げが起きる球を絵で見る）。上の通しと同じシードの頭から 120 秒
+  # 代表のコマ（足上げを絵で見る）。上の通しと同じシードの頭から 60 秒
   - id: preload-relift-2246-video
-    name: "打者の足上げの合わせ直し：頭から120秒の連番（issue #2246）"
+    name: "打者の足上げの合わせ直し：頭から60秒の連番（issue #2246）"
     scenario: fresh-start
     manager: home
     view: rig
     attempts: 1
-    duel_seconds: 120
+    duel_seconds: 60
     video: {from: start, to: end, fps: 30}
-    probes: [PreLoadDiag]
+    probes: [PreLoadDiag, BatterFootDiag]
+  # 足の高さの波形だけ（絵なし）を長めに。左右の打者・見逃し/振るの両方を拾う
+  - id: preload-foot-2246
+    name: "打者の足の高さの波形（絵なし・issue #2246）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 400
+    duel_frames: false
+    probes: [PreLoadDiag, BatterFootDiag]
 
   # ── 左右へ動きながらゴロを捕るときの滑り・吸い込み（issue #2243・#2247）。SideCatchDiag が球を捕る芝居（ゴロ）ごとに
   # 捕球の収録の間の体の道のり÷収録の足の運び（slipRatio）・接地した足の滑り・球の線からのずれ・速さの比・グラブ→球・

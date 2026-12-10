@@ -147,6 +147,26 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
+        /// 【撮影用】打者の足の高さとクリップの進み（issue #2246）。毎コマ1行:
+        /// クリップ内時刻・倍率・据え置きの残り・左右の足首の高さ[m]（stage-local の y）・PreLoad 中か。
+        /// 足が「上がって・下りて・また上がる」かを波形で見る。
+        /// </summary>
+        internal string BatterFootDiagForCapture()
+        {
+            if (_batter == null || _batter.Animator == null || _root == null) return "none";
+            var an = _batter.Animator;
+            var l = an.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var r = an.GetBoneTransform(HumanBodyBones.RightFoot);
+            float ly = l != null ? _root.transform.InverseTransformPoint(l.position).y : float.NaN;
+            float ry = r != null ? _root.transform.InverseTransformPoint(r.position).y : float.NaN;
+            bool idle = _batter.Clip == _batter.IdleClip && Mathf.Approximately(_batter.EndAt, _batter.IdleEndAt);
+            return string.Format(CultureInfo.InvariantCulture,
+                "T={0:F3}\tspeed={1:F3}\thold={2:F3}\tlf={3:F3}\trf={4:F3}\tpre={5}\tidle={6}\ttake={7}\tmirror={8}\tclock={9:F3}",
+                _batter.Time, _batter.Speed, _batter.HoldRemaining, ly, ry, _batterPreLoaded ? 1 : 0, idle ? 1 : 0,
+                _batterTakeLoad ? 1 : 0, _batter.Mirrored ? 1 : 0, _pldClock);
+        }
+
+        /// <summary>
         /// 【撮影用】足上げの合わせ直しの記録（issue #2246）。前回の呼び出しから増えた1球ぶんの行と、累計の内訳を返す。
         /// 行が無いコマは累計だけ。
         /// </summary>
