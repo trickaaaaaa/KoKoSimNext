@@ -1087,6 +1087,8 @@ internal static class CommandLine
         string? reportPath = null;
         var brain = KokoSim.Balance.GrounderGapGames.BrainKind.None;
         var noRunnerAlignment = false;
+        double? dpLat = null, dpFwd = null, pkLat = null, ssMax = null;
+        string? summaryLabel = null;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -1096,6 +1098,12 @@ internal static class CommandLine
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--no-runner-alignment": noRunnerAlignment = true; break;
+                // 寄せ量の一時的な上書き（issue #2249 続き）。data/ と C# 既定は変えない。
+                case "--dp-lateral": dpLat = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--dp-forward": dpFwd = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--pickoff-lateral": pkLat = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--ss-max-lateral": ssMax = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--summary": summaryLabel = RequireValue(args, ref i); break;
                 case "--check-through":
                 {
                     // 「抜けた」の定義（処理野手が外野手）と ThroughInfield の食い違いを打席の経路で数えて終わる。
@@ -1116,7 +1124,16 @@ internal static class CommandLine
                 default: return Fail($"未知のオプション: {args[i]}");
             }
         }
-        var p = KokoSim.Balance.GrounderGapGames.Run(games, seed, brain, noRunnerAlignment, coefficientsPath);
+        var shift = dpLat is null && dpFwd is null && pkLat is null && ssMax is null
+            ? null
+            : new KokoSim.Balance.GrounderGapGames.ShiftOverride(dpLat, dpFwd, pkLat, ssMax);
+        var p = KokoSim.Balance.GrounderGapGames.Run(games, seed, brain, noRunnerAlignment, coefficientsPath, shift);
+        if (summaryLabel is not null)
+        {
+            // 掃引の比較用に1行だけ出す（見出しは --summary-header で別に出す）。
+            Console.WriteLine(KokoSim.Balance.GrounderGapGames.SummaryRow(p, summaryLabel));
+            return 0;
+        }
         var text = KokoSim.Balance.GrounderGapGames.ToMarkdown(p, brain, noRunnerAlignment, seed);
         Console.Write(text);
         WriteReport(reportPath, text);

@@ -78,6 +78,31 @@ public static class GrounderGapGames
     };
 
     public const int AlignmentCount = 6;
+
+    /// <summary>寄せ量の一時的な上書き（null の項目は係数のまま）。</summary>
+    public sealed record ShiftOverride(
+        double? DoublePlayLateralM = null, double? DoublePlayForwardM = null,
+        double? PickoffLateralM = null, double? ShortstopMaxLateralM = null);
+
+    /// <summary>掃引の比較用の1行（Markdown の表の行）。</summary>
+    public static string SummaryRow(Profile p, string label)
+    {
+        var c = CultureInfo.InvariantCulture;
+        var w5 = p.ByWindow[0];
+        var w15 = p.ByWindow[2];
+        var dp5 = p.ByAlignment[0 * AlignmentCount + (int)Alignment.DoublePlay];
+        var dpk5 = p.ByAlignment[0 * AlignmentCount + (int)Alignment.DoublePlayAndPickoff];
+        var pk5 = p.ByAlignment[0 * AlignmentCount + (int)Alignment.PickoffOnly];
+        return string.Create(c,
+            $"| {label} | {Rate(w15.ThroughHits, p.Games):F2} | {Rate(w15.ThroughHits, 2L * p.Games):F2} | {Rate(w5.Through, w5.Grounders):P1} | "
+            + $"{Rate(dp5.Through, dp5.Grounders):P1} | {Rate(dpk5.Through, dpk5.Grounders):P1} | {Rate(pk5.Through, pk5.Grounders):P1} | "
+            + $"{Rate(p.AllGrounderHits, p.AllGrounders):P1} | {Rate(p.DpSitGrounderHits, p.DpSitGrounders):P1} | "
+            + $"{Rate(p.DpSitDoublePlays, p.DpSitPa):P1} | {Rate(p.DoublePlays, p.Games):F3} | {Rate(p.Hits, p.Games):F2} | {Rate(p.Runs, p.Games):F2} |");
+    }
+
+    public const string SummaryHeader =
+        "| 寄せ量 | 二遊間を抜けたゴロ安打/試合（両軍） | 同（1チーム） | ±5° 抜けた割合（全体） | ±5° 抜けた割合（併殺態勢） | 同（併殺＋けん制） | 同（二塁けん制のみ） | ゴロ全体の安打率 | 併殺の場面のゴロ安打率 | 併殺の場面の併殺率（/打席） | 併殺/試合 | 安打/試合 | 得点/試合 |\n"
+        + "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|";
     public const int BinCount = 18;          // −45〜+45° を 5°刻み
     public const double BinWidthDeg = 5.0;
 
@@ -124,6 +149,14 @@ public static class GrounderGapGames
         public long[] GroundersByBases = new long[8];
         /// <summary>[window, hand(0=右,1=左)]。</summary>
         public Cell[] ByHand = NewCells(3 * 2);
+        /// <summary>併殺（<see cref="GameResult.DoublePlayCount"/>）の合計。</summary>
+        public long DoublePlays;
+        /// <summary>得点の合計（両軍）。</summary>
+        public long Runs;
+        /// <summary>安打の合計（両軍・打席の記録から）。</summary>
+        public long Hits;
+        /// <summary>併殺態勢の場面（一塁あり・2死未満）の打席・ゴロ・ゴロの安打・併殺（打席で2アウト以上増えた）。</summary>
+        public long DpSitPa, DpSitGrounders, DpSitGrounderHits, DpSitDoublePlays;
 
         public void Merge(Profile o)
         {
@@ -140,6 +173,9 @@ public static class GrounderGapGames
             MergeCells(ByHand, o.ByHand);
             for (var i = 0; i < 8; i++) { PaByBases[i] += o.PaByBases[i]; GroundersByBases[i] += o.GroundersByBases[i]; }
             for (var i = 0; i < AlignmentCount; i++) PaByAlignment[i] += o.PaByAlignment[i];
+            DoublePlays += o.DoublePlays; Runs += o.Runs; Hits += o.Hits;
+            DpSitPa += o.DpSitPa; DpSitGrounders += o.DpSitGrounders;
+            DpSitGrounderHits += o.DpSitGrounderHits; DpSitDoublePlays += o.DpSitDoublePlays;
         }
 
         private static void MergeCells(Cell[] a, Cell[] b) { for (var i = 0; i < a.Length; i++) a[i].Merge(b[i]); }
@@ -182,9 +218,23 @@ public static class GrounderGapGames
     /// （一塁手のベース付きは残る＝二遊間には関係しない）。
     /// </summary>
     public static Profile Run(int games, ulong seed, BrainKind brainKind, bool noRunnerAlignment,
-        string? coefficientsPath = null)
+        string? coefficientsPath = null, ShiftOverride? shift = null)
     {
         var ctx = GameSimulation.BuildContext(coefficientsPath) with { Weather = null };
+        if (shift is { } o)
+        {
+            // 測定のこの実行の中だけの一時的な上書き（issue #2249 続き）。data/ と C# 既定は変えない。
+            ctx = ctx with
+            {
+                Tactics = ctx.Tactics with
+                {
+                    DoublePlayLateralShiftM = o.DoublePlayLateralM ?? ctx.Tactics.DoublePlayLateralShiftM,
+                    DoublePlayForwardShiftM = o.DoublePlayForwardM ?? ctx.Tactics.DoublePlayForwardShiftM,
+                    SecondBasePickoffLateralShiftM = o.PickoffLateralM ?? ctx.Tactics.SecondBasePickoffLateralShiftM,
+                    ShortstopMaxLateralShiftTowardSecondM = o.ShortstopMaxLateralM ?? ctx.Tactics.ShortstopMaxLateralShiftTowardSecondM,
+                },
+            };
+        }
         if (noRunnerAlignment)
         {
             ctx = ctx with
@@ -234,9 +284,23 @@ public static class GrounderGapGames
     private static void AddGame(Profile p, GameResult r, BrainKind brain, TacticsCoefficients c)
     {
         p.Games++;
+        p.DoublePlays += r.DoublePlayCount;
+        p.Runs += r.AwayRuns + r.HomeRuns;
         foreach (var e in r.Log)
         {
             p.PlateAppearances++;
+            if (e.Result.IsHit()) p.Hits++;
+            var dpSituation = e.BaseFirstBefore && e.OutsBefore < 2;
+            if (dpSituation)
+            {
+                p.DpSitPa++;
+                if (e.OutsThisPa >= 2) p.DpSitDoublePlays++;
+                if (e.BattedClass is BattedBallClass.Grounder or BattedBallClass.Bouncer)
+                {
+                    p.DpSitGrounders++;
+                    if (e.Result.IsHit()) p.DpSitGrounderHits++;
+                }
+            }
             var mask = (e.BaseFirstBefore ? 1 : 0) | (e.BaseSecondBefore ? 2 : 0) | (e.BaseThirdBefore ? 4 : 0);
             var align = Classify(e.BaseFirstBefore, e.BaseSecondBefore, e.BaseThirdBefore, e.OutsBefore, e.Inning,
                 e.OffenseRunsBefore, e.DefenseRunsBefore, brain, c);

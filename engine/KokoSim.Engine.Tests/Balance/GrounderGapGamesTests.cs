@@ -76,4 +76,17 @@ public sealed class GrounderGapGamesTests
             Assert.Equal(a.ByWindow[w].Grounders, byBases);
         }
     }
+
+    [Fact]
+    public void ShiftOverride_Zero_MatchesNoRunnerAlignment()
+    {
+        // 寄せ量を0に上書きした実行は、反実仮想（--no-runner-alignment）と同じ試合になる。
+        var zero = GrounderGapGames.Run(30, 11UL, GrounderGapGames.BrainKind.None, noRunnerAlignment: false,
+            shift: new GrounderGapGames.ShiftOverride(0.0, 0.0, 0.0));
+        var off = GrounderGapGames.Run(30, 11UL, GrounderGapGames.BrainKind.None, noRunnerAlignment: true);
+        Assert.Equal(GrounderGapGames.SummaryRow(off, "x"), GrounderGapGames.SummaryRow(zero, "x"));
+        // 上書き無しは寄せ0と違う試合になる（上書きが効いている）
+        var current = GrounderGapGames.Run(30, 11UL, GrounderGapGames.BrainKind.None, noRunnerAlignment: false);
+        Assert.NotEqual(GrounderGapGames.SummaryRow(off, "x"), GrounderGapGames.SummaryRow(current, "x"));
+    }
 }
