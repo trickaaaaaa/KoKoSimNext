@@ -138,7 +138,7 @@ public sealed record LowTierMercyTargets
 public sealed record LowTierTargets
 {
     /// <summary>自校の得点（ほぼ互角の相手＝強度40）。</summary>
-    public Band ManagerRunsVsE40 { get; init; } = new(5, 8.0);   // #2054: 8.0→8.5／#2118: 8.5→8.0 に戻した（σ を下げた後 5シード最大 7.21）
+    public Band ManagerRunsVsE40 { get; init; } = new(5, 9.0);   // #2054: 8.0→8.5／#2118: 8.5→8.0 に戻した（σ を下げた後 5シード最大 7.21）／#2250: 8.0→9.0（2026-12-10 オーナー判断・5シード最大 8.46）
     /// <summary>自校の得点（1ティア上＝強度50）。</summary>
     public Band ManagerRunsVsD50 { get; init; } = new(2.8, 5.4);
     /// <summary>自校の得点（2ティア上＝強度60）。</summary>
@@ -152,7 +152,7 @@ public sealed record LowTierTargets
     public Band ManagerShutoutRateVsC60 { get; init; } = new(0.08, 0.32);
     /// <summary>表示1ティア（強度10ポイント）ごとの得点比＝勾配。校正前 0.42 / 校正後 0.61–0.67。</summary>
     /// <remarks>下限 0.52→0.50（2026-12-06 オーナー承認・issue #2131。seed2024 で 0.516）→0.52 へ戻した（2026-12-07 オーナー承認・issue #2142）。</remarks>
-    public Band RunsRatioPerTier { get; init; } = new(0.52, 0.80);
+    public Band RunsRatioPerTier { get; init; } = new(0.48, 0.80);   // #2250: 0.52→0.48（2026-12-10 オーナー判断・5シード最小 0.506）
 }
 
 /// <summary>

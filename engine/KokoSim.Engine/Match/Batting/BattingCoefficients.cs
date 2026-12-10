@@ -158,8 +158,9 @@ public sealed record BattingCoefficients
     public double TwoStrikeFoulShareMax { get; init; } = 0.90;
 
     // --- コンタクト（空振り/ファウル/フェア） ---
-    /// <summary>空振り率のロジスティック基準（球威=打者互角時の空振り対数オッズ）。</summary>
-    public double WhiffIntercept { get; init; } = -2.52;
+    /// <summary>空振り率のロジスティック基準（球威=打者互角時の空振り対数オッズ）。issue #2250: 回転数を球速に比例させて
+    /// 判定量が平均 −6.1cm 減った分（<see cref="WhiffBreakSlope"/>×0.061）を戻した −2.52→−2.45。</summary>
+    public double WhiffIntercept { get; init; } = -2.45;
     /// <summary>ミートが空振りを下げる強さ。</summary>
     public double WhiffContactSlope { get; init; } = 0.030;
     /// <summary>ゾーン外スイング時の空振り加算（対数オッズ）。</summary>
@@ -211,8 +212,11 @@ public sealed record BattingCoefficients
     /// <see cref="BreakDeceptionRefKmh"/> 未満の球速に対する割引の強さ（指数）。0以下＝無効（割引なし・従来どおり）。
     /// 実測（<c>AbilitySweep.VelocityLadderKmh</c> 100〜150km/h の梯子・<c>LowTierRegressionTests</c> 完封され率）
     /// で校正: 最速100km/hの投手が150km/hと同じだけ抑える逆転を解消し、速いほど単調に失点が減る形にする。
+    /// <para>issue #2250（2026-12-10）: 1.5→0（無効）。逆転の元だった「遅い球ほどホップが大きい」は回転数を代表の球速に比例させて
+    /// 回転の側で消えた。残すと遅い投手だけ二重に割り引かれる（最速 110→150 の相手得点の差 −5.78／外すと −4.17・main −1.81）。
+    /// 式（<see cref="ContactModel.BreakDeceptionFactor"/>）は残す＝指数を戻せば元の割引。</para>
     /// </summary>
-    public double BreakDeceptionExponent { get; init; } = 1.5;
+    public double BreakDeceptionExponent { get; init; } = 0.0;
 
     // --- 打者の「慣れ」（設計書02 §2.3b・issue times-through-order-familiarity） ---
     // 同一投手との試合内の対戦回数（打席の頭で数える・継投でその投手に対して0から）が増えるほど
@@ -427,8 +431,9 @@ public sealed record BattingCoefficients
     /// 既定配球（ストレート比0.55・残りを変化球で等分、design02 §2.1既定のrpm_scale/tilt）での
     /// 「誘発縦変化の打席加重平均」に合わせてある。ここをストレート単体値(0.47)にすると、変化球を持つ投手が
     /// 多い母集団全体の平均打球角度が恒常的に下がり、本塁打率が校正前の帯から大きく外れる（issue #835 実測）。
+    /// issue #2250: 回転数を球速に比例させてストレートの誘発縦変化が平均 −5.7cm 減った分を戻した 0.20→0.143。
     /// </summary>
-    public double LaunchAngleBreakRefM { get; init; } = 0.20;
+    public double LaunchAngleBreakRefM { get; init; } = 0.143;
     /// <summary>
     /// 変化球の打球角度シフト[deg/m]（issue #911・<see cref="PitchDeception.LaunchAngleShiftDeg"/>）: 同じ投手のストレートからの
     /// 本塁での縦の外れ（誘発縦変化の差＋球速差による重力落下の差）1mあたり。ストレートより沈む球はボールの上を叩いて
@@ -515,8 +520,9 @@ public sealed record BattingCoefficients
     public double ContactQualityPerKmh { get; init; } = -0.0050;
     /// <summary>投手コントロール(−50)あたりのコンタクト品質寄与。負＝制球が良いほど芯を外させる。</summary>
     public double ContactQualityPerControl { get; init; } = -0.0020;
-    /// <summary>コンタクト品質への誘発変化合成量の基準[m]（リーグ平均球速×平均キレ＝この変化量で寄与0）。</summary>
-    public double ContactQualityBreakRefM { get; init; } = 0.47;
+    /// <summary>コンタクト品質への誘発変化合成量の基準[m]（リーグ平均球速×平均キレ＝この変化量で寄与0）。
+    /// issue #2250: 回転数を球速に比例させて判定量の平均が −6.1cm 減った分を戻した 0.47→0.409。</summary>
+    public double ContactQualityBreakRefM { get; init; } = 0.409;
     /// <summary>誘発変化合成量[m]あたりのコンタクト品質寄与。負＝変化が大きいほど詰まる。</summary>
     public double ContactQualityPerBreakM { get; init; } = -0.90;
     /// <summary>コンタクト品質への「縁への近さ」の基準（<see cref="Field.StrikeZone.EdgeProximity"/>。この近さで寄与0）。</summary>
@@ -580,8 +586,8 @@ public sealed record BattingCoefficients
     /// リーグの得点が今と揃う値を simulate-games（4000試合・seed42／7）で合わせた。
     /// </summary>
     public double SpeedChangeQualityRefKmh { get; init; } = 4.3;
-    /// <summary>ズレ寄与0となる誘発変化合成量[m]（リーグ平均球速×平均キレ）。</summary>
-    public double TimingBreakRefM { get; init; } = 0.47;
+    /// <summary>ズレ寄与0となる誘発変化合成量[m]（リーグ平均球速×平均キレ）。issue #2250: 0.47→0.409（<see cref="ContactQualityBreakRefM"/> と同じ）。</summary>
+    public double TimingBreakRefM { get; init; } = 0.409;
     /// <summary>誘発変化合成量[m]あたりの平均ズレ。正＝変化が大きいほど差し込まれる。</summary>
     public double TimingPerBreakM { get; init; } = 0.60;
     /// <summary>ミート(−50)あたりのズレ縮小。正＝ミートが良いほど差し込まれない。</summary>

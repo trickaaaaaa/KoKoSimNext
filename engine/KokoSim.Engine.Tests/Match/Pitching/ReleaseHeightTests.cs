@@ -62,7 +62,7 @@ public sealed class ReleaseHeightTests
     [InlineData(PitchType.Slider, 120.0, 0.75)]
     public void ApproachAngleShift_MatchesIntegratedTrajectory(PitchType type, double kmh, double targetY)
     {
-        var spin = type == PitchType.Fastball ? PitchSpinModel.FastballSpin(P, 50) : PitchSpinModel.NominalSpin(P, type);
+        var spin = type == PitchType.Fastball ? PitchSpinModel.FastballSpin(P, 145.0, 50) : PitchSpinModel.NominalSpin(P, 145.0, type);
         const double baseY = 1.8;
         var measured = MeasuredDescentDeg(baseY + Sigma, targetY, kmh, spin) - MeasuredDescentDeg(baseY, targetY, kmh, spin);
         var formula = ReleaseHeight.ApproachAngleShiftDeg(Sigma, D0);

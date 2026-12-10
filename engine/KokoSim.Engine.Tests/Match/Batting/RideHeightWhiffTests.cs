@@ -67,7 +67,11 @@ public sealed class RideHeightWhiffTests
     [Fact]
     public void SlowFastball_GetsTheDeceptionDiscount()
     {
+        // 実球速の割引（#837）は issue #2250 で既定は無効（指数0）。割引を効かせたときに、この項にも掛かることを見る。
+        var withDiscount = C with { BreakDeceptionExponent = 1.5 };
         var riding = Fastball(0.44);
-        Assert.True(ContactModel.RideHeightWhiffTerm(riding, 95, 1.0, C) < ContactModel.RideHeightWhiffTerm(riding, Kmh, 1.0, C));
+        Assert.True(ContactModel.RideHeightWhiffTerm(riding, 95, 1.0, withDiscount) < ContactModel.RideHeightWhiffTerm(riding, Kmh, 1.0, withDiscount));
+        // 既定（割引なし）では球速によらず同じ
+        Assert.Equal(ContactModel.RideHeightWhiffTerm(riding, Kmh, 1.0, C), ContactModel.RideHeightWhiffTerm(riding, 95, 1.0, C), 12);
     }
 }

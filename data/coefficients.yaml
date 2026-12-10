@@ -62,18 +62,23 @@ pitching:
   lead_straight_share_max_shift: 0.10   # 捕手リード→配球のストレート比率シフト上限（符号あり・catcher_lead_stuff_per_pointと同じ対称設計）。(Lead−50)×投手の軸差(FB球威 vs 変化球キレ平均)で最大この幅。Lead50/軸互角は恒等
   lead_pitch_weight_max_exponent: 1.0   # 捕手リード→変化球の選び分け強さ上限。weight=Rank^exponent（exponent=leadFactor×これ、符号あり）。Lead50/変化球1本以下は一様抽選のまま
   pitcher_sense_lead_weight: 4.0        # 投手センス→配球の質（issue #1472）。選び分けの配球力＝捕手リード＋(投手センス−50)×これ（センスは効きPitching通し）。球威の上乗せには足さない。0で従来どおり。#2030: 0.5→4.0＝選び方のずれの上限（lead_straight_share_max_shift）に飽和する天井（オーナー決定 2026-12-04）
-  # 回転数マッピング（設計書15 §0.1 Q12-5, Phase B観測専用の暫定式。判定には未接続＝帯に無関係）
+  # 回転数マッピング（設計書02 §2.1・PitchSpinModel）。回転→誘発変化（ホップ量）→空振り・打球の質・タイミング・打球角度の判定に効く。
   # Issue #274: 球種分岐。ストレート=球威(Power)軸、変化球=キレ(Sharpness)軸。
-  spin_rpm_base: 2200.0            # 基準回転数[rpm]（能力=50のとき・145km/h・2200rpm）
-  spin_rpm_per_power: 6.0          # ストレート: 球威(Power−50)あたりの傾き[rpm/能力1]（Issue #274）
+  # issue #2250（2026-12-10 オーナー決定 案A）: 回転数は球速に比例させる。v＝代表の球速＝本来の最速−velocity_drop_mean_kmh
+  #   （1球ごとの実球速ではない・疲れ／調子で下がった最速も読まない＝疲れは球威の低下だけで回転に入る。stuff_drop_* を参照）。
+  #   ストレート: v × spin_rpm_per_kmh × (1 + (球威−50) × spin_power_ratio_per_level)。145km/h・球威50で約2200rpm（24.4 rpm/mph＝MLB の平均）、
+  #   114km/h で約1730rpm。比が球速によらず一定なので、ホップ量は球速によらずほぼ一定（球威50で約43cm）。
+  spin_rpm_per_kmh: 15.17                 # ストレートの回転数の球速比[rpm per km/h]（球威50）
+  spin_power_ratio_per_level: 0.00273     # 球威1あたりの回転数の割合（球威25／75で ±6.8%＝同じ球速の中の散らばり）
   # 変化球: キレ＝ストレートからの回転の外れの大きさ（issue #911・2026-11-14 監督決定・PitchSpinModel）。
-  # 回転ベクトル＝ストレート＋g×(球種の基準回転−ストレート)、g＝1＋(キレ−50)×これ（下限0）。球種の基準回転＝spin_rpm_base×rpm_scale・tilt_deg
+  # 回転ベクトル＝ストレート＋g×(球種の基準回転−ストレート)、g＝1＋(キレ−50)×これ（下限0）。
+  # 球種の基準回転＝v × spin_rpm_per_kmh × rpm_scale・tilt_deg（issue #2250: 球種の基準回転も代表の球速に比例）
   sharpness_deviation_per_level: 0.02   # 1000試合の能力感度（キレ20→80の相手得点）: 0.01→−0.29／0.015→−0.44／0.02→−0.45（打高寄せ後: 0.015→−0.29／0.02→−0.41）
   # 球種ごとの回転軸・実効回転数倍率（設計書02 §2.1・issue #835）。
   # 「全球種バックスピン固定」だった穴（issue #835）を塞ぐ。tilt_deg は回転軸角度（0=純バックスピン=ホップ、
   # 180=純トップスピン=落下方向を強める、±90=純サイドスピン）。横の向きは投げ手で反転する（issue #962）:
   # + ＝ 投げ腕の側（左投手の+x＝一塁側／右投手は反転して−x＝三塁側）。シュート系(+)は腕側へ、スライダー系(−)は反対側へ曲がる。反転は PitchSpinModel.ForThrower の1か所だけ。
-  # rpm_scale は spin_rpm_base 系の基準回転数に対する実効回転数の倍率（グリップの生回転差＋ジャイロ無効成分を
+  # rpm_scale は基準回転数（v × spin_rpm_per_kmh）に対する実効回転数の倍率（グリップの生回転差＋ジャイロ無効成分を
   # 1つにまとめた実効値。2つの係数は式の上で完全に同じ効き方をするため不変条件#1に従って1つへ集約）。
   # speed_ratio は球速比（設計書02 §2.1）。実投球速度＝サンプリング球速×これ。反応球速・球威・変化量の割引にも直接効く。
   pitch_axis:
@@ -223,7 +228,7 @@ batting:
   early_count_swing_factor: 0.82    # 0-1/1-0/1-1等も少し見る・ゾーン内のみ（打席あたり 3.26→約3.6球）
   two_strike_foul_bonus: 0.10     # 追い込まれてからファールで粘る（打席あたりファール 0.61→約0.68本）
   two_strike_foul_share_max: 0.90  # 追い込まれてのファール率の上限
-  whiff_intercept: -2.52         # 空振り対数オッズ基準（Phase E-2で弾道由来モデルへ再校正。#578 で −2.40→−2.52＝stuff_per_kmh 倍化の平均中立化）
+  whiff_intercept: -2.45         # 空振り対数オッズ基準（Phase E-2で弾道由来モデルへ再校正。#578 で −2.40→−2.52＝stuff_per_kmh 倍化の平均中立化。issue #2250: 回転数を球速に比例させて判定量が平均 −6.1cm 減った分 1.2×0.061 を戻して −2.45（auto-calibrate の刻み0.01に丸めた））
   whiff_contact_slope: 0.030     # ミート→空振り減
   whiff_out_of_zone_penalty: 0.85
   # 誘発変化合成量[m]（設計書15 Phase E-2）あたりの空振り加算。旧stuff_per_pitch_rank（球種ランク直参照）は
@@ -249,8 +254,12 @@ batting:
   # 校正: 100km/hが150km/hと同じだけ抑える逆転を解消。基準はLv35格子投手（matchup_grid・125km/h）の変化球
   # （スライダー比0.90＝約112.5km/h）が割引を受けない水準に置く（average_p35_b75 の裾を動かさないため）＝
   # ストレート単体の基準(128)より更に低い108。
+  # issue #2250（2026-12-10）: 指数 1.5→0（無効）。逆転の元だった「遅い球ほどホップが大きい」は回転数を球速に比例させて
+  # 回転の側で消えた（ホップは球速によらずほぼ一定）。残すと遅い投手だけ二重に割り引かれる: 最速の梯子（1000試合・相手得点）
+  # 100km/h 10.71／110 9.13 → 外すと 7.97／7.53（main は 6.18／5.95）、最速 110→150 の効き −5.78 → −4.17（main −1.81）。
+  # リーグ全体（simulate-games 4000試合）は残しても外しても 得点 5.63・三振率 14.1% で同じ（108km/h 未満の球は少ない）。
   break_deception_ref_kmh: 108.0
-  break_deception_exponent: 1.5
+  break_deception_exponent: 0.0
   # 打者の「慣れ」（設計書02 §2.3b・issue times-through-order-familiarity）: 同一投手との試合内対戦回数（打席）が
   # 増えるほど空振り対数オッズと追いかけ率が控えめに下がる。継投でその投手に対して0から。変化量が大きい球ほど割引
   # （1 − break_discount_per_m × 変化量[m]・下限0）。1打席シム（atbat_10k）は対戦回数0＝不変。
@@ -360,7 +369,7 @@ batting:
   # ストレート単体値のままだと変化球持ちの投手が多い母集団全体の平均打球角度が恒常的に下がり、本塁打率が
   # 校正前の帯（2.0–4.0%）を大きく割る。
   launch_angle_per_vertical_break_m: 15.0
-  launch_angle_break_ref_m: 0.20
+  launch_angle_break_ref_m: 0.143   # issue #2250: 回転数を球速に比例させてストレートの誘発縦変化が平均 −5.7cm（trace 150試合）減った分を戻した（0.20→0.143）
   # 変化球の判定は同じ投手のストレートからの外れで効かせる（issue #911・PitchDeception）。外れ＝本塁での
   # 縦（誘発縦変化の差＋球速差による重力落下の差）と横（誘発横変化の差）の合成。ストレート自身は従来どおり。
   launch_angle_per_relative_drop_m: 10.0   # 縦の外れ1mあたりの打球角度[deg]（沈む球ほどゴロ）
@@ -436,7 +445,7 @@ batting:
   # リーグの三振率・得点が今と揃う値を simulate-games（4000試合・seed42／7）で合わせた（得点 5.22→5.20・三振率 14.26%→14.26%）。
   speed_change_whiff_ref_kmh: 6.0
   speed_change_quality_ref_kmh: 4.3
-  timing_break_ref_m: 0.47           # ズレ寄与0の誘発変化合成量
+  timing_break_ref_m: 0.409           # ズレ寄与0の誘発変化合成量（issue #2250: 判定量の平均が −6.1cm＝trace 150試合のズレの差 −0.0366÷0.60 減った分を戻した 0.47→0.409）
   timing_per_break_m: 0.60           # 変化量[m]あたりの平均ズレ（正＝変化が大きいほど差し込まれる）
   timing_per_contact: 0.004          # ミート(−50)あたりのズレ縮小
   bearing_pull_per_timing: 14.0       # ズレ1あたりの引っ張り角[deg]
@@ -463,7 +472,7 @@ batting:
   # （差し込まれ）にする＝球速+10 ≈ 制球+10（AVG −.017）。単一対戦の実測は OPEN-QUESTIONS Q24-5。
   contact_quality_per_kmh: -0.0050         # 速い球は差し込まれる（当たっても弱い）
   contact_quality_per_control: -0.0020     # 制球が良いほど芯を外させる（技巧派の武器）。issue #911（打高に寄せる）: −0.0030→−0.0020
-  contact_quality_break_ref_m: 0.47        # 132km/h・2200rpm の誘発変化合成量
+  contact_quality_break_ref_m: 0.409        # 判定量の平均（issue #2250: 回転数を球速に比例させて平均 −6.1cm 減った分を戻した 0.47→0.409。戻さないと得点 5.66→7.37・打率 .269→.304）
   contact_quality_per_break_m: -0.90       # 変化が大きいほど詰まる
   # 際の球は芯を外しやすい（issue #872）。実着弾の縁への近さ（StrikeZone.EdgeProximity: 中心0・縁上と外1）が基準より大きいほど
   # 品質が下がり、真ん中は強く打たれる。基準で寄与0。くさい所（縁狙い）の打席だけでなく全打席に効く。
@@ -2780,8 +2789,14 @@ roster:
   # 上がり、本格派 3.35 vs 技巧派 2.49（spread 0.86）に開いた。制球の振れ幅を縮め（本格 −7→−4・技巧 +6→+3）球速の振れ幅を
   # 広げ（本格 +8→+10・技巧 −7→−8・軟投 −10→−11）、キレを +2 で揃えて実戦中立へ（400試合: バランス2.97／本格2.99／技巧2.74／
   # 軟投2.79＝spread 0.26。守備依存 swing 本格 8.86 vs 技巧・軟投 9.27 で「打たせて取る＝守備依存」も維持）。
-  archetype_power_velocity: 10
-  archetype_power_control: -4
+  # issue #2250（2026-12-10 オーナー決定「型の配り方を測り直す」）: 回転数を球速に比例させ球速の効きが約2.3倍になり、速い型ほど失点が減った
+  # （2400試合＠Lv68・バランス型2.80: 本格2.56／技巧2.89／軟投3.02／剛腕2.42／精密3.35／魔術師2.83＝spread 0.79・剛腕−バランス −0.38）。
+  # 型の性格（本格＝速い・軟投＝遅い・精密＝最も遅く制球・剛腕＝最も速く荒い）は保ち、量だけ動かした:
+  # 本格 球速+10→+7・制球−4→−7／軟投 球速−11→−10・制球+2→+5／精密 球速−24→−18・制球+12→+14／剛腕 球速+30→+22・キレ+30→+3。
+  # 実測（2400試合）Lv68: バランス2.80／本格2.78／技巧2.89／軟投2.92／精密3.09／魔術師2.83／剛腕3.16＝spread 0.31・剛腕−バランス +0.36
+  # （main 0.29・+0.38）。Lv45: spread 0.35（main 0.83）・剛腕 +0.97（main +0.61）。Lv80: spread 0.48（main 0.26）・剛腕 +0.07（main +0.65）。
+  archetype_power_velocity: 7
+  archetype_power_control: -7
   archetype_power_stamina: -2
   archetype_power_pitch_rank: 2
   archetype_finesse_velocity: -8
@@ -2792,8 +2807,8 @@ roster:
   # 決めるようにした結果、打球初速の低さ（＝転がらない＝長打になりにくい）が以前より価値を持ち、
   # 軟投派だけ失点が下がった（実測 3.65 vs 技巧派 3.96）。キレ+5→+3・制球+4→+3 で実戦中立へ戻す
   # （Archetypes_AreBalanceNeutral_InActualGames）。
-  archetype_soft_toss_velocity: -11
-  archetype_soft_toss_control: 2
+  archetype_soft_toss_velocity: -10
+  archetype_soft_toss_control: 5
   archetype_soft_toss_stamina: 2
   archetype_soft_toss_pitch_rank: 2
   # 尖った型のオフセット（issue #908）。「平均の失点は他の型と揃える（オーナー決定 2026-11-14）」を実測で校正
@@ -2804,7 +2819,7 @@ roster:
   #            （オーナー決定 2026-11-14「平均すると少し弱いが当たる日は三振の山」。強すぎるより弱い側に倒す）
   #   精密機械 失点4.10/3.30/2.62・K13.2%・BB6.0%（制球は高価値＝球速を大きく削って釣り合う）
   #   魔術師   失点4.41/3.47/2.78・K16.3%・BB7.2%（キレは奪三振にほとんど効かない＝いまの物理モデルの性質）
-  archetype_flamethrower_velocity: 30
+  archetype_flamethrower_velocity: 22
   # 剛腕の制球は割合（オーナー決定「1＋2」2026-11-14）: 制球＝地力×factor＋control。足し算だと強豪校は地力が99へ溢れて
   # 制球77（B）になり荒れ球にならなかった。割合なら地力45→G・68→F・99→D（その学校で一番荒れている）。
   # issue #1988（2026-12-04 オーナー決定「剛腕の生成を調整」）: 制球50超を強めたら、制球の低い剛腕だけ取り残され
@@ -2816,9 +2831,10 @@ roster:
   archetype_flamethrower_stamina: 0
   # issue #976（2026-11-15 オーナー決定「剛腕は平均すると少し弱い」を戻す）: キレ +30→+3。本塁打の校正で三振の多い型ほど
   # 相対的に失点が減り剛腕がバランス型より強くなった（Lv68 −0.21）。実測（1200試合）剛腕−バランス型 Lv55 +0.15・Lv68 +0.15・Lv80 +0.54。
-  archetype_flamethrower_pitch_rank: 30
-  archetype_pinpoint_velocity: -24
-  archetype_pinpoint_control: 12
+  # issue #2250: 球速の効きが約2.3倍になり剛腕がバランス型より強くなった（Lv68 −0.38）。キレ +30→+3・球速 +30→+22 で +0.36 に戻した。
+  archetype_flamethrower_pitch_rank: 3
+  archetype_pinpoint_velocity: -18
+  archetype_pinpoint_control: 14
   archetype_pinpoint_stamina: 2
   archetype_pinpoint_pitch_rank: -4
   archetype_breaking_ball_artist_velocity: -8

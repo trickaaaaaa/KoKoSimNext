@@ -29,6 +29,8 @@ public sealed record FatigueCoefficients
     //     目安到達時に AtGuideline・超過後は1球ごとに PerOverPitch）。変化球はキレ（Sharpness→rpm→変化量）、ストレートは
     //     球威（Power→rpm→ホップ量）を下げる（調子の補正 FormModel.ApplyPitchAxisForm と同じ「有効軸」）。0＝無効。
     //     大きさはキレ＝制球と同じ（目安で −5・超過1球 −0.12）、球威はその半分から（オーナー決定の初期値）。
+    //     issue #2250: 回転数は代表の球速に比例するが、代表の球速は疲れる前の最速（NativeMaxVelocityKmh）で読む
+    //     ＝疲れが回転を下げる経路はこの球威・キレの低下だけ（最速の低下と二重に下げない）。目安で球威 −2.5＝回転 約 −0.7%。
     /// <summary>目安到達時の変化球のキレの低下[能力ポイント]。</summary>
     public double SharpnessDropAtGuideline { get; init; } = 5.0;
     /// <summary>目安超過1球あたりの変化球のキレの低下[能力ポイント]。</summary>
@@ -84,6 +86,7 @@ public static class PitchingFatigue
         return basep with
         {
             MaxVelocityKmh = System.Math.Max(105, vel),
+            NativeMaxVelocityKmh = basep.BaseMaxVelocityKmh, // 疲れる前の最速を残す＝回転数は最速の低下で下げない（issue #2250）
             Control = ctrl,
             NativeControl = basep.BaseControl, // 疲れる前の制球を残す（issue #1589）
             // キレ・球威（issue #2153）: 落ちる量が丸めて0なら球種表は元のまま（同じ参照）＝係数0・疲れの出始めは今と1ビットも同じ。

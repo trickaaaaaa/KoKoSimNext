@@ -1102,8 +1102,11 @@ public sealed class MetricTests
         var attributes = new PitcherAttributes { Repertoire = new[] { PitchSlot.FastballOf(level) } };
         var slot = ctx.Batting.AbilityEffect.Pitcher(attributes).EffectiveRepertoire.Single();
         var axis = ctx.Pitching.AxisFor(PitchType.Fastball);
-        var expected = (ctx.Pitching.SpinRpmBase + (slot.Power - 50) * ctx.Pitching.SpinRpmPerPower) * axis.RpmScale;
-        Assert.Equal(expected, PitchSpinModel.ToRpmAndTilt(PitchSpinModel.FastballSpin(ctx.Pitching, slot.Power)).Rpm, 6);
+        // 回転数は代表の球速（既定の最速132−平均の落ち4＝128km/h）に比例する（issue #2250）。
+        var spinKmh = PitchSpinModel.SpinVelocityKmh(ctx.Pitching, attributes);
+        Assert.Equal(128.0, spinKmh, 9);
+        var expected = spinKmh * ctx.Pitching.SpinRpmPerKmh * (1.0 + (slot.Power - 50) * ctx.Pitching.SpinPowerRatioPerLevel) * axis.RpmScale;
+        Assert.Equal(expected, PitchSpinModel.ToRpmAndTilt(PitchSpinModel.FastballSpin(ctx.Pitching, spinKmh, slot.Power)).Rpm, 6);
 
         var team = StrengthTeamFactory.Create(55, "A", new Xoshiro256Random(4));
         var pitcher = team.BattingOrder[0] with { SourceId = 50, Pitching = attributes };

@@ -63,7 +63,7 @@ public sealed class SpinEfficiencyTests
     {
         foreach (var type in new[] { PitchType.Fastball, PitchType.Slider, PitchType.Fork, PitchType.Curve })
         {
-            var spin = PitchSpinModel.SpinFor(Coeff, type, 60, 60);
+            var spin = PitchSpinModel.SpinFor(Coeff, 145.0, type, 60, 60);
             Assert.Equal(spin, PitchSpinModel.MovementSpin(spin, 0.0));
             var (rpm, tilt) = PitchSpinModel.ToRpmAndTilt(spin);
             foreach (var e in new[] { -10.0, -5.0, 5.0, 10.0 })

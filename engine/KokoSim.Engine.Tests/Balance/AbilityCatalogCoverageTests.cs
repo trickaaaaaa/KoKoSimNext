@@ -30,6 +30,7 @@ public class AbilityCatalogCoverageTests
         ["Player.InjuryResistance"] = "怪我耐性（受傷判定だけ・物理の解決では読まない）",
         ["PitcherAttributes.ReactionVelocityOffsetKmh"] = "効きの入口（AbilityEffectCoefficients.Pitcher）が焼き込む値（能力ではない）",
         ["PitcherAttributes.NativeControl"] = "消耗で下がる前の制球（試合中に作る値・能力は Control）",
+        ["PitcherAttributes.NativeMaxVelocityKmh"] = "疲れ・調子で動く前の最速（試合中に作る値・回転数の代表の球速に使う・issue #2250。能力は MaxVelocityKmh）",
         ["PitcherAttributes.PitchRank"] = "持ち球が空のときのストレートの代用だけ（能力は PitchSlot.Power／Sharpness）",
         ["Player.FieldingByPosition"] = "守備（fielding）を位置ごとに持ち直した値。DH解除で別の位置に就く選手だけが持ち、WithPosition が Fielding へ差し替える（掃引は Fielding を振る）",
         ["Player.PositionAptitudes"] = "守備位置の適性。敵AIの守備位置入替の評価（DefensePlacement.ScoreAt）だけが読む・物理層は読まない。未掃引（試合中のAIの配置判断の効きは別に測る）",

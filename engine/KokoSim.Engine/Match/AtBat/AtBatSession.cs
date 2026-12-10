@@ -945,7 +945,7 @@ public sealed class AtBatSession
         // 表引きだけ（RNG非消費）。
         // 比べるストレートも回転効率（issue #2054）を掛けた後＝打者が見ているこの投手のストレートの曲がり。
         var fastballKmh = plan.VelocityKmh / (plan.SpeedRatioOverride ?? _ctx.Pitching.AxisFor(plan.Type).SpeedRatio);
-        var fbSpin = PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
+        var fbSpin = PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, SpinKmh(), FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
         var fb = TrajectoryFeatureTable.LookupFeatures(
             _ctx.Aerodynamics, _ctx.Mound, PitchSpinModel.MovementSpin(fbSpin, SpinEfficiencyPct()), fastballKmh);
         var fbRef = new FastballReference(fb.InducedVerticalBreakM, fb.InducedHorizontalBreakM, fb.FlightTimeSeconds);
@@ -977,8 +977,11 @@ public sealed class AtBatSession
     /// </summary>
     private Core.Vector3D NominalSpin(PitchType type)
         => type == PitchType.Fastball
-            ? PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, 50, PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows)
-            : PitchSpinModel.ForThrower(PitchSpinModel.SpinFor(_ctx.Pitching, type, 50, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
+            ? PitchSpinModel.ForThrower(PitchSpinModel.FastballSpin(_ctx.Pitching, SpinKmh(), 50, PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows)
+            : PitchSpinModel.ForThrower(PitchSpinModel.SpinFor(_ctx.Pitching, SpinKmh(), type, 50, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
+
+    /// <summary>回転数を決める代表の球速[km/h]（issue #2250・<see cref="PitchSpinModel.SpinVelocityKmh"/>）。1球ごとの実球速ではない。</summary>
+    private double SpinKmh() => PitchSpinModel.SpinVelocityKmh(_ctx.Pitching, _pitcher);
 
     /// <summary>この投手のストレートの球威（持っていなければ50）。</summary>
     private int FastballPower()
@@ -1020,7 +1023,7 @@ public sealed class AtBatSession
             }
         }
         return PitchSpinModel.ForThrower(
-            PitchSpinModel.SpinFor(_ctx.Pitching, type, sharpness, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
+            PitchSpinModel.SpinFor(_ctx.Pitching, SpinKmh(), type, sharpness, FastballPower(), PitchDelivery.Of(_pitcher)), _ctx.PitcherThrows);
     }
 
     /// <summary>enum 結果で打席を確定させる（三振/四球）。従来ループの early return と同一。</summary>

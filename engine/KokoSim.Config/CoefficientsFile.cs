@@ -569,10 +569,10 @@ public static class CoefficientsLoader
         public double LeadStraightShareMaxShift { get; set; } = D.LeadStraightShareMaxShift;
         public double LeadPitchWeightMaxExponent { get; set; } = D.LeadPitchWeightMaxExponent;
         public double PitcherSenseLeadWeight { get; set; } = D.PitcherSenseLeadWeight;
-        // 回転数マッピング（設計書15 §0.1 Q12-5, Phase B観測専用の暫定式）
-        public double SpinRpmBase { get; set; } = D.SpinRpmBase;
-        /// <summary>ストレートの球威(Power-50)あたりの回転数傾き（Issue #274）。</summary>
-        public double SpinRpmPerPower { get; set; } = D.SpinRpmPerPower;
+        // 回転数マッピング（設計書02 §2.1・issue #2250: 回転数は代表の球速に比例）
+        public double SpinRpmPerKmh { get; set; } = D.SpinRpmPerKmh;
+        /// <summary>ストレートの球威(Power-50)1あたりの回転数の割合（issue #2250）。</summary>
+        public double SpinPowerRatioPerLevel { get; set; } = D.SpinPowerRatioPerLevel;
         /// <summary>キレ→ストレートからの回転の外れの伸び縮み（issue #911）。</summary>
         public double SharpnessDeviationPerLevel { get; set; } = D.SharpnessDeviationPerLevel;
         // 球種ごとの回転軸・実効回転数倍率（設計書02 §2.1・issue #835）
@@ -616,8 +616,8 @@ public static class CoefficientsLoader
                 LeadStraightShareMaxShift = LeadStraightShareMaxShift,
                 LeadPitchWeightMaxExponent = LeadPitchWeightMaxExponent,
                 PitcherSenseLeadWeight = PitcherSenseLeadWeight,
-                SpinRpmBase = SpinRpmBase,
-                SpinRpmPerPower = SpinRpmPerPower,
+                SpinRpmPerKmh = SpinRpmPerKmh,
+                SpinPowerRatioPerLevel = SpinPowerRatioPerLevel,
                 SharpnessDeviationPerLevel = SharpnessDeviationPerLevel,
                 PitchAxis = PitchAxis is null ? D.PitchAxis : PitchAxis.Select(a => a.ToModel()).ToList(),
                 GearPushVelocityBonusKmh = GearPushVelocityBonusKmh,

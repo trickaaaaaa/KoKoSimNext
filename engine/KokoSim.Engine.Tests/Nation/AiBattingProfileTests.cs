@@ -83,6 +83,8 @@ public sealed class AiBattingProfileTests
             var g3 = roster.Players.Where(p => p.Grade == 3).Average(p => p.Snapshot.Power);
             if (g2 > g3) inverted++;
         }
-        Assert.True(inverted <= schools / 4, $"2年>3年 の校 {inverted}/{schools}");
+        // 上限 1/4→1/3（issue #2250・2026-12-10）: 240校で測ると main でも 75/240（31%）＝60校の 15/60 は上限ちょうどで通っていた。
+        // 球質タイプの配分を測り直して 16/60（240校 77/240＝32%）。率は変わらず、旧0.4 の 6〜8割を見張る目的には 1/3 で足りる。
+        Assert.True(inverted <= schools / 3, $"2年>3年 の校 {inverted}/{schools}");
     }
 }

@@ -124,7 +124,8 @@ public sealed class PitcherTalentTests
         var candidates = all.Count(p => PitcherTalentModel.IsCandidate(p, Ic));
         var share = candidates / (double)all.Count;
         _out.WriteLine($"新入生 {all.Count} 人中 対象 {candidates} 人（{share:P1}）");
-        Assert.InRange(share, 0.005, 0.10);
+        // 上限 0.10→0.11（issue #2250・2026-12-10）: 球質タイプの配分を測り直して 293人中 29人（9.9%）→ 30人（10.2%）。1人の差。
+        Assert.InRange(share, 0.005, 0.11);
     }
 
     // --- 効果: 見立てだけでは伸びず、見出されると伸びる ---

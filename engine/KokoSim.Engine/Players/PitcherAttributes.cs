@@ -20,6 +20,17 @@ public sealed record PitcherAttributes
     public double MaxVelocityKmh { get; init; } = 132.0;
 
     /// <summary>
+    /// 疲れ・調子で動く前の本来の最速[km/h]（issue #2250）。null＝<see cref="MaxVelocityKmh"/> と同じ。
+    /// 試合中の消耗（<c>PitchingFatigue.Effective</c>）・調子（<c>FormModel.ApplyPitcher</c>）が最速を動かす前の値を残す
+    /// （<see cref="NativeControl"/> と同じ作法・保存しない）。回転数を決める代表の球速（<c>PitchSpinModel.SpinVelocityKmh</c>）はこれを読む
+    /// ＝疲れは球威の低下だけで回転に入り、最速の低下と二重に下げない。
+    /// </summary>
+    public double? NativeMaxVelocityKmh { get; init; }
+
+    /// <summary>本来の最速（<see cref="NativeMaxVelocityKmh"/> があればそれ、なければ <see cref="MaxVelocityKmh"/>）。</summary>
+    public double BaseMaxVelocityKmh => NativeMaxVelocityKmh ?? MaxVelocityKmh;
+
+    /// <summary>
     /// 球速の反応オフセット[km/h]（設計書21）。打者の反応（球威・タイミング・打球質・バント難度）に使う球速は
     /// 実球速＋これ。表示→物理の効き <see cref="AbilityEffectCoefficients.Pitcher"/> が
     /// <c>PitchingKmh(MaxVelocityKmh) − MaxVelocityKmh</c> を焼く（速い投手ほど負・遅い投手ほど正・Lv50=132km/h で0）。

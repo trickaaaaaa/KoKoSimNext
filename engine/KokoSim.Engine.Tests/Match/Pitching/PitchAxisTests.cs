@@ -71,7 +71,7 @@ public sealed class PitchAxisTests
     public void EachPitchType_MatchesDesignedBreakSign(PitchType type, int expectedVerticalSign, int expectedHorizontalSign)
     {
         var axis = Coeff.AxisFor(type);
-        var rpm = Coeff.SpinRpmBase * axis.RpmScale; // 能力=50相当
+        var rpm = (145.0 * Coeff.SpinRpmPerKmh) * axis.RpmScale; // 能力=50相当
         var spec = new PitchSpec { SpeedKmh = 125, SpinRadPerSec = PitchSpec.SpinFromRpmAndTilt(rpm, axis.TiltDeg) };
         var traj = PitchSimulator.Simulate(spec, Aero, Mound);
 
@@ -90,7 +90,7 @@ public sealed class PitchAxisTests
         PitchTrajectory TrajFor(PitchType type)
         {
             var axis = Coeff.AxisFor(type);
-            var rpm = Coeff.SpinRpmBase * axis.RpmScale;
+            var rpm = (145.0 * Coeff.SpinRpmPerKmh) * axis.RpmScale;
             var spec = new PitchSpec { SpeedKmh = 120, SpinRadPerSec = PitchSpec.SpinFromRpmAndTilt(rpm, axis.TiltDeg) };
             return PitchSimulator.Simulate(spec, Aero, Mound);
         }
@@ -120,7 +120,7 @@ public sealed class PitchAxisTests
         PitchTrajectory TrajFor(PitchType type)
         {
             var axis = Coeff.AxisFor(type);
-            var rpm = Coeff.SpinRpmBase * axis.RpmScale; // 能力=50相当
+            var rpm = (145.0 * Coeff.SpinRpmPerKmh) * axis.RpmScale; // 能力=50相当
             var spec = new PitchSpec { SpeedKmh = speedKmh, SpinRadPerSec = PitchSpec.SpinFromRpmAndTilt(rpm, axis.TiltDeg) };
             return PitchSimulator.Simulate(spec, Aero, Mound);
         }
@@ -151,7 +151,7 @@ public sealed class PitchAxisTests
         PitchTrajectory TrajFor(PitchType type, double kmh)
         {
             var axis = Coeff.AxisFor(type);
-            var rpm = Coeff.SpinRpmBase * axis.RpmScale;
+            var rpm = (145.0 * Coeff.SpinRpmPerKmh) * axis.RpmScale;
             var spec = new PitchSpec { SpeedKmh = kmh, SpinRadPerSec = PitchSpec.SpinFromRpmAndTilt(rpm, axis.TiltDeg) };
             return PitchSimulator.Simulate(spec, Aero, Mound);
         }
@@ -172,7 +172,7 @@ public sealed class PitchAxisTests
         PitchTrajectory Sim(PitchType t, double kmh)
         {
             var axis = Coeff.AxisFor(t);
-            var spec = new PitchSpec { SpeedKmh = kmh, SpinRadPerSec = PitchSpec.SpinFromRpmAndTilt(Coeff.SpinRpmBase * axis.RpmScale, axis.TiltDeg) };
+            var spec = new PitchSpec { SpeedKmh = kmh, SpinRadPerSec = PitchSpec.SpinFromRpmAndTilt((145.0 * Coeff.SpinRpmPerKmh) * axis.RpmScale, axis.TiltDeg) };
             return PitchSimulator.Simulate(spec, Aero, Mound);
         }
         var ratio = Coeff.AxisFor(type).SpeedRatio;
