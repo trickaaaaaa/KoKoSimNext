@@ -283,6 +283,14 @@ public sealed class MatchProgression
     }
 
     /// <summary>
+    /// 決定を決定列へ積む（issue #2275）。いま采配窓（<see cref="IsAtPitchWindow"/>）で止まっているかを
+    /// <see cref="GameDecision.AtPitchWindow"/> に刻む＝再生（<see cref="GameReplay"/>）が同じ時点で当てられる。
+    /// 打席の境界で積んだ決定と、その打席の1球目の窓で積んだ決定はどちらも PitchIndex=0 になるが、
+    /// 間でエンジンが半回の頭の処理（1球指示の予約の破棄など）を挟むので、当てる時点を区別しないと再生がずれる。
+    /// </summary>
+    private void Record(GameDecision d) => _decisions.Add(d with { AtPitchWindow = IsAtPitchWindow });
+
+    /// <summary>
     /// 選手交代の決定を記録し、いま止まっている采配窓の対戦（<see cref="CurrentAtBat"/>）を今の実体に合わせる。
     ///
     /// <para><b>PitchIndex</b>: 打席の頭の窓・打席境界なら 0、打席途中の窓ならその球数（1球采配と同じ数え方）。
@@ -297,7 +305,7 @@ public sealed class MatchProgression
     /// </summary>
     private void RecordSubstitution(GameDecision d)
     {
-        _decisions.Add(d);
+        Record(d);
         _p.ObserveSubstitutions();   // 交代ログ（issue #920）。再生（GameReplay）も同じ位置で積む
         RefreshLiveMatchupAfterSubstitution();
     }
@@ -627,7 +635,7 @@ public sealed class MatchProgression
         bool? asOffense = shownOffenseIsTop is bool shown ? shown == teamIsAway : null;
         var kind = SubstitutionCommands.CallTimeout(_p, teamIsAway, idx >= 0 ? idx : null, asOffense);
         if (kind == 0) return PlayerTimeoutResult.Unavailable;
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.Timeout, teamIsAway, BenchIndex: 0,
+        Record(new GameDecision(_confirmed, GameDecisionKind.Timeout, teamIsAway, BenchIndex: 0,
             TargetIndex: idx, PitchIndex: PendingPitchIndex, AsOffense: asOffense));
         return kind == 1 ? PlayerTimeoutResult.Offense : PlayerTimeoutResult.Defense;
     }
@@ -648,7 +656,7 @@ public sealed class MatchProgression
     public void SetPitchBattingOverride(bool offenseIsAway, PitchBattingOverride? battingOverride)
     {
         _p.OffenseOf(offenseIsAway).SetPendingPitchBattingOverride(battingOverride);
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.PitchBattingOverride, offenseIsAway, BenchIndex: 0,
+        Record(new GameDecision(_confirmed, GameDecisionKind.PitchBattingOverride, offenseIsAway, BenchIndex: 0,
             Batting: battingOverride, PitchIndex: PendingPitchIndex));
     }
 
@@ -672,7 +680,7 @@ public sealed class MatchProgression
         DefenseDepth? infield = null, DefenseDepth? outfield = null, bool? buntShift = null)
     {
         _p.OffenseOf(!offenseIsAway).SetPendingPitchDefenseOverride(policy, gear, infield, outfield, buntShift);
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.PitchDefenseOverride, offenseIsAway, BenchIndex: 0,
+        Record(new GameDecision(_confirmed, GameDecisionKind.PitchDefenseOverride, offenseIsAway, BenchIndex: 0,
             Policy: policy, Gear: gear, Infield: infield, Outfield: outfield, PitchIndex: PendingPitchIndex,
             BuntShift: buntShift));
     }
@@ -685,7 +693,7 @@ public sealed class MatchProgression
     public void SetBattingApproach(bool offenseIsAway, BattingApproach approach)
     {
         _p.OffenseOf(offenseIsAway).SetBattingApproach(approach);
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.BattingApproach, offenseIsAway, BenchIndex: 0,
+        Record(new GameDecision(_confirmed, GameDecisionKind.BattingApproach, offenseIsAway, BenchIndex: 0,
             Approach: approach, PitchIndex: PendingPitchIndex));
     }
 
@@ -697,7 +705,7 @@ public sealed class MatchProgression
         DefenseDepth? infield, DefenseDepth? outfield)
     {
         _p.OffenseOf(teamIsAway).SetStandingDefense(policy, gear, infield, outfield);
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.StandingDefense, !teamIsAway, BenchIndex: 0,
+        Record(new GameDecision(_confirmed, GameDecisionKind.StandingDefense, !teamIsAway, BenchIndex: 0,
             Policy: policy, Gear: gear, Infield: infield, Outfield: outfield, PitchIndex: PendingPitchIndex));
     }
 
@@ -709,7 +717,7 @@ public sealed class MatchProgression
     public void SetPitchAround(bool teamIsAway, bool on)
     {
         _p.OffenseOf(teamIsAway).SetPitchAround(on);
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.PitchAround, !teamIsAway, BenchIndex: 0,
+        Record(new GameDecision(_confirmed, GameDecisionKind.PitchAround, !teamIsAway, BenchIndex: 0,
             On: on, PitchIndex: PendingPitchIndex));
     }
 
@@ -724,7 +732,7 @@ public sealed class MatchProgression
     public void SetIntentionalWalk(bool teamIsAway, bool on = true)
     {
         _p.OffenseOf(teamIsAway).SetPendingIntentionalWalk(on);
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.IntentionalWalk, !teamIsAway, BenchIndex: 0,
+        Record(new GameDecision(_confirmed, GameDecisionKind.IntentionalWalk, !teamIsAway, BenchIndex: 0,
             On: on, PitchIndex: PendingPitchIndex));
     }
 
@@ -736,7 +744,7 @@ public sealed class MatchProgression
     public void SetPitchout(bool teamIsAway, bool on = true)
     {
         _p.OffenseOf(teamIsAway).SetPendingPitchout(on);
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.Pitchout, !teamIsAway, BenchIndex: 0,
+        Record(new GameDecision(_confirmed, GameDecisionKind.Pitchout, !teamIsAway, BenchIndex: 0,
             On: on, PitchIndex: PendingPitchIndex));
     }
 
@@ -747,7 +755,7 @@ public sealed class MatchProgression
     public void SetOffensiveSign(bool offenseIsAway, OffensiveSign? sign)
     {
         _p.OffenseOf(offenseIsAway).SetPendingOffensiveSign(sign);
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.OffensiveSign, offenseIsAway, BenchIndex: 0,
+        Record(new GameDecision(_confirmed, GameDecisionKind.OffensiveSign, offenseIsAway, BenchIndex: 0,
             Sign: sign, PitchIndex: PendingPitchIndex));
     }
 
@@ -758,7 +766,7 @@ public sealed class MatchProgression
     public void SetStealAttempt(bool offenseIsAway, StartType? start, StealTarget target = StealTarget.Second)
     {
         _p.OffenseOf(offenseIsAway).SetPendingSteal(start, target);
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.StealAttempt, offenseIsAway, BenchIndex: 0,
+        Record(new GameDecision(_confirmed, GameDecisionKind.StealAttempt, offenseIsAway, BenchIndex: 0,
             Start: start, StealTarget: target, PitchIndex: PendingPitchIndex));
     }
 
@@ -984,7 +992,7 @@ public sealed class MatchProgression
         var brain = new AiTacticsBrain(AiProfile.Delegated(managerTacticalSense, tierRank));
         _p.OffenseOf(managerIsAway).OverrideTactics(brain);
         // 決定列へ積む＝保存した試合の再生（GameReplay）が委任の始まりを同じ位置で再現する。
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.DelegateToAi, managerIsAway,
+        Record(new GameDecision(_confirmed, GameDecisionKind.DelegateToAi, managerIsAway,
             BenchIndex: tierRank, PitchIndex: PendingPitchIndex, TargetIndex: managerTacticalSense));
         return DrainToEnd();
     }
@@ -1112,7 +1120,7 @@ public sealed class MatchProgression
     {
         _p.ForceNext(outcome);
         // 決定列へも積む＝シーク・トークン復元（再生し直し）で予約が落ちない（issue #1285）。
-        _decisions.Add(new GameDecision(_confirmed, GameDecisionKind.ForcedOutcome, false, BenchIndex: 0,
+        Record(new GameDecision(_confirmed, GameDecisionKind.ForcedOutcome, false, BenchIndex: 0,
             PitchIndex: PendingPitchIndex, Forced: outcome));
     }
 

@@ -73,7 +73,11 @@ public sealed record GameDecision(
     // ForcedOutcome 専用（設計書17 §6.1・issue #1285）: 予約した強制発動。復元・シークで落ちないよう決定列へ積む。
     Debugging.ForcedOutcome? Forced = null,
     // PitchDefenseOverride のバントシフト（issue #1473）。null＝指示なし（古い決定列）。
-    bool? BuntShift = null);
+    bool? BuntShift = null,
+    // 采配窓（AdvancePitch が Pitch を返した直後）で積んだか（issue #2275）。PitchIndex=0 は「打席の境界」と
+    // 「その打席の1球目の窓」の両方を指し、間に半回の頭の処理（予約の破棄・守備固めなど）が挟まるので、
+    // 再生はこれで当てる時点を分ける。false＝境界（古い決定列も境界として読む＝従来どおり）。
+    bool AtPitchWindow = false);
 
 public enum GameDecisionKind
 {
@@ -204,21 +208,21 @@ public static class GameReplay
         var decisionsByStep = IndexDecisions(save.Decisions);
         var paIndex = 0;
         var pitchIndex = 0;
-        ApplyDecisionsBefore(p, decisionsByStep, paIndex, pitchIndex); // 打席頭（call#1より前）
+        ApplyDecisionsBefore(p, decisionsByStep, paIndex, pitchIndex, atPitchWindow: false); // 打席頭（call#1より前）
         var exhausted = false;
         while (paIndex < save.ConfirmedPlateAppearances)
         {
             if (!e.MoveNext()) { exhausted = true; break; } // 試合が先に終わっていた（保存ステップ数が過大）→ そこで打ち切り
             if (e.Current.Kind == GameStepKind.Pitch)
             {
-                ApplyDecisionsBefore(p, decisionsByStep, paIndex, pitchIndex); // 増分前＝この窓が指す球への予約
+                ApplyDecisionsBefore(p, decisionsByStep, paIndex, pitchIndex, atPitchWindow: true); // 増分前＝この窓が指す球への予約
                 pitchIndex++;
             }
             else
             {
                 paIndex++;
                 pitchIndex = 0;
-                ApplyDecisionsBefore(p, decisionsByStep, paIndex, pitchIndex);
+                ApplyDecisionsBefore(p, decisionsByStep, paIndex, pitchIndex, atPitchWindow: false);
             }
         }
 
@@ -233,10 +237,10 @@ public static class GameReplay
                 // 保存球数が実際の打席の球数を超えていた（壊れたセーブ）→ 打席確定として受け止めて打ち切る。
                 paIndex++;
                 pitchIndex = 0;
-                ApplyDecisionsBefore(p, decisionsByStep, paIndex, pitchIndex);
+                ApplyDecisionsBefore(p, decisionsByStep, paIndex, pitchIndex, atPitchWindow: false);
                 break;
             }
-            ApplyDecisionsBefore(p, decisionsByStep, paIndex, pitchIndex);
+            ApplyDecisionsBefore(p, decisionsByStep, paIndex, pitchIndex, atPitchWindow: true);
             pitchIndex++;
         }
         return new ResumedGame(p, e);
@@ -255,15 +259,30 @@ public static class GameReplay
         return map;
     }
 
+    /// <param name="atPitchWindow">
+    /// 采配窓（Pitch のステップ）で当てるか。false＝打席の境界（前の打席が確定した直後・試合の頭）。
+    /// 境界では窓で積んだ決定（<see cref="GameDecision.AtPitchWindow"/>）を当てずに残し、同じ鍵の窓で当てる
+    /// （issue #2275）。境界から1球目の窓までの間にエンジンは半回の頭の処理（1球指示の予約の破棄
+    /// ＝<c>GameEngine</c> の半回頭・守備固めなど）を挟むので、窓で押した予約を境界で当てると半回の頭で消える。
+    /// </param>
     private static void ApplyDecisionsBefore(
-        GameProgress p, Dictionary<(int AtStep, int PitchIndex), List<GameDecision>> byStep, int step, int pitchIndex)
+        GameProgress p, Dictionary<(int AtStep, int PitchIndex), List<GameDecision>> byStep, int step, int pitchIndex,
+        bool atPitchWindow)
     {
         var key = (step, pitchIndex);
         if (!byStep.TryGetValue(key, out var list)) return;
         // 適用後は取り除く: PitchIndex=0 は「打席頭」と「1球目のPitch窓」の両方から辿り着き得るため
-        // （どちらのタイミングで適用しても消費側には同じ効果だが、PinchHit は二重適用が禁物）、
-        // 一度適用した鍵への再訪問を安全な no-op にする。
-        byStep.Remove(key);
+        // （PinchHit は二重適用が禁物）、一度適用した決定への再訪問を安全な no-op にする。
+        // 境界では窓の決定だけ残す（積んだ順は「境界の決定→窓の決定」なので、分けても並び順は崩れない）。
+        if (!atPitchWindow && list.Exists(d => d.AtPitchWindow))
+        {
+            byStep[key] = list.FindAll(d => d.AtPitchWindow);
+            list = list.FindAll(d => !d.AtPitchWindow);
+        }
+        else
+        {
+            byStep.Remove(key);
+        }
         foreach (var d in list)
         {
             switch (d.Kind)

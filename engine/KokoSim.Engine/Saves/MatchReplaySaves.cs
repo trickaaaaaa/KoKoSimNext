@@ -355,6 +355,7 @@ internal static class MatchReplaySaves
         if (d.On) o.Add("on", true);
         if (d.AsOffense is { } ao) o.Add("asOff", ao);
         if (d.BuntShift is { } bs) o.Add("bunt", bs);
+        if (d.AtPitchWindow) o.Add("win", true);
         return o;
     }
 
@@ -374,7 +375,8 @@ internal static class MatchReplaySaves
         Outfield: o.Has("outfield") ? EnumJson.Read<DefenseDepth>(o.Str("outfield")) : null,
         On: o.Has("on") && o.Bool("on"),
         AsOffense: o.Has("asOff") ? o.Bool("asOff") : null,
-        BuntShift: o.Has("bunt") ? o.Bool("bunt") : null);
+        BuntShift: o.Has("bunt") ? o.Bool("bunt") : null,
+        AtPitchWindow: o.Has("win") && o.Bool("win"));
 
     private static JsonArray Row(params JsonValue[] items)
     {

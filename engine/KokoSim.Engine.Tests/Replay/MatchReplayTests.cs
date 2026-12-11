@@ -209,6 +209,45 @@ public sealed class MatchReplayTests
         _output.WriteLine($"JSON {MatchReplaySaves.ToJson(Book(record)).ToString().Length} chars, decisions {record.Decisions.Count}");
     }
 
+    /// <summary>
+    /// 采配窓で毎球押した予約（自校が守る回はバントシフト・攻める回は走者がいればバント）も、記録から同じ試合に
+    /// 解き直せ、セーブを往復しても「窓で押した」印が落ちない（issue #2275）。半回の1球目の窓で押した予約は
+    /// 打席の境界で当てると半回の頭で捨てられるので、印が落ちると再生がずれる。
+    /// </summary>
+    [Theory]
+    [InlineData(7UL)]    // 7・17 は直す前にずれていたシード（窓の印を無視すると赤）
+    [InlineData(17UL)]
+    public void LiveMatchWithPerPitchReservations_ReplaysToTheSameGame_BeforeAndAfterSaving(ulong seed)
+    {
+        var own = OwnTeam(seed);
+        var opp = OpponentTeam(seed, out var brain);
+        var ctx = new GameContext { CaptureTimelines = true, CapturePitches = true, Weather = WeatherModel.Base };
+        var prog = new MatchProgression(own, opp, ctx, new Xoshiro256Random(seed).Fork(2));
+        var res = prog.AdvancePitch();
+        for (var guard = 0; res != AdvancePitchResult.Finished && guard < 5000; guard++)
+        {
+            if (res == AdvancePitchResult.Pitch && prog.CurrentAtBat is { } at)
+            {
+                if (at.IsTop && (at.BaseFirst || at.BaseSecond)) prog.SetPitchBattingOverride(true, PitchBattingOverride.Bunt);
+                if (!at.IsTop) prog.SetPitchDefenseOverride(false, null, null, buntShift: true);
+            }
+            res = prog.AdvancePitch();
+        }
+        Assert.Equal(AdvancePitchResult.Finished, res);
+        var original = prog.BuildResult();
+
+        var inputs = prog.CaptureReplayInputs()!;
+        Assert.Contains(inputs.Decisions, d => d.AtPitchWindow && d.PitchIndex == 0);
+        var record = MatchReplayFactory.Create(inputs, awayBrain: null, homeBrain: brain, original,
+            NotableReason.OwnSchool, awaySchoolId: 1, homeSchoolId: 931)!;
+        var expected = GameResultDigest.Sha256Of(original);
+
+        Assert.Equal(expected, GameResultDigest.Sha256Of(MatchReplayer.Replay(record)!));
+        var restored = Roundtrip(record);
+        Assert.Equal(record.Decisions, restored.Decisions);
+        Assert.Equal(expected, GameResultDigest.Sha256Of(MatchReplayer.Replay(restored)!));
+    }
+
     private static MatchReplayBook Book(params MatchReplayRecord[] rs)
     {
         var b = new MatchReplayBook();

@@ -333,16 +333,24 @@ public sealed class PlayerSignsAndShiftTests
         if (shift) p.SetPitchDefenseOverride(true, null, null, buntShift: true);
     }
 
+    /// <summary>
+    /// バントシフト＋バントのサインを毎球予約した試合が、セーブ（決定列）から1ビットも同じに解き直せる（issue #2275）。
+    /// 固定シード1つだと際どい球の判定（#2072）などで乱数の流れが変わるたびに見逃すので、シードを振って見る
+    /// （直す前は 3・9・14 がずれていた＝半回の1球目の窓で押したシフトが、再生では半回の頭で捨てられていた）。
+    /// </summary>
     [Fact]
     public void BuntShift_ReproducesViaSaveRestore()
     {
-        // シードは際どい球の判定（#2072）で乱数の流れが変わったので 3→1 に選び直した。
-        // 注: バントシフト＋バントのサインで一部のシード（基準のコミットで 5・9・16、#2072 で 3・9・14）は再現がずれる＝既存の不具合（別 issue）。
-        var prog = NewGame(1);
-        var direct = PlayPitchwise(prog, (p, at) => BuntAgainst(p, at, shift: true));
-        var save = prog.Save();
-        Assert.Contains(save.Decisions, d => d.Kind == GameDecisionKind.PitchDefenseOverride && d.BuntShift == true);
-        Assert.Equal(Sha(direct), RestoredSha(save));
+        var mismatched = new List<ulong>();
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var prog = NewGame(seed);
+            var direct = PlayPitchwise(prog, (p, at) => BuntAgainst(p, at, shift: true));
+            var save = prog.Save();
+            Assert.Contains(save.Decisions, d => d.Kind == GameDecisionKind.PitchDefenseOverride && d.BuntShift == true);
+            if (Sha(direct) != RestoredSha(save)) mismatched.Add(seed);
+        }
+        Assert.True(mismatched.Count == 0, $"保存から解き直すと結果がずれるシード: {string.Join(",", mismatched)}");
     }
 
     // ── セーフティバント ──
