@@ -152,6 +152,7 @@ public sealed record PitchingCoefficients
     // === 回転のマッピング（設計書02 §2.1・設計書15 Phase E。式は PitchSpinModel に集約） ===
     // Issue #274: 球種分岐で有効軸を切り替える。issue #2250: 回転数は球速に比例させる（2026-12-10 オーナー決定 案A）。
     //   ストレート: 代表の球速v（本来の最速−毎球の平均の落ち）× SpinRpmPerKmh × (1 + (Power−50) × SpinPowerRatioPerLevel)
+    //               issue #2263: v と回転数の両方を上の端でなめらかに頭打ちにする（SpinVelocityCap*・FastballRpmCap*）
     //   変化球:     球種の基準回転＝v × SpinRpmPerKmh × rpm_scale。キレ(Sharpness) → ストレートからの回転の外れ（ベクトル）を
     //               g = 1 + (Sharpness−50)×SharpnessDeviationPerLevel 倍（issue #911・2026-11-14 監督決定「キレ＝ストレートからの回転の外れの大きさ」）
     /// <summary>
@@ -164,6 +165,22 @@ public sealed record PitchingCoefficients
     /// （MLB の同じ球速の中の散らばり σ1.5/24.3≈±6% とほぼ同じ）。145km/h では今までの 6rpm/能力1 と同じ。
     /// </summary>
     public double SpinPowerRatioPerLevel { get; init; } = 0.00273;
+    /// <summary>
+    /// ストレートの回転数の頭打ち①：回転数を決める代表の球速の膝[km/h]（issue #2263・2026-12-11 オーナー決定 案H）。
+    /// 代表の球速 v がこれを超えた分は <see cref="SpinVelocityCapWidthKmh"/> でなめらかに寝かせる
+    /// （<c>knee + w·(1−exp(−(v−knee)/w))</c>・膝で傾き1・上限 knee+w）。140＋5＝代表の球速145（最速およそ149km/h）で回転が増えなくなり、
+    /// それより速い投手は回転数÷球速が下がる＝ホップが少し小さくなる。0以下＝無効。変化球の基準回転には掛けない（効かなかった・#2263 の表）。
+    /// </summary>
+    public double SpinVelocityCapKneeKmh { get; init; } = 140.0;
+    /// <summary>頭打ち①の幅[km/h]（膝の上に最大でこれだけ伸びる・issue #2263）。</summary>
+    public double SpinVelocityCapWidthKmh { get; init; } = 5.0;
+    /// <summary>
+    /// ストレートの回転数の頭打ち②：回転数（球威込み・rpm_scale の前）の膝[rpm]（issue #2263・案H）。超えた分は
+    /// <see cref="FastballRpmCapWidthRpm"/> でなめらかに寝かせる（上限 2200＋200＝2400rpm）。球速と球威が両方高い投手だけに効く。0以下＝無効。
+    /// </summary>
+    public double FastballRpmCapKneeRpm { get; init; } = 2200.0;
+    /// <summary>頭打ち②の幅[rpm]（issue #2263）。</summary>
+    public double FastballRpmCapWidthRpm { get; init; } = 200.0;
     /// <summary>
     /// 変化球: キレ(Sharpness−50)1あたりの「ストレートからの回転の外れ」の伸び縮み（issue #911・<see cref="PitchSpinModel"/>）。
     /// 回転ベクトル＝ストレート＋g×(球種の基準回転−ストレート)、g＝1＋(キレ−50)×これ（下限0）。

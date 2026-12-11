@@ -11,7 +11,7 @@ namespace KokoSim.Engine.Match.Pitching;
 /// 2026-12-10 オーナー決定 案A）。1球ごとの実球速ではなく投手ごとの値＝選手分析の回転数（E2）と判定が同じ回転から出る。</para>
 ///
 /// <para>ストレート: 球威(Power) → 回転数 <c>v×SpinRpmPerKmh×(1+(Power−50)×SpinPowerRatioPerLevel)</c>（×ストレートの rpm_scale）、
-/// 回転軸はストレートの tilt。</para>
+/// 回転軸はストレートの tilt。上の端は v と回転数の両方をなめらかに頭打ちにする（issue #2263・<see cref="FastballRpm"/>）。</para>
 ///
 /// <para>変化球: <b>キレ＝ストレートからの回転の外れの大きさ</b>（2026-11-14 監督決定）。
 /// 球種の基準回転（キレ50の回転＝<c>v×SpinRpmPerKmh×rpm_scale</c>・球種の tilt）と、その投手のストレートの回転との差
@@ -33,9 +33,28 @@ public static class PitchSpinModel
     public static double SpinVelocityKmh(PitchingCoefficients c, PitcherAttributes pitcher)
         => pitcher.BaseMaxVelocityKmh - c.VelocityDropMeanKmh;
 
-    /// <summary>ストレートの回転数[rpm]（rpm_scale を掛ける前）＝v×SpinRpmPerKmh×(1+(球威−50)×SpinPowerRatioPerLevel)（issue #2250）。</summary>
+    /// <summary>
+    /// ストレートの回転数[rpm]（rpm_scale を掛ける前）＝v'×SpinRpmPerKmh×(1+(球威−50)×SpinPowerRatioPerLevel)（issue #2250）を、
+    /// さらに回転数の膝（<see cref="PitchingCoefficients.FastballRpmCapKneeRpm"/>）で頭打ちにした値（issue #2263）。
+    /// v' は代表の球速を膝（<see cref="PitchingCoefficients.SpinVelocityCapKneeKmh"/>）で頭打ちにした値。どちらも膝より下は恒等。
+    /// </summary>
     public static double FastballRpm(PitchingCoefficients c, double spinKmh, int power)
-        => spinKmh * c.SpinRpmPerKmh * (1.0 + (power - 50) * c.SpinPowerRatioPerLevel);
+    {
+        var v = Saturate(spinKmh, c.SpinVelocityCapKneeKmh, c.SpinVelocityCapWidthKmh);
+        var rpm = v * c.SpinRpmPerKmh * (1.0 + (power - 50) * c.SpinPowerRatioPerLevel);
+        return Saturate(rpm, c.FastballRpmCapKneeRpm, c.FastballRpmCapWidthRpm);
+    }
+
+    /// <summary>
+    /// なめらかな頭打ち（issue #2263）: <paramref name="x"/> ≤ 膝は恒等、超えた分は <c>knee + w·(1−exp(−(x−knee)/w))</c>
+    /// （膝で傾き1＝つなぎ目に折れが無い・上限 knee+w）。膝0以下＝無効（恒等）、幅0以下＝膝で切る。
+    /// </summary>
+    public static double Saturate(double x, double knee, double width)
+    {
+        if (knee <= 0.0 || x <= knee) return x;
+        if (width <= 0.0) return knee;
+        return knee + width * (1.0 - System.Math.Exp(-(x - knee) / width));
+    }
 
     /// <summary>ストレートの回転ベクトル[rad/s]（代表の球速 <paramref name="spinKmh"/>・球威 <paramref name="power"/> から）。
     /// <paramref name="delivery"/> の投法が Sidearm なら回転軸を <see cref="TiltForStyle"/> で寄せ、回転軸の癖を足す（既定＝上手投げ・癖0は恒等）。</summary>

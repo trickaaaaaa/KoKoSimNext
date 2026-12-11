@@ -86,7 +86,7 @@ public sealed record PitcherArchetypeCoefficients
     /// 剛腕がバランス型より強くなった（Lv68 で −0.07〜−0.21）。オーナー決定（2026-11-15）「平均すると少し弱い」に戻すため +3 へ
     /// （実測 1200試合: 剛腕−バランス型 Lv55 +0.15・Lv68 +0.15・Lv80 +0.54。球速 +30・荒れ球はそのまま＝三振の山は残る）。
     /// </summary>
-    public double FlamethrowerPitchRank { get; init; } = 3;   // 3→30: issue #1988 ／ 30→3: issue #2250（球速の効きが上がり剛腕が強くなりすぎた）
+    public double FlamethrowerPitchRank { get; init; } = 28;   // 3→30: issue #1988 ／ 30→3: issue #2250 ／ 3→28: issue #2263（回転数の頭打ちで剛腕だけ弱くなった分を戻す）
 
     // --- 精密機械: 球は遅いが四球をほとんど出さない（issue #908。実戦の失点が他の型と揃うよう実測で校正） ---
     public double PinpointVelocity { get; init; } = -18;  // issue #2250: −24→−18
