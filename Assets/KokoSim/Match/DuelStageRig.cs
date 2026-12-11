@@ -5359,12 +5359,14 @@ namespace KokoSim.Unity.Match
         /// <param name="fromSpeed">退場側を実時間1秒あたり何クリップ秒進めるか（0＝止める）。0 より大きいと退場側を
         /// 止めずに回す＝走りの足を回したまま次の収録へ移る（issue #2243）。グラフは入場側の倍率（<see cref="Actor.Speed"/>）で
         /// 進むので、呼び元は入場側の倍率を決めてから <see cref="SetFadeFromSpeed"/> で合わせ直すこと。</param>
+        /// <param name="fromOverride">退場させるクリップを今のクリップの代わりに指定する（頭から回す。issue #2243＝守備ビューへ
+        /// 切り替わった直後で、まだ走りの段が付いていない野手を走りから捕球へ移す）。null＝今のクリップ。</param>
         private static void CrossfadeActorToClip(Actor a, AnimationClip clip, float seekTo, float endAt,
-            float seconds, float fromSpeed = 0f)
+            float seconds, float fromSpeed = 0f, AnimationClip fromOverride = null)
         {
             if (a == null || clip == null || a.Go == null || !a.Graph.IsValid()) return;
-            var fromClip = a.Clip;
-            float fromTime = fromClip == null ? 0f : Mathf.Clamp(a.Time, 0f, fromClip.length - 0.001f);
+            var fromClip = fromOverride != null ? fromOverride : a.Clip;
+            float fromTime = fromOverride != null || fromClip == null ? 0f : Mathf.Clamp(a.Time, 0f, fromClip.length - 0.001f);
             SetActorClip(a, clip, seekTo, endAt);
             if (seconds <= 0f || fromClip == null || fromClip == clip) return;
 

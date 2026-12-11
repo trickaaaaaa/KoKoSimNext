@@ -129,18 +129,9 @@ namespace KokoSim.Unity.Match
             float fdt = float.IsNaN(tr.PrevT) ? 0f : t - tr.PrevT;
             if (fdt > 1e-5f && tr.HaveRoot)
             {
-                var cs = a.Clip != null ? a.Clip.averageSpeed : Vector3.zero;
-                // クロスフェード中は入場側をその重みぶん、退場側（止めていれば 0）を残りの重みぶん足す
                 bool fading = a.FadeRemaining > 0f && a.FadeDuration > 1e-4f;
-                float w = 1f;
-                if (fading)
-                {
-                    float u = Mathf.Clamp01(1f - a.FadeRemaining / a.FadeDuration);
-                    w = u * u * (3f - 2f * u);
-                }
-                var fs = fading && a.FadeFromClip != null ? a.FadeFromClip.averageSpeed : Vector3.zero;
-                float runFeet = (1f - w) * new Vector2(fs.x, fs.z).magnitude * a.FadeFromSpeed * fdt;
-                float feet = w * new Vector2(cs.x, cs.z).magnitude * Mathf.Abs(a.Speed) * fdt + runFeet;
+                float feet = FeetSpeedOf(a, out float w, out float runV) * fdt;
+                float runFeet = runV * fdt;
                 float body = (root - (t <= tr.TCatch + 1e-4f ? tr.RootPrev : tr.BodyAtCatchPrev)).magnitude;
                 if (t <= tr.TCatch + 1e-4f)
                 {
@@ -334,6 +325,36 @@ namespace KokoSim.Unity.Match
                 tr.FadeFeet + tr.CatFeet > 1e-3f ? (tr.FadeBody + tr.CatBody) / (tr.FadeFeet + tr.CatFeet) : float.NaN,
                 tr.CatFeetLocal > 1e-3f ? (tr.FadeBody + tr.CatBody) / tr.CatFeetLocal : float.NaN, tr.CatFrames,
                 tr.CatClip0, tr.CatClip1));
+        }
+
+        /// <summary>
+        /// いまの足の運びの速さ[m/s]＝流しているクリップの根の平均の速さ×倍率（issue #2243）。クロスフェード中は入場側を
+        /// その重み <paramref name="w"/> ぶん、退場側（止めていれば 0）を残りの重みぶん足す（<paramref name="runV"/> が退場側の分）。
+        /// 体の移動の速さと比べて 1 に近いほど足が地面に付いて見える。撮影の実測とテストが同じ式で見る。
+        /// </summary>
+        private static float FeetSpeedOf(Actor a, out float w, out float runV)
+        {
+            w = 1f;
+            runV = 0f;
+            if (a == null) return 0f;
+            var cs = a.Clip != null ? a.Clip.averageSpeed : Vector3.zero;
+            if (a.FadeRemaining > 0f && a.FadeDuration > 1e-4f)
+            {
+                float u = Mathf.Clamp01(1f - a.FadeRemaining / a.FadeDuration);
+                w = u * u * (3f - 2f * u);
+                var fs = a.FadeFromClip != null ? a.FadeFromClip.averageSpeed : Vector3.zero;
+                runV = (1f - w) * new Vector2(fs.x, fs.z).magnitude * a.FadeFromSpeed;
+            }
+            return w * new Vector2(cs.x, cs.z).magnitude * Mathf.Abs(a.Speed) + runV;
+        }
+
+        /// <summary>EditMode テスト用（issue #2243）: その野手のいまの足の運びの速さ[m/s]（<see cref="FeetSpeedOf"/>）と、体の位置（stage-local の水平）。</summary>
+        internal (float FeetMps, Vector2 Body) FielderFeetForTest(FieldPosition pos)
+        {
+            var a = FielderActor(pos);
+            if (a == null || a.Go == null) return (0f, Vector2.zero);
+            var p = StagePos(a);
+            return (FeetSpeedOf(a, out _, out _), new Vector2(p.x, p.z));
         }
 
         private static readonly Dictionary<AnimationClip, (AnimationCurve X, AnimationCurve Z, float Scale)> _scdRootCurves = new();
