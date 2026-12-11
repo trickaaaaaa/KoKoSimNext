@@ -223,10 +223,17 @@ namespace KokoSim.Unity.Shell
         public static Team BuildOpponentTeam(School opponent) => BuildOpponentTeam(opponent, aceRest: null);
 
         /// <summary>
-        /// <paramref name="aceRest"/> 付きの内部版。展望（<see cref="MatchPreview.MatchPreviewState"/>）は
-        /// 引数なしの公開版を使い続けるため常時エース先発のまま＝「展望の先発は当日と異なることがある」を
-        /// 表記変更なしで許容する仕様（OPEN-QUESTIONS Q16 論点(c), 2026-07-21確定）。実際の試合解決
-        /// （<see cref="Resolve"/>/<see cref="BeginLive"/>）だけがエース温存判断（issue #42）を反映する。
+        /// 大会の次戦の文脈（<c>ITournamentRunner.PeekNextMatchContext</c>）付きの公開版（issue #2279）。試合開始前の画面
+        /// （オーダー交換）が使う。<see cref="Resolve"/>/<see cref="BeginLive"/> と同じエース温存の判断（issue #42）を通すので、
+        /// 画面の相手の先発・打順が実際の試合と必ず一致する。<paramref name="context"/> が null（練習試合）ならエース先発。
+        /// </summary>
+        public static Team BuildOpponentTeam(School opponent, TournamentMatchContext context, Tier managerTier)
+            => BuildOpponentTeam(opponent, AceRestContext.From(context, managerTier));
+
+        /// <summary>
+        /// <paramref name="aceRest"/> 付きの内部版。引数なしの公開版（日の先の大会展望など）は常時エース先発のまま＝
+        /// 「展望の先発は当日と異なることがある」を許容する仕様（OPEN-QUESTIONS Q16 論点(c), 2026-07-21確定）。
+        /// 試合開始前の画面（オーダー交換）は Q16 (c) の対象外で、文脈付きの公開版で実際と一致させる（issue #2279）。
         /// </summary>
         private static Team BuildOpponentTeam(School opponent, AceRestContext? aceRest)
         {

@@ -119,7 +119,12 @@ namespace KokoSim.Unity.MatchPreview
             v.Own = BuildSide(NationService.ManagerSchoolName, managerIsAway ? "先攻" : "後攻", ownTeam,
                 TeamStrengthProfile.Compute(RosterService.Active, Coeff));
 
-            var oppTeam = PlayerMatchResolver.BuildOpponentTeam(opponent);
+            // オーダー交換は実際の試合と同じ相手を出す（issue #2279）。大会戦は次戦の文脈（台帳・試合日・温存の塩）を
+            // 覗いて、Resolve/BeginLive と同じエース温存の判断で組む。練習試合は文脈なし＝エース先発（実際も同じ）。
+            var next = practice ? null : runner.PeekNextMatchContext();
+            var oppTeam = next == null
+                ? PlayerMatchResolver.BuildOpponentTeam(opponent)
+                : PlayerMatchResolver.BuildOpponentTeam(opponent, next.Context, next.Manager.Tier);
             v.Opponent = BuildSide(opponent.Name, managerIsAway ? "後攻" : "先攻", oppTeam,
                 ScoutedTeamProfile.Compute(oppTeam, Coeff));
             v.Ready = true;

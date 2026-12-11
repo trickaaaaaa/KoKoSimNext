@@ -491,6 +491,17 @@ public sealed class BlockLeagueRunner : ITournamentRunner
         return _rng.Fork(PlayerStream(_roundIndex, mine.Index));
     }
 
+    /// <inheritdoc/>
+    public NextMatchPeek? PeekNextMatchContext()
+    {
+        if (_nextOpponent is null) return null;
+        var mine = CardsOf(_roundIndex).FirstOrDefault(Involves);
+        if (mine is null) return null;
+        // AdvanceUntilPlayerMatch／ResolveRound が自校カードで組む文脈と同一（塩は Fork のみ＝本流を進めない）。
+        var manager = mine.A.Id == _managerId ? mine.A : mine.B;
+        return new(manager, MatchContextOf(_roundIndex, _schedule.LeagueMatchDay(_roundIndex)));
+    }
+
     /// <summary>第 round 節（0基点）の全カード（ブロック順→ブロック内の組み順）。添字は節の中で0から通し。</summary>
     private List<Card> CardsOf(int round)
     {
