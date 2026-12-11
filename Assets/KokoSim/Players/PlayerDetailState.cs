@@ -74,6 +74,7 @@ namespace KokoSim.Unity.Players
                     AngleDeg = pt.AngleDeg,
                     IsFastball = pt.IsFastball,
                     VeloText = pt.IsFastball ? topVelocityKmh.ToString(CultureInfo.InvariantCulture) : null,
+                    TopKmh = pt.IsFastball ? topVelocityKmh : 0,
                 });
             return list;
         }
