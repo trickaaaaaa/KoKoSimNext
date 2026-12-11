@@ -914,6 +914,56 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>
+        /// 動いたまま捕るゴロで、捕球の収録を流す捕る直前（0.3秒）も足が体に付いていくこと（issue #2243 の続き）。
+        /// 体は engine の位置で 7m/s 前後のまま流れるのに、捕球の収録の根は 1〜2m/s しか進まない。旧は
+        /// ①走りから捕球へ移るクロスフェードの間、退場する走りを止めていた ②捕球の収録を収録の速さ（1倍）で流していた、
+        /// ので、この区間の体の移動は足の運びの約5倍あった（実測 2026-12-11・外野の走りながら掬う3本）。
+        /// 走りはフェードの間も回し、捕球の収録は体の速さへ寄せて速く流す（上限 1.45 倍）。
+        /// </summary>
+        [Test]
+        public void MovingGrounderCatch_FeetKeepUpWithTheBodyBeforeTheCatch()
+        {
+            var rig = Rig;
+            var play = RunThroughPlay(3.8, 4.98);
+            var lf = KokoSim.Engine.Match.Field.FieldPosition.LeftField;
+            rig.BeginFieldPlay(play, 0f);
+            var plan = rig.CatchPlanForTest();
+            Assert.That(plan.Length, Is.GreaterThan(0), "前提: 捕球の予定が組まれた");
+            float tc = plan[0].TCatch;
+            const float step = 1f / 60f;
+            float body = 0f, feet = 0f, runBody = 0f, runFeet = 0f;
+            Vector2 prev = Vector2.zero;
+            bool have = false;
+            for (float t = 0f; t <= tc + 1e-4f; t += step)
+            {
+                rig.SetFieldTime(t);
+                rig.Tick(step);
+                var f = rig.FielderFeetForTest(lf);
+                if (have && t > tc - 0.30f + 1e-4f)
+                {
+                    body += (f.Body - prev).magnitude;
+                    feet += f.FeetMps * step;
+                }
+                else if (have && t > tc - 0.60f)
+                {
+                    runBody += (f.Body - prev).magnitude;
+                    runFeet += f.FeetMps * step;
+                }
+                prev = f.Body;
+                have = true;
+            }
+            rig.EndFieldPlay();
+            Assert.That(runBody / Mathf.Max(1e-3f, runFeet), Is.InRange(0.8f, 1.25f),
+                $"前提: 走りの段では体と足が合っている（体 {runBody:F2}m・足 {runFeet:F2}m）");
+            Assert.That(body, Is.GreaterThan(1.5f), $"前提: 捕る直前も体が流れている（{body:F2}m）");
+            float ratio = body / Mathf.Max(1e-3f, feet);
+            TestContext.WriteLine($"走り {runBody:F2}m/{runFeet:F2}m・捕る直前 {body:F2}m/{feet:F2}m（{ratio:F2} 倍）");
+            // 実測（2026-12-11）: 直した後 1.64 倍／走りを止めて 1 倍で流す旧 5.47 倍／倍率だけ外す 1.84 倍／フェード 0.12 秒 1.95 倍
+            Assert.That(ratio, Is.LessThan(2.5f),
+                $"捕る0.3秒前→捕球で体が {body:F2}m 動くのに足は {feet:F2}m（{ratio:F2} 倍）＝捕球の収録の上で体が滑る");
+        }
+
+        /// <summary>
         /// 捕球と同時に投げ始める送球（握り替えの窓が短い）で、捕ったコマに球が投げる手へ跳ばないこと（F）。
         /// 送球の収録は捕球のコマから流れ、球は描かれている投げる手に付くので、旧は捕ったコマで球が約1m跳んだ。
         /// </summary>

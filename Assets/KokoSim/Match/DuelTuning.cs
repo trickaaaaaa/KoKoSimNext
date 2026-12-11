@@ -392,6 +392,18 @@ namespace KokoSim.Unity.Match
         /// <summary>スクショ用（issue #2243 の見比べ）: 真にすると走りながら掬った外野手を捕った後も捕球の収録のまま運ぶ（D の前）。</summary>
         public static bool RunThroughHandbackOffForCapture;
 
+        /// <summary>
+        /// スクショ用（issue #2243 の見比べ）: 真にすると動いたまま捕るゴロの足合わせ（捕球の収録を体の速さへ寄せて速く流す・
+        /// 走りの足を回したまま捕球の収録へ移る）を切る＝直す前の絵。
+        /// </summary>
+        public static bool MovingCatchFootSyncOffForCapture;
+
+        /// <summary>スクショ用（issue #2243 の見比べ）: 動いたまま捕るゴロの捕球の収録の倍率の上限（負＝既定）。</summary>
+        public static float MovingCatchRateMaxOverrideForCapture = -1f;
+
+        /// <summary>スクショ用（issue #2243 の見比べ）: 走りの段から捕球の収録へのクロスフェード[s]（負＝既定）。</summary>
+        public static float MovingCatchFadeOverrideForCapture = -1f;
+
         /// <summary>スクショ用: 打者を必ず左打席に立たせる（左打者の絵を確かめる用）。</summary>
         public static bool BatterForceLeftForCapture;
 
