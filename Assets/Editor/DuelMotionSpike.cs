@@ -2042,6 +2042,80 @@ namespace KokoSim.EditorTools
         }
 
         /// <summary>
+        /// 動きながら捕る収録の、根の進み方とグラブの動きを毎コマ実測する（issue #2243）。
+        /// 捕る直前の区間で根がどの向きへ何 m/s 進むか（体の流れと足を合わせる材料）と、
+        /// グラブが球を捕る瞬間（低い収録はグラブが最も低く前に出たところ）を波形で読む。
+        /// 出力: out/duel-stage/moving-catch.tsv（列: clip t rootX rootZ rootYaw v moveDeg gx gz gyFoot gyAbs lfY rfY）。
+        /// rootX/rootZ は体の入りの向き（+Z＝前）で測った根の位置、v は前のコマからの根の速さ、moveDeg は進む向き（0＝前・+90＝右）。
+        /// </summary>
+        public static string RunMovingCatchProbe(float dt)
+        {
+            var names = new[]
+            {
+                "Defender_Movement_Run_To_Catching_Type02", "Defender_Catching_TypeF",
+                "Defender_Movement_Run_L90_To_Catching_Type02", "Defender_Movement_Run_R90_To_Catching_Type02",
+                "Defender_Movement_Run_L90_To_Catching_Type01", "Defender_Movement_Run_R90_To_Catching_Type01",
+                "Defender_Movement_Run_To_Catching_Type01",
+                "Defender_Movement_Shuffle_L_Catching", "Defender_Movement_Shuffle_R_Catching",
+            };
+            try
+            {
+                DuelStageComposer.Cleanup();
+                DuelStageComposer.BuildStage();
+                SpawnPose.Clear();
+                AnkleOffset.Clear();
+                var root = GameObject.Find(DuelStageComposer.RootName);
+                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
+                {
+                    var t = root.transform.Find(proxy);
+                    if (t != null) t.gameObject.SetActive(false);
+                }
+                var sb = new StringBuilder();
+                sb.AppendLine("clip\tt\trootX\trootZ\trootYaw\tv\tmoveDeg\tgx\tgz\tgyFoot\tgyAbs\tlfY\trfY\tlfX\tlfZ\trfX\trfZ");
+                foreach (var shortName in names)
+                {
+                    var clip = FindClip("AA_Baseball_" + shortName);
+                    if (clip == null) { sb.AppendLine(shortName + "\t(クリップが無い)"); continue; }
+                    int n = Mathf.Max(1, Mathf.FloorToInt(clip.length / dt));
+                    Vector2 prev = Vector2.zero;
+                    for (int i = 0; i <= n; i++)
+                    {
+                        float sec = Mathf.Min(clip.length - 0.001f, i * dt);
+                        var body = SpawnBody(root, "mc", Vector3.zero, 0f, Color.white);
+                        Sample(body, clip, sec / clip.length);
+                        var anim = body.GetComponentInChildren<Animator>();
+                        float baseY = root.transform.position.y;
+                        var glove = anim.GetBoneTransform(HumanBodyBones.LeftHand).position;
+                        var lf = anim.GetBoneTransform(HumanBodyBones.LeftFoot).position;
+                        var rf = anim.GetBoneTransform(HumanBodyBones.RightFoot).position;
+                        var lp = body.transform.localPosition;
+                        var rxz = new Vector2(lp.x, lp.z);
+                        float v = i == 0 ? 0f : (rxz - prev).magnitude / dt;
+                        float mv = i == 0 || (rxz - prev).sqrMagnitude < 1e-10f ? 0f
+                            : Mathf.Atan2(rxz.x - prev.x, rxz.y - prev.y) * Mathf.Rad2Deg;
+                        prev = rxz;
+                        var g = body.transform.InverseTransformPoint(glove);
+                        var lfl = root.transform.InverseTransformPoint(lf);
+                        var rfl = root.transform.InverseTransformPoint(rf);
+                        sb.AppendLine(string.Format(CultureInfo.InvariantCulture,
+                            "{0}\t{1:F2}\t{2:F3}\t{3:F3}\t{4:F1}\t{5:F2}\t{6:F0}\t{7:F3}\t{8:F3}\t{9:F3}\t{10:F3}\t{11:F3}\t{12:F3}\t{13:F3}\t{14:F3}\t{15:F3}\t{16:F3}",
+                            shortName, sec, rxz.x, rxz.y, body.transform.localEulerAngles.y, v, mv,
+                            g.x, g.z, glove.y - Mathf.Min(lf.y, rf.y), glove.y - baseY,
+                            lf.y - baseY, rf.y - baseY, lfl.x, lfl.z, rfl.x, rfl.z));
+                        Object.DestroyImmediate(body);
+                    }
+                }
+                System.IO.Directory.CreateDirectory("out/duel-stage");
+                System.IO.File.WriteAllText("out/duel-stage/moving-catch.tsv", sb.ToString());
+                return "out/duel-stage/moving-catch.tsv";
+            }
+            finally
+            {
+                DuelStageComposer.Cleanup();
+            }
+        }
+
+        /// <summary>
         /// 送球クリップの**リリースの瞬間**と**手の位置**を実測する（打球処理の3D化 F6）。
         ///
         /// リリースの定義は投手と同じ **利き手（右手）の速さのピーク**に揃える
