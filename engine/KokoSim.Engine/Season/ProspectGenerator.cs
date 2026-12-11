@@ -726,6 +726,13 @@ public sealed record RosterCoefficients
     public double PitcherPlatoonSigmaLv { get; init; } = 13.0;
     /// <summary>左右の得意・苦手（投手・issue #2073）の打ち切り[表示Lv]（±・2σ）。外は引き直す。</summary>
     public double PitcherPlatoonClipLv { get; init; } = 26.0;
+    /// <summary>
+    /// フレーミング（捕手・issue #2072）の生成のσ[logit]（平均0＝今の判定と同じ）。際どい球のストライクの対数オッズに足す。
+    /// 2026-12-10 オーナー決定（仮σ0.15・差20を在籍3年前後で読む）。能力の台帳の単位「σ」もこれ。
+    /// </summary>
+    public double CatcherFramingSigmaLogit { get; init; } = 0.15;
+    /// <summary>フレーミング（issue #2072）の打ち切り[logit]（±・2σ）。外は引き直す。</summary>
+    public double CatcherFramingClipLogit { get; init; } = 0.30;
     /// <summary>回転効率（issue #2054）のσ[%]（＋＝よく曲がる＝変化に使う回転数が (1＋値/100) 倍）。能力の台帳の単位「σ」もこれ。</summary>
     public double PitcherSpinEfficiencySigmaPct { get; init; } = 3.0;
     /// <summary>回転効率（issue #2054）の打ち切り[%]（±）。</summary>

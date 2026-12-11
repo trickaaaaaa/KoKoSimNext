@@ -103,11 +103,14 @@ public static class AbilityReadability
     /// <summary>
     /// レギュラー1人が1シーズンにためる分母。打者の指標＝チームの分母÷打順の人数、投手の指標＝チームの投手全体の分母のうちエースの割合。
     /// <paramref name="teamDenominator"/> は <paramref name="games"/> 試合ぶんのチーム全体の分母。
+    /// <paramref name="catcher"/>＝捕手の能力（<see cref="AbilityScope.Catcher"/>）の守備側の指標（投手・守備）: 正捕手1人がチームの投球を
+    /// 全部受ける＝チームの分母がそのまま1人の分母（issue #2072）。打者の指標は捕手でもほかの打者と同じ。
     /// </summary>
-    public static double PerSeason(MetricSubject subject, double teamDenominator, int games, Options o)
+    public static double PerSeason(MetricSubject subject, double teamDenominator, int games, Options o, bool catcher = false)
     {
         if (games <= 0) return 0;
-        var share = subject == MetricSubject.Pitcher ? o.AceShare : 1.0 / o.Lineup;
+        var share = catcher && subject != MetricSubject.Batter ? 1.0
+            : subject == MetricSubject.Pitcher ? o.AceShare : 1.0 / o.Lineup;
         return teamDenominator / games * share * o.SeasonGames;
     }
 
@@ -264,7 +267,7 @@ public static class AbilityReadability
                 new Shape(null, null, 0), Array.Empty<Mix>(), sp);
 
         var games = ladder[0].Games;
-        var perSeason = move.Denominator is { } den ? PerSeason(def.Subject, den, games, o) : 0;
+        var perSeason = move.Denominator is { } den ? PerSeason(def.Subject, den, games, o, cond.Scope == AbilityScope.Catcher) : 0;
         double? small = span is { } s ? SamplesToRead(move, s, o.Delta) : null;
         double? large = span is { } s2 ? SamplesToRead(move, s2, o.Delta * 2) : null;
         double? Years(double? n) => n is { } v && perSeason > 0 ? v / perSeason : null;

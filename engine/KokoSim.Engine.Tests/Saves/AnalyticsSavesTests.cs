@@ -232,6 +232,31 @@ public sealed class AnalyticsSavesTests
         Assert.Equal(original, balls);
     }
 
+    /// <summary>
+    /// v64（issue #2072）: 球ごとの受けた捕手と際どい球の判定の確率（"fr"）が往復する。v63 以前の記録には無い＝null で読み、
+    /// ほかの球の値はそのまま（H8 に数えない）。
+    /// </summary>
+    [Fact]
+    public void FramingStream_RoundTrips_AndV63SaveLoadsNull()
+    {
+        var store = Store(2);
+        var pitches = store.Games.SelectMany(g => g.PlateAppearances).SelectMany(p => p.Pitches).ToList();
+        Assert.Contains(pitches, p => p.CatcherId is not null);
+        Assert.Contains(pitches, p => p.EdgeStrikeProbability is not null);
+        Assert.Contains(pitches, p => p.EdgeStrikeProbability is null);
+        var json = SaveCodec.Serialize(new SaveState { Analytics = store });
+        Assert.True(SaveCodec.TryDeserialize(json, out var now, out var err0), err0);
+        Assert.Equal(pitches, now.Analytics.Games.SelectMany(g => g.PlateAppearances).SelectMany(p => p.Pitches));
+
+        var v63 = System.Text.RegularExpressions.Regex.Replace(json, ",\"fr\":\"[^\"]*\"", "")
+            .Replace($"\"version\":{SaveCodec.CurrentVersion}", "\"version\":63");
+        Assert.DoesNotContain("\"fr\"", v63);
+        Assert.True(SaveCodec.TryDeserialize(v63, out var s, out var err), err);
+        var loaded = s.Analytics.Games.SelectMany(g => g.PlateAppearances).SelectMany(p => p.Pitches).ToList();
+        Assert.All(loaded, p => Assert.True(p.CatcherId is null && p.EdgeStrikeProbability is null));
+        Assert.Equal(pitches.Select(p => p with { CatcherId = null, EdgeStrikeProbability = null }), loaded);
+    }
+
     [Theory]
     [InlineData("x,")]
     [InlineData("")]

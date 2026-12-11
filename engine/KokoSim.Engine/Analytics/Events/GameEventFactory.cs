@@ -144,7 +144,8 @@ public static class GameEventFactory
                 bId, pId, bats.EffectiveBats(throws), throws,
                 p.Kind, p.BallsAfter, p.StrikesAfter, p.PitchType,
                 p.LocationX, p.LocationY, p.AimX, p.AimY, p.VelocityKmh,
-                p.VerticalBreakM, p.HorizontalBreakM, p.Sign, p.Pitchout, p.ForcedTake, p.ForcedSwing));
+                p.VerticalBreakM, p.HorizontalBreakM, p.Sign, p.Pitchout, p.ForcedTake, p.ForcedSwing,
+                p.CatcherSourceId, p.EdgeStrikeProbability));
         }
         return list;
     }

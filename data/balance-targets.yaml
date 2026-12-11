@@ -443,6 +443,11 @@ ability_sensitivity:
     battery_affinity: { defense: { expect: down, min_runs: -0.42 } }   # 献身ほどチャンスの長打が下がり、犠打の上乗せより大きい（実測 −0.13）
     # 捕手リード（設計書25 §4.4）: 能力を変えたチームの投手が投げたときの空振り（PC7）が増え、当てられる率（PC4）が下がる。
     catcher_lead:     { metrics: { PC7: { expect: up, min: 0.003 }, PC4: { expect: down, min: 0.0065 } } }
+    # フレーミング（捕手・隠し能力・issue #2072・2026-12-10 オーナー決定・単位は生成のσ＝0.15 logit）: 縁 ±5cm の見逃しのストライクの対数オッズに足す。
+    # 掃引 −2σ→+2σ（±0.30 logit）・2点・1000試合×seed42: H8 EdgeStrikeRate 35.5%→45.6%（+17.6σ）・D15 BB/9 3.54→3.03（−6.1σ）・
+    # 投手K% 12.8%→13.8%（D9 +3.5σ）・相手得点 5.44→5.00（−0.44）。seed 7 は相手得点 −0.39。下限は margins（seed 42・7）で 3σ 残る値:
+    # D9 は効きが揺れの3倍強しかない＝向きだけ見る（min 0）。得点も「はっきり逆向きでない」だけ（−0.05・seed 7 で 3.0σ）。
+    catcher_framing:  { metrics: { H8: { expect: up, min: 0.05 }, D15: { expect: down, min: 0.25 }, D9: { expect: up, min: 0.0 } }, defense: { expect: down, min_runs: -0.05 } }
     # 打球方向のくせ（issue #2045・見えない能力・単位は生成のσ＝5°）: 引っ張りの中心をずらす。−2σ→+2σ（±10°）を
     # 2点・1000試合・seed42 で実測: B10 Pull% 28.6%→50.4%・B12 Oppo% 24.9%→10.0%。得点は揺れの中（自軍 +0.14）。min は約半分。
     pull_tendency:    { games: 500, metrics: { B10: { expect: up, min: 0.11 }, B12: { expect: down, min: 0.075 } } }

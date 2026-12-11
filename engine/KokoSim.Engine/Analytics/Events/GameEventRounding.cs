@@ -34,6 +34,7 @@ public static class GameEventRounding
                     LocationX = R(p.LocationX, Fine), LocationY = R(p.LocationY, Fine),
                     AimX = R(p.AimX, Fine), AimY = R(p.AimY, Fine), VelocityKmh = R(p.VelocityKmh, Tenth),
                     VerticalBreakM = R(p.VerticalBreakM, Fine), HorizontalBreakM = R(p.HorizontalBreakM, Fine),
+                    EdgeStrikeProbability = R(p.EdgeStrikeProbability, Fine),
                 });
             pas.Add(pa with
             {

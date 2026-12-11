@@ -56,6 +56,16 @@ public sealed record AtBatContext
     public double CatcherLead { get; init; } = 50;
 
     /// <summary>
+    /// 守備側の捕手のフレーミング[logit]（隠し能力・issue #2072・<see cref="Players.HiddenTraitCatalog.CatcherFraming"/>）。
+    /// 際どい球の見送りがストライクと判定される対数オッズに足す（<see cref="UmpireCall"/>）。試合エンジンが捕手から設定。
+    /// 既定0＝平均の捕手（帯の判定はするが、ずらさない）。
+    /// </summary>
+    public double CatcherFraming { get; init; }
+
+    /// <summary>守備側の捕手の選手ID（分析の記録で「この球を受けた捕手」を引く・issue #2072）。観測専用＝判定には使わない。null＝無し。</summary>
+    public int? CatcherSourceId { get; init; }
+
+    /// <summary>
     /// 投げている投手の投手センス（効き Pitching 通し済み・issue #1472）。配球の選び分けに足す。既定50=平均で恒等。
     /// </summary>
     public int PitcherSense { get; init; } = 50;

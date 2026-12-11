@@ -93,12 +93,27 @@ internal static class AnalyticsSaves
         foreach (var pa in g.PlateAppearances)
             if (pa.BattedBall is { } b) { aw.Num(b.AverageMarginSeconds, GameEventRounding.Fine); aw.Enum(b.ResponsibleBy); aw.Int(b.ResponsibleId); }
 
+        // 球を受けた捕手と際どい球の判定の確率（H8・v64・issue #2072）は別の並び1本。打席ごとに「最初の球の捕手・捕手の替わった球の数と
+        // （何球目, 捕手）」、続けて球ごとに確率（帯の外の球は空）。キーが無い旧セーブは null で読む。
+        var fw = new Writer();
+        foreach (var pa in g.PlateAppearances)
+        {
+            if (pa.Pitches.Count == 0) continue;
+            fw.Int(pa.Pitches[0].CatcherId);
+            var changes = new List<int>();
+            for (var i = 1; i < pa.Pitches.Count; i++)
+                if (pa.Pitches[i].CatcherId != pa.Pitches[i - 1].CatcherId) changes.Add(i);
+            fw.Int(changes.Count);
+            foreach (var i in changes) { fw.Int(i); fw.Int(pa.Pitches[i].CatcherId); }
+            foreach (var p in pa.Pitches) fw.Num(p.EdgeStrikeProbability, GameEventRounding.Fine);
+        }
+
         return new JsonObject()
             .Add("sid", h.SchoolId).Add("y", h.Year).Add("w", h.Week).Add("m", h.Month).Add("d", h.Day).Add("q", h.Sequence)
             .Add("k", EnumJson.WriteNullable(h.Kind)).Add("rd", h.RoundName).Add("of", h.IsOfficial)
             .Add("oid", h.OpponentId).Add("opp", h.OpponentName).Add("ot", EnumJson.Write(h.OpponentTier))
             .Add("ol", h.OpponentLinked).Add("st", h.StadiumId).Add("away", h.ManagerIsAway)
-            .Add("n", w.ToString()).Add("rl", rw.ToString()).Add("am", aw.ToString());
+            .Add("n", w.ToString()).Add("rl", rw.ToString()).Add("am", aw.ToString()).Add("fr", fw.ToString());
     }
 
     private static GameEventLog GameFromJson(JsonObject o, EnumCodes codes)
@@ -145,6 +160,26 @@ internal static class AnalyticsSaves
                 if (pas[i].BattedBall is { } b)
                     pas[i] = pas[i] with { BattedBall = b with { AverageMarginSeconds = ar.NumN(GameEventRounding.Fine), ResponsibleBy = ar.EnumN<FieldPosition>(), ResponsibleId = ar.IntN() } };
             ar.ExpectEnd();
+        }
+        if (o.Has("fr") && o.Str("fr") is { Length: > 0 } fr)
+        {
+            var fr2 = new Reader(fr, codes);
+            for (var i = 0; i < pas.Count; i++)
+            {
+                var ps = pas[i].Pitches;
+                if (ps.Count == 0) continue;
+                var catcher = fr2.IntN();
+                var changeAt = new Dictionary<int, int?>();
+                for (var n = fr2.Int(); n > 0; n--) { var at = fr2.Int(); changeAt[at] = fr2.IntN(); }
+                var list = new List<PitchEvent>(ps.Count);
+                for (var k = 0; k < ps.Count; k++)
+                {
+                    if (changeAt.TryGetValue(k, out var c)) catcher = c;
+                    list.Add(ps[k] with { CatcherId = catcher, EdgeStrikeProbability = fr2.NumN(GameEventRounding.Fine) });
+                }
+                pas[i] = pas[i] with { Pitches = list };
+            }
+            fr2.ExpectEnd();
         }
 
         return new GameEventLog(new GameEventHeader

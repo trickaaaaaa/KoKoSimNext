@@ -124,8 +124,8 @@ public sealed class MetricTests
         var d = Enumerable.Range(1, 21).Select(i => $"D{i}");
         var e = new[] { "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E11", "E12" };
         var f = Enumerable.Range(1, 16).Select(i => $"F{i}").Append("FE9");
-        // 守備（2026-12-08 承認・#2071・設計書24 §3.3）。
-        var h = Enumerable.Range(1, 7).Select(i => $"H{i}");
+        // 守備（2026-12-08 承認・#2071・設計書24 §3.3）。H8 EdgeStrikeRate は捕手のフレーミング（2026-12-10 オーナー決定・#2072）。
+        var h = Enumerable.Range(1, 8).Select(i => $"H{i}");
         Assert.Equal(a.Concat(b).Concat(c).Concat(d).Concat(e).Concat(f).Concat(h).OrderBy(x => x, StringComparer.Ordinal),
             MetricCatalog.Default.Definitions.Select(x => x.Id).OrderBy(x => x, StringComparer.Ordinal));
     }
