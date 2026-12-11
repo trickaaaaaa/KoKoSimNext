@@ -77,6 +77,8 @@ public static class ContactModel
                 + SpeedChange.WhiffLogit(batter, plan.SpeedChangeKmh, coeff)
                 // 高めの直球の伸び（issue #2178）: 伸びる球は高めで空振り↑・低めで↓。変化球・高さ0は0。
                 + RideHeightWhiffTerm(features, plan.VelocityKmh, heightInZone, coeff);
+        // 全部の項を足した後の上の頭打ち（issue #2273）: 能力・隠し能力が全部最大に重なった裾だけを潰す。
+        z = SoftCapAbove(z, coeff.WhiffLogitCapKnee, coeff.WhiffLogitCapWidth);
         if (!inZone)
         {
             z += coeff.WhiffOutOfZonePenalty;
@@ -174,6 +176,13 @@ public static class ContactModel
     /// </summary>
     public static double SaturateMatchup(double d, double cap)
         => cap > 0.0 ? cap * System.Math.Tanh(d / cap) : d;
+
+    /// <summary>
+    /// 上側だけのなめらかな頭打ち（issue #2273）: x ≤ knee は恒等、超えた分は knee + width×(1−exp(−(x−knee)/width))。
+    /// 膝で傾き1のまま接続し、上限 knee+width へ漸近する。width ≤ 0 なら恒等。
+    /// </summary>
+    public static double SoftCapAbove(double x, double knee, double width)
+        => width > 0.0 && x > knee ? knee + width * (1.0 - System.Math.Exp(-(x - knee) / width)) : x;
 
     /// <summary>
     /// コンタクト品質への投手側の寄与（「打たせて取る」の土台）。打球初速・打球角のばらつきの双方を通じて
