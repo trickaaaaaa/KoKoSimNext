@@ -50,6 +50,9 @@ public sealed class ErrorTunnelTests
         ErrorMaxProb = 1.0,
         ThrowErrorBaseProb = 0.0,
         TunnelShareProb = tunnelShare,
+        // 横ずれで割合を下げない（issue #2285）＝ここはトンネルが起きたときの経路・記録・絵を見るテスト。
+        // 正面寄りに絞る割合そのものは TunnelFrontalShareTests が見る。
+        TunnelShareZeroLateralM = 0.0,
         OutfieldFumbleBaseProb = 0.0,
         CatchFumbleScatterSigmaM = 1_000_000.0,
     };

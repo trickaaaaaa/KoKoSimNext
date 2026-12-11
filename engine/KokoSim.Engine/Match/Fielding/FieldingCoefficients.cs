@@ -435,8 +435,18 @@ public sealed record FieldingCoefficients
     ///
     /// <para>issue #1685 で 0.30→0.11：捕球ミスの基準確率（<see cref="ErrorBaseProb"/>）を上げた分、
     /// トンネルの件数（≈0.15〜0.18/試合）を保つよう割合を下げた。</para>
+    ///
+    /// <para>issue #2285 で 0.11→0.135：トンネルは正面寄りの打球だけにした。この値は<b>正面（横ずれ0）</b>の割合で、
+    /// 横ずれが <see cref="TunnelShareZeroLateralM"/> で 0 になるよう直線で下げる（<see cref="FieldingResolver.TunnelShareAt"/>）。</para>
     /// </summary>
-    public double TunnelShareProb { get; init; } = 0.11;
+    public double TunnelShareProb { get; init; } = 0.135;
+
+    /// <summary>
+    /// トンネルの割合が 0 になる横ずれ[m]（issue #2285）。横ずれ＝本塁→捕球点の線（打球の線）から野手の初期位置までの
+    /// 直角の距離。横へ大きく動いて触れるか触れないかで抜けた打球はトンネルにせず、お手玉（捕球エラー）にする。
+    /// 0 以下で横ずれを見ない（一律 <see cref="TunnelShareProb"/>）。data/coefficients.yaml と同値。
+    /// </summary>
+    public double TunnelShareZeroLateralM { get; init; } = 3.0;
 
     // --- 塁打数の決定（Issue #24: 距離しきい値を廃し、転がり＋幾何＋走力の連続量で決める） ---
 

@@ -670,7 +670,8 @@ public static class FieldingResolver
                 // 送球が間に合う → アウト。捕球ロール(Catching＋イレギュラー加算)→送球ロール(ThrowAccuracy)の
                 // 2段階失策（Issue #37/#63, design-14 P1-6b）。失策ロールは実捕球点の野手で引く（Issue #261）。
                 var (result, errorKind) = MaybeInfieldError(
-                    fielders, infielder, coeff, rng, errorBonus, throwAccuracy, firstThrowScatter, unassistedPutout);
+                    fielders, infielder, coeff, rng, errorBonus, throwAccuracy, firstThrowScatter, unassistedPutout,
+                    tunnelLateralM: LateralOffsetM(infielder.Location, catchPoint));
                 double? recoveredScatterM = null, recoveredOutSeconds = null, wildScatterM = null;
                 double? recoveredCatchScatterM = null, recoveredCatchOutSeconds = null;
                 double? catchErrorScatterM = null, catchErrorReadyAtSeconds = null, catchErrorHandlingSeconds = null;
@@ -1687,10 +1688,36 @@ public static class FieldingResolver
     /// 両方スキップ（現行と乱数消費順・結果とも完全一致, 決定論不変）。extraProb はイレギュラーバウンドを
     /// 捕球ロールへ加算する（Issue #63・既定0で恒等）。
     /// </summary>
+    /// <summary>
+    /// 捕球エラーのうちトンネルになる割合（issue #2285）。正面（横ずれ0）で <see cref="FieldingCoefficients.TunnelShareProb"/>、
+    /// 横ずれが <see cref="FieldingCoefficients.TunnelShareZeroLateralM"/> で 0 になるよう直線で下げる。
+    /// 真正面の打球を後逸するのがトンネルで、横へ動いて触れるか触れないかで抜けた打球はトンネルにしない。
+    /// </summary>
+    public static double TunnelShareAt(FieldingCoefficients coeff, double lateralM)
+        => coeff.TunnelShareZeroLateralM > 0.0
+            ? coeff.TunnelShareProb * Math.Max(0.0, 1.0 - Math.Abs(lateralM) / coeff.TunnelShareZeroLateralM)
+            : coeff.TunnelShareProb;
+
+    /// <summary>
+    /// 野手の初期位置の横ずれ[m]（issue #2285）：本塁→捕球点の線（打球の線）から初期位置までの直角の距離。
+    /// 0＝打球が真正面に来た。捕球点が本塁と重なるときは初期位置から捕球点までの距離を返す。
+    /// </summary>
+    public static double LateralOffsetM(Vector3D fielderLocation, Vector3D catchPoint)
+    {
+        var len = Math.Sqrt(catchPoint.X * catchPoint.X + catchPoint.Z * catchPoint.Z);
+        if (len < 1e-6)
+        {
+            var dx = catchPoint.X - fielderLocation.X;
+            var dz = catchPoint.Z - fielderLocation.Z;
+            return Math.Sqrt(dx * dx + dz * dz);
+        }
+        return Math.Abs(fielderLocation.X * catchPoint.Z / len - fielderLocation.Z * catchPoint.X / len);
+    }
+
     private static (BattedBallResult Result, FieldingErrorKind? ErrorKind) MaybeInfieldError(
         IReadOnlyList<Fielder> fielders, Fielder infielder,
         FieldingCoefficients coeff, IRandomSource rng, double extraProb = 0.0, int? throwAccuracy = null,
-        ThrowScatterModel.Scatter? throwScatter = null, bool unassistedPutout = false)
+        ThrowScatterModel.Scatter? throwScatter = null, bool unassistedPutout = false, double tunnelLateralM = 0.0)
     {
         if (CatchErrorOccurs(infielder, coeff, rng, extraProb))
         {
@@ -1698,7 +1725,8 @@ public static class FieldingResolver
             // 失策の総数は変えない（お手玉が減ってトンネルが増える）＝#123/#532 の失策率校正を保つ。
             // TunnelShareProb=0 のときはロール自体を引かない＝乱数消費順・結果とも完全に従来どおり
             // （ThrowErrorBaseProb と同じ恒等の作法）。
-            if (coeff.TunnelShareProb > 0.0 && MathUtil.Chance(coeff.TunnelShareProb, rng))
+            // トンネルは正面寄りの打球だけ（issue #2285）: 割合は横ずれで下げる。抽選は今までどおり1回＝乱数の消費順は不変。
+            if (coeff.TunnelShareProb > 0.0 && MathUtil.Chance(TunnelShareAt(coeff, tunnelLateralM), rng))
                 return (BattedBallResult.Error, FieldingErrorKind.Tunnel);
             return (BattedBallResult.Error, FieldingErrorKind.Catch);
         }

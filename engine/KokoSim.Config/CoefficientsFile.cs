@@ -1017,6 +1017,7 @@ public static class CoefficientsLoader
         public double FoulViewChaseSeconds { get; set; } = D.FoulViewChaseSeconds;
         public double FoulViewPoleMarginDeg { get; set; } = D.FoulViewPoleMarginDeg;
         public double TunnelShareProb { get; set; } = D.TunnelShareProb;
+        public double TunnelShareZeroLateralM { get; set; } = D.TunnelShareZeroLateralM;
         public double CatchReachFieldingSlope { get; set; } = D.CatchReachFieldingSlope;
         public double CatchReachCapSeconds { get; set; } = D.CatchReachCapSeconds;
         public double RollDecelMps2 { get; set; } = D.RollDecelMps2;
@@ -1136,6 +1137,7 @@ public static class CoefficientsLoader
             FoulViewChaseSeconds = FoulViewChaseSeconds,
             FoulViewPoleMarginDeg = FoulViewPoleMarginDeg,
             TunnelShareProb = TunnelShareProb,
+            TunnelShareZeroLateralM = TunnelShareZeroLateralM,
             CatchReachFieldingSlope = CatchReachFieldingSlope,
             CatchReachCapSeconds = CatchReachCapSeconds,
             RollDecelMps2 = RollDecelMps2,
