@@ -580,8 +580,8 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | タイミング | `TimingOffsetMean`（反応球速） | 差し込む → 方向だけ |
 | 打球の質 | `PitcherContactQualityBias`（ContactModel.cs:131・反応球速） | 当たれば強い打球（本格派の代償） |
 | 変化量の割引 | `BreakDeceptionFactor`（実球速・:68） | **2026-12-10 無効**（issue #2250・指数0。回転の側で逆転が消えたため。設計書21 §3.5） |
-| 回転数 | `PitchSpinModel.SpinVelocityKmh`（代表の球速＝最速−平均の落ち）→ 回転数（ストレート・変化球の基準回転とも比例） | E2 Spin Rate ↑（issue #2250） |
-| 弾道 | 実球速 → 飛翔時間・誘発変化量 | 回転数が代表の球速に比例するので、**ホップは球速によらずほぼ一定**（issue #2250 で逆向きの成分が消えた。1球ごとの球速のばらつきの分だけ、その球が遅いとわずかに大きい） |
+| 回転数 | `PitchSpinModel.SpinVelocityKmh`（代表の球速＝最速−平均の落ち）→ 回転数（ストレート・変化球の基準回転とも比例） | E2 Spin Rate ↑（issue #2250）。**ストレートは上の端で頭打ち**（issue #2263: 代表の球速を膝140・幅5、回転数を膝2200・幅200で寝かせる＝上限 代表の球速145・2400rpm） |
+| 弾道 | 実球速 → 飛翔時間・誘発変化量 | 回転数が代表の球速に比例するので、**ホップは球速によらずほぼ一定**（issue #2250 で逆向きの成分が消えた。1球ごとの球速のばらつきの分だけ、その球が遅いとわずかに大きい）。**最速144km/h を超えると頭打ちでホップが少しずつ小さくなる**（球威50で 42.9→165km/h 38.6cm・issue #2263）＝上の端だけ向きが逆の成分が戻る |
 | バント | `BuntResolver.VelocityPenalty` | バントしにくい |
 
 - 主指標（案）: E1 Velocity ↑、PC7 SwStr% ↑、D9 K% ↑、B13 被打球の初速 ↑（代償）
@@ -605,7 +605,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 
 #### pitcher_stuff（ストレートの球威 = `PitchSlot.Power`）・pitcher_sharpness（変化球のキレ = `PitchSlot.Sharpness`）— 入口: 投球
 
-- 球威: `PitchSpinModel.FastballSpin`（代表の球速×15.17×(1＋(球威−50)×0.00273)・issue #2250）→ 誘発変化量（ホップ）。
+- 球威: `PitchSpinModel.FastballSpin`（代表の球速×15.17×(1＋(球威−50)×0.00273)・issue #2250。上の端は代表の球速と回転数の両方で頭打ち・issue #2263）→ 誘発変化量（ホップ）。球速と球威が両方高いと回転数の頭打ち（2400rpm）で球威の効きが縮む。
 - キレ: `PitchSpinModel.DeviationScale`（g = max(0, 1+傾き×(S−50))）→ ストレートからの外れ。
 - 変化量は `PitchDeception.BreakM` を通って、空振り・追いかけ・打球の質・タイミング・角度に効く。
 - 主指標（案）: E9 Pitch Movement ↑、PC7 SwStr% ↑、PC3 被 O-Swing% ↑（キレ）、B6 被 GB% ↑（縦に落ちる球）

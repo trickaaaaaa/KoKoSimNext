@@ -573,6 +573,11 @@ public static class CoefficientsLoader
         public double SpinRpmPerKmh { get; set; } = D.SpinRpmPerKmh;
         /// <summary>ストレートの球威(Power-50)1あたりの回転数の割合（issue #2250）。</summary>
         public double SpinPowerRatioPerLevel { get; set; } = D.SpinPowerRatioPerLevel;
+        /// <summary>ストレートの回転数の頭打ち（代表の球速の膝・幅、回転数の膝・幅。issue #2263）。</summary>
+        public double SpinVelocityCapKneeKmh { get; set; } = D.SpinVelocityCapKneeKmh;
+        public double SpinVelocityCapWidthKmh { get; set; } = D.SpinVelocityCapWidthKmh;
+        public double FastballRpmCapKneeRpm { get; set; } = D.FastballRpmCapKneeRpm;
+        public double FastballRpmCapWidthRpm { get; set; } = D.FastballRpmCapWidthRpm;
         /// <summary>キレ→ストレートからの回転の外れの伸び縮み（issue #911）。</summary>
         public double SharpnessDeviationPerLevel { get; set; } = D.SharpnessDeviationPerLevel;
         // 球種ごとの回転軸・実効回転数倍率（設計書02 §2.1・issue #835）
@@ -618,6 +623,10 @@ public static class CoefficientsLoader
                 PitcherSenseLeadWeight = PitcherSenseLeadWeight,
                 SpinRpmPerKmh = SpinRpmPerKmh,
                 SpinPowerRatioPerLevel = SpinPowerRatioPerLevel,
+                SpinVelocityCapKneeKmh = SpinVelocityCapKneeKmh,
+                SpinVelocityCapWidthKmh = SpinVelocityCapWidthKmh,
+                FastballRpmCapKneeRpm = FastballRpmCapKneeRpm,
+                FastballRpmCapWidthRpm = FastballRpmCapWidthRpm,
                 SharpnessDeviationPerLevel = SharpnessDeviationPerLevel,
                 PitchAxis = PitchAxis is null ? D.PitchAxis : PitchAxis.Select(a => a.ToModel()).ToList(),
                 GearPushVelocityBonusKmh = GearPushVelocityBonusKmh,
