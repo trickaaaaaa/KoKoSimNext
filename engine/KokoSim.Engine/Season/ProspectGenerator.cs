@@ -719,6 +719,13 @@ public sealed record RosterCoefficients
     public double BatterSameSidePitcherSigma { get; init; } = 0.015;
     /// <summary>左右対応（issue #2050）の打ち切り[品質]（±・2σ）。外は引き直す。</summary>
     public double BatterSameSidePitcherClip { get; init; } = 0.03;
+    /// <summary>
+    /// 左右の得意・苦手（投手・issue #2073）の生成のσ[表示Lv]（平均の値＝表示の平均のまわり）。腕の振り（#2062）と揃えた
+    /// （2026-12-08 の試作測定・ability-readability の差20が0.9年）。能力の台帳の単位は Lv。
+    /// </summary>
+    public double PitcherPlatoonSigmaLv { get; init; } = 13.0;
+    /// <summary>左右の得意・苦手（投手・issue #2073）の打ち切り[表示Lv]（±・2σ）。外は引き直す。</summary>
+    public double PitcherPlatoonClipLv { get; init; } = 26.0;
     /// <summary>回転効率（issue #2054）のσ[%]（＋＝よく曲がる＝変化に使う回転数が (1＋値/100) 倍）。能力の台帳の単位「σ」もこれ。</summary>
     public double PitcherSpinEfficiencySigmaPct { get; init; } = 3.0;
     /// <summary>回転効率（issue #2054）の打ち切り[%]（±）。</summary>

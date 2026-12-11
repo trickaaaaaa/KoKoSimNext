@@ -35,7 +35,8 @@ public static class ContactModel
         double leftExperienceDeficit = 0.0,
         double sidearmUnfamiliarity = 0.0,
         double releaseHeightWhiffLogit = 0.0,
-        double heightInZone = 0.0)
+        double heightInZone = 0.0,
+        double pitcherPlatoonLv = 0.0)
     {
         // 誘発変化量の欺瞞効果は実球速で割り引く（issue #837・設計書21 §3.5）。遅い球ほど見る時間が長く、
         // 大きなホップに欺かれにくい＝球威・タイミング・打球質の球速項（反応球速で寝かせ済み）と対称に扱う。
@@ -61,6 +62,10 @@ public static class ContactModel
                 // 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 同じ側の打者×横手投手のときだけ常に乗る固定の不利。
                 // 呼び出し側（上手投手・反対側の打者）は常に0＝恒等。
                 + coeff.SidearmSameSideWhiffBonus * sidearmUnfamiliarity
+                // 左右の得意・苦手（投手・隠し能力・issue #2073）: 同じ側の打者だけ、投手の実効Lvのずれぶん空振りが増える
+                // （Pitching.PitcherPlatoon.EffectLv）。横手の上の項（投法で決まる平均の上乗せ）と同じ「同じ側」の判定で開く平均0の個人差＝足し算。
+                // 反対側の打者・平均の投手は0＝恒等。
+                + coeff.PitcherPlatoonWhiffPerLevel * pitcherPlatoonLv
                 // 腕の振り（隠し能力・issue #2062）: 変化球に気づくのが遅いほど空振りが増える。ストレート・平均の投手は0＝恒等。
                 + coeff.ArmDeceptionWhiffPerLevel * plan.ArmDeceptionLv
                 // 変化球対応（隠し能力・issue #2048）: 変化球の変化量に付いていけるほど空振りが減る。ストレート・平均の打者は0＝恒等。
@@ -255,11 +260,12 @@ public static class ContactModel
         double releaseHeightWhiffLogit = 0.0,
         double heightInZone = 0.0,
         double zoneQualityShift = 0.0,
-        double sameSideQualityShift = 0.0)
+        double sameSideQualityShift = 0.0,
+        double pitcherPlatoonLv = 0.0)
     {
         var whiffProb = WhiffProbability(
             batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit, sidearmUnfamiliarity,
-            releaseHeightWhiffLogit, heightInZone);
+            releaseHeightWhiffLogit, heightInZone, pitcherPlatoonLv);
         if (MathUtil.Chance(whiffProb, rng))
         {
             return (ContactOutcome.Whiff, null);

@@ -301,6 +301,15 @@ public sealed record BattingCoefficients
     /// <summary>変化球対応の実効Lv 1あたりの、変化球の空振り対数オッズの低下。</summary>
     public double BatterCurveballAdjustmentWhiffPerLevel { get; init; } = 0.030;
 
+    // --- 左右の得意・苦手（投手・隠し能力・issue #2073・2026-12-09 オーナー決定・設計書25 §4.7） ---
+    // 打者の打席側（スイッチは解決済みの側）が投手の投げ手と同じ球だけ、空振りの対数オッズに足す（Pitching.PitcherPlatoon）。
+    // 入力は効きの入口（AbilityEffect.Pitching）を通した実効Lvの平均からのずれ＝反対側の打者・平均の投手は0。
+    // 横手の見慣れなさ（SidearmSameSideWhiffBonus）とは足し算で別物: あちらは投法で決まる「同じ側」の平均の上乗せ（全員に同じ量・
+    // 追いかけ率にも効く）、こちらは平均0の個人差（空振りだけ）。平均の横手投手はこれまでどおり横手の分だけ＝平均を二重に数えない。
+    // 「同じ側か」の判定は両方とも Batting.SameSidePitcher.IsSameSide の1か所。係数は腕の振り（ArmDeceptionWhiffPerLevel）と同じ桁。
+    /// <summary>左右の得意・苦手（投手）の実効Lv 1あたりの、同じ側の打者の空振り対数オッズの上昇。</summary>
+    public double PitcherPlatoonWhiffPerLevel { get; init; } = 0.030;
+
     // --- リリースの高さ（投げ方の癖・issue #2078・2026-12-05 オーナー承認） ---
     /// <summary>
     /// リリースの高さのずれによる入射角の変化（<see cref="Pitching.ReleaseHeight.ApproachAngleShiftDeg"/>・＋＝急に入る）1°あたりの、

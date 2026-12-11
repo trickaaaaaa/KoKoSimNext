@@ -48,7 +48,8 @@ public sealed class TournamentRunnerAceRestTests
             // 打球方向の改定（issue #262）で 123 は10回引き分け→再試合が発生するようになったため 124 へ更新。
             // 逆算配分の目標を圧縮後の強さへ変えた（issue prefecture-dominance）で 124 も再試合が出るため 125 へ更新。
             // AI校の守備位置が肩を見るようにした（issue #767）で 125 も再試合が出るため 126 へ更新。
-            schools, schools[0], new NationCoefficients(), new Xoshiro256Random(126),
+            // 投手の左右の得意・苦手（issue #2073・同じ側の打者の空振り）で 126 も試合数が変わる（16＝再試合）ため 127 へ更新。
+            schools, schools[0], new NationCoefficients(), new Xoshiro256Random(127),
             schedule, "テスト大会", playerResolver: null, backgroundResolver: bg);
 
         // playerResolver 無し＝自校カードも背景フルシムで解決される＝全国AI校と同じ経路（scope B）。
