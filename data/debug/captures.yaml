@@ -847,6 +847,15 @@ captures:
     shots: [flight_end-0.3, flight_end-0.1, flight_end]
     video: {from: flight_end-0.6, to: flight_end+0.3, fps: 60}
     probes: [BallHoldDiag, FieldCatchLineDiag, CatchSlipDiag]
+  - id: fly-catch-1768-pr2266
+    name: "外野フライを捕る・PR #2266 の版（issue #2243 の見比べ）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {DuelTuning.MovingCatchClipPickOffForCapture: true}
+    shots: [flight_end-0.3, flight_end-0.1, flight_end]
+    video: {from: flight_end-0.6, to: flight_end+0.3, fps: 60}
+    probes: [BallHoldDiag, FieldCatchLineDiag, CatchSlipDiag]
 
   # ── 捕球点の高さが engine の球の高さに従い、グラブが球へ迎えにいくか（issue #1858）。内野ライナー（低い球）を捕る。
   # BallHoldDiag の毎コマの球高が捕球の直前まで落ち続け（持ち上がらず）、FieldCatchLineDiag の列「捕球直前のグラブ誤差」が小さいことを見る。
@@ -1313,7 +1322,7 @@ captures:
     manager: home
     view: rig
     video: {from: start, to: end, fps: 30}
-    probes: [FielderIdleDiag, FielderRunDiag]
+    probes: [FielderIdleDiag, FielderRunDiag, SideCatchDiag]
 
   # ピッチャーフライを追う投手の足（滑って見えた件）。slip は走りの足の滑りの実測
   - id: p-fly-run
@@ -2140,21 +2149,21 @@ captures:
     scenario: if-grounder-3b-lab
     manager: home
     view: rig
-    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    video: {from: 0.63, to: 2.13, fps: 60}  # 捕球の芝居（tc）の前1秒〜後0.5秒。anchor の catch は送球の直前の区間の終わりでゴロの捕球と別
     probes: [SideCatchDiag, FieldCatchLineDiag]
   - id: side-catch-2243-ss
     name: "遊撃ゴロ（併殺 6-6-3。issue #2243）"
     scenario: dp-663-lab
     manager: home
     view: rig
-    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    video: {from: 1.08, to: 2.58, fps: 60}  # 捕球の芝居（tc）の前1秒〜後0.5秒。anchor の catch は送球の直前の区間の終わりでゴロの捕球と別
     probes: [SideCatchDiag, FieldCatchLineDiag]
   - id: side-catch-2243-2b
     name: "二塁ゴロ（併殺 4-4-3。issue #2243）"
     scenario: dp-443-lab
     manager: home
     view: rig
-    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    video: {from: 1.13, to: 2.63, fps: 60}  # 捕球の芝居（tc）の前1秒〜後0.5秒。anchor の catch は送球の直前の区間の終わりでゴロの捕球と別
     probes: [SideCatchDiag, FieldCatchLineDiag]
   - id: side-catch-2243-2b-wild
     name: "二塁ゴロ（走者二塁。issue #2243）"
@@ -2163,3 +2172,76 @@ captures:
     view: rig
     video: {from: catch-1.0, to: catch+0.4, fps: 60}
     probes: [SideCatchDiag, FieldCatchLineDiag]
+  # 収録の選び直しと捕った後のつなぎの直し（issue #2243 の続き）を切った見比べ＝PR #2266 の版の絵
+  - id: side-catch-2243-lf-norunner-pr2266
+    name: "左翼ゴロを走者なしで捕る・PR #2266 の版（issue #2243 の見比べ）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    view: rig
+    overrides: {DuelTuning.MovingCatchClipPickOffForCapture: true}
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-lf-runner-pr2266
+    name: "左翼ゴロを走りながら掬う・PR #2266 の版（issue #2243 の見比べ）"
+    scenario: of-grounder-runner-lf-lab
+    manager: home
+    view: rig
+    overrides: {DuelTuning.MovingCatchClipPickOffForCapture: true}
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-cf-runner-pr2266
+    name: "中堅ゴロを走りながら掬う・PR #2266 の版（issue #2243 の見比べ）"
+    scenario: of-grounder-runner-cf-lab
+    manager: home
+    view: rig
+    overrides: {DuelTuning.MovingCatchClipPickOffForCapture: true}
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-rf-runner-pr2266
+    name: "右翼ゴロを走りながら掬う・PR #2266 の版（issue #2243 の見比べ）"
+    scenario: of-grounder-runner-rf-lab
+    manager: home
+    view: rig
+    overrides: {DuelTuning.MovingCatchClipPickOffForCapture: true}
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-3b-pr2266
+    name: "三塁ゴロ・PR #2266 の版（issue #2243 の見比べ）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {DuelTuning.MovingCatchClipPickOffForCapture: true}
+    video: {from: 0.63, to: 2.13, fps: 60}  # 捕球の芝居（tc）の前1秒〜後0.5秒。anchor の catch は送球の直前の区間の終わりでゴロの捕球と別
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-ss-pr2266
+    name: "遊撃ゴロ（併殺 6-6-3）・PR #2266 の版（issue #2243 の見比べ）"
+    scenario: dp-663-lab
+    manager: home
+    view: rig
+    overrides: {DuelTuning.MovingCatchClipPickOffForCapture: true}
+    video: {from: 1.08, to: 2.58, fps: 60}  # 捕球の芝居（tc）の前1秒〜後0.5秒。anchor の catch は送球の直前の区間の終わりでゴロの捕球と別
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-2b-pr2266
+    name: "二塁ゴロ（併殺 4-4-3）・PR #2266 の版（issue #2243 の見比べ）"
+    scenario: dp-443-lab
+    manager: home
+    view: rig
+    overrides: {DuelTuning.MovingCatchClipPickOffForCapture: true}
+    video: {from: 1.13, to: 2.63, fps: 60}  # 捕球の芝居（tc）の前1秒〜後0.5秒。anchor の catch は送球の直前の区間の終わりでゴロの捕球と別
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: side-catch-2243-2b-wild-pr2266
+    name: "二塁ゴロ（走者二塁）・PR #2266 の版（issue #2243 の見比べ）"
+    scenario: wild-recover-runner-lab
+    manager: home
+    view: rig
+    overrides: {DuelTuning.MovingCatchClipPickOffForCapture: true}
+    video: {from: catch-1.0, to: catch+0.4, fps: 60}
+    probes: [SideCatchDiag, FieldCatchLineDiag]
+  - id: p-cover-1b-run-1323-pr2266
+    name: "ファーストゴロで一塁カバーに走る投手・PR #2266 の版（issue #2243 の見比べ）"
+    scenario: if-grounder-1b-cover-lab
+    manager: home
+    view: rig
+    overrides: {DuelTuning.MovingCatchClipPickOffForCapture: true}
+    video: {from: start, to: end, fps: 30}
+    probes: [FielderIdleDiag, FielderRunDiag, SideCatchDiag]

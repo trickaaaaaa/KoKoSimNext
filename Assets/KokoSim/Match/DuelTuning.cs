@@ -404,6 +404,13 @@ namespace KokoSim.Unity.Match
         /// <summary>スクショ用（issue #2243 の見比べ）: 走りの段から捕球の収録へのクロスフェード[s]（負＝既定）。</summary>
         public static float MovingCatchFadeOverrideForCapture = -1f;
 
+        /// <summary>
+        /// スクショ用（issue #2243 の続きの見比べ）: 真にすると、動いたまま捕るゴロの収録の選び直し（走る向きと速さで
+        /// 横へ走りながら捕る収録へ替える）と、走りながら掬った外野手を走りへ返すつなぎで捕球の収録を回し続ける直しを切る
+        /// ＝PR #2266 の版の絵。
+        /// </summary>
+        public static bool MovingCatchClipPickOffForCapture;
+
         /// <summary>スクショ用: 打者を必ず左打席に立たせる（左打者の絵を確かめる用）。</summary>
         public static bool BatterForceLeftForCapture;
 
