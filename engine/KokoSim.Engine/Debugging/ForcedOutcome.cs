@@ -159,7 +159,7 @@ public static class ForcedOutcomes
         ForcedOutcome.FieldingError => c with { ErrorBaseProb = 1.0, ErrorMinProb = 1.0, ErrorMaxProb = 1.0, FlyErrorBaseProb = 1.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 4.0 },
         // 内野の捕球エラーを必ずトンネルにする。下限（ErrorMinProb）はフライの落球にも効くので触らず、ゴロの基準確率だけを
         // 上限へ張り付かせる＝フライは従来どおり捕る（ゴロが来るまで持ち越す）
-        ForcedOutcome.TunnelError => c with { ErrorBaseProb = 100.0, ErrorMaxProb = 1.0, TunnelShareProb = 1.0 },
+        ForcedOutcome.TunnelError => c with { ErrorBaseProb = 100.0, ErrorMaxProb = 1.0, TunnelShareProb = 1.0, TunnelShareZeroLateralM = 0.0 },
         _ => c,
     };
 

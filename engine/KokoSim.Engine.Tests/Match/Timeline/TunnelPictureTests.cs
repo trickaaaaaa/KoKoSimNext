@@ -22,7 +22,7 @@ public sealed class TunnelPictureTests
 
     private static readonly FieldingCoefficients AlwaysTunnel = new()
     {
-        ErrorBaseProb = 1.0, ErrorMaxProb = 1.0, ThrowErrorBaseProb = 0.0, TunnelShareProb = 1.0,
+        ErrorBaseProb = 1.0, ErrorMaxProb = 1.0, ThrowErrorBaseProb = 0.0, TunnelShareProb = 1.0, TunnelShareZeroLateralM = 0.0,
         OutfieldFumbleBaseProb = 0.0, CatchFumbleScatterSigmaM = 1_000_000.0,
     };
 
