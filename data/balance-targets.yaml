@@ -519,6 +519,14 @@ ability_sensitivity:
     # 横の球は符号が逆で同じ大きさ（C4 87.8%→74.8%・C7 5.6%→13.2%・C3 28.9%→42.3%）。対ストレート（C7@G15）は項が0で実測も 0.000。
     # 得点は縦と横が打ち消し合い揺れの中（自軍得点 +0.37・揺れ ±0.14）＝向きは書かない。min は約半分。
     batter_vertical_breaking: { games: 500, metrics: { C4@G20.Vertical: { expect: up, min: 0.06 }, C7@G20.Vertical: { expect: down, min: 0.035 }, C3@G20.Vertical: { expect: down, min: 0.06 }, C4@G20.Horizontal: { expect: down, min: 0.06 }, C7@G20.Horizontal: { expect: up, min: 0.035 }, C3@G20.Horizontal: { expect: up, min: 0.06 }, C7@G15: { expect: invariant, max_abs: 0.01 } } }
+    # 左右対応（隠し能力・issue #2050・2026-12-10 オーナー決定＝打球の強さだけ・σ 0.015）: 投手の投げ手が打者の打席側と同じ球だけ値を品質に足す。
+    # 均一チームは右打者×右投手＝常に同じ側なので、G3（対右投手）がそのまま「同じ側の投手」になる（左打者なら G4）。
+    # 掃引 −2σ→+2σ（±0.03）・1000試合×seed42: 自軍得点 4.47→5.98（+1.51）・B13@G3 Exit Velocity 133.4→139.1（+5.7）・
+    # B4@G3 Hard-Hit% 26.4%→37.6%（+0.112）・A22 対右投手打率 +0.036（+9.9σ）。相手得点は 0.00。min は約半分。
+    batter_same_side_pitcher: { games: 500, offense: { expect: up, min_runs: 0.75 }, metrics: { B13@G3: { expect: up, min: 2.8 }, B4@G3: { expect: up, min: 0.055 }, A22: { expect: up, min: 0.018 } } }
+    # 同じ能力を、相手の投手が全員左投げ（右打者の反対側）の試合で振る見張り（場面 batter_same_side_pitcher_vs_opposite・オーナー決定 2026-12-10）。
+    # 反対側の投手には項が0＝低い側と高い側が1ビットも同じ（実測 0.000）。max_abs は同じ側の効きの約10分の1で、漏れたら赤になる。
+    batter_same_side_pitcher_vs_opposite: { games: 500, metrics: { B13@G4: { expect: invariant, max_abs: 0.5 }, B4@G4: { expect: invariant, max_abs: 0.01 }, A23: { expect: invariant, max_abs: 0.005 } } }
     # 緩急の幅（#2063・2026-12-07）: カーブとチェンジアップの球速比を下げる（掃引はその投手の最後の変化球をカーブに替えて測る）。
     # 掃引 20→80・1000試合で E1 Velocity 119.4→116.7（全球の平均・−2.7km/h）、D9 K% 15.7%→17.0%（+0.013）、相手得点 −0.08〜−0.14（3回・揺れ程度）。
     # 得点の向きは揺れに埋もれるので書かない（指標で見る）。min は約半分。

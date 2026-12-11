@@ -591,7 +591,8 @@ public sealed class AtBatSession
             ContactModel.PitchHeightLaunchShiftDeg(loc.Y, ctx.StrikeZone, batting),
             ReleaseHeightWhiffLogit(loc.Y, batting),
             ReleaseHeight.HeightInZone(loc.Y, ctx.StrikeZone),
-            ZonePreference.QualityShift(batter, loc.X, loc.Y, ctx.StrikeZone));
+            ZonePreference.QualityShift(batter, loc.X, loc.Y, ctx.StrikeZone),
+            SameSidePitcher.QualityShift(batter, ctx.PitcherThrows));
         switch (outcome)
         {
             case ContactOutcome.Whiff:
@@ -819,7 +820,9 @@ public sealed class AtBatSession
         bag.Add(HiddenTraitCatalog.BatterCurveballAdjustment.Id, _batting.AbilityEffect.Phys(b.Hidden.Get(HiddenTraitCatalog.BatterCurveballAdjustment)));
         // コースの得意（#2049）: 台帳の物差し（生成のσ）。
         // 縦横の得手（#2051）も同じ（生成のσ）。
-        foreach (var d in new[] { HiddenTraitCatalog.BatterZoneSide, HiddenTraitCatalog.BatterZoneHeight, HiddenTraitCatalog.BatterVerticalBreaking })
+        // 左右対応（#2050）も同じ（生成のσ）。
+        foreach (var d in new[] { HiddenTraitCatalog.BatterZoneSide, HiddenTraitCatalog.BatterZoneHeight, HiddenTraitCatalog.BatterVerticalBreaking,
+                     HiddenTraitCatalog.BatterSameSidePitcher })
             bag.Add(d.Id, b.Hidden.Get(d) / d.Sigma(Season.RosterCoefficients.Default));
         // 連投耐性（#2060）: 台帳の物差し（生成のσ）。効きは試合前（登板間の回復）で、途中の値は1球ごとの疲れ（PitchingFatigue）に出る。
         bag.Add(HiddenTraitCatalog.PitcherRecovery.Id, HiddenInSigma(HiddenTraitCatalog.PitcherRecovery));
@@ -889,7 +892,9 @@ public sealed class AtBatSession
            // 投球の高さ（issue #2091）: 角度の中心に足した量[deg]（高め＝＋）。mean_launch_angle には入れない。
            .Add("pitch_height_launch_deg", ContactModel.PitchHeightLaunchShiftDeg(locationY, _ctx.StrikeZone, _batting))
            // コースの得意（issue #2049）: このコースで品質に足した量（平均の打者・真ん中は0）。
-           .Add("zone_quality_shift", ZonePreference.QualityShift(_batterThisPitch, locationX, locationY, _ctx.StrikeZone));
+           .Add("zone_quality_shift", ZonePreference.QualityShift(_batterThisPitch, locationX, locationY, _ctx.StrikeZone))
+           // 左右対応（issue #2050）: 同じ側の投手で品質に足した量（反対側の投手・平均の打者は0）。
+           .Add("same_side_quality_shift", SameSidePitcher.QualityShift(_batterThisPitch, _ctx.PitcherThrows));
         if (ball?.ContactQuality is { } quality) bag.Add("contact_quality", quality);
         if (ball?.MaxExitVelocityKmh is { } maxExit) bag.Add("max_exit_kmh", maxExit);
         // 球の重さ（issue #2055）: 打球初速に掛ける倍率（純関数・全部の球に載せる）。

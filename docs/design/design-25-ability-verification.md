@@ -647,6 +647,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | batter_curveball_adjustment（変化球対応・#2048） | 腕の振り（#2062）と対＝同じ2経路に符号だけ逆。変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）を下げ、空振りの対数オッズ（`ContactModel.WhiffProbability`）を下げる。変化量（弾道）は変えない。特殊能力「変化球打ち」を置き換えた | C7@G16 SwStr%（対変化球）↓、C4@G16 Contact%（対変化球）↑、C3@G16 O-Swing%（対変化球）↓、C7@G15（対ストレート）不変（yaml の `invariant`） |
 | batter_zone_side・batter_zone_height（コースの得意 内外・高低・#2049） | 到達位置の比（内外＝打者の内角側の縁で＋1・外角側で−1／高低＝上端で＋1・下端で−1・外は±1で打ち切り）×値を、コンタクトの質（品質）に足す（`ContactModel.Resolve`・`ZonePreference.QualityShift`）。打球の強さだけ＝空振り・スイング判断には効かせない。真ん中の球と平均の打者は0 | B13@G19.Inside／Outside（内外）・B13@G18.High／Low（高低）Exit Velocity ↑／↓、同じ切り口の B4 Hard-Hit% |
 | batter_vertical_breaking（縦横の得手・#2051） | 縦の球（カーブ・フォーク・チェンジアップ・シンカー）に＋値・横の球（ツーシーム・カット・スライダー・シュート）に−値を、変化球対応の Lv に足してから効きの入口を通す（1〜99で打ち切り・`BatterCurveballAdjustment.EffectLv`）。効き先は変化球対応と同じ2経路（ボール球スイング・空振り）。ストレートと値0の打者は0 | C4@G20.Vertical／Horizontal Contact% ↑／↓、C7@G20.Vertical／Horizontal SwStr% ↓／↑、C3@G20.Vertical／Horizontal O-Swing% ↓／↑、C7@G15（対ストレート）不変（yaml の `invariant`） |
+| batter_same_side_pitcher（左右対応・#2050） | 投手の投げ手が打者の打席側（スイッチは解決済みの側＝常に反対側）と同じ球だけ、値をそのままコンタクトの質（品質）に足す（`ContactModel.Resolve`・`SameSidePitcher.QualityShift`）。打球の強さだけ＝空振り・スイング判断には効かせない。反対側の投手と平均の打者は0 | B13@G3 Exit Velocity（右打者にとっての同じ側の投手＝対右投手・左打者なら G4）↑、B4@G3 Hard-Hit% ↑、A22 対右投手打率 ↑、反対側の投手（場面 `batter_same_side_pitcher_vs_opposite`）の B13@G4・B4@G4・A23 不変（yaml の `invariant`） |
 | pitcher_spin_efficiency（回転効率・#2054） | 変化に使う回転数＝回転数×(1＋値/100)（`PitchSpinModel.MovementSpin`・`AtBatSession.SpinForPlan`）。判定の特徴量の表と観測の弾道（3D）が同じ回転を引く。記録する回転数（E2・F5）は変えない | E11 Movement/Spin ↑、E9 Pitch Movement ↑、E2 不変（yaml の `invariant`・#2119）、相手得点 ↓ |
 | pitcher_release_height（リリースの高さ・#2078） | 空振りの対数オッズに 係数×(−Δ入射角)×着弾の高さ を足す（`ContactModel.WhiffProbability`・`ReleaseHeight.WhiffLogit`）。Δ入射角＝atan(癖のずれ/16.74m)、着弾の高さはゾーン中心0・縁±1。全球種。投法の中心・打球角度・反応球速は読まない／変えない | PC7@G18.High（高めの SwStr%）↓、PC7@G18.Low（低めの SwStr%）↑、E7 Release Height ↑、PC7（全体）不変（yaml の `invariant`） |
 
@@ -840,6 +841,30 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
   σ15 の1σの人が縦−横の差で読めるのは約1.9年（12/10 の案の表の計算値）。
 - **帯**: 母集団は平均0で対称・Balance のチームは隠し能力が Δ=0 なので動かない見込み。`all`（極端な値・全能力同時）は上限内（相手の打率の下限 0.023 は既知の #2263）。
 - **采配AI**: 突かない（相手の苦手な球種を避けない・配球の決め方は変えない）。**画面**: 何も出さない（見えない能力）。
+
+左右対応（batter_same_side_pitcher・#2050・2026-12-10 オーナー決定「打球の強さだけ・σ 0.015」・入口は通さない＝物理量）:
+- **持ち方**: 定義表 `HiddenTraitCatalog.BatterSameSidePitcher`（打者・物理量・単位は品質・0.001 刻み・Fork 0x2050・平均0）。
+  ＋＝同じ側の投手（右打者に右投手・左打者に左投手）でも打球が弱くならない／−＝同じ側の投手に弱い。生まれつき（伸びない）。
+  12/8 の試作（空振り・追いかけに効かせる形）は在籍3年で読めず（差20でも100年超）やめた。コースの得意（#2049）と同じ型に作り直した。
+- **生成**: σ 0.015・打ち切り ±0.03（2σ）＝コースの得意の半分（`roster: batter_same_side_pitcher_sigma`／`_clip` と C#既定）。
+  「同じ側か否か」はゾーン内の比のように連続で薄まらず、ゲートが開いた球には全量が乗るため、σ を半分にしても読み取りはコースの得意と同じくらい。
+- **効く所**: `ContactModel.Resolve` の品質の和に `SameSidePitcher.QualityShift` を足すだけ。判定は `SameSidePitcher.IsSameSide`＝打席側
+  （`EffectiveBats` で解決済み・スイッチは投手の逆＝常に反対側）と `AtBatContext.PitcherThrows` が同じとき。継投で投手が替われば次の球から判定し直す。
+  **打球の強さだけ**: 空振り（`WhiffProbability`）・スイング判断には入れない。乱数は引かない。反対側の投手・値0の打者は0＝今と1ビットも同じ（`SameSidePitcherTests`）。
+  左投手の経験不足（`LeftExperienceDeficit`・設計書02 §2.3）とは別の経路（あちらは対左投手の経験で縮む空振り・品質の項。こちらは生まれつきの値）。
+- **トレース**: 入力 `batter_same_side_pitcher`（台帳の物差し＝生成のσ）、途中 `same_side_quality_shift`（この球で品質に足した量）。
+- **頭打ち**: 品質の上限・下限（`QualityMax`・`QualityMin`）で切る。
+- **掃引**: 均一チームは右打者×右投手＝常に同じ側。主指標の切り口は G3（対右投手）＝右打者にとっての同じ側の投手（左打者なら G4）。
+  反対側の見張りは場面 `batter_same_side_pitcher_vs_opposite`（相手の投手を全員左投げにする・`opponentPrelude`）で、B13@G4・B4@G4・A23 を `invariant` にした。
+- **実測**（2026-12-11・`ability-sweep --metrics --steps 2`・1000試合×seed42・−2σ→+2σ＝±0.03）: B13@G3 Exit Velocity 133.4→139.1（+38.1σ）・
+  B4@G3 Hard-Hit% 26.4%→37.6%（+29.3σ）・A22 対右投手打率 +0.036（+9.9σ）・自軍得点 4.47→5.98（+1.51・揺れ ±0.10）・相手得点 0.00。
+  反対側の場面は全部の指標・得点が1ビットも同じ（0.000）。段の並びは直線。
+- **読み取り**（`ability-readability`・500試合×seed42・「±10」は ±1σ の2人）: B13@G3 で **±10 が 3.4年**（差10＝±0.5σ は 13.6年）・B4@G3 6.8年・
+  A22 25.5年。混ざりなし・直線。12/10 の試作の測定（同じ条件）では B13 の ±10 が 2.2年だった＝この表の年数は測るたびに ±30〜50% ぶれる（コースの得意の節と同じ注意）。
+  前提は「同じ側の投手に全打席で当たる右打者」。実ゲームの右打者は同じ側（右投手）に約8〜9割で当たるので年数は約1.1〜1.25倍、
+  **左打者は同じ側（左投手）が約1〜2割しかいないので約5〜10倍**かかる（左投げ率は `HandednessModel`）。
+- **帯**: 母集団は平均0で対称・Balance のチームは隠し能力が0なので動かない見込み。
+- **采配AI**: 突かない（相手の左右対応を見て投手を替えない）。**画面**: 何も出さない（見えない能力）。
 
 制球の形（pitcher_control_shape・#2057・2026-12-06 オーナー承認・入口は通さない＝物理量）:
 - **持ち方**: 定義表 `HiddenTraitCatalog.ControlShape`（投手・物理量・**ln r** で持つ＝平均0が r 1.0・Fork 0x2057・0.001 刻み）。
@@ -1046,7 +1071,6 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | 候補 | issue | 効き先（案） | 主指標の候補 | 注意 |
 |---|---|---|---|---|
 | 緩急への強さ | #2047 | 前の球との球速差によるタイミングのズレ | 球速差の大きい球の C4・C7 | 投手の緩急の幅と対。スイングスピード（球速そのもの）とは分ける |
-| 左右対応 | #2050 | 投げ手の左右での効き | A22・A23 | 左投手が少ない。先に読み取りの表で確かめる |
 | 盗塁 | #2052 | 今の盗塁（スタートの出遅れ・牽制の読み）を隠す | A25 | 足さない。効きは変えない（2026-12-08 実装・§4.2） |
 
 投手:
