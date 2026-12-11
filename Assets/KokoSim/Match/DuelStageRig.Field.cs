@@ -794,6 +794,7 @@ namespace KokoSim.Unity.Match
             // 本塁打で見送る外野手は、止まった時点で待機を低い構えへ替える（issue #921）。
             // 走りの段が変わらなくても（＝一歩も動かずに見送る）替える必要があるので条件に足す
             bool watchingHr = WatchingHomeRun(pos);
+            float handbackFrom = 0f;   // 走りへ返すつなぎで退場する捕球の収録を回す速さ（0＝止める）
             // 球が死んだ後は守備位置ごとの「立って待つ」へ替える（issue #978）。止まっている野手だけ
             var postIdle = postHr ? PostHomeRunIdleClip(pos) : null;
             var idleClip = postIdle
@@ -821,7 +822,12 @@ namespace KokoSim.Unity.Match
                     else if (want < 0 && clip != IdleClipFor(pos) && clip.name != a.Clip?.name)
                         CrossfadeActorToClip(a, clip, 0f, 0f, DuelTuning.HomeRunCrouchFadeSeconds);
                     else if ((handoffFromStart && want >= 0) || st.FadeIntoLadder)
-                        CrossfadeActorToClip(a, clip, 0f, 0f, StartHandoffFadeSeconds);
+                    {
+                        // 走りながら掬った外野手を走りへ返すつなぎ（issue #2243 D の続き）: 退場する捕球の収録を止めずに
+                        // それまでの倍率で回す＝体が運ばれる間も足が動く（止めると 0.12 秒ぶん足だけ固まって滑る）
+                        if (st.FadeIntoLadder && !MovingCatchClipPickOff && want >= 0) handbackFrom = Mathf.Abs(a.Speed);
+                        CrossfadeActorToClip(a, clip, 0f, 0f, StartHandoffFadeSeconds, handbackFrom);
+                    }
                     else
                         SetActorClip(a, clip, phase * clip.length, 0f);
                     a.IdleClip = clip;   // ループさせる（FinishOneShot がここへ戻る）
@@ -833,6 +839,8 @@ namespace KokoSim.Unity.Match
             }
             // ⚠ Speed は SetActorClip では戻らない。毎コマ入れ直す（差し替えの前後で持ち越さない）
             a.Speed = want < 0 ? 1f : mul;
+            // 退場側の速さは入場側の倍率との比で持つので、倍率を決めてから合わせ直す
+            if (handbackFrom > 0f) SetFadeFromSpeed(a, handbackFrom);
 
             // 立ち位置の不連続を 0 へ落としながら engine の位置へ置く
             var entry = EntryOffsetAt(st, t);
@@ -1090,8 +1098,12 @@ namespace KokoSim.Unity.Match
         // 新しい発明はしない。違うのは**選択の軸**だけで、捕手はコース（着弾点）、野手は
         // 球の高さと近づき方で選ぶ。
 
-        /// <summary>近づき方。クリップの収録がこの6通りに分かれている。</summary>
-        private enum CatchApproach { Still, Forward, Back, Left, Right }
+        /// <summary>
+        /// 近づき方。クリップの収録がこの6通りに分かれている。
+        /// <see cref="Moving"/> は近づき方の判定（<see cref="ApproachAt"/>）からは出ない＝動いたまま捕るゴロの
+        /// 収録の選び直し（<see cref="SelectMovingCatch"/>）だけが使う（issue #2243）。
+        /// </summary>
+        private enum CatchApproach { Still, Forward, Back, Left, Right, Moving }
 
         /// <summary>
         /// 野手の捕球クリップ1本ぶんのアンカー（実測 2026-08-01・0.02s刻み・
@@ -1195,6 +1207,10 @@ namespace KokoSim.Unity.Match
             new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type01", 0.70f, 1.594f, -0.213f, 0.231f, CatchApproach.Left),
             new("AA_Baseball_Defender_Movement_Shuffle_R_Catching", 0.84f, 0.194f, -0.482f, 0.158f, CatchApproach.Right),
             new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type01", 0.84f, 1.483f, -0.394f, 0.277f, CatchApproach.Right),
+            // 走りながら低く捕る（動いたまま捕るゴロの選び直し専用・issue #2243。実測 2026-12-11 out/duel-stage/moving-catch.tsv）。
+            // どちらも捕る瞬間まで根が 2.4〜3m/s で進む（前へ走り込む Type02 は 1.4m/s）。近づき方の判定からは選ばれない
+            new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type02", 0.36f, 0.298f, -0.428f, 0.220f, CatchApproach.Moving),
+            new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type02", 0.72f, 0.288f, -0.269f, 0.349f, CatchApproach.Moving),
         };
 
         /// <summary>
@@ -2041,6 +2057,17 @@ namespace KokoSim.Unity.Match
                         rewoundM = new Vector2((float)(end.X - end0.X), (float)(end.Y - end0.Y)).magnitude;
                     }
                 }
+                // 動いたまま捕るゴロ（issue #2243 の続き）: 捕る直前の収録を、走る向きと engine の速さで選び直す
+                // （横へ走りながら低く捕る収録＝足の運びが速い）。体は engine の位置のまま
+                if (!isThrow && !missBy.HasValue && !aerialCatch && kind == FieldCatchKind.Catch && !an.RootDrivenY
+                    && (eb != null ? eb.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce : seg is RollSegment))
+                {
+                    var fpM = PlaybackEvaluator.FielderAt(play, who, tc).Pos;
+                    var backM = seg.At(System.Math.Max(0.0, tLocal - 0.1));
+                    var toBallM = new Vector2((float)(backM.X - end.X), (float)(backM.Y - end.Y));
+                    int mv = SelectMovingCatch(play, who, tc, fpM, toBallM, anchor);
+                    if (mv != anchor) { anchor = mv; an = AnchorOf(kind, anchor); }
+                }
                 float reach = new Vector2(an.GloveX, an.GloveZ).magnitude * CatchReachSlack;
                 var fp = PlaybackEvaluator.FielderAt(play, who, tc).Pos;
                 // 高さは**選んだ収録のグラブの高さそのもの**にする。`h` は「その種別ならこのくらいの高さ」
@@ -2326,11 +2353,101 @@ namespace KokoSim.Unity.Match
             : DuelTuning.MovingCatchRateMaxOverrideForCapture > 0f ? DuelTuning.MovingCatchRateMaxOverrideForCapture : MovingCatchRateMax;
         private static float MovingCatchFadeNow => MovingCatchFootSyncOff ? MovingCatchFadeSecondsOld
             : DuelTuning.MovingCatchFadeOverrideForCapture > 0f ? DuelTuning.MovingCatchFadeOverrideForCapture : MovingCatchFadeSeconds;
+        private static bool MovingCatchClipPickOff => MovingCatchFootSyncOff || DuelTuning.MovingCatchClipPickOffForCapture;
 #else
         private static bool MovingCatchFootSyncOff => false;
         private static float MovingCatchRateMaxNow => MovingCatchRateMax;
         private static float MovingCatchFadeNow => MovingCatchFadeSeconds;
+        private static bool MovingCatchClipPickOff => false;
 #endif
+
+        /// <summary>
+        /// 動いたまま捕るゴロで選べる捕球の収録（issue #2243 の続き）。どれも低く捕る（グラブ 0.23〜0.30m）。
+        /// <see cref="RootMps"/> は捕る瞬間までの最後の 0.435 秒（＝<see cref="MovingCatchLeadSeconds"/>×上限の倍率。
+        /// L90 は収録の頭が 0.36 秒しか無いのでその全部）に収録の根が進む速さ[m/s]、<see cref="MoveDeg"/> はその向き
+        /// （**根の向きで測った**体のローカル・yaw の取り方＝前 0°・右が正）。野手はルートモーションを切って置くので、
+        /// 収録が体を回す分（RootQ）は絵に出ず、足は体のローカルのこの向きへ運ばれる。
+        /// 実測 2026-12-11（<c>DuelMotionSpike.RunMovingCatchProbe</c>・<c>out/duel-stage/moving-catch.tsv</c>）。
+        /// </summary>
+        private readonly struct MovingCatchClip
+        {
+            public readonly string Clip;
+            public readonly float RootMps, MoveDeg;
+            public MovingCatchClip(string clip, float rootMps, float moveDeg) { Clip = clip; RootMps = rootMps; MoveDeg = moveDeg; }
+        }
+
+        private static readonly MovingCatchClip[] MovingCatchClips =
+        {
+            new("AA_Baseball_Defender_Movement_Run_To_Catching_Type02", 1.41f, 16.0f),
+            new("AA_Baseball_Defender_Catching_TypeF", 1.56f, -33.5f),
+            new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type02", 2.99f, -41.2f),
+            new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type02", 2.41f, 4.7f),
+        };
+
+        private static int MovingCatchClipIndex(string clip)
+        {
+            for (int i = 0; i < MovingCatchClips.Length; i++)
+                if (MovingCatchClips[i].Clip == clip) return i;
+            return -1;
+        }
+
+        private static int FieldCatchAnchorIndex(string clip)
+        {
+            for (int i = 0; i < FieldCatchAnchors.Length; i++)
+                if (FieldCatchAnchors[i].Clip == clip) return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// 動いたまま捕るゴロの捕球の収録を、走る向きと engine の速さで選び直す（issue #2243 の続き）。
+        /// 体は engine の位置のまま動く（捕る直前の 0.3 秒で 2〜8m/s）。捕球の収録の足は「根の向き×根の速さ×倍率」で運ばれ、
+        /// 体の向きは捕る瞬間にグラブが球の方へ来るよう回す（<see cref="FireDueCatches"/>）ので、足が運ばれる向きは
+        /// 「球の向き＋（足の向き − グラブの向き）」になる。これと体の流れの向き・速さの差（接地した足が地面の上を滑る速さ）が
+        /// いちばん小さい収録を選ぶ。倍率は体の速さ÷根の速さ（1〜<see cref="MovingCatchRateMax"/>）。
+        /// 今の収録が候補（低く捕る4本）でなければ（弾んだ球を胸で捕る等）選び直さない。
+        /// </summary>
+        /// <param name="toBall">捕る瞬間に体から見た球の向き（球が来る向きの逆）。</param>
+        private int SelectMovingCatch(PlaybackPlay play, FieldPosition who, float tc, PlaybackVec fp, Vector2 toBall, int current)
+        {
+            if (MovingCatchClipPickOff || current < 0 || current >= FieldCatchAnchors.Length) return current;
+            if (MovingCatchClipIndex(FieldCatchAnchors[current].Clip) < 0 || toBall.sqrMagnitude < 1e-8f) return current;
+            var pL = PlaybackEvaluator.FielderAt(play, who, Mathf.Max(0f, tc - MovingCatchLeadSeconds)).Pos;
+            var v = new Vector2((float)(fp.X - pL.X), (float)(fp.Y - pL.Y)) / MovingCatchLeadSeconds;
+            float speed = v.magnitude;
+            if (speed < MovingCatchSpeedMps) return current;
+            float mirror = MirrorSign(FielderActor(who));
+            // 体の流れの向きを、球の向きからの角（yaw の取り方＝atan2(x, z)・右が正）で
+            float flow = Mathf.DeltaAngle(Mathf.Atan2(toBall.x, toBall.y) * Mathf.Rad2Deg, Mathf.Atan2(v.x, v.y) * Mathf.Rad2Deg);
+            int best = current;
+            float bestSlip = float.MaxValue;
+            foreach (var c in MovingCatchClips)
+            {
+                int idx = FieldCatchAnchorIndex(c.Clip);
+                if (idx < 0) continue;
+                var an = FieldCatchAnchors[idx];
+                if (an.Moment <= MovingCatchLeadSeconds + 1e-3f) continue;
+                // 捕る直前だけ収録を流す条件（収録を流していた区間の engine の平均の速さ）を、この収録の Moment でも満たすか
+                var p0 = PlaybackEvaluator.FielderAt(play, who, Mathf.Max(0f, tc - an.Moment)).Pos;
+                if (new Vector2((float)(fp.X - p0.X), (float)(fp.Y - p0.Y)).magnitude / an.Moment < MovingCatchSpeedMps) continue;
+                float slip = MovingCatchSlip(c, an, mirror, flow, speed);
+                if (slip < bestSlip - 1e-4f) { bestSlip = slip; best = idx; }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// その収録で捕る直前の 0.3 秒に、接地した足が地面の上を滑る速さ[m/s]の見込み（<see cref="SelectMovingCatch"/>）。
+        /// 足の運び F（根の速さ×倍率）と体の流れ V の向きの差 d から |V − F| ＝ √(V²＋F²−2VF·cos d)。
+        /// </summary>
+        private static float MovingCatchSlip(MovingCatchClip c, FieldCatchAnchor an, float mirror, float flowDeg, float speed)
+        {
+            float glove = Mathf.Atan2(an.GloveX * mirror, an.GloveZ) * Mathf.Rad2Deg;
+            float feet = c.MoveDeg * mirror - glove;   // 足が運ばれる向き（球の向きからの角）
+            float d = Mathf.DeltaAngle(feet, flowDeg) * Mathf.Deg2Rad;
+            float rate = Mathf.Clamp(speed / c.RootMps, 1f, Mathf.Min(MovingCatchRateMaxNow, an.Moment / MovingCatchLeadSeconds));
+            float f = c.RootMps * rate;
+            return Mathf.Sqrt(Mathf.Max(0f, speed * speed + f * f - 2f * speed * f * Mathf.Cos(d)));
+        }
 
         /// <summary>
         /// 動いたまま捕るゴロの捕球の収録へ移るとき、退場させる走りのクリップ（issue #2243）。いま走りの段か発進を流していれば
@@ -2361,7 +2478,8 @@ namespace KokoSim.Unity.Match
 
         /// <summary>
         /// 動いたまま捕るゴロで捕球の収録を流す倍率（issue #2243）。捕る <see cref="MovingCatchLeadSeconds"/> 秒前→捕球の
-        /// engine の野手の速さを、収録の根の平均の速さ（<c>AnimationClip.averageSpeed</c> の水平）で割り、1〜上限に収める。
+        /// engine の野手の速さを、収録の根の速さで割り、1〜上限に収める。根の速さは選べる収録（<see cref="MovingCatchClips"/>）なら
+        /// 捕る直前の区間の実測、それ以外は収録全体の平均（<c>AnimationClip.averageSpeed</c> の水平）。
         /// 収録の頭（捕る瞬間の手前）を越えて巻き戻さないよう、Moment÷先行秒でも頭打ちにする。
         /// </summary>
         private static float MovingCatchRateFor(PlaybackPlay play, FieldPosition who, float tc, PlaybackVec fp, FieldCatchAnchor an)
@@ -2370,6 +2488,9 @@ namespace KokoSim.Unity.Match
             if (clip == null) return 1f;
             var av = clip.averageSpeed;
             float vClip = new Vector2(av.x, av.z).magnitude;
+            // 選べる収録は捕る直前の区間の根の速さで割る（収録全体の平均は捕った後の止まり際まで含めて遅い）
+            int mc = MovingCatchClipPickOff ? -1 : MovingCatchClipIndex(an.Clip);
+            if (mc >= 0) vClip = MovingCatchClips[mc].RootMps;
             if (vClip < 0.05f) return 1f;
             var pL = PlaybackEvaluator.FielderAt(play, who, Mathf.Max(0f, tc - MovingCatchLeadSeconds)).Pos;
             float vLate = new Vector2((float)(fp.X - pL.X), (float)(fp.Y - pL.Y)).magnitude / MovingCatchLeadSeconds;
@@ -2502,7 +2623,9 @@ namespace KokoSim.Unity.Match
                     if (e.LateClip) CrossfadeActorToClip(a, clip, seek, endAt, MovingCatchFadeNow, 0f, runFrom);
                     else SetActorClip(a, clip, seek, endAt);
                     a.Speed = clipRate;                 // 走りの倍率を持ち越さない（動いたまま捕るゴロは捕る瞬間まで足を体へ寄せる倍率）
-                    if (clipRate != 1f)
+                    // 走りながら掬う外野手（issue #2243 D の続き）は捕った後も engine が勢いのまま運ぶ＝走りへ返すまで同じ倍率で足を回す
+                    bool keepRate = e.RunThrough && e.LateClip && !MovingCatchClipPickOff && !RunThroughHandbackOff;
+                    if (clipRate != 1f && !keepRate)
                     {
                         a.SpeedSwitchAt = anchor.Moment;   // 捕った後の芝居は収録の速さ
                         a.SpeedAfterSwitch = 1f;
@@ -3199,6 +3322,18 @@ namespace KokoSim.Unity.Match
             {
                 var e = _catchEvents[i];
                 r[i] = (e.Pos, e.Kind.ToString(), e.Point, e.BodyShift.magnitude, e.TCatch);
+            }
+            return r;
+        }
+
+        /// <summary>EditMode テスト用（issue #2243 の続き）: 捕球の予定ごとの収録名と、捕る直前だけ流すか・その倍率。</summary>
+        internal (string Clip, bool LateClip, float ClipRate)[] CatchClipsForTest()
+        {
+            var r = new (string, bool, float)[_catchEvents.Count];
+            for (int i = 0; i < r.Length; i++)
+            {
+                var e = _catchEvents[i];
+                r[i] = (AnchorOf(e.Kind, e.Anchor).Clip, e.LateClip, e.ClipRate);
             }
             return r;
         }

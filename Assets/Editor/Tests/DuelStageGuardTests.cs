@@ -959,8 +959,138 @@ namespace KokoSim.EditorTests
             float ratio = body / Mathf.Max(1e-3f, feet);
             TestContext.WriteLine($"走り {runBody:F2}m/{runFeet:F2}m・捕る直前 {body:F2}m/{feet:F2}m（{ratio:F2} 倍）");
             // 実測（2026-12-11）: 直した後 1.64 倍／走りを止めて 1 倍で流す旧 5.47 倍／倍率だけ外す 1.84 倍／フェード 0.12 秒 1.95 倍
+            // （足の運びを収録全体の平均の速さで測っていたときの値。いまの局所の根の速さで測ると直した後 1.49 倍）
             Assert.That(ratio, Is.LessThan(2.5f),
                 $"捕る0.3秒前→捕球で体が {body:F2}m 動くのに足は {feet:F2}m（{ratio:F2} 倍）＝捕球の収録の上で体が滑る");
+        }
+
+        /// <summary>
+        /// 球を左に見ながら横へ流れて低く捕るゴロ（issue #2243 の続き）: 前へ走り込む収録でなく、横へ走りながら捕る収録
+        /// （Run_L90／R90_To_Catching_Type02）を選び、捕る直前の 0.3 秒の足の運び（収録の根の速さ×倍率）が体の流れに
+        /// 近づくこと。選び直しを切る（PR #2266 の版）と前へ走り込む収録のまま足が体の半分ほどしか運ばれない。
+        /// </summary>
+        [Test]
+        public void SidewaysGrounderCatch_PicksTheRunningCatchClipAndTheFeetKeepUp()
+        {
+            var rig = Rig;
+            bool keep = DuelTuning.MovingCatchClipPickOffForCapture;
+            try
+            {
+                DuelTuning.MovingCatchClipPickOffForCapture = false;
+                var now = MeasureLateFeet(rig, SidewaysGrounderPlay(), KokoSim.Engine.Match.Field.FieldPosition.Shortstop, 0f);
+                DuelTuning.MovingCatchClipPickOffForCapture = true;
+                var old = MeasureLateFeet(rig, SidewaysGrounderPlay(), KokoSim.Engine.Match.Field.FieldPosition.Shortstop, 0f);
+                TestContext.WriteLine($"直した後 {now.Clip} 体 {now.Body:F2}m・足 {now.Feet:F2}m（{now.Ratio:F2} 倍）／"
+                    + $"PR #2266 の版 {old.Clip} 体 {old.Body:F2}m・足 {old.Feet:F2}m（{old.Ratio:F2} 倍）");
+                Assert.That(old.Clip, Does.Contain("Run_To_Catching_Type02").Or.Contain("Catching_TypeF"),
+                    "前提: 選び直さなければ低く捕る前向きの収録");
+                Assert.That(now.Clip, Does.Contain("90_To_Catching_Type02"),
+                    "横へ流れて捕るゴロは、横へ走りながら低く捕る収録を選ぶ");
+                Assert.That(now.Body, Is.GreaterThan(1.5f), $"前提: 捕る直前も体が流れている（{now.Body:F2}m）");
+                // 実測（2026-12-11）は下の TestContext の行。足の運びが体に近づく（比が 1 へ寄る）
+                Assert.That(now.Ratio, Is.LessThan(old.Ratio - 0.2f),
+                    $"捕る直前の体と足の比が縮んでいない（{old.Ratio:F2}→{now.Ratio:F2}）");
+            }
+            finally { DuelTuning.MovingCatchClipPickOffForCapture = keep; }
+        }
+
+        /// <summary>
+        /// 走りながら掬った外野手を走りへ返すつなぎ（issue #2243 D の続き）: 捕った後も engine が勢いのまま運ぶ 0.3 秒、
+        /// 退場する捕球の収録を止めずに（倍率も捕る直前のまま）回す＝足の運びが体の流れに近づくこと。
+        /// </summary>
+        [Test]
+        public void RunThroughCatch_KeepsTheFeetMovingIntoTheRun()
+        {
+            var rig = Rig;
+            bool keep = DuelTuning.MovingCatchClipPickOffForCapture;
+            try
+            {
+                DuelTuning.MovingCatchClipPickOffForCapture = false;
+                var now = MeasureLateFeet(rig, RunThroughPlay(3.8, 4.98), KokoSim.Engine.Match.Field.FieldPosition.LeftField, 0.3f);
+                DuelTuning.MovingCatchClipPickOffForCapture = true;
+                var old = MeasureLateFeet(rig, RunThroughPlay(3.8, 4.98), KokoSim.Engine.Match.Field.FieldPosition.LeftField, 0.3f);
+                TestContext.WriteLine($"捕った後 0.3 秒: 直した後 体 {now.AfterBody:F2}m・足 {now.AfterFeet:F2}m（{now.AfterRatio:F2} 倍）／"
+                    + $"PR #2266 の版 体 {old.AfterBody:F2}m・足 {old.AfterFeet:F2}m（{old.AfterRatio:F2} 倍）");
+                Assert.That(now.AfterBody, Is.GreaterThan(0.5f), $"前提: 捕った後も体が運ばれる（{now.AfterBody:F2}m）");
+                Assert.That(now.AfterRatio, Is.LessThan(old.AfterRatio - 0.2f),
+                    $"捕った後の体と足の比が縮んでいない（{old.AfterRatio:F2}→{now.AfterRatio:F2}）");
+            }
+            finally { DuelTuning.MovingCatchClipPickOffForCapture = keep; }
+        }
+
+        private struct LateFeet
+        {
+            public string Clip;
+            public float Body, Feet, AfterBody, AfterFeet;
+            public float Ratio => Body / Mathf.Max(1e-3f, Feet);
+            public float AfterRatio => AfterBody / Mathf.Max(1e-3f, AfterFeet);
+        }
+
+        /// <summary>捕る 0.3 秒前→捕球と、捕球→<paramref name="after"/> 秒後の、体の移動と足の運び（<c>FielderFeetForTest</c>）。</summary>
+        private static LateFeet MeasureLateFeet(DuelStageRig rig, KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay play,
+            KokoSim.Engine.Match.Field.FieldPosition who, float after)
+        {
+            rig.BeginFieldPlay(play, 0f);
+            var plan = rig.CatchPlanForTest();
+            Assert.That(plan.Length, Is.GreaterThan(0), "前提: 捕球の予定が組まれた");
+            var r = new LateFeet { Clip = rig.CatchClipsForTest()[0].Clip };
+            float tc = plan[0].TCatch;
+            const float step = 1f / 60f;
+            Vector2 prev = Vector2.zero;
+            bool have = false;
+            for (float t = 0f; t <= tc + after + 1e-4f; t += step)
+            {
+                rig.SetFieldTime(t);
+                rig.Tick(step);
+                var f = rig.FielderFeetForTest(who);
+                if (have && t > tc - 0.30f + 1e-4f && t <= tc + 1e-4f)
+                {
+                    r.Body += (f.Body - prev).magnitude;
+                    r.Feet += f.FeetMps * step;
+                }
+                else if (have && t > tc + 1e-4f)
+                {
+                    r.AfterBody += (f.Body - prev).magnitude;
+                    r.AfterFeet += f.FeetMps * step;
+                }
+                prev = f.Body;
+                have = true;
+            }
+            rig.EndFieldPlay();
+            return r;
+        }
+
+        /// <summary>遊撃手が球を左に見ながら三遊間寄りへ横に流れ、減速せずに低く捕るゴロ（issue #2243 の続き）。</summary>
+        private static KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay SidewaysGrounderPlay()
+        {
+            var fieldPt = new KokoSim.Engine.Match.Timeline.TimelinePoint(-8.0, 30.0);
+            var ss = KokoSim.Engine.Match.Field.FieldPosition.Shortstop;
+            var tl = new KokoSim.Engine.Match.Timeline.PlayTimeline
+            {
+                Ball = new List<KokoSim.Engine.Match.Timeline.BallSegment>
+                {
+                    new KokoSim.Engine.Match.Timeline.BallSegment
+                    {
+                        Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Roll, T0 = 0.85, T1 = 2.0,
+                        From = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 0), To = fieldPt,
+                    },
+                },
+                Moves = new List<KokoSim.Engine.Match.Timeline.FielderMove>
+                {
+                    new KokoSim.Engine.Match.Timeline.FielderMove
+                    {
+                        Role = ss, T0 = 1.0, T1 = 2.0, To = fieldPt,
+                        Task = KokoSim.Engine.Match.Timeline.FielderTask.FieldBall,
+                        Profile = KokoSim.Engine.Match.Timeline.MoveProfile.RunIn,
+                    },
+                },
+                FielderStarts = new Dictionary<KokoSim.Engine.Match.Field.FieldPosition, KokoSim.Engine.Match.Timeline.TimelinePoint>
+                {
+                    [ss] = new KokoSim.Engine.Match.Timeline.TimelinePoint(-1.0, 32.0),
+                },
+                Result = "テスト", Duration = 5.0, ResolvedAt = 5.0,
+            };
+            return KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(tl);
         }
 
         /// <summary>

@@ -4,6 +4,7 @@ using System.Globalization;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Timeline.Playback;
 using UnityEngine;
+using UnityEngine.Playables;
 
 namespace KokoSim.Unity.Match
 {
@@ -72,6 +73,9 @@ namespace KokoSim.Unity.Match
         /// <summary>捕球の後、球の追従を見る長さ[s]。</summary>
         private const float ScdAfterSeconds = 0.3f;
 
+        /// <summary>捕る前を見る窓の長さ[s]の下限（前へ走り込む Type02 の Moment）。</summary>
+        private const float ScdWindowSeconds = 0.76f;
+
         [Conditional("UNITY_EDITOR")]
         private void SideCatchDiagSample(float t, float dt)
         {
@@ -90,7 +94,9 @@ namespace KokoSim.Unity.Match
                 {
                     // 収録の区間は「捕る瞬間の Moment 秒前から」で揃える（捕る直前だけ収録を流す直しの後も同じ区間を測る）
                     var an = AnchorOf(e.Kind, e.Anchor);
-                    if (t < e.TCatch - an.Moment - 1e-4f) continue;
+                    // 窓は収録によらず同じ長さ（いちばん長い Type02 の Moment）＝収録を選び直した前後で同じ区間を比べる
+                    float win0 = Mathf.Max(an.Moment, ScdWindowSeconds);
+                    if (t < e.TCatch - win0 - 1e-4f) continue;
                     var clip = LoadClip(an.Clip);
                     var sp = clip != null ? clip.averageSpeed : Vector3.zero;
                     // 球が捕球点へ来る向き（engine の球）
@@ -100,7 +106,7 @@ namespace KokoSim.Unity.Match
                         ? new Vector2((float)(b1.Value.X - b0.Value.X), (float)(b1.Value.Y - b0.Value.Y)) : Vector2.zero;
                     tr = new ScdTrack
                     {
-                        Play = _fieldPlay, Index = i, Pos = e.Pos, TStart = e.TCatch - an.Moment, TCatch = e.TCatch,
+                        Play = _fieldPlay, Index = i, Pos = e.Pos, TStart = e.TCatch - win0, TCatch = e.TCatch,
                         CatchClip = clip,
                         Clip = an.Clip.Replace("AA_Baseball_Defender_", "").Replace("Movement_", ""),
                         ClipSpeed = new Vector2(sp.x, sp.z).magnitude,
@@ -291,6 +297,12 @@ namespace KokoSim.Unity.Match
             var d = tr.LineDir;
             float vAcross = Mathf.Abs(ve.x * d.y - ve.y * d.x);
             float vToward = -Vector2.Dot(ve, d);
+            // 捕る直前 0.3 秒の体の流れ（engine）を、球の向き（球が来る向きの逆）からの角で（yaw の取り方・右が正）
+            var eL = PlaybackEvaluator.FielderAt(tr.Play, tr.Pos, Mathf.Max(0f, tr.TCatch - 0.3f)).Pos;
+            var vL = new Vector2((float)(e1.X - eL.X), (float)(e1.Y - eL.Y)) / 0.3f;
+            float vLate = vL.magnitude;
+            float flowDeg = d.sqrMagnitude > 1e-8f && vLate > 1e-3f
+                ? Mathf.DeltaAngle(Mathf.Atan2(-d.x, -d.y) * Mathf.Rad2Deg, Mathf.Atan2(vL.x, vL.y) * Mathf.Rad2Deg) : float.NaN;
             // 捕った後の最初の送球（その野手の）。捕球と同時に送球の収録が始まると、球は投げる手へ移る
             float throwAfter = float.NaN;
             if (ReferenceEquals(tr.Play, _fieldPlay))
@@ -307,7 +319,8 @@ namespace KokoSim.Unity.Match
                 + "\tfeetPath={37:F2}\tfeetRatio={38:F2}\tbandFrames={39}/{40}\tbodyAfter={41:F2}\tfeetAfter={42:F2}\tafterRatio={43:F2}\tbodyDragAcross={44:F2}"
                 + "\tladBody={45:F2}\tladFeet={46:F2}\tladRatio={47:F2}\tladFrames={48}\tladMul={49:F2}..{50:F2}"
                 + "\tfadeBody={51:F2}\tfadeFeet={52:F2}\tfadeFrames={53}"
-                + "\tcatBody={54:F2}\tcatFeet={55:F2}\tcatFeetLocal={56:F2}\tcatRatio={57:F2}\tcatLocalRatio={58:F2}\tcatFrames={59}\tcatClip={60:F2}..{61:F2}",
+                + "\tcatBody={54:F2}\tcatFeet={55:F2}\tcatFeetLocal={56:F2}\tcatRatio={57:F2}\tcatLocalRatio={58:F2}\tcatFrames={59}\tcatClip={60:F2}..{61:F2}"
+                + "\tflowDeg={62:F0}\tvLate={63:F2}",
                 _scdCount, tr.Pos, tr.Outfield ? "OF" : "IF", tr.Clip, tr.RunThrough ? 1 : 0, win, ve.magnitude, vAcross, vToward, tr.VEngMax,
                 tr.RootPath, tr.EngPath, tr.ClipSpeed, clipTravel, ratio, tr.FootSlip, tr.FootFrames,
                 tr.FootSlip / win, tr.FootSlipMaxStep,
@@ -324,7 +337,8 @@ namespace KokoSim.Unity.Match
                 tr.CatBody, tr.CatFeet, tr.CatFeetLocal,
                 tr.FadeFeet + tr.CatFeet > 1e-3f ? (tr.FadeBody + tr.CatBody) / (tr.FadeFeet + tr.CatFeet) : float.NaN,
                 tr.CatFeetLocal > 1e-3f ? (tr.FadeBody + tr.CatBody) / tr.CatFeetLocal : float.NaN, tr.CatFrames,
-                tr.CatClip0, tr.CatClip1));
+                tr.CatClip0, tr.CatClip1,
+                flowDeg, vLate));
         }
 
         /// <summary>
@@ -337,15 +351,31 @@ namespace KokoSim.Unity.Match
             w = 1f;
             runV = 0f;
             if (a == null) return 0f;
-            var cs = a.Clip != null ? a.Clip.averageSpeed : Vector3.zero;
+            float cs = ClipRootMpsAt(a.Clip, a.Time);
             if (a.FadeRemaining > 0f && a.FadeDuration > 1e-4f)
             {
                 float u = Mathf.Clamp01(1f - a.FadeRemaining / a.FadeDuration);
                 w = u * u * (3f - 2f * u);
-                var fs = a.FadeFromClip != null ? a.FadeFromClip.averageSpeed : Vector3.zero;
-                runV = (1f - w) * new Vector2(fs.x, fs.z).magnitude * a.FadeFromSpeed;
+                float fromT = a.FadeFrom.IsValid() ? (float)a.FadeFrom.GetTime() : 0f;
+                runV = (1f - w) * ClipRootMpsAt(a.FadeFromClip, fromT) * a.FadeFromSpeed;
             }
-            return w * new Vector2(cs.x, cs.z).magnitude * Mathf.Abs(a.Speed) + runV;
+            return w * cs * Mathf.Abs(a.Speed) + runV;
+        }
+
+        /// <summary>
+        /// クリップ内時刻 <paramref name="time"/> の前後 1/24 秒で収録の根が進む速さ[m/s]（issue #2243 の続き）。
+        /// 収録全体の平均（<c>averageSpeed</c>）は捕った後の止まり際や向き直りまで含むので、捕る直前に足が運ばれる速さとずれる
+        /// （横へ走りながら捕る収録は平均 1.3m/s・捕る直前 3m/s）。曲線が読めないとき（エディタ外）は平均で代える。
+        /// </summary>
+        private static float ClipRootMpsAt(AnimationClip clip, float time)
+        {
+            if (clip == null) return 0f;
+            const float h = 1f / 24f;
+            float len = clip.length;
+            float t = clip.isLooping && len > 1e-3f ? Mathf.Repeat(time, len) : Mathf.Clamp(time, 0f, len);
+            float t0 = Mathf.Max(0f, t - h), t1 = Mathf.Min(len, t + h);
+            if (t1 - t0 < 1e-3f) { var av = clip.averageSpeed; return new Vector2(av.x, av.z).magnitude; }
+            return ScdClipRootStep(clip, t0, t1) / (t1 - t0);
         }
 
         /// <summary>EditMode テスト用（issue #2243）: その野手のいまの足の運びの速さ[m/s]（<see cref="FeetSpeedOf"/>）と、体の位置（stage-local の水平）。</summary>
