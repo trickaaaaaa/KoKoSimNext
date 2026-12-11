@@ -117,6 +117,12 @@ public enum ForcedOutcome
     /// 次の打席へ予約を持ち越す。
     /// </summary>
     FieldingError,
+    /// <summary>
+    /// 前に飛んだ内野ゴロの最初の捕球をトンネル（股・グラブの下を抜かれて外野へ転がる失策）にする（issue #2285 の撮影用）。
+    /// <see cref="FieldingError"/> と同じく打球の物理を通し、捕球の失策確率とトンネルの内訳を 1 に寄せる。
+    /// トンネルにならなかった打席（三振・四球・外野へ抜けた安打・フライ等）では次の打席へ予約を持ち越す。
+    /// </summary>
+    TunnelError,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>
@@ -143,14 +149,19 @@ public static class ForcedOutcomes
     };
 
     /// <summary>
-    /// 1打席ぶんの守備係数（<see cref="FieldingError"/> だけが変える。他は同一参照＝乱数順・結果は不変）。
+    /// 1打席ぶんの守備係数（<see cref="ForcedOutcome.FieldingError"/>・<see cref="ForcedOutcome.TunnelError"/> だけが変える。他は同一参照＝乱数順・結果は不変）。
     /// 捕球の失策確率を下限・上限とも 1 にし、トンネルの分岐を止め（お手玉に揃える）、こぼれ幅を広げる。抽選自体は残るので乱数の消費順は変わらない。
     /// </summary>
     public static Match.Fielding.FieldingCoefficients ApplyFielding(
-        Match.Fielding.FieldingCoefficients c, ForcedOutcome f) => f == ForcedOutcome.FieldingError
+        Match.Fielding.FieldingCoefficients c, ForcedOutcome f) => f switch
+    {
         // こぼれ幅を広げる＝拾い直して一塁に間に合う（記録はアウト・issue #817）ことを減らす。間に合ってしまった打席は次へ持ち越す
-        ? c with { ErrorBaseProb = 1.0, ErrorMinProb = 1.0, ErrorMaxProb = 1.0, FlyErrorBaseProb = 1.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 4.0 }
-        : c;
+        ForcedOutcome.FieldingError => c with { ErrorBaseProb = 1.0, ErrorMinProb = 1.0, ErrorMaxProb = 1.0, FlyErrorBaseProb = 1.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 4.0 },
+        // 内野の捕球エラーを必ずトンネルにする。下限（ErrorMinProb）はフライの落球にも効くので触らず、ゴロの基準確率だけを
+        // 上限へ張り付かせる＝フライは従来どおり捕る（ゴロが来るまで持ち越す）
+        ForcedOutcome.TunnelError => c with { ErrorBaseProb = 100.0, ErrorMaxProb = 1.0, TunnelShareProb = 1.0 },
+        _ => c,
+    };
 
     /// <summary><see cref="ForcedOutcome.SlowHandleGrounder"/> のもたつき[s]（守備50の握り替えと合わせて捕ってから約2.1秒で投げる）。</summary>
     public const double SlowHandleJitterSeconds = 1.3;

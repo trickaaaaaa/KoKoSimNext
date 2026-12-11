@@ -59,4 +59,17 @@ public sealed class ForcedFieldingErrorTests
         Assert.Equal(0.0, f.TunnelShareProb);
         Assert.Equal(c.ThrowErrorBaseProb, f.ThrowErrorBaseProb);
     }
+
+    [Fact]
+    public void TunnelError_MakesEveryInfieldCatchErrorATunnel_WithoutDroppingFlies()
+    {
+        var c = new KokoSim.Engine.Match.Fielding.FieldingCoefficients();
+        var f = ForcedOutcomes.ApplyFielding(c, ForcedOutcome.TunnelError);
+        Assert.Equal(1.0, f.TunnelShareProb);
+        Assert.Equal(1.0, f.ErrorMaxProb);
+        Assert.True(f.ErrorBaseProb >= 10.0);
+        // 下限はフライの落球にも効く＝触らない（触るとフライが全部落ちてトンネルまで届かない）
+        Assert.Equal(c.ErrorMinProb, f.ErrorMinProb);
+        Assert.Equal(c.FlyErrorBaseProb, f.FlyErrorBaseProb);
+    }
 }

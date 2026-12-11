@@ -806,7 +806,8 @@ public static class GameEngine
             {
                 Debugging.ForcedOutcome.BuntInPlay or Debugging.ForcedOutcome.SqueezeHomeOut or Debugging.ForcedOutcome.SqueezeHomeSafe
                     => ctx with { Baserunning = paBaserunning },
-                Debugging.ForcedOutcome.FieldingError => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyFielding(ctx.Fielding, force) },
+                Debugging.ForcedOutcome.FieldingError or Debugging.ForcedOutcome.TunnelError
+                    => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyFielding(ctx.Fielding, force) },
                 Debugging.ForcedOutcome.SlowHandleGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding) },
                 Debugging.ForcedOutcome.RecoveredWildThrowGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyRecoveredWildThrow(ctx.Fielding) },
                 Debugging.ForcedOutcome.VerySlowHandleGrounder => ctx with
@@ -2000,6 +2001,9 @@ public static class GameEngine
             // FieldingError は野手が捕りにいく打球でだけ効く＝失策が起きなかった打席（三振・四球・外野へ抜けた安打・本塁打等）
             // なら次の打席へ予約を持ち越す（デバッグ経路専用）。
             if (force == Debugging.ForcedOutcome.FieldingError && res.Play?.Result != Match.Fielding.BattedBallResult.Error)
+                p.ForceNext(force);
+            // TunnelError も同じ作法（トンネルにならなかった打席なら次へ持ち越す・issue #2285 の撮影用）
+            if (force == Debugging.ForcedOutcome.TunnelError && res.Play?.ErrorKind != Match.Fielding.FieldingErrorKind.Tunnel)
                 p.ForceNext(force);
             defense.AddPitches(res.Pitches, gearWeight);
             p.TotalPitches += res.Pitches;
