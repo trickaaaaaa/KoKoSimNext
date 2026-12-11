@@ -228,7 +228,10 @@ Phase D-1 でエンジン側の1球進行（`AdvancePitch`）は完成してい�
   つまり継投・代打は**押した次の球から効く**。旧実装は頭の窓が束縛の後にあり、窓で行った交代が
   次の打席から効いていた（「投手交代したのに一人目の打者の間、前の投手が投げている」）。
   決定列（`GameDecision.PitchIndex`）は交代でも窓の球数を記録し、`GameReplay` が同じ球の手前で適用する
-  ＝ライブと Save/Load 往復で「どの球から効くか」が一致する。交代の直後に `LiveAtBat` の打者・投手も
+  ＝ライブと Save/Load 往復で「どの球から効くか」が一致する。打席の境界で積んだ決定と打席の頭の窓で積んだ決定は
+  どちらも `PitchIndex`=0 になるが、間に半回の頭の処理（1球指示の予約の破棄・守備固め等）が挟まるので、
+  決定には窓で積んだかの印（`GameDecision.AtPitchWindow`）も残し、`GameReplay` は印の付いた決定を境界でなく
+  窓で当てる（issue #2275。印が無い古い決定列は従来どおり境界で当てる）。交代の直後に `LiveAtBat` の打者・投手も
   差し替える（`MatchProgression.RecordSubstitution`）ので、UI は窓の対戦を引き直すだけでよい。
   いずれも乱数非消費＝AI・一括シムは打席中に交代しないので帯・digest 不変
 - `PitchRecord`→`PitchToken` の変換は `PitchTokenFactory` の1本。打席確定時の一括変換と
