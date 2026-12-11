@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Reflection;
 using KokoSim.Balance;
 using KokoSim.Config;
@@ -58,6 +60,32 @@ public sealed class AbilityExtremeTests
             var high = (int)prop.GetValue(a.Apply(new Player(), a.ExtremeHigh))!;
             Assert.True(low == AbilityScale.DisplayMin && high == 99, $"{a.Id}: 極端な値で表示 {low}／{high}（1／99 のはず）");
         }
+    }
+
+    /// <summary>
+    /// 生まれつき（練習でも実戦でも伸びない）の Lv の隠し能力は、極端な値に表示1／99でなく生成の打ち切り（平均±打ち切り）を当てる
+    /// （2026-12-11 オーナー決定・issue #2073＝実際には生まれない値で検査しない。伸びる能力の「届く上限」と同じ考え方）。
+    /// 掃引の 20／80 より内側にはしない。伸びる能力・物理量の能力は今までどおり。
+    /// </summary>
+    [Fact]
+    public void CatalogExtremes_OfInnateHiddenLevels_AreTheGenerationClip()
+    {
+        var c = KokoSim.Engine.Season.RosterCoefficients.Default;
+        var innate = HiddenTraitCatalog.All.Where(d => d.Kind == HiddenTraitKind.Level && d.Growth is null && d.Experience is null).ToList();
+        Assert.Contains(HiddenTraitCatalog.PitcherPlatoon, innate);
+        Assert.Contains(HiddenTraitCatalog.PitcherArmDeception, innate);
+        foreach (var d in innate)
+        {
+            var a = AbilityCatalog.Get(d.Id);
+            var high = AbilityScale.Phys(d.Neutral + d.Clip(c));
+            var low = AbilityScale.Phys(d.Neutral - d.Clip(c));
+            Assert.Equal(Math.Max(AbilityCatalog.HighLevel, Math.Min(AbilityCatalog.ExtremeHighLevel, high)), a.ExtremeHigh);
+            Assert.Equal(Math.Min(AbilityCatalog.LowLevel, Math.Max(AbilityCatalog.ExtremeLowLevel, low)), a.ExtremeLow);
+            Assert.True(a.ExtremeHigh < AbilityCatalog.ExtremeHighLevel, $"{d.Id}: 生まれつきなのに表示99で検査している");
+        }
+        // 伸びる Lv の能力の低い側は表示1のまま。
+        foreach (var d in HiddenTraitCatalog.All.Where(d => d.Kind == HiddenTraitKind.Level && (d.Growth is not null || d.Experience is not null)))
+            Assert.Equal(AbilityCatalog.ExtremeLowLevel, AbilityCatalog.Get(d.Id).ExtremeLow);
     }
 
     [Fact]

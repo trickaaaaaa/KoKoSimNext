@@ -385,6 +385,9 @@ public static class HiddenTraitCatalog
     /// （エクステンションと同じ流儀）。Lv は今の物差しの 20／80（表示へ −Δ）。
     /// 極端な値の高い側は表示99。ただし練習で伸びる Lv の能力は、練習で届く上限（<see cref="HiddenTraitGrowth.Max"/>）が99より低ければそこで止める
     /// （実際には届かない値で検査しない。スイングスピードは上限90＝issue #2044 で、99 だと全能力同時の得点が健全範囲を外れた）。
+    /// 生まれつき（練習でも実戦でも伸びない）の Lv の能力は、同じ考え方で生成の打ち切り（平均±<see cref="HiddenTraitDefinition.Clip"/>）を
+    /// 極端な値にする（<see cref="ExtremeLowLevel"/>・<see cref="ExtremeHighLevel"/>・2026-12-11 オーナー決定・issue #2073）。
+    /// 物理量の能力は ±2σ のまま（打ち切りは ±2σ か、それより内側＝掃引の ±2σ より外には生成で届かない。制球の形だけ ±1.8σ で、掃引の外に出せないので ±2σ に置く）。
     /// </summary>
     public static AbilityDefinition ToAbility(HiddenTraitDefinition d)
     {
@@ -394,19 +397,36 @@ public static class HiddenTraitCatalog
             return new AbilityDefinition(d.Id, d.Label, AbilityVisibility.Hidden, scope, d.Entry,
                 AbilityCatalog.LowLevel, AbilityCatalog.HighLevel, AbilityCatalog.LvUnit,
                 (p, v) => { var q = Throwing(p, FirstPitch(d)); return q.WithHidden(q.Hidden.With(d.Id, AbilityCatalog.Disp(v))); }, covers,
-                AbilityCatalog.ExtremeLowLevel, ExtremeHighLevel(d));
+                ExtremeLowLevel(d), ExtremeHighLevel(d));
         var sigma = d.Sigma(RosterCoefficients.Default);
         return new AbilityDefinition(d.Id, d.Label, AbilityVisibility.Hidden, scope, AbilityEntry.None,
             -2, 2, AbilityCatalog.SigmaUnit,
             (p, v) => { var q = Throwing(p, FirstPitch(d)); return q.WithHidden(q.Hidden.With(d.Id, v * sigma)); }, covers, -2, 2);
     }
 
-    /// <summary>Lv の能力の極端な値の高い側[今の物差し]: 表示99か、練習・実戦で届く上限（既定の係数）の低い方。</summary>
+    /// <summary>
+    /// Lv の能力の極端な値の高い側[今の物差し]。練習・実戦で伸びる能力は表示99か届く上限（既定の係数）の低い方。
+    /// 生まれつきの能力は、生成で届く上限（平均＋打ち切り）と表示99の低い方（2026-12-11 オーナー決定・issue #2073）。
+    /// どちらも掃引の高い側（80）より内側にはしない（極端な値は掃引の外＝<c>AbilityExtremeTests</c> が見張る）。
+    /// </summary>
     internal static double ExtremeHighLevel(HiddenTraitDefinition d)
     {
         var c = new TrainingCoefficients();
         var max = d.Growth?.Max(c) ?? d.Experience?.Max(c);
-        return max is { } m ? Math.Min(AbilityCatalog.ExtremeHighLevel, AbilityScale.Phys(m)) : AbilityCatalog.ExtremeHighLevel;
+        if (max is { } m) return Math.Min(AbilityCatalog.ExtremeHighLevel, AbilityScale.Phys(m));
+        var reach = AbilityScale.Phys(d.Neutral + d.Clip(RosterCoefficients.Default));
+        return Math.Max(AbilityCatalog.HighLevel, Math.Min(AbilityCatalog.ExtremeHighLevel, reach));
+    }
+
+    /// <summary>
+    /// Lv の能力の極端な値の低い側[今の物差し]。練習・実戦で伸びる能力は表示1（伸びる能力は生成より下がらないが、低い側は今までどおり）。
+    /// 生まれつきの能力は、生成で届く下限（平均−打ち切り）と表示1の高い方（高い側と対称・issue #2073）。掃引の低い側（20）より内側にはしない。
+    /// </summary>
+    internal static double ExtremeLowLevel(HiddenTraitDefinition d)
+    {
+        if (d.Growth is not null || d.Experience is not null) return AbilityCatalog.ExtremeLowLevel;
+        var reach = AbilityScale.Phys(d.Neutral - d.Clip(RosterCoefficients.Default));
+        return Math.Min(AbilityCatalog.LowLevel, Math.Max(AbilityCatalog.ExtremeLowLevel, reach));
     }
 
     /// <summary>
