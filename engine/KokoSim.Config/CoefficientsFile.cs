@@ -739,6 +739,7 @@ public static class CoefficientsLoader
         public double ArmDeceptionWhiffPerLevel { get; set; } = D.ArmDeceptionWhiffPerLevel;
         public double BatterCurveballAdjustmentChasePerLevel { get; set; } = D.BatterCurveballAdjustmentChasePerLevel;
         public double BatterCurveballAdjustmentWhiffPerLevel { get; set; } = D.BatterCurveballAdjustmentWhiffPerLevel;
+        public double PitcherPlatoonWhiffPerLevel { get; set; } = D.PitcherPlatoonWhiffPerLevel;
         public double ReleaseHeightWhiffPerApproachDeg { get; set; } = D.ReleaseHeightWhiffPerApproachDeg;
         public double FoulShare { get; set; } = D.FoulShare;
         public double StuffBaseVelocityKmh { get; set; } = D.StuffBaseVelocityKmh;
@@ -870,6 +871,7 @@ public static class CoefficientsLoader
             ArmDeceptionWhiffPerLevel = ArmDeceptionWhiffPerLevel,
             BatterCurveballAdjustmentChasePerLevel = BatterCurveballAdjustmentChasePerLevel,
             BatterCurveballAdjustmentWhiffPerLevel = BatterCurveballAdjustmentWhiffPerLevel,
+            PitcherPlatoonWhiffPerLevel = PitcherPlatoonWhiffPerLevel,
             ReleaseHeightWhiffPerApproachDeg = ReleaseHeightWhiffPerApproachDeg,
             FoulShare = FoulShare,
             StuffBaseVelocityKmh = StuffBaseVelocityKmh,
@@ -3650,6 +3652,9 @@ public static class CoefficientsLoader
         // 左右対応（#2050）。
         public double BatterSameSidePitcherSigma { get; set; } = D.BatterSameSidePitcherSigma;
         public double BatterSameSidePitcherClip { get; set; } = D.BatterSameSidePitcherClip;
+        // 左右の得意・苦手（投手・#2073）。
+        public double PitcherPlatoonSigmaLv { get; set; } = D.PitcherPlatoonSigmaLv;
+        public double PitcherPlatoonClipLv { get; set; } = D.PitcherPlatoonClipLv;
         // 回転効率（#2054）。
         public double PitcherSpinEfficiencySigmaPct { get; set; } = D.PitcherSpinEfficiencySigmaPct;
         public double PitcherSpinEfficiencyClipPct { get; set; } = D.PitcherSpinEfficiencyClipPct;
@@ -3829,6 +3834,8 @@ public static class CoefficientsLoader
             BatterVerticalBreakingClipLv = BatterVerticalBreakingClipLv,
             BatterSameSidePitcherSigma = BatterSameSidePitcherSigma,
             BatterSameSidePitcherClip = BatterSameSidePitcherClip,
+            PitcherPlatoonSigmaLv = PitcherPlatoonSigmaLv,
+            PitcherPlatoonClipLv = PitcherPlatoonClipLv,
             PitcherSpinEfficiencySigmaPct = PitcherSpinEfficiencySigmaPct,
             PitcherSpinEfficiencyClipPct = PitcherSpinEfficiencyClipPct,
             PitcherControlShapeSigmaRatio = PitcherControlShapeSigmaRatio,

@@ -1069,9 +1069,10 @@ public static class GameEngine
                     // 投手センス（設計書01 §1.3・issue #1472）: 配球の選び分けに足す。効き Pitching 通し（不変条件#1）。
                     pitcherSense: ctx.Batting.AbilityEffect.Pitching(currentPitcher.PitcherSense),
                     // 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 対戦投手が横手×打者と同じ側のときだけ1。
-                    // それ以外（上手投手・反対側の打者）は常に0＝1ビットも変わらない。
+                    // それ以外（上手投手・反対側の打者）は常に0＝1ビットも変わらない。「同じ側か」は打者の左右対応（#2050）・
+                    // 投手の左右の得意・苦手（#2073）と同じ判定（SameSidePitcher.IsSameSide）を読む。
                     sidearmUnfamiliarity: currentPitcher.Pitching.Style == ThrowingStyle.Sidearm
-                        && batter.Bats.EffectiveBats(currentPitcher.Throws) == currentPitcher.Throws
+                        && Batting.SameSidePitcher.IsSameSide(batter.Bats, currentPitcher.Throws)
                         ? 1.0
                         : 0.0);
                 // 初球を指定のファウルにする強制（issue #1074 の撮影用）。それ以外は同一参照＝乱数順・結果は不変

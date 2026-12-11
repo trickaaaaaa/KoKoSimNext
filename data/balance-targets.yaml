@@ -527,6 +527,14 @@ ability_sensitivity:
     # 同じ能力を、相手の投手が全員左投げ（右打者の反対側）の試合で振る見張り（場面 batter_same_side_pitcher_vs_opposite・オーナー決定 2026-12-10）。
     # 反対側の投手には項が0＝低い側と高い側が1ビットも同じ（実測 0.000）。max_abs は同じ側の効きの約10分の1で、漏れたら赤になる。
     batter_same_side_pitcher_vs_opposite: { games: 500, metrics: { B13@G4: { expect: invariant, max_abs: 0.5 }, B4@G4: { expect: invariant, max_abs: 0.01 }, A23: { expect: invariant, max_abs: 0.005 } } }
+    # 左右の得意・苦手（投手・隠し能力・issue #2073・2026-12-09 オーナー決定＝空振りに 0.03/Lv）: 打者の打席側が投手の投げ手と同じ球だけ、
+    # 空振りの対数オッズに 係数×実効Lvのずれ を足す。均一チームは右投手×右打者＝常に同じ側なので、G3B（対右打者）がそのまま「同じ側の打者」
+    # になる（左投手なら G4B）。掃引 20→80・2点・1000試合×seed42: 相手得点 5.44→4.64（−0.80）・PC7@G3B SwStr% 5.2%→10.6%（+0.054・+40.6σ）・
+    # PC4@G3B Contact% 89.1%→77.8%（−0.113・−45.6σ）・D9 K% 9.9%→18.4%（+0.085）。自軍得点は −0.10（揺れの中）。min は約半分。
+    pitcher_platoon: { games: 500, defense: { expect: down, min_runs: 0.4 }, metrics: { PC7@G3B: { expect: up, min: 0.027 }, PC4@G3B: { expect: down, min: 0.056 }, D9: { expect: up, min: 0.042 } } }
+    # 同じ能力を、相手の打者が全員左打ち（右投手の反対側）の試合で振る見張り（場面 pitcher_platoon_vs_opposite・#2050 の _vs_opposite と同じ形）。
+    # 反対側の打者には項が0＝低い側と高い側が1ビットも同じ（実測 0.000・得点も 0.00）。max_abs は同じ側の効きの約10分の1で、漏れたら赤になる。
+    pitcher_platoon_vs_opposite: { games: 500, metrics: { PC7@G4B: { expect: invariant, max_abs: 0.005 }, PC4@G4B: { expect: invariant, max_abs: 0.01 }, D9: { expect: invariant, max_abs: 0.008 } } }
     # 緩急の幅（#2063・2026-12-07）: カーブとチェンジアップの球速比を下げる（掃引はその投手の最後の変化球をカーブに替えて測る）。
     # 掃引 20→80・1000試合で E1 Velocity 119.4→116.7（全球の平均・−2.7km/h）、D9 K% 15.7%→17.0%（+0.013）、相手得点 −0.08〜−0.14（3回・揺れ程度）。
     # 得点の向きは揺れに埋もれるので書かない（指標で見る）。min は約半分。

@@ -592,7 +592,9 @@ public sealed class AtBatSession
             ReleaseHeightWhiffLogit(loc.Y, batting),
             ReleaseHeight.HeightInZone(loc.Y, ctx.StrikeZone),
             ZonePreference.QualityShift(batter, loc.X, loc.Y, ctx.StrikeZone),
-            SameSidePitcher.QualityShift(batter, ctx.PitcherThrows));
+            SameSidePitcher.QualityShift(batter, ctx.PitcherThrows),
+            // 左右の得意・苦手（投手・issue #2073）: 同じ側の打者だけ、投手の実効Lvのずれ（反対側・平均の投手は0）。
+            PitcherPlatoon.EffectLv(_pitcher, batter.Bats, ctx.PitcherThrows, batting.AbilityEffect));
         switch (outcome)
         {
             case ContactOutcome.Whiff:
@@ -805,6 +807,8 @@ public sealed class AtBatSession
             .Add(HiddenTraitCatalog.PitcherAttack.Id, _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherAttack)))   // 台帳の物差し（表示＋Δ）
             .Add(HiddenTraitCatalog.PitcherArmDeception.Id,
                 _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherArmDeception)))   // 腕の振り（#2062）: 同上
+            .Add(HiddenTraitCatalog.PitcherPlatoon.Id,
+                _batting.AbilityEffect.Phys(_pitcher.Hidden.Get(HiddenTraitCatalog.PitcherPlatoon)))   // 左右の得意・苦手（#2073）: 同上
             .Add(HiddenTraitCatalog.SpinEfficiency.Id, HiddenInSigma(HiddenTraitCatalog.SpinEfficiency))   // 回転効率（#2054）: 台帳の物差し（生成のσ）
             .Add(HiddenTraitCatalog.ControlShape.Id, HiddenInSigma(HiddenTraitCatalog.ControlShape));   // 制球の形（#2057）: 台帳の物差し（生成のσ＝ln1.25）
         // 球種ごとの制球（#2058）: 台帳の物差し（生成のσ＝8Lv）。8球種ぶん。
@@ -850,6 +854,8 @@ public sealed class AtBatSession
         var bag = new Debugging.TraceBag()
             .Add("reaction_kmh", plan.ReactionKmh)
             .Add("arm_deception_lv", plan.ArmDeceptionLv)   // 腕の振り（issue #2062）: 実効Lvの平均からのずれ（変化球だけ0でない）
+            // 左右の得意・苦手（issue #2073）: 実効Lvの平均からのずれ（同じ側の打者だけ0でない）。
+            .Add("pitcher_platoon_lv", PitcherPlatoon.EffectLv(_pitcher, _batterThisPitch.Bats, _ctx.PitcherThrows, _batting.AbilityEffect))
             .Add("release_to_plate_m", PitchReaction.ReleaseToPlateM(_pitcher, _ctx.Mound.ReleaseToPlateDistanceM))
             .Add("spin_tilt_deg", PitchSpinModel.ToRpmAndTilt(SpinForPlan(plan.Type)).TiltDeg)
             .Add("aim_attack_shift_sigma", plan.AimAttackShiftSigma)   // 攻め・かわしの狙いのずれ（σ・正＝四隅へ）
@@ -878,8 +884,9 @@ public sealed class AtBatSession
 
         bag.Add("whiff_p", ContactModel.WhiffProbability(
                 _batterThisPitch, plan, features, inZone, _batting, _ctx.FamiliarityPa, _pitchFamiliarityThisPitch,
-                _ctx.LeftExperienceDeficit, releaseHeightWhiffLogit: ReleaseHeightWhiffLogit(locationY, _batting),
-                heightInZone: ReleaseHeight.HeightInZone(locationY, _ctx.StrikeZone)))
+                _ctx.LeftExperienceDeficit, _ctx.SidearmUnfamiliarity, ReleaseHeightWhiffLogit(locationY, _batting),
+                ReleaseHeight.HeightInZone(locationY, _ctx.StrikeZone),
+                PitcherPlatoon.EffectLv(_pitcher, _batterThisPitch.Bats, _ctx.PitcherThrows, _batting.AbilityEffect)))
            // 高めの直球の伸び（issue #2178）: 空振りの対数オッズに足した項（変化球・高さ0は0）。
            .Add("ride_height_whiff_logit", ContactModel.RideHeightWhiffTerm(features, plan.VelocityKmh, ReleaseHeight.HeightInZone(locationY, _ctx.StrikeZone), _batting))
            // リリースの高さ（issue #2078）: 空振りの対数オッズに足した項（ずれ0の投手は0）。
