@@ -198,6 +198,14 @@ public sealed record BattingCoefficients
     public double WhiffMatchupCap { get; init; } = 1.3;
 
     /// <summary>
+    /// 空振りの対数オッズ（ゾーン外の加算の前）の上の頭打ちの膝（issue #2273・案B2）。z ≤ 膝は恒等、超えた分は
+    /// 膝 + 幅×(1−exp(−(z−膝)/幅))＝上限 膝+幅。能力や隠し能力が全部最大に重なった裾だけを潰す。
+    /// </summary>
+    public double WhiffLogitCapKnee { get; init; } = -0.75;
+    /// <summary>上の頭打ちの幅（上限＝膝＋幅）。0 以下＝無効（従来どおり）。</summary>
+    public double WhiffLogitCapWidth { get; init; } = 0.5;
+
+    /// <summary>
     /// 誘発変化合成量[m]の欺瞞効果を実球速で割り引く基準球速[km/h]（issue #837・設計書21 §3.5。
     /// 「効きの入口」の5つ目）。この球速以上は満額（割引なし）、それ未満は実球速との比を
     /// <see cref="BreakDeceptionExponent"/> 乗して割引く（<see cref="ContactModel.BreakDeceptionFactor"/>）。

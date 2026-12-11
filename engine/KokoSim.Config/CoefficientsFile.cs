@@ -717,6 +717,8 @@ public static class CoefficientsLoader
         public double WhiffSharpnessSpreadSlope { get; set; } = D.WhiffSharpnessSpreadSlope;
         public double WhiffRideHeightSlope { get; set; } = D.WhiffRideHeightSlope;
         public double WhiffMatchupCap { get; set; } = D.WhiffMatchupCap;
+        public double WhiffLogitCapKnee { get; set; } = D.WhiffLogitCapKnee;
+        public double WhiffLogitCapWidth { get; set; } = D.WhiffLogitCapWidth;
         public double BreakDeceptionRefKmh { get; set; } = D.BreakDeceptionRefKmh;
         public double BreakDeceptionExponent { get; set; } = D.BreakDeceptionExponent;
         public double FamiliarityWhiffPerPa { get; set; } = D.FamiliarityWhiffPerPa;
@@ -853,6 +855,8 @@ public static class CoefficientsLoader
             WhiffSharpnessSpreadSlope = WhiffSharpnessSpreadSlope,
             WhiffRideHeightSlope = WhiffRideHeightSlope,
             WhiffMatchupCap = WhiffMatchupCap,
+            WhiffLogitCapKnee = WhiffLogitCapKnee,
+            WhiffLogitCapWidth = WhiffLogitCapWidth,
             BreakDeceptionRefKmh = BreakDeceptionRefKmh,
             BreakDeceptionExponent = BreakDeceptionExponent,
             FamiliarityWhiffPerPa = FamiliarityWhiffPerPa,
