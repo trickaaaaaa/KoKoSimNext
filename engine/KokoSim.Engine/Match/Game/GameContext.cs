@@ -198,7 +198,8 @@ public sealed record GameContext
         bool intentionalWalk = false, double swingProbabilityFactor = 1.0, int familiarityPa = 0,
         Batting.PitchFamiliarityTracker? pitchFamiliarity = null,
         Players.Handedness pitcherThrows = Players.Handedness.Right,
-        double leftExperienceDeficit = 0.0, int pitcherSense = 50, double sidearmUnfamiliarity = 0.0) => new()
+        double leftExperienceDeficit = 0.0, int pitcherSense = 50, double sidearmUnfamiliarity = 0.0,
+        double catcherFraming = 0.0, int? catcherSourceId = null) => new()
     {
         PitcherThrows = pitcherThrows,
         FamiliarityPa = familiarityPa,
@@ -218,6 +219,8 @@ public sealed record GameContext
         TakeFirstPitch = takeFirstPitch,
         SwingProbabilityFactor = swingProbabilityFactor,
         CatcherLead = catcherLead,
+        CatcherFraming = catcherFraming,
+        CatcherSourceId = catcherSourceId,
         PitcherSense = pitcherSense,
         Skills = skills ?? SkillPlayMods.None,
         CaptureTimeline = CaptureTimelines,

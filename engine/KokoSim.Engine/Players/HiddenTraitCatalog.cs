@@ -15,8 +15,11 @@ public enum HiddenTraitKind
     Level,
 }
 
-/// <summary>隠し能力が効く役（能力の台帳の掃引で誰に当てるか）。値は投手能力にも同じものが写る（<see cref="Player.WithHidden"/>）。</summary>
-public enum HiddenTraitRole { Batter, Pitcher }
+/// <summary>
+/// 隠し能力が効く役（能力の台帳の掃引で誰に当てるか）。値は投手能力にも同じものが写る（<see cref="Player.WithHidden"/>）。
+/// 捕手（issue #2072）は守備で捕手に就いている選手の値だけが効く（掃引も捕手だけに当てる＝<see cref="AbilityScope.Catcher"/>）。
+/// </summary>
+public enum HiddenTraitRole { Batter, Pitcher, Catcher }
 
 /// <summary>
 /// 隠し能力1つの定義（設計書25 §2.7）。<b>1能力＝1行</b>で、生成・セーブ・読み込み後の埋め・試合の選手への写し・
@@ -302,6 +305,16 @@ public static class HiddenTraitCatalog
         AbilityCatalog.LvUnit, 0x2073UL, 1.0,
         c => c.PitcherPlatoonSigmaLv, c => c.PitcherPlatoonClipLv);
 
+    /// <summary>
+    /// フレーミング（捕手・issue #2072・2026-12-10 オーナー決定）[logit]（＋＝際どい球をストライクにしてもらえる）。見送った球のうち
+    /// ゾーンの縁から ±帯（5cm）の球だけ、ストライクと判定される対数オッズに値をそのまま足す（<see cref="Match.AtBat.UmpireCall"/>）。
+    /// 帯の外の球・振った球には効かない。守備で捕手に就いている選手の値だけを読む（ほかの守備位置では効かない）。平均（0）の捕手は、
+    /// 帯の中でも平均の判定が旧コード（機械判定）とそろう（カウントごとの補正で合わせた）。生まれつき（伸びない）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition CatcherFraming = new(
+        "catcher_framing", "捕手:フレーミング", HiddenTraitRole.Catcher, HiddenTraitKind.Physical, AbilityEntry.None, "logit",
+        0x2072UL, 0.01, c => c.CatcherFramingSigmaLogit, c => c.CatcherFramingClipLogit);
+
     /// <summary>守備の内訳（issue #2071）の組の名前（<see cref="HiddenTraitDefinition.ZeroSumGroup"/>）。</summary>
     public const string FieldingBreakdownGroup = "fielding_breakdown";
 
@@ -375,7 +388,8 @@ public static class HiddenTraitCatalog
         ControlShape,
     }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).Append(PitcherRecovery)
       .Append(FieldingFirstStep).Append(FieldingRoute).Append(FieldingTransfer).Append(BatterCurveballAdjustment)
-      .Append(BatterZoneSide).Append(BatterZoneHeight).Append(BatterVerticalBreaking).Append(BatterSameSidePitcher).Append(PitcherPlatoon).ToArray();
+      .Append(BatterZoneSide).Append(BatterZoneHeight).Append(BatterVerticalBreaking).Append(BatterSameSidePitcher).Append(PitcherPlatoon)
+      .Append(CatcherFraming).ToArray();
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);
@@ -391,7 +405,12 @@ public static class HiddenTraitCatalog
     /// </summary>
     public static AbilityDefinition ToAbility(HiddenTraitDefinition d)
     {
-        var scope = d.Role == HiddenTraitRole.Pitcher ? AbilityScope.Pitchers : AbilityScope.AllPlayers;
+        var scope = d.Role switch
+        {
+            HiddenTraitRole.Pitcher => AbilityScope.Pitchers,
+            HiddenTraitRole.Catcher => AbilityScope.Catcher,
+            _ => AbilityScope.AllPlayers,
+        };
         var covers = new[] { CoverName(d) };
         if (d.Kind == HiddenTraitKind.Level)
             return new AbilityDefinition(d.Id, d.Label, AbilityVisibility.Hidden, scope, d.Entry,

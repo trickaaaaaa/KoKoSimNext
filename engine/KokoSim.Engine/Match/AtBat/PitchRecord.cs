@@ -65,4 +65,13 @@ public readonly record struct PitchRecord(
     /// 「2ストライクで来た球」をPitchLogだけから数えるにはこの値が要る（Foulは2ストライクのまま変化しないため
     /// StrikesAfterからは2ストライク前の球か判別できない）。乱数非消費の写し。</summary>
     public int StrikesBefore { get; init; }
+
+    /// <summary>
+    /// 際どい球の判定（フレーミング・issue #2072）で使った、ストライクと判定される確率。縁から ±帯の見送りだけ値を持ち、
+    /// それ以外（帯の外の見送り・振った球・死球・ピッチアウト・バントの見送り）は null。乱数非消費の写し（判定に使った値そのもの）。
+    /// </summary>
+    public double? EdgeStrikeProbability { get; init; }
+
+    /// <summary>この球を受けた捕手の選手ID（分析の記録用・issue #2072）。null＝無し（相手校など）。判定には使わない。</summary>
+    public int? CatcherSourceId { get; init; }
 }

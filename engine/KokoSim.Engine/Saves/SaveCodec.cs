@@ -43,7 +43,7 @@ public readonly record struct SaveHeader(int Version, int Week, int YearIndex, s
 public static class SaveCodec
 {
     /// <summary>現行スキーマ版。項目を増やす破壊的変更のたびに +1 し、<see cref="Migrate"/> に移行を足す。</summary>
-    public const int CurrentVersion = 63;
+    public const int CurrentVersion = 64;
 
     /// <summary>
     /// セーブの JSON を、人が読める形に書き直す（デバッグ用・issue #2192）。全国ロスター（v61 から詰めたバイト列）を
@@ -595,6 +595,8 @@ public static class SaveCodec
         // 「春季県大会の後始末で即座に使うのでセーブには載せない」としていた一時値を、大会連鎖の中継値
         // （v19と同種）として素直に載せる形へ変えた。キーが無い旧セーブは「春季大会の状態が無い」＝
         // 空リスト/空辞書/0で読む＝移行ブロックは要らない（Read側のHas分岐で吸収）。
+        // v64（issue #2072）: 自校の試合の記録に球ごとの「受けた捕手」と「際どい球の判定の確率」（"fr"＝捕手の指標 H8 の元データ）が増えた。
+        // キーが無い旧セーブは読み込み側（AnalyticsSaves）が null で読む＝移行ブロックは要らない（過去の試合は数えない）。
         return root;
     }
 

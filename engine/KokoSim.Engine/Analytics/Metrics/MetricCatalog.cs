@@ -352,6 +352,7 @@ public sealed class MetricCatalog
     private static int Fld(AnalyticsCoefficients c) => c.MinFieldingPlays;
     private static int Dpc(AnalyticsCoefficients c) => c.MinDoublePlayChances;
     private static int Sba(AnalyticsCoefficients c) => c.MinStealAttempts;
+    private static int Edg(AnalyticsCoefficients c) => c.MinEdgeTakes;
 
     private static MetricDefinition D(string id, string name, string text, MetricFormat f, MetricBaseline b,
         Func<MetricInputs, MetricRaw> compute, Func<AnalyticsCoefficients, int>? min = null)
@@ -409,6 +410,14 @@ public sealed class MetricCatalog
             }, Fld),
         D("H7", "盗塁阻止率", "捕手のときに受けた盗塁の企図のうち、刺した割合", MetricFormat.Percent, Hi,
             x => MetricRaw.Ratio(x.CaughtStealingByCatcher, x.StealAttemptsAgainst), Sba),
+        // フレーミング（捕手の隠し能力・issue #2072・2026-12-10 オーナー決定）の主指標。分母は捕手のときに受けた、縁から ±帯の見送り
+        // （球審が確率で判定した球＝記録の確率が null でない球）。帯の幅はエンジンの1か所（batting: umpire_edge_band_m）で、記録はその印を写す。
+        D("H8", "EdgeStrikeRate", "捕手のときに受けた、ゾーンの縁の近く（±5cm）の見逃しのうち、ストライクと判定された割合", MetricFormat.Percent, Hi,
+            x =>
+            {
+                var edge = x.Received.Where(p => p.EdgeStrikeProbability is not null).ToList();
+                return MetricRaw.Ratio(edge.Count(p => p.Kind == PitchKind.CalledStrike), edge.Count);
+            }, Edg),
     };
 
     // ===== §7 球種別 =====

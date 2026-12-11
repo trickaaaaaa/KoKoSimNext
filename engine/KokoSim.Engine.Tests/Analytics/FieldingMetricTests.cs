@@ -91,9 +91,10 @@ public sealed class FieldingMetricTests
     }
 
     [Fact]
-    public void Catalog_HasSevenFielderMetrics()
+    public void Catalog_HasEightFielderMetrics()
     {
-        Assert.Equal(new[] { "H1", "H2", "H3", "H4", "H5", "H6", "H7" },
+        // H8 EdgeStrikeRate は捕手のフレーミング（issue #2072）。
+        Assert.Equal(new[] { "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8" },
             System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(MetricCatalog.Default.For(MetricSubject.Fielder), d => d.Id)));
     }
 }

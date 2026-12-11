@@ -1074,7 +1074,11 @@ public static class GameEngine
                     sidearmUnfamiliarity: currentPitcher.Pitching.Style == ThrowingStyle.Sidearm
                         && Batting.SameSidePitcher.IsSameSide(batter.Bats, currentPitcher.Throws)
                         ? 1.0
-                        : 0.0);
+                        : 0.0,
+                    // フレーミング（捕手の隠し能力・issue #2072）: 際どい球の見送りの判定に足す[logit]。持っていない捕手は0（平均）。
+                    catcherFraming: defense.Catcher.Hidden.Get(HiddenTraitCatalog.CatcherFraming),
+                    // 分析の記録用（この球を受けた捕手）。判定には使わない。
+                    catcherSourceId: defense.Catcher.SourceId);
                 // 初球を指定のファウルにする強制（issue #1074 の撮影用）。それ以外は同一参照＝乱数順・結果は不変
                 return force is Debugging.ForcedOutcome.ChasedFoulFly or Debugging.ForcedOutcome.BigFoul
                                or Debugging.ForcedOutcome.GroundFoul or Debugging.ForcedOutcome.HighFoul or Debugging.ForcedOutcome.LinerFoul

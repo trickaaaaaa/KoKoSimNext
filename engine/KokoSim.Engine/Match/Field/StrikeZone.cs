@@ -41,4 +41,16 @@ public sealed record StrikeZone
         var dy = System.Math.Max(0.0, System.Math.Max(BottomM - y, y - TopM));
         return System.Math.Sqrt(dx * dx + dy * dy);
     }
+
+    /// <summary>
+    /// 縁への符号付き距離[m]（issue #2072・フレーミング）。ゾーン内は負（最も近い縁までの距離に −）、縁上は0、
+    /// ゾーン外は正（<see cref="DistanceOutsideM"/> と同じ＝矩形の最近傍点までのユークリッド距離）。
+    /// 内外をまたいで連続（縁で0）。<see cref="Contains"/> と符号が揃う（縁上は Contains が真・値は0）。
+    /// </summary>
+    public double SignedEdgeDistanceM(double x, double y)
+    {
+        if (!Contains(x, y)) return DistanceOutsideM(x, y);
+        var inside = System.Math.Min(HalfWidthM - System.Math.Abs(x), System.Math.Min(y - BottomM, TopM - y));
+        return -inside;
+    }
 }

@@ -128,6 +128,11 @@ public sealed class MetricInputs
     public IReadOnlyList<(PlateAppearanceEvent Pa, BattedBallEvent Ball)> Responsible { get; private set; } = new List<(PlateAppearanceEvent, BattedBallEvent)>();
     /// <summary>守備（H5・H6）: この選手が実際に処理した打球（ファウルフライを除く）と、その打席。</summary>
     public IReadOnlyList<(PlateAppearanceEvent Pa, BattedBallEvent Ball)> Handled { get; private set; } = new List<(PlateAppearanceEvent, BattedBallEvent)>();
+    /// <summary>
+    /// 捕手（H8・issue #2072）: 捕手として受けた球（<see cref="PitchEvent.CatcherId"/> が本人）。際どい球の判定を受けた見送りは
+    /// <see cref="PitchEvent.EdgeStrikeProbability"/> が null でない球。
+    /// </summary>
+    public IReadOnlyList<PitchEvent> Received { get; private set; } = new List<PitchEvent>();
     /// <summary>捕手として受けた盗塁の企図と、そのうちの盗塁死（H7）。</summary>
     public int StealAttemptsAgainst { get; private set; }
     public int CaughtStealingByCatcher { get; private set; }
@@ -183,6 +188,7 @@ public sealed class MetricInputs
         var balls = new List<(BattedBallEvent, Handedness)>();
         var responsible = new List<(PlateAppearanceEvent, BattedBallEvent)>();
         var handled = new List<(PlateAppearanceEvent, BattedBallEvent)>();
+        var received = new List<PitchEvent>();
         int stealsAgainst = 0, caughtByCatcher = 0, fieldGames = 0;
         List<int> batTiers = new(), pitTiers = new();
         int batGames = 0, pitGames = 0, starts = 0, steals = 0, caught = 0, errors = 0, outs = 0, all = 0, scored = 0, allowed = 0, earned = 0;
@@ -218,6 +224,10 @@ public sealed class MetricInputs
                         if (fb.ResponsibleId == id && fb.AverageMarginSeconds is not null) responsible.Add((pa, fb));
                         if (fb.FielderId == id) handled.Add((pa, fb));
                     }
+                    // 捕手（H8）: 受けた球。切り口は守備と同じく打者の側の文脈で通す。
+                    if (batOk)
+                        foreach (var p in pa.Pitches)
+                            if (p.CatcherId == id && Pit(batCtx, pa, p)) { received.Add(p); fielded = true; }
                     if (!pitOk) continue;
                     foreach (var p in pa.Pitches)
                     {
@@ -292,7 +302,7 @@ public sealed class MetricInputs
             FacedBalls = faced.Where(p => p.BattedBall is { FoulFly: false }).Select(p => (p.BattedBall!, p.BatterSide)).ToList(),
             ThrownSpins = thrownSpin, ThrownSpinRpm = thrownSpin.Select(x => x.Item2).ToList(), ThrownReleases = thrownRelease,
             BattingOpponentTiers = batTiers, PitchingOpponentTiers = pitTiers,
-            Responsible = responsible, Handled = handled,
+            Responsible = responsible, Handled = handled, Received = received,
             StealAttemptsAgainst = stealsAgainst, CaughtStealingByCatcher = caughtByCatcher, FieldingGames = fieldGames,
         };
     }

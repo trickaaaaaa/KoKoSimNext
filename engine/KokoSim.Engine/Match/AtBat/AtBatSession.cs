@@ -60,6 +60,8 @@ public sealed class AtBatSession
     // この球が采配で見送り／スイングを強いられたか（観測専用・issue #1908）。毎球の頭で false に戻す。
     private bool _forcedTakeThisPitch;
     private bool _forcedSwingThisPitch;
+    // 際どい球の判定（フレーミング・issue #2072）で使った確率（帯の中の見送りだけ・それ以外は null）。毎球の頭で null に戻す。観測の写し。
+    private double? _edgeStrikeProbabilityThisPitch;
     // 投球開始時のカウント（観測用。RecordPitch はカウント加算「後」に呼ばれるため控えておく）。
     private int _ballsAtPitchStart;
     private int _strikesAtPitchStart;
@@ -311,6 +313,7 @@ public sealed class AtBatSession
         _pitchFamiliarityThisPitch = null;
         _strikesAtPitchStart = _strikes;
         _forcedTakeThisPitch = _forcedSwingThisPitch = false;
+        _edgeStrikeProbabilityThisPitch = null;
 
         // ① 配球（球種選択＋毎球球速サンプリング §1.1d） → ② 投球生成（狙い＋コントロールσ散布）
         var gear = gearOverride ?? ctx.Gear;
@@ -547,7 +550,10 @@ public sealed class AtBatSession
                 swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM,
                 plan.ArmDeceptionLv, aggressivenessLv, curveballAdjustmentLv)))
         {
-            if (inZone)
+            // 球審の判定（issue #2072）: 縁から ±帯の球だけ確率で判定する（捕手のフレーミングが効く）。専用の Fork で引く＝本流の乱数は進めない。
+            // 帯の外は inZone のまま。_strikes はまだこの球の前のストライク数（2ストライクとそれ以外で補正を分ける）。
+            if (UmpireCall.IsStrike(ctx.StrikeZone, loc.X, loc.Y, inZone, _strikes, ctx.CatcherFraming, batting, rng,
+                    out _edgeStrikeProbabilityThisPitch))
             {
                 _strikes++;
                 RecordPitch(PitchKind.CalledStrike, plan, loc, inZone, swingProb);
@@ -741,6 +747,8 @@ public sealed class AtBatSession
             ForcedTake = _forcedTakeThisPitch,
             ForcedSwing = _forcedSwingThisPitch,
             StrikesBefore = _strikesAtPitchStart,
+            EdgeStrikeProbability = _edgeStrikeProbabilityThisPitch,
+            CatcherSourceId = _ctx.CatcherSourceId,
         });
 
         if (_pitchTraces is null) return;
@@ -830,6 +838,9 @@ public sealed class AtBatSession
             bag.Add(d.Id, b.Hidden.Get(d) / d.Sigma(Season.RosterCoefficients.Default));
         // 連投耐性（#2060）: 台帳の物差し（生成のσ）。効きは試合前（登板間の回復）で、途中の値は1球ごとの疲れ（PitchingFatigue）に出る。
         bag.Add(HiddenTraitCatalog.PitcherRecovery.Id, HiddenInSigma(HiddenTraitCatalog.PitcherRecovery));
+        // フレーミング（#2072）: 守備側の捕手の値を台帳の物差し（生成のσ）で。効くのは帯の中の見送りだけ（途中の値は edge_strike_p）。
+        bag.Add(HiddenTraitCatalog.CatcherFraming.Id,
+            _ctx.CatcherFraming / HiddenTraitCatalog.CatcherFraming.Sigma(Season.RosterCoefficients.Default));
         return bag;
     }
 
@@ -853,6 +864,8 @@ public sealed class AtBatSession
     {
         var bag = new Debugging.TraceBag()
             .Add("reaction_kmh", plan.ReactionKmh)
+            // 際どい球の判定（issue #2072）: 縁への符号付き距離[m]（内側が負）。帯の中の見送りだけ、判定に使った確率も載せる。
+            .Add("edge_distance_m", _ctx.StrikeZone.SignedEdgeDistanceM(locationX, locationY))
             .Add("arm_deception_lv", plan.ArmDeceptionLv)   // 腕の振り（issue #2062）: 実効Lvの平均からのずれ（変化球だけ0でない）
             // 左右の得意・苦手（issue #2073）: 実効Lvの平均からのずれ（同じ側の打者だけ0でない）。
             .Add("pitcher_platoon_lv", PitcherPlatoon.EffectLv(_pitcher, _batterThisPitch.Bats, _ctx.PitcherThrows, _batting.AbilityEffect))
@@ -880,6 +893,8 @@ public sealed class AtBatSession
             .Add("speed_change_kmh", plan.SpeedChangeKmh)
             .Add("speed_change_susceptibility", SpeedChange.Susceptibility(SpeedChange.EffectLv(_batterThisPitch, _batting.AbilityEffect), _batting))
             .Add("speed_ratio", plan.SpeedRatioOverride ?? _ctx.Pitching.AxisFor(plan.Type).SpeedRatio);
+        // 際どい球の判定（issue #2072）: 帯の中の見送りだけ、ストライクと判定される確率（捕手のフレーミング込み）。
+        if (_edgeStrikeProbabilityThisPitch is { } edgeP) bag.Add("edge_strike_p", edgeP);
         if (pitchout || _lastPitchFeatures is not { } features) return bag;
 
         bag.Add("whiff_p", ContactModel.WhiffProbability(

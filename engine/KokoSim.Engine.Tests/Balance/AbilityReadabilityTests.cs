@@ -77,6 +77,10 @@ public class AbilityReadabilityTests
         // 投手は1試合90のうち半分＝45・25試合で 1125
         Assert.Equal(1125, AbilityReadability.PerSeason(MetricSubject.Pitcher, 900, 10, o), 9);
         Assert.Equal(0, AbilityReadability.PerSeason(MetricSubject.Batter, 900, 0, o));
+        // 捕手の能力の守備側の指標（issue #2072）: 正捕手1人がチームの投球を全部受ける＝チームの分母がそのまま。打者の指標は打順の人数で割る。
+        Assert.Equal(2250, AbilityReadability.PerSeason(MetricSubject.Fielder, 900, 10, o, catcher: true), 9);
+        Assert.Equal(2250, AbilityReadability.PerSeason(MetricSubject.Pitcher, 900, 10, o, catcher: true), 9);
+        Assert.Equal(250, AbilityReadability.PerSeason(MetricSubject.Batter, 900, 10, o, catcher: true), 9);
     }
 
     [Fact]

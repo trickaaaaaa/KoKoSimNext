@@ -271,8 +271,9 @@ public sealed class SqueezeUnificationTests
             var home = TeamOf("H", new AlwaysSqueezeBrain());
             var away = TeamOf("A");
             var r = GameEngine.Play(away, home, new GameContext { CaptureTimelines = true }, rng);
+            // 転がったスクイズだけ（死球・四球で終わったスクイズの打席は打球のタイムラインを持たない）。
             found = r.Log.FirstOrDefault(e =>
-                e.PitchLog is { Count: > 0 } pl && pl[^1].Sign == PitchBattingOverride.Squeeze);
+                e.PitchLog is { Count: > 0 } pl && pl[^1].Sign == PitchBattingOverride.Squeeze && pl[^1].Kind == PitchKind.InPlay);
         }
         Assert.NotNull(found);
         Assert.NotNull(found!.Timeline);

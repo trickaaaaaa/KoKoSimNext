@@ -198,9 +198,11 @@ public sealed class DebugTraceTests
                 Assert.Null(t.ExitVelocityKmh);
         }
 
-        // 見送りストライクはゾーン内、ボールはゾーン外（判定と観測が食い違っていない）。
-        Assert.All(sink.Pitches.Where(t => t.Kind == PitchKind.CalledStrike), t => Assert.True(t.InZone));
-        Assert.All(sink.Pitches.Where(t => t.Kind == PitchKind.Ball && !t.Swung), t => Assert.False(t.InZone));
+        // 見送りストライクはゾーン内、ボールはゾーン外（判定と観測が食い違っていない）。ただし縁から ±帯の見送りは球審が確率で
+        // 判定する（フレーミング・issue #2072）＝内外と食い違ってよいのは、判定の確率（途中の袋の edge_strike_p）が載った球だけ。
+        static bool EdgeCall(PitchTrace t) => t.Mids.TryGet("edge_strike_p", out _);
+        Assert.All(sink.Pitches.Where(t => t.Kind == PitchKind.CalledStrike && !EdgeCall(t)), t => Assert.True(t.InZone));
+        Assert.All(sink.Pitches.Where(t => t.Kind == PitchKind.Ball && !t.Swung && !EdgeCall(t)), t => Assert.False(t.InZone));
     }
 
     /// <summary>観測カウントが実況カウント（PitchRecord の解決後の値）と整合すること。</summary>

@@ -310,6 +310,22 @@ public sealed record BattingCoefficients
     /// <summary>左右の得意・苦手（投手）の実効Lv 1あたりの、同じ側の打者の空振り対数オッズの上昇。</summary>
     public double PitcherPlatoonWhiffPerLevel { get; init; } = 0.030;
 
+    // --- 際どい球の判定（フレーミング・捕手の隠し能力・issue #2072・2026-12-10 オーナー決定・設計書25 §4.4） ---
+    // 見送った球のうち、縁への符号付き距離（StrikeZone.SignedEdgeDistanceM・内側が負）が帯の内側の球だけ、ストライクと判定される確率を
+    //   p = σ(−距離/スケール + 補正(カウント) + 捕手のフレーミング[logit])
+    // で決め、専用の Fork で1回引く（Match.AtBat.UmpireCall）。帯の外は今までどおりゾーンの内外で機械的に決まる。審判の個性は入れない（全員同じ）。
+    // 補正はカウントで2本（2ストライク／それ以外）: 帯に残る見送りはボール側に偏る（2ストライクでは際どい球を打者が振って片付けるぶん強く偏る）
+    // ＝補正0の対称なロジスティックだと平均の捕手で見逃しのストライクが増える。2本の補正で、平均の捕手（フレーミング0）のときの帯内の
+    // ストライク率をカウントごとに旧コード（機械判定）とそろえた（2026-12-11 実測・本実装の測り直し）。
+    /// <summary>確率で判定する帯の幅[m]（縁から内外それぞれ）。0 にすると帯が無くなり、旧コード（機械判定）と1ビットも同じ。</summary>
+    public double UmpireEdgeBandM { get; init; } = 0.05;
+    /// <summary>ロジスティックのスケール[m]（縁から1スケール離れるごとに対数オッズが1動く）。</summary>
+    public double UmpireEdgeScaleM { get; init; } = 0.025;
+    /// <summary>2ストライクのときの補正[logit]。平均の捕手で帯内のストライク率を旧コードにそろえる。</summary>
+    public double UmpireEdgeBiasTwoStrikes { get; init; } = -0.933;
+    /// <summary>0〜1ストライクのときの補正[logit]。同上。</summary>
+    public double UmpireEdgeBiasOther { get; init; } = -0.215;
+
     // --- リリースの高さ（投げ方の癖・issue #2078・2026-12-05 オーナー承認） ---
     /// <summary>
     /// リリースの高さのずれによる入射角の変化（<see cref="Pitching.ReleaseHeight.ApproachAngleShiftDeg"/>・＋＝急に入る）1°あたりの、

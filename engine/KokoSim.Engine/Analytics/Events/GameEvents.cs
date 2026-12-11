@@ -84,13 +84,16 @@ public sealed record GameEventHeader
 /// <summary>
 /// 1球。<see cref="BatterId"/>／<see cref="PitcherId"/> は<b>この球を打った／投げた</b>選手
 /// （打席途中の交代より前の球は、替わる前の選手）。<see cref="BatterSide"/> は実際に立った側（Right／Left）。
+/// <see cref="CatcherId"/> はこの球を受けた捕手、<see cref="EdgeStrikeProbability"/> は際どい球の判定（縁から ±帯の見送り）で
+/// 使ったストライクの確率（それ以外の球は null・H8 の分母の印・issue #2072・セーブ v64。旧セーブの試合は両方 null）。
 /// </summary>
 public sealed record PitchEvent(
     int? BatterId, int? PitcherId, Handedness BatterSide, Handedness PitcherThrows,
     PitchKind Kind, int BallsAfter, int StrikesAfter, PitchType Type,
     double LocationX, double LocationY, double AimX, double AimY, double VelocityKmh,
     double VerticalBreakM, double HorizontalBreakM,
-    PitchBattingOverride? Sign, bool Pitchout, bool ForcedTake, bool ForcedSwing);
+    PitchBattingOverride? Sign, bool Pitchout, bool ForcedTake, bool ForcedSwing,
+    int? CatcherId = null, double? EdgeStrikeProbability = null);
 
 /// <summary>
 /// 打席を終わらせた打球（物理層が作ったもの。バント・スクイズと、打席を終わらせないファウルには無い）。

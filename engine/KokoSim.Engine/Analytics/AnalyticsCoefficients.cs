@@ -84,6 +84,8 @@ public sealed class AnalyticsCoefficients
     public int MinDoublePlayChances { get; set; } = 10;
     /// <summary>盗塁の企図（H7・捕手）。</summary>
     public int MinStealAttempts { get; set; } = 5;
+    /// <summary>縁の見逃し（H8・捕手・issue #2072）。正捕手で1シーズン約80球の目安から仮に置いた。</summary>
+    public int MinEdgeTakes { get; set; } = 50;
 
     /// <summary>
     /// 指標ごとの 10・25・50・75・90%点（平均的なチームの20試合。画面で比べる基準。issue #1911 の8000試合で測った値）。

@@ -740,6 +740,10 @@ public static class CoefficientsLoader
         public double BatterCurveballAdjustmentChasePerLevel { get; set; } = D.BatterCurveballAdjustmentChasePerLevel;
         public double BatterCurveballAdjustmentWhiffPerLevel { get; set; } = D.BatterCurveballAdjustmentWhiffPerLevel;
         public double PitcherPlatoonWhiffPerLevel { get; set; } = D.PitcherPlatoonWhiffPerLevel;
+        public double UmpireEdgeBandM { get; set; } = D.UmpireEdgeBandM;
+        public double UmpireEdgeScaleM { get; set; } = D.UmpireEdgeScaleM;
+        public double UmpireEdgeBiasTwoStrikes { get; set; } = D.UmpireEdgeBiasTwoStrikes;
+        public double UmpireEdgeBiasOther { get; set; } = D.UmpireEdgeBiasOther;
         public double ReleaseHeightWhiffPerApproachDeg { get; set; } = D.ReleaseHeightWhiffPerApproachDeg;
         public double FoulShare { get; set; } = D.FoulShare;
         public double StuffBaseVelocityKmh { get; set; } = D.StuffBaseVelocityKmh;
@@ -872,6 +876,10 @@ public static class CoefficientsLoader
             BatterCurveballAdjustmentChasePerLevel = BatterCurveballAdjustmentChasePerLevel,
             BatterCurveballAdjustmentWhiffPerLevel = BatterCurveballAdjustmentWhiffPerLevel,
             PitcherPlatoonWhiffPerLevel = PitcherPlatoonWhiffPerLevel,
+            UmpireEdgeBandM = UmpireEdgeBandM,
+            UmpireEdgeScaleM = UmpireEdgeScaleM,
+            UmpireEdgeBiasTwoStrikes = UmpireEdgeBiasTwoStrikes,
+            UmpireEdgeBiasOther = UmpireEdgeBiasOther,
             ReleaseHeightWhiffPerApproachDeg = ReleaseHeightWhiffPerApproachDeg,
             FoulShare = FoulShare,
             StuffBaseVelocityKmh = StuffBaseVelocityKmh,
@@ -3655,6 +3663,9 @@ public static class CoefficientsLoader
         // 左右の得意・苦手（投手・#2073）。
         public double PitcherPlatoonSigmaLv { get; set; } = D.PitcherPlatoonSigmaLv;
         public double PitcherPlatoonClipLv { get; set; } = D.PitcherPlatoonClipLv;
+        // フレーミング（捕手・#2072）。
+        public double CatcherFramingSigmaLogit { get; set; } = D.CatcherFramingSigmaLogit;
+        public double CatcherFramingClipLogit { get; set; } = D.CatcherFramingClipLogit;
         // 回転効率（#2054）。
         public double PitcherSpinEfficiencySigmaPct { get; set; } = D.PitcherSpinEfficiencySigmaPct;
         public double PitcherSpinEfficiencyClipPct { get; set; } = D.PitcherSpinEfficiencyClipPct;
@@ -3836,6 +3847,8 @@ public static class CoefficientsLoader
             BatterSameSidePitcherClip = BatterSameSidePitcherClip,
             PitcherPlatoonSigmaLv = PitcherPlatoonSigmaLv,
             PitcherPlatoonClipLv = PitcherPlatoonClipLv,
+            CatcherFramingSigmaLogit = CatcherFramingSigmaLogit,
+            CatcherFramingClipLogit = CatcherFramingClipLogit,
             PitcherSpinEfficiencySigmaPct = PitcherSpinEfficiencySigmaPct,
             PitcherSpinEfficiencyClipPct = PitcherSpinEfficiencyClipPct,
             PitcherControlShapeSigmaRatio = PitcherControlShapeSigmaRatio,
@@ -4305,6 +4318,7 @@ public static class CoefficientsLoader
         public int MinFieldingPlays { get; set; } = D.MinFieldingPlays;
         public int MinDoublePlayChances { get; set; } = D.MinDoublePlayChances;
         public int MinStealAttempts { get; set; } = D.MinStealAttempts;
+        public int MinEdgeTakes { get; set; } = D.MinEdgeTakes;
         public Dictionary<string, List<double>> Quantiles { get; set; } = new();
 
         public KokoSim.Engine.Analytics.AnalyticsCoefficients ToModel() => new()
@@ -4352,6 +4366,7 @@ public static class CoefficientsLoader
             MinFieldingPlays = MinFieldingPlays,
             MinDoublePlayChances = MinDoublePlayChances,
             MinStealAttempts = MinStealAttempts,
+            MinEdgeTakes = MinEdgeTakes,
             Quantiles = Quantiles.ToDictionary(x => x.Key, x => (IReadOnlyList<double>)x.Value.ToArray()),
         };
     }
