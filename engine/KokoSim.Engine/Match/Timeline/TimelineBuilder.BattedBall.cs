@@ -224,6 +224,8 @@ public static partial class TimelineBuilder
                     Kind = BallSegmentKind.Flight, T0 = ContactAt, T1 = landAt,
                     From = Home, To = landing, ApexHeightM = play.ApexHeightM, LaunchHeightM = play.LaunchHeightM,
                     PassFraction = pass, PassHeightM = play.FenceCrossHeightM ?? 0.0,
+                    // 着地の水平の速さ（issue #2278）。空中で捕った打球・本塁打は持たない＝従来の等速。
+                    EndSpeedMps = play.LandingHorizontalSpeedMps,
                 });
                 // 抜けた飛球は着地して終わりではない: 着地点→回収点まで転がる（Issue #301②）。
                 // 経路・時刻はエンジンの転がり結果（FieldedX/Z・FieldedAtSeconds）をそのまま使い、
@@ -240,6 +242,7 @@ public static partial class TimelineBuilder
                         ball.Add(new BallSegment
                         {
                             Kind = BallSegmentKind.Roll, T0 = landAt, T1 = hitAt, From = landing, To = hitPt,
+                            StartSpeedMps = play.RollStartSpeedMps,
                         });
                     }
                     if (fieldedAt > hitAt + 1e-9 && Distance(hitPt, fieldPoint) >= 0.5)
@@ -256,6 +259,7 @@ public static partial class TimelineBuilder
                     {
                         Kind = BallSegmentKind.Roll, T0 = landAt, T1 = fieldedAt,
                         From = landing, To = fieldPoint,
+                        StartSpeedMps = play.RollStartSpeedMps,
                     });
                 }
             }
