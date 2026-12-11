@@ -42,6 +42,11 @@ public enum FieldingErrorKind { Catch, Throw, Tunnel, Bobble, Receive, Fumble }
 /// </summary>
 public sealed record FieldingPlay
 {
+    // ブラウザ版（IL2CPP→Emscripten）は、record が自動で作る GetHashCode の括弧の入れ子が深すぎるとコンパイルできない
+    // （LargeRecordHashCodeTests）。自分で書いて自動生成を止める。等しい値は同じ型＝同じハッシュで Equals との約束は守れる
+    // （打球の記録を辞書・集合のキーには使っていない）。
+    public override int GetHashCode() => GetType().GetHashCode();
+
     public required BattedBallResult Result { get; init; }
     /// <summary>着地点（X=+一塁側, Z=センター方向）[m]。</summary>
     public required double LandingX { get; init; }
@@ -74,6 +79,19 @@ public sealed record FieldingPlay
     /// 実測（400試合）: 二塁打の 92.9% ／ 三塁打の 100% が該当＝長打のほぼ全部で跳ね返りの出番がある。
     /// </summary>
     public bool ReachedFence { get; init; }
+
+    /// <summary>
+    /// 着地の瞬間の水平の速さ[m/s]（issue #2278・**表示専用**）。外野へ落ちた飛球・ライナーだけ（転がりを解いた経路）。
+    /// 絵は飛行の水平の動きをこの速さで着地させる（等速で描くと着地の直前が速すぎ、着地で急に失速して見えた）。
+    /// 既に決まった値（弾道の着地速度）の写し＝判定にも乱数にも関わらない。null＝持たない経路（従来の等速の絵）。
+    /// </summary>
+    public double? LandingHorizontalSpeedMps { get; init; }
+
+    /// <summary>
+    /// 着地後の転がりの初速[m/s]（<see cref="ExtraBaseResolver.RollPath.InitialSpeedMps"/> の写し・issue #2278・**表示専用**）。
+    /// 絵は転がりを等速でなく、この初速から減速させて描く。null＝持たない経路。
+    /// </summary>
+    public double? RollStartSpeedMps { get; init; }
 
     /// <summary>
     /// フェンス直撃の跳ね返り（<see cref="ExtraBaseResolver.ComputeFenceCarom"/> の結果）。
@@ -1489,7 +1507,10 @@ public static class FieldingResolver
     {
         var roll = ExtraBaseResolver.ComputeRoll(
             landing, ground.LandingVelocity, ground.HangTimeSeconds, fenceDistanceM, coeff, field);
-        return HitFromRoll(baseOf, roll, field, batter, fielders, coeff, runnerTime, rng);
+        var v = ground.LandingVelocity;
+        // 絵のための観測（issue #2278）。値の写しだけ＝判定・乱数は不変。
+        return HitFromRoll(baseOf, roll, field, batter, fielders, coeff, runnerTime, rng)
+            with { LandingHorizontalSpeedMps = Math.Sqrt(v.X * v.X + v.Z * v.Z) };
     }
 
     /// <summary>
@@ -1539,6 +1560,7 @@ public static class FieldingResolver
             // 絵のための観測（issue fence-carom-and-over-the-head-cues）。既に決まった値の写しと
             // その純関数変換だけ＝乱数を1発も引かず、判定にも使わない。
             ReachedFence = roll.ReachedFence,
+            RollStartSpeedMps = roll.InitialSpeedMps,
             // ⚠ `ReachedFence` は「**放っておけば**フェンスまで転がる」＝野手が先に追いつけば球は
             // フェンスに当たらない（実測: 単打の3分の1が ReachedFence だが、その多くは外野手が
             // 手前で回収している）。跳ね返りを描くのは**実際に当たったプレーだけ**なので、

@@ -68,6 +68,18 @@ public sealed record BallSegment
     public IReadOnlyList<SegmentHop>? Hops { get; init; }
 
     /// <summary>
+    /// 区間の始まりの水平の速さ[m/s]（<see cref="BallSegmentKind.Roll"/> のみ・issue #2278・表示専用）。外野の転がりを
+    /// 等速でなく減速つきで描く（始めが速く、終わりが遅い）。null＝従来の等速。
+    /// </summary>
+    public double? StartSpeedMps { get; init; }
+
+    /// <summary>
+    /// 区間の終わりの水平の速さ[m/s]（<see cref="BallSegmentKind.Flight"/> のみ・issue #2278・表示専用）。空気抵抗で
+    /// 減速する飛行を、着地の瞬間に判定の着地速度へ合うよう描く。null＝従来の等速。
+    /// </summary>
+    public double? EndSpeedMps { get; init; }
+
+    /// <summary>
     /// この送球を投げた野手（<see cref="BallSegmentKind.Throw"/> のみ。表示専用・Issue E1）。
     ///
     /// 3Dの守備ビューは「誰が投げるモーションをするか」を決める必要があるが、座標だけでは

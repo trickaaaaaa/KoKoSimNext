@@ -140,6 +140,33 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
     private double _passH;
     // ゴロ系の実際の弾み列（issue #759）。null なら種別ごとの決め打ちプロファイル。
     private IReadOnlyList<SegmentHop>? _hops;
+    // 減速つきの水平の進み（issue #2278）。null なら従来の等速。
+    private double? _startSpeed, _endSpeed;
+
+    /// <summary>
+    /// 水平の進み（0〜1）を時刻の割合 u から出す（issue #2278）。外野へ落ちた飛球は空気抵抗で、着地後の転がりは
+    /// 地面の抵抗で減速する。等速で描くと着地の直前が速すぎ、着地で急に遅くなって見えた。
+    /// 一定の減速の2次式 p(u) = k·u + (1−k)·u²（p(0)=0・p(1)=1）で描く。
+    /// k は始まりの速さ÷平均の速さで、[1, 2] に収める（1＝等速、2＝終わりで止まる）。
+    /// 転がりは始まりの速さから k を、飛行は終わりの速さから k = 2 − 終わり÷平均 を取る。転がりの経路は
+    /// 判定の一定減速（RollPath.PositionAt）と同じ形なので、回収点まで減速しきらない限り判定の位置と一致する。
+    /// 弾み列のある区間・柵上の通過点のある区間・速さを持たない区間は従来の等速。端点と時刻は変えない。
+    /// </summary>
+    internal double HorizontalProgress(double u)
+    {
+        if (_hops != null || _passU != null) return u;
+        var dur = T1 - T0;
+        var dx = _tx - _fx; var dy = _ty - _fy;
+        var dist = Math.Sqrt(dx * dx + dy * dy);
+        if (dur <= 1e-9 || dist <= 1e-6) return u;
+        var mean = dist / dur;
+        double k;
+        if (_startSpeed is { } v0) k = v0 / mean;
+        else if (_endSpeed is { } v1) k = 2.0 - v1 / mean;
+        else return u;
+        k = Math.Clamp(k, 1.0, 2.0);
+        return k * u + (1.0 - k) * u * u;
+    }
 
     public static EndpointBallSegment From(BallSegment s)
         => new(s.Kind, s.T0, s.T1, s.From, s.To, s.ApexHeightM, s.LaunchHeightM)
@@ -149,6 +176,9 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
             // 送球にも弾み列を許す（issue #812: 手前で弾む悪送球＝離しの高さから地面へ落ちる）
             _hops = s.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce or BallSegmentKind.Throw
                     && s.Hops is { Count: > 0 } hs ? hs : null,
+            // 外野の飛行・転がりの減速（issue #2278）。飛行は終わりの速さ、転がりは始まりの速さ
+            _startSpeed = s.Kind == BallSegmentKind.Roll ? s.StartSpeedMps : null,
+            _endSpeed = s.Kind == BallSegmentKind.Flight ? s.EndSpeedMps : null,
             // 送球の投げ手／受け手（Issue E1）。座標と違って**推定できない**値なので素通しする
             FromRole = s.FromRole, ToRole = s.ToRole, ToBase = s.ToBase,
             // 捕り損ね（issue #812）
@@ -217,8 +247,9 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
     {
         var dur = T1 - T0;
         var u = dur > 0 ? tt / dur : 0.0;
-        var x = _fx + (_tx - _fx) * u;
-        var y = _fy + (_ty - _fy) * u;
+        var p = HorizontalProgress(u);
+        var x = _fx + (_tx - _fx) * p;
+        var y = _fy + (_ty - _fy) * p;
         var h = Height(u);
         if (HasScatter && _kind == BallSegmentKind.Throw && _hops == null && _passU == null)
         {
