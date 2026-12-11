@@ -281,6 +281,16 @@ public static class HiddenTraitCatalog
         "batter_vertical_breaking", "打者:縦横の得手", HiddenTraitRole.Batter, HiddenTraitKind.Physical, AbilityEntry.None, "Lv差",
         0x2051UL, 1.0, c => c.BatterVerticalBreakingSigmaLv, c => c.BatterVerticalBreakingClipLv);
 
+    /// <summary>
+    /// 左右対応（打者・issue #2050・2026-12-10 オーナー決定）。コンタクトの質（品質）の加算の大きさ。＋＝同じ側の投手（右打者に右投手・
+    /// 左打者に左投手）でも打球が弱くならない／−＝同じ側の投手に弱い。投手の投げ手が打者の打席側（スイッチは解決済みの側＝常に反対側）と
+    /// 同じ球だけ、値をそのまま品質に足す（<see cref="Match.Batting.SameSidePitcher"/>）＝反対側の投手と平均（0）の打者は今と同じ。
+    /// 空振り・スイング判断には効かせない。生まれつき（伸びない）。
+    /// </summary>
+    public static readonly HiddenTraitDefinition BatterSameSidePitcher = new(
+        "batter_same_side_pitcher", "打者:左右対応（同じ側の投手）", HiddenTraitRole.Batter, HiddenTraitKind.Physical, AbilityEntry.None, "品質",
+        0x2050UL, 0.001, c => c.BatterSameSidePitcherSigma, c => c.BatterSameSidePitcherClip);
+
     /// <summary>守備の内訳（issue #2071）の組の名前（<see cref="HiddenTraitDefinition.ZeroSumGroup"/>）。</summary>
     public const string FieldingBreakdownGroup = "fielding_breakdown";
 
@@ -354,7 +364,7 @@ public static class HiddenTraitCatalog
         ControlShape,
     }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).Append(PitcherRecovery)
       .Append(FieldingFirstStep).Append(FieldingRoute).Append(FieldingTransfer).Append(BatterCurveballAdjustment)
-      .Append(BatterZoneSide).Append(BatterZoneHeight).Append(BatterVerticalBreaking).ToArray();
+      .Append(BatterZoneSide).Append(BatterZoneHeight).Append(BatterVerticalBreaking).Append(BatterSameSidePitcher).ToArray();
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);

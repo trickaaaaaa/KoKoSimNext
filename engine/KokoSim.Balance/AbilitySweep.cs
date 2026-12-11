@@ -140,6 +140,14 @@ public static class AbilitySweep
             (p, v) => v > 0 ? p with { Skills = new SkillSet(p.Skills.Visible.Append(skill), p.Skills.Hidden) } : p,
             prelude, TeamPrelude: teamPrelude);
 
+    /// <summary>左右対応（#2050）を相手が全員左投手（右打者の反対側）の試合で振る場面。</summary>
+    private static Condition SameSideOpposite()
+    {
+        var a = HiddenTraitCatalog.ToAbility(HiddenTraitCatalog.BatterSameSidePitcher);
+        return C(a.Id + "_vs_opposite", "打者:左右対応（相手が全員左投手＝反対側）", a.Scope, a.Apply, a.Low, a.High, a.Unit,
+            opponentPrelude: p => p.Position == FieldPosition.Pitcher ? p with { Throws = Handedness.Left } : p);
+    }
+
     /// <summary>
     /// 場面（設計書25 §2.1）: 台帳の能力を「全員50の世界では起きない状況」や「一部の選手だけ」に当てる条件。
     /// 能力そのものは台帳にあるので、ここは当て方と下ごしらえだけを持つ。
@@ -169,6 +177,9 @@ public static class AbilitySweep
         C("pitcher_sense_vs_runners", "投手:投手センス（相手が走力80・盗塁80）", AbilityScope.Pitchers,
             (p, v) => p with { PitcherSense = Disp(v) },
             opponentPrelude: p => p with { Speed = HighLevel - AbilityScale.Delta, Steal = HighLevel - AbilityScale.Delta }),
+        // 左右対応（#2050）の「反対側の投手では動かない」の見張り: 相手の投手を全員左投げにする（均一チームの打者は右打ち＝常に反対側）。
+        // 台帳の行（同じ側の投手＝均一チームの右投手で測る）と同じ当て方・同じ ±2σ。効きが反対側に漏れなければ低い側と高い側は1ビットも同じ。
+        SameSideOpposite(),
         C("catcher_arm", "捕手:肩", AbilityScope.Catcher, (p, v) => p with { ArmStrength = Disp(v) }),
         C("catcher_catching", "捕手:捕球", AbilityScope.Catcher, (p, v) => p with { Catching = Disp(v) }),
         C("pitcher_fielding", "投手:守備", AbilityScope.Pitchers, (p, v) => p with { Fielding = Disp(v) }),

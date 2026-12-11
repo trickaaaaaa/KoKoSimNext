@@ -254,7 +254,8 @@ public static class ContactModel
         double pitchHeightShiftDeg = 0.0,
         double releaseHeightWhiffLogit = 0.0,
         double heightInZone = 0.0,
-        double zoneQualityShift = 0.0)
+        double zoneQualityShift = 0.0,
+        double sameSideQualityShift = 0.0)
     {
         var whiffProb = WhiffProbability(
             batter, plan, features, inZone, coeff, familiarityPa, pitchFamiliarityLevel, leftExperienceDeficit, sidearmUnfamiliarity,
@@ -291,6 +292,9 @@ public static class ContactModel
                 // コースの得意（issue #2049）: 得意なコースの球ほど強く打ち返す（ZonePreference.QualityShift）。
                 // 空振りには効かせない。平均の打者・真ん中の球は0＝恒等。乱数は引かない。
                 + zoneQualityShift
+                // 左右対応（issue #2050）: 同じ側の投手の球だけ値を足す（SameSidePitcher.QualityShift）。空振りには効かせない。
+                // 反対側の投手・平均の打者は0＝恒等。乱数は引かない。
+                + sameSideQualityShift
                 + rng.NextGaussian(0, coeff.QualitySigma),
             QualityMin, coeff.QualityMax);
 

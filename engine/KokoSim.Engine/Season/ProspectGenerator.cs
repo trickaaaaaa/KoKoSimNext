@@ -712,6 +712,13 @@ public sealed record RosterCoefficients
     public double BatterVerticalBreakingSigmaLv { get; init; } = 15.0;
     /// <summary>縦横の得手（issue #2051）の打ち切り[Lv差]（±・2σ）。外は引き直す。</summary>
     public double BatterVerticalBreakingClipLv { get; init; } = 30.0;
+    /// <summary>
+    /// 左右対応（issue #2050）のσ[品質]（＋＝同じ側の投手でも打球が弱くならない）。コースの得意（#2049）の半分（2026-12-10 オーナー決定）。
+    /// 能力の台帳の単位「σ」もこれ。
+    /// </summary>
+    public double BatterSameSidePitcherSigma { get; init; } = 0.015;
+    /// <summary>左右対応（issue #2050）の打ち切り[品質]（±・2σ）。外は引き直す。</summary>
+    public double BatterSameSidePitcherClip { get; init; } = 0.03;
     /// <summary>回転効率（issue #2054）のσ[%]（＋＝よく曲がる＝変化に使う回転数が (1＋値/100) 倍）。能力の台帳の単位「σ」もこれ。</summary>
     public double PitcherSpinEfficiencySigmaPct { get; init; } = 3.0;
     /// <summary>回転効率（issue #2054）の打ち切り[%]（±）。</summary>

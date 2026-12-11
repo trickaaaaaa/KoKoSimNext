@@ -2900,6 +2900,10 @@ roster:
   # σ15（試作の読み取り: 縦−横の差で1σの人が約1.9年）。打ち切りは2σ。
   batter_vertical_breaking_sigma_lv: 15.0
   batter_vertical_breaking_clip_lv: 30.0
+  # 左右対応（issue #2050・2026-12-10 オーナー決定）: 投手の投げ手が打者の打席側（スイッチは解決済みの側）と同じ球だけ、値をそのまま
+  # 品質（コンタクトの質）に足す（＋＝同じ側の投手でも打球が弱くならない）。σ はコースの得意（#2049）の半分。打ち切りは2σ。
+  batter_same_side_pitcher_sigma: 0.015
+  batter_same_side_pitcher_clip: 0.03
   # 回転効率（投手・#2054）: 変化に使う回転数＝回転数×(1＋値/100)[%]（＋＝よく曲がる）。記録する回転数（E2）は変えない。σ は 5→3%（#2118・オーナー決定 2026-12-05：±2σで相手得点−3.05と効きが大きすぎた）。打ち切りは2σ。
   pitcher_spin_efficiency_sigma_pct: 3.0
   pitcher_spin_efficiency_clip_pct: 6.0

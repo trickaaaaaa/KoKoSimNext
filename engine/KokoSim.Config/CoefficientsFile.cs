@@ -3647,6 +3647,9 @@ public static class CoefficientsLoader
         public double BatterZoneHeightClip { get; set; } = D.BatterZoneHeightClip;
         public double BatterVerticalBreakingSigmaLv { get; set; } = D.BatterVerticalBreakingSigmaLv;
         public double BatterVerticalBreakingClipLv { get; set; } = D.BatterVerticalBreakingClipLv;
+        // 左右対応（#2050）。
+        public double BatterSameSidePitcherSigma { get; set; } = D.BatterSameSidePitcherSigma;
+        public double BatterSameSidePitcherClip { get; set; } = D.BatterSameSidePitcherClip;
         // 回転効率（#2054）。
         public double PitcherSpinEfficiencySigmaPct { get; set; } = D.PitcherSpinEfficiencySigmaPct;
         public double PitcherSpinEfficiencyClipPct { get; set; } = D.PitcherSpinEfficiencyClipPct;
@@ -3824,6 +3827,8 @@ public static class CoefficientsLoader
             BatterZoneHeightClip = BatterZoneHeightClip,
             BatterVerticalBreakingSigmaLv = BatterVerticalBreakingSigmaLv,
             BatterVerticalBreakingClipLv = BatterVerticalBreakingClipLv,
+            BatterSameSidePitcherSigma = BatterSameSidePitcherSigma,
+            BatterSameSidePitcherClip = BatterSameSidePitcherClip,
             PitcherSpinEfficiencySigmaPct = PitcherSpinEfficiencySigmaPct,
             PitcherSpinEfficiencyClipPct = PitcherSpinEfficiencyClipPct,
             PitcherControlShapeSigmaRatio = PitcherControlShapeSigmaRatio,
