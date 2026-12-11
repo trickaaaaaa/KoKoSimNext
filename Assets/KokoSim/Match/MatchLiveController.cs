@@ -575,6 +575,9 @@ namespace KokoSim.Unity.Match
             public KokoSim.Engine.Match.Broadcast.TelopRow Row;   // 伝令役の背番号＋名前／記録員
         }
         private readonly List<TimeoutSceneItem> _timeoutScenes = new();
+        // 采配AIの伝令の場面が明けてから描く1歩（issue #2282）。エンジンは打席の頭の窓を抜けた歩で伝令を決め、
+        // 同じ歩で1球目まで投げる。そのまま描くと1球目の後に場面が流れるので、場面を先に流してからこの歩を描く。
+        private System.Action _afterTimeoutScene;
         private bool _timeoutSceneOn;
         private int _timeoutLogCount;   // 既に取り込んだ采配AIの伝令ログ件数（_prog.Timeouts との差分検知。issue #1739）
         private bool _timeoutSceneRig;      // 3Dの場面を流しているか（false＝テロップだけ）
@@ -917,6 +920,7 @@ namespace KokoSim.Unity.Match
             _paConfirmed = false;
             ClearMidPaPlayState();       // 打席途中の再生は試合をまたがない
             _preStep = null;             // 振りかぶりで先に解決した球（issue #696）も試合をまたがない
+            _afterTimeoutScene = null;   // 伝令の場面の後に描く1歩（issue #2282）も
             _windupAfterFieldPlay = false;
             _runnerGoFor = null;
             _windowClock = _windowHold = _windowCarry = 0f;
@@ -1227,11 +1231,15 @@ namespace KokoSim.Unity.Match
             }
 
             if (commitTactics) PushPitchTacticsChoice();
+            var leftHeadWindow = _prog.IsAtPitchWindow && _prog.CurrentAtBat is { PitchNumberInPa: <= 1 };
             var before = _prog.LastPitch;
             var result = _prog.AdvancePitch();
             // 窓を1つ抜けた＝1球投げ終わっている（打席の頭・半回の変わり目では投げていない＝参照が変わらない）。
             var thrown = ReferenceEquals(_prog.LastPitch, before) ? null : _prog.LastPitch;
             if (commitTactics) ResetPitchTacticsChoice();   // ①の1手は1球で消費＝消灯
+
+            // 打席の頭の窓を抜けて1球目を投げた歩で、采配AIが伝令を送っていたら、1球目より先に場面を流す（issue #2282）。
+            if (leftHeadWindow && thrown != null && BeginTimeoutSceneBeforeStep(result, thrown)) return;
 
             DispatchStep(result, thrown);
             // 直前の1歩で起きた継投をポップアップ＋実況履歴へ（issue #209 表現）。新着が無ければ何もしない。
@@ -2622,6 +2630,30 @@ namespace KokoSim.Unity.Match
             _timeoutLogCount = log.Count;
         }
 
+        /// <summary>
+        /// 打席の頭の窓を抜けた歩で増えた采配AIの伝令を取り込み、場面を始められたら、この歩（1球目）の描画を場面が
+        /// 明けるまで預ける（issue #2282）。始められなければ（高速試合モード・他の半回へ預けた等）false＝従来どおり描く。
+        /// 描くだけの順序の入れ替えで、エンジンの進行・試合結果は変わらない。
+        /// </summary>
+        private bool BeginTimeoutSceneBeforeStep(AdvancePitchResult result, LivePitch thrown)
+        {
+            if (_fastMode || _gameOver || CaptureMode || _timeoutSceneOn) return false;
+            var queuedBefore = _timeoutScenes.Count;
+            DrainTimeoutEvents();
+            if (_timeoutScenes.Count <= queuedBefore) return false;
+            TryBeginTimeoutScene();
+            if (!_timeoutSceneOn) return false;
+            // エンジンはもう窓を抜けている＝場面の間は窓を閉じておく（カードを受け付けない）。
+            _stage = LiveStage.Idle;
+            UpdateControlState();
+            _afterTimeoutScene = () =>
+            {
+                DispatchStep(result, thrown);
+                DrainSubstitutionEvents();
+            };
+            return true;
+        }
+
         private void QueueTimeoutScene(KokoSim.Engine.Match.Game.TimeoutEvent e)
             => _timeoutScenes.Add(new TimeoutSceneItem
             {
@@ -2641,6 +2673,13 @@ namespace KokoSim.Unity.Match
             // 同じ打席の頭で攻守の伝令が重なっていれば続けて流す（守備側 → 攻撃側。issue #1739）
             TryBeginTimeoutScene();
             if (_timeoutSceneOn) return;
+            // 場面のために預けていた1球目を描く（issue #2282）。描き始めたら続きは描画の側が進める。
+            if (_afterTimeoutScene is { } resume)
+            {
+                _afterTimeoutScene = null;
+                resume();
+                return;
+            }
             TryBeginSubTelop();
             if (_subTelopOn) return;
             if (_gameOver || _paused) return;
@@ -2650,6 +2689,8 @@ namespace KokoSim.Unity.Match
         /// <summary>伝令の場面を予約ごと畳む（高速試合モードへ入る・終局）。進行は起こさない。</summary>
         private void ClearTimeoutScene()
         {
+            // 預けていた1球目（issue #2282）はエンジン側では投げ終わっている＝振りかぶりの先解き（#696）と同じく描かずに捨てる。
+            _afterTimeoutScene = null;
             _timeoutScenes.Clear();
             if (!_timeoutSceneOn) return;
             _timeoutSceneOn = false;
