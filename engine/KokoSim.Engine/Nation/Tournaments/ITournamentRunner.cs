@@ -104,4 +104,18 @@ public interface ITournamentRunner
     /// 次戦相手が未確定なら null。
     /// </summary>
     IRandomSource? PeekNextPlayerMatchRng();
+
+    /// <summary>
+    /// 自校の次戦で <see cref="IPlayerMatchResolver"/>（Resolve／BeginLive）に渡される試合の文脈（残りの回戦数・試合日・
+    /// 球数の台帳・温存の塩）を、試合を解決せずに覗く（試合開始前の画面＝オーダー交換で、相手の先発を実際の試合と
+    /// 同じエース温存の判断で組むため。issue #2279）。<see cref="PeekNextPlayerMatchRng"/> と同じく本流 rng を消費しない。
+    /// 台帳は runner が持つ実物（写しではない）＝覗いた時点の登板が入っている。温存の判断に使う自校（ティア）も、
+    /// 試合で resolver に渡る runner の自校そのものを返す。次戦相手が未確定なら null。
+    /// </summary>
+    NextMatchPeek? PeekNextMatchContext();
 }
+
+/// <summary>
+/// 自校の次戦で resolver に渡る自校と試合の文脈（<see cref="ITournamentRunner.PeekNextMatchContext"/>・issue #2279）。
+/// </summary>
+public sealed record NextMatchPeek(School Manager, TournamentMatchContext Context);

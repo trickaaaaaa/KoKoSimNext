@@ -879,6 +879,18 @@ public sealed class TournamentRunner : ITournamentRunner
         return _rng.Fork(PlayerMatchStream(roundsRemaining, slot));
     }
 
+    /// <inheritdoc/>
+    public NextMatchPeek? PeekNextMatchContext()
+    {
+        if (_nextOpponent is null) return null;
+        if (_thirdPlacePending) return new(ThirdPlaceSides().Mgr, ThirdPlaceContext());
+        // BeginRound／ResolveRound が自校カードで組む文脈と同一（試合日はカード位置から・塩は Fork のみ）。
+        var manager = Array.Find(_current, s => s is not null && s.Id == _managerId);
+        if (manager is null) return null;
+        var roundsRemaining = TournamentRecorder.RoundsRemaining(_current.Length);
+        return new(manager, MatchContextOf(roundsRemaining, MatchDayOf(roundsRemaining, ManagerCardSlot(_current))));
+    }
+
     private void RecordCard(int round, int slot, bool topWon, int winnerScore, int loserScore, bool mercyEnded = false)
         => _cardResults[(round, slot)] = new CardResult(topWon, winnerScore, loserScore, mercyEnded);
 
