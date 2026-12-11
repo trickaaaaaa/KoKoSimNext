@@ -37,6 +37,7 @@ namespace KokoSim.Unity.Debugging
                 ("6球種・右（モック）", Six(Handedness.Right)),
                 ("9球種・左・カットS", All(Handedness.Left)),
                 ("1球種", new List<PitchChartDatum> { D(PitchType.Fastball, "G", Handedness.Right, "121") }),
+                ("遅い右・112", new List<PitchChartDatum> { D(PitchType.Fastball, "S", Handedness.Right, "112"), D(PitchType.Curve, "B", Handedness.Right), D(PitchType.Changeup, "C", Handedness.Right) }),
             };
 
             var full = Row(g);
@@ -102,6 +103,7 @@ namespace KokoSim.Unity.Debugging
             AngleDeg = PitchTypeStyle.AngleFor(t, th),
             IsFastball = t == PitchType.Fastball,
             VeloText = velo,
+            TopKmh = int.TryParse(velo, out var kmh) ? kmh : 0,
         };
     }
 }

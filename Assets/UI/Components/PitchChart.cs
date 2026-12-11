@@ -19,6 +19,7 @@ namespace KokoSim.Unity.Components
         public float AngleDeg;        // 変化の向き（右=0°・上=90°・反時計回り）。投げ手の反転は済ませた値（PitchTypeStyle.AngleFor）
         public bool IsFastball;       // ストレートは最速（km/h）を添える（チップは変化球と同じく出す）
         public string VeloText = "";  // ストレートに添える最速（"148"。null/空で出さない）
+        public int TopKmh;            // ストレートの最速（km/h）。丸の列の長さに使う（issue #2267）。0＝不明（固定の長さ）
     }
 
     /// <summary>
@@ -197,11 +198,23 @@ namespace KokoSim.Unity.Components
             return new Vector2(Mathf.Cos(r), -Mathf.Sin(r)); // 画面は +y が下
         }
 
-        /// <summary>丸の列の長さに使うランク。ストレートは球威を映さない固定の長さ（球威は見えない能力・issue #1976）。</summary>
-        private static string DotRank(PitchChartDatum pt) => pt.IsFastball ? FastballDotRank : pt.Kire;
-        private const string FastballDotRank = "C";
+        /// <summary>丸の列の丸の数。変化球はキレのランク、ストレートは最速 km/h（球威は見えない能力なので映さない・issue #1976/#2267）。</summary>
+        private static int DotsOf(PitchChartDatum pt) => pt.IsFastball ? FastballDotCount(pt.TopKmh) : DotCount(pt.Kire);
 
-        private float Outer(PitchChartDatum pt) => (FirstDot + DotStep * (DotCount(DotRank(pt)) - 1)) * _s;
+        /// <summary>ストレートの最速 km/h → 丸の数（6km/h 刻み・〜113=1 … 150〜=8・issue #2267）。
+        /// 球速はランク分けしない（#736）ので文字は出さず、長さだけで見せる。最速が不明（0以下）なら丸5つ。</summary>
+        public static int FastballDotCount(int topKmh)
+        {
+            if (topKmh <= 0) return FastballUnknownDots;
+            if (topKmh < FastballFirstStepKmh) return 1;   // 負の割り算は0へ丸まる＝先に切る
+            var n = (topKmh - FastballFirstStepKmh) / FastballStepKmh + 2;
+            return Mathf.Clamp(n, 1, 8);
+        }
+        private const int FastballFirstStepKmh = 114;  // 丸2つになる最速
+        private const int FastballStepKmh = 6;
+        private const int FastballUnknownDots = 5;
+
+        private float Outer(PitchChartDatum pt) => (FirstDot + DotStep * (DotsOf(pt) - 1)) * _s;
 
         // 中心と縮尺を決め、ボールと札を置く。
         private void Layout()
@@ -253,7 +266,7 @@ namespace KokoSim.Unity.Components
                 for (var i = 0; i < _pitches.Count; i++)
                 {
                     var u = Dir(_pitches[i].AngleDeg);
-                    var reach = FirstDot + DotStep * (DotCount(DotRank(_pitches[i])) - 1);
+                    var reach = FirstDot + DotStep * (DotsOf(_pitches[i]) - 1);
                     if (-u.y > Edge)
                     {
                         topRef = Mathf.Max(topRef, (reach + LabelGap) * -u.y);
@@ -306,7 +319,7 @@ namespace KokoSim.Unity.Components
             foreach (var pt in _pitches)
             {
                 var u = Dir(pt.AngleDeg);
-                var n = DotCount(DotRank(pt));
+                var n = DotsOf(pt);
                 for (var k = 0; k < n; k++)
                 {
                     var p = _center + u * ((FirstDot + DotStep * k) * _s);
@@ -418,7 +431,7 @@ namespace KokoSim.Unity.Components
             foreach (var pt in _pitches)
             {
                 var u = Dir(pt.AngleDeg);
-                var n = DotCount(DotRank(pt));
+                var n = DotsOf(pt);
                 var col = PitchTypeStyle.DotColor(pt.Type);
                 for (var i = 0; i < n; i++)
                 {
