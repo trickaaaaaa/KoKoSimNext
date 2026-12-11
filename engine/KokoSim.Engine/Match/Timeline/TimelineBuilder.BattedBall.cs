@@ -270,6 +270,34 @@ public static partial class TimelineBuilder
                 // 処理点はエンジンの回収点（内野なら実捕球点=Issue #261、内野を抜けたなら外野の回収点=#63）。
                 // Class 未判定(null)は地を這う Roll 扱い＝分類前の既定と同じ（Issue #315）。
                 var groundKind = play.Class == BattedBallClass.Bouncer ? BallSegmentKind.Bounce : BallSegmentKind.Roll;
+                // トンネル（issue #2285・表示専用）: 抜かれた瞬間（ErrorAtSeconds＝判定の経路上の実時刻）に球が捕球点を
+                // 通るよう、本塁→捕球点と捕球点→回収点（判定の一定減速の転がり）の2本に分ける。
+                // 1本の等速で描くと、抜かれた「エラー」より約0.5秒遅れて球が野手のところへ来ていた。
+                // 1本目には抜かれた野手を MissedBy で載せる＝終点で誰も捕らない（3D はここで「抜かれる」芝居をする）。
+                // 弾み列は載せない（判定の弾みのままだと捕球点で球が胸の高さに居ることがある＝股を抜けない。
+                // 従来の抜けた打球と同じ決め打ちの高さ＝ゴロは地を這い、バウンドは終点で地面に戻る）。
+                if (play.ErrorKind == FieldingErrorKind.Tunnel && play.ErrorAtSeconds is { } passAt
+                    && play.ClosestApproachX is { } tx && play.ClosestApproachZ is { } tz && play.ErrorFielderRole is { } tunnelBy)
+                {
+                    var through = new TimelinePoint(tx, tz);
+                    var tPass = ContactAt + passAt;
+                    var tEnd = Math.Max(landAt, fieldedAt);
+                    if (tPass > ContactAt + 1e-6 && tPass < tEnd - 1e-6 && Distance(through, fieldPoint) >= 0.5)
+                    {
+                        ball.Add(new BallSegment
+                        {
+                            Kind = groundKind, T0 = ContactAt, T1 = tPass,
+                            From = Home, To = through, ApexHeightM = play.BounceApexHeightM,
+                            MissedBy = tunnelBy, MissFraction = 1.0,
+                        });
+                        ball.Add(new BallSegment
+                        {
+                            Kind = BallSegmentKind.Roll, T0 = tPass, T1 = tEnd, From = through, To = fieldPoint,
+                            StartSpeedMps = play.RollStartSpeedMps,
+                        });
+                        return;
+                    }
+                }
                 ball.Add(new BallSegment
                 {
                     Kind = groundKind, T0 = ContactAt, T1 = Math.Max(landAt, fieldedAt),
@@ -764,7 +792,14 @@ public static partial class TimelineBuilder
                         : !isBallFielder && missRole2 == a.Position
                             ? (play.SecondApproachX, play.SecondApproachZ)
                             : ((double?)null, (double?)null);
-                    if (chaseApproach.Item1 is { } approachX && chaseApproach.Item2 is { } approachZ
+                    // トンネル（issue #2285）: 抜かれる本人は球の線の上で待ち構えて股を抜かれる＝下の「追って脇で止まる」とは別の脚
+                    if (!isBallFielder && missRole == a.Position && play.ErrorKind == FieldingErrorKind.Tunnel
+                        && chaseApproach.Item1 is { } tunnelX && chaseApproach.Item2 is { } tunnelZ
+                        && chaseLegAdded.Add(a.Position))
+                    {
+                        (diveEnd, diveT1) = AddTunnelLegs(a.Position, fielder, from, new TimelinePoint(tunnelX, tunnelZ));
+                    }
+                    else if (chaseApproach.Item1 is { } approachX && chaseApproach.Item2 is { } approachZ
                         && chaseLegAdded.Add(a.Position))
                     {
                         var approachLen = Math.Sqrt(approachX * approachX + approachZ * approachZ);
@@ -1051,6 +1086,50 @@ public static partial class TimelineBuilder
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// トンネルで抜かれる内野手の脚（issue #2285・表示専用）。球より先に捕球点（球の線の上）へ着いて構え、
+        /// 球が通り過ぎた後に球の行く方へ数歩追う。返すのは最後に立つ点と、そこに着く時刻（役割の移動はこの後ろへ押し出す）。
+        /// 判定は読まない＝捕球点・抜かれた時刻は FieldingPlay の写し。
+        /// </summary>
+        private (TimelinePoint End, double EndAt) AddTunnelLegs(FieldPosition role, Fielder fielder, TimelinePoint from, TimelinePoint through)
+        {
+            var passAt = ContactAt + (play.ErrorAtSeconds ?? 0.0);
+            var speed = Math.Max(4.0, fielder.Attributes.SprintSpeedMps);
+            var end = from;
+            var endAt = ContactAt;
+            var dist = Distance(from, through);
+            if (dist >= 0.05)
+            {
+                // 出足は判定の反応遅延。着くのは球が来る TunnelSetSeconds 前（間に合わなければ全力で、遅くとも球と同時）。
+                // 歩きと小走りの間の速さは足が滑るので小走りへ切り上げる（早く着いて待つ・AddFielderMoves の急ぎ度と同じ）。
+                var t0 = ContactAt + fielder.Attributes.ReactionDelaySeconds;
+                var window = passAt - TunnelSetSeconds - t0;
+                var need = window > 1e-6 ? dist / window : double.PositiveInfinity;
+                var pace = need <= EasyPaceMinMps ? EasyPaceMinMps
+                    : need < EasyJogMps ? Math.Min(speed, EasyJogMps)
+                    : Math.Min(speed, need);
+                var t1 = t0 + dist / pace;
+                if (t1 > passAt) t1 = Math.Max(t0 + 0.1, passAt);
+                moves.Add(new FielderMove { Role = role, T0 = t0, T1 = t1, To = through, Task = FielderTask.Chase });
+                end = through;
+                endAt = t1;
+            }
+            endAt = Math.Max(endAt, passAt);
+            // 抜かれた後: 振り返って球の行く方へ数歩。向きは本塁→捕球点（球の線とほぼ同じ）
+            var len = Math.Sqrt(through.X * through.X + through.Z * through.Z);
+            if (TunnelFollowM > 1e-6 && len > 1e-6)
+            {
+                var to = new TimelinePoint(through.X + through.X / len * TunnelFollowM, through.Z + through.Z / len * TunnelFollowM);
+                var f0 = passAt + TunnelTurnSeconds;
+                var f1 = f0 + TunnelFollowM / TunnelFollowMps;
+                moves.Add(new FielderMove { Role = role, T0 = f0, T1 = f1, To = to, Task = FielderTask.Chase });
+                end = to;
+                endAt = f1;
+            }
+            else endAt += TunnelTurnSeconds;
+            return (end, endAt);
         }
 
         /// <summary>

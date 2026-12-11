@@ -1,3 +1,4 @@
+using System.Linq;
 using KokoSim.Engine.Debugging;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Timeline.Playback;
@@ -71,5 +72,21 @@ public sealed class ForcedFieldingErrorTests
         // 下限はフライの落球にも効く＝触らない（触るとフライが全部落ちてトンネルまで届かない）
         Assert.Equal(c.ErrorMinProb, f.ErrorMinProb);
         Assert.Equal(c.FlyErrorBaseProb, f.FlyErrorBaseProb);
+    }
+
+    [Fact]
+    public void TunnelError_DrawsTheBeatenInfielderOnTheBallLine_ForEverySeed()
+    {
+        for (ulong seed = 1; seed <= 5; seed++)
+        {
+            var prog = new MatchProgression(DeterminismCards.Team("A"), DeterminismCards.Team("H"),
+                new GameContext { CaptureTimelines = true }, seed, Top1);
+            prog.ForceNext(ForcedOutcome.TunnelError);
+            PlaybackPlay? tunnel = null;
+            for (var pa = 0; pa < 15 && tunnel is null && prog.Advance(); pa++)
+                if (prog.Current?.Play is { } play && play.Ball.Any(b => b.MissedBy is not null && b is EndpointBallSegment { Kind: KokoSim.Engine.Match.Timeline.BallSegmentKind.Roll or KokoSim.Engine.Match.Timeline.BallSegmentKind.Bounce }))
+                    tunnel = play;
+            Assert.True(tunnel is not null, $"seed {seed}: トンネルが出ない");
+        }
     }
 }

@@ -1357,12 +1357,30 @@ namespace KokoSim.Unity.Match
             => kind == FieldCatchKind.DiveMiss && anchor.MissEndSeconds > anchor.Moment;
 
         /// <summary>
+        /// トンネル（issue #2285）に流す収録＝その場で低く捕る（<c>Catching_TypeF</c>・グラブ 0.23m）。
+        /// 球が通る瞬間にグラブが一番低い＝球がグラブの下を抜ける形。
+        /// </summary>
+        private const int TunnelAnchor = 0;
+
+        /// <summary>トンネルで、捕る瞬間の形（グラブが一番低い）を収録のどこまで流して止めるか[s]（捕る瞬間より後）。
+        /// TypeF は捕った後に球を胸へ収めて起き上がる＝そこまで流すと「捕った」形になる。</summary>
+        private const float TunnelClipPastMomentSeconds = 0.10f;
+
+        /// <summary>トンネルで抜かれた後、低い形のまま据え置く秒[s]（捕る瞬間から）。engine は球が通った
+        /// <c>TunnelTurnSeconds</c>（0.3秒）後に振り返って追い始めるので、それに合わせて走りの段へ返す。</summary>
+        private const float TunnelHoldAfterSeconds = 0.30f;
+
+        /// <summary>トンネルで、収録を始めるのを構えに着いた時刻の何秒前まで遅らせるか（走って来る間に低い形へ沈み込まない）。</summary>
+        private const float TunnelClipLeadBeforeArriveSeconds = 0.15f;
+
+        /// <summary>
         /// 捕球の予定が走りの段を止めておく尺[s]（捕る瞬間より後）。窓の長さと、同じ野手の次の予定に
         /// クリップを譲らせる範囲の**単一ソース**。
         /// </summary>
         private static float CatchTailSeconds(FieldCatchKind kind, FieldCatchAnchor anchor)
         {
             if (kind is FieldCatchKind.Catch or FieldCatchKind.Drop) return CatchHoldSeconds;
+            if (kind == FieldCatchKind.Tunnel) return TunnelHoldAfterSeconds;
             if (CutsOnMiss(kind, anchor)) return anchor.MissEndSeconds - anchor.Moment + MissHoldSeconds;
             return DiveTailSeconds(anchor);
         }
@@ -1668,7 +1686,9 @@ namespace KokoSim.Unity.Match
         /// </summary>
         /// <summary>Miss＝悪送球が脇・頭上を抜ける（issue #812）。捕球の収録を流すが球には触らない。</summary>
         /// <summary>Drop＝フライ落球（issue #813）。飛球の捕球の収録で捕りにいき、球はグラブに当たって落ちる。</summary>
-        private enum FieldCatchKind { Catch, Dive, DiveMiss, Fumble, Miss, Drop }
+        /// <summary>Tunnel＝トンネル（issue #2285）。球の線の上で低く構えてゴロの捕球の収録を流すが、球はグラブの下を抜けて
+        /// engine の位置のまま転がり続ける。</summary>
+        private enum FieldCatchKind { Catch, Dive, DiveMiss, Fumble, Miss, Drop, Tunnel }
 
         private static FieldCatchAnchor AnchorOf(FieldCatchKind kind, int index) => kind switch
         {
@@ -1880,7 +1900,9 @@ namespace KokoSim.Unity.Match
                     && (eb == null ? seg is ArcSegment : eb.Kind == BallSegmentKind.Flight);
                 if (missBy.HasValue)
                 {
-                    kind = seg.WildThrow == WildThrowStyle.ShortHop ? FieldCatchKind.Fumble : FieldCatchKind.Miss;
+                    // 打球（送球でない区間）の捕り損ね＝トンネル（issue #2285）。engine は抜かれる区間の終点を捕球点に置いている
+                    kind = !isThrow ? FieldCatchKind.Tunnel
+                        : seg.WildThrow == WildThrowStyle.ShortHop ? FieldCatchKind.Fumble : FieldCatchKind.Miss;
                 }
                 else if (!isThrow && !float.IsNaN(fumbleAt) && Mathf.Abs(tc - fumbleAt) < 0.05f)
                 {
@@ -1949,6 +1971,7 @@ namespace KokoSim.Unity.Match
                 int anchor;
                 bool runThroughCatch = false;
                 if (kind == FieldCatchKind.Fumble) anchor = SelectFumbleSide(play, who, tc, seg);
+                else if (kind == FieldCatchKind.Tunnel) anchor = TunnelAnchor;
                 else if (kind == FieldCatchKind.Miss)
                     anchor = seg.WildThrow == WildThrowStyle.Sail ? MissAnchorJump : MissAnchorStretch;
                 else if (kind == FieldCatchKind.Drop)
@@ -2145,7 +2168,16 @@ namespace KokoSim.Unity.Match
                 }
 
                 // 捕り損ねは体を球へ寄せない（寄せると届いてしまう。外れる量は engine の幾何のまま）
-                if (kind == FieldCatchKind.Miss) bodyShift = Vector2.zero;
+                if (kind == FieldCatchKind.Miss || kind == FieldCatchKind.Tunnel) bodyShift = Vector2.zero;
+                // トンネル（issue #2285）: 収録は構えに着いてから始める（走って来る間に沈み込んで足が滑らない）。
+                // 頭を捨てた分は ClipHead で飛ばす＝捕る瞬間（グラブが一番低い）は球が通る瞬間のまま
+                float tunnelHead = 0f;
+                if (kind == FieldCatchKind.Tunnel)
+                {
+                    float arrive = ArriveBefore(play, who, tc);
+                    float start = Mathf.Max(tc - an.Moment, arrive - TunnelClipLeadBeforeArriveSeconds);
+                    tunnelHead = Mathf.Clamp(an.Moment - (tc - start), 0f, an.Moment);
+                }
                 if (kind == FieldCatchKind.DiveMiss)
                 {
                     // 届かない飛球（issue #1084）: 体を球へ寄せない・球へ向けない＝engine の立ち位置と走る向きのまま、
@@ -2199,8 +2231,8 @@ namespace KokoSim.Unity.Match
                     TCatch = tc,
                     // 送球の捕球は構えてから捕るまでを短く切る（issue #859）。頭上・掬う収録は捕る1秒前から
                     // グラブが動き出し、逸れた送球を「投げる前から知っていた」ように見えた（試作の粗）。
-                    TStart = tc - (isThrow ? Mathf.Min(an.Moment, ThrowCatchLeadSeconds) : (an.Moment - lateHead) / lateRate),
-                    ClipHead = isThrow ? Mathf.Max(0f, an.Moment - ThrowCatchLeadSeconds) : lateHead,
+                    TStart = tc - (isThrow ? Mathf.Min(an.Moment, ThrowCatchLeadSeconds) : (an.Moment - lateHead - tunnelHead) / lateRate),
+                    ClipHead = isThrow ? Mathf.Max(0f, an.Moment - ThrowCatchLeadSeconds) : lateHead + tunnelHead,
                     LateClip = late,
                     ClipRate = lateRate,
                     Kind = kind,
@@ -2218,7 +2250,8 @@ namespace KokoSim.Unity.Match
                 {
                     case FieldCatchKind.Dive: _kindDive++; break;
                     case FieldCatchKind.DiveMiss:
-                    case FieldCatchKind.Miss: _kindDiveMiss++; break;
+                    case FieldCatchKind.Miss:
+                    case FieldCatchKind.Tunnel: _kindDiveMiss++; break;
                     case FieldCatchKind.Fumble:
                     case FieldCatchKind.Drop: _kindFumble++; break;
                     default: _kindCatch++; break;
@@ -2266,6 +2299,17 @@ namespace KokoSim.Unity.Match
         /// <summary>その収録のグラブが届く水平距離[m]＝捕球点を置く距離（<see cref="BuildFieldCatchPlan"/> と同じ式）。</summary>
         private static float AnchorReach(FieldCatchAnchor an)
             => new Vector2(an.GloveX, an.GloveZ).magnitude * CatchReachSlack;
+
+        /// <summary>その野手が時刻 <paramref name="t"/> までに終える移動のうち最後のものの終わり（無ければ負の無限大）。
+        /// トンネルで構えに着いた時刻を採る（issue #2285）。</summary>
+        private static float ArriveBefore(PlaybackPlay play, FieldPosition who, float t)
+        {
+            float best = float.NegativeInfinity;
+            if (play.Moves != null && play.Moves.TryGetValue(who, out var segs) && segs != null)
+                foreach (var m in segs)
+                    if (m.T1 <= t + 1e-4 && m.T1 > best) best = (float)m.T1;
+            return best;
+        }
 
         private static int SelectFumbleSide(PlaybackPlay play, FieldPosition who, float tc, PlaybackBallSegment seg)
         {
@@ -2603,6 +2647,9 @@ namespace KokoSim.Unity.Match
                     // 届かなかったときは「押さえ込む」「向き直って構える」を流さない（issue #1075 追記3）
                     bool cutOnMiss = CutsOnMiss(e.Kind, anchor);
                     if (cutOnMiss) endAt = anchor.MissEndSeconds;
+                    // トンネル（issue #2285）: グラブが一番低い形で止める（捕った後の「胸へ収めて起き上がる」を流さない）
+                    bool tunnel = e.Kind == FieldCatchKind.Tunnel;
+                    if (tunnel) endAt = anchor.Moment + TunnelClipPastMomentSeconds;
                     // 上下をクリップに持たせる収録（横っ飛び・スライディング）。
                     // ⚠ **頭出しの前に切って、置き直してから入れる**。SeekActor はルートモーションを
                     //    積みながら 0→頭出し位置まで進めるので、入れたまま頭出しすると
@@ -2633,6 +2680,7 @@ namespace KokoSim.Unity.Match
                     if (e.LateClip && !MovingCatchFootSyncOff) SetFadeFromSpeed(a, runRate);
                     bool holdFollow = IsHoldFollow(e);
                     a.HoldSeconds = cutOnMiss ? MissHoldSeconds
+                        : tunnel ? TunnelHoldAfterSeconds
                         : e.RunThrough ? RunThroughEndHoldSeconds
                         // 長く持つ内野手は収録を流し切り、最後のコマ（球を胸に収めた形＝送球の収録の頭と同じ）で待つ
                         : holdFollow ? Mathf.Max(CatchHoldSeconds, _holdFollow.Until - _holdFollow.TailEnd) + 0.1f
