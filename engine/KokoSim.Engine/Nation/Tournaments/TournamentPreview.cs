@@ -30,6 +30,10 @@ public enum PreviewStage
     /// ＝「優勝」「シード」「短期決戦」の語を使わない。各ブロックの上位 berths 校が県大会へ進む。
     /// </summary>
     DistrictLeague,
+    /// <summary>春季県大会（4月・issue #2302）。3年生がまだ居る（引退は夏）。次は春季地区大会（県の枠ぶん）。</summary>
+    Spring,
+    /// <summary>春季地区大会（5月・issue #2302）。後に続く大会が無い＝終着点の文言。「{area}屈指」は地区。</summary>
+    SpringRegional,
 }
 
 /// <summary>チームの3軸レーティング（表示用0〜99。打力/投手/守備）。</summary>
@@ -164,7 +168,7 @@ public static class TournamentPreviewBuilder
         contenders = contenders
             .OrderBy(c => (int)c.Mark).ThenBy(c => c.Seed).ToList();
 
-        var meta = IsFinalStage(stage)
+        var meta = HasNoNextStage(stage, nextStageName)
             ? $"出場 {entrants.Count}{(stage == PreviewStage.SummerKoshien ? "代表" : "校")} ─ 自動生成プレビュー"
             : stage == PreviewStage.DistrictLeague
                 ? $"出場 {entrants.Count}校 ／ 各ブロック上位{berths}校が{nextStageName}へ ─ 自動生成プレビュー"
@@ -392,7 +396,15 @@ public static class TournamentPreviewBuilder
     /// 進むわけではない（センバツ選考の材料になるだけ）ため同じ扱いにする。
     /// </summary>
     private static bool IsFinalStage(PreviewStage stage)
-        => stage is PreviewStage.SummerKoshien or PreviewStage.Jingu or PreviewStage.SenbatsuKoshien;
+        => stage is PreviewStage.SummerKoshien or PreviewStage.Jingu or PreviewStage.SenbatsuKoshien
+            or PreviewStage.SpringRegional;
+
+    /// <summary>
+    /// 「上位N校が〇〇へ」「〇〇への切符」を書かないか。終着点の大会に加え、次の大会名が空のとき
+    /// （東京・北海道の春季県大会＝県大会が地区大会を兼ねる等）も書かない＝「上位1校がへ」の欠けた文を作らない（issue #2302）。
+    /// </summary>
+    private static bool HasNoNextStage(PreviewStage stage, string nextStageName)
+        => IsFinalStage(stage) || string.IsNullOrEmpty(nextStageName);
 
     private static string PitcherStatLine(Players.Player p, Stats.PlayerStats? stats, string period)
     {
@@ -472,12 +484,14 @@ public static class TournamentPreviewBuilder
         PreviewStage.Jingu => "各地区の代表が全国屈指の力を競う、大学野球部との定期戦とは別の高校の部。",
         PreviewStage.SenbatsuKoshien => $"秋の激闘を経て選ばれた{entrantCount}校が、春の聖地に集った。",
         PreviewStage.DistrictLeague => "新チーム最初の公式戦。地区の各ブロックで総当たりが始まる。",
+        PreviewStage.Spring => "冬を越えた各校が、夏へ向けて力を試す春の大会。",
+        PreviewStage.SpringRegional => "春季県大会を勝ち抜いた顔ぶれが、地区の頂点をかけて集う。",
         _ => "新チーム始動の秋、まだ誰も完成していない。",
     };
 
     /// <summary>リード文の締め（終着点のステージは「次のステージ」が無いので勝ち抜きの言い方に変える）。</summary>
     private static string Closing(PreviewStage stage, int entrantCount, int berths, string nextStageName)
-        => IsFinalStage(stage)
+        => HasNoNextStage(stage, nextStageName)
             ? "頂点に立つのは一校だけ。"
             : stage == PreviewStage.DistrictLeague
                 ? $"各ブロックの上位{berths}校に与えられる{nextStageName}への切符を、{entrantCount}校が争う。"

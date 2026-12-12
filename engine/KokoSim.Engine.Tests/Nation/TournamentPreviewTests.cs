@@ -441,6 +441,57 @@ public sealed class TournamentPreviewTests
         Assert.Contains("新チーム始動の秋", autumn.Lead);
     }
 
+    /// <summary>
+    /// 春季地区大会は後に続く大会が無い＝「上位N校が〇〇へ」「〇〇への切符」を書かず、「秋」の書き出しも使わない
+    /// （issue #2302。以前は秋の県大会の文言に寄せていて「新チーム始動の秋」「上位1校がへ」が出ていた）。
+    /// </summary>
+    [Fact]
+    public void SpringRegional_HasNoAutumnOpening_AndNoBrokenTicketSentence()
+    {
+        var p = TournamentPreviewBuilder.Build(
+            "2026年 春季近畿大会", Field(), berths: 1, nextStageName: "", stage: PreviewStage.SpringRegional);
+
+        Assert.DoesNotContain("秋", p.Lead);
+        Assert.DoesNotContain("がへ", p.Meta);
+        Assert.DoesNotContain("への切符", p.Lead);
+        Assert.DoesNotContain("上位", p.Meta);
+        Assert.Contains("頂点に立つのは一校だけ", p.Lead);
+    }
+
+    /// <summary>春季県大会は春の書き出しで、次の大会（春季地区大会）への枠を書く。</summary>
+    [Fact]
+    public void SpringPrefecture_UsesSpringOpening_AndTheRegionalTicket()
+    {
+        var p = TournamentPreviewBuilder.Build(
+            "2026年 春季滋賀県大会", Field(), berths: 2, nextStageName: "春季近畿大会", stage: PreviewStage.Spring);
+
+        Assert.DoesNotContain("秋", p.Lead);
+        Assert.Contains("上位2校が春季近畿大会へ", p.Meta);
+        Assert.Contains("春季近畿大会への切符", p.Lead);
+    }
+
+    /// <summary>次の大会名が空なら、終着点でない段階でも「〜へ」の欠けた文を作らない（東京・北海道の春季県大会など）。</summary>
+    [Fact]
+    public void EmptyNextStageName_NeverProducesABrokenTicketSentence()
+    {
+        var p = TournamentPreviewBuilder.Build(
+            "2026年 春季東京都大会", Field(), berths: 1, nextStageName: "", stage: PreviewStage.Spring);
+
+        Assert.DoesNotContain("がへ", p.Meta);
+        Assert.DoesNotContain("への切符", p.Lead);
+    }
+
+    /// <summary>春季地区大会の「{area}屈指」は地区（県内ではない）。春は3年生が居る＝2年生を最上級生と書かない（issue #2302）。</summary>
+    [Fact]
+    public void SpringStages_UseRegionalArea_AndKeepUpperclassmen()
+    {
+        Assert.Equal("地区", PreviewWriter.Area(PreviewStage.SpringRegional));
+        Assert.Equal("県内", PreviewWriter.Area(PreviewStage.Spring));
+        Assert.Equal("player.tail.g2", PreviewWriter.TailKey(2, PreviewStage.Spring));
+        Assert.Equal("player.tail.g2", PreviewWriter.TailKey(2, PreviewStage.SpringRegional));
+        Assert.Equal("player.tail.senior2", PreviewWriter.TailKey(2, PreviewStage.Autumn));   // 秋は従来どおり
+    }
+
     [Fact]
     public void Build_IsDeterministic()
     {

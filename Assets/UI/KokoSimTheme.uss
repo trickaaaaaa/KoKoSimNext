@@ -500,7 +500,8 @@
 
 /* 幅は「優勝候補」（4字＋字送り）が収まる実測値。64px だと右へはみ出して寸評に重なる
    （実機で確認）。flex-shrink:0 が無いと本文側の伸長で潰れてやはり重なる。 */
-.tp-mark { width: 80px; flex-shrink: 0; align-items: center; justify-content: flex-start; }
+/* 幅は一番長い「ダークホース」（6字・--fs-cap＋字間1px）が収まる幅。80px では寸評の行へはみ出していた（issue #2302） */
+.tp-mark { width: 112px; flex-shrink: 0; align-items: center; justify-content: flex-start; }
 .tp-mark__sym { font-size: 34px; }
 .tp-mark__sym--fav { color: var(--sky); }
 .tp-mark__sym--cont { color: var(--color-chalk); }
@@ -724,6 +725,9 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .brk-leaf--fav { color: var(--sky); }
 /* 校別詳細へ遷移できる（issue #189）。新規装飾は増やさず、hover だけ既存アクセントで示す。 */
 .brk-leaf:hover { color: var(--sky); }
+/* 校名と線の間のランクのチップ（issue #2302）。位置は NewspaperBracketElement が決める＝Label の既定の余白を消して、
+   左右の山で校名との隙間をそろえ、線の高さの真ん中に置く。 */
+.brk-leaf__rank { margin: 0; padding: 0; }
 
 /* 試合の線の脇のスコア（数字＋コールド印を1行に並べる器）。 */
 .brk-scorebox { position: absolute; flex-direction: row; align-items: center; }

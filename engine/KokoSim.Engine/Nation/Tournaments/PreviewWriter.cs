@@ -408,10 +408,10 @@ internal static class PreviewWriter
         return level >= star ? "star" : level >= 62 ? "solid" : "modest";
     }
 
-    /// <summary>「{area}屈指」の {area}。県の大会は県内、秋の地区大会は地区、甲子園・神宮は全国。</summary>
+    /// <summary>「{area}屈指」の {area}。県の大会は県内、秋・春の地区大会は地区、甲子園・神宮は全国。</summary>
     internal static string Area(PreviewStage stage) => stage switch
     {
-        PreviewStage.Regional => "地区",
+        PreviewStage.Regional or PreviewStage.SpringRegional => "地区",
         PreviewStage.SummerKoshien or PreviewStage.SenbatsuKoshien or PreviewStage.Jingu => "全国",
         _ => "県内",
     };
@@ -489,13 +489,15 @@ internal static class PreviewWriter
     }
 
     /// <summary>
-    /// 結びの置き場。3年生が引退したあと（夏の甲子園・県予選以外＝秋・地区・神宮・センバツ）の2年生は最上級生なので、
+    /// 結びの置き場。3年生が引退したあと（秋・秋の地区大会・神宮・センバツ。夏と春は3年生が居る）の2年生は最上級生なので、
     /// 夏用の g2（「上級生を押しのけて」など）ではなく <c>player.tail.senior2</c> から引く。
     /// </summary>
     internal static string TailKey(int grade, PreviewStage stage)
     {
         var g = System.Math.Clamp(grade, 1, 3);
-        var upperclassmenGone = stage is not (PreviewStage.SummerPrefecture or PreviewStage.SummerKoshien);
+        // 春（県大会・地区大会）は4月に進級した3年生がまだ居る＝2年生は最上級生ではない（issue #2302）。
+        var upperclassmenGone = stage is not (PreviewStage.SummerPrefecture or PreviewStage.SummerKoshien
+            or PreviewStage.Spring or PreviewStage.SpringRegional);
         return g == 2 && upperclassmenGone ? "player.tail.senior2" : "player.tail.g" + g;
     }
 
