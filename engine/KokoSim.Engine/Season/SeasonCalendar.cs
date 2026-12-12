@@ -63,7 +63,8 @@ public sealed record SeasonCalendar
 
     /// <summary>春季県大会が開幕する週（4月3週目 ≒ 第2週。週0は入学・仮入部の週なので1週間置く。春季大会計画 §1）。
     /// 自校は参加を辞退できる（<see cref="SpringEntryAskWeek"/> の会話で選ぶ。辞退した年は <see cref="TournamentStartingAt"/> が null を返す）。
-    /// 地区大会（<see cref="TournamentKind.SpringRegional"/>）は暦の週を持たず県大会の後始末から連鎖する。</summary>
+    /// 地区大会（<see cref="TournamentKind.SpringRegional"/>）は暦の週を持たず、県大会の後始末で出場校を確定し、
+    /// 開幕日（<c>spring_regional_open_month/day</c>）が入る週まで控えてから入る（issue #2300）。</summary>
     public int SpringTournamentStartWeek { get; init; } = 2;
 
     /// <summary>マネージャーが春季大会に出るかを聞く週（開幕の1週前。data/events.yaml の spring_entry の calendar_week と一致させる）。</summary>
