@@ -192,7 +192,8 @@ public sealed class ContractRenewalTests
         var net = CareerEngine.AnnualFundsNet(trust: 50, fame: 40, contractCost: 140, c);
         var income = c.AnnualBudgetBase + c.BudgetPerTrust * 50                 // 学校予算＋信頼度ぶん
                      + c.SchoolInvestment + c.BoosterDonationPerFame * 40;      // 設備投資＋後援会・OB寄付（issue #1082）
-        Assert.Equal(income - (c.SummerCampCost + c.WinterCampCost + 140), net, 9);
+        var camps = CareerEngine.CampCost(false, income, c) + CareerEngine.CampCost(true, income, c);   // 収入比例（issue #2294）
+        Assert.Equal(income - (camps + 140), net, 9);
     }
 
     /// <summary>見込みは総括が実際に出す値と一致する（勝数0の年で、総括後の信頼度・名声を前提に突き合わせる）。</summary>

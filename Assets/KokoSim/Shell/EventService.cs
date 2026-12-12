@@ -731,7 +731,12 @@ namespace KokoSim.Unity.Shell
             var career = ManagerService.Coefficients;
             var cal = new KokoSim.Engine.Season.SeasonCalendar();
             var week = winter ? cal.WinterCampWeek : cal.SummerCampWeek;
-            values["camp_cost"] = (winter ? career.WinterCampCost : career.SummerCampCost).ToString("0");
+            // 合宿費は収入に比例する（issue #2294）。最初に見せた額をその年度の額として固定し、年度末にその額を引く。
+            var m = ManagerService.Manager;
+            var cost = GameSession.Current.FixCampCost(winter,
+                KokoSim.Engine.Career.CareerEngine.CampCost(winter,
+                    KokoSim.Engine.Career.CareerEngine.RegularIncome(m.Trust, m.Fame, career), career));
+            values["camp_cost"] = cost.ToString("0");
             values["camp_weeks"] = KokoSim.Engine.Season.SeasonCalendar.CampWeeks.ToString();
             values["camp_mult"] = cal.CampMultiplier(week, TrainingWeek.Coefficients).ToString("0.0");
         }

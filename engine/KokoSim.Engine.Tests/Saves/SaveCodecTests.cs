@@ -1088,6 +1088,26 @@ public sealed class SaveCodecTests
         Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
     }
 
+    // ===== 会話で決まった合宿費（issue #2294・版数は上げない） =====
+
+    [Fact]
+    public void FixedCampCosts_RoundTrip_AndOldSavesReadZero()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        state.SummerCampCostFixed = 64;
+        state.WinterCampCostFixed = 83;
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
+        Assert.Equal(64, s.SummerCampCostFixed, 9);
+        Assert.Equal(83, s.WinterCampCostFixed, 9);
+
+        var json = SaveCodec.Serialize(SaveTestFixtures.BuildRichState())
+            .Replace(",\"summerCampCostFixed\":0", "").Replace(",\"winterCampCostFixed\":0", "");
+        Assert.DoesNotContain("CampCostFixed", json);
+        Assert.True(SaveCodec.TryDeserialize(json, out var old, out var err2), err2);
+        Assert.Equal(0, old.SummerCampCostFixed, 9);
+        Assert.Equal(0, old.WinterCampCostFixed, 9);
+    }
+
     [Fact]
     public void AutumnLossMarginsAndMatches_RoundTrip_AndOldSavesReadEmpty()
     {

@@ -223,9 +223,32 @@ public static class CareerEngine
     public static double AnnualBudgetIncome(double trust, CareerCoefficients c)
         => c.AnnualBudgetBase + c.BudgetPerTrust * trust;
 
-    /// <summary>部費の年間固定支出[万円]＝合宿（夏冬・見送った合宿は払わない）＋年契約の年額。</summary>
-    public static double AnnualFixedExpense(double contractCost, CareerCoefficients c, Season.CampSkips skips = default)
-        => (skips.Summer ? 0.0 : c.SummerCampCost) + (skips.Winter ? 0.0 : c.WinterCampCost) + contractCost;
+    /// <summary>
+    /// 決まって入る収入[万円]＝学校予算＋信頼度ぶん＋学校の設備投資＋後援会寄付（名声）。大会の結果しだいの一時金・報奨と
+    /// 寄付イベントは含めない。合宿の費用の元（issue #2294）。経営タブの見込みの収入と同じ。
+    /// </summary>
+    public static double RegularIncome(double trust, double fame, CareerCoefficients c)
+        => AnnualBudgetIncome(trust, c) + AnnualDonationIncome(fame, false, false, c);
+
+    /// <summary>
+    /// 合宿1回の費用[万円]（issue #2294・設計書04 §4）＝決まって入る収入×割合（夏 <see cref="CareerCoefficients.SummerCampIncomeRate"/>・
+    /// 冬 <see cref="CareerCoefficients.WinterCampIncomeRate"/>）。下限は <see cref="CareerCoefficients.SummerCampCost"/>／
+    /// <see cref="CareerCoefficients.WinterCampCost"/>。会話に出す額と引く額をそろえるため万円単位に丸める。
+    /// </summary>
+    public static double CampCost(bool winter, double regularIncome, CareerCoefficients c)
+        => Math.Round(Math.Max(winter ? c.WinterCampCost : c.SummerCampCost,
+            (winter ? c.WinterCampIncomeRate : c.SummerCampIncomeRate) * Math.Max(0, regularIncome)));
+
+    /// <summary>
+    /// 部費の年間固定支出[万円]＝合宿（夏冬・見送った合宿は払わない）＋年契約の年額。合宿は、会話で決まった額
+    /// （<paramref name="fixedCosts"/>）があればその額、無ければ <paramref name="regularIncome"/> から <see cref="CampCost"/> で引く。
+    /// regularIncome を渡さない（0）と下限の額＝従来の固定額。
+    /// </summary>
+    public static double AnnualFixedExpense(double contractCost, CareerCoefficients c, Season.CampSkips skips = default,
+        double regularIncome = 0, Season.CampCosts fixedCosts = default)
+        => (skips.Summer ? 0.0 : fixedCosts.Summer ?? CampCost(false, regularIncome, c))
+           + (skips.Winter ? 0.0 : fixedCosts.Winter ?? CampCost(true, regularIncome, c))
+           + contractCost;
 
     /// <summary>
     /// 年度末に部費へ入る寄付・一時金[万円]＝学校の設備投資＋後援会寄付（名声比例）＋甲子園出場・全国優勝の一時金
@@ -282,13 +305,14 @@ public static class CareerEngine
     /// 大会報奨（<see cref="TournamentPrizeIncome"/>）は結果しだいなので見込みに入れない。信頼度・名声は総括前の値＝見込み。
     /// </summary>
     public static double AnnualFundsNet(double trust, double fame, double contractCost, CareerCoefficients c,
-        Season.CampSkips skips = default)
-        => AnnualBudgetIncome(trust, c) + AnnualDonationIncome(fame, false, false, c) - AnnualFixedExpense(contractCost, c, skips);
+        Season.CampSkips skips = default, Season.CampCosts fixedCosts = default)
+        => RegularIncome(trust, fame, c)
+           - AnnualFixedExpense(contractCost, c, skips, RegularIncome(trust, fame, c), fixedCosts);
 
     /// <summary>総括のあとの部費の見込み[万円]（総括と同じく0で止める）。信頼度・名声は総括前の値＝見込み。</summary>
     public static double ProjectedFunds(double funds, double trust, double fame, double contractCost, CareerCoefficients c,
-        Season.CampSkips skips = default)
-        => Math.Max(0, funds + AnnualFundsNet(trust, fame, contractCost, c, skips));
+        Season.CampSkips skips = default, Season.CampCosts fixedCosts = default)
+        => Math.Max(0, funds + AnnualFundsNet(trust, fame, contractCost, c, skips, fixedCosts));
 
     /// <param name="contracts">
     /// 年契約の実効値（設計書04 §1.4a）。null なら従来どおり <see cref="CareerCoefficients.ScoutCost"/> を
@@ -298,7 +322,7 @@ public static class CareerEngine
     internal static void ApplyResults(
         Manager m, bool reachedKoshien, bool nationalChampion, int wins, double upsetFameGain, double upsetFameLoss,
         CareerCoefficients c, ContractEffects? contracts = null, int nationalStageWins = 0, double draftFameGain = 0,
-        Season.CampSkips campSkips = default)
+        Season.CampSkips campSkips = default, Season.CampCosts campCosts = default)
     {
         // 指導力成長（采配経験, 設計書04 §1.1）。上限近傍で減衰する漸近成長にする
         // （「気づいたら練れていた」の意図に沿った緩やかなカーブ。線形だと十数年で99へ急上昇し
@@ -336,7 +360,8 @@ public static class CareerEngine
         m.Funds += AnnualBudgetIncome(m.Trust, c);
         m.Funds += AnnualDonationIncome(m.Fame, reachedKoshien, nationalChampion, c);
         m.Funds += TournamentPrizeIncome(wins, nationalStageWins, c);   // 大会報奨（issue #1469）
-        m.Funds -= AnnualFixedExpense(contracts?.AnnualCost ?? c.ScoutCost, c, campSkips);
+        // 合宿は会話で決まった額（実ゲーム）、決まっていなければ総括の時点の収入から（キャリアシム・issue #2294）。
+        m.Funds -= AnnualFixedExpense(contracts?.AnnualCost ?? c.ScoutCost, c, campSkips, RegularIncome(m.Trust, m.Fame, c), campCosts);
         if (m.Funds < 0) m.Funds = 0;
     }
 

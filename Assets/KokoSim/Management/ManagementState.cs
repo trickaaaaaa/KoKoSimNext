@@ -121,9 +121,11 @@ namespace KokoSim.Unity.Management
             // 固定支出＝合宿（年2回）＋年契約の年額合計。スカウト費は年契約「スカウト網」に含まれる
             // （engine 側 CareerEngine.ApplyResults も同じ数え方＝二重には引かない）。
             // 見送った合宿の費用は引かない（issue #1482）。まだ決めていない合宿は行う見込み。
+            // 合宿費は収入に比例し、会話で見せた額はその年度の額として決まっている（issue #2294）。
             var skips = KokoSim.Unity.Shell.GameSession.Current.CampSkips;
-            var camps = CareerEngine.AnnualFixedExpense(0, Career, skips);
-            var expense = CareerEngine.AnnualFixedExpense(contracts.AnnualCost, Career, skips);
+            var campCosts = KokoSim.Unity.Shell.GameSession.Current.CampCosts;
+            var camps = CareerEngine.AnnualFixedExpense(0, Career, skips, income, campCosts);
+            var expense = CareerEngine.AnnualFixedExpense(contracts.AnnualCost, Career, skips, income, campCosts);
 
             var (coefAdd, minutesAdd) = catalog.Aggregate(set);
             var (coefMaxAdd, minutesMaxAdd) = catalog.Aggregate(MaxedSet(catalog));

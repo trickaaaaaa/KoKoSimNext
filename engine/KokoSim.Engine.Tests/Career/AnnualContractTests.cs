@@ -203,7 +203,9 @@ public sealed class AnnualContractTests
                        + c.AnnualBudgetBase + c.BudgetPerTrust * m.Trust
                        + c.SchoolInvestment + c.BoosterDonationPerFame * m.Fame   // 寄付も部費へ（issue #1082）
                        + c.PrizePerOfficialWin * 3                                 // 大会報奨（issue #1469）
-                       - (c.SummerCampCost + c.WinterCampCost + c.ScoutCost);
+                       - (CareerEngine.CampCost(false, CareerEngine.RegularIncome(m.Trust, m.Fame, c), c)   // 合宿費は収入比例（#2294）
+                          + CareerEngine.CampCost(true, CareerEngine.RegularIncome(m.Trust, m.Fame, c), c)
+                          + c.ScoutCost);
         Assert.Equal(expected, m.Funds, 6);
     }
 
@@ -372,14 +374,19 @@ public sealed class AnnualContractTests
         Assert.True(CostOf(("scouting", 3), ("coach_batting", 1), ("coach_pitching", 1)) <= free);
     }
 
-    /// <summary>中堅の定常（信頼75・名声31・年3勝）は Lv3＋コーチ1人 までで、Lv3＋コーチ2人は取れない。</summary>
+    /// <summary>
+    /// 中堅の定常（信頼75・名声31・年3勝）は Lv3 単独か Lv2＋コーチ1人 までで、Lv3＋コーチ1人・Lv2＋コーチ2人は取れない。
+    /// （合宿費を収入比例にした issue #2294 で、中堅の合宿は年45→115万＝自由に使える額 625→555万。
+    /// 以前は Lv3＋コーチ1人・Lv2＋コーチ2人まで取れた。オーナー決定 案C の帰結。）
+    /// </summary>
     [Fact]
     public void Balance_MidTierSteadyState_ChoosesBetweenCombinations()
     {
         var free = FreeFunds(trust: 75, fame: 31, prize: 30);   // 大会報奨（#1469 T1）: 3勝×10万
-        Assert.True(CostOf(("scouting", 3), ("coach_batting", 1)) <= free);
-        Assert.True(CostOf(("scouting", 2), ("coach_batting", 1), ("coach_pitching", 1)) <= free);
-        Assert.True(CostOf(("scouting", 3), ("coach_batting", 1), ("coach_pitching", 1)) > free);
+        Assert.True(CostOf(("scouting", 3)) <= free, $"free={free}");
+        Assert.True(CostOf(("scouting", 2), ("coach_batting", 1)) <= free);
+        Assert.True(CostOf(("scouting", 3), ("coach_batting", 1)) > free);
+        Assert.True(CostOf(("scouting", 2), ("coach_batting", 1), ("coach_pitching", 1)) > free);
     }
 
     // ── 契約したことがある印（issue #1594） ───────────────────────────

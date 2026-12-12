@@ -258,8 +258,27 @@ namespace KokoSim.Unity.Shell
             else CohesionDelta = Cohesion.ClampDelta(Cohesion.AfterCamp(CohesionDelta, winter, CohesionCoeff));
         }
 
-        /// <summary>年度末の総括で費用を引いたあと、見送りの記録を落とす（次の年度は「行う」から）。</summary>
-        public void ResetCampSkips() => CampSkips = CampSkips.None;
+        /// <summary>
+        /// 今年度の合宿費として会話で見せて決まった額（issue #2294）。合宿の費用は収入に比例するので、合宿を聞いたとき
+        /// （夏・冬の合宿週）の信頼度・名声で決まった額を固定し、年度末の総括でその額を引く＝会話の額と引く額が一致する。
+        /// **セーブに載る**（版数は上げない・項目が無い旧セーブは未決定）。年度末の総括のあとに落とす。
+        /// </summary>
+        public CampCosts CampCosts { get; private set; }
+
+        /// <summary>合宿費をその年度の額として固定する（すでに決まっていれば何もしない＝最初に見せた額のまま）。</summary>
+        public double FixCampCost(bool winter, double cost)
+        {
+            if (CampCosts.For(winter) is double fixedCost) return fixedCost;
+            CampCosts = CampCosts.With(winter, cost);
+            return cost;
+        }
+
+        /// <summary>年度末の総括で費用を引いたあと、見送りと合宿費の記録を落とす（次の年度は「行う」・未決定から）。</summary>
+        public void ResetCampSkips()
+        {
+            CampSkips = CampSkips.None;
+            CampCosts = CampCosts.None;
+        }
 
         /// <summary>
         /// 春季大会を辞退した年度（<see cref="GameClock.YearIndex"/>・issue #1813）。0＝辞退していない。開幕の1週前に
@@ -1925,6 +1944,8 @@ namespace KokoSim.Unity.Shell
             s.CohesionDelta = CohesionDelta;
             s.SummerCampSkipped = CampSkips.Summer;
             s.WinterCampSkipped = CampSkips.Winter;
+            s.SummerCampCostFixed = CampCosts.Summer ?? 0;   // 0＝未決定（issue #2294）
+            s.WinterCampCostFixed = CampCosts.Winter ?? 0;
             s.SpringDeclinedYear = SpringDeclinedYear;
             s.MatchInjurySeq = _matchInjurySeq;
             s.BigStageSeq = _bigStageSeq;
@@ -2013,6 +2034,8 @@ namespace KokoSim.Unity.Shell
             BatteryLedger = BatteryLedger.From(s.BatteryInnings ?? new List<BatteryInningsEntry>());   // 同上（v28・issue #933）
             CohesionDelta = s.CohesionDelta;   // 同上（v29・issue #934）
             CampSkips = new CampSkips(s.SummerCampSkipped, s.WinterCampSkipped);   // 同上（v49・issue #1482）
+            CampCosts = new CampCosts(s.SummerCampCostFixed > 0 ? s.SummerCampCostFixed : (double?)null,
+                s.WinterCampCostFixed > 0 ? s.WinterCampCostFixed : (double?)null);   // 会話で決まった合宿費（issue #2294）
             SpringDeclinedYear = s.SpringDeclinedYear;   // 同上（issue #1813）
             _matchInjurySeq = s.MatchInjurySeq;   // 同上（試合ごとの乱数の連番・issue #1249）
             _bigStageSeq = s.BigStageSeq;
@@ -2117,6 +2140,7 @@ namespace KokoSim.Unity.Shell
             BatteryLedger = new BatteryLedger();
             CohesionDelta = 0.0;
             CampSkips = CampSkips.None;
+            CampCosts = CampCosts.None;
             SpringDeclinedYear = 0;
             ClearTransient();
         }

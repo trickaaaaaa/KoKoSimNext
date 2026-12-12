@@ -68,11 +68,55 @@ public class CampDecisionTests
     public void AnnualFundsNet_AndProjection_FollowTheSkips()
     {
         var skips = new CampSkips(true, true);
-        var kept = Career.SummerCampCost + Career.WinterCampCost;
+        var income = CareerEngine.RegularIncome(50, 20, Career);   // 合宿費は収入に比例（issue #2294）
+        var kept = CareerEngine.CampCost(false, income, Career) + CareerEngine.CampCost(true, income, Career);
         Assert.Equal(CareerEngine.AnnualFundsNet(50, 20, 0, Career) + kept,
             CareerEngine.AnnualFundsNet(50, 20, 0, Career, skips), 9);
         Assert.Equal(CareerEngine.ProjectedFunds(100, 50, 20, 0, Career) + kept,
             CareerEngine.ProjectedFunds(100, 50, 20, 0, Career, skips), 9);
+    }
+
+    // ===== 合宿費は収入に比例する（issue #2294・案C） =====
+
+    [Fact]
+    public void CampCost_GrowsWithRegularIncome_ButNeverBelowTheFloor()
+    {
+        // 新任（信頼30・名声0）は下限＝従来の固定額（夏20・冬25）。
+        var newcomer = CareerEngine.RegularIncome(30, 0, Career);
+        Assert.Equal(Career.SummerCampCost, CareerEngine.CampCost(false, newcomer, Career), 9);
+        Assert.Equal(Career.WinterCampCost, CareerEngine.CampCost(true, newcomer, Career), 9);
+        // 名門（信頼100・名声70）は収入×割合（夏10%・冬13%）。冬が夏より高い。
+        var elite = CareerEngine.RegularIncome(100, 70, Career);
+        Assert.Equal(System.Math.Round(Career.SummerCampIncomeRate * elite), CareerEngine.CampCost(false, elite, Career), 9);
+        Assert.True(CareerEngine.CampCost(true, elite, Career) > CareerEngine.CampCost(false, elite, Career));
+        Assert.True(CareerEngine.CampCost(false, elite, Career) > Career.SummerCampCost * 3, "名門の合宿がタダ同然のまま");
+    }
+
+    [Fact]
+    public void CampCost_IsWholeManYen_SoTheDialogueAndTheDeductionMatch()
+    {
+        var c = CareerEngine.CampCost(false, 487.3, Career);
+        Assert.Equal(System.Math.Round(c), c, 9);
+    }
+
+    [Fact]
+    public void FixedCampCosts_AreDeductedAsShown_AndSkippedOnesAreNot()
+    {
+        var income = CareerEngine.RegularIncome(80, 40, Career);
+        var fixedCosts = new CampCosts(Summer: 37, Winter: null);   // 夏は会話で37万と見せた・冬はまだ聞いていない
+        var expected = 37 + CareerEngine.CampCost(true, income, Career) + 100;
+        Assert.Equal(expected, CareerEngine.AnnualFixedExpense(100, Career, default, income, fixedCosts), 9);
+        // 見送った合宿は、決まった額があっても引かない。
+        Assert.Equal(CareerEngine.CampCost(true, income, Career) + 100,
+            CareerEngine.AnnualFixedExpense(100, Career, new CampSkips(true, false), income, fixedCosts), 9);
+    }
+
+    [Fact]
+    public void CampCosts_With_KeepsTheOtherSeason()
+    {
+        var c = CampCosts.None.With(false, 30).With(true, 40);
+        Assert.Equal(30, c.For(false));
+        Assert.Equal(40, c.For(true));
     }
 
     [Theory]
