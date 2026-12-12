@@ -153,6 +153,37 @@ captures:
     shots: [release-0.1, release+0.15, release+0.3, release+0.45, end]
     probes: [BallHoldDiag]
 
+  # ── バント処理の野手（issue #2304）。一塁線・三塁線は一塁手・三塁手が前へ詰めて処理する／投手前の強いバントで二塁封殺 ──
+  - id: bunt-first-base-line-2304
+    name: "一塁線へのバントを一塁手が前へ詰めて処理する（issue #2304）"
+    scenario: steal-sign-lab
+    manager: away
+    force: BuntFirstBaseLine
+    sign: Bunt
+    shots: [release, result, end]
+    video: {from: release-0.6, to: result+0.8, fps: 30}
+    attempts: 6
+
+  - id: bunt-third-base-line-2304
+    name: "三塁線へのバントを三塁手が前へ詰めて処理する（issue #2304）"
+    scenario: steal-sign-lab
+    manager: away
+    force: BuntThirdBaseLine
+    sign: Bunt
+    shots: [release, result, end]
+    video: {from: release-0.6, to: result+0.8, fps: 30}
+    attempts: 6
+
+  - id: bunt-force-second-2304
+    name: "投手前の強いバントで一塁走者を二塁で封殺（issue #2304）"
+    scenario: steal-sign-lab
+    manager: away
+    force: BuntForceOutAtSecond
+    sign: Bunt
+    shots: [release, result, end]
+    video: {from: release-0.6, to: result+0.8, fps: 30}
+    attempts: 8
+
   - id: squeeze-home-out-1841
     name: "スクイズで本塁へ投げてアウト（issue #1841）。捕手の捕球・タッチ・本塁のアウト判定"
     scenario: squeeze-home-lab

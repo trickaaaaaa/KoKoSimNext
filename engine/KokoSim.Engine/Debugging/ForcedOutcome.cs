@@ -123,6 +123,15 @@ public enum ForcedOutcome
     /// トンネルにならなかった打席（三振・四球・外野へ抜けた安打・フライ等）では次の打席へ予約を持ち越す。
     /// </summary>
     TunnelError,
+    /// <summary>送りバントを一塁線へ転がす（一塁手が処理する絵の撮影用・issue #2304）。方位30°・初速7.5m/s に固定する。</summary>
+    BuntFirstBaseLine,
+    /// <summary>送りバントを三塁線へ転がす（三塁手が処理する絵の撮影用・issue #2304）。<see cref="BuntFirstBaseLine"/> の三塁側。</summary>
+    BuntThirdBaseLine,
+    /// <summary>
+    /// 送りバントで守備が必ず前の走者（二塁）を狙う（封殺の絵の撮影用・issue #2304）。投手前の強いバントに寄せ、狙う判断のしきい値を
+    /// 全開にする。刺せるかは時間の勝負のまま（撮影側で撮り直す）。
+    /// </summary>
+    BuntForceOutAtSecond,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>
@@ -228,6 +237,23 @@ public static class ForcedOutcomes
         // （HomeSuccessBias は margin に足す秒＝負へ振れば走者が負け、正へ振れば勝つ。確率は 0.01/0.99 に張り付く）。
         ForcedOutcome.SqueezeHomeOut => BuntInPlay(c) with { SqueezeHomeThrowSafeThreshold = 2.0, SqueezeHomeSuccessBias = -50.0 },
         ForcedOutcome.SqueezeHomeSafe => BuntInPlay(c) with { SqueezeHomeThrowSafeThreshold = 2.0, SqueezeHomeSuccessBias = 50.0 },
+        // 方位と強さを固定してラインぎわへ（issue #2304）。左右は一塁側の確率を 1／0 に張り付かせる。
+        ForcedOutcome.BuntFirstBaseLine => BuntInPlay(c) with
+        {
+            BuntLaunchFirstBaseLineBase = 1.0, BuntLaunchLeftBatterFirstBaseLineBonus = 0.0,
+            BuntLaunchBearingMinDeg = 30.0, BuntLaunchBearingMaxDeg = 30.0, BuntLaunchSpeedMinMps = 7.5, BuntLaunchSpeedMaxMps = 7.5,
+        },
+        ForcedOutcome.BuntThirdBaseLine => BuntInPlay(c) with
+        {
+            BuntLaunchFirstBaseLineBase = 0.0, BuntLaunchLeftBatterFirstBaseLineBonus = 0.0,
+            BuntLaunchBearingMinDeg = 30.0, BuntLaunchBearingMaxDeg = 30.0, BuntLaunchSpeedMinMps = 7.5, BuntLaunchSpeedMaxMps = 7.5,
+        },
+        // 投手前の強いバント＋前の走者を必ず狙う（狙う判断のしきい値を全開）。刺せるかは時間の勝負（issue #2304）。
+        ForcedOutcome.BuntForceOutAtSecond => BuntInPlay(c) with
+        {
+            BuntLaunchBearingMinDeg = 4.0, BuntLaunchBearingMaxDeg = 4.0, BuntLaunchSpeedMinMps = 10.0, BuntLaunchSpeedMaxMps = 10.0,
+            BuntForceOutLeadRunnerSafeThreshold = 2.0,
+        },
         _ => c,
     };
 
