@@ -190,11 +190,11 @@ events:
         result: improved
         lines:
           - who: narration
-            say: "夏合宿。日が落ちてもアスファルトは熱を持ったままで、ノックの音だけが響いていた。"
+            say: "夏合宿。日が落ちてもグラウンドは熱を持ったままで、ノックの音だけが響いていた。"
           - who: team_manager
             say: "監督、そろそろ切り上げますか。倒れられたら元も子もない。"
           - who: narration
-            say: "あと五本。誰かがそう言って、また一本目が始まった。"
+            say: "あと五本。誰かがそう言って五本目が終わり、また一本目が始まった。"
       - stance: camp_join
         result: improved
         lines:
@@ -210,7 +210,7 @@ events:
           - who: narration
             say: "合宿最終日の夜。誰も口を利かず、それでも誰も先に寝ようとしなかった。"
           - who: team_manager
-            say: "よくやりました。明日は昼から、軽くだけにしましょう。"
+            say: "お疲れさまでした。明日は昼から、軽くだけだそうです。"
           - who: narration
             say: "翌朝、いつもより静かなグラウンドに、それでも全員が揃っていた。"
       - stance: camp_join
@@ -233,7 +233,7 @@ events:
           cohesion: 1.3
         lines:
           - who: team_manager
-            say: "あの二人、昼の練習からずっと口を利いていませんでした。"
+            say: "{player}くん、昼の練習でぶつかってから、相手とずっと口を利いていませんでした。"
           - who: narration
             say: "大部屋の雑魚寝。背中合わせに寝転んだまま、どちらからともなく声が出た。"
           - who: player
@@ -369,14 +369,14 @@ events:
           cohesion: 1.7
         lines:
           - who: narration
-            say: "最終日の夜。ストーブを囲んで、誰かが秋の大会の話を切り出した。"
+            say: "最終日の夜。ストーブを囲んで、誰かが秋の話を切り出した。"
           - who: player
             name: "{player}"
-            say: "あの試合、俺のエラーで流れが変わりました。ずっと言えなくて。"
+            say: "秋の練習試合、俺のエラーで流れが変わりました。ずっと言えなくて。"
           - who: captain
             say: "気づいてたよ。お前だけのせいじゃない。みんなで取り返すんだ。"
           - who: narration
-            say: "誰も茶化さなかった。ストーブの火だけが、静かに音を立てていた。"
+            say: "誰も茶化さなかった。そのあと誰かの腹が鳴って、全員が笑った。"
       - stance: camp_join
         result: improved
         effects:
@@ -387,7 +387,7 @@ events:
           - who: captain
             say: "学年ごとに分かれるの、やめませんか。全員で輪になりましょう。"
           - who: narration
-            say: "一年生も三年生も同じ円の中で、同じ目標を紙に書いた。"
+            say: "一年生も二年生も一つの輪になって、来年の夏の目標を一人ずつ紙に書いた。"
       - stance: camp_skip
         result: improved
         lines:
@@ -444,8 +444,6 @@ events:
           - who: narration
             say: "オフの週末、他校の監督たちに混じって、また生徒の側に座っている。講義の題は{area}。"
           - who: team_manager
-            say: "講習、どうでしたか。"
-          - who: team_manager
             say: "配られた資料には「{lesson}」とありました。部員にも伝えられそうですね。"
       - stance: seminar_join
         result: improved
@@ -462,8 +460,8 @@ events:
       - stance: seminar_skip
         result: improved
         lines:
-          - who: captain
-            say: "講習会、行かないんですか。……いえ、監督が決めたことなら。"
+          - who: team_manager
+            say: "了解です。案内は、来年の参考に取っておきますね。"
           - who: narration
             say: "案内の封筒は、机の端にしまわれた。"
 
@@ -509,7 +507,7 @@ events:
       - transfer_hint: mid
         lines:
           - who: narration
-            say: "校長室に呼ばれた。窓の外では、野球部の一年生が雪かきをしている。"
+            say: "校長室に呼ばれた。窓の外では、野球部の一年生がグラウンド整備をしている。"
           - who: principal
             say: "人事のことは私にもわかりませんが……まあ、頑張っておられるのは見ています。"
           - who: manager
@@ -520,8 +518,8 @@ events:
         lines:
           - who: principal
             say: "先生、今年の野球部はどうですか。いえ、世間話です。ただの世間話。"
-          - who: team_manager
-            say: "校長先生、さっきから三回目の世間話ですよ。"
+          - who: narration
+            say: "同じ世間話が、これで三回目だった。"
           - who: narration
             say: "校長はお茶を一口飲んで、窓の外を見た。"
       - transfer_hint: mid
@@ -548,8 +546,8 @@ events:
         lines:
           - who: principal
             say: "先生、来年度のことなんですがね。まだ何も決まっていません。決まっていませんが。"
-          - who: team_manager
-            say: "校長先生、その「が」の続きを聞かせてください。"
+          - who: narration
+            say: "「が」のあとに、しばらく間があった。"
           - who: narration
             say: "校長は書類を揃え直して、それ以上は何も言わなかった。"
       - transfer_hint: low
@@ -661,12 +659,12 @@ events:
           - who: team_manager
             say: "監督、記者の方が、今年のチームの手応えを聞きたいそうです。"
           - who: manager
-            say: "夏に見てください。"
+            say: "まだまだです、と書いておいてください。"
           - who: team_manager
             say: "「そうですか。では、写真を一枚」とのことです。もう部員を並べてますよ。"
       - lines:
           - who: team_manager
-            say: "写真、{player} ばかり撮られていましたね。"
+            say: "写真、{player}ばかり撮られていましたね。"
           - who: captain
             say: "明日の練習であいつが浮かれてたら、俺が締めときます。"
 
@@ -713,7 +711,7 @@ events:
           - who: team_manager
             say: "監督、後援会長さんが、みんなで少しずつ出し合ったお金を届けてくださいました。"
           - who: manager
-            say: "無駄にはしない。"
+            say: "ありがたい。"
           - who: team_manager
             say: "建物に使ってほしいそうです。お礼状、書いておきますね。"
       - lines:
@@ -724,7 +722,7 @@ events:
       - requires_ob: true
         lines:
           - who: team_manager
-            say: "監督、OBの方からも寄付をいただきました。「室内が無いと、雪の日に何もできんでしょう」と。設備のこと、また相談しましょうね。"
+            say: "監督、OBの方からも寄付をいただきました。「領収書はいらんから、何か形に残るものに」と。設備のこと、また相談しましょうね。"
 
   - id: gear_broken
     kind: Random
@@ -790,11 +788,11 @@ events:
     variants:
       - lines:
           - who: team_manager
-            say: "監督、県の指定を受けました。月に一度、外部の方が来てくれるそうです。"
+            say: "監督、県の高野連から、元社会人の方を派遣してもらえることになりました。"
           - who: manager
             say: "いいね。日程を合わせよう。"
           - who: team_manager
-            say: "はい。まず来月の第一週で。"
+            say: "はい。今週から一か月、来てくださいます。"
       - requires_ob: true
         lines:
           - who: team_manager
@@ -819,7 +817,7 @@ events:
           - who: narration
             say: "全体練習が終わって一時間。まだ素振りの音がしている。"
           - who: team_manager
-            say: "{player} ですね。ここのところ毎日です。"
+            say: "{player}ですね。ここのところ毎日です。"
       - lines:
           - who: team_manager
             say: "{player}、朝も来ています。鍵を開けるのが自分より早い。"
@@ -827,10 +825,12 @@ events:
             say: "怪我だけ気をつけて見ておいてくれ。"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、あと三十分だけいいですか。今日、掴めそうな気がして。"
           - who: manager
             say: "三十分だけな。"
           - who: player
+            name: "{player}"
             say: "はい！"
 
   # 学業配慮（選択肢つき・issue #1270 E1・設計書03 §5.4）。kind は Random のまま（抽選の乱数列を変えない）。
@@ -957,7 +957,7 @@ events:
           - who: narration
             say: "同じ校庭に三つの部が並んでいる。打球が隣の陣地へ飛ぶたび、声が上がる。"
           - who: player
-            say: "すみませーん！　ボール取ってくださーい！"
+            say: "すみませーん！ボール取ってくださーい！"
 
   # --- システムイベント（issue #610〜）---
   # 週次抽選には載せず（kind: System）、実際に起きた出来事から**主役つき**で呼ばれる。
@@ -974,13 +974,13 @@ events:
     variants:
       - lines:
           - who: team_manager
-            say: "大変です！{player} 君が{injury}で全治{weeks}週間です！"
+            say: "大変です！{player}君が{injury}で全治{weeks}週間です！"
       - lines:
           - who: team_manager
-            say: "監督、大変です！{player} 君、{injury}で全治{weeks}週間だそうです！"
+            say: "監督、大変です！{player}君、{injury}で全治{weeks}週間だそうです！"
       - lines:
           - who: team_manager
-            say: "大変です！{player} 君が{injury}です。全治{weeks}週間と言われました！"
+            say: "大変です！{player}君が{injury}です。全治{weeks}週間と言われました！"
 
   - id: injury_returned
     kind: System
@@ -989,6 +989,7 @@ events:
     variants:
       - lines:
           - who: player
+            name: "{player}"
             say: "監督。……戻りました。"
           - who: manager
             say: "おかえり。まず走ってこい。"
@@ -1003,6 +1004,7 @@ events:
           - who: narration
             say: "久しぶりに、その背番号がノックの列に並んでいる。"
           - who: player
+            name: "{player}"
             say: "お願いします！"
 
   # 選手成長イベント（設計書03 §5.5・issue #611）。
@@ -1020,6 +1022,7 @@ events:
             say: "{player}のスイングが、先週までとは別人になっていた。"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、なんか……分かった気がします。うまく言えないんですけど。"
           - who: manager
             say: "いいぞ。その感じを忘れるな。"
@@ -1038,9 +1041,10 @@ events:
           - who: narration
             say: "ブルペンのミットの音が、ひとりだけ重い。"
           - who: team_manager
-            say: "{player}君、今日の球、受けてる子が手を振ってました。"
+            say: "{player}君、今日の球、受けてる子が、ミットの手をずっとさすってました。"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、指にかかる感じが全然違うんです。"
           - who: manager
             say: "もう何球か見せてくれ。"
@@ -1064,6 +1068,7 @@ events:
             say: "今の、捕れる位置にもう居ましたよ。"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、打った瞬間にどこへ来るか見えるようになりました。"
           - who: manager
             say: "そうか。続けてみよう。"
@@ -1087,6 +1092,7 @@ events:
             say: "測り間違いじゃないです。自己ベストです。"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、スタートの切り方、やっと分かった気がします。"
           - who: manager
             say: "牽制にも気をつけてな。"
@@ -1110,6 +1116,7 @@ events:
             say: "そのまま行かせよう。"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、今のもう一回いいですか。……今のが一番しっくり来ました。"
           - who: manager
             say: "覚えとけ、今の形。"
@@ -1134,6 +1141,7 @@ events:
             say: "あいつ、本物になりましたね。"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、今までで一番、体が思ったとおりに動きました。"
           - who: manager
             say: "見てた。とんでもないな。"
@@ -1152,11 +1160,12 @@ events:
     variants:
       - lines:
           - who: narration
-            say: "{player}は、まだ自分の限界の手前にもいないようだった。"
+            say: "{player}は、まだ伸びきっていないようだった。"
           - who: team_manager
             say: "最近、伸び方が変わってきましたね。"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、最近練習が楽しくて仕方ないんです。"
           - who: captain
             say: "{player}、まだまだ伸びますよ。"
@@ -1175,6 +1184,7 @@ events:
     variants:
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、握りを変えたら、曲がるようになりました。"
           - who: manager
             say: "受けてもらおう。"
@@ -1203,6 +1213,7 @@ events:
             say: "あの球、前より曲がりが鋭くなりましたね。"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、あの球、やっと自信を持って投げられます。"
           - who: captain
             say: "ブルペンで見ました。キレが全然違う。"
@@ -1219,6 +1230,7 @@ events:
             say: "あの場面で打てる子、なかなかいませんよ。"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、打席に立ったら、不思議と落ち着いてました。"
           - who: captain
             say: "あの打席で、あいつ一段上に行きましたね。"
@@ -1240,9 +1252,10 @@ events:
             say: "最後の回が一番速かったです。"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、大観衆の前のほうが、腕が振れました。"
           - who: captain
-            say: "あの投球、一生忘れないと思います。"
+            say: "あいつ、試合のほうが球が来てますね。"
       - lines:
           - who: narration
             say: "試合が終わっても、{player}はしばらくマウンドのほうを見ていた。"
@@ -1256,19 +1269,20 @@ events:
     variants:
       - lines:
           - who: player
-            say: "……なんで当たらないんですかね。やってること、変えてないのに。"
+            name: "{player}"
+            say: "……なんでうまくいかないんですかね。やってること、変えてないのに。"
           - who: manager
             say: "変えるな。三週間はフォームに手を入れるな。"
       - lines:
           - who: narration
-            say: "{player}の数字が落ちてきていた。素振りのたびに、手首をいじり始めている。"
+            say: "{player}の数字が落ちてきていた。練習のたびに、フォームをいじり始めている。"
           - who: manager
             say: "止めてくれ。今いじると戻らなくなる。"
           - who: team_manager
             say: "分かりました。声をかけてきます。"
       - lines:
           - who: narration
-            say: "バットは同じ、フォームも同じ。それでも打球が上がらない時期がある。"
+            say: "道具も同じ、フォームも同じ。なのに{player}は、首をかしげてばかりいる。"
           - who: captain
             say: "{player}、気にすんな。俺も去年やった。"
 
@@ -1289,6 +1303,7 @@ events:
             say: "{player}は、ここが上限かもしれなかった。"
       - lines:
           - who: player
+            name: "{player}"
             say: "自分、もう頭打ちですかね。"
           - who: manager
             say: "そこはな。でも他はまだ伸びる。使い方を考えよう。"
@@ -1300,6 +1315,7 @@ events:
     variants:
       - lines:
           - who: player
+            name: "{player}"
             say: "……投げられないんです。近い距離ほど、手が言うことを聞かなくて。"
           - who: manager
             say: "今日は遠投だけにしよう。"
@@ -1316,12 +1332,13 @@ events:
     variants:
       - lines:
           - who: player
+            name: "{player}"
             say: "監督。……さっきの、普通に投げられました。"
           - who: manager
             say: "見てたよ。よかったな。"
       - lines:
           - who: narration
-            say: "何でもない送球が、何でもないように一塁へ収まった。"
+            say: "何でもない送球が、何でもないようにミットへ収まった。"
           - who: team_manager
             say: "{player}、戻りましたね。長かった。"
 
@@ -1382,8 +1399,8 @@ events:
           - who: manager
             say: "そうしよう。{lesson}から、俺が学び直す。"
       - lines:
-          - who: captain
-            say: "監督。あの負けは、{area}の差でした。"
+          - who: team_manager
+            say: "監督、あの試合の記録を集計しました。{area}の数字が、目に見えて悪いです。"
           - who: team_manager
             say: "{lesson}を、一から組み直してはどうでしょう。"
           - who: manager
@@ -1398,18 +1415,20 @@ events:
     variants:
       - lines:
           - who: team_manager
-            say: "監督、{player} さんが顔を出してくれました。プロの寮から直接来たそうです。"
+            say: "監督、{player}さんが顔を出してくれました。プロの寮から直接来たそうです。"
           - who: manager
             say: "あいつ、いい体になったな。"
           - who: team_manager
-            say: "後輩たちの振りを見て「下半身ですね」と。監督の口癖が移ってますよ。"
+            say: "後輩たちの振りを見て「下半身ですね」と。監督と同じこと言ってますよ。"
       - lines:
           - who: team_manager
-            say: "監督、{player} さんが見えています。「プロの寮は静かで、ここの声が恋しくなりまして」と笑っていました。"
+            say: "監督、{player}さんが見えています。「プロの寮は静かで、ここの声が恋しくなりまして」と笑っていました。"
           - who: captain
             say: "監督、あの人、本当にここで練習してたんですか。"
           - who: manager
-            say: "ああ。誰よりも先にグラウンドへ来ていた。"
+            say: "ああ。"
+          - who: team_manager
+            say: "部室の壁の落書き、あの人のだそうですよ。消さないでって言われました。"
 
   # 名伯楽（優秀なコーチ）が来る（issue #1679）。出会った年から {mentor_years} 年、毎年の指導力の自然増に全分野 +1。
   # 何がどれだけの間伸びるかを会話で言い切る（年数は coefficients.yaml が正典＝{mentor_years}）。結果行は提示層が足す。
@@ -1420,18 +1439,18 @@ events:
     variants:
       - lines:
           - who: narration
-            say: "全国の常連校を三度率いた老将が、ふらりとグラウンドに現れた。"
+            say: "県の講習会で知り合った元監督が、約束どおり練習を見に来た。{koshien}に三度出た人だ。"
           - who: team_manager
             say: "監督、二時間も話し込んでましたね。"
           - who: team_manager
             say: "コーチを引き受けてくださるそうです。これから{mentor_years}年、打撃も投手も守備走塁も見てもらえます。"
       - lines:
           - who: team_manager
-            say: "監督、老監督が、「教えられることは何もない。ただ、私が間違えたことなら話せます」と。"
+            say: "県の講習会で知り合った元監督さんが、コーチを引き受けてくださるそうです。"
           - who: manager
-            say: "それが一番聞きたい。"
+            say: "ありがたい。"
           - who: team_manager
-            say: "ベンチにも入ってくださるそうです。{mentor_years}年のあいだ、全分野の指導を支えると。"
+            say: "{mentor_years}年のあいだ、打撃も投手も守備走塁も見てくださるそうです。"
 
   # 名伯楽が去る（issue #1679）。継続ボーナスの最後の年。結果行は提示層が足す。
   - id: mgr_mentor_farewell
@@ -1441,9 +1460,9 @@ events:
     variants:
       - lines:
           - who: narration
-            say: "約束の年数が過ぎた朝、老コーチはノートを一冊だけ置いて、グラウンドを後にした。"
+            say: "約束の年数が過ぎた。老コーチは、使い込んだノックバットを一本置いていった。"
           - who: team_manager
-            say: "監督、最後に「あとは自分たちで間違えなさい」と言い残していきました。"
+            say: "最後に「グラウンドの石、もう少し拾いなさい」と言っていきました。"
       - lines:
           - who: manager
             say: "もう今日までか。"
@@ -1459,7 +1478,7 @@ events:
     variants:
       - lines:
           - who: narration
-            say: "{player}が、冬に入ってから急に伸びてきていた。"
+            say: "{player}の伸び方が、ほかの部員と少し違ってきていた。"
           - who: manager
             say: "去年の測定と並べてみてくれ。"
       - lines:
@@ -1469,7 +1488,7 @@ events:
             say: "{player}の測定値を去年から辿ると、形が見えてきていた。"
       - lines:
           - who: team_manager
-            say: "{player} の見立て、当たってますかね。"
+            say: "{player}の見立て、当たってますかね。"
           - who: manager
             say: "半分は勘だ。"
           - who: team_manager
@@ -1490,6 +1509,7 @@ events:
           - who: team_manager
             say: "監督、{player}君の球、野手のものじゃない気がします。"
           - who: player
+            name: "{player}"
             say: "え、俺ですか。投げるのは遊びでしかやってないですよ。"
       - lines:
           - who: narration
@@ -1515,6 +1535,7 @@ events:
           - who: team_manager
             say: "あの方、{player}君を投手として一から見たいそうです。"
           - who: player
+            name: "{player}"
             say: "俺で、いいんですか。"
       - lines:
           - who: narration
@@ -1525,6 +1546,7 @@ events:
             say: "しばらく任せよう。"
       - lines:
           - who: player
+            name: "{player}"
             say: "あのコーチの言うとおりに投げたら、ミットの音が変わったんです。"
           - who: captain
             say: "こいつ、まだ伸びるんじゃないですか。"
@@ -1541,6 +1563,7 @@ events:
     variants:
       - lines:
           - who: player
+            name: "{player}"
             say: "最近、ボール球が途中で「あ、違う」って分かるんすよ。"
           - who: captain
             say: "{player}、打席で落ち着いてきたよな。"
@@ -1551,10 +1574,11 @@ events:
             say: "ベンチの隅で、{player}が口を押さえて笑っていた。"
       - lines:
           - who: narration
-            say: "紅白戦の打席で、{player}のバットが一度も動かないまま、球審の手が上がった。"
+            say: "{player}は際どい球を四つ続けて見送り、一塁へ歩いた。"
           - who: captain
             say: "今の、わざとですか。"
           - who: player
+            name: "{player}"
             say: "見えてました。"
 
   - id: hidden_growth_launch_up
@@ -1571,11 +1595,13 @@ events:
           - who: team_manager
             say: "球拾いの1年生が、{player}君の打席だけ空ばかり見てます。"
           - who: player
+            name: "{player}"
             say: "え、そんなに上がってます？"
       - lines:
           - who: narration
             say: "フリー打撃のたびに、{player}の打球が高く弧を描いていた。"
           - who: player
+            name: "{player}"
             say: "振り抜くと、勝手に上がるんですよ。"
 
   - id: hidden_growth_launch_down
@@ -1587,6 +1613,7 @@ events:
           - who: captain
             say: "{player}のゴロ、内野がノックより疲れるって文句言ってます。"
           - who: player
+            name: "{player}"
             say: "転がせば何か起きるんで。"
       - lines:
           - who: narration
@@ -1595,6 +1622,7 @@ events:
             say: "最近、フライがほとんど上がりませんね。"
       - lines:
           - who: player
+            name: "{player}"
             say: "上から叩く感じが、やっと分かってきました。"
           - who: captain
             say: "内野の連中、足元ばかり見てるぞ。"
@@ -1613,12 +1641,13 @@ events:
           - who: team_manager
             say: "ブルペンの音、{player}君のときだけ違って聞こえます。"
           - who: player
+            name: "{player}"
             say: "自分では、よく分からないんですけど。"
       - lines:
           - who: narration
             say: "ブルペンのミットが、いつもより一段高い音で鳴った。"
           - who: captain
-            say: "今の、{player}か。球が来てから音が鳴るまでが短い。"
+            say: "今の、{player}か。手を離れてから、ミットが鳴るまでが短い。"
 
   - id: hidden_growth_steal_up
     kind: System
@@ -1629,6 +1658,7 @@ events:
           - who: captain
             say: "{player}、牽制の練習で一塁に戻ってこないんですよ。もう二塁にいるんで。"
           - who: player
+            name: "{player}"
             say: "投手の肩が動いたら、体が勝手に出るんです。"
       - lines:
           - who: team_manager
@@ -1652,16 +1682,17 @@ events:
           - who: narration
             say: "練習を眺めていて、{player}の動きに引っかかるものがあった。"
           - who: team_manager
-            say: "{player} の、あれって前からですか？"
+            say: "{player}の、あれって前からですか？"
       - lines:
           - who: team_manager
-            say: "監督、{player} のスコア付けてて気づいたんですけど。"
+            say: "監督、{player}のスコア付けてて気づいたんですけど。"
           - who: team_manager
             say: "ほら、ここ。同じことが何度も起きてるんです。"
       - lines:
           - who: narration
             say: "ビデオを止めては戻す。{player}だけ、他の部員と違うところがあった。"
           - who: player
+            name: "{player}"
             say: "え、俺そんなことしてます？"
 
   - id: skill_awakening
@@ -1673,11 +1704,13 @@ events:
           - who: narration
             say: "伸びただけではなかった。{player}のプレーに、新しい色が加わっていた。"
           - who: player
+            name: "{player}"
             say: "なんか、急に分かったんです。"
       - lines:
           - who: captain
             say: "{player}、最近ちょっと別人だよな。"
           - who: player
+            name: "{player}"
             say: "自分でもびっくりしてる。"
 
   - id: skill_match_acquired
@@ -1687,8 +1720,9 @@ events:
     variants:
       - lines:
           - who: narration
-            say: "公式戦の緊張の中でつかんだものは、練習では手に入らない。"
+            say: "あの試合の最後の打席から、{player}の顔つきが変わっていた。"
           - who: player
+            name: "{player}"
             say: "あの試合で、何かつかめた気がします。"
       - lines:
           - who: team_manager
@@ -1705,11 +1739,13 @@ events:
           - who: narration
             say: "苦手だった場面を、{player}は自分の力で越えてみせた。"
           - who: player
+            name: "{player}"
             say: "もう、あれは怖くないです。"
       - lines:
           - who: captain
             say: "{player}、今日は堂々としてたな。"
           - who: player
+            name: "{player}"
             say: "前の自分なら崩れてたと思う。"
 
   - id: skill_overcome_grade
@@ -1726,6 +1762,7 @@ events:
           - who: narration
             say: "冬を越えて、{player}は体も心もひと回り大きくなっていた。"
           - who: player
+            name: "{player}"
             say: "去年の自分には戻りたくないです。"
 
   # ドラフト（設計書20・issue #617）。候補入り・スカウト視察（評価上昇）・指名確定。
@@ -1737,7 +1774,7 @@ events:
     variants:
       - lines:
           - who: team_manager
-            say: "監督、{player} の名前が候補に載っています。地元紙にも出ていました。"
+            say: "監督、{player}の名前が候補に載っています。地元紙にも出ていました。"
           - who: manager
             say: "本人には俺から言う。"
       - lines:
@@ -1747,10 +1784,12 @@ events:
             say: "{player}、お前これ、見た？"
       - lines:
           - who: player
+            name: "{player}"
             say: "監督、自分……候補って、本当ですか。"
           - who: manager
             say: "本当だ。今日の練習は昨日と同じだぞ。"
           - who: player
+            name: "{player}"
             say: "はい！"
 
   - id: draft_scout_visit
@@ -1762,10 +1801,10 @@ events:
           - who: scout
             say: "今日はお邪魔します。……いい体してますね、あの子。"
           - who: team_manager
-            say: "本人には言わないでやってください。まだ夏が残ってるんで。"
+            say: "本人には言わないでやってください。すぐ顔に出るんで。"
       - lines:
           - who: scout
-            say: "{player} 君、去年の秋から見ています。肩の強さは高校で上位です。"
+            say: "{player}君、しばらく前から見ています。いいものを持ってますね。"
           - who: manager
             say: "本人の前では控えめにお願いします。"
           - who: scout
@@ -1816,7 +1855,7 @@ events:
     variants:
       - lines:
           - who: scout
-            say: "監督、うちもそろそろスカウトを雇いませんか。いい子は、待っていても来てくれません。"
+            say: "監督、今年からうちと契約しませんか。いい子は、待っていても来てくれません。"
           - who: team_manager
             say: "営業トークが、急に上手くなりましたね。"
       - lines:
@@ -1839,7 +1878,7 @@ events:
           - who: scout
             say: "了解です。今年は、いつもどおり入ってくる子を待ちましょう。"
           - who: team_manager
-            say: "いつもどおり、一番ありがたいやつですね。"
+            say: "いつもどおり、一番お金のかからないやつですね。"
       - lines:
           - who: scout
             say: "分かりました。リストは作りません。手帳は、しまっておきます。"
@@ -1865,7 +1904,7 @@ events:
           - who: narration
             say: "初対面のスカウトが、まっさらな手帳を机に置いた。まだ、どのページも空白だった。"
           - who: scout
-            say: "契約してもらえたら、最初のページはこの学校のために使います。段は選べます。"
+            say: "契約してもらえたら、この手帳をこの学校の候補で埋めます。段は選べます。"
       - lines:
           - who: scout
             say: "お声がけありがとうございます。まずは契約から。年額と枠の数は、選択肢のとおりです。"
@@ -1924,8 +1963,6 @@ events:
       - lines:
           - who: scout
             say: "では、10月に。リストは、封筒に入れて持ってきます。"
-          - who: team_manager
-            say: "封筒じゃなくても、いいですよ。"
       - lines:
           - who: scout
             say: "10月です。10月には、リストをお見せします。……たぶん。"
@@ -1951,24 +1988,12 @@ events:
             say: "多いな。"
           - who: team_manager
             say: "全員は口説けませんからね。枠があるので。"
-      - lines:
-          - who: narration
-            say: "机に置かれたリストの端に、コーヒーのしみがついている。"
-          - who: scout
-            say: "しみのところの子は、たぶん大丈夫です。"
-          - who: team_manager
-            say: "たぶん、ですか。"
 
   - id: scout_deadline
     kind: System
     scene: office
     text: "スカウトが、訪問の期限を知らせに来た。"
     variants:
-      - lines:
-          - who: scout
-            say: "監督、そろそろ決めないと、三月に間に合いません。"
-          - who: team_manager
-            say: "三月は、思っているより早く来ます。"
       - lines:
           - who: narration
             say: "カレンダーの三月に、スカウトが赤丸をつけた。丸は三重だった。"
@@ -1989,199 +2014,199 @@ events:
   - id: scout_promise_regular
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "監督、{player} から条件が出ました。『公式戦は、スタメンで使ってほしい』そうです。"
+            say: "監督、{player}から条件が出ました。『公式戦は、スタメンで使ってほしい』そうです。"
           - who: team_manager
             say: "中学生に、もう交渉されてますね。"
       - lines:
           - who: narration
-            say: "{player} は、まっすぐこちらを見て言った。「試合に出られないなら、行く意味がありません」"
+            say: "{player}は、まっすぐこちらを見て言った。「試合に出られないなら、行く意味がありません」"
           - who: scout
             say: "スタメンで使う、という約束がほしいそうです。はっきりした子です。"
 
   - id: scout_promise_play_as_freshman
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "{player} の条件です。『1年のうちから、公式戦に出してほしい』と。途中からでも構わないそうです。"
+            say: "{player}の条件です。『1年のうちから、公式戦に出してほしい』と。途中からでも構わないそうです。"
           - who: team_manager
             say: "控えめなのか、強気なのか、分かりませんね。"
       - lines:
           - who: narration
-            say: "{player} の父親が、湯呑みを置いた。「1年のうちに、一度でいいから公式戦のグラウンドに立たせてやってください」"
+            say: "{player}の父親が、湯呑みを置いた。「1年のうちに、一度でいいから公式戦のグラウンドに立たせてやってください」"
           - who: scout
-            say: "一度でいい、と言う親御さんほど、スタンドで数えているものです。"
+            say: "親御さんの頼みです。本人は、横でずっと下を向いていました。"
 
   - id: scout_promise_cleanup
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "{player} の条件は、ひとつだけです。『4番を打たせてほしい』。"
+            say: "{player}の条件は、ひとつだけです。『4番を打たせてほしい』。"
           - who: team_manager
             say: "ひとつだけ、がいちばん重いやつですね。"
       - lines:
           - who: narration
-            say: "{player} は、色紙に大きく「四番」と書いて差し出した。サインの練習ではなかった。"
+            say: "{player}は、色紙に大きく「四番」と書いて差し出した。サインの練習ではなかった。"
           - who: scout
             say: "4番を打たせる、と約束してほしいそうです。"
 
   - id: scout_promise_top_of_order
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "{player} からです。『打順は、1番から5番のどこかで使ってほしい』そうです。"
+            say: "{player}からです。『打順は、1番から5番のどこかで使ってほしい』そうです。"
           - who: team_manager
             say: "4番と言わないあたり、計算ができる子です。"
       - lines:
           - who: scout
-            say: "{player} は、打席が多く回る打順がいいそうです。1番から5番のどこかで、と。"
+            say: "{player}は、打席が多く回る打順がいいそうです。1番から5番のどこかで、と。"
           - who: team_manager
             say: "下位打線の先輩たちが、聞いたら泣きます。"
 
   - id: scout_promise_rest_first_summer
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "{player} の条件は、変わってます。『1年の夏は、公式戦に出さないでほしい』。まず体をつくりたいそうです。"
+            say: "{player}の条件は、変わってます。『1年の夏は、公式戦に出さないでほしい』。まず体をつくりたいそうです。"
           - who: team_manager
             say: "出さない約束のほうが、守るのは難しいかもしれません。"
       - lines:
           - who: narration
-            say: "{player} は、細い腕をさすりながら言った。「最初の夏は、ベンチの外でいいです。体をつくらせてください」"
+            say: "{player}は、細い腕をさすりながら言った。「最初の夏は、ベンチの外でいいです。体をつくらせてください」"
           - who: scout
             say: "1年の夏は公式戦に出さない。それが条件です。珍しい子です。"
 
   - id: scout_promise_no_pinch_hitter
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "{player} からです。『スタメンで出た試合は、代打を出さないでほしい』と。"
+            say: "{player}からです。『スタメンで出た試合は、代打を出さないでほしい』と。"
           - who: team_manager
             say: "最後まで打たせろ、ということですね。チャンスで回ってきませんように。"
       - lines:
           - who: narration
-            say: "{player} は、少しだけ声を低くした。「打てなくても、最後まで自分で打ちたいんです」"
+            say: "{player}は、少しだけ声を低くした。「打てなくても、最後まで自分で打ちたいんです」"
           - who: scout
             say: "スタメンで出た試合は、代打を出さない。その約束がほしいそうです。"
 
   - id: scout_promise_no_bunt
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "{player} の条件です。『バントのサインは出さないでほしい。打たせてほしい』。"
+            say: "{player}の条件です。『バントのサインは出さないでほしい。打たせてほしい』。"
           - who: team_manager
             say: "無死一塁で、監督の手が震える未来が見えます。"
       - lines:
           - who: narration
-            say: "{player} は、バットを握る手を見せた。豆だらけだった。「これは、振るためにつくった手です」"
+            say: "{player}は、バットを握る手を見せた。豆だらけだった。「バントの練習は、中学で一生分やったんで」"
           - who: scout
             say: "送りバントはさせない、という約束がほしいそうです。"
 
   - id: scout_promise_no_consecutive_days
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "{player} というより、ご両親からです。『二日続けては投げさせないでほしい』と。"
+            say: "{player}というより、ご両親からです。『二日続けては投げさせないでほしい』と。"
           - who: team_manager
             say: "大会の日程表と、にらめっこになりますね。"
       - lines:
           - who: scout
-            say: "{player} の中学の監督さんからです。『連投だけは、させないでやってほしい』と頼まれました。"
+            say: "{player}の中学の監督さんからです。『連投だけは、させないでやってほしい』と頼まれました。"
           - who: team_manager
-            say: "頼まれごとは、断るより守るほうが難しいです。"
+            say: "大会の日程表に、赤ペンで印をつけておきます。"
 
   - id: scout_promise_starting_pitcher
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "{player} の条件です。『公式戦で、先発のマウンドに立たせてほしい』。"
+            say: "{player}の条件です。『公式戦で、先発のマウンドに立たせてほしい』。"
           - who: team_manager
             say: "まっさらなマウンドが好きなんでしょう。気持ちは分かります。"
       - lines:
           - who: narration
-            say: "{player} は、迷わず言った。「後ろで投げるのは、好きじゃないんです。最初から投げたい」"
+            say: "{player}は、迷わず言った。「後ろで投げるのは、好きじゃないんです。最初から投げたい」"
           - who: scout
             say: "公式戦で先発させる、という約束がほしいそうです。"
 
   - id: scout_promise_single_digit_number
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "{player} からです。『秋には、一桁の背番号がほしい』そうです。"
+            say: "{player}からです。『秋には、一桁の背番号がほしい』そうです。"
           - who: team_manager
             say: "番号は9つしかありません。先輩たちには、内緒にしておきます。"
       - lines:
           - who: narration
-            say: "{player} は、小さな声で言った。「背番号は、一桁がいいです。秋でいいので」"
+            say: "{player}は、小さな声で言った。「背番号は、一桁がいいです。秋でいいので」"
           - who: scout
             say: "小さな声で、大きなことを言う子です。"
 
   - id: scout_promise_captain
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "{player} の条件は、大きく出ました。『2年の秋、主将にしてほしい』。"
+            say: "{player}の条件は、大きく出ました。『2年の秋、主将にしてほしい』。"
           - who: team_manager
             say: "まだ入部もしていないのに、もう任期の話です。"
       - lines:
           - who: narration
-            say: "{player} は、玄関の靴をきれいに揃えてから、こちらへ向き直った。「2年の秋、主将をやらせてください」"
+            say: "{player}は、玄関の靴をきれいに揃えてから、こちらへ向き直った。「2年の秋、主将をやらせてください」"
           - who: scout
             say: "靴まで揃えられると、断りにくいですね。"
 
   - id: scout_promise_dorm
     kind: System
     scene: office
-    text: "{player} が、入部の条件を出してきた。"
+    text: "{player}が、入部の条件を出してきた。"
     variants:
       - lines:
           - who: scout
-            say: "{player} は遠くから来ます。『寮に入れるなら』というのが条件です。"
+            say: "{player}は遠くから来ます。『寮に入れるなら』というのが条件です。"
           - who: team_manager
             say: "うちに寮は、まだありません。4月までに建てる、という約束になります。"
       - lines:
           - who: narration
-            say: "{player} の母親が、時刻表を広げた。片道二時間半だった。"
+            say: "{player}の母親が、時刻表を広げた。片道二時間半だった。"
           - who: scout
             say: "寮に入れるなら行かせたい、とのことです。うちに寮は、まだありません。"
 
   - id: scout_promise_accepted
     kind: System
     scene: office
-    text: "{player} と、入部の条件を約束した。"
+    text: "{player}と、入部の条件を約束した。"
     variants:
       - lines:
           - who: scout
@@ -2195,11 +2220,11 @@ events:
   - id: scout_promise_declined
     kind: System
     scene: office
-    text: "{player} の条件は、約束しなかった。"
+    text: "{player}の条件は、約束しなかった。"
     variants:
       - lines:
           - who: scout
-            say: "分かりました。約束できないことは、約束しない。それも誠意です。"
+            say: "分かりました。条件抜きで、もう一回口説いてみます。"
       - lines:
           - who: scout
             say: "そう伝えます。まあ、条件がすべてじゃありません。足で稼ぎましょう。"
@@ -2216,9 +2241,9 @@ events:
           - who: team_manager
             say: "監督、今年も契約の更新の時期です。去年の領収書、見ましたか。"
           - who: scout
-            say: "見ない方が、幸せなことも世の中にはあります。"
+            say: "去年の働きぶり、見ていただけましたか。"
           - who: team_manager
-            say: "見てください。部費の話です。"
+            say: "見ました。だから今日、決めるんです。"
       - lines:
           - who: narration
             say: "マネージャーが、年契約の書類をクリアファイルごと机に置いた。ファイルの角が少し折れている。"
@@ -2264,7 +2289,7 @@ events:
             say: "ドラフト会議の中継を、マネージャーが一人でノートに取っている。"
           - who: team_manager
             say: "うちからの指名は……ええ、ありえません。来年のために、書いておきます。"
-          - who: scout
+          - who: captain
             say: "気の長い話ですね。"
 
   - id: draft_scene_nominated
@@ -2314,7 +2339,7 @@ events:
           - who: team_manager
             say: "みんな、よく三年間続けましたね。"
           - who: captain
-            say: "呼ばれるところまで来たんです。それだけでも、すごいことです。"
+            say: "候補に名前が載ったんです。それだけでも、すごいことです。"
       - lines:
           - who: narration
             say: "ドラフト会議が終わった。{missed}の名前は、最後まで読み上げられなかった。"
@@ -2331,7 +2356,7 @@ events:
           - who: manager
             say: "謝ることじゃない。"
           - who: captain
-            say: "そうだぞ。呼ばれるところまで来たんだ。"
+            say: "先輩、謝ることじゃないです。候補に載っただけでも、すごいんですから。"
 
   - id: draft_scene_mixed
     kind: System
@@ -2511,7 +2536,7 @@ events:
             say: "先輩も間違えましたか。"
           - who: team_manager_outgoing
             name: "引退するマネージャー"
-            say: "初日、全員の出塁を三振って書いた。"
+            say: "初日、ヒットを全部エラーって書いた。"
           - who: narration
             say: "新しいマネージャーは、記録用紙をもう一度だけ丁寧に見直した。"
 
@@ -2528,16 +2553,16 @@ events:
     variants:
       - lines:
           - who: narration
-            say: "四月一日付で{school}に着任。担当は保健体育、それと――新しくできた野球部の監督。グラウンドの隅に、真新しいベンチがひとつだけ置かれている。"
+            say: "入学式の翌日。{school}での担当は保健体育、それと――新しくできた野球部の監督。グラウンドの隅に、真新しいベンチがひとつだけ置かれている。"
           - who: team_manager
-            say: "先生が野球部の監督なんですよね？ 職員室で聞きました！ お待ちしていましたよ、監督！"
+            say: "先生が野球部の監督なんですよね？ 職員室で聞きました！お待ちしていましたよ、監督！"
           - who: team_manager
             say: "マネージャーをやります、1年です。部員もみんな1年なので、先輩はひとりもいません！"
           - who: narration
             say: "ベンチの上に、まだ何も書かれていないスコアブックが一冊、置いてあった。"
       - lines:
           - who: team_manager
-            say: "監督！お待ちしていましたよ！ 先生になったばかりなのに、野球部まで任されて大変ですね。"
+            say: "監督！お待ちしていましたよ！先生になったばかりなのに、野球部まで任されて大変ですね。"
           - who: narration
             say: "部室の鍵はまだ新しく、回すと固い音がした。教員として赴任した初日に、校長から渡された鍵だ。"
           - who: team_manager
@@ -2546,11 +2571,11 @@ events:
             say: "何もないところからですけど、{koshien}、目指しましょうね！"
       - lines:
           - who: narration
-            say: "創部の初日。グラウンドには、部員と同じくらいの数の石が転がっていた。"
+            say: "入学式の翌日、創部の初日。グラウンドには、部員と同じくらいの数の石が転がっていた。"
           - who: team_manager
-            say: "あ、先生……じゃなくて監督！ お待ちしていましたよ！ いま、1年生みんなで石拾いをしてて。"
+            say: "あ、先生……じゃなくて監督！お待ちしていましたよ！いま、1年生みんなで石拾いをしてて。"
           - who: player
-            say: "監督、よろしくお願いします！ 先輩がいないので、石も僕たちで拾うしかないんです！ これ、どこに捨てればいいですか！"
+            say: "監督、よろしくお願いします！先輩がいないので、石も僕たちで拾うしかないんです！これ、どこに捨てればいいですか！"
           - who: team_manager
             say: "最初の指示が、それになっちゃいましたね。"
 
@@ -2570,20 +2595,20 @@ events:
             say: "監督、よろしくお願いします！"
       - lines:
           - who: team_manager
-            say: "お噂はかねがね。今日からよろしくお願いします、{manager}監督。"
+            say: "{manager}監督ですよね！待ってました。今日からよろしくお願いします。"
           - who: team_manager
             say: "部員の名簿と、去年のスコアブックは机の上にまとめておきました。"
           - who: manager
             say: "助かる。"
           - who: narration
-            say: "名簿の最後のページに、付箋で「新しい監督へ」と書いてあった。"
+            say: "名簿の最後のページに、付箋で「新しい監督へ。部室の鍵、閉めるときだけ固いです」と書いてあった。"
       - lines:
           - who: narration
             say: "グラウンドに入ると、ノックの音がぴたりと止んだ。"
           - who: team_manager
-            say: "全員、集合！ 新しい監督がいらっしゃいました！"
+            say: "全員、集合！新しい監督がいらっしゃいました！"
           - who: team_manager
-            say: "お噂はかねがね、です。みんな、ちょっと緊張してます。"
+            say: "みんな、ちょっと緊張してます。私もです。"
           - who: player
             say: "どんな練習するんだろうな。"
           - who: narration
@@ -2615,7 +2640,7 @@ events:
     variants:
       - lines:
           - who: team_manager
-            say: "監督、いよいよ公式戦です！ 大会の流れを説明しますね。"
+            say: "監督、いよいよ公式戦です！大会の流れを説明しますね。"
           - who: team_manager
             say: "大会中は週ではなく1日ずつ進みます。試合の日が来たら、試合をするか確認が出ます。"
           - who: team_manager
@@ -2703,7 +2728,7 @@ events:
     variants:
       - lines:
           - who: team_manager
-            say: "分かりました！ これからは説明なしでいきますね。困ったら、いつでも聞いてください。"
+            say: "分かりました！これからは説明なしでいきますね。困ったら、いつでも聞いてください。"
       - lines:
           - who: team_manager
             say: "了解です。もう口うるさく言いません。……たぶん。"
@@ -2736,19 +2761,19 @@ events:
       - requires_ob: true
         lines:
           - who: team_manager
-            say: "監督、後援会長さんが、商店街からも出してくださるそうです。十七年前のあの夏のポスターを、まだ店に貼っているからと。"
+            say: "監督、後援会長さんが、商店街からも出してくださるそうです。店先に応援のポスターを貼るからと。"
           - who: captain
-            say: "十七年も貼ってあるんですか。"
+            say: "もう刷ったんですか。"
           - who: team_manager
-            say: "今年、貼り替えるそうですよ。"
+            say: "今日、刷るそうですよ。"
       - requires_ob: true
         lines:
           - who: team_manager
             say: "監督、OBの方が封筒を置いていかれました。「私は補欠で終わりました。だから、行く奴の靴代くらいは出したい」と。"
           - who: manager
-            say: "必ず選手に届ける。"
+            say: "ありがたい。"
           - who: narration
-            say: "封筒には、背番号も何も書かれていなかった。"
+            say: "封筒の中の千円札は、向きがきっちり揃っていた。"
       - lines:
           - who: team_manager
             say: "監督、保護者会の皆さんが、お金を持ち寄ってくださいました。「子どもたちの遠征代に」と。"
@@ -2821,16 +2846,16 @@ events:
             say: "県大会の最終順位が貼り出された。{region}大会の出場校の欄に、うちの名前が入っている。"
           - who: player
             name: "二年生"
-            say: "……まだ試合があるんですか。"
+            say: "相手、どこが来るんですか。"
           - who: team_manager
-            say: "あります。{region}大会です。成績しだいで、春の{senbatsu}も見えてきます。"
+            say: "これから決まります。この大会の成績は、春の{senbatsu}の選考にもつながります。"
       - lines:
           - who: team_manager
             say: "やりましたね、監督！{region}大会の出場が決まりました！"
           - who: captain
-            say: "秋はここで終わりだと思ってました。"
+            say: "練習試合の予定、組み直しですね。"
           - who: team_manager
-            say: "県大会の順位で、次の大会に出られるんです。私も、今日はじめて表を最後まで読みました。"
+            say: "はい。この大会の成績は、春の{senbatsu}の選考にもつながります。"
 
   # 近畿の出場校決定戦に回るとき（issue #1846）。決定戦に回る理由と、勝てば地区大会へ出られることを知らせる。
   - id: regional_playoff
@@ -2852,7 +2877,7 @@ events:
             name: "二年生"
             say: "一発勝負、ですよね。"
           - who: team_manager
-            say: "はい。勝てば{region}大会です。お弁当、いつもより一個多く用意しますね。"
+            say: "はい。勝てば{region}大会です。一発勝負なので、験担ぎのカツサンドにします。"
 
   # 秋の地区大会に優勝して明治神宮大会へ進むとき（issue #1846）。呼び出し元（JinguEntry）が結果行を組む。
   - id: jingu_qualified
@@ -2969,7 +2994,7 @@ events:
           - who: narration
             say: "ベンチの片付けが終わっても、誰もすぐには動かなかった。"
           - who: team_manager
-            say: "監督、残念でしたね。でも、いい試合だったと思います。"
+            say: "監督、残念でしたね。今日のスコアブック、ちゃんと次に使いますから。"
           - who: captain
             say: "……そう言ってもらえると、少し楽です。"
       - lines:
@@ -2977,9 +3002,9 @@ events:
             say: "悔しいですね、監督。"
           - who: player
             name: "二年生"
-            say: "あと一本、出てれば……。"
+            say: "……明日から、また練習ですよね。"
           - who: team_manager
-            say: "その一本、私も打席で数えてました。ひとまず今日は、ちゃんと食べて寝ましょう。"
+            say: "はい。でも、ひとまず今日は、ちゃんと食べて寝ましょう。"
       - lines:
           - who: team_manager
             say: "監督、お疲れさまでした。残念でしたけど、今日のみんな、かっこよかったです。"
@@ -3047,7 +3072,7 @@ events:
           - who: team_manager
             say: "成績だけじゃなくて、長く出られていない学校も見てもらえる枠らしいです。"
           - who: captain
-            say: "……それ、もう少し早く教えてほしかったです。"
+            say: "……つまり、成績だけじゃ足りなかったってことですか。"
 
   - id: senbatsu_berth_donation
     kind: System
@@ -3073,11 +3098,11 @@ events:
             say: "選ばれた後輩に賭けたんでしょうね。"
       - lines:
           - who: team_manager
-            say: "監督、後援会長さんが、{senbatsu}出場を街の掲示板に貼ってくださったそうです。"
+            say: "後援会長さんが、{senbatsu}の遠征費にと商店街で集めてくださいました。"
           - who: captain
-            say: "もう貼ったんですか。"
+            say: "もう集まったんですか。"
           - who: team_manager
-            say: "気が早いですよね。でも「毎年これくらいでちょうどいい」だそうです。"
+            say: "気が早いですよね。掲示板にも、もう出場の紙が貼ってありました。"
       - lines:
           - who: team_manager
             say: "監督、保護者会の皆さんが、{senbatsu}の遠征費にと集めてくださいました。"
@@ -3104,7 +3129,7 @@ events:
           - who: manager
             say: "初戦はどこだ。"
           - who: team_manager
-            say: "去年の秋、県で当たった相手です。"
+            say: "まだ映像が手元にない学校です。今夜中に集めます。"
       - lines:
           - who: player
             say: "マネージャー、相手の映像ってもうありますか。"
@@ -3136,7 +3161,7 @@ events:
           - who: captain
             say: "悔しいです、正直。"
           - who: team_manager
-            say: "悔しいうちは伸びますよ。次の練習からです。"
+            say: "悔しいですね。次の練習、いつもより早く始めましょう。"
 
   # センバツの選考発表で、秋の地区大会に出ていない年（候補ですらない年）の短い場面（issue #1732）。
   # マネージャーのひとことだけ（監督には喋らせない）。そのあと観るだけのセンバツへ入る。結果行は出さない。
@@ -3176,27 +3201,27 @@ events:
       - hint: scold   # 素直: ガツンと言えば響くタイプ（issue #1599・オーナー決定2026-11-25の見せ方(b)）
         lines:
           - who: team_manager
-            say: "監督、{player} くんがまた練習の途中で消えました。今週3回目です。"
+            say: "監督、{player}くんがまた練習の途中で消えました。今週3回目です。"
           - who: player
             say: "さっき裏門のほうに走っていくの見ましたよ。めっちゃいいフォームで。"
           - who: team_manager
-            say: "その足、ベースランニングで使ってほしいんですけどね。{player} くん、ガツンと言えば響くタイプですし。"
+            say: "その足、ベースランニングで使ってほしいんですけどね。{player}くん、ガツンと言えば響くタイプですし。"
       - hint: listen  # 頑固: 頭ごなしに言うと意地になる・理由を聞いたほうが効くタイプ
         lines:
           - who: captain
-            say: "監督、{player} なんですけど、最近ずっと『腹が痛い』って言って帰るんです。"
+            say: "監督、{player}なんですけど、最近ずっと『腹が痛い』って言って帰るんです。"
           - who: captain
             say: "でも昨日、駅前のラーメン屋に並んでました。大盛りの食券握って。"
           - who: team_manager
-            say: "お腹、むしろ強いじゃないですか。……あいつ、頭ごなしに言うと余計意地になるんで、理由を聞いたほうが早いですよ。"
+            say: "お腹、むしろ強いじゃないですか。……{player}くん、頭ごなしに言うと余計意地になるんで、理由を聞いたほうが早いですよ。"
       - hint: captain  # 監督の話は右から左・主将の言うことだけは聞くタイプ
         lines:
           - who: narration
-            say: "全体練習の輪に {player} の姿が無い。ベンチにグラブだけが置いてある。"
+            say: "全体練習の輪に{player}の姿が無い。ベンチにグラブだけが置いてある。"
           - who: player
             say: "あいつ、グラブ置いとけば居ることになると思ってるんすよ。"
           - who: team_manager
-            say: "出席を取りたいのは、グラブじゃなくて本人なんですけどね。監督の話はスルーするのに、主将の一言には弱いんですよ、あいつ。"
+            say: "出席を取りたいのは、グラブじゃなくて本人なんですけどね。監督の話はスルーするのに、主将の一言には弱いんですよ、{player}くん。"
     choices:
       - stance: scold
         label: "呼び出して、きっちり叱る"
@@ -3214,7 +3239,7 @@ events:
             name: "{player}"
             say: "……すみませんでした。明日から、ちゃんと来ます。"
           - who: narration
-            say: "翌朝、{player} は誰よりも早くグラウンドにいた。トンボがけまで終わっていた。"
+            say: "翌朝、{player}は誰よりも早くグラウンドにいた。トンボがけまで終わっていた。"
           - who: team_manager
             say: "え、こわ。急にどうしたんですか。"
       - stance: scold
@@ -3226,7 +3251,7 @@ events:
             name: "{player}"
             say: "はいはい、分かりましたよ。"
           - who: narration
-            say: "返事だけは良かった。次の日、{player} は来なかった。"
+            say: "返事だけは良かった。次の日、{player}は来なかった。"
           - who: player
             say: "あいつ、部室で『めっちゃ怒られた』ってずっと言ってます。それだけ言って帰りました。"
           - who: team_manager
@@ -3240,9 +3265,9 @@ events:
             name: "{player}"
             say: "実は、バイトのシフトが勝手に増やされてて。店長に言えなくて……。"
           - who: team_manager
-            say: "それ、言えばいいだけじゃないですか！ 一緒に言いに行きましょう。"
+            say: "それ、言えばいいだけじゃないですか！一緒に言いに行きましょう。"
           - who: narration
-            say: "次の週から、{player} は最後まで練習に残るようになった。店長は意外と話の分かる人だった。"
+            say: "次の週から、{player}は最後まで練習に残るようになった。店長は意外と話の分かる人だった。"
       - stance: listen
         result: worsened
         effects:
@@ -3261,12 +3286,12 @@ events:
           trust: 2          # 監督への信頼（issue #1270 E1: 好転 +2／悪化 −2）
         lines:
           - who: captain
-            say: "おい {player}、明日から朝練は俺と行くぞ。家まで迎えに行くから。"
+            say: "おい{player}、明日から朝練は俺と行くぞ。家まで迎えに行くから。"
           - who: player
             name: "{player}"
             say: "え、家まで？ ちょっと怖いんですけど。"
           - who: narration
-            say: "主将は本当に毎朝迎えに来た。{player} はそれから一度もサボっていない。"
+            say: "主将は本当に毎朝迎えに来た。{player}はそれから一度もサボっていない。"
       - stance: captain
         result: worsened
         effects:
@@ -3295,30 +3320,30 @@ events:
       - hint: scold   # 素直: ガツンと言えば響くタイプ（issue #1599・オーナー決定2026-11-25の見せ方(b)）
         lines:
           - who: team_manager
-            say: "監督、1年の {other} くん、毎日 {player} くんのスパイクを磨かされてるみたいです。"
+            say: "監督、1年の{other}くん、毎日{player}くんのスパイクを磨かされてるみたいです。"
           - who: player
             name: "{other}"
             say: "いえ、自分は全然大丈夫です。磨くの、ちょっと楽しくなってきたんで。"
           - who: team_manager
-            say: "楽しくなっちゃダメなんですよ、それ。{player} くん、こういうのはガツンと叱られたら素直に反省するタイプですけどね。"
+            say: "楽しくなっちゃダメなんですよ、それ。{player}くん、こういうのはガツンと叱られたら素直に反省するタイプですけどね。"
       - hint: listen  # 頑固: 頭ごなしに言うと意地になる・理由を聞いたほうが効くタイプ
         lines:
           - who: player
             name: "{player}"
-            say: "監督、1年の {other} が、俺のことを先輩って呼ばないんですよ。"
+            say: "監督、1年の{other}が、俺のことを先輩って呼ばないんですよ。"
           - who: player
             name: "{other}"
-            say: "だって {player} さん、ノックで俺より捕ってないじゃないですか。"
+            say: "だって{player}さん、ノックで俺より捕ってないじゃないですか。"
           - who: captain
-            say: "どっちもやめろ。部室の酸素が薄くなる。……{player}、頭ごなしに言うと意地になるタイプだから、言い分を聞いてやったほうがいいぞ。"
+            say: "どっちもやめろ。部室の空気が悪くなる。……監督、{player}は頭ごなしに言うと意地になるんで、言い分を聞いてやってください。"
       - hint: captain  # 監督の話は右から左・主将の言うことだけは聞くタイプ
         lines:
           - who: narration
             say: "部室の冷蔵庫に紙が貼ってある。『2年生以上専用』。その下に小さく『1年も金出してます』。"
           - who: team_manager
-            say: "{player} くんと {other} くん、冷蔵庫の件で3日口きいてないです。"
-          - who: player
-            say: "麦茶ひとつでここまで揉めるの、うちくらいですよ。{player} くん、監督の話より主将の一声のほうが効くタイプですしね。"
+            say: "{player}くんと{other}くん、冷蔵庫の件で3日口きいてないです。"
+          - who: team_manager
+            say: "麦茶ひとつでここまで揉めるの、うちくらいですよ。{player}くん、監督の話より主将の一声のほうが効くタイプですしね。"
     choices:
       - stance: scold
         label: "二人まとめて叱る"
@@ -3362,7 +3387,7 @@ events:
         lines:
           - who: player
             name: "{other}"
-            say: "{player} さん、自分のこと嫌いなんだと思ってました。"
+            say: "{player}さん、自分のこと嫌いなんだと思ってました。"
           - who: player
             name: "{player}"
             say: "いや、お前がうまいから焦ってただけだって。言わせんなよ。"
@@ -3427,39 +3452,39 @@ events:
       - hint: scold   # 素直: ガツンと言えば響くタイプ（issue #1599・オーナー決定2026-11-25の見せ方(b)）
         lines:
           - who: narration
-            say: "紅白戦の7回、一死三塁。サインはスクイズ。{player} はフルスイングで空振りした。"
+            say: "紅白戦の7回、一死三塁。サインはスクイズ。{player}はフルスイングで空振りした。"
           - who: player
             name: "{other}"
-            say: "なんで振るんだよ！ バントのサイン出てただろ！"
+            say: "なんで振るんだよ！バントのサイン出てただろ！"
           - who: player
             name: "{player}"
             say: "いや、来た球がホームランの球だったから。"
           - who: team_manager
-            say: "ホームランの球って、何色なんですかね。{player} くん、こう見えてガツンと言われたら素直に直すタイプですよ。"
+            say: "ホームランの球って、何色なんですかね。{player}くん、こう見えてガツンと言われたら素直に直すタイプですよ。"
       - hint: listen  # 頑固・目立ちたがり: 頭ごなしに言うと意地になる・理由を聞いたほうが効くタイプ
         lines:
           - who: player
             name: "{other}"
-            say: "監督、{player} がまた『俺が決める』って、走者いるのに初球から大振りしたんです。"
+            say: "監督、{player}がまた『俺が決める』って、走者いるのに初球から大振りしたんです。"
           - who: player
             name: "{player}"
             say: "でも当たってたら、今ごろ俺ヒーローですよ。"
           - who: player
             name: "{other}"
-            say: "当たってないだろ！……{player} は頭ごなしに注意すると余計意固地になるんで、ちゃんと言い分を聞いてやってください。"
+            say: "当たってないだろ！……{player}は頭ごなしに注意すると余計意固地になるんで、ちゃんと言い分を聞いてやってください。"
       - hint: captain  # 監督の話は右から左・主将の言うことだけは聞くタイプ
         lines:
           - who: team_manager
-            say: "練習試合のあと、{other} くんが {player} くんの打席にずっと文句言ってます。"
+            say: "練習試合のあと、{other}くんが{player}くんの打席にずっと文句言ってます。"
           - who: player
-            say: "{player} のやつ、ベンチで『次の打席、見とけよ』って言ってからの三球三振でした。"
+            say: "{player}のやつ、ベンチで『次の打席、見とけよ』って言ってからの三球三振でした。"
           - who: team_manager
-            say: "見とけって言われたので、ちゃんと見ました。{player} くん、監督の言葉はスルーするのに主将の一言には弱いんですよね。"
+            say: "見とけって言われたので、ちゃんと見ました。{player}くん、監督の言葉はスルーするのに主将の一言には弱いんですよね。"
     choices:
       - stance: scold
-        label: "{player} を呼んで叱る"
+        label: "{player}を呼んで叱る"
       - stance: listen
-        label: "{player} の言い分を聞く"
+        label: "{player}の言い分を聞く"
       - stance: captain
         label: "主将に任せる"
     outcomes:
@@ -3472,7 +3497,7 @@ events:
             name: "{player}"
             say: "はい。次からサイン、ちゃんと見ます。"
           - who: narration
-            say: "次の紅白戦、{player} は送りバントをきっちり決めた。ベンチに戻ると、ちょっとだけ照れていた。"
+            say: "次の紅白戦、{player}は送りバントをきっちり決めた。ベンチに戻ると、ちょっとだけ照れていた。"
           - who: player
             name: "{other}"
             say: "やればできるじゃん。"
@@ -3485,7 +3510,7 @@ events:
             name: "{player}"
             say: "打てばいいんでしょ、打てば。"
           - who: narration
-            say: "{player} はその日から、さらに大きく振るようになった。"
+            say: "{player}はその日から、さらに大きく振るようになった。"
           - who: player
             name: "{other}"
             say: "悪化してるじゃん……。"
@@ -3506,7 +3531,7 @@ events:
           - who: team_manager
             say: "すみません、冗談のつもりでした。"
           - who: narration
-            say: "誤解が解けて、{player} のスイングは少しだけコンパクトになった。"
+            say: "誤解が解けて、{player}のスイングは少しだけコンパクトになった。"
       - stance: listen
         result: worsened
         effects:
@@ -3533,7 +3558,7 @@ events:
           - who: captain
             say: "だろ。昨日の夜、考えてきた。"
           - who: narration
-            say: "{player} と {other} は、次の打順の相談をしながら帰っていった。"
+            say: "{player}と{other}は、次の打順の相談をしながら帰っていった。"
       - stance: captain
         result: worsened
         effects:
