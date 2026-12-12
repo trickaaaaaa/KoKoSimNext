@@ -6548,6 +6548,23 @@ namespace KokoSim.Unity.Match
         /// <summary>見かけ倍率の上限（全景で巨大な棒にならないための歯止め）。</summary>
         private const float ErrorMarkMaxScaleGain = 6f;
 
+        /// <summary>
+        /// 時刻 t に球が内野手のグラブの下を抜けたトンネルか（issue #2285）。engine は送球でない区間の終端に
+        /// 「捕り損ねる野手」（MissedBy）を載せてトンネルを表す（区間は捕球点＝抜かれる瞬間で切れている）。
+        /// </summary>
+        private static bool IsTunnelAt(PlaybackPlay play, float t)
+        {
+            if (play?.Ball == null) return false;
+            foreach (var seg in play.Ball)
+            {
+                if (!seg.MissedBy.HasValue) continue;
+                bool isThrow = seg is EndpointBallSegment eb ? eb.Kind == BallSegmentKind.Throw : seg is ThrowSegment;
+                if (isThrow) continue;
+                if (Mathf.Abs((float)(seg.T0 + seg.MissAfter) - t) < 0.05f) return true;
+            }
+            return false;
+        }
+
         /// <summary>このプレーのエラー確定時刻と「エラーした野手」を控える（BeginFieldPlay から）。</summary>
         private void PlanErrorMark(PlaybackPlay play)
         {
@@ -6586,7 +6603,9 @@ namespace KokoSim.Unity.Match
             // これより後の「打者が一塁でセーフになった瞬間」に出る（issue #806）＝「！」→「エラー」の順。
             // ⚠ ここより上の「誰がエラーしたか」の特定は**物理時刻**で行う（弾きロールの T0 は物理時刻）＝
             // 遅らせるのは特定が終わった後。以降の据え枠・カメラ窓・カット遅延はみな遅延後の時刻に乗る
-            if (!float.IsPositiveInfinity(_errorMarkAt))
+            // トンネル（issue #2285）は遅らせない＝球がグラブの下を抜けた瞬間に「！」を出す（オーナー指示 2026-12-12）。
+            // 抜かれた野手は構えたまま振り返るだけなので、遅らせると「抜けた後しばらくして出る」絵になる
+            if (!float.IsPositiveInfinity(_errorMarkAt) && !IsTunnelAt(play, _errorMarkAt))
                 _errorMarkAt += (float)PlaybackEvaluator.ErrorMarkDelaySeconds;
 
             // マーク窓の据え枠を前計算する（ComputeFieldFrame が窓の間これに据える）。

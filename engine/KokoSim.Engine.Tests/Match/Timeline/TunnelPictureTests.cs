@@ -13,7 +13,7 @@ namespace KokoSim.Engine.Tests.Match.Timeline;
 /// <summary>
 /// トンネルの絵（issue #2285・表示専用）。オーナーの体感「横に動いて打球に触れるか触れないかのところで後ろへ逸らし、
 /// 『ヒットか？』と思うとエラーと出る」への手当て: 抜かれる内野手は球より先に捕球点（球の線の上）へ着いて構え、
-/// 球は抜かれた瞬間（エラーの時刻）にちょうどその点を通り、抜かれた後に振り返って数歩追う。
+/// 球は抜かれた瞬間（エラーの時刻）にちょうどその点を通り、抜かれた後は追わずにその場で振り返る（オーナー指示 2026-12-12）。
 /// </summary>
 public sealed class TunnelPictureTests
 {
@@ -80,18 +80,17 @@ public sealed class TunnelPictureTests
     }
 
     [Fact]
-    public void AfterBeingBeaten_TheInfielderTurnsAndFollowsTheBall()
+    public void AfterBeingBeaten_TheInfielderStaysAndOnlyTurns()
     {
         var p = Grounder(AlwaysTunnel, -18.0);
         var tl = Build(p);
         var errT = Assert.Single(tl.Judgements, j => j.Kind == JudgementKind.Error).T;
         var role = p.ErrorFielderRole!.Value;
-        var follow = tl.Moves.Where(m => m.Role == role && m.T0 > errT).OrderBy(m => m.T0).First();
-        // 球の行く方（本塁から遠ざかる向き）へ動く
-        var cx = p.ClosestApproachX!.Value; var cz = p.ClosestApproachZ!.Value;
-        Assert.True(follow.To.X * follow.To.X + follow.To.Z * follow.To.Z > cx * cx + cz * cz,
-            "抜かれた後に球の行く方へ動いていない");
-        Assert.Equal(FielderTask.Chase, follow.Task);
+        var after = tl.Moves.Where(m => m.Role == role && m.T0 > errT - 1e-6).ToList();
+        // 追わない（球の行く方へ走る Chase のレッグを積まない）。振り返りは 3D の向きだけで出す
+        Assert.DoesNotContain(after, m => m.Task == FielderTask.Chase);
+        // 抜かれた直後は構えたまま留まる（次の役割へ動き出すのは振り返りの間を置いてから）
+        Assert.All(after, m => Assert.True(m.T0 >= errT + 0.3 - 1e-6, $"抜かれた直後に動き出した: T0={m.T0:F2} err={errT:F2}"));
     }
 
     [Fact]

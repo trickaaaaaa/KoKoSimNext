@@ -4268,8 +4268,9 @@ public static partial class TimelineBuilder
     /// <summary>トンネルで抜かれた内野手が、球が通ってから振り返って動き出すまで[s]（issue #2285・表示専用）。</summary>
     private const double TunnelTurnSeconds = 0.3;
 
-    /// <summary>トンネルで抜かれた内野手が球の行く方へ追う距離[m]（数歩。0＝その場で振り返るだけ・issue #2285・表示専用）。</summary>
-    private const double TunnelFollowM = 2.5;
+    /// <summary>トンネルで抜かれた内野手が球の行く方へ追う距離[m]（0＝その場で振り返るだけ・issue #2285・表示専用）。
+    /// オーナー指示（2026-12-12）で追わずに振り返るだけ＝止まっている野手が生きている球の方を向く既存の処理に任せる。</summary>
+    private const double TunnelFollowM = 0.0;
 
     /// <summary>トンネルで抜かれた内野手が数歩追う速さ[m/s]（走りの収録の下の段・issue #2285・表示専用）。</summary>
     private const double TunnelFollowMps = 4.0;
