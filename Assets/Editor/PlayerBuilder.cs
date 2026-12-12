@@ -46,7 +46,7 @@ namespace KokoSim.EditorTools
         // Resources 配下は参照の有無に関係なく全部ビルドに入るため、ビルドの間だけ名前の末尾に ~ を付けて
         // Unity から見えなくし、終わったら必ず戻す（.meta ごと動かすので GUID は変わらず、戻した後の再読み込みは
         // 取り込みキャッシュから復元される）。
-        // ブラウザ体験版（WebDemoBuild）も同じ表・同じ隠し方を使う。
+        // ブラウザ体験版（WebDemoBuild）も同じ表・同じ隠し方を使う（ブラウザ版だけで外すものは WebDemoBuild.WebExcludedResourceDirs）。
         internal static readonly string[] DemoExcludedResourceDirs =
         {
         };
