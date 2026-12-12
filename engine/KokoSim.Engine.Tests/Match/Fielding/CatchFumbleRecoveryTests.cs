@@ -42,9 +42,9 @@ public sealed class CatchFumbleRecoveryTests
         // ErrorBaseProb=1.0・TunnelShareProb=0・ErrorMaxProb=1.0＝毎回Catchエラーを引かせ、
         // 回収レースの効果だけを測る。
         var tiny = new FieldingCoefficients
-            { ErrorBaseProb = 1.0, ErrorMaxProb = 1.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 0.01 };
+            { ErrorBaseProb = 1.0, ErrorMaxProb = 1.0, CatchErrorLateralSlope = 0.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 0.01 };
         var huge = new FieldingCoefficients
-            { ErrorBaseProb = 1.0, ErrorMaxProb = 1.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 500.0 };
+            { ErrorBaseProb = 1.0, ErrorMaxProb = 1.0, CatchErrorLateralSlope = 0.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 500.0 };
         var tinyRate = ErrorRate(tiny);
         var hugeRate = ErrorRate(huge);
         Assert.True(tinyRate < hugeRate, $"こぼれ幅が小さいのに失策率が下がっていない: tiny={tinyRate:F3} huge={hugeRate:F3}");
@@ -55,7 +55,7 @@ public sealed class CatchFumbleRecoveryTests
     {
         // こぼれ幅が極端に大きければ拾い直しは絶対に間に合わない＝従来の二値モデル（捕球エラー=即失策）へ縮退する。
         var coeff = new FieldingCoefficients
-            { ErrorBaseProb = 1.0, ErrorMaxProb = 1.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 20000.0 };
+            { ErrorBaseProb = 1.0, ErrorMaxProb = 1.0, CatchErrorLateralSlope = 0.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 20000.0 };
         var rate = ErrorRate(coeff, trials: 2000);
         Assert.True(rate > 0.80, $"こぼれ幅が極端に大きいのに失策率が下がりすぎている: {rate:F3}");
     }
@@ -65,7 +65,7 @@ public sealed class CatchFumbleRecoveryTests
     {
         // こぼれ幅が小さければ一部の打席はアウトに戻り、絵の入力（RecoveredCatchScatterM/OutSeconds）を持つ。
         var coeff = new FieldingCoefficients
-            { ErrorBaseProb = 1.0, ErrorMaxProb = 1.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 0.01 };
+            { ErrorBaseProb = 1.0, ErrorMaxProb = 1.0, CatchErrorLateralSlope = 0.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 0.01 };
         var recoveredAny = false;
         for (ulong seed = 1; seed <= 500; seed++)
         {

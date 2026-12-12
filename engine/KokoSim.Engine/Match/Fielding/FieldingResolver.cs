@@ -669,9 +669,14 @@ public static class FieldingResolver
             {
                 // 送球が間に合う → アウト。捕球ロール(Catching＋イレギュラー加算)→送球ロール(ThrowAccuracy)の
                 // 2段階失策（Issue #37/#63, design-14 P1-6b）。失策ロールは実捕球点の野手で引く（Issue #261）。
+                var lateralM = LateralOffsetM(infielder.Location, catchPoint);
+                var ballSpeedMps = path.HorizontalSpeedAt(fieldTimeRaw);
                 var (result, errorKind) = MaybeInfieldError(
                     fielders, infielder, coeff, rng, errorBonus, throwAccuracy, firstThrowScatter, unassistedPutout,
-                    tunnelLateralM: LateralOffsetM(infielder.Location, catchPoint));
+                    tunnelLateralM: lateralM,
+                    rangeFactor: CatchErrorRangeFactor(coeff, lateralM, ballSpeedMps));
+                CatchErrorProbe.Observe(infielder.Position, lateralM, (catchPoint - infielder.Location).Length, ballSpeedMps,
+                    errorKind is FieldingErrorKind.Catch or FieldingErrorKind.Tunnel);
                 double? recoveredScatterM = null, recoveredOutSeconds = null, wildScatterM = null;
                 double? recoveredCatchScatterM = null, recoveredCatchOutSeconds = null;
                 double? catchErrorScatterM = null, catchErrorReadyAtSeconds = null, catchErrorHandlingSeconds = null;
@@ -1644,7 +1649,7 @@ public static class FieldingResolver
     /// <summary>捕球エラー（Catching）ロール。実際に捕った野手 <paramref name="f"/> の Catching で引く（issue #985）。rng を1回消費（守備力連動, issue #123）。
     /// extraProb はイレギュラーバウンド等の失策確率への加算（Issue #63・既定0で恒等）。</summary>
     private static bool CatchErrorOccurs(
-        Fielder f, FieldingCoefficients coeff, IRandomSource rng, double extraProb = 0.0)
+        Fielder f, FieldingCoefficients coeff, IRandomSource rng, double extraProb = 0.0, double rangeFactor = 1.0)
     {
         // 守備力連動は非対称: 平均(50)より下（弱小）は急傾斜で大量失策へ、上（精鋭）は緩傾斜で
         // 「守備を上げるほど失策が減る」勾配を残す（下限へ潰さない, issue #123）。
@@ -1653,8 +1658,20 @@ public static class FieldingResolver
         // 守備（手さばき）の倍率（issue #1685）: 下手な内野手ほど握り損ね・お手玉が増える。守備50で×1.0。
         // 以前はもたつき（指数分布）の守備伸縮とお手玉のしきい値がこの差を作っていた。
         var handling = f.Attributes.FieldingFactor(coeff.CatchErrorFieldingSlope, coeff.CatchErrorFieldingFactorMin);
-        var errProb = (coeff.ErrorBaseProb - catchingDelta * slope) * handling + extraProb;
+        var errProb = (coeff.ErrorBaseProb - catchingDelta * slope) * handling * rangeFactor + extraProb;
         return MathUtil.Chance(MathUtil.Clamp(errProb, coeff.ErrorMinProb, coeff.ErrorMaxProb), rng);
+    }
+
+    /// <summary>
+    /// 内野ゴロの捕球の難しさの倍率（issue #2286）。横へ大きく動いた打球・速い打球ほど捕り損ねやすい。
+    /// 係数が0（既定）なら常に1＝今までと同じ。乱数を引かない純関数。
+    /// </summary>
+    internal static double CatchErrorRangeFactor(FieldingCoefficients coeff, double lateralM, double ballSpeedMps)
+    {
+        if (coeff.CatchErrorLateralSlope == 0.0 && coeff.CatchErrorSpeedSlope == 0.0) return 1.0;
+        var f = 1.0 + coeff.CatchErrorLateralSlope * (lateralM - coeff.CatchErrorLateralRefM)
+                    + coeff.CatchErrorSpeedSlope * (ballSpeedMps - coeff.CatchErrorSpeedRefMps);
+        return MathUtil.Clamp(f, coeff.CatchErrorRangeFactorMin, coeff.CatchErrorRangeFactorMax);
     }
 
     /// <summary>
@@ -1717,9 +1734,10 @@ public static class FieldingResolver
     private static (BattedBallResult Result, FieldingErrorKind? ErrorKind) MaybeInfieldError(
         IReadOnlyList<Fielder> fielders, Fielder infielder,
         FieldingCoefficients coeff, IRandomSource rng, double extraProb = 0.0, int? throwAccuracy = null,
-        ThrowScatterModel.Scatter? throwScatter = null, bool unassistedPutout = false, double tunnelLateralM = 0.0)
+        ThrowScatterModel.Scatter? throwScatter = null, bool unassistedPutout = false, double tunnelLateralM = 0.0,
+        double rangeFactor = 1.0)
     {
-        if (CatchErrorOccurs(infielder, coeff, rng, extraProb))
+        if (CatchErrorOccurs(infielder, coeff, rng, extraProb, rangeFactor))
         {
             // 捕球エラーの内訳（issue #632）: 一定割合は股・脇を抜けて外野へ行く＝トンネル。
             // 失策の総数は変えない（お手玉が減ってトンネルが増える）＝#123/#532 の失策率校正を保つ。

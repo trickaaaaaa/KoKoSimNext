@@ -285,7 +285,7 @@ public sealed record FieldingCoefficients
     /// 間に合わない」捕球ミスで起きる形へ作り直した。拾い直しに拾い上げの間（<see cref="CatchFumblePickupSeconds"/>）を
     /// 足したうえで、按分（捕球側48%）を保つ水準まで上げた。トンネルは内訳なので <see cref="TunnelShareProb"/> を下げて
     /// 件数を保った。実測（2000試合×seed 42）: 失策 2.97→2.49/試合・捕球側48.4%/悪送球33.2%/受け手18.4%。</summary>
-    public double ErrorBaseProb { get; init; } = 0.085;
+    public double ErrorBaseProb { get; init; } = 0.082;
     /// <summary>捕球(Catching−50)あたりのエラー変化（守備が平均より低い側＝弱小の傾き）。急にして弱小同士を大量失策に。</summary>
     public double ErrorCatchingSlope { get; init; } = 0.0065;
     /// <summary>守備が平均(50)より高い側の傾き（弱小側 ErrorCatchingSlope と非対称）。緩くして精鋭側に
@@ -776,6 +776,26 @@ public sealed record FieldingCoefficients
 
     /// <summary>イレギュラーバウンドで処理する打球のエラー確率への加算。</summary>
     public double ErrorIrregularBonus { get; init; } = 0.10;
+
+    // --- 内野ゴロの捕球エラーの難しさ（issue #2286・2026-12-12 オーナー決定 案1＝横ずれだけ） ---
+    /// <summary>
+    /// 横ずれ（野手の初期位置→打球の線）1mあたりの捕球エラーの倍率の増え方（基準 <see cref="CatchErrorLateralRefM"/> からの差に掛ける）。
+    /// 0.15＝正面（0〜1m）で約0.6倍・6m以上で約1.6倍（実測: エラー率 5.9%〜14.6%）。以前は横ずれによらず9〜10%で一定だった。
+    /// 総数は <see cref="ErrorBaseProb"/> を割り戻して保つ（0.085→0.082）。
+    /// </summary>
+    public double CatchErrorLateralSlope { get; init; } = 0.15;
+    /// <summary>倍率が1になる横ずれ[m]（内野ゴロのアウトの中央値付近）。</summary>
+    public double CatchErrorLateralRefM { get; init; } = 2.9;
+    /// <summary>
+    /// 打球の速さ1m/sあたりの捕球エラーの倍率の増え方（基準 <see cref="CatchErrorSpeedRefMps"/> からの差に掛ける）。0＝使わない（案2は不採用：
+    /// 大きく横へ動いて捕る打球は捕るころには遅く、狙いと逆の向きが混ざった）。測り直し用に口だけ残す（Balance <c>catch-error-range</c>）。
+    /// </summary>
+    public double CatchErrorSpeedSlope { get; init; } = 0.0;
+    /// <summary>倍率が1になる捕球時の打球の速さ[m/s]。</summary>
+    public double CatchErrorSpeedRefMps { get; init; } = 15.0;
+    /// <summary>難しさの倍率の下限・上限。</summary>
+    public double CatchErrorRangeFactorMin { get; init; } = 0.3;
+    public double CatchErrorRangeFactorMax { get; init; } = 3.0;
 
     // --- 通り道のライナー捕球（issue #1135） ---
     // 従来は空中捕球（isFly）を着地点だけで判定していた。遊撃手の胸の高さを通って外野へ落ちる
