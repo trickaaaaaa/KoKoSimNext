@@ -1054,6 +1054,40 @@ public sealed class SaveCodecTests
         Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
     }
 
+    // ===== 春季地区大会: 開幕週待ちの控え（issue #2300・版数は上げない） =====
+
+    [Fact]
+    public void PendingSpringRegionalOpeningField_RoundTrips()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        state.PendingSpringRegionalOpeningFieldIds = new List<int> { -1, 100, 200 };
+        state.PendingSpringRegionalOpeningTitle = "2026年 春季近畿大会";
+        state.PendingSpringRegionalOpeningYearIndex = 1;
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
+
+        Assert.Equal(new List<int> { -1, 100, 200 }, s.PendingSpringRegionalOpeningFieldIds);
+        Assert.Equal("2026年 春季近畿大会", s.PendingSpringRegionalOpeningTitle);
+        Assert.Equal(1, s.PendingSpringRegionalOpeningYearIndex);
+    }
+
+    [Fact]
+    public void SaveWithoutPendingSpringRegionalOpeningFields_ReadsAsNoPending()
+    {
+        var json = SaveCodec.Serialize(SaveTestFixtures.BuildRichState());
+        var start = json.IndexOf(",\"pendingSpringRegionalOpeningFieldIds\":", System.StringComparison.Ordinal);
+        Assert.True(start >= 0, "pendingSpringRegionalOpeningFieldIds が直列化されていない");
+        var end = json.IndexOf(",\"lastPrefChampionId\":", System.StringComparison.Ordinal);
+        Assert.True(end > start, "lastPrefChampionId が春の開幕待ちの後に居ない");
+        var old = json.Remove(start, end - start);
+        Assert.DoesNotContain("\"pendingSpringRegionalOpeningTitle\"", old);
+
+        Assert.True(SaveCodec.TryDeserialize(old, out var s, out var err), err);
+        Assert.Empty(s.PendingSpringRegionalOpeningFieldIds);
+        Assert.Equal("", s.PendingSpringRegionalOpeningTitle);
+        Assert.Equal(0, s.PendingSpringRegionalOpeningYearIndex);
+        Assert.Equal(1, s.ManagerLastGrownYear);   // 他の項目は素通りで読めている
+    }
+
     [Fact]
     public void AutumnLossMarginsAndMatches_RoundTrip_AndOldSavesReadEmpty()
     {

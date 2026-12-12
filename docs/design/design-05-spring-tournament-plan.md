@@ -39,6 +39,11 @@ design-03 §2 の年間カレンダー表はすでに「4〜5月 春季大会」
   `Regional`/`Jingu` と同じ理由（design-05 §1.1a/§1.5b）＝暦に開幕週を作ると後続の固定週と衝突しうる。
   春は幸い週2〜週12の間に他の固定アンカーが無いので衝突のリスク自体は低いが、**対称性を取るため同じ
   「後始末から即座連鎖」方式に揃える**（実装の型をRegionalEntry/JinguEntryと合わせられる・新規の型を増やさない）。
+  - **改訂（issue #2300・2026-12-12）**: 秋の地区大会が #1847 で「間隔が空けば通常モードへ戻し、開幕日が入る週に入る」
+    方式に変わったのに合わせ、春も同じにした。県大会の後始末で出場校を確定し、開幕日（`spring_regional_open_month/day`
+    ＝既定5月17日）まで1週以上空くときは `GameSession.PendingSpringRegionalOpening*` に控え（セーブに載る）、
+    開幕週に `SpringRegionalEntry.OpenIfPending`（`GameClock` の週送りフック）で入る。即座に連鎖すると、
+    4月の県大会の直後に日付が5月17日へ飛び、間の練習・イベントの週が消えていた。
 - 県大会自体が消費する週数は既存の `TournamentSchedule`（県の出場校数で5〜9ラウンド・最大21日=3週、
   design-05 §1.2）をそのまま使う。最大想定（神奈川・東京級）でも 週2+3=週5 で収まり、地区大会の連鎖分を
   積んでも6月（週9）に入る前に収まる見込み（県大会よりずっと小さい地区大会がさらに日数を使うため、
@@ -64,7 +69,7 @@ public enum TournamentKind
 {
     Summer, Autumn, SummerKoshien, Regional, Jingu, SenbatsuKoshien, AutumnDistrict,
     Spring,         // 春季県大会
-    SpringRegional, // 春季地区大会（県大会の後始末から即座連鎖・暦の週を持たない）
+    SpringRegional, // 春季地区大会（県大会の後始末で出場校を確定・開幕週まで控える＝issue #2300）
 }
 ```
 

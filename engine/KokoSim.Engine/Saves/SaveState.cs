@@ -377,6 +377,19 @@ public sealed class SaveState
     /// </summary>
     public List<int> PendingJinguOpeningMyRegionPlacementIds { get; set; } = new();
 
+    /// <summary>
+    /// 開幕週待ちの春季地区大会の出場校の校ID（issue #2300）。<see cref="PendingRegionalOpeningFieldIds"/> の春版
+    /// （春季県大会の後始末で確定・開幕日＝既定5月17日の入る暦週まで控える）。空＝控えなし。
+    /// 版数は上げない：読み込みは Has 分岐で、項目が無い旧セーブは「控えなし」と同じに読む。
+    /// </summary>
+    public List<int> PendingSpringRegionalOpeningFieldIds { get; set; } = new();
+
+    /// <summary>控えている春季地区大会の大会名（表示用・issue #2300）。</summary>
+    public string PendingSpringRegionalOpeningTitle { get; set; } = "";
+
+    /// <summary>控えている春季地区大会の確定時点の年度（issue #2300）。</summary>
+    public int PendingSpringRegionalOpeningYearIndex { get; set; }
+
     // --- 大会連鎖の中継値（v19。夏: 県大会→甲子園／秋: 県大会→地区大会→明治神宮→センバツ選考） ---
     //
     // 連鎖の後段は必ずこれらを読む（例: MyRegionPlacementIds が null だとセンバツ選考が丸ごと飛ぶ）。

@@ -85,6 +85,7 @@ namespace KokoSim.Unity.Shell
                    || IsSenbatsuOpenWeek(w)
                    || IsRegionalOpenWeek(w)
                    || IsJinguOpenWeek(w)
+                   || IsSpringRegionalOpenWeek(w)
                    || Calendar.IsWinterGrowthNodeWeek(w)
                    || CaptainSelector.IsNewTeamStartWeek(w, Calendar)
                    || SpectatedRoundsDueNextWeek();
@@ -121,6 +122,10 @@ namespace KokoSim.Unity.Shell
 
         private static bool IsJinguOpenWeek(int week)
             => week == TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.Jingu);
+
+        /// <summary>春季地区大会の開幕週か（issue #2300）。開幕日（既定5月17日）が入る暦週。秋の地区大会と同じ判定。</summary>
+        private static bool IsSpringRegionalOpenWeek(int week)
+            => week == TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.SpringRegional);
 
         /// <summary>週インデックスの加算だけ（遷移フックなし）。</summary>
         private static void Step(int delta)
@@ -222,6 +227,10 @@ namespace KokoSim.Unity.Shell
                 RegionalEntry.OpenIfPending();
             if (IsJinguOpenWeek(Week) && GameSession.Current.Mode == GameMode.Normal)
                 JinguEntry.OpenIfPending();
+            // 春季地区大会の開幕（issue #2300）。春季県大会の後始末で控えた出場校を、開幕日（既定5月17日）が入る
+            // 暦週になったら大会へ入れる。秋と同じく固定行事のフックより下に置く。
+            if (IsSpringRegionalOpenWeek(Week) && GameSession.Current.Mode == GameMode.Normal)
+                SpringRegionalEntry.OpenIfPending();
 
             // AI校の節目成長・冬明け（issue #843・Phase C）。4月の年度替わりより前に、夏の節目で翌夏に向けて
             // 積んだ成長予算（PendingBudget）を使い切る（issue #1058）。センバツ選考発表と同週（上の
@@ -344,6 +353,9 @@ namespace KokoSim.Unity.Shell
                 if (GameSession.Current.PendingJinguOpeningHasManager)
                     return (TournamentKind.Jingu, Math.Max(0,
                         TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.Jingu) - Week));
+                if (GameSession.Current.PendingSpringRegionalOpeningHasManager)
+                    return (TournamentKind.SpringRegional, Math.Max(0,
+                        TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.SpringRegional) - Week));
                 return Calendar.NextTournament(Week, GameSession.Current.EnteredUpcomingKinds,
                     GameSession.Current.SpringDeclinedThisYear);
             }

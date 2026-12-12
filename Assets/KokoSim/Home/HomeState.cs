@@ -1375,8 +1375,9 @@ namespace KokoSim.Unity.Home
                     KokoSim.Unity.Shell.RegionalEntry.EnterJinguAfterRegionalTournament(w.Kind);
                 KokoSim.Unity.Shell.JinguEntry.EnterSenbatsuAfterJinguTournament(w.Kind);
 
-                // 春季県大会の直後は、出場枠に入っていれば春季地区大会へ即座連鎖する（春季大会③・issue #1814）。
-                // 全国大会は無い＝地区大会が春の最後（暦の開幕週を作らない・秋の地区大会と同じ理由）。
+                // 春季県大会の直後は、出場枠に入っていれば春季地区大会の出場校を確定する（春季大会③・issue #1814）。
+                // 開幕日まで間が空くときは通常モードへ戻して開幕週まで控える（秋の地区大会と同じ・issue #2300）。
+                // 全国大会は無い＝地区大会が春の最後。
                 KokoSim.Unity.Shell.SpringRegionalEntry.EnterAfterPrefectureTournament(w.Kind);
             }
         }

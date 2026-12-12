@@ -12,7 +12,9 @@ namespace KokoSim.Unity.Shell
     /// <summary>
     /// 春季地区大会（issue #1814・計画書 design-05-spring-tournament-plan §2.2）への遷移。<see cref="RegionalEntry"/> の春版で、
     /// 春季県大会の後始末（<c>HomeState.DismissResult</c>）が <see cref="EnterAfterPrefectureTournament"/> を呼んだ時点で
-    /// 暦の週を待たずに連鎖する（春の地区大会は暦の週を持たない）。全国大会・神宮は無い＝地区大会が春の最後。
+    /// 出場校を確定する。開幕日（既定5月17日）まで1週以上空くときは通常モードへ戻して控え、開幕日が入る暦週に
+    /// <see cref="OpenIfPending"/>（<see cref="GameClock"/> の週送りフック）で大会へ入る（秋の地区大会 #1847 と同じ形・issue #2300）。
+    /// 空かないとき（日程を詰めた設定）は従来どおりその場で入る。全国大会・神宮は無い＝地区大会が春の最後。
     ///
     /// <para>自校が県大会で出場枠（<c>data/spring-regional-tournaments.yaml</c> の県ごとの枠）に入ったときだけ対話で入る。
     /// 枠外なら地区大会は開かない（秋と違い後に続く大会・選考が無く、解いても使い道が無いので同期解決もしない）。
@@ -24,6 +26,7 @@ namespace KokoSim.Unity.Shell
     public static class SpringRegionalEntry
     {
         private static readonly NationCoefficients NationCoeff = new NationCoefficients();
+        private static readonly SeasonCalendar Cal = new SeasonCalendar();
         private const int ManagerSchoolId = -1;
 
         /// <summary>春季県大会が終わった直後に呼ぶ。<b>春季県大会以外・自校非対話モードなら何もしない</b>。</summary>
@@ -61,8 +64,50 @@ namespace KokoSim.Unity.Shell
                 return false;
             }
 
-            var manager = RegionalEntry.ManagerSchool();
             var title = Title(myRegion, yearIndex);
+
+            // 開幕日までの間隔が1週以上空くときは、即座に連鎖せず通常モードへ戻し、開幕日が入る暦週まで控える
+            // （出場校は確定済み＝開幕時に乱数を引き直さない。秋の地区大会と同じ・issue #2300）。
+            if (TournamentDate.GapWeeksBeforeOpening(
+                    TournamentEntry.Schedule, Cal, TournamentKind.SpringRegional, GameClock.Week) >= 1)
+            {
+                GameSession.Current.SetPendingSpringRegionalOpening(field.Select(s => s.Id).ToList(), title, yearIndex);
+                return false;
+            }
+
+            return Start(field, title, yearIndex);
+        }
+
+        /// <summary>
+        /// 開幕日が入る暦週に呼ぶ（<see cref="GameClock"/> の週送りフックから）。春季県大会の後始末で控えた
+        /// 出場校を、実際の春季地区大会へ入れる（issue #2300）。控えが無ければ何もしない。
+        /// </summary>
+        /// <returns>自校が春季地区大会に対話で入ったか。</returns>
+        public static bool OpenIfPending()
+        {
+            var fieldIds = GameSession.Current.PendingSpringRegionalOpeningFieldIds;
+            if (fieldIds == null || fieldIds.Count == 0) return false;   // 控えなし（枠外 or 既に開幕済み）
+
+            var title = GameSession.Current.PendingSpringRegionalOpeningTitle;
+            var yearIndex = GameSession.Current.PendingSpringRegionalOpeningYearIndex;
+            GameSession.Current.ClearPendingSpringRegionalOpening();
+            if (yearIndex != GameClock.YearIndex) return false;   // 開けないまま年度を跨いだ控えは捨てる
+            if (GameSession.Current.Mode != GameMode.Normal) return false;
+
+            var field = new List<School>(fieldIds.Count);
+            foreach (var id in fieldIds)
+            {
+                var school = id == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(id);
+                if (school != null) field.Add(school);
+            }
+            if (field.Count < 2) return false;
+            return Start(field, title, yearIndex);
+        }
+
+        /// <summary>確定済みの出場校で春季地区大会へ入る。即座連鎖・開幕週待ちの両方の経路の共通の末尾。</summary>
+        private static bool Start(List<School> field, string title, int yearIndex)
+        {
+            var manager = RegionalEntry.ManagerSchool();
             var seed = TournamentEntry.TournamentSeed(TournamentKind.SpringRegional, yearIndex);
             // 今大会スコープをリセットしてから積む（春季県大会の成績を「今大会」に残さない）。
             NationService.TournamentStats.StartTournament(TournamentKind.SpringRegional, yearIndex);
