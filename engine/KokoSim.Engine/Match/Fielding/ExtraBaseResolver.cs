@@ -262,6 +262,17 @@ public static class ExtraBaseResolver
     {
         if (FieldingResolver.ReachTime(f, path.PositionAt(lo), c, airCatch: false) - lo <= 0) return lo;
         var hi = Math.Max(Math.Max(FieldingResolver.ReachTime(f, stop, c, airCatch: false), path.SettleAtSeconds), lo);
+        // 最初に追いつける時刻を、前から刻んで挟む（issue #2297）。g(t)=到達時刻(球の位置(t))−t は単調でない:
+        // 野手の正面を速い球が通り過ぎると g は 正→負→正 になり、球がフェンスで止まった後の停止点で再び 0 になる。
+        // 区間 [着地, 停止点への到達] をいきなり二分すると、中点が「通り過ぎた後」に落ちた時点で後ろ半分へ進み、
+        // 正面で押さえられた強いゴロをフェンス際で拾ったことにしていた（センター正面の強いゴロが二塁打になる）。
+        // 走査は有限回で打ち切る（到達時刻が無限大＝誰も届かない入力でも止まる）。打ち切ったら従来どおり [lo, hi] を二分する。
+        var scanEnd = Math.Min(hi, lo + MaxInterceptScanSeconds);
+        for (var t = lo + InterceptScanStepSeconds; t < scanEnd; t += InterceptScanStepSeconds)
+        {
+            if (FieldingResolver.ReachTime(f, path.PositionAt(t), c, airCatch: false) - t <= 0) { hi = t; break; }
+            lo = t;
+        }
         for (var i = 0; i < 24; i++)
         {
             var mid = 0.5 * (lo + hi);
@@ -269,6 +280,12 @@ public static class ExtraBaseResolver
         }
         return hi;
     }
+
+    /// <summary>最初に追いつける時刻を探す刻み[s]（issue #2297）。転がる球は 30m/s でも 1.5m しか進まない＝野手の到達の範囲を飛び越さない。</summary>
+    private const double InterceptScanStepSeconds = 0.05;
+
+    /// <summary>最初に追いつける時刻を刻んで探す長さの上限[s]（issue #2297）。転がりはこれより長く続かない。</summary>
+    private const double MaxInterceptScanSeconds = 20.0;
 
     /// <summary>
     /// フェンスに当たった打球の回収時刻に跳ね返りの処理（<see cref="FieldingCoefficients.FenceCaromSeconds"/>）を載せる。
