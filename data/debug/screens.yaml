@@ -1330,6 +1330,40 @@ screens:
       - show: ManagementScreen
       - shot: 04-management
 
+  # ── 体験版だけの「始めるときの強さ」・issue #2288 ──
+
+  - id: start-strength-2288
+    name: "体験版：はじめから→強さ選択（3枚）→中堅→県選択（戻るは強さ選択へ）→設定→ホーム（開始の総合と名声）（issue #2288）"
+    steps:
+      - set: {DemoGate.ForceInEditor: true}
+      - show: TitleScreen
+      - wait: 5
+      - click: ts-new-game
+      - wait: 5
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - shot: 01-strength-select
+      - hover: sss-middle
+      - click: sss-middle
+      - wait: 5
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =NewGameSelection.StartStrength
+      - read: pms-back
+      - shot: 02-prefecture
+      - call: PickForCapture(13)
+      - wait: 5
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - call: SetForCapture(13, "湘南台")
+      - wait: 3
+      - click: ngs-start
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =ManagerService.Manager.Fame
+      - read: =ManagerService.Manager.Funds
+      - read: =ManagerService.Manager.Trust
+      - read: =RosterService.Active.Count
+      - shot: 03-home-middle
+      - set: {DemoGate.ForceInEditor: false}
+
   - id: title-watercolor-1423-169
     name: "タイトル画面の水彩画の背景・16:9（issue #1423）"
     size: {w: 1600, h: 900}
