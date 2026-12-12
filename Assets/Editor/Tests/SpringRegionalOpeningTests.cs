@@ -121,6 +121,17 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
+        public void NewGame_ClearsADeferredSpringRegional()
+        {
+            GameSession.Current.SetPendingSpringRegionalOpening(
+                new List<int> { NationService.ManagerSchoolId, 5 }, "前のゲーム", 1);
+
+            SaveGameIO.ResetForNewGame();
+
+            Assert.IsEmpty(GameSession.Current.PendingSpringRegionalOpeningFieldIds, "前のゲームの控えが新規ゲームに残った");
+        }
+
+        [Test]
         public void NotQualified_DoesNotDefer()
         {
             SetWeek(4);

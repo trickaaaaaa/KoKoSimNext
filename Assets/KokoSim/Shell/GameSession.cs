@@ -2156,6 +2156,9 @@ namespace KokoSim.Unity.Shell
             PendingRegionalOpeningFieldIds = new List<int>();
             PendingRegionalOpeningTitle = "";
             PendingRegionalOpeningYearIndex = 0;
+            PendingSpringRegionalOpeningFieldIds = new List<int>();
+            PendingSpringRegionalOpeningTitle = "";
+            PendingSpringRegionalOpeningYearIndex = 0;
             PendingJinguOpeningFieldIds = new List<int>();
             PendingJinguOpeningTitle = "";
             PendingJinguOpeningYearIndex = 0;
