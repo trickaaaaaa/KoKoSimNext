@@ -3283,6 +3283,7 @@ public static class CoefficientsLoader
         public int BlowupReliefMinTier { get; set; } = D.BlowupReliefMinTier;
         public int CloseLateReliefMinTier { get; set; } = D.CloseLateReliefMinTier;
         public int RattledReliefMinTier { get; set; } = D.RattledReliefMinTier;
+        public int RattledReliefFromInning { get; set; } = D.RattledReliefFromInning;
         public int BlowupRunsInInning { get; set; } = D.BlowupRunsInInning;
         public int CloseLateFromInning { get; set; } = D.CloseLateFromInning;
         public int CloseLateMaxScoreDiff { get; set; } = D.CloseLateMaxScoreDiff;
@@ -3403,6 +3404,7 @@ public static class CoefficientsLoader
             BlowupReliefMinTier = BlowupReliefMinTier,
             CloseLateReliefMinTier = CloseLateReliefMinTier,
             RattledReliefMinTier = RattledReliefMinTier,
+            RattledReliefFromInning = RattledReliefFromInning,
             BlowupRunsInInning = BlowupRunsInInning,
             CloseLateFromInning = CloseLateFromInning,
             CloseLateMaxScoreDiff = CloseLateMaxScoreDiff,

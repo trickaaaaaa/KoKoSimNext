@@ -165,6 +165,44 @@ public sealed class PitchingChangeTacticsTests
         Assert.Equal(0, CountFires(ai, Sit(inning: 6, scoreDiff: 1, fatiguePitches: 105)));
     }
 
+    // ===== 序盤の動揺では先発を替えない（issue #2306・案A） =====
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Ai_EarlyInnings_RattledStarterStaysIn(int inning)
+    {
+        var coeff = new EnemyAiCoefficients { RattledReliefMinTier = 0 };
+        var ai = new AiTacticsBrain(new AiProfile(100, 0, SchoolStyle.Standard), aiCoeff: coeff);
+        Assert.Equal(0, CountFires(ai, Sit(rattled: true, inning: inning)));
+    }
+
+    [Fact]
+    public void Ai_FromTheFourthInning_RattledStarterCanBeReplaced()
+    {
+        var coeff = new EnemyAiCoefficients { RattledReliefMinTier = 0 };
+        var ai = new AiTacticsBrain(new AiProfile(100, 0, SchoolStyle.Standard), aiCoeff: coeff);
+        Assert.Equal(coeff.RattledReliefFromInning, 4);
+        Assert.True(CountFires(ai, Sit(rattled: true, inning: 4)) > 240);
+        Assert.Equal(PitchingChangeReason.Rattled,
+            ai.CallPitchingChange(Sit(rattled: true, inning: 4), new Xoshiro256Random(1))!.Value.Reason);
+    }
+
+    [Fact]
+    public void Ai_EarlyInnings_StillPullsTheStarterForBlowupWeeklyLimitAndFatigue()
+    {
+        // 崩れ・週の球数の上限・疲れは歯止めの対象外＝1回でも替える（issue #2306 の範囲外）。
+        var coeff = new EnemyAiCoefficients { RattledReliefMinTier = 0, BlowupReliefMinTier = 0 };
+        var ai = new AiTacticsBrain(new AiProfile(100, 0, SchoolStyle.Standard), aiCoeff: coeff);
+        Assert.Equal(PitchingChangeReason.Blowup,
+            ai.CallPitchingChange(Sit(inning: 1, runsThisInning: 5, rattled: true), new Xoshiro256Random(1))!.Value.Reason);
+        Assert.Equal(PitchingChangeReason.WeeklyLimit,
+            ai.CallPitchingChange(Sit(inning: 1, atWeekly: true), new Xoshiro256Random(1))!.Value.Reason);
+        Assert.Equal(PitchingChangeReason.Fatigue,
+            ai.CallPitchingChange(Sit(inning: 1, fatigueTriggered: true), new Xoshiro256Random(1))!.Value.Reason);
+    }
+
     // ===== ③ 校風による実効ティア補正（豪腕依存＝引っ張る／守り勝つ＝早め） =====
 
     [Fact]

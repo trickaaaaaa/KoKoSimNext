@@ -320,7 +320,20 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
     /// 発火する。StandardTacticsBrain は高度トリガーを持たず基本トリガーの時しか RNG を引かない
     /// （＝games_10k/tactics 帯・決定論baseline は不変）。人選は Phase A では bullpen 先頭のまま。
     /// </summary>
+    /// <summary>
+    /// 継投の判断を見るだけの口（測定・テスト用・issue #2306）。交代を決めたときに理由と局面を渡す。乱数にも状態にも触れない＝
+    /// 付けても外しても試合は1ビットも変わらない。既定 null。
+    /// </summary>
+    public System.Action<PitchingChangeDecision, PitchingChangeSituation>? PitchingChangeObserver { get; set; }
+
     public PitchingChangeDecision? CallPitchingChange(in PitchingChangeSituation s, IRandomSource rng)
+    {
+        var d = DecidePitchingChange(s, rng);
+        if (d is { } decided) PitchingChangeObserver?.Invoke(decided, s);
+        return d;
+    }
+
+    private PitchingChangeDecision? DecidePitchingChange(in PitchingChangeSituation s, IRandomSource rng)
     {
         // 基本トリガー（疲労margin/週間球数）は無条件に尊重（決定論・RNG不使用。ハードキャップは撤廃, issue #356）。
         // 人選だけ横断ランキングに載せ替える（issue #209 Phase B。RNG非依存＝決定論）。
@@ -439,7 +452,8 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
         }
 
         // 動揺（連続出塁で動じた投手を切替。現状は伝令・イニング跨ぎでしか解けない, 設計書09/§4）。
-        if (effTier >= _ai.RattledReliefMinTier && s.PitcherRattled)
+        // 序盤（RattledReliefFromInning より前の回）は動揺しても引っ張る（issue #2306 案A）。
+        if (effTier >= _ai.RattledReliefMinTier && s.PitcherRattled && s.Inning >= _ai.RattledReliefFromInning)
         {
             return PitchingChangeReason.Rattled;
         }
