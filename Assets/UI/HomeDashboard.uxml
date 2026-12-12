@@ -214,14 +214,16 @@
             <ui:VisualElement class="ev-por__body" />
             <ui:Label name="ev-portrait-role" class="ev-por__role" text="コーチ" />
           </ui:VisualElement>
+          <!-- 監督の対応の選択肢（issue #945・#1064）。舞台（背景・立ち絵）の上に重ねて大きく出す（issue #2290・案B）＝
+               会話ボックスの中に置くとボックスが選択肢の分だけ伸び、舞台と立ち絵が縮んでいた。
+               中身は EventNovelView が部品辞書の ChoiceButton で組む。 -->
+          <ui:VisualElement name="ev-choices" class="ev__choices" />
         </ui:VisualElement>
 
         <!-- 会話ボックス（話者名＝明朝／本文＝サンセリフ） -->
         <ui:VisualElement class="ev__box">
           <ui:Label name="ev-speaker" class="ev__speaker f-display" text="コーチ" />
           <ui:Label name="ev-say" class="ev__say" text="" />
-          <!-- 監督の対応の3択（issue #945・案A＝最後の台詞の下に縦並び）。中身は EventNovelView が部品辞書の ChoiceButton で組む。 -->
-          <ui:VisualElement name="ev-choices" class="ev__choices" />
           <ui:VisualElement class="ev__foot">
             <ui:Label name="ev-progress" class="ev__progress f-num" text="" />
             <!-- 会話を飛ばす（赴任イベント・チュートリアルだけ・issue #1496）。押すと最後の行（選択肢）まで進む。 -->
