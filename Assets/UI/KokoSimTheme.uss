@@ -500,7 +500,8 @@
 
 /* 幅は「優勝候補」（4字＋字送り）が収まる実測値。64px だと右へはみ出して寸評に重なる
    （実機で確認）。flex-shrink:0 が無いと本文側の伸長で潰れてやはり重なる。 */
-.tp-mark { width: 80px; flex-shrink: 0; align-items: center; justify-content: flex-start; }
+/* 幅は一番長い「ダークホース」（6字・--fs-cap＋字間1px）が収まる幅。80px では寸評の行へはみ出していた（issue #2302） */
+.tp-mark { width: 112px; flex-shrink: 0; align-items: center; justify-content: flex-start; }
 .tp-mark__sym { font-size: 34px; }
 .tp-mark__sym--fav { color: var(--sky); }
 .tp-mark__sym--cont { color: var(--color-chalk); }

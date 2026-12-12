@@ -122,7 +122,7 @@ namespace KokoSim.Unity.Tournament
             {
                 sb.Append("<tr><td class=\"mk mk-").Append(Esc(c.MarkClass)).Append("\">").Append(Esc(c.MarkSym))
                   .Append("<small>").Append(Esc(c.MarkLabel)).Append("</small></td>")
-                  .Append("<td class=\"l sn\">").Append(Esc(c.Name)).Append("</td>")
+                  .Append("<td class=\"l sn\">").Append(Esc(TournamentPreviewState.SchoolWithPrefecture(c.Name, c.PrefectureName))).Append("</td>")
                   .Append("<td>").Append(Rank(c.TierLetter)).Append("</td>")
                   .Append("<td class=\"l sub\">").Append(Esc(c.SeedLabel)).Append("</td>")
                   .Append(Num(c.Batting)).Append(Num(c.Pitching)).Append(Num(c.Defense))

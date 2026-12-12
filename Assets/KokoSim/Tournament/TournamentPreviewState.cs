@@ -26,6 +26,8 @@ namespace KokoSim.Unity.Tournament
             /// <summary>センバツの21世紀枠で選ばれた校か（校名の右に「21世紀枠」の印・issue #1937）。</summary>
             public bool IsCentury;
             public string Name;
+            /// <summary>他県の学校と当たる大会での県名（「兵庫県」）。県内の大会は空（issue #2302・判定は OpponentPrefecture）。</summary>
+            public string PrefectureName = "";
             public string TierLetter;   // S..G（gradeチップ）
             public string SeedLabel;    // 第1シード / ノーシード
             public string Blurb;
@@ -38,6 +40,8 @@ namespace KokoSim.Unity.Tournament
             public string Name;
             public string Sub;          // 校名・学年・投打（パンフレットHTML用の1行）
             public string School;
+            /// <summary>他県の学校と当たる大会での所属校の県名。県内の大会は空（issue #2302）。</summary>
+            public string PrefectureName = "";
             public int Grade;           // 学年（1〜3）。画面では学年チップで出す
             public string Hand;
             public string StatLine;     // 最速/防御率 or 打率/本塁打（今大会の実測値, issue #634）
@@ -165,6 +169,12 @@ namespace KokoSim.Unity.Tournament
             // 同名校が居ても落ちないよう先勝ちで畳む（校名は生成物なので一意の保証が無い）。
             var idByName = new Dictionary<string, int>();
             foreach (var s in d.Field) if (!idByName.ContainsKey(s.Name)) idByName[s.Name] = s.Id;
+            // 他県の学校と当たる大会（地区大会・神宮・甲子園・センバツ）は、優勝争いの構図と注目選手の校名にも県名を添える
+            // （issue #2302。以前は一番下の出場校の名簿にしか無く、1画面目に県名が1つも出なかった）。
+            var schoolByName = new Dictionary<string, School>();
+            foreach (var s in d.Field) if (!schoolByName.ContainsKey(s.Name)) schoolByName[s.Name] = s;
+            string PrefOf(string schoolName) => schoolByName.TryGetValue(schoolName, out var sc)
+                ? KokoSim.Unity.Shell.OpponentPrefecture.NameFor(d.Kind, sc) : "";
             var records = session.Records;
 
             foreach (var c in preview.Contenders)
@@ -181,6 +191,7 @@ namespace KokoSim.Unity.Tournament
                     IsManager = idByName.TryGetValue(c.Name, out var cid) && cid == KokoSim.Unity.Shell.NationService.ManagerSchoolId,
                     IsCentury = idByName.TryGetValue(c.Name, out var centuryId) && IsCentury(d.Kind, centuryId),
                     Name = c.Name,
+                    PrefectureName = PrefOf(c.Name),
                     TierLetter = c.Tier.ToString(),
                     SeedLabel = TournamentPreviewBuilder.SeedLabel(c.Mark, c.Seed, stage),
                     Blurb = history + c.Blurb,
@@ -196,8 +207,9 @@ namespace KokoSim.Unity.Tournament
                 {
                     Number = n.UniformNumber.ToString(),
                     Name = n.Name,
-                    Sub = n.SchoolName + "・" + n.Grade + "年・" + n.HandednessLabel,
+                    Sub = SchoolWithPrefecture(n.SchoolName, PrefOf(n.SchoolName)) + "・" + n.Grade + "年・" + n.HandednessLabel,
                     School = n.SchoolName,
+                    PrefectureName = PrefOf(n.SchoolName),
                     Grade = n.Grade,
                     Hand = n.HandednessLabel,
                     StatLine = n.StatLine,
@@ -207,6 +219,10 @@ namespace KokoSim.Unity.Tournament
 
             return v;
         }
+
+        /// <summary>注目選手の所属の書き方。県名があれば「明石翔商高校（兵庫県）」、無ければ校名だけ（issue #2302）。</summary>
+        internal static string SchoolWithPrefecture(string school, string prefecture)
+            => string.IsNullOrEmpty(prefecture) ? school : school + "（" + prefecture + "）";
 
         /// <summary>
         /// 樹形図でクリックされた1校の校別詳細（ベンチ入りメンバー表＋チーム寸評）を組む（issue #189）。
@@ -293,10 +309,27 @@ namespace KokoSim.Unity.Tournament
                 TK.SummerKoshien => (PreviewStage.SummerKoshien, 1, ""),
                 TK.Regional => (PreviewStage.Regional, 1, KokoSim.Engine.Season.DisplayNames.Current.Jingu),
                 TK.Jingu => (PreviewStage.Jingu, 1, ""),
-                TK.SpringRegional => (PreviewStage.Autumn, 1, ""),   // 春の地区大会は後に続く大会が無い（issue #1814）
+                TK.Spring => SpringPrefectureStage(),
+                // 春の地区大会は後に続く大会が無い（issue #1814）＝終着点の文言（issue #2302。以前は秋の県大会に寄せていた）
+                TK.SpringRegional => (PreviewStage.SpringRegional, 1, ""),
                 TK.SenbatsuKoshien => (PreviewStage.SenbatsuKoshien, 1, ""),
                 _ => (PreviewStage.Autumn, 2, "地区大会"),
             };
+        }
+
+        /// <summary>
+        /// 春季県大会の段階・自県の春季地区大会の出場枠・次の大会名（「春季近畿大会」）。県大会が地区大会を兼ねる
+        /// 東京・北海道は次の大会が無い＝大会名を空にする（文言側が「〜へ」を書かない・issue #2302）。
+        /// </summary>
+        private static (PreviewStage Stage, int Berths, string Next) SpringPrefectureStage()
+        {
+            var prefId = KokoSim.Unity.Shell.NationService.PrefectureId;
+            var region = PrefectureNames.RegionOf(prefId);
+            var fmt = KokoSim.Unity.Shell.RegionalFormatProvider.SpringForRegion(region);
+            if (fmt == null || fmt.SinglePrefecture) return (PreviewStage.Spring, 1, "");
+            var calendarYear = KokoSim.Unity.Shell.SeasonClock.SeasonBaseYear + (KokoSim.Unity.Shell.GameClock.YearIndex - 1);
+            var berths = System.Math.Max(1, fmt.BerthsFor(PrefectureNames.JisOrder[prefId], calendarYear));
+            return (PreviewStage.Spring, berths, "春季" + KokoSim.Unity.Shell.RegionalEntry.RegionDisplayName(region) + "大会");
         }
 
         /// <summary>

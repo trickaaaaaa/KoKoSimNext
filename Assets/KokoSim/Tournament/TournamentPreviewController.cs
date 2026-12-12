@@ -748,6 +748,14 @@ namespace KokoSim.Unity.Tournament
             // 校名は常に太明朝＝SchoolName 部品（設計書16 §1 のシグネチャ規則）。
             sub.Add(UiComponents.SchoolName(c.Name));
             if (c.IsCentury) sub.Add(UiComponents.CenturyMark());   // 21世紀枠の印は校名の右（issue #1937）
+            if (!string.IsNullOrEmpty(c.PrefectureName))
+            {
+                // 他県と当たる大会は校名の右に県名（issue #2302）。シードと同じ控えめな字＝出場校の名簿の「代表」と同じ情報。
+                var pref = new Label(c.PrefectureName);
+                pref.AddToClassList("tp-seed");
+                pref.AddToClassList("tp-team-sub__pref");
+                sub.Add(pref);
+            }
             var chip = UiComponents.RankChipLegacy(c.TierLetter);
             chip.text = "総合 " + c.TierLetter;
             chip.AddToClassList("tp-team-sub__rank");
@@ -789,7 +797,7 @@ namespace KokoSim.Unity.Tournament
             top.Add(nm);
             var sub = new VisualElement();
             sub.AddToClassList("tp-pcard__sub-row");
-            var school = new Label(n.School + "・");
+            var school = new Label(TournamentPreviewState.SchoolWithPrefecture(n.School, n.PrefectureName) + "・");
             school.AddToClassList("tp-pcard__sub");
             sub.Add(school);
             sub.Add(UiComponents.GradeChip(n.Grade, UiComponents.GradeChipSize.Sm));
