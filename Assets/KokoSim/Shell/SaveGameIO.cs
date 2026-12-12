@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
 using KokoSim.Engine.Career;
 using KokoSim.Engine.Core;
@@ -208,9 +209,12 @@ namespace KokoSim.Unity.Shell
 #endif
             NationService.SetSchoolIdentity(schoolName, prefectureId, districtId);
             // 始めるときの強さ（体験版だけ選べる・issue #2288）。弱小は何も上書きしない＝製品版の開始と1ビットも変わらない。
-            // 中堅・強豪は1年生の才能中心と開始名声だけを上げる（部費・信頼度は新任水準のまま）。
+            // 中堅・強豪は1年生の才能中心と開始名声だけを上げる（部費・信頼度は新任水準のまま）。才能中心は県の大きさ
+            // （県大会の出場校数＝県内の学校＋自校）で決まる（issue #2298）。
             var startCoeff = new StartStrengthCoefficients();
-            RosterService.ResetAsNewSchool(StartStrengths.TalentCenter(startStrength, startCoeff));
+            var prefectureSchools = startStrength == StartStrength.Weak ? 0
+                : NationService.Nation.Schools.Count(s => s.PrefectureId == prefectureId) + 1;
+            RosterService.ResetAsNewSchool(StartStrengths.TalentCenter(startStrength, startCoeff, prefectureSchools));
             if (StartStrengths.Fame(startStrength, startCoeff) is { } fame) ManagerService.Manager.Fame = fame;
             // マネージャー（NPC）が1人付く: 新設校は1年（issue #1430）。独立ストリーム（不変条件#2）。
             TeamManagerLifecycle.AssignForNewSchool(

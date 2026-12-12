@@ -32,7 +32,7 @@
             </ui:VisualElement>
             <ui:VisualElement name="sss-middle" class="sbk-card sss-choice">
               <ui:Label class="sss-choice__name f-display" text="中堅" />
-              <ui:Label class="sss-choice__aim f-body" text="県大会で勝ち上がれる。&#10;目標はベスト8" />
+              <ui:Label class="sss-choice__aim f-body" text="県大会で勝ち上がれる。&#10;目標はベスト16" />
             </ui:VisualElement>
             <ui:VisualElement name="sss-strong" class="sbk-card sss-choice sss-choice--last">
               <ui:Label class="sss-choice__name f-display" text="強豪" />

@@ -23,9 +23,10 @@ namespace KokoSim.EditorTests
             SaveGameIO.ResetForNewGame();
         }
 
-        private static (string[] Names, double Overall, double Fame, double Funds, double Trust) Start(StartStrength level)
+        private static (string[] Names, double Overall, double Fame, double Funds, double Trust) Start(StartStrength level,
+            int? prefectureId = null)
         {
-            SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, Seed, level);
+            SaveGameIO.StartNewSchool("舞鶴", prefectureId ?? NationService.DefaultPrefectureId, null, Seed, level);
             var roster = RosterService.Active;
             Assert.AreEqual(RosterService.NewSchoolIntake, roster.Count, "どの段も新設校＝1年生10人");
             Assert.IsTrue(roster.All(p => p.Grade == 1));
@@ -80,6 +81,23 @@ namespace KokoSim.EditorTests
 
             DemoGate.ForceInEditor = true;
             Assert.AreEqual(StartStrength.Strong, NewGameSelection.EffectiveStartStrength);
+        }
+
+        /// <summary>
+        /// 中堅・強豪の才能中心は県の大きさ（県大会の出場校数）で決まる（issue #2298）。同じ強豪でも、学校の多い県
+        /// （神奈川・200校前後）は少ない県（滋賀・57校）より強く始まる。弱小は県によらず同じ（上書きしない）。
+        /// </summary>
+        [Test]
+        public void Strong_StartsStrongerInABigPrefecture()
+        {
+            const int Shiga = 24, Kanagawa = 13;
+            var small = Start(StartStrength.Strong, Shiga);
+            var big = Start(StartStrength.Strong, Kanagawa);
+            Assert.Less(small.Overall, big.Overall, "大きい県の強豪が、小さい県の強豪より強くない");
+
+            var weakSmall = Start(StartStrength.Weak, Shiga);
+            var weakBig = Start(StartStrength.Weak, Kanagawa);
+            Assert.AreEqual(weakSmall.Overall, weakBig.Overall, 1e-9, "弱小が県で変わった");
         }
 
         [Test]
