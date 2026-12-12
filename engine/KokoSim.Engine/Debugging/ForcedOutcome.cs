@@ -129,7 +129,7 @@ public enum ForcedOutcome
     BuntThirdBaseLine,
     /// <summary>
     /// 送りバントで守備が必ず前の走者（二塁）を狙う（封殺の絵の撮影用・issue #2304）。投手前の強いバントに寄せ、狙う判断のしきい値を
-    /// 全開にする。刺せるかは時間の勝負のまま（撮影側で撮り直す）。
+    /// 全開にし、一塁走者に出遅れ（0.8秒）を足す。刺せるかは時間の勝負のまま（撮影側で撮り直す）。
     /// </summary>
     BuntForceOutAtSecond,
 }
@@ -253,6 +253,9 @@ public static class ForcedOutcomes
         {
             BuntLaunchBearingMinDeg = 4.0, BuntLaunchBearingMaxDeg = 4.0, BuntLaunchSpeedMinMps = 10.0, BuntLaunchSpeedMaxMps = 10.0,
             BuntForceOutLeadRunnerSafeThreshold = 2.0,
+            // 撮影の場面の一塁走者は足が速い（盗塁の検証用）＝そのままでは間に合わない。出遅れを足して封殺の絵を撮れるようにする
+            // （判定と絵が同じ秒を使う＝絵と判定はずれない）。
+            BuntForceR1StartDelaySeconds = 0.8,
         },
         _ => c,
     };
