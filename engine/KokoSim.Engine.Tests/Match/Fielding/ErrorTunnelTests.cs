@@ -200,8 +200,10 @@ public sealed class ErrorTunnelTests
         Assert.Null(tl.ErrorPickupAt);   // こぼした球の拾い直し（issue #629）は無い
 
         // 球が内野の中で止まる区間が無い＝「弾いてその場に転がる」絵になっていない。
+        // 抜かれる捕球点で区切った区間（issue #2285: MissedBy＝抜かれた本人）は止まらずに次の区間へ続くので除く。
         foreach (var b in tl.Ball)
         {
+            if (b.MissedBy == tunnel.ErrorFielderRole) continue;
             var rest = System.Math.Sqrt(b.To.X * b.To.X + b.To.Z * b.To.Z);
             Assert.True(b.Kind != BallSegmentKind.Roll || rest > 46.0,
                 $"内野の中（{rest:F1}m）で止まる転がりがある＝お手玉の絵が出ている");

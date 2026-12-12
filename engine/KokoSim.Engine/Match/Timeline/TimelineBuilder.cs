@@ -4262,6 +4262,19 @@ public static partial class TimelineBuilder
     /// <summary>追うレッグの終点を、絵の球が通り過ぎてからこの秒以上あとに着かせる（球の線の上で構えて待たない・issue #1940）。</summary>
     private const double ChaseBallPassMarginSeconds = 0.5;
 
+    /// <summary>トンネルで抜かれる内野手が、球が来る何秒前に捕球点へ着いて構えるか（issue #2285・表示専用）。</summary>
+    private const double TunnelSetSeconds = 0.5;
+
+    /// <summary>トンネルで抜かれた内野手が、球が通ってから振り返って動き出すまで[s]（issue #2285・表示専用）。</summary>
+    private const double TunnelTurnSeconds = 0.3;
+
+    /// <summary>トンネルで抜かれた内野手が球の行く方へ追う距離[m]（0＝その場で振り返るだけ・issue #2285・表示専用）。
+    /// オーナー指示（2026-12-12）で追わずに振り返るだけ＝止まっている野手が生きている球の方を向く既存の処理に任せる。</summary>
+    private const double TunnelFollowM = 0.0;
+
+    /// <summary>トンネルで抜かれた内野手が数歩追う速さ[m/s]（走りの収録の下の段・issue #2285・表示専用）。</summary>
+    private const double TunnelFollowMps = 4.0;
+
     /// <summary>追う内野手が抜けていく球の線から離れて止まる幅[m]の上限（球の線の真上では止まらない・issue #1940）。</summary>
     private const double ChaseLateralOffsetM = 1.5;
 

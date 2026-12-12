@@ -2245,3 +2245,14 @@ captures:
     overrides: {DuelTuning.MovingCatchClipPickOffForCapture: true}
     video: {from: start, to: end, fps: 30}
     probes: [FielderIdleDiag, FielderRunDiag, SideCatchDiag]
+
+  # ── トンネル（issue #2285）。サードゴロを三塁手が股の間で抜かれる。抜かれる前後をコマ送りで見る ──
+  # 強制発動 TunnelError で最初の内野ゴロの捕球を必ずトンネルにする（打球の物理はそのまま）。judgement＝抜かれた瞬間
+  - id: tunnel-2285
+    name: "トンネル：三塁手が球の線の上で低く構え、球がグラブの下を抜けてから振り返る（issue #2285）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    force: TunnelError
+    video: {from: judgement-1.2, to: judgement+1.2, fps: 10}
+    probes: [FieldDiveDiag, FieldCatchPlan]
