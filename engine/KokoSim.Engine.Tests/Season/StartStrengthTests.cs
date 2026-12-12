@@ -9,8 +9,9 @@ using Xunit;
 namespace KokoSim.Engine.Tests.Season;
 
 /// <summary>
-/// 始めるときの強さ（体験版だけ選べる・issue #2288）。弱小は今までどおり（上書きしない）、中堅・強豪は
-/// 新設校の1年生10人の才能中心と開始名声を上げる。才能中心は「選手層を除いた5指標の総合」で校正する。
+/// 始めるときの強さ（体験版だけ選べる・issue #2288／#2298）。弱小は今までどおり（上書きしない）、中堅・強豪は
+/// 新設校の1年生10人の才能中心と開始名声を上げる。才能中心は県の大きさ（県大会の出場校数）の3段で決まる
+/// （1年目の春季県大会の実測で校正・値と表は data/coefficients.yaml の start_strength:）。
 /// </summary>
 public sealed class StartStrengthTests
 {
@@ -21,26 +22,52 @@ public sealed class StartStrengthTests
     /// <summary>新設校の初年度（Unity の RosterService.Build と同じ: 1年生だけ・人数固定10）。</summary>
     private const int NewSchoolIntake = 10;
 
-    private const int Seeds = 200;
+    /// <summary>各段の代表の出場校数（滋賀57・岩手70台・神奈川200前後）。</summary>
+    private static readonly int[] Sizes = { 57, 80, 200 };
 
     [Fact]
     public void Weak_OverridesNothing()
     {
         // 弱小＝製品版と同じ開始。才能中心も名声も上書きしない（呼び手が今までどおりの既定を使う）。
-        Assert.Null(StartStrengths.TalentCenter(StartStrength.Weak, C));
+        foreach (var n in Sizes) Assert.Null(StartStrengths.TalentCenter(StartStrength.Weak, C, n));
         Assert.Null(StartStrengths.Fame(StartStrength.Weak, C));
     }
 
-    [Fact]
-    public void Levels_AreOrdered()
-    {
-        var mid = StartStrengths.TalentCenter(StartStrength.Middle, C)!.Value;
-        var strong = StartStrengths.TalentCenter(StartStrength.Strong, C)!.Value;
-        Assert.True(Roster.TalentCenterDefault < mid && mid < strong);
+    [Theory]
+    [InlineData(1, PrefectureSize.Small)]
+    [InlineData(60, PrefectureSize.Small)]
+    [InlineData(61, PrefectureSize.Medium)]
+    [InlineData(119, PrefectureSize.Medium)]
+    [InlineData(120, PrefectureSize.Large)]
+    [InlineData(288, PrefectureSize.Large)]
+    public void SizeOf_SplitsAtTheConfiguredSchoolCounts(int schools, PrefectureSize expected)
+        => Assert.Equal(expected, StartStrengths.SizeOf(schools, C));
 
+    [Fact]
+    public void Levels_AreOrdered_InEverySize()
+    {
+        foreach (var n in Sizes)
+        {
+            var mid = StartStrengths.TalentCenter(StartStrength.Middle, C, n)!.Value;
+            var strong = StartStrengths.TalentCenter(StartStrength.Strong, C, n)!.Value;
+            Assert.True(Roster.TalentCenterDefault < mid && mid < strong, $"{n}校: 中堅 {mid} / 強豪 {strong}");
+        }
         var midFame = StartStrengths.Fame(StartStrength.Middle, C)!.Value;
         var strongFame = StartStrengths.Fame(StartStrength.Strong, C)!.Value;
         Assert.True(0 < midFame && midFame < strongFame && strongFame <= 100);
+    }
+
+    [Fact]
+    public void BiggerPrefectures_StartStronger_ButNeverAboveTheCap()
+    {
+        // 大きい県ほど8強・優勝に要る勝ち数が多い＝同じ立ち位置にするには強く始める（issue #2298）。
+        // 1年生が規格外にならないよう、強豪の大きい県（92）を上限にする（オーナー決定）。
+        foreach (var level in new[] { StartStrength.Middle, StartStrength.Strong })
+        {
+            var centers = Sizes.Select(n => StartStrengths.TalentCenter(level, C, n)!.Value).ToList();
+            Assert.True(centers[0] <= centers[1] && centers[1] <= centers[2], $"{level}: {string.Join("/", centers)}");
+            Assert.All(centers, x => Assert.True(x <= 92.0, $"{level}: 才能中心 {x} が上限 92 を超えた"));
+        }
     }
 
     [Fact]
@@ -69,36 +96,14 @@ public sealed class StartStrengthTests
     }
 
     [Fact]
-    public void Middle_StartsAtD_WithoutDepth()
+    public void StrongerLevels_GiveStrongerRosters()
     {
-        var (fives, _) = Measure(StartStrength.Middle);
-        var inD = fives.Count(x => Tiers.FromDisplayed(x) == Tier.D) / (double)fives.Count;
-        Assert.True(inD >= 0.90, $"中堅の開始（選手層抜き）が D に入る割合 {inD:P0}（平均 {fives.Average():F1}）");
-        var mean = fives.Average();
-        Assert.InRange(mean, 52.0, 57.0);
-    }
-
-    [Fact]
-    public void Strong_StartsAtUpperC_WithoutDepth()
-    {
-        var (fives, _) = Measure(StartStrength.Strong);
-        var inC = fives.Count(x => Tiers.FromDisplayed(x) == Tier.C) / (double)fives.Count;
-        Assert.True(inC >= 0.90, $"強豪の開始（選手層抜き）が C に入る割合 {inC:P0}（平均 {fives.Average():F1}）");
-        // B 寄りの C＝平均は C の上半分（65〜69）。
-        Assert.InRange(fives.Average(), 64.5, 69.0);
-    }
-
-    [Fact]
-    public void ShownOverall_StaysBelowTheChosenBand_AtStart()
-    {
-        // 画面の総合（選手層込み）は選んだ段より低く出る（オーナー了承済み）。逆転していないこと＝
-        // 選手層抜きの総合を上回らないことだけを見張る（上回るなら校正の前提が崩れている）。
-        foreach (var level in new[] { StartStrength.Middle, StartStrength.Strong })
-        {
-            var (fives, sixes) = Measure(level);
-            Assert.True(sixes.Average() < fives.Average(),
-                $"{level}: 画面の総合 {sixes.Average():F1} が選手層抜き {fives.Average():F1} 以上");
-        }
+        // 段と県の大きさで変わるのは才能中心だけ＝部員の強さ（選手層抜きの総合の平均）がその順に並ぶ。
+        var weak = MeanFive(null);
+        var mid = MeanFive(StartStrengths.TalentCenter(StartStrength.Middle, C, 57));
+        var strong = MeanFive(StartStrengths.TalentCenter(StartStrength.Strong, C, 57));
+        var strongLarge = MeanFive(StartStrengths.TalentCenter(StartStrength.Strong, C, 200));
+        Assert.True(weak < mid && mid < strong && strong < strongLarge, $"{weak:F1} < {mid:F1} < {strong:F1} < {strongLarge:F1}");
     }
 
     [Fact]
@@ -106,32 +111,26 @@ public sealed class StartStrengthTests
     {
         // 段で変わるのは才能中心だけ＝人数・乱数の流れの形は変わらない（新設校は10人固定）。
         foreach (var level in new[] { StartStrength.Weak, StartStrength.Middle, StartStrength.Strong })
-        {
-            var list = Build(level, 42UL);
-            Assert.Equal(NewSchoolIntake, list.Count);
-        }
+            foreach (var n in Sizes)
+                Assert.Equal(NewSchoolIntake, Build(StartStrengths.TalentCenter(level, C, n), 42UL).Count);
     }
 
-    private static List<DevelopingPlayer> Build(StartStrength level, ulong seed)
+    private static List<DevelopingPlayer> Build(double? talentCenter, ulong seed)
     {
         var rng = new Xoshiro256Random(seed);
-        var list = ProspectGenerator.Intake(1, Roster, rng,
-            talentCenter: StartStrengths.TalentCenter(level, C), fixedCount: NewSchoolIntake).ToList();
+        var list = ProspectGenerator.Intake(1, Roster, rng, talentCenter: talentCenter, fixedCount: NewSchoolIntake).ToList();
         foreach (var p in list) p.Grade = 1;
         return list;
     }
 
-    private static (List<double> Fives, List<double> Sixes) Measure(StartStrength level)
+    private static double MeanFive(double? talentCenter)
     {
-        var fives = new double[Seeds];
-        var sixes = new double[Seeds];
-        System.Threading.Tasks.Parallel.For(0, Seeds, i =>
+        var sum = 0.0;
+        for (var i = 0; i < 100; i++)
         {
-            var list = Build(level, 0x2288_0000UL + (ulong)i);
-            var s = TeamStrengthProfile.Compute(list, Team);
-            fives[i] = TeamStrengthProfile.OverallWithoutDepth(s, Team);
-            sixes[i] = s.Overall;
-        });
-        return (fives.ToList(), sixes.ToList());
+            var s = TeamStrengthProfile.Compute(Build(talentCenter, 0x2298_0000UL + (ulong)i), Team);
+            sum += TeamStrengthProfile.OverallWithoutDepth(s, Team);
+        }
+        return sum / 100;
     }
 }

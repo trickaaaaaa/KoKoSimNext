@@ -4181,15 +4181,27 @@ public static class CoefficientsLoader
     private sealed class StartStrengthDto
     {
         private static readonly StartStrengthCoefficients D = new();
-        public double MiddleTalentCenter { get; set; } = D.MiddleTalentCenter;
-        public double StrongTalentCenter { get; set; } = D.StrongTalentCenter;
+        public int SmallPrefectureMaxSchools { get; set; } = D.SmallPrefectureMaxSchools;
+        public int LargePrefectureMinSchools { get; set; } = D.LargePrefectureMinSchools;
+        public double MiddleTalentCenterSmall { get; set; } = D.MiddleTalentCenterSmall;
+        public double MiddleTalentCenterMedium { get; set; } = D.MiddleTalentCenterMedium;
+        public double MiddleTalentCenterLarge { get; set; } = D.MiddleTalentCenterLarge;
+        public double StrongTalentCenterSmall { get; set; } = D.StrongTalentCenterSmall;
+        public double StrongTalentCenterMedium { get; set; } = D.StrongTalentCenterMedium;
+        public double StrongTalentCenterLarge { get; set; } = D.StrongTalentCenterLarge;
         public double MiddleFame { get; set; } = D.MiddleFame;
         public double StrongFame { get; set; } = D.StrongFame;
 
         public StartStrengthCoefficients ToModel() => new()
         {
-            MiddleTalentCenter = MiddleTalentCenter,
-            StrongTalentCenter = StrongTalentCenter,
+            SmallPrefectureMaxSchools = SmallPrefectureMaxSchools,
+            LargePrefectureMinSchools = LargePrefectureMinSchools,
+            MiddleTalentCenterSmall = MiddleTalentCenterSmall,
+            MiddleTalentCenterMedium = MiddleTalentCenterMedium,
+            MiddleTalentCenterLarge = MiddleTalentCenterLarge,
+            StrongTalentCenterSmall = StrongTalentCenterSmall,
+            StrongTalentCenterMedium = StrongTalentCenterMedium,
+            StrongTalentCenterLarge = StrongTalentCenterLarge,
             MiddleFame = MiddleFame,
             StrongFame = StrongFame,
         };
