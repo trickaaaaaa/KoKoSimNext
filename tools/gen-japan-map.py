@@ -26,7 +26,9 @@ N03_URL = "https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2024/N03-20240101_%s_GM
 
 COS = math.cos(math.radians(36.0))
 SCALE = 100  # 全国図: 1 投影単位 = 100 整数
-NATIONAL_TILT_DEG = 35  # 全国図の傾き（画面で時計回り・issue #1502）
+# 全国図の傾き（画面で時計回り）。#1502 で横長の画面を埋めるため 35° にしたが、列島が横に寝て日本に見えなかった。
+# 0°（北が上）と 12° を撮って見比べ、12° に決めた（issue #2291・2026-12-12 オーナー決定）。
+NATIONAL_TILT_DEG = 12
 ZOOM_LONG_SIDE = 1500  # 拡大図: 長い辺がこの目盛り数になるよう view ごとに倍率を決める（issue #1499）
 
 # PrefectureNames.Japanese と同じ（JIS順）。NE の name_ja と突き合わせて県Id の取り違えを防ぐ
@@ -153,6 +155,7 @@ def main():
     ap.add_argument("--cache", default="out/japan-map-src")
     ap.add_argument("--preview")
     ap.add_argument("--out", default="data/japan-map.yaml")
+    ap.add_argument("--tilt", type=float, default=NATIONAL_TILT_DEG, help="全国図の傾き（度・時計回り）。見比べ用")
     a = ap.parse_args()
 
     ne_dir = unzip(fetch(NE_URL, a.cache + "/ne.zip"), a.cache + "/ne")
@@ -177,9 +180,9 @@ def main():
         if pid == 12:  # 東京: 伊豆・小笠原は本土から遠く図が間延びするので本土部だけ（緯度 35.3° 以北）
             keep = lambda p: -p.centroid.y > 35.3
         nat[pid] = clean(g, 0.012, 0.0004 if pid not in (0, 46) else 0.002, keep)
-    # 16:9 の画面に収まるよう、全国図は時計回りに傾ける（列島が左下→右上に伸びるので横長になる・issue #1502）。
+    # 全国図は少しだけ時計回りに傾ける（北が上に近いまま、列島が左下→右上に伸びて少し横に広がる・issue #1502→#2291）。
     # 沖縄は縮めず（他県と同じ縮尺）、傾けた本土の外接矩形の左上の空いた海へ寄せる。枠は描かない。
-    rotated = {pid: [affinity.rotate(p, NATIONAL_TILT_DEG, origin=(0, 0)) for p in nat[pid]] for pid in range(47)}
+    rotated = {pid: [affinity.rotate(p, a.tilt, origin=(0, 0)) for p in nat[pid]] for pid in range(47)}
     okinawa = rotated[46]
     ob = bounds_of([okinawa])
     rest = bounds_of([v for k, v in rotated.items() if k != 46])
@@ -259,7 +262,7 @@ def main():
 HEADER = """# 県選択画面（issue #1410）の日本地図データ。tools/gen-japan-map.py が作る生成物＝手で編集しない。
 #
 # 座標: 平面投影（x=経度×cos36°, y=-緯度）の整数。全国図は100倍、拡大図は長い辺が約1500になる倍率。view ごとに bbox の左上が原点。
-#   national … 全国図（時計回りに35°傾け、沖縄は同じ縮尺で左上の海へ寄せてある。frame は沖縄の当たり判定の矩形＝描かない）
+#   national … 全国図（時計回りに12°傾け、沖縄は同じ縮尺で左上の海へ寄せてある。frame は沖縄の当たり判定の矩形＝描かない）
 #   hokkaido・tokyo … 拡大図（南北・東西に塗り分け）
 #   feature の rings は外周と穴の頂点列（"x y x y ..."）。塗りも点内判定も偶奇規則。
 #   split は拡大図の区画（0=北北海道/東東京, 1=南北海道/西東京）。SummerRegions の Split と同じ並び。
