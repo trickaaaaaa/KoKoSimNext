@@ -3,6 +3,12 @@ namespace KokoSim.Engine.Career;
 /// <summary>監督キャリアの係数（設計書04 §1, YAML駆動）。</summary>
 public sealed record CareerCoefficients
 {
+    // ブラウザ版（IL2CPP→Emscripten）は record の自動生成 GetHashCode（全プロパティを1式でつなぐ）が
+    // 括弧の入れ子が256段を超えるとコンパイルできない（プロパティ約85個が上限）。自分で書いて自動生成を止める。
+    // 等しい値は同じ型＝同じハッシュになるので Equals との約束は守れる（係数を辞書のキーには使っていない）。
+    // LargeRecordHashCodeTests が見張る（合宿費の割合を足した issue #2294 で60個を超えた）。
+    public override int GetHashCode() => GetType().GetHashCode();
+
     // --- 指導力の成長（采配経験, 設計書04 §1.1） ---
     public double CoachingGrowthPerYear { get; init; } = 3.0;
     public double CoachingGrowthPerWin { get; init; } = 0.4;
