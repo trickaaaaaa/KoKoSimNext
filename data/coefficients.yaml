@@ -1606,6 +1606,7 @@ enemy_ai:
   blowup_relief_min_tier: 0                    # 崩れ（大量失点の火消し）: G-F も持つ基本の引き出し
   close_late_relief_min_tier: 2               # 僅差終盤の早め継投: E（状況判断）
   rattled_relief_min_tier: 2                  # 動揺（連続出塁）の投手切替: E（状況判断）
+  rattled_relief_from_inning: 4               # 動揺による投手切替はこの回から（3回までは引っ張る・issue #2306 案A。崩れ・週の上限・疲れは対象外）
   blowup_runs_in_inning: 5                    # この失点数以上で火消し候補
   close_late_from_inning: 7                   # 僅差終盤とみなす回（この回以降）
   close_late_max_score_diff: 2               # 僅差とみなす得失点差の絶対値（守備側視点）

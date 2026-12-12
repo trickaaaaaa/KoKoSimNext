@@ -151,6 +151,12 @@ public sealed record EnemyAiCoefficients
     public int CloseLateReliefMinTier { get; init; } = 2;
     /// <summary>動揺（連続出塁）による投手切替の最低ティア（2=E・状況判断の引き出し）。</summary>
     public int RattledReliefMinTier { get; init; } = 2;
+    /// <summary>
+    /// 動揺（連続出塁）による投手切替をする最初の回（issue #2306・2026-12-12 オーナー決定 案A）。これより前の回は、動揺しても
+    /// 先発を引っ張る（高校野球の監督の普通の振る舞い）。以前は歯止めが無く、先発の約14%が3回までに動揺で替わっていた
+    /// （球数の中央値24・その回の失点 平均1.2）。崩れ・週の球数の上限・疲れによる交代は対象外＝何回でも替える。
+    /// </summary>
+    public int RattledReliefFromInning { get; init; } = 4;
     /// <summary>崩れ判定: 当該半イニングの失点がこの数以上で火消し継投の候補。</summary>
     public int BlowupRunsInInning { get; init; } = 5;
     /// <summary>僅差終盤とみなす回（この回以降）。</summary>
