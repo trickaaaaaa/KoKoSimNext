@@ -28,6 +28,7 @@ on:
       - "engine/KokoSim.Engine/**"
       - "data/**"
       - "tools/sync-engine-dll.sh"
+      - "tools/check-font-coverage.py"
       - ".github/workflows/unity-ci.yml"
   pull_request:
     paths:
@@ -37,6 +38,7 @@ on:
       - "engine/KokoSim.Engine/**"
       - "data/**"
       - "tools/sync-engine-dll.sh"
+      - "tools/check-font-coverage.py"
       - ".github/workflows/unity-ci.yml"
   workflow_dispatch:
 
@@ -62,6 +64,22 @@ jobs:
             exit 1
           fi
           echo "OK: 生成物は追跡されていません"
+
+  # 使っている字（data/ の YAML・画面のコードの文字列・UXML）が焼いたフォントに全部入っているか（issue #2307）。
+  # ブラウザ版は足りない字を OS のフォントで代わりに描けず □ になる。Unity 版の FontCoverageTests は
+  # ライセンスが入るまで回らないので、同じ規則を写した Editor 不要の検査をここで回す。ライセンス不要なので常に走る。
+  font-coverage:
+    name: fonts cover every used character
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install fontTools
+        run: pip install fonttools
+      - name: Check
+        run: python3 tools/check-font-coverage.py
 
   # Secret の有無を先に見る。secrets は job の if: で直接参照できないので env へ写してから判定する。
   license:

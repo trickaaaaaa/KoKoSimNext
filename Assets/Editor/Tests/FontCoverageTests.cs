@@ -17,6 +17,9 @@ namespace KokoSim.EditorTests
     /// 焼き直していなかった）。赤くなったら「KokoSim/Fonts/本番用の SDF を生成」を回す。</para>
     ///
     /// <para>元の書体そのものに字形が無い字（絵文字など）は焼けないので対象外。</para>
+    ///
+    /// <para>同じ規則を写した Editor 不要の検査が tools/check-font-coverage.py（issue #2307）。Unity CI のライセンスが
+    /// 入るまではこちらは CI で回らないので、CI（unity-ci の font-coverage）と pre-push はそちらで見る。規則を変えたら両方そろえる。</para>
     /// </summary>
     public class FontCoverageTests
     {
