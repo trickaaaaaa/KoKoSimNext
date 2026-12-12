@@ -36,7 +36,7 @@
             </ui:VisualElement>
             <ui:VisualElement name="sss-strong" class="sbk-card sss-choice sss-choice--last">
               <ui:Label class="sss-choice__name f-display" text="強豪" />
-              <ui:Label class="sss-choice__aim f-body" text="1年目から優勝候補。&#10;目標は甲子園" />
+              <ui:Label class="sss-choice__aim f-body" text="上位校とも互角に戦える。&#10;甲子園も夢ではない！？" />
             </ui:VisualElement>
           </ui:VisualElement>
         </ui:VisualElement>
