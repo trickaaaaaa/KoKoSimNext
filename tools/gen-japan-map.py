@@ -153,6 +153,7 @@ def main():
     ap.add_argument("--cache", default="out/japan-map-src")
     ap.add_argument("--preview")
     ap.add_argument("--out", default="data/japan-map.yaml")
+    ap.add_argument("--tilt", type=float, default=NATIONAL_TILT_DEG, help="全国図の傾き（度・時計回り）。見比べ用")
     a = ap.parse_args()
 
     ne_dir = unzip(fetch(NE_URL, a.cache + "/ne.zip"), a.cache + "/ne")
@@ -179,7 +180,7 @@ def main():
         nat[pid] = clean(g, 0.012, 0.0004 if pid not in (0, 46) else 0.002, keep)
     # 16:9 の画面に収まるよう、全国図は時計回りに傾ける（列島が左下→右上に伸びるので横長になる・issue #1502）。
     # 沖縄は縮めず（他県と同じ縮尺）、傾けた本土の外接矩形の左上の空いた海へ寄せる。枠は描かない。
-    rotated = {pid: [affinity.rotate(p, NATIONAL_TILT_DEG, origin=(0, 0)) for p in nat[pid]] for pid in range(47)}
+    rotated = {pid: [affinity.rotate(p, a.tilt, origin=(0, 0)) for p in nat[pid]] for pid in range(47)}
     okinawa = rotated[46]
     ob = bounds_of([okinawa])
     rest = bounds_of([v for k, v in rotated.items() if k != 46])
