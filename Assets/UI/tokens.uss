@@ -270,7 +270,7 @@
     --w-pm-detail: 580px;
 
     /* ── 大会：トーナメント表（新聞型・issue #645）。座標は engine NewspaperBracketLayout が決め、
-       寸法は NewspaperBracketElement.Metrics（校名欄176／1段64／行28）が持つ。ここは線の色だけ。
+       寸法は NewspaperBracketElement.Metrics（校名欄176＋ランクのチップ列28／1段72／行28）が持つ。ここは線の色だけ。
        Painter2D は CustomStyleProperty で色を読むが var() を解決しないので、値を直書きで写す
        （正は右の各トークン。変えるときは両方）。 */
     --brk-line: #8A887B;      /* 未消化・負けた側の細線（= --tx-3） */

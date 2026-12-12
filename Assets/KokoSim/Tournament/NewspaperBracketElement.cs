@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using KokoSim.Engine.Nation.Tournaments;
+using KokoSim.Unity.Components;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -15,11 +16,17 @@ namespace KokoSim.Unity.Tournament
     public sealed class NewspaperBracketElement : VisualElement
     {
         /// <summary>
-        /// 画面用の寸法。校名欄は旧カード幅（--brk-card-w 176px）、1段は段名「準々決勝」（--fs-th 18px×4字）が収まる幅、
-        /// 行ピッチは --fs-label 19px の校名が詰まって読める高さ。段名帯は ScrollView 側の帯（--h-thead）が持つので0。
+        /// 画面用の寸法。校名欄は旧カード幅（--brk-card-w 176px）にランクのチップの列（<see cref="ChipColumn"/>）を足した幅、
+        /// 1段は段名「準々決勝」（--fs-th 18px×4字）が収まる幅、行ピッチは --fs-label 19px の校名が詰まって読める高さ。
+        /// 段名帯は ScrollView 側の帯（--h-thead）が持つので0。
         /// </summary>
         public static readonly NewspaperBracketMetrics Metrics =
-            new NewspaperBracketMetrics(NameWidth: 176, RoundWidth: 72, RowPitch: 28, HeaderHeight: 0, ChampionGap: 56);
+            new NewspaperBracketMetrics(NameWidth: 176 + ChipColumn, RoundWidth: 72, RowPitch: 28, HeaderHeight: 0, ChampionGap: 56);
+
+        /// <summary>校名と線の間に縦一列で並べるランクのチップ（rank-chip--sm＝22px）の幅と、校名との隙間（issue #2302）。</summary>
+        private const int ChipSize = 22;
+        private const int ChipGap = 6;
+        private const int ChipColumn = ChipSize + ChipGap;
 
         private const float ThinWidth = 1.5f;
         private const float WonWidth = 3.5f;
@@ -38,7 +45,8 @@ namespace KokoSim.Unity.Tournament
         /// <summary>自校の最新の試合の位置に置いた目印（初期スクロール先）。自校が居なければ null。</summary>
         public VisualElement FocusMarker { get; }
 
-        public NewspaperBracketElement(NewspaperBracket bracket, Action<string> onSchoolClick)
+        /// <param name="tierOf">校名→見えている総合ランクの文字（S..G）。空・null なら、その校はチップを出さない。</param>
+        public NewspaperBracketElement(NewspaperBracket bracket, Action<string> onSchoolClick, Func<string, string> tierOf = null)
         {
             _b = bracket;
             AddToClassList("brk-paper");
@@ -47,7 +55,12 @@ namespace KokoSim.Unity.Tournament
             generateVisualContent += OnGenerate;
             RegisterCallback<CustomStyleResolvedEvent>(OnStyles);
 
-            foreach (var leaf in bracket.Leaves) Add(Leaf(leaf, onSchoolClick));
+            foreach (var leaf in bracket.Leaves)
+            {
+                Add(Leaf(leaf, onSchoolClick));
+                var tier = tierOf?.Invoke(leaf.Name);
+                if (!string.IsNullOrEmpty(tier)) Add(Chip(leaf, tier, onSchoolClick));
+            }
             foreach (var s in bracket.Scores) Add(Score(s));
             Add(Champion(bracket));
 
@@ -123,8 +136,11 @@ namespace KokoSim.Unity.Tournament
             l.AddToClassList(leaf.Side == BracketSide.Right ? "brk-leaf--right" : "brk-leaf--left");
             if (leaf.IsManager) l.AddToClassList("brk-leaf--fav");
             else if (leaf.IsEliminated) l.AddToClassList("brk-leaf--out");
-            var w = (float)m.NameWidth - 8;
-            l.style.left = leaf.Side == BracketSide.Right ? (float)leaf.LineStart.X + 8 : (float)leaf.LineStart.X - 8 - w;
+            // 線の側から：隙間8 → ランクのチップの列 → 校名（チップの有無にかかわらず校名の位置はそろえる）。
+            var w = (float)m.NameWidth - 8 - ChipColumn;
+            l.style.left = leaf.Side == BracketSide.Right
+                ? (float)leaf.LineStart.X + 8 + ChipColumn
+                : (float)leaf.LineStart.X - 8 - ChipColumn - w;
             l.style.top = (float)(leaf.LineStart.Y - m.RowPitch / 2);
             l.style.width = w;
             l.style.height = (float)m.RowPitch;
@@ -132,6 +148,23 @@ namespace KokoSim.Unity.Tournament
             var name = leaf.Name;
             l.RegisterCallback<ClickEvent>(_ => onSchoolClick(name));
             return l;
+        }
+
+        /// <summary>
+        /// 校名と線の間のランクのチップ（issue #2302）。線の手前に縦一列でそろう。押すと校名と同じく校別詳細を開く。
+        /// </summary>
+        private static VisualElement Chip(BracketLeaf leaf, string tier, Action<string> onSchoolClick)
+        {
+            var chip = UiComponents.RankChipLegacy(tier, RankChipSize.Small);
+            chip.AddToClassList("brk-leaf__rank");
+            chip.style.position = Position.Absolute;
+            chip.style.left = leaf.Side == BracketSide.Right
+                ? (float)leaf.LineStart.X + 8
+                : (float)leaf.LineStart.X - 8 - ChipSize;
+            chip.style.top = (float)leaf.LineStart.Y - ChipSize / 2f;
+            var name = leaf.Name;
+            chip.RegisterCallback<ClickEvent>(_ => onSchoolClick(name));
+            return chip;
         }
 
         private static VisualElement Score(BracketScoreMark s)

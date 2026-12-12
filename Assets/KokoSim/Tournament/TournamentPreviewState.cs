@@ -562,6 +562,20 @@ namespace KokoSim.Unity.Tournament
                 ? ManagerTeamForPreview(school.Name)
                 : KokoSim.Unity.Shell.NationService.Rosters.TeamFor(school, year);
 
+        /// <summary>
+        /// トーナメント表の校名の横に出すランク（issue #2302）。出場校の名簿と同じく偵察結果の総合（<see cref="ScoutedTier"/>）。
+        /// 校名→文字の表を描くたびに1回だけ組む（大会が開催中でなければ空の表＝チップを出さない）。同名校は先勝ち。
+        /// </summary>
+        internal static System.Func<string, string> BracketTierLookup()
+        {
+            var d = KokoSim.Unity.Shell.GameSession.Current.Display;
+            var byName = new Dictionary<string, string>();
+            if (d != null)
+                foreach (var s in d.Field)
+                    if (!byName.ContainsKey(s.Name)) byName[s.Name] = ScoutedTier(s).ToString();
+            return name => name != null && byName.TryGetValue(name, out var t) ? t : "";
+        }
+
         /// <summary>出場校名簿の等級。展望・校別詳細と同じく偵察結果（実際に出るチームの総合）から引く（#1303）。</summary>
         private static Tier ScoutedTier(School school)
             => ScoutedTeamProfile.OverallTier(

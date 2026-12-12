@@ -75,6 +75,20 @@ namespace KokoSim.EditorTests
             StringAssert.DoesNotContain("がへ", v.Meta);
         }
 
+        /// <summary>トーナメント表の校名の横のランク（issue #2302）。出場校には文字が入り、知らない校名は空＝チップを出さない。</summary>
+        [Test]
+        public void BracketTierLookup_GivesEveryEntrantALetter()
+        {
+            EnterSpringRegional();
+
+            var tierOf = TournamentPreviewState.BracketTierLookup();
+
+            foreach (var s in GameSession.Current.Display.Field)
+                StringAssert.IsMatch("^[SABCDEFG]$", tierOf(s.Name), s.Name + " のランクが引けない");
+            Assert.AreEqual("", tierOf("存在しない高校"));
+            Assert.AreEqual("", tierOf(null));
+        }
+
         [Test]
         public void SchoolWithPrefecture_LeavesInPrefectureSchoolsAlone()
         {

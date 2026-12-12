@@ -397,7 +397,7 @@ namespace KokoSim.Unity.Tournament
                 return;
             }
 
-            var paper = new NewspaperBracketElement(bracket, OpenSchoolDetail);
+            var paper = new NewspaperBracketElement(bracket, OpenSchoolDetail, TournamentPreviewState.BracketTierLookup());
             host.Add(paper);
             head.Add(NewspaperBracketElement.BuildHead(bracket));
 
