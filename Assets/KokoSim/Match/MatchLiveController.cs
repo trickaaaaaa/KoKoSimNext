@@ -1687,13 +1687,14 @@ namespace KokoSim.Unity.Match
             return s + "塁";
         }
 
-        // 「伝令を送る」（ポップアップ内）: 控えが居れば伝令役の一覧へ入れ替える（issue #716・A案）。
-        // 控えが0人なら記録員が走る扱いで、そのまま1押しで送る（伝令役の係数は中立）。
+        // 「伝令を送る」（ポップアップ内）: 候補が居れば伝令役の一覧へ入れ替える（issue #716・A案）。候補は控え・退いた選手に
+        // 加えて、攻撃伝令なら打者と走者以外のスタメン・守備伝令なら DH（#2305）。0人なら記録員が走る扱いで1押しで送る。
+        // 候補の並びは画面に映っている半回の攻守で決まる＝CallTimeout と同じ ShownOffenseIsTop を渡す。
         // 攻守はいまの表裏×自校の先後で自動判定（攻撃中＝攻撃伝令／守備中＝守備伝令）。残り0では発動しない。
         private void OnSendTimeout()
         {
             if (!CanSendTimeoutNow()) return;
-            var cands = _prog.TimeoutMessengerCandidates(_managerIsAway);
+            var cands = _prog.TimeoutMessengerCandidates(_managerIsAway, ShownOffenseIsTop);
             if (cands.Count == 0) { SendTimeout(null); return; }
             OpenMessengerPicker(cands);
         }
@@ -1711,7 +1712,7 @@ namespace KokoSim.Unity.Match
         {
             if (!CanSendTimeoutNow()) return;
             // 伝令役は送る前に控える（テロップの名前。engine の候補の並び＝messengerIndex の添字）
-            var reserves = _prog.TimeoutMessengerCandidates(_managerIsAway);
+            var reserves = _prog.TimeoutMessengerCandidates(_managerIsAway, ShownOffenseIsTop);
             var messenger = messengerIndex is int mi && mi >= 0 && mi < reserves.Count ? reserves[mi] : null;
             var kind = _prog.CallTimeout(_managerIsAway, messengerIndex, ShownOffenseIsTop);
             CloseMessengerPicker();
@@ -2724,7 +2725,7 @@ namespace KokoSim.Unity.Match
             if (_prog == null || _gameOver) return false;
             if (BackgroundGameOp.Running || EngineAheadOfScreen) return false;
             bool oppIsAway = !_managerIsAway;
-            var reserves = _prog.TimeoutMessengerCandidates(oppIsAway);
+            var reserves = _prog.TimeoutMessengerCandidates(oppIsAway, ShownOffenseIsTop);
             var messenger = messengerIndex >= 0 && messengerIndex < reserves.Count ? reserves[messengerIndex] : null;
             var kind = _prog.CallTimeout(oppIsAway, messenger != null ? messengerIndex : (int?)null, ShownOffenseIsTop);
             if (kind == MatchProgression.PlayerTimeoutResult.Unavailable) return false;

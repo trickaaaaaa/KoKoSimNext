@@ -3082,7 +3082,7 @@ public static class GameEngine
 
         // 動揺と伝令の手応え（issue #714）。どちらも精神力に関係なく効く＝伝令を送る意味が見える大きさ。
         // 動揺: 制球が落ちる。伝令の効果窓: 守備=制球／攻撃=ミートが上がる（大一番ほど・采配と素直さで増減）。
-        // 伝令役が主将なら通常上限1.4を超える（issue #860 B・TimeoutMessenger.Factor）。
+        // 伝令役がベンチの主将なら通常上限1.4を超える（issue #860 B・TimeoutMessenger.Factor）。スタメンの主将は上乗せなし（#2305）。
         // 乱数は使わない＝RNG列は不変（結果は効果の分だけ変わる）。
         if (defense.PitcherRattled && ctx.Tactics.RattledControlPenalty > 0.0)
             pitMul *= 1.0 - ctx.Tactics.RattledControlPenalty;
@@ -3091,7 +3091,8 @@ public static class GameEngine
                 defense.TimeoutSense(ctx.Tactics.TimeoutSenseNeutral),
                 ctx.Personalities.CoachingReceptivity(currentPitcher.Receptiveness), ctx.Tactics,
                 TimeoutMessenger.Factor(defense.DefenseMessenger, currentPitcher, toPitcher: true,
-                    ctx.Tactics, ctx.Personalities, defense.Captain, ctx.Batting.AbilityEffect.DeltaInt)
+                    ctx.Tactics, ctx.Personalities, defense.DefenseMessengerFromBench ? defense.Captain : null,
+                    ctx.Batting.AbilityEffect.DeltaInt)
                 // 結束（設計書23 §3.4）: 伝令の効きに 1 + c1×(U−50)/50。U=50 で恒等。
                 * Cohesion.MessengerMultiplier(defense.CohesionValue(ctx.Cohesion), ctx.Cohesion));
         if (offense.OffenseCalmPa > 0)
@@ -3099,7 +3100,8 @@ public static class GameEngine
                 offense.TimeoutSense(ctx.Tactics.TimeoutSenseNeutral),
                 ctx.Personalities.CoachingReceptivity(batter.Receptiveness), ctx.Tactics,
                 TimeoutMessenger.Factor(offense.OffenseMessenger, batter, toPitcher: false,
-                    ctx.Tactics, ctx.Personalities, offense.Captain, ctx.Batting.AbilityEffect.DeltaInt)
+                    ctx.Tactics, ctx.Personalities, offense.OffenseMessengerFromBench ? offense.Captain : null,
+                    ctx.Batting.AbilityEffect.DeltaInt)
                 * Cohesion.MessengerMultiplier(offense.CohesionValue(ctx.Cohesion), ctx.Cohesion));
 
         // チームの勢い（issue #863）: 格上撃破・サヨナラ・終盤の逆転勝ちで上がった段階ぶん、

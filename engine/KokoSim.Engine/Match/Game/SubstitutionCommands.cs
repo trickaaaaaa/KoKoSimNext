@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Match.Field;
 
 namespace KokoSim.Engine.Match.Game;
@@ -25,10 +27,11 @@ internal static class SubstitutionCommands
     public static int CallTimeout(GameProgress p, bool teamIsAway, int? messengerIndex, bool? asOffense = null)
     {
         var team = p.OffenseOf(teamIsAway);
-        var reserves = team.MessengerCandidates;
+        var offense = asOffense ?? IsOnOffense(p, teamIsAway);
+        var reserves = MessengerCandidates(p, teamIsAway, offense);
         var messenger = messengerIndex is int i && i >= 0 && i < reserves.Count ? reserves[i] : null;
         var duration = p.Ctx.Tactics.TimeoutDurationPa;
-        if (asOffense ?? IsOnOffense(p, teamIsAway))
+        if (offense)
         {
             if (!team.TryUseOffenseTimeout()) return 0;
             team.StartOffenseCalm(duration, messenger);
@@ -38,6 +41,20 @@ internal static class SubstitutionCommands
         team.ClearRattled();
         team.StartDefenseCalm(duration, messenger);
         return 2;
+    }
+
+    /// <summary>
+    /// 伝令役の候補（issue #716・#1736・#2305）。控え→退いた選手の後ろに、攻撃伝令なら打者と走者以外のスタメン、
+    /// 守備伝令なら DH を足す（<see cref="TeamState.MessengerCandidatesFor"/>）。走者は、その側がいま打っている半回
+    /// （3アウト前）のときだけ見る＝次の半回の攻撃伝令は塁が空。ライブ操作・候補の表示・取り消しの再生が同じ並びを引く。
+    /// </summary>
+    public static IReadOnlyList<Players.Player> MessengerCandidates(GameProgress p, bool teamIsAway, bool asOffense)
+    {
+        var team = p.OffenseOf(teamIsAway);
+        IEnumerable<Players.Player>? runners = null;
+        if (asOffense && p.CurrentOuts < 3 && p.CurrentIsTop == teamIsAway && p.CurrentBases is { } b)
+            runners = new[] { b.First, b.Second, b.Third }.Where(r => r is not null).Select(r => r!);
+        return team.MessengerCandidatesFor(asOffense, runners);
     }
 
     /// <summary>
