@@ -1828,10 +1828,28 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 }
 .ev__progress { font-size: var(--fs-cap); color: var(--day-tx-3); }
 .ev__hint { font-size: var(--fs-cap); color: var(--day-tx-2); letter-spacing: 2px; }
-/* 監督の対応の3択（issue #945・案A）。最後の台詞の下に縦並び。出していないときは消す（空の余白を残さない）。
-   ボタンの見た目は部品辞書の .choice-btn（components.uss）。 */
-.ev__choices { flex-shrink: 0; margin-top: var(--sp-3); display: none; }
+/* 監督の対応の選択肢（issue #945・#1064）。舞台（背景・立ち絵）の上に重ね、真ん中に縦並びで大きく出す
+   （issue #2290・案B）。会話ボックスの外に置く＝選択肢があってもボックスと舞台の高さは変わらない。
+   出していないときは消す。ボタンの見た目は部品辞書の .choice-btn（components.uss）を、ここで大きくする。 */
+.ev__choices {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    align-items: center;
+    justify-content: center;
+    display: none;
+}
 .ev__choices--open { display: flex; }
+.ev__choices .choice-btn {
+    width: 560px;
+    max-width: 90%;
+    font-size: var(--fs-page);
+    -unity-text-align: middle-center;
+    padding: 12px 20px;
+    margin: 0 0 var(--sp-3) 0;
+}
+/* hover・選択は枠が2px に太る＝太った分だけ padding を1px詰めて文字を動かさない（.choice-btn と同じ作法）。 */
+.ev__choices .choice-btn:hover,
+.ev__choices .choice-btn--selected { padding: 11px 19px; }
 .ev__hint--none { display: none; }
 /* 会話を飛ばす（issue #1496）。「クリックで次へ」の左に同じ大きさの文字で置く。飛ばせない会話・最後の行では消す。 */
 .ev__skip {
