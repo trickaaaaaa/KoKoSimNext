@@ -213,6 +213,14 @@ public static class TeamStrengthProfile
         return core.Count > 0 ? core.Average(p => p.Mental + d) : 0.0;
     }
 
+    /// <summary>
+    /// 選手層を除いた5指標の総合（重みを5つで正規化し、同じリーグ標準化を通す）。画面の総合ランクには使わない＝
+    /// 始めるときの強さ（issue #2288）の才能中心を校正する物差し。1年生10人だけの新設校は控えが居らず
+    /// 選手層が0近くに張り付くので、その分を除いて「部員の強さ」を測る。
+    /// </summary>
+    public static double OverallWithoutDepth(TeamStrength s, TeamStrengthCoefficients c)
+        => WeightedOverall(s.Batting, s.Pitching, s.Defense, s.Mobility, 0.0, s.Mental, c with { DepthWeight = 0.0 });
+
     private static double WeightedOverall(
         double batting, double pitching, double defense, double mobility, double depth, double mental,
         TeamStrengthCoefficients c)

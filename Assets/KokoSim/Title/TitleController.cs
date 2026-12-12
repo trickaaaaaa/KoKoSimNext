@@ -82,7 +82,17 @@ namespace KokoSim.Unity.Title
         // （ScreenRouter.cs 冒頭コメント参照）。
         // 「はじめから」は県選択画面（日本地図・issue #1410）へ。県を選ぶと新規ゲーム設定画面（issue #585）へ進み、
         // 新設校（校名・配色）をそこで作ってからホームへ渡す＝ここでホームへ直行しない。
-        private static void OnNewGame() => ScreenRouter.Instance?.ShowDeferred("PrefectureSelect");
+        // 体験版だけ、県選択の前に始めるときの強さを選ぶ（issue #2288）。製品版は弱小へ戻して県選択へ直行する。
+        private static void OnNewGame()
+        {
+            if (DemoGate.Enabled)
+            {
+                ScreenRouter.Instance?.ShowDeferred(KokoSim.Unity.NewGame.StartStrengthSelectController.ScreenName);
+                return;
+            }
+            KokoSim.Unity.NewGame.NewGameSelection.SetStartStrength(KokoSim.Engine.Season.StartStrength.Weak);
+            ScreenRouter.Instance?.ShowDeferred("PrefectureSelect");
+        }
 
         private static void OnContinue()
         {

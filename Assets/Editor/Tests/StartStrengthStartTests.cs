@@ -1,0 +1,92 @@
+using System.Linq;
+using KokoSim.Engine.Season;
+using KokoSim.Unity.NewGame;
+using KokoSim.Unity.Shell;
+using NUnit.Framework;
+
+namespace KokoSim.EditorTests
+{
+    /// <summary>
+    /// 始めるときの強さ（体験版だけ選べる・issue #2288）。開始の1経路（<see cref="SaveGameIO.StartNewSchool(string,int,int?,ulong,StartStrength)"/>）に
+    /// 強さを渡すと、1年生10人の才能中心と開始名声だけが変わる。弱小・製品版は今までどおり。
+    /// 才能中心の校正（D／C に入る割合）は engine の StartStrengthTests が見る。
+    /// </summary>
+    public class StartStrengthStartTests
+    {
+        private const ulong Seed = 42UL;
+
+        [TearDown]
+        public void TearDown()
+        {
+            DemoGate.ForceInEditor = false;
+            NewGameSelection.SetStartStrength(StartStrength.Weak);
+            SaveGameIO.ResetForNewGame();
+        }
+
+        private static (string[] Names, double Overall, double Fame, double Funds, double Trust) Start(StartStrength level)
+        {
+            SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, Seed, level);
+            var roster = RosterService.Active;
+            Assert.AreEqual(RosterService.NewSchoolIntake, roster.Count, "どの段も新設校＝1年生10人");
+            Assert.IsTrue(roster.All(p => p.Grade == 1));
+            var m = ManagerService.Manager;
+            return (roster.Select(p => p.Name).ToArray(), TeamOverall.Of(roster), m.Fame, m.Funds, m.Trust);
+        }
+
+        [Test]
+        public void Weak_IsTheSameAsTheDefaultStart()
+        {
+            SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, Seed);
+            var defaultNames = RosterService.Active.Select(p => p.Name).ToArray();
+            var defaultOverall = TeamOverall.Of(RosterService.Active);
+
+            var weak = Start(StartStrength.Weak);
+            CollectionAssert.AreEqual(defaultNames, weak.Names);
+            Assert.AreEqual(defaultOverall, weak.Overall, 1e-9);
+            Assert.AreEqual(0.0, weak.Fame, "弱小は新任水準の名声0");
+        }
+
+        [Test]
+        public void StrongerLevels_RaiseTheRosterAndFame_Only()
+        {
+            var weak = Start(StartStrength.Weak);
+            var mid = Start(StartStrength.Middle);
+            var strong = Start(StartStrength.Strong);
+            var c = new StartStrengthCoefficients();
+
+            // 乱数の流れは変えない＝同じ母種なら同じ10人（名前）で、能力だけが上がる。
+            CollectionAssert.AreEqual(weak.Names, mid.Names);
+            CollectionAssert.AreEqual(weak.Names, strong.Names);
+            Assert.Less(weak.Overall, mid.Overall);
+            Assert.Less(mid.Overall, strong.Overall);
+
+            Assert.AreEqual(c.MiddleFame, mid.Fame);
+            Assert.AreEqual(c.StrongFame, strong.Fame);
+
+            // 部費・信頼度は新任水準のまま（2026-12-12 オーナー決定）。
+            Assert.AreEqual(weak.Funds, mid.Funds);
+            Assert.AreEqual(weak.Funds, strong.Funds);
+            Assert.AreEqual(weak.Trust, mid.Trust);
+            Assert.AreEqual(weak.Trust, strong.Trust);
+        }
+
+        [Test]
+        public void OnlyTheDemo_UsesTheChosenStrength()
+        {
+            NewGameSelection.SetStartStrength(StartStrength.Strong);
+
+            DemoGate.ForceInEditor = false;
+            Assert.AreEqual(StartStrength.Weak, NewGameSelection.EffectiveStartStrength, "製品版はいつも弱小");
+
+            DemoGate.ForceInEditor = true;
+            Assert.AreEqual(StartStrength.Strong, NewGameSelection.EffectiveStartStrength);
+        }
+
+        [Test]
+        public void PrefectureBack_GoesToStrengthSelect_OnlyInTheDemo()
+        {
+            Assert.AreEqual("◀ タイトルへ", PrefectureSelectController.BackLabel(false));
+            Assert.AreEqual("◀ 強さを選び直す", PrefectureSelectController.BackLabel(true));
+        }
+    }
+}
