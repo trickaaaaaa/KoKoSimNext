@@ -27,25 +27,45 @@
 .sss-masthead__title { flex-grow: 1; }
 .sss-masthead .tool-btn { flex-shrink: 0; }
 
-/* 3枚を等幅で横に並べ、画面の高さを分け合う（押せる面を大きく取る） */
-.sss-choices {
+/* 文字の余白は .sss-root Label のリセットより強く書く（.sss-root を前に付ける） */
+/* 問いかけと3枚を画面の中央に寄せる（画面いっぱいには広げない） */
+.sss-center {
     flex-grow: 1;
     min-height: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.sss-root .sss-question {
+    font-size: var(--fs-page);
+    color: var(--sbk-text);
+    margin-bottom: var(--sp-4);
+}
+
+.sss-choices {
     flex-direction: row;
+    flex-shrink: 0;
 }
 
 .sss-choice {
-    flex-grow: 1;
-    flex-basis: 0;
-    flex-shrink: 1;
+    width: 340px;
+    height: 180px;
     margin-right: var(--sp-4);
+    padding: var(--sp-4);
     align-items: center;
     justify-content: center;
 }
 .sss-choice--last { margin-right: 0; }
 
-.sss-choice__name {
-    font-size: var(--fs-callout);
+.sss-root .sss-choice__name {
+    font-size: var(--fs-page);
     color: var(--sbk-text);
+    margin-bottom: var(--sp-3);
+}
+
+.sss-root .sss-choice__aim {
+    font-size: var(--fs-cap);
+    color: var(--sbk-sub);
+    white-space: normal;
     -unity-text-align: middle-center;
 }
