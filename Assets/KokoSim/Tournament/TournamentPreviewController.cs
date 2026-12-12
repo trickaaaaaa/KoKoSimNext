@@ -500,8 +500,8 @@ namespace KokoSim.Unity.Tournament
         {
             var v = new TournamentPreviewState().Build();
             if (v == null) return;
-            // パンフレット書き出しはリーグ戦（地区予選・issue #772）でも出す（星取表版・issue #783）
-            Show(_root.Q<Button>("tp-export-html"), true);
+            // パンフレット書き出しはリーグ戦（地区予選・issue #772）でも出す（星取表版・issue #783）。体験版では出さない（issue #2299）。
+            Show(_root.Q<Button>("tp-export-html"), ShowsPamphletExport(KokoSim.Unity.Shell.DemoGate.Enabled));
 
             SetText("tp-title", v.Title);
             SetText("tp-contenders-h", v.ContendersHeading);
@@ -512,6 +512,12 @@ namespace KokoSim.Unity.Tournament
             Fill("tp-notables", v.Notables, BuildNotable);
             RenderEntrants(v.Entrants);
         }
+
+        /// <summary>
+        /// 大会展望の「HTMLで開く」を出すか（issue #2299）。書き出したパンフレットを file:// で開く作りで、ブラウザ版では
+        /// 何も起きないため、体験版（ブラウザ版・Steam の体験版とも）では出さない。製品版は出す。
+        /// </summary>
+        internal static bool ShowsPamphletExport(bool demo) => !demo;
 
         /// <summary>
         /// 大会パンフレット（展望・トーナメント表・出場全校の登録メンバー）を HTML に書き出して既定ブラウザで開く
