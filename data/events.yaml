@@ -803,11 +803,6 @@ events:
             say: "助かる。守備をお願いできるか聞いてくれ。"
           - who: team_manager
             say: "「任せてください」とのことです。もうグラブを出してますよ。"
-      - lines:
-          - who: narration
-            say: "見慣れない大人がノックバットを持って立っている。打球が、明らかに速い。"
-          - who: captain
-            say: "監督、あの人……プロですか。"
 
   - id: self_practice_awakened
     kind: Random
