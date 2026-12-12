@@ -2528,6 +2528,33 @@ screens:
       - read: =GameSession.Current.ReachedMatchDay
       - shot: 02-after-click
 
+  - id: japan-map-north-2291
+    name: "県選択の日本地図の向き（12°）：全国図・東京と沖縄に乗せたとき・北海道/東京の拡大・勢力図（issue #2291）"
+    steps:
+      - show: PrefectureSelect
+      - wait: 5
+      - shot: 01-national
+      - call: HoverForCapture(12)
+      - wait: 3
+      - shot: 02-hover-tokyo
+      - call: HoverForCapture(46)
+      - wait: 3
+      - shot: 03-hover-okinawa
+      - call: PickForCapture(0)
+      - wait: 5
+      - shot: 03b-hokkaido-zoom
+      - click: pms-zoom-back
+      - wait: 5
+      - call: PickForCapture(12)
+      - wait: 5
+      - shot: 03c-tokyo-zoom
+      - new_game: {seed: 1}
+      - show: TournamentPreview
+      - wait: 5
+      - click: tp-go-map
+      - wait: 30
+      - shot: 04-power-map
+
   - id: power-map-1494
     name: "大会・全国の勢力図マップ: 県ごとの最強校の総合力をランク色で塗る・大会が無いときも開ける・戻るで元のビューへ（issue #1494）"
     steps:
