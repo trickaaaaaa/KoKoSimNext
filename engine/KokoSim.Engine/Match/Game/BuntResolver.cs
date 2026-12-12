@@ -173,15 +173,9 @@ public static class BuntResolver
             candidates.Add(new Fielder(FieldPosition.Pitcher, new Vector3D(px, 0, pz), Players.FielderAttributes.LeagueAverage));
         }
 
-        // 投手はフォロースルーの前進ぶん、ホーム方向へ詰めた位置から数える（issue #1092。
-        // AlignmentTactics.Adjust のコーナー陣形と同じ「チャージ係数」の作法）。
+        // 走り出す位置は前に出た位置（ChargedStart）。絵（TimelineBuilder.BuildBunt）も同じ位置から描く。
         var starts = new Vector3D[candidates.Count];
-        for (var k = 0; k < candidates.Count; k++)
-        {
-            starts[k] = candidates[k].Position == FieldPosition.Pitcher
-                ? candidates[k].Location * c.BuntPitcherChargeFactor
-                : candidates[k].Location;
-        }
+        for (var k = 0; k < candidates.Count; k++) starts[k] = ChargedStart(candidates[k], c);
 
         var step = Math.Max(0.005, fieldingCoeff.InfieldInterceptStepSeconds);
         var end = path.SettleAtSeconds;
@@ -208,7 +202,14 @@ public static class BuntResolver
         for (var k = 0; k < candidates.Count; k++)
             if (reachTime[k] < (best < 0 ? double.PositiveInfinity : reachTime[best])) best = k;
 
-        if (best >= 0) return (candidates[best], reachTime[best], reachPoint[best]);
+        if (best >= 0)
+        {
+            // 計測専用（issue #2304）: 処理した野手と、絵の走り出し（実際の守備位置）から処理点までを走るのに使える秒。
+            BuntFieldingProbe.Observe(candidates[best].Position, starts[best], reachPoint[best],
+                reachTime[best] - candidates[best].Attributes.ReactionDelaySeconds - RolePenaltySeconds(candidates[best].Position, fieldingCoeff, c),
+                candidates[best].Attributes.SprintSpeedMps);
+            return (candidates[best], reachTime[best], reachPoint[best]);
+        }
 
         // 誰も間に合わないまま止まる（極端に弱いバント）: 止まった球に最も近い対象が拾いに行く。
         var stop = path.StopPosition;
@@ -222,6 +223,18 @@ public static class BuntResolver
         var at = end + nd / chosen.Attributes.SprintSpeedMps + RolePenaltySeconds(chosen.Position, fieldingCoeff, c);
         return (chosen, at, stop);
     }
+
+    /// <summary>
+    /// バントのときに野手が走り出す位置（issue #2304）。投手はフォロースルーで前へ出たぶん（<see cref="BaserunningCoefficients.BuntPitcherChargeFactor"/>
+    /// ＝マウンドの約1.8m前）、一塁手・三塁手はバントの構えを見て前へ詰めたぶん（<see cref="BaserunningCoefficients.BuntCornerChargeFactor"/>）。
+    /// 到達レースと絵（<see cref="Timeline.TimelineBuilder.BuildBunt"/> の野手の初期位置）が同じこの位置を使う＝絵の上で走力を超えない。
+    /// </summary>
+    internal static Vector3D ChargedStart(Fielder f, BaserunningCoefficients c) => f.Position switch
+    {
+        FieldPosition.Pitcher => f.Location * c.BuntPitcherChargeFactor,
+        FieldPosition.FirstBase or FieldPosition.ThirdBase => f.Location * c.BuntCornerChargeFactor,
+        _ => f.Location,
+    };
 
     /// <summary>投手のフォロースルー復帰／捕手のしゃがみからの反応遅延（issue #1092）。それ以外の役割は0。</summary>
     private static double RolePenaltySeconds(FieldPosition role, FieldingCoefficients fieldingCoeff, BaserunningCoefficients c)

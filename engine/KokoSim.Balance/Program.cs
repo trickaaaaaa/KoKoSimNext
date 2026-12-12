@@ -58,6 +58,7 @@ internal static class CommandLine
             "outfield-reach-profile" => RunOutfieldReachProfile(args[1..]),
             "error-kinds" => RunErrorKinds(args[1..]),
             "catch-error-range" => RunCatchErrorRange(args[1..]),
+            "bunt-fielders" => RunBuntFielders(args[1..]),
             "grounder-advance" => RunGrounderAdvance(args[1..]),
             "trace" => RunTrace(args[1..]),
             "trace-diff" => RunTraceDiff(args[1..]),
@@ -1008,6 +1009,27 @@ internal static class CommandLine
             }
         }
         Console.Write(GameSimulation.RunCatchErrorRange(games, seed, coefficientsPath));
+        return 0;
+    }
+
+    private static int RunBuntFielders(string[] args)
+    {
+        var games = 2000;
+        var seed = 42UL;
+        var yaml = "data/coefficients.yaml";
+        var sets = new List<string> { "" };
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--coefficients": yaml = RequireValue(args, ref i); break;
+                case "--set": sets.AddRange(RequireValue(args, ref i).Split('|')); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        Console.Write(BuntFielders.Run(games, seed, yaml, sets));
         return 0;
     }
 

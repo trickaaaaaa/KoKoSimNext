@@ -70,7 +70,7 @@ public static class SqueezeResolver
                 // （issue #1092。二重に処理野手を決め直さない＝判定＝絵の単一ソース）。
                 var homeSafeP = HomePlayResolver.SuccessProbability(
                     thirdRunner, fromBase: 3, buntFielding!.Value.Situation, field, c,
-                    HomePlayResolver.HomeParams(c), c.SqueezeThirdRunnerStartDelaySeconds);
+                    HomePlayResolver.SqueezeHomeParams(c), c.SqueezeThirdRunnerStartDelaySeconds);
                 // 乱数消費は送球先によらず常に1回（本塁へ投げないときは使わない）。
                 var homeSafe = MathUtil.Chance(homeSafeP, rng);
                 if (homeSafeP >= c.SqueezeHomeThrowSafeThreshold)

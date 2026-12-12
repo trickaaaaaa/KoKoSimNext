@@ -805,6 +805,8 @@ public static class GameEngine
             var paCtx = force switch
             {
                 Debugging.ForcedOutcome.BuntInPlay or Debugging.ForcedOutcome.SqueezeHomeOut or Debugging.ForcedOutcome.SqueezeHomeSafe
+                    or Debugging.ForcedOutcome.BuntFirstBaseLine or Debugging.ForcedOutcome.BuntThirdBaseLine
+                    or Debugging.ForcedOutcome.BuntForceOutAtSecond
                     => ctx with { Baserunning = paBaserunning },
                 Debugging.ForcedOutcome.FieldingError or Debugging.ForcedOutcome.TunnelError
                     => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyFielding(ctx.Fielding, force) },

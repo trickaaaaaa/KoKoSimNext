@@ -1314,6 +1314,8 @@ public static class CoefficientsLoader
         public double BuntLaunchFirstBaseLineBase { get; set; } = D.BuntLaunchFirstBaseLineBase;
         public double BuntLaunchLeftBatterFirstBaseLineBonus { get; set; } = D.BuntLaunchLeftBatterFirstBaseLineBonus;
         public double BuntPitcherChargeFactor { get; set; } = D.BuntPitcherChargeFactor;
+        public double BuntCornerChargeFactor { get; set; } = D.BuntCornerChargeFactor;
+        public double SqueezeHomeSuccessBias { get; set; } = D.SqueezeHomeSuccessBias;
         public double BuntCatcherFieldingReactionPenaltySeconds { get; set; } = D.BuntCatcherFieldingReactionPenaltySeconds;
         public double BuntBarehandPenaltySeconds { get; set; } = D.BuntBarehandPenaltySeconds;
         public double BuntForceOutLeadRunnerSafeThreshold { get; set; } = D.BuntForceOutLeadRunnerSafeThreshold;
@@ -1529,6 +1531,8 @@ public static class CoefficientsLoader
             BuntLaunchFirstBaseLineBase = BuntLaunchFirstBaseLineBase,
             BuntLaunchLeftBatterFirstBaseLineBonus = BuntLaunchLeftBatterFirstBaseLineBonus,
             BuntPitcherChargeFactor = BuntPitcherChargeFactor,
+            BuntCornerChargeFactor = BuntCornerChargeFactor,
+            SqueezeHomeSuccessBias = SqueezeHomeSuccessBias,
             BuntCatcherFieldingReactionPenaltySeconds = BuntCatcherFieldingReactionPenaltySeconds,
             BuntBarehandPenaltySeconds = BuntBarehandPenaltySeconds,
             BuntForceOutLeadRunnerSafeThreshold = BuntForceOutLeadRunnerSafeThreshold,

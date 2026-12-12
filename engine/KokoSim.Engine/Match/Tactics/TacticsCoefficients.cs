@@ -283,7 +283,7 @@ public sealed record TacticsCoefficients
     /// <summary>外野後退の深さ（標準位置からの距離の倍率）。issue #976 追補（オーナー決定 ②）で 1.10→1.05。</summary>
     public double OutfieldDeepFactor { get; init; } = 1.05;
     /// <summary>バントシフト: 一・三塁手が本塁方向へチャージする距離倍率。</summary>
-    public double BuntShiftCornerChargeFactor { get; init; } = 0.60;
+    public double BuntShiftCornerChargeFactor { get; init; } = 0.85;   // issue #2304: 0.60→0.85（バントの前詰め bunt_corner_charge_factor と重なるため）
 
     // ===== 走者状況の初期守備位置（issue #2122・設計書09 §2.1 追補）。
     // 守備指示（上記3つ）より後に重ねる＝指示が入れば併殺態勢・二塁けん制は退くが、一塁手のベース付きは

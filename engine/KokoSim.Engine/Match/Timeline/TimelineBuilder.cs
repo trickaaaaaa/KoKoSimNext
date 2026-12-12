@@ -1316,7 +1316,8 @@ public static partial class TimelineBuilder
             Duration = endAt + 1.0,
             Result = resultText,
             ResolvedAt = resolvedAt,
-            FielderStarts = StartsOf(fielders),
+            // バントの守備は前に出た位置から（投手のフォロースルー・一塁手三塁手の前詰め。判定の到達レースと同じ位置・issue #2304）
+            FielderStarts = StartsOf(fielders.Select(f => f with { Location = BuntResolver.ChargedStart(f, c) }).ToList()),
             Ball = ball,
             Moves = moves,
             Runners = runners,

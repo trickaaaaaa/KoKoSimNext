@@ -439,7 +439,8 @@ public sealed class TacticsTests
         {
             var before = normal.First(f => f.Position == pos).Location;
             var after = adjusted.First(f => f.Position == pos).Location;
-            Assert.True(after.Z < before.Z * 0.7, $"{pos} がチャージしていない");
+            // シフトの前進は 0.85（issue #2304: バントのときはさらに bunt_corner_charge_factor で前詰めするので重ねて効きすぎない値）。
+            Assert.True(after.Z < before.Z * 0.9, $"{pos} がチャージしていない");
         }
     }
 
