@@ -1,0 +1,71 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   StartStrengthSelect.uss — 始めるときの強さ 選択画面の配置のみ（体験版だけ・issue #2288）
+   ───────────────────────────────────────────────────────────────────────
+   器（.sbk-card / .rule-head / .tool-btn）は部品辞書のまま。色・枠・ホバーは .sbk-card が持つ＝
+   ここには配置と文字の大きさだけを置く（UI原則⑤）。
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.sss-root { flex-grow: 1; }
+
+.sss-root Label { margin: 0; padding: 0; }
+
+.sss-main {
+    flex-grow: 1;
+    min-height: 0;
+    padding-left: var(--sp-4);
+    padding-right: var(--sp-4);
+    padding-top: var(--sp-3);
+    padding-bottom: var(--sp-4);
+}
+
+.sss-masthead {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin-bottom: var(--sp-2);
+}
+.sss-masthead__title { flex-grow: 1; }
+.sss-masthead .tool-btn { flex-shrink: 0; }
+
+/* 文字の余白は .sss-root Label のリセットより強く書く（.sss-root を前に付ける） */
+/* 問いかけと3枚を画面の中央に寄せる（画面いっぱいには広げない） */
+.sss-center {
+    flex-grow: 1;
+    min-height: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.sss-root .sss-question {
+    font-size: var(--fs-page);
+    color: var(--sbk-text);
+    margin-bottom: var(--sp-4);
+}
+
+.sss-choices {
+    flex-direction: row;
+    flex-shrink: 0;
+}
+
+.sss-choice {
+    width: 340px;
+    height: 180px;
+    margin-right: var(--sp-4);
+    padding: var(--sp-4);
+    align-items: center;
+    justify-content: center;
+}
+.sss-choice--last { margin-right: 0; }
+
+.sss-root .sss-choice__name {
+    font-size: var(--fs-page);
+    color: var(--sbk-text);
+    margin-bottom: var(--sp-3);
+}
+
+.sss-root .sss-choice__aim {
+    font-size: var(--fs-cap);
+    color: var(--sbk-sub);
+    white-space: normal;
+    -unity-text-align: middle-center;
+}

@@ -5,6 +5,7 @@ using System.Text;
 using KokoSim.Engine.Career;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Saves;
+using KokoSim.Engine.Season;
 using UnityEngine;
 
 namespace KokoSim.Unity.Shell
@@ -186,16 +187,19 @@ namespace KokoSim.Unity.Shell
         /// プレイヤーが決めた同定を据え、初回のロスター生成を「1年生10人だけ」に切り替える。
         /// 新規ゲーム設定画面の「この高校ではじめる」がここだけを通る＝開始手順を2箇所に書かない。
         /// </summary>
-        public static void StartNewSchool(string schoolName, int prefectureId, int? districtId, bool rerollOnLoad = true)
-            => StartNewSchoolCore(schoolName, prefectureId, districtId, null, rerollOnLoad);
+        public static void StartNewSchool(string schoolName, int prefectureId, int? districtId, bool rerollOnLoad = true,
+            StartStrength startStrength = StartStrength.Weak)
+            => StartNewSchoolCore(schoolName, prefectureId, districtId, null, rerollOnLoad, startStrength);
 
 #if KOKOSIM_BENCHMARK || KOKOSIM_DEBUG || UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>母種を固定して新設校を始める（ベンチマークモード・issue #1314）。ロスター生成が母種を読む前に据える。</summary>
-        public static void StartNewSchool(string schoolName, int prefectureId, int? districtId, ulong masterSeed)
-            => StartNewSchoolCore(schoolName, prefectureId, districtId, masterSeed, true);
+        public static void StartNewSchool(string schoolName, int prefectureId, int? districtId, ulong masterSeed,
+            StartStrength startStrength = StartStrength.Weak)
+            => StartNewSchoolCore(schoolName, prefectureId, districtId, masterSeed, true, startStrength);
 #endif
 
-        private static void StartNewSchoolCore(string schoolName, int prefectureId, int? districtId, ulong? masterSeed, bool rerollOnLoad)
+        private static void StartNewSchoolCore(string schoolName, int prefectureId, int? districtId, ulong? masterSeed, bool rerollOnLoad,
+            StartStrength startStrength)
         {
             ResetForNewGame();
             GameSeed.SetRerollOnLoad(rerollOnLoad);   // そのセーブの間は固定（issue #1855）
@@ -203,7 +207,11 @@ namespace KokoSim.Unity.Shell
             if (masterSeed is { } seed) GameSeed.Reset(seed);
 #endif
             NationService.SetSchoolIdentity(schoolName, prefectureId, districtId);
-            RosterService.ResetAsNewSchool();
+            // 始めるときの強さ（体験版だけ選べる・issue #2288）。弱小は何も上書きしない＝製品版の開始と1ビットも変わらない。
+            // 中堅・強豪は1年生の才能中心と開始名声だけを上げる（部費・信頼度は新任水準のまま）。
+            var startCoeff = new StartStrengthCoefficients();
+            RosterService.ResetAsNewSchool(StartStrengths.TalentCenter(startStrength, startCoeff));
+            if (StartStrengths.Fame(startStrength, startCoeff) is { } fame) ManagerService.Manager.Fame = fame;
             // マネージャー（NPC）が1人付く: 新設校は1年（issue #1430）。独立ストリーム（不変条件#2）。
             TeamManagerLifecycle.AssignForNewSchool(
                 ManagerService.Manager, new Xoshiro256Random(GameSeed.Master ^ 0x1430_0001UL));

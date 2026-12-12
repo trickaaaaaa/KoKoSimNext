@@ -233,11 +233,17 @@ namespace KokoSim.Unity.Shell
         /// プロセス起動ごとに変わる（<see cref="GameSeed"/>）ので、これを混ぜることで新規ゲームのたびに新入生が変わる。
         /// </para>
         /// </summary>
-        public static void ResetAsNewSchool()
+        /// <param name="talentCenter">
+        /// 1年生の才能中心。null＝既定（<see cref="RosterCoefficients.TalentCenterDefault"/>＝今までどおり）。
+        /// 体験版で中堅・強豪を選んだときだけ上げる（issue #2288・<see cref="StartStrengths.TalentCenter"/>）。
+        /// 乱数のシード・ストリームは変えない＝同じ母種なら同じ名前・同じ人数で、能力だけが変わる。
+        /// </param>
+        public static void ResetAsNewSchool(double? talentCenter = null)
         {
             Reset();
             _newSchool = true;
             _rosterSeed = GameSeed.Master ^ NewSchoolRosterStream;
+            _rosterTalentCenterOverride = talentCenter;
         }
 
         /// <summary>

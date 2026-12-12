@@ -285,7 +285,8 @@ namespace KokoSim.Unity.NewGame
             if (Validate().Length > 0) return;
 
             // 開始手順は SaveGameIO の1経路だけ（リセット → 同定を据える → 新設校ロスター）。
-            SaveGameIO.StartNewSchool(TypedName, _prefectureId, _districtId, _rerollOnLoad);
+            SaveGameIO.StartNewSchool(TypedName, _prefectureId, _districtId, _rerollOnLoad,
+                NewGameSelection.EffectiveStartStrength);
             // 配色はリセットで消えるので、同定を据えたあとに確定する（順序が逆だと選んだ色が消える）。
             TeamColorProvider.ManagerOverride = _picker.Colors;
             KokoSim.Unity.Home.HomeState.Reset();   // 前セッションの通知フィードを持ち越さない
@@ -297,7 +298,8 @@ namespace KokoSim.Unity.NewGame
 
             Debug.Log($"[新規ゲーム] {PrefectureNames.JapaneseOf(_prefectureId)} {TypedName}高校"
                       + $" 地区={(_districtId.HasValue ? _districtId.Value.ToString() : "なし")}"
-                      + $" 部員={RosterService.Active.Count}人");
+                      + $" 部員={RosterService.Active.Count}人"
+                      + $" 開始の強さ={NewGameSelection.EffectiveStartStrength}");
 
             // クリック配信中に同期 Show すると UITK のイベント木が壊れる（ScreenRouter.cs 冒頭コメント）。
             ScreenRouter.Instance?.ShowDeferred("HomeDashboard");

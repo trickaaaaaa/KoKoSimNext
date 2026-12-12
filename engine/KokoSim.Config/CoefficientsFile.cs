@@ -63,6 +63,8 @@ public sealed record CoefficientsBundle
     public RosterCoefficients Roster { get; init; } = new();
     public PersistentRosterCoefficients PersistentRoster { get; init; } = new();
     public TeamStrengthCoefficients TeamStrength { get; init; } = new();
+    /// <summary>始めるときの強さ（体験版だけ選べる・issue #2288）。</summary>
+    public StartStrengthCoefficients StartStrength { get; init; } = new();
     public NationCoefficients Nation { get; init; } = new();
     public CareerCoefficients Career { get; init; } = new();
     public TournamentSchedule Tournament { get; init; } = new();
@@ -140,6 +142,7 @@ public static class CoefficientsLoader
         public RosterDto? Roster { get; set; }
         public PersistentRosterDto? PersistentRoster { get; set; }
         public TeamStrengthDto? TeamStrength { get; set; }
+        public StartStrengthDto? StartStrength { get; set; }
         public NationDto? Nation { get; set; }
         public CareerDto? Career { get; set; }
         public TournamentDto? Tournament { get; set; }
@@ -194,6 +197,7 @@ public static class CoefficientsLoader
             Roster = (Roster?.ToModel() ?? new RosterCoefficients()) with { Phenom = persistentRoster.Phenom },
             PersistentRoster = persistentRoster,
             TeamStrength = TeamStrength?.ToModel() ?? new TeamStrengthCoefficients(),
+            StartStrength = StartStrength?.ToModel() ?? new StartStrengthCoefficients(),
             Nation = Nation?.ToModel() ?? new NationCoefficients(),
             Career = Career?.ToModel() ?? new CareerCoefficients(),
             Tournament = Tournament?.ToModel() ?? new TournamentSchedule(),
@@ -4171,6 +4175,23 @@ public static class CoefficientsLoader
                 OwnIntakeRatePerYear = PhenomOwnIntakeRatePerYear,
                 ScoutCandidateRate = PhenomScoutCandidateRate,
             },
+        };
+    }
+
+    private sealed class StartStrengthDto
+    {
+        private static readonly StartStrengthCoefficients D = new();
+        public double MiddleTalentCenter { get; set; } = D.MiddleTalentCenter;
+        public double StrongTalentCenter { get; set; } = D.StrongTalentCenter;
+        public double MiddleFame { get; set; } = D.MiddleFame;
+        public double StrongFame { get; set; } = D.StrongFame;
+
+        public StartStrengthCoefficients ToModel() => new()
+        {
+            MiddleTalentCenter = MiddleTalentCenter,
+            StrongTalentCenter = StrongTalentCenter,
+            MiddleFame = MiddleFame,
+            StrongFame = StrongFame,
         };
     }
 

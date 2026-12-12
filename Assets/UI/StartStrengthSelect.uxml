@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 始めるときの強さ 選択画面（体験版だけ・issue #2288）。タイトルの「はじめから」から来て、弱小／中堅／強豪の
+     3枚から1枚を押すと、そのまま県選択（PrefectureSelect）へ進む（確定ボタンは置かない＝2026-12-12 オーナー決定の案A）。
+     画面の中央に問いかけと3枚（名前＋目安の一文）だけを置く＝画面いっぱいに広げない（同日オーナー指示）。
+     ランクの文字は出さない（開始時の画面の総合ランクは選手層のぶん選んだ段より低く出るため・同日オーナー決定）。
+
+     共通ナビ（TopBar）は出さない: タイトル画面・県選択と同じ理由（シェルサービスが未初期化）。 -->
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="tokens.uss" />
+    <Style src="KokoSimTheme.uss" />
+    <Style src="Components/components.uss" />
+    <Style src="Components/scorebook.uss" />
+    <Style src="StartStrengthSelect.uss" />
+
+    <ui:VisualElement class="root ui-root sss-root sbk">
+      <ui:VisualElement class="sss-main">
+
+        <ui:VisualElement class="sss-masthead">
+          <ui:VisualElement class="rule-head sss-masthead__title">
+            <ui:VisualElement class="rule-head__rule" />
+            <ui:Label class="rule-head__text f-display" text="始めるときの強さ" />
+          </ui:VisualElement>
+          <ui:Button name="sss-back" class="tool-btn f-body-md" text="◀ タイトルへ" />
+        </ui:VisualElement>
+
+        <ui:VisualElement class="sss-center">
+          <ui:Label class="sss-question f-display" text="始めるとき、高校の強さはどうしますか？" />
+          <ui:VisualElement class="sss-choices">
+            <ui:VisualElement name="sss-weak" class="sbk-card sss-choice">
+              <ui:Label class="sss-choice__name f-display" text="弱小" />
+              <ui:Label class="sss-choice__aim f-body" text="製品版と同じ始まり。&#10;まずは公式戦で1勝を" />
+            </ui:VisualElement>
+            <ui:VisualElement name="sss-middle" class="sbk-card sss-choice">
+              <ui:Label class="sss-choice__name f-display" text="中堅" />
+              <ui:Label class="sss-choice__aim f-body" text="県大会で勝ち上がれる。&#10;目標はベスト8" />
+            </ui:VisualElement>
+            <ui:VisualElement name="sss-strong" class="sbk-card sss-choice sss-choice--last">
+              <ui:Label class="sss-choice__name f-display" text="強豪" />
+              <ui:Label class="sss-choice__aim f-body" text="上位校とも互角に戦える。&#10;甲子園も夢ではない！？" />
+            </ui:VisualElement>
+          </ui:VisualElement>
+        </ui:VisualElement>
+
+      </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

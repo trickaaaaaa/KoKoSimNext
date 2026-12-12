@@ -39,7 +39,11 @@ namespace KokoSim.Unity.NewGame
             host.Add(_map);
             _map.Picked += OnPicked;
 
-            if (_back != null) _back.clicked += OnBack;
+            if (_back != null)
+            {
+                _back.clicked += OnBack;
+                _back.text = BackLabel(DemoGate.Enabled);
+            }
             if (_zoomBack != null) _zoomBack.clicked += OnZoomBack;
 
             ShowNational();
@@ -91,7 +95,12 @@ namespace KokoSim.Unity.NewGame
             ScreenRouter.Instance?.ShowDeferred("NewGameSetup");
         }
 
-        private static void OnBack() => ScreenRouter.Instance?.ShowDeferred("TitleScreen");
+        // 体験版は強さ選択から来る＝そこへ戻る（issue #2288）。製品版は今までどおりタイトルへ。
+        private static void OnBack() => ScreenRouter.Instance?.ShowDeferred(
+            DemoGate.Enabled ? StartStrengthSelectController.ScreenName : "TitleScreen");
+
+        /// <summary>戻るボタンの文字。体験版は強さ選択へ戻る（issue #2288）。</summary>
+        internal static string BackLabel(bool demo) => demo ? "◀ 強さを選び直す" : "◀ タイトルへ";
 
         private void OnZoomBack() => ShowNational();
 

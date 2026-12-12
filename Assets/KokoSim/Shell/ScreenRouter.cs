@@ -51,6 +51,7 @@ namespace KokoSim.Unity.Shell
         // SaveSlots はタブ（システム）を持つので Map 側にある。タイトルの「つづきから」（issue #508）と
         // ホームのメニュー「セーブ」（issue #509）からも同じ画面を開く＝入口3種を SaveSlots.Entry で分岐する
         // （SaveSlotsController 参照）。
+        // StartStrengthSelect は体験版だけ、タイトルの「はじめから」の次に出す始めるときの強さの選択画面（issue #2288）。選ぶと PrefectureSelect へ進む。
         // PrefectureSelect はタイトルの「はじめから」から来る日本地図の県選択画面（issue #1410）。選ぶと NewGameSetup へ進む。
         // NewGameSetup は県選択画面からのみ来る新設校の作成画面（issue #585）。
         // タブは持たず、確定するとホームへ渡して二度と戻らない＝ExtraScreens 止まりでよい。
@@ -61,7 +62,7 @@ namespace KokoSim.Unity.Shell
         // 画面専用のヘッダー（「選手詳細へ戻る」）だけ＝タブで光らせるナビ項目が無い。
         private static readonly string[] ExtraScreens =
             { "LineupSetting", "TeamStrength", "MatchPreview", "MatchLive", "MatchResult", "TitleScreen",
-              "PrefectureSelect", "NewGameSetup", "DebugMatchSetup", "DebugStartSetup", "PlayerAnalytics" };
+              "StartStrengthSelect", "PrefectureSelect", "NewGameSetup", "DebugMatchSetup", "DebugStartSetup", "PlayerAnalytics" };
 
         // 起動時の既定画面（issue #482 でタイトルへ差し替え）。ホームは「はじめから／つづきから」の後に出す。
         private const string DefaultScreen = "TitleScreen";
