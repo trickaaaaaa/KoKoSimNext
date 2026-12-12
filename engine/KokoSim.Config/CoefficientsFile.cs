@@ -1083,6 +1083,12 @@ public static class CoefficientsLoader
         public double IrregularBounceLateralDeg { get; set; } = D.IrregularBounceLateralDeg;
         public double IrregularBounceRestitutionSwing { get; set; } = D.IrregularBounceRestitutionSwing;
         public double ErrorIrregularBonus { get; set; } = D.ErrorIrregularBonus;
+        public double CatchErrorLateralSlope { get; set; } = D.CatchErrorLateralSlope;
+        public double CatchErrorLateralRefM { get; set; } = D.CatchErrorLateralRefM;
+        public double CatchErrorSpeedSlope { get; set; } = D.CatchErrorSpeedSlope;
+        public double CatchErrorSpeedRefMps { get; set; } = D.CatchErrorSpeedRefMps;
+        public double CatchErrorRangeFactorMin { get; set; } = D.CatchErrorRangeFactorMin;
+        public double CatchErrorRangeFactorMax { get; set; } = D.CatchErrorRangeFactorMax;
         public double LineDriveReachHeightM { get; set; } = D.LineDriveReachHeightM;
         public double LineDriveScanStepSeconds { get; set; } = D.LineDriveScanStepSeconds;
         public double InfieldDescendingCatchHeightM { get; set; } = D.InfieldDescendingCatchHeightM;
@@ -1202,6 +1208,12 @@ public static class CoefficientsLoader
             IrregularBounceLateralDeg = IrregularBounceLateralDeg,
             IrregularBounceRestitutionSwing = IrregularBounceRestitutionSwing,
             ErrorIrregularBonus = ErrorIrregularBonus,
+            CatchErrorLateralSlope = CatchErrorLateralSlope,
+            CatchErrorLateralRefM = CatchErrorLateralRefM,
+            CatchErrorSpeedSlope = CatchErrorSpeedSlope,
+            CatchErrorSpeedRefMps = CatchErrorSpeedRefMps,
+            CatchErrorRangeFactorMin = CatchErrorRangeFactorMin,
+            CatchErrorRangeFactorMax = CatchErrorRangeFactorMax,
             LineDriveReachHeightM = LineDriveReachHeightM,
             LineDriveScanStepSeconds = LineDriveScanStepSeconds,
             InfieldDescendingCatchHeightM = InfieldDescendingCatchHeightM,
