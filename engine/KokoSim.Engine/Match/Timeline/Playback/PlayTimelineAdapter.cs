@@ -21,6 +21,7 @@ public static class PlayTimelineAdapter
     public static PlaybackPlay ToPlaybackPlay(PlayTimeline t)
     {
         if (t is null) throw new ArgumentNullException(nameof(t));
+        t = WithHomeTagSafeCalls(t);
 
         var ball = t.Ball.Select(EndpointBallSegment.From).Cast<PlaybackBallSegment>().ToArray();
 
@@ -104,6 +105,55 @@ public static class PlayTimelineAdapter
     }
 
     /// <summary>TimelinePoint(X, Z=センター) → PlaybackVec(X, Y=センター)。同一平面の直写し。</summary>
+    /// <summary>本塁に届いた送球とみなす、送球の終点と本塁の距離[m]（捕手の構える位置のずれを含む）。</summary>
+    private const double HomeThrowReachM = 2.0;
+
+    /// <summary>
+    /// 本塁のタッチの間に合わなかった生還を「際どい」として見せる（issue #2303・2026-12-12 オーナー決定 案A）。表示専用。
+    ///
+    /// <para>本塁はタッチプレー＝判定は「球の到着＋タッチ <see cref="Game.BaserunningCoefficients.HomeTagSeconds"/>」と走者の
+    /// 到着を比べる（#1870 案C）。セーフでも絵では球が走者より先に着き、捕手がタッチに行く場面になるのに、「際どい」の旗は判定の
+    /// 差が 0.15 秒未満のときしか立たず、ほとんど「セーフ」が出なかった（球が先に着いた生還のうち 4%）。そこで、本塁に着いた
+    /// 生還レッグのうち、本塁への送球が走者の到着の手前（タッチにかかる時間の内）に届いていたものを際どいとし、セーフの判定を積む。</para>
+    ///
+    /// <para>判定・試合結果・乱数には触れない（タイムラインの写しの上で、表示の旗と判定イベントを足すだけ）。</para>
+    /// </summary>
+    internal static PlayTimeline WithHomeTagSafeCalls(PlayTimeline t, double? homeTagSeconds = null)
+    {
+        var tag = homeTagSeconds ?? new Game.BaserunningCoefficients().HomeTagSeconds;
+        List<RunnerLeg>? legs = null;
+        List<JudgementEvent>? judgements = null;
+        for (var i = 0; i < t.Runners.Count; i++)
+        {
+            var leg = t.Runners[i];
+            if (leg.OutAtEnd || leg.CloseCall || !IsHome(leg.To)) continue;
+            var ballFirst = false;
+            foreach (var s in t.Ball)
+            {
+                if (s.Kind != BallSegmentKind.Throw) continue;
+                if (Math.Sqrt(s.To.X * s.To.X + s.To.Z * s.To.Z) > HomeThrowReachM) continue;
+                if (s.T1 <= leg.T1 && s.T1 >= leg.T1 - tag) { ballFirst = true; break; }
+            }
+            if (!ballFirst) continue;
+            legs ??= new List<RunnerLeg>(t.Runners);
+            legs[i] = leg with { CloseCall = true };
+            judgements ??= new List<JudgementEvent>(t.Judgements);
+            var already = false;
+            foreach (var j in judgements)
+                if (j.Label == leg.Label && j.Kind == JudgementKind.Safe && Math.Abs(j.T - leg.T1) < 1e-6) { already = true; break; }
+            if (!already)
+                judgements.Add(new JudgementEvent { Label = leg.Label, T = leg.T1, Kind = JudgementKind.Safe, CloseCall = true });
+        }
+        if (legs is null) return t;
+        return t with
+        {
+            Runners = legs,
+            Judgements = (judgements ?? new List<JudgementEvent>(t.Judgements)).OrderBy(j => j.T).ToList(),
+        };
+    }
+
+    private static bool IsHome(TimelinePoint p) => Math.Abs(p.X) < 0.01 && Math.Abs(p.Z) < 0.01;
+
     private static PlaybackVec Vec(TimelinePoint p) => new(p.X, p.Z);
 }
 
