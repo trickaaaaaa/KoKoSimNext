@@ -630,9 +630,10 @@ public sealed class MatchProgression
     public PlayerTimeoutResult CallTimeout(bool teamIsAway, int? messengerIndex = null, bool? shownOffenseIsTop = null)
     {
         if (IsFinished) return PlayerTimeoutResult.Unavailable;
-        var reserves = _p.OffenseOf(teamIsAway).MessengerCandidates;
-        var idx = messengerIndex is int i && i >= 0 && i < reserves.Count ? i : -1;
         bool? asOffense = shownOffenseIsTop is bool shown ? shown == teamIsAway : null;
+        var reserves = SubstitutionCommands.MessengerCandidates(_p, teamIsAway,
+            asOffense ?? SubstitutionCommands.IsOnOffense(_p, teamIsAway));
+        var idx = messengerIndex is int i && i >= 0 && i < reserves.Count ? i : -1;
         var kind = SubstitutionCommands.CallTimeout(_p, teamIsAway, idx >= 0 ? idx : null, asOffense);
         if (kind == 0) return PlayerTimeoutResult.Unavailable;
         Record(new GameDecision(_confirmed, GameDecisionKind.Timeout, teamIsAway, BenchIndex: 0,
@@ -641,12 +642,14 @@ public sealed class MatchProgression
     }
 
     /// <summary>
-    /// 伝令役の候補（issue #716・#1736）＝いまベンチに居る未出場の控え＋交代で退いた選手（<see cref="TeamState.MessengerCandidates"/>）。
-    /// <see cref="CallTimeout"/> の messengerIndex はこの並び。
+    /// 伝令役の候補（issue #716・#1736・#2305）＝未出場の控え＋交代で退いた選手、その後ろに攻撃伝令なら打者と走者以外の
+    /// スタメン・守備伝令なら DH（<see cref="SubstitutionCommands.MessengerCandidates"/>）。<see cref="CallTimeout"/> の
+    /// messengerIndex はこの並び＝<b>同じ shownOffenseIsTop を渡す</b>（攻守で並びが変わる）。
     /// 表示専用の読み口（乱数・状態を動かさない）。0人なら伝令役を選ばず記録員が走る扱い。
     /// </summary>
-    public IReadOnlyList<Player> TimeoutMessengerCandidates(bool teamIsAway)
-        => _p.OffenseOf(teamIsAway).MessengerCandidates;
+    public IReadOnlyList<Player> TimeoutMessengerCandidates(bool teamIsAway, bool? shownOffenseIsTop = null)
+        => SubstitutionCommands.MessengerCandidates(_p, teamIsAway,
+            SubstitutionCommands.IsOnOffense(_p, teamIsAway, shownOffenseIsTop));
 
     /// <summary>
     /// 1球采配（設計書15 Phase C-3）: 次の1球への打撃指示（強攻/待て）を予約する。

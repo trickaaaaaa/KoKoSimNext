@@ -1045,15 +1045,24 @@ public sealed class TeamState
     /// <summary>いま効いている攻撃／守備伝令の伝令役（issue #716）。null＝伝令役なし（記録員が走る・係数1.0）。</summary>
     public Player? OffenseMessenger { get; private set; }
     public Player? DefenseMessenger { get; private set; }
+    /// <summary>
+    /// 伝令役が出したときにベンチに居たか（issue #2305）。主将の上乗せ（#860 B）はベンチの主将にだけ付ける＝
+    /// スタメン（DH を含む）の主将が伝令に行くときは普通の伝令役（上限 1.4）。「スタメンなら全員の底上げ、
+    /// ベンチなら伝令で大きく効く」を保つ（オーナー決定 2026-12-12）。伝令役なしは false。
+    /// </summary>
+    public bool OffenseMessengerFromBench { get; private set; }
+    public bool DefenseMessengerFromBench { get; private set; }
     public void StartOffenseCalm(int pa, Player? messenger = null)
     {
         OffenseCalmPa = Math.Max(OffenseCalmPa, pa);
         OffenseMessenger = messenger;
+        OffenseMessengerFromBench = messenger is not null && !IsInPlay(messenger);
     }
     public void StartDefenseCalm(int pa, Player? messenger = null)
     {
         DefenseCalmPa = Math.Max(DefenseCalmPa, pa);
         DefenseMessenger = messenger;
+        DefenseMessengerFromBench = messenger is not null && !IsInPlay(messenger);
     }
     public void TickOffenseCalm() { if (OffenseCalmPa > 0) OffenseCalmPa--; }
     public void TickDefenseCalm() { if (DefenseCalmPa > 0) DefenseCalmPa--; }
@@ -1423,6 +1432,38 @@ public sealed class TeamState
             }
             return list;
         }
+    }
+
+    /// <summary>
+    /// 攻守で決まる伝令役の候補（issue #2305）。<see cref="MessengerCandidates"/>（控え→退いた選手）の<b>後ろに</b>、
+    /// 出場中でも伝令に出せるスタメンを足す＝控え・退いた選手の添字で記録された決定列（#718）は同じ人を指す。
+    /// <list type="bullet">
+    /// <item>攻撃伝令：打者本人（<see cref="PeekBatter"/>）と塁上の走者（<paramref name="runnersOnBase"/>）以外のスタメンを打順の順に。
+    /// DH 制なら投手（打順に居ない）を最後に。</item>
+    /// <item>守備伝令：DH の選手（守備の間はベンチに居る）。</item>
+    /// </list>
+    /// この試合で怪我をした選手は入らない。乱数は使わない。
+    /// </summary>
+    public IReadOnlyList<Player> MessengerCandidatesFor(bool asOffense, IEnumerable<Player>? runnersOnBase = null)
+    {
+        var list = new List<Player>(MessengerCandidates);
+        void Add(Player p)
+        {
+            var k = KeyOf(p);
+            if (!list.Contains(k) && !WasInjuredThisMatch(k)) list.Add(k);
+        }
+        if (asOffense)
+        {
+            var excluded = new HashSet<Player> { KeyOf(PeekBatter()) };
+            if (runnersOnBase != null) foreach (var r in runnersOnBase) excluded.Add(KeyOf(r));
+            foreach (var l in _lineup) if (!excluded.Contains(KeyOf(l))) Add(l);
+            if (_usesDh && !excluded.Contains(KeyOf(CurrentPitcher))) Add(CurrentPitcher);
+        }
+        else if (_usesDh)
+        {
+            Add(_lineup[_dhSlot]);
+        }
+        return list;
     }
 
     private bool IsInPlay(Player p)
