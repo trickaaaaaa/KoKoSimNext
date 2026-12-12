@@ -3,6 +3,12 @@ namespace KokoSim.Engine.Career;
 /// <summary>監督キャリアの係数（設計書04 §1, YAML駆動）。</summary>
 public sealed record CareerCoefficients
 {
+    // ブラウザ版（IL2CPP→Emscripten）は record の自動生成 GetHashCode（全プロパティを1式でつなぐ）が
+    // 括弧の入れ子が256段を超えるとコンパイルできない（プロパティ約85個が上限）。自分で書いて自動生成を止める。
+    // 等しい値は同じ型＝同じハッシュになるので Equals との約束は守れる（係数を辞書のキーには使っていない）。
+    // LargeRecordHashCodeTests が見張る（合宿費の割合を足した issue #2294 で60個を超えた）。
+    public override int GetHashCode() => GetType().GetHashCode();
+
     // --- 指導力の成長（采配経験, 設計書04 §1.1） ---
     public double CoachingGrowthPerYear { get; init; } = 3.0;
     public double CoachingGrowthPerWin { get; init; } = 0.4;
@@ -109,10 +115,18 @@ public sealed record CareerCoefficients
 
     // --- 年間固定支出（Issue #128, 万円）。既定は data/coefficients.yaml career.* と一致（issue #402）。
     // 以前は0で「実ゲームでは合宿・スカウトが無料」だった＝校正済み費用が sim にしか効いていなかった。 ---
-    /// <summary>夏合宿の費用[万円]（設計書04 §4）。</summary>
+    /// <summary>夏合宿の費用の下限[万円]（設計書04 §4）。収入に比例した額（<see cref="SummerCampIncomeRate"/>）がこれを下回るときはこの額。</summary>
     public double SummerCampCost { get; init; } = 20.0;
-    /// <summary>冬合宿の費用[万円]（設計書04 §4）。</summary>
+    /// <summary>冬合宿の費用の下限[万円]（設計書04 §4）。</summary>
     public double WinterCampCost { get; init; } = 25.0;
+    /// <summary>
+    /// 夏合宿の費用の、決まって入る収入（学校予算＋信頼度ぶん＋設備投資＋後援会寄付＝<see cref="Career.CareerEngine.RegularIncome"/>）
+    /// に対する割合（issue #2294・2026-12-12 オーナー決定 案C）。固定額だと中盤以降タダ同然で「合宿をするか」に重みが無かった。
+    /// 夏冬合わせて収入の約23%＝どの段階でも「自由に使える額」の約15%（新任45・弱小64・中堅113・強豪147・名門209）。
+    /// </summary>
+    public double SummerCampIncomeRate { get; init; } = 0.10;
+    /// <summary>冬合宿の費用の、決まって入る収入に対する割合（冬は長め＝夏より高い）。</summary>
+    public double WinterCampIncomeRate { get; init; } = 0.13;
     /// <summary>
     /// スカウト（新入生勧誘）の年間費用[万円]（設計書04 §4, #127連動）。年契約を渡さない呼び出し
     /// （<see cref="Career.CareerEngine.ApplyResults"/> の contracts=null）の固定費で、

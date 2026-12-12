@@ -44,7 +44,7 @@ public sealed class CareerEngineParityTests
             + CareerEngine.AnnualBudgetIncome(m.Trust, C)
             + CareerEngine.AnnualDonationIncome(m.Fame, y.ReachedKoshien, y.NationalChampion, C)
             + CareerEngine.TournamentPrizeIncome(y.Wins, 0, C)   // 大会報奨（issue #1469）。この年は甲子園に出ていない
-            - CareerEngine.AnnualFixedExpense(0, C);
+            - CareerEngine.AnnualFixedExpense(0, C, default, CareerEngine.RegularIncome(m.Trust, m.Fame, C));   // 合宿費は総括の時点の収入から（#2294）
         // キャリアシムは講習会に「参加する」固定（issue #1483）。資金が足りる年は費用を払う。
         var seminar = new ManagerGrowthCoefficients();
         if (expected >= seminar.SeminarCost) expected -= seminar.SeminarCost;

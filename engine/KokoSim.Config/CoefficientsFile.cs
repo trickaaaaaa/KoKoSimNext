@@ -4458,6 +4458,8 @@ public static class CoefficientsLoader
         public double BudgetPerTrust { get; set; } = D.BudgetPerTrust;
         public double SummerCampCost { get; set; } = D.SummerCampCost;
         public double WinterCampCost { get; set; } = D.WinterCampCost;
+        public double SummerCampIncomeRate { get; set; } = D.SummerCampIncomeRate;
+        public double WinterCampIncomeRate { get; set; } = D.WinterCampIncomeRate;
         public double ScoutCost { get; set; } = D.ScoutCost;
         public double SchoolInvestment { get; set; } = D.SchoolInvestment;
         public double BoosterDonationPerFame { get; set; } = D.BoosterDonationPerFame;
@@ -4520,6 +4522,8 @@ public static class CoefficientsLoader
             BudgetPerTrust = BudgetPerTrust,
             SummerCampCost = SummerCampCost,
             WinterCampCost = WinterCampCost,
+            SummerCampIncomeRate = SummerCampIncomeRate,
+            WinterCampIncomeRate = WinterCampIncomeRate,
             ScoutCost = ScoutCost,
             SchoolInvestment = SchoolInvestment,
             BoosterDonationPerFame = BoosterDonationPerFame,

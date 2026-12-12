@@ -484,6 +484,13 @@ public sealed class SaveState
     public bool WinterCampSkipped { get; set; }
 
     /// <summary>
+    /// 会話で見せて決まった今年度の合宿費[万円]（issue #2294）。0＝まだ決まっていない（年度末の総括の時点の式で引く）。
+    /// 版数は上げない：項目が無い旧セーブは 0＝未決定で読む。
+    /// </summary>
+    public double SummerCampCostFixed { get; set; }
+    public double WinterCampCostFixed { get; set; }
+
+    /// <summary>
     /// 春季大会を辞退した年度（YearIndex・issue #1813）。0＝辞退していない。キーが無い旧セーブも0で補う。
     /// この項目自体は版数を上げずに追加された（旧セーブで欠けても「辞退していない」で正しい）。
     /// セーブの版は春季大会⑦（issue #1818・v63）で <see cref="LastSpringPlacementIds"/>／<see cref="SpringSeedRanks"/>

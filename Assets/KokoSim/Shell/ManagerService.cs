@@ -339,6 +339,8 @@ namespace KokoSim.Unity.Shell
                 // 教え子（プロ入りした自分の教え子）の訪問は、名鑑に1人以上いるときだけ（issue #1615）。
                 hasProProtege: DraftService.History.Count > 0,
                 campSkips: GameSession.Current.CampSkips,
+                // 会話で見せて決まった合宿費（issue #2294）。聞いていない合宿は総括の時点の収入から。
+                campCosts: GameSession.Current.CampCosts,
                 // 大敗の学びは今年度に大差負けがあった年・名将との練習試合は強さティア S/A と戦った年だけ（issue #1483）。
                 hadBlowoutLoss: _yearBlowoutLoss,
                 facedPowerhouse: _yearPowerhouseSchoolId >= 0,

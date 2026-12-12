@@ -187,9 +187,11 @@ namespace KokoSim.Unity.Shell
             }
 
             v.TotalCost = _draft.AnnualCost(set);
-            v.Net = CareerEngine.AnnualFundsNet(m.Trust, m.Fame, v.TotalCost, Career, GameSession.Current.CampSkips);
+            v.Net = CareerEngine.AnnualFundsNet(m.Trust, m.Fame, v.TotalCost, Career, GameSession.Current.CampSkips,
+                GameSession.Current.CampCosts);
             v.Funds = m.Funds;
-            v.ProjectedFunds = CareerEngine.ProjectedFunds(m.Funds, m.Trust, m.Fame, v.TotalCost, Career, GameSession.Current.CampSkips);
+            v.ProjectedFunds = CareerEngine.ProjectedFunds(m.Funds, m.Trust, m.Fame, v.TotalCost, Career, GameSession.Current.CampSkips,
+                GameSession.Current.CampCosts);
             return v;
         }
     }

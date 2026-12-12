@@ -36,6 +36,7 @@ public static class ManagerSeasonUpdate
     /// <param name="facedPowerhouse">その年に強さティア S/A の学校と戦ったか（名将との練習試合の条件・issue #1483）。既定 true＝キャリアシムは常に対戦あり。</param>
     /// <param name="attendSeminar">講習会に参加するか（issue #1483）。既定 true＝キャリアシムは参加固定。実ゲームは冬にその場で適用するので false。</param>
     /// <param name="campSkips">この年度に見送った合宿（issue #1482）。見送った合宿の費用は引かない。既定＝どちらも行う。</param>
+    /// <param name="campCosts">会話で見せて決まった合宿費（issue #2294）。既定＝決まっていない＝総括の時点の収入から引く。</param>
     public static IReadOnlyList<ManagerGrowthNotice> Apply(
         Manager m, bool reachedKoshien, bool nationalChampion, int wins,
         IRandomSource milestoneRng,
@@ -50,14 +51,15 @@ public static class ManagerSeasonUpdate
         Season.CampSkips campSkips = default,
         bool? hadBlowoutLoss = null,
         bool facedPowerhouse = true,
-        bool attendSeminar = true)
+        bool attendSeminar = true,
+        Season.CampCosts campCosts = default)
     {
         var c = careerCoeff ?? new CareerCoefficients();
         var mg = growthCoeff ?? new ManagerGrowthCoefficients();
 
         // 自然増（指導力・采配・育成眼・名声・信頼度・資金）。
         CareerEngine.ApplyResults(m, reachedKoshien, nationalChampion, wins, upsetFameGain, upsetFameLoss, c, contracts,
-            nationalStageWins, draftFameGain, campSkips);
+            nationalStageWins, draftFameGain, campSkips, campCosts);
         m.CareerYears++;
         m.YearsAtSchool++;
         if (reachedKoshien) m.KoshienAppearances++;
