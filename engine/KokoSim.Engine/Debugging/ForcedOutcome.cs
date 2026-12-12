@@ -226,8 +226,8 @@ public static class ForcedOutcomes
         ForcedOutcome.BuntInPlay => BuntInPlay(c),
         // 本塁へ投げる（threshold 超＝走者が間に合う見込みでも投げる）。勝負の側は到達バイアスを大きく振って固定する
         // （HomeSuccessBias は margin に足す秒＝負へ振れば走者が負け、正へ振れば勝つ。確率は 0.01/0.99 に張り付く）。
-        ForcedOutcome.SqueezeHomeOut => BuntInPlay(c) with { SqueezeHomeThrowSafeThreshold = 2.0, HomeSuccessBias = -50.0 },
-        ForcedOutcome.SqueezeHomeSafe => BuntInPlay(c) with { SqueezeHomeThrowSafeThreshold = 2.0, HomeSuccessBias = 50.0 },
+        ForcedOutcome.SqueezeHomeOut => BuntInPlay(c) with { SqueezeHomeThrowSafeThreshold = 2.0, SqueezeHomeSuccessBias = -50.0 },
+        ForcedOutcome.SqueezeHomeSafe => BuntInPlay(c) with { SqueezeHomeThrowSafeThreshold = 2.0, SqueezeHomeSuccessBias = 50.0 },
         _ => c,
     };
 

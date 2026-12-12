@@ -392,7 +392,8 @@ public sealed class BuntResolverTests
         {
             var rng = new Xoshiro256Random(12);
             var batter = new Player { Bunt = 55 - AbilityScale.Delta };
-            var r1 = new Player { Speed = 50 - AbilityScale.Delta };
+            // 足の遅い一塁走者（issue #2304: 投手・一塁手・三塁手を実物の位置にしてから、前の走者を狙うのは刺せる見込みの高い遅い走者だけ）。
+            var r1 = new Player { Speed = 20 - AbilityScale.Delta };
             var pitcher = new PitcherAttributes { MaxVelocityKmh = velocityKmh };
             var forced = 0;
             const int n = 30000;

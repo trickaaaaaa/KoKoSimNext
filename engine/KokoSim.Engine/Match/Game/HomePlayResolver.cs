@@ -57,6 +57,14 @@ public static class HomePlayResolver
             c.HomeThrowHoldSeconds, c.OutfieldHomeSuccessBias);
 
     /// <summary>
+    /// スクイズの本塁の勝負（issue #2304）。<see cref="HomeParams"/> と同じ秒で、偏りだけスクイズ用
+    /// （<see cref="BaserunningCoefficients.SqueezeHomeSuccessBias"/>）。<see cref="BaserunningCoefficients.HomeSuccessBias"/> は外野からの
+    /// 本塁送球で校正した値で、投手の走り出しを実物（マウンドの約1.8m前）に戻すと、スクイズでは足の遅い走者でも本塁で刺されなくなった。
+    /// </summary>
+    public static BasePlayParams SqueezeHomeParams(BaserunningCoefficients c)
+        => HomeParams(c) with { SuccessBias = c.SqueezeHomeSuccessBias };
+
+    /// <summary>
     /// 外野で処理した球を本塁へ投げる本塁レースの持ち替え秒（issue #1870 案A）。外野（<see cref="FieldGeometry.OutfieldBoundaryM"/>
     /// より遠く）で処理した球だけ <see cref="BaserunningCoefficients.HomeThrowHoldSeconds"/>、それ以外は null（＝従来の
     /// <see cref="BaserunningCoefficients.OutfieldTransferSeconds"/>）。判定（<see cref="Margin(Player,int,HomePlaySituation,FieldGeometry,BaserunningCoefficients,in BasePlayParams,double,double?)"/>）と

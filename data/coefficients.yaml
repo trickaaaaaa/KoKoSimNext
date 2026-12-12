@@ -804,18 +804,22 @@ baserunning:
   bunt_launch_quality_stuff_slope: 0.02      # 品質への球威の効き（基準超え1あたり品質を下げる。issue #1180）
   bunt_launch_bearing_min_deg: 5.0           # 方位の下限（品質0）
   bunt_launch_bearing_max_deg: 40.0          # 方位の上限（品質1）
-  bunt_launch_speed_min_mps: 2.0             # 初速の下限（品質1=ほぼ死んだバント）
-  bunt_launch_speed_max_mps: 7.0             # 初速の上限（品質0=強い投手前）
+  bunt_launch_speed_min_mps: 4.5             # 初速の下限（品質1=ラインぎわへ弱く）。issue #2304: 2.0→4.5（転がる距離 約4m〜）
+  bunt_launch_speed_max_mps: 10.5            # 初速の上限（品質0=強い投手前）。issue #2304: 7.0→10.5（〜約21m）。以前は中央値約4.5mしか転がらなかった
   bunt_launch_first_base_line_base: 0.50     # 方位が一塁側になる基準確率
   bunt_launch_left_batter_first_base_line_bonus: 0.15  # 左打者のドラッグボーナス
-  # bunt_pitcher_charge_factor / bunt_barehand_penalty_seconds / bunt_misroll_foul_share は実戦（GameSimulation tactics
-  # 2000試合×seed 42/2024）で校正: 犠打成功72〜74% / 封殺7.5〜7.6% / 内野安打4.4〜5.3%（目安70-80/5-10/5-10）。
-  # 素手の手間 0.75→0.50: 0.75だと封殺0.7〜1.0%（ヘッドレス実測7.3%と実戦が乖離していた）。
-  # 投手が充分前へ出ないと二塁封殺の送球が本塁側から長くなり届かず、出過ぎると球自体に追いつくのが遅れる
-  # （中間の0.25が実測で最良）。
-  bunt_pitcher_charge_factor: 0.25           # 投手の処理チャージ係数（投球フォロースルーの前進）
-  bunt_catcher_fielding_reaction_penalty_seconds: 0.30 # 捕手がしゃがみから反応する追加遅延[s]
-  bunt_barehand_penalty_seconds: 0.50         # 素手で処理する手間[s]（捕ってから送球に移れるまで）
+  # バント処理の野手（issue #2304・2026-12-12 オーナー承認の方向）。以前は投手の走り出しを本塁から約4.6m（マウンドの25%）まで前へ出して
+  # 犠打の結果を合わせていた＝投手が8割を処理し、絵では人の脚の10倍の速さで走っていた。打球がほとんど転がらず（初速2〜7m/s）、
+  # 一塁手・三塁手が定位置（約31m）のままバントに届かないのを、投手の前出しで隠していた。
+  # 直し方: 投手はフォロースルーぶん（0.9＝マウンドの約1.8m前）、一塁手・三塁手はバントの構えを見て前へ詰め（0.58＝約18m）、
+  # 打球を強く（初速4.5〜10.5m/s）、犠打の結果は素手の手間と捕手の出遅れで合わせ直した。絵も同じ位置から描く（BuntResolver.ChargedStart）。
+  # 実ゲームの相手校はB以上でないとバントシフトを敷かない＝ほとんどがシフトなし。シフトなし（bunt_shift_prob=0・2000試合×seed 42/2024）:
+  # 処理 投手31〜34/捕手12〜13/一塁32〜33/三塁21〜23%・犠打成功76/封殺4〜6/内野安打6%（目安70-80/5-10/5-10）・絵の上で走力を超える処理0%。
+  # シフトを半分含む（Balance 既定）: 犠打成功73/封殺6/内野安打7%。
+  bunt_pitcher_charge_factor: 0.9            # 投手の走り出し（フォロースルーの前進。マウンド×0.9）。issue #2304: 0.25→0.9
+  bunt_corner_charge_factor: 0.58            # 一塁手・三塁手がバントの構えを見て前へ詰める係数（守備位置×0.58＝本塁から約18m）。issue #2304 で新設
+  bunt_catcher_fielding_reaction_penalty_seconds: 0.72 # 捕手がしゃがみから反応する追加遅延[s]。issue #2304: 0.30→0.72（捕手の処理を2割弱へ）
+  bunt_barehand_penalty_seconds: 0.12         # 素手で処理する手間[s]（捕ってから送球に移れるまで）。issue #2304: 0.50→0.12
   bunt_force_out_lead_runner_safe_threshold: 0.35      # 前の走者を狙う判断のしきい値（オーナー決定2026-11-17）
   # バント: 小フライの処理野手代表値（issue bunt-no-take-on-ball-pitches）。小フライは常に捕手が捕る簡略化で、
   # 上の物理レースとは無関係＝誰が処理したか特定しない簡略化のまま。
@@ -836,6 +840,10 @@ baserunning:
   # スクイズ: 守備が本塁へ投げる判断（issue #1258）。三塁走者のセーフ確率がこれ未満なら本塁へ1本だけ投げる
   # （打者は一塁で生きる）。以上なら一塁側だけを処理し走者は生還＝1つの処理で2本投げない
   squeeze_home_throw_safe_threshold: 0.90
+  # スクイズの本塁の勝負の偏り（issue #2304）。外野からの本塁送球で校正した home_success_bias（1.24）をそのまま使うと、投手の走り出しを
+  # 実物（マウンドの約1.8m前）に戻したとき足の遅い走者でも本塁で刺されなくなった。これまでと同じ刺され方になる値
+  # （バント技術70・打球ありで三塁走者の走力1→約18%・30→約6%・50→約2%・99→0%。以前は 20/6/0/0%）。
+  squeeze_home_success_bias: 0.5
   # 本塁クロスプレー（バックホーム憤死, 設計書12 §3, F2）: 走塁 §4.1 と同じ秒の時間勝負
   home_runner_reaction_intercept: 0.55       # 本塁を狙う走者の判断遅延[s] = intercept − 走塁判断×slope
   home_runner_reaction_slope: 0.004
@@ -1466,7 +1474,7 @@ tactics:
   infield_deep_factor: 1.12
   outfield_in_factor: 0.88
   outfield_deep_factor: 1.05   # issue #976 追補（オーナー決定 ②）: 1.10→1.05
-  bunt_shift_corner_charge_factor: 0.60
+  bunt_shift_corner_charge_factor: 0.85   # issue #2304: 0.60→0.85。バントでは一塁・三塁がさらに前詰め（baserunning.bunt_corner_charge_factor）するので、重ねて効きすぎない値（シフトの方が守備に少し有利のまま）
   # 走者状況の初期守備位置（issue #2122・設計書09 §2.1 追補）: AlignmentTactics の後に RunnerAlignment が重ねる
   first_base_hold_foul_offset_m: 1.0   # 一塁手がベースに付く位置: 塁からファウル線側へのオフセット[m]
   first_base_hold_home_offset_m: 0.3   # 同: 塁から本塁寄りへのオフセット[m]

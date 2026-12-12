@@ -305,9 +305,9 @@ public sealed record BaserunningCoefficients
     /// <summary>方位の上限[deg]（品質1=ファウルラインぎわ）。</summary>
     public double BuntLaunchBearingMaxDeg { get; init; } = 40.0;
     /// <summary>初速の下限[m/s]（品質1=ほぼ死んだバント）。</summary>
-    public double BuntLaunchSpeedMinMps { get; init; } = 2.0;
+    public double BuntLaunchSpeedMinMps { get; init; } = 4.5;
     /// <summary>初速の上限[m/s]（品質0=強い投手前）。</summary>
-    public double BuntLaunchSpeedMaxMps { get; init; } = 7.0;
+    public double BuntLaunchSpeedMaxMps { get; init; } = 10.5;
     /// <summary>方位が一塁側（+X）になる基準確率（三塁側との五分）。</summary>
     public double BuntLaunchFirstBaseLineBase { get; init; } = 0.50;
     /// <summary>左打者が一塁側へ置きやすい分の加算（ドラッグバントは一塁線へ出やすい）。</summary>
@@ -316,16 +316,26 @@ public sealed record BaserunningCoefficients
     /// 標準位置（マウンド）からホーム方向へ詰めた分だけ到達レースの起点を前へ出す
     /// （<see cref="Tactics.AlignmentTactics.Adjust"/> の BuntShiftCornerChargeFactor と同じ「チャージ係数」の作法。
     /// 投手は采配のバントシフトに関係なく常に効く＝投球動作自体の前進で、シフトとは独立の物理）。</summary>
-    public double BuntPitcherChargeFactor { get; init; } = 0.25;
+    public double BuntPitcherChargeFactor { get; init; } = 0.9;
+    /// <summary>
+    /// 一塁手・三塁手がバントの構えを見て前へ詰める係数（issue #2304）。走り出す位置＝守備位置×この係数（0.58＝本塁から約18m）。
+    /// 以前は詰めず（定位置＝約31m）、バントの打球に届かないため処理はほぼ投手と捕手だけだった。
+    /// </summary>
+    public double BuntCornerChargeFactor { get; init; } = 0.58;
+    /// <summary>
+    /// スクイズの本塁の勝負の偏り（issue #2304・<see cref="HomePlayResolver.SqueezeHomeParams"/>）。0.5＝投手を実物の位置に戻したあとも、
+    /// これまでと同じ刺され方（バント技術70・打球ありで、三塁走者の走力1で約18%・30で約6%・50で約2%・99で0%）。
+    /// </summary>
+    public double SqueezeHomeSuccessBias { get; init; } = 0.5;
     /// <summary>捕手がバントへ反応するときの追加遅延[s]（しゃがみ姿勢から立つ・マスクを外す。
     /// <see cref="Fielding.FieldingCoefficients.PitcherFieldingReactionPenaltySeconds"/>の投手版と対の、捕手版）。</summary>
-    public double BuntCatcherFieldingReactionPenaltySeconds { get; init; } = 0.30;
+    public double BuntCatcherFieldingReactionPenaltySeconds { get; init; } = 0.72;
     /// <summary>バントを素手で処理する手間[s]（issue #1092）。到達（距離÷走力＋反応遅延）そのものは
     /// 通常のゴロ処理と同じ式だが、バントは転がりが弱く・グラブでなく素手で拾って握り直す分、
     /// 捕ってから送球に移れるまでが通常のゴロより長い。全処理野手・全方向に一律で加算（既存の
     /// <see cref="Fielding.FieldingCoefficients.InfieldHandleJitterMeanSeconds"/>等と同じ「捕球は一瞬では
     /// 終わらない」という既存の考え方を、バント特有の手間として明示した1項。実測して校正する。</summary>
-    public double BuntBarehandPenaltySeconds { get; init; } = 0.50;
+    public double BuntBarehandPenaltySeconds { get; init; } = 0.12;
     /// <summary>前の走者を狙う判断のしきい値（オーナー決定2026-11-17）: 封殺のsafe確率がこれ未満のときだけ
     /// 前の走者を狙い、それ以外は一塁で確実に1つ取る。</summary>
     public double BuntForceOutLeadRunnerSafeThreshold { get; init; } = 0.35;
