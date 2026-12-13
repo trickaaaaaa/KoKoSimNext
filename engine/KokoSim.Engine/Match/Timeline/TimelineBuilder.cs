@@ -1626,6 +1626,29 @@ public static partial class TimelineBuilder
             // 飛び出し→捕球で反転→一塁へ戻る（憤死 or 帰塁セーフ）。ToBase==FromBase なので下の塁間ループは
             // 1本も積まない＝以前は憤死も帰塁も描かれず「描写なしでツーアウト」に見えていた。
             // ハーフウェーで待った走者がフライを捕られて戻る（issue #1130）。勝負なら戻し送球の到達も載っている。
+            // 戻し送球が抜けた（issue #2327 A2/A3）: 塁へ戻る勝負の絵を描いてから、球が抜けたのを見て次の塁へ走る。
+            if (IsWildReturnThrow(m))
+            {
+                var back = m with { ToBase = m.FromBase, Out = false, CloseCall = false };
+                if (m.FlyHoldLeadM is not null)
+                    AppendHalfwayReturnLegs(legs, judgements, back, label, speed, field, baserunning, flyCaughtAtSeconds);
+                else
+                    AppendDoubledOffLegs(legs, judgements, back, label, speed, field, baserunning,
+                        flyCaughtAtSeconds, m.DoubledOffThrowArriveSeconds!.Value);
+                var backAt = 0.0;
+                foreach (var l in legs) if (l.Label == label && l.T1 > backAt) backAt = l.T1;
+                var go = Math.Max(backAt, ContactAt + m.DoubledOffThrowArriveSeconds!.Value + WildReturnGoAfterSeconds);
+                var fromPt = BasePoint(field, BaseName(m.FromBase));
+                if (go > backAt + 1e-6)
+                    legs.Add(new RunnerLeg { Label = label, T0 = backAt, T1 = go, From = fromPt, To = fromPt, Runner = m.Runner });
+                var toPt = BasePoint(field, BaseName(m.ToBase));
+                legs.Add(new RunnerLeg
+                {
+                    Label = label, T0 = go, T1 = go + Distance(fromPt, toPt) / Math.Max(1e-6, speed),
+                    From = fromPt, To = toPt, Runner = m.Runner,
+                });
+                continue;
+            }
             if (m.FromBase is >= 1 and <= 3 && m.ToBase == m.FromBase && m.FlyHoldLeadM is not null)
             {
                 AppendHalfwayReturnLegs(legs, judgements, m, label, speed, field, baserunning, flyCaughtAtSeconds);
@@ -1809,6 +1832,14 @@ public static partial class TimelineBuilder
     /// 戻りの尺は判定の RunnerReturnSeconds と同じ「反転遅延＋リード÷脚力」＝レッグ終端が判定の走者到達時刻。
     /// 憤死は戻し送球の到達（判定の守備所要）で確定＝判定イベントはその時刻に置く。
     /// </summary>
+    /// <summary>戻し送球が抜けて走者が次の塁へ進んだ move か（issue #2327 A2/A3・<c>BaserunningModel.ApplyReturnThrowWild</c>）。</summary>
+    internal static bool IsWildReturnThrow(RunnerMove m)
+        => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null
+           && m.FromBase is >= 1 and <= 3 && m.ToBase == m.FromBase + 1 && !m.Out;
+
+    /// <summary>戻し送球が塁に着いてから、抜けたのを見て走者が次の塁へ出るまでの秒（表示専用）。</summary>
+    private const double WildReturnGoAfterSeconds = 0.4;
+
     private static void AppendDoubledOffLegs(
         List<RunnerLeg> legs, List<JudgementEvent> judgements, RunnerMove m, string label, double speed,
         FieldGeometry field, BaserunningCoefficients baserunning,
@@ -1886,6 +1917,8 @@ public static partial class TimelineBuilder
         RunnerMove? target = null;
         foreach (var m in moves)
         {
+            // 戻し送球が抜けて三塁走者が還った（issue #2327 A3）は、送球は三塁へ行った＝ここで描く。
+            if (IsWildReturnThrow(m)) { target = m; continue; }
             if (m.ToBase >= 4 && !m.Out) return timeline; // 本塁へ還る走者あり＝返球は本塁へ
             if (m.FromBase is >= 1 and <= 3 && m.ToBase == m.FromBase && m.DoubledOffThrowArriveSeconds is not null) target = m;
         }
