@@ -4569,6 +4569,9 @@ namespace KokoSim.Unity.Match
         private void DrawStrikeZone()
         {
             if (_cal.ZoneShow < 0.5f || _root == null || _camera == null) return;
+            // 守備ビュー（打球プレーの再生中＝守備カメラ）では投球用の枠を描かない（issue #2328・DrawRattledFx と同じ）。
+            // 次の打席で対決ビューへ戻ればまた出る。
+            if (_fieldPlay != null) return;
             if (!EnsureZoneMat()) return;
 
             float hw = (float)Zone.HalfWidthM;
@@ -4698,6 +4701,7 @@ namespace KokoSim.Unity.Match
         {
             if (_cal.BatTrailShow < 0.5f || _batTrailKnob.Count < 2) return;
             if (_root == null || _camera == null) return;
+            if (_fieldPlay != null) return;   // 守備ビューでは描かない（issue #2328・ゾーンと同じ）
             if (!EnsureZoneMat()) return;
 
             float span = Mathf.Max(0.02f, _cal.BatTrailSeconds);
