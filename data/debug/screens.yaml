@@ -2192,7 +2192,7 @@ screens:
       - call: NewTeamService.Skip()
       - show: LineupSetting
       - wait: 5
-      - click: "#lu-dh-on"
+      - click: lu-dh-on
       - wait: 2
       - shot: 01-dh-on
       - click: .lu-sp-card
