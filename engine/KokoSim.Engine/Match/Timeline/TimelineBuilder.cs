@@ -2235,7 +2235,8 @@ public static partial class TimelineBuilder
         PlayTimeline timeline, FieldingPlay play, FieldGeometry field, double batterArriveAnchor,
         BaserunningCoefficients? coefficients = null,
         IReadOnlyDictionary<FieldPosition, double>? pivotSprintSpeedByRole = null, bool batterOut = true,
-        IReadOnlyDictionary<FieldPosition, double>? pivotThrowSpeedByRole = null, bool relayToFirst = true)
+        IReadOnlyDictionary<FieldPosition, double>? pivotThrowSpeedByRole = null, bool relayToFirst = true,
+        bool wildPivot = false)
     {
         // relayToFirst=false: 先の走者を二塁で封殺するだけ（issue #797）＝二塁→一塁の2本目を描かない。打者は一塁に生きる。
         // 野選（FC・batterOut=false）は、この先どの経路を通っても（3Uアンアシスト等でこの下の早期returnに
@@ -2303,7 +2304,10 @@ public static partial class TimelineBuilder
         // 食い違いのガード（Issue #301③と同型）: 打者アウトが確定判定なら物理が打者到達より遅く見える
         // ときだけタッチの瞬間へ詰める。野選（batterOut=false）は逆＝物理が打者より先着して見える絵にせず
         // 走者到達の直後へ回す。物理下限（食い違いゼロの最速）はここが兼ねる。
-        var firstArrive = GuardAgainstVerdict(firstArrivePhysical, firstArrivePhysical, batterArriveAnchor, runnerOut: batterOut);
+        // 転送の悪送球（issue #2327 A2）: 打者が生きたのは送球が逸れたから＝転送は物理の秒のまま（打者の到達に寄せて待たせない）。
+        var firstArrive = wildPivot
+            ? firstArrivePhysical
+            : GuardAgainstVerdict(firstArrivePhysical, firstArrivePhysical, batterArriveAnchor, runnerOut: batterOut);
 
         // 一塁手が処理したゴロ（3-6-3）: 捕ってから走り出さず、止まって二塁へ投げ、投げ終えてから一塁へ戻って受ける
         // （issue #1853）。ゴロの処理で3U（自分でベースを踏む）として組まれた一塁手の運びは、球だけを差し替える

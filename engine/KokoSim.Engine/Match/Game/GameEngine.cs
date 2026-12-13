@@ -2482,7 +2482,8 @@ public static class GameEngine
                         timeline = Match.Timeline.TimelineBuilder.AppendDoublePlayThrows(
                             timeline, dpPlay, ctx.Field, batterArrive, ctx.Baserunning,
                             pivotSprintSpeedByRole, batterOut: !batterSafeOnFc,
-                            pivotThrowSpeedByRole: pivotThrowSpeedByRole, relayToFirst: !forceOnlyDraw);
+                            pivotThrowSpeedByRole: pivotThrowSpeedByRole, relayToFirst: !forceOnlyDraw,
+                            wildPivot: runnerMoves.Any(m => m.FromBase == 0 && m.WildThrowBy is not null));
                     }
                     // 併殺の代替ルート（二塁/三塁/本塁の自己フォース, issue #1549・Q31）: 遊撃手/二塁手/三塁手/
                     // 捕手/投手が自打球を自分でベースへ運んで封殺→一塁へ自己送球。上の二塁封殺(hasForceAtSecond)
