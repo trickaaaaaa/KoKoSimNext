@@ -554,9 +554,9 @@ public sealed class MetricTests
     {
         var kinds = Enum.GetValues(typeof(TournamentKind)).Cast<TournamentKind>().ToArray();
         var games = kinds.Select(k => Game(Header(kind: k), Pa(R.Single))).Append(Game(Header(kind: null), Pa(R.Single))).ToArray();
-        Assert.Equal(6, Count(AnalyticsSplits.LocalTournament, games));
+        Assert.Equal(7, Count(AnalyticsSplits.LocalTournament, games));   // 春季地区予選（issue #1819）を含む
         Assert.Equal(3, Count(AnalyticsSplits.NationalTournament, games));
-        Assert.Equal(kinds.Length, 6 + 3);   // 大会種別が増えたら、どちらかに入れる
+        Assert.Equal(kinds.Length, 7 + 3);   // 大会種別が増えたら、どちらかに入れる
         Assert.Equal(1, Count(AnalyticsSplits.Tournament(1, TournamentKind.Jingu), games));
         Assert.Equal(0, Count(AnalyticsSplits.Tournament(2, TournamentKind.Jingu), games));
     }
