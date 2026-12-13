@@ -128,7 +128,6 @@ namespace KokoSim.Unity.Home
     public sealed class HomeState
     {
         private readonly IRandomSource _rng;
-        private readonly SeasonCalendar _calendar = new SeasonCalendar();
         private readonly TrainingCoefficients _training = new TrainingCoefficients();
         private readonly InjuryCoefficients _injury = new InjuryCoefficients();
         private readonly SkillCoefficients _skills = new SkillCoefficients();
@@ -1507,11 +1506,12 @@ namespace KokoSim.Unity.Home
             else
             {
                 // 通常モード: **次の公式戦**までの残り週（issue #582）。夏の後は秋、秋の後は翌年の夏。
-                // 引き算はここに置かず SeasonCalendar.NextTournament を通す（トップバーと同じ単一ソース）。
+                // 引き算はここに置かず GameClock.NextTournament を通す（トップバー・セーブ一覧と同じ単一ソース）。
+                // 地区大会・神宮大会・春季地区大会の開幕待ち（#1847・#2300）はそこでしか見ていない＝SeasonCalendar を直接呼ぶと
+                // 出場が決まった地区大会を飛ばして翌春を数えてしまう（issue #2331）。
                 // 「次の試合」カードは大会モード中だけ出す（通常週はダミーの対戦カードを出さない）。
                 view.TournamentMode = false;
-                var next = _calendar.NextTournament(week, GameSession.Current.EnteredUpcomingKinds,
-                    GameSession.Current.SpringDeclinedThisYear);
+                var next = KokoSim.Unity.Shell.GameClock.NextTournament;
                 var left = next.WeeksLeft;
                 view.CountdownLabel = SeasonClock.CountdownLabel(next.Kind);
                 view.CountdownValue = left > 0 ? "残り " + left + " 週" : "開催中";
