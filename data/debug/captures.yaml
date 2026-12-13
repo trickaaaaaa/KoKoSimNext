@@ -676,6 +676,45 @@ captures:
     view: panel
     duel_seconds: 12.0
     video: {from: start, to: end, fps: 12}
+  # ── タイブレーク・サヨナラ・申告敬遠のテロップ（試合テロップの追加） ──
+  - id: telop-tiebreak
+    name: "タイブレークのテロップ（10回表の頭・プレイボールの後に1回だけ）"
+    scenario: tiebreak-10th
+    view: panel
+    duel_from: launch
+    duel_seconds: 10.0
+    video: {from: start, to: end, fps: 12}
+
+  - id: telop-tiebreak-blue
+    name: "タイブレークのテロップ（スクールカラーが青の学校）"
+    scenario: tiebreak-10th
+    view: panel
+    duel_from: launch
+    overrides: {KokoSim.Unity.Shell.SchoolAccent.CaptureAccentHex: "#2A5BD7"}
+    duel_seconds: 10.0
+    video: {from: start, to: end, fps: 12}
+
+  - id: telop-sayonara-hr
+    name: "サヨナラ本塁打：ホームラン → サヨナラ → ゲームセット"
+    scenario: game-end-walkoff-hr-lab
+    view: panel
+    duel_seconds: 24.0
+    video: {from: start, to: end, fps: 12}
+
+  - id: telop-sayonara-walk
+    name: "押し出しのサヨナラ：フォアボール → サヨナラ → ゲームセット"
+    scenario: game-end-walkoff-walk-lab
+    view: panel
+    duel_seconds: 20.0
+    video: {from: start, to: end, fps: 12}
+
+  - id: telop-sayonara-hit
+    name: "サヨナラ安打：サヨナラ → ゲームセット"
+    scenario: game-end-walkoff-lab
+    view: panel
+    duel_seconds: 24.0
+    video: {from: start, to: end, fps: 12}
+
   # ── フライの読み（issue #1130）。無死一塁の際どいフライ ──
   - id: flyread-halfway-1130
     name: "フライの読み・一塁走者がハーフウェーで待ってから走る（issue #1130）"

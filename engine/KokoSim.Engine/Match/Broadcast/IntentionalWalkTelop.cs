@@ -11,8 +11,9 @@ public static class IntentionalWalkTelop
 {
     public const string Text = "申告敬遠";
 
-    /// <summary>テロップの寿命（再生速度1倍の秒）。投球なしの打席の据え置きはこれ以上に伸ばす。</summary>
-    public const double DurationSeconds = 1.6;
+    /// <summary>テロップの寿命（再生速度1倍の秒）。投球なしの打席の据え置きはこれ以上に伸ばす。
+    /// 画像のテロップ（判定テロップと同じ動き）にしたときに 1.6→1.9 秒（オーナー判断 2026-12-13）。</summary>
+    public const double DurationSeconds = 1.9;
 
     /// <summary>投球なしの打席の結果として「申告敬遠」を掲げるか。普通の四球は4球のカウントで分かるので出さない。</summary>
     public static bool ShouldShow(LivePlateAppearance pa) => pa.IntentionalWalk && pa.Play == null;

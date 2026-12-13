@@ -17,6 +17,9 @@ namespace KokoSim.Unity.Shell
         /// <summary>色味の無い学校（白・灰・黒）の表示用の色（炭色）。</summary>
         public static readonly Color Charcoal = new(0x34 / 255f, 0x30 / 255f, 0x2B / 255f);
 
+        /// <summary>撮影・デバッグ用: 自校のスクールカラーをこの色（"#RRGGBB"）で上書きする。空＝上書きしない。</summary>
+        public static string CaptureAccentHex { get; set; }
+
         /// <summary>RGB の最大と最小の差がこれ未満なら色味の無い色とみなす（0〜255）。</summary>
         private const int AchromaticSpread = 40;
 
@@ -30,6 +33,9 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static Color ForManager()
         {
+            // 撮影・デバッグ用の上書き（例 "#2A5BD7"）。既定は空＝ゲームの動きは変わらない（テロップの色の確認用）。
+            if (!string.IsNullOrEmpty(CaptureAccentHex) && ColorUtility.TryParseHtmlString(CaptureAccentHex, out var forced))
+                return forced;
             var colors = TeamColorProvider.ManagerColors;
             return colors == null ? Default : Pick(colors);
         }
