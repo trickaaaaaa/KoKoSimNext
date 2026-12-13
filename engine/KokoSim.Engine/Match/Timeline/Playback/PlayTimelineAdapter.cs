@@ -297,6 +297,13 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
     {
         var dur = T1 - T0;
         var u = dur > 0 ? tt / dur : 0.0;
+        if (OneHopThrow is { } hop)
+        {
+            // 山なりが高すぎる長い送球はワンバウンドで描く（issue #2329）。届く時刻は判定のまま
+            var (bp, bh) = hop.At(u, dur);
+            var (hx, hy) = HasScatter ? ScatterEndOffset() : (0.0, 0.0);
+            return new PlaybackBall(_fx + (_tx - _fx) * bp + hx * u, _fy + (_ty - _fy) * bp + hy * u, bh);
+        }
         var p = HorizontalProgress(u);
         var x = _fx + (_tx - _fx) * p;
         var y = _fy + (_ty - _fy) * p;
@@ -364,6 +371,93 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
             return Math.Max(0.0, st + b * v - (st + b) * v * v);
         }
         return 0.0;
+    }
+
+    /// <summary>
+    /// ワンバウンドで描く送球の形（issue #2329・表示専用）。null＝従来の放物線1本。
+    /// 外野からの長い送球は、判定では 46m を超えた分の失速・バウンドの遅れを足して届く（#1862）のに、絵は
+    /// 「離しの高さで離して同じ高さで捕る放物線1本」で頂点が g·T²/8 だけ上がるため、遅い送球ほど高い山なりで
+    /// ノーバウンドのまま届き、全員が強肩に見えた。ノーバウンドで描くと頂点が <see cref="OneHopApexThresholdM"/>
+    /// を超える送球（＝肩が弱く・遠いほど）だけ、受け手の手前で一度弾ませる（オーナー判断・案B）。
+    /// 悪送球（弾み列・通過点つき）とショートバウンドの逸れは従来どおり。
+    /// </summary>
+    public OneHopProfile? OneHopThrow
+    {
+        get
+        {
+            if (_kind != BallSegmentKind.Throw || _hops != null || _passU != null || MissedBy != null) return null;
+            if (HasScatter && ScatterIsShortHop) return null;
+            var dur = T1 - T0;
+            var dx = _tx - _fx; var dy = _ty - _fy;
+            var len = Math.Sqrt(dx * dx + dy * dy);
+            if (dur <= 1e-6 || len < OneHopMinThrowM) return null;
+            if (ThrowReleaseHeightM + ThrowRiseM(dur) <= OneHopApexThresholdM) return null;
+            var catchH = HasScatter ? ScatterArrivalHeightM : ScatterCatchHeightM;
+            return OneHopProfile.For(len, catchH);
+        }
+    }
+
+    /// <summary>ノーバウンドで描くと頂点がこの高さ[m]を超える送球をワンバウンドにする（issue #2329）。</summary>
+    public const double OneHopApexThresholdM = 4.0;
+
+    /// <summary>ワンバウンドにする送球の最短距離[m]（内野の送球は弾ませない）。</summary>
+    public const double OneHopMinThrowM = 40.0;
+
+    /// <summary>
+    /// ワンバウンドの送球の形。弾む位置は受け手の手前 <see cref="BounceBeforeM"/>（送球の長さの35%まで）。
+    /// 弾んだ後は水平の速さが <see cref="ReboundSpeedRatio"/> に落ちるので、弾むまでに使う時間の割合は距離の割合より大きい。
+    /// 高さは2本とも重力どおりの放物線: 1本目は離しの高さから弾む点の地面まで、2本目は地面から受け手の捕る高さまで。
+    /// </summary>
+    public readonly record struct OneHopProfile(double BounceDistFraction, double BounceTimeFraction, double CatchHeightM)
+    {
+        public const double BounceBeforeM = 12.0;
+        public const double ReboundSpeedRatio = 0.6;
+        private const double G = 9.80665;
+
+        public static OneHopProfile For(double throwLenM, double catchHeightM)
+        {
+            var before = Math.Min(BounceBeforeM, throwLenM * 0.35);
+            var db = 1.0 - before / throwLenM;
+            var tb = ReboundSpeedRatio * db / (1.0 - db + ReboundSpeedRatio * db);
+            return new OneHopProfile(db, tb, catchHeightM);
+        }
+
+        /// <summary>区間の進み u での（水平の進み[0,1], 高さ[m]）。dur は送球の秒。</summary>
+        public (double Progress, double HeightM) At(double u, double dur)
+        {
+            u = Math.Clamp(u, 0.0, 1.0);
+            var db = BounceDistFraction; var tb = BounceTimeFraction;
+            if (u < tb)
+            {
+                // 離しの高さ s から弾む点の地面へ、頂点 A の放物線（弾み列の山と同じ式）
+                var sH = ThrowReleaseHeightM;
+                var a = FirstApexM(dur);
+                var v = u / tb;
+                if (a <= sH + 1e-6) return (db * v, Math.Max(0.0, sH * (1 - v)));
+                var b = 2 * (a - sH) + 2 * Math.Sqrt((a - sH) * a);
+                return (db * v, Math.Max(0.0, sH + b * v - (sH + b) * v * v));
+            }
+            var t2 = dur * (1 - tb);
+            var v2 = (CatchHeightM + G * t2 * t2 / 2) / t2;
+            var s = dur * (u - tb);
+            return (db + (1 - db) * (u - tb) / (1 - tb), Math.Max(0.0, v2 * s - G * s * s / 2));
+        }
+
+        /// <summary>
+        /// 1本目の頂点[m]。弾むまでの秒だけ重力に従う高さ（離しの高さで離して地面に着く）を、
+        /// <see cref="FirstApexCapM"/> で頭打ちにする（とても遅い送球でも高く上げない）。
+        /// </summary>
+        public double FirstApexM(double dur)
+        {
+            var t1 = dur * BounceTimeFraction;
+            if (t1 <= 1e-9) return ThrowReleaseHeightM;
+            var v1 = (G * t1 * t1 / 2 - ThrowReleaseHeightM) / t1;
+            var ballistic = v1 > 0 ? ThrowReleaseHeightM + v1 * v1 / (2 * G) : ThrowReleaseHeightM;
+            return Math.Min(ballistic, FirstApexCapM);
+        }
+
+        /// <summary>1本目の頂点の上限[m]。</summary>
+        public const double FirstApexCapM = 3.5;
     }
 
     /// <summary>送球の離し・捕球の高さ[m]（表示演出）。</summary>
