@@ -2463,6 +2463,16 @@ screens:
       - wait: 10
       - shot: 02-captain-dialog
 
+  - id: captain-dialog-explain
+    name: "主将の指名画面：役割の導入文と、列の見出し（試合に出したとき／伝令に出したとき／主将にしたときのチーム状態）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: NewTeamService.OpenAtGameStart()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-captain-dialog
+
   # ── ヘルメットの色を帽子と別に決められる（issue #1620）。プレビューは投手（帽子）の隣に打者（ヘルメット）を並べる ──
   # 行の並び: 0上/1ズボン/2アンダー/3ソックス/4帽子/5ヘルメット/6スパイク/7縦縞/8縞色
   - id: team-setting-helmet-1620

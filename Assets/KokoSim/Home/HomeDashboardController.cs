@@ -535,8 +535,8 @@ namespace KokoSim.Unity.Home
                 var pick = view.Candidates.Find(c => c.ActiveIndex == _ntPick);
                 if (pick != null)
                 {
-                    facts.Add(TierFact("スタメン", pick.StarterTier));
-                    facts.Add(TierFact("ベンチ", pick.BenchTier));
+                    facts.Add(TierFact("試合に出したとき", pick.StarterTier));
+                    facts.Add(TierFact("伝令に出したとき", pick.BenchTier));
                 }
             }
 
@@ -567,6 +567,7 @@ namespace KokoSim.Unity.Home
         {
             var e = new VisualElement();
             e.AddToClassList("nt-fact");
+            e.AddToClassList("nt-fact--wide");   // 項目名が長い（試合に出したとき／伝令に出したとき）ので1行に1つ
             var k = new Label(key); k.AddToClassList("nt-fact__k");
             var chip = new VisualElement(); chip.AddToClassList("nt-fact__chip");
             chip.Add(UiComponents.RankChip(tier, RankChipSize.Small));

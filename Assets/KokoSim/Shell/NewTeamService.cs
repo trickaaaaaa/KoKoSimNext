@@ -127,6 +127,13 @@ namespace KokoSim.Unity.Shell
             StartedYear = s.NewTeamStartedYear;
         }
 
+        /// <summary>
+        /// 主将の役割の説明（設計書09 §8.1）。試合に出ている間は全員を底上げし、ベンチからは伝令で一点集中で効く。
+        /// 列の見出し（試合に出したとき／伝令に出したとき／主将にしたときのチーム状態）と対で読ませる。
+        /// </summary>
+        public const string CaptainRoleLead =
+            "主将はチームのまとめ役。試合に出ている間は全員の力を少し底上げし、ベンチからは伝令に走らせるとここ一番で大きく効きます。";
+
         public static NewTeamView BuildView()
         {
             var roster = RosterService.Roster;
@@ -134,7 +141,7 @@ namespace KokoSim.Unity.Shell
             var atStart = AtGameStart;
             var view = new NewTeamView
             {
-                Lead = atStart ? "チームの主将を指名してください。" : "3年生が引退しました。新チームの主将を指名してください。",
+                Lead = atStart ? CaptainRoleLead : "3年生が引退しました。" + CaptainRoleLead,
                 RetiredLabel = atStart ? "" : RetiredNames.Count + " 名が引退",
                 AtGameStart = atStart,
             };
