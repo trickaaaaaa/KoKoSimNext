@@ -414,6 +414,14 @@ public sealed record BaserunningCoefficients
     /// 校正項から引く＝判定の margin は変わらない（守備50のとき）。
     /// </summary>
     public double HomeThrowHoldSeconds { get; init; } = 1.00;
+    /// <summary>
+    /// ゴロの単打で、0・1アウトの二塁走者（フォースでない）が打球を見極めてから走り出すまでの遅れ[s]（issue #2333・
+    /// 2026-12-13 オーナー決定 案A）。左翼・中堅へ抜けるゴロは走者の前を通る＝内野を抜けるのを見てから走る。
+    /// 2アウトは打った瞬間に走る（0）。フライ・ライナーは <see cref="FlyRunnerRead"/>（#1130）が別に読む。
+    /// </summary>
+    public double GroundSingleSecondRunnerReadSeconds { get; init; } = 0.50;
+    /// <summary>右翼へ抜けるゴロの同じ遅れ[s]（走者の後ろを通る＝見極めが短い）。issue #2333。</summary>
+    public double GroundSingleSecondRunnerReadRightSeconds { get; init; } = 0.15;
     /// <summary>中継（カットマン）の握り替え[s]。</summary>
     public double RelayTransferSeconds { get; init; } = 0.55;
     /// <summary>中継野手の送球速度[m/s]（リーグ平均内野肩）。</summary>

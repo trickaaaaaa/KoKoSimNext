@@ -1339,6 +1339,8 @@ public static class CoefficientsLoader
         public double RunnerBaseTurnSeconds { get; set; } = D.RunnerBaseTurnSeconds;
         public double OutfieldTransferSeconds { get; set; } = D.OutfieldTransferSeconds;
         public double HomeThrowHoldSeconds { get; set; } = D.HomeThrowHoldSeconds;
+        public double GroundSingleSecondRunnerReadSeconds { get; set; } = D.GroundSingleSecondRunnerReadSeconds;
+        public double GroundSingleSecondRunnerReadRightSeconds { get; set; } = D.GroundSingleSecondRunnerReadRightSeconds;
         public double RelayTransferSeconds { get; set; } = D.RelayTransferSeconds;
         public double RelayThrowSpeedMps { get; set; } = D.RelayThrowSpeedMps;
         public double CutoffFractionFromHome { get; set; } = D.CutoffFractionFromHome;
@@ -1553,6 +1555,8 @@ public static class CoefficientsLoader
             RunnerBaseTurnSeconds = RunnerBaseTurnSeconds,
             OutfieldTransferSeconds = OutfieldTransferSeconds,
             HomeThrowHoldSeconds = HomeThrowHoldSeconds,
+            GroundSingleSecondRunnerReadSeconds = GroundSingleSecondRunnerReadSeconds,
+            GroundSingleSecondRunnerReadRightSeconds = GroundSingleSecondRunnerReadRightSeconds,
             RelayTransferSeconds = RelayTransferSeconds,
             RelayThrowSpeedMps = RelayThrowSpeedMps,
             CutoffFractionFromHome = CutoffFractionFromHome,
@@ -2943,6 +2947,9 @@ public static class CoefficientsLoader
         public double TakeProb { get; set; } = D.TakeProb;
         public double SendHomeMinSuccess { get; set; } = D.SendHomeMinSuccess;
         public double SendHomeTwoOutRelax { get; set; } = D.SendHomeTwoOutRelax;
+        public double SendHomeOnHitMinSuccess { get; set; } = D.SendHomeOnHitMinSuccess;
+        public double SendHomeOnHitOneOutRelax { get; set; } = D.SendHomeOnHitOneOutRelax;
+        public double SendHomeOnHitTwoOutRelax { get; set; } = D.SendHomeOnHitTwoOutRelax;
         public double SendHomeAggressionSpan { get; set; } = D.SendHomeAggressionSpan;
         // 三塁への送り判定（単打の一塁→三塁, Issue #89）
         public double SendThirdMinSuccess { get; set; } = D.SendThirdMinSuccess;
@@ -3105,6 +3112,9 @@ public static class CoefficientsLoader
             TakeProb = TakeProb,
             SendHomeMinSuccess = SendHomeMinSuccess,
             SendHomeTwoOutRelax = SendHomeTwoOutRelax,
+            SendHomeOnHitMinSuccess = SendHomeOnHitMinSuccess,
+            SendHomeOnHitOneOutRelax = SendHomeOnHitOneOutRelax,
+            SendHomeOnHitTwoOutRelax = SendHomeOnHitTwoOutRelax,
             SendHomeAggressionSpan = SendHomeAggressionSpan,
             SendThirdMinSuccess = SendThirdMinSuccess,
             SendThirdTwoOutRelax = SendThirdTwoOutRelax,

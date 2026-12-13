@@ -145,7 +145,9 @@ public sealed class AiSubstitutionFrequencyTests
         {
             // B も下限 0.6 の仲間に入れる（オーナー決定 2026-12-05・#2054）: main で B=0.83 と縁にいて、回転効率の生成の変化で 0.76。
             // ほかのティアも ±0.07 ほど上下に揺れた（A 0.63→0.70・E 1.56→1.64）＝一方向のずれでなく生成の揺れ。
-            var floor = tier is "B" or "A" or "S" ? 0.6 : 0.8;
+            // C は下限 0.7（オーナー決定 2026-12-13・#2333）: 単打の二塁走者が0・1アウトで三塁に止まるようになり、大量点の回が
+            // 減って崩れて替える場面が減った（C 0.79）。継投を早める係数でなく目安の側で受ける（B・A・S と同じ考え方）。
+            var floor = tier is "B" or "A" or "S" ? 0.6 : tier is "C" ? 0.7 : 0.8;
             Assert.True(f.Relief >= floor && f.Relief <= 2.2, $"投手交代が目安({floor:F1}〜2)外: {tier}={f.Relief:F2}\n{table}");
         }
 

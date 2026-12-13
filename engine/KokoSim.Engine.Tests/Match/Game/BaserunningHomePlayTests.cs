@@ -63,7 +63,12 @@ public sealed class BaserunningHomePlayTests
     {
         var situation = new HomePlaySituation(
             new Vector3D(0, 0, distanceM), fieldedAt, new Player { ArmStrength = arm }.ToFielder().ThrowSpeedMps);
-        var sendAll = new TacticsCoefficients { SendHomeMinSuccess = 0.0, SendHomeAggressionSpan = 0.0 };
+        // 安打の本塁送り（issue #2333）も含めて全員送る
+        var sendAll = new TacticsCoefficients
+        {
+            SendHomeMinSuccess = 0.0, SendHomeAggressionSpan = 0.0,
+            SendHomeOnHitMinSuccess = 0.0, SendHomeOnHitOneOutRelax = 0.0, SendHomeOnHitTwoOutRelax = 0.0,
+        };
         return new HomePlayContext(Field, situation, sendAll, 1.0, DefenseDepth.Normal, false);
     }
 
