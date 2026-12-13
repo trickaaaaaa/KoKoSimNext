@@ -535,8 +535,8 @@ namespace KokoSim.Unity.Home
                 var pick = view.Candidates.Find(c => c.ActiveIndex == _ntPick);
                 if (pick != null)
                 {
-                    facts.Add(TierFact("スタメン", pick.StarterTier));
-                    facts.Add(TierFact("ベンチ", pick.BenchTier));
+                    facts.Add(TierFact("試合に出したとき", pick.StarterTier));
+                    facts.Add(TierFact("伝令に出したとき", pick.BenchTier));
                 }
             }
 
