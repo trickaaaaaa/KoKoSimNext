@@ -572,7 +572,7 @@ public static class BaserunningModel
             {
                 homeWildThrowOccurred = true;
                 pendingWildThrower = HomeThrowerRole(h, coeff); // 失策は送球者へ（issue #2327）
-                return (HomeVerdict.Scored, closeCall, startDelay, scatter);
+                return (HomeVerdict.Scored, false, startDelay, scatter); // 悪送球は際どい勝負ではない（「エラー」の判定を出す）
             }
             // 本塁での憤死: 1人目のタッチが済む時刻＝送球到達＋タッチと、走者が実際に着く時刻（出遅れ込み）の遅い方。
             // 走者が送球より後に着くなら、捕手は走者が来るまでタッチできない（絵の判定もそのレッグ終端に立つ）。
@@ -703,7 +703,7 @@ public static class BaserunningModel
                         thirdWildThrowOccurred = true; outThrowUsed = true;
                         third = r1;
                         mv?.Add(Mark(new RunnerMove(r1, 1, 3, false)
-                            { CloseCall = closeCall, ExtraStartDelaySeconds = d1Third, ThrowScatter = race3.Scatter, WildThrowBy = h3.FielderRole }));
+                            { ExtraStartDelaySeconds = d1Third, ThrowScatter = race3.Scatter, WildThrowBy = h3.FielderRole }));
                     }
                     else if (race3.Safe)
                     {
@@ -1201,7 +1201,7 @@ public static class BaserunningModel
                 if (forceHomeOutcome != HomePlayResolver.HomeThrowOutcome.OutAtHome)
                 {
                     runs++;
-                    mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = forceHomeCloseCall, ExtraStartDelaySeconds = delay, ThrowScatter = forceHomeScatter,
+                    mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = forceHomeCloseCall && forceHomeOutcome != HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow, ExtraStartDelaySeconds = delay, ThrowScatter = forceHomeScatter,
                         WildThrowBy = forceHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? hforce.FielderRole : null });
                     if (forceHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
                     {
@@ -1271,7 +1271,7 @@ public static class BaserunningModel
                     if (backHomeOutcome != HomePlayResolver.HomeThrowOutcome.OutAtHome)
                     {
                         runs++;
-                        mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = backHomeCloseCall, ExtraStartDelaySeconds = delay, ThrowScatter = backHomeScatter,
+                        mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = backHomeCloseCall && backHomeOutcome != HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow, ExtraStartDelaySeconds = delay, ThrowScatter = backHomeScatter,
                             WildThrowBy = backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? hi.FielderRole : null });
                         if (backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
                         {
@@ -1349,7 +1349,7 @@ public static class BaserunningModel
                         if (backHomeOutcome != HomePlayResolver.HomeThrowOutcome.OutAtHome)
                         {
                             runs++;
-                            mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = backHomeCloseCall, ExtraStartDelaySeconds = delay, ThrowScatter = backHomeScatter,
+                            mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = backHomeCloseCall && backHomeOutcome != HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow, ExtraStartDelaySeconds = delay, ThrowScatter = backHomeScatter,
                                 WildThrowBy = backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? hn.FielderRole : null });
                             if (backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
                             {
@@ -1417,7 +1417,7 @@ public static class BaserunningModel
                     {
                         runs++;
                         mv?.Add(new RunnerMove(r3, 3, 4, false)
-                            { CloseCall = tagCloseCall, TagUpCatchAtSeconds = tagCatchAt, ThrowScatter = tagScatter,
+                            { CloseCall = tagCloseCall && tagOutcome != HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow, TagUpCatchAtSeconds = tagCatchAt, ThrowScatter = tagScatter,
                               WildThrowBy = tagOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? HomeThrowerRole(hfly, coeff) : null });
                         if (tagOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
                         {

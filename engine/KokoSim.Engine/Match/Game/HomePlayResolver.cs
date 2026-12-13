@@ -515,7 +515,14 @@ public static class HomePlayResolver
         in BasePlayParams p, IRandomSource rng, double extraStartDelaySeconds = 0.0)
     {
         var race = ResolveRace(runner, fromBase, s, field, c, p, rng, extraStartDelaySeconds);
-        if (race.Safe) return (HomeThrowOutcome.Safe, 0.0, race.Scatter);
+        if (race.Safe)
+        {
+            // 走者が勝った勝負でも逸れる（issue #2327・既定0＝撮影用）。勝負に使った同じ逸れで決める（乱数を足さない）。
+            if (c.WildThrowOnSafeHomeRaceProb > 0.0 && race.Scatter is { } safeScatter
+                && IsWildThrow(s.ThrowerThrowAccuracy, c.WildThrowOnSafeHomeRaceProb, c.RelayThrowErrorAccuracySlope, safeScatter))
+                return (HomeThrowOutcome.SafeOnWildThrow, 0.0, race.Scatter);
+            return (HomeThrowOutcome.Safe, 0.0, race.Scatter);
+        }
         return ResolveWildThrowAfter(race, s, p, c, rng, Margin(runner, fromBase, s, field, c, p, extraStartDelaySeconds));
     }
 

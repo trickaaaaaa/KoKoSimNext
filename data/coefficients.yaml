@@ -875,6 +875,7 @@ baserunning:
   relay_throw_error_base_prob: 0.12        # issue #2327（2026-12-13）で 0.0343→0.12：本塁の悪送球（刺せるはずだった送球が逸れて生還）を失策として記録するのに合わせ、1試合約0.04個へ
   relay_throw_error_accuracy_slope: 0.004
   third_throw_error_base_prob: 0.03        # issue #2327 ②B: 外野→三塁の送球（単打の一塁→三塁の勝負）の悪送球の基準確率（精度50）
+  wild_throw_on_safe_home_race_prob: 0.0  # issue #2327: 走者が勝った本塁の勝負でも逸れる確率。既定0＝使わない（撮影用の強制発動だけが1.0にする）
   # 送球逸れの回収レース（design-12 §3.8, 2026-08-30）。悪送球確定後、逸れ幅→回収ロスを守備所要時間へ
   # 加算してもう一度同じMargin/logisticレースを評価する（拾い直しが間に合えばアウトのまま）。
   wild_throw_scatter_sigma_m: 3.0     # 逸れ幅の標準偏差[m]（半正規分布）。内野側とは独立値。issue #1260: 往復化に伴い 6.0→3.0

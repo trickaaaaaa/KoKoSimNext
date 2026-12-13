@@ -2344,3 +2344,21 @@ captures:
     attempts: 6
     shots: [release+0.8]
     video: {from: release-0.6, to: release+2.6, fps: 30}
+
+  # 本塁・三塁への悪送球（issue #2327 B）。受け手が捕り損ねて球が後ろへ抜け、「エラー」が出る
+  - id: wild-throw-home-2327
+    name: "中前打のバックホームが逸れて捕手の後ろへ抜ける（issue #2327）"
+    scenario: of-home-throw-single-2329
+    manager: away
+    force: WildThrowHome
+    attempts: 3
+    shots: [release+1.2]
+    video: {from: release-0.6, to: release+3.2, fps: 30}
+  - id: wild-throw-third-2327
+    name: "右前打で一塁走者を三塁へ・送球が逸れて三塁手の後ろへ抜ける（issue #2327）"
+    scenario: steal-sign-lab
+    manager: away
+    force: WildThrowThird
+    attempts: 3
+    shots: [release+1.0]
+    video: {from: release-0.6, to: release+3.2, fps: 30}

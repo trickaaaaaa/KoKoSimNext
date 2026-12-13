@@ -469,6 +469,12 @@ public sealed record BaserunningCoefficients
     /// 精度の傾きは <see cref="RelayThrowErrorAccuracySlope"/> を共有する。
     /// </summary>
     public double ThirdThrowErrorBaseProb { get; init; } = 0.03;
+    /// <summary>
+    /// 走者が勝った本塁の勝負でも送球が逸れる確率（精度50。issue #2327）。逸れたら残る走者と打者が1つずつ進み、送球者に失策。
+    /// 既定 0＝使わない（試合の本塁の悪送球は「刺せるはずだった送球」だけ＝<see cref="RelayThrowErrorBaseProb"/>）。
+    /// 撮影用の強制発動（<c>ForcedOutcome.WildThrowHome</c>）が 1.0 にして、場面のシードによらず悪送球の絵を出す。
+    /// </summary>
+    public double WildThrowOnSafeHomeRaceProb { get; init; } = 0.0;
 
     // === 送球の逸れ（本塁/中継・併殺/バント封殺の各送球へ一般化, issue #858）===
     // HomePlayResolver.ResolveThrowPath/DefenseTimeSeconds が併殺（BaserunningModel.ResolveDoublePlay）・
