@@ -23,8 +23,13 @@ public sealed record RegionalFormat
     public string Region { get; init; } = "";
     /// <summary>都大会・全道大会など、地区大会が単一県で完結する形式。</summary>
     public bool SinglePrefecture { get; init; }
-    /// <summary>開催県に+1（関東・北信越・中国 等）。</summary>
+    /// <summary>開催県に追加枠（関東・北信越・中国 等）。何校足すかは <see cref="HostBonusBerths"/>。</summary>
     public bool HostPrefectureBonus { get; init; }
+    /// <summary>
+    /// 開催県に足す校数（<see cref="HostPrefectureBonus"/> のときだけ効く）。既定1＝秋の「開催県+1」。
+    /// 春は地区で違う（北信越・中国は開催県が4校＝+3、近畿は3校＝+2。issue #1819）。
+    /// </summary>
+    public int HostBonusBerths { get; init; } = 1;
     /// <summary>地区王者が明治神宮大会へ進むか。</summary>
     public bool ChampionToJingu { get; init; } = true;
 
@@ -62,9 +67,20 @@ public sealed record RegionalFormat
             var map = year % 2 == 1 ? OddYearBerths : EvenYearBerths;
             if (map is not null && map.TryGetValue(pref, out var v)) b = v;
         }
-        if (HostPrefectureBonus && HostFor(year) == pref) b += 1;
+        if (HostPrefectureBonus && HostFor(year) == pref) b += HostBonusBerths;
         return b;
     }
+
+    /// <summary>この地区の表に出てくる県（ローマ字名・JIS順）。枠の表・隔年の表・決定戦・開催県の表の和。</summary>
+    public IReadOnlyList<string> MemberPrefectures()
+        => FixedBerths.Keys.Concat(BerthsPerPref.Keys).Concat(HostByYear.Values)
+            .Concat(OddYearBerths?.Keys ?? Enumerable.Empty<string>())
+            .Concat(EvenYearBerths?.Keys ?? Enumerable.Empty<string>())
+            .Concat(Playoff?.BerthsPerPref.Keys ?? Enumerable.Empty<string>())
+            .Distinct()
+            .OrderBy(n => { var i = PrefectureNames.JisOrder.ToList().IndexOf(n); return i < 0 ? int.MaxValue : i; })
+            .ThenBy(n => n, StringComparer.Ordinal)
+            .ToList();
 
     /// <summary>指定年（暦年）の開催県の県ID（<see cref="PrefectureNames.JisOrder"/> の添字）。開催県が決まらない（表が空）なら null。</summary>
     public int? HostPrefectureId(int year)
@@ -83,14 +99,7 @@ public sealed record RegionalFormat
         if (anchorYear == int.MinValue) anchorYear = HostByYear.Keys.Min();
         var anchorHost = HostByYear[anchorYear];
 
-        var cycle = FixedBerths.Keys.Concat(BerthsPerPref.Keys).Concat(HostByYear.Values)
-            .Concat(OddYearBerths?.Keys ?? Enumerable.Empty<string>())
-            .Concat(EvenYearBerths?.Keys ?? Enumerable.Empty<string>())
-            .Concat(Playoff?.BerthsPerPref.Keys ?? Enumerable.Empty<string>())
-            .Distinct()
-            .OrderBy(n => { var i = PrefectureNames.JisOrder.ToList().IndexOf(n); return i < 0 ? int.MaxValue : i; })
-            .ThenBy(n => n, StringComparer.Ordinal)
-            .ToList();
+        var cycle = MemberPrefectures().ToList();
         var at = cycle.IndexOf(anchorHost);
         if (at < 0 || cycle.Count == 0) return anchorHost;
         var step = (year - anchorYear) % cycle.Count;
@@ -103,4 +112,11 @@ public sealed record RegionalFormatSet(IReadOnlyList<RegionalFormat> Regions)
 {
     public RegionalFormat? ForRegion(string region)
         => Regions.FirstOrDefault(r => r.Region == region);
+
+    /// <summary>
+    /// 県（ローマ字名）の枠が載っている地区（単一県で完結する地区は除く）。春の東京のように、行政上の地区
+    /// （<see cref="PrefectureNames.RegionOf"/>）と違う地区大会に出る県を引くため（issue #1819）。無ければ null。
+    /// </summary>
+    public RegionalFormat? RegionContaining(string prefRomaji)
+        => Regions.FirstOrDefault(r => !r.SinglePrefecture && r.MemberPrefectures().Contains(prefRomaji));
 }

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Tournaments;
 using UnityEngine;
 
@@ -32,6 +34,24 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>指定地区の春季地区大会の枠配分。</summary>
         public static RegionalFormat SpringForRegion(string region) => SpringSet.ForRegion(region);
+
+        /// <summary>
+        /// 県が出る春季地区大会の枠配分。枠の表に県が載っている地区を先に引き、無ければ行政上の地区
+        /// （<see cref="PrefectureNames.RegionOf"/>）で引く。春の東京は都大会が地区大会を兼ねず関東大会に出る（issue #1819）。
+        /// </summary>
+        public static RegionalFormat SpringFormatFor(int prefectureId)
+            => SpringSet.RegionContaining(PrefectureNames.JisOrder[prefectureId])
+               ?? SpringSet.ForRegion(PrefectureNames.RegionOf(prefectureId));
+
+        /// <summary>春季地区大会に出る県の県ID（枠の表に載っている県・JIS順）。</summary>
+        public static IEnumerable<int> SpringPrefectureIds(RegionalFormat fmt)
+        {
+            foreach (var name in fmt.MemberPrefectures())
+            {
+                var id = PrefectureNames.IdOf(name);
+                if (id >= 0) yield return id;
+            }
+        }
 
         private static RegionalFormatSet Load(string relativePath)
         {

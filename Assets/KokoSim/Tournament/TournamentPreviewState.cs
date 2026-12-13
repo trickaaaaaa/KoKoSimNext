@@ -324,9 +324,9 @@ namespace KokoSim.Unity.Tournament
         private static (PreviewStage Stage, int Berths, string Next) SpringPrefectureStage()
         {
             var prefId = KokoSim.Unity.Shell.NationService.PrefectureId;
-            var region = PrefectureNames.RegionOf(prefId);
-            var fmt = KokoSim.Unity.Shell.RegionalFormatProvider.SpringForRegion(region);
+            var fmt = KokoSim.Unity.Shell.RegionalFormatProvider.SpringFormatFor(prefId);   // 春の東京は関東大会（issue #1819）
             if (fmt == null || fmt.SinglePrefecture) return (PreviewStage.Spring, 1, "");
+            var region = fmt.Region;
             var calendarYear = KokoSim.Unity.Shell.SeasonClock.SeasonBaseYear + (KokoSim.Unity.Shell.GameClock.YearIndex - 1);
             var berths = System.Math.Max(1, fmt.BerthsFor(PrefectureNames.JisOrder[prefId], calendarYear));
             return (PreviewStage.Spring, berths, "春季" + KokoSim.Unity.Shell.RegionalEntry.RegionDisplayName(region) + "大会");

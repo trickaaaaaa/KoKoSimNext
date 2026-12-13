@@ -90,6 +90,11 @@ public enum TournamentKind
     必須ではなくbacklog）。
   - 背景シムの対象は自地区内の県だけ（§3）なので、他地区の県フォーマットは**実装時点では使われない**
     （定義自体は47都道府県ぶん要る＝どの県が「自地区」になるかはプレイごとに変わるため）。
+- **2026-12-13 実際の値に差し替え（⑧ issue #1819）**: 春季地区大会の出場枠を、2024〜2026年の実際の大会から読み取った値にした
+  （東北・関東は各県2＋開催県3、北信越・中国は各県1＋開催県4、近畿は各府県1＋開催府県3、東海・四国は各県2、九州は各県2）。
+  開催県に何校足すかは `host_bonus_berths`（既定1＝秋）で書く。**春の東京は都大会が地区大会を兼ねず関東大会に出る**
+  （枠の表に載っている地区を `RegionalFormatSet.RegionContaining` で引く）。センバツ出場校の特別扱い（九州・北海道の推薦、
+  四国の枠）は入れない（オーナー判断）。出典と簡略化は `data/spring-regional-tournaments.yaml` の頭書き
 - **地区大会フォーマット**: `engine/KokoSim.Engine/Nation/Tournaments/RegionalFormat.cs` と
   `data/pref-formats/regional-tournaments.yaml` と**同じスキーマを再利用**し、新規ファイル
   `data/pref-formats/spring-regional-tournaments.yaml` を作る（`RegionalFormat`/`RegionalFormatSet`・

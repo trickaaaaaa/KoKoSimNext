@@ -45,9 +45,9 @@ namespace KokoSim.Unity.Shell
             if (myPlacement == null || myPlacement.Count == 0) return false;
 
             var myPrefId = NationService.PrefectureId;
-            var myRegion = PrefectureNames.RegionOf(myPrefId);
-            var fmt = RegionalFormatProvider.SpringForRegion(myRegion);
+            var fmt = RegionalFormatProvider.SpringFormatFor(myPrefId);   // 春の東京は関東大会（issue #1819）
             if (fmt == null || fmt.SinglePrefecture) return false;   // 地区の定義が無い／県大会が地区大会を兼ねる
+            var myRegion = fmt.Region;
 
             var yearIndex = GameClock.YearIndex;
             var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
@@ -131,7 +131,7 @@ namespace KokoSim.Unity.Shell
             string region, RegionalFormat fmt, int calendarYear, IReadOnlyList<int> myPlacement, int yearIndex)
         {
             var myPrefId = NationService.PrefectureId;
-            var prefIds = RegionalEntry.PrefecturesInRegion(region).ToList();
+            var prefIds = RegionalFormatProvider.SpringPrefectureIds(fmt).ToList();   // 枠の表に載っている県（春の関東は東京を含む）
             var rng = new Xoshiro256Random(GameSeed.Master ^ (ulong)(9600 + yearIndex * 10 + (int)TournamentKind.Spring));
             var others = SpringRegionalEngine.RunPrefectures(
                 NationService.Nation, prefIds.Where(id => id != myPrefId), NationCoeff, rng)
