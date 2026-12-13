@@ -123,10 +123,10 @@ internal static class SubstitutionCommands
         => p.OffenseOf(teamIsAway).ReleaseDh(at);
 
     /// <summary>DHの選手の登板（規則5.11・不可逆）。DH は消滅し、元DHが自分の打順のまま投げる。今の投手は退場。</summary>
-    public static bool PromoteDhToMound(GameProgress p, bool teamIsAway)
+    public static bool PromoteDhToMound(GameProgress p, bool teamIsAway, Field.FieldPosition? starterTo = null)
     {
         var team = p.OffenseOf(teamIsAway);
-        if (!team.PromoteDhToMound()) return false;
+        if (!team.PromoteDhToMound(starterTo)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
         p.RecordPitchingChange(team, isTop: !teamIsAway);
         return true;
@@ -181,13 +181,13 @@ internal static class SubstitutionCommands
     /// ＝画面のプレビューと確定結果が必ず一致する。AIの継投は <see cref="Relieve"/> のまま（帯不変）。
     /// candidateIndex が控えを指していたときは通常継投＝<see cref="Relieve"/> と同じ結果になる。
     /// </summary>
-    public static bool SwapPitcherWithFielder(GameProgress p, bool teamIsAway, int candidateIndex)
+    public static bool SwapPitcherWithFielder(GameProgress p, bool teamIsAway, int candidateIndex, bool starterToField = false)
     {
         var team = p.OffenseOf(teamIsAway);
         var candidates = team.ReliefRankingCandidates;
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
         team.NoteInning(p.Inning);
-        if (!team.RelieveWith(candidates[candidateIndex], p.Ctx.ReliefBackfill, allowBenchBackfill: false)) return false;
+        if (!team.RelieveWith(candidates[candidateIndex], p.Ctx.ReliefBackfill, allowBenchBackfill: false, starterToField: starterToField)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
         p.RecordPitchingChange(team, isTop: !teamIsAway);
         return true;

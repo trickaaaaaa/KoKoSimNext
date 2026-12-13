@@ -10,7 +10,7 @@ namespace KokoSim.Engine.Nation;
 public sealed record ModernRules
 {
     /// <summary>導入年（この年以降、既定でON）。実史準拠の既定値。</summary>
-    public int DhIntroYear { get; init; } = 2025;         // 2025春センバツから
+    public int DhIntroYear { get; init; } = 2026;         // 2026春（センバツ・都道府県の春季大会）から（issue #2330）
     public int TieBreakIntroYear { get; init; } = 2018;   // タイブレーク導入
     public int PitchLimitIntroYear { get; init; } = 2020; // 1週間500球
 

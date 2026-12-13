@@ -238,16 +238,33 @@ public sealed class LineupOrdererTests
     }
 
     [Fact]
-    public void Compose_ModernRulesAfterIntroYear_StrongHittingPitcher_DoesNotUseDh()
+    public void Compose_ModernRulesAfterIntroYear_StrongHittingPitcher_IsTwoWayDh()
     {
+        // 大谷ルール（issue #2330 オーナー決定 B）: DH の時代は打撃型エースを投手兼 DH にする（控えを DH へ繰り上げない）。
         var fielders = Enumerable.Range(0, 8).Select(i => P($"野手{i}", contact: 55, power: 55)).ToList();
-        var pitcher = Pitcher("二刀流エース", contact: 65, power: 65);
-        var team = BuildTeam(pitcher, fielders, new List<Player> { P("控え", contact: 90, power: 90) });
+        var pitcher = Pitcher("二刀流エース", contact: 80, power: 80); // 野手平均より十分打てる（BatsWithFielders）
+        var bench = P("控え", contact: 90, power: 90);
+        var team = BuildTeam(pitcher, fielders, new List<Player> { bench });
 
         var result = LineupOrderer.Compose(team, C, new ModernRules(), calendarYear: 2026);
 
+        Assert.True(result.UsesDh);
+        Assert.Same(pitcher, result.StartingPitcher);
+        Assert.Same(pitcher, result.BattingOrder[result.DhSlot]); // DH の枠に先発投手本人
+        Assert.Contains(bench, result.Reserves);                  // 控えはベンチのまま
+        Assert.True(new TeamState(result).IsTwoWay);
+    }
+
+    [Fact]
+    public void Compose_BeforeTheDhEra_StrongHittingPitcher_BatsWithFielders()
+    {
+        var fielders = Enumerable.Range(0, 8).Select(i => P($"野手{i}", contact: 55, power: 55)).ToList();
+        var pitcher = Pitcher("二刀流エース", contact: 80, power: 80);
+        var team = BuildTeam(pitcher, fielders, new List<Player> { P("控え", contact: 90, power: 90) });
+
+        var result = LineupOrderer.Compose(team, C, new ModernRules(), calendarYear: 2025);
+
         Assert.False(result.UsesDh);
-        // 打撃型エースは9番固定でなく野手と同じ土俵（issue #360）。投手枠は並びに追従する（issue #352）。
         Assert.Same(pitcher, result.BattingOrder[result.PitcherSlot]);
     }
 
