@@ -83,6 +83,8 @@ namespace KokoSim.Unity.Shell
                 return false;
             }
 
+            // 激励金と抽選会は週の会話の上限（EventService の MaxNovelPerWeek）を通さずに積む。優勝の週は会話が多く、
+            // 上限で抽選会が落ちて出ないことがあった（issue #2322）。センバツ（SenbatsuEntry）も同じ。
             // イベントは大会モードへ入る**前**に積む。開幕バナーが出る週はノベルを開かない作りなので、
             // 後から積むと会話がバナーの裏に隠れて次の機会まで出てこない（HomeDashboardController.OnAdvance）。
             var runner = BuildPlayerRunner(reps, title, seed, yearIndex);
@@ -253,7 +255,7 @@ namespace KokoSim.Unity.Shell
             m.Funds += amount;
             var moved = m.Funds - before;
 
-            EventService.Push("koshien_berth_donation", subjectName: null,
+            EventService.PushUncapped("koshien_berth_donation", subjectName: null,
                 PresentedEffect.Good("部費 ＋" + System.Math.Round(moved).ToString("0") + " 万！"));
         }
 
@@ -271,7 +273,7 @@ namespace KokoSim.Unity.Shell
                 : "初戦の相手は " + opponent.Name + "（"
                   + TournamentDate.Label(TournamentEntry.Schedule, TournamentKind.SummerKoshien, runner.NextMatchDay)
                   + "）に決まった。";
-            EventService.Push("koshien_draw", subjectName: null, PresentedEffect.Good(sentence));
+            EventService.PushUncapped("koshien_draw", subjectName: null, PresentedEffect.Good(sentence));
         }
     }
 }

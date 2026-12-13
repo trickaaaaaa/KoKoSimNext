@@ -107,17 +107,17 @@ namespace KokoSim.Unity.Shell
             {
                 // 選外の場面は「候補だった（秋季地区大会に出た）年」だけ。出ていない年はマネージャーのひとことだけの短い場面で流す（#1732）。
                 if (kind == SenbatsuAnnounceKind.NotSelected)
-                    EventService.Push(SenbatsuAnnounceScene.NotSelectedEventId, subjectName: null,
+                    EventService.PushUncapped(SenbatsuAnnounceScene.NotSelectedEventId, subjectName: null,
                         PresentedEffect.Bad(KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "出場ならず。"));
                 else
-                    EventService.Push(SenbatsuAnnounceScene.NotEnteredEventId, subjectName: null, effect: null);
+                    EventService.PushUncapped(SenbatsuAnnounceScene.NotEnteredEventId, subjectName: null, effect: null);
             }
             else
             {
                 // 21世紀枠で選ばれた年は専用の場面を先に出す（オーナー決定2026-12-01「自校が選ばれたとき専用の会話」）。
                 // 激励金（PushBerthDonation）は一般選考と同じものを続けて出す。
                 if (selectedViaCentury)
-                    EventService.Push(SenbatsuAnnounceScene.CenturySelectedEventId, subjectName: null, effect: null);
+                    EventService.PushUncapped(SenbatsuAnnounceScene.CenturySelectedEventId, subjectName: null, effect: null);
                 PushBerthDonation();
             }
 
@@ -285,7 +285,7 @@ namespace KokoSim.Unity.Shell
             m.Funds += amount;
             var moved = m.Funds - before;
 
-            EventService.Push("senbatsu_berth_donation", subjectName: null,
+            EventService.PushUncapped("senbatsu_berth_donation", subjectName: null,
                 PresentedEffect.Good("部費 ＋" + Math.Round(moved).ToString("0") + " 万！"));
         }
 
@@ -297,7 +297,7 @@ namespace KokoSim.Unity.Shell
                 : "初戦の相手は " + opponent.Name + "（"
                   + TournamentDate.Label(TournamentEntry.Schedule, TournamentKind.SenbatsuKoshien, runner.NextMatchDay)
                   + "）に決まった。";
-            EventService.Push("senbatsu_draw", subjectName: null, PresentedEffect.Good(sentence));
+            EventService.PushUncapped("senbatsu_draw", subjectName: null, PresentedEffect.Good(sentence));
         }
     }
 }
