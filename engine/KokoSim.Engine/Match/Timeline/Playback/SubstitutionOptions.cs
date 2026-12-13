@@ -45,6 +45,15 @@ public sealed class SubstitutionOptions
     /// <summary>DHの打順スロット（DH制のときだけ意味を持つ）。</summary>
     public required int DhSlot { get; init; }
 
+    /// <summary>大谷ルール（先発投手がDHを兼ねる）の試合か（設計書09 §6.2b・#2330）。</summary>
+    public bool IsTwoWay { get; init; }
+
+    /// <summary>投手兼DHの選手がまだ投げているか（降板したら false・再登板できない）。</summary>
+    public bool TwoWayStillPitching { get; init; }
+
+    /// <summary>投手兼DHの選手がまだ DH の打順にいるか（DHに代打・代走が出たら false）。</summary>
+    public bool TwoWayStillBatting { get; init; }
+
     /// <summary>代走に出せる塁上の走者（半イニングが終わっていれば空）。</summary>
     public required IReadOnlyList<RunnerChoice> Runners { get; init; }
 

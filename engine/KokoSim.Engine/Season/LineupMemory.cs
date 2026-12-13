@@ -122,7 +122,9 @@ public static class LineupRestorer
         if (memory.UsesDh)
         {
             var spr = memory.StartingPitcherId is int spid ? IndexOfId(roster, spid) : -1;
-            var spOk = spr >= 0 && isEligible(spr) && !used.Contains(spr);
+            // 大谷ルール（issue #2330）: 先発投手が「指」の枠にも入っている＝同じ選手が2か所に居てよい。
+            var twoWay = spr >= 0 && memory.DhSlot >= 0 && idx[memory.DhSlot] == spr;
+            var spOk = spr >= 0 && isEligible(spr) && (!used.Contains(spr) || twoWay);
             if (dhAllowed)
             {
                 if (spOk) { sp = spr; used.Add(spr); }

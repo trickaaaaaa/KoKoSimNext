@@ -235,12 +235,18 @@ public static class RosterTeamBuilder
         Player Project(DevelopingPlayer dp, FieldPosition pos)
             => ToPlayer(dp, pos, injuryCoeff, fieldingCoeff, personalityCoeff, growthCoeff);
 
+        // 大谷ルール（設計書09 §6.2b・#2330）: DH の打順に先発投手その人が入っている。
+        // 打順の DH と先発投手を同じ Player にする（TeamState が同じ選手かで投手兼DHを見分ける）。
+        var twoWay = spec.UsesDh && spec.DhSlot >= 0 && spec.StartingPitcher != null
+            && ReferenceEquals(spec.BattingOrder[spec.DhSlot].Player, spec.StartingPitcher);
+
         var order = new List<Player>(9);
         for (var i = 0; i < 9; i++)
         {
             var slot = spec.BattingOrder[i];
-            // DHスロットの守備位置は表示用（守備には就かない）。
-            var pos = !spec.UsesDh && i == spec.PitcherSlot ? FieldPosition.Pitcher : slot.Position;
+            // DHスロットの守備位置は表示用（守備には就かない）。投手兼DHは投手として投影する。
+            var pos = (!spec.UsesDh && i == spec.PitcherSlot) || (twoWay && i == spec.DhSlot)
+                ? FieldPosition.Pitcher : slot.Position;
             var pl = Project(slot.Player, pos);
             if (spec.UsesDh && i == spec.DhSlot)
                 pl = pl with { FieldingByPosition = FieldingByPosition(slot.Player, injuryCoeff, fieldingCoeff, growthCoeff) };
@@ -251,8 +257,15 @@ public static class RosterTeamBuilder
         Player? startingPitcher = null;
         if (spec.UsesDh)
         {
-            startingPitcher = Project(spec.StartingPitcher!, FieldPosition.Pitcher);
-            TrackCaptain(spec.StartingPitcher, startingPitcher);
+            if (twoWay)
+            {
+                startingPitcher = order[spec.DhSlot];
+            }
+            else
+            {
+                startingPitcher = Project(spec.StartingPitcher!, FieldPosition.Pitcher);
+                TrackCaptain(spec.StartingPitcher, startingPitcher);
+            }
         }
 
         // 守備網羅の検証（DefensiveAlignment が9ポジションを要求する。UIが防ぐが安全網として弾く）。

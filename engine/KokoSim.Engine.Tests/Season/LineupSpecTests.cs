@@ -129,6 +129,27 @@ public sealed class LineupSpecTests
         Assert.True(expected > EffectiveFielding.Rank(dh!, FieldPosition.Pitcher, new Engine.Match.Fielding.FieldingCoefficients()));
     }
 
+    // #2330 大谷ルール: DH の打順に先発投手その人が入っていれば、打順の DH と先発投手は同じ Player で、
+    // TeamState が投手兼DHとして見分ける。
+    [Fact]
+    public void BuildFromLineup_TwoWay_DhSlotIsTheStartingPitcher()
+    {
+        var sp = Dp(200, "先発", pitcher: true);
+        var slots = new List<LineupSlot>(9);
+        var posCursor = 0;
+        for (var i = 0; i < 9; i++)
+        {
+            if (i == 3) { slots.Add(new LineupSlot(sp, FieldPosition.Pitcher)); continue; }
+            slots.Add(new LineupSlot(Dp(i + 1, $"野手{i + 1}"), EightFieldPos[posCursor++]));
+        }
+        var team = RosterTeamBuilder.BuildFromLineup(new LineupSpec(slots, DhSlot: 3, StartingPitcher: sp));
+
+        Assert.Same(team.BattingOrder[3], team.StartingPitcher);
+        Assert.Equal(FieldPosition.Pitcher, team.StartingPitcher!.Position);
+        var state = new TeamState(team);
+        Assert.True(state.IsTwoWay);
+    }
+
     [Fact]
     public void BuildFromLineup_DhWithoutStartingPitcher_Throws()
     {
