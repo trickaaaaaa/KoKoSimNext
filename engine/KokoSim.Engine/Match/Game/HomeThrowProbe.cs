@@ -58,7 +58,15 @@ internal readonly record struct HomeThrowSample(
 /// </summary>
 internal static class HomeThrowProbe
 {
-    internal static Action<HomeThrowSample>? Sink;
+    // AsyncLocal＝設定した呼び出しの流れ（GameSimulation の Parallel.For の各試合を含む）にだけ届く。
+    // 同じ時間に別のテストが試合を回しても、その試合の観測は混ざらない（issue #2333 の帯の検査）。
+    private static readonly System.Threading.AsyncLocal<Action<HomeThrowSample>?> _sink = new();
+
+    internal static Action<HomeThrowSample>? Sink
+    {
+        get => _sink.Value;
+        set => _sink.Value = value;
+    }
 
     internal static void Observe(HomeThrowScene scene, int fromBase, bool sent, HomePlaySituation s,
         BaserunningCoefficients c, HomePlayResolver.HomeThrowOutcome? outcome)

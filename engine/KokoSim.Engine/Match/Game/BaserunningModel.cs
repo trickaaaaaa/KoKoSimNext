@@ -213,7 +213,7 @@ public static class BaserunningModel
 
             case PlateAppearanceResult.ReachedOnError:
             {
-                var (runs, outs, homeOuts, thirdOuts, _) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: false, mv, home);
+                var (runs, outs, homeOuts, thirdOuts, _) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: false, mv, home, onHit: false);
                 // 失策の連鎖（design-14 P1-6）: 悪送球で全走者＋打者が追加1個進む。既定オフ(ErrorExtraAdvanceProb=0)
                 // では MathUtil.Chance 自体を呼ばずrng消費ゼロ＝Single と乱数消費順・結果とも完全一致。
                 var errorExtraAdvanceOccurred = false;
@@ -264,6 +264,19 @@ public static class BaserunningModel
             default:
                 return (0, 0, (0, 0), false, false, Moves(mv));
         }
+    }
+
+    /// <summary>
+    /// ゴロの単打で、0・1アウトの二塁走者が打球を見極めてから走り出す遅れ[s]（issue #2333 案A）。
+    /// フライ・ライナー（<see cref="HomePlayContext.IsFly"/>）・2アウト・物理の文脈が無いとき・捕球ミス（#950 が別に読む）は 0。
+    /// 処理した外野手が右翼なら走者の後ろを通る球＝短い遅れ。純関数（乱数を引かない）。
+    /// </summary>
+    internal static double GroundSingleReadSeconds(HomePlayContext? home, int outs, BaserunningCoefficients c)
+    {
+        if (outs >= 2 || home is not { } h || h.IsFly || h.UnrecoveredCatchError) return 0.0;
+        return h.FielderRole == Field.FieldPosition.RightField
+            ? c.GroundSingleSecondRunnerReadRightSeconds
+            : c.GroundSingleSecondRunnerReadSeconds;
     }
 
     /// <summary>走者ごとのフライの読み（issue #1130）。null の塁＝読まない（走者なし・エンドランや盗塁で既に走っていた）。</summary>
@@ -442,7 +455,7 @@ public static class BaserunningModel
     private static (int Runs, int ExtraOuts, int HomeOuts, int ThirdOuts, bool ForcedAtSecond) ApplyRunnerAdvance(
         BaseState bases, Player batter, Player? r1, Player? r2, Player? r3, int currentOuts,
         BaserunningCoefficients coeff, IRandomSource rng, bool isDouble, List<RunnerMove>? mv, HomePlayContext? home,
-        FlyReads? reads = null)
+        FlyReads? reads = null, bool onHit = true)
     {
         // フライの読み（issue #1130）: 待った走者は、落ちたのを見てから塁間の途中で走り出す＝追加スタート遅延。
         // 打った瞬間に走った走者・読んでいない走者は 0（従来と同じ）。
@@ -508,7 +521,11 @@ public static class BaserunningModel
             var prob = Math.Min(
                 HomePlayResolver.SuccessProbability(runner, fromBase, h.Situation, h.Field, coeff, startDelay), sendProbCap);
             var probeScene = isDouble ? HomeThrowScene.Double : HomeThrowScene.Single;
-            if (!HomeSendDecision.ShouldSend(prob, currentOuts + extraOuts, h.Aggression, h.Tactics))
+            // 安打（単打・長打）はアウト数で変える閾値（issue #2333）。失策の進塁は従来の閾値。
+            var send = onHit
+                ? HomeSendDecision.ShouldSendOnHit(prob, currentOuts + extraOuts, h.Aggression, h.Tactics)
+                : HomeSendDecision.ShouldSend(prob, currentOuts + extraOuts, h.Aggression, h.Tactics);
+            if (!send)
             {
                 HomeThrowProbe.Observe(probeScene, fromBase, sent: false, h.Situation, coeff, null,
                     runner, h.Field, currentOuts + extraOuts, prob, startDelay); // 計測専用（#1862・#2333）
@@ -584,7 +601,8 @@ public static class BaserunningModel
             // 打席で本塁の方が三塁より安全に見えてしまう）。判定・絵の秒は変えず、送り判断の見込みだけに効く。
             var homeCap2 = !r2Forced && home is { UnrecoveredCatchError: true } ceCap
                 ? CatchErrorThirdProbability(r2, ceCap, currentOuts, coeff) : 1.0;
-            var (verdict2, closeCall2, delay2, scatter2) = TryHome(r2, 2, coeff.SecondToHomeOnSingle, tableUnconditional: isDouble, homeCap2, readDelay: d2);
+            var groundRead2 = onHit && !isDouble && !r2Forced ? GroundSingleReadSeconds(home, currentOuts, coeff) : 0.0;
+            var (verdict2, closeCall2, delay2, scatter2) = TryHome(r2, 2, coeff.SecondToHomeOnSingle, tableUnconditional: isDouble, homeCap2, readDelay: d2 + groundRead2);
             switch (verdict2)
             {
                 case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r2, 2, 4, false) { CloseCall = closeCall2, ExtraStartDelaySeconds = delay2, ThrowScatter = scatter2 })); break;

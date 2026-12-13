@@ -125,6 +125,17 @@ public sealed record TacticsCoefficients
     public double SendHomeMinSuccess { get; init; } = 0.50;
     /// <summary>2アウトは大きく緩和（還すか自重かで失うものが少ない＝積極的に還す）。</summary>
     public double SendHomeTwoOutRelax { get; init; } = 0.30;
+    /// <summary>
+    /// 外野への安打（単打・長打）で走者を本塁へ還すかの、0アウト・中立采配の閾値（issue #2333・2026-12-13 オーナー決定）。
+    /// 0アウトは後ろの打者が還せるので確実なときだけ送る。1アウトは <see cref="SendHomeOnHitOneOutRelax"/>、
+    /// 2アウトは <see cref="SendHomeOnHitTwoOutRelax"/> だけ緩める。内野ゴロの三塁走者・タッチアップは
+    /// <see cref="SendHomeMinSuccess"/> のまま（この閾値を使わない）。
+    /// </summary>
+    public double SendHomeOnHitMinSuccess { get; init; } = 0.92;
+    /// <summary>安打の本塁送りの1アウトの緩め幅（閾値 0.82）。issue #2333。</summary>
+    public double SendHomeOnHitOneOutRelax { get; init; } = 0.10;
+    /// <summary>安打の本塁送りの2アウトの緩め幅（閾値 0.20＝従来の 2アウトと同じ）。issue #2333。</summary>
+    public double SendHomeOnHitTwoOutRelax { get; init; } = 0.72;
     /// <summary>aggression(0=超慎重, 0.5=中立, 1=超積極)で閾値を動かす幅。機動力校・攻めの監督で下がる。</summary>
     public double SendHomeAggressionSpan { get; init; } = 0.50;
 

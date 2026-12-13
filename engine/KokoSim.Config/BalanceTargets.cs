@@ -40,6 +40,13 @@ public sealed record GameTargets
     /// <summary>本塁クロスプレー憤死/試合の参考帯（設計書12 §3 F2, Q9）。広め＝得点帯と競合させない warn 相当。</summary>
     /// <remarks>上限 0.50→0.55（2026-12-07 オーナー承認・issue #2142。CI seed42 0.501）。</remarks>
     public Band HomePlayOutsPerGame { get; init; } = new(0.12, 0.55);
+    /// <summary>
+    /// 単打の二塁走者が還る率（機会の中）のアウト数別の帯（issue #2333・2026-12-13 オーナー決定）。
+    /// 目標は 0アウト5割・1アウト6割・2アウト8割（MLB 2000〜2006 の 41%/53%/76% より、高校は外野の肩が弱いぶん少し高め）。
+    /// </summary>
+    public Band SingleSecondScoresNoOut { get; init; } = new(0.40, 0.62);
+    public Band SingleSecondScoresOneOut { get; init; } = new(0.52, 0.74);
+    public Band SingleSecondScoresTwoOut { get; init; } = new(0.68, 0.88);
     /// <summary>三塁憤死/試合の参考帯（単打の一塁→三塁レース, Issue #89, 設計書12 §3.5）。広め＝warn 相当。</summary>
     public Band ThirdPlayOutsPerGame { get; init; } = new(0.02, 0.45);
     /// <summary>併殺打/試合の参考帯（両軍計。GIDP, Issue #369。物理レース化後。実測≈1.06）。</summary>
@@ -358,6 +365,9 @@ public static class BalanceTargetsLoader
             MinutesPerGame = g.MinutesPerGame!.ToBand(),
             InningsPerGame = g.InningsPerGame!.ToBand(),
             HomePlayOutsPerGame = g.HomePlayOutsPerGame?.ToBand() ?? d.HomePlayOutsPerGame,
+            SingleSecondScoresNoOut = g.SingleSecondScoresNoOut?.ToBand() ?? d.SingleSecondScoresNoOut,
+            SingleSecondScoresOneOut = g.SingleSecondScoresOneOut?.ToBand() ?? d.SingleSecondScoresOneOut,
+            SingleSecondScoresTwoOut = g.SingleSecondScoresTwoOut?.ToBand() ?? d.SingleSecondScoresTwoOut,
             ThirdPlayOutsPerGame = g.ThirdPlayOutsPerGame?.ToBand() ?? d.ThirdPlayOutsPerGame,
             DoublePlayPerGame = g.DoublePlayPerGame?.ToBand() ?? d.DoublePlayPerGame,
             ErrorsPerGame = g.ErrorsPerGame?.ToBand() ?? d.ErrorsPerGame,
@@ -859,6 +869,9 @@ public static class BalanceTargetsLoader
         public BandDto? MinutesPerGame { get; set; }
         public BandDto? InningsPerGame { get; set; }
         public BandDto? HomePlayOutsPerGame { get; set; }
+        public BandDto? SingleSecondScoresNoOut { get; set; }
+        public BandDto? SingleSecondScoresOneOut { get; set; }
+        public BandDto? SingleSecondScoresTwoOut { get; set; }
         public BandDto? ThirdPlayOutsPerGame { get; set; }
         public BandDto? DoublePlayPerGame { get; set; }
         public BandDto? ErrorsPerGame { get; set; }

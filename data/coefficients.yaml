@@ -855,6 +855,8 @@ baserunning:
   runner_base_turn_seconds: 0.30              # 目標塁の手前で回る塁1つあたりの損失[s]（三塁→本塁は0回）
   outfield_transfer_seconds: 0.60            # 外野の捕球→送球（グラブ離し）
   home_throw_hold_seconds: 1.00              # issue #1870 案A: 外野で処理した球を本塁へ投げるときだけの捕球→送球（塁打数の判定の拾い上げ0.30＋握り替え0.70に揃える）。タッチアップ・三塁・内野の本塁は outfield_transfer_seconds のまま
+  ground_single_second_runner_read_seconds: 0.50        # issue #2333 案A: ゴロの単打で0・1アウトの二塁走者（フォースでない）が左翼・中堅へ抜けるのを見極めてから走る遅れ。2アウトは0
+  ground_single_second_runner_read_right_seconds: 0.15  # issue #2333: 右翼へ抜けるゴロ（走者の後ろを通る）の同じ遅れ
   relay_transfer_seconds: 0.55               # 中継の握り替え
   relay_throw_speed_mps: 32.0                # 中継野手の送球速度（リーグ平均内野肩）
   cutoff_fraction_from_home: 0.5             # カットマン位置（本塁からの距離割合）
@@ -1385,8 +1387,13 @@ tactics:
   take_max_control: 40
   take_prob: 0.30
   # 本塁への送り判定（設計書12 §3/§4, F2）: 生還推定確率がこの閾値以上なら還す
-  send_home_min_success: 0.50        # 中立采配の送り閾値（Slice C校正: 憤死を目標帯へ）
+  send_home_min_success: 0.50        # 中立采配の送り閾値（Slice C校正: 憤死を目標帯へ）。内野ゴロの三塁走者・タッチアップ
   send_home_two_out_relax: 0.30      # 2アウトは緩和（積極的に還す）
+  # 外野への安打（単打・長打）の本塁送り（issue #2333・2026-12-13 オーナー決定）。0アウトは後ろの打者が還せるので確実なときだけ。
+  # 単打の二塁走者の生還率をアウト数別の帯（0アウト5割・1アウト6割・2アウト8割）へ。閾値は 0.92／0.82／0.20
+  send_home_on_hit_min_success: 0.92
+  send_home_on_hit_one_out_relax: 0.10
+  send_home_on_hit_two_out_relax: 0.72
   send_home_aggression_span: 0.50    # aggression(0..1)で閾値を±動かす幅
   # 三塁への送り判定（単打の一塁→三塁, Issue #89）: 三塁は失うものが小さく閾値は本塁より低め
   send_third_min_success: 0.60       # 中立采配で三塁へ回す閾値
