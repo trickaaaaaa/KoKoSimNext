@@ -92,6 +92,14 @@ namespace KokoSim.Unity.Match
         public static List<NotePart> PromoteFielderDh(Player incoming, Player dh, FieldPosition pos, Player current)
             => new List<NotePart> { P(incoming), T("がマウンドへ。DHの"), P(dh), T("が"), Pos(pos), T("を守り、"), P(current), T("は退場"), M("（以降DHなし）") };
 
+        /// <summary>投手と野手の入れ替え（DH制で元の投手を守備に残す＝DHが退場。設計書09 §6.2b・#2330）。</summary>
+        public static List<NotePart> PromoteFielderDhStarterStays(Player incoming, Player current, FieldPosition pos, Player dh)
+            => new List<NotePart> { P(incoming), T("がマウンドへ、"), P(current), T("は"), Pos(pos), T("を守る。DHの"), P(dh), T("は退場"), M("（以降DHなし）") };
+
+        /// <summary>DHの登板で元の投手を守備に残す（その位置の選手が退場。設計書09 §6.2b・#2330）。</summary>
+        public static List<NotePart> DhToMoundStarterStays(Player dh, Player current, FieldPosition pos, Player outgoing)
+            => new List<NotePart> { T("DHの"), P(dh), T("が登板し、"), P(current), T("は"), Pos(pos), T("を守る。"), Pos(pos), T("の"), P(outgoing), T("は退場"), M("（以降DHなし）") };
+
         /// <summary>守備位置の入れ替え（誰も退場しない）。</summary>
         public static List<NotePart> FielderSwap(Player a, FieldPosition posA, Player b, FieldPosition posB)
             => new List<NotePart> { P(a), T("が"), Pos(posB), T("へ、"), P(b), T("が"), Pos(posA), T("へ移る"), M("（誰も退場しない）") };

@@ -344,6 +344,9 @@ namespace KokoSim.Unity.Lineup
             return _strength[index];
         }
 
+        /// <summary>大谷ルール（先発投手が「指」の打順にも入っている・issue #2330）。</summary>
+        private bool IsTwoWay => _usesDh && _spIdx >= 0 && DhSlot >= 0 && _idx[DhSlot] == _spIdx;
+
         private bool InOrder(int idx)
         {
             for (var i = 0; i < 9; i++) if (_idx[i] == idx) return true;
@@ -368,6 +371,17 @@ namespace KokoSim.Unity.Lineup
             // 先発にできる, issue #233）。元の先発はその打順枠へ入り、守備位置は枠のものを引き継ぐ。
             if (_pickKind == PickKind.StartingPitcher && _usesDh && _spIdx >= 0)
             {
+                // 大谷ルール（公認野球規則5.11(b)・issue #2330）: 先発投手を選んで「指」の行を押すと、先発投手が DH の打順にも入る
+                // （投手兼DH）。それまでの DH は控えへ戻る。すでに投手兼DHなら何もしない。
+                if (slot == DhSlot)
+                {
+                    _idx[slot] = _spIdx;
+                    ClearPick();
+                    return;
+                }
+                // 投手兼DH のまま先発投手を別の行と入れ替えると、同じ選手が2行に入る＝受け付けない
+                // （先に「指」の行を控えと入れ替えてから）。
+                if (IsTwoWay) { ClearPick(); return; }
                 (_idx[slot], _spIdx) = (_spIdx, _idx[slot]);
                 ClearPick();
                 return;
@@ -453,6 +467,8 @@ namespace KokoSim.Unity.Lineup
             if (_pickKind == PickKind.OrderPlayer && _picked >= 0 && _picked != _spIdx)
             {
                 var from = SlotOf(_picked);
+                // 投手兼DH（#2330）のまま打順の選手と先発を入れ替えると、元の先発が2行に入る＝受け付けない。
+                if (from >= 0 && IsTwoWay) { ClearPick(); return; }
                 // 打順の選手を選んだ状態でピル＝その選手が先発投手、元の先発が空いた打順枠へ。
                 if (from >= 0 && _spIdx >= 0) { (_idx[from], _spIdx) = (_spIdx, _idx[from]); ClearPick(); return; }
                 // 控えを選んだ状態でピル＝先発を差し替え（元の先発は控えへ戻る）。
@@ -490,6 +506,8 @@ namespace KokoSim.Unity.Lineup
         {
             if (a == b || a < 0 || b < 0 || a > 8 || b > 8) return;
             var next = DefenseAssignment.Swap(_pos, a, b);
+            // 投手兼DH（#2330）の行は「指」のまま＝投手が守備にも就く入替は受け付けない。
+            if (IsTwoWay && next[DhSlot] != FieldPosition.DesignatedHitter) { ClearPick(); return; }
             for (var i = 0; i < 9; i++) _pos[i] = next[i];
             // 投手枠・DH枠は配列から引き直す＝PitcherSlot / DhSlot が自動で追従する（別に持たない）。
             ClearPick();
