@@ -2326,3 +2326,17 @@ captures:
     force: TunnelError
     video: {from: judgement-1.2, to: judgement+1.2, fps: 10}
     probes: [FieldDiveDiag, FieldCatchPlan]
+
+  # 外野からの長い送球のワンバウンド（issue #2329）
+  - id: of-throw-bounce-2329-single
+    name: "走者二塁の単打のバックホーム・山なりが高すぎる送球は手前で弾む（issue #2329）"
+    scenario: of-home-throw-single-2329
+    manager: home
+    shots: [release+0.8]
+    video: {from: release-0.6, to: release+2.6, fps: 30}
+  - id: of-throw-bounce-2329-tagup
+    name: "タッチアップのバックホーム・山なりが高すぎる送球は手前で弾む（issue #2329）"
+    scenario: of-home-throw-tagup-2329
+    manager: home
+    shots: [release+0.8]
+    video: {from: release-0.6, to: release+2.6, fps: 30}
