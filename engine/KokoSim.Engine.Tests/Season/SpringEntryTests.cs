@@ -39,8 +39,9 @@ public sealed class SpringEntryTests
         var e = Repository().Single(x => x.Id == "spring_entry");
         Assert.Equal(EventKind.Fixed, e.Kind);
         Assert.Equal(_cal.SpringEntryAskWeek, e.CalendarWeek);
-        // 固定行事（入学式は週0）と同じ週に会話を重ねない。
-        Assert.Single(Repository(), x => x.Kind == EventKind.Fixed && x.CalendarWeek == e.CalendarWeek);
+        // 固定行事（入学式は週0）と同じ週に会話を重ねない（1年目は出場確認の代わりに見送りの知らせが同じ週に出る）。
+        Assert.Single(Repository(), x => x.Kind == EventKind.Fixed && x.CalendarWeek == e.CalendarWeek && !x.RequiresFirstYear);
+        Assert.Single(Repository(), x => x.Kind == EventKind.Fixed && x.CalendarWeek == e.CalendarWeek && !x.RequiresNotFirstYear);
     }
 
     [Fact]

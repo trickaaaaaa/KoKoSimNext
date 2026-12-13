@@ -170,6 +170,9 @@ namespace KokoSim.Unity.Shell
         internal const ulong ScoutOfferPurpose = 0x0003_0000_0000_0000UL;
         internal const ulong ScoutFollowPurpose = 0x0004_0000_0000_0000UL;
 
+        /// <summary>創部した年の春季大会の見送りの知らせ（data/events.yaml）。</summary>
+        public const string SpringFirstYearSkipEventId = "spring_first_year_skip";
+
         private static EventScheduler _scheduler;
         private static readonly List<PresentedEvent> _pending = new List<PresentedEvent>();
 
@@ -188,6 +191,8 @@ namespace KokoSim.Unity.Shell
                         CastFilter = e => e.Cast.TryPick(RosterService.Active, CastIndex(), CaptainId(), out _, out _),
                         // 卒業式は、この年度末に卒業する3年生（夏に引退して名簿に残る者を含む）が居る年だけ（issue #1609）。
                         GraduatingClassFilter = () => RosterService.Roster.Any(p => p.Grade >= 3),
+                        // 創部した年（新規ゲームの1年目）は春季大会の出場確認を出さず、見送りの知らせを出す。
+                        FirstYearFilter = () => GameClock.YearIndex == 1,
                         // OB（卒業生）の居ない新設校では、OB会の寄付などOBが出てくる話を出さない（issue #1615）。
                         ObFilter = () => RosterService.HasOb,
                         // 指導者講習会の誘いは、費用を払える資金があるときだけ（issue #1483）。
@@ -232,6 +237,9 @@ namespace KokoSim.Unity.Shell
                     feed.Add(c.FeedText);
                     continue;
                 }
+                // 創部した年の春季大会の見送り。辞退は新規ゲームの初期化で決めてあるが、それより前のセーブを
+                // 読んだ進行でも出場確認なしに春季大会へ入らないよう、知らせを出すときにも辞退にしておく。
+                if (f.Event.Id == SpringFirstYearSkipEventId) GameSession.Current.DecideSpring(false);
                 var values = BuildValues();
                 var effect = ApplyEffect(f.Event.EffectGiven(ManagerService.Facilities.LevelOf), f.Event.Id, SubjectId(), SubjectName());
                 var e = new PresentedEvent

@@ -98,6 +98,18 @@ public sealed record GameEvent
     public bool RequiresGraduatingClass { get; init; }
 
     /// <summary>
+    /// 新規ゲームの1年目（創部した年）だけ発火する（春季大会の見送りの知らせ）。判定は
+    /// <see cref="EventScheduler.FirstYearFilter"/>。<b>未設定（null）のときは出さない</b>＝ヘッドレスシムには出ない（帯・ゴールデン不変）。
+    /// </summary>
+    public bool RequiresFirstYear { get; init; }
+
+    /// <summary>
+    /// 新規ゲームの1年目（創部した年）には発火しない（春季大会の出場確認）。判定は
+    /// <see cref="EventScheduler.FirstYearFilter"/>。<b>未設定（null）のときは判定しない</b>＝ヘッドレスシムは従来どおり毎年出る。
+    /// </summary>
+    public bool RequiresNotFirstYear { get; init; }
+
+    /// <summary>
     /// OB（野球部の卒業生）が居る学校でだけ発火する（OB会の寄付。issue #1615）。判定は
     /// <see cref="EventScheduler.ObFilter"/>。<b>未設定（null）のときは判定しない</b>＝名簿を持たないヘッドレスシムは従来どおり。
     /// </summary>

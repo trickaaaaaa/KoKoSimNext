@@ -349,9 +349,13 @@ events:
     [Fact]
     public void FixedEvents_DoNotShareACalendarWeek()
     {
-        var clashes = RepositoryEvents().Where(e => e.Kind == EventKind.Fixed)
-            .GroupBy(e => e.CalendarWeek).Where(g => g.Count() > 1)
-            .Select(g => $"第{g.Key}週: {string.Join(", ", g.Select(e => e.Id))}").ToList();
+        // 1年目だけ／1年目以外の会話（春季大会の見送りと出場確認）は同じ年に両方は出ない＝年の側ごとに重なりを見る。
+        var fixedEvents = RepositoryEvents().Where(e => e.Kind == EventKind.Fixed).ToList();
+        var clashes = new[] { true, false }.SelectMany(firstYear => fixedEvents
+                .Where(e => firstYear ? !e.RequiresNotFirstYear : !e.RequiresFirstYear)
+                .GroupBy(e => e.CalendarWeek).Where(g => g.Count() > 1)
+                .Select(g => $"{(firstYear ? "1年目" : "2年目以降")} 第{g.Key}週: {string.Join(", ", g.Select(e => e.Id))}"))
+            .ToList();
         Assert.Empty(clashes);
     }
 
@@ -811,6 +815,57 @@ events:
         }
 
         Assert.Equal(Run(true), Run(false));
+    }
+
+    // ===== 創部した年（新規ゲームの1年目）は春季大会に出ない＝出場確認の代わりに見送りの知らせ =====
+
+    private const string FirstYearSample = @"
+events:
+  - id: spring_entry
+    kind: Fixed
+    calendar_week: 1
+    requires_not_first_year: true
+    text: ""出場確認。""
+  - id: spring_first_year_skip
+    kind: Fixed
+    calendar_week: 1
+    requires_first_year: true
+    text: ""見送り。""
+";
+
+    [Fact]
+    public void FirstYearFlags_AreParsed()
+    {
+        var events = EventTableParser.Parse(FirstYearSample);
+        Assert.True(events.Single(e => e.Id == "spring_entry").RequiresNotFirstYear);
+        Assert.False(events.Single(e => e.Id == "spring_entry").RequiresFirstYear);
+        Assert.True(events.Single(e => e.Id == "spring_first_year_skip").RequiresFirstYear);
+        Assert.False(events.Single(e => e.Id == "spring_first_year_skip").RequiresNotFirstYear);
+    }
+
+    [Theory]
+    [InlineData(true, "spring_first_year_skip")]   // 1年目：見送りの知らせだけ
+    [InlineData(false, "spring_entry")]            // 2年目以降：出場確認だけ
+    [InlineData(null, "spring_entry")]             // 判定を渡さないヘッドレスシムは従来どおり出場確認
+    public void SpringWeek_FirstYearShowsTheSkipInsteadOfTheEntryQuestion(bool? firstYear, string expected)
+    {
+        var events = EventTableParser.Parse(FirstYearSample);
+        var s = new EventScheduler(events, new EventCoefficients { WeeklyFireProbability = 0.0 });
+        if (firstYear is { } f) s.FirstYearFilter = () => f;
+        var fired = s.Week(1, new Xoshiro256Random(3)).Select(x => x.Event.Id).ToList();
+        Assert.Equal(new[] { expected }, fired);
+    }
+
+    [Fact]
+    public void RealTable_SpringEntryIsNotAskedInTheFirstYear()
+    {
+        var events = EventTableParser.Parse(File.ReadAllText(FindDataFile("events.yaml")));
+        var entry = events.Single(e => e.Id == "spring_entry");
+        var skip = events.Single(e => e.Id == "spring_first_year_skip");
+        Assert.True(entry.RequiresNotFirstYear);
+        Assert.True(skip.RequiresFirstYear);
+        Assert.Equal(entry.CalendarWeek, skip.CalendarWeek);
+        Assert.False(skip.HasChoices);
     }
 
     // ===== OB の居ない新設校ではOBが出てくる話を出さない（issue #1615） =====

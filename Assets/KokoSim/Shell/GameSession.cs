@@ -2141,7 +2141,10 @@ namespace KokoSim.Unity.Shell
             CohesionDelta = 0.0;
             CampSkips = CampSkips.None;
             CampCosts = CampCosts.None;
-            SpringDeclinedYear = 0;
+            // 創部した年（新規ゲームの1年目）の春季大会は出ない＝最初から辞退にしておく。ホームの「春の大会まで」も出ず、
+            // 出場確認の会話の代わりに見送りの知らせ（data/events.yaml の spring_first_year_skip）が出る。夏はノーシード。
+            // ロードではセーブの値で上書きされる。
+            SpringDeclinedYear = 1;
             ClearTransient();
         }
 

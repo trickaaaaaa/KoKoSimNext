@@ -90,6 +90,7 @@ events:
     kind: Fixed
     scene: clubroom
     calendar_week: 1
+    requires_not_first_year: true   # 創部した年は聞かない（下の spring_first_year_skip が代わりに出る）
     text: "来週から春季大会。マネージャーが、出場するか聞いてきた。"
     variants:
       - lines:
@@ -158,6 +159,26 @@ events:
   # する→結果の会話は「いつもの合宿の様子」と、結束がもう一段上がる夜の語らい・不和の解消（effects: cohesion）から1つ。
   # 費用・倍率は coefficients.yaml が正典＝文に数字を直書きしない（{camp_cost}{camp_weeks}{camp_mult}）。
   # 好転/悪化は無い（improve_prob: 1.0＝結果は improved だけ）。
+  # 創部した年（新規ゲームの1年目）の春季大会は見送る＝出場確認の代わりに、マネージャーが見送ったことを伝えるだけ。
+  # 辞退そのものは新規ゲームの初期化で決めてある（GameSession の SpringDeclinedYear）。夏はノーシード。
+  - id: spring_first_year_skip
+    kind: Fixed
+    scene: clubroom
+    calendar_week: 1
+    requires_first_year: true
+    text: "創部したばかりなので、今年の春季大会は見送った。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "監督、来週から春季大会ですが、うちは創部したばかりなので、今年は見送っておきました。"
+          - who: team_manager
+            say: "まずは夏に向けて、じっくりチームを作っていきましょう。"
+      - lines:
+          - who: team_manager
+            say: "春季大会、今年はエントリーしていません。部員がそろったばかりですから。"
+          - who: captain
+            say: "夏までに、どこと当たっても戦えるチームにしておきます。"
+
   - id: summer_camp
     kind: Fixed
     scene: camp
