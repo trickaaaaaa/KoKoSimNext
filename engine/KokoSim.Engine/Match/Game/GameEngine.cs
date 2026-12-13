@@ -2557,7 +2557,8 @@ public static class GameEngine
                 var homeThrowAdded = false;
                 // 三塁への悪送球（issue #2327）: 走者は三塁を回って還る＝動きは1本（一→本）にまとまり、上の返球の向き先の
                 // 決め方では本塁や二塁へ投げる絵になる。実際の送球は三塁へ行った＝三塁へ返球を描き、下で悪送球に描き替える。
-                if (res.Play is { } thirdWildPlay && runnerMoves.Any(m => m.WildThrowBy is not null && m.ToBase == 3))
+                if (res.Play is { } thirdWildPlay
+                    && runnerMoves.Any(m => m.WildThrowBy is not null && m.ToBase == 3 && m.DoubledOffThrowArriveSeconds is null))
                 {
                     timeline = Match.Timeline.TimelineBuilder.AppendOutfieldReturnThrow(
                         timeline, thirdWildPlay, ctx.Field, "third", 0.0, ctx.Fielding, paBaserunning, runnerOut: false,
@@ -2568,6 +2569,8 @@ public static class GameEngine
                 // 既に描いている＝ここでもう1本描くと、同じ瞬間に2本の球が本塁へ向かう（issue #830 で表に出た）
                 var selfForceAtHome = runnerMoves.Any(m => m.SelfForceDoublePlayLead && m.ToBase == 4 && m.Out);
                 homeThrowAdded |= selfForceAtHome;
+                // 戻し送球の悪送球で還った三塁走者（issue #2327 A3）: 送球は三塁へ行った（AppendDoubledOffThrow が描く）＝本塁への返球は描かない。
+                homeThrowAdded |= runnerMoves.Any(m => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null && m.ToBase >= 4);
                 if (res.Play is { FielderThrowSpeedMps: not null } bhPlay && !selfForceAtHome && !homeThrowAdded)
                 {
                     var (outAtHome, safeAtHome) = FindHomeArrivals(timeline, runnerMoves);
@@ -2694,16 +2697,19 @@ public static class GameEngine
                 foreach (var wildMove in runnerMoves)
                 {
                     if (wildMove.WildThrowBy is null) continue;
-                    // 送球が向かった塁: 本塁・三塁への勝負はその塁。打者（併殺の転送）と一塁走者の戻し送球（1→2）は一塁（issue #2327 A2）。
-                    var wildBase = wildMove.ToBase == 4 ? "home"
+                    // 送球が向かった塁: 戻し送球（issue #2327 A2/A3）は走者が戻った塁。本塁・三塁への勝負はその塁。打者（併殺の転送）は一塁。
+                    var wildBase = wildMove.DoubledOffThrowArriveSeconds is not null
+                            ? wildMove.FromBase switch { 1 => "first", 2 => "second", _ => "third" }
+                        : wildMove.ToBase == 4 ? "home"
                         : wildMove.ToBase == 3 ? "third"
-                        : wildMove.FromBase == 0 || (wildMove.FromBase == 1 && wildMove.ToBase == 2) ? "first"
+                        : wildMove.FromBase == 0 ? "first"
                         : null;
                     if (wildBase is null) continue;
                     var wildReceiver = wildBase switch
                     {
                         "home" => Field.FieldPosition.Catcher,
                         "third" => Field.FieldPosition.ThirdBase,
+                        "second" => Field.FieldPosition.SecondBase,
                         _ => Field.FieldPosition.FirstBase,
                     };
                     timeline = Match.Timeline.TimelineBuilder.AppendWildThrowAtBase(
@@ -2728,6 +2734,9 @@ public static class GameEngine
             var droppedThirdStrikePassedBall = false;
             Player? dtsFirst = null, dtsSecond = null, dtsThird = null;
             var rbiRuns = runs; // 振り逃げで生還した走者は打点にしない（打席ログの得点には数える）
+            // 戻し送球の悪送球で還った三塁走者（issue #2327 A3）: 失策で還った＝打点にも犠飛にもしない。
+            var returnWildRuns = runnerMoves.Count(m => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null && m.ToBase >= 4);
+            rbiRuns -= returnWildRuns;
             // 失策出塁（規則 9.04）: 2アウト前に限り、三塁走者が本来還れた場面だけ打点。それ以外の得点は打点にしない。
             if (res.Result == PlateAppearanceResult.ReachedOnError)
             {
@@ -2859,7 +2868,7 @@ public static class GameEngine
             // ApplyInPlayOut が即座に (0 runs) を返す（アウトカウント確認は現状 outs>=2 ガード）ため、
             // ここで runs>0 を見るだけで「3アウト目ではない」ことも保証される＝AB非算入の対象を安全に絞れる。
             // 外野ゴロ（#1130）は捕っていない＝犠飛ではない。
-            var isSacFly = res.Result == PlateAppearanceResult.InPlayOut && homePlay is { IsFly: true } && runs > 0;
+            var isSacFly = res.Result == PlateAppearanceResult.InPlayOut && homePlay is { IsFly: true } && runs - returnWildRuns > 0;
 
             timeline = WithThrowScatter(timeline,
                 Match.Timeline.ThrowScatterAssigner.FromBattedBall(res.Play, runnerMoves),
