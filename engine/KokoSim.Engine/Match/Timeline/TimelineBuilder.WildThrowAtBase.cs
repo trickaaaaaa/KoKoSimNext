@@ -12,6 +12,15 @@ public static partial class TimelineBuilder
     /// <summary>縦の逸れ[cm]がこれより高いと受け手の頭上を越える。間は横へ逸れる。</summary>
     internal const double WildAtBaseSailAboveCm = 45.0;
 
+    /// <summary>カバーの投手が受け手の後ろに立つ距離[m]・反応の秒・走る速さ[m/s]（issue #2327・表示専用）。</summary>
+    private const double BackupBehindM = 9.0, BackupReactionSeconds = 0.5, BackupRunMps = 6.5;
+    /// <summary>陣形のバックアップをこの距離[m]以内に入れていれば、その位置をカバーに使う。</summary>
+    private const double BackupNearBaseM = 15.0;
+    /// <summary>送球した野手が投げ終わるまでの秒（この後に次の動きを始める）。</summary>
+    private const double ThrowerFollowSeconds = 0.6;
+    /// <summary>投手の初期位置（陣形の初期位置が無いとき）。マウンドの少し前。</summary>
+    private static readonly TimelinePoint PitcherStart = new(0.0, 17.4);
+
     /// <summary>判定が引いた逸れ（cm）から、塁への悪送球の逸れ方を決める（issue #2327・表示専用・決定論）。</summary>
     public static WildThrowStyle ClassifyWildAtBase(ThrowScatterModel.Scatter? scatter)
         => scatter is not { } s ? WildThrowStyle.Wide
@@ -132,10 +141,90 @@ public static partial class TimelineBuilder
         {
             new() { Label = runnerLabel, T = tBase, Kind = JudgementKind.Error },
         };
+
+        var moves = new List<FielderMove>(timeline.Moves);
+
+        // 送球した野手は、投げ終わってから次の動き（定位置へ戻る等）に入る。エラーの場面は決着後の動きも絵に残る
+        // （拾う動きを見せるため）＝投げる直前に始まる戻りがあると、投げながら横へ滑って見える。
+        if (throwSeg.FromRole is { } thrower)
+        {
+            var freeAt = throwSeg.T0 + ThrowerFollowSeconds;
+            for (var i = 0; i < moves.Count; i++)
+            {
+                var m = moves[i];
+                if (m.Role != thrower || m.T1 <= throwSeg.T0 - 0.3 || m.T0 >= freeAt) continue;
+                var shift = freeAt - m.T0;
+                moves[i] = m with { T0 = m.T0 + shift, T1 = m.T1 + shift };
+            }
+        }
+
+        // カバー（バックアップ）: 外野からの塁への送球には投手が受け手の後ろへ入る（陣形がすでに入れていればその位置）。
+        // 抜けた球はその投手が拾う＝送球の後の「マウンドへ戻る」動きは使わない。脚は野手の速さの範囲。
+        TimelinePoint? pickupPoint = null;
+        double? pickupAt = null;
+        var backupRole = FieldPosition.Pitcher;
+        if (backupRole != receiver)
+        {
+            var restPoint = segs[^1].To;
+            FielderMove? existing = null;
+            foreach (var m in moves)
+                if (m.Role == backupRole && m.Task == FielderTask.Backup && m.T0 < tBase && Distance(m.To, basePoint) < BackupNearBaseM)
+                    existing = m;
+            TimelinePoint spot;
+            double arriveAt;
+            if (existing is not null)
+            {
+                spot = existing.To;
+                arriveAt = existing.T1;
+                moves.RemoveAll(m => m.Role == backupRole && m.T0 >= existing.T1 - 1e-9 && !ReferenceEquals(m, existing));
+            }
+            else
+            {
+                var from = timeline.FielderStarts is { } starts && starts.TryGetValue(backupRole, out var st) ? st : PitcherStart;
+                var free = ContactAt;
+                foreach (var m in moves)
+                {
+                    if (m.Role != backupRole || m.T0 >= tBase || m.T1 <= free) continue;
+                    free = m.T1; from = m.To;
+                }
+                moves.RemoveAll(m => m.Role == backupRole && m.T0 >= tBase);
+                spot = Along(basePoint, d, BackupBehindM);
+                var t0 = Math.Max(free, ContactAt + BackupReactionSeconds);
+                arriveAt = t0 + Distance(from, spot) / BackupRunMps;
+                moves.Add(new FielderMove { Role = backupRole, T0 = t0, T1 = arriveAt, To = spot, Task = FielderTask.Backup });
+            }
+            // 抜けた球はカバーの投手の前へ転がって止まる（投手の横を抜けて先へ転がる絵にしない）。転がりの終わりだけ差し替える。
+            var rollIndex = ball.FindLastIndex(x => ReferenceEquals(x, segs[^1]));
+            if (rollIndex >= 0 && segs[^1].Kind == BallSegmentKind.Roll)
+            {
+                var roll = segs[^1];
+                var toward = Distance(roll.From, spot);
+                if (toward > 1.0)
+                {
+                    var stopAt = new TimelinePoint(
+                        spot.X + (roll.From.X - spot.X) / toward * 0.6, spot.Z + (roll.From.Z - spot.Z) / toward * 0.6);
+                    var newRoll = roll with { To = stopAt, T1 = roll.T0 + Distance(roll.From, stopAt) / WildRollSpeedMps };
+                    ball[rollIndex] = newRoll;
+                    restPoint = stopAt;
+                    deadAt = newRoll.T1;
+                }
+            }
+            var c0 = Math.Max(arriveAt, tBase);
+            var c1 = Math.Max(c0 + Distance(spot, restPoint) / BackupRunMps, deadAt);
+            moves.Add(new FielderMove { Role = backupRole, T0 = c0, T1 = c1, To = restPoint, Task = FielderTask.Chase });
+            pickupPoint = restPoint;
+            pickupAt = c1;
+            deadAt = Math.Max(deadAt, c1);
+        }
+
         return timeline with
         {
             Ball = ball,
+            Moves = moves,
             Judgements = judgements,
+            ErrorPickupAt = pickupAt ?? timeline.ErrorPickupAt,
+            ErrorPickupPoint = pickupPoint ?? timeline.ErrorPickupPoint,
+            ErrorPickupRole = pickupAt is not null ? backupRole : timeline.ErrorPickupRole,
             Duration = Math.Max(timeline.Duration, deadAt + 0.5),
         };
     }
