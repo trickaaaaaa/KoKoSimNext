@@ -330,7 +330,7 @@ public static class GameReplay
                     SubstitutionCommands.ReleaseDh(p, d.OffenseIsAway, d.At);
                     break;
                 case GameDecisionKind.PromoteDhToMound:
-                    SubstitutionCommands.PromoteDhToMound(p, d.OffenseIsAway);
+                    SubstitutionCommands.PromoteDhToMound(p, d.OffenseIsAway, d.At);
                     break;
                 case GameDecisionKind.SwapDefense:
                     SubstitutionCommands.SwapDefense(p, d.OffenseIsAway, d.TargetIndex, d.BenchIndex);
@@ -342,7 +342,7 @@ public static class GameReplay
                     SubstitutionCommands.Relieve(p, d.OffenseIsAway, d.BenchIndex);
                     break;
                 case GameDecisionKind.SwapPitcherWithFielder:
-                    SubstitutionCommands.SwapPitcherWithFielder(p, d.OffenseIsAway, d.BenchIndex);
+                    SubstitutionCommands.SwapPitcherWithFielder(p, d.OffenseIsAway, d.BenchIndex, d.On);
                     break;
                 case GameDecisionKind.DefenseAssign:
                     SubstitutionCommands.DefenseAssign(p, d.OffenseIsAway, d.TargetIndex, d.BenchIndex);

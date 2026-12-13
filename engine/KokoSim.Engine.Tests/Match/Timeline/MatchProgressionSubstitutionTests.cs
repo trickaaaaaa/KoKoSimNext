@@ -571,4 +571,79 @@ public sealed class MatchProgressionSubstitutionTests
         Assert.Contains(result.HomePitching, l => l.Name == reliever.Name);
         Assert.True(result.HomePitching.First(l => l.Name == reliever.Name).BattersFaced > 0);
     }
+
+    // ===== DH制で先発投手を守備に残す交代（issue #2330 ②③・規則5.11(a)(8)(12)(14)）=====
+
+    [Fact]
+    public void PromoteDhToMound_StarterToField_StarterTakesThatFieldersSlot()
+    {
+        var prog = NewDhProg(23UL);
+        var opt = AdvanceUntilDefense(prog, teamIsAway: false);
+        Assert.NotNull(opt);
+        var dh = opt!.Lineup[opt.DhSlot];
+        var oldPitcher = opt.CurrentPitcher;
+        var lfSlot = Enumerable.Range(0, 9).First(i => i != opt.DhSlot && opt.Lineup[i].Position == FieldPosition.LeftField);
+        var lf = opt.Lineup[lfSlot];
+
+        Assert.True(prog.PromoteDhToMound(teamIsAway: false, starterTo: FieldPosition.LeftField));
+
+        var after = prog.SubstitutionOptions(teamIsAway: false);
+        Assert.False(after.UsesDh);                                  // DH は消える
+        Assert.Equal(dh.Name, after.CurrentPitcher.Name);            // DH が登板
+        Assert.Equal(oldPitcher.Name, after.Lineup[lfSlot].Name);    // 先発投手は左翼の打順へ
+        Assert.Equal(FieldPosition.LeftField, after.Lineup[lfSlot].Position);
+        Assert.DoesNotContain(after.Lineup, p => p.Name == lf.Name); // 左翼の野手が退場
+    }
+
+    [Fact]
+    public void SwapPitcherWithFielder_StarterToField_StarterTakesTheDhSlot()
+    {
+        var prog = NewDhProg(23UL);
+        var opt = AdvanceUntilDefense(prog, teamIsAway: false);
+        Assert.NotNull(opt);
+        var dh = opt!.Lineup[opt.DhSlot];
+        var oldPitcher = opt.CurrentPitcher;
+        var fielder = opt.ReliefCandidates.First(c => opt.Lineup.Any(l => ReferenceEquals(l, c)));
+        var fSlot = Enumerable.Range(0, 9).First(i => ReferenceEquals(opt.Lineup[i], fielder));
+        var vacated = fielder.Position;
+
+        Assert.True(prog.SwapPitcherWithFielder(teamIsAway: false, fielder, starterToField: true));
+
+        var after = prog.SubstitutionOptions(teamIsAway: false);
+        Assert.False(after.UsesDh);
+        Assert.Equal(fielder.Name, after.CurrentPitcher.Name);       // 野手が登板（自分の打順のまま）
+        Assert.Equal(fSlot, after.PitcherSlot);
+        Assert.Equal(oldPitcher.Name, after.Lineup[opt.DhSlot].Name); // 先発投手は DH の打順へ
+        Assert.Equal(vacated, after.Lineup[opt.DhSlot].Position);     // 空いた守備に就く
+        Assert.DoesNotContain(after.Lineup, p => p.Name == dh.Name);  // 元DH が退場
+    }
+
+    [Theory]
+    [InlineData(3UL, true)]
+    [InlineData(3UL, false)]
+    public void StarterToField_SaveLoadRoundTrip_ProducesTheSameResult(ulong seed, bool dhToMound)
+    {
+        var prog = NewDhProg(seed);
+        var applied = false;
+        while (!applied && prog.Advance())
+        {
+            var def = prog.SubstitutionOptions(teamIsAway: false);
+            if (def.IsOffense || !def.UsesDh || prog.ConfirmedPlateAppearances < 6) continue;
+            if (dhToMound) applied = prog.PromoteDhToMound(teamIsAway: false, starterTo: FieldPosition.RightField);
+            else
+            {
+                var f = def.ReliefCandidates.FirstOrDefault(c => def.Lineup.Any(l => ReferenceEquals(l, c)));
+                applied = f is not null && prog.SwapPitcherWithFielder(teamIsAway: false, f, starterToField: true);
+            }
+        }
+        Assert.True(applied, "シナリオが交代を行使していない（テストの前提が崩れている）");
+        for (var i = 0; i < 10 && prog.Advance(); i++) { /* 交代後も数打席進める */ }
+
+        var save = prog.Save();
+        var straight = GameResultDigest.Sha256Of(prog.FinishRemaining());
+        var back = JsonSerializer.Deserialize<GameSaveState>(JsonSerializer.Serialize(save))!;
+        var resumed = GameReplay.Restore(DhTeam("A"), DhTeam("H"), new GameContext { CaptureTimelines = true }, back);
+        while (resumed.Steps.MoveNext()) { /* 続行 */ }
+        Assert.Equal(straight, GameResultDigest.Sha256Of(GameEngine.BuildResult(resumed.Progress)));
+    }
 }

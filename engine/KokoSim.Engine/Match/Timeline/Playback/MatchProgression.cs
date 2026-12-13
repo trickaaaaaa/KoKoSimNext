@@ -444,11 +444,12 @@ public sealed class MatchProgression
     /// 「空き守備を誰が埋めるか」をエンジンの判定に委ねない＝画面の見込みと結果が一致する。
     /// DH制では投手が打順外＝入れ替えが成立しないので、元DHが空き守備に就いて投手は退場する（DH解除）。
     /// </summary>
-    public bool SwapPitcherWithFielder(bool teamIsAway, Player fielder)
+    /// <param name="starterToField">DH制で、先発投手を空いた守備へ残す形（DH の打順へ入り元DHが退場・issue #2330 ②）。決定列の On に載る。</param>
+    public bool SwapPitcherWithFielder(bool teamIsAway, Player fielder, bool starterToField = false)
     {
         var idx = ReferenceIndexOf(_p.OffenseOf(teamIsAway).ReliefRankingCandidates, fielder);
-        if (idx < 0 || !SubstitutionCommands.SwapPitcherWithFielder(_p, teamIsAway, idx)) return false;
-        RecordSubstitution(new GameDecision(_confirmed, GameDecisionKind.SwapPitcherWithFielder, teamIsAway, idx, PitchIndex: PendingPitchIndex));
+        if (idx < 0 || !SubstitutionCommands.SwapPitcherWithFielder(_p, teamIsAway, idx, starterToField)) return false;
+        RecordSubstitution(new GameDecision(_confirmed, GameDecisionKind.SwapPitcherWithFielder, teamIsAway, idx, PitchIndex: PendingPitchIndex, On: starterToField));
         return true;
     }
 
@@ -516,10 +517,11 @@ public sealed class MatchProgression
     /// DHの選手の登板（規則5.11・issue #1725・不可逆）。DH の選手が自分の打順のままマウンドへ上がり、DH は消滅する。
     /// 今の投手は退場（再登板できない）。守備位置の補充は無い。DH制でなければ false。
     /// </summary>
-    public bool PromoteDhToMound(bool teamIsAway)
+    /// <param name="starterTo">先発投手を残す守備位置（そこの野手が退場・issue #2330 ③）。null＝従来どおり先発投手は退場。決定列の At に載る。</param>
+    public bool PromoteDhToMound(bool teamIsAway, Field.FieldPosition? starterTo = null)
     {
-        if (!SubstitutionCommands.PromoteDhToMound(_p, teamIsAway)) return false;
-        RecordSubstitution(new GameDecision(_confirmed, GameDecisionKind.PromoteDhToMound, teamIsAway, BenchIndex: 0, PitchIndex: PendingPitchIndex));
+        if (!SubstitutionCommands.PromoteDhToMound(_p, teamIsAway, starterTo)) return false;
+        RecordSubstitution(new GameDecision(_confirmed, GameDecisionKind.PromoteDhToMound, teamIsAway, BenchIndex: 0, PitchIndex: PendingPitchIndex, At: starterTo));
         return true;
     }
 

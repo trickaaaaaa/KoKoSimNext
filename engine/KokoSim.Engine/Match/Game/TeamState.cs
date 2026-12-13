@@ -1660,7 +1660,8 @@ public sealed class TeamState
     /// そのまま入れ替える</b>（issue #452）。プレイヤーが打順表の2枠を指してする明示操作は「誰が空き守備へ入るか」を
     /// エンジンの判定に委ねない＝画面の見込みと結果が必ず一致する。AIの継投は既定の true のまま＝帯不変。
     /// </summary>
-    public bool RelieveWith(Player sub, ReliefBackfillCoefficients? backfill = null, bool allowBenchBackfill = true)
+    public bool RelieveWith(Player sub, ReliefBackfillCoefficients? backfill = null, bool allowBenchBackfill = true,
+        bool starterToField = false)
     {
         var skip = _usesDh ? _dhSlot : _pitcherSlot;
         var fSlot = -1;
@@ -1681,7 +1682,7 @@ public sealed class TeamState
         if (_twoWay && (TwoWayStillPitching || TwoWayStillBatting)) return false;
         var wasPitcher = _stint.ContainsKey(onField with { Position = FieldPosition.Pitcher });
         var ok = _usesDh
-            ? PromoteFielderToMoundDh(onField, fSlot, backfill ?? new ReliefBackfillCoefficients(), allowBenchBackfill)
+            ? PromoteFielderToMoundDh(onField, fSlot, backfill ?? new ReliefBackfillCoefficients(), allowBenchBackfill, starterToField)
             : PromoteFielderToMound(onField, fSlot, backfill ?? new ReliefBackfillCoefficients(), allowBenchBackfill);
         if (ok) NoteReturnedToMound(onField, wasPitcher);
         return ok;
@@ -1763,12 +1764,37 @@ public sealed class TeamState
     /// <paramref name="allowBenchBackfill"/>=false は②を検討せず必ず「元DHが空き守備へ」（issue #452）。
     /// </summary>
     private bool PromoteFielderToMoundDh(Player fielder, int fSlot, ReliefBackfillCoefficients backfill,
-        bool allowBenchBackfill = true)
+        bool allowBenchBackfill = true, bool starterToField = false)
     {
         var retiringPitcher = CurrentPitcher;   // DHでは打順外＝必ず退場
         var vacated = fielder.Position;         // 野手が空ける守備位置
         var mound = Rekey(fielder, fielder with { Position = FieldPosition.Pitcher });
         var dh = _lineup[_dhSlot];              // 元DH（守備に就いていない・打順スロット _dhSlot）
+
+        if (starterToField)
+        {
+            // 先発投手を空いた守備へ残す形（issue #2330 ②・規則5.11(a)(8)(14)）: 野手が登板し、投手は空いた守備へ回って
+            // DH の打順へ入る。元DH は退場し、DH は消える。監督が打順を指名する（2人以上の交代＝規則5.10）。
+            Retire(KeyOf(dh));
+            _replacedAtSlot[_dhSlot] = dh.Name;
+            _lineup[_dhSlot] = Rekey(retiringPitcher, retiringPitcher with { Position = vacated });
+            NoteEnteredLineup(_lineup[_dhSlot], _dhSlot, dh.Name, pitchedBefore: true);
+            _lineup[fSlot] = mound;
+            CurrentPitcher = mound;
+            _pitcherSlot = fSlot;
+            _usesDh = false;
+            SaveStintOf(retiringPitcher);
+            LoadStintOf(mound);
+            PitcherChanges++;
+            Substitutions++;
+            LastPitchingChange = new PitchingChangeOutcome(
+                PitchingChangeKind.FielderReliefWithBackfill,
+                retiringPitcher.Name, retiringPitcher.UniformNumber, retiringPitcher.SourceId,
+                mound.Name, mound.UniformNumber, mound.SourceId,
+                vacated, retiringPitcher.Name, retiringPitcher.UniformNumber, retiringPitcher.SourceId);
+            ClearRattled();
+            return true;
+        }
 
         // ②判定: 空き守備を元DHより明確に上手く守れるベンチ野手が居るか（元DHの打力で基準を補正＝好打者DHは残す）。
         var benchFielder = allowBenchBackfill ? BestReserveDefender() : null;
@@ -2084,7 +2110,7 @@ public sealed class TeamState
     /// ＝野手は誰も動かない。球数・疲労は新投手の分を選手単位で読む（<see cref="LoadStintOf"/>・#235）。
     /// DH制でなければ false。乱数を使わない。
     /// </summary>
-    public bool PromoteDhToMound()
+    public bool PromoteDhToMound(FieldPosition? starterTo = null)
     {
         if (!_usesDh) return false;
         // 大谷ルールの選手は DH から再登板できない（規則5.11(b)・issue #2330）
@@ -2092,7 +2118,22 @@ public sealed class TeamState
         var outgoing = CurrentPitcher;
         var dh = _lineup[_dhSlot];
         var mound = Rekey(dh, dh with { Position = FieldPosition.Pitcher });
-        Retire(KeyOf(outgoing));
+        FieldPosition? vacatedFor = null;
+        if (starterTo is { } to)
+        {
+            // 先発投手を守備に残す形（issue #2330 ③・規則5.11(a)(8)(12)）: DH が登板し、投手は守備位置 to へ回って、そこを守っていた
+            // 野手の打順を引き継ぐ。その野手は退場し、DH は消える。
+            if (to is FieldPosition.Pitcher or FieldPosition.DesignatedHitter) return false;
+            var fs = SlotFieldingAt(to);
+            if (fs < 0) return false;
+            var displaced = _lineup[fs];
+            Retire(KeyOf(displaced));
+            _replacedAtSlot[fs] = displaced.Name;
+            _lineup[fs] = Rekey(outgoing, outgoing with { Position = to });
+            NoteEnteredLineup(_lineup[fs], fs, displaced.Name, pitchedBefore: true);
+            vacatedFor = to;
+        }
+        else Retire(KeyOf(outgoing));
         _lineup[_dhSlot] = mound;
         CurrentPitcher = mound;
         _pitcherSlot = _dhSlot;
@@ -2105,7 +2146,8 @@ public sealed class TeamState
             PitchingChangeKind.DhToMound,
             outgoing.Name, outgoing.UniformNumber, outgoing.SourceId,
             mound.Name, mound.UniformNumber, mound.SourceId,
-            null, null, 0, null);
+            vacatedFor, vacatedFor is null ? null : outgoing.Name, vacatedFor is null ? 0 : outgoing.UniformNumber,
+            vacatedFor is null ? null : outgoing.SourceId);
         ClearRattled();
         return true;
     }
