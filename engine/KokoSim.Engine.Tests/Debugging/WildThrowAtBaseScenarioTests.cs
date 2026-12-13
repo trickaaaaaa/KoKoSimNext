@@ -34,6 +34,7 @@ public sealed class WildThrowAtBaseScenarioTests
     [Theory]
     [InlineData("of-home-throw-single-2329", ForcedOutcome.WildThrowHome, "home", FieldPosition.Catcher)]
     [InlineData("steal-sign-lab", ForcedOutcome.WildThrowThird, "third", FieldPosition.ThirdBase)]
+    [InlineData("of-grounder-runner-lf-lab", ForcedOutcome.WildPivotDoublePlay, "first", FieldPosition.FirstBase)]
     public void ForcedWildThrow_IsDrawnAsAMiss_WithAnErrorCall(string scenario, ForcedOutcome force, string baseName, FieldPosition receiver)
     {
         var (e, tried) = FirstWild(scenario, force, 30);
@@ -45,8 +46,10 @@ public sealed class WildThrowAtBaseScenarioTests
         Assert.NotNull(miss.WildThrow);
         Assert.Contains(tl.Ball, s => s.Kind == BallSegmentKind.Roll && s.T0 >= miss.T0);
         Assert.Contains(tl.Judgements, j => j.Kind == JudgementKind.Error);
-        // 失策は送球者に付き、打者は安打のまま
-        Assert.Equal(KokoSim.Engine.Match.AtBat.PlateAppearanceResult.Single, e.Result);
+        // 失策は送球者に付き、打者の記録は変えない（外野の送球は安打のまま・併殺の転送は凡打＝野選のまま）
+        Assert.Equal(force == ForcedOutcome.WildPivotDoublePlay
+            ? KokoSim.Engine.Match.AtBat.PlateAppearanceResult.InPlayOut
+            : KokoSim.Engine.Match.AtBat.PlateAppearanceResult.Single, e.Result);
         Assert.NotEmpty(e.ThrowErrors);
         _ = baseName;
     }

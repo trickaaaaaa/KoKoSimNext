@@ -139,6 +139,11 @@ public enum ForcedOutcome
     WildThrowHome,
     /// <summary>右前への単打（<see cref="ThroughInfieldRight"/> と同じ打球）で一塁走者を三塁へ送り、三塁への送球が必ず悪送球になる（issue #2327 の絵の撮影用）。</summary>
     WildThrowThird,
+    /// <summary>
+    /// 一塁走者のいる場面で二塁手の正面のゴロ（<see cref="SlowHandleGrounder"/> と同じ打球）を併殺にいき、二塁→一塁の転送が必ず
+    /// 悪送球になる（issue #2327 A2 の絵の撮影用）。併殺を狙うかは試合の判定のまま。
+    /// </summary>
+    WildPivotDoublePlay,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>
@@ -268,6 +273,7 @@ public static class ForcedOutcomes
         {
             RelayThrowErrorBaseProb = 1.0, WildThrowOnSafeHomeRaceProb = 1.0, RelayThrowErrorAccuracySlope = 0.0, WildThrowScatterSigmaM = 200.0,
         },
+        ForcedOutcome.WildPivotDoublePlay => c with { DoublePlayPivotThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 },
         ForcedOutcome.WildThrowThird => c with
         {
             ThirdSuccessBias = 5.0, ThirdThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0,
