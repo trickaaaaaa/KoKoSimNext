@@ -20,6 +20,8 @@ namespace KokoSim.Engine.Season.Events;
 ///     sets_annual_flag: foo
 ///     requires_not_annual_flag: foo
 ///     requires_ob: true       # OB（野球部の卒業生）が居る学校でだけ出す（issue #1615）
+///     requires_first_year: true      # 新規ゲームの1年目（創部した年）だけ出す（春季大会の見送りの知らせ）
+///     requires_not_first_year: true  # 新規ゲームの1年目には出さない（春季大会の出場確認）
 ///     text_no_ob: "..."       # OB が居ない学校のフィード1行（省略＝text と同じ）
 ///     scene: ground           # ノベル画面の背景（issue #1516）。省略＝ground
 ///     text: "選手が練習中に故障した。"     # 通知フィード1行の要約
@@ -60,6 +62,8 @@ public static class EventTableParser
         string? id = null, kind = null, text = null, setsFlag = null, requiresNotFlag = null, region = null, scene = null, effectNegatedBy = null;
         int? calendarWeek = null;
         var requiresGraduatingClass = false;
+        var requiresFirstYear = false;
+        var requiresNotFirstYear = false;
         var requiresOb = false;
         var requiresSeminarFunds = false;
         string? textNoOb = null;
@@ -151,6 +155,8 @@ public static class EventTableParser
                 RequiresNotAnnualFlag = requiresNotFlag,
                 RequiresRegion = ParseRegion(region),
                 RequiresGraduatingClass = requiresGraduatingClass,
+                RequiresFirstYear = requiresFirstYear,
+                RequiresNotFirstYear = requiresNotFirstYear,
                 RequiresOb = requiresOb,
                 RequiresSeminarFunds = requiresSeminarFunds,
                 RequiresTransferDraw = requiresTransferDraw,
@@ -167,6 +173,8 @@ public static class EventTableParser
             id = kind = text = setsFlag = requiresNotFlag = region = scene = effectNegatedBy = null;
             calendarWeek = null;
             requiresGraduatingClass = false;
+            requiresFirstYear = false;
+            requiresNotFirstYear = false;
             requiresOb = false;
             requiresSeminarFunds = false;
             requiresTransferDraw = false;
@@ -251,6 +259,8 @@ public static class EventTableParser
                 case "effect_negated_by_facility": effectNegatedBy = value.Length > 0 ? value : null; break;
                 case "requires_region": region = value.Length > 0 ? value : null; break;
                 case "requires_graduating_class": requiresGraduatingClass = value == "true"; break;
+                case "requires_first_year": requiresFirstYear = value == "true"; break;
+                case "requires_not_first_year": requiresNotFirstYear = value == "true"; break;
                 case "requires_ob":
                     if (listKind == "variants" && elemOpen) elemRequiresOb = value == "true";
                     else requiresOb = value == "true";

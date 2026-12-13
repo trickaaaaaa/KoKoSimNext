@@ -236,6 +236,13 @@ namespace KokoSim.Unity.Debugging
                                                     : KokoSim.Engine.Season.Events.EventStance.SpringDecline);
                 note?.Invoke(SpringEnters ? "自動: 春季大会に出場" : "自動: 春季大会を辞退");
             }
+            // 創部した年は本番では春季大会に出ない（出場確認が出ない）。春そのものを撮る手順（SpringEnters）だけ、
+            // 1年目でも出場にして春季大会へ入れる。
+            if (SpringEnters && GameClock.YearIndex == 1 && GameSession.Current.SpringDeclinedThisYear)
+            {
+                GameSession.Current.DecideSpring(true);
+                note?.Invoke("自動: 1年目の春季大会に出場（撮影用）");
+            }
             if (NewTeamService.Pending)
             {
                 var view = NewTeamService.BuildView();

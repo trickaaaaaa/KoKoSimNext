@@ -143,6 +143,12 @@ public sealed class EventScheduler
     public Func<bool>? GraduatingClassFilter { get; set; }
 
     /// <summary>
+    /// 新規ゲームの1年目（創部した年）か。1年目は春季大会に出ない（出場確認の代わりに見送りの知らせを出す）。
+    /// <b>null（既定）</b>は1年目と見なさない＝見送りの知らせは出ず、出場確認は従来どおり毎年出る（ヘッドレスシム・帯不変）。
+    /// </summary>
+    public Func<bool>? FirstYearFilter { get; set; }
+
+    /// <summary>
     /// この学校に OB（野球部の卒業生）が居るか（issue #1615）。新設校の最初の2年のように卒業生が1人も居ない間は、
     /// OB 会の寄付のような OB が出てくるイベントを抽選に載せず、OB が出てくる会話も選ばない。
     /// <b>null（既定）は判定しない</b>＝名簿を渡さないヘッドレスシムは従来どおり全部が抽選に載る（帯・ゴールデン不変）。
@@ -171,6 +177,8 @@ public sealed class EventScheduler
         if (e.RequiresOb && ObFilter is { } ob && !ob()) return false;
         if (e.RequiresSeminarFunds && SeminarFundsFilter?.Invoke() != true) return false;
         if (e.RequiresGraduatingClass && GraduatingClassFilter is { } graduating && !graduating()) return false;
+        if (e.RequiresFirstYear && FirstYearFilter?.Invoke() != true) return false;
+        if (e.RequiresNotFirstYear && FirstYearFilter?.Invoke() == true) return false;
         if (CastFilter is { } cast && e.Cast != EventCast.Default && !cast(e)) return false;
         if (e.RequiresRegion is { } need && Region != need) return false;
         if (e.RequiresNotAnnualFlag is { } f && _annualFlags.Contains(f)) return false;
