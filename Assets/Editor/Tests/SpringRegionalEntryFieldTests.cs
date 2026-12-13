@@ -23,12 +23,13 @@ namespace KokoSim.EditorTests
         {
             // 新規ゲームの既定は神奈川（関東・単独県大会ではない地区）。
             var myPrefId = NationService.PrefectureId;
-            var myRegion = PrefectureNames.RegionOf(myPrefId);
-            var fmt = RegionalFormatProvider.SpringForRegion(myRegion);
+            var fmt = RegionalFormatProvider.SpringFormatFor(myPrefId);
+            var myRegion = fmt?.Region;
             Assume.That(fmt, Is.Not.Null, "前提: 既定の地区に春季地区大会の枠配分がある");
             Assume.That(fmt.SinglePrefecture, Is.False, "前提: 既定の地区は県大会が地区大会を兼ねない（複数県の絞り込みを検査できる）");
 
-            var regionPrefectures = RegionalEntry.PrefecturesInRegion(myRegion).ToHashSet();
+            // 自地区＝春の枠の表に載っている県（春の関東は東京を含む・issue #1819）。
+            var regionPrefectures = RegionalFormatProvider.SpringPrefectureIds(fmt).ToHashSet();
             Assert.Greater(regionPrefectures.Count, 1, "前提: 自地区は複数県から成る");
 
             var yearIndex = 1;

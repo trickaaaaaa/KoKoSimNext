@@ -35,6 +35,7 @@ public static class RegionalFormatLoader
         public string Region { get; set; } = "";
         public bool SinglePrefecture { get; set; }
         public bool HostPrefectureBonus { get; set; }
+        public int HostBonusBerths { get; set; } = 1;
         public bool ChampionToJingu { get; set; } = true;
         public Dictionary<string, int>? Fixed { get; set; }
         public Dictionary<string, int>? BerthsPerPref { get; set; }
@@ -47,6 +48,7 @@ public static class RegionalFormatLoader
             Region = Region,
             SinglePrefecture = SinglePrefecture,
             HostPrefectureBonus = HostPrefectureBonus,
+            HostBonusBerths = HostBonusBerths,
             ChampionToJingu = ChampionToJingu,
             FixedBerths = Fixed ?? new Dictionary<string, int>(),
             BerthsPerPref = BerthsPerPref ?? new Dictionary<string, int>(),

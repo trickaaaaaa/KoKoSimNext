@@ -25,6 +25,7 @@ public static class RegionalFormatParser
         string? region = null;
         var singlePrefecture = false;
         var hostPrefectureBonus = false;
+        var hostBonusBerths = 1;
         var championToJingu = true;
         var fixedBerths = new Dictionary<string, int>();
         var berthsPerPref = new Dictionary<string, int>();
@@ -50,6 +51,7 @@ public static class RegionalFormatParser
                 Region = region,
                 SinglePrefecture = singlePrefecture,
                 HostPrefectureBonus = hostPrefectureBonus,
+                HostBonusBerths = hostBonusBerths,
                 ChampionToJingu = championToJingu,
                 FixedBerths = fixedBerths,
                 BerthsPerPref = berthsPerPref,
@@ -63,6 +65,7 @@ public static class RegionalFormatParser
             region = null;
             singlePrefecture = false;
             hostPrefectureBonus = false;
+            hostBonusBerths = 1;
             championToJingu = true;
             fixedBerths = new Dictionary<string, int>();
             berthsPerPref = new Dictionary<string, int>();
@@ -135,6 +138,7 @@ public static class RegionalFormatParser
             {
                 case "single_prefecture": singlePrefecture = v == "true"; break;
                 case "host_prefecture_bonus": hostPrefectureBonus = v == "true"; break;
+                case "host_bonus_berths": hostBonusBerths = int.Parse(v, System.Globalization.CultureInfo.InvariantCulture); break;
                 case "champion_to_jingu": championToJingu = v == "true"; break;
                 case "fixed": fixedBerths = ParseInlineIntMap(v); break;
                 case "berths_per_pref": berthsPerPref = ParseInlineIntMap(v); break;

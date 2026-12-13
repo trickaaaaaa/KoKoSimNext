@@ -1,49 +1,62 @@
-# 春季地区大会の地区割りと出場枠（春季大会③・issue #1814・計画書 design-05-spring-tournament-plan §2.2）
-# 地区割りは秋季地区大会（pref-formats/regional-tournaments.yaml）と同じ10地区。春は県大会の上位校がそのまま地区大会へ進む。
-# 県ごとの出場枠は秋の値をいったん流用する（実在の春季地区大会の枠配分の真正性は後続 #春季大会⑧）。
-# 秋と違う点: 開催県ボーナス・近畿の出場校決定戦は採らない／全国大会（明治神宮）は無い＝champion_to_jingu は常に false。
-# 東京・北海道は県大会が地区大会を兼ねる（single_prefecture）＝春季地区大会は開かない。
-# 近畿は隔年制（2025年を奇数年の基準）のまま秋の表を使う。
+# 春季地区大会の地区割りと出場枠（春季大会③ issue #1814 で骨組み・⑧ issue #1819 で実際の値に）。計画書 design-05-spring-tournament-plan §2.2
+# 春は県大会の上位校がそのまま地区大会へ進む。全国大会（明治神宮）は無い＝champion_to_jingu は常に false。出場校決定戦（近畿の秋）は採らない。
+#
+# 出場枠は2024〜2026年の実際の春季地区大会から読み取った（高校野球ドットコム hb-nippon.com の大会記事・各地方紙。
+# 地区高野連の要項の原文はほとんど見つからなかった＝実際の出場校の顔ぶれと記事の中身で確かめた。2026-12-13 調べ）。
+# 開催県の持ち回りは host_by_year の年が実際の開催県。表に無い年は地区内の県を JIS 順に1年1県ずつ巡回する（RegionalFormat.HostFor）。
+#
+# 実際との違い（ゲームの簡略化・オーナー判断 2026-12-13）:
+# - センバツ出場校は特別扱いしない（実際は九州・北海道は県大会を免除して地区大会へ推薦、四国は県の2枠の1つを使う）。
+#   九州はセンバツ推薦の代わりに各県2校で合計16校にそろえる。
+# - 東北は開催県のほかに翌年の開催県も3校になる年があるが、規定が見つからないので開催県だけ+1 にする。
+#
+# 東京は春は都大会が地区大会を兼ねない＝都大会の上位2校が関東大会へ出る（秋は都大会が地区大会を兼ねる）。
+# 北海道は全道大会（支部予選→全道）が最上位＝春季地区大会は開かない（single_prefecture）。
 
 regions:
-  - region: tohoku
-    berths_per_pref: { aomori: 3, iwate: 3, miyagi: 3, akita: 3, yamagata: 3, fukushima: 3 }
+  - region: tohoku                    # 14校＝各県2＋開催県3（2025年 山形・2026年 青森）
+    berths_per_pref: { aomori: 2, iwate: 2, miyagi: 2, akita: 2, yamagata: 2, fukushima: 2 }
+    host_prefecture_bonus: true
+    host_bonus_berths: 1
+    host_by_year: { 2025: yamagata, 2026: aomori }
+    champion_to_jingu: false
+  - region: kanto                     # 17校＝8都県（東京を含む）各2＋開催県3（2025年 茨城・2026年 千葉）
+    berths_per_pref: { ibaraki: 2, tochigi: 2, gunma: 2, saitama: 2, chiba: 2, tokyo: 2, kanagawa: 2, yamanashi: 2 }
+    host_prefecture_bonus: true
+    host_bonus_berths: 1
+    host_by_year: { 2025: ibaraki, 2026: chiba }
+    champion_to_jingu: false
+  - region: hokushinetsu              # 8校＝各県の優勝校1＋開催県は4強の4校（2025年 新潟・2026年 長野）
+    berths_per_pref: { niigata: 1, nagano: 1, toyama: 1, ishikawa: 1, fukui: 1 }
+    host_prefecture_bonus: true
+    host_bonus_berths: 3
+    host_by_year: { 2025: niigata, 2026: nagano }
+    champion_to_jingu: false
+  - region: tokai                     # 8校＝各県2（開催県の追加枠なし。2025年 三重・2026年 愛知）
+    berths_per_pref: { shizuoka: 2, aichi: 2, gifu: 2, mie: 2 }
+    host_prefecture_bonus: false
+    host_by_year: { 2025: mie, 2026: aichi }
+    champion_to_jingu: false
+  - region: kinki                     # 8校＝各府県の優勝校1＋開催府県は3校（2024年 兵庫・2025年 奈良・2026年 京都）。春は隔年制でない
+    berths_per_pref: { shiga: 1, kyoto: 1, osaka: 1, hyogo: 1, nara: 1, wakayama: 1 }
+    host_prefecture_bonus: true
+    host_bonus_berths: 2
+    host_by_year: { 2024: hyogo, 2025: nara, 2026: kyoto }
+    champion_to_jingu: false
+  - region: chugoku                   # 8校＝各県の優勝校1＋開催県は4強の4校（2024年 広島・2025年 岡山・2026年 島根）
+    berths_per_pref: { tottori: 1, shimane: 1, okayama: 1, hiroshima: 1, yamaguchi: 1 }
+    host_prefecture_bonus: true
+    host_bonus_berths: 3
+    host_by_year: { 2024: hiroshima, 2025: okayama, 2026: shimane }
+    champion_to_jingu: false
+  - region: shikoku                   # 8校＝各県2（開催県の追加枠なし）
+    berths_per_pref: { kagawa: 2, tokushima: 2, ehime: 2, kochi: 2 }
     host_prefecture_bonus: false
     champion_to_jingu: false
-  - region: kanto
-    berths_per_pref: { ibaraki: 2, tochigi: 2, gunma: 2, saitama: 2, chiba: 2, kanagawa: 2, yamanashi: 2 }
-    host_prefecture_bonus: false
-    champion_to_jingu: false
-  - region: tokyo                     # 都大会が地区大会を兼任
-    single_prefecture: true
-    champion_to_jingu: false
-  - region: hokushinetsu
-    berths_per_pref: { niigata: 3, nagano: 3, toyama: 3, ishikawa: 3, fukui: 3 }
-    host_prefecture_bonus: false
-    champion_to_jingu: false
-  - region: tokai
-    berths_per_pref: { shizuoka: 3, aichi: 3, gifu: 3, mie: 3 }
-    host_prefecture_bonus: false
-    champion_to_jingu: false
-  - region: kinki
-    fixed: { osaka: 3, hyogo: 3 }
-    biennial_rotation:
-      odd_year:  { shiga: 3, nara: 3, kyoto: 2, wakayama: 2 }
-      even_year: { shiga: 2, nara: 2, kyoto: 3, wakayama: 3 }
-    host_prefecture_bonus: false
-    champion_to_jingu: false
-  - region: chugoku
-    berths_per_pref: { tottori: 3, shimane: 3, okayama: 3, hiroshima: 3, yamaguchi: 3 }
-    host_prefecture_bonus: false
-    champion_to_jingu: false
-  - region: shikoku
-    berths_per_pref: { kagawa: 3, tokushima: 3, ehime: 3, kochi: 3 }
-    host_prefecture_bonus: false
-    champion_to_jingu: false
-  - region: kyushu
+  - region: kyushu                    # 16校＝各県2（実際はセンバツ推薦＋福岡2＋他1で、開催県の枠で16校にそろえる＝上の注）
     berths_per_pref: { fukuoka: 2, saga: 2, nagasaki: 2, kumamoto: 2, oita: 2, miyazaki: 2, kagoshima: 2, okinawa: 2 }
     host_prefecture_bonus: false
     champion_to_jingu: false
-  - region: hokkaido                  # 全道大会が地区大会を兼任
+  - region: hokkaido                  # 全道大会が最上位（地区大会を兼ねる）
     single_prefecture: true
     champion_to_jingu: false
