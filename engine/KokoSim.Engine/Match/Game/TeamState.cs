@@ -1640,6 +1640,8 @@ public sealed class TeamState
         {
             var list = new List<Player>(_reserves.Count + 8);
             list.AddRange(_reserves);
+            // 大谷ルールの試合（issue #2330）は野手の登板を受け付けない＝控えだけを候補にする。
+            if (_twoWay && (TwoWayStillPitching || TwoWayStillBatting)) return list;
             // 在フィールドの守備野手を横断候補に含める。非DHは現投手スロットを、DHはDHスロット（守備に就かない）を除く。
             // DHでは投手は打順外＝_lineup に居ないので、DHスロットを除けば残り8人がそのまま守備8人になる。
             var skip = _usesDh ? _dhSlot : _pitcherSlot;

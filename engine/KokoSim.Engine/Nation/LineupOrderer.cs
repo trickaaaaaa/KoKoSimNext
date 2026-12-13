@@ -153,9 +153,27 @@ public static class LineupOrderer
         var fielders = team.BattingOrder.Take(8).ToList();
         var pitcher = team.BattingOrder[8];
 
-        var useDh = modernRules is not null && calendarYear is not null
-            && modernRules.DhEnabled(calendarYear.Value) && DhCandidates(team).Count > 0
-            && ShouldUseDh(pitcher, fielders, c);
+        var dhEra = modernRules is not null && calendarYear is not null && modernRules.DhEnabled(calendarYear.Value);
+
+        // 大谷ルール（公認野球規則5.11(b)・issue #2330 オーナー決定 B）: DH の時代は、打撃型エース（野手平均以上・issue #360）を
+        // 投手兼 DH にする＝「エースで4番・投手兼DH」。投手を降りても DH で打ち続けられる（再登板は不可）。
+        if (dhEra && BatsWithFielders(pitcher, fielders, c))
+        {
+            var twoWayOrder = Arrange(team.BattingOrder, c, style, balanceHands: true);
+            // 並べ替えで実体が替わることがある＝参照で引けなければ投手の守備位置で引く。先発投手は打順の実体そのもの（同じ選手）。
+            var twoWaySlot = IndexOfReference(twoWayOrder, pitcher);
+            if (twoWaySlot < 0) twoWaySlot = twoWayOrder.ToList().FindIndex(p => p.Position == Match.Field.FieldPosition.Pitcher);
+            if (twoWaySlot >= 0)
+                return team with
+                {
+                    BattingOrder = twoWayOrder,
+                    DhSlot = twoWaySlot,
+                    StartingPitcher = twoWayOrder[twoWaySlot],
+                    PitcherSlot = -1,
+                };
+        }
+
+        var useDh = dhEra && DhCandidates(team).Count > 0 && ShouldUseDh(pitcher, fielders, c);
 
         if (!useDh)
         {
