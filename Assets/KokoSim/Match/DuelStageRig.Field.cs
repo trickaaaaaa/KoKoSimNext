@@ -3604,9 +3604,11 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private static readonly FieldThrowAnchor[] FieldThrowAnchors =
         {
-            new("AA_Baseball_Defender_Pass_the_ball_type02", 0.68f, 0.765f, 0.247f, 0.466f, 15f),
+            // トス（type02）は塁のすぐ近くで捕ったときだけ（issue #2344）。15m だと遊撃手・二塁手の定位置から二塁（12〜14m）が
+            // 全部トスになり、ゆっくりの手の振りで肩どおりの速い球が飛んでいた。実物でトスするのは数歩の近さまで。
+            new("AA_Baseball_Defender_Pass_the_ball_type02", 0.68f, 0.765f, 0.247f, 0.466f, FieldThrowTossMaxDistM),
             // 閉じる角度（issue #1095）: type01＝グラブの腕 −34〜−67°（外野4場面の実測 2026-11-17）・
-            // type03＝−75〜−98°。トス（type02・15m以下）は胸を向けて渡す形のままでよい＝0。
+            // type03＝−75〜−98°。トス（type02・FieldThrowTossMaxDistM 以下）は胸を向けて渡す形のままでよい＝0。
             // 内野は実測値（58/85）。外野の返球は実測値では胸の閉じが足りなく見えた（2026-11-17 ユーザー確認）＝
             // 胸が的に対して真横になるまで閉じる（グラブの腕は的の少し先を指す）
             new("AA_Baseball_Defender_Pass_the_ball_type01", 0.76f, 1.172f, 0.361f, 0.718f, 45f,
@@ -3716,6 +3718,12 @@ namespace KokoSim.Unity.Match
         /// 送球クリップを選ぶ**純関数**（乱数を引かない）。主軸は距離＝実測の手の速さの段。
         /// 捕手だけは専用収録（しゃがみから立って投げる）を使う。
         /// </summary>
+
+        /// <summary>下手のトスで渡す送球の最長距離[m]（issue #2344）。これより遠い短い送球は横手の速い送球（type01）。</summary>
+        public const float FieldThrowTossMaxDistM = 6f;
+
+        /// <summary>【テスト用】その距離の送球で使う収録の名前（<see cref="SelectFieldThrow"/> の写し）。</summary>
+        public static string FieldThrowClipNameForTest(FieldPosition pos, float distM) => SelectFieldThrow(pos, distM).Clip;
 
         private static FieldThrowAnchor SelectFieldThrow(FieldPosition pos, float distM)
         {
