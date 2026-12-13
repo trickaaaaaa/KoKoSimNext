@@ -1089,6 +1089,7 @@ public static class GameEngine
                                or Debugging.ForcedOutcome.ThroughInfieldRight or Debugging.ForcedOutcome.SlowHandleGrounder
                                or Debugging.ForcedOutcome.VerySlowHandleGrounder or Debugging.ForcedOutcome.InfieldLineOut
                                or Debugging.ForcedOutcome.RecoveredWildThrowGrounder
+                               or Debugging.ForcedOutcome.WildThrowHome or Debugging.ForcedOutcome.WildThrowThird
                     ? built with { ForcedFoul = force }
                     : built;
             }
@@ -2550,11 +2551,20 @@ public static class GameEngine
                 // バックホーム: 本塁で憤死した走者、または外野安打で生還した走者がいれば送球連鎖
                 // （外野→中継→本塁）を描く（設計書12 §3, F2 Slice D＋#7 セーフ生還も描く）。
                 var homeThrowAdded = false;
+                // 三塁への悪送球（issue #2327）: 走者は三塁を回って還る＝動きは1本（一→本）にまとまり、上の返球の向き先の
+                // 決め方では本塁や二塁へ投げる絵になる。実際の送球は三塁へ行った＝三塁へ返球を描き、下で悪送球に描き替える。
+                if (res.Play is { } thirdWildPlay && runnerMoves.Any(m => m.WildThrowBy is not null && m.ToBase == 3))
+                {
+                    timeline = Match.Timeline.TimelineBuilder.AppendOutfieldReturnThrow(
+                        timeline, thirdWildPlay, ctx.Field, "third", 0.0, ctx.Fielding, paBaserunning, runnerOut: false,
+                        runnerMoves.Any(m => m.FromBase > 0));
+                    homeThrowAdded = true;
+                }
                 // 本塁の自己フォース併殺（Q31）は本塁への球（運び／捕手への送球）を AppendSelfForceDoublePlayThrows が
                 // 既に描いている＝ここでもう1本描くと、同じ瞬間に2本の球が本塁へ向かう（issue #830 で表に出た）
                 var selfForceAtHome = runnerMoves.Any(m => m.SelfForceDoublePlayLead && m.ToBase == 4 && m.Out);
-                homeThrowAdded = selfForceAtHome;
-                if (res.Play is { FielderThrowSpeedMps: not null } bhPlay && !selfForceAtHome)
+                homeThrowAdded |= selfForceAtHome;
+                if (res.Play is { FielderThrowSpeedMps: not null } bhPlay && !selfForceAtHome && !homeThrowAdded)
                 {
                     var (outAtHome, safeAtHome) = FindHomeArrivals(timeline, runnerMoves);
                     if (outAtHome is { } o)
@@ -2673,6 +2683,19 @@ public static class GameEngine
                     if (outAtOtherBaseName is not null)
                         timeline = Match.Timeline.TimelineBuilder.AlignTaggedRunnerToThrow(
                             timeline, outAtOtherBaseName, errReturn.AnchorLabel);
+                }
+
+                // 本塁・三塁への悪送球（issue #2327）: 判定で逸れた送球を、受け手が捕り損ねて後ろへ抜ける絵に描き替え、
+                // 「エラー」の判定を立てる。受け手は塁の担当（本塁＝捕手・三塁＝三塁手）。表示専用・乱数不使用。
+                foreach (var wildMove in runnerMoves)
+                {
+                    if (wildMove.WildThrowBy is null) continue;
+                    var wildBase = wildMove.ToBase == 4 ? "home" : wildMove.ToBase == 3 ? "third" : null;
+                    if (wildBase is null) continue;
+                    timeline = Match.Timeline.TimelineBuilder.AppendWildThrowAtBase(
+                        timeline, ctx.Field, wildBase,
+                        wildBase == "home" ? Field.FieldPosition.Catcher : Field.FieldPosition.ThirdBase,
+                        wildMove.ThrowScatter, $"走{wildMove.FromBase}");
                 }
 
                 // 外野への単打で一塁に止まる打者走者は、一塁を回って返球が内野へ戻ったら一塁へ戻る（issue #1765）。

@@ -132,6 +132,13 @@ public enum ForcedOutcome
     /// 全開にし、一塁走者に出遅れ（0.8秒）を足す。刺せるかは時間の勝負のまま（撮影側で撮り直す）。
     /// </summary>
     BuntForceOutAtSecond,
+    /// <summary>
+    /// 中前への単打（<see cref="ThroughInfieldMiddle"/> と同じ打球）で本塁へ投げた送球が必ず悪送球になる（issue #2327 の絵の撮影用）。
+    /// 走者が勝っても負けても逸れ、拾い直しも間に合わない。走者を送るかどうかは試合の判定のまま。
+    /// </summary>
+    WildThrowHome,
+    /// <summary>右前への単打（<see cref="ThroughInfieldRight"/> と同じ打球）で一塁走者を三塁へ送り、三塁への送球が必ず悪送球になる（issue #2327 の絵の撮影用）。</summary>
+    WildThrowThird,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>
@@ -256,6 +263,14 @@ public static class ForcedOutcomes
             // 撮影の場面の一塁走者は足が速い（盗塁の検証用）＝そのままでは間に合わない。出遅れを足して封殺の絵を撮れるようにする
             // （判定と絵が同じ秒を使う＝絵と判定はずれない）。
             BuntForceR1StartDelaySeconds = 0.8,
+        },
+        ForcedOutcome.WildThrowHome => c with
+        {
+            RelayThrowErrorBaseProb = 1.0, WildThrowOnSafeHomeRaceProb = 1.0, RelayThrowErrorAccuracySlope = 0.0, WildThrowScatterSigmaM = 200.0,
+        },
+        ForcedOutcome.WildThrowThird => c with
+        {
+            ThirdSuccessBias = 5.0, ThirdThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0,
         },
         _ => c,
     };

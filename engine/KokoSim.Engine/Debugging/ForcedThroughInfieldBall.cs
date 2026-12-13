@@ -23,8 +23,8 @@ public static class ForcedThroughInfieldBall
         var (bearings, pair) = kind switch
         {
             ForcedOutcome.ThroughInfieldLeft => (new[] { -22.0, -26.0, -18.0, -30.0, -14.0 }, (FieldPosition.ThirdBase, FieldPosition.Shortstop)),
-            ForcedOutcome.ThroughInfieldMiddle => (new[] { -4.0, 4.0, -8.0, 8.0, 0.0 }, (FieldPosition.SecondBase, FieldPosition.Shortstop)),
-            ForcedOutcome.ThroughInfieldRight => (new[] { 22.0, 26.0, 18.0, 30.0, 14.0 }, (FieldPosition.FirstBase, FieldPosition.SecondBase)),
+            ForcedOutcome.ThroughInfieldMiddle or ForcedOutcome.WildThrowHome => (new[] { -4.0, 4.0, -8.0, 8.0, 0.0 }, (FieldPosition.SecondBase, FieldPosition.Shortstop)),
+            ForcedOutcome.ThroughInfieldRight or ForcedOutcome.WildThrowThird => (new[] { 22.0, 26.0, 18.0, 30.0, 14.0 }, (FieldPosition.FirstBase, FieldPosition.SecondBase)),
             _ => (null, default((FieldPosition, FieldPosition))),
         };
         if (bearings is null) return null;
