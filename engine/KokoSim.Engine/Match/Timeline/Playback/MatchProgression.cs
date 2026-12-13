@@ -586,6 +586,12 @@ public sealed class MatchProgression
     /// </summary>
     public int RegulationInnings => _ctx.RegulationInnings;
 
+    /// <summary>
+    /// タイブレークに入る最初の回か（設計書09 §7）。この回の表の攻撃が始まるときに画面が「タイブレーク」のテロップを1回だけ出す。
+    /// タイブレークが無い試合（年代で切る・<see cref="GameContext.TieBreakEnabled"/>）は常に false。
+    /// </summary>
+    public bool IsTieBreakStartInning(int inning) => _ctx.TieBreakEnabled && inning == _ctx.TieBreakStartInning;
+
     /// <summary>自校（teamIsAway）の攻撃伝令の残り回数（攻3回・延長は1イニング1回, 設計書09 §3）。</summary>
     public int OffenseTimeoutsLeft(bool teamIsAway) => _p.OffenseOf(teamIsAway).OffenseTimeoutsLeft;
 

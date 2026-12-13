@@ -3,9 +3,18 @@ using UnityEngine.UIElements;
 
 namespace KokoSim.Unity.Match.Telops
 {
+    /// <summary>流れるテロップの種類（素材・色・位置の組）。作り・重ね順・タイムラインは共通。</summary>
+    public enum GameTelopKind
+    {
+        PlayBall,
+        GameSet,
+        /// <summary>タイブレーク（プレイボールと同じ作り・素材と位置だけ差し替え。厚みと横棒はスクールカラー）。</summary>
+        TieBreak,
+    }
+
     /// <summary>
-    /// プレイボール／ゲームセット（issue #1179 §1・§4）。作り・重ね順・位置・タイムラインは共通で、
-    /// 素材と色だけ差し替える（<see cref="Play"/> の variant切替）。合計約4.0秒、右から流れてきて
+    /// プレイボール／ゲームセット／タイブレーク（issue #1179 §1・§4）。作り・重ね順・タイムラインは共通で、
+    /// 素材・色・位置だけ差し替える（<see cref="Play"/> の <see cref="GameTelopKind"/>）。合計約4.0秒、右から流れてきて
     /// 少し中央で止まり、左へ抜けていく。寿命の正典は呼び出し側（MatchLiveControllerの
     /// gameTelopHoldSeconds）のまま＝ここは渡された経過秒(elapsed)を動きへ変換するだけ。
     /// </summary>
@@ -43,23 +52,30 @@ namespace KokoSim.Unity.Match.Telops
             _barRight = root.Q<VisualElement>("gt-bar-right");
         }
 
-        /// <summary>この回の素材・色を決める（プレイボール＝スクールカラー／ゲームセット＝濃紺固定）。
+        /// <summary>種類ごとの USS のクラスの頭（tl-pb-／tl-gs-／tl-tb-）。位置・素材は USS（Telops.uss）が持つ。</summary>
+        private static readonly string[] Prefixes = { "tl-pb", "tl-gs", "tl-tb" };
+
+        private static string PrefixOf(GameTelopKind kind) => Prefixes[(int)kind];
+
+        /// <summary>この回の素材・色を決める（プレイボール・タイブレーク＝スクールカラー／ゲームセット＝濃紺固定）。
         /// 呼び出し側（MatchLiveController）が器の表示/非表示とクロックをまだ持つ＝ここでは変えない。</summary>
-        public void Play(bool isGameSet, Color accent)
+        public void Play(GameTelopKind kind, Color accent)
         {
-            SetVariant(_shadow, isGameSet, "tl-pb-shadow", "tl-gs-shadow");
-            SetVariant(_extrude, isGameSet, "tl-pb-extrude", "tl-gs-extrude");
-            SetVariant(_face, isGameSet, "tl-pb-face", "tl-gs-face");
-            SetVariant(_sub, isGameSet, "tl-pb-sub", "tl-gs-sub");
-            SetVariant(_barLeft, isGameSet, "tl-pb-bar tl-pb-bar-left", "tl-gs-bar tl-gs-bar-left");
-            SetVariant(_barRight, isGameSet, "tl-pb-bar tl-pb-bar-right", "tl-gs-bar tl-gs-bar-right");
+            var p = PrefixOf(kind);
+            SetVariant(_shadow, $"{p}-shadow");
+            SetVariant(_extrude, $"{p}-extrude");
+            SetVariant(_face, $"{p}-face");
+            SetVariant(_sub, $"{p}-sub");
+            SetVariant(_barLeft, $"{p}-bar {p}-bar-left");
+            SetVariant(_barRight, $"{p}-bar {p}-bar-right");
+            var isGameSet = kind == GameTelopKind.GameSet;
 
             // 厚みの型（extrude）の着色: プレイボール＝スクールカラー／ゲームセット＝濃紺固定
             // （issue #1179 §4「勝っても負けても同じトーン」）。
             var tint = isGameSet ? GameSetTint : accent;
             _extrude.style.unityBackgroundImageTintColor = new StyleColor(tint);
 
-            // スピード線3本目とプレイボールの横棒だけが差し色（issue §1・§4）。ゲームセットの横棒は
+            // スピード線3本目とプレイボール・タイブレークの横棒だけが差し色（issue §1・§4）。ゲームセットの横棒は
             // 白固定（USSの tl-gs-bar が既に塗る）＝ここでは触らない。
             _lines[2].style.backgroundColor = new StyleColor(tint);
             if (!isGameSet)
@@ -111,11 +127,13 @@ namespace KokoSim.Unity.Match.Telops
             _linesHost.style.opacity = (float)op;
         }
 
-        private static void SetVariant(VisualElement e, bool isGameSet, string pbClasses, string gsClasses)
+        /// <summary>種類のクラス（tl-pb-／tl-gs-／tl-tb- で始まるもの）を全部外してから、この回のクラスを付ける。</summary>
+        private static void SetVariant(VisualElement e, string classes)
         {
-            foreach (var c in pbClasses.Split(' ')) e.RemoveFromClassList(c);
-            foreach (var c in gsClasses.Split(' ')) e.RemoveFromClassList(c);
-            foreach (var c in (isGameSet ? gsClasses : pbClasses).Split(' ')) e.AddToClassList(c);
+            foreach (var c in new System.Collections.Generic.List<string>(e.GetClasses()))
+                foreach (var p in Prefixes)
+                    if (c.StartsWith(p + "-", System.StringComparison.Ordinal)) { e.RemoveFromClassList(c); break; }
+            foreach (var c in classes.Split(' ')) e.AddToClassList(c);
         }
     }
 }

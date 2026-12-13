@@ -52,6 +52,21 @@ namespace KokoSim.Unity.Debugging.EditorTools
         [MenuItem(Root + "試合を起こす/9回裏2死満塁", priority = 20)]
         private static void StartBasesLoaded() => Start("bases-loaded-9th");
 
+        [MenuItem(Root + "テロップ/プレイボール", priority = 40)]
+        private static void TelopPlayBall() => Log(DebugBridge.ShowTelop("playball"));
+
+        [MenuItem(Root + "テロップ/ゲームセット", priority = 41)]
+        private static void TelopGameSet() => Log(DebugBridge.ShowTelop("gameset"));
+
+        [MenuItem(Root + "テロップ/タイブレーク", priority = 42)]
+        private static void TelopTieBreak() => Log(DebugBridge.ShowTelop("tiebreak"));
+
+        [MenuItem(Root + "テロップ/サヨナラ", priority = 43)]
+        private static void TelopSayonara() => Log(DebugBridge.ShowTelop("sayonara"));
+
+        [MenuItem(Root + "テロップ/申告敬遠", priority = 44)]
+        private static void TelopIntentionalWalk() => Log(DebugBridge.ShowTelop("intentionalwalk"));
+
         [MenuItem(Root + "試合を起こす/タイブレーク10回表", priority = 21)]
         private static void StartTieBreak() => Start("tiebreak-10th");
 

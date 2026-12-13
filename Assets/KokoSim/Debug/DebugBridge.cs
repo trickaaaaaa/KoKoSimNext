@@ -326,6 +326,27 @@ namespace KokoSim.Unity.Debugging
             return Ok("goto", screenName);
         }
 
+        /// <summary>
+        /// 試合テロップを1つ手で出す（Play 中・試合画面のみ）。<paramref name="kind"/> は
+        /// playball／gameset／tiebreak／sayonara／intentionalwalk。寿命・動きは本番と同じ（再生速度にも追従）。
+        /// </summary>
+        public static string ShowTelop(string kind)
+        {
+            if (!Application.isPlaying) return Err("not-playing");
+            var live = UnityEngine.Object.FindFirstObjectByType<KokoSim.Unity.Match.MatchLiveController>();
+            if (live == null) return Err("no-match-screen");
+            switch ((kind ?? "").Trim().ToLowerInvariant())
+            {
+                case "playball": live.ShowGameTelopForCapture(false); break;
+                case "gameset": live.ShowGameTelopForCapture(true); break;
+                case "tiebreak": live.ShowTieBreakTelopForCapture(); break;
+                case "sayonara": live.ShowSayonaraTelopForCapture(); break;
+                case "intentionalwalk": live.ShowIbbTelopForCapture(); break;
+                default: return Err("unknown-telop: " + kind);
+            }
+            return Ok("telop", kind);
+        }
+
         // ===== 内部 =====
 
         /// <summary>
