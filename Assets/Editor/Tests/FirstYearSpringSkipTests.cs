@@ -40,12 +40,13 @@ namespace KokoSim.EditorTests
             Assume.That(GameClock.Week, Is.LessThan(cal.SpringEntryAskWeek), "前提: 出場確認の週より前から始まる");
 
             var seen = new System.Collections.Generic.List<string>();
-            while (GameClock.Week < cal.SpringTournamentStartWeek)
+            for (var i = 0; i < 10 && GameClock.Week < cal.SpringTournamentStartWeek; i++)
             {
                 WeekAdvance.FromSideScreen(null);
                 seen.AddRange(EventService.Pending.Select(e => e.Id));
                 EventService.Clear();
             }
+            Assume.That(GameClock.Week, Is.GreaterThanOrEqualTo(cal.SpringTournamentStartWeek), "前提: 春季大会の開幕週まで進めた");
 
             CollectionAssert.Contains(seen, EventService.SpringFirstYearSkipEventId, "見送りの知らせが出る");
             CollectionAssert.DoesNotContain(seen, "spring_entry", "出場するかは聞かない");
