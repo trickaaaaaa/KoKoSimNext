@@ -215,8 +215,8 @@ public sealed class TournamentFormatTests
     public void ModernRules_YearLinked_AutoOnFromIntroYear()
     {
         var rules = new ModernRules();
-        Assert.False(rules.DhEnabled(2024));
-        Assert.True(rules.DhEnabled(2025));
+        Assert.False(rules.DhEnabled(2025));
+        Assert.True(rules.DhEnabled(2026)); // 2026春から（issue #2330）
         Assert.True(rules.TieBreakEnabled(2018));
         Assert.False(rules.TieBreakEnabled(2017));
     }
