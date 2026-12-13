@@ -2352,8 +2352,8 @@ captures:
     manager: away
     force: WildThrowHome
     attempts: 3
-    shots: [release+1.2]
-    video: {from: release-0.6, to: release+3.2, fps: 30}
+    shots: [release+3.0]
+    video: {from: release+1.0, to: release+5.6, fps: 30}
   - id: wild-throw-third-2327
     name: "右前打で一塁走者を三塁へ・送球が逸れて三塁手の後ろへ抜ける（issue #2327）"
     scenario: steal-sign-lab
