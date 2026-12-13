@@ -654,14 +654,13 @@ scenarios:
 
   # 外野からの長い送球のワンバウンドの撮影用（issue #2329）
   - id: of-home-throw-single-2329
-    name: 送球の絵・走者二塁の単打でバックホーム（5回表1死二塁）
+    name: 送球の絵・走者二塁の単打でバックホーム（5回表2死二塁）
     away: { school: "AI:tier=C", score: 0 }
     home: { school: "AI:tier=C", score: 0 }
     inning: 5
     top: true
-    outs: 1
+    outs: 2
     bases: [2]
-    force: Single
     seed: 2329001
   - id: of-home-throw-tagup-2329
     name: 送球の絵・走者三塁の外野フライでタッチアップのバックホーム（5回表無死三塁）
@@ -671,5 +670,4 @@ scenarios:
     top: true
     outs: 0
     bases: [3]
-    force: FlyOut
     seed: 2329002
