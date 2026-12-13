@@ -42,6 +42,7 @@ public static class RegionalFormatLoader
         public BiennialDto? BiennialRotation { get; set; }
         public PlayoffDto? Playoff { get; set; }
         public Dictionary<int, string>? HostByYear { get; set; }
+        public DrawDto? Draw { get; set; }
 
         public RegionalFormat ToModel() => new()
         {
@@ -55,6 +56,7 @@ public static class RegionalFormatLoader
             OddYearBerths = BiennialRotation?.OddYear,
             EvenYearBerths = BiennialRotation?.EvenYear,
             HostByYear = HostByYear ?? new Dictionary<int, string>(),
+            Draw = Draw?.ToModel() ?? RegionalDrawRule.Default,
             Playoff = Playoff is { FromYear: > 0 } p
                 ? new RegionalPlayoffRule
                 {
@@ -63,6 +65,25 @@ public static class RegionalFormatLoader
                     CandidateRank = p.CandidateRank,
                 }
                 : null,
+        };
+    }
+
+    /// <summary>組み合わせ抽選の決まり（issue #2332）。separate は手書きのパーサと同じ書式の文字列の並び。</summary>
+    private sealed class DrawDto
+    {
+        public bool ChampionsSeeded { get; set; }
+        public bool HostChampionSeeded { get; set; }
+        public bool AvoidSamePrefFirstMatch { get; set; } = true;
+        public bool AvoidChampionsFirstMatch { get; set; } = true;
+        public List<string>? Separate { get; set; }
+
+        public RegionalDrawRule ToModel() => new()
+        {
+            ChampionsSeeded = ChampionsSeeded,
+            HostChampionSeeded = HostChampionSeeded,
+            AvoidSamePrefFirstMatch = AvoidSamePrefFirstMatch,
+            AvoidChampionsFirstMatch = AvoidChampionsFirstMatch,
+            Separations = RegionalFormatParser.ParseSeparations("[" + string.Join(",", Separate ?? new List<string>()) + "]"),
         };
     }
 

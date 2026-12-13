@@ -92,7 +92,8 @@ public static class AutumnFlowEngine
                 }
                 var entrants = RegionalPlayoff.Qualify(rf, year, placements, coeff, rng);
                 if (entrants.Count == 0) continue;
-                var knock = Knockout.Run(entrants, coeff, rng, thirdPlaceMatch: true);
+                var draw = RegionalDrawPlan.FromPlacements(rf.Draw, placements, rf.HostFor(year));   // issue #2332
+                var knock = Knockout.Run(entrants, coeff, rng, thirdPlaceMatch: true, regionalDraw: draw);
                 placement = knock.Placement;
                 champion = knock.Champion;
                 foreach (var (id, m) in knock.LossMargins) lossMargins[id] = m;

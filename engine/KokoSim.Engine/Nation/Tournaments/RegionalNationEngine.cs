@@ -100,7 +100,8 @@ public static class RegionalNationEngine
                     // （TournamentRecorder の球場抽選は専用 Fork のみで消費し、対戦解決の rng は進めない）。
                     // センバツの「選手一人一人の地区大会成績」再シム（QualifierStatsSim）の入力になる。
                     var recorder = new TournamentRecorder(StadiumPlan.None, regionRng.Fork(TournamentForkKeys.RegionalRecorder));
-                    var knock = Knockout.Run(entrants, coeff, regionRng, thirdPlaceMatch: true, recorder: recorder);
+                    var draw = RegionalDrawPlan.FromPlacements(fmt.Draw, placements, fmt.HostFor(calendarYear));   // issue #2332
+                    var knock = Knockout.Run(entrants, coeff, regionRng, thirdPlaceMatch: true, recorder: recorder, regionalDraw: draw);
                     placement = knock.Placement.Select(s => s.Id).ToList();
                     matches = recorder.Records;
                     lossMargins = knock.LossMargins;

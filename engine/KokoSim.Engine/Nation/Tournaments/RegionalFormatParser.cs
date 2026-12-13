@@ -35,6 +35,9 @@ public static class RegionalFormatParser
         int? playoffFromYear = null;
         var playoffBerths = new Dictionary<string, int>();
         var playoffRank = 3;
+        RegionalDrawRule draw = RegionalDrawRule.Default;
+        var inDraw = false;
+        var drawIndent = -1;
 
         var regionIndent = -1;   // "- region:" の後続キー（berths_per_pref 等）の字下げ段
         var inBiennial = false;
@@ -61,8 +64,11 @@ public static class RegionalFormatParser
                 Playoff = playoffFromYear is { } fy
                     ? new RegionalPlayoffRule { FromYear = fy, BerthsPerPref = playoffBerths, CandidateRank = playoffRank }
                     : null,
+                Draw = draw,
             });
             region = null;
+            draw = RegionalDrawRule.Default;
+            inDraw = false;
             singlePrefecture = false;
             hostPrefectureBonus = false;
             hostBonusBerths = 1;
@@ -125,6 +131,24 @@ public static class RegionalFormatParser
                 }
                 inPlayoff = false; // 段が戻った＝playoff ブロック終了
             }
+            if (inDraw)
+            {
+                if (indent >= drawIndent)
+                {
+                    var (dk, dv) = Split(trimmed);
+                    draw = dk switch
+                    {
+                        "champions_seeded" => draw with { ChampionsSeeded = dv == "true" },
+                        "host_champion_seeded" => draw with { HostChampionSeeded = dv == "true" },
+                        "avoid_same_pref_first_match" => draw with { AvoidSamePrefFirstMatch = dv == "true" },
+                        "avoid_champions_first_match" => draw with { AvoidChampionsFirstMatch = dv == "true" },
+                        "separate" => draw with { Separations = ParseSeparations(dv) },
+                        _ => draw,
+                    };
+                    continue;
+                }
+                inDraw = false; // 段が戻った＝draw ブロック終了
+            }
             if (inNotes)
             {
                 if (indent > regionIndent) continue; // notes: の箇条書き行
@@ -145,12 +169,40 @@ public static class RegionalFormatParser
                 case "host_by_year": hostByYear = ParseInlineYearMap(v); break;
                 case "biennial_rotation": inBiennial = true; biennialIndent = regionIndent + 2; break;
                 case "playoff": inPlayoff = true; playoffIndent = regionIndent + 2; break;
+                case "draw": inDraw = true; drawIndent = regionIndent + 2; break;
                 case "notes": inNotes = true; break;
             }
         }
         CloseRegion();
 
         return new RegionalFormatSet(regions);
+    }
+
+    /// <summary>
+    /// 同じ県を離す回戦（<c>separate: [1-2:final, 1-3:semifinal, same:final:except_host]</c>・issue #2332）。
+    /// 「順位-順位」または same（同じ県のどの学校どうしでも）、回戦は final（決勝まで当たらない）／semifinal（準決勝まで）、
+    /// 末尾の except_host は開催県に当てない。読めない項目は飛ばす。
+    /// </summary>
+    public static IReadOnlyList<RegionalSeparation> ParseSeparations(string value)
+    {
+        var list = new List<RegionalSeparation>();
+        var t = value.Trim();
+        if (t.Length < 2 || t[0] != '[' || t[t.Length - 1] != ']') return list;
+        foreach (var item in t.Substring(1, t.Length - 2).Split(','))
+        {
+            var parts = item.Trim().Trim('"', '\'').Split(':');
+            if (parts.Length < 2) continue;
+            int a = 0, b = 0;
+            if (parts[0] != "same")
+            {
+                var r = parts[0].Split('-');
+                if (r.Length != 2 || !int.TryParse(r[0], out a) || !int.TryParse(r[1], out b)) continue;
+            }
+            var level = parts[1] switch { "final" => 1, "semifinal" => 2, _ => 0 };
+            if (level == 0) continue;
+            list.Add(new RegionalSeparation(a, b, level, parts.Length >= 3 && parts[2] == "except_host"));
+        }
+        return list;
     }
 
     /// <summary>インラインマップ <c>{ aomori: 3, iwate: 3 }</c> → 県名(ローマ字)→枠数。</summary>

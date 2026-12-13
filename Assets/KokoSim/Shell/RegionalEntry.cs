@@ -201,6 +201,10 @@ namespace KokoSim.Unity.Shell
         private static bool ResolveField(
             string myRegion, List<School> field, ulong seed, string title, bool qualifies, int yearIndex)
         {
+            // 組み合わせは県大会の順位をもとにした地区の決まりで抽選する（issue #2332）。出場校は県ごとに順位の順で並んでいる。
+            var drawFmt = RegionalFormatProvider.ForRegion(myRegion);
+            var draw = drawFmt == null ? null
+                : RegionalDrawPlan.FromFieldOrder(drawFmt.Draw, field, drawFmt.HostFor(SeasonClock.SeasonBaseYear + (yearIndex - 1)));
             if (!qualifies)
             {
                 // 自校は出場しない＝観戦もせず同期で解決し、そのまま神宮の判定へ渡す。
@@ -208,7 +212,8 @@ namespace KokoSim.Unity.Shell
                 using (WrapUpTimings.Measure("3a 自地区の地区大会を同期で解く"))
                 {
                     var runner = TournamentRunner.Spectated(field, NationCoeff, new Xoshiro256Random(seed),
-                        TournamentEntry.Schedule, title, thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.Regional));
+                        TournamentEntry.Schedule, title, thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.Regional),
+                        regionalDraw: draw);
                     runner.DrainBracketResolution();
                     var byId = field.ToDictionary(s => s.Id);
                     var matches = runner.BuildBracketView().Matches;
@@ -232,7 +237,8 @@ namespace KokoSim.Unity.Shell
                 title, new PlayerMatchResolver(), TournamentEntry.BackgroundResolverFor(TournamentKind.Regional, yearIndex),
                 onBackgroundMatch: TournamentEntry.FoldBackgroundMatch,
                 thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.Regional),
-                drawSalt: TournamentEntry.PlayerDrawSalt);
+                drawSalt: TournamentEntry.PlayerDrawSalt,
+                regionalDraw: draw);
             GameSession.Current.EnterTournament(TournamentKind.Regional, title, playerRunner, field);
             GameSession.Current.Year = yearIndex;
             return true;

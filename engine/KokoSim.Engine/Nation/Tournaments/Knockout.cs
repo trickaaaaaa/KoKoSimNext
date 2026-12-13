@@ -23,7 +23,7 @@ public static class Knockout
 {
     public static KnockoutResult Run(
         IReadOnlyList<School> entrants, NationCoefficients coeff, IRandomSource rng, bool thirdPlaceMatch = false,
-        TournamentRecorder? recorder = null)
+        TournamentRecorder? recorder = null, RegionalDrawPlan? regionalDraw = null)
     {
         if (entrants.Count == 0) throw new System.ArgumentException("参加校が空です。");
         var wins = new Dictionary<int, int>();
@@ -31,7 +31,10 @@ public static class Knockout
         if (entrants.Count == 1) return new KnockoutResult(new[] { entrants[0] }, wins);
 
         // 組み合わせ抽選（issue #631）。抽選は Fork した専用ストリーム＝試合の乱数列は従来のまま。
-        var current = TournamentDraw.Arrange(entrants, rng.Fork(TournamentDraw.DrawStreamId));
+        // 地区大会は県大会の順位をもとにした決まりで組む（issue #2332）。それ以外は従来どおり。
+        var current = regionalDraw is not null
+            ? regionalDraw.Arrange(entrants, rng.Fork(TournamentDraw.DrawStreamId))
+            : TournamentDraw.Arrange(entrants, rng.Fork(TournamentDraw.DrawStreamId));
 
         // ラウンドごとの敗者（浅い敗退＝下位）。最後に優勝→準優勝→…の順へ組み立てる。
         var losersByRound = new List<List<RoundLoss>>();
