@@ -74,7 +74,7 @@ public sealed class FlyOutDoubledOffTests
     public void StealBreakRunner_OnAShallowFly_CanBeDoubledOff_AndSafeReturnsAreDepictedButKeepTheBase()
     {
         // 盗塁で走っていた走者×浅い外野フライ（40m・2.2s）: 憤死も帰塁セーフも出る。
-        var c = new BaserunningCoefficients();
+        var c = new BaserunningCoefficients { DoubledOffThrowErrorBaseProb = 0.0 }; // 戻し送球の悪送球（#2327）は別のテストで見る
         var (forceAtSecond, _, doubledOff, safeReturn, r1Advance) =
             Run(c, FlyCatch(distanceM: 40, fieldedAt: 2.2, arm: 70), StartType.Normal, stealBreak: true);
         Assert.Equal(0, forceAtSecond);
@@ -86,7 +86,7 @@ public sealed class FlyOutDoubledOffTests
     [Fact]
     public void GambleStart_IsTreatedLikeAStealBreak()
     {
-        var c = new BaserunningCoefficients();
+        var c = new BaserunningCoefficients { DoubledOffThrowErrorBaseProb = 0.0 }; // 戻し送球の悪送球（#2327）は別のテストで見る
         var (_, _, doubledOff, safeReturn, _) =
             Run(c, FlyCatch(distanceM: 40, fieldedAt: 2.2, arm: 70), StartType.Gamble, stealBreak: false);
         Assert.True(doubledOff + safeReturn > 0, "ギャンブル始動が飛び出しの勝負に乗らない");
@@ -96,7 +96,7 @@ public sealed class FlyOutDoubledOffTests
     public void DeepFly_StealBreakRunner_MostlyGetsBack()
     {
         // 深いフライ（90m・4.5s）は戻し送球が長い＝ほぼ帰塁できる（飛び出し憤死は現実でも稀）。
-        var c = new BaserunningCoefficients();
+        var c = new BaserunningCoefficients { DoubledOffThrowErrorBaseProb = 0.0 }; // 戻し送球の悪送球（#2327）は別のテストで見る
         var (_, _, doubledOff, safeReturn, _) =
             Run(c, FlyCatch(distanceM: 90, fieldedAt: 4.5, arm: 50), StartType.Normal, stealBreak: true);
         Assert.True(safeReturn > 0);
@@ -106,7 +106,7 @@ public sealed class FlyOutDoubledOffTests
     [Fact]
     public void DoubledOffMoves_CarryTheDisplayMaterial()
     {
-        var c = new BaserunningCoefficients();
+        var c = new BaserunningCoefficients { DoubledOffThrowErrorBaseProb = 0.0 }; // 戻し送球の悪送球（#2327）は別のテストで見る
         var rng = new Xoshiro256Random(3);
         var home = FlyCatch(distanceM: 40, fieldedAt: 2.2, arm: 70);
         var (_, _, _, _, _, moves) = BaserunningModel.ApplyDetailed(

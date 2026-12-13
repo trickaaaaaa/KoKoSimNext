@@ -1350,6 +1350,8 @@ public static class CoefficientsLoader
         public double RelayThrowErrorAccuracySlope { get; set; } = D.RelayThrowErrorAccuracySlope;
         public double ThirdThrowErrorBaseProb { get; set; } = D.ThirdThrowErrorBaseProb;
         public double WildThrowOnSafeHomeRaceProb { get; set; } = D.WildThrowOnSafeHomeRaceProb;
+        public double DoublePlayPivotThrowErrorBaseProb { get; set; } = D.DoublePlayPivotThrowErrorBaseProb;
+        public double DoubledOffThrowErrorBaseProb { get; set; } = D.DoubledOffThrowErrorBaseProb;
         public double WildThrowScatterSigmaM { get; set; } = D.WildThrowScatterSigmaM;
         public double RecoveryReactionSeconds { get; set; } = D.RecoveryReactionSeconds;
         public double RecoverySprintSpeedMps { get; set; } = D.RecoverySprintSpeedMps;
@@ -1567,6 +1569,8 @@ public static class CoefficientsLoader
             RelayThrowErrorAccuracySlope = RelayThrowErrorAccuracySlope,
             ThirdThrowErrorBaseProb = ThirdThrowErrorBaseProb,
             WildThrowOnSafeHomeRaceProb = WildThrowOnSafeHomeRaceProb,
+            DoublePlayPivotThrowErrorBaseProb = DoublePlayPivotThrowErrorBaseProb,
+            DoubledOffThrowErrorBaseProb = DoubledOffThrowErrorBaseProb,
             WildThrowScatterSigmaM = WildThrowScatterSigmaM,
             RecoveryReactionSeconds = RecoveryReactionSeconds,
             RecoverySprintSpeedMps = RecoverySprintSpeedMps,

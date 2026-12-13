@@ -475,6 +475,15 @@ public sealed record BaserunningCoefficients
     /// 撮影用の強制発動（<c>ForcedOutcome.WildThrowHome</c>）が 1.0 にして、場面のシードによらず悪送球の絵を出す。
     /// </summary>
     public double WildThrowOnSafeHomeRaceProb { get; init; } = 0.0;
+    /// <summary>
+    /// 併殺の転送（二塁→一塁）の悪送球の基準確率（ピボットの送球精度は未配線＝50。issue #2327 A2・判断事項②B）。
+    /// 転送に使った逸れで決める（乱数を足さない）。逸れたら打者は一塁に生き、二塁が空いていれば二塁へ。失策はピボットへ。
+    /// </summary>
+    public double DoublePlayPivotThrowErrorBaseProb { get; init; } = 0.025;
+    /// <summary>
+    /// フライで飛び出した走者への戻し送球の悪送球の基準確率（精度50。issue #2327 A2）。逸れたら走者は塁に生き、次の塁が空いていれば進む。
+    /// </summary>
+    public double DoubledOffThrowErrorBaseProb { get; init; } = 0.02;
 
     // === 送球の逸れ（本塁/中継・併殺/バント封殺の各送球へ一般化, issue #858）===
     // HomePlayResolver.ResolveThrowPath/DefenseTimeSeconds が併殺（BaserunningModel.ResolveDoublePlay）・

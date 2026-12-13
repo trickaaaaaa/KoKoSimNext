@@ -56,8 +56,25 @@ public static class ForcedSlowHandleGrounder
         ForcedOutcome kind, FieldGeometry field, Aerodynamics aero,
         IReadOnlyList<Fielder> fielders, FieldingCoefficients coeff)
     {
-        if (kind is not (ForcedOutcome.SlowHandleGrounder or ForcedOutcome.VerySlowHandleGrounder or ForcedOutcome.RecoveredWildThrowGrounder)) return null;
+        if (kind is not (ForcedOutcome.SlowHandleGrounder or ForcedOutcome.VerySlowHandleGrounder or ForcedOutcome.RecoveredWildThrowGrounder
+            or ForcedOutcome.WildPivotDoublePlay)) return null;
         var probe = coeff with { ErrorBaseProb = 0.0, IrregularBounceProb = 0.0 };
+        if (kind == ForcedOutcome.WildPivotDoublePlay)
+        {
+            // 併殺コース（6-4-3）: 遊撃手の正面への速いゴロ。速い順に探す＝併殺を狙える打球（issue #2327 A2）
+            foreach (var bearing in new[] { -14.0, -12.0, -16.0, -10.0, -18.0 })
+                for (var launch = -6.0; launch <= 0.0; launch += 2.0)
+                    for (var exit = 40.0; exit >= 28.0; exit -= 2.0)
+                    {
+                        var ball = new BattedBall { ExitVelocityMps = exit, LaunchAngleDeg = launch, BearingDeg = bearing };
+                        var play = FieldingResolver.ResolveDetailed(
+                            ball, field, aero, BatterAttributes.LeagueAverage, fielders, probe, new Xoshiro256Random(1));
+                        if (play.ThroughInfield || play.FielderRole != FieldPosition.Shortstop) continue;
+                        if (play.Result != BattedBallResult.Out || play.UnassistedPutout) continue;
+                        return ball;
+                    }
+            return null;
+        }
         foreach (var bearing in new[] { 12.0, 10.0, 14.0, 8.0, 16.0 })
             for (var launch = -6.0; launch <= 2.0; launch += 2.0)
                 for (var exit = 28.0; exit <= 40.0; exit += 2.0)

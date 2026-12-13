@@ -162,7 +162,8 @@ public static partial class TimelineBuilder
         // 抜けた球はその投手が拾う＝送球の後の「マウンドへ戻る」動きは使わない。脚は野手の速さの範囲。
         TimelinePoint? pickupPoint = null;
         double? pickupAt = null;
-        var backupRole = FieldPosition.Pitcher;
+        // 一塁への送球の後ろは捕手、ほかは投手がカバーに入る
+        var backupRole = baseName == "first" ? FieldPosition.Catcher : FieldPosition.Pitcher;
         if (backupRole != receiver)
         {
             var restPoint = segs[^1].To;

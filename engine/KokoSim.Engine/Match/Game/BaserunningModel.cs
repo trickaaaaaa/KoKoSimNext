@@ -285,6 +285,12 @@ public static class BaserunningModel
             : c.GroundSingleSecondRunnerReadSeconds;
     }
 
+    /// <summary>併殺の転送（二塁→一塁）が悪送球になったか（issue #2327 A2）。転送したピボットの守備位置。</summary>
+    private sealed class DoublePlayWild
+    {
+        public FieldPosition? PivotRole;
+    }
+
     /// <summary>走者ごとのフライの読み（issue #1130）。null の塁＝読まない（走者なし・エンドランや盗塁で既に走っていた）。</summary>
     private sealed record FlyReads(FlyRunnerRead? R1, FlyRunnerRead? R2, FlyRunnerRead? R3, FlyReadSituation Situation, double ResumeAtSeconds)
     {
@@ -999,6 +1005,7 @@ public static class BaserunningModel
         var extraOuts = 0;
         var homeOuts = 0;
         var batterSafeOnFc = false;
+        var dpWild = new DoublePlayWild(); // 併殺の転送の悪送球（issue #2327 A2）
         // 守備が本塁へ投げた（セーフでも）＝この打球の送球は使い切った。後続の走者は送球の勝負をしない（design-12 §3.5・1プレー1送球）。
         var homeThrowUsed = false;
         // 併殺・野選（内野ゴロ×一塁走者, Issue #369）: 実試合経路（home!=null・ゴロ・打者の一塁到達時刻あり）は
@@ -1026,7 +1033,7 @@ public static class BaserunningModel
             var r2DpDelay = r2StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             var r3DpDelay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             (extraOuts, batterSafeOnFc, dpTarget, r1AdvanceRecorded, tagOutAtSeconds) = ResolveDoublePlay(
-                bases, batter, r1, r2, r3, dp, coeff, rng, mv, r1DpDelay, r2DpDelay, r3DpDelay);
+                bases, batter, r1, r2, r3, dp, coeff, rng, mv, r1DpDelay, r2DpDelay, r3DpDelay, dpWild);
             if (extraOuts > 0)
             {
                 // どの塁を攻めたかで空ける走者が違う（Q31）。二塁/三塁が空けば、後続の押し出し進塁
@@ -1101,9 +1108,29 @@ public static class BaserunningModel
             var doMargin = DoubledOffResolver.Margin(r1, catchAt, catchToFirstM, arm, coeff, fielding, extraLead);
             var doCloseCall = Math.Abs(doMargin) < coeff.CloseCallMarginSeconds;
             r1RacedBack = true;
-            if (DoubledOffResolver.Resolve(r1, catchAt, catchToFirstM, arm, coeff, rng, fielding, extraLead,
-                    liner.Situation.ThrowerThrowAccuracy, out var doScatter)
-                == DoubledOffResult.DoubledOff)
+            var doVerdict = DoubledOffResolver.Resolve(r1, catchAt, catchToFirstM, arm, coeff, rng, fielding, extraLead,
+                liner.Situation.ThrowerThrowAccuracy, out var doScatter);
+            // 戻し送球の悪送球（issue #2327 A2・判断事項②B／③A）: 勝負に使った逸れで決める（乱数を足さない）。逸れたら走者は一塁に
+            // 生き、二塁が空いていれば二塁へ進む。失策は送球した野手へ。
+            if (HomePlayResolver.IsWildThrow(liner.Situation.ThrowerThrowAccuracy, coeff.DoubledOffThrowErrorBaseProb,
+                    coeff.RelayThrowErrorAccuracySlope, doScatter))
+            {
+                if (bases.Second is null && currentOuts + extraOuts < 3)
+                {
+                    mv?.Add(new RunnerMove(r1, 1, 2, false)
+                        { DoubledOffThrowArriveSeconds = throwArrive, DoubledOffLeadM = leadM, DoubledOffMaxLeadM = maxLeadM,
+                          ThrowScatter = doScatter, WildThrowBy = liner.FielderRole });
+                    bases.Second = r1;
+                    bases.First = null;
+                    r1 = null;
+                }
+                else
+                {
+                    mv?.Add(new RunnerMove(r1, 1, 1, Out: false)
+                        { DoubledOffThrowArriveSeconds = throwArrive, DoubledOffLeadM = leadM, DoubledOffMaxLeadM = maxLeadM, ThrowScatter = doScatter });
+                }
+            }
+            else if (doVerdict == DoubledOffResult.DoubledOff)
             {
                 extraOuts++;
                 mv?.Add(new RunnerMove(r1, 1, 1, Out: true) // 一塁へ戻れず憤死
@@ -1530,6 +1557,25 @@ public static class BaserunningModel
             }
         }
 
+        // 併殺の転送の悪送球（issue #2327 A2・判断事項③A）: 一塁に生きた打者は、二塁が空いていれば二塁へ進む。
+        // 進めなかったときは失策の印を外す（余分な進塁を許していない）。
+        if (dpWild.PivotRole is { } pivotRole && ReferenceEquals(bases.First, batter) && mv is not null)
+        {
+            var i = mv.FindLastIndex(m => ReferenceEquals(m.Runner, batter) && m.FromBase == 0);
+            if (bases.Second is null && currentOuts + extraOuts < 3)
+            {
+                bases.Second = batter;
+                bases.First = null;
+                if (i >= 0) mv[i] = mv[i] with { ToBase = 2, WildThrowBy = pivotRole };
+            }
+            else if (i >= 0) mv[i] = mv[i] with { WildThrowBy = null };
+        }
+        else if (dpWild.PivotRole is not null && ReferenceEquals(bases.First, batter) && bases.Second is null && currentOuts + extraOuts < 3)
+        {
+            bases.Second = batter; // 走者の動きを集めない呼び出しでも塁は同じにする
+            bases.First = null;
+        }
+
         return (runs, extraOuts, homeOuts, batterSafeOnFc);
     }
 
@@ -1789,7 +1835,7 @@ public static class BaserunningModel
     private static (int ExtraOuts, bool BatterSafeOnFc, DoublePlayForceTarget Target, bool R1AdvanceRecorded, double? TagOutAtSeconds) ResolveDoublePlay(
         BaseState bases, Player batter, Player r1, Player? r2, Player? r3, HomePlayContext home,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv,
-        double r1Delay, double r2Delay, double r3Delay)
+        double r1Delay, double r2Delay, double r3Delay, DoublePlayWild? wild = null)
     {
         var thirdCandidate = r2 is not null && home.FielderRole == FieldPosition.ThirdBase;
         // 本塁のフォースは満塁（一・二・三塁とも占有）でなければ成立しない（ApplyRunnerAdvance の r3Forced と同じ定義）。
@@ -1815,7 +1861,7 @@ public static class BaserunningModel
 
         if (!thirdCandidate && !homeCandidate && !firstBaseCandidate && !secondSelfForceCandidate)
         {
-            var (eo, fc) = ResolveDoublePlayAtSecond(bases, batter, r1, home, coeff, rng, mv, r1Delay, allowForceOnly: !homeFirst);
+            var (eo, fc) = ResolveDoublePlayAtSecond(bases, batter, r1, home, coeff, rng, mv, r1Delay, allowForceOnly: !homeFirst, wild: wild);
             return (eo, fc, DoublePlayForceTarget.Second, false, null);
         }
 
@@ -1903,7 +1949,7 @@ public static class BaserunningModel
             }
         }
 
-        var (eo2, fc2) = ResolveDoublePlayAtSecond(bases, batter, r1, home, coeff, rng, mv, r1Delay, allowForceOnly: !homeFirst);
+        var (eo2, fc2) = ResolveDoublePlayAtSecond(bases, batter, r1, home, coeff, rng, mv, r1Delay, allowForceOnly: !homeFirst, wild: wild);
         return (eo2, fc2, DoublePlayForceTarget.Second, false, null);
     }
 
@@ -2167,7 +2213,8 @@ public static class BaserunningModel
     /// <returns>(追加アウト数, 打者が野選で一塁生存したか)。</returns>
     private static (int ExtraOuts, bool BatterSafeOnFc) ResolveDoublePlayAtSecond(
         BaseState bases, Player batter, Player r1, HomePlayContext home,
-        BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, double delay, bool allowForceOnly = true)
+        BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, double delay, bool allowForceOnly = true,
+        DoublePlayWild? wild = null)
     {
         var force = HomePlayResolver.SecondForceParams(home.Field, coeff);
         // 一塁走者の二塁到達見込み（P_r1_safe）。捕球点→二塁の直接送球（幾何）と一塁走者の脚（走力＋走塁判断）から創発。
@@ -2225,7 +2272,20 @@ public static class BaserunningModel
             { CloseCall = forceClose, Force = true, ThrowScatter = feedScatter, RelayThrowScatter = pivotScatter }); // 二塁封殺
         bases.First = null;
 
-        if (MathUtil.Chance(RelayBatterSafeProbability(batterMargin + feedNoise + pivotNoise, coeff), rng))
+        var batterBeatRelay = MathUtil.Chance(RelayBatterSafeProbability(batterMargin + feedNoise + pivotNoise, coeff), rng);
+        // 転送の悪送球（issue #2327 A2・判断事項②B）: 一塁への転送が逸れたら打者は一塁に生きる（二塁の封殺は成立のまま）。
+        // 勝負に使った転送の逸れで決める（乱数を足さない）。打者が転送に勝った（野選）場合も、逸れれば次の塁を狙う。
+        // 打者がどこまで進むかは凡打の後段（二塁が空いていれば二塁へ）。失策は転送したピボットへ。
+        if (wild is not null && HomePlayResolver.IsWildThrow(
+                50, coeff.DoublePlayPivotThrowErrorBaseProb, coeff.RelayThrowErrorAccuracySlope, pivotScatter))
+        {
+            wild.PivotRole = home.FielderRole is FieldPosition.ThirdBase or FieldPosition.Shortstop
+                ? FieldPosition.SecondBase : FieldPosition.Shortstop;
+            bases.First = batter;
+            mv?.Add(new RunnerMove(batter, 0, 1, false) { WildThrowBy = wild.PivotRole, ThrowScatter = pivotScatter });
+            return (1, true);
+        }
+        if (batterBeatRelay)
         {
             // B) 野選: 併殺を狙ったが打者が転送を上回って一塁生存（一塁は封殺した一塁走者が空けた＝衝突しない）。
             bases.First = batter;

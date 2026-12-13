@@ -811,6 +811,8 @@ public static class GameEngine
                 Debugging.ForcedOutcome.FieldingError or Debugging.ForcedOutcome.TunnelError
                     => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyFielding(ctx.Fielding, force) },
                 Debugging.ForcedOutcome.SlowHandleGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding) },
+                // 併殺の転送の悪送球の撮影（issue #2327 A2）: 打球の処理での失策は起こさない（もたつきも0）
+                Debugging.ForcedOutcome.WildPivotDoublePlay => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding, 0.0) },
                 Debugging.ForcedOutcome.RecoveredWildThrowGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyRecoveredWildThrow(ctx.Fielding) },
                 Debugging.ForcedOutcome.VerySlowHandleGrounder => ctx with
                 {
@@ -1090,6 +1092,7 @@ public static class GameEngine
                                or Debugging.ForcedOutcome.VerySlowHandleGrounder or Debugging.ForcedOutcome.InfieldLineOut
                                or Debugging.ForcedOutcome.RecoveredWildThrowGrounder
                                or Debugging.ForcedOutcome.WildThrowHome or Debugging.ForcedOutcome.WildThrowThird
+                               or Debugging.ForcedOutcome.WildPivotDoublePlay
                     ? built with { ForcedFoul = force }
                     : built;
             }
@@ -2690,12 +2693,21 @@ public static class GameEngine
                 foreach (var wildMove in runnerMoves)
                 {
                     if (wildMove.WildThrowBy is null) continue;
-                    var wildBase = wildMove.ToBase == 4 ? "home" : wildMove.ToBase == 3 ? "third" : null;
+                    // 送球が向かった塁: 本塁・三塁への勝負はその塁。打者（併殺の転送）と一塁走者の戻し送球（1→2）は一塁（issue #2327 A2）。
+                    var wildBase = wildMove.ToBase == 4 ? "home"
+                        : wildMove.ToBase == 3 ? "third"
+                        : wildMove.FromBase == 0 || (wildMove.FromBase == 1 && wildMove.ToBase == 2) ? "first"
+                        : null;
                     if (wildBase is null) continue;
+                    var wildReceiver = wildBase switch
+                    {
+                        "home" => Field.FieldPosition.Catcher,
+                        "third" => Field.FieldPosition.ThirdBase,
+                        _ => Field.FieldPosition.FirstBase,
+                    };
                     timeline = Match.Timeline.TimelineBuilder.AppendWildThrowAtBase(
-                        timeline, ctx.Field, wildBase,
-                        wildBase == "home" ? Field.FieldPosition.Catcher : Field.FieldPosition.ThirdBase,
-                        wildMove.ThrowScatter, $"走{wildMove.FromBase}");
+                        timeline, ctx.Field, wildBase, wildReceiver,
+                        wildMove.ThrowScatter, wildMove.FromBase == 0 ? "打" : $"走{wildMove.FromBase}");
                 }
 
                 // 外野への単打で一塁に止まる打者走者は、一塁を回って返球が内野へ戻ったら一塁へ戻る（issue #1765）。

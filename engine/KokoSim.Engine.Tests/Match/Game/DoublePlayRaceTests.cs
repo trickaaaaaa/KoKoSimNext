@@ -22,7 +22,8 @@ namespace KokoSim.Engine.Tests.Match.Game;
 /// </summary>
 public sealed class DoublePlayRaceTests
 {
-    private static readonly BaserunningCoefficients C = new();
+    // 転送の悪送球（#2327 A2）は InfieldWildThrowErrorTests で見る＝ここでは起こさない（野選・併殺の勝負だけを見る）
+    private static readonly BaserunningCoefficients C = new() { DoublePlayPivotThrowErrorBaseProb = 0.0 };
     private static readonly FieldGeometry Field = new();
 
     // 内野ゴロ（捕球点・処理時刻・肩・打者一塁到達時刻を指定）。BatterToFirstSeconds を渡すと物理レースが効く。
