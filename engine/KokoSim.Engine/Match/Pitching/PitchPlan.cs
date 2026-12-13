@@ -87,6 +87,25 @@ public sealed record PitchPlan
 /// </summary>
 public static class PitchSelection
 {
+    /// <summary>
+    /// 毎球の球速の天井と落ち幅の平均（issue #2343・2026-12-13 オーナー決定 案A）。表示の最速（調子・疲れで動く前＝
+    /// <see cref="PitcherAttributes.BaseMaxVelocityKmh"/>）が絶対の天井。調子・当日の出来・全力投球の上乗せは天井を上げず、
+    /// その分だけ落ち幅の平均を縮める＝最速に近い球が出やすくなる（平均球速は上乗せぶん上がる＝今までとほぼ同じ）。
+    /// 疲れ・不調・軽く投げる（下げる側）は今までどおり天井を下げる。乱数は引かない。
+    /// </summary>
+    public static (double Ceiling, double DropMean) VelocityCeiling(PitcherAttributes pitcher, PitcherGear gear, PitchingCoefficients pitching)
+    {
+        var effective = pitcher.MaxVelocityKmh + gear switch
+        {
+            PitcherGear.Push => pitching.GearPushVelocityBonusKmh,
+            PitcherGear.Coast => -pitching.GearCoastVelocityPenaltyKmh,
+            _ => 0.0,
+        };
+        var cap = pitcher.BaseMaxVelocityKmh;
+        if (effective <= cap) return (effective, pitching.VelocityDropMeanKmh);
+        return (cap, Math.Max(0.0, pitching.VelocityDropMeanKmh - (effective - cap)));
+    }
+
     public static PitchPlan Select(
         PitcherAttributes pitcher,
         Field.StrikeZone zone,
@@ -150,15 +169,10 @@ public static class PitchSelection
         if (d.Edge is null && slot.Type == PitchType.Fastball)
             aimY += RideAimShiftM(slot.Power, catcherLead + (pitcherSense - 50) * pitching.PitcherSenseLeadWeight, zone, coeff);
 
-        // ② 毎球の球速サンプリング（§1.1d）: 最速（ギア補正込み）を天井に、平均−3〜5km/hの分布。
-        var ceiling = pitcher.MaxVelocityKmh + gear switch
-        {
-            PitcherGear.Push => pitching.GearPushVelocityBonusKmh,
-            PitcherGear.Coast => -pitching.GearCoastVelocityPenaltyKmh,
-            _ => 0.0,
-        };
+        // ② 毎球の球速サンプリング（§1.1d）: 表示の最速を天井に、平均−3〜5km/hの分布（上乗せは落ち幅を縮める・issue #2343）。
+        var (ceiling, dropMean) = VelocityCeiling(pitcher, gear, pitching);
         var drop = MathUtil.Clamp(
-            rng.NextGaussian(pitching.VelocityDropMeanKmh, pitching.VelocityDropSigmaKmh),
+            rng.NextGaussian(dropMean, pitching.VelocityDropSigmaKmh),
             0.0, pitching.VelocityDropMaxKmh);
         var rawVelo = ceiling - drop;
 
