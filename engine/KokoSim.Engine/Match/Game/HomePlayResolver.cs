@@ -467,10 +467,16 @@ public static class HomePlayResolver
 
     /// <summary>引き済みの逸れ（勝負に使った同じ1本, issue #859）が悪送球か。乱数を消費しない。</summary>
     public static bool IsWildThrow(int throwAccuracy, BaserunningCoefficients c, ThrowScatterModel.Scatter scatter)
+        => IsWildThrow(throwAccuracy, c.RelayThrowErrorBaseProb, c.RelayThrowErrorAccuracySlope, scatter);
+
+    /// <summary>
+    /// 送球の種類ごとの基準確率で、引き済みの逸れが悪送球かを決める（issue #2327・判断事項②B）。
+    /// 基準確率は送球精度50のときの値、精度1あたり <paramref name="accuracySlope"/> だけ下がる。≤0 なら常に false。
+    /// </summary>
+    public static bool IsWildThrow(int throwAccuracy, double baseProb, double accuracySlope, ThrowScatterModel.Scatter scatter)
     {
-        if (c.RelayThrowErrorBaseProb <= 0.0) return false;
-        var prob = MathUtil.Clamp(
-            c.RelayThrowErrorBaseProb - (throwAccuracy - 50) * c.RelayThrowErrorAccuracySlope, 0.0, 1.0);
+        if (baseProb <= 0.0) return false;
+        var prob = MathUtil.Clamp(baseProb - (throwAccuracy - 50) * accuracySlope, 0.0, 1.0);
         var sigmaCm = ThrowScatterModel.SigmaCmForAccuracy(throwAccuracy);
         var thresholdCm = ThrowScatterModel.WildThresholdCmForProbability(sigmaCm, prob);
         return ThrowScatterModel.IsWild(scatter, thresholdCm);

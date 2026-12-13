@@ -2292,6 +2292,10 @@ public static class GameEngine
             // 外野ゴロ（issue #1130）: 落ちたフライの単打で、待った一塁走者が二塁で封殺された＝打者に安打は付かない
             // （フォースアウトが成立した打球は安打にしない・公認野球規則 9.05(b)）。記録上は野選の凡打として扱う。
             // 走塁の解決は済んでいる＝ここから下の数え方（打者アウトの有無・成績・記録）だけが変わる。
+            // 走塁中の悪送球（issue #2327）: 送球が逸れて走者が進んだら、送球者に失策を1つずつ付ける（打者の記録は安打のまま＝判断事項①A）。
+            // 記録は打席の締め（FinishPlateAppearance）でまとめて行う＝打席の記録と分析の記録にも同じ数が載る。
+            var throwErrors = runnerMoves.Where(m => m.WildThrowBy is not null)
+                .Select(m => m.WildThrowBy!.Value).ToArray();
             var outfieldForceOut = res.Result == PlateAppearanceResult.Single && batterSafeOnFc;
             var paResult = outfieldForceOut ? PlateAppearanceResult.InPlayOut : res.Result;
             var homeOuts = baseOuts.Home; // 本塁クロスプレー憤死（統計参考値）
@@ -2834,7 +2838,7 @@ public static class GameEngine
                 pitcherRuns: ownRunsThisPa,
                 play: res.Play, rbi: rbiRuns,
                 intentionalWalk: defTactics.IntentionalWalk || force == Debugging.ForcedOutcome.IntentionalWalk,
-                changes: paChanges);
+                changes: paChanges, throwErrors: throwErrors);
             // 敬遠（design-14 P1-3・設計書15 Phase D-2a）: 統一ステッパ経由でも、四球の内訳として別記録する。
             if (defTactics.IntentionalWalk) offense.IntentionalWalkCount++;
 
@@ -3167,8 +3171,18 @@ public static class GameEngine
         int? pitcherRuns = null,
         int? rbi = null,
         bool intentionalWalk = false,
-        IReadOnlyList<MidPlateAppearanceChange>? changes = null)
+        IReadOnlyList<MidPlateAppearanceChange>? changes = null,
+        IReadOnlyList<Match.Field.FieldPosition>? throwErrors = null)
     {
+        // 走塁中の悪送球の失策（issue #2327）: 送球者の守備位置ごとに1つ。
+        var throwErrorLines = new List<ThrowErrorRecord>();
+        if (throwErrors is not null)
+            foreach (var role in throwErrors)
+            {
+                var thrower = defense.PlayerAtPosition(role);
+                defense.RecordFieldingError(thrower, role);
+                throwErrorLines.Add(new ThrowErrorRecord(role, thrower?.SourceId));
+            }
         // 打球の処理の帰属（FieldedBy と同じ規則: 失策では失策を犯した野手）。
         var fieldedBy = play?.ErrorFielderRole ?? play?.FielderRole;
         if (result.IsHit()) offense.AddHit();
@@ -3220,6 +3234,8 @@ public static class GameEngine
         {
             // 投法の写し（3D の腕の振り・issue #1974）。判定・乱数順・digest不変。
             PitcherStyle = pitcher.Pitching.Style,
+            // 走塁中の悪送球の失策（issue #2327）。
+            ThrowErrors = throwErrorLines,
             // 分析用の写し（設計書24 §9・issue #1908）。
             LandingX = play?.LandingX,
             LandingZ = play?.LandingZ,
