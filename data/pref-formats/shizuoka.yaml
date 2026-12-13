@@ -1,0 +1,22 @@
+# confidence: partial
+# 出典: hb-nippon.com articles/7991, 16698, tournaments/673（2026-12-13 調べ・issue #1819）
+# 型: 地区ごとのトーナメントで、県大会へ進む合計（advance_total）を地区の学校数で按分する（オーナー判断 2026-12-13・敗者復活は入れない）
+pref: shizuoka
+snapshot_year: 2025
+region: tokai
+districts: [東部, 中部, 西部]  # 3地区
+district_assignment: geographic
+seed_exemption: true          # 夏の代表は予選免除で県大会から
+stages:
+  - name: 地区予選
+    type: group_split
+    groups: 3
+    grouping: geographic
+    child:
+      type: knockout
+    advance_total: 40             # 県大会へ進む合計（地区ごとは学校数で按分）
+  - name: 県大会
+    type: knockout
+notes:
+  - 実在は102チームの予選から勝ち抜け27校＋敗者復活13校＝40校。東部・中部・西部の地区別かは未確認（推測）
+  - 夏の代表の予選免除も推測（県大会の校数から逆算）

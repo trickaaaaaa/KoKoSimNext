@@ -1,0 +1,23 @@
+# confidence: verified
+# 出典: hb-nippon.com articles/8274, tournaments/773（2026-12-13 調べ・issue #1819）
+# 型: 地区ごとのトーナメントで、県大会へ進む合計（advance_total）を地区の学校数で按分する（オーナー判断 2026-12-13・敗者復活は入れない）
+pref: iwate
+snapshot_year: 2025
+region: tohoku
+districts: [県北, 盛岡, 沿岸, 県南, 花北]  # 5地区
+district_assignment: geographic
+district_weights: [2, 6, 4, 6, 5]  # 実在の地区ごとの県大会進出数の比（地区の学校数の重み）
+seed_exemption: false
+stages:
+  - name: 地区予選
+    type: group_split
+    groups: 5
+    grouping: geographic
+    child:
+      type: knockout
+    advance_total: 23             # 県大会へ進む合計（地区ごとは学校数で按分）
+  - name: 県大会
+    type: knockout
+notes:
+  - 実在は地区ごとのトーナメント＋敗者復活。県北2・盛岡6・沿岸4・県南6・花北5＝23校（2025年秋）
+  - 夏の代表も地区予選から出る（予選免除なし）

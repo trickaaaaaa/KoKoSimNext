@@ -1,0 +1,22 @@
+# confidence: verified
+# 出典: hb-nippon.com articles/8438, 16887（2026-12-13 調べ・issue #1819）
+# 型: 地区ごとのトーナメントで、県大会へ進む合計（advance_total）を地区の学校数で按分する（オーナー判断 2026-12-13・敗者復活は入れない）
+pref: saitama
+snapshot_year: 2025
+region: kanto
+districts: [東部, 西部, 南部, 北部]  # 4地区
+district_assignment: geographic
+district_weights: [10, 10, 12, 8]  # 実在の地区ごとの県大会進出数の比（地区の学校数の重み）
+seed_exemption: false
+stages:
+  - name: 地区予選
+    type: group_split
+    groups: 4
+    grouping: geographic
+    child:
+      type: knockout
+    advance_total: 40             # 県大会へ進む合計（地区ごとは学校数で按分）
+  - name: 県大会
+    type: knockout
+notes:
+  - ブロック別トーナメントのブロック優勝が県大会へ。東部10・西部10・南部12・北部8＝40校（2025年秋）

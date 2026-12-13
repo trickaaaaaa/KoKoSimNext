@@ -72,6 +72,7 @@ public static class PrefFormatLoader
         public string Grouping { get; set; } = "geographic";
         public ChildDto? Child { get; set; }
         public int? AdvancePerGroup { get; set; }
+        public int? AdvanceTotal { get; set; }
         public LoserBracketDto? LoserBracket { get; set; }
         public int? Entries { get; set; }
 
@@ -84,6 +85,7 @@ public static class PrefFormatLoader
             Grouping = Grouping == "draw" ? GroupingMode.Draw : GroupingMode.Geographic,
             Child = Child is null ? null : new ChildStage(ParseStage(Child.Type), Child.TeamsPerGroup, Child.Advance),
             AdvancePerGroup = AdvancePerGroup,
+            AdvanceTotal = AdvanceTotal,
             LoserBracket = LoserBracket is null ? null : new LoserBracketRule(LoserBracket.Enabled, LoserBracket.Advance),
             Entries = Entries,
         };

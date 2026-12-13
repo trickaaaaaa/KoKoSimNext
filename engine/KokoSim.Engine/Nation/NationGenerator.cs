@@ -237,9 +237,11 @@ public static class NationGenerator
         var styleIntensityRoll = styleRng.NextDouble();
 
         // 県内地区（地理固定割の県のみ）。独立ストリーム(Fork)で均等抽選＝他の生成列を乱さない。
-        int? districtId = districtCount > 0
-            ? PickDistrict(rng.Fork(0xD157_0000UL ^ (ulong)id), districtCount, districtWeights)
-            : null;
+        // 東京は夏の東東京・西東京（学校Idの偶奇・SummerRegions.SplitOf）と同じ割り方にする＝秋・春の地区予選の東西と
+        // 夏の区画が一致する（issue #1819）。乱数を引かないので他の生成列は変わらない。
+        int? districtId = districtCount <= 0 ? null
+            : prefId == SummerRegions.TokyoId && districtCount == 2 ? id % 2
+            : PickDistrict(rng.Fork(0xD157_0000UL ^ (ulong)id), districtCount, districtWeights);
 
         // 監督傾向（issue #55, 決定3: 傾向なし55% / 1個35% / 2個10%）。校風と別軸で0〜2個重なる。
         // 独立ストリーム(Fork)で付与＝強さ・名声・校風・地区の生成列を1ビットも乱さない（全国統計テスト非破壊）。

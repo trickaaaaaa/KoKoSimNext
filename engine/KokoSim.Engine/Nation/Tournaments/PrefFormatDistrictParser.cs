@@ -30,8 +30,20 @@ public static class PrefFormatDistrictParser
     /// 食い違う県は名前を持たない扱い（空）＝表示側は番号で出す（issue #725）。</para>
     public sealed record AutumnDistrictRule(string Pref, int Districts, int AdvancePerDistrict, bool SeedExemption,
         IReadOnlyList<string>? Names = null, int TeamsPerBlock = 0, int AdvancePerBlock = 0,
-        IReadOnlyList<double>? Weights = null)
+        IReadOnlyList<double>? Weights = null, int? AdvanceTotal = null)
     {
+        /// <summary>
+        /// 地区 <paramref name="districtId"/> から県大会へ進む校数。<see cref="AdvanceTotal"/> があれば地区の学校数
+        /// <paramref name="districtSizes"/>（地区Id順）で按分し（<see cref="DistrictAdvance.Allocate"/>）、無ければ
+        /// <see cref="AdvancePerDistrict"/>（issue #1819）。
+        /// </summary>
+        public int AdvanceOf(int districtId, IReadOnlyList<int> districtSizes)
+        {
+            if (AdvanceTotal is not { } total) return AdvancePerDistrict;
+            var alloc = DistrictAdvance.Allocate(total, districtSizes);
+            return districtId >= 0 && districtId < alloc.Length ? alloc[districtId] : 0;
+        }
+
         /// <summary>地区予選が「地区の中のブロックごとのリーグ戦」か（神奈川・issue #772）。偽＝地区ごとの1トーナメント。</summary>
         public bool IsBlockLeague => TeamsPerBlock >= 2;
 
@@ -59,6 +71,7 @@ public static class PrefFormatDistrictParser
         var seedExemption = false;
         var foundAdvance = 1;
         int? stageAdvance = null;
+        int? stageAdvanceTotal = null, foundAdvanceTotal = null;
 
         // stages: 配下のステージ1件ぶんの状態。ステージの区切り（"- " 始まり）で確定・リセットする。
         var inStages = false;
@@ -82,13 +95,14 @@ public static class PrefFormatDistrictParser
             {
                 found = g;
                 foundAdvance = System.Math.Max(1, stageAdvance ?? 1);
+                foundAdvanceTotal = stageAdvanceTotal;
                 if (childType == "round_robin" && childTeams is { } t && t >= 2)
                 {
                     foundTeamsPerBlock = t;
                     foundAdvancePerBlock = System.Math.Max(1, childAdvance ?? stageAdvance ?? 1);
                 }
             }
-            stageType = null; stageGrouping = null; stageGroups = null; stageAdvance = null;
+            stageType = null; stageGrouping = null; stageGroups = null; stageAdvance = null; stageAdvanceTotal = null;
             inChild = false; childType = null; childTeams = null; childAdvance = null;
         }
 
@@ -158,6 +172,9 @@ public static class PrefFormatDistrictParser
                 case "advance_per_group":
                     if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var adv)) stageAdvance = adv;
                     break;
+                case "advance_total":
+                    if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var at)) stageAdvanceTotal = at;
+                    break;
                 case "groups":
                     if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)) stageGroups = n;
                     break;
@@ -167,7 +184,7 @@ public static class PrefFormatDistrictParser
 
         return geographic
             ? new AutumnDistrictRule(pref, found, foundAdvance, seedExemption, names, foundTeamsPerBlock, foundAdvancePerBlock,
-                weights.Count == found && weights.All(w => w > 0) ? weights : null)
+                weights.Count == found && weights.All(w => w > 0) ? weights : null, foundAdvanceTotal)
             : new AutumnDistrictRule(pref, 0, 1, false);
     }
 

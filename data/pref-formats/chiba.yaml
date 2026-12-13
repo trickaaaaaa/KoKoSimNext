@@ -1,0 +1,21 @@
+# confidence: partial
+# 出典: hb-nippon.com articles/7080, 7899, 8246, 3916（2026-12-13 調べ・issue #1819）
+# 型: 地区ごとのトーナメントで、県大会へ進む合計（advance_total）を地区の学校数で按分する（オーナー判断 2026-12-13・敗者復活は入れない）
+pref: chiba
+snapshot_year: 2025
+region: kanto
+districts: [第1地区, 第2地区, 第3地区, 第4地区, 第5地区, 第6地区, 第7地区, 第8地区]  # 8地区
+district_assignment: geographic
+seed_exemption: true          # 夏の代表は予選免除で県大会から
+stages:
+  - name: 地区予選
+    type: group_split
+    groups: 8
+    grouping: geographic
+    child:
+      type: knockout
+    advance_total: 47             # 県大会へ進む合計（地区ごとは学校数で按分）
+  - name: 県大会
+    type: knockout
+notes:
+  - 実在の秋は27ブロック優勝＋敗者復活20校＝47校＋夏の代表。ゲームは春と同じ8地区の予選にそろえた（オーナー判断 2026-12-13）
