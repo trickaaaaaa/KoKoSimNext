@@ -293,6 +293,34 @@ namespace KokoSim.Unity.Shell
         /// <summary>春季大会に出る／辞退するを記録する（同じ年に選び直しても最後の選択が残る）。</summary>
         public void DecideSpring(bool enter) => SpringDeclinedYear = enter ? 0 : GameClock.YearIndex;
 
+        /// <summary>
+        /// 春季地区予選を免除されて春季県大会から出る学校ID（前年秋の県大会の上位・自校は <see cref="NationService.ManagerSchoolId"/>）と、
+        /// 使う年度（<see cref="GameClock.YearIndex"/>）。秋季県大会の順位が決まったときに次の年度ぶんを控える（issue #1819）。セーブに載る。
+        /// </summary>
+        public IReadOnlyList<int> SpringExemptIds { get; private set; } = Array.Empty<int>();
+        public int SpringExemptYear { get; private set; }
+
+        /// <summary>今年度の春季地区予選の免除校（年度が違う控えは空）。</summary>
+        public IReadOnlyList<int> SpringExemptIdsThisYear
+            => SpringExemptYear == GameClock.YearIndex ? SpringExemptIds : Array.Empty<int>();
+
+        /// <summary>秋季県大会の順位から、翌年度の春季地区予選の免除校（上位 N 校・N は県の spring.exempt_autumn_top）を控える。</summary>
+        private void CaptureSpringExempt(IReadOnlyList<int> autumnPlacementIds)
+        {
+            var top = DistrictPlanProvider.SpringExemptTopOf(NationService.PrefectureId);
+            SpringExemptIds = top > 0 && autumnPlacementIds != null
+                ? autumnPlacementIds.Take(top).ToList() : new List<int>();
+            SpringExemptYear = GameClock.YearIndex + 1;
+        }
+
+        /// <summary>自校が出場しなかった春季県大会（地区予選の進出圏外・issue #1819）を同期解決した順位を控える。</summary>
+        public void SetSpectatedSpringPlacement(IReadOnlyList<int> placementIds)
+        {
+            LastSpringPlacementIds = placementIds != null ? new List<int>(placementIds) : null;
+            if (LastSpringPlacementIds != null)
+                SetSpringSeedRanks(GameClock.YearIndex, SeedRanking.RanksFromPlacement(LastSpringPlacementIds));
+        }
+
         /// <summary>結束を直接動かす（合宿の夜の語らいなど、効果つきの結果。issue #1482）。</summary>
         public void AddCohesion(double delta)
             => CohesionDelta = Cohesion.ClampDelta(Cohesion.AfterEvent(CohesionDelta, delta));
@@ -736,6 +764,7 @@ namespace KokoSim.Unity.Shell
             LastAutumnPlacementIds = placementIds != null ? new List<int>(placementIds) : null;
             LastAutumnLossMargins = lossMargins;
             LastAutumnMatches = matches;
+            CaptureSpringExempt(LastAutumnPlacementIds);   // 翌春の地区予選の免除（issue #1819）
         }
 
         /// <summary>自校が出ず同期で解いた秋季県大会の全カード（issue #1865）。県大会が地区大会を兼ねる地区（東京・北海道）で
@@ -1675,7 +1704,7 @@ namespace KokoSim.Unity.Shell
             }
             // 秋季地区予選の優勝校＝秋季県大会の自地区代表。自校の県が地区予選を持つ年だけここを通る
             // （持たない県は DistrictEntry を経由せず TournamentEntry.Enter が直接 Autumn を開くため）。
-            if (kind == TournamentKind.AutumnDistrict && runner is BlockLeagueRunner league)
+            if (kind is TournamentKind.AutumnDistrict or TournamentKind.SpringDistrict && runner is BlockLeagueRunner league)
             {
                 // ブロックリーグ戦（issue #772）: 優勝校は無い＝各ブロックの上位校がそのまま県大会へ。
                 // 「地区予選が消化された」印として LastDistrictChampionId には第1ブロックの1位を入れる
@@ -1684,14 +1713,18 @@ namespace KokoSim.Unity.Shell
                 LastDistrictQualifierIds = q;
                 LastDistrictChampionId = q.Count > 0 ? q[0] : (int?)null;
             }
-            else if (kind == TournamentKind.AutumnDistrict)
+            else if (kind is TournamentKind.AutumnDistrict or TournamentKind.SpringDistrict)
             {
                 LastDistrictChampionId = champion?.Id;
-                // 自地区の県大会進出校＝トーナメント順位の上位N校（issue #688）。N は YAML の advance_per_group。
+                // 自地区の県大会進出校＝トーナメント順位の上位N校（issue #688）。N は YAML の advance_per_group／advance_total。
                 var byId = (System.Func<int, School>)(id => id == NationService.ManagerSchoolId
                     ? NationService.ManagerSchool() : NationService.SchoolById(id));
+                var myDistrict = NationService.DistrictId ?? 0;
+                var take = kind == TournamentKind.SpringDistrict
+                    ? DistrictPlanProvider.SpringAdvanceForDistrict(NationService.PrefectureId, myDistrict, SpringExemptIdsThisYear.ToHashSet())
+                    : DistrictPlanProvider.AdvanceForDistrict(NationService.PrefectureId, myDistrict);
                 LastDistrictQualifierIds = KnockoutPlacement.FromMatches(matches, byId)
-                    .Take(DistrictPlanProvider.AdvanceForDistrict(NationService.PrefectureId, NationService.DistrictId ?? 0))
+                    .Take(take)
                     .Select(s => s.Id).ToList();
             }
             // 秋季県大会の順位＝地区大会の出場枠判定の材料。夏と違い優勝校だけでは足りない
@@ -1704,6 +1737,7 @@ namespace KokoSim.Unity.Shell
                     .Select(s => s.Id).ToList();
                 LastAutumnLossMargins = KnockoutPlacement.LossMargins(matches);
                 LastAutumnMatches = null;   // 自校が対話で戦った＝成績は今大会スコープにある（#1865）
+                CaptureSpringExempt(LastAutumnPlacementIds);   // 翌春の地区予選の免除（issue #1819）
             }
             // 地区大会の優勝校＝自地区の明治神宮大会代表。自校が地区大会に出場した年だけここを通る
             // （出場しなかった年は RegionalEntry が同期解決した結果を JinguEntry へ直接渡す）。
@@ -1729,7 +1763,7 @@ namespace KokoSim.Unity.Shell
             // （個人成績は Stats.FoldMatch 側で別途積まれるので、ここで捨てても打率等は失われない）。
             var managerPlayed = false;
             foreach (var m in matches) if (m.ManagerInvolved) { managerPlayed = true; break; }
-            if (managerPlayed && kind != TournamentKind.AutumnDistrict && !isRegionalPlayoff)
+            if (managerPlayed && kind != TournamentKind.AutumnDistrict && kind != TournamentKind.SpringDistrict && !isRegionalPlayoff)
                 // 当時の本拠県を行へ焼く（issue #1112）。転任で県を跨いでも、歴代大会結果の大会名は
                 // 「いまの本拠県」で書き換わらない。
                 History.Fold(matches, kind, year, NationService.ManagerSchoolId, champion, NationService.PrefectureId);
@@ -1947,6 +1981,8 @@ namespace KokoSim.Unity.Shell
             s.SummerCampCostFixed = CampCosts.Summer ?? 0;   // 0＝未決定（issue #2294）
             s.WinterCampCostFixed = CampCosts.Winter ?? 0;
             s.SpringDeclinedYear = SpringDeclinedYear;
+            s.SpringExemptIds = new List<int>(SpringExemptIds);
+            s.SpringExemptYear = SpringExemptYear;
             s.MatchInjurySeq = _matchInjurySeq;
             s.BigStageSeq = _bigStageSeq;
         }
@@ -2037,6 +2073,8 @@ namespace KokoSim.Unity.Shell
             CampCosts = new CampCosts(s.SummerCampCostFixed > 0 ? s.SummerCampCostFixed : (double?)null,
                 s.WinterCampCostFixed > 0 ? s.WinterCampCostFixed : (double?)null);   // 会話で決まった合宿費（issue #2294）
             SpringDeclinedYear = s.SpringDeclinedYear;   // 同上（issue #1813）
+            SpringExemptIds = s.SpringExemptIds != null ? new List<int>(s.SpringExemptIds) : new List<int>();   // issue #1819
+            SpringExemptYear = s.SpringExemptYear;
             _matchInjurySeq = s.MatchInjurySeq;   // 同上（試合ごとの乱数の連番・issue #1249）
             _bigStageSeq = s.BigStageSeq;
             PendingSenbatsuFieldIds = s.PendingSenbatsuFieldIds != null
@@ -2145,6 +2183,8 @@ namespace KokoSim.Unity.Shell
             // 出場確認の会話の代わりに見送りの知らせ（data/events.yaml の spring_first_year_skip）が出る。夏はノーシード。
             // ロードではセーブの値で上書きされる。
             SpringDeclinedYear = 1;
+            SpringExemptIds = Array.Empty<int>();
+            SpringExemptYear = 0;
             ClearTransient();
         }
 

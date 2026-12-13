@@ -103,7 +103,8 @@ public static class AnalyticsSplits
     /// <summary>G6 地方大会（県・地区の大会）。</summary>
     public static readonly AnalyticsSplit LocalTournament = new("G6", "地方大会",
         game: (_, g) => g.Header.Kind is TournamentKind.Summer or TournamentKind.AutumnDistrict or TournamentKind.Autumn
-            or TournamentKind.Regional or TournamentKind.Spring or TournamentKind.SpringRegional);
+            or TournamentKind.Regional or TournamentKind.Spring or TournamentKind.SpringRegional
+            or TournamentKind.SpringDistrict);
 
     /// <summary>G7 全国大会。</summary>
     public static readonly AnalyticsSplit NationalTournament = new("G7", "全国大会",

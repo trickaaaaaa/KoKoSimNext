@@ -190,11 +190,13 @@ public sealed class SpringEntryTests
     }
 
     [Fact]
-    public void IsSpring_CoversPrefectureAndRegionalOnly()
+    public void IsSpring_CoversPrefectureRegionalAndDistrictOnly()
     {
         Assert.True(TournamentKindNames.IsSpring(TournamentKind.Spring));
         Assert.True(TournamentKindNames.IsSpring(TournamentKind.SpringRegional));
-        foreach (var k in System.Enum.GetValues<TournamentKind>().Where(k => k is not (TournamentKind.Spring or TournamentKind.SpringRegional)))
+        Assert.True(TournamentKindNames.IsSpring(TournamentKind.SpringDistrict));   // 春季地区予選（issue #1819）
+        foreach (var k in System.Enum.GetValues<TournamentKind>()
+                     .Where(k => k is not (TournamentKind.Spring or TournamentKind.SpringRegional or TournamentKind.SpringDistrict)))
             Assert.False(TournamentKindNames.IsSpring(k), k.ToString());
     }
 

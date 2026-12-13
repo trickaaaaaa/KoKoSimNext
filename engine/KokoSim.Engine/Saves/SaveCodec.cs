@@ -177,6 +177,8 @@ public static class SaveCodec
             .Add("summerCampCostFixed", s.SummerCampCostFixed)
             .Add("winterCampCostFixed", s.WinterCampCostFixed)
             .Add("springDeclinedYear", s.SpringDeclinedYear)
+            .Add("springExemptIds", IntsToJson(s.SpringExemptIds))
+            .Add("springExemptYear", s.SpringExemptYear)
             .Add("managerPostings", ManagerPostingSaves.ClosedToJson(s.ManagerPostings))
             .Add("managerPostingStartYearIndex", s.ManagerPostingStartYearIndex)
             .Add("managerPostingBaselineWins", s.ManagerPostingBaselineWins)
@@ -862,6 +864,9 @@ public static class SaveCodec
             WinterCampCostFixed = root.Has("winterCampCostFixed") ? root.Double("winterCampCostFixed") : 0,
             // 春季大会の辞退は #1813 で追加（版数は上げない）。キーが無いセーブは「辞退していない」＝0。
             SpringDeclinedYear = root.Has("springDeclinedYear") ? root.Int("springDeclinedYear") : 0,
+            // 春季地区予選の免除（issue #1819・版数は上げない）。キーが無いセーブは免除なし。
+            SpringExemptIds = root.Has("springExemptIds") ? IntsFromJson(root.Arr("springExemptIds")) : new List<int>(),
+            SpringExemptYear = root.Has("springExemptYear") ? root.Int("springExemptYear") : 0,
             // 監督の赴任履歴は v32 で追加。Migrate が旧セーブへ空配列/0を補うので素直に読む。
             ManagerPostings = ManagerPostingSaves.ClosedFromJson(root.Arr("managerPostings")),
             ManagerPostingStartYearIndex = root.Int("managerPostingStartYearIndex"),

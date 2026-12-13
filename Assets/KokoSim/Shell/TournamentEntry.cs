@@ -50,11 +50,22 @@ namespace KokoSim.Unity.Shell
             // DistrictPlanProvider.AutumnDistrictsOf は東京の夏2択を混ぜない＝東京の秋はいきなり県大会のまま。
             var autumnDistricts = kind == TournamentKind.Autumn
                 ? DistrictPlanProvider.AutumnDistrictsOf(manager.PrefectureId) : 0;
-            var actualKind = autumnDistricts > 0 ? TournamentKind.AutumnDistrict : kind;
+            // 春も地区予選のある県は春季地区予選から始める（issue #1819）。前年秋の上位校は予選を免除されて春季県大会から出る。
+            // 自校が免除された年は地区予選を戦わない＝全地区を集計モデルで解いて、そのまま春季県大会に入る。
+            var springDistricts = kind == TournamentKind.Spring
+                ? DistrictPlanProvider.SpringDistrictsOf(manager.PrefectureId) : 0;
+            var springExempt = springDistricts > 0
+                ? GameSession.Current.SpringExemptIdsThisYear.ToHashSet() : new HashSet<int>();
+            var managerExemptInSpring = springDistricts > 0 && springExempt.Contains(manager.Id);
+            var actualKind = autumnDistricts > 0 ? TournamentKind.AutumnDistrict
+                : springDistricts > 0 && !managerExemptInSpring ? TournamentKind.SpringDistrict
+                : kind;
+            var isDistrict = actualKind is TournamentKind.AutumnDistrict or TournamentKind.SpringDistrict;
 
-            var field = actualKind == TournamentKind.AutumnDistrict
-                ? BuildDistrictField(manager, manager.DistrictId ?? 0)
+            var field = isDistrict ? BuildDistrictField(manager, manager.DistrictId ?? 0, springExempt)
+                : managerExemptInSpring ? DistrictEntry.SpringFieldWhenManagerExempt(GameClock.YearIndex)
                 : BuildField(manager, region);
+            if (managerExemptInSpring && field.All(s => s.Id != manager.Id)) field.Insert(0, manager);
             var yearIndex = GameClock.YearIndex;
             var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
             // 大会シードは母種（プレイ毎に変動）＋年・種別で導出。同じ母種なら完全再現される（決定論は維持）。
@@ -76,7 +87,7 @@ namespace KokoSim.Unity.Shell
             // 自校の一戦は詳細試合エンジンで解決（PlayerMatchResolver）。自県の裏試合は homeBg でフルシム。
             // 秋季地区予選がブロックリーグ戦の県（神奈川・issue #772）は、地区を夏の順位でシード分散した
             // 少数校ブロックに分けて総当たりする（同じ口＝ITournamentRunner で Shell は同じ手順で進める）。
-            ITournamentRunner runner = actualKind == TournamentKind.AutumnDistrict
+            ITournamentRunner runner = isDistrict
                                        && DistrictPlanProvider.IsBlockLeagueOf(manager.PrefectureId)
                 ? new BlockLeagueRunner(DistrictEntry.DrawBlocks(field, manager.PrefectureId, seed, PlayerDrawSalt), manager,
                     DistrictPlanProvider.AdvancePerBlockOf(manager.PrefectureId), NationCoeff,
@@ -110,7 +121,7 @@ namespace KokoSim.Unity.Shell
 
             // 秋季地区予選なら、同じ県の他地区も自校の地区予選を遊んでいる間に背景でフルシムしておく
             // （勝ち上がってきた相手校の選手成績を積むため・issue #1106）。成績は地区予選の後始末で1回だけ積む。
-            if (actualKind == TournamentKind.AutumnDistrict) DistrictEntry.StartOtherDistrictSim();
+            if (isDistrict) DistrictEntry.StartOtherDistrictSim(spring: actualKind == TournamentKind.SpringDistrict);
         }
 
         /// <summary>
@@ -216,7 +227,7 @@ namespace KokoSim.Unity.Shell
             var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
             brains ??= new EnemyAiBrainFactory();
             if (kind is TournamentKind.Summer or TournamentKind.Autumn or TournamentKind.AutumnDistrict
-                or TournamentKind.Spring or TournamentKind.SpringRegional)
+                or TournamentKind.Spring or TournamentKind.SpringRegional or TournamentKind.SpringDistrict)
             {
                 var weatherCtx = new GameContext { Weather = WeatherModel.ForTournament(Schedule, kind) };   // Issue #803/#971
                 return new MemoizingBackgroundResolver(
@@ -226,7 +237,8 @@ namespace KokoSim.Unity.Shell
                         useRegionalStadiumTier: true, summerStadiums: kind == TournamentKind.Summer,
                         // 秋季地区予選は県の決勝球場を使わない（決定27・MatchStadium と同じ・issue #1020）
                         // 春季地区大会も県の決勝球場を使わない（開催県を持たない・MatchStadium と同じ・issue #1814）
-                        prefectureFinalStadiums: kind != TournamentKind.AutumnDistrict && kind != TournamentKind.SpringRegional,
+                        prefectureFinalStadiums: kind != TournamentKind.AutumnDistrict && kind != TournamentKind.SpringRegional
+                            && kind != TournamentKind.SpringDistrict,
                         // 自県の上位ティア校の試合は再生データを残す（issue #1580）
                         replays: new MatchReplayCollector(kind, yearIndex)));
             }
@@ -296,6 +308,7 @@ namespace KokoSim.Unity.Shell
             // 秋季地区予選の途中で復帰したときは、他地区の背景フルシムも回し直す（結果はセーブに載らない。
             // 成績はまだ積んでいない＝回し直しても二重計上にならない・issue #1106）。
             if (t.Kind == TournamentKind.AutumnDistrict) DistrictEntry.StartOtherDistrictSim();
+            if (t.Kind == TournamentKind.SpringDistrict) DistrictEntry.StartOtherDistrictSim(spring: true);   // issue #1819
 
             if (t.Kind == TournamentKind.AutumnDistrict || t.Kind == TournamentKind.Autumn
                 || t.Kind == TournamentKind.Regional || t.Kind == TournamentKind.Jingu)
@@ -348,6 +361,13 @@ namespace KokoSim.Unity.Shell
             var pref = NationService.PrefectureId;
             if (kind == TournamentKind.Summer) return year + "年 " + KokoSim.Engine.Season.DisplayNames.Current.PrefSummerPrefix + PrefectureNames.ShortOf(pref) + "大会";
             if (kind == TournamentKind.Spring) return year + "年 春季" + PrefectureNames.JapaneseOf(pref) + "大会";
+            if (kind == TournamentKind.SpringDistrict)
+            {
+                // 自校が戦う地区を添える（例「春季埼玉県地区予選（東部地区）」・issue #1819）。
+                var sd = NationService.DistrictId ?? 0;
+                return year + "年 春季" + PrefectureNames.JapaneseOf(pref) + "地区予選"
+                    + "（" + DistrictPlanProvider.DistrictTitleName(pref, sd) + "）";
+            }
             if (kind == TournamentKind.AutumnDistrict)
             {
                 // 自校が戦う地区を添える（例「秋季神奈川県地区予選（湘南地区）」。issue #725）。
@@ -397,12 +417,13 @@ namespace KokoSim.Unity.Shell
         /// （<see cref="BuildField"/> の地区版）。地区は <see cref="NationGenerator"/> が
         /// <c>DistrictPlanProvider.Plan</c> の地区数から地理固定割で付与済み（設計書05 §2.2）。
         /// </summary>
-        private static List<School> BuildDistrictField(School manager, int districtId)
+        private static List<School> BuildDistrictField(School manager, int districtId, ICollection<int> exempt)
         {
             var field = new List<School> { manager };
             foreach (var s in NationService.PrefectureSchools)
             {
                 if (s.Id == manager.Id) continue;
+                if (exempt != null && exempt.Contains(s.Id)) continue;   // 春の予選免除（前年秋の上位・issue #1819）
                 if (s.DistrictId == districtId) field.Add(s);
             }
             return field;

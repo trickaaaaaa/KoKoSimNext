@@ -47,7 +47,7 @@ namespace KokoSim.Unity.Shell
             TournamentKind.SenbatsuKoshien => KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "選考発表まで",
             TournamentKind.Regional => "地区大会まで",
             TournamentKind.Jingu => KokoSim.Engine.Season.DisplayNames.Current.JinguShort + "まで",
-            TournamentKind.Spring => "春季大会まで",
+            TournamentKind.Spring or TournamentKind.SpringDistrict => "春季大会まで",
             TournamentKind.SpringRegional => "春季地区大会まで",
             _ => "秋大会まで",
         };
@@ -79,7 +79,7 @@ namespace KokoSim.Unity.Shell
                 TournamentKind.SenbatsuKoshien => names.Senbatsu + "選考発表",
                 TournamentKind.Regional => "地区大会",
                 TournamentKind.Jingu => names.JinguShort,
-                TournamentKind.Spring => "春季大会" + pref,
+                TournamentKind.Spring or TournamentKind.SpringDistrict => "春季大会" + pref,
                 TournamentKind.SpringRegional => "春季地区大会",
                 _ => "秋季大会" + pref,
             };
