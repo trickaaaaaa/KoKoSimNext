@@ -138,6 +138,9 @@ public sealed class InfieldBodyReachTests
                 // 処理野手から数m離れた所に移ってから拾い直す＝体と球が離れることが絵の本旨（弾いた）。
                 // 「処理点は体の届く所」という本テストの前提（通常の内野ゴロ処理）とは別の物理なので除外する。
                 if (e.Timeline.FumbledCatch) continue;
+                // 送球が悪送球になった打席（issue #2327 A2・併殺の転送など）は、抜けた送球の転がりが打球の最後の区間に見える＝
+                // 打球の処理点ではないので除外する。
+                if (e.Timeline.Ball.Any(b => b.MissedBy is not null)) continue;
                 // 外野ゴロ（issue #1130）: 落ちたフライを拾って二塁で封殺した凡打＝空中の捕球ではない（拾って勢いで運ぶ絵）。
                 if (fly && e.Timeline.Ball.Any(b => b.Kind == BallSegmentKind.Roll)) continue;
                 if (e.FieldedBy is not { } role) continue;
