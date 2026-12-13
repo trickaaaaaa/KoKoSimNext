@@ -423,10 +423,11 @@ public sealed class TournamentRunner : ITournamentRunner
         Action<int, int, GameResult>? onBackgroundMatch = null,
         bool thirdPlaceMatch = false,
         IReadOnlyDictionary<int, int>? springRanks = null,
-        ulong drawSalt = 0UL)
+        ulong drawSalt = 0UL,
+        RegionalDrawPlan? regionalDraw = null)
         : this(entrants, ManagerIdIn(entrants, manager), coeff, rng, schedule, title,
                playerResolver, backgroundResolver, isNationalTournament, onBackgroundMatch, thirdPlaceMatch, springRanks,
-               drawSalt)
+               drawSalt, regionalDraw)
     {
     }
 
@@ -461,12 +462,13 @@ public sealed class TournamentRunner : ITournamentRunner
         IBackgroundMatchResolver? backgroundResolver = null,
         bool isNationalTournament = false,
         Action<int, int, GameResult>? onBackgroundMatch = null,
-        bool thirdPlaceMatch = false)
+        bool thirdPlaceMatch = false,
+        RegionalDrawPlan? regionalDraw = null)
     {
         if (entrants.Count == 0) throw new ArgumentException("参加校が空です。");
         return new TournamentRunner(entrants, NoManagerId, coeff, rng, schedule, title,
             playerResolver: null, backgroundResolver, isNationalTournament, onBackgroundMatch, thirdPlaceMatch,
-            springRanks: null, drawSalt: 0UL);
+            springRanks: null, drawSalt: 0UL, regionalDraw: regionalDraw);
     }
 
     private TournamentRunner(
@@ -482,7 +484,8 @@ public sealed class TournamentRunner : ITournamentRunner
         Action<int, int, GameResult>? onBackgroundMatch,
         bool thirdPlaceMatch,
         IReadOnlyDictionary<int, int>? springRanks,
-        ulong drawSalt)
+        ulong drawSalt,
+        RegionalDrawPlan? regionalDraw)
     {
         _coeff = coeff;
         _rng = rng;
@@ -501,8 +504,11 @@ public sealed class TournamentRunner : ITournamentRunner
         // 夏の県大会だけ春の順位をシードの根拠に混ぜる（springRanks・issue #1816）。
         // 抽選の塩（drawSalt・issue #2251）は抽選の列にだけ混ぜる＝大会前のセーブからやり直すと表が変わるが、
         // 試合の列（_rng）は変えない。塩 0 は塩を入れる前と同じ表。観るだけの大会（Spectated）は常に 0。
-        _current = TournamentDraw.Arrange(
-            entrants, TournamentDraw.Salted(rng.Fork(TournamentDraw.DrawStreamId), drawSalt), springRanks: springRanks);
+        // 地区大会（issue #2332）は県大会の順位をもとにした決まりで組む＝同じ県・1位校どうしを初戦で当てない等。
+        var drawStream = TournamentDraw.Salted(rng.Fork(TournamentDraw.DrawStreamId), drawSalt);
+        _current = regionalDraw is not null
+            ? regionalDraw.Arrange(entrants, drawStream)
+            : TournamentDraw.Arrange(entrants, drawStream, springRanks: springRanks);
         _totalRounds = TournamentRecorder.RoundsRemaining(_current.Length);
         _fieldSize = _current.Count(x => x is not null);
 

@@ -45,6 +45,8 @@ public sealed record RegionalFormat
     public RegionalPlayoffRule? Playoff { get; init; }
     /// <summary>年→開催県。</summary>
     public IReadOnlyDictionary<int, string> HostByYear { get; init; } = new Dictionary<int, string>();
+    /// <summary>組み合わせ抽選の決まり（issue #2332・YAML の <c>draw:</c>）。書いていない地区は <see cref="RegionalDrawRule.Default"/>。</summary>
+    public RegionalDrawRule Draw { get; init; } = RegionalDrawRule.Default;
 
     /// <summary>その年は出場校決定戦で枠が決まる地区か。</summary>
     public bool PlayoffActive(int year) => Playoff is { } p && year >= p.FromYear;

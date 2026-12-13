@@ -20,43 +20,73 @@ regions:
     host_bonus_berths: 1
     host_by_year: { 2025: yamagata, 2026: aomori }
     champion_to_jingu: false
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。春は秋と同じ決まり（春は未調査）。実例から（初戦はすべて別の県どうし）→ 近畿の①②と同じ（オーナー判断 2026-12-13）
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
   - region: kanto                     # 17校＝8都県（東京を含む）各2＋開催県3（2025年 茨城・2026年 千葉）
     berths_per_pref: { ibaraki: 2, tochigi: 2, gunma: 2, saitama: 2, chiba: 2, tokyo: 2, kanagawa: 2, yamanashi: 2 }
     host_prefecture_bonus: true
     host_bonus_berths: 1
     host_by_year: { 2025: ibaraki, 2026: chiba }
     champion_to_jingu: false
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。春は秋と同じ決まり（春は未調査）。確定（開催県の1位校はスーパーシードで準々決勝から・ほかの1位校は他県の2位か3位と初戦）・同じ県は決勝まで当たらない（開催県以外・1記事）
+      host_champion_seeded: true
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
+      separate: ["same:final:except_host"]
   - region: hokushinetsu              # 8校＝各県の優勝校1＋開催県は4強の4校（2025年 新潟・2026年 長野）
     berths_per_pref: { niigata: 1, nagano: 1, toyama: 1, ishikawa: 1, fukui: 1 }
     host_prefecture_bonus: true
     host_bonus_berths: 3
     host_by_year: { 2025: niigata, 2026: nagano }
     champion_to_jingu: false
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。春は秋と同じ決まり（春は未調査）。実例から（1位校の初戦は他県の3位・同じ県の初戦なし）→ 近畿の①②と同じ（オーナー判断）
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
   - region: tokai                     # 8校＝各県2（開催県の追加枠なし。2025年 三重・2026年 愛知）
     berths_per_pref: { shizuoka: 2, aichi: 2, gifu: 2, mie: 2 }
     host_prefecture_bonus: false
     host_by_year: { 2025: mie, 2026: aichi }
     champion_to_jingu: false
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。春は秋と同じ決まり（春は未調査）。確定（各県1位校はシードで準々決勝から。1位校の初戦の相手は他県の2位・3位の勝者）・同じ県は実例から
+      champions_seeded: true
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
   - region: kinki                     # 8校＝各府県の優勝校1＋開催府県は3校（2024年 兵庫・2025年 奈良・2026年 京都）。春は隔年制でない
     berths_per_pref: { shiga: 1, kyoto: 1, osaka: 1, hyogo: 1, nara: 1, wakayama: 1 }
     host_prefecture_bonus: true
     host_bonus_berths: 2
     host_by_year: { 2024: hyogo, 2025: nara, 2026: kyoto }
     champion_to_jingu: false
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。春は秋と同じ決まり（春は未調査）。確定（①1位校どうし・②同じ府県は初戦で当たらない ③同じ府県の1位と2位は別の山）
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
+      separate: ["1-2:final"]
   - region: chugoku                   # 8校＝各県の優勝校1＋開催県は4強の4校（2024年 広島・2025年 岡山・2026年 島根）
     berths_per_pref: { tottori: 1, shimane: 1, okayama: 1, hiroshima: 1, yamaguchi: 1 }
     host_prefecture_bonus: true
     host_bonus_berths: 3
     host_by_year: { 2024: hiroshima, 2025: okayama, 2026: shimane }
     champion_to_jingu: false
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。春は秋と同じ決まり（春は未調査）。実例から（初戦はすべて別の県どうし）→ 近畿の①②と同じ（オーナー判断）
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
   - region: shikoku                   # 8校＝各県2（開催県の追加枠なし）
     berths_per_pref: { kagawa: 2, tokushima: 2, ehime: 2, kochi: 2 }
     host_prefecture_bonus: false
     champion_to_jingu: false
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。春は秋と同じ決まり（春は未調査）。確定（各県1位校はシードで準々決勝から。1回戦は別の県の2位と3位。同じ県の1位と2位は決勝まで、1位と3位は準決勝まで当たらない）
+      champions_seeded: true
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
+      separate: ["1-2:final", "1-3:semifinal"]
   - region: kyushu                    # 16校＝各県2（実際はセンバツ推薦＋福岡2＋他1で、開催県の枠で16校にそろえる＝上の注）
     berths_per_pref: { fukuoka: 2, saga: 2, nagasaki: 2, kumamoto: 2, oita: 2, miyazaki: 2, kagoshima: 2, okinawa: 2 }
     host_prefecture_bonus: false
     champion_to_jingu: false
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。春は秋と同じ決まり（春は未調査）。1位校どうしは確定・同じ県は実例から → 近畿の①②と同じ
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
   - region: hokkaido                  # 全道大会が最上位（地区大会を兼ねる）
     single_prefecture: true
     champion_to_jingu: false

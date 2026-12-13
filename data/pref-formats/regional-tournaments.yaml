@@ -8,11 +8,19 @@ regions:
     host_prefecture_bonus: false
     host_by_year: { 2025: iwate }
     champion_to_jingu: true
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。実例から（初戦はすべて別の県どうし）→ 近畿の①②と同じ（オーナー判断 2026-12-13）
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
   - region: kanto
     berths_per_pref: { ibaraki: 2, tochigi: 2, gunma: 2, saitama: 2, chiba: 2, kanagawa: 2, yamanashi: 2 }
     host_prefecture_bonus: true      # 開催県は3位校を追加（実質3）
     host_by_year: { 2025: yamanashi, 2026: gunma }
     champion_to_jingu: true
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。確定（開催県の1位校はスーパーシードで準々決勝から・ほかの1位校は他県の2位か3位と初戦）・同じ県は決勝まで当たらない（開催県以外・1記事）
+      host_champion_seeded: true
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
+      separate: ["same:final:except_host"]
   - region: tokyo                     # 都大会が地区大会を兼任
     single_prefecture: true
     champion_to_jingu: true
@@ -22,11 +30,18 @@ regions:
     host_prefecture_bonus: true       # 開催県+1
     host_by_year: { 2025: toyama }
     champion_to_jingu: true
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。実例から（1位校の初戦は他県の3位・同じ県の初戦なし）→ 近畿の①②と同じ（オーナー判断）
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
   - region: tokai
     berths_per_pref: { shizuoka: 3, aichi: 3, gifu: 3, mie: 3 }
     host_prefecture_bonus: false
     host_by_year: { 2025: aichi }
     champion_to_jingu: true
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。確定（各県1位校はシードで準々決勝から。1位校の初戦の相手は他県の2位・3位の勝者）・同じ県は実例から
+      champions_seeded: true
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
   - region: kinki
     fixed: { osaka: 3, hyogo: 3 }
     biennial_rotation:                # 2025年まで（滋賀・京都・奈良・和歌山の3/2の隔年入れ替え）
@@ -42,21 +57,36 @@ regions:
     notes:
       - 2026年秋から隔年制を廃止し、4府県の3位校どうし（抽選で2試合）の出場校決定戦に勝った2校が近畿大会へ進む（2026/10/10実施）。出典 https://ja.wikipedia.org/wiki/秋季近畿地区高等学校野球大会
       - 決定戦に負けた校は近畿大会に出られない（センバツ選考の地区順位にも入らない）
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。確定（①1位校どうし・②同じ府県は初戦で当たらない ③同じ府県の1位と2位は別の山）
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
+      separate: ["1-2:final"]
   - region: chugoku
     berths_per_pref: { tottori: 3, shimane: 3, okayama: 3, hiroshima: 3, yamaguchi: 3 }
     host_prefecture_bonus: true       # 開催県+1
     host_by_year: { 2025: yamaguchi }
     champion_to_jingu: true
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。実例から（初戦はすべて別の県どうし）→ 近畿の①②と同じ（オーナー判断）
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
   - region: shikoku
     berths_per_pref: { kagawa: 3, tokushima: 3, ehime: 3, kochi: 3 }
     host_prefecture_bonus: false
     host_by_year: { 2025: ehime, 2026: kagawa }
     champion_to_jingu: true
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。確定（各県1位校はシードで準々決勝から。1回戦は別の県の2位と3位。同じ県の1位と2位は決勝まで、1位と3位は準決勝まで当たらない）
+      champions_seeded: true
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
+      separate: ["1-2:final", "1-3:semifinal"]
   - region: kyushu
     berths_per_pref: { fukuoka: 2, saga: 2, nagasaki: 2, kumamoto: 2, oita: 2, miyazaki: 2, kagoshima: 2, okinawa: 2 }
     host_prefecture_bonus: false      # 2018年以降は開催県・福岡も2で固定
     host_by_year: { 2025: miyazaki, 2026: kumamoto }
     champion_to_jingu: true
+    draw:                             # 組み合わせ抽選の決まり（issue #2332）。1位校どうしは確定・同じ県は実例から → 近畿の①②と同じ
+      avoid_same_pref_first_match: true
+      avoid_champions_first_match: true
   - region: hokkaido                  # 全道大会が地区大会を兼任
     single_prefecture: true
     champion_to_jingu: true

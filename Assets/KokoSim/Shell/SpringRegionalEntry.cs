@@ -109,6 +109,10 @@ namespace KokoSim.Unity.Shell
         {
             var manager = RegionalEntry.ManagerSchool();
             var seed = TournamentEntry.TournamentSeed(TournamentKind.SpringRegional, yearIndex);
+            // 組み合わせは秋と同じ地区の決まりで抽選する（issue #2332・春の yaml の draw:）。出場校は県ごとに順位の順で並んでいる。
+            var drawFmt = RegionalFormatProvider.SpringFormatFor(NationService.PrefectureId);
+            var draw = drawFmt == null ? null
+                : RegionalDrawPlan.FromFieldOrder(drawFmt.Draw, field, drawFmt.HostFor(SeasonClock.SeasonBaseYear + (yearIndex - 1)));
             // 今大会スコープをリセットしてから積む（春季県大会の成績を「今大会」に残さない）。
             NationService.TournamentStats.StartTournament(TournamentKind.SpringRegional, yearIndex);
             var runner = new TournamentRunner(
@@ -117,7 +121,8 @@ namespace KokoSim.Unity.Shell
                 TournamentEntry.BackgroundResolverFor(TournamentKind.SpringRegional, yearIndex),
                 onBackgroundMatch: TournamentEntry.FoldBackgroundMatch,
                 thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.SpringRegional),
-                drawSalt: TournamentEntry.PlayerDrawSalt);
+                drawSalt: TournamentEntry.PlayerDrawSalt,
+                regionalDraw: draw);
             GameSession.Current.EnterTournament(TournamentKind.SpringRegional, title, runner, field);
             GameSession.Current.Year = yearIndex;
             return true;
