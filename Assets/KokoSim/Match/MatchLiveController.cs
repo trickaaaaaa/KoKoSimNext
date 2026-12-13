@@ -6307,6 +6307,9 @@ namespace KokoSim.Unity.Match
         /// <summary>スクショ用: 控え一覧の n 番目を選ぶ（行内プレビューを出す。issue #452）。</summary>
         public void PickSubstitutionCandidateForCapture(int index) => _subPanel?.PickCandidateForCapture(index);
 
+        /// <summary>スクショ用: 交代パネルの「元の投手」で守備に残す位置を選ぶ（#2330）。</summary>
+        public void PickSubstitutionStarterStayForCapture(KokoSim.Engine.Match.Field.FieldPosition pos) => _subPanel?.PickStarterStayForCapture(pos);
+
         /// <summary>スクショ用（issue #1728）: 控えの行にカーソルを乗せる／行から外す（隙間）／一覧の外へ出す。比較欄の右がホバーで替わるかの確認用。</summary>
         public void HoverSubstitutionCandidateForCapture(int index) => _subPanel?.HoverCandidateForCapture(index);
         public void HoverSubstitutionSlotForCapture(KokoSim.Engine.Match.Field.FieldPosition pos) => _subPanel?.HoverSlotForCapture(pos);

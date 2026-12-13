@@ -1244,6 +1244,24 @@ captures:
     attempts: 1
     window_calls: [OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(Pitcher), shot, ApplySubstitutionForCapture, shot, CancelSubstitutionForCapture]
 
+  # ── 元の投手を守備に残す（#2330・設計書09 §6.2b）。指⇄投：11-ui＝既定（退場）／12-ui＝左に残す／13-ui＝確定後。
+  #    野手⇄投：14-ui＝既定（DHが守る）／15-ui＝遊に残す（DHが退場）／16-ui＝確定後 ──
+  - id: starter-stays-2330
+    name: "交代パネル：DHの登板・野手の登板で、元の投手を守備に残す（#2330）"
+    scenario: dh-mound-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(Pitcher), shot, PickSubstitutionStarterStayForCapture(LeftField), shot, ApplySubstitutionForCapture, shot, CancelSubstitutionForCapture]
+
+  - id: starter-stays-fielder-2330
+    name: "交代パネル：野手を登板させ、元の投手をその守備位置に残す（#2330）"
+    scenario: dh-mound-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(Shortstop), shot, PickSubstitutionStarterStayForCapture(Shortstop), shot, ApplySubstitutionForCapture, shot, CancelSubstitutionForCapture]
+
   # ── 選手交代のポップアップのリデザイン（固定の配色・2人のカード・野手／投手のタブ・9列の守備適性） ──
   - id: substitution-redesign-defense
     name: "選手交代（守備）：未選択→退く選択→交代決定→投手タブ→継投→守備位置の入れ替え→確定後"

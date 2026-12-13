@@ -2184,6 +2184,24 @@ screens:
       - wait: 5
       - shot: 01-lineup-injury
 
+  - id: lineup-two-way-2330
+    name: "スタメン設定：DHありで先発投手を選び「指」の行を押すと投手兼DH（大谷ルール・#2330）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: NewTeamService.Skip()
+      - show: LineupSetting
+      - wait: 5
+      - click: "#lu-dh-on"
+      - wait: 2
+      - shot: 01-dh-on
+      - click: .lu-sp-card
+      - wait: 2
+      - shot: 02-sp-picked
+      - click: .lu-row[8]
+      - wait: 3
+      - shot: 03-two-way
+
   - id: hover-gap-no-flicker-1727
     name: "スタメン設定・メンバー設定：行から行へ動かす隙間で比較が既定の選手へ戻らない／一覧の外へ出ると戻る（#1727）"
     steps:

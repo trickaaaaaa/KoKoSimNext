@@ -261,6 +261,14 @@ namespace KokoSim.Unity.Match
             Render();
         }
 
+        /// <summary>スクショ用: 「元の投手」の選択で、守備に残す位置を選ぶ（null＝退場。#2330）。</summary>
+        public void PickStarterStayForCapture(FieldPosition? to)
+        {
+            if (!_open || _opt == null || _opt.IsOffense) return;
+            _convertTo = to;
+            Render();
+        }
+
         /// <summary>スクショ用: 控え一覧の n 番目を選ぶ（守備＝割当・攻撃＝代打/代走の控え）。</summary>
         public void PickCandidateForCapture(int index)
         {
