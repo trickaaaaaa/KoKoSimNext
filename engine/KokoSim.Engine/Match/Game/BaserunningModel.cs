@@ -510,7 +510,8 @@ public static class BaserunningModel
             var probeScene = isDouble ? HomeThrowScene.Double : HomeThrowScene.Single;
             if (!HomeSendDecision.ShouldSend(prob, currentOuts + extraOuts, h.Aggression, h.Tactics))
             {
-                HomeThrowProbe.Observe(probeScene, fromBase, sent: false, h.Situation, coeff, null); // 計測専用（#1862）
+                HomeThrowProbe.Observe(probeScene, fromBase, sent: false, h.Situation, coeff, null,
+                    runner, h.Field, currentOuts + extraOuts, prob, startDelay); // 計測専用（#1862・#2333）
                 return (HomeVerdict.Held, false, 0.0, null); // 自重（RNG消費なし）
             }
             if (homeOutTagCompleteAtSeconds is { } tagAt)
@@ -530,7 +531,8 @@ public static class BaserunningModel
             var (outcome, delay, scatter) = HomePlayResolver.ResolveWithWildThrowVerdict(
                 runner, fromBase, h.Situation, h.Field, coeff, HomePlayResolver.HomeParams(coeff), rng, startDelay);
             HomeThrowProbe.Observe(probeScene, fromBase, sent: true, h.Situation, coeff,
-                outThrowUsed ? HomePlayResolver.HomeThrowOutcome.Safe : outcome); // 計測専用（#1862）
+                outThrowUsed ? HomePlayResolver.HomeThrowOutcome.Safe : outcome,
+                runner, h.Field, currentOuts + extraOuts, prob, startDelay); // 計測専用（#1862・#2333）
             // 送球を他の塁（三塁等）で使い切っていれば本塁には球が無い＝従来どおり無条件生還（乱数の消費順も従来どおり）。
             if (outcome == HomePlayResolver.HomeThrowOutcome.Safe || outThrowUsed)
             {
@@ -1341,7 +1343,8 @@ public static class BaserunningModel
                     var tagCatchAt = hfly.Situation.BallFieldedAtSeconds;
                     var (tagOutcome, tagLate, tagScatter) = HomePlayResolver.TagUpResolveWithWildThrowVerdict(
                         r3, 3, hfly.Situation, hfly.Field, coeff, tagUp, rng);
-                    HomeThrowProbe.Observe(HomeThrowScene.TagUp, 3, sent: true, hfly.Situation, coeff, tagOutcome); // 計測専用（#1862）
+                    HomeThrowProbe.Observe(HomeThrowScene.TagUp, 3, sent: true, hfly.Situation, coeff, tagOutcome,
+                        r3, hfly.Field, currentOuts, prob, 0.0); // 計測専用（#1862・#2333）
                     if (tagOutcome != HomePlayResolver.HomeThrowOutcome.OutAtHome)
                     {
                         runs++;
@@ -1366,7 +1369,8 @@ public static class BaserunningModel
                 }
                 else
                 {
-                    HomeThrowProbe.Observe(HomeThrowScene.TagUp, 3, sent: false, hfly.Situation, coeff, null); // 計測専用（#1862）
+                    HomeThrowProbe.Observe(HomeThrowScene.TagUp, 3, sent: false, hfly.Situation, coeff, null,
+                        r3, hfly.Field, currentOuts, prob, 0.0); // 計測専用（#1862・#2333）
                 }
                 // 自重（浅いフライ）は三塁に残る（RNG非消費＝本塁レースの流儀, 不変条件#2）。
             }
