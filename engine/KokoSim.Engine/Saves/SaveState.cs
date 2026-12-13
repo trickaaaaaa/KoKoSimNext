@@ -499,6 +499,13 @@ public sealed class SaveState
     public int SpringDeclinedYear { get; set; }
 
     /// <summary>
+    /// 春季地区予選を免除されて春季県大会から出る学校ID（前年秋の県大会の上位・自校は -1・issue #1819）と、使う年度（YearIndex）。
+    /// 版数を上げずに追加（キーが無い旧セーブは空/0＝免除なし。秋をまたいで次の春に効くだけの値）。
+    /// </summary>
+    public List<int> SpringExemptIds { get; set; } = new();
+    public int SpringExemptYear { get; set; }
+
+    /// <summary>
     /// 退任済みの赴任履歴（issue #980・v32）。<see cref="ManagerPostingHistory.Closed"/>。
     /// 旧セーブは転任が一度も記録されていない＝空で補う。
     /// </summary>

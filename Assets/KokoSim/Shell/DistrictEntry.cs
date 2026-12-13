@@ -27,12 +27,15 @@ namespace KokoSim.Unity.Shell
         private static readonly NationCoefficients NationCoeff = new NationCoefficients();
         private const int ManagerSchoolId = -1;
 
-        /// <summary>秋季地区予選が終わった直後に呼ぶ。<b>地区予選以外・自校非対話モードなら何もしない</b>。</summary>
-        /// <returns>自校が秋季県大会に出場した（＝対話モードで入った）か。</returns>
+        /// <summary>秋季・春季地区予選が終わった直後に呼ぶ。<b>地区予選以外・自校非対話モードなら何もしない</b>。</summary>
+        /// <returns>自校が県大会に出場した（＝対話モードで入った）か。</returns>
         public static bool EnterAfterDistrictTournament(TournamentKind endedKind)
         {
-            if (endedKind != TournamentKind.AutumnDistrict) return false;
+            if (endedKind != TournamentKind.AutumnDistrict && endedKind != TournamentKind.SpringDistrict) return false;
             if (GameSession.Current.Mode != GameMode.Normal) return false;
+            // 春季地区予選（issue #1819）は春季県大会へ、秋季地区予選は秋季県大会へ。
+            var spring = endedKind == TournamentKind.SpringDistrict;
+            var prefKind = spring ? TournamentKind.Spring : TournamentKind.Autumn;
 
             // 自地区の残りブラケット（自校非関与の裏カード）が未消化なら待つ（KoshienEntry と同じ理由）。
             BracketFinishSim.EnsureCompleted();
@@ -42,25 +45,27 @@ namespace KokoSim.Unity.Shell
             if (myChampionId == null) return false;   // 異常系。地区予選を飛ばす。
 
             var prefectureId = NationService.PrefectureId;
-            var districtCount = DistrictPlanProvider.AutumnDistrictsOf(prefectureId);
+            var districtCount = spring
+                ? DistrictPlanProvider.SpringDistrictsOf(prefectureId) : DistrictPlanProvider.AutumnDistrictsOf(prefectureId);
             var yearIndex = GameClock.YearIndex;
             // 自地区の進出校。旧セーブ（v21以前）は一覧が無く優勝校1校だけが残っているのでそれを使う。
             var myQualifierIds = GameSession.Current.LastDistrictQualifierIds is { Count: > 0 } ids
                 ? ids : new[] { myChampionId.Value };
-            var otherDistricts = ResolveOtherDistricts(prefectureId, districtCount, yearIndex);
+            var otherDistricts = ResolveOtherDistricts(prefectureId, districtCount, yearIndex, spring);
             var field = CollectDistrictQualifiers(districtCount, myQualifierIds, otherDistricts);
-            AddSummerChampionSeed(field, prefectureId);
+            if (spring) AddSpringExempt(field);
+            else AddSummerChampionSeed(field, prefectureId);
             if (field.Count < 2)
             {
                 UnityEngine.Debug.LogWarning(
-                    $"[秋季地区予選] {PrefectureNames.JapaneseOf(prefectureId)}の秋季県大会出場校が "
+                    $"[{(spring ? "春季" : "秋季")}地区予選] {PrefectureNames.JapaneseOf(prefectureId)}の県大会出場校が "
                     + $"{field.Count} 校＝開催できない（地区代表が揃っていない）。");
                 return false;
             }
 
             var manager = ManagerSchool();
-            var title = TournamentEntry.TournamentTitle(TournamentKind.Autumn);
-            var seed = TournamentEntry.TournamentSeed(TournamentKind.Autumn, yearIndex);
+            var title = TournamentEntry.TournamentTitle(prefKind);
+            var seed = TournamentEntry.TournamentSeed(prefKind, yearIndex);
 
             // 自校が地区予選で県大会進出圏外だった年は出場しない（issue #688）。TournamentRunner は自校が
             // 出場校に居ないと投げるので、観るだけで県大会を同期解決し、その順位を地区大会の判定へ渡す。
@@ -68,12 +73,19 @@ namespace KokoSim.Unity.Shell
             {
                 var spectated = TournamentRunner.Spectated(
                     field, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule, title,
-                    thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.Autumn));
+                    thirdPlaceMatch: ThirdPlaceRule.AppliesTo(prefKind));
                 spectated.DrainBracketResolution();
                 var byId = field.ToDictionary(s => s.Id);
                 var spectatedMatches = spectated.BuildBracketView().Matches;
                 var placementIds = KnockoutPlacement.FromMatches(spectatedMatches, id => byId[id])
                     .Select(s => s.Id).ToList();
+                if (spring)
+                {
+                    // 春季県大会の順位を控えて、春季地区大会の判定へ（自校は出ていない＝出場枠に入らない）。
+                    GameSession.Current.SetSpectatedSpringPlacement(placementIds);
+                    SpringRegionalEntry.EnterAfterPrefectureTournament(TournamentKind.Spring);
+                    return false;
+                }
                 GameSession.Current.SetSpectatedAutumnPlacement(
                     placementIds, KnockoutPlacement.LossMargins(spectatedMatches), spectatedMatches);
                 // 通常の県大会の直後に走る地区大会以降の連鎖を、ここから直接起動する。
@@ -81,15 +93,15 @@ namespace KokoSim.Unity.Shell
                 return false;
             }
 
-            // 今大会スコープをリセットしてから積む（地区予選の成績を秋季県大会の「今大会」に残さない）。
-            NationService.TournamentStats.StartTournament(TournamentKind.Autumn, yearIndex);
+            // 今大会スコープをリセットしてから積む（地区予選の成績を県大会の「今大会」に残さない）。
+            NationService.TournamentStats.StartTournament(prefKind, yearIndex);
             var runner = new TournamentRunner(field, manager, NationCoeff, new Xoshiro256Random(seed),
                 TournamentEntry.Schedule, title, new PlayerMatchResolver(),
-                TournamentEntry.BackgroundResolverFor(TournamentKind.Autumn, yearIndex),
+                TournamentEntry.BackgroundResolverFor(prefKind, yearIndex),
                 onBackgroundMatch: TournamentEntry.FoldBackgroundMatch,
-                thirdPlaceMatch: ThirdPlaceRule.AppliesTo(TournamentKind.Autumn),
+                thirdPlaceMatch: ThirdPlaceRule.AppliesTo(prefKind),
                 drawSalt: TournamentEntry.PlayerDrawSalt);
-            GameSession.Current.EnterTournament(TournamentKind.Autumn, title, runner, field);
+            GameSession.Current.EnterTournament(prefKind, title, runner, field);
             GameSession.Current.Year = yearIndex;
             return true;
         }
@@ -132,6 +144,44 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>
+        /// 前年秋の上位校（春季地区予選の免除・issue #1819）を春季県大会の出場校に足す。地区予選の進出校に既に居れば足さない。
+        /// </summary>
+        private static void AddSpringExempt(List<School> field)
+        {
+            foreach (var id in GameSession.Current.SpringExemptIdsThisYear)
+            {
+                if (field.Any(s => s.Id == id)) continue;
+                var school = id == ManagerSchoolId ? ManagerSchool() : NationService.SchoolById(id);
+                if (school != null && school.PrefectureId == NationService.PrefectureId) field.Add(school);
+            }
+        }
+
+        /// <summary>
+        /// 自校が前年秋の上位で春季地区予選を免除された年（issue #1819）の、春季県大会の出場校。自校は地区予選を戦わないので、
+        /// 全地区の予選を集計モデルで一度に解き（フルシムだと大きい県で1分近く止まる）、進出校＋免除校（自校を含む）を返す。
+        /// 決定論（地区ごとに独立したシード）。
+        /// </summary>
+        public static List<School> SpringFieldWhenManagerExempt(int yearIndex)
+        {
+            var prefectureId = NationService.PrefectureId;
+            var districtCount = DistrictPlanProvider.SpringDistrictsOf(prefectureId);
+            var exempt = GameSession.Current.SpringExemptIdsThisYear.ToHashSet();
+            var field = new List<School>();
+            for (var d = 0; d < districtCount; d++)
+            {
+                var districtId = d;
+                var entrants = NationService.PrefectureSchools
+                    .Where(s => s.DistrictId == districtId && !exempt.Contains(s.Id)).ToList();
+                if (entrants.Count == 0) continue;
+                var advance = DistrictPlanProvider.SpringAdvanceForDistrict(prefectureId, districtId, exempt);
+                var rng = new Xoshiro256Random(DistrictSeed(prefectureId, districtId, yearIndex, spring: true));
+                field.AddRange(Knockout.Run(entrants, NationCoeff, rng).Top(advance));
+            }
+            AddSpringExempt(field);
+            return field;
+        }
+
+        /// <summary>
         /// 地区の出場校をブロックへ分ける（ブロックリーグ戦の県・issue #772）。夏の県大会の順位でシード分散し、
         /// 抽選は大会シードから Fork した専用ストリーム（進行体の乱数列とは別）。自校の地区（対話）と
         /// 他地区（<see cref="ResolveOtherDistrict"/>）が同じ規則で組む唯一の入口。
@@ -158,28 +208,32 @@ namespace KokoSim.Unity.Shell
         /// （<see cref="TournamentEntry.Enter"/> は EnterTournament の後、ロード復帰は RestoreTournament の後）で、
         /// <see cref="EnterAfterDistrictTournament"/> と同じ「Normal でなければ戻る」を置くと一度も起動せず、
         /// 県大会へ入る瞬間に全地区を同期で解く（神奈川で237試合・エディタ実測で約37秒止まる）ことになっていた（PR #1117 のレビュー）。</para></summary>
-        public static void StartOtherDistrictSim()
+        public static void StartOtherDistrictSim(bool spring = false)
         {
             var prefectureId = NationService.PrefectureId;
-            var districtCount = DistrictPlanProvider.AutumnDistrictsOf(prefectureId);
+            var districtCount = spring
+                ? DistrictPlanProvider.SpringDistrictsOf(prefectureId) : DistrictPlanProvider.AutumnDistrictsOf(prefectureId);
             if (districtCount <= 0) return;
             var yearIndex = GameClock.YearIndex;
             // ブラウザ版は起動時に弾道表を作らない（issue #2040）。他地区のフルシムが気温ごとに表を作って黙って止まらないよう、
-            // 先に同じ裏の仕事の列で秋の気温の範囲ぶんを1枚ずつ作る（作成済みなら何もしない）。
-            TrajectoryTableWarmup.QueueForWeather(WeatherModel.ForTournament(TournamentEntry.Schedule, TournamentKind.AutumnDistrict));
-            OtherDistrictBackgroundSim.Start(OtherDistrictKey(yearIndex),
-                BuildOtherDistrictJobs(prefectureId, districtCount, yearIndex));
+            // 先に同じ裏の仕事の列で気温の範囲ぶんを1枚ずつ作る（作成済みなら何もしない）。
+            TrajectoryTableWarmup.QueueForWeather(WeatherModel.ForTournament(TournamentEntry.Schedule, DistrictKind(spring)));
+            OtherDistrictBackgroundSim.Start(OtherDistrictKey(yearIndex, spring),
+                BuildOtherDistrictJobs(prefectureId, districtCount, yearIndex, spring));
         }
+
+        private static TournamentKind DistrictKind(bool spring)
+            => spring ? TournamentKind.SpringDistrict : TournamentKind.AutumnDistrict;
 
         /// <summary>他地区の結果（背景で解いた分）を揃える。背景が走っていなければここで始め、同期で解く（異常系の保険）。</summary>
         private static IReadOnlyDictionary<int, OtherDistrictResult> ResolveOtherDistricts(
-            int prefectureId, int districtCount, int yearIndex)
+            int prefectureId, int districtCount, int yearIndex, bool spring)
         {
-            if (!OtherDistrictBackgroundSim.IsFor(OtherDistrictKey(yearIndex))) StartOtherDistrictSim();
-            var results = OtherDistrictBackgroundSim.WaitForResults(OtherDistrictKey(yearIndex));
+            if (!OtherDistrictBackgroundSim.IsFor(OtherDistrictKey(yearIndex, spring))) StartOtherDistrictSim(spring);
+            var results = OtherDistrictBackgroundSim.WaitForResults(OtherDistrictKey(yearIndex, spring));
 
             // 解けなかった地区（背景の失敗）は同期で解き直す。決定論なので同じ結果になる。
-            var jobs = BuildOtherDistrictJobs(prefectureId, districtCount, yearIndex);
+            var jobs = BuildOtherDistrictJobs(prefectureId, districtCount, yearIndex, spring);
             if (jobs.Any(j => !results.ContainsKey(j.Key)))
             {
                 var filled = new Dictionary<int, OtherDistrictResult>(results);
@@ -193,28 +247,36 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>今年の他地区の背景フルシムがもう始まっているか（開発用の通し確認 DistrictFlowCheck が見る）。</summary>
         public static bool OtherDistrictSimStartedThisYear
-            => OtherDistrictBackgroundSim.IsFor(OtherDistrictKey(GameClock.YearIndex));
+            => OtherDistrictBackgroundSim.IsFor(OtherDistrictKey(GameClock.YearIndex, false));
 
-        private static ulong OtherDistrictKey(int yearIndex) => GameSeed.Master ^ (9500UL + (ulong)yearIndex);
+        // 春（issue #1819）は秋と別の鍵・別のシード（同じ年度の秋と春で同じ地区の予選が同じ結果にならないように）。
+        private static ulong OtherDistrictKey(int yearIndex, bool spring)
+            => GameSeed.Master ^ (9500UL + (ulong)yearIndex + (spring ? 0x5F00_0000UL : 0UL));
+
+        private static ulong DistrictSeed(int prefectureId, int districtId, int yearIndex, bool spring)
+            => GameSeed.Master ^ (9600UL + (ulong)yearIndex * 10 + (ulong)districtId * 1000 + (ulong)prefectureId
+                + (spring ? 0x5F00_0000UL : 0UL));
 
         /// <summary>
         /// 自校が居ない各地区を解く処理を組む（地区番号→処理）。出場校・ブロック分けはここ（メインスレッド）で決める
         /// ＝夏の順位など <see cref="GameSession"/> の状態を背景スレッドから読まない。シードは地区ごとに独立。
         /// </summary>
         private static IReadOnlyList<KeyValuePair<int, Func<OtherDistrictResult>>> BuildOtherDistrictJobs(
-            int prefectureId, int districtCount, int yearIndex)
+            int prefectureId, int districtCount, int yearIndex, bool spring)
         {
             var jobs = new List<KeyValuePair<int, Func<OtherDistrictResult>>>();
             var myDistrict = ManagerSchool().DistrictId ?? 0;
+            // 春は前年秋の上位校（予選免除）を地区予選に出さない（issue #1819）。
+            var exempt = spring ? GameSession.Current.SpringExemptIdsThisYear.ToHashSet() : new HashSet<int>();
             var blockLeague = DistrictPlanProvider.IsBlockLeagueOf(prefectureId);
             for (var d = 0; d < districtCount; d++)
             {
                 if (d == myDistrict) continue;
                 var districtId = d;
-                var entrants = NationService.PrefectureSchools.Where(s => s.DistrictId == districtId).ToList();
-                var seed = GameSeed.Master ^ (9600UL + (ulong)yearIndex * 10 + (ulong)districtId * 1000
-                    + (ulong)prefectureId);
-                const string title = "秋季地区予選代表決定";
+                var entrants = NationService.PrefectureSchools
+                    .Where(s => s.DistrictId == districtId && !exempt.Contains(s.Id)).ToList();
+                var seed = DistrictSeed(prefectureId, districtId, yearIndex, spring);
+                var title = spring ? "春季地区予選代表決定" : "秋季地区予選代表決定";
 
                 // ブロックリーグ戦の県（神奈川・issue #772）: 自校の地区と同じ規則（夏の順位でシード分散・
                 // 各ブロック上位 N 校）で解く。
@@ -228,14 +290,21 @@ namespace KokoSim.Unity.Shell
                     var blocks = DrawBlocks(entrants, prefectureId, seed);
                     var advancePerBlock = DistrictPlanProvider.AdvancePerBlockOf(prefectureId);
                     jobs.Add(Job(districtId, () => OtherDistrictSim.RunBlockLeague(blocks, advancePerBlock, NationCoeff,
-                        new Xoshiro256Random(seed), TournamentEntry.Schedule, title, NewResolver(yearIndex))));
+                        new Xoshiro256Random(seed), TournamentEntry.Schedule, title, NewResolver(yearIndex, spring))));
                     continue;
                 }
 
                 // 地区ごとの進出校数（合計で書いた県は学校数で按分・issue #1819）。
-                var advance = DistrictPlanProvider.AdvanceForDistrict(prefectureId, districtId);
+                var advance = spring
+                    ? DistrictPlanProvider.SpringAdvanceForDistrict(prefectureId, districtId, exempt)
+                    : DistrictPlanProvider.AdvanceForDistrict(prefectureId, districtId);
+                if (entrants.Count == 0)
+                {
+                    jobs.Add(Job(districtId, () => new OtherDistrictResult(entrants, Array.Empty<OtherDistrictGame>())));
+                    continue;
+                }
                 jobs.Add(Job(districtId, () => OtherDistrictSim.RunKnockout(entrants, advance, NationCoeff,
-                    new Xoshiro256Random(seed), TournamentEntry.Schedule, title, NewResolver(yearIndex))));
+                    new Xoshiro256Random(seed), TournamentEntry.Schedule, title, NewResolver(yearIndex, spring))));
             }
             return jobs;
         }
@@ -248,9 +317,9 @@ namespace KokoSim.Unity.Shell
         /// （県の汎用ティア球場・決勝球場なし）。成績は自前で畳まない＝<see cref="OtherDistrictSim"/> が試合結果を返し、
         /// <see cref="OtherDistrictBackgroundSim.FoldInto"/> が1回だけ積む。
         /// </summary>
-        private static BackgroundMatchResolver NewResolver(int yearIndex)
+        private static BackgroundMatchResolver NewResolver(int yearIndex, bool spring)
             => new BackgroundMatchResolver(NationService.Rosters,
-                new GameContext { Weather = WeatherModel.ForTournament(TournamentEntry.Schedule, TournamentKind.AutumnDistrict) },
+                new GameContext { Weather = WeatherModel.ForTournament(TournamentEntry.Schedule, DistrictKind(spring)) },
                 yearIndex, stats: null, modernRules: null,
                 calendarYear: SeasonClock.SeasonBaseYear + (yearIndex - 1), brains: new EnemyAiBrainFactory(),
                 afterMatch: OtherDistrictBackgroundSim.PauseGate,

@@ -1,0 +1,19 @@
+# confidence: partial
+# 出典: hb-nippon.com tournaments/206, articles/3783, 4622（2026-12-13 調べ・issue #1819）
+# 春だけ地区予選がある（秋は地区予選なし＝stages は県大会だけ）
+pref: kyoto
+snapshot_year: 2025
+region: kinki
+districts: [府内]  # 1地区（春の地区予選に使う）
+district_assignment: geographic
+seed_exemption: false
+stages:
+  - name: 県大会
+    type: knockout
+spring:                       # 春季地区予選（issue #1819・オーナー判断 2026-12-13）。地区は秋と同じ割り方
+  advance_total: 16           # 春季県大会へ進む合計（地区ごとは予選に出る学校数で按分）
+  exempt_autumn_top: 0          # 前年秋の県大会の上位何校が予選免除で春季県大会から出るか
+  # 春は府全体の1次戦（70チームのトーナメント）を勝ち抜いた16校が2次戦（県大会）へ。ゲームは府全体を1地区にした予選
+notes:
+  - 春は府全体の1次戦（70チームのトーナメント）を勝ち抜いた16校が2次戦（県大会）へ。ゲームは府全体を1地区にした予選
+  - 秋は予選なし（1本のトーナメント）

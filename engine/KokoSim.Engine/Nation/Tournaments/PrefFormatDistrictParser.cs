@@ -30,8 +30,26 @@ public static class PrefFormatDistrictParser
     /// 食い違う県は名前を持たない扱い（空）＝表示側は番号で出す（issue #725）。</para>
     public sealed record AutumnDistrictRule(string Pref, int Districts, int AdvancePerDistrict, bool SeedExemption,
         IReadOnlyList<string>? Names = null, int TeamsPerBlock = 0, int AdvancePerBlock = 0,
-        IReadOnlyList<double>? Weights = null, int? AdvanceTotal = null)
+        IReadOnlyList<double>? Weights = null, int? AdvanceTotal = null, SpringDistrictRule? Spring = null)
     {
+        /// <summary>春の地区予選の地区数（issue #1819）。春の定義が無い県は0。秋に地区予選が無い県（岐阜・三重・京都）は
+        /// <c>districts:</c> の数。</summary>
+        public int SpringDistricts => Spring is null ? 0 : Districts > 0 ? Districts : Names?.Count ?? 0;
+
+        /// <summary>学校に付ける地区の数（秋か春のどちらかで地区予選がある県）。0＝地区を持たない。</summary>
+        public int PlanDistricts => Districts > 0 ? Districts : SpringDistricts;
+
+        /// <summary>
+        /// 春の地区 <paramref name="districtId"/> から春季県大会へ進む校数。春の合計があれば地区の学校数で按分し、
+        /// 無ければ秋と同じ数（<see cref="AdvanceOf"/>）。
+        /// </summary>
+        public int SpringAdvanceOf(int districtId, IReadOnlyList<int> districtSizes)
+        {
+            if (Spring?.AdvanceTotal is not { } total) return AdvanceOf(districtId, districtSizes);
+            var alloc = DistrictAdvance.Allocate(total, districtSizes);
+            return districtId >= 0 && districtId < alloc.Length ? alloc[districtId] : 0;
+        }
+
         /// <summary>
         /// 地区 <paramref name="districtId"/> から県大会へ進む校数。<see cref="AdvanceTotal"/> があれば地区の学校数
         /// <paramref name="districtSizes"/>（地区Id順）で按分し（<see cref="DistrictAdvance.Allocate"/>）、無ければ
@@ -49,16 +67,23 @@ public static class PrefFormatDistrictParser
 
         /// <summary>地区Id の実名。名前を持たない県・範囲外は null。</summary>
         public string? NameOf(int districtId)
-            => Names != null && Names.Count == Districts && districtId >= 0 && districtId < Names.Count
+            => Names != null && Names.Count == PlanDistricts && districtId >= 0 && districtId < Names.Count
                 ? Names[districtId]
                 : null;
     }
 
-    /// <summary>1県ぶんの YAML から (ローマ字県名, 地区数) を返す。地区が無い県は Districts=0。</summary>
+    /// <summary>
+    /// 春の地区予選の規則（YAML の <c>spring:</c>・issue #1819）。地区は秋と同じ割り方（秋に地区予選が無い県は
+    /// <c>districts:</c>）。<see cref="AdvanceTotal"/> が無ければ秋と同じ進出数。<see cref="ExemptAutumnTop"/> は
+    /// 前年秋の県大会の上位何校が地区予選を免除されて春季県大会から出るか（0＝免除なし）。
+    /// </summary>
+    public sealed record SpringDistrictRule(int? AdvanceTotal, int ExemptAutumnTop);
+
+    /// <summary>1県ぶんの YAML から (ローマ字県名, 学校に付ける地区数) を返す。地区が無い県は0。</summary>
     public static (string Pref, int Districts) Parse(string yaml)
     {
         var r = ParseRule(yaml);
-        return (r.Pref, r.Districts);
+        return (r.Pref, r.PlanDistricts);
     }
 
     /// <summary>1県ぶんの YAML から秋季地区予選の規則を返す（地区が無い県は Districts=0・Advance=1・Seed=false）。</summary>
@@ -72,6 +97,11 @@ public static class PrefFormatDistrictParser
         var foundAdvance = 1;
         int? stageAdvance = null;
         int? stageAdvanceTotal = null, foundAdvanceTotal = null;
+        // spring: 配下（issue #1819）。キーが1つも無くても「spring:」があれば春の地区予選がある。
+        var inSpring = false;
+        var hasSpring = false;
+        int? springAdvanceTotal = null;
+        var springExemptTop = 0;
 
         // stages: 配下のステージ1件ぶんの状態。ステージの区切り（"- " 始まり）で確定・リセットする。
         var inStages = false;
@@ -118,6 +148,7 @@ public static class PrefFormatDistrictParser
             {
                 CloseStage();
                 inStages = false;
+                inSpring = false;
                 stageIndent = -1;
                 stageItemIndent = -1;
                 var (k0, v0) = Split(trimmed);
@@ -131,6 +162,17 @@ public static class PrefFormatDistrictParser
                 else if (k0 == "district_assignment") geographic = v0 == "geographic";
                 else if (k0 == "seed_exemption") seedExemption = v0 == "true";
                 else if (k0 == "stages") inStages = true;
+                else if (k0 == "spring") { inSpring = true; hasSpring = true; }
+                continue;
+            }
+
+            if (inSpring)
+            {
+                var (sk, sv) = Split(trimmed);
+                if (sk == "advance_total"
+                    && int.TryParse(sv, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sat)) springAdvanceTotal = sat;
+                else if (sk == "exempt_autumn_top"
+                         && int.TryParse(sv, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sex)) springExemptTop = sex;
                 continue;
             }
 
@@ -182,9 +224,11 @@ public static class PrefFormatDistrictParser
         }
         CloseStage();
 
+        var spring = hasSpring ? new SpringDistrictRule(springAdvanceTotal, springExemptTop) : null;
+        var planCount = found > 0 ? found : spring != null ? names.Count : 0;
         return geographic
             ? new AutumnDistrictRule(pref, found, foundAdvance, seedExemption, names, foundTeamsPerBlock, foundAdvancePerBlock,
-                weights.Count == found && weights.All(w => w > 0) ? weights : null, foundAdvanceTotal)
+                weights.Count == planCount && weights.All(w => w > 0) ? weights : null, foundAdvanceTotal, spring)
             : new AutumnDistrictRule(pref, 0, 1, false);
     }
 
@@ -209,7 +253,7 @@ public static class PrefFormatDistrictParser
         foreach (var text in yamlTexts)
         {
             var rule = ParseRule(text);
-            if (rule.Districts <= 0) continue;
+            if (rule.PlanDistricts <= 0) continue;   // 秋か春のどちらかで地区予選がある県だけ
             var id = PrefectureNames.IdOf(rule.Pref);
             if (id >= 0) map[id] = rule;
         }
@@ -223,7 +267,7 @@ public static class PrefFormatDistrictParser
         foreach (var text in yamlTexts)
         {
             var rule = ParseRule(text);
-            if (rule.Districts <= 0 || rule.Weights is null) continue;
+            if (rule.PlanDistricts <= 0 || rule.Weights is null) continue;
             var id = PrefectureNames.IdOf(rule.Pref);
             if (id >= 0) map[id] = rule.Weights;
         }

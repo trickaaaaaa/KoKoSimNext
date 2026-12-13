@@ -41,6 +41,11 @@ public enum TournamentKind
     Spring,
     /// <summary>春季地区大会（関東大会等10地区）。<see cref="Spring"/> の後始末から即座連鎖し、暦の週を持たない。</summary>
     SpringRegional,
+    /// <summary>
+    /// 春季地区予選（地区予選のある県だけ・issue #1819）。春季県大会の開幕週に始まり、地区代表が <see cref="Spring"/>
+    /// （春季県大会）へ進む。前年秋の県大会の上位校は予選を免除されて春季県大会から出る。値は末尾に足す（セーブの数値を保つ）。
+    /// </summary>
+    SpringDistrict,
 }
 
 /// <summary>

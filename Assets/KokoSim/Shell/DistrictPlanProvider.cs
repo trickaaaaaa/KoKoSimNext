@@ -64,17 +64,17 @@ namespace KokoSim.Unity.Shell
         {
             if (!Rules.TryGetValue(prefectureId, out var r)) return 1;
             if (r.AdvanceTotal == null) return r.AdvancePerDistrict;
-            return r.AdvanceOf(districtId, DistrictSizes(r.Districts));
+            return r.AdvanceOf(districtId, DistrictSizes(r.Districts, null));
         }
 
-        /// <summary>自校の県の地区ごとの学校数（地区Id順・自校を含む）。</summary>
-        private static IReadOnlyList<int> DistrictSizes(int districtCount)
+        /// <summary>自校の県の地区ごとの学校数（地区Id順・自校を含む・<paramref name="exclude"/> の学校は数えない）。</summary>
+        private static IReadOnlyList<int> DistrictSizes(int districtCount, ICollection<int> exclude)
         {
             var sizes = new int[Math.Max(0, districtCount)];
             foreach (var s in NationService.PrefectureSchools)
-                if (s.DistrictId is { } d && d >= 0 && d < sizes.Length) sizes[d]++;
+                if (s.DistrictId is { } d && d >= 0 && d < sizes.Length && (exclude == null || !exclude.Contains(s.Id))) sizes[d]++;
             var mine = NationService.DistrictId ?? 0;
-            if (mine >= 0 && mine < sizes.Length) sizes[mine]++;
+            if (mine >= 0 && mine < sizes.Length && (exclude == null || !exclude.Contains(NationService.ManagerSchoolId))) sizes[mine]++;
             return sizes;
         }
 
@@ -120,11 +120,29 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// その県の秋季地区予選の地区数（0＝地区予選なし・秋季県大会がいきなり始まる）。
-        /// <see cref="Plan"/>（<c>data/pref-formats/*.yaml</c>）だけを見る＝<see cref="DistrictsOf"/> と違い
-        /// 東京の夏2択（SummerRegions側）を混ぜない。東京は秋季側にデータを持たないので常に0。
+        /// 秋の定義（<c>data/pref-formats/*.yaml</c> の stages）だけを見る＝<see cref="DistrictsOf"/> と違い
+        /// 東京の夏2択（SummerRegions側）を混ぜず、春だけ地区予選がある県（岐阜・三重・京都・issue #1819）も0。
         /// </summary>
         public static int AutumnDistrictsOf(int prefectureId)
-            => Plan.TryGetValue(prefectureId, out var n) ? n : 0;
+            => Rules.TryGetValue(prefectureId, out var r) ? r.Districts : 0;
+
+        /// <summary>その県の春季地区予選の地区数（0＝地区予選なし・春季県大会がいきなり始まる・issue #1819）。</summary>
+        public static int SpringDistrictsOf(int prefectureId)
+            => Rules.TryGetValue(prefectureId, out var r) ? r.SpringDistricts : 0;
+
+        /// <summary>前年秋の県大会の上位何校が春季地区予選を免除されるか（0＝免除なし・issue #1819）。</summary>
+        public static int SpringExemptTopOf(int prefectureId)
+            => Rules.TryGetValue(prefectureId, out var r) && r.Spring != null ? Math.Max(0, r.Spring.ExemptAutumnTop) : 0;
+
+        /// <summary>
+        /// 自校の県の春の地区 <paramref name="districtId"/> から春季県大会へ進む校数（issue #1819）。春の合計（spring.advance_total）が
+        /// あれば、予選に出る学校の数（免除の学校を除き・自校を含む）で按分する。無ければ秋と同じ数。
+        /// </summary>
+        public static int SpringAdvanceForDistrict(int prefectureId, int districtId, ICollection<int> exemptIds)
+        {
+            if (!Rules.TryGetValue(prefectureId, out var r)) return 1;
+            return r.SpringAdvanceOf(districtId, DistrictSizes(r.PlanDistricts, exemptIds));
+        }
 
         /// <summary>
         /// 表示名。東京は夏のブラケット名（東東京/西東京）で出す（<see cref="SummerRegions.SplitDistrictNames"/>
