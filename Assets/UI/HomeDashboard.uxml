@@ -278,7 +278,7 @@
                 <ui:Label class="nt-c-mental nt-th__c" text="精神" />
                 <ui:Label class="nt-c-rank nt-th__c" text="試合に&#10;出したとき" />
                 <ui:Label class="nt-c-rank nt-th__c" text="伝令に&#10;出したとき" />
-                <ui:Label class="nt-c-state nt-th__c" text="主将にしたときの&#10;チーム状態" />
+                <ui:Label class="nt-c-state nt-th__c" text="主将にすると&#10;チーム状態は" />
               </ui:VisualElement>
               <ui:ScrollView name="nt-rows" class="nt-rows" />
             </ui:VisualElement>

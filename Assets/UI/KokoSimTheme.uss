@@ -1479,7 +1479,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 
 /* 左：候補リスト */
 .nt-list { flex-grow: 1; flex-basis: 0; min-width: 0; background-color: var(--color-panel); border-radius: var(--radius-card); padding: 6px 8px 8px 8px; }
-.nt-th { flex-direction: row; align-items: center; height: 38px; flex-shrink: 0;
+.nt-th { flex-direction: row; align-items: center; height: 46px; flex-shrink: 0;
     border-bottom-width: 1px; border-bottom-color: var(--color-line); }
 .nt-th__c { font-size: var(--fs-cap); color: var(--color-faint); }
 .nt-rows { flex-grow: 1; }
@@ -1495,9 +1495,9 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     -unity-text-align: middle-left; }
 .nt-th .nt-c-name { font-size: var(--fs-cap); color: var(--color-faint); }
 .nt-c-pos { width: 30px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-label); color: var(--color-muted); }
-.nt-c-rank { width: 78px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center;
+.nt-c-rank { width: 92px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center;
     -unity-text-align: middle-center; }
-.nt-c-state { width: 150px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-cap); color: var(--color-chalk); white-space: nowrap; }
+.nt-c-state { width: 136px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-cap); color: var(--color-chalk); white-space: nowrap; }
 .nt-th .nt-c-state { color: var(--color-faint); white-space: normal; }
 .nt-th .nt-c-rank { white-space: normal; }
 .nt-c-mental { width: 46px; flex-shrink: 0; -unity-text-align: middle-right; padding-right: 8px;
@@ -1513,6 +1513,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .nt-d__radar { height: var(--nt-radar-h); flex-shrink: 0; margin-top: 4px; }
 .nt-d__facts { flex-direction: row; flex-wrap: wrap; margin-top: 6px; flex-shrink: 0; }
 .nt-fact { flex-direction: row; align-items: center; width: 50%; height: 26px; flex-shrink: 0; }
+.nt-fact--wide { width: 100%; }
 .nt-fact__k { font-size: var(--fs-cap); color: var(--color-faint); flex-grow: 1; flex-basis: 0; min-width: 0;
     -unity-text-align: middle-left; }
 .nt-fact__chip { flex-direction: row; align-items: center; justify-content: flex-end; padding-right: 10px; }

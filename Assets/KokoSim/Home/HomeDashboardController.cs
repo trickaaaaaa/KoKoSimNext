@@ -567,6 +567,7 @@ namespace KokoSim.Unity.Home
         {
             var e = new VisualElement();
             e.AddToClassList("nt-fact");
+            e.AddToClassList("nt-fact--wide");   // 項目名が長い（試合に出したとき／伝令に出したとき）ので1行に1つ
             var k = new Label(key); k.AddToClassList("nt-fact__k");
             var chip = new VisualElement(); chip.AddToClassList("nt-fact__chip");
             chip.Add(UiComponents.RankChip(tier, RankChipSize.Small));
