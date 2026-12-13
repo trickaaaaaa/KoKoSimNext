@@ -460,9 +460,15 @@ public sealed record BaserunningCoefficients
     // 本塁封殺・犠飛タッチアップ）のみ。3塁・2塁への送球（進塁打・封殺・スクイズ）は対象外。
     /// <summary>本塁への悪送球の基準確率（送球者のThrowAccuracy=50時）。0.0343は内野送球エラー
     /// （<see cref="Fielding.FieldingCoefficients.ThrowErrorBaseProb"/>）と同値の初期値＝実測して校正する。</summary>
-    public double RelayThrowErrorBaseProb { get; init; } = 0.0343;
+    public double RelayThrowErrorBaseProb { get; init; } = 0.12;
     /// <summary>送球精度(ThrowAccuracy−50)あたりの本塁悪送球確率の減少幅。内野送球エラーと同値。</summary>
     public double RelayThrowErrorAccuracySlope { get; init; } = 0.004;
+    /// <summary>
+    /// 外野から三塁への送球（単打の一塁→三塁の勝負）の悪送球の基準確率（送球精度50。issue #2327・判断事項②B）。
+    /// 勝負に使った逸れと閾値を比べる（乱数を足さない）。逸れたら走者は三塁に生き、残る走者と打者が1つずつ進む。
+    /// 精度の傾きは <see cref="RelayThrowErrorAccuracySlope"/> を共有する。
+    /// </summary>
+    public double ThirdThrowErrorBaseProb { get; init; } = 0.03;
 
     // === 送球の逸れ（本塁/中継・併殺/バント封殺の各送球へ一般化, issue #858）===
     // HomePlayResolver.ResolveThrowPath/DefenseTimeSeconds が併殺（BaserunningModel.ResolveDoublePlay）・

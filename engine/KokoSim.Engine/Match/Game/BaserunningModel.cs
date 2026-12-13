@@ -73,6 +73,12 @@ public sealed record RunnerMove(Player Runner, int FromBase, int ToBase, bool Ou
     public bool SelfForceDoublePlayLead { get; init; }
 
     /// <summary>
+    /// この走者の進塁を許した悪送球を投げた野手の守備位置（issue #2327）。null＝悪送球なし。
+    /// 送球者に失策を1つ記録する印（<see cref="GameEngine"/> が打席の終わりに数える）。打者の記録は安打のまま（判断事項①A）。
+    /// </summary>
+    public Field.FieldPosition? WildThrowBy { get; init; }
+
+    /// <summary>
     /// タイムライン表示専用（issue 3-6-tag-double-play）: この move は「一塁手が一塁を自己フォースしてから
     /// 二塁へ送球してタッチ」という併殺の代替（3-6, タッチ併殺）か。<c>FromBase=1/ToBase=2</c> の move に載る。
     /// 二塁はフォースでなくタッチプレーなので <see cref="Force"/> は常に false（標準の二塁封殺ルートとの
@@ -478,6 +484,11 @@ public static class BaserunningModel
         // バックホーム悪送球（2026-08-30）: 本塁への送球が逸れ、アウトのはずの走者が生還したか。
         // 発生時は末尾で残る走者を1つずつ押し上げる（design-14 P1-6型の連鎖、全走者+1進塁）。
         var homeWildThrowOccurred = false;
+        // 三塁への悪送球（issue #2327）: 一塁→三塁の勝負の送球が逸れた。末尾で残る走者と打者を1つずつ押し上げる（判断事項③A）。
+        var thirdWildThrowOccurred = false;
+        // 直前の本塁の勝負で悪送球を投げた野手（TryHome が立て、呼び出し側が走者の動きへ載せて消す）。
+        Field.FieldPosition? pendingWildThrower = null;
+        Field.FieldPosition? TakeWildThrower() { var w = pendingWildThrower; pendingWildThrower = null; return w; }
         // ダブルタッチアウト（issue #984, OPEN-QUESTIONS Q27選択肢2）: 本塁で1人目を刺した
         // 「タッチ完了時刻」（接触＝0秒基準）。null＝まだ誰も本塁で刺していない
         // （outThrowUsed が三塁等で立った場合はここは null のまま＝後続は従来どおり無条件生還）。
@@ -560,6 +571,7 @@ public static class BaserunningModel
             if (outcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
             {
                 homeWildThrowOccurred = true;
+                pendingWildThrower = HomeThrowerRole(h, coeff); // 失策は送球者へ（issue #2327）
                 return (HomeVerdict.Scored, closeCall, startDelay, scatter);
             }
             // 本塁での憤死: 1人目のタッチが済む時刻＝送球到達＋タッチと、走者が実際に着く時刻（出遅れ込み）の遅い方。
@@ -584,7 +596,7 @@ public static class BaserunningModel
                 var (verdict3, closeCall3, delay3, scatter3) = TryHome(r3, 3, 0.0, tableUnconditional: true, readDelay: d3);
                 switch (verdict3)
                 {
-                    case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r3, 3, 4, false) { CloseCall = closeCall3, ExtraStartDelaySeconds = delay3, ThrowScatter = scatter3 })); break;
+                    case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r3, 3, 4, false) { CloseCall = closeCall3, ExtraStartDelaySeconds = delay3, ThrowScatter = scatter3, WildThrowBy = TakeWildThrower() })); break;
                     case HomeVerdict.OutAtHome: extraOuts++; homeOuts++; mv?.Add(Mark(new RunnerMove(r3, 3, 4, Out: true) { CloseCall = closeCall3, ExtraStartDelaySeconds = delay3, ThrowScatter = scatter3 })); break;
                     default: third = r3; break; // 自重＝三塁で止まる（移動なし）
                 }
@@ -605,7 +617,7 @@ public static class BaserunningModel
             var (verdict2, closeCall2, delay2, scatter2) = TryHome(r2, 2, coeff.SecondToHomeOnSingle, tableUnconditional: isDouble, homeCap2, readDelay: d2 + groundRead2);
             switch (verdict2)
             {
-                case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r2, 2, 4, false) { CloseCall = closeCall2, ExtraStartDelaySeconds = delay2, ThrowScatter = scatter2 })); break;
+                case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r2, 2, 4, false) { CloseCall = closeCall2, ExtraStartDelaySeconds = delay2, ThrowScatter = scatter2, WildThrowBy = TakeWildThrower() })); break;
                 case HomeVerdict.OutAtHome: extraOuts++; homeOuts++; mv?.Add(Mark(new RunnerMove(r2, 2, 4, Out: true) { CloseCall = closeCall2, ExtraStartDelaySeconds = delay2, ThrowScatter = scatter2 })); break;
                 default:
                     if (!r2Forced && third is null && !outThrowUsed && !homeThrowMade && currentOuts + extraOuts < 3
@@ -631,7 +643,7 @@ public static class BaserunningModel
                 var (verdict1, closeCall1, delay1, scatter1) = TryHome(r1, 1, coeff.FirstToHomeOnDouble, tableUnconditional: false, readDelay: d1);
                 switch (verdict1)
                 {
-                    case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r1, 1, 4, false) { CloseCall = closeCall1, ExtraStartDelaySeconds = delay1, ThrowScatter = scatter1 })); break;
+                    case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r1, 1, 4, false) { CloseCall = closeCall1, ExtraStartDelaySeconds = delay1, ThrowScatter = scatter1, WildThrowBy = TakeWildThrower() })); break;
                     case HomeVerdict.OutAtHome: extraOuts++; homeOuts++; mv?.Add(Mark(new RunnerMove(r1, 1, 4, Out: true) { CloseCall = closeCall1, ExtraStartDelaySeconds = delay1, ThrowScatter = scatter1 })); break;
                     default:
                         if (third is null) { third = r1; mv?.Add(Mark(new RunnerMove(r1, 1, 3, false) { ExtraStartDelaySeconds = d1 })); }
@@ -683,7 +695,17 @@ public static class BaserunningModel
                     var margin = HomePlayResolver.Margin(r1, 1, h3.Situation, h3.Field, coeff, third3, d1Third);
                     var closeCall = Math.Abs(margin) < coeff.CloseCallMarginSeconds;
                     var race3 = HomePlayResolver.ResolveRace(r1, 1, h3.Situation, h3.Field, coeff, third3, rng, d1Third);
-                    if (race3.Safe)
+                    // 三塁への悪送球（issue #2327）: 勝負に使った同じ1本の逸れで決める（乱数を足さない）。逸れたら走者は三塁に生き、
+                    // 末尾で残る走者と打者を1つずつ押し上げる（判断事項③A）。失策は送球した外野手へ。
+                    if (race3.Scatter is { } sc3 && currentOuts + extraOuts < 3
+                        && HomePlayResolver.IsWildThrow(h3.Situation.ThrowerThrowAccuracy, coeff.ThirdThrowErrorBaseProb, coeff.RelayThrowErrorAccuracySlope, sc3))
+                    {
+                        thirdWildThrowOccurred = true; outThrowUsed = true;
+                        third = r1;
+                        mv?.Add(Mark(new RunnerMove(r1, 1, 3, false)
+                            { CloseCall = closeCall, ExtraStartDelaySeconds = d1Third, ThrowScatter = race3.Scatter, WildThrowBy = h3.FielderRole }));
+                    }
+                    else if (race3.Safe)
                     {
                         third = r1;
                         mv?.Add(Mark(new RunnerMove(r1, 1, 3, false) { CloseCall = closeCall, ExtraStartDelaySeconds = d1Third, ThrowScatter = race3.Scatter }));
@@ -722,11 +744,20 @@ public static class BaserunningModel
         // バックホーム悪送球の連鎖（design-14 P1-6型）: この時点の third/second/first は「悪送球が
         // 無かった場合の」確定済みの行き先。まだ塁上に残っている走者だけをもう1つ押し上げる
         // （得点済み・アウトになった走者は対象外＝bases変数には現れない）。打者走者自身は対象外（次行で別途配置）。
-        if (homeWildThrowOccurred && currentOuts + extraOuts < 3)
+        var wildThrowOccurred = homeWildThrowOccurred || thirdWildThrowOccurred;
+        if (wildThrowOccurred && currentOuts + extraOuts < 3)
         {
             var (extraRuns, movedThird, movedSecond, movedFirst) = PushRunnersOneBase(third, second, first, mv);
             runs += extraRuns;
             third = movedThird; second = movedSecond; first = movedFirst;
+        }
+        // 打者走者も1つ進む（判断事項③A・issue #2327）: 次の塁が空いていれば。打者は送球の間に進む。
+        var batterTo = isDouble ? 2 : 1;
+        if (wildThrowOccurred && currentOuts + extraOuts < 3)
+        {
+            var next = batterTo + 1;
+            var free = next == 2 ? second is null : next == 3 && third is null;
+            if (free) batterTo = next;
         }
 
         // 各走者は互いに異なる塁へ割り当て済み（フォース済みの先行走者は必ず塁を明け渡す）ため、
@@ -734,8 +765,13 @@ public static class BaserunningModel
         if (third is not null) bases.Third = third;
         if (second is not null) bases.Second = second;
         if (first is not null) bases.First = first;
-        if (isDouble) bases.Second = batter; else bases.First = batter;
-        mv?.Add(new RunnerMove(batter, 0, isDouble ? 2 : 1, false));
+        switch (batterTo)
+        {
+            case 3: bases.Third = batter; break;
+            case 2: bases.Second = batter; break;
+            default: bases.First = batter; break;
+        }
+        mv?.Add(new RunnerMove(batter, 0, batterTo, false));
 
         return (runs, extraOuts, homeOuts, thirdOuts, forcedAtSecond);
     }
@@ -855,6 +891,17 @@ public static class BaserunningModel
             }
         }
         mv.Add(new RunnerMove(runner, fromBase, 4, false));
+    }
+
+    /// <summary>
+    /// 本塁への送球を投げた野手（issue #2327・失策の帰属）。中継なら中継に入った内野手（右翼の打球は二塁手・それ以外は遊撃手）、
+    /// 直接返球なら処理した野手。純計算（乱数を引かない）。
+    /// </summary>
+    internal static Field.FieldPosition? HomeThrowerRole(HomePlayContext h, BaserunningCoefficients c)
+    {
+        var path = HomePlayResolver.ResolveThrowPath(h.Situation, new Core.Vector3D(0, 0, 0), c);
+        if (!path.HasRelay) return h.FielderRole;
+        return h.FielderRole == Field.FieldPosition.RightField ? Field.FieldPosition.SecondBase : Field.FieldPosition.Shortstop;
     }
 
     /// <summary>塁上の走者を1つずつ押し上げる（悪送球1本で全走者+1進塁、design-14 P1-6型の連鎖）。
@@ -1154,7 +1201,8 @@ public static class BaserunningModel
                 if (forceHomeOutcome != HomePlayResolver.HomeThrowOutcome.OutAtHome)
                 {
                     runs++;
-                    mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = forceHomeCloseCall, ExtraStartDelaySeconds = delay, ThrowScatter = forceHomeScatter });
+                    mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = forceHomeCloseCall, ExtraStartDelaySeconds = delay, ThrowScatter = forceHomeScatter,
+                        WildThrowBy = forceHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? hforce.FielderRole : null });
                     if (forceHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
                     {
                         bases.Third = null; // r3 は既に得点済み＝以降は二塁・一塁だけを押し上げる。
@@ -1223,7 +1271,8 @@ public static class BaserunningModel
                     if (backHomeOutcome != HomePlayResolver.HomeThrowOutcome.OutAtHome)
                     {
                         runs++;
-                        mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = backHomeCloseCall, ExtraStartDelaySeconds = delay, ThrowScatter = backHomeScatter });
+                        mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = backHomeCloseCall, ExtraStartDelaySeconds = delay, ThrowScatter = backHomeScatter,
+                            WildThrowBy = backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? hi.FielderRole : null });
                         if (backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
                         {
                             bases.Third = null; // r3 は既に得点済み＝以降は二塁・一塁だけを押し上げる。
@@ -1300,7 +1349,8 @@ public static class BaserunningModel
                         if (backHomeOutcome != HomePlayResolver.HomeThrowOutcome.OutAtHome)
                         {
                             runs++;
-                            mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = backHomeCloseCall, ExtraStartDelaySeconds = delay, ThrowScatter = backHomeScatter });
+                            mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = backHomeCloseCall, ExtraStartDelaySeconds = delay, ThrowScatter = backHomeScatter,
+                                WildThrowBy = backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? hn.FielderRole : null });
                             if (backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
                             {
                                 bases.Third = null; // r3 は既に得点済み＝以降は二塁・一塁だけを押し上げる。
@@ -1367,7 +1417,8 @@ public static class BaserunningModel
                     {
                         runs++;
                         mv?.Add(new RunnerMove(r3, 3, 4, false)
-                            { CloseCall = tagCloseCall, TagUpCatchAtSeconds = tagCatchAt, ThrowScatter = tagScatter });
+                            { CloseCall = tagCloseCall, TagUpCatchAtSeconds = tagCatchAt, ThrowScatter = tagScatter,
+                              WildThrowBy = tagOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? HomeThrowerRole(hfly, coeff) : null });
                         if (tagOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
                         {
                             bases.Third = null; // r3 は既に得点済み＝以降は二塁・一塁だけを押し上げる。

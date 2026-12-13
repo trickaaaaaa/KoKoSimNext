@@ -39,6 +39,9 @@ public static class GameEventFactory
             // 失策の付き方は FinishPlateAppearance と同じ（失策出塁＋外野手のファンブル）。
             if (e.Result == PlateAppearanceResult.ReachedOnError || e.ErrorKind == FieldingErrorKind.Fumble)
                 fielding.Add(new FieldingEvent(pas.Count, e.IsTop, e.FieldedBySourceId, e.FieldedBy, e.ErrorKind));
+            // 走塁中の悪送球の失策（issue #2327）: 送球者へ悪送球として1つずつ。
+            foreach (var t in e.ThrowErrors)
+                fielding.Add(new FieldingEvent(pas.Count, e.IsTop, t.SourceId, t.Role, FieldingErrorKind.Throw));
             pas.Add(Resolved(e));
         }
 

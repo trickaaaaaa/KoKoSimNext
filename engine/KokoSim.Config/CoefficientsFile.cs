@@ -1348,6 +1348,7 @@ public static class CoefficientsLoader
         // バックホーム悪送球（2026-08-30）
         public double RelayThrowErrorBaseProb { get; set; } = D.RelayThrowErrorBaseProb;
         public double RelayThrowErrorAccuracySlope { get; set; } = D.RelayThrowErrorAccuracySlope;
+        public double ThirdThrowErrorBaseProb { get; set; } = D.ThirdThrowErrorBaseProb;
         public double WildThrowScatterSigmaM { get; set; } = D.WildThrowScatterSigmaM;
         public double RecoveryReactionSeconds { get; set; } = D.RecoveryReactionSeconds;
         public double RecoverySprintSpeedMps { get; set; } = D.RecoverySprintSpeedMps;
@@ -1563,6 +1564,7 @@ public static class CoefficientsLoader
             HomeThrowDistanceDragPerM = HomeThrowDistanceDragPerM,
             RelayThrowErrorBaseProb = RelayThrowErrorBaseProb,
             RelayThrowErrorAccuracySlope = RelayThrowErrorAccuracySlope,
+            ThirdThrowErrorBaseProb = ThirdThrowErrorBaseProb,
             WildThrowScatterSigmaM = WildThrowScatterSigmaM,
             RecoveryReactionSeconds = RecoveryReactionSeconds,
             RecoverySprintSpeedMps = RecoverySprintSpeedMps,

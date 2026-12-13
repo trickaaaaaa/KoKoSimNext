@@ -328,7 +328,7 @@ public sealed record FieldingCoefficients
     /// （お手玉・フライ落球が按分を食っていた）のを、オーナー決定の捕球48/悪送球34/受け手18へ校正
     /// （実測2000試合×seed7/42/99/2024で捕球46.5–49.0%/悪送球32.7–34.2%/受け手16.5–18.9%）。
     /// 回収レース（<see cref="WildThrowScatterSigmaM"/>）で約半分がアウトに戻る分を見込んで大きく上げた。</summary>
-    public double ThrowErrorBaseProb { get; init; } = 0.1250;
+    public double ThrowErrorBaseProb { get; init; } = 0.113;
     /// <summary>送球精度(ThrowAccuracy−50)あたりの送球エラー確率の減少幅。精度が高いほど悪送球が減る。
     /// クランプは捕球エラーと同じ ErrorMinProb/ErrorMaxProb を流用。</summary>
     public double ThrowErrorAccuracySlope { get; init; } = 0.004;

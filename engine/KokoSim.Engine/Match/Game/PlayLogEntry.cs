@@ -120,4 +120,13 @@ public sealed record PlayLogEntry(
 
     /// <summary>打席の途中の投手・打者の交代（プレイヤーの采配だけで起きる。ふつうは空）。</summary>
     public IReadOnlyList<MidPlateAppearanceChange> Changes { get; init; } = System.Array.Empty<MidPlateAppearanceChange>();
+
+    /// <summary>
+    /// この打席の走塁中に起きた悪送球の失策（issue #2327）。打者の記録（<see cref="Result"/>）とは別に、送球者に1つずつ付く。
+    /// 合計は <see cref="ErrorKind"/> 由来の失策と合わせてボックススコアの失策と一致する。ふつうは空。
+    /// </summary>
+    public IReadOnlyList<ThrowErrorRecord> ThrowErrors { get; init; } = System.Array.Empty<ThrowErrorRecord>();
 }
+
+/// <summary>走塁中の悪送球の失策1つ（issue #2327）: 送球者の守備位置と選手ID。</summary>
+public readonly record struct ThrowErrorRecord(FieldPosition Role, int? SourceId);
