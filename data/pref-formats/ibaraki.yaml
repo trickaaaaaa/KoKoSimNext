@@ -1,0 +1,22 @@
+# confidence: verified
+# 出典: hb-nippon.com articles/8255, 8116, 7130（2026-12-13 調べ・issue #1819）
+# 型: 地区ごとのトーナメントで、県大会へ進む合計（advance_total）を地区の学校数で按分する（オーナー判断 2026-12-13・敗者復活は入れない）
+pref: ibaraki
+snapshot_year: 2025
+region: kanto
+districts: [水戸, 県北, 県南, 県西]  # 4地区
+district_assignment: geographic
+district_weights: [9, 8, 9, 8]  # 実在の地区ごとの県大会進出数の比（地区の学校数の重み）
+seed_exemption: false
+stages:
+  - name: 地区予選
+    type: group_split
+    groups: 4
+    grouping: geographic
+    child:
+      type: knockout
+    advance_total: 34             # 県大会へ進む合計（地区ごとは学校数で按分）
+  - name: 県大会
+    type: knockout
+notes:
+  - 実在は1次予選（ブロック優勝）＋2次予選（敗者復活）。水戸9・県北8・県南9・県西8＝34校（2025年秋）

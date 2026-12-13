@@ -43,12 +43,11 @@ namespace KokoSim.Unity.Shell
 
             var prefectureId = NationService.PrefectureId;
             var districtCount = DistrictPlanProvider.AutumnDistrictsOf(prefectureId);
-            var advance = DistrictPlanProvider.AdvancePerDistrictOf(prefectureId);
             var yearIndex = GameClock.YearIndex;
             // 自地区の進出校。旧セーブ（v21以前）は一覧が無く優勝校1校だけが残っているのでそれを使う。
             var myQualifierIds = GameSession.Current.LastDistrictQualifierIds is { Count: > 0 } ids
                 ? ids : new[] { myChampionId.Value };
-            var otherDistricts = ResolveOtherDistricts(prefectureId, districtCount, advance, yearIndex);
+            var otherDistricts = ResolveOtherDistricts(prefectureId, districtCount, yearIndex);
             var field = CollectDistrictQualifiers(districtCount, myQualifierIds, otherDistricts);
             AddSummerChampionSeed(field, prefectureId);
             if (field.Count < 2)
@@ -169,19 +168,18 @@ namespace KokoSim.Unity.Shell
             // 先に同じ裏の仕事の列で秋の気温の範囲ぶんを1枚ずつ作る（作成済みなら何もしない）。
             TrajectoryTableWarmup.QueueForWeather(WeatherModel.ForTournament(TournamentEntry.Schedule, TournamentKind.AutumnDistrict));
             OtherDistrictBackgroundSim.Start(OtherDistrictKey(yearIndex),
-                BuildOtherDistrictJobs(prefectureId, districtCount, DistrictPlanProvider.AdvancePerDistrictOf(prefectureId),
-                    yearIndex));
+                BuildOtherDistrictJobs(prefectureId, districtCount, yearIndex));
         }
 
         /// <summary>他地区の結果（背景で解いた分）を揃える。背景が走っていなければここで始め、同期で解く（異常系の保険）。</summary>
         private static IReadOnlyDictionary<int, OtherDistrictResult> ResolveOtherDistricts(
-            int prefectureId, int districtCount, int advance, int yearIndex)
+            int prefectureId, int districtCount, int yearIndex)
         {
             if (!OtherDistrictBackgroundSim.IsFor(OtherDistrictKey(yearIndex))) StartOtherDistrictSim();
             var results = OtherDistrictBackgroundSim.WaitForResults(OtherDistrictKey(yearIndex));
 
             // 解けなかった地区（背景の失敗）は同期で解き直す。決定論なので同じ結果になる。
-            var jobs = BuildOtherDistrictJobs(prefectureId, districtCount, advance, yearIndex);
+            var jobs = BuildOtherDistrictJobs(prefectureId, districtCount, yearIndex);
             if (jobs.Any(j => !results.ContainsKey(j.Key)))
             {
                 var filled = new Dictionary<int, OtherDistrictResult>(results);
@@ -204,7 +202,7 @@ namespace KokoSim.Unity.Shell
         /// ＝夏の順位など <see cref="GameSession"/> の状態を背景スレッドから読まない。シードは地区ごとに独立。
         /// </summary>
         private static IReadOnlyList<KeyValuePair<int, Func<OtherDistrictResult>>> BuildOtherDistrictJobs(
-            int prefectureId, int districtCount, int advance, int yearIndex)
+            int prefectureId, int districtCount, int yearIndex)
         {
             var jobs = new List<KeyValuePair<int, Func<OtherDistrictResult>>>();
             var myDistrict = ManagerSchool().DistrictId ?? 0;
@@ -234,6 +232,8 @@ namespace KokoSim.Unity.Shell
                     continue;
                 }
 
+                // 地区ごとの進出校数（合計で書いた県は学校数で按分・issue #1819）。
+                var advance = DistrictPlanProvider.AdvanceForDistrict(prefectureId, districtId);
                 jobs.Add(Job(districtId, () => OtherDistrictSim.RunKnockout(entrants, advance, NationCoeff,
                     new Xoshiro256Random(seed), TournamentEntry.Schedule, title, NewResolver(yearIndex))));
             }

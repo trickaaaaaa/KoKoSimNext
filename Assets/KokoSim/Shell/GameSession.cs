@@ -1691,7 +1691,7 @@ namespace KokoSim.Unity.Shell
                 var byId = (System.Func<int, School>)(id => id == NationService.ManagerSchoolId
                     ? NationService.ManagerSchool() : NationService.SchoolById(id));
                 LastDistrictQualifierIds = KnockoutPlacement.FromMatches(matches, byId)
-                    .Take(DistrictPlanProvider.AdvancePerDistrictOf(NationService.PrefectureId))
+                    .Take(DistrictPlanProvider.AdvanceForDistrict(NationService.PrefectureId, NationService.DistrictId ?? 0))
                     .Select(s => s.Id).ToList();
             }
             // 秋季県大会の順位＝地区大会の出場枠判定の材料。夏と違い優勝校だけでは足りない

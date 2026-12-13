@@ -21,13 +21,17 @@ public static class GroupSplit
     {
         var groupCount = stage.Groups ?? 1;
         var groups = SplitIntoGroups(entrants, groupCount, stage.Grouping, districtOf, rng);
-        var advancePerGroup = stage.AdvancePerGroup ?? 1;
+        var advanceOf = stage.AdvanceTotal is { } total
+            ? DistrictAdvance.Allocate(total, groups.Select(g => g.Count).ToList())
+            : Enumerable.Repeat(stage.AdvancePerGroup ?? 1, groups.Count).ToArray();
         var loserAdvance = stage.LoserBracket is { Enabled: true } lb ? lb.Advance ?? 1 : 0;
 
         var advancers = new List<School>();
-        foreach (var group in groups)
+        for (var gi = 0; gi < groups.Count; gi++)
         {
-            if (group.Count == 0) continue;
+            var group = groups[gi];
+            var advancePerGroup = advanceOf[gi];
+            if (group.Count == 0 || advancePerGroup <= 0) continue;
             var childType = stage.Child?.Type ?? StageType.Knockout;
             if (stage.Child is { IsBlockLeague: true } child)
             {

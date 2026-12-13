@@ -51,9 +51,32 @@ namespace KokoSim.Unity.Shell
             }
         }
 
-        /// <summary>各地区から秋季県大会へ進む校数（地区予選を持たない県は1）。</summary>
+        /// <summary>各地区から秋季県大会へ進む校数（地区予選を持たない県は1）。合計で書いた県（advance_total）は
+        /// 地区ごとに違うので <see cref="AdvanceForDistrict"/> を使う。</summary>
         public static int AdvancePerDistrictOf(int prefectureId)
             => Rules.TryGetValue(prefectureId, out var r) ? r.AdvancePerDistrict : 1;
+
+        /// <summary>
+        /// 自校の県の地区 <paramref name="districtId"/> から秋季県大会へ進む校数（issue #1819）。県の合計（advance_total）が
+        /// あれば地区の学校数（自校を含む）で按分し、無ければ地区ごとに同じ数（advance_per_group）。
+        /// </summary>
+        public static int AdvanceForDistrict(int prefectureId, int districtId)
+        {
+            if (!Rules.TryGetValue(prefectureId, out var r)) return 1;
+            if (r.AdvanceTotal == null) return r.AdvancePerDistrict;
+            return r.AdvanceOf(districtId, DistrictSizes(r.Districts));
+        }
+
+        /// <summary>自校の県の地区ごとの学校数（地区Id順・自校を含む）。</summary>
+        private static IReadOnlyList<int> DistrictSizes(int districtCount)
+        {
+            var sizes = new int[Math.Max(0, districtCount)];
+            foreach (var s in NationService.PrefectureSchools)
+                if (s.DistrictId is { } d && d >= 0 && d < sizes.Length) sizes[d]++;
+            var mine = NationService.DistrictId ?? 0;
+            if (mine >= 0 && mine < sizes.Length) sizes[mine]++;
+            return sizes;
+        }
 
         /// <summary>
         /// 秋季地区予選が「地区の中の少数校ブロックのリーグ戦」か（神奈川・issue #772）。偽＝地区ごとの1トーナメント。

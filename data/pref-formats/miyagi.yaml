@@ -1,0 +1,22 @@
+# confidence: partial
+# 出典: hb-nippon.com articles/7232, 8043, 16211（2026-12-13 調べ・issue #1819）
+# 型: 地区ごとのトーナメントで、県大会へ進む合計（advance_total）を地区の学校数で按分する（オーナー判断 2026-12-13・敗者復活は入れない）
+pref: miyagi
+snapshot_year: 2025
+region: tohoku
+districts: [中部, 南部, 東部, 北部]  # 4地区
+district_assignment: geographic
+seed_exemption: false
+stages:
+  - name: 地区予選
+    type: group_split
+    groups: 4
+    grouping: geographic
+    child:
+      type: knockout
+    advance_total: 28             # 県大会へ進む合計（地区ごとは学校数で按分）
+  - name: 県大会
+    type: knockout
+notes:
+  - 実在の秋は1次予選（地区別でない）→敗者復活の2次予選。2026年は28校。ゲームは春と同じ4地区の予選にそろえた（オーナー判断 2026-12-13）
+  - 地区ごとの内訳は不明＝学校数で按分

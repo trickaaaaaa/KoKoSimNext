@@ -53,6 +53,11 @@ public sealed record StageFormat
     public ChildStage? Child { get; init; }
     /// <summary>各ブロックからの進出数（null=1）。</summary>
     public int? AdvancePerGroup { get; init; }
+    /// <summary>
+    /// 全ブロック合わせての進出数（issue #1819）。指定があれば <see cref="AdvancePerGroup"/> より優先し、
+    /// ブロックの学校数に比例して配る（<see cref="DistrictAdvance.Allocate"/>）。null＝ブロックごとに同数。
+    /// </summary>
+    public int? AdvanceTotal { get; init; }
     public LoserBracketRule? LoserBracket { get; init; }
 
     /// <summary>参加校数の実数（county-checkや UI 表示用。null=前ステージからの持ち越し）。</summary>

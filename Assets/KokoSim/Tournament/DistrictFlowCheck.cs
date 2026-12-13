@@ -129,7 +129,7 @@ namespace KokoSim.Unity.Tournament
                 GameSession.Current.InTournament && GameSession.Current.Kind == TournamentKind.Autumn,
                 "kind=" + GameSession.Current.Kind);
             var prefFieldCount = GameSession.Current.Field.Count;
-            var advance = DistrictPlanProvider.AdvancePerDistrictOf(NationService.PrefectureId);
+            var advance = DistrictPlanProvider.AdvanceForDistrict(NationService.PrefectureId, NationService.DistrictId ?? 0);
             var districts = DistrictPlanProvider.AutumnDistrictsOf(NationService.PrefectureId);
             var seedExtra = DistrictPlanProvider.SeedExemptionOf(NationService.PrefectureId) ? 1 : 0;
             var maxField = districts * advance + seedExtra;

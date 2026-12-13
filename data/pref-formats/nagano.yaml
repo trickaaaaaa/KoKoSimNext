@@ -1,0 +1,21 @@
+# confidence: verified
+# 出典: hb-nippon.com articles/8465, 8415（2026-12-13 調べ・issue #1819）
+# 型: 地区ごとのトーナメントで、県大会へ進む合計（advance_total）を地区の学校数で按分する（オーナー判断 2026-12-13・敗者復活は入れない）
+pref: nagano
+snapshot_year: 2025
+region: hokushinetsu
+districts: [北信, 東信, 中信, 南信]  # 4地区
+district_assignment: geographic
+seed_exemption: false
+stages:
+  - name: 地区予選
+    type: group_split
+    groups: 4
+    grouping: geographic
+    child:
+      type: knockout
+    advance_total: 24             # 県大会へ進む合計（地区ごとは学校数で按分）
+  - name: 県大会
+    type: knockout
+notes:
+  - 各支部のトーナメントで6位まで決め、各支部6校＝24校（2025年秋）
