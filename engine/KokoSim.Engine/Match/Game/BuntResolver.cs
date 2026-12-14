@@ -20,6 +20,26 @@ public enum BuntResult
     Foul,              // ファウル（カウントのみ進む）
     MissedBunt,        // 空振り
     FieldersChoice,    // 野選（スクイズで本塁へ投げた／本塁へ投げず走者が生還した形で、打者は一塁で刺せた・打者生存・アウトなし・安打にしない。issue #1258）
+    WildForceAtSecond, // 二塁封殺の送球が抜けた（全員生きて1つずつ余分に進む・打者は二塁まで。記録は犠打＋送球した野手の失策。issue #2327 A4）
+    WildForceAtThird,  // 三塁封殺の送球が抜けた（同上）
+    WildForceAtHome,   // 本塁封殺の送球が抜けた（同上・満塁）
+}
+
+/// <summary>バントの結果の分類（issue #2327 A4）。</summary>
+public static class BuntResults
+{
+    /// <summary>封殺の送球が抜けた結果か（<see cref="BuntResult.WildForceAtSecond"/>／<see cref="BuntResult.WildForceAtThird"/>／<see cref="BuntResult.WildForceAtHome"/>）。</summary>
+    public static bool IsWildForce(this BuntResult r)
+        => r is BuntResult.WildForceAtSecond or BuntResult.WildForceAtThird or BuntResult.WildForceAtHome;
+
+    /// <summary>封殺を狙った塁（2・3・4）。封殺・抜けた送球のどちらでもない結果は 0。</summary>
+    public static int ForceBase(this BuntResult r) => r switch
+    {
+        BuntResult.ForceOutAtSecond or BuntResult.WildForceAtSecond => 2,
+        BuntResult.ForceOutAtThird or BuntResult.WildForceAtThird => 3,
+        BuntResult.ForceOutAtHome or BuntResult.WildForceAtHome => 4,
+        _ => 0,
+    };
 }
 
 /// <summary>
@@ -288,7 +308,7 @@ public static class BuntResolver
         FieldGeometry field, IReadOnlyList<Fielder> fielders, FieldingCoefficients fieldingCoeff,
         BaserunningCoefficients c, IRandomSource rng,
         out ThrowScatterModel.Scatter? throwScatter, out BuntFielding? fielding,
-        Handedness? batterSide = null)
+        Handedness? batterSide = null, bool wildForceThrows = false)
     {
         throwScatter = null;
         fielding = null;
@@ -378,7 +398,21 @@ public static class BuntResolver
             }
         }
         if (bestSafeP is not null && realizedSafeP is not null)
-            return MathUtil.Chance(realizedSafeP(), rng) ? BuntResult.InfieldHit : bestResult;
+        {
+            var forceSafe = MathUtil.Chance(realizedSafeP(), rng);
+            // 封殺の送球の悪送球（issue #2327 A4）: 勝負に使った逸れで決める（乱数を足さない）。刺せたか・生きたかに関係なく抜ける。
+            // 捕手が自分で本塁を踏む（送球しない）封殺は抜けない。
+            var carriesHome = bestResult == BuntResult.ForceOutAtHome && rolled.Fielder == Match.Field.FieldPosition.Catcher;
+            if (wildForceThrows && !carriesHome && HomePlayResolver.IsWildThrow(rolled.Situation.ThrowerThrowAccuracy, c.BuntForceThrowErrorBaseProb,
+                    c.RelayThrowErrorAccuracySlope, scatter))
+                return bestResult switch
+                {
+                    BuntResult.ForceOutAtThird => BuntResult.WildForceAtThird,
+                    BuntResult.ForceOutAtHome => BuntResult.WildForceAtHome,
+                    _ => BuntResult.WildForceAtSecond,
+                };
+            return forceSafe ? BuntResult.InfieldHit : bestResult;
+        }
 
         // 犠打・セーフティ共通の内野安打判定（時間軸）。セーフティは構え遅延が小さく生きやすい。
         if (MathUtil.Chance(InfieldHitProbability(batter, safety, side, field, rolled, c, fieldingCoeff, noise), rng)) return BuntResult.InfieldHit;

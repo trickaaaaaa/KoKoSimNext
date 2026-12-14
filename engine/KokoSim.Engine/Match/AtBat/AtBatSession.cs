@@ -404,7 +404,7 @@ public sealed class AtBatSession
             var bunt = BuntResolver.Resolve(
                 batterPlayer, pitcher, plan.Stuff, courseDifficulty, safety,
                 _runnersNow.First, _runnersNow.Second, _runnersNow.Third, ctx.Field, fielders, ctx.Fielding,
-                ctx.Baserunning, rng, out _buntThrowScatter, out _buntFielding, batterSide: batter.Bats);
+                ctx.Baserunning, rng, out _buntThrowScatter, out _buntFielding, batterSide: batter.Bats, wildForceThrows: true);
             switch (bunt)
             {
                 case BuntResult.MissedBunt:
@@ -451,6 +451,13 @@ public sealed class AtBatSession
                     // 先の走者を狙って生かし、打者は一塁で刺せた形（野選・安打にしない。issue #1258）。
                     RecordPitch(PitchKind.InPlay, plan, loc, inZone, swung: true, sign: battingOverride);
                     return FinishBunt(PlateAppearanceResult.InPlayOut, bunt);
+
+                case BuntResult.WildForceAtSecond:
+                case BuntResult.WildForceAtThird:
+                case BuntResult.WildForceAtHome:
+                    // 封殺の送球が抜けた（issue #2327 A4）: 打者は失策で生きる。記録は犠打＋送球した野手の失策（GameEngine側）。
+                    RecordPitch(PitchKind.InPlay, plan, loc, inZone, swung: true, sign: battingOverride);
+                    return FinishBunt(PlateAppearanceResult.ReachedOnError, bunt);
             }
         }
 

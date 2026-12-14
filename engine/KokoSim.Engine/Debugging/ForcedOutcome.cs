@@ -144,6 +144,11 @@ public enum ForcedOutcome
     /// 悪送球になる（issue #2327 A2 の絵の撮影用）。併殺を狙うかは試合の判定のまま。
     /// </summary>
     WildPivotDoublePlay,
+    /// <summary>
+    /// 送りバントで前の走者（二塁）を狙い、その封殺の送球が必ず悪送球になる（issue #2327 A4 の絵の撮影用）。<see cref="BuntForceOutAtSecond"/> と同じ打球・
+    /// 狙い方に、封殺の送球の悪送球の確率を 1 に寄せる。
+    /// </summary>
+    WildBuntForce,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>
@@ -274,6 +279,10 @@ public static class ForcedOutcomes
             RelayThrowErrorBaseProb = 1.0, WildThrowOnSafeHomeRaceProb = 1.0, RelayThrowErrorAccuracySlope = 0.0, WildThrowScatterSigmaM = 200.0,
         },
         ForcedOutcome.WildPivotDoublePlay => c with { DoublePlayPivotThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 },
+        ForcedOutcome.WildBuntForce => Apply(c, ForcedOutcome.BuntForceOutAtSecond) with
+        {
+            BuntForceThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0,
+        },
         ForcedOutcome.WildThrowThird => c with
         {
             ThirdSuccessBias = 5.0, ThirdThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0,

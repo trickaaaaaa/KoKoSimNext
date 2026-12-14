@@ -484,6 +484,12 @@ public sealed record BaserunningCoefficients
     /// フライで飛び出した走者への戻し送球の悪送球の基準確率（精度50。issue #2327 A2）。逸れたら走者は塁に生き、次の塁が空いていれば進む。
     /// </summary>
     public double DoubledOffThrowErrorBaseProb { get; init; } = 0.02;
+    /// <summary>
+    /// 送りバントで前の走者を刺しにいった封殺の送球（二塁・三塁・本塁）の悪送球の基準確率（精度は処理した野手。issue #2327 A4・判断事項②B）。
+    /// 封殺の勝負に使った逸れで決める（乱数を足さない）。逸れたら走者も打者も全員生き、さらに1つずつ進む（打者は二塁まで）。
+    /// スクイズの送球には使わない。
+    /// </summary>
+    public double BuntForceThrowErrorBaseProb { get; init; } = 0.03;
 
     // === 送球の逸れ（本塁/中継・併殺/バント封殺の各送球へ一般化, issue #858）===
     // HomePlayResolver.ResolveThrowPath/DefenseTimeSeconds が併殺（BaserunningModel.ResolveDoublePlay）・

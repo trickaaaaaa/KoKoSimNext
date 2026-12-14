@@ -398,6 +398,22 @@ public static class BaserunningModel
     /// 進んだか（誰も進まない打者アウトは犠打ではない）。</para>
     /// スクイズは三塁走者を別途裁定済みで <c>bases.Third = null</c> にしてから呼ぶ（押し出しの連鎖は一・二塁だけ見る）。
     /// </summary>
+    /// <summary>
+    /// 封殺の送球が抜けたバント（issue #2327 A4・判断事項③）: 走者も打者も全員生き、さらに1つずつ進む＝走者は2つ、打者は二塁まで。
+    /// 返り値は生還した走者（三塁走者・二塁走者は還る）。
+    /// </summary>
+    public static IReadOnlyList<Player> ApplyBuntWildForce(BaseState bases, Player batter)
+    {
+        var scorers = new List<Player>(2);
+        Player? r1 = bases.First, r2 = bases.Second, r3 = bases.Third;
+        if (r3 is not null) scorers.Add(r3);
+        if (r2 is not null) scorers.Add(r2);
+        bases.Third = r1;
+        bases.Second = batter;
+        bases.First = null;
+        return scorers;
+    }
+
     public static (Player? Scorer, bool Advanced) ApplyBunt(BaseState bases, Player batter, BuntResult outcome)
     {
         if (outcome == BuntResult.PopOut) return (null, false);
