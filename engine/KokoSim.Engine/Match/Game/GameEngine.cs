@@ -806,7 +806,7 @@ public static class GameEngine
             {
                 Debugging.ForcedOutcome.BuntInPlay or Debugging.ForcedOutcome.SqueezeHomeOut or Debugging.ForcedOutcome.SqueezeHomeSafe
                     or Debugging.ForcedOutcome.BuntFirstBaseLine or Debugging.ForcedOutcome.BuntThirdBaseLine
-                    or Debugging.ForcedOutcome.BuntForceOutAtSecond
+                    or Debugging.ForcedOutcome.BuntForceOutAtSecond or Debugging.ForcedOutcome.WildBuntForce
                     => ctx with { Baserunning = paBaserunning },
                 Debugging.ForcedOutcome.FieldingError or Debugging.ForcedOutcome.TunnelError
                     => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyFielding(ctx.Fielding, force) },
@@ -2052,9 +2052,20 @@ public static class GameEngine
                 var buntPreFirst = bases.First;
                 var buntPreSecond = bases.Second;
                 var buntPreThird = bases.Third;
-                var (buntScorer, buntAdvanced) = BaserunningModel.ApplyBunt(bases, batter, buntOutcome);
+                // 封殺の送球が抜けた（issue #2327 A4）: 全員生きて1つずつ余分に進む。生還は最大2人（二塁・三塁走者）。
+                var buntWild = buntOutcome.IsWildForce();
+                Player? buntScorer = null;
+                bool buntAdvanced;
+                IReadOnlyList<Player> buntWildScorers = System.Array.Empty<Player>();
+                if (buntWild)
+                {
+                    buntWildScorers = BaserunningModel.ApplyBuntWildForce(bases, batter);
+                    buntAdvanced = true;
+                }
+                else (buntScorer, buntAdvanced) = BaserunningModel.ApplyBunt(bases, batter, buntOutcome);
                 // 誰も進まなかった打者アウトは犠打ではない（三塁走者だけ・二三塁など）。
-                var isSacBunt = buntOutcome == BuntResult.SacrificeSuccess && buntAdvanced;
+                // 前の走者を刺しにいった送球の失策で全員が生きたときも犠打（公認野球規則 9.08(b)・issue #2327 A4）。
+                var isSacBunt = (buntOutcome == BuntResult.SacrificeSuccess || buntWild) && buntAdvanced;
                 offense.RecordSacrificeBunt(isSacBunt);
                 var buntRuns = 0;
                 if (buntScorer is not null)
@@ -2062,21 +2073,26 @@ public static class GameEngine
                     if (outs + buntOuts < 3) buntRuns = 1;
                     else bases.Third = buntScorer; // 3アウト目が封殺・打者アウト＝生還は認めない
                 }
+                else buntRuns = buntWildScorers.Count; // 抜けた送球ではアウトが増えない
                 // 押し出しの得点（スクイズと同じ帰属: 得点・自責・引き継ぎ走者は責任投手へ）。
                 var buntUnearned = buntRuns;   // 自責点は台帳が足す
-                var buntScorers = buntRuns > 0 ? new[] { buntScorer! } : System.Array.Empty<Player>();
+                var buntScorers = buntRuns == 0 ? System.Array.Empty<Player>()
+                    : buntScorer is not null ? new[] { buntScorer } : buntWildScorers.ToArray();
                 InheritOnForce(buntPreFirst, buntPreSecond, buntPreThird, buntScorers);
                 var buntOwnRuns = buntRuns;
                 if (buntRuns > 0)
                 {
                     offense.Runs += buntRuns;
                     runsThisHalf += buntRuns;
-                    offense.RecordRun(buntScorer!);
-                    if (!ResponsibleFor(buntScorer!).Equals(currentPitcher))
+                    foreach (var scorer in buntScorers)
                     {
-                        defense.ChargeRuns(ResponsibleFor(buntScorer!), buntRuns, buntUnearned);
-                        buntOwnRuns = 0;
-                        buntUnearned = 0;
+                        offense.RecordRun(scorer);
+                        if (!ResponsibleFor(scorer).Equals(currentPitcher))
+                        {
+                            defense.ChargeRuns(ResponsibleFor(scorer), 1, 1);
+                            buntOwnRuns--;
+                            buntUnearned--;
+                        }
                     }
                 }
                 // バント打球のタイムライン（issue #490）: 判定（BuntResolver）はそのまま、結果から逆算した絵。
@@ -2095,6 +2111,11 @@ public static class GameEngine
                         ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(BuntThrowBase(buntOutcome), buntThrow) }
                         : System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(),
                     defense, ctx, rng, (ulong)log.Count * 16 + 5);
+                // 抜けた封殺の送球の絵（issue #2327 A4）: 受け手が捕り損ねて後ろへ抜ける区間と「エラー」。表示専用・乱数不使用。
+                if (buntWild && buntTimeline is not null)
+                    buntTimeline = Match.Timeline.TimelineBuilder.AppendWildBuntForce(
+                        buntTimeline, ctx.Field, buntOutcome, res.BuntThrowScatter);
+                var buntErrorRole = buntWild && res.BuntFielding is { } wildFielding ? wildFielding.Fielder : default;
                 ledger.Apply(BuntEvent(res.Result), batter, 1, bases, buntScorers, ResponsibleFor, BatterOuts(bases, batter));
                 FinishPlateAppearance(offense, defense, currentPitcher, batter,
                     res.Result, buntRuns, buntOuts, res.Pitches, inning, isTop, log, ctx,
@@ -2104,6 +2125,8 @@ public static class GameEngine
                     baseFirstBefore: buntPreFirst is not null, baseSecondBefore: buntPreSecond is not null, baseThirdBefore: buntPreThird is not null,
                     baseFirstAfter: bases.First is not null, baseSecondAfter: bases.Second is not null, baseThirdAfter: bases.Third is not null,
                     batterOrder: batterOrder, pitchLog: res.PitchLog,
+                    errorFielder: buntWild ? defense.PlayerAtPosition(buntErrorRole) : null, errorRole: buntErrorRole,
+                    rbi: buntWild ? 0 : null,
                     isSacBunt: isSacBunt, changes: paChanges);
                 outs += buntOuts;
                 if (walkoff?.Invoke() == true)
@@ -3173,13 +3196,7 @@ public static class GameEngine
     }
 
     /// <summary>バント処理の送球の行き先（塁番号）。結果から決まる（封殺の塁／それ以外は一塁）。</summary>
-    private static int BuntThrowBase(BuntResult bunt) => bunt switch
-    {
-        BuntResult.ForceOutAtSecond => 2,
-        BuntResult.ForceOutAtThird => 3,
-        BuntResult.ForceOutAtHome => 4,
-        _ => 1,
-    };
+    private static int BuntThrowBase(BuntResult bunt) => bunt.ForceBase() is var b and > 0 ? b : 1;
 
     /// <summary>
     /// 成績画面の物理データ（設計書06 §3.2b）: 打球の初速・角度・本塁打の飛距離と、投げた球の球速を控える。

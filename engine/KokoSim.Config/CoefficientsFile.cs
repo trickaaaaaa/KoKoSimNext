@@ -1352,6 +1352,7 @@ public static class CoefficientsLoader
         public double WildThrowOnSafeHomeRaceProb { get; set; } = D.WildThrowOnSafeHomeRaceProb;
         public double DoublePlayPivotThrowErrorBaseProb { get; set; } = D.DoublePlayPivotThrowErrorBaseProb;
         public double DoubledOffThrowErrorBaseProb { get; set; } = D.DoubledOffThrowErrorBaseProb;
+        public double BuntForceThrowErrorBaseProb { get; set; } = D.BuntForceThrowErrorBaseProb;
         public double WildThrowScatterSigmaM { get; set; } = D.WildThrowScatterSigmaM;
         public double RecoveryReactionSeconds { get; set; } = D.RecoveryReactionSeconds;
         public double RecoverySprintSpeedMps { get; set; } = D.RecoverySprintSpeedMps;
@@ -1571,6 +1572,7 @@ public static class CoefficientsLoader
             WildThrowOnSafeHomeRaceProb = WildThrowOnSafeHomeRaceProb,
             DoublePlayPivotThrowErrorBaseProb = DoublePlayPivotThrowErrorBaseProb,
             DoubledOffThrowErrorBaseProb = DoubledOffThrowErrorBaseProb,
+            BuntForceThrowErrorBaseProb = BuntForceThrowErrorBaseProb,
             WildThrowScatterSigmaM = WildThrowScatterSigmaM,
             RecoveryReactionSeconds = RecoveryReactionSeconds,
             RecoverySprintSpeedMps = RecoverySprintSpeedMps,

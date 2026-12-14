@@ -898,6 +898,11 @@ public static partial class TimelineBuilder
         BuntResolver.BuntFielding? fielding = null, bool safetyBunt = false, bool homeThrow = false,
         FieldingCoefficients? fieldingCoeff = null)
     {
+        // 封殺の送球が抜けた（issue #2327 A4）: 送球までは封殺と同じ絵で組み、最後に「抜けて全員が1つずつ余分に進む」へ描き替える。
+        var wildForce = result.IsWildForce();
+        var wildForceBase = result.ForceBase();
+        if (wildForce)
+            result = wildForceBase switch { 3 => BuntResult.ForceOutAtThird, 4 => BuntResult.ForceOutAtHome, _ => BuntResult.ForceOutAtSecond };
         var side = batterSide ?? batter.Bats;
         // 打者走者の反応・左打ちの一歩目は内野安打と同じ1本（issue #2198）。既定は判定と同じ既定値。
         var fc = fieldingCoeff ?? new FieldingCoefficients();
@@ -1302,10 +1307,48 @@ public static partial class TimelineBuilder
         // （ForceOutAtHome）・小フライ併殺（PopOutDoubledOff）は上のブロックで個別に描画済み（アウト＝
         // AddAdvanceの「安全に進んだ」前提と食い違うため、二重描画を避けてここではスキップする）。フォースで
         // 安全に進む走者（例: ForceOutAtThirdでの旧一塁走者）は他の結果と同じく汎用のAddAdvanceで描く。
-        if (result is not (BuntResult.ForceOutAtSecond or BuntResult.PopOutDoubledOff))
-            AddAdvance(preFirst, postFirst, 1, 2, "走1");
-        if (result != BuntResult.ForceOutAtThird) AddAdvance(preSecond, postSecond, 2, 3, "走2");
-        if (result != BuntResult.ForceOutAtHome && !homeThrow) AddAdvance(preThird, postThird, 3, 4, "走3");
+        if (wildForce)
+        {
+            // 抜けた送球（issue #2327 A4）: 封殺の「アウト」を外し、走者は2つ（三塁より先は本塁まで）、打者は球が抜けたのを見て二塁へ。
+            var targetLabel = wildForceBase switch { 2 => "走1", 3 => "走2", _ => "走3" };
+            runners.RemoveAll(l => l.Label == targetLabel);
+            judgements.RemoveAll(j => j.Label == targetLabel && j.Kind == JudgementKind.Out);
+            captions.RemoveAll(cp => cp.Text.StartsWith("封殺", StringComparison.Ordinal));
+            var passAt = resolvedAt;
+            captions.Add(new TimelineCaption(passAt, "悪送球！"));
+            resultText = "犠打（失策）";
+            void AddWildAdvance(Player? pre, int fromBase, string label, double delay)
+            {
+                if (pre is null) return;
+                var toBase = Math.Min(4, fromBase + 2);
+                var from = BasePoint(field, BaseName(fromBase));
+                var to = toBase >= 4 ? Home : BasePoint(field, BaseName(toBase));
+                var t1 = ContactAt + HomePlayResolver.RunnerTimeSeconds(pre, fromBase, toBase, field, c, delay);
+                t1 = Math.Max(t1, passAt + 0.3); // 抜けた球より先に次の塁を回らない
+                runners.Add(new RunnerLeg { Label = label, T0 = ContactAt, T1 = t1, From = from, To = to, OutAtEnd = false, Runner = pre });
+                resolvedAt = Math.Max(resolvedAt, t1);
+                if (toBase >= 4) captions.Add(new TimelineCaption(t1, "生還！"));
+            }
+            AddWildAdvance(preFirst, 1, "走1", c.BuntForceR1StartDelaySeconds);
+            AddWildAdvance(preSecond, 2, "走2", c.BuntForceR2StartDelaySeconds);
+            AddWildAdvance(preThird, 3, "走3", c.BuntForceR3StartDelaySeconds);
+            var batterAtFirst = runners.Where(l => l.Label == "打").Select(l => l.T1).DefaultIfEmpty(passAt).Max();
+            var batterGo = Math.Max(batterAtFirst, passAt + 0.4);
+            var secondPt2 = BasePoint(field, "second");
+            if (batterGo > batterAtFirst + 1e-6)
+                runners.Add(new RunnerLeg { Label = "打", T0 = batterAtFirst, T1 = batterGo, From = firstPt, To = firstPt, Runner = batter });
+            var batterSpeed = batter.ToFielder(c.AbilityEffect).SprintSpeedMps;
+            var batterAtSecond = batterGo + Distance(firstPt, secondPt2) / Math.Max(1e-6, batterSpeed);
+            runners.Add(new RunnerLeg { Label = "打", T0 = batterGo, T1 = batterAtSecond, From = firstPt, To = secondPt2, Runner = batter });
+            resolvedAt = Math.Max(resolvedAt, batterAtSecond);
+        }
+        else
+        {
+            if (result is not (BuntResult.ForceOutAtSecond or BuntResult.PopOutDoubledOff))
+                AddAdvance(preFirst, postFirst, 1, 2, "走1");
+            if (result != BuntResult.ForceOutAtThird) AddAdvance(preSecond, postSecond, 2, 3, "走2");
+            if (result != BuntResult.ForceOutAtHome && !homeThrow) AddAdvance(preThird, postThird, 3, 4, "走3");
+        }
 
         // 封殺の確定（送球の到達）は打者の一塁到達より早いので、尺は走者・球の最後まで覆う。
         var endAt = resolvedAt;

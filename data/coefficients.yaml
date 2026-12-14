@@ -878,6 +878,7 @@ baserunning:
   wild_throw_on_safe_home_race_prob: 0.0  # issue #2327: 走者が勝った本塁の勝負でも逸れる確率。既定0＝使わない（撮影用の強制発動だけが1.0にする）
   double_play_pivot_throw_error_base_prob: 0.025  # issue #2327 A2: 併殺の転送（二塁→一塁）の悪送球の基準確率。逸れたら打者は一塁に生き、二塁が空いていれば二塁へ
   doubled_off_throw_error_base_prob: 0.02         # issue #2327 A2: フライで飛び出した走者への戻し送球の悪送球の基準確率（精度50）
+  bunt_force_throw_error_base_prob: 0.03          # issue #2327 A4: 送りバントの封殺の送球（二塁・三塁・本塁）の悪送球の基準確率。逸れたら全員生きて1つずつ進む（打者は二塁まで）。スクイズには使わない
   # 送球逸れの回収レース（design-12 §3.8, 2026-08-30）。悪送球確定後、逸れ幅→回収ロスを守備所要時間へ
   # 加算してもう一度同じMargin/logisticレースを評価する（拾い直しが間に合えばアウトのまま）。
   wild_throw_scatter_sigma_m: 3.0     # 逸れ幅の標準偏差[m]（半正規分布）。内野側とは独立値。issue #1260: 往復化に伴い 6.0→3.0

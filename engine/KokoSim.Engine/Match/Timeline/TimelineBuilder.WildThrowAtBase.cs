@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Fielding;
+using KokoSim.Engine.Match.Game;
 
 namespace KokoSim.Engine.Match.Timeline;
 
@@ -34,6 +35,26 @@ public static partial class TimelineBuilder
     /// 到着時刻のまま＝判定の秒は変えない。判定イベント「エラー」をその時刻に立てる（テロップ「エラー」と失策した野手の印）。
     /// その塁へ届く送球が無ければ（送球を描いていない場面）何もしない。表示専用・乱数不使用。
     /// </summary>
+    /// <summary>
+    /// 送りバントの封殺の送球が抜けた絵（issue #2327 A4）。<see cref="BuildBunt"/> が封殺と同じ送球を描いてあるので、その塁へ届く送球を
+    /// <see cref="AppendWildThrowAtBase"/> で「受け手が捕り損ねて後ろへ抜ける」区間と「エラー」に描き替える。受け手は送球の宛先の野手。表示専用・乱数不使用。
+    /// </summary>
+    public static PlayTimeline AppendWildBuntForce(
+        PlayTimeline timeline, FieldGeometry field, BuntResult result, ThrowScatterModel.Scatter? scatter)
+    {
+        var forceBase = result.ForceBase();
+        if (!result.IsWildForce() || forceBase == 0) return timeline;
+        var baseName = BaseName(forceBase);
+        var receiver = FieldPosition.Catcher;
+        for (var i = timeline.Ball.Count - 1; i >= 0; i--)
+        {
+            var s = timeline.Ball[i];
+            if (s.Kind == BallSegmentKind.Throw && s.ToBase == baseName && s.ToRole is { } role) { receiver = role; break; }
+        }
+        var label = forceBase switch { 2 => "走1", 3 => "走2", _ => "走3" };
+        return AppendWildThrowAtBase(timeline, field, baseName, receiver, scatter, label);
+    }
+
     public static PlayTimeline AppendWildThrowAtBase(
         PlayTimeline timeline, FieldGeometry field, string baseName, FieldPosition receiver,
         ThrowScatterModel.Scatter? scatter, string runnerLabel)
