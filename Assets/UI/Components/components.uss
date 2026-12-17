@@ -3069,6 +3069,11 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     margin: 0;
     padding: 0;
 }
+/* 9字以上の校名（幹8字の「〜高校」は10字）は欄に収まる大きさへ（issue #2348） */
+.mside-head__title--long {
+    font-size: 18px;
+    letter-spacing: 0;
+}
 
 /* 打順の行（9行）: 18 | 24 | 残り | 26 | 20、列の間隔8px */
 .mside-row {

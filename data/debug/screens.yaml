@@ -3367,12 +3367,16 @@ screens:
       - advance_weeks: 40
       - advance_to_match_day: ""
       - read: =NationService.ManagerSchoolDisplayName
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 10
+      - call: EventService.Clear()
       - show: TournamentPreview
       - wait: 10
       - shot: 01-bracket
-      - click: tp-go-preview
+      - show: MatchPreview
       - wait: 10
-      - shot: 02-preview
+      - call: EventService.Clear()
       - show: MatchPreview
       - wait: 10
       - shot: 03-match-preview
@@ -3388,9 +3392,10 @@ screens:
       - new_game: {seed: 7, prefecture: 14, school: いちき串木野中央, district: 0}
       - advance_weeks: 40
       - advance_to_match_day: ""
+      - call: EventService.Clear()
       - call: HomeState.Current.PlayMatch()
       - show: HomeDashboard
-      - wait: 10
+      - wait: 15000ms
       - shot: 01-result-modal
       - click: tm-result-ok
       - wait: 3000ms
