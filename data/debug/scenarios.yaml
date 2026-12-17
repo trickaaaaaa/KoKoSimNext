@@ -431,6 +431,29 @@ scenarios:
     modern_rules: { dh: true, tiebreak: true }
     seed: 20260737
 
+  # 投手兼DH（大谷ルール）で守る（1回表無死・自校が守る）。交代パネルの文（継投で DH に残る・拒む操作の理由）の撮影用（issue #2361）
+  - id: two-way-lab
+    name: 投手兼DHで守備・交代パネルの文を確かめる（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "player", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    modern_rules: { dh: true, two_way: true, tiebreak: true }
+    seed: 20260737
+
+  # 投手兼DH（大谷ルール）で攻める（1回裏無死・9番＝投手兼DHの打順）。代打の文（DH を退くだけで投手は続ける）の撮影用（issue #2361）
+  - id: two-way-bat-lab
+    name: 投手兼DHで攻撃・代打の文を確かめる（1回裏無死・9番）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "player", score: 0 }
+    inning: 1
+    top: false
+    outs: 0
+    batter: 9
+    modern_rules: { dh: true, two_way: true, tiebreak: true }
+    seed: 20260737
+
   # ── 外野手があと一歩届かない飛球（issue #1075 追記3・#1084）。追う向きごとに1つ。最初の打席の打球が
   # 捕球余裕 −0.5〜0s で外野に落ちる＝3Dでは追う向きに合った「届かない」芝居（グラブの先を球が抜ける）が出る。
   #   back  … 右翼手の頭を越える（ライトへの三塁打・余裕 −0.32s）→ 背走ジャンプ

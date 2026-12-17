@@ -204,4 +204,18 @@ public sealed class AptitudeGrowthTests
         Assert.Equal(FieldPosition.Pitcher, m.PositionOf(20));          // DH制の先発投手
         Assert.Null(m.PositionOf(30));                                  // 控え
     }
+
+    [Fact]
+    public void LineupMemory_PositionOf_TwoWayStarterIsAPitcherNotADh()
+    {
+        var ids = new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+        var pos = new[]
+        {
+            FieldPosition.CenterField, FieldPosition.SecondBase, FieldPosition.DesignatedHitter, FieldPosition.FirstBase,
+            FieldPosition.ThirdBase, FieldPosition.LeftField, FieldPosition.RightField, FieldPosition.Catcher,
+            FieldPosition.Shortstop,
+        };
+        var m = new LineupMemory(ids, pos, StartingPitcherId: 3);   // 投手兼DH（大谷ルール・issue #2361）
+        Assert.Equal(FieldPosition.Pitcher, m.PositionOf(3));
+    }
 }

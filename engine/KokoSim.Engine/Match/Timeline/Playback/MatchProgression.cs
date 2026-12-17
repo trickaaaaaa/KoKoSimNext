@@ -368,6 +368,7 @@ public sealed class MatchProgression
             IsTwoWay = team.IsTwoWay,
             TwoWayStillPitching = team.TwoWayStillPitching,
             TwoWayStillBatting = team.TwoWayStillBatting,
+            TwoWayRefusals = TwoWayRefusalsOf(team),
             Runners = runners,
             Reserves = team.AvailableReserves,
             UsedReserves = Unavailable(team.RosterReserves, team.AvailableReserves),
@@ -529,6 +530,15 @@ public sealed class MatchProgression
     }
 
     /// <summary>原本から「まだ使える分」を除いた差＝使い切った控え（原本の並びを保つ）。</summary>
+    private static IReadOnlyDictionary<TwoWayOp, TwoWayRefusal> TwoWayRefusalsOf(TeamState team)
+    {
+        var map = new Dictionary<TwoWayOp, TwoWayRefusal>();
+        if (!team.IsTwoWay) return map;
+        foreach (TwoWayOp op in System.Enum.GetValues(typeof(TwoWayOp)))
+            map[op] = team.TwoWayRefusalFor(op);
+        return map;
+    }
+
     private static IReadOnlyList<Player> Unavailable(IReadOnlyList<Player> roster, IReadOnlyList<Player> available)
     {
         var used = new List<Player>();

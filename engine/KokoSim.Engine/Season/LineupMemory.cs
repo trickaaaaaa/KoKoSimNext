@@ -18,14 +18,16 @@ public sealed record LineupMemory(
     public const int Slots = 9;
 
     /// <summary>
-    /// その選手がこのスタメンで就いている守備位置（issue #1636・守備練習で重く伸ばす位置）。打順に居ればその枠の位置
-    /// （DHの打者は <see cref="FieldPosition.DesignatedHitter"/>）、DH制の先発投手なら投手、居なければ null（控え）。
+    /// その選手がこのスタメンで就いている守備位置（issue #1636・守備練習で重く伸ばす位置）。DH制の先発投手なら投手
+    /// （投手兼DH＝大谷ルールでも「指」の枠より先に見る・issue #2361）、打順に居ればその枠の位置
+    /// （DHの打者は <see cref="FieldPosition.DesignatedHitter"/>）、居なければ null（控え）。
     /// </summary>
     public FieldPosition? PositionOf(int playerId)
     {
+        if (StartingPitcherId == playerId) return FieldPosition.Pitcher;
         for (var i = 0; i < PlayerIds.Count && i < Positions.Count; i++)
             if (PlayerIds[i] == playerId) return Positions[i];
-        return StartingPitcherId == playerId ? FieldPosition.Pitcher : null;
+        return null;
     }
 
     /// <summary>DH制か（「指」の枠があるか）。</summary>

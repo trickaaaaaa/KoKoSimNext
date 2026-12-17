@@ -59,8 +59,8 @@ public sealed class TwoWayDhTests
         Assert.Equal("大谷", s.CurrentLineup[3].Name);   // DH として打順に残る
         Assert.True(s.UsesDh);
         Assert.False(s.IsRetired(Ace));
-        Assert.False(s.MayPitch(Ace));                    // 再登板はできない
         Assert.False(s.TwoWayStillPitching);
+        Assert.Equal(TwoWayRefusal.CannotPitchAgain, s.TwoWayRefusalFor(TwoWayOp.DhToMound));   // 再登板はできない
         Assert.False(s.PromoteDhToMound());               // DH から登板させる交代も弾く
     }
 
@@ -91,7 +91,8 @@ public sealed class TwoWayDhTests
         Assert.True(s.PinchHitNext(ph));
         Assert.True(s.ChangePitcherTo(reliever));
         Assert.True(s.IsRetired(Ace));
-        Assert.False(s.MayPitch(Ace));
+        Assert.False(s.TwoWayStillPitching);
+        Assert.False(s.TwoWayStillBatting);
     }
 
     [Fact]
@@ -103,6 +104,169 @@ public sealed class TwoWayDhTests
         Assert.False(s.ConvertPitcherAndRelieve(FieldPosition.LeftField, bench)); // 本人を守備へ回して継投
         Assert.False(s.RelieveWith(s.CurrentLineup[0]));                    // 野手を登板させる
         Assert.Equal("大谷", s.CurrentPitcher.Name);
+    }
+
+
+    private static Player Reserve(string name) => At(FieldPosition.Pitcher, name) with { Pitching = PitcherAttributes.LeagueAverage };
+
+    // ── issue #2361: 両方の役を退いたら、野手の登板・コンバート継投が戻る（順序によらない） ──
+
+    [Theory]
+    [InlineData(true)]    // 代打 → 継投
+    [InlineData(false)]   // 継投 → 代打
+    public void AfterLeavingBothRoles_FielderReliefAndConvertComeBack(bool pinchHitFirst)
+    {
+        var ph = At(FieldPosition.LeftField, "代打");
+        var reliever = Reserve("二番手");
+        var third = Reserve("三番手");
+        var s = new TeamState(MakeTwoWay(new[] { ph, reliever, third }));
+        for (var i = 0; i < 3; i++) s.NextBatter();
+        if (pinchHitFirst) { Assert.True(s.PinchHitNext(ph)); Assert.True(s.ChangePitcherTo(reliever)); }
+        else { Assert.True(s.ChangePitcherTo(reliever)); Assert.True(s.PinchHitNext(ph)); }
+
+        Assert.True(s.IsRetired(Ace));
+        Assert.False(s.TwoWayStillPitching);
+        Assert.False(s.TwoWayStillBatting);
+        foreach (var op in System.Enum.GetValues<TwoWayOp>())
+            Assert.Equal(TwoWayRefusal.None, s.TwoWayRefusalFor(op));
+        // 画面が塞がない操作は engine も通す（DH の登板・野手の登板・コンバート継投）
+        Assert.Contains(s.CurrentLineup[0], s.ReliefRankingCandidates);
+        Assert.True(s.ConvertPitcherAndRelieve(FieldPosition.LeftField, third));
+    }
+
+    [Fact]
+    public void AfterLeavingBothRoles_DhMayPitch_AndFielderMayRelieve()
+    {
+        var ph = At(FieldPosition.LeftField, "代打");
+        var reliever = Reserve("二番手");
+        var s = new TeamState(MakeTwoWay(new[] { ph, reliever }));
+        for (var i = 0; i < 3; i++) s.NextBatter();
+        Assert.True(s.PinchHitNext(ph));
+        Assert.True(s.ChangePitcherTo(reliever));
+
+        Assert.True(s.RelieveWith(s.CurrentLineup[0]));
+        Assert.Equal($"{FieldPosition.Catcher}先発", s.CurrentPitcher.Name);
+    }
+
+    // ── issue #2361: DH を退いた投手は、投げている間は打順に戻れない ──
+
+    [Fact]
+    public void PitcherWhoLeftTheDh_CannotComeBackToTheOrder()
+    {
+        var ph = At(FieldPosition.LeftField, "代打");
+        var s = new TeamState(MakeTwoWay(new[] { ph }));
+        for (var i = 0; i < 3; i++) s.NextBatter();
+        Assert.True(s.PinchHitNext(ph));
+        var before = s.CurrentLineup.Select(p => p.Name).ToArray();
+
+        Assert.False(s.ReleaseDh(null));
+        Assert.False(s.ReleaseDh(FieldPosition.LeftField));
+        Assert.False(s.PromoteDhToMound(FieldPosition.LeftField));
+        Assert.False(s.RelieveWith(s.CurrentLineup[0], starterToField: true));
+        Assert.Equal(TwoWayRefusal.DhFixedWhilePitching, s.TwoWayRefusalFor(TwoWayOp.DhWithdraw));
+        Assert.Equal(TwoWayRefusal.PitcherCannotBat, s.TwoWayRefusalFor(TwoWayOp.DhToMoundPitcherStays));
+        Assert.Equal(before, s.CurrentLineup.Select(p => p.Name).ToArray());
+        Assert.True(s.UsesDh);
+        Assert.Equal("大谷", s.CurrentPitcher.Name);
+    }
+
+    [Fact]
+    public void PitcherWhoLeftTheDh_ThePlainDhToMoundStillRetiresHim()
+    {
+        var ph = At(FieldPosition.LeftField, "代打");
+        var s = new TeamState(MakeTwoWay(new[] { ph }));
+        for (var i = 0; i < 3; i++) s.NextBatter();
+        Assert.True(s.PinchHitNext(ph));
+
+        Assert.True(s.PromoteDhToMound());   // 代打で入った DH が登板し、投手は両方の役を退いて退場
+        Assert.Equal("代打", s.CurrentPitcher.Name);
+        Assert.True(s.IsRetired(Ace));
+        Assert.False(s.UsesDh);
+    }
+
+    // ── issue #2361: 守備伝令の候補に、マウンドにいる投手本人（DH）は出ない ──
+
+    [Fact]
+    public void DefensiveMessenger_ExcludesThePitcherWhoIsAlsoTheDh()
+    {
+        var s = new TeamState(MakeTwoWay());
+        Assert.Empty(s.MessengerCandidatesFor(asOffense: false));
+    }
+
+    [Fact]
+    public void DefensiveMessenger_IncludesTheDhOnceHeLeftTheMound()
+    {
+        var reliever = Reserve("二番手");
+        var s = new TeamState(MakeTwoWay(new[] { reliever }));
+        Assert.True(s.ChangePitcherTo(reliever));
+        Assert.Equal(new[] { "大谷" }, s.MessengerCandidatesFor(asOffense: false).Select(p => p.Name).ToArray());
+    }
+
+    // ── issue #2361: 投手兼DHの成績表の守備位置は「投・指」 ──
+
+    [Fact]
+    public void TwoWayStarter_BoxScorePositions_ArePitcherThenDh()
+    {
+        var s = new TeamState(MakeTwoWay());
+        var line = s.BuildBattingLines().Single(l => l.Name == "大谷");
+        Assert.Equal(new[] { FieldPosition.Pitcher, FieldPosition.DesignatedHitter }, line.Positions.ToArray());
+    }
+
+    // ── issue #2361: ベンチ入りの人数に投手兼DHは1回だけ入る ──
+
+    [Fact]
+    public void BenchEntry_CountsTheTwoWayStarterOnce()
+    {
+        var t = MakeTwoWay(new[] { Reserve("控え") });
+        Assert.Equal(9 + 1, t.BenchEntry.Count);
+        var ordinary = t with { StartingPitcher = Reserve("別の先発") };
+        Assert.Equal(9 + 1 + 1, ordinary.BenchEntry.Count);
+    }
+
+    [Fact]
+    public void ScoutedProfile_CountsTheTwoWayStarterOnce()
+    {
+        var t = MakeTwoWay(new[] { Reserve("控え") });
+        Assert.Equal(10, ScoutedTeamProfile.ToRoster(t).Count);
+    }
+
+    // ── issue #2361: 交代②③で守備に回った先発も、同じ回の往復は1度まで ──
+
+    private static Team MakeOrdinaryDh()
+    {
+        var t = MakeTwoWay();
+        var starter = Reserve("先発") with { Contact = 60 };
+        var order = new List<Player>(t.BattingOrder);
+        order[3] = At(FieldPosition.DesignatedHitter, "打者");
+        return t with { BattingOrder = order, StartingPitcher = starter };
+    }
+
+    [Fact]
+    public void StarterSentToTheField_ByTheFielderRelief_CannotShuttleTwiceInTheSameInning()
+    {
+        var s = new TeamState(MakeOrdinaryDh());
+        s.NoteInning(5);
+        var starter = s.CurrentPitcher;
+        Assert.True(s.RelieveWith(s.CurrentLineup[0], allowBenchBackfill: false, starterToField: true));   // ②: 先発は空いた守備へ
+        Assert.False(s.UsesDh);
+        Assert.True(s.RelieveWith(s.CurrentLineup[3]));                  // 先発が1度マウンドへ戻る
+        Assert.True(s.RelieveWith(s.CurrentLineup[0], allowBenchBackfill: false));   // また守備へ
+        Assert.Equal(starter.Name, s.CurrentLineup[3].Name);
+        Assert.False(s.RelieveWith(s.CurrentLineup[3]));                 // 同じ回の2度目の復帰は弾く
+    }
+
+    [Fact]
+    public void StarterSentToTheField_ByTheDhRelief_CannotShuttleTwiceInTheSameInning()
+    {
+        var s = new TeamState(MakeOrdinaryDh());
+        s.NoteInning(5);
+        var starter = s.CurrentPitcher;
+        Assert.True(s.PromoteDhToMound(FieldPosition.LeftField));       // ③: 先発は左翼へ
+        var slot = s.CurrentLineup.ToList().FindIndex(p => p.Name == starter.Name);
+        Assert.True(s.RelieveWith(s.CurrentLineup[slot]));              // 先発が1度マウンドへ戻る
+        Assert.True(s.RelieveWith(s.CurrentLineup.First(p => p.Position == FieldPosition.LeftField), allowBenchBackfill: false));
+        slot = s.CurrentLineup.ToList().FindIndex(p => p.Name == starter.Name);
+        Assert.False(s.RelieveWith(s.CurrentLineup[slot]));             // 同じ回の2度目の復帰は弾く
     }
 
     [Fact]

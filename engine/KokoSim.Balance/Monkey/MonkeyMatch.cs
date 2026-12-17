@@ -15,7 +15,7 @@ internal enum BrainKind { None, Standard, Ai, Random }
 
 internal sealed record TeamSpec(
     string Name, AbilityMode Mode, int Reserves, bool AllPitches, PitcherArchetype? Archetype,
-    BrainKind Brain, int AiSense, int AiTier, SchoolStyle Style, ulong BuildSeed);
+    BrainKind Brain, int AiSense, int AiTier, SchoolStyle Style, ulong BuildSeed, bool TwoWay = false);
 
 /// <summary>試合ケースの条件一式（設計書26 §4）。シードから導き、縮小の印で単純化する。</summary>
 internal sealed record MatchSpec(
@@ -48,7 +48,8 @@ internal sealed record MatchSpec(
             BrainKind.Ai => $"Ai({t.AiSense}/{t.AiTier}/{t.Style})",
             _ => t.Brain.ToString(),
         };
-        return $"{t.Mode}・控え{t.Reserves}・{brain}" + (t.Archetype is { } a ? $"・{a}" : "") + (t.AllPitches ? "・全球種" : "");
+        return $"{t.Mode}・控え{t.Reserves}・{brain}" + (t.Archetype is { } a ? $"・{a}" : "") + (t.AllPitches ? "・全球種" : "")
+               + (Dh && t.TwoWay ? "・投手兼DH" : "");
     }
 }
 
@@ -62,7 +63,7 @@ internal static class MonkeyMatch
     /// <summary>縮小が試す単純化の印（先頭ほど先に試す）。</summary>
     public static readonly string[] SimplifyCodes =
     {
-        "nodh", "stdfield", "nowx", "nolimit", "notie", "nomercy", "reg9", "avg", "stdpitch", "norand-away", "norand-home",
+        "notwoway", "nodh", "stdfield", "nowx", "nolimit", "notie", "nomercy", "reg9", "avg", "stdpitch", "norand-away", "norand-home",
         "mv-offense", "mv-defense", "mv-timeout", "mv-pinchhit", "mv-pinchrun", "mv-defensivesub", "mv-swap",
         "mv-releasedh", "mv-pitchingchange", "mv-pitchaction", "act=0.15", "res0",
     };
@@ -109,8 +110,14 @@ internal static class MonkeyMatch
         };
         var brain = forced ?? rng.NextInt(0, 100) switch { < 15 => BrainKind.None, < 35 => BrainKind.Standard, < 55 => BrainKind.Ai, _ => BrainKind.Random };
         var archetype = rng.NextDouble() < 0.5 ? (PitcherArchetype?)null : Pick<PitcherArchetype>(rng);
-        return new TeamSpec(name, mode, reserves, rng.NextDouble() < 0.3, archetype, brain,
-            rng.NextInt(1, 101), rng.NextInt(1, 7), Pick<SchoolStyle>(rng), rng.NextUInt64());
+        var allPitches = rng.NextDouble() < 0.3;
+        var sense = rng.NextInt(1, 101);
+        var tier = rng.NextInt(1, 7);
+        var style = Pick<SchoolStyle>(rng);
+        var buildSeed = rng.NextUInt64();
+        // 4校に1校は先発投手が DH を兼ねる（大谷ルール・設計書09 §6.2b）。DH制のときだけ効く。乱数は追加で引かない。
+        return new TeamSpec(name, mode, reserves, allPitches, archetype, brain, sense, tier, style, buildSeed,
+            TwoWay: (buildSeed & 3UL) == 0);
     }
 
     private static T Pick<T>(IRandomSource rng) where T : struct, Enum
@@ -121,6 +128,7 @@ internal static class MonkeyMatch
 
     private static MatchSpec Simplify(MatchSpec s, MonkeyCase c)
     {
+        if (c.Has("notwoway")) s = s with { Away = s.Away with { TwoWay = false }, Home = s.Home with { TwoWay = false } };
         if (c.Has("nodh")) s = s with { Dh = false };
         if (c.Has("stdfield")) s = s with { Field = new FieldGeometry() };
         if (c.Has("nowx")) s = s with { Weather = false };
@@ -205,7 +213,9 @@ internal static class MonkeyMatch
         var dhSlot = -1;
         if (dh)
         {
-            order.Add(MakePlayer(t, FieldPosition.DesignatedHitter, N(10), 10, rng));
+            var designatedHitter = MakePlayer(t, FieldPosition.DesignatedHitter, N(10), 10, rng);
+            // 投手兼DH（大谷ルール）は、DH の打順に先発投手その人を同じ実体で入れる（Position は投手のまま）。
+            order.Add(t.TwoWay ? starter : designatedHitter);
             startingPitcher = starter;
             dhSlot = 8;
         }
@@ -293,7 +303,7 @@ internal static class MonkeyMatch
             foreach (var side in new[] { true, false })
             {
                 var o = prog.SubstitutionOptions(side);
-                foreach (var viol in MatchInvariants.CheckLineup(side ? "先攻" : "後攻", o.Lineup, o.UsesDh, o.CurrentPitcher))
+                foreach (var viol in MatchInvariants.CheckLineup(side ? "先攻" : "後攻", o.Lineup, o.UsesDh, o.CurrentPitcher, o.IsTwoWay))
                     if (seen.Add(viol.Name))
                         live.Add(illegalKind
                             ? new("illegal-effect:" + viol.Name, $"{viol.Detail}（{pas}打席目の後）", FailureSeverity.Observation)
@@ -306,9 +316,42 @@ internal static class MonkeyMatch
                         live.Add(new("illegal-accepted:foreign-player", $"{(side ? "先攻" : "後攻")}の打順に名簿外の選手 {foreign.Name} が入った（{pas}打席目の後）", FailureSeverity.Observation));
                 }
             }
-            if (poke is not null && !prog.IsFinished) PokeIllegalApi(prog, poke, live, seen);
+            if (poke is not null && !prog.IsFinished)
+            {
+                PokeIllegalApi(prog, poke, live, seen);
+                PokeDhMoves(prog, poke, live, seen);
+            }
         }
         return prog.BuildResult();
+    }
+
+    /// <summary>
+    /// DH まわりの守備交代（野手の登板・DH の登板・DH 解除・コンバート継投。元の投手を守備に残す②③を含む）を
+    /// 画面と同じ入口（<see cref="MatchProgression"/>）から撃つ。大谷ルールの試合で engine が拒む（<c>TwoWayRefusalFor</c>）はずの手を
+    /// 受けたら不具合（画面と engine の規則の食い違い・issue #2361）。例外・編成の崩れは通常の検査が拾う。
+    /// </summary>
+    private static void PokeDhMoves(MatchProgression prog, IRandomSource rng, List<MonkeyFailure> live, HashSet<string> seen)
+    {
+        if (rng.NextDouble() >= 0.4) return;
+        var side = rng.NextDouble() < 0.5;
+        var o = prog.SubstitutionOptions(side);
+        if (o.IsOffense || o.IsFinished || !o.UsesDh) return;
+        var swappable = o.SwappableSlots;
+        if (swappable.Count == 0) return;
+        var fielder = o.Lineup[swappable[rng.NextInt(0, swappable.Count)]];
+        var (op, call) = rng.NextInt(0, 7) switch
+        {
+            0 => (TwoWayOp.PromoteFielder, new Func<bool>(() => prog.SwapPitcherWithFielder(side, fielder))),
+            1 => (TwoWayOp.PromoteFielderPitcherStays, () => prog.SwapPitcherWithFielder(side, fielder, starterToField: true)),
+            2 => (TwoWayOp.DhToMound, () => prog.PromoteDhToMound(side)),
+            3 => (TwoWayOp.DhToMoundPitcherStays, () => prog.PromoteDhToMound(side, fielder.Position)),
+            4 => (TwoWayOp.DhWithdraw, () => prog.ReleaseDh(side, null)),
+            5 => (TwoWayOp.DhToField, () => prog.ReleaseDh(side, fielder.Position)),
+            _ => (TwoWayOp.ConvertPitcher, () => o.Reserves.Count > 0 && prog.ConvertPitcherAndRelieve(side, fielder.Position, o.Reserves[rng.NextInt(0, o.Reserves.Count)])),
+        };
+        var refusal = o.TwoWayRefusalFor(op);
+        if (call() && refusal != TwoWayRefusal.None && seen.Add("twoway-refusal-ignored:" + op))
+            live.Add(new("twoway-refusal-ignored:" + op, $"{op} が受理された（大谷ルールの拒否理由 {refusal} のはずが通った）", FailureSeverity.Bug));
     }
 
     private static void PokeIllegalApi(MatchProgression prog, IRandomSource rng, List<MonkeyFailure> live, HashSet<string> seen)

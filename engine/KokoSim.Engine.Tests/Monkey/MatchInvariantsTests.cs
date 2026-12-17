@@ -210,6 +210,19 @@ public sealed class MatchInvariantsTests
     }
 
     [Fact]
+    public void Lineup_TwoWayDh_AllowsThePitcherInTheDhSlot()
+    {
+        var nine = Nine();
+        var ace = nine[8];                                // 投手兼DH＝DH の枠に先発投手その人（守備位置は投手のまま）
+        Assert.Empty(MatchInvariants.CheckLineup("後攻", nine, true, ace, twoWay: true));
+        var reliever = At(FieldPosition.Pitcher, "二番手");   // 降板後も DH の枠は先発のまま
+        Assert.Empty(MatchInvariants.CheckLineup("後攻", nine, true, reliever, twoWay: true));
+
+        nine[0] = At(FieldPosition.Pitcher, "別の投手");      // 投手の枠が2つは不正
+        Assert.NotEmpty(MatchInvariants.CheckLineup("後攻", nine, true, ace, twoWay: true));
+    }
+
+    [Fact]
     public void Canonical_SameSeedSame_DifferentSeedDifferent()
     {
         Assert.Equal(MatchInvariants.Canonical(Healthy(7)), MatchInvariants.Canonical(Healthy(7)));

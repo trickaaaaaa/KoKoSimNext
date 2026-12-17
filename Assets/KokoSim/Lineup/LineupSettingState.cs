@@ -439,7 +439,8 @@ namespace KokoSim.Unity.Lineup
 
         /// <summary>
         /// 先発投手カード クリック：先発を選択＝以後の控え/打順クリックで差し替え。
-        /// 逆順（先に選手を選んでからカード）も同じ結果になるようにしてある（issue #233）。
+        /// 逆順（先に選手を選んでからカード）は、DH制では結果が違う＝先発カード→指の行は大谷ルール（投手兼DH）、
+        /// 指の行→先発カードは入れ替え（issue #2361 のオーナー決定。#233 のときは同じ結果だった）。
         /// DHなしでは先発＝打順内で「投」に就いている選手。打順の選手を選ぶと「投」と守備位置を入れ替え、
         /// 控えを選ぶと「投」の枠へ入る（オーダー画面リデザイン 2026-11-09・監督決定⑤）。
         /// </summary>
@@ -654,7 +655,8 @@ namespace KokoSim.Unity.Lineup
                 var p = _roster[_idx[i]];
                 if (p.Injury != KokoSim.Engine.Players.InjurySeverity.None) names.Add(p.Name);
             }
-            if (_usesDh && _spIdx >= 0)
+            // 投手兼DH（大谷ルール）は先発投手が打順にも入っているので、同じ名前を2度出さない。
+            if (_usesDh && _spIdx >= 0 && System.Array.IndexOf(_idx, _spIdx) < 0)
             {
                 var sp = _roster[_spIdx];
                 if (sp.Injury != KokoSim.Engine.Players.InjurySeverity.None) names.Add(sp.Name);

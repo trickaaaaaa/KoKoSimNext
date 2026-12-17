@@ -1272,6 +1272,25 @@ captures:
     attempts: 1
     window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(Shortstop), shot, PickSubstitutionStarterStayForCapture(Shortstop), shot, ApplySubstitutionForCapture, shot, CancelSubstitutionForCapture]
 
+  # ── 投手兼DH（大谷ルール）の交代パネルの文（issue #2361）。11-ui＝継投（投枠＋控え：「元の投手」の選択は出ない・DHに残る）／
+  #    12-ui＝指枠＋投枠（降板後でないので弾く理由）／13-ui＝投枠＋野手（野手は登板できない理由）──
+  - id: two-way-defense-2361
+    name: "交代パネル：投手兼DHの継投はDHに残る・DHの登板と野手の登板は理由つきで弾く（#2361）"
+    scenario: two-way-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(0), shot, CancelSubstitutionForCapture, OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(Pitcher), shot, CancelSubstitutionForCapture, OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(Shortstop), shot, CancelSubstitutionForCapture]
+
+  # 11-ui＝代打（9番＝投手兼DH）の控えを選んだ姿：本人はDHを退くだけで投手は続ける
+  - id: two-way-pinch-hit-2361
+    name: "交代パネル：投手兼DHへの代打は、本人がDHを退くだけで投手は続ける（#2361）"
+    scenario: two-way-bat-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionCandidateForCapture(0), shot, CancelSubstitutionForCapture]
+
   # ── 選手交代のポップアップのリデザイン（固定の配色・2人のカード・野手／投手のタブ・9列の守備適性） ──
   - id: substitution-redesign-defense
     name: "選手交代（守備）：未選択→退く選択→交代決定→投手タブ→継投→守備位置の入れ替え→確定後"
