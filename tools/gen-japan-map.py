@@ -252,7 +252,7 @@ def main():
         "zoom": {"hokkaido": hokkaido, "tokyo": tokyo},
     }
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
-    write_yaml(out, a.out)
+    write_yaml(out, a.out, a.tilt)
     print("wrote", a.out, os.path.getsize(a.out), "bytes", file=sys.stderr)
 
     if a.preview:
@@ -262,7 +262,7 @@ def main():
 HEADER = """# 県選択画面（issue #1410）の日本地図データ。tools/gen-japan-map.py が作る生成物＝手で編集しない。
 #
 # 座標: 平面投影（x=経度×cos36°, y=-緯度）の整数。全国図は100倍、拡大図は長い辺が約1500になる倍率。view ごとに bbox の左上が原点。
-#   national … 全国図（時計回りに12°傾け、沖縄は同じ縮尺で左上の海へ寄せてある。frame は沖縄の当たり判定の矩形＝描かない）
+#   national … 全国図（時計回りに@TILT@°傾け、沖縄は同じ縮尺で左上の海へ寄せてある。frame は沖縄の当たり判定の矩形＝描かない）
 #   hokkaido・tokyo … 拡大図（南北・東西に塗り分け）
 #   feature の rings は外周と穴の頂点列（"x y x y ..."）。塗りも点内判定も偶奇規則。
 #   split は拡大図の区画（0=北北海道/東東京, 1=南北海道/西東京）。SummerRegions の Split と同じ並び。
@@ -276,8 +276,8 @@ HEADER = """# 県選択画面（issue #1410）の日本地図データ。tools/g
 """
 
 
-def write_yaml(out, path):
-    L = [HEADER.rstrip("\n"), "views:"]
+def write_yaml(out, path, tilt):
+    L = [HEADER.replace("@TILT@", "%g" % tilt).rstrip("\n"), "views:"]
 
     def view(vid, v):
         L.append("  - id: " + vid)

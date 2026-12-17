@@ -362,10 +362,15 @@ namespace KokoSim.Unity.Shell
             // 転任判定（設計書04 §1.3）。成長更新の直後の Fame/Trust を判定に使う
             // （CareerEngine.Run と同じ順序: 自然増→節目→フリー化資格/残留判定）。
             // 独立ストリーム（milestoneRng とは別タグ）で本編の乱数列を乱さない（不変条件#2）。
-            var transferRng = new Xoshiro256Random(GameSeed.Master ^ (0xA6A7_0000UL ^ (ulong)endedYearIndex));
-            var transferResult = ManagerTransferModel.Evaluate(
-                Manager, NationService.PrefectureId, NationService.Nation, transferRng, CareerCoeff);
-            ManagerTransferService.Open(transferResult);
+            // 体験版は判定そのものを行わない（issue #2364）。中堅・強豪の開始名声はフリー化資格（最低在任年数の対象外）を
+            // 超えているので、1年目の3月に実績ゼロのまま全国の転任候補が開いてしまう。製品版の決まりは触らない。
+            if (!DemoGate.Enabled)
+            {
+                var transferRng = new Xoshiro256Random(GameSeed.Master ^ (0xA6A7_0000UL ^ (ulong)endedYearIndex));
+                var transferResult = ManagerTransferModel.Evaluate(
+                    Manager, NationService.PrefectureId, NationService.Nation, transferRng, CareerCoeff);
+                ManagerTransferService.Open(transferResult);
+            }
 
             _lastGrownYear = endedYearIndex;
             _grownWinsBaseline = record.OfficialWins;

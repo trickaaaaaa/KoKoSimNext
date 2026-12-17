@@ -24,7 +24,7 @@ namespace KokoSim.Unity.Home
         private readonly VisualElement _portrait;
         private readonly VisualElement _portraitImage;
         private readonly VisualElement _background; // 場面の背景（issue #1516）
-        private readonly VisualElement _choices;    // 監督の対応の3択（issue #945）
+        private readonly VisualElement _choices;    // 監督の対応の3択（issue #945・舞台の上に重ねて縦並び＝#2290）
         private readonly Label _eyebrow, _role, _speaker, _say, _progress, _hint, _skip;
         private readonly System.Action _onClosed;
         private readonly EventCallback<PointerDownEvent> _click;

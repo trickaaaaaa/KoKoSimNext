@@ -2964,7 +2964,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
 /* ── ChoiceButton：同じ重みの選択肢1つ（issue #945・イベントの3択） ─────────────
    白地＋墨1px枠。hover／選択は墨2px（太らせた分だけ padding を1px詰めて文字を動かさない）。
    応援団赤（主ボタン）は使わない＝選択肢は全部同じ重み（UI原則②）。確率・説明文は添えない（#731）。
-   並べ方は使う側の器が決める（イベント画面は会話ボックスの中に縦並び＝.ev__choices）。 */
+   並べ方は使う側の器が決める（イベント画面は舞台の上に重ねて真ん中に縦並び＝.ev__choices・issue #2290）。 */
 .choice-btn {
     background-color: var(--sf-card);
     color: var(--ink);

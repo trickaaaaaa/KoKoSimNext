@@ -208,12 +208,16 @@ namespace KokoSim.Unity.Shell
             if (masterSeed is { } seed) GameSeed.Reset(seed);
 #endif
             NationService.SetSchoolIdentity(schoolName, prefectureId, districtId);
+            // 創部した年（新規ゲームの1年目）の春季大会は出ない＝最初から辞退にしておく。ホームの「春の大会まで」も出ず、
+            // 出場確認の会話の代わりに見送りの知らせ（data/events.yaml の spring_first_year_skip）が出る。夏はノーシード。
+            // ロードではセーブの値で上書きされる。暦は ResetForNewGame で1年目に戻してある。
+            GameSession.Current.DecideSpring(false);
             // 始めるときの強さ（体験版だけ選べる・issue #2288）。弱小は何も上書きしない＝製品版の開始と1ビットも変わらない。
             // 中堅・強豪は1年生の才能中心と開始名声だけを上げる（部費・信頼度は新任水準のまま）。才能中心は県の大きさ
             // （県大会の出場校数＝県内の学校＋自校）で決まる（issue #2298）。
             var startCoeff = new StartStrengthCoefficients();
             var prefectureSchools = startStrength == StartStrength.Weak ? 0
-                : NationService.Nation.Schools.Count(s => s.PrefectureId == prefectureId) + 1;
+                : NationService.Nation.InPrefecture(prefectureId).Count() + 1;
             RosterService.ResetAsNewSchool(StartStrengths.TalentCenter(startStrength, startCoeff, prefectureSchools));
             if (StartStrengths.Fame(startStrength, startCoeff) is { } fame) ManagerService.Manager.Fame = fame;
             // マネージャー（NPC）が1人付く: 新設校は1年（issue #1430）。独立ストリーム（不変条件#2）。

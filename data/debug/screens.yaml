@@ -2520,6 +2520,23 @@ screens:
       - wait: 5
       - shot: 09-low
 
+  - id: captain-state-words-2364
+    name: "主将の指名画面のチーム状態の欄（136px）に最長の言葉「ちょっとギクシャク」「めっちゃええ感じ」が収まる（issue #2364）"
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      # 結束を動かして、候補の言葉を悪い側・良い側の最長に寄せる（候補ごとに主将にしたときの見込みが違うので混ざる）
+      - set: {GameSession.Current.CohesionDelta: -12}
+      - call: NewTeamService.OpenAtGameStart()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-captain-bad
+      - set: {GameSession.Current.CohesionDelta: 40}
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 02-captain-best
+
   - id: team-state-tall-1600
     name: "チーム総合力パネルの精神力の行の右（チーム状態）を縦長で撮る（issue #1600）"
     size: {w: 1600, h: 1300}

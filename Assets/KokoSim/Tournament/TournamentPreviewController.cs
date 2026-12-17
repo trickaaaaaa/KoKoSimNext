@@ -509,10 +509,11 @@ namespace KokoSim.Unity.Tournament
 
         private void RenderPreview()
         {
+            // パンフレット書き出しはリーグ戦（地区予選・issue #772）でも出す（星取表版・issue #783）。体験版では出さない（issue #2299）。
+            // 展望が組めないときも UXML 既定の表示のまま残さないよう、null 判定より前に決める（issue #2364）。
+            Show(_root.Q<Button>("tp-export-html"), ShowsPamphletExport(KokoSim.Unity.Shell.DemoGate.Enabled));
             var v = new TournamentPreviewState().Build();
             if (v == null) return;
-            // パンフレット書き出しはリーグ戦（地区予選・issue #772）でも出す（星取表版・issue #783）。体験版では出さない（issue #2299）。
-            Show(_root.Q<Button>("tp-export-html"), ShowsPamphletExport(KokoSim.Unity.Shell.DemoGate.Enabled));
 
             SetText("tp-title", v.Title);
             SetText("tp-contenders-h", v.ContendersHeading);
