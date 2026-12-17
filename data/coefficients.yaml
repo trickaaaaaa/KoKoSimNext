@@ -1784,6 +1784,10 @@ growth:
   big_stage_min_outs: 21
   big_stage_max_runs: 2
   big_stage_min_strike_outs: 10
+  # 練習試合で掴む（issue #2354・設計書03 §5.5）: 練習試合で好打・好投（大舞台と同じ目安）だった選手1人あたりの確率。
+  # 大舞台と同じ相手係数を掛ける（上限1）。分野の能力2つが practice_grasp_gain 伸びる。精神力・調子は動かさない。
+  practice_grasp_prob: 0.05
+  practice_grasp_gain: 2
 
 # --- 気づきイベント（設計書03 §5.6: 育成眼→頻度/精度）🟡 ---
 insight:

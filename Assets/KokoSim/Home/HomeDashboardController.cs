@@ -111,6 +111,8 @@ namespace KokoSim.Unity.Home
             var dayAdvanceRequested = KokoSim.Unity.Shell.WeekAdvance.TakeDayAdvanceRequest();
             // 側画面の週送りが体験版の区切りで止まって回送されてきた（#1323）。
             var demoEndRequested = KokoSim.Unity.Shell.DemoGate.TakeEndScreenRequest();
+            // 練習試合から戻ってきた: 掴んだ選手がいれば通知と会話を積む（issue #2354）。会話は下の TryShowEvent で開く。
+            _state.PushPracticeGraspFeed();
 
             // 他画面（練習・大会・練習試合・選手・メンバー）で週を進めて引退週／大会開幕週に入った場合は
             // ここへ回送されてくる（ScreenRouter が Pending/BannerPending を見て回送する, issue #134）。

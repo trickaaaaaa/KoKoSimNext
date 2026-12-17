@@ -20,6 +20,7 @@ public enum GrowthEventType
     NewPitch,       // 新球種のコツ（issue #694）: 投手が変化球を1つ覚える
     PitchRefined,   // 球種を磨く（issue #694）: 持ち球が上限本数のとき、いちばん弱い球種が良くなる
     BigStage,       // 大舞台での化け（issue #694）: 公式戦の好投・好打の直後に精神力と分野の能力が伸びる
+    PracticeGrasp,  // 練習試合で掴む（issue #2354）: 練習試合の好投・好打の直後に分野の能力が少し伸びる（精神力は伸びない）
 }
 
 /// <summary>覚醒などが起きた分野（issue #694。会話と上がる能力を分ける）。</summary>
@@ -141,6 +142,14 @@ public sealed record GrowthEventCoefficients
     public int BigStageMinOuts { get; init; } = 21;
     public int BigStageMaxRuns { get; init; } = 2;
     public int BigStageMinStrikeOuts { get; init; } = 10;
+
+    /// <summary>
+    /// 練習試合で掴む（issue #2354・設計書03 §5.5）: 好投・好打だった選手1人あたりの発火確率。大舞台と同じ相手係数を掛ける（上限1）。
+    /// 好投・好打の目安は大舞台と同じ。
+    /// </summary>
+    public double PracticeGraspProb { get; init; } = 0.05;
+    /// <summary>練習試合で掴んだとき、分野の能力（2つ）に入る上昇量（大舞台の <see cref="BigStageGain"/> より小さく）。</summary>
+    public int PracticeGraspGain { get; init; } = 2;
 
     /// <summary>大会の格→大舞台の発火確率（練習試合は0）。</summary>
     public double BigStageProb(TournamentKind kind) => kind switch
@@ -425,6 +434,55 @@ public static class GrowthEventModel
             AddBigStage(dp, GrowthDomain.Batting, rng, c, notices);
         }
         return notices;
+    }
+
+    /// <summary>練習試合で掴む発火確率 = 練習試合の確率 × 大舞台と同じ相手係数（issue #2354）。上限は1。</summary>
+    public static double PracticeGraspProb(double selfStrength, double opponentStrength, GrowthEventCoefficients c)
+    {
+        if (c.PracticeGraspProb <= 0.0) return 0.0;
+        var gap = Career.FameUpsetModel.TierGap(selfStrength, opponentStrength);
+        return Math.Min(1.0, c.PracticeGraspProb * c.BigStageOpponentFactor(gap));
+    }
+
+    /// <summary>
+    /// 練習試合で掴む（issue #2354・設計書03 §5.5）。練習試合1試合ぶん、好打・好投（大舞台と同じ目安）だった自校の出場者に
+    /// <paramref name="prob"/> の確率で起きる。その活躍の分野（打者＝打撃／投手＝投球）の能力2つが
+    /// <see cref="GrowthEventCoefficients.PracticeGraspGain"/> 伸びる。精神力と調子は動かさない（大舞台の化けと分ける）。
+    /// 1試合1人1回まで。乱数は呼び出し側の専用ストリーム。
+    /// </summary>
+    public static IReadOnlyList<GrowthNotice> PracticeGrasp(
+        Match.Game.GameResult detail, bool managerIsAway, IReadOnlyList<DevelopingPlayer> roster,
+        double prob, IRandomSource rng, GrowthEventCoefficients c)
+    {
+        var notices = new List<GrowthNotice>();
+        if (prob <= 0.0) return notices;
+        var byId = new Dictionary<int, DevelopingPlayer>(roster.Count);
+        foreach (var dp in roster) byId[dp.Id] = dp;
+        var done = new HashSet<int>();
+
+        foreach (var l in managerIsAway ? detail.AwayPitching : detail.HomePitching)
+        {
+            if (l.SourceId is not { } id || !byId.TryGetValue(id, out var dp) || done.Contains(id)) continue;
+            if (!IsGoodPitching(l, c) || !MathUtil.Chance(prob, rng)) continue;
+            done.Add(id);
+            AddPracticeGrasp(dp, GrowthDomain.Pitching, rng, c, notices);
+        }
+        foreach (var l in managerIsAway ? detail.AwayBatting : detail.HomeBatting)
+        {
+            if (l.SourceId is not { } id || !byId.TryGetValue(id, out var dp) || done.Contains(id)) continue;
+            if (!IsGoodBatting(l, c) || !MathUtil.Chance(prob, rng)) continue;
+            done.Add(id);
+            AddPracticeGrasp(dp, GrowthDomain.Batting, rng, c, notices);
+        }
+        return notices;
+    }
+
+    private static void AddPracticeGrasp(DevelopingPlayer dp, GrowthDomain domain, IRandomSource rng,
+        GrowthEventCoefficients c, List<GrowthNotice> notices)
+    {
+        var gains = RaiseDistinct(dp, KindsOf(domain), 2, c.PracticeGraspGain, rng);
+        if (gains.Count == 0) return;
+        notices.Add(new GrowthNotice(dp, GrowthEventType.PracticeGrasp, gains[0].Ability) { Gains = gains, Domain = domain });
     }
 
     private static void AddBigStage(DevelopingPlayer dp, GrowthDomain domain, IRandomSource rng,

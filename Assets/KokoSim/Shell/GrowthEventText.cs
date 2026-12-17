@@ -43,6 +43,8 @@ namespace KokoSim.Unity.Shell
                 case GrowthEventType.PitchRefined: return "growth_pitch_refined";
                 case GrowthEventType.BigStage:
                     return n.Domain == GrowthDomain.Pitching ? "growth_big_stage_pitching" : "growth_big_stage_batting";
+                case GrowthEventType.PracticeGrasp:
+                    return n.Domain == GrowthDomain.Pitching ? "growth_practice_grasp_pitching" : "growth_practice_grasp_batting";
                 case GrowthEventType.Breakthrough: return "growth_breakthrough";
                 case GrowthEventType.Slump: return "growth_slump";
                 case GrowthEventType.Plateau: return "growth_plateau";
@@ -134,6 +136,8 @@ namespace KokoSim.Unity.Shell
                     return who + " の" + PitchJp(n) + "が良くなった";
                 case GrowthEventType.BigStage:
                     return who + " が大舞台で化けた" + GainsParen(n);
+                case GrowthEventType.PracticeGrasp:
+                    return who + " が練習試合で何かを掴んだ" + GainsParen(n);
                 case GrowthEventType.Breakthrough:
                     return who + " がコツを掴んだ" + GainsParen(n);
                 case GrowthEventType.Slump:
@@ -163,6 +167,7 @@ namespace KokoSim.Unity.Shell
                 case GrowthEventType.Awakening:
                 case GrowthEventType.GrandAwakening:
                 case GrowthEventType.BigStage:
+                case GrowthEventType.PracticeGrasp:
                 case GrowthEventType.Breakthrough:
                     {
                         var sentence = GainsSentence(n);

@@ -1231,6 +1231,22 @@ namespace KokoSim.Unity.Home
         }
 
         /// <summary>
+        /// 練習試合で掴んだ（issue #2354）を通知フィードとノベルへ流す。練習試合からホームへ戻ったときに呼ぶ。
+        /// 効果は engine が適用済み＝ここは提示だけ。無ければ何もしない。
+        /// </summary>
+        public void PushPracticeGraspFeed()
+        {
+            var items = new List<FeedItem>();
+            foreach (var n in GameSession.Current.DrainPracticeGraspNotices())
+            {
+                items.Add(new FeedItem { When = "本日", Text = GrowthEventText.Feed(n, _growth), Kind = FeedKind.Up, Tag = "成長" });
+                KokoSim.Unity.Shell.EventService.Push(
+                    GrowthEventText.EventId(n), n.Player.Name, GrowthEventText.Effect(n, _growth, HiddenWordsOnEvent(n)), n.Player.Id);
+            }
+            if (items.Count > 0) PushFeed(items);
+        }
+
+        /// <summary>
         /// 大舞台での化け（issue #694）を通知フィードとノベルへ流す。効果は engine が適用済み＝ここは提示だけ。
         /// </summary>
         private static List<FeedItem> BigStageFeedItems(GrowthEventCoefficients c)

@@ -1306,6 +1306,34 @@ namespace KokoSim.Unity.Shell
             return list;
         }
 
+        private const ulong PracticeGraspStream = 0x6A5B_0000UL;
+        private readonly List<GrowthNotice> _practiceGraspNotices = new List<GrowthNotice>();
+
+        /// <summary>
+        /// 練習試合で掴む（issue #2354・設計書03 §5.5）。練習試合の後に、好打・好投だった出場者へ小さな確率で起きる
+        /// （大舞台と同じ相手係数＝格上の強豪との練習試合ほど起きやすい）。乱数は年度・週・相手校から導く専用ストリーム
+        /// ＝試合とほかの抽選の乱数列はずれない。セーブに載せる連番は要らない（練習試合は相手校ごとに週1試合）。
+        /// </summary>
+        private void ApplyPracticeGrasp(GameResult detail, bool managerWasAway)
+        {
+            var opponent = PracticeOpponent;
+            var prob = opponent == null
+                ? GrowthEventsCoeff.PracticeGraspProb
+                : GrowthEventModel.PracticeGraspProb(NationService.ManagerSchool().Strength, opponent.Strength, GrowthEventsCoeff);
+            var rng = new Xoshiro256Random(PracticeGraspStream
+                ^ StreamKey.Of(GameClock.YearIndex, _practiceWeek, opponent?.Id ?? 0) ^ GameSeed.SeedMix);
+            _practiceGraspNotices.AddRange(GrowthEventModel.PracticeGrasp(
+                detail, managerWasAway, RosterService.Roster, prob, rng, GrowthEventsCoeff));
+        }
+
+        /// <summary>練習試合で掴んだ結果を取り出して空にする（ホームへ戻ったときに通知フィード・ノベルへ流す用）。</summary>
+        public List<GrowthNotice> DrainPracticeGraspNotices()
+        {
+            var list = new List<GrowthNotice>(_practiceGraspNotices);
+            _practiceGraspNotices.Clear();
+            return list;
+        }
+
         /// <summary>大舞台イベントの結果を取り出して空にする（通知フィード・ノベルへ流す用）。</summary>
         public List<GrowthNotice> DrainBigStageNotices()
         {
@@ -1406,6 +1434,7 @@ namespace KokoSim.Unity.Shell
                 NationService.TournamentStats.FoldSchool(
                     practiceOpponent.Id, result, schoolIsAway: !managerIsAway);
             ApplyMatchGrowth(result, managerIsAway, official: false);
+            ApplyPracticeGrasp(result, managerIsAway);
             ApplyMatchCondition(result, managerIsAway);
             ApplyMatchInjuries(result, managerIsAway);
             RecordMatchForManagerGrowth(result, managerIsAway, PracticeOpponent);

@@ -1283,6 +1283,47 @@ events:
           - who: captain
             say: "あいつ、今日で本物のエースになりましたね。"
 
+  # 練習試合で掴む（issue #2354）。大舞台の化けより小さい出来事＝「何かを掴んだ」温度。打撃・投球で分ける。
+  - id: growth_practice_grasp_batting
+    kind: System
+    scene: bench
+    text: "選手が練習試合で何かを掴んだ。"
+    variants:
+      - lines:
+          - who: narration
+            say: "練習試合のあと、{player}はバットを握ったまま、さっきの打席を何度もなぞっていた。"
+          - who: team_manager
+            say: "あの一本で、何か掴んだみたいですね。"
+      - lines:
+          - who: player
+            name: "{player}"
+            say: "監督、今日の打席、球がよく見えてました。この感じ、忘れないうちに振ってきます。"
+      - lines:
+          - who: captain
+            say: "{player}のやつ、今日の試合からスイングが少し変わりましたね。"
+          - who: team_manager
+            say: "練習試合でも、掴むものはあるんですね。"
+
+  - id: growth_practice_grasp_pitching
+    kind: System
+    scene: bench
+    text: "投手が練習試合で何かを掴んだ。"
+    variants:
+      - lines:
+          - who: narration
+            say: "練習試合のあと、{player}はブルペンで、今日の球の握りを確かめていた。"
+          - who: team_manager
+            say: "今日のあの球、何か掴んだみたいですね。"
+      - lines:
+          - who: player
+            name: "{player}"
+            say: "監督、今日の後半、腕の振りがしっくりきました。"
+      - lines:
+          - who: captain
+            say: "{player}、今日の途中から球が変わりましたね。ベンチから見ていても分かりました。"
+          - who: team_manager
+            say: "練習試合でも、掴むものはあるんですね。"
+
   - id: growth_slump
     kind: System
     scene: ground

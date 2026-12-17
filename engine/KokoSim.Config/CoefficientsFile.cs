@@ -2002,6 +2002,8 @@ public static class CoefficientsLoader
         public int BigStageMinOuts { get; set; } = D.BigStageMinOuts;
         public int BigStageMaxRuns { get; set; } = D.BigStageMaxRuns;
         public int BigStageMinStrikeOuts { get; set; } = D.BigStageMinStrikeOuts;
+        public double PracticeGraspProb { get; set; } = D.PracticeGraspProb;
+        public int PracticeGraspGain { get; set; } = D.PracticeGraspGain;
 
         public GrowthEventCoefficients ToModel() => new()
         {
@@ -2056,6 +2058,8 @@ public static class CoefficientsLoader
             BigStageMinOuts = BigStageMinOuts,
             BigStageMaxRuns = BigStageMaxRuns,
             BigStageMinStrikeOuts = BigStageMinStrikeOuts,
+            PracticeGraspProb = PracticeGraspProb,
+            PracticeGraspGain = PracticeGraspGain,
         };
     }
 
