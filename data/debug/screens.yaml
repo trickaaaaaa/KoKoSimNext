@@ -457,7 +457,6 @@ screens:
       - show: NewGameSetup
       - call: SetForCapture(25, "洛北台")
       - wait: 5
-      - read: ngs-district
       - shot: 01-kyoto-no-district-field
       - call: SetForCapture(10, "桜丘")
       - wait: 5
