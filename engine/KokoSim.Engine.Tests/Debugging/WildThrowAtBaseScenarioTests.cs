@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using KokoSim.Config;
 using KokoSim.Engine.Debugging;
@@ -51,6 +52,31 @@ public sealed class WildThrowAtBaseScenarioTests
             ? KokoSim.Engine.Match.AtBat.PlateAppearanceResult.InPlayOut
             : KokoSim.Engine.Match.AtBat.PlateAppearanceResult.Single, e.Result);
         Assert.NotEmpty(e.ThrowErrors);
-        _ = baseName;
+        // 捕り損ねる区間は送球が向かった塁の近くで終わる（逸れても数メートル以内）
+        var field = new FieldGeometry();
+        var target = baseName switch { "home" => new KokoSim.Engine.Core.Vector3D(0, 0, 0), "third" => field.ThirdBase, "second" => field.SecondBase, _ => field.FirstBase };
+        Assert.True(Math.Sqrt(Math.Pow(miss.To.X - target.X, 2) + Math.Pow(miss.To.Z - target.Z, 2)) < 6.0,
+            $"捕り損ねた点 {miss.To} が {baseName} から遠い");
+    }
+
+    [Theory]
+    [InlineData("steal-sign-lab", 1)]          // 二盗の企図中の一塁走者（A2）
+    [InlineData("steal-third-safe-lab", 2)]    // 三盗の企図中の二塁走者（A3）
+    public void ForcedWildReturnThrow_RunnerGoesToTheNextBase_WithAnError(string scenario, int fromBase)
+    {
+        // 走者が走っている間に内野手がライナーを捕り、飛び出した走者への戻し送球が抜ける（issue #2359・撮影レシピ wild-return-throw-2359）
+        var (e, tried) = FirstWild(scenario, ForcedOutcome.WildReturnThrow, 30);
+        Assert.True(e is not null, $"{tried} シードで戻し送球の悪送球が出ない");
+        var tl = e!.Timeline;
+        Assert.NotNull(tl);
+        Assert.Equal(KokoSim.Engine.Match.AtBat.PlateAppearanceResult.InPlayOut, e.Result);
+        var miss = Assert.Single(tl!.Ball, s => s.MissedBy is not null);
+        Assert.True(miss.T1 > miss.T0);
+        Assert.Contains(tl.Judgements, j => j.Kind == JudgementKind.Error);
+        // 走者は次の塁まで進んでいる（最後のレッグの終点が次の塁）
+        var field = new FieldGeometry();
+        var next = fromBase == 1 ? field.SecondBase : field.ThirdBase;
+        Assert.Contains(tl.Runners, l => !l.OutAtEnd && Math.Abs(l.To.X - next.X) < 0.5 && Math.Abs(l.To.Z - next.Z) < 0.5);
+        Assert.NotEmpty(e.ThrowErrors);
     }
 }

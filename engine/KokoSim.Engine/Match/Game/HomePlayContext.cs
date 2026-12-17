@@ -46,6 +46,9 @@ namespace KokoSim.Engine.Match.Game;
 /// <param name="FlyRead">フライ（フェアの飛球・ライナー）の読みの材料（issue #1130）。2アウト未満なら、塁上の走者は
 /// これを見て打った瞬間に走るか待つかを決める（<see cref="FlyReadModel"/>）。null＝フライでない／単体テスト等
 /// ＝読みなし（従来どおり全員が打った瞬間に走る）。</param>
+/// <param name="RelayRole">外野からの送球で中継に入る野手（issue #2359）。絵の陣形と同じ表
+/// （<see cref="Timeline.FormationTable.CutoffRoleAt"/>）から呼び出し側が引く。中継の送球が逸れたときの失策はこの野手に付く。
+/// null＝呼び出し側が未対応（単体テスト等）＝処理野手から近似（左翼の打球は遊撃手・中堅と右翼は二塁手）。</param>
 public readonly record struct HomePlayContext(
     FieldGeometry Field,
     HomePlaySituation Situation,
@@ -59,4 +62,5 @@ public readonly record struct HomePlayContext(
     FieldPosition? FielderRole = null,
     bool UnrecoveredCatchError = false,
     FlyReadSituation? FlyRead = null,
-    double? SelfForceSprintSpeedMps = null);
+    double? SelfForceSprintSpeedMps = null,
+    FieldPosition? RelayRole = null);

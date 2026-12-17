@@ -49,7 +49,29 @@ public sealed class FormationTable
     }
 
     /// <summary>方位角[deg]と飛距離[m]からゾーンを分類。</summary>
-    public static BallZone Classify(double bearingDeg, double rangeM)
+    public static BallZone Classify(double bearingDeg, double rangeM) => ClassifyCore(bearingDeg, rangeM);
+
+    /// <summary>
+    /// 処理点（判定の <c>FieldedX/FieldedZ</c>）からゾーンを分類する。絵（陣形を付ける <c>TimelineBuilder</c>）と
+    /// 判定（中継に入った野手＝悪送球の失策の帰属）が同じ点・同じ式で引く（issue #2359）。
+    /// </summary>
+    public static BallZone ClassifyPoint(double x, double z)
+        => ClassifyCore(System.Math.Atan2(x, z) * 180.0 / System.Math.PI, System.Math.Sqrt(x * x + z * z));
+
+    /// <summary>
+    /// 処理点の打球で中継（<see cref="FielderTask.Cutoff"/>）に入る野手の守備位置。表にカットオフが無いゾーン
+    /// （内野・バント）は null。絵の中継役（陣形の Cutoff）と、判定が失策を付ける送球者を1つの表から引く（issue #2359）。
+    /// </summary>
+    public FieldPosition? CutoffRoleAt(double x, double z, bool runnersOn)
+    {
+        var rule = Lookup(ClassifyPoint(x, z), runnersOn);
+        if (rule is null) return null;
+        foreach (var a in rule.Assignments)
+            if (a.Task == FielderTask.Cutoff) return a.Position;
+        return null;
+    }
+
+    private static BallZone ClassifyCore(double bearingDeg, double rangeM)
     {
         if (rangeM < 15.0) return BallZone.Bunt;
         if (rangeM <= FieldGeometry.OutfieldBoundaryM) return bearingDeg < 0 ? BallZone.InfieldLeft : BallZone.InfieldRight;

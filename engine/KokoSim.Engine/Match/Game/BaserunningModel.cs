@@ -389,16 +389,6 @@ public static class BaserunningModel
         => ApplyWalk(bases, batter, bases.First, bases.Second, bases.Third, mv);
 
     /// <summary>
-    /// バント決着の塁の付け替え（押し出し込み）。打者が一塁を目指すので、一塁走者は常に・二塁走者は一塁走者あり・
-    /// 三塁走者は満塁のとき押し出される（打者アウトの犠打でも、アウトが取られるまでは同じ）。封殺された走者は
-    /// 塁から外し、残りの押し出しは進める。押し出されない二塁走者は三塁が空なら1つ進む（送りバント）。
-    /// 三塁走者が押し出されないとき（一・三塁など）は動かない。乱数は引かない。
-    /// <para>返り値 Scorer＝押し出しで本塁へ向かった三塁走者（塁からは外す。得点にするかは呼び出し側が
-    /// アウト数で決める＝3アウト目が封殺・打者アウトなら得点は認められない）。Advanced＝打者以外の誰かが
-    /// 進んだか（誰も進まない打者アウトは犠打ではない）。</para>
-    /// スクイズは三塁走者を別途裁定済みで <c>bases.Third = null</c> にしてから呼ぶ（押し出しの連鎖は一・二塁だけ見る）。
-    /// </summary>
-    /// <summary>
     /// 封殺の送球が抜けたバント（issue #2327 A4・判断事項③）: 走者も打者も全員生き、さらに1つずつ進む＝走者は2つ、打者は二塁まで。
     /// 返り値は生還した走者（三塁走者・二塁走者は還る）。
     /// </summary>
@@ -414,6 +404,16 @@ public static class BaserunningModel
         return scorers;
     }
 
+    /// <summary>
+    /// バント決着の塁の付け替え（押し出し込み）。打者が一塁を目指すので、一塁走者は常に・二塁走者は一塁走者あり・
+    /// 三塁走者は満塁のとき押し出される（打者アウトの犠打でも、アウトが取られるまでは同じ）。封殺された走者は
+    /// 塁から外し、残りの押し出しは進める。押し出されない二塁走者は三塁が空なら1つ進む（送りバント）。
+    /// 三塁走者が押し出されないとき（一・三塁など）は動かない。乱数は引かない。
+    /// <para>返り値 Scorer＝押し出しで本塁へ向かった三塁走者（塁からは外す。得点にするかは呼び出し側が
+    /// アウト数で決める＝3アウト目が封殺・打者アウトなら得点は認められない）。Advanced＝打者以外の誰かが
+    /// 進んだか（誰も進まない打者アウトは犠打ではない）。</para>
+    /// スクイズは三塁走者を別途裁定済みで <c>bases.Third = null</c> にしてから呼ぶ（押し出しの連鎖は一・二塁だけ見る）。
+    /// </summary>
     public static (Player? Scorer, bool Advanced) ApplyBunt(BaseState bases, Player batter, BuntResult outcome)
     {
         if (outcome == BuntResult.PopOut) return (null, false);
@@ -916,14 +916,17 @@ public static class BaserunningModel
     }
 
     /// <summary>
-    /// 本塁への送球を投げた野手（issue #2327・失策の帰属）。中継なら中継に入った内野手（右翼の打球は二塁手・それ以外は遊撃手）、
-    /// 直接返球なら処理した野手。純計算（乱数を引かない）。
+    /// 本塁への送球を投げた野手（issue #2327・失策の帰属）。中継なら中継に入った内野手、直接返球なら処理した野手。
+    /// 中継役は絵の陣形と同じ表から呼び出し側が引いた <see cref="HomePlayContext.RelayRole"/>（issue #2359）。
+    /// 未配線（単体テスト等）なら陣形の既定表と同じ対応（左翼の打球は遊撃手・中堅と右翼は二塁手）で近似する。
+    /// 純計算（乱数を引かない）。
     /// </summary>
     internal static Field.FieldPosition? HomeThrowerRole(HomePlayContext h, BaserunningCoefficients c)
     {
         var path = HomePlayResolver.ResolveThrowPath(h.Situation, new Core.Vector3D(0, 0, 0), c);
         if (!path.HasRelay) return h.FielderRole;
-        return h.FielderRole == Field.FieldPosition.RightField ? Field.FieldPosition.SecondBase : Field.FieldPosition.Shortstop;
+        if (h.RelayRole is { } relay) return relay;
+        return h.FielderRole == Field.FieldPosition.LeftField ? Field.FieldPosition.Shortstop : Field.FieldPosition.SecondBase;
     }
 
     /// <summary>塁上の走者を1つずつ押し上げる（悪送球1本で全走者+1進塁、design-14 P1-6型の連鎖）。

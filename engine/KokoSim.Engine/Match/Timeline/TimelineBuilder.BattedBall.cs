@@ -156,9 +156,12 @@ public static partial class TimelineBuilder
             // 内野で処理が完結する打球は回収点が着地点の延長上（同じ46m境界内）なので分類は変わらない。
             // ⚠ ここで先に出すのは、**一塁送球の受け手（Issue E1）を送球を積む時点で知る**ため
             // （送球の生成はこの下、陣形ループはさらに後ろ）。値は fieldPoint だけで決まる。
-            var fieldRangeM = Math.Sqrt(fieldPoint.X * fieldPoint.X + fieldPoint.Z * fieldPoint.Z);
+            // ゾーンは判定の処理点（フェンスの跳ね返りで絵だけ動かす前の点）で引く（issue #2359）。判定側も
+            // 同じ点・同じ式（FormationTable.CutoffRoleAt）で中継役＝悪送球の失策を付ける野手を引くので、
+            // 絵の中継と失策の帰属がゾーンの境目で食い違わない。方位角（表示の向き）は従来どおり fieldPoint から。
+            var zonePoint = FieldPointOf(play);
             fieldBearingDeg = Math.Atan2(fieldPoint.X, fieldPoint.Z) * 180.0 / Math.PI;
-            zone = FormationTable.Classify(fieldBearingDeg, fieldRangeM);
+            zone = FormationTable.ClassifyPoint(zonePoint.X, zonePoint.Z);
             // 一塁カバーは実捕球者から動的に決める（Issue #257）。静的表のゾーン別担当は初期値止まりで
             // 誰が実際に捕ったかを見ていない（例: Bunt/InfieldRight ではファースト以外が捕るとファーストは
             // FieldBall 降格で役割を失い棒立ちになる）。表引き結果の一塁カバーだけ、このマッピングで上書きする

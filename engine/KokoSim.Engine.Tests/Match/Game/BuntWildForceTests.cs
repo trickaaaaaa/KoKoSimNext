@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Core;
@@ -90,9 +91,9 @@ public sealed class BuntWildForceTests
     }
 
     [Theory]
-    [InlineData(BuntResult.WildForceAtSecond, "second")]
-    [InlineData(BuntResult.WildForceAtThird, "third")]
-    public void Timeline_ThrowGetsPast_NoOut_BatterEndsAtSecond(BuntResult result, string baseName)
+    [InlineData(BuntResult.WildForceAtSecond)]
+    [InlineData(BuntResult.WildForceAtThird)]
+    public void Timeline_ThrowGetsPast_NoOut_BatterEndsAtSecond(BuntResult result)
     {
         var c = new BaserunningCoefficients();
         var batter = new Player { Name = "B", Speed = 50 };
@@ -113,7 +114,69 @@ public sealed class BuntWildForceTests
         var r1Last = tl.Runners.Where(l => l.Label == "走1").OrderBy(l => l.T1).Last();
         Assert.Equal(new TimelinePoint(Field.ThirdBase.X, Field.ThirdBase.Z), r1Last.To);
         Assert.Equal("犠打（失策）", tl.Result);
-        _ = baseName;
+    }
+
+    [Theory]
+    [InlineData(BuntResult.WildForceAtSecond)]
+    [InlineData(BuntResult.WildForceAtThird)]
+    [InlineData(BuntResult.WildForceAtHome)]
+    public void Timeline_RunnersGoBaseToBase_NeverCutAcrossTheDiamond(BuntResult result)
+    {
+        // 2つ進む走者を1本の直線で描くと、一塁→三塁がマウンドの上を、二塁→本塁が投手板の上を横切る（issue #2359）。
+        // 走者のレッグはどれも隣の塁まで（塁間より長い直線が無い）で、中間の塁を通る。
+        var c = new BaserunningCoefficients();
+        var batter = new Player { Name = "B", Speed = 50 };
+        var r1 = new Player { Name = "R1", Speed = 50 };
+        var r2 = result != BuntResult.WildForceAtSecond ? new Player { Name = "R2", Speed = 50 } : null;
+        var r3 = result == BuntResult.WildForceAtHome ? new Player { Name = "R3", Speed = 50 } : null;
+        var bases = new BaseState { First = r1, Second = r2, Third = r3 };
+        BaserunningModel.ApplyBuntWildForce(bases, batter);
+        var tl = TimelineBuilder.BuildBunt(batter, Fielders, result, r1, r2, r3,
+            bases.First, bases.Second, bases.Third, c, Field);
+        tl = TimelineBuilder.AppendWildBuntForce(tl, Field, result, null);
+
+        var baseLen = Field.BaseDistanceM;
+        foreach (var leg in tl.Runners)
+        {
+            var len = Math.Sqrt(Math.Pow(leg.To.X - leg.From.X, 2) + Math.Pow(leg.To.Z - leg.From.Z, 2));
+            Assert.True(len <= baseLen + 0.01, $"{leg.Label} が {leg.From}→{leg.To}（{len:F1}m）を一直線に走る");
+        }
+        // 一塁走者は二塁を通って三塁へ
+        var r1Legs = tl.Runners.Where(l => l.Label == "走1").OrderBy(l => l.T0).ToList();
+        Assert.Contains(r1Legs, l => l.To == new TimelinePoint(Field.SecondBase.X, Field.SecondBase.Z));
+        Assert.Equal(new TimelinePoint(Field.ThirdBase.X, Field.ThirdBase.Z), r1Legs.Last().To);
+        // レッグは時刻順につながる（前のレッグの終わり＝次の始まり）
+        for (var i = 1; i < r1Legs.Count; i++)
+        {
+            Assert.Equal(r1Legs[i - 1].To, r1Legs[i].From);
+            Assert.True(r1Legs[i].T0 >= r1Legs[i - 1].T1 - 1e-9);
+        }
+    }
+
+    [Theory]
+    [InlineData(BuntResult.WildForceAtSecond)]
+    [InlineData(BuntResult.WildForceAtThird)]
+    [InlineData(BuntResult.WildForceAtHome)]
+    public void Timeline_ThrowerNeverBacksUpHisOwnWildThrow(BuntResult result)
+    {
+        // バントを処理して投げた野手（既定の絵では投手）が、自分の悪送球のカバーへ走って自分で拾わない（issue #2359）
+        var c = new BaserunningCoefficients();
+        var batter = new Player { Name = "B", Speed = 50 };
+        var r1 = new Player { Name = "R1", Speed = 50 };
+        var r2 = result != BuntResult.WildForceAtSecond ? new Player { Name = "R2", Speed = 50 } : null;
+        var r3 = result == BuntResult.WildForceAtHome ? new Player { Name = "R3", Speed = 50 } : null;
+        var bases = new BaseState { First = r1, Second = r2, Third = r3 };
+        BaserunningModel.ApplyBuntWildForce(bases, batter);
+        var tl = TimelineBuilder.BuildBunt(batter, Fielders, result, r1, r2, r3,
+            bases.First, bases.Second, bases.Third, c, Field);
+        var baseName = result switch { BuntResult.WildForceAtSecond => "second", BuntResult.WildForceAtThird => "third", _ => "home" };
+        var thrower = tl.Ball.Last(s => s.Kind == BallSegmentKind.Throw && s.ToBase == baseName).FromRole;
+        Assert.NotNull(thrower);
+        tl = TimelineBuilder.AppendWildBuntForce(tl, Field, result, null);
+
+        Assert.NotEqual(thrower, tl.ErrorPickupRole);
+        var throwAt = tl.Ball.First(s => s.MissedBy is not null).T0;
+        Assert.DoesNotContain(tl.Moves, m => m.Role == thrower && m.Task == FielderTask.Chase && m.T1 > throwAt);
     }
 
     [Fact]

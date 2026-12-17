@@ -1317,17 +1317,33 @@ public static partial class TimelineBuilder
             var passAt = resolvedAt;
             captions.Add(new TimelineCaption(passAt, "悪送球！"));
             resultText = "犠打（失策）";
+            // 2つ進む走者は塁ごとにレッグを分ける（issue #2359）。1本の直線だと、一塁→三塁がマウンドの上を、
+            // 二塁→本塁が投手板の上を横切る（レッグは From→To の直線補間）。中間の塁へはフォースで走り込み、
+            // 球が抜けたのを見てから次の塁へ向かう（抜けた球より先に中間の塁を離れない）。
             void AddWildAdvance(Player? pre, int fromBase, string label, double delay)
             {
                 if (pre is null) return;
                 var toBase = Math.Min(4, fromBase + 2);
-                var from = BasePoint(field, BaseName(fromBase));
-                var to = toBase >= 4 ? Home : BasePoint(field, BaseName(toBase));
-                var t1 = ContactAt + HomePlayResolver.RunnerTimeSeconds(pre, fromBase, toBase, field, c, delay);
-                t1 = Math.Max(t1, passAt + 0.3); // 抜けた球より先に次の塁を回らない
-                runners.Add(new RunnerLeg { Label = label, T0 = ContactAt, T1 = t1, From = from, To = to, OutAtEnd = false, Runner = pre });
-                resolvedAt = Math.Max(resolvedAt, t1);
-                if (toBase >= 4) captions.Add(new TimelineCaption(t1, "生還！"));
+                var legFrom = BasePoint(field, BaseName(fromBase));
+                var legT0 = ContactAt;
+                var prevRun = 0.0;   // 1本目は接触からの絶対時刻・2本目以降は前の塁からの差分
+                for (var b = fromBase + 1; b <= toBase; b++)
+                {
+                    var legTo = b >= 4 ? Home : BasePoint(field, BaseName(b));
+                    var run = HomePlayResolver.RunnerTimeSeconds(pre, fromBase, b, field, c, delay);
+                    var legT1 = b == fromBase + 1 ? ContactAt + run : legT0 + Math.Max(0.0, run - prevRun);
+                    runners.Add(new RunnerLeg { Label = label, T0 = legT0, T1 = legT1, From = legFrom, To = legTo, OutAtEnd = false, Runner = pre });
+                    resolvedAt = Math.Max(resolvedAt, legT1);
+                    if (b >= 4) captions.Add(new TimelineCaption(legT1, "生還！"));
+                    if (b == toBase) break;
+                    // 中間の塁: 球が抜けるまで塁上で待つ（待つ間は同じ点に立つレッグ＝打者の一塁と同じ形）
+                    var go = Math.Max(legT1, passAt);
+                    if (go > legT1 + 1e-6)
+                        runners.Add(new RunnerLeg { Label = label, T0 = legT1, T1 = go, From = legTo, To = legTo, OutAtEnd = false, Runner = pre });
+                    legFrom = legTo;
+                    legT0 = go;
+                    prevRun = run;
+                }
             }
             AddWildAdvance(preFirst, 1, "走1", c.BuntForceR1StartDelaySeconds);
             AddWildAdvance(preSecond, 2, "走2", c.BuntForceR2StartDelaySeconds);
@@ -1867,14 +1883,6 @@ public static partial class TimelineBuilder
         }
     }
 
-    /// <summary>
-    /// 飛び出しの走者レッグ（issue fly-out-runner-dp-table-and-doubled-off-depiction）。判定
-    /// （<see cref="DoubledOffResolver"/>）と同じ材料＝稼いだリード <see cref="RunnerMove.DoubledOffLeadM"/>・
-    /// 走者の脚力・反転の判断遅延で組む: 一塁で待機 → 二塁方向へリードぶん走る（盗塁で走っていた走者は
-    /// 投球中から動き出す＝脚力で逆算した開始時刻） → 捕球まで止まる → 反転して一塁へ戻る（Returning）。
-    /// 戻りの尺は判定の RunnerReturnSeconds と同じ「反転遅延＋リード÷脚力」＝レッグ終端が判定の走者到達時刻。
-    /// 憤死は戻し送球の到達（判定の守備所要）で確定＝判定イベントはその時刻に置く。
-    /// </summary>
     /// <summary>戻し送球が抜けて走者が次の塁へ進んだ move か（issue #2327 A2/A3・<c>BaserunningModel.ApplyReturnThrowWild</c>）。</summary>
     internal static bool IsWildReturnThrow(RunnerMove m)
         => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null
@@ -1883,6 +1891,14 @@ public static partial class TimelineBuilder
     /// <summary>戻し送球が塁に着いてから、抜けたのを見て走者が次の塁へ出るまでの秒（表示専用）。</summary>
     private const double WildReturnGoAfterSeconds = 0.4;
 
+    /// <summary>
+    /// 飛び出しの走者レッグ（issue fly-out-runner-dp-table-and-doubled-off-depiction）。判定
+    /// （<see cref="DoubledOffResolver"/>）と同じ材料＝稼いだリード <see cref="RunnerMove.DoubledOffLeadM"/>・
+    /// 走者の脚力・反転の判断遅延で組む: 一塁で待機 → 二塁方向へリードぶん走る（盗塁で走っていた走者は
+    /// 投球中から動き出す＝脚力で逆算した開始時刻） → 捕球まで止まる → 反転して一塁へ戻る（Returning）。
+    /// 戻りの尺は判定の RunnerReturnSeconds と同じ「反転遅延＋リード÷脚力」＝レッグ終端が判定の走者到達時刻。
+    /// 憤死は戻し送球の到達（判定の守備所要）で確定＝判定イベントはその時刻に置く。
+    /// </summary>
     private static void AppendDoubledOffLegs(
         List<RunnerLeg> legs, List<JudgementEvent> judgements, RunnerMove m, string label, double speed,
         FieldGeometry field, BaserunningCoefficients baserunning,
@@ -1957,13 +1973,18 @@ public static partial class TimelineBuilder
         PlayTimeline timeline, FieldingPlay play, IReadOnlyList<RunnerMove> moves, FieldGeometry field,
         BaserunningCoefficients baserunning)
     {
+        // 戻し送球が抜けた（issue #2327 A3）なら、送球はその走者の塁へ行った＝ほかの走者が還っていても（タッチアップの
+        // 三塁走者など）ここで描く（issue #2359。別の走者の生還で先に抜けると、悪送球の絵も「エラー」も出なかった）。
         RunnerMove? target = null;
         foreach (var m in moves)
+            if (IsWildReturnThrow(m)) { target = m; break; }
+        if (target is null)
         {
-            // 戻し送球が抜けて三塁走者が還った（issue #2327 A3）は、送球は三塁へ行った＝ここで描く。
-            if (IsWildReturnThrow(m)) { target = m; continue; }
-            if (m.ToBase >= 4 && !m.Out) return timeline; // 本塁へ還る走者あり＝返球は本塁へ
-            if (m.FromBase is >= 1 and <= 3 && m.ToBase == m.FromBase && m.DoubledOffThrowArriveSeconds is not null) target = m;
+            foreach (var m in moves)
+            {
+                if (m.ToBase >= 4 && !m.Out) return timeline; // 本塁へ還る走者あり＝返球は本塁へ
+                if (m.FromBase is >= 1 and <= 3 && m.ToBase == m.FromBase && m.DoubledOffThrowArriveSeconds is not null) target = m;
+            }
         }
         if (target is null || !play.IsFly) return timeline;
 
@@ -1999,6 +2020,27 @@ public static partial class TimelineBuilder
     /// <c>Player</c> は record（値同値）なので参照同値で結ぶ（能力が同じ別人を掴まない＝#627 と同じ注意）。
     /// 戻り値の第2要素は連鎖ぶんが始まる塁（連結が無ければ null）。
     /// </summary>
+    /// <summary>
+    /// その走者のレッグに <see cref="AppendRunnerLegs"/> が付けるラベル（打者＝"打"・塁上の走者＝連結後の並びの通し番号 "走n"）。
+    /// 判定イベント（「エラー」など）をレッグと同じラベルで立てるため（issue #2359。塁番号で付けると別の走者を指す）。
+    /// 見つからなければ null。
+    /// </summary>
+    internal static string? RunnerLabelOf(IReadOnlyList<RunnerMove> moves, Player runner)
+    {
+        var index = 0;
+        foreach (var (m, _) in MergeChainedMoves(moves))
+        {
+            if (m.FromBase == 0)
+            {
+                if (ReferenceEquals(m.Runner, runner)) return "打";
+                continue;
+            }
+            index++;
+            if (ReferenceEquals(m.Runner, runner)) return $"走{index}";
+        }
+        return null;
+    }
+
     internal static List<(RunnerMove Move, int? ChainFromBase)> MergeChainedMoves(IReadOnlyList<RunnerMove> moves)
     {
         var merged = new List<(RunnerMove Move, int? ChainFromBase)>(moves.Count);

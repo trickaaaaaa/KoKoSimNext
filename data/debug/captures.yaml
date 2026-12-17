@@ -2398,3 +2398,20 @@ captures:
     attempts: 3
     shots: [release+1.8]
     video: {from: release-0.6, to: release+3.6, fps: 30}
+  # 戻し送球の悪送球（issue #2327 A2/A3・#2359）。走っていた走者が内野ライナーで飛び出し、戻し送球が逸れて次の塁へ
+  - id: wild-return-first-2359
+    name: "二盗の企図中に内野ライナー・一塁への戻し送球が逸れて一塁走者が二塁へ（issue #2359）"
+    scenario: steal-sign-lab
+    manager: away
+    force: WildReturnThrow
+    attempts: 3
+    shots: [release+1.4]
+    video: {from: release-0.6, to: release+4.0, fps: 30}
+  - id: wild-return-second-2359
+    name: "三盗の企図中に内野ライナー・二塁への戻し送球が逸れて二塁走者が三塁へ（issue #2359）"
+    scenario: steal-third-safe-lab
+    manager: away
+    force: WildReturnThrow
+    attempts: 3
+    shots: [release+1.4]
+    video: {from: release-0.6, to: release+4.0, fps: 30}

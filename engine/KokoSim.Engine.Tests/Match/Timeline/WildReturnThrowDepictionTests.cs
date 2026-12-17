@@ -77,14 +77,39 @@ public sealed class WildReturnThrowDepictionTests
     [InlineData(3, "third")]
     public void ReturnThrow_GoesToTheRunnersBase_AndIsRedrawnAsAMiss(int fromBase, string baseName)
     {
-        var tl = Build(fromBase, out var move);
-        var basePt = fromBase switch { 1 => P(Field.FirstBase), 2 => P(Field.SecondBase), _ => P(Field.ThirdBase) };
-        Assert.Contains(tl.Ball, s => s.Kind == BallSegmentKind.Throw && s.ToBase == baseName);
+        var tl = Build(fromBase, out _);
+        var throwSeg = tl.Ball.Last(s => s.Kind == BallSegmentKind.Throw && s.ToBase == baseName);
 
-        var receiver = fromBase switch { 1 => FieldPosition.FirstBase, 2 => FieldPosition.SecondBase, _ => FieldPosition.ThirdBase };
-        var wild = TimelineBuilder.AppendWildThrowAtBase(tl, Field, baseName, receiver, null, "走1");
+        // 塁の担当（決め打ち）を渡しても、捕り損ねるのは送球の宛先の野手（issue #2359）
+        var byBase = fromBase switch { 1 => FieldPosition.FirstBase, 2 => FieldPosition.SecondBase, _ => FieldPosition.ThirdBase };
+        var wild = TimelineBuilder.AppendWildThrowAtBase(tl, Field, baseName, byBase, null, "走1");
+        var missed = Assert.Single(wild.Ball, s => s.MissedBy is not null);
+        Assert.Equal(throwSeg.ToRole, missed.MissedBy);
+        Assert.Contains(wild.Judgements, j => j.Kind == JudgementKind.Error);
+        // 中堅のフライでは二塁は遊撃手がカバーする（二塁手は中継の位置にいる）
+        if (fromBase == 2) Assert.Equal(FieldPosition.Shortstop, missed.MissedBy);
+    }
+
+    [Fact]
+    public void WildReturnThrow_IsDrawn_EvenWhenAnotherRunnerScoresOnATagUp()
+    {
+        // 一・三塁のフライ: 一塁への戻し送球が抜けて一塁走者は二塁へ、三塁走者はタッチアップで生還（issue #2359）。
+        // 別の走者の生還で先に抜けると、戻し送球も「エラー」も描かれなかった。
+        var r1 = new RunnerMove(new Player { Speed = 40 }, 1, 2, Out: false)
+        {
+            DoubledOffThrowArriveSeconds = 2.2 + 1.2, DoubledOffLeadM = 10.0, DoubledOffMaxLeadM = 12.0,
+            WildThrowBy = FieldPosition.CenterField,
+        };
+        var r3 = new RunnerMove(new Player { Speed = 60 }, 3, 4, Out: false) { TagUpCatchAtSeconds = 2.2 };
+        var moves = new List<RunnerMove> { r3, r1 };
+        var tl = TimelineBuilder.BuildBattedBall(ShallowFlyOut(), Field.StandardAlignment(), Field, null, runnersOn: true,
+            TimelineBuilder.DescribeResult(ShallowFlyOut()));
+        tl = TimelineBuilder.AppendRunnerLegs(tl, moves, Field, Baserunning, Fielding, flyCaughtAtSeconds: 2.2);
+        tl = TimelineBuilder.AppendDoubledOffThrow(tl, ShallowFlyOut(), moves, Field, Baserunning);
+
+        Assert.Contains(tl.Ball, s => s.Kind == BallSegmentKind.Throw && s.ToBase == "first");
+        var wild = TimelineBuilder.AppendWildThrowAtBase(tl, Field, "first", FieldPosition.FirstBase, null, "走1");
         Assert.Contains(wild.Ball, s => s.MissedBy is not null);
         Assert.Contains(wild.Judgements, j => j.Kind == JudgementKind.Error);
-        _ = basePt;
     }
 }
