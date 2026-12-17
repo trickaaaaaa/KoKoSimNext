@@ -242,10 +242,10 @@ public static class CareerEngine
     /// <summary>
     /// 部費の年間固定支出[万円]＝合宿（夏冬・見送った合宿は払わない）＋年契約の年額。合宿は、会話で決まった額
     /// （<paramref name="fixedCosts"/>）があればその額、無ければ <paramref name="regularIncome"/> から <see cref="CampCost"/> で引く。
-    /// regularIncome を渡さない（0）と下限の額＝従来の固定額。
+    /// regularIncome は必須（0 を渡すと下限の額＝従来の固定額になるので、渡し忘れを型で防ぐ）。
     /// </summary>
-    public static double AnnualFixedExpense(double contractCost, CareerCoefficients c, Season.CampSkips skips = default,
-        double regularIncome = 0, Season.CampCosts fixedCosts = default)
+    public static double AnnualFixedExpense(double contractCost, CareerCoefficients c, double regularIncome,
+        Season.CampSkips skips = default, Season.CampCosts fixedCosts = default)
         => (skips.Summer ? 0.0 : fixedCosts.Summer ?? CampCost(false, regularIncome, c))
            + (skips.Winter ? 0.0 : fixedCosts.Winter ?? CampCost(true, regularIncome, c))
            + contractCost;
@@ -307,7 +307,7 @@ public static class CareerEngine
     public static double AnnualFundsNet(double trust, double fame, double contractCost, CareerCoefficients c,
         Season.CampSkips skips = default, Season.CampCosts fixedCosts = default)
         => RegularIncome(trust, fame, c)
-           - AnnualFixedExpense(contractCost, c, skips, RegularIncome(trust, fame, c), fixedCosts);
+           - AnnualFixedExpense(contractCost, c, RegularIncome(trust, fame, c), skips, fixedCosts);
 
     /// <summary>総括のあとの部費の見込み[万円]（総括と同じく0で止める）。信頼度・名声は総括前の値＝見込み。</summary>
     public static double ProjectedFunds(double funds, double trust, double fame, double contractCost, CareerCoefficients c,
@@ -361,7 +361,7 @@ public static class CareerEngine
         m.Funds += AnnualDonationIncome(m.Fame, reachedKoshien, nationalChampion, c);
         m.Funds += TournamentPrizeIncome(wins, nationalStageWins, c);   // 大会報奨（issue #1469）
         // 合宿は会話で決まった額（実ゲーム）、決まっていなければ総括の時点の収入から（キャリアシム・issue #2294）。
-        m.Funds -= AnnualFixedExpense(contracts?.AnnualCost ?? c.ScoutCost, c, campSkips, RegularIncome(m.Trust, m.Fame, c), campCosts);
+        m.Funds -= AnnualFixedExpense(contracts?.AnnualCost ?? c.ScoutCost, c, RegularIncome(m.Trust, m.Fame, c), campSkips, campCosts);
         if (m.Funds < 0) m.Funds = 0;
     }
 

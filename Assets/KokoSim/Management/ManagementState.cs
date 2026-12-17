@@ -124,8 +124,8 @@ namespace KokoSim.Unity.Management
             // 合宿費は収入に比例し、会話で見せた額はその年度の額として決まっている（issue #2294）。
             var skips = KokoSim.Unity.Shell.GameSession.Current.CampSkips;
             var campCosts = KokoSim.Unity.Shell.GameSession.Current.CampCosts;
-            var camps = CareerEngine.AnnualFixedExpense(0, Career, skips, income, campCosts);
-            var expense = CareerEngine.AnnualFixedExpense(contracts.AnnualCost, Career, skips, income, campCosts);
+            var camps = CareerEngine.AnnualFixedExpense(0, Career, income, skips, campCosts);
+            var expense = CareerEngine.AnnualFixedExpense(contracts.AnnualCost, Career, income, skips, campCosts);
 
             var (coefAdd, minutesAdd) = catalog.Aggregate(set);
             var (coefMaxAdd, minutesMaxAdd) = catalog.Aggregate(MaxedSet(catalog));

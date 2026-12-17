@@ -57,11 +57,11 @@ public class CampDecisionTests
     public void AnnualFixedExpense_SkippedCampsAreNotPaid()
     {
         const double contract = 12.0;
-        var both = CareerEngine.AnnualFixedExpense(contract, Career);
+        var both = CareerEngine.AnnualFixedExpense(contract, Career, 0);
         Assert.Equal(Career.SummerCampCost + Career.WinterCampCost + contract, both, 9);
-        Assert.Equal(both - Career.SummerCampCost, CareerEngine.AnnualFixedExpense(contract, Career, new CampSkips(true, false)), 9);
-        Assert.Equal(both - Career.WinterCampCost, CareerEngine.AnnualFixedExpense(contract, Career, new CampSkips(false, true)), 9);
-        Assert.Equal(contract, CareerEngine.AnnualFixedExpense(contract, Career, new CampSkips(true, true)), 9);
+        Assert.Equal(both - Career.SummerCampCost, CareerEngine.AnnualFixedExpense(contract, Career, 0, new CampSkips(true, false)), 9);
+        Assert.Equal(both - Career.WinterCampCost, CareerEngine.AnnualFixedExpense(contract, Career, 0, new CampSkips(false, true)), 9);
+        Assert.Equal(contract, CareerEngine.AnnualFixedExpense(contract, Career, 0, new CampSkips(true, true)), 9);
     }
 
     [Fact]
@@ -105,10 +105,10 @@ public class CampDecisionTests
         var income = CareerEngine.RegularIncome(80, 40, Career);
         var fixedCosts = new CampCosts(Summer: 37, Winter: null);   // 夏は会話で37万と見せた・冬はまだ聞いていない
         var expected = 37 + CareerEngine.CampCost(true, income, Career) + 100;
-        Assert.Equal(expected, CareerEngine.AnnualFixedExpense(100, Career, default, income, fixedCosts), 9);
+        Assert.Equal(expected, CareerEngine.AnnualFixedExpense(100, Career, income, default, fixedCosts), 9);
         // 見送った合宿は、決まった額があっても引かない。
         Assert.Equal(CareerEngine.CampCost(true, income, Career) + 100,
-            CareerEngine.AnnualFixedExpense(100, Career, new CampSkips(true, false), income, fixedCosts), 9);
+            CareerEngine.AnnualFixedExpense(100, Career, income, new CampSkips(true, false), fixedCosts), 9);
     }
 
     [Fact]

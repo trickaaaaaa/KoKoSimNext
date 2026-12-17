@@ -230,6 +230,8 @@ namespace KokoSim.Unity.Shell
             {
                 if (f.Event.HasChoices)
                 {
+                    // 合宿費は聞いた時点の額をその年度の額として固定する（issue #2294）。会話の組み立ては固定しない。
+                    if (IsCampEvent(f.Event.Id)) FixCampCost(f.Event.Id == WinterCampEventId);
                     var c = BuildChoiceEvent(f, rng);
                     if (c == null) continue;           // 当事者を立てられない（抽選の後で部員が変わった等）＝出さない
                     _pending.Add(c);
@@ -728,6 +730,18 @@ namespace KokoSim.Unity.Shell
 
         private static bool IsCampEvent(string id) => id == SummerCampEventId || id == WinterCampEventId;
 
+        /// <summary>いまの収入から求めた合宿1回の費用（合宿費は収入に比例する・issue #2294）。固定はしない。</summary>
+        private static double CampCostNow(bool winter)
+        {
+            var career = ManagerService.Coefficients;
+            var m = ManagerService.Manager;
+            return KokoSim.Engine.Career.CareerEngine.CampCost(winter,
+                KokoSim.Engine.Career.CareerEngine.RegularIncome(m.Trust, m.Fame, career), career);
+        }
+
+        /// <summary>合宿の発火時に、その年度の合宿費を固定する（年度末の総括でこの額を引く。すでに決まっていれば何もしない）。</summary>
+        private static void FixCampCost(bool winter) => GameSession.Current.FixCampCost(winter, CampCostNow(winter));
+
         /// <summary>
         /// 合宿のイベントの説明に差し込む費用・期間・倍率（issue #1482）。値は係数の正典（費用＝<see cref="ManagerService.Coefficients"/>・
         /// 倍率＝<see cref="TrainingWeek.CampMultiplier"/> と同じ元）から引く＝文に数字を直書きしない。
@@ -736,15 +750,9 @@ namespace KokoSim.Unity.Shell
         {
             if (!IsCampEvent(eventId)) return;
             var winter = eventId == WinterCampEventId;
-            var career = ManagerService.Coefficients;
             var cal = new KokoSim.Engine.Season.SeasonCalendar();
             var week = winter ? cal.WinterCampWeek : cal.SummerCampWeek;
-            // 合宿費は収入に比例する（issue #2294）。最初に見せた額をその年度の額として固定し、年度末にその額を引く。
-            var m = ManagerService.Manager;
-            var cost = GameSession.Current.FixCampCost(winter,
-                KokoSim.Engine.Career.CareerEngine.CampCost(winter,
-                    KokoSim.Engine.Career.CareerEngine.RegularIncome(m.Trust, m.Fame, career), career));
-            values["camp_cost"] = cost.ToString("0");
+            values["camp_cost"] = (GameSession.Current.CampCosts.For(winter) ?? CampCostNow(winter)).ToString("0");
             values["camp_weeks"] = KokoSim.Engine.Season.SeasonCalendar.CampWeeks.ToString();
             values["camp_mult"] = cal.CampMultiplier(week, TrainingWeek.Coefficients).ToString("0.0");
         }

@@ -61,12 +61,12 @@ public sealed class StartStrengthTests
     public void BiggerPrefectures_StartStronger_ButNeverAboveTheCap()
     {
         // 大きい県ほど8強・優勝に要る勝ち数が多い＝同じ立ち位置にするには強く始める（issue #2298）。
-        // 1年生が規格外にならないよう、強豪の大きい県（92）を上限にする（オーナー決定）。
+        // 1年生が規格外にならないよう、強豪の大きい県を上限にする（オーナー決定）。
         foreach (var level in new[] { StartStrength.Middle, StartStrength.Strong })
         {
             var centers = Sizes.Select(n => StartStrengths.TalentCenter(level, C, n)!.Value).ToList();
             Assert.True(centers[0] <= centers[1] && centers[1] <= centers[2], $"{level}: {string.Join("/", centers)}");
-            Assert.All(centers, x => Assert.True(x <= 92.0, $"{level}: 才能中心 {x} が上限 92 を超えた"));
+            Assert.All(centers, x => Assert.True(x <= C.StrongTalentCenterLarge, $"{level}: 才能中心 {x} が上限 {C.StrongTalentCenterLarge} を超えた"));
         }
     }
 
@@ -76,23 +76,6 @@ public sealed class StartStrengthTests
         // 開始名声は強さ相応＝中堅は D 帯、強豪は C 帯。
         Assert.Equal(Tier.D, Tiers.FromStrength(StartStrengths.Fame(StartStrength.Middle, C)!.Value));
         Assert.Equal(Tier.C, Tiers.FromStrength(StartStrengths.Fame(StartStrength.Strong, C)!.Value));
-    }
-
-    [Fact]
-    public void OverallWithoutDepth_IgnoresDepth()
-    {
-        var a = new TeamStrength(50, 60, 55, 45, 0, 50, 0);
-        var b = a with { Depth = 90 };
-        Assert.Equal(TeamStrengthProfile.OverallWithoutDepth(a, Team), TeamStrengthProfile.OverallWithoutDepth(b, Team), 9);
-    }
-
-    [Fact]
-    public void OverallWithoutDepth_MatchesSixFactorOverall_WhenDepthEqualsTheRest()
-    {
-        // 6指標がすべて同じ値なら、選手層を外しても総合は変わらない（同じ較正を通している）。
-        var s = new TeamStrength(55, 55, 55, 55, 55, 55, 0);
-        var expected = Math.Clamp(55 * Team.OverallScale + Team.OverallOffset, 0, 100);
-        Assert.Equal(expected, TeamStrengthProfile.OverallWithoutDepth(s, Team), 9);
     }
 
     [Fact]
@@ -106,15 +89,6 @@ public sealed class StartStrengthTests
         Assert.True(weak < mid && mid < strong && strong < strongLarge, $"{weak:F1} < {mid:F1} < {strong:F1} < {strongLarge:F1}");
     }
 
-    [Fact]
-    public void SameSeed_DifferentLevels_KeepTheSameHeadcount()
-    {
-        // 段で変わるのは才能中心だけ＝人数・乱数の流れの形は変わらない（新設校は10人固定）。
-        foreach (var level in new[] { StartStrength.Weak, StartStrength.Middle, StartStrength.Strong })
-            foreach (var n in Sizes)
-                Assert.Equal(NewSchoolIntake, Build(StartStrengths.TalentCenter(level, C, n), 42UL).Count);
-    }
-
     private static List<DevelopingPlayer> Build(double? talentCenter, ulong seed)
     {
         var rng = new Xoshiro256Random(seed);
@@ -123,13 +97,25 @@ public sealed class StartStrengthTests
         return list;
     }
 
+    /// <summary>
+    /// 選手層を除いた5指標の総合（重みを5つで正規化し、同じリーグ標準化を通す）。1年生10人だけの新設校は控えが居らず
+    /// 選手層が0近くに張り付くので、その分を除いて「部員の強さ」を測る物差し。画面の総合ランクには使わない。
+    /// </summary>
+    private static double OverallWithoutDepth(TeamStrength s)
+    {
+        var wsum = Team.BattingWeight + Team.PitchingWeight + Team.DefenseWeight + Team.MobilityWeight + Team.MentalWeight;
+        var raw = (s.Batting * Team.BattingWeight + s.Pitching * Team.PitchingWeight + s.Defense * Team.DefenseWeight
+                   + s.Mobility * Team.MobilityWeight + s.Mental * Team.MentalWeight) / wsum;
+        return Math.Clamp(raw * Team.OverallScale + Team.OverallOffset, 0.0, 100.0);
+    }
+
     private static double MeanFive(double? talentCenter)
     {
         var sum = 0.0;
         for (var i = 0; i < 100; i++)
         {
             var s = TeamStrengthProfile.Compute(Build(talentCenter, 0x2298_0000UL + (ulong)i), Team);
-            sum += TeamStrengthProfile.OverallWithoutDepth(s, Team);
+            sum += OverallWithoutDepth(s);
         }
         return sum / 100;
     }

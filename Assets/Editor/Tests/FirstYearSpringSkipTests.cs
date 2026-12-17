@@ -15,7 +15,7 @@ namespace KokoSim.EditorTests
         [SetUp]
         public void NewGame()
         {
-            SaveGameIO.ResetForNewGame();
+            SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, 42UL);
             EventService.Clear();
         }
 
@@ -29,7 +29,7 @@ namespace KokoSim.EditorTests
         [Test]
         public void NewGame_StartsWithThisYearsSpringDeclined()
         {
-            Assume.That(GameClock.YearIndex, Is.EqualTo(1), "前提: 新規ゲームは1年目から");
+            Assert.AreEqual(1, GameClock.YearIndex, "前提: 新規ゲームは1年目から");
             Assert.IsTrue(GameSession.Current.SpringDeclinedThisYear, "創部した年の春季大会は最初から辞退");
         }
 
@@ -37,7 +37,7 @@ namespace KokoSim.EditorTests
         public void FirstYear_SpringWeek_ShowsTheSkipNotice_AndDoesNotEnterSpring()
         {
             var cal = new SeasonCalendar();
-            Assume.That(GameClock.Week, Is.LessThan(cal.SpringEntryAskWeek), "前提: 出場確認の週より前から始まる");
+            Assert.Less(GameClock.Week, cal.SpringEntryAskWeek, "前提: 出場確認の週より前から始まる");
 
             var seen = new System.Collections.Generic.List<string>();
             for (var i = 0; i < 10 && GameClock.Week < cal.SpringTournamentStartWeek; i++)
@@ -46,13 +46,13 @@ namespace KokoSim.EditorTests
                 seen.AddRange(EventService.Pending.Select(e => e.Id));
                 EventService.Clear();
             }
-            Assume.That(GameClock.Week, Is.GreaterThanOrEqualTo(cal.SpringTournamentStartWeek), "前提: 春季大会の開幕週まで進めた");
+            Assert.GreaterOrEqual(GameClock.Week, cal.SpringTournamentStartWeek, "前提: 春季大会の開幕週まで進めた");
 
             CollectionAssert.Contains(seen, EventService.SpringFirstYearSkipEventId, "見送りの知らせが出る");
             CollectionAssert.DoesNotContain(seen, "spring_entry", "出場するかは聞かない");
             Assert.IsFalse(GameSession.Current.InTournament && TournamentKindNames.IsSpring(GameSession.Current.Kind),
                 "春季県大会に入らない");
-            Assert.IsTrue(GameSession.Current.SpringDeclinedThisYear);
+            Assert.AreEqual(1, GameSession.Current.SpringDeclinedYear, "見送りは1年目の辞退として残る");
         }
     }
 }
