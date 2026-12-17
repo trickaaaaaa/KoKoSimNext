@@ -3448,7 +3448,7 @@ screens:
       - call: EventService.Clear()
       - show: RecordsScreen
       - wait: 5
-      - click: .seg-tab[1]
+      - click: .seg-tab[0]
       - wait: 5
       - shot: 01-records-champion-full-name
       - advance_weeks: 40
