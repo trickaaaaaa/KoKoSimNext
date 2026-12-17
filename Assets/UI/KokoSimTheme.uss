@@ -1467,7 +1467,8 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
    同一document内オーバーレイ（部品辞書の modal-scrim / modal-card を使用）。既定は display:none。
    列幅はヘッダーとデータ行が同じトークンを参照する（横ずれの構造対策・UI-BUILD-METHOD Step 1）。
    アクセント黄はこのモーダル内で「選択中の行」と「主要CTA」の2箇所だけに絞る（UI原則②）。 */
-.nt-card { width: var(--modal-lg-w); padding: 20px 24px 18px 24px; }
+/* チーム状態の欄（最長「ちょっとギクシャク」≈150px・issue #2364）の分だけ、共通の --modal-lg-w（900）より20px広い。 */
+.nt-card { width: 920px; padding: 20px 24px 18px 24px; }
 
 .nt-hd { flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; }
 .nt-hd__t { font-size: var(--fs-page); color: var(--color-chalk); letter-spacing: 2px; }
@@ -1497,7 +1498,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .nt-c-pos { width: 30px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-label); color: var(--color-muted); }
 .nt-c-rank { width: 92px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center;
     -unity-text-align: middle-center; }
-.nt-c-state { width: 136px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-cap); color: var(--color-chalk); white-space: nowrap; }
+.nt-c-state { width: 156px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-cap); color: var(--color-chalk); white-space: nowrap; }
 .nt-th .nt-c-state { color: var(--color-faint); white-space: normal; }
 .nt-th .nt-c-rank { white-space: normal; }
 .nt-c-mental { width: 46px; flex-shrink: 0; -unity-text-align: middle-right; padding-right: 8px;
