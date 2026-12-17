@@ -34,6 +34,8 @@ public enum PreviewStage
     Spring,
     /// <summary>春季地区大会（5月・issue #2302）。後に続く大会が無い＝終着点の文言。「{area}屈指」は地区。</summary>
     SpringRegional,
+    /// <summary>春季地区予選（勝ち抜き戦・issue #2362）。県大会（春）の出場権をかけた地区ごとの予選＝3年生がまだ居る。次は春季県大会。</summary>
+    SpringDistrict,
 }
 
 /// <summary>チームの3軸レーティング（表示用0〜99。打力/投手/守備）。</summary>
@@ -486,6 +488,7 @@ public static class TournamentPreviewBuilder
         PreviewStage.DistrictLeague => "新チーム最初の公式戦。地区の各ブロックで総当たりが始まる。",
         PreviewStage.Spring => "冬を越えた各校が、夏へ向けて力を試す春の大会。",
         PreviewStage.SpringRegional => "春季県大会を勝ち抜いた顔ぶれが、地区の頂点をかけて集う。",
+        PreviewStage.SpringDistrict => "冬を越えた各校が、春の県大会の出場権をかけて地区予選に臨む。",
         _ => "新チーム始動の秋、まだ誰も完成していない。",
     };
 

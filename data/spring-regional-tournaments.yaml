@@ -14,7 +14,7 @@
 # 北海道は全道大会（支部予選→全道）が最上位＝春季地区大会は開かない（single_prefecture）。
 
 regions:
-  - region: tohoku                    # 14校＝各県2＋開催県3（2025年 山形・2026年 青森）
+  - region: tohoku                    # 13校＝各県2（12校）＋開催県+1（2025年 山形・2026年 青森）
     berths_per_pref: { aomori: 2, iwate: 2, miyagi: 2, akita: 2, yamagata: 2, fukushima: 2 }
     host_prefecture_bonus: true
     host_bonus_berths: 1

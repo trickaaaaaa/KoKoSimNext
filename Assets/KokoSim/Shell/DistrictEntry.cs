@@ -28,8 +28,10 @@ namespace KokoSim.Unity.Shell
         private const int ManagerSchoolId = -1;
 
         /// <summary>秋季・春季地区予選が終わった直後に呼ぶ。<b>地区予選以外・自校非対話モードなら何もしない</b>。</summary>
+        /// <param name="districtLastDay">終わった地区予選そのものの最終日（大会内経過日・<see cref="TournamentWrapUp.LastDay"/>）。
+        /// 県大会の開幕日はその翌日にずらす（開幕日へ戻って見えない・issue #2362）。</param>
         /// <returns>自校が県大会に出場した（＝対話モードで入った）か。</returns>
-        public static bool EnterAfterDistrictTournament(TournamentKind endedKind)
+        public static bool EnterAfterDistrictTournament(TournamentKind endedKind, int districtLastDay = 0)
         {
             if (endedKind != TournamentKind.AutumnDistrict && endedKind != TournamentKind.SpringDistrict) return false;
             if (GameSession.Current.Mode != GameMode.Normal) return false;
@@ -101,7 +103,7 @@ namespace KokoSim.Unity.Shell
                 onBackgroundMatch: TournamentEntry.FoldBackgroundMatch,
                 thirdPlaceMatch: ThirdPlaceRule.AppliesTo(prefKind),
                 drawSalt: TournamentEntry.PlayerDrawSalt);
-            GameSession.Current.EnterTournament(prefKind, title, runner, field);
+            GameSession.Current.EnterTournament(prefKind, title, runner, field, startOffsetDays: districtLastDay + 1);
             GameSession.Current.Year = yearIndex;
             return true;
         }

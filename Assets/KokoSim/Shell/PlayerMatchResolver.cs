@@ -197,7 +197,7 @@ namespace KokoSim.Unity.Shell
         {
             var s = GameSession.Current;
             if (s.InTournament && !s.Runner.Finished)
-                return TournamentDate.DateOf(TournamentEntry.Schedule, s.Kind, s.Runner.NextMatchDay).Month;
+                return s.DateOf(s.Kind, s.Runner.NextMatchDay).Month;
             return Calendar.DateOf(GameClock.Week).Month;
         }
 

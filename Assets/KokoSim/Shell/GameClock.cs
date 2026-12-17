@@ -328,8 +328,8 @@ namespace KokoSim.Unity.Shell
         /// ＝明けのトップバーの週が大会の日付より前に戻って見えない。判定は engine の
         /// <see cref="TournamentDate.ClockWeeksAfter"/> にしかない。
         /// </summary>
-        public static int WeeksAfterTournament(TournamentKind kind, int tournamentDay)
-            => TournamentDate.ClockWeeksAfter(TournamentEntry.Schedule, Calendar, kind, tournamentDay, Week);
+        public static int WeeksAfterTournament(TournamentKind kind, int tournamentDay, int startOffsetDays = 0)
+            => TournamentDate.ClockWeeksAfter(TournamentEntry.Schedule, Calendar, kind, tournamentDay, Week, startOffsetDays);
 
         /// <summary>年をまたいでも単調増加する絶対週番号。暦の刻み（<see cref="SeasonCalendar.WeeksPerYear"/>）を
         /// 使う唯一の場所にする（<see cref="ManagerService.AbsoluteWeek"/> もここを通す）。</summary>

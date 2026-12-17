@@ -495,9 +495,9 @@ internal static class PreviewWriter
     internal static string TailKey(int grade, PreviewStage stage)
     {
         var g = System.Math.Clamp(grade, 1, 3);
-        // 春（県大会・地区大会）は4月に進級した3年生がまだ居る＝2年生は最上級生ではない（issue #2302）。
+        // 春（地区予選・県大会・地区大会）は4月に進級した3年生がまだ居る＝2年生は最上級生ではない（issue #2302）。
         var upperclassmenGone = stage is not (PreviewStage.SummerPrefecture or PreviewStage.SummerKoshien
-            or PreviewStage.Spring or PreviewStage.SpringRegional);
+            or PreviewStage.Spring or PreviewStage.SpringRegional or PreviewStage.SpringDistrict);
         return g == 2 && upperclassmenGone ? "player.tail.senior2" : "player.tail.g" + g;
     }
 

@@ -481,6 +481,32 @@ public sealed class TournamentPreviewTests
         Assert.DoesNotContain("への切符", p.Lead);
     }
 
+    /// <summary>春の地区予選（issue #2362）は秋の文言（新チーム始動・2年生が最上級生）にならず、県大会への切符を書く。</summary>
+    [Fact]
+    public void SpringDistrict_UsesSpringWording_AndTheTicketToThePrefectureTournament()
+    {
+        var p = TournamentPreviewBuilder.Build(
+            "2026年 春季埼玉県地区予選（東部地区）", Field(), berths: 3, nextStageName: "県大会", stage: PreviewStage.SpringDistrict);
+
+        Assert.DoesNotContain("秋", p.Lead);
+        Assert.DoesNotContain("新チーム", p.Lead);
+        Assert.Contains("上位3校が県大会へ", p.Meta);
+        Assert.Contains("県大会への切符", p.Lead);
+        Assert.Equal("player.tail.g2", PreviewWriter.TailKey(2, PreviewStage.SpringDistrict));
+        Assert.Equal("県内", PreviewWriter.Area(PreviewStage.SpringDistrict));
+    }
+
+    /// <summary>秋の勝ち抜き戦の地区予選の展望は、地区大会でなく県大会への進出数を書く。</summary>
+    [Fact]
+    public void AutumnDistrictKnockout_WritesTheBerthsToThePrefectureTournament()
+    {
+        var p = TournamentPreviewBuilder.Build(
+            "2026年 秋季岡山県地区予選", Field(), berths: 4, nextStageName: "県大会", stage: PreviewStage.Autumn);
+
+        Assert.Contains("上位4校が県大会へ", p.Meta);
+        Assert.DoesNotContain("地区大会", p.Meta);
+    }
+
     /// <summary>春季地区大会の「{area}屈指」は地区（県内ではない）。春は3年生が居る＝2年生を最上級生と書かない（issue #2302）。</summary>
     [Fact]
     public void SpringStages_UseRegionalArea_AndKeepUpperclassmen()

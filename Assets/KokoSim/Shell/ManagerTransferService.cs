@@ -199,6 +199,8 @@ namespace KokoSim.Unity.Shell
                 // 転任先の AI 時代の通算は、IDを振り直した新しい部員のキーへ付け替えて自校の通算にする（#1261）。
                 GameSession.Current.Stats.Career.ReplaceWith(result.ArrivingCareer);
                 // 戦績も学校に付いて回る（issue #1413）: 去る学校の試合は旧校へ、転任先がかつて戦った試合は自校へ。
+                // 春季地区予選の免除は学校に付く（issue #2362）。県を跨ぐなら空にする（本拠県はこの後の SetSchoolIdentity で替わる）。
+                GameSession.Current.HandOverSpringExempt(result.OldSchoolId, target.SchoolId, target.PrefectureId == NationService.PrefectureId);
                 GameSession.Current.MatchHistory.HandOverSchool(result.OldSchoolId, target.SchoolId);
                 GameSession.Current.MatchReplays.HandOverSchool(result.OldSchoolId, target.SchoolId);
                 GameSession.Current.Analytics.HandOverSchool(result.OldSchoolId, target.SchoolId);

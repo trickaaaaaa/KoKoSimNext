@@ -159,11 +159,15 @@ namespace KokoSim.Unity.Tournament
             var runner = display.Runner;
             // 地区予選のブロックリーグ戦（issue #772）は優勝が無い＝「県大会進出／敗退」で語り、表は順位表
             var league = runner as BlockLeagueRunner;
+            // 勝ち抜き戦の地区予選は、優勝でなくても上位の進出校に入れば県大会へ進む（issue #2362）。残りのブラケットが未決着なら null。
+            var knockoutQualified = league == null && live && view.ManagerEliminated
+                ? session.DistrictKnockoutQualified(display.Kind, runner.BracketResolutionPending, view.Matches)
+                : null;
 
             var status = !live ? "自校は出場していません"
                 : league != null ? (league.Finished ? (league.ManagerQualified ? "自校 県大会進出" : "自校 敗退") : "自校 進行中")
                 : view.ManagerIsChampion ? "自校 優勝！"
-                : view.ManagerEliminated ? "自校 敗退"
+                : view.ManagerEliminated ? (knockoutQualified == true ? "自校 県大会進出" : "自校 敗退")
                 : "自校 進行中";
             SetText("tb-title", view.Title);
             // 優勝校は決まるまで区切りごと出さない（「未定」と書かない＝issue #645）。
@@ -179,7 +183,8 @@ namespace KokoSim.Unity.Tournament
             else if (runner.Finished && league != null)
                 next = league.ManagerQualified ? "全試合終了 ─ 県大会進出" : "全試合終了 ─ 敗退";
             else if (runner.Finished)
-                next = view.ManagerIsChampion ? "全試合終了 ─ 優勝" : "自校は敗退しました";
+                next = view.ManagerIsChampion ? "全試合終了 ─ 優勝"
+                    : knockoutQualified == true ? "全試合終了 ─ 県大会進出" : "自校は敗退しました";
             else if (session.ReachedMatchDay)
                 next = "本日 試合　" + runner.RoundName + "　vs " + (runner.NextOpponent?.Name ?? "―");
             else
@@ -282,6 +287,12 @@ namespace KokoSim.Unity.Tournament
             }
         }
 
+        private static string DateLabel(TournamentKind kind, int day)
+        {
+            var (month, d) = GameSession.Current.DateOf(kind, day);
+            return month + "月" + d + "日";
+        }
+
         private static string BlockTitle(int block) => "第" + (block + 1) + "ブロック";
 
         /// <summary>部品辞書の <c>.card</c>（塗り見出し帯＋本文）で包む。</summary>
@@ -355,7 +366,7 @@ namespace KokoSim.Unity.Tournament
                 else mark = "";
                 var row = UiComponents.BoxRow(new[]
                 {
-                    (TournamentDate.Label(TournamentEntry.Schedule, kind, g.MatchDay), "date"),
+                    (DateLabel(kind, g.MatchDay), "date"),
                     (opp, "name"),
                     (g.Played ? my + "-" + their : "", "avg"),
                     (mark, "pos"),

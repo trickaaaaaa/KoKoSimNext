@@ -60,7 +60,7 @@ namespace KokoSim.Unity.Shell
         {
             TournamentKind.Summer or TournamentKind.SummerKoshien => "夏の大会まで",
             TournamentKind.SenbatsuKoshien => KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "選考発表まで",
-            TournamentKind.Spring or TournamentKind.SpringRegional => "春の大会まで",
+            TournamentKind.Spring or TournamentKind.SpringDistrict or TournamentKind.SpringRegional => "春の大会まで",
             _ => "秋の大会まで",
         };
 

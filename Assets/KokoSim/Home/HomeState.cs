@@ -1312,6 +1312,17 @@ namespace KokoSim.Unity.Home
             return items;
         }
 
+        /// <summary>大会が終わったときの通知の1行（大会名＋結果）と、良い知らせか。地区予選は優勝でなく「県大会進出／敗退」で語る（issue #772・#2362）。</summary>
+        public static (string Summary, bool Good) WrapUpSummary(TournamentWrapUp w, bool? districtQualified)
+        {
+            var good = districtQualified ?? w.IsChampion;
+            var summary = districtQualified is { } q
+                ? w.Title + (q ? " 県大会進出" : " 敗退")
+                : w.IsRegionalPlayoff ? w.Title + (w.IsChampion ? " 勝利！地区大会へ進出" : " 敗退")
+                : w.IsChampion ? w.Title + " 優勝！" : w.Title + " 敗退";
+            return (summary, good);
+        }
+
         /// <summary>
         /// 結果表示を閉じる。大会モード自体は敗退/優勝を検知した時点で <see cref="GameSession"/> が
         /// 既に抜けている（issue #139）。ここでは後始末（週送り・通知フィード）だけを行う。
@@ -1324,25 +1335,37 @@ namespace KokoSim.Unity.Home
             {
                 var news = NewspaperFeedItems();   // 敗退と同時に消化された準決勝・決勝など（設計書05 §1.4）
                 if (news.Count > 0) PushFeed(news);
-                // ブロックリーグ戦の地区予選（issue #772）は優勝が無い＝「県大会進出／敗退」で語る
-                var good = w.LeagueQualified ?? w.IsChampion;
-                var summary = w.LeagueQualified is { } q
-                    ? w.Title + (q ? " 県大会進出" : " 敗退")
-                    : w.IsRegionalPlayoff ? w.Title + (w.IsChampion ? " 勝利！地区大会へ進出" : " 敗退")
-                    : w.IsChampion ? w.Title + " 優勝！" : w.Title + " 敗退";
+                // 地区予選は優勝でなく「県大会進出／敗退」で語る。ブロックリーグ戦（issue #772）は進出校が決まっているが、
+                // 勝ち抜き戦（issue #2362）は敗退後の残りのブラケットが解けて順位が出るまで進出校が決まらない。
+                var districtQualified = w.LeagueQualified;
+                if (districtQualified == null && w.Kind is KokoSim.Engine.Season.TournamentKind.AutumnDistrict
+                        or KokoSim.Engine.Season.TournamentKind.SpringDistrict)
+                {
+                    KokoSim.Unity.Shell.BracketFinishSim.EnsureCompleted();
+                    GameSession.Current.FlushPendingBracketFold();
+                    var qualifierIds = GameSession.Current.LastDistrictQualifierIds;
+                    districtQualified = qualifierIds is { Count: > 0 }
+                        ? qualifierIds.Contains(KokoSim.Unity.Shell.NationService.ManagerSchoolId)
+                        : w.IsChampion;
+                }
+                var (summary, good) = WrapUpSummary(w, districtQualified);
                 PushFeed(new List<FeedItem>
                 {
                     new FeedItem { When = "大会", Text = summary, Kind = good ? FeedKind.Up : FeedKind.Normal, Tag = "情報", Screen = FeedLinks.Tournament },
                 });
                 // 地区予選リーグ戦を通過したらマネージャーが会話で知らせる（issue #1133）。結果行にブロック順位を出す。
                 // 保存できない局面（WrapUp待ち）でしか通らず、ここで1回だけ積むのでロードで二重にならない。
-                if (w.LeagueQualified == true)
+                // 勝ち抜き戦の地区予選も県大会進出を同じく会話で知らせる（issue #2362）。春秋で文言を切り替える。
+                if (districtQualified == true)
                 {
+                    var season = w.Kind == KokoSim.Engine.Season.TournamentKind.SpringDistrict ? "春季" : "秋季";
                     var placing = w.LeagueBlockNumber > 0 && w.LeagueRank > 0
                         ? "第" + w.LeagueBlockNumber + "ブロック" + w.LeagueRank + "位で"
                         : "";
-                    KokoSim.Unity.Shell.EventService.PushUncapped("district_league_qualified", null,
-                        KokoSim.Unity.Shell.PresentedEffect.Good(placing + "秋季県大会へ進出！"));
+                    KokoSim.Unity.Shell.EventService.PushUncapped(
+                        w.LeagueQualified == true ? "district_league_qualified" : "district_qualified", null,
+                        KokoSim.Unity.Shell.PresentedEffect.Good(placing + season + "県大会へ進出！"), 0,
+                        new Dictionary<string, string> { ["season"] = season });
                 }
                 // 自校の夏がここで終わった（県予選で敗退／甲子園で敗退／甲子園で優勝）なら、負けた翌日に3年が
                 // 引退して新チームが発足する（issue #954）。時計送りの**前**に済ませる＝引退した3年は
@@ -1356,7 +1379,7 @@ namespace KokoSim.Unity.Home
                 // 従来の週数を超えて進む分は、通常の週と同じく練習を1週ぶん回す＝暦の週ごとに練習1回が保たれる
                 // （大会中も7日ごとに練習1週ぶんが当たっている）。
                 // 出場校決定戦は1日きり＝続く地区大会が週を進めるので、ここでは進めない。
-                var weeks = w.IsRegionalPlayoff ? 0 : KokoSim.Unity.Shell.GameClock.WeeksAfterTournament(w.Kind, w.TournamentDay);
+                var weeks = w.IsRegionalPlayoff ? 0 : KokoSim.Unity.Shell.GameClock.WeeksAfterTournament(w.Kind, w.TournamentDay, w.StartOffsetDays);
                 var baseline = w.IsRegionalPlayoff ? 0 : KokoSim.Engine.Season.TournamentDate.BaselineClockWeeks(w.TournamentDay);
                 using (KokoSim.Unity.Shell.WrapUpTimings.Measure("0 後始末の週送り（練習・怪我・GameClock.Advance）"))
                 {
@@ -1379,7 +1402,7 @@ namespace KokoSim.Unity.Home
 
                 // 秋季地区予選（神奈川・兵庫・愛知・北海道等）の直後は秋季県大会へ即座連鎖する
                 // （issue autumn-district-tournament-not-wired。夏の甲子園と同じ理由）。
-                KokoSim.Unity.Shell.DistrictEntry.EnterAfterDistrictTournament(w.Kind);
+                KokoSim.Unity.Shell.DistrictEntry.EnterAfterDistrictTournament(w.Kind, w.LastDay);
 
                 // 秋季県大会の直後は地区大会へ、地区大会の直後は明治神宮大会へ、それぞれ即座連鎖する
                 // （設計書05 §1.5b。夏の甲子園と同じ理由＝暦の開幕週を作らない）。神宮大会の直後は
@@ -1447,7 +1470,10 @@ namespace KokoSim.Unity.Home
             {
                 view.CountdownValue = "―";
                 view.CountdownCells = "―";
-                var leagueQualified = (r as KokoSim.Engine.Nation.Tournaments.BlockLeagueRunner)?.ManagerQualified;
+                // 地区予選は優勝でなく「県大会進出／敗退」で語る。勝ち抜き戦は残りのブラケットが解けていないと順位が出ない（null＝従来どおり）。
+                var leagueQualified = r is KokoSim.Engine.Nation.Tournaments.BlockLeagueRunner lg
+                    ? lg.ManagerQualified
+                    : s.DistrictKnockoutQualified(s.Kind, r.BracketResolutionPending, r.BuildBracketView().Matches);
                 view.GameTag = leagueQualified is { } q ? (q ? "県大会進出" : "敗退") : r.IsChampion ? "優勝" : "敗退";
                 view.AwayTeam = "―";
                 view.AwaySub = "";
