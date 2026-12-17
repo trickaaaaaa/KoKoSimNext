@@ -25,6 +25,8 @@ namespace KokoSim.Unity.Tournament
             public bool IsManager;
             /// <summary>センバツの21世紀枠で選ばれた校か（校名の右に「21世紀枠」の印・issue #1937）。</summary>
             public bool IsCentury;
+            /// <summary>学校ID（校名は同名・改名で一意でないので、行から学校を引くときはこちら・issue #2366）。</summary>
+            public int SchoolId = -1;
             public string Name;
             /// <summary>他県の学校と当たる大会での県名（「兵庫県」）。県内の大会は空（issue #2302・判定は OpponentPrefecture）。</summary>
             public string PrefectureName = "";
@@ -40,6 +42,7 @@ namespace KokoSim.Unity.Tournament
             public string Name;
             public string Sub;          // 校名・学年・投打（パンフレットHTML用の1行）
             public string School;
+            public int SchoolId = -1;
             /// <summary>他県の学校と当たる大会での所属校の県名。県内の大会は空（issue #2302）。</summary>
             public string PrefectureName = "";
             public int Grade;           // 学年（1〜3）。画面では学年チップで出す
@@ -164,23 +167,20 @@ namespace KokoSim.Unity.Tournament
                     : senbatsu ? BuildSenbatsuEntrants(d.Field) : BuildPrefectureEntrants(d.Kind, d.Field);
             var session = KokoSim.Unity.Shell.GameSession.Current;
 
-            // 通算戦績（issue #84）はGameSession側の記録簿にあり、engineのプレビュー生成は校名しか
-            // 持たないため、ここで校名→Idを引いて寸評の頭に付け足す（新規パネル・新規要素は作らない）。
-            // 同名校が居ても落ちないよう先勝ちで畳む（校名は生成物なので一意の保証が無い）。
-            var idByName = new Dictionary<string, int>();
-            foreach (var s in d.Field) if (!idByName.ContainsKey(s.Name)) idByName[s.Name] = s.Id;
+            // 通算戦績（issue #84）はGameSession側の記録簿にある。展望の行は学校IDを持つ（issue #2366）ので、
+            // 校名で引かない＝自校が「高校」付きになって他県のAI校と同じ名前でも別の学校を引かない。
             // 他県の学校と当たる大会（地区大会・神宮・甲子園・センバツ）は、優勝争いの構図と注目選手の校名にも県名を添える
             // （issue #2302。以前は一番下の出場校の名簿にしか無く、1画面目に県名が1つも出なかった）。
-            var schoolByName = new Dictionary<string, School>();
-            foreach (var s in d.Field) if (!schoolByName.ContainsKey(s.Name)) schoolByName[s.Name] = s;
-            string PrefOf(string schoolName) => schoolByName.TryGetValue(schoolName, out var sc)
+            var schoolById = new Dictionary<int, School>();
+            foreach (var s in d.Field) schoolById[s.Id] = s;
+            string PrefOf(int schoolId) => schoolById.TryGetValue(schoolId, out var sc)
                 ? KokoSim.Unity.Shell.OpponentPrefecture.NameFor(d.Kind, sc) : "";
             var records = session.Records;
 
             foreach (var c in preview.Contenders)
             {
-                var history = idByName.TryGetValue(c.Name, out var schoolId)
-                    ? KoshienHistoryText(records.For(schoolId))
+                var history = schoolById.ContainsKey(c.SchoolId)
+                    ? KoshienHistoryText(records.For(c.SchoolId))
                     : "";
                 v.Contenders.Add(new ContenderRow
                 {
@@ -188,10 +188,11 @@ namespace KokoSim.Unity.Tournament
                     MarkClass = MarkClass(c.Mark),
                     MarkLabel = TournamentPreviewBuilder.MarkLabel(c.Mark, stage),
                     IsFavorite = c.Mark == ContenderMark.Favorite,
-                    IsManager = idByName.TryGetValue(c.Name, out var cid) && cid == KokoSim.Unity.Shell.NationService.ManagerSchoolId,
-                    IsCentury = idByName.TryGetValue(c.Name, out var centuryId) && IsCentury(d.Kind, centuryId),
+                    IsManager = c.SchoolId == KokoSim.Unity.Shell.NationService.ManagerSchoolId,
+                    IsCentury = schoolById.ContainsKey(c.SchoolId) && IsCentury(d.Kind, c.SchoolId),
+                    SchoolId = c.SchoolId,
                     Name = c.Name,
-                    PrefectureName = PrefOf(c.Name),
+                    PrefectureName = PrefOf(c.SchoolId),
                     TierLetter = c.Tier.ToString(),
                     SeedLabel = TournamentPreviewBuilder.SeedLabel(c.Mark, c.Seed, stage),
                     Blurb = history + c.Blurb,
@@ -207,9 +208,10 @@ namespace KokoSim.Unity.Tournament
                 {
                     Number = n.UniformNumber.ToString(),
                     Name = n.Name,
-                    Sub = SchoolWithPrefecture(n.SchoolName, PrefOf(n.SchoolName)) + "・" + n.Grade + "年・" + n.HandednessLabel,
+                    Sub = SchoolWithPrefecture(n.SchoolName, PrefOf(n.SchoolId)) + "・" + n.Grade + "年・" + n.HandednessLabel,
                     School = n.SchoolName,
-                    PrefectureName = PrefOf(n.SchoolName),
+                    SchoolId = n.SchoolId,
+                    PrefectureName = PrefOf(n.SchoolId),
                     Grade = n.Grade,
                     Hand = n.HandednessLabel,
                     StatLine = n.StatLine,

@@ -3439,6 +3439,40 @@ screens:
       - wait: 30000ms
       - shot: 05-live-later
 
+  # ── 古いセーブの自校名・長い校名の残りの欄・練習試合で掴む会話（#2366） ──
+  - id: school-suffix-2366
+    name: "古いセーブ相当（記録の自校名が幹）でも歴代優勝校に「〜高校」。最長の校名（8字）でタイム・得点の呼び上げ・ラインスコア・交代テロップが切れないか（#2366）"
+    steps:
+      - new_game: {seed: 7, prefecture: 14, school: いちき串木野中央, district: 0}
+      - call: OldSaveSeeds.AddStemChampion()
+      - call: EventService.Clear()
+      - show: RecordsScreen
+      - wait: 5
+      - click: .seg-tab[1]
+      - wait: 5
+      - shot: 01-records-champion-full-name
+      - advance_weeks: 40
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - show: MatchPreview
+      - wait: 10
+      - click: mp-start
+      - wait: 20000ms
+      - shot: 02-live-longest-name
+      - wait: 30000ms
+      - shot: 03-live-later-longest-name
+
+  - id: practice-grasp-2366
+    name: "練習試合で掴んだ会話が週の上限で落ちない・ホームの通知に最初の描画から載る（#2366）。上限いっぱいの会話を積んだ週に掴ませる"
+    steps:
+      - new_game: {seed: 7, prefecture: 14, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - call: OldSaveSeeds.PushPracticeGraspWithFullQueue()
+      - show: HomeDashboard
+      - wait: 10
+      - read: =EventService.HasPending
+      - shot: 01-home-with-grasp-notice
+
   - id: school-suffix-2348-result
     name: "試合結果のポップアップ・試合結果画面・記録の戦績で、自校も「〜高校」（#2348）"
     steps:

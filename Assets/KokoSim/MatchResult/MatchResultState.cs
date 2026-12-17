@@ -107,14 +107,19 @@ namespace KokoSim.Unity.MatchResult
                 ManagerIsAway = managerIsAway,
                 OwnName = managerIsAway ? awayName : homeName,
                 OpponentName = managerIsAway ? homeName : awayName,
-            }));
+            }), ownNameIsStored: false);
 
         /// <summary>記録から描く。詳細の無い記録（スコアだけ）は開けない行なので呼ばない。</summary>
-        public static MatchResultView Build(MatchRecord rec)
+        public static MatchResultView Build(MatchRecord rec) => Build(rec, ownNameIsStored: true);
+
+        // 保存された記録の自校名は古いものが幹のまま（issue #2348）＝「〜高校」込みへ揃える。試合直後の呼び出しは
+        // 呼び出し側が渡した表示名そのまま（既定名「先攻」「後攻」に「高校」を付けない・issue #2366）。
+        private static MatchResultView Build(MatchRecord rec, bool ownNameIsStored)
         {
             var away = rec.Away!;
             var home = rec.Home!;
-            var ownName = KokoSim.Engine.Nation.SchoolNames.Full(rec.OwnName);   // 古い記録は幹（issue #2348）
+            var ownName = ownNameIsStored && rec.OwnName.Length > 0
+                ? KokoSim.Engine.Nation.SchoolNames.Full(rec.OwnName) : rec.OwnName;
             var oppName = rec.OpponentName;
             var tied = away.Runs == home.Runs;
             var v = new MatchResultView

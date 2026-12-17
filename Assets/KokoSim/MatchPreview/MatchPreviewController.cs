@@ -220,8 +220,8 @@ namespace KokoSim.Unity.MatchPreview
             mark.style.backgroundColor = color;
             team.Add(mark);
             var name = Text(side.TeamName, "mp-radar__name", "f-display");
-            // 9字以上の校名（幹8字の「〜高校」は10字）は、上の軸の「打撃力」に重ならない大きさへ（issue #2348）
-            name.EnableInClassList("mp-radar__name--long", (side.TeamName?.Length ?? 0) >= 9);
+            // 長い校名（幹8字の「〜高校」は10字）は、上の軸の「打撃力」に重ならない大きさへ（issue #2348）
+            name.EnableInClassList("mp-radar__name--long", KokoSim.Engine.Nation.SchoolNames.IsLong(side.TeamName));
             name.style.color = color;
             team.Add(name);
             area.Add(team);

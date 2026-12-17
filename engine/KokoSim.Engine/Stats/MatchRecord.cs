@@ -56,7 +56,7 @@ public sealed record MatchRecord
     public int Day { get; init; }
     public string RoundName { get; init; } = "";
     public int OpponentId { get; init; } = -1;
-    /// <summary>自校の表記（幹）。その試合当時の名前を焼く。</summary>
+    /// <summary>自校の表記。その試合当時の名前を「〜高校」込みで焼く（#2348 より前の記録は幹のまま＝表示側で <see cref="Nation.SchoolNames.Full"/> を通す）。</summary>
     public string OwnName { get; init; } = "";
     public string OpponentName { get; init; } = "";
     public bool ManagerIsAway { get; init; }

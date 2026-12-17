@@ -1240,7 +1240,8 @@ namespace KokoSim.Unity.Home
             foreach (var n in GameSession.Current.DrainPracticeGraspNotices())
             {
                 items.Add(new FeedItem { When = "本日", Text = GrowthEventText.Feed(n, _growth), Kind = FeedKind.Up, Tag = "成長" });
-                KokoSim.Unity.Shell.EventService.Push(
+                // 週の上限で落とさない（能力だけ上がって会話が出ない、を避ける・issue #2366）。
+                KokoSim.Unity.Shell.EventService.PushUncapped(
                     GrowthEventText.EventId(n), n.Player.Name, GrowthEventText.Effect(n, _growth, HiddenWordsOnEvent(n)), n.Player.Id);
             }
             if (items.Count > 0) PushFeed(items);

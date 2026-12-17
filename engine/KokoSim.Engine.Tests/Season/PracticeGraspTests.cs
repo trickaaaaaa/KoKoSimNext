@@ -99,15 +99,73 @@ public sealed class PracticeGraspTests
     }
 
     [Fact]
-    public void SameSeed_SameResult()
+    public void SameSeed_SameResult_AndSomethingActuallyHappens()
     {
         var c = new GrowthEventCoefficients();
-        int[] Run()
+        int[] Run(ulong seed, double prob)
         {
             var hero = Fielder(1); var ace = Pitcher(3);
-            GrowthEventModel.PracticeGrasp(HeroGame(), false, new[] { hero, Fielder(2), ace }, 0.5, new Xoshiro256Random(77), c);
+            GrowthEventModel.PracticeGrasp(HeroGame(), false, new[] { hero, Fielder(2), ace }, prob, new Xoshiro256Random(seed), c);
             return AbilityKinds.All.Select(hero.Level).Concat(AbilityKinds.All.Select(ace.Level)).ToArray();
         }
-        Assert.Equal(Run(), Run());
+        var untouched = Run(77, 0.0);
+        Assert.Equal(Run(77, 1.0), Run(77, 1.0));
+        Assert.NotEqual(untouched, Run(77, 1.0));
+    }
+
+    [Fact]
+    public void AwayTeam_ReadsTheAwayLines()
+    {
+        var home = HeroGame();
+        var g = new GameResult
+        {
+            AwayName = "自校", HomeName = "相手", AwayRuns = 5, HomeRuns = 1,
+            InningsPlayed = 9, TotalPitches = 250, PitcherChanges = 0,
+            AwayBatting = home.HomeBatting, AwayPitching = home.HomePitching,
+        };
+
+        var notices = GrowthEventModel.PracticeGrasp(g, managerIsAway: true, new[] { Fielder(1), Fielder(2), Pitcher(3) },
+            prob: 1.0, new Xoshiro256Random(4), new GrowthEventCoefficients());
+
+        Assert.Equal(2, notices.Count);
+    }
+
+    [Fact]
+    public void TwoWayStandout_GrowsOnlyOncePerGame_AsPitcher()
+    {
+        var g = Game(
+            new[] { new BattingLine(1, FieldPosition.CenterField, "二刀流", 5, 5, 3, 1, 0, 0, 2, 0, 0, SourceId: 3) },
+            new[] { new PitchingLine("二刀流", 27, 30, 4, 1, 8, 1, 110, SourceId: 3) });
+
+        var notices = GrowthEventModel.PracticeGrasp(g, false, new[] { Pitcher(3) }, prob: 1.0,
+            new Xoshiro256Random(4), new GrowthEventCoefficients());
+
+        var only = Assert.Single(notices);
+        Assert.Equal(GrowthDomain.Pitching, only.Domain);
+    }
+
+    [Fact]
+    public void PlayerAtTheirCeiling_GrabsNothing()
+    {
+        var hero = Fielder(1);
+        foreach (var k in AbilityKinds.All) hero.SetCap(k, 40);
+
+        var notices = GrowthEventModel.PracticeGrasp(HeroGame(), false, new[] { hero, Fielder(2), Pitcher(3) },
+            prob: 1.0, new Xoshiro256Random(4), new GrowthEventCoefficients());
+
+        Assert.DoesNotContain(notices, n => n.Player == hero);
+        Assert.All(AbilityKinds.All, k => Assert.Equal(40, hero.Level(k)));
+    }
+
+    [Fact]
+    public void SameStandoutRule_AsBigStage_PickTheSamePeople()
+    {
+        var c = new GrowthEventCoefficients();
+        var roster = new[] { Fielder(1), Fielder(2), Pitcher(3) };
+
+        var grasp = GrowthEventModel.PracticeGrasp(HeroGame(), false, roster, 1.0, new Xoshiro256Random(9), c);
+        var big = GrowthEventModel.BigStage(HeroGame(), false, new[] { Fielder(1), Fielder(2), Pitcher(3) }, 1.0, new Xoshiro256Random(9), c);
+
+        Assert.Equal(grasp.Select(n => n.Player.Id), big.Select(n => n.Player.Id));
     }
 }

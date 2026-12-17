@@ -216,6 +216,187 @@ public sealed class MatchMvpSceneTests
     }
 
     [Fact]
+    public void Closer_NotGivenWhenTheLeadWasLostAfterEntering_AndWalkOffWinFollows()
+    {
+        // 3-2 の9回表に救援の選手4が上がる → 3-3 に追いつかれる → 9回裏にサヨナラ勝ち。締めではない。
+        var log = new List<PlayLogEntry>
+        {
+            Pa(1, false, 1, 31, 0, 0, runs: 3),
+            Pa(8, true, 21, 3, 0, 3, runs: 2),
+            Pa(9, true, 22, 4, 2, 3, runs: 1),
+            Pa(9, false, 2, 31, 3, 3, runs: 1),
+        };
+        var g = Game(4, 3, new[] { Bat(1, 1, hits: 1, rbi: 3), Bat(2, 2, hits: 1, rbi: 1) },
+            new[] { Pit(3, 24, 2, 3), Pit(4, 3, 1, 0) }, log);
+
+        Assert.Null(MatchMvp.Scenes(g, managerIsAway: false, C).Closer);
+        var pick = MatchMvp.Choose(g, managerIsAway: false, Roster, C);
+        Assert.Null(pick!.PitchingScene);
+    }
+
+    [Fact]
+    public void Closer_StillGivenWhenTheLeadShrinksButHolds()
+    {
+        // 3-1 の9回表に救援の選手4 → 3-2 まで詰められるが逃げ切る。
+        var log = new List<PlayLogEntry>
+        {
+            Pa(1, false, 1, 31, 0, 0, runs: 3),
+            Pa(5, true, 21, 3, 0, 3, runs: 1),
+            Pa(9, true, 22, 4, 1, 3, runs: 1),
+        };
+        var g = Game(3, 2, new[] { Bat(1, 1, hits: 1, rbi: 3) }, new[] { Pit(3, 24, 1, 3), Pit(4, 3, 1, 0) }, log);
+
+        Assert.Equal(4, MatchMvp.Scenes(g, managerIsAway: false, C).Closer!.Value.Id);
+    }
+
+    [Fact]
+    public void RbiMovesTheMargin_SecondRunOnAnErrorMakesATyingHitNotAComeback()
+    {
+        // 0-1 の4回裏に2点入るが打点は1（もう1点は失策）。打点で動いた点差は同点＝同点打。
+        var log = new List<PlayLogEntry>
+        {
+            Pa(1, true, 21, 3, 0, 0, runs: 1),
+            Pa(4, false, 1, 31, 0, 1, runs: 2, rbi: 1),
+            Pa(9, true, 22, 3, 2, 1),
+        };
+        var g = Game(2, 1, new[] { Bat(1, 1, hits: 1, rbi: 1) }, new[] { Pit(3, 27, 1, 3) }, log);
+
+        var scenes = MatchMvp.Scenes(g, managerIsAway: false, C).Batting;
+
+        var s = Assert.Single(scenes);
+        Assert.Equal(MatchMvpSceneKind.Tying, s.Scene.Kind);
+        Assert.Equal(C.MvpTying, s.Bonus, 6);
+    }
+
+    [Fact]
+    public void RbiMovesTheMargin_TheRealLeadTakenByAnErrorIsNotAWinningHit()
+    {
+        // 決勝点を実際に入れた打席でも、打点だけでは同点（もう1点は失策）なら決勝打にしない。
+        var log = new List<PlayLogEntry>
+        {
+            Pa(1, true, 21, 3, 0, 0, runs: 1),
+            Pa(8, false, 1, 31, 0, 1, runs: 2, rbi: 1),
+        };
+        var g = Game(2, 1, new[] { Bat(1, 1, hits: 1, rbi: 1) }, new[] { Pit(3, 27, 1, 3) }, log);
+
+        var s = Assert.Single(MatchMvp.Scenes(g, managerIsAway: false, C).Batting);
+        Assert.Equal(MatchMvpSceneKind.Tying, s.Scene.Kind);
+    }
+
+    [Fact]
+    public void ComebackThatIsNotTheWinningHit_GetsComebackScene()
+    {
+        // 0-2 の3回裏に3点打で逆転（3-2）→ 7回表に追いつかれる（3-3）→ 8回裏に別の打者が勝ち越す（4-3）。
+        var log = new List<PlayLogEntry>
+        {
+            Pa(1, true, 21, 3, 0, 0, runs: 2),
+            Pa(3, false, 1, 31, 0, 2, runs: 3),
+            Pa(7, true, 22, 3, 2, 3, runs: 1),
+            Pa(8, false, 2, 31, 3, 3, runs: 1),
+            Pa(9, true, 22, 3, 3, 4),
+        };
+        var g = Game(4, 3, new[] { Bat(1, 1, hits: 1, rbi: 3), Bat(2, 2, hits: 1, rbi: 1) }, new List<PitchingLine>(), log);
+
+        var scenes = MatchMvp.Scenes(g, managerIsAway: false, C).Batting;
+
+        var comeback = Assert.Single(scenes, x => x.Id == 1);
+        Assert.Equal(MatchMvpSceneKind.Comeback, comeback.Scene.Kind);
+        Assert.Equal(C.MvpComeback, comeback.Bonus, 6);
+        Assert.Equal(MatchMvpSceneKind.WinningHit, Assert.Single(scenes, x => x.Id == 2).Scene.Kind);
+        Assert.Equal("3回に逆転打、4打数1安打、3打点",
+            MatchMvp.Describe(MatchMvp.Choose(g, managerIsAway: false, Roster, C)!));
+    }
+
+    [Fact]
+    public void TyingHitAndWinningHitBySamePlayer_AddUp()
+    {
+        // 選手1: 3回裏に同点打（1-1）→ 相手が勝ち越す（1-2）→ 8回裏に決勝打（3-2）。
+        var log = new List<PlayLogEntry>
+        {
+            Pa(1, true, 21, 3, 0, 0, runs: 1),
+            Pa(3, false, 1, 31, 0, 1, runs: 1),
+            Pa(5, true, 22, 3, 1, 1, runs: 1),
+            Pa(8, false, 1, 31, 1, 2, runs: 2),
+            Pa(9, true, 23, 3, 2, 3),
+        };
+        var g = Game(3, 2, new[] { Bat(1, 1, hits: 2, rbi: 3) }, new[] { Pit(3, 27, 2, 3) }, log);
+
+        var scenes = MatchMvp.Scenes(g, managerIsAway: false, C).Batting.Where(x => x.Id == 1).ToList();
+        Assert.Equal(2, scenes.Count);
+        Assert.Equal(C.MvpTying + C.MvpWinningHit + C.MvpComeback, scenes.Sum(x => x.Bonus), 6);
+
+        var pick = MatchMvp.Choose(g, managerIsAway: false, Roster, C);
+        Assert.Equal(MatchMvpSceneKind.ComebackWinningHit, pick!.BattingScene!.Kind);
+    }
+
+    [Fact]
+    public void ExtraInningWalkOff_IsWalkOff()
+    {
+        var log = new List<PlayLogEntry>
+        {
+            Pa(1, true, 21, 3, 0, 0, runs: 1),
+            Pa(9, false, 1, 31, 0, 1, runs: 1),
+            Pa(11, false, 2, 31, 1, 1, runs: 1),
+        };
+        var g = Game(2, 1, new[] { Bat(1, 1, hits: 1, rbi: 1), Bat(2, 2, hits: 1, rbi: 1) }, new[] { Pit(3, 33, 1, 3) }, log);
+
+        var s = Assert.Single(MatchMvp.Scenes(g, managerIsAway: false, C).Batting, x => x.Id == 2);
+        Assert.Equal(MatchMvpSceneKind.WalkOff, s.Scene.Kind);
+        Assert.Equal(11, s.Scene.Inning);
+    }
+
+    [Fact]
+    public void WildPitchLead_GivesNoWinningHitToTheBatter()
+    {
+        // 暴投で勝ち越し（打点0）。その打席の打者には場面を付けない。
+        var log = new List<PlayLogEntry>
+        {
+            Pa(1, true, 21, 3, 0, 0, runs: 1),
+            Pa(8, false, 1, 31, 0, 1, runs: 2, rbi: 0),
+        };
+        var g = Game(2, 1, new[] { Bat(1, 1) }, new[] { Pit(3, 27, 1, 3) }, log);
+
+        Assert.Empty(MatchMvp.Scenes(g, managerIsAway: false, C).Batting);
+    }
+
+    [Theory]
+    [InlineData(6, MatchMvpSceneKind.Opening, "6回に先制打、4打数1安打、1打点")]
+    [InlineData(7, MatchMvpSceneKind.WinningHit, "7回に決勝打、4打数1安打、1打点")]
+    public void FirstScoreOfTheGame_IsOpeningHitUpToSixthInning(int inning, MatchMvpSceneKind kind, string text)
+    {
+        var log = new List<PlayLogEntry>
+        {
+            Pa(inning, false, 1, 31, 0, 0, runs: 1),
+            Pa(9, true, 21, 3, 0, 1),
+        };
+        var g = Game(1, 0, new[] { Bat(1, 1, hits: 1, rbi: 1) }, new List<PitchingLine>(), log);
+
+        var scene = Assert.Single(MatchMvp.Scenes(g, managerIsAway: false, C).Batting);
+        Assert.Equal(kind, scene.Scene.Kind);
+        Assert.Equal(C.MvpWinningHit, scene.Bonus, 6);
+        var pick = MatchMvp.Choose(g, managerIsAway: false, Roster, C);
+        Assert.Equal(text, MatchMvp.Describe(pick!));
+    }
+
+    [Fact]
+    public void FirstScoreCaughtUp_IsNotOpeningHit()
+    {
+        // 先に入れたが追いつかれ（1-1）、その後の勝ち越しは先制打でなく決勝打。先の1点には場面が付かない。
+        var log = new List<PlayLogEntry>
+        {
+            Pa(2, false, 1, 31, 0, 0, runs: 1),
+            Pa(4, true, 21, 3, 0, 1, runs: 1),
+            Pa(5, false, 2, 31, 1, 1, runs: 1),
+            Pa(9, true, 22, 3, 1, 2),
+        };
+        var g = Game(2, 1, new[] { Bat(1, 1, hits: 1, rbi: 1), Bat(2, 2, hits: 1, rbi: 1) }, new[] { Pit(3, 27, 1, 3) }, log);
+
+        var s = Assert.Single(MatchMvp.Scenes(g, managerIsAway: false, C).Batting);
+        Assert.Equal(2, s.Id);
+        Assert.Equal(MatchMvpSceneKind.WinningHit, s.Scene.Kind);
+    }
+
+    [Fact]
     public void GameWithoutLog_ScoresAsBefore()
     {
         var g = Game(5, 1, new[] { Bat(1, 1, hits: 3, doubles: 1, rbi: 2, runs: 1) }, new[] { Pit(3, 18, 3, 5) },

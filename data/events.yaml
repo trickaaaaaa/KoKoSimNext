@@ -29,7 +29,7 @@
 #   yaml には書かない＝呼び出し元が実際の数値で組む）。会話は雰囲気だけでよい。
 #
 # ■ 差し込み語（EventTextFormat が展開。未知の語はそのまま残る＝データ側の書き間違いが絵に出る）
-#   {player} 主役の部員名 ／ {school} 自校名 ／ {manager} 監督名 ／ {count} 1年生の人数（新入部員）
+#   {player} 主役の部員名 ／ {school} 自校名（幹） ／ {school_full} 自校名（「〜高校」込み・「〜での担当」のように校名を単独で言う文に使う。issue #2366） ／ {manager} 監督名 ／ {count} 1年生の人数（新入部員）
 #   {injury} 故障名の話し言葉（「足首の捻挫」）／ {weeks} 全治までの週数 …… injury_occurred だけが渡す（issue #695）
 #   {other} 選手間イベントの相手（cast: other: で選ぶ。issue #945）
 #   {area} 指導力の分野（打撃/投手/守備走塁）／{lesson} その分野で学んだこと（1文）／{rival} 戦った名将の学校名／{seminar_cost} 講習会の費用[万円]／{seminar_boost} 講習会で上がる量
@@ -1294,7 +1294,7 @@ events:
           - who: narration
             say: "練習試合のあと、{player}はバットを握ったまま、さっきの打席を何度もなぞっていた。"
           - who: team_manager
-            say: "あの一本で、何か掴んだみたいですね。"
+            say: "今日の打席で、何か掴んだみたいですね。"
       - lines:
           - who: player
             name: "{player}"
@@ -1323,7 +1323,7 @@ events:
           - who: captain
             say: "{player}、今日の途中から球が変わりましたね。ベンチから見ていても分かりました。"
           - who: team_manager
-            say: "練習試合でも、掴むものはあるんですね。"
+            say: "練習試合でも、投げながら変わるものなんですね。"
 
   - id: growth_slump
     kind: System
@@ -2616,7 +2616,7 @@ events:
     variants:
       - lines:
           - who: narration
-            say: "入学式の翌日。{school}での担当は保健体育、それと――新しくできた野球部の監督。グラウンドの隅に、真新しいベンチがひとつだけ置かれている。"
+            say: "入学式の翌日。{school_full}での担当は保健体育、それと――新しくできた野球部の監督。グラウンドの隅に、真新しいベンチがひとつだけ置かれている。"
           - who: team_manager
             say: "先生が野球部の監督なんですよね？ 職員室で聞きました！お待ちしていましたよ、監督！"
           - who: team_manager

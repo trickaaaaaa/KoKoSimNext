@@ -105,15 +105,16 @@ namespace KokoSim.Unity.Home
             // ノベルを開いたまま他タブへ移ると、隠したインライン指定が残って空のホームになる。
             SetBodyVisible(true);
 
+            // 練習試合から戻ってきた: 掴んだ選手がいれば通知と会話を積む（issue #2354）。通知の行が最初の描画に載るよう
+            // Render の前に引き取る。会話は下の TryShowEvent で開く。
+            _state.PushPracticeGraspFeed();
+
             Render();
 
             // 側画面の「1日進める」で回送されてきた（issue #1534 項目9）。取り出しは毎回行い、持ち越さない。
             var dayAdvanceRequested = KokoSim.Unity.Shell.WeekAdvance.TakeDayAdvanceRequest();
             // 側画面の週送りが体験版の区切りで止まって回送されてきた（#1323）。
             var demoEndRequested = KokoSim.Unity.Shell.DemoGate.TakeEndScreenRequest();
-            // 練習試合から戻ってきた: 掴んだ選手がいれば通知と会話を積む（issue #2354）。会話は下の TryShowEvent で開く。
-            _state.PushPracticeGraspFeed();
-
             // 他画面（練習・大会・練習試合・選手・メンバー）で週を進めて引退週／大会開幕週に入った場合は
             // ここへ回送されてくる（ScreenRouter が Pending/BannerPending を見て回送する, issue #134）。
             // その回送分もこの1箇所で受けて指名モーダル／開幕バナーを出す（演出の導線をホームに集約する）。

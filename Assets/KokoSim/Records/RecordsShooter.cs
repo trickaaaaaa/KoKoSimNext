@@ -85,7 +85,7 @@ namespace KokoSim.Unity.Records
             history.Add(new TournamentHistoryEntry(1, TournamentKind.Autumn, "準々決勝", false, 231, "横浜聖陵"));
             history.Add(new TournamentHistoryEntry(2, TournamentKind.Summer, "決勝", false, 220, "弘学学園"));
             history.Add(new TournamentHistoryEntry(2, TournamentKind.Autumn, "準決勝", false, 245, "相模第一"));
-            history.Add(new TournamentHistoryEntry(3, TournamentKind.Summer, "決勝", true, id, TopBarMeters.SchoolDisplayName()));
+            history.Add(new TournamentHistoryEntry(3, TournamentKind.Summer, "決勝", true, id, NationService.ManagerSchoolDisplayName));
 
             // 個人成績。3年ぶんの大会を「今大会→アーカイブ」で回し、通算（練習試合込み）も積む。
             var stats = session.Stats;

@@ -48,6 +48,27 @@ public static class SchoolNames
         => stem.EndsWith(Suffix, StringComparison.Ordinal) ? stem : stem + Suffix;
 
     /// <summary>
+    /// 校名の表示が「長い」とみなす字数（issue #2366）。幹8字の「〜高校」は10字＝この字数以上は、列見出し・レーダーの校名など
+    /// 幅の決まった欄で小さい字へ切り替える。直書きせずここを通す（欄ごとに閾値がずれない）。
+    /// </summary>
+    public const int LongNameLength = 9;
+
+    /// <summary>表示の校名が <see cref="LongNameLength"/> 字以上か。</summary>
+    public static bool IsLong(string? displayName) => (displayName?.Length ?? 0) >= LongNameLength;
+
+    /// <summary>
+    /// 記録した校名（<paramref name="storedName"/>）を、いまの名前（<paramref name="currentName"/>）へ引き直す（issue #946・#2366）。
+    /// 自校（<paramref name="isOwnSchool"/>）は記録の表記によらず「〜高校」込み＝古いセーブに幹で焼かれた自校名も揃う。
+    /// ほかの学校は記録の表記に合わせる（「〜高校」込みで記録した欄は「〜高校」、幹で記録した欄は幹）。
+    /// </summary>
+    public static string Restyle(string currentName, string storedName, bool isOwnSchool)
+    {
+        var stem = Stem(currentName);
+        if (isOwnSchool) return Full(stem);
+        return Stem(storedName).Length != storedName.Length ? Full(stem) : stem;
+    }
+
+    /// <summary>
     /// 改名の入力（幹）の文字数の上限（issue #946）。<b>全国生成の校名の幹の最長（8字＝6字の地名＋2字の接尾。
     /// 例「いちき串木野中央」）に揃える</b>＝校名の出る欄はどれも生成校名の最長で組んであるので、それより長い名前は
     /// どこかで切れる（トーナメント表の端の校名欄は 168px・19px の明朝で「〜高校」込み約9字）。

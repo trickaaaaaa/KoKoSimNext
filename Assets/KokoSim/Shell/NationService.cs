@@ -35,7 +35,7 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// 自校の表示名（幹＋「高校」・issue #2348）。試合画面・大会・試合結果・記録など、校名を出す所はこれを使う
-        /// （AI校の「〜高校」込みの校名と揃う）。照合・同名判定・セーブ・イベント文（「{school}野球部」）は幹のまま
+        /// （AI校の「〜高校」込みの校名と揃う）。入口はこれ1つ（「県立」は付けない＝校名はプレイヤーが自由に決める・issue #2366）。照合・同名判定・セーブ・イベント文（「{school}野球部」）は幹のまま
         /// （<see cref="ManagerSchoolName"/>）。左上の HUD は両校とも幹（<see cref="SchoolNames.Stem"/>）。
         /// </summary>
         public static string ManagerSchoolDisplayName => SchoolNames.Full(ManagerSchoolName);
@@ -125,24 +125,23 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// 記録した校名を、学校IDから引いた<b>今の名前</b>にして返す（issue #946「過去の記録も新しい名前に揃える」）。
-        /// 表記は記録した文字列に合わせる（「〜高校」込みで記録した欄は「〜高校」、幹で記録した欄は幹）。
+        /// 表記は記録した文字列に合わせる（「〜高校」込みで記録した欄は「〜高校」、幹で記録した欄は幹）。自校は記録の表記によらず「〜高校」込み（古いセーブに幹で焼かれた分も揃う・issue #2366）。
         /// 自校（ID -1、および監督がいま率いている生成校の ID）は今の自校名、全国に無い ID は記録した名前のまま。
         /// <para>転任前の自校の記録も ID -1 で残っているので、今の自校名で出る（自校の記録＝学校の記録と見なす）。</para>
         /// </summary>
         public static string DisplayName(int schoolId, string storedName)
         {
             if (string.IsNullOrEmpty(storedName)) return storedName;
+            var own = schoolId == ManagerSchoolId || schoolId == _overlay.ManagedSchoolId;
             string current;
-            if (schoolId == ManagerSchoolId || schoolId == _overlay.ManagedSchoolId)
-                current = ManagerSchoolName;
+            if (own) current = ManagerSchoolName;
             else
             {
                 var school = SchoolById(schoolId);
                 if (school == null) return storedName;
                 current = school.Name;
             }
-            var stem = SchoolNames.Stem(current);
-            return SchoolNames.Stem(storedName).Length != storedName.Length ? SchoolNames.Full(stem) : stem;
+            return SchoolNames.Restyle(current, storedName, own);
         }
 
         /// <summary>トーナメント表の校名（試合行・枠・優勝校）を今の名前へ引き直す（表示専用・<see cref="DisplayName"/>）。</summary>

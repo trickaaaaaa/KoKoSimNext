@@ -2347,6 +2347,10 @@ namespace KokoSim.Unity.Shell
             _bigStageSeq = 0;
             _injuryNotices.Clear();
             _skillNotices.Clear();
+            // 前のゲームの未引き取り分が、新規ゲーム・ロード後のホームに出ないように（issue #2366）。
+            _bigStageNotices.Clear();
+            _practiceGraspNotices.Clear();
+            _mvpNotice = null;
         }
     }
 }
