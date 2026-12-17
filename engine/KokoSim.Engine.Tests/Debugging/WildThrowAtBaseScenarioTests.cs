@@ -52,6 +52,8 @@ public sealed class WildThrowAtBaseScenarioTests
             ? KokoSim.Engine.Match.AtBat.PlateAppearanceResult.InPlayOut
             : KokoSim.Engine.Match.AtBat.PlateAppearanceResult.Single, e.Result);
         Assert.NotEmpty(e.ThrowErrors);
+        // 悪送球で還った走者（押し上げで還った走者も）は打点にしない（issue #2360・規則 9.04(b)(1)）
+        Assert.Equal(0, e.Rbi);
         // 捕り損ねる区間は送球が向かった塁の近くで終わる（逸れても数メートル以内）
         var field = new FieldGeometry();
         var target = baseName switch { "home" => new KokoSim.Engine.Core.Vector3D(0, 0, 0), "third" => field.ThirdBase, "second" => field.SecondBase, _ => field.FirstBase };

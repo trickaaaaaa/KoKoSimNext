@@ -23,10 +23,11 @@ public sealed class EarnedRunLedgerTests
         public Half() { _ledger = new EarnedRunLedger((x, y) => x.Equals(y), p => Earned[p]++); _ledger.Enter(Starter, _bases, 0); }
 
         public Half Do(EarnedRunEvent kind, Player? batter, Player? first, Player? second, Player? third,
-            Player[]? home = null, int hit = 0, int outs = 0)
+            Player[]? home = null, int hit = 0, int outs = 0, Dictionary<Player, int>? withoutError = null)
         {
             _bases = new BaseState { First = first, Second = second, Third = third };
-            _ledger.Apply(kind, batter, hit, _bases, home ?? Array.Empty<Player>(), p => Owner.TryGetValue(p, out var o) ? o : Starter, outs);
+            _ledger.Apply(kind, batter, hit, _bases, home ?? Array.Empty<Player>(), p => Owner.TryGetValue(p, out var o) ? o : Starter, outs,
+                withoutError);
             return this;
         }
         public Half Relieve(int outs) { _ledger.Enter(Reliever, _bases, outs); return this; }
@@ -176,5 +177,31 @@ public sealed class EarnedRunLedgerTests
         Half Third() => new Half().Do(Hit, A, null, null, A, hit: 3).Do(Out, B, null, null, A, outs: 1);
         Assert.Equal(1, Third().Do(Out, D, null, null, null, new[] { A }, outs: 1).Er);
         Assert.Equal(0, Third().Do(Error, C, C, null, A).Do(Out, D, C, null, null, new[] { A }, outs: 1).Er);
+    }
+
+    /// <summary>
+    /// 単打で二塁走者が本塁へ向かい、バックホームが逸れて還った（issue #2360）: 悪送球が無ければ三塁止まり＝自責点にしない。
+    /// 後の安打で還れたはずなら、さかのぼって自責点になる。
+    /// </summary>
+    [Fact]
+    public void RunScoredOnAWildThrowHome_IsUnearned_UntilALaterHitWouldHaveScoredIt()
+    {
+        var h = OnSecond().Do(Hit, B, B, null, null, new[] { A }, hit: 1, withoutError: new() { [A] = 3, [B] = 1 });
+        Assert.Equal(0, h.Er);
+        h.Do(Hit, C, C, B, null, hit: 1);   // 単打：三塁にいたはずの走者は還れた
+        Assert.Equal(1, h.Er);
+    }
+
+    /// <summary>悪送球で押し上げられて還った走者も、悪送球が無かった場合の塁より先へ進めない（issue #2360）。</summary>
+    [Fact]
+    public void RunnerPushedHomeByAWildThrow_IsUnearned()
+    {
+        // 三塁に A、単打で打者 B。三塁への悪送球（別の走者）で A が押し上げられて還った＝A は三塁止まりの扱いだが
+        // 単打なら三塁走者は還れる＝自責点。二塁にいた C が押し上げで還った（悪送球が無ければ三塁）＝自責点にしない。
+        var h = new Half().Do(Hit, A, A, null, null, hit: 1).Do(Running, null, null, null, A)
+            .Do(Walk, C, C, null, A).Do(Running, null, null, C, A);
+        Assert.Equal(0, h.Er);
+        h.Do(Hit, B, B, null, null, new[] { A, C }, hit: 1, withoutError: new() { [C] = 3, [B] = 1 });
+        Assert.Equal(1, h.Er);
     }
 }

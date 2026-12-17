@@ -196,6 +196,32 @@ public sealed class BuntForceAdvanceTests
         return prog.AdvancePitch() == AdvancePitchResult.PlateAppearance ? prog.Current : null;
     }
 
+    /// <summary>
+    /// サヨナラの打ち切り（issue #2360・規則 5.08(b)）: 9回裏・同点・満塁で送りバントの本塁封殺の送球が抜けても、
+    /// 勝ち越しの1点で試合が終わる＝2点目は認めない。
+    /// </summary>
+    [Fact]
+    public void WalkOff_WildBuntForceAtHome_CountsOnlyTheWinningRun()
+    {
+        var seen = 0;
+        for (ulong seed = 1; seed <= 200 && seen < 5; seed++)
+        {
+            var prog = new MatchProgression(Team("A"), Team("H"), new GameContext(), seed,
+                new ScenarioStart { Inning = 9, IsTop = false, Outs = 0, OnFirst = true, OnSecond = true, OnThird = true, AwayScore = 2, HomeScore = 2 });
+            prog.ForceNext(ForcedOutcome.WildBuntForce);
+            if (prog.AdvancePitch() != AdvancePitchResult.Pitch) continue;
+            prog.SetPitchBattingOverride(offenseIsAway: false, PitchBattingOverride.Bunt);
+            if (prog.AdvancePitch() != AdvancePitchResult.PlateAppearance || prog.Current is not { } pa) continue;
+            if (pa.Result != PlateAppearanceResult.ReachedOnError) continue;
+            seen++;
+            Assert.Equal(1, pa.RunsScored);
+            var result = prog.BuildResult();
+            Assert.Equal(3, result.HomeRuns);
+            Assert.Equal(2, result.AwayRuns);
+        }
+        Assert.True(seen > 0, "9回裏・満塁で送りバントの封殺の送球が抜けた打席が1度も出なかった");
+    }
+
     [Fact]
     public void BasesLoaded_BuntInfieldHit_BatterStaysOnAndThirdRunnerScores()
     {

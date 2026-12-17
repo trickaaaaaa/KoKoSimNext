@@ -79,6 +79,22 @@ public sealed record RunnerMove(Player Runner, int FromBase, int ToBase, bool Ou
     public Field.FieldPosition? WildThrowBy { get; init; }
 
     /// <summary>
+    /// 悪送球（または失策の連鎖）で塁上の走者がもう1つ押し上げられた move か（issue #2360）。<see cref="PushRunnersOneBase"/> が立てる。
+    /// </summary>
+    public bool PushedByThrowError { get; init; }
+
+    /// <summary>
+    /// 悪送球が無かった場合にこの走者が居た塁（issue #2360・公認野球規則 9.04(b)(1)・9.16）。悪送球と無関係なら null。
+    /// 戻し送球の悪送球は戻った塁、本塁・三塁への悪送球は送球先の1つ手前（刺されていたかもしれない＝投手に有利に進めない）、
+    /// 押し上げは押し上げの前の塁。打者（<c>FromBase==0</c>）は呼び出し側が安打の塁数で決める＝ここでは null。
+    /// 自責点の数え直しはこの塁より先へ進めず、この走者の得点は打点・犠飛に数えない。
+    /// </summary>
+    public int? WithoutErrorBase => FromBase == 0 ? null
+        : WildThrowBy is not null ? (DoubledOffThrowArriveSeconds is not null ? FromBase : ToBase - 1)
+        : PushedByThrowError ? FromBase
+        : null;
+
+    /// <summary>
     /// タイムライン表示専用（issue 3-6-tag-double-play）: この move は「一塁手が一塁を自己フォースしてから
     /// 二塁へ送球してタッチ」という併殺の代替（3-6, タッチ併殺）か。<c>FromBase=1/ToBase=2</c> の move に載る。
     /// 二塁はフォースでなくタッチプレーなので <see cref="Force"/> は常に false（標準の二塁封殺ルートとの
@@ -940,18 +956,18 @@ public static class BaserunningModel
         if (third is not null)
         {
             runs++;
-            mv?.Add(new RunnerMove(third, 3, 4, false));
+            mv?.Add(new RunnerMove(third, 3, 4, false) { PushedByThrowError = true });
             third = null;
         }
         if (second is not null)
         {
-            mv?.Add(new RunnerMove(second, 2, 3, false));
+            mv?.Add(new RunnerMove(second, 2, 3, false) { PushedByThrowError = true });
             third = second;
             second = null;
         }
         if (first is not null && second is null)
         {
-            mv?.Add(new RunnerMove(first, 1, 2, false));
+            mv?.Add(new RunnerMove(first, 1, 2, false) { PushedByThrowError = true });
             second = first;
             first = null;
         }

@@ -2077,7 +2077,21 @@ public static class GameEngine
                     if (outs + buntOuts < 3) buntRuns = 1;
                     else bases.Third = buntScorer; // 3アウト目が封殺・打者アウト＝生還は認めない
                 }
-                else buntRuns = buntWildScorers.Count; // 抜けた送球ではアウトが増えない
+                else
+                {
+                    buntRuns = buntWildScorers.Count; // 抜けた送球ではアウトが増えない
+                    // サヨナラの打ち切り（issue #2360・規則 5.08(b)）: 抜けた送球で2人還っても、勝ち越しの走者が本塁に達した時点で
+                    // 試合終了＝それより後の走者の得点は認めない。走者は前から順に還る（ApplyBuntWildForce は三塁走者が先）。
+                    if (truncateAtWalkoff)
+                    {
+                        var walkoffNeed = Math.Max(0, defense.Runs - offense.Runs + 1);
+                        if (buntRuns > walkoffNeed)
+                        {
+                            buntRuns = walkoffNeed;
+                            buntWildScorers = buntWildScorers.Take(walkoffNeed).ToArray();
+                        }
+                    }
+                }
                 // 押し出しの得点（スクイズと同じ帰属: 得点・自責・引き継ぎ走者は責任投手へ）。
                 var buntUnearned = buntRuns;   // 自責点は台帳が足す
                 var buntScorers = buntRuns == 0 ? System.Array.Empty<Player>()
@@ -2130,6 +2144,7 @@ public static class GameEngine
                     baseFirstAfter: bases.First is not null, baseSecondAfter: bases.Second is not null, baseThirdAfter: bases.Third is not null,
                     batterOrder: batterOrder, pitchLog: res.PitchLog,
                     errorFielder: buntWild ? defense.PlayerAtPosition(buntErrorRole) : null, errorRole: buntErrorRole,
+                    errorKind: buntWild ? Match.Fielding.FieldingErrorKind.Throw : null,
                     rbi: buntWild ? 0 : null,
                     isSacBunt: isSacBunt, changes: paChanges);
                 outs += buntOuts;
@@ -2769,9 +2784,11 @@ public static class GameEngine
             var droppedThirdStrikePassedBall = false;
             Player? dtsFirst = null, dtsSecond = null, dtsThird = null;
             var rbiRuns = runs; // 振り逃げで生還した走者は打点にしない（打席ログの得点には数える）
-            // 戻し送球の悪送球で還った三塁走者（issue #2327 A3）: 失策で還った＝打点にも犠飛にもしない。
-            var returnWildRuns = runnerMoves.Count(m => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null && m.ToBase >= 4);
-            rbiRuns -= returnWildRuns;
+            // 悪送球が無かった場合の塁（issue #2360・規則 9.04(b)(1)・9.16）: 悪送球で還った走者と、その押し上げで還った走者は
+            // 打点にも犠飛にも自責点にもしない。走者ごとに一番手前の塁（同じ走者が送球で1つ、押し上げで1つ進むことがある）。
+            var withoutErrorBase = WithoutErrorBases(runnerMoves, batter, paResult);
+            var wildScoredRuns = countedScorers.Count(m => !m.Runner.Equals(batter) && withoutErrorBase.ContainsKey(m.Runner));
+            rbiRuns -= wildScoredRuns;
             // 失策出塁（規則 9.04）: 2アウト前に限り、三塁走者が本来還れた場面だけ打点。それ以外の得点は打点にしない。
             if (res.Result == PlateAppearanceResult.ReachedOnError)
             {
@@ -2837,7 +2854,8 @@ public static class GameEngine
             ledger.Apply(EventOf(paResult, res.Play?.ErrorKind, droppedThirdStrikePassedBall, droppedThirdStrikeReached),
                 batter, paResult switch { PlateAppearanceResult.Double => 2, PlateAppearanceResult.Triple => 3, PlateAppearanceResult.HomeRun => 4,
                     _ => paResult.IsHit() ? 1 : 0 },
-                bases, countedScorers.Select(m => m.Runner).Concat(ranHome).ToArray(), ResponsibleFor, batterOut ? 1 : 0);
+                bases, countedScorers.Select(m => m.Runner).Concat(ranHome).ToArray(), ResponsibleFor, batterOut ? 1 : 0,
+                withoutErrorBase.Count > 0 ? withoutErrorBase : null);
             ranHome.Clear();
 
             offense.HomePlayOuts += homeOuts; // 本塁クロスプレー憤死（F2外野＋G1内野ゴロ, 統計参考値）
@@ -2903,7 +2921,7 @@ public static class GameEngine
             // ApplyInPlayOut が即座に (0 runs) を返す（アウトカウント確認は現状 outs>=2 ガード）ため、
             // ここで runs>0 を見るだけで「3アウト目ではない」ことも保証される＝AB非算入の対象を安全に絞れる。
             // 外野ゴロ（#1130）は捕っていない＝犠飛ではない。
-            var isSacFly = res.Result == PlateAppearanceResult.InPlayOut && homePlay is { IsFly: true } && runs - returnWildRuns > 0;
+            var isSacFly = res.Result == PlateAppearanceResult.InPlayOut && homePlay is { IsFly: true } && runs - wildScoredRuns > 0;
 
             timeline = WithThrowScatter(timeline,
                 Match.Timeline.ThrowScatterAssigner.FromBattedBall(res.Play, runnerMoves),
@@ -2945,6 +2963,31 @@ public static class GameEngine
             ? EarnedRunEvent.PassedBall : EarnedRunEvent.Running;
 
     private const ulong BatteryMissSalt = 0x9B16_0000UL;
+
+    /// <summary>
+    /// 悪送球が無かった場合の塁を走者ごとに集める（issue #2360）。走者は move の <see cref="RunnerMove.WithoutErrorBase"/> の一番手前。
+    /// 打者は、悪送球がこの打席にあれば安打の塁数（凡打・野選なら一塁）まで＝悪送球の間に進んだぶんを数えない。悪送球が無ければ空。
+    /// </summary>
+    internal static Dictionary<Player, int> WithoutErrorBases(IReadOnlyList<RunnerMove> moves, Player batter, PlateAppearanceResult result)
+    {
+        var bases = new Dictionary<Player, int>();
+        var wild = false;
+        foreach (var m in moves)
+        {
+            if (m.WildThrowBy is not null || m.PushedByThrowError) wild = true;
+            if (m.WithoutErrorBase is not { } b) continue;
+            bases[m.Runner] = bases.TryGetValue(m.Runner, out var prev) ? Math.Min(prev, b) : b;
+        }
+        if (wild)
+            bases[batter] = result switch
+            {
+                PlateAppearanceResult.Double => 2,
+                PlateAppearanceResult.Triple => 3,
+                PlateAppearanceResult.HomeRun => 4,
+                _ => 1,
+            };
+        return bases;
+    }
 
     private static EarnedRunEvent BuntEvent(PlateAppearanceResult r)
         => r.IsHit() ? EarnedRunEvent.Hit : r == PlateAppearanceResult.ReachedOnError ? EarnedRunEvent.Error : EarnedRunEvent.Out;
@@ -3246,7 +3289,8 @@ public static class GameEngine
         int? rbi = null,
         bool intentionalWalk = false,
         IReadOnlyList<MidPlateAppearanceChange>? changes = null,
-        IReadOnlyList<Match.Field.FieldPosition>? throwErrors = null)
+        IReadOnlyList<Match.Field.FieldPosition>? throwErrors = null,
+        Match.Fielding.FieldingErrorKind? errorKind = null)
     {
         // 走塁中の悪送球の失策（issue #2327）: 送球者の守備位置ごとに1つ。
         var throwErrorLines = new List<ThrowErrorRecord>();
@@ -3257,8 +3301,11 @@ public static class GameEngine
                 defense.RecordFieldingError(thrower, role);
                 throwErrorLines.Add(new ThrowErrorRecord(role, thrower?.SourceId));
             }
-        // 打球の処理の帰属（FieldedBy と同じ規則: 失策では失策を犯した野手）。
-        var fieldedBy = play?.ErrorFielderRole ?? play?.FielderRole;
+        // 打球の処理の帰属（FieldedBy と同じ規則: 失策では失策を犯した野手）。打球の守備解決が無い失策出塁（送りバントの
+        // 封殺の送球が抜けた・issue #2360）は、呼び出し側が渡した失策の野手と種類を記録に載せる＝分析の記録が野手なしにならない。
+        var fieldedBy = play?.ErrorFielderRole ?? play?.FielderRole
+            ?? (result == PlateAppearanceResult.ReachedOnError && errorFielder is not null ? errorRole : null);
+        var loggedErrorKind = play?.ErrorKind ?? errorKind;
         if (result.IsHit()) offense.AddHit();
         // 外野手のファンブル（issue #811）は安打のまま失策も記録する＝「安打＋失策」の両立。
         if (result == PlateAppearanceResult.ReachedOnError
@@ -3301,7 +3348,7 @@ public static class GameEngine
             // 球を回収するのが外野手なので、ErrorFielderRole を優先しないと「左失」（＝外野失策）になる。
             fieldedBy, play?.IsFly ?? false, play?.Class, play?.BearingDeg,
             outsThisPa, isSacFly, isSacBunt,
-            play?.ErrorKind, play?.WildThrowScatterM, play?.RecoveredThrowScatterM is not null,
+            loggedErrorKind, play?.WildThrowScatterM, play?.RecoveredThrowScatterM is not null,
             // issue #1014: 本塁打のフェンス上の通過高さ（写すだけ＝判定・乱数順・digest不変）。
             play?.FenceCrossHeightM,
             intentionalWalk)

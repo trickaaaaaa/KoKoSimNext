@@ -94,15 +94,19 @@ public sealed class EarnedRunLedger
     /// <param name="scorers">得点として数えた走者（打者を含む）。</param>
     /// <param name="ownerOf">その得点を負う投手。</param>
     /// <param name="battersOuts">打者のアウト（振り逃げ・野選で残ったら 0）。</param>
+    /// <param name="withoutErrorBase">悪送球が無かった場合の塁（issue #2360）。ここに載った走者（打者を含む）は、数え直しでこの塁より
+    /// 先へ進めない＝悪送球で進んだぶん・還ったぶんは自責点にしない（後の安打で届けば自責点になる）。null＝悪送球なし。</param>
     public void Apply(EarnedRunEvent kind, Player? batter, int hitBases, BaseState after,
-        IReadOnlyList<Player> scorers, Func<Player, Player> ownerOf, int battersOuts = 0)
+        IReadOnlyList<Player> scorers, Func<Player, Player> ownerOf, int battersOuts = 0,
+        IReadOnlyDictionary<Player, int>? withoutErrorBase = null)
     {
         var now = Occupied(after).ToList();
-        foreach (var t in _tracks) Apply(t, kind, batter, hitBases, now, scorers, ownerOf, battersOuts);
+        foreach (var t in _tracks) Apply(t, kind, batter, hitBases, now, scorers, ownerOf, battersOuts, withoutErrorBase);
     }
 
     private void Apply(Track t, EarnedRunEvent kind, Player? batter, int hitBases, List<(Player Player, int Base)> now,
-        IReadOnlyList<Player> scorers, Func<Player, Player> ownerOf, int battersOuts)
+        IReadOnlyList<Player> scorers, Func<Player, Player> ownerOf, int battersOuts,
+        IReadOnlyDictionary<Player, int>? withoutErrorBase)
     {
         var outs = 0;
         var retiredUncountedOut = false;   // 先にアウトを数えてある走者が、この出来事で実際にアウトになった
@@ -141,6 +145,8 @@ public sealed class EarnedRunLedger
             {
                 reached.Base = reached.Real;
                 if (kind == EarnedRunEvent.FumbledHit) reached.Base = Math.Min(reached.Real, hitBases);
+                if (withoutErrorBase is not null && withoutErrorBase.TryGetValue(batter!, out var batterCap))
+                    reached.Base = Math.Min(reached.Base, batterCap);
             }
         }
         else outs += battersOuts;
@@ -150,7 +156,7 @@ public sealed class EarnedRunLedger
         if (outsFirst) CountOuts(t, outs);
         if (t.Outs < 3)
         {
-            if (kind is not (EarnedRunEvent.Error or EarnedRunEvent.PassedBall)) Advance(kind, hitBases, moves);
+            if (kind is not (EarnedRunEvent.Error or EarnedRunEvent.PassedBall)) Advance(kind, hitBases, moves, withoutErrorBase);
         }
         else if (reached is not null)
         {
@@ -162,7 +168,8 @@ public sealed class EarnedRunLedger
         if (!outsFirst) CountOuts(t, outs);
     }
 
-    private static void Advance(EarnedRunEvent kind, int hitBases, List<(Runner R, int From)> moves)
+    private static void Advance(EarnedRunEvent kind, int hitBases, List<(Runner R, int From)> moves,
+        IReadOnlyDictionary<Player, int>? withoutErrorBase = null)
     {
         // 四死球で押し出される塁（無かった回の塁で数える）。
         var forced = 0;
@@ -180,6 +187,9 @@ public sealed class EarnedRunLedger
             var same = kind != EarnedRunEvent.FumbledHit && from > 0 && r.Base == from ? r.Real : 0;
             // 失策が無くて、実際より先へ進むことは無い。
             r.Base = Math.Min(r.Real, Math.Max(least, same));
+            // 悪送球で進んだ走者は、悪送球が無かった場合の塁より先へ進めない（issue #2360）。
+            if (withoutErrorBase is not null && withoutErrorBase.TryGetValue(r.Player, out var cap))
+                r.Base = Math.Min(r.Base, Math.Max(cap, 0));
         }
     }
 

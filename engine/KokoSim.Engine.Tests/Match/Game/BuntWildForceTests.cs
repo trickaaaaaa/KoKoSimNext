@@ -183,11 +183,27 @@ public sealed class BuntWildForceTests
     public void GameRecords_ErrorsMatch_WithWildBuntForceThrowsOn()
     {
         var c = new BaserunningCoefficients { BuntForceThrowErrorBaseProb = 0.8 };
+        var wild = 0;
         for (ulong seed = 1; seed <= 20; seed++)
         {
             var r = AnalyticsObservationTests.Play(seed, ctx => ctx with { Baserunning = c });
             Assert.Equal(r.AwayErrors, r.AwayFielding.Sum(l => l.Errors));
             Assert.Equal(r.HomeErrors, r.HomeFielding.Sum(l => l.Errors));
+            // 送りバントの封殺の送球が抜けた打席は、送球した野手の悪送球として記録に載る（issue #2360。分析の記録が野手なしにならない）
+            foreach (var e in r.Log.Where(e => e.IsSacBunt && e.Result == KokoSim.Engine.Match.AtBat.PlateAppearanceResult.ReachedOnError))
+            {
+                wild++;
+                Assert.NotNull(e.FieldedBy);
+                Assert.NotNull(e.FieldedBySourceId);
+                Assert.Equal(KokoSim.Engine.Match.Fielding.FieldingErrorKind.Throw, e.ErrorKind);
+            }
+            // 分析の記録の野手ごとの失策＝守備成績の個人の失策（表の裏は先攻が打つ＝後攻の野手の失策）
+            var log = KokoSim.Engine.Analytics.Events.GameEventFactory.From(r, KokoSim.Engine.Tests.Saves.AnalyticsSavesTests.Header(0));
+            foreach (var (lines, top) in new[] { (r.HomeFielding, true), (r.AwayFielding, false) })
+                foreach (var line in lines.Where(l => l.SourceId is not null && l.Errors > 0))
+                    Assert.Equal(line.Errors, log.Fielding.Count(f => f.IsTop == top && f.FielderId == line.SourceId));
+            Assert.DoesNotContain(log.Fielding, f => f.FielderId is null);
         }
+        Assert.True(wild > 0, "送りバントの封殺の送球が抜けた打席が1つも無い");
     }
 }
