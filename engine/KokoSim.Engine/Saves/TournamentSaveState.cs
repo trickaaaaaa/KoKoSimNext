@@ -29,6 +29,12 @@ public sealed class TournamentSaveState
     /// <summary>大会内経過日（開幕=0日目）。次戦までの残り日数を決める。</summary>
     public int TournamentDay { get; set; }
 
+    /// <summary>
+    /// 開幕日を後ろへずらした日数（地区予選のあとの県大会は、地区予選の最終日の翌日から始まる・issue #2362）。
+    /// 版数を上げずに追加（キーが無い旧セーブは 0＝ずらさない）。
+    /// </summary>
+    public int StartOffsetDays { get; set; }
+
     /// <summary>開幕演出をUIがまだ出していないか。</summary>
     public bool BannerPending { get; set; }
 

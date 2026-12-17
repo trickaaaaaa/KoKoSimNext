@@ -62,7 +62,7 @@ namespace KokoSim.Unity.Shell
             var day = 0;
             if (record.MatchDay >= 0)
             {
-                var date = TournamentDate.DateOf(TournamentEntry.Schedule, _kind, record.MatchDay);
+                var date = GameSession.Current.DateOf(_kind, record.MatchDay);
                 month = date.Month;
                 day = date.Day;
             }

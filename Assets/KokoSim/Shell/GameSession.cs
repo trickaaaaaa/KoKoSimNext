@@ -68,6 +68,12 @@ namespace KokoSim.Unity.Shell
         public int LeagueBlockNumber { get; set; }
         public int LeagueRank { get; set; }
 
+        /// <summary>大会そのものが終わる日（大会内経過日）。自校が先に敗退しても決勝（最終節）の日を持つ＝続く県大会の開幕日の材料（issue #2362）。</summary>
+        public int LastDay { get; set; }
+
+        /// <summary>この大会の開幕日をずらしていた日数（<see cref="GameSession.TournamentStartOffsetDays"/>）。明けの週送りが実月日で数える。</summary>
+        public int StartOffsetDays { get; set; }
+
         public TournamentWrapUp(string title, int tournamentDay, bool isChampion, TournamentKind kind)
         {
             Title = title;
@@ -108,6 +114,19 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>大会内経過日（開幕=0日目）。日送りで +1。</summary>
         public int TournamentDay { get; private set; }
+
+        /// <summary>
+        /// 今の大会の開幕日を後ろへずらした日数（issue #2362）。地区予選のあとの県大会は、地区予選の最終日の翌日から
+        /// 始まる＝開幕日（4月16日／9月12日）へ戻って見えないように、日付だけをずらす（大会内経過日・日程は触らない）。
+        /// 大会ごとに <see cref="EnterTournament"/> で決まり、セーブは大会の進行体と一緒に持つ。
+        /// </summary>
+        public int TournamentStartOffsetDays { get; private set; }
+
+        /// <summary>大会 <paramref name="kind"/> の大会内経過日 <paramref name="day"/> の実月日。いまの大会ならずらし（<see cref="TournamentStartOffsetDays"/>）を足す。</summary>
+        public (int Month, int Day) DateOf(TournamentKind kind, int day)
+            => TournamentDate.DateOf(TournamentEntry.Schedule, kind, day, OffsetFor(kind));
+
+        private int OffsetFor(TournamentKind kind) => kind == Kind ? TournamentStartOffsetDays : 0;
         /// <summary>開幕演出をUIが未表示か（表示したら ConsumeBanner で下ろす）。</summary>
         public bool BannerPending { get; private set; }
         /// <summary>直近の試合結果をUIが未表示か。</summary>
@@ -312,6 +331,14 @@ namespace KokoSim.Unity.Shell
                 ? autumnPlacementIds.Take(top).ToList() : new List<int>();
             SpringExemptYear = GameClock.YearIndex + 1;
         }
+
+        /// <summary>
+        /// 転任で免除校の控えを付け替える（issue #2362）。自校の専用 ID（-1）は旧校の新しい ID へ、転任先の ID は自校の専用 ID へ。
+        /// 県を跨ぐ転任は空にする。<see cref="NationService.SetSchoolIdentity"/> の前（旧校の県がまだ本拠県のとき）に呼ぶ。
+        /// </summary>
+        public void HandOverSpringExempt(int oldSchoolId, int targetSchoolId, bool samePrefecture)
+            => SpringExemptIds = SpringExemptTransfer.Remap(
+                SpringExemptIds, NationService.ManagerSchoolId, oldSchoolId, targetSchoolId, samePrefecture);
 
         /// <summary>自校が出場しなかった春季県大会（地区予選の進出圏外・issue #1819）を同期解決した順位を控える。</summary>
         public void SetSpectatedSpringPlacement(IReadOnlyList<int> placementIds)
@@ -852,7 +879,13 @@ namespace KokoSim.Unity.Shell
         /// （大会日程と実際の日程が合っていないように見えるバグの修正）。
         /// </summary>
         public string TournamentDateLabel =>
-            !InTournament ? "" : TournamentDate.Label(TournamentEntry.Schedule, Kind, TournamentDay);
+            !InTournament ? "" : DateLabel(Kind, TournamentDay);
+
+        private string DateLabel(TournamentKind kind, int day)
+        {
+            var (m, d) = DateOf(kind, day);
+            return m + "月" + d + "日";
+        }
 
         /// <summary>
         /// 大会が終わって結果を閉じるまでの間の、最終日の実月日（"7月16日"）。待ちが無ければ空文字（issue #1548）。
@@ -860,7 +893,7 @@ namespace KokoSim.Unity.Shell
         /// 戻って見える。それを避けて最終日の日付を出し続ける。
         /// </summary>
         public string WrapUpDateLabel =>
-            PendingTournamentWrapUp is { } w ? TournamentDate.Label(TournamentEntry.Schedule, w.Kind, w.TournamentDay) : "";
+            PendingTournamentWrapUp is { } w ? DateLabel(w.Kind, w.TournamentDay) : "";
 
         /// <summary>大会種別の短い呼び名（小書き用）。</summary>
         private static string KindLabel(TournamentKind kind) => TournamentKindNames.Short(kind);
@@ -869,12 +902,13 @@ namespace KokoSim.Unity.Shell
         public string NextMatchDateLabel =>
             !InTournament || Runner.Finished
                 ? ""
-                : TournamentDate.Label(TournamentEntry.Schedule, Kind, Runner.NextMatchDay);
+                : DateLabel(Kind, Runner.NextMatchDay);
 
         /// <summary>大会モードに入る（HomeState が構築した進行体を公開し、開幕演出を要求する）。</summary>
         /// <param name="field">出場校（自校を含む）。大会展望が実際の出場校を引くために保持する。</param>
+        /// <param name="startOffsetDays">開幕日を後ろへずらす日数（地区予選のあとの県大会・<see cref="TournamentStartOffsetDays"/>）。</param>
         public void EnterTournament(TournamentKind kind, string title, ITournamentRunner runner,
-            IReadOnlyList<School> field = null)
+            IReadOnlyList<School> field = null, int startOffsetDays = 0)
         {
             // 大会中は背番号を入れ替えられなくなる＝固まる前に、空いたベンチ入りを今の自動補充の作法で埋めておく。
             UniformNumberAssigner.FillVacancies(RosterService.Active);
@@ -884,6 +918,7 @@ namespace KokoSim.Unity.Shell
             Runner = runner;
             Field = field ?? Array.Empty<School>();
             TournamentDay = 0;
+            TournamentStartOffsetDays = Math.Max(0, startOffsetDays);
             BannerPending = true;
             ResultPending = false;
             LastOutcome = null;
@@ -1548,7 +1583,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         private void RecordOfficialMatch(PlayerMatchOutcome outcome, int matchDay)
         {
-            var (month, day) = TournamentDate.DateOf(TournamentEntry.Schedule, Kind, matchDay);
+            var (month, day) = DateOf(Kind, matchDay);
             var meta = new MatchRecord
             {
                 Year = Year, Kind = Kind, Month = month, Day = day, RoundName = outcome.RoundName,
@@ -1643,6 +1678,8 @@ namespace KokoSim.Unity.Shell
             {
                 LeagueQualified = league?.ManagerQualified,
                 IsRegionalPlayoff = RegionalEntry.IsPlayoff(Kind, Field),
+                LastDay = TournamentDate.LastDayOf(TournamentEntry.Schedule, runner),
+                StartOffsetDays = TournamentStartOffsetDays,
             };
             if (league != null && league.ManagerBlockIndex >= 0)
             {
@@ -1703,6 +1740,33 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>
+        /// 勝ち抜き戦の地区予選で県大会へ進む校（トーナメント順位の上位N校・issue #688）。N は YAML の
+        /// advance_per_group／advance_total（春は免除校を除いた学校数で按分）。<paramref name="matches"/> は決着済みのブラケット。
+        /// </summary>
+        private IReadOnlyList<int> DistrictKnockoutQualifierIds(TournamentKind kind, IReadOnlyList<BracketMatch> matches)
+        {
+            var byId = (System.Func<int, School>)(id => id == NationService.ManagerSchoolId
+                ? NationService.ManagerSchool() : NationService.SchoolById(id));
+            var myDistrict = NationService.DistrictId ?? 0;
+            var take = kind == TournamentKind.SpringDistrict
+                ? DistrictPlanProvider.SpringAdvanceForDistrict(NationService.PrefectureId, myDistrict, SpringExemptIdsThisYear.ToHashSet())
+                : DistrictPlanProvider.AdvanceForDistrict(NationService.PrefectureId, myDistrict);
+            return KnockoutPlacement.FromMatches(matches, byId).Take(take).Select(s => s.Id).ToList();
+        }
+
+        /// <summary>
+        /// 勝ち抜き戦の地区予選で自校が県大会へ進むか（issue #2362）。地区予選でない・ブラケットが未決着（敗退後の残りが
+        /// 解けていない）ときは null＝順位が決まらないので呼び出し側は従来の優勝／敗退で語る。ブロックリーグ戦は
+        /// <see cref="BlockLeagueRunner.ManagerQualified"/> が語るのでここでは扱わない。
+        /// </summary>
+        public bool? DistrictKnockoutQualified(TournamentKind kind, bool bracketPending, IReadOnlyList<BracketMatch> matches)
+        {
+            if (kind is not (TournamentKind.AutumnDistrict or TournamentKind.SpringDistrict)) return null;
+            if (bracketPending || matches == null || matches.Count == 0) return null;
+            return DistrictKnockoutQualifierIds(kind, matches).Contains(NationService.ManagerSchoolId);
+        }
+
+        /// <summary>
         /// 通算戦績（issue #84）と歴代大会結果（issue #600）をブラケットから確定する。同期・非同期の
         /// 2経路が同じ処理を書かないための単一の入口。<b>乱数を引かない</b>＝統計帯は不変。
         /// 優勝校は通算戦績の畳み込みが返す値をそのまま渡す（決勝カードを2度走査しない）。
@@ -1745,16 +1809,7 @@ namespace KokoSim.Unity.Shell
             else if (kind is TournamentKind.AutumnDistrict or TournamentKind.SpringDistrict)
             {
                 LastDistrictChampionId = champion?.Id;
-                // 自地区の県大会進出校＝トーナメント順位の上位N校（issue #688）。N は YAML の advance_per_group／advance_total。
-                var byId = (System.Func<int, School>)(id => id == NationService.ManagerSchoolId
-                    ? NationService.ManagerSchool() : NationService.SchoolById(id));
-                var myDistrict = NationService.DistrictId ?? 0;
-                var take = kind == TournamentKind.SpringDistrict
-                    ? DistrictPlanProvider.SpringAdvanceForDistrict(NationService.PrefectureId, myDistrict, SpringExemptIdsThisYear.ToHashSet())
-                    : DistrictPlanProvider.AdvanceForDistrict(NationService.PrefectureId, myDistrict);
-                LastDistrictQualifierIds = KnockoutPlacement.FromMatches(matches, byId)
-                    .Take(take)
-                    .Select(s => s.Id).ToList();
+                LastDistrictQualifierIds = DistrictKnockoutQualifierIds(kind, matches);
             }
             // 秋季県大会の順位＝地区大会の出場枠判定の材料。夏と違い優勝校だけでは足りない
             // （県によっては2〜3位も地区大会へ進む）ので、順位付きプレースメントを丸ごと控える。
@@ -2066,6 +2121,7 @@ namespace KokoSim.Unity.Shell
                 Kind = Kind,
                 Title = Title,
                 TournamentDay = TournamentDay,
+                StartOffsetDays = TournamentStartOffsetDays,
                 BannerPending = BannerPending,
                 FieldSchoolIds = ids,
                 Runner = Runner.CaptureState(),
@@ -2183,6 +2239,7 @@ namespace KokoSim.Unity.Shell
             Runner = runner;
             Field = field ?? Array.Empty<School>();
             TournamentDay = t.TournamentDay;
+            TournamentStartOffsetDays = t.StartOffsetDays;
             BannerPending = t.BannerPending;
             ResultPending = false;
             LastOutcome = null;
@@ -2226,6 +2283,7 @@ namespace KokoSim.Unity.Shell
             Runner = null;
             Field = Array.Empty<School>();
             TournamentDay = 0;
+            TournamentStartOffsetDays = 0;
             BannerPending = false;
             ResultPending = false;
             LastOutcome = null;

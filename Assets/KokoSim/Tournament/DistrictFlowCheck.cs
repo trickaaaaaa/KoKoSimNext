@@ -129,10 +129,12 @@ namespace KokoSim.Unity.Tournament
                 GameSession.Current.InTournament && GameSession.Current.Kind == TournamentKind.Autumn,
                 "kind=" + GameSession.Current.Kind);
             var prefFieldCount = GameSession.Current.Field.Count;
-            var advance = DistrictPlanProvider.AdvanceForDistrict(NationService.PrefectureId, NationService.DistrictId ?? 0);
             var districts = DistrictPlanProvider.AutumnDistrictsOf(NationService.PrefectureId);
             var seedExtra = DistrictPlanProvider.SeedExemptionOf(NationService.PrefectureId) ? 1 : 0;
-            var maxField = districts * advance + seedExtra;
+            // 進出校数は地区ごとに違いうる（県の合計 advance_total を学校数で按分する県・issue #1819）＝地区ごとに足す。
+            var maxField = seedExtra;
+            for (var d = 0; d < districts; d++)
+                maxField += DistrictPlanProvider.AdvanceForDistrict(NationService.PrefectureId, d);
             if (isLeague)
             {
                 // リーグ戦: 各地区の（ブロック数×上位N校）の合計。自校の地区は自校のぶん1校多い

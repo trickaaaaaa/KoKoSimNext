@@ -146,16 +146,18 @@ namespace KokoSim.Unity.NewGame
             _prefectureId = prefectureId;
             if (_prefName != null) _prefName.text = PrefectureNames.JapaneseOf(prefectureId);
 
-            // 県内地区は group_split 採用県だけ（現状は神奈川7・兵庫5・愛知5）か夏が2分割の県（東京・北海道は南北の2択）。それ以外は欄ごと出さない。
+            // 県内地区は地区予選のある県（pref-formats に districts: を持つ県）か夏が2分割の県（東京・北海道は南北の2択）。それ以外は欄ごと出さない。
+            // 地区が1つだけの県（京都）は選ぶものが無いので欄を出さない（自校の地区は0番・issue #2362）。
             var districts = DistrictPlanProvider.DistrictsOf(prefectureId);
             var has = districts > 0;
+            var showField = districts > 1;
             if (districtChoice < 0 || districtChoice >= districts) districtChoice = 0;
             _districtChoice = has ? districtChoice : (int?)null;
             _districtId = has ? DistrictPlanProvider.NewGameDistrictId(prefectureId, districtChoice) : (int?)null;
             if (_district != null)
             {
-                _district.style.display = has ? DisplayStyle.Flex : DisplayStyle.None;
-                if (has)
+                _district.style.display = showField ? DisplayStyle.Flex : DisplayStyle.None;
+                if (showField)
                 {
                     _district.choices = Enumerable.Range(0, districts)
                         .Select(d => DistrictPlanProvider.NewGameChoiceLabel(prefectureId, d)).ToList();
@@ -165,7 +167,7 @@ namespace KokoSim.Unity.NewGame
                 }
             }
             if (_districtLabel != null)
-                _districtLabel.style.display = has ? DisplayStyle.Flex : DisplayStyle.None;
+                _districtLabel.style.display = showField ? DisplayStyle.Flex : DisplayStyle.None;
 
             BuildSuggestions();
             Render();
@@ -229,7 +231,7 @@ namespace KokoSim.Unity.NewGame
             {
                 var name = TypedName.Length == 0 ? "―" : TypedName + "高校";
                 var line = PrefectureNames.JapaneseOf(_prefectureId) + "　" + name;
-                if (_districtChoice is { } c) line += "　／　" + DistrictPlanProvider.NewGameChoiceLabel(_prefectureId, c);
+                if (_districtChoice is { } c && DistrictPlanProvider.DistrictsOf(_prefectureId) > 1) line += "　／　" + DistrictPlanProvider.NewGameChoiceLabel(_prefectureId, c);
                 _summary.text = line;
             }
             _start?.SetEnabled(error.Length == 0);

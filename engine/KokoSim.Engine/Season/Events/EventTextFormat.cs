@@ -37,6 +37,8 @@ public static class EventTextFormat
             "mvp_deed",
             // 秋の地区大会の名（issue #1846）。「関東」「近畿」など。regional_qualified / regional_playoff / jingu_qualified だけが渡す。
             "region",
+            // 地区予選の季節（issue #2362）。「春季」「秋季」。district_league_qualified / district_qualified だけが渡す。
+            "season",
         };
         foreach (var (k, _) in DisplayNames.Keys) keys.Add(k);
         return keys;

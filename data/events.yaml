@@ -38,6 +38,7 @@
 #   {drafted} 指名された者の名前（順位順・「、」区切り）／{missed} 指名されなかった者の名前 …… draft_scene_* だけが渡す（issue #1731）
 #   {mvp_deed} 今日のMVPの活躍の一文（「4打数3安打、2打点」「9回1失点、10奪三振の完投」）…… postgame_mvp だけが渡す（issue #1745）
 #   {region} 秋の地区大会の名（「関東」「近畿」など）…… regional_qualified / regional_playoff / jingu_qualified だけが渡す（issue #1846）
+#   {season} 地区予選の季節（「春季」「秋季」）…… district_league_qualified / district_qualified だけが渡す（issue #2362）
 #   {camp_cost} 合宿の費用[万円] ／ {camp_weeks} 合宿の期間[週] ／ {camp_mult} 合宿の経験値の倍率 …… summer_camp / winter_camp だけが渡す（issue #1482）
 #   {koshien} {senbatsu} {jingu} ほか 大会名（data/display-names.yaml の表から入る。issue #1319）。
 #     実在の大会名は文に直接書かない＝表を替えると全部の文が替わる。「甲子園の土」も {koshien}の土 と書く
@@ -2851,12 +2852,12 @@ events:
           - who: team_manager
             say: "みなさん、今日のために少しずつ貯めてくださったんですよ。"
 
-  # 秋季地区予選のブロックリーグ戦（issue #772）を通過したとき、マネージャーが知らせる（issue #1133）。
-  # 呼び出し元（HomeState.DismissResult）が結果行（ブロック順位つき）を組む。通過のときだけ出る。
+  # 地区予選のブロックリーグ戦（神奈川・issue #772）を通過したとき、マネージャーが知らせる（issue #1133）。
+  # 呼び出し元（HomeState.DismissResult）が結果行（ブロック順位つき）を組む。通過のときだけ出る。春秋とも同じ会話（{season} で春季／秋季）。
   - id: district_league_qualified
     kind: System
     scene: clubroom
-    text: "秋季地区予選を通過した。県大会へ進む。"
+    text: "{season}地区予選を通過した。県大会へ進む。"
     variants:
       - lines:
           - who: team_manager
@@ -2887,6 +2888,43 @@ events:
             say: "ここからが本番ですね。"
           - who: team_manager
             say: "はい。でも今日の夕飯は少しだけ豪華にしていいですか。"
+
+  # 地区予選の勝ち抜き戦（トーナメント）で県大会への進出を決めたとき、マネージャーが知らせる（issue #2362）。
+  # 優勝でなくても上位の進出校に入れば出る（進出校の数は県の YAML）。呼び出し元（HomeState.DismissResult）が結果行を組む。
+  - id: district_qualified
+    kind: System
+    scene: clubroom
+    text: "{season}地区予選を勝ち抜いた。県大会へ進む。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "監督、県大会の出場校に入りました。うちの名前、ちゃんとありました。"
+          - who: captain
+            say: "最後の組み合わせ表、もう一回見てきていいですか。"
+          - who: team_manager
+            say: "さっき二回見ましたよね。"
+      - lines:
+          - who: narration
+            say: "最後の一戦が終わって、部員がベンチの前に整列した。県大会の出場が決まった。"
+          - who: player
+            name: "二年生"
+            say: "……次は、県のいちばん上を見ていいんですよね。"
+          - who: team_manager
+            say: "見ていいです。そのために勝ったんですから。"
+      - lines:
+          - who: team_manager
+            say: "進出決定です、監督。帰りの電車で配る差し入れ、買っておきました。"
+          - who: captain
+            say: "気が早いです。まだ県大会の初戦も終わってません。"
+          - who: team_manager
+            say: "じゃあ、初戦のぶんも買っておきます。"
+      - lines:
+          - who: captain
+            say: "地区の代表として、県大会に出られます。"
+          - who: team_manager
+            say: "校門の横に、ひとこと貼っていいですか。"
+          - who: captain
+            say: "短くお願いします。"
 
   # 秋の県大会の順位で地区大会（関東大会など）へ進むとき、マネージャーが知らせる（issue #1846）。
   # 呼び出し元（RegionalEntry）が結果行（県○位で秋季○○大会へ出場！）を組む。出場枠内のときだけ出る＝枠外・

@@ -414,6 +414,59 @@ screens:
       - wait: 10
       - shot: 02-after-spring-regional
 
+  # ── 春・秋の地区予選の文言と流れ（issue #2362）。埼玉＝春の勝ち抜き戦の地区予選・神奈川＝春のブロックリーグ戦 ──
+  - id: spring-district-2362-saitama
+    name: "埼玉の2年目の春：地区予選の展望（春の文言・県大会への進出数）→勝ち抜いた通知・会話→県大会の日付が地区予選の翌日以降（issue #2362）"
+    steps:
+      - new_game: {seed: 1, prefecture: 10, school: 桜丘, district: 0}
+      - boost_roster: {level: 95, cap: 99}
+      - advance_to_kind: SpringDistrict
+      - read: =GameSession.Current.Kind
+      - read: =GameSession.Current.Title
+      - read: =GameSession.Current.TournamentDateLabel
+      - show: TournamentPreview
+      - wait: 10
+      - shot: 01-district-preview
+      - advance_to_kind: Spring
+      - read: =GameSession.Current.Kind
+      - read: =GameSession.Current.Title
+      - read: =GameSession.Current.TournamentStartOffsetDays
+      - read: =GameSession.Current.TournamentDateLabel
+      - read: =GameSession.Current.LastDistrictQualifierIds
+      - show: HomeDashboard
+      - wait: 10
+      - read: feed-list
+      - read: =EventService.HasPending
+      - shot: 02-prefecture-banner-and-feed
+
+  - id: spring-district-2362-kanagawa
+    name: "神奈川の2年目の春：ブロックリーグ戦を通過すると「春季県大会へ進出！」（秋季でない）・県大会の日付（issue #2362）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - boost_roster: {level: 95, cap: 99}
+      - advance_to_kind: SpringDistrict
+      - advance_to_kind: Spring
+      - read: =GameSession.Current.Title
+      - read: =GameSession.Current.TournamentStartOffsetDays
+      - read: =GameSession.Current.TournamentDateLabel
+      - show: HomeDashboard
+      - wait: 10
+      - read: feed-list
+      - read: =EventService.HasPending
+      - shot: 01-home-feed-and-conversation
+
+  - id: spring-district-2362-kyoto
+    name: "新規開始：京都は地区欄が出ない・埼玉は出る（issue #2362）"
+    steps:
+      - show: NewGameSetup
+      - call: SetForCapture(25, "洛北台")
+      - wait: 5
+      - shot: 01-kyoto-no-district-field
+      - call: SetForCapture(10, "桜丘")
+      - wait: 5
+      - read: ngs-district
+      - shot: 02-saitama-district-field
+
   # ── 指導者講習会（issue #1483）。冬のオフ（第42週）に出る質問（費用・今年のテーマ・効果）→ 選ぶ → 何を学んで何が上がったか ──
   - id: seminar-join-1483
     name: "指導者講習会の誘い→参加する（テーマの指導力が上がり部費が減る・結果行・issue #1483）"

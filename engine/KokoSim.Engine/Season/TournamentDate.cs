@@ -51,12 +51,25 @@ public static class TournamentDate
         _ => (schedule.AutumnOpenMonth, schedule.AutumnOpenDay),
     };
 
-    /// <summary>大会内経過日（0＝開幕日）の実月日。</summary>
-    public static (int Month, int Day) DateOf(TournamentSchedule schedule, TournamentKind kind, int tournamentDay)
+    /// <summary>
+    /// 大会内経過日（0＝開幕日）の実月日。<paramref name="startOffsetDays"/> は開幕日を後ろへずらす日数
+    /// （地区予選のあとの県大会は、地区予選の最終日の翌日から始まる・issue #2362）。
+    /// </summary>
+    public static (int Month, int Day) DateOf(
+        TournamentSchedule schedule, TournamentKind kind, int tournamentDay, int startOffsetDays = 0)
     {
         var (m, d) = OpeningOf(schedule, kind);
-        return AddDays(m, d, tournamentDay);
+        return AddDays(m, d, tournamentDay + Math.Max(0, startOffsetDays));
     }
+
+    /// <summary>
+    /// 大会の最終日（0＝開幕日）。勝ち抜き戦は決勝の日、ブロックリーグ戦は最終節の日。自校が先に敗退して
+    /// 大会モードを抜けたあとも、大会そのものが終わる日を返す（地区予選のあとの県大会の開幕日の材料・issue #2362）。
+    /// </summary>
+    public static int LastDayOf(TournamentSchedule schedule, ITournamentRunner runner)
+        => runner is BlockLeagueRunner
+            ? schedule.LeagueMatchDay(Math.Max(0, runner.TotalRounds - 1))
+            : schedule.FinalDay(runner.TotalRounds, runner.FieldSize);
 
     /// <summary>
     /// その大会が開幕日の入る暦週（<see cref="SeasonCalendar.WeekOf"/>）で開幕する種別について、
@@ -94,16 +107,17 @@ public static class TournamentDate
     /// 従来の週数より少なくなることはない（時計が日付より先にいるときは従来どおり）。
     /// </summary>
     public static int ClockWeeksAfter(
-        TournamentSchedule schedule, SeasonCalendar calendar, TournamentKind kind, int tournamentDay, int currentWeek)
+        TournamentSchedule schedule, SeasonCalendar calendar, TournamentKind kind, int tournamentDay, int currentWeek,
+        int startOffsetDays = 0)
     {
-        var (month, day) = DateOf(schedule, kind, tournamentDay);
+        var (month, day) = DateOf(schedule, kind, tournamentDay, startOffsetDays);
         return Math.Max(BaselineClockWeeks(tournamentDay), calendar.WeekOf(month, day) - currentWeek);
     }
 
     /// <summary>表示文字列（"7月13日"）。書式を画面ごとに作らないための単一ソース。</summary>
-    public static string Label(TournamentSchedule schedule, TournamentKind kind, int tournamentDay)
+    public static string Label(TournamentSchedule schedule, TournamentKind kind, int tournamentDay, int startOffsetDays = 0)
     {
-        var (m, d) = DateOf(schedule, kind, tournamentDay);
+        var (m, d) = DateOf(schedule, kind, tournamentDay, startOffsetDays);
         return m + "月" + d + "日";
     }
 }

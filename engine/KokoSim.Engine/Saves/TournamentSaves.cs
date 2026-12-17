@@ -23,6 +23,7 @@ internal static class TournamentSaves
             .Add("kind", EnumJson.Write(t.Kind))
             .Add("title", t.Title)
             .Add("day", t.TournamentDay)
+            .Add("startOffsetDays", t.StartOffsetDays)
             .Add("bannerPending", t.BannerPending)
             .Add("fieldSchoolIds", IntsToJson(t.FieldSchoolIds))
             .Add("runner", RunnerToJson(t.Runner));
@@ -158,6 +159,7 @@ internal static class TournamentSaves
             Kind = EnumJson.Read<TournamentKind>(o.Str("kind")),
             Title = o.Str("title") ?? "",
             TournamentDay = o.Int("day"),
+            StartOffsetDays = o.Has("startOffsetDays") ? o.Int("startOffsetDays") : 0,
             BannerPending = o.Bool("bannerPending"),
             FieldSchoolIds = IntsFromJson(o.Arr("fieldSchoolIds")),
             Runner = RunnerFromJson(o.Obj("runner")),

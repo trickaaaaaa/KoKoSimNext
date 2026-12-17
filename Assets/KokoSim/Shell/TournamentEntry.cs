@@ -45,7 +45,7 @@ namespace KokoSim.Unity.Shell
                 ? SummerRegions.RegionFor(NationService.Nation.Prefectures, manager.PrefectureId, manager.DistrictId)
                 : (SummerRegion?)null;
 
-            // 秋は自校の県が地区予選を持つ（data/pref-formats/*.yaml に district_assignment: geographic）なら、
+            // 秋は自校の県が地区予選を持つ（data/pref-formats/*.yaml の stages に地区予選がある）なら、
             // 県大会でなく地区予選から始める（issue autumn-district-tournament-not-wired）。
             // DistrictPlanProvider.AutumnDistrictsOf は東京の夏2択を混ぜない＝東京の秋はいきなり県大会のまま。
             var autumnDistricts = kind == TournamentKind.Autumn
@@ -361,6 +361,9 @@ namespace KokoSim.Unity.Shell
             var pref = NationService.PrefectureId;
             if (kind == TournamentKind.Summer) return year + "年 " + KokoSim.Engine.Season.DisplayNames.Current.PrefSummerPrefix + PrefectureNames.ShortOf(pref) + "大会";
             if (kind == TournamentKind.Spring) return year + "年 春季" + PrefectureNames.JapaneseOf(pref) + "大会";
+            // 地区が1つだけの県（京都）の予選は、実際の呼び名の「1次戦」（府全体を1地区にした予選・issue #2362）。
+            if (kind is TournamentKind.SpringDistrict or TournamentKind.AutumnDistrict && DistrictPlanProvider.DistrictsOf(pref) == 1)
+                return year + "年 " + (kind == TournamentKind.SpringDistrict ? "春季" : "秋季") + PrefectureNames.JapaneseOf(pref) + "大会 1次戦";
             if (kind == TournamentKind.SpringDistrict)
             {
                 // 自校が戦う地区を添える（例「春季埼玉県地区予選（東部地区）」・issue #1819）。

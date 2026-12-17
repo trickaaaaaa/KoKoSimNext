@@ -310,6 +310,16 @@ namespace KokoSim.Unity.Tournament
                 TK.Regional => (PreviewStage.Regional, 1, KokoSim.Engine.Season.DisplayNames.Current.Jingu),
                 TK.Jingu => (PreviewStage.Jingu, 1, ""),
                 TK.Spring => SpringPrefectureStage(),
+                // 勝ち抜き戦の地区予選（ブロックリーグ戦の県は上の BlockLeagueRunner）は上位の進出校が県大会へ（issue #2362）。
+                TK.AutumnDistrict => (PreviewStage.Autumn,
+                    System.Math.Max(1, KokoSim.Unity.Shell.DistrictPlanProvider.AdvanceForDistrict(
+                        KokoSim.Unity.Shell.NationService.PrefectureId, KokoSim.Unity.Shell.NationService.DistrictId ?? 0)),
+                    "県大会"),
+                TK.SpringDistrict => (PreviewStage.SpringDistrict,
+                    System.Math.Max(1, KokoSim.Unity.Shell.DistrictPlanProvider.SpringAdvanceForDistrict(
+                        KokoSim.Unity.Shell.NationService.PrefectureId, KokoSim.Unity.Shell.NationService.DistrictId ?? 0,
+                        KokoSim.Unity.Shell.GameSession.Current.SpringExemptIdsThisYear.ToHashSet())),
+                    "県大会"),
                 // 春の地区大会は後に続く大会が無い（issue #1814）＝終着点の文言（issue #2302。以前は秋の県大会に寄せていた）
                 TK.SpringRegional => (PreviewStage.SpringRegional, 1, ""),
                 TK.SenbatsuKoshien => (PreviewStage.SenbatsuKoshien, 1, ""),

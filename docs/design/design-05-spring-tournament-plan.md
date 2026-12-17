@@ -70,12 +70,14 @@ public enum TournamentKind
     Summer, Autumn, SummerKoshien, Regional, Jingu, SenbatsuKoshien, AutumnDistrict,
     Spring,         // 春季県大会
     SpringRegional, // 春季地区大会（県大会の後始末で出場校を確定・開幕週まで控える＝issue #2300）
+    SpringDistrict, // 春季地区予選（地区予選のある県だけ。春季県大会の手前・issue #1819。本計画の後で足した）
 }
 ```
 
-命名は秋の `Regional`（秋季地区大会）と対にして `SpringRegional` とし、`AutumnDistrict`
+命名は秋の `Regional`（秋季地区大会）と対にして `SpringRegional` とし、`AutumnDistrict`／`SpringDistrict`
 （県内の地区予選＝神奈川7地区等）とは紛れない名前にする（両者は階層が違う：
-`AutumnDistrict` は県大会**より手前**の県内予選、`SpringRegional` は県大会**より後**の都道府県間大会）。
+`AutumnDistrict`／`SpringDistrict` は県大会**より手前**の県内予選、`SpringRegional` は県大会**より後**の都道府県間大会）。
+春の地区予選（`SpringDistrict`）は Phase 1 の後に issue #1819 で入った＝設計書05 §1.5 の「春季地区予選」を見ること。
 
 ### 2.2 フォーマットYAML
 
@@ -83,9 +85,8 @@ public enum TournamentKind
   `PrefFormatDistrictParser`）を**そのまま再利用**する。ただし **47都道府県の実形式準拠は秋だけの
   「こだわりポイント」**（design-05 §1.5）で、issueは春にその要求を課していない。したがって:
   - Phase 1（本計画のスコープ）は**汎用プリセット**（knockout一本、秋のPhase4初期と同じ考え方）を
-    全県の既定にする。実在の春季大会は地区予選を伴わないシンプルなトーナメント形式が大半
-    （`data/pref-formats/kanagawa.yaml:19` の既存コメント「春と異なり秋は地区がリーグ戦形式」が示唆する
-    とおり）なので、knockout既定は現実にも近い。
+    全県の既定にする。実在の春季大会は地区予選を伴わないシンプルなトーナメント形式が大半なので、
+    knockout既定は現実にも近い（地区予選を伴う県は、後から YAML の `spring:` で足した＝issue #1819・設計書05 §1.5）。
   - 47都道府県の実データ収録は秋と同じ並行タスクとして**後続issue化**（本計画の分割案 §7 の末尾に積む。
     必須ではなくbacklog）。
   - 背景シムの対象は自地区内の県だけ（§3）なので、他地区の県フォーマットは**実装時点では使われない**
