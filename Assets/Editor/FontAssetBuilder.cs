@@ -245,18 +245,17 @@ namespace KokoSim.EditorTools
             Add("　、。・ー「」『』（）〔〕％￥±—…‐×÷≦≧←→↑↓△▲▽▼○●◯□■☆★§¶†");
             Add("０１２３４５６７８９");                            // 全角数字（YAML 由来の表記ゆれ対策）
 
-            // data/ の YAML から漢字と かな を総取りする（プロジェクト直下の data/）。
+            // data/ の YAML の非 ASCII 文字を総取りする（コメント行は除く。プロジェクト直下の data/）。
+            // 漢字・かな・CJK 記号・全角形だけだと、本文に書いた ※ ² ≤ などの記号が焼かれず □ になる（issue #2358）。
             var dataDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "data"));
             if (Directory.Exists(dataDir))
             {
                 foreach (var path in Directory.GetFiles(dataDir, "*.yaml", SearchOption.AllDirectories))
                 {
-                    foreach (var c in File.ReadAllText(path))
+                    foreach (var line in File.ReadAllLines(path))
                     {
-                        // CJK統合漢字＋かな＋CJK記号だけ拾う（ASCII は上で入れている）。
-                        if ((c >= '一' && c <= '鿿') || (c >= '぀' && c <= 'ヿ')
-                            || (c >= '　' && c <= '〿') || (c >= '＀' && c <= '￯'))
-                            set.Add(c);
+                        if (line.TrimStart().StartsWith("#")) continue;
+                        foreach (var c in line) if (IsTextCharacter(c)) set.Add(c);
                     }
                 }
             }
@@ -272,9 +271,33 @@ namespace KokoSim.EditorTools
             // data/ だけでは拾えず、ブラウザ版で □ になった（2026-11-23。Editor/Mac は OS のフォントで代わりに描くので気づけない）。
             Add(UiTextCharacters());
 
+            // engine の C# の文字列（県名・性格名・指標名・実況の語など）。engine は DLL で取り込むので Assets を歩いても出てこない
+            // ＝「愛媛県」の媛・「努力家」の努などが焼かれず □ になった（issue #2358）。
+            Add(EngineTextCharacters());
+
             var sb = new StringBuilder(set.Count);
             foreach (var c in set) sb.Append(c);
             return sb.ToString();
+        }
+
+        public static bool IsTextCharacter(char c)
+            => c > '~' && !char.IsWhiteSpace(c) && !char.IsSurrogate(c) && !char.IsControl(c);
+
+        private static readonly System.Text.RegularExpressions.Regex StringLiteral =
+            new System.Text.RegularExpressions.Regex("\"((?:[^\"\\\\]|\\\\.)*)\"");
+
+        /// <summary>C# の文字列リテラルにある非 ASCII 文字を足す（行コメントは除く）。</summary>
+        private static void TakeLiterals(string path, HashSet<char> set)
+        {
+            foreach (var line in File.ReadAllLines(path))
+            {
+                var t = line.TrimStart();
+                if (t.StartsWith("//")) continue;
+                var cut = t.IndexOf(" //", System.StringComparison.Ordinal);
+                if (cut >= 0) t = t.Substring(0, cut);
+                foreach (System.Text.RegularExpressions.Match m in StringLiteral.Matches(t))
+                    foreach (var c in m.Groups[1].Value) if (IsTextCharacter(c)) set.Add(c);
+            }
         }
 
         /// <summary>
@@ -284,30 +307,42 @@ namespace KokoSim.EditorTools
         public static string UiTextCharacters()
         {
             var set = new HashSet<char>();
-            void Take(string s)
-            {
-                foreach (var c in s)
-                    if (c > '~' && !char.IsWhiteSpace(c) && !char.IsSurrogate(c) && !char.IsControl(c)) set.Add(c);
-            }
-
-            var literal = new System.Text.RegularExpressions.Regex("\"((?:[^\"\\\\]|\\\\.)*)\"");
             foreach (var raw in Directory.GetFiles("Assets", "*.cs", SearchOption.AllDirectories))
             {
                 var p = raw.Replace('\\', '/');
                 if (p.Contains("/Editor/") || p.EndsWith("Shooter.cs") || p.EndsWith("Probe.cs") || p.EndsWith("Verifier.cs")) continue;
-                foreach (var line in File.ReadAllLines(p))
-                {
-                    var t = line.TrimStart();
-                    if (t.StartsWith("//")) continue;
-                    var cut = t.IndexOf(" //", System.StringComparison.Ordinal);
-                    if (cut >= 0) t = t.Substring(0, cut);
-                    foreach (System.Text.RegularExpressions.Match m in literal.Matches(t)) Take(m.Groups[1].Value);
-                }
+                TakeLiterals(p, set);
             }
 
             var attr = new System.Text.RegularExpressions.Regex("(?:text|label|tooltip)=\"([^\"]*)\"");
             foreach (var p in Directory.GetFiles("Assets", "*.uxml", SearchOption.AllDirectories))
-                foreach (System.Text.RegularExpressions.Match m in attr.Matches(File.ReadAllText(p))) Take(m.Groups[1].Value);
+                foreach (System.Text.RegularExpressions.Match m in attr.Matches(File.ReadAllText(p)))
+                    foreach (var c in m.Groups[1].Value) if (IsTextCharacter(c)) set.Add(c);
+
+            var sb = new StringBuilder(set.Count);
+            foreach (var c in set) sb.Append(c);
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// engine/KokoSim.Engine の C# 文字列リテラルにある非 ASCII 文字（行コメント・obj/・bin/ は除く）。
+        /// 例外文・セーブ・デバッグの文言も拾う（画面に出ないかもしれないが、余計に焼くだけで害は無い）。
+        /// </summary>
+        public static string EngineTextCharacters()
+        {
+            var set = new HashSet<char>();
+            var engineDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "engine", "KokoSim.Engine"));
+            if (!Directory.Exists(engineDir))
+            {
+                Debug.LogWarning("[FontAssetBuilder] engine/KokoSim.Engine が見つからない: " + engineDir + "（engine の文字列の字が焼けない）");
+                return string.Empty;
+            }
+            foreach (var raw in Directory.GetFiles(engineDir, "*.cs", SearchOption.AllDirectories))
+            {
+                var p = raw.Replace('\\', '/');
+                if (p.Contains("/obj/") || p.Contains("/bin/")) continue;
+                TakeLiterals(p, set);
+            }
 
             var sb = new StringBuilder(set.Count);
             foreach (var c in set) sb.Append(c);

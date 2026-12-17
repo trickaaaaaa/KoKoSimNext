@@ -49,6 +49,15 @@ namespace KokoSim.EditorTests
             Assert.IsEmpty(missing,
                 font + " に焼かれていない字が " + missing.Count + " 字ある（ブラウザ版で □ になる）。"
                 + "KokoSim/Fonts/本番用の SDF を生成 を回す:\n" + new string(missing.Take(200).ToArray()));
+
+            // 使っているのにこの書体に字形が無い字。どの書体で出すかはここでは分からないので落とさず警告だけ（#2358）。
+            var noGlyph = FontAssetBuilder.ProductionCharacterSet()
+                .Where(c => !char.IsWhiteSpace(c) && c > '~')
+                .Where(c => !(FontEngine.TryGetGlyphIndex(c, out var index) && index != 0))
+                .Distinct().OrderBy(c => c).ToList();
+            if (noGlyph.Count > 0)
+                Debug.LogWarning(font + " に字形が無い字が " + noGlyph.Count + " 字（この書体で出している所があれば □）: "
+                    + new string(noGlyph.Take(100).ToArray()));
         }
 
         /// <summary>
