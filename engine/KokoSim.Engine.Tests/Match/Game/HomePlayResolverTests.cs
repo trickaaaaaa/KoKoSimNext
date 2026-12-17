@@ -236,7 +236,7 @@ public sealed class HomePlayResolverTests
     // 「外野からのバックホームが毎回ドンピシャで届く」違和感の是正。ThrowAccuracy が低いほど、
     // 守備が間に合う（憤死になる）場面で悪送球が混じり生還に転じることを検証する。
 
-    private static readonly BaserunningCoefficients CWild = C with { RelayThrowErrorBaseProb = 0.20, RelayThrowErrorAccuracySlope = 0.004 };
+    private static readonly BaserunningCoefficients CWild = C with { RelayThrowErrorBaseProb = 0.20, WildThrowAccuracySlope = 0.004 };
 
     [Fact]
     public void IsWildThrow_LowAccuracy_FiresMoreOftenThanHighAccuracy()

@@ -1686,7 +1686,8 @@ public static partial class TimelineBuilder
             // 1本も積まない＝以前は憤死も帰塁も描かれず「描写なしでツーアウト」に見えていた。
             // ハーフウェーで待った走者がフライを捕られて戻る（issue #1130）。勝負なら戻し送球の到達も載っている。
             // 戻し送球が抜けた（issue #2327 A2/A3）: 塁へ戻る勝負の絵を描いてから、球が抜けたのを見て次の塁へ走る。
-            if (IsWildReturnThrow(m))
+            // 後ろで戻った走者も、抜けたのを見て1つ進む（issue #2360）＝同じ形で描く。
+            if (AdvancesAfterWildReturnThrow(m))
             {
                 var back = m with { ToBase = m.FromBase, Out = false, CloseCall = false };
                 if (m.FlyHoldLeadM is not null)
@@ -1886,6 +1887,14 @@ public static partial class TimelineBuilder
     /// <summary>戻し送球が抜けて走者が次の塁へ進んだ move か（issue #2327 A2/A3・<c>BaserunningModel.ApplyReturnThrowWild</c>）。</summary>
     internal static bool IsWildReturnThrow(RunnerMove m)
         => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null
+           && m.FromBase is >= 1 and <= 3 && m.ToBase == m.FromBase + 1 && !m.Out;
+
+    /// <summary>
+    /// 塁へ戻ってから、抜けた戻し送球を見て次の塁へ進んだ move か。抜けた走者自身（<see cref="IsWildReturnThrow"/>）と、
+    /// 後ろで戻ってから1つ押し上げられた走者（issue #2360・<see cref="RunnerMove.PushedByThrowError"/>）。絵の組み立て専用。
+    /// </summary>
+    internal static bool AdvancesAfterWildReturnThrow(RunnerMove m)
+        => (m.WildThrowBy is not null || m.PushedByThrowError) && m.DoubledOffThrowArriveSeconds is not null
            && m.FromBase is >= 1 and <= 3 && m.ToBase == m.FromBase + 1 && !m.Out;
 
     /// <summary>戻し送球が塁に着いてから、抜けたのを見て走者が次の塁へ出るまでの秒（表示専用）。</summary>

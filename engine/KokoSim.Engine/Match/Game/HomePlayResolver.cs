@@ -24,7 +24,9 @@ public readonly record struct HomePlaySituation(
     // 処理野手の守備(Fielding)。返球・中継の握り替えを能力で伸縮（Issue #36）。既定50＝現行固定値と恒等。
     int OutfielderFielding = 50,
     // 処理野手の送球精度(ThrowAccuracy)。本塁への悪送球判定（IsWildThrow）専用、既定50＝リーグ平均と恒等。
-    int ThrowerThrowAccuracy = 50);
+    int ThrowerThrowAccuracy = 50,
+    // 中継に入る野手の送球精度（issue #2360）。中継する送球の2本目（塁へ投げる本）の逸れと悪送球はこの精度で引く。既定50＝リーグ平均。
+    int RelayThrowAccuracy = 50);
 
 /// <summary>
 /// 本塁クロスプレーの解決（設計書12 §3, F2）。盗塁 <see cref="StealResolver"/> と同型の「時間の勝負」。
@@ -240,6 +242,17 @@ public static class HomePlayResolver
     /// **null なら現行 <see cref="BaserunningCoefficients.OutfieldTransferSeconds"/> と完全恒等**（既存呼び出しは
     /// 引数を足さずビット一致を保つ）。一塁を取ってから三塁へ転送する経路だけ AdvanceRelayTransferSeconds を渡す。
     /// </summary>
+    /// <summary>
+    /// 塁へ投げた送球の精度（issue #2360）。中継する経路なら中継に入った野手（<see cref="HomePlaySituation.RelayThrowAccuracy"/>）、
+    /// 直接返球なら処理した野手。逸れ・悪送球・時間のぶれはこの精度で引く（失策を付ける野手と同じ）。純計算。
+    /// </summary>
+    public static int FinalThrowAccuracy(HomePlaySituation s, Vector3D targetPoint, BaserunningCoefficients c)
+    {
+        var dx = s.BallFieldedPoint.X - targetPoint.X;
+        var dz = s.BallFieldedPoint.Z - targetPoint.Z;
+        return NeedsRelay(Math.Sqrt(dx * dx + dz * dz), s.OutfielderThrowSpeedMps, c) ? s.RelayThrowAccuracy : s.ThrowerThrowAccuracy;
+    }
+
     public static ThrowPath ResolveThrowPath(HomePlaySituation s, Vector3D targetPoint, BaserunningCoefficients c,
         double? transferSecondsOverride = null)
     {
@@ -273,7 +286,7 @@ public static class HomePlayResolver
         // 塁をカバーする個別の受け手が無い場面も混在するため、全文脈で同じ既定にして帯への影響をゼロに保つ）。
         // 精度50では厳密に0.0（既存呼び出し＝既定 ThrowerThrowAccuracy=50 は浮動小数まで完全不変）。
         throwTime += ThrowScatterModel.CenteredExpectedRecoverySeconds(
-            ThrowScatterModel.SigmaCmForAccuracy(s.ThrowerThrowAccuracy), receiverCatching: 50,
+            ThrowScatterModel.SigmaCmForAccuracy(hasRelay ? s.RelayThrowAccuracy : s.ThrowerThrowAccuracy), receiverCatching: 50,
             c.ThrowScatterLateralSecPerCm, c.ThrowScatterHighSecPerCm, c.ThrowScatterShortHopSecPerCm,
             c.ThrowScatterCatchingReliefSlope, c.ThrowScatterCatchingReliefMinFactor);
 
@@ -420,8 +433,9 @@ public static class HomePlayResolver
         Player runner, int fromBase, HomePlaySituation s, FieldGeometry field, BaserunningCoefficients c,
         in BasePlayParams p, IRandomSource rng, double extraStartDelaySeconds = 0.0, double? transferSecondsOverride = null)
     {
-        // 送球1本の逸れ（issue #859）: その本の実際の遅れと期待値の差を守備側へ足す（ゼロ平均）。
-        var (scatter, noise) = SampleThrowScatter(s.ThrowerThrowAccuracy, c, rng);
+        // 送球1本の逸れ（issue #859）: その本の実際の遅れと期待値の差を守備側へ足す（ゼロ平均）。塁へ投げた野手の精度で引く
+        // （中継なら中継に入った野手・issue #2360）。
+        var (scatter, noise) = SampleThrowScatter(FinalThrowAccuracy(s, p.TargetPoint, c), c, rng);
         // Margin と同じ式・同じ加算順（守備−走者＋バイアス）に、逸れのゆらぎを足す。
         var (transfer, bias) = HoldAndBias(s, p, transferSecondsOverride);
         var defenseMinusRunner = DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c, transfer)
@@ -467,7 +481,7 @@ public static class HomePlayResolver
 
     /// <summary>引き済みの逸れ（勝負に使った同じ1本, issue #859）が悪送球か。乱数を消費しない。</summary>
     public static bool IsWildThrow(int throwAccuracy, BaserunningCoefficients c, ThrowScatterModel.Scatter scatter)
-        => IsWildThrow(throwAccuracy, c.RelayThrowErrorBaseProb, c.RelayThrowErrorAccuracySlope, scatter);
+        => IsWildThrow(throwAccuracy, c.RelayThrowErrorBaseProb, c.WildThrowAccuracySlope, scatter);
 
     /// <summary>
     /// 送球の種類ごとの基準確率で、引き済みの逸れが悪送球かを決める（issue #2327・判断事項②B）。
@@ -519,7 +533,7 @@ public static class HomePlayResolver
         {
             // 走者が勝った勝負でも逸れる（issue #2327・既定0＝撮影用）。勝負に使った同じ逸れで決める（乱数を足さない）。
             if (c.WildThrowOnSafeHomeRaceProb > 0.0 && race.Scatter is { } safeScatter
-                && IsWildThrow(s.ThrowerThrowAccuracy, c.WildThrowOnSafeHomeRaceProb, c.RelayThrowErrorAccuracySlope, safeScatter))
+                && IsWildThrow(FinalThrowAccuracy(s, p.TargetPoint, c), c.WildThrowOnSafeHomeRaceProb, c.WildThrowAccuracySlope, safeScatter))
                 return (HomeThrowOutcome.SafeOnWildThrow, 0.0, race.Scatter);
             return (HomeThrowOutcome.Safe, 0.0, race.Scatter);
         }
@@ -537,7 +551,8 @@ public static class HomePlayResolver
         double margin)
     {
         // 悪送球かどうかは、勝負に使った同じ1本の逸れで決める（issue #859: 送球は1本＝逸れも1つ）。
-        var wild = race.Scatter is { } sc ? IsWildThrow(s.ThrowerThrowAccuracy, c, sc) : IsWildThrow(s.ThrowerThrowAccuracy, c, rng);
+        var accuracy = FinalThrowAccuracy(s, p.TargetPoint, c);
+        var wild = race.Scatter is { } sc ? IsWildThrow(accuracy, c, sc) : IsWildThrow(accuracy, c, rng);
         if (!wild) return (HomeThrowOutcome.OutAtHome, race.RunnerDelaySeconds, race.Scatter);
 
         var recovery = SampleRecoveryPenaltySeconds(s, p.TargetPoint, p.TargetBase, c, rng);
@@ -642,7 +657,7 @@ public static class HomePlayResolver
         in BasePlayParams p, IRandomSource rng)
     {
         // 送球1本の逸れ（issue #859。ResolveRace と同じ）。
-        var (scatter, noise) = SampleThrowScatter(s.ThrowerThrowAccuracy, c, rng);
+        var (scatter, noise) = SampleThrowScatter(FinalThrowAccuracy(s, p.TargetPoint, c), c, rng);
         // TagUpMargin と同じ式・同じ加算順に、逸れのゆらぎを足す（出遅れの扱いは ResolveRace と同じ）。
         var (transfer, bias) = HoldAndBias(s, p, null);
         var defenseMinusRunner = DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c, transfer)

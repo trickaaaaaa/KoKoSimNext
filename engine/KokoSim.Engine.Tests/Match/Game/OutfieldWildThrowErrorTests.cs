@@ -31,7 +31,7 @@ public sealed class OutfieldWildThrowErrorTests
     [Fact]
     public void WildThrowToThird_RunnerLivesAtThirdThenScores_BatterTakesSecond_ThrowerCharged()
     {
-        var c = new BaserunningCoefficients { ThirdThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 };
+        var c = new BaserunningCoefficients { ThirdThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0 };
         var rng = new Xoshiro256Random(11);
         var hit = 0;
         for (var i = 0; i < 300; i++)
@@ -57,6 +57,26 @@ public sealed class OutfieldWildThrowErrorTests
     }
 
     [Fact]
+    public void ReachedOnError_NeverAddsAWildThrowToThird()
+    {
+        // 失策出塁の打席では、打球の処理の失策に三塁への悪送球を重ねない（issue #2360。同じ野手に失策が2つ付いていた）
+        var c = new BaserunningCoefficients { ThirdThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0 };
+        var rng = new Xoshiro256Random(11);
+        var toThird = 0;
+        for (var i = 0; i < 300; i++)
+        {
+            var r1 = new Player { Name = "R1" };
+            var bases = new BaseState { First = r1 };
+            var (_, _, _, _, _, moves) = BaserunningModel.ApplyDetailed(
+                bases, PlateAppearanceResult.ReachedOnError, new Player { Name = "B" }, 0, c, rng, collectMoves: true,
+                Context(FieldPosition.LeftField, distanceM: 75, fieldedAt: 3.0, arm: 40));
+            if (moves.Any(m => ReferenceEquals(m.Runner, r1) && m.ToBase >= 3)) toThird++;
+            Assert.DoesNotContain(moves, m => m.WildThrowBy is not null);
+        }
+        Assert.True(toThird > 0, "失策出塁で一塁走者が三塁を狙う場面が無い（探索を広げる）");
+    }
+
+    [Fact]
     public void NoWildThrow_WhenProbabilityIsZero_KeepsOldResult()
     {
         var c = new BaserunningCoefficients { ThirdThrowErrorBaseProb = 0.0, RelayThrowErrorBaseProb = 0.0 };
@@ -76,7 +96,7 @@ public sealed class OutfieldWildThrowErrorTests
         // 本塁の悪送球は「刺せるはずだった送球」で引く。必ず逸れる設定で、刺される場面を作る（近い外野・強肩・鈍足）。
         // 送り判断の見込みが広く散るよう勝負の幅を広げる（刺せるはずの送球でも送られる）
         var c = new BaserunningCoefficients
-            { RelayThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0, ThirdThrowErrorBaseProb = 0.0, HomeMarginScale = 2.0 };
+            { RelayThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0, ThirdThrowErrorBaseProb = 0.0, HomeMarginScale = 2.0 };
         var rng = new Xoshiro256Random(13);
         var wild = 0;
         for (var i = 0; i < 500; i++)
@@ -137,11 +157,9 @@ public sealed class OutfieldWildThrowErrorTests
     {
         // 悪送球を多めにした試合で、チーム計と個人の失策の合計が合う（走塁中の失策も個人へ帰属する）。
         var b = new BaserunningCoefficients { RelayThrowErrorBaseProb = 0.6, ThirdThrowErrorBaseProb = 0.5 };
+        var wild = 0;
         for (ulong seed = 1; seed <= 20; seed++)
-        {
-            var r = AnalyticsObservationTests.Play(seed, ctx => ctx with { Baserunning = b });
-            Assert.Equal(r.AwayErrors, r.AwayFielding.Sum(l => l.Errors));
-            Assert.Equal(r.HomeErrors, r.HomeFielding.Sum(l => l.Errors));
-        }
+            wild += ErrorRecordChecks.AssertAgree(AnalyticsObservationTests.Play(seed, ctx => ctx with { Baserunning = b }));
+        Assert.True(wild > 0, "20試合で本塁・三塁の悪送球が1度も起きない（確かめになっていない）");
     }
 }

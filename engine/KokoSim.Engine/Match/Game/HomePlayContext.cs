@@ -49,6 +49,8 @@ namespace KokoSim.Engine.Match.Game;
 /// <param name="RelayRole">外野からの送球で中継に入る野手（issue #2359）。絵の陣形と同じ表
 /// （<see cref="Timeline.FormationTable.CutoffRoleAt"/>）から呼び出し側が引く。中継の送球が逸れたときの失策はこの野手に付く。
 /// null＝呼び出し側が未対応（単体テスト等）＝処理野手から近似（左翼の打球は遊撃手・中堅と右翼は二塁手）。</param>
+/// <param name="DoublePlayPivotThrowAccuracy">併殺の転送（二塁→一塁）を投げる野手の送球精度（issue #2360）。逸れと悪送球はこの精度で引く。
+/// null＝呼び出し側が未対応（単体テスト等）＝リーグ平均50。</param>
 public readonly record struct HomePlayContext(
     FieldGeometry Field,
     HomePlaySituation Situation,
@@ -63,4 +65,5 @@ public readonly record struct HomePlayContext(
     bool UnrecoveredCatchError = false,
     FlyReadSituation? FlyRead = null,
     double? SelfForceSprintSpeedMps = null,
-    FieldPosition? RelayRole = null);
+    FieldPosition? RelayRole = null,
+    int? DoublePlayPivotThrowAccuracy = null);

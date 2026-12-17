@@ -236,7 +236,7 @@ AVG .255→**.273**・得点 4.08→**5.14**/チーム（いずれも `balance-t
 **モデル（導入時）**: 内野ゴロ→一塁の送球エラー（design-14 P1-6b, `FieldingResolver.MaybeInfieldError`,
 `ThrowErrorBaseProb`/`ThrowErrorAccuracySlope`）と同型の二値ロールを本塁送球へ拡張する
 （`HomePlayResolver.IsWildThrow`/`ResolveWithWildThrow`/`TagUpResolveWithWildThrow`,
-係数 `BaserunningCoefficients.RelayThrowErrorBaseProb`/`RelayThrowErrorAccuracySlope`）。
+係数 `BaserunningCoefficients.RelayThrowErrorBaseProb`/`WildThrowAccuracySlope（issue #2360 で WildThrowAccuracySlope から改名）`）。
 守備が本塁で間に合う（＝素の `ResolveSafe` が false を返す）場面でだけ追加の1ロールを引き、
 送球者（外野処理者）の `ThrowAccuracy` が低いほど悪送球になりやすい。走者が普通に勝てる場面は
 悪送球ロール自体を引かない＝乱数消費順は悪送球導入前と一致する。
@@ -246,7 +246,7 @@ AVG .255→**.273**・得点 4.08→**5.14**/チーム（いずれも `balance-t
 `ResolveRace` / `TagUpResolveRace`。走者が勝つ場面でも引く＝「勝つ場面では悪送球のロールを引かない」ではなくなった）。
 その1本の逸れが、送球の期待遅れとの差としてゼロ平均のゆらぎを勝負へ足し（送り判断が読む期待値と勝負の平均が一致する）、
 同じ1本が悪送球かの判定にも使われる（`IsWildThrow(throwAccuracy, c, scatter)`＝乱数を消費しない。
-閾値は従来と同じ確率式 `RelayThrowErrorBaseProb − (Ac−50)×RelayThrowErrorAccuracySlope` から
+閾値は従来と同じ確率式 `RelayThrowErrorBaseProb − (Ac−50)×WildThrowAccuracySlope` から
 `ThrowScatterModel.WildThresholdCmForProbability` で逆算するので、確率カーブ自体は二値ロールと同じ）。
 守備が勝った（走者がアウトになりうる）ときだけ悪送球かを見て、悪送球なら §3.8 の回収ロスで2回目の勝負を引く。
 乱数の消費は 逸れ2つ（正規）＋勝負の抽選1つ（悪送球のときだけ さらに回収幅1つ＋2回目の抽選1つ）。

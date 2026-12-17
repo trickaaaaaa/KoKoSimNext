@@ -46,8 +46,12 @@ public sealed class BaserunningOneThrowTests
             safe++;
             Assert.True(fc, "本塁へ投げてセーフ＝打者は野選で生きる");
             Assert.Equal(0, extraOuts);
-            Assert.Same(batter, bases.First);
-            Assert.Contains(moves, m => ReferenceEquals(m.Runner, batter) && m is { FromBase: 0, ToBase: 1, Out: false });
+            // 本塁への送球が逸れて還った打席は、打者も二塁まで進む（issue #2360・判断事項③A）。それ以外は一塁。
+            // この文脈は処理した野手を持たない＝悪送球でも move に送球者の印が付かないので、打者の居る塁で見る。
+            var batterBase = ReferenceEquals(bases.Second, batter) ? 2 : 1;
+            Assert.Same(batter, batterBase == 2 ? bases.Second : bases.First);
+            Assert.Single(moves, m => ReferenceEquals(m.Runner, batter));
+            Assert.Contains(moves, m => ReferenceEquals(m.Runner, batter) && m.FromBase == 0 && m.ToBase == batterBase && !m.Out);
         }
         Assert.True(safe > 0, "一度も生還しない");
     }

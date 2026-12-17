@@ -25,7 +25,7 @@ public sealed class BuntWildForceTests
     /// <summary>投手前の強いバント＋前の走者を必ず狙う（撮影用の強制発動と同じ）。</summary>
     private static BaserunningCoefficients ForceAttempt(double wildProb)
         => ForcedOutcomes.Apply(new BaserunningCoefficients(), ForcedOutcome.BuntForceOutAtSecond)
-            with { BuntForceThrowErrorBaseProb = wildProb, RelayThrowErrorAccuracySlope = 0.0 };
+            with { BuntForceThrowErrorBaseProb = wildProb, WildThrowAccuracySlope = 0.0 };
 
     private static BuntResult Resolve(BaserunningCoefficients c, IRandomSource rng, bool wild, Player? r1, Player? r2 = null, Player? r3 = null)
         => BuntResolver.Resolve(new Player { Bunt = 70 }, Pitcher, 0.0, 0.0, false, r1, r2, r3, Field, Fielders, FieldingCoeff, c, rng,
@@ -183,11 +183,20 @@ public sealed class BuntWildForceTests
     public void GameRecords_ErrorsMatch_WithWildBuntForceThrowsOn()
     {
         var c = new BaserunningCoefficients { BuntForceThrowErrorBaseProb = 0.8 };
+        var wild = 0;
         for (ulong seed = 1; seed <= 20; seed++)
         {
             var r = AnalyticsObservationTests.Play(seed, ctx => ctx with { Baserunning = c });
-            Assert.Equal(r.AwayErrors, r.AwayFielding.Sum(l => l.Errors));
-            Assert.Equal(r.HomeErrors, r.HomeFielding.Sum(l => l.Errors));
+            ErrorRecordChecks.AssertAgree(r);
+            // 送りバントの封殺の送球が抜けた打席は、送球した野手の悪送球として記録に載る（issue #2360。分析の記録が野手なしにならない）
+            foreach (var e in r.Log.Where(e => e.IsSacBunt && e.Result == KokoSim.Engine.Match.AtBat.PlateAppearanceResult.ReachedOnError))
+            {
+                wild++;
+                Assert.NotNull(e.FieldedBy);
+                Assert.NotNull(e.FieldedBySourceId);
+                Assert.Equal(KokoSim.Engine.Match.Fielding.FieldingErrorKind.Throw, e.ErrorKind);
+            }
         }
+        Assert.True(wild > 0, "送りバントの封殺の送球が抜けた打席が1つも無い");
     }
 }

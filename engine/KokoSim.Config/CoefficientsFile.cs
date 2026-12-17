@@ -1347,9 +1347,8 @@ public static class CoefficientsLoader
         public double HomeThrowDistanceDragPerM { get; set; } = D.HomeThrowDistanceDragPerM;
         // バックホーム悪送球（2026-08-30）
         public double RelayThrowErrorBaseProb { get; set; } = D.RelayThrowErrorBaseProb;
-        public double RelayThrowErrorAccuracySlope { get; set; } = D.RelayThrowErrorAccuracySlope;
+        public double WildThrowAccuracySlope { get; set; } = D.WildThrowAccuracySlope;
         public double ThirdThrowErrorBaseProb { get; set; } = D.ThirdThrowErrorBaseProb;
-        public double WildThrowOnSafeHomeRaceProb { get; set; } = D.WildThrowOnSafeHomeRaceProb;
         public double DoublePlayPivotThrowErrorBaseProb { get; set; } = D.DoublePlayPivotThrowErrorBaseProb;
         public double DoubledOffThrowErrorBaseProb { get; set; } = D.DoubledOffThrowErrorBaseProb;
         public double BuntForceThrowErrorBaseProb { get; set; } = D.BuntForceThrowErrorBaseProb;
@@ -1567,9 +1566,8 @@ public static class CoefficientsLoader
             CutoffFractionFromHome = CutoffFractionFromHome,
             HomeThrowDistanceDragPerM = HomeThrowDistanceDragPerM,
             RelayThrowErrorBaseProb = RelayThrowErrorBaseProb,
-            RelayThrowErrorAccuracySlope = RelayThrowErrorAccuracySlope,
+            WildThrowAccuracySlope = WildThrowAccuracySlope,
             ThirdThrowErrorBaseProb = ThirdThrowErrorBaseProb,
-            WildThrowOnSafeHomeRaceProb = WildThrowOnSafeHomeRaceProb,
             DoublePlayPivotThrowErrorBaseProb = DoublePlayPivotThrowErrorBaseProb,
             DoubledOffThrowErrorBaseProb = DoubledOffThrowErrorBaseProb,
             BuntForceThrowErrorBaseProb = BuntForceThrowErrorBaseProb,
