@@ -145,6 +145,7 @@ events:
             "growth_awakening_batting", "growth_awakening_pitching", "growth_awakening_defense",
             "growth_awakening_running", "growth_grand_awakening", "growth_surge", "growth_new_pitch",
             "growth_pitch_refined", "growth_big_stage_batting", "growth_big_stage_pitching",
+            "growth_practice_grasp_batting", "growth_practice_grasp_pitching",   // 練習試合で掴む（issue #2354）
             "growth_breakthrough", "growth_slump",
             "growth_plateau", "growth_yips", "growth_yips_overcome",
             "mgr_koshien_experience", "mgr_rival_lesson", "mgr_big_loss",
