@@ -60,7 +60,7 @@ namespace KokoSim.Unity.Home
         private void Fill()
         {
             var school = _root.Q<Label>("de-school");
-            if (school != null) school.text = TopBarMeters.SchoolDisplayName() + "の2年間";
+            if (school != null) school.text = NationService.ManagerSchoolDisplayName + "の2年間";
 
             var rows = _root.Q<VisualElement>("de-rows");
             if (rows != null)

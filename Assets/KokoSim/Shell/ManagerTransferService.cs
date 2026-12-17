@@ -157,7 +157,7 @@ namespace KokoSim.Unity.Shell
             // 退任年度は「いつ確定したか」で決まる: 通常は3月の総括週（週46）に ApplyYearlyGrowth(YearIndex) の
             // 中で開き、その週のうちに確定する＝YearIndex がまだ終わる年度。年度替わり側で開いた取りこぼし経路や、
             // 選ばないまま4月を越えた場合は YearIndex が繰り上がっている＝その前年度（夜間レビュー #1013）。
-            var departingSchoolName = TopBarMeters.SchoolDisplayName();
+            var departingSchoolName = NationService.ManagerSchoolDisplayName;
             var departingStartYearIndex = GameSession.Current.PostingHistory.CurrentStartYearIndex;
             var departingEndYearIndex =
                 ManagerPostingYears.EndedYearIndexAtConfirm(GameClock.YearIndex, GameClock.Week, SeasonCalendarInstance);

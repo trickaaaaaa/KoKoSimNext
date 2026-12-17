@@ -443,7 +443,7 @@ namespace KokoSim.Unity.Debugging
                     if (pick == null || (weakest ? sc.Strength < pick.Strength : sc.Strength > pick.Strength)) pick = sc;
                 }
                 if (pick == null) { Fail(s, "転任先が見つからない"); yield break; }
-                var from = TopBarMeters.SchoolDisplayName();
+                var from = NationService.ManagerSchoolDisplayName;
                 ManagerTransferService.Open(new KokoSim.Engine.Career.TransferResult(
                     KokoSim.Engine.Career.TransferEventKind.ForcedTransfer,
                     new List<KokoSim.Engine.Career.TransferCandidate>

@@ -214,7 +214,7 @@ namespace KokoSim.Unity.Analytics
                 Name = detail.Name,
                 GradeYear = detail.GradeYear,
                 ThrowsBats = detail.ThrowsBats,
-                SchoolName = TopBarMeters.SchoolDisplayName(),
+                SchoolName = NationService.ManagerSchoolDisplayName,
                 OverallGrade = detail.OverallGrade,
                 HasBatting = detail.CareerStatsFull.HasBatting,
                 HasPitching = detail.CareerStatsFull.HasPitching,

@@ -86,6 +86,32 @@ public sealed class SchoolRenameTests
         Assert.Equal("高校", SchoolNames.Stem("高校"));
     }
 
+    [Theory]
+    [InlineData("水浜商工", "旧校名")]        // 古いセーブに幹で焼かれた自校名
+    [InlineData("水浜商工", "旧校名高校")]    // 「〜高校」込みで焼かれた自校名
+    [InlineData("水浜商工高校", "旧校名")]    // 現在の名前が「〜高校」込みで来ても同じ
+    public void Restyle_OwnSchool_IsAlwaysFullRegardlessOfStoredForm(string current, string stored)
+    {
+        Assert.Equal("水浜商工高校", SchoolNames.Restyle(current, stored, isOwnSchool: true));
+    }
+
+    [Fact]
+    public void Restyle_OtherSchool_FollowsTheStoredForm()
+    {
+        Assert.Equal("桜丘高校", SchoolNames.Restyle("桜丘高校", "旧名高校", isOwnSchool: false));
+        Assert.Equal("桜丘", SchoolNames.Restyle("桜丘高校", "旧名", isOwnSchool: false));
+    }
+
+    [Fact]
+    public void IsLong_UsesOneThreshold_AndFullNameOfLongestStemIsLong()
+    {
+        Assert.Equal(9, SchoolNames.LongNameLength);
+        Assert.False(SchoolNames.IsLong(new string('あ', SchoolNames.LongNameLength - 1)));
+        Assert.True(SchoolNames.IsLong(new string('あ', SchoolNames.LongNameLength)));
+        Assert.False(SchoolNames.IsLong(null));
+        Assert.True(SchoolNames.IsLong(SchoolNames.Full(new string('あ', SchoolNames.MaxStemLength))));
+    }
+
     [Fact]
     public void IsGeneratedStemTaken_ComparesGeneratedNamesNotRenames()
     {

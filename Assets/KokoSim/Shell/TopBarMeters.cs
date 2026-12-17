@@ -23,7 +23,7 @@ namespace KokoSim.Unity.Shell
         {
             if (root == null) return;
             Set(root, "badge", BadgeOf(NationService.ManagerSchoolName));
-            Set(root, "school-name", SchoolDisplayName());
+            Set(root, "school-name", NationService.ManagerSchoolDisplayName);
             Set(root, "pref", PrefectureNames.JapaneseOf(NationService.PrefectureId));
 
             var m = ManagerService.Manager;
@@ -45,10 +45,6 @@ namespace KokoSim.Unity.Shell
             var badge = root.Q<Label>("badge");
             if (badge != null) badge.style.backgroundColor = SchoolAccent.ForManager();
         }
-
-        /// <summary>表札に出す自校名（校名＋「高校」）。校名の幹だけを保持し、接尾は表示側で付ける。
-        /// 「県立」は付けない＝校名はプレイヤーが自由に決めるもので、設置者は決めていない。</summary>
-        public static string SchoolDisplayName() => NationService.ManagerSchoolDisplayName;
 
         /// <summary>校章代わりの1文字（校名の先頭字）。空なら「校」。</summary>
         private static string BadgeOf(string name)

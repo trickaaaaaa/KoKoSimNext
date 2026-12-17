@@ -1141,10 +1141,10 @@ namespace KokoSim.Unity.Match
         // 列見出し（左=自校 / 右=相手校）。監督が先攻(away)か後攻(home)かで名前を割り当て、
         // 校名の横のチップに先攻/後攻を書く（issue #1193）。
         /// <summary>
-        /// 列見出しの校名が長い（9字以上＝幹8字の「〜高校」は10字）なら小さい字で出す（issue #2348）。
+        /// 列見出しの校名が長い（<see cref="KokoSim.Engine.Nation.SchoolNames.LongNameLength"/> 字以上）なら小さい字で出す（issue #2348）。
         /// 21px・字間0.08em では9字目から欄（約200px）を越えて切れる。
         /// </summary>
-        private static bool IsLongTitle(string name) => (name?.Length ?? 0) >= 9;
+        private static bool IsLongTitle(string name) => KokoSim.Engine.Nation.SchoolNames.IsLong(name);
 
         private void SetColumnTitles()
         {

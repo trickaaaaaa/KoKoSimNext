@@ -780,6 +780,7 @@ namespace KokoSim.Unity.Shell
             return new Dictionary<string, string>
             {
                 { "school", NationService.ManagerSchoolName },
+                { "school_full", NationService.ManagerSchoolDisplayName },
                 { "manager", ManagerService.Manager.Name },
                 { "player", SubjectName() },
                 { "count", FirstYearCount().ToString() },

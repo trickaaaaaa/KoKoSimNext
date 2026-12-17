@@ -16,7 +16,7 @@ public sealed record MatchMvpPick(
 }
 
 /// <summary>試合を決めた場面の種類（issue #2353）。並びは活躍の一文に選ぶ優先の逆順（大きいほど優先）。</summary>
-public enum MatchMvpSceneKind { Tying, Comeback, WinningHit, ComebackWinningHit, WalkOff, Closer }
+public enum MatchMvpSceneKind { Tying, Comeback, Opening, WinningHit, ComebackWinningHit, WalkOff, Closer }
 
 /// <summary>場面1つ。<paramref name="Inning"/> は回、<paramref name="Bottom"/> は裏か。</summary>
 public sealed record MatchMvpScene(MatchMvpSceneKind Kind, int Inning, bool Bottom);
@@ -34,6 +34,9 @@ public sealed record MatchMvpResult(MatchMvpPick Pick, MatchMvpReward Reward);
 /// </summary>
 public static class MatchMvp
 {
+    /// <summary>その試合の最初の得点で追いつかれずに勝った決勝打を「先制打」と言うのは、この回まで（7回以降は「決勝打」・issue #2366）。</summary>
+    public const int OpeningMaxInning = 6;
+
     /// <summary>MVPを選ぶだけ（成長は動かさない）。自校が勝っていない・点数が正の選手がいない・ロスターに載る選手がいないなら null。</summary>
     public static MatchMvpPick? Choose(
         GameResult detail, bool managerIsAway, IReadOnlyList<DevelopingPlayer> roster, TrainingCoefficients c)
@@ -121,7 +124,7 @@ public static class MatchMvp
         if (log.Count == 0) return (batting, null);
         var ownBatsTop = managerIsAway;
 
-        // 決勝打: 自校が最後にリードを奪った打席。相手が追いつく（同点以上）と取り消す。
+        // 決勝打: 自校が最後にリードを奪った打席（実際の得点で見る）。相手が追いつく（同点以上）と取り消す。
         int winIdx = -1;
         for (var i = 0; i < log.Count; i++)
         {
@@ -140,14 +143,17 @@ public static class MatchMvp
             var e = log[i];
             if (e.IsTop != ownBatsTop || e.Rbi <= 0 || e.BatterSourceId is not { } id) continue;
             var before = e.OffenseRunsBefore - e.DefenseRunsBefore;
-            var after = before + e.RunsScored;
+            var after = before + e.Rbi;
             var bonus = 0.0;
             MatchMvpSceneKind? kind = null;
             var bottom = !e.IsTop;
-            if (i == winIdx)
+            if (i == winIdx && after > 0)
             {
                 bonus += c.MvpWinningHit;
                 kind = MatchMvpSceneKind.WinningHit;
+                // 先制打: その試合の最初の得点で、追いつかれずに勝った（6回まで。7回以降は決勝打のまま）。
+                if (e.OffenseRunsBefore == 0 && e.DefenseRunsBefore == 0 && e.Inning <= OpeningMaxInning)
+                    kind = MatchMvpSceneKind.Opening;
                 if (before < 0) { bonus += c.MvpComeback; kind = MatchMvpSceneKind.ComebackWinningHit; }
                 // サヨナラ: 後攻の自校が、その打席で勝ち越して試合が終わった（最後の打席）。
                 if (bottom && i == last) { bonus += c.MvpWalkOff; kind = MatchMvpSceneKind.WalkOff; }
@@ -157,13 +163,15 @@ public static class MatchMvp
             if (kind is { } k && bonus > 0.0) batting.Add((id, bonus, new MatchMvpScene(k, e.Inning, bottom)));
         }
 
-        // 救援の締め: 相手の最後の打席を抑えた投手（先発以外）。その投手が最後の守りで最初に投げた打席の前のリード。
+        // 救援の締め: 相手の最後の打席を抑えた投手（先発以外）。その投手が最後の守りで最初に投げた打席の前のリードがあり、
+        // 相手の最後の打席の後も自校がリードしていること（追いつかれた救援は締めにしない）。
         (int, MatchMvpScene)? closer = null;
         int firstOpp = -1, lastOpp = -1;
         for (var i = 0; i < log.Count; i++)
             if (log[i].IsTop != ownBatsTop) { if (firstOpp < 0) firstOpp = i; lastOpp = i; }
         if (lastOpp >= 0 && log[lastOpp].PitcherSourceId is { } closerId
-            && log[firstOpp].PitcherSourceId != closerId)
+            && log[firstOpp].PitcherSourceId != closerId
+            && log[lastOpp].DefenseRunsBefore > log[lastOpp].OffenseRunsBefore + log[lastOpp].RunsScored)
         {
             var inning = log[lastOpp].Inning;
             for (var i = 0; i <= lastOpp; i++)
@@ -286,6 +294,7 @@ public static class MatchMvp
         {
             MatchMvpSceneKind.WalkOff => at + "にサヨナラ打、",
             MatchMvpSceneKind.ComebackWinningHit => at + "に逆転の決勝打、",
+            MatchMvpSceneKind.Opening => at + "に先制打、",
             MatchMvpSceneKind.WinningHit => at + "に決勝打、",
             MatchMvpSceneKind.Comeback => at + "に逆転打、",
             MatchMvpSceneKind.Tying => at + "に同点打、",

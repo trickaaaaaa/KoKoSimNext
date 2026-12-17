@@ -88,7 +88,7 @@ namespace KokoSim.Unity.CareerMeta
         /// </summary>
         private void RenderIdentity(Manager m)
         {
-            SetText("cr-name", TopBarMeters.SchoolDisplayName());
+            SetText("cr-name", NationService.ManagerSchoolDisplayName);
             SetText("cr-status", m.Status == ManagerStatus.Teacher ? "教員監督" : "フリー監督");
             SetText("cr-post", "監督就任" + TenureYears + "年目");
         }
@@ -154,7 +154,7 @@ namespace KokoSim.Unity.CareerMeta
                 (StartYear, 0, new UiComponents.TimelineNodeData
                 {
                     Year = StartYear.ToString(),
-                    Title = TopBarMeters.SchoolDisplayName() + " 就任",
+                    Title = NationService.ManagerSchoolDisplayName + " 就任",
                     Note = NationService.PrefectureName(NationService.PrefectureId),
                 }),
             };
@@ -264,7 +264,7 @@ namespace KokoSim.Unity.CareerMeta
             var rows = new List<(string Year, string School, string Term, string Wl, string Ko)>
             {
                 (StartYear + "-",
-                 TopBarMeters.SchoolDisplayName(),
+                 NationService.ManagerSchoolDisplayName,
                  TenureYears + "年目",
                  wins + "勝 " + losses + "敗",
                  summer + spring > 0 ? "夏" + summer + "・春" + spring : "―"),

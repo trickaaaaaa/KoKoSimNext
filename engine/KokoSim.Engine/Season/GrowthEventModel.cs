@@ -412,28 +412,38 @@ public static class GrowthEventModel
         double prob, IRandomSource rng, GrowthEventCoefficients c)
     {
         var notices = new List<GrowthNotice>();
-        if (prob <= 0.0) return notices;
+        ForEachStandout(detail, managerIsAway, roster, prob, rng, c,
+            (dp, domain) => AddBigStage(dp, domain, rng, c, notices));
+        return notices;
+    }
+
+    /// <summary>
+    /// 大舞台・練習試合で掴むに共通の「誰に起きるか」の走査（issue #2366）。投手→打者の順に、好投・好打の出場者へ
+    /// <paramref name="prob"/> の確率を引き、当たった人に <paramref name="apply"/> を呼ぶ。投打両方で活躍しても1試合1人1回まで。
+    /// </summary>
+    private static void ForEachStandout(
+        Match.Game.GameResult detail, bool managerIsAway, IReadOnlyList<DevelopingPlayer> roster,
+        double prob, IRandomSource rng, GrowthEventCoefficients c, Action<DevelopingPlayer, GrowthDomain> apply)
+    {
+        if (prob <= 0.0) return;
         var byId = new Dictionary<int, DevelopingPlayer>(roster.Count);
         foreach (var dp in roster) byId[dp.Id] = dp;
-        var done = new HashSet<int>();   // 投打両方で活躍しても1試合1回まで
+        var done = new HashSet<int>();
 
         foreach (var l in managerIsAway ? detail.AwayPitching : detail.HomePitching)
         {
             if (l.SourceId is not { } id || !byId.TryGetValue(id, out var dp) || done.Contains(id)) continue;
-            var good = IsGoodPitching(l, c);
-            if (!good || !MathUtil.Chance(prob, rng)) continue;
+            if (!IsGoodPitching(l, c) || !MathUtil.Chance(prob, rng)) continue;
             done.Add(id);
-            AddBigStage(dp, GrowthDomain.Pitching, rng, c, notices);
+            apply(dp, GrowthDomain.Pitching);
         }
         foreach (var l in managerIsAway ? detail.AwayBatting : detail.HomeBatting)
         {
             if (l.SourceId is not { } id || !byId.TryGetValue(id, out var dp) || done.Contains(id)) continue;
-            var good = IsGoodBatting(l, c);
-            if (!good || !MathUtil.Chance(prob, rng)) continue;
+            if (!IsGoodBatting(l, c) || !MathUtil.Chance(prob, rng)) continue;
             done.Add(id);
-            AddBigStage(dp, GrowthDomain.Batting, rng, c, notices);
+            apply(dp, GrowthDomain.Batting);
         }
-        return notices;
     }
 
     /// <summary>練習試合で掴む発火確率 = 練習試合の確率 × 大舞台と同じ相手係数（issue #2354）。上限は1。</summary>
@@ -455,25 +465,8 @@ public static class GrowthEventModel
         double prob, IRandomSource rng, GrowthEventCoefficients c)
     {
         var notices = new List<GrowthNotice>();
-        if (prob <= 0.0) return notices;
-        var byId = new Dictionary<int, DevelopingPlayer>(roster.Count);
-        foreach (var dp in roster) byId[dp.Id] = dp;
-        var done = new HashSet<int>();
-
-        foreach (var l in managerIsAway ? detail.AwayPitching : detail.HomePitching)
-        {
-            if (l.SourceId is not { } id || !byId.TryGetValue(id, out var dp) || done.Contains(id)) continue;
-            if (!IsGoodPitching(l, c) || !MathUtil.Chance(prob, rng)) continue;
-            done.Add(id);
-            AddPracticeGrasp(dp, GrowthDomain.Pitching, rng, c, notices);
-        }
-        foreach (var l in managerIsAway ? detail.AwayBatting : detail.HomeBatting)
-        {
-            if (l.SourceId is not { } id || !byId.TryGetValue(id, out var dp) || done.Contains(id)) continue;
-            if (!IsGoodBatting(l, c) || !MathUtil.Chance(prob, rng)) continue;
-            done.Add(id);
-            AddPracticeGrasp(dp, GrowthDomain.Batting, rng, c, notices);
-        }
+        ForEachStandout(detail, managerIsAway, roster, prob, rng, c,
+            (dp, domain) => AddPracticeGrasp(dp, domain, rng, c, notices));
         return notices;
     }
 

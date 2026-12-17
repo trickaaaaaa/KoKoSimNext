@@ -45,8 +45,9 @@ public sealed record TeamRating(int Batting, int Pitching, int Defense)
 }
 
 /// <summary>優勝争いに名を連ねる1校（格付け・シード・3軸・寸評）。</summary>
+/// <param name="SchoolId">学校ID。校名は同名・改名で一意でないので、行から学校を引くときはこちらを使う（issue #2366）。</param>
 public sealed record PreviewContender(
-    int Seed, ContenderMark Mark, string Name, Tier Tier, TeamRating Rating, string Blurb);
+    int Seed, ContenderMark Mark, string Name, Tier Tier, TeamRating Rating, string Blurb, int SchoolId = -1);
 
 /// <summary>
 /// 注目選手1人（設計書06 §3.5b「注目選手ピックアップ」）。
@@ -60,7 +61,7 @@ public sealed record PreviewContender(
 /// </summary>
 public sealed record NotablePlayer(
     string SchoolName, int UniformNumber, string Name, int Grade,
-    string HandednessLabel, bool PitcherLed, string StatLine, string Blurb);
+    string HandednessLabel, bool PitcherLed, string StatLine, string Blurb, int SchoolId = -1);
 
 /// <summary>
 /// 登録メンバー1人（背番号・氏名・学年・投打まで。能力の詳細指標も守備位置も出さない＝設計§3.5b・守備位置はプレイヤーが決めるもの）。
@@ -164,7 +165,7 @@ public static class TournamentPreviewBuilder
             contenders.Add(new PreviewContender(
                 Seed: i + 1, Mark: mark, Name: s.Name,
                 Tier: ScoutedTeamProfile.OverallTier(built[s.Id].Team, strengthCoeff), Rating: ratings[s.Id],
-                Blurb: blurbs[s.Id]));
+                Blurb: blurbs[s.Id], SchoolId: s.Id));
         }
         // ◎○○▲ の順（マーク→シード）。
         contenders = contenders
@@ -234,7 +235,7 @@ public static class TournamentPreviewBuilder
             Seed: seed, Mark: mark, Name: school.Name,
             Tier: ScoutedTeamProfile.OverallTier(team, strengthCoefficients ?? new TeamStrengthCoefficients()),
             Rating: rating,
-            Blurb: blurbs[school.Id]);
+            Blurb: blurbs[school.Id], SchoolId: school.Id);
         PickNotable(contender, pick, book, stage, yearIndex, ph, out var teamBlurb);
         return BuildRoster(contender, team, stage, teamBlurb);
     }
@@ -322,7 +323,8 @@ public static class TournamentPreviewBuilder
             StatLine: pick.Ace
                 ? PitcherStatLine(p, StatsOf(book, p), statPeriodLabel ?? StatPeriodLabel(stage))
                 : BatterStatLine(p, StatsOf(book, p), statPeriodLabel ?? StatPeriodLabel(stage)),
-            Blurb: blurb);
+            Blurb: blurb,
+            SchoolId: c.SchoolId);
     }
 
     private static RosterExcerpt BuildRoster(PreviewContender c, Match.Game.Team team, PreviewStage stage, string teamBlurb)
