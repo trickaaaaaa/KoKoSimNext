@@ -30,12 +30,6 @@ public static partial class TimelineBuilder
             : WildThrowStyle.Wide;
 
     /// <summary>
-    /// 塁（二塁・三塁・本塁）へ投げた送球を悪送球の絵に描き替える（issue #2327）。最後にその塁へ届く送球の区間を探し、
-    /// 受け手（<paramref name="receiver"/>）が捕り損ねて球が後ろへ抜ける区間へ置き換える。球が塁（の脇）を通る時刻は元の送球の
-    /// 到着時刻のまま＝判定の秒は変えない。判定イベント「エラー」をその時刻に立てる（テロップ「エラー」と失策した野手の印）。
-    /// その塁へ届く送球が無ければ（送球を描いていない場面）何もしない。表示専用・乱数不使用。
-    /// </summary>
-    /// <summary>
     /// 送りバントの封殺の送球が抜けた絵（issue #2327 A4）。<see cref="BuildBunt"/> が封殺と同じ送球を描いてあるので、その塁へ届く送球を
     /// <see cref="AppendWildThrowAtBase"/> で「受け手が捕り損ねて後ろへ抜ける」区間と「エラー」に描き替える。受け手は送球の宛先の野手。表示専用・乱数不使用。
     /// </summary>
@@ -45,16 +39,20 @@ public static partial class TimelineBuilder
         var forceBase = result.ForceBase();
         if (!result.IsWildForce() || forceBase == 0) return timeline;
         var baseName = BaseName(forceBase);
-        var receiver = FieldPosition.Catcher;
-        for (var i = timeline.Ball.Count - 1; i >= 0; i--)
-        {
-            var s = timeline.Ball[i];
-            if (s.Kind == BallSegmentKind.Throw && s.ToBase == baseName && s.ToRole is { } role) { receiver = role; break; }
-        }
         var label = forceBase switch { 2 => "走1", 3 => "走2", _ => "走3" };
-        return AppendWildThrowAtBase(timeline, field, baseName, receiver, scatter, label);
+        // 受け手は送球の宛先の野手（AppendWildThrowAtBase が送球の区間から引く）。宛先が無いときだけ塁の担当。
+        var fallbackReceiver = forceBase switch { 2 => FieldPosition.Shortstop, 3 => FieldPosition.ThirdBase, _ => FieldPosition.Catcher };
+        return AppendWildThrowAtBase(timeline, field, baseName, fallbackReceiver, scatter, label);
     }
 
+    /// <summary>
+    /// 塁（一塁・二塁・三塁・本塁）へ投げた送球を悪送球の絵に描き替える（issue #2327）。最後にその塁へ届く送球の区間を探し、
+    /// 受け手が捕り損ねて球が後ろへ抜ける区間へ置き換える。受け手は置き換える送球の宛先の野手（その塁に実際に入った野手。
+    /// 中堅・右翼のフライの二塁への戻し送球なら遊撃手）で、宛先が無いときだけ <paramref name="receiver"/>（塁の担当）を使う
+    /// （issue #2359）。球が塁（の脇）を通る時刻は元の送球の到着時刻のまま＝判定の秒は変えない。判定イベント「エラー」を
+    /// その時刻に立てる（テロップ「エラー」と失策した野手の印）。その塁へ届く送球が無ければ（送球を描いていない場面）
+    /// 何もしない。表示専用・乱数不使用。
+    /// </summary>
     public static PlayTimeline AppendWildThrowAtBase(
         PlayTimeline timeline, FieldGeometry field, string baseName, FieldPosition receiver,
         ThrowScatterModel.Scatter? scatter, string runnerLabel)
@@ -69,6 +67,8 @@ public static partial class TimelineBuilder
         if (index < 0) return timeline;
 
         var throwSeg = timeline.Ball[index];
+        // 受け手はその送球の宛先の野手（塁名からの決め打ちだと、遊撃手がカバーした二塁で二塁手が捕り損ねる。issue #2359）
+        receiver = throwSeg.ToRole ?? receiver;
         var len = Math.Max(1e-6, Distance(throwSeg.From, basePoint));
         var dur = Math.Max(1e-3, throwSeg.T1 - throwSeg.T0);
         var speed = len / dur;
@@ -183,9 +183,13 @@ public static partial class TimelineBuilder
         // 抜けた球はその投手が拾う＝送球の後の「マウンドへ戻る」動きは使わない。脚は野手の速さの範囲。
         TimelinePoint? pickupPoint = null;
         double? pickupAt = null;
-        // 一塁への送球の後ろは捕手、ほかは投手がカバーに入る
+        // 一塁への送球の後ろは捕手、ほかは投手がカバーに入る。送球したのが投手自身（バントの封殺の送球）なら、
+        // 判定の回収役（ThrowRecovery.BackupRole: 二塁＝中堅手・三塁＝左翼手）が入る（issue #2359。投げた本人が
+        // 自分の悪送球のカバーへ走って拾う絵にしない）。本塁は回収役も投手＝カバー無し（捕手が追う）。
         var backupRole = baseName == "first" ? FieldPosition.Catcher : FieldPosition.Pitcher;
-        if (backupRole != receiver)
+        if (throwSeg.FromRole == backupRole)
+            backupRole = ThrowRecovery.BackupRole(baseName switch { "first" => 1, "second" => 2, "third" => 3, _ => 4 });
+        if (backupRole != receiver && backupRole != throwSeg.FromRole)
         {
             var restPoint = segs[^1].To;
             FielderMove? existing = null;
@@ -215,7 +219,7 @@ public static partial class TimelineBuilder
                 arriveAt = t0 + Distance(from, spot) / BackupRunMps;
                 moves.Add(new FielderMove { Role = backupRole, T0 = t0, T1 = arriveAt, To = spot, Task = FielderTask.Backup });
             }
-            // 抜けた球はカバーの投手の前へ転がって止まる（投手の横を抜けて先へ転がる絵にしない）。転がりの終わりだけ差し替える。
+            // 抜けた球はカバーの野手の前へ転がって止まる（カバーの横を抜けて先へ転がる絵にしない）。転がりの終わりだけ差し替える。
             var rollIndex = ball.FindLastIndex(x => ReferenceEquals(x, segs[^1]));
             if (rollIndex >= 0 && segs[^1].Kind == BallSegmentKind.Roll)
             {

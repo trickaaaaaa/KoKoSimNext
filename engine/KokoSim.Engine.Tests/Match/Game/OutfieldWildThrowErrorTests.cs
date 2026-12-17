@@ -5,6 +5,7 @@ using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Players;
+using KokoSim.Engine.Match.Timeline;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Match.Game;
@@ -109,6 +110,26 @@ public sealed class OutfieldWildThrowErrorTests
         Assert.Equal(FieldPosition.SecondBase, BaserunningModel.HomeThrowerRole(far, c));
         Assert.Equal(FieldPosition.RightField, BaserunningModel.HomeThrowerRole(near, c));
         Assert.Equal(FieldPosition.Shortstop, BaserunningModel.HomeThrowerRole(far with { FielderRole = FieldPosition.LeftField }, c));
+        // 中堅の打球は二塁手が中継に入る（絵の陣形と同じ。issue #2359 で遊撃手から直した）
+        Assert.Equal(FieldPosition.SecondBase, BaserunningModel.HomeThrowerRole(far with { FielderRole = FieldPosition.CenterField }, c));
+        // 呼び出し側が陣形の表から引いた中継役があれば、それに従う
+        Assert.Equal(FieldPosition.Shortstop,
+            BaserunningModel.HomeThrowerRole(far with { FielderRole = FieldPosition.CenterField, RelayRole = FieldPosition.Shortstop }, c));
+    }
+
+    [Theory]
+    [InlineData(-60.0, 80.0, FieldPosition.Shortstop)]   // 左翼寄り
+    [InlineData(0.0, 95.0, FieldPosition.SecondBase)]    // 中堅
+    [InlineData(5.0, 70.0, FieldPosition.SecondBase)]    // 中堅（左中間寄りだがゾーンは中堅）
+    [InlineData(60.0, 80.0, FieldPosition.SecondBase)]   // 右翼寄り
+    public void CutoffRoleAt_MatchesTheFormationTheTimelineDraws(double x, double z, FieldPosition expected)
+    {
+        // 判定（失策の帰属）と絵（陣形の Cutoff）は同じ表・同じ点で中継役を引く（issue #2359）
+        Assert.Equal(expected, FormationTable.Default.CutoffRoleAt(x, z, runnersOn: true));
+        var yaml = KokoSim.Config.FormationsLoader.LoadFromFile(KokoSim.Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("defensive-formations.yaml"));
+        Assert.Equal(expected, yaml.CutoffRoleAt(x, z, runnersOn: true));
+        // 内野の打球には中継が無い
+        Assert.Null(FormationTable.Default.CutoffRoleAt(5.0, 30.0, runnersOn: true));
     }
 
     [Fact]

@@ -105,7 +105,7 @@ public static class ForcedInfieldLineOutBall
         ForcedOutcome kind, FieldGeometry field, Aerodynamics aero,
         IReadOnlyList<Fielder> fielders, FieldingCoefficients coeff)
     {
-        if (kind != ForcedOutcome.InfieldLineOut) return null;
+        if (kind is not (ForcedOutcome.InfieldLineOut or ForcedOutcome.WildReturnThrow)) return null;
         var probe = coeff with { ErrorBaseProb = 0.0, IrregularBounceProb = 0.0, FlyErrorBaseProb = 0.0 };
         // 野手がほとんど動かずに捕る（正面のライナー）打球を選ぶ＝捕った後の体の動きを見るのに、走り込みの動きが混ざらない
         BattedBall? best = null;

@@ -140,7 +140,7 @@ public enum ForcedOutcome
     /// <summary>右前への単打（<see cref="ThroughInfieldRight"/> と同じ打球）で一塁走者を三塁へ送り、三塁への送球が必ず悪送球になる（issue #2327 の絵の撮影用）。</summary>
     WildThrowThird,
     /// <summary>
-    /// 一塁走者のいる場面で二塁手の正面のゴロ（<see cref="SlowHandleGrounder"/> と同じ打球）を併殺にいき、二塁→一塁の転送が必ず
+    /// 一塁走者のいる場面で遊撃手の正面の速いゴロ（6-4-3）を併殺にいき、二塁→一塁の転送が必ず
     /// 悪送球になる（issue #2327 A2 の絵の撮影用）。併殺を狙うかは試合の判定のまま。
     /// </summary>
     WildPivotDoublePlay,
@@ -149,6 +149,12 @@ public enum ForcedOutcome
     /// 狙い方に、封殺の送球の悪送球の確率を 1 に寄せる。
     /// </summary>
     WildBuntForce,
+    /// <summary>
+    /// 走者が投球と同時に走り（盗塁の企図。走者一塁なら二盗・走者二塁だけなら三盗）、打球は内野手が捕るライナー
+    /// （<see cref="InfieldLineOut"/> と同じ打球）。飛び出した走者への戻し送球が必ず悪送球になり、走者は次の塁へ進む
+    /// （issue #2327 A2/A3 の絵の撮影用・issue #2359）。
+    /// </summary>
+    WildReturnThrow,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>
@@ -230,7 +236,7 @@ public static class ForcedOutcomes
 
     /// <summary>盗塁企図そのものを起こす種別か（走者一塁・二塁空きが前提）。</summary>
     public static bool ForcesStealAttempt(this ForcedOutcome f)
-        => f is ForcedOutcome.StealSuccess or ForcedOutcome.StealCaught or ForcedOutcome.DoubleSteal;
+        => f is ForcedOutcome.StealSuccess or ForcedOutcome.StealCaught or ForcedOutcome.DoubleSteal or ForcedOutcome.WildReturnThrow;
 
     /// <summary>
     /// 稀プレーのゲート確率を1.0へ寄せた1打席ぶんの走塁係数を作る。抽選自体は残るので
@@ -279,6 +285,7 @@ public static class ForcedOutcomes
             RelayThrowErrorBaseProb = 1.0, WildThrowOnSafeHomeRaceProb = 1.0, RelayThrowErrorAccuracySlope = 0.0, WildThrowScatterSigmaM = 200.0,
         },
         ForcedOutcome.WildPivotDoublePlay => c with { DoublePlayPivotThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 },
+        ForcedOutcome.WildReturnThrow => c with { DoubledOffThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 },
         ForcedOutcome.WildBuntForce => Apply(c, ForcedOutcome.BuntForceOutAtSecond) with
         {
             BuntForceThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0,

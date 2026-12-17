@@ -1092,7 +1092,7 @@ public static class GameEngine
                                or Debugging.ForcedOutcome.VerySlowHandleGrounder or Debugging.ForcedOutcome.InfieldLineOut
                                or Debugging.ForcedOutcome.RecoveredWildThrowGrounder
                                or Debugging.ForcedOutcome.WildThrowHome or Debugging.ForcedOutcome.WildThrowThird
-                               or Debugging.ForcedOutcome.WildPivotDoublePlay
+                               or Debugging.ForcedOutcome.WildPivotDoublePlay or Debugging.ForcedOutcome.WildReturnThrow
                     ? built with { ForcedFoul = force }
                     : built;
             }
@@ -1313,6 +1313,7 @@ public static class GameEngine
                 }
                 // 三盗の強制（issue #1790 の撮影用）: 走者二塁のみ（一塁・三塁が空き）の StealSuccess/StealCaught だけ三盗を起こす。
                 else if (forcedThisPa && force is Debugging.ForcedOutcome.StealSuccess or Debugging.ForcedOutcome.StealCaught
+                        or Debugging.ForcedOutcome.WildReturnThrow
                     && session.PitchCount == 0 && bases.First is null && bases.Second is not null && bases.Third is null)
                 {
                     stealAttempt ??= StartType.Normal;
@@ -1395,6 +1396,7 @@ public static class GameEngine
                     var pitchout = StealReadModel.RollPitchout(
                         bases.First, defense.Catcher, currentPitcher, stealStart, paBaserunning, rng, defense.ReadMultiplier)
                         && StealReadModel.CanPitchout(session.Balls)
+                        && !(forcedThisPa && force == Debugging.ForcedOutcome.WildReturnThrow)   // 撮影用: 初球を打たせる（抽選は引く）
                         || manualPitchout;   // プレイヤーのウエスト（抽選は上で必ず引く＝乱数順は不変）
                     pitchoutThisPitch = pitchout;
                     // 強制発動（F4）は抽選をスキップして成否を固定する。ここだけ乱数の消費順が変わるが、
@@ -1491,6 +1493,8 @@ public static class GameEngine
                     var pitchout = StealReadModel.RollPitchout(
                         bases.Second, defense.Catcher, currentPitcher, thirdStart, paBaserunning, rng, defense.ReadMultiplier)
                         && StealReadModel.CanPitchout(session.Balls)
+                        // 撮影用の戻し送球の悪送球（issue #2359）は初球のライナーを打たせる＝外さない（抽選は上で必ず引く）
+                        && !(forcedThisPa && force == Debugging.ForcedOutcome.WildReturnThrow)
                         || manualPitchout;   // プレイヤーのウエスト（抽選は上で必ず引く＝乱数順は不変）
                     pitchoutThisPitch = pitchout;
                     // 送球の逸れ（issue #841）の受け手＝三塁カバーの三塁手（BuildSteal の三盗送球と同じ約束）。
@@ -2289,7 +2293,11 @@ public static class GameEngine
                     FlyRead: fp is { IsFly: true, FoulFly: false, CatchMarginSeconds: { } catchMargin }
                         ? new FlyReadSituation(new Vector3D(fp.LandingX, 0, fp.LandingZ), fp.HangTimeSeconds, catchMargin)
                         : null,
-                    SelfForceSprintSpeedMps: selfForceSprintSpeedMps);
+                    SelfForceSprintSpeedMps: selfForceSprintSpeedMps,
+                    // 中継に入る野手（issue #2359）。絵の陣形と同じ表・同じ処理点で引く＝中継の悪送球の失策が、
+                    // 絵で中継に入った野手に付く。本塁へ送球がある打席は必ず走者がいる（runnersOn: true）。
+                    RelayRole: (ctx.Formations ?? Timeline.FormationTable.Default)
+                        .CutoffRoleAt(fp.FieldedX ?? fp.LandingX, fp.FieldedZ ?? fp.LandingZ, runnersOn: true));
             }
 
             // 打席前の走者（野選の責任投手・打点に使う）。この後 ApplyDetailed が bases を書き換えるため先に控える。
@@ -2592,8 +2600,9 @@ public static class GameEngine
                 // 既に描いている＝ここでもう1本描くと、同じ瞬間に2本の球が本塁へ向かう（issue #830 で表に出た）
                 var selfForceAtHome = runnerMoves.Any(m => m.SelfForceDoublePlayLead && m.ToBase == 4 && m.Out);
                 homeThrowAdded |= selfForceAtHome;
-                // 戻し送球の悪送球で還った三塁走者（issue #2327 A3）: 送球は三塁へ行った（AppendDoubledOffThrow が描く）＝本塁への返球は描かない。
-                homeThrowAdded |= runnerMoves.Any(m => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null && m.ToBase >= 4);
+                // 戻し送球が抜けた打席（issue #2327 A3）: 送球は戻った走者の塁へ行った（AppendDoubledOffThrow が描く）＝本塁への
+                // 返球は描かない。抜けた走者自身が還った場合だけでなく、別の走者がタッチアップで還った場合も（issue #2359）。
+                homeThrowAdded |= runnerMoves.Any(m => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null);
                 if (res.Play is { FielderThrowSpeedMps: not null } bhPlay && !selfForceAtHome && !homeThrowAdded)
                 {
                     var (outAtHome, safeAtHome) = FindHomeArrivals(timeline, runnerMoves);
@@ -2716,7 +2725,8 @@ public static class GameEngine
                 }
 
                 // 本塁・三塁への悪送球（issue #2327）: 判定で逸れた送球を、受け手が捕り損ねて後ろへ抜ける絵に描き替え、
-                // 「エラー」の判定を立てる。受け手は塁の担当（本塁＝捕手・三塁＝三塁手）。表示専用・乱数不使用。
+                // 「エラー」の判定を立てる。受け手は絵の送球の宛先の野手（issue #2359）で、下の対応は宛先が無いときの
+                // 塁の担当（本塁＝捕手・三塁＝三塁手）。表示専用・乱数不使用。
                 foreach (var wildMove in runnerMoves)
                 {
                     if (wildMove.WildThrowBy is null) continue;
@@ -2737,7 +2747,9 @@ public static class GameEngine
                     };
                     timeline = Match.Timeline.TimelineBuilder.AppendWildThrowAtBase(
                         timeline, ctx.Field, wildBase, wildReceiver,
-                        wildMove.ThrowScatter, wildMove.FromBase == 0 ? "打" : $"走{wildMove.FromBase}");
+                        wildMove.ThrowScatter,
+                        Match.Timeline.TimelineBuilder.RunnerLabelOf(runnerMoves, wildMove.Runner)
+                            ?? (wildMove.FromBase == 0 ? "打" : $"走{wildMove.FromBase}"));
                 }
 
                 // 外野への単打で一塁に止まる打者走者は、一塁を回って返球が内野へ戻ったら一塁へ戻る（issue #1765）。
