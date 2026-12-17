@@ -94,6 +94,56 @@ public sealed class ReturnThrowWildTests
     }
 
     [Fact]
+    public void WildReturn_RunnersBehindAlsoMoveUpOneBase()
+    {
+        // 判断事項③A「その塁の走者と後ろの走者が1つずつ」（issue #2360）: 三塁走者への戻し送球が抜けたら、
+        // 三塁走者は生還し、二塁・一塁の走者も1つずつ進む（後ろの走者は送球に関係なく塁に居た）。
+        var rng = new Xoshiro256Random(36);
+        for (var i = 0; i < 100; i++)
+        {
+            var r1 = new Player { Name = "R1", Speed = 40 };
+            var r2 = new Player { Name = "R2", Speed = 40 };
+            var r3 = new Player { Name = "R3", Speed = 40 };
+            var bases = new BaseState { First = r1, Second = r2, Third = r3 };
+            var (runs, extraOuts, _, _, _, moves) = BaserunningModel.ApplyDetailed(
+                bases, PlateAppearanceResult.InPlayOut, new Player(), 0, AlwaysWild, rng,
+                collectMoves: true, ShallowFly(), r3StealBreak: true);
+            var w = Assert.Single(moves, m => ReferenceEquals(m.Runner, r3) && m.WildThrowBy is not null);
+            Assert.Equal((3, 4), (w.FromBase, w.ToBase));
+            Assert.Equal(1, runs);
+            Assert.Equal(0, extraOuts);
+            Assert.Same(r2, bases.Third);
+            Assert.Same(r1, bases.Second);
+            Assert.Null(bases.First);
+            // 後ろの走者の move は押し上げの印つき（悪送球が無かった場合の塁＝元の塁）
+            var m2 = Assert.Single(moves, m => ReferenceEquals(m.Runner, r2));
+            Assert.True(m2.PushedByThrowError);
+            Assert.Equal(2, m2.WithoutErrorBase);
+            var m1 = Assert.Single(moves, m => ReferenceEquals(m.Runner, r1));
+            Assert.Equal(1, m1.WithoutErrorBase);
+        }
+    }
+
+    [Fact]
+    public void WildReturn_RunnersBehind_SameBasesWithoutCollectingMoves()
+    {
+        // 走者の動きを集めない呼び出し（統計の試合）でも、塁は同じに進む
+        var a = new Xoshiro256Random(37);
+        var b = new Xoshiro256Random(37);
+        for (var i = 0; i < 50; i++)
+        {
+            Player r1 = new() { Name = "R1", Speed = 40 }, r2 = new() { Name = "R2", Speed = 40 }, r3 = new() { Name = "R3", Speed = 40 };
+            var withMoves = new BaseState { First = r1, Second = r2, Third = r3 };
+            var without = new BaseState { First = r1, Second = r2, Third = r3 };
+            BaserunningModel.ApplyDetailed(withMoves, PlateAppearanceResult.InPlayOut, new Player(), 0, AlwaysWild, a,
+                collectMoves: true, ShallowFly(), r3StealBreak: true);
+            BaserunningModel.ApplyDetailed(without, PlateAppearanceResult.InPlayOut, new Player(), 0, AlwaysWild, b,
+                collectMoves: false, ShallowFly(), r3StealBreak: true);
+            Assert.Equal((withMoves.First, withMoves.Second, withMoves.Third), (without.First, without.Second, without.Third));
+        }
+    }
+
+    [Fact]
     public void NoWildReturn_WhenProbabilityIsZero()
     {
         var c = new BaserunningCoefficients { DoubledOffThrowErrorBaseProb = 0.0 };

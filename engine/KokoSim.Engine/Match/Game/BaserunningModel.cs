@@ -279,7 +279,12 @@ public static class BaserunningModel
 
             case PlateAppearanceResult.InPlayOut:
             {
-                var (runs, outs, homeOuts, batterSafeOnFc) = ApplyInPlayOut(bases, batter, r1, r2, r3, currentOuts, coeff, rng, mv, home, r1Start, r1StealBreak, r2StealBreak, r3StealBreak, flyReads);
+                var returnWild = new ReturnWild();
+                var (runs, outs, homeOuts, batterSafeOnFc) = ApplyInPlayOut(bases, batter, r1, r2, r3, currentOuts, coeff, rng, mv, home, r1Start, r1StealBreak, r2StealBreak, r3StealBreak, flyReads, returnWild);
+                // 戻し送球の悪送球（issue #2360・判断事項③A）: 抜けた走者より後ろの走者も1つずつ進む。フライの走塁（タッチアップ等）を
+                // 全部解いた後に押し上げる＝途中で塁を動かして後段の判断と食い違わない（安打の悪送球と同じ形）。
+                PushRunnersBehindReturnWild(bases, returnWild, currentOuts + outs + (batterSafeOnFc ? 0 : 1),
+                    home?.Situation.BallFieldedAtSeconds ?? 0.0, mv);
                 return (runs, outs, (homeOuts, 0), batterSafeOnFc, false, Moves(mv)); // 凡打の塁上憤死は本塁のみ
             }
 
@@ -735,7 +740,9 @@ public static class BaserunningModel
                     var race3 = HomePlayResolver.ResolveRace(r1, 1, h3.Situation, h3.Field, coeff, third3, rng, d1Third);
                     // 三塁への悪送球（issue #2327）: 勝負に使った同じ1本の逸れで決める（乱数を足さない）。逸れたら走者は三塁に生き、
                     // 末尾で残る走者と打者を1つずつ押し上げる（判断事項③A）。失策は送球した外野手へ。
-                    if (race3.Scatter is { } sc3 && currentOuts + extraOuts < 3
+                    // 失策出塁の打席（onHit: false）では引かない（issue #2360）: 打球の処理の失策に、同じ野手の三塁への悪送球が
+                    // 重なって失策が2つ付く。判定は引き済みの逸れを見るだけ＝外しても乱数の順番は変わらない。
+                    if (onHit && race3.Scatter is { } sc3 && currentOuts + extraOuts < 3
                         && HomePlayResolver.IsWildThrow(h3.Situation.ThrowerThrowAccuracy, coeff.ThirdThrowErrorBaseProb, coeff.RelayThrowErrorAccuracySlope, sc3))
                     {
                         thirdWildThrowOccurred = true; outThrowUsed = true;
@@ -1022,7 +1029,7 @@ public static class BaserunningModel
         BaseState bases, Player batter, Player? r1, Player? r2, Player? r3, int currentOuts,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, HomePlayContext? home = null,
         StartType r1Start = StartType.Normal, bool r1StealBreak = false,
-        bool r2StealBreak = false, bool r3StealBreak = false, FlyReads? reads = null)
+        bool r2StealBreak = false, bool r3StealBreak = false, FlyReads? reads = null, ReturnWild? returnWild = null)
     {
         if (currentOuts >= 2) return (0, 0, 0, false); // この凡打が3アウト目。進塁なし。
 
@@ -1117,7 +1124,7 @@ public static class BaserunningModel
         // 捕球後に塁へ戻る勝負（飛び出し・ハーフウェー）は、守備が1球を1か所へ投げる＝最初に勝負になった1人だけ（#1130）。
         // 打者のアウトと合わせて3アウトに達したら、それ以上は勝負しない（4つ目のアウトを作らない）。
         var returnThrowUsed = false;
-        var returnWildRuns = 0; // 戻し送球の悪送球で三塁走者が還った得点（issue #2327 A3）
+        returnWild ??= new ReturnWild(); // 戻し送球の悪送球（issue #2327 A3・#2360）: 三塁走者が還った得点と、抜けた走者
         bool CanContestReturn() => !returnThrowUsed && currentOuts + 1 + extraOuts < 3;
         // 捕った野手がその塁を守る本人（一塁手が一塁走者の塁・三塁手が三塁走者の塁）なら、送球する相手がいない＝勝負にしない。
         bool CatcherOwnsBase(int baseNo) => home?.FielderRole is { } fr
@@ -1190,7 +1197,7 @@ public static class BaserunningModel
             && home is { IsFly: true } hfly1)
         {
             r1RacedBack = true;
-            if (ResolveHalfwayReturn(bases, r1, 1, half1.HoldLeadM, hfly1, coeff, rng, mv, ref extraOuts, CanContestReturn() && !CatcherOwnsBase(1), ref returnThrowUsed, ref returnWildRuns)) r1 = null;
+            if (ResolveHalfwayReturn(bases, r1, 1, half1.HoldLeadM, hfly1, coeff, rng, mv, ref extraOuts, CanContestReturn() && !CatcherOwnsBase(1), ref returnThrowUsed, returnWild)) r1 = null;
         }
         var r2RacedBack = false;
         var r3RacedBack = false;
@@ -1203,13 +1210,13 @@ public static class BaserunningModel
             {
                 returnThrowUsed = true;
                 var extraLead2 = r2StealBreak ? coeff.StealBreakExtraLeadM : 0.0;
-                if (ResolveStealBreakReturn(bases, r2, 2, liner2, coeff, rng, mv, ref extraOuts, ref returnWildRuns, extraLead2)) r2 = null;
+                if (ResolveStealBreakReturn(bases, r2, 2, liner2, coeff, rng, mv, ref extraOuts, returnWild, extraLead2)) r2 = null;
             }
         }
         else if (r2 is not null && reads?.At(2) is { Start: FlyRunnerStart.Halfway } half2 && home is { IsFly: true } hfly2)
         {
             r2RacedBack = true;
-            if (ResolveHalfwayReturn(bases, r2, 2, half2.HoldLeadM, hfly2, coeff, rng, mv, ref extraOuts, CanContestReturn(), ref returnThrowUsed, ref returnWildRuns)) r2 = null;
+            if (ResolveHalfwayReturn(bases, r2, 2, half2.HoldLeadM, hfly2, coeff, rng, mv, ref extraOuts, CanContestReturn(), ref returnThrowUsed, returnWild)) r2 = null;
         }
         if (r3 is not null && home is { IsFly: true } liner3
             && (r3StealBreak || reads?.At(3) is { Start: FlyRunnerStart.Go }))
@@ -1219,7 +1226,7 @@ public static class BaserunningModel
             {
                 returnThrowUsed = true;
                 var extraLead3 = r3StealBreak ? coeff.StealBreakExtraLeadM : 0.0;
-                if (ResolveStealBreakReturn(bases, r3, 3, liner3, coeff, rng, mv, ref extraOuts, ref returnWildRuns, extraLead3)) r3 = null;
+                if (ResolveStealBreakReturn(bases, r3, 3, liner3, coeff, rng, mv, ref extraOuts, returnWild, extraLead3)) r3 = null;
             }
         }
 
@@ -1240,10 +1247,10 @@ public static class BaserunningModel
                     bases.Third = null;
                 }
             }
-            return (timePlayRuns + returnWildRuns, extraOuts, homeOuts, batterSafeOnFc);
+            return (timePlayRuns + returnWild.Runs, extraOuts, homeOuts, batterSafeOnFc);
         }
 
-        var runs = returnWildRuns;
+        var runs = returnWild.Runs;
         // 3塁走者の生還。内野ゴロ(併殺なし)は守備深さ駆動の本塁レース（G1, 設計書12 §4/§5。通常守備も
         // issue #1788 で物理レース化＝下のC分岐）、フライ(犠飛)は捕球時刻起点のタッチアップ物理レース
         // （Issue #90, 設計書12 §3.5）。home無し（単体テスト等）・併殺成立後だが打者の一塁到達時刻が無い
@@ -1703,7 +1710,7 @@ public static class BaserunningModel
     /// </summary>
     private static bool ResolveStealBreakReturn(
         BaseState bases, Player runner, int baseNo, HomePlayContext liner,
-        BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, ref int extraOuts, ref int wildRuns,
+        BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, ref int extraOuts, ReturnWild wild,
         double? extraLeadM = null)
     {
         var catchAt = liner.Situation.BallFieldedAtSeconds;
@@ -1724,7 +1731,7 @@ public static class BaserunningModel
             { CloseCall = closeCall, DoubledOffThrowArriveSeconds = throwArrive, DoubledOffLeadM = leadM, DoubledOffMaxLeadM = maxLeadM, ThrowScatter = scatter };
         if (HomePlayResolver.IsWildThrow(liner.Situation.ThrowerThrowAccuracy, coeff.DoubledOffThrowErrorBaseProb,
                 coeff.RelayThrowErrorAccuracySlope, scatter))
-            return ApplyReturnThrowWild(bases, runner, baseNo, move, liner.FielderRole, mv, ref wildRuns);
+            return ApplyReturnThrowWild(bases, runner, baseNo, move, liner.FielderRole, mv, wild);
         mv?.Add(move);
         if (!doubledOff) return false;
         extraOuts++;
@@ -1741,7 +1748,7 @@ public static class BaserunningModel
     /// </summary>
     private static bool ApplyReturnThrowWild(
         BaseState bases, Player runner, int baseNo, RunnerMove move, Field.FieldPosition? thrower,
-        List<RunnerMove>? mv, ref int wildRuns)
+        List<RunnerMove>? mv, ReturnWild wild)
     {
         var nextFree = baseNo switch { 1 => bases.Second is null, 2 => bases.Third is null, _ => true };
         if (!nextFree || thrower is null)
@@ -1753,11 +1760,62 @@ public static class BaserunningModel
         {
             case 1: bases.First = null; bases.Second = runner; break;
             case 2: bases.Second = null; bases.Third = runner; break;
-            default: bases.Third = null; wildRuns++; break;
+            default: bases.Third = null; wild.Runs++; break;
         }
         mv?.Add(move with { ToBase = baseNo + 1, Out = false, CloseCall = false, WildThrowBy = thrower });
+        wild.Runner = runner;
+        wild.FromBase = baseNo;
+        wild.ArriveSeconds = move.DoubledOffThrowArriveSeconds ?? 0.0;
         return true;
     }
+
+    /// <summary>戻し送球の悪送球の受け渡し（issue #2327 A3・#2360）。三塁走者が還った得点と、抜けた走者・その塁・送球が塁に着いた時刻[s]。</summary>
+    internal sealed class ReturnWild
+    {
+        public int Runs;
+        public Player? Runner;
+        public int FromBase;
+        public double ArriveSeconds;
+    }
+
+    /// <summary>
+    /// 戻し送球が抜けたとき、抜けた走者より後ろの走者を1つずつ進める（issue #2360・判断事項③A「その塁の走者と後ろの走者が1つずつ」）。
+    /// 前の塁から順に、次の塁が空いていれば進める。乱数は引かない。3アウトなら何もしない。後ろの走者は本塁まで進まない（得点は増えない）。
+    /// 絵: 戻る勝負の move（ハーフウェー）を持つ走者はその move を「戻ってから次の塁へ」に変え、持たない走者は
+    /// 戻し送球が塁に着いて抜けたのを見てから次の塁へ出る move を足す。
+    /// </summary>
+    private static void PushRunnersBehindReturnWild(
+        BaseState bases, ReturnWild wild, int totalOuts, double catchAtSeconds, List<RunnerMove>? mv)
+    {
+        if (wild.Runner is null || totalOuts >= 3) return;
+        for (var b = wild.FromBase - 1; b >= 1; b--)
+        {
+            var runner = b == 2 ? bases.Second : bases.First;
+            var nextFree = b == 2 ? bases.Third is null : bases.Second is null;
+            if (runner is null || !nextFree) continue;
+            if (b == 2) { bases.Second = null; bases.Third = runner; }
+            else { bases.First = null; bases.Second = runner; }
+            if (mv is null) continue;
+            var i = mv.FindLastIndex(m => ReferenceEquals(m.Runner, runner) && m.FromBase == b && m.ToBase == b && !m.Out);
+            if (i >= 0)
+                mv[i] = mv[i] with
+                {
+                    ToBase = b + 1, PushedByThrowError = true,
+                    DoubledOffThrowArriveSeconds = mv[i].DoubledOffThrowArriveSeconds ?? wild.ArriveSeconds,
+                };
+            else
+                mv.Add(new RunnerMove(runner, b, b + 1, false)
+                {
+                    PushedByThrowError = true,
+                    // 塁で待ち、抜けたのを見てから出る（タッチアップの時計＝捕球起点に足す追加の遅れ）
+                    TagUpCatchAtSeconds = catchAtSeconds,
+                    ExtraStartDelaySeconds = Math.Max(0.0, wild.ArriveSeconds + ReturnWildGoAfterSeconds - catchAtSeconds),
+                });
+        }
+    }
+
+    /// <summary>戻し送球が塁に着いてから、抜けたのを見て後ろの走者が次の塁へ出るまでの秒（表示の都合・判定は塁を動かすだけ）。</summary>
+    private const double ReturnWildGoAfterSeconds = 0.4;
 
     /// <summary>
     /// ハーフウェーで待った走者が、フライを捕られて元の塁へ戻る勝負（issue #1130）。距離は捕球の時点で走者が
@@ -1769,7 +1827,7 @@ public static class BaserunningModel
     private static bool ResolveHalfwayReturn(
         BaseState bases, Player runner, int baseNo, double holdLeadM, HomePlayContext fly,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, ref int extraOuts,
-        bool canContest, ref bool returnThrowUsed, ref int wildRuns)
+        bool canContest, ref bool returnThrowUsed, ReturnWild wild)
     {
         var catchAt = fly.Situation.BallFieldedAtSeconds;
         var basePoint = baseNo switch { 1 => fly.Field.FirstBase, 2 => fly.Field.SecondBase, _ => fly.Field.ThirdBase };
@@ -1798,7 +1856,7 @@ public static class BaserunningModel
         };
         if (HomePlayResolver.IsWildThrow(fly.Situation.ThrowerThrowAccuracy, coeff.DoubledOffThrowErrorBaseProb,
                 coeff.RelayThrowErrorAccuracySlope, scatter))
-            return ApplyReturnThrowWild(bases, runner, baseNo, move, fly.FielderRole, mv, ref wildRuns);
+            return ApplyReturnThrowWild(bases, runner, baseNo, move, fly.FielderRole, mv, wild);
         mv?.Add(move);
         if (!doubledOff) return false;
         extraOuts++;

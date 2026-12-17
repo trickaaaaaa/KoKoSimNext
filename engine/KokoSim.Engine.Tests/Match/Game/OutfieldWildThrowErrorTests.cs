@@ -57,6 +57,26 @@ public sealed class OutfieldWildThrowErrorTests
     }
 
     [Fact]
+    public void ReachedOnError_NeverAddsAWildThrowToThird()
+    {
+        // 失策出塁の打席では、打球の処理の失策に三塁への悪送球を重ねない（issue #2360。同じ野手に失策が2つ付いていた）
+        var c = new BaserunningCoefficients { ThirdThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 };
+        var rng = new Xoshiro256Random(11);
+        var toThird = 0;
+        for (var i = 0; i < 300; i++)
+        {
+            var r1 = new Player { Name = "R1" };
+            var bases = new BaseState { First = r1 };
+            var (_, _, _, _, _, moves) = BaserunningModel.ApplyDetailed(
+                bases, PlateAppearanceResult.ReachedOnError, new Player { Name = "B" }, 0, c, rng, collectMoves: true,
+                Context(FieldPosition.LeftField, distanceM: 75, fieldedAt: 3.0, arm: 40));
+            if (moves.Any(m => ReferenceEquals(m.Runner, r1) && m.ToBase >= 3)) toThird++;
+            Assert.DoesNotContain(moves, m => m.WildThrowBy is not null);
+        }
+        Assert.True(toThird > 0, "失策出塁で一塁走者が三塁を狙う場面が無い（探索を広げる）");
+    }
+
+    [Fact]
     public void NoWildThrow_WhenProbabilityIsZero_KeepsOldResult()
     {
         var c = new BaserunningCoefficients { ThirdThrowErrorBaseProb = 0.0, RelayThrowErrorBaseProb = 0.0 };
