@@ -91,8 +91,8 @@ namespace KokoSim.Unity.Shell
                     {
                         Progression = live.Progression,
                         ManagerIsAway = live.ManagerIsAway,
-                        AwayName = live.ManagerIsAway ? NationService.ManagerSchoolName : live.OpponentName,
-                        HomeName = live.ManagerIsAway ? live.OpponentName : NationService.ManagerSchoolName,
+                        AwayName = live.ManagerIsAway ? NationService.ManagerSchoolDisplayName : live.OpponentName,
+                        HomeName = live.ManagerIsAway ? live.OpponentName : NationService.ManagerSchoolDisplayName,
                         AwayColors = live.ManagerIsAway
                             ? ManagerColors() : OpponentColorsOf(live.OpponentId),
                         HomeColors = live.ManagerIsAway
@@ -140,7 +140,7 @@ namespace KokoSim.Unity.Shell
             }
 
             var live = outcome.Live;
-            var ownName = NationService.ManagerSchoolName;
+            var ownName = NationService.ManagerSchoolDisplayName;
             var opponentId = session.PracticeOpponent?.Id ?? -1;
             MatchLiveController.Pending = new MatchLiveController.LiveMatchRequest
             {

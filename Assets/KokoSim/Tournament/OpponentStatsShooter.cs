@@ -104,7 +104,7 @@ namespace KokoSim.Unity.Tournament
             yield return CaptureDoc(doc, "02-detail-opponent-bench");
 
             // 自校の校別詳細（自校ストア側から引けているか＝校IDの振り分けの逆側）。
-            ctrl.ShowSchoolDetail(NationService.ManagerSchoolName);
+            ctrl.ShowSchoolDetail(NationService.ManagerSchoolDisplayName);
             yield return null;
             if (scroll != null) scroll.scrollOffset = Vector2.zero;
             yield return null; yield return null;
@@ -128,8 +128,8 @@ namespace KokoSim.Unity.Tournament
             {
                 Progression = live.Progression,
                 ManagerIsAway = live.ManagerIsAway,
-                AwayName = live.ManagerIsAway ? NationService.ManagerSchoolName : live.OpponentName,
-                HomeName = live.ManagerIsAway ? live.OpponentName : NationService.ManagerSchoolName,
+                AwayName = live.ManagerIsAway ? NationService.ManagerSchoolDisplayName : live.OpponentName,
+                HomeName = live.ManagerIsAway ? live.OpponentName : NationService.ManagerSchoolDisplayName,
                 AwaySchoolId = live.ManagerIsAway ? NationService.ManagerSchoolId : live.OpponentId,
                 HomeSchoolId = live.ManagerIsAway ? live.OpponentId : NationService.ManagerSchoolId,
                 ManagerTacticalSense = ManagerService.TacticalSenseForAi,
@@ -175,7 +175,7 @@ namespace KokoSim.Unity.Tournament
             var manager = new School
             {
                 Id = NationService.ManagerSchoolId,
-                Name = NationService.ManagerSchoolName,
+                Name = NationService.ManagerSchoolDisplayName,
                 PrefectureId = PrefectureId,
                 Strength = TeamOverall.Of(roster),
             };

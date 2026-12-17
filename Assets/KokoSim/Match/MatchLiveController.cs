@@ -1140,12 +1140,18 @@ namespace KokoSim.Unity.Match
 
         // 列見出し（左=自校 / 右=相手校）。監督が先攻(away)か後攻(home)かで名前を割り当て、
         // 校名の横のチップに先攻/後攻を書く（issue #1193）。
+        /// <summary>
+        /// 列見出しの校名が長い（9字以上＝幹8字の「〜高校」は10字）なら小さい字で出す（issue #2348）。
+        /// 21px・字間0.08em では9字目から欄（約200px）を越えて切れる。
+        /// </summary>
+        private static bool IsLongTitle(string name) => (name?.Length ?? 0) >= 9;
+
         private void SetColumnTitles()
         {
             var own = _managerIsAway ? _awayDisp : _homeDisp;
             var opp = _managerIsAway ? _homeDisp : _awayDisp;
-            if (_leftTeam != null) _leftTeam.text = own;
-            if (_rightTeam != null) _rightTeam.text = opp;
+            if (_leftTeam != null) { _leftTeam.text = own; _leftTeam.EnableInClassList("mside-head__title--long", IsLongTitle(own)); }
+            if (_rightTeam != null) { _rightTeam.text = opp; _rightTeam.EnableInClassList("mside-head__title--long", IsLongTitle(opp)); }
             var ownSide = _root?.Q<Label>("left-side-text");
             var oppSide = _root?.Q<Label>("right-side-text");
             if (ownSide != null) ownSide.text = _managerIsAway ? "先攻" : "後攻";

@@ -608,7 +608,7 @@ namespace KokoSim.Unity.Lineup
                 DhSlot: _usesDh ? DhSlot : -1,
                 StartingPitcher: _usesDh && _spIdx >= 0 ? _roster[_spIdx] : null,
                 Reserves: reserves,
-                Name: KokoSim.Unity.Shell.NationService.ManagerSchoolName);
+                Name: KokoSim.Unity.Shell.NationService.ManagerSchoolDisplayName);
         }
 
         // ── View 構築 ──

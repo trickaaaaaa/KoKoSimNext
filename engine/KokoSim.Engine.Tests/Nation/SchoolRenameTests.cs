@@ -71,6 +71,22 @@ public sealed class SchoolRenameTests
     }
 
     [Fact]
+    public void FullAndStem_GiveSameShapeFromStemOrFullName()
+    {
+        // 自校は幹（「水浜商工」）、AI校は「〜高校」込みで持つ（issue #641）。表示（Full）と左上の HUD（Stem）は
+        // どちらから通しても同じ形になる（issue #2348）。
+        Assert.Equal("水浜商工高校", SchoolNames.Full("水浜商工"));
+        Assert.Equal("水浜商工高校", SchoolNames.Full("水浜商工高校"));
+        Assert.Equal("水浜商工", SchoolNames.Stem("水浜商工"));
+        Assert.Equal("水浜商工", SchoolNames.Stem("水浜商工高校"));
+        // 往復しても変わらない
+        Assert.Equal("水浜商工高校", SchoolNames.Full(SchoolNames.Stem("水浜商工高校")));
+        Assert.Equal("水浜商工", SchoolNames.Stem(SchoolNames.Full("水浜商工")));
+        // 「高校」だけの名前は幹を空にしない
+        Assert.Equal("高校", SchoolNames.Stem("高校"));
+    }
+
+    [Fact]
     public void IsGeneratedStemTaken_ComparesGeneratedNamesNotRenames()
     {
         var schools = MakePrefecture(100, 3);

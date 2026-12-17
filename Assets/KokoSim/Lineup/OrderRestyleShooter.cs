@@ -147,7 +147,7 @@ namespace KokoSim.Unity.Lineup
             var manager = new School
             {
                 Id = -1,
-                Name = NationService.ManagerSchoolName,
+                Name = NationService.ManagerSchoolDisplayName,
                 PrefectureId = PrefectureId,
                 Strength = TeamOverall.Of(roster),
             };

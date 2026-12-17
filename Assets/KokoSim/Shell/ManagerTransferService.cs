@@ -102,7 +102,7 @@ namespace KokoSim.Unity.Shell
                 {
                     SchoolId = null,
                     IsStay = true,
-                    SchoolName = NationService.ManagerSchoolName,
+                    SchoolName = NationService.ManagerSchoolDisplayName,
                     PrefectureName = NationService.PrefectureName(NationService.PrefectureId),
                     Strength = self.Strength,
                     TierLetter = Tiers.FromDisplayed(self.Strength).ToString(),

@@ -1438,7 +1438,7 @@ namespace KokoSim.Unity.Home
             // 大会期間だけ実カレンダーで数える（書式は GameSession.DateSuffix が単一ソース）。
             view.WeekSuffix = s.DateSuffix;
 
-            view.HomeTeam = NationService.ManagerSchoolName;
+            view.HomeTeam = NationService.ManagerSchoolDisplayName;
             view.HomeSub = "";
             view.Venue = s.Title;
             view.TournamentName = s.Title;

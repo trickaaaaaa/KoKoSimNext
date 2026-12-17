@@ -100,13 +100,13 @@ namespace KokoSim.Unity.MatchPreview
                 ? gs.PracticeOpponent
                 : runner != null && !runner.Finished ? runner.NextOpponent : null;
 
-            var ownTeam = PlayerMatchResolver.BuildManagerTeam(NationService.ManagerSchoolName);
+            var ownTeam = PlayerMatchResolver.BuildManagerTeam(NationService.ManagerSchoolDisplayName);
             v.KindLabel = practice ? "練習試合" : JoinNonEmpty(gs.Title, runner?.RoundName);
 
             if (opponent == null)
             {
                 // 相手未確定＝先攻/後攻も未定（HomeAwayAssignment は対戦の組み合わせが要る）。既定表示のみ。
-                v.Own = BuildSide(NationService.ManagerSchoolName, "後攻", ownTeam,
+                v.Own = BuildSide(NationService.ManagerSchoolDisplayName, "後攻", ownTeam,
                     TeamStrengthProfile.Compute(RosterService.Active, Coeff));
                 v.Ready = false;
                 v.Opponent = new MatchPreviewSideView { TeamName = "対戦相手なし", OrderCaption = "先攻" };
@@ -116,7 +116,7 @@ namespace KokoSim.Unity.MatchPreview
             // 自校の先攻/後攻は対戦の組み合わせ（校ID対＋年度＋週）から決定論で決まる（issue #70）。
             // 実試合（PlayerMatchResolver.Resolve/BeginLive）と同じ入口なので表示と実際が必ず一致する。
             var managerIsAway = PlayerMatchResolver.ManagerIsAway(NationService.ManagerSchool(), opponent);
-            v.Own = BuildSide(NationService.ManagerSchoolName, managerIsAway ? "先攻" : "後攻", ownTeam,
+            v.Own = BuildSide(NationService.ManagerSchoolDisplayName, managerIsAway ? "先攻" : "後攻", ownTeam,
                 TeamStrengthProfile.Compute(RosterService.Active, Coeff));
 
             // オーダー交換は実際の試合と同じ相手を出す（issue #2279）。大会戦は次戦の文脈（台帳・試合日・温存の塩）を
@@ -172,7 +172,7 @@ namespace KokoSim.Unity.MatchPreview
         /// </summary>
         private static void FillPracticeConditions(MatchPreviewView v, GameSession gs, School opponent, bool managerIsAway)
         {
-            var homeName = managerIsAway ? opponent.Name : NationService.ManagerSchoolName;
+            var homeName = managerIsAway ? opponent.Name : NationService.ManagerSchoolDisplayName;
             v.StadiumName = homeName + "グラウンド";
 
             var coefficients = PlayerMatchResolver.CurrentWeatherCoefficients();
