@@ -125,7 +125,7 @@ C#から差し込むデータは、UXMLの `name` 属性で明示的に受け渡
 | `SbkField` / `SbkFieldSuffix` | 入力欄（`.sbk-field` を TextField / DropdownField に付ける＝白地＋淡い1px枠）と、その右に固定表示する接尾（`.sbk-field-suffix`・校名欄の「高校」を明朝で）。校名の編集（issue #946）で新規作成画面の入力欄から辞書化 |
 | `SchoolAccent` | スクールカラー（`acc-fg/bg/bd/bd-top` の付いた要素へ流し込む）。使うのは比較表の自チーム側とオーダー画面だけ |
 | `GrowthChart` | 成長推移の折れ線（`GrowthChartView`・`.gchart`・issue #1027）。左に目盛り＋線、下に区切りラベル、右に凡例（色見本＋名前＋今の値）。**線の色は凡例の色見本（`.gchart__sw--*`＝`--tm-*`）の解決済み背景色を読む**＝C# に色を持たない。横軸は呼び出し側が渡す区切りで等分（選手詳細では「1年／2年／3年」） |
-| `ChoiceButton` | 同じ重みの選択肢1つ（`UiComponents.ChoiceButton`・`.choice-btn`）。白地＋墨1px枠、hover／選択は墨2px。応援団赤は使わない・確率や説明文は添えない。イベントの3択（issue #945）は会話ボックスの中に縦並び（`.ev__choices`） |
+| `ChoiceButton` | 同じ重みの選択肢1つ（`UiComponents.ChoiceButton`・`.choice-btn`）。白地＋墨1px枠、hover／選択は墨2px。応援団赤は使わない・確率や説明文は添えない。イベントの3択（issue #945）は舞台（背景・立ち絵）の上に重ねて真ん中に縦並び（`.ev__choices`・issue #2290 の案B。会話ボックスの外なのでボックスの高さは変わらない） |
 | `CenturyMark` | センバツの「21世紀枠」の印（`UiComponents.CenturyMark`・`.century-mark`・issue #1937・2026-12-08 オーナー決定の案B）。墨の1px枠で囲んだ「21世紀枠」を校名の右に置く。面は塗らない。大会展望の出場校名簿の一覧・選んだ1校の見出し・「優勝争いの構図」のカード、パンフレットHTML（索引と登録メンバー表の見出し・`TournamentPamphletHtml.CenturyMark`）で同じ形 |
 | `ConfirmDialog` | 問い1行＋はい／いいえの確認（`.confirm-card`／`.confirm-q`／`.confirm-btns`。`modal-scrim`＋`modal-card`＋`dlg-btn` と組む）。セーブ削除・タイトルへ戻る・経営の購入と年契約（issue #1534）で共有。問いは「○○を○万で買いますか？」の形で、補足の文は足さない |
 | `SaveSlotCard` | セーブ枠のカード（`SaveSlotCard.cs`＋`Components/SaveSlotCard.uss`・2026-11-28）。縦長（高さ600・角丸20）を 色の帯（スクールカラー＝保存時に概要へ書いた表示用の色・無い古いセーブは炭色）→ 中身（時期・3つの数字・保存日時）→ ボタン の3段で組む。つづきから（墨の地・「最新」の札と黄の枠・読み込む＋削除）とセーブデータ（紙色の地・「プレイ中」の札と墨の枠・読み込む＋上書き保存＋削除）で同じ部品を使い、地は入れ物の `ssc-on-night`／`ssc-on-paper` で切り替える。表示データは `SaveSlotCardData.From(SaveSlotInfo)`（古いセーブの欠けた値は null＝「—」）。透明度はモックと同じ見え方の値（UI はリニア空間で混ぜる＝USS の注記） |
