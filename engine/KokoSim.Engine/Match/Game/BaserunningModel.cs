@@ -743,7 +743,8 @@ public static class BaserunningModel
                     // 失策出塁の打席（onHit: false）では引かない（issue #2360）: 打球の処理の失策に、同じ野手の三塁への悪送球が
                     // 重なって失策が2つ付く。判定は引き済みの逸れを見るだけ＝外しても乱数の順番は変わらない。
                     if (onHit && race3.Scatter is { } sc3 && currentOuts + extraOuts < 3
-                        && HomePlayResolver.IsWildThrow(h3.Situation.ThrowerThrowAccuracy, coeff.ThirdThrowErrorBaseProb, coeff.RelayThrowErrorAccuracySlope, sc3))
+                        && HomePlayResolver.IsWildThrow(HomePlayResolver.FinalThrowAccuracy(h3.Situation, third3.TargetPoint, coeff),
+                            coeff.ThirdThrowErrorBaseProb, coeff.WildThrowAccuracySlope, sc3))
                     {
                         thirdWildThrowOccurred = true; outThrowUsed = true;
                         third = r1;
@@ -1175,7 +1176,7 @@ public static class BaserunningModel
             // 戻し送球の悪送球（issue #2327 A2・判断事項②B／③A）: 勝負に使った逸れで決める（乱数を足さない）。逸れたら走者は一塁に
             // 生き、二塁が空いていれば二塁へ進む。失策は送球した野手へ。
             if (HomePlayResolver.IsWildThrow(liner.Situation.ThrowerThrowAccuracy, coeff.DoubledOffThrowErrorBaseProb,
-                    coeff.RelayThrowErrorAccuracySlope, doScatter))
+                    coeff.WildThrowAccuracySlope, doScatter))
             {
                 if (bases.Second is null && currentOuts + extraOuts < 3)
                 {
@@ -1746,7 +1747,7 @@ public static class BaserunningModel
         var move = new RunnerMove(runner, baseNo, baseNo, Out: doubledOff)
             { CloseCall = closeCall, DoubledOffThrowArriveSeconds = throwArrive, DoubledOffLeadM = leadM, DoubledOffMaxLeadM = maxLeadM, ThrowScatter = scatter };
         if (HomePlayResolver.IsWildThrow(liner.Situation.ThrowerThrowAccuracy, coeff.DoubledOffThrowErrorBaseProb,
-                coeff.RelayThrowErrorAccuracySlope, scatter))
+                coeff.WildThrowAccuracySlope, scatter))
             return ApplyReturnThrowWild(bases, runner, baseNo, move, liner.FielderRole, mv, wild);
         mv?.Add(move);
         if (!doubledOff) return false;
@@ -1871,7 +1872,7 @@ public static class BaserunningModel
             DoubledOffLeadM = leadM, DoubledOffMaxLeadM = leadM, ThrowScatter = scatter,
         };
         if (HomePlayResolver.IsWildThrow(fly.Situation.ThrowerThrowAccuracy, coeff.DoubledOffThrowErrorBaseProb,
-                coeff.RelayThrowErrorAccuracySlope, scatter))
+                coeff.WildThrowAccuracySlope, scatter))
             return ApplyReturnThrowWild(bases, runner, baseNo, move, fly.FielderRole, mv, wild);
         mv?.Add(move);
         if (!doubledOff) return false;
@@ -2409,11 +2410,12 @@ public static class BaserunningModel
         // 二塁封殺は成立（一塁走者アウト）。#318 と同様に一段目のアウトは幾何で確定させ、際どさは表示のみ（RNG非消費）。
         var forceMargin = HomePlayResolver.Margin(r1, 1, home.Situation, home.Field, coeff, force, delay);
         var forceClose = Math.Abs(forceMargin) < coeff.CloseCallMarginSeconds;
-        // 送球2本の逸れ（issue #859）: 二塁への送球（処理野手）と一塁への転送（ピボット。送球精度は未配線＝50）。
+        // 送球2本の逸れ（issue #859）: 二塁への送球（処理野手）と一塁への転送（ピボットの送球精度・issue #2360。未配線なら50）。
         // 封殺は幾何で確定のまま、両方の遅れと期待値の差を転送の秒へ足して打者との勝負を引く（ゼロ平均）。
         // 二塁への送球が逸れればピボットが遅れる＝一本目の逸れも打者の勝負に効く。
         var (feedScatter, feedNoise) = HomePlayResolver.SampleThrowScatter(home.Situation.ThrowerThrowAccuracy, coeff, rng);
-        var (pivotScatter, pivotNoise) = HomePlayResolver.SampleThrowScatter(50, coeff, rng);
+        var pivotAccuracy = home.DoublePlayPivotThrowAccuracy ?? 50;
+        var (pivotScatter, pivotNoise) = HomePlayResolver.SampleThrowScatter(pivotAccuracy, coeff, rng);
         mv?.Add(new RunnerMove(r1, 1, 2, Out: true)
             { CloseCall = forceClose, Force = true, ThrowScatter = feedScatter, RelayThrowScatter = pivotScatter }); // 二塁封殺
         bases.First = null;
@@ -2423,7 +2425,7 @@ public static class BaserunningModel
         // 勝負に使った転送の逸れで決める（乱数を足さない）。打者が転送に勝った（野選）場合も、逸れれば次の塁を狙う。
         // 打者がどこまで進むかは凡打の後段（二塁が空いていれば二塁へ）。失策は転送したピボットへ。
         if (wild is not null && HomePlayResolver.IsWildThrow(
-                50, coeff.DoublePlayPivotThrowErrorBaseProb, coeff.RelayThrowErrorAccuracySlope, pivotScatter))
+                pivotAccuracy, coeff.DoublePlayPivotThrowErrorBaseProb, coeff.WildThrowAccuracySlope, pivotScatter))
         {
             wild.PivotRole = home.FielderRole is FieldPosition.ThirdBase or FieldPosition.Shortstop
                 ? FieldPosition.SecondBase : FieldPosition.Shortstop;

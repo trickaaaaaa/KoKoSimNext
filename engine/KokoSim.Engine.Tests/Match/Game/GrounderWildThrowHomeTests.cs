@@ -25,7 +25,7 @@ public sealed class GrounderWildThrowHomeTests
 
     /// <summary>本塁への送球が必ず逸れる（走者が勝つ勝負でも逸れる）。</summary>
     private static readonly BaserunningCoefficients AlwaysWild = new()
-        { RelayThrowErrorBaseProb = 1.0, WildThrowOnSafeHomeRaceProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 };
+        { RelayThrowErrorBaseProb = 1.0, WildThrowOnSafeHomeRaceProb = 1.0, WildThrowAccuracySlope = 0.0 };
 
     [Theory]
     [InlineData("123", 1, "R1", "R2")]   // 満塁（本塁封殺の枝）: 二塁は押し上げた一塁走者で埋まる＝打者は一塁

@@ -26,7 +26,7 @@ public sealed class ReturnThrowWildTests
             new TacticsCoefficients(), 0.5, DefenseDepth.Normal, IsFly: true, FielderRole: FieldPosition.CenterField);
 
     private static readonly BaserunningCoefficients AlwaysWild =
-        new() { DoubledOffThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 };
+        new() { DoubledOffThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0 };
 
     [Fact]
     public void SecondBaseRunner_WildReturn_TakesThird_FielderCharged()

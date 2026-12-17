@@ -873,9 +873,8 @@ baserunning:
   # （fielding.throw_error_base_prob/throw_error_accuracy_slope）と同型の二値ロール。
   # 守備が本塁で間に合う場面でだけ引き、送球者のThrowAccuracyが低いほど悪送球になりやすい。
   relay_throw_error_base_prob: 0.12        # issue #2327（2026-12-13）で 0.0343→0.12：本塁の悪送球（刺せるはずだった送球が逸れて生還）を失策として記録するのに合わせ、1試合約0.04個へ
-  relay_throw_error_accuracy_slope: 0.004
+  wild_throw_accuracy_slope: 0.004         # 送球精度(Ac−50)あたりの悪送球確率の減少幅。本塁・三塁・併殺の転送・戻し送球・バントの封殺の送球が共有（issue #2360 で relay_throw_error_accuracy_slope から改名）
   third_throw_error_base_prob: 0.03        # issue #2327 ②B: 外野→三塁の送球（単打の一塁→三塁の勝負）の悪送球の基準確率（精度50）
-  wild_throw_on_safe_home_race_prob: 0.0  # issue #2327: 走者が勝った本塁の勝負でも逸れる確率。既定0＝使わない（撮影用の強制発動だけが1.0にする）
   double_play_pivot_throw_error_base_prob: 0.025  # issue #2327 A2: 併殺の転送（二塁→一塁）の悪送球の基準確率。逸れたら打者は一塁に生き、二塁が空いていれば二塁へ
   doubled_off_throw_error_base_prob: 0.02         # issue #2327 A2: フライで飛び出した走者への戻し送球の悪送球の基準確率（精度50）
   bunt_force_throw_error_base_prob: 0.03          # issue #2327 A4: 送りバントの封殺の送球（二塁・三塁・本塁）の悪送球の基準確率。逸れたら全員生きて1つずつ進む（打者は二塁まで）。スクイズには使わない

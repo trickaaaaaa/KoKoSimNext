@@ -404,7 +404,7 @@ public static class BuntResolver
             // 捕手が自分で本塁を踏む（送球しない）封殺は抜けない。
             var carriesHome = bestResult == BuntResult.ForceOutAtHome && rolled.Fielder == Match.Field.FieldPosition.Catcher;
             if (wildForceThrows && !carriesHome && HomePlayResolver.IsWildThrow(rolled.Situation.ThrowerThrowAccuracy, c.BuntForceThrowErrorBaseProb,
-                    c.RelayThrowErrorAccuracySlope, scatter))
+                    c.WildThrowAccuracySlope, scatter))
                 return bestResult switch
                 {
                     BuntResult.ForceOutAtThird => BuntResult.WildForceAtThird,

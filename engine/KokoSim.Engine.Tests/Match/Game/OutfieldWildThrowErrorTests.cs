@@ -31,7 +31,7 @@ public sealed class OutfieldWildThrowErrorTests
     [Fact]
     public void WildThrowToThird_RunnerLivesAtThirdThenScores_BatterTakesSecond_ThrowerCharged()
     {
-        var c = new BaserunningCoefficients { ThirdThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 };
+        var c = new BaserunningCoefficients { ThirdThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0 };
         var rng = new Xoshiro256Random(11);
         var hit = 0;
         for (var i = 0; i < 300; i++)
@@ -60,7 +60,7 @@ public sealed class OutfieldWildThrowErrorTests
     public void ReachedOnError_NeverAddsAWildThrowToThird()
     {
         // 失策出塁の打席では、打球の処理の失策に三塁への悪送球を重ねない（issue #2360。同じ野手に失策が2つ付いていた）
-        var c = new BaserunningCoefficients { ThirdThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 };
+        var c = new BaserunningCoefficients { ThirdThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0 };
         var rng = new Xoshiro256Random(11);
         var toThird = 0;
         for (var i = 0; i < 300; i++)
@@ -96,7 +96,7 @@ public sealed class OutfieldWildThrowErrorTests
         // 本塁の悪送球は「刺せるはずだった送球」で引く。必ず逸れる設定で、刺される場面を作る（近い外野・強肩・鈍足）。
         // 送り判断の見込みが広く散るよう勝負の幅を広げる（刺せるはずの送球でも送られる）
         var c = new BaserunningCoefficients
-            { RelayThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0, ThirdThrowErrorBaseProb = 0.0, HomeMarginScale = 2.0 };
+            { RelayThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0, ThirdThrowErrorBaseProb = 0.0, HomeMarginScale = 2.0 };
         var rng = new Xoshiro256Random(13);
         var wild = 0;
         for (var i = 0; i < 500; i++)
@@ -157,11 +157,9 @@ public sealed class OutfieldWildThrowErrorTests
     {
         // 悪送球を多めにした試合で、チーム計と個人の失策の合計が合う（走塁中の失策も個人へ帰属する）。
         var b = new BaserunningCoefficients { RelayThrowErrorBaseProb = 0.6, ThirdThrowErrorBaseProb = 0.5 };
+        var wild = 0;
         for (ulong seed = 1; seed <= 20; seed++)
-        {
-            var r = AnalyticsObservationTests.Play(seed, ctx => ctx with { Baserunning = b });
-            Assert.Equal(r.AwayErrors, r.AwayFielding.Sum(l => l.Errors));
-            Assert.Equal(r.HomeErrors, r.HomeFielding.Sum(l => l.Errors));
-        }
+            wild += ErrorRecordChecks.AssertAgree(AnalyticsObservationTests.Play(seed, ctx => ctx with { Baserunning = b }));
+        Assert.True(wild > 0, "20試合で本塁・三塁の悪送球が1度も起きない（確かめになっていない）");
     }
 }

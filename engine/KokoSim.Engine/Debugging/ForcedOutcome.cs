@@ -282,17 +282,17 @@ public static class ForcedOutcomes
         },
         ForcedOutcome.WildThrowHome => c with
         {
-            RelayThrowErrorBaseProb = 1.0, WildThrowOnSafeHomeRaceProb = 1.0, RelayThrowErrorAccuracySlope = 0.0, WildThrowScatterSigmaM = 200.0,
+            RelayThrowErrorBaseProb = 1.0, WildThrowOnSafeHomeRaceProb = 1.0, WildThrowAccuracySlope = 0.0, WildThrowScatterSigmaM = 200.0,
         },
-        ForcedOutcome.WildPivotDoublePlay => c with { DoublePlayPivotThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 },
-        ForcedOutcome.WildReturnThrow => c with { DoubledOffThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0 },
+        ForcedOutcome.WildPivotDoublePlay => c with { DoublePlayPivotThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0 },
+        ForcedOutcome.WildReturnThrow => c with { DoubledOffThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0 },
         ForcedOutcome.WildBuntForce => Apply(c, ForcedOutcome.BuntForceOutAtSecond) with
         {
-            BuntForceThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0,
+            BuntForceThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0,
         },
         ForcedOutcome.WildThrowThird => c with
         {
-            ThirdSuccessBias = 5.0, ThirdThrowErrorBaseProb = 1.0, RelayThrowErrorAccuracySlope = 0.0,
+            ThirdSuccessBias = 5.0, ThirdThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0,
         },
         _ => c,
     };

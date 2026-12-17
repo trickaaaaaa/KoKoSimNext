@@ -454,25 +454,27 @@ public sealed record BaserunningCoefficients
     /// </summary>
     public double HomeThrowDistanceDragPerM { get; init; } = 0.010;
 
-    // バックホーム悪送球（外野/中継→本塁の送球エラー, 2026-08-30。FieldingCoefficients.ThrowErrorBaseProb と
-    // 同型の二値ロール）。守備が本塁で間に合う（憤死になる）場面でのみ引く＝内野の送球エラーと同じく
-    // 「アウトのはずが悪送球でセーフ」の分岐。対象は本塁への実送球（安打の本塁レース・内野前進の
-    // 本塁封殺・犠飛タッチアップ）のみ。3塁・2塁への送球（進塁打・封殺・スクイズ）は対象外。
-    /// <summary>本塁への悪送球の基準確率（送球者のThrowAccuracy=50時）。0.0343は内野送球エラー
-    /// （<see cref="Fielding.FieldingCoefficients.ThrowErrorBaseProb"/>）と同値の初期値＝実測して校正する。</summary>
+    // 本塁への悪送球（外野/中継→本塁、内野ゴロの本塁送球の送球エラー, 2026-08-30）。守備が本塁で間に合う（憤死になる）
+    // 場面でのみ引く＝「アウトのはずが悪送球でセーフ」の分岐。三塁・併殺の転送・戻し送球・バントの封殺の送球は、
+    // それぞれ下の基準確率を持つ（issue #2327・判断事項②B）。
+    /// <summary>本塁への悪送球の基準確率（塁へ投げた野手の送球精度=50時。中継なら中継の野手・issue #2360）。
+    /// issue #2327（2026-12-13）で 0.0343→0.12（本塁の悪送球を失策として記録するのに合わせ、1試合約0.04個）。</summary>
     public double RelayThrowErrorBaseProb { get; init; } = 0.12;
-    /// <summary>送球精度(ThrowAccuracy−50)あたりの本塁悪送球確率の減少幅。内野送球エラーと同値。</summary>
-    public double RelayThrowErrorAccuracySlope { get; init; } = 0.004;
+    /// <summary>送球精度(ThrowAccuracy−50)あたりの悪送球確率の減少幅。本塁・三塁・併殺の転送・戻し送球・バントの封殺の送球が共有する
+    /// （issue #2360 で RelayThrowErrorAccuracySlope から改名＝本塁の中継だけの係数ではない）。</summary>
+    public double WildThrowAccuracySlope { get; init; } = 0.004;
     /// <summary>
     /// 外野から三塁への送球（単打の一塁→三塁の勝負）の悪送球の基準確率（送球精度50。issue #2327・判断事項②B）。
     /// 勝負に使った逸れと閾値を比べる（乱数を足さない）。逸れたら走者は三塁に生き、残る走者と打者が1つずつ進む。
-    /// 精度の傾きは <see cref="RelayThrowErrorAccuracySlope"/> を共有する。
+    /// 精度の傾きは <see cref="WildThrowAccuracySlope"/> を共有する。
     /// </summary>
     public double ThirdThrowErrorBaseProb { get; init; } = 0.03;
     /// <summary>
     /// 走者が勝った本塁の勝負でも送球が逸れる確率（精度50。issue #2327）。逸れたら残る走者と打者が1つずつ進み、送球者に失策。
     /// 既定 0＝使わない（試合の本塁の悪送球は「刺せるはずだった送球」だけ＝<see cref="RelayThrowErrorBaseProb"/>）。
     /// 撮影用の強制発動（<c>ForcedOutcome.WildThrowHome</c>）が 1.0 にして、場面のシードによらず悪送球の絵を出す。
+    /// <para>バランス係数ではない＝data/coefficients.yaml には載せず、YAML からも読まない（issue #2360。正値にすると
+    /// 「走者が勝っても逸れる」別の仕様が入る）。0 以外にするのは強制発動とテストだけ。</para>
     /// </summary>
     public double WildThrowOnSafeHomeRaceProb { get; init; } = 0.0;
     /// <summary>
@@ -495,7 +497,7 @@ public sealed record BaserunningCoefficients
     // HomePlayResolver.ResolveThrowPath/DefenseTimeSeconds が併殺（BaserunningModel.ResolveDoublePlay）・
     // 犠飛タッチアップ・一塁→三塁/二塁→三塁の進塁打・バントの封殺を含む全ての送球が通る単一経路
     // （HomePlaySituation.ThrowerThrowAccuracyから決まるσ）。既存の悪送球ロール（上の
-    // RelayThrowErrorBaseProb/RelayThrowErrorAccuracySlope）は確率係数としてそのまま残し、
+    // RelayThrowErrorBaseProb/WildThrowAccuracySlope）は確率係数としてそのまま残し、
     // 判定の形だけ ThrowScatterModel.WildThresholdCmForProbability で閾値へ統合する（HomePlayResolver.IsWildThrow）。
     /// <summary>横の逸れ1cmあたり追加される秒（寄る・足が離れる分）。盗塁送球と同値を既定にする
     /// （<see cref="StealThrowScatterLateralSecPerCm"/>）。</summary>

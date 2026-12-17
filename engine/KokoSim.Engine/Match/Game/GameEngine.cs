@@ -2271,6 +2271,12 @@ public static class GameEngine
                 // でなく拾い直しを終えた時刻（CatchErrorReadyAtSeconds）をクロックの起点にする。ここを直さないと
                 // 「弾いた直後にどこへでも送球できる」という誤った前提になり、塁上の走者がこぼれ球を見て
                 // 次塁を狙う判断（下の TryHome）が常に守備有利に出てしまう（本 issue の主眼）。
+                // 中継に入る野手（issue #2359・#2360）。絵の陣形と同じ表・同じ処理点で引く＝中継の悪送球の失策と、
+                // 中継する送球の逸れ（精度）を、絵で中継に入った野手に揃える。本塁へ送球がある打席は必ず走者がいる。
+                var relayRole = (ctx.Formations ?? Timeline.FormationTable.Default)
+                    .CutoffRoleAt(fp.FieldedX ?? fp.LandingX, fp.FieldedZ ?? fp.LandingZ, runnersOn: true);
+                var relayThrowAccuracy = relayRole is { } rr && defense.PlayerAtPosition(rr) is { } relayMan
+                    ? relayMan.ToFielder(ctx.Baserunning.AbilityEffect).ThrowAccuracy : 50;
                 var homePlaySituation = new HomePlaySituation(
                     new Vector3D(fp.FieldedX ?? fp.LandingX, 0, fp.FieldedZ ?? fp.LandingZ),
                     fp.CatchErrorReadyAtSeconds ?? fp.FieldedAtSeconds ?? fp.HangTimeSeconds,
@@ -2278,7 +2284,8 @@ public static class GameEngine
                     fp.FielderFielding,
                     // バックホーム悪送球（2026-08-30）: 処理野手のThrowAccuracy。下の errorThrowAccuracy
                     // （失策連鎖用）と同じ取り方＝未処理球では既定50。
-                    fp.FielderThrowAccuracy);
+                    fp.FielderThrowAccuracy,
+                    RelayThrowAccuracy: relayThrowAccuracy);
                 // aggression は中立固定（校風/ティア/采配の三層写像は残Q10）。
                 // 守備の内野深さ（G1）＝ゴロ凡打の三塁走者判定へ「前進で刺す/後退で献上」を反映。
                 // ThrowArriveSeconds（一塁送球到達時刻）はゴロ凡打の進塁打（Issue #318）分岐Cの転送起点。
@@ -2291,6 +2298,8 @@ public static class GameEngine
                 var dpPivotRole = fp.FielderRole is Field.FieldPosition.ThirdBase or Field.FieldPosition.Shortstop
                     ? Field.FieldPosition.SecondBase : Field.FieldPosition.Shortstop;
                 var dpPivotArm = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps;
+                // 併殺の転送の送球精度（issue #2360）: 逸れと悪送球はピボットに入った野手の精度で引く（以前は50の直書き）。
+                var dpPivotAccuracy = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowAccuracy;
                 // 自己フォース（Q31）の一段目は処理野手自身が対象塁へ走り込む動き（issue #1273）。送球（肩）でなく
                 // 処理した本人の脚（SprintSpeedMps）＝その野手の Speed 由来。null＝単体テスト等で未配線のときは
                 // BaserunningCoefficients.SelfForceFielderSprintSpeedMps（league average）へフォールバックする。
@@ -2311,8 +2320,8 @@ public static class GameEngine
                     SelfForceSprintSpeedMps: selfForceSprintSpeedMps,
                     // 中継に入る野手（issue #2359）。絵の陣形と同じ表・同じ処理点で引く＝中継の悪送球の失策が、
                     // 絵で中継に入った野手に付く。本塁へ送球がある打席は必ず走者がいる（runnersOn: true）。
-                    RelayRole: (ctx.Formations ?? Timeline.FormationTable.Default)
-                        .CutoffRoleAt(fp.FieldedX ?? fp.LandingX, fp.FieldedZ ?? fp.LandingZ, runnersOn: true));
+                    RelayRole: relayRole,
+                    DoublePlayPivotThrowAccuracy: dpPivotAccuracy);
             }
 
             // 打席前の走者（野選の責任投手・打点に使う）。この後 ApplyDetailed が bases を書き換えるため先に控える。

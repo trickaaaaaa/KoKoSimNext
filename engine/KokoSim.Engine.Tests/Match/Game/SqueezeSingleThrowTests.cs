@@ -29,6 +29,21 @@ public sealed class SqueezeSingleThrowTests
     private static bool IsBallInPlay(SqueezeOutcome o)
         => o.Bunt is not (BuntResult.Foul or BuntResult.MissedBunt or BuntResult.PopOut or BuntResult.PopOutDoubledOff);
 
+    [Fact]
+    public void Squeeze_NeverTurnsIntoAWildForceThrow()
+    {
+        // 送りバントの封殺の送球の悪送球（issue #2327 A4）はスクイズでは引かない（SqueezeResolver は wildForceThrows を渡さない）。
+        // 悪送球の確率を 1 にしても、スクイズの結果は封殺の悪送球にならない（issue #2360。引数を直接渡すテストだけでは呼び出し元を見ていなかった）
+        var c = C with { BuntForceThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0 };
+        var rng = new Xoshiro256Random(12);
+        for (var i = 0; i < 3000; i++)
+        {
+            var o = SqueezeResolver.Resolve(new Player { Bunt = 70, Speed = 50 }, new Player { Speed = 50, Baserunning = 50 }, Pitcher, 0.0, 0.0,
+                new Player { Speed = 40 }, new Player { Speed = 40 }, Field, Fielders, FieldingCoeff, 0.0, c, rng);
+            Assert.False(o.Bunt.IsWildForce(), $"スクイズが封殺の悪送球になった: {o.Bunt}");
+        }
+    }
+
     public static IEnumerable<object[]> Setups()
     {
         foreach (var runnerLevel in new[] { 1, 50 })

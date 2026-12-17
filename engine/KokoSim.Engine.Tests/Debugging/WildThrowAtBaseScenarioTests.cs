@@ -19,9 +19,11 @@ public sealed class WildThrowAtBaseScenarioTests
     private static (PlayLogEntry? Entry, int Tried) FirstWild(string scenarioId, ForcedOutcome force, int seeds)
     {
         Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet(scenarioId, out var def), scenarioId + " が無い");
+        // 場面に宣言したシードは引数のシードより優先される（ScenarioBuilder.Build）＝外さないとシードを振っても毎回同じ試合になる（issue #2360）
+        var unseeded = def! with { Seed = null };
         for (ulong seed = 1; seed <= (ulong)seeds; seed++)
         {
-            var built = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true }, seed);
+            var built = ScenarioBuilder.Build(unseeded, new GameContext { CaptureTimelines = true }, seed);
             var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
             prog.ForceNext(force);
             AdvancePitchResult r;
@@ -54,6 +56,8 @@ public sealed class WildThrowAtBaseScenarioTests
         Assert.NotEmpty(e.ThrowErrors);
         // 悪送球で還った走者（押し上げで還った走者も）は打点にしない（issue #2360・規則 9.04(b)(1)）
         Assert.Equal(0, e.Rbi);
+        // 失策は絵で投げた野手に付く（中継なら中継に入った野手。issue #2359）
+        Assert.Equal(miss.FromRole, Assert.Single(e.ThrowErrors).Role);
         // 捕り損ねる区間は送球が向かった塁の近くで終わる（逸れても数メートル以内）
         var field = new FieldGeometry();
         var target = baseName switch { "home" => new KokoSim.Engine.Core.Vector3D(0, 0, 0), "third" => field.ThirdBase, "second" => field.SecondBase, _ => field.FirstBase };
@@ -74,6 +78,7 @@ public sealed class WildThrowAtBaseScenarioTests
         Assert.Equal(KokoSim.Engine.Match.AtBat.PlateAppearanceResult.InPlayOut, e.Result);
         var miss = Assert.Single(tl!.Ball, s => s.MissedBy is not null);
         Assert.True(miss.T1 > miss.T0);
+        Assert.Equal(miss.FromRole, Assert.Single(e.ThrowErrors).Role);
         Assert.Contains(tl.Judgements, j => j.Kind == JudgementKind.Error);
         // 走者は次の塁まで進んでいる（最後のレッグの終点が次の塁）
         var field = new FieldGeometry();
