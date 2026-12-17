@@ -7,7 +7,19 @@ namespace KokoSim.Engine.Season;
 public sealed record MatchMvpPick(
     int PlayerId, string Name, double Score, double BattingScore, double PitchingScore,
     BattingLine? Batting, PitchingLine? Pitching, bool CompleteGame, bool Shutout,
-    bool BattingActive, bool PitchingActive);
+    bool BattingActive, bool PitchingActive)
+{
+    /// <summary>打席の場面でいちばん大きいもの（活躍の一文に入れる・issue #2353）。無ければ null。</summary>
+    public MatchMvpScene? BattingScene { get; init; }
+    /// <summary>救援の締め（最終回のリードを守り切った救援投手・issue #2353）。無ければ null。</summary>
+    public MatchMvpScene? PitchingScene { get; init; }
+}
+
+/// <summary>試合を決めた場面の種類（issue #2353）。並びは活躍の一文に選ぶ優先の逆順（大きいほど優先）。</summary>
+public enum MatchMvpSceneKind { Tying, Comeback, WinningHit, ComebackWinningHit, WalkOff, Closer }
+
+/// <summary>場面1つ。<paramref name="Inning"/> は回、<paramref name="Bottom"/> は裏か。</summary>
+public sealed record MatchMvpScene(MatchMvpSceneKind Kind, int Inning, bool Bottom);
 
 /// <summary>ご褒美が実際に動かしたもの。打撃（ミート/パワー）・投球（制球/キレ/スタミナ）・調子。</summary>
 public sealed record MatchMvpReward(bool Batting, bool Pitching, bool Condition);
@@ -45,6 +57,13 @@ public static class MatchMvp
             cand.BattingScore = BattingScore(line, c);
             cand.Order = line.Order;
         }
+        var scenes = Scenes(detail, managerIsAway, c);
+        foreach (var (id, bonus, scene) in scenes.Batting)
+        {
+            if (!cands.TryGetValue(id, out var cand) || cand.Batting == null) continue;
+            cand.BattingScore += bonus;
+            if (cand.BattingScene == null || scene.Kind > cand.BattingScene.Kind) cand.BattingScene = scene;
+        }
         var completeGame = pitching.Count == 1;
         foreach (var line in pitching)
         {
@@ -55,6 +74,11 @@ public static class MatchMvp
             cand.CompleteGame = isComplete;
             cand.Shutout = isComplete && opponentRuns == 0;
             cand.PitchingScore = PitchingScore(line, cand.CompleteGame, cand.Shutout, c);
+            if (scenes.Closer is { } closer && closer.Id == id)
+            {
+                cand.PitchingScore += c.MvpCloser;
+                cand.PitchingScene = closer.Scene;
+            }
         }
 
         Candidate? best = null;
@@ -75,7 +99,84 @@ public static class MatchMvp
 
         return new MatchMvpPick(
             best.Id, byId[best.Id].Name, best.Score, best.BattingScore, best.PitchingScore,
-            best.Batting, best.Pitching, best.CompleteGame, best.Shutout, batActive, pitActive);
+            best.Batting, best.Pitching, best.CompleteGame, best.Shutout, batActive, pitActive)
+        {
+            BattingScene = best.BattingScene,
+            PitchingScene = best.PitchingScene,
+        };
+    }
+
+    /// <summary>
+    /// 試合を決めた場面（issue #2353・設計書02 §5.3c）。打席の記録（<see cref="GameResult.Log"/>）の打席前の得点と
+    /// その打席の得点から、自校の打席ごとに点差の変わり方を見る。打者の場面はその打席に打点があるときだけ
+    /// （失策・暴投だけで入った点では付けない）。救援の締めは、最後のアウトを取った先発以外の投手が、
+    /// 最後の守りに上がった時点で <see cref="TrainingCoefficients.MvpCloserMaxLead"/> 点以内のリードだったとき。
+    /// 記録が無い試合（集計だけの試合）は場面なし＝今までどおりの点数。
+    /// </summary>
+    internal static (List<(int Id, double Bonus, MatchMvpScene Scene)> Batting, (int Id, MatchMvpScene Scene)? Closer)
+        Scenes(GameResult detail, bool managerIsAway, TrainingCoefficients c)
+    {
+        var batting = new List<(int, double, MatchMvpScene)>();
+        var log = detail.Log;
+        if (log.Count == 0) return (batting, null);
+        var ownBatsTop = managerIsAway;
+
+        // 決勝打: 自校が最後にリードを奪った打席。相手が追いつく（同点以上）と取り消す。
+        int winIdx = -1;
+        for (var i = 0; i < log.Count; i++)
+        {
+            var e = log[i];
+            var own = e.IsTop == ownBatsTop;
+            var ownBefore = own ? e.OffenseRunsBefore : e.DefenseRunsBefore;
+            var oppBefore = own ? e.DefenseRunsBefore : e.OffenseRunsBefore;
+            var ownAfter = own ? ownBefore + e.RunsScored : ownBefore;
+            var oppAfter = own ? oppBefore : oppBefore + e.RunsScored;
+            if (own && ownBefore <= oppBefore && ownAfter > oppAfter) winIdx = i;
+            else if (!own && oppAfter >= ownAfter) winIdx = -1;
+        }
+        var last = log.Count - 1;
+        for (var i = 0; i < log.Count; i++)
+        {
+            var e = log[i];
+            if (e.IsTop != ownBatsTop || e.Rbi <= 0 || e.BatterSourceId is not { } id) continue;
+            var before = e.OffenseRunsBefore - e.DefenseRunsBefore;
+            var after = before + e.RunsScored;
+            var bonus = 0.0;
+            MatchMvpSceneKind? kind = null;
+            var bottom = !e.IsTop;
+            if (i == winIdx)
+            {
+                bonus += c.MvpWinningHit;
+                kind = MatchMvpSceneKind.WinningHit;
+                if (before < 0) { bonus += c.MvpComeback; kind = MatchMvpSceneKind.ComebackWinningHit; }
+                // サヨナラ: 後攻の自校が、その打席で勝ち越して試合が終わった（最後の打席）。
+                if (bottom && i == last) { bonus += c.MvpWalkOff; kind = MatchMvpSceneKind.WalkOff; }
+            }
+            else if (before < 0 && after > 0) { bonus += c.MvpComeback; kind = MatchMvpSceneKind.Comeback; }
+            else if (before < 0 && after == 0) { bonus += c.MvpTying; kind = MatchMvpSceneKind.Tying; }
+            if (kind is { } k && bonus > 0.0) batting.Add((id, bonus, new MatchMvpScene(k, e.Inning, bottom)));
+        }
+
+        // 救援の締め: 相手の最後の打席を抑えた投手（先発以外）。その投手が最後の守りで最初に投げた打席の前のリード。
+        (int, MatchMvpScene)? closer = null;
+        int firstOpp = -1, lastOpp = -1;
+        for (var i = 0; i < log.Count; i++)
+            if (log[i].IsTop != ownBatsTop) { if (firstOpp < 0) firstOpp = i; lastOpp = i; }
+        if (lastOpp >= 0 && log[lastOpp].PitcherSourceId is { } closerId
+            && log[firstOpp].PitcherSourceId != closerId)
+        {
+            var inning = log[lastOpp].Inning;
+            for (var i = 0; i <= lastOpp; i++)
+            {
+                var e = log[i];
+                if (e.IsTop == ownBatsTop || e.Inning != inning || e.PitcherSourceId != closerId) continue;
+                var lead = e.DefenseRunsBefore - e.OffenseRunsBefore;
+                if (lead >= 1 && lead <= c.MvpCloserMaxLead)
+                    closer = (closerId, new MatchMvpScene(MatchMvpSceneKind.Closer, inning, !e.IsTop));
+                break;
+            }
+        }
+        return (batting, closer);
     }
 
     /// <summary>
@@ -148,6 +249,7 @@ public static class MatchMvp
         public PitchingLine? Pitching;
         public double BattingScore, PitchingScore;
         public bool CompleteGame, Shutout;
+        public MatchMvpScene? BattingScene, PitchingScene;
         public int Order = int.MaxValue;   // 投手専任（DHなしの先発の投手以外の打線に載らない）は最後
 
         /// <summary>浮動小数点の端数で同点が割れないよう丸める。</summary>
@@ -169,10 +271,27 @@ public static class MatchMvp
     /// <summary>活躍の一文（例「4打数3安打、1本塁打、2打点」「9回1失点、10奪三振の完投」）。打者・投手・両方で言い回しを分ける。</summary>
     public static string Describe(MatchMvpPick pick)
     {
-        var bat = pick.BattingActive && pick.Batting != null ? DescribeBatting(pick.Batting) : null;
-        var pit = pick.PitchingActive && pick.Pitching != null ? DescribePitching(pick.Pitching, pick) : null;
+        var bat = pick.BattingActive && pick.Batting != null ? SceneText(pick.BattingScene) + DescribeBatting(pick.Batting) : null;
+        var pit = pick.PitchingActive && pick.Pitching != null ? SceneText(pick.PitchingScene) + DescribePitching(pick.Pitching, pick) : null;
         if (bat != null && pit != null) return pit + "。打っても" + bat;
         return pit ?? bat ?? "";
+    }
+
+    /// <summary>場面の言葉（「9回裏にサヨナラ打、」「7回に逆転打、」「9回のリードを守り切り、」）。無ければ空。</summary>
+    private static string SceneText(MatchMvpScene? s)
+    {
+        if (s == null) return "";
+        var at = s.Inning + "回" + (s.Kind == MatchMvpSceneKind.WalkOff ? "裏" : "");
+        return s.Kind switch
+        {
+            MatchMvpSceneKind.WalkOff => at + "にサヨナラ打、",
+            MatchMvpSceneKind.ComebackWinningHit => at + "に逆転の決勝打、",
+            MatchMvpSceneKind.WinningHit => at + "に決勝打、",
+            MatchMvpSceneKind.Comeback => at + "に逆転打、",
+            MatchMvpSceneKind.Tying => at + "に同点打、",
+            MatchMvpSceneKind.Closer => at + "のリードを守り切り、",
+            _ => "",
+        };
     }
 
     private static string DescribeBatting(BattingLine l)
