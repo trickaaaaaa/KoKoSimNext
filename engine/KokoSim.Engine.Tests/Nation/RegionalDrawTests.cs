@@ -165,6 +165,47 @@ public sealed class RegionalDrawTests
                 Assert.NotEqual(SeedOf(plan, a).Pref, SeedOf(plan, b).Pref);
     }
 
+    private static int ChampionClashes(School?[] slots, RegionalDrawPlan plan)
+        => RegionalDraw.FirstMatchPairs(slots).Count(p => SeedOf(plan, p.A).Rank == 1 && SeedOf(plan, p.B).Rank == 1);
+
+    [Theory]
+    [InlineData("hokushinetsu")]
+    [InlineData("tokai")]
+    [InlineData("kinki")]
+    [InlineData("chugoku")]
+    [InlineData("shikoku")]
+    public void Spring_ChampionsFirstMatches_AreAsFewAsTheFieldAllows(string region)
+    {
+        // 枠が2の冪で不戦勝が無い地区。1位校が c 校なら、1位校でない学校 (n-c) 校と組んでも (2c-n)/2 組は1位校どうしになる＝それが最少。
+        var fmt = Spring().ForRegion(region)!;
+        var (field, plan) = Field(fmt, 2027);
+        var champs = field.Count(s => SeedOf(plan, s).Rank == 1);
+        var fewest = System.Math.Max(0, (2 * champs - field.Count) / 2);
+        foreach (var slots in Draws(field, plan))
+            Assert.Equal(fewest, ChampionClashes(slots, plan));
+    }
+
+    [Fact]
+    public void Spring_Tohoku_ChampionsFirstMatches_AreAtMostOnePair()
+    {
+        var fmt = Spring().ForRegion("tohoku")!;
+        var (field, plan) = Field(fmt, 2027);
+        foreach (var slots in Draws(field, plan))
+            Assert.True(ChampionClashes(slots, plan) <= 1);
+    }
+
+    [Fact]
+    public void Spring_Kinki_HostChampionAndRunnerUp_AreInDifferentHalves_EvenWhenChampionsMustMeet()
+    {
+        var fmt = Spring().ForRegion("kinki")!;
+        var (field, plan) = Field(fmt, 2027);
+        var host = fmt.HostFor(2027);
+        var first = field.First(s => SeedOf(plan, s).Pref == host && SeedOf(plan, s).Rank == 1);
+        var second = field.First(s => SeedOf(plan, s).Pref == host && SeedOf(plan, s).Rank == 2);
+        foreach (var slots in Draws(field, plan))
+            Assert.NotEqual(SlotOf(slots, first) / (slots.Length / 2), SlotOf(slots, second) / (slots.Length / 2));
+    }
+
     [Fact]
     public void Spring_Shikoku_SamePrefectureOneAndTwo_AreInDifferentHalves()
     {

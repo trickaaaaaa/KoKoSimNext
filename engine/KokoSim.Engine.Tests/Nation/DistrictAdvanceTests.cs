@@ -37,6 +37,17 @@ public sealed class DistrictAdvanceTests
     }
 
     [Fact]
+    public void Allocate_SharesTheRestByRemainingSchools_WhenManyTinyDistrictsTakeTheFirstSlots()
+    {
+        // 1校ずつ配ると残り12校。残りの学校数（0×6・19・73）に比例して配る＝20校の地区が1校に削られない（issue #2363）。
+        var a = DistrictAdvance.Allocate(20, new[] { 1, 1, 1, 1, 1, 1, 20, 74 });
+        Assert.Equal(20, a.Sum());
+        Assert.Equal(new[] { 1, 1, 1, 1, 1, 1 }, a.Take(6));
+        Assert.Equal(new[] { 3, 11 }, a.Skip(6));
+        Assert.True(a[6] >= 2);
+    }
+
+    [Fact]
     public void GroupSplit_WithAdvanceTotal_SendsExactlyTheTotal()
     {
         var schools = Enumerable.Range(0, 60).Select(i => new School { Id = i, Name = $"校{i}", PrefectureId = 0, Strength = 40 + i % 30 }).ToList();

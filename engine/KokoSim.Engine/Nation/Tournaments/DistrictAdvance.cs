@@ -41,12 +41,17 @@ public static class DistrictAdvance
         var taken = baseTake.Sum();
         if (taken > left)
         {
-            // 床で取りすぎることは無いはずだが、端数の取り扱いで超えたら学校の多い地区から戻す。
-            foreach (var i in Enumerable.Range(0, n).OrderBy(i => sizes[i]).ThenByDescending(i => i))
+            // 1校ずつ配った地区が多く、取り分の合計が残りを超える（小さい地区が先に1校ずつ取る）。
+            // 先に配った残りの学校数に比例して、残りの校数を床で配り直す（取りすぎは起きない＝床の合計は残り校数以下）。
+            var room = new int[n];
+            for (var i = 0; i < n; i++) room[i] = System.Math.Max(0, sizes[i] - result[i]);
+            var roomTotal = room.Sum();
+            for (var i = 0; i < n; i++)
             {
-                while (taken > left && baseTake[i] > 0) { baseTake[i]--; taken--; }
-                if (taken == left) break;
+                share[i] = roomTotal == 0 ? 0 : (double)left * room[i] / roomTotal;
+                baseTake[i] = System.Math.Min(room[i], (int)System.Math.Floor(share[i]));
             }
+            taken = baseTake.Sum();
         }
         for (var i = 0; i < n; i++) result[i] += baseTake[i];
         left -= taken;
