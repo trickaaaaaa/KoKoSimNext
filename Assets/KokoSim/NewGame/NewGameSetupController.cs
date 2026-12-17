@@ -231,7 +231,7 @@ namespace KokoSim.Unity.NewGame
             {
                 var name = TypedName.Length == 0 ? "―" : TypedName + "高校";
                 var line = PrefectureNames.JapaneseOf(_prefectureId) + "　" + name;
-                if (_districtChoice is { } c) line += "　／　" + DistrictPlanProvider.NewGameChoiceLabel(_prefectureId, c);
+                if (_districtChoice is { } c && DistrictPlanProvider.DistrictsOf(_prefectureId) > 1) line += "　／　" + DistrictPlanProvider.NewGameChoiceLabel(_prefectureId, c);
                 _summary.text = line;
             }
             _start?.SetEnabled(error.Length == 0);

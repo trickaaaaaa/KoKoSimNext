@@ -435,6 +435,8 @@ screens:
       - read: =GameSession.Current.LastDistrictQualifierIds
       - show: HomeDashboard
       - wait: 10
+      - read: feed-list
+      - read: =EventService.HasPending
       - shot: 02-prefecture-banner-and-feed
 
   - id: spring-district-2362-kanagawa
@@ -449,6 +451,8 @@ screens:
       - read: =GameSession.Current.TournamentDateLabel
       - show: HomeDashboard
       - wait: 10
+      - read: feed-list
+      - read: =EventService.HasPending
       - shot: 01-home-feed-and-conversation
 
   - id: spring-district-2362-kyoto
