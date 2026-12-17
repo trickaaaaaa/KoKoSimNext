@@ -981,6 +981,25 @@ public static class BaserunningModel
         return (runs, third, second, first);
     }
 
+    /// <summary>
+    /// 内野ゴロで本塁へ投げた送球が逸れて三塁走者が還った後始末（issue #2360・判断事項③A。満塁の本塁封殺・前進・通常守備の3つの枝で共通）。
+    /// 残る走者を1つずつ押し上げ（<see cref="PushRunnersOnWildThrow"/>）、打者は野選で生きて、安打の悪送球と同じく
+    /// 二塁が空いていればもう1つ進む（空いていなければ一塁）。以前は満塁の枝だけ打者が投げてもいない一塁でアウトになり、
+    /// ほかの枝は打者が一塁で止まっていた。乱数は引かない。返り値は押し上げで増えた得点。
+    /// </summary>
+    private static int AfterWildThrowHomeOnGrounder(
+        BaseState bases, Player batter, List<RunnerMove>? mv, ref bool batterSafeOnFc, ref int battersOwnOut)
+    {
+        bases.Third = null; // 三塁走者は還った＝以降は二塁・一塁だけを押し上げる
+        var runs = PushRunnersOnWildThrow(bases, mv);
+        batterSafeOnFc = true;
+        battersOwnOut = 0;
+        var to = bases.Second is null ? 2 : 1;
+        if (to == 2) bases.Second = batter; else bases.First = batter;
+        mv?.Add(new RunnerMove(batter, 0, to, false));
+        return runs;
+    }
+
     /// <summary><see cref="PushRunnersOneBase"/> の <see cref="BaseState"/> 版（バックホーム悪送球専用。
     /// <paramref name="bases"/> を直接書き換える）。ApplyInPlayOut の3塁走者本塁レース（フォース封殺・
     /// 内野前進・タッチアップ）で共通に使う。</summary>
@@ -1274,10 +1293,7 @@ public static class BaserunningModel
                     mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = forceHomeCloseCall && forceHomeOutcome != HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow, ExtraStartDelaySeconds = delay, ThrowScatter = forceHomeScatter,
                         WildThrowBy = forceHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? hforce.FielderRole : null });
                     if (forceHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
-                    {
-                        bases.Third = null; // r3 は既に得点済み＝以降は二塁・一塁だけを押し上げる。
-                        runs += PushRunnersOnWildThrow(bases, mv);
-                    }
+                        runs += AfterWildThrowHomeOnGrounder(bases, batter, mv, ref batterSafeOnFc, ref battersOwnOut);
                 }
                 else
                 {
@@ -1344,15 +1360,15 @@ public static class BaserunningModel
                         mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = backHomeCloseCall && backHomeOutcome != HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow, ExtraStartDelaySeconds = delay, ThrowScatter = backHomeScatter,
                             WildThrowBy = backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? hi.FielderRole : null });
                         if (backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
+                            runs += AfterWildThrowHomeOnGrounder(bases, batter, mv, ref batterSafeOnFc, ref battersOwnOut);
+                        else
                         {
-                            bases.Third = null; // r3 は既に得点済み＝以降は二塁・一塁だけを押し上げる。
-                            runs += PushRunnersOnWildThrow(bases, mv);
+                            // 野選: 一塁の打者はそのまま生きる（一塁走者は押し出されて二塁へ。後段の一塁走者カスケードが担う）。
+                            batterSafeOnFc = true;
+                            battersOwnOut = 0;
+                            bases.First = batter;
+                            mv?.Add(new RunnerMove(batter, 0, 1, false));
                         }
-                        // 野選: 一塁の打者はそのまま生きる（一塁走者は押し出されて二塁へ。後段の一塁走者カスケードが担う）。
-                        batterSafeOnFc = true;
-                        battersOwnOut = 0;
-                        bases.First = batter;
-                        mv?.Add(new RunnerMove(batter, 0, 1, false));
                     }
                     else
                     {
@@ -1422,15 +1438,15 @@ public static class BaserunningModel
                             mv?.Add(new RunnerMove(r3, 3, 4, false) { CloseCall = backHomeCloseCall && backHomeOutcome != HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow, ExtraStartDelaySeconds = delay, ThrowScatter = backHomeScatter,
                                 WildThrowBy = backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? hn.FielderRole : null });
                             if (backHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
+                                runs += AfterWildThrowHomeOnGrounder(bases, batter, mv, ref batterSafeOnFc, ref battersOwnOut);
+                            else
                             {
-                                bases.Third = null; // r3 は既に得点済み＝以降は二塁・一塁だけを押し上げる。
-                                runs += PushRunnersOnWildThrow(bases, mv);
+                                // 野選: 一塁の打者はそのまま生きる（一塁走者は押し出されて二塁へ。後段の一塁走者カスケードが担う）。
+                                batterSafeOnFc = true;
+                                battersOwnOut = 0;
+                                bases.First = batter;
+                                mv?.Add(new RunnerMove(batter, 0, 1, false));
                             }
-                            // 野選: 一塁の打者はそのまま生きる（一塁走者は押し出されて二塁へ。後段の一塁走者カスケードが担う）。
-                            batterSafeOnFc = true;
-                            battersOwnOut = 0;
-                            bases.First = batter;
-                            mv?.Add(new RunnerMove(batter, 0, 1, false));
                         }
                         else
                         {
