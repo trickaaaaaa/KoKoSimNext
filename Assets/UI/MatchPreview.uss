@@ -355,6 +355,10 @@ Label {
     letter-spacing: 1px;
     white-space: nowrap;
 }
+.mp-radar__name--long {
+    font-size: 14px;
+    letter-spacing: 0;
+}
 .mp-radar .rank-badge {
     position: absolute;
     left: 158px;
