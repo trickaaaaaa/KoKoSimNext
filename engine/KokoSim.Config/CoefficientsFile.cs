@@ -2417,6 +2417,12 @@ public static class CoefficientsLoader
         public double MvpRunAllowed { get; set; } = D.MvpRunAllowed;
         public double MvpCompleteGame { get; set; } = D.MvpCompleteGame;
         public double MvpShutout { get; set; } = D.MvpShutout;
+        public double MvpWinningHit { get; set; } = D.MvpWinningHit;
+        public double MvpComeback { get; set; } = D.MvpComeback;
+        public double MvpTying { get; set; } = D.MvpTying;
+        public double MvpWalkOff { get; set; } = D.MvpWalkOff;
+        public double MvpCloser { get; set; } = D.MvpCloser;
+        public int MvpCloserMaxLead { get; set; } = D.MvpCloserMaxLead;
         public double MvpRewardMult { get; set; } = D.MvpRewardMult;
         public double PitcherSenseGrowthNeutral { get; set; } = D.PitcherSenseGrowthNeutral;
         public double PitcherSenseGrowthSlope { get; set; } = D.PitcherSenseGrowthSlope;
@@ -2498,6 +2504,12 @@ public static class CoefficientsLoader
             MvpRunAllowed = MvpRunAllowed,
             MvpCompleteGame = MvpCompleteGame,
             MvpShutout = MvpShutout,
+            MvpWinningHit = MvpWinningHit,
+            MvpComeback = MvpComeback,
+            MvpTying = MvpTying,
+            MvpWalkOff = MvpWalkOff,
+            MvpCloser = MvpCloser,
+            MvpCloserMaxLead = MvpCloserMaxLead,
             MvpRewardMult = MvpRewardMult,
             PitcherSenseGrowthNeutral = PitcherSenseGrowthNeutral,
             PitcherSenseGrowthSlope = PitcherSenseGrowthSlope,

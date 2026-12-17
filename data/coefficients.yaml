@@ -2097,6 +2097,15 @@ training:
   mvp_run_allowed: 1.0
   mvp_complete_game: 1.0
   mvp_shutout: 1.0
+  # 試合を決めた場面の加点（issue #2353）。打者はその打席に打点があるときだけ。決勝打＝最後にリードを奪いそのまま勝った打席、
+  # 逆転打は決勝打と重なれば両方、サヨナラ打は決勝打に上乗せ。救援の締め＝最後のアウトを取った救援投手が、
+  # 最後の守りに上がった時点で mvp_closer_max_lead 点以内のリード。
+  mvp_winning_hit: 2.0
+  mvp_comeback: 1.0
+  mvp_tying: 1.0
+  mvp_walk_off: 2.0
+  mvp_closer: 1.0
+  mvp_closer_max_lead: 3
   mvp_reward_mult: 3.0
   # 投手センス→投手系能力（球速/制球/スタミナ/キレ/球威）の伸びやすさ（設計書01 §1.3・issue #1472）。
   # 倍率 = clamp(1 + (投手センス物理Lv − neutral) × slope, min, max)。打撃の才能とは独立＝投手転向で覚醒が起きる

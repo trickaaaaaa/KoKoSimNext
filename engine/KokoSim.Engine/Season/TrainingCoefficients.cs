@@ -289,6 +289,18 @@ public sealed record TrainingCoefficients
     public double MvpCompleteGame { get; init; } = 1.0;
     /// <summary>完封（完投で相手の得点0）の上乗せ（完投の上乗せに足す）。</summary>
     public double MvpShutout { get; init; } = 1.0;
+    // 試合を決めた場面の加点（issue #2353）。打者はその打席に打点があるときだけ。
+    /// <summary>決勝打（自校が最後にリードを奪い、そのまま勝った打席）。</summary>
+    public double MvpWinningHit { get; init; } = 2.0;
+    /// <summary>逆転打（負けている状態から勝ち越した打席。決勝打と重なれば両方）。</summary>
+    public double MvpComeback { get; init; } = 1.0;
+    /// <summary>同点打（負けている状態から追いついた打席）。</summary>
+    public double MvpTying { get; init; } = 1.0;
+    /// <summary>サヨナラ打（決勝打に上乗せ）。</summary>
+    public double MvpWalkOff { get; init; } = 2.0;
+    /// <summary>救援の締め（最後のアウトを取った救援投手が、最後の守りに上がった時点でこの点差以内のリード）。</summary>
+    public double MvpCloser { get; init; } = 1.0;
+    public int MvpCloserMaxLead { get; init; } = 3;
     /// <summary>MVPのご褒美の大きさ＝成功体験ボーナスの何倍の経験値を活躍した分野へ足すか（同じ大会の格の倍率・同じ経路）。</summary>
     public double MvpRewardMult { get; init; } = 3.0;
 
