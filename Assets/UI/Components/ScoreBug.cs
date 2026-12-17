@@ -27,8 +27,9 @@ namespace KokoSim.Unity.Components
             if (root == null || away == null || home == null) return;
             if (root.Q("sbug-root") == null) return;
 
-            SetText(root, "sbug-away-name", away.Name);
-            SetText(root, "sbug-home-name", home.Name);
+            // 左上の HUD だけは両校とも「高校」なし（issue #2348・オーナー決定 2026-12-13）。
+            SetText(root, "sbug-away-name", KokoSim.Engine.Nation.SchoolNames.Stem(away.Name));
+            SetText(root, "sbug-home-name", KokoSim.Engine.Nation.SchoolNames.Stem(home.Name));
             SetText(root, "sbug-away-runs", away.Runs.ToString());
             SetText(root, "sbug-home-runs", home.Runs.ToString());
 

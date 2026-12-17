@@ -3358,3 +3358,46 @@ screens:
       - read: =GameSession.Current.PendingSenbatsuFieldIds
       - read: =EventService.HasPending
       - shot: 02-home-before-announcement
+
+  # ── 自校の校名にも「高校」を付ける・左上の HUD だけ両校とも「高校」なし（#2348） ──
+  - id: school-suffix-2348
+    name: "自校も「〜高校」で出る（試合前・トーナメント表・展望・試合結果・戦績）。左上の HUD だけ両校とも「高校」なし。校名は最長の8字（#2348）"
+    steps:
+      - new_game: {seed: 7, prefecture: 14, school: いちき串木野中央, district: 0}
+      - advance_weeks: 40
+      - advance_to_match_day: ""
+      - read: =NationService.ManagerSchoolDisplayName
+      - show: TournamentPreview
+      - wait: 10
+      - shot: 01-bracket
+      - click: tp-go-preview
+      - wait: 10
+      - shot: 02-preview
+      - show: MatchPreview
+      - wait: 10
+      - shot: 03-match-preview
+      - click: mp-start
+      - wait: 20000ms
+      - shot: 04-live
+      - wait: 30000ms
+      - shot: 05-live-later
+
+  - id: school-suffix-2348-result
+    name: "試合結果のポップアップ・試合結果画面・記録の戦績で、自校も「〜高校」（#2348）"
+    steps:
+      - new_game: {seed: 7, prefecture: 14, school: いちき串木野中央, district: 0}
+      - advance_weeks: 40
+      - advance_to_match_day: ""
+      - call: HomeState.Current.PlayMatch()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-result-modal
+      - click: tm-result-ok
+      - wait: 3000ms
+      - call: EventService.Clear()
+      - show: RecordsScreen
+      - click: .seg-tab[2]
+      - shot: 02-matches-tab
+      - click: .rc-mt--open[0]
+      - wait: 5
+      - shot: 03-match-result

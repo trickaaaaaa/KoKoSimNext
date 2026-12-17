@@ -33,6 +33,13 @@ namespace KokoSim.Unity.Shell
         /// <summary>自校の校名（「高校」を含まない幹。表示側で付ける）。</summary>
         public static string ManagerSchoolName { get; private set; } = DefaultSchoolName;
 
+        /// <summary>
+        /// 自校の表示名（幹＋「高校」・issue #2348）。試合画面・大会・試合結果・記録など、校名を出す所はこれを使う
+        /// （AI校の「〜高校」込みの校名と揃う）。照合・同名判定・セーブ・イベント文（「{school}野球部」）は幹のまま
+        /// （<see cref="ManagerSchoolName"/>）。左上の HUD は両校とも幹（<see cref="SchoolNames.Stem"/>）。
+        /// </summary>
+        public static string ManagerSchoolDisplayName => SchoolNames.Full(ManagerSchoolName);
+
         /// <summary>県内地区（0基点。地区を持たない県は null。設計書05 §2.2）。</summary>
         public static int? DistrictId { get; private set; }
 
@@ -343,7 +350,7 @@ namespace KokoSim.Unity.Shell
         public static School ManagerSchool() => new School
         {
             Id = ManagerSchoolId,
-            Name = ManagerSchoolName,
+            Name = ManagerSchoolDisplayName,
             PrefectureId = PrefectureId,
             DistrictId = DistrictId,
             Strength = TeamOverall.Of(RosterService.Active),

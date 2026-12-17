@@ -81,7 +81,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>いまの自校の選択肢つき選手間イベントの抽選重みに掛ける倍率（効き先⑤・issue #1601・自校だけ）。週次イベントの単一ソース。</summary>
         public static double CurrentEventWeightMultiplier() => Cohesion.EventWeightMultiplier(CurrentCohesion(), CohesionCoeff);
 
-        private static Team ManagerTeam() => PlayerMatchResolver.BuildManagerTeam(NationService.ManagerSchoolName);
+        private static Team ManagerTeam() => PlayerMatchResolver.BuildManagerTeam(NationService.ManagerSchoolDisplayName);
 
         private static Player FindPlayer(Team team, int id)
             => team.BattingOrder.Concat(team.Reserves).FirstOrDefault(p => p.SourceId == id)

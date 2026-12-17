@@ -74,7 +74,7 @@ namespace KokoSim.Unity.MatchPreview
             var manager = new School
             {
                 Id = ManagerSchoolId,
-                Name = NationService.ManagerSchoolName,
+                Name = NationService.ManagerSchoolDisplayName,
                 PrefectureId = PrefectureId,
                 Strength = TeamOverall.Of(roster),
             };

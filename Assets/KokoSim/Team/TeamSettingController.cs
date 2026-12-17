@@ -59,7 +59,7 @@ namespace KokoSim.Unity.Squad
             BuildPreview(_root.Q<VisualElement>("ts-preview"));
 
             var own = _root.Q<Label>("ts-own");
-            if (own != null) own.text = NationService.ManagerSchoolName;
+            if (own != null) own.text = NationService.ManagerSchoolDisplayName;
 
             _root.Q<Button>("ts-apply")?.RegisterCallback<ClickEvent>(_ => Apply());
 

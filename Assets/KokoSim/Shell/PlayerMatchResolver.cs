@@ -280,6 +280,8 @@ namespace KokoSim.Unity.Shell
             // 自校だけが持つ（相手校・AI校は Team.MomentumLevel の既定0のまま＝ここでは触らない）。
             team = team with
             {
+                // 校名は呼び出し側が渡す表示名（issue #2348）。保存済みのスタメンが幹の校名を持っていても上書きする。
+                Name = name,
                 ManagerTacticalSense = ManagerService.TacticalSenseForAi,
                 MomentumLevel = GameSession.Current.MomentumLevel,
                 // バッテリーの積み重ね（設計書23 §2.3・issue #933）も自校だけが持つ（AI校は学年で近似）。

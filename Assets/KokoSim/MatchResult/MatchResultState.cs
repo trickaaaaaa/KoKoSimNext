@@ -114,19 +114,19 @@ namespace KokoSim.Unity.MatchResult
         {
             var away = rec.Away!;
             var home = rec.Home!;
-            var ownName = rec.OwnName;
+            var ownName = KokoSim.Engine.Nation.SchoolNames.Full(rec.OwnName);   // 古い記録は幹（issue #2348）
             var oppName = rec.OpponentName;
             var tied = away.Runs == home.Runs;
             var v = new MatchResultView
             {
                 AwayLine = new MatchResultLineRow
                 {
-                    TeamName = rec.AwayName, Won = !tied && away.Runs > home.Runs,
+                    TeamName = rec.ManagerIsAway ? ownName : oppName, Won = !tied && away.Runs > home.Runs,
                     Runs = away.Runs, Hits = away.Hits, Errors = away.Errors,
                 },
                 HomeLine = new MatchResultLineRow
                 {
-                    TeamName = rec.HomeName, Won = !tied && home.Runs > away.Runs,
+                    TeamName = rec.ManagerIsAway ? oppName : ownName, Won = !tied && home.Runs > away.Runs,
                     Runs = home.Runs, Hits = home.Hits, Errors = home.Errors,
                 },
                 Own = Side(rec.ManagerIsAway ? away : home, ownName),

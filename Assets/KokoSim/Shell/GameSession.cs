@@ -1523,7 +1523,7 @@ namespace KokoSim.Unity.Shell
             var meta = new MatchRecord
             {
                 Year = Year, Kind = Kind, Month = month, Day = day, RoundName = outcome.RoundName,
-                OpponentId = outcome.OpponentId, OwnName = NationService.ManagerSchoolName,
+                OpponentId = outcome.OpponentId, OwnName = NationService.ManagerSchoolDisplayName,
                 OpponentName = outcome.OpponentName, ManagerIsAway = outcome.ManagerWasAway,
                 OwnRuns = outcome.ManagerScore, OpponentRuns = outcome.OpponentScore, MercyEnded = outcome.MercyEnded,
             };

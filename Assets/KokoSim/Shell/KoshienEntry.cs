@@ -167,7 +167,7 @@ namespace KokoSim.Unity.Shell
             return new School
             {
                 Id = ManagerSchoolId,
-                Name = NationService.ManagerSchoolName,
+                Name = NationService.ManagerSchoolDisplayName,
                 PrefectureId = NationService.PrefectureId,
                 DistrictId = NationService.DistrictId,
                 Strength = trainable.Count == 0 ? 40.0 : TeamOverall.Of(trainable),
