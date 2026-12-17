@@ -15,17 +15,21 @@ diff="$(git diff --name-only origin/main...HEAD 2>/dev/null || true)"
 
 # 字の焼き漏れ（issue #2307）。data/ の YAML・画面のコード（C#・UXML）・フォントを触ったら調べる。
 # ブラウザ版は足りない字を OS のフォントで代わりに描けず □ になる（Editor と Mac では見ても気づけない）。
-if printf '%s\n' "$diff" | grep -qE '^(data/.*\.yaml|Assets/.*\.(cs|uxml)|Assets/UI/Fonts/.*)$'; then
+if printf '%s\n' "$diff" | grep -qE '^(data/.*\.yaml|Assets/.*\.(cs|uxml)|Assets/UI/Fonts/.*|engine/KokoSim\.Engine/.*\.cs|tools/check-font-coverage\.py)$'; then
   if python3 -c 'import fontTools' 2>/dev/null; then
     fout="$(python3 "$repo/tools/check-font-coverage.py" "$repo" 2>&1)"; frc=$?
-    if [ "$frc" -ne 0 ]; then
-      echo "$fout"
-      echo "[pre-push] 🔴 焼いたフォントに無い字があります（ブラウザ版で □ になる）。push を止めました（--no-verify で回避可）。"
-      exit 1
-    fi
-    echo "[pre-push] ✅ フォントの字の焼き漏れ なし"
+    case "$frc" in
+      0) echo "[pre-push] ✅ フォントの字の焼き漏れ なし" ;;
+      1) echo "$fout"
+         echo "[pre-push] 🔴 焼いたフォントに無い字があります（ブラウザ版で □ になる）。Unity の「KokoSim/Fonts/本番用の SDF を生成」で焼き直してください。push を止めました（--no-verify で回避可）。"
+         exit 1 ;;
+      *) echo "$fout"
+         echo "[pre-push] 🔴 字の検査を実行できませんでした（終了コード $frc。字が無いのではなく、検査そのものの不具合）。push を止めました（--no-verify で回避可）。"
+         exit 1 ;;
+    esac
   else
-    echo "[pre-push] ⚠ fontTools が無いので字の焼き漏れを調べられません（pip3 install fonttools）。CI で調べます。"
+    echo "[pre-push] ⚠ fontTools が無いので字の焼き漏れを調べられません。CI で調べます。"
+    echo "[pre-push]    入れる: pip3 install fonttools ／ このフックが古いなら入れ直す: bash tools/install-git-hooks.sh"
   fi
 fi
 
