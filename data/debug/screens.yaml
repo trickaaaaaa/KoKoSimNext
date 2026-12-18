@@ -926,7 +926,7 @@ screens:
       - show: NewGameSetup
       - call: SetForCapture(12, "")
       - shot: 01-new-game-empty
-      - click: name-open
+      - click: .name-open[0]
       - wait: 3
       - shot: 02-popup-empty
       - click: .name-cand[3]
@@ -944,7 +944,7 @@ screens:
       - click: .seg-tab[1]
       - wait: 5
       - shot: 05-rename
-      - click: name-open
+      - click: .name-open[0]
       - wait: 3
       - shot: 06-rename-popup
       - set: {BuildPlatform.ForceBrowserInEditor: false}
