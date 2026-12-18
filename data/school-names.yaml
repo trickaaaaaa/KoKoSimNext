@@ -2,7 +2,7 @@
 # 実在校名は excluded_private_names（私立・issue #1320）／excluded_public_names（公立・issue #1470）で除外。追加・調整はこのファイル編集で完結。
 #
 # 構造:
-#   - 共有（全国共通）: public_suffixes / private_stems / private_suffixes / private_ratio / place_prefixes
+#   - 共有（全国共通）: public_suffixes / picker_suffixes / private_stems / private_suffixes / private_ratio / place_prefixes
 #   - 県別地名: places_by_prefecture（Prefecture.Id へ解決。キーは prefectures.yaml のローマ字名 or 数値Id）
 # 生成: 公立 = 県別地名（無ければ共有 place_prefixes）＋ public_suffix、私立 = private_stem ＋ private_suffix。
 # ドロー数は常に3（NextDouble×1＋NextInt×2）。語彙を増やしても強さ/名声/校風の生成列は不変＝統計回帰帯は再校正不要。
@@ -16,6 +16,9 @@
 # --- 共有接尾（公立の特徴語。全国共通で自然な方角/学科系） ---
 public_suffixes: [東, 西, 南, 北, 中央, 第一, 第二, 第三, 台, 丘, 北陵, 南陽,
                   工業, 商業, 農業, 実業, 総合, 商工, 工科, 情報]
+
+# --- ブラウザ版の校名ピッカーで地名の後ろに付けられる語（issue #2374。「なし」は UI が先頭に足す。生成には使わない） ---
+picker_suffixes: [東, 西, 南, 北, 中央, 第一, 商業, 工業, 学園, 学院, 学館]
 
 # --- 私立の語幹（架空・全国共有） ---
 private_stems: [聖凛, 北都, 明星, 帝都, 星陵, 誠英, 光陵, 青雲, 開智, 至誠,

@@ -20,7 +20,7 @@ public static class SchoolNameVocabParser
         var d = new SchoolNameVocab();
         var lines = JoinFlowLines(yaml);
 
-        List<string>? publicSuffixes = null, privateStems = null, privateSuffixes = null, placePrefixes = null, excluded = null, excludedPublic = null;
+        List<string>? publicSuffixes = null, pickerSuffixes = null, privateStems = null, privateSuffixes = null, placePrefixes = null, excluded = null, excludedPublic = null;
         double? privateRatio = null;
         var places = new Dictionary<int, IReadOnlyList<string>>();
         var parodyPrivate = new Dictionary<int, IReadOnlyList<string>>();
@@ -46,6 +46,7 @@ public static class SchoolNameVocabParser
                 switch (key)
                 {
                     case "public_suffixes": publicSuffixes = ParseList(value); break;
+                    case "picker_suffixes": pickerSuffixes = ParseList(value); break;
                     case "private_stems": privateStems = ParseList(value); break;
                     case "private_suffixes": privateSuffixes = ParseList(value); break;
                     case "place_prefixes": placePrefixes = ParseList(value); break;
@@ -78,6 +79,7 @@ public static class SchoolNameVocabParser
         {
             PlacePrefixes = placePrefixes ?? d.PlacePrefixes,
             PublicSuffixes = publicSuffixes ?? d.PublicSuffixes,
+            PickerSuffixes = pickerSuffixes ?? d.PickerSuffixes,
             PrivateStems = privateStems ?? d.PrivateStems,
             PrivateSuffixes = privateSuffixes ?? d.PrivateSuffixes,
             PrivateRatio = privateRatio ?? d.PrivateRatio,

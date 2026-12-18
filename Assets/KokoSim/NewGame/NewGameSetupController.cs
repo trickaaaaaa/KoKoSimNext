@@ -186,6 +186,7 @@ namespace KokoSim.Unity.NewGame
         private void BuildSuggestions()
         {
             if (_suggestHost == null) return;
+            if (_browserName != null && _browserName.Active) { _browserName.SetCandidates(_prefectureId); return; }
             _suggestHost.Clear();
             foreach (var place in BrowserNamePicker.CandidatesOf(_prefectureId))
             {
