@@ -55,7 +55,15 @@ namespace KokoSim.Unity.Match.Telops
         /// <summary>種類ごとの USS のクラスの頭（tl-pb-／tl-gs-／tl-tb-）。位置・素材は USS（Telops.uss）が持つ。</summary>
         private static readonly string[] Prefixes = { "tl-pb", "tl-gs", "tl-tb" };
 
-        private static string PrefixOf(GameTelopKind kind) => Prefixes[(int)kind];
+        private static string PrefixOf(GameTelopKind kind)
+        {
+            switch (kind)
+            {
+                case GameTelopKind.GameSet: return "tl-gs";
+                case GameTelopKind.TieBreak: return "tl-tb";
+                default: return "tl-pb";
+            }
+        }
 
         /// <summary>この回の素材・色を決める（プレイボール・タイブレーク＝スクールカラー／ゲームセット＝濃紺固定）。
         /// 呼び出し側（MatchLiveController）が器の表示/非表示とクロックをまだ持つ＝ここでは変えない。</summary>
@@ -76,13 +84,11 @@ namespace KokoSim.Unity.Match.Telops
             _extrude.style.unityBackgroundImageTintColor = new StyleColor(tint);
 
             // スピード線3本目とプレイボール・タイブレークの横棒だけが差し色（issue §1・§4）。ゲームセットの横棒は
-            // 白固定（USSの tl-gs-bar が既に塗る）＝ここでは触らない。
+            // 白固定（USSの tl-gs-bar が塗る）＝前の回のインラインの色を外してUSSへ戻す（外さないとスクールカラーが残る）。
             _lines[2].style.backgroundColor = new StyleColor(tint);
-            if (!isGameSet)
-            {
-                _barLeft.style.backgroundColor = new StyleColor(accent);
-                _barRight.style.backgroundColor = new StyleColor(accent);
-            }
+            var barColor = isGameSet ? new StyleColor(StyleKeyword.Null) : new StyleColor(accent);
+            _barLeft.style.backgroundColor = barColor;
+            _barRight.style.backgroundColor = barColor;
 
             Tick(0.0);
         }

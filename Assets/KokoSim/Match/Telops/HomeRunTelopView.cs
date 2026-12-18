@@ -13,9 +13,7 @@ namespace KokoSim.Unity.Match.Telops
     /// </summary>
     public sealed class HomeRunTelopView
     {
-        private const double TotalSeconds = 3.2;
-        private const double InSeconds = 0.36;
-        private const double HoldUntil = 2.80;
+        private const double TotalSeconds = TelopEasing.PopTotalSeconds;
         private const double FrameStart = 0.43;
         private const double FrameEnd = 1.15;
         private const int FrameCount = 16;
@@ -76,24 +74,8 @@ namespace KokoSim.Unity.Match.Telops
 
         private void Apply(double t)
         {
-            double scale, opacity;
-            if (t < InSeconds)
-            {
-                var eased = TelopEasing.OutBack(t / InSeconds);
-                scale = 0.55 + (1.0 - 0.55) * eased;
-                opacity = System.Math.Clamp(eased, 0.0, 1.0);
-            }
-            else if (t < HoldUntil)
-            {
-                scale = 1.0;
-                opacity = 1.0;
-            }
-            else
-            {
-                var eased = TelopEasing.InQuad((t - HoldUntil) / (TotalSeconds - HoldUntil));
-                scale = 1.0 + (1.04 - 1.0) * eased;
-                opacity = System.Math.Clamp(1.0 - eased, 0.0, 1.0);
-            }
+            TelopEasing.Pop(t, TelopEasing.PopInSeconds, TelopEasing.PopHoldUntil, TotalSeconds,
+                TelopEasing.PopInScale, TelopEasing.PopOutScale, out var scale, out var opacity);
             _group.style.scale = new Scale(new Vector2((float)scale, (float)scale));
             _group.style.opacity = (float)opacity;
             _dim.style.opacity = (float)opacity;

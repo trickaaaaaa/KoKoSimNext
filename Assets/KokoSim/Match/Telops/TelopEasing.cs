@@ -65,6 +65,41 @@ namespace KokoSim.Unity.Match.Telops
             return 3 * v * v * a1 + 6 * v * u * (a2 - a1) + 3 * u * u * (1 - a2);
         }
 
+        /// <summary>ホームラン・サヨナラ（大きく出て止めて消える型）の合計秒（再生速度では縮めない）。</summary>
+        public const double PopTotalSeconds = 3.2;
+        public const double PopInSeconds = 0.36;
+        public const double PopHoldUntil = 2.80;
+        /// <summary>この型の入りの拡大率（0.55→1）と出の拡大率（1→1.04）。</summary>
+        public const double PopInScale = 0.55;
+        public const double PopOutScale = 1.04;
+
+        /// <summary>
+        /// 「出て・止まって・消える」の型（ホームラン・サヨナラ・判定テロップ共通）。
+        /// [0,inSeconds) は拡大率 inScale→1・不透明度 0→1（OutBack）、[inSeconds,outStart) は 1・1、
+        /// [outStart,total] は拡大率 1→outScale・不透明度 1→0（InQuad）。
+        /// </summary>
+        public static void Pop(double t, double inSeconds, double outStart, double total, double inScale, double outScale,
+            out double scale, out double opacity)
+        {
+            if (t < inSeconds)
+            {
+                var eased = OutBack(t / Math.Max(1e-6, inSeconds));
+                scale = inScale + (1.0 - inScale) * eased;
+                opacity = Math.Clamp(eased, 0.0, 1.0);
+            }
+            else if (t < outStart)
+            {
+                scale = 1.0;
+                opacity = 1.0;
+            }
+            else
+            {
+                var eased = InQuad((t - outStart) / Math.Max(1e-6, total - outStart));
+                scale = 1.0 + (outScale - 1.0) * eased;
+                opacity = Math.Clamp(1.0 - eased, 0.0, 1.0);
+            }
+        }
+
         /// <summary>
         /// 区間[t0,t1]内でのeased補間値をfrom→toで返す（t&lt;t0はfrom、t&gt;t1はtoにクランプ）。
         /// 判定/プレイボール各タイムラインの「0.00→0.65でxを+1800から0へ」のような表をそのまま書くための小道具。

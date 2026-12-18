@@ -17,6 +17,10 @@ namespace KokoSim.Unity.Match.Telops
         private const double InScale = 1.45;
         private const double OutScale = 1.04;
 
+        /// <summary>1球の判定テロップの入り・出の秒数（申告敬遠のテロップも同じ）。</summary>
+        public const double PitchInSeconds = 0.12;
+        public const double PitchOutSeconds = 0.12;
+
         private readonly VisualElement _image;
         private string _activeClass;
 
@@ -41,26 +45,8 @@ namespace KokoSim.Unity.Match.Telops
             // 球種・球速の下段のために呼び出し側の時計が回り続けるので、ここで止めないと
             // 前の球の面（ストライク等）がもう一度出る（issue #1201）。
             if (_activeClass == null) { _image.style.opacity = 0f; return; }
-            double scale, opacity;
             var outStart = System.Math.Max(inSeconds, totalSeconds - outSeconds);
-            if (elapsed < inSeconds)
-            {
-                var eased = TelopEasing.OutBack(elapsed / System.Math.Max(1e-6, inSeconds));
-                scale = InScale + (1.0 - InScale) * eased;
-                opacity = System.Math.Clamp(eased, 0.0, 1.0);
-            }
-            else if (elapsed < outStart)
-            {
-                scale = 1.0;
-                opacity = 1.0;
-            }
-            else
-            {
-                var dur = System.Math.Max(1e-6, totalSeconds - outStart);
-                var eased = TelopEasing.InQuad((elapsed - outStart) / dur);
-                scale = 1.0 + (OutScale - 1.0) * eased;
-                opacity = System.Math.Clamp(1.0 - eased, 0.0, 1.0);
-            }
+            TelopEasing.Pop(elapsed, inSeconds, outStart, totalSeconds, InScale, OutScale, out var scale, out var opacity);
             _image.style.scale = new Scale(new Vector2((float)scale, (float)scale));
             _image.style.opacity = (float)opacity;
         }

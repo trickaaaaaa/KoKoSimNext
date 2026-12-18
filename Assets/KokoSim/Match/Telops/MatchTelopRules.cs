@@ -1,0 +1,44 @@
+namespace KokoSim.Unity.Match.Telops
+{
+    /// <summary>
+    /// 試合テロップを「出すか・いつ出すか」の判定（画面に依らない純関数）。MatchLiveController の分岐から切り出して
+    /// EditMode テストで固定する。順番の正典: 判定テロップ・ホームラン・得点 → サヨナラ → ゲームセット。
+    /// </summary>
+    public static class MatchTelopRules
+    {
+        /// <summary>
+        /// 「タイブレーク」を出すか。タイブレークに入る最初の回の表の頭（その回の最初の打席の最初の球）で、
+        /// 1試合に1回だけ。撮影・高速では出さない。その表で既に打席が済んでいるとき（高速のまま入って、強制継投で
+        /// 高速が解けた次の打者など）は頭ではないので出さない。
+        /// </summary>
+        public static bool ShouldShowTieBreak(bool alreadyShown, bool captureMode, bool fastMode,
+            bool isTop, int pitchNumberInPa, bool isTieBreakStartInning, bool halfAlreadyHadPlateAppearance)
+        {
+            if (alreadyShown || captureMode || fastMode) return false;
+            if (!isTop || pitchNumberInPa > 1 || !isTieBreakStartInning) return false;
+            return !halfAlreadyHadPlateAppearance;
+        }
+
+        /// <summary>
+        /// 終局の時点でサヨナラの決着か（規定の回以降の裏に後攻が勝ち越して終わった）。裏に後攻がリードで終わる試合は、
+        /// その裏の攻撃中に勝ち越した場合しかない（先にリードなら裏は行わない）。
+        /// </summary>
+        public static bool IsWalkoffAtGameEnd(bool anyHalfShown, bool shownIsTop, int shownInning, int regulationInnings,
+            int homeRuns, int awayRuns)
+            => anyHalfShown && !shownIsTop && shownInning >= regulationInnings && homeRuns > awayRuns;
+
+        /// <summary>終局でサヨナラのテロップを予約するか。委任（場面を出さない）・高速・器なしでは出さない。</summary>
+        public static bool ShouldQueueSayonara(bool allowWalkoffScene, bool fastMode, bool hasView, bool isWalkoff)
+            => allowWalkoffScene && !fastMode && hasView && isWalkoff;
+
+        /// <summary>サヨナラのテロップを今出してよいか。決着の判定テロップ・得点・ホームラン・申告敬遠が済んでから。</summary>
+        public static bool CanPlaySayonara(bool gameSetPending, bool sayonaraPending, bool scoreCallOn,
+            bool homeRunPlaying, bool pitchCallOn, bool intentionalWalkOn)
+            => gameSetPending && sayonaraPending && !scoreCallOn && !homeRunPlaying && !pitchCallOn && !intentionalWalkOn;
+
+        /// <summary>「ゲームセット」を今掲げてよいか。得点・ホームランが済み、サヨナラの場面が終わり、サヨナラのテロップも消えてから。</summary>
+        public static bool CanShowGameSet(bool gameSetPending, bool scoreCallOn, bool homeRunPlaying,
+            bool walkoffReadyForGameSet, bool sayonaraPending, bool sayonaraPlaying)
+            => gameSetPending && !scoreCallOn && !homeRunPlaying && walkoffReadyForGameSet && !sayonaraPending && !sayonaraPlaying;
+    }
+}

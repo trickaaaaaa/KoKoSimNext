@@ -113,7 +113,7 @@
 }
 
 /* ── 申告敬遠（issue #1856。画像のテロップ＝判定テロップと同じ動き・約1.9秒） ── */
-.tl-ibb-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; align-items: center; justify-content: center; }
+.tl-ibb-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
 /* 申告敬遠の画像（緑・フォアボールと同じ色。判定テロップと同じ置き方＝画面中央） */
 .tl-call-intentionalwalk { width: 394px; height: 146px; margin-left: -197px; margin-top: -73px; background-image: url("project:///Assets/UI/Telops/Calls/call_intentionalwalk.png"); }
 

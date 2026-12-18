@@ -51,7 +51,6 @@ public sealed class PlayerSignsAndShiftTests
         prog.SetIntentionalWalk(teamIsAway: false);
         Assert.Equal(AdvancePitchResult.PlateAppearance, prog.AdvancePitch());
         Assert.True(IntentionalWalkTelop.ShouldShow(prog.Current!));
-        Assert.Equal("申告敬遠", IntentionalWalkTelop.Text);
     }
 
     [Fact]

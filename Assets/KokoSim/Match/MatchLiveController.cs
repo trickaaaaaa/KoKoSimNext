@@ -506,7 +506,8 @@ namespace KokoSim.Unity.Match
         // 判定テロップの画像面（issue #1179）。文字ラベル(_pitchCallJudge系)は display:none のまま残し、
         // 面はこのCallTelopViewが動かす。合計の寿命(pitchCallHoldSeconds)はそのまま・入り/出だけこの秒数。
         private KokoSim.Unity.Match.Telops.CallTelopView _pitchCallTelop;
-        private const double PitchCallInSeconds = 0.12, PitchCallOutSeconds = 0.12;
+        private const double PitchCallInSeconds = KokoSim.Unity.Match.Telops.CallTelopView.PitchInSeconds,
+            PitchCallOutSeconds = KokoSim.Unity.Match.Telops.CallTelopView.PitchOutSeconds;
         // 「走った！」の叫び吹き出し（issue #696）。走者の元の塁ごとに1つ（[0]=一塁…[2]=三塁）。
         // 投手が投球動作に入った瞬間に、その球でスタートを切った走者の塁の側へ出す（攻守とも）。
         private VisualElement _runnerGoHost;
@@ -847,7 +848,7 @@ namespace KokoSim.Unity.Match
             // スクショ時は ShowGameTelopForCapture で出す。
             if (!CaptureMode)
             {
-                ShowGameTelop(isGameSet: false);
+                ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.PlayBall);
                 StartAutoRun();
             }
         }
@@ -1524,9 +1525,12 @@ namespace KokoSim.Unity.Match
         private void OnRootPointerDown(PointerDownEvent evt)
         {
             if (CaptureMode) return;   // スクショハーネス中は中断を出さない（バッチ撮影を暗幕で潰さない）
-            // サヨナラの場面（issue #1176）の盤面クリック＝飛ばしてそのまま「ゲームセット」へ
-            if (!_paused && (_duelRig?.WalkoffSceneArmedOrActive ?? false) && !IsPauseExempt(evt.target as VisualElement))
+            // サヨナラのテロップ／場面（issue #1176）の盤面クリック＝飛ばしてそのまま「ゲームセット」へ。
+            // サヨナラのテロップは終局後に出る＝下の _gameOver で弾かれる前に見る。
+            var sayonaraPlaying = _sayonaraTelop?.IsPlaying ?? false;
+            if (!_paused && (sayonaraPlaying || (_duelRig?.WalkoffSceneArmedOrActive ?? false)) && !IsPauseExempt(evt.target as VisualElement))
             {
+                if (sayonaraPlaying) _sayonaraTelop.Hide();
                 SkipWalkoffScene();
                 return;
             }
@@ -1538,7 +1542,7 @@ namespace KokoSim.Unity.Match
             if (_subTelopOn) { EndSubTelop(); return; }
             // 守備伝令の場面（issue #1174）の盤面クリック＝場面を飛ばす（すぐ定位置へ戻して進行を再開）
             if (_timeoutSceneOn) { EndTimeoutScene(); return; }
-            // プレイボール／ホームランのテロップ中の盤面クリック＝テロップを明ける（中断は開かない）。
+            // プレイボール／タイブレーク／申告敬遠／ホームランのテロップ中の盤面クリック＝テロップを明ける（中断は開かない）。
             // タイム中はテロップの時計が止まるので、開くとテロップが残ったままになる（ゲームセットは
             // 上の _gameOver で弾かれる）。
             if (_gameTelopOn) { HideGameTelop(); return; }
@@ -1938,7 +1942,8 @@ namespace KokoSim.Unity.Match
             // Update() 側の後処理（_gameSetPending の消化）が一生走らない。
             // 高速試合モード・委任で終わったときはサヨナラの場面を出さない（issue #1176）
             // サヨナラのテロップ（判定テロップ → サヨナラ → ゲームセット）。委任・高速で終わったときは出さない＝サヨナラの場面と同じ条件。
-            _sayonaraPending = allowWalkoffScene && !_fastMode && _sayonaraTelop != null && IsWalkoffAtGameEnd();
+            _sayonaraPending = KokoSim.Unity.Match.Telops.MatchTelopRules.ShouldQueueSayonara(
+                allowWalkoffScene, _fastMode, _sayonaraTelop != null, IsWalkoffAtGameEnd());
             bool walkoffScene = allowWalkoffScene && !_fastMode && BeginWalkoffAtGameEnd();
             if (!walkoffScene) _duelRig?.EndWalkoffScene();   // 予約だけ残っていたら畳む（委任・高速）
             SetFastMode(false);
@@ -2829,9 +2834,10 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private bool IsWalkoffAtGameEnd()
         {
-            if (_prog == null || !_shownAnyHalf || _shownIsTop || _shownInning < _prog.RegulationInnings) return false;
+            if (_prog == null) return false;
             var snap = _prog.Snapshot();
-            return snap.HomeLine.Runs > snap.AwayLine.Runs;
+            return KokoSim.Unity.Match.Telops.MatchTelopRules.IsWalkoffAtGameEnd(_shownAnyHalf, _shownIsTop, _shownInning,
+                _prog.RegulationInnings, snap.HomeLine.Runs, snap.AwayLine.Runs);
         }
 
         /// <summary>「ゲームセット」を掲げてよいか＝サヨナラの場面が無い・飛ばした・人だかりができてから所定の秒数たった。</summary>
@@ -3649,18 +3655,19 @@ namespace KokoSim.Unity.Match
             // 寿命は再生速度で縮む（issue #1179「判定のように速度へ追従」）。
             if (_gameSetPending && _duelRig != null && _duelRig.WalkoffSceneActive) _walkoffSceneClock += Time.deltaTime;
             // サヨナラ：その決着の判定テロップ（ホームラン・フォアボールなど）と得点の表示が済んでから出す（喜びの場面の間に出る）。
-            if (_gameSetPending && _sayonaraPending && !_scoreCallOn && !(_homeRunTelop?.IsPlaying ?? false)
-                && !_pitchCallOn && !_ibbTelopOn)
+            if (KokoSim.Unity.Match.Telops.MatchTelopRules.CanPlaySayonara(_gameSetPending, _sayonaraPending, _scoreCallOn,
+                    _homeRunTelop?.IsPlaying ?? false, _pitchCallOn, _ibbTelopOn))
             {
                 _sayonaraPending = false;
                 _sayonaraTelop.Play();
             }
             if (_sayonaraTelop != null && _sayonaraTelop.IsPlaying) _sayonaraTelop.Tick(Time.deltaTime * _speed);
-            if (_gameSetPending && !_scoreCallOn && !(_homeRunTelop?.IsPlaying ?? false) && WalkoffReadyForGameSet()
-                && !_sayonaraPending && !(_sayonaraTelop?.IsPlaying ?? false))
+            if (KokoSim.Unity.Match.Telops.MatchTelopRules.CanShowGameSet(_gameSetPending, _scoreCallOn,
+                    _homeRunTelop?.IsPlaying ?? false, _gameSetPending && WalkoffReadyForGameSet(),
+                    _sayonaraPending, _sayonaraTelop?.IsPlaying ?? false))
             {
                 _gameSetPending = false;
-                ShowGameTelop(isGameSet: true);
+                ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.GameSet);
                 // 器が見つからない画面でも結果画面への受け渡しだけは必ず行う（遷移を人質にしない）。
                 if (!_gameTelopOn) FinishGameEndHandOff();
             }
@@ -3676,6 +3683,7 @@ namespace KokoSim.Unity.Match
                 _gameTelop?.Tick(_gameTelopClock);
                 if (_gameTelopClock >= gameTelopHoldSeconds)
                 {
+                    var showTieBreakNext = _tieBreakTelopPending;   // HideGameTelop が予約を外すので先に控える
                     // 投球/プレー中に寿命が切れたらフラグだけ下ろし、器は畳まない。旧・判定テロップと器を共用していた
                     // 時代の分岐（プレー再生が器を先取りしていたら判定の表示中に消さない）の名残。いまは専用の game-telop 層で
                     // 判定とは別の器になり、窓では _gameTelopOn の間は初球を投げさせない（下）ので、ここへ来ることは通常無いはず。
@@ -3683,7 +3691,7 @@ namespace KokoSim.Unity.Match
                     else HideGameTelop();
                     if (_gameOver) FinishGameEndHandOff();
                     // プレイボールと重なって待たせていたタイブレーク（場面ジャンプで10回表から始めたとき）。
-                    else if (_tieBreakTelopPending) { _tieBreakTelopPending = false; ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.TieBreak); }
+                    else if (showTieBreakNext) { _tieBreakTelopPending = false; ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.TieBreak); }
                 }
             }
 
@@ -4445,12 +4453,9 @@ namespace KokoSim.Unity.Match
         // ── 試合開始/終了テロップ「プレイボール」「ゲームセット」（issue #442） ──
         // 器は専用の全画面層（game-telop・issue #1179）。当初（issue #442）は判定テロップ（judgement-call）を流用していたが、
         // いまは別の器で、掲げている間は判定テロップ側を CallsSuppressed で出さない（時間帯が重ならないよう
-        // 「最初のプレーの前」と「終局後」だけに掲げる）。
+        // 「最初のプレーの前」「タイブレークに入る回の表の頭」「終局後」だけに掲げる）。
         /// <summary>プレイボール／ゲームセット（issue #1179）／タイブレークを掲げる。
         /// 動きはGameTelopViewが毎フレーム(Tick)付ける＝ここでは変数切替と表示だけ。</summary>
-        private void ShowGameTelop(bool isGameSet)
-            => ShowGameTelop(isGameSet ? KokoSim.Unity.Match.Telops.GameTelopKind.GameSet : KokoSim.Unity.Match.Telops.GameTelopKind.PlayBall);
-
         private void ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind kind)
         {
             if (_gameTelopHost == null || _gameTelop == null) return;
@@ -4463,6 +4468,7 @@ namespace KokoSim.Unity.Match
 
         private void HideGameTelop()
         {
+            _tieBreakTelopPending = false;   // 畳んだ以上、待たせていたタイブレークも取り下げる（寿命切れの分は呼び出し側が控えている）
             _gameTelopOn = false;
             _gameTelopClock = 0f;
             if (_gameTelopHost != null) _gameTelopHost.style.display = DisplayStyle.None;
@@ -4484,25 +4490,41 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>スクショ用: 試合開始/終了テロップを強制表示する（寿命管理は通常と同じ）。</summary>
-        public void ShowGameTelopForCapture(bool gameSet) => ShowGameTelop(gameSet);
+        public bool ShowGameTelopForCapture(bool gameSet)
+            => ShowTelopForCapture(() => ShowGameTelop(gameSet
+                ? KokoSim.Unity.Match.Telops.GameTelopKind.GameSet : KokoSim.Unity.Match.Telops.GameTelopKind.PlayBall));
 
         /// <summary>デバッグ・スクショ用: タイブレークのテロップを出す（寿命管理は通常と同じ）。</summary>
-        public void ShowTieBreakTelopForCapture() => ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.TieBreak);
+        public bool ShowTieBreakTelopForCapture()
+            => ShowTelopForCapture(() => ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.TieBreak));
 
         /// <summary>デバッグ・スクショ用: サヨナラのテロップを出す（約3.2秒で消える）。</summary>
-        public void ShowSayonaraTelopForCapture() => _sayonaraTelop?.Play();
+        public bool ShowSayonaraTelopForCapture() => ShowTelopForCapture(() => _sayonaraTelop?.Play());
 
         /// <summary>デバッグ・スクショ用: 申告敬遠のテロップを出す（約1.9秒で消える）。</summary>
-        public void ShowIbbTelopForCapture() => ShowIbbTelop();
+        public bool ShowIbbTelopForCapture() => ShowTelopForCapture(ShowIbbTelop);
+
+        // 高速試合モード中は時計（Update）がテロップを動かさない＝出すと暗幕ごと凍る。本番と同じく高速では出さない。
+        private bool ShowTelopForCapture(System.Action show)
+        {
+            if (_fastMode) return false;
+            show();
+            return true;
+        }
 
         /// <summary>
-        /// タイブレークに入る最初の回の表の攻撃が始まるとき（その回の最初の采配窓）に「タイブレーク」を1回だけ出す。
+        /// タイブレークに入る最初の回の表の攻撃が始まるとき（その回の最初の打者の采配窓）に「タイブレーク」を1回だけ出す。
         /// 出している間はプレイボールと同じく初球を待たせる（Update の Window 分岐）。委任・高速・撮影の手動駆動では出さない。
+        /// 高速のままその表に入り、強制継投で高速が解けた次の打者のように、表の途中から窓が開くときも出さない。
         /// </summary>
         private void MaybeShowTieBreakTelop(LiveAtBat at)
         {
-            if (_tieBreakTelopShown || CaptureMode || _fastMode || _prog == null) return;
-            if (!at.IsTop || at.PitchNumberInPa > 1 || !_prog.IsTieBreakStartInning(at.Inning)) return;
+            if (_prog == null) return;
+            var halfStarted = false;
+            foreach (var e in _prog.PlayLog)
+                if (e.Inning == at.Inning && e.IsTop == at.IsTop) { halfStarted = true; break; }
+            if (!KokoSim.Unity.Match.Telops.MatchTelopRules.ShouldShowTieBreak(_tieBreakTelopShown, CaptureMode, _fastMode,
+                    at.IsTop, at.PitchNumberInPa, _prog.IsTieBreakStartInning(at.Inning), halfStarted)) return;
             _tieBreakTelopShown = true;
             if (_gameTelopOn) { _tieBreakTelopPending = true; return; }   // プレイボールが消えてから
             ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.TieBreak);
@@ -4654,6 +4676,7 @@ namespace KokoSim.Unity.Match
                 HideIbbTelop();
                 HidePitchCall();
                 _homeRunTelop?.Hide();
+                _sayonaraTelop?.Hide();
                     if (_scoreCallOn) { _scoreCallOn = false; if (_scoreCall != null) _scoreCall.style.display = DisplayStyle.None; }
                 if (_inningBreakOn) { _inningBreakOn = false; _inningBreakClock = 0f; _afterInningBreak = null; SetVisible(_inningBreak, false); }
                 ClearSubTelop();   // 交代テロップも畳む（高速中の交代は実況履歴の1行だけ。issue #920）

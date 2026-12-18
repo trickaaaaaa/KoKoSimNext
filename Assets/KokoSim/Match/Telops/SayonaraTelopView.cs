@@ -4,15 +4,13 @@ using UnityEngine.UIElements;
 namespace KokoSim.Unity.Match.Telops
 {
     /// <summary>
-    /// サヨナラ（ホームランと同じ大きさ・動き。金色のコマ送りなし）。どちらのチームが勝っても同じ演出・途中で打ち切らない。
-    /// 0.00→0.36 で拡大率 0.55→1・不透明度 0→1（OutBack）、2.80 まで表示、2.80→3.17 で拡大率 1→1.04・不透明度 1→0（InQuad）。
+    /// サヨナラ（ホームランと同じ大きさ・動き。金色のコマ送りなし）。どちらのチームが勝っても同じ演出。盤面クリックで畳める（ほかのテロップと同じ）。
+    /// 動きと秒数は <see cref="TelopEasing.Pop"/>（0.00→0.36 で拡大率 0.55→1・不透明度 0→1、2.80 まで表示、2.80→3.20 で 1→1.04・1→0）。
     /// 暗幕（rgba(14,12,10,0.24)）は画像と同じタイミングで出入りする。時計は再生速度で縮めた秒を <see cref="Tick"/> へ渡す。
     /// </summary>
     public sealed class SayonaraTelopView
     {
-        public const double TotalSeconds = 3.17;
-        private const double InSeconds = 0.36;
-        private const double HoldUntil = 2.80;
+        public const double TotalSeconds = TelopEasing.PopTotalSeconds;
 
         private readonly VisualElement _root;
         private readonly VisualElement _dim;
@@ -53,24 +51,8 @@ namespace KokoSim.Unity.Match.Telops
 
         private void Apply(double t)
         {
-            double scale, opacity;
-            if (t < InSeconds)
-            {
-                var eased = TelopEasing.OutBack(t / InSeconds);
-                scale = 0.55 + (1.0 - 0.55) * eased;
-                opacity = System.Math.Clamp(eased, 0.0, 1.0);
-            }
-            else if (t < HoldUntil)
-            {
-                scale = 1.0;
-                opacity = 1.0;
-            }
-            else
-            {
-                var eased = TelopEasing.InQuad((t - HoldUntil) / (TotalSeconds - HoldUntil));
-                scale = 1.0 + (1.04 - 1.0) * eased;
-                opacity = System.Math.Clamp(1.0 - eased, 0.0, 1.0);
-            }
+            TelopEasing.Pop(t, TelopEasing.PopInSeconds, TelopEasing.PopHoldUntil, TotalSeconds,
+                TelopEasing.PopInScale, TelopEasing.PopOutScale, out var scale, out var opacity);
             _image.style.scale = new Scale(new Vector2((float)scale, (float)scale));
             _image.style.opacity = (float)opacity;
             _dim.style.opacity = (float)opacity;
