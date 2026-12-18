@@ -100,6 +100,22 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(weakSmall.Overall, weakBig.Overall, 1e-9, "弱小が県で変わった");
         }
 
+        /// <summary>北海道は夏が南北2区画＝県全体（大）でなく区画の校数（中）で才能中心が決まる（issue #2365）。</summary>
+        [Test]
+        public void Hokkaido_IsSizedByTheSummerRegion()
+        {
+            const int Hokkaido = 0;
+            SaveGameIO.StartNewSchool("舞鶴", Hokkaido, KokoSim.Engine.Nation.SummerRegions.NewGameDistrictId(Hokkaido, 0), Seed, StartStrength.Strong);
+            var hokkaido = TeamOverall.Of(RosterService.Active);
+            var field = StartStrengths.SummerFieldSize(NationService.Nation, Hokkaido,
+                KokoSim.Engine.Nation.SummerRegions.NewGameDistrictId(Hokkaido, 0));
+            var c = new StartStrengthCoefficients();
+            Assert.AreEqual(PrefectureSize.Medium, StartStrengths.SizeOf(field, c), $"北北海道の出場校数 {field}");
+
+            SaveGameIO.StartNewSchool("舞鶴", 13, null, Seed, StartStrength.Strong);
+            Assert.Less(hokkaido, TeamOverall.Of(RosterService.Active), "北海道（中）が神奈川（大）より強い");
+        }
+
         [Test]
         public void PrefectureBack_GoesToStrengthSelect_OnlyInTheDemo()
         {
