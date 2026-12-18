@@ -129,8 +129,11 @@ namespace KokoSim.Unity.Shell
 
         private void OpenPopup()
         {
-            var root = _candidates.panel?.visualTree;
-            if (root == null) return;
+            var top = _candidates.panel?.visualTree;
+            if (top == null) return;
+            // 画面の器（書体・ボタンの見た目が効く範囲）に付ける＝パネルの一番上の1つ下の要素。
+            VisualElement root = _candidates;
+            while (root.parent != null && root.parent != top) root = root.parent;
             _popup = new VisualElement { name = "name-popup" };
             _popup.style.position = Position.Absolute;
             _popup.style.left = 0; _popup.style.top = 0; _popup.style.right = 0; _popup.style.bottom = 0;
