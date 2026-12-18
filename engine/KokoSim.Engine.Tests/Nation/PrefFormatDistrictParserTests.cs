@@ -179,6 +179,29 @@ stages:
         Assert.False(plan.ContainsKey(PrefectureNames.IdOf("nara")));   // 地区なしの県は載せない
     }
 
+    /// <summary>
+    /// 県の形式の読み込み2本（Config の完全ロード→<see cref="DistrictPlan"/>・Unity の純パーサ）が、全ファイルで同じ地区数・同じ重みを返す
+    /// （春だけ地区予選がある岐阜・三重・京都を含む。issue #2363）。
+    /// </summary>
+    [Fact]
+    public void FullLoad_AndParser_AgreeOnDistrictPlan_ForEveryPrefecture()
+    {
+        var files = Directory.GetFiles(PrefFormatDir(), "*.yaml").Where(p => Path.GetFileName(p) != "regional-tournaments.yaml").ToList();
+        var table = KokoSim.Config.PrefectureTableLoader.LoadFromFile(Path.Combine(PrefFormatDir(), "..", "prefectures.yaml"));
+        var formats = files.Select(KokoSim.Config.PrefFormatLoader.LoadFromFile).ToDictionary(f => f.Pref);
+        var texts = files.Select(File.ReadAllText).ToList();
+
+        Assert.Equal(PrefFormatDistrictParser.BuildPlan(texts).OrderBy(kv => kv.Key), DistrictPlan.Build(table, formats).OrderBy(kv => kv.Key));
+        var viaParser = PrefFormatDistrictParser.BuildWeights(texts);
+        var viaConfig = DistrictPlan.BuildWeights(table, formats);
+        Assert.Equal(viaParser.Keys.OrderBy(k => k), viaConfig.Keys.OrderBy(k => k));
+        foreach (var (id, w) in viaParser) Assert.Equal(w, viaConfig[id]);
+
+        var plan = DistrictPlan.Build(table, formats);
+        foreach (var pref in new[] { "gifu", "mie", "kyoto" })
+            Assert.True(plan.ContainsKey(PrefectureNames.IdOf(pref)), pref);
+    }
+
     /// <summary>地区ごとの規模比率（district_weights）。Config の完全ロードと同じ値で、数が地区数と合わなければ読まない。</summary>
     [Fact]
     public void BuildWeights_MatchesFullLoad_AndRejectsMismatch()

@@ -77,7 +77,8 @@ public sealed record RegionalDrawPlan(RegionalDrawRule Rule, IReadOnlyDictionary
 ///
 /// <para>やり方: 不戦勝の枠（出場校数が2の冪でないとき）を決まりどおりの学校（1位校／開催県の1位校）へ渡し、残りを抽選で空きへ
 /// 配る。決まり（初戦で当たらない組・同じ県を離す回戦）を破る並びは引き直す。どうしても満たせない組み合わせ（春の近畿の8校の
-/// うち6校が1位校など）は、軽い決まりから外して組む＝<b>同じ県を離す回戦 → 1位校どうし → 同じ県どうし</b>の順に外す。</para>
+/// うち6校が1位校など）は、軽い決まりから外して組む＝<b>1位校どうしの初戦（違反の数を0・1・2・3組と増やし、最後に無制限）→
+/// 同じ県を離す回戦 → 同じ県どうしの初戦</b>の順。同じ県の学校を離す決まりは最後まで守る（issue #2363・オーナー判断）。</para>
 ///
 /// <para><b>決定論</b>: 乱数は呼び出し側が Fork した抽選専用の列（<see cref="TournamentDraw.DrawStreamId"/>）だけを使う。
 /// 試合の列は進めない。</para>
@@ -109,11 +110,18 @@ public static class RegionalDraw
         var seedOf = (System.Func<School, RegionalSeed>)(s => plan.Seeds.TryGetValue(s.Id, out var v) ? v : new RegionalSeed("", 99));
         var prefCount = entrants.GroupBy(s => seedOf(s).Pref).ToDictionary(g => g.Key, g => g.Count());
 
-        // 決まりの段（0＝全部守る → 3＝何も守らない）。満たせなければ軽い決まりから外す。
+        // 決まりの段。満たせなければ軽い決まりから外す＝1位校どうしの初戦（違反の組数の上限を増やす）→ 同じ県を離す回戦 → 何も守らない。
+        // 同じ県どうしの初戦は最後の段の手前まで守る。
         // 各段で、不戦勝の学校の選び方（同じ順位の中の抽選）と置き方を何通りか引き直す（不戦勝の学校を先に決め切るので、
         // 残った学校どうしが同じ県になって行き詰まることがある＝春の関東の千葉2位と3位など）。
-        for (var level = 0; level <= 3; level++)
+        var steps = new Strictness[]
         {
+            new(true, true, 0), new(true, true, 1), new(true, true, 2), new(true, true, 3), new(true, true, int.MaxValue),
+            new(false, true, int.MaxValue), new(false, false, int.MaxValue),
+        };
+        for (var level = 0; level < steps.Length; level++)
+        {
+            var strict = steps[level];
             for (var round = 0; round < Rounds; round++)
             {
                 var byeSchools = ByeCandidates(entrants, plan, seedOf, byeMates.Count, drawRng);
@@ -123,19 +131,24 @@ public static class RegionalDraw
                 others = others.OrderBy(s => seedOf(s).Rank == 1 ? 0 : 1).ThenByDescending(s => prefCount[seedOf(s).Pref]).ToList();
                 var slots = new School?[size];
                 var budget = StepsPerLevel / Rounds;
-                if (Place(slots, byeSchools, byeMates, 0, plan, seedOf, related, level, drawRng, ref budget)
-                    && Place(slots, others, openSlots, 0, plan, seedOf, related, level, drawRng, ref budget))
+                var champClashes = 0;
+                if (Place(slots, byeSchools, byeMates, 0, plan, seedOf, related, strict, drawRng, ref budget, ref champClashes)
+                    && Place(slots, others, openSlots, 0, plan, seedOf, related, strict, drawRng, ref budget, ref champClashes))
                     return slots;
-                if (level >= 3) break;
+                if (!strict.SamePref) break;
             }
         }
         throw new System.InvalidOperationException("到達しない（level 3 は必ず置ける）");
     }
 
+    /// <summary>決まりの段。<see cref="ChampionLimit"/> は1位校どうしが初戦で当たってよい組数の上限。</summary>
+    private readonly record struct Strictness(bool Separations, bool SamePref, int ChampionLimit);
+
     /// <summary>学校を1校ずつ空いた枠へ置く（枠の順は抽選）。決まりを破る置き方は戻ってやり直す。</summary>
     private static bool Place(
         School?[] slots, List<School> schools, List<int> candidates, int index, RegionalDrawPlan plan,
-        System.Func<School, RegionalSeed> seedOf, bool[,] related, int level, IRandomSource rng, ref int budget)
+        System.Func<School, RegionalSeed> seedOf, bool[,] related, Strictness strict, IRandomSource rng, ref int budget,
+        ref int champClashes)
     {
         if (index == schools.Count) return true;
         if (--budget < 0) return false;
@@ -144,27 +157,31 @@ public static class RegionalDraw
         Shuffle(free, rng);
         foreach (var slot in free)
         {
-            if (!Fits(slots, slot, school, plan, seedOf, related, level)) continue;
+            var clashes = Clashes(slots, slot, school, plan, seedOf, related, strict);
+            if (clashes < 0 || champClashes + clashes > strict.ChampionLimit) continue;
             slots[slot] = school;
-            if (Place(slots, schools, candidates, index + 1, plan, seedOf, related, level, rng, ref budget)) return true;
+            champClashes += clashes;
+            if (Place(slots, schools, candidates, index + 1, plan, seedOf, related, strict, rng, ref budget, ref champClashes)) return true;
             slots[slot] = null;
+            champClashes -= clashes;
             if (budget < 0) return false;
         }
         return false;
     }
 
     /// <summary>
-    /// <paramref name="school"/> を <paramref name="slot"/> に置いてよいか（もう置いた学校との決まり）。
-    /// <paramref name="level"/> 0＝全部、1＝同じ県を離す回戦を外す、2＝1位校どうしも外す（同じ県どうしだけ守る）、3＝何も見ない。
+    /// <paramref name="school"/> を <paramref name="slot"/> に置いたとき、もう置いた学校との決まりを破るか。守る決まりを破るなら -1
+    /// （置けない）、それ以外は1位校どうしが初戦で当たる新しい組の数（<see cref="Strictness.ChampionLimit"/> との比べは呼び出し側）。
     /// </summary>
-    private static bool Fits(
+    private static int Clashes(
         School?[] slots, int slot, School school, RegionalDrawPlan plan, System.Func<School, RegionalSeed> seedOf,
-        bool[,] related, int level)
+        bool[,] related, Strictness strict)
     {
-        if (level >= 3) return true;
+        if (!strict.SamePref) return 0;
         var rule = plan.Rule;
         var me = seedOf(school);
         var size = slots.Length;
+        var champClashes = 0;
         for (var other = 0; other < size; other++)
         {
             if (slots[other] is not { } t) continue;
@@ -172,21 +189,21 @@ public static class RegionalDraw
             var samePref = me.Pref.Length > 0 && me.Pref == it.Pref;
             if (related[slot, other])
             {
-                if (rule.AvoidSamePrefFirstMatch && samePref) return false;
-                if (level <= 1 && rule.AvoidChampionsFirstMatch && me.Rank == 1 && it.Rank == 1) return false;
+                if (rule.AvoidSamePrefFirstMatch && samePref) return -1;
+                if (rule.AvoidChampionsFirstMatch && me.Rank == 1 && it.Rank == 1) champClashes++;
             }
-            if (level == 0 && samePref && !(rule.Separations.Count == 0))
+            if (strict.Separations && samePref)
             {
                 foreach (var sep in rule.Separations)
                 {
                     if (sep.ExceptHost && me.Pref == plan.HostPref) continue;
                     if (!RanksMatch(sep, me.Rank, it.Rank)) continue;
                     var block = sep.Level <= 1 ? size / 2 : size / 4;
-                    if (block > 1 && slot / block == other / block) return false;
+                    if (block > 1 && slot / block == other / block) return -1;
                 }
             }
         }
-        return true;
+        return champClashes;
     }
 
     /// <summary>

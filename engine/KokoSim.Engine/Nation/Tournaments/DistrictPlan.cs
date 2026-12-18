@@ -15,7 +15,7 @@ public static class DistrictPlan
         foreach (var fmt in prefFormats.Values)
         {
             if (fmt.DistrictAssignment != DistrictAssignment.Geographic) continue;
-            var count = GeographicGroupCount(fmt);
+            var count = PlanCount(fmt);
             if (count <= 0) continue;
             var info = prefTable.Prefectures.FirstOrDefault(p => p.Name == fmt.Pref);
             if (info is not null) map[info.Id] = count;
@@ -34,12 +34,22 @@ public static class DistrictPlan
         foreach (var fmt in prefFormats.Values)
         {
             if (fmt.DistrictAssignment != DistrictAssignment.Geographic) continue;
-            var count = GeographicGroupCount(fmt);
+            var count = PlanCount(fmt);
             if (count <= 0 || fmt.DistrictWeights.Count != count || fmt.DistrictWeights.Any(w => !(w > 0))) continue;
             var info = prefTable.Prefectures.FirstOrDefault(p => p.Name == fmt.Pref);
             if (info is not null) map[info.Id] = fmt.DistrictWeights;
         }
         return map;
+    }
+
+    /// <summary>
+    /// 学校に付ける地区の数。秋の地区予選のブロック数。秋に地区予選が無くても春の地区予選（<c>spring:</c>）がある県
+    /// （岐阜・三重・京都）は <c>districts:</c> の数。<see cref="PrefFormatDistrictParser"/> と同じ意味（issue #2363）。
+    /// </summary>
+    private static int PlanCount(PrefFormat fmt)
+    {
+        var groups = GeographicGroupCount(fmt);
+        return groups > 0 ? groups : fmt.Spring is not null ? fmt.Districts.Count : 0;
     }
 
     /// <summary>地区予選（geographic な group_split）のブロック数。無ければ0。</summary>
