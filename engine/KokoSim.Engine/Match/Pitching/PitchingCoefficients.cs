@@ -106,6 +106,10 @@ public sealed record PitchingCoefficients
     public double VelocityDropSigmaKmh { get; init; } = 1.8;
     /// <summary>落差の最大[km/h]（大暴落防止）。</summary>
     public double VelocityDropMaxKmh { get; init; } = 10.0;
+    /// <summary>上乗せ（調子・当日の出来・全力投球）で縮めた落ち幅の平均の下限[km/h]（issue #2371・案A2）。上乗せが重なっても「ちょうど最速」の塊を作らない。</summary>
+    public double VelocityDropMeanFloorKmh { get; init; } = 1.0;
+    /// <summary>落差のσを平均の縮みに合わせて縮める指数（σ'＝σ×(平均/既定の平均)^この値・issue #2371・案A2）。0＝縮めない・0.5＝√に比例。</summary>
+    public double VelocityDropSigmaExponent { get; init; } = 0.5;
 
     // === 緩急の幅（投手の隠し能力・issue #2063・2026-12-07 オーナー決定）。Match.Pitching.SpeedSpread ===
     /// <summary>カーブ・チェンジアップの球速比を実効Lv1あたり下げる量（d＝効きの入口（投球）を通した平均からのずれ）。0＝効かない。</summary>

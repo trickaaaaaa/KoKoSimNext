@@ -50,6 +50,9 @@ pitching:
   velocity_drop_mean_kmh: 4.0
   velocity_drop_sigma_kmh: 1.8
   velocity_drop_max_kmh: 10.0
+  # 上乗せが重なったときの落ち幅（issue #2371・2026-12-18 オーナー決定 案A2）: 平均＝max(floor, mean−上乗せ)・σ'＝σ×(平均/mean)^exponent。上乗せ0は今とビット同一
+  velocity_drop_mean_floor_kmh: 1.0
+  velocity_drop_sigma_exponent: 0.5
   # 緩急の幅（投手の隠し能力・issue #2063・2026-12-07 オーナー決定・設計書25 §4.7）: d＝効き(Lv)−効き(50)（投球の入口）。
   # カーブとチェンジアップの球速比を speed_spread_ratio_per_lv×d だけ下げ、[min, max] で止める（フォークは入れない）。
   # 実球速（表示）と反応球速の両方に同じ比を掛ける。平均の投手・ほかの球種は既定の比のまま。
