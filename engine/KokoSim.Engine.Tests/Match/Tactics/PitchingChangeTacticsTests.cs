@@ -22,10 +22,10 @@ public sealed class PitchingChangeTacticsTests
         bool fatigueTriggered = false, bool atWeekly = false, bool reliefAvailable = true,
         int runsThisInning = 0, bool rattled = false, int inning = 5, int scoreDiff = 0,
         double fatiguePitches = 0, double staminaTarget = 90, double relieveMargin = 25,
-        System.Collections.Generic.IReadOnlyList<Player>? candidates = null)
+        System.Collections.Generic.IReadOnlyList<Player>? candidates = null, bool pitcherIsStarter = true)
         => new(inning, 9, 0, scoreDiff, runsThisInning, rattled, fatigueTriggered, atWeekly,
                fatiguePitches, staminaTarget, relieveMargin, reliefAvailable,
-               candidates ?? System.Array.Empty<Player>());
+               candidates ?? System.Array.Empty<Player>(), PitcherIsStarter: pitcherIsStarter);
 
     // ---- Phase B 人選テスト用の候補ビルダ ----
     private static PitcherAttributes Attr(int velLevel, int control, int staminaLevel, int pitchRank)
@@ -183,10 +183,23 @@ public sealed class PitchingChangeTacticsTests
     {
         var coeff = new EnemyAiCoefficients { RattledReliefMinTier = 0 };
         var ai = new AiTacticsBrain(new AiProfile(100, 0, SchoolStyle.Standard), aiCoeff: coeff);
-        Assert.Equal(coeff.RattledReliefFromInning, 4);
+        Assert.Equal(4, coeff.RattledReliefFromInning);
         Assert.True(CountFires(ai, Sit(rattled: true, inning: 4)) > 240);
         Assert.Equal(PitchingChangeReason.Rattled,
             ai.CallPitchingChange(Sit(rattled: true, inning: 4), new Xoshiro256Random(1))!.Value.Reason);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void Ai_EarlyInnings_RattledRelieverCanStillBeReplaced(int inning)
+    {
+        // 歯止めは先発だけ（issue #2370）＝救援投手は3回まででも動揺で替えられる。
+        var coeff = new EnemyAiCoefficients { RattledReliefMinTier = 0 };
+        var ai = new AiTacticsBrain(new AiProfile(100, 0, SchoolStyle.Standard), aiCoeff: coeff);
+        var s = Sit(rattled: true, inning: inning, pitcherIsStarter: false);
+        Assert.True(CountFires(ai, s) > 240);
+        Assert.Equal(PitchingChangeReason.Rattled, ai.CallPitchingChange(s, new Xoshiro256Random(1))!.Value.Reason);
     }
 
     [Fact]

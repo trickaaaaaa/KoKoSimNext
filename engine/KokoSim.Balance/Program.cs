@@ -63,6 +63,7 @@ internal static class CommandLine
             "trace" => RunTrace(args[1..]),
             "trace-diff" => RunTraceDiff(args[1..]),
             "captain-usage" => RunCaptainUsage(args[1..]),
+            "relief-frequency" => RunReliefFrequency(args[1..]),
             "hr-measure" => RunHrMeasure(args[1..]),
             "analytics-profile" => RunAnalyticsProfile(args[1..]),
             "over-the-head" => RunOverTheHead(args[1..]),
@@ -832,6 +833,28 @@ internal static class CommandLine
         return 0;
     }
 
+    /// <summary>敵AIの継投の出方をティア別・理由別に測る（issue #2370）。係数・帯・解決式は一切変えない計測専用コマンド。</summary>
+    private static int RunReliefFrequency(string[] args)
+    {
+        var games = 2000;
+        var seed = 42UL;
+        string? reportPath = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        var text = ReliefFrequency.Report(ReliefFrequency.Run(games, seed), games, seed);
+        Console.Write(text);
+        WriteReport(reportPath, text);
+        return 0;
+    }
+
     /// <summary>「頭を越えた！」字幕の対象打球の実測（issue #1738）。係数・帯・解決式は一切変えない計測専用コマンド。</summary>
     private static int RunOverTheHead(string[] args)
     {
@@ -1476,6 +1499,7 @@ internal static class CommandLine
         Console.WriteLine("使い方:");
         Console.WriteLine("  simulate        [--at-bats N] [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--stadium ID] [--histogram] [--apex] [--by-pitcher-rank] [--matchup-grid] [--pa-per-game 76]");
         Console.WriteLine("  simulate-games  [--games N]   [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--stadium ID] [--weather] [--tactics]");
+        Console.WriteLine("  relief-frequency [--games N] [--seed S] [--report path]   # 敵AIの継投の出方（ティア別・理由別・先発の降板回。issue #2370・計測のみ）");
         Console.WriteLine("  over-the-head   [--at-bats N] [--seed S] [--report path] [--stadium ID]   # 「頭を越えた！」字幕の対象打球の実測（issue #1738・計測のみ）");
         Console.WriteLine("  pitcher-role-calibration [--cohorts N] [--seed S] [--report path] [--coefficients path]   # 入部時点の投手寄り率の実測（issue #1792・計測のみ）");
         Console.WriteLine("  monkey [--seed S] [--minutes M] [--max-cases N] [--kinds match,illegal,save,nation] [--corpus path] [--report path] [--json path] [--replay mk1:...]   # 乱打して壊れ方を探す（設計書26・issue #2077）");

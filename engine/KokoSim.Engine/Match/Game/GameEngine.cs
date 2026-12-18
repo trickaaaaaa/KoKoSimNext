@@ -3475,7 +3475,7 @@ public static class GameEngine
                 fatigue.RelievePitchMargin, candidates.Count > 0, candidates,
                 // コンバート継投（issue #255 B-1）の判断材料。既定Brainは参照しない＝恒等。
                 defense.CurrentPitcher, defense.CurrentLineup, SwappableSlotsOf(defense), defense.UsesDh,
-                defense.PitcherChangedInInning(inning));
+                defense.PitcherChangedInInning(inning), defense.CurrentPitcherIsStarter);
             var forked = rng.Fork(halfHead ? ReliefHeadStreamId(inning, isTop, paIndex) : ReliefStreamId(inning, isTop, paIndex));
             if (brain.CallPitchingChange(sit, forked) is { } decision)
             {

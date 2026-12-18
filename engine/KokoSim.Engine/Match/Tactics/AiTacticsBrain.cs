@@ -314,18 +314,18 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
         => pos == Field.FieldPosition.Catcher ? null : _placement.Weight(pos);
 
     /// <summary>
+    /// 継投の判断を見るだけの口（測定・テスト用・issue #2306）。交代を決めたときに理由と局面を渡す。乱数にも状態にも触れない＝
+    /// 付けても外しても試合は1ビットも変わらない。既定 null。
+    /// </summary>
+    public System.Action<PitchingChangeDecision, PitchingChangeSituation>? PitchingChangeObserver { get; set; }
+
+    /// <summary>
     /// 継投（設計書11 §4, issue #209）。基本トリガー（疲労・球数上限）は必ず尊重（Standardと同一・RNG不使用）。
     /// その上に高度トリガー（崩れ・僅差終盤・動揺）を②ティア関門・③校風・①能力値ミスで被せる。
     /// 高度トリガーの各 MinTier の既定は 崩れ=0／僅差終盤=2／動揺=2（issue #1046 で実戦投入済み）＝該当ティアの相手校では
     /// 発火する。StandardTacticsBrain は高度トリガーを持たず基本トリガーの時しか RNG を引かない
     /// （＝games_10k/tactics 帯・決定論baseline は不変）。人選は Phase A では bullpen 先頭のまま。
     /// </summary>
-    /// <summary>
-    /// 継投の判断を見るだけの口（測定・テスト用・issue #2306）。交代を決めたときに理由と局面を渡す。乱数にも状態にも触れない＝
-    /// 付けても外しても試合は1ビットも変わらない。既定 null。
-    /// </summary>
-    public System.Action<PitchingChangeDecision, PitchingChangeSituation>? PitchingChangeObserver { get; set; }
-
     public PitchingChangeDecision? CallPitchingChange(in PitchingChangeSituation s, IRandomSource rng)
     {
         var d = DecidePitchingChange(s, rng);
@@ -452,8 +452,10 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
         }
 
         // 動揺（連続出塁で動じた投手を切替。現状は伝令・イニング跨ぎでしか解けない, 設計書09/§4）。
-        // 序盤（RattledReliefFromInning より前の回）は動揺しても引っ張る（issue #2306 案A）。
-        if (effTier >= _ai.RattledReliefMinTier && s.PitcherRattled && s.Inning >= _ai.RattledReliefFromInning)
+        // 序盤（RattledReliefFromInning より前の回）は先発を動揺しても引っ張る（issue #2306 案A）。歯止めは先発だけ＝救援投手は
+        // 3回まででも動揺で替えられる（issue #2370・オーナー決定 2026-12-17）。
+        if (effTier >= _ai.RattledReliefMinTier && s.PitcherRattled
+            && (!s.PitcherIsStarter || s.Inning >= _ai.RattledReliefFromInning))
         {
             return PitchingChangeReason.Rattled;
         }
