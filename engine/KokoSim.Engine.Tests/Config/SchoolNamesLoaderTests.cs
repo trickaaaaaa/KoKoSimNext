@@ -39,6 +39,16 @@ public sealed class SchoolNamesLoaderTests
         }
     }
 
+    /// <summary>ブラウザ版の校名ピッカーの後ろの語（issue #2374）。yaml から読め、1語ごとに短く、地名と同じ字で始まらない。</summary>
+    [Fact]
+    public void RealFile_ProvidesPickerSuffixes()
+    {
+        var vocab = LoadVocab();
+        Assert.Equal(new[] { "東", "西", "南", "北", "中央", "第一", "商業", "工業", "学園", "学院", "学館" }, vocab.PickerSuffixes);
+        Assert.All(vocab.PickerSuffixes, x => Assert.InRange(x.Length, 1, 3));
+        Assert.Equal(vocab.PickerSuffixes.Count, vocab.PickerSuffixes.Distinct().Count());
+    }
+
     /// <summary>
     /// 改名の入力上限（<see cref="SchoolNames.MaxStemLength"/>・issue #946）は「全国生成の校名の幹の最長」に揃えてある。
     /// 語彙を足して生成校名がこれより長くなったら、校名の出る欄の幅と上限を見直す合図。

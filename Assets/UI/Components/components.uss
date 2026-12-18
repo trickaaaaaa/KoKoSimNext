@@ -543,6 +543,28 @@
 .filter-chip:hover { border-color: var(--sky); color: var(--color-chalk); }
 .filter-chip--on { background-color: var(--sky); color: #FFFFFF; border-color: var(--sky); }
 
+/* ── NamePicker：ブラウザ版の校名ピッカーの小窓（地名＋後ろの語・BrowserNamePicker・issue #2374）──
+   modal-scrim / modal-card / dlg-btn と組む。地名は全部を折り返しで並べ、後ろの語の行を下に置く。 */
+.name-pop { width: 1100px; max-width: 94%; padding: 24px 28px 20px 28px; }
+.name-pop__row { flex-direction: row; flex-wrap: wrap; }
+.name-pop__suffixes { margin-top: var(--sp-3); }
+.name-pop__foot { flex-direction: row; justify-content: flex-end; margin-top: var(--sp-4); }
+.name-chip {
+    height: 32px;
+    margin: 0 var(--sp-2) var(--sp-2) 0;
+    padding-left: 12px;
+    padding-right: 12px;
+    font-size: var(--fs-body);
+    background-color: var(--sf-inset);
+    color: var(--ink);
+    border-color: var(--ink);
+    border-width: var(--nb-border);
+    border-radius: 0;
+}
+.name-chip:hover { background-color: var(--color-panel-hover); }
+.name-chip--on, .name-chip--on:hover { background-color: var(--sky); color: #FFFFFF; }
+.name-chip:disabled { color: var(--color-faint); }
+
 /* ── Switch：オン/オフトグル（委任など） ────────────────────────────── */
 .switch {
     width: 44px;

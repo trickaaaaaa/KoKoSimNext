@@ -348,10 +348,10 @@
 /* 小さな器（ボタン・枠・小片）：淡い1px枠 */
 .sbk .nb-border, .sbk .tool-btn, .sbk .banner, .sbk .lv-pip, .sbk .ev__stage,
 .sbk .ev-por__head, .sbk .ev-por__body, .sbk .ev-por__image, .sbk .tpm-head, .sbk .tpm-preset-strip,
-.sbk .tpm-foot, .sbk .tpc-head, .sbk .tp-ed-id, .sbk Button.ngs-sug {
+.sbk .tpm-foot, .sbk .tpc-head, .sbk .tp-ed-id, .sbk Button.ngs-sug, .sbk .name-chip {
     border-color: var(--sbk-card-line);
 }
-.sbk .tool-btn, .sbk Button.ngs-sug { border-width: 1px; border-radius: var(--sbk-r-chip); }
+.sbk .tool-btn, .sbk Button.ngs-sug, .sbk .name-chip { border-width: 1px; border-radius: var(--sbk-r-chip); }
 
 /* ── 行パネル：紙色の上に白カードの行を6px間隔で積む。選択は墨の2px枠 ── */
 .sbk .row-well { background-color: rgba(0, 0, 0, 0); padding: 4px 0 12px 0; }

@@ -47,21 +47,107 @@ namespace KokoSim.EditorTests
             Assert.AreEqual("小山", shown.text);
         }
 
-        [Test]
-        public void InBrowser_CandidatesAreThePrefecturesPlacesAndSetTheValue()
+        private static (BrowserNamePicker Picker, TextField Field, VisualElement Host) BuildOpen()
         {
             BuildPlatform.ForceBrowserInEditor = true;
             var (_, field, host) = Build();
             var picker = new BrowserNamePicker(field, host, "btn");
             picker.SetCandidates(Tochigi);
+            picker.OpenPopup();
+            return (picker, field, host);
+        }
 
-            var buttons = host.Query<Button>(className: "name-cand").ToList();
-            var expected = BrowserNamePicker.CandidatesOf(Tochigi);
-            Assert.That(expected.Count, Is.EqualTo(BrowserNamePicker.CandidateCount), "校名語彙の地名が足りない");
-            CollectionAssert.AreEqual(expected, buttons.Select(b => b.text).ToList());
+        [Test]
+        public void InBrowser_HostHoldsOnlyTheOpenButton_AndThePopupListsEveryPlace()
+        {
+            var (_, _, host) = BuildOpen();
 
-            // ボタンを押したときの値の入り方は撮影レシピ browser-name-candidates-1323 が実際に押して確かめる
-            // （画面に載っていない要素にはクリックが配られない）
+            Assert.AreEqual(1, host.Query<Button>(className: "name-open").ToList().Count, "開くボタンが1つでない");
+            Assert.AreEqual(1, host.Query<Button>().ToList().Count(b => b.ClassListContains("btn")), "候補の置き場にボタンが散らばっている");
+            var places = host.Query<Button>(className: "name-cand").ToList().Select(b => b.text).ToList();
+            CollectionAssert.AreEqual(BrowserNamePicker.PlacesOf(Tochigi), places, "県の地名が全部並んでいない");
+            Assert.Greater(places.Count, BrowserNamePicker.CandidateCount, "地名が先頭6つのまま");
+        }
+
+        [Test]
+        public void InBrowser_SuffixRowStartsWithNoneThenThePickerSuffixes()
+        {
+            var (_, _, host) = BuildOpen();
+
+            var chips = host.Query<Button>(className: "name-suffix").ToList().Select(b => b.text).ToList();
+            var expected = new[] { "なし" }.Concat(SchoolNameVocabProvider.Default.PickerSuffixes).ToList();
+            CollectionAssert.AreEqual(expected, chips);
+            Assert.GreaterOrEqual(chips.Count, 12, "語の表が試作の12語に足りない");
+        }
+
+        [Test]
+        public void PickingAPlaceAndSuffix_SetsTheCombinedNameOnTheField()
+        {
+            var (picker, field, _) = BuildOpen();
+            var place = BrowserNamePicker.PlacesOf(Tochigi)[0];
+
+            picker.PickPlace(place);
+            Assert.AreEqual(place, field.value, "語が「なし」のときは地名そのまま");
+            picker.PickSuffix("東");
+            Assert.AreEqual(place + "東", field.value);
+            picker.PickSuffix("");
+            Assert.AreEqual(place, field.value, "「なし」で語が外れない");
+        }
+
+        [Test]
+        public void SuffixThatWouldPassTheStemLimit_IsDisabledAndIgnored()
+        {
+            var (picker, field, host) = BuildOpen();
+            var long7 = "あいうえおかき";   // 7字＝語は1字までしか付かない
+            Assert.IsTrue(BrowserNamePicker.Fits(long7, "東"));
+            Assert.IsFalse(BrowserNamePicker.Fits(long7, "中央"), "8字を超える組み合わせが通る");
+
+            picker.PickPlace(long7);
+            var chips = host.Query<Button>(className: "name-suffix").ToList();
+            var byText = chips.ToDictionary(b => b.text);
+            Assert.IsTrue(byText["東"].enabledSelf);
+            Assert.IsFalse(byText["中央"].enabledSelf, "8字超の語が押せる");
+            Assert.IsFalse(byText["学園"].enabledSelf);
+
+            picker.PickSuffix("中央");
+            Assert.AreEqual(long7, field.value, "押せない語が値に入った");
+        }
+
+        [Test]
+        public void ChangingToALongerPlace_DropsASuffixThatNoLongerFits()
+        {
+            var (picker, field, _) = BuildOpen();
+            picker.PickPlace("あい");
+            picker.PickSuffix("中央");
+            Assert.AreEqual("あい中央", field.value);
+
+            picker.PickPlace("あいうえおか");   // 6字＋中央＝8字は収まる
+            Assert.AreEqual("あいうえおか中央", field.value);
+            picker.PickPlace("あいうえおかき");   // 7字＋中央＝9字は収まらない
+            Assert.AreEqual("あいうえおかき", field.value, "収まらない語が残った");
+        }
+
+        [Test]
+        public void EveryPlaceOfEveryPrefecture_FitsWithoutASuffix()
+        {
+            for (var id = 0; id < 47; id++)
+                foreach (var place in BrowserNamePicker.PlacesOf(id))
+                    Assert.IsTrue(BrowserNamePicker.Fits(place, ""), $"県{id}の地名「{place}」が上限を超えている");
+        }
+
+        [Test]
+        public void Popup_CloseRemovesIt_AndSetCandidatesResetsThePick()
+        {
+            var (picker, field, host) = BuildOpen();
+            Assert.IsNotNull(host.Q("name-popup"));
+            picker.PickPlace(BrowserNamePicker.PlacesOf(Tochigi)[1]);
+            picker.ClosePopup();
+            Assert.IsNull(host.Q("name-popup"), "決定で小窓が閉じない");
+
+            picker.SetCandidates(Tochigi);
+            picker.OpenPopup();
+            Assert.IsEmpty(host.Query<Button>(className: "name-cand").Where(b => b.ClassListContains("name-chip--on")).ToList(), "県を切り替えても前の選択が残る");
+            Assert.IsNotEmpty(field.value, "選んだ値は入力欄に残る（確定は入力欄を読む）");
         }
 
         [Test]

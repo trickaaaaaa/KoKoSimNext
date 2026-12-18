@@ -10,6 +10,12 @@ public sealed record SchoolNameVocab
     public IReadOnlyList<string> PublicSuffixes { get; init; } = new[] { "東", "西", "中央" };
     public IReadOnlyList<string> PrivateStems { get; init; } = new[] { "聖凛", "北都" };
     public IReadOnlyList<string> PrivateSuffixes { get; init; } = new[] { "学院", "学園" };
+
+    /// <summary>
+    /// ブラウザ版の校名ピッカーで地名の後ろに付けられる語（issue #2374。「なし」は含めない＝UI が先頭に足す）。
+    /// 生成には使わない（生成の語彙は <see cref="PublicSuffixes"/>／<see cref="PrivateSuffixes"/>）。
+    /// </summary>
+    public IReadOnlyList<string> PickerSuffixes { get; init; } = new[] { "東", "西", "南", "北", "中央", "第一", "商業", "工業", "学園", "学院", "学館" };
     public double PrivateRatio { get; init; } = 0.35;
 
     /// <summary>
