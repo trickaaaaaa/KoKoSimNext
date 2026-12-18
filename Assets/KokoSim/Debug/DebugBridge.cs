@@ -328,22 +328,24 @@ namespace KokoSim.Unity.Debugging
 
         /// <summary>
         /// 試合テロップを1つ手で出す（Play 中・試合画面のみ）。<paramref name="kind"/> は
-        /// playball／gameset／tiebreak／sayonara／intentionalwalk。寿命・動きは本番と同じ（再生速度にも追従）。
+        /// playball／gameset／tiebreak／sayonara／intentionalwalk。寿命・動きは本番と同じ（再生速度にも追従）。高速試合モード中は出さず Err("fast-mode")。
         /// </summary>
         public static string ShowTelop(string kind)
         {
             if (!Application.isPlaying) return Err("not-playing");
             var live = UnityEngine.Object.FindFirstObjectByType<KokoSim.Unity.Match.MatchLiveController>();
             if (live == null) return Err("no-match-screen");
+            bool shown;
             switch ((kind ?? "").Trim().ToLowerInvariant())
             {
-                case "playball": live.ShowGameTelopForCapture(false); break;
-                case "gameset": live.ShowGameTelopForCapture(true); break;
-                case "tiebreak": live.ShowTieBreakTelopForCapture(); break;
-                case "sayonara": live.ShowSayonaraTelopForCapture(); break;
-                case "intentionalwalk": live.ShowIbbTelopForCapture(); break;
+                case "playball": shown = live.ShowGameTelopForCapture(false); break;
+                case "gameset": shown = live.ShowGameTelopForCapture(true); break;
+                case "tiebreak": shown = live.ShowTieBreakTelopForCapture(); break;
+                case "sayonara": shown = live.ShowSayonaraTelopForCapture(); break;
+                case "intentionalwalk": shown = live.ShowIbbTelopForCapture(); break;
                 default: return Err("unknown-telop: " + kind);
             }
+            if (!shown) return Err("fast-mode");   // 高速試合モード中は時計が回らず凍るので出さない
             return Ok("telop", kind);
         }
 

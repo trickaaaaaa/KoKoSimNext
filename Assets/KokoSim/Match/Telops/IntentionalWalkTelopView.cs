@@ -13,9 +13,9 @@ namespace KokoSim.Unity.Match.Telops
     public sealed class IntentionalWalkTelopView
     {
         private const string Face = "tl-call-intentionalwalk";
-        // 入り・出の秒数は1球の判定テロップと同じ（MatchLiveController.PitchCallInSeconds/OutSeconds）。
-        private const double InSeconds = 0.12;
-        private const double OutSeconds = 0.12;
+        // 入り・出の秒数は1球の判定テロップと同じ。
+        private const double InSeconds = CallTelopView.PitchInSeconds;
+        private const double OutSeconds = CallTelopView.PitchOutSeconds;
 
         private readonly VisualElement _root;
         private readonly CallTelopView _call;
