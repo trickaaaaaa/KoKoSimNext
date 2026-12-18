@@ -1461,7 +1461,7 @@ namespace KokoSim.Unity.Match
             var from = throwSeg.At(0.0);
             var to = throwSeg.At(throwSeg.T1 - throwSeg.T0);
             float dist = new Vector2((float)(to.X - from.X), (float)(to.Y - from.Y)).magnitude;
-            // 寄ると送球距離が縮む。収録の境目（15m）をまたぐと頭の時刻が 0.08s ずれるので、長いほうを採る
+            // 寄ると送球距離が縮む。収録の境目（トスの最長 FieldThrowTossMaxDistM・今は6m。外野は45m）をまたぐと頭の時刻が 0.08s ずれるので、長いほうを採る
             // （寄り終わりが収録の頭より遅れると、投げ始めた体が地面を滑る。早く終わるぶんには一瞬止まるだけ）
             float lead = Mathf.Max(SelectFieldThrow(holder, dist).Release,
                 SelectFieldThrow(holder, Mathf.Max(0f, dist - (float)HandleBobblePlanner.StepMaxM)).Release);
@@ -3714,17 +3714,16 @@ namespace KokoSim.Unity.Match
 
         private readonly List<FieldThrowEvent> _throwEvents = new();
 
-        /// <summary>
-        /// 送球クリップを選ぶ**純関数**（乱数を引かない）。主軸は距離＝実測の手の速さの段。
-        /// 捕手だけは専用収録（しゃがみから立って投げる）を使う。
-        /// </summary>
-
         /// <summary>下手のトスで渡す送球の最長距離[m]（issue #2344）。これより遠い短い送球は横手の速い送球（type01）。</summary>
         public const float FieldThrowTossMaxDistM = 6f;
 
         /// <summary>【テスト用】その距離の送球で使う収録の名前（<see cref="SelectFieldThrow"/> の写し）。</summary>
         public static string FieldThrowClipNameForTest(FieldPosition pos, float distM) => SelectFieldThrow(pos, distM).Clip;
 
+        /// <summary>
+        /// 送球クリップを選ぶ**純関数**（乱数を引かない）。主軸は距離＝実測の手の速さの段。
+        /// 捕手だけは専用収録（しゃがみから立って投げる）を使う。
+        /// </summary>
         private static FieldThrowAnchor SelectFieldThrow(FieldPosition pos, float distM)
         {
             if (pos == FieldPosition.Catcher) return CatcherThrowAnchor;

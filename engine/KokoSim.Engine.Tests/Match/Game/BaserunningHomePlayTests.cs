@@ -67,7 +67,7 @@ public sealed class BaserunningHomePlayTests
         var sendAll = new TacticsCoefficients
         {
             SendHomeMinSuccess = 0.0, SendHomeAggressionSpan = 0.0,
-            SendHomeOnHitMinSuccess = 0.0, SendHomeOnHitOneOutRelax = 0.0, SendHomeOnHitTwoOutRelax = 0.0,
+            SendHomeOnHitMinSuccess = 0.0, SendHomeOnHitOneOutMinSuccess = 0.0, SendHomeOnHitTwoOutMinSuccess = 0.0,
         };
         return new HomePlayContext(Field, situation, sendAll, 1.0, DefenseDepth.Normal, false);
     }

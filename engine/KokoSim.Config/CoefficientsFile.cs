@@ -2976,8 +2976,8 @@ public static class CoefficientsLoader
         public double SendHomeMinSuccess { get; set; } = D.SendHomeMinSuccess;
         public double SendHomeTwoOutRelax { get; set; } = D.SendHomeTwoOutRelax;
         public double SendHomeOnHitMinSuccess { get; set; } = D.SendHomeOnHitMinSuccess;
-        public double SendHomeOnHitOneOutRelax { get; set; } = D.SendHomeOnHitOneOutRelax;
-        public double SendHomeOnHitTwoOutRelax { get; set; } = D.SendHomeOnHitTwoOutRelax;
+        public double SendHomeOnHitOneOutMinSuccess { get; set; } = D.SendHomeOnHitOneOutMinSuccess;
+        public double SendHomeOnHitTwoOutMinSuccess { get; set; } = D.SendHomeOnHitTwoOutMinSuccess;
         public double SendHomeAggressionSpan { get; set; } = D.SendHomeAggressionSpan;
         // 三塁への送り判定（単打の一塁→三塁, Issue #89）
         public double SendThirdMinSuccess { get; set; } = D.SendThirdMinSuccess;
@@ -3141,8 +3141,8 @@ public static class CoefficientsLoader
             SendHomeMinSuccess = SendHomeMinSuccess,
             SendHomeTwoOutRelax = SendHomeTwoOutRelax,
             SendHomeOnHitMinSuccess = SendHomeOnHitMinSuccess,
-            SendHomeOnHitOneOutRelax = SendHomeOnHitOneOutRelax,
-            SendHomeOnHitTwoOutRelax = SendHomeOnHitTwoOutRelax,
+            SendHomeOnHitOneOutMinSuccess = SendHomeOnHitOneOutMinSuccess,
+            SendHomeOnHitTwoOutMinSuccess = SendHomeOnHitTwoOutMinSuccess,
             SendHomeAggressionSpan = SendHomeAggressionSpan,
             SendThirdMinSuccess = SendThirdMinSuccess,
             SendThirdTwoOutRelax = SendThirdTwoOutRelax,

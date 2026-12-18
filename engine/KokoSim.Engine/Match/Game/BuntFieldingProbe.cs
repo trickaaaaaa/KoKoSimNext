@@ -20,7 +20,14 @@ internal readonly record struct BuntFieldingSample(FieldPosition Position, doubl
 /// </summary>
 internal static class BuntFieldingProbe
 {
-    internal static Action<BuntFieldingSample>? Sink;
+    // AsyncLocal＝設定した呼び出しの流れにだけ届く（HomeThrowProbe と同じ・issue #2368）。
+    private static readonly System.Threading.AsyncLocal<Action<BuntFieldingSample>?> _sink = new();
+
+    internal static Action<BuntFieldingSample>? Sink
+    {
+        get => _sink.Value;
+        set => _sink.Value = value;
+    }
 
     internal static void Observe(FieldPosition position, Vector3D drawnStart, Vector3D fieldedPoint, double runSeconds, double sprintSpeedMps)
     {

@@ -1664,7 +1664,7 @@ public static class FieldingResolver
 
     /// <summary>
     /// 内野ゴロの捕球の難しさの倍率（issue #2286）。横へ大きく動いた打球・速い打球ほど捕り損ねやすい。
-    /// 係数が0（既定）なら常に1＝今までと同じ。乱数を引かない純関数。
+    /// 横ずれ・速さの傾きがどちらも0なら常に1＝倍率を掛けない。今の既定は横ずれ0.15・速さ0（<see cref="FieldingCoefficients.CatchErrorLateralSlope"/>）。乱数を引かない純関数。
     /// </summary>
     internal static double CatchErrorRangeFactor(FieldingCoefficients coeff, double lateralM, double ballSpeedMps)
     {

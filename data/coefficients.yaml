@@ -1397,10 +1397,10 @@ tactics:
   send_home_min_success: 0.50        # 中立采配の送り閾値（Slice C校正: 憤死を目標帯へ）。内野ゴロの三塁走者・タッチアップ
   send_home_two_out_relax: 0.30      # 2アウトは緩和（積極的に還す）
   # 外野への安打（単打・長打）の本塁送り（issue #2333・2026-12-13 オーナー決定）。0アウトは後ろの打者が還せるので確実なときだけ。
-  # 単打の二塁走者の生還率をアウト数別の帯（0アウト5割・1アウト6割・2アウト8割）へ。閾値は 0.92／0.82／0.20
+  # 単打の二塁走者の生還率をアウト数別の帯（0アウト5割・1アウト6割・2アウト8割）へ。閾値は 0.92／0.82／0.20（アウト数ごとの値そのもの。issue #2368 で引き算の形から直した）
   send_home_on_hit_min_success: 0.92
-  send_home_on_hit_one_out_relax: 0.10
-  send_home_on_hit_two_out_relax: 0.72
+  send_home_on_hit_one_out_min_success: 0.82
+  send_home_on_hit_two_out_min_success: 0.20
   send_home_aggression_span: 0.50    # aggression(0..1)で閾値を±動かす幅
   # 三塁への送り判定（単打の一塁→三塁, Issue #89）: 三塁は失うものが小さく閾値は本塁より低め
   send_third_min_success: 0.60       # 中立采配で三塁へ回す閾値

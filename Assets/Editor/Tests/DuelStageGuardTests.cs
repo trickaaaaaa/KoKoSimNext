@@ -853,6 +853,32 @@ namespace KokoSim.EditorTests
                 $"一塁手が捕った後に残像の線が出ている（最長 {afterCatchGap:F1}m）");
         }
 
+        // ---- 守備ビューではストライクゾーンの枠を描かない（issue #2328・見張りは #2368） ----
+
+        [Test]
+        public void StrikeZone_IsNotDrawnWhileTheFieldViewPlays_AndComesBackAfterwards()
+        {
+            var rig = Rig;
+            Assert.That(rig.StrikeZoneWanted, Is.True, "前提: 対決ビューでゾーンの枠が出ない（検査が空振りしている）");
+            var tl = new KokoSim.Engine.Match.Timeline.PlayTimeline
+            {
+                Ball = new List<KokoSim.Engine.Match.Timeline.BallSegment>
+                {
+                    new KokoSim.Engine.Match.Timeline.BallSegment
+                    {
+                        Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Roll, T0 = 0.85, T1 = 1.6,
+                        From = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 0),
+                        To = new KokoSim.Engine.Match.Timeline.TimelinePoint(-18.0, 24.0),
+                    },
+                },
+                Result = "テスト", Duration = 3.0, ResolvedAt = 3.0,
+            };
+            rig.BeginFieldPlay(KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(tl), 0f);
+            Assert.That(rig.StrikeZoneWanted, Is.False, "守備ビューの間もゾーンの枠が描かれる");
+            rig.EndFieldPlay();
+            Assert.That(rig.StrikeZoneWanted, Is.True, "守備ビューを抜けてもゾーンの枠が戻らない");
+        }
+
         // ---- 外野手が走りながら掬った後の送球（issue #1552） ----
 
         /// <summary>
