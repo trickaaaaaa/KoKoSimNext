@@ -133,16 +133,28 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>
-        /// 夏の代表校（<see cref="GameSession.LastPrefChampionId"/>）を県大会へ推薦する（<c>seed_exemption</c>・
-        /// 設計書05 §1.5）。地区予選の進出校に既に居れば足さない。夏を優勝していない年（未確定）は何もしない。
+        /// 夏の代表校を県大会へ推薦する（<c>seed_exemption</c>・設計書05 §1.5・issue #2382）。自校の区画の代表
+        /// （<see cref="GameSession.LastPrefChampionId"/>）に加え、夏に東西へ割れる東京ではもう片方の区画の代表も入る
+        /// （夏の全国裏試合の結果から引く。ロード復帰でも同じシードで戻る）。地区予選の進出校に既に居れば足さない。
+        /// 夏を優勝していない年（未確定）の自校の区画は何もしない。
         /// </summary>
         private static void AddSummerChampionSeed(List<School> field, int prefectureId)
         {
-            if (!DistrictPlanProvider.SeedExemptionOf(prefectureId)) return;
-            if (GameSession.Current.LastPrefChampionId is not int id) return;
-            if (field.Any(s => s.Id == id)) return;
-            var school = id == ManagerSchoolId ? ManagerSchool() : NationService.SchoolById(id);
-            if (school != null) field.Add(school);
+            var exemption = DistrictPlanProvider.SeedExemptionOf(prefectureId);
+            if (!exemption) return;
+            var results = (IReadOnlyList<PrefectureResult>)Array.Empty<PrefectureResult>();
+            if (DistrictPlanProvider.SummerSeedCountOf(prefectureId) > 1)
+            {
+                TournamentEntry.EnsureSummerBackgroundResults(GameClock.YearIndex);
+                results = NationBackgroundSim.PrefectureResults;
+            }
+            var ids = SummerSeedRecommendation.Ids(exemption, prefectureId, GameSession.Current.LastPrefChampionId, results);
+            foreach (var id in ids)
+            {
+                if (field.Any(s => s.Id == id)) continue;
+                var school = id == ManagerSchoolId ? ManagerSchool() : NationService.SchoolById(id);
+                if (school != null) field.Add(school);
+            }
         }
 
         /// <summary>

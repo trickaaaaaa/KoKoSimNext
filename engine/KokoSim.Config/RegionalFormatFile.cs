@@ -42,6 +42,7 @@ public static class RegionalFormatLoader
         public BiennialDto? BiennialRotation { get; set; }
         public PlayoffDto? Playoff { get; set; }
         public Dictionary<int, string>? HostByYear { get; set; }
+        public List<string>? HostRotation { get; set; }
         public DrawDto? Draw { get; set; }
 
         public RegionalFormat ToModel() => new()
@@ -56,6 +57,7 @@ public static class RegionalFormatLoader
             OddYearBerths = BiennialRotation?.OddYear,
             EvenYearBerths = BiennialRotation?.EvenYear,
             HostByYear = HostByYear ?? new Dictionary<int, string>(),
+            HostRotation = HostRotation ?? new List<string>(),
             Draw = Draw?.ToModel() ?? RegionalDrawRule.Default,
             Playoff = Playoff is { FromYear: > 0 } p
                 ? new RegionalPlayoffRule

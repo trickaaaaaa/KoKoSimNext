@@ -130,7 +130,7 @@ namespace KokoSim.Unity.Tournament
                 "kind=" + GameSession.Current.Kind);
             var prefFieldCount = GameSession.Current.Field.Count;
             var districts = DistrictPlanProvider.AutumnDistrictsOf(NationService.PrefectureId);
-            var seedExtra = DistrictPlanProvider.SeedExemptionOf(NationService.PrefectureId) ? 1 : 0;
+            var seedExtra = DistrictPlanProvider.SummerSeedCountOf(NationService.PrefectureId);
             // 進出校数は地区ごとに違いうる（県の合計 advance_total を学校数で按分する県・issue #1819）＝地区ごとに足す。
             var maxField = seedExtra;
             for (var d = 0; d < districts; d++)

@@ -32,6 +32,7 @@ public static class RegionalFormatParser
         Dictionary<string, int>? oddYear = null;
         Dictionary<string, int>? evenYear = null;
         var hostByYear = new Dictionary<int, string>();
+        var hostRotation = new List<string>();
         int? playoffFromYear = null;
         var playoffBerths = new Dictionary<string, int>();
         var playoffRank = 3;
@@ -61,6 +62,7 @@ public static class RegionalFormatParser
                 OddYearBerths = oddYear,
                 EvenYearBerths = evenYear,
                 HostByYear = hostByYear,
+                HostRotation = hostRotation,
                 Playoff = playoffFromYear is { } fy
                     ? new RegionalPlayoffRule { FromYear = fy, BerthsPerPref = playoffBerths, CandidateRank = playoffRank }
                     : null,
@@ -78,6 +80,7 @@ public static class RegionalFormatParser
             oddYear = null;
             evenYear = null;
             hostByYear = new Dictionary<int, string>();
+            hostRotation = new List<string>();
             playoffFromYear = null;
             playoffBerths = new Dictionary<string, int>();
             playoffRank = 3;
@@ -167,6 +170,7 @@ public static class RegionalFormatParser
                 case "fixed": fixedBerths = ParseInlineIntMap(v); break;
                 case "berths_per_pref": berthsPerPref = ParseInlineIntMap(v); break;
                 case "host_by_year": hostByYear = ParseInlineYearMap(v); break;
+                case "host_rotation": hostRotation = ParseInlineList(v); break;
                 case "biennial_rotation": inBiennial = true; biennialIndent = regionIndent + 2; break;
                 case "playoff": inPlayoff = true; playoffIndent = regionIndent + 2; break;
                 case "draw": inDraw = true; drawIndent = regionIndent + 2; break;
@@ -212,6 +216,15 @@ public static class RegionalFormatParser
         foreach (var (k, v) in SplitInlineMap(value))
             if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)) map[k] = n;
         return map;
+    }
+
+    /// <summary>インラインリスト <c>[ yamanashi, tochigi ]</c> → 県名(ローマ字)の並び。</summary>
+    private static List<string> ParseInlineList(string value)
+    {
+        var t = value.Trim();
+        if (t.StartsWith("[")) t = t.Substring(1);
+        if (t.EndsWith("]")) t = t.Substring(0, t.Length - 1);
+        return t.Split(',').Select(x => x.Trim().Trim('"', '\'')).Where(x => x.Length > 0).ToList();
     }
 
     /// <summary>インラインマップ <c>{ 2025: iwate, 2026: gunma }</c> → 年→県名(ローマ字)。</summary>

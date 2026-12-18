@@ -3,7 +3,7 @@
 #
 # 出場枠は2024〜2026年の実際の春季地区大会から読み取った（高校野球ドットコム hb-nippon.com の大会記事・各地方紙。
 # 地区高野連の要項の原文はほとんど見つからなかった＝実際の出場校の顔ぶれと記事の中身で確かめた。2026-12-13 調べ）。
-# 開催県の持ち回りは host_by_year の年が実際の開催県。表に無い年は地区内の県を JIS 順に1年1県ずつ巡回する（RegionalFormat.HostFor）。
+# 開催県の持ち回りは host_by_year の年が実際の開催県。表に無い年は host_rotation の順（無ければ地区内の県の JIS 順）に1年1県ずつ巡回する（RegionalFormat.HostFor）。
 #
 # 実際との違い（ゲームの簡略化・オーナー判断 2026-12-13）:
 # - センバツ出場校は特別扱いしない（実際は九州・北海道は県大会を免除して地区大会へ推薦、四国は県の2枠の1つを使う）。
@@ -28,6 +28,7 @@ regions:
     host_prefecture_bonus: true
     host_bonus_berths: 1
     host_by_year: { 2025: ibaraki, 2026: chiba }
+    host_rotation: [yamanashi, tochigi, kanagawa, gunma, ibaraki, chiba, saitama]   # 東京は出場するが開催しない。2027年以降の予定は未公開＝直近（2021〜2026）の順を一巡させた推定
     champion_to_jingu: false
     draw:                             # 組み合わせ抽選の決まり（issue #2332）。春は秋と同じ決まり（春は未調査）。確定（開催県の1位校はスーパーシードで準々決勝から・ほかの1位校は他県の2位か3位と初戦）・同じ県は決勝まで当たらない（開催県以外・1記事）
       host_champion_seeded: true

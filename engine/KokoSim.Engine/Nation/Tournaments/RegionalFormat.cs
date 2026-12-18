@@ -45,6 +45,9 @@ public sealed record RegionalFormat
     public RegionalPlayoffRule? Playoff { get; init; }
     /// <summary>年→開催県。</summary>
     public IReadOnlyDictionary<int, string> HostByYear { get; init; } = new Dictionary<int, string>();
+    /// <summary>表に無い年の開催県の巡回順（YAML の <c>host_rotation:</c>）。空なら地区内の県を JIS 順に巡回する。
+    /// 持ち回りに入らない県（春の関東の東京など）を外し、実際の順に合わせるための書き口。</summary>
+    public IReadOnlyList<string> HostRotation { get; init; } = new List<string>();
     /// <summary>組み合わせ抽選の決まり（issue #2332・YAML の <c>draw:</c>）。書いていない地区は <see cref="RegionalDrawRule.Default"/>。</summary>
     public RegionalDrawRule Draw { get; init; } = RegionalDrawRule.Default;
 
@@ -90,7 +93,7 @@ public sealed record RegionalFormat
 
     /// <summary>
     /// 指定年の開催県。表（<see cref="HostByYear"/>）にある年はそのまま、無い年は直近の表の年を起点に
-    /// 地区内の県をJIS順で1年1県ずつ持ち回りで巡回する（表より前の年は逆向き）。表が空なら null。
+    /// 巡回順（<see cref="HostRotation"/>・無ければ地区内の県のJIS順）で1年1県ずつ持ち回る（表より前の年は逆向き）。表が空なら null。
     /// </summary>
     public string? HostFor(int year)
     {
@@ -101,7 +104,7 @@ public sealed record RegionalFormat
         if (anchorYear == int.MinValue) anchorYear = HostByYear.Keys.Min();
         var anchorHost = HostByYear[anchorYear];
 
-        var cycle = MemberPrefectures().ToList();
+        var cycle = HostRotation.Count > 0 ? HostRotation.ToList() : MemberPrefectures().ToList();
         var at = cycle.IndexOf(anchorHost);
         if (at < 0 || cycle.Count == 0) return anchorHost;
         var step = (year - anchorYear) % cycle.Count;
