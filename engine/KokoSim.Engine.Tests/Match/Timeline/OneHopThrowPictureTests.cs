@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Fielding;
 using KokoSim.Engine.Match.Timeline;
 using KokoSim.Engine.Match.Timeline.Playback;
@@ -54,11 +55,55 @@ public sealed class OneHopThrowPictureTests
     }
 
     [Fact]
-    public void InfieldThrow_IsNeverBounced_EvenWhenSlow()
+    public void ShortInfieldThrow_IsNeverBounced_EvenWhenSlow()
     {
-        // 遊撃→一塁 38m を 1.5 秒（頂点 4.5m）。40m 未満の送球は弾ませない
+        // 遊撃→一塁 38m を 1.5 秒（頂点 4.5m）。40m 未満の送球は役割によらず弾ませない
         var seg = Throw(new TimelinePoint(-10.0, 33.0), new TimelinePoint(19.4, 19.4), 1.5);
         Assert.Null(seg.OneHopThrow);
+    }
+
+    private static EndpointBallSegment RoleThrow(TimelinePoint from, TimelinePoint to, double seconds,
+        FieldPosition fromRole, FieldPosition toRole, string? toBase = null)
+        => EndpointBallSegment.From(new BallSegment
+        {
+            Kind = BallSegmentKind.Throw, T0 = 0, T1 = seconds, From = from, To = to,
+            FromRole = fromRole, ToRole = toRole, ToBase = toBase,
+        });
+
+    [Theory]
+    [InlineData(FieldPosition.ThirdBase)]
+    [InlineData(FieldPosition.Shortstop)]
+    [InlineData(FieldPosition.SecondBase)]
+    public void InfielderToFirst_IsNeverBounced_EvenPast40mAndSlow(FieldPosition thrower)
+    {
+        // 三遊間の深い位置→一塁 43m を 1.6 秒（ノーバウンドなら頂点 約5m＝距離・高さの条件は満たす）。
+        // 位置が条件を満たしても、内野手から一塁への送球は弾ませない（issue #2368 指摘4）
+        var seg = RoleThrow(new TimelinePoint(-22.0, 33.0), new TimelinePoint(19.4, 19.4), 1.6,
+            thrower, FieldPosition.FirstBase, "first");
+        Assert.True(Math.Sqrt(Math.Pow(41.4, 2) + Math.Pow(13.6, 2)) >= EndpointBallSegment.OneHopMinThrowM);
+        Assert.True(EndpointBallSegment.ThrowReleaseHeightM + EndpointBallSegment.ThrowRiseM(1.6) > EndpointBallSegment.OneHopApexThresholdM);
+        Assert.Null(seg.OneHopThrow);
+    }
+
+    [Theory]
+    [InlineData(FieldPosition.SecondBase, FieldPosition.Catcher, "home")]
+    [InlineData(FieldPosition.Shortstop, FieldPosition.Catcher, "home")]
+    [InlineData(FieldPosition.SecondBase, FieldPosition.ThirdBase, "third")]
+    public void RelayFromAnInfielder_BouncesLikeAnOutfieldThrow(FieldPosition thrower, FieldPosition receiver, string toBase)
+    {
+        // 外野から受けた中継（二塁手・遊撃手→捕手／三塁手。40〜64m）は一塁行きでないので従来どおり弾む（オーナー決定・案B）
+        var seg = RoleThrow(new TimelinePoint(20.0, 40.0), Home, 2.0, thrower, receiver, toBase);
+        Assert.NotNull(seg.OneHopThrow);
+    }
+
+    [Theory]
+    [InlineData(FieldPosition.LeftField)]
+    [InlineData(FieldPosition.CenterField)]
+    [InlineData(FieldPosition.RightField)]
+    public void OutfielderToFirst_StillBounces(FieldPosition thrower)
+    {
+        var seg = RoleThrow(Right, new TimelinePoint(19.4, 19.4), 2.0, thrower, FieldPosition.FirstBase, "first");
+        Assert.NotNull(seg.OneHopThrow);
     }
 
     [Fact]

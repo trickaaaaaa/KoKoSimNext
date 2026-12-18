@@ -20,7 +20,7 @@ public sealed class OutfieldWildThrowErrorTests
     private static readonly TacticsCoefficients SendAll = new()
     {
         SendHomeMinSuccess = 0.0, SendHomeAggressionSpan = 0.0, SendThirdMinSuccess = 0.0, SendThirdAggressionSpan = 0.0,
-        SendHomeOnHitMinSuccess = 0.0, SendHomeOnHitOneOutRelax = 0.0, SendHomeOnHitTwoOutRelax = 0.0, // 安打の本塁送り（#2333）
+        SendHomeOnHitMinSuccess = 0.0, SendHomeOnHitOneOutMinSuccess = 0.0, SendHomeOnHitTwoOutMinSuccess = 0.0, // 安打の本塁送り（#2333）
     };
 
     private static HomePlayContext Context(FieldPosition role, double distanceM = 40, double fieldedAt = 2.0, int arm = 90)

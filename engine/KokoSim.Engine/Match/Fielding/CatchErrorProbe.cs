@@ -12,7 +12,14 @@ internal readonly record struct CatchErrorSample(FieldPosition Position, double 
 /// </summary>
 internal static class CatchErrorProbe
 {
-    internal static Action<CatchErrorSample>? Sink;
+    // AsyncLocal＝設定した呼び出しの流れにだけ届く（HomeThrowProbe と同じ。同じ時間に別のテストが回す試合の観測は混ざらない・issue #2368）。
+    private static readonly System.Threading.AsyncLocal<Action<CatchErrorSample>?> _sink = new();
+
+    internal static Action<CatchErrorSample>? Sink
+    {
+        get => _sink.Value;
+        set => _sink.Value = value;
+    }
 
     internal static void Observe(FieldPosition position, double lateralM, double moveM, double ballSpeedMps, bool catchError)
         => Sink?.Invoke(new CatchErrorSample(position, lateralM, moveM, ballSpeedMps, catchError));

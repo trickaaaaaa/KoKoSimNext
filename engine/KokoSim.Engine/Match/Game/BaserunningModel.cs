@@ -297,6 +297,8 @@ public static class BaserunningModel
     /// ゴロの単打で、0・1アウトの二塁走者が打球を見極めてから走り出す遅れ[s]（issue #2333 案A）。
     /// フライ・ライナー（<see cref="HomePlayContext.IsFly"/>）・2アウト・物理の文脈が無いとき・捕球ミス（#950 が別に読む）は 0。
     /// 処理した外野手が右翼なら走者の後ろを通る球＝短い遅れ。純関数（乱数を引かない）。
+    /// 右翼以外はすべて同じ遅れ＝内野が処理した内野安打も、外野へ抜けた左翼・中堅のゴロと同じ（内野の球も、抜けるかを見てから走る単純化・
+    /// issue #2368 で明記）。
     /// </summary>
     internal static double GroundSingleReadSeconds(HomePlayContext? home, int outs, BaserunningCoefficients c)
     {
@@ -593,6 +595,9 @@ public static class BaserunningModel
                 var dblMargin = HomePlayResolver.DoubleTagMargin(runner, fromBase, tagAt, h.Field, coeff, startDelay);
                 var dblCloseCall = Math.Abs(dblMargin) < coeff.CloseCallMarginSeconds;
                 var dbl = HomePlayResolver.ResolveDoubleTagAtHome(runner, fromBase, tagAt, h.Field, coeff, rng, startDelay);
+                HomeThrowProbe.Observe(probeScene, fromBase, sent: true, h.Situation, coeff,
+                    dbl.Safe ? HomePlayResolver.HomeThrowOutcome.Safe : HomePlayResolver.HomeThrowOutcome.OutAtHome,
+                    runner, h.Field, currentOuts + extraOuts, prob, startDelay); // 計測専用（#2368: ダブルタッチの枝も数える）
                 return dbl.Safe
                     ? (HomeVerdict.Scored, dblCloseCall, startDelay, null)
                     : (HomeVerdict.OutAtHome, dblCloseCall, startDelay + dbl.RunnerDelaySeconds, null);
@@ -671,7 +676,7 @@ public static class BaserunningModel
                         ResolveCatchErrorAdvanceToThird(r2, ce, currentOuts, coeff, rng, mv,
                             ref extraOuts, ref thirdOuts, ref outThrowUsed, ref third, ref second);
                     }
-                    else if (r2Forced || third is null) { third = r2; mv?.Add(Mark(new RunnerMove(r2, 2, 3, false) { ExtraStartDelaySeconds = d2 })); }
+                    else if (r2Forced || third is null) { third = r2; mv?.Add(Mark(new RunnerMove(r2, 2, 3, false) { ExtraStartDelaySeconds = d2 + groundRead2 })); }  // 本塁を見たぶんの見極めの遅れも絵に乗せる（設計書12 §3.11・issue #2368）
                     else second = r2; // 三塁が塞がっていれば（非フォース）二塁に留まる
                     break;
             }

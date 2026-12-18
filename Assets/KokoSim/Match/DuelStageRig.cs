@@ -4557,6 +4557,12 @@ namespace KokoSim.Unity.Match
         private static readonly KokoSim.Engine.Match.Field.StrikeZone Zone = new();
 
         /// <summary>
+        /// ゾーンの枠を描く場面か。守備ビュー（打球プレーの再生中＝守備カメラ）では投球用の枠を描かない（issue #2328・DrawRattledFx と同じ）。
+        /// 次の打席で対決ビューへ戻ればまた出る。見張りは DuelStageGuardTests（issue #2368）。
+        /// </summary>
+        internal bool StrikeZoneWanted => _cal.ZoneShow >= 0.5f && _root != null && _camera != null && _fieldPlay == null;
+
+        /// <summary>
         /// ストライクゾーンの枠（と、ごく薄い面）を本塁面 z=0 に重ねる。
         ///
         /// **ポスタライズの後に GL で直接引く**。ポスト前にシーン内の半透明として置くと、6段の量子化が
@@ -4568,10 +4574,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void DrawStrikeZone()
         {
-            if (_cal.ZoneShow < 0.5f || _root == null || _camera == null) return;
-            // 守備ビュー（打球プレーの再生中＝守備カメラ）では投球用の枠を描かない（issue #2328・DrawRattledFx と同じ）。
-            // 次の打席で対決ビューへ戻ればまた出る。
-            if (_fieldPlay != null) return;
+            if (!StrikeZoneWanted) return;
             if (!EnsureZoneMat()) return;
 
             float hw = (float)Zone.HalfWidthM;

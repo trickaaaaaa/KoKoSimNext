@@ -25,6 +25,17 @@ namespace KokoSim.EditorTests
         public void CloseToTheBase_IsStillAToss(FieldPosition pos, float dist)
             => Assert.AreEqual(Toss, DuelStageRig.FieldThrowClipNameForTest(pos, dist));
 
+        [TestCase(FieldPosition.FirstBase, 6.5f)]   // 併殺の一塁手→ベースカバーの投手（6〜10m・issue #2368 のオーナー決定＝横手の速い送球）
+        [TestCase(FieldPosition.FirstBase, 8f)]
+        [TestCase(FieldPosition.FirstBase, 10.1f)]
+        [TestCase(FieldPosition.SecondBase, 6.01f)]
+        public void CoverFeedFromSixToTenMeters_IsNotAToss(FieldPosition pos, float dist)
+            => Assert.AreEqual(Snap, DuelStageRig.FieldThrowClipNameForTest(pos, dist));
+
+        [Test]
+        public void TheBoundaryItself_IsStillAToss()
+            => Assert.AreEqual(Toss, DuelStageRig.FieldThrowClipNameForTest(FieldPosition.FirstBase, DuelStageRig.FieldThrowTossMaxDistM));
+
         [Test]
         public void TossThreshold_IsAFewSteps()
             => Assert.That(DuelStageRig.FieldThrowTossMaxDistM, Is.InRange(4f, 7f));

@@ -1,7 +1,10 @@
+using System.Linq;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Tactics;
+using KokoSim.Engine.Players;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Match.Tactics;
@@ -54,6 +57,32 @@ public sealed class HomeSendOnHitTests
         Assert.Equal(B.GroundSingleSecondRunnerReadRightSeconds,
             BaserunningModel.GroundSingleReadSeconds(Context(false, FieldPosition.RightField), outs, B));
         Assert.True(B.GroundSingleSecondRunnerReadRightSeconds < B.GroundSingleSecondRunnerReadSeconds);
+    }
+
+    [Theory]
+    [InlineData(FieldPosition.Shortstop)]
+    [InlineData(FieldPosition.ThirdBase)]
+    [InlineData(FieldPosition.SecondBase)]
+    public void InfieldHit_WaitsLikeALeftOrCenterGrounder(FieldPosition role)
+    {
+        // 右翼以外はすべて同じ遅れ（内野安打も。内野の球も、抜けるかを見てから走る単純化・issue #2368 で固定）
+        Assert.Equal(B.GroundSingleSecondRunnerReadSeconds,
+            BaserunningModel.GroundSingleReadSeconds(Context(false, role), 0, B));
+    }
+
+    [Theory]
+    [InlineData(FieldPosition.LeftField)]
+    [InlineData(FieldPosition.RightField)]
+    public void RunnerHeldAtThird_StartsAfterTheReadInThePicture(FieldPosition role)
+    {
+        // 止まる枝の絵にも見極めの遅れが乗る（設計書12 §3.11・issue #2368 指摘2）。閾値を越えられない采配＝必ず三塁で止まる
+        var ctx = Context(false, role) with { Tactics = new TacticsCoefficients { SendHomeOnHitMinSuccess = 9.0 } };
+        var (_, _, _, _, _, moves) = BaserunningModel.ApplyDetailed(new BaseState { Second = new Player() },
+            PlateAppearanceResult.Single, new Player(), 0, B, new Xoshiro256Random(1), collectMoves: true, ctx);
+        var m = moves.Single(x => x.FromBase == 2);
+        Assert.Equal(3, m.ToBase);
+        Assert.Equal(BaserunningModel.GroundSingleReadSeconds(ctx, 0, B), m.ExtraStartDelaySeconds, 9);
+        Assert.True(m.ExtraStartDelaySeconds > 0);
     }
 
     [Fact]
