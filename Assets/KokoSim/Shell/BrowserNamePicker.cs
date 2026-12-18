@@ -52,16 +52,141 @@ namespace KokoSim.Unity.Shell
         public void SetCandidates(int prefectureId)
         {
             if (!Active) return;
+            _prefectureId = prefectureId;
+            _place = null;
+            _suffix = "";
+            _page = 0;
+            Rebuild();
+        }
+
+        // ---- 試作（issue #2374・撮影で見比べる用。マージしない） ----------------------------
+        /// <summary>A＝その場に全部／B＝その場に12個ずつ＋次へ／C＝ボタンで小窓を開いて全部。</summary>
+        public static string ProtoLayout = "A";
+        public static readonly string[] ProtoSuffixes = { "", "東", "西", "南", "北", "中央", "第一", "商業", "工業", "学園", "学院", "学館" };
+        private const int PageSize = 12;
+        private int _prefectureId;
+        private string _place;
+        private string _suffix = "";
+        private int _page;
+        private VisualElement _popup;
+
+        private void Rebuild()
+        {
             _candidates.Clear();
-            foreach (var place in CandidatesOf(prefectureId))
-            {
-                var text = place;
-                var b = new Button(() => Choose(text)) { text = text };
-                b.AddToClassList(_buttonClass);
-                b.AddToClassList("name-cand");   // 撮影レシピ・テストから引く目印（見た目は持たない）
-                _candidates.Add(b);
-            }
             _candidates.style.display = DisplayStyle.Flex;
+            if (ProtoLayout == "C")
+            {
+                var open = new Button(OpenPopup) { text = "地名と語を選ぶ" };
+                open.AddToClassList(_buttonClass);
+                open.AddToClassList("name-open");
+                _candidates.Add(open);
+                return;
+            }
+            _candidates.style.flexDirection = FlexDirection.Column;
+            _candidates.style.overflow = Overflow.Visible;
+            BuildRows(_candidates, ProtoLayout == "B");
+        }
+
+        private void BuildRows(VisualElement host, bool paged)
+        {
+            var places = AllPlacesOf(_prefectureId);
+            var shown = paged ? places.Skip(_page * PageSize).Take(PageSize).ToList() : places.ToList();
+            var placeRow = Row(host);
+            foreach (var p in shown)
+            {
+                var text = p;
+                var b = Chip(placeRow, text, text == _place, () => { _place = text; Apply(); Redraw(); });
+                b.AddToClassList("name-cand");
+            }
+            if (paged && places.Count > PageSize)
+            {
+                var pages = (places.Count + PageSize - 1) / PageSize;
+                Chip(placeRow, "次へ（" + (_page + 1) + "/" + pages + "）", false, () => { _page = (_page + 1) % pages; Redraw(); })
+                    .AddToClassList("name-next");
+            }
+            var suffixRow = Row(host);
+            suffixRow.style.marginTop = 6;
+            foreach (var s in ProtoSuffixes)
+            {
+                var text = s;
+                var b = Chip(suffixRow, text.Length == 0 ? "なし" : text, text == _suffix, () => { _suffix = text; Apply(); Redraw(); });
+                b.AddToClassList("name-suffix");
+                if (_place != null && (_place + text).Length > KokoSim.Engine.Nation.SchoolNames.MaxStemLength) b.SetEnabled(false);
+            }
+        }
+
+        private void Redraw()
+        {
+            if (_popup != null) { var body = _popup.Q("name-popup-body"); body.Clear(); BuildRows(body, false); return; }
+            Rebuild();
+        }
+
+        private void Apply()
+        {
+            if (_place == null) return;
+            Choose(_place + _suffix);
+        }
+
+        private void OpenPopup()
+        {
+            var root = _candidates.panel?.visualTree;
+            if (root == null) return;
+            _popup = new VisualElement { name = "name-popup" };
+            _popup.style.position = Position.Absolute;
+            _popup.style.left = 0; _popup.style.top = 0; _popup.style.right = 0; _popup.style.bottom = 0;
+            _popup.style.backgroundColor = new UnityEngine.Color(0, 0, 0, 0.45f);
+            _popup.style.justifyContent = Justify.Center;
+            _popup.style.alignItems = Align.Center;
+            var card = new VisualElement();
+            card.AddToClassList("card");
+            card.style.width = 1100;
+            card.style.paddingLeft = 24; card.style.paddingRight = 24; card.style.paddingTop = 20; card.style.paddingBottom = 20;
+            card.style.backgroundColor = new UnityEngine.Color(0.98f, 0.97f, 0.94f);
+            var body = new VisualElement { name = "name-popup-body" };
+            card.Add(body);
+            var foot = new VisualElement();
+            foot.style.flexDirection = FlexDirection.Row;
+            foot.style.justifyContent = Justify.FlexEnd;
+            foot.style.marginTop = 16;
+            var close = new Button(() => { _popup.RemoveFromHierarchy(); _popup = null; }) { text = "決定", name = "name-popup-ok" };
+            close.AddToClassList("dlg-btn");
+            foot.Add(close);
+            card.Add(foot);
+            _popup.Add(card);
+            root.Add(_popup);
+            BuildRows(body, false);
+        }
+
+        private static VisualElement Row(VisualElement host)
+        {
+            var r = new VisualElement();
+            r.style.flexDirection = FlexDirection.Row;
+            r.style.flexWrap = Wrap.Wrap;
+            host.Add(r);
+            return r;
+        }
+
+        private Button Chip(VisualElement row, string text, bool on, System.Action click)
+        {
+            var b = new Button(click) { text = text };
+            b.AddToClassList(_buttonClass);
+            b.style.marginBottom = 6;
+            if (on)
+            {
+                b.style.backgroundColor = new UnityEngine.Color(0.15f, 0.15f, 0.15f);
+                b.style.color = UnityEngine.Color.white;
+            }
+            row.Add(b);
+            return b;
+        }
+
+        private static IReadOnlyList<string> AllPlacesOf(int prefectureId)
+        {
+            var vocab = SchoolNameVocabProvider.Default;
+            if (vocab.PlacesByPrefecture == null
+                || !vocab.PlacesByPrefecture.TryGetValue(prefectureId, out var places)
+                || places == null) return new string[0];
+            return places;
         }
 
         /// <summary>候補を選ぶ（候補ボタンの処理）。値は入力欄へ入れ、入力欄の変更通知で画面の検証も走る。</summary>
