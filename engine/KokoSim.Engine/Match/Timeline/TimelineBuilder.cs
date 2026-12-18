@@ -913,6 +913,15 @@ public static partial class TimelineBuilder
             new() { Kind = BallSegmentKind.Pitch, T0 = ContactAt - PitchDuration, T1 = ContactAt, From = Mound, To = Home },
         };
         var moves = new List<FielderMove>();
+        // 対決ビューの配置（fielders）から始め、接触までに前へ詰める（投手のフォロースルー・一塁手三塁手の前詰め。
+        // 判定の到達レースと同じ位置・issue #2304／#2368）。接触より前に動かすので守備ビューへ入るときに位置が飛ばない。
+        var charged = fielders.Select(f => f with { Location = BuntResolver.ChargedStart(f, c) }).ToList();
+        for (var i = 0; i < fielders.Count; i++)
+        {
+            var to = new TimelinePoint(charged[i].Location.X, charged[i].Location.Z);
+            if (Distance(new TimelinePoint(fielders[i].Location.X, fielders[i].Location.Z), to) < 0.05) continue;
+            moves.Add(new FielderMove { Role = fielders[i].Position, T0 = 0.0, T1 = ContactAt, To = to, Task = FielderTask.Charge });
+        }
         var runners = new List<RunnerLeg>();
         var judgements = new List<JudgementEvent>();
         var captions = new List<TimelineCaption> { new(ContactAt + 0.01, isSqueeze ? "スクイズ——バント！" : "バント——") };
@@ -957,7 +966,7 @@ public static partial class TimelineBuilder
                 });
                 moves.Add(new FielderMove
                 {
-                    Role = FieldPosition.FirstBase, T0 = 0.0, T1 = Math.Max(0.3, throwArrive - 0.15),
+                    Role = FieldPosition.FirstBase, T0 = ContactAt, T1 = CoverArriveSeconds(charged, FieldPosition.FirstBase, firstPt, throwArrive, ContactAt),
                     To = firstPt, Task = FielderTask.CoverBase,
                 });
                 // 一塁走者は打った瞬間に二塁へ走り出し、捕球で飛び出しに気づいて戻る（戻り切れず憤死）。
@@ -1032,7 +1041,7 @@ public static partial class TimelineBuilder
             });
             moves.Add(new FielderMove
             {
-                Role = secondCover, T0 = 0.0, T1 = CoverArriveSeconds(fielders, secondCover, secondPt, throwArrive),
+                Role = secondCover, T0 = ContactAt, T1 = CoverArriveSeconds(charged, secondCover, secondPt, throwArrive, ContactAt),
                 To = secondPt, Task = FielderTask.CoverBase,
             });
 
@@ -1092,7 +1101,7 @@ public static partial class TimelineBuilder
             });
             moves.Add(new FielderMove
             {
-                Role = thirdCover, T0 = 0.0, T1 = CoverArriveSeconds(fielders, thirdCover, thirdPt, throwArrive),
+                Role = thirdCover, T0 = ContactAt, T1 = CoverArriveSeconds(charged, thirdCover, thirdPt, throwArrive, ContactAt),
                 To = thirdPt, Task = FielderTask.CoverBase,
             });
 
@@ -1186,7 +1195,7 @@ public static partial class TimelineBuilder
                 });
                 moves.Add(new FielderMove
                 {
-                    Role = FieldPosition.Catcher, T0 = 0.0, T1 = CoverArriveSeconds(fielders, FieldPosition.Catcher, Home, throwArrive),
+                    Role = FieldPosition.Catcher, T0 = ContactAt, T1 = CoverArriveSeconds(charged, FieldPosition.Catcher, Home, throwArrive, ContactAt),
                     To = Home, Task = FielderTask.CoverBase,
                 });
             }
@@ -1267,7 +1276,7 @@ public static partial class TimelineBuilder
             });
             moves.Add(new FielderMove
             {
-                Role = firstCover, T0 = 0.0, T1 = CoverArriveSeconds(fielders, firstCover, firstCoverPt, throwArrive),
+                Role = firstCover, T0 = ContactAt, T1 = CoverArriveSeconds(charged, firstCover, firstCoverPt, throwArrive, ContactAt),
                 To = firstCoverPt, Task = FielderTask.CoverBase,
             });
 
@@ -1375,8 +1384,7 @@ public static partial class TimelineBuilder
             Duration = endAt + 1.0,
             Result = resultText,
             ResolvedAt = resolvedAt,
-            // バントの守備は前に出た位置から（投手のフォロースルー・一塁手三塁手の前詰め。判定の到達レースと同じ位置・issue #2304）
-            FielderStarts = StartsOf(fielders.Select(f => f with { Location = BuntResolver.ChargedStart(f, c) }).ToList()),
+            FielderStarts = StartsOf(fielders),
             Ball = ball,
             Moves = moves,
             Runners = runners,
@@ -1386,17 +1394,18 @@ public static partial class TimelineBuilder
     }
 
     /// <summary>
-    /// ベースカバーの野手が塁へ着く時刻[s]（表示専用）。送球の少し前に着くのが理想だが、標準位置から人の脚力で
+    /// ベースカバーの野手が塁へ着く時刻[s]（表示専用）。送球の少し前に着くのが理想だが、<paramref name="fielders"/>（走り出す時点の位置）から
+    /// <paramref name="startAt"/> に走り出して人の脚力で
     /// 走れない近さなら遅らせる（球だけ先に着く絵のほうが、野手が秒速20mで走る絵よりまし）。
     /// </summary>
     private static double CoverArriveSeconds(
-        IReadOnlyList<Fielder> fielders, FieldPosition role, TimelinePoint to, double throwArrive)
+        IReadOnlyList<Fielder> fielders, FieldPosition role, TimelinePoint to, double throwArrive, double startAt = 0.0)
     {
-        var ideal = Math.Max(0.3, throwArrive - 0.15);
+        var ideal = Math.Max(startAt + 0.1, Math.Max(0.3, throwArrive - 0.15));
         var f = Find(fielders, role);
         if (f is null) return ideal;
         var from = new TimelinePoint(f.Location.X, f.Location.Z);
-        return Math.Max(ideal, Distance(from, to) / Math.Max(4.0, f.Attributes.SprintSpeedMps));
+        return Math.Max(ideal, startAt + Distance(from, to) / Math.Max(4.0, f.Attributes.SprintSpeedMps));
     }
 
     /// <summary>失策球の返球を握り替える間[s]（表示専用の演出値）。</summary>

@@ -21,8 +21,10 @@ public static class HomeSendDecision
     /// 外野への安打（単打・長打）で走者を本塁へ還す閾値（issue #2333）。0アウトが最も慎重・1アウト・2アウトの順に緩む。
     /// </summary>
     public static double SendOnHitThreshold(int outs, double aggression, TacticsCoefficients c)
-        => Threshold(outs, aggression, c.SendHomeOnHitMinSuccess, c.SendHomeOnHitTwoOutRelax, c.SendHomeAggressionSpan,
-            c.SendHomeOnHitOneOutRelax);
+        => MathUtil.Clamp(
+            (outs >= 2 ? c.SendHomeOnHitTwoOutMinSuccess : outs == 1 ? c.SendHomeOnHitOneOutMinSuccess : c.SendHomeOnHitMinSuccess)
+            - (aggression - 0.5) * c.SendHomeAggressionSpan,
+            0.05, 0.95);
 
     /// <summary>外野への安打の本塁送り（issue #2333）。生還見込みが <see cref="SendOnHitThreshold"/> 以上なら還す。</summary>
     public static bool ShouldSendOnHit(double scoreProbability, int outs, double aggression, TacticsCoefficients c)
@@ -71,12 +73,10 @@ public static class HomeSendDecision
         => reachProbability >= SendTagUpThreshold(aggression, c);
 
     /// <summary>送り閾値の共通式（本塁・三塁で係数だけ差し替え）。</summary>
-    private static double Threshold(int outs, double aggression, double minSuccess, double twoOutRelax, double aggressionSpan,
-        double oneOutRelax = 0.0)
+    private static double Threshold(int outs, double aggression, double minSuccess, double twoOutRelax, double aggressionSpan)
     {
         var t = minSuccess;
         if (outs >= 2) t -= twoOutRelax;                // 2アウトは失うものが少なく積極的に送る
-        else if (outs == 1) t -= oneOutRelax;           // 1アウトは0アウトより少し積極的に（本塁のみ・issue #2333）
         t -= (aggression - 0.5) * aggressionSpan;
         return MathUtil.Clamp(t, 0.05, 0.95);
     }

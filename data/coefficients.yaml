@@ -817,7 +817,8 @@ baserunning:
   # 処理 投手31〜34/捕手12〜13/一塁32〜33/三塁21〜23%・犠打成功76/封殺4〜6/内野安打6%（目安70-80/5-10/5-10）・絵の上で走力を超える処理0%。
   # シフトを半分含む（Balance 既定）: 犠打成功73/封殺6/内野安打7%。
   bunt_pitcher_charge_factor: 0.9            # 投手の走り出し（フォロースルーの前進。マウンド×0.9）。issue #2304: 0.25→0.9
-  bunt_corner_charge_factor: 0.58            # 一塁手・三塁手がバントの構えを見て前へ詰める係数（守備位置×0.58＝本塁から約18m）。issue #2304 で新設
+  bunt_corner_charge_target_m: 18.1          # 一塁手・三塁手がバントの構えを見て前へ詰める目標（本塁からの距離）。issue #2304 で新設（定位置×0.58）→issue #2368 で距離の目標へ
+  bunt_corner_charge_max_run_m: 6.0          # 当たる瞬間までに前へ出られる距離の上限[m]（秒速約7m×投球の約1秒・仮定）。ベース付きの一塁手が三塁手より前から走り出さないように。issue #2368
   bunt_catcher_fielding_reaction_penalty_seconds: 0.72 # 捕手がしゃがみから反応する追加遅延[s]。issue #2304: 0.30→0.72（捕手の処理を2割弱へ）
   bunt_barehand_penalty_seconds: 0.12         # 素手で処理する手間[s]（捕ってから送球に移れるまで）。issue #2304: 0.50→0.12
   bunt_force_out_lead_runner_safe_threshold: 0.35      # 前の走者を狙う判断のしきい値（オーナー決定2026-11-17）
@@ -1394,10 +1395,10 @@ tactics:
   send_home_min_success: 0.50        # 中立采配の送り閾値（Slice C校正: 憤死を目標帯へ）。内野ゴロの三塁走者・タッチアップ
   send_home_two_out_relax: 0.30      # 2アウトは緩和（積極的に還す）
   # 外野への安打（単打・長打）の本塁送り（issue #2333・2026-12-13 オーナー決定）。0アウトは後ろの打者が還せるので確実なときだけ。
-  # 単打の二塁走者の生還率をアウト数別の帯（0アウト5割・1アウト6割・2アウト8割）へ。閾値は 0.92／0.82／0.20
+  # 単打の二塁走者の生還率をアウト数別の帯（0アウト5割・1アウト6割・2アウト8割）へ。閾値は 0.92／0.82／0.20（アウト数ごとの値そのもの。issue #2368 で引き算の形から直した）
   send_home_on_hit_min_success: 0.92
-  send_home_on_hit_one_out_relax: 0.10
-  send_home_on_hit_two_out_relax: 0.72
+  send_home_on_hit_one_out_min_success: 0.82
+  send_home_on_hit_two_out_min_success: 0.20
   send_home_aggression_span: 0.50    # aggression(0..1)で閾値を±動かす幅
   # 三塁への送り判定（単打の一塁→三塁, Issue #89）: 三塁は失うものが小さく閾値は本塁より低め
   send_third_min_success: 0.60       # 中立采配で三塁へ回す閾値

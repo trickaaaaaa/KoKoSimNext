@@ -79,7 +79,7 @@ public static partial class GameSimulation
             foreach (var (lo, hi) in new[] { (0.0, 1.0), (1.0, 2.5), (2.5, 4.0), (4.0, 6.0), (6.0, 99.0) })
             {
                 var l = r.Samples.Where(x => x.LateralM >= lo && x.LateralM < hi).ToList();
-                s.AppendLine($"| {lo:F0}〜{(hi > 90 ? "" : hi.ToString("F1"))}m | {l.Count} | {(l.Count == 0 ? 0 : l.Count(x => x.CatchError) / (double)l.Count):P2} |");
+                s.AppendLine($"| {lo:F1}〜{(hi > 90 ? "" : hi.ToString("F1"))}m | {l.Count} | {(l.Count == 0 ? 0 : l.Count(x => x.CatchError) / (double)l.Count):P2} |");
             }
             s.AppendLine("\n| 守備位置 | 捕球エラー | 割合 |\n|---|---|---|");
             foreach (var pos in new[] { FieldPosition.Pitcher, FieldPosition.FirstBase, FieldPosition.SecondBase, FieldPosition.ThirdBase, FieldPosition.Shortstop, FieldPosition.Catcher })

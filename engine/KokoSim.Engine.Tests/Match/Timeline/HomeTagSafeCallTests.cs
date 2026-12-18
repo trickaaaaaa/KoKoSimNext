@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Match.Fielding;
 using KokoSim.Engine.Match.Timeline;
 using KokoSim.Engine.Match.Timeline.Playback;
 using Xunit;
@@ -62,6 +64,37 @@ public sealed class HomeTagSafeCallTests
         // タッチにかかる時間（0.45秒）より前に球が着いている＝この絵の生還は作りの外。勝手に「際どい」にしない。
         var play = PlayTimelineAdapter.ToPlaybackPlay(Play(runnerArrive: 7.5, throwArrive: 6.8));
         Assert.Empty(play.Judgements);
+    }
+
+    [Theory]
+    [InlineData(30.0, 60.0, -45.0)]
+    [InlineData(-25.0, 55.0, -45.0)]
+    [InlineData(10.0, 70.0, -45.0)]
+    [InlineData(0.0, 63.0, -45.0)]
+    public void WildShortHopAtHome_NeverCountsAsTheBallArriving(double fromX, double fromZ, double verticalCm)
+    {
+        // 悪送球のショートバウンドは本塁の2.0m手前で終わる＝本塁に届いた送球ではない。2.0と同じ値の判定では誤差で決まっていた。
+        var home = new TimelinePoint(0, 0);
+        var timeline = new PlayTimeline
+        {
+            Duration = 9.5, Result = "ライト前ヒット", ResolvedAt = 7.5,
+            Ball = new List<BallSegment>
+            {
+                new() { Kind = BallSegmentKind.Throw, T0 = 5.75, T1 = 7.25, From = new(fromX, fromZ), To = home,
+                        FromRole = FieldPosition.RightField, ToRole = FieldPosition.Catcher, ToBase = "home" },
+            },
+            Runners = new List<RunnerLeg>
+            {
+                new() { Label = "走2", T0 = 4.0, T1 = 7.5, From = Third, To = Home },
+            },
+        };
+        timeline = TimelineBuilder.AppendWildThrowAtBase(timeline, new FieldGeometry(), "home", FieldPosition.Catcher,
+            new ThrowScatterModel.Scatter(0, verticalCm), "走2");
+        var shortHop = timeline.Ball.First(s => s.Kind == BallSegmentKind.Throw);
+        Assert.InRange(System.Math.Sqrt(shortHop.To.X * shortHop.To.X + shortHop.To.Z * shortHop.To.Z), 1.9, 2.1);
+
+        var tagged = PlayTimelineAdapter.WithHomeTagSafeCalls(timeline);
+        Assert.False(tagged.Runners.Any(l => l.CloseCall), "ショートバウンドの手前の終点が「本塁に届いた送球」に数えられている");
     }
 
     [Fact]

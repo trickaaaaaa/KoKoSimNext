@@ -104,9 +104,14 @@ public static class PlayTimelineAdapter
         return play;
     }
 
-    /// <summary>TimelinePoint(X, Z=センター) → PlaybackVec(X, Y=センター)。同一平面の直写し。</summary>
-    /// <summary>本塁に届いた送球とみなす、送球の終点と本塁の距離[m]（捕手の構える位置のずれを含む）。</summary>
-    private const double HomeThrowReachM = 2.0;
+    /// <summary>
+    /// 本塁に届いた送球とみなす、送球の終点と本塁の距離[m]（捕手の構える位置のずれを含む）。
+    /// 本塁の悪送球のショートバウンドは本塁の2.0m手前で終わる（<c>TimelineBuilder.AppendWildThrowAtBase</c>）＝その送球は届いていない。
+    /// 2.0と同じ値だと誤差で届いたかどうかが決まるので、それより手前に置く。
+    /// </summary>
+    private const double HomeThrowReachM = 1.5;
+
+    private static readonly double DefaultHomeTagSeconds = new Game.BaserunningCoefficients().HomeTagSeconds;
 
     /// <summary>
     /// 本塁のタッチの間に合わなかった生還を「際どい」として見せる（issue #2303・2026-12-12 オーナー決定 案A）。表示専用。
@@ -120,7 +125,7 @@ public static class PlayTimelineAdapter
     /// </summary>
     internal static PlayTimeline WithHomeTagSafeCalls(PlayTimeline t, double? homeTagSeconds = null)
     {
-        var tag = homeTagSeconds ?? new Game.BaserunningCoefficients().HomeTagSeconds;
+        var tag = homeTagSeconds ?? DefaultHomeTagSeconds;
         List<RunnerLeg>? legs = null;
         List<JudgementEvent>? judgements = null;
         for (var i = 0; i < t.Runners.Count; i++)
@@ -154,6 +159,7 @@ public static class PlayTimelineAdapter
 
     private static bool IsHome(TimelinePoint p) => Math.Abs(p.X) < 0.01 && Math.Abs(p.Z) < 0.01;
 
+    /// <summary>TimelinePoint(X, Z=センター) → PlaybackVec(X, Y=センター)。同一平面の直写し。</summary>
     private static PlaybackVec Vec(TimelinePoint p) => new(p.X, p.Z);
 }
 
@@ -391,16 +397,25 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
             var dx = _tx - _fx; var dy = _ty - _fy;
             var len = Math.Sqrt(dx * dx + dy * dy);
             if (dur <= 1e-6 || len < OneHopMinThrowM) return null;
+            if (IsInfieldThrowToFirst) return null;
             if (ThrowReleaseHeightM + ThrowRiseM(dur) <= OneHopApexThresholdM) return null;
             var catchH = HasScatter ? ScatterArrivalHeightM : ScatterCatchHeightM;
             return OneHopProfile.For(len, catchH);
         }
     }
 
+    /// <summary>
+    /// 内野手（外野手以外）から一塁への送球か（issue #2368 指摘4・オーナー決定＝案B）。三遊間の深い位置→一塁（41〜42m）は
+    /// 肩の弱い内野手でも弾ませない。外野手本人の送球と、外野から受けた中継の送球（二塁手・遊撃手→捕手・三塁手ほか）は従来どおり。
+    /// </summary>
+    private bool IsInfieldThrowToFirst
+        => (ToBase == "first" || ToRole == FieldPosition.FirstBase)
+           && FromRole is not (FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField);
+
     /// <summary>ノーバウンドで描くと頂点がこの高さ[m]を超える送球をワンバウンドにする（issue #2329）。</summary>
     public const double OneHopApexThresholdM = 4.0;
 
-    /// <summary>ワンバウンドにする送球の最短距離[m]（内野の送球は弾ませない）。</summary>
+    /// <summary>ワンバウンドにする送球の最短距離[m]（これ未満の送球は弾ませない）。</summary>
     public const double OneHopMinThrowM = 40.0;
 
     /// <summary>

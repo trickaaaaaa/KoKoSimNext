@@ -56,6 +56,17 @@ public sealed class HomeSendOnHitTests
         Assert.True(B.GroundSingleSecondRunnerReadRightSeconds < B.GroundSingleSecondRunnerReadSeconds);
     }
 
+    [Theory]
+    [InlineData(FieldPosition.Shortstop)]
+    [InlineData(FieldPosition.ThirdBase)]
+    [InlineData(FieldPosition.SecondBase)]
+    public void InfieldHit_WaitsLikeALeftOrCenterGrounder(FieldPosition role)
+    {
+        // 右翼以外はすべて同じ遅れ（内野安打も。内野の球も、抜けるかを見てから走る単純化・issue #2368 で固定）
+        Assert.Equal(B.GroundSingleSecondRunnerReadSeconds,
+            BaserunningModel.GroundSingleReadSeconds(Context(false, role), 0, B));
+    }
+
     [Fact]
     public void NoWait_WithTwoOuts_OnFlies_OnCatchErrors_OrWithoutPhysics()
     {

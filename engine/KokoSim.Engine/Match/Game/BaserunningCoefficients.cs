@@ -318,10 +318,18 @@ public sealed record BaserunningCoefficients
     /// 投手は采配のバントシフトに関係なく常に効く＝投球動作自体の前進で、シフトとは独立の物理）。</summary>
     public double BuntPitcherChargeFactor { get; init; } = 0.9;
     /// <summary>
-    /// 一塁手・三塁手がバントの構えを見て前へ詰める係数（issue #2304）。走り出す位置＝守備位置×この係数（0.58＝本塁から約18m）。
-    /// 以前は詰めず（定位置＝約31m）、バントの打球に届かないため処理はほぼ投手と捕手だけだった。
+    /// 一塁手・三塁手がバントの構えを見て前へ詰める目標の位置（本塁からの距離[m]・issue #2304）。約18mは従来の
+    /// 「定位置×0.58」の三塁手の位置。以前は詰めず（定位置＝約31m）、バントの打球に届かないため処理はほぼ投手と捕手だけだった。
+    /// 目標の位置は、すでにそれより前にいる野手（ベース付きの一塁手・バントシフト）には効かない（後ろへは下がらない）。
     /// </summary>
-    public double BuntCornerChargeFactor { get; init; } = 0.58;
+    public double BuntCornerChargeTargetM { get; init; } = 18.1;
+    /// <summary>
+    /// 一塁手・三塁手が当たる瞬間までに前へ出られる距離の上限[m]（issue #2368 指摘1）。秒速約7mで約1秒（投球のあいだ＝
+    /// <see cref="Timeline.TimelineBuilder.ContactAt"/>）ぶん。目標の位置が上限より遠ければ、上限の距離だけ詰めた位置から走り出す
+    /// ＝ベース付きの一塁手（本塁から約27.9m）だけが三塁手より前から走り出すことはない。
+    /// 絵は接触までの0.85秒で走るので、走力（平均で秒速約7.25m）×0.85秒＝約6.2mを超えると絵の上で走力を超える（テストが見張る）。
+    /// </summary>
+    public double BuntCornerChargeMaxRunM { get; init; } = 6.0;
     /// <summary>
     /// スクイズの本塁の勝負の偏り（issue #2304・<see cref="HomePlayResolver.SqueezeHomeParams"/>）。0.5＝投手を実物の位置に戻したあとも、
     /// これまでと同じ刺され方（バント技術70・打球ありで、三塁走者の走力1で約18%・30で約6%・50で約2%・99で0%）。
