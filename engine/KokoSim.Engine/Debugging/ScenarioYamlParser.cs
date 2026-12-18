@@ -24,7 +24,7 @@ public static class ScenarioYamlParser
     };
     private static readonly string[] TeamKeys = { "school", "score" };
     private static readonly string[] CountKeys = { "balls", "strikes" };
-    private static readonly string[] RulesKeys = { "dh", "tiebreak" };
+    private static readonly string[] RulesKeys = { "dh", "two_way", "tiebreak" };
 
     /// <summary>
     /// 読めない書き方は<b>黙って既定値にせず</b> <see cref="System.FormatException"/>（または Validate の
@@ -131,6 +131,7 @@ public static class ScenarioYamlParser
             PitcherFatigue = Int(id, "pitcher_fatigue", Get(f, "pitcher_fatigue"), 0),
             PitcherRattled = Bool(id, "pitcher_rattled", Get(f, "pitcher_rattled"), false),
             Dh = NullableBool(id, "modern_rules.dh", MapOr(rules, "dh", "")),
+            TwoWay = NullableBool(id, "modern_rules.two_way", MapOr(rules, "two_way", "")),
             TieBreak = NullableBool(id, "modern_rules.tiebreak", MapOr(rules, "tiebreak", "")),
             Seed = ULong(id, Get(f, "seed")),
             Force = Unquote(Get(f, "force")) is { Length: > 0 } fo ? fo : null,

@@ -162,6 +162,11 @@ public static class MatchInvariants
     // 交代ログと継投ログを回の順に並べて「退いた」「入った」を時系列で見る。
     private static void CheckReentry(GameResult r, List<InvariantViolation> v)
     {
+        // 投手兼DH（大谷ルール）の先発投手＝成績表の守備位置が「投・指」で始まる選手（issue #2361）。
+        HashSet<string> TwoWayNames(IEnumerable<BattingLine> lines) => lines
+            .Where(b => b.Positions.Count >= 2 && b.Positions[0] == FieldPosition.Pitcher && b.Positions[1] == FieldPosition.DesignatedHitter)
+            .Select(b => b.Name).ToHashSet();
+        var twoWayNames = new[] { TwoWayNames(r.AwayBatting), TwoWayNames(r.HomeBatting) };
         foreach (var teamIsAway in new[] { true, false })
         {
             var side = teamIsAway ? "先攻" : "後攻";
@@ -177,7 +182,9 @@ public static class MatchInvariants
             foreach (var pc in r.PitchingChangeLog.Where(e => e.DefenseIsAway == teamIsAway))
             {
                 // 退場になるのは控えとの交代だけ。投野交代・コンバートで投手が守備へ回る継投は、元の投手が試合に残る。
-                var retires = pc.Change.Kind is PitchingChangeKind.ReserveRelief or PitchingChangeKind.DhToMound;
+                // 投手兼DH（大谷ルール）の先発投手が控えと交代で降りても、DH としては打順に残る（退場は両方の役を退いたとき）。
+                var retires = pc.Change.Kind is PitchingChangeKind.ReserveRelief or PitchingChangeKind.DhToMound
+                              && !twoWayNames[teamIsAway ? 0 : 1].Contains(pc.Change.OutPitcherName);
                 moves.Add((pc.Inning, order++, (pc.Change.InPitcherNumber, pc.Change.InPitcherName),
                     retires ? (pc.Change.OutPitcherNumber, pc.Change.OutPitcherName) : null, pc.Change.InPitcherName));
             }
@@ -195,9 +202,11 @@ public static class MatchInvariants
     /// <summary>
     /// 進行中の守備・打順の編成が崩れていないか。非DHは打順9人が投・捕・一〜右の9守備位置を1人ずつ、
     /// DHは打順の1枠だけが指名打者で残り8人が投手以外の8位置・投手は打順外。同じ選手が2枠に居ないこと。
+    /// <paramref name="twoWay"/>＝大谷ルール（投手兼DH・設計書09 §6.2b）の試合では、DH の枠に先発投手その人が
+    /// 投手の守備位置のまま入る（降板後・代打後も DH の枠の守備位置は投手のまま）＝その1枠を指名打者の枠として数える。
     /// </summary>
     public static IReadOnlyList<InvariantViolation> CheckLineup(
-        string side, IReadOnlyList<Player> lineup, bool usesDh, Player currentPitcher)
+        string side, IReadOnlyList<Player> lineup, bool usesDh, Player currentPitcher, bool twoWay = false)
     {
         var v = new List<InvariantViolation>();
         if (lineup.Count != 9)
@@ -214,11 +223,12 @@ public static class MatchInvariants
         var positions = lineup.Select(p => p.Position).ToList();
         if (usesDh)
         {
-            var dh = positions.Count(p => p == FieldPosition.DesignatedHitter);
-            var fielders = positions.Where(p => p != FieldPosition.DesignatedHitter).Distinct().Count();
-            if (dh != 1 || fielders != 8 || positions.Contains(FieldPosition.Pitcher))
+            bool IsDhEntry(FieldPosition p) => p == FieldPosition.DesignatedHitter || (twoWay && p == FieldPosition.Pitcher);
+            var dh = positions.Count(IsDhEntry);
+            var fielders = positions.Where(p => !IsDhEntry(p)).Distinct().Count();
+            if (dh != 1 || fielders != 8 || (!twoWay && positions.Contains(FieldPosition.Pitcher)))
                 v.Add(new("defense-not-nine", $"{side}: DH制の守備位置が不正（{Describe(positions)}）"));
-            if (lineup.Any(p => ReferenceEquals(p, currentPitcher)))
+            if (!twoWay && lineup.Any(p => ReferenceEquals(p, currentPitcher)))
                 v.Add(new("lineup-duplicate", $"{side}: DH制なのに投手が打順に居る（{currentPitcher.Name}）"));
         }
         else

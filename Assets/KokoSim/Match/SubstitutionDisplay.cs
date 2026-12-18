@@ -68,9 +68,13 @@ namespace KokoSim.Unity.Match
         public static List<NotePart> Assign(Player incoming, FieldPosition pos, Player outgoing)
             => new List<NotePart> { P(incoming), T("が"), Pos(pos), T("に就き、"), P(outgoing), T("は退場"), M("（再出場できない）") };
 
-        /// <summary>継投：入る投手が登板し、今の投手は退場。</summary>
-        public static List<NotePart> Relieve(Player incoming, Player current)
-            => new List<NotePart> { P(incoming), T("が登板し、"), P(current), T("は退場"), M("（再登板できない）") };
+        /// <summary>
+        /// 継投：入る投手が登板し、今の投手は退場。投手兼DH（大谷ルール）がまだ DH にいるときは退場せず DH に残る（再登板はできない）。
+        /// </summary>
+        public static List<NotePart> Relieve(Player incoming, Player current, bool staysAsDh = false)
+            => staysAsDh
+                ? new List<NotePart> { P(incoming), T("が登板し、"), P(current), T("はDHに残る"), M("（再登板できない）") }
+                : new List<NotePart> { P(incoming), T("が登板し、"), P(current), T("は退場"), M("（再登板できない）") };
 
         /// <summary>元の投手を守備に回す継投。DH制なら DH も解除される。</summary>
         public static List<NotePart> Convert(Player incoming, Player current, FieldPosition pos, Player outgoing, Player dhOrNull)
@@ -116,13 +120,17 @@ namespace KokoSim.Unity.Match
         public static List<NotePart> DhToMound(Player dh, Player current)
             => new List<NotePart> { T("DHの"), P(dh), T("が登板し、"), P(current), T("は退場"), M("（再登板できない・以降DHなし）") };
 
-        /// <summary>代打。</summary>
-        public static List<NotePart> PinchHit(Player incoming, Player outgoing)
-            => new List<NotePart> { P(incoming), T("が代打に出て、"), P(outgoing), T("は退場"), M("（再出場できない）") };
+        /// <summary>代打。投手兼DH（大谷ルール）が投げている間にその DH へ出すときは、本人は DH を退くだけで投手は続ける。</summary>
+        public static List<NotePart> PinchHit(Player incoming, Player outgoing, bool keepsPitching = false)
+            => keepsPitching
+                ? new List<NotePart> { P(incoming), T("が代打に出て、"), P(outgoing), T("はDHを退く"), M("（投手は続ける）") }
+                : new List<NotePart> { P(incoming), T("が代打に出て、"), P(outgoing), T("は退場"), M("（再出場できない）") };
 
-        /// <summary>代走。</summary>
-        public static List<NotePart> PinchRun(Player incoming, string baseName, Player outgoing)
-            => new List<NotePart> { P(incoming), T("が" + baseName + "の代走に出て、"), P(outgoing), T("は退場"), M("（再出場できない）") };
+        /// <summary>代走。投手兼DH（大谷ルール）が投げている間にその DH へ出すときは、本人は DH を退くだけで投手は続ける。</summary>
+        public static List<NotePart> PinchRun(Player incoming, string baseName, Player outgoing, bool keepsPitching = false)
+            => keepsPitching
+                ? new List<NotePart> { P(incoming), T("が" + baseName + "の代走に出て、"), P(outgoing), T("はDHを退く"), M("（投手は続ける）") }
+                : new List<NotePart> { P(incoming), T("が" + baseName + "の代走に出て、"), P(outgoing), T("は退場"), M("（再出場できない）") };
 
         /// <summary>まだ確定できないときの短い案内（淡色の1部品）。</summary>
         public static List<NotePart> Hint(string text) => new List<NotePart> { M(text) };

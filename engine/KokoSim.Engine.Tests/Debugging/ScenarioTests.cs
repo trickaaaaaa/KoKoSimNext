@@ -107,6 +107,21 @@ scenarios:
         Assert.Null(m.TieBreak);
     }
 
+    /// <summary>投手兼DH（大谷ルール）のシナリオは、組み上がった自校が投手兼DHの試合で始まる（issue #2361）。</summary>
+    [Theory]
+    [InlineData("two-way-lab")]
+    [InlineData("two-way-bat-lab")]
+    public void TwoWayScenario_StartsWithTheStarterInTheDhSlot(string id)
+    {
+        Assert.True(Catalog().TryGet(id, out var def));
+        Assert.True(def.TwoWay);
+        var built = ScenarioBuilder.Build(def, new GameContext(), 42UL);
+        var home = new TeamState(built.Home);
+        Assert.True(home.IsTwoWay);
+        Assert.True(home.TwoWayStillPitching);
+        Assert.True(home.TwoWayStillBatting);
+    }
+
     /// <summary>全シナリオが宣言どおりの局面で起動する（設計書17 §9 F2 DoD）。</summary>
     [Fact]
     public void EveryScenario_StartsInTheDeclaredSituation()

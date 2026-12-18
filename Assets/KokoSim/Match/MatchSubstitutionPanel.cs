@@ -7,6 +7,8 @@ using KokoSim.Engine.Season;      // 入部の条件（約束）の名前（Scou
 using KokoSim.Unity.Components;   // 部品辞書（CompareRow等）
 using KokoSim.Unity.Shell;        // 球種チャート（PitchChartView / PitchChartDatum）
 using UnityEngine.UIElements;
+using TwoWayOp = KokoSim.Engine.Match.Game.TwoWayOp;             // 投手兼DHの拒否理由
+using TwoWayRefusal = KokoSim.Engine.Match.Game.TwoWayRefusal;
 
 namespace KokoSim.Unity.Match
 {
@@ -765,7 +767,8 @@ namespace KokoSim.Unity.Match
 
             // 文脈の追加選択（選ばなければ既定挙動）。
             var a = Picked(_pickedSlot);
-            if (a is { Role: SlotRole.Pitcher } && _defInIndex >= 0) BuildConvertChoices();
+            if (a is { Role: SlotRole.Pitcher } && _defInIndex >= 0
+                && _opt.TwoWayRefusalFor(TwoWayOp.ConvertPitcher) == TwoWayRefusal.None) BuildConvertChoices();
             else if (a is { Role: SlotRole.Dh }) BuildDhWithdrawChoice();
             var op = ResolveDef();
             if (StarterMayStay(op)) BuildStarterStayChoices(op);
@@ -774,9 +777,15 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// DH制の「野手⇄投」「指⇄投」で、元の投手を守備に残せるか（設計書09 §6.2b・#2330）。
         /// 残せば DH は消え、野手⇄投ならDHが、指⇄投なら残した守備位置の選手が退場する。
+        /// 投手兼DH（大谷ルール）で engine が拒む形（<see cref="SubstitutionOptions.TwoWayRefusalFor"/>）は出さない。
         /// </summary>
         private bool StarterMayStay(in DefOp op)
-            => _opt.UsesDh && !_opt.IsTwoWay && (op.Kind == DefKind.PromoteFielder || op.Kind == DefKind.DhToMound);
+            => _opt.UsesDh && op.Kind switch
+            {
+                DefKind.PromoteFielder => _opt.TwoWayRefusalFor(TwoWayOp.PromoteFielderPitcherStays) == TwoWayRefusal.None,
+                DefKind.DhToMound => _opt.TwoWayRefusalFor(TwoWayOp.DhToMoundPitcherStays) == TwoWayRefusal.None,
+                _ => false,
+            };
 
         /// <summary>元の投手を退場させるか、守備に残すか。見出し＋選択肢1行（継投の「元の投手」と同じ部品）。</summary>
         private void BuildStarterStayChoices(DefOp op)
@@ -1311,13 +1320,13 @@ namespace KokoSim.Unity.Match
                 {
                     if (_opt.Reserves.Count == 0) return (false, SubstitutionDisplay.Hint("控えが残っていない。"));
                     var batter = _opt.UpcomingBatterSlot >= 0 && _opt.UpcomingBatterSlot < _opt.Lineup.Count ? _opt.Lineup[_opt.UpcomingBatterSlot] : null;
-                    return incoming != null ? (true, SubstitutionDisplay.PinchHit(incoming, batter)) : (false, none);
+                    return incoming != null ? (true, SubstitutionDisplay.PinchHit(incoming, batter, KeepsPitching(batter))) : (false, none);
                 }
                 if (_opt.Runners.Count == 0) return (false, SubstitutionDisplay.Hint("塁上に走者がいない。"));
                 if (_opt.Reserves.Count == 0) return (false, SubstitutionDisplay.Hint("控えが残っていない。"));
                 if (_baseIndex < 0) return (false, incoming != null ? SubstitutionDisplay.Hint("代走に出す走者を選ぶ。") : none);
                 return incoming != null
-                    ? (true, SubstitutionDisplay.PinchRun(incoming, BaseName(_baseIndex), RunnerAt(_baseIndex)))
+                    ? (true, SubstitutionDisplay.PinchRun(incoming, BaseName(_baseIndex), RunnerAt(_baseIndex), KeepsPitching(RunnerAt(_baseIndex))))
                     : (false, SubstitutionDisplay.Hint("控えから代走を選ぶ。"));
             }
 
@@ -1325,7 +1334,8 @@ namespace KokoSim.Unity.Match
             switch (op.Kind)
             {
                 case DefKind.Relieve:
-                    return (true, SubstitutionDisplay.Relieve(op.Incoming, _opt.CurrentPitcher));
+                    return (true, SubstitutionDisplay.Relieve(op.Incoming, _opt.CurrentPitcher,
+                        staysAsDh: _opt.TwoWayStillPitching && _opt.TwoWayStillBatting));
                 case DefKind.Convert:
                     if (TwoWayBlocks(op) is { } blockedC) return (false, SubstitutionDisplay.Hint(blockedC));
                     return (true, SubstitutionDisplay.Convert(op.Incoming, _opt.CurrentPitcher, op.Pos, op.Outgoing,
@@ -1368,27 +1378,39 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 大谷ルールの試合で、engine が受け付けない操作の理由（受け付けるなら null。設計書09 §6.2b・#2330）。
-        /// 投手兼DHが投げている間は守備に回せず・DHも外せない／DHの打順にいる間はDHの登板がない／野手は登板できない。
+        /// 投手兼DH（大谷ルール）の試合で、engine が受け付けない操作の理由（受け付けるなら null。設計書09 §6.2b・#2330）。
+        /// 判定は engine の <see cref="SubstitutionOptions.TwoWayRefusalFor"/>（交代の門と同じ値）をそのまま読む（issue #2361）。
         /// </summary>
         private string TwoWayBlocks(in DefOp op)
         {
-            if (!_opt.IsTwoWay) return null;
+            TwoWayOp twoWayOp;
             switch (op.Kind)
             {
-                case DefKind.Convert:
-                    return _opt.TwoWayStillPitching ? "投手兼DHの投手は守備に回れない。" : null;
-                case DefKind.DhToPos:
-                case DefKind.DhWithdraw:
-                    return _opt.TwoWayStillPitching && _opt.TwoWayStillBatting ? "投手兼DHが投げている間はDHを外せない。" : null;
+                case DefKind.Convert: twoWayOp = TwoWayOp.ConvertPitcher; break;
+                case DefKind.DhToPos: twoWayOp = TwoWayOp.DhToField; break;
+                case DefKind.DhWithdraw: twoWayOp = TwoWayOp.DhWithdraw; break;
                 case DefKind.DhToMound:
-                    return _opt.TwoWayStillBatting ? "投手兼DHは降板したら再登板できない。" : null;
+                    twoWayOp = StarterStaysAt(op) != null ? TwoWayOp.DhToMoundPitcherStays : TwoWayOp.DhToMound; break;
                 case DefKind.PromoteFielder:
-                    return _opt.TwoWayStillPitching || _opt.TwoWayStillBatting ? "大谷ルールの試合では、野手は登板できない。" : null;
+                    twoWayOp = StarterStaysAt(op) != null ? TwoWayOp.PromoteFielderPitcherStays : TwoWayOp.PromoteFielder; break;
                 default:
                     return null;
             }
+            switch (_opt.TwoWayRefusalFor(twoWayOp))
+            {
+                case TwoWayRefusal.PitcherCannotField: return "投手兼DHの投手は守備に回れない。";
+                case TwoWayRefusal.DhFixedWhilePitching: return "投手兼DHが投げている間はDHを外せない。";
+                case TwoWayRefusal.CannotPitchAgain: return "投手兼DHは降板したら再登板できない。";
+                case TwoWayRefusal.PitcherCannotBat: return "DHを退いた投手は、投げている間は打順に戻れない。";
+                case TwoWayRefusal.FielderCannotPitch: return "投手兼DHがいる間は、野手は登板できない。";
+                default: return null;
+            }
         }
+
+        /// <summary>投手兼DH（大谷ルール）が投げている間に、その DH へ代打・代走を出すか（本人は DH を退くだけで投手は続ける）。</summary>
+        private bool KeepsPitching(Player outgoing)
+            => outgoing != null && _opt.TwoWayStillPitching && _opt.TwoWayStillBatting
+               && outgoing.Name == _opt.CurrentPitcher.Name && outgoing.UniformNumber == _opt.CurrentPitcher.UniformNumber;
 
         private void Apply()
         {

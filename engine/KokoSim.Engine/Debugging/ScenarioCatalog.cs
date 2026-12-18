@@ -36,6 +36,8 @@ public sealed record ScenarioDefinition
 
     /// <summary>現代ルールのトグル（null=ベース GameContext のまま）。</summary>
     public bool? Dh { get; init; }
+    /// <summary>true＝DH制の打順の DH 枠へ先発投手その人を入れる（投手兼DH＝大谷ルール・issue #2361。dh: true と併用）。</summary>
+    public bool? TwoWay { get; init; }
     public bool? TieBreak { get; init; }
 
     /// <summary>この場面を回すシード（null=呼び出し側指定）。</summary>
@@ -176,6 +178,11 @@ public static class ScenarioBuilder
             away = dh ? WithDh(away) : WithoutDh(away);
             home = dh ? WithDh(home) : WithoutDh(home);
         }
+        if (def.TwoWay == true)
+        {
+            away = WithTwoWay(away);
+            home = WithTwoWay(home);
+        }
 
         return new Built(away, home, ctx, def.ToStart(), scenarioSeed);
     }
@@ -283,6 +290,18 @@ public static class ScenarioBuilder
             DhSlot = -1,
             StartingPitcher = null,
         };
+    }
+
+    /// <summary>投手兼DHにする（DH 枠の打者を控えの先頭へ回し、先発投手その人を DH の打順へ入れる）。DH制でなければそのまま。</summary>
+    private static Team WithTwoWay(Team t)
+    {
+        if (!t.UsesDh || t.StartingPitcher is not { } pitcher || t.BattingOrder.Contains(pitcher)) return t;
+        var order = new List<Player>(t.BattingOrder);
+        var dh = order[t.DhSlot];
+        order[t.DhSlot] = pitcher;
+        var reserves = new List<Player> { dh };
+        reserves.AddRange(t.Reserves);
+        return t with { BattingOrder = order, Reserves = reserves };
     }
 
     /// <summary>DH制へ組み替える（投手を打順から外し、9番枠をDHにする）。</summary>

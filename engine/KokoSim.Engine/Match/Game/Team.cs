@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Players;
 
 namespace KokoSim.Engine.Match.Game;
@@ -64,7 +65,8 @@ public sealed record Team
         {
             var members = new List<Player>(BattingOrder);
             members.AddRange(Reserves);
-            if (UsesDh && StartingPitcher is not null) members.Add(StartingPitcher);
+            // 投手兼DH（大谷ルール）の先発投手は打順に入っているので二重に数えない（issue #2361）。
+            if (UsesDh && StartingPitcher is not null && !BattingOrder.Contains(StartingPitcher)) members.Add(StartingPitcher);
             return members;
         }
     }

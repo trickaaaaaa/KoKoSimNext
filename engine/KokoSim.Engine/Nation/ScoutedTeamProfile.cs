@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Season;
@@ -35,7 +36,8 @@ public static class ScoutedTeamProfile
         var roster = new List<DevelopingPlayer>(team.BattingOrder.Count + team.Reserves.Count);
         foreach (var p in team.BattingOrder) roster.Add(ToDeveloping(p));
         foreach (var p in team.Reserves) roster.Add(ToDeveloping(p));
-        if (team.StartingPitcher is { } sp) roster.Add(ToDeveloping(sp));
+        // 投手兼DH（大谷ルール）の先発投手は打順に入っているので二重に数えない（issue #2361）。
+        if (team.StartingPitcher is { } sp && !team.BattingOrder.Contains(sp)) roster.Add(ToDeveloping(sp));
         return roster;
     }
 

@@ -41,9 +41,8 @@ public sealed class TeamState
     private readonly Player _starter;           // 先発投手。ボックススコアの基準。
     // 大谷ルール（公認野球規則5.11(b)・issue #2330）: 先発投手が DH の打順にも入っている。投手を降りても DH として残り（再登板は不可）、
     // DH を退いても投手は続ける（打席には戻れない）。一度退いた役には戻れない。
+    // 「まだ投げている／まだ DH にいる」は印で持たず、いまの投手・DH 枠の選手から毎回導出する（issue #2361）。
     private readonly bool _twoWay;
-    private bool _twoWayOffMound;
-    private bool _twoWayOffDh;
 
     /// <param name="abilityDelta">能力の物差しの下げ幅（issue #1080・試合の係数束の Δ）。主将の統率力・結束が精神力を
     /// 今の物差しで読むのに使う。既定は <see cref="AbilityScale.Delta"/>。</param>
@@ -68,7 +67,11 @@ public sealed class TeamState
         Runs = 0;
         // スタメンの並びは開始時の位置から（DHは「指」から）。
         for (var i = 0; i < 9; i++)
+        {
+            // 投手兼DH（大谷ルール）の成績表の守備位置は「投・指」（途中で守備に就いた選手と同じ並べ方・issue #2361）。
+            if (_twoWay && i == _dhSlot) NotePosition(_lineup[i], FieldPosition.Pitcher);
             NotePosition(_lineup[i], _usesDh && i == _dhSlot ? FieldPosition.DesignatedHitter : _lineup[i].Position);
+        }
     }
 
     private readonly List<int> _inningRuns = new();
@@ -88,18 +91,44 @@ public sealed class TeamState
     /// <summary>大谷ルール（先発投手が DH を兼ねる・公認野球規則5.11(b)）で始まった試合か（issue #2330）。</summary>
     public bool IsTwoWay => _twoWay;
 
+    /// <summary>大谷ルールの制限が掛かっているか＝大谷ルールで始まり、DH がまだ生きている（DH が消えたら通常の規則）。</summary>
+    private bool TwoWayLive => _twoWay && _usesDh;
+
     /// <summary>大谷ルールの選手（先発投手）がまだマウンドにいるか。</summary>
-    public bool TwoWayStillPitching => _twoWay && !_twoWayOffMound;
+    public bool TwoWayStillPitching => TwoWayLive && IsTwoWayPlayer(CurrentPitcher);
 
     /// <summary>大谷ルールの選手がまだ DH として打順にいるか。</summary>
-    public bool TwoWayStillBatting => _twoWay && !_twoWayOffDh;
+    public bool TwoWayStillBatting => TwoWayLive && IsTwoWayPlayer(_lineup[_dhSlot]);
 
     /// <summary>
-    /// その選手が（今後）マウンドに上がれるか（issue #2330）。大谷ルールの選手は投手を一度降りたら再登板できない（規則5.11(b)）。
-    /// 退場した選手は従来どおりリエントリー禁止（<see cref="IsRetired"/>）。
+    /// 大谷ルールの試合で、その交代を今受け付けない理由（受け付けるなら <see cref="TwoWayRefusal.None"/>・issue #2361）。
+    /// engine の各交代（<see cref="ReleaseDh"/>・<see cref="PromoteDhToMound"/>・<see cref="RelieveWith"/>・
+    /// <see cref="ConvertPitcherAndRelieve"/>）の門と、画面の無効表示・理由が読む「できるか」の単一ソース。
     /// </summary>
-    public bool MayPitch(Player p)
-        => !IsRetired(p) && !(_twoWay && _twoWayOffMound && KeyOf(p).Equals(KeyOf(_starter)));
+    public TwoWayRefusal TwoWayRefusalFor(TwoWayOp op)
+    {
+        if (!TwoWayLive) return TwoWayRefusal.None;
+        var pitching = TwoWayStillPitching;
+        var batting = TwoWayStillBatting;
+        switch (op)
+        {
+            case TwoWayOp.ConvertPitcher:
+                return pitching ? TwoWayRefusal.PitcherCannotField : TwoWayRefusal.None;
+            case TwoWayOp.DhToField:
+            case TwoWayOp.DhWithdraw:
+                return pitching ? TwoWayRefusal.DhFixedWhilePitching : TwoWayRefusal.None;
+            case TwoWayOp.DhToMound:
+                return batting ? TwoWayRefusal.CannotPitchAgain : TwoWayRefusal.None;
+            case TwoWayOp.DhToMoundPitcherStays:
+                return batting ? TwoWayRefusal.CannotPitchAgain
+                    : pitching ? TwoWayRefusal.PitcherCannotBat : TwoWayRefusal.None;
+            case TwoWayOp.PromoteFielder:
+            case TwoWayOp.PromoteFielderPitcherStays:
+                return pitching || batting ? TwoWayRefusal.FielderCannotPitch : TwoWayRefusal.None;
+            default:
+                return TwoWayRefusal.None;
+        }
+    }
 
     private bool IsTwoWayPlayer(Player p) => _twoWay && KeyOf(p).Equals(KeyOf(_starter));
 
@@ -1365,9 +1394,8 @@ public sealed class TeamState
         // 退いた投手は再登板できない（リエントリー禁止）。非DHでは打順からも外れる。
         var outgoing = CurrentPitcher;
         // 実況上の区別は「控えから出たか／守備に就いていた者が回ったか」。ここは常に控えからの登板。
-        // 大谷ルール（issue #2330）: DH を退いていなければ打順に残る（退場させない）。マウンドには戻れない。
-        if (IsTwoWayPlayer(outgoing) && !_twoWayOffDh) _twoWayOffMound = true;
-        else Retire(KeyOf(outgoing));
+        // 大谷ルール（issue #2330）: DH にまだ居れば打順に残る（退場させない）。マウンドには戻れない。両方の役を退いたら退場。
+        if (!(TwoWayStillPitching && TwoWayStillBatting)) Retire(KeyOf(outgoing));
         // 誰が上がっても本人の投手能力で投げる（#381。旧実装はここで潜在能力を詰め替えていた）。
         // 守備位置は「投手」へ揃える。控えの本来の守備位置（中堅など）のまま打順へ入れると、
         // 打順の守備位置が重複して守備位置から打順を引く側（交代パネルの打順表）が同じ選手を2行出す（issue #1063）。
@@ -1485,8 +1513,9 @@ public sealed class TeamState
             foreach (var l in _lineup) if (!excluded.Contains(KeyOf(l))) Add(l);
             if (_usesDh && !excluded.Contains(KeyOf(CurrentPitcher))) Add(CurrentPitcher);
         }
-        else if (_usesDh)
+        else if (_usesDh && !KeyOf(_lineup[_dhSlot]).Equals(KeyOf(CurrentPitcher)))
         {
+            // 投手兼DH（大谷ルール）が投げている間は、DH＝マウンドにいる本人＝伝令には出せない（issue #2361）。
             Add(_lineup[_dhSlot]);
         }
         return list;
@@ -1641,7 +1670,7 @@ public sealed class TeamState
             var list = new List<Player>(_reserves.Count + 8);
             list.AddRange(_reserves);
             // 大谷ルールの試合（issue #2330）は野手の登板を受け付けない＝控えだけを候補にする。
-            if (_twoWay && (TwoWayStillPitching || TwoWayStillBatting)) return list;
+            if (TwoWayRefusalFor(TwoWayOp.PromoteFielder) != TwoWayRefusal.None) return list;
             // 在フィールドの守備野手を横断候補に含める。非DHは現投手スロットを、DHはDHスロット（守備に就かない）を除く。
             // DHでは投手は打順外＝_lineup に居ないので、DHスロットを除けば残り8人がそのまま守備8人になる。
             var skip = _usesDh ? _dhSlot : _pitcherSlot;
@@ -1681,7 +1710,7 @@ public sealed class TeamState
         var onField = _lineup[fSlot];
         if (!MayReturnToMound(onField)) return false;   // 同じ回に投手→野手→投手は1度まで（規則5.10）
         // 大谷ルールの試合で野手を登板させると DH が消え、大谷ルールの選手の扱いが細かくなる＝受け付けない（issue #2330）
-        if (_twoWay && (TwoWayStillPitching || TwoWayStillBatting)) return false;
+        if (TwoWayRefusalFor(starterToField ? TwoWayOp.PromoteFielderPitcherStays : TwoWayOp.PromoteFielder) != TwoWayRefusal.None) return false;
         var wasPitcher = _stint.ContainsKey(onField with { Position = FieldPosition.Pitcher });
         var ok = _usesDh
             ? PromoteFielderToMoundDh(onField, fSlot, backfill ?? new ReliefBackfillCoefficients(), allowBenchBackfill, starterToField)
@@ -1779,6 +1808,7 @@ public sealed class TeamState
             // DH の打順へ入る。元DH は退場し、DH は消える。監督が打順を指名する（2人以上の交代＝規則5.10）。
             Retire(KeyOf(dh));
             _replacedAtSlot[_dhSlot] = dh.Name;
+            NoteDemotedToField(retiringPitcher);
             _lineup[_dhSlot] = Rekey(retiringPitcher, retiringPitcher with { Position = vacated });
             NoteEnteredLineup(_lineup[_dhSlot], _dhSlot, dh.Name, pitchedBefore: true);
             _lineup[fSlot] = mound;
@@ -1983,7 +2013,7 @@ public sealed class TeamState
     {
         if (to is FieldPosition.Pitcher or FieldPosition.DesignatedHitter) return false;
         // 大谷ルールの投手を守備へ回すと DH が消え、本人の打順の扱いが細かくなる＝この試合では受け付けない（issue #2330）
-        if (TwoWayStillPitching) return false;
+        if (TwoWayRefusalFor(TwoWayOp.ConvertPitcher) != TwoWayRefusal.None) return false;
         var fSlot = SlotFieldingAt(to);
         if (fSlot < 0) return false;
         if (!_reserves.Remove(reliever)) return false;
@@ -2073,8 +2103,8 @@ public sealed class TeamState
     public bool ReleaseDh(FieldPosition? dhFieldsAt = null)
     {
         if (!_usesDh) return false;
-        // 大谷ルールの選手がまだ投げている間は、DH（＝本人）を守備に就かせない（issue #2330）
-        if (TwoWayStillPitching && IsTwoWayPlayer(_lineup[_dhSlot])) return false;
+        // 大谷ルールの選手が投げている間は、DH を外すと投手が打順へ戻る（本人が DH なら守備にも就く）＝受け付けない（issue #2330・#2361）
+        if (TwoWayRefusalFor(dhFieldsAt is null ? TwoWayOp.DhWithdraw : TwoWayOp.DhToField) != TwoWayRefusal.None) return false;
         var dhPlayer = _lineup[_dhSlot];
         var pitcher = Rekey(CurrentPitcher, CurrentPitcher with { Position = FieldPosition.Pitcher });
         int pitcherSlot;
@@ -2115,8 +2145,8 @@ public sealed class TeamState
     public bool PromoteDhToMound(FieldPosition? starterTo = null)
     {
         if (!_usesDh) return false;
-        // 大谷ルールの選手は DH から再登板できない（規則5.11(b)・issue #2330）
-        if (IsTwoWayPlayer(_lineup[_dhSlot])) return false;
+        // 大谷ルールの選手は DH から再登板できず、DH を退いた投手は打順に戻れない（規則5.11(b)・issue #2330・#2361）
+        if (TwoWayRefusalFor(starterTo is null ? TwoWayOp.DhToMound : TwoWayOp.DhToMoundPitcherStays) != TwoWayRefusal.None) return false;
         var outgoing = CurrentPitcher;
         var dh = _lineup[_dhSlot];
         var mound = Rekey(dh, dh with { Position = FieldPosition.Pitcher });
@@ -2131,6 +2161,7 @@ public sealed class TeamState
             var displaced = _lineup[fs];
             Retire(KeyOf(displaced));
             _replacedAtSlot[fs] = displaced.Name;
+            NoteDemotedToField(outgoing);
             _lineup[fs] = Rekey(outgoing, outgoing with { Position = to });
             NoteEnteredLineup(_lineup[fs], fs, displaced.Name, pitchedBefore: true);
             vacatedFor = to;
@@ -2171,8 +2202,7 @@ public sealed class TeamState
         // 守備交代で入った選手は、就いた位置から始まる（代打・代走は守備に就いた打席から足す）。
         if (kind == BoxEntry.DefensiveSub) NotePosition(_lineup[slot], _lineup[slot].Position);
         // 大谷ルール（issue #2330）: マウンドにいる大谷ルールの選手に代打・代走が出ても、投手は続ける（DH は代わった選手へ）。
-        if (IsTwoWayPlayer(outgoing) && TwoWayStillPitching && IsDhSlot(slot)) _twoWayOffDh = true;
-        else Retire(KeyOf(outgoing));
+        if (!(IsDhSlot(slot) && TwoWayStillPitching && IsTwoWayPlayer(outgoing))) Retire(KeyOf(outgoing));
         _replacedAtSlot[slot] = outgoing.Name;   // ライブ観戦の交代表示用（観測データ）
         Substitutions++;
         return true;
