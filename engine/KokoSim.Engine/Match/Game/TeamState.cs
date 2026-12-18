@@ -79,6 +79,9 @@ public sealed class TeamState
     public string Name => _team.Name;
     public Player CurrentPitcher { get; private set; }
 
+    /// <summary>いまマウンドにいるのが先発投手か（救援に替わっていれば false）。</summary>
+    public bool CurrentPitcherIsStarter => KeyOf(CurrentPitcher).Equals(KeyOf(_starter));
+
     /// <summary>
     /// 捕手（盗塁刺しの送球主体）。DH枠は守備に就かないので引かない（控えから繰り上げたDHは控え時の守備位置を残す）。
     /// 捕手が打順にいなければ守備に就いている先頭の選手で代用。
