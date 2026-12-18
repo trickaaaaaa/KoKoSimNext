@@ -90,7 +90,7 @@ public static class PitchSelection
     /// <summary>
     /// 毎球の球速の天井と落ち幅の平均（issue #2343・2026-12-13 オーナー決定 案A）。表示の最速（調子・疲れで動く前＝
     /// <see cref="PitcherAttributes.BaseMaxVelocityKmh"/>）が絶対の天井。調子・当日の出来・全力投球の上乗せは天井を上げず、
-    /// その分だけ落ち幅の平均を縮める＝最速に近い球が出やすくなる（平均球速は上乗せぶん上がる＝今までとほぼ同じ）。
+    /// その分だけ落ち幅の平均を縮める（下限あり・σも縮める＝issue #2371 案A2）＝最速に近い球が出やすくなる。
     /// 疲れ・不調・軽く投げる（下げる側）は今までどおり天井を下げる。乱数は引かない。
     /// </summary>
     public static (double Ceiling, double DropMean) VelocityCeiling(PitcherAttributes pitcher, PitcherGear gear, PitchingCoefficients pitching)
@@ -103,8 +103,17 @@ public static class PitchSelection
         };
         var cap = pitcher.BaseMaxVelocityKmh;
         if (effective <= cap) return (effective, pitching.VelocityDropMeanKmh);
-        return (cap, Math.Max(0.0, pitching.VelocityDropMeanKmh - (effective - cap)));
+        return (cap, Math.Max(pitching.VelocityDropMeanFloorKmh, pitching.VelocityDropMeanKmh - (effective - cap)));
     }
+
+    /// <summary>
+    /// 落ち幅のσ（issue #2371・案A）。平均を上乗せで縮めたぶん σ も √ に比例して縮める＝上乗せが重なっても全球が一点に潰れず、
+    /// 「ちょうど最速」の塊も作らない。縮んでいない（平均が既定）ときは σ そのまま＝今とビット同一。
+    /// </summary>
+    public static double VelocityDropSigma(double dropMean, PitchingCoefficients pitching) =>
+        dropMean == pitching.VelocityDropMeanKmh
+            ? pitching.VelocityDropSigmaKmh
+            : pitching.VelocityDropSigmaKmh * Math.Pow(dropMean / pitching.VelocityDropMeanKmh, pitching.VelocityDropSigmaExponent);
 
     public static PitchPlan Select(
         PitcherAttributes pitcher,
@@ -172,7 +181,7 @@ public static class PitchSelection
         // ② 毎球の球速サンプリング（§1.1d）: 表示の最速を天井に、平均−3〜5km/hの分布（上乗せは落ち幅を縮める・issue #2343）。
         var (ceiling, dropMean) = VelocityCeiling(pitcher, gear, pitching);
         var drop = MathUtil.Clamp(
-            rng.NextGaussian(dropMean, pitching.VelocityDropSigmaKmh),
+            rng.NextGaussian(dropMean, VelocityDropSigma(dropMean, pitching)),
             0.0, pitching.VelocityDropMaxKmh);
         var rawVelo = ceiling - drop;
 

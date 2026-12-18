@@ -564,6 +564,8 @@ public static class CoefficientsLoader
         public double VelocityDropMeanKmh { get; set; } = D.VelocityDropMeanKmh;
         public double VelocityDropSigmaKmh { get; set; } = D.VelocityDropSigmaKmh;
         public double VelocityDropMaxKmh { get; set; } = D.VelocityDropMaxKmh;
+        public double VelocityDropMeanFloorKmh { get; set; } = D.VelocityDropMeanFloorKmh;
+        public double VelocityDropSigmaExponent { get; set; } = D.VelocityDropSigmaExponent;
         public double SpeedSpreadRatioPerLv { get; set; } = D.SpeedSpreadRatioPerLv;
         public double SpeedSpreadMinRatio { get; set; } = D.SpeedSpreadMinRatio;
         public double SpeedSpreadMaxRatio { get; set; } = D.SpeedSpreadMaxRatio;
@@ -617,6 +619,8 @@ public static class CoefficientsLoader
                 VelocityDropMeanKmh = VelocityDropMeanKmh,
                 VelocityDropSigmaKmh = VelocityDropSigmaKmh,
                 VelocityDropMaxKmh = VelocityDropMaxKmh,
+                VelocityDropMeanFloorKmh = VelocityDropMeanFloorKmh,
+                VelocityDropSigmaExponent = VelocityDropSigmaExponent,
                 SpeedSpreadRatioPerLv = SpeedSpreadRatioPerLv,
                 SpeedSpreadMinRatio = SpeedSpreadMinRatio,
                 SpeedSpreadMaxRatio = SpeedSpreadMaxRatio,
