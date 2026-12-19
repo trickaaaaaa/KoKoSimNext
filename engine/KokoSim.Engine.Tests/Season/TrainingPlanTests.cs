@@ -217,6 +217,13 @@ public sealed class TrainingPlanTests
     [InlineData(TrainingPreset.DefenseFocus)]
     [InlineData(TrainingPreset.AceDevelopment)]
     [InlineData(TrainingPreset.SluggerDevelopment)]
+    [InlineData(TrainingPreset.CatcherUtility)]
+    [InlineData(TrainingPreset.InfieldUtility)]
+    [InlineData(TrainingPreset.OutfieldUtility)]
+    [InlineData(TrainingPreset.SpeedDevelopment)]
+    [InlineData(TrainingPreset.FinessePitcher)]
+    [InlineData(TrainingPreset.PowerPitcher)]
+    [InlineData(TrainingPreset.WorkhorsePitcher)]
     public void Preset_FillsBudgetExactly(TrainingPreset preset)
     {
         const int budget = 300;
@@ -287,6 +294,13 @@ public sealed class TrainingPlanTests
     [InlineData(TrainingPreset.DefenseFocus)]
     [InlineData(TrainingPreset.AceDevelopment)]
     [InlineData(TrainingPreset.SluggerDevelopment)]
+    [InlineData(TrainingPreset.CatcherUtility)]
+    [InlineData(TrainingPreset.InfieldUtility)]
+    [InlineData(TrainingPreset.OutfieldUtility)]
+    [InlineData(TrainingPreset.SpeedDevelopment)]
+    [InlineData(TrainingPreset.FinessePitcher)]
+    [InlineData(TrainingPreset.PowerPitcher)]
+    [InlineData(TrainingPreset.WorkhorsePitcher)]
     public void Presets_FillBudgetExactly_WithoutRest(TrainingPreset preset)
     {
         foreach (var budget in new[] { 300, 250, 400 })
@@ -299,6 +313,53 @@ public sealed class TrainingPlanTests
                 total += a.Minutes;
             }
             Assert.Equal(budget, total);
+        }
+    }
+
+    // issue #2385: 足した7つの配分（週300分・2026-12-19 オーナー決定）。10分刻みで端数の偏りが無い。
+    [Theory]
+    [InlineData(TrainingPreset.CatcherUtility, "CatcherDefense=120,Throwing=90,Batting=60,Strength=30")]
+    [InlineData(TrainingPreset.InfieldUtility, "InfieldDefense=120,Throwing=60,Batting=60,BaseRunning=30,Bunt=30")]
+    [InlineData(TrainingPreset.OutfieldUtility, "OutfieldDefense=90,Throwing=60,BaseRunning=60,Batting=60,PowerHitting=30")]
+    [InlineData(TrainingPreset.SpeedDevelopment, "BaseRunning=120,Batting=90,Bunt=60,InfieldDefense=30")]
+    [InlineData(TrainingPreset.FinessePitcher, "Pitching=120,BreakingBall=90,Running=60,VelocityTraining=30")]
+    [InlineData(TrainingPreset.PowerPitcher, "VelocityTraining=120,Strength=90,Running=60,Pitching=30")]
+    [InlineData(TrainingPreset.WorkhorsePitcher, "Running=120,Pitching=90,BreakingBall=60,VelocityTraining=30")]
+    public void AddedPresets_ResolveToTheDecidedMinutes(TrainingPreset preset, string expected)
+    {
+        var alloc = TrainingPresets.Resolve(new TrainingPlan { Preset = preset }, 300);
+        Assert.Equal(expected, string.Join(",", System.Linq.Enumerable.Select(alloc, a => $"{a.Menu}={a.Minutes}")));
+    }
+
+    // issue #2385: 守備グループを固定する3つは、選手のふだんの守備練習に置き換わらない（コンバート先として選べる）。
+    // 俊足・機動力型の守備は今までどおり選手のふだんのグループ。
+    [Theory]
+    [InlineData(TrainingPreset.CatcherUtility, TrainingMenu.CatcherDefense)]
+    [InlineData(TrainingPreset.InfieldUtility, TrainingMenu.InfieldDefense)]
+    [InlineData(TrainingPreset.OutfieldUtility, TrainingMenu.OutfieldDefense)]
+    public void UtilityPresets_KeepTheirDefenseGroup_ForAnyPlayer(TrainingPreset preset, TrainingMenu expected)
+    {
+        var groups = new[] { TrainingMenu.CatcherDefense, TrainingMenu.InfieldDefense, TrainingMenu.OutfieldDefense };
+        foreach (var home in groups)
+        {
+            var alloc = TrainingPresets.Resolve(new TrainingPlan { Preset = preset }, 300, home);
+            var defense = System.Linq.Enumerable.Where(alloc, a => System.Array.IndexOf(groups, a.Menu) >= 0);
+            Assert.Equal(expected, Assert.Single(defense).Menu);
+
+            Assert.Contains(TrainingPresets.Resolve(new TrainingPlan { Preset = TrainingPreset.SpeedDevelopment }, 300, home),
+                a => a.Menu == home);
+        }
+    }
+
+    // issue #2385: 新しいプリセットを選んだ計画もセーブを往復できる（名前で書く＝並びに依らない）。
+    [Fact]
+    public void EveryPreset_SurvivesTheSaveRoundTrip_ByName()
+    {
+        foreach (var preset in System.Enum.GetValues<TrainingPreset>())
+        {
+            var json = KokoSim.Engine.Saves.DevelopingPlayerSaves.TrainingPlanToJson(new TrainingPlan { Preset = preset });
+            Assert.Equal(preset.ToString(), json.Str("preset"));
+            Assert.Equal(preset, KokoSim.Engine.Saves.DevelopingPlayerSaves.TrainingPlanFromJson(json).Preset);
         }
     }
 

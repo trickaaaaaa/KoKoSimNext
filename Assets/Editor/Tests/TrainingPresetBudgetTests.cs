@@ -20,6 +20,13 @@ namespace KokoSim.EditorTests
         [TestCase(TrainingPreset.DefenseFocus)]
         [TestCase(TrainingPreset.AceDevelopment)]
         [TestCase(TrainingPreset.SluggerDevelopment)]
+        [TestCase(TrainingPreset.CatcherUtility)]
+        [TestCase(TrainingPreset.InfieldUtility)]
+        [TestCase(TrainingPreset.OutfieldUtility)]
+        [TestCase(TrainingPreset.SpeedDevelopment)]
+        [TestCase(TrainingPreset.FinessePitcher)]
+        [TestCase(TrainingPreset.PowerPitcher)]
+        [TestCase(TrainingPreset.WorkhorsePitcher)]
         public void EveryPreset_FillsTheWholeBudget(TrainingPreset preset)
         {
             var state = new TrainingPlanState();

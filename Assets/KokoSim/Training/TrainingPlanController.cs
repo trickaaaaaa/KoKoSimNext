@@ -517,15 +517,23 @@ namespace KokoSim.Unity.Training
             if (el != null) el.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
-        // メニューの型（7つ）。説明はツールチップ。委任中は選べない。
+        // メニューの型（2段・7つずつ）。説明はツールチップ。委任中は選べない。
         private void BuildPresetOptions(TrainingPlanView v)
         {
             var host = _root.Q<VisualElement>("tpm-presets");
             if (host == null) return;
             host.Clear();
             var sel = v.SelectedIndex;
-            foreach (var po in v.PresetOptions)
+            VisualElement row = null;
+            for (var i = 0; i < v.PresetOptions.Count; i++)
             {
+                if (i == 0 || i == TrainingPlanState.PresetFirstRowCount)
+                {
+                    row = new VisualElement();
+                    row.AddToClassList("tpm-presets__row");
+                    host.Add(row);
+                }
+                var po = v.PresetOptions[i];
                 var preset = po.Preset; // 捕捉
                 var chip = new Label(po.Jp);
                 chip.AddToClassList("tpm-preset");
@@ -533,7 +541,7 @@ namespace KokoSim.Unity.Training
                 if (v.DelegateOn) chip.AddToClassList("tpm-preset--locked");
                 chip.tooltip = po.Desc;
                 chip.RegisterCallback<ClickEvent>(_ => { _state.SetPreset(sel, preset); Render(); });
-                host.Add(chip);
+                row.Add(chip);
             }
         }
 

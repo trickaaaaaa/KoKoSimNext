@@ -92,6 +92,56 @@ public static class TrainingPresets
         (GroupDefense, 1)
     };
 
+    // ── issue #2385（2026-12-19 オーナー決定の配分。重みの合計はどれも10＝週300分なら1あたり30分で割り切れる） ──
+
+    // 守備グループを固定する3つ。選手のふだんのグループへ置き換えない（HasFixedDefense）＝コンバート先として選べる。
+    private static readonly (TrainingMenu Menu, double Weight)[] CatcherUtility =
+    {
+        (TrainingMenu.CatcherDefense, 4), (TrainingMenu.Throwing, 3), (TrainingMenu.Batting, 2), (TrainingMenu.Strength, 1)
+    };
+
+    private static readonly (TrainingMenu Menu, double Weight)[] InfieldUtility =
+    {
+        (TrainingMenu.InfieldDefense, 4), (TrainingMenu.Throwing, 2), (TrainingMenu.Batting, 2),
+        (TrainingMenu.BaseRunning, 1), (TrainingMenu.Bunt, 1)
+    };
+
+    private static readonly (TrainingMenu Menu, double Weight)[] OutfieldUtility =
+    {
+        (TrainingMenu.OutfieldDefense, 3), (TrainingMenu.Throwing, 2), (TrainingMenu.BaseRunning, 2),
+        (TrainingMenu.Batting, 2), (TrainingMenu.PowerHitting, 1)
+    };
+
+    private static readonly (TrainingMenu Menu, double Weight)[] SpeedDevelopment =
+    {
+        (TrainingMenu.BaseRunning, 4), (TrainingMenu.Batting, 3), (TrainingMenu.Bunt, 2), (GroupDefense, 1)
+    };
+
+    private static readonly (TrainingMenu Menu, double Weight)[] FinessePitcher =
+    {
+        (TrainingMenu.Pitching, 4), (TrainingMenu.BreakingBall, 3), (TrainingMenu.Running, 2),
+        (TrainingMenu.VelocityTraining, 1)
+    };
+
+    private static readonly (TrainingMenu Menu, double Weight)[] PowerPitcher =
+    {
+        (TrainingMenu.VelocityTraining, 4), (TrainingMenu.Strength, 3), (TrainingMenu.Running, 2),
+        (TrainingMenu.Pitching, 1)
+    };
+
+    private static readonly (TrainingMenu Menu, double Weight)[] WorkhorsePitcher =
+    {
+        (TrainingMenu.Running, 4), (TrainingMenu.Pitching, 3), (TrainingMenu.BreakingBall, 2),
+        (TrainingMenu.VelocityTraining, 1)
+    };
+
+    /// <summary>
+    /// 守備練習のグループを固定するプリセットか（issue #2385）。内野汎用の行は <see cref="GroupDefense"/> と同じ値なので、
+    /// 表の中身では「固定」と「ふだんのグループの置き場」を見分けられない＝プリセットの種別で見る。
+    /// </summary>
+    private static bool HasFixedDefense(TrainingPreset preset) => preset is
+        TrainingPreset.CatcherUtility or TrainingPreset.InfieldUtility or TrainingPreset.OutfieldUtility;
+
     /// <summary>プランを実効配分（分）へ解決する。プリセットの守備練習は内野守備練習（選手が分かるなら下の多重定義を使う）。</summary>
     public static IReadOnlyList<MenuAllocation> Resolve(TrainingPlan plan, int budgetMinutes)
         => Resolve(plan, budgetMinutes, GroupDefense);
@@ -104,7 +154,10 @@ public static class TrainingPresets
         DevelopingPlayer player, Match.Field.FieldPosition? assignedPosition)
         => Resolve(plan, budgetMinutes, DefenseGroups.HomeMenu(player, assignedPosition));
 
-    /// <summary>プランを実効配分（分）へ解決する。プリセットの守備練習は <paramref name="defenseMenu"/> にする。</summary>
+    /// <summary>
+    /// プランを実効配分（分）へ解決する。プリセットの守備練習は <paramref name="defenseMenu"/> にする
+    /// （守備グループを固定するプリセット＝捕手汎用・内野汎用・外野汎用は置き換えない・issue #2385）。
+    /// </summary>
     public static IReadOnlyList<MenuAllocation> Resolve(TrainingPlan plan, int budgetMinutes, TrainingMenu defenseMenu)
     {
         if (budgetMinutes <= 0) return System.Array.Empty<MenuAllocation>();
@@ -113,7 +166,7 @@ public static class TrainingPresets
             return ResolveCustom(plan.Allocations, budgetMinutes);
 
         var table = TableFor(plan.Preset);
-        if (defenseMenu != GroupDefense)
+        if (defenseMenu != GroupDefense && !HasFixedDefense(plan.Preset))
         {
             var swapped = new (TrainingMenu Menu, double Weight)[table.Length];
             for (var i = 0; i < table.Length; i++)
@@ -141,6 +194,13 @@ public static class TrainingPresets
         TrainingPreset.DefenseFocus => DefenseFocus,
         TrainingPreset.AceDevelopment => AceDevelopment,
         TrainingPreset.SluggerDevelopment => SluggerDevelopment,
+        TrainingPreset.CatcherUtility => CatcherUtility,
+        TrainingPreset.InfieldUtility => InfieldUtility,
+        TrainingPreset.OutfieldUtility => OutfieldUtility,
+        TrainingPreset.SpeedDevelopment => SpeedDevelopment,
+        TrainingPreset.FinessePitcher => FinessePitcher,
+        TrainingPreset.PowerPitcher => PowerPitcher,
+        TrainingPreset.WorkhorsePitcher => WorkhorsePitcher,
         _ => Balanced,
     };
 

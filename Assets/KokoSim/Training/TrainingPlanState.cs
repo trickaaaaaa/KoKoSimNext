@@ -211,12 +211,18 @@ namespace KokoSim.Unity.Training
             TrainingMenu.InfieldDefense, TrainingMenu.OutfieldDefense, TrainingMenu.CatcherDefense,
         };
 
-        // 統合モーダルに並べるプリセット選択肢（最後に手動＝Custom）。
+        /// <summary>統合モーダルの1段目に並べる選択肢の数（残りは2段目・issue #2385 案A）。</summary>
+        internal const int PresetFirstRowCount = 7;
+
+        // 統合モーダルに並べるプリセット選択肢。1段目＝従来の6つ＋手動（Custom）、2段目＝issue #2385 で足した7つ。
         private static readonly TrainingPreset[] SelectablePresets =
         {
             TrainingPreset.PitcherAuto, TrainingPreset.BatterAuto, TrainingPreset.Balanced,
             TrainingPreset.DefenseFocus, TrainingPreset.AceDevelopment, TrainingPreset.SluggerDevelopment,
             TrainingPreset.Custom,
+            TrainingPreset.CatcherUtility, TrainingPreset.InfieldUtility, TrainingPreset.OutfieldUtility,
+            TrainingPreset.SpeedDevelopment, TrainingPreset.FinessePitcher, TrainingPreset.PowerPitcher,
+            TrainingPreset.WorkhorsePitcher,
         };
 
         private readonly TrainingCoefficients _training = new TrainingCoefficients();
@@ -892,6 +898,13 @@ namespace KokoSim.Unity.Training
             TrainingPreset.DefenseFocus => "守備と送球を重点強化。堅い守りのチーム作りに。",
             TrainingPreset.AceDevelopment => "投げ込み・球速・変化球に集中。エースを一気に育てます。",
             TrainingPreset.SluggerDevelopment => "長打・打撃・筋力に集中。主砲の一発を伸ばします。",
+            TrainingPreset.CatcherUtility => "捕手として育てる。捕手守備・送球・打撃を鍛えます。守備は捕手守備に固定。",
+            TrainingPreset.InfieldUtility => "内野手として育てる。内野守備・送球・打撃・走塁・バントを鍛えます。守備は内野守備に固定。",
+            TrainingPreset.OutfieldUtility => "外野手として育てる。外野守備・肩・走力・打撃を鍛えます。守備は外野守備に固定。",
+            TrainingPreset.SpeedDevelopment => "走塁・バント・ミートに集中。1・2番向けの俊足巧打を育てます。",
+            TrainingPreset.FinessePitcher => "制球とキレを磨く。投げ込みと変化球を厚く、球速は薄く。",
+            TrainingPreset.PowerPitcher => "最速と球威を伸ばす。球速強化・筋力・走り込み。",
+            TrainingPreset.WorkhorsePitcher => "スタミナと制球を鍛え、長いイニングを投げ切る投手に。",
             _ => "各メニューの時間を自分で配分します（10分単位）。プリセットなし＝カスタム。",
         };
 
@@ -944,6 +957,13 @@ namespace KokoSim.Unity.Training
             TrainingPreset.DefenseFocus => "守備重視型",
             TrainingPreset.AceDevelopment => "エース育成型",
             TrainingPreset.SluggerDevelopment => "主砲育成型",
+            TrainingPreset.CatcherUtility => "捕手汎用",
+            TrainingPreset.InfieldUtility => "内野汎用",
+            TrainingPreset.OutfieldUtility => "外野汎用",
+            TrainingPreset.SpeedDevelopment => "俊足・機動力型",
+            TrainingPreset.FinessePitcher => "技巧派投手型",
+            TrainingPreset.PowerPitcher => "速球派投手型",
+            TrainingPreset.WorkhorsePitcher => "先発完投型",
             _ => "カスタム",
         };
 
