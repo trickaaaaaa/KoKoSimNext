@@ -59,7 +59,7 @@ namespace KokoSim.Unity.Shell
             try
             {
                 var asset = UnityEngine.Resources.Load<UnityEngine.TextAsset>(PackResource);
-                if (asset == null) { UnityEngine.Debug.LogWarning("[弾道の表] 同梱が無い（試合の前に作る）"); return; }
+                if (asset == null) { UnityEngine.Debug.LogWarning("[弾道の表] ビルドに入っていない（試合の前に作る）"); return; }
                 using (var stream = new System.IO.MemoryStream(asset.bytes)) TrajectoryFeatureTable.LoadPack(stream);
                 UnityEngine.Resources.UnloadAsset(asset);
             }
