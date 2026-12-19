@@ -6175,8 +6175,8 @@ namespace KokoSim.Unity.Match
         /// <summary>スクショ用（issue #1494）: 高速試合モードへ入る（速度ボタンの「高速」と同じ経路）。</summary>
         public void EnterFastModeForCapture() => SetFastMode(true);
 
-        /// <summary>【撮影ハーネス用】高速試合モードを解いて通常の速度へ戻す。</summary>
-        public void ExitFastModeForCapture() => SetFastMode(false);
+        /// <summary>【撮影ハーネス用】高速試合モードを解いて通常の速度へ戻す。止めたままだと次の窓を取りに行けないので、先に止めを解く。</summary>
+        public void ExitFastModeForCapture() { _paused = false; SetFastMode(false); }
 
         /// <summary>スクショ用（issue #1494）: 高速試合モードを半イニング <paramref name="halves"/> ぶん進める（采配窓で止めたままでも進む）。</summary>
         public void FastTickForCapture(int halves)
