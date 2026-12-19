@@ -71,8 +71,16 @@ public sealed class OutfieldFumblePictureTests
             n++;
             if (p.Carom is not null) caroms++; else if (p.IsFly) flies++; else grounders++;
             var tl = Build(p);
-            var fumbleAt = ContactAt + p.ErrorAtSeconds!.Value;
+            var fumbleAt = tl.OutfieldFumbleAt!.Value;
             var fieldedAt = ContactAt + p.FieldedAtSeconds!.Value;
+            if (p.Carom is null) Assert.Equal(ContactAt + p.ErrorAtSeconds!.Value, fumbleAt, 6);
+            else
+            {
+                // フェンス際は体が届いてから弾く＝判定の時刻より後ろへずれることがある（issue #2404）。拾い直しは投げ出しに間に合わせる
+                Assert.True(fumbleAt >= ContactAt + p.ErrorAtSeconds!.Value - 1e-6, where);
+                fieldedAt = Math.Max(fieldedAt, tl.Ball.Max(b => b.T1));
+                Assert.True(fieldedAt <= ExtraBaseResolver.ReadySeconds(ContactAt + p.FieldedAtSeconds!.Value, p.FielderFielding, new FieldingCoefficients()) + 1e-6, where);
+            }
             // 跳ね返りは弾いた瞬間に球が居る点で会う（絵だけの回収点・判定はフェンス際のまま）
             var meet = p.Carom is { } k
                 ? new TimelinePoint(k.PositionAt(p.ErrorAtSeconds.Value).X, k.PositionAt(p.ErrorAtSeconds.Value).Z)
@@ -114,7 +122,7 @@ public sealed class OutfieldFumblePictureTests
             var play = PlayTimelineAdapter.ToPlaybackPlay(tl);
             Assert.True(play.Fumbled, where);
             var role = p.FielderRole!.Value;
-            Assert.Equal(role, PlaybackEvaluator.ErrorFielderFromBall(play, ContactAt + p.ErrorAtSeconds!.Value));
+            Assert.Equal(role, PlaybackEvaluator.ErrorFielderFromBall(play, tl.OutfieldFumbleAt!.Value));
 
             // 弾く瞬間・拾い上げる瞬間に、球が手の届くところにある（3D は 2.5m 以内の野手だけを捕り手にする）。
             // フェンス際は弾かない同じ打球でも体が離れて着くことがある＝それより離れないことを見る
@@ -124,10 +132,7 @@ public sealed class OutfieldFumblePictureTests
             var cf = PlaybackEvaluator.FielderAt(cleanPlay, role, cleanAt).Pos;
             var cb = PlaybackEvaluator.BallAt(cleanPlay, cleanAt)!.Value;
             var reach = Math.Max(2.5, Dist(new TimelinePoint(cf.X, cf.Y), new TimelinePoint(cb.X, cb.Y)) + 1e-6);
-            // フェンスの跳ね返りは、弾かない側だけが判定の回収時刻を過ぎても球まで走る（issue #2395）＝基準が縮む。弾く側は弾く時刻が
-            // 判定で決まっていて走り足せないので、#2393 のときの離れ（実測 6.77m）より遠くならないことを見る
-            if (p.Carom is not null) reach = Math.Max(reach, 6.8);
-            foreach (var b in tl.Ball.Where(b => b.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce && b.T1 >= ContactAt + p.ErrorAtSeconds.Value - 1e-6))
+            foreach (var b in tl.Ball.Where(b => b.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce && b.T1 >= tl.OutfieldFumbleAt!.Value - 1e-6))
             {
                 var f = PlaybackEvaluator.FielderAt(play, role, b.T1).Pos;
                 var d = Dist(new TimelinePoint(f.X, f.Y), b.To);
@@ -162,12 +167,12 @@ public sealed class OutfieldFumblePictureTests
         }
     }
 
-    /// <summary>返球の起点（判定の回収点）は動かさない。走者ありの「走りながら掬う」もファンブルには掛けない。</summary>
+    /// <summary>返球は拾い直した点から出る（フェンスの跳ね返り以外は判定の回収点。跳ね返りは OutfieldHandlingPictureTests）。走者ありの「走りながら掬う」もファンブルには掛けない。</summary>
     [Theory]
     [InlineData(0.01)]
     [InlineData(0.4)]
     [InlineData(2.0)]
-    public void ReturnThrow_StartsFromTheJudgedPoint_AfterThePickup(double delay)
+    public void ReturnThrow_StartsFromThePickupPoint_AfterThePickup(double delay)
     {
         var n = 0;
         foreach (var (p, _, where, _) in Fumbles(delay))
@@ -177,7 +182,8 @@ public sealed class OutfieldFumblePictureTests
             if (th is null) continue;
             n++;
             Assert.Equal(p.FielderRole, th.FromRole);
-            Assert.True(Dist(th.From, new TimelinePoint(p.FieldedX!.Value, p.FieldedZ!.Value)) < 1e-6, $"{where}: 返球の起点が動いた");
+            if (p.Carom is null)
+                Assert.True(Dist(th.From, new TimelinePoint(p.FieldedX!.Value, p.FieldedZ!.Value)) < 1e-6, $"{where}: 返球の起点が動いた");
             Assert.True(th.T0 >= ContactAt + p.FieldedAtSeconds!.Value - 1e-6, $"{where}: 拾う前に投げた");
         }
         Assert.True(n > 10);

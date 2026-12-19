@@ -3049,13 +3049,14 @@ public static partial class TimelineBuilder
     {
         var c = coefficients ?? new BaserunningCoefficients();
         var fieldPoint = FieldPointOf(play);
+        var throwFrom = CaughtPointOf(play);
         var fieldedAt = ContactAt + (play.FieldedAtSeconds ?? play.HangTimeSeconds);
         // 拾い直せず確定した捕球ミス（issue #816）: 判定の時計は拾い直しを終えた時刻から始まる。球は弾いた地点ではなく
         // 拾い直した地点・時刻から本塁へ向かう（弾いた瞬間から投げると、転がる球と送球が同時に存在してしまう）。
         if (CatchErrorReadyAt(play) is not null
             && timeline.ErrorPickupAt is { } pickAt && timeline.ErrorPickupPoint is { } pickPoint)
         {
-            fieldPoint = pickPoint;
+            fieldPoint = throwFrom = pickPoint;
             fieldedAt = pickAt;
         }
 
@@ -3131,7 +3132,7 @@ public static partial class TimelineBuilder
         var plan = PlanThrowChain(releaseAt, homeArrive, leg1, leg2, relayHold, cutoff is not null, caps);
 
         var ball = new List<BallSegment>(timeline.Ball);
-        AddThrowChain(ball, fieldPoint, Home, cutoff, plan,
+        AddThrowChain(ball, throwFrom, Home, cutoff, plan,
             play.FielderRole, FindCutoffFielderRole(timeline),
             CoverRoleAt(timeline, Home, FieldPosition.Catcher), "home");
 
@@ -3500,9 +3501,9 @@ public static partial class TimelineBuilder
                 br.OutfieldTransferSeconds, br.RelayTransferSeconds, br));
 
         // 走りながら掬う（issue #1079）: 送球の起点だけが「運んで止まった点」へ移る。時刻（readyAt・arrive）は不変
-        var throwFrom = fieldPoint;
-        // ファンブルは弾いて止まっている＝掛けない（返球の起点は判定の回収点のまま・issue #2393）
-        if (runThrough && play.ErrorKind != FieldingErrorKind.Fumble && play.FielderRole is { } runner && FieldedOnTheGround(timeline, fieldedAt)
+        var throwFrom = CaughtPointOf(play);
+        // ファンブルは弾いて止まっている＝掛けない（返球は弾いた点で拾い直してから・issue #2393）
+        if (runThrough && FumbledAtSeconds(play) is null && play.FielderRole is { } runner && FieldedOnTheGround(timeline, fieldedAt)
             && ApplyOutfieldRunThrough(timeline, runner, fieldPoint, fieldedAt, readyAt) is { } rt)
         {
             timeline = rt.Timeline;
@@ -3846,6 +3847,24 @@ public static partial class TimelineBuilder
     /// </summary>
     private static TimelinePoint FieldPointOf(FieldingPlay play)
         => new(play.FieldedX ?? play.LandingX, play.FieldedZ ?? play.LandingZ);
+
+    /// <summary>外野手が球を弾いた時刻[s]（拾い直しより前のときだけ。弾いていなければ null）。表示専用。</summary>
+    private static double? FumbledAtSeconds(FieldingPlay play)
+        => play.FielderRole is not null && play.FieldedAtSeconds is { } regained
+           && (play.OutfieldFumbleAtSeconds ?? (play.ErrorKind == FieldingErrorKind.Fumble ? play.ErrorAtSeconds : null)) is { } at
+           && at < regained ? at : null;
+
+    /// <summary>
+    /// 絵の上で球を捕る点＝送球の起点（issue #2404）。フェンスの跳ね返りだけ <see cref="FieldPointOf"/>（判定の回収点＝フェンス際）と
+    /// 違い、その時刻に跳ね返った球が居る点になる（弾いた打球は弾いた時刻の点。拾い直しもそこで終わる）。
+    /// 送球の距離・時刻・中継の判断は判定の回収点のまま計算する＝動くのは線の始まりだけ。
+    /// </summary>
+    private static TimelinePoint CaughtPointOf(FieldingPlay play)
+    {
+        if (play.Carom is not { } carom || (FumbledAtSeconds(play) ?? play.FieldedAtSeconds) is not { } at) return FieldPointOf(play);
+        var meet = carom.PositionAt(at);
+        return new TimelinePoint(meet.X, meet.Z);
+    }
 
     /// <summary>
     /// 実捕球者の移動レッグを「回収時刻までに必ずボールへ着く」ように詰める（Issue #301①）。

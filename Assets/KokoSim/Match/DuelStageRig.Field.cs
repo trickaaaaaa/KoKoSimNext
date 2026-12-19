@@ -1876,7 +1876,9 @@ namespace KokoSim.Unity.Match
 
             // 弾いた瞬間（お手玉）。engine の判定イベントが単一ソース＝時刻を絵の側で作らない
             var fumbleAt = float.NaN;
-            if (play.Fumbled && play.Judgements != null)
+            // 外野手のファンブルは専用の時刻で受け取る（トンネルの後に弾いた打球では、失策の判定はトンネルの瞬間・issue #2404）
+            if (play.OutfieldFumbleAt is { } outfieldFumble) fumbleAt = (float)outfieldFumble;
+            else if (play.Fumbled && play.Judgements != null)
                 foreach (var j in play.Judgements)
                     if (j.Kind == JudgementKind.Error && !(fumbleAt <= (float)j.T)) fumbleAt = (float)j.T;   // 弾いた後の悪送球より前
             // もたつきのお手玉（失策ではない・表示専用）も同じ芝居で見せる
