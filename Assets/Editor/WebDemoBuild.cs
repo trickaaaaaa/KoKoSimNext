@@ -26,6 +26,7 @@ namespace KokoSim.UnityEditorTools
     ///     Web の画面は 960×600 で、背景を 1600px・立ち絵（表示幅 208px）を 1024px のまま積む意味が無い
     ///   ・球場の絵（地面・外野の背景・観客）を WebGL 向けに圧縮する（同じく <see cref="TextureCaps"/>）。
     ///     取り込みが「圧縮なし」のままで、生の RGBA で約137MB（圧縮前）を積んでいた（2026-12-06 実測・Web 版 143MB）
+    ///   ・弾道の判定テーブルを作って同梱する（<see cref="PackTrajectoryTables"/>。ブラウザで作ると最初の試合の前に約23秒待つ・#2409）
     ///   ・IL2CPP のコード生成を「サイズ優先」（wasm 13.7MB→11.1MB）
     /// 途中で落ちて戻し損ねても、次に回したときに最初に戻す（<see cref="RestoreLeftovers"/>）。
     ///
@@ -83,6 +84,8 @@ namespace KokoSim.UnityEditorTools
         private const string StadiumDir = "Assets/KokoSim/Resources";
         /// <summary>退避先（Resources の外・gitignore）。中身が残っていれば前回の戻し損ね。</summary>
         internal const string ParkDir = "Assets/WebDemoParked";
+        /// <summary>ビルドの間だけ置く生成物（弾道の表・gitignore）。終わったら消す。</summary>
+        internal const string GeneratedDir = "Assets/WebDemoGenerated";
         /// <summary>音の設定の戻し用メモ（前回の戻し損ねを戻すため、ファイルに残す）。</summary>
         private const string AudioMemo = "Temp/webdemo-audio-restore.txt";
         /// <summary>
@@ -118,6 +121,7 @@ namespace KokoSim.UnityEditorTools
                 ParkStadiums();
                 LowerAudioRates();
                 CapTextureSizes();
+                PackTrajectoryTables();
                 PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.WebGL, Il2CppCodeGeneration.OptimizeSize);
                 PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
                 PlayerSettings.WebGL.decompressionFallback = decompressionFallback;
@@ -147,6 +151,19 @@ namespace KokoSim.UnityEditorTools
             Debug.Log($"[WebDemo] result={summary.result} errors={summary.totalErrors} "
                       + $"download={files / 1048576.0:F1}MB out={outDir}");
             if (batch) EditorApplication.Exit(ok ? 0 : 1);
+        }
+
+        // ---- 弾道の表 --------------------------------------------------------------
+
+        /// <summary>弾道の判定テーブルを全部作り、Resources へ置く（毎回作り直す＝いまの係数と必ず合う）。</summary>
+        internal static void PackTrajectoryTables()
+        {
+            var path = GeneratedDir + "/Resources/" + KokoSim.Unity.Shell.TrajectoryTableWarmup.PackResource + ".bytes";
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            int count;
+            using (var file = File.Create(path)) count = KokoSim.Unity.Shell.TrajectoryTableWarmup.WritePack(file);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            Debug.Log($"[WebDemo] 弾道の表 {count}枚 {new FileInfo(path).Length / 1024}KB");
         }
 
         // ---- 球場 ----------------------------------------------------------------
@@ -266,6 +283,8 @@ namespace KokoSim.UnityEditorTools
                 }
                 AssetDatabase.DeleteAsset(ParkDir);
             }
+
+            if (Directory.Exists(GeneratedDir)) AssetDatabase.DeleteAsset(GeneratedDir);
 
             if (File.Exists(AudioMemo))
             {

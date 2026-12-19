@@ -54,7 +54,7 @@ public readonly record struct WhiffSpreadReference(double FastballBreakM, double
 /// 戻してから直線補間し、求めたい回転軸へ回し直す（素の (横, 縦) を直線補間すると弦で縮む）。負の回転軸は左右の鏡映
 /// （横変化の符号だけ反転・縦と到達時間は同じ）＝表は 0〜180° だけ持てばよい。</para>
 /// </summary>
-public sealed class TrajectoryFeatureTable
+public sealed partial class TrajectoryFeatureTable
 {
     private readonly double[] _speeds;
     private readonly double[] _rpms;
@@ -229,11 +229,18 @@ public sealed class TrajectoryFeatureTable
     public static System.Collections.Generic.IReadOnlyList<System.Action> PrewarmSteps(
         Aerodynamics aero, MoundGeometry mound, double minDensity, double maxDensity, bool skipBuilt = false)
     {
+        return StepsFor(NodesCovering(aero, minDensity, maxDensity), mound, skipBuilt);
+    }
+
+    /// <summary>密度の範囲を覆う節点の <see cref="Aerodynamics"/>。</summary>
+    private static System.Collections.Generic.List<Aerodynamics> NodesCovering(
+        Aerodynamics aero, double minDensity, double maxDensity)
+    {
         var kMin = (int)System.Math.Floor((minDensity - DensityAnchor) / DensityNodeStep);
         var kMax = (int)System.Math.Ceiling((maxDensity - DensityAnchor) / DensityNodeStep);
         var nodes = new System.Collections.Generic.List<Aerodynamics>();
         for (var k = kMin; k <= kMax; k++) nodes.Add(NodeAerodynamics(aero, k));
-        return StepsFor(nodes, mound, skipBuilt);
+        return nodes;
     }
 
     /// <summary>
