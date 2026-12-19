@@ -16,6 +16,14 @@ public enum TrainingPreset
     DefenseFocus,       // 守備重視型
     AceDevelopment,     // エース育成型
     SluggerDevelopment, // 主砲育成型
+    // issue #2385。セーブは名前で書くので並びは自由だが、末尾に足す。
+    CatcherUtility,     // 捕手汎用（守備練習は捕手守備に固定）
+    InfieldUtility,     // 内野汎用（同・内野守備）
+    OutfieldUtility,    // 外野汎用（同・外野守備）
+    SpeedDevelopment,   // 俊足・機動力型
+    FinessePitcher,     // 技巧派投手型
+    PowerPitcher,       // 速球派投手型
+    WorkhorsePitcher,   // 先発完投型
 }
 
 /// <summary>
