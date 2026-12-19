@@ -5,6 +5,7 @@ using KokoSim.Engine.Core;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Season;
 using Xunit;
+using NationModel = KokoSim.Engine.Nation.Nation;
 
 namespace KokoSim.Engine.Tests.Season;
 
@@ -42,6 +43,38 @@ public sealed class StartStrengthTests
     [InlineData(288, PrefectureSize.Large)]
     public void SizeOf_SplitsAtTheConfiguredSchoolCounts(int schools, PrefectureSize expected)
         => Assert.Equal(expected, StartStrengths.SizeOf(schools, C));
+
+    [Fact]
+    public void Values_KeepCappedPlayersAtThreeOrFewer()
+    {
+        // 総合力の上限90に張り付く人数が10人中3人までになる値（issue #2365 案B・夏の測定）。
+        Assert.Equal(84.0, C.MiddleTalentCenterLarge);
+        Assert.Equal(84.0, C.StrongTalentCenterMedium);
+        Assert.Equal(86.0, C.StrongTalentCenterLarge);
+    }
+
+    [Fact]
+    public void SummerFieldSize_UsesTheRegion_NotTheWholePrefecture()
+    {
+        // 北海道は夏が南北2区画（北105・南104）＝県全体208校（大）でなく区画の校数で「中」になる。
+        // 北北海道の支部（旭川=1）と南北海道の支部（札幌=0）に分けて置く（issue #2365）。
+        var prefs = Enumerable.Range(0, 47).Select(i => new Prefecture(i, $"県{i}", 0)).ToList();
+        var schools = new List<School>();
+        var id = 0;
+        for (var i = 0; i < 105; i++) schools.Add(new School { Id = id++, Name = $"北{i}", PrefectureId = 0, DistrictId = 1, Strength = 50 });
+        for (var i = 0; i < 104; i++) schools.Add(new School { Id = id++, Name = $"南{i}", PrefectureId = 0, DistrictId = 0, Strength = 50 });
+        for (var i = 0; i < 70; i++) schools.Add(new School { Id = id++, Name = $"岩{i}", PrefectureId = 2, Strength = 50 });
+        var nation = new NationModel(prefs, schools);
+
+        var north = StartStrengths.SummerFieldSize(nation, 0, 1);
+        var south = StartStrengths.SummerFieldSize(nation, 0, 0);
+        Assert.Equal(106, north);
+        Assert.Equal(105, south);
+        Assert.Equal(PrefectureSize.Medium, StartStrengths.SizeOf(north, C));
+        Assert.Equal(PrefectureSize.Medium, StartStrengths.SizeOf(south, C));
+
+        Assert.Equal(71, StartStrengths.SummerFieldSize(nation, 2, null));
+    }
 
     [Fact]
     public void Levels_AreOrdered_InEverySize()
