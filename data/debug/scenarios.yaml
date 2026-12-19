@@ -8,7 +8,7 @@
 #   KokoSim.Unity.Debugging.DebugBridge.StartMatch("bases-loaded-9th", "0x9f3a5511")   # MCP / Editorメニュー
 #
 # フィールド:
-#   away/home    : "player" | "AI:tier=S..G" | "AI:strength=0..100"。末尾に ";bench=N" でベンチ入りを N 人に絞れる（例 "AI:tier=C;bench=12"）
+#   away/home    : "player" | "AI:tier=S..G" | "AI:strength=0..100"。末尾に ";bench=N" でベンチ入りを N 人に絞れる（例 "AI:tier=C;bench=12"）。";tactics" で標準の采配AIを付ける（既定は無し＝守備指示が出ない）
 #   bases        : 占有塁の配列（1=一塁, 2=二塁, 3=三塁）。走者は「直前の打者たち」が入る
 #   count        : 先頭打者のカウント（balls 0-3 / strikes 0-2）
 #   batter       : 開始打順（1-9）
@@ -413,7 +413,7 @@ scenarios:
   - id: bunt-likely-lab
     name: 送りバントが見込める場面（8回表無死一塁・同点・自分でバントのサイン）
     away: { school: "AI:tier=C", score: 2 }
-    home: { school: "AI:tier=S", score: 2 }
+    home: { school: "AI:tier=C;tactics", score: 2 }
     inning: 8
     top: true
     outs: 0
