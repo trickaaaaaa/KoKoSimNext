@@ -158,7 +158,7 @@ CTR_LOCK="$LOG_DIR/.ctrlock"        # カウンタ/processed 追記用の軽量�
 # ── ロック（mkdir はアトミック。LOG_DIR はラン毎に新規なので跨ぎ stale は無い） ──
 # 持ち主の PID を <ロック>/owner に書き、**持ち主が死んでいるときだけ**奪う（issue #1232）。
 # 以前は 2400 秒待つと無条件に rm -rf で奪っていたが、merge_sequence はロックを持ったまま
-# CI 再実行待ち（最大 CI_RERUN_WAIT 秒）＋非Heavy＋Heavy を回すので正常でも超えうる。奪われた側の
+# CI 再実行待ち（最大 CI_RERUN_WAIT 秒）＋非Heavy＋PR の CI 待ち（最大 PR_CI_WAIT 秒）で正常でも超えうる。奪われた側の
 # unlock が奪った側のロックまで消し、2つのマージが同時に走る事故になる。
 # bash 3.2 に BASHPID が無いので、各ワーカー（サブシェル）の PID は exec した sh の PPID で取る
 # （exec でコマンド置換のサブシェル自体を sh に置き換える＝PPID がこのシェルになる）。
@@ -226,6 +226,37 @@ main_ci_failing() {
     return 0  # 待ち切れなければ安全側（赤扱い）
   fi
   return 0
+}
+
+# PR の CI（engine-ci・Heavy シャード）を、push した rebase 後のコミットについて待つ（issue #2383）。
+# 手元で Heavy を回さない代わりのマージ条件。fast も heavy も緑で、heavy が実際に走ったときだけ 0 を返す
+# （gate の判定が手元とずれて heavy を省いていたら、緑でも「統計回帰を見ていない」ので通さない）。
+# 理由（成功以外）は標準出力の最後の行に出す。 返り値: 0=緑 / 1=赤 / 2=判定できない（起動しない・時間切れ等）
+PR_CI_APPEAR_WAIT="${PR_CI_APPEAR_WAIT:-300}"   # push から CI の実行が現れるまで
+PR_CI_WAIT="${PR_CI_WAIT:-3600}"                # CI が終わるまで（実測は約17〜20分）
+PR_CI_POLL="${PR_CI_POLL:-30}"
+wait_pr_ci() { # $1=コミット
+  local sha="$1" waited=0 row id st heavy
+  while :; do
+    # 同じコミットの実行が複数あれば新しいもの。取得に失敗した回は「まだ無い」と同じ扱いで待つ
+    row="$(gh run list --workflow engine-ci --commit "$sha" --event pull_request --limit 1 \
+          --json databaseId,status,conclusion --jq '.[0] | select(. != null) | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null)"
+    if [ -z "$row" ]; then
+      [ "$waited" -lt "$PR_CI_APPEAR_WAIT" ] || { echo "CI が起動しない（${PR_CI_APPEAR_WAIT}秒待った）"; return 2; }
+    else
+      id="${row%% *}"; st="${row#* }"
+      case "$st" in
+        "completed success")
+          heavy="$(gh run view "$id" --json jobs --jq '[.jobs[] | select((.name | startswith("heavy")) and .conclusion=="success")] | length' 2>/dev/null)"
+          [ "${heavy:-0}" -gt 0 ] && return 0
+          echo "CI は緑だが Heavy が走っていない（run ${id}）"; return 2 ;;
+        "completed failure") echo "CI が赤（run ${id}）"; return 1 ;;
+        completed*) echo "CI が最後まで走っていない（run ${id}: ${st#completed }）"; return 2 ;;
+      esac
+      [ "$waited" -lt "$PR_CI_WAIT" ] || { echo "CI が ${PR_CI_WAIT}秒で終わらない（run ${id}）"; return 2; }
+    fi
+    sleep "$PR_CI_POLL"; waited=$((waited+PR_CI_POLL))
+  done
 }
 
 # ── 試合結果の指紋（determinism-baseline.txt）の衝突を機械で解く（issue #1255） ──
@@ -340,7 +371,7 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
   fi
 
   # ローカル再テスト（CI と同じ発火条件＝engine/data/global.json を触ったときだけ）。
-  # main 未保護のため CI は待たず、この再テストの緑をマージ可否の判定に使う（post-merge CI は監視）。
+  # 手元で回すのは非Heavy だけ。Heavy が要る変更は、下で PR の CI の緑を待つ（issue #2383）。
   local ci_paths
   ci_paths="$(git -C "$wt" diff --name-only 'refs/remotes/origin/main...HEAD' 2>/dev/null | grep -E '^(engine/|data/|global\.json$)' || true)"
   if [ -n "$ci_paths" ]; then
@@ -355,9 +386,18 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
     # ガードで以降のマージが止まる（その run が main の最新の完了 run である間）。
     local heavy_why
     if heavy_why="$(bash "$REPO_DIR/tools/needs-heavy.sh" refs/remotes/origin/main "$wt")"; then
-      if ! ( cd "$wt" && "$DOTNET" test engine/ -c Release --filter "Category=Heavy" ) >>"$log" 2>&1; then
+      # 手元では回さない（issue #2383: ワーカーどうしで Heavy が重なり、過負荷で時間切れ・誤検知が起きた）。
+      # 上で push した rebase 後のコミットの CI（Heavy シャード）を待つ。
+      local ci_why ci_rc
+      echo "[merge] ${heavy_why} → PR の CI を待つ" >>"$log"
+      ci_why="$(wait_pr_ci "$(git -C "$wt" rev-parse HEAD)")"; ci_rc=$?
+      if [ "$ci_rc" = 1 ]; then
         gh issue edit "$num" --add-label agent-failed >/dev/null 2>&1 || true
-        note "- 🔴 #$num $title — rebase 後の Heavy 統計回帰が赤→agent-failed（ログ: ${log}）"
+        note "- 🔴 #$num $title — rebase 後の ${ci_why}→agent-failed"
+        unlock "$REPO_LOCK"; return
+      elif [ "$ci_rc" != 0 ]; then
+        gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
+        note "- 🟡 #$num $title — ${ci_why}→needs-human（マージ見送り）"
         unlock "$REPO_LOCK"; return
       fi
     else
