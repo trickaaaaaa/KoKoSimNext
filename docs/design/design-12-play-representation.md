@@ -397,11 +397,11 @@ Heavy統計回帰（`HomePlayOutsPerGame`/`SqueezeRunnerOutAtHomeRate`/得点帯
 MLB の値は tangotiger.net の「Taking the Extra Base on Hits」の突入率×成功率から計算した。
 
 **決定**
-- **目標**（判断事項①）：0アウト約5割・1アウト約6割・2アウト約8割。高校は外野の肩と守備が弱いぶん、MLB より少し高めにした。帯は `balance-targets.yaml` の `single_second_scores_no_out`／`_one_out`／`_two_out`（Heavy の `HomeSendRateTests`）。
+- **目標**（判断事項①）：0アウト約5割・1アウト約6割・2アウト約8割。高校は外野の肩と守備が弱いぶん、MLB より少し高めにした。帯は `balance-targets.yaml` の `single_second_scores_no_out`／`_one_out`／`_two_out`（Heavy の `HomeSendRateTests`）。三塁で止まった率の帯も同じテストで見る（`single_second_held_*`・issue #2368）。
 - **直し方**（判断事項② 案A）：0・1アウトの二塁走者は打球を見極めてから走る。そのうえで、送る判断の閾値をアウト数で分けた。
   - 見極めの遅れ：ゴロの単打で、フォースでない二塁走者だけ。左翼・中堅へ抜けるゴロは 0.50秒、右翼へ抜けるゴロは走者の後ろを通るので 0.15秒（`ground_single_second_runner_read_seconds`／`_right_seconds`）。2アウトは打った瞬間に走るので0。フライ・ライナーは §4.10 のフライの読みが別に扱う。遅れは判定と絵の両方に乗る（`RunnerMove.ExtraStartDelaySeconds`）。
   - 安打の本塁送りの閾値：0アウト 0.92・1アウト 0.82・2アウト 0.20（`send_home_on_hit_min_success`／`_one_out_min_success`／`_two_out_min_success`。アウト数ごとの値そのものを置く）。0アウトは後ろの打者が還せるので、確実なときだけ送る。内野ゴロの三塁走者とタッチアップは、従来の `send_home_min_success`（0.50・2アウト 0.20）のまま。
-- **校正項の 0.84秒（`outfield_home_success_bias`）は残した**。減らすと、2アウトで本塁で刺される率が 15〜20% に上がり、実物（5%前後）から離れたため。2アウトの値は、校正項込みで実物とほぼ合っている。校正項を入れる前の物理の差（守備がタッチを終える秒−走者が着く秒）は、中央値で −0.16秒（単打）。
+- **校正項の 0.84秒（`outfield_home_success_bias`）は残した**（物理の時計へ移す #2369 は、実物の秒数の資料が無く見送り・2026-12-19 オーナー決定）。減らすと、2アウトで本塁で刺される率が 15〜20% に上がり、実物（5%前後）から離れたため。2アウトの値は、校正項込みで実物とほぼ合っている。校正項を入れる前の物理の差（守備がタッチを終える秒−走者が着く秒）は、中央値で −0.16秒（単打）。
 - 長打の一塁走者の生還率も 86%→77% に下がった（0アウト 66%・1アウト 72%・2アウト 87%）。実物（MLB で4〜6割ほど）の方向なので受け入れた。
 - 内訳の測り方は `home-throws`（アウト数別・走塁別・見込みの分布・秒の内訳・物理の差の分布）。
 

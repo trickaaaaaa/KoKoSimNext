@@ -47,6 +47,10 @@ public sealed record GameTargets
     public Band SingleSecondScoresNoOut { get; init; } = new(0.40, 0.62);
     public Band SingleSecondScoresOneOut { get; init; } = new(0.52, 0.74);
     public Band SingleSecondScoresTwoOut { get; init; } = new(0.68, 0.88);
+    /// <summary>単打の二塁走者が三塁で止まった率（機会の中・アウト数別, issue #2368）。</summary>
+    public Band SingleSecondHeldNoOut { get; init; } = new(0.34, 0.56);
+    public Band SingleSecondHeldOneOut { get; init; } = new(0.19, 0.41);
+    public Band SingleSecondHeldTwoOut { get; init; } = new(0.05, 0.25);
     /// <summary>三塁憤死/試合の参考帯（単打の一塁→三塁レース, Issue #89, 設計書12 §3.5）。広め＝warn 相当。</summary>
     public Band ThirdPlayOutsPerGame { get; init; } = new(0.02, 0.45);
     /// <summary>併殺打/試合の参考帯（両軍計。GIDP, Issue #369。物理レース化後。実測≈1.06）。</summary>
@@ -368,6 +372,9 @@ public static class BalanceTargetsLoader
             SingleSecondScoresNoOut = g.SingleSecondScoresNoOut?.ToBand() ?? d.SingleSecondScoresNoOut,
             SingleSecondScoresOneOut = g.SingleSecondScoresOneOut?.ToBand() ?? d.SingleSecondScoresOneOut,
             SingleSecondScoresTwoOut = g.SingleSecondScoresTwoOut?.ToBand() ?? d.SingleSecondScoresTwoOut,
+            SingleSecondHeldNoOut = g.SingleSecondHeldNoOut?.ToBand() ?? d.SingleSecondHeldNoOut,
+            SingleSecondHeldOneOut = g.SingleSecondHeldOneOut?.ToBand() ?? d.SingleSecondHeldOneOut,
+            SingleSecondHeldTwoOut = g.SingleSecondHeldTwoOut?.ToBand() ?? d.SingleSecondHeldTwoOut,
             ThirdPlayOutsPerGame = g.ThirdPlayOutsPerGame?.ToBand() ?? d.ThirdPlayOutsPerGame,
             DoublePlayPerGame = g.DoublePlayPerGame?.ToBand() ?? d.DoublePlayPerGame,
             ErrorsPerGame = g.ErrorsPerGame?.ToBand() ?? d.ErrorsPerGame,
@@ -872,6 +879,9 @@ public static class BalanceTargetsLoader
         public BandDto? SingleSecondScoresNoOut { get; set; }
         public BandDto? SingleSecondScoresOneOut { get; set; }
         public BandDto? SingleSecondScoresTwoOut { get; set; }
+        public BandDto? SingleSecondHeldNoOut { get; set; }
+        public BandDto? SingleSecondHeldOneOut { get; set; }
+        public BandDto? SingleSecondHeldTwoOut { get; set; }
         public BandDto? ThirdPlayOutsPerGame { get; set; }
         public BandDto? DoublePlayPerGame { get; set; }
         public BandDto? ErrorsPerGame { get; set; }
