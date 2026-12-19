@@ -15,7 +15,8 @@ namespace KokoSim.Unity.Shell
     /// <para><b>Windows / Editor</b>: 起動直後に別スレッドで天候（気温）の全月ぶんの密度を覆う21枚を作る（<see cref="Start"/>）。</para>
     ///
     /// <para><b>ブラウザ版</b>はスレッドが無く、1枚約1.8秒×21枚＝約37秒をその場で走らせることになる（issue #2040）。
-    /// そこで起動時には作らず、試合の前に<b>その試合の空気密度で引く表だけ</b>を、割合つきの待ち表示（<see cref="LoadingJob"/>）で
+    /// そこでビルドのときに全部作って同梱し（<c>WebDemoBuild</c>）、起動時に読む（<see cref="LoadPacked"/>・issue #2409）。
+    /// 同梱が無い・係数が違うときは、試合の前に<b>その試合の空気密度で引く表だけ</b>を、割合つきの待ち表示（<see cref="LoadingJob"/>）で
     /// 1枚ずつコマを返して作る（<see cref="StepsForPendingMatch"/>・<see cref="MatchStartFlow"/>）。作った表は残るので、
     /// 同じ気温帯の次の試合は待たない。表の中身・引き方は同じ＝結果は変わらない。</para>
     /// </summary>
@@ -26,20 +27,47 @@ namespace KokoSim.Unity.Shell
         public static void Start()
         {
             if (_task != null) return;
-            // ブラウザ版は起動時に作らない（最初の試合の前に要る分だけ作る）。
-            if (!BackgroundWork.Threaded) return;
+            // ブラウザ版は起動時に作らず、同梱した表を読む（読めなければ最初の試合の前に要る分だけ作る）。
+            if (!BackgroundWork.Threaded) { LoadPacked(); return; }
             _task = BackgroundWork.Run(() =>
             {
                 try
                 {
                     var ctx = new GameContext();
-                    var (min, max) = DensityRange(ctx, WeatherModel.CoolestTemperatureC, WeatherModel.HottestTemperatureC);
+                    var (min, max) = AllSeasonsDensityRange(ctx);
                     TrajectoryFeatureTable.Prewarm(ctx.Aerodynamics, ctx.Mound, min, max,
                         maxParallelism: BackgroundWork.Parallelism(Math.Min(4, Environment.ProcessorCount - 2)));
                 }
                 catch (Exception e) { UnityEngine.Debug.LogException(e); }
             });
         }
+
+        /// <summary>同梱した表の Resources 名（<c>WebDemoBuild</c> がビルドの間だけ置く）。</summary>
+        internal const string PackResource = "TrajectoryTables";
+
+        /// <summary>同梱する表（全月の気温を覆う全部）を作って書き出す。戻り値は枚数。ビルドのときに呼ぶ。</summary>
+        internal static int WritePack(System.IO.Stream stream)
+        {
+            var ctx = new GameContext();
+            var (min, max) = AllSeasonsDensityRange(ctx);
+            return TrajectoryFeatureTable.WritePack(stream, ctx.Aerodynamics, ctx.Mound, min, max);
+        }
+
+        /// <summary>同梱した表を読む。無い・壊れているときは警告だけ出す（試合の前に作る従来の経路が効く）。</summary>
+        private static void LoadPacked()
+        {
+            try
+            {
+                var asset = UnityEngine.Resources.Load<UnityEngine.TextAsset>(PackResource);
+                if (asset == null) { UnityEngine.Debug.LogWarning("[弾道の表] 同梱が無い（試合の前に作る）"); return; }
+                using (var stream = new System.IO.MemoryStream(asset.bytes)) TrajectoryFeatureTable.LoadPack(stream);
+                UnityEngine.Resources.UnloadAsset(asset);
+            }
+            catch (Exception e) { UnityEngine.Debug.LogException(e); }
+        }
+
+        private static (double Min, double Max) AllSeasonsDensityRange(GameContext ctx)
+            => DensityRange(ctx, WeatherModel.CoolestTemperatureC, WeatherModel.HottestTemperatureC);
 
         /// <summary>気温の範囲（最低〜最高）を密度の範囲（最小＝暑い・最大＝寒い）へ写す。</summary>
         private static (double Min, double Max) DensityRange(GameContext ctx, double coolestC, double hottestC)
