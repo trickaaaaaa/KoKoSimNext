@@ -120,6 +120,36 @@ public sealed class SchoolRecordBookTests
         M(1, 1, 3),    // 決勝:     1 が 3 に勝つ  → 3 は準優勝・1 は優勝
     };
 
+    /// <summary>
+    /// 大会中の表示（issue #2423）: 途中までの試合を足した写しの勝敗は、同じ試合を畳み込んだ後の累計と一致する。
+    /// 写しを作っても元の記録は変わらない＝大会の終わりに二重に数えない。
+    /// </summary>
+    [Theory]
+    [InlineData(TournamentKind.Summer)]
+    [InlineData(TournamentKind.SummerKoshien)]
+    [InlineData(TournamentKind.SenbatsuKoshien)]
+    [InlineData(TournamentKind.Regional)]
+    public void WithInProgress_MatchesTheFoldedWinsAndLosses_WithoutChangingTheBook(TournamentKind kind)
+    {
+        var book = new SchoolRecordBook();
+        book.RecordOfficialMatch(winnerId: 1, loserId: 3);   // 前の大会までの累計
+        foreach (var id in new[] { 1, 3, 11, 999 })
+        {
+            var before = (book.For(id).OfficialWins, book.For(id).OfficialLosses);
+            var shown = book.For(id).WithInProgress(id, KoshienBracket(), kind);
+            Assert.Equal(before, (book.For(id).OfficialWins, book.For(id).OfficialLosses));
+
+            var folded = new SchoolRecordBook();
+            folded.RecordOfficialMatch(winnerId: 1, loserId: 3);
+            folded.FoldTournament(KoshienBracket(), kind, 2028);
+            var f = folded.For(id);
+            Assert.Equal((f.OfficialWins, f.OfficialLosses, f.KoshienWins, f.KoshienLosses),
+                (shown.OfficialWins, shown.OfficialLosses, shown.KoshienWins, shown.KoshienLosses));
+            Assert.Equal(0, shown.TotalAppearances);                 // 出場・最高成績は畳み込みで確定する
+            Assert.Equal(BestResult.None, shown.BestResult);
+        }
+    }
+
     [Fact]
     public void FoldTournament_Koshien_RecordsWinsLossesAndBestResult()
     {

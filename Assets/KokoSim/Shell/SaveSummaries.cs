@@ -16,7 +16,7 @@ namespace KokoSim.Unity.Shell
         {
             var s = GameSession.Current;
             // 監督通算＝退任済みの赴任ぶん＋今の赴任ぶん（自校の通算から就任時の基準を引いた差分）。
-            var record = s.Records.For(NationService.ManagerSchoolId);
+            var record = s.ManagerRecordToShow();
             var (wins, losses, summer, spring) = s.PostingHistory.CurrentDelta(record);
             foreach (var p in s.PostingHistory.Closed)
             {

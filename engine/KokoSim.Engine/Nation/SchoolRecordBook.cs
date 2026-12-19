@@ -56,6 +56,31 @@ public sealed class SchoolRecord
     public int KoshienLosses { get; internal set; }
 
     public BestResult BestResult { get; internal set; } = BestResult.None;
+
+    /// <summary>
+    /// 進行中の大会で <paramref name="schoolId"/> が済ませた試合の勝敗を足した<b>写し</b>（表示専用・issue #2423）。
+    /// 累計は大会の終わりに <see cref="SchoolRecordBook.FoldTournament"/> がまとめて積むので、それまでの表示に使う。
+    /// 元の記録は変えない＝二重に数えない。数え方は畳み込みと同じ。出場回数・最高成績は畳み込みで確定するまで足さない。
+    /// </summary>
+    public SchoolRecord WithInProgress(int schoolId, IEnumerable<BracketMatch> matches, TournamentKind kind)
+    {
+        var r = (SchoolRecord)MemberwiseClone();
+        var koshien = SchoolRecordBook.IsKoshien(kind);
+        foreach (var m in matches)
+        {
+            if (m.WinnerId == schoolId)
+            {
+                r.OfficialWins++;
+                if (koshien) r.KoshienWins++;
+            }
+            else if (m.LoserId == schoolId)
+            {
+                r.OfficialLosses++;
+                if (koshien) r.KoshienLosses++;
+            }
+        }
+        return r;
+    }
 }
 
 /// <summary>大会の優勝校（校ID＋校名, issue #600）。決勝が未消化の大会では存在しない＝null で表す。</summary>
@@ -81,6 +106,10 @@ public sealed class SchoolRecordBook
         }
         return r;
     }
+
+    /// <summary>甲子園の本戦（甲子園の勝敗・最高成績を積む大会）か。</summary>
+    internal static bool IsKoshien(TournamentKind kind)
+        => kind is TournamentKind.SummerKoshien or TournamentKind.SenbatsuKoshien;
 
     /// <summary>セーブ復元専用（issue #507・<see cref="Saves.RecordBookSaves"/> だけが使う）。全消去。</summary>
     internal void ClearRecords() => _records.Clear();
@@ -146,7 +175,7 @@ public sealed class SchoolRecordBook
     /// </summary>
     public TournamentChampion? FoldTournament(IReadOnlyList<BracketMatch> matches, TournamentKind kind, int calendarYear)
     {
-        var koshien = kind is TournamentKind.SummerKoshien or TournamentKind.SenbatsuKoshien;
+        var koshien = IsKoshien(kind);
         TournamentChampion? champion = null;
         foreach (var m in matches)
         {

@@ -157,6 +157,23 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public bool BracketFoldPending => _bracketFoldRunner != null;
 
+        /// <summary>畳み込み待ちの大会で自校が済ませた試合。進行体は背景で書き換わるので、渡す前に写しておく（issue #2423）。</summary>
+        private IReadOnlyList<BracketMatch> _bracketFoldManagerMatches = Array.Empty<BracketMatch>();
+
+        /// <summary>
+        /// 画面に出す自校の通算（issue #2423）。<see cref="Records"/> の累計は大会の終わりにまとめて積まれるので、
+        /// 進行中（または畳み込み待ち）の大会で済ませた試合の勝敗を足した写しを返す。
+        /// 名声の計算・転任の締めなど、確定した累計が要る所は <see cref="Records"/> を直接読む。
+        /// </summary>
+        public SchoolRecord ManagerRecordToShow()
+        {
+            var id = NationService.ManagerSchoolId;
+            var record = Records.For(id);
+            if (BracketFoldPending) record = record.WithInProgress(id, _bracketFoldManagerMatches, _bracketFoldKind);
+            if (Runner != null) record = record.WithInProgress(id, Runner.BuildBracketView().Matches, Kind);
+            return record;
+        }
+
         /// <summary>
         /// 自校選手の成績ストア（通算＝永続／今大会＝大会ごとリセット）。純エンジンの集計器を横断状態として保持。
         /// 詳細シムで回った自校戦のボックススコアを PlayMatch で畳み込む。スタメン画面の成績欄はこれを引く。
@@ -1703,6 +1720,7 @@ namespace KokoSim.Unity.Shell
                 // 待たずに BracketFinishSim（NationBackgroundSim と同型のスライス駆動）へ渡し、完了後に
                 // メインスレッドで確定する。画面遷移（大会モード離脱）は既に上で完了している＝ここから先は
                 // 「閉じる」を押した側を待たせない。
+                _bracketFoldManagerMatches = runner.BuildBracketView().Matches.Where(m => m.ManagerInvolved).ToList();
                 _bracketFoldRunner = runner;
                 _bracketFoldKind = Kind;
                 _bracketFoldYear = Year;

@@ -66,7 +66,7 @@ namespace KokoSim.Unity.Home
             if (rows != null)
             {
                 rows.Clear();
-                var r = GameSession.Current.Records.For(NationService.ManagerSchoolId);
+                var r = GameSession.Current.ManagerRecordToShow();
                 var games = r.OfficialWins + r.OfficialLosses;
                 var pct = games > 0 ? ((double)r.OfficialWins / games).ToString("0.000").TrimStart('0') : "―";
                 var koshien = KokoSim.Engine.Season.DisplayNames.Current.Koshien;
