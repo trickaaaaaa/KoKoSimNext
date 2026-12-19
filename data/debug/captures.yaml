@@ -1265,6 +1265,15 @@ captures:
     attempts: 1
     window_calls: [OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(Pitcher), shot, ApplySubstitutionForCapture, shot, CancelSubstitutionForCapture]
 
+  # ── 投手の行の背番号（issue #2394）。11-ui＝ふつう／12-ui＝継投の後（背番号が新しい投手のもの）／13-ui＝長い名前・背番号2桁・球数3桁 ──
+  - id: pitcher-row-number-2394
+    name: "左右の欄の投手の行に背番号（issue #2394）"
+    scenario: dh-mound-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [shot, OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(Pitcher), ApplySubstitutionForCapture, CloseSubstitutionForCapture, wait(1), shot, LongPitcherRowsForCapture, shot]
+
   # ── 元の投手を守備に残す（#2330・設計書09 §6.2b）。指⇄投：11-ui＝既定（退場）／12-ui＝左に残す／13-ui＝確定後。
   #    野手⇄投：14-ui＝既定（DHが守る）／15-ui＝遊に残す（DHが退場）／16-ui＝確定後 ──
   - id: starter-stays-2330
@@ -2384,6 +2393,25 @@ captures:
     force: TunnelError
     video: {from: judgement-1.2, to: judgement+1.2, fps: 10}
     probes: [FieldDiveDiag, FieldCatchPlan]
+
+  # ── 外野手のファンブル（issue #2393）。中前へ抜けるゴロの安打を外野手が弾く。judgement＝弾いた瞬間・catch＝拾い直し（回収点）──
+  # 「！」は弾いた瞬間の0.5秒後（ほかの失策と同じ遅れ）。弾く→拾い直す→返球がつながって見えるか
+  - id: of-fumble-2393-short
+    name: "外野手のファンブル：足元へ落とし、その場で掴み直して返球（遅れ0.8秒。issue #2393）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: OutfieldFumble
+    shots: [judgement-0.1, judgement+0.2, judgement+0.5, catch, release]
+    video: {from: judgement-1.2, to: release+0.6, fps: 12}
+    probes: [FieldDiveDiag, FieldCatchPlan, FielderRunDiag]
+  - id: of-fumble-2393-long
+    name: "外野手のファンブル：後ろへこぼれた球を追って拾い、戻って返球（遅れ2.4秒。issue #2393）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: LongOutfieldFumble
+    shots: [judgement-0.1, judgement+0.2, judgement+0.8, judgement+1.3, judgement+2.0, catch, release]
+    video: {from: judgement-1.2, to: release+0.6, fps: 12}
+    probes: [FieldDiveDiag, FieldCatchPlan, FielderRunDiag]
 
   # 外野からの長い送球のワンバウンド（issue #2329）
   - id: of-throw-bounce-2329-single

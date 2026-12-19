@@ -5462,8 +5462,17 @@ namespace KokoSim.Unity.Match
             return row;
         }
 
-        // 投手の行: 空き | 「投」チップ | 名前 | 球数（N 球）。目立たせない＝地・枠なし。
+        // 投手の行: 空き | 「投」チップ | 名前 | 背番号の箱 | 球数（N 球）。目立たせない＝地・枠なし。
         private VisualElement BuildPitcherRow(LivePitcherToday p, bool defending)
+        {
+            // 確定球数＋進行中の打席ぶん（issue #397。LiveLineScore.PendingRuns と同型）。投球回・失点は出さない（issue #739）。
+            // 守備側の現投手は、投げたがまだ判定を見せていない球を引く（issue #1689）。
+            var row = PitcherRow(p, defending ? ShownPitchTotal(p) : p.Pitches + p.PendingPitches, out var n);
+            if (defending) _defPitchCountLabels.Add(n);
+            return row;
+        }
+
+        internal static VisualElement PitcherRow(LivePitcherToday p, int pitches, out Label countLabel)
         {
             var row = new VisualElement();
             row.AddToClassList("mside-pitcher");
@@ -5471,14 +5480,17 @@ namespace KokoSim.Unity.Match
             gap.AddToClassList("mside-pitcher__gap");
             row.Add(gap);
             row.Add(MakeLabel("投", "mside-pos", "mside-pos--p", "f-body-bd"));
-            row.Add(MakeLabel(SideName(p.Name), "mside-pitcher__name"));
-            // 確定球数＋進行中の打席ぶん（issue #397。LiveLineScore.PendingRuns と同型）。投球回・失点は出さない（issue #739）。
+            var name = MakeLabel(SideName(p.Name), "mside-pitcher__name");
+            // 背番号の箱が入って名前の幅が約76pxになった。4文字までは打順の行と同じ大きさ、それより長い名前は級数を落として切らない。
+            var letters = System.Linq.Enumerable.Count(p.Name, ch => !char.IsWhiteSpace(ch));
+            if (letters >= 6) name.AddToClassList("mside-pitcher__name--xlong");
+            else if (letters == 5) name.AddToClassList("mside-pitcher__name--long");
+            row.Add(name);
+            row.Add(MakeLabel(NumText(p.Number), "mside-num", "f-body-bd"));
             var count = new VisualElement();
             count.AddToClassList("mside-pitcher__count");
-            // 守備側の現投手は、投げたがまだ判定を見せていない球を引く（issue #1689）。
-            var n = MakeLabel((defending ? ShownPitchTotal(p) : p.Pitches + p.PendingPitches).ToString(), "mside-pitcher__n", "f-num-bd");
-            if (defending) _defPitchCountLabels.Add(n);
-            count.Add(n);
+            countLabel = MakeLabel(pitches.ToString(), "mside-pitcher__n", "f-num-bd");
+            count.Add(countLabel);
             count.Add(MakeLabel("球", "mside-pitcher__u", "f-body"));
             row.Add(count);
             return row;
@@ -6133,6 +6145,18 @@ namespace KokoSim.Unity.Match
         /// 「実進行のまま任意のコマで止める」入口を別に用意する。
         /// </summary>
         public void FreezeLiveForCapture(bool on) => _paused = on;
+
+        /// <summary>左右の投手の行を、いちばん長い名前（語彙の最長＝姓3字＋名3字と、姓3字＋名2字）・背番号2桁・球数3桁へ差し替える（issue #2394 の収まりの確認用）。</summary>
+        public void LongPitcherRowsForCapture()
+        {
+            foreach (var host in new[] { _leftPitcher, _rightPitcher })
+            {
+                if (host == null || host.childCount == 0) continue;
+                host.RemoveAt(0);
+                host.Insert(0, PitcherRow(new LivePitcherToday(null, 20, host == _leftPitcher ? "長谷川　龍之介" : "佐々木　悠馬",
+                    KokoSim.Engine.Players.Handedness.Right, 0, 0, 0, 0), 128, out _));
+            }
+        }
 
         /// <summary>撮影用（issue #1563）: 盤面クリックでタイムを開く操作そのもの（エンジンが画面より先にいれば投げ終わるまで待ってから開く）。</summary>
         public void ClickToPauseForCapture()

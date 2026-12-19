@@ -117,6 +117,7 @@ public sealed class CatchMarginDisplayTests
     /// 捕球ミスの回収レース（design-14 P1-6 追記, issue #817）で拾い直しが間に合った打席は、
     /// 実際に弾いてはいるが記録は失策にならず <c>InPlayOut</c> になる＝お手玉の印は立つがアウト、
     /// も正当な組み合わせとして許容する。
+    /// 外野手のファンブル（issue #811・#2393）は安打のまま失策が付く＝これも弾いた打席。
     /// </summary>
     [Fact]
     public void RealGames_FumbleFlag_OnlyOnErrors()
@@ -128,7 +129,8 @@ public sealed class CatchMarginDisplayTests
             if (e.Timeline.FumbledCatch)
             {
                 Assert.True(
-                    e.Result is PlateAppearanceResult.ReachedOnError or PlateAppearanceResult.InPlayOut,
+                    e.Result is PlateAppearanceResult.ReachedOnError or PlateAppearanceResult.InPlayOut
+                        || e.ErrorKind == FieldingErrorKind.Fumble,
                     $"弾いた打席が想定外の結果（{e.Result}）");
                 if (e.Result == PlateAppearanceResult.InPlayOut) recoveredToOut++;
                 fumbles++;

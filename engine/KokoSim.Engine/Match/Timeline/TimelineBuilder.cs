@@ -3492,7 +3492,8 @@ public static partial class TimelineBuilder
 
         // 走りながら掬う（issue #1079）: 送球の起点だけが「運んで止まった点」へ移る。時刻（readyAt・arrive）は不変
         var throwFrom = fieldPoint;
-        if (runThrough && play.FielderRole is { } runner && FieldedOnTheGround(timeline, fieldedAt)
+        // ファンブルは弾いて止まっている＝掛けない（返球の起点は判定の回収点のまま・issue #2393）
+        if (runThrough && play.ErrorKind != FieldingErrorKind.Fumble && play.FielderRole is { } runner && FieldedOnTheGround(timeline, fieldedAt)
             && ApplyOutfieldRunThrough(timeline, runner, fieldPoint, fieldedAt, readyAt) is { } rt)
         {
             timeline = rt.Timeline;
@@ -3801,6 +3802,14 @@ public static partial class TimelineBuilder
 
     /// <summary>エラーに気づいて追いかけ始めるまでの反応[s]（issue #439 ①。表示専用）。</summary>
     private const double ErrorChaseReactionSeconds = 0.35;
+
+    /// <summary>外野手のファンブル（issue #2393・表示専用）で、球がこぼれる距離の上限・下限[m]。下限も往復できない遅れ（約1.4秒未満）なら
+    /// 足元へ落とす＝3D のお手玉の収録がその場で掴み直す芝居（弾いてから0.5〜0.8秒）に任せる。</summary>
+    private const double FumbleSpillMaxM = 4.0, FumbleSpillMinM = 1.5;
+    /// <summary>こぼれた球を追い、持って戻る速さの上限[m/s]（小走り。脚力が低ければ脚力まで）。</summary>
+    private const double FumbleChaseMps = 3.5;
+    /// <summary>こぼれた球を拾い上げてから戻り始めるまで[s]。</summary>
+    private const double FumblePickupSeconds = 0.2;
 
     /// <summary>
     /// <paramref name="from"/>→<paramref name="through"/> の延長線上、<paramref name="through"/> から

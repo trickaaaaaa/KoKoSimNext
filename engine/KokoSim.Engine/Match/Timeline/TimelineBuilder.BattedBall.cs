@@ -69,6 +69,10 @@ public static partial class TimelineBuilder
         private readonly FieldPosition firstBaseCoverer;
         private readonly double landAt;
         private readonly double fieldedAt;
+        // 球が処理野手に届く時刻（issue #2393）。外野手のファンブルは弾いた時刻（判定の ErrorAtSeconds）で、fieldedAt は
+        // 拾い直しを終える時刻。それ以外は fieldedAt と同じ値。
+        private readonly double reachAt;
+        private readonly bool outfieldFumble;
 
         // ---- 出力（各段が足していく）
         private readonly List<BallSegment> ball;
@@ -142,7 +146,11 @@ public static partial class TimelineBuilder
             // （バラバラに持つと「野手が戻ってくる球を通り過ごす」絵になる）。
             // 送球の**到達時刻は判定どおり**（AppendBackHomeThrows 等が判定の秒で組む）＝起点が近づいたぶんは
             // 投げ始めが遅れる＝返球前にボールを保持する「間」に吸収される（Issue #334 と同じ形）。
-            if (play.Carom is { } caromForPoint && play.FieldedAtSeconds is { } fieldedForPoint)
+            // 外野手のファンブルは弾いた瞬間の球の位置で会う（拾い直すまでの遅れのぶん跳ね返りを進めない・issue #2393）。
+            outfieldFumble = play.ErrorKind == FieldingErrorKind.Fumble && play.FielderRole is not null
+                && play.ErrorAtSeconds is { } fumbledAt && play.FieldedAtSeconds is { } regainedAt && fumbledAt < regainedAt;
+            if (play.Carom is { } caromForPoint
+                && (outfieldFumble ? play.ErrorAtSeconds : play.FieldedAtSeconds) is { } fieldedForPoint)
             {
                 var meet = caromForPoint.PositionAt(fieldedForPoint);
                 fieldPoint = new TimelinePoint(meet.X, meet.Z);
@@ -185,6 +193,7 @@ public static partial class TimelineBuilder
 
             landAt = ContactAt + play.HangTimeSeconds;
             fieldedAt = play.FieldedAtSeconds is { } f ? ContactAt + f : landAt;
+            reachAt = outfieldFumble ? ContactAt + play.ErrorAtSeconds!.Value : fieldedAt;
         }
 
         /// <summary>
@@ -200,6 +209,7 @@ public static partial class TimelineBuilder
             AddJudgements();
             DetermineResolvedAt();
             AddFielderMoves();
+            AddOutfieldFumble();
             AddFlyDropError();
             AddErrorChase();
             AddRecoveredPickup();
@@ -248,19 +258,19 @@ public static partial class TimelineBuilder
                             StartSpeedMps = play.RollStartSpeedMps,
                         });
                     }
-                    if (fieldedAt > hitAt + 1e-9 && Distance(hitPt, fieldPoint) >= 0.5)
+                    if (reachAt > hitAt + 1e-9 && (outfieldFumble || Distance(hitPt, fieldPoint) >= 0.5))
                     {
                         ball.Add(new BallSegment
                         {
-                            Kind = BallSegmentKind.Roll, T0 = hitAt, T1 = fieldedAt, From = hitPt, To = fieldPoint,
+                            Kind = BallSegmentKind.Roll, T0 = hitAt, T1 = reachAt, From = hitPt, To = fieldPoint,
                         });
                     }
                 }
-                else if (fieldedAt > landAt + 1e-9 && Distance(landing, fieldPoint) >= 0.5)
+                else if (reachAt > landAt + 1e-9 && (outfieldFumble || Distance(landing, fieldPoint) >= 0.5))
                 {
                     ball.Add(new BallSegment
                     {
-                        Kind = BallSegmentKind.Roll, T0 = landAt, T1 = fieldedAt,
+                        Kind = BallSegmentKind.Roll, T0 = landAt, T1 = reachAt,
                         From = landing, To = fieldPoint,
                         StartSpeedMps = play.RollStartSpeedMps,
                     });
@@ -303,7 +313,7 @@ public static partial class TimelineBuilder
                 }
                 ball.Add(new BallSegment
                 {
-                    Kind = groundKind, T0 = ContactAt, T1 = Math.Max(landAt, fieldedAt),
+                    Kind = groundKind, T0 = ContactAt, T1 = Math.Max(landAt, reachAt),
                     From = Home, To = fieldPoint, ApexHeightM = play.BounceApexHeightM,
                     Hops = GroundSegmentHops(play),
                 });
@@ -932,9 +942,10 @@ public static partial class TimelineBuilder
                     IReadOnlyList<FielderMove>? afterLegs = null;
                     var chaseProfile = MoveProfile.Trapezoid;
                     if (isBallFielder && PlanMissedFlyChase(
-                            play, landAt, fieldedAt, landing, ClampToFence(landing, field, play.BearingDeg, FenceBodyMarginM),
+                            play, landAt, reachAt, landing, ClampToFence(landing, field, play.BearingDeg, FenceBodyMarginM),
                             ballFielderTarget, moveFrom, speed, t0, ReachMFor(fielder, fieldingCoeff, fielderReachM), a.Position,
-                            ExtraBaseResolver.ReadySeconds(fieldedAt, play.FielderFielding, fieldingCoeff ?? new FieldingCoefficients()),
+                            // ファンブルは「弾ませて走りながら掬う」絵（拾う時刻を着地より後へずらす）にしない＝弾いた時刻で会う
+                            outfieldFumble ? reachAt : ExtraBaseResolver.ReadySeconds(fieldedAt, play.FielderFielding, fieldingCoeff ?? new FieldingCoefficients()),
                             IsNearWall(landing, field, play.BearingDeg, fieldingCoeff ?? new FieldingCoefficients()))
                             is { } chase)
                     {
@@ -948,7 +959,7 @@ public static partial class TimelineBuilder
                     }
                     else if (isBallFielder)
                     {
-                        (t0, t1) = ArriveByFieldedAt(t0, t1, fieldedAt);
+                        (t0, t1) = ArriveByFieldedAt(t0, t1, reachAt);
                         to = StopWithinReach(moveFrom, to, pace * (t1 - t0), ReachMFor(fielder, fieldingCoeff, fielderReachM));
                         if (a.Position == FieldPosition.FirstBase) firstBaseFieldEnd = to; // アンアシスト運びの起点（#400）
                     }
@@ -984,7 +995,7 @@ public static partial class TimelineBuilder
                         if (dist >= 0.5)
                         {
                             var speed = Math.Max(4.0, fielder.Attributes.SprintSpeedMps);
-                            var (t0, t1) = ArriveByFieldedAt(ContactAt + 0.35, ContactAt + 0.35 + dist / speed, fieldedAt);
+                            var (t0, t1) = ArriveByFieldedAt(ContactAt + 0.35, ContactAt + 0.35 + dist / speed, reachAt);
                             var stop = StopWithinReach(from, ballFielderTarget, speed * (t1 - t0), ReachMFor(fielder, fieldingCoeff, fielderReachM));
                             if (bfr == FieldPosition.FirstBase) firstBaseFieldEnd = stop; // アンアシスト運びの起点（#400）
                             moves.Add(new FielderMove { Role = bfr, T0 = t0, T1 = t1, To = stop, Task = FielderTask.FieldBall });
@@ -1157,6 +1168,65 @@ public static partial class TimelineBuilder
             return last;
         }
 
+        /// <summary>
+        /// 段8a 外野手のファンブル（issue #2393・表示専用）: 弾いた時刻から判定の回収時刻までの、球のこぼれと拾い直し。
+        /// 判定は「弾いた地点で、遅れた時刻に拾い直す」（#2142）＝返球の起点と時刻は動かさない。
+        /// <list type="bullet">
+        /// <item>遅れが長い: 球は進行方向（本塁から見て奥）へこぼれ、外野手が追って拾い、球を持って回収点へ戻る。
+        /// こぼれ幅は反応と拾い上げを除いた時間に往復できる距離（<see cref="FumbleChaseMps"/>・脚力以下）で決める。</item>
+        /// <item>往復する時間が無い: 足元へ落とし、その場で拾い直す。体が球まで来ていなければ寄る。</item>
+        /// </list>
+        /// </summary>
+        private void AddOutfieldFumble()
+        {
+            if (!outfieldFumble || play.FielderRole is not { } role || Find(fielders, role) is not { } fielder) return;
+
+            var body = new TimelinePoint(fielder.Location.X, fielder.Location.Z);
+            var bodyAt = reachAt;
+            foreach (var m in moves)
+                if (m.Role == role) { body = m.To; bodyAt = Math.Max(bodyAt, m.T1); }
+            var home = ClampToFence(fieldPoint, field, fieldBearingDeg, FenceBodyMarginM);
+            var speed = Math.Min(FumbleChaseMps, Math.Max(4.0, fielder.Attributes.SprintSpeedMps));
+            var t0 = bodyAt + ErrorChaseReactionSeconds;
+            var run = fieldedAt - t0 - FumblePickupSeconds;
+
+            for (var spill = FumbleSpillMaxM; spill >= FumbleSpillMinM - 1e-9; spill -= 0.25)
+            {
+                // フェンス際では柵の手前までしかこぼれない
+                var rest = ClampToFence(Overshoot(Home, fieldPoint, spill), field, fieldBearingDeg, FenceBodyMarginM);
+                if (Distance(fieldPoint, rest) < FumbleSpillMinM - 1e-6) break;
+                var outM = Distance(body, rest);
+                var backM = Distance(rest, home);
+                if (run <= 0.0 || (outM + backM) / run > speed) continue;
+                var pickupAt = t0 + run * outM / (outM + backM);
+                var carryAt = pickupAt + FumblePickupSeconds;
+                ball.Add(new BallSegment
+                {
+                    Kind = BallSegmentKind.Roll, T0 = reachAt, T1 = pickupAt, From = fieldPoint, To = rest, FromRole = role,
+                });
+                ball.Add(new BallSegment
+                {
+                    Kind = BallSegmentKind.Carry, T0 = carryAt, T1 = fieldedAt, From = rest, To = fieldPoint,
+                    FromRole = role, ToRole = role,
+                });
+                moves.Add(new FielderMove { Role = role, T0 = t0, T1 = pickupAt, To = rest, Task = FielderTask.Chase });
+                moves.Add(new FielderMove { Role = role, T0 = carryAt, T1 = fieldedAt, To = home, Task = FielderTask.FieldBall });
+                return;
+            }
+
+            ball.Add(new BallSegment
+            {
+                Kind = BallSegmentKind.Roll, T0 = reachAt, T1 = fieldedAt, From = fieldPoint, To = fieldPoint, FromRole = role,
+            });
+            var gap = Distance(body, home);
+            var window = fieldedAt - t0;
+            if (gap < 0.5 || window < MinFieldLegSeconds) return;
+            moves.Add(new FielderMove
+            {
+                Role = role, T0 = t0, T1 = fieldedAt, To = CapDisplacement(body, home, speed * window), Task = FielderTask.FieldBall,
+            });
+        }
+
         /// <summary>段8 フライ落球: 落とした球を足元へ転がし、落とした本人を追いかけ役にする。</summary>
         private void AddFlyDropError()
         {
@@ -1311,7 +1381,8 @@ public static partial class TimelineBuilder
                 // 表示専用の観測（既に決まった値の写し＝新規計算・乱数消費ゼロ）
                 CatchMarginSeconds = play.CatchMarginSeconds,
                 // 拾い直してアウトに戻った打席（issue #817）も実際には弾いている＝真のまま広げる。
-                FumbledCatch = play.ErrorKind == FieldingErrorKind.Catch || play.RecoveredCatchScatterM is not null,
+                // 外野手のファンブル（issue #2393）も弾いた＝3D がお手玉の収録を流す。
+                FumbledCatch = play.ErrorKind == FieldingErrorKind.Catch || play.RecoveredCatchScatterM is not null || outfieldFumble,
                 BobbleError = play.ErrorKind == FieldingErrorKind.Bobble,
                 HomeRunStyle = play.HomeRunStyle,
                 Ball = ball,
