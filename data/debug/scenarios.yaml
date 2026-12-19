@@ -582,6 +582,41 @@ scenarios:
     outs: 0
     seed: 20263104 # issue #2056: ゴロ・フライを打たせるの生成で選び直し／issue #2091: 投球の高さの項で選び直し／issue #2179: 配球の高さで選び直し／issue #2071: 守備の内訳の生成で選び直し
 
+  # フェンスに当たって跳ね返った球を外野手が処理する場面（issue #2395）。強制発動は使わず自然な解決をシードで固定。
+  # 係数変更で崩れたらテスト（CaromScenarioTests）が赤くなる → seed を選び直す
+  - id: of-carom-left-lab
+    name: 守備検証・フェンス直撃の跳ね返り（左翼・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20270700
+  - id: of-carom-center-lab
+    name: 守備検証・フェンス直撃の跳ね返り（中堅・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20270044
+  - id: of-carom-right-lab
+    name: 守備検証・フェンス直撃の跳ね返り（右翼・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20270321
+  - id: of-carom-short-lab
+    name: 守備検証・フェンス直撃の跳ね返り（跳ね返りがごく短い・中堅・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20270764
+
   # 外野前ヒットで二塁走者が還り、外野手→中継→本塁と送球してセーフになる場面（issue #1854）。判定に合わせる遅れを
   # 中継の内野手が全部持たず、外野手の握り替え・送球の球速・中継の握り替えへ散らす絵の確認用。force: Single で打球を単打に固定し、
   # 最初の打席が「中継して本塁セーフ」になるシードをシードで固定する。チームは呼び出し側シード 1 で組む前提
