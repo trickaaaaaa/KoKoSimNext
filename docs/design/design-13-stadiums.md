@@ -288,7 +288,7 @@ stadiums:
   `FieldGeometry.FenceHeightM`（4.0m）と食い違っていた。3D は engine の既定を読む
 
 - **外野手の向き（issue #2395・表示専用）**: 跳ね返りを処理する外野手は、球が当たる0.5秒前から捕るまでフェンス側（当たった点）を向き、
-  捕ってから振り返って投げる（`DuelStageRig.TryCaromWatchYaw`）。以前は「もうすぐ投げる野手は的を向いて待つ」作り（#505）が先に効き、
+  捕ってから0.3秒かけて振り返って投げる（`DuelStageRig.TryCaromWatchYaw`・`CaromTurnRate`）。以前は「もうすぐ投げる野手は的を向いて待つ」作り（#505）が先に効き、
   捕る前から内野を向いていた。捕る収録も体の正面で捕るもの（止まりかけはその場で掬う・走っていれば前へ走り込む）に限る＝
   横へ動いて捕る収録はグラブが体の真横にあり、体が70〜80°横を向いていた。当たった時刻と点は `PlayTimeline.FenceHitAt`／`FenceHitPoint`（`FieldingPlay.Carom` の写し）で渡す
 

@@ -585,8 +585,18 @@ namespace KokoSim.Unity.Match
                 // 送球の振りかぶりは体を閉じてグラブの腕を的へ向け、リリースに向けて開く（issue #1095）
                 if (ThrowClosedYaw(pos, t, out float closedYaw, out float closeRate))
                 {
-                    st.Yaw = Mathf.MoveTowardsAngle(st.Yaw, closedYaw,
-                        Mathf.Max(st.ThrowYawRate, closeRate) * Mathf.Max(0f, dt));
+                    float turnRate = Mathf.Max(st.ThrowYawRate, closeRate);
+                    // フェンス側を向いて捕った外野手は、捕ってから少しの間で振り返る（1コマで回さない・issue #2395）
+                    if (pos == _caromRole)
+                    {
+                        if (float.IsNaN(_caromTurnT0))
+                        {
+                            _caromTurnT0 = t;
+                            _caromTurnDeg = Mathf.Abs(Mathf.DeltaAngle(st.Yaw, closedYaw));
+                        }
+                        turnRate = CaromTurnRate(_caromTurnDeg, t - _caromTurnT0, turnRate);
+                    }
+                    st.Yaw = Mathf.MoveTowardsAngle(st.Yaw, closedYaw, turnRate * Mathf.Max(0f, dt));
                     if (Mathf.Abs(Mathf.DeltaAngle(st.Yaw, closedYaw)) < 1e-3f) st.ThrowYawRate = 0f;
                 }
                 // 例外は送球の回頭（issue #505 ②）。捕球中に開き切れなかった残りをここで回す
@@ -3025,6 +3035,15 @@ namespace KokoSim.Unity.Match
         private FieldPosition? _caromRole;
         private float _caromHitAt, _caromCatchAt;
         private PlaybackVec _caromHitPoint;
+        /// <summary>捕ってから振り返り始めた時刻（まだなら NaN）と、振り返る角度[度]。</summary>
+        private float _caromTurnT0 = float.NaN, _caromTurnDeg;
+
+        /// <summary>跳ね返りを捕ってから、送球の閉じた構えの向きへ振り返るのにかける秒。</summary>
+        private const float CaromTurnSeconds = 0.3f;
+
+        /// <summary>振り返りの回る速さ[度/秒]。<see cref="CaromTurnSeconds"/> をかけて回し、過ぎたら通常の速さに返す。純関数。</summary>
+        internal static float CaromTurnRate(float turnDeg, float sinceTurn, float normalRate)
+            => sinceTurn < CaromTurnSeconds ? Mathf.Min(normalRate, turnDeg / CaromTurnSeconds) : normalRate;
 
         /// <summary>球がフェンスに当たる何秒前からフェンス側を向いて待つか。</summary>
         private const float CaromWatchLeadSeconds = 0.5f;
@@ -3033,6 +3052,7 @@ namespace KokoSim.Unity.Match
         private void PlanCaromWatch(PlaybackPlay play)
         {
             _caromRole = null;
+            _caromTurnT0 = float.NaN;
             if (play.FenceHitAt is not { } hitAt || play.FenceHitPoint is not { } hit) return;
             float best = float.PositiveInfinity;
             foreach (var e in _catchEvents)

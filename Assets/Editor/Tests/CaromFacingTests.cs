@@ -29,6 +29,22 @@ namespace KokoSim.EditorTests
         public void CatchClip_KeepsTheBodyTowardTheBall(float speedMps)
             => Assert.Less(DuelStageRig.CaromBodyOffsetDegForTest(speedMps), 30f);
 
+        /// <summary>捕ってからの振り返りは1コマ（12fps）で45°を超えず、0.3秒で回り切る。その後は通常の速さ。</summary>
+        [Test]
+        public void TurningToThrow_IsSpreadOverSeveralFrames()
+        {
+            const float turn = 110f, normal = 1200f, frame = 1f / 12f;
+            float left = turn;
+            for (float t = 0f; t < 0.3f; t += frame)
+            {
+                float step = DuelStageRig.CaromTurnRate(turn, t, normal) * frame;
+                Assert.LessOrEqual(step, 45f);
+                left -= step;
+            }
+            Assert.LessOrEqual(left, 0.5f);
+            Assert.AreEqual(normal, DuelStageRig.CaromTurnRate(turn, 0.31f, normal));
+        }
+
         [Test]
         public void StandingAtTheHitPoint_StillFacesAwayFromHome()
         {
