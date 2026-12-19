@@ -1654,6 +1654,12 @@ namespace KokoSim.Unity.Match
             /// 球は予定どおりこの野手のグラブへ入る（倒れたまま掴む絵になる）。</para>
             /// </summary>
             public bool SkipClip;
+            /// <summary>外野手のファンブルで弾く瞬間か（issue #2393）。球はグラブから跳ねて落ち、こぼれた球を追うなら走りの段へ返す。</summary>
+            public bool OutfieldFumble;
+            /// <summary>外野手のファンブルで、こぼれた球を追って動き出す時刻。収録の尻尾をここで切る（0＝その場で掴み直す＝切らない）。</summary>
+            public float ChaseAt;
+            /// <summary>外野手のファンブルで、弾いた球が地面へ落ちるまで[s]（拾い直しがそれより早ければそこまで）。</summary>
+            public float PopS;
             /// <summary>クリップの頭を捨てる量[s]（送球の捕球 <see cref="ThrowCatchLeadSeconds"/>・動いたまま捕るゴロ <see cref="MovingCatchLeadSeconds"/>）。</summary>
             public float ClipHead;
             /// <summary>
@@ -1847,6 +1853,7 @@ namespace KokoSim.Unity.Match
         private void BuildFieldCatchPlan(PlaybackPlay play)
         {
             _catchEvents.Clear();
+            _outfieldFumbleAt = float.PositiveInfinity;
             _missDiag = null;
             _catchGloveErrMax = _catchWristErrMax = _catchMittErrMax = 0f;
             _catchCount = 0;
@@ -1858,7 +1865,7 @@ namespace KokoSim.Unity.Match
             var fumbleAt = float.NaN;
             if (play.Fumbled && play.Judgements != null)
                 foreach (var j in play.Judgements)
-                    if (j.Kind == JudgementKind.Error) fumbleAt = (float)j.T;
+                    if (j.Kind == JudgementKind.Error && !(fumbleAt <= (float)j.T)) fumbleAt = (float)j.T;   // 弾いた後の悪送球より前
             // もたつきのお手玉（失策ではない・表示専用）も同じ芝居で見せる
             if (float.IsNaN(fumbleAt) && _bobble.Kind == HandleBobbleKind.Fumble) fumbleAt = (float)_bobble.CatchT;
             // 空中捕球の余裕（フライ/ライナーのみ非null）。ゴロは NaN＝下の分岐が全部素通りする
@@ -1911,6 +1918,7 @@ namespace KokoSim.Unity.Match
                     bool flying = eb == null ? seg is ArcSegment : eb.Kind == BallSegmentKind.Flight;
                     kind = flying ? FieldCatchKind.Drop : FieldCatchKind.Fumble;
                     aerialResolved |= aerial;
+                    fumbleAt = float.NaN;   // 弾くのは1回。すぐ後の拾い直し（遅れがごく短いファンブル）は捕球として扱う
                 }
                 else if (aerial)
                 {
@@ -2017,7 +2025,11 @@ namespace KokoSim.Unity.Match
                 // 2026-11-17 の実測ではフライアウトは捕球の約0.9秒後に畳まれ、Dur に届く前に終わっていた）。
                 float holdUntil = float.PositiveInfinity;
                 foreach (var nxt in play.Ball)
+                {
+                    // こぼした球を拾った外野手が持って戻る区間（issue #2393）はグラブに収めたまま＝送球まで留める
+                    if (IsFumbleCarry(play, nxt, who)) continue;
                     if (nxt.T0 >= seg.T1 - 1e-4 && nxt.T0 < holdUntil) holdUntil = (float)nxt.T0;
+                }
                 // 捕っていない芝居は球に触らせない（窓を開かない）＝球は engine の位置のまま
                 if (!HoldsBall(kind)) holdUntil = float.NegativeInfinity;
 
@@ -2215,8 +2227,13 @@ namespace KokoSim.Unity.Match
                         lateHead = an.Moment - lateRate * MovingCatchLeadSeconds;
                     }
                 }
+                bool ofFumble = kind == FieldCatchKind.Fumble && play.Fumbled && !isThrow && !missBy.HasValue && IsOutfield(who);
+                if (ofFumble) _outfieldFumbleAt = tc;
                 _catchEvents.Add(new FieldCatchEvent
                 {
+                    OutfieldFumble = ofFumble,
+                    ChaseAt = ofFumble ? FumbleChaseStart(play, who, tc) : 0f,
+                    PopS = FumblePopS,
                     BodyShift = bodyShift,
                     LineOffM = lineOff,
                     RunThrough = runThroughCatch,
@@ -2264,16 +2281,56 @@ namespace KokoSim.Unity.Match
             {
                 var body = _catchEvents[i];
                 if (body.Kind is FieldCatchKind.Catch or FieldCatchKind.Drop) continue;
-                var tail = body.TCatch + CatchTailSeconds(body.Kind, AnchorOf(body.Kind, body.Anchor));
+                var tail = body.TCatch + CatchTailSeconds(body);
                 for (int j = 0; j < _catchEvents.Count; j++)
                 {
                     if (j == i) continue;
                     var next = _catchEvents[j];
-                    if (next.Pos != body.Pos || next.TCatch <= body.TCatch || next.TCatch > tail) continue;
+                    if (next.Pos != body.Pos || next.TCatch <= body.TCatch) continue;
+                    if (body.OutfieldFumble)
+                    {
+                        // 拾い直しが跳ねて落ちるより早ければ、跳ねを拾い直しまでに収める
+                        body.PopS = Mathf.Min(body.PopS, next.TCatch - body.TCatch);
+                        _catchEvents[i] = body;
+                        // 追って拾う収録は、弾いた芝居を見せてから始める（頭を捨てる＝捕る瞬間は動かさない）
+                        if (next.TCatch > tail && next.TStart < tail)
+                        {
+                            next.ClipHead += (tail - next.TStart) * (next.ClipRate > 0f ? next.ClipRate : 1f);
+                            next.TStart = tail;
+                            _catchEvents[j] = next;
+                        }
+                    }
+                    if (next.TCatch > tail) continue;
                     next.SkipClip = true;
                     _catchEvents[j] = next;
                 }
             }
+        }
+
+        /// <summary>予定1件の、走りの段を止めておく尺[s]。外野手のファンブル（issue #2393）はこぼれた球を追い始めたら切る。</summary>
+        private static float CatchTailSeconds(FieldCatchEvent e)
+        {
+            float tail = CatchTailSeconds(e.Kind, AnchorOf(e.Kind, e.Anchor));
+            return e.ChaseAt > 0f ? Mathf.Min(tail, Mathf.Max(0f, e.ChaseAt - e.TCatch)) : tail;
+        }
+
+        /// <summary>外野手のファンブルで弾いた時刻（無ければ正の無限大）。以降は打球の残像を出さない（issue #2393）。</summary>
+        private float _outfieldFumbleAt = float.PositiveInfinity;
+
+        /// <summary>ファンブルした外野手が、こぼした球を拾って持ち帰る区間か（issue #2393）。</summary>
+        private static bool IsFumbleCarry(PlaybackPlay play, PlaybackBallSegment seg, FieldPosition who)
+            => play.Fumbled && IsOutfield(who) && seg is EndpointBallSegment { Kind: BallSegmentKind.Carry } eb && eb.FromRole == who;
+
+        /// <summary>ファンブルした外野手がこぼれた球を追い始める時刻（足元へ落として掴み直すなら 0）。</summary>
+        private static float FumbleChaseStart(PlaybackPlay play, FieldPosition who, float fumbleT)
+        {
+            bool spilled = false;
+            foreach (var seg in play.Ball) spilled |= seg.T0 > fumbleT && IsFumbleCarry(play, seg, who);
+            if (!spilled || play.Moves == null || !play.Moves.TryGetValue(who, out var segs) || segs == null) return 0f;
+            float best = float.PositiveInfinity;
+            foreach (var m in segs)
+                if (m.T0 >= fumbleT - 1e-4 && m.T0 < best) best = (float)m.T0;
+            return float.IsPositiveInfinity(best) ? 0f : best;
         }
 
         /// <summary>
@@ -2699,7 +2756,7 @@ namespace KokoSim.Unity.Match
                         st.CatchUntil = holdFollow ? _holdFollow.Until
                             : e.TCatch + (e.RunThrough
                                 ? (RunThroughHandbackOff ? clip.length - anchor.Moment + RunThroughEndHoldSeconds : RunThroughHandbackSeconds)
-                                : CatchTailSeconds(e.Kind, anchor));
+                                : CatchTailSeconds(e));
                         st.CatchEvent = i;
                         // **グラブが球の来る方を向くように体を回す**。走る向きを速度ベクトルへ
                         // 合わせたのと同じ考え方で、今度は合わせる対象がグラブになる。
@@ -4068,7 +4125,10 @@ namespace KokoSim.Unity.Match
             if (!play.Moves.TryGetValue(who, out segs) || segs == null) return catchAt;
             float floor = catchAt;
             foreach (var m in segs)
-                if (m.Profile == MoveProfile.RunOut && Mathf.Abs((float)m.T0 - catchAt) < 0.05f && (float)m.T1 <= beforeT + 1e-4f)
+                if ((m.Profile == MoveProfile.RunOut && Mathf.Abs((float)m.T0 - catchAt) < 0.05f
+                        // こぼした球を拾って戻る外野手（issue #2393）も、戻り終えてから投げる
+                        || play.Fumbled && IsOutfield(who) && (float)m.T0 >= catchAt - 1e-3f)
+                    && (float)m.T1 <= beforeT + 1e-4f)
                     floor = Mathf.Max(floor, (float)m.T1);
             return floor;
         }
@@ -6500,7 +6560,7 @@ namespace KokoSim.Unity.Match
                     //    進めないと打球の尾が刈られず、送球のあいだ宙に浮いたまま残る
                     bool onThrow = IsThrowAt(t);
                     // もたつきのお手玉は弾いた後に残像を出さない（こぼれた球・拾い上げは打球ではない）
-                    bool bobbled = _bobble.Kind == HandleBobbleKind.Fumble && t >= _bobble.CatchT;
+                    bool bobbled = _bobble.Kind == HandleBobbleKind.Fumble && t >= _bobble.CatchT || t >= _outfieldFumbleAt;
                     // 積むのは打球の間だけ（IsBattedBallAt）。野手が触った後は持っている球・送球・捕球のどれにも出さない
                     if (!bobbled && (IsBattedBallAt(t) || (DuelTuning.FieldTrailOnThrow && onThrow))) PushTrailPoint(p, t, DuelTuning.FieldBattedTrailSeconds);
                     else if (_trail.Count > 0) TrimTrail(t, DuelTuning.FieldBattedTrailSeconds);
@@ -6780,15 +6840,15 @@ namespace KokoSim.Unity.Match
         /// 水平は engine の真値のまま＝判定にも帯にも触れない（動かすのは高さと、捕球後の
         /// 保持中だけ**描かれているグラブへの追従**）。
         /// </summary>
-        private Vector3 BlendToCatchPoint(Vector3 enginePos, float t)
+        private Vector3 BlendToCatchPoint(Vector3 enginePos, float t, int first = 0)
         {
-            for (int i = 0; i < _catchEvents.Count; i++)
+            for (int i = first; i < _catchEvents.Count; i++)
             {
                 var e = _catchEvents[i];
-                if (IsBobbleFumble(e) || e.Kind == FieldCatchKind.Drop)
+                if (IsBobbleFumble(e) || e.OutfieldFumble || e.Kind == FieldCatchKind.Drop)
                 {
                     // 落球（issue #813）はグラブの高さから落ちるので、跳ねて落ちるまでを長めに取る
-                    float popS = e.Kind == FieldCatchKind.Drop ? DropPopS : FumblePopS;
+                    float popS = e.Kind == FieldCatchKind.Drop ? DropPopS : e.OutfieldFumble ? Mathf.Max(1e-3f, e.PopS) : FumblePopS;
                     float popH = e.Kind == FieldCatchKind.Drop ? DropPopHeightM : FumblePopHeightM;
                     // もたつきのお手玉: 球は一度グラブ（捕球点）へ着き、そこから跳ねて地面へ落ちる。
                     // 落ちた後は engine のこぼれ区間（グラブの所から外へ転がる）そのまま
@@ -6800,6 +6860,15 @@ namespace KokoSim.Unity.Match
                     if (t >= e.TCatch && t < e.TCatch + popS)
                     {
                         float up = (t - e.TCatch) / popS;
+                        if (e.OutfieldFumble)
+                        {
+                            // 落ちる先は拾い直しの寄せまで含めた位置＝遅れが短くても、跳ねの終わりで球がグラブへ飛ばない
+                            var land = BlendToCatchPoint(enginePos, t, i + 1);
+                            _ballHeldNow = false;
+                            float ue = up * up * (3f - 2f * up);
+                            return new Vector3(Mathf.Lerp(e.Point.x, land.x, ue),
+                                Mathf.Lerp(e.Point.y, land.y, up) + 4f * popH * up * (1f - up), Mathf.Lerp(e.Point.z, land.z, ue));
+                        }
                         var flat = Vector3.Lerp(new Vector3(e.Point.x, 0f, e.Point.z), enginePos, up * up * (3f - 2f * up));
                         return flat + new Vector3(0f, e.Point.y * (1f - up) + 4f * popH * up * (1f - up), 0f);
                     }
