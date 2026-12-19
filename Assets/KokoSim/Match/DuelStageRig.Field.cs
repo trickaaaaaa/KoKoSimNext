@@ -1933,6 +1933,10 @@ namespace KokoSim.Unity.Match
                     }
                 }
 
+                // フェンスに当たるまでの転がりの終点は捕球ではない（この後の跳ね返りを捕る・issue #2395）
+                if (!isThrow && play.FenceHitAt is { } wallAt && Mathf.Abs((float)(wallAt - seg.T1)) < 1e-3f && !missBy.HasValue
+                    && HasSegmentFrom(play, wallAt)) continue;
+
                 // 受け手。送球は engine が知っている（E1）＝推定しない。無ければ従来どおり最近傍へ落とす
                 FieldPosition who;
                 float bestD;
@@ -3040,6 +3044,14 @@ namespace KokoSim.Unity.Match
             _caromHitAt = (float)hitAt;
             _caromHitPoint = hit;
             _caromCatchAt = best;
+        }
+
+        /// <summary>時刻 t ちょうどに始まる打球の区間（送球以外）があるか。</summary>
+        private static bool HasSegmentFrom(PlaybackPlay play, double t)
+        {
+            foreach (var s in play.Ball)
+                if (System.Math.Abs(s.T0 - t) < 1e-3 && !(s is EndpointBallSegment { Kind: BallSegmentKind.Throw })) return true;
+            return false;
         }
 
         /// <summary>跳ね返りを捕る収録の近づき方。走っていれば前へ走り込む形、止まりかけならその場で掬う形＝どちらも体の正面で捕る。</summary>

@@ -210,6 +210,7 @@ public static partial class TimelineBuilder
             DetermineResolvedAt();
             AddFielderMoves();
             AddOutfieldFumble();
+            RunUpToCarom();
             AddFlyDropError();
             AddErrorChase();
             AddRecoveredPickup();
@@ -1225,6 +1226,81 @@ public static partial class TimelineBuilder
             {
                 Role = role, T0 = t0, T1 = fieldedAt, To = CapDisplacement(body, home, speed * window), Task = FielderTask.FieldBall,
             });
+        }
+
+        /// <summary>
+        /// 段8b フェンスの跳ね返りは、球まで走り切ってから捕る（issue #2395・表示専用）。
+        /// 判定は「守備範囲ぶんは手が届く」として回収時刻を決めるので、絵の外野手はその距離だけ手前で止まる
+        /// （<see cref="StopWithinReach"/>）。フェンス際では飛びつきで埋まらず、球の数m手前から捕らずに投げて見えた
+        /// （400試合の実測: 跳ね返りの26%で2.5m以上）。回収から投げ出しまでの間（拾い上げ＋握り替え）を使って最後の脚を
+        /// 球の所まで伸ばし、球の区間も捕る時刻まで伸ばす。**送球の起点・時刻は動かさない**＝間に合わないぶんは近づくだけ。
+        /// </summary>
+        private void RunUpToCarom()
+        {
+            if (play.Carom is not { } carom || outfieldFumble || play.FielderRole is not { } role
+                || Find(fielders, role) is not { } fielder) return;
+
+            var hitAt = ContactAt + carom.HitAtSeconds;
+            var last = -1;
+            for (var i = 0; i < moves.Count; i++)
+                if (moves[i].Role == role && moves[i].T0 < reachAt && (last < 0 || moves[i].T1 > moves[last].T1)) last = i;
+
+            var catchAt = reachAt;
+            if (last >= 0)
+            {
+                var leg = moves[last];
+                var from = new TimelinePoint(fielder.Location.X, fielder.Location.Z);
+                var fromAt = double.NegativeInfinity;
+                for (var i = 0; i < moves.Count; i++)
+                    if (i != last && moves[i].Role == role && moves[i].T1 <= leg.T0 + 1e-9 && moves[i].T1 > fromAt)
+                        (from, fromAt) = (moves[i].To, moves[i].T1);
+
+                var target = ClampToFence(fieldPoint, field, fieldBearingDeg, FenceBodyMarginM);
+                var dist = Distance(from, target);
+                if (dist > CaromGloveReachM && Distance(leg.To, target) > CaromGloveReachM)
+                {
+                    target = CapDisplacement(from, target, dist - CaromGloveReachM);
+                    // 脚力の上限は台形のピークで測る（LegSpeedTests）。減速の形が違う脚はその比だけ平均を落とす
+                    var speed = Math.Max(4.0, fielder.Attributes.SprintSpeedMps)
+                        * Playback.PlaybackEvaluator.PeakSpeedFactor(MoveProfile.Trapezoid)
+                        / Playback.PlaybackEvaluator.PeakSpeedFactor(leg.Profile);
+                    var releaseAt = ExtraBaseResolver.ReadySeconds(fieldedAt, play.FielderFielding, fieldingCoeff ?? new FieldingCoefficients());
+                    foreach (var b in ball)
+                        if (b.Kind == BallSegmentKind.Throw && b.T0 >= reachAt - 1e-9) releaseAt = Math.Min(releaseAt, b.T0);
+                    var arriveAt = Math.Max(leg.T1, Math.Min(
+                        leg.T0 + (dist - CaromGloveReachM) / speed, releaseAt - CaromCatchToReleaseSeconds));
+                    var to = CapDisplacement(from, target, speed * (arriveAt - leg.T0));
+                    if (Distance(to, fieldPoint) < Distance(leg.To, fieldPoint) - 1e-6)
+                    {
+                        moves[last] = leg with { T1 = arriveAt, To = to };
+                        catchAt = Math.Max(reachAt, arriveAt);
+                    }
+                }
+            }
+
+            // 球は捕る時刻まで転がる（跳ね返りは長くて2m弱）。跳ね返りが短くて区間を積まなかったプレーにも足す
+            // ＝球が「フェンス側から」捕る野手へ来た扱いになり、当たった瞬間に捕ったことにならない
+            var rebound = ball.FindIndex(b => b.Kind == BallSegmentKind.Roll && Math.Abs(b.T0 - hitAt) < 1e-6);
+            // ゴロは本塁から回収点まで1本の区間で描いている＝フェンスに当たる瞬間で区切る
+            var through = rebound >= 0 ? -1 : ball.FindIndex(b => b.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce
+                && b.T0 < hitAt - 1e-6 && b.T1 > hitAt + 1e-6);
+            if (rebound >= 0) ball[rebound] = ball[rebound] with { T1 = catchAt };
+            else if (through >= 0 && ball[through].Hops is not null) ball[through] = ball[through] with { T1 = catchAt };
+            else if (through >= 0)
+            {
+                var hitPt = new TimelinePoint(carom.HitPoint.X, carom.HitPoint.Z);
+                ball[through] = ball[through] with { T1 = hitAt, To = hitPt };
+                ball.Insert(through + 1, new BallSegment
+                {
+                    Kind = BallSegmentKind.Roll, T0 = hitAt, T1 = catchAt, From = hitPt, To = fieldPoint,
+                });
+            }
+            else if (catchAt > hitAt + 1e-6)
+                ball.Add(new BallSegment
+                {
+                    Kind = BallSegmentKind.Roll, T0 = hitAt, T1 = catchAt,
+                    From = new TimelinePoint(carom.HitPoint.X, carom.HitPoint.Z), To = fieldPoint,
+                });
         }
 
         /// <summary>段8 フライ落球: 落とした球を足元へ転がし、落とした本人を追いかけ役にする。</summary>

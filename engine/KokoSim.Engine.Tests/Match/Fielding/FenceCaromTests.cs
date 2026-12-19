@@ -197,7 +197,8 @@ public sealed class FenceCaromTests
 
             for (var i = 1; i < rolls.Count; i++)
             {
-                Assert.Equal(rolls[i - 1].T1, rolls[i].T0, 6);                    // 時間が繋がっている
+                Assert.True(System.Math.Abs(rolls[i - 1].T1 - rolls[i].T0) < 1e-6, "球の時間が繋がっていない: " + e.Result + " " + e.ErrorKind + " | "
+                    + string.Join(" / ", e.Timeline.Ball.Select(b => $"{b.Kind} {b.T0:F2}-{b.T1:F2} {b.From}→{b.To} {b.FromRole}")));
                 Assert.True(Dist(rolls[i - 1].To, rolls[i].From) < 1e-6, "球が飛んでいる（位置が繋がっていない）");
             }
 

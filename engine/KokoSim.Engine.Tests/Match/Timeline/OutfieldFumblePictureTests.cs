@@ -124,6 +124,9 @@ public sealed class OutfieldFumblePictureTests
             var cf = PlaybackEvaluator.FielderAt(cleanPlay, role, cleanAt).Pos;
             var cb = PlaybackEvaluator.BallAt(cleanPlay, cleanAt)!.Value;
             var reach = Math.Max(2.5, Dist(new TimelinePoint(cf.X, cf.Y), new TimelinePoint(cb.X, cb.Y)) + 1e-6);
+            // フェンスの跳ね返りは、弾かない側だけが判定の回収時刻を過ぎても球まで走る（issue #2395）＝基準が縮む。弾く側は弾く時刻が
+            // 判定で決まっていて走り足せないので、#2393 のときの離れ（実測 6.77m）より遠くならないことを見る
+            if (p.Carom is not null) reach = Math.Max(reach, 6.8);
             foreach (var b in tl.Ball.Where(b => b.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce && b.T1 >= ContactAt + p.ErrorAtSeconds.Value - 1e-6))
             {
                 var f = PlaybackEvaluator.FielderAt(play, role, b.T1).Pos;

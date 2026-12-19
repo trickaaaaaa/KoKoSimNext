@@ -4403,6 +4403,9 @@ public static partial class TimelineBuilder
     /// </summary>
     internal const double FenceBodyMarginM = 0.6;
 
+    /// <summary>跳ね返りの球へ手が届く距離[m]（体はこの手前で止まる）と、捕ってから投げ出すまでに残す最短の秒（issue #2395・表示専用）。</summary>
+    internal const double CaromGloveReachM = 0.5, CaromCatchToReleaseSeconds = 0.55;
+
     /// <summary>
     /// 抜けた打球を追う内野手が、最接近点を越えて打球の進行方向（本塁→最接近点の向き）へ流れる距離[m]
     /// （issue #1591・表示専用）。「数歩」ぶん。以前の4.2m頭打ち（#336②）は撤去。
