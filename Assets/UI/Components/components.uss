@@ -3169,7 +3169,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     --face-ring: rgba(0, 0, 0, 0);   /* モックの顔は縁なし */
 }
 
-/* 投手の行: 18（空き）| 24「投」| 名前 | 球数。背景・枠なし */
+/* 投手の行: 18（空き）| 24「投」| 名前 | 26 背番号 | 球数。背景・枠なし */
 .mside-pitcher {
     flex-direction: row;
     align-items: center;

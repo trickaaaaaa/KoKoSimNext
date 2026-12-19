@@ -1265,6 +1265,15 @@ captures:
     attempts: 1
     window_calls: [OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(Pitcher), shot, ApplySubstitutionForCapture, shot, CancelSubstitutionForCapture]
 
+  # ── 投手の行の背番号（issue #2394）。11-ui＝ふつう／12-ui＝姓4字＋名4字・背番号2桁・球数3桁。継投で替わるのは dh-to-mound-1725 の 13-ui ──
+  - id: pitcher-row-number-2394
+    name: "左右の欄の投手の行に背番号（issue #2394）"
+    scenario: dh-mound-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [shot, LongPitcherRowsForCapture, shot]
+
   # ── 元の投手を守備に残す（#2330・設計書09 §6.2b）。指⇄投：11-ui＝既定（退場）／12-ui＝左に残す／13-ui＝確定後。
   #    野手⇄投：14-ui＝既定（DHが守る）／15-ui＝遊に残す（DHが退場）／16-ui＝確定後 ──
   - id: starter-stays-2330
