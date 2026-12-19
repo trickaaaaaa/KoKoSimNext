@@ -244,7 +244,8 @@ namespace KokoSim.EditorTests
                 new PlayLogEntry(4, false, "代打　一郎", PlateAppearanceResult.InPlayOut, 1, BatterOrder: 1, IsSacFly: true, OutsThisPa: 1),
             };
             var result = Game(home: home, log: log);
-            var direct = MatchResultState.Build(result, managerIsAway: false, "北都大付属", "桜丘");
+            // 古い記録の自校名は「高校」の無い幹のまま＝描くときに「〜高校」へ揃える（issue #2348）。
+            var direct = MatchResultState.Build(result, managerIsAway: false, "北都大付属", "桜丘高校");
 
             var record = MatchRecordFactory.From(result, new MatchRecord { ManagerIsAway = false, OwnName = "桜丘", OpponentName = "北都大付属" });
             var state = new SaveState();
