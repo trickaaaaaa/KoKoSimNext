@@ -5480,7 +5480,12 @@ namespace KokoSim.Unity.Match
             gap.AddToClassList("mside-pitcher__gap");
             row.Add(gap);
             row.Add(MakeLabel("投", "mside-pos", "mside-pos--p", "f-body-bd"));
-            row.Add(MakeLabel(SideName(p.Name), "mside-pitcher__name"));
+            var name = MakeLabel(SideName(p.Name), "mside-pitcher__name");
+            // 背番号の箱が入って名前の幅が約76pxになった。4文字までは打順の行と同じ大きさ、それより長い名前は級数を落として切らない。
+            var letters = System.Linq.Enumerable.Count(p.Name, ch => !char.IsWhiteSpace(ch));
+            if (letters >= 6) name.AddToClassList("mside-pitcher__name--xlong");
+            else if (letters == 5) name.AddToClassList("mside-pitcher__name--long");
+            row.Add(name);
             row.Add(MakeLabel(NumText(p.Number), "mside-num", "f-body-bd"));
             var count = new VisualElement();
             count.AddToClassList("mside-pitcher__count");
@@ -6141,14 +6146,14 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public void FreezeLiveForCapture(bool on) => _paused = on;
 
-        /// <summary>左右の投手の行を、いちばん長い名前（姓4字＋名4字）・背番号2桁・球数3桁へ差し替える（issue #2394 の収まりの確認用）。</summary>
+        /// <summary>左右の投手の行を、いちばん長い名前（語彙の最長＝姓3字＋名3字と、姓3字＋名2字）・背番号2桁・球数3桁へ差し替える（issue #2394 の収まりの確認用）。</summary>
         public void LongPitcherRowsForCapture()
         {
             foreach (var host in new[] { _leftPitcher, _rightPitcher })
             {
                 if (host == null || host.childCount == 0) continue;
                 host.RemoveAt(0);
-                host.Insert(0, PitcherRow(new LivePitcherToday(null, 20, "勅使河原　龍之介郎",
+                host.Insert(0, PitcherRow(new LivePitcherToday(null, 20, host == _leftPitcher ? "長谷川　龍之介" : "佐々木　悠馬",
                     KokoSim.Engine.Players.Handedness.Right, 0, 0, 0, 0), 128, out _));
             }
         }

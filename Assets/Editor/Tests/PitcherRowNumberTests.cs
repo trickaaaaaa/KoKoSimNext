@@ -12,8 +12,8 @@ namespace KokoSim.EditorTests
     /// </summary>
     public class PitcherRowNumberTests
     {
-        private static VisualElement Row(int number) => MatchLiveController.PitcherRow(
-            new LivePitcherToday(null, number, "佐藤　一郎", Handedness.Right, 0, 0, 0, 0), 87, out _);
+        private static VisualElement Row(int number, string name = "佐藤　一郎") => MatchLiveController.PitcherRow(
+            new LivePitcherToday(null, number, name, Handedness.Right, 0, 0, 0, 0), 87, out _);
 
         [Test]
         public void ShowsUniformNumber_BetweenNameAndPitchCount()
@@ -33,6 +33,17 @@ namespace KokoSim.EditorTests
         {
             Assert.AreEqual("1", Row(1).Q<Label>(className: "mside-num").text);
             Assert.AreEqual("18", Row(18).Q<Label>(className: "mside-num").text);
+        }
+
+        /// <summary>背番号の箱のぶん名前の幅が減ったので、長い名前だけ級数を落として切らずに収める。</summary>
+        [TestCase("橋本　悠馬", null)]
+        [TestCase("佐々木　悠馬", "mside-pitcher__name--long")]
+        [TestCase("長谷川　龍之介", "mside-pitcher__name--xlong")]
+        public void LongNames_UseASmallerSize(string name, string expected)
+        {
+            var label = Row(1, name).Q<Label>(className: "mside-pitcher__name");
+            CollectionAssert.AreEqual(expected == null ? new string[0] : new[] { expected },
+                label.GetClasses().Where(c => c.StartsWith("mside-pitcher__name--")).ToArray());
         }
     }
 }
