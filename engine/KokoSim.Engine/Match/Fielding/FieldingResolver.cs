@@ -182,6 +182,13 @@ public sealed record FieldingPlay
     /// </summary>
     public double? ErrorAtSeconds { get; init; }
 
+    /// <summary>
+    /// 外野手が球を弾いた瞬間[s]（表示専用・issue #2404）。<see cref="FieldedAtSeconds"/> は拾い直した時刻。
+    /// 内野手のトンネルの後に外野手も弾いたとき、失策の記録（<see cref="ErrorKind"/>）はトンネルだけになるので、
+    /// 弾いたこと自体はここで持つ。null＝弾いていない。
+    /// </summary>
+    public double? OutfieldFumbleAtSeconds { get; init; }
+
     // --- 悪送球を拾い直してアウト（issue #815・表示専用） ---
 
     /// <summary>
@@ -1586,6 +1593,7 @@ public static class FieldingResolver
             ErrorKind = fumbled ? FieldingErrorKind.Fumble : null,
             ErrorFielderRole = fumbled ? retriever.Position : null,
             ErrorAtSeconds = fumbled ? retrieveAt : null,
+            OutfieldFumbleAtSeconds = fumbled ? retrieveAt : null,
         };
     }
 

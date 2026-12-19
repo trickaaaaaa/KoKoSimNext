@@ -25,7 +25,8 @@ public static partial class TimelineBuilder
     {
         if (play.Result is not (BattedBallResult.Single or BattedBallResult.Double or BattedBallResult.Triple)
             || play.RangeM <= FieldGeometry.OutfieldBoundaryM
-            || play.FieldedAtSeconds is not { } fieldedAt || fieldedAt - play.HangTimeSeconds < OverTheHeadMinChaseSeconds
+            || (play.OutfieldFumbleAtSeconds ?? play.FieldedAtSeconds) is not { } caughtUpAt   // 弾いて拾い直す遅れは追った時間ではない（issue #2404）
+            || caughtUpAt - play.HangTimeSeconds < OverTheHeadMinChaseSeconds
             || play.FielderRole is not { } role) return false;
         var fielder = fielders.FirstOrDefault(f => f.Position == role);
         if (fielder is null) return false;
@@ -71,7 +72,10 @@ public static partial class TimelineBuilder
         private readonly double fieldedAt;
         // 球が処理野手に届く時刻（issue #2393）。外野手のファンブルは弾いた時刻（判定の ErrorAtSeconds）で、fieldedAt は
         // 拾い直しを終える時刻。それ以外は fieldedAt と同じ値。
-        private readonly double reachAt;
+        // フェンス際で弾く時刻に体が届かないときだけ、絵の弾く時刻を後ろへずらす（RunUpToCarom・issue #2404）。
+        private double reachAt;
+        // 拾い直しを終える絵の時刻。ふつうは fieldedAt。弾く時刻を後ろへずらして間に合わないときだけ、投げ出しの前まで遅れる。
+        private double regainAt;
         private readonly bool outfieldFumble;
 
         // ---- 出力（各段が足していく）
@@ -147,14 +151,10 @@ public static partial class TimelineBuilder
             // 送球の**到達時刻は判定どおり**（AppendBackHomeThrows 等が判定の秒で組む）＝起点が近づいたぶんは
             // 投げ始めが遅れる＝返球前にボールを保持する「間」に吸収される（Issue #334 と同じ形）。
             // 外野手のファンブルは弾いた瞬間の球の位置で会う（拾い直すまでの遅れのぶん跳ね返りを進めない・issue #2393）。
-            outfieldFumble = play.ErrorKind == FieldingErrorKind.Fumble && play.FielderRole is not null
-                && play.ErrorAtSeconds is { } fumbledAt && play.FieldedAtSeconds is { } regainedAt && fumbledAt < regainedAt;
-            if (play.Carom is { } caromForPoint
-                && (outfieldFumble ? play.ErrorAtSeconds : play.FieldedAtSeconds) is { } fieldedForPoint)
-            {
-                var meet = caromForPoint.PositionAt(fieldedForPoint);
-                fieldPoint = new TimelinePoint(meet.X, meet.Z);
-            }
+            // 内野手のトンネルの後に外野手が弾いた打球も、失策の記録によらず弾いた時刻で会う（issue #2404）。
+            var fumbledAt = FumbledAtSeconds(play);
+            outfieldFumble = fumbledAt is not null;
+            fieldPoint = CaughtPointOf(play);
 
             // 守備陣形（9人全員に役割を付与, CHANGELOG 33）。ゾーン分類は着地点距離(RangeM)ではなく
             // 実際の回収点(fieldPoint)基準にする（Issue #336①）。ゴロは本塁寄りで着地して転がるため、
@@ -193,7 +193,8 @@ public static partial class TimelineBuilder
 
             landAt = ContactAt + play.HangTimeSeconds;
             fieldedAt = play.FieldedAtSeconds is { } f ? ContactAt + f : landAt;
-            reachAt = outfieldFumble ? ContactAt + play.ErrorAtSeconds!.Value : fieldedAt;
+            reachAt = fumbledAt is { } fa ? ContactAt + fa : fieldedAt;
+            regainAt = fieldedAt;
         }
 
         /// <summary>
@@ -209,8 +210,8 @@ public static partial class TimelineBuilder
             AddJudgements();
             DetermineResolvedAt();
             AddFielderMoves();
-            AddOutfieldFumble();
             RunUpToCarom();
+            AddOutfieldFumble();
             AddFlyDropError();
             AddErrorChase();
             AddRecoveredPickup();
@@ -295,7 +296,7 @@ public static partial class TimelineBuilder
                 {
                     var through = new TimelinePoint(tx, tz);
                     var tPass = ContactAt + passAt;
-                    var tEnd = Math.Max(landAt, fieldedAt);
+                    var tEnd = Math.Max(landAt, reachAt);   // 抜けた球を外野手が弾いたら、届いたのは弾いた時刻（issue #2404）
                     if (tPass > ContactAt + 1e-6 && tPass < tEnd - 1e-6 && Distance(through, fieldPoint) >= 0.5)
                     {
                         ball.Add(new BallSegment
@@ -1170,7 +1171,7 @@ public static partial class TimelineBuilder
         }
 
         /// <summary>
-        /// 段8a 外野手のファンブル（issue #2393・表示専用）: 弾いた時刻から判定の回収時刻までの、球のこぼれと拾い直し。
+        /// 段8b 外野手のファンブル（issue #2393・表示専用）: 弾いた時刻から判定の回収時刻までの、球のこぼれと拾い直し。
         /// 判定は「弾いた地点で、遅れた時刻に拾い直す」（#2142）＝返球の起点と時刻は動かさない。
         /// <list type="bullet">
         /// <item>遅れが長い: 球は進行方向（本塁から見て奥）へこぼれ、外野手が追って拾い、球を持って回収点へ戻る。
@@ -1189,7 +1190,7 @@ public static partial class TimelineBuilder
             var home = ClampToFence(fieldPoint, field, fieldBearingDeg, FenceBodyMarginM);
             var speed = Math.Min(FumbleChaseMps, Math.Max(4.0, fielder.Attributes.SprintSpeedMps));
             var t0 = bodyAt + ErrorChaseReactionSeconds;
-            var run = fieldedAt - t0 - FumblePickupSeconds;
+            var run = regainAt - t0 - FumblePickupSeconds;
 
             for (var spill = FumbleSpillMaxM; spill >= FumbleSpillMinM - 1e-9; spill -= 0.25)
             {
@@ -1207,37 +1208,39 @@ public static partial class TimelineBuilder
                 });
                 ball.Add(new BallSegment
                 {
-                    Kind = BallSegmentKind.Carry, T0 = carryAt, T1 = fieldedAt, From = rest, To = fieldPoint,
+                    Kind = BallSegmentKind.Carry, T0 = carryAt, T1 = regainAt, From = rest, To = fieldPoint,
                     FromRole = role, ToRole = role,
                 });
                 moves.Add(new FielderMove { Role = role, T0 = t0, T1 = pickupAt, To = rest, Task = FielderTask.Chase });
-                moves.Add(new FielderMove { Role = role, T0 = carryAt, T1 = fieldedAt, To = home, Task = FielderTask.FieldBall });
+                moves.Add(new FielderMove { Role = role, T0 = carryAt, T1 = regainAt, To = home, Task = FielderTask.FieldBall });
                 return;
             }
 
             ball.Add(new BallSegment
             {
-                Kind = BallSegmentKind.Roll, T0 = reachAt, T1 = fieldedAt, From = fieldPoint, To = fieldPoint, FromRole = role,
+                Kind = BallSegmentKind.Roll, T0 = reachAt, T1 = regainAt, From = fieldPoint, To = fieldPoint, FromRole = role,
             });
             var gap = Distance(body, home);
-            var window = fieldedAt - t0;
+            var window = regainAt - t0;
             if (gap < 0.5 || window < MinFieldLegSeconds) return;
             moves.Add(new FielderMove
             {
-                Role = role, T0 = t0, T1 = fieldedAt, To = CapDisplacement(body, home, speed * window), Task = FielderTask.FieldBall,
+                Role = role, T0 = t0, T1 = regainAt, To = CapDisplacement(body, home, speed * window), Task = FielderTask.FieldBall,
             });
         }
 
         /// <summary>
-        /// 段8b フェンスの跳ね返りは、球まで走り切ってから捕る（issue #2395・表示専用）。
+        /// 段8a フェンスの跳ね返りは、球まで走り切ってから捕る（issue #2395・表示専用）。
         /// 判定は「守備範囲ぶんは手が届く」として回収時刻を決めるので、絵の外野手はその距離だけ手前で止まる
         /// （<see cref="StopWithinReach"/>）。フェンス際では飛びつきで埋まらず、球の数m手前から捕らずに投げて見えた
         /// （400試合の実測: 跳ね返りの26%で2.5m以上）。回収から投げ出しまでの間（拾い上げ＋握り替え）を使って最後の脚を
-        /// 球の所まで伸ばし、球の区間も捕る時刻まで伸ばす。**送球の起点・時刻は動かさない**＝間に合わないぶんは近づくだけ。
+        /// 球の所まで伸ばし、球の区間も捕る時刻まで伸ばす。**送球の時刻は動かさない**＝間に合わないぶんは近づくだけ。
+        /// 弾く打球（ファンブル）も同じで、走り着いてから弾き、投げ出しに間に合うように拾い直す（issue #2404）。
+        /// 判定の弾いた時刻（<c>OutfieldFumbleAtSeconds</c>）は変えず、絵の弾く時刻と「！」だけを後ろへずらす。
         /// </summary>
         private void RunUpToCarom()
         {
-            if (play.Carom is not { } carom || outfieldFumble || play.FielderRole is not { } role
+            if (play.Carom is not { } carom || play.FielderRole is not { } role
                 || Find(fielders, role) is not { } fielder) return;
 
             var hitAt = ContactAt + carom.HitAtSeconds;
@@ -1267,8 +1270,9 @@ public static partial class TimelineBuilder
                     var releaseAt = ExtraBaseResolver.ReadySeconds(fieldedAt, play.FielderFielding, fieldingCoeff ?? new FieldingCoefficients());
                     foreach (var b in ball)
                         if (b.Kind == BallSegmentKind.Throw && b.T0 >= reachAt - 1e-9) releaseAt = Math.Min(releaseAt, b.T0);
-                    var arriveAt = Math.Max(leg.T1, Math.Min(
-                        leg.T0 + (dist - CaromGloveReachM) / speed, releaseAt - CaromCatchToReleaseSeconds));
+                    // 弾く打球は、弾いてから拾い上げる間も投げ出しの前に要る
+                    var latest = releaseAt - CaromCatchToReleaseSeconds - (outfieldFumble ? FumblePickupSeconds : 0.0);
+                    var arriveAt = Math.Max(leg.T1, Math.Min(leg.T0 + (dist - CaromGloveReachM) / speed, latest));
                     var to = CapDisplacement(from, target, speed * (arriveAt - leg.T0));
                     if (Distance(to, fieldPoint) < Distance(leg.To, fieldPoint) - 1e-6)
                     {
@@ -1301,6 +1305,21 @@ public static partial class TimelineBuilder
                     Kind = BallSegmentKind.Roll, T0 = hitAt, T1 = catchAt,
                     From = new TimelinePoint(carom.HitPoint.X, carom.HitPoint.Z), To = fieldPoint,
                 });
+            if (outfieldFumble && catchAt > reachAt + 1e-9) ShiftFumbleTo(catchAt);
+        }
+
+        /// <summary>絵の弾く時刻を後ろへずらす（issue #2404）。弾いた瞬間の「！」も一緒に動かす。トンネルの「エラー」は動かさない。</summary>
+        private void ShiftFumbleTo(double at)
+        {
+            reachAt = at;
+            regainAt = Math.Max(fieldedAt, at + FumblePickupSeconds);
+            if (play.ErrorKind != FieldingErrorKind.Fumble) return;
+            for (var i = 0; i < judgements.Count; i++)
+                if (judgements[i].Kind == JudgementKind.Error)
+                    judgements[i] = judgements[i] with
+                    {
+                        T = at, DisplayT = Math.Max(batterArrive, at + JudgementEvent.ErrorMarkDelaySeconds),
+                    };
         }
 
         /// <summary>段8 フライ落球: 落とした球を足元へ転がし、落とした本人を追いかけ役にする。</summary>
@@ -1459,6 +1478,7 @@ public static partial class TimelineBuilder
                 // 拾い直してアウトに戻った打席（issue #817）も実際には弾いている＝真のまま広げる。
                 // 外野手のファンブル（issue #2393）も弾いた＝3D がお手玉の収録を流す。
                 FumbledCatch = play.ErrorKind == FieldingErrorKind.Catch || play.RecoveredCatchScatterM is not null || outfieldFumble,
+                OutfieldFumbleAt = outfieldFumble ? reachAt : null,
                 BobbleError = play.ErrorKind == FieldingErrorKind.Bobble,
                 FenceHitAt = play.Carom is { } fenceHit ? ContactAt + fenceHit.HitAtSeconds : null,
                 FenceHitPoint = play.Carom is { } fenceAt ? new TimelinePoint(fenceAt.HitPoint.X, fenceAt.HitPoint.Z) : null,

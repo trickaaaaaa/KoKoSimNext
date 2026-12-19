@@ -315,6 +315,12 @@ public sealed record PlayTimeline
     public bool FumbledCatch { get; init; }
 
     /// <summary>
+    /// 外野手が球を弾く時刻（絵の時刻・表示専用・issue #2404）。トンネルの後に外野手も弾いた打球では、失策の判定
+    /// （<see cref="Judgements"/>）はトンネルの瞬間なので、弾く瞬間はこちらで渡す。null＝外野手のファンブルではない。
+    /// </summary>
+    public double? OutfieldFumbleAt { get; init; }
+
+    /// <summary>
     /// お手玉の失策か（<c>FieldingPlay.ErrorKind == Bobble</c> の写し。表示専用・2026-11-03）。
     /// 捕ってから握り損ね、拾い直して投げたが一塁に間に合わなかった失策。3Dはこのときだけお手玉の芝居を出す。
     /// </summary>
