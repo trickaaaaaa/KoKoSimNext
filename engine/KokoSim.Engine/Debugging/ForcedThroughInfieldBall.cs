@@ -23,7 +23,8 @@ public static class ForcedThroughInfieldBall
         var (bearings, pair) = kind switch
         {
             ForcedOutcome.ThroughInfieldLeft => (new[] { -22.0, -26.0, -18.0, -30.0, -14.0 }, (FieldPosition.ThirdBase, FieldPosition.Shortstop)),
-            ForcedOutcome.ThroughInfieldMiddle or ForcedOutcome.WildThrowHome => (new[] { -4.0, 4.0, -8.0, 8.0, 0.0 }, (FieldPosition.SecondBase, FieldPosition.Shortstop)),
+            ForcedOutcome.ThroughInfieldMiddle or ForcedOutcome.WildThrowHome
+                or ForcedOutcome.OutfieldFumble or ForcedOutcome.LongOutfieldFumble => (new[] { -4.0, 4.0, -8.0, 8.0, 0.0 }, (FieldPosition.SecondBase, FieldPosition.Shortstop)),
             ForcedOutcome.ThroughInfieldRight or ForcedOutcome.WildThrowThird => (new[] { 22.0, 26.0, 18.0, 30.0, 14.0 }, (FieldPosition.FirstBase, FieldPosition.SecondBase)),
             _ => (null, default((FieldPosition, FieldPosition))),
         };
@@ -31,6 +32,8 @@ public static class ForcedThroughInfieldBall
 
         // 探索用の乱数と係数: イレギュラー・失策を切り、守備の結果だけを見る
         var probe = coeff with { ErrorBaseProb = 0.0, IrregularBounceProb = 0.0 };
+        // 弾かなければ単打になる打球を選ぶ（issue #2393。弾いた遅れで二塁打になるかは本番の解決に任せる）
+        if (kind is ForcedOutcome.OutfieldFumble or ForcedOutcome.LongOutfieldFumble) probe = probe with { OutfieldFumbleBaseProb = 0.0 };
         foreach (var bearing in bearings)
             for (var launch = -6.0; launch <= 6.0; launch += 2.0)
                 for (var exit = 30.0; exit <= 48.0; exit += 2.0)

@@ -809,6 +809,7 @@ public static class GameEngine
                     or Debugging.ForcedOutcome.BuntForceOutAtSecond or Debugging.ForcedOutcome.WildBuntForce
                     => ctx with { Baserunning = paBaserunning },
                 Debugging.ForcedOutcome.FieldingError or Debugging.ForcedOutcome.TunnelError
+                    or Debugging.ForcedOutcome.OutfieldFumble or Debugging.ForcedOutcome.LongOutfieldFumble
                     => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyFielding(ctx.Fielding, force) },
                 Debugging.ForcedOutcome.SlowHandleGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding) },
                 // 併殺の転送の悪送球の撮影（issue #2327 A2）: 打球の処理での失策は起こさない（もたつきも0）
@@ -1093,6 +1094,7 @@ public static class GameEngine
                                or Debugging.ForcedOutcome.RecoveredWildThrowGrounder
                                or Debugging.ForcedOutcome.WildThrowHome or Debugging.ForcedOutcome.WildThrowThird
                                or Debugging.ForcedOutcome.WildPivotDoublePlay or Debugging.ForcedOutcome.WildReturnThrow
+                               or Debugging.ForcedOutcome.OutfieldFumble or Debugging.ForcedOutcome.LongOutfieldFumble
                     ? built with { ForcedFoul = force }
                     : built;
             }
@@ -2014,6 +2016,10 @@ public static class GameEngine
                 p.ForceNext(force);
             // TunnelError も同じ作法（トンネルにならなかった打席なら次へ持ち越す・issue #2285 の撮影用）
             if (force == Debugging.ForcedOutcome.TunnelError && res.Play?.ErrorKind != Match.Fielding.FieldingErrorKind.Tunnel)
+                p.ForceNext(force);
+            // 外野手のファンブルも同じ作法（issue #2393 の撮影用）
+            if (force is Debugging.ForcedOutcome.OutfieldFumble or Debugging.ForcedOutcome.LongOutfieldFumble
+                && res.Play?.ErrorKind != Match.Fielding.FieldingErrorKind.Fumble)
                 p.ForceNext(force);
             defense.AddPitches(res.Pitches, gearWeight);
             p.TotalPitches += res.Pitches;

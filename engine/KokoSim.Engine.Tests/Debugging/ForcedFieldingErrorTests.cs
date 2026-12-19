@@ -74,6 +74,30 @@ public sealed class ForcedFieldingErrorTests
         Assert.Equal(c.FlyErrorBaseProb, f.FlyErrorBaseProb);
     }
 
+    /// <summary>外野手のファンブルの撮影用（issue #2393）: 最初の打席で中堅へ抜けるゴロの安打になり、外野手が弾く。</summary>
+    [Theory]
+    [InlineData(ForcedOutcome.OutfieldFumble, ForcedOutcomes.OutfieldFumbleSeconds)]
+    [InlineData(ForcedOutcome.LongOutfieldFumble, ForcedOutcomes.LongOutfieldFumbleSeconds)]
+    public void OutfieldFumble_MakesTheOutfielderFumbleTheFirstHit_ForEverySeed(ForcedOutcome force, double delay)
+    {
+        for (ulong seed = 1; seed <= 10; seed++)
+        {
+            var prog = new MatchProgression(DeterminismCards.Team("A"), DeterminismCards.Team("H"),
+                new GameContext { CaptureTimelines = true }, seed, Top1);
+            prog.ForceNext(force);
+            Assert.True(prog.Advance());
+            var e = prog.BuildResult().Log.Last();
+            Assert.Equal(KokoSim.Engine.Match.Fielding.FieldingErrorKind.Fumble, e.ErrorKind);
+            var play = prog.Current!.Play!;
+            Assert.True(play.Fumbled, $"seed {seed}");
+            var err = play.Judgements.First(j => j.Kind == KokoSim.Engine.Match.Timeline.JudgementKind.Error).T;
+            var throwAt = play.Ball.First(b => b is EndpointBallSegment { Kind: KokoSim.Engine.Match.Timeline.BallSegmentKind.Throw }).T0;
+            Assert.True(throwAt >= err + delay - 1e-6, $"seed {seed}: 弾いてから {throwAt - err:F2}s で投げた（遅れ {delay}）");
+            Assert.Equal(force == ForcedOutcome.LongOutfieldFumble,
+                play.Ball.Any(b => b is EndpointBallSegment { Kind: KokoSim.Engine.Match.Timeline.BallSegmentKind.Carry }));
+        }
+    }
+
     [Fact]
     public void TunnelError_DrawsTheBeatenInfielderOnTheBallLine_ForEverySeed()
     {

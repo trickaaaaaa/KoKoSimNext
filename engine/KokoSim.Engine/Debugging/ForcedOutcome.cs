@@ -155,6 +155,13 @@ public enum ForcedOutcome
     /// （issue #2327 A2/A3 の絵の撮影用・issue #2359）。
     /// </summary>
     WildReturnThrow,
+    /// <summary>
+    /// 二遊間を抜けるゴロの安打（<see cref="ThroughInfieldMiddle"/> と同じ打球）を、回収した外野手が必ず弾く（issue #2393 の絵の撮影用）。
+    /// 拾い直すまでの遅れは <see cref="ForcedOutcomes.OutfieldFumbleSeconds"/> に固定＝足元へ落としてその場で掴み直す。
+    /// </summary>
+    OutfieldFumble,
+    /// <summary><see cref="OutfieldFumble"/> の遅れが長い版（<see cref="ForcedOutcomes.LongOutfieldFumbleSeconds"/>）＝こぼれた球を追って拾う。</summary>
+    LongOutfieldFumble,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>
@@ -181,7 +188,7 @@ public static class ForcedOutcomes
     };
 
     /// <summary>
-    /// 1打席ぶんの守備係数（<see cref="ForcedOutcome.FieldingError"/>・<see cref="ForcedOutcome.TunnelError"/> だけが変える。他は同一参照＝乱数順・結果は不変）。
+    /// 1打席ぶんの守備係数（<see cref="ForcedOutcome.FieldingError"/>・<see cref="ForcedOutcome.TunnelError"/>・<see cref="ForcedOutcome.OutfieldFumble"/> 系だけが変える。他は同一参照＝乱数順・結果は不変）。
     /// 捕球の失策確率を下限・上限とも 1 にし、トンネルの分岐を止め（お手玉に揃える）、こぼれ幅を広げる。抽選自体は残るので乱数の消費順は変わらない。
     /// </summary>
     public static Match.Fielding.FieldingCoefficients ApplyFielding(
@@ -192,8 +199,18 @@ public static class ForcedOutcomes
         // 内野の捕球エラーを必ずトンネルにする。下限（ErrorMinProb）はフライの落球にも効くので触らず、ゴロの基準確率だけを
         // 上限へ張り付かせる＝フライは従来どおり捕る（ゴロが来るまで持ち越す）
         ForcedOutcome.TunnelError => c with { ErrorBaseProb = 100.0, ErrorMaxProb = 1.0, TunnelShareProb = 1.0, TunnelShareZeroLateralM = 0.0 },
+        // 外野手の回収を必ずファンブルにし、遅れは平均を大きくして上限で頭打ちにする（抽選は残る）。打球の速さが残っていれば確率は1
+        ForcedOutcome.OutfieldFumble or ForcedOutcome.LongOutfieldFumble => c with
+        {
+            ErrorBaseProb = 0.0, ErrorMinProb = 0.0, ErrorMaxProb = 1.0, IrregularBounceProb = 0.0,
+            OutfieldFumbleBaseProb = 1000.0, OutfieldFumbleDelayMeanSeconds = 1000.0,
+            OutfieldFumbleDelayMaxFactor = (f == ForcedOutcome.OutfieldFumble ? OutfieldFumbleSeconds : LongOutfieldFumbleSeconds) / 1000.0,
+        },
         _ => c,
     };
+
+    /// <summary><see cref="ForcedOutcome.OutfieldFumble"/>／<see cref="ForcedOutcome.LongOutfieldFumble"/> で弾いてから拾い直すまで[s]。</summary>
+    public const double OutfieldFumbleSeconds = 0.8, LongOutfieldFumbleSeconds = 2.4;
 
     /// <summary><see cref="ForcedOutcome.SlowHandleGrounder"/> のもたつき[s]（守備50の握り替えと合わせて捕ってから約2.1秒で投げる）。</summary>
     public const double SlowHandleJitterSeconds = 1.3;
