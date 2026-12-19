@@ -63,7 +63,7 @@ namespace KokoSim.Unity.Records
             RenderTabs();
 
             RenderTournamentHistory();
-            RenderSchoolSummary(GameSession.Current.Records.For(NationService.ManagerSchoolId));
+            RenderSchoolSummary(GameSession.Current.ManagerRecordToShow());
             RenderPersonalRecords();
             RenderMatches();
 

@@ -41,7 +41,7 @@ namespace KokoSim.Unity.CareerMeta
         private void Render()
         {
             var m = ManagerService.Manager;
-            var record = GameSession.Current.Records.For(NationService.ManagerSchoolId);
+            var record = GameSession.Current.ManagerRecordToShow();
 
             RenderTopBar();
             RenderIdentity(m);
