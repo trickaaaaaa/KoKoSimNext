@@ -97,6 +97,14 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(("北都", "北山"), MatchResultState.SchoolMarks("北都大付属", "北山商"));
         }
 
+        // 頭の2文字まで同じ学校どうし（同じ市の高校）は校名で区別する（issue #2417）。
+        [Test]
+        public void SchoolMarks_UseWholeNameWhenTwoCharactersCollide()
+        {
+            Assert.AreEqual(("旭川東", "旭川中央"), MatchResultState.SchoolMarks("旭川東高校", "旭川中央高校"));
+            Assert.AreEqual(("旭川", "旭川東"), MatchResultState.SchoolMarks("旭川高校", "旭川東高校"));
+        }
+
         [Test]
         public void Substitutes_SitUnderReplacedPlayer_InBothBattingAndPaRows()
         {

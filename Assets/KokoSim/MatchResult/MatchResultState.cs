@@ -187,12 +187,14 @@ namespace KokoSim.Unity.MatchResult
             if (names.Count > 0) g.Entries.Add((string.Join("、", names), mark));
         }
 
-        /// <summary>学校の頭文字。両校の1文字目が同じなら2文字にして区別する。</summary>
+        /// <summary>学校の頭文字。両校の1文字目が同じなら2文字、それも同じなら「高校」を除いた校名にして区別する（issue #2417）。</summary>
         public static (string Own, string Opp) SchoolMarks(string ownName, string oppName)
         {
             static string Head(string s, int n) => string.IsNullOrEmpty(s) ? "" : s.Substring(0, System.Math.Min(n, s.Length));
-            var len = Head(ownName, 1) == Head(oppName, 1) ? 2 : 1;
-            return (Head(ownName, len), Head(oppName, len));
+            static string Stem(string s) => s != null && s.EndsWith("高校", System.StringComparison.Ordinal) ? s.Substring(0, s.Length - 2) : s ?? "";
+            for (var len = 1; len <= 2; len++)
+                if (Head(ownName, len) != Head(oppName, len)) return (Head(ownName, len), Head(oppName, len));
+            return (Stem(ownName), Stem(oppName));
         }
 
         /// <summary>名字＝名前の最初の空白（全角・半角）より前。空白が無ければ名前のまま。</summary>
