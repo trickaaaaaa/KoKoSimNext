@@ -409,6 +409,17 @@ scenarios:
     bases: [1]
     seed: 20260736
 
+  # 送りバントが見込める場面（8回表無死一塁・同点）。相手校がバントシフトで一塁手・三塁手を前に置く（issue #2388）
+  - id: bunt-likely-lab
+    name: 送りバントが見込める場面（8回表無死一塁・同点・自分でバントのサイン）
+    away: { school: "AI:tier=C", score: 2 }
+    home: { school: "AI:tier=S", score: 2 }
+    inning: 8
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 20260736
+
   # スクイズで守備が本塁へ投げる場面（5回表1死三塁・自分でスクイズのサイン）。本塁のアウト／セーフの絵の撮影用（issue #1841）
   - id: squeeze-home-lab
     name: スクイズで本塁へ投げる（5回表1死三塁）
