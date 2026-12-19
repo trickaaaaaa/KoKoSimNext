@@ -75,6 +75,8 @@ public static class PlayTimelineAdapter
             CatchMargin = t.CatchMarginSeconds,
             Fumbled = t.FumbledCatch,
             BobbleError = t.BobbleError,
+            FenceHitAt = t.FenceHitAt,
+            FenceHitPoint = t.FenceHitPoint is { } fenceHit ? new PlaybackVec(fenceHit.X, fenceHit.Z) : null,
             HomeRun = t.HomeRunStyle,
             FoulView = t.FoulView,
             Caps = caps,

@@ -218,6 +218,9 @@ public sealed record PlaybackPlay
     public bool Fumbled { get; init; }
     /// <summary>お手玉の失策か（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.BobbleError"/> の写し）。</summary>
     public bool BobbleError { get; init; }
+    /// <summary>打球がフェンスに当たった時刻と点（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.FenceHitAt"/> の写し・issue #2395）。</summary>
+    public double? FenceHitAt { get; init; }
+    public PlaybackVec? FenceHitPoint { get; init; }
     /// <summary>本塁打の当たりの種類（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.HomeRunStyle"/> の写し。
     /// 3D の守備ビューがカメラの見せ方を選ぶ唯一の入力・issue #704）。本塁打以外は null。</summary>
     public KokoSim.Engine.Match.Timeline.HomeRunStyle? HomeRun { get; init; }

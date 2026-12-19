@@ -1384,6 +1384,8 @@ public static partial class TimelineBuilder
                 // 外野手のファンブル（issue #2393）も弾いた＝3D がお手玉の収録を流す。
                 FumbledCatch = play.ErrorKind == FieldingErrorKind.Catch || play.RecoveredCatchScatterM is not null || outfieldFumble,
                 BobbleError = play.ErrorKind == FieldingErrorKind.Bobble,
+                FenceHitAt = play.Carom is { } fenceHit ? ContactAt + fenceHit.HitAtSeconds : null,
+                FenceHitPoint = play.Carom is { } fenceAt ? new TimelinePoint(fenceAt.HitPoint.X, fenceAt.HitPoint.Z) : null,
                 HomeRunStyle = play.HomeRunStyle,
                 Ball = ball,
                 Moves = moves,
