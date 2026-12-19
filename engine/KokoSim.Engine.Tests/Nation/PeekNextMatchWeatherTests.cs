@@ -79,10 +79,8 @@ public sealed class PeekNextMatchWeatherTests
     }
 
     /// <summary>
-    /// 裏カードを固定スコアで即答するだけのダミー（フルシム相当）。渡すことで
-    /// <c>TournamentRunner.ConsumeLegacyManagerCardRng</c> の集計モデル向けダミー消費
-    /// （<c>_backgroundResolver is null</c> のときだけ走る旧経路）を回避し、本流 <c>_rng</c> を
-    /// Fork 以外で一切消費しない実機構成（フルシム＝裏試合もFork）に揺らす。
+    /// 裏カードを固定スコアで即答するだけのダミー（フルシム相当＝通常版の構成）。
+    /// 集計モデル（resolver 無し＝ブラウザ版の構成）は下の AggregateBackground のテストで確かめる。
     /// </summary>
     private sealed class FixedScoreBackgroundResolver : IBackgroundMatchResolver
     {
@@ -236,5 +234,52 @@ public sealed class PeekNextMatchWeatherTests
         var r = new TournamentRunner(Field(1, 0, 0), Sch(1, 1), Coeff,
             new Xoshiro256Random(42), Schedule, "テスト大会", new CapturingResolver(), new FixedScoreBackgroundResolver());
         Assert.Null(r.PeekNextPlayerMatchRng());
+    }
+
+    // ブラウザ版は裏カードを集計モデルで決める（resolver 無し・issue #1588）。自校より前に他校のカードがあっても、
+    // 勝ち進んでも、覗いた天気と試合 rng が実際と一致する（issue #2406）。
+    [Fact]
+    public void TournamentRunner_AggregateBackground_PeekMatchesEveryRound()
+    {
+        var compared = 0;
+        for (var seed = 1UL; seed <= 8; seed++)
+        {
+            var resolver = new CapturingResolver();
+            var r = new TournamentRunner(Field(60, 15, 55), Sch(1, 60), Coeff,
+                new Xoshiro256Random(seed), Schedule, "テスト大会", resolver);
+            compared += AssertPeekMatchesUntilOut(r, resolver);
+        }
+        Assert.True(compared > 8, "2回戦以降も比べられている");
+    }
+
+    [Fact]
+    public void BlockLeagueRunner_AggregateBackground_PeekMatchesEveryRound()
+    {
+        var compared = 0;
+        for (var seed = 1UL; seed <= 4; seed++)
+        {
+            var resolver = new CapturingResolver();
+            var schools = Field(60, 5, 50);
+            var r = new BlockLeagueRunner(new List<IReadOnlyList<School>> { schools }, schools[0], 2, Coeff,
+                new Xoshiro256Random(seed), Schedule, "地区予選", resolver);
+            compared += AssertPeekMatchesUntilOut(r, resolver);
+        }
+        Assert.True(compared > 4, "2節以降も比べられている");
+    }
+
+    private static int AssertPeekMatchesUntilOut(ITournamentRunner r, CapturingResolver resolver)
+    {
+        var compared = 0;
+        while (r.PeekNextPlayerMatchRng() is { } rng)
+        {
+            var fingerprint = Fingerprint(rng);
+            var weather = r.PeekNextMatchWeather(Weather);
+            var outcome = r.PlayNextPlayerMatch();
+            if (outcome.TieReplays > 0) continue;   // 再試合は別の rng（覗くのは初戦）
+            Assert.Equal(fingerprint, resolver.RngFingerprint);
+            Assert.Equal(weather, resolver.Captured);
+            compared++;
+        }
+        return compared;
     }
 }

@@ -376,7 +376,7 @@ public sealed class TournamentRunner : ITournamentRunner
     /// <summary>
     /// ライブ観戦中の自校戦の未確定状態。Begin で当該ラウンドを自校カードの直前まで解決して積み、
     /// Complete で終局結果を受けて自校カードと以降のカードを確定する。Next は自校スロット(Slot)と
-    /// それ以降が未充填の途中状態（Complete で埋める）。本流RNGの消費順は自動 ResolveRound と同一。
+    /// それ以降が未充填の途中状態（Complete で埋める）。
     /// </summary>
     /// <remarks>
     /// Live は Begin が返したのと同一のライブ観戦ハンドル。UI が Complete し損ねた（観戦画面を離脱した等）
@@ -730,7 +730,7 @@ public sealed class TournamentRunner : ITournamentRunner
     /// 自校の次戦を「ライブ観戦（打席単位）」で始める。当該ラウンドを自校カードの直前まで本流で解決し、
     /// 自校カードは詳細を隔離Fork のライブ進行体に委ねて一時停止する（この時点では勝敗未確定）。
     /// UI が進行体を進めて終局したら <see cref="CompleteNextPlayerMatch"/> に結果を戻すこと。
-    /// 本流RNGの消費は <see cref="PlayNextPlayerMatch"/> とバイト一致（＝観戦してもしなくても同じ大会展開）。
+    /// どのカードもカード別の Fork で引くので、<see cref="PlayNextPlayerMatch"/> と結果が一致する（＝観戦してもしなくても同じ大会展開）。
     ///
     /// 未完了のライブ自校戦が残っている（前回 Complete まで到達せず画面を離れた）ときは、新たに Begin せず
     /// その進行体をそのまま返す＝再開する。Begin だけが積み上がって大会が進めなくなる状態を作らないため。
@@ -964,7 +964,7 @@ public sealed class TournamentRunner : ITournamentRunner
     /// <inheritdoc />
     public BracketLookahead? CreateLookahead()
     {
-        // 集計モデル（resolver 無し）は本流の乱数を順に引く＝先読みできない（そもそも速いので要らない）。
+        // 集計モデル（resolver 無し）は速いので先読みしない。
         if (_backgroundResolver is not MemoizingBackgroundResolver memo) return null;
         // 自校が負けた後の残りは BracketFinishSim がラウンドごとに解く。観戦中（Begin〜Complete）はラウンドが途中なので作らない。
         if (Finished || _pending is not null || _current.Length < 2) return null;
@@ -1110,9 +1110,7 @@ public sealed class TournamentRunner : ITournamentRunner
 
             if (involvesManager && _playerResolver is not null)
             {
-                // 自校戦は詳細シム（Fork 隔離ストリームのみ使用）。集計モデル経路では、背景カードと同量の
-                // 本流消費を保つためダミー消費する（フルシムは背景も Fork ＝消費ゼロで自動整合）。
-                ConsumeLegacyManagerCardRng(a, b);
+                // 自校戦は詳細シム（Fork 隔離ストリームのみ使用）。
                 var mgr = a.Id == _managerId ? a : b;
                 var opp = a.Id == _managerId ? b : a;
                 var matchDay = MatchDayOf(roundsRemaining, i);
@@ -1175,8 +1173,7 @@ public sealed class TournamentRunner : ITournamentRunner
 
     /// <summary>
     /// ライブ観戦: 当該ラウンドを「自校カードの直前」まで解決して一時停止し、自校戦のライブ進行体を返す。
-    /// 本流RNGの消費は <see cref="ResolveRound"/> と同順（各カードで AggregateMatch＋SynthesizeScore、
-    /// 自校カードでは加えて隔離Fork を1本）。自校カードで停止するため、それ以降のカードは Complete で解決する。
+    /// どのカードもカード別の Fork で引く（本流は進めない）。自校カードで停止するため、それ以降のカードは Complete で解決する。
     /// </summary>
     private LivePlayerMatch BeginRound(School?[] cur, string roundName, int roundsRemaining)
     {
@@ -1193,8 +1190,6 @@ public sealed class TournamentRunner : ITournamentRunner
             if (involvesManager)
             {
                 // 自校カード: 詳細は隔離Fork のライブ進行体へ。ここで停止し、Complete で確定する。
-                // ResolveRound と同一の本流消費順を保つ（集計モデル経路のみダミー消費・フルシムは消費なし）。
-                ConsumeLegacyManagerCardRng(a, b);
                 var mgr = a.Id == _managerId ? a : b;
                 var opp = a.Id == _managerId ? b : a;
                 var matchDay = MatchDayOf(roundsRemaining, i);
@@ -1218,7 +1213,7 @@ public sealed class TournamentRunner : ITournamentRunner
 
     /// <summary>
     /// ライブ観戦: 終局結果から自校カードを確定し、当該ラウンドの残りカード（自校スロット以降）を本流で解決する。
-    /// 残りカードの消費順も ResolveRound と一致（自校戦の隔離Fork はライブ中に消費済み・本流は不変）。
+    /// 残りカードもカード別の Fork で引くので、結果は ResolveRound と一致する（本流は不変）。
     /// </summary>
     private PlayerMatchOutcome CompleteRound(GameResult result)
     {
@@ -1279,7 +1274,7 @@ public sealed class TournamentRunner : ITournamentRunner
     /// <summary>
     /// 裏試合カード（自校非関与）を解決する。フルシム有効なら両校ロスターを <see cref="GameEngine"/> で解いて
     /// 実スコアを返し（＋全国成績へ畳み込み）、無効なら従来の集計モデル（<see cref="AggregateMatch"/>）を使う。
-    /// フルシムは本流 _rng を消費せず Fork 隔離ストリームのみ使う（決定論・背景試合の独立性）。
+    /// どちらも本流 _rng を消費せず Fork 隔離ストリームのみ使う（決定論・背景試合の独立性）。
     /// </summary>
     private (School Winner, School Loser, int WinScore, int LoseScore) ResolveBackgroundCard(
         School a, School b, int roundsRemaining, int slot)
@@ -1311,8 +1306,11 @@ public sealed class TournamentRunner : ITournamentRunner
             var loser = awayWon ? b : a;
             return (winner, loser, Math.Max(decisive.AwayRuns, decisive.HomeRuns), Math.Min(decisive.AwayRuns, decisive.HomeRuns));
         }
-        var (w, l, margin) = AggregateMatch.PlayDetailed(a, b, _coeff, _rng);
-        var (ws, ls) = AggregateScore.Synthesize(margin, _rng);
+        // 集計モデルも本流を進めず、フルシムと同じカード別の Fork で引く。本流を引くと、自校の試合の前に他校のカードを
+        // 解いた分だけ試合 rng がずれ、覗いた天気・球場（PeekNextPlayerMatchRng）と食い違う（issue #2406）。
+        var rng = _rng.Fork(BackgroundStream(streamRounds, streamSlot));
+        var (w, l, margin) = AggregateMatch.PlayDetailed(a, b, _coeff, rng);
+        var (ws, ls) = AggregateScore.Synthesize(margin, rng);
         return (w, l, ws, ls);
     }
 
@@ -1484,9 +1482,6 @@ public sealed class TournamentRunner : ITournamentRunner
                     || (away.Strength >= home.Strength && away.Id < home.Id)))));
         return (r, awayWon, replays);
     }
-
-    private void ConsumeLegacyManagerCardRng(School a, School b)
-        => LegacyManagerCardRng.Consume(a, b, _coeff, _rng, _backgroundResolver is not null);
 
     /// <summary>
     /// 裏試合フルシム用 Fork ストリームID（ラウンド×スロット×再試合回で一意・決定論）。自校戦とも本流とも別系列。
