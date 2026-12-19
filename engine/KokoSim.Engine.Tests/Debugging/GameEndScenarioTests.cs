@@ -84,4 +84,19 @@ public sealed class GameEndScenarioTests
         var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
         Assert.Equal(12, prog.BenchEntryCount(teamIsAway: false));
     }
+    /// <summary>「;tactics」で守る側に采配AIが付き、送りバントが見込める場面の条件を先頭打者が満たす（バントシフトの絵の検証・issue #2388）。</summary>
+    [Fact]
+    public void BuntLikelyScenario_DefenseHasABrain_AndTheBatterMayBunt()
+    {
+        Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet("bunt-likely-lab", out var def));
+        var built = ScenarioBuilder.Build(def, new GameContext(), 1UL);
+        Assert.NotNull(built.Home.Tactics);
+        Assert.Null(built.Away.Tactics);
+
+        var c = built.Ctx.Tactics;
+        var batter = built.Away.BattingOrder[def.Batter - 1];
+        Assert.True(def.Inning >= c.SacBuntFromInning);
+        Assert.True(batter.Power <= c.SacBuntMaxPower && batter.Bunt >= c.SacBuntMinSkill,
+            $"先頭打者がバントの条件を満たさない: パワー{batter.Power} バント{batter.Bunt}");
+    }
 }

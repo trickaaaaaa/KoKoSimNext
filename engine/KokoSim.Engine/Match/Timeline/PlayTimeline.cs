@@ -158,6 +158,7 @@ public enum FielderTask
     Backup,     // バックアップ
     Hold,       // 自位置で待機（明示）
     Chase,      // 抜けた打球へ寄る/飛びつく（Issue #336②。処理はしない＝表示専用）
+    Charge,     // バントの構えを見て接触までに前へ詰める（issue #2368。投手のフォロースルーの前進も同じ）
 }
 
 /// <summary>走者1人の塁間レッグ（t0→t1 で from→to）。</summary>

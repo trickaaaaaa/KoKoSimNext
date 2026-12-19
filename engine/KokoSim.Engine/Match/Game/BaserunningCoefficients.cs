@@ -318,10 +318,17 @@ public sealed record BaserunningCoefficients
     /// 投手は采配のバントシフトに関係なく常に効く＝投球動作自体の前進で、シフトとは独立の物理）。</summary>
     public double BuntPitcherChargeFactor { get; init; } = 0.9;
     /// <summary>
-    /// 一塁手・三塁手がバントの構えを見て前へ詰める係数（issue #2304）。走り出す位置＝守備位置×この係数（0.58＝本塁から約18m）。
-    /// 以前は詰めず（定位置＝約31m）、バントの打球に届かないため処理はほぼ投手と捕手だけだった。
+    /// 一塁手・三塁手がバントの構えを見て前へ詰める目標の位置（本塁からの距離[m]・issue #2304）。
+    /// すでにそれより前にいる野手は動かない（後ろへは下がらない）。
     /// </summary>
-    public double BuntCornerChargeFactor { get; init; } = 0.58;
+    public double BuntCornerChargeTargetM { get; init; } = 18.1;
+    /// <summary>
+    /// 一塁手・三塁手が、構えを見てから当たる瞬間までに前へ出られる距離の上限[m]（issue #2388）。足の遅い野手は
+    /// 走力×<see cref="Timeline.TimelineBuilder.ContactAt"/> までしか出られない（<see cref="BuntResolver.ChargedStart"/>）。
+    /// バントが見込める場面は、バントシフト（<see cref="Tactics.TacticsCoefficients.BuntShiftCornerChargeFactor"/>）で
+    /// 投球の前から約24mに立つので、この距離で目標に届く。
+    /// </summary>
+    public double BuntCornerChargeMaxRunM { get; init; } = 6.0;
     /// <summary>
     /// スクイズの本塁の勝負の偏り（issue #2304・<see cref="HomePlayResolver.SqueezeHomeParams"/>）。0.5＝投手を実物の位置に戻したあとも、
     /// これまでと同じ刺され方（バント技術70・打球ありで、三塁走者の走力1で約18%・30で約6%・50で約2%・99で0%）。

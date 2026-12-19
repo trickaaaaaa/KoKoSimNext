@@ -188,10 +188,10 @@ public static class ScenarioBuilder
     }
 
     /// <summary>チーム指定を解釈した結果。</summary>
-    internal readonly record struct TeamSpec(bool IsPlayer, double Strength, string? Tier, int? Bench);
+    internal readonly record struct TeamSpec(bool IsPlayer, double Strength, string? Tier, int? Bench, bool Tactics = false);
 
     /// <summary>
-    /// チーム指定（<c>player</c> / <c>AI:tier=A</c> / <c>AI:strength=72</c>。末尾に <c>;bench=N</c> を付けられる）を構文だけ解く。
+    /// チーム指定（<c>player</c> / <c>AI:tier=A</c> / <c>AI:strength=72</c>。末尾に <c>;bench=N</c>・<c>;tactics</c> を付けられる）を構文だけ解く。
     /// 乱数も生成も使わないので、YAML の読み込み時に誤りを殺すのにも使う。書式違反は <see cref="System.ArgumentException"/>。
     /// </summary>
     internal static TeamSpec ParseTeamSpec(string spec)
@@ -199,23 +199,25 @@ public static class ScenarioBuilder
         const string usage = "player | AI:tier=A | AI:strength=72";
         // 末尾の ";bench=N"＝ベンチ入りを N 人に絞る（控えを背番号順の後ろから削る）。部員が少ない学校の絵の検証用
         //（サヨナラの場面で喜ぶ人数＝ベンチ入り・issue #1176）。生成の乱数は引き終わった後に削る＝打順・能力は変わらない
+        // 末尾の ";tactics"＝標準の采配AIを付ける（場面のチームは既定で采配AIが無く、守備指示が出ない。バントシフトの絵の検証用・issue #2388）
         int? bench = null;
-        var baseSpec = spec.Trim();
-        var semi = spec.IndexOf(';');
-        if (semi >= 0)
+        var tactics = false;
+        var parts = spec.Split(';');
+        var baseSpec = parts[0].Trim();
+        for (var i = 1; i < parts.Length; i++)
         {
-            var opt = spec.Substring(semi + 1).Trim();
-            baseSpec = spec.Substring(0, semi).Trim();
+            var opt = parts[i].Trim();
+            if (string.Equals(opt, "tactics", System.StringComparison.OrdinalIgnoreCase)) { tactics = true; continue; }
             const string benchKey = "bench=";
             if (!opt.StartsWith(benchKey, System.StringComparison.OrdinalIgnoreCase)
                 || !int.TryParse(opt.Substring(benchKey.Length), System.Globalization.NumberStyles.Integer,
                     System.Globalization.CultureInfo.InvariantCulture, out var n))
-                throw new System.ArgumentException($"未知のチーム指定: {spec}（末尾は ;bench=N だけ）");
+                throw new System.ArgumentException($"未知のチーム指定: {spec}（末尾は ;bench=N か ;tactics だけ）");
             bench = n;
         }
 
         if (string.Equals(baseSpec, "player", System.StringComparison.OrdinalIgnoreCase))
-            return new TeamSpec(true, 55.0, null, bench);
+            return new TeamSpec(true, 55.0, null, bench, tactics);
 
         if (!baseSpec.StartsWith("AI:", System.StringComparison.OrdinalIgnoreCase))
             throw new System.ArgumentException($"未知のチーム指定: {spec}（{usage}）");
@@ -226,11 +228,11 @@ public static class ScenarioBuilder
         var key = arg.Substring(0, eq).Trim();
         var val = arg.Substring(eq + 1).Trim();
         if (string.Equals(key, "tier", System.StringComparison.OrdinalIgnoreCase))
-            return new TeamSpec(false, StrengthOfTier(val), val.ToUpperInvariant(), bench);
+            return new TeamSpec(false, StrengthOfTier(val), val.ToUpperInvariant(), bench, tactics);
         if (string.Equals(key, "strength", System.StringComparison.OrdinalIgnoreCase)
             && double.TryParse(val, System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var s))
-            return new TeamSpec(false, MathUtil.Clamp(s, 0.0, 100.0), null, bench);
+            return new TeamSpec(false, MathUtil.Clamp(s, 0.0, 100.0), null, bench, tactics);
         throw new System.ArgumentException($"未知のチーム指定: {spec}（{usage}）");
     }
 
@@ -252,6 +254,7 @@ public static class ScenarioBuilder
             team = StrengthTeamFactory.Create(parsed.Strength, name, new Xoshiro256Random(seed));
         }
 
+        if (parsed.Tactics) team = team with { Tactics = new Match.Tactics.StandardTacticsBrain() };
         if (parsed.Bench is not { } bench) return team;
         var keep = System.Math.Max(0, bench - (team.BenchEntry.Count - team.Reserves.Count));
         return keep >= team.Reserves.Count ? team : team with { Reserves = team.Reserves.Take(keep).ToList() };

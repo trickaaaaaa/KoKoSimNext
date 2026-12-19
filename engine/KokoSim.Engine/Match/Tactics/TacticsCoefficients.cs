@@ -168,7 +168,8 @@ public sealed record TacticsCoefficients
     public double SendTagUpAggressionSpan { get; init; } = 0.20;
 
     // ===== 守備指示判断 =====
-    public double BuntShiftProb { get; init; } = 0.50;
+    /// <summary>送りバントが見込める場面でバントシフトを敷く確率。1.0＝必ず敷く（issue #2388・2026-12-19 オーナー決定）。</summary>
+    public double BuntShiftProb { get; init; } = 1.0;
     public int InfieldInFromInning { get; init; } = 8;
     /// <summary>この点差以内で守っている（0=同点/負け含む）とき前進守備を考える。</summary>
     public int InfieldInMaxLead { get; init; } = 1;
@@ -293,8 +294,9 @@ public sealed record TacticsCoefficients
     public double OutfieldInFactor { get; init; } = 0.88;
     /// <summary>外野後退の深さ（標準位置からの距離の倍率）。issue #976 追補（オーナー決定 ②）で 1.10→1.05。</summary>
     public double OutfieldDeepFactor { get; init; } = 1.05;
-    /// <summary>バントシフト: 一・三塁手が本塁方向へチャージする距離倍率。</summary>
-    public double BuntShiftCornerChargeFactor { get; init; } = 0.85;   // issue #2304: 0.60→0.85（バントの前詰め bunt_corner_charge_factor と重なるため）
+    /// <summary>バントシフト: 一・三塁手が投球の前から立つ深さ（標準位置からの距離の倍率）。0.78＝本塁から約24m（issue #2388）。
+    /// 構えを見てからの前詰め（<see cref="Game.BaserunningCoefficients.BuntCornerChargeMaxRunM"/>）で約18mまで届く深さ。</summary>
+    public double BuntShiftCornerChargeFactor { get; init; } = 0.78;
 
     // ===== 走者状況の初期守備位置（issue #2122・設計書09 §2.1 追補）。
     // 守備指示（上記3つ）より後に重ねる＝指示が入れば併殺態勢・二塁けん制は退くが、一塁手のベース付きは
