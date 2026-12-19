@@ -656,7 +656,7 @@ screens:
       - shot: 06-modal-yellow
 
   - id: training-presets-2385
-    name: "練習の設定ポップアップのメニューの型が14個（issue #2385）。枠からはみ出さないか・捕手汎用を選ぶと捕手守備になるか"
+    name: "練習の設定ポップアップのメニューの型が14個・2段（issue #2385）。枠からはみ出さないか・捕手汎用を選ぶと捕手守備になるか"
     size: {w: 1600, h: 900}
     steps:
       - new_game: {seed: 1}
@@ -665,12 +665,15 @@ screens:
       - call: OpenModal(0)
       - wait: 5
       - shot: 01-modal
-      - click: .tpm-preset[6]
+      - click: .tpm-preset[7]
       - wait: 5
       - shot: 02-catcher-utility
-      - click: .tpm-preset[9]
+      - click: .tpm-preset[10]
       - wait: 5
       - shot: 03-speed
+      - click: tab-abil
+      - wait: 5
+      - shot: 04-ability
 
   - id: training-ability-face-1839
     name: "練習の設定ポップアップの「配分 ⇄ 能力」（issue #1839）。次の選手へ送っても能力の面を保つ"

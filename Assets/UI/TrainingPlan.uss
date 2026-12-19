@@ -280,15 +280,15 @@
 .tp-root .tpm-delegate .switch { margin-right: 8px; }
 .tp-root .tpm-delegate__state { font-size: 13px; color: var(--sbk-info); }
 
-/* ② メニューの型の行（高さ76） */
+/* ② メニューの型の行（高さ124＝40のボタン2段。面のタブ・見出しは1段目に揃える） */
 .tp-root .tpm-presetrow {
     flex-shrink: 0;
-    flex-direction: row; align-items: center;
-    height: 76px;
-    padding: 0 28px;
+    flex-direction: row; align-items: flex-start;
+    height: 124px;
+    padding: 18px 28px 0 28px;
 }
-.tp-root .tpm-presetrow > .tpm-cap { margin-right: 10px; }
-.tp-root .tpm-presets { flex-direction: row; align-items: center; }
+.tp-root .tpm-presetrow > .tpm-cap { height: 40px; -unity-text-align: middle-left; margin-right: 10px; }
+.tp-root .tpm-presets__row { flex-direction: row; align-items: center; margin-bottom: 8px; }
 .tp-root .tpm-preset {
     height: 40px;
     padding: 0 16px;
@@ -302,7 +302,7 @@
 .tp-root .tpm-preset:hover { border-color: var(--sbk-mute); }
 .tp-root .tpm-preset--on, .tp-root .tpm-preset--on:hover { background-color: var(--sbk-text); border-color: var(--sbk-text); color: var(--color-on-fill); }
 .tp-root .tpm-preset--locked { opacity: 0.45; }
-.tp-root .tpm-lock { font-size: 12px; color: var(--sbk-mute); }
+.tp-root .tpm-lock { height: 40px; -unity-text-align: middle-left; font-size: 12px; color: var(--sbk-mute); }
 
 .tp-root .tpm-budget { width: 250px; flex-shrink: 0; }
 .tp-root .tpm-budget__top { flex-direction: row; align-items: flex-end; height: 36px; }

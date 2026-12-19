@@ -211,15 +211,18 @@ namespace KokoSim.Unity.Training
             TrainingMenu.InfieldDefense, TrainingMenu.OutfieldDefense, TrainingMenu.CatcherDefense,
         };
 
-        // 統合モーダルに並べるプリセット選択肢（最後に手動＝Custom）。
+        /// <summary>統合モーダルの1段目に並べる選択肢の数（残りは2段目・issue #2385 案A）。</summary>
+        internal const int PresetFirstRowCount = 7;
+
+        // 統合モーダルに並べるプリセット選択肢。1段目＝従来の6つ＋手動（Custom）、2段目＝issue #2385 で足した7つ。
         private static readonly TrainingPreset[] SelectablePresets =
         {
             TrainingPreset.PitcherAuto, TrainingPreset.BatterAuto, TrainingPreset.Balanced,
             TrainingPreset.DefenseFocus, TrainingPreset.AceDevelopment, TrainingPreset.SluggerDevelopment,
+            TrainingPreset.Custom,
             TrainingPreset.CatcherUtility, TrainingPreset.InfieldUtility, TrainingPreset.OutfieldUtility,
             TrainingPreset.SpeedDevelopment, TrainingPreset.FinessePitcher, TrainingPreset.PowerPitcher,
             TrainingPreset.WorkhorsePitcher,
-            TrainingPreset.Custom,
         };
 
         private readonly TrainingCoefficients _training = new TrainingCoefficients();

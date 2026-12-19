@@ -89,7 +89,7 @@
                     <ui:Button name="modal-close" text="" class="tpm-iconbtn tpm-close" />
                 </ui:VisualElement>
 
-                <!-- メニューの型の行：型のボタン7つ｜1日の配分 -->
+                <!-- メニューの型の行：型のボタン2段｜1日の配分 -->
                 <ui:VisualElement class="tpm-presetrow">
                     <ui:VisualElement class="tpm-tabs">
                         <ui:Button name="tab-alloc" text="配分" class="tpm-tab" />
