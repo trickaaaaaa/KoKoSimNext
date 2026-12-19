@@ -2436,6 +2436,39 @@ captures:
     video: {from: judgement-1.2, to: release+0.6, fps: 12}
     probes: [FieldDiveDiag, FieldCatchPlan, FielderRunDiag]
 
+  # フェンスの跳ね返りを、外野手がフェンス側を向いて待ち、捕ってから振り返って投げる（issue #2395）
+  - id: of-carom-2395-left
+    name: "フェンスの跳ね返り（左翼・issue #2395）"
+    scenario: of-carom-left-lab
+    manager: home
+    shots: [release-2.0, release-1.0, release]
+    video: {from: release-3.2, to: release+0.5, fps: 12}
+    probes: [FielderDiag]
+
+  - id: of-carom-2395-center
+    name: "フェンスの跳ね返り（中堅・issue #2395）"
+    scenario: of-carom-center-lab
+    manager: home
+    shots: [release-2.0, release-1.0, release]
+    video: {from: release-3.2, to: release+0.5, fps: 12}
+    probes: [FielderDiag]
+
+  - id: of-carom-2395-right
+    name: "フェンスの跳ね返り（右翼・issue #2395）"
+    scenario: of-carom-right-lab
+    manager: home
+    shots: [release-2.0, release-1.0, release]
+    video: {from: release-3.2, to: release+0.5, fps: 12}
+    probes: [FielderDiag]
+
+  - id: of-carom-2395-short
+    name: "フェンスの跳ね返り（跳ね返りがごく短い・中堅・issue #2395）"
+    scenario: of-carom-short-lab
+    manager: home
+    shots: [release-2.0, release-1.0, release]
+    video: {from: release-3.2, to: release+0.5, fps: 12}
+    probes: [FielderDiag]
+
   # 外野からの長い送球のワンバウンド（issue #2329）
   - id: of-throw-bounce-2329-single
     name: "走者二塁の単打のバックホーム・山なりが高すぎる送球は手前で弾む（issue #2329）"

@@ -585,8 +585,18 @@ namespace KokoSim.Unity.Match
                 // 送球の振りかぶりは体を閉じてグラブの腕を的へ向け、リリースに向けて開く（issue #1095）
                 if (ThrowClosedYaw(pos, t, out float closedYaw, out float closeRate))
                 {
-                    st.Yaw = Mathf.MoveTowardsAngle(st.Yaw, closedYaw,
-                        Mathf.Max(st.ThrowYawRate, closeRate) * Mathf.Max(0f, dt));
+                    float turnRate = Mathf.Max(st.ThrowYawRate, closeRate);
+                    // フェンス側を向いて捕った外野手は、捕ってから少しの間で振り返る（1コマで回さない・issue #2395）
+                    if (pos == _caromRole)
+                    {
+                        if (float.IsNaN(_caromTurnT0))
+                        {
+                            _caromTurnT0 = t;
+                            _caromTurnDeg = Mathf.Abs(Mathf.DeltaAngle(st.Yaw, closedYaw));
+                        }
+                        turnRate = CaromTurnRate(_caromTurnDeg, t - _caromTurnT0, turnRate);
+                    }
+                    st.Yaw = Mathf.MoveTowardsAngle(st.Yaw, closedYaw, turnRate * Mathf.Max(0f, dt));
                     if (Mathf.Abs(Mathf.DeltaAngle(st.Yaw, closedYaw)) < 1e-3f) st.ThrowYawRate = 0f;
                 }
                 // 例外は送球の回頭（issue #505 ②）。捕球中に開き切れなかった残りをここで回す
@@ -779,6 +789,9 @@ namespace KokoSim.Unity.Match
             // 球が頭上を越えたコマで180°振り向いていた）
             if (postHr) { }
             else if (want < 0 && TryHomeRunWatchYaw(pos, cur.Pos, out pending)) targetYaw = pending;
+            // フェンスの跳ね返りを待つ外野手は、捕るまでフェンス側を向く（issue #2395）。下の「もうすぐ投げる」より先に見る
+            // ＝捕る前から内野を向かない
+            else if (want < 0 && pos == _caromRole && TryCaromWatchYaw(_caromHitAt, _caromHitPoint, _caromCatchAt, cur.Pos, t, out pending)) targetYaw = pending;
             else if (want < 0 && TryPendingThrowYaw(pos, t, out pending)) targetYaw = pending;
             // 停止中、まだ生きている球（飛んでいる／転がっている／保持中）があればその方向を向く。
             // 追いつけず立ち止まった野手が本塁（≈カメラの向き）へフォールバックし、打球を見送るはずの
@@ -1930,6 +1943,10 @@ namespace KokoSim.Unity.Match
                     }
                 }
 
+                // フェンスに当たるまでの転がりの終点は捕球ではない（この後の跳ね返りを捕る・issue #2395）
+                if (!isThrow && play.FenceHitAt is { } wallAt && Mathf.Abs((float)(wallAt - seg.T1)) < 1e-3f && !missBy.HasValue
+                    && HasSegmentFrom(play, wallAt)) continue;
+
                 // 受け手。送球は engine が知っている（E1）＝推定しない。無ければ従来どおり最近傍へ落とす
                 FieldPosition who;
                 float bestD;
@@ -1976,6 +1993,11 @@ namespace KokoSim.Unity.Match
                         h = (float)eb.ScatterArrivalHeightM;
                     app = CatchApproach.Still;
                 }
+                // フェンスの跳ね返りは体の正面で捕る（issue #2395）。横へ動いて捕る収録はグラブが体の真横にあり、
+                // グラブを球（フェンス側）へ向けると体が70〜80°横を向いて、フェンスに背を向けかけた棒立ちに見えていた
+                bool caromCatch = !isThrow && !aerial && kind == FieldCatchKind.Catch && IsOutfield(who)
+                    && play.FenceHitAt is { } fenceHitAt && tc >= (float)fenceHitAt - 1e-3f;
+                if (caromCatch) app = CaromApproach(SpeedOf(play, who, tc - 0.4f));
                 int anchor;
                 bool runThroughCatch = false;
                 if (kind == FieldCatchKind.Fumble) anchor = SelectFumbleSide(play, who, tc, seg);
@@ -2094,7 +2116,7 @@ namespace KokoSim.Unity.Match
                 }
                 // 動いたまま捕るゴロ（issue #2243 の続き）: 捕る直前の収録を、走る向きと engine の速さで選び直す
                 // （横へ走りながら低く捕る収録＝足の運びが速い）。体は engine の位置のまま
-                if (!isThrow && !missBy.HasValue && !aerialCatch && kind == FieldCatchKind.Catch && !an.RootDrivenY
+                if (!isThrow && !missBy.HasValue && !aerialCatch && !caromCatch && kind == FieldCatchKind.Catch && !an.RootDrivenY
                     && (eb != null ? eb.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce : seg is RollSegment))
                 {
                     var fpM = PlaybackEvaluator.FielderAt(play, who, tc).Pos;
@@ -2986,6 +3008,8 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private float PreOpenTowardThrow(FieldPosition pos, float tCatch, float baseYaw, float gloveOffsetM)
         {
+            // フェンスの跳ね返りは、フェンス側を向いて捕ってから振り返る（issue #2395）
+            if (pos == _caromRole && Mathf.Abs(tCatch - _caromCatchAt) < 1e-3f) return 0f;
             float want = 0f, bestFire = float.MaxValue;
             foreach (var e in _throwEvents)
             {
@@ -3006,6 +3030,85 @@ namespace KokoSim.Unity.Match
         }
 
         private float _catchOpenMax;
+
+        // ── フェンスの跳ね返りを処理する外野手（issue #2395） ──
+        private FieldPosition? _caromRole;
+        private float _caromHitAt, _caromCatchAt;
+        private PlaybackVec _caromHitPoint;
+        /// <summary>捕ってから振り返り始めた時刻（まだなら NaN）と、振り返る角度[度]。</summary>
+        private float _caromTurnT0 = float.NaN, _caromTurnDeg;
+
+        /// <summary>跳ね返りを捕ってから、送球の閉じた構えの向きへ振り返るのにかける秒。</summary>
+        private const float CaromTurnSeconds = 0.3f;
+
+        /// <summary>振り返りの回る速さ[度/秒]。<see cref="CaromTurnSeconds"/> をかけて回し、過ぎたら通常の速さに返す。純関数。</summary>
+        internal static float CaromTurnRate(float turnDeg, float sinceTurn, float normalRate)
+            => sinceTurn < CaromTurnSeconds ? Mathf.Min(normalRate, turnDeg / CaromTurnSeconds) : normalRate;
+
+        /// <summary>球がフェンスに当たる何秒前からフェンス側を向いて待つか。</summary>
+        private const float CaromWatchLeadSeconds = 0.5f;
+
+        /// <summary>跳ね返りを処理する外野手と、その捕球の時刻を控える（捕球の予定を組み終えてから呼ぶ）。</summary>
+        private void PlanCaromWatch(PlaybackPlay play)
+        {
+            _caromRole = null;
+            _caromTurnT0 = float.NaN;
+            if (play.FenceHitAt is not { } hitAt || play.FenceHitPoint is not { } hit) return;
+            float best = float.PositiveInfinity;
+            foreach (var e in _catchEvents)
+            {
+                if (!IsOutfield(e.Pos) || e.TCatch < (float)hitAt - 1e-3f || e.TCatch >= best) continue;
+                best = e.TCatch;
+                _caromRole = e.Pos;
+            }
+            _caromHitAt = (float)hitAt;
+            _caromHitPoint = hit;
+            _caromCatchAt = best;
+        }
+
+        /// <summary>時刻 t ちょうどに始まる打球の区間（送球以外）があるか。</summary>
+        private static bool HasSegmentFrom(PlaybackPlay play, double t)
+        {
+            foreach (var s in play.Ball)
+                if (System.Math.Abs(s.T0 - t) < 1e-3 && !(s is EndpointBallSegment { Kind: BallSegmentKind.Throw })) return true;
+            return false;
+        }
+
+        /// <summary>跳ね返りを捕る収録の近づき方。走っていれば前へ走り込む形、止まりかけならその場で掬う形＝どちらも体の正面で捕る。</summary>
+        private static CatchApproach CaromApproach(float speedMps)
+            => speedMps >= CaromRunInMps ? CatchApproach.Forward : CatchApproach.Still;
+
+        private const float CaromRunInMps = 1.5f;
+
+        /// <summary>その野手の時刻 t の速さ[m/s]（engine の位置の差分）。</summary>
+        private static float SpeedOf(PlaybackPlay play, FieldPosition pos, float t)
+        {
+            const float h = 0.05f;
+            var a = PlaybackEvaluator.FielderAt(play, pos, t - h).Pos;
+            var b = PlaybackEvaluator.FielderAt(play, pos, t + h).Pos;
+            return new Vector2((float)(b.X - a.X), (float)(b.Y - a.Y)).magnitude / (2f * h);
+        }
+
+        /// <summary>【テスト用】跳ね返りを捕る収録で、グラブを球へ向けたとき体が球の方角から何度ずれるか（どの速さでも最大）。</summary>
+        internal static float CaromBodyOffsetDegForTest(float speedMps)
+        {
+            var an = FieldCatchAnchors[SelectFieldCatch(CatchHeightFor(BallSegmentKind.Roll), CaromApproach(speedMps))];
+            return Mathf.Abs(Mathf.Atan2(an.GloveX, an.GloveZ) * Mathf.Rad2Deg);
+        }
+
+        /// <summary>
+        /// 跳ね返りを待つ外野手の向き[度]＝球が当たった点の方角。当たる <see cref="CaromWatchLeadSeconds"/> 秒前から捕るまで。
+        /// 当たった点のすぐそばに居て方角が決まらないときは、本塁から見て奥（フェンス側）。純関数。
+        /// </summary>
+        internal static bool TryCaromWatchYaw(float hitAt, PlaybackVec hit, float catchAt, PlaybackVec here, float t, out float yaw)
+        {
+            yaw = 0f;
+            if (t < hitAt - CaromWatchLeadSeconds || t >= catchAt) return false;
+            var to = new Vector2((float)(hit.X - here.X), (float)(hit.Y - here.Y));
+            if (to.magnitude < 0.5f) to = new Vector2((float)here.X, (float)here.Y);
+            yaw = Mathf.Atan2(to.x, to.y) * Mathf.Rad2Deg;
+            return true;
+        }
 
         /// <summary>
         /// この野手が「もうすぐ投げる」なら、その的の方角[度]を返す（issue #505 ②）。
@@ -6262,6 +6365,7 @@ namespace KokoSim.Unity.Match
                     BuildFieldCatchPlan(play);
                 }
             }
+            PlanCaromWatch(play);              // ⚠ 捕球の後（捕る野手と時刻を捕球の予定表から引く）
             BuildFieldThrowPlan(play);         // ⚠ 捕球の後（投げ始めの下限に「その野手の捕球時刻」を使う）
             BuildFieldTagPlan(play);           // ⚠ 捕球の後（タッチする野手を捕球の予定表から引く。issue #489）
             BuildBaseCallPlan(play);           // 塁審のアウト／セーフの演技（issue #1595）

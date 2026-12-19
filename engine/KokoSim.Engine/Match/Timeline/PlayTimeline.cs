@@ -320,6 +320,13 @@ public sealed record PlayTimeline
     /// </summary>
     public bool BobbleError { get; init; }
 
+    /// <summary>
+    /// 打球がフェンスに当たった時刻と点（<c>FieldingPlay.Carom</c> の写し・表示専用・issue #2395）。当たっていなければ null。
+    /// 3D の守備が「フェンス側を向いて跳ね返りを待つ」外野手を見分ける材料。
+    /// </summary>
+    public double? FenceHitAt { get; init; }
+    public TimelinePoint? FenceHitPoint { get; init; }
+
     /// <summary>本塁打の当たりの種類（<see cref="Fielding.FieldingPlay.HomeRunStyle"/> の写し。表示専用・issue #704）。</summary>
     public HomeRunStyle? HomeRunStyle { get; init; }
 

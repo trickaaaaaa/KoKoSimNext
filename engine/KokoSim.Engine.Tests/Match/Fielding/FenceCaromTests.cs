@@ -197,7 +197,8 @@ public sealed class FenceCaromTests
 
             for (var i = 1; i < rolls.Count; i++)
             {
-                Assert.Equal(rolls[i - 1].T1, rolls[i].T0, 6);                    // 時間が繋がっている
+                Assert.True(System.Math.Abs(rolls[i - 1].T1 - rolls[i].T0) < 1e-6, "球の時間が繋がっていない: " + e.Result + " " + e.ErrorKind + " | "
+                    + string.Join(" / ", e.Timeline.Ball.Select(b => $"{b.Kind} {b.T0:F2}-{b.T1:F2} {b.From}→{b.To} {b.FromRole}")));
                 Assert.True(Dist(rolls[i - 1].To, rolls[i].From) < 1e-6, "球が飛んでいる（位置が繋がっていない）");
             }
 
@@ -210,6 +211,35 @@ public sealed class FenceCaromTests
     }
 
     // ---- 補助 ----
+
+    /// <summary>
+    /// 3D の外野手がフェンス側を向くための材料（当たった時刻と点）は、フェンスに当たった打球にだけ付く（issue #2395）。
+    /// 当たった時刻は実況「フェンス直撃！」と同じで、点は柵の際にある。
+    /// </summary>
+    [Fact]
+    public void FenceHit_IsCarriedOnlyByPlaysThatHitTheFence()
+    {
+        var hit = 0; var other = 0;
+        foreach (var e in Plays())
+        {
+            if (e.Timeline is not { } tl) continue;
+            var caption = tl.Captions.FirstOrDefault(c => c.Text == "フェンス直撃！");
+            if (caption is null)
+            {
+                Assert.Null(tl.FenceHitAt);
+                Assert.Null(tl.FenceHitPoint);
+                other++;
+                continue;
+            }
+            Assert.Equal(caption.T, tl.FenceHitAt!.Value, 6);
+            Assert.True(Range(tl.FenceHitPoint!.Value) > 85.0, $"当たった点がフェンスの際でない: {Range(tl.FenceHitPoint!.Value):F1}m");
+            var play = KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(tl);
+            Assert.Equal(tl.FenceHitAt, play.FenceHitAt);
+            Assert.NotNull(play.FenceHitPoint);
+            hit++;
+        }
+        Assert.True(hit > 5 && other > 100, $"標本が足りない: 直撃{hit} その他{other}");
+    }
 
     private static double Dist(TimelinePoint a, TimelinePoint b)
         => Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z));
