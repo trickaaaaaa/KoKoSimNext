@@ -297,6 +297,43 @@ public sealed class InjuryTypeAndMatchTests
         Assert.Equal(MatchInjuryOutcomeKind.Worsened, outcomes[0].Kind);
     }
 
+    /// <summary>通知の週数は3種類とも完治まで＝故障者の欄と同じ（今の段階だけの残りを出さない。issue #2420）。</summary>
+    [Theory]
+    [InlineData(MatchInjuryOutcomeKind.Occurred)]
+    [InlineData(MatchInjuryOutcomeKind.Worsened)]
+    [InlineData(MatchInjuryOutcomeKind.Delayed)]
+    public void Ledger_ReportsWeeksToFullRecovery(MatchInjuryOutcomeKind kind)
+    {
+        var c = Inj with { PlayThroughWorsenProb = kind == MatchInjuryOutcomeKind.Worsened ? 1.0 : 0.0 };
+        var dp = new DevelopingPlayer { Id = 3, Name = "故障者" };
+        GameResult detail;
+        if (kind == MatchInjuryOutcomeKind.Occurred)
+        {
+            detail = GameWithAppearance(3) with
+            {
+                Injuries = new[]
+                {
+                    new MatchInjuryEvent(5, true, InjuryScene.HitByPitch, "A", "故障者", 3, 3,
+                        new InjuryDraw(InjuryType.Fracture, InjurySite.Hand, InjurySeverity.Severe, 2.0)),
+                },
+            };
+        }
+        else
+        {
+            dp.Injury = InjurySeverity.Moderate;
+            dp.InjuryType = InjuryType.Fracture;
+            dp.InjuryWeeksRemaining = 5;
+            detail = GameWithAppearance(3);
+        }
+
+        var outcome = Assert.Single(MatchInjuryLedger.Apply(detail, managerIsAway: true, new[] { dp },
+            new Xoshiro256Random(1), c));
+
+        Assert.Equal(kind, outcome.Kind);
+        Assert.Equal(InjuryModel.WeeksToFullRecovery(dp, c), outcome.WeeksRemaining);
+        Assert.True(outcome.WeeksRemaining > dp.InjuryWeeksRemaining, "下の段階の週が足されていない");
+    }
+
     [Fact]
     public void Ledger_HealthyPlayer_IsNotTouched()
     {
