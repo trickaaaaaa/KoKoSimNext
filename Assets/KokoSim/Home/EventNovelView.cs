@@ -73,19 +73,19 @@ namespace KokoSim.Unity.Home
         {
             if (_root == null) return false;
             // キューから外すのは見終わってから（<see cref="EventService.Complete"/>）＝
-            // 途中で他のタブへ移っても会話が消えず、ホームへ戻れば頭から出直す。
+            // 途中で他のタブへ移っても会話が消えず、ホームへ戻れば離れた行の続きから読める（issue #2408）。
             var next = EventService.Peek();
             if (next == null) return false;
 
             _event = next;
-            _line = 0;
+            _line = next.CurrentLine;
             _root.style.display = DisplayStyle.Flex;
             RenderLine();
             return true;
         }
 
         /// <summary>1行送る。最後の行を過ぎたら閉じ、次のイベントが残っていれば続けて開く。</summary>
-        private void Advance()
+        internal void Advance()
         {
             if (_event == null) return;
             // 3択を出している間は面のクリックで進めない（選ぶまで待つ）。選択肢のボタンの押下も
@@ -128,7 +128,7 @@ namespace KokoSim.Unity.Home
         /// <summary>
         /// 対応を選んだ（issue #945）。結束を動かして結果の会話と結果行を会話の後ろに足し、次の行（結果の会話の頭）へ進む。
         /// </summary>
-        private void Choose(KokoSim.Engine.Season.Events.EventStance stance)
+        internal void Choose(KokoSim.Engine.Season.Events.EventStance stance)
         {
             if (_event == null || !_event.AwaitingChoice) return;
             EventService.Choose(_event, stance);
@@ -176,6 +176,7 @@ namespace KokoSim.Unity.Home
 
         private void RenderLine()
         {
+            _event.CurrentLine = _line;
             var line = _event.Lines[_line];
             var narration = EventRoles.IsNarration(line.Who);
             var result = EventRoles.IsResult(line.Who);

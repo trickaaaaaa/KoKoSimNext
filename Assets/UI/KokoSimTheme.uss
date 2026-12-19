@@ -1468,7 +1468,8 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
    列幅はヘッダーとデータ行が同じトークンを参照する（横ずれの構造対策・UI-BUILD-METHOD Step 1）。
    アクセント黄はこのモーダル内で「選択中の行」と「主要CTA」の2箇所だけに絞る（UI原則②）。 */
 /* チーム状態の欄（最長「ちょっとギクシャク」≈150px・issue #2364）の分だけ、共通の --modal-lg-w（900）より20px広い。 */
-.nt-card { width: 920px; padding: 20px 24px 18px 24px; }
+/* 幅は候補リストの名前列に最長の6文字（姓3＋名3）が収まる値（issue #2407）。 */
+.nt-card { width: 950px; padding: 20px 24px 18px 24px; }
 
 .nt-hd { flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; }
 .nt-hd__t { font-size: var(--fs-page); color: var(--color-chalk); letter-spacing: 2px; }

@@ -1966,6 +1966,21 @@ screens:
       - wait: 5
       - shot: 08-lineup
 
+  # ── 主将指名の一覧で長い名前が隣の列に重ならない（issue #2407）──
+  - id: captain-long-names-2407
+    name: "1280×720 の主将指名で、最長6文字の名前が「精神」の数字に重ならない（issue #2407）"
+    size: {w: 1280, h: 720}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: NewTeamService.OpenAtGameStart()
+      - set: {RosterService.Active.0.Name: "長谷川 虎太郎", RosterService.Active.1.Name: "久保田 優斗", RosterService.Active.2.Name: "杉本 虎太郎", RosterService.Active.3.Name: "佐々木 健太郎", RosterService.Active.4.Name: "小早川 翔太郎", RosterService.Active.5.Name: "大須賀 虎太郎", RosterService.Active.6.Name: "長谷川 圭吾", RosterService.Active.7.Name: "森 翼", RosterService.Active.8.Name: "久保田 慎太郎", RosterService.Active.9.Name: "五十嵐 凛太郎"}
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-captain
+      - call: NewTeamService.Skip()
+
   # ── 経営の確認・練習プリセット・選手の能力バランス（issue #1534）──
   - id: confirm-preset-radar-1534-1280
     name: "経営の購入・年契約の確認と部費不足の無効・練習プリセットの配分と決定前の一覧・選手の能力バランスの項目名（issue #1534）"

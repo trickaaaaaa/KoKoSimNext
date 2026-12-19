@@ -113,6 +113,9 @@ namespace KokoSim.Unity.Shell
         /// 会話を飛ばせるか（赴任イベント・チュートリアル・issue #1496）。飛ばすと最後の行（選択肢があればそれ）まで進む。
         /// </summary>
         public bool Skippable;
+
+        /// <summary>いま見せている行（0基点）。会話の途中で画面を離れても、戻ったときに続きから読める（issue #2408）。</summary>
+        public int CurrentLine;
     }
 
     /// <summary>値つきの選択肢1つ（<see cref="PresentedEvent.Menu"/>）。</summary>
