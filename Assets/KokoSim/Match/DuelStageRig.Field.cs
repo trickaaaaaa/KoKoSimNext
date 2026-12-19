@@ -1979,6 +1979,11 @@ namespace KokoSim.Unity.Match
                         h = (float)eb.ScatterArrivalHeightM;
                     app = CatchApproach.Still;
                 }
+                // フェンスの跳ね返りは体の正面で捕る（issue #2395）。横へ動いて捕る収録はグラブが体の真横にあり、
+                // グラブを球（フェンス側）へ向けると体が70〜80°横を向いて、フェンスに背を向けかけた棒立ちに見えていた
+                bool caromCatch = !isThrow && !aerial && kind == FieldCatchKind.Catch && IsOutfield(who)
+                    && play.FenceHitAt is { } fenceHitAt && tc >= (float)fenceHitAt - 1e-3f;
+                if (caromCatch) app = CaromApproach(SpeedOf(play, who, tc - 0.4f));
                 int anchor;
                 bool runThroughCatch = false;
                 if (kind == FieldCatchKind.Fumble) anchor = SelectFumbleSide(play, who, tc, seg);
@@ -2097,7 +2102,7 @@ namespace KokoSim.Unity.Match
                 }
                 // 動いたまま捕るゴロ（issue #2243 の続き）: 捕る直前の収録を、走る向きと engine の速さで選び直す
                 // （横へ走りながら低く捕る収録＝足の運びが速い）。体は engine の位置のまま
-                if (!isThrow && !missBy.HasValue && !aerialCatch && kind == FieldCatchKind.Catch && !an.RootDrivenY
+                if (!isThrow && !missBy.HasValue && !aerialCatch && !caromCatch && kind == FieldCatchKind.Catch && !an.RootDrivenY
                     && (eb != null ? eb.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce : seg is RollSegment))
                 {
                     var fpM = PlaybackEvaluator.FielderAt(play, who, tc).Pos;
@@ -3035,6 +3040,28 @@ namespace KokoSim.Unity.Match
             _caromHitAt = (float)hitAt;
             _caromHitPoint = hit;
             _caromCatchAt = best;
+        }
+
+        /// <summary>跳ね返りを捕る収録の近づき方。走っていれば前へ走り込む形、止まりかけならその場で掬う形＝どちらも体の正面で捕る。</summary>
+        private static CatchApproach CaromApproach(float speedMps)
+            => speedMps >= CaromRunInMps ? CatchApproach.Forward : CatchApproach.Still;
+
+        private const float CaromRunInMps = 1.5f;
+
+        /// <summary>その野手の時刻 t の速さ[m/s]（engine の位置の差分）。</summary>
+        private static float SpeedOf(PlaybackPlay play, FieldPosition pos, float t)
+        {
+            const float h = 0.05f;
+            var a = PlaybackEvaluator.FielderAt(play, pos, t - h).Pos;
+            var b = PlaybackEvaluator.FielderAt(play, pos, t + h).Pos;
+            return new Vector2((float)(b.X - a.X), (float)(b.Y - a.Y)).magnitude / (2f * h);
+        }
+
+        /// <summary>【テスト用】跳ね返りを捕る収録で、グラブを球へ向けたとき体が球の方角から何度ずれるか（どの速さでも最大）。</summary>
+        internal static float CaromBodyOffsetDegForTest(float speedMps)
+        {
+            var an = FieldCatchAnchors[SelectFieldCatch(CatchHeightFor(BallSegmentKind.Roll), CaromApproach(speedMps))];
+            return Mathf.Abs(Mathf.Atan2(an.GloveX, an.GloveZ) * Mathf.Rad2Deg);
         }
 
         /// <summary>

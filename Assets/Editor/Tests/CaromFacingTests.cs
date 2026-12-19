@@ -23,6 +23,12 @@ namespace KokoSim.EditorTests
         public void OutsideTheWindow_LeavesTheFacingAlone(float t)
             => Assert.IsFalse(DuelStageRig.TryCaromWatchYaw(4f, Hit, 5f, new PlaybackVec(0, 112), t, out _));
 
+        /// <summary>捕る収録はグラブが体の正面にある＝グラブを球へ向けても体がフェンス側を向いたまま（横へ動く収録は約72°ずれる）。</summary>
+        [TestCase(0f)]
+        [TestCase(5f)]
+        public void CatchClip_KeepsTheBodyTowardTheBall(float speedMps)
+            => Assert.Less(DuelStageRig.CaromBodyOffsetDegForTest(speedMps), 30f);
+
         [Test]
         public void StandingAtTheHitPoint_StillFacesAwayFromHome()
         {
