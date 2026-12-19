@@ -27,6 +27,13 @@ namespace KokoSim.Unity.Match.Telops
             int homeRuns, int awayRuns)
             => anyHalfShown && !shownIsTop && shownInning >= regulationInnings && homeRuns > awayRuns;
 
+        /// <summary>
+        /// 高速で進んだ先（最後に打席が済んだ半回）が、画面に最後に映した半回より後か。後なら攻守交代の見出しはそちらで作る
+        /// （issue #2419）。入ってすぐ戻したときは、最後の打席が前の半回のことがある＝戻さない。
+        /// </summary>
+        public static bool IsLaterHalf(int inning, bool isTop, int shownInning, bool shownIsTop)
+            => inning > shownInning || (inning == shownInning && shownIsTop && !isTop);
+
         /// <summary>終局でサヨナラのテロップを予約するか。委任（場面を出さない）・高速・器なしでは出さない。</summary>
         public static bool ShouldQueueSayonara(bool allowWalkoffScene, bool fastMode, bool hasView, bool isWalkoff)
             => allowWalkoffScene && !fastMode && hasView && isWalkoff;

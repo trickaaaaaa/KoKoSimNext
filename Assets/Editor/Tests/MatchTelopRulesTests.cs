@@ -6,6 +6,16 @@ namespace KokoSim.EditorTests
     /// <summary>試合テロップを出すか・いつ出すかの判定（MatchLiveController から切り出した純関数）。</summary>
     public class MatchTelopRulesTests
     {
+        // ── 高速から戻したときの攻守交代の見出し（issue #2419） ──
+
+        [TestCase(1, false, 1, true, true, TestName = "LaterHalf_BottomAfterTop")]
+        [TestCase(2, true, 1, false, true, TestName = "LaterHalf_NextInning")]
+        [TestCase(3, true, 3, true, false, TestName = "LaterHalf_SameHalf")]
+        [TestCase(1, true, 1, false, false, TestName = "LaterHalf_EarlierHalfOfSameInning")]
+        [TestCase(1, false, 2, true, false, TestName = "LaterHalf_PreviousInning")]
+        public void LaterHalf(int inning, bool isTop, int shownInning, bool shownIsTop, bool expected)
+            => Assert.AreEqual(expected, MatchTelopRules.IsLaterHalf(inning, isTop, shownInning, shownIsTop));
+
         // ── タイブレーク ──
 
         private static bool TieBreak(bool alreadyShown = false, bool capture = false, bool fast = false,

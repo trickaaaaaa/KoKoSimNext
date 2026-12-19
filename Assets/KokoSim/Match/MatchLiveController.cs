@@ -4715,11 +4715,24 @@ namespace KokoSim.Unity.Match
             _prog.AdvanceUntilInningEnd();
             DrainSubstitutionEvents();   // 高速中の交代は実況履歴の1行だけ（止めない。issue #920）
             if (_prog.IsFinished) { EndGame(_prog.BuildResult()); return; }
+            SyncShownHalfToFastMode();
             // 球数制限で投手交代待ちになった＝早送り中でも必ず一旦止めてプレイヤーに選ばせる。
             // 高速試合モードを解いて通常速度へ戻すと、直後の AdvanceToNextWindow が窓を開き直す
             // 過程で AwaitingForcedPitcherChange を検知し、交代パネルが自動的に開く。
             if (_prog.PendingForcedPitcherChange) { SetFastMode(false); return; }
             PostFastModeBoard();
+        }
+
+        /// <summary>
+        /// 「画面に最後に映した半回」を高速で進んだ先へ合わせる。合わせないと、通常の速度へ戻したときの攻守交代の見出しが
+        /// 高速に入る前の回になる（issue #2419）。
+        /// </summary>
+        private void SyncShownHalfToFastMode()
+        {
+            if (_prog?.Current is not { } last
+                || !KokoSim.Unity.Match.Telops.MatchTelopRules.IsLaterHalf(last.Inning, last.IsTop, _shownInning, _shownIsTop)) return;
+            _shownInning = last.Inning;
+            _shownIsTop = last.IsTop;
         }
 
         /// <summary>
@@ -6183,6 +6196,7 @@ namespace KokoSim.Unity.Match
         {
             if (!_fastMode || _prog == null) return;
             for (var i = 0; i < halves && !_prog.IsFinished; i++) _prog.AdvanceUntilInningEnd();
+            SyncShownHalfToFastMode();
             PostFastModeBoard();
         }
 

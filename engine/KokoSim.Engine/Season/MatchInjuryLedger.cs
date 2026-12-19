@@ -4,7 +4,10 @@ using KokoSim.Engine.Players;
 
 namespace KokoSim.Engine.Season;
 
-/// <summary>試合後の怪我処理1件ぶんの結果（通知フィード表示用）。</summary>
+/// <summary>
+/// 試合後の怪我処理1件ぶんの結果（通知フィード表示用）。<paramref name="WeeksRemaining"/> は完治までの週数
+/// （<see cref="InjuryModel.WeeksToFullRecovery"/>）＝故障者の欄と同じ数え方。今の段階だけの残りではない（issue #2420）。
+/// </summary>
 public sealed record MatchInjuryOutcome(
     int PlayerId,
     string PlayerName,
@@ -60,7 +63,7 @@ public static class MatchInjuryLedger
             var worsened = InjuryModel.PlayThrough(dp, rng, c, catalog);
             outcomes.Add(new MatchInjuryOutcome(dp.Id, dp.Name,
                 worsened ? MatchInjuryOutcomeKind.Worsened : MatchInjuryOutcomeKind.Delayed,
-                dp.InjuryType, dp.InjurySite, dp.Injury, dp.InjuryWeeksRemaining));
+                dp.InjuryType, dp.InjurySite, dp.Injury, InjuryModel.WeeksToFullRecovery(dp, c, catalog)));
         }
 
         // ② 試合中の受傷。自校選手（SourceId あり）のみ。同じ選手に複数回起きたら重い方を残す。
@@ -72,7 +75,7 @@ public static class MatchInjuryLedger
             if (dp.Injury >= diagnosis.Severity && dp.Injury != InjurySeverity.None) continue;
             InjuryModel.Apply(dp, diagnosis);
             outcomes.Add(new MatchInjuryOutcome(dp.Id, dp.Name, MatchInjuryOutcomeKind.Occurred,
-                dp.InjuryType, dp.InjurySite, dp.Injury, dp.InjuryWeeksRemaining));
+                dp.InjuryType, dp.InjurySite, dp.Injury, InjuryModel.WeeksToFullRecovery(dp, c, catalog)));
         }
 
         return outcomes;

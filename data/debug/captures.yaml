@@ -1738,6 +1738,15 @@ captures:
     window_calls: [shot, EnterFastModeForCapture, wait(0.5), shot, FastTickForCapture(7), wait(0.5), shot, ExitFastModeForCapture]
     window_after: 6
 
+  - id: fast-mode-break-caption-2419
+    name: "高速から通常の速度へ戻したとき、攻守交代の見出しが直前に終わった半回（2回裏 終了 など）になる。入る前の回ではない（issue #2419）"
+    scenario: steal-sign-lab
+    manager: away
+    size: {w: 1600, h: 900}
+    duel_view: true
+    view: panel
+    window_calls: [shot, EnterFastModeForCapture, FastTickForCapture(2), wait(0.5), shot, ExitFastModeForCapture, wait(0.3), shot]
+
   - id: fast-mode-long-names-2412
     name: "高速試合モード: 両校とも長い校名でも、勝率の％がバーに隠れない（1600×900＝ブラウザ版 1280×720 と同じ割り付け・issue #2412）"
     scenario: steal-sign-lab
