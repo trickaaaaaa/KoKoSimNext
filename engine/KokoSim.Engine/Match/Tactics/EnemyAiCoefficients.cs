@@ -31,7 +31,7 @@ public sealed record EnemyAiCoefficients
     public int SqueezeMinTier { get; init; } = 5;      // B: 上級
     public int HitAndRunMinTier { get; init; } = 5;    // B: 上級
     public int DepthMinTier { get; init; } = 2;        // E: 守備位置調整
-    public int BuntShiftMinTier { get; init; } = 5;    // B: 守備シフト
+    public int BuntShiftMinTier { get; init; } = 0;    // G: バントシフトは全ティア（issue #2388。敷かないと一塁手・三塁手がバントに届かない）
     public int AdvancedPolicyMinTier { get; init; } = 2; // E: カウント別配球（低め徹底/制球重視）
     public int InsidePolicyMinTier { get; init; } = 5; // B: 内角・釣り球
     public int GearMinTier { get; init; } = 4;         // C: ギアの先読み運用
@@ -73,7 +73,6 @@ public sealed record EnemyAiCoefficients
     public double PowerSqueezeFactor { get; init; } = 0.40;
     // 守り勝つ野球
     public double DefensiveBuntFactor { get; init; } = 1.4;
-    public double DefensiveShiftFactor { get; init; } = 1.4;
     public int DefensiveCoastLeadEarlier { get; init; } = 1;   // 早めに流す（温存）
     public int DefensiveSubInningEarlier { get; init; } = 1;   // 守備固めを早める（守り勝つ）
     // 機動力野球: 代走を早めに使う

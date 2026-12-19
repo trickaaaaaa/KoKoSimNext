@@ -439,7 +439,7 @@ public sealed class TacticsTests
         {
             var before = normal.First(f => f.Position == pos).Location;
             var after = adjusted.First(f => f.Position == pos).Location;
-            // シフトの前進は 0.85（issue #2304: バントのときはさらに bunt_corner_charge_factor で前詰めするので重ねて効きすぎない値）。
+            // 投球の前に約24m（標準×0.78）へ出る（issue #2388）。バントのときは構えを見てさらに走れる距離だけ詰める。
             Assert.True(after.Z < before.Z * 0.9, $"{pos} がチャージしていない");
         }
     }

@@ -820,7 +820,8 @@ baserunning:
   # 処理 投手31〜34/捕手12〜13/一塁32〜33/三塁21〜23%・犠打成功76/封殺4〜6/内野安打6%（目安70-80/5-10/5-10）・絵の上で走力を超える処理0%。
   # シフトを半分含む（Balance 既定）: 犠打成功73/封殺6/内野安打7%。
   bunt_pitcher_charge_factor: 0.9            # 投手の走り出し（フォロースルーの前進。マウンド×0.9）。issue #2304: 0.25→0.9
-  bunt_corner_charge_factor: 0.58            # 一塁手・三塁手がバントの構えを見て前へ詰める係数（守備位置×0.58＝本塁から約18m）。issue #2304 で新設
+  bunt_corner_charge_target_m: 18.1          # 一塁手・三塁手がバントの構えを見て前へ詰める目標（本塁からの距離）。issue #2304 の「定位置×0.58」を距離に直した（issue #2388）
+  bunt_corner_charge_max_run_m: 6.0          # 構えを見てから当たるまでに前へ出られる距離の上限[m]（足が遅ければ走力×0.85秒まで）。issue #2388
   bunt_catcher_fielding_reaction_penalty_seconds: 0.72 # 捕手がしゃがみから反応する追加遅延[s]。issue #2304: 0.30→0.72（捕手の処理を2割弱へ）
   bunt_barehand_penalty_seconds: 0.12         # 素手で処理する手間[s]（捕ってから送球に移れるまで）。issue #2304: 0.50→0.12
   bunt_force_out_lead_runner_safe_threshold: 0.35      # 前の走者を狙う判断のしきい値（オーナー決定2026-11-17）
@@ -1419,7 +1420,7 @@ tactics:
   # 内野深さ×ゴロ×本塁（G1, 設計書12 §4/§5）は深さで本塁プレーの有無を分岐（前進=勝負/後退=献上/通常=テーブル）。
   # 送りバイアスは baserunning.home_grounder_start_delay_seconds で調整。
   # 守備指示判断
-  bunt_shift_prob: 0.50
+  bunt_shift_prob: 1.0               # 送りバントが見込める場面では必ず敷く（issue #2388・2026-12-19 オーナー決定。以前は0.50）
   infield_in_from_inning: 8
   infield_in_max_lead: 1
   outfield_deep_min_power: 72
@@ -1488,7 +1489,7 @@ tactics:
   infield_deep_factor: 1.12
   outfield_in_factor: 0.88
   outfield_deep_factor: 1.05   # issue #976 追補（オーナー決定 ②）: 1.10→1.05
-  bunt_shift_corner_charge_factor: 0.85   # issue #2304: 0.60→0.85。バントでは一塁・三塁がさらに前詰め（baserunning.bunt_corner_charge_factor）するので、重ねて効きすぎない値（シフトの方が守備に少し有利のまま）
+  bunt_shift_corner_charge_factor: 0.78   # 投球の前に立つ深さ（約24m）。構えを見てからの前詰め（baserunning.bunt_corner_charge_max_run_m）で約18mに届く。issue #2388: 0.85→0.78
   # 走者状況の初期守備位置（issue #2122・設計書09 §2.1 追補）: AlignmentTactics の後に RunnerAlignment が重ねる
   first_base_hold_foul_offset_m: 1.0   # 一塁手がベースに付く位置: 塁からファウル線側へのオフセット[m]
   first_base_hold_home_offset_m: 0.3   # 同: 塁から本塁寄りへのオフセット[m]
@@ -1569,7 +1570,7 @@ enemy_ai:
   squeeze_min_tier: 5               # B: 上級
   hit_and_run_min_tier: 5           # B: 上級
   depth_min_tier: 2                 # E: 守備位置調整
-  bunt_shift_min_tier: 5            # B: 守備シフト
+  bunt_shift_min_tier: 0            # G: バントシフトは全ティア（issue #2388）
   advanced_policy_min_tier: 2       # E: カウント別配球
   inside_policy_min_tier: 5         # B: 内角・釣り球
   gear_min_tier: 4                  # C: ギア先読み
@@ -1593,7 +1594,6 @@ enemy_ai:
   power_take_factor: 1.5
   power_squeeze_factor: 0.40
   defensive_bunt_factor: 1.4
-  defensive_shift_factor: 1.4
   defensive_coast_lead_earlier: 1
   defensive_sub_inning_earlier: 1        # 守り勝つ: 守備固めを早める
   small_ball_pinch_run_inning_earlier: 1 # 機動力: 代走を早める

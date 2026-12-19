@@ -1318,7 +1318,8 @@ public static class CoefficientsLoader
         public double BuntLaunchFirstBaseLineBase { get; set; } = D.BuntLaunchFirstBaseLineBase;
         public double BuntLaunchLeftBatterFirstBaseLineBonus { get; set; } = D.BuntLaunchLeftBatterFirstBaseLineBonus;
         public double BuntPitcherChargeFactor { get; set; } = D.BuntPitcherChargeFactor;
-        public double BuntCornerChargeFactor { get; set; } = D.BuntCornerChargeFactor;
+        public double BuntCornerChargeTargetM { get; set; } = D.BuntCornerChargeTargetM;
+        public double BuntCornerChargeMaxRunM { get; set; } = D.BuntCornerChargeMaxRunM;
         public double SqueezeHomeSuccessBias { get; set; } = D.SqueezeHomeSuccessBias;
         public double BuntCatcherFieldingReactionPenaltySeconds { get; set; } = D.BuntCatcherFieldingReactionPenaltySeconds;
         public double BuntBarehandPenaltySeconds { get; set; } = D.BuntBarehandPenaltySeconds;
@@ -1541,7 +1542,8 @@ public static class CoefficientsLoader
             BuntLaunchFirstBaseLineBase = BuntLaunchFirstBaseLineBase,
             BuntLaunchLeftBatterFirstBaseLineBonus = BuntLaunchLeftBatterFirstBaseLineBonus,
             BuntPitcherChargeFactor = BuntPitcherChargeFactor,
-            BuntCornerChargeFactor = BuntCornerChargeFactor,
+            BuntCornerChargeTargetM = BuntCornerChargeTargetM,
+            BuntCornerChargeMaxRunM = BuntCornerChargeMaxRunM,
             SqueezeHomeSuccessBias = SqueezeHomeSuccessBias,
             BuntCatcherFieldingReactionPenaltySeconds = BuntCatcherFieldingReactionPenaltySeconds,
             BuntBarehandPenaltySeconds = BuntBarehandPenaltySeconds,
@@ -3294,7 +3296,6 @@ public static class CoefficientsLoader
         public double PowerTakeFactor { get; set; } = D.PowerTakeFactor;
         public double PowerSqueezeFactor { get; set; } = D.PowerSqueezeFactor;
         public double DefensiveBuntFactor { get; set; } = D.DefensiveBuntFactor;
-        public double DefensiveShiftFactor { get; set; } = D.DefensiveShiftFactor;
         public int DefensiveCoastLeadEarlier { get; set; } = D.DefensiveCoastLeadEarlier;
         public int DefensiveSubInningEarlier { get; set; } = D.DefensiveSubInningEarlier;
         public int SmallBallPinchRunInningEarlier { get; set; } = D.SmallBallPinchRunInningEarlier;
@@ -3419,7 +3420,6 @@ public static class CoefficientsLoader
             PowerTakeFactor = PowerTakeFactor,
             PowerSqueezeFactor = PowerSqueezeFactor,
             DefensiveBuntFactor = DefensiveBuntFactor,
-            DefensiveShiftFactor = DefensiveShiftFactor,
             DefensiveCoastLeadEarlier = DefensiveCoastLeadEarlier,
             DefensiveSubInningEarlier = DefensiveSubInningEarlier,
             SmallBallPinchRunInningEarlier = SmallBallPinchRunInningEarlier,

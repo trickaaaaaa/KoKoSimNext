@@ -246,15 +246,30 @@ public static class BuntResolver
 
     /// <summary>
     /// バントのときに野手が走り出す位置（issue #2304）。投手はフォロースルーで前へ出たぶん（<see cref="BaserunningCoefficients.BuntPitcherChargeFactor"/>
-    /// ＝マウンドの約1.8m前）、一塁手・三塁手はバントの構えを見て前へ詰めたぶん（<see cref="BaserunningCoefficients.BuntCornerChargeFactor"/>）。
-    /// 到達レースと絵（<see cref="Timeline.TimelineBuilder.BuildBunt"/> の野手の初期位置）が同じこの位置を使う＝絵の上で走力を超えない。
+    /// ＝マウンドの約1.8m前）、一塁手・三塁手はバントの構えを見て前へ詰めたぶん。
+    /// 一塁手・三塁手は「本塁から <see cref="BaserunningCoefficients.BuntCornerChargeTargetM"/> の位置」を目標に、
+    /// 当たる瞬間までに走れる距離（<see cref="BaserunningCoefficients.BuntCornerChargeMaxRunM"/>。足が遅ければ走力×接触までの秒）だけ
+    /// 本塁へ向かって詰める（issue #2388）。いまの位置が目標より前なら動かない。
+    /// 引数の <paramref name="f"/> は対決ビューの配置（走者・守備指示を重ねたあと）＝この位置から前へ出る。
+    /// 到達レースと絵（<see cref="Timeline.TimelineBuilder.BuildBunt"/> の接触までの前詰め）が同じこの位置を使う＝絵の上で走力を超えない。
     /// </summary>
-    internal static Vector3D ChargedStart(Fielder f, BaserunningCoefficients c) => f.Position switch
+    internal static Vector3D ChargedStart(Fielder f, BaserunningCoefficients c)
     {
-        FieldPosition.Pitcher => f.Location * c.BuntPitcherChargeFactor,
-        FieldPosition.FirstBase or FieldPosition.ThirdBase => f.Location * c.BuntCornerChargeFactor,
-        _ => f.Location,
-    };
+        switch (f.Position)
+        {
+            case FieldPosition.Pitcher:
+                return f.Location * c.BuntPitcherChargeFactor;
+            case FieldPosition.FirstBase:
+            case FieldPosition.ThirdBase:
+                var len = f.Location.Length;
+                if (len <= 1e-9) return f.Location;
+                var run = Math.Min(c.BuntCornerChargeMaxRunM, f.Attributes.SprintSpeedMps * Timeline.TimelineBuilder.ContactAt);
+                var target = Math.Min(len, Math.Max(c.BuntCornerChargeTargetM, len - run));
+                return f.Location * (target / len);
+            default:
+                return f.Location;
+        }
+    }
 
     /// <summary>投手のフォロースルー復帰／捕手のしゃがみからの反応遅延（issue #1092）。それ以外の役割は0。</summary>
     private static double RolePenaltySeconds(FieldPosition role, FieldingCoefficients fieldingCoeff, BaserunningCoefficients c)

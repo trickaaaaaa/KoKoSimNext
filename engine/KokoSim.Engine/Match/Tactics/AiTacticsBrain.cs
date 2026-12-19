@@ -564,7 +564,6 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
             SchoolStyle.DefensiveMinded => b with
             {
                 SacBuntProb = Clamp01(b.SacBuntProb * ai.DefensiveBuntFactor),
-                BuntShiftProb = Clamp01(b.BuntShiftProb * ai.DefensiveShiftFactor),
                 GearCoastMinLead = System.Math.Max(1, b.GearCoastMinLead - ai.DefensiveCoastLeadEarlier),
                 DefensiveSubFromInning = System.Math.Max(1, b.DefensiveSubFromInning - ai.DefensiveSubInningEarlier),
             },

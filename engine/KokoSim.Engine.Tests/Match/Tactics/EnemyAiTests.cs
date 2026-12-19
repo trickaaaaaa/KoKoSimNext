@@ -156,14 +156,13 @@ public sealed class EnemyAiTests
     }
 
     [Fact]
-    public void Tier_LowTier_DefenseHasNoShiftOrGear()
+    public void Tier_LowTier_DefenseHasNoGear()
     {
         var low = new AiTacticsBrain(new AiProfile(90, TierRank: 1, SchoolStyle.DefensiveMinded), baserunning: Br, aiCoeff: Ai);
         var s = Sit(inning: 9, outs: 0, first: P(), diff: -6, batter: P(power: 40, bunt: 60));
         for (ulong i = 0; i < 200; i++)
         {
             var d = low.CallDefense(s, new Xoshiro256Random(i));
-            Assert.False(d.BuntShift);                 // シフトは上級のみ
             Assert.Equal(PitcherGear.Normal, d.Gear);  // ギア先読みは C 以上
         }
     }
@@ -270,20 +269,25 @@ public sealed class EnemyAiTests
             "強打・待球はバントが少ないはず");
     }
 
+    /// <summary>
+    /// 送りバントが見込める場面のバントシフトは、どのティアの学校も敷く（issue #2388）。采配の能力が低い学校は
+    /// 好機を逃す（<see cref="AiTacticsBrain.CallDefense"/> の能力値ミス）ぶんだけ敷き忘れる。
+    /// </summary>
     [Fact]
-    public void Style_DefensiveMinded_ShiftsMoreThanStandard()
+    public void EveryTier_SetsTheBuntShift_WhenABuntIsLikely()
     {
-        int Shifts(SchoolStyle style)
+        int Shifts(int tacticalSense, int tier)
         {
-            var brain = new AiTacticsBrain(new AiProfile(90, 7, style), baserunning: Br, aiCoeff: Ai);
+            var brain = new AiTacticsBrain(new AiProfile(tacticalSense, tier, SchoolStyle.Standard), baserunning: Br, aiCoeff: Ai);
             var s = Sit(inning: 8, outs: 0, first: P(), batter: P(power: 40, bunt: 60));
             var n = 0;
             for (ulong i = 0; i < 600; i++)
                 if (brain.CallDefense(s, new Xoshiro256Random(i)).BuntShift) n++;
             return n;
         }
-        Assert.True(Shifts(SchoolStyle.DefensiveMinded) > Shifts(SchoolStyle.Standard),
-            "守り勝つ野球はバントシフトが多いはず");
+        for (var tier = 0; tier <= 7; tier++)
+            Assert.True(Shifts(90, tier) > 400, $"tier={tier}: {Shifts(90, tier)}/600");
+        Assert.True(Shifts(10, 0) < Shifts(90, 0), "采配の能力が低い学校は敷き忘れが多いはず");
     }
 
     // ===== ① 能力値層: 低采配能力ほど正着を外す（弱くても時々good play） =====
