@@ -2410,9 +2410,10 @@
     margin-top: var(--sp-4);
     flex-shrink: 0;
 }
-.fm-wp__pct { width: 200px; flex-shrink: 0; font-size: var(--fs-body); color: var(--sb-ink-1); white-space: nowrap; }
-.fm-wp__pct--away { -unity-text-align: middle-left; }
-.fm-wp__pct--home { -unity-text-align: middle-right; }
+/* 幅は下限だけ決める＝長い校名でも％まで収まり、その分バーが縮む（issue #2412）。 */
+.fm-wp__pct { min-width: 200px; flex-shrink: 0; font-size: var(--fs-body); color: var(--sb-ink-1); white-space: nowrap; }
+.fm-wp__pct--away { -unity-text-align: middle-left; padding-right: var(--sp-3); }
+.fm-wp__pct--home { -unity-text-align: middle-right; padding-left: var(--sp-3); }
 .fm-wp__bar { flex-grow: 1; flex-direction: row; height: 20px; background-color: var(--sb-cell-bg); }
 .fm-wp__seg { height: 100%; flex-basis: 0; }
 .fm-wp__seg--away { background-color: var(--sb-call-strike); }

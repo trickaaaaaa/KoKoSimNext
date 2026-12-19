@@ -1728,6 +1728,16 @@ captures:
     view: panel
     window_calls: [EnterFastModeForCapture, wait(0.5), shot, FastTickForCapture(3), wait(0.5), shot, FastTickForCapture(4), wait(0.5), shot]
 
+  - id: fast-mode-long-names-2412
+    name: "高速試合モード: 両校とも長い校名でも、勝率の％がバーに隠れない（1600×900＝ブラウザ版 1280×720 と同じ割り付け・issue #2412）"
+    scenario: steal-sign-lab
+    manager: away
+    teams: {away: "崇文産大付属高校", home: "知床南陽商工大付属高校"}
+    size: {w: 1600, h: 900}
+    duel_view: true
+    view: panel
+    window_calls: [EnterFastModeForCapture, wait(0.5), shot, FastTickForCapture(7), wait(0.5), shot]
+
   # ── 縦縞ユニフォームが体の側面でよれないか（issue #1851）。配色 4・33 は縦縞の学校。対決ビュー（打者・投手）と守備ビュー（野手・走者）。
   # 先に メニュー「KokoSim/Duel/選手の顔と領域を作り直す」で焼き直してから撮る（焼きが古いと直しが絵に出ない）。体だけの寄りは「KokoSim/Duel/縦縞の寄りを撮る」
   - id: stripes-duel-1851
