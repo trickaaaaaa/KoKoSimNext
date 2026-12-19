@@ -91,6 +91,10 @@ namespace KokoSim.Unity.Shell
         public static bool SeedExemptionOf(int prefectureId)
             => Rules.TryGetValue(prefectureId, out var r) && r.SeedExemption;
 
+        /// <summary>秋季県大会へ推薦する夏の代表校の数（<see cref="SummerSeedRecommendation.CountOf"/>）。夏に東西へ割れる東京は2校。</summary>
+        public static int SummerSeedCountOf(int prefectureId)
+            => SummerSeedRecommendation.CountOf(SeedExemptionOf(prefectureId), SummerRegions.NewGameSplitNames(prefectureId).Count > 0);
+
         /// <summary>その県の地区数（0＝地区なし・1＝地区が1つだけの県＝新規開始画面に地区欄を出さない）。東京だけ SummerRegions 側の2択を優先する。
         /// 新規開始画面の地区選択欄向け＝秋季大会の地区予選判定には <see cref="AutumnDistrictsOf"/>、春季には
         /// <see cref="SpringDistrictsOf"/> を使うこと（東京はここで2を返すが、秋季は分割されない＝地区予選を開いてはいけない）。</summary>

@@ -48,6 +48,7 @@ public sealed class SpringRegionalEngineTests
             Assert.Equal(expected.HostPrefectureBonus, actual.HostPrefectureBonus);
             Assert.Equal(expected.HostBonusBerths, actual.HostBonusBerths);
             Assert.Equal(expected.HostByYear, actual.HostByYear);
+            Assert.Equal(expected.HostRotation, actual.HostRotation);
             Assert.Equal(expected.FixedBerths, actual.FixedBerths);
             Assert.Equal(expected.BerthsPerPref, actual.BerthsPerPref);
             Assert.Equal(expected.OddYearBerths, actual.OddYearBerths);

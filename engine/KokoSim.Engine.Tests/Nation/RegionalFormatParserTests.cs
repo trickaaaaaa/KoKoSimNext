@@ -233,3 +233,61 @@ public sealed class RegionalFormatHostRotationTests
         Assert.Equal(fmt.BerthsPerPref.Count, hosts);
     }
 }
+
+/// <summary>開催県の巡回順 <c>host_rotation:</c>（issue #2382）。春の関東は東京が出場するが開催しない。</summary>
+public sealed class RegionalFormatHostRotationOrderTests
+{
+    private static RegionalFormatSet LoadSpring() => RegionalFormatParser.Parse(System.IO.File.ReadAllText(
+        Balance.BalanceRegressionTests.FindDataFile("spring-regional-tournaments.yaml")));
+
+    private static RegionalFormatSet LoadAutumn() => RegionalFormatParser.Parse(System.IO.File.ReadAllText(
+        Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml")));
+
+    [Fact]
+    public void Parse_HostRotation_ReadsTheOrderedList()
+    {
+        const string yaml = @"
+regions:
+  - region: kanto
+    berths_per_pref: { ibaraki: 2, tochigi: 2, gunma: 2 }
+    host_by_year: { 2026: ibaraki }
+    host_rotation: [gunma, ibaraki, tochigi]
+  - region: tohoku
+    berths_per_pref: { aomori: 2 }
+";
+        var set = RegionalFormatParser.Parse(yaml);
+        Assert.Equal(new[] { "gunma", "ibaraki", "tochigi" }, set.ForRegion("kanto")!.HostRotation);
+        Assert.Empty(set.ForRegion("tohoku")!.HostRotation);   // 次の地区へ持ち越さない
+        Assert.Equal("tochigi", set.ForRegion("kanto")!.HostFor(2027));
+        Assert.Equal("gunma", set.ForRegion("kanto")!.HostFor(2028));
+    }
+
+    [Fact]
+    public void SpringKanto_RotatesTheSevenHostingPrefectures_NeverTokyo()
+    {
+        var kanto = LoadSpring().ForRegion("kanto")!;
+        Assert.Contains("tokyo", kanto.BerthsPerPref.Keys);   // 出場はする
+        Assert.Equal("chiba", kanto.HostFor(2026));
+        var expected = new[] { "saitama", "yamanashi", "tochigi", "kanagawa", "gunma", "ibaraki", "chiba" };
+        for (var i = 0; i < expected.Length; i++) Assert.Equal(expected[i], kanto.HostFor(2027 + i));
+        for (var year = 2020; year <= 2080; year++) Assert.NotEqual("tokyo", kanto.HostFor(year));
+    }
+
+    [Theory]
+    [InlineData("spring")]
+    [InlineData("autumn")]
+    public void EveryRegion_HostsOnlyPrefecturesThatSendTeams(string season)
+    {
+        var set = season == "spring" ? LoadSpring() : LoadAutumn();
+        foreach (var region in set.Regions.Where(r => !r.SinglePrefecture && r.HostByYear.Count > 0))
+        {
+            var members = region.MemberPrefectures();
+            var sending = members.Where(p => region.FixedBerths.ContainsKey(p) || region.BerthsPerPref.ContainsKey(p)
+                || region.OddYearBerths?.ContainsKey(p) == true || region.EvenYearBerths?.ContainsKey(p) == true
+                || region.Playoff?.BerthsPerPref.ContainsKey(p) == true).ToList();
+            foreach (var p in region.HostRotation) Assert.Contains(p, sending);
+            for (var year = 2020; year <= 2080; year++)
+                Assert.True(sending.Contains(region.HostFor(year)!), $"{season} {region.Region} {year}: {region.HostFor(year)}");
+        }
+    }
+}
