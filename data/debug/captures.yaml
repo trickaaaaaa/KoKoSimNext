@@ -1728,6 +1728,16 @@ captures:
     view: panel
     window_calls: [EnterFastModeForCapture, wait(0.5), shot, FastTickForCapture(3), wait(0.5), shot, FastTickForCapture(4), wait(0.5), shot]
 
+  - id: fast-mode-no-count-2416
+    name: "高速試合モード: カウント・塁の走者・小ダイヤが出ない。通常の速度へ戻すと今の打席の値で出る（入る前→高速→7半回あと、03-after＝戻したあと・issue #2416）"
+    scenario: steal-sign-lab
+    manager: away
+    size: {w: 1600, h: 900}
+    duel_view: true
+    view: panel
+    window_calls: [shot, EnterFastModeForCapture, wait(0.5), shot, FastTickForCapture(7), wait(0.5), shot, ExitFastModeForCapture]
+    window_after: 6
+
   - id: fast-mode-long-names-2412
     name: "高速試合モード: 両校とも長い校名でも、勝率の％がバーに隠れない（1600×900＝ブラウザ版 1280×720 と同じ割り付け・issue #2412）"
     scenario: steal-sign-lab

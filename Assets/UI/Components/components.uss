@@ -2576,6 +2576,8 @@
 .sbug-base--second { top: -7px; left: -7px; }
 .sbug-base--first { top: -7px; right: -7px; }
 .sbug-base--third { bottom: -7px; left: -7px; }
+/* 高速試合モード: 回と得点だけにする（半イニング単位で進むので、出せるカウントと走者が無い。issue #2416）。 */
+.sbug--score-only .sbug-lamps, .sbug--score-only .sbug-sep, .sbug--score-only .sbug-base { display: none; }
 
 /* 回表示は菱形の上。地色を敷いて罫を文字の下で抜く（USS に文字の縁取りは無い）。 */
 .sbug-inning {

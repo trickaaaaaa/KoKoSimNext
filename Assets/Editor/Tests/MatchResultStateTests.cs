@@ -97,6 +97,14 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(("北都", "北山"), MatchResultState.SchoolMarks("北都大付属", "北山商"));
         }
 
+        // 頭の2文字まで同じ学校どうし（同じ市の高校）は校名で区別する（issue #2417）。
+        [Test]
+        public void SchoolMarks_UseWholeNameWhenTwoCharactersCollide()
+        {
+            Assert.AreEqual(("旭川東", "旭川中央"), MatchResultState.SchoolMarks("旭川東高校", "旭川中央高校"));
+            Assert.AreEqual(("旭川", "旭川東"), MatchResultState.SchoolMarks("旭川高校", "旭川東高校"));
+        }
+
         [Test]
         public void Substitutes_SitUnderReplacedPlayer_InBothBattingAndPaRows()
         {
@@ -236,7 +244,8 @@ namespace KokoSim.EditorTests
                 new PlayLogEntry(4, false, "代打　一郎", PlateAppearanceResult.InPlayOut, 1, BatterOrder: 1, IsSacFly: true, OutsThisPa: 1),
             };
             var result = Game(home: home, log: log);
-            var direct = MatchResultState.Build(result, managerIsAway: false, "北都大付属", "桜丘");
+            // 古い記録の自校名は「高校」の無い幹のまま＝描くときに「〜高校」へ揃える（issue #2348）。
+            var direct = MatchResultState.Build(result, managerIsAway: false, "北都大付属", "桜丘高校");
 
             var record = MatchRecordFactory.From(result, new MatchRecord { ManagerIsAway = false, OwnName = "桜丘", OpponentName = "北都大付属" });
             var state = new SaveState();

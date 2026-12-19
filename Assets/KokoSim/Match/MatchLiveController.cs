@@ -4647,6 +4647,8 @@ namespace KokoSim.Unity.Match
             _fastMode = on;
             _fastModeClock = 0;
             if (_fastModeBoard != null) _fastModeBoard.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            // 半イニング単位で進む間は「今の打席」が無い＝カウントと塁の走者は出さない（入る前の値が残って見えるため。issue #2416）。
+            _root?.Q<VisualElement>("sbug-root")?.EnableInClassList("sbug--score-only", on);
             var tacticsHost = _root?.Q<VisualElement>("tactics-host");
             if (tacticsHost != null) tacticsHost.style.display = on ? DisplayStyle.None : DisplayStyle.Flex;
             if (on)
@@ -4669,6 +4671,7 @@ namespace KokoSim.Unity.Match
                 _duelRig?.EndWalkoffScene();
                 _duelRig?.EndDuelThrow();   // 盗塁の送球を対決ビューで見せている最中（守備ビューへ渡す前）に入った場合
                 EndFieldPlay();
+                RefreshMiniDiamond();   // 高速中の Update はここまで回らない＝打球の途中で入ると小ダイヤが残る（issue #2416）
                 // 打席途中の再生状態も戻す。残すと戻った後の次の打席が前の打席の盗塁等を再生する。
                 ClearMidPaPlayState();
                 _view.HideJudgement();
@@ -4722,7 +4725,7 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// 大型スコアボード＋左右スタメン列（現打者ハイライト）を今の進行状況へ更新する。BSO/塁は
         /// <see cref="MatchProgression.CurrentAtBat"/> が信頼できる区間（1球進行の窓）でしか安全に読めない
-        /// （<see cref="SetFastMode"/> の罠コメント参照）ため、高速モード中は更新しない＝入る前の値のまま残る。
+        /// （<see cref="SetFastMode"/> の罠コメント参照）ため、高速モード中は更新せず、<c>sbug--score-only</c> で隠す。
         /// </summary>
         private void PostFastModeBoard()
         {
@@ -6171,6 +6174,9 @@ namespace KokoSim.Unity.Match
 
         /// <summary>スクショ用（issue #1494）: 高速試合モードへ入る（速度ボタンの「高速」と同じ経路）。</summary>
         public void EnterFastModeForCapture() => SetFastMode(true);
+
+        /// <summary>【撮影ハーネス用】高速試合モードを解いて通常の速度へ戻す。止めたままだと次の窓を取りに行けないので、先に止めを解く。</summary>
+        public void ExitFastModeForCapture() { _paused = false; SetFastMode(false); }
 
         /// <summary>スクショ用（issue #1494）: 高速試合モードを半イニング <paramref name="halves"/> ぶん進める（采配窓で止めたままでも進む）。</summary>
         public void FastTickForCapture(int halves)
