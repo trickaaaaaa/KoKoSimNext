@@ -240,7 +240,7 @@
 > - ボックススコアは全国通算成績（`NationTournamentStats`）へ貫通集計＝「決勝で当たる相手が今大会打ってる」が読める。
 > - **性能実測（Release・M系・単スレッド）**: 全4008校ロスター一括生成 約1.6秒／全国47県の夏フルシム（`Full`）約36秒。
 >   Shell は自県を対話的に消化し、他46県は `NationBackgroundSim`（バックグラウンドスレッド・実運用は `ChampionsOnly`）で回すため大会操作は固まらない。
-> - 集計モデル経路は engine に温存（`TournamentRunner` は `backgroundResolver==null` で従来と byte-identical）＝
+> - 集計モデル経路は engine に温存（`TournamentRunner` は `backgroundResolver==null`。カードごとの Fork で引き本流を進めない＝覗いた天気・球場と実際の試合が一致する・#2406）＝
 >   Balance CLI／Heavy帯検証は AggregateMatch のまま＝**帯再校正は不要**（全試合は既に帯内の `GameEngine` で解く）。
 
 > 旧設計は「フル/中解像度/集計モデル」の3層だったが、1球単位エンジン（設計書15）完成後の実測

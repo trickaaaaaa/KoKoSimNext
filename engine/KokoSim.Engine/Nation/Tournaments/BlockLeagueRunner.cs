@@ -35,7 +35,7 @@ public sealed record LeagueBlockView(
 /// （勝数→直接対決→得失点差）。各ブロックの上位 <c>advancePerBlock</c> 校が県大会へ進む。</para>
 ///
 /// <para>決定論: 試合は節×カード×再試合回で決まる Fork ストリームで解く＝観戦してもしなくても、
-/// 背景の解き順が違っても同じ結果。集計モデル経路（resolver 無し）だけ本流を消費する。</para>
+/// 背景の解き順が違っても同じ結果。集計モデル経路（resolver 無し）も同じ鍵の Fork で引く。</para>
 /// </summary>
 public sealed class BlockLeagueRunner : ITournamentRunner
 {
@@ -255,7 +255,6 @@ public sealed class BlockLeagueRunner : ITournamentRunner
         {
             if (Involves(c))
             {
-                ConsumeLegacyManagerCardRng(c.A, c.B);
                 var mgr = c.A.Id == _managerId ? c.A : c.B;
                 var opp = c.A.Id == _managerId ? c.B : c.A;
                 var matchDay = _schedule.LeagueMatchDay(round);
@@ -362,7 +361,6 @@ public sealed class BlockLeagueRunner : ITournamentRunner
         {
             if (Involves(c) && _playerResolver is not null)
             {
-                ConsumeLegacyManagerCardRng(c.A, c.B);
                 var mgr = c.A.Id == _managerId ? c.A : c.B;
                 var opp = c.A.Id == _managerId ? c.B : c.A;
                 var matchDay = _schedule.LeagueMatchDay(round);
@@ -414,7 +412,7 @@ public sealed class BlockLeagueRunner : ITournamentRunner
             TieReplays: replays, OpponentId: opp.Id);
     }
 
-    /// <summary>自校が出ない試合を解いて記録する（フルシムは Fork・集計モデルは本流）。</summary>
+    /// <summary>自校が出ない試合を解いて記録する（フルシムも集計モデルもカード別の Fork で引く）。</summary>
     private (int AScore, int BScore) ResolveBackgroundCard(int round, Card c)
     {
         int aScore, bScore;
@@ -437,8 +435,10 @@ public sealed class BlockLeagueRunner : ITournamentRunner
         }
         else
         {
-            var (w, _, margin) = AggregateMatch.PlayDetailed(c.A, c.B, _coeff, _rng);
-            var (win, loser) = AggregateScore.Synthesize(margin, _rng);
+            // 本流を進めない（覗いた天気・球場と実際の試合を一致させる。issue #2406）。
+            var rng = _rng.Fork(BackgroundStream(round, c.Index));
+            var (w, _, margin) = AggregateMatch.PlayDetailed(c.A, c.B, _coeff, rng);
+            var (win, loser) = AggregateScore.Synthesize(margin, rng);
             (aScore, bScore) = w.Id == c.A.Id ? (win, loser) : (loser, win);
         }
         Record(round, c, aScore, bScore, mercy, Involves(c));
@@ -465,9 +465,6 @@ public sealed class BlockLeagueRunner : ITournamentRunner
     private TournamentMatchContext MatchContextOf(int round, int matchDay, int attempt = 0)
         => new(LeagueRoundsRemaining, matchDay, _pitchLedger, attempt, TournamentMatchContext.AceRestSaltOf(_rng),
             AceRestRoundsRemaining: Math.Max(1, _totalRounds - round));
-
-    private void ConsumeLegacyManagerCardRng(School a, School b)
-        => LegacyManagerCardRng.Consume(a, b, _coeff, _rng, _backgroundResolver is not null);
 
     private bool Involves(Card c) => c.A.Id == _managerId || c.B.Id == _managerId;
 

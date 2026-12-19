@@ -150,11 +150,12 @@ public sealed class TournamentRunnerSaveTests
         Assert.Equal(Digest(r), Digest(back));
     }
 
-    // 上の一致テストに歯が有ることの確認（issue #565）。乱数の内部状態を保存せず種から作り直すと
-    // 消費位置が合わず、続きが別の大会になる——それをここで**失敗する形**で示しておく。
+    // 上の一致テストに歯が有ることの確認（issue #565）。乱数の内部状態が復元されず別の乱数になると、
+    // 続きが別の大会になる——それをここで**失敗する形**で示しておく。
     // これが「一致」になったら、上の3本は何も検証していない。
+    // （どのカードも Fork で引き本流は進まないので、同じ種で作り直すと状態は一致する＝別の種で確かめる。issue #2406）
     [Fact]
-    public void ReloadingWithAFreshRng_DivergesFromTheOriginal()
+    public void ReloadingWithAnotherRngState_DivergesFromTheOriginal()
     {
         var field = Field(15);
         var r = NewRunner(field);
@@ -162,7 +163,7 @@ public sealed class TournamentRunnerSaveTests
 
         var kept = TournamentRunner.FromSaved(r.CaptureState(), field, field[0], Coeff, Schedule);
         var lost = r.CaptureState();
-        lost.RngState = new Xoshiro256Random(42).CaptureState();   // 種から作り直した＝消費位置が頭に戻る
+        lost.RngState = new Xoshiro256Random(43).CaptureState();
         var fresh = TournamentRunner.FromSaved(lost, field, field[0], Coeff, Schedule);
 
         while (!kept.Finished) kept.PlayNextPlayerMatch();
