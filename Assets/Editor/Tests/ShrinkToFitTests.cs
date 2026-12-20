@@ -47,6 +47,9 @@ namespace KokoSim.EditorTests
             LogAssert.ignoreFailingMessages = false;
         }
 
+        // 画面の倍率（1600×900 を基準にした比）。文字の幅は画素の単位へ丸められるので、境目は倍率で変わる。0.8＝1280×720。
+        private static readonly float[] Scales = { 0.8f, 1f, 1.2f, 1.6f };
+
         [Test]
         public void ShrinkToFit_SettlesAtOneSize() => AssertSettles(label => UiComponents.ShrinkToFit(label, MinFont));
 
@@ -58,9 +61,13 @@ namespace KokoSim.EditorTests
         {
             var flickers = new List<string>();
             int full = 0, shrunk = 0;
-            foreach (var text in Names)
+            foreach (var scale in Scales)
+            {
+                SetScale(scale);
+                foreach (var text in Names)
                 for (var room = 30f; room <= 140f; room += 0.5f)
                 {
+                    var before = _struggles;
                     var (label, row) = Row(text, room);
                     attach(label);
                     _window.rootVisualElement.Add(row);
@@ -73,19 +80,23 @@ namespace KokoSim.EditorTests
                         Layout();
                         sizes.Add(label.resolvedStyle.fontSize);
                     }
-                    if (sizes.Count > 1) flickers.Add($"{text} 幅{room}: {string.Join("／", sizes)}");
+                    if (sizes.Count > 1 || _struggles > before)
+                        flickers.Add($"倍率{scale} {text} 幅{room}: {string.Join("／", sizes)}・収まらない{_struggles - before}回");
 
                     var size = label.resolvedStyle.fontSize;
                     Assert.That(size, Is.InRange(MinFont, BaseFont), text);
                     if (size >= BaseFont) full++;
                     else shrunk++;
-                    if (size >= BaseFont && Width(label) > room + 0.01f) flickers.Add($"{text} 幅{room}: 入らないのに元の大きさへ戻る");
+                    // 行の幅は画素の単位へ丸められる＝指定した値でなく、配置された幅と比べる。
+                    var actualRoom = row.contentRect.width - row[1].layout.width;
+                    if (size >= BaseFont && Width(label) > actualRoom + 0.01f)
+                        flickers.Add($"倍率{scale} {text} 幅{actualRoom}: 入らないのに縮んでいない");
                     row.RemoveFromHierarchy();
                 }
+            }
             Assert.That(full, Is.GreaterThan(50), "入る名前は元の大きさのまま");
             Assert.That(shrunk, Is.GreaterThan(50), "入らない名前は縮む");
             Assert.IsEmpty(flickers, "大きさが行き来する: " + string.Join(" / ", flickers));
-            Assert.AreEqual(0, _struggles, "配置計算が収まらない回数");
         }
 
         private static float Width(Label label) => label.MeasureTextSize(label.text, 0, VisualElement.MeasureMode.Undefined,
@@ -110,6 +121,14 @@ namespace KokoSim.EditorTests
             row.Add(label);
             row.Add(new VisualElement { style = { width = SiblingWidth, flexShrink = 0 } });
             return (label, row);
+        }
+
+        private void SetScale(float scale)
+        {
+            const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            var panel = _window.rootVisualElement.panel;
+            panel.GetType().GetProperty("scale", any).SetValue(panel, scale);
+            Assert.AreEqual(scale, (float)panel.GetType().GetProperty("scale", any).GetValue(panel), 1e-4f);
         }
 
         /// <summary>予約された処理と配置計算を1回ぶん進める（窓の描画を待たない）。</summary>
