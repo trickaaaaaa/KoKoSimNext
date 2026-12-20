@@ -706,6 +706,26 @@ namespace KokoSim.Unity.Components
         // ===== ShrinkToFit（入らない長さの文字だけ縮める）=====
 
         /// <summary>
+        /// 文字が USS の大きさのときに要る幅。同じ文字なら最初に測った値を使い続ける（issue #2440）。
+        /// 測った幅は整数へ丸められて大きさに比例しない＝縮めた後に測り直して換算すると「入る」に変わり、
+        /// 縮める／戻すを毎コマ繰り返していた。
+        /// </summary>
+        private sealed class NaturalWidth
+        {
+            private string _text;
+            private float _width;
+
+            public float Of(Label label, float baseSize)
+            {
+                if (_text == label.text) return _width;
+                _text = label.text;
+                _width = label.MeasureTextSize(label.text, 0, VisualElement.MeasureMode.Undefined,
+                    0, VisualElement.MeasureMode.Undefined).x * baseSize / Mathf.Max(1f, label.resolvedStyle.fontSize);
+                return _width;
+            }
+        }
+
+        /// <summary>
         /// 1行の Label が親の中の空き幅に入らないときだけ、入る大きさまで字を縮める（issue #730）。
         /// 入る長さなら USS の大きさのまま（縮めない）。空き幅＝親の内寸から兄弟要素（数値など）の幅と余白を引いた分。
         /// <paramref name="minFontPx"/> より小さくはしない（それでも入らなければ切れる）。
@@ -713,6 +733,7 @@ namespace KokoSim.Unity.Components
         public static void ShrinkToFit(Label label, float minFontPx = 11f)
         {
             float baseSize = 0f;
+            var natural = new NaturalWidth();
             void Fit()
             {
                 var parent = label.parent;
@@ -731,8 +752,7 @@ namespace KokoSim.Unity.Components
                     avail -= sib.layout.width + sib.resolvedStyle.marginLeft + sib.resolvedStyle.marginRight;
                 }
                 // 必要幅は基準の大きさで測る（いまの大きさで測ると縮めた後に戻れない）。
-                var need = label.MeasureTextSize(label.text, 0, VisualElement.MeasureMode.Undefined,
-                    0, VisualElement.MeasureMode.Undefined).x * baseSize / Mathf.Max(1f, label.resolvedStyle.fontSize);
+                var need = natural.Of(label, baseSize);
                 var target = need > avail && avail > 0f
                     ? Mathf.Max(minFontPx, Mathf.Floor(baseSize * avail / need))
                     : baseSize;
@@ -768,6 +788,8 @@ namespace KokoSim.Unity.Components
         {
             if (labels == null || labels.Count == 0 || host == null) return;
             var baseSizes = new float[labels.Count];
+            var naturals = new NaturalWidth[labels.Count];
+            for (var i = 0; i < naturals.Length; i++) naturals[i] = new NaturalWidth();
             var pending = false;
 
             void Fit()
@@ -791,8 +813,7 @@ namespace KokoSim.Unity.Components
                         if (sib == label || sib.resolvedStyle.display == DisplayStyle.None) continue;
                         avail -= sib.layout.width + sib.resolvedStyle.marginLeft + sib.resolvedStyle.marginRight;
                     }
-                    var need = label.MeasureTextSize(label.text, 0, VisualElement.MeasureMode.Undefined,
-                        0, VisualElement.MeasureMode.Undefined).x * baseSizes[i] / Mathf.Max(1f, label.resolvedStyle.fontSize);
+                    var need = naturals[i].Of(label, baseSizes[i]);
                     var fit = need > avail && avail > 0f
                         ? Mathf.Max(minFontPx, Mathf.Floor(baseSizes[i] * avail / need))
                         : baseSizes[i];
