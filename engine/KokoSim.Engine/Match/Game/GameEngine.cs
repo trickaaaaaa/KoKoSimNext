@@ -763,6 +763,9 @@ public static class GameEngine
                 if (sign > 0) ranHome.Add(runner); else ranHome.Remove(runner);
             }
             // 打席の外の走塁（盗塁・挟殺・暴投）を台帳へ。何も動いていなければ何も起きない。
+            // 三塁走者が還れば守備側の負けが決まる場面か（issue #2435）。守備の采配と内野ゴロの送球先が同じ判定を読む。
+            bool RunFromThirdEndsGame()
+                => truncateAtWalkoff && offense.Runs == defense.Runs && outs < 2 && bases.Third is not null;
             void SyncRunning(EarnedRunEvent kind = EarnedRunEvent.Running)
             {
                 ledger.Apply(kind, null, 0, bases, ranHome, ResponsibleFor);
@@ -861,6 +864,7 @@ public static class GameEngine
                     offense.OffenseTimeoutsLeft, defense.DefenseTimeoutsLeft, tieBreak)
                 {
                     OffenseLineupMeanPower = MeanPower(offense.CurrentLineup),
+                    RunFromThirdEndsGame = RunFromThirdEndsGame(),
                 };
 
                 if (defense.Tactics is not null)
@@ -2382,7 +2386,8 @@ public static class GameEngine
                     // 中継に入る野手（issue #2359）。絵の陣形と同じ表・同じ処理点で引く＝中継の悪送球の失策が、
                     // 絵で中継に入った野手に付く。本塁へ送球がある打席は必ず走者がいる（runnersOn: true）。
                     RelayRole: relayRole,
-                    DoublePlayPivotThrowAccuracy: dpPivotAccuracy);
+                    DoublePlayPivotThrowAccuracy: dpPivotAccuracy,
+                    RunEndsGame: RunFromThirdEndsGame());
             }
 
             // 打席前の走者（野選の責任投手・打点に使う）。この後 ApplyDetailed が bases を書き換えるため先に控える。

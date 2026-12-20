@@ -123,6 +123,9 @@ public readonly record struct TacticsSituation(
     /// </summary>
     public double OffenseLineupMeanPower { get; init; }
 
+    /// <summary>三塁走者が還れば守備側の負けが決まる場面か（issue #2435・規定最終回以降の裏・同点・三塁に走者・2アウト未満）。</summary>
+    public bool RunFromThirdEndsGame { get; init; }
+
     /// <summary>
     /// 守備側のいまの内野の深さ（設計書12 §5.2・issue #1491）。守備の采配（常時方針込み）が打席頭で決まった後の値で、
     /// 攻撃側の判断（<see cref="TacticsCoefficients.SqueezeVsInfieldInFactor"/> 等）が読む。既定 Normal＝読みなし。
