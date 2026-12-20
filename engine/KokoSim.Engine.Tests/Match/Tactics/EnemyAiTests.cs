@@ -133,6 +133,21 @@ public sealed class EnemyAiTests
             "StealThirdMinTier以上なら三盗が出るはず");
     }
 
+    /// <summary>一・二塁の重盗（issue #2430）のティア下限は三盗と同じ。届かない学校は、正着を外しても仕掛けない（無謀な盗塁は二盗だけ）。</summary>
+    [Fact]
+    public void Tier_DoubleSteal_GatedLikeStealThird()
+    {
+        var s = Sit(inning: 8, outs: 1, first: P(), second: P(speed: 95, steal: 95), batter: P(power: 40),
+            catcher: P(arm: 20, pos: FieldPosition.Catcher));
+        int Count(int tactical, int tier, SchoolStyle style = SchoolStyle.Standard) => CountStealTargetAttempts(
+            new AiTacticsBrain(new AiProfile(tactical, tier, style), baserunning: Br, aiCoeff: Ai), s, StealTarget.Third, 2000);
+        Assert.Equal(0, Count(95, Ai.StealThirdMinTier - 1));
+        Assert.Equal(0, Count(10, Ai.StealThirdMinTier - 1));
+        var plain = Count(95, Ai.StealThirdMinTier);
+        Assert.True(plain > 0, "ティア下限に届いても重盗が出ない");
+        Assert.True(Count(95, Ai.StealThirdMinTier, SchoolStyle.SmallBall) > plain, "機動力野球の校風で企図が増えない");
+    }
+
     /// <summary>単独の本盗は採用しない（issue #788）: 最上位ティアの機動力校でも三塁のみの場面で本盗しない。</summary>
     [Fact]
     public void TopTierSmallBall_NeverStealsHome_WhenOnlyThirdIsOccupied()

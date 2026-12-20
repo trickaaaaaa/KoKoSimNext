@@ -551,6 +551,9 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
                 // 「3回に1回も生きない三盗」は選ばない（二盗の下限0.4と同じ役割。三盗は見込みの天井が低いぶん一段下）。
                 StealThirdProb = Clamp01(b.StealThirdProb * ai.SmallBallStealFactor),
                 StealThirdMinSuccess = MathUtil.Clamp(b.StealThirdMinSuccess - ai.SmallBallStealMinSuccessRelax, 0.30, 0.99),
+                // 一・二塁の重盗も三盗と同じ重み・同じ下限（issue #2430）。ティアの下限も狙う塁＝三塁の StealThirdMinTier を使う。
+                DoubleStealProb = Clamp01(b.DoubleStealProb * ai.SmallBallStealFactor),
+                DoubleStealMinSuccess = MathUtil.Clamp(b.DoubleStealMinSuccess - ai.SmallBallStealMinSuccessRelax, 0.30, 0.99),
                 GambleStartProb = Clamp01(b.GambleStartProb * ai.SmallBallGambleStartFactor),
                 SacBuntProb = Clamp01(b.SacBuntProb * ai.SmallBallBuntFactor),
                 SacBuntFromInning = System.Math.Max(1, b.SacBuntFromInning - ai.SmallBallBuntInningEarlier),

@@ -55,6 +55,10 @@ public sealed class ManagerTraitEffectsTests
         Assert.True(t.StealThirdProb > b.StealThirdProb);
         Assert.True(t.StealThirdMinSuccess < b.StealThirdMinSuccess);
         Assert.True(t.StealThirdMinSuccess >= 0.30);
+        // 一・二塁の重盗も同じ（issue #2430）
+        Assert.True(t.DoubleStealProb > b.DoubleStealProb);
+        Assert.True(t.DoubleStealMinSuccess < b.DoubleStealMinSuccess);
+        Assert.True(t.DoubleStealMinSuccess >= 0.30);
     }
 
     [Fact]

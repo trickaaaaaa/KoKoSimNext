@@ -244,6 +244,9 @@ games_10k_tactics:
   intentional_walk_per_game: { min: 0.01, max: 0.30 }
   # 一・三塁重盗: 実測≈0.035/試合（両軍計・#1275 で二盗の企図を約6倍にした後に double_steal_third_break_prob 0.12 で収めた。旧コメント≈0.004 は stale）。一・三塁で盗塁企図という稀な塁状況依存のため広め。
   double_steal_third_break_per_game: { min: 0.0, max: 0.05 }
+  # 一・二塁の重盗（issue #2430）: 仕掛けた球の数/試合（両軍計）。目安は一・三塁の重盗と同じ 0.05 以下。下限は死にコードへの逆戻りを見張る。
+  # 下の盗塁企図・成功率は個人の記録で数える＝重盗の成功は2つ（2人とも盗塁）、失敗は1つ（盗塁死だけ）として含む。
+  double_steal_per_game: { min: 0.005, max: 0.05 }
   # 単独盗塁（二盗・三盗・本盗計）の企図・成功率。issue steal-thresholds-unreachable（2026-08-27）:
   # 采配閾値（StealMinSuccess/StealThirdMinSuccess）が解決式の到達可能上限を超えていて、この帯を追加する
   # 2026-08-27 以前は「企図0件・成功率0%（試行116）」が実質常態だった＝帯が無いため回帰で検出できなかった。

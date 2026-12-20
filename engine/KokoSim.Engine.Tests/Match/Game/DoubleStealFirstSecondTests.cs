@@ -26,6 +26,7 @@ public sealed class DoubleStealFirstSecondTests
     {
         public int Steals => Result.AwayBatting.Sum(b => b.StolenBases);
         public int Caught => Result.AwayBatting.Sum(b => b.CaughtStealing);
+        public (int, int) DoubleSteals => (Result.AwayTactics.DoubleStealAttempts, Result.AwayTactics.DoubleStealSuccesses);
     }
 
     /// <summary>一・二塁の初球に重盗を指示して1球だけ投げる。<paramref name="caught"/> で三塁の成否を固定する。</summary>
@@ -62,6 +63,7 @@ public sealed class DoubleStealFirstSecondTests
             seen++;
             Assert.Equal((false, true, true, 0), (t.Pitch.BaseFirst, t.Pitch.BaseSecond, t.Pitch.BaseThird, t.Pitch.Outs));
             Assert.Equal((2, 0), (t.Steals, t.Caught));
+            Assert.Equal((1, 1), t.DoubleSteals);
             Assert.Equal(new[] { StealTarget.Third, StealTarget.Second }, t.Result.StealLog.Select(s => s.Target));
             Assert.All(t.Result.StealLog, s => Assert.True(s.Success && s.PitchNumber == t.Pitch.PitchNumberInPa));
             Assert.Equal(2, t.Result.StealLog.Select(s => s.Runner).Distinct().Count());
@@ -80,6 +82,7 @@ public sealed class DoubleStealFirstSecondTests
             seen++;
             Assert.Equal((false, true, false, 2), (t.Pitch.BaseFirst, t.Pitch.BaseSecond, t.Pitch.BaseThird, t.Pitch.Outs));
             Assert.Equal((0, 1), (t.Steals, t.Caught));
+            Assert.Equal((1, 0), t.DoubleSteals);
             var log = Assert.Single(t.Result.StealLog);
             Assert.Equal((StealTarget.Third, false), (log.Target, log.Success));
         }
@@ -210,6 +213,7 @@ public sealed class DoubleStealFirstSecondTests
             Assert.Null(t.Pitch.StealPlay);
             Assert.Equal((false, false, true, 2, 1), (t.Pitch.BaseFirst, t.Pitch.BaseSecond, t.Pitch.BaseThird, t.Pitch.Outs, t.Pitch.AwayScore));
             Assert.Equal((2, 0), (t.Steals, t.Caught));
+            Assert.Equal((1, 1), t.DoubleSteals);
             Assert.Equal(new[] { StealTarget.Third, StealTarget.Second }, t.Result.StealLog.Select(s => s.Target));
             Assert.All(t.Result.StealLog, s => Assert.True(s.Success && s.PitchNumber == t.Pitch.PitchNumberInPa));
             Assert.Equal(2, t.Result.StealLog.Select(s => s.Runner).Distinct().Count());
@@ -322,6 +326,7 @@ public sealed class DoubleStealFirstSecondTests
     {
         Assert.Equal((0, 0), (t.Steals, t.Caught));
         Assert.Empty(t.Result.StealLog);
+        Assert.Equal((0, 0), t.DoubleSteals);
         Assert.Equal((0, 0), (t.Result.AwayTactics.StealAttempts, t.Result.AwayTactics.StealThirdAttempts));
     }
 

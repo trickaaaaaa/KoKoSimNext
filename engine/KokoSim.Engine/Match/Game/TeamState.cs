@@ -297,6 +297,9 @@ public sealed class TeamState
     /// <summary>うち三盗の企図・成功（issue #949 の実測用。<see cref="StealAttempts"/> の内数）。</summary>
     public int StealThirdAttempts { get; private set; }
     public int StealThirdSuccesses { get; private set; }
+    /// <summary>一・二塁の重盗を仕掛けた球の数と、2人とも生きた球の数（issue #2430 の実測用）。1回の成功は個人の盗塁では2つ。</summary>
+    public int DoubleStealAttempts { get; private set; }
+    public int DoubleStealSuccesses { get; private set; }
     public int SacrificeBunts { get; private set; }
     public int SacrificeBuntSuccesses { get; private set; }
     public int Squeezes { get; private set; }
@@ -332,6 +335,13 @@ public sealed class TeamState
         if (third) { StealThirdAttempts--; if (success) StealThirdSuccesses--; }
         if (!_bat.TryGetValue(KeyOf(runner), out var a)) return;
         if (success) a.SB--; else a.CS--;
+    }
+
+    /// <summary>一・二塁の重盗1回を数える（<paramref name="delta"/> −1＝取り消し。個人の記録は <see cref="RecordSteal"/> が持つ）。</summary>
+    public void RecordDoubleSteal(bool success, int delta = 1)
+    {
+        DoubleStealAttempts += delta;
+        if (success) DoubleStealSuccesses += delta;
     }
 
     /// <summary>issue #626: 無効になった得点の個人帰属を取り消す（本盗・重盗の生還）。</summary>
