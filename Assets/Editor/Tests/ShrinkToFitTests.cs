@@ -17,7 +17,7 @@ namespace KokoSim.EditorTests
     {
         private const float BaseFont = 14f, MinFont = 11f, SiblingWidth = 100f;
         private const string SheetPath = "Assets/Editor/Tests/ShrinkToFitTests.uss";
-        private static readonly string[] Names = { "岡本　龍之介", "柳田　空", "勅使河原　龍之介" };
+        private static readonly string[] Names = { "岡本　龍之介", "柳田　空", "長谷川　龍之介" };
 
         private EditorWindow _window;
         private int _struggles;

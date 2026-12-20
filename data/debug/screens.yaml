@@ -3571,7 +3571,7 @@ screens:
       - new_game: {seed: 1}
       - call: NewTeamService.Skip()
       - set: {RosterService.Active.0.Name: "岡本　龍之介", RosterService.Active.0.Injury: Severe, RosterService.Active.0.InjuryType: LigamentTear, RosterService.Active.0.InjurySite: Knee, RosterService.Active.0.InjuryWeeksRemaining: 35}
-      - set: {RosterService.Active.1.Name: "勅使河原　龍之介", RosterService.Active.1.Injury: Moderate, RosterService.Active.1.InjuryType: Inflammation, RosterService.Active.1.InjuryWeeksRemaining: 3}
+      - set: {RosterService.Active.1.Name: "長谷川　龍之介", RosterService.Active.1.Injury: Moderate, RosterService.Active.1.InjuryType: Inflammation, RosterService.Active.1.InjuryWeeksRemaining: 3}
       - set: {RosterService.Active.2.Name: "柳田　空", RosterService.Active.2.Injury: Minor, RosterService.Active.2.InjuryType: Sprain, RosterService.Active.2.InjuryWeeksRemaining: 2}
       - call: EventService.Clear()
       - show: HomeDashboard
