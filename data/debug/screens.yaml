@@ -3564,7 +3564,9 @@ screens:
 
   # 見るもの: 幅が境目の名前（1人目＝実際にちらついた名前と傷病名）・入らない名前・入る名前。2枚とも同じ大きさで、名前が傷病名に重ならない
   - id: home-injured-names-2440
-    name: "ホームの故障者の名前が大小を行き来しない（issue #2440）"
+    name: "ホームの故障者の名前が大小を行き来しない（1280×720・issue #2440）"
+    size: {w: 1280, h: 720}
+    game_scale: true
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
