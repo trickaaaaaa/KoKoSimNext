@@ -490,29 +490,35 @@ public static partial class TimelineBuilder
     /// <param name="second">進塁前の二塁走者（いなければ null）。進塁後は三塁への走者レッグになる。</param>
     /// <param name="third">進塁前の三塁走者（いなければ null）。生還レッグになる（issue #487 の必須要件）。</param>
     /// <param name="pitcher">投手。三塁走者がいるとき本塁のカバーに走る（脚力で到着の秒が決まる）。</param>
+    /// <param name="steal">この球で盗塁していたとき（issue #2421）。走者の引数は「盗塁で1つ進んだ後」の位置で渡す。</param>
     public static PlayTimeline BuildBatteryMiss(
-        Player? first, Player? second, Player? third, Player pitcher, Player catcher, BaserunningCoefficients c, FieldGeometry field)
+        Player? first, Player? second, Player? third, Player pitcher, Player catcher, BaserunningCoefficients c, FieldGeometry field,
+        BatteryMissSteal? steal = null)
     {
+        // 盗塁した球は投球から始める（走者は投球と同時に走り出している）。後逸はそれが捕手に届いた時刻から。
+        var missAt = steal?.PitchArriveSeconds ?? 0.0;
+        var reactAt = missAt + BatteryMissReactionSeconds;
         var firstPt = BasePoint(field, "first");
         var secondPt = BasePoint(field, "second");
         var thirdPt = BasePoint(field, "third");
         var backstopPt = new TimelinePoint(0, -BatteryMissBackstopM);
 
         // 後逸したボールが転がって止まる（演出用の固定値。ApplyBatteryMiss は距離・速度を持たない）。
-        var ball = new List<BallSegment>
-        {
-            new() { Kind = BallSegmentKind.Roll, T0 = 0.0, T1 = BatteryMissRollSeconds, From = Home, To = backstopPt },
-        };
+        var ball = new List<BallSegment>();
+        if (steal is not null)
+            ball.Add(new BallSegment { Kind = BallSegmentKind.Pitch, T0 = 0.0, T1 = missAt, From = Mound, To = Home });
+        ball.Add(new BallSegment
+            { Kind = BallSegmentKind.Roll, T0 = missAt, T1 = missAt + BatteryMissRollSeconds, From = Home, To = backstopPt });
 
         // 捕手が追って拾う→送球姿勢を作って投手へ戻す（issue #487「捕手が追う→拾って戻す」）。
         var catcherAbility = catcher.ToFielder(c.AbilityEffect);
-        var catcherArrive = BatteryMissReactionSeconds + Distance(Home, backstopPt) / catcherAbility.SprintSpeedMps;
-        var pickupAt = Math.Max(BatteryMissRollSeconds, catcherArrive);
+        var catcherArrive = reactAt + Distance(Home, backstopPt) / catcherAbility.SprintSpeedMps;
+        var pickupAt = Math.Max(missAt + BatteryMissRollSeconds, catcherArrive);
         var moves = new List<FielderMove>
         {
             new()
             {
-                Role = FieldPosition.Catcher, T0 = BatteryMissReactionSeconds, T1 = pickupAt, To = backstopPt,
+                Role = FieldPosition.Catcher, T0 = reactAt, T1 = pickupAt, To = backstopPt,
                 Task = FielderTask.FieldBall,
             },
         };
@@ -522,28 +528,54 @@ public static partial class TimelineBuilder
         // 走者レッグ（design-14 P2-8: 全走者1つ進塁、三塁走者は生還）。ApplyBatteryMiss はアウトを作らない
         // ため、判定オーバーレイ（Judgements）は積まない（盗塁の「セーフのみ際どさ未評価」と同じ扱い）。
         var runners = new List<RunnerLeg>();
+        // 盗塁した走者: 狙った塁を止まらずに回り、もう1つ先へ走り切る（issue #2421）。戻り値＝最後の塁に着く時刻。
+        double AddStealThroughLegs(string label, Player runner, BatteryMissSteal st, int fromBase)
+        {
+            string[] names = { "home", "first", "second", "third", "home" };
+            var onward = HomePlayResolver.RunnerTimeSeconds(runner, fromBase, fromBase + 2, field, c)
+                - HomePlayResolver.RunnerTimeSeconds(runner, fromBase, fromBase + 1, field, c);
+            var mid = BasePoint(field, names[fromBase + 1]);
+            var end = st.RunnerSeconds + onward;
+            runners.Add(new RunnerLeg
+                { Label = label, T0 = 0.0, T1 = st.RunnerSeconds, From = BasePoint(field, names[fromBase]), To = mid, OutAtEnd = false, Runner = runner });
+            runners.Add(new RunnerLeg
+                { Label = label, T0 = st.RunnerSeconds, T1 = end, From = mid, To = BasePoint(field, names[fromBase + 2]), OutAtEnd = false, Runner = runner });
+            return end;
+        }
         double? firstArrive = null, secondArrive = null;
         if (first is not null)
         {
-            var t1 = HomePlayResolver.RunnerTimeSeconds(first, 1, 2, field, c);
+            var t1 = missAt + HomePlayResolver.RunnerTimeSeconds(first, 1, 2, field, c);
             runners.Add(new RunnerLeg
-                { Label = "走一", T0 = 0.0, T1 = t1, From = firstPt, To = secondPt, OutAtEnd = false, Runner = first });
+                { Label = "走一", T0 = missAt, T1 = t1, From = firstPt, To = secondPt, OutAtEnd = false, Runner = first });
             firstArrive = t1;
         }
         if (second is not null)
         {
-            var t1 = HomePlayResolver.RunnerTimeSeconds(second, 2, 3, field, c);
-            runners.Add(new RunnerLeg
-                { Label = "走二", T0 = 0.0, T1 = t1, From = secondPt, To = thirdPt, OutAtEnd = false, Runner = second });
-            secondArrive = t1;
+            secondArrive = steal is { Target: StealTarget.Second } s2
+                ? AddStealThroughLegs("走二", second, s2, 1)
+                : missAt + HomePlayResolver.RunnerTimeSeconds(second, 2, 3, field, c);
+            if (steal is not { Target: StealTarget.Second })
+                runners.Add(new RunnerLeg
+                    { Label = "走二", T0 = missAt, T1 = secondArrive.Value, From = secondPt, To = thirdPt, OutAtEnd = false, Runner = second });
         }
         double? scoreAt = null;
         if (third is not null)
         {
-            var t1 = HomePlayResolver.RunnerTimeSeconds(third, 3, 4, field, c);
-            runners.Add(new RunnerLeg
-                { Label = "走三", T0 = 0.0, T1 = t1, From = thirdPt, To = Home, OutAtEnd = false, Runner = third });
-            scoreAt = t1;
+            if (steal is { Target: StealTarget.Third } s3)
+            {
+                scoreAt = AddStealThroughLegs("走三", third, s3, 2);
+            }
+            else
+            {
+                // 重盗で投球と同時に走った三塁走者は、後逸を待たずに本塁へ走り続ける。
+                var t0 = steal is { ThirdRunnerBroke: true } ? 0.0 : missAt;
+                scoreAt = steal is { ThirdRunnerBroke: true }
+                    ? StealResolver.RunnerTimeSeconds(third, c, Tactics.StartType.Normal, StealTarget.Home)
+                    : missAt + HomePlayResolver.RunnerTimeSeconds(third, 3, 4, field, c);
+                runners.Add(new RunnerLeg
+                    { Label = "走三", T0 = t0, T1 = scoreAt.Value, From = thirdPt, To = Home, OutAtEnd = false, Runner = third });
+            }
         }
         var runnersStoppedAt = 0.0;
         foreach (var leg in runners) runnersStoppedAt = Math.Max(runnersStoppedAt, leg.T1);
@@ -554,11 +586,11 @@ public static partial class TimelineBuilder
         double lastEvent;
         if (third is not null)
         {
-            var coverArrive = BatteryMissReactionSeconds
+            var coverArrive = reactAt
                 + Distance(Mound, Home) / pitcher.ToFielder(c.AbilityEffect).SprintSpeedMps;
             moves.Add(new FielderMove
             {
-                Role = FieldPosition.Pitcher, T0 = BatteryMissReactionSeconds, T1 = coverArrive, To = Home,
+                Role = FieldPosition.Pitcher, T0 = reactAt, T1 = coverArrive, To = Home,
                 Task = FielderTask.CoverBase,
             });
             throwStart = Math.Max(throwStart, coverArrive);
@@ -604,7 +636,7 @@ public static partial class TimelineBuilder
                     });
                     moves.Add(new FielderMove
                     {
-                        Role = leadRole, T0 = BatteryMissReactionSeconds,
+                        Role = leadRole, T0 = reactAt,
                         T1 = Math.Max(0.3, arrive - 0.15), To = leadPt, Task = FielderTask.CoverBase,
                     });
                     holder = leadRole;
@@ -631,7 +663,7 @@ public static partial class TimelineBuilder
             lastEvent = backT1;
         }
 
-        var captions = new List<TimelineCaption> { new(0.02, "後逸——ボールが転がる！") };
+        var captions = new List<TimelineCaption> { new(missAt + 0.02, "後逸——ボールが転がる！") };
         if (scoreAt is { } sa) captions.Add(new TimelineCaption(sa, "生還！"));
 
         return new PlayTimeline
