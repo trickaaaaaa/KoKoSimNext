@@ -1772,9 +1772,11 @@ public static class GameEngine
                     missThisPitch = RollBatteryMiss();
                     if (missThisPitch == true)
                     {
+                        // ログは元の1件の成否だけを直す（LogSteal は「次に投げる球」の番号を付けるので、投げた後に積み直すと1球ずれる）。
+                        var stealEvent = p.StealLog[p.StealLog.Count - 1];
                         UndoStealOnThisPitch();
                         offense.RecordSteal(stealRecRunner!, success: true, third: stealRecThird);
-                        LogSteal(stealRecRunner!, stealRecThird ? StealTarget.Third : StealTarget.Second, success: true, pitchout: false);
+                        p.StealLog.Add(stealEvent with { Success = true });
                         if (stealRecThird) { bases.Third = bases.Second; bases.Second = null; }
                         else { bases.Second = bases.First; bases.First = null; }
                         stealPlay = null;            // 盗塁の送球は無い。絵は後逸の1本にまとめる
