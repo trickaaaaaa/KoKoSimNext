@@ -663,6 +663,11 @@ public sealed record BaserunningCoefficients
     /// 0 にすると従来どおり（A-2 は常に一塁のみ）。二塁封殺・三塁/本塁の自己フォースの両方に効く。乱数不使用。
     /// </summary>
     public double DoublePlayForceOnlyMaxRunnerSuccess { get; init; } = 0.20;
+    /// <summary>
+    /// 先の走者を封殺したあと、一塁への転送が打者の到達からこの秒数まで遅れる見込みなら投げて勝負する（issue #2431）。
+    /// 併殺を狙うほどの見込みは無い（分岐A-2）が、明らかに間に合わないわけでもない場面。超えるなら封殺だけで終える。
+    /// </summary>
+    public double DoublePlayRelayMaxLateSeconds { get; init; } = 0.30;
     /// <summary>二塁ベース経由の転送（ピボット）握り替え[s]。一塁手の中継 <see cref="RelayTransferSeconds"/> とは別値
     /// （捕って踏み替えて投げ返す連携動作＝中継より長い。#318 が外野値と分けたのと同じ扱い）。</summary>
     public double DoublePlayPivotTransferSeconds { get; init; } = 0.90;

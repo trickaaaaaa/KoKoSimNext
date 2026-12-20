@@ -12,6 +12,7 @@ namespace KokoSim.Engine.Tests.Match.Game;
 /// <summary>
 /// 先の走者だけを封殺して打者を一塁に残すプレー（issue #797）の絵と記録が、判定と食い違わないこと。
 /// 絵は「先の塁へ送球（または自分で運ぶ）して終わり・一塁へは投げない」、打者の一塁到達にアウトの判定は出ない。
+/// 残るのは一塁への転送が明らかに間に合わない場面だけ（issue #2431。間に合いそうなら投げて勝負する＝ここには入らない）。
 /// 数え方: 記録（<see cref="GameResult.LeadRunnerForceOnlyCount"/>）＝絵でそう描かれた打席の数。
 /// </summary>
 public sealed class LeadRunnerForceOnlyPictureTests
@@ -42,7 +43,7 @@ public sealed class LeadRunnerForceOnlyPictureTests
                 if (tl.Judgements.Any(j => j.Label == "打" && j.Kind == JudgementKind.Out)) batterCalledOut[i]++;
             }
         });
-        Assert.True(counted.Sum() > 50, $"先の走者だけ封殺が少なすぎる（{counted.Sum()}件）");
+        Assert.True(counted.Sum() > 5, $"先の走者だけ封殺が少なすぎる（{counted.Sum()}件）");
         Assert.Equal(counted.Sum(), drawn.Sum());
         Assert.Equal(0, batterCalledOut.Sum());   // 打者は一塁に残る＝アウトの判定を出さない
     }

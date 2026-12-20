@@ -60,6 +60,7 @@ public sealed class StealWithBatteryMissTests
             var log = Assert.Single(prog.BuildResult().StealLog);
             Assert.True(log.Success);
             Assert.Equal(target, log.Target);
+            Assert.Equal(thrown.PitchNumberInPa, log.PitchNumber);          // 企図した球そのものの番号
 
             AssertOneContinuousPlay(play, first);
         }

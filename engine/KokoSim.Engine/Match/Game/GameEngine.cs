@@ -813,7 +813,7 @@ public static class GameEngine
                     => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyFielding(ctx.Fielding, force) },
                 Debugging.ForcedOutcome.SlowHandleGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding) },
                 // 併殺の転送の悪送球の撮影（issue #2327 A2）: 打球の処理での失策は起こさない（もたつきも0）
-                Debugging.ForcedOutcome.WildPivotDoublePlay => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding, 0.0) },
+                Debugging.ForcedOutcome.WildPivotDoublePlay or Debugging.ForcedOutcome.LateRelayToFirst => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding, 0.0) },
                 Debugging.ForcedOutcome.RecoveredWildThrowGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyRecoveredWildThrow(ctx.Fielding) },
                 Debugging.ForcedOutcome.VerySlowHandleGrounder => ctx with
                 {
@@ -1094,6 +1094,7 @@ public static class GameEngine
                                or Debugging.ForcedOutcome.RecoveredWildThrowGrounder
                                or Debugging.ForcedOutcome.WildThrowHome or Debugging.ForcedOutcome.WildThrowThird
                                or Debugging.ForcedOutcome.WildPivotDoublePlay or Debugging.ForcedOutcome.WildReturnThrow
+                               or Debugging.ForcedOutcome.LateRelayToFirst
                                or Debugging.ForcedOutcome.OutfieldFumble or Debugging.ForcedOutcome.LongOutfieldFumble
                     ? built with { ForcedFoul = force }
                     : built;
@@ -1767,9 +1768,11 @@ public static class GameEngine
                     missThisPitch = RollBatteryMiss();
                     if (missThisPitch == true)
                     {
+                        // ログは元の1件の成否だけを直す（LogSteal は「次に投げる球」の番号を付けるので、投げた後に積み直すと1球ずれる）。
+                        var stealEvent = p.StealLog[p.StealLog.Count - 1];
                         UndoStealOnThisPitch();
                         offense.RecordSteal(stealRecRunner!, success: true, third: stealRecThird);
-                        LogSteal(stealRecRunner!, stealRecThird ? StealTarget.Third : StealTarget.Second, success: true, pitchout: false);
+                        p.StealLog.Add(stealEvent with { Success = true });
                         if (stealRecThird) { bases.Third = bases.Second; bases.Second = null; }
                         else { bases.Second = bases.First; bases.First = null; }
                         stealPlay = null;            // 盗塁の送球は無い。絵は後逸の1本にまとめる

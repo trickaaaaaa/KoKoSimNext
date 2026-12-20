@@ -48,6 +48,10 @@ public sealed class DoublePlayRaceTests
     /// <summary>二塁封殺後、打者が二塁経由の転送を上回って一塁生存する見込み（＝野選になる確率）。
     /// <paramref name="pivotArmMps"/> は中継球速の直接指定（issue⑦・既定null＝従来の RelayThrowSpeedMps 定数）。</summary>
     private static double PBatterSafe(HomePlayContext home, double? pivotArmMps = null)
+        => MathUtil.Clamp(MathUtil.Logistic(BatterMargin(home, pivotArmMps) / C.DoublePlayRelayMarginScale), 0.01, 0.99);
+
+    /// <summary>二塁経由の転送が打者の一塁到達から何秒遅れるか（正＝打者が先）。</summary>
+    private static double BatterMargin(HomePlayContext home, double? pivotArmMps = null)
     {
         var arriveAtSecond = HomePlayResolver.ResolveThrowPath(home.Situation, Field.SecondBase, C).ArriveAtSeconds;
         var pivotTransfer = C.DoublePlayPivotTransferSeconds;
@@ -56,8 +60,7 @@ public sealed class DoublePlayRaceTests
         var relayToFirst = HomePlayResolver
             .ResolveThrowPath(pivot, Field.FirstBase, C, transferSecondsOverride: pivotTransfer)
             .ArriveAtSeconds + C.SecondForceTagSeconds;
-        var margin = relayToFirst - home.BatterToFirstSeconds!.Value + C.DoublePlayRelayBias;
-        return MathUtil.Clamp(MathUtil.Logistic(margin / C.DoublePlayRelayMarginScale), 0.01, 0.99);
+        return relayToFirst - home.BatterToFirstSeconds!.Value + C.DoublePlayRelayBias;
     }
 
     private static int DpCount(HomePlayContext home, ulong seed, int trials = 3000)
@@ -543,6 +546,65 @@ public sealed class DoublePlayRaceTests
         }
         var fresh = new Xoshiro256Random(404);
         Assert.Equal(fresh.NextDouble(), rng.NextDouble(), 15); // 分岐A-3 も RNG 非消費
+    }
+
+    /// <summary>
+    /// issue #2431: 封殺だけで終える場面でも、一塁への転送の遅れの見込みが 0.3秒以下なら投げて勝負する
+    /// ＝アウト（併殺）とセーフの両方が起きる。超えるなら投げない（乱数も引かない）。
+    /// </summary>
+    [Theory]
+    [InlineData(0.05, true)]
+    [InlineData(0.25, true)]
+    [InlineData(0.35, false)]
+    public void LeadForced_RelaysToFirst_OnlyWhenNotHopelesslyLate(double lateSeconds, bool relays)
+    {
+        var probe = Grounder(x: -6, z: 37, fieldedAt: 1.4, batterToFirst: 3.4);
+        var home = probe with { BatterToFirstSeconds = 3.4 + BatterMargin(probe) - lateSeconds };
+        Assert.Equal(lateSeconds, BatterMargin(home), 6);
+        Assert.True(1.0 - PBatterSafe(home) < C.DoublePlayAttemptMinRelaySuccess, "併殺は狙わない域のはず");
+
+        AssertRelay(home, relays, (m) => m.ToBase == 2, r2: null);
+    }
+
+    [Theory]
+    [InlineData(0.05, true)]
+    [InlineData(0.25, true)]
+    [InlineData(0.35, false)]
+    public void SelfForceThird_RelaysToFirst_OnlyWhenNotHopelesslyLate(double lateSeconds, bool relays)
+    {
+        var probe = Grounder(
+            x: Field.ThirdBase.X, z: Field.ThirdBase.Z, fieldedAt: 1.3, batterToFirst: 2.8,
+            fielderRole: FieldPosition.ThirdBase);
+        var force = HomePlayResolver.ThirdForceParams(Field, C);
+        var arrive = BaserunningModel.SelfForceArriveAtBaseSeconds(probe, force.TargetPoint, C);
+        var relay = HomePlayResolver.ResolveThrowPath(
+                new HomePlaySituation(force.TargetPoint, arrive, probe.Situation.OutfielderThrowSpeedMps, probe.Situation.OutfielderFielding),
+                Field.FirstBase, C, transferSecondsOverride: C.DoublePlaySelfForceRelayTransferSeconds)
+            .ArriveAtSeconds + C.SecondForceTagSeconds;
+        var home = probe with { BatterToFirstSeconds = relay + C.DoublePlayRelayBias - lateSeconds };
+
+        AssertRelay(home, relays, (m) => m.ToBase == 3, r2: new Player { Speed = 50, Baserunning = 50 });
+    }
+
+    private static void AssertRelay(HomePlayContext home, bool relays, System.Func<RunnerMove, bool> lead, Player? r2)
+    {
+        var rng = new Xoshiro256Random(2431);
+        int doublePlays = 0, batterSafe = 0;
+        for (var i = 0; i < 400; i++)
+        {
+            var (_, extraOuts, batterSafeOnFc, moves) = RunOnce(home, new Player { Speed = 50, Baserunning = 50 }, new Player(), rng, r2: r2);
+            Assert.Equal(1, extraOuts);   // 先の走者の封殺は必ず取る
+            Assert.Contains(moves, m => lead(m) && m.Out && m.ForceOnly == !relays);
+            if (batterSafeOnFc) batterSafe++; else doublePlays++;
+        }
+        if (relays)
+        {
+            Assert.True(doublePlays > 0, "投げて刺せる場面が1度も無い");
+            Assert.True(batterSafe > 0, "投げて間に合わない場面が1度も無い");
+            return;
+        }
+        Assert.Equal(0, doublePlays);
+        Assert.Equal(new Xoshiro256Random(2431).NextDouble(), rng.NextDouble(), 15);   // 投げない＝乱数非消費
     }
 
     [Fact]

@@ -1393,6 +1393,7 @@ public static class CoefficientsLoader
         public double DoublePlayForceMaxRunnerSuccess { get; set; } = D.DoublePlayForceMaxRunnerSuccess;
         public double DoublePlayAttemptMinRelaySuccess { get; set; } = D.DoublePlayAttemptMinRelaySuccess;
         public double DoublePlayForceOnlyMaxRunnerSuccess { get; set; } = D.DoublePlayForceOnlyMaxRunnerSuccess;
+        public double DoublePlayRelayMaxLateSeconds { get; set; } = D.DoublePlayRelayMaxLateSeconds;
         public double DoublePlayPivotTransferSeconds { get; set; } = D.DoublePlayPivotTransferSeconds;
         public double DoublePlayRelayMarginScale { get; set; } = D.DoublePlayRelayMarginScale;
         public double DoublePlayRelayBias { get; set; } = D.DoublePlayRelayBias;
@@ -1608,6 +1609,7 @@ public static class CoefficientsLoader
             DoublePlayForceMaxRunnerSuccess = DoublePlayForceMaxRunnerSuccess,
             DoublePlayAttemptMinRelaySuccess = DoublePlayAttemptMinRelaySuccess,
             DoublePlayForceOnlyMaxRunnerSuccess = DoublePlayForceOnlyMaxRunnerSuccess,
+            DoublePlayRelayMaxLateSeconds = DoublePlayRelayMaxLateSeconds,
             DoublePlayPivotTransferSeconds = DoublePlayPivotTransferSeconds,
             DoublePlayRelayMarginScale = DoublePlayRelayMarginScale,
             DoublePlayRelayBias = DoublePlayRelayBias,
