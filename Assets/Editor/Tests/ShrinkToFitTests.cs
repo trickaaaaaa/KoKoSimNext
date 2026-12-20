@@ -20,6 +20,13 @@ namespace KokoSim.EditorTests
         private static readonly string[] Names = { "岡本　龍之介", "柳田　空", "勅使河原　龍之介" };
 
         private EditorWindow _window;
+        private int _struggles;
+
+        // 1回の配置計算の中で行き来すると、外からは大きさが変わって見えない。そのときに出るエラーを数える。
+        private void CountStruggle(string message, string stack, LogType type)
+        {
+            if (message.StartsWith("Layout update is struggling")) _struggles++;
+        }
 
         [SetUp]
         public void SetUp()
@@ -28,11 +35,14 @@ namespace KokoSim.EditorTests
             _window = ScriptableObject.CreateInstance<EditorWindow>();
             _window.position = new Rect(50, 50, 600, 300);
             _window.ShowPopup();
+            _struggles = 0;
+            Application.logMessageReceived += CountStruggle;
         }
 
         [TearDown]
         public void TearDown()
         {
+            Application.logMessageReceived -= CountStruggle;
             if (_window != null) _window.Close();
             LogAssert.ignoreFailingMessages = false;
         }
@@ -69,13 +79,13 @@ namespace KokoSim.EditorTests
                     Assert.That(size, Is.InRange(MinFont, BaseFont), text);
                     if (size >= BaseFont) full++;
                     else shrunk++;
-                    if (size >= BaseFont && sizes.Count == 1)
-                        Assert.That(Width(label), Is.LessThanOrEqualTo(room + 0.01f), $"{text} 幅{room}: 入らないのに縮めていない");
+                    if (size >= BaseFont && Width(label) > room + 0.01f) flickers.Add($"{text} 幅{room}: 入らないのに元の大きさへ戻る");
                     row.RemoveFromHierarchy();
                 }
             Assert.That(full, Is.GreaterThan(50), "入る名前は元の大きさのまま");
             Assert.That(shrunk, Is.GreaterThan(50), "入らない名前は縮む");
             Assert.IsEmpty(flickers, "大きさが行き来する: " + string.Join(" / ", flickers));
+            Assert.AreEqual(0, _struggles, "配置計算が収まらない回数");
         }
 
         private static float Width(Label label) => label.MeasureTextSize(label.text, 0, VisualElement.MeasureMode.Undefined,
