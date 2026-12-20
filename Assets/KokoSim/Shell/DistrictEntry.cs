@@ -229,9 +229,6 @@ namespace KokoSim.Unity.Shell
                 ? DistrictPlanProvider.SpringDistrictsOf(prefectureId) : DistrictPlanProvider.AutumnDistrictsOf(prefectureId);
             if (districtCount <= 0) return;
             var yearIndex = GameClock.YearIndex;
-            // ブラウザ版は起動時に弾道表を作らない（issue #2040）。他地区のフルシムが気温ごとに表を作って黙って止まらないよう、
-            // 先に同じ裏の仕事の列で気温の範囲ぶんを1枚ずつ作る（作成済みなら何もしない）。
-            TrajectoryTableWarmup.QueueForWeather(WeatherModel.ForTournament(TournamentEntry.Schedule, DistrictKind(spring)));
             OtherDistrictBackgroundSim.Start(OtherDistrictKey(yearIndex, spring),
                 BuildOtherDistrictJobs(prefectureId, districtCount, yearIndex, spring));
         }
@@ -264,7 +261,7 @@ namespace KokoSim.Unity.Shell
             => OtherDistrictBackgroundSim.IsFor(OtherDistrictKey(GameClock.YearIndex, false));
 
         // 春（issue #1819）は秋と別の鍵・別のシード（同じ年度の秋と春で同じ地区の予選が同じ結果にならないように）。
-        private static ulong OtherDistrictKey(int yearIndex, bool spring)
+        internal static ulong OtherDistrictKey(int yearIndex, bool spring)
             => GameSeed.Master ^ (9500UL + (ulong)yearIndex + (spring ? 0x5F00_0000UL : 0UL));
 
         private static ulong DistrictSeed(int prefectureId, int districtId, int yearIndex, bool spring)
@@ -330,9 +327,11 @@ namespace KokoSim.Unity.Shell
         /// 他地区の裏試合の解決器。自校の地区予選（<see cref="TournamentEntry.Enter"/>）と同じ作り
         /// （県の汎用ティア球場・決勝球場なし）。成績は自前で畳まない＝<see cref="OtherDistrictSim"/> が試合結果を返し、
         /// <see cref="OtherDistrictBackgroundSim.FoldInto"/> が1回だけ積む。
+        /// <para>ブラウザ版は null＝集計モデルで決める（<see cref="BackgroundWork.RunsFullBackgroundGames"/>。1球ずつ解くと
+        /// 1地区2〜19秒・合計50秒以上固まる・issue #2426）。その地区予選の成績は積まれない。</para>
         /// </summary>
-        private static BackgroundMatchResolver NewResolver(int yearIndex, bool spring)
-            => new BackgroundMatchResolver(NationService.Rosters,
+        internal static IBackgroundMatchResolver? NewResolver(int yearIndex, bool spring)
+            => !BackgroundWork.RunsFullBackgroundGames ? null : new BackgroundMatchResolver(NationService.Rosters,
                 new GameContext { Weather = WeatherModel.ForTournament(TournamentEntry.Schedule, DistrictKind(spring)) },
                 yearIndex, stats: null, modernRules: null,
                 calendarYear: SeasonClock.SeasonBaseYear + (yearIndex - 1), brains: new EnemyAiBrainFactory(),

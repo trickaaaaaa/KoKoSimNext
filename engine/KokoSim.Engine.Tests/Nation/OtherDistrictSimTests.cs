@@ -115,4 +115,25 @@ public sealed class OtherDistrictSimTests
         Assert.Equal(2, result.Qualifiers.Count);
         Assert.Empty(result.Games);
     }
+
+    /// <summary>ブラウザ版（issue #2426）: 解決器を渡さなければ1球ずつ解かず、進出校だけが揃う。</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WithoutResolver_DecidesQualifiersByAggregateModel_WithoutGames(bool blockLeague)
+    {
+        OtherDistrictResult Run()
+        {
+            var schools = MakeSchools(6000, 8);
+            return blockLeague
+                ? OtherDistrictSim.RunBlockLeague(Blocks(schools), 2, Coeff, new Xoshiro256Random(9), Schedule, "t", resolver: null)
+                : OtherDistrictSim.RunKnockout(schools, 4, Coeff, new Xoshiro256Random(9), Schedule, "t", resolver: null);
+        }
+
+        var result = Run();
+
+        Assert.Equal(4, result.Qualifiers.Select(s => s.Id).Distinct().Count());
+        Assert.Empty(result.Games);
+        Assert.Equal(result.Qualifiers.Select(s => s.Id), Run().Qualifiers.Select(s => s.Id));
+    }
 }

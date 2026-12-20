@@ -23,13 +23,16 @@ public readonly record struct OtherDistrictGame(int AwayId, int HomeId, GameResu
 /// <para><b>成績は積まず、試合結果を集めて返す</b>。呼び出し側がメインスレッドで1回だけ積む＝背景スレッドで
 /// 回しても、ロード復帰で回し直しても二重に積まれない（結果は同じシードで再現できるので、セーブには載せない）。
 /// 乱数は渡された <c>rng</c> から導く（地区ごとに独立のシードを渡せば、解く順序が結果に影響しない）。</para>
+///
+/// <para><c>resolver</c> が null なら集計モデルで決める（ブラウザ版・issue #2426）。進出校は揃うが、試合結果は空で返る
+/// ＝その地区の成績は積まれない。</para>
 /// </summary>
 public static class OtherDistrictSim
 {
     /// <summary>勝ち抜き戦の地区。順位上位 <paramref name="advance"/> 校が進出する。</summary>
     public static OtherDistrictResult RunKnockout(
         IReadOnlyList<School> entrants, int advance, NationCoefficients coeff, IRandomSource rng,
-        TournamentSchedule schedule, string title, IBackgroundMatchResolver resolver)
+        TournamentSchedule schedule, string title, IBackgroundMatchResolver? resolver)
     {
         if (entrants.Count <= advance) return new OtherDistrictResult(entrants, Array.Empty<OtherDistrictGame>());
 
@@ -47,7 +50,7 @@ public static class OtherDistrictSim
     /// <summary>ブロックリーグ戦の地区（神奈川・issue #772）。各ブロック上位 <paramref name="advancePerBlock"/> 校が進出する。</summary>
     public static OtherDistrictResult RunBlockLeague(
         IReadOnlyList<IReadOnlyList<School>> blocks, int advancePerBlock, NationCoefficients coeff, IRandomSource rng,
-        TournamentSchedule schedule, string title, IBackgroundMatchResolver resolver)
+        TournamentSchedule schedule, string title, IBackgroundMatchResolver? resolver)
     {
         var games = new List<OtherDistrictGame>();
         var league = BlockLeagueRunner.Spectated(blocks, advancePerBlock, coeff, rng, schedule, title, resolver,
