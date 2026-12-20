@@ -105,7 +105,9 @@ namespace KokoSim.EditorTests
         /// <summary>ホームの故障者の行と同じ形（残りの幅を取る名前＋固定幅の欄）。</summary>
         private static (Label Label, VisualElement Row) Row(string text, float room)
         {
-            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, width = room + SiblingWidth, height = 32 } };
+            // 縦は中央寄せ＝字の大きさで名前の高さが変わり、縮める処理がもう一度呼ばれる（行き来はここで回り続ける）。
+            var row = new VisualElement
+                { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, width = room + SiblingWidth, height = 32 } };
             var label = new Label(text)
             {
                 style =
