@@ -763,7 +763,7 @@ scenarios:
     outs: 0
     bases: [1, 2, 3]
     force: LateRelayToFirst
-    seed: 20262435
+    seed: 20262401
 
   # 1点で負けが決まる場面の内野ゴロ（issue #2435）。打球は強制発動（遊ゴロ）・本塁のアウト／セーフはシードで選ぶ（RunEndsGameScenarioTests が見張る）
   - id: walkoff-home-throw-safe-lab
@@ -775,4 +775,4 @@ scenarios:
     outs: 0
     bases: [1, 2, 3]
     force: LateRelayToFirst
-    seed: 20262435
+    seed: 20262400
