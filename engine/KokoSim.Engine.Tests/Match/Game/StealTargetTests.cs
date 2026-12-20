@@ -127,7 +127,7 @@ public sealed class StealTargetTests
             prog.AdvancePitch();
 
             var after = prog.LastPitch;
-            if (after is null) continue;
+            if (after is null || after.BatteryMissPlay is not null) continue;   // 暴投・捕逸で動いた塁は盗塁ではない（issue #2421）
             if (movedAway(before, after)) moved++;
             attempts += prog.BuildResult().AwayTactics.StealAttempts;
         }

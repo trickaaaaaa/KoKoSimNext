@@ -2577,3 +2577,12 @@ captures:
     attempts: 3
     shots: [release+1.8]
     video: {from: release-0.6, to: release+3.2, fps: 30}
+
+  # 盗塁した球の暴投（issue #2421）。捕手は塁へ投げず後ろの球を追い、盗塁した走者は二塁で止まらず三塁へ・三塁走者は生還
+  - id: steal-wild-pitch-2421
+    name: "一・三塁の盗塁＋暴投: 時間が戻らない1本の再生になる（issue #2421）"
+    scenario: steal-wild-pitch-lab
+    manager: home
+    view: panel
+    duel_seconds: 14.0
+    video: {from: start, to: end, fps: 12}

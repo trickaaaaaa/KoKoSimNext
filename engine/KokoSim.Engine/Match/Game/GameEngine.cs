@@ -1193,6 +1193,7 @@ public static class GameEngine
             var stealEndedHalf = false;
             var walkoffMidPa = false;
             var batteryMissEndedPa = false;   // 打席を終わらせた球で暴投・捕逸が起きたか（同じ1球を振り逃げで二重に解かない・issue #1206）
+            var stealVacatedFirst = false;     // 直近の球の盗塁で一塁が空いたか（投球の時点では2アウト前で埋まっていた＝打者は振り逃げできない・issue #2421）
             var atHeadWindow = true;   // 打席の頭の窓は束縛の前（上）で開いた
             while (!session.IsComplete)
             {
@@ -1347,6 +1348,9 @@ public static class GameEngine
                 var stealRecSuccess = false;
                 var stealRecThird = false;          // 取り消し対象が三盗か（集計の内数を対で戻すため）
                 Player? stealRecScorer = null;      // 重盗で得点した走者（帰属の取り消し対象）
+                StealVerdict? stealVerdict = null;  // 盗塁の走者・守備の秒（後逸と重なった球の絵に使う・issue #2421）
+                var stealQuickOffset = 0.0;
+                var stealStood = false;             // 盗塁の結果がこの球で取り消されずに残ったか
                 // 走者の憤死で3アウト目になった球（issue #779）。盗塁死・エンドランの憤死は投球と同時に
                 // 起きる＝その球は実際に投げる。半回はこの球の観測（LivePitch）を出してから終える。
                 var runnerOutEndsHalf = false;
@@ -1427,6 +1431,7 @@ public static class GameEngine
                     var safe = steal.Safe;
                     offense.RecordSteal(bases.First, safe);
                     LogSteal(secondStealer, StealTarget.Second, safe, pitchout);
+                    stealVerdict = steal; stealQuickOffset = quickOffset;
                     stealRecRunner = secondStealer; stealRecSuccess = safe;   // issue #626: 巻き戻し対象
                     traceStealRunner = secondStealer; traceStealStart = stealStart;
                     runnersStartedMask |= 1 << 1;
@@ -1518,6 +1523,7 @@ public static class GameEngine
                     var safe = steal.Safe;
                     offense.RecordSteal(bases.Second, safe, third: true);
                     LogSteal(thirdStealer, StealTarget.Third, safe, pitchout);
+                    stealVerdict = steal; stealQuickOffset = thirdQuickOffset;
                     stealRecRunner = thirdStealer; stealRecSuccess = safe; stealRecThird = true;   // issue #626: 巻き戻し対象
                     traceStealRunner = thirdStealer; traceStealStart = thirdStart;
                     runnersStartedMask |= 1 << 2;
@@ -1660,6 +1666,27 @@ public static class GameEngine
                 beforeLastPitch = (steal0Outs, steal0First is not null, steal0Second is not null, steal0Third is not null,
                     steal0Runs, defense.Runs);
 
+                // 上で適用した盗塁の結果（塁・アウト・得点・記録・ログ）だけをこの球の前へ戻す。乱数は既に引き終わっており動かさない。
+                void UndoStealOnThisPitch()
+                {
+                    bases.First = steal0First;
+                    bases.Second = steal0Second;
+                    bases.Third = steal0Third;
+                    outs = steal0Outs;
+                    offense.Runs = steal0Runs;
+                    runsThisHalf = steal0RunsThisHalf;
+                    offense.UndoSteal(stealRecRunner!, stealRecSuccess, stealRecThird);
+                    p.StealLog.RemoveAt(p.StealLog.Count - 1);   // この球で積んだ1件（1球に企図は1つ）
+                    // 盗塁死を上で投球回に計上済みなら、それも対で戻す（outs は steal0Outs へ戻している）。
+                    if (!stealRecSuccess) defense.RecordRunnerOut(currentPitcher, -1);
+                    if (stealRecScorer is not null)
+                    {
+                        offense.UndoRun(stealRecScorer);
+                        ChargeRunnerScored(stealRecScorer, -1); // 責任投手の失点も対で戻す
+                    }
+                    if (stealDoubleBreak) offense.DoubleStealThirdBreakCount--;
+                }
+
                 // 盗塁の取り消し（issue #626）: 投げた球が「盗塁が成立しない球」だったら、上で適用した
                 // 盗塁の結果だけを巻き戻す。乱数は既に引き終わっており順序も量も変えない（不変条件#2）。
                 //
@@ -1677,28 +1704,15 @@ public static class GameEngine
                 //             （三振が3アウト目／四球・死球は走者に安全進塁権）＝盗塁死は成立しない（issue #779）
                 //  - 四球の球での二盗死・重盗死（issue #1206）… 打者に一塁が与えられると一塁走者は二塁への安全進塁権を
                 //             得る＝刺されない。三盗は二塁走者が詰められていない（一塁が空き）ので、そのまま成立する
+                stealStood = stealRecRunner is not null;
                 if (stealRecRunner is not null
                     && (session.LastPitchKind is AtBat.PitchKind.Foul or AtBat.PitchKind.InPlay or AtBat.PitchKind.HitByPitch
                         || (runnerOutEndsHalf && pitchRes.EndsPlateAppearance)
                         || (!stealRecSuccess && !stealRecThird && pitchRes.EndsPlateAppearance
                             && session.LastPitchKind == AtBat.PitchKind.Ball)))
                 {
-                    bases.First = steal0First;
-                    bases.Second = steal0Second;
-                    bases.Third = steal0Third;
-                    outs = steal0Outs;
-                    offense.Runs = steal0Runs;
-                    runsThisHalf = steal0RunsThisHalf;
-                    offense.UndoSteal(stealRecRunner, stealRecSuccess, stealRecThird);
-                    p.StealLog.RemoveAt(p.StealLog.Count - 1);   // この球で積んだ1件（1球に企図は1つ）
-                    // 盗塁死を上で投球回に計上済みなら、それも対で戻す（outs は steal0Outs へ戻している）。
-                    if (!stealRecSuccess) defense.RecordRunnerOut(currentPitcher, -1);
-                    if (stealRecScorer is not null)
-                    {
-                        offense.UndoRun(stealRecScorer);
-                        ChargeRunnerScored(stealRecScorer, -1); // 責任投手の失点も対で戻す
-                    }
-                    if (stealDoubleBreak) offense.DoubleStealThirdBreakCount--;
+                    stealStood = false;
+                    UndoStealOnThisPitch();
                     stealPlay = null;   // 絵にも出さない＝同じ球のファウル打球の再生へ落ちる
                     runnerOutEndsHalf = false;
                     if (session.LastPitchKind == AtBat.PitchKind.InPlay
@@ -1711,6 +1725,56 @@ public static class GameEngine
                     {
                         if (stealRecThird) r2StealBreak = true;          // 三盗の二塁走者
                         if (stealDoubleBreak) r3StealBreak = true;       // 重盗で本塁へ走った三塁走者（巻き戻しで三塁へ戻っている）
+                    }
+                }
+
+                // 後逸の抽選（この球で1回だけ）。確率・着弾コース・第3ストライクの扱いは下の「暴投・パスボール」の項。
+                double wpProb = 0.0, pbProb = 0.0;
+                bool RollBatteryMiss()
+                {
+                    if (bases.RunnerCount == 0 && !stealStood) return false;
+                    if (pitchoutThisPitch
+                        || session.LastPitchKind is not (PitchKind.Ball or PitchKind.CalledStrike or PitchKind.SwingingStrike)
+                        || (paBaserunning.WildPitchProb <= 0.0 && paBaserunning.PassedBallProb <= 0.0)) return false;
+                    wpProb = MathUtil.Clamp(
+                        paBaserunning.WildPitchProb - (pitcher.Control - 50) * paBaserunning.WildPitchControlSlope,
+                        0.0, 1.0);
+                    pbProb = MathUtil.Clamp(
+                        paBaserunning.PassedBallProb - (ctx.Fielding.AbilityEffect.Fielding(defense.Catcher.Catching) - 50) * paBaserunning.PassedBallCatchingSlope,
+                        0.0, 1.0);
+                    // 打者が振り逃げで走れる第3ストライクか。盗塁した球は、投球の時点の一塁・アウトで見る
+                    // （盗塁で空いた一塁へ打者は走れない・issue #2421）。
+                    var firstOpen = stealStood ? steal0First is null : bases.First is null;
+                    var droppedThirdStrikeDecides = pitchRes.EndsPlateAppearance
+                        && session.LastPitchKind is PitchKind.CalledStrike or PitchKind.SwingingStrike
+                        && (firstOpen || (stealStood ? steal0Outs : outs) == 2);
+                    // 着弾コースのゲート（issue #525・監督判断 2026-08-07）: 捕手が捕り損ねうる球（低い球/大きく
+                    // 外れた球）だけを対象にする。ゾーン内の捕れる球は構造的に対象外＝捕れる球が後逸にならない。
+                    // 判定式は BaserunningModel.CanBatteryMiss に集約。Chance は対象球ごとに必ず1回引き、コースの
+                    // ゲートはその後段に置く（乱数消費の位置と回数を球の行き先で変えない）。
+                    return MathUtil.Chance(wpProb + pbProb, rng)
+                        && BaserunningModel.CanBatteryMiss(
+                            session.PitchLog[^1].LocationX, session.PitchLog[^1].LocationY, ctx.StrikeZone, paBaserunning)
+                        && !droppedThirdStrikeDecides;
+                }
+
+                stealVacatedFirst = stealStood && !stealRecThird && steal0Outs < 2;
+
+                // 盗塁した球の後逸（issue #2421）: 逸らした捕手は塁へ投げられない＝盗塁死も重盗も無かったことにし、
+                // 盗塁成功として走者を1つ進める。後逸ぶんの進塁は下の「暴投・パスボール」が足す。
+                bool? missThisPitch = null;
+                if (stealStood)
+                {
+                    missThisPitch = RollBatteryMiss();
+                    if (missThisPitch == true)
+                    {
+                        UndoStealOnThisPitch();
+                        offense.RecordSteal(stealRecRunner!, success: true, third: stealRecThird);
+                        LogSteal(stealRecRunner!, stealRecThird ? StealTarget.Third : StealTarget.Second, success: true, pitchout: false);
+                        if (stealRecThird) { bases.Third = bases.Second; bases.Second = null; }
+                        else { bases.Second = bases.First; bases.First = null; }
+                        stealPlay = null;            // 盗塁の送球は無い。絵は後逸の1本にまとめる
+                        runnerOutEndsHalf = false;
                     }
                 }
 
@@ -1898,59 +1962,47 @@ public static class GameEngine
                 // 3アウト目の三振の後に走者が生還したりする。暴投で進むのは打者がアウトのままの（一塁が埋まっていて
                 // 2アウト未満の）三振だけ。乱数は従来どおり対象球ごとに引く（ゲートは Chance の後段）。
                 SyncRunning();
-                var finalStrikeoutPitch = pitchRes.EndsPlateAppearance
-                    && session.LastPitchKind is PitchKind.CalledStrike or PitchKind.SwingingStrike;
-                var droppedThirdStrikeDecides = finalStrikeoutPitch && (bases.First is null || outs == 2);
-                if (bases.RunnerCount > 0 && !pitchoutThisPitch
-                    && session.LastPitchKind is PitchKind.Ball or PitchKind.CalledStrike or PitchKind.SwingingStrike
-                    && (paBaserunning.WildPitchProb > 0.0 || paBaserunning.PassedBallProb > 0.0))
+                var batteryMissed = missThisPitch ?? RollBatteryMiss();
+                if (batteryMissed)
                 {
-                    var wpProb = MathUtil.Clamp(
-                        paBaserunning.WildPitchProb - (pitcher.Control - 50) * paBaserunning.WildPitchControlSlope,
-                        0.0, 1.0);
-                    var pbProb = MathUtil.Clamp(
-                        paBaserunning.PassedBallProb - (ctx.Fielding.AbilityEffect.Fielding(defense.Catcher.Catching) - 50) * paBaserunning.PassedBallCatchingSlope,
-                        0.0, 1.0);
-                    // 着弾コースのゲート（issue #525・監督判断 2026-08-07）: 捕手が捕り損ねうる球（低い球/大きく
-                    // 外れた球）だけを対象にする。ゾーン内の捕れる球は構造的に対象外＝捕れる球が後逸にならない。
-                    // 判定式は BaserunningModel.CanBatteryMiss に集約。rng（Chance）は従来どおり対象球ごとに1回引き、
-                    // コースのゲートは Chance の後段（&& の第2項）に置く＝乱数消費の位置と回数を従来と揃え、
-                    // 発生「率」だけを低い/外れた球へ絞る（狭めたぶん基準確率を再校正済み）。&& の短絡により
-                    // Chance が外れた球ではコース評価をしない（CanBatteryMiss は乱数非消費なので順序は帯に無関係）。
-                    if (MathUtil.Chance(wpProb + pbProb, rng)
-                        && BaserunningModel.CanBatteryMiss(
-                            session.PitchLog[^1].LocationX, session.PitchLog[^1].LocationY, ctx.StrikeZone, paBaserunning)
-                        && !droppedThirdStrikeDecides)
+                    batteryMissEndedPa = pitchRes.EndsPlateAppearance;
+                    // 進塁前の走者配置を控える（issue #487の絵はこの写しから組む。ApplyBatteryMiss は
+                    // bases を直接書き換えるので、呼び出し後には「誰から誰へ動いたか」が取れない）。
+                    var wpFirst = bases.First;
+                    var wpSecond = bases.Second;
+                    var wpScorer = bases.Third; // 暴投/捕逸で生還するのは三塁走者（issue #77 得点帰属）
+                    var wpRuns = BaserunningModel.ApplyBatteryMiss(bases);
+                    offense.Runs += wpRuns;
+                    runsThisHalf += wpRuns;
+                    if (wpRuns > 0 && wpScorer is not null)
                     {
-                        batteryMissEndedPa = pitchRes.EndsPlateAppearance;
-                        // 進塁前の走者配置を控える（issue #487の絵はこの写しから組む。ApplyBatteryMiss は
-                        // bases を直接書き換えるので、呼び出し後には「誰から誰へ動いたか」が取れない）。
-                        var wpFirst = bases.First;
-                        var wpSecond = bases.Second;
-                        var wpScorer = bases.Third; // 暴投/捕逸で生還するのは三塁走者（issue #77 得点帰属）
-                        var wpRuns = BaserunningModel.ApplyBatteryMiss(bases);
-                        offense.Runs += wpRuns;
-                        runsThisHalf += wpRuns;
-                        if (wpRuns > 0 && wpScorer is not null)
-                        {
-                            offense.RecordRun(wpScorer);
-                            ChargeRunnerScored(wpScorer); // 失点は責任投手へ
-                        }
-                        SyncRunning(BatteryMissKind(wpProb, pbProb, rng, inning, isTop, log.Count, session.PitchCount));
-                        offense.WildPitchCount++;
-                        // 再生データ（issue #487）: この球は暴投判定が投球後に走るため p.LastPitch を
-                        // 既に構築済み（EmitPitchTrace 手前の CapturePitches ブロック）＝with で追加する。
-                        // 乱数を追加消費しない（BuildBatteryMiss は純関数）。
-                        if (ctx.CaptureTimelines && p.LastPitch is { } lpForBatteryMiss)
-                            p.LastPitch = lpForBatteryMiss with
-                            {
-                                BatteryMissPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
-                                    WithThrowScatter(Timeline.TimelineBuilder.BuildBatteryMiss(
-                                        wpFirst, wpSecond, wpScorer, defense.CurrentPitcher, defense.Catcher, paBaserunning, ctx.Field),
-                                        System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(), defense, ctx, rng, (ulong)log.Count * 16 + 2)!),
-                            };
+                        offense.RecordRun(wpScorer);
+                        ChargeRunnerScored(wpScorer); // 失点は責任投手へ
                     }
+                    SyncRunning(BatteryMissKind(wpProb, pbProb, rng, inning, isTop, log.Count, session.PitchCount));
+                    offense.WildPitchCount++;
+                    // 再生データ（issue #487）: この球は暴投判定が投球後に走るため p.LastPitch を
+                    // 既に構築済み（EmitPitchTrace 手前の CapturePitches ブロック）＝with で追加する。
+                    // 乱数を追加消費しない（BuildBatteryMiss は純関数）。
+                    if (ctx.CaptureTimelines && p.LastPitch is { } lpForBatteryMiss)
+                        p.LastPitch = lpForBatteryMiss with
+                        {
+                            BatteryMissPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
+                                WithThrowScatter(Timeline.TimelineBuilder.BuildBatteryMiss(
+                                    wpFirst, wpSecond, wpScorer, defense.CurrentPitcher, defense.Catcher, paBaserunning, ctx.Field,
+                                    stealStood ? new Timeline.BatteryMissSteal(
+                                        stealRecThird ? StealTarget.Third : StealTarget.Second, stealVerdict!.Value.RunnerSeconds,
+                                        paBaserunning.PitcherQuickSeconds + stealQuickOffset, stealDoubleBreak) : null),
+                                    System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(), defense, ctx, rng, (ulong)log.Count * 16 + 2)!),
+                        };
                 }
+
+                // 後逸で動いた塁も揃える（LivePitch は後逸の前に組んである・issue #2421）。
+                if (batteryMissed && ctx.CapturePitches && p.LastPitch is { } lpBases)
+                    p.LastPitch = lpBases with
+                    {
+                        BaseFirst = bases.First is not null, BaseSecond = bases.Second is not null, BaseThird = bases.Third is not null,
+                    };
 
                 // 得点を「この球を投げ終えた時点」へ揃え直す（issue #628）。LivePitch を組んだ後にも
                 // その球ぶんの得点が入りうる（いまは暴投・捕逸での生還）ので、投球ごとの処理を
@@ -2813,7 +2865,7 @@ public static class GameEngine
                     foreach (var m in countedScorers)
                         if (preThirdPlayer is not null && m.Runner.Equals(preThirdPlayer)) rbiRuns++;
             }
-            if (res.Result == PlateAppearanceResult.Strikeout && (bases.First is null || outs == 2)
+            if (res.Result == PlateAppearanceResult.Strikeout && (bases.First is null || outs == 2) && !stealVacatedFirst
                 && !batteryMissEndedPa && paBaserunning.DropThirdStrikeReachProb > 0.0)
             {
                 var reachProb = MathUtil.Clamp(

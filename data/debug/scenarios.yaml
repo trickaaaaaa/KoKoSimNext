@@ -740,3 +740,15 @@ scenarios:
     outs: 0
     bases: [3]
     seed: 2329002
+
+  # ── 盗塁した球の暴投（issue #2421）。一・三塁で一塁走者が走り、捕手が後ろへ逸らす ──
+  - id: steal-wild-pitch-lab
+    name: 盗塁＋暴投検証（1回表無死一・三塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1, 3]
+    force: StealWildPitch
+    seed: 20260703   # 初球が打たれない（盗塁が取り消されない）シード。WildPitchScenarioTests が見張る
