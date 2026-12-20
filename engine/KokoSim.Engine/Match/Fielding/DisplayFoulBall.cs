@@ -30,6 +30,7 @@ public static class DisplayFoulBall
             ExitVelocityMps = mps, LaunchAngleDeg = launchDeg, BearingDeg = side * bearingAbsDeg, ContactHeightM = contact,
         };
 
+        // 速さは、打ち損じのファウルとして自然な範囲の遅め。対決ビューの画面は狭く、速い当たりは0.1秒ほどで外へ出て見えない。
         var pick = rng.NextDouble();
         if (pitch.Sign is PitchBattingOverride.Bunt or PitchBattingOverride.SafetyBunt or PitchBattingOverride.Squeeze)
             return pick < 0.6
@@ -39,9 +40,9 @@ public static class DisplayFoulBall
         var high = MathUtil.Clamp((pitch.LocationY - LowM) / (HighM - LowM), 0.0, 1.0);
         var back = 0.25 + 0.35 * high;      // 高めほど下をこすって後ろ上へ
         var chop = 0.40 - 0.35 * high;      // 低めほど上を叩いて足元へ
-        if (pick < back) return Ball(Between(28, 40), Between(35, 65), Between(125, 178));
-        if (pick < back + chop) return Ball(Between(22, 34), Between(-25, -8), Between(55, 85));
-        return Ball(Between(32, 42), Between(8, 22), Between(62, 105));        // 真横へ切れる低いライナー
+        if (pick < back) return Ball(Between(18, 26), Between(25, 50), Between(125, 178));
+        if (pick < back + chop) return Ball(Between(16, 24), Between(-25, -8), Between(55, 85));
+        return Ball(Between(22, 30), Between(8, 22), Between(62, 105));        // 真横へ切れる低いライナー
     }
 
     private static ulong SeedOf(PitchRecord p)
