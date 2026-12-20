@@ -3561,3 +3561,21 @@ screens:
       - click: .rc-mt--open[0]
       - wait: 5
       - shot: 03-match-result
+
+  # 見るもの: 幅が境目の名前（1人目＝実際にちらついた名前と傷病名）・入らない名前・入る名前。2枚とも同じ大きさで、名前が傷病名に重ならない
+  - id: home-injured-names-2440
+    name: "ホームの故障者の名前が大小を行き来しない（1280×720・issue #2440）"
+    size: {w: 1280, h: 720}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - call: NewTeamService.Skip()
+      - set: {RosterService.Active.0.Name: "岡本　龍之介", RosterService.Active.0.Injury: Severe, RosterService.Active.0.InjuryType: LigamentTear, RosterService.Active.0.InjurySite: Knee, RosterService.Active.0.InjuryWeeksRemaining: 35}
+      - set: {RosterService.Active.1.Name: "長谷川　龍之介", RosterService.Active.1.Injury: Moderate, RosterService.Active.1.InjuryType: Inflammation, RosterService.Active.1.InjuryWeeksRemaining: 3}
+      - set: {RosterService.Active.2.Name: "柳田　空", RosterService.Active.2.Injury: Minor, RosterService.Active.2.InjuryType: Sprain, RosterService.Active.2.InjuryWeeksRemaining: 2}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 5
+      - shot: 01-home
+      - wait: 7
+      - shot: 02-home-later

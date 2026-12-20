@@ -1,0 +1,2 @@
+/* 窓（エディタ）の既定の文字描画は、焼いた書体を使えない。ゲームの画面と同じ方式で測る */
+.hm-inj__n { font-size: 14px; -unity-text-generator: standard; }
