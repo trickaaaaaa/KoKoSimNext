@@ -51,6 +51,8 @@ namespace KokoSim.Engine.Match.Game;
 /// null＝呼び出し側が未対応（単体テスト等）＝処理野手から近似（左翼の打球は遊撃手・中堅と右翼は二塁手）。</param>
 /// <param name="DoublePlayPivotThrowAccuracy">併殺の転送（二塁→一塁）を投げる野手の送球精度（issue #2360）。逸れと悪送球はこの精度で引く。
 /// null＝呼び出し側が未対応（単体テスト等）＝リーグ平均50。</param>
+/// <param name="RunEndsGame">三塁走者が還ると守備側の負けが決まる場面か（issue #2435・規定最終回以降の裏・同点・三塁に走者・2アウト未満）。
+/// 内野ゴロは併殺や一塁より先に本塁で勝負する。判定は試合側（<see cref="GameEngine"/>）の1か所だけ。</param>
 public readonly record struct HomePlayContext(
     FieldGeometry Field,
     HomePlaySituation Situation,
@@ -66,4 +68,5 @@ public readonly record struct HomePlayContext(
     FlyReadSituation? FlyRead = null,
     double? SelfForceSprintSpeedMps = null,
     FieldPosition? RelayRole = null,
-    int? DoublePlayPivotThrowAccuracy = null);
+    int? DoublePlayPivotThrowAccuracy = null,
+    bool RunEndsGame = false);

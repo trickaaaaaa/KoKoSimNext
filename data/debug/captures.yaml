@@ -2586,3 +2586,21 @@ captures:
     view: panel
     duel_seconds: 14.0
     video: {from: start, to: end, fps: 12}
+
+  # 1点で負けが決まる場面の本塁送球（issue #2435）。遊撃手が二塁でなく本塁へ投げる
+  - id: walkoff-home-throw-out-2435
+    name: "9回裏同点・無死満塁の遊ゴロ: 本塁へ投げて本塁で封殺（issue #2435）"
+    scenario: walkoff-home-throw-out-lab
+    manager: away
+    view: panel
+    attempts: 1
+    shots: [release+0.4]
+    video: {from: release-0.6, to: end, fps: 15}
+  - id: walkoff-home-throw-safe-2435
+    name: "9回裏同点・無死満塁の遊ゴロ: 本塁へ投げて走者が先着してサヨナラ（issue #2435）"
+    scenario: walkoff-home-throw-safe-lab
+    manager: away
+    view: panel
+    attempts: 1
+    shots: [release+0.4]
+    video: {from: release-0.6, to: end, fps: 15}

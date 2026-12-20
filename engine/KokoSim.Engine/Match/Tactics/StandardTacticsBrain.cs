@@ -93,7 +93,8 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
 
         // 内野前進: 三塁走者・2アウト未満・終盤の僅差（守備側リードは最大 InfieldInMaxLead）。
         var defenseLead = -s.ScoreDiff; // 守備側から見たリード
-        var infield = s.OnThird is not null && s.Outs < 2
+        // 1点で負けが決まる場面（issue #2435）は必ず前進する。
+        var infield = s.RunFromThirdEndsGame || s.OnThird is not null && s.Outs < 2
                       && s.Inning >= _c.InfieldInFromInning && defenseLead <= _c.InfieldInMaxLead
             ? DefenseDepth.In
             : DefenseDepth.Normal;

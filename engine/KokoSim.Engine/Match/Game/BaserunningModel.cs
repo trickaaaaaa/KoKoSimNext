@@ -1100,7 +1100,7 @@ public static class BaserunningModel
             var r2DpDelay = r2StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             var r3DpDelay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             (extraOuts, batterSafeOnFc, dpTarget, r1AdvanceRecorded, tagOutAtSeconds) = ResolveDoublePlay(
-                bases, batter, r1, r2, r3, dp, coeff, rng, mv, r1DpDelay, r2DpDelay, r3DpDelay, dpWild);
+                bases, batter, r1, r2, r3, dp, coeff, rng, mv, r1DpDelay, r2DpDelay, r3DpDelay, currentOuts, dpWild);
             if (extraOuts > 0)
             {
                 // どの塁を攻めたかで空ける走者が違う（Q31）。二塁/三塁が空けば、後続の押し出し進塁
@@ -1286,7 +1286,7 @@ public static class BaserunningModel
             // 内野前進×併殺なしは本塁封殺の勝負（送り判定なしで必ず走る）、それ以外は守備が
             // 一塁/併殺を選んだ＝本塁は空く＝確定生還。
             if (r3Forced && home is { IsFly: false } hforce && extraOuts == 0
-                && hforce.InfieldDepth == Tactics.DefenseDepth.In)
+                && (hforce.InfieldDepth == Tactics.DefenseDepth.In || hforce.RunEndsGame))
             {
                 var delay = coeff.HomeGrounderStartDelaySeconds;
                 var forceHomeMargin = HomePlayResolver.Margin(r3, 3, hforce.Situation, hforce.Field, coeff, delay);
@@ -1300,6 +1300,14 @@ public static class BaserunningModel
                         WildThrowBy = forceHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? hforce.FielderRole : null });
                     if (forceHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
                         runs += AfterWildThrowHomeOnGrounder(bases, batter, mv, ref batterSafeOnFc, ref battersOwnOut);
+                    else if (hforce.RunEndsGame)
+                    {
+                        // サヨナラ（issue #2435）: 送球は本塁への1本だけ＝打者は一塁でアウトにならない。
+                        batterSafeOnFc = true;
+                        battersOwnOut = 0;
+                        bases.First = batter;
+                        mv?.Add(new RunnerMove(batter, 0, 1, false));
+                    }
                 }
                 else
                 {
@@ -1337,14 +1345,15 @@ public static class BaserunningModel
                 r3 = null;
             }
             // 深さが本塁プレーの有無を決める（G1）: 後退=献上して還す／前進=本塁で勝負／通常=従来テーブル。
-            else if (home is { IsFly: false } h && extraOuts == 0 && h.InfieldDepth == Tactics.DefenseDepth.Deep)
+            else if (home is { IsFly: false } h && extraOuts == 0 && h.InfieldDepth == Tactics.DefenseDepth.Deep && !h.RunEndsGame)
             {
                 runs++; // 内野後退＝献上。三塁走者は悠々生還。
                 mv?.Add(new RunnerMove(r3, 3, 4, false));
                 bases.Third = null;
                 r3 = null;
             }
-            else if (home is { IsFly: false } hi && extraOuts == 0 && hi.InfieldDepth == Tactics.DefenseDepth.In)
+            else if (home is { IsFly: false } hi && extraOuts == 0
+                && (hi.InfieldDepth == Tactics.DefenseDepth.In || hi.RunEndsGame))
             {
                 // 内野前進＝本塁で時間の勝負。ゴロ走者は打球を読んでから走る分だけ遅い（delay）。
                 // 際どければ自重（三塁残留＝無得点）、行けば生還 or 憤死。
@@ -1987,8 +1996,12 @@ public static class BaserunningModel
     private static (int ExtraOuts, bool BatterSafeOnFc, DoublePlayForceTarget Target, bool R1AdvanceRecorded, double? TagOutAtSeconds) ResolveDoublePlay(
         BaseState bases, Player batter, Player r1, Player? r2, Player? r3, HomePlayContext home,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv,
-        double r1Delay, double r2Delay, double r3Delay, DoublePlayWild? wild = null)
+        double r1Delay, double r2Delay, double r3Delay, int currentOuts, DoublePlayWild? wild = null)
     {
+        if (home.RunEndsGame && r3 is not null)
+            return ResolveDoublePlayWhenRunEndsGame(
+                bases, batter, r1, r2, r3, home, coeff, rng, mv, r1Delay, r2Delay, r3Delay, currentOuts, wild);
+
         var thirdCandidate = r2 is not null && home.FielderRole == FieldPosition.ThirdBase;
         // 本塁のフォースは満塁（一・二・三塁とも占有）でなければ成立しない（ApplyRunnerAdvance の r3Forced と同じ定義）。
         // 二塁が空いていれば三塁走者は押し出されない＝フォースでないので自己フォースの対象外。
@@ -2106,6 +2119,72 @@ public static class BaserunningModel
     }
 
     /// <summary>
+    /// 三塁走者が還ると負けが決まる場面の併殺（issue #2435）。この1点を防ぐ手だけを選ぶ。
+    /// <list type="bullet">
+    /// <item>投手・捕手が自分で本塁を踏むほうが投げるより確実なら（満塁）、まず本塁を踏んで封殺する。</item>
+    /// <item>無死: 二塁・三塁へは投げない（併殺が取れても三塁走者が還る）。何もせず返す＝後段の本塁の勝負へ。</item>
+    /// <item>1アウト: 併殺でチェンジにできれば得点は認められない。その見込みが本塁で刺せる見込みを上回るときだけ狙う。</item>
+    /// </list>
+    /// 一塁手が一塁を踏んでから二塁でタッチする形は選ばない（フォースが外れる＝タッチより先に還った走者の得点が認められる）。
+    /// </summary>
+    private static (int ExtraOuts, bool BatterSafeOnFc, DoublePlayForceTarget Target, bool R1AdvanceRecorded, double? TagOutAtSeconds)
+        ResolveDoublePlayWhenRunEndsGame(
+        BaseState bases, Player batter, Player r1, Player? r2, Player r3, HomePlayContext home,
+        BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv,
+        double r1Delay, double r2Delay, double r3Delay, int currentOuts, DoublePlayWild? wild)
+    {
+        // 本塁へ投げたときに走者が生きる見込み（後段の本塁の勝負と同じ式）。
+        var pSafeOnHomeThrow = HomePlayResolver.SuccessProbability(
+            r3, 3, home.Situation, home.Field, coeff, coeff.HomeGrounderStartDelaySeconds);
+        HomePlaySituation StepOn(HomePlayResolver.BasePlayParams force) => home.Situation with
+        {
+            BallFieldedPoint = force.TargetPoint,
+            BallFieldedAtSeconds = SelfForceArriveAtBaseSeconds(home, force.TargetPoint, coeff),
+        };
+
+        if (r2 is not null && home.FielderRole is FieldPosition.Catcher or FieldPosition.Pitcher)
+        {
+            var forceHome = HomePlayResolver.HomeForceParams(coeff);
+            var pSafeOnStep = HomePlayResolver.SuccessProbability(
+                r3, 3, StepOn(forceHome), home.Field, coeff, forceHome, r3Delay, transferSecondsOverride: 0.0);
+            if (pSafeOnStep < pSafeOnHomeThrow)
+            {
+                var (eo, fc) = ResolveDoublePlaySelfForce(
+                    bases, batter, leadRunner: r3, leadFromBase: 3, home, forceHome, r3Delay, coeff, rng, mv);
+                if (eo > 0) return (eo, fc, DoublePlayForceTarget.Home, false, null);
+            }
+        }
+        if (currentOuts != 1) return (0, false, DoublePlayForceTarget.Second, false, null);
+
+        // 併殺の形は通常と同じ選び方（自分で塁を踏むほうが確実ならそちら）。
+        var homeOutChance = 1.0 - pSafeOnHomeThrow;
+        var force2nd = HomePlayResolver.SecondForceParams(home.Field, coeff);
+        var pR1Safe2nd = HomePlayResolver.SuccessProbability(r1, 1, home.Situation, home.Field, coeff, force2nd, r1Delay);
+        if (home.FielderRole is FieldPosition.Shortstop or FieldPosition.SecondBase
+            && HomePlayResolver.SuccessProbability(
+                r1, 1, StepOn(force2nd), home.Field, coeff, force2nd, r1Delay, transferSecondsOverride: 0.0) < pR1Safe2nd)
+        {
+            var (eo, fc) = ResolveDoublePlaySelfForce(
+                bases, batter, leadRunner: r1, leadFromBase: 1, home, force2nd, r1Delay, coeff, rng, mv, mustBeat: homeOutChance);
+            return (eo, fc, DoublePlayForceTarget.Second, false, null);
+        }
+        if (r2 is not null && home.FielderRole == FieldPosition.ThirdBase)
+        {
+            var force3rd = HomePlayResolver.ThirdForceParams(home.Field, coeff);
+            if (HomePlayResolver.SuccessProbability(
+                    r2, 2, StepOn(force3rd), home.Field, coeff, force3rd, r2Delay, transferSecondsOverride: 0.0) < pR1Safe2nd)
+            {
+                var (eo, fc) = ResolveDoublePlaySelfForce(
+                    bases, batter, leadRunner: r2, leadFromBase: 2, home, force3rd, r2Delay, coeff, rng, mv, mustBeat: homeOutChance);
+                return (eo, fc, DoublePlayForceTarget.Third, false, null);
+            }
+        }
+        var (eo2, fc2) = ResolveDoublePlayAtSecond(
+            bases, batter, r1, home, coeff, rng, mv, r1Delay, wild: wild, mustBeat: homeOutChance);
+        return (eo2, fc2, DoublePlayForceTarget.Second, false, null);
+    }
+
+    /// <summary>
     /// 本封→一封の転送で打者が一塁に生きる確率（issue #741）。処理点→本塁の送球到達を起点に、捕手が本塁を
     /// 踏んで一塁へ投げる（握り替えは自己フォースの転送と同じ <see cref="BaserunningCoefficients.DoublePlaySelfForceRelayTransferSeconds"/>・
     /// 球速は内野の共通値 <see cref="BaserunningCoefficients.RelayThrowSpeedMps"/>）。打者の一塁到達は守備解決の正典値。
@@ -2181,7 +2260,8 @@ public static class BaserunningModel
     private static (int ExtraOuts, bool BatterSafeOnFc) ResolveDoublePlaySelfForce(
         BaseState bases, Player batter, Player leadRunner, int leadFromBase, HomePlayContext home,
         HomePlayResolver.BasePlayParams force, double delay,
-        BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, bool allowForceOnly = true)
+        BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, bool allowForceOnly = true,
+        double? mustBeat = null)
     {
         // 一段目は送球でなく処理野手自身が対象塁へ走り込む動き（issue #1273）。「対象塁に到達した時点で
         // 捕球済み」とみなした HomePlaySituation に握り替えて既存の式へ渡す（新しい走者物理式は書かない＝
@@ -2215,7 +2295,13 @@ public static class BaserunningModel
         // A-2) この代替の一塁転送が薄い＝併殺は仕掛けない（二塁封殺への再挑戦はしない＝v1の単純化。代替は
         // 二塁より生存見込みが低いと分かった上で選ばれているため、二塁を試しても大差ない見込み）。RNG非消費。
         // ただし先の走者の封殺が十分間に合うなら、封殺だけ取って打者を一塁に残す（issue #797）。
-        if (1.0 - pBatterSafe < coeff.DoublePlayAttemptMinRelaySuccess)
+        // 1点で負けが決まる場面の1アウト（issue #2435）: 併殺でチェンジにできる見込みが本塁で刺せる見込みを上回るときだけ、
+        // 最後まで併殺を狙う。封殺だけ・一塁だけでは三塁走者が還って負ける＝その中間は選ばない。
+        if (mustBeat is { } homeOutChance)
+        {
+            if (1.0 - pBatterSafe <= homeOutChance) return (0, false);
+        }
+        else if (1.0 - pBatterSafe < coeff.DoublePlayAttemptMinRelaySuccess)
         {
             if (!allowForceOnly || pLeadSafe > coeff.DoublePlayForceOnlyMaxRunnerSuccess) return (0, false);
             // 封殺は取る。一塁への転送が間に合いそうなら（遅れの見込みが DoublePlayRelayMaxLateSeconds 以下）下の併殺と
@@ -2371,7 +2457,7 @@ public static class BaserunningModel
     private static (int ExtraOuts, bool BatterSafeOnFc) ResolveDoublePlayAtSecond(
         BaseState bases, Player batter, Player r1, HomePlayContext home,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, double delay, bool allowForceOnly = true,
-        DoublePlayWild? wild = null)
+        DoublePlayWild? wild = null, double? mustBeat = null)
     {
         var force = HomePlayResolver.SecondForceParams(home.Field, coeff);
         // 一塁走者の二塁到達見込み（P_r1_safe）。捕球点→二塁の直接送球（幾何）と一塁走者の脚（走力＋走塁判断）から創発。
@@ -2401,7 +2487,13 @@ public static class BaserunningModel
 
         // A-2) 併殺の見込みが薄い（打者を刺せる確率 P_relay_out が閾値未満）＝守備は二塁へ投げず「確実な一塁アウト」を取る。
         //    ＝ルーティンなゴロ凡打（打者一塁アウト＋一塁走者は二塁へ進塁）。快足打者や深いゴロはここへ落ちる。RNG非消費。
-        if (1.0 - pBatterSafe < coeff.DoublePlayAttemptMinRelaySuccess)
+        // 1点で負けが決まる場面の1アウト（issue #2435）: 併殺でチェンジにできる見込みが本塁で刺せる見込みを上回るときだけ、
+        // 最後まで併殺を狙う。封殺だけ・一塁だけでは三塁走者が還って負ける＝その中間は選ばない。
+        if (mustBeat is { } homeOutChance)
+        {
+            if (1.0 - pBatterSafe <= homeOutChance) return (0, false);
+        }
+        else if (1.0 - pBatterSafe < coeff.DoublePlayAttemptMinRelaySuccess)
         {
             // A-3) ただし二塁封殺が十分間に合う（一塁走者の二塁到達見込み ≦ DoublePlayForceOnlyMaxRunnerSuccess）なら、
             //    一塁でなく先の走者を二塁で封殺して打者を一塁に残す（issue #797。実物の内野は封殺が取れる限りまず二塁）。

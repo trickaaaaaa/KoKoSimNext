@@ -79,6 +79,8 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
         {
             d = DefensiveTactics.Default;
         }
+        // 1点で負けが決まる場面の前進守備は、学校の強さ・采配能力によらない（issue #2435）。
+        if (s.RunFromThirdEndsGame) d = d with { Infield = DefenseDepth.In };
         return d;
     }
 
