@@ -10,5 +10,7 @@ namespace KokoSim.Engine.Match.Timeline;
 /// <param name="RunnerSeconds">走者がその塁に着く秒（盗塁の判定が使った値）。</param>
 /// <param name="PitchArriveSeconds">球が捕手に届く秒＝後逸が始まる時刻。</param>
 /// <param name="ThirdRunnerBroke">重盗で三塁走者も同時に走っていたか。</param>
+/// <param name="TrailingRunnerSeconds">一・二塁の重盗で、後ろの走者（一塁走者）が二塁に着く秒（issue #2429。いなければ null）。</param>
 public readonly record struct BatteryMissSteal(
-    StealTarget Target, double RunnerSeconds, double PitchArriveSeconds, bool ThirdRunnerBroke);
+    StealTarget Target, double RunnerSeconds, double PitchArriveSeconds, bool ThirdRunnerBroke,
+    double? TrailingRunnerSeconds = null);

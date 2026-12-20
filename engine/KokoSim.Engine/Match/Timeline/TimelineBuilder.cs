@@ -378,11 +378,13 @@ public static partial class TimelineBuilder
     /// <param name="runnerSeconds">判定が使った走者の秒（ゆらぎ込み・<see cref="StealResolver.ResolveVerdict"/> の出力）。
     /// 省略すると<b>ゆらぎ0</b>から結果に矛盾しない最小の秒を組む（絵づくり用の呼び出し）。</param>
     /// <param name="defenseSeconds">同じく守備の秒。<paramref name="runnerSeconds"/> と対で渡す。</param>
+    /// <param name="trailingRunner">一・二塁の重盗で二塁へ走る一塁走者（issue #2429。三盗のときだけ）。送球されず、必ず二塁に着く。</param>
     public static PlayTimeline BuildSteal(
         Player runner, Player catcher, StealResult result, BaserunningCoefficients c, FieldGeometry field,
         StealTarget target = StealTarget.Second, bool pitchout = false, Tactics.StartType startType = Tactics.StartType.Normal,
         Player? doubleStealScorer = null, double? runnerSeconds = null, double? defenseSeconds = null,
-        Fielding.ThrowScatterModel.Scatter? throwScatter = null, double pitcherQuickOffsetSeconds = 0.0)
+        Fielding.ThrowScatterModel.Scatter? throwScatter = null, double pitcherQuickOffsetSeconds = 0.0,
+        Player? trailingRunner = null)
     {
         if (target == StealTarget.Home)
             throw new ArgumentException("単独の本盗は採用しない（issue #788）。重盗の三塁走者は doubleStealScorer で描く。", nameof(target));
@@ -476,6 +478,26 @@ public static partial class TimelineBuilder
             lastEvent = Math.Max(lastEvent, scorerArrive);
         }
 
+        // 一・二塁の重盗（issue #2429）: 一塁走者も投球と同時に二塁へ走る。捕手は三塁へ投げた＝勝負は無く判定も出さない。
+        if (trailingRunner is not null && target == StealTarget.Third)
+        {
+            var trailArrive = StealResolver.RunnerTimeSeconds(trailingRunner, c, startType, StealTarget.Second);
+            runners.Add(new RunnerLeg
+            {
+                Label = "重盗", T0 = 0.0, T1 = trailArrive,
+                From = BasePoint(field, "first"), To = BasePoint(field, "second"), OutAtEnd = false, Runner = trailingRunner,
+            });
+            // 後ろの走者が走り着くまで三塁手が球を持つ（球が止まった扱いになると、走り着く前に場面が閉じる・issue #2421 と同じ）。
+            var caughtAt = ball[^1].T1;
+            if (trailArrive > caughtAt)
+                ball.Add(new BallSegment
+                {
+                    Kind = BallSegmentKind.Carry, T0 = caughtAt, T1 = trailArrive, From = toPt, To = toPt,
+                    FromRole = receiver, ToRole = receiver,
+                });
+            lastEvent = Math.Max(lastEvent, trailArrive);
+        }
+
         captions.Add(new TimelineCaption(resolvedAt, safe ? "セーフ！ 盗塁成功" : "タッチアウト！ 盗塁死"));
 
         return new PlayTimeline
@@ -543,17 +565,17 @@ public static partial class TimelineBuilder
         // ため、判定オーバーレイ（Judgements）は積まない（盗塁の「セーフのみ際どさ未評価」と同じ扱い）。
         var runners = new List<RunnerLeg>();
         // 盗塁した走者: 狙った塁を止まらずに回り、もう1つ先へ走り切る（issue #2421）。戻り値＝最後の塁に着く時刻。
-        double AddStealThroughLegs(string label, Player runner, BatteryMissSteal st, int fromBase)
+        double AddStealThroughLegs(string label, Player runner, double stealSeconds, int fromBase)
         {
             string[] names = { "home", "first", "second", "third", "home" };
             var onward = HomePlayResolver.RunnerTimeSeconds(runner, fromBase, fromBase + 2, field, c)
                 - HomePlayResolver.RunnerTimeSeconds(runner, fromBase, fromBase + 1, field, c);
             var mid = BasePoint(field, names[fromBase + 1]);
-            var end = st.RunnerSeconds + onward;
+            var end = stealSeconds + onward;
             runners.Add(new RunnerLeg
-                { Label = label, T0 = 0.0, T1 = st.RunnerSeconds, From = BasePoint(field, names[fromBase]), To = mid, OutAtEnd = false, Runner = runner });
+                { Label = label, T0 = 0.0, T1 = stealSeconds, From = BasePoint(field, names[fromBase]), To = mid, OutAtEnd = false, Runner = runner });
             runners.Add(new RunnerLeg
-                { Label = label, T0 = st.RunnerSeconds, T1 = end, From = mid, To = BasePoint(field, names[fromBase + 2]), OutAtEnd = false, Runner = runner });
+                { Label = label, T0 = stealSeconds, T1 = end, From = mid, To = BasePoint(field, names[fromBase + 2]), OutAtEnd = false, Runner = runner });
             return end;
         }
         double? firstArrive = null, secondArrive = null;
@@ -566,10 +588,12 @@ public static partial class TimelineBuilder
         }
         if (second is not null)
         {
-            secondArrive = steal is { Target: StealTarget.Second } s2
-                ? AddStealThroughLegs("走二", second, s2, 1)
+            // 二盗の走者か、一・二塁の重盗で後ろを走った走者（issue #2429）
+            var stealSeconds = steal is { Target: StealTarget.Second } s2 ? s2.RunnerSeconds : steal?.TrailingRunnerSeconds;
+            secondArrive = stealSeconds is { } toSecond
+                ? AddStealThroughLegs("走二", second, toSecond, 1)
                 : missAt + HomePlayResolver.RunnerTimeSeconds(second, 2, 3, field, c);
-            if (steal is not { Target: StealTarget.Second })
+            if (stealSeconds is null)
                 runners.Add(new RunnerLeg
                     { Label = "走二", T0 = missAt, T1 = secondArrive.Value, From = secondPt, To = thirdPt, OutAtEnd = false, Runner = second });
         }
@@ -578,7 +602,7 @@ public static partial class TimelineBuilder
         {
             if (steal is { Target: StealTarget.Third } s3)
             {
-                scoreAt = AddStealThroughLegs("走三", third, s3, 2);
+                scoreAt = AddStealThroughLegs("走三", third, s3.RunnerSeconds, 2);
             }
             else
             {

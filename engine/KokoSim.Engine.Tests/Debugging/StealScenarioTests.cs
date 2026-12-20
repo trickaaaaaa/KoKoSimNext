@@ -19,6 +19,8 @@ public sealed class StealScenarioTests
     [InlineData("steal-safe-lab", JudgementKind.Safe)]
     [InlineData("steal-third-safe-lab", JudgementKind.Safe)]
     [InlineData("steal-caught-lab", JudgementKind.Out)]
+    [InlineData("double-steal-safe-lab", JudgementKind.Safe)]
+    [InlineData("double-steal-caught-lab", JudgementKind.Out)]
     public void ProducesAStealPlayWithTheForcedJudgement(string id, JudgementKind expected)
     {
         Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet(id, out var def), id + " が無い");

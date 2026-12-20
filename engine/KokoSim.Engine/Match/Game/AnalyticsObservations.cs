@@ -27,7 +27,8 @@ public sealed record UnresolvedPlateAppearance(
 
 /// <summary>
 /// 盗塁の企図1回（設計書24 §9・issue #1908）。個人成績の盗塁・盗塁死と1対1（ファウル・打球などで取り消された企図と、
-/// 盗塁に数えない走者＝エンドランの憤死・重盗で本塁へ走った三塁走者は載らない）。
+/// 盗塁に数えない走者＝エンドランの憤死・重盗で本塁へ走った三塁走者・先頭の走者が刺された重盗の後ろの走者は載らない）。
+/// 一・二塁の重盗が成功した球は2件（先頭の走者・後ろの走者の順。issue #2429）。
 /// <see cref="LogIndex"/>／<see cref="PitchNumber"/> は、その球の打席の Log 上の添字と何球目か（1始まり）。観測専用。
 /// </summary>
 public sealed record StealAttemptEvent(

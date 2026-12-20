@@ -2092,7 +2092,7 @@ namespace KokoSim.Unity.Match
                     GroupLabel = "打撃", EnabledIf = () => EndrunAvailable && _stealChoice == null,
                     OnSelect = () => { _signChoice = OffensiveSign.HitAndRun; _signPad?.RefreshEnabled(); },
                     OnClear = () => { _signChoice = null; _signPad?.RefreshEnabled(); } },
-                // 狙う塁は塁状況で一意に決まる（一塁→二盗／二塁のみ→三盗。三塁のみは盗塁不可・issue #788）ので、
+                // 狙う塁は塁状況で一意に決まる（一塁→二盗／二塁→三盗／一・二塁→重盗。三塁のみは盗塁不可・issue #788）ので、
                 // カードは1枚のままラベルだけ書き換える（issue #622・案A）。
                 new SignDef { Id = "run-steal", Label = "盗塁", Icon = "盗", Art = "steal", Offense = true, Group = "run",
                     GroupLabel = "走塁", LabelOf = () => StealCardLabel,
@@ -2163,7 +2163,7 @@ namespace KokoSim.Unity.Match
         private bool PitchoutAvailable => RunnerOnAnyBase && StealReadModel.CanPitchout(_atBat.Balls);
 
         /// <summary>
-        /// いまの塁状況で単独盗塁が狙える塁（issue #622。null＝どの塁も狙えない＝カードは消灯）。
+        /// いまの塁状況で盗塁が狙える塁（issue #622。null＝どの塁も狙えない＝カードは消灯）。
         /// 判定式は engine の <see cref="StealTargets"/> が単一ソース＝「押せたのに engine が
         /// 解決しない指示」を構造的に作らない。狙う塁は塁状況で一意に決まるので選ばせない。
         /// </summary>
@@ -2176,6 +2176,7 @@ namespace KokoSim.Unity.Match
         /// <summary>盗塁カードの表示名（狙う塁で書き換える。案A・2026-08-14 監督選択）。</summary>
         private string StealCardLabel => StealTargetNow switch
         {
+            StealTarget.Third when RunnerOnFirst => "重盗",   // 一・二塁は2人同時に走る（issue #2429）
             StealTarget.Third => "三盗",
             _ => "盗塁",
         };

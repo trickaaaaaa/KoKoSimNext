@@ -37,7 +37,7 @@ public readonly record struct StealVerdict(StealResult Result, double RunnerSeco
 }
 
 /// <summary>
-/// 塁状況から「単独盗塁で狙える塁」を出す（issue #622）。
+/// 塁状況から「盗塁で狙う塁」＝捕手と勝負する先頭の走者の行き先を出す（issue #622）。
 ///
 /// <para><b>判定式はここにしか置かない</b>。<see cref="GameEngine"/> の解決分岐も、采配カードの
 /// 可否・ラベルもこの1か所を引く＝「押せたのに engine が解決しない指示」が構造的に作れない。</para>
@@ -47,18 +47,18 @@ public readonly record struct StealVerdict(StealResult Result, double RunnerSeco
 /// 一・三塁の重盗で三塁走者が本塁を突くプレーは二盗に付随する作戦なので残している（GameEngine の二盗分岐）。</para>
 ///
 /// <para>2つの条件は排他なので狙う塁は塁状況で一意に決まる（＝プレイヤーに選ばせる余地が無い）。
-/// 一・二塁や満塁のように<b>どれにも当たらない塁状況では null</b>＝単独盗塁は走らない
-/// （重盗は別経路・design-14 P1-4）。</para>
+/// 一・二塁は二塁走者の三盗に一塁走者が続く重盗になる（issue #2429）。二・三塁や満塁のように
+/// <b>どれにも当たらない塁状況では null</b>＝盗塁は走らない（design-14 P1-4）。</para>
 /// </summary>
 public static class StealTargets
 {
-    /// <summary>狙える塁（null＝単独盗塁が成立しない塁状況）。</summary>
+    /// <summary>狙える塁（null＝盗塁が成立しない塁状況）。</summary>
     public static StealTarget? FromBases(bool onFirst, bool onSecond, bool onThird)
     {
         // 二盗: 一塁に走者・二塁が空（一・三塁を含む＝三塁走者の有無は問わない）。
         if (onFirst && !onSecond) return StealTarget.Second;
-        // 三盗: 二塁のみ。
-        if (onSecond && !onFirst && !onThird) return StealTarget.Third;
+        // 三盗: 二塁に走者・三塁が空。一塁も埋まっていれば、一塁走者も二塁へ走る重盗（issue #2429）。
+        if (onSecond && !onThird) return StealTarget.Third;
         // 三塁のみ（単独の本盗）は採用しない（issue #788）。
         return null;
     }
