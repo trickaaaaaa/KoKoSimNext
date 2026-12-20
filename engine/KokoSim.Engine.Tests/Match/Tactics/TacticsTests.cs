@@ -187,9 +187,9 @@ public sealed class TacticsTests
         var second = Situation(outs: 0, second: runner, catcher: weakCatcher);
         Assert.True(StealTargetCount(brain, second, StealTarget.Third, 400) > 0, "三盗候補で一度も企図されない");
 
-        // 一塁が埋まっている（=二盗の対象で三盗候補ではない）と三盗は出ない。
+        // 一塁も埋まっていれば三盗でなく重盗（issue #2430・別の係数）。重盗を切れば何も出ない。
         var withFirst = Situation(outs: 0, first: P(), second: runner, catcher: weakCatcher);
-        Assert.Equal(0, StealTargetCount(brain, withFirst, StealTarget.Third, 400));
+        Assert.Equal(0, StealTargetCount(new StandardTacticsBrain(C with { DoubleStealProb = 0.0 }, Br), withFirst, StealTarget.Third, 400));
 
         // 三塁も埋まっている（=一・三塁の重盗の塁状況）と三盗は出ない。
         var withThird = Situation(outs: 0, second: runner, third: P(), catcher: weakCatcher);
@@ -207,6 +207,38 @@ public sealed class TacticsTests
 
         var blowout = Situation(outs: 0, diff: C.StealThirdMaxDiffAbs + 5, second: runner, catcher: weakCatcher);
         Assert.Equal(0, StealTargetCount(brain, blowout, StealTarget.Third, 400));
+    }
+
+    // ===== 一・二塁の重盗（issue #2430） =====
+
+    /// <summary>勝負するのは二塁走者＝二塁走者が速ければ仕掛け、遅ければ一塁走者がどれだけ速くても仕掛けない。</summary>
+    [Fact]
+    public void Brain_DoubleSteal_DependsOnTheLeadRunner()
+    {
+        var brain = new StandardTacticsBrain(C, Br);
+        var fast = P(speed: 95, steal: 95);
+        var slow = P(speed: 20, steal: 20);
+        var weakCatcher = P(arm: 20, pos: FieldPosition.Catcher);
+        Assert.True(StealTargetCount(brain, Situation(outs: 0, first: slow, second: fast, catcher: weakCatcher), StealTarget.Third, 400) > 0,
+            "足の速い二塁走者でも重盗が出ない");
+        var slowLead = Situation(outs: 0, first: fast, second: slow, catcher: weakCatcher);
+        foreach (var target in new[] { StealTarget.Second, StealTarget.Third })
+            Assert.Equal(0, StealTargetCount(brain, slowLead, target, 400));
+    }
+
+    /// <summary>1アウトまで・僅差だけ。三塁が埋まっていれば（満塁）仕掛けない。三盗の係数には左右されない。</summary>
+    [Fact]
+    public void Brain_DoubleSteal_RespectsOutsScoreDiffAndThirdBase()
+    {
+        var brain = new StandardTacticsBrain(C with { StealThirdProb = 0.0 }, Br);
+        var fast = P(speed: 95, steal: 95);
+        var weakCatcher = P(arm: 20, pos: FieldPosition.Catcher);
+        int Count(int outs, int diff = 0, Player? third = null) => StealTargetCount(
+            brain, Situation(outs: outs, diff: diff, first: P(), second: fast, third: third, catcher: weakCatcher), StealTarget.Third, 400);
+        Assert.True(Count(C.DoubleStealMaxOuts) > 0, "1アウトで出ない");
+        Assert.Equal(0, Count(C.DoubleStealMaxOuts + 1));
+        Assert.Equal(0, Count(0, diff: C.DoubleStealMaxDiffAbs + 1));
+        Assert.Equal(0, Count(0, third: P()));
     }
 
     /// <summary>単独の本盗は採用しない（issue #788）: 三塁のみ在塁では、俊足・弱肩捕手・僅差でも盗塁を企図しない。</summary>

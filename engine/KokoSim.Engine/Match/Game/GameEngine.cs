@@ -162,7 +162,9 @@ public sealed record TacticsTally(
     // 三盗の内数（issue #949 の実測用）。
     int StealThirdAttempts = 0, int StealThirdSuccesses = 0,
     // バント内野安打（オールセーフ含む, issue #1092）。分母は SacrificeBunts と同じ。
-    int BuntInfieldHits = 0);
+    int BuntInfieldHits = 0,
+    // 一・二塁の重盗（issue #2430 の実測用）。仕掛けた球の数＝個人の盗塁企図の内数ではない。
+    int DoubleStealAttempts = 0, int DoubleStealSuccesses = 0);
 
 /// <summary>
 /// 試合エンジン（設計書01 §3）。イニング進行・走塁・得点・継投・疲労・采配（設計書09）を統括する。
@@ -520,7 +522,8 @@ public static class GameEngine
     private static TacticsTally TallyOf(TeamState t)
         => new(t.StealAttempts, t.StealSuccesses, t.SacrificeBunts, t.SacrificeBuntSuccesses, t.Squeezes,
             t.BuntForceOuts, t.SqueezeBallInPlay, t.SqueezeRunnerOutAtHome,
-            t.StealThirdAttempts, t.StealThirdSuccesses, t.BuntInfieldHits);
+            t.StealThirdAttempts, t.StealThirdSuccesses, t.BuntInfieldHits,
+            t.DoubleStealAttempts, t.DoubleStealSuccesses);
 
     /// <summary>当日の出来のうち「控えの残り」を引く専用ストリーム（主乱数を消費しない Fork）。</summary>
     private const ulong ReserveDayFormStreamId = 0x5245_5344_4159_464DUL;
@@ -1533,6 +1536,7 @@ public static class GameEngine
                     stealTrailer = bases.First;
                     if (stealTrailer is not null)
                     {
+                        offense.RecordDoubleSteal(safe);
                         // 公認野球規則 9.07(d): 重盗で1人でも刺されたら、ほかの走者に盗塁は付けない。
                         if (safe)
                         {
@@ -1697,6 +1701,7 @@ public static class GameEngine
                     runsThisHalf = steal0RunsThisHalf;
                     offense.UndoSteal(stealRecRunner!, stealRecSuccess, stealRecThird);
                     p.StealLog.RemoveAt(p.StealLog.Count - 1);   // この球で積んだ1件
+                    if (stealTrailer is not null) offense.RecordDoubleSteal(stealRecSuccess, -1);
                     if (stealTrailer is not null && stealRecSuccess)   // 重盗の成功は2人ぶん記録している（issue #2429）
                     {
                         offense.UndoSteal(stealTrailer, success: true);
@@ -1802,6 +1807,7 @@ public static class GameEngine
                         p.StealLog.Add(stealEvent with { Success = true });
                         if (stealTrailer is not null)
                         {
+                            offense.RecordDoubleSteal(success: true);
                             offense.RecordSteal(stealTrailer, success: true);
                             p.StealLog.Add(stealEvent with { Target = StealTarget.Second, Success = true, Runner = PlayerRef(stealTrailer) });
                         }

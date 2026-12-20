@@ -49,6 +49,9 @@ public static class ManagerTraitEffects
                     StealThirdProb = Clamp01(b.StealThirdProb * ai.RunAndGunStealFactor),
                     StealThirdMinSuccess = MathUtil.Clamp(
                         b.StealThirdMinSuccess - ai.RunAndGunStealMinSuccessRelax, 0.30, 0.99),
+                    DoubleStealProb = Clamp01(b.DoubleStealProb * ai.RunAndGunStealFactor),
+                    DoubleStealMinSuccess = MathUtil.Clamp(
+                        b.DoubleStealMinSuccess - ai.RunAndGunStealMinSuccessRelax, 0.30, 0.99),
                 },
                 ManagerTrait.AggressivePinchHit => b with
                 {

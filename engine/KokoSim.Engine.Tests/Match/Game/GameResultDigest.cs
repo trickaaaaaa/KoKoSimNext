@@ -33,7 +33,7 @@ public static class GameResultDigest
         sb.AppendLine(string.Create(c, $"{r.AwayName}|{r.HomeName}|A{r.AwayRuns}|H{r.HomeRuns}|IP{r.InningsPlayed}|TP{r.TotalPitches}|PC{r.PitcherChanges}"));
         sb.AppendLine(string.Create(c, $"sub{r.AwaySubstitutions}/{r.HomeSubstitutions} hpo{r.HomePlayOuts} tpo{r.ThirdPlayOuts} dp{r.DoublePlayCount} fc{r.FieldersChoiceCount} d3{r.DroppedThirdStrikeCount} eea{r.ErrorExtraAdvanceCount} iw{r.IntentionalWalkCount} ds3{r.DoubleStealThirdBreakCount}"));
         sb.AppendLine(string.Create(c, $"lineA:{string.Join(",", r.AwayLineScore)} lineH:{string.Join(",", r.HomeLineScore)} hits{r.AwayHits}/{r.HomeHits} err{r.AwayErrors}/{r.HomeErrors}"));
-        sb.AppendLine(string.Create(c, $"tacA:{r.AwayTactics} tacH:{r.HomeTactics}"));
+        sb.AppendLine(string.Create(c, $"tacA:{TallyText(r.AwayTactics)} tacH:{TallyText(r.HomeTactics)}"));
 
         foreach (var e in r.Log)
         {
@@ -51,6 +51,15 @@ public static class GameResultDigest
         AppendPitching(sb, c, "AP", r.AwayPitching);
         AppendPitching(sb, c, "HP", r.HomePitching);
         return sb.ToString();
+    }
+
+    // 集計の項目は record の文字列のまま入れている＝項目を足すと全試合の指紋が変わり、結果が変わった試合が見分けられなくなる。
+    // 後から足した項目（一・二塁の重盗・issue #2430。盗塁の数に表れる）は入れない。
+    private static string TallyText(TacticsTally t)
+    {
+        var text = t.ToString();
+        var added = text.IndexOf($", {nameof(TacticsTally.DoubleStealAttempts)} = ", System.StringComparison.Ordinal);
+        return added < 0 ? text : text[..added] + " }";
     }
 
     private static void AppendBatting(StringBuilder sb, CultureInfo c, string tag, IReadOnlyList<BattingLine> lines)

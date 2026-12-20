@@ -1386,6 +1386,12 @@ tactics:
   steal_third_prob: 0.25
   steal_third_max_outs: 0          # 無死のみ
   steal_third_max_diff_abs: 3      # 大差では狙わない
+  # 一・二塁の重盗（issue #2430）: 二塁走者の三盗に一塁走者が続く。捕手は三塁へ投げるので、見込みは三盗と同じ式で読む。
+  # 三盗と同じ 0.45／0.25 だと両軍計1.09回/試合・成功率62%で得点も増えない。損得の釣り合う 0.60 に上げ、確率で目安（0.05回/試合以下）に収めた。
+  double_steal_min_success: 0.60
+  double_steal_prob: 0.04
+  double_steal_max_outs: 1         # 1アウトまで（併殺を避ける狙いがあるため三盗より広い）
+  double_steal_max_diff_abs: 3
   # 単独の本盗は採用しない（issue #788・2026-11-08 監督決定）＝本盗の判断係数は持たない
   hit_and_run_prob: 0.07
   hit_and_run_min_contact: 55

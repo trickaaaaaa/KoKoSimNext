@@ -96,6 +96,9 @@ public sealed class GameRegressionTests
         Assert.True(targets.DoubleStealThirdBreakPerGame.Contains(s.DoubleStealThirdBreaksPerGame),
             $"一・三塁重盗/試合 {s.DoubleStealThirdBreaksPerGame:F3} が参考帯外");
 
+        Assert.True(targets.DoubleStealPerGame.Contains(s.DoubleStealsPerGame),
+            $"一・二塁重盗/試合 {s.DoubleStealsPerGame:F3} が帯外");
+
         // 単独盗塁（issue steal-thresholds-unreachable, 2026-08-27）: 采配閾値の再校正で企図が
         // 実質0件から復活したので、この2本は「盗塁が死にコードへ逆戻りしていないか」を守る。
         Assert.True(targets.StealAttemptPerGame.Contains(s.StealAttemptsPerTeamGame),

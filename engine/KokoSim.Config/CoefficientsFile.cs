@@ -2970,6 +2970,10 @@ public static class CoefficientsLoader
         public double StealThirdProb { get; set; } = D.StealThirdProb;
         public int StealThirdMaxOuts { get; set; } = D.StealThirdMaxOuts;
         public int StealThirdMaxDiffAbs { get; set; } = D.StealThirdMaxDiffAbs;
+        public double DoubleStealMinSuccess { get; set; } = D.DoubleStealMinSuccess;
+        public double DoubleStealProb { get; set; } = D.DoubleStealProb;
+        public int DoubleStealMaxOuts { get; set; } = D.DoubleStealMaxOuts;
+        public int DoubleStealMaxDiffAbs { get; set; } = D.DoubleStealMaxDiffAbs;
         public double HitAndRunProb { get; set; } = D.HitAndRunProb;
         public int HitAndRunMinContact { get; set; } = D.HitAndRunMinContact;
         public int HitAndRunMaxPower { get; set; } = D.HitAndRunMaxPower;
@@ -3135,6 +3139,10 @@ public static class CoefficientsLoader
             StealThirdProb = StealThirdProb,
             StealThirdMaxOuts = StealThirdMaxOuts,
             StealThirdMaxDiffAbs = StealThirdMaxDiffAbs,
+            DoubleStealMinSuccess = DoubleStealMinSuccess,
+            DoubleStealProb = DoubleStealProb,
+            DoubleStealMaxOuts = DoubleStealMaxOuts,
+            DoubleStealMaxDiffAbs = DoubleStealMaxDiffAbs,
             HitAndRunProb = HitAndRunProb,
             HitAndRunMinContact = HitAndRunMinContact,
             HitAndRunMaxPower = HitAndRunMaxPower,

@@ -102,6 +102,18 @@ public sealed record TacticsCoefficients
     public int StealThirdMaxOuts { get; init; } = 0;
     public int StealThirdMaxDiffAbs { get; init; } = 3;
 
+    // ===== 一・二塁の重盗（issue #2430）: 二塁走者の三盗に一塁走者が続く。捕手は三塁へ投げる＝見込みは三盗と同じ式。 =====
+    /// <summary>一・二塁の重盗: 先頭の走者（二塁走者）の三盗の見込みがこの値以上で仕掛ける。
+    ///
+    /// <para>校正（issue #2430・2026-12-20）: 三盗と同じ 0.45／確率 0.25 では両軍計1.09回/試合・成功率62%まで増え、得点も増えなかった
+    /// （10000試合 --tactics seed42: 4.97→4.93）。損得が釣り合う成功率は、一般的な得点期待値で無死 約0.60・1アウト 約0.54＝0.60 に上げ、
+    /// 確率で頻度の目安（両軍計 0.05回/試合以下）に収めた（2000試合 seed42 の試行: 0.55／0.25=815回・0.60／0.25=368回・0.60／0.05=85回）。</para></summary>
+    public double DoubleStealMinSuccess { get; init; } = 0.60;
+    public double DoubleStealProb { get; init; } = 0.04;
+    /// <summary>重盗を考えるアウトカウント上限（1＝1アウトまで。併殺を避ける狙いがあるため三盗より広い）と、大差では狙わない点差上限。</summary>
+    public int DoubleStealMaxOuts { get; init; } = 1;
+    public int DoubleStealMaxDiffAbs { get; init; } = 3;
+
     // 単独の本盗は採用しない（issue #788・2026-11-08 監督決定）＝本盗の判断係数は持たない。
 
     public double HitAndRunProb { get; init; } = 0.07;

@@ -78,6 +78,8 @@ public sealed record GameTacticsTargets
     public required Band RunsPerTeam { get; init; }
     public Band IntentionalWalkPerGame { get; init; } = new(0.01, 0.3);
     public Band DoubleStealThirdBreakPerGame { get; init; } = new(0.0, 0.05);
+    /// <summary>一・二塁の重盗を仕掛けた回数/試合（両軍計・issue #2430）。</summary>
+    public Band DoubleStealPerGame { get; init; } = new(0.005, 0.05);
     /// <summary>単独盗塁（二盗・三盗・本盗計）の企図/試合。issue steal-thresholds-unreachable（2026-08-27）:
     /// 采配閾値が解決式の到達可能上限を超えていて長らく実質0件だった。閾値を実測レンジへ再校正した後の
     /// 実測（3000試合・tactics有効）は 0.24/試合。旧来「0件が正常」だった帯を、この回帰で初めて意味を持つ
@@ -417,6 +419,7 @@ public static class BalanceTargetsLoader
             RunsPerTeam = g.RunsPerTeam!.ToBand(),
             IntentionalWalkPerGame = g.IntentionalWalkPerGame?.ToBand() ?? d.IntentionalWalkPerGame,
             DoubleStealThirdBreakPerGame = g.DoubleStealThirdBreakPerGame?.ToBand() ?? d.DoubleStealThirdBreakPerGame,
+            DoubleStealPerGame = g.DoubleStealPerGame?.ToBand() ?? d.DoubleStealPerGame,
             StealAttemptPerGame = g.StealAttemptPerGame?.ToBand() ?? d.StealAttemptPerGame,
             StealSuccessRate = g.StealSuccessRate?.ToBand() ?? d.StealSuccessRate,
             StrikeoutRate = g.StrikeoutRate?.ToBand() ?? d.StrikeoutRate,
@@ -897,6 +900,7 @@ public static class BalanceTargetsLoader
         public BandDto? RunsPerTeam { get; set; }
         public BandDto? IntentionalWalkPerGame { get; set; }
         public BandDto? DoubleStealThirdBreakPerGame { get; set; }
+        public BandDto? DoubleStealPerGame { get; set; }
         public BandDto? StealAttemptPerGame { get; set; }
         public BandDto? StealSuccessRate { get; set; }
         public BandDto? StrikeoutRate { get; set; }

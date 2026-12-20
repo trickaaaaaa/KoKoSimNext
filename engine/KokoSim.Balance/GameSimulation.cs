@@ -94,6 +94,9 @@ public static partial class GameSimulation
         public long TotalStealSuccesses { get; init; }
         public long TotalStealThirdAttempts { get; init; }
         public long TotalStealThirdSuccesses { get; init; }
+        /// <summary>一・二塁の重盗を仕掛けた球の数と、2人とも生きた球の数（issue #2430）。</summary>
+        public long TotalDoubleStealAttempts { get; init; }
+        public long TotalDoubleStealSuccesses { get; init; }
         public long TotalSacrificeBunts { get; init; }
         public long TotalSacrificeBuntSuccesses { get; init; }
         /// <summary>バント経路（犠打/セーフティ）での封殺（ForceOutAtSecond/Third/Home 合算,
@@ -202,9 +205,12 @@ public static partial class GameSimulation
         public double StealAttemptsPerTeamGame => StealAttemptsPerGame / 2.0;
         public double StealSuccessRate => TotalStealAttempts > 0 ? (double)TotalStealSuccesses / TotalStealAttempts : 0;
         public double StealThirdSuccessRate => TotalStealThirdAttempts > 0 ? (double)TotalStealThirdSuccesses / TotalStealThirdAttempts : 0;
-        public long TotalStealSecondAttempts => TotalStealAttempts - TotalStealThirdAttempts;
+        // 一・二塁の重盗の後ろの走者は、送球されずに必ず二塁へ着く（成功1回につき盗塁1つ）＝二盗の勝負には数えない。
+        public long TotalStealSecondAttempts => TotalStealAttempts - TotalStealThirdAttempts - TotalDoubleStealSuccesses;
+        public double DoubleStealsPerGame => Games > 0 ? (double)TotalDoubleStealAttempts / Games : 0;
+        public double DoubleStealSuccessRate => TotalDoubleStealAttempts > 0 ? (double)TotalDoubleStealSuccesses / TotalDoubleStealAttempts : 0;
         public double StealSecondSuccessRate => TotalStealSecondAttempts > 0
-            ? (double)(TotalStealSuccesses - TotalStealThirdSuccesses) / TotalStealSecondAttempts : 0;
+            ? (double)(TotalStealSuccesses - TotalStealThirdSuccesses - TotalDoubleStealSuccesses) / TotalStealSecondAttempts : 0;
         public double SacrificeBuntsPerGame => Games > 0 ? (double)TotalSacrificeBunts / Games : 0;
         public double SacrificeBuntSuccessRate =>
             TotalSacrificeBunts > 0 ? (double)TotalSacrificeBuntSuccesses / TotalSacrificeBunts : 0;
@@ -302,7 +308,7 @@ public static partial class GameSimulation
         public long TotalFc, TotalDropThird, TotalErrorExtra, TotalIntentionalWalks, TotalDoubleSteal;
         public long TotalErrorRunnerOuts, TotalCeR2, TotalCeR2Out, TotalCeR2Held;
         public long TotalWildPitches;
-        public long TotalStealAttempts, TotalStealSuccesses, TotalStealThirdAttempts, TotalStealThirdSuccesses;
+        public long TotalStealAttempts, TotalStealSuccesses, TotalStealThirdAttempts, TotalStealThirdSuccesses, TotalDoubleStealAttempts, TotalDoubleStealSuccesses;
         public long TotalSacrificeBunts, TotalSacrificeBuntSuccesses;
         public long TotalBuntForceOuts, TotalBuntInfieldHits, TotalSqueezeBallInPlay, TotalSqueezeRunnerOutAtHome;
         public long TotalStrikeOuts, TotalWalks, TotalHitBatters, TotalHomeRuns, TotalPlateAppearances;
@@ -355,6 +361,8 @@ public static partial class GameSimulation
             TotalStealSuccesses += r.AwayTactics.StealSuccesses + r.HomeTactics.StealSuccesses;
             TotalStealThirdAttempts += r.AwayTactics.StealThirdAttempts + r.HomeTactics.StealThirdAttempts;
             TotalStealThirdSuccesses += r.AwayTactics.StealThirdSuccesses + r.HomeTactics.StealThirdSuccesses;
+            TotalDoubleStealAttempts += r.AwayTactics.DoubleStealAttempts + r.HomeTactics.DoubleStealAttempts;
+            TotalDoubleStealSuccesses += r.AwayTactics.DoubleStealSuccesses + r.HomeTactics.DoubleStealSuccesses;
             TotalSacrificeBunts += r.AwayTactics.SacrificeBunts + r.HomeTactics.SacrificeBunts;
             TotalSacrificeBuntSuccesses += r.AwayTactics.SacrificeBuntSuccesses + r.HomeTactics.SacrificeBuntSuccesses;
             TotalBuntForceOuts += r.AwayTactics.BuntForceOuts + r.HomeTactics.BuntForceOuts;
@@ -466,6 +474,8 @@ public static partial class GameSimulation
             TotalStealSuccesses += o.TotalStealSuccesses;
             TotalStealThirdAttempts += o.TotalStealThirdAttempts;
             TotalStealThirdSuccesses += o.TotalStealThirdSuccesses;
+            TotalDoubleStealAttempts += o.TotalDoubleStealAttempts;
+            TotalDoubleStealSuccesses += o.TotalDoubleStealSuccesses;
             TotalSacrificeBunts += o.TotalSacrificeBunts;
             TotalSacrificeBuntSuccesses += o.TotalSacrificeBuntSuccesses;
             TotalBuntForceOuts += o.TotalBuntForceOuts;
@@ -553,6 +563,8 @@ public static partial class GameSimulation
             TotalStealSuccesses = TotalStealSuccesses,
             TotalStealThirdAttempts = TotalStealThirdAttempts,
             TotalStealThirdSuccesses = TotalStealThirdSuccesses,
+            TotalDoubleStealAttempts = TotalDoubleStealAttempts,
+            TotalDoubleStealSuccesses = TotalDoubleStealSuccesses,
             TotalSacrificeBunts = TotalSacrificeBunts,
             TotalSacrificeBuntSuccesses = TotalSacrificeBuntSuccesses,
             TotalBuntForceOuts = TotalBuntForceOuts,
@@ -756,7 +768,8 @@ public static partial class GameSimulation
         sb.AppendLine(c, $"| 暴投・パスボール | {s.WildPitchesPerGame:F3} |");
         sb.AppendLine(c, $"| 盗塁成功率（参考） | {s.StealSuccessRate:P1}（試行 {s.TotalStealAttempts}） |");
         sb.AppendLine(c, $"| うち二盗 | {s.StealSecondSuccessRate:P1}（試行 {s.TotalStealSecondAttempts}） |");
-        sb.AppendLine(c, $"| うち三盗 | {s.StealThirdSuccessRate:P1}（試行 {s.TotalStealThirdAttempts}） |");
+        sb.AppendLine(c, $"| うち三盗（一・二塁の重盗の先頭の走者を含む） | {s.StealThirdSuccessRate:P1}（試行 {s.TotalStealThirdAttempts}） |");
+        sb.AppendLine(c, $"| 一・二塁重盗 | {s.DoubleStealsPerGame:F3}・成功率 {s.DoubleStealSuccessRate:P1}（試行 {s.TotalDoubleStealAttempts}） |");
         sb.AppendLine(c, $"| 犠打成功率（参考） | {s.SacrificeBuntSuccessRate:P1}（試行 {s.TotalSacrificeBunts}） |");
         sb.AppendLine(c, $"| バント封殺率（参考） | {s.BuntForceOutRate:P1}（試行 {s.TotalSacrificeBunts}） |");
         sb.AppendLine(c, $"| バント内野安打率（参考） | {s.BuntInfieldHitRate:P1}（試行 {s.TotalSacrificeBunts}） |");
