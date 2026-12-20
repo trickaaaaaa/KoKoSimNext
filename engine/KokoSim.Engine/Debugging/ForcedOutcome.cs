@@ -162,6 +162,10 @@ public enum ForcedOutcome
     OutfieldFumble,
     /// <summary><see cref="OutfieldFumble"/> の遅れが長い版（<see cref="ForcedOutcomes.LongOutfieldFumbleSeconds"/>）＝こぼれた球を追って拾う。</summary>
     LongOutfieldFumble,
+    /// <summary>
+    /// 走者が盗塁した球が暴投になる（issue #2421 の撮影用）。盗塁の企図と <see cref="WildPitch"/> を同じ球に重ねる。
+    /// </summary>
+    StealWildPitch,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>
@@ -253,7 +257,8 @@ public static class ForcedOutcomes
 
     /// <summary>盗塁企図そのものを起こす種別か（走者一塁・二塁空きが前提）。</summary>
     public static bool ForcesStealAttempt(this ForcedOutcome f)
-        => f is ForcedOutcome.StealSuccess or ForcedOutcome.StealCaught or ForcedOutcome.DoubleSteal or ForcedOutcome.WildReturnThrow;
+        => f is ForcedOutcome.StealSuccess or ForcedOutcome.StealCaught or ForcedOutcome.DoubleSteal or ForcedOutcome.WildReturnThrow
+            or ForcedOutcome.StealWildPitch;
 
     /// <summary>
     /// 稀プレーのゲート確率を1.0へ寄せた1打席ぶんの走塁係数を作る。抽選自体は残るので
@@ -264,7 +269,7 @@ public static class ForcedOutcomes
     {
         // 暴投は着弾コースのゲート（CanBatteryMiss）と投手の制球の傾きでも絞られる＝確率1.0だけでは強制にならず
         // 最初の打席に暴投が出ない（撮影が空振りする）。コースのゲートを全開・制球の傾きを0にして最初の対象球で必ず出す。
-        ForcedOutcome.WildPitch => c with
+        ForcedOutcome.WildPitch or ForcedOutcome.StealWildPitch => c with
         {
             WildPitchProb = 1.0, WildPitchControlSlope = 0.0, PassedBallProb = 0.0, BatteryMissLowY = 99.0,
         },

@@ -184,7 +184,7 @@ public sealed class BuntWildForceTests
     {
         var c = new BaserunningCoefficients { BuntForceThrowErrorBaseProb = 0.8 };
         var wild = 0;
-        for (ulong seed = 1; seed <= 20; seed++)
+        for (ulong seed = 1; seed <= 80; seed++)
         {
             var r = AnalyticsObservationTests.Play(seed, ctx => ctx with { Baserunning = c });
             ErrorRecordChecks.AssertAgree(r);

@@ -15,6 +15,7 @@ public sealed class WildPitchScenarioTests
     [Theory]
     [InlineData("wild-pitch-second-lab")]
     [InlineData("wild-pitch-first-lab")]
+    [InlineData("steal-wild-pitch-lab")]
     public void ProducesABatteryMissPlayInTheFirstPlateAppearance(string id)
     {
         Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet(id, out var def), id + " が無い");
