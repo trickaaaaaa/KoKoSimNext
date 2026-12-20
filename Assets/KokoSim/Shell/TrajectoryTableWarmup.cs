@@ -100,36 +100,6 @@ namespace KokoSim.Unity.Shell
             }
         }
 
-        /// <summary>
-        /// ブラウザ版で、その月の気温の範囲（<paramref name="weather"/> の下限〜上限）で引き得る表のうち、まだ作っていない分の手順。
-        /// 気温が試合ごとに決まる裏のフルシム（他地区の秋季予選など）の前に使う。スレッドで回す版は常に空。
-        /// </summary>
-        public static IReadOnlyList<Action> StepsForWeather(WeatherCoefficients weather)
-        {
-            if (BackgroundWork.Threaded || weather == null || !weather.Enabled) return Array.Empty<Action>();
-            var ctx = new GameContext();
-            var (min, max) = DensityRange(ctx, weather.MinTemperatureC, weather.MaxTemperatureC);
-            return TrajectoryFeatureTable.PrewarmSteps(ctx.Aerodynamics, ctx.Mound, min, max, skipBuilt: true);
-        }
-
-        /// <summary>
-        /// ブラウザ版で、<paramref name="weather"/> の月の表を、裏の仕事として1枚ずつ先に作る（待たせる操作の裏の仕事に並ぶ）。
-        /// 同じ裏の仕事の列で後から足したフルシムより先に回るので、そのフルシムは作成済みの表を引くだけで済む。
-        /// </summary>
-        public static void QueueForWeather(WeatherCoefficients weather)
-        {
-            var steps = StepsForWeather(weather);
-            if (steps.Count == 0) return;
-            var next = 0;
-            BackgroundWork.RunSteps(() =>
-            {
-                try { steps[next](); }
-                catch (Exception e) { UnityEngine.Debug.LogException(e); }
-                next++;
-                return next < steps.Count;
-            });
-        }
-
         /// <summary>手順を1枚ずつコマを返しながら回す（<see cref="LoadingJob"/> の手順）。割合つきの待ち表示が進む。</summary>
         public static System.Collections.IEnumerator Routine(IReadOnlyList<Action> steps)
         {
