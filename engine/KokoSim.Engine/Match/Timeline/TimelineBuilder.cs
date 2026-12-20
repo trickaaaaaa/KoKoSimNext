@@ -45,6 +45,9 @@ public static partial class TimelineBuilder
         }
         return list;
     }
+
+    /// <summary>表示用のファウル（issue #2433）で、叩きつけた球を転がす時間[s]と、打った速さに対する転がりの速さの割合。</summary>
+    private const double DisplayFoulRollSeconds = 1.4, DisplayFoulRollSpeedFactor = 0.8;
     /// <summary>暴投・捕逸（issue #487）: 後逸から捕手が動き出すまでの反応[s]（演出用の固定値）。
     /// <see cref="BaserunningModel.ApplyBatteryMiss"/> は距離・速度を持たない無条件の進塁なので流用元が無い。</summary>
     private const double BatteryMissReactionSeconds = 0.10;
@@ -256,17 +259,28 @@ public static partial class TimelineBuilder
     /// を立て、「追ったが届かなかった」フライには一番早い野手（<paramref name="chase"/>）が落下点へ走るレッグを足す。
     /// 野手の到達時刻は判定と同じ式の写し（<see cref="FoulChase.ReachSeconds"/>）＝絵のために別の秒を作らない。</para>
     /// </summary>
+    /// <param name="displayOnly">打球のデータが無いファウルに作った表示用の打球（<see cref="DisplayFoulBall"/>・issue #2433）。
+    /// 守備ビューへは移さず、対決ビューで画面の外まで飛ばす。</param>
     public static PlayTimeline BuildFoulFlight(
         BattedBall ball, Aerodynamics aero, FieldingCoefficients coeff, FieldGeometry field,
-        bool runnerOnFirst, bool runnerOnSecond, bool runnerOnThird, FoulChase? chase = null)
+        bool runnerOnFirst, bool runnerOnSecond, bool runnerOnThird, FoulChase? chase = null,
+        bool displayOnly = false)
     {
         var ground = BallisticIntegrator.IntegrateToGround(
             ball.ContactPoint(), ball.InitialVelocity(), ball.SpinVector(), aero, wind: field.Wind);
         var landing = new TimelinePoint(ground.LandingPosition.X, ground.LandingPosition.Z);
-        var isFly = ground.ApexHeightM >= coeff.FlyApexThresholdM;
+        // 表示専用の打球は低いライナーも飛球として描く（ゴロ扱いだと打点から地面へ落ちてから進む）。
+        var isFly = ground.ApexHeightM >= coeff.FlyApexThresholdM || (displayOnly && ball.LaunchAngleDeg > 0);
         var landAt = ContactAt + ground.HangTimeSeconds;
+        if (displayOnly && !isFly)
+        {
+            // 叩きつけた球は最初に落ちた所で止めず、画面の外まで転がす。
+            var v = ball.InitialVelocity();
+            landing = new TimelinePoint(v.X * DisplayFoulRollSpeedFactor * DisplayFoulRollSeconds, v.Z * DisplayFoulRollSpeedFactor * DisplayFoulRollSeconds);
+            landAt = ContactAt + DisplayFoulRollSeconds;
+        }
         var view = FoulView.Classify(ball.BearingDeg, FoulView.AlongLine(landing.X, landing.Z), chase, field, coeff);
-        if (view == FoulViewKind.ChasedFly && chase is null) view = FoulViewKind.None;
+        if (displayOnly || (view == FoulViewKind.ChasedFly && chase is null)) view = FoulViewKind.None;
 
         var segments = new List<BallSegment>
         {
