@@ -162,6 +162,12 @@ public enum ForcedOutcome
     OutfieldFumble,
     /// <summary><see cref="OutfieldFumble"/> の遅れが長い版（<see cref="ForcedOutcomes.LongOutfieldFumbleSeconds"/>）＝こぼれた球を追って拾う。</summary>
     LongOutfieldFumble,
+    /// <summary>
+    /// 一塁走者を二塁で封殺したあと、一塁へ投げるが打者が先に着く（issue #2431 の撮影用）。打球は <see cref="WildPivotDoublePlay"/> と同じ。
+    /// 封殺だけの場面（併殺を狙うほどの見込みは無い）に寄せ、二塁での握り替えを長くして転送をわずかに遅らせる。
+    /// 判定と絵は同じ秒を使う＝絵と判定はずれない。
+    /// </summary>
+    LateRelayToFirst,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>
@@ -302,6 +308,11 @@ public static class ForcedOutcomes
             RelayThrowErrorBaseProb = 1.0, WildThrowOnSafeHomeRaceProb = 1.0, WildThrowAccuracySlope = 0.0, WildThrowScatterSigmaM = 200.0,
         },
         ForcedOutcome.WildPivotDoublePlay => c with { DoublePlayPivotThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0 },
+        ForcedOutcome.LateRelayToFirst => c with
+        {
+            DoublePlayAttemptMinRelaySuccess = 2.0, DoublePlayForceOnlyMaxRunnerSuccess = 1.0, DoublePlayRelayMaxLateSeconds = 10.0,
+            DoublePlayPivotTransferSeconds = 1.25, DoublePlayPivotThrowErrorBaseProb = 0.0,
+        },
         ForcedOutcome.WildReturnThrow => c with { DoubledOffThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0 },
         ForcedOutcome.WildBuntForce => Apply(c, ForcedOutcome.BuntForceOutAtSecond) with
         {

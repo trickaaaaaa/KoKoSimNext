@@ -2567,3 +2567,13 @@ captures:
     attempts: 3
     shots: [release+1.4]
     video: {from: release-0.6, to: release+4.0, fps: 30}
+
+  # 封殺のあとの一塁送球（issue #2431）。二塁で一塁走者を封殺し、止まらずに一塁へ投げる（打者はわずかに先着＝セーフ）
+  - id: late-relay-2431
+    name: "二塁封殺のあと一塁へ投げるがセーフ: 動きが止まらずにつながる（issue #2431）"
+    scenario: of-grounder-runner-lf-lab
+    manager: away
+    force: LateRelayToFirst
+    attempts: 3
+    shots: [release+1.8]
+    video: {from: release-0.6, to: release+3.2, fps: 30}

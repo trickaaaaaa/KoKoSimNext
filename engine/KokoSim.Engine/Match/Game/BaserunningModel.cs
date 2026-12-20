@@ -2146,7 +2146,7 @@ public static class BaserunningModel
     /// <see cref="ResolveDoublePlay"/> のゲート比較と <see cref="ResolveDoublePlaySelfForce"/>／
     /// <see cref="ResolveDoublePlayFirstBaseTag"/> が同じ値を使う単一ソース。
     /// </summary>
-    private static double SelfForceArriveAtBaseSeconds(
+    internal static double SelfForceArriveAtBaseSeconds(
         HomePlayContext home, Vector3D targetPoint, BaserunningCoefficients coeff)
     {
         var sprintSpeedMps = home.SelfForceSprintSpeedMps ?? coeff.SelfForceFielderSprintSpeedMps;
@@ -2218,21 +2218,26 @@ public static class BaserunningModel
         if (1.0 - pBatterSafe < coeff.DoublePlayAttemptMinRelaySuccess)
         {
             if (!allowForceOnly || pLeadSafe > coeff.DoublePlayForceOnlyMaxRunnerSuccess) return (0, false);
-            var onlyMargin = HomePlayResolver.Margin(
-                leadRunner, leadFromBase, atBase, home.Field, coeff, force, delay, transferSecondsOverride: 0.0);
-            mv?.Add(new RunnerMove(leadRunner, leadFromBase, force.TargetBase, Out: true)
+            // 封殺は取る。一塁への転送が間に合いそうなら（遅れの見込みが DoublePlayRelayMaxLateSeconds 以下）下の併殺と
+            // 同じ勝負へ進む（issue #2431）。明らかに間に合わないときだけ、投げずに終える。
+            if (batterMargin > coeff.DoublePlayRelayMaxLateSeconds)
             {
-                CloseCall = Math.Abs(onlyMargin) < coeff.CloseCallMarginSeconds, Force = true,
-                SelfForceDoublePlayLead = true, ForceOnly = true,
-            });
-            // leadFromBase==1（issue #1549・二塁の自己フォース）は leadRunner が r1 自身＝退いた一塁を
-            // 自分で片付ける（①②の二塁/三塁はそのまま、leadRunner=r2/r3 なので一塁には触れない）。
-            if (leadFromBase == 1) bases.First = null;
-            else if (leadFromBase == 2) bases.Second = null;
-            else bases.Third = null;
-            bases.First = batter;
-            mv?.Add(new RunnerMove(batter, 0, 1, false));
-            return (1, true);
+                var onlyMargin = HomePlayResolver.Margin(
+                    leadRunner, leadFromBase, atBase, home.Field, coeff, force, delay, transferSecondsOverride: 0.0);
+                mv?.Add(new RunnerMove(leadRunner, leadFromBase, force.TargetBase, Out: true)
+                {
+                    CloseCall = Math.Abs(onlyMargin) < coeff.CloseCallMarginSeconds, Force = true,
+                    SelfForceDoublePlayLead = true, ForceOnly = true,
+                });
+                // leadFromBase==1（issue #1549・二塁の自己フォース）は leadRunner が r1 自身＝退いた一塁を
+                // 自分で片付ける（①②の二塁/三塁はそのまま、leadRunner=r2/r3 なので一塁には触れない）。
+                if (leadFromBase == 1) bases.First = null;
+                else if (leadFromBase == 2) bases.Second = null;
+                else bases.Third = null;
+                bases.First = batter;
+                mv?.Add(new RunnerMove(batter, 0, 1, false));
+                return (1, true);
+            }
         }
 
         // 自己フォースは成立（対象走者アウト）。際どさは表示のみ（RNG非消費）。
@@ -2396,20 +2401,24 @@ public static class BaserunningModel
 
         // A-2) 併殺の見込みが薄い（打者を刺せる確率 P_relay_out が閾値未満）＝守備は二塁へ投げず「確実な一塁アウト」を取る。
         //    ＝ルーティンなゴロ凡打（打者一塁アウト＋一塁走者は二塁へ進塁）。快足打者や深いゴロはここへ落ちる。RNG非消費。
-        //    これにより野選（下の B）は「併殺を狙った末に転送が僅かに間に合わなかった残差」に限られる（現実の稀な頻度）。
         if (1.0 - pBatterSafe < coeff.DoublePlayAttemptMinRelaySuccess)
         {
             // A-3) ただし二塁封殺が十分間に合う（一塁走者の二塁到達見込み ≦ DoublePlayForceOnlyMaxRunnerSuccess）なら、
             //    一塁でなく先の走者を二塁で封殺して打者を一塁に残す（issue #797。実物の内野は封殺が取れる限りまず二塁）。
-            //    転送はしない＝打者は一塁に生きる（野選には数えない）。RNG非消費。
+            //    転送しなければ打者は一塁に生きる（野選には数えない）。RNG非消費。
             if (!allowForceOnly || pR1Safe > coeff.DoublePlayForceOnlyMaxRunnerSuccess) return (0, false);
-            var onlyMargin = HomePlayResolver.Margin(r1, 1, home.Situation, home.Field, coeff, force, delay);
-            // 封殺は幾何で確定＝判定に使う逸れは無い（乱数を引かない）。絵の逸れは ThrowScatterAssigner が別の流れから付ける。
-            mv?.Add(new RunnerMove(r1, 1, 2, Out: true)
-                { CloseCall = Math.Abs(onlyMargin) < coeff.CloseCallMarginSeconds, Force = true, ForceOnly = true });
-            bases.First = batter;
-            mv?.Add(new RunnerMove(batter, 0, 1, false));
-            return (1, true);
+            // 封殺は取る。一塁への転送が間に合いそうなら（遅れの見込みが DoublePlayRelayMaxLateSeconds 以下）下の併殺と
+            // 同じ勝負へ進む（issue #2431）。明らかに間に合わないときだけ、投げずに終える。
+            if (batterMargin > coeff.DoublePlayRelayMaxLateSeconds)
+            {
+                var onlyMargin = HomePlayResolver.Margin(r1, 1, home.Situation, home.Field, coeff, force, delay);
+                // 封殺は幾何で確定＝判定に使う逸れは無い（乱数を引かない）。絵の逸れは ThrowScatterAssigner が別の流れから付ける。
+                mv?.Add(new RunnerMove(r1, 1, 2, Out: true)
+                    { CloseCall = Math.Abs(onlyMargin) < coeff.CloseCallMarginSeconds, Force = true, ForceOnly = true });
+                bases.First = batter;
+                mv?.Add(new RunnerMove(batter, 0, 1, false));
+                return (1, true);
+            }
         }
 
         // 二塁封殺は成立（一塁走者アウト）。#318 と同様に一段目のアウトは幾何で確定させ、際どさは表示のみ（RNG非消費）。

@@ -60,9 +60,9 @@ public static class ForcedSlowHandleGrounder
         IReadOnlyList<Fielder> fielders, FieldingCoefficients coeff)
     {
         if (kind is not (ForcedOutcome.SlowHandleGrounder or ForcedOutcome.VerySlowHandleGrounder or ForcedOutcome.RecoveredWildThrowGrounder
-            or ForcedOutcome.WildPivotDoublePlay)) return null;
+            or ForcedOutcome.WildPivotDoublePlay or ForcedOutcome.LateRelayToFirst)) return null;
         var probe = coeff with { ErrorBaseProb = 0.0, IrregularBounceProb = 0.0 };
-        if (kind == ForcedOutcome.WildPivotDoublePlay)
+        if (kind is ForcedOutcome.WildPivotDoublePlay or ForcedOutcome.LateRelayToFirst)
         {
             // 併殺コース（6-4-3）: 遊撃手の正面への速いゴロ。速い順に探す＝併殺を狙える打球（issue #2327 A2）
             foreach (var bearing in new[] { -14.0, -12.0, -16.0, -10.0, -18.0 })
