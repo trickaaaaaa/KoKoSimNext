@@ -92,7 +92,7 @@ public sealed class StealWithBatteryMissTests
         // 盗塁した走者の向かう塁へ、球が先に着いてセーフに見えることがない。
         var end = stealer.Segs[1];
         foreach (var t in ball.Where(b => b.Kind == BallSegmentKind.Throw))
-            if (t.At(t.T1) is var p && System.Math.Abs(p.X - end.To.X) + System.Math.Abs(p.Y - end.To.Y) < 2.0)
+            if (t.At(t.T1 - t.T0) is var p && System.Math.Abs(p.X - end.To.X) + System.Math.Abs(p.Y - end.To.Y) < 2.0)
                 Assert.True(t.T1 > end.T1, $"球 {t.T1:F2}s が走者 {end.T1:F2}s より先に着いている");
     }
 

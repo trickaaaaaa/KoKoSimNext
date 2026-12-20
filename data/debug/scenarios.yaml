@@ -333,6 +333,29 @@ scenarios:
     force: StealSuccess
     seed: 20260742
 
+  # 一・二塁の重盗（issue #2429）。三盗と同じく初球で企図する。シードは StealScenarioTests が見張る
+  - id: double-steal-safe-lab
+    name: 盗塁検証・一二塁の重盗成功（1回表無死一・二塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1, 2]
+    force: StealSuccess
+    seed: 20260742
+
+  - id: double-steal-caught-lab
+    name: 盗塁検証・一二塁の重盗で三塁憤死（1回表無死一・二塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1, 2]
+    force: StealCaught
+    seed: 20260742
+
   - id: steal-caught-lab
     name: 盗塁検証・二盗失敗（1回表無死一塁）
     away: { school: "AI:tier=C", score: 0 }

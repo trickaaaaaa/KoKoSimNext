@@ -1319,10 +1319,11 @@ public static class GameEngine
                 {
                     stealAttempt ??= StartType.Normal;
                 }
-                // 三盗の強制（issue #1790 の撮影用）: 走者二塁のみ（一塁・三塁が空き）の StealSuccess/StealCaught だけ三盗を起こす。
-                else if (forcedThisPa && force is Debugging.ForcedOutcome.StealSuccess or Debugging.ForcedOutcome.StealCaught
-                        or Debugging.ForcedOutcome.WildReturnThrow
-                    && session.PitchCount == 0 && bases.First is null && bases.Second is not null && bases.Third is null)
+                // 三盗の強制（issue #1790 の撮影用）: 二塁に走者・三塁が空きの StealSuccess/StealCaught だけ三盗を起こす。
+                // 一塁も埋まっていれば重盗（issue #2429）。戻し送球の悪送球（#2359）は従来どおり二塁のみ在塁でだけ走らせる。
+                else if (forcedThisPa && (force is Debugging.ForcedOutcome.StealSuccess or Debugging.ForcedOutcome.StealCaught
+                        || force == Debugging.ForcedOutcome.WildReturnThrow && bases.First is null)
+                    && session.PitchCount == 0 && bases.Second is not null && bases.Third is null)
                 {
                     stealAttempt ??= StartType.Normal;
                     stealTarget = StealTarget.Third;
@@ -1352,6 +1353,7 @@ public static class GameEngine
                 var stealRecSuccess = false;
                 var stealRecThird = false;          // 取り消し対象が三盗か（集計の内数を対で戻すため）
                 Player? stealRecScorer = null;      // 重盗で得点した走者（帰属の取り消し対象）
+                Player? stealTrailer = null;        // 一・二塁の重盗で二塁へ走った一塁走者（盗塁が付くのは先頭の走者が生きたときだけ・issue #2429）
                 StealVerdict? stealVerdict = null;  // 盗塁の走者・守備の秒（後逸と重なった球の絵に使う・issue #2421）
                 var stealQuickOffset = 0.0;
                 var stealStood = false;             // 盗塁の結果がこの球で取り消されずに残ったか
@@ -1497,7 +1499,8 @@ public static class GameEngine
                     // 3アウト目の盗塁死でもこの球は投げる（issue #779）。成否はこの球の結果で決まる（下）。
                     if (outs >= 3) runnerOutEndsHalf = true;
                 }
-                // 三盗（issue #67）: 二塁のみ在塁でのみ判断側が返す（塁状況が排他のため一・三塁の重盗とは無競合）。
+                // 三盗（issue #67）と、一・二塁の重盗（issue #2429）。塁状況が排他なので一・三塁の重盗とは無競合。
+                // 重盗の捕手は先頭の走者を刺しに三塁へ投げる＝勝負は三盗と同じ。一塁走者は送球されず、無条件で二塁へ進む。
                 else if (stealAttempt is { } thirdStart && stealTarget == StealTarget.Third
                     && stealFeasible == StealTarget.Third && bases.Second is { })
                 {
@@ -1527,6 +1530,18 @@ public static class GameEngine
                     var safe = steal.Safe;
                     offense.RecordSteal(bases.Second, safe, third: true);
                     LogSteal(thirdStealer, StealTarget.Third, safe, pitchout);
+                    stealTrailer = bases.First;
+                    if (stealTrailer is not null)
+                    {
+                        // 公認野球規則 9.07(d): 重盗で1人でも刺されたら、ほかの走者に盗塁は付けない。
+                        if (safe)
+                        {
+                            offense.RecordSteal(stealTrailer, success: true);
+                            LogSteal(stealTrailer, StealTarget.Second, success: true, pitchout);
+                        }
+                        runnersStartedMask |= 1 << 1;
+                        stealStartApplied = thirdStart;   // 打球になった球で、一塁走者も投球と同時に走っていたことを走塁へ渡す
+                    }
                     stealVerdict = steal; stealQuickOffset = thirdQuickOffset;
                     stealRecRunner = thirdStealer; stealRecSuccess = safe; stealRecThird = true;   // issue #626: 巻き戻し対象
                     traceStealRunner = thirdStealer; traceStealStart = thirdStart;
@@ -1540,7 +1555,8 @@ public static class GameEngine
                     }
                     if (safe) { bases.Third = bases.Second; }
                     else { outs++; defense.RecordRunnerOut(currentPitcher); } // 三盗死も投球回に数える
-                    bases.Second = null;
+                    bases.Second = stealTrailer;
+                    bases.First = null;
                     // 再生データ（issue #485）: 三盗の走塁勝負を絵にする（送球先＝三塁・受け手＝三塁手）。
                     if (ctx.CaptureTimelines)
                         stealPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
@@ -1548,7 +1564,7 @@ public static class GameEngine
                                 thirdStealer, defense.Catcher, steal.Result,
                                 paBaserunning, ctx.Field, StealTarget.Third, pitchout, thirdStart,
                                 doubleStealScorer: null, steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter,
-                                thirdQuickOffset));
+                                thirdQuickOffset, stealTrailer));
                     if (outs >= 3) runnerOutEndsHalf = true;   // issue #779: この球は投げる
                 }
                 // 単独の本盗は採用しない（issue #788・2026-11-08 監督決定）＝三塁のみ在塁では StealTargets が null を返し、
@@ -1680,7 +1696,12 @@ public static class GameEngine
                     offense.Runs = steal0Runs;
                     runsThisHalf = steal0RunsThisHalf;
                     offense.UndoSteal(stealRecRunner!, stealRecSuccess, stealRecThird);
-                    p.StealLog.RemoveAt(p.StealLog.Count - 1);   // この球で積んだ1件（1球に企図は1つ）
+                    p.StealLog.RemoveAt(p.StealLog.Count - 1);   // この球で積んだ1件
+                    if (stealTrailer is not null && stealRecSuccess)   // 重盗の成功は2人ぶん記録している（issue #2429）
+                    {
+                        offense.UndoSteal(stealTrailer, success: true);
+                        p.StealLog.RemoveAt(p.StealLog.Count - 1);
+                    }
                     // 盗塁死を上で投球回に計上済みなら、それも対で戻す（outs は steal0Outs へ戻している）。
                     if (!stealRecSuccess) defense.RecordRunnerOut(currentPitcher, -1);
                     if (stealRecScorer is not null)
@@ -1707,12 +1728,13 @@ public static class GameEngine
                 //  - 3アウト目の盗塁死で、この球が打席を終わらせた（三振・四球・死球）… 打席の決着が先に立つ
                 //             （三振が3アウト目／四球・死球は走者に安全進塁権）＝盗塁死は成立しない（issue #779）
                 //  - 四球の球での二盗死・重盗死（issue #1206）… 打者に一塁が与えられると一塁走者は二塁への安全進塁権を
-                //             得る＝刺されない。三盗は二塁走者が詰められていない（一塁が空き）ので、そのまま成立する
+                //             得る＝刺されない。三盗は二塁走者が詰められていない（一塁が空き）ので、そのまま成立する。
+                //             一・二塁の重盗は二塁走者も詰められている＝三塁への安全進塁権があるので、刺されない（issue #2429）
                 stealStood = stealRecRunner is not null;
                 if (stealRecRunner is not null
                     && (session.LastPitchKind is AtBat.PitchKind.Foul or AtBat.PitchKind.InPlay or AtBat.PitchKind.HitByPitch
                         || (runnerOutEndsHalf && pitchRes.EndsPlateAppearance)
-                        || (!stealRecSuccess && !stealRecThird && pitchRes.EndsPlateAppearance
+                        || (!stealRecSuccess && steal0First is not null && pitchRes.EndsPlateAppearance
                             && session.LastPitchKind == AtBat.PitchKind.Ball)))
                 {
                     stealStood = false;
@@ -1723,7 +1745,7 @@ public static class GameEngine
                         && stealStartApplied is { } appliedStart)
                     {
                         r1Start = appliedStart;
-                        r1StealBreak = true;   // stealStartApplied は二盗（一塁走者）でだけ立つ
+                        r1StealBreak = true;   // stealStartApplied は一塁走者が走ったとき（二盗・一二塁の重盗）だけ立つ
                     }
                     if (session.LastPitchKind == AtBat.PitchKind.InPlay)
                     {
@@ -1762,7 +1784,7 @@ public static class GameEngine
                         && !droppedThirdStrikeDecides;
                 }
 
-                stealVacatedFirst = stealStood && !stealRecThird && steal0Outs < 2;
+                stealVacatedFirst = stealStood && steal0First is not null && steal0Outs < 2;
 
                 // 盗塁した球の後逸（issue #2421）: 逸らした捕手は塁へ投げられない＝盗塁死も重盗も無かったことにし、
                 // 盗塁成功として走者を1つ進める。後逸ぶんの進塁は下の「暴投・パスボール」が足す。
@@ -1773,11 +1795,17 @@ public static class GameEngine
                     if (missThisPitch == true)
                     {
                         // ログは元の1件の成否だけを直す（LogSteal は「次に投げる球」の番号を付けるので、投げた後に積み直すと1球ずれる）。
-                        var stealEvent = p.StealLog[p.StealLog.Count - 1];
+                        // 重盗は先頭の走者・後ろの走者の順に積んである。
+                        var stealEvent = p.StealLog[p.StealLog.Count - (stealTrailer is not null && stealRecSuccess ? 2 : 1)];
                         UndoStealOnThisPitch();
                         offense.RecordSteal(stealRecRunner!, success: true, third: stealRecThird);
                         p.StealLog.Add(stealEvent with { Success = true });
-                        if (stealRecThird) { bases.Third = bases.Second; bases.Second = null; }
+                        if (stealTrailer is not null)
+                        {
+                            offense.RecordSteal(stealTrailer, success: true);
+                            p.StealLog.Add(stealEvent with { Target = StealTarget.Second, Success = true, Runner = PlayerRef(stealTrailer) });
+                        }
+                        if (stealRecThird) { bases.Third = bases.Second; bases.Second = bases.First; bases.First = null; }
                         else { bases.Second = bases.First; bases.First = null; }
                         stealPlay = null;            // 盗塁の送球は無い。絵は後逸の1本にまとめる
                         runnerOutEndsHalf = false;
@@ -1998,7 +2026,9 @@ public static class GameEngine
                                     wpFirst, wpSecond, wpScorer, defense.CurrentPitcher, defense.Catcher, paBaserunning, ctx.Field,
                                     stealStood ? new Timeline.BatteryMissSteal(
                                         stealRecThird ? StealTarget.Third : StealTarget.Second, stealVerdict!.Value.RunnerSeconds,
-                                        paBaserunning.PitcherQuickSeconds + stealQuickOffset, stealDoubleBreak) : null),
+                                        paBaserunning.PitcherQuickSeconds + stealQuickOffset, stealDoubleBreak,
+                                        stealTrailer is null ? null : StealResolver.RunnerTimeSeconds(
+                                            stealTrailer, paBaserunning, stealStartApplied ?? StartType.Normal, StealTarget.Second)) : null),
                                     System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(), defense, ctx, rng, (ulong)log.Count * 16 + 2)!),
                         };
                 }

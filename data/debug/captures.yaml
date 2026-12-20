@@ -2587,6 +2587,30 @@ captures:
     duel_seconds: 14.0
     video: {from: start, to: end, fps: 12}
 
+  # 一・二塁の重盗（issue #2429）。2人が同時に走り、捕手は三塁へ投げる。札の表示は「重盗」
+  - id: double-steal-safe-2429
+    name: "一・二塁の重盗: 2人とも成功（issue #2429）"
+    scenario: double-steal-safe-lab
+    manager: home
+    view: panel
+    duel_seconds: 14.0
+    video: {from: start, to: end, fps: 12}
+  - id: double-steal-caught-2429
+    name: "一・二塁の重盗: 先頭の走者が三塁で憤死、もう1人は二塁（issue #2429）"
+    scenario: double-steal-caught-lab
+    manager: home
+    view: panel
+    duel_seconds: 14.0
+    video: {from: start, to: end, fps: 12}
+  - id: double-steal-card-2429
+    name: "一・二塁で盗塁の札が「重盗」になって押せる（issue #2429）"
+    scenario: double-steal-safe-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [run-steal]
+    cards_after: 1
+
   # 1点で負けが決まる場面の本塁送球（issue #2435）。遊撃手が二塁でなく本塁へ投げる
   - id: walkoff-home-throw-out-2435
     name: "9回裏同点・無死満塁の遊ゴロ: 本塁へ投げて本塁で封殺（issue #2435）"

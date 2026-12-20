@@ -26,16 +26,17 @@ public sealed class StealTargetTests
     [InlineData(true, false, true, StealTarget.Second)]
     // 二塁のみ → 三盗
     [InlineData(false, true, false, StealTarget.Third)]
+    // 一・二塁 → 二塁走者の三盗に一塁走者が続く重盗（issue #2429）
+    [InlineData(true, true, false, StealTarget.Third)]
     public void FromBases_PicksTheOnlyFeasibleBase(bool first, bool second, bool third, StealTarget expected)
         => Assert.Equal(expected, StealTargets.FromBases(first, second, third));
 
     [Theory]
     [InlineData(false, false, false)]   // 走者なし
-    [InlineData(true, true, false)]     // 一・二塁
     [InlineData(false, true, true)]     // 二・三塁
     [InlineData(true, true, true)]      // 満塁
     [InlineData(false, false, true)]    // 三塁のみ＝単独の本盗は採用しない（issue #788）
-    public void FromBases_ReturnsNull_WhenNoSingleStealIsPossible(bool first, bool second, bool third)
+    public void FromBases_ReturnsNull_WhenNoStealIsPossible(bool first, bool second, bool third)
         => Assert.Null(StealTargets.FromBases(first, second, third));
 
     // ---- 実際に走るか（1球進行で予約 → その球で解決する） ----
