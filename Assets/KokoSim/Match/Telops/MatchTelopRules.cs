@@ -34,6 +34,13 @@ namespace KokoSim.Unity.Match.Telops
         public static bool IsLaterHalf(int inning, bool isTop, int shownInning, bool shownIsTop)
             => inning > shownInning || (inning == shownInning && shownIsTop && !isTop);
 
+        /// <summary>
+        /// 高速モードの掲示板に出す半回。最後に打席が済んだ半回と、画面に最後に映した半回の、後のほう
+        /// （半回の先頭打者の途中で高速に入ると、最後に済んだ打席は前の半回になる・issue #2425）。
+        /// </summary>
+        public static (int Inning, bool IsTop) FastBoardHalf(int lastInning, bool lastIsTop, int shownInning, bool shownIsTop)
+            => IsLaterHalf(shownInning, shownIsTop, lastInning, lastIsTop) ? (shownInning, shownIsTop) : (lastInning, lastIsTop);
+
         /// <summary>終局でサヨナラのテロップを予約するか。委任（場面を出さない）・高速・器なしでは出さない。</summary>
         public static bool ShouldQueueSayonara(bool allowWalkoffScene, bool fastMode, bool hasView, bool isWalkoff)
             => allowWalkoffScene && !fastMode && hasView && isWalkoff;
