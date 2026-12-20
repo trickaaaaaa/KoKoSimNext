@@ -16,6 +16,16 @@ namespace KokoSim.EditorTests
         public void LaterHalf(int inning, bool isTop, int shownInning, bool shownIsTop, bool expected)
             => Assert.AreEqual(expected, MatchTelopRules.IsLaterHalf(inning, isTop, shownInning, shownIsTop));
 
+        // ── 高速モードの掲示板の回（issue #2425） ──
+
+        [TestCase(2, false, 3, true, 3, true, TestName = "FastBoardHalf_EnteredDuringFirstBatterOfTop")]
+        [TestCase(3, true, 3, false, 3, false, TestName = "FastBoardHalf_EnteredDuringFirstBatterOfBottom")]
+        [TestCase(3, true, 3, true, 3, true, TestName = "FastBoardHalf_EnteredAfterFirstBatter")]
+        [TestCase(5, false, 3, true, 5, false, TestName = "FastBoardHalf_AdvancedPastTheShownHalf")]
+        [TestCase(1, true, 0, false, 1, true, TestName = "FastBoardHalf_NothingShownYet")]
+        public void FastBoardHalf(int lastInning, bool lastIsTop, int shownInning, bool shownIsTop, int inning, bool isTop)
+            => Assert.AreEqual((inning, isTop), MatchTelopRules.FastBoardHalf(lastInning, lastIsTop, shownInning, shownIsTop));
+
         // ── タイブレーク ──
 
         private static bool TieBreak(bool alreadyShown = false, bool capture = false, bool fast = false,

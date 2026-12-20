@@ -4745,7 +4745,10 @@ namespace KokoSim.Unity.Match
             _fastFeed?.Update(_prog, _awayDisp, _homeDisp, _homePrior);   // 勝率バー・速報は確定済みの実況ログだけから出す＝CurrentAtBat の罠に触れない
             if (_prog?.Current is not { } current) return;   // まだ1打席も確定していない（滅多にない）
             _atBat = null;   // RefreshPanel を snap.OffenseIsTop/CurrentBatterOrder のフォールバックへ倒す
-            PostLineScore(current.Inning, current.IsTop, finished: false);
+            // 半回の先頭打者の途中で入ると、最後に済んだ打席は前の半回＝画面に映していた回のほうを出す（issue #2425）。
+            var (inning, isTop) = KokoSim.Unity.Match.Telops.MatchTelopRules.FastBoardHalf(
+                current.Inning, current.IsTop, _shownInning, _shownIsTop);
+            PostLineScore(inning, isTop, finished: false);
             RefreshPanel();
         }
 

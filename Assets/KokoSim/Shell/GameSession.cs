@@ -1017,7 +1017,7 @@ namespace KokoSim.Unity.Shell
             var before = _prefetchTask;   // 現ラウンドの先読み（本解決が待つ）を先に終わらせる
             job.Task = BackgroundWork.Run(() =>
             {
-                try { before?.Wait(); } catch (Exception) { }   // 失敗のログは KickPrefetch 側で出している
+                try { BackgroundWork.Wait(before); } catch (Exception) { }   // 失敗のログは KickPrefetch 側で出している
                 try
                 {
                     // 観戦中はこのスレッド1本だけが待つ（並列の作業スレッドはラウンドを途中でやめて返る＝スレッドを握らない）。
