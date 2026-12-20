@@ -594,12 +594,31 @@ public static partial class TimelineBuilder
                 Task = FielderTask.CoverBase,
             });
             throwStart = Math.Max(throwStart, coverArrive);
-            var throwArrive = throwStart + Distance(backstopPt, Home) / catcherAbility.ThrowSpeedMps;
+            var homeFlight = Distance(backstopPt, Home) / catcherAbility.ThrowSpeedMps;
+            // 三盗の走者が生還する球は到着が遅い＝球が先に着いたのにセーフ、に見えないよう投げ始めを待つ（下の塁への送球と同じ作法）。
+            if (steal is { Target: StealTarget.Third } && scoreAt is { } stealerHome
+                && stealerHome + VerdictGuardLagSeconds - homeFlight > throwStart)
+            {
+                throwStart = stealerHome + VerdictGuardLagSeconds - homeFlight;
+                ball.Add(new BallSegment
+                {
+                    Kind = BallSegmentKind.Carry, T0 = pickupAt, T1 = throwStart, From = backstopPt, To = backstopPt,
+                    FromRole = FieldPosition.Catcher, ToRole = FieldPosition.Catcher,
+                });
+            }
+            var throwArrive = throwStart + homeFlight;
             ball.Add(new BallSegment
             {
                 Kind = BallSegmentKind.Throw, T0 = throwStart, T1 = throwArrive, From = backstopPt, To = Home,
                 FromRole = FieldPosition.Catcher, ToRole = FieldPosition.Pitcher,
             });
+            // 盗塁した走者がまだ走っている間は投手が球を持つ（球が止まった扱いになると、走り着く前に場面が閉じる・issue #2421）。
+            if (steal is not null && runnersStoppedAt > throwArrive)
+                ball.Add(new BallSegment
+                {
+                    Kind = BallSegmentKind.Carry, T0 = throwArrive, T1 = runnersStoppedAt, From = Home, To = Home,
+                    FromRole = FieldPosition.Pitcher, ToRole = FieldPosition.Pitcher,
+                });
             lastEvent = Math.Max(throwArrive, runnersStoppedAt);
         }
         else

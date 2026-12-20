@@ -83,6 +83,16 @@ public sealed class StealWithBatteryMissTests
         Assert.Equal(stealer.Segs[0].T1, stealer.Segs[1].T0, 6);
         Assert.True(stealer.Segs[1].T1 > stealer.Segs[1].T0);
         Assert.All(play.Runners, r => Assert.All(r.Segs, s => Assert.False(s.OutAtEnd)));
+
+        // 走者が走り着くまで場面が続く（球が先に止まると画面が打席へ戻ってしまう）。
+        var lastArrival = play.Runners.Max(r => r.Segs.Max(s => s.T1));
+        Assert.True(ball.Max(b => b.T1) >= lastArrival - 1e-6, "走者が着く前に球が止まっている");
+        Assert.True(CameraPlanBuilder.WideStartTime(play) > lastArrival, "走者が着く前に場面が閉じる");
+        // 盗塁した走者の向かう塁へ、球が先に着いてセーフに見えることがない。
+        var end = stealer.Segs[1];
+        foreach (var t in ball.Where(b => b.Kind == BallSegmentKind.Throw))
+            if (t.At(t.T1) is var p && System.Math.Abs(p.X - end.To.X) + System.Math.Abs(p.Y - end.To.Y) < 2.0)
+                Assert.True(t.T1 > end.T1, $"球 {t.T1:F2}s が走者 {end.T1:F2}s より先に着いている");
     }
 
     /// <summary>盗塁で空いた一塁へ、打者は振り逃げできない（投球の時点で一塁が埋まっていた・2アウト前）。</summary>
