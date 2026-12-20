@@ -1,5 +1,6 @@
 using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Match.Fielding;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Players;
 
@@ -151,11 +152,14 @@ public static class PitchTokenFactory
     public static PitchToken From(PitchRecord p, GameContext ctx,
         bool runnerOnFirst, bool runnerOnSecond, bool runnerOnThird)
     {
-        // ファウルの打球タイムライン（Issue #313）: 物理層（BattedBall）を持つファウルだけ、打った瞬間から
+        // ファウルの打球タイムライン（Issue #313）: 打った瞬間から
         // 着地までの短い再生を添える。守備解決は経由しない＝BuildFoulFlight は純関数で乱数を消費しない。
-        PlaybackPlay? foulFlight = p.Kind == PitchKind.Foul && p.BattedBall is { } fb
+        // 物理層を持たないファウル（約3分の2）は、投球の記録から表示専用の打球を作る（issue #2433）。
+        // 記録（p.BattedBall）には書かない＝判定・分析の指標には入らない。
+        PlaybackPlay? foulFlight = p.Kind == PitchKind.Foul
             ? PlayTimelineAdapter.ToPlaybackPlay(TimelineBuilder.BuildFoulFlight(
-                fb, ctx.Aerodynamics, ctx.Fielding, ctx.Field, runnerOnFirst, runnerOnSecond, runnerOnThird, p.FoulChase))
+                p.BattedBall ?? DisplayFoulBall.For(p), ctx.Aerodynamics, ctx.Fielding, ctx.Field,
+                runnerOnFirst, runnerOnSecond, runnerOnThird, p.FoulChase, displayOnly: p.BattedBall is null))
             : null;
         // コース・弾道（Issue #332）: 判定に使われた実着弾位置と観測専用弾道をそのまま渡す（新規抽選なし）。
         // 狙い位置（Issue #396）: PitchPlan.AimX/AimY の写し。捕手は投球前からこの狙いを知っているため
