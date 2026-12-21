@@ -92,6 +92,15 @@ public sealed record PitchingCoefficients
     /// <summary>体側ウィンドウに入った球を打者が避けられる確率。</summary>
     public double HbpDodgeProb { get; init; } = 0.85;
 
+    // === 抜けた変化球（issue #2445・2026-12-21 オーナー決定）===
+    // 狙いより上に外れた変化球は直球との変化量の差を縮める（<see cref="HangingBreak"/>）。物理層駆動（不変条件#1）。
+    /// <summary>上へのずれ[m]がこれを超えると抜け始める。</summary>
+    public double HangStartM { get; init; } = 0.10;
+    /// <summary>上へのずれ[m]がこれ以上で抜けが最大。</summary>
+    public double HangFullM { get; init; } = 0.25;
+    /// <summary>抜けが最大のとき、直球との変化量の差を何割残すか（1＝抜けない）。</summary>
+    public double HangMinKeep { get; init; } = 0.40;
+
     /// <summary>
     /// 着弾位置 (x, y)[m] が打者の体側ウィンドウ（内角側の |X|≥内縁・高さ帯）に入るか。
     /// 内角側の符号は <see cref="HandednessExtensions.InsideSign"/>（配球の内角攻め・縁狙いと同じ式。issue #987）。
