@@ -36,11 +36,15 @@ namespace KokoSim.Unity.Match
         public readonly float FlightSeconds;                             // 飛翔時間[s]
         public readonly float InducedVerticalBreakM, InducedHorizontalBreakM;   // 誘発変化[m]
         public readonly float VelocityKmh;                               // 球速[km/h]（捕球音の強さ用。不明=0）
+        public readonly float VsFastballVerticalM, VsFastballHorizontalM;   // 直球との変化の差[m]（変化球だけ。直球・不明=0。issue #2449）
 
         public DuelPitchFlight(float plateX, float plateY, float aimX, float aimY,
-            float flightSeconds, float ivb, float ihb, float velocityKmh = 0f)
+            float flightSeconds, float ivb, float ihb, float velocityKmh = 0f,
+            float vsFastballVerticalM = 0f, float vsFastballHorizontalM = 0f)
         {
             VelocityKmh = velocityKmh;
+            VsFastballVerticalM = vsFastballVerticalM;
+            VsFastballHorizontalM = vsFastballHorizontalM;
             PlateX = plateX;
             PlateY = plateY;
             AimX = aimX;
@@ -1063,6 +1067,8 @@ namespace KokoSim.Unity.Match
         private Vector2 _ballPlate;        // 本塁面の実着弾位置（x=左右, y=高さ）
         private float _ballFlight;         // この球の飛翔時間[s]
         private float _ballIvb, _ballIhb;  // 誘発縦/横変化[m]（弾道なしは0＝素の垂れだけ）
+        private float _ballVsFbIvb, _ballVsFbIhb;   // 直球との変化の差[m]（変化球の見せ方だけに使う。issue #2449）
+        private float _ballEmphasisEnd;    // 曲がりを強める区間の終わり[s]（打つ球は当たる時刻・それ以外は本塁）
         private float _ballT = -1f;        // 発射からの経過[s]。負=飛んでいない
 
         // 捕球（③ミットの中）。判定面（z=0）で止めると球はミットの0.6m手前で消える（実測 2026-07-30）＝
@@ -3332,6 +3338,9 @@ namespace KokoSim.Unity.Match
                 : new Vector2(0f, DefaultPlateY);
             _ballIvb = pitch?.InducedVerticalBreakM ?? 0f;
             _ballIhb = pitch?.InducedHorizontalBreakM ?? 0f;
+            _ballVsFbIvb = pitch?.VsFastballVerticalM ?? 0f;
+            _ballVsFbIhb = pitch?.VsFastballHorizontalM ?? 0f;
+            _ballEmphasisEnd = flight;   // 当たる時刻が決まるまでは本塁まで（下で打つ球だけ縮める）
             _ballFlight = flight;
             _ballMeetsBat = meetsBat;
             _batSoundDone = false;
@@ -3370,6 +3379,9 @@ namespace KokoSim.Unity.Match
                 if (t > 0f && t < flight) arrival = t;
             }
             _ballArrival = arrival;
+            // 曲がりの強調は当たる点で 0 に戻す＝バットが合わせる点・打球の出る点は物理どおり（issue #2449）。
+            // 捕られる球・見逃しは本塁で 0（その先の接線延長は物理の向きのまま。ずれは延長の約15msで2cm程度）
+            _ballEmphasisEnd = Mathf.Min(arrival, flight);
             _ballCatchPoint = BallPointAt(arrival);
 
             _ball.transform.SetParent(_root.transform, false);   // 手から離す＝以後フルレートで飛ぶ
@@ -3387,7 +3399,18 @@ namespace KokoSim.Unity.Match
         {
             var p = KokoSim.Engine.Match.Timeline.Playback.PitchFlightPath.AtOrBeyond(ReleaseVector(),
                 _ballPlate.x, _ballPlate.y, _ballFlight, _ballIvb, _ballIhb, t);
-            return new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+            var v = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+            // 変化球の曲がりを見た目だけ強める（issue #2449）。直球との差だけを膨らませ、端点（リリース・当たる点／本塁）は
+            // 動かさない＝コース・判定・捕球点・投球チャートと食い違わない。抜けた球は差が縮んでいるので強めても小さい
+            if (_ballEmphasisEnd > 0f && t > 0f && t < _ballEmphasisEnd
+                && (_ballVsFbIvb != 0f || _ballVsFbIhb != 0f))
+            {
+                float k = (float)KokoSim.Engine.Match.Timeline.Playback.PitchFlightPath.BreakEmphasisFactor(
+                    t / _ballEmphasisEnd, DuelTuning.BreakEmphasisScale, DuelTuning.BreakEmphasisLatePower);
+                v.y -= _ballVsFbIvb * k;
+                v.x -= _ballVsFbIhb * k;
+            }
+            return v;
         }
 
         /// <summary>コースの無い球を運ぶ先の高さ[m]（ストライクゾーンの中央 = (0.50+1.05)/2）。</summary>

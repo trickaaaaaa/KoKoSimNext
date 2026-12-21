@@ -74,6 +74,23 @@ public static class PitchFlightPath
     }
 
     /// <summary>
+    /// 変化球の曲がりを<b>見た目だけ</b>強める追加の逸れの係数（issue #2449・表示専用）。
+    /// 弦からの逸れのうち変化の項は <c>−Δ·u·(1−u)</c>（Δ＝直球との変化の差、u＝t/T）なので、それを
+    /// <c>−Δ·scale·(u − u^latePower)</c> に置き換える差分を返す＝呼び元は位置から <c>Δ·係数</c> を引く。
+    /// <list type="bullet">
+    /// <item>u=0 と u=1 で 0＝リリース点と到達点は物理のまま（コース・判定・捕球点・投球チャートと食い違わない）</item>
+    /// <item>scale=1・latePower=2 で常に 0＝物理どおり</item>
+    /// <item>latePower を上げるほど曲がりが手元に寄る（途中は直球に近く見え、最後に大きく外れる）</item>
+    /// </list>
+    /// </summary>
+    /// <param name="u">区間の中の位置（0＝リリース、1＝区間の終わり）。範囲外は 0。</param>
+    public static double BreakEmphasisFactor(double u, double scale, double latePower)
+    {
+        if (u <= 0.0 || u >= 1.0) return 0.0;
+        return scale * (u - System.Math.Pow(u, latePower)) - (u - u * u);
+    }
+
+    /// <summary>
     /// 判定面（本塁 z=0）より奥へも運ぶ版（Issue #337 系の捕球表現）。捕手のミットは本塁の
     /// 0.5〜0.8m 後ろにあるので、判定面で止めると球はミットの手前で消える。
     ///
