@@ -798,4 +798,4 @@ scenarios:
     outs: 0
     bases: [1, 2, 3]
     force: LateRelayToFirst
-    seed: 20262400
+    seed: 20262461   # issue #2447: 本塁封殺をフォース用の秒で解くようにして選び直し（旧 20262400）

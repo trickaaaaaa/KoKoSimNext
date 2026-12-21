@@ -1289,10 +1289,13 @@ public static class BaserunningModel
                 && (hforce.InfieldDepth == Tactics.DefenseDepth.In || hforce.RunEndsGame))
             {
                 var delay = coeff.HomeGrounderStartDelaySeconds;
-                var forceHomeMargin = HomePlayResolver.Margin(r3, 3, hforce.Situation, hforce.Field, coeff, delay);
+                // 本塁はフォース＝捕手は捕ってベースを踏むだけ（issue #2447）。タッチ用の秒と校正項（HomeParams）で解くと
+                // 走者が約1.6秒得をして、送球が先に着いてもセーフになっていた。二塁封殺と同じ作りのフォース用で解く。
+                var forceHomeParams = HomePlayResolver.HomeForceParams(coeff);
+                var forceHomeMargin = HomePlayResolver.Margin(r3, 3, hforce.Situation, hforce.Field, coeff, forceHomeParams, delay);
                 var forceHomeCloseCall = Math.Abs(forceHomeMargin) < coeff.CloseCallMarginSeconds;
                 var (forceHomeOutcome, forceHomeLate, forceHomeScatter) = HomePlayResolver.ResolveWithWildThrowVerdict(
-                    r3, 3, hforce.Situation, hforce.Field, coeff, HomePlayResolver.HomeParams(coeff), rng, delay);
+                    r3, 3, hforce.Situation, hforce.Field, coeff, forceHomeParams, rng, delay);
                 if (forceHomeOutcome != HomePlayResolver.HomeThrowOutcome.OutAtHome)
                 {
                     runs++;
@@ -2133,9 +2136,10 @@ public static class BaserunningModel
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv,
         double r1Delay, double r2Delay, double r3Delay, int currentOuts, DoublePlayWild? wild)
     {
-        // 本塁へ投げたときに走者が生きる見込み（後段の本塁の勝負と同じ式）。
+        // 本塁へ投げたときに走者が生きる見込み（後段の本塁の勝負と同じ式）。満塁なら本塁はフォース（issue #2447）。
+        var homeThrowParams = r2 is not null ? HomePlayResolver.HomeForceParams(coeff) : HomePlayResolver.HomeParams(coeff);
         var pSafeOnHomeThrow = HomePlayResolver.SuccessProbability(
-            r3, 3, home.Situation, home.Field, coeff, coeff.HomeGrounderStartDelaySeconds);
+            r3, 3, home.Situation, home.Field, coeff, homeThrowParams, coeff.HomeGrounderStartDelaySeconds);
         HomePlaySituation StepOn(HomePlayResolver.BasePlayParams force) => home.Situation with
         {
             BallFieldedPoint = force.TargetPoint,
