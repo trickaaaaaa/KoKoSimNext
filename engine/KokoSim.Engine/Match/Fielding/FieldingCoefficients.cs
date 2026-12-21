@@ -706,6 +706,32 @@ public sealed record FieldingCoefficients
     /// <summary>強打球の追加反応遅延の上限[s]（issue #1789 やること4②）。</summary>
     public double FastGrounderReactionExtraMaxSeconds { get; init; } = 0.16;
 
+    /// <summary>
+    /// 弱いゴロで内野手の一歩目が遅れ始める、ゴロになった時点の打球の水平速度のしきい[m/s]（issue #2453・案C）。
+    /// 当たり損ねは打球の行方（どちらへ転がるか・どこで止まるか）を読むのに手間取る＝一歩目が遅れ、
+    /// 野手の間の良いコースなら外野へ抜けることがある。速さは打球ごとに1つ（ゴロになった時点）で決め、
+    /// その打球のどの点を見るときも同じ遅れを足す。これ以上の打球は変化なし。
+    /// </summary>
+    public double SoftGrounderReadThresholdMps { get; init; } = 27.0;
+
+    /// <summary>弱いゴロの一歩目の遅れが上限に達する、ゴロになった時点の水平速度[m/s]（issue #2453）。しきいとの間は比例。</summary>
+    public double SoftGrounderReadFullMps { get; init; } = 21.0;
+
+    /// <summary>
+    /// これより遅いゴロでは一歩目の遅れを0へ戻し始める水平速度[m/s]（issue #2453）。本塁の前で止まりかける
+    /// ぼてぼては投手・捕手・三塁手が前へ突っ込んで捕る打球で、行方を読む手間が無い。0＝戻さない。
+    /// <see cref="SoftGrounderReadFullMps"/> から <see cref="SoftGrounderReadFadeOutMps"/> へ向けて比例で0へ戻す。
+    /// </summary>
+    public double SoftGrounderReadFadeFromMps { get; init; } = 17.0;
+
+    /// <summary>一歩目の遅れが0に戻る水平速度[m/s]（issue #2453）。<see cref="SoftGrounderReadFadeFromMps"/> 参照。</summary>
+    public double SoftGrounderReadFadeOutMps { get; init; } = 13.0;
+
+    /// <summary>弱いゴロの一歩目の遅れの上限[s]（issue #2453・2026-12-21 オーナー決定「中くらい」）。0＝無効。
+    /// 試算の「中くらい」（30m/s未満・最大0.5秒）は止まりかけのぼてぼてを内野安打にしすぎた（80km/h未満の安打率 17→48%）ため、
+    /// 遅れを中くらいの弱いゴロに寄せて上限を0.4秒にした（100〜120km/h の外野へ抜ける率 5→14%は試算どおり）。</summary>
+    public double SoftGrounderReadMaxSeconds { get; init; } = 0.4;
+
     // --- 前進捕球（チャージ, issue #630）---
     // 従来は処理野手が「守備位置に最も近い経路上の点」で打球を待った＝ボテボテのゴロほど長く突っ立って
     // 待つ絵になり、内野安打が転がっていた。緩い打球だけ前へ出て早い時刻・本塁寄りの点で捕る。
@@ -755,7 +781,7 @@ public sealed record FieldingCoefficients
     /// <summary>一塁と真逆へ全力で流れながら捕ったときの一塁送球の球速の低下（肩に対する割合, issue #1685）。
     /// 流れ率（<see cref="FieldingResolver.AwayMomentumFraction"/>）に比例。三遊間・二遊間の深い所で捕って
     /// 体が一塁と逆へ流れている送球は弱い＝送球の飛行が延びる。</summary>
-    public double AwayMomentumThrowSpeedPenalty { get; init; } = 0.0;
+    public double AwayMomentumThrowSpeedPenalty { get; init; } = 0.15;
 
     /// <summary>体勢による一塁送球の球速の倍率の下限（issue #1685）。前進と流れが重なっても肩の半分は出る。</summary>
     public double InfieldThrowSpeedFactorMin { get; init; } = 0.50;

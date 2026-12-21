@@ -888,6 +888,9 @@ public static partial class TimelineBuilder
                     // （issue fielder-body-far-from-ball-at-catch）: 判定は「体が実効リーチまで寄れた時刻」で処理点を
                     // 採るので、絵の出足が判定より遅いと守備の巧い野手ほど体が球に届かない絵になる。
                     var reaction = isBallFielder ? Math.Min(0.35, fielder.Attributes.ReactionDelaySeconds) : 0.35;
+                    // 弱いゴロは行方を読むのに手間取って一歩目が遅れる（issue #2453）。判定はその遅れ込みで処理時刻を
+                    // 決めているので、処理野手の出足にも同じ秒を足す（足さないと先に着いて球を待つ絵になる）。
+                    if (isBallFielder && !play.IsFly) reaction += play.SoftGrounderReadSeconds;
                     // 走路取りの巧さ（issue fielder-body-far-from-ball-at-catch 案C）: 判定は打球判断（守備の内訳・#2071）が50より上の野手に
                     // 滞空時間比例の到達猶予（CatchTimeBudget の routeFactor）を与える＝「脚力より長く走れる」ことにして
                     // いるので、絵の出足を接触＋反応にしたままだと体が落下点に届かない（守備80で 2%・最大 3.4m）。

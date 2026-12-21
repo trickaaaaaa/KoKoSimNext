@@ -1080,6 +1080,11 @@ public static class CoefficientsLoader
         public double FastGrounderReactionThresholdMps { get; set; } = D.FastGrounderReactionThresholdMps;
         public double FastGrounderReactionExtraSecPerMps { get; set; } = D.FastGrounderReactionExtraSecPerMps;
         public double FastGrounderReactionExtraMaxSeconds { get; set; } = D.FastGrounderReactionExtraMaxSeconds;
+        public double SoftGrounderReadThresholdMps { get; set; } = D.SoftGrounderReadThresholdMps;
+        public double SoftGrounderReadFullMps { get; set; } = D.SoftGrounderReadFullMps;
+        public double SoftGrounderReadMaxSeconds { get; set; } = D.SoftGrounderReadMaxSeconds;
+        public double SoftGrounderReadFadeFromMps { get; set; } = D.SoftGrounderReadFadeFromMps;
+        public double SoftGrounderReadFadeOutMps { get; set; } = D.SoftGrounderReadFadeOutMps;
         public double ChargeSlowBallSpeedMps { get; set; } = D.ChargeSlowBallSpeedMps;
         public double ChargeMaxAdvanceCornerM { get; set; } = D.ChargeMaxAdvanceCornerM;
         public double ChargeMaxAdvanceMiddleM { get; set; } = D.ChargeMaxAdvanceMiddleM;
@@ -1205,6 +1210,11 @@ public static class CoefficientsLoader
             FastGrounderReactionThresholdMps = FastGrounderReactionThresholdMps,
             FastGrounderReactionExtraSecPerMps = FastGrounderReactionExtraSecPerMps,
             FastGrounderReactionExtraMaxSeconds = FastGrounderReactionExtraMaxSeconds,
+            SoftGrounderReadThresholdMps = SoftGrounderReadThresholdMps,
+            SoftGrounderReadFullMps = SoftGrounderReadFullMps,
+            SoftGrounderReadMaxSeconds = SoftGrounderReadMaxSeconds,
+            SoftGrounderReadFadeFromMps = SoftGrounderReadFadeFromMps,
+            SoftGrounderReadFadeOutMps = SoftGrounderReadFadeOutMps,
             ChargeSlowBallSpeedMps = ChargeSlowBallSpeedMps,
             ChargeMaxAdvanceCornerM = ChargeMaxAdvanceCornerM,
             ChargeMaxAdvanceMiddleM = ChargeMaxAdvanceMiddleM,

@@ -59,7 +59,8 @@ public sealed class InfieldBodyReachTests
         var ss = Field.StandardAlignment()[0].Location; // dummy to keep types; overwritten below
         foreach (var f in Field.StandardAlignment()) if (f.Position == FieldPosition.Shortstop) ss = f.Location;
         var bearing = Math.Atan2(ss.X, ss.Z) * 180.0 / Math.PI;
-        var p = Grounder(21.9, bearing, On);
+        // ミドルの前進の効きだけを見る＝弱いゴロの一歩目の遅れ（issue #2453・SoftGrounderReadTests）は外す。
+        var p = Grounder(21.9, bearing, On with { SoftGrounderReadMaxSeconds = 0.0 });
         Assert.Equal(FieldPosition.Shortstop, p.FielderRole);
         var advanced = DistFrom(p, ss);
         _out.WriteLine(string.Format(CultureInfo.InvariantCulture,
