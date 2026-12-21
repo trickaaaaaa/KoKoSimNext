@@ -759,6 +759,13 @@ public sealed class AtBatSession
                 InducedVerticalBreakM = trajectory.InducedVerticalBreakM - _hangShiftVerticalM,
                 InducedHorizontalBreakM = trajectory.InducedHorizontalBreakM - _hangShiftHorizontalM,
             };
+        // 直球との差（表示専用・issue #2449）: 判定と同じ表の値（抜けを縮めた後）をそのまま写す。乱数は引かない。
+        if (trajectory is not null && _lastPitchFeatures is { Fastball: { } fbRef } pf)
+            trajectory = trajectory with
+            {
+                VsFastballVerticalM = pf.InducedVerticalBreakM - fbRef.InducedVerticalBreakM,
+                VsFastballHorizontalM = pf.InducedHorizontalBreakM - fbRef.InducedHorizontalBreakM,
+            };
         _pitchLog.Add(new PitchRecord(
             kind, _balls, _strikes, plan.Type, loc.X, loc.Y, plan.VelocityKmh, plan.AimX, plan.AimY, trajectory, ball,
             sign, pitchout, foulChase)

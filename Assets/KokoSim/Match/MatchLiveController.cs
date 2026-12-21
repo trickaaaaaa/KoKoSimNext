@@ -3076,7 +3076,9 @@ namespace KokoSim.Unity.Match
                 (float)(tr?.FlightTimeSeconds ?? 0.0),         // 0 は rig 側で既定（BallFlightSeconds）へ落ちる
                 (float)(tr?.InducedVerticalBreakM ?? 0.0),
                 (float)(tr?.InducedHorizontalBreakM ?? 0.0),
-                (float)(pt.VelocityKmh ?? 0.0));
+                (float)(pt.VelocityKmh ?? 0.0),
+                (float)(tr?.VsFastballVerticalM ?? 0.0),       // 直球との差（変化球の見せ方だけ・issue #2449）
+                (float)(tr?.VsFastballHorizontalM ?? 0.0));
         }
 
         /// <summary>

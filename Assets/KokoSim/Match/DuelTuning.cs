@@ -21,6 +21,14 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public static float ScatterTagShowSeconds = 0.10f, ScatterTagRunUpSeconds = 0.12f;
 
+        /// <summary>
+        /// 変化球の曲がりを見た目だけ何倍に見せるか（直球との差に掛ける。1＝物理どおり）と、曲がりの出方の次数
+        /// （2＝物理どおりの一定の力。上げるほど手元で曲がる）。表示専用で判定・コースは変わらない（issue #2449・
+        /// <c>PitchFlightPath.BreakEmphasisFactor</c>）。**絵で決める値**＝オーナーが撮影を見て「控えめ」に決定
+        /// （2026-12-21。強め 2.0・4 は途中で浮いてから落ちる形が目立つ）。
+        /// </summary>
+        public static float BreakEmphasisScale = 1.5f, BreakEmphasisLatePower = 3f;
+
         /// <summary>本塁打の構えへ移るクロスフェードの長さ[s]。**絵で決める値**。</summary>
         public static float HomeRunCrouchFadeSeconds = 0.35f;
 

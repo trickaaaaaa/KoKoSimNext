@@ -318,6 +318,26 @@ public sealed class PitchFlightPathTests
                 Assert.True(BowAt(tr, u) < BowAt(curve, u), $"{name} u={u}: {BowAt(tr, u):F3} ≥ カーブ {BowAt(curve, u):F3}\n{sb}");
     }
 
+    /// <summary>
+    /// 変化球の曲がりの強調（issue #2449）は端点で 0＝リリース点と到達点（コース・判定・捕球点）を動かさない。
+    /// scale=1・次数2 なら全区間で 0＝物理どおり。強めれば途中で曲がりの向きに膨らむ（係数は正）。
+    /// </summary>
+    [Fact]
+    public void BreakEmphasis_KeepsEndpoints_AndIsZeroAtPhysicalSetting()
+    {
+        Assert.Equal(0.0, PitchFlightPath.BreakEmphasisFactor(0.0, 1.5, 3.0));
+        Assert.Equal(0.0, PitchFlightPath.BreakEmphasisFactor(1.0, 1.5, 3.0));
+        Assert.Equal(0.0, PitchFlightPath.BreakEmphasisFactor(-0.2, 1.5, 3.0));
+        Assert.Equal(0.0, PitchFlightPath.BreakEmphasisFactor(1.3, 1.5, 3.0));
+        foreach (var u in new[] { 0.1, 0.3, 0.5, 0.7, 0.9 })
+        {
+            Assert.Equal(0.0, PitchFlightPath.BreakEmphasisFactor(u, 1.0, 2.0), 12);
+            Assert.True(PitchFlightPath.BreakEmphasisFactor(u, 1.5, 3.0) > 0.0, $"u={u} で膨らまない");
+        }
+        // scale だけ上げた（次数2）ときは、変化の項がちょうど scale 倍＝追加分は (scale−1)·u·(1−u)
+        Assert.Equal(0.5 * 0.5 * 0.5, PitchFlightPath.BreakEmphasisFactor(0.5, 1.5, 2.0), 12);
+    }
+
     private readonly Xunit.Abstractions.ITestOutputHelper? _output;
 
     public PitchFlightPathTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;

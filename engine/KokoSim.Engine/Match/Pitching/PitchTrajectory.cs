@@ -27,4 +27,14 @@ public sealed record PitchTrajectory
 
     /// <summary>誘発横変化[m]。無回転球に対する横位置の差。</summary>
     public required double InducedHorizontalBreakM { get; init; }
+
+    /// <summary>
+    /// 同じ投手のストレートとの縦の変化の差[m]（変化球だけ。ストレートは null）。判定（<see cref="Batting.PitchDeception"/>）が
+    /// 読む表の値そのもので、抜けた変化球（issue #2445）は縮めた後。<b>表示専用</b>＝対決ビューが変化球の曲がりを
+    /// 見せるときの「直球からの外れ」に使う（issue #2449）。判定・乱数には一切関わらない。
+    /// </summary>
+    public double? VsFastballVerticalM { get; init; }
+
+    /// <summary>同じ投手のストレートとの横の変化の差[m]（<see cref="VsFastballVerticalM"/> と同じ扱い）。</summary>
+    public double? VsFastballHorizontalM { get; init; }
 }
