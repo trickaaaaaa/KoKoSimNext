@@ -291,7 +291,10 @@ public sealed class PitcherArchetypeTests
         var softTossStrong = MeasureArchetype(PitcherArchetype.SoftToss, ctx, games, strongDefense);
 
         // ① 速球＝空振りが取れる: 本格派の奪三振率が技巧派・軟投派を明確に上回る。
-        Assert.True(power.StrikeoutRate > finesse.StrikeoutRate + 0.03,
+        // 対技巧派は 0.03→0.025（issue #2445・オーナー決定 2026-12-21）: 抜けた変化球は制球の低い本格派ほど多く、
+        // 三振が少し多めに減る（実測 1500試合: 23.00% vs 19.91% ＝ +3.09 → 22.29% vs 19.39% ＝ +2.90）。
+        // 抜ける前から余裕は 0.09 しか無かった。本格派が約15%多く三振を取る関係は残っている。
+        Assert.True(power.StrikeoutRate > finesse.StrikeoutRate + 0.025,
             $"本格派の奪三振率が技巧派を上回らない: {power.StrikeoutRate:P2} vs {finesse.StrikeoutRate:P2}");
         Assert.True(power.StrikeoutRate > softToss.StrikeoutRate + 0.03,
             $"本格派の奪三振率が軟投派を上回らない: {power.StrikeoutRate:P2} vs {softToss.StrikeoutRate:P2}");

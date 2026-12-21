@@ -46,6 +46,11 @@ pitching:
   hbp_body_bottom_m: 0.20        # 下端[m]（これ未満はワンバウンド＝ボール）
   hbp_body_top_m: 1.60           # 上端[m]（これ超は頭上抜け＝ボール）
   hbp_dodge_prob: 0.85           # ウィンドウ内の球を打者が避けられる確率
+  # 抜けた変化球（issue #2445・2026-12-21 オーナー決定）: 狙いより上に外れた変化球は直球との変化量の差を縮める
+  # （曲がりが小さく高めに残る）。上へのずれが start を超えると効き始め、full で最大＝差が min_keep 割残る。乱数は使わない
+  hang_start_m: 0.10
+  hang_full_m: 0.25
+  hang_min_keep: 0.40
   # 毎球の球速ばらつき（設計書02 §1.1d）: 最速=天井、常時は−3〜5km/h、たまに最速付近 🟡
   velocity_drop_mean_kmh: 4.0
   velocity_drop_sigma_kmh: 1.8

@@ -560,6 +560,9 @@ public static class CoefficientsLoader
         public double HbpBodyBottomM { get; set; } = D.HbpBodyBottomM;
         public double HbpBodyTopM { get; set; } = D.HbpBodyTopM;
         public double HbpDodgeProb { get; set; } = D.HbpDodgeProb;
+        public double HangStartM { get; set; } = D.HangStartM;
+        public double HangFullM { get; set; } = D.HangFullM;
+        public double HangMinKeep { get; set; } = D.HangMinKeep;
         // 毎球の球速ばらつき（設計書02 §1.1d）
         public double VelocityDropMeanKmh { get; set; } = D.VelocityDropMeanKmh;
         public double VelocityDropSigmaKmh { get; set; } = D.VelocityDropSigmaKmh;
@@ -616,6 +619,9 @@ public static class CoefficientsLoader
                 HbpBodyBottomM = HbpBodyBottomM,
                 HbpBodyTopM = HbpBodyTopM,
                 HbpDodgeProb = HbpDodgeProb,
+                HangStartM = HangStartM,
+                HangFullM = HangFullM,
+                HangMinKeep = HangMinKeep,
                 VelocityDropMeanKmh = VelocityDropMeanKmh,
                 VelocityDropSigmaKmh = VelocityDropSigmaKmh,
                 VelocityDropMaxKmh = VelocityDropMaxKmh,

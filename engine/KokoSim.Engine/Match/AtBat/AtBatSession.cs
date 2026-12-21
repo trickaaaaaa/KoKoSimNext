@@ -55,6 +55,10 @@ public sealed class AtBatSession
     /// <summary>デバッグ観測（設計書17 §4.1）。<c>CaptureTrace</c> のときだけ実体を持つ。</summary>
     private readonly List<Debugging.PitchTrace>? _pitchTraces;
     private PitchTrajectoryFeatures? _lastPitchFeatures;
+    // 抜けた変化球（issue #2445）: この球の直球との差を何割残したか（1＝抜けていない）と、それで縮めた変化量[m]（縦・横）。
+    // 観測用の弾道（ComputeTrajectory）にも同じだけ効かせる＝対決ビューの曲がりと判定が揃う。
+    private double _hangKeepThisPitch = 1.0;
+    private double _hangShiftVerticalM, _hangShiftHorizontalM;
     // 緩急（issue #2047）: この打席で打者が前に見た球の反応球速。打席の頭は null＝前の球を打席の頭で忘れる。
     private double? _previousReactionKmh;
     // この球が采配で見送り／スイングを強いられたか（観測専用・issue #1908）。毎球の頭で false に戻す。
@@ -309,6 +313,7 @@ public sealed class AtBatSession
         var pitchIndex = _pitchCount; // 0始まりの投球番号（従来ループの pitch 変数）
         _pitchCount = pitchIndex + 1; // 従来の pitch + 1（=消費球数）
         _ballsAtPitchStart = _balls;   // 観測用（設計書17 §4.1）。以降のカウント加算より前の値。
+        ResetHang();                   // 抜けた変化球（issue #2445）は球ごとに決め直す
         _batterThisPitch = batter;
         _pitchFamiliarityThisPitch = null;
         _strikesAtPitchStart = _strikes;
@@ -328,6 +333,7 @@ public sealed class AtBatSession
         if (pitchout)
         {
             _lastPitchFeatures = ComputeFeatures(plan);
+            ResetHang();
             var wide = PitchoutLocation(ctx.StrikeZone, batter.Bats);
             _balls++;
             RecordPitch(PitchKind.Ball, plan, wide, inZone: false, pitchout: true);
@@ -360,6 +366,8 @@ public sealed class AtBatSession
 
         // 判定用弾道特徴量（設計書15 Phase E-1）: テーブル補間・RNG非消費。Phase E-2 から④の空振り判定へ接続。
         _lastPitchFeatures = ComputeFeatures(plan);
+        // 抜けた変化球（issue #2445）: 狙いより上に外れた量で直球との差を縮める。乱数は使わない。
+        ApplyHang(plan, loc);
 
         // 死球（HBP, design-14 未決F・2026-07-20）: 散布結果が打者の体側ウィンドウ（打者の内角側・高さ帯。右打者は−x・左打者は+x）へ入り、
         // 回避に失敗した球。ボールデッド＝打席即終了（進塁はフォースのみ＝BaserunningModel が Walk 同様に解く）。
@@ -745,6 +753,12 @@ public sealed class AtBatSession
         // 弾道積分は毎球RK4×2本(スピンあり/なし)とコストが高いため、Timeline同様CaptureTimeline時のみ
         // （観戦する試合だけ）計算する。既定（統計シム・裏試合）はゼロコスト（設計書15 §4「Phase Bの作業」）。
         var trajectory = _ctx.CaptureTimeline ? ComputeTrajectory(plan) : null;
+        if (trajectory is not null && _hangKeepThisPitch < 1.0)
+            trajectory = trajectory with
+            {
+                InducedVerticalBreakM = trajectory.InducedVerticalBreakM - _hangShiftVerticalM,
+                InducedHorizontalBreakM = trajectory.InducedHorizontalBreakM - _hangShiftHorizontalM,
+            };
         _pitchLog.Add(new PitchRecord(
             kind, _balls, _strikes, plan.Type, loc.X, loc.Y, plan.VelocityKmh, plan.AimX, plan.AimY, trajectory, ball,
             sign, pitchout, foulChase)
@@ -878,6 +892,8 @@ public sealed class AtBatSession
             .Add("pitcher_platoon_lv", PitcherPlatoon.EffectLv(_pitcher, _batterThisPitch.Bats, _ctx.PitcherThrows, _batting.AbilityEffect))
             .Add("release_to_plate_m", PitchReaction.ReleaseToPlateM(_pitcher, _ctx.Mound.ReleaseToPlateDistanceM))
             .Add("spin_tilt_deg", PitchSpinModel.ToRpmAndTilt(SpinForPlan(plan.Type)).TiltDeg)
+            // 抜けた変化球（issue #2445）: 直球との差を何割残したか（1＝抜けていない・ストレートは常に1）
+            .Add("hang_keep", _hangKeepThisPitch)
             .Add("aim_attack_shift_sigma", plan.AimAttackShiftSigma)   // 攻め・かわしの狙いのずれ（σ・正＝四隅へ）
             // 回転効率（issue #2054）: 記録する回転数と、変化に使う回転数（＝記録×(1＋効率/100)）。
             .Add("spin_rpm", PitchSpinModel.ToRpmAndTilt(RecordedSpinForPlan(plan.Type)).Rpm)
@@ -939,6 +955,26 @@ public sealed class AtBatSession
     /// 判定には使わない（判定は <see cref="ComputeFeatures"/> の表引き）。回転は判定と同じ <see cref="SpinForPlan"/>
     /// （<see cref="PitchSpinModel"/>）＝対決ビューの曲がりと判定が同じ回転から出る。
     /// </summary>
+    private void ResetHang()
+    {
+        _hangKeepThisPitch = 1.0;
+        _hangShiftVerticalM = _hangShiftHorizontalM = 0.0;
+    }
+
+    /// <summary>抜けた変化球（issue #2445・<see cref="HangingBreak"/>）を判定用の特徴量へ効かせ、縮めた量を控える。</summary>
+    private void ApplyHang(PitchPlan plan, ControlScatter.Location loc)
+    {
+        ResetHang();
+        if (_lastPitchFeatures is not { } f || f.Fastball is null) return;
+        var keep = HangingBreak.Keep(plan.AimY, loc.Y, _ctx.Pitching);
+        if (keep >= 1.0) return;
+        var hung = HangingBreak.Apply(f, keep);
+        _hangKeepThisPitch = keep;
+        _hangShiftVerticalM = f.InducedVerticalBreakM - hung.InducedVerticalBreakM;
+        _hangShiftHorizontalM = f.InducedHorizontalBreakM - hung.InducedHorizontalBreakM;
+        _lastPitchFeatures = hung;
+    }
+
     private PitchTrajectory ComputeTrajectory(PitchPlan plan)
     {
         // リリース位置は観測専用（横手は低く・投げ腕側へ。設計書02 §2.2・issue #1974。投手ごとの高さ・横のずれ issue #1975）。
