@@ -46,6 +46,24 @@ public sealed class UniformNumberAssignerTests
     }
 
     [Fact]
+    public void AutoAssign_gives_number_one_to_best_pitcher_not_best_overall()
+    {
+        // 総合力1位（P00）より、総合力の低い選手（P05）の方が投手能力が高い。背番号1＝試合で先発する投手なので、
+        // 1番は投手能力の最上位（P05）へ。残りは従来どおり総合力順で2番から詰める。
+        var roster = Roster(12);
+        foreach (var k in new[] { AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank })
+            roster[5].SetLevel(k, 99);
+        Assert.True(roster[0].AverageLevel() > roster[5].AverageLevel());
+
+        UniformNumberAssigner.AutoAssign(roster);
+
+        Assert.Equal(1, roster[5].UniformNumber);
+        var others = roster.Where((_, i) => i != 5).Select(p => p.UniformNumber).ToList();
+        Assert.Equal(Enumerable.Range(2, 11), others);   // 総合力順（index順）に 2..12
+        Assert.True(UniformNumberAssigner.Validate(roster));
+    }
+
+    [Fact]
     public void AutoAssign_ties_keep_roster_order_deterministically()
     {
         // 全員同 level（同点）。安定ソートで元の順＝index順に 1..20 が付く。

@@ -15,22 +15,34 @@ public static class UniformNumberAssigner
     public const int BenchSize = 20;
 
     /// <summary>
-    /// 総合力（<see cref="DevelopingPlayer.AverageLevel"/>）上位 <see cref="BenchSize"/> 名に
-    /// 背番号 1〜20 を降順で、残りは 0（ベンチ外）を割り当てる。既存割当は破棄して全再割当する。
-    /// 同点は元のロスター順を保つ（LINQ の安定ソート＝決定論）。メンバー設定画面の初期状態に使う。
+    /// 背番号1＝投手能力（投手総合 <see cref="Nation.TeamStrengthProfile.PitcherComposite"/>＝画面の「投」のランクと同じ物差し）の
+    /// 最上位。1番は試合で先発のマウンドに立つ番号なので、総合力ではなく投手としての力で選ぶ。
+    /// 残りは総合力（<see cref="DevelopingPlayer.AverageLevel"/>）の高い順に 2〜20、それ以外は 0（ベンチ外）。
+    /// 既存割当は破棄して全再割当する。同点は元のロスター順を保つ（安定ソート＝決定論）。
+    /// 新規ゲーム・転任の初期割当と、メンバー設定画面の「能力順で自動割当」に使う。
     /// </summary>
     public static void AutoAssign(IReadOnlyList<DevelopingPlayer> roster)
     {
         if (roster is null) throw new ArgumentNullException(nameof(roster));
+        if (roster.Count == 0) return;
+
+        var ace = roster
+            .Select((player, index) => (player, index))
+            .OrderByDescending(t => Nation.TeamStrengthProfile.PitcherComposite(t.player, StrengthDefaults))
+            .ThenBy(t => t.index)
+            .First().player;
 
         var ranked = roster
-            .Select((player, index) => (player, index))
-            .OrderByDescending(t => t.player.AverageLevel())
+            .Where(p => !ReferenceEquals(p, ace))
+            .OrderByDescending(p => p.AverageLevel())
             .ToList();
 
+        ace.UniformNumber = 1;
         for (var rank = 0; rank < ranked.Count; rank++)
-            ranked[rank].player.UniformNumber = rank < BenchSize ? rank + 1 : 0;
+            ranked[rank].UniformNumber = rank + 2 <= BenchSize ? rank + 2 : 0;
     }
+
+    private static readonly Nation.TeamStrengthCoefficients StrengthDefaults = new();
 
     /// <summary>
     /// 空いている背番号（1〜20）を、ベンチ外（<see cref="DevelopingPlayer.UniformNumber"/> == 0）の部員の中から
