@@ -146,7 +146,8 @@ public sealed class DoubleStealFirstSecondTests
         static (int Grounders, int DoublePlays) Count(bool steal)
         {
             int grounders = 0, doublePlays = 0;
-            for (ulong seed = 1; seed <= 4000; seed++)
+            // 4000 では内野ゴロが約100本ずつで、併殺率の差が揺れに埋もれた（issue #2453 の後に 59/100 対 60/98）。
+            for (ulong seed = 1; seed <= 12000; seed++)
             {
                 var prog = new MatchProgression(Team("A"), Team("H"), NoMiss(), seed,
                     new ScenarioStart { Inning = 3, IsTop = true, OnFirst = true, OnSecond = true });
