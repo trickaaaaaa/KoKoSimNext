@@ -187,6 +187,32 @@ public sealed record Stadium
     };
 
     /// <summary>
+    /// 夏の県大会の準決勝・決勝の球場のうち、専用の3Dモデルを持つ会場。県ID → 球場。載っていない県の夏は汎用の県営級
+    /// （<see cref="PrefLarge"/>）。先に入った東京・神奈川・北海道・宮城・広島は個別のプロパティのまま
+    /// （<see cref="RegionalStadiumTier.FinalStadiumFor"/>）。球場を足すときはここに1行足す（取り込みは tools/stadium-auto）。
+    /// <b>値は <c>data/stadiums.yaml</c> の <c>&lt;県&gt;_final</c> と一致させること</b>（不変条件#4。
+    /// <c>StadiumLoaderTests.SummerFinalDefaults_MatchTheRepositoryYaml</c> が全件を固定する）。
+    /// </summary>
+    public static IReadOnlyDictionary<int, Stadium> SummerFinals { get; } = new Dictionary<int, Stadium>
+    {
+        [4] = SummerFinal("akita_final", "秋田県立野球場（こまち）", "akita", 100, 100, 122, 3.0, "black"),   // フェンス高は資料なし＝3.0m
+    };
+
+    private static Stadium SummerFinal(
+        string id, string name, string model, double left, double right, double center, double fenceHeight, string? soil) => new()
+    {
+        Id = id,
+        Name = name,
+        Tier = StadiumTier.Prefectural,
+        LeftM = left,
+        RightM = right,
+        CenterM = center,
+        FenceHeightM = fenceHeight,
+        Model = model,
+        Soil = soil,
+    };
+
+    /// <summary>
     /// 秋季県大会の準決勝・決勝の球場（issue #1020・2026-11-15 監督決定）。県ID → 球場。夏と会場が違う県だけを持ち、
     /// 載っていない県の秋は汎用の県営級（<see cref="PrefLarge"/>。東京は夏秋とも <see cref="Jingu"/>）。
     /// 3D モデルを持たない会場は standard を判定寸法へ伸縮して描く（見た目は汎用・名前と寸法は実在の会場）。
