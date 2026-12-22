@@ -1853,6 +1853,28 @@ captures:
     overrides: {MatchLiveController.StadiumIdOverrideForCapture: koshien}
     duel_seconds: 1.5
 
+  # ── 専用の3Dモデルを取り込んだときの確認（秋田。ほかの球場は id と StadiumIdOverrideForCapture を替えて写す） ──
+  - id: stadium-duel-akita
+    name: "球場モデルの確認：対決ビュー・ネット裏（秋田）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: akita_final}
+    duel_seconds: 1.5
+  - id: stadium-fly-akita
+    name: "球場モデルの確認：外野フライ・スタンドと外野の芝生席（秋田）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: akita_final}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: stadium-grounder-akita
+    name: "球場モデルの確認：内野ゴロ・黒土（秋田）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: akita_final}
+    shots: [start+0.5, end-0.5, end]
   # ── 投法の試作（サイドスロー）: 同じ場面・同じシードで上手投げと見比べる ──
   - id: pitch-form-over
     name: "投法の比較: 今の上手投げ（試合の対決ビューのまま・ボール込み）"
