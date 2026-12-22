@@ -101,7 +101,9 @@ prefecture_finals:
     # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 100
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: aomori
   - id: iwate_final
     name: 盛岡南公園野球場
     # soil なし＝土の色はモデルのまま（全面人工芝）
@@ -151,20 +153,26 @@ prefecture_finals:
     soil: black
     left: 100
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: ibaraki
   # 2021年から。両翼は資料で98/99の食い違い
   - id: tochigi_final
     name: 栃木県総合運動公園野球場
     soil: black
     left: 98
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: tochigi
   - id: gunma_final
     name: 敷島公園野球場
     soil: black
     left: 99.1
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: gunma
   - id: saitama_final
     name: 県営大宮公園野球場
     soil: black
@@ -292,7 +300,9 @@ prefecture_finals:
     soil: black
     left: 100
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: shiga
   - id: kyoto_final
     name: 西京極野球場
     soil: black
@@ -331,7 +341,9 @@ prefecture_finals:
     soil: black
     left: 98
     center: 120
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: wakayama
   # 米子（奇数年）と布勢（偶数年）が毎年交互
   - id: tottori_final
     name: 布勢総合運動公園野球場
@@ -450,6 +462,7 @@ prefecture_finals:
     center: 122
     fence_height: 2.2
     tier: prefectural
+    model: oita
   - id: miyazaki_final
     name: 宮崎県総合運動公園野球場（サンマリン）
     soil: black
