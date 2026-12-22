@@ -98,13 +98,13 @@ prefecture_finals:
     model: hokkaido_ballpark   # 3Dモデル data/stadiums/hokkaido_ballpark.obj（issue #959）
   - id: aomori_final
     name: はるか夢球場
-    soil: black
+    # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 100
     center: 122
     tier: prefectural
   - id: iwate_final
     name: 盛岡南公園野球場
-    soil: black
+    # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 100
     center: 122
     tier: prefectural
@@ -266,7 +266,7 @@ prefecture_finals:
   # 四日市市営。2005年から準決勝以降。2025年だけ改修で津
   - id: mie_final
     name: 霞ヶ浦第一野球場
-    soil: black
+    # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 97.5
     center: 120
     tier: prefectural
