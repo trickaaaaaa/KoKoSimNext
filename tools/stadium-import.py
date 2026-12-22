@@ -50,6 +50,7 @@ GROUND = {
     "field_lines", "bullpens", "bullpen_mounds",
 }
 GROUND_STEP = 0.002
+BELOW_GROUND_M = -0.02   # これ以下の高さの層は「地面の下」とみなす
 
 # ファウルライン（field_lines の塁線に沿う細い帯）の本塁側の端を置く位置（issue #1933）。
 # 5球場のボックスの前側の白線は z=0.88〜0.95＝中心 0.915。帯の端の中心をここへ置くと端（z≈0.88〜0.95）が白線に重なる
@@ -329,10 +330,15 @@ def main():
     # 2. 地面の層を詰める（元の高さの順位で2mm刻み。ライン等の厚みは1/10に）
     levels = sorted({round(min(V[i][1] for i in f), 3)
                      for g in GROUND if g in groups for _, f in groups[g]})
+    # 地面より下に敷いた層（芝の下まで一枚で続く場外の地面など）は詰めない。詰めると芝との差が2mmになり、
+    # 遠くから見たとき重なって芝に土の色がまだらに出る（兵庫・2026-12-22）
+    levels = [y for y in levels if y > BELOW_GROUND_M]
     rank = {y: k * GROUND_STEP for k, y in enumerate(levels)}
     ground_vs = {i for g in GROUND if g in groups for _, f in groups[g] for i in f}
 
     def squash(y):
+        if round(y, 3) <= BELOW_GROUND_M:
+            return y
         base = max(l for l in levels if l <= round(y, 3) + 1e-9) if levels else 0.0
         return rank.get(base, 0.0) + (y - base) * 0.1
 
