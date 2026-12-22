@@ -43,7 +43,8 @@ public static class RegionalStadiumTier
     /// <summary>
     /// その県の準決勝・決勝の球場（issue #904）。東京（東東京・西東京の夏、秋の都大会）は明治神宮野球場。
     /// 夏は神奈川＝横浜スタジアム（issue #956）、北海道（北北海道・南北海道とも）＝北海道ボールパーク（issue #959）、
-    /// 宮城＝宮城球場（issue #961）、広島＝広島市民球場（issue #963）。
+    /// 宮城＝宮城球場（issue #961）、広島＝広島市民球場（issue #963）、
+    /// 専用の3Dモデルを持つほかの県（秋田など）＝<see cref="Stadium.SummerFinals"/>。
     /// 秋は夏と会場が違う県（<see cref="Stadium.AutumnFinals"/>・issue #1020）が実在の会場（保土ケ谷・札幌ドーム・
     /// 仙台市民・みよし など17か所）。それ以外は夏・秋とも汎用の県営級（47県すべての配線はしない＝設計書13 §1）。
     /// 秋季地区予選は県を渡さない（呼び出し側。決定27）＝ここへは来ない。
@@ -59,6 +60,7 @@ public static class RegionalStadiumTier
             Nation.SummerRegions.HokkaidoId => Stadium.HokkaidoBallpark,
             Nation.SummerRegions.MiyagiId => Stadium.Miyagi,
             Nation.SummerRegions.HiroshimaId => Stadium.Hiroshima,
+            { } id when Stadium.SummerFinals.TryGetValue(id, out var venue) => venue,
             _ => Stadium.PrefLarge,
         };
     }

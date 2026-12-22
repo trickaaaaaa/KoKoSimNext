@@ -117,13 +117,16 @@ prefecture_finals:
     fence_height: 2.8
     tier: prefectural
     model: miyagi   # 3Dモデル data/stadiums/miyagi.obj（issue #961）
-  # 2024年だけ八橋球場
+  # 夏の準決勝・決勝だけ専用の3Dモデルで戦う（秋は汎用の県営級のまま）。2024年だけ八橋球場。
+  # フェンス高は資料に記載が無く 3.0m を明記（秋の会場と同じ扱い。モデルは2.5m・Unityが判定の高さへ変形する）
   - id: akita_final
     name: 秋田県立野球場（こまち）
     soil: black
     left: 100
     center: 122
+    fence_height: 3.0
     tier: prefectural
+    model: akita   # 3Dモデル data/stadiums/akita.obj
   - id: yamagata_final
     name: 山形県野球場
     soil: black

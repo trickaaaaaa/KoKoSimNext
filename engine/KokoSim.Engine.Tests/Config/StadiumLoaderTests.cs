@@ -285,6 +285,28 @@ public sealed class StadiumLoaderTests
     }
 
     /// <summary>
+    /// 専用の3Dモデルを持つ夏の会場（<see cref="Stadium.SummerFinals"/>）の C#既定と data/stadiums.yaml が全件一致し（不変条件#4）、
+    /// 3Dモデルの実体（obj・mtl・座席の列）が在り、焼いた寸法も判定と同じであること。
+    /// </summary>
+    [Fact]
+    public void SummerFinalDefaults_MatchTheRepositoryYaml()
+    {
+        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var catalog = StadiumCatalogLoader.LoadCatalog(path);
+        var dir = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, "stadiums");
+        Assert.NotEmpty(Stadium.SummerFinals);
+        foreach (var code in Stadium.SummerFinals.Values)
+        {
+            Assert.Equal(catalog[code.Id], code);
+            foreach (var ext in new[] { ".obj", ".mtl", ".seats.tsv" })
+                Assert.True(System.IO.File.Exists(System.IO.Path.Combine(dir, code.Model + ext)), code.Model + ext);
+            var size = code.LeftM == code.RightM ? $"wing={code.LeftM}" : $"left={code.LeftM} right={code.RightM}";
+            Assert.Contains(System.IO.File.ReadLines(System.IO.Path.Combine(dir, code.Model + ".obj")).Take(3),
+                l => l.StartsWith($"# kokosim: {size} center={code.CenterM} "));
+        }
+    }
+
+    /// <summary>
     /// 汎用ティア球場（<see cref="Stadium.MunicipalSmall01"/>/<see cref="Stadium.MunicipalSmall02"/>/
     /// <see cref="Stadium.PrefLarge"/>）の C#既定と data/stadiums.yaml が一致すること（不変条件#4）。
     /// 実ゲーム（<c>RegionalStadiumTier</c> 経由）は YAML を読まず C#既定で走るので、片方だけ動かすと

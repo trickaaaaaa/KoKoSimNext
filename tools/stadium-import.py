@@ -304,6 +304,8 @@ def main():
     ap.add_argument("--left", type=float, help="判定の左翼[m]（--right と組。-X 側）")
     ap.add_argument("--right", type=float, help="判定の右翼[m]（--left と組。+X 側＝一塁側）")
     ap.add_argument("--center", type=float, required=True, help="判定の中堅[m]")
+    ap.add_argument("--mtl-color", choices=("linear", "srgb"), default="linear",
+                    help="元の MTL の Kd の色空間。three.js の OBJExporter の既定は linear（sRGB に直して書く）。srgb はそのまま写す")
     ap.add_argument("--std", default=os.path.join(os.path.dirname(__file__), "..", "data", "stadiums", "standard"))
     a = ap.parse_args()
     if a.wing is not None:
@@ -392,7 +394,7 @@ def main():
 
     # 8. 書き出し
     write_obj(a.out, out, a.left, a.right, a.center, fence_height(out))
-    write_mtl(a.out, used_mats, mtl, smtl)
+    write_mtl(a.out, used_mats, mtl, smtl, a.mtl_color)
     write_seats(a.out, seat_rows)
 
     tris = sum(len(v) for v in out.values())
@@ -683,13 +685,15 @@ def write_obj(base, out, left, right, center, fence_h):
         fh.write("\n".join(body) + "\n")
 
 
-def write_mtl(base, used, mtl, smtl):
+def write_mtl(base, used, mtl, smtl, mtl_color="linear"):
     out = ["# stadium materials (Kd only, sRGB)"]
     for m in used:
         if m.startswith("std_"):
             kd = smtl.get(m[4:], {}).get("Kd", (1, 0, 1))            # standard は sRGB のまま
         else:
-            kd = tuple(srgb(c) for c in mtl.get(m, {}).get("Kd", (1, 0, 1)))   # 線形 → sRGB
+            kd = mtl.get(m, {}).get("Kd", (1, 0, 1))
+            if mtl_color == "linear":
+                kd = tuple(srgb(c) for c in kd)
         out.append("newmtl %s\nKd %.4f %.4f %.4f" % (m, kd[0], kd[1], kd[2]))
     with open(base + ".mtl", "w") as fh:
         fh.write("\n".join(out) + "\n")

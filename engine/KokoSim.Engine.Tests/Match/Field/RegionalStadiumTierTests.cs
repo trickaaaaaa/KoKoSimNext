@@ -185,7 +185,7 @@ public sealed class RegionalStadiumTierTests
         Assert.Same(Stadium.HokkaidoBallpark, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 0, summer: true));
         Assert.Same(Stadium.Yokohama, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 13, summer: true));
         Assert.Same(Stadium.Jingu, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 12, summer: true));
-        foreach (var pref in new int?[] { 1, 2, 4, 11, 14, 46 })
+        foreach (var pref in new int?[] { 1, 2, 11, 14, 46 })
             Assert.Same(Stadium.PrefLarge, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), pref, summer: true));
     }
 
@@ -226,7 +226,7 @@ public sealed class RegionalStadiumTierTests
         Assert.Same(Stadium.Miyagi, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 3, summer: true));
         Assert.Same(Stadium.Yokohama, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 13, summer: true));
         Assert.Same(Stadium.Jingu, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 12, summer: true));
-        foreach (var pref in new int?[] { 1, 2, 4, 32, 34, 46 })
+        foreach (var pref in new int?[] { 1, 2, 32, 34, 46 })
             Assert.Same(Stadium.PrefLarge, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), pref, summer: true));
     }
 
@@ -303,7 +303,26 @@ public sealed class RegionalStadiumTierTests
         }
     }
 
-    /// <summary>秋の会場を足しても夏は変わらない（夏に実在の会場を使うのは東京・神奈川・北海道・宮城・広島だけ）。</summary>
+    /// <summary>
+    /// 秋田の夏の準決勝・決勝は秋田県立野球場。秋は県営級のまま。判定寸法は県営級と同じ（100/122/3.0）＝
+    /// 専用の3Dモデルに替えても試合結果は変わらない。準決勝・決勝は乱数も引かない。
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AkitaSummerFinalRounds_UseAkita_WithTheSameFieldAsBefore(int roundsRemaining)
+    {
+        const int akita = 4;
+        var rng = new Xoshiro256Random(99);
+        var st = RegionalStadiumTier.ForStadium(roundsRemaining, rng, akita, summer: true);
+        Assert.Equal("akita_final", st.Id);
+        Assert.Equal("akita", st.Model);
+        Assert.Equal(new Xoshiro256Random(99).NextInt(0, int.MaxValue), rng.NextInt(0, int.MaxValue));
+        Assert.Equal(Stadium.PrefLarge.ToFieldGeometry(), st.ToFieldGeometry());
+        Assert.Same(Stadium.PrefLarge, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), akita, summer: false));
+    }
+
+    /// <summary>秋の会場を足しても夏は変わらない（夏に実在の会場を使うのは東京・神奈川・北海道・宮城・広島と <see cref="Stadium.SummerFinals"/> だけ）。</summary>
     [Fact]
     public void SummerFinalRounds_AreUnchangedByTheAutumnVenues()
     {
@@ -313,7 +332,8 @@ public sealed class RegionalStadiumTierTests
             var expected = pref switch
             {
                 0 => Stadium.HokkaidoBallpark, 3 => Stadium.Miyagi, 12 => Stadium.Jingu,
-                13 => Stadium.Yokohama, 33 => Stadium.Hiroshima, _ => Stadium.PrefLarge,
+                13 => Stadium.Yokohama, 33 => Stadium.Hiroshima,
+                _ => Stadium.SummerFinals.TryGetValue(pref, out var venue) ? venue : Stadium.PrefLarge,
             };
             Assert.Same(expected, st);
         }
