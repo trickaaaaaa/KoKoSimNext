@@ -168,7 +168,9 @@ prefecture_finals:
     soil: black
     left: 99
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: saitama
   # ZOZOマリン。4回戦以降
   - id: chiba_final
     name: 千葉マリンスタジアム
@@ -239,6 +241,7 @@ prefecture_finals:
     center: 122
     fence_height: 1.85
     tier: prefectural
+    model: fukui
   # 2024〜2026年は松本（2023年は長野オリンピックスタジアム）
   - id: nagano_final
     name: 松本市野球場
@@ -272,13 +275,16 @@ prefecture_finals:
     center: 126
     fence_height: 2.8
     tier: prefectural
+    model: aichi
   # 四日市市営。2005年から準決勝以降。2025年だけ改修で津
   - id: mie_final
     name: 霞ヶ浦第一野球場
     # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 97.5
     center: 120
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: mie
   - id: shiga_final
     name: 皇子山総合運動公園野球場
     soil: black
@@ -298,7 +304,9 @@ prefecture_finals:
     soil: black
     left: 100
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: osaka
   - id: hyogo_final
     name: 神戸総合運動公園野球場
     # soil なし＝土の色はモデルのまま（内野は赤土）
@@ -364,7 +372,9 @@ prefecture_finals:
     soil: black
     left: 100
     center: 116
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: tokushima
   - id: kagawa_final
     name: 香川県営野球場
     soil: black

@@ -1,0 +1,97 @@
+# stadium materials (Kd only, sRGB)
+newmtl turf
+Kd 0.4353 0.5804 0.2549
+newmtl turf_light
+Kd 0.4667 0.6078 0.2824
+newmtl infield_soil
+Kd 0.4784 0.3765 0.3216
+newmtl warning_brick
+Kd 0.6588 0.4392 0.3529
+newmtl asphalt
+Kd 0.5529 0.5529 0.5412
+newmtl chalk
+Kd 0.9569 0.9529 0.9333
+newmtl home_soil
+Kd 0.4392 0.3373 0.2824
+newmtl mound_soil
+Kd 0.5020 0.4000 0.3529
+newmtl fence_green
+Kd 0.1098 0.2941 0.2510
+newmtl fence_top
+Kd 0.8510 0.8667 0.8392
+newmtl wall_cap
+Kd 0.8118 0.8157 0.7843
+newmtl concrete
+Kd 0.7176 0.7020 0.6627
+newmtl net_green
+Kd 0.1725 0.3529 0.2941
+newmtl eye_green
+Kd 0.1059 0.2471 0.2078
+newmtl board_navy
+Kd 0.1373 0.1686 0.2510
+newmtl led_black
+Kd 0.0510 0.0588 0.0784
+newmtl clock_white
+Kd 0.8745 0.8902 0.9020
+newmtl steel
+Kd 0.4235 0.4157 0.3961
+newmtl seat_blue
+Kd 0.2471 0.5255 0.8314
+newmtl bench_mint
+Kd 0.4863 0.7686 0.6431
+newmtl bench_green
+Kd 0.3647 0.6039 0.5020
+newmtl berm_grass
+Kd 0.4902 0.6039 0.2824
+newmtl concrete_light
+Kd 0.7961 0.7804 0.7412
+newmtl recess
+Kd 0.3373 0.3294 0.3098
+newmtl under_seat
+Kd 0.4667 0.4549 0.4314
+newmtl seat_blue_front
+Kd 0.2078 0.4627 0.7529
+newmtl bench_front
+Kd 0.4000 0.6627 0.5490
+newmtl pole_yellow
+Kd 0.9490 0.7294 0.1098
+newmtl base_white
+Kd 0.9804 0.9804 0.9647
+newmtl park_grass
+Kd 0.4000 0.5216 0.2902
+newmtl dugout_green
+Kd 0.1686 0.3608 0.3020
+newmtl bench_wood
+Kd 0.6627 0.5529 0.3843
+newmtl concrete_dark
+Kd 0.4902 0.4784 0.4510
+newmtl lamp
+Kd 0.9333 0.9412 0.9176
+newmtl tower_brown
+Kd 0.2314 0.1686 0.1765
+newmtl roof_sheet
+Kd 0.7765 0.7882 0.7804
+newmtl roof_under
+Kd 0.3647 0.3569 0.3373
+newmtl roof_edge
+Kd 0.1843 0.3686 0.3137
+newmtl roof_rib
+Kd 0.6980 0.7137 0.7059
+newmtl rail_dark
+Kd 0.1725 0.2275 0.2157
+newmtl rail_yellow
+Kd 0.8510 0.6824 0.2039
+newmtl trunk
+Kd 0.3569 0.2902 0.2353
+newmtl tree
+Kd 0.3098 0.4784 0.2118
+newmtl pressbox
+Kd 0.8941 0.8745 0.8275
+newmtl glass
+Kd 0.1725 0.2275 0.2667
+newmtl tank_white
+Kd 0.8627 0.8706 0.8667
+newmtl std_dirt
+Kd 0.6314 0.4706 0.3294
+newmtl std_white
+Kd 0.8392 0.8392 0.8392
