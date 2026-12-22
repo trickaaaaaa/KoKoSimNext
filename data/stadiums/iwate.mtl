@@ -1,0 +1,99 @@
+# stadium materials (Kd only, sRGB)
+newmtl turf_green
+Kd 0.2941 0.5412 0.2118
+newmtl turf_green_light
+Kd 0.3216 0.5725 0.2314
+newmtl soil_dark
+Kd 0.4314 0.3020 0.2314
+newmtl turf_redbrown
+Kd 0.6471 0.2745 0.1804
+newmtl apron_asphalt
+Kd 0.4902 0.4980 0.5098
+newmtl apron_grass
+Kd 0.4275 0.5765 0.2824
+newmtl line_white
+Kd 0.9569 0.9569 0.9412
+newmtl mound_soil
+Kd 0.4784 0.3373 0.2588
+newmtl pad_darkgreen
+Kd 0.1137 0.3294 0.2588
+newmtl post_dark
+Kd 0.1804 0.1647 0.1686
+newmtl fence_mesh_tone
+Kd 0.4471 0.5490 0.3059
+newmtl rail_orange
+Kd 0.8902 0.6039 0.1765
+newmtl pad_green
+Kd 0.0588 0.4549 0.3333
+newmtl wall_deepgreen
+Kd 0.1529 0.2745 0.2392
+newmtl board_black
+Kd 0.0902 0.0980 0.1098
+newmtl tower_navy
+Kd 0.1647 0.1843 0.2314
+newmtl led_off
+Kd 0.0471 0.0549 0.0706
+newmtl press_dark
+Kd 0.1373 0.1490 0.1843
+newmtl steel_white
+Kd 0.8745 0.8863 0.8941
+newmtl steel_grey
+Kd 0.6627 0.6824 0.7020
+newmtl seat_purple
+Kd 0.5098 0.3216 0.6980
+newmtl seat_purple_deep
+Kd 0.3804 0.2471 0.5843
+newmtl seat_indigo
+Kd 0.2235 0.2275 0.4118
+newmtl concrete_light
+Kd 0.8039 0.7961 0.7765
+newmtl concrete_mid
+Kd 0.6980 0.6902 0.6706
+newmtl path_grey
+Kd 0.6510 0.6431 0.6196
+newmtl slope_grass
+Kd 0.5255 0.6471 0.3216
+newmtl pole_orange
+Kd 0.9176 0.4980 0.1647
+newmtl rubber_white
+Kd 0.9804 0.9804 0.9686
+newmtl tree_green
+Kd 0.1843 0.3176 0.2118
+newmtl wood_bench
+Kd 0.6471 0.4745 0.3098
+newmtl concrete_shade
+Kd 0.5490 0.5451 0.5333
+newmtl opening_dark
+Kd 0.1059 0.1098 0.1216
+newmtl louver_brown
+Kd 0.2745 0.1569 0.1765
+newmtl hall_white
+Kd 0.9020 0.9137 0.9176
+newmtl glass_dark
+Kd 0.2745 0.3451 0.4157
+newmtl hall_roof
+Kd 0.7255 0.7882 0.8392
+newmtl lamp_white
+Kd 0.9451 0.9529 0.9333
+newmtl roof_under
+Kd 0.7059 0.7255 0.7451
+newmtl roof_metal
+Kd 0.8275 0.8471 0.8627
+newmtl hills_lower
+Kd 0.3451 0.4784 0.4078
+newmtl hills_upper
+Kd 0.4353 0.5255 0.6275
+newmtl mt_iwate_lower
+Kd 0.3294 0.4392 0.4863
+newmtl mt_iwate_upper
+Kd 0.4196 0.4627 0.6039
+newmtl core_navy
+Kd 0.1451 0.1725 0.2824
+newmtl bank_grass
+Kd 0.3725 0.5412 0.2392
+newmtl plain_green
+Kd 0.4980 0.6235 0.3882
+newmtl std_dirt
+Kd 0.6314 0.4706 0.3294
+newmtl std_white
+Kd 0.8392 0.8392 0.8392

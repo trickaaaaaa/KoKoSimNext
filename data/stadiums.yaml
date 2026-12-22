@@ -107,7 +107,9 @@ prefecture_finals:
     # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 100
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: iwate
   # 宮城球場（楽天の本拠地・命名権を外した名前）。夏の準決勝・決勝だけ（秋は仙台市民球場＝miyagi_autumn_final）。
   # フェンス高は資料が2.8mと1.65mに割れて未確認＝監督決定で2.8m（モデルは2.7m・Unityが判定の高さへ変形する）。
   - id: miyagi_final
@@ -298,6 +300,7 @@ prefecture_finals:
     center: 117
     fence_height: 4.4
     tier: prefectural
+    model: kyoto
   # 2005年から。2025年だけ万博の交通対策で南港
   - id: osaka_final
     name: 舞洲ベースボールスタジアム
@@ -322,6 +325,7 @@ prefecture_finals:
     center: 120
     fence_height: 2.3
     tier: prefectural
+    model: nara
   - id: wakayama_final
     name: 紀三井寺公園野球場
     soil: black
@@ -396,6 +400,7 @@ prefecture_finals:
     center: 122
     fence_height: 4.9
     tier: prefectural
+    model: ehime
   # 高知県立。2024年から確認
   - id: kochi_final
     name: 春野運動公園野球場
@@ -413,6 +418,7 @@ prefecture_finals:
     center: 119
     fence_height: 5.2
     tier: prefectural
+    model: fukuoka
   - id: saga_final
     name: みどりの森県営球場
     soil: black
@@ -428,6 +434,7 @@ prefecture_finals:
     center: 122
     fence_height: 3.9
     tier: prefectural
+    model: nagasaki
   - id: kumamoto_final
     name: 藤崎台県営野球場
     soil: black
