@@ -50,6 +50,7 @@ GROUND = {
     "field_lines", "bullpens", "bullpen_mounds",
 }
 GROUND_STEP = 0.002
+FENCE_PANEL_MAX_M = 2.5   # フェンスの板の水平の長さの上限
 BELOW_GROUND_M = -0.02   # これ以下の高さの層は「地面の下」とみなす
 
 # ファウルライン（field_lines の塁線に沿う細い帯）の本塁側の端を置く位置（issue #1933）。
@@ -347,6 +348,7 @@ def main():
     # 2b. フェンスの曲線を判定（engine の弧）に合わせる。外部モデルは両翼・中堅だけ合っていて
     #     間が丸く膨らんでいることがある（神宮は 22.5° で +2.2m）。絵と判定がずれると
     #     「フェンス手前に落ちたのに本塁打」が起きるので、フェンスから外を半径方向に寄せる
+    V = split_long_fence_panels(V, groups)
     V, fence_fix = warp_fence_to_engine(V, groups, a.left, a.right, a.center)
 
     # 出力の部位: name -> list of (mat, (p0,p1,p2) 座標)
@@ -481,6 +483,37 @@ def smoothstep(e0, e1, x):
         return 1.0 if x >= e1 else 0.0
     t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
     return t * t * (3 - 2 * t)
+
+
+def split_long_fence_panels(V, groups):
+    """フェンスの板が長いと、カーブを直線でつなぐぶん弧から内側へずれる（3.2m の板で約2cm。検証の許容は1cm）。
+    水平に FENCE_PANEL_MAX_M より長い辺を真ん中で割ってから曲線に寄せる。割る点は辺ごとに共有する＝隙間は空かない。"""
+    V, mid = list(V), {}
+
+    def horiz(a, b):
+        return math.hypot(V[a][0] - V[b][0], V[a][2] - V[b][2])
+
+    def midpoint(a, b):
+        key = (min(a, b), max(a, b))
+        if key not in mid:
+            V.append(tuple((V[a][k] + V[b][k]) / 2 for k in range(3)))
+            mid[key] = len(V) - 1
+        return mid[key]
+
+    for g in ("outfield_fence", "outfield_fence_top_line"):
+        todo, done = list(reversed(groups.get(g, []))), []
+        while todo:
+            m, f = todo.pop()
+            k = max(range(3), key=lambda i: horiz(f[i], f[(i + 1) % 3]))
+            a, b, c = f[k], f[(k + 1) % 3], f[(k + 2) % 3]
+            if horiz(a, b) <= FENCE_PANEL_MAX_M:
+                done.append((m, f))
+                continue
+            n = midpoint(a, b)
+            todo += [(m, (n, b, c)), (m, (a, n, c))]
+        if g in groups:
+            groups[g] = done
+    return V
 
 
 def warp_fence_to_engine(V, groups, left, right, center):
