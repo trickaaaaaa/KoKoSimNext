@@ -1,0 +1,121 @@
+# stadium materials (Kd only, sRGB)
+newmtl antsuka
+Kd 0.6627 0.3882 0.2902
+newmtl artificial_green
+Kd 0.2431 0.5765 0.3765
+newmtl black_soil
+Kd 0.3412 0.2706 0.2235
+newmtl rubber_white
+Kd 0.9569 0.9569 0.9412
+newmtl concrete
+Kd 0.6627 0.6510 0.6196
+newmtl infield_turf_light
+Kd 0.2824 0.5333 0.2392
+newmtl infield_turf_dark
+Kd 0.2471 0.4902 0.2196
+newmtl turf_light
+Kd 0.2706 0.5255 0.2235
+newmtl turf_dark
+Kd 0.2353 0.4784 0.2078
+newmtl line_white
+Kd 0.9490 0.9490 0.9255
+newmtl fence_green
+Kd 0.1216 0.3020 0.2353
+newmtl fence_cap
+Kd 0.3725 0.6392 0.5176
+newmtl wall_green
+Kd 0.1451 0.3490 0.2902
+newmtl step_concrete
+Kd 0.6000 0.5882 0.5569
+newmtl concrete_light
+Kd 0.7882 0.7765 0.7451
+newmtl seat_blue_front_b
+Kd 0.1804 0.2863 0.5412
+newmtl seat_red_front_b
+Kd 0.6588 0.2039 0.1216
+newmtl seat_blue_front
+Kd 0.2118 0.3333 0.6235
+newmtl seat_red_front
+Kd 0.7529 0.2392 0.1490
+newmtl seat_sky_front
+Kd 0.2471 0.4510 0.7098
+newmtl seat_sky_front_b
+Kd 0.2078 0.3882 0.6196
+newmtl seat_blue
+Kd 0.2471 0.3882 0.7059
+newmtl seat_red
+Kd 0.8314 0.2706 0.1725
+newmtl seat_sky
+Kd 0.2902 0.5255 0.8000
+newmtl gate_emerald
+Kd 0.2078 0.6902 0.4980
+newmtl dark_opening
+Kd 0.1373 0.1569 0.1686
+newmtl seat_silver_front
+Kd 0.6000 0.6078 0.6588
+newmtl seat_silver_front_b
+Kd 0.5216 0.5294 0.5804
+newmtl seat_silver
+Kd 0.7020 0.7098 0.7529
+newmtl concrete_dark
+Kd 0.4941 0.4863 0.4627
+newmtl paving
+Kd 0.7412 0.7137 0.6627
+newmtl backscreen
+Kd 0.1137 0.2941 0.2510
+newmtl navy_panel
+Kd 0.2039 0.2235 0.4980
+newmtl glass_dark
+Kd 0.2000 0.2627 0.3059
+newmtl roof_top
+Kd 0.8275 0.8471 0.8588
+newmtl roof_under
+Kd 0.5451 0.5529 0.5412
+newmtl roof_edge
+Kd 0.7961 0.3725 0.3843
+newmtl roof_sand
+Kd 0.8118 0.6510 0.4863
+newmtl truss_navy
+Kd 0.1843 0.2392 0.4000
+newmtl white_steel
+Kd 0.9137 0.9176 0.9098
+newmtl led_black
+Kd 0.0784 0.0941 0.1059
+newmtl board_green
+Kd 0.1373 0.3098 0.2627
+newmtl pole_yellow
+Kd 0.9490 0.6980 0.1098
+newmtl dugout_roof
+Kd 0.1804 0.4980 0.3765
+newmtl dugout_inner
+Kd 0.2275 0.3608 0.3333
+newmtl bench_blue
+Kd 0.2275 0.3843 0.6588
+newmtl rail_green
+Kd 0.3059 0.6039 0.5020
+newmtl net_frame
+Kd 0.3098 0.4196 0.3843
+newmtl lamp
+Kd 1.0000 0.9765 0.8863
+newmtl asphalt
+Kd 0.4157 0.4196 0.4235
+newmtl park_grass
+Kd 0.4196 0.5686 0.3137
+newmtl trunk_brown
+Kd 0.4196 0.3294 0.2510
+newmtl pine_light
+Kd 0.2392 0.4196 0.2314
+newmtl pine
+Kd 0.1843 0.3529 0.2039
+newmtl palm_trunk
+Kd 0.5412 0.4627 0.3765
+newmtl palm_leaf
+Kd 0.3686 0.5490 0.2353
+newmtl hall_wall
+Kd 0.8510 0.8431 0.8157
+newmtl hall_roof
+Kd 0.5569 0.5922 0.6157
+newmtl std_dirt
+Kd 0.6314 0.4706 0.3294
+newmtl std_white
+Kd 0.8392 0.8392 0.8392

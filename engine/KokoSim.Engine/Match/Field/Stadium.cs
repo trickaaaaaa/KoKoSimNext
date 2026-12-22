@@ -201,10 +201,13 @@ public sealed record Stadium
         [14] = SummerFinal("niigata_final", "鳥屋野潟公園野球場", "niigata", 100, 100, 122, 3.1, null),
         [15] = SummerFinal("toyama_final", "富山市民球場", "toyama", 99.1, 99.1, 122, 3.5, null),
         [16] = SummerFinal("ishikawa_final", "石川県立野球場", "ishikawa", 91.5, 91.5, 122, 3.15, "black"),
+        [20] = SummerFinal("gifu_final", "長良川球場", "gifu", 97.6, 97.6, 122, 3, "black"),
         [27] = SummerFinal("hyogo_final", "神戸総合運動公園野球場", "hyogo", 99.1, 99.1, 122, 2.45, null),
         [32] = SummerFinal("okayama_final", "倉敷マスカットスタジアム", "okayama", 99.5, 99.5, 122, 4.4, "black"),
         [40] = SummerFinal("saga_final", "みどりの森県営球場", "saga", 99.1, 99.1, 122, 3, "black"),
         [42] = SummerFinal("kumamoto_final", "藤崎台県営野球場", "kumamoto", 99, 99, 122, 3, "black"),
+        [44] = SummerFinal("miyazaki_final", "宮崎県総合運動公園野球場（サンマリン）", "miyazaki", 100, 100, 122, 3, "black"),
+        [45] = SummerFinal("kagoshima_final", "鹿児島県立鴨池野球場", "kagoshima", 98, 98, 122, 3, "black"),
         [46] = SummerFinal("okinawa_final", "奥武山野球場", "okinawa", 100, 100, 122, 3, "black"),
     };
 

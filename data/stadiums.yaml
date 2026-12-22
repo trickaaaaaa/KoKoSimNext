@@ -248,7 +248,9 @@ prefecture_finals:
     soil: black
     left: 97.6
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: gifu
   - id: shizuoka_final
     name: 草薙球場
     soil: black
@@ -421,14 +423,18 @@ prefecture_finals:
     soil: black
     left: 100
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: miyazaki
   # 旧データの「鴨池公園野球場」は約500m離れた市営球場（93/120）の名前だった
   - id: kagoshima_final
     name: 鹿児島県立鴨池野球場
     soil: black
     left: 98
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: kagoshima
   - id: okinawa_final
     name: 奥武山野球場
     soil: black
