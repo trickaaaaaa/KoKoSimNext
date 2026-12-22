@@ -1875,6 +1875,90 @@ captures:
     view: rig
     overrides: {MatchLiveController.StadiumIdOverrideForCapture: akita_final}
     shots: [start+0.5, end-0.5, end]
+  - id: stadium-duel-niigata
+    name: "球場モデルの確認：対決ビュー・ネット裏（新潟・人工芝）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: niigata_final}
+    duel_seconds: 1.5
+  - id: stadium-fly-niigata
+    name: "球場モデルの確認：外野フライ・スタンドと外野席（新潟・人工芝）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: niigata_final}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: stadium-duel-hyogo
+    name: "球場モデルの確認：対決ビュー・ネット裏（兵庫・内野も芝）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: hyogo_final}
+    duel_seconds: 1.5
+  - id: stadium-fly-hyogo
+    name: "球場モデルの確認：外野フライ・スタンドと外野席（兵庫・内野も芝）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: hyogo_final}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: stadium-duel-nagano
+    name: "球場モデルの確認：対決ビュー・ネット裏（長野・ファウルが人工芝）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: nagano_final}
+    duel_seconds: 1.5
+  - id: stadium-fly-nagano
+    name: "球場モデルの確認：外野フライ・スタンドと外野席（長野・ファウルが人工芝）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: nagano_final}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: stadium-duel-kumamoto
+    name: "球場モデルの確認：対決ビュー・ネット裏（熊本・外野の後ろの大木）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: kumamoto_final}
+    duel_seconds: 1.5
+  - id: stadium-fly-kumamoto
+    name: "球場モデルの確認：外野フライ・スタンドと外野席（熊本・外野の後ろの大木）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: kumamoto_final}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: stadium-duel-osaka
+    name: "球場モデルの確認：対決ビュー・ネット裏（大阪・ネット裏のアーチ）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: osaka_final}
+    duel_seconds: 1.5
+  - id: stadium-fly-osaka
+    name: "球場モデルの確認：外野フライ・スタンドと外野席（大阪・ネット裏のアーチ）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: osaka_final}
+    shots: [start, flight_end-0.3, flight_end]
+  - id: stadium-duel-aichi
+    name: "球場モデルの確認：対決ビュー・ネット裏（愛知・中堅126m）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: aichi_final}
+    duel_seconds: 1.5
+  - id: stadium-fly-aichi
+    name: "球場モデルの確認：外野フライ・スタンドと外野席（愛知・中堅126m）"
+    scenario: fair-fly-out-lab
+    manager: away
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: aichi_final}
+    shots: [start, flight_end-0.3, flight_end]
   # ── 投法の試作（サイドスロー）: 同じ場面・同じシードで上手投げと見比べる ──
   - id: pitch-form-over
     name: "投法の比較: 今の上手投げ（試合の対決ビューのまま・ボール込み）"

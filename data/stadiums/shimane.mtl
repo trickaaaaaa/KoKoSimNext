@@ -1,0 +1,111 @@
+# stadium materials (Kd only, sRGB)
+newmtl turf
+Kd 0.4863 0.5490 0.2706
+newmtl turf_stripe
+Kd 0.5216 0.5843 0.3020
+newmtl dirt
+Kd 0.5529 0.4667 0.4039
+newmtl track
+Kd 0.6706 0.4196 0.3176
+newmtl asphalt
+Kd 0.3333 0.3373 0.3529
+newmtl park_ground
+Kd 0.4902 0.4784 0.3451
+newmtl chalk
+Kd 0.9451 0.9373 0.9098
+newmtl dirt_dark
+Kd 0.4824 0.3922 0.3333
+newmtl fence_green
+Kd 0.2196 0.5255 0.4275
+newmtl fence_yellow
+Kd 0.9020 0.7725 0.1922
+newmtl wall_green
+Kd 0.1216 0.3608 0.2706
+newmtl teal_frame
+Kd 0.2471 0.5608 0.4902
+newmtl concrete_floor
+Kd 0.6000 0.5725 0.5412
+newmtl concrete_dark
+Kd 0.5176 0.4980 0.4667
+newmtl concrete_aisle
+Kd 0.7765 0.7490 0.6980
+newmtl concrete
+Kd 0.7059 0.6824 0.6392
+newmtl seat_green
+Kd 0.2000 0.6471 0.3961
+newmtl bench_green
+Kd 0.2078 0.5686 0.3725
+newmtl berm_grass
+Kd 0.5294 0.5647 0.2902
+newmtl berm_grass_b
+Kd 0.4902 0.5333 0.2627
+newmtl seat_green_front
+Kd 0.1373 0.4980 0.3020
+newmtl bench_green_front
+Kd 0.1451 0.4196 0.2745
+newmtl wall_green_dark
+Kd 0.0902 0.2510 0.1843
+newmtl glass_dark
+Kd 0.1412 0.1882 0.1843
+newmtl bank_grass
+Kd 0.3725 0.4392 0.2196
+newmtl dug_dark
+Kd 0.1098 0.1647 0.1451
+newmtl bench_blue
+Kd 0.1765 0.5608 0.3569
+newmtl steel
+Kd 0.4275 0.4549 0.4627
+newmtl rail_grey
+Kd 0.6627 0.6824 0.6824
+newmtl roof_silver
+Kd 0.7373 0.7765 0.7961
+newmtl roof_under
+Kd 0.5529 0.5490 0.5176
+newmtl roof_rib
+Kd 0.6392 0.6784 0.7020
+newmtl column
+Kd 0.8118 0.7922 0.7529
+newmtl net_steel
+Kd 0.2902 0.3216 0.3137
+newmtl net_pole
+Kd 0.2941 0.2275 0.2039
+newmtl path_concrete
+Kd 0.6588 0.6353 0.5922
+newmtl hedge
+Kd 0.1647 0.2667 0.1451
+newmtl eye_slate
+Kd 0.2039 0.2588 0.2471
+newmtl score_slate
+Kd 0.2627 0.3098 0.3255
+newmtl screen_black
+Kd 0.0549 0.0706 0.0863
+newmtl score_frame
+Kd 0.3490 0.4000 0.4157
+newmtl pole_white
+Kd 0.8510 0.8627 0.8627
+newmtl pole_yellow
+Kd 0.9412 0.7529 0.1255
+newmtl tower_brown
+Kd 0.3647 0.2392 0.2000
+newmtl tower_head
+Kd 0.2392 0.2039 0.1961
+newmtl lamp
+Kd 0.9333 0.9412 0.9176
+newmtl base_white
+Kd 0.9686 0.9686 0.9529
+newmtl hut_wall
+Kd 0.8118 0.7765 0.7059
+newmtl hut_roof
+Kd 0.2980 0.2902 0.3020
+newmtl trunk
+Kd 0.3569 0.2784 0.2196
+newmtl pine_c
+Kd 0.1490 0.2392 0.1490
+newmtl pine_b
+Kd 0.2275 0.3412 0.1961
+newmtl pine_a
+Kd 0.1843 0.2902 0.1686
+newmtl std_dirt
+Kd 0.6314 0.4706 0.3294
+newmtl std_white
+Kd 0.8392 0.8392 0.8392

@@ -334,14 +334,18 @@ prefecture_finals:
     soil: black
     left: 92
     center: 120
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: tottori
   # 浜山（2023-24）と松江（2025）
   - id: shimane_final
     name: 浜山公園野球場
     soil: black
     left: 91
     center: 120
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: shimane
   - id: okayama_final
     name: 倉敷マスカットスタジアム
     soil: black
@@ -366,7 +370,9 @@ prefecture_finals:
     soil: black
     left: 100
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: yamaguchi
   - id: tokushima_final
     name: 蔵本球場
     soil: black
