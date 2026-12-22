@@ -20,6 +20,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sh = (c, a) => { try { return execFileSync(c, a, { encoding: 'utf8' }); } catch { return ''; } };
 const die = (code, msg) => { console.error(msg); process.exit(code); };
 
+// 送信とダウンロードは1つずつ行う（保存先の指定は Chrome 全体に効くので、同時に走ると混ざる）。待つ間は並行してよい
+const LOCK = path.join(CACHE, 'chat.lock');
+async function lock() {
+  for (let i = 0; i < 600; i++) {
+    try { fs.writeFileSync(LOCK, String(process.pid), { flag: 'wx' }); process.on('exit', () => fs.rmSync(LOCK, { force: true })); return; } catch { }
+    let pid = 0; try { pid = Number(fs.readFileSync(LOCK, 'utf8')); } catch { }
+    if (pid && !sh('ps', ['-o', 'pid=', '-p', String(pid)]).trim()) fs.rmSync(LOCK, { force: true });   // 前の持ち主は落ちている
+    await sleep(1000);
+  }
+  die(1, 'ほかの chat.js が終わらない');
+}
 function portOwner() {
   const pid = sh('lsof', ['-nP', '-t', `-iTCP:${PORT}`, '-sTCP:LISTEN']).trim().split('\n')[0];
   return pid ? sh('ps', ['-ww', '-o', 'command=', '-p', pid]) : '';
@@ -29,13 +40,15 @@ async function connect() {
   if (owner && !owner.includes(`--user-data-dir=${PROFILE}`)) die(1, `ポート ${PORT} は別のプログラムが使っている。STADIUM_CHROME_PORT で別の番号を指定する`);
   if (!owner) {
     fs.mkdirSync(PROFILE, { recursive: true, mode: 0o700 });
-    spawn(CHROME, [`--user-data-dir=${PROFILE}`, `--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1',
+    // node が Intel 版だと Chrome も Intel 版で起動し、変換しながら動いて使い物にならない＝arm64 を指定する
+    const arm = sh('sysctl', ['-n', 'hw.optional.arm64']).trim() === '1';
+    spawn(arm ? '/usr/bin/arch' : CHROME, [...(arm ? ['-arm64', CHROME] : []), `--user-data-dir=${PROFILE}`, `--remote-debugging-port=${PORT}`, '--remote-debugging-address=127.0.0.1',
       '--no-first-run', '--no-default-browser-check', '--window-size=1400,950', 'about:blank'], { detached: true, stdio: 'ignore' }).unref();
-    for (let i = 0; i < 30 && !portOwner(); i++) await sleep(1000);
+    for (let i = 0; i < 60 && !portOwner(); i++) await sleep(1000);
     owner = portOwner();
     if (!owner.includes(`--user-data-dir=${PROFILE}`)) die(1, '専用の Chrome を起動できない');
   }
-  return (await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`)).contexts()[0];
+  return (await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`, { timeout: 90000 })).contexts()[0];
 }
 async function open(ctx, url) {
   const id = (url.match(/chat\/([0-9a-f-]+)/) || [])[1];
@@ -62,7 +75,9 @@ const cmds = {
   async login() { const p = await (await connect()).newPage(); await p.goto('https://claude.ai/login?returnTo=%2Fartifacts'); await p.bringToFront(); console.log('開いた Chrome でログインしてください'); },
   async new(file) {
     const p = await open(await connect(), 'https://claude.ai/artifacts');
-    await p.locator('main').getByRole('button', { name: /^(デザイン|Design)$/ }).first().click();
+    const tile = p.locator('main').getByRole('button', { name: /^(デザイン|Design)$/ }).first();
+    try { await tile.click({ timeout: 60000 }); }
+    catch { await p.reload({ waitUntil: 'domcontentloaded' }); await tile.click({ timeout: 90000 }); }   // 開いた直後は重い
     await p.waitForURL(/\/chat\//, { timeout: 60000 });
     await sleep(4000);
     await send(p, file);
@@ -94,9 +109,10 @@ const cmds = {
     }
     await s.send('Browser.setDownloadBehavior', { behavior: 'default' });
     fs.rmSync(tmp, { recursive: true, force: true });
+    if (!want.size) await p.close();   // 数をこなすとタブが溜まるので閉じる（続きは URL から開き直す）
     if (want.size) die(1, `保存できなかった: ${[...want].join(', ')}`);
   },
 };
 const [cmd, ...args] = process.argv.slice(2);
 if (!cmds[cmd]) die(1, '使い方: chat.js login|new|reply|wait|fetch（このファイルの先頭を参照）');
-cmds[cmd](...args).then(() => process.exit(0), e => die(1, String(e.message).slice(0, 800)));
+(cmd === 'wait' ? Promise.resolve() : lock()).then(() => cmds[cmd](...args)).then(() => process.exit(0), e => die(1, String(e.message).slice(0, 800)));

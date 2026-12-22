@@ -1,0 +1,93 @@
+# stadium materials (Kd only, sRGB)
+newmtl fence_green
+Kd 0.1216 0.3529 0.2706
+newmtl line_yellow
+Kd 0.9412 0.7882 0.1725
+newmtl wall_cap
+Kd 0.1843 0.4902 0.4078
+newmtl wall_green
+Kd 0.1137 0.4549 0.2784
+newmtl concrete_step
+Kd 0.6157 0.6039 0.5725
+newmtl under_seat
+Kd 0.2902 0.2784 0.2745
+newmtl concrete
+Kd 0.7059 0.6902 0.6549
+newmtl concrete_dark
+Kd 0.4902 0.4863 0.4706
+newmtl seat_green_front
+Kd 0.1490 0.4745 0.4157
+newmtl fascia_white
+Kd 0.9098 0.9176 0.9059
+newmtl seat_blue_front
+Kd 0.2549 0.3608 0.7059
+newmtl seat_orange_front
+Kd 0.7608 0.3137 0.2275
+newmtl seat_green
+Kd 0.2118 0.5922 0.4980
+newmtl seat_blue
+Kd 0.3373 0.4549 0.8000
+newmtl seat_orange
+Kd 0.8588 0.4235 0.2980
+newmtl panel_blue
+Kd 0.2471 0.3529 0.5216
+newmtl glass_dark
+Kd 0.1725 0.2275 0.2706
+newmtl infield_dirt
+Kd 0.3176 0.2588 0.2314
+newmtl rail_dark
+Kd 0.1647 0.2902 0.2471
+newmtl mound_dirt
+Kd 0.4588 0.3765 0.3098
+newmtl base_white
+Kd 0.9804 0.9804 0.9804
+newmtl opening_dark
+Kd 0.1451 0.1569 0.1686
+newmtl vomitory_orange
+Kd 0.8588 0.3922 0.1490
+newmtl roof_blue
+Kd 0.3647 0.6549 0.8863
+newmtl roof_soffit
+Kd 0.6078 0.6118 0.6039
+newmtl roof_edge
+Kd 0.2471 0.5255 0.7686
+newmtl steel_grey
+Kd 0.5216 0.5373 0.5412
+newmtl steel_light
+Kd 0.7882 0.8078 0.8157
+newmtl lamp
+Kd 0.9608 0.9490 0.8745
+newmtl bench_green
+Kd 0.1843 0.7020 0.3608
+newmtl seat_outfield_front
+Kd 0.2471 0.3725 0.3333
+newmtl seat_outfield
+Kd 0.6392 0.7529 0.7059
+newmtl eye_navy
+Kd 0.1098 0.1647 0.2118
+newmtl board_blue
+Kd 0.2784 0.4078 0.4863
+newmtl board_seam
+Kd 0.2196 0.3333 0.4157
+newmtl led_black
+Kd 0.0627 0.0706 0.0863
+newmtl tower_brown
+Kd 0.4784 0.2667 0.1961
+newmtl canopy_red
+Kd 0.7098 0.1882 0.1725
+newmtl turf
+Kd 0.4353 0.5725 0.2549
+newmtl turf_light
+Kd 0.5059 0.6392 0.3059
+newmtl warning_track
+Kd 0.7255 0.5255 0.4235
+newmtl foul_turf
+Kd 0.3529 0.5216 0.2667
+newmtl paving_brick
+Kd 0.5765 0.4392 0.3725
+newmtl chalk
+Kd 0.9569 0.9569 0.9333
+newmtl std_dirt
+Kd 0.6314 0.4706 0.3294
+newmtl std_white
+Kd 0.8392 0.8392 0.8392

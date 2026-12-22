@@ -10,7 +10,7 @@
   → tools/stadium-import.py で変換 → Blender で絵を描く（out/stadium/auto/<県>/sheet.png）
 
 人がやること: 最初の1回のログイン（`node tools/stadium-auto/chat.js login`）と、sheet.png を見て OK かを決めること。
-このあと手で足すもの: data/stadiums.yaml の `model:` と C#既定 `Stadium.SummerFinals` の1行（README.md）。
+OK が出たら wire.py で登録する（README.md）。
 """
 import argparse
 import json
@@ -147,7 +147,7 @@ def main():
     subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "stadium-import.py"), obj, base, *size,
                     "--center", f"{v['center']:g}", "--mtl-color", "srgb"], check=True)
     print("絵:", sheet(base + ".obj", out))
-    print(f"残り: {out}/sheet.png を見てもらい、OK なら yaml の model: と Stadium.SummerFinals に1行足す（README.md）")
+    print(f"残り: {out}/sheet.png を見てもらい、OK なら python3 tools/stadium-auto/wire.py {a.pref}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,115 @@
+# stadium materials (Kd only, sRGB)
+newmtl turf_a
+Kd 0.4000 0.5300 0.2300
+newmtl turf_b
+Kd 0.4350 0.5650 0.2550
+newmtl soil
+Kd 0.4400 0.3550 0.2950
+newmtl soil_dark
+Kd 0.3950 0.3150 0.2600
+newmtl mound_soil
+Kd 0.4200 0.3350 0.2750
+newmtl warning_soil
+Kd 0.6200 0.4500 0.3400
+newmtl rubber_white
+Kd 0.9300 0.9300 0.9100
+newmtl apron
+Kd 0.6600 0.6500 0.6200
+newmtl land
+Kd 0.4700 0.5400 0.3500
+newmtl sea
+Kd 0.3100 0.4700 0.6000
+newmtl line_white
+Kd 0.9500 0.9500 0.9300
+newmtl pole_yellow
+Kd 0.9400 0.8000 0.1600
+newmtl fence_green
+Kd 0.1250 0.2700 0.2150
+newmtl top_yellow
+Kd 0.9000 0.7600 0.1800
+newmtl concrete
+Kd 0.6700 0.6650 0.6400
+newmtl concrete_old
+Kd 0.6000 0.5850 0.5400
+newmtl lawn_slope
+Kd 0.4700 0.5800 0.2800
+newmtl hedge
+Kd 0.1700 0.2700 0.1300
+newmtl lawn_dark
+Kd 0.3000 0.4200 0.2000
+newmtl rail_green
+Kd 0.3300 0.6200 0.5200
+newmtl net_frame
+Kd 0.1700 0.3300 0.2700
+newmtl eye_green
+Kd 0.1000 0.3150 0.2450
+newmtl eye_green_dark
+Kd 0.0750 0.2550 0.2000
+newmtl glass_dark
+Kd 0.1500 0.1900 0.2100
+newmtl board_brown
+Kd 0.2650 0.1900 0.1850
+newmtl board_black
+Kd 0.1000 0.1050 0.1000
+newmtl flagpole
+Kd 0.8500 0.8500 0.8400
+newmtl concrete_dark
+Kd 0.4500 0.4450 0.4250
+newmtl concrete_shadow
+Kd 0.3600 0.3500 0.3300
+newmtl seat_orange
+Kd 0.9300 0.4200 0.2300
+newmtl seat_green
+Kd 0.2200 0.6000 0.2700
+newmtl bench_orange
+Kd 0.8600 0.3800 0.2500
+newmtl seat_orange_front
+Kd 0.8000 0.3200 0.1700
+newmtl seat_green_front
+Kd 0.1600 0.4800 0.2200
+newmtl bench_orange_front
+Kd 0.6600 0.2700 0.1900
+newmtl dugout_dark
+Kd 0.1700 0.2100 0.1900
+newmtl bench_wood
+Kd 0.6000 0.4800 0.3300
+newmtl band_orange
+Kd 0.9300 0.5700 0.2200
+newmtl brick_red
+Kd 0.6200 0.3900 0.3400
+newmtl brick_brown
+Kd 0.4000 0.2700 0.2450
+newmtl window_frame
+Kd 0.6200 0.6200 0.5800
+newmtl roof_dark
+Kd 0.2150 0.2150 0.2300
+newmtl roof_under
+Kd 0.2700 0.2700 0.2650
+newmtl roof_fascia
+Kd 0.2700 0.2050 0.2000
+newmtl roof_rib
+Kd 0.2900 0.2800 0.2900
+newmtl truss_grey
+Kd 0.4000 0.4000 0.3850
+newmtl post_grey
+Kd 0.7400 0.7400 0.7100
+newmtl tower_red
+Kd 0.5600 0.2850 0.2500
+newmtl lamp_frame
+Kd 0.2350 0.1800 0.1700
+newmtl lamp_glass
+Kd 0.9000 0.9100 0.8800
+newmtl trunk
+Kd 0.3500 0.2700 0.2000
+newmtl tree_b
+Kd 0.3000 0.4300 0.1900
+newmtl tree_a
+Kd 0.2300 0.3700 0.1600
+newmtl hill_near
+Kd 0.2700 0.4000 0.2200
+newmtl hill_far
+Kd 0.3700 0.4700 0.4200
+newmtl std_dirt
+Kd 0.6314 0.4706 0.3294
+newmtl std_white
+Kd 0.8392 0.8392 0.8392

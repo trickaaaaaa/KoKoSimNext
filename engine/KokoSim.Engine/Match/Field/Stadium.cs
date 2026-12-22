@@ -195,7 +195,35 @@ public sealed record Stadium
     /// </summary>
     public static IReadOnlyDictionary<int, Stadium> SummerFinals { get; } = new Dictionary<int, Stadium>
     {
-        [4] = SummerFinal("akita_final", "秋田県立野球場（こまち）", "akita", 100, 100, 122, 3.0, "black"),   // フェンス高は資料なし＝3.0m
+        [4] = SummerFinal("akita_final", "秋田県立野球場（こまち）", "akita", 100, 100, 122, 3, "black"),
+        [5] = SummerFinal("yamagata_final", "山形県野球場", "yamagata", 100, 100, 120, 3, "black"),
+        [6] = SummerFinal("fukushima_final", "福島県営あづま球場", "fukushima", 100, 100, 122, 3, null),
+        [10] = SummerFinal("saitama_final", "県営大宮公園野球場", "saitama", 99, 99, 122, 3, "black"),
+        [11] = SummerFinal("chiba_final", "千葉マリンスタジアム", "chiba", 99.5, 99.5, 122, 3.3, null),
+        [14] = SummerFinal("niigata_final", "鳥屋野潟公園野球場", "niigata", 100, 100, 122, 3.1, null),
+        [15] = SummerFinal("toyama_final", "富山市民球場", "toyama", 99.1, 99.1, 122, 3.5, null),
+        [16] = SummerFinal("ishikawa_final", "石川県立野球場", "ishikawa", 91.5, 91.5, 122, 3.15, "black"),
+        [17] = SummerFinal("fukui_final", "福井県営球場", "fukui", 100, 100, 122, 1.85, "black"),
+        [18] = SummerFinal("yamanashi_final", "小瀬スポーツ公園野球場", "yamanashi", 92, 92, 120, 2.5, "black"),
+        [19] = SummerFinal("nagano_final", "松本市野球場", "nagano", 98, 98, 122, 3, "black"),
+        [20] = SummerFinal("gifu_final", "長良川球場", "gifu", 97.6, 97.6, 122, 3, "black"),
+        [21] = SummerFinal("shizuoka_final", "草薙球場", "shizuoka", 100, 100, 122, 3, "black"),
+        [22] = SummerFinal("aichi_final", "岡崎市民球場", "aichi", 99.1, 99.1, 126, 2.8, "black"),
+        [23] = SummerFinal("mie_final", "霞ヶ浦第一野球場", "mie", 97.5, 97.5, 120, 3, null),
+        [26] = SummerFinal("osaka_final", "舞洲ベースボールスタジアム", "osaka", 100, 100, 122, 3, "black"),
+        [27] = SummerFinal("hyogo_final", "神戸総合運動公園野球場", "hyogo", 99.1, 99.1, 122, 2.45, null),
+        [30] = SummerFinal("tottori_final", "布勢総合運動公園野球場", "tottori", 92, 92, 120, 3, "black"),
+        [31] = SummerFinal("shimane_final", "浜山公園野球場", "shimane", 91, 91, 120, 3, "black"),
+        [32] = SummerFinal("okayama_final", "倉敷マスカットスタジアム", "okayama", 99.5, 99.5, 122, 4.4, "black"),
+        [34] = SummerFinal("yamaguchi_final", "西京スタジアム", "yamaguchi", 100, 100, 122, 3, "black"),
+        [35] = SummerFinal("tokushima_final", "蔵本球場", "tokushima", 100, 100, 116, 3, "black"),
+        [36] = SummerFinal("kagawa_final", "香川県営野球場", "kagawa", 96, 96, 122, 2.65, "black"),
+        [38] = SummerFinal("kochi_final", "春野運動公園野球場", "kochi", 100, 100, 122, 3.7, "black"),
+        [40] = SummerFinal("saga_final", "みどりの森県営球場", "saga", 99.1, 99.1, 122, 3, "black"),
+        [42] = SummerFinal("kumamoto_final", "藤崎台県営野球場", "kumamoto", 99, 99, 122, 3, "black"),
+        [44] = SummerFinal("miyazaki_final", "宮崎県総合運動公園野球場（サンマリン）", "miyazaki", 100, 100, 122, 3, "black"),
+        [45] = SummerFinal("kagoshima_final", "鹿児島県立鴨池野球場", "kagoshima", 98, 98, 122, 3, "black"),
+        [46] = SummerFinal("okinawa_final", "奥武山野球場", "okinawa", 100, 100, 122, 3, "black"),
     };
 
     private static Stadium SummerFinal(
