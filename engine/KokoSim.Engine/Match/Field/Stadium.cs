@@ -195,7 +195,11 @@ public sealed record Stadium
     /// </summary>
     public static IReadOnlyDictionary<int, Stadium> SummerFinals { get; } = new Dictionary<int, Stadium>
     {
-        [4] = SummerFinal("akita_final", "秋田県立野球場（こまち）", "akita", 100, 100, 122, 3.0, "black"),   // フェンス高は資料なし＝3.0m
+        [4] = SummerFinal("akita_final", "秋田県立野球場（こまち）", "akita", 100, 100, 122, 3, "black"),
+        [5] = SummerFinal("yamagata_final", "山形県野球場", "yamagata", 100, 100, 120, 3, "black"),
+        [16] = SummerFinal("ishikawa_final", "石川県立野球場", "ishikawa", 91.5, 91.5, 122, 3.15, "black"),
+        [42] = SummerFinal("kumamoto_final", "藤崎台県営野球場", "kumamoto", 99, 99, 122, 3, "black"),
+        [46] = SummerFinal("okinawa_final", "奥武山野球場", "okinawa", 100, 100, 122, 3, "black"),
     };
 
     private static Stadium SummerFinal(

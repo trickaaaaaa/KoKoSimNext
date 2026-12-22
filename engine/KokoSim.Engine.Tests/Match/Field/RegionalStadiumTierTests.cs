@@ -10,6 +10,10 @@ namespace KokoSim.Engine.Tests.Match.Field;
 /// </summary>
 public sealed class RegionalStadiumTierTests
 {
+    /// <summary>個別のプロパティを持たない県の夏の会場: 専用の3Dモデルがあればその球場、無ければ汎用の県営級。</summary>
+    private static Stadium SummerVenueOrGeneric(int? pref)
+        => pref is { } id && Stadium.SummerFinals.TryGetValue(id, out var venue) ? venue : Stadium.PrefLarge;
+
     [Theory]
     [InlineData(1)]   // 決勝
     [InlineData(2)]   // 準決勝
@@ -101,7 +105,7 @@ public sealed class RegionalStadiumTierTests
         Assert.Same(Stadium.PrefLarge, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), null, summer: false));
         // 他県・県不明は夏でも県営級、東京は夏秋とも神宮
         foreach (var pref in new int?[] { null, 11, 14, 46 })
-            Assert.Same(Stadium.PrefLarge, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), pref, summer: true));
+            Assert.Same(SummerVenueOrGeneric(pref), RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), pref, summer: true));
         Assert.Same(Stadium.Jingu, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 12, summer: true));
         Assert.Same(Stadium.Jingu, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 12, summer: false));
     }
@@ -144,7 +148,7 @@ public sealed class RegionalStadiumTierTests
         Assert.Same(Stadium.Yokohama, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 13, summer: true));
         Assert.Same(Stadium.Jingu, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 12, summer: true));
         foreach (var pref in new int?[] { 1, 11, 14, 46 })
-            Assert.Same(Stadium.PrefLarge, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), pref, summer: true));
+            Assert.Same(SummerVenueOrGeneric(pref), RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), pref, summer: true));
     }
 
     [Fact]
@@ -186,7 +190,7 @@ public sealed class RegionalStadiumTierTests
         Assert.Same(Stadium.Yokohama, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 13, summer: true));
         Assert.Same(Stadium.Jingu, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 12, summer: true));
         foreach (var pref in new int?[] { 1, 2, 11, 14, 46 })
-            Assert.Same(Stadium.PrefLarge, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), pref, summer: true));
+            Assert.Same(SummerVenueOrGeneric(pref), RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), pref, summer: true));
     }
 
     [Fact]
@@ -227,7 +231,7 @@ public sealed class RegionalStadiumTierTests
         Assert.Same(Stadium.Yokohama, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 13, summer: true));
         Assert.Same(Stadium.Jingu, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 12, summer: true));
         foreach (var pref in new int?[] { 1, 2, 32, 34, 46 })
-            Assert.Same(Stadium.PrefLarge, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), pref, summer: true));
+            Assert.Same(SummerVenueOrGeneric(pref), RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), pref, summer: true));
     }
 
     [Fact]

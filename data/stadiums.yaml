@@ -99,13 +99,13 @@ prefecture_finals:
   - id: aomori_final
     name: はるか夢球場
     soil: black
-    left: 99.5
+    left: 100
     center: 122
     tier: prefectural
   - id: iwate_final
     name: 盛岡南公園野球場
     soil: black
-    left: 99.5
+    left: 100
     center: 122
     tier: prefectural
   # 宮城球場（楽天の本拠地・命名権を外した名前）。夏の準決勝・決勝だけ（秋は仙台市民球場＝miyagi_autumn_final）。
@@ -131,8 +131,10 @@ prefecture_finals:
     name: 山形県野球場
     soil: black
     left: 100
-    center: 122
+    center: 120
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: yamagata
   # あづま・いわきグリーン・開成山の持ち回り（2023-24 あづま／2025 いわき／2026 開成山）
   - id: fukushima_final
     name: 福島県営あづま球場
@@ -143,7 +145,7 @@ prefecture_finals:
   - id: ibaraki_final
     name: 水戸市民球場
     soil: black
-    left: 98
+    left: 100
     center: 122
     tier: prefectural
   # 2021年から。両翼は資料で98/99の食い違い
@@ -156,7 +158,7 @@ prefecture_finals:
   - id: gunma_final
     name: 敷島公園野球場
     soil: black
-    left: 98
+    left: 99.1
     center: 122
     tier: prefectural
   - id: saitama_final
@@ -223,6 +225,7 @@ prefecture_finals:
     center: 122
     fence_height: 3.15
     tier: prefectural
+    model: ishikawa
   - id: fukui_final
     name: 福井県営球場
     soil: black
@@ -267,14 +270,15 @@ prefecture_finals:
   - id: shiga_final
     name: 皇子山総合運動公園野球場
     soil: black
-    left: 98
-    center: 120
+    left: 100
+    center: 122
     tier: prefectural
   - id: kyoto_final
     name: 西京極野球場
     soil: black
-    left: 92
-    center: 119
+    left: 100
+    center: 117
+    fence_height: 4.4
     tier: prefectural
   # 2005年から。2025年だけ万博の交通対策で南港
   - id: osaka_final
@@ -288,18 +292,20 @@ prefecture_finals:
     soil: black
     left: 99.1
     center: 122
+    fence_height: 2.45
     tier: prefectural
   - id: nara_final
     name: 橿原公苑野球場
     soil: black
-    left: 98
-    center: 122
+    left: 93
+    center: 120
+    fence_height: 2.3
     tier: prefectural
   - id: wakayama_final
     name: 紀三井寺公園野球場
     soil: black
     left: 98
-    center: 122
+    center: 120
     tier: prefectural
   # 米子（奇数年）と布勢（偶数年）が毎年交互
   - id: tottori_final
@@ -357,6 +363,7 @@ prefecture_finals:
     soil: black
     left: 99.1
     center: 122
+    fence_height: 4.9
     tier: prefectural
   # 高知県立。2024年から確認
   - id: kochi_final
@@ -370,8 +377,9 @@ prefecture_finals:
   - id: fukuoka_final
     name: 北九州市民球場
     soil: black
-    left: 98
-    center: 122
+    left: 92
+    center: 119
+    fence_height: 5.2
     tier: prefectural
   - id: saga_final
     name: みどりの森県営球場
@@ -382,20 +390,24 @@ prefecture_finals:
   - id: nagasaki_final
     name: 長崎県営野球場
     soil: black
-    left: 100
+    left: 99.1
     center: 122
+    fence_height: 3.9
     tier: prefectural
   - id: kumamoto_final
     name: 藤崎台県営野球場
     soil: black
     left: 99
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: kumamoto
   - id: oita_final
     name: 新大分球場
     soil: black
-    left: 99.1
+    left: 100
     center: 122
+    fence_height: 2.2
     tier: prefectural
   - id: miyazaki_final
     name: 宮崎県総合運動公園野球場（サンマリン）
@@ -415,7 +427,9 @@ prefecture_finals:
     soil: black
     left: 100
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: okinawa
 
   # ── 秋季県大会の準決勝・決勝（夏と会場が違う県だけ・issue #1020）──
   # フェンス高の資料が無い会場は 3.0m（汎用の県営級 pref_large_01 と同じ。2026-11-15 監督決定）。
