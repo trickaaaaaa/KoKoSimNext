@@ -1,0 +1,103 @@
+# stadium materials (Kd only, sRGB)
+newmtl turf
+Kd 0.3725 0.5529 0.2275
+newmtl turf_light
+Kd 0.4039 0.5882 0.2471
+newmtl infield_dirt
+Kd 0.4196 0.3059 0.2314
+newmtl turf_edge
+Kd 0.4353 0.5451 0.2627
+newmtl apron
+Kd 0.6549 0.6510 0.6275
+newmtl line_white
+Kd 0.9569 0.9529 0.9255
+newmtl home_dirt
+Kd 0.4588 0.3412 0.2471
+newmtl mound_dirt
+Kd 0.4784 0.3569 0.2627
+newmtl fence_navy
+Kd 0.1098 0.1686 0.3216
+newmtl fence_top
+Kd 0.9020 0.7765 0.1843
+newmtl pad_navy
+Kd 0.1333 0.2000 0.3725
+newmtl curb
+Kd 0.7255 0.7176 0.6863
+newmtl net_steel
+Kd 0.3373 0.3765 0.4078
+newmtl eye_blue
+Kd 0.1373 0.3137 0.5412
+newmtl board_navy
+Kd 0.1059 0.1529 0.2784
+newmtl screen_black
+Kd 0.0627 0.0706 0.0863
+newmtl board_concrete
+Kd 0.7059 0.7137 0.7059
+newmtl seat_red
+Kd 0.7843 0.2549 0.2941
+newmtl seat_blue
+Kd 0.3647 0.5922 0.8471
+newmtl berm_grass
+Kd 0.4980 0.6039 0.2980
+newmtl aisle_step
+Kd 0.6078 0.6157 0.6039
+newmtl stand_floor
+Kd 0.4353 0.4392 0.4275
+newmtl under_seat
+Kd 0.3373 0.3412 0.3294
+newmtl seat_red_front
+Kd 0.7098 0.2157 0.2588
+newmtl seat_blue_front
+Kd 0.3020 0.5255 0.7843
+newmtl pole_yellow
+Kd 0.9412 0.7098 0.1216
+newmtl base_white
+Kd 0.9843 0.9804 0.9608
+newmtl road
+Kd 0.3569 0.3647 0.3765
+newmtl park_grass
+Kd 0.4431 0.5255 0.3020
+newmtl basin
+Kd 0.5294 0.5843 0.4196
+newmtl white_concrete
+Kd 0.8902 0.8980 0.9020
+newmtl window_dark
+Kd 0.1686 0.1922 0.2196
+newmtl white_shadow
+Kd 0.7647 0.7843 0.8000
+newmtl dugout_wall
+Kd 0.2235 0.2863 0.4196
+newmtl dugout_bench
+Kd 0.4275 0.5765 0.7412
+newmtl rail_blue
+Kd 0.1843 0.5765 0.8118
+newmtl steel_green
+Kd 0.2980 0.4196 0.3216
+newmtl booth_green
+Kd 0.2902 0.3686 0.2863
+newmtl booth_trim
+Kd 0.2118 0.2784 0.2275
+newmtl clock_white
+Kd 0.9255 0.9176 0.8863
+newmtl tower_dark
+Kd 0.2314 0.2157 0.2000
+newmtl lamp_face
+Kd 0.9137 0.9255 0.8745
+newmtl trunk
+Kd 0.3608 0.2902 0.2275
+newmtl tree_a
+Kd 0.2745 0.4078 0.2275
+newmtl tree_b
+Kd 0.3451 0.4784 0.2471
+newmtl tree_c
+Kd 0.2196 0.3451 0.2275
+newmtl tower_white
+Kd 0.9137 0.9098 0.8863
+newmtl mountain_near
+Kd 0.3725 0.4902 0.4196
+newmtl mountain_far
+Kd 0.4980 0.6078 0.6706
+newmtl std_dirt
+Kd 0.6314 0.4706 0.3294
+newmtl std_white
+Kd 0.8392 0.8392 0.8392

@@ -141,7 +141,9 @@ prefecture_finals:
     # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 100
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: fukushima
   - id: ibaraki_final
     name: 水戸市民球場
     soil: black
@@ -204,6 +206,7 @@ prefecture_finals:
     center: 120
     fence_height: 2.5
     tier: prefectural
+    model: yamanashi
   - id: niigata_final
     name: 鳥屋野潟公園野球場
     # soil なし＝土の色はモデルのまま（全面人工芝）
@@ -242,7 +245,9 @@ prefecture_finals:
     soil: black
     left: 98
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: nagano
   - id: gifu_final
     name: 長良川球場
     soil: black
@@ -256,7 +261,9 @@ prefecture_finals:
     soil: black
     left: 100
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: shizuoka
   # 2026年だけ名古屋ドーム（岡崎がアジア大会の準備）
   - id: aichi_final
     name: 岡崎市民球場
@@ -365,6 +372,7 @@ prefecture_finals:
     center: 122
     fence_height: 2.65
     tier: prefectural
+    model: kagawa
   - id: ehime_final
     name: 松山中央公園野球場（坊っちゃん）
     soil: black
@@ -380,6 +388,7 @@ prefecture_finals:
     center: 122
     fence_height: 3.7
     tier: prefectural
+    model: kochi
   # 久留米（奇数年）と北九州（偶数年）が毎年交互
   - id: fukuoka_final
     name: 北九州市民球場
