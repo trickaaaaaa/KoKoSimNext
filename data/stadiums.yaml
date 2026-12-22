@@ -138,7 +138,7 @@ prefecture_finals:
   # あづま・いわきグリーン・開成山の持ち回り（2023-24 あづま／2025 いわき／2026 開成山）
   - id: fukushima_final
     name: 福島県営あづま球場
-    soil: black
+    # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 100
     center: 122
     tier: prefectural
@@ -170,7 +170,7 @@ prefecture_finals:
   # ZOZOマリン。4回戦以降
   - id: chiba_final
     name: 千葉マリンスタジアム
-    # soil は書かない＝土の色はモデルのまま（赤茶色のアンツーカー。黒土ではない）
+    # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 99.5
     center: 122
     fence_height: 3.3
@@ -206,19 +206,21 @@ prefecture_finals:
     tier: prefectural
   - id: niigata_final
     name: 鳥屋野潟公園野球場
-    soil: black
+    # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 100
     center: 122
     fence_height: 3.1
     tier: prefectural
+    model: niigata
   # 2026年だけ砺波（オールスター開催と重なったとみられる）
   - id: toyama_final
     name: 富山市民球場
-    soil: black
+    # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 99.1
     center: 122
     fence_height: 3.5
     tier: prefectural
+    model: toyama
   - id: ishikawa_final
     name: 石川県立野球場
     soil: black
@@ -290,11 +292,12 @@ prefecture_finals:
     tier: prefectural
   - id: hyogo_final
     name: 神戸総合運動公園野球場
-    soil: black
+    # soil なし＝土の色はモデルのまま（内野は赤土）
     left: 99.1
     center: 122
     fence_height: 2.45
     tier: prefectural
+    model: hyogo
   - id: nara_final
     name: 橿原公苑野球場
     soil: black
@@ -393,7 +396,7 @@ prefecture_finals:
     model: saga
   - id: nagasaki_final
     name: 長崎県営野球場
-    soil: black
+    # soil なし＝土の色はモデルのまま（全面人工芝）
     left: 99.1
     center: 122
     fence_height: 3.9
