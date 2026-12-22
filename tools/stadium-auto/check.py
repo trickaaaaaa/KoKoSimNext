@@ -58,6 +58,7 @@ for m in sorted({m for g in low for m,_ in G[g]}):
     if any(k in m.lower() for k in ('turf','grass','lawn')):
         h,l,sat=colorsys.rgb_to_hls(*M[m]['Kd'])
         hsv=colorsys.rgb_to_hsv(*M[m]['Kd'])[1]
+        if hsv>=.3 and (h*360<50 or h*360>330): continue   # 赤茶色の人工芝（走路・アンツーカー）
         if not(60<=h*360<=130 and hsv>=.3): gray.append('%s=#%02x%02x%02x'%((m,)+tuple(round(x*255) for x in M[m]['Kd'])))
 rep(not gray,f'グラウンドの芝・人工芝の色が芝らしい緑（青み・灰色がかったもの {gray}）')
 print('部位:',' '.join(f'{g}({len(f)})' for g,f in G.items()));print('結果:','合格' if not ng else f'不合格 {ng}件');sys.exit(ng>0)
