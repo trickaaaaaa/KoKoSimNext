@@ -53,10 +53,11 @@ rep(not mid,f'本塁の真後ろ（x=-3〜+3m）に backstop_frame の縦の支�
 # 芝・人工芝の色が緑に見えるか（岡山のファウルゾーンが青みがかった灰色で届いた・2026-12-22）
 import colorsys
 gray=[]
-for m in sorted({m for g in ('turf_base','turf_stripes','infield_grass','ground_apron') for m,_ in G.get(g,[])}):
+low=[g for g in G if max(V[i][1] for _,f in G[g] for i in f)<.3]   # 地面の部位（foul_turf など名前は自由）
+for m in sorted({m for g in low for m,_ in G[g]}):
     if any(k in m.lower() for k in ('turf','grass','lawn')):
         h,l,sat=colorsys.rgb_to_hls(*M[m]['Kd'])
         hsv=colorsys.rgb_to_hsv(*M[m]['Kd'])[1]
-        if not(60<=h*360<=150 and hsv>=.3): gray.append('%s=#%02x%02x%02x'%((m,)+tuple(round(x*255) for x in M[m]['Kd'])))
+        if not(60<=h*360<=130 and hsv>=.3): gray.append('%s=#%02x%02x%02x'%((m,)+tuple(round(x*255) for x in M[m]['Kd'])))
 rep(not gray,f'グラウンドの芝・人工芝の色が芝らしい緑（青み・灰色がかったもの {gray}）')
 print('部位:',' '.join(f'{g}({len(f)})' for g,f in G.items()));print('結果:','合格' if not ng else f'不合格 {ng}件');sys.exit(ng>0)
