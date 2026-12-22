@@ -1,0 +1,83 @@
+# stadium materials (Kd only, sRGB)
+newmtl wall_green
+Kd 0.1100 0.3400 0.2500
+newmtl fence_green
+Kd 0.0550 0.2550 0.1900
+newmtl walk_blue_grey
+Kd 0.3000 0.4600 0.6400
+newmtl riser_blue
+Kd 0.3450 0.5450 0.7500
+newmtl concrete_dark
+Kd 0.5150 0.5400 0.5550
+newmtl concrete
+Kd 0.7300 0.7350 0.7200
+newmtl seat_blue
+Kd 0.4000 0.6400 0.8500
+newmtl seat_blue_upper
+Kd 0.3400 0.5300 0.7600
+newmtl wall_white
+Kd 0.9150 0.9100 0.8800
+newmtl soffit_cream
+Kd 0.8300 0.8150 0.7750
+newmtl dark_opening
+Kd 0.1200 0.1150 0.1150
+newmtl pier_pink
+Kd 0.8500 0.6900 0.6200
+newmtl frame_dark
+Kd 0.1350 0.1900 0.1750
+newmtl portal_cyan
+Kd 0.3300 0.7200 0.8500
+newmtl bench_blue
+Kd 0.2500 0.4800 0.7000
+newmtl glass_dark
+Kd 0.1450 0.1900 0.2250
+newmtl screen_dark
+Kd 0.0350 0.0450 0.0600
+newmtl roof_mint
+Kd 0.4500 0.7700 0.6800
+newmtl roof_under
+Kd 0.3300 0.3400 0.3450
+newmtl roof_white
+Kd 0.9300 0.9300 0.9100
+newmtl fence_green_dark
+Kd 0.0400 0.1650 0.1300
+newmtl fence_yellow
+Kd 0.9300 0.7600 0.1300
+newmtl seat_blue_outfield
+Kd 0.3300 0.5400 0.7900
+newmtl eye_black
+Kd 0.0750 0.0900 0.1100
+newmtl board_navy
+Kd 0.1050 0.1350 0.2050
+newmtl turf_green
+Kd 0.2900 0.4500 0.2050
+newmtl turf_green_light
+Kd 0.3250 0.4900 0.2300
+newmtl dirt_brown
+Kd 0.6400 0.3750 0.2450
+newmtl track_brick
+Kd 0.6000 0.3000 0.2250
+newmtl pavement
+Kd 0.6600 0.6450 0.6150
+newmtl line_white
+Kd 0.9500 0.9500 0.9300
+newmtl base_white
+Kd 0.9700 0.9700 0.9600
+newmtl pole_brown
+Kd 0.2850 0.2350 0.2350
+newmtl lamp_white
+Kd 0.9600 0.9600 0.9000
+newmtl viaduct_grey
+Kd 0.6250 0.6200 0.6000
+newmtl viaduct_dark
+Kd 0.4300 0.4250 0.4150
+newmtl rail_steel
+Kd 0.3600 0.3300 0.3100
+newmtl brick
+Kd 0.5600 0.3150 0.2500
+newmtl helmet_silver
+Kd 0.7200 0.7500 0.7800
+newmtl std_dirt
+Kd 0.6314 0.4706 0.3294
+newmtl std_white
+Kd 0.8392 0.8392 0.8392

@@ -1,0 +1,103 @@
+# stadium materials (Kd only, sRGB)
+newmtl turf_a
+Kd 0.3600 0.5200 0.1900
+newmtl turf_b
+Kd 0.4100 0.5700 0.2200
+newmtl infield_clay
+Kd 0.4400 0.3550 0.2900
+newmtl artificial_turf
+Kd 0.1700 0.3900 0.1700
+newmtl asphalt
+Kd 0.4300 0.4300 0.4400
+newmtl park_grass
+Kd 0.3700 0.4900 0.2400
+newmtl line_white
+Kd 0.9500 0.9500 0.9300
+newmtl home_clay
+Kd 0.4700 0.3800 0.3100
+newmtl mound_clay
+Kd 0.4900 0.3950 0.3200
+newmtl fence_green
+Kd 0.1600 0.3700 0.2700
+newmtl fence_top
+Kd 0.6000 0.7100 0.6000
+newmtl wall_green
+Kd 0.1700 0.3900 0.2800
+newmtl steel_dark
+Kd 0.2400 0.2200 0.2100
+newmtl steel_green
+Kd 0.1000 0.3400 0.2300
+newmtl screen_green
+Kd 0.0900 0.3300 0.2200
+newmtl board_gray
+Kd 0.6000 0.6200 0.6400
+newmtl lamp_off
+Kd 0.2000 0.2100 0.2200
+newmtl screen_black
+Kd 0.0700 0.0800 0.0900
+newmtl board_cream
+Kd 0.8300 0.8000 0.7100
+newmtl seat_blue
+Kd 0.0900 0.4000 0.7800
+newmtl seat_orange
+Kd 0.8700 0.3800 0.1900
+newmtl concrete
+Kd 0.6600 0.6600 0.6500
+newmtl concrete_dark
+Kd 0.5300 0.5300 0.5200
+newmtl concrete_light
+Kd 0.7500 0.7500 0.7300
+newmtl seat_blue_front
+Kd 0.0700 0.3300 0.6700
+newmtl seat_orange_front
+Kd 0.7500 0.3000 0.1400
+newmtl bench_beige
+Kd 0.8000 0.7000 0.6200
+newmtl bench_beige_front
+Kd 0.6700 0.5800 0.5100
+newmtl base_white
+Kd 0.9700 0.9700 0.9600
+newmtl wood
+Kd 0.5500 0.4200 0.3000
+newmtl cream
+Kd 0.8400 0.8100 0.7100
+newmtl sage_dark
+Kd 0.3600 0.4600 0.3700
+newmtl dugout_wall
+Kd 0.3000 0.4200 0.3600
+newmtl steel_gray
+Kd 0.6000 0.6300 0.6600
+newmtl terracotta
+Kd 0.7000 0.4700 0.3900
+newmtl beige_panel
+Kd 0.8000 0.7300 0.5900
+newmtl sage
+Kd 0.5600 0.6400 0.5300
+newmtl pole_yellow
+Kd 0.9600 0.6700 0.1200
+newmtl lamp_glass
+Kd 0.9000 0.9200 0.9200
+newmtl roof_rib
+Kd 0.5500 0.6000 0.4800
+newmtl roof_soffit
+Kd 0.8600 0.8400 0.7500
+newmtl roof_top
+Kd 0.7200 0.7500 0.7400
+newmtl glass_dark
+Kd 0.1700 0.2200 0.2500
+newmtl maroon
+Kd 0.3800 0.2000 0.2000
+newmtl void_dark
+Kd 0.1200 0.1300 0.1300
+newmtl trunk
+Kd 0.3300 0.2600 0.2000
+newmtl leaf_dark
+Kd 0.1700 0.3100 0.1500
+newmtl leaf_light
+Kd 0.3200 0.4700 0.2100
+newmtl leaf_mid
+Kd 0.2400 0.4000 0.1800
+newmtl std_dirt
+Kd 0.6314 0.4706 0.3294
+newmtl std_white
+Kd 0.8392 0.8392 0.8392

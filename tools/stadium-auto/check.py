@@ -55,7 +55,7 @@ import colorsys
 gray=[]
 low=[g for g in G if max(V[i][1] for _,f in G[g] for i in f)<.3]   # 地面の部位（foul_turf など名前は自由）
 for m in sorted({m for g in low for m,_ in G[g]}):
-    if any(k in m.lower() for k in ('turf','grass','lawn')):
+    if any(k in m.lower() for k in ('turf','grass','lawn','carpet')):
         h,l,sat=colorsys.rgb_to_hls(*M[m]['Kd'])
         hsv=colorsys.rgb_to_hsv(*M[m]['Kd'])[1]
         if hsv>=.3 and (h*360<50 or h*360>330): continue   # 赤茶色の人工芝（走路・アンツーカー）
