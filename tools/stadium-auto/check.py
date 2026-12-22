@@ -50,4 +50,13 @@ rep(not bad,f'フィールド上空の構造物 {bad}')
 mid=[f for _,f in G.get('backstop_frame',[]) if all(abs(V[i][0])<2.9 for i in f)
      and max(V[i][1] for i in f)-min(V[i][1] for i in f)>1.0]
 rep(not mid,f'本塁の真後ろ（x=-3〜+3m）に backstop_frame の縦の支柱がない（該当 {len(mid)} 面）')
+# 芝・人工芝の色が緑に見えるか（岡山のファウルゾーンが青みがかった灰色で届いた・2026-12-22）
+import colorsys
+gray=[]
+for m in sorted({m for g in ('turf_base','turf_stripes','infield_grass','ground_apron') for m,_ in G.get(g,[])}):
+    if any(k in m.lower() for k in ('turf','grass','lawn')):
+        h,l,sat=colorsys.rgb_to_hls(*M[m]['Kd'])
+        hsv=colorsys.rgb_to_hsv(*M[m]['Kd'])[1]
+        if not(60<=h*360<=150 and hsv>=.3): gray.append('%s=#%02x%02x%02x'%((m,)+tuple(round(x*255) for x in M[m]['Kd'])))
+rep(not gray,f'グラウンドの芝・人工芝の色が芝らしい緑（青み・灰色がかったもの {gray}）')
 print('部位:',' '.join(f'{g}({len(f)})' for g,f in G.items()));print('結果:','合格' if not ng else f'不合格 {ng}件');sys.exit(ng>0)

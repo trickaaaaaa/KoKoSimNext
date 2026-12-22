@@ -170,11 +170,12 @@ prefecture_finals:
   # ZOZOマリン。4回戦以降
   - id: chiba_final
     name: 千葉マリンスタジアム
-    soil: black
+    # soil は書かない＝土の色はモデルのまま（赤茶色のアンツーカー。黒土ではない）
     left: 99.5
     center: 122
     fence_height: 3.3
     tier: prefectural
+    model: chiba
   - id: higashi_tokyo_final
     name: 明治神宮野球場
     left: 97.5
@@ -328,6 +329,7 @@ prefecture_finals:
     center: 122
     fence_height: 4.4
     tier: prefectural
+    model: okayama
   # 広島市民球場（カープの本拠地・命名権を外した名前）。夏の準決勝・決勝だけ（秋はみよし＝hiroshima_autumn_final）。
   # 夏もびんご・みよしと持ち回り（2023 びんご／2025 みよし）。フェンスは左3.6・右3.4・中堅周辺2.5で、
   # 単一値は代表値の3.0m（モデルは2.9m・Unityが判定の高さへ変形する。監督決定）。
@@ -386,7 +388,9 @@ prefecture_finals:
     soil: black
     left: 99.1
     center: 122
+    fence_height: 3.0   # 資料に記載なし
     tier: prefectural
+    model: saga
   - id: nagasaki_final
     name: 長崎県営野球場
     soil: black
