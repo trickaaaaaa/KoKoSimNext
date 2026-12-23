@@ -1621,6 +1621,13 @@ namespace KokoSim.Unity.Match
             m.IntentionalWalkVisible = !m.ManagerOnOffense;
             m.IntentionalWalkEnabled = IntentionalWalkAvailable;
 
+            if (_fastMode)
+            {
+                // 高速中は「今の打席」が無い＝掲示板と同じ源（半回の切れ目）。塁・アウト・対戦は空（issue #2472）。
+                var (fi, ft, fa, fh) = FastTimeoutSituationNow();
+                m.Inning = fi; m.IsTop = ft; m.AwayScore = fa; m.HomeScore = fh;
+                return m;
+            }
             if (_atBat is { } at)
             {
                 m.Inning = at.Inning; m.IsTop = at.IsTop; m.Outs = at.Outs;
@@ -1687,8 +1694,20 @@ namespace KokoSim.Unity.Match
 
         // 局面サマリ（ポップアップ見出し）。いま映している局面だけを出す＝解決済みスコアのネタバレを
         // しない（掲示板・盤面の見た目と一致させる）。1球進行中は采配窓の局面がそのまま「いま」。
+        private (int Inning, bool IsTop, int Away, int Home) FastTimeoutSituationNow()
+        {
+            var cur = _prog?.Current;
+            return KokoSim.Unity.Match.Telops.MatchTelopRules.FastTimeoutSituation(
+                cur?.Inning ?? 1, cur?.IsTop ?? true, _shownInning, _shownIsTop, _postedAwayRuns, _postedHomeRuns);
+        }
+
         private string PauseSituationText()
         {
+            if (_fastMode)
+            {
+                var (fi, ft, fa, fh) = FastTimeoutSituationNow();
+                return fi + "回" + (ft ? "表" : "裏") + "　" + _awayDisp + " " + fa + " - " + fh + " " + _homeDisp;
+            }
             if (_atBat is { } at)
             {
                 var h = at.Inning + "回" + (at.IsTop ? "表" : "裏");

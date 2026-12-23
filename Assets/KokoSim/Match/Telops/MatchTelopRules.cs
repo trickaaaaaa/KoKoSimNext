@@ -41,6 +41,17 @@ namespace KokoSim.Unity.Match.Telops
         public static (int Inning, bool IsTop) FastBoardHalf(int lastInning, bool lastIsTop, int shownInning, bool shownIsTop)
             => IsLaterHalf(shownInning, shownIsTop, lastInning, lastIsTop) ? (shownInning, shownIsTop) : (lastInning, lastIsTop);
 
+        /// <summary>
+        /// 高速モード中のタイム（ポップアップ・選手能力の見出し）の状況。大型スコアボードと同じ源＝回・表裏は
+        /// <see cref="FastBoardHalf"/>、得点は掲示板へ出した値。塁・アウト・対戦は「今の打席」が無いので呼び側で空にする（issue #2472）。
+        /// </summary>
+        public static (int Inning, bool IsTop, int AwayScore, int HomeScore) FastTimeoutSituation(
+            int lastInning, bool lastIsTop, int shownInning, bool shownIsTop, int postedAway, int postedHome)
+        {
+            var (inning, isTop) = FastBoardHalf(lastInning, lastIsTop, shownInning, shownIsTop);
+            return (inning, isTop, postedAway, postedHome);
+        }
+
         /// <summary>終局でサヨナラのテロップを予約するか。委任（場面を出さない）・高速・器なしでは出さない。</summary>
         public static bool ShouldQueueSayonara(bool allowWalkoffScene, bool fastMode, bool hasView, bool isWalkoff)
             => allowWalkoffScene && !fastMode && hasView && isWalkoff;
