@@ -409,7 +409,7 @@ events:
           - who: captain
             say: "学年ごとに分かれるの、やめませんか。全員で輪になりましょう。"
           - who: narration
-            say: "一年生も二年生も一つの輪になって、来年の夏の目標を一人ずつ紙に書いた。"
+            say: "学年の別なく一つの輪になって、来年の夏の目標を一人ずつ紙に書いた。"
       - stance: camp_skip
         result: improved
         lines:
@@ -951,7 +951,7 @@ events:
     variants:
       - lines:
           - who: team_manager
-            say: "監督、町内会の方が、今年も神輿の担ぎ手が足りないそうです。三年生だけでも貸してもらえないか、と。"
+            say: "監督、町内会の方が、今年も神輿の担ぎ手が足りないそうです。何人かだけでも貸してもらえないか、と。"
           - who: manager
             say: "分かった。行かせよう。"
           - who: team_manager
@@ -2880,7 +2880,7 @@ events:
           - who: narration
             say: "最終節が終わって、順位表が貼り出された。部員が壁の前に集まって動かない。"
           - who: player
-            name: "二年生"
+            name: "部員"
             say: "……上から数えたほうが早いですよね、これ。"
           - who: team_manager
             say: "早いです。県大会、行けます。"
@@ -2910,7 +2910,7 @@ events:
           - who: narration
             say: "最後の一戦が終わって、部員がベンチの前に整列した。県大会の出場が決まった。"
           - who: player
-            name: "二年生"
+            name: "部員"
             say: "……次は、県のいちばん上を見ていいんですよね。"
           - who: team_manager
             say: "見ていいです。そのために勝ったんですから。"
@@ -2948,7 +2948,7 @@ events:
           - who: narration
             say: "県大会の最終順位が貼り出された。{region}大会の出場校の欄に、うちの名前が入っている。"
           - who: player
-            name: "二年生"
+            name: "部員"
             say: "相手、どこが来るんですか。"
           - who: team_manager
             say: "これから決まります。この大会の成績は、春の{senbatsu}の選考にもつながります。"
@@ -2977,7 +2977,7 @@ events:
           - who: narration
             say: "県大会の順位表の下に、小さく「出場校決定戦」と書かれていた。うちの名前は、その横にある。"
           - who: player
-            name: "二年生"
+            name: "部員"
             say: "一発勝負、ですよね。"
           - who: team_manager
             say: "はい。勝てば{region}大会です。一発勝負なので、験担ぎのカツサンドにします。"
@@ -2999,7 +2999,7 @@ events:
           - who: narration
             say: "{region}大会の優勝旗が部室に運び込まれた。誰も触ろうとしない。"
           - who: player
-            name: "二年生"
+            name: "部員"
             say: "触ったら、壊しそうで……。"
           - who: team_manager
             say: "次は{jingu}です。地区の王者だけが出られる大会ですから、旗は堂々と飾っておきましょう。"
@@ -3104,7 +3104,7 @@ events:
           - who: team_manager
             say: "悔しいですね、監督。"
           - who: player
-            name: "二年生"
+            name: "部員"
             say: "……明日から、また練習ですよね。"
           - who: team_manager
             say: "はい。でも、ひとまず今日は、ちゃんと食べて寝ましょう。"

@@ -13,6 +13,24 @@ namespace KokoSim.Engine.Tests.Stats;
 /// </summary>
 public sealed class StatBookTests
 {
+    [Fact]
+    public void Combine_TeamEra_UsesEarnedRuns_AndMatchesSinglePitcher()
+    {
+        var a = new PitchingStatLine();
+        a.Add(new PitchingLine("A", Outs: 27, BattersFaced: 30, Hits: 6, Runs: 3, StrikeOuts: 5, Walks: 2, Pitches: 100,
+            EarnedRuns: 1), started: true);
+        var single = PitchingStatLine.Combine(new[] { a });
+        Assert.Equal(a.Era, single.Era);
+        Assert.Equal("1.00", single.EraText);
+
+        var b = new PitchingStatLine();
+        b.Add(new PitchingLine("B", Outs: 27, BattersFaced: 30, Hits: 4, Runs: 2, StrikeOuts: 5, Walks: 0, Pitches: 100,
+            EarnedRuns: 2), started: true);
+        var team = PitchingStatLine.Combine(new[] { a, b });
+        Assert.Equal("1.50", team.EraText); // 自責3×27/54（失点ベースなら2.50）
+        Assert.Equal("0.67", team.WhipText);
+    }
+
     // ── 派生値（打撃） ──
     [Fact]
     public void BattingDerived_MatchesHandComputed()

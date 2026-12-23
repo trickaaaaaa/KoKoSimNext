@@ -29,6 +29,8 @@ namespace KokoSim.Unity.Home
         public int PlayerId = -1;
         /// <summary>記録画面のどのページで開くか（-1＝既定）。試合結果の通知を［戦績］で開く用。</summary>
         public int RecordsPage = -1;
+        /// <summary>積んだときの世代（<see cref="HomeState"/> の週送り・日送りごとに進む）。今の世代と違う行は「その週を過ぎた」ので欄から落とす（issue #2508）。</summary>
+        public int Epoch;
     }
 
     public sealed class GradeChip
@@ -136,6 +138,15 @@ namespace KokoSim.Unity.Home
         private readonly SkillAcquisitionCoefficients _skillAcquisition = new SkillAcquisitionCoefficients();
         private readonly FormCoefficients _form = new FormCoefficients();
         private readonly List<FeedItem> _feed = new List<FeedItem>();
+        /// <summary>通知フィードの世代。週送り・大会の日送りの頭で進める＝積んだ行は次に進めるまで「今週／本日」。</summary>
+        private int _feedEpoch;
+
+        /// <summary>今の世代で積まれた行だけ（その週を過ぎた行は欄から消える・issue #2508）。</summary>
+        public static List<FeedItem> CurrentOnly(IEnumerable<FeedItem> items, int epoch)
+            => items.Where(f => f.Epoch == epoch).ToList();
+
+        /// <summary>テスト用: いまの世代。</summary>
+        public int FeedEpoch => _feedEpoch;
 
 
         // 現在週/年度は全画面共有の GameClock、大会モードの進行は GameSession を単一ソースとする（画面ごとに持たない）。
@@ -183,7 +194,7 @@ namespace KokoSim.Unity.Home
         {
             var week = KokoSim.Unity.Shell.GameClock.Week;
             var year = KokoSim.Unity.Shell.GameClock.YearIndex;
-            var day = GameSession.Current.TournamentDay;
+            var day = GameSession.Current.SeedDay;
             return streamId ^ ((ulong)day << 40) ^ (ulong)(year * 100 + week) ^ KokoSim.Unity.Shell.GameSeed.SeedMix;
         }
 
@@ -199,6 +210,8 @@ namespace KokoSim.Unity.Home
         /// 見てホームが出す。</summary>
         public void AdvanceWeek()
         {
+            _feedEpoch++;                               // 前の週の行は欄から落ちる（issue #2508）
+            PruneFeed();
             KokoSim.Unity.Shell.EventService.BeginWeek();   // この週のノベル件数を数え直す（issue #610）
             RunPracticeWeek(1.0);                       // 通常週の練習（効果1.0）
             RunInjuryWeek();                            // 怪我の発生判定と回復（設計書03 §3.5）
@@ -1116,9 +1129,12 @@ namespace KokoSim.Unity.Home
         /// <summary>大会モードで1日進める。7日跨ぎで効果低下の練習1週を適用する（要件3・6）。</summary>
         public void AdvanceDay()
         {
+            _feedEpoch++;                                   // 前の日の行は欄から落ちる（issue #2508）
+            PruneFeed();
             var practiceDue = GameSession.Current.AdvanceDay();
             RunDraftResultFeed();   // この日にドラフトの指名が確定していれば通知フィードへ（issue #1731）
             if (!practiceDue) return;
+            KokoSim.Unity.Shell.EventService.BeginWeek();   // 大会中も練習1週ごとにノベル件数を数え直す（issue #2505）
             RunPracticeWeek(_training.TournamentPracticeMult);
             RunInjuryWeek();
             RunTournamentWeekTail();
@@ -1388,6 +1404,7 @@ namespace KokoSim.Unity.Home
                     if (baseline > 0) KokoSim.Unity.Shell.GameClock.Advance(baseline);
                     for (var i = baseline; i < weeks; i++)
                     {
+                        KokoSim.Unity.Shell.EventService.BeginWeek();   // 1週ごとに数え直す（issue #2505）
                         RunPracticeWeek(1.0);
                         RunInjuryWeek();
                         RunTournamentWeekTail();
@@ -1434,6 +1451,8 @@ namespace KokoSim.Unity.Home
         /// 新しい行を先頭へ積む（バッチ内の並びは保つ）。定常の行（練習の能力+1）は1回につき6件まで・
         /// 枠が溢れたら先に押し出す＝怪我・イベント・気づきなど重要な行が毎週の能力+1に埋もれない。
         /// </summary>
+        private void PruneFeed() => _feed.RemoveAll(f => f.Epoch != _feedEpoch);
+
         private void PushFeed(List<FeedItem> newItems)
         {
             var batch = new List<FeedItem>();
@@ -1443,6 +1462,7 @@ namespace KokoSim.Unity.Home
                 if (it.Routine && ++routine > FeedBatchRoutineMax) continue;
                 batch.Add(it);
             }
+            foreach (var b in batch) b.Epoch = _feedEpoch;
             _feed.InsertRange(0, batch);
             while (_feed.Count > FeedCapacity)
             {
@@ -1582,7 +1602,7 @@ namespace KokoSim.Unity.Home
                     : new GuidanceSlot { Empty = true });
             view.GuidanceUsed = view.Guidance.Count(g => !g.Empty);
 
-            view.Feed = _feed.ToList();
+            view.Feed = CurrentOnly(_feed, _feedEpoch);
             return view;
         }
 

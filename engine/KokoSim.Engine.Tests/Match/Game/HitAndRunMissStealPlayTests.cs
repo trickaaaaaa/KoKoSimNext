@@ -63,8 +63,8 @@ public sealed class HitAndRunMissStealPlayTests
                 // 走塁の決着の絵が載っている（旧実装は null）
                 Assert.NotNull(lp.StealPlay);
                 var play = lp.StealPlay!;
-                var runnerLeg = play.Runners.Single().Segs.Last();
-                var throwArrive = play.Ball.Last().T1;   // 投球→捕手の送球の順＝最後が送球
+                var runnerLeg = play.Runners.Single(r => r.Label == "走").Segs.Last();
+                var throwArrive = play.Ball.Last(b => b.ToBase is not null && b.FromRole == FieldPosition.Catcher && b.ToRole != b.FromRole).T1;   // 投球→捕手の送球（後ろの走者が走り着くまでの保持が続くことがある）
                 var caught = play.Result == "盗塁死";
                 Assert.Equal(caught, runnerLeg.OutAtEnd);
 

@@ -283,6 +283,12 @@ public sealed record FieldingPlay
     public bool IrregularBounce { get; init; }
     /// <summary>バウンド/転がりで内野を抜けた打球か（外野へ二次展開した）。</summary>
     public bool ThroughInfield { get; init; }
+
+    /// <summary>
+    /// 弱いゴロで内野手の一歩目が遅れた秒（issue #2453・<see cref="FieldingResolver.SoftGrounderReadSeconds"/> の写し）。
+    /// 判定はこの遅れ込みで処理野手・処理時刻を決めているので、絵の処理野手の出足にも同じ秒を足す。表示用・乱数不使用。
+    /// </summary>
+    public double SoftGrounderReadSeconds { get; init; }
     /// <summary>
     /// 表示専用（issue #759）: 内野手が処理したゴロ系の、着地後の弾み列（<see cref="BouncePath.Hops"/> の写し）。
     /// 3D の打球の高さを「決め打ちの3山」でなく実際の弾み方で描くための入力。判定・帯は一切読まない。
@@ -547,9 +553,11 @@ public static class FieldingResolver
             var groundClass = path.MaxBounceApexM >= coeff.BouncerApexThresholdM
                 ? BattedBallClass.Bouncer : BattedBallClass.Grounder;
 
+            var softRead = SoftGrounderReadSeconds(path, coeff);
             FieldingPlay GroundBase(BattedBallResult result) => Base(result) with
             {
                 Class = groundClass,
+                SoftGrounderReadSeconds = softRead,
                 BounceApexHeightM = path.MaxBounceApexM,
                 BounceCount = path.Hops.Count,
                 IrregularBounce = path.Irregular,
@@ -644,7 +652,7 @@ public static class FieldingResolver
             // 一塁送球の飛行（issue #1685）: 前へ突っ込みながら・一塁と逆へ流れながらの送球は球が弱く、
             // 長い送球は失速する。内野安打の校正を「捕ってから長く持つ」から送球の物理へ移した項。
             var throwFlight = FirstBaseThrowFlightSeconds(
-                throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw, field.FirstBase), coeff, handFactor);
+                throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw - SoftGrounderReadSeconds(path, coeff), field.FirstBase), coeff, handFactor);
             var throwTime = fieldTime + coeff.InfieldPlayOverheadSeconds
                             + transfer + handleJitter + throwFlight
                             + throwScatterBias;
@@ -1012,7 +1020,7 @@ public static class FieldingResolver
         var handleJitter = ExpectedHandleJitterSeconds(coeff);
         var throwScatterBias = coeff.ThrowErrorBaseProb > 0.0 ? ThrowScatterCenteredBiasSeconds(throwAccuracy, coeff) : 0.0;
         var throwFlight = FirstBaseThrowFlightSeconds(
-            throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw, field.FirstBase), coeff, handFactor);
+            throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw - SoftGrounderReadSeconds(path, coeff), field.FirstBase), coeff, handFactor);
         var defenseTime = fieldTime + coeff.InfieldPlayOverheadSeconds + transfer + handleJitter + throwFlight + throwScatterBias;
         if (infielder.Position == FieldPosition.FirstBase)
             defenseTime = Math.Min(defenseTime,
@@ -1068,7 +1076,7 @@ public static class FieldingResolver
     /// （強い打球ほど読みに手間取る）。<paramref name="radius"/> は呼び出し側が渡す守備範囲・飛びつきリーチ（0=実距離）。</para>
     /// </summary>
     internal static double FielderReachSeconds(
-        Fielder f, Vector3D to, double radius, double ballSpeedMps, FieldingCoefficients coeff)
+        Fielder f, Vector3D to, double radius, double ballSpeedMps, FieldingCoefficients coeff, double readSeconds = 0.0)
     {
         var dx = to.X - f.Location.X;
         var dz = to.Z - f.Location.Z;
@@ -1077,15 +1085,39 @@ public static class FieldingResolver
         var lateralFrac = dist > 1e-9 ? Math.Abs(dx) / (Math.Abs(dx) + Math.Abs(dz) + 1e-9) : 0.0;
         var vmax = f.Attributes.SprintSpeedMps
                    * (1.0 - lateralFrac * (1.0 - coeff.InfielderLateralSpeedFactor));
-        return AddStartDelay(RunUpSeconds(travel, vmax, coeff.InfielderAccelMps2), f, ballSpeedMps, coeff);
+        return AddStartDelay(RunUpSeconds(travel, vmax, coeff.InfielderAccelMps2), f, ballSpeedMps, coeff) + readSeconds;
     }
 
     /// <summary>
     /// 野手が走り出すまでの遅れ[s]（<see cref="FielderReachSeconds"/> の「反応」部分）。守備力で縮む反応遅延＋
     /// 投手の体勢の崩れ＋強い打球ほど遅れる一歩目。絵の「打球を追う」レッグの出足も同じ式を読む（issue #1940）。
     /// </summary>
-    internal static double FielderStartDelaySeconds(Fielder f, double ballSpeedMps, FieldingCoefficients coeff)
-        => AddStartDelay(0.0, f, ballSpeedMps, coeff);
+    internal static double FielderStartDelaySeconds(Fielder f, double ballSpeedMps, FieldingCoefficients coeff,
+        double readSeconds = 0.0)
+        => AddStartDelay(0.0, f, ballSpeedMps, coeff) + readSeconds;
+
+    /// <summary>
+    /// 弱いゴロの一歩目の遅れ[s]（issue #2453・案C）。ゴロになった時点（最初の弾み）の水平速度が
+    /// <see cref="FieldingCoefficients.SoftGrounderReadThresholdMps"/> を下回るほど、
+    /// <see cref="FieldingCoefficients.SoftGrounderReadFullMps"/> で上限 <see cref="FieldingCoefficients.SoftGrounderReadMaxSeconds"/> まで比例で増える。
+    /// それより遅い止まりかけのゴロは <see cref="FieldingCoefficients.SoftGrounderReadFadeFromMps"/>〜<see cref="FieldingCoefficients.SoftGrounderReadFadeOutMps"/> で0へ戻す。
+    /// 打球ごとに1つの値＝その打球のどの点を見るときも同じ遅れを足す（強い打球の遅れと違い、転がって遅くなった点で増えない）。
+    /// 乱数は使わない。
+    /// </summary>
+    internal static double SoftGrounderReadSeconds(BouncePath path, FieldingCoefficients coeff)
+    {
+        var max = coeff.SoftGrounderReadMaxSeconds;
+        var thr = coeff.SoftGrounderReadThresholdMps;
+        var full = coeff.SoftGrounderReadFullMps;
+        if (max <= 0.0 || thr <= full) return 0.0;
+        var v0 = path.HorizontalSpeedAt(path.HangTimeSeconds);
+        var rise = MathUtil.Clamp((thr - v0) / (thr - full), 0.0, 1.0);
+        // 止まりかけのぼてぼては読む手間が無い＝遅れを0へ戻す（FadeFrom→FadeOut で比例）。
+        var from = coeff.SoftGrounderReadFadeFromMps;
+        var outMps = coeff.SoftGrounderReadFadeOutMps;
+        var fade = from > outMps ? MathUtil.Clamp((v0 - outMps) / (from - outMps), 0.0, 1.0) : 1.0;
+        return max * rise * fade;
+    }
 
     // 足す順序は判定（FielderReachSeconds）が従来から使ってきた順のまま＝浮動小数のビット一致を保つ。
     private static double AddStartDelay(double seconds, Fielder f, double ballSpeedMps, FieldingCoefficients coeff)
@@ -1126,6 +1158,7 @@ public static class FieldingResolver
         IReadOnlyList<Fielder> fielders, BouncePath path, FieldingCoefficients coeff)
     {
         var step = Math.Max(0.005, coeff.InfieldInterceptStepSeconds);
+        var read = SoftGrounderReadSeconds(path, coeff);
         var t = path.HangTimeSeconds;
         for (var i = 0; i < MaxInterceptScanSteps; i++, t += step)
         {
@@ -1138,7 +1171,7 @@ public static class FieldingResolver
                 {
                     if (!IsInfield(f)) continue;
                     var radius = Math.Max(0.0, InfielderRadius(f, coeff));
-                    if (FielderReachSeconds(f, p, radius, ballSpeed, coeff) <= t) return true; // この時刻・位置で捕えられる
+                    if (FielderReachSeconds(f, p, radius, ballSpeed, coeff, read) <= t) return true; // この時刻・位置で捕えられる
                 }
             }
         }
@@ -1164,6 +1197,7 @@ public static class FieldingResolver
         var bestPoint = default(Vector3D);
         var bestShortfall = double.PositiveInfinity;
         var bestBallSpeed = 0.0;
+        var read = SoftGrounderReadSeconds(path, coeff);
         var t = path.HangTimeSeconds;
         for (var i = 0; i < MaxInterceptScanSteps; i++, t += step)
         {
@@ -1175,7 +1209,7 @@ public static class FieldingResolver
             {
                 if (!IsInfield(f)) continue;
                 var radius = Math.Max(0.0, InfielderRadius(f, coeff));
-                var shortfall = FielderReachSeconds(f, p, radius, ballSpeed, coeff) - t; // 正=間に合わない。最小=最も惜しかった。
+                var shortfall = FielderReachSeconds(f, p, radius, ballSpeed, coeff, read) - t; // 正=間に合わない。最小=最も惜しかった。
                 if (shortfall < bestShortfall)
                 {
                     bestShortfall = shortfall;
@@ -1185,7 +1219,7 @@ public static class FieldingResolver
                 }
             }
         }
-        return best is null ? null : (best, bestPoint, ChaseTimingTo(best, bestPoint, bestBallSpeed, coeff), bestShortfall);
+        return best is null ? null : (best, bestPoint, ChaseTimingTo(best, bestPoint, bestBallSpeed, coeff, read), bestShortfall);
     }
 
     /// <summary>
@@ -1211,6 +1245,7 @@ public static class FieldingResolver
         var bestPoint = default(Vector3D);
         var bestShortfall = double.PositiveInfinity;
         var bestBallSpeed = 0.0;
+        var read = SoftGrounderReadSeconds(path, coeff);
         var t = path.HangTimeSeconds;
         for (var i = 0; i < MaxInterceptScanSteps; i++, t += step)
         {
@@ -1223,7 +1258,7 @@ public static class FieldingResolver
                 if (!IsInfield(f) || f.Position == FieldPosition.Pitcher || f.Position == first.Position) continue;
                 if (!anySide && SideOf(f) * firstSide >= 0.0) continue;
                 var radius = Math.Max(0.0, InfielderRadius(f, coeff));
-                var shortfall = FielderReachSeconds(f, p, radius, ballSpeed, coeff) - t;
+                var shortfall = FielderReachSeconds(f, p, radius, ballSpeed, coeff, read) - t;
                 if (shortfall < bestShortfall)
                 {
                     bestShortfall = shortfall;
@@ -1233,7 +1268,7 @@ public static class FieldingResolver
                 }
             }
         }
-        return best is null ? null : (best, bestPoint, ChaseTimingTo(best, bestPoint, bestBallSpeed, coeff));
+        return best is null ? null : (best, bestPoint, ChaseTimingTo(best, bestPoint, bestBallSpeed, coeff, read));
     }
 
     /// <summary>
@@ -1241,8 +1276,10 @@ public static class FieldingResolver
     /// 判定が使う <see cref="FielderReachSeconds"/> をそのまま引くので、絵の「打球を追う」レッグが
     /// 判定より早く着くことは無い（打球の時計＝接触からの秒）。
     /// </summary>
-    private static ChaseTiming ChaseTimingTo(Fielder f, Vector3D point, double ballSpeedMps, FieldingCoefficients coeff)
-        => new(FielderStartDelaySeconds(f, ballSpeedMps, coeff), FielderReachSeconds(f, point, 0.0, ballSpeedMps, coeff));
+    private static ChaseTiming ChaseTimingTo(Fielder f, Vector3D point, double ballSpeedMps, FieldingCoefficients coeff,
+        double readSeconds = 0.0)
+        => new(FielderStartDelaySeconds(f, ballSpeedMps, coeff, readSeconds),
+            FielderReachSeconds(f, point, 0.0, ballSpeedMps, coeff, readSeconds));
 
     private static FieldingPlay WithSecondInfielder(
         FieldingPlay play, IReadOnlyList<Fielder> fielders, BouncePath path, FieldingCoefficients coeff,
@@ -1283,6 +1320,7 @@ public static class FieldingResolver
     {
         var step = Math.Max(0.005, coeff.InfieldInterceptStepSeconds);
         var end = path.SettleAtSeconds;
+        var read = SoftGrounderReadSeconds(path, coeff);   // 弱いゴロの一歩目の遅れ（issue #2453）。到達の式すべてに同じ値を足す
 
         var infield = new List<Fielder>(5);
         foreach (var f in fielders)
@@ -1341,7 +1379,7 @@ public static class FieldingResolver
                 {
                     // 頭上抜け判定（InfielderCanCutOff）と**同じ式**（投手の追加反応遅延込み）。あちらが
                     // 「抜けていない」と言った打球は、必ずここで誰かが触れる時刻・点を持つ＝2つの判定が食い違わない。
-                    if (FielderReachSeconds(f, p, cutRadius[k], ballSpeed, coeff) <= tt)
+                    if (FielderReachSeconds(f, p, cutRadius[k], ballSpeed, coeff, read) <= tt)
                     {
                         cutTime[k] = tt;
                         cutPoint[k] = p;
@@ -1351,14 +1389,14 @@ public static class FieldingResolver
                 {
                     // 処理点・処理時刻の候補（issue fielder-body-far-from-ball-at-catch）: 体が「飛びつきの
                     // 実効リーチ」まで球に寄れた最初の時刻。守備範囲の半径は「内野を抜けるか」の判定にだけ残す。
-                    if (FielderReachSeconds(f, p, diveReach[k], ballSpeed, coeff) <= tt)
+                    if (FielderReachSeconds(f, p, diveReach[k], ballSpeed, coeff, read) <= tt)
                     {
                         bodyTime[k] = tt;
                         bodyPoint[k] = p;
                     }
                 }
                 if (!double.IsPositiveInfinity(gloveTime[k])) continue;
-                if (FielderReachSeconds(f, p, 0.0, ballSpeed, coeff) <= tt) gloveTime[k] = tt; // この点・時刻で実捕球できる
+                if (FielderReachSeconds(f, p, 0.0, ballSpeed, coeff, read) <= tt) gloveTime[k] = tt; // この点・時刻で実捕球できる
             }
         }
 
@@ -1391,7 +1429,7 @@ public static class FieldingResolver
                 var f = infield[best];
                 if (!double.IsPositiveInfinity(bodyTime[best]))
                     return (f, bodyTime[best], bodyPoint[best], 0.0);
-                var knockedDownAt = Math.Max(cutTime[best], ReachTime(f, cutPoint[best], coeff));
+                var knockedDownAt = Math.Max(cutTime[best], ReachTime(f, cutPoint[best], coeff) + read);
                 return (f, knockedDownAt, cutPoint[best], 0.0);
             }
 
@@ -1407,16 +1445,16 @@ public static class FieldingResolver
         {
             // 内野内をグラブの届く高さで通る点が皆無（想定外）→ 従来どおり着地点の最寄り内野手。
             var fallback = NearestInfielder(fielders, path.Landing);
-            return (fallback, ReachTime(fallback, path.Landing, coeff), path.Landing, 0.0);
+            return (fallback, ReachTime(fallback, path.Landing, coeff) + read, path.Landing, 0.0);
         }
 
         var chosen = infield[best];
-        var reachToZone = ReachTime(chosen, zonePoint[best], coeff);
+        var reachToZone = ReachTime(chosen, zonePoint[best], coeff) + read;
         // 打球到達に間に合う＝待つ余裕がある。緩い打球はその余裕で前へ出る（issue #630）。
         if (reachToZone <= zoneBallTime[best])
         {
             var charge = ChargeCatch(
-                chosen, path, zoneDist[best], zoneBallTime[best], zonePoint[best], coeff);
+                chosen, path, zoneDist[best], zoneBallTime[best], zonePoint[best], coeff, read);
             return (chosen, charge.Time, charge.Point, charge.AdvanceM);
         }
 
@@ -1429,7 +1467,7 @@ public static class FieldingResolver
         var time = reachToZone;
         for (var i = 0; i < CatchUpIterations; i++)
         {
-            var next = ReachTime(chosen, path.PositionAt(time), coeff);
+            var next = ReachTime(chosen, path.PositionAt(time), coeff) + read;
             if (next <= time + CatchUpToleranceSeconds) break;
             time = next;
         }
@@ -1451,7 +1489,7 @@ public static class FieldingResolver
     /// </summary>
     private static (double Time, Vector3D Point, double AdvanceM) ChargeCatch(
         Fielder f, BouncePath path, double zoneDist, double zoneBallTime, Vector3D zonePoint,
-        FieldingCoefficients coeff)
+        FieldingCoefficients coeff, double readSeconds = 0.0)
     {
         var slowLimit = coeff.ChargeSlowBallSpeedMps;
         if (slowLimit <= 0.0) return (zoneBallTime, zonePoint, 0.0);
@@ -1467,7 +1505,7 @@ public static class FieldingResolver
             var p = path.PositionAt(t);
             var dist = (p - f.Location).Length;
             if (dist - zoneDist > cap) continue;                           // ここまでは出られない
-            if (FielderReachSeconds(f, p, 0.0, path.HorizontalSpeedAt(t), coeff) > t) continue; // その時刻までに届かない
+            if (FielderReachSeconds(f, p, 0.0, path.HorizontalSpeedAt(t), coeff, readSeconds) > t) continue; // その時刻までに届かない
             return (t, p, dist - zoneDist);                                // 最も早い＝いちばん前で捕る点
         }
         return (zoneBallTime, zonePoint, 0.0);

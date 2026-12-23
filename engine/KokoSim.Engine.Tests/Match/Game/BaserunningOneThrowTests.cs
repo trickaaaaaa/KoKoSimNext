@@ -70,11 +70,13 @@ public sealed class BaserunningOneThrowTests
             out0++;
             Assert.Equal(0, runs);
             Assert.Equal(1, extraOuts);
-            Assert.Contains(moves, m => m.HomeForceRelay); // 捕手の一塁転送を描く目印
+            // 捕手の一塁転送を描く目印／間に合わず投げない目印（タッチは走者が着いてから＝issue #2573）
+            Assert.Contains(moves, m => m.HomeForceRelay || m.HomeRelaySkipped);
             if (fc) batterSafe++; else batterOut++;
         }
         Assert.True(out0 > 0, "本塁憤死が一度も出ない");
-        Assert.True(batterSafe > 0 && batterOut > 0, $"転送の勝負が片側に倒れている: safe={batterSafe} out={batterOut}");
+        // タッチで刺したあとの転送は走者の到着から始まる＝平均的な脚の打者はほぼ必ず間に合う（issue #2573）。
+        Assert.True(batterSafe > 0 && batterOut <= out0 * 0.05, $"タッチの後に打者もアウトが多い: safe={batterSafe} out={batterOut}");
     }
 
     [Fact]

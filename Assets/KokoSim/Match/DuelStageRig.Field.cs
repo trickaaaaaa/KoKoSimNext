@@ -2052,6 +2052,9 @@ namespace KokoSim.Unity.Match
                 {
                     // こぼした球を拾った外野手が持って戻る区間（issue #2393）はグラブに収めたまま＝送球まで留める
                     if (IsFumbleCarry(play, nxt, who)) continue;
+                    // 球を持ったまま塁へ走る・その場で持って待つ運び（3U・6-6-3 など。issue #2593）もグラブに収めたまま。
+                    // 続けて投げるなら送球の予定が球を手へ移す
+                    if (IsOwnCarry(nxt, who)) continue;
                     if (nxt.T0 >= seg.T1 - 1e-4 && nxt.T0 < holdUntil) holdUntil = (float)nxt.T0;
                 }
                 // 捕っていない芝居は球に触らせない（窓を開かない）＝球は engine の位置のまま
@@ -2344,6 +2347,10 @@ namespace KokoSim.Unity.Match
         /// <summary>ファンブルした外野手が、こぼした球を拾って持ち帰る区間か（issue #2393）。</summary>
         private static bool IsFumbleCarry(PlaybackPlay play, PlaybackBallSegment seg, FieldPosition who)
             => play.Fumbled && IsOutfield(who) && seg is EndpointBallSegment { Kind: BallSegmentKind.Carry } eb && eb.FromRole == who;
+
+        /// <summary>その野手自身が持って運ぶ区間か（ファンブルに限らない。issue #2593）。</summary>
+        private static bool IsOwnCarry(PlaybackBallSegment seg, FieldPosition who)
+            => seg is EndpointBallSegment { Kind: BallSegmentKind.Carry } eb && eb.FromRole == who;
 
         /// <summary>ファンブルした外野手がこぼれた球を追い始める時刻（足元へ落として掴み直すなら 0）。</summary>
         private static float FumbleChaseStart(PlaybackPlay play, FieldPosition who, float fumbleT)
@@ -3570,6 +3577,8 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>EditMode テスト用（issue #1768）: いま描かれている球の位置（stage-local）。<see cref="SetFieldTime"/>＋Tick の後に読む。</summary>
+        /// <summary>EditMode テスト用（issue #2593）: 直近の <see cref="FieldBallPoint"/> で球が手・グラブに収まっていたか。</summary>
+        internal bool BallHeldForTest() => _ballHeldNow;
         internal Vector3 BallLocalPointForTest() => _ball == null ? Vector3.zero : _ball.transform.localPosition;
         /// <summary>いまの残像の点の数と、隣り合う点の間の最長距離[m]（点が2つ未満なら0）。</summary>
         internal (int Count, float LongestGapM) TrailForTest()

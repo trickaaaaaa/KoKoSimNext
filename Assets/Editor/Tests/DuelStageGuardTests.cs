@@ -853,6 +853,76 @@ namespace KokoSim.EditorTests
                 $"一塁手が捕った後に残像の線が出ている（最長 {afterCatchGap:F1}m）");
         }
 
+        // ---- 球を持って塁へ走る間、球はグラブに収まったまま（issue #2593・3U・6-6-3） ----
+
+        /// <summary>
+        /// 一塁手がゴロを捕り、自分でベースへ走る（Carry）間、球が engine の位置（高さ0.6mの空中）へ
+        /// 離れず、グラブに付いたまま動くこと。Carry を「次の区間」として保持を区切ると、捕った約0.2秒後に球だけが先へ進んでいた。
+        /// </summary>
+        [Test]
+        public void FieldBall_StaysInGloveWhileFielderCarriesItToTheBase()
+        {
+            var rig = Rig;
+            var fb = KokoSim.Engine.Match.Field.FieldPosition.FirstBase;
+            var catchPt = new KokoSim.Engine.Match.Timeline.TimelinePoint(
+                KokoSim.Engine.Match.Field.FieldDiagramGeometry.First.X - 6.0,
+                KokoSim.Engine.Match.Field.FieldDiagramGeometry.First.Y + 4.0);
+            var bag = new KokoSim.Engine.Match.Timeline.TimelinePoint(
+                KokoSim.Engine.Match.Field.FieldDiagramGeometry.First.X,
+                KokoSim.Engine.Match.Field.FieldDiagramGeometry.First.Y);
+            var tl = new KokoSim.Engine.Match.Timeline.PlayTimeline
+            {
+                Ball = new List<KokoSim.Engine.Match.Timeline.BallSegment>
+                {
+                    new KokoSim.Engine.Match.Timeline.BallSegment
+                    {
+                        Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Roll, T0 = 0.85, T1 = 1.6,
+                        From = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 0), To = catchPt,
+                    },
+                    new KokoSim.Engine.Match.Timeline.BallSegment
+                    {
+                        Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Carry, T0 = 1.8, T1 = 3.0,
+                        From = catchPt, To = bag, FromRole = fb,
+                    },
+                },
+                Moves = new List<KokoSim.Engine.Match.Timeline.FielderMove>
+                {
+                    new KokoSim.Engine.Match.Timeline.FielderMove
+                    {
+                        Role = fb, T0 = 1.0, T1 = 1.6, To = catchPt,
+                        Task = KokoSim.Engine.Match.Timeline.FielderTask.FieldBall,
+                        Profile = KokoSim.Engine.Match.Timeline.MoveProfile.RunIn,
+                    },
+                    new KokoSim.Engine.Match.Timeline.FielderMove
+                    {
+                        Role = fb, T0 = 1.8, T1 = 3.0, To = bag,
+                        Task = KokoSim.Engine.Match.Timeline.FielderTask.CoverBase,
+                    },
+                },
+                FielderStarts = new Dictionary<KokoSim.Engine.Match.Field.FieldPosition, KokoSim.Engine.Match.Timeline.TimelinePoint>
+                {
+                    [fb] = new KokoSim.Engine.Match.Timeline.TimelinePoint(catchPt.X + 1.0, catchPt.Z + 1.0),
+                },
+                Result = "テスト", Duration = 4.0, ResolvedAt = 4.0,
+            };
+            rig.BeginFieldPlay(KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(tl), 0f);
+            float step = 1f / 30f;
+            int carryFrames = 0, notHeld = 0;
+            for (float t = 0f; t < 3.4f; t += step)
+            {
+                rig.SetFieldTime(t);
+                rig.Tick(step);
+                if (t > 2.0f && t < 2.8f)
+                {
+                    carryFrames++;
+                    if (!rig.BallHeldForTest()) notHeld++;
+                }
+            }
+            rig.EndFieldPlay();
+            Assert.That(carryFrames, Is.GreaterThan(10), "前提: 運ぶ間のコマを測っていない");
+            Assert.That(notHeld, Is.EqualTo(0), $"球を持って塁へ走る間に、球がグラブを離れたコマが {notHeld}/{carryFrames} ある");
+        }
+
         // ---- 守備ビューではストライクゾーンの枠を描かない（issue #2328・見張りは #2368） ----
 
         [Test]
