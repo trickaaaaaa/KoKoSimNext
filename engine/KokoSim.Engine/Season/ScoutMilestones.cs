@@ -68,7 +68,7 @@ public static class ScoutMilestones
 
     /// <summary>
     /// 候補リストを待っている時期か（夏の大会の頃〜第24週の前）。契約済みで今年ぶんのリストがまだ無いとき、
-    /// スカウト画面は入部済みの1年生の一覧でなく「リストは10月に届く」を出す（issue #1064）。
+    /// スカウト画面は入部済みの1年生の一覧でなく「リストは秋口に届く」を出す（issue #1064）。
     /// </summary>
     public static bool AwaitingList(SeasonCalendar calendar, int week, int yearIndex, int slots, ScoutingState? list)
         => slots > 0
