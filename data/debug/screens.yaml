@@ -1910,6 +1910,22 @@ screens:
       - wait: 5
       - shot: 04-scout-contracted
 
+  - id: scout-lv1-recruited-prospects-2484
+    name: "スカウト網Lv1で口説き落とした子が入部予定者一覧で打走守投すべてGにならない（issue #2484）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 1)
+      - advance_to_week: 26
+      - call: ScoutService.Visit(0)
+      - call: ScoutService.Visit(1)
+      - call: EventService.Clear()
+      - advance_to_week: 47
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 01-prospects-lv1-recruited
+
   # ── 1280×720 で見切れ・重なる箇所（ブラウザ版QA・issue #1533）──
   # 試合の場面（采配の手札・交代パネル・選手能力パネル）は captures.yaml の overflow-1280-*-1533。
   - id: overflow-1280-1533
