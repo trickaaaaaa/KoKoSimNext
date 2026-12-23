@@ -136,6 +136,9 @@ internal static class DevelopingPlayerSaves
         if (p.HiddenExp.Count > 0) obj.Add("hiddenTraitExp", HiddenTraitSaves.ToJson(p.HiddenExp));
         // 怪物（issue #1468）。怪物のときだけ書く（大半の選手にキーを足さない）。旧セーブ（キー欠損）は None で読む＝版上げ不要。
         if (p.Phenom != PhenomType.None) obj.Add("phenom", EnumJson.Write(p.Phenom));
+        // 練習の委任（issue #2583）。委任している選手だけ書く。旧セーブ（キー欠損）は委任なしで読む＝版上げ不要。
+        if (p.PlanDelegated) obj.Add("planDelegated", true);
+        if (p.PlanBeforeDelegation is { } before) obj.Add("planBefore", TrainingPlanToJson(before));
         return obj;
     }
 
@@ -299,6 +302,8 @@ internal static class DevelopingPlayerSaves
             if (i < aptExp.Count) p.AddAptitudeExp(pos, aptExp[i].ToDouble());
         }
         p.Plan = o.IsNull("plan") ? null : TrainingPlanFromJson(o.Obj("plan"), p);
+        p.PlanDelegated = o.Has("planDelegated") && o.Bool("planDelegated");
+        p.PlanBeforeDelegation = o.Has("planBefore") ? TrainingPlanFromJson(o.Obj("planBefore"), p) : null;
 
         foreach (var v in o.Arr("learned").Items)
         {
@@ -318,6 +323,26 @@ internal static class DevelopingPlayerSaves
         if (o.Has("hiddenTraits")) p.Hidden = HiddenTraitSaves.FromJson(o.Obj("hiddenTraits"));   // 親 issue #2043（版数なし）
         if (o.Has("hiddenTraitExp")) p.HiddenExp = HiddenTraitSaves.FromJson(o.Obj("hiddenTraitExp"));   // issue #2058（版数なし）
         return p;
+    }
+
+    // ===== 週テンプレート（issue #2583） =====
+
+    public static JsonArray TemplatesToJson(IReadOnlyList<TrainingTemplate> templates)
+    {
+        var arr = new JsonArray();
+        foreach (var t in templates) arr.Add(new JsonObject().Add("name", t.Name).Add("plan", TrainingPlanToJson(t.Plan)));
+        return arr;
+    }
+
+    public static List<TrainingTemplate> TemplatesFromJson(JsonArray arr)
+    {
+        var list = new List<TrainingTemplate>();
+        foreach (var v in arr.Items)
+        {
+            var o = v.AsObject();
+            list.Add(new TrainingTemplate(o.Str("name")!, TrainingPlanFromJson(o.Obj("plan"))));
+        }
+        return list;
     }
 
     // ===== TrainingPlan =====

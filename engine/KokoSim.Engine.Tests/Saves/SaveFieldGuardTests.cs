@@ -192,6 +192,11 @@ public sealed class SaveFieldGuardTests
         {
             new() { SchoolName = "旧任校", StartYearIndex = 1, EndYearIndex = 3, Wins = 40, Losses = 21, SummerAppearances = 2, SpringAppearances = 1 },
         },
+        [nameof(SaveState.TrainingTemplates)] = () => new List<TrainingTemplate>
+        {
+            new("テンプレ1", (TrainingPlan)Values[typeof(TrainingPlan)]),
+            new("テンプレ3", new TrainingPlan { Preset = TrainingPreset.DefenseFocus }),
+        },
         [nameof(SaveState.MatchReplays)] = () =>
         {
             var book = new MatchReplayBook();
