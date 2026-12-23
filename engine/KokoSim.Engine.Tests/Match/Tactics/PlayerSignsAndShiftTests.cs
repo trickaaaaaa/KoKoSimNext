@@ -129,6 +129,54 @@ public sealed class PlayerSignsAndShiftTests
         }, GameDecisionKind.IntentionalWalk);
     }
 
+    /// <summary>
+    /// issue #2471: 半回をまたいで敬遠・ウエストの予約が残らない。3アウト目の打席が確定した直後（次の半回の頭の前）に
+    /// 守備側が押した予約は、その側が次に守る回の先頭打者へ飛ばない（普通に投げる）。
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PendingIntentionalWalkAndPitchout_DoNotCarryAcrossHalfInnings(bool pitchout)
+    {
+        for (ulong seed = 1; seed <= 200; seed++)
+        {
+            var prog = NewGame(seed);
+            var armed = false;
+            while (!armed)
+            {
+                var r = prog.AdvancePitch();
+                if (r == AdvancePitchResult.Finished) break;
+                if (r != AdvancePitchResult.PlateAppearance) continue;
+                var cur = prog.Current!;
+                if (!cur.IsTop || cur.Inning != 1 || cur.OutsBefore != 2 || cur.Result != PlateAppearanceResult.Strikeout) continue;
+                // 1回表が3アウトで終わった直後＝次の半回の頭の前。後攻（次に攻撃する側）が守備側のつもりで押す
+                if (pitchout) prog.SetPitchout(teamIsAway: false); else prog.SetIntentionalWalk(teamIsAway: false);
+                armed = true;
+            }
+            if (!armed) continue;
+
+            // 裏の攻撃を終え、2回表（後攻が再び守る）の先頭打者の窓まで進める
+            AdvancePitchResult res;
+            while ((res = prog.AdvancePitch()) == AdvancePitchResult.PlateAppearance
+                   || (res == AdvancePitchResult.Pitch && !(prog.CurrentAtBat!.Inning == 2 && prog.CurrentAtBat.IsTop)))
+            {
+                Assert.False(prog.Current!.Inning == 2 && prog.Current.IsTop);
+            }
+            Assert.Equal(AdvancePitchResult.Pitch, res);
+            var at = prog.CurrentAtBat!;
+            Assert.Equal(1, at.PitchNumberInPa);
+            // 窓の次の1球は普通に投げられる＝予約が残っていれば敬遠（投球なしの四球）になる
+            var next = prog.AdvancePitch();
+            if (next == AdvancePitchResult.PlateAppearance)
+            {
+                Assert.False(prog.Current!.IntentionalWalk);
+                Assert.NotEmpty(prog.Current.PitchSeq.Pitches);
+            }
+            return;
+        }
+        Assert.Fail("1回表が三振で終わる試合が200シードで見つからない");
+    }
+
     // ── ウエスト ──
 
     /// <summary>
