@@ -2409,6 +2409,50 @@ public static partial class TimelineBuilder
     }
 
     /// <summary>
+    /// 併殺の一塁転送で、打者アウトの絵のために縮めてよい握り替えの最大[s]（issue #2574）。
+    /// 転送の握り替え（0.90秒前後）の一部だけ＝飛ぶ時間（距離÷肩）は縮めないので球は肩を超えない。
+    /// </summary>
+    private const double DoublePlayTransferShrinkSeconds = 0.30;
+
+    /// <summary>
+    /// 打者アウトの併殺転送の到達を、握り替えを縮めた最速まで詰める（issue #2574）。
+    /// 戻り値の Arrive は球の一塁到達、Start は投げ始め（縮めた分だけ前へ＝飛ぶ時間は物理のまま）。
+    /// 打者の到達に届かない分は <see cref="DelayBatterArrival"/> で打者側を遅らせる。
+    /// </summary>
+    private static (double Start, double Arrive) GuardTransferToFirst(
+        double releaseAt, double physicalArrive, double batterArriveAnchor, bool batterOut, double minStart)
+    {
+        // 投げ始めは球を受けた時刻（minStart）より前へは詰めない。
+        var shrinkMax = Math.Min(DoublePlayTransferShrinkSeconds, Math.Max(0.0, releaseAt - minStart));
+        var arrive = GuardAgainstVerdict(physicalArrive, physicalArrive - shrinkMax, batterArriveAnchor, batterOut);
+        var start = arrive < physicalArrive
+            ? releaseAt - (physicalArrive - arrive)
+            : ThrowStartForArrive(releaseAt, physicalArrive, arrive);
+        return (start, arrive);
+    }
+
+    /// <summary>
+    /// 打者アウトで球の一塁到達が打者の到達より後になるとき、打者の出足を遅らせて到達を球へ揃える（issue #2574）。
+    /// 走る長さ・速さは据え置き（脚力を超えない）。表示専用。
+    /// </summary>
+    private static PlayTimeline DelayBatterArrival(PlayTimeline timeline, double firstArrive)
+    {
+        var runners = new List<RunnerLeg>(timeline.Runners.Count);
+        var changed = false;
+        foreach (var r in timeline.Runners)
+        {
+            if (r.Label == "打" && r.OutAtEnd && firstArrive > r.T1 + 1e-9)
+            {
+                var d = firstArrive - r.T1;
+                runners.Add(r with { T0 = r.T0 + d, T1 = r.T1 + d });
+                changed = true;
+            }
+            else runners.Add(r);
+        }
+        return changed ? timeline with { Runners = runners } : timeline;
+    }
+
+    /// <summary>
     /// <see cref="GuardAgainstVerdict"/> で到達が物理より後ろへずれたとき、その遅れを<b>投げ始め</b>へ回した T0 を返す
     /// （issue #1748）。T1 だけ遅らせると遅れた分まで飛ぶ時間になり、3D の山の高さ（g·T²/8）が跳ね上がる。
     /// 到達が物理より前へ詰められた（アウト確定側）ときは遅れ 0 ＝ T0 は据え置き。
@@ -2620,9 +2664,10 @@ public static partial class TimelineBuilder
         // ときだけタッチの瞬間へ詰める。野選（batterOut=false）は逆＝物理が打者より先着して見える絵にせず
         // 走者到達の直後へ回す。物理下限（食い違いゼロの最速）はここが兼ねる。
         // 転送の悪送球（issue #2327 A2）: 打者が生きたのは送球が逸れたから＝転送は物理の秒のまま（打者の到達に寄せて待たせない）。
-        var firstArrive = wildPivot
-            ? firstArrivePhysical
-            : GuardAgainstVerdict(firstArrivePhysical, firstArrivePhysical, batterArriveAnchor, runnerOut: batterOut);
+        // 打者アウトで物理が遅いときは、握り替えを縮めた最速まで詰め、それでも足りない分は打者の出足を遅らせる（issue #2574）。
+        var (firstThrowStart, firstArrive) = wildPivot
+            ? (ThrowStartForArrive(pivotAt, firstArrivePhysical, firstArrivePhysical), firstArrivePhysical)
+            : GuardTransferToFirst(pivotAt, firstArrivePhysical, batterArriveAnchor, batterOut, secondArrive);
 
         // 一塁手が処理したゴロ（3-6-3）: 捕ってから走り出さず、止まって二塁へ投げ、投げ終えてから一塁へ戻って受ける
         // （issue #1853）。ゴロの処理で3U（自分でベースを踏む）として組まれた一塁手の運びは、球だけを差し替える
@@ -2644,7 +2689,7 @@ public static partial class TimelineBuilder
         if (relayToFirst)
             ball.Add(new BallSegment
             {
-                Kind = BallSegmentKind.Throw, T0 = ThrowStartForArrive(pivotAt, firstArrivePhysical, firstArrive), T1 = firstArrive,
+                Kind = BallSegmentKind.Throw, T0 = firstThrowStart, T1 = firstArrive,
                 From = second, To = first,
                 FromRole = pivotRole, ToRole = firstRole, ToBase = "first",
             });
@@ -2725,11 +2770,12 @@ public static partial class TimelineBuilder
         }
 
         var duration = Math.Max(timeline.Duration, (relayToFirst ? firstArrive : secondArrive) + 1.0);
-        return timeline with
+        var built = timeline with
         {
             Ball = ball, Moves = moves, Duration = duration, Runners = runners, Judgements = judgements,
             ResolvedAt = resolvedAt,
         };
+        return batterOut && relayToFirst && !wildPivot ? DelayBatterArrival(built, firstArrive) : built;
     }
 
     /// <summary>
@@ -2941,12 +2987,13 @@ public static partial class TimelineBuilder
         // 投げ始めない」下限で詰める（GuardAgainstVerdict と同型の表示専用ガード）。
         var throwStart = Math.Max(ContactAt + pathToFirst.ReleaseAtSeconds, targetArrive);
         var firstArrivePhysical = ContactAt + pathToFirst.ArriveAtSeconds + c.SecondForceTagSeconds;
-        var firstArrive = GuardAgainstVerdict(firstArrivePhysical, firstArrivePhysical, batterArriveAnchor, runnerOut: batterOut);
+        var (firstThrowStart, firstArrive) = GuardTransferToFirst(
+            throwStart, firstArrivePhysical, batterArriveAnchor, batterOut, targetArrive);
 
         if (relayToFirst)
             ball.Add(new BallSegment
             {
-                Kind = BallSegmentKind.Throw, T0 = ThrowStartForArrive(throwStart, firstArrivePhysical, firstArrive), T1 = firstArrive,
+                Kind = BallSegmentKind.Throw, T0 = firstThrowStart, T1 = firstArrive,
                 From = targetPt, To = first,
                 FromRole = relayRole, ToRole = firstRole, ToBase = "first",
             });
@@ -3008,10 +3055,11 @@ public static partial class TimelineBuilder
             : timeline.Moves;
         if (carried) moves = WithCarryLeg(timeline, moves, play.FielderRole, targetPt, carryStart, targetArrive, ball, sprint);
         var duration = Math.Max(timeline.Duration, (relayToFirst ? firstArrive : targetArrive) + 1.0);
-        return timeline with
+        var built = timeline with
         {
             Ball = ball, Moves = moves, Duration = duration, Runners = runners, Judgements = judgements, ResolvedAt = resolvedAt,
         };
+        return batterOut && relayToFirst ? DelayBatterArrival(built, firstArrive) : built;
     }
 
     /// <summary>
@@ -3224,7 +3272,7 @@ public static partial class TimelineBuilder
     /// </summary>
     public static PlayTimeline AppendBackHomeThrows(
         PlayTimeline timeline, FieldingPlay play, FieldGeometry field, double homeArriveAnchor, bool runnerOut,
-        BaserunningCoefficients? coefficients = null)
+        BaserunningCoefficients? coefficients = null, bool forceAtHome = false)
     {
         var c = coefficients ?? new BaserunningCoefficients();
         var fieldPoint = FieldPointOf(play);
@@ -3298,7 +3346,8 @@ public static partial class TimelineBuilder
             play.FielderFielding, Distance(fieldPoint, cutoff ?? Home), leg1Flat,
             cutoff is { } cut2 ? Distance(cut2, Home) : 0.0, leg2,
             holdSeconds, c.RelayTransferSeconds, c);
-        if (runnerOut)
+        // 本塁の封殺（満塁のフォース）はタッチの待ちが要らない＝待ちを散らして到達を遅らせない（issue #2574）。
+        if (runnerOut && !forceAtHome)
         {
             // 刺すときに捕手が長く待つ絵にしない（issue #1944）。待ちの一部を外野手の握り替え・送球の球速・中継へ回す。
             // 1本目の上限は失速込みの弱肩との差（等速どうしの差だと失速の分だけ小さく見積もる）。
@@ -3406,11 +3455,11 @@ public static partial class TimelineBuilder
         var releaseAt = startAt + c.DoublePlaySelfForceRelayTransferSeconds;
         var flight = LegSeconds(Distance(Home, first), c.RelayThrowSpeedMps);
         var physical = releaseAt + flight + c.SecondForceTagSeconds;
-        var firstArrive = GuardAgainstVerdict(physical, releaseAt + flight, batterArriveAnchor, batterOut);
+        var (firstThrowStart, firstArrive) = GuardTransferToFirst(releaseAt, physical, batterArriveAnchor, batterOut, startAt);
         var receiver = CoverRoleAt(timeline, first, FieldPosition.FirstBase);
         ball.Add(new BallSegment
         {
-            Kind = BallSegmentKind.Throw, T0 = ThrowStartForArrive(releaseAt, physical, firstArrive), T1 = firstArrive,
+            Kind = BallSegmentKind.Throw, T0 = firstThrowStart, T1 = firstArrive,
             From = Home, To = first,
             FromRole = toHome.ToRole ?? FieldPosition.Catcher,
             ToRole = receiver, ToBase = "first",
@@ -3430,9 +3479,8 @@ public static partial class TimelineBuilder
         var judgements = new List<JudgementEvent>(tl.Judgements.Count);
         foreach (var j in tl.Judgements)
             judgements.Add(j.Label == "打" && j.Kind == JudgementKind.Out ? j with { T = firstArrive } : j);
-        // 打者のレッグは縮めない（縮めると物理より速く一塁へ着いて止まる絵になる。AppendDoublePlayThrows と同じく
-        // 走り切る絵のまま・弄るのは判定時刻だけ）。
-        return tl with { Judgements = judgements, ResolvedAt = firstArrive };
+        // 打者が先に着いてしまう分は打者の出足を遅らせて揃える（縮めはしない。issue #2574）。
+        return DelayBatterArrival(tl with { Judgements = judgements, ResolvedAt = firstArrive }, firstArrive);
     }
 
     /// <summary>
