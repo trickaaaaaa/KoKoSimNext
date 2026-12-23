@@ -722,15 +722,16 @@ public sealed class MatchProgression
     }
 
     /// <summary>
-    /// 采配カード（2026-07-31）: 守備の常時方針（配球・ギア・内野/外野の深さ）。<b>解除するまで続く</b>。
+    /// 采配カード（2026-07-31）: 守備の常時方針（配球・ギア・内野/外野の深さ・バントシフト）。<b>解除するまで続く</b>。
     /// teamIsAway=指示する側（守備側）が先攻か。null の項目は委任采配（brain）の判断のまま。
     /// </summary>
     public void SetStandingDefense(bool teamIsAway, PitchPolicy? policy, Pitching.PitcherGear? gear,
-        DefenseDepth? infield, DefenseDepth? outfield)
+        DefenseDepth? infield, DefenseDepth? outfield, bool? buntShift = null)
     {
-        _p.OffenseOf(teamIsAway).SetStandingDefense(policy, gear, infield, outfield);
+        _p.OffenseOf(teamIsAway).SetStandingDefense(policy, gear, infield, outfield, buntShift);
         Record(new GameDecision(_confirmed, GameDecisionKind.StandingDefense, !teamIsAway, BenchIndex: 0,
-            Policy: policy, Gear: gear, Infield: infield, Outfield: outfield, PitchIndex: PendingPitchIndex));
+            Policy: policy, Gear: gear, Infield: infield, Outfield: outfield, PitchIndex: PendingPitchIndex,
+            BuntShift: buntShift));
     }
 
     /// <summary>

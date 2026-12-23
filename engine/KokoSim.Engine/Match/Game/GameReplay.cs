@@ -72,7 +72,7 @@ public sealed record GameDecision(
     bool? AsOffense = null,
     // ForcedOutcome 専用（設計書17 §6.1・issue #1285）: 予約した強制発動。復元・シークで落ちないよう決定列へ積む。
     Debugging.ForcedOutcome? Forced = null,
-    // PitchDefenseOverride のバントシフト（issue #1473）。null＝指示なし（古い決定列）。
+    // PitchDefenseOverride・StandingDefense のバントシフト（issue #1473・#2466）。null＝指示なし（古い決定列）。
     bool? BuntShift = null,
     // 采配窓（AdvancePitch が Pitch を返した直後）で積んだか（issue #2275）。PitchIndex=0 は「打席の境界」と
     // 「その打席の1球目の窓」の両方を指し、間に半回の頭の処理（予約の破棄・守備固めなど）が挟まるので、
@@ -300,7 +300,7 @@ public static class GameReplay
                     p.OffenseOf(d.OffenseIsAway).SetBattingApproach(d.Approach ?? Tactics.BattingApproach.Normal);
                     break;
                 case GameDecisionKind.StandingDefense:
-                    p.OffenseOf(!d.OffenseIsAway).SetStandingDefense(d.Policy, d.Gear, d.Infield, d.Outfield);
+                    p.OffenseOf(!d.OffenseIsAway).SetStandingDefense(d.Policy, d.Gear, d.Infield, d.Outfield, d.BuntShift);
                     break;
                 case GameDecisionKind.PitchAround:
                     p.OffenseOf(!d.OffenseIsAway).SetPitchAround(d.On);

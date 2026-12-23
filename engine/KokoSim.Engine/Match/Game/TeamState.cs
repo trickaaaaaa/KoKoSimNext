@@ -986,6 +986,22 @@ public sealed class TeamState
         return v;
     }
 
+    /// <summary>
+    /// いま見えている守備（brain の指示＋常時方針＋まだ消費していない1球の予約）。相手の采配AIに見せる読み口（issue #2465）で、
+    /// 予約は消費しない＝乱数も状態も動かさない。
+    /// </summary>
+    public DefensiveTactics PreviewDefense(DefensiveTactics d)
+    {
+        d = ApplyStandingDefense(d);
+        if (_pendingPitchInfield is null && _pendingPitchOutfield is null && _pendingPitchBuntShift is null) return d;
+        return d with
+        {
+            Infield = _pendingPitchInfield ?? d.Infield,
+            Outfield = _pendingPitchOutfield ?? d.Outfield,
+            BuntShift = _pendingPitchBuntShift ?? d.BuntShift,
+        };
+    }
+
     // ===== プレイヤーの采配指示（2026-07-31・采配カードの拡充）=====
     // 寿命が2種類ある。①「解除するまで続く方針」＝打席頭で毎回読むだけ（消費しない） ②「その場の1手」＝
     // 読んだら消える。エンジンの既存モデル（守備指示＝常時設定 / 1球指示＝使い捨て）にそのまま重ねている。
@@ -1001,11 +1017,14 @@ public sealed class TeamState
     private Pitching.PitcherGear? _standingGear;
     private DefenseDepth? _standingInfield;
     private DefenseDepth? _standingOutfield;
+    private bool? _standingBuntShift;
 
-    /// <summary>守備の常時方針（配球・ギア・内野/外野の深さ）。null の項目は brain の判断のまま。</summary>
+    /// <summary>守備の常時方針（配球・ギア・内野/外野の深さ・バントシフト）。null の項目は brain の判断のまま。
+    /// 画面は高速モードの間だけ使う（采配窓が開かず、1球の口を予約し直せないため。issue #2466）。</summary>
     public void SetStandingDefense(PitchPolicy? policy, Pitching.PitcherGear? gear,
-        DefenseDepth? infield, DefenseDepth? outfield)
+        DefenseDepth? infield, DefenseDepth? outfield, bool? buntShift = null)
     {
+        _standingBuntShift = buntShift;
         _standingPolicy = policy;
         _standingGear = gear;
         _standingInfield = infield;
@@ -1014,18 +1033,19 @@ public sealed class TeamState
 
     /// <summary>
     /// brain が返した守備指示へ常時方針を上書きする（打席頭。指定のある項目だけ差し替える）。
-    /// 敬遠・バントシフトは brain の判断をそのまま通す＝プレイヤーの方針カードとは別の軸。
+    /// 敬遠は brain の判断をそのまま通す＝プレイヤーの方針カードとは別の軸。
     /// </summary>
     public DefensiveTactics ApplyStandingDefense(DefensiveTactics d)
     {
         if (_standingPolicy is null && _standingGear is null
-            && _standingInfield is null && _standingOutfield is null) return d;
+            && _standingInfield is null && _standingOutfield is null && _standingBuntShift is null) return d;
         return d with
         {
             Policy = _standingPolicy ?? d.Policy,
             Gear = _standingGear ?? d.Gear,
             Infield = _standingInfield ?? d.Infield,
             Outfield = _standingOutfield ?? d.Outfield,
+            BuntShift = _standingBuntShift ?? d.BuntShift,
         };
     }
 
@@ -1348,9 +1368,13 @@ public sealed class TeamState
 
     /// <summary>球数を加算。staminaWeight はギア「飛ばす/流す」の消耗倍率（既定1.0＝Normal）。</summary>
     public void AddPitches(int pitches, double staminaWeight = 1.0)
+        => AddPitchesWithFatigue(pitches, pitches * staminaWeight);
+
+    /// <summary>球数と、ギアの消耗を掛けた球数を別々に加算する（打席の途中でギアが変わったとき。issue #2461）。</summary>
+    public void AddPitchesWithFatigue(int pitches, double fatiguePitches)
     {
         PitchesThrown += pitches;
-        FatiguePitches += pitches * staminaWeight;
+        FatiguePitches += fatiguePitches;
     }
 
     // ===== 球数制限（設計書05 §1.3, 現代ルール。既定は上限なしで無効） =====
