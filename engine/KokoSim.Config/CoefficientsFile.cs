@@ -4255,6 +4255,7 @@ public static class CoefficientsLoader
         private static readonly StartStrengthCoefficients D = new();
         public int SmallPrefectureMaxSchools { get; set; } = D.SmallPrefectureMaxSchools;
         public int LargePrefectureMinSchools { get; set; } = D.LargePrefectureMinSchools;
+        public int HokkaidoRegionSize { get; set; } = D.HokkaidoRegionSize;
         public double MiddleTalentCenterSmall { get; set; } = D.MiddleTalentCenterSmall;
         public double MiddleTalentCenterMedium { get; set; } = D.MiddleTalentCenterMedium;
         public double MiddleTalentCenterLarge { get; set; } = D.MiddleTalentCenterLarge;
@@ -4268,6 +4269,7 @@ public static class CoefficientsLoader
         {
             SmallPrefectureMaxSchools = SmallPrefectureMaxSchools,
             LargePrefectureMinSchools = LargePrefectureMinSchools,
+            HokkaidoRegionSize = HokkaidoRegionSize,
             MiddleTalentCenterSmall = MiddleTalentCenterSmall,
             MiddleTalentCenterMedium = MiddleTalentCenterMedium,
             MiddleTalentCenterLarge = MiddleTalentCenterLarge,

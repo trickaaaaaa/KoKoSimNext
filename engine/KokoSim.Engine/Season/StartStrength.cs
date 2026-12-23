@@ -22,8 +22,8 @@ public enum StartStrength
 /// <para>才能中心は、1年目の夏の県大会（ノーシード・春は出ない）で狙いどおり勝ち上がるように、<b>県の大きさ
 /// （夏の区画の出場校数）の3段</b>で決める（issue #2298・#2365）。同じ強さでも、学校の少ない県（5〜6回戦）と
 /// 多い県（8回戦）では8強・優勝に要る勝ち数が違い、一律の値だと小さい県で強すぎ・大きい県で弱すぎになるため。
-/// 北海道・東京は夏が2区画なので、県全体でなく自校の区画の校数で段を引く（北海道は北105・南104＝中。
-/// 実測は同じ校数の他県より約20pt厳しく、大の値に近い＝issue #2365 の測定）。
+/// 北海道・東京は夏が2区画なので、県全体でなく自校の区画の校数で段を引く（東京は東西とも大）。
+/// 北海道は実ゲームの区画が北78・南131で校数どおりだと南だけ大になるため、校数でなく区画で南北とも「中」に固定する（issue #2601）。
 /// 才能中心は総合力の上限90に張り付く人数が3人までになるよう抑える（それ以上上げても夏の総合は+2ほどしか動かない）。
 /// 大きい県の強豪は1年生10人では狙いに届かない（8強3割台・優勝5%前後が天井）ことを受け入れる。</para>
 ///
@@ -39,6 +39,12 @@ public sealed record StartStrengthCoefficients
 
     /// <summary>「学校の多い県」の下限（大会の出場校数・自校を含む）。これ以上が大きい県。</summary>
     public int LargePrefectureMinSchools { get; init; } = 120;
+
+    /// <summary>
+    /// 北海道（北北海道・南北海道とも）の段を校数に関わらず固定する（0=小・1=中・2=大・負＝固定しない・issue #2601）。
+    /// 実ゲームの区画は北78・南131で、校数どおりだと南だけ大になる。オーナー決定（#2365・#2601）は南北とも「中」。
+    /// </summary>
+    public int HokkaidoRegionSize { get; init; } = 1;
 
     /// <summary>中堅の才能中心：小さい県（夏の県大会 8強 約5割）。</summary>
     public double MiddleTalentCenterSmall { get; init; } = 72.0;
@@ -78,8 +84,17 @@ public static class StartStrengths
             : PrefectureSize.Medium;
 
     /// <summary>
+    /// 自校の区画の段。北海道は校数でなく <see cref="StartStrengthCoefficients.HokkaidoRegionSize"/> で固定（南北とも中・issue #2601）、
+    /// 他の県は <see cref="SummerFieldSize"/> を <see cref="SizeOf"/> で引く。
+    /// </summary>
+    public static PrefectureSize SizeFor(Nation.Nation nation, int prefectureId, int? districtId, StartStrengthCoefficients c)
+        => prefectureId == Nation.SummerRegions.HokkaidoId && c.HokkaidoRegionSize is >= 0 and <= 2
+            ? (PrefectureSize)c.HokkaidoRegionSize
+            : SizeOf(SummerFieldSize(nation, prefectureId, districtId), c);
+
+    /// <summary>
     /// 自校が出る夏の大会の出場校数（自校を含む）。北海道・東京は夏が2区画なので県全体でなく自校の区画の校数
-    /// （北海道は北105・南104＝中・東京は東西とも大。issue #2365）。他の県は県内の全校。
+    /// （東京は東西とも大。北海道は校数でなく <see cref="StartStrengthCoefficients.HokkaidoRegionSize"/> で南北とも中に固定・issue #2365／#2601）。他の県は県内の全校。
     /// </summary>
     public static int SummerFieldSize(Nation.Nation nation, int prefectureId, int? districtId)
     {
@@ -92,8 +107,11 @@ public static class StartStrengths
     /// 中堅・強豪は県の大きさで変わる（<paramref name="schoolCount"/>＝夏の区画の出場校数・自校を含む）。
     /// </summary>
     public static double? TalentCenter(StartStrength strength, StartStrengthCoefficients c, int schoolCount)
+        => TalentCenter(strength, c, SizeOf(schoolCount, c));
+
+    /// <summary>段（<see cref="PrefectureSize"/>）から才能中心を引く（<see cref="SizeFor"/> の結果を渡す）。</summary>
+    public static double? TalentCenter(StartStrength strength, StartStrengthCoefficients c, PrefectureSize size)
     {
-        var size = SizeOf(schoolCount, c);
         return strength switch
         {
             StartStrength.Middle => size switch
