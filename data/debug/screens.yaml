@@ -3644,3 +3644,21 @@ screens:
       - show: HomeDashboard
       - wait: 8
       - shot: 02-week4
+
+  - id: player-analytics-advance-2580
+    name: "選手分析のトップバー「今週を進める」が週を進める（#2580）。押す前後のカレンダーを読む"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - read: =GameSession.Current.Calendar.Week
+      - shot: 01-before
+      - click: advance
+      - wait: 30
+      - read: =GameSession.Current.Calendar.Week
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - shot: 02-after
