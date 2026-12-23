@@ -1403,11 +1403,12 @@ public sealed class TeamState
     public bool HasWeeklyPitchRoom(Player pitcher) => WeeklyPitchesFor(pitcher) < _weeklyPitchLimit;
 
     /// <summary>
-    /// 手動の継投で sub を指名してよいか。上限に達した控えは指名できない（issue #2476）。
-    /// ただし控え全員が上限に達しているときは試合を止めないため、誰でも指名できる。
+    /// 手動の継投で sub を投手に指名してよいか（オーナー決定 2026-12-23・issue #2476）。週の上限に達した選手は、控えでも
+    /// 守備に就いている選手でも指名できない。ただし候補（<see cref="ReliefRankingCandidates"/>＝控え全員＋在フィールドの野手）が
+    /// 全員上限に達しているときだけは、試合を止めないため誰でも指名できる。
     /// </summary>
-    public bool MayNominateReserveAsPitcher(Player sub)
-        => HasWeeklyPitchRoom(sub) || !_reserves.Any(HasWeeklyPitchRoom);
+    public bool MayNominateAsPitcher(Player sub)
+        => HasWeeklyPitchRoom(sub) || !ReliefRankingCandidates.Any(HasWeeklyPitchRoom);
 
     /// <summary>現投手が球数上限に達したか（達したら次打者は投げられない＝継投必須）。</summary>
     public bool CurrentPitcherAtWeeklyLimit() => WeeklyPitchesFor(CurrentPitcher) >= _weeklyPitchLimit;

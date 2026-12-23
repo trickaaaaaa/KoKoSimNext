@@ -31,8 +31,9 @@ public static class MatchReplayVersion
     /// 固定の試合は AI 同士なので、<b>プレイヤーの指示の効き方だけを変えたとき</b>は指紋に出ない＝そのときも +1 する。
     /// 2: 守備の構えの札が疲労・本塁の判定・盗塁・相手AIの読みへ届くようにした（issue #2461 #2462 #2465）。
     /// 3: 守る位置が変わった自校の選手の守備力を、就いた位置の適性で作り直すようにした（issue #2463 #2474）。
+    /// 4: 週の球数上限に達した投手を継投で選ばない・選べないようにした（固定の試合は上限なし＝指紋に出ない。issue #2476）。
     /// </summary>
-    public const int Schema = 3;
+    public const int Schema = 4;
 
     private static readonly Lazy<string> Probe = new(Compute, LazyThreadSafetyMode.ExecutionAndPublication);
 

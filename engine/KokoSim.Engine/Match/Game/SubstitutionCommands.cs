@@ -15,6 +15,11 @@ namespace KokoSim.Engine.Match.Game;
 /// 控え野手＝<see cref="TeamState.Reserves"/>、投手交代の候補＝<see cref="TeamState.AvailablePitcherCandidates"/>
 /// （控え全員）、打順スロット＝0-8、塁＝0(一塁)/1(二塁)/2(三塁)。
 /// 乱数は一切消費しない（交代は決定的操作）。
+///
+/// プレイヤーが投手を指名する入口（<see cref="ChangePitcher"/>／<see cref="Relieve"/>／<see cref="SwapPitcherWithFielder"/>／
+/// <see cref="ConvertRelief"/>／<see cref="PromoteDhToMound"/>）は、週の球数上限に達した選手の指名をここで断る
+/// （<see cref="TeamState.MayNominateAsPitcher"/>・issue #2476）。AI の継投は <see cref="TeamState"/> を直接呼び、
+/// 人選の段階で外している（<see cref="TeamState.ReliefCandidatesForAi"/>）＝ここの判定は AI の試合に影響しない。
 /// </summary>
 internal static class SubstitutionCommands
 {
@@ -103,9 +108,8 @@ internal static class SubstitutionCommands
         var team = p.OffenseOf(teamIsAway);
         var candidates = team.AvailablePitcherCandidates;
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
-        // 週の球数上限に達した控えは指名できない（全員が達していれば試合を止めないため通す・issue #2476）。
-        if (!team.MayNominateReserveAsPitcher(candidates[candidateIndex]) || !team.ChangePitcherTo(candidates[candidateIndex]))
-            return false;
+        if (!team.MayNominateAsPitcher(candidates[candidateIndex])) return false;   // 週の球数上限（issue #2476）
+        if (!team.ChangePitcherTo(candidates[candidateIndex])) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
         p.RecordPitchingChange(team, isTop: !teamIsAway);
         return true;
@@ -128,6 +132,7 @@ internal static class SubstitutionCommands
     public static bool PromoteDhToMound(GameProgress p, bool teamIsAway, Field.FieldPosition? starterTo = null)
     {
         var team = p.OffenseOf(teamIsAway);
+        if (team.UsesDh && !team.MayNominateAsPitcher(team.CurrentLineup[team.DhSlot])) return false;   // 週の球数上限（issue #2476）
         if (!team.PromoteDhToMound(starterTo)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
         p.RecordPitchingChange(team, isTop: !teamIsAway);
@@ -151,6 +156,7 @@ internal static class SubstitutionCommands
         var team = p.OffenseOf(teamIsAway);
         var candidates = team.AvailablePitcherCandidates;
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
+        if (!team.MayNominateAsPitcher(candidates[candidateIndex])) return false;   // 週の球数上限（issue #2476）
         team.NoteInning(p.Inning);
         if (!team.ConvertPitcherAndRelieve(pos, candidates[candidateIndex])) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
@@ -169,6 +175,7 @@ internal static class SubstitutionCommands
         var team = p.OffenseOf(teamIsAway);
         var candidates = team.ReliefRankingCandidates;
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
+        if (!team.MayNominateAsPitcher(candidates[candidateIndex])) return false;   // 週の球数上限（issue #2476）
         team.NoteInning(p.Inning);
         if (!team.RelieveWith(candidates[candidateIndex], p.Ctx.ReliefBackfill)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
@@ -188,6 +195,7 @@ internal static class SubstitutionCommands
         var team = p.OffenseOf(teamIsAway);
         var candidates = team.ReliefRankingCandidates;
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
+        if (!team.MayNominateAsPitcher(candidates[candidateIndex])) return false;   // 週の球数上限（issue #2476）
         team.NoteInning(p.Inning);
         if (!team.RelieveWith(candidates[candidateIndex], p.Ctx.ReliefBackfill, allowBenchBackfill: false, starterToField: starterToField)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
