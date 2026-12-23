@@ -18,6 +18,9 @@ public static class PriorWeekPitchLookup
     /// <summary>
     /// 1チームぶんのロスターを台帳で引く。ledger が null なら空辞書を返す
     /// （＝持ち越しなし＝単一試合では上限に届かない＝従来挙動と完全一致）。
+    /// <para><paramref name="windowDays"/> は<b>当日を含む日数</b>（ModernRules の7をそのまま渡す）。
+    /// 台帳の <see cref="TournamentPitchLedger.PitchesWithin"/> は当日を含まない窓なので、
+    /// ここで前 <c>windowDays-1</c> 日（前6日）に直して渡す＝前6日＋当日（試合内）で7日間（issue #2488）。</para>
     /// </summary>
     public static Dictionary<Player, int> BuildFor(
         IEnumerable<Player> roster, System.Func<Player, PitcherLedgerKey> keyOf,
@@ -28,7 +31,7 @@ public static class PriorWeekPitchLookup
 
         foreach (var player in roster)
         {
-            var pitches = ledger.PitchesWithin(keyOf(player), matchDay, windowDays);
+            var pitches = ledger.PitchesWithin(keyOf(player), matchDay, System.Math.Max(0, windowDays - 1));
             if (pitches > 0) map[player] = pitches;
         }
         return map;
