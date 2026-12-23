@@ -1,0 +1,105 @@
+using System.Collections.Generic;
+using System.Linq;
+using KokoSim.Engine.Core;
+using KokoSim.Engine.Nation;
+using KokoSim.Engine.Nation.Tournaments;
+using KokoSim.Engine.Players;
+using KokoSim.Engine.Saves;
+using KokoSim.Engine.Season;
+using KokoSim.Unity.Home;
+using KokoSim.Unity.Shell;
+using NUnit.Framework;
+
+namespace KokoSim.EditorTests
+{
+    /// <summary>
+    /// 大会を7日未満で負けても、暦が進んだ週数だけ練習・怪我の回復が回る（issue #2504）。直す前は1〜6日で負けると
+    /// 暦だけ1週進み、故障者の残り週が減らなかった。続く大会が無い春季地区大会で確かめる（後始末が次の大会へ連鎖しない）。
+    /// </summary>
+    public class EarlyLossPracticeWeekTests
+    {
+        private const int InjuryWeeks = 20;   // 3週ぶん減っても段階が変わらない長さ
+
+        [SetUp]
+        public void NewGame()
+        {
+            SaveGameIO.ResetForNewGame();
+            EventService.Clear();
+            GameClock.Restore(new SaveState
+            {
+                Week = TournamentDate.OpeningWeek(TournamentEntry.Schedule, new SeasonCalendar(), TournamentKind.SpringRegional),
+                YearIndex = 1,
+            });
+        }
+
+        [TearDown]
+        public void Cleanup() { EventService.Clear(); SaveGameIO.ResetForNewGame(); }
+
+        private static void EnterTournament()
+        {
+            var manager = NationService.ManagerSchool();
+            var field = new List<School> { manager };
+            field.AddRange(NationService.PrefectureSchools.Where(s => s.Id != manager.Id).Take(7));
+            var runner = new TournamentRunner(field, manager, new NationCoefficients(), new Xoshiro256Random(42),
+                TournamentEntry.Schedule, "春季地区大会");
+            GameSession.Current.EnterTournament(TournamentKind.SpringRegional, "春季地区大会", runner, field);
+        }
+
+        /// <summary>この日に負けた状態にする（GameSession.ExitTournamentIfFinished が残すのと同じ控え）。</summary>
+        private static void LoseToday()
+        {
+            var gs = GameSession.Current;
+            Set(gs, "PendingTournamentWrapUp",
+                new TournamentWrapUp(gs.Title, gs.TournamentDay, false, gs.Kind) { LastDay = gs.TournamentDay });
+            Set(gs, "Mode", GameMode.Normal);
+            Set(gs, "Runner", null);
+        }
+
+        private static void Set(GameSession gs, string property, object value)
+            => typeof(GameSession).GetProperty(property).GetSetMethod(true).Invoke(gs, new[] { value });
+
+        [TestCase(1)]
+        [TestCase(3)]
+        [TestCase(6)]
+        [TestCase(7)]
+        [TestCase(10)]
+        [TestCase(14)]
+        public void InjuredPlayer_RecoversOneWeek_PerAdvancedWeek(int lostOnDay)
+        {
+            var injured = RosterService.Active.First(p => p.Grade <= 2);
+            injured.Injury = InjurySeverity.Severe;
+            injured.InjuryWeeksRemaining = InjuryWeeks;
+            var startWeek = GameClock.Week;
+            EnterTournament();
+
+            for (var d = 0; d < lostOnDay; d++) HomeState.Current.AdvanceDay();
+            Assert.AreEqual(lostOnDay, GameSession.Current.TournamentDay);
+            Assert.AreEqual(startWeek, GameClock.Week, "大会中は週が進まない");
+            LoseToday();
+            HomeState.Current.DismissResult();
+
+            var advanced = GameClock.Week - startWeek;
+            Assert.GreaterOrEqual(advanced, 1, "大会明けに暦が進んでいない");
+            Assert.AreEqual(advanced, InjuryWeeks - injured.InjuryWeeksRemaining, "暦が進んだ週数と、怪我が回復した週数がずれている");
+        }
+
+        /// <summary>報告の症状そのもの: 3日目に負けると暦は1週進み、故障者の残り週も1減る。</summary>
+        [Test]
+        public void LosingOnDayThree_TakesExactlyOneWeekOffTheInjury()
+        {
+            var injured = RosterService.Active.First(p => p.Grade <= 2);
+            injured.Injury = InjurySeverity.Severe;
+            injured.InjuryWeeksRemaining = InjuryWeeks;
+            var startWeek = GameClock.Week;
+            EnterTournament();
+
+            for (var d = 0; d < 3; d++) HomeState.Current.AdvanceDay();
+            Assert.AreEqual(InjuryWeeks, injured.InjuryWeeksRemaining, "大会中の3日間では練習週は回らない");
+            LoseToday();
+            HomeState.Current.DismissResult();
+
+            Assert.AreEqual(startWeek + 1, GameClock.Week);
+            Assert.AreEqual(InjuryWeeks - 1, injured.InjuryWeeksRemaining);
+        }
+    }
+}
