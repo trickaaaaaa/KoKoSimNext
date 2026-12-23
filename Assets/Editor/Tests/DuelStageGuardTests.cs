@@ -879,6 +879,18 @@ namespace KokoSim.EditorTests
             Assert.That(rig.StrikeZoneWanted, Is.True, "守備ビューを抜けてもゾーンの枠が戻らない");
         }
 
+        [Test]
+        public void StrikeZone_IsNotDrawnWhileTheCameraIsReframed_AndComesBackAfterwards()
+        {
+            var rig = Rig;
+            Assert.That(rig.StrikeZoneWanted, Is.True, "前提: 対決ビューでゾーンの枠が出ない（検査が空振りしている）");
+            // 攻撃伝令・打球の無いサヨナラはどちらも FramePreview（寄り枠）でカメラを組み替える（#2590）
+            rig.FramePreview(new Vector3(0f, 3f, -6f), new Vector3(0f, 1f, 0f), 6f);
+            Assert.That(rig.StrikeZoneWanted, Is.False, "カメラを組み替えた場面でもゾーンの枠が描かれる");
+            rig.ClearPreviewFrame();
+            Assert.That(rig.StrikeZoneWanted, Is.True, "寄り枠を解いてもゾーンの枠が戻らない");
+        }
+
         // ---- 外野手が走りながら掬った後の送球（issue #1552） ----
 
         /// <summary>
