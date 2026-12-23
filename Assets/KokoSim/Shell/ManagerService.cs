@@ -202,11 +202,13 @@ namespace KokoSim.Unity.Shell
         /// <see cref="ApplyYearlyGrowth"/> が畳み込んで消費する。自校が居ない大会は何も積まない。乱数を引かない。
         /// <para>強さを試合時点で固定するのは、実ゲームの自校の強さがロスター由来で季節ごとに動くため
         /// （夏は3年生込み・3月は新チーム）。年度末の1値で評価すると「格上に勝った」が誇張される。</para>
+        /// <para><paramref name="selfStrength"/> は試合をした時点の自校の強さ。null なら今の強さ。</para>
         /// </summary>
-        public static void RecordTournamentUpsets(IReadOnlyList<BracketMatch> matches)
+        public static void RecordTournamentUpsets(IReadOnlyList<BracketMatch> matches, double? selfStrength = null)
         {
             if (matches == null) return;
-            var self = NationService.ManagerSchool().Strength;
+            // 畳み込みが引退の後ろにずれる経路（issue #2487）は、敗退時点の強さを控えて渡される。
+            var self = selfStrength ?? NationService.ManagerSchool().Strength;
             foreach (var m in matches)
             {
                 if (!m.ManagerInvolved) continue;
