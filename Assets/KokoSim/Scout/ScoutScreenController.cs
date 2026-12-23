@@ -45,7 +45,7 @@ namespace KokoSim.Unity.Scout
             if (contract != null) contract.clicked += () => ScoutService.RaiseContractFromScreen();
 
             // 節目の会話（候補リスト到着・念押し）から来たときは候補のタブから始める（issue #1035）。
-            // 候補リストを待っている時期（夏〜第24週）に自分で開いたときも同じ＝「リストは10月に届く」を
+            // 候補リストを待っている時期（夏〜第24週）に自分で開いたときも同じ＝「リストは秋口に届く」を
             // 最初に見せる（issue #1064）。
             var landOnCandidates = ScoutService.TakeLandOnCandidates();
             if (landOnCandidates || ScoutService.AwaitingList) _state.Tab = ScoutTab.Candidates;

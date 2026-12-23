@@ -233,7 +233,7 @@ namespace KokoSim.Unity.Scout
                 v.EmptyText = ScoutService.AwaitingList
                     ? "候補リストは" + ListMonthWord() + "（第" + _calendar.RecruitListWeek + "週）に届く（あと "
                       + WeeksUntilCandidates() + " 週）。\n探す分野: " + ScoutPitch.FieldLabel(ScoutService.SelectedField)
-                    : "スカウト候補は秋（10月）に届く（あと " + WeeksUntilCandidates() + " 週）。\n"
+                    : "スカウト候補は" + ListMonthWord() + "（第" + _calendar.RecruitListWeek + "週）に届く（あと " + WeeksUntilCandidates() + " 週）。\n"
                       + "届いたら訪問を重ね、気に入った候補を口説く。";
                 return v;
             }
