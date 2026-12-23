@@ -49,13 +49,29 @@
 #   FOREGROUND=1 bash tools/overnight-agent.sh         # 前面実行（デバッグ用）
 #
 # 既定ではターミナルから切り離して起動する（nohup）。進捗: tail -f out/overnight/current.log
-# 止める: kill $(cat out/overnight/current.pid) / 途中停止: touch out/overnight/STOP
+# 止め方は2つ:
+#   touch out/overnight/STOP                 # いまの issue を最後まで処理してから止まる（マージもする）
+#   kill $(cat out/overnight/current.pid)    # すぐ止まる。ワーカーと実行中の claude も止め、以後はマージしない。
+#                                            # 作業中だった分は worktree に残し、次のランが退避して続きから始める
+# 前のランがまだ動いている間は起動しない（同じ worktree を2つのランが触らないように・issue #2707）。
 # 朝の結果: out/overnight/<日時>/SUMMARY.md
 set -u
 
 export PATH="$HOME/.local/bin:/usr/local/share/dotnet:$PATH"
 
 SELF_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+. "$SELF_DIR/tools/overnight-lib.sh"
+
+# 前のランの本体かワーカーが残っていれば起動しない。見るのは人が起動した最初の1回だけ（下の再実行では見ない）
+if [ -z "${OVERNIGHT_DETACHED:-}${OVERNIGHT_CAFFEINATED:-}${DRY_RUN:-}" ]; then
+  alive="$(running_overnight_pids "$SELF_DIR/out/overnight")"
+  if [ -n "$alive" ]; then
+    echo "前の夜間エージェントがまだ動いています (PID ${alive})。起動しません。" >&2
+    echo "  すぐ止める:  kill ${alive}" >&2
+    echo "  いまの issue が終わったら止める:  touch out/overnight/STOP" >&2
+    exit 1
+  fi
+fi
 
 # ターミナルから切り離して再実行（閉じても SIGHUP で死なないように）
 if [ -z "${OVERNIGHT_DETACHED:-}" ] && [ -z "${DRY_RUN:-}" ] && [ -z "${FOREGROUND:-}" ]; then
@@ -68,8 +84,8 @@ if [ -z "${OVERNIGHT_DETACHED:-}" ] && [ -z "${DRY_RUN:-}" ] && [ -z "${FOREGROU
   echo "このターミナルは閉じて大丈夫です。Mac は電源接続・蓋は開けたままで。"
   echo ""
   echo "  進捗を見る:  tail -f out/overnight/current.log"
-  echo "  止める:      kill \$(cat out/overnight/current.pid)"
-  echo "  途中停止:    touch out/overnight/STOP"
+  echo "  すぐ止める:  kill \$(cat out/overnight/current.pid)   （作業中の分は worktree に残る）"
+  echo "  区切りで止める:  touch out/overnight/STOP   （いまの issue を終えてから止まる）"
   echo "  朝の結果:    out/overnight/<日時>/SUMMARY.md"
   exit 0
 fi
@@ -91,7 +107,7 @@ PROMPT_TEMPLATE="$REPO_DIR/tools/overnight-prompt.template.md"
 OWNER="trickaaaaaa"                                  # この人の issue・文章・PR だけを扱う（tools/owner-issue-text.py と同じ）
 OWNER_TEXT="$REPO_DIR/tools/owner-issue-text.py"
 VERIFY_DIR="${VERIFY_DIR:-${REPO_DIR}-verify}"       # 検証専用チェックアウト
-DOTNET="/usr/local/share/dotnet/dotnet"
+DOTNET="${DOTNET:-/usr/local/share/dotnet/dotnet}"
 # 生成物（DLL / Resources/KokoSimData 複製）の pathspec。Git 管理外（.gitignore 済み・issue #785）だが、
 # `git add -f` 等で紛れ込んだ場合に備えて WIP 自動退避から除外し、マージ工程で追跡から外す。
 GEN_FILES="Assets/Plugins/KokoSim/KokoSim.Engine.dll :(glob)Assets/Resources/KokoSimData/**/*.yaml Assets/Resources/KokoSimData/_index.txt"
@@ -164,6 +180,9 @@ if [ -n "${DRY_RUN:-}" ]; then
 fi
 
 mkdir -p "$LOG_DIR" "$WT_ROOT"
+PID_FILE="$REPO_DIR/out/overnight/current.pid"          # 本体
+WORKERS_FILE="$REPO_DIR/out/overnight/current.workers"  # ワーカー（二重起動の確認に使う）
+echo "$$" > "$PID_FILE"; : > "$WORKERS_FILE"
 SUMMARY="$LOG_DIR/SUMMARY.md"
 SYS_NOTES="$LOG_DIR/summary-sys.md"
 : > "$SYS_NOTES"
@@ -222,13 +241,12 @@ count_now() { cat "$COUNTER"; }
 # 再実行は最大 CI_RERUN_WAIT 秒待つ。2回目も赤なら本物の赤として真を返す。
 CI_RERUN_WAIT="${CI_RERUN_WAIT:-1500}"
 main_ci_failing() {
-  local row id c attempt
-  # 完了済みの最新1件を見る（issue #1255）。以前は最新1件を取ってから completed で絞っていたので、
-  # 最新が実行中だと「赤ではない」になり、直前の赤を見逃していた。
-  row="$(gh run list --branch main --workflow engine-ci --limit 20 --json databaseId,status,conclusion,attempt \
-        --jq '[.[] | select(.status=="completed")][0] | select(. != null) | "\(.databaseId) \(.conclusion) \(.attempt)"' 2>/dev/null)"
-  id="${row%% *}"; c="$(echo "$row" | awk '{print $2}')"; attempt="$(echo "$row" | awk '{print $3}')"
-  [ "$c" = "failure" ] || return 1
+  local row id attempt
+  # どの実行を見るかは main_ci_red（tools/overnight-lib.sh）が決める: 打ち切られた実行は飛ばす・
+  # 毎日の全 Heavy の赤は、全 Heavy が緑になるまで赤のまま（issue #1255・#2710）
+  row="$(gh run list --branch main --workflow engine-ci --limit 60 \
+        --json databaseId,status,conclusion,attempt,event 2>/dev/null | main_ci_red)" || return 1
+  id="${row%% *}"; attempt="${row#* }"
   if [ "${attempt:-1}" -le 1 ] && gh run rerun "$id" --failed >/dev/null 2>&1; then
     echo "main CI が赤（run ${id}）。落ちたジョブを1回だけ再実行して確かめる…"
     local waited=0 st
@@ -551,20 +569,8 @@ review_pr() { # $1=num $2=pr $3=wt $4=log
 # ここで巻き込むと退避 PR に生成物が混ざる）。PR が既にある場合は呼ばない
 # （merge_sequence が別途 reset --hard するため）。
 auto_wip_commit() { # $1=wt $2=log $3=num
-  local wt="$1" log="$2" num="$3" f
-  [ -d "$wt" ] || return
-  local excludes=()
-  # ":(glob)x" は ":(exclude,glob)x" へ組み直す（":(exclude):(glob)x" は不正な pathspec で
-  # status ごと失敗し、WIP 退避が黙って空振りする）
-  for f in $GEN_FILES; do
-    case "$f" in
-      ":(glob)"*) excludes+=(":(exclude,glob)${f#:(glob)}") ;;
-      *)          excludes+=(":(exclude)$f") ;;
-    esac
-  done
-  [ -z "$(git -C "$wt" status --porcelain -- . "${excludes[@]}" 2>/dev/null)" ] && return
-  git -C "$wt" add -A -- . "${excludes[@]}" >>"$log" 2>&1
-  if git -C "$wt" commit -q -m "$(printf '[WIP] auto-evacuate uncommitted changes at session end\n\nCo-Authored-By: Claude <noreply@anthropic.com>')" >>"$log" 2>&1; then
+  local wt="$1" log="$2" num="$3"
+  if commit_leftovers "$wt" "$log" "[WIP] auto-evacuate uncommitted changes at session end"; then
     note "- 💾 #$num 未コミットの変更を自動 WIP コミットした（下の退避へ）"
   fi
 }
@@ -580,14 +586,15 @@ set_aside_previous_branch() { # $1=num $2=branch
   if [ -n "$(git -C "$REPO_DIR" ls-remote origin "refs/heads/$prev" 2>/dev/null)" ]; then
     prev="${branch}-prev-$(date +%Y%m%d%H%M%S)"
   fi
-  if ! git -C "$REPO_DIR" push -q origin "$sha:refs/heads/$prev" >/dev/null 2>&1; then
+  # 退避の push は検査のフックを通さない（コンパイルの通らない途中の作業ほど、ここで止まって失われる・issue #2708）
+  if ! git -C "$REPO_DIR" push --no-verify -q origin "$sha:refs/heads/$prev" >/dev/null 2>&1; then
     echo "FAILED"; return 0
   fi
   pr="$(owner_pr "$branch" open)"
   if [ -n "$pr" ]; then
     gh pr close "$pr" --comment "自動: 夜間エージェントが続きから着手するため閉じる。作業はブランチ \`${prev}\`（${sha}）に残した。" >/dev/null 2>&1 || true
   fi
-  if ! git -C "$REPO_DIR" push -q origin --delete "$branch" >/dev/null 2>&1; then
+  if ! git -C "$REPO_DIR" push --no-verify -q origin --delete "$branch" >/dev/null 2>&1; then
     echo "FAILED"; return 0
   fi
   local from="前回の作業"
@@ -606,7 +613,7 @@ process_issue() { # $1=num $2=title
   local c; c="$(bump_and_mark "$num")"
   if [ "$MAX_ISSUES" -gt 0 ] && [ "$c" -gt "$MAX_ISSUES" ]; then return; fi
 
-  local branch="issue/${num}-agent"
+  local branch="issue/${num}-agent" log
 
   # モデル選択
   local issue_model="$MODEL"
@@ -630,8 +637,17 @@ process_issue() { # $1=num $2=title
   # 以前のように「open PR があるからスキップ」すると判断待ちが解けた issue を毎回取りこぼす。
   # 作業は消さない（退避ブランチに残す）。新しいセッションは main から切った同名ブランチで始め、
   # 退避ブランチを取り込んで続ける＝push が non-fast-forward で弾かれない（--force は禁止のまま）。
-  local resume_note=""
+  local wt="$WT_ROOT/issue-$num" base_sha
+  log="$LOG_DIR/issue-$num.log"; : > "$log"
+  local resume_note="" left_prev
   lock "$REPO_LOCK"
+  # 先に手元の残り（前回のランが途中で切れた worktree・push していないブランチ）を片付ける。作業が残っていれば
+  # 退避ブランチへ push してから消し、退避できない・別のブランチの手作業なら消さずに見送る（issue #2708）
+  if ! left_prev="$(clear_local_leftovers "$REPO_DIR" "$wt" "$branch" "$log")"; then
+    unlock "$REPO_LOCK"
+    note "- 🔴 #$num $title — 手元に残っている作業を片付けられないため着手しない: ${left_prev}"
+    return
+  fi
   resume_note="$(set_aside_previous_branch "$num" "$branch")"
   unlock "$REPO_LOCK"
   if [ "$resume_note" = "FAILED" ]; then
@@ -639,9 +655,13 @@ process_issue() { # $1=num $2=title
     return
   fi
   [ -n "$resume_note" ] && note "- ♻️ #$num 前回の作業を退避して続きから着手（${resume_note%%|*}）"
+  if [ -n "$left_prev" ]; then
+    note "- ♻️ #$num 前回の中断で手元に残っていた作業を退避した（${left_prev}）"
+    local left_text="前回の中断で手元に残っていた作業がブランチ \`$left_prev\` にある（途中の状態・コンパイルが通らないことがある）。\`git fetch origin $left_prev\` して差分を読み、使える部分を取り込んで続きから仕上げる。"
+    if [ -n "$resume_note" ]; then resume_note="${resume_note} ${left_text}"; else resume_note="$left_prev||${left_text}"; fi
+  fi
 
   # worktree を最新 main の正確な tip から切る（ref 操作は REPO ロックで直列化）
-  local wt="$WT_ROOT/issue-$num" base_sha
   lock "$REPO_LOCK"
   if ! git -C "$REPO_DIR" fetch origin +refs/heads/main:refs/remotes/origin/main -q 2>/dev/null; then
     unlock "$REPO_LOCK"
@@ -649,8 +669,6 @@ process_issue() { # $1=num $2=title
     return
   fi
   base_sha="$(git -C "$REPO_DIR" rev-parse refs/remotes/origin/main)"
-  git -C "$REPO_DIR" worktree remove --force "$wt" 2>/dev/null || true
-  git -C "$REPO_DIR" branch -D "$branch" >/dev/null 2>&1 || true
   if ! git -C "$REPO_DIR" worktree add -q "$wt" -b "$branch" "$base_sha" 2>/dev/null; then
     unlock "$REPO_LOCK"
     note "- 🔴 #$num $title — worktree 作成に失敗"
@@ -658,8 +676,10 @@ process_issue() { # $1=num $2=title
   fi
   unlock "$REPO_LOCK"
 
+  CUR_NUM="$num"; CUR_WT="$wt"; CUR_LOG="$log"   # 止められたときに、どの作業を残したかを書く（on_worker_stop）
+
   # ── セッション実行（ロック外＝並列。PR 作成で終了。CI待ち/マージはしない設計） ──
-  local prompt log t_start
+  local prompt t_start
   prompt="$(sed -e "s/__ISSUE__/$num/g" -e "s#__VERIFY_DIR__#${VERIFY_DIR}#g" "$PROMPT_TEMPLATE")
 
 ## Issue の本文とコメント（所有者の書いたものだけ。取得時に絞ってある）
@@ -676,7 +696,6 @@ ${rest#*|}
 
 ${prev_text}"
   fi
-  log="$LOG_DIR/issue-$num.log"
   t_start="$(date +%s)"
 
   # exec で claude をサブシェルに置き換える＝$pid が「殻」ではなく claude 本体を指すようにする。
@@ -801,10 +820,10 @@ ${prev_text}"
     # 「保全した」と報告しながら誰も見ない場所に置くだけになるので open に限る。
     local existing; existing="$(owner_pr "$branch" open)"
     if [ -n "$existing" ]; then
-      git -C "$wt" push origin "$branch" >>"$log" 2>&1 \
+      git -C "$wt" push --no-verify origin "$branch" >>"$log" 2>&1 \
         && note "- 💾 #$num 作業は PR #${existing} に push 済みで保全（理由: ${why}）" \
         || note "- 🔴 #$num $title — 既存 PR #${existing} への push に失敗（${log}）"
-    elif git -C "$wt" push -u origin "$branch" >>"$log" 2>&1; then
+    elif git -C "$wt" push --no-verify -u origin "$branch" >>"$log" 2>&1; then
       ( cd "$wt" && gh pr create --draft --head "$branch" \
           --title "[退避] ${title}" \
           --body "夜間エージェントの作業を自動退避した draft PR（理由: ${why}）。
@@ -820,17 +839,74 @@ Refs #${num}" >/dev/null 2>&1 ) \
     unlock "$REPO_LOCK"
   fi
 
-  # 後片付け（worktree とローカルブランチ。リモートはマージ側に委ねる）
+  # 後片付け（worktree とローカルブランチ。リモートはマージ側に委ねる）。
+  # 退避の push が失敗した等で、どこにも残っていない作業があるなら消さずに場所を書く（issue #2708）。
+  # 次のランが clear_local_leftovers で退避し直す。
   lock "$REPO_LOCK"
-  git -C "$REPO_DIR" worktree remove --force "$wt" 2>/dev/null || true
-  git -C "$REPO_DIR" branch -D "$branch" >/dev/null 2>&1 || true
+  local why_left
+  if [ "$already_merged" = 0 ] && why_left="$(unsaved_work "$wt")"; then
+    note "- 📂 #$num $title — ${why_left}が残っているので worktree を消していない: ${wt}"
+  else
+    git -C "$REPO_DIR" worktree remove --force "$wt" 2>/dev/null || true
+    git -C "$REPO_DIR" branch -D "$branch" >/dev/null 2>&1 || true
+  fi
   unlock "$REPO_LOCK"
+  CUR_NUM=""; CUR_WT=""
+}
+
+# ── 停止の指示（kill）を受けたとき（issue #2707） ──
+CUR_NUM=""; CUR_WT=""; CUR_LOG=/dev/null
+drop_own_locks() {
+  local l
+  for l in "$REPO_LOCK" "$CTR_LOCK"; do
+    [ "$(cat "$l/owner" 2>/dev/null)" = "$MYPID" ] && rm -rf "$l"
+  done
+}
+# ワーカー: 実行中の git / gh の1手が終わったところでここへ来る（bash は手前のコマンドの終わりを待って trap を走らせる）。
+# claude と見張りを止め、作業中の分を worktree に残して抜ける。マージにも次の issue にも進まない。
+on_worker_stop() {
+  trap '' TERM INT HUP
+  stop_descendants "$MYPID"
+  if [ -n "$CUR_NUM" ] && [ -d "$CUR_WT" ]; then
+    # rebase の途中なら触らない（変更は worktree にそのまま残る）
+    [ -d "$(git -C "$CUR_WT" rev-parse --git-path rebase-merge 2>/dev/null)" ] \
+      || commit_leftovers "$CUR_WT" "$CUR_LOG" "[WIP] stopped by request" || true
+    note "- 🛑 #$CUR_NUM 停止の指示で中断した。作業は worktree に残っている: ${CUR_WT}（マージの途中だった場合は PR の状態も確認）"
+  fi
+  drop_own_locks
+  exit 143
+}
+# 本体: ワーカーへ伝え、claude・テスト・待ちなどは止める。git / gh だけは1手の終わりまで待つ。
+STOP_GRACE="${STOP_GRACE:-120}"
+on_main_stop() {
+  trap '' TERM INT HUP
+  touch "$HALT"
+  NOTE_TARGET="$SYS_NOTES"; note "- 🛑 停止の指示を受けた。以後はマージしない。"
+  local p waited=0 left
+  for p in ${pids:-}; do kill -TERM "$p" 2>/dev/null; done
+  for p in ${pids:-}; do stop_descendants "$p" keep-git; done
+  while :; do
+    left=""
+    for p in ${pids:-}; do kill -0 "$p" 2>/dev/null && left="$left $p"; done
+    [ -z "$left" ] && break
+    if [ "$waited" -ge "$STOP_GRACE" ]; then
+      for p in $left; do stop_descendants "$p"; kill -KILL "$p" 2>/dev/null; done
+      note "- 🔴 ${STOP_GRACE}秒待っても止まらないワーカーを強制的に止めた (PID${left})"
+      break
+    fi
+    sleep 1; waited=$((waited+1))
+  done
+  : > "$WORKERS_FILE"
+  write_summary
+  echo "停止した。サマリ: $SUMMARY"
+  exit 143
 }
 
 # ── ワーカー: 自分の割当ファイルを上から直列処理 ──
 run_worker() { # $1=worker番号 $2=割当ファイル
   local w="$1" list="$2"
   self_pid   # このワーカー（サブシェル）の PID をロックの持ち主として使う
+  trap on_worker_stop TERM INT HUP   # 本体の trap はサブシェルへ引き継がれないので、ここで置く
   # 追記のみ。ここで空にするとラウンド2以降が前のラウンドの結果を消す（2026-11-24 の夜に SUMMARY が空になった）。
   # 空にするのはラウンドループの前で1回だけ。
   NOTE_TARGET="$LOG_DIR/summary-w$w.md"
@@ -841,7 +917,33 @@ run_worker() { # $1=worker番号 $2=割当ファイル
   done < "$list"
 }
 
+# ── SUMMARY 組み立て（ヘッダ＋ワーカー別＋システム＋合計） ──
+write_summary() {
+  local w=0 total_min
+  {
+    echo "# 夜間エージェント実行結果 ($STAMP)"
+    echo ""
+    while [ "$w" -lt "$ISSUE_WORKERS" ]; do
+      if [ -s "$LOG_DIR/summary-w$w.md" ]; then
+        echo "## ワーカー $w"
+        cat "$LOG_DIR/summary-w$w.md"
+        echo ""
+      fi
+      w=$((w+1))
+    done
+    if [ -s "$SYS_NOTES" ]; then
+      echo "## システム"
+      cat "$SYS_NOTES"
+      echo ""
+    fi
+    total_min="$(( ($(date +%s) - RUN_START) / 60 ))"
+    echo "総所要時間: $(( total_min / 60 ))時間$(( total_min % 60 ))分（着手 $(count_now) 件・並列 ${ISSUE_WORKERS}）"
+  } > "$SUMMARY"
+}
+
 # ── ラウンドループ: 割当→並列実行→再取得（新着があれば続行） ──
+pids=""
+trap on_main_stop TERM INT HUP
 w=0; while [ "$w" -lt "$ISSUE_WORKERS" ]; do : > "$LOG_DIR/summary-w$w.md"; w=$((w+1)); done
 round=1
 while :; do
@@ -882,7 +984,9 @@ while :; do
     pids="$pids $!"
     w=$((w+1))
   done
+  echo "$pids" > "$WORKERS_FILE"
   for p in $pids; do wait "$p"; done
+  pids=""; : > "$WORKERS_FILE"
 
   # 保険: 1件も着手しないラウンドは、同じ割当で回し直しても進まない（上限・STOP 以外の理由でも空回りさせない）。
   if [ "$(count_now)" -eq "$round_start_count" ]; then
@@ -892,27 +996,7 @@ while :; do
   round=$((round + 1))
 done
 
-# ── SUMMARY 組み立て（ヘッダ＋ワーカー別＋システム＋合計） ──
-{
-  echo "# 夜間エージェント実行結果 ($STAMP)"
-  echo ""
-  w=0
-  while [ "$w" -lt "$ISSUE_WORKERS" ]; do
-    if [ -s "$LOG_DIR/summary-w$w.md" ]; then
-      echo "## ワーカー $w"
-      cat "$LOG_DIR/summary-w$w.md"
-      echo ""
-    fi
-    w=$((w+1))
-  done
-  if [ -s "$SYS_NOTES" ]; then
-    echo "## システム"
-    cat "$SYS_NOTES"
-    echo ""
-  fi
-  total_min="$(( ($(date +%s) - RUN_START) / 60 ))"
-  echo "総所要時間: $(( total_min / 60 ))時間$(( total_min % 60 ))分（着手 $(count_now) 件・並列 ${ISSUE_WORKERS}）"
-} > "$SUMMARY"
+write_summary
 
 # 昼の作業やサブエージェントが残した worktree のうち、PR がマージ済みで変更も使用中のプロセスも無いものを片付ける。
 # 夜間分は上で都度消しているので、ここで拾うのは主に .claude/worktrees/agent-* の残骸（1個約400MB）。

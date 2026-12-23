@@ -19,7 +19,7 @@
 #   日常ループが緑であることが前提（指紋が守られていると言えるのは日常ループが通ったときだけ）。
 #
 #   CI（engine-ci）もこの判定で Heavy を省く（issue #1867・2026-11-30）。PR と main への push では
-#   「要る」ときだけ回し、取りこぼしは main の毎日1回の全 Heavy（schedule）が拾う＝気づくのは最大1日遅れる。
+#   「要る」ときだけ回す（main への push の基準は「最後に緑だった実行」＝tools/ci-gate.sh・issue #2710）。取りこぼしは main の毎日1回の全 Heavy（schedule）が拾う＝気づくのは最大1日遅れる。
 #   判定を緩める（「不要」を増やす）変更は、CI の Heavy も同じだけ減らすことになる。
 set -uo pipefail
 BASE="${1:-origin/main}"

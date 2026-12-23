@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# engine-ci の gate（.github/workflows/ci.yml）: この実行で Heavy（統計回帰）を回すかを決める。
+# 出力: 理由を標準出力へ、結果を GITHUB_OUTPUT へ run=true / run=false で書く。
+# 判定の中身は tools/needs-heavy.sh が単一ソース。ここは「どこからの差分を見るか」だけを決める。
+#
+# 基準（どこからの差分か）:
+#   pull_request … PR の base
+#   push（main） … main で最後に緑になった実行のコミット（issue #2710）。直前の push を基準にすると、
+#                  Heavy の途中で次のマージに打ち切られた変更が、次の判定から抜ける（続けてマージすると、
+#                  係数を変えた変更の Heavy を一度も終えないまま緑になっていた）。緑の実行は、その前の緑からの差分を
+#                  見終わっている＝打ち切られた分・赤だった分は、緑になるまで次の実行の差分に入り続ける。
+#   それ以外（schedule / workflow_dispatch） … 判定せず常に全 Heavy
+# 基準を取れないときは「要る」に倒す。
+#
+# 環境変数: EVENT・PR_BASE・GH_TOKEN（push のとき gh で実行の一覧を読む。actions: read が要る）
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT="${GITHUB_OUTPUT:-/dev/null}"
+decide() { echo "run=$1" >> "$OUT"; exit 0; }
+
+# main で最後に緑になった実行のコミット。fork の PR のブランチ名が main のこともあるので、イベントで絞る
+last_green() {
+  gh run list --workflow engine-ci --branch main --status success --limit 50 --json headSha,event \
+    --jq '[.[] | select(.event=="push" or .event=="schedule" or .event=="workflow_dispatch")][0].headSha // empty' 2>/dev/null
+}
+
+case "${EVENT:-}" in
+  pull_request) base="${PR_BASE:-}"; what="PR の base" ;;
+  push)         base="$(last_green)"; what="main で最後に緑だった実行" ;;
+  *)            echo "Heavy 要: ${EVENT:-不明} は常に全 Heavy を回す"; decide true ;;
+esac
+if [ -z "$base" ] || [ -z "${base//0/}" ] || ! git -C "$ROOT" cat-file -e "${base}^{commit}" 2>/dev/null; then
+  echo "Heavy 要: 基準のコミットを取れない（${what}: ${base:-なし}）"; decide true
+fi
+echo "基準: ${what} ${base}"
+# CI の定義（シャードの分け方・Heavy の回し方）を変えたら、Heavy が実際に回るかを確かめる
+if git -C "$ROOT" diff --name-only "$base...HEAD" | grep -qxE '\.github/workflows/ci\.yml|tools/ci-gate\.sh'; then
+  echo "Heavy 要: CI の定義を変更"; decide true
+fi
+if bash "$ROOT/tools/needs-heavy.sh" "$base" "$ROOT" HEAD; then decide true; else decide false; fi

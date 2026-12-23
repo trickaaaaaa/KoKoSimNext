@@ -4,7 +4,9 @@ name: engine-ci
 #
 # ジョブ構成（PRのCIが12分かかっていた問題への対応 / issue #17, #23）:
 #   fast  … Category!=Heavy&Category!=Perf。日常ループ相当。数分で返るPRの主フィードバック
-#   gate  … この変更に Heavy が要るかを tools/needs-heavy.sh で判定する（issue #1867）
+#   gate  … この変更に Heavy が要るかを tools/ci-gate.sh（中身は tools/needs-heavy.sh）で判定する（issue #1867）。
+#           main への push では「最後に緑だった実行」からの差分を見る＝続けてマージして途中で打ち切られた
+#           変更も、次の判定に入る（issue #2710）
 #   heavy … Category=Heavy の統計回帰。fast と**並列**に走らせ、さらにシャードに分割する。
 #           PR と main への push では、gate が「要る」と判定したときだけ回す（不変条件#5
 #           「バランスに影響する変更後は統計回帰を必ず実行」を、needs-heavy の判定で満たす）。
@@ -35,6 +37,9 @@ on:
       - ".github/workflows/ci.yml"
       # fast ジョブが呼ぶシャード網羅の検査。これだけを直す PR でも CI を回す（issue #1232）
       - "tools/check-heavy-shards.sh"
+      # Heavy を回すかの判定
+      - "tools/ci-gate.sh"
+      - "tools/needs-heavy.sh"
   pull_request:
     paths:
       - "engine/**"
@@ -43,6 +48,9 @@ on:
       - ".github/workflows/ci.yml"
       # fast ジョブが呼ぶシャード網羅の検査。これだけを直す PR でも CI を回す（issue #1232）
       - "tools/check-heavy-shards.sh"
+      # Heavy を回すかの判定
+      - "tools/ci-gate.sh"
+      - "tools/needs-heavy.sh"
   workflow_dispatch:
   # 毎日1回、main の全 Heavy を回す（gate で省いた分の取りこぼしを拾う保険・issue #1867）。
   # 18:00 UTC＝03:00 JST。schedule は既定ブランチ（main）で走る
@@ -58,10 +66,14 @@ concurrency:
 
 jobs:
   # この変更に Heavy が要るかを判定する（issue #1867）。判定の中身は tools/needs-heavy.sh が単一ソース
-  # （手元・夜間エージェント・CI で同じ判定を使う）。差分を取れないときは「要る」に倒す
+  # （手元・夜間エージェント・CI で同じ判定を使う）。どこからの差分を見るかは tools/ci-gate.sh。
+  # 差分を取れないときは「要る」に倒す
   gate:
     name: gate (needs-heavy)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # 最後に緑だった実行を読む
     outputs:
       run: ${{ steps.judge.outputs.run }}
     steps:
@@ -74,26 +86,8 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: |
-          case "$EVENT" in
-            pull_request) base="$PR_BASE" ;;
-            push)         base="$PUSH_BEFORE" ;;
-            *)            echo "Heavy 要: ${EVENT} は常に全 Heavy を回す"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
-          esac
-          # 新しいブランチの最初の push（before が全0）や、履歴に無い基準は判定できない＝回す
-          if [ -z "$base" ] || [ -z "${base//0/}" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
-            echo "Heavy 要: 基準のコミットを取れない（${base:-なし}）"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          # CI の定義（シャードの分け方・Heavy の回し方）を変えたら、Heavy が実際に回るかを確かめる
-          if git diff --name-only "$base...HEAD" | grep -qx '.github/workflows/ci.yml'; then
-            echo "Heavy 要: CI の定義を変更（.github/workflows/ci.yml）"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          if bash tools/needs-heavy.sh "$base" "$GITHUB_WORKSPACE" HEAD; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/ci-gate.sh
 
   fast:
     name: fast (Category!=Heavy&Category!=Perf)

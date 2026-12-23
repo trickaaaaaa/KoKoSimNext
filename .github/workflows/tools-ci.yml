@@ -1,0 +1,38 @@
+name: tools-ci
+
+# 開発スクリプト（tools/）の試験。夜間エージェントの止め方・作業の残し方（issue #2707・#2708）と、
+# Heavy を回すかの判定（issue #2710）は、壊れても気づきにくく、壊れると作業が消える・統計の検査が抜ける。
+# engine も Unity も要らないので数十秒で終わる。
+# 字の検査の試験（test_check_font_coverage.py）は fontTools が要るので、unity-ci の字の検査と同じく別に扱う。
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/**"
+      - ".github/workflows/tools-ci.yml"
+  pull_request:
+    paths:
+      - "tools/**"
+      - ".github/workflows/tools-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: tools-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: tools tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax
+        run: for f in tools/*.sh; do bash -n "$f"; done
+      - name: Test
+        run: |
+          for t in ci_gate overnight_lib overnight_stop owner_issue_text; do
+            python3 -m unittest discover -s tools/tests -p "test_$t.py" -v
+          done
