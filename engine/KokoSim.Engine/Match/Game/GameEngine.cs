@@ -2786,7 +2786,8 @@ public static class GameEngine
                     if (outAtHome is { } o)
                     {
                         timeline = Match.Timeline.TimelineBuilder.AppendBackHomeThrows(
-                            timeline, bhPlay, ctx.Field, o.T1, runnerOut: true, paBaserunning);
+                            timeline, bhPlay, ctx.Field, o.T1, runnerOut: true, paBaserunning,
+                            forceAtHome: runnerMoves.Any(m => m.ToBase == 4 && m.Out && m.Force));
                         homeThrowAdded = true;
                         // 本封→一封（issue #741）: 本塁封殺のあと捕手が一塁へ転送した。打者の生死は判定どおり。
                         if (runnerMoves.Any(m => m.HomeForceRelay || m.HomeRelaySkipped))
