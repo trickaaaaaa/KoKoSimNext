@@ -21,7 +21,10 @@ namespace KokoSim.EditorTests
         /// <summary>開幕週の1つ前まで進め、自校抜きの32校を控えて発表を済ませる。</summary>
         private static void ReachWeekBeforeOpening()
         {
-            for (var i = 0; i < 80 && GameClock.Week < OpenWeek() - 1; i++) GameClock.Advance(1);
+            // 46週ぶん進めると遅い＝セーブの週だけ書き換えて直前へ飛ぶ。
+            var save = SaveGameIO.Capture();
+            save.Week = OpenWeek() - 1;
+            SaveGameIO.Restore(save);
             Assert.AreEqual(OpenWeek() - 1, GameClock.Week, "前提: 開幕週の1つ前");
             GameSession.Current.SetPendingSenbatsuField(new[] { 5, 6 }, "");
             SenbatsuEntry.Announce();
