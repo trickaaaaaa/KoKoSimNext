@@ -2868,7 +2868,7 @@ captures:
 
   - id: hr-fence-clearance-2451
     name: "本塁打を見送る外野手の体の骨が、フェンスの面の内側にあるか（issue #2451。毎コマ OutfielderFenceClearance を probes へ）"
-    scenario: steal-sign-lab
+    scenario: fair-fly-out-lab
     manager: away
     force: HomeRun
     view: rig
