@@ -1119,6 +1119,7 @@ namespace KokoSim.Unity.Home
             var practiceDue = GameSession.Current.AdvanceDay();
             RunDraftResultFeed();   // この日にドラフトの指名が確定していれば通知フィードへ（issue #1731）
             if (!practiceDue) return;
+            KokoSim.Unity.Shell.EventService.BeginWeek();   // 大会中も練習1週ごとにノベル件数を数え直す（issue #2505）
             RunPracticeWeek(_training.TournamentPracticeMult);
             RunInjuryWeek();
             RunTournamentWeekTail();
@@ -1387,6 +1388,7 @@ namespace KokoSim.Unity.Home
                     if (baseline > 0) KokoSim.Unity.Shell.GameClock.Advance(baseline);
                     for (var i = baseline; i < weeks; i++)
                     {
+                        KokoSim.Unity.Shell.EventService.BeginWeek();   // 1週ごとに数え直す（issue #2505）
                         RunPracticeWeek(1.0);
                         RunInjuryWeek();
                         RunTournamentWeekTail();
