@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Nation;
+using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Engine.Season;
 using Xunit;
 using NationModel = KokoSim.Engine.Nation.Nation;
@@ -56,24 +58,54 @@ public sealed class StartStrengthTests
     [Fact]
     public void SummerFieldSize_UsesTheRegion_NotTheWholePrefecture()
     {
-        // 北海道は夏が南北2区画（北105・南104）＝県全体208校（大）でなく区画の校数で「中」になる。
-        // 北北海道の支部（旭川=1）と南北海道の支部（札幌=0）に分けて置く（issue #2365）。
+        // 北海道は夏が南北2区画＝区画の校数を数える（県全体ではない）。北北海道の支部（旭川=1）と南北海道の支部（札幌=0）に分けて置く。
         var prefs = Enumerable.Range(0, 47).Select(i => new Prefecture(i, $"県{i}", 0)).ToList();
         var schools = new List<School>();
         var id = 0;
-        for (var i = 0; i < 105; i++) schools.Add(new School { Id = id++, Name = $"北{i}", PrefectureId = 0, DistrictId = 1, Strength = 50 });
-        for (var i = 0; i < 104; i++) schools.Add(new School { Id = id++, Name = $"南{i}", PrefectureId = 0, DistrictId = 0, Strength = 50 });
+        for (var i = 0; i < 78; i++) schools.Add(new School { Id = id++, Name = $"北{i}", PrefectureId = 0, DistrictId = 1, Strength = 50 });
+        for (var i = 0; i < 131; i++) schools.Add(new School { Id = id++, Name = $"南{i}", PrefectureId = 0, DistrictId = 0, Strength = 50 });
         for (var i = 0; i < 70; i++) schools.Add(new School { Id = id++, Name = $"岩{i}", PrefectureId = 2, Strength = 50 });
         var nation = new NationModel(prefs, schools);
 
-        var north = StartStrengths.SummerFieldSize(nation, 0, 1);
-        var south = StartStrengths.SummerFieldSize(nation, 0, 0);
-        Assert.Equal(106, north);
-        Assert.Equal(105, south);
-        Assert.Equal(PrefectureSize.Medium, StartStrengths.SizeOf(north, C));
-        Assert.Equal(PrefectureSize.Medium, StartStrengths.SizeOf(south, C));
-
+        Assert.Equal(79, StartStrengths.SummerFieldSize(nation, 0, 1));
+        Assert.Equal(132, StartStrengths.SummerFieldSize(nation, 0, 0));
         Assert.Equal(71, StartStrengths.SummerFieldSize(nation, 2, null));
+
+        // 北海道は校数（南=大）でなく固定の段（中）。他の県は校数どおり。
+        Assert.Equal(PrefectureSize.Medium, StartStrengths.SizeFor(nation, 0, 1, C));
+        Assert.Equal(PrefectureSize.Medium, StartStrengths.SizeFor(nation, 0, 0, C));
+        Assert.Equal(PrefectureSize.Medium, StartStrengths.SizeFor(nation, 2, null, C));
+        // 固定を外す（負）と校数どおり＝南は大。
+        var free = new StartStrengthCoefficients { HokkaidoRegionSize = -1 };
+        Assert.Equal(PrefectureSize.Large, StartStrengths.SizeFor(nation, 0, 0, free));
+    }
+
+    /// <summary>
+    /// 実際の全国（実ゲームと同じ県内地区の計画・支部の重みつき）で、北海道の南北の校数と段を固定する（issue #2601）。
+    /// 支部の重みや生成を変えて校数が動いたら赤＝段の決め方を見直す合図。
+    /// </summary>
+    [Fact]
+    public void RealNation_Hokkaido_RegionSizes_AreFixed()
+    {
+        var dataDir = Path.GetDirectoryName(Balance.BalanceRegressionTests.FindDataFile("prefectures.yaml"))!;
+        var formatDir = Path.Combine(dataDir, "pref-formats");
+        var table = KokoSim.Config.PrefectureTableLoader.LoadFromFile(Path.Combine(dataDir, "prefectures.yaml"));
+        var texts = Directory.GetFiles(formatDir, "*.yaml")
+            .Where(p => Path.GetFileName(p) != "regional-tournaments.yaml").Select(File.ReadAllText).ToList();
+        var vocab = KokoSim.Config.SchoolNamesLoader.LoadFromFile(Balance.BalanceRegressionTests.FindDataFile("school-names.yaml"));
+        // NationService（Unity）と同じ: 固定シード2026・純パーサの計画と重み。
+        var nation = NationGenerator.Generate(vocab, new NationCoefficients(), new Xoshiro256Random(2026),
+            PrefFormatDistrictParser.BuildPlan(texts), PrefFormatDistrictParser.BuildWeights(texts));
+
+        // 区画の添字: 0=北北海道・1=南北海道（SummerRegions.NewGameSplitNames）。校数は自校を含む。
+        var north = StartStrengths.SummerFieldSize(nation, 0, SummerRegions.NewGameDistrictId(0, 0));
+        var south = StartStrengths.SummerFieldSize(nation, 0, SummerRegions.NewGameDistrictId(0, 1));
+        Assert.Equal(78, north);
+        Assert.Equal(131, south);
+        Assert.Equal(PrefectureSize.Medium, StartStrengths.SizeFor(nation, 0, SummerRegions.NewGameDistrictId(0, 0), C));
+        Assert.Equal(PrefectureSize.Medium, StartStrengths.SizeFor(nation, 0, SummerRegions.NewGameDistrictId(0, 1), C));
+        // 固定を外すと校数どおり南だけ大（＝#2601 の症状）。
+        Assert.Equal(PrefectureSize.Large, StartStrengths.SizeFor(nation, 0, SummerRegions.NewGameDistrictId(0, 1), new StartStrengthCoefficients { HokkaidoRegionSize = -1 }));
     }
 
     [Fact]
