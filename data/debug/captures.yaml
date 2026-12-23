@@ -2865,13 +2865,3 @@ captures:
     attempts: 1
     shots: [release+0.4]
     video: {from: release-0.6, to: end, fps: 15}
-
-  - id: hr-fence-clearance-2451
-    name: "本塁打を見送る外野手の体の骨が、フェンスの面の内側にあるか（issue #2451。毎コマ OutfielderFenceClearance を probes へ）"
-    scenario: fair-fly-out-lab
-    manager: away
-    force: HomeRun
-    view: rig
-    probes: [OutfielderFenceClearance, HomeRunDeadTime]
-    shots: [start, result, end]
-    video: {from: start, to: end, fps: 20}
