@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using KokoSim.Engine.Core;
 
@@ -37,6 +38,7 @@ public static class ManagerSeasonUpdate
     /// <param name="attendSeminar">講習会に参加するか（issue #1483）。既定 true＝キャリアシムは参加固定。実ゲームは冬にその場で適用するので false。</param>
     /// <param name="campSkips">この年度に見送った合宿（issue #1482）。見送った合宿の費用は引かない。既定＝どちらも行う。</param>
     /// <param name="campCosts">会話で見せて決まった合宿費（issue #2294）。既定＝決まっていない＝総括の時点の収入から引く。</param>
+    /// <param name="fitContracts">年契約の年額が部費に収まらないとき、年額の予算[万円]を受けて払えない契約を切り、切ったあとの実効値を返す（issue #2482）。null＝切らない。</param>
     public static IReadOnlyList<ManagerGrowthNotice> Apply(
         Manager m, bool reachedKoshien, bool nationalChampion, int wins,
         IRandomSource milestoneRng,
@@ -52,14 +54,15 @@ public static class ManagerSeasonUpdate
         bool? hadBlowoutLoss = null,
         bool facedPowerhouse = true,
         bool attendSeminar = true,
-        Season.CampCosts campCosts = default)
+        Season.CampCosts campCosts = default,
+        Func<double, ContractEffects>? fitContracts = null)
     {
         var c = careerCoeff ?? new CareerCoefficients();
         var mg = growthCoeff ?? new ManagerGrowthCoefficients();
 
         // 自然増（指導力・采配・育成眼・名声・信頼度・資金）。
         CareerEngine.ApplyResults(m, reachedKoshien, nationalChampion, wins, upsetFameGain, upsetFameLoss, c, contracts,
-            nationalStageWins, draftFameGain, campSkips, campCosts);
+            nationalStageWins, draftFameGain, campSkips, campCosts, fitContracts);
         m.CareerYears++;
         m.YearsAtSchool++;
         if (reachedKoshien) m.KoshienAppearances++;

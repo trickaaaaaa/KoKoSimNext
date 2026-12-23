@@ -136,6 +136,31 @@ namespace KokoSim.Unity.Shell
         /// 発火した節目イベントと実測の差分を取り出して<b>空にする</b>（issue #612）。
         /// 提示は1回だけ＝週送りのたびに同じ話が出ないようにする。
         /// </summary>
+        private static readonly List<ContractCut> _contractCuts = new List<ContractCut>();
+
+        /// <summary>年度末に払えず切られた年契約を取り出して空にする（issue #2482）。提示は1回だけ。</summary>
+        public static IReadOnlyList<ContractCut> DrainContractCuts()
+        {
+            var cuts = _contractCuts.ToArray();
+            _contractCuts.Clear();
+            return cuts;
+        }
+
+        /// <summary>
+        /// 年契約を結んだあとの年額の合計が払えるか（issue #2482）。部費＋年度末の収入の見込みで、合宿費と合わせて見る。
+        /// <paramref name="contractId"/> の段を <paramref name="level"/> にした場合の合計で判定する。
+        /// </summary>
+        public static bool CanAffordContractLevel(string contractId, int level)
+        {
+            var def = ContractList.Find(contractId);
+            if (def == null) return false;
+            var lv = System.Math.Clamp(level, 0, def.MaxLevel);
+            var current = System.Math.Clamp(Contracts.LevelOf(contractId), 0, def.MaxLevel);
+            var total = ContractEffects.AnnualCost - def.Tiers[current].AnnualCost + def.Tiers[lv].AnnualCost;
+            return CareerEngine.ContractsAffordable(Manager.Funds, Manager.Trust, Manager.Fame, total, CareerCoeff,
+                GameSession.Current.CampSkips, GameSession.Current.CampCosts);
+        }
+
         public static IReadOnlyList<ManagerGrowthNotice> DrainGrowthNotices()
         {
             var notices = LastGrowthNotices;
@@ -347,7 +372,13 @@ namespace KokoSim.Unity.Shell
                 hadBlowoutLoss: _yearBlowoutLoss,
                 facedPowerhouse: _yearPowerhouseSchoolId >= 0,
                 // 講習会は冬のオフにその場で聞いて適用済み（EventService.Choose）。年度末では二重に払わない。
-                attendSeminar: false);
+                attendSeminar: false,
+                // 払えない年契約は総括で切る（issue #2482）。切った分は知らせる（DrainContractCuts）。
+                fitContracts: budget =>
+                {
+                    _contractCuts.AddRange(ContractList.FitToBudget(Contracts, budget));
+                    return ContractEffects;
+                });
             // 見送った合宿の費用は引いた。次の年度は「行う」から（issue #1482）。
             GameSession.Current.ResetCampSkips();
             // 年内の記録は総括で使い切る。名将の名前だけは総括の会話（名将との練習試合）に出すので控えてから落とす。
