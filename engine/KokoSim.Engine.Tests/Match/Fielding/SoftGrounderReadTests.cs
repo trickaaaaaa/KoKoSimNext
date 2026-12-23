@@ -34,7 +34,7 @@ public sealed class SoftGrounderReadTests
         // ゴロになった時点の速さは最初の弾みで少し落ちるので、境界から離れた速さで見る
         Assert.Equal(0.0, ReadAt(c, 40.0));                      // 強いゴロ: 遅れなし
         var mid = ReadAt(c, 22.0);                                // 中くらいの弱いゴロ
-        Assert.InRange(mid, 0.25, c.SoftGrounderReadMaxSeconds);
+        Assert.InRange(mid, 0.6 * c.SoftGrounderReadMaxSeconds, c.SoftGrounderReadMaxSeconds);
         Assert.Equal(0.0, ReadAt(c, 8.0));                        // 止まりかけのぼてぼて: 遅れなし
         // しきい〜上限の間は単調に増える
         Assert.True(ReadAt(c, 30.0) <= ReadAt(c, 27.0));
@@ -50,15 +50,17 @@ public sealed class SoftGrounderReadTests
     }
 
     /// <summary>
-    /// 三遊間・二遊間へ転がる弱めのゴロ（ここで作るゴロは本塁の5m先で落ちて最初の弾みで約24m/sになる＝遅れ約0.2秒）の方向を1°ずつ振ると、
+    /// 三遊間・二遊間へ転がる弱めのゴロ（ここで作るゴロは本塁の5m先で落ちて最初の弾みで約24m/sになる＝遅れ約0.1秒）の方向を1°ずつ振ると、
     /// 遅れありのときだけ外野へ抜ける方向がある。遅れなし（旧式）では、球が遅いぶん内野手がどこへでも追いつく。
+    /// 遅れの上限を0.2秒に弱めた（2026-12-23 オーナー決定）ので、平均の内野手（50）では抜ける方向が無く、守備の弱い内野手（走力・守備30）で見る。
     /// </summary>
     [Fact]
     public void SoftGrounderInTheHole_GetsThroughOnlyWithTheReadDelay()
     {
         var withRead = new FieldingCoefficients();
         var noRead = withRead with { SoftGrounderReadMaxSeconds = 0.0 };
-        var fielders = new FieldGeometry().StandardAlignment();
+        var fielders = new FieldGeometry().StandardAlignment()
+            .Select(f => f with { Attributes = f.Attributes with { Speed = 30, Fielding = 30 } }).ToList();
 
         int ThroughCount(FieldingCoefficients c) => Enumerable.Range(-44, 89)
             .Count(b => Grounder(c, 26.0, b) is var p
