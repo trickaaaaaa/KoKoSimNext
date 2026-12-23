@@ -150,6 +150,8 @@ namespace KokoSim.Unity.Shell
         private ITournamentRunner _bracketFoldRunner;
         private TournamentKind _bracketFoldKind;
         private int _bracketFoldYear;
+        /// <summary>畳み込み待ちに控えた、敗退した時点（3年生込み）の自校の強さ（issue #2487）。</summary>
+        private double _bracketFoldSelfStrength;
 
         /// <summary>
         /// 残りブラケットの背景消化中で、通算戦績（FoldTournament）がまだ確定していないか。
@@ -1737,6 +1739,7 @@ namespace KokoSim.Unity.Shell
                 _bracketFoldRunner = runner;
                 _bracketFoldKind = Kind;
                 _bracketFoldYear = Year;
+                _bracketFoldSelfStrength = NationService.ManagerSchool().Strength;
                 BracketFinishSim.Start(runner, CompleteBracketFold);
             }
             else
@@ -1766,7 +1769,7 @@ namespace KokoSim.Unity.Shell
             var runner = _bracketFoldRunner;
             if (runner == null) return;
             // ブラケット全試合（自校戦＋裏試合）を通算戦績へ畳み込む（issue #84）。夏の優勝校は甲子園出場として記録。
-            FoldTournamentRecords(runner, _bracketFoldKind, _bracketFoldYear);
+            FoldTournamentRecords(runner, _bracketFoldKind, _bracketFoldYear, _bracketFoldSelfStrength);
             _bracketFoldRunner = null;
         }
 
@@ -1802,7 +1805,7 @@ namespace KokoSim.Unity.Shell
         /// 2経路が同じ処理を書かないための単一の入口。<b>乱数を引かない</b>＝統計帯は不変。
         /// 優勝校は通算戦績の畳み込みが返す値をそのまま渡す（決勝カードを2度走査しない）。
         /// </summary>
-        private void FoldTournamentRecords(ITournamentRunner runner, TournamentKind kind, int year)
+        private void FoldTournamentRecords(ITournamentRunner runner, TournamentKind kind, int year, double? selfStrength = null)
         {
             var matches = runner.BuildBracketView().Matches;
             // 通算戦績の出場年は暦年（歴代大会結果の History は年度のまま・issue #1218）。出場を積むのは夏の県大会だけで、
@@ -1892,7 +1895,7 @@ namespace KokoSim.Unity.Shell
             if (kind is TournamentKind.SummerKoshien or TournamentKind.SenbatsuKoshien && champion is { } c)
                 NationService.YearLedger.SetChampion(c.Id);
             // 番狂わせの名声デルタ（issue #170）もここで積む＝通算戦績と同じ「ブラケット確定」の単一入口。
-            ManagerService.RecordTournamentUpsets(matches);
+            ManagerService.RecordTournamentUpsets(matches, selfStrength);
         }
 
         // ===== 観るだけの甲子園（自校が出場していない年） =====
