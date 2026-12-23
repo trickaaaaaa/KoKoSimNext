@@ -120,6 +120,18 @@ public sealed class ScoutPromiseJudgeTests
         Assert.True(Assert.Single(Judge(rested, Batting(), Pitching(), TournamentKind.Autumn)).Kept);
     }
 
+    [Theory]
+    [InlineData(TournamentKind.Spring)]
+    [InlineData(TournamentKind.SpringDistrict)]
+    [InlineData(TournamentKind.SpringRegional)]
+    public void RestFirstSummer_NotSettledInSpring_BrokenByTheFollowingSummer(TournamentKind spring)
+    {
+        var p = Promised(ScoutPromiseKind.RestFirstSummer);
+        Assert.Empty(Judge(p, Batting(), Pitching(), spring));
+        Assert.Equal(ScoutPromiseStatus.Active, p.PromiseStatus);
+        Assert.False(Assert.Single(Judge(p, Batting(Sub(p, 9, BoxEntry.PinchRun, "先輩")), Pitching(), TournamentKind.Summer)).Kept);
+    }
+
     [Fact]
     public void NoPinchHitter_BrokenWhenAStarterIsPinchHitFor()
     {
