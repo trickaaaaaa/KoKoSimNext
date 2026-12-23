@@ -1539,6 +1539,15 @@ screens:
       - show: HomeDashboard
       - shot: 02-home-after-retire
 
+  - id: home-team-era-2506
+    name: "ホームのチーム成績の防御率が自責点ベース（隣のランキングの防御率と同じ定義・issue #2506）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_to_week: 24
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - shot: 01-home-team-stats
+
   - id: graduates-name-table-1414
     name: "卒業生を名前の表で持つ（卒業後も記録画面の個人記録に名前が出る・issue #1414）"
     steps:

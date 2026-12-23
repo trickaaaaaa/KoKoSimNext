@@ -78,23 +78,24 @@ namespace KokoSim.Unity.Shell
         private static TeamTotal Aggregate(StatBook book)
         {
             int atBats = 0, hits = 0, hr = 0, rbi = 0;
-            int outs = 0, runs = 0, pHits = 0, walks = 0;
+            var pitchers = new List<PitchingStatLine>();
 
             foreach (var kv in book.Players)
             {
                 var b = kv.Value.Batting;
                 atBats += b.AtBats; hits += b.Hits; hr += b.HomeRuns; rbi += b.Rbi;
-                var p = kv.Value.Pitching;
-                outs += p.Outs; runs += p.Runs; pHits += p.Hits; walks += p.Walks;
+                pitchers.Add(kv.Value.Pitching);
             }
+            // 防御率・WHIP は engine の合算（自責点ベース・issue #2506）から出す
+            var pitching = PitchingStatLine.Combine(pitchers);
 
             return new TeamTotal
             {
                 Avg = atBats > 0 ? Avg3((double)hits / atBats) : Dash,
                 HomeRuns = atBats > 0 ? hr.ToString() : Dash,
                 Rbi = atBats > 0 ? rbi.ToString() : Dash,
-                Era = outs > 0 ? (runs * 27.0 / outs).ToString("0.00") : Dash,
-                Whip = outs > 0 ? ((pHits + walks) * 3.0 / outs).ToString("0.00") : Dash,
+                Era = pitching.Outs > 0 ? pitching.EraText : Dash,
+                Whip = pitching.Outs > 0 ? pitching.WhipText : Dash,
             };
         }
 
