@@ -279,7 +279,7 @@ namespace KokoSim.Unity.Training
 
             var idx = n.Index; // 捕捉
             var x = IconButton(LineIcon.Kind.Close, "tp-slot__x", () => Nominate(idx));
-            x.tooltip = "個別指導から外す";
+            HoverTip.Set(x, "個別指導から外す");
             slot.Add(x);
             return slot;
         }
@@ -355,7 +355,7 @@ namespace KokoSim.Unity.Training
             var nomCell = Cell("tp-col--nom");
             var star = IconButton(r.Nominated ? LineIcon.Kind.StarFilled : LineIcon.Kind.Star, "tp-star", () => Nominate(idx));
             if (r.Nominated) star.AddToClassList("tp-star--on");
-            star.tooltip = r.Nominated ? "個別指導から外す" : "個別指導に指名";
+            HoverTip.Set(star, r.Nominated ? "個別指導から外す" : "個別指導に指名");
             nomCell.Add(star);
             row.Add(nomCell);
 
@@ -397,7 +397,7 @@ namespace KokoSim.Unity.Training
             // 複製（コピー元を選んでこの選手へ写す, Issue #133-⑤）
             var copyCell = Cell("tp-col--copy");
             var copy = IconButton(LineIcon.Kind.Copy, "tp-copy", () => OpenCopyPicker(idx));
-            copy.tooltip = "ほかの選手から複製";
+            HoverTip.Set(copy, "ほかの選手から複製");
             copyCell.Add(copy);
             row.Add(copyCell);
             return row;
@@ -539,7 +539,7 @@ namespace KokoSim.Unity.Training
                 chip.AddToClassList("tpm-preset");
                 if (po.Selected) { chip.AddToClassList("tpm-preset--on"); chip.AddToClassList("f-body-bd"); }
                 if (v.DelegateOn) chip.AddToClassList("tpm-preset--locked");
-                chip.tooltip = po.Desc;
+                HoverTip.Set(chip, po.Desc);
                 chip.RegisterCallback<ClickEvent>(_ => { _state.SetPreset(sel, preset); Render(); });
                 row.Add(chip);
             }
@@ -683,8 +683,7 @@ namespace KokoSim.Unity.Training
                 _locked = locked;
                 AddToClassList("mrow");
                 if (tall) AddToClassList("mrow--tall");
-                if (!string.IsNullOrEmpty(tip)) tooltip = tip;
-
+                if (!string.IsNullOrEmpty(tip)) HoverTip.Set(this, tip);
                 var ic = new Label(icon);
                 ic.AddToClassList("mrow__icon");
                 ic.AddToClassList("f-body-bd");
@@ -842,7 +841,7 @@ namespace KokoSim.Unity.Training
                         Render();
                     });
                 var del = IconButton(LineIcon.Kind.Close, "tpm-tplmenu__del", () => { _state.RemoveTemplate(n); Render(); });
-                del.tooltip = "削除";
+                HoverTip.Set(del, "削除");
                 del.RegisterCallback<ClickEvent>(e => e.StopPropagation());
                 item.Add(del);
                 menu.Add(item);
