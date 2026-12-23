@@ -58,6 +58,9 @@ namespace KokoSim.Unity.Shell
                         // 週次イベントの年次フラグを落とす（issue #609）。「今年はもう出た」印を
                         // 年度替わりで解除しないと、一度出たイベントが二度と出なくなる。
                         EventService.OnYearChanged();
+                        // 「今の年度」をセッションにもそろえる（issue #2496）。Year は大会に入るときしか更新されず、
+                        // 次の大会まで前年度のまま＝上の帯の今季の勝敗・練習試合の相手校の年度・再生データの年度が前年扱いだった。
+                        GameSession.Current.Year = YearIndex;
                     }
                     EnterWeek();
                 }
