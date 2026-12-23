@@ -3644,3 +3644,15 @@ screens:
       - show: HomeDashboard
       - wait: 8
       - shot: 02-week4
+
+  # ── 新規ゲーム設定の配色9行と、校名の行の右の「試合の展開」（issue #2586）。青森は候補の字数が多い県 ──
+  - id: new-game-stripe-row-2586
+    name: "新規ゲーム設定: 縞色の行まで全部見えて押せる。校名の候補が途中で切れない（北海道・青森。issue #2586）"
+    steps:
+      - show: NewGameSetup
+      - call: SetForCapture(0, "検証")
+      - wait: 20
+      - shot: 01-hokkaido
+      - call: SetForCapture(1, "検証")
+      - wait: 20
+      - shot: 02-aomori

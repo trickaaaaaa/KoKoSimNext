@@ -75,6 +75,7 @@ namespace KokoSim.Unity.NewGame
             _name = _root.Q<TextField>("ngs-name");
             if (_name != null) _name.maxLength = MaxNameLength;
             _suggestHost = _root.Q<VisualElement>("ngs-suggest");
+            _suggestHost?.RegisterCallback<GeometryChangedEvent>(_ => FitSuggestions());
             _summary = _root.Q<Label>("ngs-summary-text");
             _error = _root.Q<Label>("ngs-error");
             _start = _root.Q<Button>("ngs-start");
@@ -182,6 +183,23 @@ namespace KokoSim.Unity.NewGame
 
         // ---- 校名 ---------------------------------------------------------------
 
+        /// <summary>
+        /// 候補は行に入りきる分だけ出す（issue #2586）。右端で途中まで切れたボタンは押せる場所が欠けるので、丸ごと出さない。
+        /// 場所の計算を変えないよう、畳まずに見えなくするだけにする（幅が変わったらまた測り直せる）。
+        /// </summary>
+        private void FitSuggestions()
+        {
+            if (_suggestHost == null) return;
+            var width = _suggestHost.contentRect.width;
+            if (float.IsNaN(width) || width <= 0f) return;
+            foreach (var b in _suggestHost.Children())
+            {
+                var fits = b.layout.xMax <= width + 0.5f;
+                b.style.visibility = fits ? Visibility.Visible : Visibility.Hidden;
+                b.focusable = fits;
+            }
+        }
+
         /// <summary>その県の地名から校名候補を出す（校名語彙 data/school-names.yaml と同じ表）。</summary>
         private void BuildSuggestions()
         {
@@ -193,6 +211,7 @@ namespace KokoSim.Unity.NewGame
                 var text = place;
                 var b = new Button(() => { if (_name != null) _name.value = text; }) { text = text };
                 b.AddToClassList("ngs-sug");
+                b.RegisterCallback<GeometryChangedEvent>(_ => FitSuggestions());
                 _suggestHost.Add(b);
             }
         }
