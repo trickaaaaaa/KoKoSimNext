@@ -3330,7 +3330,6 @@ public static class CoefficientsLoader
         public int TotalBaseballPinchHitImprovementRelax { get; set; } = D.TotalBaseballPinchHitImprovementRelax;
         public int TotalBaseballPinchRunInningEarlier { get; set; } = D.TotalBaseballPinchRunInningEarlier;
         public int TotalBaseballPinchRunSpeedCeilingRelax { get; set; } = D.TotalBaseballPinchRunSpeedCeilingRelax;
-        public int TotalBaseballPinchRunImprovementRelax { get; set; } = D.TotalBaseballPinchRunImprovementRelax;
         public double AceDependentDefenseTimeoutKeepProb { get; set; } = D.AceDependentDefenseTimeoutKeepProb;
         // ④ 監督傾向層（issue #55）
         public double BuntHeavyBuntFactor { get; set; } = D.BuntHeavyBuntFactor;
@@ -3377,7 +3376,8 @@ public static class CoefficientsLoader
         public double CloseLateReliefMarginFactor { get; set; } = D.CloseLateReliefMarginFactor;
         public int AceDependentReliefTierPenalty { get; set; } = D.AceDependentReliefTierPenalty;
         public int DefensiveMindedReliefTierBonus { get; set; } = D.DefensiveMindedReliefTierBonus;
-        public int TotalBaseballReliefTierBonus { get; set; } = D.TotalBaseballReliefTierBonus;
+        public double TotalBaseballReliefPitchesEarlier { get; set; } = D.TotalBaseballReliefPitchesEarlier;
+        public int TotalBaseballReliefFromInning { get; set; } = D.TotalBaseballReliefFromInning;
         // ⑥b 相手校の代打・代走 baseline（issue #1046）
         public int AiPinchHitInningEarlier { get; set; } = D.AiPinchHitInningEarlier;
         public int AiPinchHitCeilingRelax { get; set; } = D.AiPinchHitCeilingRelax;
@@ -3461,7 +3461,6 @@ public static class CoefficientsLoader
             TotalBaseballPinchHitImprovementRelax = TotalBaseballPinchHitImprovementRelax,
             TotalBaseballPinchRunInningEarlier = TotalBaseballPinchRunInningEarlier,
             TotalBaseballPinchRunSpeedCeilingRelax = TotalBaseballPinchRunSpeedCeilingRelax,
-            TotalBaseballPinchRunImprovementRelax = TotalBaseballPinchRunImprovementRelax,
             AceDependentDefenseTimeoutKeepProb = AceDependentDefenseTimeoutKeepProb,
             BuntHeavyBuntFactor = BuntHeavyBuntFactor,
             BuntHeavyBuntInningEarlier = BuntHeavyBuntInningEarlier,
@@ -3504,7 +3503,8 @@ public static class CoefficientsLoader
             CloseLateReliefMarginFactor = CloseLateReliefMarginFactor,
             AceDependentReliefTierPenalty = AceDependentReliefTierPenalty,
             DefensiveMindedReliefTierBonus = DefensiveMindedReliefTierBonus,
-            TotalBaseballReliefTierBonus = TotalBaseballReliefTierBonus,
+            TotalBaseballReliefPitchesEarlier = TotalBaseballReliefPitchesEarlier,
+            TotalBaseballReliefFromInning = TotalBaseballReliefFromInning,
             AiPinchHitInningEarlier = AiPinchHitInningEarlier,
             AiPinchHitCeilingRelax = AiPinchHitCeilingRelax,
             AiPinchHitImprovementRelax = AiPinchHitImprovementRelax,

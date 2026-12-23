@@ -444,7 +444,6 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
         {
             SchoolStyle.AceDependent => -_ai.AceDependentReliefTierPenalty,   // 引っ張る＝関門を通りにくく
             SchoolStyle.DefensiveMinded => _ai.DefensiveMindedReliefTierBonus, // 厚め・早め
-            SchoolStyle.TotalBaseball => _ai.TotalBaseballReliefTierBonus,     // 小刻み（issue #2478）
             _ => 0,
         };
 
@@ -470,6 +469,14 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
             && s.FatiguePitches >= s.StaminaTarget + s.RelieveMargin * _ai.CloseLateReliefMarginFactor)
         {
             return PitchingChangeReason.CloseLate;
+        }
+
+        // 全員野球（校風）: 中盤からは、疲労の基本トリガー（目安＋余裕の球数）を待たずに次の投手へつなぐ（issue #2478）。
+        // ティアは問わない＝実効ティアを上げるだけでは、もとから関門を全部通る E 以上の学校で何も変わらない。
+        if (_profile.Style == SchoolStyle.TotalBaseball && s.Inning >= _ai.TotalBaseballReliefFromInning
+            && s.FatiguePitches >= s.StaminaTarget + s.RelieveMargin - _ai.TotalBaseballReliefPitchesEarlier)
+        {
+            return PitchingChangeReason.Fatigue;
         }
 
         return null;
@@ -573,7 +580,7 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
                 GearCoastMinLead = System.Math.Max(1, b.GearCoastMinLead - ai.DefensiveCoastLeadEarlier),
                 DefensiveSubFromInning = System.Math.Max(1, b.DefensiveSubFromInning - ai.DefensiveSubInningEarlier),
             },
-            // 全員野球: 代打・代走を考え始める回を早め、控えに求める上積みを下げる（継投は EvaluateAdvancedRelief 側・issue #2478）。
+            // 全員野球: 代打・代走を考え始める回を早め、条件を少しだけ緩める（継投は EvaluateAdvancedRelief 側・issue #2478）。
             SchoolStyle.TotalBaseball => b with
             {
                 PinchHitFromInning = System.Math.Max(1, b.PinchHitFromInning - ai.TotalBaseballPinchHitInningEarlier),
@@ -581,7 +588,6 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
                 PinchHitImprovement = System.Math.Max(1, b.PinchHitImprovement - ai.TotalBaseballPinchHitImprovementRelax),
                 PinchRunFromInning = System.Math.Max(1, b.PinchRunFromInning - ai.TotalBaseballPinchRunInningEarlier),
                 PinchRunSpeedCeiling = b.PinchRunSpeedCeiling + ai.TotalBaseballPinchRunSpeedCeilingRelax,
-                PinchRunImprovement = System.Math.Max(1, b.PinchRunImprovement - ai.TotalBaseballPinchRunImprovementRelax),
             },
             // 豪腕依存・型なしは采配係数を素のまま使う（差は継投/伝令運用や層で出る）。
             _ => b,
