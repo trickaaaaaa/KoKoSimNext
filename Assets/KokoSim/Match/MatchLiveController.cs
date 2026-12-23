@@ -591,6 +591,7 @@ namespace KokoSim.Unity.Match
         private System.Action _afterTimeoutScene;
         private bool _timeoutSceneOn;
         private int _timeoutLogCount;   // 既に取り込んだ采配AIの伝令ログ件数（_prog.Timeouts との差分検知。issue #1739）
+        private bool _timeoutSceneMidPaGap;  // 打席の途中の球間（判定後〜次の振りかぶり前）で始めた場面か（issue #2597）
         private bool _timeoutSceneRig;      // 3Dの場面を流しているか（false＝テロップだけ）
         private float _timeoutSceneClock;
         // 投球・打球の描画の途中で出したか（そのときは対決ビューの芝居も止める＝明けたら続きから）。
@@ -2688,11 +2689,15 @@ namespace KokoSim.Unity.Match
         {
             if (_timeoutSceneOn || _timeoutScenes.Count == 0) return;
             if (_gameOver || _paused || _fastMode || _inningBreakOn || _gameTelopOn) return;
-            if (_stage != LiveStage.Window && _stage != LiveStage.Idle) return;
+            // 打席の途中は、判定を出し終えて次の振りかぶりに入る前の球間でも始められる（issue #2597）。
+            // 采配窓はリリースの時刻に開くので、窓だけを待つと投手が振りかぶって腕を振る途中で場面へ切り替わる。
+            var midPaGap = _stage == LiveStage.Pitch && InTacticsAcceptWindow() && !_pauseQueued && _preStep == null;
+            if (_stage != LiveStage.Window && _stage != LiveStage.Idle && !midPaGap) return;
             if (FieldPlayActive || _subTelopOn) return;
             var item = NextTimeoutScene();
             if (item == null) return;
             _timeoutScenes.Remove(item);
+            _timeoutSceneMidPaGap = midPaGap;
             HidePitchCall();
             HideScoreCall();
             bool bench1B = DuelStageRig.BenchIsFirstBaseSide(item.TeamIsAway);
@@ -2786,6 +2791,9 @@ namespace KokoSim.Unity.Match
             _timeoutSceneOn = false;
             _timeoutSceneClock = 0f;
             _duelRig?.EndTimeoutScene();
+            // 球間で始めた場面は、投手をセット姿勢から始める（振りかぶりは BeginPitchRender が既存の経路 #818 で描く。issue #2597）
+            if (_timeoutSceneMidPaGap) _duelRig?.ResetPitcherToSetAfterTimeoutScene();
+            _timeoutSceneMidPaGap = false;
             _subTelop?.Hide();
             // 同じ打席の頭で攻守の伝令が重なっていれば続けて流す（守備側 → 攻撃側。issue #1739）
             TryBeginTimeoutScene();
