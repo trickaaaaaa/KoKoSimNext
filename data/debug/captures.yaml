@@ -553,6 +553,25 @@ captures:
     timeout_at: 0.5
     timeout_messenger: 0
     video: {from: start, to: end, fps: 24}
+  # ── 打席の途中（1球目の判定の後）の伝令（issue #2597）。振りかぶる前の球間で場面へ入り、明けたらセットから投げる ──
+  - id: timeout-midpa-2597
+    name: "守備伝令・1球目の判定の後に送る（issue #2597）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: panel
+    duel_seconds: 22.0
+    timeout_at: 3.0
+    timeout_messenger: 0
+    video: {from: start, to: end, fps: 24}
+  - id: timeout-offense-midpa-2597
+    name: "攻撃伝令・1球目の判定の後に送る（issue #2597）"
+    scenario: offense-timeout-top-lab
+    manager: away
+    view: panel
+    duel_seconds: 22.0
+    timeout_at: 3.0
+    timeout_messenger: 0
+    video: {from: start, to: end, fps: 24}
   - id: timeout-offense-1175-1b
     name: "攻撃伝令の場面・後攻＝一塁側ベンチ（issue #1175）"
     scenario: offense-timeout-bottom-lab
