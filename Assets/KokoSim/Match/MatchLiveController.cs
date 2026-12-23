@@ -435,6 +435,8 @@ namespace KokoSim.Unity.Match
         // 今の1球の判定を出す時刻[秒]（リリース起点）。BeginPitchBall で1球ごとに確定する＝
         // 対決ビューは球ごとに飛翔時間が違うので定数では合わない（DuelStageRig.CallMomentSeconds の項）。
         private float _pitchCallAt;
+        /// <summary>俯瞰で判定を出す時刻＝盤面の投球が本塁に着く時刻（球の間隔 <see cref="pitchIntervalSeconds"/> は超えない）。</summary>
+        private float BoardPitchCallSeconds => Mathf.Min(pitchIntervalSeconds, (float)PitchPlaybackFactory.PitchDurationSeconds);
         // ファウル打球の俯瞰表示（issue #313）。非nullの間＝今の1球がファウル打球の再生中で、値＝着地まで
         // 保持すべき最短表示秒（次の1球へ切り替える interval をこの秒数まで延ばす）。
         private float? _foulFlightHoldSeconds;
@@ -540,10 +542,13 @@ namespace KokoSim.Unity.Match
         /// 打球・打席途中プレーの再生中（<see cref="LiveStage.Play"/>）も、エンジンは結果まで進んでいる＝
         /// 開くと打率・「今日」の成績・代走の走者から結果が先に分かる。再生が終わる（次の采配窓）まで待たせる。
         /// </summary>
-        private bool PauseMustWait => ShouldDeferPause(EngineAheadOfScreen, _stage == LiveStage.Play);
+        /// <para>高速試合モードには待つ相手（再生）が無い。<see cref="_stage"/> は高速に入る前の値のまま残るので、
+        /// 高速中は再生中とみなさない（みなすと高速の間ずっとタイムが開かない）。</para>
+        private bool PauseMustWait => ShouldDeferPause(EngineAheadOfScreen, _stage == LiveStage.Play, _fastMode);
 
         /// <summary>タイムを待たせるか（純関数・EditMode テスト用）。</summary>
-        internal static bool ShouldDeferPause(bool engineAhead, bool playbackInProgress) => engineAhead || playbackInProgress;
+        internal static bool ShouldDeferPause(bool engineAhead, bool playbackInProgress, bool fastMode)
+            => engineAhead || (playbackInProgress && !fastMode);
         [SerializeField] private float runnerGoHoldSeconds = 1.6f;
         // 出現/消失の演出（issue #479）。USS の transition は display の切替をまたいで走らないので、
         // 「表示にしてから次フレームで is-enter を外す」で出現を、「is-enter を戻してから畳む」で消失を出す。
@@ -918,6 +923,7 @@ namespace KokoSim.Unity.Match
             _nonBattedScoreAt = null;
             _inPitchPhase = false;
             _pitchCallDone = false;
+            _pitchBoardShown = false;
             _pitchBallVisible = false;
         }
 
@@ -961,7 +967,7 @@ namespace KokoSim.Unity.Match
             _fastModeClock = 0;
             _pitchIdx = 0;
             _pitchClock = 0f;
-            _pitchCallAt = pitchIntervalSeconds;
+            _pitchCallAt = BoardPitchCallSeconds;
             _inPitchPhase = false;
             _pitchBallVisible = false;
             _pitchCallClock = 0f;
@@ -1031,7 +1037,7 @@ namespace KokoSim.Unity.Match
             SetBases(false, false, false);
             HidePitchCall();
             HideScoreCall();
-            foreach (var sb in _speedButtons) sb.EnableInClassList("chip-btn--on", sb.name == "spd-1");
+            RefreshSpeedButtons();
             if (_result != null) _result.style.display = DisplayStyle.None;
         }
 
@@ -2191,8 +2197,8 @@ namespace KokoSim.Unity.Match
         // 「選べるか」の局面条件。1球進行では指示が**次の1球**に効くので、いま止まっている采配窓の塁を見る
         //（＝画面に映っている塁そのもの）。打席単位だった頃は「次の打席の塁」を先読みするしかなく、
         // カードの出方が打席の結果を先に漏らしていた（走者が出るのを見る前にバントが押せた）。
-        private bool RunnerOnFirst => _atBat is { BaseFirst: true };
-        private bool RunnerOnThird => _atBat is { BaseThird: true };
+        private bool RunnerOnFirst => PadAtBat is { BaseFirst: true };
+        private bool RunnerOnThird => PadAtBat is { BaseThird: true };
         // エンドランが押せるか（issue #1234・2026-11-24 オーナー判断）: 一塁に走者が居て、満塁でない。
         // 満塁は押し出しで全員が進む場面＝エンドランを掛ける意味が無いので選ばせない（engine も満塁では効かせない）。
         private bool EndrunAvailable =>
@@ -2201,15 +2207,18 @@ namespace KokoSim.Unity.Match
             PadAtBat is { BaseFirst: true } or { BaseSecond: true } or { BaseThird: true };
 
         /// <summary>
-        /// 采配カードの可否を引く局面（issue #2520）。判定を見せた後（_pitchCallDone）は、次に投げる球の窓
-        /// （同じ打席の _atBatNext）で引く＝3ボール直後にウエストが点かない・盗塁成功で塁が動いた直後も揃う。
-        /// 判定を見せる前は結果が漏れるので今の _atBat のまま。
+        /// 采配カードの可否を引く局面（issue #2520）。その球の結果を盤面（カウント・アウト・塁）へ映し終えた後は、
+        /// 次に投げる球の窓（同じ打席の <see cref="_atBatNext"/>）で引く＝3ボール直後にウエストが点かない。
+        /// 盗塁・暴投・挟殺・振り逃げの再生が残っている間は今の <see cref="_atBat"/> のまま＝札の点き方で結果を先に見せない。
         /// </summary>
-        private LiveAtBat PadAtBat => PickPadAtBat(_atBat, _atBatNext, _pitchCallDone);
+        private LiveAtBat PadAtBat => PickPadAtBat(_atBat, _atBatNext, _pitchBoardShown);
 
-        internal static LiveAtBat PickPadAtBat(LiveAtBat current, LiveAtBat next, bool callDone)
+        /// <summary>描いている球の結果を盤面へ映し終えたか（<see cref="ReflectMidPaBoard"/>。次の球の描き始めで戻す）。</summary>
+        private bool _pitchBoardShown;
+
+        internal static LiveAtBat PickPadAtBat(LiveAtBat current, LiveAtBat next, bool boardShown)
         {
-            if (!callDone || current == null || next == null) return current;
+            if (!boardShown || current == null || next == null) return current;
             if (next.PitchNumberInPa <= 1) return current;   // 次の打席＝別の局面。今の窓のまま
             if (next.IsTop != current.IsTop || next.Inning != current.Inning) return current;
             return next;
@@ -2457,6 +2466,7 @@ namespace KokoSim.Unity.Match
             ShowRunnerGo(index >= 0 && index < _paQueue.Count ? _paQueue[index].Live : null);
             _pitchIdx = index;
             _pitchCallDone = false;
+            _pitchBoardShown = false;
             _battedHoldActive = false;
             _inPitchPhase = true;
             _stage = LiveStage.Pitch;
@@ -2693,7 +2703,9 @@ namespace KokoSim.Unity.Match
             if (_gameOver || _paused || _fastMode || _inningBreakOn || _gameTelopOn) return;
             // 打席の途中は、判定を出し終えて次の振りかぶりに入る前の球間でも始められる（issue #2597）。
             // 采配窓はリリースの時刻に開くので、窓だけを待つと投手が振りかぶって腕を振る途中で場面へ切り替わる。
-            var midPaGap = _stage == LiveStage.Pitch && InTacticsAcceptWindow() && !_pauseQueued && _preStep == null;
+            // 描いた球で3アウトになった球間（盗塁死など）は含めない＝次の半回の場面を前の半回の絵で始めない。
+            var midPaGap = _stage == LiveStage.Pitch && InTacticsAcceptWindow() && !_pauseQueued && _preStep == null
+                && !NextWindowIsOtherHalf;
             if (_stage != LiveStage.Window && _stage != LiveStage.Idle && !midPaGap) return;
             if (FieldPlayActive || _subTelopOn) return;
             var item = NextTimeoutScene();
@@ -2712,13 +2724,15 @@ namespace KokoSim.Unity.Match
             _timeoutSceneClock = 0f;
         }
 
+        /// <summary>初球の描画を預けて場面を始めようとしている間だけ true（<see cref="BeginTimeoutSceneBeforeStep"/>・issue #2521）。</summary>
+        private bool _sceneBeforeStep;
+
         /// <summary>
         /// 次に流す予約。同じ打席の頭で重なったら守備側 → 攻撃側の順（issue #1739）。送った側の半回でなくなっていたら
         /// （守備伝令の直後に3アウト目を取った等）捨てずに預かる。伝令の効き目は次のその側の半回へ持ち越される＝
-        /// その半回の窓で場面を流す（issue #1246）。判定はエンジンの局面（3アウトで次の半回の攻守）。
+        /// その半回の窓で場面を流す（issue #1246）。判定はエンジンの局面（3アウトで次の半回の攻守）。ただし初球の前に
+        /// 流す場面（<see cref="_sceneBeforeStep"/>）とその続きは、画面が映している半回で判定する（issue #2521）。
         /// </summary>
-        private bool _sceneBeforeStep;
-
         private TimeoutSceneItem NextTimeoutScene()
         {
             if (_prog == null) return null;
@@ -2762,6 +2776,7 @@ namespace KokoSim.Unity.Match
             if (_fastMode || _gameOver || CaptureMode || _timeoutSceneOn) return false;
             var queuedBefore = _timeoutScenes.Count;
             DrainTimeoutEvents();
+            if (_timeoutBeforeStepForCapture is { } injected) { _timeoutBeforeStepForCapture = null; QueueTimeoutScene(injected); }
             if (_timeoutScenes.Count <= queuedBefore) return false;
             _sceneBeforeStep = true;
             try { TryBeginTimeoutScene(); }
@@ -2819,6 +2834,7 @@ namespace KokoSim.Unity.Match
             // 預けていた1球目（issue #2282）はエンジン側では投げ終わっている＝振りかぶりの先解き（#696）と同じく描かずに捨てる。
             _afterTimeoutScene = null;
             _timeoutScenes.Clear();
+            _timeoutSceneMidPaGap = false;
             if (!_timeoutSceneOn) return;
             _timeoutSceneOn = false;
             _timeoutSceneClock = 0f;
@@ -2864,6 +2880,20 @@ namespace KokoSim.Unity.Match
             PushHistory("☎ " + KokoSim.Engine.Match.Broadcast.TimeoutTelop.HistoryLine(e, oppIsAway ? _awayDisp : _homeDisp));
             if (!_fastMode) QueueTimeoutScene(e);
             return true;
+        }
+
+        private KokoSim.Engine.Match.Game.TimeoutEvent _timeoutBeforeStepForCapture;
+
+        /// <summary>
+        /// 撮影専用（issue #2521）: 次の1球を投げる歩で相手校の采配AIが伝令を送ったことにする（AIは打席の頭の歩の中で送る＝
+        /// 初球の結果と同時に画面へ届く）。エンジンの伝令は動かさない＝見せ方の順序だけを撮る。
+        /// </summary>
+        public void OpponentTimeoutBeforeStepForCapture()
+        {
+            if (_prog == null || _atBat == null) return;
+            bool oppIsAway = !_managerIsAway;
+            _timeoutBeforeStepForCapture = new KokoSim.Engine.Match.Game.TimeoutEvent(
+                _atBat.Inning, _atBat.IsTop, oppIsAway, _atBat.IsTop == oppIsAway, _prog.PlayLog.Count, null);
         }
 
         // ── サヨナラの場面（issue #1176） ──
@@ -2957,7 +2987,11 @@ namespace KokoSim.Unity.Match
         internal int WalkoffExpectedCountForCapture => _prog?.BenchEntryCount(teamIsAway: false) ?? -1;
 
         /// <summary>撮影専用（issue #1174）: 伝令の場面を流しているか。</summary>
-        internal bool TimeoutSceneOnForCapture => _timeoutSceneOn;
+        public bool TimeoutSceneOnForCapture => _timeoutSceneOn;
+        /// <summary>撮影・検証用: 伝令の場面が流れていない（wait_until で明けるのを待つ）。</summary>
+        public bool TimeoutSceneOffForCapture => !_timeoutSceneOn;
+        /// <summary>撮影・検証用: 伝令の場面をクリックで飛ばしたのと同じ畳み方。</summary>
+        public void SkipTimeoutSceneForCapture() => EndTimeoutScene();
 
         /// <summary>交代テロップを全部畳む（高速試合モードへ入る・終局）。溜まっている分も捨てる。</summary>
         private void ClearSubTelop()
@@ -3134,10 +3168,10 @@ namespace KokoSim.Unity.Match
                     FlightOf(pt), BattedOf(pt, isLast), isBuntAttempt, isCalledStrikeout, batterSwung);
             }
 
-            // この1球の判定を出す時刻。俯瞰は盤面の投球尺（0.45秒固定）に合わせた pitchIntervalSeconds だが、
-            // 対決ビューの球は実速度で飛ぶので**球ごとに違う**＝球審のコールに合わせる。定数のままだと
+            // この1球の判定を出す時刻。俯瞰は盤面の投球尺（0.45秒固定）＝着いた瞬間に出し、次の球（pitchIntervalSeconds）まで
+            // 一呼吸置く（issue #135・#2525）。対決ビューの球は実速度で飛ぶので**球ごとに違う**＝球審のコールに合わせる。定数のままだと
             // 捕る前に「ストライク」が出る（2026-08-01 実測・DuelStageRig.CallMomentSeconds の項）。
-            _pitchCallAt = DuelPacingActive ? _duelRig.CallMomentSeconds : pitchIntervalSeconds;
+            _pitchCallAt = DuelPacingActive ? _duelRig.CallMomentSeconds : BoardPitchCallSeconds;
         }
 
         /// <summary>
@@ -3338,6 +3372,8 @@ namespace KokoSim.Unity.Match
             SetOuts(q.Live.Outs);
             SetBases(q.Live.BaseFirst, q.Live.BaseSecond, q.Live.BaseThird);
             PostMidPaScore(q.Live);
+            _pitchBoardShown = true;
+            _signPad?.RefreshEnabled();   // 盤面が動いたので、采配カードの可否も次の球の窓で引き直す（issue #2520）
         }
 
         /// <summary>打席の続きへ（打球の <see cref="FinishPaView"/> と違い次打席へは進めない）。
@@ -3869,7 +3905,6 @@ namespace KokoSim.Unity.Match
                     var pt = q.Token;
                     SetCount(pt.BallsAfter, pt.StrikesAfter);
                     ShowPitchCall(pt);
-                    _signPad?.RefreshEnabled();   // 判定後は次の球の窓で可否を引き直す（issue #2520）
                     AddPitchLocationMark(pt, _pitchIdx + 1);   // 投球チャート（issue #1541）。判定と同時に印を打つ
                     // 球数もこの瞬間に1増やす（issue #1689）。HUD 全体は組み直さない＝打球の結果（今日の成績）を先に出さない。
                     _paPitchesCalled = System.Math.Max(_paPitchesCalled, _pitchIdx + 1);
@@ -3907,12 +3942,7 @@ namespace KokoSim.Unity.Match
                     }
                     // 1球ごとの観測があるときは、その球を投げ終えた実状態でアウト・塁も動かす
                     //（打席途中の盗塁死等がその場で絵に出る。合成投球列には無いので触らない）。
-                    if (q.Live != null)
-                    {
-                        SetOuts(q.Live.Outs);
-                        SetBases(q.Live.BaseFirst, q.Live.BaseSecond, q.Live.BaseThird);
-                        PostMidPaScore(q.Live);   // 打席途中に入った点もここで掲げる（issue #628）
-                    }
+                    ReflectMidPaBoard(q);
                     if (IsTerminalPitch(_pitchIdx))
                     {
                         // インプレー打球は対決構図のまま球がビューポートから出るまで据え置く
@@ -6295,6 +6325,43 @@ namespace KokoSim.Unity.Match
             if (PauseMustWait) _pauseQueued = true;
             else OpenPauseMenu();
         }
+
+        // ── 撮影レシピの expect(...) で確かめる状態（issue #2470 ほか。画面の経路は変えない） ──
+        /// <summary>検証用: 中断ポップアップが開いているか。</summary>
+        public bool PauseMenuOpenForCapture => _paused && _pauseModal != null && _pauseModal.style.display == DisplayStyle.Flex;
+        /// <summary>検証用: タイムを予約して待っているか（<see cref="PauseMustWait"/>）。</summary>
+        public bool PauseQueuedForCapture => _pauseQueued;
+        /// <summary>検証用: 次の球を振りかぶりで先に解決して預かっているか。</summary>
+        public bool EngineAheadForCapture => EngineAheadOfScreen;
+        /// <summary>検証用: 打球・打席途中プレーを再生しているか。</summary>
+        public bool PlaybackForCapture => _stage == LiveStage.Play;
+        /// <summary>検証用: 投げた球を描いていて、まだ判定を出していないか。</summary>
+        public bool PitchInFlightForCapture => _inPitchPhase && !_pitchCallDone && _pitchClock >= 0f && !EngineAheadOfScreen;
+        /// <summary>検証用: 判定を出し終え、次の振りかぶりに入る前の球間か（打席は続いている）。</summary>
+        public bool PitchGapForCapture => InTacticsAcceptWindow() && !EngineAheadOfScreen && _atBatNext is { PitchNumberInPa: > 1 };
+        /// <summary>検証用: 3ボールになった球を盤面へ映し終え、走者が居るまま次の球を待っているか。</summary>
+        public bool ThreeBallGapForCapture => PitchGapForCapture && _pitchBoardShown && _atBatNext.Balls == 3
+            && (_atBatNext.BaseFirst || _atBatNext.BaseSecond || _atBatNext.BaseThird);
+        /// <summary>検証用: 盗塁・暴投・挟殺・振り逃げ・ファウルを再生しているか。</summary>
+        public bool MidPaPlayingForCapture => MidPaPlayForCapture != null;
+        /// <summary>検証用: いまの打席の結果が出たか（次の打席の窓で戻る）。</summary>
+        public bool PlateAppearanceOverForCapture => _paConfirmed;
+        /// <summary>検証用: 打者がバントの構えか。</summary>
+        public bool BatterBuntingForCapture => _duelRig?.BatterBuntingForCapture ?? false;
+        /// <summary>検証用: 申告敬遠を押せるか。</summary>
+        public bool IntentionalWalkAvailableForCapture => IntentionalWalkAvailable;
+        /// <summary>検証用: 点灯している速度ボタンの名前。</summary>
+        public string SpeedLitForCapture
+        {
+            get
+            {
+                var lit = "";
+                foreach (var sb in _speedButtons) if (sb.ClassListContains("chip-btn--on")) lit += (lit.Length > 0 ? "+" : "") + sb.name;
+                return lit;
+            }
+        }
+        /// <summary>検証用: 絵にし終えた打席数／試合の打席数。</summary>
+        public string ShownPlateAppearancesForCapture => _prog == null ? "" : _displayedLogCount + "/" + _prog.PlayLog.Count;
 
         /// <summary>検証用: いま高速試合モード中か（design-06 §3.4）。</summary>
         public bool FastModeForCapture => _fastMode;

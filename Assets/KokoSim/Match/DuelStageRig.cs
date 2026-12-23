@@ -1631,6 +1631,8 @@ namespace KokoSim.Unity.Match
 
         /// <summary>いまバント構えの待機（<see cref="_buntLoopClip"/>）を出しているか。</summary>
         private bool _batterBunting;
+        /// <summary>検証用: 打者がバントの構えか（待機の絵までバントかも合わせて見る＝状態と絵の食い違いを拾う。issue #2588）。</summary>
+        public bool BatterBuntingForCapture => _batterBunting && _batter != null && _batter.IdleClip == _buntLoopClip;
 
         /// <summary>
         /// 打者をバント構えへ切り替える/戻す（issue #490）。この球にバント/セーフティバント/スクイズの

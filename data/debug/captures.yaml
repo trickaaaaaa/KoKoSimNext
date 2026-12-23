@@ -42,7 +42,7 @@
 #                 撮るのは開幕の「プレイボール」が消えてから。撮った窓の局面（塁・カウント・攻守）を window.txt に書く
 #   window_calls: [OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(LeftField), shot]
 #                 最初の采配窓で止めたまま MatchLiveController のメソッドを順に呼ぶ（issue #1533）。引数は1つまで（数か列挙の名前）。
-#                 shot で 11-ui, 12-ui… を撮る。wait(2.5) で実時間を待つ。wait_until(IbbTelopOnForCapture) は MatchLiveController の bool プロパティが true になるまで待つ（止めを解いた後の出来事用・issue #1856）。交代パネル・選手能力パネルなど窓から開く画面の見え方を撮る用。
+#                 shot で 11-ui, 12-ui… を撮る。wait(2.5) で実時間を待つ。wait_until(IbbTelopOnForCapture) は MatchLiveController の bool プロパティが true になるまで待つ（止めを解いた後の出来事用・issue #1856）。expect(名前=値) は公開プロパティか、文字列1つを取る公開メソッドの今の値を確かめ、違えば FAILED にする（結果は expect.txt・issue #2470）。交代パネル・選手能力パネルなど窓から開く画面の見え方を撮る用。
 #                 cards と組めば 01-window の直後・押す前に回す。単独なら 01-window と呼び出しの絵だけ撮って終わる
 #   window_pitch: window_calls／cards を始める采配窓の「その打席の何球目」（既定 1＝打席の頭。2以上はカウントの途中で止める。issue #1563）
 #                 その球まで行く前に打席が終わったら撮り直し（attempts を多めに）
@@ -553,25 +553,121 @@ captures:
     timeout_at: 0.5
     timeout_messenger: 0
     video: {from: start, to: end, fps: 24}
-  # ── 打席の途中（1球目の判定の後）の伝令（issue #2597）。振りかぶる前の球間で場面へ入り、明けたらセットから投げる ──
+  # ── 打席の途中（判定の後〜次の振りかぶりの前）の伝令（issue #2597）。球間で場面へ入り、明けたらセットから投げる ──
   - id: timeout-midpa-2597
-    name: "守備伝令・1球目の判定の後に送る（issue #2597）"
-    scenario: fresh-start
+    name: "守備伝令・打席の途中の球間に送る（issue #2597）"
+    scenario: pitcher-rattled-lab
     manager: home
     view: panel
-    duel_seconds: 22.0
-    timeout_at: 3.0
-    timeout_messenger: 0
-    video: {from: start, to: end, fps: 24}
+    timeout: 120
+    window_calls: [FreezeLiveForCapture(false), wait_until(PitchGapForCapture), SendTimeoutViaMenuForCapture(0), wait_until(TimeoutSceneOnForCapture), expect(EngineAheadForCapture=False), shot, wait(3), shot, wait_until(TimeoutSceneOffForCapture), shot, wait(0.4), shot, wait_until(PitchInFlightForCapture), shot]
+  - id: timeout-midpa-skip-2597
+    name: "守備伝令・打席の途中・場面をクリックで飛ばす（issue #2597）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: panel
+    timeout: 120
+    window_calls: [FreezeLiveForCapture(false), wait_until(PitchGapForCapture), SendTimeoutViaMenuForCapture(0), wait_until(TimeoutSceneOnForCapture), wait(0.5), SkipTimeoutSceneForCapture, expect(TimeoutSceneOnForCapture=False), shot, wait(0.4), shot, wait_until(PitchInFlightForCapture), shot]
   - id: timeout-offense-midpa-2597
-    name: "攻撃伝令・1球目の判定の後に送る（issue #2597）"
+    name: "攻撃伝令・打席の途中の球間に送る（issue #2597）"
     scenario: offense-timeout-top-lab
     manager: away
     view: panel
-    duel_seconds: 22.0
-    timeout_at: 3.0
-    timeout_messenger: 0
-    video: {from: start, to: end, fps: 24}
+    timeout: 120
+    window_calls: [FreezeLiveForCapture(false), wait_until(PitchGapForCapture), SendTimeoutViaMenuForCapture(0), wait_until(TimeoutSceneOnForCapture), expect(EngineAheadForCapture=False), shot, wait(3), shot, wait_until(TimeoutSceneOffForCapture), shot, wait(0.4), shot, wait_until(PitchInFlightForCapture), shot]
+  # 相手校の伝令の直後、初球で3アウトになっても、場面は初球の前に流れる（issue #2521）
+  - id: timeout-opponent-3rd-out-2521
+    name: "2死一塁・相手校の攻撃伝令の直後の初球で盗塁死＝3アウト（issue #2521）"
+    scenario: steal-caught-2out-lab
+    manager: home
+    view: panel
+    window_calls: [OpponentTimeoutBeforeStepForCapture, FreezeLiveForCapture(false), wait_until(TimeoutSceneOnForCapture), expect(PlaybackForCapture=False), shot, wait_until(TimeoutSceneOffForCapture), wait_until(MidPaPlayingForCapture), shot]
+  # ── タイム（盤面クリック）を開く時機（issue #2470・#2522）。expect が違えば FAILED ──
+  - id: pause-playback-2470
+    name: "打球の再生中に押したタイムは、再生が終わってから開く（issue #2470）"
+    scenario: fresh-start
+    force: Single
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), wait_until(PlaybackForCapture), ClickToPauseForCapture, expect(PauseMenuOpenForCapture=False), expect(PauseQueuedForCapture=True), shot, wait_until(PauseMenuOpenForCapture), expect(PlaybackForCapture=False), expect(PauseQueuedForCapture=False), shot]
+  - id: pause-fast-2470
+    name: "打球の再生中に高速へ入った後のタイムは、すぐ開く（issue #2470）"
+    scenario: fresh-start
+    force: Single
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), wait_until(PlaybackForCapture), EnterFastModeForCapture, expect(FastModeForCapture=True), ClickToPauseForCapture, expect(PauseMenuOpenForCapture=True), shot]
+  - id: pause-queued-fast-2522
+    name: "タイムを予約したまま高速へ入って戻しても、勝手に開かない（issue #2522）"
+    scenario: fresh-start
+    manager: home
+    view: panel
+    timeout: 120
+    window_calls: [FreezeLiveForCapture(false), wait_until(EngineAheadForCapture), ClickToPauseForCapture, expect(PauseQueuedForCapture=True), EnterFastModeForCapture, expect(PauseQueuedForCapture=False), FastTickForCapture(2), ExitFastModeForCapture, wait(3), expect(PauseMenuOpenForCapture=False), shot]
+  # ── 高速試合モードの出入り（issue #2523・#2524） ──
+  - id: fast-speed-lit-2523
+    name: "高速がボタン以外から解けても、元の速度のボタンが点く（issue #2523）"
+    scenario: fresh-start
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), expect(SpeedLitForCapture=spd-1), EnterFastModeForCapture, expect(SpeedLitForCapture=spd-fast), shot, FastTickForCapture(2), ExitFastModeForCapture, expect(SpeedLitForCapture=spd-1), shot]
+  - id: fast-today-log-2524
+    name: "高速から戻した最初の打者の「本日の打席」に、高速中の打席も並ぶ（issue #2524）"
+    scenario: fresh-start
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, FastTickForCapture(10), ExitFastModeForCapture, wait(4), shot, wait(3), shot]
+  # ── 采配カードと申告敬遠の可否（issue #2520・#2471） ──
+  - id: pad-three-balls-2520
+    name: "3ボールになった直後の球間で、ウエストが押せない（issue #2520）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: panel
+    timeout: 240
+    window_calls: [FreezeLiveForCapture(false), wait_until(ThreeBallGapForCapture), expect(TacticsCardSelectableForCapture(def-pitchout)=False), shot]
+  - id: pad-steal-caught-2520
+    name: "盗塁死の再生中は、采配カードの点き方で結果が分からない（issue #2520）"
+    scenario: steal-caught-lab
+    manager: away
+    view: panel
+    window_calls: [expect(TacticsCardSelectableForCapture(run-steal)=True), FreezeLiveForCapture(false), wait_until(MidPaPlayingForCapture), expect(TacticsCardSelectableForCapture(run-steal)=True), expect(TacticsCardSelectableForCapture(batting-bunt)=True), shot, wait_until(AtWindowForCapture), wait(0.1), expect(TacticsCardSelectableForCapture(run-steal)=False), shot]
+  - id: ibb-steal-caught-3rd-out-2471
+    name: "盗塁死で3アウトになる球を描いている間は、申告敬遠を押せない（issue #2471）"
+    scenario: steal-caught-2out-lab
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), wait_until(PitchInFlightForCapture), OpenPauseMenuForCapture, expect(IntentionalWalkAvailableForCapture=False), shot]
+  - id: ibb-steal-caught-1st-out-2471
+    name: "盗塁死でも打席が続くなら、申告敬遠を押せる（issue #2471 の裏）"
+    scenario: steal-caught-lab
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), wait_until(PitchInFlightForCapture), OpenPauseMenuForCapture, expect(IntentionalWalkAvailableForCapture=True), shot]
+  # ── バントの構え（issue #2588） ──
+  - id: bunt-again-stance-2588
+    name: "送りバントの後、同じ打席の次の球もバントなら構えたまま（issue #2588 の1）"
+    scenario: bunt-likely-lab
+    manager: away
+    view: panel
+    attempts: 6
+    timeout: 120
+    window_calls: [SelectPitchBattingForCapture(Bunt), FreezeLiveForCapture(false), wait_until(PitchGapForCapture), SelectPitchBattingForCapture(Bunt), wait_until(PitchInFlightForCapture), expect(BatterBuntingForCapture=True), shot]
+  - id: bunt-next-batter-stance-2588
+    name: "バントの指示の打席が四球で終わった後、次の打者は通常の構え（issue #2588 の2）"
+    scenario: bunt-likely-lab
+    force: Walk
+    manager: away
+    view: panel
+    window_calls: [SelectPitchBattingForCapture(Bunt), FreezeLiveForCapture(false), wait_until(PlateAppearanceOverForCapture), wait_until(AtPaHeadWindowForCapture), wait(0.3), expect(BatterBuntingForCapture=False), shot]
+  # ── 俯瞰（2D）の球の間隔（issue #2525）。window-after.txt の判定の時刻から間隔を数える ──
+  - id: topdown-pitch-interval-2525
+    name: "俯瞰で見せるとき、球の間隔が約1秒（issue #2525）"
+    scenario: fresh-start
+    manager: home
+    duel_view: false
+    view: panel
+    window_calls: [FreezeLiveForCapture(false)]
+    window_after: 25
   - id: timeout-offense-1175-1b
     name: "攻撃伝令の場面・後攻＝一塁側ベンチ（issue #1175）"
     scenario: offense-timeout-bottom-lab

@@ -350,6 +350,22 @@ namespace KokoSim.Unity.Debugging
                                 if (!(bool)prop.GetValue(ctrl)) _errors.Add("window_calls: wait_until が時間切れ: " + call);
                                 continue;
                             }
+                            if (call.StartsWith("expect(") && call.EndsWith(")"))
+                            {
+                                // expect(名前=値): プロパティ（か引数1つの問い合わせ）の今の値を確かめる。違えば FAILED（撮影は続ける）
+                                var body = call.Substring(7, call.Length - 8);
+                                int eq = body.LastIndexOf('=');
+                                string want = eq < 0 ? null : body.Substring(eq + 1).Trim();
+                                string got = null;
+                                var readError = eq < 0 ? "「名前=値」の形でない" : ReadMember(ctrl, body.Substring(0, eq).Trim(), out got);
+                                if (readError != null) _errors.Add("window_calls: " + call + ": " + readError);
+                                else
+                                {
+                                    File.AppendAllText(Path.Combine(_dir, "expect.txt"), (got == want ? "OK\t" : "NG\t") + body + "\t実際=" + got + "\n");
+                                    if (got != want) _errors.Add("window_calls: " + call + ": 実際は " + got);
+                                }
+                                continue;
+                            }
                             var err = InvokeWindowCall(ctrl, call);
                             if (err != null)
                             {
@@ -709,6 +725,30 @@ namespace KokoSim.Unity.Debugging
             }
             try { method.Invoke(ctrl, args); }
             catch (TargetInvocationException e) { return (e.InnerException ?? e).Message; }
+            return null;
+        }
+
+        /// <summary>expect 用: 公開プロパティか、文字列1つを取る公開メソッドの値を文字列で読む。読めなければ理由を返す。</summary>
+        private static string ReadMember(MatchLiveController ctrl, string expr, out string value)
+        {
+            value = null;
+            int open = expr.IndexOf('(');
+            object raw;
+            if (open < 0)
+            {
+                var prop = typeof(MatchLiveController).GetProperty(expr, BindingFlags.Public | BindingFlags.Instance);
+                if (prop == null) return "その名前のプロパティが無い";
+                raw = prop.GetValue(ctrl);
+            }
+            else
+            {
+                if (!expr.EndsWith(")")) return "括弧が閉じていない";
+                var method = typeof(MatchLiveController).GetMethod(expr.Substring(0, open).Trim(),
+                    BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(string) }, null);
+                if (method == null || method.ReturnType == typeof(void)) return "その名前の、文字列1つを取って値を返すメソッドが無い";
+                raw = method.Invoke(ctrl, new object[] { expr.Substring(open + 1, expr.Length - open - 2).Trim() });
+            }
+            value = Convert.ToString(raw, CultureInfo.InvariantCulture);
             return null;
         }
 
