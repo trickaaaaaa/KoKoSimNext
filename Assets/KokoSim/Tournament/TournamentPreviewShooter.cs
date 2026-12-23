@@ -93,9 +93,9 @@ namespace KokoSim.Unity.Tournament
 
             // ── 5. 校別詳細ビュー（樹形図の高校名クリックと同じ導線をAPIで確実に起こす, issue #189） ──
             var field = GameSession.Current.Field;
-            var target = field != null && field.Count > 0 ? field[0].Name : null;
+            var target = field != null && field.Count > 0 ? field[0] : null;
             if (target == null) { Debug.LogError("[TP] 出場校が見つからない"); yield break; }
-            ctrl.ShowSchoolDetail(target);
+            ctrl.ShowSchoolDetail(target.Id);
             yield return null;
 
             if (scroll != null) scroll.scrollOffset = Vector2.zero;

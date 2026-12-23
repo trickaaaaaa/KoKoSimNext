@@ -39,9 +39,9 @@ namespace KokoSim.Unity.Tournament
                 Number = "1", Name = "山田", Sub = "A&B高・3年", StatLine = "最速148km/h", Blurb = "エース",
             });
 
-            TournamentPreviewState.RosterBlock Block(string name, string tier) => new TournamentPreviewState.RosterBlock
+            TournamentPreviewState.RosterBlock Block(int id, string name, string tier) => new TournamentPreviewState.RosterBlock
             {
-                SchoolName = name, TierLetter = tier, Tag = "総合 " + tier + " ／ ノーシード", Sub = "寸評",
+                SchoolId = id, SchoolName = name, TierLetter = tier, Tag = "総合 " + tier + " ／ ノーシード", Sub = "寸評",
                 StatsCaption = "今大会 1試合", Batting = 50, Pitching = 50, Defense = 50,
                 Members = new List<TournamentPreviewState.MemberRow>
                 {
@@ -50,14 +50,16 @@ namespace KokoSim.Unity.Tournament
             };
             var schools = new List<TournamentPamphletHtml.School>
             {
-                new TournamentPamphletHtml.School { Block = Block("A&B高", "S"), IsManager = false },
-                new TournamentPamphletHtml.School { Block = Block("自校高", "C"), IsManager = true },
-                new TournamentPamphletHtml.School { Block = Block("丙高", "E") },
-                new TournamentPamphletHtml.School { Block = Block("丁高", "G") },
+                new TournamentPamphletHtml.School { Block = Block(1, "A&B高", "S"), IsManager = false },
+                new TournamentPamphletHtml.School { Block = Block(2, "自校高", "C"), IsManager = true },
+                new TournamentPamphletHtml.School { Block = Block(3, "丙高", "E") },
+                new TournamentPamphletHtml.School { Block = Block(4, "丁高", "G") },
             };
             schools[2].Block.IsCentury = true;   // 21世紀枠の印（issue #1937）
 
-            BracketSlot S(string n, bool w = false, int? sc = null, bool m = false) => new BracketSlot(n, m, w, sc);
+            var idOf = schools.ToDictionary(x => x.Block.SchoolName, x => x.Block.SchoolId);
+            BracketSlot S(string n, bool w = false, int? sc = null, bool m = false)
+                => new BracketSlot(n, m, w, sc, n != null ? idOf[n] : (int?)null);
             var bv = new TournamentBracketView("テスト", new List<BracketMatch>(), null, false, false, new List<BracketRound>
             {
                 new BracketRound(0, "準決勝", new List<BracketCard>
@@ -172,7 +174,7 @@ namespace KokoSim.Unity.Tournament
                         phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default);
                     var block = new TournamentPreviewState.RosterBlock
                     {
-                        SchoolName = ex.SchoolName, TierLetter = ex.Tier.ToString(), Tag = "総合 " + ex.Tier + " ／ " + ex.SeedLabel,
+                        SchoolId = ex.SchoolId, SchoolName = ex.SchoolName, TierLetter = ex.Tier.ToString(), Tag = "総合 " + ex.Tier + " ／ " + ex.SeedLabel,
                         Sub = ex.TeamBlurb, StatsCaption = "今大会", Batting = ex.Rating.Batting, Pitching = ex.Rating.Pitching,
                         Defense = ex.Rating.Defense, Members = new List<TournamentPreviewState.MemberRow>(),
                     };

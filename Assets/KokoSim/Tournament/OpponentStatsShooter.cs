@@ -91,7 +91,7 @@ namespace KokoSim.Unity.Tournament
             if (ctrl == null) { Debug.LogError("[#634Shot] TournamentPreview が見つからない"); yield break; }
             yield return null;
 
-            ctrl.ShowSchoolDetail(opponent.Name);
+            ctrl.ShowSchoolDetail(opponent.Id);
             yield return null;
             var scroll = doc.rootVisualElement.Q<ScrollView>();
             if (scroll != null) scroll.scrollOffset = Vector2.zero;
@@ -104,7 +104,7 @@ namespace KokoSim.Unity.Tournament
             yield return CaptureDoc(doc, "02-detail-opponent-bench");
 
             // 自校の校別詳細（自校ストア側から引けているか＝校IDの振り分けの逆側）。
-            ctrl.ShowSchoolDetail(NationService.ManagerSchoolDisplayName);
+            ctrl.ShowSchoolDetail(NationService.ManagerSchoolId);
             yield return null;
             if (scroll != null) scroll.scrollOffset = Vector2.zero;
             yield return null; yield return null;

@@ -18,8 +18,10 @@ public enum BracketLineState { Pending, Won, Lost }
 
 /// <summary>
 /// 1回戦の端に置く校名。<see cref="LineStart"/> は線の始点＝校名はその外側（左ブロックは左、右ブロックは右）に寄せて書く。
+/// <see cref="SchoolId"/> は学校ID。校名は同名の学校が並びうるので、端から学校を引くときはこちらを使う（issue #2489）。
 /// </summary>
-public sealed record BracketLeaf(string Name, bool IsManager, bool IsEliminated, BracketSide Side, BracketPoint LineStart);
+public sealed record BracketLeaf(
+    string Name, bool IsManager, bool IsEliminated, BracketSide Side, BracketPoint LineStart, int? SchoolId = null);
 
 /// <summary>1校が1試合へ入る線（折れ線）。勝ち上がりの経路は試合ごとのこの線の連なり。</summary>
 public sealed record BracketPath(IReadOnlyList<BracketPoint> Points, BracketLineState State, bool IsManager);
@@ -112,7 +114,7 @@ public static class NewspaperBracketLayout
                 var row = rows[side == BracketSide.Left ? 0 : 1]++;
                 var p = new BracketPoint(Mirror(m.NameWidth, side), m.HeaderHeight + (row + 0.5) * m.RowPitch);
                 leafAt[(i, s)] = p;
-                leaves.Add(new BracketLeaf(slot.TeamName, slot.IsManager, IsEliminated(i, s), side, p));
+                leaves.Add(new BracketLeaf(slot.TeamName, slot.IsManager, IsEliminated(i, s), side, p, slot.SchoolId));
             }
         }
 

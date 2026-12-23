@@ -84,8 +84,8 @@ namespace KokoSim.EditorTests
             var tierOf = TournamentPreviewState.BracketTierLookup();
 
             foreach (var s in GameSession.Current.Display.Field)
-                StringAssert.IsMatch("^[SABCDEFG]$", tierOf(s.Name), s.Name + " のランクが引けない");
-            Assert.AreEqual("", tierOf("存在しない高校"));
+                StringAssert.IsMatch("^[SABCDEFG]$", tierOf(s.Id), s.Name + " のランクが引けない");
+            Assert.AreEqual("", tierOf(int.MaxValue));
             Assert.AreEqual("", tierOf(null));
         }
 

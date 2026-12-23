@@ -28,7 +28,7 @@ namespace KokoSim.Unity.Tournament
         /// <summary>ビュー切替（Bracket=トーナメント / Preview=大会展望 / Detail=校別詳細 / Map=勢力図）。</summary>
         private enum ViewMode { Bracket, Preview, Detail, Map }
         private ViewMode _mode;
-        private string _detailSchool;   // Detail 表示中の校名（クリック元＝樹形図の高校名, issue #189）
+        private int? _detailSchool;   // Detail 表示中の学校ID（クリック元＝樹形図の高校名, issue #189）
 
         private void OnEnable()
         {
@@ -88,9 +88,9 @@ namespace KokoSim.Unity.Tournament
         }
 
         /// <summary>校別詳細を明示的に開く（スクショ・自動検証用。通常は樹形図の高校名クリックから遷移する）。</summary>
-        public void ShowSchoolDetail(string schoolName)
+        public void ShowSchoolDetail(int schoolId)
         {
-            _detailSchool = schoolName;
+            _detailSchool = schoolId;
             _mode = ViewMode.Detail;
             Render();
         }
@@ -567,7 +567,7 @@ namespace KokoSim.Unity.Tournament
 
         // ===== 出場校（甲子園。左＝49代表の名簿／右＝選んだ1校） =====
 
-        private string _entrantSchool;   // 右ペインに出している校名（null＝先頭を出す）
+        private int? _entrantSchool;   // 右ペインに出している学校ID（null＝先頭を出す）
         private TournamentPreviewState.StatScope _entrantScope = TournamentPreviewState.StatScope.PrefQualifier;
 
         /// <summary>
@@ -596,8 +596,8 @@ namespace KokoSim.Unity.Tournament
             }
 
             // 未選択・前回の選択が今年の出場校に居ない年は先頭（北の代表）を出す。
-            if (_entrantSchool == null || !rows.Any(r => r.SchoolName == _entrantSchool))
-                _entrantSchool = rows[0].SchoolName;
+            if (_entrantSchool == null || !rows.Any(r => r.SchoolId == _entrantSchool))
+                _entrantSchool = rows[0].SchoolId;
 
             var host = _root.Q<VisualElement>("tp-entrants");
             if (host != null)
@@ -613,7 +613,7 @@ namespace KokoSim.Unity.Tournament
             var row = new VisualElement();
             row.AddToClassList("tp-erow");
             if (r.IsManager) row.AddToClassList("tp-erow--own");
-            if (r.SchoolName == _entrantSchool) row.AddToClassList("tp-erow--selected");
+            if (r.SchoolId == _entrantSchool) row.AddToClassList("tp-erow--selected");
 
             row.Add(Cell(r.RegionName, "tp-ec--pref"));
             // 校名は明朝（書体3役ルール: 校名・人名は .f-display）。
@@ -637,7 +637,7 @@ namespace KokoSim.Unity.Tournament
 
             if (r.AppearanceLabel.Length > 0) row.Add(Cell(r.AppearanceLabel, "tp-ec--app"));
 
-            var school = r.SchoolName;
+            var school = r.SchoolId;
             row.RegisterCallback<PointerDownEvent>(_ =>
             {
                 _entrantSchool = school;
@@ -665,7 +665,8 @@ namespace KokoSim.Unity.Tournament
             else if (_entrantScope != qualifierScope && _entrantScope != TournamentPreviewState.StatScope.CurrentTournament)
                 _entrantScope = qualifierScope;
 
-            var r = TournamentPreviewState.BuildSchoolDetail(_entrantSchool, _entrantScope);
+            if (!(_entrantSchool is int schoolId)) return;
+            var r = TournamentPreviewState.BuildSchoolDetail(schoolId, _entrantScope);
             if (r == null) return;
 
             SetText("tp-ed-name", r.SchoolName);
@@ -712,11 +713,12 @@ namespace KokoSim.Unity.Tournament
         // ===== ビュー3: 校別詳細（トーナメント表の高校名クリック, issue #189） =====
 
         /// <summary>樹形図の高校名クリックの入口。校名は1回戦の端にだけあり、どれも確定した校名（issue #645）。</summary>
-        private void OpenSchoolDetail(string schoolName) => ShowSchoolDetail(schoolName);
+        private void OpenSchoolDetail(int schoolId) => ShowSchoolDetail(schoolId);
 
         private void RenderDetail()
         {
-            var r = TournamentPreviewState.BuildSchoolDetail(_detailSchool);
+            if (!(_detailSchool is int schoolId)) return;
+            var r = TournamentPreviewState.BuildSchoolDetail(schoolId);
             if (r == null) return;
 
             SetText("td-title", r.SchoolName);

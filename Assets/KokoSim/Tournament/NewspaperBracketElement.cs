@@ -45,8 +45,8 @@ namespace KokoSim.Unity.Tournament
         /// <summary>自校の最新の試合の位置に置いた目印（初期スクロール先）。自校が居なければ null。</summary>
         public VisualElement FocusMarker { get; }
 
-        /// <param name="tierOf">校名→見えている総合ランクの文字（S..G）。空・null なら、その校はチップを出さない。</param>
-        public NewspaperBracketElement(NewspaperBracket bracket, Action<string> onSchoolClick, Func<string, string> tierOf = null)
+        /// <param name="tierOf">学校ID→見えている総合ランクの文字（S..G）。空・null なら、その校はチップを出さない。</param>
+        public NewspaperBracketElement(NewspaperBracket bracket, Action<int> onSchoolClick, Func<int?, string> tierOf = null)
         {
             _b = bracket;
             AddToClassList("brk-paper");
@@ -58,7 +58,7 @@ namespace KokoSim.Unity.Tournament
             foreach (var leaf in bracket.Leaves)
             {
                 Add(Leaf(leaf, onSchoolClick));
-                var tier = tierOf?.Invoke(leaf.Name);
+                var tier = tierOf?.Invoke(leaf.SchoolId);
                 if (!string.IsNullOrEmpty(tier)) Add(Chip(leaf, tier, onSchoolClick));
             }
             foreach (var s in bracket.Scores) Add(Score(s));
@@ -127,7 +127,7 @@ namespace KokoSim.Unity.Tournament
 
         private static Vector2 V(BracketPoint pt) => new Vector2((float)pt.X, (float)pt.Y);
 
-        private static VisualElement Leaf(BracketLeaf leaf, Action<string> onSchoolClick)
+        private static VisualElement Leaf(BracketLeaf leaf, Action<int> onSchoolClick)
         {
             var m = Metrics;
             var l = new Label(leaf.Name);
@@ -145,15 +145,14 @@ namespace KokoSim.Unity.Tournament
             l.style.width = w;
             l.style.height = (float)m.RowPitch;
             // 校別詳細（#189）は1回戦の端の校名から開く（段ごとの校名枠は無くなった）。
-            var name = leaf.Name;
-            l.RegisterCallback<ClickEvent>(_ => onSchoolClick(name));
+            if (leaf.SchoolId is int id) l.RegisterCallback<ClickEvent>(_ => onSchoolClick(id));
             return l;
         }
 
         /// <summary>
         /// 校名と線の間のランクのチップ（issue #2302）。線の手前に縦一列でそろう。押すと校名と同じく校別詳細を開く。
         /// </summary>
-        private static VisualElement Chip(BracketLeaf leaf, string tier, Action<string> onSchoolClick)
+        private static VisualElement Chip(BracketLeaf leaf, string tier, Action<int> onSchoolClick)
         {
             var chip = UiComponents.RankChipLegacy(tier, RankChipSize.Small);
             chip.AddToClassList("brk-leaf__rank");
@@ -162,8 +161,7 @@ namespace KokoSim.Unity.Tournament
                 ? (float)leaf.LineStart.X + 8
                 : (float)leaf.LineStart.X - 8 - ChipSize;
             chip.style.top = (float)leaf.LineStart.Y - ChipSize / 2f;
-            var name = leaf.Name;
-            chip.RegisterCallback<ClickEvent>(_ => onSchoolClick(name));
+            if (leaf.SchoolId is int id) chip.RegisterCallback<ClickEvent>(_ => onSchoolClick(id));
             return chip;
         }
 
