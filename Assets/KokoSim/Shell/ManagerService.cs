@@ -132,10 +132,6 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static ManagerGrowthDelta LastGrowthDelta { get; private set; } = new ManagerGrowthDelta();
 
-        /// <summary>
-        /// 発火した節目イベントと実測の差分を取り出して<b>空にする</b>（issue #612）。
-        /// 提示は1回だけ＝週送りのたびに同じ話が出ないようにする。
-        /// </summary>
         private static readonly List<ContractCut> _contractCuts = new List<ContractCut>();
 
         /// <summary>年度末に払えず切られた年契約を取り出して空にする（issue #2482）。提示は1回だけ。</summary>
@@ -157,10 +153,18 @@ namespace KokoSim.Unity.Shell
             var lv = System.Math.Clamp(level, 0, def.MaxLevel);
             var current = System.Math.Clamp(Contracts.LevelOf(contractId), 0, def.MaxLevel);
             var total = ContractEffects.AnnualCost - def.Tiers[current].AnnualCost + def.Tiers[lv].AnnualCost;
-            return CareerEngine.ContractsAffordable(Manager.Funds, Manager.Trust, Manager.Fame, total, CareerCoeff,
-                GameSession.Current.CampSkips, GameSession.Current.CampCosts);
+            return CanAffordContractTotal(total);
         }
 
+        /// <summary>年契約の年額の合計[万円]が払えるか（判定は <see cref="CareerEngine.ContractsAffordable"/> の1箇所）。</summary>
+        public static bool CanAffordContractTotal(double totalContractCost)
+            => CareerEngine.ContractsAffordable(Manager.Funds, Manager.Trust, Manager.Fame, totalContractCost, CareerCoeff,
+                GameSession.Current.CampSkips, GameSession.Current.CampCosts);
+
+        /// <summary>
+        /// 発火した節目イベントと実測の差分を取り出して<b>空にする</b>（issue #612）。
+        /// 提示は1回だけ＝週送りのたびに同じ話が出ないようにする。
+        /// </summary>
         public static IReadOnlyList<ManagerGrowthNotice> DrainGrowthNotices()
         {
             var notices = LastGrowthNotices;

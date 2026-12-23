@@ -716,7 +716,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>セーブから観るだけのセンバツへ復帰する（<see cref="SenbatsuEntry.RestoreSpectated"/> から）。</summary>
         public void RestoreSpectatedSenbatsu(TournamentSaveState t, TournamentRunner runner, IReadOnlyList<School> field)
         {
-            SenbatsuTitle = t.Title;
+            SenbatsuTitle = SenbatsuEntry.Title(GameClock.YearIndex);   // 旧セーブに焼かれた1年早い題名は使わず作り直す（issue #2500）
             SenbatsuRunner = runner;
             SenbatsuField = field ?? Array.Empty<School>();
             SenbatsuDay = t.TournamentDay;
@@ -2290,7 +2290,8 @@ namespace KokoSim.Unity.Shell
         {
             Mode = GameMode.Tournament;
             Kind = t.Kind;
-            Title = t.Title;
+            // センバツだけは作り直す＝旧セーブに焼かれた1年早い題名を使わない（issue #2500）
+            Title = t.Kind == TournamentKind.SenbatsuKoshien ? SenbatsuEntry.Title(GameClock.YearIndex) : t.Title;
             Runner = runner;
             Field = field ?? Array.Empty<School>();
             TournamentDay = t.TournamentDay;

@@ -218,7 +218,7 @@ namespace KokoSim.Unity.Home
             // 「N週」と言われた週にちゃんとN回効く。発火のあとに減らすと、発火で足した補正が
             // まだ一度も使われないまま1週ぶん短くなる。
             KokoSim.Unity.Shell.TrainingBoostService.Tick();
-            RunInjuryWeek();                           // 怪我の発生判定と回復（設計書03 §3.5）
+            RunInjuryWeek();                            // 怪我の発生判定と回復（設計書03 §3.5）
             RunGrowthWeek();                            // 選手成長イベント（設計書03 §5.5）
             RunHiddenGrowthWordWeek();                  // 見えない能力の伸びの言葉（issue #2068）
             RunInsightWeek();                           // 気づき（設計書03 §5.6）
@@ -572,16 +572,6 @@ namespace KokoSim.Unity.Home
         }
 
         /// <summary>
-        /// 週次イベント（設計書03 §5・issue #609）。<b>発火だけ</b>行い、ノベル画面での提示は
-        /// <see cref="KokoSim.Unity.Shell.EventService"/> のキューに積んで画面側へ委ねる
-        /// （大会開幕週・新チーム発足週は先にそちらのモーダルが出るので、取りこぼさないよう分離する）。
-        ///
-        /// <para><see cref="KokoSim.Unity.Shell.GameClock.Advance"/> の<b>後</b>に呼ぶ＝入った週のイベントを
-        /// 出す。入学式（週0）の会話が「新入部員 N名」を語れるのは、合流が Advance の中で済んでいるため。</para>
-        ///
-        /// <para>提示を見逃してもフィードには必ず残す（後から何が起きたか追える）。</para>
-        /// </summary>
-        /// <summary>
         /// 大会の後始末で1週に入る（issue #2495）。時計を進め、入った週の固定イベント（卒業式・夏合宿など）だけを積む。
         /// 夏合宿を出さない年は、入った合宿週の結束の上乗せも取り戻し、見送り扱いにして費用・倍率を無くす。
         /// </summary>
@@ -596,6 +586,16 @@ namespace KokoSim.Unity.Home
             if (items.Count > 0) PushFeed(items);
         }
 
+        /// <summary>
+        /// 週次イベント（設計書03 §5・issue #609）。<b>発火だけ</b>行い、ノベル画面での提示は
+        /// <see cref="KokoSim.Unity.Shell.EventService"/> のキューに積んで画面側へ委ねる
+        /// （大会開幕週・新チーム発足週は先にそちらのモーダルが出るので、取りこぼさないよう分離する）。
+        ///
+        /// <para><see cref="KokoSim.Unity.Shell.GameClock.Advance"/> の<b>後</b>に呼ぶ＝入った週のイベントを
+        /// 出す。入学式（週0）の会話が「新入部員 N名」を語れるのは、合流が Advance の中で済んでいるため。</para>
+        ///
+        /// <para>提示を見逃してもフィードには必ず残す（後から何が起きたか追える）。</para>
+        /// </summary>
         private void RunEventWeek()
         {
             var items = new List<FeedItem>();

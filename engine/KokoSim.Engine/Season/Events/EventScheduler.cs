@@ -140,7 +140,7 @@ public sealed class EventScheduler
         var fired = new List<FiredEvent>();
         foreach (var e in _events)
         {
-            if (e.Kind == EventKind.Fixed && e.CalendarWeek == week && !(exclude?.Invoke(e) ?? false) && CanFire(e))
+            if (e.Kind == EventKind.Fixed && e.CalendarWeek == week && !(exclude?.Invoke(e) ?? false) && CanFire(e, week))
                 Fire(e, week, fired, rng);
         }
         return fired;

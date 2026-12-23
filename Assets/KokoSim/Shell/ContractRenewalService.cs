@@ -15,6 +15,8 @@ namespace KokoSim.Unity.Shell
         /// <summary>効果の1行（経営タブの契約の行と同じ文。未契約の段は空）。</summary>
         public string Effect;
         public bool Selected;
+        /// <summary>選べるか。払えない段へは上げられない（issue #2482・オーナー決定）。</summary>
+        public bool Selectable = true;
     }
 
     /// <summary>更新の1ページ分（系統1つ）。</summary>
@@ -104,8 +106,23 @@ namespace KokoSim.Unity.Shell
 
         public static void Select(int level)
         {
-            if (_draft == null || OnSummary) return;
+            if (_draft == null || OnSummary || !CanSelect(_draft.Defs[_page], level)) return;
             _draft.SetLevel(_draft.Defs[_page].Id, level);
+        }
+
+        /// <summary>
+        /// その段を選べるか。上げるときは、ほかの系統で選んだ段も含めた年額の合計が払えるか（経営タブと同じ判定）。
+        /// いまの段のまま・下げる・やめるは払う額が増えないので、いつでも選べる。
+        /// </summary>
+        private static bool CanSelect(ContractDef def, int level)
+        {
+            var set = ManagerService.Contracts;
+            if (level <= System.Math.Clamp(set.LevelOf(def.Id), 0, def.MaxLevel)) return true;
+            var picked = _draft.LevelOf(def.Id);
+            _draft.SetLevel(def.Id, level);
+            var total = _draft.AnnualCost(set);
+            _draft.SetLevel(def.Id, picked);
+            return ManagerService.CanAffordContractTotal(total);
         }
 
         /// <summary>次のページへ。確認ページでは何もしない（確定は <see cref="Confirm"/>）。</summary>
@@ -168,6 +185,7 @@ namespace KokoSim.Unity.Shell
                         Cost = def.Tiers[lv].AnnualCost,
                         Effect = lv == 0 ? "" : ManagementState.ContractEffectText(def.Tiers[lv]),
                         Selected = lv == picked,
+                        Selectable = CanSelect(def, lv),
                     });
                 v.Card = card;
             }

@@ -40,8 +40,12 @@ namespace KokoSim.EditorTests
             Assert.IsTrue(GameSession.Current.HasSpectatedSenbatsu);
             Assert.AreEqual(0, GameSession.Current.SenbatsuDay, "開幕週は進めない");
             Assert.IsNull(GameSession.Current.PendingSenbatsuChampion);
+            var runner = GameSession.Current.SenbatsuRunner;
+            var rounds = runner.RemainingBracketRounds;
+            Assert.AreEqual(5, rounds, "開幕週は32校の1回戦がまだ");
 
             GameClock.Advance(1);   // 翌週
+            Assert.AreEqual(0, runner.RemainingBracketRounds, "翌週に決勝まで解ける");
             Assert.AreEqual(year, GameClock.YearIndex, "年度替わりより前");
             Assert.IsFalse(GameSession.Current.HasSpectatedSenbatsu, "決着して片付く");
         }
