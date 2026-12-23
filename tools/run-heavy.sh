@@ -2,13 +2,14 @@
 # 手元で Heavy（統計回帰）を回す入口。リポジトリ全体（全 worktree）で同時に1本だけ走らせる（issue #2383）。
 #
 # 使い方:
-#   bash tools/run-heavy.sh            # Heavy 全部（約9分）
-#   bash tools/run-heavy.sh 1          # 前半（約4分）
-#   bash tools/run-heavy.sh 2          # 後半（約6分）。Bash ツールの上限10分に収めるための2分割
-#   HEAVY_LOCK_WAIT=0 bash tools/run-heavy.sh 1   # 待たずに諦める（既定は180秒待つ）
+#   bash tools/run-heavy.sh                              # 全部。CI で25本に分けた分を足すと約175分ある（2026-12-23実測）
+#   bash tools/run-heavy.sh MatchupGridRegressionTests   # 名前に一致するクラスだけ（複数並べてよい）
+#   HEAVY_LOCK_WAIT=0 bash tools/run-heavy.sh …          # 待たずに諦める（既定は180秒待つ）
+#
+# 全部を確かめるのは PR の CI に任せる（分割して15〜25分）。手元で使うのは、落ちたテストを1つ調べるときなど。
+# 夜間エージェントのセッションは使わない（issue #2712）。
 #
 # 終了コード: dotnet test のまま（0＝緑）。75＝別の Heavy が走っていて回せなかった（失敗ではない。同じコマンドをもう一度）。
-# 待ちを180秒で区切るのは、待ち＋実行（最長約6分）を Bash ツールの上限10分に収めるため。
 #
 # ロックは全 worktree が共有する .git の下に置く。持ち主の PID が死んでいれば回収する。
 set -uo pipefail
@@ -19,13 +20,14 @@ command -v "$DOTNET" >/dev/null 2>&1 || DOTNET=/usr/local/share/dotnet/dotnet
 WAIT="${HEAVY_LOCK_WAIT:-180}"
 LOCK="${HEAVY_LOCK_DIR:-$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir)" && pwd)/heavy-test.lock}"
 
-FIRST="FullyQualifiedName~Balance.GameRegressionTests|FullyQualifiedName~Balance.BalanceRegressionTests|FullyQualifiedName~AbilitySensitivityTests|FullyQualifiedName~CaptureTimelinesCost"
-case "${1:-all}" in
-  all) filter="Category=Heavy" ;;
-  1)   filter="Category=Heavy&(${FIRST})" ;;
-  2)   filter="Category=Heavy&$(printf '%s' "$FIRST" | sed 's/~/!~/g; s/|/\&/g')" ;;
-  *)   echo "使い方: bash tools/run-heavy.sh [all|1|2]" >&2; exit 2 ;;
-esac
+names=""
+for n in "$@"; do
+  case "$n" in
+    ''|*[!A-Za-z0-9_.]*) echo "使い方: bash tools/run-heavy.sh [テストのクラス名 …]" >&2; exit 2 ;;
+  esac
+  names="${names:+$names|}FullyQualifiedName~$n"
+done
+filter="Category=Heavy${names:+&($names)}"
 
 waited=0
 until mkdir "$LOCK" 2>/dev/null; do

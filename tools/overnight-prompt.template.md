@@ -28,26 +28,27 @@
 3. **実装する**: 現在いる作業ディレクトリは専用 worktree で、ブランチ `issue/__ISSUE__-agent` にいる（最新 main の tip から切られている）。そのまま実装する。
    - CLAUDE.md の不変条件・コーディング規約と、UIなら .claude/rules/ui.md、3Dなら .claude/rules/3d-character.md に必ず従う
    - **テスト（非Heavy）は必ず**: `dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"` を**前面（ブロッキング）で実行し、緑を確認する**。約2分。**必ず `-c Release`**（Debug は約17倍遅い・#361）。Bash ツールの `timeout` は `600000` を指定する（既定の2分では途中で切られる）。
-   - **バランスに触れたら Heavy も自分で回す**（前面で）: バランス係数・確率モデル・打席/守備/走塁の解決・`data/**` のYAML を触った場合は、Heavy を**2回に分けて前面（ブロッキング）で実行**する。Heavy は全部で約9〜10分あり、1回で流すと Bash ツールの上限（10分）に届いて切られるので、必ず次の2本に分け、それぞれ Bash ツールの `timeout` に `600000` を指定する（2026-11-21 実測: 前半 約4分・後半 約6分）:
-     - 前半: `bash tools/run-heavy.sh 1`
-     - 後半: `bash tools/run-heavy.sh 2`
-     - **`dotnet test --filter "Category=Heavy…"` を直接叩かない**。上のスクリプトは、ほかのワーカーと Heavy が重ならないようリポジトリ全体で1本ずつ回す（issue #2383）。終了コード75は「ほかの Heavy が実行中で回せなかった」＝赤ではないので、同じコマンドをもう一度回す。
-     - 要るかどうかは `bash tools/needs-heavy.sh`（終了コード0＝要る）。未コミットの変更も見るので、コミット前に回してよい。
-
-     判定（両方の結果を合わせて）:
-     - Heavy が**緑** → そのまま PR へ。
-     - Heavy が**赤で、係数ノブの調整で許容帯（`data/balance-targets.yaml`）に収められる** → 調整して緑にしてから PR。
-       - 係数を手で探さない。まず帯と係数の対応表 `data/calibration-map.yaml` を見て、外れた帯の行があれば `dotnet run --project engine/KokoSim.Balance -c Release -- auto-calibrate --budget-sec 900 --report out/auto-calibrate.md` で探す（前面で・Bash の `timeout` は `600000`。時間切れ＝終了コード2なら同じコマンドに `--resume` を付けて続きから）。終了コード0なら `--resume --apply` で YAML と C# 既定へ書き、`bash tools/regen-determinism-baseline.sh` で指紋を作り直して Heavy をもう一度回す（issue #2069）
-       - 前提は `AbilitySensitivityTests` が緑であること（赤のまま係数で合わせると能力の不具合を隠す）
-       - **表に係数が無い・「届かない」・終了コード3（帯どうしがぶつかる・確かめで外れた）なら探索をやめて needs-human**（下の「帯そのものを動かさないと収まらない」と同じ手順。レポート `out/auto-calibrate.md` の表を issue に貼る）
-     - Heavy が**赤で、帯そのものを動かさないと収まらない** → **帯を勝手に動かさず**、`gh issue edit __ISSUE__ --add-label needs-human` を付け、issue に「どの帯がどの値で外れたか・原因・『帯を動かす案』と『係数で収める案』それぞれの帰結」を日本語で具体的に書いて終了する（PR を作らない）。これが**文脈のある保留**で、朝オーナーが即決できる（ブラインドで PR を作って agent-failed にされるより有用）。
-   - **絶対禁止: テストやビルドを「バックグラウンドで走らせて完了を待つ」こと**。`run_in_background` や末尾 `&` でコマンドを起動してターンを終える＝あなたはその瞬間に**プロセスごと消滅し、二度と再開しない**（通知は来ない・自動再開はしない＝作業消失の最頻原因）。**Heavy が遅くても必ず前面で終了を待て**。「一旦停止して完了通知を待つ」「後で自動的に再開する」は全て幻想。すべてのコマンドは前面で起動し、同じターン内で終了を待ってから次へ進むこと。
-   - オーケストレータ（シェル）もマージ前に非Heavy を再実行し、Heavy が要る変更は PR の CI の緑を待つ最終防波堤を持つが、それに丸投げしない。**帯を壊す変更は自分で気づいて上記の「文脈付き needs-human」で止める**こと（丸投げすると文脈なしの agent-failed になる）。
+   - **Heavy（統計回帰）は自分で回さない**（2026-12-23 オーナー決定・issue #2712）。量が増えて Bash ツールの上限（10分）に収まらない。
+     PR の CI が分割して回し、オーケストレータがその緑を待ってからマージする。`tools/run-heavy.sh` も `--filter "Category=Heavy…"` も使わない。
+   - **Heavy が要る変更のときだけ、主な帯を短く確かめる**（前面で・Bash ツールの `timeout` は `600000`）。
+     要るかは `bash tools/needs-heavy.sh`（終了コード0＝要る。未コミットの変更も見る）で決める。要らなければ何もせず PR へ:
+     `dotnet run --project engine/KokoSim.Balance -c Release -- auto-calibrate --budget-sec 500 --report out/auto-calibrate.md`
+     - 終了コード0で、結論が「すべての帯が帯の中。動かす係数は無い。」 → そのまま PR へ（ふつうは1分以内）
+     - 終了コード0で、係数を動かしている → `--resume --apply` で YAML と C# 既定へ書き、`bash tools/regen-determinism-baseline.sh` で
+       指紋を作り直し、非Heavy をもう一度緑にしてから PR（issue #2069。係数を手で探さない）
+     - 終了コード2（時間切れ）→ 同じコマンドに `--resume` を付けて続きから
+     - **終了コード3（届かない・帯どうしがぶつかる・確かめで外れた）→ 探索をやめ、帯を勝手に動かさず** `gh issue edit __ISSUE__ --add-label needs-human` を付け、
+       issue に「どの帯がどの値で外れたか・原因・『帯を動かす案』と『係数で収める案』それぞれの帰結」を日本語で書いて終了する（PR を作らない）。
+       レポート `out/auto-calibrate.md` の表も貼る
+     - この確認が見るのは主な帯5つ（三振・四球・本塁打・打率・得点）だけ。能力の効き・球場・対戦の組み合わせなどは CI の Heavy が見る。CI が赤なら、オーケストレータが
+       外れた検査を issue に書いて needs-human に戻す＝あなたが CI を待つ必要は無い
+   - **絶対禁止: テストやビルドを「バックグラウンドで走らせて完了を待つ」こと**。`run_in_background` や末尾 `&` でコマンドを起動してターンを終える＝あなたはその瞬間に**プロセスごと消滅し、二度と再開しない**（通知は来ない・自動再開はしない＝作業消失の最頻原因）。**遅いコマンドでも必ず前面で終了を待て**。「一旦停止して完了通知を待つ」「後で自動的に再開する」は全て幻想。すべてのコマンドは前面で起動し、同じターン内で終了を待ってから次へ進むこと。
+   - オーケストレータ（シェル）もマージ前に非Heavy を再実行し、Heavy が要る変更は PR の CI の緑を待つ最終防波堤を持つが、丸投げしない。**主な帯を壊す変更は、上の短い確認で気づいて「文脈付き needs-human」で止める**こと（原因と案まで書けるのはあなただけ）。
    - dotnet が見つからない場合は PATH に /usr/local/share/dotnet を追加する
    - **どうしてもテストを緑にできない場合**: `gh issue edit __ISSUE__ --add-label agent-failed` を付け、issue に状況をコメントして終了する（PR を作らない）
    - **DLL・Resources/KokoSimData の YAML 複製は Git 管理外**（後述。`git add -f` しない）
 4. **WIP コミット（実機確認に入る前に必須）**:
-   - 非Heavy（必要なら Heavy も）が緑になった時点で、**Unity Editor に接続する前に一度コミットする**
+   - 非Heavy が緑になった時点で、**Unity Editor に接続する前に一度コミットする**
      （メッセージは英語で可、例: `git commit -m "WIP: <内容>"`）。DLL・禁止物はステージしない。
    - `Assets/` を変更せず実機確認をスキップする場合も、次の手順5（push & PR）に入る前にここで
      一度コミットしておく（コミットを後回しにする理由は無い）。
