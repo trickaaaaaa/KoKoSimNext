@@ -97,4 +97,32 @@ public sealed class AiTeamBuilderStarterTests
         Assert.Equal(all.Count, all.Select(p => p.UniformNumber).Distinct().Count());
         Assert.True(all.Count <= 20);
     }
+
+    /// <summary>issue #2455: 背番号は大会の登録で固定。温存日でも、同じ選手は登録（エース先発日）の番号のまま
+    /// ＝球数台帳キー (校ID, 背番号) が日によって動かない。</summary>
+    [Fact]
+    public void AceRestDay_KeepsRegisteredUniformNumbers()
+    {
+        var baseDeps = new AiRosterDeps();
+        var forcedDeps = baseDeps with { EnemyAi = AlwaysRest };
+        var checkedSchools = 0;
+        for (var id = 1; id <= 20; id++)
+        {
+            var school = MakeSchool(id, 90);
+            var roster = AiRosterFactory.Bootstrap(school, 1, baseDeps);
+            var normal = AiTeamBuilder.Build(roster, school, 1, baseDeps);
+            var rest = AiTeamBuilder.Build(roster, school, 1, forcedDeps, aceRest: ForcedRest);
+
+            var reg = normal.BattingOrder.Concat(normal.Reserves).ToDictionary(p => p.SourceId, p => p.UniformNumber);
+            var today = rest.BattingOrder.Concat(rest.Reserves).ToList();
+            Assert.Equal(today.Count, today.Select(p => p.UniformNumber).Distinct().Count());
+            foreach (var p in today.Where(p => reg.ContainsKey(p.SourceId)))
+                Assert.Equal(reg[p.SourceId], p.UniformNumber);
+            // 温存日の先発（二番手）も、登録の番号のまま台帳へ載る。
+            var starter = rest.BattingOrder[rest.PitcherSlot];
+            Assert.Equal(reg[starter.SourceId], starter.UniformNumber);
+            checkedSchools++;
+        }
+        Assert.Equal(20, checkedSchools);
+    }
 }
