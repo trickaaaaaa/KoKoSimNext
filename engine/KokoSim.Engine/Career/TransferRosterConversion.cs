@@ -69,6 +69,7 @@ public static class TransferRosterConversion
         var snap = RosterTeamBuilder.ToPlayer(healthy, pos0) with
         {
             Fielding = dp.Level(AbilityKind.Fielding),
+            FieldingByPosition = null,   // 位置ごとの実効守備力は自校だけのもの（AI校は地力のまま守る）
             UniformNumber = 0,   // 背番号は AI校側が毎回振る（AiUniformNumbers）
             SourceId = dp.Id,
             Condition = Condition.Normal,

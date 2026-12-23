@@ -248,8 +248,6 @@ public static class RosterTeamBuilder
             var pos = (!spec.UsesDh && i == spec.PitcherSlot) || (twoWay && i == spec.DhSlot)
                 ? FieldPosition.Pitcher : slot.Position;
             var pl = Project(slot.Player, pos);
-            if (spec.UsesDh && i == spec.DhSlot)
-                pl = pl with { FieldingByPosition = FieldingByPosition(slot.Player, injuryCoeff, fieldingCoeff, growthCoeff) };
             order.Add(pl);
             TrackCaptain(slot.Player, pl);
         }
@@ -309,23 +307,12 @@ public static class RosterTeamBuilder
         };
     }
 
+    private static readonly int PositionCount = Enum.GetValues(typeof(FieldPosition)).Length;
+
     /// <summary>
     /// 育成選手→試合用 Player 投影。野手能力は直写像、投手能力は PitcherAttributes へ。
     /// 怪我中は段階に応じた一律係数で能力ダウン（設計書03 §3.5「痛みを押しての出場」）。
     /// </summary>
-    /// <summary>全守備位置の実効守備力（<see cref="ToPlayer"/> の Fielding と同じ式・怪我補正込み）。DH解除で就く位置の守備力に使う（#1245）。</summary>
-    private static int[] FieldingByPosition(DevelopingPlayer dp, InjuryCoefficients? injuryCoeff, FieldingCoefficients? fieldingCoeff,
-        GrowthEventCoefficients? growthCoeff)
-    {
-        var injF = InjuryModel.PerformanceFactor(dp.Injury, injuryCoeff ?? new InjuryCoefficients());
-        if (dp.SlumpWeeks > 0) injF *= (growthCoeff ?? new GrowthEventCoefficients()).SlumpPerformanceFactor;
-        var fCoeff = fieldingCoeff ?? new FieldingCoefficients();
-        var values = new int[Enum.GetValues(typeof(FieldPosition)).Length];
-        for (var i = 0; i < values.Length; i++)
-            values[i] = AbilityScale.Disp((int)MathUtil.Clamp(Math.Round(EffectiveFielding.Raw(dp, (FieldPosition)i, fCoeff) * injF), 1, AbilityScale.PhysMax100));
-        return values;
-    }
-
     public static Player ToPlayer(DevelopingPlayer? dp, FieldPosition pos,
         InjuryCoefficients? injuryCoeff = null, FieldingCoefficients? fieldingCoeff = null,
         Players.PersonalityCoefficients? personalityCoeff = null, GrowthEventCoefficients? growthCoeff = null)
@@ -353,7 +340,11 @@ public static class RosterTeamBuilder
 
         // 守備位置適性→実効守備力（設計書01 §1.1）。式は EffectiveFielding に集約（issue #371）。
         var fCoeff = fieldingCoeff ?? new FieldingCoefficients();
-        int Field() => AbilityScale.Disp((int)MathUtil.Clamp(Math.Round(EffectiveFielding.Raw(dp, pos, fCoeff) * injF), 1, AbilityScale.PhysMax100));
+        // 全位置ぶんを持たせ、試合中に守る位置が変わったら就いた位置の値へ差し替える（Player.AtPosition・issue #2463）。
+        var fieldingByPosition = new int[PositionCount];
+        for (var i = 0; i < fieldingByPosition.Length; i++)
+            fieldingByPosition[i] = AbilityScale.Disp((int)MathUtil.Clamp(
+                Math.Round(EffectiveFielding.Raw(dp, (FieldPosition)i, fCoeff) * injF), 1, AbilityScale.PhysMax100));
 
         // 育成レイヤは全選手が投手5種レベル（球速/制球/スタミナ/キレ/球威）を隠し持つ。それを配置に関係なく
         // そのまま Pitching へ投影する（issue #209 Phase B → #381。二刀流スター＝隠し投手力の高い選手を再現）。
@@ -404,7 +395,8 @@ public static class RosterTeamBuilder
             Speed = L(AbilityKind.Speed),
             ArmStrength = L(AbilityKind.ArmStrength),
             ThrowAccuracy = L(AbilityKind.ThrowAccuracy),
-            Fielding = Field(),
+            Fielding = fieldingByPosition[(int)pos],
+            FieldingByPosition = fieldingByPosition,
             Catching = L(AbilityKind.Catching),
             Bunt = L(AbilityKind.Bunt),
             Steal = L(AbilityKind.Steal),

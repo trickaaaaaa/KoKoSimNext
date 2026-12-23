@@ -30,8 +30,9 @@ public static class MatchReplayVersion
     /// 保存の形（<see cref="MatchReplayRecord"/> のフィールド構成）の版。形を変えたら +1。
     /// 固定の試合は AI 同士なので、<b>プレイヤーの指示の効き方だけを変えたとき</b>は指紋に出ない＝そのときも +1 する。
     /// 2: 守備の構えの札が疲労・本塁の判定・盗塁・相手AIの読みへ届くようにした（issue #2461 #2462 #2465）。
+    /// 3: 守る位置が変わった自校の選手の守備力を、就いた位置の適性で作り直すようにした（issue #2463 #2474）。
     /// </summary>
-    public const int Schema = 2;
+    public const int Schema = 3;
 
     private static readonly Lazy<string> Probe = new(Compute, LazyThreadSafetyMode.ExecutionAndPublication);
 

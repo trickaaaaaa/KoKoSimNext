@@ -57,23 +57,25 @@ public sealed record Player
 
     /// <summary>
     /// 守備位置ごとの実効守備力（添字＝<see cref="FieldPosition"/> の整数値）。null＝持たない（<see cref="Fielding"/> が全位置の値）。
-    /// 投影時の守備位置が試合中に変わりうる選手（DH打者＝投手で投影され、DH解除で別の位置に就く）だけが持ち、
-    /// <see cref="AtPosition"/> が就く位置の適性で <see cref="Fielding"/> を作り直す（issue #1245）。
+    /// 育成選手から投影した選手（自校）は全員が持ち、試合中に守る位置が変わると <see cref="AtPosition"/> が就く位置の値へ
+    /// <see cref="Fielding"/> を差し替える（issue #1245・#2463）。相手校は地力のまま全位置を守る仕様なので持たない（#1268）。
     /// </summary>
     public IReadOnlyList<int>? FieldingByPosition { get; init; }
 
     /// <summary>
     /// 守備位置ごとの適性（添字＝<see cref="FieldPosition"/> の整数値）。null＝持たない（補正なし）。
     /// 敵AIの守備位置入替の判断（<c>DefensePlacement</c>）が試合前の配置と同じ評価で適性を読むためだけに載せる。
+    /// 適性を掛け終えた <see cref="FieldingByPosition"/> を持つ選手（自校）には載せない＝二重に掛けない。
     /// 物理層の解決（守備力・捕球）は読まない。
     /// </summary>
     public IReadOnlyList<int>? PositionAptitudes { get; init; }
 
-    /// <summary>守備位置を <paramref name="pos"/> へ変えた選手。<see cref="FieldingByPosition"/> があれば守備力もその位置の値へ差し替える。</summary>
-    public Player AtPosition(FieldPosition pos)
-        => FieldingByPosition is { } f && (int)pos < f.Count
-            ? this with { Position = pos, Fielding = f[(int)pos] }
-            : this with { Position = pos };
+    /// <summary><paramref name="pos"/> に就いたときの守備力。<see cref="FieldingByPosition"/> が無ければ <see cref="Fielding"/>（全位置で同じ）。</summary>
+    public int FieldingAt(FieldPosition pos)
+        => FieldingByPosition is { } f && (int)pos < f.Count ? f[(int)pos] : Fielding;
+
+    /// <summary>守備位置を <paramref name="pos"/> へ変えた選手。守備力も <see cref="FieldingAt"/> の値へ差し替える。</summary>
+    public Player AtPosition(FieldPosition pos) => this with { Position = pos, Fielding = FieldingAt(pos) };
     public int Catching { get; init; } = AbilityScale.AverageDisplay;
 
     /// <summary>捕手リード（配球の質, 設計書01 §2①）。高いほど良い配球。捕手のみ意味を持つ。50=平均で恒等。</summary>

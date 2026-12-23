@@ -448,10 +448,12 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
         // 交代で入る選手は**退く選手の守備位置を引き継ぐ**（TeamState.SubstituteAtSlot）。
         // 左投げを捕手・二塁・三塁・遊撃へ入れない（issue ai-lefty-not-at-c-2b-3b-ss）＝
         // 生成側だけ直すと「生成では出ないのに守備固めで出る」形で漏れる。
-        var best = BestBy(s.Reserves, p => p.Fielding,
+        // 控えの守備力は、就く位置の値で比べる（投影時の位置の値で比べると、守れない位置へ送り出す・issue #2463）。
+        var hole = weakest.Position;
+        var best = BestBy(s.Reserves, p => p.FieldingAt(hole),
             allow: p => p.Throws != Players.Handedness.Left
-                        || !Field.FieldPositions.IsRightThrowOnly(weakest.Position));
-        if (best is null || best.Fielding < weakest.Fielding + _c.DefensiveSubImprovement) return null;
+                        || !Field.FieldPositions.IsRightThrowOnly(hole));
+        if (best is null || best.FieldingAt(hole) < weakest.Fielding + _c.DefensiveSubImprovement) return null;
         return (weakest, best);
     }
 
