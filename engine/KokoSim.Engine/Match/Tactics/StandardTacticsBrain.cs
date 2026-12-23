@@ -427,9 +427,15 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
     /// 次の回にその位置を守れない控えと、ブルペンの投手（投手として置かれた控え）は使わない（issue #1294）。
     /// 左投げを捕手・二塁・三塁・遊撃へ入れない規則は守備固めと同じ単一ソース。
     /// </summary>
-    private static bool CanFillSlotOf(Player candidate, Player outgoing)
+    private static bool CanFillSlotOf(Player candidate, Player outgoing) => CanFillPosition(candidate, outgoing.Position);
+
+    /// <summary>
+    /// 控えが守備位置 <paramref name="pos"/> に就けるか＝投手として置かれた控えを除き、左投げは
+    /// <see cref="Field.FieldPositions.IsRightThrowOnly"/> の位置へ入れない（代打・代走・守備固め・野手登板の穴埋めの単一ソース・issue #2479）。
+    /// </summary>
+    public static bool CanFillPosition(Player candidate, Field.FieldPosition pos)
         => candidate.Position != Field.FieldPosition.Pitcher
-           && (candidate.Throws != Players.Handedness.Left || !Field.FieldPositions.IsRightThrowOnly(outgoing.Position));
+           && (candidate.Throws != Players.Handedness.Left || !Field.FieldPositions.IsRightThrowOnly(pos));
 
     /// <summary>守備固め: 終盤にリードを守る場面、守備の穴（投手除く）を明確に上回る控えへ替える。</summary>
     public (Player Out, Player Sub)? CallDefensiveSub(in SubstitutionSituation s, IRandomSource rng)
@@ -451,8 +457,7 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
         // 控えの守備力は、就く位置の値で比べる（投影時の位置の値で比べると、守れない位置へ送り出す・issue #2463）。
         var hole = weakest.Position;
         var best = BestBy(s.Reserves, p => p.FieldingAt(hole),
-            allow: p => p.Throws != Players.Handedness.Left
-                        || !Field.FieldPositions.IsRightThrowOnly(hole));
+            allow: p => CanFillPosition(p, hole));
         if (best is null || best.FieldingAt(hole) < weakest.Fielding + _c.DefensiveSubImprovement) return null;
         return (weakest, best);
     }
