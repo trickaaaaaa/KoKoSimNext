@@ -217,6 +217,8 @@ namespace KokoSim.Unity.Shell
             // センバツ開幕（issue #1864）。選考発表（上）で控えた32校を、開幕日（既定3月19日）が入る
             // 暦週になったら実際の大会（対話／観るだけのセンバツ）へ入れる。発表〜開幕の間の週
             // （練習・練習試合・入部予定者の確定など）は通常どおりここより上のフックで普通に回る。
+            // 開いた週に観るだけのセンバツを進めないよう、開く前の有無を控える（issue #2501）。
+            var senbatsuWasOpen = GameSession.Current.HasSpectatedSenbatsu;
             if (IsSenbatsuOpenWeek(Week) && GameSession.Current.Mode == GameMode.Normal)
                 SenbatsuEntry.OpenIfPending();
 
@@ -247,7 +249,8 @@ namespace KokoSim.Unity.Shell
             }
 
             // 観るだけのセンバツ（自校が選ばれていない年）を1週ぶん進める（AdvanceSpectatedKoshien と同型）。
-            GameSession.Current.AdvanceSpectatedSenbatsu(7);
+            // 開いた同じ週は進めない（組み合わせを見せる）。翌週に決勝まで進める（issue #2501）。
+            if (senbatsuWasOpen) GameSession.Current.AdvanceSpectatedSenbatsu(7);
 
             // 新チーム発足（夏の3年引退の翌週）: 自校がまだ発足していなければ主将指名の導線（NewTeamService）を
             // 開く（安全網。通常は夏の敗退直後に SummerRetirementService が済ませている・issue #954）。

@@ -722,7 +722,7 @@ namespace KokoSim.Unity.Shell
         {
             var runner = SenbatsuRunner;
             if (runner == null) return;
-            SenbatsuDay += Math.Max(0, days);
+            SenbatsuDay += SpectatedSenbatsuWeekDays(days);
 
             using (WrapUpTimings.Measure("6 観るだけのセンバツの週送り（ラウンドの解決）", 1))
                 StepSpectatedRounds(runner, SenbatsuDay, _senbatsuTotalRounds);
@@ -1199,7 +1199,20 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public bool SpectatedRoundDueWithin(int days)
             => SpectatedRoundDue(KoshienRunner, KoshienDay + Math.Max(0, days), _koshienTotalRounds)
-               || SpectatedRoundDue(SenbatsuRunner, SenbatsuDay + Math.Max(0, days), _senbatsuTotalRounds);
+               || SpectatedRoundDue(SenbatsuRunner, SenbatsuDay + SpectatedSenbatsuWeekDays(days), _senbatsuTotalRounds);
+
+        /// <summary>
+        /// 観るだけのセンバツが次の週送りで進む日数（issue #2501）。開いたばかりの週は進めず（組み合わせを見せる）、
+        /// 翌週に決勝の日（<see cref="TournamentSchedule.FinalDay"/>）以上まで進める＝年度替わりより前に優勝校が決まる。
+        /// 既定の7日では第49週が7日目止まりで決勝が年度替わりの後へずれる。
+        /// </summary>
+        public int SpectatedSenbatsuWeekDays(int days)
+        {
+            var runner = SenbatsuRunner;
+            if (runner == null) return Math.Max(0, days);
+            var toFinal = TournamentEntry.Schedule.FinalDay(_senbatsuTotalRounds, runner.FieldSize) - SenbatsuDay;
+            return Math.Max(Math.Max(0, days), toFinal);
+        }
 
         private static bool SpectatedRoundDue(TournamentRunner runner, int day, int totalRounds)
         {
