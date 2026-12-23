@@ -56,6 +56,22 @@ public sealed class NewspaperBracketLayoutTests
         Assert.False(b.Leaves.Single(l => l.Name == "A").IsEliminated);
     }
 
+    /// <summary>同じ校名の2校が並んでも、端は自分の学校IDを持つ（校名では見分けられない・issue #2489）。</summary>
+    [Fact]
+    public void Leaves_CarryTheirOwnSchoolId_WhenNamesCollide()
+    {
+        static BracketSlot Id(string name, int id) => new(name, false, false, null, id);
+        var view = new TournamentBracketView("テスト大会", [], null, false, false,
+        [
+            new BracketRound(0, "準決勝", [C(0, 0, Id("同名", 11), Id("B", 12)), C(0, 1, Id("同名", 13), Id("D", 14))]),
+            new BracketRound(1, "決勝", [C(1, 0, S(null), S(null))]),
+        ]);
+
+        var b = NewspaperBracketLayout.Build(view, M);
+
+        Assert.Equal(new int?[] { 11, 12, 13, 14 }, b.Leaves.Select(l => l.SchoolId));
+    }
+
     [Fact]
     public void Paths_WinnerThick_LoserThin_ByeFollowsNextResult_ManagerFlagged()
     {

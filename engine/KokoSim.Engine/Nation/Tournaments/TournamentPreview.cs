@@ -75,10 +75,11 @@ public sealed record RosterMember(
 /// <summary>
 /// 出場校1校の登録メンバー（ベンチ入り20人）。
 /// <paramref name="Rating"/> は展望カードと同じ3軸（打力/投手/守備）＝校別詳細でも同じ物差しを出せる。
+/// <paramref name="SchoolId"/> は学校ID（校名は同名の学校が並びうるので、学校を見分けるときはこちら・issue #2489）。
 /// </summary>
 public sealed record RosterExcerpt(
     string SchoolName, Tier Tier, string SeedLabel, string TeamBlurb, IReadOnlyList<RosterMember> Members,
-    TeamRating Rating);
+    TeamRating Rating, int SchoolId = -1);
 
 /// <summary>大会プレビュー（設計書06 §3.5b, mock-tournament-preview.html）。自動生成の読み物データ。</summary>
 public sealed record TournamentPreview(
@@ -178,16 +179,12 @@ public static class TournamentPreviewBuilder
                 : $"出場 {entrants.Count}校 ／ 上位{berths}校が{nextStageName}へ ─ 自動生成プレビュー";
         var lead = BuildLead(contenders, entrants.Count, berths, nextStageName, stage);
 
-        // 校名は生成物で一意の保証が無い（甲子園・センバツは多数の県から集まるため衝突しうる）＝
-        // ToDictionary だと重複キーで例外を投げるので、同名校が居ても落ちないよう先勝ちで畳む。
-        var byName = new Dictionary<string, School>();
-        foreach (var s in ranked) if (!byName.ContainsKey(s.Name)) byName[s.Name] = s;
+        // 学校は学校IDで引く。校名は生成物で一意の保証が無く、甲子園・センバツには別の県の同名校が並びうる（issue #2489）。
         var notables = new List<NotablePlayer>();
         var rosters = new List<RosterExcerpt>();
         foreach (var c in contenders)
         {
-            if (!byName.TryGetValue(c.Name, out var school)) continue;
-            var b = built[school.Id];
+            var b = built[c.SchoolId];
             var notable = PickNotable(c, b.Pick, b.Book, stage, yearIndex, ph, out var teamBlurb, statPeriodLabel);
             notables.Add(notable);
             rosters.Add(BuildRoster(c, b.Team, stage, teamBlurb));
@@ -338,7 +335,7 @@ public static class TournamentPreviewBuilder
                 p.Grade, Players.HandednessLabels.Combined(p.Throws, p.Bats),
                 SourceId: p.SourceId ?? 0))
             .ToList();
-        return new RosterExcerpt(c.Name, c.Tier, SeedLabel(c.Mark, c.Seed, stage), teamBlurb, members, c.Rating);
+        return new RosterExcerpt(c.Name, c.Tier, SeedLabel(c.Mark, c.Seed, stage), teamBlurb, members, c.Rating, c.SchoolId);
     }
 
     /// <summary>

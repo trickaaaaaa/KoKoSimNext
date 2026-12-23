@@ -69,6 +69,8 @@ namespace KokoSim.Unity.Tournament
 
         public sealed class RosterBlock
         {
+            /// <summary>学校ID（全国の大会には同じ校名の学校が並びうるので、見分けるのはこちら・issue #2489）。</summary>
+            public int SchoolId = -1;
             public string SchoolName;
             public string Tag;          // 「総合 A ／ 第1シード」
             public string TierLetter;
@@ -87,6 +89,8 @@ namespace KokoSim.Unity.Tournament
         /// </summary>
         public sealed class EntrantRow
         {
+            /// <summary>学校ID（選択中の行・押した学校はこれで見分ける。校名は同名がありうる・issue #2489）。</summary>
+            public int SchoolId = -1;
             public string RegionName;      // 代表（"北北海道" / "神奈川県"）
             public string SchoolName;
             public string TierLetter;      // S..G（ランクチップ）
@@ -239,13 +243,13 @@ namespace KokoSim.Unity.Tournament
         private static IReadOnlyDictionary<int, int> SpringRanksOf(TK kind)
             => kind == TK.Summer ? KokoSim.Unity.Shell.SpringSeeding.RanksForSummer() : null;
 
-        public static RosterBlock BuildSchoolDetail(string schoolName, StatScope? requestedScope = null)
+        public static RosterBlock BuildSchoolDetail(int schoolId, StatScope? requestedScope = null)
         {
             var d = KokoSim.Unity.Shell.GameSession.Current.Display;
             if (d == null || d.Field.Count == 0) return null;
             var scope = requestedScope ?? DefaultScopeOf(d.Kind);
 
-            var school = d.Field.FirstOrDefault(s => s.Name == schoolName);
+            var school = d.Field.FirstOrDefault(s => s.Id == schoolId);
             if (school == null) return null;
 
             var session = KokoSim.Unity.Shell.GameSession.Current;
@@ -270,6 +274,7 @@ namespace KokoSim.Unity.Tournament
 
             var block = new RosterBlock
             {
+                SchoolId = school.Id,
                 SchoolName = excerpt.SchoolName,
                 TierLetter = excerpt.Tier.ToString(),
                 Tag = "総合 " + excerpt.Tier + " ／ " + excerpt.SeedLabel,
@@ -356,7 +361,7 @@ namespace KokoSim.Unity.Tournament
             if (own == null) return list;
             foreach (var st in own.Standings)
             {
-                var block = BuildSchoolDetail(st.SchoolName);
+                var block = BuildSchoolDetail(st.SchoolId);
                 if (block == null) continue;
                 list.Add(new TournamentPamphletHtml.School { Block = block, IsManager = st.IsManager });
             }
@@ -386,22 +391,23 @@ namespace KokoSim.Unity.Tournament
             var list = new List<TournamentPamphletHtml.School>();
             if (d == null) return list;
             var scope = DefaultScopeOf(d.Kind);
-            var managerName = d.Field.FirstOrDefault(s => s.Id == KokoSim.Unity.Shell.NationService.ManagerSchoolId)?.Name;
+            var managerId = KokoSim.Unity.Shell.NationService.ManagerSchoolId;
 
-            var order = new List<(string Name, string Region)>();
-            if (view.Entrants.Count > 0) foreach (var e in view.Entrants) order.Add((e.SchoolName, e.RegionName));
-            else foreach (var l in bracket.Leaves) order.Add((l.Name, ""));
+            // 学校は学校IDで数える。校名で数えると、同名の2校目が冊子から抜ける（issue #2489）。
+            var order = new List<(int Id, string Region)>();
+            if (view.Entrants.Count > 0) foreach (var e in view.Entrants) order.Add((e.SchoolId, e.RegionName));
+            else foreach (var l in bracket.Leaves) if (l.SchoolId is int id) order.Add((id, ""));
             // 表に載らなかった出場校（端が組まれる前など）も落とさない。
-            var seen = new HashSet<string>(order.Select(o => o.Name));
-            foreach (var s in d.Field) if (seen.Add(s.Name)) order.Add((s.Name, ""));
+            var seen = new HashSet<int>(order.Select(o => o.Id));
+            foreach (var s in d.Field) if (seen.Add(s.Id)) order.Add((s.Id, ""));
 
-            var done = new HashSet<string>();
-            foreach (var (name, region) in order)
+            var done = new HashSet<int>();
+            foreach (var (id, region) in order)
             {
-                if (!done.Add(name)) continue;
-                var block = BuildSchoolDetail(name, scope);
+                if (!done.Add(id)) continue;
+                var block = BuildSchoolDetail(id, scope);
                 if (block == null) continue;
-                list.Add(new TournamentPamphletHtml.School { Block = block, Region = region, IsManager = name == managerName });
+                list.Add(new TournamentPamphletHtml.School { Block = block, Region = region, IsManager = id == managerId });
             }
             return ManagerFirst(list);
         }
@@ -450,6 +456,7 @@ namespace KokoSim.Unity.Tournament
                 var label = records.For(s.Id).SummerAppearanceLabel;
                 rows.Add(new EntrantRow
                 {
+                    SchoolId = s.Id,
                     RegionName = name,
                     SchoolName = s.Name,
                     TierLetter = ScoutedTier(s).ToString(),
@@ -492,6 +499,7 @@ namespace KokoSim.Unity.Tournament
                 var label = records.For(s.Id).SpringAppearanceLabel;
                 rows.Add(new EntrantRow
                 {
+                    SchoolId = s.Id,
                     RegionName = PrefectureNames.JapaneseOf(s.PrefectureId),
                     SchoolName = s.Name,
                     TierLetter = ScoutedTier(s).ToString(),
@@ -522,6 +530,7 @@ namespace KokoSim.Unity.Tournament
             {
                 rows.Add(new EntrantRow
                 {
+                    SchoolId = s.Id,
                     RegionName = KokoSim.Unity.Shell.OpponentPrefecture.NameFor(kind, s),
                     SchoolName = s.Name,
                     TierLetter = ScoutedTier(s).ToString(),
@@ -576,16 +585,15 @@ namespace KokoSim.Unity.Tournament
 
         /// <summary>
         /// トーナメント表の校名の横に出すランク（issue #2302）。出場校の名簿と同じく偵察結果の総合（<see cref="ScoutedTier"/>）。
-        /// 校名→文字の表を描くたびに1回だけ組む（大会が開催中でなければ空の表＝チップを出さない）。同名校は先勝ち。
+        /// 学校ID→文字の表を描くたびに1回だけ組む（大会が開催中でなければ空の表＝チップを出さない）。
         /// </summary>
-        internal static System.Func<string, string> BracketTierLookup()
+        internal static System.Func<int?, string> BracketTierLookup()
         {
             var d = KokoSim.Unity.Shell.GameSession.Current.Display;
-            var byName = new Dictionary<string, string>();
+            var byId = new Dictionary<int, string>();
             if (d != null)
-                foreach (var s in d.Field)
-                    if (!byName.ContainsKey(s.Name)) byName[s.Name] = ScoutedTier(s).ToString();
-            return name => name != null && byName.TryGetValue(name, out var t) ? t : "";
+                foreach (var s in d.Field) byId[s.Id] = ScoutedTier(s).ToString();
+            return id => id is int key && byId.TryGetValue(key, out var t) ? t : "";
         }
 
         /// <summary>出場校名簿の等級。展望・校別詳細と同じく偵察結果（実際に出るチームの総合）から引く（#1303）。</summary>

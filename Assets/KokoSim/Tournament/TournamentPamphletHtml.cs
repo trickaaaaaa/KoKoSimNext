@@ -47,9 +47,7 @@ namespace KokoSim.Unity.Tournament
             => RenderPage(view, schools, "blocks", "ブロック戦績", sb =>
             {
                 sb.Append("<section id=\"blocks\">\n<h2>ブロック戦績</h2>\n");
-                var anchorOf = new Dictionary<string, int>();
-                for (var i = 0; i < schools.Count; i++)
-                    if (!anchorOf.ContainsKey(schools[i].Block.SchoolName)) anchorOf[schools[i].Block.SchoolName] = i;
+                var anchorOf = AnchorsOf(schools);
                 var ordered = new List<LeagueCrossTableView>();
                 foreach (var t in tables) if (t.IsManagerBlock) ordered.Add(t);
                 var rest = new List<LeagueCrossTableView>();
@@ -192,7 +190,7 @@ namespace KokoSim.Unity.Tournament
         /// （その行の学校から見た得点-失点）、コールドは「コ」、未消化は空欄。右端に勝・敗・得失・順位、
         /// 進出圏は「進出」の文字（色だけにしない）。自校の行・自校ブロックだけ強調する。
         /// </summary>
-        private static void AppendCrossTable(StringBuilder sb, LeagueCrossTableView t, Dictionary<string, int> anchorOf)
+        private static void AppendCrossTable(StringBuilder sb, LeagueCrossTableView t, Dictionary<int, int> anchorOf)
         {
             sb.Append("<div class=\"blk").Append(t.IsManagerBlock ? " own" : "").Append("\">\n<h3>第").Append(t.Block + 1)
               .Append("ブロック").Append(t.IsManagerBlock ? "<span class=\"blk-own\">自校</span>" : "").Append("</h3>\n")
@@ -202,7 +200,7 @@ namespace KokoSim.Unity.Tournament
             foreach (var r in t.Rows)
             {
                 sb.Append("<tr").Append(r.IsManager ? " class=\"own\"" : "").Append("><td class=\"l sn\">");
-                if (anchorOf.TryGetValue(r.SchoolName, out var idx)) sb.Append("<a href=\"#s-").Append(idx).Append("\">").Append(Esc(r.SchoolName)).Append("</a>");
+                if (anchorOf.TryGetValue(r.SchoolId, out var idx)) sb.Append("<a href=\"#s-").Append(idx).Append("\">").Append(Esc(r.SchoolName)).Append("</a>");
                 else sb.Append(Esc(r.SchoolName));
                 sb.Append("</td>");
                 foreach (var c in r.Cells)
@@ -237,9 +235,7 @@ namespace KokoSim.Unity.Tournament
                 sb.Append("<p class=\"sub\">トーナメント表はまだ組まれていません。</p>");
                 return;
             }
-            var anchorOf = new Dictionary<string, int>();
-            for (var i = 0; i < schools.Count; i++)
-                if (!anchorOf.ContainsKey(schools[i].Block.SchoolName)) anchorOf[schools[i].Block.SchoolName] = i;
+            var anchorOf = AnchorsOf(schools);
 
             sb.Append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"").Append(F(b.Width)).Append("\" height=\"")
               .Append(F(b.Height)).Append("\" viewBox=\"0 0 ").Append(F(b.Width)).Append(' ').Append(F(b.Height)).Append("\">\n");
@@ -269,7 +265,7 @@ namespace KokoSim.Unity.Tournament
                 var cls = "leaf" + (l.IsManager ? " fav" : l.IsEliminated ? " out" : "");
                 var text = "<text class=\"" + cls + "\" x=\"" + F(l.LineStart.X + (right ? 6 : -6)) + "\" y=\"" + F(l.LineStart.Y)
                            + "\" text-anchor=\"" + (right ? "start" : "end") + "\">" + Esc(l.Name) + "</text>";
-                if (anchorOf.TryGetValue(l.Name, out var idx)) sb.Append("<a href=\"#s-").Append(idx).Append("\">").Append(text).Append("</a>\n");
+                if (l.SchoolId is int id && anchorOf.TryGetValue(id, out var idx)) sb.Append("<a href=\"#s-").Append(idx).Append("\">").Append(text).Append("</a>\n");
                 else sb.Append(text).Append('\n');
             }
 
@@ -289,6 +285,14 @@ namespace KokoSim.Unity.Tournament
             if (b.ChampionName != null)
                 sb.Append("<tspan class=\"nm").Append(b.ManagerIsChampion ? " fav" : "").Append("\" dx=\"6\">").Append(Esc(b.ChampionName)).Append("</tspan>");
             sb.Append("</text>\n</svg>");
+        }
+
+        /// <summary>学校ID→登録メンバー表の番号（<c>#s-N</c>）。同名の学校が並びうるので校名では引かない（issue #2489）。</summary>
+        private static Dictionary<int, int> AnchorsOf(IReadOnlyList<School> schools)
+        {
+            var anchors = new Dictionary<int, int>();
+            for (var i = 0; i < schools.Count; i++) anchors[schools[i].Block.SchoolId] = i;
+            return anchors;
         }
 
         // ===== 小物 =====

@@ -79,9 +79,68 @@ public sealed class TournamentPreviewTests
         var p = TournamentPreviewBuilder.Build("春季テスト大会", field, berths: 1, "");
 
         Assert.NotEmpty(p.Contenders);
-        // 同名校が居ても落ちない＝先勝ちで畳まれ、両方の格付け行が消えずに残る。
+        // 同名校が居ても落ちない＝両方の格付け行が消えずに残る。
         Assert.Equal(p.Contenders.Count, p.NotablePlayers.Count);
         Assert.Equal(p.Contenders.Count, p.Rosters.Count);
+    }
+
+    /// <summary>
+    /// 上位の同名校が無印で、下位の同名校がダークホース（▲）に選ばれる並び（issue #2489）。印の付いた校しか
+    /// チームを組まないので、校名で学校を引くと無印の1校目に当たって KeyNotFoundException になっていた。
+    /// </summary>
+    [Fact]
+    public void Build_DoesNotThrow_WhenAnUnmarkedSchoolSharesTheDarkHorsesName()
+    {
+        const string Shared = "帝都産大付属高校";
+        // 4番手は型なし、5番手は伏兵に選ばれやすい守り勝つ野球＝ダークホースは5番手になる
+        var plain = Field();
+        plain[3] = Sch(4, 70);
+        plain[4] = Sch(5, 69, SchoolStyle.DefensiveMinded);
+        var before = TournamentPreviewBuilder.Build("夏の全国大会", plain, berths: 1, "");
+        var darkHorse = before.Contenders.Single(c => c.Mark == ContenderMark.DarkHorse);
+        // 前提: 4番手は無印で、ダークホースより上にいる（この形でないと再現しない）
+        Assert.True(darkHorse.Seed > 4, $"前提が崩れた: ダークホースは第{darkHorse.Seed}シード");
+        Assert.DoesNotContain(before.Contenders, c => c.Seed == 4);
+
+        var fourth = plain.OrderByDescending(s => s.Strength).ElementAt(3).Id;
+        var field = Renamed(plain, Shared, fourth, darkHorse.SchoolId);
+        var p = TournamentPreviewBuilder.Build("夏の全国大会", field, berths: 1, "");
+
+        Assert.Equal(darkHorse.SchoolId, p.Contenders.Single(c => c.Mark == ContenderMark.DarkHorse).SchoolId);
+        AssertRowsBelongToTheirSchool(p, field);
+    }
+
+    /// <summary>同じ校名の2校がどちらも格付けされたとき、2校目の行に1校目の選手を載せない（issue #2489）。</summary>
+    [Fact]
+    public void Build_KeepsEachRowOnItsOwnSchool_WhenTwoContendersShareTheSameName()
+    {
+        var field = Renamed(Field(), "帝都産大付属高校", 1, 2);
+
+        var p = TournamentPreviewBuilder.Build("夏の全国大会", field, berths: 1, "");
+
+        Assert.Equal(2, p.Contenders.Count(c => c.Name == "帝都産大付属高校"));
+        AssertRowsBelongToTheirSchool(p, field);
+    }
+
+    private static List<School> Renamed(IEnumerable<School> field, string name, params int[] ids)
+        => field.Select(s => ids.Contains(s.Id) ? Sch(s.Id, s.Strength, s.Style, name) : s).ToList();
+
+    /// <summary>格付けの行・注目選手・登録メンバーが同じ並びで同じ学校を指し、選手もその学校のものか。</summary>
+    private static void AssertRowsBelongToTheirSchool(TournamentPreview p, IReadOnlyList<School> field)
+    {
+        var ids = p.Contenders.Select(c => c.SchoolId).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.Equal(ids, p.NotablePlayers.Select(n => n.SchoolId));
+        Assert.Equal(ids, p.Rosters.Select(r => r.SchoolId));
+        for (var i = 0; i < ids.Count; i++)
+        {
+            var school = field.Single(s => s.Id == ids[i]);
+            var team = StrengthTeamFactory.ForSchool(school, 1);
+            var expected = team.BattingOrder.Concat(team.Reserves).Select(x => x.Name).ToHashSet();
+            Assert.Equal(school.Name, p.Rosters[i].SchoolName);
+            Assert.All(p.Rosters[i].Members, m => Assert.Contains(m.Name, expected));
+            Assert.Contains(p.NotablePlayers[i].Name, expected);
+        }
     }
 
     private static int CountOccurrences(string haystack, string needle)
