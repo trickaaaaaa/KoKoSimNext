@@ -124,6 +124,37 @@ events:
     }
 
     /// <summary>
+    /// 学年名（一/二/三年生・1〜3年生）を話者名や文に使ってよいイベントの許可リスト（issue #2599）。
+    /// 創部1年目は部員が1年生だけ＝居ない学年の部員を話させたり名指ししたりしてはいけない。
+    /// 許可は、その学年が必ず居る年にしか出ないもの（引退・卒業）と、学年が主題のもの（揉め事・新チームの説明・赴任）だけ。
+    /// </summary>
+    private static readonly string[] GradeNameAllowedIds =
+    {
+        "summer_retirement_prefecture", "summer_retirement_koshien", "summer_retirement_koshien_champion",
+        "graduation", "grade_friction", "tutorial_summer_retirement",
+        "arrival_new_school", "arrival_transfer",
+        // 1年生は創部1年目でも必ず居る・ドラフト会議は3年生の指名者が居る年だけ
+        "principal_talk", "hidden_growth_launch_up", "draft_scene_mixed",
+    };
+
+    [Fact]
+    public void RepositoryTable_GradeNamesOnlyInAllowedEvents()
+    {
+        var gradeName = new System.Text.RegularExpressions.Regex("[一二三123１２３]年生");
+        var offenders = new List<string>();
+        foreach (var e in RepositoryEvents())
+        {
+            if (GradeNameAllowedIds.Contains(e.Id) || e.Id.StartsWith("summer_retirement_", StringComparison.Ordinal)
+                || e.RequiresGraduatingClass) continue;
+            foreach (var v in e.Variants)
+                foreach (var l in v.Lines)
+                    if (gradeName.IsMatch(l.Name ?? "") || gradeName.IsMatch(l.Say ?? ""))
+                        offenders.Add($"{e.Id}: [{l.Name}] {l.Say}");
+        }
+        Assert.True(offenders.Count == 0, "居ない学年を名指しする恐れ:\n" + string.Join("\n", offenders));
+    }
+
+    /// <summary>
     /// 既存イベントが消えていないこと。文言を書き足すつもりでファイルを書き直したときに
     /// 行ごと落ちるのが一番起きやすく（実際に issue #609 の作業中、選択肢イベント2件を落とした）、
     /// <b>抽選プールが変わるので発火の乱数列まで動く</b>＝黙って「いつ何が起きるか」がずれる。

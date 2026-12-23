@@ -99,7 +99,8 @@ public sealed class InfielderReachModelTests
     {
         var fielders = new[] { Shortstop() };
         // 遊撃手の定位置からセンター寄りへ9m横一杯に詰める、強打球のしきい未満の緩いゴロ。
-        var baseline = new FieldingCoefficients { FastGrounderReactionThresholdMps = 1_000_000.0 };
+        // 弱いゴロの一歩目の遅れ（issue #2453）も外す＝横移動の割引だけの効きを見る（遅れの効きは SoftGrounderReadTests）。
+        var baseline = new FieldingCoefficients { FastGrounderReactionThresholdMps = 1_000_000.0, SoftGrounderReadMaxSeconds = 0.0 };
         var landing = new Vector3D(0.0, 0, 8.0);
         var landingVelocity = new Vector3D(0.4, -3.0, 24.0);
         var pathBaseline = BouncePath.Compute(landing, landingVelocity, 0.20, baseline, IrregularBounce.None);

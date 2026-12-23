@@ -36,6 +36,9 @@ public sealed class UnassistedPutoutTests
     private static readonly FieldingCoefficients Coeff = new()
     {
         ErrorBaseProb = 0, ThrowErrorBaseProb = 0, InfieldHandleJitterMeanSeconds = 0,
+        // 弱いゴロの一歩目の遅れ（issue #2453）も外す。誰が捕るか（一塁手か二塁手か）の境目が遅れの量で行き来し、
+        // ここで見たい「送球するか自分で踏むか」の幾何が測れなくなる（0.2秒では方位28°を二塁手が捕る）
+        SoftGrounderReadMaxSeconds = 0.0,
     };
 
     private static FieldingPlay Grounder(double exitVelocityMps, double bearingDeg, double launchAngleDeg = 3.0)

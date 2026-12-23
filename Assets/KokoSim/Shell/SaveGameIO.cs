@@ -226,9 +226,10 @@ namespace KokoSim.Unity.Shell
             // 中堅・強豪は1年生の才能中心と開始名声だけを上げる（部費・信頼度は新任水準のまま）。才能中心は県の大きさ
             // （夏の区画の出場校数＝区画の学校＋自校。北海道・東京は区画ごと）で決まる（issue #2298・#2365）。
             var startCoeff = new StartStrengthCoefficients();
-            var prefectureSchools = startStrength == StartStrength.Weak ? 0
-                : StartStrengths.SummerFieldSize(NationService.Nation, prefectureId, districtId);
-            RosterService.ResetAsNewSchool(StartStrengths.TalentCenter(startStrength, startCoeff, prefectureSchools));
+            // 北海道は校数でなく区画で南北とも「中」に固定（issue #2601）。
+            var prefectureSize = startStrength == StartStrength.Weak ? PrefectureSize.Medium
+                : StartStrengths.SizeFor(NationService.Nation, prefectureId, districtId, startCoeff);
+            RosterService.ResetAsNewSchool(StartStrengths.TalentCenter(startStrength, startCoeff, prefectureSize));
             if (StartStrengths.Fame(startStrength, startCoeff) is { } fame) ManagerService.Manager.Fame = fame;
             // マネージャー（NPC）が1人付く: 新設校は1年（issue #1430）。独立ストリーム（不変条件#2）。
             TeamManagerLifecycle.AssignForNewSchool(

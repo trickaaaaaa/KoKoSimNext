@@ -95,7 +95,7 @@ internal static class MatchReplaySaves
             RngState = rng.ToArray(),
             Away = TeamFromJson(o.Obj("away")),
             Home = TeamFromJson(o.Obj("home")),
-            Context = ContextFromJson(o.Obj("ctx")),
+            Context = ContextFromJson(o.Obj("ctx"), EnumJson.ReadNullable<TournamentKind>(o.Str("k"))),
             Decisions = decisions,
         };
     }
@@ -310,6 +310,7 @@ internal static class MatchReplaySaves
     private static JsonObject ContextToJson(ReplayContextSpec c) => new JsonObject()
         .Add("cf", c.CenterFenceM).Add("lf", c.LeftFenceM).Add("rf", c.RightFenceM).Add("fh", c.FenceHeightM)
         .Add("indoor", c.Indoor).Add("base", c.BaseDistanceM).Add("back", c.BackstopM).Add("foul", c.FoulSideM)
+        .Add("wbias", c.WindBiasBearingDeg is { } wb ? JsonValue.Of(wb) : JsonNull.Instance)
         .Add("sid", c.StadiumId).Add("sname", c.StadiumName)
         .Add("reg", c.RegulationInnings).Add("max", c.MaxInnings).Add("mercy", c.MercyRuleEnabled)
         .Add("tb", c.TieBreakEnabled).Add("tbs", c.TieBreakStartInning).Add("wpl", c.WeeklyPitchLimit)
@@ -319,11 +320,15 @@ internal static class MatchReplaySaves
         .Add("we", c.WeatherEnabled).Add("wm", c.WeatherMeanC).Add("ws", c.WeatherStdDevC)
         .Add("wlo", c.WeatherMinC).Add("whi", c.WeatherMaxC).Add("wr", c.WeatherRainProb);
 
-    private static ReplayContextSpec ContextFromJson(JsonObject o) => new()
+    private static ReplayContextSpec ContextFromJson(JsonObject o, TournamentKind? kind) => new()
     {
         CenterFenceM = o.Double("cf"), LeftFenceM = o.Double("lf"), RightFenceM = o.Double("rf"),
         FenceHeightM = o.Double("fh"), Indoor = o.Bool("indoor"), BaseDistanceM = o.Double("base"),
         BackstopM = o.Double("back"), FoulSideM = o.Double("foul"),
+        // キーの無い古い記録は、甲子園の大会なら甲子園の風の癖を補う（裏試合の記録は球場IDを持たない・issue #2491）
+        WindBiasBearingDeg = o.Has("wbias")
+            ? (o.IsNull("wbias") ? (double?)null : o.Double("wbias"))
+            : kind is TournamentKind.SummerKoshien or TournamentKind.SenbatsuKoshien ? Stadium.Koshien.WindBearingDeg : null,
         StadiumId = o.Str("sid"), StadiumName = o.Str("sname"),
         RegulationInnings = o.Int("reg"), MaxInnings = o.Int("max"), MercyRuleEnabled = o.Bool("mercy"),
         TieBreakEnabled = o.Bool("tb"), TieBreakStartInning = o.Int("tbs"), WeeklyPitchLimit = o.Int("wpl"),
