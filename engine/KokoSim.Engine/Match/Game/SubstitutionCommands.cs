@@ -102,11 +102,24 @@ internal static class SubstitutionCommands
     {
         var team = p.OffenseOf(teamIsAway);
         var candidates = team.AvailablePitcherCandidates;
-        if (candidateIndex < 0 || candidateIndex >= candidates.Count || !team.ChangePitcherTo(candidates[candidateIndex]))
-            return false;
+        if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
+        var sub = candidates[candidateIndex];
+        if (!team.AvailableReserves.Contains(sub)) return false;
+        TakeMoundFirst(p, team, teamIsAway);
+        if (!team.ChangePitcherTo(sub)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
         p.RecordPitchingChange(team, isTop: !teamIsAway);
         return true;
+    }
+
+
+    /// <summary>
+    /// 守備側の継投の頭で、代打・代走で退いた投手の枠にいる選手を先にマウンドへ上げ、交代ログへ積む（issue #2477）。
+    /// 継投の指名（候補の添字）は退いた投手が今の投手のままの一覧で決まっているので、呼ぶ側は先に指名の選手を引いておく。
+    /// </summary>
+    private static void TakeMoundFirst(GameProgress p, TeamState team, bool teamIsAway)
+    {
+        if (team.TakeMoundFromPinchHitter()) p.RecordPitchingChange(team, isTop: !teamIsAway);
     }
 
     /// <summary>守備交代（打順スロット slot の選手を控えへ）。</summary>
@@ -150,7 +163,10 @@ internal static class SubstitutionCommands
         var candidates = team.AvailablePitcherCandidates;
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
         team.NoteInning(p.Inning);
-        if (!team.ConvertPitcherAndRelieve(pos, candidates[candidateIndex])) return false;
+        var reliever = candidates[candidateIndex];
+        if (!team.AvailableReserves.Contains(reliever)) return false;
+        TakeMoundFirst(p, team, teamIsAway);
+        if (!team.ConvertPitcherAndRelieve(pos, reliever)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
         p.RecordPitchingChange(team, isTop: !teamIsAway);
         return true;
@@ -168,7 +184,9 @@ internal static class SubstitutionCommands
         var candidates = team.ReliefRankingCandidates;
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
         team.NoteInning(p.Inning);
-        if (!team.RelieveWith(candidates[candidateIndex], p.Ctx.ReliefBackfill)) return false;
+        var pick = candidates[candidateIndex];
+        TakeMoundFirst(p, team, teamIsAway);
+        if (!team.RelieveWith(pick, p.Ctx.ReliefBackfill)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
         p.RecordPitchingChange(team, isTop: !teamIsAway);
         return true;
@@ -187,7 +205,9 @@ internal static class SubstitutionCommands
         var candidates = team.ReliefRankingCandidates;
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
         team.NoteInning(p.Inning);
-        if (!team.RelieveWith(candidates[candidateIndex], p.Ctx.ReliefBackfill, allowBenchBackfill: false, starterToField: starterToField)) return false;
+        var pick = candidates[candidateIndex];
+        TakeMoundFirst(p, team, teamIsAway);
+        if (!team.RelieveWith(pick, p.Ctx.ReliefBackfill, allowBenchBackfill: false, starterToField: starterToField)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
         p.RecordPitchingChange(team, isTop: !teamIsAway);
         return true;

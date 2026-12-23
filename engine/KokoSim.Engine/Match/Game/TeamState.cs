@@ -1400,7 +1400,20 @@ public sealed class TeamState
     }
 
     /// <summary>現投手が球数上限に達したか（達したら次打者は投げられない＝継投必須）。</summary>
-    public bool CurrentPitcherAtWeeklyLimit() => WeeklyPitchesFor(CurrentPitcher) >= _weeklyPitchLimit;
+    public bool CurrentPitcherAtWeeklyLimit() => WeeklyPitchesFor(EffectiveMoundPitcher()) >= _weeklyPitchLimit;
+
+    /// <summary>
+    /// 次に投げる投手。非DHで今の投手が代打・代走で退いていて、投手の打順枠に別の選手が居れば、
+    /// 守備に就く半回の頭でマウンドへ上がるその選手（<see cref="TakeMoundFromPinchHitter"/> と同じ条件・issue #2477）。
+    /// 退いた投手の球数で強制交代を立てないための読み替えで、状態は変えない。
+    /// </summary>
+    private Player EffectiveMoundPitcher()
+    {
+        if (_usesDh || !IsRetired(CurrentPitcher)) return CurrentPitcher;
+        var occupant = _lineup[_pitcherSlot];
+        if (KeyOf(occupant).Equals(KeyOf(CurrentPitcher)) || IsRetired(occupant)) return CurrentPitcher;
+        return occupant;
+    }
 
     /// <summary>
     /// その投手の<b>持ち越し</b>球数（当試合ぶんを含まない）。HUD が「残り球数」を出すための観測値で、
@@ -1430,7 +1443,10 @@ public sealed class TeamState
     /// </summary>
     public bool ChangePitcherTo(Player sub)
     {
-        if (!_reserves.Remove(sub)) return false;
+        if (!_reserves.Contains(sub)) return false;
+        // 代打で退いた投手が居るまま継投しない（リエントリー禁止・issue #2477）。先に代打の選手をマウンドへ上げる。
+        TakeMoundFromPinchHitter();
+        _reserves.Remove(sub);
         // 退いた投手は再登板できない（リエントリー禁止）。非DHでは打順からも外れる。
         var outgoing = CurrentPitcher;
         // 実況上の区別は「控えから出たか／守備に就いていた者が回ったか」。ここは常に控えからの登板。
@@ -1734,6 +1750,8 @@ public sealed class TeamState
     public bool RelieveWith(Player sub, ReliefBackfillCoefficients? backfill = null, bool allowBenchBackfill = true,
         bool starterToField = false)
     {
+        // 代打で退いた投手が居るまま継投しない（リエントリー禁止・issue #2477）。先に代打の選手をマウンドへ上げる。
+        TakeMoundFromPinchHitter();
         var skip = _usesDh ? _dhSlot : _pitcherSlot;
         var fSlot = -1;
         for (var i = 0; i < _lineup.Length; i++)
@@ -2062,7 +2080,13 @@ public sealed class TeamState
         if (TwoWayRefusalFor(TwoWayOp.ConvertPitcher) != TwoWayRefusal.None) return false;
         var fSlot = SlotFieldingAt(to);
         if (fSlot < 0) return false;
-        if (!_reserves.Remove(reliever)) return false;
+        if (!_reserves.Contains(reliever)) return false;
+        // 代打で退いた投手が居るまま継投しない（リエントリー禁止・issue #2477）。先に代打の選手をマウンドへ上げる。
+        TakeMoundFromPinchHitter();
+        // 上げた選手が守備位置 to の野手そのものになることは無い（投手枠の選手）。fSlot は引き直す
+        fSlot = SlotFieldingAt(to);
+        if (fSlot < 0) return false;
+        _reserves.Remove(reliever);
 
         var oldPitcher = CurrentPitcher;
         var displaced = _lineup[fSlot];
