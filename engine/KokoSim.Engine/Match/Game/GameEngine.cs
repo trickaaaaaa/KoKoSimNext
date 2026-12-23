@@ -1389,6 +1389,8 @@ public static class GameEngine
                 // 盗塁の再生データ（issue #485）: 盗塁企図が「実際の走塁勝負」で解決した球にだけ載る観測。
                 // CaptureTimelines が真のときだけ組む＝統計シム・裏試合はゼロコスト・乱数消費ゼロ（BuildBattedBall と同作法）。
                 Timeline.Playback.PlaybackPlay? stealPlay = null;
+                // 盗塁・エンドラン・スクイズ挟殺の絵に、動かない走者も塁に立たせる（issue #2571）。塁が動く前の控え。
+                var pitchRunnersBefore = new Timeline.TimelineBuilder.RunnersOnBase(bases.First, bases.Second, bases.Third);
 
                 // issue #626: 盗塁が無効になる球（ファウル＝ボールデッド／打球＝打球優先）のための控え。
                 // 盗塁は実球より前に完全解決する構造で、その球が無効だったと判るのは投げた後になる。
@@ -1550,7 +1552,8 @@ public static class GameEngine
                             Timeline.TimelineBuilder.BuildSteal(
                                 secondStealer, defense.Catcher, steal.Result,
                                 paBaserunning, ctx.Field, StealTarget.Second, pitchout, stealStart, doubleScorer,
-                                steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter, quickOffset));
+                                steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter, quickOffset,
+                                before: pitchRunnersBefore));
 
                     // 3アウト目の盗塁死でもこの球は投げる（issue #779）。成否はこの球の結果で決まる（下）。
                     if (outs >= 3) runnerOutEndsHalf = true;
@@ -1621,7 +1624,7 @@ public static class GameEngine
                                 thirdStealer, defense.Catcher, steal.Result,
                                 paBaserunning, ctx.Field, StealTarget.Third, pitchout, thirdStart,
                                 doubleStealScorer: null, steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter,
-                                thirdQuickOffset, stealTrailer));
+                                thirdQuickOffset, stealTrailer, pitchRunnersBefore));
                     if (outs >= 3) runnerOutEndsHalf = true;   // issue #779: この球は投げる
                 }
                 // 単独の本盗は採用しない（issue #788・2026-11-08 監督決定）＝三塁のみ在塁では StealTargets が null を返し、
@@ -1921,7 +1924,10 @@ public static class GameEngine
                                 caughtRunner, defense.Catcher, hrResult,
                                 paBaserunning, ctx.Field, hrTarget, pitchout: false, StartType.Contact,
                                 doubleStealScorer: null, hrTimes.RunnerSeconds, hrTimes.DefenseSeconds,
-                                throwScatter: null, hrQuickOffset));
+                                throwScatter: null, hrQuickOffset,
+                                // 一・二塁のエンドランは一塁走者も二塁へ進む（三塁へ投げた＝送球されない）。その進塁レッグも描く。
+                                trailingRunner: hrTarget == StealTarget.Third ? pitchRunnersBefore.First : null,
+                                before: pitchRunnersBefore));
                     }
 
                     if (outs >= 3) runnerOutEndsHalf = true;   // 観測を出してから半回を終える（issue #779）
@@ -1949,7 +1955,7 @@ public static class GameEngine
                         squeezeRundownPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
                             Timeline.TimelineBuilder.BuildSqueezeRundown(
                                 rundownRunner, defense.Catcher, waste: session.LastPitchKind == AtBat.PitchKind.Ball,
-                                paBaserunning, ctx.Field));
+                                paBaserunning, ctx.Field, pitchRunnersBefore));
                     }
                     squeezeEndsHalf = outs >= 3;
                 }
