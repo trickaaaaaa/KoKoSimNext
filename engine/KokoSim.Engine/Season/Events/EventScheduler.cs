@@ -88,7 +88,7 @@ public sealed class EventScheduler
         // 固定イベント（カレンダー連動）。抽選を通さず必ず出る。
         foreach (var e in _events)
         {
-            if (e.Kind == EventKind.Fixed && e.CalendarWeek == week && CanFire(e))
+            if (e.Kind == EventKind.Fixed && e.CalendarWeek == week && CanFire(e, week))
             {
                 Fire(e, week, fired, rng);
             }
@@ -104,7 +104,7 @@ public sealed class EventScheduler
                 // 抽選に載るのは Random と Choice だけ。Fixed は暦で出し、System は
                 // 別経路（怪我・成長など実際に起きた出来事）から主役つきで出す（issue #610）。
                 if (e.Kind != EventKind.Random && e.Kind != EventKind.Choice) continue;
-                if (!CanFire(e)) continue;
+                if (!CanFire(e, week)) continue;
                 pool.Add(e);
                 totalWeight += WeightOf(e);
             }
@@ -171,8 +171,11 @@ public sealed class EventScheduler
     /// <summary>抽選の重み。<see cref="EventKind.Choice"/> だけ <see cref="ChoiceWeightMultiplier"/> を掛ける（効き先⑤）。</summary>
     private double WeightOf(GameEvent e) => e.Kind == EventKind.Choice ? e.Weight * ChoiceWeightMultiplier : e.Weight;
 
-    private bool CanFire(GameEvent e)
+    private static readonly SeasonCalendar Calendar = new();
+
+    private bool CanFire(GameEvent e, int week)
     {
+        if (e.Months is { } months && !months.Contains(Calendar.DateOf(week).Month)) return false;
         if (e.RequiresTransferDraw && TransferHintFilter?.Invoke() == null) return false;
         if (e.RequiresOb && ObFilter is { } ob && !ob()) return false;
         if (e.RequiresSeminarFunds && SeminarFundsFilter?.Invoke() != true) return false;

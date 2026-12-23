@@ -92,6 +92,49 @@ public sealed class SchoolRecordBookTests
     }
 
     [Fact]
+    public void RecordKoshienAppearance_ConsecutiveYears_CountsStreak_AndResetsOnGap()
+    {
+        var book = new SchoolRecordBook();
+        foreach (var y in new[] { 2026, 2027, 2028 }) book.RecordKoshienAppearance(1, KoshienKind.Summer, y);
+        Assert.Equal("3年連続3回目", book.For(1).SummerAppearanceLabel);
+        book.RecordKoshienAppearance(1, KoshienKind.Summer, 2029);
+        Assert.Equal("4年連続4回目", book.For(1).SummerAppearanceLabel);
+        book.RecordKoshienAppearance(1, KoshienKind.Summer, 2032);
+        Assert.Equal("3年ぶり5回目", book.For(1).SummerAppearanceLabel);
+        book.RecordKoshienAppearance(1, KoshienKind.Summer, 2033);
+        Assert.Equal("2年連続6回目", book.For(1).SummerAppearanceLabel);
+
+        book.RecordKoshienAppearance(2, KoshienKind.Spring, 2027);
+        book.RecordKoshienAppearance(2, KoshienKind.Spring, 2028);
+        book.RecordKoshienAppearance(2, KoshienKind.Spring, 2029);
+        Assert.Equal("3年連続3回目", book.For(2).SpringAppearanceLabel);
+    }
+
+    [Fact]
+    public void RecordBookSaves_RoundTrip_KeepsStreak()
+    {
+        var book = new SchoolRecordBook();
+        foreach (var y in new[] { 2026, 2027, 2028 }) book.RecordKoshienAppearance(1, KoshienKind.Summer, y);
+        var restored = new SchoolRecordBook();
+        global::KokoSim.Engine.Saves.RecordBookSaves.RestoreInto(restored, (global::KokoSim.Engine.Saves.Json.JsonArray)global::KokoSim.Engine.Saves.Json.JsonValue.Parse(global::KokoSim.Engine.Saves.RecordBookSaves.ToJson(book).ToString()));
+        restored.RecordKoshienAppearance(1, KoshienKind.Summer, 2029);
+        Assert.Equal("4年連続4回目", restored.For(1).SummerAppearanceLabel);
+    }
+
+    [Fact]
+    public void RecordBookSaves_LegacyWithoutStreakKey_RestoresFromLabel()
+    {
+        const string json = "[{\"schoolId\":1,\"ow\":0,\"ol\":0,\"summerApp\":3,\"springApp\":1,\"lastSummer\":2028,\"lastSpring\":2020,"
+            + "\"summerLabel\":\"2年連続3回目\",\"springLabel\":\"初出場\",\"kw\":0,\"kl\":0,\"best\":\"Appearance\"}]";
+        var book = new SchoolRecordBook();
+        global::KokoSim.Engine.Saves.RecordBookSaves.RestoreInto(book, (global::KokoSim.Engine.Saves.Json.JsonArray)global::KokoSim.Engine.Saves.Json.JsonValue.Parse(json));
+        Assert.Equal(2, book.For(1).SummerStreak);
+        Assert.Equal(1, book.For(1).SpringStreak);
+        book.RecordKoshienAppearance(1, KoshienKind.Summer, 2029);
+        Assert.Equal("3年連続4回目", book.For(1).SummerAppearanceLabel);
+    }
+
+    [Fact]
     public void RecordKoshienAppearance_CachesLabelOnRecord()
     {
         var book = new SchoolRecordBook();

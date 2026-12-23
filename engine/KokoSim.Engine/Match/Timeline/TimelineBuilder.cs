@@ -384,7 +384,7 @@ public static partial class TimelineBuilder
         StealTarget target = StealTarget.Second, bool pitchout = false, Tactics.StartType startType = Tactics.StartType.Normal,
         Player? doubleStealScorer = null, double? runnerSeconds = null, double? defenseSeconds = null,
         Fielding.ThrowScatterModel.Scatter? throwScatter = null, double pitcherQuickOffsetSeconds = 0.0,
-        Player? trailingRunner = null)
+        Player? trailingRunner = null, RunnersOnBase? before = null)
     {
         if (target == StealTarget.Home)
             throw new ArgumentException("単独の本盗は採用しない（issue #788）。重盗の三塁走者は doubleStealScorer で描く。", nameof(target));
@@ -500,7 +500,7 @@ public static partial class TimelineBuilder
 
         captions.Add(new TimelineCaption(resolvedAt, safe ? "セーフ！ 盗塁成功" : "タッチアウト！ 盗塁死"));
 
-        return new PlayTimeline
+        return WithIdleRunners(new PlayTimeline
         {
             Duration = lastEvent + 1.2,
             Result = safe ? "盗塁成功" : "盗塁死",
@@ -512,7 +512,7 @@ public static partial class TimelineBuilder
             // 判定イベント（Issue #260）: 当該レッグ終端（走者の到着）で確定。セーフも毎回積む（issue #1790）。
             Judgements = judgements.ToArray(),
             Captions = captions.ToArray(),
-        };
+        }, before, field);
     }
 
     /// <summary>暴投・捕逸のタイムライン（design-14 P2-8, issue #487）。乱数不使用——進塁
@@ -744,7 +744,8 @@ public static partial class TimelineBuilder
     /// 判定が時間の勝負を持たない（確定アウト）ので、秒（持ち替え・送球・走者の戻り）は捕手の持ち替え/肩・走者の脚から組む。</para></summary>
     /// <param name="waste">ウエスト（外された球）か。false は打者の空振り。実況の文言だけが変わる。</param>
     public static PlayTimeline BuildSqueezeRundown(
-        Player runner, Player catcher, bool waste, BaserunningCoefficients c, FieldGeometry field)
+        Player runner, Player catcher, bool waste, BaserunningCoefficients c, FieldGeometry field,
+        RunnersOnBase? before = null)
     {
         var thirdPt = BasePoint(field, "third");
         TimelinePoint OnLine(double f) =>
@@ -806,7 +807,7 @@ public static partial class TimelineBuilder
             new TimelineCaption(tagAt, "タッチアウト！ 三塁走者が挟殺"),
         };
 
-        return new PlayTimeline
+        return WithIdleRunners(new PlayTimeline
         {
             Duration = tagAt + 1.2,
             Result = "スクイズ失敗",
@@ -817,7 +818,7 @@ public static partial class TimelineBuilder
             Runners = runners,
             Judgements = judgements,
             Captions = captions,
-        };
+        }, before, field);
     }
 
     /// <summary>振り逃げ（第3ストライク不捕球, design-14 P1-2, issue #488）のタイムライン。乱数不使用——成否
@@ -989,6 +990,12 @@ public static partial class TimelineBuilder
     {
         // 封殺の送球が抜けた（issue #2327 A4）: 送球までは封殺と同じ絵で組み、最後に「抜けて全員が1つずつ余分に進む」へ描き替える。
         var wildForce = result.IsWildForce();
+        // 封殺を狙って失敗（issue #2570）: 判定は内野安打のまま、絵は狙った塁への送球とその走者のセーフを描く。
+        // 一塁へは投げていない＝一塁の送球に打者が勝つ絵にしない（打者を速めない）。本塁タッチ（homeThrow）は別枝。
+        var forceFailed = result == BuntResult.InfieldHit && !homeThrow && !wildForce
+            && fielding is { ForceAttemptBase: > 0 };
+        if (forceFailed)
+            result = fielding!.Value.ForceAttemptBase switch { 3 => BuntResult.ForceOutAtThird, 4 => BuntResult.ForceOutAtHome, _ => BuntResult.ForceOutAtSecond };
         var wildForceBase = result.ForceBase();
         if (wildForce)
             result = wildForceBase switch { 3 => BuntResult.ForceOutAtThird, 4 => BuntResult.ForceOutAtHome, _ => BuntResult.ForceOutAtSecond };
@@ -1036,6 +1043,18 @@ public static partial class TimelineBuilder
             resultText = "小フライ";
             captions.Add(new TimelineCaption(catchAt, "小フライ——バントアウト"));
             judgements.Add(new JudgementEvent { Label = "打", T = catchAt, Kind = JudgementKind.Out });
+            // 打者は小フライを打った直後に一塁方向へ数歩走る（捕球でアウトと知って止まる）。人の脚力を超えない距離まで。
+            {
+                var batterSpeed = batter.ToFielder(c.AbilityEffect).SprintSpeedMps;
+                var runM = Math.Min(batterSpeed * (catchAt - ContactAt) * 0.9, Distance(Home, firstPt) * 0.5);
+                var f = runM / Math.Max(1e-6, Distance(Home, firstPt));
+                runners.Add(new RunnerLeg
+                {
+                    Label = "打", T0 = ContactAt, T1 = catchAt, From = Home,
+                    To = new TimelinePoint(Home.X + (firstPt.X - Home.X) * f, Home.Z + (firstPt.Z - Home.Z) * f),
+                    OutAtEnd = false, Runner = batter,
+                });
+            }
 
             if (result == BuntResult.PopOutDoubledOff && preFirst is not null)
             {
@@ -1114,7 +1133,15 @@ public static partial class TimelineBuilder
                 ? throwArrive
                 : ContactAt + HomePlayResolver.RunnerTimeSeconds(preFirst, 1, 2, field, c, c.BuntForceR1StartDelaySeconds);
             // 矛盾ガード（BuildDropThirdStrikeと同じ考え方）: 判定はアウトなので送球が先着する絵にする。
-            var r1Arrive = Math.Max(r1ArriveRaw, throwArrive + BuntThrowGuardSeconds);
+            double r1Arrive;
+            if (forceFailed)
+            {
+                // セーフ: 走者を速めず、送球の持ち替えを遅らせて走者が先着する絵にする（本塁スクイズの homeSafe と同じ作り）。
+                var late = Math.Max(0.0, r1ArriveRaw + BuntThrowGuardSeconds - throwArrive);
+                throwArrive += late; throwRelease += late;
+                r1Arrive = r1ArriveRaw;
+            }
+            else r1Arrive = Math.Max(r1ArriveRaw, throwArrive + BuntThrowGuardSeconds);
 
             // 処理者が二塁手なら二塁は遊撃手が入る（自分へ送球しない）。
             var secondCover = resolvedFielding.Fielder == FieldPosition.SecondBase ? FieldPosition.Shortstop : FieldPosition.SecondBase;
@@ -1144,15 +1171,24 @@ public static partial class TimelineBuilder
                 runners.Add(new RunnerLeg
                 {
                     Label = "走1", T0 = ContactAt, T1 = r1Arrive, From = firstPt, To = secondPt,
-                    OutAtEnd = true, Force = true, Runner = preFirst,
+                    OutAtEnd = !forceFailed, Force = true, Runner = preFirst,
                 });
             }
             // 封殺は送球の到達で成立する（打者の一塁到達まで待たない）。打者がセーフで生きる結果テキストは
             // PlaybackDisplaySync.ResultShowTime が打者の到達まで待つ。
             resolvedAt = throwArrive;
-            resultText = "一塁封殺";
-            captions.Add(new TimelineCaption(resolvedAt, "封殺——二塁で刺した"));
-            judgements.Add(new JudgementEvent { Label = "走1", T = resolvedAt, Kind = JudgementKind.Out });
+            if (forceFailed)
+            {
+                resolvedAt = Math.Max(resolvedAt, r1Arrive);
+                resultText = "内野安打";
+                captions.Add(new TimelineCaption(resolvedAt, "セーフ！ 二塁封殺ならず"));
+            }
+            else
+            {
+                resultText = "一塁封殺";
+                captions.Add(new TimelineCaption(resolvedAt, "封殺——二塁で刺した"));
+                judgements.Add(new JudgementEvent { Label = "走1", T = resolvedAt, Kind = JudgementKind.Out });
+            }
         }
         else if (result == BuntResult.ForceOutAtThird)
         {
@@ -1174,7 +1210,14 @@ public static partial class TimelineBuilder
                 ? throwArrive
                 : ContactAt + HomePlayResolver.RunnerTimeSeconds(preSecond, 2, 3, field, c, c.BuntForceR2StartDelaySeconds);
             // 矛盾ガード（BuildDropThirdStrikeと同じ考え方）: 判定はアウトなので送球が先着する絵にする。
-            var r2Arrive = Math.Max(r2ArriveRaw, throwArrive + BuntThrowGuardSeconds);
+            double r2Arrive;
+            if (forceFailed)
+            {
+                var late = Math.Max(0.0, r2ArriveRaw + BuntThrowGuardSeconds - throwArrive);
+                throwArrive += late; throwRelease += late;
+                r2Arrive = r2ArriveRaw;
+            }
+            else r2Arrive = Math.Max(r2ArriveRaw, throwArrive + BuntThrowGuardSeconds);
 
             // 処理者が三塁手なら三塁は遊撃手が入る（自分へ送球しない）。
             var thirdCover = resolvedFielding.Fielder == FieldPosition.ThirdBase ? FieldPosition.Shortstop : FieldPosition.ThirdBase;
@@ -1204,13 +1247,22 @@ public static partial class TimelineBuilder
                 runners.Add(new RunnerLeg
                 {
                     Label = "走2", T0 = ContactAt, T1 = r2Arrive, From = BasePoint(field, "second"), To = thirdPt,
-                    OutAtEnd = true, Force = true, Runner = preSecond,
+                    OutAtEnd = !forceFailed, Force = true, Runner = preSecond,
                 });
             }
             resolvedAt = throwArrive;
-            resultText = "二塁封殺";
-            captions.Add(new TimelineCaption(resolvedAt, "封殺——三塁で刺した"));
-            judgements.Add(new JudgementEvent { Label = "走2", T = resolvedAt, Kind = JudgementKind.Out });
+            if (forceFailed)
+            {
+                resolvedAt = Math.Max(resolvedAt, r2Arrive);
+                resultText = "内野安打";
+                captions.Add(new TimelineCaption(resolvedAt, "セーフ！ 三塁封殺ならず"));
+            }
+            else
+            {
+                resultText = "二塁封殺";
+                captions.Add(new TimelineCaption(resolvedAt, "封殺——三塁で刺した"));
+                judgements.Add(new JudgementEvent { Label = "走2", T = resolvedAt, Kind = JudgementKind.Out });
+            }
         }
         else if (result == BuntResult.ForceOutAtHome || homeThrow)
         {
@@ -1234,8 +1286,8 @@ public static partial class TimelineBuilder
                 : ContactAt + HomePlayResolver.RunnerTimeSeconds(
                     preThird, 3, 4, field, c, homeThrow ? c.SqueezeThirdRunnerStartDelaySeconds : c.BuntForceR3StartDelaySeconds);
             // セーフの際どさは判定が使った秒（走者の到達 vs 送球＋タッチ）の差で決める（盗塁の判定オーバーレイと同じ表示条件）。
-            var homeSafe = homeThrow && result != BuntResult.ForceOutAtHome;
-            var homeCloseCall = homeSafe && preThird is not null
+            var homeSafe = (homeThrow && result != BuntResult.ForceOutAtHome) || forceFailed;
+            var homeCloseCall = homeSafe && homeThrow && preThird is not null
                 && Math.Abs(throwArrive + c.HomeTagSeconds - r3ArriveRaw) < c.CloseCallMarginSeconds;
             // 矛盾ガード（BuildDropThirdStrikeと同じ考え方）: 判定がアウトなら送球が先着する絵に（走者の出足を遅らせる）、
             // セーフなら走者が先着する絵にする（走者を速めず、送球の持ち替えを遅らせる＝受け手の取りこぼし）。
@@ -1322,6 +1374,12 @@ public static partial class TimelineBuilder
                     judgements.Add(new JudgementEvent { Label = "走3", T = resolvedAt, Kind = JudgementKind.Out });
                 }
             }
+            else if (forceFailed)
+            {
+                resolvedAt = Math.Max(throwArrive, r3Arrive);
+                resultText = "内野安打";
+                captions.Add(new TimelineCaption(resolvedAt, "セーフ！ 本塁封殺ならず"));
+            }
             else
             {
                 resolvedAt = throwArrive;
@@ -1346,9 +1404,16 @@ public static partial class TimelineBuilder
             var safe = result is BuntResult.InfieldHit or BuntResult.FieldersChoice;
             // 矛盾ガード（他の封殺枝と同じ考え方): 確定済みの結果と食い違う到達順にしない。送球は物理レースの
             // 実値のまま（ここをずらすと「投げる前に捕っていない」絵になりうる）＝打者の駆け抜け側をずらす。
-            var batterArrive = safe
-                ? Math.Min(batterArriveRaw, throwArrive - BuntThrowGuardSeconds)
-                : Math.Max(batterArriveRaw, throwArrive + BuntThrowGuardSeconds);
+            // セーフは打者を速めず（人の脚を超える絵になる・issue #2570）、送球の持ち替えを遅らせて打者が先着する絵にする。
+            double batterArrive;
+            if (safe)
+            {
+                var late = Math.Max(0.0, batterArriveRaw + BuntThrowGuardSeconds - throwArrive);
+                throwArrive += late;
+                throwRelease += late;
+                batterArrive = batterArriveRaw;
+            }
+            else batterArrive = Math.Max(batterArriveRaw, throwArrive + BuntThrowGuardSeconds);
 
             // 処理者が一塁手なら一塁は二塁手が入る（自分へ送球しない）。
             var firstCover = resolvedFielding.Fielder == FieldPosition.FirstBase ? FieldPosition.SecondBase : FieldPosition.FirstBase;
@@ -1468,7 +1533,7 @@ public static partial class TimelineBuilder
         var endAt = resolvedAt;
         foreach (var r in runners) endAt = Math.Max(endAt, r.T1);
         foreach (var b in ball) endAt = Math.Max(endAt, b.T1);
-        return new PlayTimeline
+        return WithIdleRunners(new PlayTimeline
         {
             Duration = endAt + 1.0,
             Result = resultText,
@@ -1479,7 +1544,7 @@ public static partial class TimelineBuilder
             Runners = runners,
             Captions = captions,
             Judgements = judgements,
-        };
+        }, new RunnersOnBase(preFirst, preSecond, preThird), field);
     }
 
     /// <summary>
@@ -2251,6 +2316,31 @@ public static partial class TimelineBuilder
         return timeline with { Runners = legs };
     }
 
+    /// <summary>プレー前に塁上にいた走者（一・二・三塁。居なければ null）。静止走者の定点レッグを足すための入力（issue #2571）。</summary>
+    public readonly record struct RunnersOnBase(Player? First, Player? Second, Player? Third);
+
+    /// <summary>
+    /// プレー前に塁上にいたのにレッグを1つも持たない走者へ、塁に立ったままの定点レッグ（走一・走二・走三）を足す（issue #2571）。
+    /// 盗塁・重盗・挟殺・バント・エンドランの空振りは動いた走者のレッグしか積まないため、動かなかった走者が
+    /// プレーを見せている間だけ塁から消えていた。走者の同一性は参照（動いた走者は <see cref="RunnerLeg.Runner"/> で持っている）で
+    /// 見るので二重には積まない。表示専用・乱数不使用。<paramref name="before"/> が null なら何もしない。
+    /// </summary>
+    public static PlayTimeline WithIdleRunners(PlayTimeline timeline, RunnersOnBase? before, FieldGeometry field)
+    {
+        if (before is not { } b) return timeline;
+        var legs = new List<RunnerLeg>(timeline.Runners);
+        void Add(Player? runner, string baseName, string label)
+        {
+            if (runner is null || legs.Any(l => ReferenceEquals(l.Runner, runner))) return;
+            var pt = BasePoint(field, baseName);
+            legs.Add(new RunnerLeg { Label = label, T0 = 0, T1 = timeline.Duration, From = pt, To = pt, OutAtEnd = false, Runner = runner });
+        }
+        Add(b.First, "first", "走一");
+        Add(b.Second, "second", "走二");
+        Add(b.Third, "third", "走三");
+        return legs.Count == timeline.Runners.Count ? timeline : timeline with { Runners = legs };
+    }
+
     /// <summary>処理野手の肩が不明なとき（FielderRole なし等）に使う送球速度[m/s]。表示専用のフォールバック。</summary>
     private const double FallbackThrowSpeedMps = 31.0;
 
@@ -2316,6 +2406,50 @@ public static partial class TimelineBuilder
         }
         // セーフなのに送球が先着して見える → 走者到達の直後へ回す。
         return Math.Max(physicalArrive, runnerArriveAnchor + safeLagSeconds);
+    }
+
+    /// <summary>
+    /// 併殺の一塁転送で、打者アウトの絵のために縮めてよい握り替えの最大[s]（issue #2574）。
+    /// 転送の握り替え（0.90秒前後）の一部だけ＝飛ぶ時間（距離÷肩）は縮めないので球は肩を超えない。
+    /// </summary>
+    private const double DoublePlayTransferShrinkSeconds = 0.30;
+
+    /// <summary>
+    /// 打者アウトの併殺転送の到達を、握り替えを縮めた最速まで詰める（issue #2574）。
+    /// 戻り値の Arrive は球の一塁到達、Start は投げ始め（縮めた分だけ前へ＝飛ぶ時間は物理のまま）。
+    /// 打者の到達に届かない分は <see cref="DelayBatterArrival"/> で打者側を遅らせる。
+    /// </summary>
+    private static (double Start, double Arrive) GuardTransferToFirst(
+        double releaseAt, double physicalArrive, double batterArriveAnchor, bool batterOut, double minStart)
+    {
+        // 投げ始めは球を受けた時刻（minStart）より前へは詰めない。
+        var shrinkMax = Math.Min(DoublePlayTransferShrinkSeconds, Math.Max(0.0, releaseAt - minStart));
+        var arrive = GuardAgainstVerdict(physicalArrive, physicalArrive - shrinkMax, batterArriveAnchor, batterOut);
+        var start = arrive < physicalArrive
+            ? releaseAt - (physicalArrive - arrive)
+            : ThrowStartForArrive(releaseAt, physicalArrive, arrive);
+        return (start, arrive);
+    }
+
+    /// <summary>
+    /// 打者アウトで球の一塁到達が打者の到達より後になるとき、打者の出足を遅らせて到達を球へ揃える（issue #2574）。
+    /// 走る長さ・速さは据え置き（脚力を超えない）。表示専用。
+    /// </summary>
+    private static PlayTimeline DelayBatterArrival(PlayTimeline timeline, double firstArrive)
+    {
+        var runners = new List<RunnerLeg>(timeline.Runners.Count);
+        var changed = false;
+        foreach (var r in timeline.Runners)
+        {
+            if (r.Label == "打" && r.OutAtEnd && firstArrive > r.T1 + 1e-9)
+            {
+                var d = firstArrive - r.T1;
+                runners.Add(r with { T0 = r.T0 + d, T1 = r.T1 + d });
+                changed = true;
+            }
+            else runners.Add(r);
+        }
+        return changed ? timeline with { Runners = runners } : timeline;
     }
 
     /// <summary>
@@ -2530,9 +2664,10 @@ public static partial class TimelineBuilder
         // ときだけタッチの瞬間へ詰める。野選（batterOut=false）は逆＝物理が打者より先着して見える絵にせず
         // 走者到達の直後へ回す。物理下限（食い違いゼロの最速）はここが兼ねる。
         // 転送の悪送球（issue #2327 A2）: 打者が生きたのは送球が逸れたから＝転送は物理の秒のまま（打者の到達に寄せて待たせない）。
-        var firstArrive = wildPivot
-            ? firstArrivePhysical
-            : GuardAgainstVerdict(firstArrivePhysical, firstArrivePhysical, batterArriveAnchor, runnerOut: batterOut);
+        // 打者アウトで物理が遅いときは、握り替えを縮めた最速まで詰め、それでも足りない分は打者の出足を遅らせる（issue #2574）。
+        var (firstThrowStart, firstArrive) = wildPivot
+            ? (ThrowStartForArrive(pivotAt, firstArrivePhysical, firstArrivePhysical), firstArrivePhysical)
+            : GuardTransferToFirst(pivotAt, firstArrivePhysical, batterArriveAnchor, batterOut, secondArrive);
 
         // 一塁手が処理したゴロ（3-6-3）: 捕ってから走り出さず、止まって二塁へ投げ、投げ終えてから一塁へ戻って受ける
         // （issue #1853）。ゴロの処理で3U（自分でベースを踏む）として組まれた一塁手の運びは、球だけを差し替える
@@ -2554,7 +2689,7 @@ public static partial class TimelineBuilder
         if (relayToFirst)
             ball.Add(new BallSegment
             {
-                Kind = BallSegmentKind.Throw, T0 = ThrowStartForArrive(pivotAt, firstArrivePhysical, firstArrive), T1 = firstArrive,
+                Kind = BallSegmentKind.Throw, T0 = firstThrowStart, T1 = firstArrive,
                 From = second, To = first,
                 FromRole = pivotRole, ToRole = firstRole, ToBase = "first",
             });
@@ -2635,11 +2770,12 @@ public static partial class TimelineBuilder
         }
 
         var duration = Math.Max(timeline.Duration, (relayToFirst ? firstArrive : secondArrive) + 1.0);
-        return timeline with
+        var built = timeline with
         {
             Ball = ball, Moves = moves, Duration = duration, Runners = runners, Judgements = judgements,
             ResolvedAt = resolvedAt,
         };
+        return batterOut && relayToFirst && !wildPivot ? DelayBatterArrival(built, firstArrive) : built;
     }
 
     /// <summary>
@@ -2851,12 +2987,13 @@ public static partial class TimelineBuilder
         // 投げ始めない」下限で詰める（GuardAgainstVerdict と同型の表示専用ガード）。
         var throwStart = Math.Max(ContactAt + pathToFirst.ReleaseAtSeconds, targetArrive);
         var firstArrivePhysical = ContactAt + pathToFirst.ArriveAtSeconds + c.SecondForceTagSeconds;
-        var firstArrive = GuardAgainstVerdict(firstArrivePhysical, firstArrivePhysical, batterArriveAnchor, runnerOut: batterOut);
+        var (firstThrowStart, firstArrive) = GuardTransferToFirst(
+            throwStart, firstArrivePhysical, batterArriveAnchor, batterOut, targetArrive);
 
         if (relayToFirst)
             ball.Add(new BallSegment
             {
-                Kind = BallSegmentKind.Throw, T0 = ThrowStartForArrive(throwStart, firstArrivePhysical, firstArrive), T1 = firstArrive,
+                Kind = BallSegmentKind.Throw, T0 = firstThrowStart, T1 = firstArrive,
                 From = targetPt, To = first,
                 FromRole = relayRole, ToRole = firstRole, ToBase = "first",
             });
@@ -2918,10 +3055,11 @@ public static partial class TimelineBuilder
             : timeline.Moves;
         if (carried) moves = WithCarryLeg(timeline, moves, play.FielderRole, targetPt, carryStart, targetArrive, ball, sprint);
         var duration = Math.Max(timeline.Duration, (relayToFirst ? firstArrive : targetArrive) + 1.0);
-        return timeline with
+        var built = timeline with
         {
             Ball = ball, Moves = moves, Duration = duration, Runners = runners, Judgements = judgements, ResolvedAt = resolvedAt,
         };
+        return batterOut && relayToFirst ? DelayBatterArrival(built, firstArrive) : built;
     }
 
     /// <summary>
@@ -3134,7 +3272,7 @@ public static partial class TimelineBuilder
     /// </summary>
     public static PlayTimeline AppendBackHomeThrows(
         PlayTimeline timeline, FieldingPlay play, FieldGeometry field, double homeArriveAnchor, bool runnerOut,
-        BaserunningCoefficients? coefficients = null)
+        BaserunningCoefficients? coefficients = null, bool forceAtHome = false)
     {
         var c = coefficients ?? new BaserunningCoefficients();
         var fieldPoint = FieldPointOf(play);
@@ -3208,7 +3346,8 @@ public static partial class TimelineBuilder
             play.FielderFielding, Distance(fieldPoint, cutoff ?? Home), leg1Flat,
             cutoff is { } cut2 ? Distance(cut2, Home) : 0.0, leg2,
             holdSeconds, c.RelayTransferSeconds, c);
-        if (runnerOut)
+        // 本塁の封殺（満塁のフォース）はタッチの待ちが要らない＝待ちを散らして到達を遅らせない（issue #2574）。
+        if (runnerOut && !forceAtHome)
         {
             // 刺すときに捕手が長く待つ絵にしない（issue #1944）。待ちの一部を外野手の握り替え・送球の球速・中継へ回す。
             // 1本目の上限は失速込みの弱肩との差（等速どうしの差だと失速の分だけ小さく見積もる）。
@@ -3281,7 +3420,7 @@ public static partial class TimelineBuilder
     /// </summary>
     public static PlayTimeline AppendHomeForceRelay(
         PlayTimeline timeline, FieldGeometry field, double batterArriveAnchor, bool batterOut,
-        BaserunningCoefficients? coefficients = null)
+        BaserunningCoefficients? coefficients = null, double? runnerArriveAnchor = null, bool throwToFirst = true)
     {
         var c = coefficients ?? new BaserunningCoefficients();
         var first = BasePoint(field, "first");
@@ -3302,14 +3441,25 @@ public static partial class TimelineBuilder
         foreach (var seg in timeline.Ball)
             if (!ReferenceEquals(seg, directToFirst)) ball.Add(seg);
 
-        var releaseAt = toHome.T1 + c.DoublePlaySelfForceRelayTransferSeconds;
+        if (!throwToFirst)
+        {
+            // タッチで刺したが転送は間に合わない見込み＝一塁へは投げない（issue #2573）。打者は野選で生きる。
+            return PatchFieldersChoiceBatterLeg(
+                timeline with { Ball = ball }, batterArriveAnchor, closeCall: false);
+        }
+
+        // タッチ（封殺でない）なら、走者が着いてから触って投げる（issue #2573）。判定（HomeForceRelayArriveSeconds）と同じ秒。
+        var startAt = runnerArriveAnchor is { } runnerAt
+            ? Math.Max(toHome.T1, runnerAt) + c.HomeTagSeconds
+            : toHome.T1;
+        var releaseAt = startAt + c.DoublePlaySelfForceRelayTransferSeconds;
         var flight = LegSeconds(Distance(Home, first), c.RelayThrowSpeedMps);
         var physical = releaseAt + flight + c.SecondForceTagSeconds;
-        var firstArrive = GuardAgainstVerdict(physical, releaseAt + flight, batterArriveAnchor, batterOut);
+        var (firstThrowStart, firstArrive) = GuardTransferToFirst(releaseAt, physical, batterArriveAnchor, batterOut, startAt);
         var receiver = CoverRoleAt(timeline, first, FieldPosition.FirstBase);
         ball.Add(new BallSegment
         {
-            Kind = BallSegmentKind.Throw, T0 = ThrowStartForArrive(releaseAt, physical, firstArrive), T1 = firstArrive,
+            Kind = BallSegmentKind.Throw, T0 = firstThrowStart, T1 = firstArrive,
             From = Home, To = first,
             FromRole = toHome.ToRole ?? FieldPosition.Catcher,
             ToRole = receiver, ToBase = "first",
@@ -3329,9 +3479,8 @@ public static partial class TimelineBuilder
         var judgements = new List<JudgementEvent>(tl.Judgements.Count);
         foreach (var j in tl.Judgements)
             judgements.Add(j.Label == "打" && j.Kind == JudgementKind.Out ? j with { T = firstArrive } : j);
-        // 打者のレッグは縮めない（縮めると物理より速く一塁へ着いて止まる絵になる。AppendDoublePlayThrows と同じく
-        // 走り切る絵のまま・弄るのは判定時刻だけ）。
-        return tl with { Judgements = judgements, ResolvedAt = firstArrive };
+        // 打者が先に着いてしまう分は打者の出足を遅らせて揃える（縮めはしない。issue #2574）。
+        return DelayBatterArrival(tl with { Judgements = judgements, ResolvedAt = firstArrive }, firstArrive);
     }
 
     /// <summary>

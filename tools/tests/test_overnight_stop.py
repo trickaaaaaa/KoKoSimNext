@@ -148,6 +148,8 @@ class StopTests(unittest.TestCase):
         # 次のランは、残った作業を退避してから続きを始める
         open(os.path.join(self.fake, "QUICK"), "w").close()
         self.assertEqual(self.start().returncode, 0)
+        # 起動の直後は、記録を空にしてから書き直すまでの隙間がある
+        self.wait_for("2回目の本体の記録", lambda: self.read("current.pid").strip() not in ("", str(main)))
         second = int(self.read("current.pid"))
         self.wait_for("2回目の終了", lambda: not alive(second))
         prev = [b for b in git(self.origin, "branch", "--format=%(refname:short)").split() if "-prev-" in b]

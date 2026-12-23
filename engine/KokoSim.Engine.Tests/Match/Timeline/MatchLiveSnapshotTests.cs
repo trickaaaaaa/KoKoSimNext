@@ -373,6 +373,80 @@ public sealed class MatchLiveSnapshotTests
         Assert.True(sawPendingIncrease, "進行中の球数が一度も増えなかった（1球で終わる打席ばかりの可能性）");
     }
 
+    // issue #2468: 盗塁死で未決着のまま半回が終わっても、次の半回の先頭打者の窓（PitchNumberInPa==1）では
+    // 守備側投手の PendingPitches が0。決定列の鍵 PendingPitchIndex は持ち越す（再生の数え方）＝表示だけ切り離す。
+    [Fact]
+    public void Snapshot_PendingPitches_ZeroAtFirstWindow_AfterHalfEndedByCaughtStealing()
+    {
+        var start = new KokoSim.Engine.Debugging.ScenarioStart
+        {
+            Inning = 3, IsTop = true, Outs = 2, OnFirst = true, Balls = 1, Strikes = 1,
+        };
+        var ctx = new GameContext { CaptureTimelines = true, CapturePitches = true };
+        var seen = 0;
+        for (ulong seed = 1; seed <= 80 && seen < 3; seed++)
+        {
+            var prog = new MatchProgression(SlowTeam("A"), SlowTeam("H"), ctx, seed, start);
+            if (prog.AdvancePitch() != AdvancePitchResult.Pitch) continue;
+            prog.SetStealAttempt(offenseIsAway: true, StartType.Normal, StealTarget.Second);
+            // 盗塁死で3アウト＝打席は未決着のまま裏へ。次の窓まで進める。
+            var r = AdvancePitchResult.Pitch;
+            while (r == AdvancePitchResult.Pitch && prog.CurrentAtBat is { IsTop: true }) r = prog.AdvancePitch();
+            if (r != AdvancePitchResult.Pitch || prog.CurrentAtBat is not { IsTop: false } bottom) continue;
+            if (bottom.PitchNumberInPa != 1 || prog.PendingPitchIndex <= 0) continue; // 持ち越しが起きた場合だけ検査
+            seen++;
+            Assert.Equal(0, prog.Snapshot().Away.Pitcher.PendingPitches);
+            Assert.Equal(0, prog.Snapshot().Home.Pitcher.PendingPitches);
+            // 能力ビューア側（TodayPitchingOf）も同じ値
+            var cur = prog.SubstitutionOptions(true).CurrentPitcher;
+            Assert.Equal(prog.Snapshot().Away.Pitcher.Pitches, prog.TodayPitchingOf(true, cur)?.Pitches ?? 0);
+            // 次の球でも先頭打者の窓の数え方（1球目を投げた後の2球目＝1）に戻る
+            if (prog.AdvancePitch() == AdvancePitchResult.Pitch && prog.CurrentAtBat is { IsTop: false } b2 && b2.PitchNumberInPa == 2)
+                Assert.Equal(1, prog.Snapshot().Away.Pitcher.PendingPitches);
+        }
+        Assert.True(seen > 0, "盗塁死で半回が終わり、持ち越しが起きた試合が無い（シナリオを見直す）");
+    }
+
+    private static Team SlowTeam(string name)
+    {
+        Player Pos(FieldPosition pos) => new()
+        {
+            Position = pos, Contact = 50, Power = 50, LaunchTendency = 50, Discipline = 50,
+            Speed = 20, Steal = 20, ArmStrength = 80, Fielding = 50, Catching = 50,
+        };
+        var order = new List<Player>
+        {
+            Pos(FieldPosition.Catcher), Pos(FieldPosition.FirstBase), Pos(FieldPosition.SecondBase),
+            Pos(FieldPosition.ThirdBase), Pos(FieldPosition.Shortstop), Pos(FieldPosition.LeftField),
+            Pos(FieldPosition.CenterField), Pos(FieldPosition.RightField),
+            Pos(FieldPosition.Pitcher) with { Name = name + "P", Pitching = PitcherAttributes.LeagueAverage },
+        };
+        return new Team { Name = name, BattingOrder = order, PitcherSlot = 8 };
+    }
+
+    // issue #2468: 試合が終わったら PendingPitches は0＝終わった後の Pitches＋PendingPitches は BuildResult の球数と一致する
+    // （打席の途中のサヨナラ＝暴投などで最後の球だけ二重に足されない）。
+    [Fact]
+    public void Snapshot_AfterFinish_PendingZero_AndPitchesMatchBuildResult()
+    {
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var prog = new MatchProgression(Team("A", withSourceIds: false, withBench: true),
+                Team("H", withSourceIds: true, withBench: true),
+                new GameContext { CaptureTimelines = true, CapturePitches = true }, seed);
+            while (prog.AdvancePitch() != AdvancePitchResult.Finished) { }
+
+            var snap = prog.Snapshot();
+            Assert.Equal(0, snap.Away.Pitcher.PendingPitches);
+            Assert.Equal(0, snap.Home.Pitcher.PendingPitches);
+            var result = prog.BuildResult();
+            var awayLast = result.AwayPitching.Last(l => l.Name == snap.Away.Pitcher.Name);
+            var homeLast = result.HomePitching.Last(l => l.Name == snap.Home.Pitcher.Name);
+            Assert.Equal(awayLast.Pitches, snap.Away.Pitcher.Pitches + snap.Away.Pitcher.PendingPitches);
+            Assert.Equal(homeLast.Pitches, snap.Home.Pitcher.Pitches + snap.Home.Pitcher.PendingPitches);
+        }
+    }
+
     // 打席が確定した瞬間、進行中ぶん（PendingPitches）は0へ戻り、確定球数（Pitches）は
     // 「確定前の球数＋直前まで見えていた進行中ぶん＋最後の1球」に一致する＝二重計上も取りこぼしも無い。
     // 打席の直後に継投が挟まった場合は新投手の確定球数が0から始まることも併せて確認する。

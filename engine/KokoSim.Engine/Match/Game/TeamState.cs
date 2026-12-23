@@ -1392,8 +1392,10 @@ public sealed class TeamState
     /// <summary>その投手の週間累計球数（持ち越し＋当試合の記録球数）。</summary>
     public int WeeklyPitchesFor(Player pitcher)
     {
-        var prior = _priorWeekPitches is not null && _priorWeekPitches.TryGetValue(pitcher, out var v) ? v : 0;
-        var inGame = _pit.TryGetValue(pitcher, out var a) ? a.Pitches : 0;
+        // 守備位置を書き換えた選手（登板時の Rekey）も元の選手のキーで引く（issue #2475）
+        var key = KeyOf(pitcher);
+        var prior = _priorWeekPitches is not null && _priorWeekPitches.TryGetValue(key, out var v) ? v : 0;
+        var inGame = _pit.TryGetValue(key, out var a) ? a.Pitches : 0;
         return prior + inGame;
     }
 
@@ -1406,7 +1408,7 @@ public sealed class TeamState
     /// ここで足さない（足すと UI 側で二重に数える）。
     /// </summary>
     public int PriorWeekPitchesOf(Player pitcher)
-        => _priorWeekPitches is not null && _priorWeekPitches.TryGetValue(pitcher, out var v) ? v : 0;
+        => _priorWeekPitches is not null && _priorWeekPitches.TryGetValue(KeyOf(pitcher), out var v) ? v : 0;
 
     /// <summary>
     /// 控えが残っていれば継投する（既定の指名ラッパ）。動揺はリセット。
@@ -1775,12 +1777,15 @@ public sealed class TeamState
 
         // ②判定: 空き守備を旧投手より明確に上手く守れるベンチ野手が居るか（打力で基準を補正）。
         var benchFielder = allowBenchBackfill ? BestReserveDefender(vacated) : null;
+        // 旧投手が左投げで空き守備に就けないなら、差の条件を問わず控えで補充する（居なければ①へ落とす・issue #2479）。
+        var retiringCannotFill = retiringPitcher.Throws == Players.Handedness.Left
+            && Field.FieldPositions.IsRightThrowOnly(vacated);
         if (benchFielder is not null)
         {
             // 打撃平均は今の物差しの値（issue #1080）＝表示Lvに Δ を足して比べる。
             var battingDelta = (retiringPitcher.Contact + retiringPitcher.Power) / 2.0 + _abilityDelta - backfill.LeagueAverageBatting;
             var requiredMargin = backfill.BaseFieldingMargin + backfill.BattingRetentionWeight * battingDelta;
-            if (benchFielder.FieldingAt(vacated) - retiringPitcher.FieldingAt(vacated) >= requiredMargin)
+            if (retiringCannotFill || benchFielder.FieldingAt(vacated) - retiringPitcher.FieldingAt(vacated) >= requiredMargin)
             {
                 // ②: 旧投手は退場（リエントリー禁止）。ベンチ野手が旧投手の打順スロットへ入り、空いた守備位置を守る。
                 _reserves.Remove(benchFielder);
@@ -1874,7 +1879,9 @@ public sealed class TeamState
             // 打撃平均は今の物差しの値（issue #1080）＝表示Lvに Δ を足して比べる。
             var battingDelta = (dh.Contact + dh.Power) / 2.0 + _abilityDelta - backfill.LeagueAverageBatting;
             var requiredMargin = backfill.BaseFieldingMargin + backfill.BattingRetentionWeight * battingDelta;
-            useBench = benchFielder.FieldingAt(vacated) - dh.FieldingAt(vacated) >= requiredMargin;
+            // 元DHが左投げで空き守備に就けないときは、差の条件を問わず控えで補充する（issue #2479）。
+            var dhCannotFill = dh.Throws == Players.Handedness.Left && Field.FieldPositions.IsRightThrowOnly(vacated);
+            useBench = dhCannotFill || benchFielder.FieldingAt(vacated) - dh.FieldingAt(vacated) >= requiredMargin;
         }
 
         // 共通: 野手Fをマウンドへ（打順スロット維持）、旧投手Pは退場、DH解除。
@@ -1921,6 +1928,7 @@ public sealed class TeamState
         Player? best = null;
         foreach (var p in _reserves)
         {
+            if (!StandardTacticsBrain.CanFillPosition(p, pos)) continue;   // 投手枠の控え・左投げの不可位置は除く（issue #2479）
             if (best is null || p.FieldingAt(pos) > best.FieldingAt(pos)) best = p;
         }
         return best;

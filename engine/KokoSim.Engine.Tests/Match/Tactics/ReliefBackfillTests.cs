@@ -436,4 +436,122 @@ public sealed class ReliefBackfillTests
             Assert.Equal(GameResultDigest.Sha256Of(r1), GameResultDigest.Sha256Of(r2));
         }
     }
+
+    // ===== 左投げ・投手枠の控えを空き守備へ入れない（issue #2479） =====
+
+    private static Player Lefty(string name, FieldPosition pos, int fielding = 50)
+        => new() { Name = name, Position = pos, Throws = Handedness.Left, Fielding = fielding };
+
+    private static (TeamState St, Player Third) NonDhLeftyStarter(IEnumerable<Player> bench)
+    {
+        var order = new List<Player>
+        {
+            Field("捕", FieldPosition.Catcher), Field("一", FieldPosition.FirstBase),
+            Field("二", FieldPosition.SecondBase), Field("三", FieldPosition.ThirdBase),
+            Field("遊", FieldPosition.Shortstop), Field("左", FieldPosition.LeftField),
+            Field("中", FieldPosition.CenterField), Field("右", FieldPosition.RightField),
+            new() { Name = "先発", Position = FieldPosition.Pitcher, Throws = Handedness.Left, Pitching = PitcherAttributes.LeagueAverage, Fielding = 90 },
+        };
+        var team = new Team
+        {
+            Name = "T", BattingOrder = order, PitcherSlot = 8,
+            Reserves = TeamReserves.Merge(System.Array.Empty<Player>(), bench.ToArray()),
+        };
+        var st = new TeamState(team);
+        return (st, st.CurrentLineup.First(p => p.Name == "三"));
+    }
+
+    [Fact]
+    public void NonDh_LeftyStarter_IsNotPutAtThird_RightHandedBenchFillsInstead()
+    {
+        var (st, third) = NonDhLeftyStarter(new[] { new Player { Name = "右控", Position = FieldPosition.LeftField, Fielding = 40 } });
+        Assert.True(st.RelieveWith(third));
+        Assert.Equal("右控", st.LastPitchingChange!.Value.BackfillName);
+        Assert.DoesNotContain(st.CurrentLineup, p => p.Name == "先発");
+    }
+
+    [Fact]
+    public void NonDh_LeftyStarter_NoEligibleBench_FallsBackToSwap()
+    {
+        // 控えは左投げ＋投手枠だけ＝就ける控えが居ない → 従来どおり入れ替えで成立（試合を止めない）。
+        var bench = new[] { Lefty("左控", FieldPosition.LeftField, 99), Arm("控投", PitcherAttributes.LeagueAverage) };
+        var (st, third) = NonDhLeftyStarter(bench);
+        Assert.True(st.RelieveWith(third));
+        Assert.Equal(PitchingChangeKind.TwoWaySwap, st.LastPitchingChange!.Value.Kind);
+    }
+
+    [Fact]
+    public void NonDh_BullpenPitcherReserve_IsNeverChosenAsBackfill()
+    {
+        var order = new List<Player>
+        {
+            Field("捕", FieldPosition.Catcher), Field("一", FieldPosition.FirstBase),
+            Field("二", FieldPosition.SecondBase), Field("三", FieldPosition.ThirdBase),
+            Field("遊", FieldPosition.Shortstop), Field("左", FieldPosition.LeftField),
+            Field("中", FieldPosition.CenterField), Field("右", FieldPosition.RightField),
+            Arm("先発", PitcherAttributes.LeagueAverage) with { Fielding = 10 },
+        };
+        var team = new Team
+        {
+            Name = "T", BattingOrder = order, PitcherSlot = 8,
+            Reserves = TeamReserves.Merge(System.Array.Empty<Player>(), new[] { Arm("控投", PitcherAttributes.LeagueAverage) with { Fielding = 99 } }),
+        };
+        var st = new TeamState(team);
+        Assert.True(st.RelieveWith(st.CurrentLineup.First(p => p.Name == "三")));
+        Assert.Equal(PitchingChangeKind.TwoWaySwap, st.LastPitchingChange!.Value.Kind);
+        Assert.Contains(st.Reserves, p => p.Name == "控投");
+    }
+
+    [Fact]
+    public void NonDh_PlayerExplicitSwap_StillPutsLeftyStarterAtVacated()
+    {
+        var (st, third) = NonDhLeftyStarter(new[] { new Player { Name = "右控", Position = FieldPosition.LeftField, Fielding = 40 } });
+        Assert.True(st.RelieveWith(third, allowBenchBackfill: false));
+        Assert.Equal(PitchingChangeKind.TwoWaySwap, st.LastPitchingChange!.Value.Kind);
+        Assert.Equal("先発", st.LastPitchingChange!.Value.BackfillName);
+    }
+
+    private static TeamState DhLeftyDh(IEnumerable<Player> bench)
+    {
+        var order = new List<Player>
+        {
+            Field("捕", FieldPosition.Catcher), Field("一", FieldPosition.FirstBase),
+            Field("二", FieldPosition.SecondBase), Field("三", FieldPosition.ThirdBase),
+            Field("遊", FieldPosition.Shortstop), Field("左", FieldPosition.LeftField),
+            Field("中", FieldPosition.CenterField), Field("右", FieldPosition.RightField),
+            new() { Name = "DH", Position = FieldPosition.DesignatedHitter, Throws = Handedness.Left, Contact = 90, Power = 90, Fielding = 90 },
+        };
+        return new TeamState(new Team
+        {
+            Name = "D", BattingOrder = order, DhSlot = 8,
+            StartingPitcher = Arm("D先発", PitcherAttributes.LeagueAverage),
+            Reserves = TeamReserves.Merge(System.Array.Empty<Player>(), bench.ToArray()),
+        });
+    }
+
+    [Fact]
+    public void Dh_LeftyDh_IsNotPutAtThird_RightHandedBenchFillsInstead()
+    {
+        var st = DhLeftyDh(new[] { new Player { Name = "右控", Position = FieldPosition.LeftField, Fielding = 40 } });
+        Assert.True(st.RelieveWith(st.CurrentLineup.First(p => p.Name == "三")));
+        Assert.Equal("右控", st.LastPitchingChange!.Value.BackfillName);
+    }
+
+    [Fact]
+    public void Dh_LeftyDh_NoEligibleBench_FallsBackToDh()
+    {
+        var st = DhLeftyDh(new[] { Lefty("左控", FieldPosition.LeftField, 99) });
+        Assert.True(st.RelieveWith(st.CurrentLineup.First(p => p.Name == "三")));
+        Assert.Equal("DH", st.LastPitchingChange!.Value.BackfillName);
+    }
+
+    [Fact]
+    public void DefensiveSub_NeverUsesBullpenPitcherReserve()
+    {
+        var brain = new StandardTacticsBrain();
+        var lineup = new List<Player> { Field("三", FieldPosition.ThirdBase) with { Fielding = 10 } };
+        var reserves = new List<Player> { Arm("控投", PitcherAttributes.LeagueAverage) with { Fielding = 99 } };
+        var s = new SubstitutionSituation { Inning = 9, ScoreDiff = 3, Lineup = lineup, Reserves = reserves };
+        Assert.Null(brain.CallDefensiveSub(s, new Xoshiro256Random(1)));
+    }
 }

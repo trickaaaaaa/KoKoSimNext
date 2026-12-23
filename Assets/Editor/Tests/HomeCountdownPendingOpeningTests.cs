@@ -30,8 +30,8 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(expected, kind, "トップバーの次の大会");
             var view = HomeState.Current.BuildView();
             Assert.IsFalse(view.TournamentMode);
-            Assert.AreEqual(SeasonClock.SeasonCountdownLabel(kind), view.HeroCountdownLabel, "ホームの見出しがトップバーと同じ大会");
-            Assert.AreEqual(SeasonClock.UpcomingTournamentName(kind, NationService.PrefectureId), view.NextTournamentName);
+            Assert.AreEqual(SeasonClock.SeasonCountdownLabel(kind, GameClock.SenbatsuOpeningPending), view.HeroCountdownLabel, "ホームの見出しがトップバーと同じ大会");
+            Assert.AreEqual(SeasonClock.UpcomingTournamentName(kind, NationService.PrefectureId, GameClock.SenbatsuOpeningPending), view.NextTournamentName);
             Assert.AreEqual(left.ToString(), view.HeroBigValue, "ホームの残り週がトップバーと同じ");
         }
 
@@ -61,6 +61,30 @@ namespace KokoSim.EditorTests
             GameSession.Current.SetPendingSpringRegionalOpening(
                 new List<int> { NationService.ManagerSchoolId, OtherSchoolId }, "2026年 春季近畿大会", 1);
             AssertHomeMatchesTopBar(TournamentKind.SpringRegional);
+        }
+
+        [Test]
+        public void PendingSenbatsuOpening_HomeCountsTheSenbatsuOpening()
+        {
+            SetWeek(43);
+            GameSession.Current.SetPendingSenbatsuOpening(
+                new List<int> { NationService.ManagerSchoolId, OtherSchoolId }, "センバツ", 1);
+            AssertHomeMatchesTopBar(TournamentKind.SenbatsuKoshien);
+            var view = HomeState.Current.BuildView();
+            var open = TournamentDate.OpeningWeek(TournamentEntry.Schedule, new SeasonCalendar(), TournamentKind.SenbatsuKoshien);
+            Assert.AreEqual(open - 43, GameClock.NextTournament.WeeksLeft);
+            StringAssert.EndsWith("まで", view.HeroCountdownLabel);
+            StringAssert.DoesNotContain("選考発表", view.HeroCountdownLabel);
+            StringAssert.EndsWith("週 開幕", view.OpeningLabel);
+        }
+
+        [Test]
+        public void PendingSenbatsuOpening_WithoutManager_StillCountsNextSpring()
+        {
+            SetWeek(43);
+            GameSession.Current.SetPendingSenbatsuOpening(new List<int> { OtherSchoolId }, "センバツ", 1);
+            Assert.IsFalse(GameClock.SenbatsuOpeningPending);
+            Assert.AreNotEqual(TournamentKind.SenbatsuKoshien, GameClock.NextTournament.Kind);
         }
     }
 }

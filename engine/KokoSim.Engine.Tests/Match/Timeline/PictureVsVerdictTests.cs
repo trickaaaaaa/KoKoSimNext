@@ -128,6 +128,43 @@ public sealed class PictureVsVerdictTests
             $"送球が先着した内野安打が {bad.Count}/{infieldHits} 件: {string.Join(" / ", bad.Take(5))}");
     }
 
+    // ---- ②'' 併殺の一塁転送: 打者アウトなら球が先か同時・セーフなら後（issue #2574） ----
+
+    /// <summary>
+    /// 併殺（6-4-3・6-6-3・本封→一封）で、一塁へ転送した球の到達が打者の到達と判定の向きに揃う。
+    /// アウトなら球 ≦ 打者、セーフ（野選）なら球 ≧ 打者。転送の球は肩を超える速さにならない。
+    /// </summary>
+    [Fact]
+    public void DoublePlayRelayToFirst_AgreesWithTheBatterVerdict()
+    {
+        var bad = new List<string>();
+        var outs = 0;
+        foreach (var tl in Timelines(400))
+        {
+            var batter = tl.Runners.FirstOrDefault(l => l.Label == "打" && !l.Returning);
+            if (batter is null) continue;
+            // 別の走者が封殺された併殺／野選の一塁転送（二塁・三塁・本塁から一塁へ飛ぶ球）だけを見る
+            if (!tl.Runners.Any(l => l.Label != "打" && l.OutAtEnd && l.Force)) continue;
+            var relay = tl.Ball.Where(b => b.Kind == BallSegmentKind.Throw && b.ToBase == "first"
+                    && (b.From.Z > 20 || IsHome(b.From)))
+                .OrderByDescending(b => b.T1).FirstOrDefault();
+            if (relay is null) continue;
+            if (batter.OutAtEnd)
+            {
+                outs++;
+                if (relay.T1 > batter.T1 + 1e-6)
+                    bad.Add($"{tl.Result}: アウトなのに球が {relay.T1 - batter.T1:F2}s 後に着く");
+            }
+            else if (relay.T1 < batter.T1 - 1e-6)
+                bad.Add($"{tl.Result}: セーフなのに球が {batter.T1 - relay.T1:F2}s 先に着く");
+            var flight = relay.T1 - relay.T0;
+            if (flight <= 0 || Dist(relay.From, relay.To) / flight > 60.0)
+                bad.Add($"{tl.Result}: 転送の球が速すぎる（{Dist(relay.From, relay.To) / Math.Max(flight, 1e-9):F1} m/s）");
+        }
+        Assert.True(outs >= 10, $"打者アウトの併殺転送が {outs} 件しかない＝テストが空回り");
+        Assert.True(bad.Count == 0, $"{bad.Count} 件: {string.Join(" / ", bad.Take(5))}");
+    }
+
     // ---- ②' 二塁封殺: アウトになった走者に向けて球が二塁へ飛ぶ ----
 
     /// <summary>

@@ -2378,7 +2378,8 @@ public sealed class TimelineTests
         Assert.DoesNotContain(tl.Ball, b => b.Kind == BallSegmentKind.Throw);
         Assert.Contains(tl.Moves, m => m.Role == FieldPosition.Catcher && m.Task == FielderTask.FieldBall);
         Assert.Contains(tl.Judgements, j => j.Kind == JudgementKind.Out);
-        Assert.Empty(tl.Runners);
+        // 打者は一塁方向へ数歩走る（issue #2571）。走者は居ないので打者のレッグだけ。
+        Assert.Equal("打", Assert.Single(tl.Runners).Label);
         Assert.True(tl.ResolvedAt <= tl.Duration);
     }
 

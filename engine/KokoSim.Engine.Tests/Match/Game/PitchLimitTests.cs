@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Nation;
@@ -39,6 +41,36 @@ public sealed class PitchLimitTests
         Assert.True(free.HomePitching[0].Pitches > limited.HomePitching[0].Pitches + 30,
             $"上限なしの先発({free.HomePitching[0].Pitches})が上限あり({limited.HomePitching[0].Pitches})より十分多くない");
         Assert.True(limited.HomePitching.Count >= 2, "継投が発生していない（先発のみ）");
+    }
+
+    /// <summary>
+    /// 守備から回った投手（中堅で先発→登板）でも、持ち越し＋当日ぶんの合計で上限を数える（issue #2475）。
+    /// 登板で選手は守備位置を書き換えた別の実体になるが、辞書は元の実体で引く。
+    /// </summary>
+    [Fact]
+    public void WeeklyPitches_CountForFielderTurnedPitcher()
+    {
+        Player F(string n, FieldPosition pos, PitcherAttributes? arm = null)
+            => arm is null ? new Player { Name = n, Position = pos } : new Player { Name = n, Position = pos, Pitching = arm };
+        var cf = F("中", FieldPosition.CenterField, new PitcherAttributes { MaxVelocityKmh = 140, Control = 60, StaminaPitches = 60, PitchRank = 55 });
+        var order = new List<Player>
+        {
+            F("捕", FieldPosition.Catcher), F("一", FieldPosition.FirstBase), F("二", FieldPosition.SecondBase),
+            F("三", FieldPosition.ThirdBase), F("遊", FieldPosition.Shortstop), F("左", FieldPosition.LeftField),
+            cf, F("右", FieldPosition.RightField),
+            F("先発", FieldPosition.Pitcher, new PitcherAttributes { MaxVelocityKmh = 145, Control = 60, StaminaPitches = 60, PitchRank = 55 }),
+        };
+        var team = new Team { Name = "T", BattingOrder = order, PitcherSlot = 8 };
+        var st = new TeamState(team);
+        st.SetWeeklyPitchBudget(500, new Dictionary<Player, int> { [cf] = 490 });
+        st.NoteInning(5);
+        Assert.True(st.RelieveWith(st.CurrentLineup.First(p => p.Name == "中"), null, allowBenchBackfill: false));
+        Assert.Equal("中", st.CurrentPitcher.Name);
+        Assert.Equal(490, st.PriorWeekPitchesOf(st.CurrentPitcher));
+        Assert.False(st.CurrentPitcherAtWeeklyLimit());
+        st.RecordPitching(st.CurrentPitcher, KokoSim.Engine.Match.AtBat.PlateAppearanceResult.Strikeout, 0, 1, 30);
+        Assert.Equal(520, st.WeeklyPitchesFor(st.CurrentPitcher));
+        Assert.True(st.CurrentPitcherAtWeeklyLimit());
     }
 
     [Fact]

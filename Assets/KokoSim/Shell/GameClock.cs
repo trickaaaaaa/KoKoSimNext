@@ -58,6 +58,9 @@ namespace KokoSim.Unity.Shell
                         // 週次イベントの年次フラグを落とす（issue #609）。「今年はもう出た」印を
                         // 年度替わりで解除しないと、一度出たイベントが二度と出なくなる。
                         EventService.OnYearChanged();
+                        // 「今の年度」をセッションにもそろえる（issue #2496）。Year は大会に入るときしか更新されず、
+                        // 次の大会まで前年度のまま＝上の帯の今季の勝敗・練習試合の相手校の年度・再生データの年度が前年扱いだった。
+                        GameSession.Current.Year = YearIndex;
                     }
                     EnterWeek();
                 }
@@ -343,6 +346,10 @@ namespace KokoSim.Unity.Shell
         /// の対象外（「決まっていれば残り0＝開催中」という即座連鎖前提のまま・<see cref="GameSession.EnteredUpcomingKinds"/> 参照）
         /// なので、ここで先に開幕週までの残り週を見る。控えが無い（間隔が空かず既に即座連鎖済み）年は通す。</para>
         /// </summary>
+        /// <summary>センバツの選考発表が済み、自校が選ばれて開幕を待っている間（issue #2502）。<see cref="NextTournament"/> が
+        /// センバツを返すとき、数えているのが選考発表でなく開幕かどうか。</summary>
+        public static bool SenbatsuOpeningPending => GameSession.Current.PendingSenbatsuOpeningHasManager;
+
         public static (TournamentKind Kind, int WeeksLeft) NextTournament
         {
             get
@@ -356,6 +363,9 @@ namespace KokoSim.Unity.Shell
                 if (GameSession.Current.PendingSpringRegionalOpeningHasManager)
                     return (TournamentKind.SpringRegional, Math.Max(0,
                         TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.SpringRegional) - Week));
+                if (GameSession.Current.PendingSenbatsuOpeningHasManager)
+                    return (TournamentKind.SenbatsuKoshien, Math.Max(0,
+                        TournamentDate.OpeningWeek(TournamentEntry.Schedule, Calendar, TournamentKind.SenbatsuKoshien) - Week));
                 return Calendar.NextTournament(Week, GameSession.Current.EnteredUpcomingKinds,
                     GameSession.Current.SpringDeclinedThisYear);
             }

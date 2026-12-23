@@ -33,12 +33,12 @@ namespace KokoSim.Unity.Home
             ScreenRouter.Instance?.ShowDeferred(f.Screen);
         }
 
-        /// <summary>選手詳細の Index は <see cref="RosterService.Roster"/> の並び。</summary>
+        /// <summary>選手詳細の Index は <see cref="RosterService.Active"/>（引退者を除く）の並び。</summary>
         private static int RosterIndexOf(int playerId)
         {
-            var r = RosterService.Roster;
+            var r = RosterService.Active;
             for (var i = 0; i < r.Count; i++)
-                if (r[i].Id == playerId && !r[i].IsRetired) return i;
+                if (r[i].Id == playerId) return i;
             return -1;
         }
     }
