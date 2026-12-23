@@ -3317,6 +3317,14 @@ public static class GameEngine
         offense.SetPendingSteal(null, StealTarget.Second);
         offense.ConsumePendingOffensiveSign();
         defense.SetPendingPitchDefenseOverride(null, null);
+        // issue #2471: 申告敬遠・ウエストの予約も半回をまたがない。3アウト目になる球（盗塁死・挟殺）を描いている間に
+        // 押された予約は、守備だったチームに残ったまま次の半回で「次に守る回の先頭打者」へ効いてしまう。予約は
+        // 押した側（直前の半回の守備側＝いまの攻撃側）に積まれているので、両チームとも捨てる。最初の窓は掃除の後に開く＝
+        // 窓で押した予約は消えない（再生も窓の決定は Pitch 窓で当てる）。読み書きのみで乱数を使わない。
+        offense.SetPendingIntentionalWalk(false);
+        offense.SetPendingPitchout(false);
+        defense.SetPendingIntentionalWalk(false);
+        defense.SetPendingPitchout(false);
         // 際どい所（issue #872→#1473）はほかの構えと同じく解除するまで続く＝半回をまたいで残す（ここでは下ろさない）。
 
         return (tieBreak, pendingBalls, pendingStrikes);

@@ -1846,7 +1846,14 @@ namespace KokoSim.Unity.Match
         private bool IntentionalWalkAvailable
             => _prog != null && !_gameOver && _paused && !_paConfirmed && _atBat != null
                && !BackgroundGameOp.Running && !EngineAheadOfScreen
-               && !_prog.IsTeamOnOffense(_managerIsAway, ShownOffenseIsTop);
+               && !_prog.IsTeamOnOffense(_managerIsAway, ShownOffenseIsTop)
+               && !NextWindowIsOtherHalf;
+
+        // issue #2471: 描いている球が3アウト目（盗塁死・挟殺）で、次の窓がもう次の半回のとき。いま打席の途中に見えても
+        // 打席は続かない＝押した予約は次に自校が守る回の先頭打者へ飛ぶ。次の窓の回・表裏が今の窓と違えば押せない。
+        private bool NextWindowIsOtherHalf
+            => _atBatNext != null && _atBat != null
+               && (_atBatNext.Inning != _atBat.Inning || _atBatNext.IsTop != _atBat.IsTop);
 
         private void OpenIntentionalWalkConfirm()
         {
