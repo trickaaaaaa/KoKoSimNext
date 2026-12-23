@@ -3635,10 +3635,12 @@ screens:
       - new_game: {seed: 1}
       - call: NewTeamService.Skip()
       - advance_weeks: 1
+      - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 8
       - shot: 01-week1
       - advance_weeks: 3
+      - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 8
       - shot: 02-week4
