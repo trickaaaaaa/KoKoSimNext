@@ -1212,7 +1212,7 @@ public static class GameEngine
             var stealEndedHalf = false;
             var walkoffMidPa = false;
             var batteryMissEndedPa = false;   // 打席を終わらせた球で暴投・捕逸が起きたか（同じ1球を振り逃げで二重に解かない・issue #1206）
-            var stealVacatedFirst = false;     // 直近の球の盗塁で一塁が空いたか（投球の時点では2アウト前で埋まっていた＝打者は振り逃げできない・issue #2421）
+            var stealVacatedFirst = false;     // 直近の球の投球の時点で一塁が埋まっていて2アウト未満だったか（盗塁・エンドラン・スクイズで空いても打者は振り逃げできない・issue #2421/#2469）
             var atHeadWindow = true;   // 打席の頭の窓は束縛の前（上）で開いた
             while (!session.IsComplete)
             {
@@ -1410,6 +1410,9 @@ public static class GameEngine
                 StealVerdict? stealVerdict = null;  // 盗塁の走者・守備の秒（後逸と重なった球の絵に使う・issue #2421）
                 var stealQuickOffset = 0.0;
                 var stealStood = false;             // 盗塁の結果がこの球で取り消されずに残ったか
+                // エンドランの憤死・スクイズの挟殺で走者がアウトになった球（issue #2469）: 捕手が送球した球なので、
+                // 同じ球で暴投・捕逸は起こさない（後逸の抽選は引いたうえで結果だけ捨てる＝乱数の順序は不変）。
+                var runnerPutOutThisPitch = false;
                 // 走者の憤死で3アウト目になった球（issue #779）。盗塁死・エンドランの憤死は投球と同時に
                 // 起きる＝その球は実際に投げる。半回はこの球の観測（LivePitch）を出してから終える。
                 var runnerOutEndsHalf = false;
@@ -1812,10 +1815,11 @@ public static class GameEngine
                         0.0, 1.0);
                     // 打者が振り逃げで走れる第3ストライクか。盗塁した球は、投球の時点の一塁・アウトで見る
                     // （盗塁で空いた一塁へ打者は走れない・issue #2421）。
-                    var firstOpen = stealStood ? steal0First is null : bases.First is null;
+                    // エンドランの空振り・スクイズの挟殺で走者が動いた球も同じ（投球の時点の塁・アウトで見る・issue #2469）。
+                    var firstOpen = steal0First is null;
                     var droppedThirdStrikeDecides = pitchRes.EndsPlateAppearance
                         && session.LastPitchKind is PitchKind.CalledStrike or PitchKind.SwingingStrike
-                        && (firstOpen || (stealStood ? steal0Outs : outs) == 2);
+                        && (firstOpen || steal0Outs == 2);
                     // 着弾コースのゲート（issue #525・監督判断 2026-08-07）: 捕手が捕り損ねうる球（低い球/大きく
                     // 外れた球）だけを対象にする。ゾーン内の捕れる球は構造的に対象外＝捕れる球が後逸にならない。
                     // 判定式は BaserunningModel.CanBatteryMiss に集約。Chance は対象球ごとに必ず1回引き、コースの
@@ -1823,10 +1827,13 @@ public static class GameEngine
                     return MathUtil.Chance(wpProb + pbProb, rng)
                         && BaserunningModel.CanBatteryMiss(
                             session.PitchLog[^1].LocationX, session.PitchLog[^1].LocationY, ctx.StrikeZone, paBaserunning)
-                        && !droppedThirdStrikeDecides;
+                        && !droppedThirdStrikeDecides
+                        && !runnerPutOutThisPitch;
                 }
 
-                stealVacatedFirst = stealStood && steal0First is not null && steal0Outs < 2;
+                // 投球の時点で一塁が埋まっていて2アウト未満なら、走者が盗塁・エンドラン・スクイズで動いても
+                // 三振の打者はアウト（規則 5.05(a)(2)・issue #2469）。
+                stealVacatedFirst = steal0First is not null && steal0Outs < 2;
 
                 // 盗塁した球の後逸（issue #2421）: 逸らした捕手は塁へ投げられない＝盗塁死も重盗も無かったことにし、
                 // 盗塁成功として走者を1つ進める。後逸ぶんの進塁は下の「暴投・パスボール」が足す。
@@ -1897,7 +1904,7 @@ public static class GameEngine
                         defense.RecordRunnerOut(currentPitcher);
                     }
                     bases.First = null;
-                    if (!caughtSafe) LogRunnerOut(caughtRunner, RunnerOutKind.HitAndRun, session.PitchCount);
+                    if (!caughtSafe) { LogRunnerOut(caughtRunner, RunnerOutKind.HitAndRun, session.PitchCount); runnerPutOutThisPitch = true; }
 
                     // 再生データ（issue #1051）: 憤死・進塁の走塁勝負を普通の二盗と同じ絵で見せる。成否は上の抽選で
                     // 確定済み＝ここは乱数を引かない。秒は判定の期待値（StealResolver.Forced＝ゆらぎ0・送球の逸れは
@@ -1936,6 +1943,7 @@ public static class GameEngine
                     outs++;
                     defense.RecordRunnerOut(currentPitcher); // スクイズ挟殺も投球回に数える
                     LogRunnerOut(rundownRunner, RunnerOutKind.SqueezeRundown, session.PitchCount);
+                    runnerPutOutThisPitch = true;
                     if (ctx.CaptureTimelines)
                     {
                         squeezeRundownPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
