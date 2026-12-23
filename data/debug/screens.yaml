@@ -80,7 +80,7 @@ screens:
       - shot: 04-year2
       - call: EventService.Clear()   # 未読の会話が残っていると保存できない
       - call: SaveSlots.Save("manual3")
-      - read: =SaveSlots.IsActive("manual3")
+      - read: =SaveGameIO.ActivePath
       - show: SaveSlots
       - wait: 5
       - shot: 05-saves
@@ -2361,7 +2361,7 @@ screens:
       - wait: 3
       - shot: 02-saving-popup
       - wait: 3000ms
-      - read: =SaveSlots.IsActive("manual3")
+      - read: =SaveGameIO.ActivePath
       - shot: 03-ingame-saved-playing
       - click: .ssc-btn--trash[2]
       - shot: 04-confirm-delete
