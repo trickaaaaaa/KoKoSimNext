@@ -194,7 +194,7 @@ namespace KokoSim.Unity.Home
         {
             var week = KokoSim.Unity.Shell.GameClock.Week;
             var year = KokoSim.Unity.Shell.GameClock.YearIndex;
-            var day = GameSession.Current.TournamentDay;
+            var day = GameSession.Current.SeedDay;
             return streamId ^ ((ulong)day << 40) ^ (ulong)(year * 100 + week) ^ KokoSim.Unity.Shell.GameSeed.SeedMix;
         }
 
