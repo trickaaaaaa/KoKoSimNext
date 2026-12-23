@@ -457,7 +457,57 @@ public sealed class MatchReplayTests
         Assert.Equal(3.5, back.Field.FenceHeightM);
         Assert.Equal(0.3, back.Weather!.RainProb);
         Assert.Equal(20, back.Weather.MeanTemperatureC);
-        Assert.Equal(perMatch.Count, perMatch.Intersect(typeof(GameContext).GetProperties().Select(p => p.Name)).Count());
+
+        // 項目を足したら、下の3つの表のどれかに入れるまで赤になる（issue #2610。以前は perMatch の側しか見ておらず、
+        // GameContext に足した試合ごとの項目を載せ忘れても緑のままだった）。
+        perMatch.Add("MatchSalt");
+        var coefficients = new HashSet<string>   // 係数のブロック: 記録に持たず、版（MatchReplayVersion）が食い違いを見つける
+        {
+            "Aerodynamics", "Mound", "StrikeZone", "Pitching", "Batting", "Fielding", "Baserunning", "Fatigue", "PitchRecovery",
+            "Wind", "Form", "Skills", "Pressure", "Momentum", "MatchInjury", "InjuryCatalog", "Tactics", "Personalities",
+            "Chemistry", "Cohesion", "ReliefBackfill", "MercyRule", "Formations",
+        };
+        var observed = new HashSet<string>   // 観測・デバッグ用、試合の中で決まる値: 試合の結果を変えない
+        {
+            "CaptureTimelines", "CapturePitches", "CaptureTrace", "TraceSink", "TraceSeed", "TraceCoefficientsId",
+            "ScenarioId",        // 場面ジャンプの試合は記録しない
+            "ResolvedWeather",   // Weather から試合の乱数で決まる
+            "ResolvedWind",      // Wind から試合の乱数で決まる
+        };
+        AssertClassified(typeof(GameContext), perMatch, coefficients, observed);
+    }
+
+    /// <summary>球場の項目も同じ（issue #2610）。</summary>
+    [Fact]
+    public void EveryFieldGeometryValue_IsSavedInTheSpec()
+    {
+        var saved = new HashSet<string>
+        {
+            "CenterFenceM", "LeftFenceM", "RightFenceM", "FenceHeightM", "Indoor", "BaseDistanceM", "BackstopM", "FoulSideM",
+        };
+        var known = new HashSet<string> { "WindBiasBearingDeg" };   // 風の癖の保存漏れ（issue #2491・出荷後に直す）
+        var resolved = new HashSet<string> { "Wind" };              // 試合の開始時に ResolvedWind から入る
+        AssertClassified(typeof(KokoSim.Engine.Match.Field.FieldGeometry), saved, known, resolved);
+
+        // 保存するとした項目は、既定と違う値で往復しても戻る
+        var field = new KokoSim.Engine.Match.Field.FieldGeometry();
+        foreach (var name in saved)
+        {
+            var p = typeof(KokoSim.Engine.Match.Field.FieldGeometry).GetProperty(name)!;
+            p.SetValue(field, KokoSim.Engine.Tests.Saves.ObjectProbe.Different(p.PropertyType, p.GetValue(field), new Dictionary<Type, object>()));
+        }
+        var back = ReplayContextSpec.From(new GameContext { Field = field }).ApplyTo(new GameContext()).Field;
+        Assert.Empty(KokoSim.Engine.Tests.Saves.ObjectProbe.Diff(field, back));
+    }
+
+    private static void AssertClassified(Type type, params HashSet<string>[] tables)
+    {
+        var actual = type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.GetIndexParameters().Length == 0 && p.SetMethod is not null).Select(p => p.Name).ToHashSet();
+        var listed = tables.SelectMany(t => t).ToList();
+        Assert.Empty(actual.Except(listed));    // どの表にも無い項目＝載せ忘れ
+        Assert.Empty(listed.Except(actual));    // 無くなった項目が表に残っている
+        Assert.Equal(listed.Count, listed.Distinct().Count());
     }
 }
 

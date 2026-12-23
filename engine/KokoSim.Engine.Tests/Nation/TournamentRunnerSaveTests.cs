@@ -32,6 +32,19 @@ public sealed class TournamentRunnerSaveTests
         return list;
     }
 
+    /// <summary>何度も勝ち上がる自校。大会の途中（自校が勝ち残っている合間）の保存を確かめるときに使う。</summary>
+    private const double StrongManager = 85;
+
+    /// <summary>
+    /// 自校が勝ち残っている＝次の相手がいる地点か。敗退した後だと「次の相手」も「試合日」も元から空で、
+    /// 戻し忘れていても一致してしまう（issue #2608。乱数の並びが変わり、いつのまにか初戦で負ける素材になっていた）。
+    /// </summary>
+    private static void AssertStillAlive(TournamentRunner r)
+    {
+        Assert.True(r.PlayerActive, "この素材では自校が敗退している＝勝ち残った状態の保存を確かめられない");
+        Assert.NotNull(r.NextOpponent);
+    }
+
     private static TournamentRunner NewRunner(List<School> field, ulong seed = 42)
         => new(field, field[0], Coeff, new Xoshiro256Random(seed), Schedule, "テスト大会");
 
@@ -66,10 +79,11 @@ public sealed class TournamentRunnerSaveTests
     [Fact]
     public void SaveAndReload_MidTournament_ContinuesIdentically()
     {
-        var field = Field(15);
+        var field = Field(15, StrongManager);
 
         var baseline = NewRunner(field);
         baseline.PlayNextPlayerMatch();
+        AssertStillAlive(baseline);
         var reloaded = Reload(baseline, field);
 
         // 保存直後の見た目が一致（樹形図・試合ログ・自校の状況）。
@@ -91,24 +105,31 @@ public sealed class TournamentRunnerSaveTests
     [Fact]
     public void SaveAndReload_AtEveryRoundBoundary_ContinuesIdentically()
     {
-        var field = Field(15);
+        var field = Field(15, StrongManager);
 
         var expected = NewRunner(field);
         while (!expected.Finished) expected.PlayNextPlayerMatch();
         expected.DrainBracketResolution();
         var want = Digest(expected);
 
+        var compared = 0;
         for (var stop = 1; stop <= 4; stop++)
         {
             var r = NewRunner(field);
             for (var i = 0; i < stop && !r.Finished; i++) r.PlayNextPlayerMatch();
-            if (r.Finished) break;   // 敗退済み＝この停止点は存在しない
+            if (r.Finished) break;   // 敗退か優勝＝この停止点は存在しない
+            AssertStillAlive(r);
 
             var back = Reload(r, field);
+            Assert.Equal(r.NextOpponent!.Id, back.NextOpponent?.Id);
+            Assert.Equal(r.NextMatchDay, back.NextMatchDay);
+            Assert.Equal(r.RoundName, back.RoundName);
             while (!back.Finished) back.PlayNextPlayerMatch();
             back.DrainBracketResolution();
             Assert.Equal(want, Digest(back));
+            compared++;
         }
+        Assert.True(compared >= 2, $"確かめた合間が {compared} か所しか無い（自校がもっと勝ち上がる素材にする）");
     }
 
     // 自校が敗退して残りブラケットを消化している途中でも往復できること（BracketFinishSim の合間）。
@@ -211,9 +232,10 @@ public sealed class TournamentRunnerSaveTests
     [Fact]
     public void FromSaved_KeepsSeeding_EvenIfManagerStrengthChanged()
     {
-        var field = Field(15, managerStrength: 60);
+        var field = Field(15, StrongManager);
         var r = NewRunner(field);
         r.PlayNextPlayerMatch();
+        AssertStillAlive(r);
         var want = Digest(r);
 
         var grown = new List<School>(field) { [0] = Sch(1, 95) };   // 実戦成長で強くなった自校
