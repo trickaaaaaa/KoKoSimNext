@@ -159,7 +159,7 @@ public static class MatchInvariants
     }
 
     // 退いた選手が同じ試合にもう一度出ていないか（リエントリー禁止・設計書09 §6）。ログ上の同定は (背番号, 名前)。
-    // 交代ログと継投ログを回の順に並べて「退いた」「入った」を時系列で見る。
+    // 交代ログと継投ログを起きた順（PitchingChangeEvent.SubstitutionsBefore）に並べて「退いた」「入った」を時系列で見る。
     private static void CheckReentry(GameResult r, List<InvariantViolation> v)
     {
         // 投手兼DH（大谷ルール）の先発投手＝成績表の守備位置が「投・指」で始まる選手（issue #2361）。
@@ -170,27 +170,37 @@ public static class MatchInvariants
         foreach (var teamIsAway in new[] { true, false })
         {
             var side = teamIsAway ? "先攻" : "後攻";
-            var moves = new List<(int Inning, int Order, (int, string)? In, (int, string)? Out, string Label)>();
+            // Seq＝両ログを通した起きた順。交代ログの i 件目は i*2+1、その直前までに起きた継投は i*2（同じ値の中は積んだ順）。
+            var moves = new List<(int Seq, int Order, int Inning, (int, string)? In, (int, string)? Out, string Label)>();
             var order = 0;
-            foreach (var ev in r.SubstitutionLog.Where(e => e.TeamIsAway == teamIsAway))
+            for (var i = 0; i < r.SubstitutionLog.Count; i++)
+            {
+                var ev = r.SubstitutionLog[i];
+                if (ev.TeamIsAway != teamIsAway) continue;
                 foreach (var en in ev.Entries)
                 {
                     // 守備位置の入替（コンバート）は出入りが無い。
                     if (en.Kind == SubstitutionEntryKind.PositionChange) continue;
-                    moves.Add((ev.Inning, order++, (en.In.Number, en.In.Name), en.Out is { } o ? (o.Number, o.Name) : null, en.In.Name));
+                    moves.Add((i * 2 + 1, order++, ev.Inning, (en.In.Number, en.In.Name), en.Out is { } o ? (o.Number, o.Name) : null, en.In.Name));
                 }
+            }
             foreach (var pc in r.PitchingChangeLog.Where(e => e.DefenseIsAway == teamIsAway))
             {
                 // 退場になるのは控えとの交代だけ。投野交代・コンバートで投手が守備へ回る継投は、元の投手が試合に残る。
                 // 投手兼DH（大谷ルール）の先発投手が控えと交代で降りても、DH としては打順に残る（退場は両方の役を退いたとき）。
                 var retires = pc.Change.Kind is PitchingChangeKind.ReserveRelief or PitchingChangeKind.DhToMound
                               && !twoWayNames[teamIsAway ? 0 : 1].Contains(pc.Change.OutPitcherName);
-                moves.Add((pc.Inning, order++, (pc.Change.InPitcherNumber, pc.Change.InPitcherName),
+                var seq = pc.SubstitutionsBefore * 2;
+                moves.Add((seq, order++, pc.Inning, (pc.Change.InPitcherNumber, pc.Change.InPitcherName),
                     retires ? (pc.Change.OutPitcherNumber, pc.Change.OutPitcherName) : null, pc.Change.InPitcherName));
+                // 空いた守備位置に就いた選手（投野交代・コンバートで守備へ回った旧投手／ベンチからの補充）も試合に入っている。
+                // 代打で退いた投手がここで戻ると、マウンドの出入りだけ見ていては気づけない（issue #2477）。
+                if (pc.Change.BackfillName is { } backfill)
+                    moves.Add((seq, order++, pc.Inning, (pc.Change.BackfillNumber, backfill), null, backfill));
             }
 
             var left = new HashSet<(int, string)>();
-            foreach (var m in moves.OrderBy(x => x.Inning).ThenBy(x => x.Order))
+            foreach (var m in moves.OrderBy(x => x.Seq).ThenBy(x => x.Order))
             {
                 if (m.In is { } i && left.Contains(i))
                     v.Add(new("reentry", $"{side} {m.Label}(#{i.Item1}) が退いたあとに再出場（{m.Inning}回）"));

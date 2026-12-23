@@ -146,6 +146,36 @@ public sealed class MatchInvariantsTests
         AssertBroken(r with { PitchingChangeLog = log }, "reentry");
     }
 
+    // 代打（交代ログ）で退いた投手 AP が、その後の投野交代・コンバートで守備へ回って戻る（issue #2477）。
+    // 守備へ回った旧投手は継投ログの Backfill にだけ現れる。
+    private static GameResult PinchHitThenBackfill(PitchingChangeKind kind, int substitutionsBefore)
+    {
+        var pinchHit = new SubstitutionEvent(5, true, true, new[]
+        {
+            new SubstitutionEntry(SubstitutionEntryKind.PinchHit, 9, new SubstitutionPlayer(null, 21, "A21"),
+                new SubstitutionPlayer(null, 1, "AP"), FieldPosition.Pitcher),
+        });
+        var change = new PitchingChangeOutcome(kind, "AP", 1, null, "AR", 2, null, FieldPosition.CenterField, "AP", 1, null);
+        return Healthy() with
+        {
+            SubstitutionLog = new[] { pinchHit },
+            PitchingChangeLog = new[] { new PitchingChangeEvent(5, false, true, change) { SubstitutionsBefore = substitutionsBefore } },
+        };
+    }
+
+    [Theory]
+    [InlineData(PitchingChangeKind.TwoWaySwap)]
+    [InlineData(PitchingChangeKind.PitcherConvertedRelief)]
+    public void RetiredPitcherBackInTheField_IsDetected(PitchingChangeKind kind)
+        => AssertBroken(PinchHitThenBackfill(kind, substitutionsBefore: 1), "reentry");
+
+    /// <summary>同じ回でも、守備へ回ってから代打で退いたのなら再出場ではない（2本のログを起きた順に並べて見る）。</summary>
+    [Theory]
+    [InlineData(PitchingChangeKind.TwoWaySwap)]
+    [InlineData(PitchingChangeKind.PitcherConvertedRelief)]
+    public void PitcherMovedToTheFieldThenPinchHit_IsNotReentry(PitchingChangeKind kind)
+        => Assert.DoesNotContain(MatchInvariants.Check(PinchHitThenBackfill(kind, substitutionsBefore: 0), Ctx), v => v.Name == "reentry");
+
     [Fact]
     public void BoxScoreNegativeAndImpossible_AreDetected()
     {

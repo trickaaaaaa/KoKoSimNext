@@ -103,8 +103,7 @@ internal static class SubstitutionCommands
         var team = p.OffenseOf(teamIsAway);
         var candidates = team.AvailablePitcherCandidates;
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
-        var sub = candidates[candidateIndex];
-        if (!team.AvailableReserves.Contains(sub)) return false;
+        var sub = candidates[candidateIndex];   // 控えの指名は必ず成立する
         TakeMoundFirst(p, team, teamIsAway);
         if (!team.ChangePitcherTo(sub)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
@@ -112,10 +111,11 @@ internal static class SubstitutionCommands
         return true;
     }
 
-
     /// <summary>
     /// 守備側の継投の頭で、代打・代走で退いた投手の枠にいる選手を先にマウンドへ上げ、交代ログへ積む（issue #2477）。
     /// 継投の指名（候補の添字）は退いた投手が今の投手のままの一覧で決まっているので、呼ぶ側は先に指名の選手を引いておく。
+    /// 断られる継投ではマウンドもログも動かさない＝呼ぶ側は成立することを確かめてから呼ぶ（断られた操作は決定列に
+    /// 積まれないので、ここで動かすと保存・再生した試合とずれる）。
     /// </summary>
     private static void TakeMoundFirst(GameProgress p, TeamState team, bool teamIsAway)
     {
@@ -164,7 +164,7 @@ internal static class SubstitutionCommands
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
         team.NoteInning(p.Inning);
         var reliever = candidates[candidateIndex];
-        if (!team.AvailableReserves.Contains(reliever)) return false;
+        if (!team.CanConvertPitcherAndRelieve(pos, reliever)) return false;
         TakeMoundFirst(p, team, teamIsAway);
         if (!team.ConvertPitcherAndRelieve(pos, reliever)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
@@ -185,6 +185,7 @@ internal static class SubstitutionCommands
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
         team.NoteInning(p.Inning);
         var pick = candidates[candidateIndex];
+        if (!team.CanRelieveWith(pick)) return false;
         TakeMoundFirst(p, team, teamIsAway);
         if (!team.RelieveWith(pick, p.Ctx.ReliefBackfill)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
@@ -206,6 +207,7 @@ internal static class SubstitutionCommands
         if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
         team.NoteInning(p.Inning);
         var pick = candidates[candidateIndex];
+        if (!team.CanRelieveWith(pick, starterToField)) return false;
         TakeMoundFirst(p, team, teamIsAway);
         if (!team.RelieveWith(pick, p.Ctx.ReliefBackfill, allowBenchBackfill: false, starterToField: starterToField)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。

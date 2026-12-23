@@ -51,4 +51,11 @@ public readonly record struct PitchingChangeOutcome(
 /// <see cref="DefenseIsAway"/> は継投した（＝守っている）チームが先攻側か。観測専用で試合結果・決定論digestには
 /// 影響しない（<see cref="GameResultDigest"/> は本ログを含めない）。
 /// </summary>
-public sealed record PitchingChangeEvent(int Inning, bool IsTopHalf, bool DefenseIsAway, PitchingChangeOutcome Change);
+public sealed record PitchingChangeEvent(int Inning, bool IsTopHalf, bool DefenseIsAway, PitchingChangeOutcome Change)
+{
+    /// <summary>
+    /// この継投より前に積まれていた交代ログ（<see cref="GameResult.SubstitutionLog"/>）の件数。2本のログを起きた順に
+    /// 並べ直すための印（同じ回の中の前後は回の番号だけでは決まらない。<see cref="Debugging.MatchInvariants"/> が使う）。
+    /// </summary>
+    public int SubstitutionsBefore { get; init; }
+}
