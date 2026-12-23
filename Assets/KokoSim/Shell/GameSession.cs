@@ -2172,7 +2172,7 @@ namespace KokoSim.Unity.Shell
         {
             // 大会中でなければ暦の年度を採る（4月に保存した旧セーブは SessionYear が前年のまま・issue #2496）。
             // 大会中は同じ値なので大会側の決定論は変わらない。GameClock.Restore は先に済んでいる。
-            Year = s.Tournament == null && s.Koshien == null && s.Senbatsu == null ? GameClock.YearIndex : s.SessionYear;
+            Year = s.Tournament == null ? GameClock.YearIndex : s.SessionYear;
             Stats = s.Stats;
             Records = s.Records;
             PostingHistory.Restore(
