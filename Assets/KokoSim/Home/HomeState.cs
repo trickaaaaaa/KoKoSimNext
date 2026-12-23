@@ -1556,17 +1556,17 @@ namespace KokoSim.Unity.Home
                 view.TournamentMode = false;
                 var next = KokoSim.Unity.Shell.GameClock.NextTournament;
                 var left = next.WeeksLeft;
-                view.CountdownLabel = SeasonClock.CountdownLabel(next.Kind);
+                view.CountdownLabel = SeasonClock.CountdownLabel(next.Kind, KokoSim.Unity.Shell.GameClock.SenbatsuOpeningPending);
                 view.CountdownValue = left > 0 ? "残り " + left + " 週" : "開催中";
                 view.CountdownCells = left > 0 ? left + "週" : "開催中";
                 // 主役ヒーロー帯（通常週）: 数字＝f-num にするため単位と分けて持つ。
                 view.HeroBigValue = left > 0 ? left.ToString() : "開催中";
                 view.HeroBigUnit = left > 0 ? "週" : "";
-                view.HeroCountdownLabel = SeasonClock.SeasonCountdownLabel(next.Kind);
-                view.NextTournamentName = SeasonClock.UpcomingTournamentName(next.Kind, NationService.PrefectureId);
+                view.HeroCountdownLabel = SeasonClock.SeasonCountdownLabel(next.Kind, KokoSim.Unity.Shell.GameClock.SenbatsuOpeningPending);
+                view.NextTournamentName = SeasonClock.UpcomingTournamentName(next.Kind, NationService.PrefectureId, KokoSim.Unity.Shell.GameClock.SenbatsuOpeningPending);
                 var open = SeasonClock.MonthWeekOf(week + left);
                 // センバツの候補の年は、数えているのは開幕でなく選考発表（当落を表示から読ませない・issue #1863）。
-                var announce = next.Kind == TournamentKind.SenbatsuKoshien;
+                var announce = next.Kind == TournamentKind.SenbatsuKoshien && !KokoSim.Unity.Shell.GameClock.SenbatsuOpeningPending;
                 view.OpeningLabel = open.Month + "月" + open.WeekOfMonth + (announce ? "週 選考発表" : "週 開幕");
                 view.Ticks = BuildTicks(week, left, announce ? "発表" : "開幕");
             }

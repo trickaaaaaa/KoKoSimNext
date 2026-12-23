@@ -2996,6 +2996,21 @@ screens:
       - wait: 10
       - shot: 02-home-not-selected
 
+  - id: senbatsu-opening-countdown-2502
+    name: "センバツに選ばれた年の第43週のホームは「センバツまで」＋開幕（3月3週）を数える（#2502）"
+    steps:
+      - new_game: {seed: 3, prefecture: 13, school: 桜丘, district: 0}
+      - boost_roster: {level: 95, cap: 99}
+      - advance_to_week: 30
+      - call: EventService.Clear()
+      - advance_to_week: 43
+      - call: EventService.Clear()
+      - read: =GameSession.Current.PendingSenbatsuOpeningFieldIds
+      - read: =GameClock.NextTournament
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-home-selected-week43
+
   - id: grade-chip-1828
     name: "学年チップ（学年ごとの色）を全データ画面で確かめる：選手一覧・詳細／メンバー設定／スタメン設定／練習計画（一覧・個別指導の帯）／ホームの新入生カード（issue #1828）"
     size: {w: 1600, h: 900}
