@@ -1412,7 +1412,6 @@ namespace KokoSim.Unity.Shell
         {
             var list = new List<MatchInjuryOutcome>(_injuryNotices);
             _injuryNotices.Clear();
-            _skillNotices.Clear();
             return list;
         }
 
