@@ -16,6 +16,7 @@ namespace KokoSim.Unity.Shell
 
         private static IEnumerator Routine()
         {
+            OtherDistrictBackgroundSim.Cancel();   // この進行の地区予選の残りはもう要らない＝解き切らずに捨てる（issue #2497）
             yield return LoadingJob.WaitBackgroundIdle();
             BackgroundSims.EnsureAllCompleted();
             SaveGameIO.ResetForNewGame();

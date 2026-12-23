@@ -50,8 +50,9 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>裏で走る全シム（<see cref="BackgroundSims"/>）が止まるまで待つ条件。待つ間はコマが回る＝絵が動く。
-        /// 全国裏試合は待っている間だけ全開で消化させる。ブラウザ版は回し切るまで裏の仕事を多めに回す。</summary>
-        public static Func<bool> WaitBackgroundIdle()
+        /// 待っている間だけ全開で消化させる。ブラウザ版は回し切るまで裏の仕事を多めに回す。</summary>
+        /// <param name="rostersMayChange"><see cref="BackgroundSims.EnsureAllCompleted"/> と同じ（セーブだけ false）。</param>
+        public static Func<bool> WaitBackgroundIdle(bool rostersMayChange = true)
         {
             if (!BackgroundWork.Threaded)
             {
@@ -62,8 +63,8 @@ namespace KokoSim.Unity.Shell
             }
             return () =>
             {
-                if (NationBackgroundSim.Running) NationBackgroundSim.SetThrottle(NationBackgroundSim.SimThrottle.Boost);
-                return !BackgroundSims.AnyRunning;
+                BackgroundSims.Hurry(rostersMayChange);
+                return !BackgroundSims.IsRunning(rostersMayChange);
             };
         }
 

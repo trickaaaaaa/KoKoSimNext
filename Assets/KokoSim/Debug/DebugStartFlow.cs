@@ -93,6 +93,7 @@ namespace KokoSim.Unity.Debugging
         private static IEnumerable RunOnce(DebugStartRequest req, ulong seed, DebugStartReport report)
         {
             report.Succeeded = false;
+            OtherDistrictBackgroundSim.Cancel();   // 前の進行の地区予選の残りは要らない（issue #2497）
             yield return (Func<bool>)(() => !BackgroundGameOp.Running && !BackgroundSims.AnyRunning);
 
             report.Status("新しい学校を作っています");

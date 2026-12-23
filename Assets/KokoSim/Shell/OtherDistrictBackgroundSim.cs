@@ -16,6 +16,9 @@ namespace KokoSim.Unity.Shell
     /// <see cref="FoldInto"/> がメインスレッドで1回だけ積む。結果はセーブに載らず、同じシードで回し直せば
     /// 同じ結果になる＝ロード復帰は <see cref="Start"/> で回し直すだけでよく、積み直しの二重計上が起きない
     /// （成績はセーブから復元済みで、ここで積むのは「まだ積んでいない」ときだけ）。</para>
+    ///
+    /// <para>解くのに全国のロスターを読む。ロスターが動く節目は <see cref="BackgroundSims.EnsureAllCompleted"/> で解き終えてから、
+    /// 進行を丸ごと入れ替えるとき（ロード・タイトルへ戻る）は残りを <see cref="Cancel"/> で捨ててから入る（issue #2497）。</para>
     /// </summary>
     public static class OtherDistrictBackgroundSim
     {
@@ -36,6 +39,14 @@ namespace KokoSim.Unity.Shell
         private static bool _folded;
         // 待つ側（メインスレッド）が立てる。ライブ観戦の停止指示（Paused）が掛かったまま待つと詰むため。
         private static volatile bool _forceRun;
+        // いまこのスレッドで解いている走りの世代（0＝背景で解いていない）。捨てられた走りを試合の合間で止めるのに使う。
+        [ThreadStatic] private static int _workerGeneration;
+
+        /// <summary>他地区の消化がまだ走っているか。</summary>
+        public static bool Running
+        {
+            get { Task t; lock (Gate) t = _task; return t != null && !t.IsCompleted; }
+        }
 
         /// <summary>この大会（<paramref name="key"/>）の他地区ぶんが手元にある（消化済み or 消化中）か。</summary>
         public static bool IsFor(ulong key)
@@ -72,7 +83,11 @@ namespace KokoSim.Unity.Shell
                     if (idx >= jobs.Count) return false;
                     lock (Gate) if (gen != _generation) return false;
 
-                    var result = jobs[idx].Value();
+                    OtherDistrictResult result;
+                    _workerGeneration = gen;
+                    try { result = jobs[idx].Value(); }
+                    catch (OperationCanceledException) { return false; }   // 途中で捨てられた（Cancel）
+                    finally { _workerGeneration = 0; }
                     lock (Gate) if (gen == _generation) Results[jobs[idx].Key] = result;
                     BackgroundWork.Sleep(StepSleepMs);
                     return true;
@@ -81,9 +96,11 @@ namespace KokoSim.Unity.Shell
             lock (Gate) _task = Task.WhenAll(workers);
         }
 
-        /// <summary>試合と試合の合間に呼ぶ。ライブ観戦中（Paused）は止まって2D再生の滑らかさを守る。</summary>
+        /// <summary>試合と試合の合間に呼ぶ。ライブ観戦中（Paused）は止まって2D再生の滑らかさを守る。
+        /// 捨てられた走り（<see cref="Cancel"/>）はここで抜ける。</summary>
         public static void PauseGate()
         {
+            if (_workerGeneration != 0 && _workerGeneration != Volatile.Read(ref _generation)) throw new OperationCanceledException();
             while (BackgroundWork.Threaded && !_forceRun && NationBackgroundSim.Throttle == NationBackgroundSim.SimThrottle.Paused)
                 BackgroundWork.Sleep(PausedPollMs);
         }
@@ -92,19 +109,39 @@ namespace KokoSim.Unity.Shell
         /// でなければ（未開始・前年の走りが残っている）空を返す＝前年の結果を今年へ混ぜない。</summary>
         public static IReadOnlyDictionary<int, OtherDistrictResult> WaitForResults(ulong key)
         {
+            if (!IsFor(key)) return new Dictionary<int, OtherDistrictResult>();
+            EnsureCompleted();
+            lock (Gate) return new Dictionary<int, OtherDistrictResult>(Results);
+        }
+
+        /// <summary>ライブ観戦の停止指示（Paused）が掛かっていても進める。終わりを待つ側が立てる（立てずに待つと詰む）。</summary>
+        public static void Hurry() => _forceRun = true;
+
+        /// <summary>全地区を解き終えるまで待つ（結果は残す＝地区予選が終わった時点で積む）。未開始なら即返る。</summary>
+        public static void EnsureCompleted()
+        {
             Task t;
+            lock (Gate) t = _task;
+            if (t == null) return;
+            Hurry();
+            try { BackgroundWork.Wait(t); }
+            catch (AggregateException e) { UnityEngine.Debug.LogException(e.GetBaseException()); }   // 個々の地区の失敗は握り潰す（欠けた地区は呼び出し側が扱う）が、ログは出す（issue #1226）
+        }
+
+        /// <summary>
+        /// 残りと手元の結果を捨てる（ロード・タイトルへ戻る＝この進行の結果がもう要らないとき）。解いている途中の地区は
+        /// いまの試合が終わったところで抜ける＝呼んだ後に <see cref="EnsureCompleted"/> で待っても長くかからない。
+        /// </summary>
+        public static void Cancel()
+        {
             lock (Gate)
             {
-                if (!_keySet || _key != key) return new Dictionary<int, OtherDistrictResult>();
-                t = _task;
+                Volatile.Write(ref _generation, _generation + 1);
+                Results.Clear();
+                _keySet = false;
+                _folded = false;
             }
-            if (t != null)
-            {
-                _forceRun = true;
-                try { BackgroundWork.Wait(t); }
-                catch (AggregateException e) { UnityEngine.Debug.LogException(e.GetBaseException()); }   // 個々の地区の失敗は握り潰す（欠けた地区は呼び出し側が扱う）が、ログは出す（issue #1226）
-            }
-            lock (Gate) return new Dictionary<int, OtherDistrictResult>(Results);
+            Hurry();
         }
 
         /// <summary>
