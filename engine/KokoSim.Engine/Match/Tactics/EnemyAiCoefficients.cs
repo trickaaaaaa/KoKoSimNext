@@ -77,6 +77,13 @@ public sealed record EnemyAiCoefficients
     public int DefensiveSubInningEarlier { get; init; } = 1;   // 守備固めを早める（守り勝つ）
     // 機動力野球: 代走を早めに使う
     public int SmallBallPinchRunInningEarlier { get; init; } = 1;
+    // 全員野球（issue #2478・設計書11 §3）: 代打・代走・継投を小刻みに動かす（型なしの約1.5倍が目標・オーナー決定 2026-12-23）。
+    public int TotalBaseballPinchHitInningEarlier { get; init; } = 1;
+    public int TotalBaseballPinchHitCeilingRelax { get; init; } = 14;
+    public int TotalBaseballPinchHitImprovementRelax { get; init; } = 6;
+    public int TotalBaseballPinchRunInningEarlier { get; init; } = 1;
+    public int TotalBaseballPinchRunSpeedCeilingRelax { get; init; } = 8;
+    public int TotalBaseballPinchRunImprovementRelax { get; init; } = 4;
     // 豪腕依存: マウンドへ行かず任せがち（守備伝令を絞る）
     public double AceDependentDefenseTimeoutKeepProb { get; init; } = 0.45;
 
@@ -168,6 +175,8 @@ public sealed record EnemyAiCoefficients
     public int AceDependentReliefTierPenalty { get; init; } = 2;
     /// <summary>③校風・守り勝つ: 高度継投の実効ティアをこの段だけ上げる（厚め・早め）。</summary>
     public int DefensiveMindedReliefTierBonus { get; init; } = 1;
+    /// <summary>③校風・全員野球: 高度継投の実効ティアをこの段だけ上げる（小刻みな継投・issue #2478）。</summary>
+    public int TotalBaseballReliefTierBonus { get; init; } = 2;
 
     // === ⑥b 相手校の代打・代走 baseline（issue #1046） ===
     // StandardTacticsBrain 素の交代条件は「現実の高校野球より控えめ」で、強豪校だと候補が一人も出ない
