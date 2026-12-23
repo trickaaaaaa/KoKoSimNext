@@ -1941,6 +1941,17 @@ screens:
       - wait: 3
       - read: sc-scout-status
       - shot: 02-after-select-other
+      - call: Visit()
+      - wait: 3
+      - read: sc-scout-status
+      - click: advance
+      - wait: 20
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - show: ScoutScreen
+      - call: SelectTab(1)
+      - wait: 5
+      - read: sc-scout-status
+      - shot: 03-after-week
 
   # ── 1280×720 で見切れ・重なる箇所（ブラウザ版QA・issue #1533）──
   # 試合の場面（采配の手札・交代パネル・選手能力パネル）は captures.yaml の overflow-1280-*-1533。
@@ -3683,8 +3694,19 @@ screens:
       - click: advance
       - wait: 30
       - read: =GameSession.Current.Calendar.Week
+      - read: =GameClock.Week
       - read: =ScreenRouter.Instance.CurrentScreen
       - shot: 02-after
+      - call: EventService.Clear()
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - click: advance
+      - wait: 30
+      - read: =GameClock.Week
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - shot: 03-after-again
 
   # ── #2581: トップバーのチーム総合ランクが画面ごとに同じか ──
   - id: team-rank-consistency-2581
@@ -3715,3 +3737,47 @@ screens:
       - leave: .mrow[0]
       - wait: 3
       - shot: 02-after-leave
+
+  # ── 秋季県大会の大会展望の出場枠と次の大会名（issue #2507）。宮城＝3校・東京＝明治神宮大会へ1校・滋賀＝直接の2校だけ ──
+  - id: autumn-preview-berths-2507
+    name: "秋季県大会の大会展望: 宮城・東京・滋賀で、出場枠と次の大会名が県ごとに正しい（issue #2507）"
+    steps:
+      - new_game: {seed: 1, prefecture: 3}
+      - advance_to_kind: Autumn
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 10
+      - shot: 01-miyagi
+      - new_game: {seed: 1, prefecture: 12}
+      - advance_to_kind: Autumn
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 10
+      - shot: 02-tokyo
+      - new_game: {seed: 1, prefecture: 24}
+      - advance_to_kind: Autumn
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 10
+      - shot: 03-shiga
+
+  # ── 特殊能力の札と「他N」の吹き出し（issue #2585）。メンバー設定（ui-root だけの画面）と選手一覧（root のある画面） ──
+  - id: hover-skill-chips-2585
+    name: "特殊能力の札・「他N」にカーソルを載せると説明が出て、離すと消える（issue #2585）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: HomeState.Current.GiveManySkillsForCapture()
+      - show: MemberSetting
+      - wait: 10
+      - hover: .skill-chip[0]
+      - wait: 3
+      - shot: 01-member-chip
+      - leave: .skill-chip[0]
+      - wait: 3
+      - hover: .skill-chip--more[0]
+      - wait: 3
+      - shot: 02-member-more
+      - leave: .skill-chip--more[0]
+      - wait: 3
+      - shot: 03-member-left

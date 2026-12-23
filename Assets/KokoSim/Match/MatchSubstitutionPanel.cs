@@ -295,6 +295,14 @@ namespace KokoSim.Unity.Match
         /// <summary>スクショ用: カーソルが一覧の外へ出た（本体の PointerLeaveEvent）。</summary>
         public void LeaveListForCapture() => SendPointer(_root?.Q<VisualElement>(className: "sx-body"), enter: false);
 
+        /// <summary>スクショ用: 「確定済み N件」の札にカーソルを乗せる（吹き出しに確定した交代の一覧が出る・issue #2585）。</summary>
+        public void HoverQueueForCapture()
+        {
+            if (_queue == null) return;
+            var at = new UnityEngine.Event { type = UnityEngine.EventType.MouseMove, mousePosition = _queue.worldBound.center };
+            using (var e = PointerEnterEvent.GetPooled(at)) { e.target = _queue; _queue.SendEvent(e); }
+        }
+
         private static VisualElement RowAt(VisualElement rows, int index)
             => rows != null && index >= 0 && index < rows.childCount ? rows[index] : null;
 

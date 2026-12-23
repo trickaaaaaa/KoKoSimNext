@@ -1,3 +1,4 @@
+using System.Linq;
 using KokoSim.Engine.Season;
 using KokoSim.Unity.Shell;
 using KokoSim.Unity.Tournament;
@@ -18,14 +19,31 @@ namespace KokoSim.EditorTests
             Assert.AreEqual("秋季東北大会", r.Next);
         }
 
+        /// <summary>関東は各県2校＋開催県だけ1校増える。開催の年と、そうでない年の両方を固定値で見る。</summary>
         [Test]
-        public void Kanagawa_TwoOrHostPlusOne_ToKantoTournament()
+        public void Kanagawa_TwoBerths_AndThreeWhenHosting()
         {
-            var r = TournamentPreviewState.AutumnPrefectureStageFor(13, Year);
-            var fmt = RegionalFormatProvider.ForRegion(KokoSim.Engine.Nation.PrefectureNames.RegionOf(13));
-            Assert.AreEqual(System.Math.Max(1, fmt.BerthsFor(KokoSim.Engine.Nation.PrefectureNames.JisOrder[13], Year)), r.Berths);
-            Assert.GreaterOrEqual(r.Berths, 2);
-            Assert.AreEqual("秋季関東大会", r.Next);
+            const int kanagawa = 13;
+            var fmt = RegionalFormatProvider.ForRegion(KokoSim.Engine.Nation.PrefectureNames.RegionOf(kanagawa));
+            var id = KokoSim.Engine.Nation.PrefectureNames.JisOrder[kanagawa];
+            var hosting = Enumerable.Range(2026, 20).First(y => fmt.HostFor(y) == id);
+            var other = Enumerable.Range(2026, 20).First(y => fmt.HostFor(y) != id);
+
+            Assert.AreEqual(2, TournamentPreviewState.AutumnPrefectureStageFor(kanagawa, other).Berths);
+            Assert.AreEqual(3, TournamentPreviewState.AutumnPrefectureStageFor(kanagawa, hosting).Berths);
+            Assert.AreEqual("秋季関東大会", TournamentPreviewState.AutumnPrefectureStageFor(kanagawa, other).Next);
+        }
+
+        /// <summary>滋賀・京都・奈良・和歌山は直接の2校だけを書く（3位の出場校決定戦には触れない・オーナー決定）。</summary>
+        [TestCase(24)]
+        [TestCase(25)]
+        [TestCase(28)]
+        [TestCase(29)]
+        public void KinkiPlayoffPrefectures_ShowOnlyTheTwoDirectBerths(int prefId)
+        {
+            var r = TournamentPreviewState.AutumnPrefectureStageFor(prefId, Year);
+            Assert.AreEqual(2, r.Berths);
+            Assert.AreEqual("秋季近畿大会", r.Next);
         }
 
         [TestCase(12)]

@@ -6,8 +6,8 @@ namespace KokoSim.Unity.Components
     /// <summary>
     /// マウスを乗せている間だけ出る説明の吹き出し（部品辞書・2026-12-02 オーナー指示）。
     /// UI Toolkit の <c>tooltip</c> はエディタの中でしか出ないため、ゲームの中で出す説明はこれを使う。
-    /// 乗せると出て、ポインタに付いて動き、外すと自動で消える。吹き出しは画面のルート（クラス <c>root</c> の祖先）に
-    /// 1つだけ置き、使い回す。見た目は components.uss の <c>.hover-tip</c>（同じ値をコードでも入れている）。
+    /// 乗せると出て、ポインタに付いて動き、外すと自動で消える。吹き出しは画面のルート（クラス <c>root</c> の祖先。
+    /// 無い画面ではいちばん外側の <c>ui-root</c>）に1つだけ置き、使い回す。見た目は components.uss の <c>.hover-tip</c>（同じ値をコードでも入れている）。
     /// </summary>
     public static class HoverTip
     {
@@ -57,13 +57,20 @@ namespace KokoSim.Unity.Components
         public static string TextOf(VisualElement target) =>
             target != null && States.TryGetValue(target, out var s) ? s.Text ?? "" : "";
 
-        private static VisualElement Host(VisualElement target)
+        /// <summary>
+        /// 吹き出しの置き場＝画面のルート（画面の USS・書体が届く範囲）。クラス <c>root</c> が無い画面（スタメン設定・
+        /// メンバー設定・練習・試合）は <c>ui-root</c> を使う。<c>ui-root</c> は画面の中の帯やポップアップの幕にも付いているので、
+        /// いちばん外側のものを採る（小さな帯の中に置くと吹き出しが切れる）。
+        /// </summary>
+        internal static VisualElement Host(VisualElement target)
         {
-            // いちばん近い画面のルート（画面の USS・書体が届く範囲）に置く。
-            // クラス root が無い画面（スタメン設定・メンバー設定・練習・試合）は ui-root を使う。
+            VisualElement outermost = null;
             for (var e = target; e != null; e = e.parent)
-                if (e.ClassListContains("root") || e.ClassListContains("ui-root")) return e;
-            return target.panel?.visualTree;
+            {
+                if (e.ClassListContains("root")) return e;
+                if (e.ClassListContains("ui-root")) outermost = e;
+            }
+            return outermost ?? target.panel?.visualTree;
         }
 
         private static Label Popup(VisualElement host, bool create)

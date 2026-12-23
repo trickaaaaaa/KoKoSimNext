@@ -11,12 +11,22 @@ namespace KokoSim.EditorTests
     public class HoverTipTests
     {
         [Test]
-        public void Set_RootClassMissing_FallsBackToUiRootAndReplacesText()
+        public void Host_IsTheScreenRoot_NotASmallPartInsideIt()
         {
-            var screen = new VisualElement();
-            screen.AddToClassList("ui-root");
+            // 画面(ui-root) ＞ ポップアップの幕(ui-root) ＞ 行：幕でなく画面に置く
+            var screen = new VisualElement(); screen.AddToClassList("ui-root");
+            var scrim = new VisualElement(); scrim.AddToClassList("ui-root"); screen.Add(scrim);
+            var row = new VisualElement(); scrim.Add(row);
+            Assert.AreSame(screen, HoverTip.Host(row), "root が無い画面では、いちばん外側の ui-root に置く");
+
+            var outer = new VisualElement(); outer.AddToClassList("root"); outer.Add(screen);
+            Assert.AreSame(outer, HoverTip.Host(row), "root がある画面では root に置く");
+        }
+
+        [Test]
+        public void Set_Twice_ReplacesTheText_AndEmptyClearsIt()
+        {
             var row = new VisualElement();
-            screen.Add(row);
             HoverTip.Set(row, "a");
             HoverTip.Set(row, "b");   // 二重登録せず文字だけ替わる
             Assert.AreEqual("b", HoverTip.TextOf(row));
