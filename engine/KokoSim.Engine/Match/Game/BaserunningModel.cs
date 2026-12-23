@@ -1303,9 +1303,10 @@ public static class BaserunningModel
                         WildThrowBy = forceHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? hforce.FielderRole : null });
                     if (forceHomeOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
                         runs += AfterWildThrowHomeOnGrounder(bases, batter, mv, ref batterSafeOnFc, ref battersOwnOut);
-                    else if (hforce.RunEndsGame)
+                    else
                     {
-                        // サヨナラ（issue #2435）: 送球は本塁への1本だけ＝打者は一塁でアウトにならない。
+                        // 本塁セーフ（issue #2435 / #2566）: 送球は本塁への1本だけ＝打者は一塁でアウトにならず野選で生きる
+                        // （サヨナラの場面に限らない。一塁・二塁走者は後段の押し出しが進める）。
                         batterSafeOnFc = true;
                         battersOwnOut = 0;
                         bases.First = batter;
