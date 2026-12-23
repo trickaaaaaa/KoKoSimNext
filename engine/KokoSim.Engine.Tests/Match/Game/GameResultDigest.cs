@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using KokoSim.Engine.Core;
@@ -88,7 +89,7 @@ public static class DeterminismCards
     }
 
     /// <summary>代表カード名。</summary>
-    public static readonly string[] CardNames = { "avg", "tactics", "modern", "pitch-tactics", "messenger", "dh-weather" };
+    public static readonly string[] CardNames = { "avg", "tactics", "modern", "pitch-tactics", "messenger", "dh-weather", "varied" };
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, ulong), System.Lazy<GameResult>> SharedRuns = new();
 
@@ -129,6 +130,10 @@ public static class DeterminismCards
                 // 変更が指紋をすり抜けていた（tools/needs-heavy.sh は「Match/ だけで指紋が不変なら Heavy 不要」と判定する）。
                 // DH・天候（真夏の分布）・左右非対称の球場・低い球数上限・タイブレークを1枚にまとめて見張る。
                 return RunDhWeather(seed, DhWeatherContext);
+            case "varied":
+                // issue #2711: 他のカードの選手はほぼ全員が効きの不動点（平均）にいるので、能力の取り違えや
+                // 係数の掛け違いが結果に出ない。能力・特殊能力・校風を全部ばらばらにした1枚で見張る。
+                return RunVaried(seed);
             default:
                 throw new System.ArgumentOutOfRangeException(nameof(card), card, "unknown card");
         }
@@ -203,6 +208,98 @@ public static class DeterminismCards
         var pitcher = order[8];
         order[8] = Pos(FieldPosition.FirstBase) with { Name = name + "DH", Contact = 60 - D, Power = 65 - D };
         return t with { BattingOrder = order, DhSlot = 8, StartingPitcher = pitcher };
+    }
+
+    /// <summary>
+    /// "varied" カード（issue #2711）。両校の全員（打順・控え・投手）の能力を、選手ごと・能力ごとに違う値にし、特殊能力・
+    /// 利き腕・投法・持ち球・校風もばらけさせる。値の載せ方は能力の台帳（<see cref="AbilityCatalog"/>）から引く＝
+    /// <b>台帳に能力を足すと、このカードの指紋だけが変わる</b>（ほかの6カードが不変なら、作り直してよい）。
+    /// </summary>
+    /// <param name="edit">選手を1人ずつ書き換える口。能力を1つずつ動かして digest が変わることを確かめるため。</param>
+    /// <param name="awayStyle">校風。両校で別のものにする。</param>
+    /// <param name="homeStyle">校風。</param>
+    public static GameResult RunVaried(ulong seed, System.Func<Player, int, Player>? edit = null,
+        SchoolStyle awayStyle = SchoolStyle.SmallBall, SchoolStyle homeStyle = SchoolStyle.AceDependent)
+        => GameEngine.Play(
+            VariedTeam("A", 0, edit) with { Tactics = new AiTacticsBrain(new AiProfile(TacticalSense: 80, TierRank: 6, awayStyle)) },
+            VariedTeam("H", VariedTeamSize, edit) with { Tactics = new AiTacticsBrain(new AiProfile(TacticalSense: 65, TierRank: 5, homeStyle)) },
+            new GameContext(), new Xoshiro256Random(seed));
+
+    /// <summary>1校の人数（打順9＋控え4）。</summary>
+    public const int VariedTeamSize = 13;
+
+    /// <summary>
+    /// 選手 <paramref name="player"/>（両校の通し番号）の能力 <paramref name="ability"/>（台帳の並び）が、低い側0〜高い側1のどこか。
+    /// 101（素数）で割るので、同じ選手の中で能力の値が揃わず、同じ能力でも選手ごとに違う。
+    /// </summary>
+    public static double VariedShare(int player, int ability) => (player * 37 + ability * 53 + 11) % 101 / 100.0;
+
+    /// <summary>台帳の能力 <paramref name="ability"/> を、低い側0〜高い側1の位置 <paramref name="share"/> に置く。</summary>
+    public static Player WithAbility(Player p, int ability, double share)
+    {
+        var d = AbilityCatalog.All[ability];
+        return d.Apply(p, d.Low + (d.High - d.Low) * share);
+    }
+
+    // 試合で効く特殊能力を、投手用と野手用に分けて配る（反対どうしは Acquire が同じ選手に持たせない）。
+    private static readonly Skill[] PitcherSkills =
+    {
+        Skill.SlowStarterPitch, Skill.SecondTimeThrough, Skill.EffectivelyWild, Skill.ClutchPitcher, Skill.ChokePitcher,
+        Skill.QuickDelivery, Skill.SlowDelivery, Skill.Fireman, Skill.ShakyStart,
+    };
+    private static readonly Skill[] FielderSkills =
+    {
+        Skill.SlowStarterBat, Skill.Streaky, Skill.Grinder, Skill.ClutchHitter, Skill.ChokeHitter, Skill.OppositeFieldHitter,
+        Skill.TeamBatting, Skill.Moodmaker, Skill.SpiritualPillar, Skill.Monster,
+    };
+
+    private static Team VariedTeam(string name, int first, System.Func<Player, int, Player>? edit)
+    {
+        var t = Team(name);
+        var pitchers = 0;
+        var fielders = 0;
+        Player Vary(Player p, int i)
+        {
+            var isPitcher = p.Position == FieldPosition.Pitcher;
+            var arm = i % 3;
+            p = p with
+            {
+                Name = name + i, SourceId = i + 1, Grade = 1 + i % 3,
+                Throws = p.Position is FieldPosition.FirstBase or FieldPosition.CenterField or FieldPosition.Pitcher && i % 2 == 0
+                    ? Handedness.Left : Handedness.Right,
+                Bats = i % 3 == 1 ? Handedness.Left : Handedness.Right,
+                LeftExperiencePa = i * 9.0,
+                Leadership = 20 + i * 5 % 61,
+                PositionAptitudes = Enumerable.Range(0, System.Enum.GetValues(typeof(FieldPosition)).Length)
+                    .Select(pos => pos == (int)p.Position ? 80 : 15 + (i * 7 + pos * 13) % 50).ToArray(),
+                Pitching = p.Pitching with
+                {
+                    Style = arm switch { 0 => ThrowingStyle.Overhand, 1 => ThrowingStyle.Sidearm, _ => ThrowingStyle.Underhand },
+                    Repertoire = VariedRepertoire(i),
+                },
+            };
+            for (var k = 0; k < AbilityCatalog.All.Count; k++) p = WithAbility(p, k, VariedShare(i, k));
+            var pool = isPitcher ? PitcherSkills : FielderSkills;
+            var n = isPitcher ? pitchers++ : fielders++;
+            for (var s = n; s < pool.Length; s += isPitcher ? 3 : 5) p = p with { Skills = p.Skills.Acquire(pool[s]) };
+            return edit is null ? p : edit(p, i);
+        }
+        var order = t.BattingOrder.Select((p, i) => Vary(p, first + i)).ToList();
+        var reserves = t.Reserves.Select((p, i) => Vary(p, first + 9 + i)).ToList();
+        return t with { BattingOrder = order, Reserves = reserves };
+    }
+
+    // 直球＋変化球2つ。変化球は選手ごとに違う組み合わせにする
+    private static PitchSlot[] VariedRepertoire(int i)
+    {
+        PitchType[] breaking =
+        {
+            PitchType.Slider, PitchType.Curve, PitchType.Fork, PitchType.Changeup, PitchType.Shuuto, PitchType.Sinker,
+            PitchType.Cutter, PitchType.TwoSeam,
+        };
+        return new[] { PitchType.Fastball, breaking[i % 8], breaking[(i + 3) % 8] }
+            .Select(type => new PitchSlot { Type = type, Power = AbilityScale.AverageDisplay, Sharpness = AbilityScale.AverageDisplay })
+            .ToArray();
     }
 
     /// <summary>決定論ゲートの標準チーム（設計書17 F2 のシナリオテストからも同じ構成を使う）。</summary>

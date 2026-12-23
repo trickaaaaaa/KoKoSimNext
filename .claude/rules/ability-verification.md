@@ -29,7 +29,10 @@ paths:
    名前は台帳の Id に合わせる。`trace --ability <id>=<値>` で入力の袋に出ること、`trace-diff` の表に出ることを確かめる
 4. 能力の台帳（`AbilityCatalog`）に1行。極端な値（`ExtremeLow`／`ExtremeHigh`）は、Lv の能力なら既定（表示1／99）のまま。
    物差しの外の値（弾道・性格）・km/h・調子のように値域が違うものは `A(...)` に `extremeLow:`／`extremeHigh:` を渡す
-   （`AbilityExtremeTests` が表示1／99 になることを見張る。全能力の極端な値は `ability-sweep --extremes` と Heavy が自動で回す）
+   （`AbilityExtremeTests` が表示1／99 になることを見張る。全能力の極端な値は `ability-sweep --extremes` と Heavy が自動で回す）。
+   台帳に足すと、試合結果の指紋の **"varied" カードの50行だけ**が変わる（能力をばらばらにした見張り用のカード・issue #2711）＝
+   `bash tools/regen-determinism-baseline.sh` で作り直す。ほかの6カードの行が変わったら、それは回帰。1試合の中では効かない能力なら
+   `VariedCardCoverageTests` の除外に理由を書く
 5. `ability-sweep --metrics --only <id>` で表を見る。**どの指標も動かなければ手順2に戻る**
 6. `data/balance-targets.yaml` の `ability_sensitivity.abilities.<id>.metrics` に指標の期待を書く。`min` は
    `ability-sweep --metrics --steps 2 --games 1000 --only <id>` の実測の約半分。均一チームでは見えない能力だけ、`inert_exempt` に理由を書く。
