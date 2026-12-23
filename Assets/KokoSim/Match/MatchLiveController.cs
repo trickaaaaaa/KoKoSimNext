@@ -534,6 +534,16 @@ namespace KokoSim.Unity.Match
         private bool _windupAfterFieldPlay;
         /// <summary>エンジンが画面より1球先へ進んでいる（振りかぶりで解決済み・リリース前）。</summary>
         private bool EngineAheadOfScreen => _preStep.HasValue;
+
+        /// <summary>
+        /// タイムを今開いてはいけない間（issue #2470）。振りかぶりで解決済みの球を預かっている間に加え、
+        /// 打球・打席途中プレーの再生中（<see cref="LiveStage.Play"/>）も、エンジンは結果まで進んでいる＝
+        /// 開くと打率・「今日」の成績・代走の走者から結果が先に分かる。再生が終わる（次の采配窓）まで待たせる。
+        /// </summary>
+        private bool PauseMustWait => ShouldDeferPause(EngineAheadOfScreen, _stage == LiveStage.Play);
+
+        /// <summary>タイムを待たせるか（純関数・EditMode テスト用）。</summary>
+        internal static bool ShouldDeferPause(bool engineAhead, bool playbackInProgress) => engineAhead || playbackInProgress;
         [SerializeField] private float runnerGoHoldSeconds = 1.6f;
         // 出現/消失の演出（issue #479）。USS の transition は display の切替をまたいで走らないので、
         // 「表示にしてから次フレームで is-enter を外す」で出現を、「is-enter を戻してから畳む」で消失を出す。
@@ -1549,7 +1559,7 @@ namespace KokoSim.Unity.Match
             if (_gameTelopOn) { HideGameTelop(); return; }
             if (_ibbTelopOn) { HideIbbTelop(); return; }
             if (_homeRunTelop?.IsPlaying ?? false) { _homeRunTelop.Hide(); return; }
-            if (EngineAheadOfScreen) { _pauseQueued = true; return; }   // 投げ終わってからかける（issue #1530）
+            if (PauseMustWait) { _pauseQueued = true; return; }   // 投げ終わって・再生が終わってからかける（issue #1530）
             OpenPauseMenu();
         }
 
@@ -5282,7 +5292,7 @@ namespace KokoSim.Unity.Match
         // ここが呼ばれるので、開いていれば表示を復帰させる。
         private void UpdateControlState()
         {
-            if (_pauseQueued && !_paused && !EngineAheadOfScreen)
+            if (_pauseQueued && !_paused && !PauseMustWait)
             {
                 _pauseQueued = false;
                 if (!_gameOver && !BackgroundGameOp.Running) OpenPauseMenu();
@@ -6210,7 +6220,7 @@ namespace KokoSim.Unity.Match
         public void ClickToPauseForCapture()
         {
             _paused = false;
-            if (EngineAheadOfScreen) _pauseQueued = true;
+            if (PauseMustWait) _pauseQueued = true;
             else OpenPauseMenu();
         }
 
