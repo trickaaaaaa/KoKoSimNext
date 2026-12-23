@@ -61,6 +61,7 @@ public static class EventTableParser
         // 「いま何を読んでいるか」を状態で持つのではなく、インデントで所属を決める。
         string? id = null, kind = null, text = null, setsFlag = null, requiresNotFlag = null, region = null, scene = null, effectNegatedBy = null;
         int? calendarWeek = null;
+        IReadOnlyList<int>? months = null;
         var requiresGraduatingClass = false;
         var requiresFirstYear = false;
         var requiresNotFirstYear = false;
@@ -154,6 +155,7 @@ public static class EventTableParser
                 SetsAnnualFlag = setsFlag,
                 RequiresNotAnnualFlag = requiresNotFlag,
                 RequiresRegion = ParseRegion(region),
+                Months = months,
                 RequiresGraduatingClass = requiresGraduatingClass,
                 RequiresFirstYear = requiresFirstYear,
                 RequiresNotFirstYear = requiresNotFirstYear,
@@ -172,6 +174,7 @@ public static class EventTableParser
             });
             id = kind = text = setsFlag = requiresNotFlag = region = scene = effectNegatedBy = null;
             calendarWeek = null;
+            months = null;
             requiresGraduatingClass = false;
             requiresFirstYear = false;
             requiresNotFirstYear = false;
@@ -257,6 +260,7 @@ public static class EventTableParser
                 case "sets_annual_flag": setsFlag = value.Length > 0 ? value : null; break;
                 case "requires_not_annual_flag": requiresNotFlag = value.Length > 0 ? value : null; break;
                 case "effect_negated_by_facility": effectNegatedBy = value.Length > 0 ? value : null; break;
+                case "months": months = ParseMonths(id, value); break;
                 case "requires_region": region = value.Length > 0 ? value : null; break;
                 case "requires_graduating_class": requiresGraduatingClass = value == "true"; break;
                 case "requires_first_year": requiresFirstYear = value == "true"; break;
@@ -370,6 +374,21 @@ public static class EventTableParser
 
     // 未知の地方名は「指定なし」に落とさず**例外**にする。落とすと、綴りを間違えた雪国イベントが
     // 全国どこでも出る（絵で気づけない形で壊れる）。
+    /// <summary>`months: [12, 1, 2, 3]` を月の列にする。1〜12 以外は書き間違いなので落とす（黙って通年にしない）。</summary>
+    private static IReadOnlyList<int>? ParseMonths(string? id, string value)
+    {
+        var body = value.Trim().TrimStart('[').TrimEnd(']');
+        if (body.Trim().Length == 0) return null;
+        var list = new List<int>();
+        foreach (var tok in body.Split(','))
+        {
+            if (!int.TryParse(tok.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var m) || m < 1 || m > 12)
+                throw new FormatException($"{id}: months に 1〜12 以外の値: {tok.Trim()}");
+            list.Add(m);
+        }
+        return list;
+    }
+
     private static Nation.JapanRegion? ParseRegion(string? name)
     {
         if (string.IsNullOrEmpty(name)) return null;

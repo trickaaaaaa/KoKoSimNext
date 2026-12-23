@@ -91,6 +91,12 @@ public sealed record GameEvent
     public Nation.JapanRegion? RequiresRegion { get; init; }
 
     /// <summary>
+    /// 発火できる暦月（1〜12。issue #2483）。null＝通年（従来どおり）。月は <see cref="SeasonCalendar.DateOf"/> で週から引く。
+    /// 例: 雪の練習不能は 12・1・2・3 月だけ。
+    /// </summary>
+    public IReadOnlyList<int>? Months { get; init; }
+
+    /// <summary>
     /// この年度末に卒業する3年生（夏に引退した者を含む）が1人以上いるときだけ発火する（卒業式。issue #1609）。
     /// 判定は <see cref="EventScheduler.GraduatingClassFilter"/>。<b>未設定（null）のときは判定しない</b>＝
     /// 名簿を持たないヘッドレスシムでは従来どおり毎年出る。
