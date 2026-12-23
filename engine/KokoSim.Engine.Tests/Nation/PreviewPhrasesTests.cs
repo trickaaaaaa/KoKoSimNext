@@ -113,7 +113,7 @@ public sealed class PreviewPhrasesTests
             Assert.True(N($"player.head.{t}.{l}") * N("player.body." + t) * N("player.tail." + tail) >= 320, $"{t}/{l}/{tail}");
         foreach (var t in StatTraits)
         foreach (var tail in new[] { "g1", "g2", "g3", "senior2", "g3spring" })
-            Assert.True(N($"player.head.{t}")* N("player.body." + t) * N("player.tail." + tail) >= 320, $"{t}/{tail}");
+            Assert.True(N($"player.head.{t}") * N("player.body." + t) * N("player.tail." + tail) >= 320, $"{t}/{tail}");
         // 材料の一文は被らない保証に関わらないが、同じ材料の学校が並んでも同じ一文が続かないよう4本以上
         foreach (var k in NoteKeys) Assert.True(N(k) >= 4, k);
     }
@@ -270,11 +270,12 @@ public sealed class PreviewPhrasesTests
         Assert.DoesNotContain("県内", koshien);
     }
 
-    /// <summary>春の3段階の3年生の紹介文に「最後の大会」「集大成」は出ない（夏が残っている・issue #2600）。</summary>
+    /// <summary>春の大会（リーグ戦の地区予選も）の3年生の紹介文に「最後の大会」「集大成」は出ない（夏が残っている・issue #2600）。</summary>
     [Theory]
     [InlineData(PreviewStage.Spring)]
     [InlineData(PreviewStage.SpringRegional)]
     [InlineData(PreviewStage.SpringDistrict)]
+    [InlineData(PreviewStage.SpringDistrictLeague)]
     public void ThirdYearBlurb_InSpring_NeverSaysLastTournament(PreviewStage stage)
     {
         var spring = Phrases.Pool("player.tail.g3spring");
@@ -303,6 +304,8 @@ public sealed class PreviewPhrasesTests
     [InlineData(PreviewStage.SenbatsuKoshien, true)]
     [InlineData(PreviewStage.SummerPrefecture, false)]
     [InlineData(PreviewStage.SummerKoshien, false)]
+    [InlineData(PreviewStage.SpringDistrict, false)]
+    [InlineData(PreviewStage.SpringDistrictLeague, false)]
     public void SecondYearTail_FollowsWhetherThirdYearsAreStillAround(PreviewStage stage, bool upperclassmenGone)
     {
         var summerOnly = Phrases.Pool("player.tail.g2");
