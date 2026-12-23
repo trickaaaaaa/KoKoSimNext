@@ -1919,6 +1919,29 @@ screens:
       - wait: 5
       - shot: 04-scout-contracted
 
+  - id: scout-status-clears-2584
+    name: "スカウト画面: 訪問した文は別の候補を選ぶと消え、週を送っても残らない（issue #2584）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 2)
+      - advance_to_week: 30
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - show: ScoutScreen
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - call: SelectTab(1)
+      - wait: 3
+      - call: Visit()
+      - wait: 3
+      - read: sc-scout-status
+      - shot: 01-after-visit
+      - call: Select(1)
+      - wait: 3
+      - read: sc-scout-status
+      - shot: 02-after-select-other
+
   # ── 1280×720 で見切れ・重なる箇所（ブラウザ版QA・issue #1533）──
   # 試合の場面（采配の手札・交代パネル・選手能力パネル）は captures.yaml の overflow-1280-*-1533。
   - id: overflow-1280-1533

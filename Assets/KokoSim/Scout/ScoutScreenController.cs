@@ -30,7 +30,7 @@ namespace KokoSim.Unity.Scout
             _root = GetComponent<UIDocument>().rootVisualElement;
 
             var advance = _root.Q<Button>("advance");
-            if (advance != null) advance.clicked += () => WeekAdvance.FromSideScreen(Render);
+            if (advance != null) advance.clicked += () => WeekAdvance.FromSideScreen(() => { _status = ""; Render(); });
 
             var toManagement = _root.Q<Button>("sc-to-management");
             // 画面切替はイベント配信中に同期実行しない（配信中パネルの SetActive でイベント木が壊れる）。
@@ -61,6 +61,7 @@ namespace KokoSim.Unity.Scout
         public void Select(int index)
         {
             _selected = index;
+            _status = ""; // 前の候補の訪問結果の文を残さない（issue #2584）
             Render();
         }
 
