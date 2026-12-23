@@ -43,6 +43,7 @@ internal static class CommandLine
             "ability-sweep" => RunAbilitySweep(args[1..]),
             "ability-readability" => RunAbilityReadability(args[1..]),
             "save-growth" => RunSaveGrowth(args[1..]),
+            "spring-choice" => RunSpringChoice(args[1..]),
             "growth-shape" => RunGrowthShape(args[1..]),
             "skill-acquisition" => RunSkillAcquisition(args[1..]),
             "pitch-around" => RunPitchAround(args[1..]),
@@ -571,6 +572,37 @@ internal static class CommandLine
         {
             WriteReportFile(reportPath, report);
             Console.WriteLine($"セーブ測定レポートを書き出しました: {reportPath}");
+        }
+        else
+        {
+            Console.WriteLine(report);
+        }
+        return 0;
+    }
+
+    private static int RunSpringChoice(string[] args)
+    {
+        var o = new SpringChoiceSimulation.Options();
+        string? reportPath = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--years": o = o with { Years = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--careers": o = o with { Careers = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--seed": o = o with { Seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--prefs": o = o with { Prefectures = RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) }; break;
+                case "--start": o = o with { Start = Enum.Parse<KokoSim.Engine.Season.StartStrength>(RequireValue(args, ref i), ignoreCase: true) }; break;
+                case "--data": o = o with { DataDir = RequireValue(args, ref i) }; break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        var report = SpringChoiceSimulation.Report(SpringChoiceSimulation.Run(o), o);
+        if (reportPath is not null)
+        {
+            WriteReportFile(reportPath, report);
+            Console.WriteLine($"春季大会の出場/辞退の比較レポートを書き出しました: {reportPath}");
         }
         else
         {
@@ -1528,6 +1560,7 @@ internal static class CommandLine
         Console.WriteLine("  growth-shape    [--years 3] [--schools 400] [--games-per-school 10] [--diagnose-games 400] [--judge-schools 2000] [--mix 球速分:変化球分 ...] [--plan 名前:Menu=分,... ...] [--seed S] [--report path] [--targets data/balance-targets.yaml]");
         Console.WriteLine("                  # 育成の形: 練習の当て方ごとに新入生を育て、能力の相関・尖った型の割合・尖った育て方の強さを出す（設計書25 段階7・#2065）");
         Console.WriteLine("  save-growth     [--years 10,30,50] [--seed S] [--report path]");
+        Console.WriteLine("  spring-choice   [--years 5] [--careers 20] [--prefs tottori,gunma,osaka] [--start Weak|Middle|Strong] [--seed S] [--report path]  春季大会に毎年出る/毎年辞退するの比較（issue #1820）");
         Console.WriteLine("  skill-acquisition [--schools 100] [--seed S] [--report path]   特殊能力の後天習得・克服・開示の頻度（#1471）");
         Console.WriteLine("                  # 長年プレイのセーブの大きさ・保存/読込の時間（卒業生を丸ごと持つ旧方式と名前の表の新方式・issue #1414）");
         Console.WriteLine("  simulate-career [--years N]   [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--events data/events.yaml]");
