@@ -26,6 +26,9 @@ namespace KokoSim.Unity.Shell
         /// <summary>見立て（下見）の抽選に使う独立ストリーム。生成列を乱さないため専用IDを持つ。</summary>
         private const ulong SurveyStream = 0x5587_0000UL;
 
+        /// <summary>口説き落とした候補の見立ての引き直し用ストリーム（issue #2484）。</summary>
+        private const ulong RecruitSurveyStream = 0x5587_0001UL;
+
         private static readonly ProspectScoutingCoefficients ScoutCoeff = new ProspectScoutingCoefficients();
         private static readonly TeamStrengthCoefficients StrengthCoeff = new TeamStrengthCoefficients();
 
@@ -90,26 +93,19 @@ namespace KokoSim.Unity.Shell
                 Current.Players.RemoveRange(Current.Players.Count - n, n);
                 Current.Reports.RemoveRange(Current.Reports.Count - n, n);
             }
+            // 段1の候補は4分野の見立てを持たない＝契約の開示で引き直す（issue #2484）。専用ストリーム。
+            var surveyDisclosure = ProspectScouting.EffectiveDisclosure(
+                Current.Disclosure, ManagerService.Manager.TalentEye, ScoutCoeff);
+            var rng = new Xoshiro256Random(GameSeed.Master ^ (RecruitSurveyStream ^ (ulong)Current.YearIndex));
             for (var i = 0; i < n; i++)
             {
                 var c = won[i];
-                var r = c.Report is null ? new ProspectReport { Name = c.Player.Name } : ToProspectReport(c);
+                var r = ProspectScouting.FromRecruit(c.Player, c.Report, surveyDisclosure, StrengthCoeff, ScoutCoeff, rng);
                 r.Recruited = true;   // 受動枠で降ってきた子と区別して見せる（能力には影響しない）
                 Current.Players.Add(c.Player);
                 Current.Reports.Add(r);
             }
         }
-
-        /// <summary>スカウトの見立て（<see cref="ScoutReport"/>）を入部予定者一覧の見立て（<see cref="ProspectReport"/>）へ写す。
-        /// 入部後は画面が既存の実測表示に切り替わるので、ここでの変換は合流直後の一覧表示だけに使われる。</summary>
-        private static ProspectReport ToProspectReport(ScoutCandidate c) => new()
-        {
-            Name = c.Player.Name,
-            Batting = c.Report.Batting,
-            Mobility = c.Report.Mobility,
-            Defense = c.Report.Defense,
-            Pitching = c.Report.Pitching,
-        };
 
         /// <summary>
         /// 4月の合流で取り出す（<see cref="RosterService.AdvanceYear"/> から呼ぶ）。年度が違う／すでに合流済み
