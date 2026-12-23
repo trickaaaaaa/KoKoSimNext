@@ -384,7 +384,7 @@ public static partial class TimelineBuilder
         StealTarget target = StealTarget.Second, bool pitchout = false, Tactics.StartType startType = Tactics.StartType.Normal,
         Player? doubleStealScorer = null, double? runnerSeconds = null, double? defenseSeconds = null,
         Fielding.ThrowScatterModel.Scatter? throwScatter = null, double pitcherQuickOffsetSeconds = 0.0,
-        Player? trailingRunner = null)
+        Player? trailingRunner = null, RunnersOnBase? before = null)
     {
         if (target == StealTarget.Home)
             throw new ArgumentException("単独の本盗は採用しない（issue #788）。重盗の三塁走者は doubleStealScorer で描く。", nameof(target));
@@ -500,7 +500,7 @@ public static partial class TimelineBuilder
 
         captions.Add(new TimelineCaption(resolvedAt, safe ? "セーフ！ 盗塁成功" : "タッチアウト！ 盗塁死"));
 
-        return new PlayTimeline
+        return WithIdleRunners(new PlayTimeline
         {
             Duration = lastEvent + 1.2,
             Result = safe ? "盗塁成功" : "盗塁死",
@@ -512,7 +512,7 @@ public static partial class TimelineBuilder
             // 判定イベント（Issue #260）: 当該レッグ終端（走者の到着）で確定。セーフも毎回積む（issue #1790）。
             Judgements = judgements.ToArray(),
             Captions = captions.ToArray(),
-        };
+        }, before, field);
     }
 
     /// <summary>暴投・捕逸のタイムライン（design-14 P2-8, issue #487）。乱数不使用——進塁
@@ -744,7 +744,8 @@ public static partial class TimelineBuilder
     /// 判定が時間の勝負を持たない（確定アウト）ので、秒（持ち替え・送球・走者の戻り）は捕手の持ち替え/肩・走者の脚から組む。</para></summary>
     /// <param name="waste">ウエスト（外された球）か。false は打者の空振り。実況の文言だけが変わる。</param>
     public static PlayTimeline BuildSqueezeRundown(
-        Player runner, Player catcher, bool waste, BaserunningCoefficients c, FieldGeometry field)
+        Player runner, Player catcher, bool waste, BaserunningCoefficients c, FieldGeometry field,
+        RunnersOnBase? before = null)
     {
         var thirdPt = BasePoint(field, "third");
         TimelinePoint OnLine(double f) =>
@@ -806,7 +807,7 @@ public static partial class TimelineBuilder
             new TimelineCaption(tagAt, "タッチアウト！ 三塁走者が挟殺"),
         };
 
-        return new PlayTimeline
+        return WithIdleRunners(new PlayTimeline
         {
             Duration = tagAt + 1.2,
             Result = "スクイズ失敗",
@@ -817,7 +818,7 @@ public static partial class TimelineBuilder
             Runners = runners,
             Judgements = judgements,
             Captions = captions,
-        };
+        }, before, field);
     }
 
     /// <summary>振り逃げ（第3ストライク不捕球, design-14 P1-2, issue #488）のタイムライン。乱数不使用——成否
@@ -1042,6 +1043,18 @@ public static partial class TimelineBuilder
             resultText = "小フライ";
             captions.Add(new TimelineCaption(catchAt, "小フライ——バントアウト"));
             judgements.Add(new JudgementEvent { Label = "打", T = catchAt, Kind = JudgementKind.Out });
+            // 打者は小フライを打った直後に一塁方向へ数歩走る（捕球でアウトと知って止まる）。人の脚力を超えない距離まで。
+            {
+                var batterSpeed = batter.ToFielder(c.AbilityEffect).SprintSpeedMps;
+                var runM = Math.Min(batterSpeed * (catchAt - ContactAt) * 0.9, Distance(Home, firstPt) * 0.5);
+                var f = runM / Math.Max(1e-6, Distance(Home, firstPt));
+                runners.Add(new RunnerLeg
+                {
+                    Label = "打", T0 = ContactAt, T1 = catchAt, From = Home,
+                    To = new TimelinePoint(Home.X + (firstPt.X - Home.X) * f, Home.Z + (firstPt.Z - Home.Z) * f),
+                    OutAtEnd = false, Runner = batter,
+                });
+            }
 
             if (result == BuntResult.PopOutDoubledOff && preFirst is not null)
             {
@@ -1520,7 +1533,7 @@ public static partial class TimelineBuilder
         var endAt = resolvedAt;
         foreach (var r in runners) endAt = Math.Max(endAt, r.T1);
         foreach (var b in ball) endAt = Math.Max(endAt, b.T1);
-        return new PlayTimeline
+        return WithIdleRunners(new PlayTimeline
         {
             Duration = endAt + 1.0,
             Result = resultText,
@@ -1531,7 +1544,7 @@ public static partial class TimelineBuilder
             Runners = runners,
             Captions = captions,
             Judgements = judgements,
-        };
+        }, new RunnersOnBase(preFirst, preSecond, preThird), field);
     }
 
     /// <summary>
@@ -2301,6 +2314,31 @@ public static partial class TimelineBuilder
 
         if (legs.Count == timeline.Runners.Count) return timeline;
         return timeline with { Runners = legs };
+    }
+
+    /// <summary>プレー前に塁上にいた走者（一・二・三塁。居なければ null）。静止走者の定点レッグを足すための入力（issue #2571）。</summary>
+    public readonly record struct RunnersOnBase(Player? First, Player? Second, Player? Third);
+
+    /// <summary>
+    /// プレー前に塁上にいたのにレッグを1つも持たない走者へ、塁に立ったままの定点レッグ（走一・走二・走三）を足す（issue #2571）。
+    /// 盗塁・重盗・挟殺・バント・エンドランの空振りは動いた走者のレッグしか積まないため、動かなかった走者が
+    /// プレーを見せている間だけ塁から消えていた。走者の同一性は参照（動いた走者は <see cref="RunnerLeg.Runner"/> で持っている）で
+    /// 見るので二重には積まない。表示専用・乱数不使用。<paramref name="before"/> が null なら何もしない。
+    /// </summary>
+    public static PlayTimeline WithIdleRunners(PlayTimeline timeline, RunnersOnBase? before, FieldGeometry field)
+    {
+        if (before is not { } b) return timeline;
+        var legs = new List<RunnerLeg>(timeline.Runners);
+        void Add(Player? runner, string baseName, string label)
+        {
+            if (runner is null || legs.Any(l => ReferenceEquals(l.Runner, runner))) return;
+            var pt = BasePoint(field, baseName);
+            legs.Add(new RunnerLeg { Label = label, T0 = 0, T1 = timeline.Duration, From = pt, To = pt, OutAtEnd = false, Runner = runner });
+        }
+        Add(b.First, "first", "走一");
+        Add(b.Second, "second", "走二");
+        Add(b.Third, "third", "走三");
+        return legs.Count == timeline.Runners.Count ? timeline : timeline with { Runners = legs };
     }
 
     /// <summary>処理野手の肩が不明なとき（FielderRole なし等）に使う送球速度[m/s]。表示専用のフォールバック。</summary>
