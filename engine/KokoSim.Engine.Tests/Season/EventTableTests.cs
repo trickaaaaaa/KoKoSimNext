@@ -327,6 +327,51 @@ events:
         for (var w = 0; w < 50; w++) Assert.Empty(scheduler.Week(w, rng));
     }
 
+    /// <summary>months を付けたイベントは、その暦月の外では抽選に載らず、中では載る（issue #2483）。</summary>
+    [Fact]
+    public void Months_RestrictLotteryToTheGivenCalendarMonths()
+    {
+        var events = EventTableParser.Parse("events:\n  - id: snowy\n    kind: Random\n    months: [12, 1, 2, 3]\n    text: \"雪。\"\n");
+        Assert.Equal(new[] { 12, 1, 2, 3 }, events[0].Months);
+        var cal = new SeasonCalendar();
+        for (var w = 0; w < 50; w++)
+        {
+            var scheduler = new EventScheduler(events, new EventCoefficients { WeeklyFireProbability = 1.0 });
+            var fired = scheduler.Week(w, new Xoshiro256Random(1));
+            var inSeason = events[0].Months!.Contains(cal.DateOf(w).Month);
+            Assert.Equal(inSeason, fired.Count > 0);
+        }
+    }
+
+    [Fact]
+    public void Months_AbsentMeansYearRound_AndBadMonthThrows()
+    {
+        Assert.Null(EventTableParser.Parse("events:\n  - id: x\n    kind: Random\n    text: \"t\"\n")[0].Months);
+        Assert.Throws<FormatException>(() => EventTableParser.Parse("events:\n  - id: x\n    kind: Random\n    months: [13]\n    text: \"t\"\n"));
+    }
+
+    /// <summary>実データ: 雪は12〜3月、テスト週間は5・7・10・12・2月、夏祭りは7・8月の週にしか出ない（issue #2483）。</summary>
+    [Theory]
+    [InlineData("region_snow_indoor", new[] { 12, 1, 2, 3 }, 0)]
+    [InlineData("exam_week_slump", new[] { 5, 7, 10, 12, 2 }, -1)]
+    [InlineData("region_local_festival", new[] { 7, 8 }, 6)]
+    public void RepositoryEvents_FireOnlyInTheirMonths(string id, int[] months, int region)
+    {
+        var ev = RepositoryEvents().Where(e => e.Id == id).ToList();
+        Assert.Single(ev);
+        Assert.Equal(months, ev[0].Months);
+        var cal = new SeasonCalendar();
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var scheduler = new EventScheduler(ev, new EventCoefficients { WeeklyFireProbability = 1.0 });
+            if (region >= 0) scheduler.Region = ev[0].RequiresRegion;
+            var rng = new Xoshiro256Random((ulong)seed);
+            for (var w = 0; w < 100; w++)
+                foreach (var f in scheduler.Week(w % 50, rng))
+                    Assert.Contains(cal.DateOf(w % 50).Month, months);
+        }
+    }
+
     /// <summary>
     /// ドラフトの場面は指名の確定で1場面だけ積む（issue #1731）。暦で出る固定イベントの会議（旧 draft_meeting）や、
     /// 1人ずつの指名・祝い金の場面（旧 draft_nominated / draft_missed / draft_ob_greeting）は残さない

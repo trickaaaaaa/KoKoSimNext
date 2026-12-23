@@ -862,6 +862,7 @@ events:
     scene: school
     weight: 1.0
     cooldown_weeks: 12
+    months: [5, 7, 10, 12, 2]   # 定期試験の月（オーナー決定 2026-12-23・issue #2483）
     text: "テスト週間で練習時間が削られる。"
     variants:
       - lines:
@@ -916,6 +917,7 @@ events:
     weight: 1.4
     cooldown_weeks: 20
     requires_region: HokkaidoTohoku
+    months: [12, 1, 2, 3]   # 雪の時期だけ（issue #2483）
     text: "雪で外の練習ができない日が続く。"
     effects:
       training_mult: 0.90
@@ -942,6 +944,7 @@ events:
     weight: 1.0
     cooldown_weeks: 24
     requires_region: Kyushu
+    months: [7, 8]   # 夏祭り（issue #2483）
     text: "地域の祭りに部員が駆り出された。"
     effects:
       funds: 12
