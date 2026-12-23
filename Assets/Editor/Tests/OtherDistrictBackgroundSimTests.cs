@@ -103,12 +103,12 @@ namespace KokoSim.EditorTests
         {
             var started = 0;
             var finished = 0;
-            var entered = new CountdownEvent(1);
+            var entered = new ManualResetEventSlim();
             _lastKey = 3201UL;
             OtherDistrictBackgroundSim.Start(_lastKey, Enumerable.Range(1, 200).Select(d => Job(d, () =>
             {
                 Interlocked.Increment(ref started);
-                if (!entered.IsSet) entered.Signal();
+                entered.Set();
                 for (var game = 0; game < 2000; game++) { Thread.Sleep(1); OtherDistrictBackgroundSim.PauseGate(); }
                 Interlocked.Increment(ref finished);
                 return Empty();
