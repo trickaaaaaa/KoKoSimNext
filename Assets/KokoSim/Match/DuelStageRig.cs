@@ -4598,7 +4598,8 @@ namespace KokoSim.Unity.Match
         /// ゾーンの枠を描く場面か。守備ビュー（打球プレーの再生中＝守備カメラ）では投球用の枠を描かない（issue #2328・DrawRattledFx と同じ）。
         /// 次の打席で対決ビューへ戻ればまた出る。見張りは DuelStageGuardTests（issue #2368）。
         /// </summary>
-        internal bool StrikeZoneWanted => _cal.ZoneShow >= 0.5f && _root != null && _camera != null && _fieldPlay == null;
+        internal bool StrikeZoneWanted => _cal.ZoneShow >= 0.5f && _root != null && _camera != null && _fieldPlay == null
+            && _previewFrameH <= 0f;   // 寄り枠＝カメラを組み替えた場面（攻撃伝令・サヨナラ）では描かない（#2590。Backdrop と同じ見分け方）
 
         /// <summary>
         /// ストライクゾーンの枠（と、ごく薄い面）を本塁面 z=0 に重ねる。
