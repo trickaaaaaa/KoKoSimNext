@@ -1225,6 +1225,33 @@ screens:
       - read: feed-list
       - shot: 02-home-feed-week44
 
+  - id: same-name-koshien-2489
+    name: "甲子園に同じ校名の学校が2校出たとき、名簿で押した行の学校が右に出る（選択色は1行だけ・代表の県と選手が違う・issue #2489）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_weeks: 16
+      - play_tournament: ""
+      - read: =GameSession.Current.HasSpectatedKoshien
+      - set: {GameSession.Current.Display.Field.0.Name: 帝都産大付属高校, GameSession.Current.Display.Field.1.Name: 帝都産大付属高校}
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 10
+      - shot: {name: 01-bracket, h: 2400}
+      - click: tp-go-preview
+      - wait: 20
+      - click: .tp-erow[0]
+      - wait: 10
+      - read: tp-ed-roster
+      - scroll_to: .tp-erow[0]
+      - wait: 5
+      - shot: 02-first-school
+      - click: .tp-erow[1]
+      - wait: 10
+      - read: tp-ed-roster
+      - scroll_to: .tp-erow[1]
+      - wait: 5
+      - shot: 03-second-school
+
   - id: century-mark-1937
     name: "センバツの展望：21世紀枠の印（名簿の一覧・選んだ1校の見出し・優勝争いの構図のカード）。デバッグ開始で自校を強くして21世紀枠で選ばせる（issue #1937）"
     steps:
