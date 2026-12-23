@@ -129,6 +129,24 @@ public sealed class EventScheduler
     }
 
     /// <summary>
+    /// 固定イベントだけを発火する入口（issue #2495）。大会の後始末のように時計を一気に進めた週は
+    /// <see cref="Week"/> を通らず、通過・到着した週の固定イベント（卒業式・夏合宿など）が永久に出なかった。
+    /// ここは<b>抽選をしない・乱数を進めない</b>（会話の選び方は親を進めない Fork）・通算週も進めない。
+    /// クールダウンと年次フラグは <see cref="Week"/> と同じに守る。<paramref name="exclude"/> が true を返すイベントは出さない
+    /// （発火の記録も残さない）。
+    /// </summary>
+    public IReadOnlyList<FiredEvent> FixedWeek(int week, IRandomSource rng, Func<GameEvent, bool>? exclude = null)
+    {
+        var fired = new List<FiredEvent>();
+        foreach (var e in _events)
+        {
+            if (e.Kind == EventKind.Fixed && e.CalendarWeek == week && !(exclude?.Invoke(e) ?? false) && CanFire(e))
+                Fire(e, week, fired, rng);
+        }
+        return fired;
+    }
+
+    /// <summary>
     /// 当事者を立てられるか（issue #945）。選択肢つきの選手間イベントは「目立ちたがり」「1年生」のように
     /// 当事者の条件を持つので、条件に合う部員が居ない週は抽選に載せない。<b>null（既定）は判定しない</b>＝
     /// ロスターを渡さないヘッドレスシムでは従来どおり全部が抽選に載る（帯・ゴールデンの抽選プールは不変）。
