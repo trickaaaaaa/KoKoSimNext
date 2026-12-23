@@ -69,7 +69,7 @@ public static class ScoutPromiseJudge
                         break;
                     case ScoutPromiseKind.RestFirstSummer:
                         if (firstYear && isSummer && appeared) Settle(outcomes, p, kept: false);
-                        else if (firstYear && !isSummer) Settle(outcomes, p, kept: true);   // 夏を越えた
+                        else if (firstYear && IsAutumn(kind)) Settle(outcomes, p, kept: true);   // 夏を越えた（春季大会は夏より前なので決着しない）
                         break;
                     case ScoutPromiseKind.NoPinchHitter:
                         if (firstYear && inFirstYearWindow && StartOrder(batting, id) > 0 && PinchHitFor(batting, p.Name))
