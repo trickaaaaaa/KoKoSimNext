@@ -8,9 +8,11 @@
 
 /* 配色は9行（領域8行＋縞色）＋縞の塊分け(12px)。上段は3行（県・校名・確認）に保つ
    ＝「試合の展開」の切替は校名の行の右に置き、上段を1行ぶん高くしない（issue #2586・オーナー決定）。
-   行高は部品の既定（44px）のまま入る。 */
+   それでも既定の44pxでは 9×44＋12＝408px で、入る高さ（実測368px前後）に足りない。
+   38pxなら 9×38＋12＝354 で収まり、送りボタン（36px）も的として成立する。 */
 .ngs-root {
     flex-grow: 1;
+    --ucp-row-h: 38px;
 }
 
 .ngs-main {
@@ -58,7 +60,7 @@
 }
 
 /* 校名の行の右端の切替。候補が先に切れ、切替は折れない。 */
-.ngs-lbl--reroll { width: auto; }
+.ngs-lbl--reroll { width: auto; margin-right: var(--sp-2); }
 .ngs-reroll { flex-shrink: 0; }
 
 .ngs-drop { width: 260px; flex-shrink: 0; margin: 0; }
