@@ -3644,3 +3644,18 @@ screens:
       - show: HomeDashboard
       - wait: 8
       - shot: 02-week4
+
+  # ── #2581: トップバーのチーム総合ランクが画面ごとに同じか ──
+  - id: team-rank-consistency-2581
+    name: "チーム総合ランクがホーム・メンバー設定・選手・練習で同じ（#2581）"
+    steps:
+      - new_game: {seed: 1}
+      - read: team-rank-value
+      - shot: 01-home
+      - show: MemberSetting
+      - read: team-rank-value
+      - shot: 02-member
+      - show: PlayerList
+      - shot: 03-players
+      - show: TrainingPlan
+      - shot: 04-training
