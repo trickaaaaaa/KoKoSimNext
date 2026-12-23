@@ -2176,12 +2176,27 @@ namespace KokoSim.Unity.Match
         // エンドランが押せるか（issue #1234・2026-11-24 オーナー判断）: 一塁に走者が居て、満塁でない。
         // 満塁は押し出しで全員が進む場面＝エンドランを掛ける意味が無いので選ばせない（engine も満塁では効かせない）。
         private bool EndrunAvailable =>
-            _atBat != null && HitAndRunRules.IsAvailable(_atBat.BaseFirst, _atBat.BaseSecond, _atBat.BaseThird);
+            PadAtBat != null && HitAndRunRules.IsAvailable(PadAtBat.BaseFirst, PadAtBat.BaseSecond, PadAtBat.BaseThird);
         private bool RunnerOnAnyBase =>
-            _atBat is { BaseFirst: true } or { BaseSecond: true } or { BaseThird: true };
+            PadAtBat is { BaseFirst: true } or { BaseSecond: true } or { BaseThird: true };
+
+        /// <summary>
+        /// 采配カードの可否を引く局面（issue #2520）。判定を見せた後（_pitchCallDone）は、次に投げる球の窓
+        /// （同じ打席の _atBatNext）で引く＝3ボール直後にウエストが点かない・盗塁成功で塁が動いた直後も揃う。
+        /// 判定を見せる前は結果が漏れるので今の _atBat のまま。
+        /// </summary>
+        private LiveAtBat PadAtBat => PickPadAtBat(_atBat, _atBatNext, _pitchCallDone);
+
+        internal static LiveAtBat PickPadAtBat(LiveAtBat current, LiveAtBat next, bool callDone)
+        {
+            if (!callDone || current == null || next == null) return current;
+            if (next.PitchNumberInPa <= 1) return current;   // 次の打席＝別の局面。今の窓のまま
+            if (next.IsTop != current.IsTop || next.Inning != current.Inning) return current;
+            return next;
+        }
 
         // ウエストが押せるか（issue #1473）: 走者が居て、3ボールでない（3ボールで外すと四球＝StealReadModel が単一ソース）。
-        private bool PitchoutAvailable => RunnerOnAnyBase && StealReadModel.CanPitchout(_atBat.Balls);
+        private bool PitchoutAvailable => RunnerOnAnyBase && StealReadModel.CanPitchout(PadAtBat.Balls);
 
         /// <summary>
         /// いまの塁状況で盗塁が狙える塁（issue #622。null＝どの塁も狙えない＝カードは消灯）。
@@ -2190,9 +2205,9 @@ namespace KokoSim.Unity.Match
         /// </summary>
         /// <para>単独の本盗は採用しない（issue #788）＝三塁のみ在塁では null（カードは消灯）。
         /// 本盗とスクイズの排他（issue #619）もこれで不要になった。</para>
-        private StealTarget? StealTargetNow => _atBat == null
+        private StealTarget? StealTargetNow => PadAtBat == null
             ? null
-            : StealTargets.FromBases(_atBat.BaseFirst, _atBat.BaseSecond, _atBat.BaseThird);
+            : StealTargets.FromBases(PadAtBat.BaseFirst, PadAtBat.BaseSecond, PadAtBat.BaseThird);
 
         /// <summary>盗塁カードの表示名（狙う塁で書き換える。案A・2026-08-14 監督選択）。</summary>
         private string StealCardLabel => StealTargetNow switch
@@ -3820,6 +3835,7 @@ namespace KokoSim.Unity.Match
                     var pt = q.Token;
                     SetCount(pt.BallsAfter, pt.StrikesAfter);
                     ShowPitchCall(pt);
+                    _signPad?.RefreshEnabled();   // 判定後は次の球の窓で可否を引き直す（issue #2520）
                     AddPitchLocationMark(pt, _pitchIdx + 1);   // 投球チャート（issue #1541）。判定と同時に印を打つ
                     // 球数もこの瞬間に1増やす（issue #1689）。HUD 全体は組み直さない＝打球の結果（今日の成績）を先に出さない。
                     _paPitchesCalled = System.Math.Max(_paPitchesCalled, _pitchIdx + 1);
