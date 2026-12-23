@@ -1902,5 +1902,42 @@ namespace KokoSim.EditorTests
             v -= line * Vector3.Dot(v, line);
             return v.normalized;
         }
+
+        // ---- バント構えの状態は1つ（issue #2588） ----
+
+        private string BatterIdleName()
+        {
+            // BatterClipDiagForCapture: クリップ名 \t 時刻 \t 待機クリップ名 \t フェード残り \t バント中か
+            return Rig.BatterClipDiagForCapture().Split('\t')[2];
+        }
+
+        [Test]
+        public void BuntThenDefenseViewThenBunt_IdleStaysBuntLoop()
+        {
+            Rig.PrepareBatterBunt(true);
+            Assert.AreEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName(), "前提: バント指示で待機が Bunt_Loop");
+            Rig.ApplyCalibration(DuelCalibration.Default);   // 守備ビュー明けの再適用
+            Assert.AreEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName(), "守備ビュー明けでも Bunt_Loop のまま");
+            Rig.PrepareBatterBunt(true);
+            Assert.AreEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName());
+        }
+
+        [Test]
+        public void BuntThenPlateAppearanceHead_IdleReturnsToNormalStance()
+        {
+            Rig.PrepareBatterBunt(true);
+            Rig.ResetBatterBuntForPlateAppearanceHead();
+            Rig.ResetForNewPlateAppearance();
+            Assert.AreNotEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName(), "打席の頭で通常の構えへ");
+            Assert.IsTrue(Rig.BatterClipDiagForCapture().EndsWith("False"));
+        }
+
+        [Test]
+        public void BuntKeptThroughPitchWindupReset()
+        {
+            Rig.PrepareBatterBunt(true);
+            Rig.ResetForNewPlateAppearance();   // 投球の頭は同じ入口を通る＝バント構えを下ろさない
+            Assert.AreEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName());
+        }
     }
 }
