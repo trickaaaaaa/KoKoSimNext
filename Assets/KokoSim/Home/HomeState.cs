@@ -214,7 +214,11 @@ namespace KokoSim.Unity.Home
             PruneFeed();
             KokoSim.Unity.Shell.EventService.BeginWeek();   // この週のノベル件数を数え直す（issue #610）
             RunPracticeWeek(1.0);                       // 通常週の練習（効果1.0）
-            RunInjuryWeek();                            // 怪我の発生判定と回復（設計書03 §3.5）
+            // 練習効率の補正を1週ぶん減らす（issue #615・#2494）。**練習の直後・イベントの発火より前**＝
+            // 「N週」と言われた週にちゃんとN回効く。発火のあとに減らすと、発火で足した補正が
+            // まだ一度も使われないまま1週ぶん短くなる。
+            KokoSim.Unity.Shell.TrainingBoostService.Tick();
+            RunInjuryWeek();                           // 怪我の発生判定と回復（設計書03 §3.5）
             RunGrowthWeek();                            // 選手成長イベント（設計書03 §5.5）
             RunHiddenGrowthWordWeek();                  // 見えない能力の伸びの言葉（issue #2068）
             RunInsightWeek();                           // 気づき（設計書03 §5.6）
@@ -231,9 +235,6 @@ namespace KokoSim.Unity.Home
             PushFeed(NewspaperFeedItems());             // 敗退後に消化された県大会の決勝などの取りこぼし（設計書05 §1.4）
             RunEventWeek();                             // 週次イベントの発火（設計書03 §5）
             RunDraftResultFeed();                       // 指名結果の通知フィード（ドラフトの会話は確定時に1場面で積み済み・issue #1731）
-            // 練習効率の補正を1週ぶん減らす（issue #615）。**練習を適用した後**に呼ぶ＝
-            // 「N週」と言われた週にちゃんとN回効く（先に減らすと1週ぶん短くなる）。
-            KokoSim.Unity.Shell.TrainingBoostService.Tick();
         }
 
         /// <summary>
