@@ -9,7 +9,7 @@
 #   --log <パス>         そのファイルを読む（環境変数 UNITY_LOG でも同じ）
 #   --project <パス>     そのプロジェクトを開いている Unity（-projectpath が一致・-batchMode の取り込み係は除く）が
 #                        いま書いているログを lsof で探して読む（環境変数 UNITY_PROJECT でも同じ）
-#   --verify             --project "${VERIFY_DIR:-/Users/seiya.oda/Unity/KoKoSimNext-verify}" の略
+#   --verify             --project <検証用チェックアウト> の略（VERIFY_DIR。既定は本体のチェックアウト＋ -verify）
 #   --which              選んだログのパスを出して終わる（待たない。どのログを見るかの確認用）
 #   メインと verify の両方のエディタが動いていると、先に起動した方は Editor-prev.log に書いている
 #   （後から起動した方が Editor.log を作り直すため）。verify を待つときは --verify を付けること。
@@ -44,7 +44,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --log) [ $# -ge 2 ] || usage; CLI_LOG="$2"; shift 2 ;;
     --project) [ $# -ge 2 ] || usage; CLI_PROJECT="$2"; shift 2 ;;
-    --verify) CLI_PROJECT="${VERIFY_DIR:-/Users/seiya.oda/Unity/KoKoSimNext-verify}"; shift ;;
+    --verify) CLI_PROJECT="${VERIFY_DIR:-$(dirname "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)")-verify}"; shift ;;
     --which) WHICH=1; shift ;;
     --) shift; break ;;
     -*) usage ;;

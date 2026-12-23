@@ -13,7 +13,9 @@
 #         bash tools/verify-checkout.sh origin/main
 set -euo pipefail
 
-VERIFY_DIR="${VERIFY_DIR:-/Users/seiya.oda/Unity/KoKoSimNext-verify}"
+# 既定は「本体のチェックアウト＋ -verify」。どの worktree から呼んでも本体の場所（.git の親）から求める。
+MAIN_DIR="$(dirname "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)")"
+VERIFY_DIR="${VERIFY_DIR:-${MAIN_DIR}-verify}"
 ref="${1:-}"
 if [ -z "$ref" ]; then
   echo "使い方: bash tools/verify-checkout.sh <ブランチ名かコミット>" >&2

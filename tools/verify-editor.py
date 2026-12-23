@@ -22,6 +22,8 @@ verify のログは Editor.log とは限らない（メインのエディタが�
 """
 import argparse
 import json
+import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -29,7 +31,20 @@ import urllib.request
 
 URL = "http://127.0.0.1:8080/mcp"
 VERIFY_NAME = "KoKoSimNext-verify"
-VERIFY_PATH = "/Users/seiya.oda/Unity/KoKoSimNext-verify/Assets"
+
+
+def verify_assets():
+    """検証用チェックアウトの Assets。既定は「本体のチェックアウト＋ -verify」（環境変数 VERIFY_DIR で替えられる）。"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.environ.get("VERIFY_DIR")
+    if not root:
+        git_dir = subprocess.run(["git", "-C", here, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                                 capture_output=True, text=True, check=True).stdout.strip()
+        root = os.path.dirname(git_dir) + "-verify"
+    return os.path.join(root, "Assets")
+
+
+VERIFY_PATH = verify_assets()
 
 PROBE = (
     'return UnityEngine.Application.dataPath + "|" + UnityEditor.EditorApplication.isCompiling'
