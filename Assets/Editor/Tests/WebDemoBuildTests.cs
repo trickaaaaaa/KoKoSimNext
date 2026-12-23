@@ -132,6 +132,106 @@ namespace KokoSim.EditorTests
             Assert.That(File.ReadAllText(path + ".meta"), Is.EqualTo(metaBefore), ".meta が元どおりに戻っていない");
         }
 
+        // ===== 音の取り込み設定（issue #2705）。本物の曲は長く重いので、短い無音の wav を作って確かめる =====
+
+        private const string TmpDir = "Assets/WebDemoBuildTestTmp";
+
+        private static string TmpClip(string name)
+        {
+            if (!AssetDatabase.IsValidFolder(TmpDir)) AssetDatabase.CreateFolder("Assets", TmpDir.Substring("Assets/".Length));
+            var path = TmpDir + "/" + name + ".wav";
+            const int samples = 4410;
+            using (var w = new BinaryWriter(File.Create(path)))
+            {
+                w.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + samples * 2);
+                w.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt ")); w.Write(16); w.Write((short)1); w.Write((short)1);
+                w.Write(44100); w.Write(88200); w.Write((short)2); w.Write((short)16);
+                w.Write(System.Text.Encoding.ASCII.GetBytes("data")); w.Write(samples * 2);
+                w.Write(new byte[samples * 2]);
+            }
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            return path;
+        }
+
+        private static AudioImporterSampleSettings SampleSettings(string path)
+            => ((AudioImporter)AssetImporter.GetAtPath(path)).defaultSampleSettings;
+
+        /// <summary>2本のうち1本だけ書き換えた所で落ちても、次の後始末で .meta が元どおりに戻る。</summary>
+        [Test]
+        public void LowerAudioRate_InterruptedHalfway_IsRestored()
+        {
+            try
+            {
+                var lowered = TmpClip("lowered");
+                var untouched = TmpClip("untouched");
+                var before = File.ReadAllText(lowered + ".meta");
+                var other = File.ReadAllText(untouched + ".meta");
+
+                WebDemoBuild.LowerAudioRate(lowered, 0.6f, 22050);
+                Assert.AreEqual(22050, SampleSettings(lowered).sampleRateOverride);
+                Assert.IsTrue(WebDemoBuild.HasLeftovers(), "控えが残っていない＝落ちたら戻せない");
+                StringAssert.DoesNotStartWith("Temp", WebDemoBuild.MetaBackupDir, "Temp/ は Unity が落ちると消える");
+                // 控えがある間にもう一度下げても、下がった値で控え直さない
+                WebDemoBuild.LowerAudioRate(lowered, 0.3f, 11025);
+
+                WebDemoBuild.RestoreLeftovers();
+
+                Assert.AreEqual(before, File.ReadAllText(lowered + ".meta"));
+                Assert.AreEqual(other, File.ReadAllText(untouched + ".meta"));
+                Assert.IsFalse(WebDemoBuild.HasLeftovers());
+            }
+            finally
+            {
+                WebDemoBuild.RestoreLeftovers();
+                AssetDatabase.DeleteAsset(TmpDir);
+            }
+        }
+
+        // ===== 製品ビルドの前の確認（issue #2706） =====
+
+        /// <summary>焼いていない球場・元が変わった球場を見つける。焼いたものと元が同じなら何も言わない。</summary>
+        [Test]
+        public void StaleModels_FindsUnbakedAndChangedStadiums()
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "kokosim-stale-" + System.Guid.NewGuid().ToString("N"));
+            const string baked = TmpDir + "/baked.asset";
+            try
+            {
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, "aaa.obj"), "o a\n");
+                File.WriteAllText(Path.Combine(dir, "bbb.obj"), "o b\n");
+                if (!AssetDatabase.IsValidFolder(TmpDir)) AssetDatabase.CreateFolder("Assets", TmpDir.Substring("Assets/".Length));
+                var mesh = ScriptableObject.CreateInstance<DuelStadiumMesh>();
+                mesh.SourceKey = DuelStadiumBaker.SourceKey(Path.Combine(dir, "aaa.obj"));
+                AssetDatabase.CreateAsset(mesh, baked);
+                string PathFor(string model) => model == "aaa" ? baked : TmpDir + "/none.asset";
+
+                CollectionAssert.AreEqual(new[] { "bbb" }, DuelStadiumBaker.StaleModels(dir, PathFor), "焼いていない球場");
+                File.WriteAllText(Path.Combine(dir, "aaa.seats.tsv"), "座席\n");
+                CollectionAssert.AreEqual(new[] { "aaa", "bbb" }, DuelStadiumBaker.StaleModels(dir, PathFor), "座席だけ変わっても古い");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(TmpDir);
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Test]
+        public void MissingContent_NamesWhatIsMissing_AndStopsOnlyReleasedFlavors()
+        {
+            var full = KokoSim.EditorTools.PlayerBuilder.MissingContent(System.Array.Empty<string>(), System.Array.Empty<string>()).Length;
+            var some = KokoSim.EditorTools.PlayerBuilder.MissingContent(new[] { "装備 A" }, new[] { "akita", "kyoto" });
+            Assert.AreEqual(full + 2, some.Length);
+            Assert.IsTrue(some.Any(m => m.Contains("装備 A")));
+            Assert.IsTrue(some.Any(m => m.Contains("akita") && m.Contains("球場メッシュを焼く")));
+
+            Assert.IsTrue(KokoSim.EditorTools.PlayerBuilder.StopsBuild(KokoSim.EditorTools.PlayerBuilder.Flavor.Release));
+            Assert.IsTrue(KokoSim.EditorTools.PlayerBuilder.StopsBuild(KokoSim.EditorTools.PlayerBuilder.Flavor.Demo));
+            Assert.IsFalse(KokoSim.EditorTools.PlayerBuilder.StopsBuild(KokoSim.EditorTools.PlayerBuilder.Flavor.Dev));
+            Assert.IsFalse(KokoSim.EditorTools.PlayerBuilder.StopsBuild(KokoSim.EditorTools.PlayerBuilder.Flavor.Bench));
+        }
+
         /// <summary>
         /// 索引が指す購入素体は、どの枠にもマテリアルを持たない。持っていると、使わないテクスチャ（2048角）が
         /// マテリアル経由でビルドに入る（ブラウザ版の容量・#1323）。試合は全部の枠を自前の材質へ塗り替える

@@ -25,7 +25,10 @@ namespace KokoSim.UnityEditorTools
         private const string AssetPath = Dir + "/" + DuelAssetCatalog.ResourceName + ".asset";
 
         [MenuItem("KokoSim/Duel/F8 ビルド同梱の索引を焼く")]
-        public static void Bake()
+        private static void BakeFromMenu() => Bake();
+
+        /// <summary>索引を焼き、欠けているものの一覧を返す（空＝全部そろっている）。</summary>
+        public static IReadOnlyList<string> Bake()
         {
             Directory.CreateDirectory(Dir);
             var cat = AssetDatabase.LoadAssetAtPath<DuelAssetCatalog>(AssetPath);
@@ -97,6 +100,7 @@ namespace KokoSim.UnityEditorTools
             File.WriteAllText("out/duel-stage/catalog-bake.txt", report);
             if (missing.Count > 0) Debug.LogWarning("[DuelAssetCatalogBaker]\n" + report);
             else Debug.Log("[DuelAssetCatalogBaker]\n" + report);
+            return missing;
         }
 
         /// <summary>

@@ -108,16 +108,19 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static bool Build(Flavor flavor, string outRoot, out string message)
         {
-            var problems = Preflight();
+            // ブラウザ版のビルドが途中で落ちていると、球場が退避されたまま・声のフォルダが隠れたまま・曲の音質が下がったままになる
+            KokoSim.UnityEditorTools.WebDemoBuild.RestoreLeftovers();
+
+            // 3D の索引（素体・クリップ・装備）は gitignore＝端末ごとに古いことがある。ブラウザ版（WebDemoBuild）と同じく
+            // ビルドの直前に焼き直し、装備などが欠けた exe を作らない（issue #1248）。
+            var missing = MissingContent(KokoSim.UnityEditorTools.DuelAssetCatalogBaker.Bake(),
+                KokoSim.UnityEditorTools.DuelStadiumBaker.StaleModels());
+            var problems = Preflight().Concat(StopsBuild(flavor) ? missing : Array.Empty<string>()).ToArray();
             if (problems.Length > 0)
             {
                 message = "ビルド前の確認で止めました:\n- " + string.Join("\n- ", problems);
                 return false;
             }
-
-            // 3D の索引（素体・クリップ・装備）は gitignore＝端末ごとに古いことがある。ブラウザ版（WebDemoBuild）と同じく
-            // ビルドの直前に焼き直し、装備などが欠けた exe を作らない（issue #1248）。
-            KokoSim.UnityEditorTools.DuelAssetCatalogBaker.Bake();
 
             var outDir = Path.Combine(string.IsNullOrEmpty(outRoot) ? DefaultOutRoot : Path.GetFullPath(outRoot),
                                       FlavorDirName(flavor));
@@ -155,7 +158,7 @@ namespace KokoSim.EditorTools
                 return false;
             }
 
-            var warnings = IdentityWarnings();
+            var warnings = IdentityWarnings().Concat(missing).ToArray();
             WriteBuildInfo(outDir, flavor, summary, sw.Elapsed, warnings);
 
             var sb = new StringBuilder();
@@ -211,6 +214,37 @@ namespace KokoSim.EditorTools
             }
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
+
+        /// <summary>素材の欠けでビルドを止めるか。人に配る版だけ止め、開発・計測版は注意を書いて続ける（issue #2706）。</summary>
+        internal static bool StopsBuild(Flavor f) => f == Flavor.Release || f == Flavor.Demo;
+
+        /// <summary>
+        /// 欠けている素材（issue #2706）。どれも Git 管理外で、欠けていてもビルドは成功し、遊ぶと黙って代わりの表示になる
+        /// （球場は標準の形・装備や動きは消える・音は鳴らない）。
+        /// </summary>
+        internal static string[] MissingContent(System.Collections.Generic.IReadOnlyList<string> catalog,
+            System.Collections.Generic.IReadOnlyList<string> staleStadiums)
+        {
+            var list = new System.Collections.Generic.List<string>();
+            if (KokoSim.UnityEditorTools.WebDemoBuild.HasLeftovers())
+                list.Add("ブラウザ版ビルドの戻し残りがあります。Console のエラーを見てください。");
+            if (catalog.Count > 0)
+                list.Add($"3D の素材が {catalog.Count} 件欠けています（{Few(catalog)}）。素材リポジトリを取り込んでください（一覧: out/duel-stage/catalog-bake.txt）。");
+            if (staleStadiums.Count > 0)
+                list.Add($"球場が {staleStadiums.Count} 件、焼かれていないか古いままです（{Few(staleStadiums)}）。メニュー「KokoSim/Duel/球場メッシュを焼く」を実行してください。");
+            foreach (var (dir, what) in RequiredAudioDirs)
+                if (!AssetDatabase.IsValidFolder(dir)) list.Add($"{what}がありません（{dir}）。素材リポジトリを取り込んでください。");
+            return list.ToArray();
+        }
+
+        private static readonly (string Dir, string What)[] RequiredAudioDirs =
+        {
+            ("Assets/KokoSim/Audio/Vendor/Suno", "応援の曲"),
+            ("Assets/KokoSim/Audio/Vendor/VoiceVox/Resources", "場内放送の声"),
+        };
+
+        private static string Few(System.Collections.Generic.IReadOnlyList<string> names)
+            => string.Join("、", names.Take(5)) + (names.Count > 5 ? " ほか" : "");
 
         /// <summary>ビルドに入る前に止めるべき問題。空なら進めてよい。</summary>
         private static string[] Preflight()
