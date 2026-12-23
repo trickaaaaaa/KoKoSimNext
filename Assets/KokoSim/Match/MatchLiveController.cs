@@ -4744,6 +4744,9 @@ namespace KokoSim.Unity.Match
                     // 高速中に打席が進んだなら、窓で選んでいた1手は別の場面のもの＝押し込まず消す。
                     // 窓で止まったままなら（すぐ戻した）点灯はそのまま、同じ窓を開け直して次の球へ押し込む。
                     if (!_prog.IsAtPitchWindow) { ClearPerPaTacticsChoices(); ResetPitchTacticsChoice(); }
+                    // 「絵にし終えた打席数」は通常の再生でしか増えない＝高速中に立った打席が「本日の打席」に出ない（issue #2524）。
+                    // 掲示板の得点はもう出ているので先出しにはならない。窓を開く前に追いつかせる。
+                    _displayedLogCount = _prog.PlayLog.Count;
                     AdvanceToNextWindow();
                 }
             }
