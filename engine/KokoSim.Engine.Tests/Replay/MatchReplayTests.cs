@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Match.Timeline.Playback;
@@ -507,6 +508,60 @@ public sealed class MatchReplayTests
         AssertClassified(typeof(GameContext), perMatch, coefficients, observed);
     }
 
+
+    // ===== 甲子園の風の癖（issue #2491） =====
+
+    private static MatchReplayRecord KoshienRecord(ulong seed, TournamentKind kind, out GameResult original)
+    {
+        var collector = new Collector();
+        var ctx = new GameContext
+        {
+            Weather = WeatherModel.Base, Field = Stadium.Koshien.ToFieldGeometry(),
+            StadiumId = "koshien", StadiumName = "甲子園",
+        };
+        var bg = new BackgroundMatchResolver(
+            new NationRosters(new AiRosterDeps()), ctx, yearIndex: 1, replays: collector);
+        original = bg.Resolve(Sch(931, 55), Sch(932, 61), new Xoshiro256Random(seed),
+            new TournamentMatchContext(1, MatchDay: 4, new TournamentPitchLedger()));
+        return Assert.Single(collector.Records) with { Kind = kind };
+    }
+
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(2UL)]
+    [InlineData(3UL)]
+    [InlineData(4UL)]
+    public void KoshienMatch_ReplaysToTheSameGame_BeforeAndAfterSaving(ulong seed)
+    {
+        var record = KoshienRecord(seed, TournamentKind.SummerKoshien, out var original);
+
+        Assert.Equal(Stadium.Koshien.WindBearingDeg, record.Context.WindBiasBearingDeg);
+        var expected = GameResultDigest.Sha256Of(original);
+        Assert.Equal(expected, GameResultDigest.Sha256Of(MatchReplayer.Replay(record)!));
+        Assert.Equal(expected, GameResultDigest.Sha256Of(MatchReplayer.Replay(Roundtrip(record))!));
+    }
+
+    [Fact]
+    public void OldKoshienRecord_WithoutTheWindKey_GetsKoshiensWindBack()
+    {
+        var record = KoshienRecord(7UL, TournamentKind.SummerKoshien, out var original);
+        var book = new MatchReplayBook();
+        book.Add(record);
+        var json = MatchReplaySaves.ToJson(book);
+        // 古い記録を作る: 風の癖のキーを落とす
+        var ctx = json.AsArray()[0].AsObject().Obj("ctx");
+        var old = new JsonObject();
+        foreach (var k in ctx.Keys) if (k != "wbias") old.Add(k, ctx[k]);
+        json.AsArray()[0].AsObject().Add("ctx", old);
+
+        var restored = new MatchReplayBook();
+        MatchReplaySaves.RestoreInto(restored, JsonValue.Parse(json.ToString()).AsArray());
+        var back = Assert.Single(restored.Records);
+
+        Assert.Equal(Stadium.Koshien.WindBearingDeg, back.Context.WindBiasBearingDeg);
+        Assert.Equal(GameResultDigest.Sha256Of(original), GameResultDigest.Sha256Of(MatchReplayer.Replay(back)!));
+    }
+
     /// <summary>球場の項目も同じ（issue #2610）。</summary>
     [Fact]
     public void EveryFieldGeometryValue_IsSavedInTheSpec()
@@ -514,8 +569,9 @@ public sealed class MatchReplayTests
         var saved = new HashSet<string>
         {
             "CenterFenceM", "LeftFenceM", "RightFenceM", "FenceHeightM", "Indoor", "BaseDistanceM", "BackstopM", "FoulSideM",
+            "WindBiasBearingDeg",   // 球場固有の風の癖（issue #2491）
         };
-        var known = new HashSet<string> { "WindBiasBearingDeg" };   // 風の癖の保存漏れ（issue #2491・出荷後に直す）
+        var known = new HashSet<string>();
         var resolved = new HashSet<string> { "Wind" };              // 試合の開始時に ResolvedWind から入る
         AssertClassified(typeof(KokoSim.Engine.Match.Field.FieldGeometry), saved, known, resolved);
 

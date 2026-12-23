@@ -81,6 +81,10 @@ public sealed record ReplayContextSpec
     public double BaseDistanceM { get; init; } = FieldGeometry.StandardBaseDistanceM;
     public double BackstopM { get; init; } = 18.3;
     public double FoulSideM { get; init; } = 13.0;
+
+    /// <summary>球場固有の風の癖（<see cref="FieldGeometry.WindBiasBearingDeg"/>・issue #1614/#2491）。null＝癖なし。
+    /// <see cref="FieldGeometry.Wind"/> は試合ごとに引き直す値なので保存しない。</summary>
+    public double? WindBiasBearingDeg { get; init; }
     public string? StadiumId { get; init; }
     public string? StadiumName { get; init; }
 
@@ -115,6 +119,7 @@ public sealed record ReplayContextSpec
             CenterFenceM = f.CenterFenceM, LeftFenceM = f.LeftFenceM, RightFenceM = f.RightFenceM,
             FenceHeightM = f.FenceHeightM, Indoor = f.Indoor, BaseDistanceM = f.BaseDistanceM,
             BackstopM = f.BackstopM, FoulSideM = f.FoulSideM,
+            WindBiasBearingDeg = f.WindBiasBearingDeg,
             StadiumId = ctx.StadiumId, StadiumName = ctx.StadiumName,
             RegulationInnings = ctx.RegulationInnings, MaxInnings = ctx.MaxInnings,
             MercyRuleEnabled = ctx.MercyRuleEnabled, TieBreakEnabled = ctx.TieBreakEnabled,
@@ -138,6 +143,7 @@ public sealed record ReplayContextSpec
             CenterFenceM = CenterFenceM, LeftFenceM = LeftFenceM, RightFenceM = RightFenceM,
             FenceHeightM = FenceHeightM, Indoor = Indoor, BaseDistanceM = BaseDistanceM,
             BackstopM = BackstopM, FoulSideM = FoulSideM,
+            WindBiasBearingDeg = WindBiasBearingDeg,
         },
         StadiumId = StadiumId, StadiumName = StadiumName,
         RegulationInnings = RegulationInnings, MaxInnings = MaxInnings,
