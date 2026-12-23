@@ -1917,7 +1917,12 @@ screens:
       - call: EventService.Clear()
       - call: ManagerService.Contracts.SetLevel("scouting", 1)
       - advance_to_week: 26
+      - set: {ManagerService.Manager.Fame: 100}
       - call: ScoutService.Visit(0)
+      - call: ScoutService.Visit(0)
+      - call: ScoutService.Visit(0)
+      - call: ScoutService.Visit(1)
+      - call: ScoutService.Visit(1)
       - call: ScoutService.Visit(1)
       - call: EventService.Clear()
       - advance_to_week: 47
@@ -1927,6 +1932,8 @@ screens:
       - read: =ProspectService.Current.Reports[ProspectService.Current.Reports.Count - 1].Recruited
       - read: =ProspectService.Current.Reports[ProspectService.Current.Reports.Count - 1].Batting
       - show: ScoutScreen
+      - wait: 5
+      - click: .seg-tab[4]
       - wait: 10
       - shot: 01-prospects-lv1-recruited
 
