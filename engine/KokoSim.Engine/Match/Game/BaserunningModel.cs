@@ -662,7 +662,10 @@ public static class BaserunningModel
             var homeCap2 = !r2Forced && home is { UnrecoveredCatchError: true } ceCap
                 ? CatchErrorThirdProbability(r2, ceCap, currentOuts, coeff) : 1.0;
             var groundRead2 = onHit && !isDouble && !r2Forced ? GroundSingleReadSeconds(home, currentOuts, coeff) : 0.0;
-            var (verdict2, closeCall2, delay2, scatter2) = TryHome(r2, 2, coeff.SecondToHomeOnSingle, tableUnconditional: isDouble, homeCap2, readDelay: d2 + groundRead2);
+            // 前の走者が三塁で止まっている（自重）なら追い越せない＝本塁を判定せず手前で止める（issue #2567・乱数も引かない）。
+            var (verdict2, closeCall2, delay2, scatter2) = third is not null && !r2Forced
+                ? (HomeVerdict.Held, false, 0.0, (Fielding.ThrowScatterModel.Scatter?)null)
+                : TryHome(r2, 2, coeff.SecondToHomeOnSingle, tableUnconditional: isDouble, homeCap2, readDelay: d2 + groundRead2);
             switch (verdict2)
             {
                 case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r2, 2, 4, false) { CloseCall = closeCall2, ExtraStartDelaySeconds = delay2, ThrowScatter = scatter2, WildThrowBy = TakeWildThrower() })); break;
@@ -688,7 +691,10 @@ public static class BaserunningModel
             if (isDouble)
             {
                 // 二塁打では打者が二塁を占有する＝一塁走者は一塁にも二塁にも戻れない（#88）。
-                var (verdict1, closeCall1, delay1, scatter1) = TryHome(r1, 1, coeff.FirstToHomeOnDouble, tableUnconditional: false, readDelay: d1);
+                // 三塁に走者が残っているなら追い越して還れない＝本塁を判定せず下の「押し出し」扱いへ（issue #2567・乱数も引かない）。
+                var (verdict1, closeCall1, delay1, scatter1) = third is not null
+                    ? (HomeVerdict.Held, false, 0.0, (Fielding.ThrowScatterModel.Scatter?)null)
+                    : TryHome(r1, 1, coeff.FirstToHomeOnDouble, tableUnconditional: false, readDelay: d1);
                 switch (verdict1)
                 {
                     case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r1, 1, 4, false) { CloseCall = closeCall1, ExtraStartDelaySeconds = delay1, ThrowScatter = scatter1, WildThrowBy = TakeWildThrower() })); break;
