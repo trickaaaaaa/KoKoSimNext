@@ -37,10 +37,14 @@ public sealed class MatchReplayBook
         lock (_gate) return _records.Find(r => r.Id == id);
     }
 
-    /// <summary>保持期間（<see cref="MatchReplayPolicy.IsRetained"/>）を過ぎた記録を捨てる。捨てた件数を返す。</summary>
-    public int Prune(int currentYear)
+    /// <summary>
+    /// 残す決まり（<see cref="MatchReplayPolicy.IsRetained"/>）から外れた記録を捨てる。捨てた件数を返す。
+    /// <paramref name="currentVersion"/> は今のエンジンの版（既定 <see cref="MatchReplayVersion.Current"/>）。
+    /// </summary>
+    public int Prune(int currentYear, string? currentVersion = null)
     {
-        lock (_gate) return _records.RemoveAll(r => !MatchReplayPolicy.IsRetained(r, currentYear));
+        var version = currentVersion ?? MatchReplayVersion.Current;   // 初回だけ固定の試合を1つ解く＝ロックの外で引く
+        lock (_gate) return _records.RemoveAll(r => !MatchReplayPolicy.IsRetained(r, currentYear, version));
     }
 
     /// <summary>

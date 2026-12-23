@@ -32,11 +32,7 @@ public static class PitcherSenseSaveMigration
     public static void Apply(SaveState s, RosterCoefficients rc)
     {
         var root = new Xoshiro256Random(s.MasterSeed ^ OwnSalt);
-        foreach (var p in s.Roster) Fill(p, root, 0UL, rc);
-        if (s.Incoming is { } inc)
-            foreach (var p in inc.Players) Fill(p, root, 1UL, rc);
-        if (s.Scouting is { } sc)
-            foreach (var c in sc.Candidates) Fill(c.Player, root, 2UL, rc);
+        foreach (var (p, key) in SaveFillTargets.OwnPlayers(s)) Fill(p, root, key, rc);
 
         var aiRoot = new Xoshiro256Random(s.MasterSeed ^ AiSalt);
         foreach (var roster in s.NationRosters)
@@ -53,14 +49,14 @@ public static class PitcherSenseSaveMigration
             }
     }
 
-    /// <summary>育成選手1人に投手センスを与える（表示Lv）。<paramref name="group"/> は自校・入部予定・スカウト候補の区別（ID が重なりうる）。</summary>
-    internal static void Fill(DevelopingPlayer p, IRandomSource root, ulong group, RosterCoefficients rc)
+    /// <summary>育成選手1人に投手センスを与える（表示Lv）。<paramref name="key"/> は選手ごとの乱数の鍵（<see cref="SaveFillTargets"/>）。</summary>
+    internal static void Fill(DevelopingPlayer p, IRandomSource root, ulong key, RosterCoefficients rc)
     {
         var w = PitcherRoleResolver.PitcherWeight(
             p.Aptitude(FieldPosition.Pitcher), PitcherRoleResolver.BestFieldAptitude(p), rc);
         var total = Total(p.Level(AbilityKind.Contact), p.Level(AbilityKind.Power), p.Level(AbilityKind.Fielding),
             p.Level(AbilityKind.Catching), p.Level(AbilityKind.Control), p.Level(AbilityKind.PitchRank));
-        p.PitcherSense = Sample(total, w, rc, root.Fork((group << 40) ^ (uint)p.Id));
+        p.PitcherSense = Sample(total, w, rc, root.Fork(key));
         p.PitcherSenseReading = null;
     }
 

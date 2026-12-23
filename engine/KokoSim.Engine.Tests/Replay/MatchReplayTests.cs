@@ -336,7 +336,8 @@ public sealed class MatchReplayTests
     public void Retention_KeepsOwnMatchesForever_AndOtherMatchesForTwoYears()
     {
         var book = new MatchReplayBook();
-        MatchReplayRecord R(string id, int year, NotableReason why) => new() { Id = id, Year = year, Reasons = why };
+        MatchReplayRecord R(string id, int year, NotableReason why)
+            => new() { Id = id, Year = year, Reasons = why, Kind = TournamentKind.Summer, EngineVersion = MatchReplayVersion.Current };
         book.Add(R("own-old", 1, NotableReason.OwnSchool));
         book.Add(R("own-and-koshien-old", 1, NotableReason.OwnSchool | NotableReason.Koshien));
         book.Add(R("koshien-y1", 1, NotableReason.Koshien));
@@ -351,6 +352,35 @@ public sealed class MatchReplayTests
             book.Records.Select(r => r.Id).ToArray());
         Assert.Equal(1, book.Prune(currentYear: 4));
         Assert.DoesNotContain(book.Records, r => r.Id == "top-y2");
+    }
+
+    /// <summary>自校の練習試合は今年度だけ。公式戦は何年でも残る（issue #2493）。</summary>
+    [Fact]
+    public void Retention_KeepsOwnPracticeMatchesForOneYear()
+    {
+        MatchReplayRecord Own(int year, TournamentKind? kind)
+            => new() { Year = year, Kind = kind, Reasons = NotableReason.OwnSchool, EngineVersion = "v" };
+
+        Assert.True(MatchReplayPolicy.IsRetained(Own(3, null), currentYear: 3, "v"));
+        Assert.False(MatchReplayPolicy.IsRetained(Own(2, null), currentYear: 3, "v"));
+        Assert.True(MatchReplayPolicy.IsRetained(Own(1, TournamentKind.Autumn), currentYear: 30, "v"));
+    }
+
+    /// <summary>エンジンが変わって再生できなくなった記録は、自校の公式戦でも捨てる（issue #2493）。</summary>
+    [Fact]
+    public void Retention_DropsRecordsThisEngineCannotReplay()
+    {
+        var book = new MatchReplayBook();
+        MatchReplayRecord Own(string id, string version)
+            => new() { Id = id, Year = 3, Kind = TournamentKind.Summer, Reasons = NotableReason.OwnSchool, EngineVersion = version };
+        book.Add(Own("old", "1-000000000000"));
+        book.Add(Own("now", MatchReplayVersion.Current));
+
+        Assert.Equal(1, book.Prune(currentYear: 3));
+
+        var left = Assert.Single(book.Records);
+        Assert.Equal("now", left.Id);
+        Assert.True(MatchReplayer.CanReplay(left));   // 「残す」と「再生できる」が同じ版を見ている
     }
 
     [Fact]

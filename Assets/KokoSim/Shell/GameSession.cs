@@ -1662,7 +1662,9 @@ namespace KokoSim.Unity.Shell
             var managerId = NationService.ManagerSchoolId;
             var meta = new MatchReplayRecord
             {
-                Year = Year, Kind = kind, Month = month, Day = day, RoundName = roundName ?? "", MatchDay = matchDay,
+                // 練習試合は暦の年度を使う（Year は大会に入るときしか更新されない＝4月の練習試合が前年度の扱いになり、早く捨てられる）
+                Year = kind == null ? GameClock.YearIndex : Year,
+                Kind = kind, Month = month, Day = day, RoundName = roundName ?? "", MatchDay = matchDay,
             };
             var record = MatchReplayFactory.Create(
                 inputs,
@@ -2036,7 +2038,7 @@ namespace KokoSim.Unity.Shell
             s.ManagerPostingBaselineSpringAppearances = PostingHistory.BaselineSpringAppearances;
             s.TournamentHistory = History;
             s.MatchRecords = MatchHistory;
-            MatchReplays.Prune(Year);   // 他校同士の古い試合は保存の前に落とす（直近2年だけ・issue #1580）
+            MatchReplays.Prune(Year);   // 古い試合と、今の版で再生できない試合は保存の前に落とす（MatchReplayPolicy・issue #1580・#2493）
             s.MatchReplays = MatchReplays;
             s.Analytics = Analytics;
             s.Tournament = CaptureTournament();
