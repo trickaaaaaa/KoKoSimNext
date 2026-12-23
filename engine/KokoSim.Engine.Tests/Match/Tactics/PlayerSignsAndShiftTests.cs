@@ -171,6 +171,12 @@ public sealed class PlayerSignsAndShiftTests
             {
                 Assert.False(prog.Current!.IntentionalWalk);
                 Assert.NotEmpty(prog.Current.PitchSeq.Pitches);
+                Assert.False(prog.Current.PitchSeq.Pitches[0].Pitchout, "前の半回で押したウエストが、次に守る回の初球に効いた");
+            }
+            else
+            {
+                Assert.Equal(AdvancePitchResult.Pitch, next);
+                Assert.False(prog.LastPitch!.Pitch.Pitchout, "前の半回で押したウエストが、次に守る回の初球に効いた");
             }
             return;
         }
