@@ -86,13 +86,13 @@ namespace KokoSim.UnityEditorTools
         internal const string ParkDir = "Assets/WebDemoParked";
         /// <summary>ビルドの間だけ置く生成物（弾道の表・gitignore）。終わったら消す。</summary>
         internal const string GeneratedDir = "Assets/WebDemoGenerated";
-        /// <summary>音の設定の戻し用メモ（前回の戻し損ねを戻すため、ファイルに残す）。</summary>
-        private const string AudioMemo = "Temp/webdemo-audio-restore.txt";
         /// <summary>
-        /// 画像の設定の戻し先。書き換える前の .meta をそのまま写しておき、戻すときはファイルごと書き戻す
+        /// 音と画像の設定の控え。書き換える前の .meta をそのまま写しておき、戻すときはファイルごと書き戻す
         /// （設定を API で戻すと、Unity が既定の機種別の項目を書き足して .meta に差分が残るため）。
+        /// Temp/ には置かない: Unity が終わる・落ちるときに消えるので、いちばん要る場面で残らない（issue #2705。
+        /// 曲のフォルダは Git 管理外＝下がったままでも差分に出ず、そのまま製品版に入る）。
         /// </summary>
-        private const string TextureMetaBackupDir = "Temp/webdemo-texture-meta";
+        internal const string MetaBackupDir = "Library/KokoSimWebDemoMeta";
         private const string WebGLPlatform = "WebGL";
 
         [MenuItem("KokoSim/Build/ブラウザ体験版をビルド")]
@@ -114,6 +114,7 @@ namespace KokoSim.UnityEditorTools
 
             var codeGen = PlayerSettings.GetIl2CppCodeGeneration(NamedBuildTarget.WebGL);
             bool fallbackBefore = PlayerSettings.WebGL.decompressionFallback;
+            var compressionBefore = PlayerSettings.WebGL.compressionFormat;
             string[] hidden = Array.Empty<string>();
             try
             {
@@ -143,6 +144,7 @@ namespace KokoSim.UnityEditorTools
             {
                 PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.WebGL, codeGen);
                 PlayerSettings.WebGL.decompressionFallback = fallbackBefore;
+                PlayerSettings.WebGL.compressionFormat = compressionBefore;
                 PlayerBuilder.RestoreDirs(hidden);
                 RestoreLeftovers();
             }
@@ -202,40 +204,29 @@ namespace KokoSim.UnityEditorTools
 
         private static void LowerAudioRates()
         {
-            var memo = new List<string>();
-            try
-            {
-                foreach (var (dir, quality, rate) in AudioRates)
-                {
-                    foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { dir }))
-                    {
-                        var path = AssetDatabase.GUIDToAssetPath(guid);
-                        var imp = AssetImporter.GetAtPath(path) as AudioImporter;
-                        if (imp == null) continue;
-                        var s = imp.defaultSampleSettings;
-                        memo.Add(string.Join("\t", path, (int)s.sampleRateSetting, s.sampleRateOverride,
-                            s.quality.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
-                        s.quality = quality;
-                        s.sampleRateSetting = AudioSampleRateSetting.OverrideSampleRate;
-                        s.sampleRateOverride = rate;
-                        imp.defaultSampleSettings = s;
-                        imp.SaveAndReimport();
-                    }
-                }
-            }
-            finally
-            {
-                // 途中で落ちても、書き換えた分は必ず戻せるようにメモを残す
-                Directory.CreateDirectory(Path.GetDirectoryName(AudioMemo));
-                File.WriteAllLines(AudioMemo, memo);
-            }
+            foreach (var (dir, quality, rate) in AudioRates)
+                foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { dir }))
+                    LowerAudioRate(AssetDatabase.GUIDToAssetPath(guid), quality, rate);
+        }
+
+        /// <summary>音1本の取り込み設定を下げる。書き換える前の .meta を先に控える＝途中で落ちても次に戻せる。</summary>
+        internal static void LowerAudioRate(string path, float quality, uint rate)
+        {
+            var imp = AssetImporter.GetAtPath(path) as AudioImporter;
+            if (imp == null) return;
+            BackupMeta(path);
+            var s = imp.defaultSampleSettings;
+            s.quality = quality;
+            s.sampleRateSetting = AudioSampleRateSetting.OverrideSampleRate;
+            s.sampleRateOverride = rate;
+            imp.defaultSampleSettings = s;
+            imp.SaveAndReimport();
         }
 
         // ---- 画像 ----------------------------------------------------------------
 
         internal static void CapTextureSizes()
         {
-            Directory.CreateDirectory(TextureMetaBackupDir);
             foreach (var (dir, filter, maxSize, compress) in TextureCaps)
             {
                 foreach (var guid in AssetDatabase.FindAssets(filter, new[] { dir }))
@@ -259,8 +250,7 @@ namespace KokoSim.UnityEditorTools
                     var shrink = maxSize > 0 && after.maxTextureSize > maxSize;
                     var pack = compress && after.textureCompression == TextureImporterCompression.Uncompressed;
                     if (!shrink && !pack) continue;
-                    // 書き換える前に .meta を写す（ファイル名は GUID・中身は元の .meta そのまま）
-                    File.Copy(path + ".meta", Path.Combine(TextureMetaBackupDir, guid), overwrite: true);
+                    BackupMeta(path);
                     if (shrink) after.maxTextureSize = maxSize;
                     if (pack)
                     {
@@ -271,6 +261,49 @@ namespace KokoSim.UnityEditorTools
                     imp.SaveAndReimport();
                 }
             }
+        }
+
+        // ---- 設定の控え ------------------------------------------------------------
+
+        /// <summary>
+        /// 書き換える前の .meta を控える（ファイル名は GUID・中身は元の .meta そのまま）。もう控えがあれば触らない＝
+        /// 下がった値を「元の値」として控え直さない。写し終えてから名前を付ける＝途中で落ちた写しかけを戻しに使わない。
+        /// </summary>
+        private static void BackupMeta(string assetPath)
+        {
+            Directory.CreateDirectory(MetaBackupDir);
+            var backup = Path.Combine(MetaBackupDir, AssetDatabase.AssetPathToGUID(assetPath));
+            if (File.Exists(backup)) return;
+            File.Copy(assetPath + ".meta", backup + ".tmp", overwrite: true);
+            File.Move(backup + ".tmp", backup);
+        }
+
+        /// <summary>控えた .meta を全部戻す。戻せなかった控えは消さずに残す。</summary>
+        private static void RestoreMetas()
+        {
+            if (!Directory.Exists(MetaBackupDir)) return;
+            foreach (var backup in Directory.GetFiles(MetaBackupDir))
+            {
+                if (backup.EndsWith(".tmp")) { File.Delete(backup); continue; }   // 写しかけ＝まだ書き換えていない
+                var path = AssetDatabase.GUIDToAssetPath(Path.GetFileName(backup));
+                if (string.IsNullOrEmpty(path) || !File.Exists(path + ".meta"))
+                {
+                    Debug.LogError("[WebDemo] 音か画像の設定を戻せない（元のファイルが見つからない）: " + backup);
+                    continue;
+                }
+                File.Copy(backup, path + ".meta", overwrite: true);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                File.Delete(backup);
+            }
+            if (Directory.GetFiles(MetaBackupDir).Length == 0) Directory.Delete(MetaBackupDir);
+        }
+
+        /// <summary>ブラウザ版ビルドの戻し残り（退避した球場・隠したフォルダ・下げた設定）があるか。</summary>
+        internal static bool HasLeftovers()
+        {
+            var root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            return AssetDatabase.IsValidFolder(ParkDir) || Directory.Exists(MetaBackupDir)
+                || HiddenResourceDirs.Any(d => Directory.Exists(Path.Combine(root, d) + "~"));
         }
 
         // ---- 後始末 ----------------------------------------------------------------
@@ -296,35 +329,7 @@ namespace KokoSim.UnityEditorTools
 
             if (Directory.Exists(GeneratedDir)) AssetDatabase.DeleteAsset(GeneratedDir);
 
-            if (File.Exists(AudioMemo))
-            {
-                foreach (var line in File.ReadAllLines(AudioMemo))
-                {
-                    var f = line.Split('\t');
-                    if (f.Length != 4) continue;
-                    var imp = AssetImporter.GetAtPath(f[0]) as AudioImporter;
-                    if (imp == null) continue;
-                    var s = imp.defaultSampleSettings;
-                    s.sampleRateSetting = (AudioSampleRateSetting)int.Parse(f[1]);
-                    s.sampleRateOverride = uint.Parse(f[2]);
-                    s.quality = float.Parse(f[3], System.Globalization.CultureInfo.InvariantCulture);
-                    imp.defaultSampleSettings = s;
-                    imp.SaveAndReimport();
-                }
-                File.Delete(AudioMemo);
-            }
-
-            if (Directory.Exists(TextureMetaBackupDir))
-            {
-                foreach (var backup in Directory.GetFiles(TextureMetaBackupDir))
-                {
-                    var path = AssetDatabase.GUIDToAssetPath(Path.GetFileName(backup));
-                    if (string.IsNullOrEmpty(path)) { Debug.LogError("[WebDemo] 画像の設定を戻せない: " + backup); continue; }
-                    File.Copy(backup, path + ".meta", overwrite: true);
-                    AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
-                }
-                Directory.Delete(TextureMetaBackupDir, true);
-            }
+            RestoreMetas();
         }
     }
 }

@@ -49,6 +49,9 @@ namespace KokoSim.Unity.Match
         [Tooltip("焼き元の相対パス（data/stadiums/<model>.obj）")]
         public string SourceObj;
 
+        [Tooltip("焼いたときの元ファイルの印（DuelStadiumBaker.SourceKey）。空＝印を付ける前に焼いた古いもの")]
+        public string SourceKey = "";
+
         [Tooltip("モデル名（data/stadiums.yaml の model。standard＝汎用）")]
         public string Model = StandardModel;
 

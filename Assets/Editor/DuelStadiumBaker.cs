@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Unity.Match;
@@ -32,6 +34,9 @@ namespace KokoSim.UnityEditorTools
 
         /// <summary>照合の許容[m]。生成側は倍精度・OBJ は %g（6桁）なので丸めぶんだけ見る。</summary>
         private const double TolM = 0.01;
+
+        /// <summary>焼き方の版。焼いた結果が変わる直しをしたら +1 する（前の版で焼いたものは「古い」になる）。</summary>
+        private const int BakeVersion = 1;
 
         private static string AssetPathFor(string model) => $"{AssetDir}/{DuelStadiumMesh.ResourceNameFor(model)}.asset";
 
@@ -85,6 +90,43 @@ namespace KokoSim.UnityEditorTools
             finally { DuelCrowdBaker.Style = prev; }
         }
 
+        /// <summary>
+        /// 焼き元（OBJ・MTL・座席の TSV）の中身と焼き方の版から作る印。焼いたメッシュは Git 管理外なので、main を取り込んだだけでは
+        /// 新しくならない。日時では比べない＝checkout しただけで OBJ のほうが新しくなる。
+        /// </summary>
+        internal static string SourceKey(string objPath)
+        {
+            var stem = Path.ChangeExtension(objPath, null);
+            using var sha = SHA256.Create();
+            using var all = new MemoryStream();
+            foreach (var f in new[] { objPath, stem + ".mtl", stem + ".seats.tsv" })
+            {
+                if (!File.Exists(f)) continue;
+                var hash = sha.ComputeHash(File.ReadAllBytes(f));
+                all.Write(hash, 0, hash.Length);
+            }
+            return BakeVersion + ":" + System.BitConverter.ToString(sha.ComputeHash(all.ToArray())).Replace("-", "").Substring(0, 16);
+        }
+
+        /// <summary>
+        /// まだ焼いていない・焼いた後に元が変わった球場（モデル名の一覧）。空＝全部そろっている（issue #2706）。
+        /// 欠けたままだと、その球場は試合で標準の球場の形で描かれ、エラーも出ない。
+        /// </summary>
+        public static List<string> StaleModels() => StaleModels(FullPath(SourceDirRel), AssetPathFor);
+
+        internal static List<string> StaleModels(string objDir, System.Func<string, string> assetPathFor)
+        {
+            var stale = new List<string>();
+            if (!Directory.Exists(objDir)) return stale;
+            foreach (var src in Directory.GetFiles(objDir, "*.obj").OrderBy(f => f, System.StringComparer.Ordinal))
+            {
+                var model = Path.GetFileNameWithoutExtension(src);
+                var asset = AssetDatabase.LoadAssetAtPath<DuelStadiumMesh>(assetPathFor(model));
+                if (asset == null || asset.SourceKey != SourceKey(src)) stale.Add(model);
+            }
+            return stale;
+        }
+
         private static string BakeOne(string src)
         {
             var model = Path.GetFileNameWithoutExtension(src);
@@ -96,6 +138,7 @@ namespace KokoSim.UnityEditorTools
 
             var asset = ScriptableObject.CreateInstance<DuelStadiumMesh>();
             asset.SourceObj = $"{SourceDirRel}/{model}.obj";
+            asset.SourceKey = SourceKey(src);
             asset.Model = model;
             asset.BakedLeftM = obj.BakedLeftM;
             asset.BakedRightM = obj.BakedRightM;
