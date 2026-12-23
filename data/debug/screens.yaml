@@ -78,8 +78,9 @@ screens:
       - read: =GameClock.Week
       - read: =RosterService.Active.Count
       - shot: 04-year2
+      - call: EventService.Clear()   # 未読の会話が残っていると保存できない
       - call: SaveSlots.Save("manual3")
-      - read: =SaveSlots.AnySaveExists()
+      - read: =SaveSlots.IsActive("manual3")
       - show: SaveSlots
       - wait: 5
       - shot: 05-saves
