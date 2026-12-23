@@ -447,7 +447,7 @@ public sealed class TeamState
     /// 成績の帰属キーの読み替え表（守備位置を書き換えた新インスタンス → 元の選手のキー）。
     ///
     /// <para><see cref="Player"/> は record ＝既定の値等価が <see cref="Player.Position"/> を含むので、
-    /// コンバート・投野交代・DH解除（この型が <c>with { Position = ... }</c> で差し替える箇所）を挟むと
+    /// コンバート・投野交代・DH解除（この型が <see cref="Player.AtPosition"/> で差し替える箇所）を挟むと
     /// 同じ選手の成績が2つの辞書エントリへ割れる。実害は ①ボックススコアに同じ選手が2行出る
     /// （原本スタメン行＝交代前の分／末尾に交代後の分）②通算成績の出場試合数が二重計上される
     /// （<see cref="Stats.StatBook.FoldGame"/> は行単位で畳み込む）③試合内累積で効くスキル（尻上がり等）の
@@ -468,7 +468,8 @@ public sealed class TeamState
 
     /// <summary>
     /// 守備位置を書き換えた新インスタンス <paramref name="to"/> を、元の選手 <paramref name="from"/> の
-    /// 帰属キーへ結び付けて返す。<c>with { Position = ... }</c> は必ずこれを通す。
+    /// 帰属キーへ結び付けて返す。<see cref="Player.AtPosition"/>（守備力も就く位置の値になる・issue #2463）は必ずこれを通す。
+    /// 守備位置だけを <c>with</c> で書き換えない＝前の位置の適性の守備力が残る。
     /// </summary>
     private Player Rekey(Player from, Player to)
     {
@@ -1436,7 +1437,7 @@ public sealed class TeamState
         // 誰が上がっても本人の投手能力で投げる（#381。旧実装はここで潜在能力を詰め替えていた）。
         // 守備位置は「投手」へ揃える。控えの本来の守備位置（中堅など）のまま打順へ入れると、
         // 打順の守備位置が重複して守備位置から打順を引く側（交代パネルの打順表）が同じ選手を2行出す（issue #1063）。
-        CurrentPitcher = Rekey(sub, sub with { Position = FieldPosition.Pitcher });
+        CurrentPitcher = Rekey(sub, sub.AtPosition(FieldPosition.Pitcher));
         // 非DH制では投手は打順内。新投手を投手スロットへ反映（打者としても入れ替わる）。
         if (!_usesDh) _lineup[_pitcherSlot] = CurrentPitcher;
         // 球数・疲労は選手単位（issue #235）。退場した投手は戻れないので従来と同じ見え方になる。
@@ -1467,7 +1468,7 @@ public sealed class TeamState
         var outgoing = CurrentPitcher;
         var mound = occupant.Position == FieldPosition.Pitcher
             ? occupant
-            : Rekey(occupant, occupant with { Position = FieldPosition.Pitcher });
+            : Rekey(occupant, occupant.AtPosition(FieldPosition.Pitcher));
         _lineup[_pitcherSlot] = mound;
         CurrentPitcher = mound;
         SaveStintOf(outgoing);
@@ -1621,8 +1622,8 @@ public sealed class TeamState
         if (_reserves.Contains(candidate)) return false;   // 控えはまだ投げていない
         if (_returnsToMound.GetValueOrDefault(KeyOf(candidate)) >= 1) return true;   // 一度戻した投手は、また降りたら戻さない
         if (_demotions.TryGetValue(KeyOf(candidate), out var d) && d.Inning == _inning && _inning > 0) return true;
-        var asPitcher = candidate with { Position = FieldPosition.Pitcher };
-        return _stint.TryGetValue(asPitcher, out var s)
+        var asPitcher = candidate.AtPosition(FieldPosition.Pitcher);
+        return _stint.TryGetValue(KeyOf(candidate), out var s)
                && PitchingFatigue.ShouldRelieve(asPitcher, s.Fatigue, fatigue, EffectiveBaseStamina(asPitcher) - fatigue.RelievePitchMargin);
     }
 
@@ -1748,7 +1749,7 @@ public sealed class TeamState
         if (!MayReturnToMound(onField)) return false;   // 同じ回に投手→野手→投手は1度まで（規則5.10）
         // 大谷ルールの試合で野手を登板させると DH が消え、大谷ルールの選手の扱いが細かくなる＝受け付けない（issue #2330）
         if (TwoWayRefusalFor(starterToField ? TwoWayOp.PromoteFielderPitcherStays : TwoWayOp.PromoteFielder) != TwoWayRefusal.None) return false;
-        var wasPitcher = _stint.ContainsKey(onField with { Position = FieldPosition.Pitcher });
+        var wasPitcher = _stint.ContainsKey(KeyOf(onField));
         var ok = _usesDh
             ? PromoteFielderToMoundDh(onField, fSlot, backfill ?? new ReliefBackfillCoefficients(), allowBenchBackfill, starterToField)
             : PromoteFielderToMound(onField, fSlot, backfill ?? new ReliefBackfillCoefficients(), allowBenchBackfill);
@@ -1770,22 +1771,22 @@ public sealed class TeamState
         var vacated = fielder.Position;   // 野手が空ける守備位置
         // マウンドへ動かすのは守備位置だけ（issue #381）。投手能力は全選手が最初から持っているので、
         // 登板の瞬間に詰め替える工程（旧 Materialize）は要らない＝詰め替え漏れという失敗の形が消える。
-        var mound = Rekey(fielder, fielder with { Position = FieldPosition.Pitcher });
+        var mound = Rekey(fielder, fielder.AtPosition(FieldPosition.Pitcher));
 
         // ②判定: 空き守備を旧投手より明確に上手く守れるベンチ野手が居るか（打力で基準を補正）。
-        var benchFielder = allowBenchBackfill ? BestReserveDefender() : null;
+        var benchFielder = allowBenchBackfill ? BestReserveDefender(vacated) : null;
         if (benchFielder is not null)
         {
             // 打撃平均は今の物差しの値（issue #1080）＝表示Lvに Δ を足して比べる。
             var battingDelta = (retiringPitcher.Contact + retiringPitcher.Power) / 2.0 + _abilityDelta - backfill.LeagueAverageBatting;
             var requiredMargin = backfill.BaseFieldingMargin + backfill.BattingRetentionWeight * battingDelta;
-            if (benchFielder.Fielding - retiringPitcher.Fielding >= requiredMargin)
+            if (benchFielder.FieldingAt(vacated) - retiringPitcher.FieldingAt(vacated) >= requiredMargin)
             {
                 // ②: 旧投手は退場（リエントリー禁止）。ベンチ野手が旧投手の打順スロットへ入り、空いた守備位置を守る。
                 _reserves.Remove(benchFielder);
                 Retire(KeyOf(retiringPitcher));
                 _replacedAtSlot[_pitcherSlot] = retiringPitcher.Name;
-                _lineup[_pitcherSlot] = Rekey(benchFielder, benchFielder with { Position = vacated });
+                _lineup[_pitcherSlot] = Rekey(benchFielder, benchFielder.AtPosition(vacated));
                 NoteEnteredLineup(_lineup[_pitcherSlot], _pitcherSlot, retiringPitcher.Name, pitchedBefore: false);
                 _lineup[fSlot] = mound;
                 CurrentPitcher = mound;
@@ -1806,7 +1807,7 @@ public sealed class TeamState
 
         // ①: 投野交代（旧投手を空き守備へ回す・両者残留）。_retired/_bench に触れない＝リエントリー禁止に抵触しない。
         NoteDemotedToField(retiringPitcher);
-        _lineup[_pitcherSlot] = Rekey(retiringPitcher, retiringPitcher with { Position = vacated });
+        _lineup[_pitcherSlot] = Rekey(retiringPitcher, retiringPitcher.AtPosition(vacated));
         _lineup[fSlot] = mound;
         CurrentPitcher = mound;
         _pitcherSlot = fSlot;   // 投手の打順スロットは新投手（元野手）のスロットへ移る（非DH不変条件を維持）
@@ -1836,7 +1837,7 @@ public sealed class TeamState
     {
         var retiringPitcher = CurrentPitcher;   // DHでは打順外＝必ず退場
         var vacated = fielder.Position;         // 野手が空ける守備位置
-        var mound = Rekey(fielder, fielder with { Position = FieldPosition.Pitcher });
+        var mound = Rekey(fielder, fielder.AtPosition(FieldPosition.Pitcher));
         var dh = _lineup[_dhSlot];              // 元DH（守備に就いていない・打順スロット _dhSlot）
 
         if (starterToField)
@@ -1846,7 +1847,7 @@ public sealed class TeamState
             Retire(KeyOf(dh));
             _replacedAtSlot[_dhSlot] = dh.Name;
             NoteDemotedToField(retiringPitcher);
-            _lineup[_dhSlot] = Rekey(retiringPitcher, retiringPitcher with { Position = vacated });
+            _lineup[_dhSlot] = Rekey(retiringPitcher, retiringPitcher.AtPosition(vacated));
             NoteEnteredLineup(_lineup[_dhSlot], _dhSlot, dh.Name, pitchedBefore: true);
             _lineup[fSlot] = mound;
             CurrentPitcher = mound;
@@ -1866,14 +1867,14 @@ public sealed class TeamState
         }
 
         // ②判定: 空き守備を元DHより明確に上手く守れるベンチ野手が居るか（元DHの打力で基準を補正＝好打者DHは残す）。
-        var benchFielder = allowBenchBackfill ? BestReserveDefender() : null;
+        var benchFielder = allowBenchBackfill ? BestReserveDefender(vacated) : null;
         var useBench = false;
         if (benchFielder is not null)
         {
             // 打撃平均は今の物差しの値（issue #1080）＝表示Lvに Δ を足して比べる。
             var battingDelta = (dh.Contact + dh.Power) / 2.0 + _abilityDelta - backfill.LeagueAverageBatting;
             var requiredMargin = backfill.BaseFieldingMargin + backfill.BattingRetentionWeight * battingDelta;
-            useBench = benchFielder.Fielding - dh.Fielding >= requiredMargin;
+            useBench = benchFielder.FieldingAt(vacated) - dh.FieldingAt(vacated) >= requiredMargin;
         }
 
         // 共通: 野手Fをマウンドへ（打順スロット維持）、旧投手Pは退場、DH解除。
@@ -1889,14 +1890,14 @@ public sealed class TeamState
             _reserves.Remove(benchFielder!);
             Retire(KeyOf(dh));
             _replacedAtSlot[_dhSlot] = dh.Name;
-            _lineup[_dhSlot] = Rekey(benchFielder!, benchFielder! with { Position = vacated });
+            _lineup[_dhSlot] = Rekey(benchFielder!, benchFielder!.AtPosition(vacated));
             NoteEnteredLineup(_lineup[_dhSlot], _dhSlot, dh.Name, pitchedBefore: false);
             backfiller = benchFielder!;
         }
         else
         {
             // ①相当: 元DHが空き守備に就く（DHを失って野手化・打順スロット維持）。
-            _lineup[_dhSlot] = Rekey(dh, dh with { Position = vacated });
+            _lineup[_dhSlot] = Rekey(dh, dh.AtPosition(vacated));
             backfiller = dh;
         }
 
@@ -1914,13 +1915,13 @@ public sealed class TeamState
         return true;
     }
 
-    /// <summary>控えで最も守備値が高い選手（空き守備位置の backfill 候補。居なければ null）。決定論・同値は先頭優先。</summary>
-    private Player? BestReserveDefender()
+    /// <summary>控えで <paramref name="pos"/> の守備力が最も高い選手（空き守備位置の backfill 候補。居なければ null）。決定論・同値は先頭優先。</summary>
+    private Player? BestReserveDefender(FieldPosition pos)
     {
         Player? best = null;
         foreach (var p in _reserves)
         {
-            if (best is null || p.Fielding > best.Fielding) best = p;
+            if (best is null || p.FieldingAt(pos) > best.FieldingAt(pos)) best = p;
         }
         return best;
     }
@@ -2016,7 +2017,7 @@ public sealed class TeamState
         for (var i = 0; i < _lineup.Length; i++) positions[i] = _lineup[i].Position;
         var next = Season.DefenseAssignment.Swap(positions, slotA, slotB);
         for (var i = 0; i < _lineup.Length; i++)
-            if (_lineup[i].Position != next[i]) _lineup[i] = Rekey(_lineup[i], _lineup[i] with { Position = next[i] });
+            if (_lineup[i].Position != next[i]) _lineup[i] = Rekey(_lineup[i], _lineup[i].AtPosition(next[i]));
         return true;
     }
 
@@ -2057,7 +2058,7 @@ public sealed class TeamState
 
         var oldPitcher = CurrentPitcher;
         var displaced = _lineup[fSlot];
-        var mound = Rekey(reliever, reliever with { Position = FieldPosition.Pitcher });
+        var mound = Rekey(reliever, reliever.AtPosition(FieldPosition.Pitcher));
 
         Retire(KeyOf(displaced));
         _replacedAtSlot[fSlot] = displaced.Name;
@@ -2068,7 +2069,7 @@ public sealed class TeamState
             var dh = _lineup[_dhSlot];
             Retire(KeyOf(dh));
             _replacedAtSlot[_dhSlot] = dh.Name;
-            _lineup[fSlot] = Rekey(oldPitcher, oldPitcher with { Position = to });
+            _lineup[fSlot] = Rekey(oldPitcher, oldPitcher.AtPosition(to));
             NoteEnteredLineup(_lineup[fSlot], fSlot, displaced.Name, pitchedBefore: true);
             _lineup[_dhSlot] = mound;
             _pitcherSlot = _dhSlot;
@@ -2076,7 +2077,7 @@ public sealed class TeamState
         }
         else
         {
-            _lineup[_pitcherSlot] = Rekey(oldPitcher, oldPitcher with { Position = to });
+            _lineup[_pitcherSlot] = Rekey(oldPitcher, oldPitcher.AtPosition(to));
             _lineup[fSlot] = mound;
             _pitcherSlot = fSlot;
         }
@@ -2111,11 +2112,12 @@ public sealed class TeamState
     // コンバートで守備に回った元投手は退場していない＝後で再登板できる。降板時の球数・疲労を選手ごとに
     // 保存し、再登板時に復元することで「コンバートを挟むとスタミナが回復する」抜け道を塞ぐ。
     // 退場した投手は戻れないので、既存の交代経路の見え方は変わらない。
+    // キーは成績と同じ本人の帰属キー（KeyOf）＝守る位置が変わって能力の値が変わっても、同じ選手の球数を引く。
     private readonly Dictionary<Player, (int Pitches, double Fatigue)> _stint = new();
 
     private void SaveStintOf(Player pitcher)
     {
-        _stint[pitcher] = (PitchesThrown, FatiguePitches);
+        _stint[KeyOf(pitcher)] = (PitchesThrown, FatiguePitches);
         _lastPitcherChangeInning = _inning;   // 投手が替わるすべての経路がここを通る
     }
 
@@ -2127,7 +2129,7 @@ public sealed class TeamState
     /// <summary>その投手の前回降板時点の球数・疲労を復元する（初登板なら球数0・疲れは連戦で戻りきっていない分＝issue #2060）。</summary>
     private void LoadStintOf(Player pitcher)
     {
-        if (_stint.TryGetValue(pitcher, out var s)) { PitchesThrown = s.Pitches; FatiguePitches = s.Fatigue; }
+        if (_stint.TryGetValue(KeyOf(pitcher), out var s)) { PitchesThrown = s.Pitches; FatiguePitches = s.Fatigue; }
         else { PitchesThrown = 0; FatiguePitches = RecoveryDeficitPitches(pitcher); }
     }
 
@@ -2143,7 +2145,7 @@ public sealed class TeamState
         // 大谷ルールの選手が投げている間は、DH を外すと投手が打順へ戻る（本人が DH なら守備にも就く）＝受け付けない（issue #2330・#2361）
         if (TwoWayRefusalFor(dhFieldsAt is null ? TwoWayOp.DhWithdraw : TwoWayOp.DhToField) != TwoWayRefusal.None) return false;
         var dhPlayer = _lineup[_dhSlot];
-        var pitcher = Rekey(CurrentPitcher, CurrentPitcher with { Position = FieldPosition.Pitcher });
+        var pitcher = Rekey(CurrentPitcher, CurrentPitcher.AtPosition(FieldPosition.Pitcher));
         int pitcherSlot;
         string replacedName;
         if (dhFieldsAt is { } pos)
@@ -2186,7 +2188,7 @@ public sealed class TeamState
         if (TwoWayRefusalFor(starterTo is null ? TwoWayOp.DhToMound : TwoWayOp.DhToMoundPitcherStays) != TwoWayRefusal.None) return false;
         var outgoing = CurrentPitcher;
         var dh = _lineup[_dhSlot];
-        var mound = Rekey(dh, dh with { Position = FieldPosition.Pitcher });
+        var mound = Rekey(dh, dh.AtPosition(FieldPosition.Pitcher));
         FieldPosition? vacatedFor = null;
         if (starterTo is { } to)
         {
@@ -2199,7 +2201,7 @@ public sealed class TeamState
             Retire(KeyOf(displaced));
             _replacedAtSlot[fs] = displaced.Name;
             NoteDemotedToField(outgoing);
-            _lineup[fs] = Rekey(outgoing, outgoing with { Position = to });
+            _lineup[fs] = Rekey(outgoing, outgoing.AtPosition(to));
             NoteEnteredLineup(_lineup[fs], fs, displaced.Name, pitchedBefore: true);
             vacatedFor = to;
         }
@@ -2232,7 +2234,7 @@ public sealed class TeamState
         // 控えは1本の名簿＝代打・代走・守備交代も継投も同じプールから起用する（#93 / issue #256 / #381）。
         if (!_reserves.Remove(sub)) return false;
         var outgoing = _lineup[slot];
-        _lineup[slot] = Rekey(sub, sub with { Position = outgoing.Position });
+        _lineup[slot] = Rekey(sub, sub.AtPosition(outgoing.Position));
         var entrantKey = KeyOf(_lineup[slot]);   // 成績の帰属キー（守備位置を書き換える前の選手）
         if (!_entry.ContainsKey(entrantKey)) _entrants.Add(entrantKey);
         _entry[entrantKey] = (kind, slot, outgoing.Name);

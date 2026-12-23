@@ -98,8 +98,8 @@ namespace KokoSim.Unity.Match
 
         /// <summary>
         /// 守備適性の9ポジション（投捕一二三遊左中右）のランク（issue #452）。名簿（RosterService）へ
-        /// <see cref="Player.SourceId"/> で join して引く。試合中の <see cref="Player"/> は適性配列を持たない
-        /// （<c>Position</c> と <c>Fielding</c> だけ）ので、通算成績と同じ seam を通す。
+        /// <see cref="Player.SourceId"/> で join して引く。試合中の <see cref="Player.FieldingByPosition"/> は
+        /// 怪我・スランプの補正込みの値なので使わず、通算成績と同じ seam を通す。
         /// <para><b>自校の選手だけ</b>（<paramref name="schoolId"/> で判定・issue #923）。名簿は自校のものしか無く、
         /// 選手IDは校ごとに1から振るので、校IDを見ずに引くと相手校の選手に<b>同じ番号の自校選手</b>の適性が出る。
         /// 相手校・名簿に居ない選手は <b>null</b>。呼び出し側は「—」を出す。</para>

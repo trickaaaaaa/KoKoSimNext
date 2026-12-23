@@ -48,17 +48,25 @@ public sealed class DefensePlacement
     /// （定数のままだと Δ を変えた試合で能力を二重にずらして読む＝漏れ・issue #2026）。試合の外（スタメン配置）は既定の定数。
     /// </summary>
     public double Score(Player p, int aptitude, FieldPosition pos, int delta = AbilityScale.Delta)
+        => ScoreOf(p, Season.EffectiveFielding.Raw(p.Fielding + delta, aptitude, _fielding), pos, delta);
+
+    /// <summary>評価の本体。<paramref name="raw"/> は適性を掛け終えた実効守備力（今の物差し）。</summary>
+    private double ScoreOf(Player p, double raw, FieldPosition pos, int delta)
     {
         var w = Weight(pos) ?? 0.0;
-        var raw = Season.EffectiveFielding.Raw(p.Fielding + delta, aptitude, _fielding);
         var score = w * raw + (p.ArmStrength + delta) * _roster.FieldSlotArmWeight(pos);
         if (p.Throws == Handedness.Left) score -= LeftThrowPenalty(pos);
         return score;
     }
 
-    /// <summary>試合中の選手が持つ適性（<see cref="Player.PositionAptitudes"/>）で評価する。適性を持たない選手は中庸（補正なし）。</summary>
+    /// <summary>
+    /// 試合中の選手を評価する。自校の選手は位置ごとの実効守備力（<see cref="Player.FieldingByPosition"/>）をそのまま使う＝
+    /// 適性は掛け終えているので重ねて掛けない（issue #2474）。持たない選手（相手校）は地力に
+    /// <see cref="Player.PositionAptitudes"/> を掛ける。それも無ければ中庸（補正なし）。
+    /// </summary>
     public double ScoreAt(Player p, FieldPosition pos, int delta = AbilityScale.Delta)
     {
+        if (p.FieldingByPosition is not null) return ScoreOf(p, p.FieldingAt(pos) + delta, pos, delta);
         var apt = p.PositionAptitudes is { } a && (int)pos < a.Count ? a[(int)pos] : (int)_fielding.AptitudeNeutral;
         return Score(p, apt, pos, delta);
     }

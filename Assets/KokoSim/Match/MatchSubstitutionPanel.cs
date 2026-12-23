@@ -91,7 +91,7 @@ namespace KokoSim.Unity.Match
 
         /// <param name="aptitudeGrades">
         /// 守備適性の9ポジションのランクを <see cref="Player.SourceId"/> から引く（issue #452）。
-        /// 試合中の <see cref="Player"/> は適性配列を持たないので、名簿への join は Shell 側
+        /// 9ポジションのランクは名簿の値（怪我・スランプの補正を含まない）を出すので、名簿への join は Shell 側
         /// （<see cref="MatchLiveStatsProvider.AptitudeGradesOf"/>）に任せて注入する。null なら帯を出さない。
         /// </param>
         public MatchSubstitutionPanel(VisualElement root, System.Action onApplied,
