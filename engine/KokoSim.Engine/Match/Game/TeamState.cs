@@ -1392,8 +1392,10 @@ public sealed class TeamState
     /// <summary>その投手の週間累計球数（持ち越し＋当試合の記録球数）。</summary>
     public int WeeklyPitchesFor(Player pitcher)
     {
-        var prior = _priorWeekPitches is not null && _priorWeekPitches.TryGetValue(pitcher, out var v) ? v : 0;
-        var inGame = _pit.TryGetValue(pitcher, out var a) ? a.Pitches : 0;
+        // 守備位置を書き換えた選手（登板時の Rekey）も元の選手のキーで引く（issue #2475）
+        var key = KeyOf(pitcher);
+        var prior = _priorWeekPitches is not null && _priorWeekPitches.TryGetValue(key, out var v) ? v : 0;
+        var inGame = _pit.TryGetValue(key, out var a) ? a.Pitches : 0;
         return prior + inGame;
     }
 
@@ -1406,7 +1408,7 @@ public sealed class TeamState
     /// ここで足さない（足すと UI 側で二重に数える）。
     /// </summary>
     public int PriorWeekPitchesOf(Player pitcher)
-        => _priorWeekPitches is not null && _priorWeekPitches.TryGetValue(pitcher, out var v) ? v : 0;
+        => _priorWeekPitches is not null && _priorWeekPitches.TryGetValue(KeyOf(pitcher), out var v) ? v : 0;
 
     /// <summary>
     /// 控えが残っていれば継投する（既定の指名ラッパ）。動揺はリセット。
