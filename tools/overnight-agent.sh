@@ -40,6 +40,11 @@
 #   REVIEW_TIMEOUT=1800 bash tools/overnight-agent.sh                        # レビュー1件の上限秒数
 #   SKIP_REVIEW=1 bash tools/overnight-agent.sh                              # レビューを飛ばす（従来の動き）
 #
+# 最後に、検証用 Editor で main の EditMode テスト（画面側・CI では回らない）を全部1回回す（issue #2709）。
+# 失敗があれば issue を立てる（同じ題の issue が開いていればコメントを足す）。STOP・kill で止めたときは回さない。
+#   SKIP_EDITMODE=1 bash tools/overnight-agent.sh    # 回さない
+#   EDITMODE_TIMEOUT=7200 bash tools/overnight-agent.sh  # 待つ上限の秒数
+#
 # 使い方:
 #   bash tools/overnight-agent.sh                    # open issue を消化し尽くすまで並列処理
 #   ISSUE_WORKERS=2 bash tools/overnight-agent.sh    # 並列数を変える（既定 3。1 で従来相当の直列）
@@ -941,13 +946,57 @@ write_summary() {
   } > "$SUMMARY"
 }
 
+# ── 画面側のテスト（EditMode）を main で1回回す（issue #2709） ──
+# CI には Unity のライセンスが無く、ここ以外では回らない。検証用 Editor を長く占有するので、ワーカーが全部終わってから回す。
+SKIP_EDITMODE="${SKIP_EDITMODE:-}"
+EDITMODE_TIMEOUT="${EDITMODE_TIMEOUT:-7200}"
+EDITMODE_ISSUE_TITLE="夜間: main の画面側のテスト（EditMode）が失敗している"
+run_editmode_on_main() {
+  [ -n "$SKIP_EDITMODE" ] && return
+  [ -d "$VERIFY_DIR" ] || return
+  NOTE_TARGET="$SYS_NOTES"
+  local log="$LOG_DIR/editmode.log" out="$LOG_DIR/editmode" rc line existing body
+  git -C "$REPO_DIR" fetch origin +refs/heads/main:refs/remotes/origin/main -q 2>/dev/null || true
+  if ! VERIFY_DIR="$VERIFY_DIR" bash "$REPO_DIR/tools/verify-checkout.sh" origin/main >>"$log" 2>&1 \
+     || ! VERIFY_DIR="$VERIFY_DIR" python3 "$REPO_DIR/tools/verify-editor.py" refresh --timeout 900 >>"$log" 2>&1; then
+    note "- 🟡 画面側のテストを回せなかった（検証用 Editor を main に切り替えられない。${log}）"
+    return
+  fi
+  VERIFY_DIR="$VERIFY_DIR" python3 "$REPO_DIR/tools/run-editmode-tests.py" --all --timeout "$EDITMODE_TIMEOUT" --out "$out" >>"$log" 2>&1
+  rc=$?
+  line="$(grep '本中 合格' "$log" | tail -1)"
+  case "$rc" in
+    0) note "- 🧪 画面側のテスト: ${line}" ;;
+    1)
+      body="$out/issue.md"
+      { echo "夜間エージェントが main の画面側のテスト（EditMode）を全部回し、失敗がありました。CI では回らないテストです。"; echo
+        cat "$out/result.md"; echo
+        echo "## 完了条件"
+        echo "- [ ] 失敗したテストが合格する: \`python3 tools/run-editmode-tests.py <クラス名>\`"
+        echo "- [ ] 直す所が実装かテストかを書く（テストの期待が古いだけなら、期待を直す）"
+      } > "$body"
+      existing="$(gh issue list --state open --author "$OWNER" --limit 200 --json number,title \
+        --jq "[.[] | select(.title == \"$EDITMODE_ISSUE_TITLE\")][0].number // empty" 2>/dev/null)"
+      if [ -n "$existing" ]; then
+        gh issue comment "$existing" --body-file "$body" >/dev/null 2>&1 || true
+        note "- 🔴 画面側のテスト: ${line} → #${existing} に結果を足した"
+      else
+        gh issue create --title "$EDITMODE_ISSUE_TITLE" --body-file "$body" \
+          --label bug --label area:unity --label ship-blocker >/dev/null 2>&1 \
+          && note "- 🔴 画面側のテスト: ${line} → issue を立てた" \
+          || note "- 🔴 画面側のテスト: ${line}（issue を立てられなかった。${out}/result.md）"
+      fi ;;
+    *) note "- 🟡 画面側のテストを最後まで回せなかった: $(tail -1 "$log")" ;;
+  esac
+}
+
 # ── ラウンドループ: 割当→並列実行→再取得（新着があれば続行） ──
 pids=""
 trap on_main_stop TERM INT HUP
 w=0; while [ "$w" -lt "$ISSUE_WORKERS" ]; do : > "$LOG_DIR/summary-w$w.md"; w=$((w+1)); done
 round=1
 while :; do
-  [ -f "$REPO_DIR/out/overnight/STOP" ] && { rm -f "$REPO_DIR/out/overnight/STOP"; NOTE_TARGET="$SYS_NOTES"; note "- 🛑 STOP ファイル検出。終了。"; break; }
+  [ -f "$REPO_DIR/out/overnight/STOP" ] && { rm -f "$REPO_DIR/out/overnight/STOP"; SKIP_EDITMODE=1; NOTE_TARGET="$SYS_NOTES"; note "- 🛑 STOP ファイル検出。終了。"; break; }
   [ -f "$HALT" ] && { NOTE_TARGET="$SYS_NOTES"; note "- 🛑 HALT（赤 main 検出）。終了。"; break; }
   # 上限に達したら再取得しない。上限で着手しなかった issue は processed に入らないので、
   # 次の再取得で毎回「新着」に見え、何もしないラウンドを延々と回していた（2026-11-24 の夜に約2,100周）。
@@ -996,6 +1045,7 @@ while :; do
   round=$((round + 1))
 done
 
+run_editmode_on_main
 write_summary
 
 # 昼の作業やサブエージェントが残した worktree のうち、PR がマージ済みで変更も使用中のプロセスも無いものを片付ける。

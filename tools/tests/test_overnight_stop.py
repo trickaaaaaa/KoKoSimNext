@@ -17,7 +17,7 @@ FILES = ("overnight-agent.sh", "overnight-lib.sh", "needs-heavy.sh", "prune-work
 GH = r'''#!/bin/bash
 echo "gh $*" >> "$FAKE/calls.log"
 case "$1 $2" in
-  "issue list") printf '1\tfirst\t0\n2\tsecond\t0\n' ;;
+  "issue list") case "$*" in *"--limit 1000"*) printf '1\tfirst\t0\n2\tsecond\t0\n' ;; esac ;;   # 処理対象の一覧だけ
   "issue view") case "$*" in *"--json state"*) echo OPEN ;; esac ;;
   *) ;;
 esac
@@ -156,6 +156,30 @@ class StopTests(unittest.TestCase):
             self.assertEqual(git(self.origin, "show", f"{b}:work.txt"), "half done issue-" + b[len("issue/")])
         with open(os.path.join(self.fake, "prompt-issue-1.txt")) as f:
             self.assertIn(next(b for b in prev if b.startswith("issue/1-")), f.read(), "続きの場所をセッションに伝えていない")
+
+    def test_editmode_failure_on_main_becomes_an_issue(self):
+        """全部の処理が終わった後に画面側のテストを回し、失敗したら issue を立てる（issue #2709）。"""
+        open(os.path.join(self.fake, "QUICK"), "w").close()
+        os.makedirs(os.path.join(self.tmp, "repo-verify"))
+        tools = os.path.join(self.repo, "tools")
+        script(os.path.join(tools, "verify-checkout.sh"), 'echo "checkout $1" >> "$FAKE/calls.log"\n')
+        script(os.path.join(tools, "verify-editor.py"), "\n")
+        script(os.path.join(tools, "run-editmode-tests.py"), """
+import os, sys
+out = sys.argv[sys.argv.index("--out") + 1]
+os.makedirs(out)
+open(os.path.join(out, "result.md"), "w").write("A.X が失敗")
+print("5 本中 合格 4・失敗 1・スキップ 0（9 秒）")
+sys.exit(1)
+""")
+        self.assertEqual(self.start().returncode, 0)
+        main = int(self.read("current.pid"))
+        self.wait_for("終了", lambda: not alive(main))
+        with open(os.path.join(self.fake, "calls.log")) as f:
+            calls = f.read()
+        self.assertIn("checkout origin/main", calls)
+        self.assertEqual(calls.count("gh issue create"), 1)
+        self.assertIn("5 本中 合格 4・失敗 1", self.summary())
 
     def test_work_is_kept_when_the_final_push_fails(self):
         """セッションが途中で終わり、退避の push もできないとき、worktree を消さない。"""
