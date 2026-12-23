@@ -8,6 +8,10 @@
     <IsTestProject>true</IsTestProject>
     <!-- テストプロジェクトでは警告をエラー扱いにしない（アサーション周りの都合） -->
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- 10本並ぶテストがどれも大量に確保するので、既定（ワークステーション）の GC だと片付けのたびに全部が止まり、
+         10コア中6コアぶんしか使えていなかった。サーバー GC はコアごとに持つので止まりが減る（2026-12-23 実測: 757本の組で
+         93秒→72〜80秒。メモリは 0.4GB→1.1GB）。テストの実行だけの設定＝ゲームと Balance CLI には効かない。 -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
   <!-- CI（GitHub Actions）では各テストの所要時間をログに出す（issue #1830）。Heavy シャードが遅くなったとき

@@ -11,7 +11,7 @@ import time
 import unittest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-FILES = ("overnight-agent.sh", "overnight-lib.sh", "needs-heavy.sh", "prune-worktrees.sh",
+FILES = ("overnight-agent.sh", "overnight-lib.sh", "needs-heavy.sh", "prune-worktrees.sh", "run-fast-tests.sh", "test-lock.sh",
          "overnight-prompt.template.md", "overnight-review-prompt.template.md")
 
 GH = r'''#!/bin/bash
