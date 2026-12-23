@@ -4641,6 +4641,14 @@ namespace KokoSim.Unity.Match
         }
 
         // ── 速度・補助 ──
+        // 速度ボタン列の点灯。今の状態（_fastMode と _speed）から毎回決める＝入口（ボタン・自動解除）が増えてもずれない。
+        private void RefreshSpeedButtons()
+        {
+            string on = _fastMode ? "spd-fast"
+                : _speed <= 0.5f ? "spd-05" : _speed <= 1f ? "spd-1" : _speed <= 2f ? "spd-2" : "spd-4";
+            foreach (var sb in _speedButtons) sb.EnableInClassList("chip-btn--on", sb.name == on);
+        }
+
         private void WireSpeed(string name, float speed)
         {
             var b = _root.Q<Button>(name);
@@ -4651,7 +4659,7 @@ namespace KokoSim.Unity.Match
                 _speed = speed;
                 if (speed >= 4f) KokoSim.Unity.Audio.MatchAnnouncer.Stop();   // ×4では場内放送を流さない（issue #919）
                 SetFastMode(false);   // 数値速度を選び直す＝高速試合モードの解除操作を兼ねる（専用の「戻る」ボタンは作らない）
-                foreach (var sb in _speedButtons) sb.EnableInClassList("chip-btn--on", sb == b);
+                RefreshSpeedButtons();
             };
             b.clicked += handler;
             _speedHandlers.Add((b, handler));
@@ -4671,7 +4679,7 @@ namespace KokoSim.Unity.Match
                 // 止まり、結果画面への受け渡し（FinishGameEndHandOff）を起こすものが無くなって詰む。
                 if (_gameOver) return;
                 SetFastMode(true);
-                foreach (var sb in _speedButtons) sb.EnableInClassList("chip-btn--on", sb == b);
+                RefreshSpeedButtons();
             };
             b.clicked += handler;
             _speedHandlers.Add((b, handler));
@@ -4692,6 +4700,7 @@ namespace KokoSim.Unity.Match
         {
             if (_fastMode == on) return;
             _fastMode = on;
+            RefreshSpeedButtons();   // 球数制限の投手交代などボタン以外から解けた場合も点灯を合わせる（issue #2523）
             _fastModeClock = 0;
             HoldDefenseStanceForFastMode(on);   // 守備の構えの札を高速中も効かせる（戻すときは窓を開け直す前に外す）
             if (_fastModeBoard != null) _fastModeBoard.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
