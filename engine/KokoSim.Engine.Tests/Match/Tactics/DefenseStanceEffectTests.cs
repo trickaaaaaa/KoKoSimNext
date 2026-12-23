@@ -213,6 +213,26 @@ public sealed class DefenseStanceEffectTests
         Assert.True(withCard > without, $"内野前進（{withCard}）が普通の守備（{without}）より本塁で刺せていない");
     }
 
+    /// <summary>撮影用の場面（infield-in-home-force-lab）: 同じ遊ゴロで、札を点ければ本塁で封殺・点けなければ本塁へ投げない。</summary>
+    [Fact]
+    public void InfieldInScenario_ThrowsHomeOnlyWithTheCard()
+    {
+        Assert.True(KokoSim.Config.DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet("infield-in-home-force-lab", out var def));
+        Assert.True(ThrowsHomeForTheOut(def, card: true), "内野前進を点けても本塁で刺していない");
+        Assert.False(ThrowsHomeForTheOut(def, card: false), "札が無いのに本塁へ投げている");
+    }
+
+    private static bool ThrowsHomeForTheOut(ScenarioDefinition def, bool card)
+    {
+        var built = ScenarioBuilder.Build(def, Context(), 1UL);
+        var prog = new MatchProgression(built.Away with { Tactics = null }, built.Home with { Tactics = null }, built.Ctx, built.Seed, built.Start);
+        Assert.True(ForcedOutcomes.TryParse(def.Force, out var force));
+        prog.ForceNext(force);
+        while (prog.AdvancePitch() == AdvancePitchResult.Pitch)
+            if (card) prog.SetPitchDefenseOverride(true, null, null, DefenseDepth.In, null);
+        return prog.BuildResult().HomePlayOuts > 0;
+    }
+
     private static int HomeOutsInOnePlateAppearance(ulong seed, ScenarioStart start, DefenseDepth? infield)
     {
         var prog = ScenarioGame(seed, start);

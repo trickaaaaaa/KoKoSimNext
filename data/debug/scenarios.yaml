@@ -776,6 +776,18 @@ scenarios:
     force: StealWildPitch
     seed: 20260703   # 初球が打たれない（盗塁が取り消されない）シード。WildPitchScenarioTests が見張る
 
+  # 「内野前進」の札の確認（issue #2462）。1点で負けが決まる場面ではない＝札を点けなければ本塁へ投げない（DefenseStanceEffectTests が見張る）
+  - id: infield-in-home-force-lab
+    name: 5回表1死満塁の遊ゴロ・内野前進なら本塁で封殺
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 5
+    top: true
+    outs: 1
+    bases: [1, 2, 3]
+    force: LateRelayToFirst
+    seed: 20262462
+
   # 1点で負けが決まる場面の内野ゴロ（issue #2435）。打球は強制発動（遊ゴロ）・本塁のアウト／セーフはシードで選ぶ（RunEndsGameScenarioTests が見張る）
   - id: walkoff-home-throw-out-lab
     name: 9回裏同点・無死満塁の遊ゴロ・本塁で封殺（アウト）

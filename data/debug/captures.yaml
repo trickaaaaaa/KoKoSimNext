@@ -2829,6 +2829,25 @@ captures:
     cards: [run-steal]
     cards_after: 1
 
+  # 「内野前進」の札が本塁の判定まで届いているか（issue #2462）。同じ場面・同じ種で、札あり＝本塁で封殺／札なし＝本塁へ投げない
+  - id: infield-in-home-force-2462
+    name: "5回表1死満塁の遊ゴロ・内野前進の札あり: 本塁へ投げて封殺（issue #2462）"
+    scenario: infield-in-home-force-lab
+    manager: home
+    view: panel
+    attempts: 1
+    cards: [def-infield-in]
+    shots: [release+0.4]
+    video: {from: release-0.6, to: end, fps: 15}
+  - id: infield-in-home-force-nocard-2462
+    name: "5回表1死満塁の遊ゴロ・札なし: 本塁へ投げない（issue #2462）"
+    scenario: infield-in-home-force-lab
+    manager: home
+    view: panel
+    attempts: 1
+    shots: [release+0.4]
+    video: {from: release-0.6, to: end, fps: 15}
+
   # 1点で負けが決まる場面の本塁送球（issue #2435）。遊撃手が二塁でなく本塁へ投げる
   - id: walkoff-home-throw-out-2435
     name: "9回裏同点・無死満塁の遊ゴロ: 本塁へ投げて本塁で封殺（issue #2435）"
