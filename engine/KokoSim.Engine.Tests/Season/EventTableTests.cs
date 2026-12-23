@@ -124,6 +124,37 @@ events:
     }
 
     /// <summary>
+    /// 学年名（一/二/三年生・1〜3年生）を話者名や文に使ってよいイベントの許可リスト（issue #2599）。
+    /// 創部1年目は部員が1年生だけ＝居ない学年の部員を話させたり名指ししたりしてはいけない。
+    /// 許可は、その学年が必ず居る年にしか出ないもの（引退・卒業）と、学年が主題のもの（揉め事・新チームの説明・赴任）だけ。
+    /// </summary>
+    private static readonly string[] GradeNameAllowedIds =
+    {
+        "summer_retirement_prefecture", "summer_retirement_koshien", "summer_retirement_koshien_champion",
+        "graduation", "grade_friction", "tutorial_summer_retirement",
+        "arrival_new_school", "arrival_transfer",
+        // 1年生は創部1年目でも必ず居る・ドラフト会議は3年生の指名者が居る年だけ
+        "principal_talk", "hidden_growth_launch_up", "draft_scene_mixed",
+    };
+
+    [Fact]
+    public void RepositoryTable_GradeNamesOnlyInAllowedEvents()
+    {
+        var gradeName = new System.Text.RegularExpressions.Regex("[一二三123１２３]年生");
+        var offenders = new List<string>();
+        foreach (var e in RepositoryEvents())
+        {
+            if (GradeNameAllowedIds.Contains(e.Id) || e.Id.StartsWith("summer_retirement_", StringComparison.Ordinal)
+                || e.RequiresGraduatingClass) continue;
+            foreach (var v in e.Variants)
+                foreach (var l in v.Lines)
+                    if (gradeName.IsMatch(l.Name ?? "") || gradeName.IsMatch(l.Say ?? ""))
+                        offenders.Add($"{e.Id}: [{l.Name}] {l.Say}");
+        }
+        Assert.True(offenders.Count == 0, "居ない学年を名指しする恐れ:\n" + string.Join("\n", offenders));
+    }
+
+    /// <summary>
     /// 既存イベントが消えていないこと。文言を書き足すつもりでファイルを書き直したときに
     /// 行ごと落ちるのが一番起きやすく（実際に issue #609 の作業中、選択肢イベント2件を落とした）、
     /// <b>抽選プールが変わるので発火の乱数列まで動く</b>＝黙って「いつ何が起きるか」がずれる。
@@ -325,6 +356,51 @@ events:
         var scheduler = new EventScheduler(system, new EventCoefficients { WeeklyFireProbability = 1.0 });
         var rng = new Xoshiro256Random(9);
         for (var w = 0; w < 50; w++) Assert.Empty(scheduler.Week(w, rng));
+    }
+
+    /// <summary>months を付けたイベントは、その暦月の外では抽選に載らず、中では載る（issue #2483）。</summary>
+    [Fact]
+    public void Months_RestrictLotteryToTheGivenCalendarMonths()
+    {
+        var events = EventTableParser.Parse("events:\n  - id: snowy\n    kind: Random\n    months: [12, 1, 2, 3]\n    text: \"雪。\"\n");
+        Assert.Equal(new[] { 12, 1, 2, 3 }, events[0].Months);
+        var cal = new SeasonCalendar();
+        for (var w = 0; w < 50; w++)
+        {
+            var scheduler = new EventScheduler(events, new EventCoefficients { WeeklyFireProbability = 1.0 });
+            var fired = scheduler.Week(w, new Xoshiro256Random(1));
+            var inSeason = events[0].Months!.Contains(cal.DateOf(w).Month);
+            Assert.Equal(inSeason, fired.Count > 0);
+        }
+    }
+
+    [Fact]
+    public void Months_AbsentMeansYearRound_AndBadMonthThrows()
+    {
+        Assert.Null(EventTableParser.Parse("events:\n  - id: x\n    kind: Random\n    text: \"t\"\n")[0].Months);
+        Assert.Throws<FormatException>(() => EventTableParser.Parse("events:\n  - id: x\n    kind: Random\n    months: [13]\n    text: \"t\"\n"));
+    }
+
+    /// <summary>実データ: 雪は12〜3月、テスト週間は5・7・10・12・2月、夏祭りは7・8月の週にしか出ない（issue #2483）。</summary>
+    [Theory]
+    [InlineData("region_snow_indoor", new[] { 12, 1, 2, 3 }, 0)]
+    [InlineData("exam_week_slump", new[] { 5, 7, 10, 12, 2 }, -1)]
+    [InlineData("region_local_festival", new[] { 7, 8 }, 6)]
+    public void RepositoryEvents_FireOnlyInTheirMonths(string id, int[] months, int region)
+    {
+        var ev = RepositoryEvents().Where(e => e.Id == id).ToList();
+        Assert.Single(ev);
+        Assert.Equal(months, ev[0].Months);
+        var cal = new SeasonCalendar();
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var scheduler = new EventScheduler(ev, new EventCoefficients { WeeklyFireProbability = 1.0 });
+            if (region >= 0) scheduler.Region = ev[0].RequiresRegion;
+            var rng = new Xoshiro256Random((ulong)seed);
+            for (var w = 0; w < 100; w++)
+                foreach (var f in scheduler.Week(w % 50, rng))
+                    Assert.Contains(cal.DateOf(w % 50).Month, months);
+        }
     }
 
     /// <summary>

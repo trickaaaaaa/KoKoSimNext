@@ -69,6 +69,26 @@ public sealed class RunEndsGameGrounderTests
     }
 
     [Fact]
+    public void NoOuts_BasesLoaded_InfieldIn_NotWalkOff_HomeSafeKeepsBatterOnFirst()
+    {
+        // issue #2566: サヨナラでない満塁・内野前進で本塁セーフのとき、投げていない一塁で打者がアウトにならない。
+        var rng = new Xoshiro256Random(2566);
+        int safe = 0;
+        for (var i = 0; i < 600; i++)
+        {
+            var r = Play(Grounder(false, DefenseDepth.In, FieldPosition.ThirdBase, -17, 22), outs: 0, rng);
+            var lead = r.Moves.FirstOrDefault(m => m.FromBase == 3);
+            if (lead is null || lead.Out) continue;
+            if (r.Moves.Any(m => m.WildThrowBy is not null)) continue;
+            safe++;
+            Assert.True(r.BatterSafe, "本塁へ投げたのに打者が一塁でアウトになっている");
+            Assert.Equal(0, r.ExtraOuts);
+            Assert.NotNull(r.Bases.First);
+        }
+        Assert.True(safe > 0, "本塁セーフが一度も出ない");
+    }
+
+    [Fact]
     public void NoOuts_FirstAndThird_NeverTakesTheLeadForceInstead()
     {
         var rng = new Xoshiro256Random(24351);

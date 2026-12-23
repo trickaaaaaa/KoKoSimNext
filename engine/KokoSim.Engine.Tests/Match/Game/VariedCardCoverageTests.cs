@@ -18,8 +18,8 @@ public sealed class VariedCardCoverageTests
     private readonly ITestOutputHelper _out;
     public VariedCardCoverageTests(ITestOutputHelper output) => _out = output;
 
-    /// <summary>変わるまで最大この数だけ試合を比べる（指紋は50シードなので、その内側で足りる）。</summary>
-    private const ulong MaxSeeds = 12;
+    /// <summary>変わるまで最大この数だけ試合を比べる（指紋と同じ50シードまで。issue #2479 で当たりが12の外へ動いた）。</summary>
+    private const ulong MaxSeeds = 50;
 
     /// <summary>1試合の中では結果に出ない能力（理由つき）。ここに無い能力が効かなくなったら赤くなる。</summary>
     private static readonly Dictionary<string, string> NotInOneGame = new()

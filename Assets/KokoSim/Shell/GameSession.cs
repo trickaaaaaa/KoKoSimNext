@@ -116,6 +116,12 @@ namespace KokoSim.Unity.Shell
         public int TournamentDay { get; private set; }
 
         /// <summary>
+        /// 週次抽選の種に混ぜる大会内経過日（issue #2503）。大会外は常に0＝大会を抜けたあとに
+        /// <see cref="TournamentDay"/> が残っていても、セーブ→ロード（0に戻る）と同じ抽選になる。
+        /// </summary>
+        public int SeedDay => InTournament ? TournamentDay : 0;
+
+        /// <summary>
         /// 今の大会の開幕日を後ろへずらした日数（issue #2362）。地区予選のあとの県大会は、地区予選の最終日の翌日から
         /// 始まる＝開幕日（4月16日／9月12日）へ戻って見えないように、日付だけをずらす（大会内経過日・日程は触らない）。
         /// 大会ごとに <see cref="EnterTournament"/> で決まり、セーブは大会の進行体と一緒に持つ。
@@ -2170,7 +2176,9 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public void Restore(SaveState s)
         {
-            Year = s.SessionYear;
+            // 大会中でなければ暦の年度を採る（4月に保存した旧セーブは SessionYear が前年のまま・issue #2496）。
+            // 大会中は同じ値なので大会側の決定論は変わらない。GameClock.Restore は先に済んでいる。
+            Year = s.Tournament == null ? GameClock.YearIndex : s.SessionYear;
             Stats = s.Stats;
             Records = s.Records;
             PostingHistory.Restore(

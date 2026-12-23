@@ -36,7 +36,9 @@ public sealed class LeadRunnerForceOnlyPictureTests
                 if (e.Timeline is not { } tl || e.Result != PlateAppearanceResult.InPlayOut || e.OutsThisPa != 1) continue;
                 if (!e.BaseFirstAfter || e.BattedIsFly) continue;
                 // 先の走者が封殺された（Force のアウトのレッグがある）のに、一塁への送球が1本も無い打席
-                var leadForced = tl.Runners.Any(l => l.OutAtEnd && l.Label != "打");
+                // 本塁のタッチアウトで、転送が間に合わず一塁へ投げない絵（issue #2573）は先の走者だけ封殺とは別物＝除く
+                var leadForced = tl.Runners.Any(l => l.OutAtEnd && l.Label != "打"
+                    && !(System.Math.Abs(l.To.X) < 0.5 && System.Math.Abs(l.To.Z) < 0.5));
                 var throwToFirst = tl.Ball.Any(b => b.Kind == BallSegmentKind.Throw && b.ToBase == "first");
                 if (!leadForced || throwToFirst) continue;
                 drawn[i]++;

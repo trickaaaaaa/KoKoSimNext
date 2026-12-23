@@ -51,6 +51,23 @@ public sealed class PriorWeekPitchLookupTests
     }
 
     [Fact]
+    public void BuildFor_WindowIsSevenDaysIncludingToday_SevenDaysAgoNotCounted()
+    {
+        // 当日を含む7日間＝前6日＋当日。ちょうど7日前は数えない・6日前は数える（issue #2488）。
+        var ledger = new TournamentPitchLedger();
+        var ace = MakePitcher(1);
+        var key = PitcherLedgerKey.ForOpponent(7, ace.UniformNumber);
+        foreach (var d in new[] { 9, 11, 12, 14 }) ledger.Record(key, 125, matchDay: d);
+        System.Func<Player, PitcherLedgerKey> keyOf = p => PitcherLedgerKey.ForOpponent(7, p.UniformNumber);
+
+        var final16 = PriorWeekPitchLookup.BuildFor(new[] { ace }, keyOf, ledger, matchDay: 16, Window);
+        Assert.Equal(375, final16[ace]);   // 9日目（ちょうど7日前）は除外
+
+        var day15 = PriorWeekPitchLookup.BuildFor(new[] { ace }, keyOf, ledger, matchDay: 15, Window);
+        Assert.Equal(500, day15[ace]);     // 9日目は6日前＝数える
+    }
+
+    [Fact]
     public void BuildFor_UnusedPitcher_IsAbsentFromMap()
     {
         // 未登板の投手はキーを持たない＝辞書に載せない（GameEngine 側は「持ち越し0」として扱う）。

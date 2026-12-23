@@ -100,20 +100,26 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(weakSmall.Overall, weakBig.Overall, 1e-9, "弱小が県で変わった");
         }
 
-        /// <summary>北海道は夏が南北2区画＝県全体（大）でなく区画の校数（中）で才能中心が決まる（issue #2365）。</summary>
+        /// <summary>北海道は南北とも「中」に固定（北78・南131校でも南が大にならない・issue #2601）。</summary>
         [Test]
-        public void Hokkaido_IsSizedByTheSummerRegion()
+        public void Hokkaido_IsMediumInBothRegions()
         {
             const int Hokkaido = 0;
-            SaveGameIO.StartNewSchool("舞鶴", Hokkaido, KokoSim.Engine.Nation.SummerRegions.NewGameDistrictId(Hokkaido, 0), Seed, StartStrength.Strong);
-            var hokkaido = TeamOverall.Of(RosterService.Active);
-            var field = StartStrengths.SummerFieldSize(NationService.Nation, Hokkaido,
-                KokoSim.Engine.Nation.SummerRegions.NewGameDistrictId(Hokkaido, 0));
             var c = new StartStrengthCoefficients();
-            Assert.AreEqual(PrefectureSize.Medium, StartStrengths.SizeOf(field, c), $"北北海道の出場校数 {field}");
+            var overall = new double[2];
+            for (var split = 0; split < 2; split++)
+            {
+                var district = KokoSim.Engine.Nation.SummerRegions.NewGameDistrictId(Hokkaido, split);
+                SaveGameIO.StartNewSchool("舞鶴", Hokkaido, district, Seed, StartStrength.Strong);
+                overall[split] = TeamOverall.Of(RosterService.Active);
+                Assert.AreEqual(PrefectureSize.Medium, StartStrengths.SizeFor(NationService.Nation, Hokkaido, district, c), $"区画{split}");
+            }
+            Assert.AreEqual(78, StartStrengths.SummerFieldSize(NationService.Nation, Hokkaido, KokoSim.Engine.Nation.SummerRegions.NewGameDistrictId(Hokkaido, 0)));
+            Assert.AreEqual(131, StartStrengths.SummerFieldSize(NationService.Nation, Hokkaido, KokoSim.Engine.Nation.SummerRegions.NewGameDistrictId(Hokkaido, 1)));
+            Assert.AreEqual(overall[0], overall[1], 1e-9, "南北で部員の強さが違う");
 
             SaveGameIO.StartNewSchool("舞鶴", 13, null, Seed, StartStrength.Strong);
-            Assert.Less(hokkaido, TeamOverall.Of(RosterService.Active), "北海道（中）が神奈川（大）より強い");
+            Assert.Less(overall[0], TeamOverall.Of(RosterService.Active), "北海道（中）が神奈川（大）より強い");
         }
 
         [Test]

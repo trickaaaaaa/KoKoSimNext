@@ -232,6 +232,21 @@ public sealed class MatchProgression
     public int PendingPitchIndex { get; private set; }
 
     /// <summary>
+    /// HUD の球数に足す「いまの打席で既に投げた球数」（issue #2468）。<see cref="PendingPitchIndex"/> は決定列の鍵
+    /// （AtStep, PitchIndex）で未決着のまま半回が終わると次の打席へ持ち越す（再生が同じ数え方）ので、表示には使わない。
+    /// 窓で止まっている間は窓の球番号（<see cref="LiveAtBat.PitchNumberInPa"/> − 1）で頭打ちにし、試合が終わったら0
+    /// （終了後の球数は <see cref="TeamState"/> の集計が持つ）。観測のみ。
+    /// </summary>
+    private int LivePendingPitches
+    {
+        get
+        {
+            if (IsFinished || _p.LiveAtBat is not { } at) return 0;
+            return Math.Max(0, Math.Min(PendingPitchIndex, at.PitchNumberInPa - 1));
+        }
+    }
+
+    /// <summary>
     /// いま采配窓（<see cref="GameStepKind.Pitch"/>）で止まっているか＝<see cref="AdvancePitch"/> が
     /// <see cref="AdvancePitchResult.Pitch"/> を返した直後で、まだ次の進行（<see cref="Advance"/>／<see cref="AdvancePitch"/>／
     /// <see cref="SeekTo"/>）を呼んでいない間だけ true。窓で止まっている進行体へ <see cref="AdvancePitch"/> を呼ぶと
@@ -394,11 +409,12 @@ public sealed class MatchProgression
         var line = team.TodayPitchingOf(player);
         var liveAtBat = _p.LiveAtBat;
         var defending = liveAtBat is not null && liveAtBat.IsTop != teamIsAway;
-        if (!defending || PendingPitchIndex <= 0 || player is null || !player.Equals(team.CurrentPitcher)) return line;
+        var shown = LivePendingPitches;
+        if (!defending || shown <= 0 || player is null || !player.Equals(team.CurrentPitcher)) return line;
         return line is null
-            ? new PitchingLine(player.Name, 0, 0, 0, 0, 0, 0, PendingPitchIndex, player.SourceId,
+            ? new PitchingLine(player.Name, 0, 0, 0, 0, 0, 0, shown, player.SourceId,
                 UniformNumber: player.UniformNumber)
-            : line with { Pitches = line.Pitches + PendingPitchIndex };
+            : line with { Pitches = line.Pitches + shown };
     }
 
     /// <summary>代打: 次打者を控え sub に代える。控えに sub が居なければ false。</summary>
@@ -965,11 +981,11 @@ public sealed class MatchProgression
         var awayIsDefending = liveAtBat is not null && !liveAtBat.IsTop;
         var homeIsDefending = liveAtBat is not null && liveAtBat.IsTop;
         var away = new LiveTeamSnapshot(_p.Away.LiveLineup(),
-            _p.Away.LivePitcherLine(awayIsDefending ? PendingPitchIndex : 0),
+            _p.Away.LivePitcherLine(awayIsDefending ? LivePendingPitches : 0),
             _p.Away.LiveReserves(), _p.Away.LiveReservePitchers(),
             _p.Away.OffenseCalmPa > 0, _p.Away.DefenseCalmPa > 0, _p.Away.PitcherRattled);
         var home = new LiveTeamSnapshot(_p.Home.LiveLineup(),
-            _p.Home.LivePitcherLine(homeIsDefending ? PendingPitchIndex : 0),
+            _p.Home.LivePitcherLine(homeIsDefending ? LivePendingPitches : 0),
             _p.Home.LiveReserves(), _p.Home.LiveReservePitchers(),
             _p.Home.OffenseCalmPa > 0, _p.Home.DefenseCalmPa > 0, _p.Home.PitcherRattled);
         // 攻撃側・打順は投球窓（LiveAtBat）を優先する。Current は「直前に確定した打席」なので、表の3アウト直後に

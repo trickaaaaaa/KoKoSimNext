@@ -54,7 +54,7 @@ namespace KokoSim.Unity.Home
 
                 var next = GameClock.NextTournament;
                 Debug.Log($"[CD] week={GameClock.Week} kind={next.Kind} left={next.WeeksLeft} "
-                          + $"label={SeasonClock.CountdownLabel(next.Kind)}");
+                          + $"label={SeasonClock.CountdownLabel(next.Kind, GameClock.SenbatsuOpeningPending)}");
 
                 var home = Open("HomeDashboard");
                 if (home == null) { Debug.LogError("[CD] HomeDashboard が見つからない"); yield break; }

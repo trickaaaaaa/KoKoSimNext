@@ -718,7 +718,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         internal static IRandomSource Rng(ulong purpose = 0)
         {
-            var day = GameSession.Current.TournamentDay;
+            var day = GameSession.Current.SeedDay;
             var key = EventStream ^ purpose ^ ((ulong)day << 40) ^ (ulong)(GameClock.YearIndex * 100 + GameClock.Week);
             return new Xoshiro256Random(GameSeed.Master ^ key);
         }

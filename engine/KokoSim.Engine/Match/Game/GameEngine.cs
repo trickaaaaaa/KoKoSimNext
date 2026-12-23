@@ -1389,6 +1389,8 @@ public static class GameEngine
                 // 盗塁の再生データ（issue #485）: 盗塁企図が「実際の走塁勝負」で解決した球にだけ載る観測。
                 // CaptureTimelines が真のときだけ組む＝統計シム・裏試合はゼロコスト・乱数消費ゼロ（BuildBattedBall と同作法）。
                 Timeline.Playback.PlaybackPlay? stealPlay = null;
+                // 盗塁・エンドラン・スクイズ挟殺の絵に、動かない走者も塁に立たせる（issue #2571）。塁が動く前の控え。
+                var pitchRunnersBefore = new Timeline.TimelineBuilder.RunnersOnBase(bases.First, bases.Second, bases.Third);
 
                 // issue #626: 盗塁が無効になる球（ファウル＝ボールデッド／打球＝打球優先）のための控え。
                 // 盗塁は実球より前に完全解決する構造で、その球が無効だったと判るのは投げた後になる。
@@ -1550,7 +1552,8 @@ public static class GameEngine
                             Timeline.TimelineBuilder.BuildSteal(
                                 secondStealer, defense.Catcher, steal.Result,
                                 paBaserunning, ctx.Field, StealTarget.Second, pitchout, stealStart, doubleScorer,
-                                steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter, quickOffset));
+                                steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter, quickOffset,
+                                before: pitchRunnersBefore));
 
                     // 3アウト目の盗塁死でもこの球は投げる（issue #779）。成否はこの球の結果で決まる（下）。
                     if (outs >= 3) runnerOutEndsHalf = true;
@@ -1621,7 +1624,7 @@ public static class GameEngine
                                 thirdStealer, defense.Catcher, steal.Result,
                                 paBaserunning, ctx.Field, StealTarget.Third, pitchout, thirdStart,
                                 doubleStealScorer: null, steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter,
-                                thirdQuickOffset, stealTrailer));
+                                thirdQuickOffset, stealTrailer, pitchRunnersBefore));
                     if (outs >= 3) runnerOutEndsHalf = true;   // issue #779: この球は投げる
                 }
                 // 単独の本盗は採用しない（issue #788・2026-11-08 監督決定）＝三塁のみ在塁では StealTargets が null を返し、
@@ -1921,7 +1924,10 @@ public static class GameEngine
                                 caughtRunner, defense.Catcher, hrResult,
                                 paBaserunning, ctx.Field, hrTarget, pitchout: false, StartType.Contact,
                                 doubleStealScorer: null, hrTimes.RunnerSeconds, hrTimes.DefenseSeconds,
-                                throwScatter: null, hrQuickOffset));
+                                throwScatter: null, hrQuickOffset,
+                                // 一・二塁のエンドランは一塁走者も二塁へ進む（三塁へ投げた＝送球されない）。その進塁レッグも描く。
+                                trailingRunner: hrTarget == StealTarget.Third ? pitchRunnersBefore.First : null,
+                                before: pitchRunnersBefore));
                     }
 
                     if (outs >= 3) runnerOutEndsHalf = true;   // 観測を出してから半回を終える（issue #779）
@@ -1949,7 +1955,7 @@ public static class GameEngine
                         squeezeRundownPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
                             Timeline.TimelineBuilder.BuildSqueezeRundown(
                                 rundownRunner, defense.Catcher, waste: session.LastPitchKind == AtBat.PitchKind.Ball,
-                                paBaserunning, ctx.Field));
+                                paBaserunning, ctx.Field, pitchRunnersBefore));
                     }
                     squeezeEndsHalf = outs >= 3;
                 }
@@ -2272,7 +2278,7 @@ public static class GameEngine
                     : null;
                 buntTimeline = WithThrowScatter(buntTimeline,
                     res.BuntThrowScatter is { } buntThrow
-                        ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(BuntThrowBase(buntOutcome), buntThrow) }
+                        ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(BuntThrowBase(buntOutcome, res.BuntFielding), buntThrow) }
                         : System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(),
                     defense, ctx, rng, (ulong)log.Count * 16 + 5);
                 // 抜けた封殺の送球の絵（issue #2327 A4）: 受け手が捕り損ねて後ろへ抜ける区間と「エラー」。表示専用・乱数不使用。
@@ -2371,7 +2377,7 @@ public static class GameEngine
                     : null;
                 sqTimeline = WithThrowScatter(sqTimeline,
                     sq.BuntThrowScatter is { } sqThrow
-                        ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(sq.ThrewHome ? 4 : BuntThrowBase(sq.Bunt), sqThrow) }
+                        ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(sq.ThrewHome ? 4 : BuntThrowBase(sq.Bunt, sq.BuntFielding), sqThrow) }
                         : System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(),
                     defense, ctx, rng, (ulong)log.Count * 16 + 4);
                 ledger.Apply(BuntEvent(res.Result), batter, 1, bases, sqScorers, ResponsibleFor, BatterOuts(bases, batter));
@@ -2599,7 +2605,7 @@ public static class GameEngine
             // 経路が無ければ逸れた球を拾い直す絵のまま。差し替える経路があれば一塁へ正着する普通の送球を土台にする。
             if (res.TimelineWithoutRecoveredThrow is { } plainFirstThrow
                 && (batterSafeOnFc || runnerMoves.Any(m => m.Out || m.SelfForceDoublePlayLead || m.FirstBaseSelfForceTag
-                                                           || m.ForceOnly || m.HomeForceRelay)))
+                                                           || m.ForceOnly || m.HomeForceRelay || m.HomeRelaySkipped)))
                 timeline = plainFirstThrow;
             if (timeline is not null)
             {
@@ -2780,16 +2786,20 @@ public static class GameEngine
                     if (outAtHome is { } o)
                     {
                         timeline = Match.Timeline.TimelineBuilder.AppendBackHomeThrows(
-                            timeline, bhPlay, ctx.Field, o.T1, runnerOut: true, paBaserunning);
+                            timeline, bhPlay, ctx.Field, o.T1, runnerOut: true, paBaserunning,
+                            forceAtHome: runnerMoves.Any(m => m.ToBase == 4 && m.Out && m.Force));
                         homeThrowAdded = true;
                         // 本封→一封（issue #741）: 本塁封殺のあと捕手が一塁へ転送した。打者の生死は判定どおり。
-                        if (runnerMoves.Any(m => m.HomeForceRelay))
+                        if (runnerMoves.Any(m => m.HomeForceRelay || m.HomeRelaySkipped))
                         {
                             var batterArrive = timeline.Duration;
                             foreach (var leg in timeline.Runners)
                                 if (leg.Label == "打") { batterArrive = leg.T1; break; }
+                            // タッチで刺したとき（Force でない）は、走者が着いてから転送する／間に合わない見込みなら投げない（issue #2573）。
+                            var relayMove = runnerMoves.First(m => m.HomeForceRelay || m.HomeRelaySkipped);
                             timeline = Match.Timeline.TimelineBuilder.AppendHomeForceRelay(
-                                timeline, ctx.Field, batterArrive, batterOut: !batterSafeOnFc, paBaserunning);
+                                timeline, ctx.Field, batterArrive, batterOut: !batterSafeOnFc, paBaserunning,
+                                runnerArriveAnchor: relayMove.Force ? null : o.T1, throwToFirst: !relayMove.HomeRelaySkipped);
                         }
                     }
                     else if (safeAtHome is { } fcHome && batterSafeOnFc && res.Result == PlateAppearanceResult.InPlayOut
@@ -3415,7 +3425,9 @@ public static class GameEngine
     }
 
     /// <summary>バント処理の送球の行き先（塁番号）。結果から決まる（封殺の塁／それ以外は一塁）。</summary>
-    private static int BuntThrowBase(BuntResult bunt) => bunt.ForceBase() is var b and > 0 ? b : 1;
+    private static int BuntThrowBase(BuntResult bunt, BuntResolver.BuntFielding? fielding = null)
+        => bunt.ForceBase() is var b and > 0 ? b
+            : bunt == BuntResult.InfieldHit && fielding is { ForceAttemptBase: > 0 } f ? f.ForceAttemptBase : 1;
 
     /// <summary>
     /// 成績画面の物理データ（設計書06 §3.2b）: 打球の初速・角度・本塁打の飛距離と、投げた球の球速を控える。

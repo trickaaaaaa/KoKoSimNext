@@ -202,6 +202,28 @@ public static class AiTeamBuilder
             bench.Add(snapped);
         }
 
+        // 大会の登録（issue #2455）: 背番号は大会の登録で決まり大会中は動かない。温存日の選抜で番号を
+        // 振り直さず、「エースが先発する日」の選抜（＝登録）の番号を選手ごとにそのまま使う。
+        // 二刀流の選手が先発するときも登録の番号（2〜9）のまま投げる。登録は同じロスターなら
+        // 常に同じ純関数（乱数なし）＝大会中は不変。登録に居ない選手（温存日だけ控えに上がる者）は、
+        // 当日出ていない登録者の空き番号を若い順に借りる。
+        if (restAce)
+        {
+            var registered = StrengthTeamFactory.AllPlayers(BuildFrom(active, school, yearIndex, deps))
+                .ToDictionary(p => p.SourceId, p => p.UniformNumber);
+            var today = order.Concat(bullpen).Concat(bench).ToList();
+            var used = new HashSet<int>(today.Where(p => registered.ContainsKey(p.SourceId)).Select(p => registered[p.SourceId]));
+            var free = new Queue<int>(Enumerable.Range(1, AiUniformNumbers.BenchSize).Where(n => !used.Contains(n)));
+            Player Reg(Player p)
+                => p with { UniformNumber = registered.TryGetValue(p.SourceId, out var n) ? n : free.Dequeue() };
+            // 登録者を先に確定させてから未登録者へ空き番号を配る（呼び出し順に依らず決定論）。
+            var renumbered = today.Where(p => registered.ContainsKey(p.SourceId)).Concat(today.Where(p => !registered.ContainsKey(p.SourceId)))
+                .ToDictionary(p => p.SourceId, Reg);
+            order = order.Select(p => renumbered[p.SourceId]).ToList();
+            bullpen = bullpen.Select(p => renumbered[p.SourceId]).ToList();
+            bench = bench.Select(p => renumbered[p.SourceId]).ToList();
+        }
+
         var team = new Team
         {
             Name = school.Name,

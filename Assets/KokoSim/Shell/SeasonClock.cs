@@ -38,13 +38,14 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>
-        /// 次の公式戦のカウントダウン見出し（issue #582）。夏＝地方予選なので「夏予選まで」、
+        /// 次の公式戦のカウントダウン見出し（issue #582）。<paramref name="announced"/>＝センバツの選考発表が済み自校が選ばれた
+        /// 開幕待ち（issue #2502）。発表前は当落を漏らさないため「選考発表まで」のまま。夏＝地方予選なので「夏予選まで」、
         /// 秋＝秋季県大会は予選ではなく本大会なので「秋大会まで」。文言もここが単一ソース。
         /// </summary>
-        public static string CountdownLabel(TournamentKind kind) => kind switch
+        public static string CountdownLabel(TournamentKind kind, bool announced = false) => kind switch
         {
             TournamentKind.Summer => "夏予選まで",
-            TournamentKind.SenbatsuKoshien => KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "選考発表まで",
+            TournamentKind.SenbatsuKoshien => KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + (announced ? "まで" : "選考発表まで"),
             TournamentKind.Regional => "地区大会まで",
             TournamentKind.Jingu => KokoSim.Engine.Season.DisplayNames.Current.JinguShort + "まで",
             TournamentKind.Spring or TournamentKind.SpringDistrict => "春季大会まで",
@@ -56,10 +57,10 @@ namespace KokoSim.Unity.Shell
         /// ホームの主役のカードの見出し（「夏の大会まで」）。季節だけで呼ぶ＝夏予選・夏の甲子園は「夏」、
         /// センバツは「春」、秋季大会・地区大会・神宮は「秋」。
         /// </summary>
-        public static string SeasonCountdownLabel(TournamentKind kind) => kind switch
+        public static string SeasonCountdownLabel(TournamentKind kind, bool announced = false) => kind switch
         {
             TournamentKind.Summer or TournamentKind.SummerKoshien => "夏の大会まで",
-            TournamentKind.SenbatsuKoshien => KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "選考発表まで",
+            TournamentKind.SenbatsuKoshien => KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + (announced ? "まで" : "選考発表まで"),
             TournamentKind.Spring or TournamentKind.SpringDistrict or TournamentKind.SpringRegional => "春の大会まで",
             _ => "秋の大会まで",
         };
@@ -68,7 +69,7 @@ namespace KokoSim.Unity.Shell
         /// 次の大会の呼び名（年なし・ホームの主役のカード用）。県の大会は「呼び名（県名＋大会）」
         /// （例「夏予選（秋田大会）」「秋季大会（秋田大会）」）、全国・地区の大会は呼び名だけ。
         /// </summary>
-        public static string UpcomingTournamentName(TournamentKind kind, int prefectureId)
+        public static string UpcomingTournamentName(TournamentKind kind, int prefectureId, bool announced = false)
         {
             var names = KokoSim.Engine.Season.DisplayNames.Current;
             var pref = "（" + PrefectureNames.ShortOf(prefectureId) + "大会）";
@@ -76,7 +77,7 @@ namespace KokoSim.Unity.Shell
             {
                 TournamentKind.Summer => "夏予選" + pref,
                 TournamentKind.SummerKoshien => "夏の" + names.Koshien,
-                TournamentKind.SenbatsuKoshien => names.Senbatsu + "選考発表",
+                TournamentKind.SenbatsuKoshien => announced ? names.Senbatsu : names.Senbatsu + "選考発表",
                 TournamentKind.Regional => "地区大会",
                 TournamentKind.Jingu => names.JinguShort,
                 TournamentKind.Spring or TournamentKind.SpringDistrict => "春季大会" + pref,

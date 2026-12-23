@@ -59,8 +59,11 @@ public static class BuntResolver
     /// レースへそのまま渡せる形）。</param>
     /// <param name="LaunchSpeedMps">転がり始めの初速[m/s]（観測・テスト用）。</param>
     /// <param name="LaunchBearingDeg">方位[deg]（+X=一塁側/−X=三塁側。観測・テスト用）。</param>
+    /// <param name="ForceAttemptBase">封殺を狙って失敗した（走者がセーフ＝結果は <see cref="BuntResult.InfieldHit"/>）ときの狙った塁（2・3・4）。
+    /// 狙っていない・封殺が成立した・一塁の勝負なら 0（issue #2570。絵は一塁ではなくこの塁への送球とセーフを描く）。</param>
     public readonly record struct BuntFielding(
-        FieldPosition Fielder, HomePlaySituation Situation, double LaunchSpeedMps, double LaunchBearingDeg);
+        FieldPosition Fielder, HomePlaySituation Situation, double LaunchSpeedMps, double LaunchBearingDeg,
+        int ForceAttemptBase = 0);
 
     /// <summary>投手の反応球速がバント基準を超えた分[km/h]（速いほど大きい。0が下限）。
     /// 成功率・空振り率・小フライ率が共有する。</summary>
@@ -426,7 +429,13 @@ public static class BuntResolver
                     BuntResult.ForceOutAtHome => BuntResult.WildForceAtHome,
                     _ => BuntResult.WildForceAtSecond,
                 };
-            return forceSafe ? BuntResult.InfieldHit : bestResult;
+            if (forceSafe)
+            {
+                // 封殺を狙って失敗: 結果（安打）は変えず、狙った塁を絵へ渡す（issue #2570。乱数を足さない）。
+                fielding = rolled with { ForceAttemptBase = bestResult.ForceBase() };
+                return BuntResult.InfieldHit;
+            }
+            return bestResult;
         }
 
         // 犠打・セーフティ共通の内野安打判定（時間軸）。セーフティは構え遅延が小さく生きやすい。
