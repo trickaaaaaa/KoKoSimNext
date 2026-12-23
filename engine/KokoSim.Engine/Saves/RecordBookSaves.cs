@@ -28,6 +28,8 @@ internal static class RecordBookSaves
                 .Add("lastSpring", r.LastSpringYear is int lp ? JsonValue.Of(lp) : JsonNull.Instance)
                 .Add("summerLabel", r.SummerAppearanceLabel)
                 .Add("springLabel", r.SpringAppearanceLabel)
+                .Add("summerStreak", r.SummerStreak)
+                .Add("springStreak", r.SpringStreak)
                 .Add("kw", r.KoshienWins)
                 .Add("kl", r.KoshienLosses)
                 .Add("best", EnumJson.Write(r.BestResult)));
@@ -50,6 +52,12 @@ internal static class RecordBookSaves
             r.LastSpringYear = o.IsNull("lastSpring") ? (int?)null : o.Int("lastSpring");
             r.SummerAppearanceLabel = o.Str("summerLabel")!;
             r.SpringAppearanceLabel = o.Str("springLabel")!;
+            r.SummerStreak = o.Has("summerStreak")
+                ? o.Int("summerStreak")
+                : SchoolRecord.StreakFromLegacy(r.SummerAppearances, r.SummerAppearanceLabel);
+            r.SpringStreak = o.Has("springStreak")
+                ? o.Int("springStreak")
+                : SchoolRecord.StreakFromLegacy(r.SpringAppearances, r.SpringAppearanceLabel);
             r.KoshienWins = o.Int("kw");
             r.KoshienLosses = o.Int("kl");
             r.BestResult = EnumJson.Read<BestResult>(o.Str("best"));

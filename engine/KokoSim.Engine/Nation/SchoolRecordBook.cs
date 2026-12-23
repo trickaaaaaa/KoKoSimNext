@@ -16,7 +16,7 @@ public enum KoshienKind { Summer, Spring }
 /// </summary>
 public static class AppearanceLabel
 {
-    public static string For(int priorAppearances, int? priorLastYear, int calendarYear)
+    public static string For(int priorAppearances, int? priorLastYear, int calendarYear, int priorStreak = 1)
     {
         if (priorAppearances <= 0 || priorLastYear is null) return "初出場";
 
@@ -25,7 +25,7 @@ public static class AppearanceLabel
         // 同じ年に2度積まれた（＝記録の取り違え）ときに「0年ぶり」「-1年ぶり」を印字しない。
         // 何回目かは分かるのでそこだけ出す＝画面に明らかな嘘を出さない。
         if (gap <= 0) return $"{count}回目";
-        if (gap == 1) return $"2年連続{count}回目";
+        if (gap == 1) return $"{System.Math.Max(priorStreak, 1) + 1}年連続{count}回目";
         return $"{gap}年ぶり{count}回目";
     }
 }
@@ -46,6 +46,22 @@ public sealed class SchoolRecord
     /// <summary>直近出場の<b>暦年</b>（実開催の年・2027 など。年度 YearIndex ではない）。null＝未出場。</summary>
     public int? LastSummerYear { get; internal set; }
     public int? LastSpringYear { get; internal set; }
+
+    /// <summary>直近出場時点での連続出場年数（夏・春それぞれ。間が空けば1に戻る・未出場は0・issue #2490）。</summary>
+    public int SummerStreak { get; internal set; }
+    public int SpringStreak { get; internal set; }
+
+    /// <summary>
+    /// キーの無い古いセーブ用に、連続年数をラベルから復元する（「N年連続…」ならN・それ以外の出場ありは1。
+    /// それより前の連続は分からない）。
+    /// </summary>
+    internal static int StreakFromLegacy(int appearances, string label)
+    {
+        if (appearances <= 0) return 0;
+        var i = label.IndexOf("年連続", System.StringComparison.Ordinal);
+        if (i > 0 && int.TryParse(label.Substring(0, i), out var n) && n >= 2) return n;
+        return 1;
+    }
 
     /// <summary>直近出場時点の「何年ぶり何回目」表示（初出場含む）。未出場は空文字。</summary>
     public string SummerAppearanceLabel { get; internal set; } = "";
@@ -130,13 +146,15 @@ public sealed class SchoolRecordBook
         var r = For(schoolId);
         if (kind == KoshienKind.Summer)
         {
-            r.SummerAppearanceLabel = AppearanceLabel.For(r.SummerAppearances, r.LastSummerYear, calendarYear);
+            r.SummerAppearanceLabel = AppearanceLabel.For(r.SummerAppearances, r.LastSummerYear, calendarYear, r.SummerStreak);
+            r.SummerStreak = r.LastSummerYear is int ps && calendarYear - ps == 1 ? r.SummerStreak + 1 : 1;
             r.SummerAppearances++;
             r.LastSummerYear = calendarYear;
         }
         else
         {
-            r.SpringAppearanceLabel = AppearanceLabel.For(r.SpringAppearances, r.LastSpringYear, calendarYear);
+            r.SpringAppearanceLabel = AppearanceLabel.For(r.SpringAppearances, r.LastSpringYear, calendarYear, r.SpringStreak);
+            r.SpringStreak = r.LastSpringYear is int pp && calendarYear - pp == 1 ? r.SpringStreak + 1 : 1;
             r.SpringAppearances++;
             r.LastSpringYear = calendarYear;
         }
