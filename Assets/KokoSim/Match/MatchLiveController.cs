@@ -926,6 +926,7 @@ namespace KokoSim.Unity.Match
             _gameOver = false;
             _stage = LiveStage.Idle;
             _paused = false;
+            _pauseQueued = false;        // タイムの予約も次の試合へ持ち越さない（issue #2522）
             _forcedSubPause = false;     // 強制交代パネルを開いたまま離れても次の試合へ持ち越さない
             _timeoutSentThisPause = false;
             _autoStarted = false;
@@ -4732,6 +4733,7 @@ namespace KokoSim.Unity.Match
             if (_fastMode == on) return;
             _fastMode = on;
             _fastModeClock = 0;
+            if (on) _pauseQueued = false;   // 予約したタイムは高速へ入った時点で捨てる（戻したときに勝手に開くのを防ぐ・issue #2522）
             HoldDefenseStanceForFastMode(on);   // 守備の構えの札を高速中も効かせる（戻すときは窓を開け直す前に外す）
             if (_fastModeBoard != null) _fastModeBoard.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             // 半イニング単位で進む間は「今の打席」が無い＝カウントと塁の走者は出さない（入る前の値が残って見えるため。issue #2416）。
