@@ -562,6 +562,21 @@ namespace KokoSim.Unity.Home
         ///
         /// <para>提示を見逃してもフィードには必ず残す（後から何が起きたか追える）。</para>
         /// </summary>
+        /// <summary>
+        /// 大会の後始末で1週に入る（issue #2495）。時計を進め、入った週の固定イベント（卒業式・夏合宿など）だけを積む。
+        /// 夏合宿を出さない年は、入った合宿週の結束の上乗せも取り戻し、見送り扱いにして費用・倍率を無くす。
+        /// </summary>
+        private void EnterWrapUpWeek(bool skipSummerCamp)
+        {
+            KokoSim.Unity.Shell.GameClock.Advance();
+            if (skipSummerCamp && KokoSim.Unity.Shell.GameClock.Week == new KokoSim.Engine.Season.SeasonCalendar().SummerCampWeek)
+                GameSession.Current.DecideCamp(winter: false, attend: false);
+            var items = new List<FeedItem>();
+            foreach (var text in KokoSim.Unity.Shell.EventService.RunFixedWeek(skipSummerCamp))
+                items.Add(new FeedItem { When = "今週", Text = text, Kind = FeedKind.Normal, Tag = "情報" });
+            if (items.Count > 0) PushFeed(items);
+        }
+
         private void RunEventWeek()
         {
             var items = new List<FeedItem>();
@@ -1401,14 +1416,17 @@ namespace KokoSim.Unity.Home
                 var baseline = w.IsRegionalPlayoff ? 0 : KokoSim.Engine.Season.TournamentDate.BaselineClockWeeks(w.TournamentDay);
                 using (KokoSim.Unity.Shell.WrapUpTimings.Measure("0 後始末の週送り（練習・怪我・GameClock.Advance）"))
                 {
-                    if (baseline > 0) KokoSim.Unity.Shell.GameClock.Advance(baseline);
+                    // 甲子園に出た年（県大会優勝で向かう年を含む）は夏合宿なし（issue #2495・オーナー決定）。
+                    var skipSummerCamp = w.Kind == KokoSim.Engine.Season.TournamentKind.SummerKoshien
+                        || (w.Kind == KokoSim.Engine.Season.TournamentKind.Summer && w.IsChampion);
+                    for (var i = 0; i < baseline; i++) EnterWrapUpWeek(skipSummerCamp);
                     for (var i = baseline; i < weeks; i++)
                     {
                         KokoSim.Unity.Shell.EventService.BeginWeek();   // 1週ごとに数え直す（issue #2505）
                         RunPracticeWeek(1.0);
                         RunInjuryWeek();
                         RunTournamentWeekTail();
-                        KokoSim.Unity.Shell.GameClock.Advance();
+                        EnterWrapUpWeek(skipSummerCamp);
                     }
                 }
                 RunDraftResultFeed();   // 後始末の週送りで指名が確定した年は通知フィードへ（issue #1731）
