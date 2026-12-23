@@ -95,15 +95,21 @@ public static class TournamentDate
 
     /// <summary>
     /// 大会明けの時計送りの下限＝従来の数え方（最終日が入る週までの切り捨て・最低1週）。
-    /// 大会中も7日ごとに練習1週ぶんが当たるので、この週数は大会中の練習週数と揃っている。
+    /// <b>大会中に練習が当たった週数ではない</b>＝1〜6日で終わった大会では練習が1回も当たらないのに1を返す（issue #2504）。
+    /// 練習済みの週数は <see cref="PracticedWeeksDuringTournament"/>。
     /// </summary>
     public static int BaselineClockWeeks(int tournamentDay) => Math.Max(1, tournamentDay / 7);
 
     /// <summary>
-    /// 大会中に実際に練習が当たった週数（7日ごとに1回＝<c>TournamentDay % 7 == 0</c> の日）。
+    /// 大会のこの日（大会内経過日・初日は0）に練習1週ぶんが当たるか（7日ごとに1回）。日送り（GameSession.AdvanceDay）が使う。
+    /// </summary>
+    public static bool IsPracticeDay(int tournamentDay) => tournamentDay > 0 && tournamentDay % 7 == 0;
+
+    /// <summary>
+    /// 大会中に実際に練習が当たった週数＝1日目からこの日までの <see cref="IsPracticeDay"/> の回数。
     /// 1〜6日で負けると0（issue #2504）。大会明けは <see cref="ClockWeeksAfter"/> からこれを引いた週数を通常の練習週として回す。
     /// </summary>
-    public static int PracticedWeeksDuringTournament(int tournamentDay) => Math.Max(0, tournamentDay / 7);
+    public static int PracticedWeeksDuringTournament(int tournamentDay) => tournamentDay / 7;
 
     /// <summary>
     /// 大会明けに共有週を進める週数（issue #1548）。大会は日で進み週暦は開幕時点で止まっているので、

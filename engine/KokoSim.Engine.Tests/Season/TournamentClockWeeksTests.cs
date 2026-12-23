@@ -95,23 +95,43 @@ public sealed class TournamentClockWeeksTests
         AssertClockNotBeforeFinalDate(kind, finalDay, clockWeek, weeks);
     }
 
-    /// <summary>大会日数0〜21の全部で「大会中の練習回数＋明けに回す練習回数＝進んだ週数」（issue #2504）。</summary>
-    [Fact]
-    public void PracticedDuringPlusAfter_EqualsAdvancedWeeks()
+    /// <summary>
+    /// 大会日数0〜21の全部で「大会中の練習回数＋明けに回す練習回数＝進んだ週数」（issue #2504）。
+    /// 大会中の回数は、日送りが使う判定（<see cref="TournamentDate.IsPracticeDay"/>）で練習が当たる日を1日ずつ数える。
+    /// 時計だけ進める週数がこの回数とずれると、暦が進んだのに練習・怪我の回復が無い週（または二重の週）ができる。
+    /// </summary>
+    [Theory]
+    [InlineData(TournamentKind.Summer)]
+    [InlineData(TournamentKind.Autumn)]
+    [InlineData(TournamentKind.Spring)]
+    [InlineData(TournamentKind.Regional)]
+    [InlineData(TournamentKind.SpringRegional)]
+    public void PracticeDaysPlusWeeksAfter_EqualsAdvancedWeeks(TournamentKind kind)
     {
-        foreach (var kind in new[] { TournamentKind.Summer, TournamentKind.Autumn })
+        var open = TournamentDate.OpeningWeek(S, Cal, kind);
+        var practicedDays = 0;
+        for (var day = 0; day <= 21; day++)
         {
-            var open = kind == TournamentKind.Summer ? Cal.SummerTournamentStartWeek : Cal.AutumnTournamentStartWeek;
-            for (var day = 0; day <= 21; day++)
-            {
-                var weeks = TournamentDate.ClockWeeksAfter(S, Cal, kind, day, open);
-                var during = TournamentDate.PracticedWeeksDuringTournament(day);
-                Assert.True(weeks >= during);
-                Assert.Equal(weeks, during + (weeks - during));
-            }
+            if (TournamentDate.IsPracticeDay(day)) practicedDays++;
+            var weeks = TournamentDate.ClockWeeksAfter(S, Cal, kind, day, open);
+            var clockOnly = TournamentDate.PracticedWeeksDuringTournament(day);   // 後始末で時計だけ進める週数
+            var after = weeks - clockOnly;                                       // 残り＝通常の練習週として回す
+            Assert.True(after >= 0, $"{kind} {day}日目: 進む {weeks}週 < 練習済み {clockOnly}週");
+            Assert.True(practicedDays + after == weeks,
+                $"{kind} {day}日目: 大会中の練習 {practicedDays}回＋明け {after}回 ≠ 進む {weeks}週");
         }
-        Assert.Equal(0, TournamentDate.PracticedWeeksDuringTournament(3));
-        Assert.Equal(2, TournamentDate.PracticedWeeksDuringTournament(14));
+        Assert.Equal(3, practicedDays);   // 7・14・21日目
+    }
+
+    /// <summary>初戦などで7日未満に負けた大会は、進む週の全部を明けの練習週として回す（issue #2504）。</summary>
+    [Fact]
+    public void LosingWithinAWeek_LeavesEveryAdvancedWeekToPractice()
+    {
+        for (var day = 0; day <= 6; day++)
+        {
+            Assert.Equal(0, TournamentDate.PracticedWeeksDuringTournament(day));
+            Assert.True(TournamentDate.ClockWeeksAfter(S, Cal, TournamentKind.Autumn, day, Cal.AutumnTournamentStartWeek) >= 1);
+        }
     }
 
     /// <summary>従来の週数（切り捨て・最低1週）より減ることはない＝時計が日付より先にいても戻さない。</summary>

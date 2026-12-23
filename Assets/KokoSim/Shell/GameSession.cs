@@ -1241,7 +1241,7 @@ namespace KokoSim.Unity.Shell
             TournamentDay++;
             // 大会の実月日が10月4週目に入った日にドラフトの指名を確定し、その日の試合と試合の間に場面を出す（issue #1731）。
             DraftService.OnTournamentDay(Kind, TournamentDay);
-            return TournamentDay % 7 == 0;
+            return TournamentDate.IsPracticeDay(TournamentDay);
         }
 
         // 実戦成長（設計書02 §5.3a, Q8）用の暦・係数。HomeState の練習適用と同じ既定値運用。
