@@ -3339,6 +3339,60 @@ namespace KokoSim.Unity.Match
             return worst;
         }
 
+        /// <summary>
+        /// 【撮影ハーネス・テスト用】本塁の上 <paramref name="h"/>[m] から方位 <paramref name="th"/>[rad] へ水平に撃った線が、
+        /// 描いている球場メッシュの面に最初に当たる本塁からの距離[m]（<see cref="FenceR"/>±<paramref name="window"/> の範囲で探す）。
+        /// 当たらなければ -1。描いたフェンスの面が判定の <see cref="FenceR"/> とずれていないかの実測（issue #2451）。
+        /// </summary>
+        public float StadiumSurfaceRadius(float th, float h, float window = 8f)
+        {
+            if (_root == null) return -1f;
+            var dir = new Vector3(Mathf.Sin(th), 0f, Mathf.Cos(th));
+            var org = new Vector3(0f, h, 0f);
+            float lo = FenceR(th) - window, hi = FenceR(th) + window, best = -1f;
+            foreach (var mf in _root.GetComponentsInChildren<MeshFilter>(false))
+            {
+                var mesh = mf.sharedMesh;
+                if (mesh == null || mf.GetComponent<SkinnedMeshRenderer>() != null) continue;
+                if (mf.GetComponentInParent<Animator>() != null) continue;   // 野手・用具は除く
+                var m = _root.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;   // メッシュ→ステージ
+                var vs = mesh.vertices;
+                for (int sm = 0; sm < mesh.subMeshCount; sm++)
+                {
+                    var tri = mesh.GetTriangles(sm);
+                    for (int i = 0; i + 2 < tri.Length; i += 3)
+                    {
+                        var a = m.MultiplyPoint3x4(vs[tri[i]]);
+                        var b = m.MultiplyPoint3x4(vs[tri[i + 1]]);
+                        var c = m.MultiplyPoint3x4(vs[tri[i + 2]]);
+                        if (FenceRayTri(org, dir, a, b, c, out float d) && d >= lo && d <= hi && (best < 0f || d < best)) best = d;
+                    }
+                }
+            }
+            return best;
+        }
+
+        private static bool FenceRayTri(Vector3 o, Vector3 d, Vector3 a, Vector3 b, Vector3 c, out float t)
+        {
+            t = 0f;
+            var e1 = b - a; var e2 = c - a;
+            var p = Vector3.Cross(d, e2);
+            float det = Vector3.Dot(e1, p);
+            if (Mathf.Abs(det) < 1e-9f) return false;
+            float inv = 1f / det;
+            var s = o - a;
+            float u = Vector3.Dot(s, p) * inv;
+            if (u < 0f || u > 1f) return false;
+            var q = Vector3.Cross(s, e1);
+            float v = Vector3.Dot(d, q) * inv;
+            if (v < 0f || u + v > 1f) return false;
+            t = Vector3.Dot(e2, q) * inv;
+            return t > 0f;
+        }
+
+        /// <summary>【テスト用】判定の方位 <paramref name="th"/> のフェンス距離[m]（<see cref="FenceR"/> の公開）。</summary>
+        public float FenceRadiusForCapture(float th) => FenceR(th);
+
         /// <summary>【撮影ハーネス用】<see cref="OutfielderFenceClearance"/> を1行で（probes に書く）。</summary>
         public string OutfielderFenceClearanceForCapture()
         {

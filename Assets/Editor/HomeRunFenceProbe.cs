@@ -154,6 +154,35 @@ namespace KokoSim.UnityEditorTools
             File.WriteAllText(Path.Combine(Dir, stadiumId + ".trace.txt"), trace.ToString());
             return sb.ToString();
         }
+
+        /// <summary>描いたフェンスの面（球場メッシュ）と判定の FenceR の差[m]を、方位ごと・高さごとに採る（issue #2451 の原因4）。</summary>
+        public static string Surface(string stadiumId)
+        {
+            var st = FindStadium(stadiumId);
+            if (st == null) return "球場が無い: " + stadiumId;
+            var rig = NewRigFor(st);
+            if (rig == null) return "rig が作れない";
+            var sb = new StringBuilder("# " + stadiumId + " 描いた面 − FenceR [m]（-1=当たらず）\n方位[度]\tFenceR\th=0.4\th=1.0\th=1.6\n");
+            try
+            {
+                foreach (var deg in new[] { -40f, -25f, -10f, 0f, 10f, 25f, 40f })
+                {
+                    float th = deg * Mathf.Deg2Rad;
+                    float fr = rig.FenceRadiusForCapture(th);
+                    sb.Append(deg.ToString("F0")).Append('\t').Append(fr.ToString("F2", CultureInfo.InvariantCulture));
+                    foreach (var h in new[] { 0.4f, 1.0f, 1.6f })
+                    {
+                        float r = rig.StadiumSurfaceRadius(th, h);
+                        sb.Append('\t').Append(r < 0f ? "-1" : (r - fr).ToString("+0.00;-0.00", CultureInfo.InvariantCulture));
+                    }
+                    sb.AppendLine();
+                }
+            }
+            finally { rig.Dispose(); }
+            Directory.CreateDirectory(Dir);
+            File.AppendAllText(Path.Combine(Dir, "surface.txt"), sb.ToString());
+            return sb.ToString();
+        }
     }
 }
 #endif
