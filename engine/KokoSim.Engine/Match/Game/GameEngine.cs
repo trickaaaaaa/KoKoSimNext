@@ -2605,7 +2605,7 @@ public static class GameEngine
             // 経路が無ければ逸れた球を拾い直す絵のまま。差し替える経路があれば一塁へ正着する普通の送球を土台にする。
             if (res.TimelineWithoutRecoveredThrow is { } plainFirstThrow
                 && (batterSafeOnFc || runnerMoves.Any(m => m.Out || m.SelfForceDoublePlayLead || m.FirstBaseSelfForceTag
-                                                           || m.ForceOnly || m.HomeForceRelay)))
+                                                           || m.ForceOnly || m.HomeForceRelay || m.HomeRelaySkipped)))
                 timeline = plainFirstThrow;
             if (timeline is not null)
             {
@@ -2789,13 +2789,16 @@ public static class GameEngine
                             timeline, bhPlay, ctx.Field, o.T1, runnerOut: true, paBaserunning);
                         homeThrowAdded = true;
                         // 本封→一封（issue #741）: 本塁封殺のあと捕手が一塁へ転送した。打者の生死は判定どおり。
-                        if (runnerMoves.Any(m => m.HomeForceRelay))
+                        if (runnerMoves.Any(m => m.HomeForceRelay || m.HomeRelaySkipped))
                         {
                             var batterArrive = timeline.Duration;
                             foreach (var leg in timeline.Runners)
                                 if (leg.Label == "打") { batterArrive = leg.T1; break; }
+                            // タッチで刺したとき（Force でない）は、走者が着いてから転送する／間に合わない見込みなら投げない（issue #2573）。
+                            var relayMove = runnerMoves.First(m => m.HomeForceRelay || m.HomeRelaySkipped);
                             timeline = Match.Timeline.TimelineBuilder.AppendHomeForceRelay(
-                                timeline, ctx.Field, batterArrive, batterOut: !batterSafeOnFc, paBaserunning);
+                                timeline, ctx.Field, batterArrive, batterOut: !batterSafeOnFc, paBaserunning,
+                                runnerArriveAnchor: relayMove.Force ? null : o.T1, throwToFirst: !relayMove.HomeRelaySkipped);
                         }
                     }
                     else if (safeAtHome is { } fcHome && batterSafeOnFc && res.Result == PlateAppearanceResult.InPlayOut
