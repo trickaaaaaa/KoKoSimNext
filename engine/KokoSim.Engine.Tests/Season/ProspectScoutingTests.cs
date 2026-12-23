@@ -129,6 +129,34 @@ public sealed class ProspectScoutingTests
         Assert.InRange(d[^1], 0.0, 1.0);
     }
 
+    /// <summary>issue #2484: 段1（4分野を持たない見立て）の口説き落とし組は、0の4連でなく契約の開示で引き直した見立てになる。</summary>
+    [Fact]
+    public void FromRecruit_Tier1_ReSurveysInsteadOfZeros()
+    {
+        var cohort = ProspectGenerator.Intake(1, Roster, new Xoshiro256Random(2484));
+        var p = cohort[0];
+        var tier1 = new ScoutReport { Tier = 1 };   // 4分野は0のまま
+        var r = ProspectScouting.FromRecruit(p, tier1, DisclosureOf(1), Strength, Scout, new Xoshiro256Random(1));
+        var actual = PlayerStrengthProfile.Compute(p, Strength);
+        Assert.True(r.Batting > 0 || r.Mobility > 0 || r.Defense > 0 || r.Pitching > 0);
+        Assert.Equal(p.Name, r.Name);
+        Assert.InRange(Math.Abs(r.Batting - actual.Batting), 0, 60);
+        var again = ProspectScouting.FromRecruit(p, tier1, DisclosureOf(1), Strength, Scout, new Xoshiro256Random(1));
+        Assert.Equal(r.Batting, again.Batting);
+    }
+
+    /// <summary>issue #2484: 段2以上は候補一覧で見えていた値のまま。</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void FromRecruit_Tier2Plus_KeepsVisibleValues(int tier)
+    {
+        var p = ProspectGenerator.Intake(1, Roster, new Xoshiro256Random(2485))[0];
+        var rep = new ScoutReport { Tier = tier, Batting = 61, Mobility = 42, Defense = 55, Pitching = 17 };
+        var r = ProspectScouting.FromRecruit(p, rep, DisclosureOf(tier), Strength, Scout, new Xoshiro256Random(1));
+        Assert.Equal((61.0, 42.0, 55.0, 17.0), (r.Batting, r.Mobility, r.Defense, r.Pitching));
+    }
+
     // --- 補助 ---
 
     private static double DisclosureOf(int scoutingLevel)

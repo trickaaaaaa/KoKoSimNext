@@ -139,6 +139,27 @@ public static class ProspectScouting
         };
     }
 
+    /// <summary>
+    /// 口説き落とした候補を入部予定者の見立てへ移す（issue #2484）。候補一覧で4分野を見せていた
+    /// （<see cref="ScoutReport.Tier"/> が2以上）なら、その値をそのまま引き継ぐ＝見えていた値は変わらない。
+    /// 段1は4分野を持たない（0のまま）ので、契約の開示で受動枠の子と同じ <see cref="Survey(DevelopingPlayer, double, TeamStrengthCoefficients, ProspectScoutingCoefficients, IRandomSource)"/> を引き直す
+    /// ＝「見立て無しの0」がランクGとして出ない。乱数は呼び出し側が渡す専用ストリーム（不変条件#2）。
+    /// </summary>
+    public static ProspectReport FromRecruit(
+        DevelopingPlayer p, ScoutReport report, double disclosure,
+        TeamStrengthCoefficients strength, ProspectScoutingCoefficients c, IRandomSource rng)
+    {
+        if (report is null || report.Tier < 2) return Survey(p, disclosure, strength, c, rng);
+        return new ProspectReport
+        {
+            Name = p.Name,
+            Batting = report.Batting,
+            Mobility = report.Mobility,
+            Defense = report.Defense,
+            Pitching = report.Pitching,
+        };
+    }
+
     private static double Noisy(double actual, double sd, IRandomSource rng)
         => MathUtil.Clamp(actual + rng.NextGaussian(0, sd), 0.0, 100.0);
 }
