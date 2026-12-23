@@ -48,7 +48,7 @@ def start(m, iid, classes):
     return job
 
 
-def poll(m, iid, job, deadline, log=print, sleep=time.sleep, now=time.time):
+def poll(m, iid, job, deadline, log=lambda s: print(s, flush=True), sleep=time.sleep, now=time.time):
     """終わるまで待って結果を返す。重いテストの間は Editor が答えないので、つながらない回は次を待つ。時間切れは None。"""
     last = None
     while now() < deadline:
