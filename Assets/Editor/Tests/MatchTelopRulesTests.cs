@@ -26,6 +26,14 @@ namespace KokoSim.EditorTests
         public void FastBoardHalf(int lastInning, bool lastIsTop, int shownInning, bool shownIsTop, int inning, bool isTop)
             => Assert.AreEqual((inning, isTop), MatchTelopRules.FastBoardHalf(lastInning, lastIsTop, shownInning, shownIsTop));
 
+        [Test]
+        public void FastTimeoutSituation_MatchesBoardHalfAndPostedScore()
+            => Assert.AreEqual((7, false, 5, 3), MatchTelopRules.FastTimeoutSituation(7, false, 7, false, 5, 3));
+
+        [Test]
+        public void FastTimeoutSituation_EnteredAtHalfHeadUsesShownHalf()
+            => Assert.AreEqual((3, true, 2, 1), MatchTelopRules.FastTimeoutSituation(2, false, 3, true, 2, 1));
+
         // ── タイブレーク ──
 
         private static bool TieBreak(bool alreadyShown = false, bool capture = false, bool fast = false,
