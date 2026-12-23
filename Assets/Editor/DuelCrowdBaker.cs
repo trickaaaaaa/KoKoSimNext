@@ -72,6 +72,9 @@ namespace KokoSim.UnityEditorTools
 
         /// <summary>席の間隔[m]（列に沿って）。</summary>
         private const float SeatPitch = 0.52f;
+        /// <summary>芝生席（<c>*_lawn</c>・<c>tools/stadium-lawn-seats.py</c>）の間隔[m]と、満員でも空けておく割合。
+        /// 地面に思い思いに座るので、座席よりまばらにする。</summary>
+        private const float LawnPitch = 0.95f, LawnEmpty = 0.35f;
         /// <summary>満員でも空けておく割合（通路際・ばらけ）。</summary>
         private const float AlwaysEmpty = 0.08f;
         /// <summary>
@@ -123,7 +126,9 @@ namespace KokoSim.UnityEditorTools
                 var dT = Mathf.DeltaAngle(r.T0 * Mathf.Rad2Deg, r.T1 * Mathf.Rad2Deg) * Mathf.Deg2Rad;
                 var rFront = 0.5f * (r.R0 + r.R1);
                 var len = Mathf.Abs(dT) * (rFront + r.Tread * 0.5f);
-                var n = Mathf.FloorToInt(len / SeatPitch);
+                var lawn = r.Group.EndsWith("_lawn");
+                var empty = lawn ? LawnEmpty : AlwaysEmpty;
+                var n = Mathf.FloorToInt(len / (lawn ? LawnPitch : SeatPitch));
                 if (n <= 0) continue;
                 var outfield = r.Group.StartsWith("stand_outfield");
                 var backstop = r.Group == "stand_backstop";
@@ -131,13 +136,13 @@ namespace KokoSim.UnityEditorTools
                 {
                     var h = Hash((ulong)ri, (ulong)s);
                     var u = U01(h, 0);
-                    if (u < AlwaysEmpty) continue;
+                    if (u < empty) continue;
                     // 埋まる順: ネット裏 → 内野 → 外野。層の境目はこのスコアの三等分
                     var bias = backstop ? -0.18f : outfield ? 0.22f : 0f;
-                    var score = Mathf.Clamp01((u - AlwaysEmpty) / (1f - AlwaysEmpty) + bias);
+                    var score = Mathf.Clamp01((u - empty) / (1f - empty) + bias);
                     var layer = Mathf.Min(Layers - 1, (int)(score * Layers));
 
-                    var f = (s + 0.5f) / n;
+                    var f = (s + (lawn ? U01(h, 8) : 0.5f)) / n;   // 芝生は区画の中の好きな所に座る
                     var th = r.T0 + dT * f;
                     var rBack = Mathf.Lerp(r.R0, r.R1, f) + r.Tread - r.BackIn;   // 背もたれの前面
                     Place(builders[layer], th, rBack, r.Y, h, rBack <= SidesWithinM);

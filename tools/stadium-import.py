@@ -37,6 +37,7 @@ Unity 側はこれを基準に、試合の球場寸法へ外野を変形する�
 import argparse
 import collections
 import fnmatch
+import importlib.util
 import math
 import os
 import sys
@@ -404,6 +405,11 @@ def main():
     write_obj(a.out, out, a.left, a.right, a.center, fence_height(out))
     write_mtl(a.out, used_mats, mtl, smtl, a.mtl_color)
     write_seats(a.out, seat_rows)
+    spec = importlib.util.spec_from_file_location(      # 斜面の芝生席の列（書き出した OBJ から作る）
+        "stadium_lawn_seats", os.path.join(os.path.dirname(os.path.abspath(__file__)), "stadium-lawn-seats.py"))
+    lawn = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lawn)
+    lawn.apply(a.out + ".obj")
 
     tris = sum(len(v) for v in out.values())
     print(f"部位 {len(out)} / 三角形 {tris} / 座席の列 {len(seat_rows)} / 捨てた部位 {dropped}")

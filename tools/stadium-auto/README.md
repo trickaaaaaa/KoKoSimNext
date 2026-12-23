@@ -19,7 +19,8 @@ node tools/stadium-auto/chat.js login   # 開いた Chrome で claude.ai にロ�
    まとめて作るときは `python3 tools/stadium-auto/batch.py --jobs 3 <県> <県> ...`（途中で止めても続きから進む）
 3. `out/stadium/auto/<県>/sheet.png` をオーナーに見せる。直すなら `run.py <県> --note "直す内容"`
 4. OK が出たら `python3 tools/stadium-auto/wire.py <県>`（`data/stadiums.yaml` の `model:` と C#既定 `Stadium.SummerFinals` を揃えて書く）
-5. `SummerFinalDefaults_MatchTheRepositoryYaml` を通し、Unity で「球場メッシュを焼く」→ 試合の絵を撮る
+5. `python3 tools/duel-backdrop-all.py <県>` で対決ビューの背景の絵（観客の入り3段）を描く（約3分。忘れると `StadiumBackdropTests` が赤）
+6. `SummerFinalDefaults_MatchTheRepositoryYaml` を通し、Unity で「球場メッシュを焼く」→ 試合の絵を撮る
 
 ## 分かっていること
 

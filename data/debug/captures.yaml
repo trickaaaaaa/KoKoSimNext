@@ -1875,6 +1875,34 @@ captures:
     view: rig
     overrides: {MatchLiveController.StadiumIdOverrideForCapture: akita_final}
     shots: [start+0.5, end-0.5, end]
+  - id: stadium-hr-akita
+    name: "球場モデルの確認：本塁打の着弾・外野の芝生席の観客（秋田）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: akita_final, DuelStageRig.CrowdLayersShown: 3}
+    shots: [flight_end-1.0, flight_end-0.3, flight_end]
+  - id: stadium-hr-aomori
+    name: "球場モデルの確認：本塁打の着弾・外野の芝生席の観客（青森）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: aomori_final, DuelStageRig.CrowdLayersShown: 3}
+    shots: [flight_end-1.0, flight_end-0.3, flight_end]
+  - id: stadium-duel-hiroshima
+    name: "球場モデルの確認：対決ビュー・ネット裏の一枚絵（広島・スタンドが壁へめり込む古いモデル）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: hiroshima_final}
+    duel_seconds: 1.5
+  - id: stadium-duel-hokkaido
+    name: "球場モデルの確認：対決ビュー・ネット裏の一枚絵（北海道・スタンドが壁へめり込む古いモデル）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: kita_hokkaido_final}
+    duel_seconds: 1.5
   - id: stadium-duel-niigata
     name: "球場モデルの確認：対決ビュー・ネット裏（新潟・人工芝）"
     scenario: steal-sign-lab

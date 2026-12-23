@@ -178,10 +178,20 @@ namespace KokoSim.UnityEditorTools
                 .ToList();
         }
 
+        /// <summary>外す球場ごとの背景の絵（残す球場以外の <c>DuelBackdrop_&lt;モデル名&gt;_&lt;入り&gt;</c>）。</summary>
+        internal static List<string> BackdropsToPark()
+        {
+            var kept = KeptStadiumModels.Select(m => "DuelBackdrop_" + m + "_").ToArray();
+            return AssetDatabase.FindAssets("t:Texture2D DuelBackdrop_", new[] { StadiumDir })
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Where(p => !kept.Any(k => Path.GetFileName(p).StartsWith(k)))
+                .ToList();
+        }
+
         private static void ParkStadiums()
         {
             if (!AssetDatabase.IsValidFolder(ParkDir)) AssetDatabase.CreateFolder("Assets", ParkDir.Substring("Assets/".Length));
-            foreach (var p in StadiumsToPark())
+            foreach (var p in StadiumsToPark().Concat(BackdropsToPark()))
             {
                 var err = AssetDatabase.MoveAsset(p, ParkDir + "/" + Path.GetFileName(p));
                 if (!string.IsNullOrEmpty(err)) throw new InvalidOperationException("球場の退避に失敗: " + p + " " + err);

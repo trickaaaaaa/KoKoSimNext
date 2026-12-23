@@ -151,8 +151,12 @@ namespace KokoSim.Unity.Match
         /// <summary>この試合の球場が標準球場のモデル（伸縮）で描かれるか。専用モデルなら false。</summary>
         private bool UsesStandardStadiumModel()
         {
-            var model = KokoSim.Unity.Shell.StadiumCatalogProvider.Find(StadiumId)?.Model;
+            var model = StadiumModelName();
             return string.IsNullOrEmpty(model) || model == "standard";
         }
+
+        /// <summary>この試合の球場のモデル名（<c>data/stadiums.yaml</c> の <c>model:</c>）。無ければ空。</summary>
+        private string StadiumModelName() =>
+            KokoSim.Unity.Shell.StadiumCatalogProvider.Find(StadiumId)?.Model ?? "";
     }
 }
