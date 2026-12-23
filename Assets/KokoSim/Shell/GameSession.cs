@@ -526,6 +526,17 @@ namespace KokoSim.Unity.Shell
         public bool PendingSenbatsuOpeningHasManager
             => PendingSenbatsuOpeningFieldIds.Contains(NationService.ManagerSchoolId);
 
+        /// <summary>
+        /// 転任でセンバツの出場校の控えを付け替える（issue #2464）。出場権は学校に付く: 自校の専用 ID（-1）は旧校の新しい ID へ、
+        /// 転任先の ID は自校の専用 ID へ。センバツは全国の大会なので、県を跨いでも控えは残す（春季の免除校 #2362 と違う点）。
+        /// </summary>
+        public void HandOverSenbatsuField(int oldSchoolId, int targetSchoolId)
+        {
+            PendingSenbatsuFieldIds = SchoolIdHandover.Remap(PendingSenbatsuFieldIds, NationService.ManagerSchoolId, oldSchoolId, targetSchoolId);
+            SenbatsuCenturyIds = SchoolIdHandover.Remap(SenbatsuCenturyIds, NationService.ManagerSchoolId, oldSchoolId, targetSchoolId);
+            PendingSenbatsuOpeningFieldIds = SchoolIdHandover.Remap(PendingSenbatsuOpeningFieldIds, NationService.ManagerSchoolId, oldSchoolId, targetSchoolId);
+        }
+
         /// <summary>選考発表の直後に、開幕週まで控える（<see cref="SenbatsuEntry.Announce"/> から呼ぶ）。</summary>
         public void SetPendingSenbatsuOpening(IReadOnlyList<int> fieldIds, string title, int yearIndex)
         {

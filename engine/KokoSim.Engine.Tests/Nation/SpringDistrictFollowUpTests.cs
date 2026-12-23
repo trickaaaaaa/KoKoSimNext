@@ -41,6 +41,16 @@ public sealed class SpringDistrictFollowUpTests
     public void Transfer_WithoutAnExemption_StaysEmpty()
         => Assert.Empty(SpringExemptTransfer.Remap(System.Array.Empty<int>(), Manager, OldSchool, Target, samePrefecture: true));
 
+    /// <summary>発表済みのセンバツの出場校（issue #2464）。並びと校数はそのままで、旧校と転任先だけが入れ替わる。</summary>
+    [Theory]
+    [InlineData(new[] { 2001, Manager, 2003 }, new[] { 2001, OldSchool, 2003 })]              // 自校だけが選ばれていた
+    [InlineData(new[] { 2001, Target, 2003 }, new[] { 2001, Manager, 2003 })]                 // 転任先だけが選ばれていた
+    [InlineData(new[] { Manager, 2001, Target }, new[] { OldSchool, 2001, Manager })]         // 両方
+    [InlineData(new[] { 2001, 2003 }, new[] { 2001, 2003 })]                                  // どちらも選ばれていない
+    [InlineData(new int[0], new int[0])]                                                      // 控えが無い
+    public void SchoolIdHandover_SwapsOnlyTheTwoSchools(int[] before, int[] after)
+        => Assert.Equal(after, SchoolIdHandover.Remap(before, Manager, OldSchool, Target));
+
     /// <summary>県大会の日付は地区予選の最終日の翌日から数える（開幕日へ戻らない）。</summary>
     [Fact]
     public void StartOffset_ShiftsThePrefectureTournamentPastTheDistrictFinal()

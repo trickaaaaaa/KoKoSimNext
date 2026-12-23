@@ -14,14 +14,5 @@ public static class SpringExemptTransfer
     /// </summary>
     public static List<int> Remap(
         IReadOnlyList<int> exemptIds, int managerId, int oldSchoolId, int targetSchoolId, bool samePrefecture)
-    {
-        if (!samePrefecture) return new List<int>();
-        var result = new List<int>(exemptIds.Count);
-        foreach (var id in exemptIds)
-        {
-            var mapped = id == managerId ? oldSchoolId : id == targetSchoolId ? managerId : id;
-            if (!result.Contains(mapped)) result.Add(mapped);
-        }
-        return result;
-    }
+        => samePrefecture ? SchoolIdHandover.Remap(exemptIds, managerId, oldSchoolId, targetSchoolId) : new List<int>();
 }
