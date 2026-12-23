@@ -100,6 +100,12 @@ public static class TournamentDate
     public static int BaselineClockWeeks(int tournamentDay) => Math.Max(1, tournamentDay / 7);
 
     /// <summary>
+    /// 大会中に実際に練習が当たった週数（7日ごとに1回＝<c>TournamentDay % 7 == 0</c> の日）。
+    /// 1〜6日で負けると0（issue #2504）。大会明けは <see cref="ClockWeeksAfter"/> からこれを引いた週数を通常の練習週として回す。
+    /// </summary>
+    public static int PracticedWeeksDuringTournament(int tournamentDay) => Math.Max(0, tournamentDay / 7);
+
+    /// <summary>
     /// 大会明けに共有週を進める週数（issue #1548）。大会は日で進み週暦は開幕時点で止まっているので、
     /// 従来の切り捨て（<see cref="BaselineClockWeeks"/>）だけだと、止まっていた週から数えた「M月W週」が
     /// 最終日の実月日より前に見える（7月16日に負けたのに7月2週）。そこで最終日の実月日が入る週

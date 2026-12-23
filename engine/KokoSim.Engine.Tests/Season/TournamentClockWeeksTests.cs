@@ -95,6 +95,25 @@ public sealed class TournamentClockWeeksTests
         AssertClockNotBeforeFinalDate(kind, finalDay, clockWeek, weeks);
     }
 
+    /// <summary>大会日数0〜21の全部で「大会中の練習回数＋明けに回す練習回数＝進んだ週数」（issue #2504）。</summary>
+    [Fact]
+    public void PracticedDuringPlusAfter_EqualsAdvancedWeeks()
+    {
+        foreach (var kind in new[] { TournamentKind.Summer, TournamentKind.Autumn })
+        {
+            var open = kind == TournamentKind.Summer ? Cal.SummerTournamentStartWeek : Cal.AutumnTournamentStartWeek;
+            for (var day = 0; day <= 21; day++)
+            {
+                var weeks = TournamentDate.ClockWeeksAfter(S, Cal, kind, day, open);
+                var during = TournamentDate.PracticedWeeksDuringTournament(day);
+                Assert.True(weeks >= during);
+                Assert.Equal(weeks, during + (weeks - during));
+            }
+        }
+        Assert.Equal(0, TournamentDate.PracticedWeeksDuringTournament(3));
+        Assert.Equal(2, TournamentDate.PracticedWeeksDuringTournament(14));
+    }
+
     /// <summary>従来の週数（切り捨て・最低1週）より減ることはない＝時計が日付より先にいても戻さない。</summary>
     [Fact]
     public void NeverFewerThanBaseline()

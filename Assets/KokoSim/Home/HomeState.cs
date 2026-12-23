@@ -1377,11 +1377,12 @@ namespace KokoSim.Unity.Home
                 // 大会は日で進み週暦は開幕時点で止まっているので、最終日の実月日が入る週まで進める
                 // （切り捨てだけだと7月16日に負けて7月2週へ戻って見える・issue #1548）。従来の週数
                 // （最終日が入る週までの切り捨て・A案の日程 #583 で18日＝2週・21日＝3週）より少なくはならない。
+                // 大会中に練習が当たった週（TournamentDay/7・1〜6日なら0）だけ時計を進め、残りは通常の練習週として回す（issue #2504）。
                 // 従来の週数を超えて進む分は、通常の週と同じく練習を1週ぶん回す＝暦の週ごとに練習1回が保たれる
                 // （大会中も7日ごとに練習1週ぶんが当たっている）。
                 // 出場校決定戦は1日きり＝続く地区大会が週を進めるので、ここでは進めない。
                 var weeks = w.IsRegionalPlayoff ? 0 : KokoSim.Unity.Shell.GameClock.WeeksAfterTournament(w.Kind, w.TournamentDay, w.StartOffsetDays);
-                var baseline = w.IsRegionalPlayoff ? 0 : KokoSim.Engine.Season.TournamentDate.BaselineClockWeeks(w.TournamentDay);
+                var baseline = w.IsRegionalPlayoff ? 0 : KokoSim.Engine.Season.TournamentDate.PracticedWeeksDuringTournament(w.TournamentDay);
                 using (KokoSim.Unity.Shell.WrapUpTimings.Measure("0 後始末の週送り（練習・怪我・GameClock.Advance）"))
                 {
                     if (baseline > 0) KokoSim.Unity.Shell.GameClock.Advance(baseline);
