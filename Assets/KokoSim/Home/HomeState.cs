@@ -1120,7 +1120,7 @@ namespace KokoSim.Unity.Home
         {
             get
             {
-                var year = SeasonBaseDisplayYear();
+                var year = KokoSim.Unity.Shell.SeasonClock.TournamentCalendarYear(GameSession.Current.Kind, KokoSim.Unity.Shell.GameClock.YearIndex);
                 return year + "年　" + TournamentKindNames.Of(GameSession.Current.Kind);
             }
         }
@@ -1460,9 +1460,6 @@ namespace KokoSim.Unity.Home
         }
 
         public void ConsumeBanner() => GameSession.Current.ConsumeBanner();
-
-        private static int SeasonBaseDisplayYear()
-            => KokoSim.Unity.Shell.SeasonClock.SeasonBaseYear + (KokoSim.Unity.Shell.GameClock.YearIndex - 1);
 
         private const int FeedBatchRoutineMax = 6;
         private const int FeedCapacity = 12;

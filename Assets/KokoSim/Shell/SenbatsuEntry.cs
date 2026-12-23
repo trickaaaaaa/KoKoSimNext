@@ -135,8 +135,8 @@ namespace KokoSim.Unity.Shell
             var fieldIds = GameSession.Current.PendingSenbatsuOpeningFieldIds;
             if (fieldIds == null || fieldIds.Count == 0) return;   // 発表がまだ or 既に開幕済み
 
-            var title = GameSession.Current.PendingSenbatsuOpeningTitle;
             var yearIndex = GameSession.Current.PendingSenbatsuOpeningYearIndex;
+            var title = Title(yearIndex);   // 控え中のセーブに焼かれた古い題名（1年早い年・#2500）は引かず作り直す
             GameSession.Current.ClearPendingSenbatsuOpening();
 
             var field = new List<School>(fieldIds.Count);
@@ -192,7 +192,7 @@ namespace KokoSim.Unity.Shell
         }
 
         public static string Title(int yearIndex)
-            => (SeasonClock.SeasonBaseYear + (yearIndex - 1)) + "年 " + KokoSim.Engine.Season.DisplayNames.Current.SenbatsuOfficial;
+            => SeasonClock.TournamentCalendarYear(TournamentKind.SenbatsuKoshien, yearIndex) + "年 " + KokoSim.Engine.Season.DisplayNames.Current.SenbatsuOfficial;
 
         private static List<School> ResolveSchools(IReadOnlyList<int> ids)
         {
