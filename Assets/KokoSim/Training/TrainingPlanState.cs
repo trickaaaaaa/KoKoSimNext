@@ -783,7 +783,9 @@ namespace KokoSim.Unity.Training
             foreach (var k in PitcherGrowthOrder) before[k] = LevelProgress(p, k);
 
             // チーム状態（結束）の効き先④（issue #1601）も実適用と同じ単一ソースから渡す。
-            KokoSim.Unity.Shell.TrainingWeek.Apply(p, _week, roster: _roster,
+            // 期間つきの練習効率補正（外部コーチ等・issue #2533）も実適用（HomeState.RunPracticeWeek）と同じ関数から掛ける。
+            KokoSim.Unity.Shell.TrainingWeek.Apply(p, _week,
+                extraMult: KokoSim.Unity.Shell.TrainingBoostService.MultiplierFor(src.Id), roster: _roster,
                 cohesionMultiplier: KokoSim.Unity.Shell.ChemistryDisplay.CurrentTrainingMultiplier());   // 練習不可週は何もしない（全て0）
 
             var gains = new Dictionary<AbilityKind, double>();
@@ -808,7 +810,8 @@ namespace KokoSim.Unity.Training
         {
             var src = _roster[index];
             var key = _week + "|" + Budget + "|" + src.IndividualCoaching + "|"
-                + KokoSim.Unity.Shell.ChemistryDisplay.CurrentTrainingMultiplier().ToString("R");
+                + KokoSim.Unity.Shell.ChemistryDisplay.CurrentTrainingMultiplier().ToString("R") + "|"
+                + KokoSim.Unity.Shell.TrainingBoostService.MultiplierFor(src.Id).ToString("R");
             if (ReferenceEquals(src, _maxGainPlayer) && key == _maxGainKey) return _maxGain;
 
             var max = 0.0;
