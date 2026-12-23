@@ -3371,7 +3371,7 @@ public static partial class TimelineBuilder
     /// </summary>
     public static PlayTimeline AppendHomeForceRelay(
         PlayTimeline timeline, FieldGeometry field, double batterArriveAnchor, bool batterOut,
-        BaserunningCoefficients? coefficients = null)
+        BaserunningCoefficients? coefficients = null, double? runnerArriveAnchor = null, bool throwToFirst = true)
     {
         var c = coefficients ?? new BaserunningCoefficients();
         var first = BasePoint(field, "first");
@@ -3392,7 +3392,18 @@ public static partial class TimelineBuilder
         foreach (var seg in timeline.Ball)
             if (!ReferenceEquals(seg, directToFirst)) ball.Add(seg);
 
-        var releaseAt = toHome.T1 + c.DoublePlaySelfForceRelayTransferSeconds;
+        if (!throwToFirst)
+        {
+            // タッチで刺したが転送は間に合わない見込み＝一塁へは投げない（issue #2573）。打者は野選で生きる。
+            return PatchFieldersChoiceBatterLeg(
+                timeline with { Ball = ball }, batterArriveAnchor, closeCall: false);
+        }
+
+        // タッチ（封殺でない）なら、走者が着いてから触って投げる（issue #2573）。判定（HomeForceRelayArriveSeconds）と同じ秒。
+        var startAt = runnerArriveAnchor is { } runnerAt
+            ? Math.Max(toHome.T1, runnerAt) + c.HomeTagSeconds
+            : toHome.T1;
+        var releaseAt = startAt + c.DoublePlaySelfForceRelayTransferSeconds;
         var flight = LegSeconds(Distance(Home, first), c.RelayThrowSpeedMps);
         var physical = releaseAt + flight + c.SecondForceTagSeconds;
         var firstArrive = GuardAgainstVerdict(physical, releaseAt + flight, batterArriveAnchor, batterOut);

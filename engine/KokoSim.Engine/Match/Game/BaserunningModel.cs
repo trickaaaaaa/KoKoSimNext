@@ -117,6 +117,13 @@ public sealed record RunnerMove(Player Runner, int FromBase, int ToBase, bool Ou
     public bool HomeForceRelay { get; init; }
 
     /// <summary>
+    /// タイムライン表示専用（issue #2573）: タッチで三塁走者を本塁で刺したが、捕手の一塁転送が間に合わない見込み
+    /// （<see cref="BaserunningCoefficients.DoublePlayRelayMaxLateSeconds"/> 超）で<b>一塁へは投げなかった</b>。
+    /// 打者は野選で一塁に生きる。絵は一塁への送球を描かない。
+    /// </summary>
+    public bool HomeRelaySkipped { get; init; }
+
+    /// <summary>
     /// タイムライン表示専用（issue fly-out-runner-dp-table-and-doubled-off-depiction）: 飛び出し（ライナー併殺の
     /// 物理レース <see cref="DoubledOffResolver"/>）を走った一塁走者なら、守備の戻し送球が一塁に届く時刻[s]
     /// （接触基準）。<c>FromBase == ToBase == 1</c> の move（憤死=Out／帰塁セーフ=!Out）にだけ載る。
@@ -1398,14 +1405,18 @@ public static class BaserunningModel
                     else
                     {
                         extraOuts++; homeOuts++; // バックホーム憤死（本塁で刺殺）
-                        var relayed = hi.BatterToFirstSeconds is not null;
+                        // タッチは走者が着いてから（issue #2573）。転送の起点は走者の到着。間に合わない見込みなら投げない。
+                        var tagRunnerArrive = HomePlayResolver.RunnerTimeSeconds(r3, 3, 4, hi.Field, coeff, delay + backHomeLate);
+                        var skipped = hi.BatterToFirstSeconds is not null && HomeTagRelayHopeless(hi, coeff, tagRunnerArrive);
+                        var relayed = hi.BatterToFirstSeconds is not null && !skipped;
                         var (homeRelayScatter, homeRelayNoise) = relayed
                             ? HomePlayResolver.SampleThrowScatter(50, coeff, rng)
                             : (default(Fielding.ThrowScatterModel.Scatter), 0.0);
                         mv?.Add(new RunnerMove(r3, 3, 4, Out: true)
                             { CloseCall = backHomeCloseCall, ExtraStartDelaySeconds = delay + backHomeLate, ThrowScatter = backHomeScatter,
-                              HomeForceRelay = relayed, RelayThrowScatter = relayed ? homeRelayScatter : null });
-                        if (relayed && MathUtil.Chance(HomeForceRelayBatterSafeProbability(hi, coeff, homeRelayNoise), rng))
+                              HomeForceRelay = relayed, HomeRelaySkipped = skipped, RelayThrowScatter = relayed ? homeRelayScatter : null });
+                        if (skipped
+                            || (relayed && MathUtil.Chance(HomeForceRelayBatterSafeProbability(hi, coeff, homeRelayNoise, tagRunnerArrive), rng)))
                         {
                             batterSafeOnFc = true;
                             battersOwnOut = 0;
@@ -1476,14 +1487,18 @@ public static class BaserunningModel
                         else
                         {
                             extraOuts++; homeOuts++; // バックホーム憤死（本塁で刺殺）
-                            var relayed = hn.BatterToFirstSeconds is not null;
+                            // タッチは走者が着いてから（issue #2573）。転送の起点は走者の到着。間に合わない見込みなら投げない。
+                            var tagRunnerArrive = HomePlayResolver.RunnerTimeSeconds(r3, 3, 4, hn.Field, coeff, delay + backHomeLate);
+                            var skipped = hn.BatterToFirstSeconds is not null && HomeTagRelayHopeless(hn, coeff, tagRunnerArrive);
+                            var relayed = hn.BatterToFirstSeconds is not null && !skipped;
                             var (homeRelayScatter, homeRelayNoise) = relayed
                                 ? HomePlayResolver.SampleThrowScatter(50, coeff, rng)
                                 : (default(Fielding.ThrowScatterModel.Scatter), 0.0);
                             mv?.Add(new RunnerMove(r3, 3, 4, Out: true)
                                 { CloseCall = backHomeCloseCall, ExtraStartDelaySeconds = delay + backHomeLate, ThrowScatter = backHomeScatter,
-                                  HomeForceRelay = relayed, RelayThrowScatter = relayed ? homeRelayScatter : null });
-                            if (relayed && MathUtil.Chance(HomeForceRelayBatterSafeProbability(hn, coeff, homeRelayNoise), rng))
+                                  HomeForceRelay = relayed, HomeRelaySkipped = skipped, RelayThrowScatter = relayed ? homeRelayScatter : null });
+                            if (skipped
+                                || (relayed && MathUtil.Chance(HomeForceRelayBatterSafeProbability(hn, coeff, homeRelayNoise, tagRunnerArrive), rng)))
                             {
                                 batterSafeOnFc = true;
                                 battersOwnOut = 0;
@@ -2208,11 +2223,22 @@ public static class BaserunningModel
     /// <see cref="HomeForceRelayArriveSeconds"/> で同じ秒を使う。
     /// </summary>
     public static double HomeForceRelayBatterSafeProbability(HomePlayContext home, BaserunningCoefficients coeff,
-        double throwNoiseSeconds = 0.0)
+        double throwNoiseSeconds = 0.0, double? runnerArriveSeconds = null)
     {
-        var margin = HomeForceRelayArriveSeconds(home.Situation, home.Field, coeff)
+        var margin = HomeForceRelayArriveSeconds(home.Situation, home.Field, coeff, runnerArriveSeconds)
                      - home.BatterToFirstSeconds!.Value + coeff.DoublePlayRelayBias;
         return RelayBatterSafeProbability(margin + throwNoiseSeconds, coeff);
+    }
+
+    /// <summary>
+    /// タッチで本塁の走者を刺したあと、捕手の一塁転送が打者に間に合わない見込みか（issue #2573）。
+    /// 二塁封殺の <see cref="BaserunningCoefficients.DoublePlayRelayMaxLateSeconds"/> と同じ線引き。判定専用・乱数不使用。
+    /// </summary>
+    public static bool HomeTagRelayHopeless(HomePlayContext home, BaserunningCoefficients coeff, double runnerArriveSeconds)
+    {
+        var batterMargin = HomeForceRelayArriveSeconds(home.Situation, home.Field, coeff, runnerArriveSeconds)
+                           - home.BatterToFirstSeconds!.Value + coeff.DoublePlayRelayBias;
+        return batterMargin > coeff.DoublePlayRelayMaxLateSeconds;
     }
 
     /// <summary>一塁への転送と打者の勝負の確率（margin＝守備所要−打者所要＋バイアス。正＝打者生存）。
@@ -2222,11 +2248,16 @@ public static class BaserunningModel
 
     /// <summary>本封→一封の転送が一塁に着いて打者に触れる時刻[s]（接触基準・issue #741）。判定と絵の共通の秒。</summary>
     public static double HomeForceRelayArriveSeconds(
-        HomePlaySituation situation, FieldGeometry field, BaserunningCoefficients coeff)
+        HomePlaySituation situation, FieldGeometry field, BaserunningCoefficients coeff,
+        double? runnerArriveSeconds = null)
     {
         var plate = new Vector3D(0, 0, 0);
         var toHome = HomePlayResolver.ResolveThrowPath(situation, plate, coeff);
-        var catcher = new HomePlaySituation(plate, toHome.ArriveAtSeconds, coeff.RelayThrowSpeedMps, 50);
+        // タッチ（封殺でない）なら、球が着いても走者が来るまで触れない＝転送の起点は max(球, 走者)＋タッチ（issue #2573）。
+        var startAt = runnerArriveSeconds is { } runner
+            ? Math.Max(toHome.ArriveAtSeconds, runner) + coeff.HomeTagSeconds
+            : toHome.ArriveAtSeconds;
+        var catcher = new HomePlaySituation(plate, startAt, coeff.RelayThrowSpeedMps, 50);
         return HomePlayResolver.ResolveThrowPath(catcher, field.FirstBase, coeff,
                    transferSecondsOverride: coeff.DoublePlaySelfForceRelayTransferSeconds).ArriveAtSeconds
                + coeff.SecondForceTagSeconds;

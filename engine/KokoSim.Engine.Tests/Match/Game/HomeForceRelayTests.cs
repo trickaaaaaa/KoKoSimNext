@@ -83,6 +83,49 @@ public sealed class HomeForceRelayTests
     }
 
     [Fact]
+    public void TagOut_RelayStartsAfterRunnerArrives_ForceUnchanged()
+    {
+        var ctx = InfieldIn(4.4);
+        var force = BaserunningModel.HomeForceRelayArriveSeconds(ctx.Situation, Field, C);
+        // 走者が球より遅く着く（4.77s）なら、転送の起点は走者の到着＋タッチ。
+        var tag = BaserunningModel.HomeForceRelayArriveSeconds(ctx.Situation, Field, C, runnerArriveSeconds: 4.77);
+        Assert.True(tag > force + 1.0, $"タッチ {tag:F2} が封殺 {force:F2} より十分遅れていない");
+        var flight = tag - C.SecondForceTagSeconds - C.DoublePlaySelfForceRelayTransferSeconds;
+        Assert.True(flight > 4.77, $"一塁への送球の開始が走者の到着より前（{flight:F2}s）");
+        // 走者のほうが早く着く（球が遅い）なら球の到着が起点＝max。
+        var early = BaserunningModel.HomeForceRelayArriveSeconds(ctx.Situation, Field, C, runnerArriveSeconds: 0.5);
+        Assert.True(early > force);
+        // 封殺（走者の到着を渡さない）は従来と同じ秒
+        Assert.Equal(force, BaserunningModel.HomeForceRelayArriveSeconds(ctx.Situation, Field, C, null), 9);
+    }
+
+    [Fact]
+    public void TagOut_AverageBatter_RarelyDoubledAfterTag()
+    {
+        var rng = new Xoshiro256Random(2573);
+        int tags = 0, batterOut = 0, skipped = 0;
+        for (var i = 0; i < 3000; i++)
+        {
+            var batter = new Player { Speed = 50 };
+            var r3 = new Player { Speed = 30, Baserunning = 30 };
+            var bases = new BaseState { Third = r3 };
+            var (_, _, _, safeOnFc, _, moves) = BaserunningModel.ApplyDetailed(
+                bases, PlateAppearanceResult.InPlayOut, batter, 1, C, rng, collectMoves: true,
+                new HomePlayContext(Field,
+                    new HomePlaySituation(new Vector3D(8, 0, 28), 1.5, new Player { ArmStrength = 50 }.ToFielder().ThrowSpeedMps),
+                    new TacticsCoefficients(), 1.0, DefenseDepth.In, IsFly: false, BatterToFirstSeconds: 4.4));
+            var tag = moves.FirstOrDefault(m => m.Out && m.FromBase == 3 && m.ToBase == 4 && !m.Force);
+            if (tag is null) continue;
+            tags++;
+            if (tag.HomeRelaySkipped) skipped++;
+            if (!safeOnFc) batterOut++;
+        }
+        Assert.True(tags > 100, $"タッチアウトが {tags} 件しか起きない");
+        Assert.True(batterOut <= tags * 0.02, $"タッチの後に打者もアウト {batterOut}/{tags}");
+        Assert.True(skipped > 0, "間に合わない見込みで投げない分岐が一度も出ない");
+    }
+
+    [Fact]
     public void TwoOuts_HomeForceEndsInningWithoutRelay()
     {
         var rng = new Xoshiro256Random(7412);
@@ -123,6 +166,36 @@ public sealed class HomeForceRelayTimelineTests
         Assert.True(relay.T0 > toHome.T1, "転送が本塁送球の到達より前に出ている");
         var call = tl.Judgements.Single(j => j.Label == "打" && j.Kind == Engine.Match.Timeline.JudgementKind.Out);
         Assert.Equal(relay.T1, call.T, 6);
+    }
+
+    [Fact]
+    public void TagOut_RelayReleasedAfterRunnerArrives()
+    {
+        var field = new FieldGeometry();
+        var play = KokoSim.Engine.Tests.Match.Fielding.FieldingPlayFixtures.InfieldGrounder(FieldPosition.SecondBase);
+        var tl = Engine.Match.Timeline.TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true,
+            Engine.Match.Timeline.TimelineBuilder.DescribeResult(play));
+        tl = Engine.Match.Timeline.TimelineBuilder.AppendBackHomeThrows(tl, play, field, homeArriveAnchor: 4.77, runnerOut: true);
+        var after = Engine.Match.Timeline.TimelineBuilder.AppendHomeForceRelay(
+            tl, field, batterArriveAnchor: 4.4, batterOut: false, runnerArriveAnchor: 4.77);
+        var relay = after.Ball.Single(b => b.Kind == Engine.Match.Timeline.BallSegmentKind.Throw && b.ToBase == "first");
+        Assert.True(relay.T0 > 4.77, $"一塁への送球の開始 {relay.T0:F2} が走者の到着より前");
+    }
+
+    [Fact]
+    public void TagOut_HopelessRelay_DrawsNoThrowToFirst()
+    {
+        var field = new FieldGeometry();
+        var play = KokoSim.Engine.Tests.Match.Fielding.FieldingPlayFixtures.InfieldGrounder(FieldPosition.SecondBase);
+        var tl = Engine.Match.Timeline.TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true,
+            Engine.Match.Timeline.TimelineBuilder.DescribeResult(play));
+        tl = Engine.Match.Timeline.TimelineBuilder.AppendBackHomeThrows(tl, play, field, homeArriveAnchor: 4.77, runnerOut: true);
+        var after = Engine.Match.Timeline.TimelineBuilder.AppendHomeForceRelay(
+            tl, field, batterArriveAnchor: 4.4, batterOut: false, runnerArriveAnchor: 4.77, throwToFirst: false);
+        Assert.DoesNotContain(after.Ball, b => b.Kind == Engine.Match.Timeline.BallSegmentKind.Throw && b.ToBase == "first");
+        Assert.False(after.Runners.First(r => r.Label == "打").OutAtEnd);
     }
 
     [Fact]
