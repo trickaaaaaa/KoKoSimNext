@@ -2677,13 +2677,17 @@ namespace KokoSim.Unity.Match
         /// （守備伝令の直後に3アウト目を取った等）捨てずに預かる。伝令の効き目は次のその側の半回へ持ち越される＝
         /// その半回の窓で場面を流す（issue #1246）。判定はエンジンの局面（3アウトで次の半回の攻守）。
         /// </summary>
+        private bool _sceneBeforeStep;
+
         private TimeoutSceneItem NextTimeoutScene()
         {
             if (_prog == null) return null;
             TimeoutSceneItem offense = null;
             foreach (var it in _timeoutScenes)
             {
-                if (_prog.IsTeamOnOffense(it.TeamIsAway) != it.Offense) continue;
+                // 初球の前に流す場面は、初球を解き終えた engine の攻守（3アウトで反転済み）でなく画面の半回で決める（issue #2521）
+                var shown = _sceneBeforeStep || _afterTimeoutScene != null ? ShownOffenseIsTop : null;
+                if (_prog.IsTeamOnOffense(it.TeamIsAway, shown) != it.Offense) continue;
                 if (!it.Offense) return it;
                 offense ??= it;
             }
@@ -2719,7 +2723,9 @@ namespace KokoSim.Unity.Match
             var queuedBefore = _timeoutScenes.Count;
             DrainTimeoutEvents();
             if (_timeoutScenes.Count <= queuedBefore) return false;
-            TryBeginTimeoutScene();
+            _sceneBeforeStep = true;
+            try { TryBeginTimeoutScene(); }
+            finally { _sceneBeforeStep = false; }
             if (!_timeoutSceneOn) return false;
             // エンジンはもう窓を抜けている＝場面の間は窓を閉じておく（カードを受け付けない）。
             _stage = LiveStage.Idle;
