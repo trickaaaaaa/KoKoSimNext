@@ -23,6 +23,9 @@ public sealed class FirstBaseThrowErrorDetailsTests
         ErrorBaseProb = 0, ErrorMinProb = 0, ErrorMaxProb = 1.0,
         InfieldHandleJitterMeanSeconds = 0,
         ThrowErrorBaseProb = throwErrorBase, ReceiveErrorBaseProb = 0.9,
+        // 弱いゴロの一歩目の遅れ（issue #2453）を外す。一塁手と二塁手のどちらが捕るかの境目が遅れの量で行き来し、
+        // ここで見たい「一塁手→投手の送球の受け手」が測れなくなる（0.2秒では方位34°を二塁手が捕る）
+        SoftGrounderReadMaxSeconds = 0.0,
     };
 
     private static Dictionary<FieldPosition, FielderAttributes> Alignment(int pitcherCatching)
