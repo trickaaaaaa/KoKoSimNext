@@ -1242,15 +1242,11 @@ screens:
       - click: .tp-erow[0]
       - wait: 10
       - read: tp-ed-roster
-      - scroll_to: .tp-erow[0]
-      - wait: 5
-      - shot: 02-first-school
+      - shot: {name: 02-first-school, h: 3600}
       - click: .tp-erow[1]
       - wait: 10
       - read: tp-ed-roster
-      - scroll_to: .tp-erow[1]
-      - wait: 5
-      - shot: 03-second-school
+      - shot: {name: 03-second-school, h: 3600}
 
   - id: century-mark-1937
     name: "センバツの展望：21世紀枠の印（名簿の一覧・選んだ1校の見出し・優勝争いの構図のカード）。デバッグ開始で自校を強くして21世紀枠で選ばせる（issue #1937）"
