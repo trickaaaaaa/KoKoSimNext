@@ -291,6 +291,9 @@ public sealed class SaveState
     /// </summary>
     public List<TrainingBoostSaveState> TrainingBoosts { get; set; } = new();
 
+    /// <summary>練習の週テンプレート（issue #2583）。保存した順。旧セーブ（キー欠損）は空で読む＝版上げ不要。</summary>
+    public List<TrainingTemplate> TrainingTemplates { get; set; } = new();
+
     /// <summary>
     /// 大会モードの進行（issue #565 F1）。<b>null＝通常モードのセーブ</b>（v1 のセーブは常に null）。
     /// 大会に入っていても保存できるのは<b>試合と試合の間</b>だけで、観戦中の中断は F2。

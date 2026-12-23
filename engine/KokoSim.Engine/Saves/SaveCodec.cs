@@ -132,6 +132,7 @@ public static class SaveCodec
             .Add("events", EventSaves.ToJson(s.Events))
             .Add("tutorial", TutorialSaves.ToJson(s.Tutorial))
             .Add("trainingBoosts", EventSaves.BoostsToJson(s.TrainingBoosts))
+            .Add("trainingTemplates", DevelopingPlayerSaves.TemplatesToJson(s.TrainingTemplates))
             .Add("tournament", TournamentSaves.ToJson(s.Tournament))
             .Add("koshien", TournamentSaves.ToJson(s.Koshien))
             .Add("senbatsu", TournamentSaves.ToJson(s.Senbatsu))
@@ -790,6 +791,9 @@ public static class SaveCodec
             Tutorial = TutorialSaves.FromJson(root.Obj("tutorial")),
             // 練習効率の補正は v10 で追加。Migrate が旧セーブへ空配列を補うので素直に読む。
             TrainingBoosts = EventSaves.BoostsFromJson(root.Arr("trainingBoosts")),
+            // 週テンプレート（issue #2583）。キーが無い旧セーブは空（版上げ不要）
+            TrainingTemplates = root.Has("trainingTemplates")
+                ? DevelopingPlayerSaves.TemplatesFromJson(root.Arr("trainingTemplates")) : new List<TrainingTemplate>(),
             Tournament = TournamentSaves.FromJson(root.Has("tournament") ? root["tournament"] : null),
             // 非対話の甲子園（自校が出場していない年）は v15 で追加。Migrate が旧セーブへ null を補うので素直に読む。
             Koshien = TournamentSaves.FromJson(root.Has("koshien") ? root["koshien"] : null),

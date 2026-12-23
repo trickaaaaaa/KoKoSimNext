@@ -349,6 +349,33 @@ public sealed class DevelopingPlayer
     /// <summary>練習計画（設計書03 §3.1）。null = お任せ（投手適性からの導出で自動選択）。UIから設定・コピー。</summary>
     public TrainingPlan? Plan { get; set; }
 
+    /// <summary>
+    /// 練習を委任しているか（issue #2583・オーナー決定 2026-12-23＝セーブに残す）。委任の間はバランス型で練習し、
+    /// 画面からは配分を変えられない。切り替えは <see cref="DelegatePlan"/>／<see cref="TakeBackPlan"/>。
+    /// </summary>
+    public bool PlanDelegated { get; set; }
+
+    /// <summary>委任する前の配分（null＝お任せだった）。委任を外したら、ここへ戻す。委任していない間は null。</summary>
+    public TrainingPlan? PlanBeforeDelegation { get; set; }
+
+    /// <summary>練習を委任する。今の配分を控えてバランス型にする。もう委任していれば何もしない（控えを上書きしない）。</summary>
+    public void DelegatePlan()
+    {
+        if (PlanDelegated) return;
+        PlanBeforeDelegation = Plan;
+        Plan = new TrainingPlan { Preset = TrainingPreset.Balanced };   // ゲームの判定で選ばない（issue #680）
+        PlanDelegated = true;
+    }
+
+    /// <summary>委任を外し、委任する前の配分へ戻す。委任していなければ何もしない。</summary>
+    public void TakeBackPlan()
+    {
+        if (!PlanDelegated) return;
+        Plan = PlanBeforeDelegation;
+        PlanBeforeDelegation = null;
+        PlanDelegated = false;
+    }
+
     /// <summary>個別指導3枠に指名中か（設計書06 §3.3・Issue #126）。true の週は主効果expへ分野別指導力
     /// 由来の追加倍率が乗る（DevelopmentModel.TrainWeek/TrainWeekPlan）。既定false=従来一致。</summary>
     public bool IndividualCoaching { get; set; }
@@ -515,6 +542,8 @@ public sealed class DevelopingPlayer
             BattingGrowth = BattingGrowth,
             DefenseGrowth = DefenseGrowth,
             Plan = Plan,
+            PlanDelegated = PlanDelegated,
+            PlanBeforeDelegation = PlanBeforeDelegation,
             IndividualCoaching = IndividualCoaching,
             ConditionValue = ConditionValue,
             ConditionBeforeWave = ConditionBeforeWave,

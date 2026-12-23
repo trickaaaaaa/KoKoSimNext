@@ -82,11 +82,11 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>
-        /// この進行を最後に保存／読込した時点の暦（null＝一度も保存していない）。オートセーブを廃止した
+        /// この進行を最後に保存／読込した時点（null＝一度も保存していない・保存した枠を消した）。オートセーブを廃止した
         /// （監督決定 2026-08-09）ぶん「保存しないと失う進行」が見えなくなるため、「タイトルへ戻る」の
         /// 確認ダイアログがここを読んで経過を出す。<b>セーブ対象ではない</b>（セッション内の目安）。
         /// </summary>
-        public static (int YearIndex, int Week)? LastSavedAt { get; private set; }
+        public static SavePoint? LastSavedAt { get; private set; }
 
         /// <summary>
         /// この進行を最後に保存／読込したファイル（null＝新しく始めてまだ保存していない）。セーブデータ画面が
@@ -94,8 +94,15 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static string ActivePath { get; private set; }
 
-        /// <summary>「プレイ中」の枠の記録を消す（その枠のファイルを削除したとき）。</summary>
-        public static void ForgetActivePath() => ActivePath = null;
+        /// <summary>
+        /// 「プレイ中」の枠の記録を消す（その枠のファイルを削除したとき）。最後の保存の記録も消す＝消した枠を指して
+        /// 「保存済み」と言わない（issue #2577）。
+        /// </summary>
+        public static void ForgetActivePath()
+        {
+            ActivePath = null;
+            LastSavedAt = null;
+        }
 
         /// <summary>全 static サービスから現在状態を集めて DTO を組む。</summary>
         public static SaveState Capture()
@@ -117,6 +124,7 @@ namespace KokoSim.Unity.Shell
             EventService.Capture(s);
             TutorialService.Capture(s);
             TrainingBoostService.Capture(s);
+            TrainingTemplateService.Capture(s);
             s.Summary = SaveSummaries.Current();   // 一覧のカード用の概要（表示専用・復元には使わない）
             return s;
         }
@@ -148,6 +156,7 @@ namespace KokoSim.Unity.Shell
             EventService.Restore(s);
             TutorialService.Restore(s);
             TrainingBoostService.Restore(s);
+            TrainingTemplateService.Restore(s);
             if (s.Tournament != null) TournamentEntry.RestoreRunner(s.Tournament);
             // 観るだけの甲子園（自校が出場していない年）。対話モードの大会とは排他なので順序は問わない。
             if (s.Koshien != null) KoshienEntry.RestoreSpectated(s.Koshien);
@@ -178,6 +187,7 @@ namespace KokoSim.Unity.Shell
             EventService.Clear();
             TutorialService.Reset();
             TrainingBoostService.Clear();
+            TrainingTemplateService.Clear();
             GameClock.Reset();
             LastSavedAt = null;   // 新しい進行＝まだ一度も保存していない
             ActivePath = null;
@@ -292,7 +302,7 @@ namespace KokoSim.Unity.Shell
         public static void CompleteSave(string path, SaveState state)
         {
             WebStorage.Flush();   // ブラウザ版は IndexedDB へ書き出さないと開き直しで消える
-            LastSavedAt = (state.YearIndex, state.Week);
+            LastSavedAt = SavePoint.Of(state);
             ActivePath = path;
             // セーブの前に止めた自校の山の外の先読み（issue #2240）を続きから始め直す（解き終えた分はキャッシュに当たる）
             GameSession.Current?.ResumeLookahead();
@@ -380,7 +390,7 @@ namespace KokoSim.Unity.Shell
             BackgroundSims.EnsureAllCompleted();
             Restore(state);
             // 読んだ直後は「その地点が保存済み」＝未保存の経過は0週から数え直す。
-            LastSavedAt = (GameClock.YearIndex, GameClock.Week);
+            LastSavedAt = SavePoint.Of(state);
             ActivePath = path;
         }
 

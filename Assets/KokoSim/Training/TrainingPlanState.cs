@@ -227,20 +227,13 @@ namespace KokoSim.Unity.Training
 
         private readonly TrainingCoefficients _training = new TrainingCoefficients();
 
-        /// <summary>週テンプレ1件（名前＋配分のスナップショット, issue #222⑤）。呼出で他選手へ適用する。</summary>
-        private sealed class SavedTemplate
-        {
-            public string Name = "";
-            public TrainingPlan Plan;
-        }
-
         // 練習計画の単一ソースは engine の DevelopingPlayer.Plan（共有ロスター本体）へ移した（issue #484）。
         // 以前は画面ローカルの _plans[] を並行して持っており、①週送りの実適用が固定7周期メニューだけを見て
         // この配分を無視していた ②画面を離れて戻ると _plans が既定に戻る、の2重の乖離があった。
         // Plan は共有ロスターに載るので画面往復で保持され、週送り（TrainingWeek.Apply）と同じソースを読む。
         private IReadOnlyList<DevelopingPlayer> _roster; // 表示用＋計画の単一ソース（RosterService.Active）
-        private bool[] _delegated;              // 選手索引→委任フラグ（UI状態・issue #484 要判断: 恒久化は保留）
-        private readonly List<SavedTemplate> _templates = new List<SavedTemplate>(); // 週テンプレ（UI状態）
+        // 委任は選手本体（DevelopingPlayer.PlanDelegated）、週テンプレートは TrainingTemplateService が持つ＝
+        // どちらも画面を離れても残り、セーブに載る（issue #2583。以前は両方ここに持っていて、タブを移ると消えていた）。
         private int _selected;
         // モーダルを開いた（＝選手を選択した）時点の配分スナップショット。「元に戻す」の復元先（issue #222⑥）。
         // null＝お任せ（DevelopingPlayer.Plan の未設定）も復元できるよう nullable で持つ。
@@ -260,27 +253,19 @@ namespace KokoSim.Unity.Training
             // 全画面で共有する単一ソースのロスター（背番号はメンバー設定画面と一致, RosterService）。
             // 練習計画は DevelopingPlayer.Plan（null=お任せ）が単一ソース＝ここで別配列に初期化しない。
             _roster = RosterService.Active;
-            _delegated = new bool[_roster.Count];
             // 背番号は DevelopingPlayer.UniformNumber（メンバー設定画面で編集）を単一ソースとして読む。
             // 現在週は GameClock（全画面共有）。既定はシーズン頭（週0＝4月）。冬合宿を見るには週送りする。
         }
 
         /// <summary>
-        /// 在籍一覧が変わっていたら引き直す（週送りの年度替わり・issue #1250）。委任フラグ・選択は同じ選手を
-        /// 引き継ぎ、いなくなっていれば選択は先頭へ戻す。変わったら true。
+        /// 在籍一覧が変わっていたら引き直す（週送りの年度替わり・issue #1250）。選択は同じ選手を
+        /// 引き継ぎ、いなくなっていれば先頭へ戻す。変わったら true。
         /// </summary>
         public bool SyncRoster()
         {
             var old = _roster;
-            var oldDelegated = _delegated;
             var selected = _selected < old.Count ? old[_selected] : null;
             if (!RosterService.RefreshActive(ref _roster)) return false;
-
-            var flags = new Dictionary<DevelopingPlayer, bool>();
-            for (var i = 0; i < old.Count; i++) flags[old[i]] = oldDelegated[i];
-            _delegated = new bool[_roster.Count];
-            for (var i = 0; i < _roster.Count; i++)
-                _delegated[i] = flags.TryGetValue(_roster[i], out var on) && on;
 
             var at = selected == null ? -1 : IndexOfPlayer(selected);
             _selected = at >= 0 ? at : 0;
@@ -296,6 +281,7 @@ namespace KokoSim.Unity.Training
             public DevelopingPlayer[] Players;
             public TrainingPlan[] Plans;   // null＝お任せ（未設定）もそのまま戻す
             public bool[] Delegated;
+            public TrainingPlan[] PlansBefore;   // 委任する前の配分
             public bool[] Nominated;
             public PitchType?[] Focus;   // 変化球練習で鍛える球種（issue #2067）
         }
@@ -311,6 +297,7 @@ namespace KokoSim.Unity.Training
                 Players = new DevelopingPlayer[n],
                 Plans = new TrainingPlan[n],
                 Delegated = new bool[n],
+                PlansBefore = new TrainingPlan[n],
                 Nominated = new bool[n],
                 Focus = new PitchType?[n],
             };
@@ -318,7 +305,8 @@ namespace KokoSim.Unity.Training
             {
                 snap.Players[i] = _roster[i];
                 snap.Plans[i] = _roster[i].Plan;
-                snap.Delegated[i] = _delegated[i];
+                snap.Delegated[i] = _roster[i].PlanDelegated;
+                snap.PlansBefore[i] = _roster[i].PlanBeforeDelegation;
                 snap.Nominated[i] = _roster[i].IndividualCoaching;
                 snap.Focus[i] = _roster[i].BreakingBallFocus;
             }
@@ -340,8 +328,8 @@ namespace KokoSim.Unity.Training
                 p.Plan = snap.Plans[i];
                 p.IndividualCoaching = snap.Nominated[i];
                 p.BreakingBallFocus = snap.Focus[i];
-                var at = IndexOfPlayer(p);
-                if (at >= 0) _delegated[at] = snap.Delegated[i];
+                p.PlanDelegated = snap.Delegated[i];
+                p.PlanBeforeDelegation = snap.PlansBefore[i];
             }
         }
 
@@ -390,7 +378,7 @@ namespace KokoSim.Unity.Training
         /// <summary>「元に戻す」：このモーダルを開いた（＝選手を選択した）時点の配分へ復元（issue #222⑥）。</summary>
         public void RevertSelected()
         {
-            if (_revertIndex != _selected || _delegated[_selected]) return;
+            if (_revertIndex != _selected || IsDelegated(_selected)) return;
             _roster[_selected].Plan = _revertPlan;   // null=お任せへも戻せる
         }
 
@@ -402,13 +390,13 @@ namespace KokoSim.Unity.Training
         /// <summary>変化球練習で鍛える球種を選ぶ（issue #2067 案A）。null＝均等（未指定）。委任中は変えない。</summary>
         public void SetBreakingBallFocus(int index, PitchType? type)
         {
-            if (index < 0 || index >= _roster.Count || _delegated[index]) return;
+            if (index < 0 || index >= _roster.Count || IsDelegated(index)) return;
             _roster[index].BreakingBallFocus = type;
         }
 
         public void SetPreset(int index, TrainingPreset preset)
         {
-            if (index < 0 || index >= _roster.Count || _delegated[index]) return;
+            if (index < 0 || index >= _roster.Count || IsDelegated(index)) return;
             SetPlan(index, preset == TrainingPreset.Custom
                 ? new TrainingPlan { Preset = TrainingPreset.Custom, Allocations = CustomSnapshot(index) }
                 : new TrainingPlan { Preset = preset });
@@ -428,7 +416,7 @@ namespace KokoSim.Unity.Training
         public void CopyPlanFrom(int target, int source)
         {
             if (target < 0 || target >= _roster.Count || source < 0 || source >= _roster.Count) return;
-            if (_delegated[target]) return;
+            if (IsDelegated(target)) return;
             SetPlan(target, PlanOf(source));   // お任せのコピーは既定プリセットを実体化して写す（従来と同挙動）
         }
 
@@ -436,7 +424,7 @@ namespace KokoSim.Unity.Training
         /// budget 超過は加算をクランプ（issue #222③・無音クランプ自体は据え置きだが、UI側で上限0を可視化する）。</summary>
         public void AdjustMinutes(int index, TrainingMenu menu, int deltaSteps)
         {
-            if (index < 0 || index >= _roster.Count || _delegated[index]) return;
+            if (index < 0 || index >= _roster.Count || IsDelegated(index)) return;
             var slots = new Dictionary<TrainingMenu, int>();
             foreach (var a in CustomSnapshot(index)) slots[a.Menu] = a.Minutes;
             slots.TryGetValue(menu, out var cur);
@@ -447,7 +435,7 @@ namespace KokoSim.Unity.Training
         /// 10分単位へスナップし、他メニュー合計＋budget でクランプする。</summary>
         public void SetMinutes(int index, TrainingMenu menu, int minutesAbs)
         {
-            if (index < 0 || index >= _roster.Count || _delegated[index]) return;
+            if (index < 0 || index >= _roster.Count || IsDelegated(index)) return;
             var slots = new Dictionary<TrainingMenu, int>();
             foreach (var a in CustomSnapshot(index)) slots[a.Menu] = a.Minutes;
             var snapped = (System.Math.Max(0, minutesAbs) / MinuteStep) * MinuteStep;
@@ -468,16 +456,15 @@ namespace KokoSim.Unity.Training
             SetPlan(index, PlanOf(index) with { Preset = TrainingPreset.Custom, Allocations = alloc });
         }
 
-        /// <summary>委任トグル（UI状態）。委任中は編成ロック＋バランス型に委ねる。</summary>
+        /// <summary>委任トグル。委任中は編成ロック＋バランス型に委ね、外したら委任する前の配分へ戻す。</summary>
         public void ToggleDelegate(int index)
         {
             if (index < 0 || index >= _roster.Count) return;
-            _delegated[index] = !_delegated[index];
-            if (_delegated[index])
-                SetPlan(index, new TrainingPlan { Preset = TrainingPreset.Balanced });   // ゲームの判定で選ばない（issue #680）
+            if (_roster[index].PlanDelegated) _roster[index].TakeBackPlan();
+            else _roster[index].DelegatePlan();
         }
 
-        public bool IsDelegated(int index) => index >= 0 && index < _delegated.Length && _delegated[index];
+        public bool IsDelegated(int index) => index >= 0 && index < _roster.Count && _roster[index].PlanDelegated;
 
         /// <summary>個別指導3枠の指名トグル（設計書06 §3.3・Issue #126/#707）。上限は係数
         /// TrainingCoefficients.IndividualCoachingSlots（既定3）。共有ロスター本体（DevelopingPlayer.
@@ -488,22 +475,21 @@ namespace KokoSim.Unity.Training
 
         public bool IsNominated(int index) => index >= 0 && index < _roster.Count && _roster[index].IndividualCoaching;
 
-        /// <summary>選択選手の現在配分を週テンプレとして保存（UI状態）。</summary>
+        /// <summary>選択選手の現在配分を週テンプレートとして保存する。</summary>
         public void SaveTemplate()
         {
             var plan = new TrainingPlan { Preset = TrainingPreset.Custom, Allocations = CustomSnapshot(_selected) };
-            _templates.Add(new SavedTemplate { Name = "テンプレ" + (_templates.Count + 1), Plan = plan });
+            TrainingTemplateService.Add(plan);
         }
 
         /// <summary>週テンプレの呼出（issue #222⑤）: 保存済み配分を選手へ適用する。委任中は無効。</summary>
         public void ApplyTemplate(int index, string name)
         {
-            if (index < 0 || index >= _roster.Count || _delegated[index]) return;
-            foreach (var t in _templates)
-                if (t.Name == name) { SetPlan(index, t.Plan); return; }
+            if (index < 0 || index >= _roster.Count || IsDelegated(index)) return;
+            if (TrainingTemplateService.Find(name) is { } t) SetPlan(index, t.Plan);
         }
 
-        public void RemoveTemplate(string name) => _templates.RemoveAll(t => t.Name == name);
+        public void RemoveTemplate(string name) => TrainingTemplateService.Remove(name);
 
         public TrainingPlanView BuildView()
         {
@@ -550,7 +536,7 @@ namespace KokoSim.Unity.Training
                 GradeYear = src.Grade,
                 HandLabel = HandednessLabels.Combined(src.Throws, src.Bats),
                 Strength = PlayerStrengthProfile.Compute(src, Coeff),
-                PresetJp = _delegated[i] ? "委任" : PresetJp(PlanOf(i).Preset),
+                PresetJp = IsDelegated(i) ? "委任" : PresetJp(PlanOf(i).Preset),
                 Chips = AllocationChips(i),
                 Selected = i == _selected,
                 Nominated = src.IndividualCoaching,
@@ -616,8 +602,8 @@ namespace KokoSim.Unity.Training
             view.SelHand = HandednessLabels.Combined(sel.Throws, sel.Bats);
             view.SelStrength = PlayerStrengthProfile.Compute(sel, Coeff);
             view.SelNominated = sel.IndividualCoaching;
-            view.DelegateOn = _delegated[_selected];
-            view.DelegateStateLabel = _delegated[_selected] ? "委任中" : "手動";
+            view.DelegateOn = IsDelegated(_selected);
+            view.DelegateStateLabel = IsDelegated(_selected) ? "委任中" : "手動";
             view.SelHasPrev = CanStepSelected(-1);
             view.SelHasNext = CanStepSelected(+1);
 
@@ -663,7 +649,7 @@ namespace KokoSim.Unity.Training
                     Preset = p,
                     Jp = PresetJp(p),
                     Desc = PresetDesc(p),
-                    Selected = !_delegated[_selected] && p == cur,
+                    Selected = !IsDelegated(_selected) && p == cur,
                 });
 
             // この配分で伸びる能力（今の能力値＋1週の伸び）。
@@ -863,7 +849,7 @@ namespace KokoSim.Unity.Training
         private string ActiveTemplateName(int index)
         {
             var cur = AllocationKey(CustomSnapshot(index));
-            foreach (var t in _templates)
+            foreach (var t in TrainingTemplateService.All)
                 if (AllocationKey(t.Plan.Allocations) == cur) return t.Name;
             return "";
         }
@@ -936,7 +922,7 @@ namespace KokoSim.Unity.Training
         private List<string> TemplateNames()
         {
             var names = new List<string>();
-            foreach (var t in _templates) names.Add(t.Name);
+            foreach (var t in TrainingTemplateService.All) names.Add(t.Name);
             return names;
         }
 

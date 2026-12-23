@@ -52,3 +52,9 @@ public sealed record TrainingPlan
     /// </summary>
     public static TrainingPlan Default => new() { Preset = TrainingPreset.Balanced };
 }
+
+/// <summary>
+/// 名前を付けて保存した1週間の練習の配分（週テンプレート・設計書03 §1・issue #222⑤）。どの選手にも当てられる。
+/// セーブに載る（issue #2583・オーナー決定 2026-12-23）。
+/// </summary>
+public sealed record TrainingTemplate(string Name, TrainingPlan Plan);

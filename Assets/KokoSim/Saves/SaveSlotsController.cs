@@ -511,15 +511,13 @@ namespace KokoSim.Unity.Saves
         /// <summary>
         /// 最後の保存からの経過1行（オートセーブ廃止・監督決定 2026-08-09）。
         /// 自動で拾ってくれる保存が無いので、「ここで戻ると何週ぶん失うか」を確認の場で見せる。
-        /// 週数は暦の通算週（(年度-1)×50＋週）の差で、単一ソースの <see cref="ManagerService.AbsoluteWeek"/> と同じ式。
+        /// 経過の言い方は <see cref="SavePoint.ElapsedTo"/>（週が進んでいれば週・大会中は日）。
         /// </summary>
-        private static string LastSavedText()
+        internal static string LastSavedText()
         {
             if (SaveGameIO.LastSavedAt is not { } at)
                 return "この進行はまだ一度も保存していません。";
-            var lost = ManagerService.AbsoluteWeek - GameClock.AbsoluteWeekOf(at.YearIndex, at.Week);
-            var label = SeasonClock.CurrentLabel(at.YearIndex, at.Week);
-            return lost <= 0 ? $"最後の保存: {label}（保存済み）" : $"最後の保存: {label}（{lost}週前）";
+            return $"最後の保存: {SeasonClock.CurrentLabel(at.YearIndex, at.Week)}（{at.ElapsedTo(SavePoint.Now())}）";
         }
 
         private void OnTitleConfirm()
