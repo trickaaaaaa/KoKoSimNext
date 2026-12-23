@@ -19,6 +19,7 @@ namespace KokoSim.EditorTests
         {
             "DuelUmpireLookSheet.cs", "DuelViewRecorder.cs", "UmpireCallRecorder.cs", "ScreenshotBatch.cs", "ScreenshotCapture.cs",
             "TournamentPreviewController.cs", "DuelStageRig.BaseCrew.cs",
+            "SaveSandbox.cs",   // ファイル全体が UNITY_EDITOR＝ブラウザ版に入らない。書き先も撮影用の置き場所（issue #2578）
         };
 
         [Test]
