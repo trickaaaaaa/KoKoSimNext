@@ -29,6 +29,16 @@ namespace KokoSim.EditorTests
             Assert.That(parked.All(n => n.StartsWith(DuelStadiumMesh.ResourceName + "_")), "球場以外を外そうとしている");
         }
 
+        /// <summary>球場ごとの背景の絵も、残す球場（標準・甲子園）のぶん以外はブラウザ版から外す。</summary>
+        [Test]
+        public void BackdropsToPark_KeepsStandardAndKoshienOnly()
+        {
+            var parked = WebDemoBuild.BackdropsToPark().Select(Path.GetFileNameWithoutExtension).ToList();
+            CollectionAssert.Contains(parked, "DuelBackdrop_akita_full");
+            CollectionAssert.DoesNotContain(parked, "DuelBackdrop_standard_full");
+            CollectionAssert.DoesNotContain(parked, "DuelBackdrop_koshien_full");
+        }
+
         /// <summary>
         /// ブラウザ版は場内放送の声のフォルダを隠す（2026-12-06 オーナー判断・容量のため）。隠すフォルダに
         /// MatchAnnouncer が読む声が入っていること（フォルダを動かしたのに表を直し忘れると、声がブラウザ版へ戻る）。

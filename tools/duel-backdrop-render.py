@@ -413,25 +413,9 @@ def build_net(mat):
     return ob
 
 
-# ---------------------------------------------------------------- scene
-def main():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    sc = bpy.context.scene
-    rng = random.Random(20261205)
-    import time; T0=time.time()
-    vm = vcol_material()
-    MB.MAT = vm
-    if "--only-wall" in ARGS:      # 壁だけ（ぼかしの切り分け用のマスク）
-        build_wall().finish(vm)
-    else:
-        stands, ppl = build_stands(rng)
-        print("built", time.time()-T0, flush=True)
-        stands.finish(vm)
-        ppl.finish(vm)
-        build_wall().finish(vm)
-        if "--no-net" not in ARGS:
-            build_net(net_material())
-
+# ---------------------------------------------------------------- camera & light
+def setup_scene(sc, width, samples):
+    """対決のカメラ・光・描画設定。球場ごとの背景（tools/duel-backdrop-stadium.py）も同じものを使う。"""
     # カメラ（DuelCalibration.Default: Dist60・Aim(0,0.8,1)・俯角/横角は係数 0.0782/0.0668・16:9 の垂直画角2.9°）
     cam_z = 18.44 + 60.0
     dz = cam_z - 1.0
@@ -465,7 +449,7 @@ def main():
     sc.world = w
 
     sc.render.engine = "CYCLES"
-    sc.cycles.samples = SAMPLES
+    sc.cycles.samples = samples
     sc.cycles.use_denoising = True
     try:
         if "--gpu" not in ARGS:
@@ -483,10 +467,32 @@ def main():
     sc.render.film_transparent = True
     sc.view_settings.view_transform = "Standard"
     sc.view_settings.look = "None"
-    sc.render.resolution_x = WIDTH
-    sc.render.resolution_y = WIDTH * 3 // 4       # 4:3（欄の縦横比の下限。横の画角は常に同じ）
+    sc.render.resolution_x = width
+    sc.render.resolution_y = width * 3 // 4       # 4:3（欄の縦横比の下限。横の画角は常に同じ）
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGBA"
+
+
+# ---------------------------------------------------------------- scene
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    rng = random.Random(20261205)
+    import time; T0=time.time()
+    vm = vcol_material()
+    MB.MAT = vm
+    if "--only-wall" in ARGS:      # 壁だけ（ぼかしの切り分け用のマスク）
+        build_wall().finish(vm)
+    else:
+        stands, ppl = build_stands(rng)
+        print("built", time.time()-T0, flush=True)
+        stands.finish(vm)
+        ppl.finish(vm)
+        build_wall().finish(vm)
+        if "--no-net" not in ARGS:
+            build_net(net_material())
+
+    setup_scene(sc, WIDTH, SAMPLES)
     sc.render.filepath = OUT
     print("render start", time.time()-T0, flush=True)
     bpy.ops.render.render(write_still=True)

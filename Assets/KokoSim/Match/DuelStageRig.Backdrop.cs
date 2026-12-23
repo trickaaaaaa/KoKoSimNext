@@ -17,7 +17,9 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// 一枚絵の名前（<c>Resources/DuelBackdrop_&lt;名前&gt;_&lt;入り&gt;</c>）。空＝使わない（従来どおり3Dの球場）。
         /// 入りは観客の入り（<see cref="CrowdLayersShown"/>）で選ぶ（sparse／half／full＝3Dの観客層と同じ3段・issue #705）。
-        /// 標準球場のモデルを使う球場でだけ出す（監督決定 2026-12-05）。撮影レシピの <c>overrides</c> からも切り替えられる。
+        /// <c>standard</c>（既定）は「球場に合わせる」の意味で、専用モデルを持つ球場ではそのモデルの名前の絵
+        /// （<c>tools/duel-backdrop-all.py</c> が球場モデルから描いたもの）を使う。絵が無ければ3Dの球場のまま。
+        /// 撮影レシピの <c>overrides</c> からも切り替えられる。
         /// </summary>
         public static string BackdropName = "standard";
 
@@ -27,17 +29,23 @@ namespace KokoSim.Unity.Match
 
         /// <summary>板を立てる距離[m]（カメラの正面方向）。球審（約80m）より奥・本塁後方の壁（約98m）より手前。</summary>
         private const float BackdropDistM = 97.0f;
+        /// <summary>専用モデルの球場で板を立てる距離[m]。本塁後方の壁がいちばん近い球場（14.2m＝カメラから約92m）より手前。</summary>
+        private const float ModelBackdropDistM = 91.0f;
+        /// <summary>球場ごとの絵（4:3 の絵の上の帯だけ）の上端の高さ（絵の幅の半分に対する割合）。</summary>
+        private const float BandTop = 0.75f;
 
         private GameObject _backdrop;
+        private Texture2D _backdropTex;
         private string _backdropBuilt;
 
         /// <summary>カメラの画角を引き直すたびに呼ぶ（対決の構図か、それ以外かがここで分かる）。</summary>
         private void UpdateBackdrop()
         {
             if (_camera == null) return;
-            // 絵は標準球場の形で描いてあるので、専用モデルを持つ球場には出さない（地面の絵と同じ扱い）
-            string name = UsesStandardStadiumModel() && !string.IsNullOrEmpty(BackdropName)
-                ? BackdropName + "_" + BackdropTurnoutSuffix(CrowdLayersShown) : "";
+            // 標準球場のモデルなら標準の絵、専用モデルを持つ球場ならその球場の絵
+            string name = string.IsNullOrEmpty(BackdropName) ? ""
+                : (UsesStandardStadiumModel() ? BackdropName : StadiumModelName())
+                  + "_" + BackdropTurnoutSuffix(CrowdLayersShown);
             if (_backdropBuilt != name)
             {
                 if (_backdrop != null) Object.DestroyImmediate(_backdrop);
@@ -50,12 +58,16 @@ namespace KokoSim.Unity.Match
             bool duel = _previewFrameH <= 0f;
             _backdrop.SetActive(duel);
             if (!duel) return;
-            // 絵は正方形（横の画角ぶんの幅。上下は 4:3 の絵に透明の余白を足してある）。
+            // 標準の絵は正方形（横の画角ぶんの幅。上下は 4:3 の絵に透明の余白を足してある）、
+            // 球場ごとの絵は 4:3 の絵の上の帯だけ（下は地面で透明なので捨ててある）＝上端を揃えて置く。
             // 横の画角は欄の縦横比によらず一定なので、板の大きさも一定でよい
-            float halfW = BackdropDistM * Mathf.Tan(_cal.FovDeg * 0.5f * Mathf.Deg2Rad) * (16f / 9f);
-            _backdrop.transform.localPosition = new Vector3(0f, 0f, BackdropDistM);
+            bool square = _backdropTex.width == _backdropTex.height;
+            float dist = square ? BackdropDistM : ModelBackdropDistM;
+            float halfW = dist * Mathf.Tan(_cal.FovDeg * 0.5f * Mathf.Deg2Rad) * (16f / 9f);
+            float h = 2f * halfW * _backdropTex.height / _backdropTex.width;
+            _backdrop.transform.localPosition = new Vector3(0f, square ? 0f : BandTop * halfW - h * 0.5f, dist);
             _backdrop.transform.localRotation = Quaternion.identity;
-            _backdrop.transform.localScale = new Vector3(2f * halfW, 2f * halfW, 1f);
+            _backdrop.transform.localScale = new Vector3(2f * halfW, h, 1f);
         }
 
         private void BuildBackdrop(string name)
@@ -68,6 +80,7 @@ namespace KokoSim.Unity.Match
                                  + (shader == null ? "（シェーダ KokoSim/DuelBackdrop も無い）" : ""));
                 return;
             }
+            _backdropTex = tex;
             _backdrop = GameObject.CreatePrimitive(PrimitiveType.Quad);
             _backdrop.name = "duel-backdrop";
             Object.DestroyImmediate(_backdrop.GetComponent<Collider>());
