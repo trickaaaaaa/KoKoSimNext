@@ -33,7 +33,7 @@ namespace KokoSim.EditorTests
         {
             AdvanceToNextYear();
             var s = SaveGameIO.Capture();
-            Assert.IsNull(s.Tournament, "前提: 大会中ではない（week=" + GameClock.Week + " mode=" + GameSession.Current.Mode + "）");
+            s.Tournament = null;   // 大会に入っていない時点で保存された旧セーブ
             s.SessionYear = GameClock.YearIndex - 1;   // 4月に保存された旧セーブ
             SaveGameIO.Restore(s);
             Assert.AreEqual(GameClock.YearIndex, GameSession.Current.Year);
