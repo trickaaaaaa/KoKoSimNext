@@ -1926,9 +1926,10 @@ screens:
       - call: EventService.Clear()
       - call: ManagerService.Contracts.SetLevel("scouting", 2)
       - advance_to_week: 30
+      - call: EventService.Clear()
       - show: ScoutScreen
       - wait: 5
-      - call: SelectTab(Candidates)
+      - call: SelectTab(1)
       - wait: 3
       - call: Visit()
       - wait: 3
