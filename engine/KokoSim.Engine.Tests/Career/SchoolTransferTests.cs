@@ -97,6 +97,40 @@ public sealed class SchoolTransferTests
         Assert.Contains(a, p => p.UniformNumber > 0);
     }
 
+    /// <summary>引き継いだ部員は学年に応じた対左経験を持ち（全員0にならない）、同じ入力なら同じ値（issue #2486）。</summary>
+    [Fact]
+    public void ToManagerRoster_GivesLeftExperienceByGrade_Deterministically()
+    {
+        var nation = SaveTestFixtures.BuildNation();
+        var rosters = new NationRosters(new AiRosterDeps());
+        var byGrade = new Dictionary<int, List<double>> { [1] = new(), [3] = new() };
+        foreach (var school in nation.Schools.Take(40))
+        {
+            var r = rosters.GetOrBootstrap(school, Year);
+            var (a, _) = TransferRosterConversion.ToManagerRoster(r, 1, Seed);
+            var (b, _) = TransferRosterConversion.ToManagerRoster(r, 1, Seed);
+            Assert.Equal(a.Select(p => p.LeftExperiencePa), b.Select(p => p.LeftExperiencePa));
+            Assert.Equal(a.Select(p => p.AbilityGrowthAptitude(AbilityKind.Contact)),
+                b.Select(p => p.AbilityGrowthAptitude(AbilityKind.Contact)));
+            foreach (var p in a)
+                if (byGrade.ContainsKey(p.Grade)) byGrade[p.Grade].Add(p.LeftExperiencePa);
+        }
+        Assert.True(byGrade[1].Average() > 5, $"1年 {byGrade[1].Average():F1}");
+        Assert.True(byGrade[3].Average() > byGrade[1].Average() + 10,
+            $"1年 {byGrade[1].Average():F1} / 3年 {byGrade[3].Average():F1}");
+    }
+
+    /// <summary>能力ごとの伸びやすさが全員1.0のままにならず、範囲内に収まる（issue #2486）。</summary>
+    [Fact]
+    public void ToManagerRoster_RollsAbilityGrowthAptitude()
+    {
+        var ai = TransferRosterConversion.ToAiRoster(900, ManagerRoster(), Year);
+        var (players, _) = TransferRosterConversion.ToManagerRoster(ai, 1, Seed);
+        var all = players.SelectMany(p => new[] { p.AbilityGrowthAptitude(AbilityKind.Contact), p.AbilityGrowthAptitude(AbilityKind.Speed) }).ToList();
+        Assert.Contains(all, v => v != 1.0);
+        Assert.All(all, v => Assert.InRange(v, 0.85, 1.15));
+    }
+
     /// <summary>3年生は伸びしろが1年ぶんしか残っていない＝推定上限の伸びしろは1年生より小さい（平均で）。</summary>
     [Fact]
     public void InferredCapGap_ShrinksWithGrade()
