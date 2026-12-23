@@ -3310,6 +3310,43 @@ namespace KokoSim.Unity.Match
             return a?.Go == null ? (Vector3?)null : StagePos(a);
         }
 
+        /// <summary>
+        /// 【撮影ハーネス・テスト用】外野手の体（人型の全ての骨）が、描いたフェンスの面（<see cref="FenceR"/>）まで
+        /// あとどれだけか[m]（issue #2451）。負＝骨がフェンスの外へ入っている。9人のうち外野手3人の最小を返し、
+        /// 一番入っている骨の名前と守備位置を出す。野手が出ていなければ +∞。
+        /// </summary>
+        public float OutfielderFenceClearance(out FieldPosition worstPos, out string worstBone)
+        {
+            worstPos = FieldPosition.LeftField;
+            worstBone = "-";
+            float worst = float.PositiveInfinity;
+            if (_root == null) return worst;
+            foreach (var pos in AllFieldPositions)
+            {
+                if (!IsOutfield(pos)) continue;
+                var a = FielderActor(pos);
+                if (a?.Go == null || !a.Go.activeInHierarchy || a.Animator == null || !a.Animator.isHuman) continue;
+                for (int b = 0; b < (int)HumanBodyBones.LastBone; b++)
+                {
+                    var tr = a.Animator.GetBoneTransform((HumanBodyBones)b);
+                    if (tr == null) continue;
+                    var sp = _root.transform.InverseTransformPoint(tr.position);
+                    float r = new Vector2(sp.x, sp.z).magnitude;
+                    float clear = FenceR(Mathf.Atan2(sp.x, sp.z)) - r;
+                    if (clear < worst) { worst = clear; worstPos = pos; worstBone = ((HumanBodyBones)b).ToString(); }
+                }
+            }
+            return worst;
+        }
+
+        /// <summary>【撮影ハーネス用】<see cref="OutfielderFenceClearance"/> を1行で（probes に書く）。</summary>
+        public string OutfielderFenceClearanceForCapture()
+        {
+            float c = OutfielderFenceClearance(out var pos, out var bone);
+            return float.IsPositiveInfinity(c) ? "-" : string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{0:F2}\t{1}\t{2}", c, pos, bone);
+        }
+
         /// <summary>時刻 t の打者走者の位置（engine 座標）。本塁に還った後はその位置のまま。</summary>
         private PlaybackVec? BatterRunnerAt(float t)
         {

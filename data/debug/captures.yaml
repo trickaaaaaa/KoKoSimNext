@@ -2865,3 +2865,13 @@ captures:
     attempts: 1
     shots: [release+0.4]
     video: {from: release-0.6, to: end, fps: 15}
+
+  - id: hr-fence-clearance-2451
+    name: "本塁打を見送る外野手の体の骨が、フェンスの面の内側にあるか（issue #2451。毎コマ OutfielderFenceClearance を probes へ）"
+    scenario: steal-sign-lab
+    manager: away
+    force: HomeRun
+    view: rig
+    duel_seconds: 40.0
+    probes: [OutfielderFenceClearance, HomeRunDeadTime]
+    shots: [result, end]
