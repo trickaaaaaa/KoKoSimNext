@@ -883,7 +883,7 @@ namespace KokoSim.Unity.Match
         private static Label ChoiceOption(string text, bool on, string tip)
         {
             var o = Text(text, on ? "sx-choice__opt sx-choice__opt--on f-body-bd" : "sx-choice__opt");
-            o.tooltip = tip;
+            HoverTip.Set(o, tip);
             return o;
         }
 
@@ -1306,7 +1306,7 @@ namespace KokoSim.Unity.Match
             _queue.text = "確定済み " + _reserved.Count + "件";
             var lines = new List<string>();
             for (var i = 0; i < _reserved.Count; i++) lines.Add((i + 1) + ". " + _reserved[i]);
-            _queue.tooltip = string.Join("\n", lines);
+            HoverTip.Set(_queue, string.Join("\n", lines));
         }
 
         private (bool Ready, List<NotePart> Parts) FooterState()

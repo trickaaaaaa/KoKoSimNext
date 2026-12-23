@@ -55,7 +55,7 @@ namespace KokoSim.Unity.Components
         public void SetMetric(MetricDefinition definition, MetricValue value, AnalyticsCoefficients coefficients)
         {
             _name.text = definition.Name;
-            tooltip = definition.Description;
+            HoverTip.Set(this, definition.Description);
             _value.text = definition.Text(value);
             _denominator.text = value.Denominator is { } d ? "(" + ((long)System.Math.Round(d)).ToString() + ")" : "";
             _denominator.style.display = value.Denominator is null || !ShowDenominator ? DisplayStyle.None : DisplayStyle.Flex;

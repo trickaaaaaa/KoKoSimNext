@@ -14,21 +14,55 @@ namespace KokoSim.Unity.Components
         private const string PopupName = "hover-tip";
         private static readonly Vector2 Offset = new Vector2(14f, 18f);
 
-        /// <summary>要素に説明を付ける（空の文字なら何もしない）。</summary>
+        /// <summary>要素ごとの説明の文字と、いま吹き出しを出している置き場（作り直しで残らないよう外す側が使う）。</summary>
+        private sealed class TipState
+        {
+            public string Text;
+            public VisualElement ShownHost;
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, TipState> States =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, TipState>();
+
+        /// <summary>要素に説明を付ける（空の文字なら何もしない）。後から文字を替えるなら <see cref="Set"/>。</summary>
         public static void Attach(VisualElement target, string text)
         {
             if (target == null || string.IsNullOrEmpty(text)) return;
-            target.RegisterCallback<PointerEnterEvent>(e => Show(target, text, e.position));
-            target.RegisterCallback<PointerMoveEvent>(e => Move(target, e.position));
-            target.RegisterCallback<PointerLeaveEvent>(_ => Hide(target));
-            target.RegisterCallback<DetachFromPanelEvent>(_ => Hide(target));
+            Set(target, text);
         }
+
+        /// <summary>
+        /// 説明の文字を設定する。何度呼んでも登録は1回だけ（二重に出ない）。空の文字で説明なしに戻る。
+        /// 中身が変わる部品（打球方向・投球位置・交代の札など）はこちらで毎回差し替える。
+        /// </summary>
+        public static void Set(VisualElement target, string text)
+        {
+            if (target == null) return;
+            if (!States.TryGetValue(target, out var state))
+            {
+                if (string.IsNullOrEmpty(text)) return;
+                state = new TipState();
+                States.Add(target, state);
+                target.RegisterCallback<PointerEnterEvent>(e => Show(target, state, e.position));
+                target.RegisterCallback<PointerMoveEvent>(e => Move(target, state, e.position));
+                target.RegisterCallback<PointerLeaveEvent>(_ => Hide(state));
+                target.RegisterCallback<DetachFromPanelEvent>(_ => Hide(state));
+            }
+            state.Text = text;
+            if (string.IsNullOrEmpty(text)) Hide(state);
+            else if (state.ShownHost != null) { var pop = Popup(state.ShownHost, false); if (pop != null) pop.text = text; }
+        }
+
+        /// <summary>現在の説明の文字（テスト・撮影用）。無ければ空。</summary>
+        public static string TextOf(VisualElement target) =>
+            target != null && States.TryGetValue(target, out var s) ? s.Text ?? "" : "";
 
         private static VisualElement Host(VisualElement target)
         {
-            // いちばん近い画面のルート（画面の USS が届く範囲）に置く。
+            // いちばん近い画面のルート（画面の USS・書体が届く範囲）に置く。
+            // クラス root が無い画面（スタメン設定・メンバー設定・練習・試合）は ui-root を使う。
             for (var e = target; e != null; e = e.parent)
-                if (e.ClassListContains("root")) return e;
+                if (e.ClassListContains("root") || e.ClassListContains("ui-root")) return e;
             return target.panel?.visualTree;
         }
 
@@ -54,28 +88,31 @@ namespace KokoSim.Unity.Components
             return popup;
         }
 
-        private static void Show(VisualElement target, string text, Vector2 pointer)
+        private static void Show(VisualElement target, TipState state, Vector2 pointer)
         {
+            if (string.IsNullOrEmpty(state.Text)) return;
             var host = Host(target);
             if (host == null) return;
             var popup = Popup(host, true);
-            popup.text = text;
+            popup.text = state.Text;
             popup.style.display = DisplayStyle.Flex;
             popup.BringToFront();
+            state.ShownHost = host;
             Place(host, popup, pointer);
         }
 
-        private static void Move(VisualElement target, Vector2 pointer)
+        private static void Move(VisualElement target, TipState state, Vector2 pointer)
         {
-            var host = Host(target);
-            var popup = host == null ? null : Popup(host, false);
+            if (state.ShownHost == null) return;
+            var popup = Popup(state.ShownHost, false);
             if (popup == null || popup.style.display == DisplayStyle.None) return;
-            Place(host, popup, pointer);
+            Place(state.ShownHost, popup, pointer);
         }
 
-        private static void Hide(VisualElement target)
+        private static void Hide(TipState state)
         {
-            var host = Host(target);
+            var host = state.ShownHost;
+            state.ShownHost = null;
             var popup = host == null ? null : Popup(host, false);
             if (popup != null) popup.style.display = DisplayStyle.None;
         }

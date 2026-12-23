@@ -234,7 +234,7 @@ namespace KokoSim.Unity.Components
                 seg.AddToClassList("stack-bar__seg");
                 if (!string.IsNullOrEmpty(s.StyleClass)) seg.AddToClassList("stack-bar__seg--" + s.StyleClass);
                 seg.style.width = Length.Percent(Mathf.Clamp01(s.Fraction) * 100f);
-                seg.tooltip = s.Tooltip;
+                HoverTip.Set(seg, s.Tooltip);
                 bar.Add(seg);
             }
             return bar;
@@ -274,7 +274,7 @@ namespace KokoSim.Unity.Components
                 first = false;
                 if (!string.IsNullOrEmpty(s.ColorClass)) seg.AddToClassList(s.ColorClass);
                 seg.style.flexGrow = s.Weight;
-                seg.tooltip = s.Tooltip;
+                HoverTip.Set(seg, s.Tooltip);
                 if (showText && !string.IsNullOrEmpty(s.Name))
                 {
                     var txt = new VisualElement();
@@ -655,7 +655,7 @@ namespace KokoSim.Unity.Components
         {
             var chip = new Label(name);
             chip.AddToClassList("skill-chip");
-            if (!string.IsNullOrEmpty(desc)) chip.tooltip = desc;
+            if (!string.IsNullOrEmpty(desc)) HoverTip.Set(chip, desc);
             return chip;
         }
 
@@ -697,7 +697,7 @@ namespace KokoSim.Unity.Components
                 var more = new Label("他" + (list.Count - shown));
                 more.AddToClassList("skill-chip");
                 more.AddToClassList("skill-chip--more");
-                more.tooltip = rest.ToString();
+                HoverTip.Set(more, rest.ToString());
                 row.Add(more);
             }
             return row;

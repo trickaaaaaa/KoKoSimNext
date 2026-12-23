@@ -3700,3 +3700,18 @@ screens:
       - shot: 03-players
       - show: TrainingPlan
       - shot: 04-training
+
+  - id: hover-tip-2585
+    name: "練習の設定ポップアップ（ui-root だけで root クラスが無い画面）で、ホバーの吹き出しが出る（issue #2585）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: TrainingPlan
+      - call: OpenModal(0)
+      - wait: 5
+      - hover: .mrow[0]
+      - wait: 3
+      - shot: 01-hover-mrow
+      - leave: .mrow[0]
+      - wait: 3
+      - shot: 02-after-leave

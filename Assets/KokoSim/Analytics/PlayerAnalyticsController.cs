@@ -377,7 +377,7 @@ namespace KokoSim.Unity.Analytics
                 if (i % 3 != 2) cell.style.marginRight = 3;
                 if (i / 3 != 2) cell.style.marginBottom = 3;
                 i++;
-                cell.tooltip = avgDef.Description;
+                HoverTip.Set(cell, avgDef.Description);
                 var val = new Label(avgDef.Text(z));
                 val.AddToClassList("pa-zcell__v");
                 val.AddToClassList("f-num-bd");
@@ -857,7 +857,7 @@ namespace KokoSim.Unity.Analytics
                 seg.style.flexGrow = (float)v.Value.Value;
                 seg.style.flexBasis = 0;
                 if (i < segs.Count - 1) seg.style.marginRight = 2;
-                seg.tooltip = Catalog[segs[i].Id].Name;
+                HoverTip.Set(seg, Catalog[segs[i].Id].Name);
                 bar.Add(seg);
             }
 

@@ -76,7 +76,7 @@ namespace KokoSim.Unity.Components
             {
                 _names[i].text = _shares[i].Name;
                 _values[i].text = _shares[i].Text;
-                _tags[i].tooltip = _shares[i].Description;
+                HoverTip.Set(_tags[i], _shares[i].Description);
                 if (_shares[i].State == MetricState.Insufficient) insufficient = true;
                 if (_shares[i].State != MetricState.None) allNone = false;
             }
