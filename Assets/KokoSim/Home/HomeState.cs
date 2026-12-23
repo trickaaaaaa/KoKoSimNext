@@ -1263,10 +1263,11 @@ namespace KokoSim.Unity.Home
         }
 
         /// <summary>
-        /// 練習試合で掴んだ（issue #2354）を通知フィードとノベルへ流す。練習試合からホームへ戻ったときに呼ぶ。
-        /// 効果は engine が適用済み＝ここは提示だけ。無ければ何もしない。
+        /// 練習試合の後の通知（掴んだ・怪我）をフィードとノベルへ流す。練習試合からホームへ戻ったときに呼ぶ。
+        /// 掴んだ（issue #2354）の効果と怪我は engine が適用済み＝ここは提示だけ。無ければ何もしない。
+        /// 公式戦の怪我は PushMatchFeed がその場で引き取る＝ここに残っているのは練習試合の分だけ（issue #2499）。
         /// </summary>
-        public void PushPracticeGraspFeed()
+        public void PushPracticeMatchFeed()
         {
             var items = new List<FeedItem>();
             foreach (var n in GameSession.Current.DrainPracticeGraspNotices())
@@ -1276,6 +1277,7 @@ namespace KokoSim.Unity.Home
                 KokoSim.Unity.Shell.EventService.PushUncapped(
                     GrowthEventText.EventId(n), n.Player.Name, GrowthEventText.Effect(n, _growth, HiddenWordsOnEvent(n)), n.Player.Id);
             }
+            items.AddRange(InjuryFeedItems());
             if (items.Count > 0) PushFeed(items);
         }
 
