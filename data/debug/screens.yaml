@@ -3628,3 +3628,19 @@ screens:
       - shot: 01-home
       - wait: 7
       - shot: 02-home-later
+
+  - id: home-feed-expiry-2508
+    name: "ホームの通知フィード: その週を過ぎた行が欄から消える（issue #2508）"
+    steps:
+      - new_game: {seed: 1}
+      - call: NewTeamService.Skip()
+      - advance_weeks: 1
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 8
+      - shot: 01-week1
+      - advance_weeks: 3
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 8
+      - shot: 02-week4
