@@ -1927,8 +1927,10 @@ screens:
       - call: ManagerService.Contracts.SetLevel("scouting", 2)
       - advance_to_week: 30
       - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
       - show: ScoutScreen
-      - wait: 5
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
       - call: SelectTab(1)
       - wait: 3
       - call: Visit()
