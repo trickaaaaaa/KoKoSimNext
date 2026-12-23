@@ -556,7 +556,7 @@ captures:
   # ── 打席の途中（1球目の判定の後）の伝令（issue #2597）。振りかぶる前の球間で場面へ入り、明けたらセットから投げる ──
   - id: timeout-midpa-2597
     name: "守備伝令・1球目の判定の後に送る（issue #2597）"
-    scenario: pitcher-rattled-lab
+    scenario: fresh-start
     manager: home
     view: panel
     duel_seconds: 22.0
