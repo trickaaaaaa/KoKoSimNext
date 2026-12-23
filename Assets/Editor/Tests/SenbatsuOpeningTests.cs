@@ -105,6 +105,30 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
+        public void Title_Senbatsu_UsesCalendarYearOfMarch_SummerAndAutumnStayOnSeasonYear()
+        {
+            var y = SeasonClock.SeasonBaseYear;
+            StringAssert.StartsWith((y + 1) + "年", SenbatsuEntry.Title(1));
+            Assert.AreEqual(y + 1, SeasonClock.TournamentCalendarYear(TournamentKind.SenbatsuKoshien, 1));
+            Assert.AreEqual(y, SeasonClock.TournamentCalendarYear(TournamentKind.SummerKoshien, 1));
+            Assert.AreEqual(y, SeasonClock.TournamentCalendarYear(TournamentKind.Autumn, 1));
+        }
+
+        [Test]
+        public void OpenIfPending_RebuildsStaleTitle_AndBannerTopMatches()
+        {
+            ReachAutumnPrefecturalFinal(managerPlayed: true);
+            GameSession.Current.SetPendingSenbatsuField(FieldWithManager, "");
+            SenbatsuEntry.Announce();
+            GameSession.Current.SetPendingSenbatsuOpening(FieldWithManager, (SeasonClock.SeasonBaseYear) + "年 古い題名", GameSession.Current.PendingSenbatsuOpeningYearIndex);
+
+            SenbatsuEntry.OpenIfPending();
+
+            Assert.AreEqual(SenbatsuEntry.Title(GameClock.YearIndex), GameSession.Current.Title);
+            StringAssert.StartsWith((SeasonClock.SeasonBaseYear + 1) + "年", KokoSim.Unity.Home.HomeState.Current.BannerTop);
+        }
+
+        [Test]
         public void OpenIfPending_WithNothingPending_DoesNothing()
         {
             SenbatsuEntry.OpenIfPending();   // 未発表・新規ゲーム等＝何も控えていない
