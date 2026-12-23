@@ -2008,7 +2008,12 @@ public static class BaserunningModel
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv,
         double r1Delay, double r2Delay, double r3Delay, int currentOuts, DoublePlayWild? wild = null)
     {
-        if (home.RunEndsGame && r3 is not null)
+        // 一・三塁（二塁は空き）の内野前進も同じ扱い（issue #2568）: 前進守備は「1点を防ぐ」ための指示＝無死は二塁へ投げず
+        // 本塁の勝負を先に見る。1死は併殺でチェンジにできる見込みと本塁で刺せる見込みを比べて高いほうを選ぶ。
+        // 満塁（r2あり）の前進は従来の homeFirst 経路（本塁封殺）が担うので対象外。
+        var infieldInFirstAndThird = r3 is not null && r2 is null && currentOuts < 2
+            && home.InfieldDepth == Tactics.DefenseDepth.In;
+        if ((home.RunEndsGame || infieldInFirstAndThird) && r3 is not null)
             return ResolveDoublePlayWhenRunEndsGame(
                 bases, batter, r1, r2, r3, home, coeff, rng, mv, r1Delay, r2Delay, r3Delay, currentOuts, wild);
 
