@@ -219,8 +219,6 @@ namespace KokoSim.Unity.Training
             // 共通トップバー（スコアボード）: 掲示板の升目とチーム総合力ランクを埋める。
             ScoreboardStrip.Fill(_root);
             TopBarMeters.Fill(_root);   // 部費残高・名声（ManagerService 単一ソース）
-            var rank = _root.Q<VisualElement>("team-rank");
-            if (rank != null) { rank.Clear(); rank.Add(UiComponents.RankChip(v.TeamRankGrade)); }
 
             SetText("roster-count", v.ShownCount.ToString());
             SetText("thead-menu", "練習メニュー（1日 " + v.Budget + "分）");
