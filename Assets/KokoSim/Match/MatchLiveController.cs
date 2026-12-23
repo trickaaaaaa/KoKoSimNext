@@ -945,6 +945,7 @@ namespace KokoSim.Unity.Match
             _t = 0;
             _speed = 1f;
             _fastMode = false;
+            _standingDefenseHeld = false;
             _fastModeClock = 0;
             _pitchIdx = 0;
             _pitchClock = 0f;
@@ -1927,6 +1928,7 @@ namespace KokoSim.Unity.Match
             _scoutPanel?.Close();
             SetVisible(_pauseModal, false);
             _paused = false;
+            HoldDefenseStanceForFastMode(false);   // 委任したら守備も采配AIの判断に任せる（高速中に預けた札を残さない）
             var result = _prog.SkipDelegateToAi(_managerIsAway, managerTacticalSense);
             _view.SetPlay(null);
             EndGame(result, allowWalkoffScene: false);   // 委任で終わったらサヨナラの場面は出さない（issue #1176）
@@ -2215,6 +2217,29 @@ namespace KokoSim.Unity.Match
             if (_prog == null || ManagerIsOnOffense()) return;   // 攻撃中は相手守備＝brain のまま触らない
             var offenseSide = _atBat != null ? _atBat.IsTop : !_managerIsAway;
             _prog.SetPitchDefenseOverride(offenseSide, _defPolicy, _defGear, _defInfield, _defOutfield, DefBuntShiftOrNull);
+        }
+
+        private bool _standingDefenseHeld;   // 高速モードのあいだ、構えの札を常時方針の口へ預けているか
+
+        /// <summary>
+        /// 高速試合モードでは采配窓が開かず、1球の口を予約し直せない＝点けておいた構えが次の球から消える（issue #2466）。
+        /// 入るときに「解除するまで続く」口へ預け、戻るとき・委任するときに外す（戻った後は1球の口が引き継ぐ）。
+        /// 際どい所と打撃姿勢はもともと続く口なので触らない。
+        /// </summary>
+        private void HoldDefenseStanceForFastMode(bool on)
+        {
+            if (_prog == null || _prog.IsFinished) { _standingDefenseHeld = false; return; }
+            if (on)
+            {
+                if (_defPolicy == null && _defGear == null && _defInfield == null && _defOutfield == null && !_defBuntShift) return;
+                _prog.SetStandingDefense(_managerIsAway, _defPolicy, _defGear, _defInfield, _defOutfield, DefBuntShiftOrNull);
+                _standingDefenseHeld = true;
+            }
+            else if (_standingDefenseHeld)
+            {
+                _prog.SetStandingDefense(_managerIsAway, null, null, null, null);
+                _standingDefenseHeld = false;
+            }
         }
 
         // いま止まっている窓（または一括経路）で自校が攻撃側か。
@@ -4649,6 +4674,7 @@ namespace KokoSim.Unity.Match
             if (_fastMode == on) return;
             _fastMode = on;
             _fastModeClock = 0;
+            HoldDefenseStanceForFastMode(on);   // 守備の構えの札を高速中も効かせる（戻すときは窓を開け直す前に外す）
             if (_fastModeBoard != null) _fastModeBoard.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             // 半イニング単位で進む間は「今の打席」が無い＝カウントと塁の走者は出さない（入る前の値が残って見えるため。issue #2416）。
             _root?.Q<VisualElement>("sbug-root")?.EnableInClassList("sbug--score-only", on);

@@ -899,9 +899,10 @@ public static class GameEngine
                     // 深さを攻撃側へ見せる。守備→攻撃の順で呼んでいるので、読むだけ（乱数非消費）。
                     situation = situation with
                     {
-                        OpponentInfield = defense.ApplyStandingDefense(defTactics).Infield,
+                        // プレイヤーの札（1球の口の予約）も重ねて見せる（issue #2465）。消費はしない＝この球に効くのは下の投球ループ。
+                        OpponentInfield = defense.PreviewDefense(defTactics).Infield,
                         // 盗塁の見込みを実際の判定（下の二盗・三盗の解決）と同じ条件で読む（issue #2169・#2175）。読むだけ＝乱数非消費。
-                        OpponentFirstBaseHeld = !defTactics.BuntShift,
+                        OpponentFirstBaseHeld = !defense.PreviewDefense(defTactics).BuntShift,
                         OpponentSecondBaseCover = defense.PlayerAtPosition(Field.FieldPosition.Shortstop),
                         OpponentThirdBaseCover = defense.PlayerAtPosition(Field.FieldPosition.ThirdBase),
                         OpponentReadMultiplier = defense.ReadMultiplier,
@@ -948,12 +949,18 @@ public static class GameEngine
             if (defTactics.IntentionalWalk) sign = OffensiveSign.Swing;
 
             // 実効能力の構築（補正係数はすべて物理層変換の前段で適用＝パイプライン不変）。
-            var gearWeight = defTactics.Gear switch
+            // ギアの消耗は「その球に実際に使ったギア」で数える（issue #2461）。ギアごとの球数を控えて最後に掛ける＝
+            // 打席を通して同じギアなら「球数×倍率」の1回の掛け算と同じ値（采配AI同士の試合は1ビットも変わらない）。
+            int pushedPitches = 0, coastedPitches = 0, normalPitches = 0;
+            void CountGear(PitcherGear gear, int pitches)
             {
-                PitcherGear.Push => ctx.Pitching.GearPushStaminaFactor,
-                PitcherGear.Coast => ctx.Pitching.GearCoastStaminaFactor,
-                _ => 1.0,
-            };
+                if (gear == PitcherGear.Push) pushedPitches += pitches;
+                else if (gear == PitcherGear.Coast) coastedPitches += pitches;
+                else normalPitches += pitches;
+            }
+            double PaFatiguePitches()
+                => pushedPitches * ctx.Pitching.GearPushStaminaFactor
+                    + coastedPitches * ctx.Pitching.GearCoastStaminaFactor + normalPitches;
             // チーム別疲労係数（issue #55, 監督傾向, 決定4: B-1）。傾向なしのチームは ctx.Fatigue そのもの
             // （＝従来と完全一致・帯不変）。変えるのは継投の余裕の倍率だけ（issue #1047）なので、エース酷使でも
             // 実効能力の算出結果は ctx.Fatigue と同値＝変わるのは継投「時期」（ShouldRelieve）だけ。
@@ -1196,6 +1203,11 @@ public static class GameEngine
                 : squeezeSign?.ToString() ?? buntSign?.ToString()
                   ?? (sign != OffensiveSign.Swing ? sign.ToString() : null);
 
+            // 最後に投げた球で実際に効いていた守備指示と野手の配置。打席の決着（本塁の判定・バントの絵）はこれを見る
+            // （issue #2462・#2465）。1球の指示が無ければ打席の頭の守備指示と同じもの。
+            var ballTactics = defTactics;
+            var ballFielders = fielders;
+
             var squeezeAbandoned = false;
             var stealEndedHalf = false;
             var walkoffMidPa = false;
@@ -1253,6 +1265,12 @@ public static class GameEngine
                         Outs = outs, ScoreDiff = offense.Runs - defense.Runs,
                         OnFirst = bases.First, OnSecond = bases.Second, OnThird = bases.Third,
                     };
+                    // 打席の途中で敷いた・解いた守備も相手の采配AIに見せる（issue #2465）。札が無ければ打席の頭と同じ値。
+                    if (offense.Tactics is not null)
+                    {
+                        var shown = defense.PreviewDefense(defTactics);
+                        situation = situation with { OpponentInfield = shown.Infield, OpponentFirstBaseHeld = !shown.BuntShift };
+                    }
                 }
 
                 // 1球采配（設計書15 §2.3, C-1 seam）: brain が IPitchTacticsBrain を実装している時だけ
@@ -1335,6 +1353,38 @@ public static class GameEngine
                 // 以前はここを素通りして「投げない球」で盗塁を解いていた（観測の盗塁ログが投球0の四球の打席の1球目を指して
                 // 壊れていた。issue #1904 の作業中に、係数変更で乱数の道筋が動いて表に出た）。
                 if (defTactics.IntentionalWalk) stealAttempt = null;
+
+                // プレイヤーの1球の守備指示（配球・ギア・陣形・バントシフト。設計書15 Phase C-3・issue #492）。brain の判断より優先。
+                // 盗塁の解決より前に読む＝一塁手がベースに付いているかが、この球の陣形で決まる（issue #2465）。
+                // 読み書きのみで乱数を使わない＝順番を前へ動かしても乱数の並びは変わらない。
+                var (manualPolicy, manualGear, manualInfield, manualOutfield, manualBuntShift) = defense.ConsumePendingPitchDefenseOverride();
+                if (manualPolicy is { } mp)
+                {
+                    pitchOverride = ctx.Tactics.DirectiveFor(mp, batter.Bats.EffectiveBats(currentPitcher.Throws));
+                    tracePolicy = mp; // 観測専用
+                }
+                if (manualGear is { } mg) gearOverride = mg;
+                // 打席の途中で常時方針が変わった（高速モードへ入った等・issue #2466）: 打席の頭で当てた分との差だけを拾う。
+                var standing = defense.ApplyStandingDefense(defTactics);
+                if (manualPolicy is null && standing.Policy != defTactics.Policy)
+                {
+                    pitchOverride = ctx.Tactics.DirectiveFor(standing.Policy, batter.Bats.EffectiveBats(currentPitcher.Throws));
+                    tracePolicy = standing.Policy;
+                }
+                if (manualGear is null && standing.Gear != defTactics.Gear) gearOverride = standing.Gear;
+                // この球に効く守備指示の単一ソース。野手の配置・一塁手のベース付き・本塁の判定・ギアの消耗は全部これを見る
+                // （上書きも方針の変更も無ければ defTactics と同じ中身）。
+                var dt = (manualInfield is not null || manualOutfield is not null || manualBuntShift is not null || gearOverride is not null)
+                    ? standing with
+                    {
+                        Infield = manualInfield ?? standing.Infield,
+                        Outfield = manualOutfield ?? standing.Outfield,
+                        // バントシフト（issue #1473）: 一・三塁手のチャージ＝初期守備位置の差し替え（効果は物理から出る）
+                        BuntShift = manualBuntShift ?? standing.BuntShift,
+                        Gear = gearOverride ?? standing.Gear,
+                    }
+                    : standing;
+                ballTactics = dt;
 
                 // 盗塁の再生データ（issue #485）: 盗塁企図が「実際の走塁勝負」で解決した球にだけ載る観測。
                 // CaptureTimelines が真のときだけ組む＝統計シム・裏試合はゼロコスト・乱数消費ゼロ（BuildBattedBall と同作法）。
@@ -1424,7 +1474,7 @@ public static class GameEngine
                     var quickOffset = SkillModel.QuickDeliveryOffsetSeconds(currentPitcher.Skills, ctx.Skills);
                     // 一塁手のベース付き（issue #2122）: 二塁は stealFeasible==Second で既に空と分かっている。
                     // バントシフトでチャージしているときだけ付かない（RunnerAlignment と同じ条件）。
-                    var firstBaseHeldForSteal = !defTactics.BuntShift;
+                    var firstBaseHeldForSteal = !dt.BuntShift;
                     var steal = force switch
                     {
                         Debugging.ForcedOutcome.StealSuccess => StealResolver.Forced(
@@ -1578,13 +1628,6 @@ public static class GameEngine
                 // 予約されていれば brain の判断より常に優先する（「1球指示は方針を単純上書き」の指示元が
                 // brain でも手動でも同じ扱い）。予約なし（未セット）ならフィールド読み取りのみでRNG非消費。
                 if (offense.ConsumePendingPitchBattingOverride() is { } manualBatting) battingOverride = manualBatting;
-                var (manualPolicy, manualGear, manualInfield, manualOutfield, manualBuntShift) = defense.ConsumePendingPitchDefenseOverride();
-                if (manualPolicy is { } mp)
-                {
-                    pitchOverride = ctx.Tactics.DirectiveFor(mp, batter.Bats.EffectiveBats(currentPitcher.Throws));
-                    tracePolicy = mp; // 観測専用
-                }
-                if (manualGear is { } mg) gearOverride = mg;
                 // くさい所（issue #872）: 打席頭の方針・1球指示の配球ウェイトに縁狙いを重ねる。押していなければ何もしない
                 // （＝警戒しない打席は配球の乱数を1発も増やさない）。敬遠の打席は投げないのでここへ来ない。
                 if (defTactics.PitchAround || defense.PitchAround)
@@ -1630,18 +1673,10 @@ public static class GameEngine
                 // 変化（盗塁成功・盗塁死等）をこの球の野手配列へ反映する。基準配置から毎球組み直す＝
                 // 判定が使う配置と絵が常に一致する（上書きが無く塁状況・アウト数も打席頭と同じ球では、
                 // AlignmentTactics/RunnerAlignment とも入力をそのまま返すので実質 no-op）。
-                var dt = (manualInfield is not null || manualOutfield is not null || manualBuntShift is not null)
-                    ? defTactics with
-                    {
-                        Infield = manualInfield ?? defTactics.Infield,
-                        Outfield = manualOutfield ?? defTactics.Outfield,
-                        // バントシフト（issue #1473）: 一・三塁手のチャージ＝初期守備位置の差し替え（効果は物理から出る）
-                        BuntShift = manualBuntShift ?? defTactics.BuntShift,
-                    }
-                    : defTactics;
                 IReadOnlyList<Field.Fielder>? fieldersOverride = RunnerAlignment.Adjust(
                     AlignmentTactics.Adjust(baseAlignment, dt, ctx.Tactics),
                     bases.First is not null, bases.Second is not null, outs, dt, ctx.Tactics);
+                ballFielders = fieldersOverride;
 
                 // スクイズの三塁走者を毎球取り直す（issue #492 C）。手動スクイズ（brain の squeezeSign 経由でない）は
                 // 打席途中に押されうるので、この球の三塁走者と外し確率を渡す＝打席頭スナップショットの null に
@@ -1682,10 +1717,12 @@ public static class GameEngine
                 if (endrunThisPitch && bases.First is not null) runnersStartedMask |= 1 << 1;
                 if (battingOverride == PitchBattingOverride.Squeeze && bases.Third is not null) runnersStartedMask |= 1 << 3;
 
+                var countBeforePitch = session.PitchCount;
                 var pitchRes = session.ThrowNextPitch(rng, battingOverride, pitchOverride, gearOverride,
                     batterOverride: batterAttrsPitch,
                     fieldersOverride: fieldersOverride, thirdRunnerOverride: sqThirdOverride,
                     squeezeWasteOverride: sqWasteOverride, basesNow: bases, pitchout: pitchoutThisPitch);
+                CountGear(dt.Gear, session.PitchCount - countBeforePitch);
 
                 beforeLastPitch = (steal0Outs, steal0First is not null, steal0Second is not null, steal0Third is not null,
                     steal0Runs, defense.Runs);
@@ -2069,7 +2106,7 @@ public static class GameEngine
             }
             if (walkoffMidPa)
             {
-                defense.AddPitches(session.PitchCount, gearWeight);
+                defense.AddPitchesWithFatigue(session.PitchCount, PaFatiguePitches());
                 defense.RecordUnresolvedPitches(currentPitcher, session.PitchCount);
                 RecordUnresolved();
                 p.TotalPitches += session.PitchCount;
@@ -2082,7 +2119,7 @@ public static class GameEngine
             if (squeezeAbandoned || stealEndedHalf)
             {
                 // 打席は未決着でも投げた球は投手の球数に数える（issue #779。サヨナラ打ち切りと同じ扱い）。
-                defense.AddPitches(session.PitchCount, gearWeight);
+                defense.AddPitchesWithFatigue(session.PitchCount, PaFatiguePitches());
                 defense.RecordUnresolvedPitches(currentPitcher, session.PitchCount);
                 RecordUnresolved();
                 p.TotalPitches += session.PitchCount;
@@ -2116,7 +2153,7 @@ public static class GameEngine
             if (force is Debugging.ForcedOutcome.OutfieldFumble or Debugging.ForcedOutcome.LongOutfieldFumble
                 && res.Play?.ErrorKind != Match.Fielding.FieldingErrorKind.Fumble)
                 p.ForceNext(force);
-            defense.AddPitches(res.Pitches, gearWeight);
+            defense.AddPitchesWithFatigue(res.Pitches, PaFatiguePitches());
             p.TotalPitches += res.Pitches;
 
             // 死球（設計書03 §3.5）: 当たり所によっては骨折・打撲。
@@ -2218,7 +2255,7 @@ public static class GameEngine
                 // CaptureTimelines のときだけ組む＝統計シム・裏試合はゼロコスト・乱数消費ゼロ（他Buildと同作法）。
                 var buntTimeline = ctx.CaptureTimelines
                     ? Timeline.TimelineBuilder.BuildBunt(
-                        batter, fielders, buntOutcome,
+                        batter, ballFielders, buntOutcome,
                         buntPreFirst, buntPreSecond, buntPreThird,
                         bases.First, bases.Second, bases.Third,
                         paBaserunning, ctx.Field,
@@ -2317,7 +2354,7 @@ public static class GameEngine
                 // pre/post の突き合わせで自然に描かれる）。
                 var sqTimeline = ctx.CaptureTimelines
                     ? Timeline.TimelineBuilder.BuildBunt(
-                        batter, fielders, sq.Bunt,
+                        batter, ballFielders, sq.Bunt,
                         sqPreFirst, sqPreSecond, sqPreThird,
                         bases.First, bases.Second, bases.Third,
                         paBaserunning, ctx.Field, isSqueeze: true,
@@ -2408,7 +2445,7 @@ public static class GameEngine
                     ? defense.PlayerAtPosition(processingRole)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
                     : null;
                 homePlay = new HomePlayContext(
-                    ctx.Field, homePlaySituation, ctx.Tactics, 0.5, defTactics.Infield, fp.IsFly,
+                    ctx.Field, homePlaySituation, ctx.Tactics, 0.5, ballTactics.Infield, fp.IsFly,
                     fp.ThrowArriveSeconds, fp.BatterToFirstSeconds, dpPivotArm,
                     FielderRole: fp.FielderRole,
                     // 拾い直せず確定した捕球ミス（issue #903）: 二塁走者が三塁を狙うかを時間勝負で決める合図。
