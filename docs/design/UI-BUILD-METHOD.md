@@ -226,6 +226,7 @@ Unity -batchmode -projectPath . -executeMethod UIScreenshot.Capture -uxml Player
 
 - データ画面: `data/debug/screens.yaml`（手順を上から書く）→ `ScreenCaptureRunner.Run("id")`（Editor・MCP の execute_code から呼べる）。
   実体は `Assets/KokoSim/Debug/ScreenRecipeShooter.cs`（上の RenderTexture 方式＋書体監査）。
+  撮影の間はセーブの置き場所が本物から離れる（`SaveSandbox`・手動の枠は写しが見える）＝保存・削除する手順を書いても、遊んでいるセーブは変わらない。
 - 試合・3D の場面: `data/debug/captures.yaml` → `CaptureRunner.Run("id")`。
 - 出力はどちらも `screenshots/<id>/`（*.png・summary.json・DONE/FAILED）。
 

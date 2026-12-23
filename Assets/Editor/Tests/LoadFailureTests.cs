@@ -14,16 +14,18 @@ namespace KokoSim.EditorTests
 {
     /// <summary>
     /// 読み込みに途中で失敗したとき、半分だけ入れ替わった状態を残さない（issue #2509）。
-    /// 遊ぶ人の枠に触らないよう、画面に出ない専用の枠の名前で書く。
+    /// 遊ぶ人の枠に触らないよう、セーブの置き場所を離して（<see cref="SaveSandbox"/>）書く。
     /// </summary>
     public class LoadFailureTests
     {
         private const string Slot = "test-load-failure";
         private static readonly int[] Field = { NationService.ManagerSchoolId, 5 };
+        private IDisposable _sandbox;
 
         [SetUp]
         public void NewGame()
         {
+            _sandbox = SaveSandbox.Enter(copyRealSlots: false);
             SaveGameIO.ResetForNewGame();
             NationService.SetSchoolIdentity("検証", NationService.DefaultPrefectureId, null);
         }
@@ -31,9 +33,8 @@ namespace KokoSim.EditorTests
         [TearDown]
         public void Cleanup()
         {
-            var path = SaveSlots.PathFor(Slot);
-            if (File.Exists(path)) File.Delete(path);
             SaveGameIO.ResetForNewGame();
+            _sandbox.Dispose();
         }
 
         /// <summary>センバツに出ている途中のセーブを専用の枠へ書く。</summary>

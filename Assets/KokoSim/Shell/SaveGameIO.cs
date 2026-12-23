@@ -227,7 +227,19 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>既定のセーブ先（persistentDataPath/kokosim/&lt;slot&gt;.sav）。スロットUI接続は F1。</summary>
         public static string PathForSlot(string slot = "slot0")
-            => Path.Combine(Application.persistentDataPath, "kokosim", slot + Extension);
+            => Path.Combine(SaveDirectory, slot + Extension);
+
+        /// <summary>セーブの置き場所。エディタの撮影・テストの間だけ <see cref="SaveSandbox"/> が別の場所へ離す（issue #2578）。</summary>
+        private static string SaveDirectory
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (SaveSandbox.Directory != null) return SaveSandbox.Directory;
+#endif
+                return Path.Combine(Application.persistentDataPath, "kokosim");
+            }
+        }
 
         /// <summary>
         /// 現在状態を JSON+gzip でファイルへ書き出す。保存できない局面（<see cref="CanSave"/>）では書かず false。
