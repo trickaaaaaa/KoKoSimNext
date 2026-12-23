@@ -72,7 +72,7 @@ docs/design/                  # 設計書01〜23・UI-BUILD-METHOD・OPEN-QUESTI
 ## コマンド
 
 ```bash
-dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"    # 日常ループ（約2分・2026-10-11実測・10コア）
+dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"    # 日常ループ（前半 約3分＋後半 約3分・2026-12-23実測・10コア）。並行して作業しているときは bash tools/run-fast-tests.sh 1 → 2（同時に1本だけ走る）
 dotnet test engine/ -c Release --filter "Category=Heavy"     # 統計回帰（手元では全部回さず PR の CI に任せる。CI は25本に分けて15〜25分・足すと約175分・2026-12-23実測。1クラスだけなら bash tools/run-heavy.sh <クラス名>）
 dotnet test engine/ -c Release --filter "Category=Perf"      # 時間計測の番人（Trace_OverheadDoesNotBlowUp 1本・数分。CI の合否には入れず perf.yml が毎日1回回す。issue #2031）
 dotnet test engine/ -c Release                               # 全テスト実行

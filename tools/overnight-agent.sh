@@ -274,6 +274,7 @@ main_ci_failing() {
 # （gate の判定が手元とずれて heavy を省いていたら、緑でも「統計回帰を見ていない」ので通さない）。
 # 理由（成功以外）は標準出力の最後の行に出す。 返り値: 0=緑 / 1=赤 / 2=判定できない（起動しない・時間切れ等）
 PR_CI_APPEAR_WAIT="${PR_CI_APPEAR_WAIT:-300}"   # push から CI の実行が現れるまで
+FAST_TEST_WAIT="${FAST_TEST_WAIT:-3600}"        # マージ前の再テストで、ほかのワーカーのテストが空くのを待つ
 PR_CI_WAIT="${PR_CI_WAIT:-3600}"                # CI が終わるまで（実測は約17〜20分）
 PR_CI_POLL="${PR_CI_POLL:-30}"
 wait_pr_ci() { # $1=コミット
@@ -422,7 +423,13 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
   local ci_paths
   ci_paths="$(git -C "$wt" diff --name-only 'refs/remotes/origin/main...HEAD' 2>/dev/null | grep -E '^(engine/|data/|global\.json$)' || true)"
   if [ -n "$ci_paths" ]; then
-    if ! ( cd "$wt" && "$DOTNET" test engine/ -c Release --filter "Category!=Heavy&Category!=Perf" ) >>"$log" 2>&1; then
+    local fast_rc
+    TEST_ROOT="$wt" TEST_LOCK_WAIT="$FAST_TEST_WAIT" DOTNET="$DOTNET" bash "$REPO_DIR/tools/run-fast-tests.sh" >>"$log" 2>&1; fast_rc=$?
+    if [ "$fast_rc" = 75 ]; then
+      gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
+      note "- 🟡 #$num $title — ほかのテストが ${FAST_TEST_WAIT}秒空かず再テストできない→needs-human（マージ見送り）"
+      unlock "$REPO_LOCK"; return
+    elif [ "$fast_rc" != 0 ]; then
       gh issue edit "$num" --add-label agent-failed >/dev/null 2>&1 || true
       note "- 🔴 #$num $title — rebase 後の non-Heavy 再テストが赤→agent-failed（ログ: ${log}）"
       unlock "$REPO_LOCK"; return

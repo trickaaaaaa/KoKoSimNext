@@ -1,5 +1,8 @@
+using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Tournaments;
@@ -34,12 +37,25 @@ public sealed class RegionalDrawTests
         return (direct, RegionalDrawPlan.FromFieldOrder(fmt.Draw, direct, fmt.HostFor(year)));
     }
 
-    /// <summary>同じ出場校（同じ物）で抽選の種を振る。</summary>
-    private static IEnumerable<School?[]> Draws(List<School> field, RegionalDrawPlan plan)
-    {
-        for (var s = 0; s < Seeds; s++)
-            yield return plan.Arrange(field, new Xoshiro256Random((ulong)(s * 7919 + 13)));
-    }
+    /// <summary>1つの地区・年の出場校と、種を <see cref="Seeds"/> 通り振った抽選の結果。</summary>
+    private sealed record DrawSet(RegionalFormat Fmt, List<School> Field, RegionalDrawPlan Plan, School?[][] Draws);
+
+    /// <summary>
+    /// 同じ地区・年の抽選は1回だけ並列に作り、テストどうしで使い回す（読むだけ）。テストごとに作り直すと、同じクラスの
+    /// テストは直列なので、このクラスだけで日常ループの壁時間（約7分半）が決まっていた（2026-12-23）。
+    /// 抽選は種ごとに独立（<see cref="RegionalDraw.Arrange"/> は渡された乱数しか進めない）＝並列でも結果は同じ。
+    /// </summary>
+    private static readonly ConcurrentDictionary<(string Season, string Region, int Year), Lazy<DrawSet>> Cache = new();
+
+    private static DrawSet DrawsOf(string season, string region, int year)
+        => Cache.GetOrAdd((season, region, year), k => new Lazy<DrawSet>(() =>
+        {
+            var fmt = (k.Season == "autumn" ? Autumn() : Spring()).ForRegion(k.Region)!;
+            var (field, plan) = Field(fmt, k.Year);
+            var draws = new School?[Seeds][];
+            Parallel.For(0, Seeds, s => draws[s] = plan.Arrange(field, new Xoshiro256Random((ulong)(s * 7919 + 13))));
+            return new DrawSet(fmt, field, plan, draws);
+        })).Value;
 
     private static RegionalSeed SeedOf(RegionalDrawPlan plan, School s) => plan.Seeds[s.Id];
 
@@ -54,9 +70,8 @@ public sealed class RegionalDrawTests
     [InlineData("kyushu")]
     public void Autumn_FirstMatches_AreNeverSamePrefecture_NorTwoChampions(string region)
     {
-        var fmt = Autumn().ForRegion(region)!;
-        var (field, plan) = Field(fmt, 2025);
-        foreach (var slots in Draws(field, plan))
+        var (_, _, plan, draws) = DrawsOf("autumn", region, 2025);
+        foreach (var slots in draws)
         {
             Assert.Equal(plan.Seeds.Count, slots.Count(x => x is not null));
             foreach (var (a, b) in RegionalDraw.FirstMatchPairs(slots))
@@ -72,9 +87,8 @@ public sealed class RegionalDrawTests
     [Fact]
     public void Kinki_SamePrefectureChampionAndRunnerUp_AreInDifferentHalves()
     {
-        var fmt = Autumn().ForRegion("kinki")!;
-        var (field, plan) = Field(fmt, 2025);
-        foreach (var slots in Draws(field, plan))
+        var (_, field, plan, draws) = DrawsOf("autumn", "kinki", 2025);
+        foreach (var slots in draws)
             foreach (var g in field.GroupBy(s => SeedOf(plan, s).Pref))
             {
                 var first = g.FirstOrDefault(s => SeedOf(plan, s).Rank == 1);
@@ -89,9 +103,8 @@ public sealed class RegionalDrawTests
     [InlineData("shikoku")]
     public void Tokai_Shikoku_ChampionsGetByes_AndRoundOneIsOtherPrefecturesSecondAndThird(string region)
     {
-        var fmt = Autumn().ForRegion(region)!;
-        var (field, plan) = Field(fmt, 2025);
-        foreach (var slots in Draws(field, plan))
+        var (_, _, plan, draws) = DrawsOf("autumn", region, 2025);
+        foreach (var slots in draws)
             for (var i = 0; i < slots.Length; i += 2)
             {
                 var a = slots[i];
@@ -111,9 +124,8 @@ public sealed class RegionalDrawTests
     [Fact]
     public void Shikoku_SamePrefecture_OneAndTwoMeetOnlyInFinal_OneAndThreeOnlyInSemis()
     {
-        var fmt = Autumn().ForRegion("shikoku")!;
-        var (field, plan) = Field(fmt, 2025);
-        foreach (var slots in Draws(field, plan))
+        var (_, field, plan, draws) = DrawsOf("autumn", "shikoku", 2025);
+        foreach (var slots in draws)
             foreach (var g in field.GroupBy(s => SeedOf(plan, s).Pref))
             {
                 var by = g.ToDictionary(s => SeedOf(plan, s).Rank, s => SlotOf(slots, s));
@@ -125,10 +137,9 @@ public sealed class RegionalDrawTests
     [Fact]
     public void Kanto_HostChampionGetsTheBye_AndOtherSamePrefectureSchoolsMeetOnlyInFinal()
     {
-        var fmt = Autumn().ForRegion("kanto")!;
-        var (field, plan) = Field(fmt, 2026);
+        var (fmt, field, plan, draws) = DrawsOf("autumn", "kanto", 2026);
         var host = fmt.HostFor(2026);
-        foreach (var slots in Draws(field, plan))
+        foreach (var slots in draws)
         {
             for (var i = 0; i < slots.Length; i += 2)
                 if (slots[i] is null || slots[i + 1] is null)
@@ -158,9 +169,8 @@ public sealed class RegionalDrawTests
     public void Spring_FirstMatches_AreNeverSamePrefecture(string region)
     {
         // 春は枠が小さく1位校どうしを避けきれない地区がある（近畿・北信越・中国は8校のうち1位校が6校）＝同じ県どうしだけは必ず守る。
-        var fmt = Spring().ForRegion(region)!;
-        var (field, plan) = Field(fmt, 2026);
-        foreach (var slots in Draws(field, plan))
+        var (_, _, plan, draws) = DrawsOf("spring", region, 2026);
+        foreach (var slots in draws)
             foreach (var (a, b) in RegionalDraw.FirstMatchPairs(slots))
                 Assert.NotEqual(SeedOf(plan, a).Pref, SeedOf(plan, b).Pref);
     }
@@ -177,41 +187,37 @@ public sealed class RegionalDrawTests
     public void Spring_ChampionsFirstMatches_AreAsFewAsTheFieldAllows(string region)
     {
         // 枠が2の冪で不戦勝が無い地区。1位校が c 校なら、1位校でない学校 (n-c) 校と組んでも (2c-n)/2 組は1位校どうしになる＝それが最少。
-        var fmt = Spring().ForRegion(region)!;
-        var (field, plan) = Field(fmt, 2027);
+        var (_, field, plan, draws) = DrawsOf("spring", region, 2027);
         var champs = field.Count(s => SeedOf(plan, s).Rank == 1);
         var fewest = System.Math.Max(0, (2 * champs - field.Count) / 2);
-        foreach (var slots in Draws(field, plan))
+        foreach (var slots in draws)
             Assert.Equal(fewest, ChampionClashes(slots, plan));
     }
 
     [Fact]
     public void Spring_Tohoku_ChampionsFirstMatches_AreAtMostOnePair()
     {
-        var fmt = Spring().ForRegion("tohoku")!;
-        var (field, plan) = Field(fmt, 2027);
-        foreach (var slots in Draws(field, plan))
+        var (_, _, plan, draws) = DrawsOf("spring", "tohoku", 2027);
+        foreach (var slots in draws)
             Assert.True(ChampionClashes(slots, plan) <= 1);
     }
 
     [Fact]
     public void Spring_Kinki_HostChampionAndRunnerUp_AreInDifferentHalves_EvenWhenChampionsMustMeet()
     {
-        var fmt = Spring().ForRegion("kinki")!;
-        var (field, plan) = Field(fmt, 2027);
+        var (fmt, field, plan, draws) = DrawsOf("spring", "kinki", 2027);
         var host = fmt.HostFor(2027);
         var first = field.First(s => SeedOf(plan, s).Pref == host && SeedOf(plan, s).Rank == 1);
         var second = field.First(s => SeedOf(plan, s).Pref == host && SeedOf(plan, s).Rank == 2);
-        foreach (var slots in Draws(field, plan))
+        foreach (var slots in draws)
             Assert.NotEqual(SlotOf(slots, first) / (slots.Length / 2), SlotOf(slots, second) / (slots.Length / 2));
     }
 
     [Fact]
     public void Spring_Shikoku_SamePrefectureOneAndTwo_AreInDifferentHalves()
     {
-        var fmt = Spring().ForRegion("shikoku")!;
-        var (field, plan) = Field(fmt, 2026);
-        foreach (var slots in Draws(field, plan))
+        var (_, field, plan, draws) = DrawsOf("spring", "shikoku", 2026);
+        foreach (var slots in draws)
             foreach (var g in field.GroupBy(s => SeedOf(plan, s).Pref))
             {
                 var by = g.ToDictionary(s => SeedOf(plan, s).Rank, s => SlotOf(slots, s));
@@ -222,8 +228,7 @@ public sealed class RegionalDrawTests
     [Fact]
     public void Draw_IsDeterministic_ForTheSameStream()
     {
-        var fmt = Autumn().ForRegion("kinki")!;
-        var (field, plan) = Field(fmt, 2025);
+        var (field, plan) = Field(Autumn().ForRegion("kinki")!, 2025);
         var a = plan.Arrange(field, new Xoshiro256Random(42));
         var b = plan.Arrange(field, new Xoshiro256Random(42));
         Assert.Equal(a.Select(x => x?.Id), b.Select(x => x?.Id));

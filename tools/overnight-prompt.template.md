@@ -27,7 +27,12 @@
    - なお、issue 本文に具体的な指定（レイアウト・数値・挙動）が書かれていれば、その範囲内は「指定済み」として実装してよい。指定を超える部分だけ最小限の無難な実装に留め、PR 本文にその旨を書く。
 3. **実装する**: 現在いる作業ディレクトリは専用 worktree で、ブランチ `issue/__ISSUE__-agent` にいる（最新 main の tip から切られている）。そのまま実装する。
    - CLAUDE.md の不変条件・コーディング規約と、UIなら .claude/rules/ui.md、3Dなら .claude/rules/3d-character.md に必ず従う
-   - **テスト（非Heavy）は必ず**: `dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"` を**前面（ブロッキング）で実行し、緑を確認する**。約2分。**必ず `-c Release`**（Debug は約17倍遅い・#361）。Bash ツールの `timeout` は `600000` を指定する（既定の2分では途中で切られる）。
+   - **テスト（非Heavy）は必ず**、次の2本を**順番に・前面（ブロッキング）で**回し、両方の緑を確認する。それぞれ Bash ツールの `timeout` に `600000` を指定する（既定の2分では途中で切られる）:
+     - 前半（試合）: `bash tools/run-fast-tests.sh 1`
+     - 後半（それ以外）: `bash tools/run-fast-tests.sh 2`
+     - `dotnet test engine/` で全部を1回で回さない。並んで走るほかのワーカーと CPU を取り合い、10分で切られる。上のスクリプトはリポジトリ全体で1本ずつ順番に回す。
+     - 終了コード75は「ほかのテストが実行中で回せなかった」＝赤ではない。同じコマンドをもう一度回す。
+     - 直している途中で確かめるときは、関係するクラスだけを `dotnet test engine/ -c Release --filter "FullyQualifiedName~クラス名"` で回してよい（**必ず `-c Release`**。Debug は約17倍遅い・#361）。
    - **Heavy（統計回帰）は自分で回さない**（2026-12-23 オーナー決定・issue #2712）。量が増えて Bash ツールの上限（10分）に収まらない。
      PR の CI が分割して回し、オーケストレータがその緑を待ってからマージする。`tools/run-heavy.sh` も `--filter "Category=Heavy…"` も使わない。
    - **Heavy が要る変更のときだけ、主な帯を短く確かめる**（前面で・Bash ツールの `timeout` は `600000`）。
