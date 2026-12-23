@@ -2872,6 +2872,6 @@ captures:
     manager: away
     force: HomeRun
     view: rig
-    duel_seconds: 40.0
     probes: [OutfielderFenceClearance, HomeRunDeadTime]
-    shots: [result, end]
+    shots: [start, result, end]
+    video: {from: start, to: end, fps: 20}
