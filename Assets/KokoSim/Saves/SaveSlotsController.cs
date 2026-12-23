@@ -75,7 +75,8 @@ namespace KokoSim.Unity.Saves
                 _titleBtn.Add(titleText);
             }
 
-            _errorText = "";
+            _errorText = SaveSlots.NoticeOnOpen;
+            SaveSlots.NoticeOnOpen = "";
             // 校名の編集はゲーム中だけ（タイトル経由は全国がまだ生成されていない＝引いた時点で生成が走る）。
             _rename = _inGame ? new SchoolRenamePage(_root, OnSchoolRenamed) : null;
             _rename?.Bind();
@@ -407,8 +408,7 @@ namespace KokoSim.Unity.Saves
             Ask(SlotLabel(id) + "（" + what + "）のデータを削除します。元に戻せません。",
                 "削除する", danger: true, () =>
                 {
-                    SaveSlots.Delete(id);
-                    _errorText = "";
+                    _errorText = SaveSlots.Delete(id) ? "" : "削除に失敗しました。";
                     Render();
                 });
         }
@@ -448,11 +448,13 @@ namespace KokoSim.Unity.Saves
             // 読み込み・展開・変換は別スレッド、全サービスへ戻すのはメインスレッド（LoadingJob が段ごとにコマをまたぐ
             // ＝待つ間もポップアップの点と棒が動く）。SaveSlots.LoadRoutine は復元の前に旧進行の裏シムの完了を待つ
             // （issue #1226）＝ここ（_inGame でもロードできる経路）から呼んでも別セーブの結果は混ざらない。
-            LoadingJob.Run("ロード中", null, SaveSlots.LoadRoutine(slotId, (ok, error) =>
+            LoadingJob.Run("ロード中", null, SaveSlots.LoadRoutine(slotId, (outcome, error) =>
             {
-                if (!ok)
+                if (outcome != SaveLoadOutcome.Loaded)
                 {
-                    _errorText = string.IsNullOrEmpty(error) ? "読み込みに失敗しました。" : error;
+                    if (string.IsNullOrEmpty(error)) error = "読み込みに失敗しました。";
+                    if (outcome == SaveLoadOutcome.Discarded && _inGame) { ReopenFromTitle(error); return; }
+                    _errorText = error;
                     RenderNote();
                     return;
                 }
@@ -461,6 +463,18 @@ namespace KokoSim.Unity.Saves
                 // クリック配信中の同期 Show は UITK のイベント木を壊すため遅延切替を使う（ScreenRouter.cs 冒頭コメント参照）。
                 ScreenRouter.Instance?.ShowDeferred("HomeDashboard");
             }));
+        }
+
+        /// <summary>
+        /// 遊んでいた進行が無くなったので、この画面をタイトルの「つづきから」として開き直し、理由を出す（issue #2509）。
+        /// ゲーム中の姿のままだと、初期状態を元の枠へ上書き保存できてしまう。
+        /// </summary>
+        private void ReopenFromTitle(string error)
+        {
+            SaveSlots.Entry = SaveSlotsEntry.Title;
+            SaveSlots.NoticeOnOpen = error;
+            gameObject.SetActive(false);   // 同じ画面への切替は組み直しが走らない＝一度消してから開き直す（呼ばれるのは画面の更新中＝イベントの配信外）
+            ScreenRouter.Instance?.ShowDeferred("SaveSlots");
         }
 
         /// <summary>ゲーム中だけ配線される。保存できない局面ではボタンが押せない状態だが、

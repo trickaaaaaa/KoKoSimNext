@@ -74,6 +74,17 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public enum SaveSlotsEntry { Title, Tab }
 
+    /// <summary>読み込みの結果（<see cref="SaveSlots.LoadRoutine"/>）。</summary>
+    public enum SaveLoadOutcome
+    {
+        /// <summary>読み込めた。</summary>
+        Loaded,
+        /// <summary>ファイルが読めない。遊んでいた進行には触っていない。</summary>
+        Unreadable,
+        /// <summary>戻す途中で失敗し、初期状態へ戻した（issue #2509）。遊んでいた進行はもう無い＝タイトルへ移すこと。</summary>
+        Discarded,
+    }
+
     /// <summary>
     /// セーブスロットの一覧・メタ読み取り・削除（issue #508 F1）。<b>手動3枠だけ</b>を固定で持つ
     /// （オート枠は廃止・監督決定 2026-08-09。保存はプレイヤーの明示操作だけにする）。
@@ -88,6 +99,9 @@ namespace KokoSim.Unity.Shell
         /// <summary>直近の画面遷移元（<see cref="TitleController"/> / <c>ScreenRouter</c>（システムタブ）が
         /// <c>ShowDeferred("SaveSlots")</c> の直前に設定する）。</summary>
         public static SaveSlotsEntry Entry { get; set; } = SaveSlotsEntry.Title;
+
+        /// <summary>次に画面を開いたとき警告の行に出す文（読み込みに失敗してタイトルのつづきからへ移すとき・issue #2509）。開いたら消える。</summary>
+        public static string NoticeOnOpen { get; set; } = "";
 
         /// <summary>一覧の表示順（手動1〜3）。オート枠は廃止した（監督決定 2026-08-09）。</summary>
         public static readonly string[] AllSlotIds = { "manual1", "manual2", "manual3" };
@@ -163,7 +177,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static IEnumerator SaveRoutine(string slotId, Action<bool> done)
         {
-            yield return LoadingJob.WaitBackgroundIdle();
+            yield return LoadingJob.WaitBackgroundIdle(rostersMayChange: false);
             var path = PathFor(slotId);
             var state = SaveGameIO.BeginSave();
             if (state == null) { done?.Invoke(false); yield break; }
@@ -180,12 +194,11 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>
-        /// 読み込みの手順（<see cref="LoadingJob"/> で回す）。裏のシムが止まるのを待ち、読み込み・展開・変換は別スレッド、
-        /// 全サービスへ戻すのはメインスレッド。結果は <paramref name="done"/> へ（失敗時は理由つき）。
+        /// 読み込みの手順（<see cref="LoadingJob"/> で回す）。読み込み・展開・変換は別スレッドで先に済ませ、読めたときだけ
+        /// 旧進行の裏のシムを畳んで、メインスレッドで全サービスへ戻す。結果は <paramref name="done"/> へ（失敗時は理由つき）。
         /// </summary>
-        public static IEnumerator LoadRoutine(string slotId, Action<bool, string> done)
+        public static IEnumerator LoadRoutine(string slotId, Action<SaveLoadOutcome, string> done)
         {
-            yield return LoadingJob.WaitBackgroundIdle();
             var path = PathFor(slotId);
             SaveState state = null;
             string error = null;
@@ -202,9 +215,12 @@ namespace KokoSim.Unity.Shell
                 UnityEngine.Debug.LogException(read.Exception.GetBaseException());
                 ok = false;
             }
-            if (!ok) { done?.Invoke(false, error); yield break; }
-            SaveGameIO.ApplyLoaded(path, state);
-            done?.Invoke(true, null);
+            if (!ok) { done?.Invoke(SaveLoadOutcome.Unreadable, error); yield break; }
+
+            OtherDistrictBackgroundSim.Cancel();   // 旧進行の地区予選の残りは解き切らずに捨てる（issue #2497）
+            yield return LoadingJob.WaitBackgroundIdle();
+            var applied = SaveGameIO.TryApplyLoaded(path, state, out var applyError);
+            done?.Invoke(applied ? SaveLoadOutcome.Loaded : SaveLoadOutcome.Discarded, applyError);
         }
 
         /// <summary>
@@ -213,12 +229,21 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static bool IsActive(string slotId) => SaveGameIO.ActivePath == PathFor(slotId);
 
-        /// <summary>スロットを削除する（存在しなければ何もしない）。</summary>
-        public static void Delete(string slotId)
+        /// <summary>スロットを削除する（存在しなければ何もしない）。ファイルを消せなければ false（枠はそのまま残る）。</summary>
+        public static bool Delete(string slotId)
         {
             var path = PathFor(slotId);
+            try
+            {
+                if (File.Exists(path)) { File.Delete(path); WebStorage.Flush(); }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                UnityEngine.Debug.LogException(e);
+                return false;
+            }
             if (IsActive(slotId)) SaveGameIO.ForgetActivePath();
-            if (File.Exists(path)) { File.Delete(path); WebStorage.Flush(); }
+            return true;
         }
     }
 }

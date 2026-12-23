@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Unity.Shell;
@@ -32,6 +34,7 @@ namespace KokoSim.EditorTests
         [TearDown]
         public void WaitForBackgroundRun()
         {
+            NationBackgroundSim.SetThrottle(NationBackgroundSim.SimThrottle.Normal);
             if (_lastKey != 0UL) OtherDistrictBackgroundSim.WaitForResults(_lastKey);
             _lastKey = 0UL;
         }
@@ -55,5 +58,110 @@ namespace KokoSim.EditorTests
             Assert.IsFalse(OtherDistrictBackgroundSim.IsFor(2001UL));
             Assert.IsTrue(OtherDistrictBackgroundSim.IsFor(2002UL));
         }
+
+        // ===== 節目で待つ・捨てる（issue #2497） =====
+
+        private static OtherDistrictResult Empty() => new OtherDistrictResult(Array.Empty<School>(), Array.Empty<OtherDistrictGame>());
+
+        private static KeyValuePair<int, Func<OtherDistrictResult>> Job(int id, Func<OtherDistrictResult> run)
+            => new KeyValuePair<int, Func<OtherDistrictResult>>(id, run);
+
+        /// <summary>全国のロスターを書き換える節目は、走っている地区予選も待つ（観戦中の停止指示が残っていても詰まらない）。</summary>
+        [Test]
+        public void EnsureAllCompleted_WaitsForEveryDistrict_EvenWhilePaused()
+        {
+            NationBackgroundSim.SetThrottle(NationBackgroundSim.SimThrottle.Paused);
+            _lastKey = 3001UL;
+            OtherDistrictBackgroundSim.Start(_lastKey, Enumerable.Range(1, 12).Select(d => Job(d, () => { Thread.Sleep(5); return Empty(); })).ToList());
+
+            Assert.IsTrue(BackgroundSims.AnyRunning, "走っているのに見えない");
+            Assert.IsFalse(BackgroundSims.IsRunning(rostersMayChange: false), "セーブまで待たせる");
+            BackgroundSims.EnsureAllCompleted();
+
+            Assert.IsFalse(BackgroundSims.AnyRunning);
+            Assert.AreEqual(12, OtherDistrictBackgroundSim.WaitForResults(_lastKey).Count);
+        }
+
+        /// <summary>コマをまたいで待つ側も、停止指示が残っていれば進める。</summary>
+        [Test]
+        public void WaitBackgroundIdle_FinishesEvenWhilePaused()
+        {
+            NationBackgroundSim.SetThrottle(NationBackgroundSim.SimThrottle.Paused);
+            Begin(3101UL, 1);
+            var idle = LoadingJob.WaitBackgroundIdle();
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!idle())
+            {
+                Thread.Sleep(1);
+                Assert.Less(DateTime.UtcNow, deadline, "停止指示が残ったまま待ち続けた");
+            }
+        }
+
+        /// <summary>捨てると、解いている途中の地区は次の試合の合間で抜け、残りの地区は始まらない。</summary>
+        [Test]
+        public void Cancel_StopsBetweenGames_AndDropsTheRest()
+        {
+            var started = 0;
+            var finished = 0;
+            var entered = new CountdownEvent(1);
+            _lastKey = 3201UL;
+            OtherDistrictBackgroundSim.Start(_lastKey, Enumerable.Range(1, 200).Select(d => Job(d, () =>
+            {
+                Interlocked.Increment(ref started);
+                if (!entered.IsSet) entered.Signal();
+                for (var game = 0; game < 2000; game++) { Thread.Sleep(1); OtherDistrictBackgroundSim.PauseGate(); }
+                Interlocked.Increment(ref finished);
+                return Empty();
+            })).ToList());
+            Assert.IsTrue(entered.Wait(5000));
+
+            OtherDistrictBackgroundSim.Cancel();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            BackgroundSims.EnsureAllCompleted();
+
+            Assert.Less(clock.ElapsedMilliseconds, 1500, "解いている途中の地区を最後まで待った");
+            Assert.AreEqual(0, finished);
+            Assert.Less(started, 200, "残りの地区が始まった");
+            Assert.IsFalse(OtherDistrictBackgroundSim.IsFor(_lastKey), "捨てた結果が使われる");
+            Assert.AreEqual(0, OtherDistrictBackgroundSim.WaitForResults(_lastKey).Count);
+        }
+
+        /// <summary>
+        /// 解く処理は組んだ時点のロスターを使う（後からロードで差し替わったロスターを読まない・触らない）。
+        /// 同じセーブから組み直せば、同じ結果になる。
+        /// </summary>
+        [Test]
+        public void Jobs_KeepTheRostersTheyWereBuiltWith_AndReplayTheSameResult()
+        {
+            const ulong seed = 0x2497UL;
+            const int kanagawa = 13;
+            try
+            {
+                Restart(seed);
+                var before = NationService.Rosters;
+                var job = FirstJob(kanagawa);
+                Restart(seed ^ 0xFFUL);   // 別のセーブへ入れ替わった
+                Assert.AreNotSame(before, NationService.Rosters);
+
+                var played = Fingerprint(job.Value());
+
+                Assert.AreEqual(0, NationService.Rosters.Schools.Count, "入れ替わった後のロスターに触った");
+                Assert.Greater(before.Schools.Count, 0);
+
+                Restart(seed);            // 読み込み直して最初から
+                Assert.AreEqual(played, Fingerprint(FirstJob(kanagawa).Value()));
+            }
+            finally { SaveGameIO.ResetForNewGame(); }
+        }
+
+        private static void Restart(ulong seed)
+            => SaveGameIO.StartNewSchool("検証", NationService.DefaultPrefectureId, null, seed);
+
+        private static KeyValuePair<int, Func<OtherDistrictResult>> FirstJob(int prefectureId)
+            => DistrictEntry.BuildOtherDistrictJobs(prefectureId, DistrictPlanProvider.AutumnDistrictsOf(prefectureId), 1, spring: false)
+                .OrderBy(j => j.Key).First();
+
+        private static string Fingerprint(OtherDistrictResult r)
+            => string.Join(",", r.Games.Select(g => $"{g.AwayId}-{g.HomeId}:{g.Game.AwayRuns}-{g.Game.HomeRuns}"));
     }
 }

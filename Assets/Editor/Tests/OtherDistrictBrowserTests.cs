@@ -54,7 +54,7 @@ namespace KokoSim.EditorTests
         public void Desktop_StillRunsFullGames()
         {
             BackgroundWork.SimulateBrowser = false;
-            Assert.IsNotNull(DistrictEntry.NewResolver(1, spring: false));
+            Assert.IsNotNull(DistrictEntry.NewResolver(NationService.Rosters, 1, spring: false));
         }
     }
 }

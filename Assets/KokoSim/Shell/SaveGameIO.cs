@@ -326,9 +326,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static bool Load(string path, out string error)
         {
-            if (!TryReadState(path, out var state, out error)) return false;
-            ApplyLoaded(path, state);
-            return true;
+            return TryReadState(path, out var state, out error) && TryApplyLoaded(path, state, out error);
         }
 
         /// <summary>ロードの1段目（別スレッドで呼んでよい）。読み込み・展開・変換。共有状態には触らない。</summary>
@@ -339,9 +337,34 @@ namespace KokoSim.Unity.Shell
             return SaveCodec.TryDeserialize(json, out state, out error);
         }
 
-        /// <summary>ロードの2段目（メインスレッド）。旧進行の裏シムを畳んでから全サービスへ戻す。</summary>
-        public static void ApplyLoaded(string path, SaveState state)
+        /// <summary>
+        /// ロードの2段目（メインスレッド）。旧進行の裏シムを畳んでから全サービスへ戻す。途中で失敗したら
+        /// （中身は読めるのに出場校が全国に見つからない等）、半分だけ入れ替わった状態を残さず初期状態へ戻して false を返す
+        /// ＝壊れた状態のまま遊ぶ・元のセーブへ上書きすることが起きない（issue #2509）。呼び出し側はタイトルへ移すこと。
+        /// </summary>
+        public static bool TryApplyLoaded(string path, SaveState state, out string error)
         {
+            try
+            {
+                ApplyLoaded(path, state);
+                error = "";
+                return true;
+            }
+            catch (Exception e)
+            {
+                UnityEngine.Debug.LogException(e);
+                OtherDistrictBackgroundSim.Cancel();   // 途中まで据えた進行が裏処理を始めていることがある
+                BackgroundSims.EnsureAllCompleted();
+                ResetForNewGame();
+                KokoSim.Unity.Home.HomeState.Reset();
+                error = "このデータは読み込めませんでした。";
+                return false;
+            }
+        }
+
+        private static void ApplyLoaded(string path, SaveState state)
+        {
+            OtherDistrictBackgroundSim.Cancel();   // 旧進行の地区予選の残りは要らない（読み込んだ側が要るなら解き直す・issue #2497）
             BackgroundSims.EnsureAllCompleted();
             Restore(state);
             // 読んだ直後は「その地点が保存済み」＝未保存の経過は0週から数え直す。

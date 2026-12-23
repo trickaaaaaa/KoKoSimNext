@@ -4,6 +4,7 @@ using System.Linq;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Nation;
+using KokoSim.Engine.Nation.Roster;
 using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Engine.Season;
 
@@ -271,12 +272,14 @@ namespace KokoSim.Unity.Shell
         /// <summary>
         /// 自校が居ない各地区を解く処理を組む（地区番号→処理）。出場校・ブロック分けはここ（メインスレッド）で決める
         /// ＝夏の順位など <see cref="GameSession"/> の状態を背景スレッドから読まない。シードは地区ごとに独立。
+        /// 全国のロスターもここで控える＝走っている間にロードで差し替わっても、別のセーブのロスターを読まない・触らない（issue #2497）。
         /// </summary>
-        private static IReadOnlyList<KeyValuePair<int, Func<OtherDistrictResult>>> BuildOtherDistrictJobs(
+        internal static IReadOnlyList<KeyValuePair<int, Func<OtherDistrictResult>>> BuildOtherDistrictJobs(
             int prefectureId, int districtCount, int yearIndex, bool spring)
         {
             var jobs = new List<KeyValuePair<int, Func<OtherDistrictResult>>>();
             var myDistrict = ManagerSchool().DistrictId ?? 0;
+            var rosters = NationService.Rosters;
             // 春は前年秋の上位校（予選免除）を地区予選に出さない（issue #1819）。
             var exempt = spring ? GameSession.Current.SpringExemptIdsThisYear.ToHashSet() : new HashSet<int>();
             var blockLeague = DistrictPlanProvider.IsBlockLeagueOf(prefectureId);
@@ -301,7 +304,7 @@ namespace KokoSim.Unity.Shell
                     var blocks = DrawBlocks(entrants, prefectureId, seed);
                     var advancePerBlock = DistrictPlanProvider.AdvancePerBlockOf(prefectureId);
                     jobs.Add(Job(districtId, () => OtherDistrictSim.RunBlockLeague(blocks, advancePerBlock, NationCoeff,
-                        new Xoshiro256Random(seed), TournamentEntry.Schedule, title, NewResolver(yearIndex, spring))));
+                        new Xoshiro256Random(seed), TournamentEntry.Schedule, title, NewResolver(rosters, yearIndex, spring))));
                     continue;
                 }
 
@@ -315,7 +318,7 @@ namespace KokoSim.Unity.Shell
                     continue;
                 }
                 jobs.Add(Job(districtId, () => OtherDistrictSim.RunKnockout(entrants, advance, NationCoeff,
-                    new Xoshiro256Random(seed), TournamentEntry.Schedule, title, NewResolver(yearIndex, spring))));
+                    new Xoshiro256Random(seed), TournamentEntry.Schedule, title, NewResolver(rosters, yearIndex, spring))));
             }
             return jobs;
         }
@@ -330,8 +333,8 @@ namespace KokoSim.Unity.Shell
         /// <para>ブラウザ版は null＝集計モデルで決める（<see cref="BackgroundWork.RunsFullBackgroundGames"/>。1球ずつ解くと
         /// 1地区2〜19秒・合計50秒以上固まる・issue #2426）。その地区予選の成績は積まれない。</para>
         /// </summary>
-        internal static IBackgroundMatchResolver? NewResolver(int yearIndex, bool spring)
-            => !BackgroundWork.RunsFullBackgroundGames ? null : new BackgroundMatchResolver(NationService.Rosters,
+        internal static IBackgroundMatchResolver? NewResolver(NationRosters rosters, int yearIndex, bool spring)
+            => !BackgroundWork.RunsFullBackgroundGames ? null : new BackgroundMatchResolver(rosters,
                 new GameContext { Weather = WeatherModel.ForTournament(TournamentEntry.Schedule, DistrictKind(spring)) },
                 yearIndex, stats: null, modernRules: null,
                 calendarYear: SeasonClock.SeasonBaseYear + (yearIndex - 1), brains: new EnemyAiBrainFactory(),
