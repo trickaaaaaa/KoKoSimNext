@@ -26,6 +26,7 @@ namespace KokoSim.Unity.Debugging
     /// レシピごとに新しい進行で始めたいときは手順の先頭に <c>new_game</c> を置く（置かなければ前のレシピの状態を引き継ぐ）。
     /// 出力: <c>screenshots/&lt;id&gt;/</c> に *.png・summary.json と、成否の目印 DONE / FAILED。全体は screenshots/_screen-run.txt。
     /// 手順が1つでも失敗したら、その先は撮らずに FAILED で止める（失敗したまま撮った絵を正しいと誤読しないため）。
+    /// 撮影の間、セーブの置き場所は本物から離す（<see cref="SaveSandbox"/>・レシピごとに作り直す）＝保存・削除する手順を書いてよい。
     /// </summary>
     public sealed class ScreenRecipeShooter : MonoBehaviour
     {
@@ -34,6 +35,7 @@ namespace KokoSim.Unity.Debugging
         private const float ScreenWaitSeconds = 30f;
 
         private string[] _ids;
+        private IDisposable _sandbox;
 
         public static void Arm(string[] ids) => UnityEditor.SessionState.SetString(ArmKey, string.Join(",", ids));
 
@@ -83,7 +85,9 @@ namespace KokoSim.Unity.Debugging
                     continue;
                 }
                 var run = new Run(recipe);
-                yield return run.Execute(this);
+                _sandbox = SaveSandbox.Enter();
+                try { yield return run.Execute(this); }
+                finally { _sandbox.Dispose(); }
                 runLog.Append(id).Append(run.Ok ? " DONE\n" : " FAILED\n");
             }
             Directory.CreateDirectory(OutRoot);
@@ -91,6 +95,9 @@ namespace KokoSim.Unity.Debugging
             Debug.Log("[screen-capture] 終了\n" + runLog);
             UnityEditor.EditorApplication.isPlaying = false;
         }
+
+        // 途中で Play を止めたときも、セーブの置き場所を戻す（コルーチンの finally は通らない）。
+        private void OnDestroy() => _sandbox?.Dispose();
 
         /// <summary>手で出していない幕（画面切替のロード表示が最低表示時間ぶん残っている分）が消えるまで待つ（最大3秒）。</summary>
         private static IEnumerable WaitPopupTail()

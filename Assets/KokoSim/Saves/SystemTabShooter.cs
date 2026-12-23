@@ -16,6 +16,8 @@ namespace KokoSim.Unity.Saves
     ///
     /// <para><b>タブ経由とホームの ≡メニュー経由で見た目が変わる</b>のがこの変更の肝なので、
     /// 「開けた」ではなく<b>タブ帯が出ているか・戻るボタンが消えているか</b>を絵で見る。</para>
+    ///
+    /// <para>④は手動2を壊れた中身で書きつぶす＝撮る間はセーブの置き場所を本物から離す（<see cref="SaveSandbox"/>・issue #2578）。</para>
     /// </summary>
     public sealed class SystemTabShooter : MonoBehaviour
     {
@@ -23,7 +25,18 @@ namespace KokoSim.Unity.Saves
         private const int W = 1600;
         private const int H = 900;
 
+        private System.IDisposable _sandbox;
+
+        private void OnDestroy() => _sandbox?.Dispose();
+
         private IEnumerator Start()
+        {
+            _sandbox = SaveSandbox.Enter();
+            try { yield return Shoot(); }
+            finally { _sandbox.Dispose(); }
+        }
+
+        private IEnumerator Shoot()
         {
             Application.runInBackground = true;
             Directory.CreateDirectory(Dir);
