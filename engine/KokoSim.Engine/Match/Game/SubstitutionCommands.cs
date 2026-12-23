@@ -102,7 +102,9 @@ internal static class SubstitutionCommands
     {
         var team = p.OffenseOf(teamIsAway);
         var candidates = team.AvailablePitcherCandidates;
-        if (candidateIndex < 0 || candidateIndex >= candidates.Count || !team.ChangePitcherTo(candidates[candidateIndex]))
+        if (candidateIndex < 0 || candidateIndex >= candidates.Count) return false;
+        // 週の球数上限に達した控えは指名できない（全員が達していれば試合を止めないため通す・issue #2476）。
+        if (!team.MayNominateReserveAsPitcher(candidates[candidateIndex]) || !team.ChangePitcherTo(candidates[candidateIndex]))
             return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
         p.RecordPitchingChange(team, isTop: !teamIsAway);

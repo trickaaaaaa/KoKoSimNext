@@ -73,6 +73,78 @@ public sealed class PitchLimitTests
         Assert.True(st.CurrentPitcherAtWeeklyLimit());
     }
 
+    private static (TeamState St, Player E, Player F) ReserveSetup(int eCarry, int fCarry, int limit = 500)
+    {
+        Player Pit(string n, int vel, bool placed = true) => new Player
+        {
+            Name = n, Position = placed ? FieldPosition.Pitcher : FieldPosition.Pitcher,
+            Pitching = new PitcherAttributes { MaxVelocityKmh = vel, Control = 60, StaminaPitches = 60, PitchRank = 55 },
+        };
+        Player Fld(string n, FieldPosition pos) => new Player { Name = n, Position = pos };
+        var e = Pit("E", 150); var f = Pit("F", 130);
+        var order = new List<Player>
+        {
+            Fld("捕", FieldPosition.Catcher), Fld("一", FieldPosition.FirstBase), Fld("二", FieldPosition.SecondBase),
+            Fld("三", FieldPosition.ThirdBase), Fld("遊", FieldPosition.Shortstop), Fld("左", FieldPosition.LeftField),
+            Fld("中", FieldPosition.CenterField), Fld("右", FieldPosition.RightField), Pit("先発", 140),
+        };
+        var team = new Team { Name = "T", BattingOrder = order, PitcherSlot = 8, Reserves = new List<Player> { e, f } };
+        var st = new TeamState(team);
+        st.SetWeeklyPitchBudget(limit, new Dictionary<Player, int> { [e] = eCarry, [f] = fCarry });
+        return (st, e, f);
+    }
+
+    [Fact]
+    public void AiReliefCandidates_SkipPitcherAtWeeklyLimit()
+    {
+        var (st, e, f) = ReserveSetup(500, 0);
+        var names = st.ReliefCandidatesForAi(new FatigueCoefficients(), 7).Select(p => p.Name).ToList();
+        Assert.DoesNotContain("E", names);
+        Assert.Contains("F", names);
+    }
+
+    [Fact]
+    public void AiReliefCandidates_FallBackWhenEveryoneAtLimit()
+    {
+        var (st, _, _) = ReserveSetup(500, 500);
+        // 控えが全員上限でも、候補は空にならない（余裕のある在場の野手が残る）
+        Assert.NotEmpty(st.ReliefCandidatesForAi(new FatigueCoefficients(), 7));
+    }
+
+    [Fact]
+    public void Game_WhenEveryPitcherAtLimit_StillFinishes()
+    {
+        var (away, home, _) = Teams(5);
+        var prior = new Dictionary<Player, int>();
+        foreach (var p in home.BattingOrder.Concat(home.Reserves)) prior[p] = 500;
+        var r = GameEngine.Play(away, home, new GameContext { WeeklyPitchLimit = 500 }, new Xoshiro256Random(9),
+            homePriorWeekPitches: prior);
+        Assert.True(r.TotalPitches > 0);
+    }
+
+    [Fact]
+    public void TryChangePitcher_SkipsReserveAtWeeklyLimit_AndFallsBackWhenAllSpent()
+    {
+        var (st, _, _) = ReserveSetup(500, 0);
+        Assert.True(st.TryChangePitcher());
+        Assert.Equal("F", st.CurrentPitcher.Name);
+
+        var (st2, _, _) = ReserveSetup(500, 500);
+        Assert.True(st2.TryChangePitcher());   // 全員上限でも試合は止めない
+    }
+
+    [Fact]
+    public void ManualChange_RejectsReserveAtLimit_ButAllowsWhenAllSpent()
+    {
+        var (st, e, f) = ReserveSetup(500, 0);
+        Assert.False(st.MayNominateReserveAsPitcher(e));
+        Assert.True(st.MayNominateReserveAsPitcher(f));
+        var (st2, e2, _) = ReserveSetup(500, 500);
+        Assert.True(st2.MayNominateReserveAsPitcher(e2));
+        var (st3, e3, _) = ReserveSetup(500, 0, limit: int.MaxValue);
+        Assert.True(st3.MayNominateReserveAsPitcher(e3));
+    }
+
     [Fact]
     public void NoLimit_PriorPitchesHaveNoEffect_BandUnchanged()
     {
