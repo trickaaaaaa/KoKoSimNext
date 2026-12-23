@@ -91,6 +91,15 @@ namespace KokoSim.Unity.Analytics
             KokoSim.Unity.Components.ScoreboardStrip.Fill(_root);
             TopBarMeters.Fill(_root);   // 部費残高・名声（ManagerService 単一ソース）
 
+            // 全タブ共通の進週処理（issue #2580）。部員が入れ替わりうるので一覧を作り直し、比較の相手は外す。
+            var advance = _root.Q<Button>("advance");
+            if (advance != null) advance.clicked += () => WeekAdvance.FromSideScreen(() =>
+            {
+                _compareIndex = -1;
+                BuildRoster();
+                Render();
+            });
+
             BuildRoster();
             Render();
         }
