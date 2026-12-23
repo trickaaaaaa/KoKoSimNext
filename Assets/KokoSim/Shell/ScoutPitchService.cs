@@ -22,6 +22,14 @@ namespace KokoSim.Unity.Shell
         {
             var contracts = ScoutPitch.ContractChoices(ManagerService.ContractList);
             if (contracts.Count == 0) return false;
+            // 払えない段は選べない（issue #2482）。契約しない（0）と、いまの段は常に選べる。
+            var currentLevel = ManagerService.Contracts.LevelOf(ScoutPitch.ContractId);
+            var choosable = new List<ScoutContractChoice>(contracts.Count);
+            foreach (var ch in contracts)
+                if (ch.Level == 0 || ch.Level == currentLevel
+                    || ManagerService.CanAffordContractLevel(ScoutPitch.ContractId, ch.Level))
+                    choosable.Add(ch);
+            contracts = choosable;
 
             var everContracted = ManagerService.Contracts.HasEverContracted(ScoutPitch.ContractId);
             var openerId = ScoutPitch.OpenerEventId(ScoutService.Level, everContracted);

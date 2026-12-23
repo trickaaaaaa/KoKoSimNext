@@ -297,6 +297,25 @@ namespace KokoSim.Unity.Home
 
         private void RunManagerGrowthFeed()
         {
+            // 年度末に払えず切られた年契約を知らせる（issue #2482）。
+            var cuts = KokoSim.Unity.Shell.ManagerService.DrainContractCuts();
+            if (cuts.Count > 0)
+            {
+                var items = new List<FeedItem>();
+                foreach (var cut in cuts)
+                    items.Add(new FeedItem
+                    {
+                        When = "今週",
+                        Text = cut.ToLevel <= 0
+                            ? cut.Name + "は部費が足りず解約になりました"
+                            : cut.Name + "は部費が足りず Lv" + cut.ToLevel + " に下がりました",
+                        Kind = FeedKind.Warn,
+                        Tag = "警告",
+                        Screen = FeedLinks.Career,
+                    });
+                PushFeed(items);
+            }
+
             var drained = KokoSim.Unity.Shell.ManagerService.DrainGrowthNotices();
             if (drained.Count == 0) return;
 
