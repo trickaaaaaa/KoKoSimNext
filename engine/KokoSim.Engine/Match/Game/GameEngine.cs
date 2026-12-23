@@ -3272,6 +3272,14 @@ public static class GameEngine
         if (bases.Second is { } seededSecond) responsible[seededSecond] = defense.CurrentPitcher;
         if (bases.Third is { } seededThird) responsible[seededThird] = defense.CurrentPitcher;
 
+        // 局面スナップショットを半回の頭で更新する（issue #2467）。更新が打席の決着と半回の終わりだけだと、最初の窓
+        // （タイブレークの先頭打者の1球目の前）で塁・アウト・表裏が前の半回の「3アウト」のまま残り、交代パネルが
+        // 塁上の走者を出さない。走者を置いた後・最初の窓を開く前に入れる（観測のみ・乱数を使わない）。
+        // 読み側（IsOnOffense 等）は「3アウト＝次の半回の攻守」を見ていたので、頭で outs<3・今の表裏を入れても同じ攻守を返す。
+        p.CurrentBases = bases;
+        p.CurrentOuts = outs;
+        p.CurrentIsTop = isTop;
+
         // 守備固め（設計書09 §6）: イニング頭に守備側が控えを起用。控え空/無指示なら素通り＝従来一致。
         MaybeDefensiveSub(defense, offense, ctx, rng, inning, isTop, p.Log.Count, bases);
 
