@@ -1312,7 +1312,8 @@ namespace KokoSim.Unity.Shell
             // 試合ごとに独立した決定論ストリーム（年度・週・試合連番から導出。連番はセーブに載る）。
             var rng = new Xoshiro256Random(
                 0x2913_0000UL ^ StreamKey.Of(GameClock.YearIndex, GameClock.Week, ++_matchInjurySeq));
-            var outcomes = MatchInjuryLedger.Apply(detail, managerWasAway, RosterService.Roster, rng, InjuryCoeff);
+            var outcomes = MatchInjuryLedger.Apply(detail, managerWasAway, RosterService.Roster, rng,
+                InjuryLabel.WithFacility(InjuryCoeff, TrainingWeek.Effects));
             if (outcomes.Count > 0) _injuryNotices.AddRange(outcomes);
             // 怪我を押して出場させて悪化したら監督の信頼度が下がる（issue #1270 E1）。乱数は使わない。
             var worsened = 0;

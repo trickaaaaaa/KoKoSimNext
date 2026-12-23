@@ -12,6 +12,13 @@ namespace KokoSim.Unity.Shell
     {
         private static readonly InjuryCoefficients Coeff = new InjuryCoefficients();
 
+        /// <summary>
+        /// 医務室（施設）の全治倍率を載せた係数（issue #2485）。週次の発生・回復、試合中の受傷・押して出場、
+        /// 「あと N 週」の見込みが同じ係数を使う入口。倍率1.0なら元の係数と同じ。
+        /// </summary>
+        public static InjuryCoefficients WithFacility(InjuryCoefficients c, FacilityEffects effects)
+            => c with { MedicalRecoveryFactor = c.MedicalRecoveryFactor * effects.InjuryRecoveryFactor };
+
         public static string Severity(InjurySeverity s)
         {
             switch (s)
@@ -70,7 +77,7 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>完治までの残り週（規則は <see cref="InjuryModel.WeeksToFullRecovery"/> が単一ソース）。</summary>
         public static int WeeksToFullRecovery(DevelopingPlayer p)
-            => p == null ? 0 : InjuryModel.WeeksToFullRecovery(p, Coeff);
+            => p == null ? 0 : InjuryModel.WeeksToFullRecovery(p, WithFacility(Coeff, TrainingWeek.Effects));
 
         /// <summary>
         /// 怪我タグの中身（傷病名・段階・あと N 日／週）。健常なら空。スタメン設定と試合中の交代パネルが共有する

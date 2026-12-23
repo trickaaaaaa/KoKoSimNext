@@ -834,7 +834,7 @@ namespace KokoSim.Unity.Home
             // 医務室（施設）の効果。発生率は WeeklyCheck へ倍率で、全治週は InjuryCoefficients の
             // MedicalRecoveryFactor（設計書04の備品用に空いていた口）へ載せる。医務室Lv0で 1.0＝従来一致。
             var facility = KokoSim.Unity.Shell.TrainingWeek.Effects;
-            var injury = _injury with { MedicalRecoveryFactor = facility.InjuryRecoveryFactor };
+            var injury = InjuryLabel.WithFacility(_injury, facility);
 
             foreach (var p in Roster)
             {
@@ -859,7 +859,7 @@ namespace KokoSim.Unity.Home
                 }
                 else
                 {
-                    InjuryModel.WeeklyRecover(p, _injury, InjuryCatalog.Default);
+                    InjuryModel.WeeklyRecover(p, injury, InjuryCatalog.Default);
                     if (p.Injury != InjurySeverity.None) continue;
                     newItems.Add(new FeedItem
                     {
