@@ -17,8 +17,8 @@ namespace KokoSim.Unity.Match
     {
         private const int Fps = 12;
         private const float TailSeconds = 6.0f;   // スイング後（走り出し→idle復帰→次球の見送りまで）を録る
-        private const string Dir =
-            "/private/tmp/claude-501/-Users-seiya-oda-Unity-KoKoSimNext/f97ac8e2-6135-45cb-890e-2f7d45cde8f2/scratchpad/duel-rec";
+        // リポジトリ直下の out/（Git 管理外）。以前は手元の一時フォルダの直書きで、ほかの環境では出力が見つからなかった
+        private static string Dir => System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "out", "duel-rec"));
 
         private IEnumerator Start()
         {

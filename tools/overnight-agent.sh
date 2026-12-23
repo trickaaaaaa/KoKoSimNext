@@ -28,6 +28,13 @@
 #     実装セッションと文脈を共有しない新しい claude -p が差分・issue・設計書を読み、
 #     BLOCK なら PR に指摘をコメントして needs-human（マージしない）。判定不能もマージしない。
 #
+# 読ませる文章と権限:
+#   - issue・PR の文章は tools/owner-issue-text.py が**所有者の書いたものだけ**に絞ってプロンプトへ入れる。
+#     セッションには gh issue view / gh pr view を禁じ、ほかの issue も同じ道具で読ませる。
+#   - PR はブランチ名だけで探さず、所有者が作った・このリポジトリのブランチの PR に限る（owner_pr）。
+#     マージはレビューした後に手元で積んだコミットに固定する（--match-head-commit）。
+#   - レビュー役は Read / Grep / Glob だけ。コマンドは実行できず、設定ファイルの許可も読まない（--restricted）。
+#
 # レビューの設定:
 #   OVERNIGHT_REVIEW_MODEL=claude-sonnet-5-5 bash tools/overnight-agent.sh  # レビュー担当のモデルを変える
 #   REVIEW_TIMEOUT=1800 bash tools/overnight-agent.sh                        # レビュー1件の上限秒数
@@ -81,6 +88,9 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 RUN_START="$(date +%s)"
 LOG_DIR="$REPO_DIR/out/overnight/$STAMP"
 PROMPT_TEMPLATE="$REPO_DIR/tools/overnight-prompt.template.md"
+OWNER="trickaaaaaa"                                  # この人の issue・文章・PR だけを扱う（tools/owner-issue-text.py と同じ）
+OWNER_TEXT="$REPO_DIR/tools/owner-issue-text.py"
+VERIFY_DIR="${VERIFY_DIR:-${REPO_DIR}-verify}"       # 検証専用チェックアウト
 DOTNET="/usr/local/share/dotnet/dotnet"
 # 生成物（DLL / Resources/KokoSimData 複製）の pathspec。Git 管理外（.gitignore 済み・issue #785）だが、
 # `git add -f` 等で紛れ込んだ場合に備えて WIP 自動退避から除外し、マージ工程で追跡から外す。
@@ -106,6 +116,7 @@ SKIP_REVIEW="${SKIP_REVIEW:-}"                        # 1 でレビュー工程�
 
 command -v gh >/dev/null || { echo "gh が見つかりません" >&2; exit 1; }
 [ -x "$CLAUDE_BIN" ] || { echo "claude CLI が見つかりません: $CLAUDE_BIN" >&2; exit 1; }
+[ -f "$OWNER_TEXT" ] || { echo "所有者の文章を取り出す道具がありません: $OWNER_TEXT" >&2; exit 1; }
 [ -f "$PROMPT_TEMPLATE" ] || { echo "プロンプトテンプレートがありません: $PROMPT_TEMPLATE" >&2; exit 1; }
 [ -n "$SKIP_REVIEW" ] || [ -f "$REVIEW_PROMPT_TEMPLATE" ] || { echo "レビュー用テンプレートがありません: $REVIEW_PROMPT_TEMPLATE" >&2; exit 1; }
 [ -x "$DOTNET" ] || { echo "dotnet が見つかりません: $DOTNET" >&2; exit 1; }
@@ -119,13 +130,20 @@ command -v gh >/dev/null || { echo "gh が見つかりません" >&2; exit 1; }
 # 取得上限は十分大きく取る。gh は新しい順に切るので、上限を超えると**古い ship-blocker から**漏れる
 # （2026-11-21: 上限100・open 120件で #1080・#1205〜#1218 が対象から消えていた。issue #1255）。
 fetch_issues() {
-  gh issue list --state open --limit 1000 --author "trickaaaaaa" --json number,title,labels --jq '
+  gh issue list --state open --limit 1000 --author "$OWNER" --json number,title,labels --jq '
     [ .[] | select( ( [.labels[].name] | (index("needs-human") or index("agent-failed")) ) | not ) ]
     | sort_by( ([.labels[].name]) as $l
         | (if ($l | index("ship-blocker")) then 0 elif ($l | index("post-1.0")) then 3
            elif ($l | index("bug")) then 1 else 2 end),
           .number )
     | .[] | "\(.number)\t\(.title)\t\(if ([.labels[].name] | index("area:unity")) then 1 else 0 end)"'
+}
+
+# このブランチの PR 番号（無ければ空）。ブランチ名だけで照合すると、同じ名前のブランチを持つ fork の PR を
+# 拾いうるので、所有者が作った・このリポジトリのブランチの PR に限る。
+owner_pr() { # $1=branch $2=open|merged|all
+  gh pr list --head "$1" --state "${2:-open}" --limit 20 --json number,author,isCrossRepository --jq \
+    "[.[] | select(.author.login == \"$OWNER\" and (.isCrossRepository | not))][0].number // empty" 2>/dev/null
 }
 
 if [ -n "${DRY_RUN:-}" ]; then
@@ -294,6 +312,12 @@ rebase_onto_main() { # $1=wt $2=log
 # 返り値ではなく note で結果を残す。呼び出しは PR が存在するときのみ。
 merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
   local num="$1" title="$2" wt="$3" branch="$4" log="$5"
+  # 以降の PR 操作はこの番号で行う（ブランチ名で渡すと、同名ブランチの別の PR に当たりうる）
+  local prnum; prnum="$(owner_pr "$branch" open)"
+  if [ -z "$prnum" ]; then
+    note "- 🔴 #$num $title — マージ対象の PR が見つからない（ブランチ ${branch}）"
+    return
+  fi
   lock "$REPO_LOCK"
 
   # 赤 main への積み増し防止
@@ -322,7 +346,7 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
   # 最新 main の上へ rebase（cut 後に他 PR が landed していても巻き戻しを混ぜない）
   if ! rebase_onto_main "$wt" "$log"; then
     git -C "$wt" rebase --abort >/dev/null 2>&1 || true
-    gh pr close "$branch" --comment "自動: 最新 main へ rebase 時にコンフリクト。手動確認のため保留します。" >/dev/null 2>&1 || true
+    gh pr close "$prnum" --comment "自動: 最新 main へ rebase 時にコンフリクト。手動確認のため保留します。" >/dev/null 2>&1 || true
     gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
     note "- 🟡 #$num $title — rebase コンフリクト→needs-human（他 PR と同一箇所を編集した可能性）"
     unlock "$REPO_LOCK"; return
@@ -357,7 +381,7 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
   bad="$(printf '%s\n%s\n' "$fonts" "$wf" | grep -v '^$' || true)"
   if [ -n "$bad" ]; then
     local badline; badline="$(printf '%s' "$bad" | tr '\n' ' ')"
-    gh pr close "$branch" --comment "自動ガード: 禁止物（フォント同梱 / CI 定義改変）を検出し自動クローズ。最新 main から切り直して再実装を。" >/dev/null 2>&1 || true
+    gh pr close "$prnum" --comment "自動ガード: 禁止物（フォント同梱 / CI 定義改変）を検出し自動クローズ。最新 main から切り直して再実装を。" >/dev/null 2>&1 || true
     gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
     note "- 🛡 #$num 禁止物混入を検出→PR クローズ＋needs-human（${badline}）"
     unlock "$REPO_LOCK"; return
@@ -423,7 +447,7 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
     if [ "$urc" = "1" ]; then
       gh issue edit "$num" --add-label agent-failed >/dev/null 2>&1 || true
       local firsterr; firsterr="$(printf '%s\n' "$ucheck" | grep -m1 'error CS' | sed 's/^ *//')"
-      gh pr comment "$branch" --body "自動ガード: Unity（Assets/）のコンパイルが通りません。マージを止めました。
+      gh pr comment "$prnum" --body "自動ガード: Unity（Assets/）のコンパイルが通りません。マージを止めました。
 
 \`\`\`
 ${ucheck}
@@ -438,7 +462,7 @@ ${ucheck}
       # 黙って無検査で main に入る＝この issue で塞ぎたかった穴がそのまま残る。雛形は検証用 Editor が
       # 一度開いていれば必ずあるので、無いこと自体が環境の異常＝人が見るべき状態。
       gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
-      gh pr comment "$branch" --body "自動ガード: Unity（Assets/）のコンパイル検査を実行できませんでした（雛形 csproj 不在）。マージを止めました。
+      gh pr comment "$prnum" --body "自動ガード: Unity（Assets/）のコンパイル検査を実行できませんでした（雛形 csproj 不在）。マージを止めました。
 
 Assets/ を触る変更を無検査で main へ入れないための停止です。検証用 Unity で一度プロジェクトを開くと
 Assembly-CSharp.csproj が生成され、\\`bash tools/check-unity-compile.sh\\` が通るようになります。" >/dev/null 2>&1 || true
@@ -450,10 +474,16 @@ Assembly-CSharp.csproj が生成され、\\`bash tools/check-unity-compile.sh\\`
   # マージ（main 未保護なので即マージ。Fixes 行で issue クローズ）。
   # gh の終了コードは信用しない: マージ成功後に --delete-branch だけ失敗すると非ゼロになり
   # 「マージ成功なのに🔴」と誤報するため、PR の実状態(MERGED)で判定する。
-  # PR 番号はマージ前に open のものを取る（--state all だと、同じ issue の前の夜にマージ済みの
+  # PR 番号はこの工程の頭で open のものを取ってある（--state all だと、同じ issue の前の夜にマージ済みの
   # 同名ブランチ PR を拾い、今夜のマージが失敗しても「マージ済み」と誤報しうる）。
-  local prnum; prnum="$(gh pr list --head "$branch" --state open --limit 1 --json number --jq '.[0].number' 2>/dev/null)"
-  gh pr merge "$branch" --squash --delete-branch >/dev/null 2>&1
+  # マージするのは、いま手元で検査を通したコミットだけ（その後に push されたものは入れない）。
+  # push の直後は PR の先頭がまだ古いことがあるので、開いたままなら少し待ってやり直す。
+  local try
+  for try in 1 2 3; do
+    gh pr merge "$prnum" --squash --delete-branch --match-head-commit "$(git -C "$wt" rev-parse HEAD)" >>"$log" 2>&1
+    [ "$(gh pr view "$prnum" --json state --jq .state 2>/dev/null)" = "OPEN" ] || break
+    sleep 10
+  done
   if [ -n "$prnum" ] && [ "$(gh pr view "$prnum" --json state --jq .state 2>/dev/null)" = "MERGED" ]; then
     note "- ✅ #$num $title — マージ済み（PR #${prnum}）"
     git push origin --delete "$branch" >/dev/null 2>&1 || true   # 消し残ったリモートブランチの掃除
@@ -465,20 +495,33 @@ Assembly-CSharp.csproj が生成され、\\`bash tools/check-unity-compile.sh\\`
 
 # ── 別セッションによる PR レビュー（マージ前ゲート） ──
 # 実装セッションと文脈を共有しない新しい claude -p に差分・issue・設計書を読ませ、最終行の
-# 「VERDICT: PASS / BLOCK」で判定する。レビュー担当は読むだけ（編集・テスト・GitHub への書き込みは
-# ツール制限で塞ぐ）。結果のコメント投稿とラベル付けはこのスクリプトが行う。
+# 「VERDICT: PASS / BLOCK」で判定する。レビュー担当は**読むだけ**: 使える道具は Read / Grep / Glob だけで、
+# コマンドを実行する道具を渡さない。--restricted で利用者・プロジェクトの設定（許可の一覧）も読ませない
+# （以前は --allowedTools で絞っていたが、許可は設定ファイルの分と足し算になるので絞りきれなかった）。
+# 差分と issue・PR の文章はこのスクリプトがファイルにして渡す（所有者の書いたものだけ）。
+# 結果のコメント投稿とラベル付けもこのスクリプトが行う。
 # 返り値: 0=PASS（マージ工程へ）/ 1=BLOCK / 2=レビュー不能（判定行が無い・タイムアウト等）。
 # 1 と 2 はどちらもマージしない（人が見ていない変更を判定なしで入れないため）。
 # ロック外で走る＝ワーカー間で並列にレビューできる。
 review_pr() { # $1=num $2=pr $3=wt $4=log
   local num="$1" pr="$2" wt="$3" log="$4"
-  local rlog="${log%.log}-review.log" out="${log%.log}-review.md" prompt
-  prompt="$(sed -e "s/__ISSUE__/${num}/g" -e "s/__PR__/${pr}/g" "$REVIEW_PROMPT_TEMPLATE")"
+  local rlog="${log%.log}-review.log" out="${log%.log}-review.md" ctx="${log%.log}-review-input" prompt
+  mkdir -p "$ctx"
+  # 差分は手元のブランチから取る＝マージ工程が rebase して入れるのと同じコミット
+  if ! python3 "$OWNER_TEXT" "$num" > "$ctx/issue.md" 2>"$rlog" \
+     || ! python3 "$OWNER_TEXT" "$pr" > "$ctx/pr.md" 2>>"$rlog" \
+     || ! git -C "$wt" diff 'refs/remotes/origin/main...HEAD' > "$ctx/diff.patch" 2>>"$rlog" \
+     || [ ! -s "$ctx/diff.patch" ]; then
+    gh pr comment "$pr" --body "自動: 夜間レビューに渡す材料（issue・PR の文章か差分）を用意できませんでした。人が差分を見てからマージしてください。" >/dev/null 2>&1 || true
+    return 2
+  fi
+  git -C "$wt" log --stat --format='%h %s' 'refs/remotes/origin/main..HEAD' > "$ctx/commits.txt" 2>/dev/null || true
+  prompt="$(sed -e "s/__ISSUE__/${num}/g" -e "s/__PR__/${pr}/g" -e "s#__CONTEXT_DIR__#${ctx}#g" "$REVIEW_PROMPT_TEMPLATE")"
 
   ( cd "$wt" && exec "$CLAUDE_BIN" -p "$prompt" \
       --model "$REVIEW_MODEL" --fallback-model "$REVIEW_FALLBACK" \
-      --allowedTools "Read,Grep,Glob,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh issue view *),Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git grep *)" \
-      --disallowedTools "Edit,Write,NotebookEdit" ) < /dev/null > "$out" 2> "$rlog" &
+      --restricted --tools "Read,Grep,Glob" --strict-mcp-config --permission-mode dontAsk \
+      --add-dir "$ctx" ) < /dev/null > "$out" 2>> "$rlog" &
   local pid=$! watchdog
   ( sleep "$REVIEW_TIMEOUT"; kill "$pid" 2>/dev/null; pkill -P "$pid" 2>/dev/null ) & watchdog=$!
   wait "$pid" 2>/dev/null
@@ -527,7 +570,7 @@ auto_wip_commit() { # $1=wt $2=log $3=num
 }
 
 # 前回ランの残り（同名のリモートブランチ・その open PR）を退避ブランチへ移す。REPO ロック内で呼ぶ。
-# 出力: 何も無ければ空。退避したら「<退避ブランチ>|<セッションへの指示文>」。失敗したら FAILED。
+# 出力: 何も無ければ空。退避したら「<退避ブランチ>|<前回の PR 番号（無ければ空）>|<セッションへの指示文>」。失敗したら FAILED。
 # 退避ブランチへの push が成功してから元を消す順なので、途中で落ちても作業は必ずどちらかに残る。
 set_aside_previous_branch() { # $1=num $2=branch
   local num="$1" branch="$2" sha prev pr
@@ -540,7 +583,7 @@ set_aside_previous_branch() { # $1=num $2=branch
   if ! git -C "$REPO_DIR" push -q origin "$sha:refs/heads/$prev" >/dev/null 2>&1; then
     echo "FAILED"; return 0
   fi
-  pr="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number' 2>/dev/null)"
+  pr="$(owner_pr "$branch" open)"
   if [ -n "$pr" ]; then
     gh pr close "$pr" --comment "自動: 夜間エージェントが続きから着手するため閉じる。作業はブランチ \`${prev}\`（${sha}）に残した。" >/dev/null 2>&1 || true
   fi
@@ -549,7 +592,7 @@ set_aside_previous_branch() { # $1=num $2=branch
   fi
   local from="前回の作業"
   [ -n "$pr" ] && from="前回の PR #${pr}（閉じた）の作業"
-  echo "$prev|${from}がブランチ \`$prev\` にある。まず \`git fetch origin $prev\` して差分と、その PR・issue のコメント（レビューの指摘・オーナーの判断）を読むこと。使える部分は取り込み（cherry-pick か merge）、指摘と判断を反映して続きから仕上げる。古い前提で不要になった部分は捨ててよい。"
+  echo "$prev|$pr|${from}がブランチ \`$prev\` にある。まず \`git fetch origin $prev\` して差分と、下に付けた PR・issue のコメント（レビューの指摘・オーナーの判断）を読むこと。使える部分は取り込み（cherry-pick か merge）、指摘と判断を反映して続きから仕上げる。古い前提で不要になった部分は捨ててよい。"
 }
 
 # ── 1 issue の処理（ワーカー内から呼ばれる。並列で複数走る） ──
@@ -574,6 +617,13 @@ process_issue() { # $1=num $2=title
   [ "$fb" = "$issue_model" ] && fb="$OPUS_MODEL"
 
   echo "=== [$c] issue #$num: $title (model: ${issue_model}) ==="
+
+  # 所有者の書いた本文・コメントだけを取り出す。取れなければ着手しない（セッションに自分で読ませない）。
+  local issue_text
+  if ! issue_text="$(python3 "$OWNER_TEXT" "$num" 2>&1)"; then
+    note "- 🔴 #$num $title — issue の文章を取得できなかった（着手せずスキップ）: $(echo "$issue_text" | tail -1)"
+    return
+  fi
 
   # 前回ランの作業が同じブランチ名で残っていたら、退避名へ移して続きから取り組ませる。
   # ここまで来た issue は needs-human が外れている＝オーナーが判断を返した／差し戻しを解いた後なので、
@@ -610,12 +660,21 @@ process_issue() { # $1=num $2=title
 
   # ── セッション実行（ロック外＝並列。PR 作成で終了。CI待ち/マージはしない設計） ──
   local prompt log t_start
-  prompt="$(sed "s/__ISSUE__/$num/g" "$PROMPT_TEMPLATE")"
+  prompt="$(sed -e "s/__ISSUE__/$num/g" -e "s#__VERIFY_DIR__#${VERIFY_DIR}#g" "$PROMPT_TEMPLATE")
+
+## Issue の本文とコメント（所有者の書いたものだけ。取得時に絞ってある）
+
+${issue_text}"
   if [ -n "$resume_note" ]; then
+    local rest="${resume_note#*|}" prev_pr prev_text=""
+    prev_pr="${rest%%|*}"
+    [ -n "$prev_pr" ] && prev_text="$(python3 "$OWNER_TEXT" "$prev_pr" 2>/dev/null)"
     prompt="${prompt}
 
 ## 前回の作業（必読）
-${resume_note#*|}"
+${rest#*|}
+
+${prev_text}"
   fi
   log="$LOG_DIR/issue-$num.log"
   t_start="$(date +%s)"
@@ -624,7 +683,8 @@ ${resume_note#*|}"
   # これをしないと kill "$pid" は殻だけ殺し、claude が孤児(PPID=1)として生き残って API 枠を握り続ける。
   ( cd "$wt" && exec "$CLAUDE_BIN" -p "$prompt" \
       --model "$issue_model" --fallback-model "$fb" \
-      --dangerously-skip-permissions ) < /dev/null > "$log" 2>&1 &
+      --dangerously-skip-permissions \
+      --disallowedTools "Bash(gh issue view *)" "Bash(gh pr view *)" ) < /dev/null > "$log" 2>&1 &
   local pid=$! watchdog stallmon timed_out=0
   # kill は本体＋その子(node 等)の両方に送る（取り逃し防止）
   ( sleep "$ISSUE_TIMEOUT"; kill "$pid" 2>/dev/null; pkill -P "$pid" 2>/dev/null ) & watchdog=$!
@@ -666,7 +726,7 @@ ${resume_note#*|}"
   local state labels pr
   state="$(gh issue view "$num" --json state --jq .state 2>/dev/null)"
   labels="$(gh issue view "$num" --json labels --jq '[.labels[].name] | join(",")' 2>/dev/null)"
-  pr="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number' 2>/dev/null)"
+  pr="$(owner_pr "$branch" open)"
 
   # PR 未作成のまま終了 → 残った未コミット変更を退避直前に自動 WIP コミット（issue #433）。
   # PR がある場合は merge_sequence が別途 reset --hard するのでここでは触らない。
@@ -721,7 +781,8 @@ ${resume_note#*|}"
   # 判定できない（オブジェクトが手元に無い等）ときは退避する側に倒す。
   local merged_heads already_merged=0 h head_sha
   head_sha="$(git -C "$wt" rev-parse HEAD 2>/dev/null)"
-  merged_heads="$(gh pr list --head "$branch" --state merged --limit 20 --json headRefOid --jq '.[].headRefOid' 2>/dev/null)"
+  merged_heads="$(gh pr list --head "$branch" --state merged --limit 20 --json headRefOid,author,isCrossRepository \
+    --jq ".[] | select(.author.login == \"$OWNER\" and (.isCrossRepository | not)) | .headRefOid" 2>/dev/null)"
   for h in $merged_heads; do
     if [ -n "$head_sha" ] && { [ "$h" = "$head_sha" ] || git -C "$wt" merge-base --is-ancestor "$head_sha" "$h" 2>/dev/null; }; then
       already_merged=1; break
@@ -738,7 +799,7 @@ ${resume_note#*|}"
     # 既に open の PR がある（マージ工程で弾かれた等）ならブランチを push し直すだけでよい。
     # 閉じた・マージ済みの PR（前の夜の同名ブランチ）へ push しても PR には載らず、
     # 「保全した」と報告しながら誰も見ない場所に置くだけになるので open に限る。
-    local existing; existing="$(gh pr list --head "$branch" --state open --limit 1 --json number --jq '.[0].number' 2>/dev/null)"
+    local existing; existing="$(owner_pr "$branch" open)"
     if [ -n "$existing" ]; then
       git -C "$wt" push origin "$branch" >>"$log" 2>&1 \
         && note "- 💾 #$num 作業は PR #${existing} に push 済みで保全（理由: ${why}）" \
