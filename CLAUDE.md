@@ -73,7 +73,7 @@ docs/design/                  # 設計書01〜23・UI-BUILD-METHOD・OPEN-QUESTI
 
 ```bash
 dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"    # 日常ループ（約2分・2026-10-11実測・10コア）
-dotnet test engine/ -c Release --filter "Category=Heavy"     # 統計回帰（約9分・2026-10-11実測・10コア。CIはシャード並列）
+dotnet test engine/ -c Release --filter "Category=Heavy"     # 統計回帰（手元では全部回さず PR の CI に任せる。CI は25本に分けて15〜25分・足すと約175分・2026-12-23実測。1クラスだけなら bash tools/run-heavy.sh <クラス名>）
 dotnet test engine/ -c Release --filter "Category=Perf"      # 時間計測の番人（Trace_OverheadDoesNotBlowUp 1本・数分。CI の合否には入れず perf.yml が毎日1回回す。issue #2031）
 dotnet test engine/ -c Release                               # 全テスト実行
 dotnet run --project engine/KokoSim.Balance -- \
@@ -95,7 +95,7 @@ dotnet run --project engine/KokoSim.Balance -- \
 - テストは必ず `-c Release` で回す（issue #361）。フルゲームシムは Debug だと約17倍遅く、日常ループが5分超になる。
   CI（fast/heavy）も `tools/sync-engine-dll.sh` も Release ビルド＝Debug で回す場面はない。
   engine に `#if DEBUG` / `Debug.Assert` は無いので検証内容も変わらない
-- 統計回帰（`[Trait("Category","Heavy")]`）はバランス係数・確率モデルの変更時とコミット前に必ず回す（不変条件#5）
+- 統計回帰（`[Trait("Category","Heavy")]`）はバランス係数・確率モデルを変えたら必ず通す（不変条件#5）。回すのは PR の CI でよい＝緑を待ってからマージする
   要るかどうかは `bash tools/needs-heavy.sh`（終了コード0＝要る・理由を1行表示）で判定する。data/・試合結果の指紋
   （determinism-baseline.txt）・指紋で測っていない engine（Match/ 以外）・Heavy のテスト自体を触ったら要る。
   試合の解決（Match/）だけで指紋が不変なら帯は動かない＝省いてよい（日常ループの緑が前提）。**CI も同じ判定で省く**（PR と main への push で「要る」ときだけ回す。main は最後に緑だった実行からの差分で判定＝続けてマージして打ち切られた分も次に入る・issue #2710。main で毎日1回（03:00 JST）全 Heavy を回し、赤なら Issue が自動で立つ。issue #1867）

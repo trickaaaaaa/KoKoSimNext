@@ -160,5 +160,78 @@ class MainCiTests(unittest.TestCase):
         self.assertIsNone(self.red((1, "completed", "failure", "pull_request")))
 
 
+# 本物の CI（PR #2454）のログの形。タブ区切りで、ジョブ・手順・時刻つきの行
+CI_LOG = "\n".join("heavy (stadium-batted)\tTest\t2026-12-21T10:43:33.4942182Z " + x for x in (
+    "[xUnit.net 00:01:51.63]     KokoSim.Engine.Tests.Balance.MatchupGridRegressionTests.MatchupGrid_StaysWithinTargetBands(seed: 42) [FAIL]",
+    "[xUnit.net 00:01:51.63]       P35 vs B75 被打率 .430 が帯外",
+    "[xUnit.net 00:01:51.63]       Stack Trace:",
+    "[xUnit.net 00:01:51.63]         /home/runner/work/x.cs(48,0): at KokoSim.Engine.Tests.Balance",
+    "[xUnit.net 00:01:51.63]       Output:",
+    "[xUnit.net 00:01:51.63]         | P35 (125km/h) | 9 % |",
+    "  Failed KokoSim.Engine.Tests.Balance.MatchupGridRegressionTests.MatchupGrid_StaysWithinTargetBands(seed: 42) [2 m]",
+)) + "\n"
+
+GH = r'''#!/bin/bash
+echo "gh $*" >> "$FAKE/calls.log"
+case "$*" in
+  "run view"*"--log-failed"*) cat "$FAKE/ci.log" ;;
+  "run view"*"--json url"*) echo "https://example.com/runs/77" ;;
+  "run view"*"--json jobs"*) while [ $# -gt 1 ]; do [ "$1" = --jq ] && jq -r "$2" "$FAKE/jobs.json"; shift; done ;;
+  "issue comment"*) [ -f "$FAKE/COMMENT_FAILS" ] && exit 1; exit 0 ;;
+esac
+'''
+
+
+class HeavyRedTests(unittest.TestCase):
+    """PR の CI が赤のとき、外れた検査を issue に書いて人に戻す（issue #2712）。gh は偽物。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        write(os.path.join(self.tmp, "gh"), GH)
+        os.chmod(os.path.join(self.tmp, "gh"), 0o755)
+        write(os.path.join(self.tmp, "ci.log"), CI_LOG)
+
+    def hold(self, failed):
+        jobs = [{"name": "fast", "conclusion": "success"}] + [{"name": n, "conclusion": "failure"} for n in failed]
+        write(os.path.join(self.tmp, "jobs.json"), json.dumps({"jobs": jobs}))
+        body = os.path.join(self.tmp, "body.md")
+        r = subprocess.run(["bash", "-c", '. "$1"; hold_on_heavy_red 5 9 77 "$2"', "_", LIB, body],
+                           env=dict(os.environ, FAKE=self.tmp, PATH=self.tmp + os.pathsep + os.environ["PATH"]),
+                           capture_output=True, text=True)
+        with open(os.path.join(self.tmp, "calls.log")) as f:
+            calls = f.read()
+        text = ""
+        if os.path.exists(body):
+            with open(body) as f:
+                text = f.read()
+        return r.returncode, calls, text
+
+    def test_failed_tests_keep_the_reason_and_drop_the_noise(self):
+        r = subprocess.run(["bash", "-c", '. "$1"; ci_failed_tests', "_", LIB], input=CI_LOG, capture_output=True, text=True)
+        self.assertEqual(r.stdout, "- Balance.MatchupGridRegressionTests.MatchupGrid_StaysWithinTargetBands(seed: 42)\n"
+                                   "    P35 vs B75 被打率 .430 が帯外\n")
+
+    def test_heavy_only_failure_is_explained_and_returned_to_the_owner(self):
+        rc, calls, text = self.hold(["heavy (stadium-batted)", "heavy (ability-1)"])
+        self.assertEqual(rc, 0)
+        self.assertIn("issue comment 5", calls)
+        self.assertIn("issue edit 5 --add-label needs-human", calls)
+        for part in ("PR #9", "P35 vs B75 被打率 .430 が帯外", "heavy (stadium-batted)、heavy (ability-1)", "https://example.com/runs/77"):
+            self.assertIn(part, text)
+
+    def test_other_failures_are_left_to_the_caller(self):
+        for failed in (["heavy (rest)", "fast"], ["fast"], []):
+            rc, calls, _ = self.hold(failed)
+            self.assertEqual(rc, 1, failed)
+            self.assertNotIn("issue ", calls)
+
+    def test_comment_failure_does_not_hide_the_red_ci(self):
+        write(os.path.join(self.tmp, "COMMENT_FAILS"), "")
+        rc, calls, _ = self.hold(["heavy (rest)"])
+        self.assertEqual(rc, 1)
+        self.assertNotIn("needs-human", calls)
+
+
 if __name__ == "__main__":
     unittest.main()

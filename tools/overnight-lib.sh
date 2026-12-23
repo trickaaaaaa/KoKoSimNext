@@ -4,6 +4,7 @@
 #   - 動いているランを見分ける・子と孫まで止める（issue #2707）
 #   - worktree に、まだどこにも残していない作業があるかを見る・退避する（issue #2708）
 #   - main の CI の実行一覧から「いま赤か」を決める（issue #2710）
+#   - 赤い CI のログから、落ちたテストと理由だけを抜き出す（issue #2712）
 
 # ── プロセス ──
 
@@ -172,4 +173,56 @@ main_ci_red() { # 標準入力=JSON [{databaseId,status,conclusion,attempt,event
     | "\(.databaseId) \(.attempt // 1)"')" || return 1
   [ -n "$row" ] || return 1
   echo "$row"
+}
+
+# ── PR の CI ──
+
+# 赤い実行のログ（gh run view --log-failed）から、落ちたテストの名前と理由だけを抜き出す。
+# 朝に「どの帯がどの値で外れたか」を issue で読めるようにするため（issue #2712）。スタックトレースと標準出力は捨てる。
+ci_failed_tests() { # 標準入力=ログ
+  awk -F'\t' '
+    {
+      line = $0
+      if (NF >= 3) { line = $3; for (i = 4; i <= NF; i++) line = line "\t" $i }
+      sub(/^[0-9][0-9TZ:.-]* /, "", line)
+      if (!sub(/^\[xUnit\.net [0-9:.]+\] */, "", line)) { on = 0; next }
+      if (line ~ / \[FAIL\]$/) {
+        sub(/ \[FAIL\]$/, "", line); sub(/^KokoSim\.Engine\.Tests\./, "", line)
+        print "- " line; on = 1; n = 0; next
+      }
+      if (line ~ /^(Stack Trace|Output):/) on = 0
+      if (on && n < 8 && line != "") { print "    " line; n++ }
+    }' | head -60
+}
+
+# PR の CI が赤のとき、赤いのが Heavy（統計回帰）だけなら、外れた検査を issue に書いて needs-human に戻す（issue #2712）。
+# セッションは Heavy を回さないので、帯が外れたことに気づくのはここが最初になる。Heavy 以外も赤なら 1 を返す（agent-failed のまま）。
+hold_on_heavy_red() { # $1=num $2=PR番号 $3=run $4=コメントの下書きを置くファイル
+  local num="$1" pr="$2" run="$3" body="$4" jobs
+  [ -n "$run" ] || return 1
+  [ "$(gh run view "$run" --json jobs --jq '[.jobs[] | select(.conclusion=="failure") | .name] | length > 0 and all(startswith("heavy"))' 2>/dev/null)" = "true" ] || return 1
+  jobs="$(gh run view "$run" --json jobs --jq '[.jobs[] | select(.conclusion=="failure") | .name] | join("、")' 2>/dev/null)"
+  {
+    echo "夜間エージェントです。実装は PR #${pr} にありますが、CI の統計回帰（Heavy）が赤なのでマージしていません。"
+    echo
+    echo "## 外れた検査"
+    echo
+    echo '```'
+    gh run view "$run" --log-failed 2>/dev/null | ci_failed_tests
+    echo '```'
+    echo
+    echo "- 落ちたジョブ: ${jobs}"
+    echo "- CI: $(gh run view "$run" --json url --jq .url 2>/dev/null)"
+    echo
+    echo "## 決めてほしいこと"
+    echo
+    echo "1. 効きを弱めるか、ほかの係数で合わせて、今の範囲に収める"
+    echo "2. 範囲（data/balance-targets.yaml など）のほうを動かす"
+    echo "3. この直しをやめる"
+    echo
+    echo "どれにするかをここに書いて needs-human を外すと、次の夜に PR の変更を取り込んで続けます。"
+  } > "$body"
+  gh issue comment "$num" --body-file "$body" >/dev/null 2>&1 || return 1
+  gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
+  return 0
 }

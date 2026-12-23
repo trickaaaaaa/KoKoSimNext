@@ -438,7 +438,10 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
       local ci_why ci_rc
       echo "[merge] ${heavy_why} → PR の CI を待つ" >>"$log"
       ci_why="$(wait_pr_ci "$(git -C "$wt" rev-parse HEAD)")"; ci_rc=$?
-      if [ "$ci_rc" = 1 ]; then
+      if [ "$ci_rc" = 1 ] && hold_on_heavy_red "$num" "$prnum" "$(printf '%s' "$ci_why" | sed -n 's/.*run \([0-9][0-9]*\).*/\1/p')" "$LOG_DIR/issue-$num-heavy.md"; then
+        note "- 🟡 #$num $title — PR #${prnum} は CI の Heavy が赤→needs-human（外れた検査は issue のコメント）"
+        unlock "$REPO_LOCK"; return
+      elif [ "$ci_rc" = 1 ]; then
         gh issue edit "$num" --add-label agent-failed >/dev/null 2>&1 || true
         note "- 🔴 #$num $title — rebase 後の ${ci_why}→agent-failed"
         unlock "$REPO_LOCK"; return
