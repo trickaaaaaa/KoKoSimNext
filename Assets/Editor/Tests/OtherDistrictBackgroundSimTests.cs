@@ -134,32 +134,39 @@ namespace KokoSim.EditorTests
         public void Jobs_KeepTheRostersTheyWereBuiltWith_AndReplayTheSameResult()
         {
             const ulong seed = 0x2497UL;
-            const int kanagawa = 13;
             try
             {
                 Restart(seed);
                 var before = NationService.Rosters;
-                var job = FirstJob(kanagawa);
+                var job = SmallestDistrictJob();
                 Restart(seed ^ 0xFFUL);   // 別のセーブへ入れ替わった
                 Assert.AreNotSame(before, NationService.Rosters);
 
                 var played = Fingerprint(job.Value());
 
+                Assert.IsNotEmpty(played);
                 Assert.AreEqual(0, NationService.Rosters.Schools.Count, "入れ替わった後のロスターに触った");
                 Assert.Greater(before.Schools.Count, 0);
 
                 Restart(seed);            // 読み込み直して最初から
-                Assert.AreEqual(played, Fingerprint(FirstJob(kanagawa).Value()));
+                Assert.AreEqual(played, Fingerprint(SmallestDistrictJob().Value()));
             }
             finally { SaveGameIO.ResetForNewGame(); }
         }
 
         private static void Restart(ulong seed)
-            => SaveGameIO.StartNewSchool("検証", NationService.DefaultPrefectureId, null, seed);
+            => SaveGameIO.StartNewSchool("検証", HokkaidoId, 0, seed);
 
-        private static KeyValuePair<int, Func<OtherDistrictResult>> FirstJob(int prefectureId)
-            => DistrictEntry.BuildOtherDistrictJobs(prefectureId, DistrictPlanProvider.AutumnDistrictsOf(prefectureId), 1, spring: false)
-                .OrderBy(j => j.Key).First();
+        private const int HokkaidoId = 0;   // 地区が10に分かれる＝1地区が小さい（全試合を実際に解くので軽い地区を使う）
+
+        /// <summary>自校の居ない地区のうち、学校がいちばん少ない地区を解く処理。</summary>
+        private static KeyValuePair<int, Func<OtherDistrictResult>> SmallestDistrictJob()
+        {
+            var sizes = NationService.PrefectureSchools.Where(s => s.DistrictId != null)
+                .GroupBy(s => s.DistrictId.Value).ToDictionary(g => g.Key, g => g.Count());
+            return DistrictEntry.BuildOtherDistrictJobs(HokkaidoId, DistrictPlanProvider.AutumnDistrictsOf(HokkaidoId), 1, spring: false)
+                .Where(j => sizes[j.Key] >= 4).OrderBy(j => sizes[j.Key]).ThenBy(j => j.Key).First();
+        }
 
         private static string Fingerprint(OtherDistrictResult r)
             => string.Join(",", r.Games.Select(g => $"{g.AwayId}-{g.HomeId}:{g.Game.AwayRuns}-{g.Game.HomeRuns}"));

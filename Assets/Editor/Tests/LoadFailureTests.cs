@@ -120,17 +120,45 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void Delete_KeepsTheActiveMark_WhenTheFileCannotBeRemoved()
+        public void Delete_RemovesTheFile_AndForgetsTheActiveMark()
         {
             WriteTournamentSave();
             SaveGameIO.CompleteSave(SaveSlots.PathFor(Slot), SaveGameIO.Capture());
             Assert.IsTrue(SaveSlots.IsActive(Slot));
 
-            var dir = Path.GetDirectoryName(SaveSlots.PathFor(Slot));
             Assert.IsTrue(SaveSlots.Delete(Slot));
+
+            Assert.IsFalse(File.Exists(SaveSlots.PathFor(Slot)));
             Assert.IsFalse(SaveSlots.IsActive(Slot));
-            Assert.IsTrue(Directory.Exists(dir));
             Assert.IsTrue(SaveSlots.Delete(Slot), "無い枠の削除は成功扱い");
+        }
+
+        /// <summary>ファイルを消せないとき（書き込み禁止のフォルダ）は false を返し、「プレイ中」の印も残す。</summary>
+        [Test]
+        public void Delete_ThatFails_KeepsTheSlotAndTheActiveMark()
+        {
+            const string lockedSlot = Slot + "-locked/slot";   // 専用のフォルダの中＝本物の枠のフォルダの権限には触らない
+            var path = SaveSlots.PathFor(lockedSlot);
+            var dir = Path.GetDirectoryName(path);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(path, "x");
+            SaveGameIO.CompleteSave(path, SaveGameIO.Capture());
+            try
+            {
+                File.SetAttributes(dir, FileAttributes.Directory | FileAttributes.ReadOnly);
+                LogAssert.Expect(LogType.Exception, new Regex("Exception"));
+
+                Assert.IsFalse(SaveSlots.Delete(lockedSlot));
+
+                Assert.IsTrue(File.Exists(path));
+                Assert.IsTrue(SaveSlots.IsActive(lockedSlot), "消せていないのに「プレイ中」の印だけ消えた");
+            }
+            finally
+            {
+                File.SetAttributes(dir, FileAttributes.Directory);
+                File.Delete(path);
+                Directory.Delete(dir);
+            }
         }
     }
 }
