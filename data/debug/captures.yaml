@@ -617,6 +617,12 @@ captures:
     manager: home
     view: panel
     window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, FastTickForCapture(10), ExitFastModeForCapture, wait(4), shot, wait(3), shot]
+  - id: fast-timeout-situation-2472
+    name: "高速モード中に開いたタイムの状況欄が、大型スコアボードと同じ回・得点になる（issue #2472）"
+    scenario: fresh-start
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, FastTickForCapture(5), shot, ClickToPauseForCapture, expect(PauseMenuOpenForCapture=True), shot]
   # ── 采配カードと申告敬遠の可否（issue #2520・#2471） ──
   - id: pad-three-balls-2520
     name: "3ボールになった直後の球間で、ウエストが押せない（issue #2520）"
