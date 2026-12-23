@@ -1613,6 +1613,9 @@ namespace KokoSim.Unity.Match
         private void ApplyBatterIdleClip(in DuelCalibration cal)
         {
             if (_batter == null || _swingMissClip == null) return;
+            // バント構え中は待機を Bunt_Loop のまま保つ（issue #2588）。守備ビュー明けの ApplyCalibration から
+            // 来ても通常の構えへ書き換えない＝_batterBunting と IdleClip を食い違わせない
+            if (_batterBunting) return;
             bool own = cal.IdleFromOwnClip >= 0.5f && _batterOwnIdle != null
                 && _batterOwnIdle != _swingMissClip;
             var want = own ? _batterOwnIdle : _swingMissClip;
@@ -1664,6 +1667,18 @@ namespace KokoSim.Unity.Match
             if (!Available) return;
             _safetySquareCountdown = -1f;   // 構えを指定し直す＝構え直しの予約は捨てる（バントなら直接入る・戻すなら戻す）
             SetBatterBunting(bunting, leadSeconds);
+        }
+
+        /// <summary>
+        /// 打席の頭だけ、バント構えを下ろして通常の構えへ戻す（issue #2588）。
+        /// <see cref="ResetForNewPlateAppearance"/> は投球の頭（OnPitchWindup）でも通り、その直前に
+        /// <see cref="PrepareBatterBunt"/> が済んでいるので、そちらで下ろすとバントの構えが毎回消える＝入口を分ける。
+        /// </summary>
+        public void ResetBatterBuntForPlateAppearanceHead()
+        {
+            if (!Available) return;
+            _safetySquareCountdown = -1f;
+            SetBatterBunting(false);
         }
 
         // セーフティバントの構え直し（issue #1658）: 投げるまでは打つ構えのまま、リリースの直前に構え直す。
