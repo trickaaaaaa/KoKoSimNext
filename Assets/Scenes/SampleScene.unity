@@ -893,7 +893,7 @@ MonoBehaviour:
   awayName: "\u5317\u90FD\u5927\u4ED8\u5C5E"
   homeName: "\u685C\u4E18"
   noPlayHoldSeconds: 1.2
-  pitchIntervalSeconds: 0.45
+  pitchIntervalSeconds: 1
   paHeadDwellSeconds: 1.8
   duelPitchIntervalSeconds: 3.6
   pitchCallHoldSeconds: 0.85
