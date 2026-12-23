@@ -498,6 +498,8 @@ internal static class PreviewWriter
         // 春（地区予選・県大会・地区大会）は4月に進級した3年生がまだ居る＝2年生は最上級生ではない（issue #2302）。
         var upperclassmenGone = stage is not (PreviewStage.SummerPrefecture or PreviewStage.SummerKoshien
             or PreviewStage.Spring or PreviewStage.SpringRegional or PreviewStage.SpringDistrict);
+        if (g == 3 && !upperclassmenGone && stage != PreviewStage.SummerPrefecture && stage != PreviewStage.SummerKoshien)
+            return "player.tail.g3spring"; // 春の3年生は夏がまだ残っている（issue #2600）
         return g == 2 && upperclassmenGone ? "player.tail.senior2" : "player.tail.g" + g;
     }
 

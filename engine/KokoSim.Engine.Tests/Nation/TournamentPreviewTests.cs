@@ -577,6 +577,16 @@ public sealed class TournamentPreviewTests
         Assert.Equal("player.tail.senior2", PreviewWriter.TailKey(2, PreviewStage.Autumn));   // 秋は従来どおり
     }
 
+    /// <summary>春の3年生は夏が残っている＝春用の結び。夏・甲子園は従来の g3（issue #2600）。</summary>
+    [Fact]
+    public void ThirdYearTail_SpringHasItsOwnKey_SummerKeepsG3()
+    {
+        foreach (var s in new[] { PreviewStage.Spring, PreviewStage.SpringDistrict, PreviewStage.SpringRegional })
+            Assert.Equal("player.tail.g3spring", PreviewWriter.TailKey(3, s));
+        Assert.Equal("player.tail.g3", PreviewWriter.TailKey(3, PreviewStage.SummerPrefecture));
+        Assert.Equal("player.tail.g3", PreviewWriter.TailKey(3, PreviewStage.SummerKoshien));
+    }
+
     [Fact]
     public void Build_IsDeterministic()
     {

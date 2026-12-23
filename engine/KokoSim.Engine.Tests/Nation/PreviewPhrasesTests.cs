@@ -69,6 +69,7 @@ public sealed class PreviewPhrasesTests
         }
         for (var g = 1; g <= 3; g++) yield return "player.tail.g" + g;
         yield return "player.tail.senior2";
+        yield return "player.tail.g3spring";
         foreach (var k in NoteKeys) yield return k;
     }
 
@@ -108,11 +109,11 @@ public sealed class PreviewPhrasesTests
         // 全国生成で最大の県（東京）は287校。余裕を見て320
         foreach (var t in Traits)
         foreach (var l in Levels)
-        foreach (var tail in new[] { "g1", "g2", "g3", "senior2" })
+        foreach (var tail in new[] { "g1", "g2", "g3", "senior2", "g3spring" })
             Assert.True(N($"player.head.{t}.{l}") * N("player.body." + t) * N("player.tail." + tail) >= 320, $"{t}/{l}/{tail}");
         foreach (var t in StatTraits)
-        foreach (var tail in new[] { "g1", "g2", "g3", "senior2" })
-            Assert.True(N($"player.head.{t}") * N("player.body." + t) * N("player.tail." + tail) >= 320, $"{t}/{tail}");
+        foreach (var tail in new[] { "g1", "g2", "g3", "senior2", "g3spring" })
+            Assert.True(N($"player.head.{t}")* N("player.body." + t) * N("player.tail." + tail) >= 320, $"{t}/{tail}");
         // 材料の一文は被らない保証に関わらないが、同じ材料の学校が並んでも同じ一文が続かないよう4本以上
         foreach (var k in NoteKeys) Assert.True(N(k) >= 4, k);
     }
@@ -267,6 +268,27 @@ public sealed class PreviewPhrasesTests
         // 甲子園の展望では「全国」で書く（県の大会と同じ選手でも舞台で言い方が変わる）
         var koshien = PreviewWriterProbe.NotableBlurb(ranked[0], field, 1, PreviewStage.SummerKoshien, 3, Phrases);
         Assert.DoesNotContain("県内", koshien);
+    }
+
+    /// <summary>春の3段階の3年生の紹介文に「最後の大会」「集大成」は出ない（夏が残っている・issue #2600）。</summary>
+    [Theory]
+    [InlineData(PreviewStage.Spring)]
+    [InlineData(PreviewStage.SpringRegional)]
+    [InlineData(PreviewStage.SpringDistrict)]
+    public void ThirdYearBlurb_InSpring_NeverSaysLastTournament(PreviewStage stage)
+    {
+        var spring = Phrases.Pool("player.tail.g3spring");
+        var player = new KokoSim.Engine.Players.Player { Grade = 3 };
+        foreach (var trait in Traits.Concat(StatTraits))
+        for (var seed = 1; seed <= 40; seed++)
+        for (var year = 1; year <= 3; year++)
+        {
+            var text = PreviewWriter.PlayerBlurb(new PreviewWriter.Pick(player, trait, 70, 70, trait.StartsWith("ace.")),
+                seed, stage, year, Phrases);
+            Assert.Contains(spring, t => text.EndsWith(t));
+            Assert.DoesNotContain("最後の大会", text);
+            Assert.DoesNotContain("集大成", text);
+        }
     }
 
     /// <summary>
