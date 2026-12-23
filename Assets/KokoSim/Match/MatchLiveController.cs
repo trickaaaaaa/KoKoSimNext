@@ -199,7 +199,7 @@ namespace KokoSim.Unity.Match
         [SerializeField] private string homeName = "桜丘";
         [Tooltip("タイムラインを持たない打席（三振・四球）の表示時間[秒]。")]
         [SerializeField] private float noPlayHoldSeconds = 1.2f;
-        [Tooltip("俯瞰（2D）で1球を見せる時間[秒]（×0.5/×2/×4速度に連動）。盤面の投球飛翔0.45秒より長くし、着弾後の一呼吸を確保する（issue #135）。対決ビュー中の判定時刻はこの値ではなく球審のコール（DuelStageRig.CallMomentSeconds）で決まる。")]
+        [Tooltip("俯瞰（2D）で1球を見せる時間[秒]（×0.5/×2/×4速度に連動）。盤面の投球飛翔0.45秒より長くし、着弾後の一呼吸を確保する（issue #135）。⚠ シーンの MatchLive が直列化値を持つ＝値を変えるときはシーンも変える。対決ビュー中の判定時刻はこの値ではなく球審のコール（DuelStageRig.CallMomentSeconds）で決まる。")]
         [SerializeField] private float pitchIntervalSeconds = 1.0f;
         [Tooltip("打席の頭に置く采配の間[秒]（設計書15 §8.3-①）。打者を見てサインを出す間合い。倍速で一緒に縮む。1.0だと采配カードの受付が短すぎたため1.8へ延長（issue #493）。")]
         [SerializeField] private float paHeadDwellSeconds = 1.8f;
