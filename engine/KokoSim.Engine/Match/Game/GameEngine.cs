@@ -2272,7 +2272,7 @@ public static class GameEngine
                     : null;
                 buntTimeline = WithThrowScatter(buntTimeline,
                     res.BuntThrowScatter is { } buntThrow
-                        ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(BuntThrowBase(buntOutcome), buntThrow) }
+                        ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(BuntThrowBase(buntOutcome, res.BuntFielding), buntThrow) }
                         : System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(),
                     defense, ctx, rng, (ulong)log.Count * 16 + 5);
                 // 抜けた封殺の送球の絵（issue #2327 A4）: 受け手が捕り損ねて後ろへ抜ける区間と「エラー」。表示専用・乱数不使用。
@@ -2371,7 +2371,7 @@ public static class GameEngine
                     : null;
                 sqTimeline = WithThrowScatter(sqTimeline,
                     sq.BuntThrowScatter is { } sqThrow
-                        ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(sq.ThrewHome ? 4 : BuntThrowBase(sq.Bunt), sqThrow) }
+                        ? new[] { new Match.Timeline.ThrowScatterAssigner.JudgedThrow(sq.ThrewHome ? 4 : BuntThrowBase(sq.Bunt, sq.BuntFielding), sqThrow) }
                         : System.Array.Empty<Match.Timeline.ThrowScatterAssigner.JudgedThrow>(),
                     defense, ctx, rng, (ulong)log.Count * 16 + 4);
                 ledger.Apply(BuntEvent(res.Result), batter, 1, bases, sqScorers, ResponsibleFor, BatterOuts(bases, batter));
@@ -3415,7 +3415,9 @@ public static class GameEngine
     }
 
     /// <summary>バント処理の送球の行き先（塁番号）。結果から決まる（封殺の塁／それ以外は一塁）。</summary>
-    private static int BuntThrowBase(BuntResult bunt) => bunt.ForceBase() is var b and > 0 ? b : 1;
+    private static int BuntThrowBase(BuntResult bunt, BuntResolver.BuntFielding? fielding = null)
+        => bunt.ForceBase() is var b and > 0 ? b
+            : bunt == BuntResult.InfieldHit && fielding is { ForceAttemptBase: > 0 } f ? f.ForceAttemptBase : 1;
 
     /// <summary>
     /// 成績画面の物理データ（設計書06 §3.2b）: 打球の初速・角度・本塁打の飛距離と、投げた球の球速を控える。
