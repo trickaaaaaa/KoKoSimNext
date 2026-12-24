@@ -32,6 +32,22 @@ public class TournamentForkKeysTests
     }
 
     [Fact]
+    public void CanCollide_AddSpanKey_ComparesAgainstEachReachableValue()
+    {
+        var plym = new ForkKey("m", 0x50UL, 0, ForkScope.Tournament) { AddSpan = 15 };
+        Assert.True(TournamentForkKeys.CanCollide(plym, new ForkKey("x", 0x58UL, 0, ForkScope.Tournament)));
+        Assert.False(TournamentForkKeys.CanCollide(plym, new ForkKey("y", 0x44UL, 0, ForkScope.Tournament)));
+    }
+
+    [Fact]
+    public void AllKeysUsedByNationTournaments_AreListed()
+    {
+        var names = TournamentForkKeys.All.Select(k => k.Name).ToHashSet();
+        foreach (var n in new[] { "RegionalPlayoffMatch", "StadiumDraw", "KoshienQualifier", "AutumnQualifier" })
+            Assert.Contains(n, names);
+    }
+
+    [Fact]
     public void CardStream_AttemptZeroMatchesRoundSlotOnlyId_AndAttemptsDiffer()
     {
         var key = TournamentForkKeys.KnockoutBackground;
