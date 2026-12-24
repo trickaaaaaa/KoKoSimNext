@@ -140,6 +140,7 @@ public sealed class ForcedThroughInfieldTests
 
         var play = prog.Current!.Play!;
         Assert.DoesNotContain(play.Judgements, j => j.Label == "打" && j.Kind == JudgementKind.Out);
+        Assert.NotNull(play.Ball.OfType<EndpointBallSegment>().FirstOrDefault(b => b.FromRole == FieldPosition.SecondBase && b.Kind == BallSegmentKind.Throw && b.ToBase == null));
         // 送球が逸れて回収にも間に合わない＝打者走者は一塁でアウトにならない
         Assert.NotEmpty(play.Judgements);
     }
