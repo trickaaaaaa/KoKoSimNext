@@ -64,6 +64,9 @@ namespace KokoSim.Unity.Shell
             }
         }
 
+        /// <summary>転任で部全体（PlayerId=0）の補正を捨てる（issue #2559）。</summary>
+        public static void ClearClubWide() { _boosts.RemoveAll(b => b.PlayerId == 0); }
+
         /// <summary>新規ゲーム・テスト用。</summary>
         public static void Clear() { _boosts.Clear(); }
 

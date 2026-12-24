@@ -47,6 +47,29 @@ public sealed class AiSchoolEvolutionTests
     }
 
     [Fact]
+    public void Ledger_HandOverSchool_MovesManagerWinsAndChampionToOldSchool_DropsTargets()
+    {
+        var ledger = new AiSchoolYearLedger();
+        ledger.Add(-1, 5);
+        ledger.Add(7, 3);   // 転任先
+        ledger.Add(9, 2);   // 無関係
+        ledger.SetChampion(-1);
+
+        ledger.HandOverSchool(-1, 100, 7);
+
+        Assert.Equal(5, ledger.WinsOf(100));
+        Assert.Equal(0, ledger.WinsOf(-1));
+        Assert.Equal(0, ledger.WinsOf(7));
+        Assert.Equal(2, ledger.WinsOf(9));
+        Assert.Equal(100, ledger.ChampionId);
+
+        // 転任先が王者だった年は王者なしへ（自校になり進化の対象外）
+        ledger.SetChampion(7);
+        ledger.HandOverSchool(-1, 100, 7);
+        Assert.Equal(AiSchoolYearLedger.NoChampion, ledger.ChampionId);
+    }
+
+    [Fact]
     public void Ledger_CountsWinnersFromBracketMatches_AndPrefectureResults()
     {
         var ledger = new AiSchoolYearLedger();

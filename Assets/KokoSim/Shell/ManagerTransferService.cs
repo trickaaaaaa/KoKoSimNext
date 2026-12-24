@@ -203,6 +203,8 @@ namespace KokoSim.Unity.Shell
                 GameSession.Current.HandOverSpringExempt(result.OldSchoolId, target.SchoolId, target.PrefectureId == NationService.PrefectureId);
                 // 発表済みのセンバツの出場権も学校に付く（issue #2464）＝旧校が選ばれていれば旧校が、転任先が選ばれていれば自校が出る。
                 GameSession.Current.HandOverSenbatsuField(result.OldSchoolId, target.SchoolId);
+                // 年間の勝数と王者も旧校のIDへ（issue #2559）。自校のまま積んだままだと翌4月の進化で旧校は0勝・王者なしになる。
+                NationService.YearLedger.HandOverSchool(NationService.ManagerSchoolId, result.OldSchoolId, target.SchoolId);
                 GameSession.Current.MatchHistory.HandOverSchool(result.OldSchoolId, target.SchoolId);
                 GameSession.Current.MatchReplays.HandOverSchool(result.OldSchoolId, target.SchoolId);
                 GameSession.Current.Analytics.HandOverSchool(result.OldSchoolId, target.SchoolId);
@@ -216,6 +218,10 @@ namespace KokoSim.Unity.Shell
             }
             // 候補の校名は全国の表記（「〜高校」込み）。自校の校名は幹で持つ（表示側で「高校」を付ける）。
             NationService.SetSchoolIdentity(SchoolNames.Stem(targetName), target.PrefectureId, target.DistrictId);
+
+            // 学校の状態は新しい学校では0から（issue #2559）: 結束の上下・部全体の練習補正・取材の保留。
+            GameSession.Current.ResetSchoolStateForTransfer();
+            TrainingBoostService.ClearClubWide();
 
             // 前の学校で作った練習の週テンプレートは持ち込まない（issue #2583）。
             TrainingTemplateService.Clear();
