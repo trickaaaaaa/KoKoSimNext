@@ -1914,7 +1914,7 @@ namespace KokoSim.Unity.Shell
             if (kind is TournamentKind.SummerKoshien or TournamentKind.SenbatsuKoshien && champion is { } c)
                 NationService.YearLedger.SetChampion(c.Id);
             // 番狂わせの名声デルタ（issue #170）もここで積む＝通算戦績と同じ「ブラケット確定」の単一入口。
-            ManagerService.RecordTournamentUpsets(matches, selfStrength);
+            ManagerService.RecordTournamentUpsets(matches, selfStrength, TournamentKindNames.IsSpring(kind));
         }
 
         // ===== 観るだけの甲子園（自校が出場していない年） =====

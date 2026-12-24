@@ -169,6 +169,34 @@ public sealed class FameDynamicsTests
         Assert.Equal(2, CareerEngine.DraftFameGain(new[] { 0, 4 }, C), 9);         // 指名なし(0)は数えない
     }
 
+    /// <summary>春季大会の勝ちは名声だけ割り引く（issue #1820）。春の勝ちが無い年は今までと同じ。</summary>
+    [Fact]
+    public void SpringWins_CountForLessFame()
+    {
+        var c = C with { FameSeasonRiseCap = 100 };   // 年間上限に当てずに差を見る
+        double Fame(int wins, int spring) => CareerEngine.NextFame(0, false, false, wins, 0, 0, c, springWins: spring);
+        Assert.Equal(c.FamePerWin * 5, Fame(5, 0), 9);
+        Assert.Equal(c.FamePerWin * (2 + 3 * c.FameSpringWinFactor), Fame(5, 3), 9);
+        Assert.InRange(c.FameSpringWinFactor, 0.0, 0.99);
+        Assert.Equal(Fame(2, 2), Fame(2, 9), 9);   // 春の勝ちが全体より多い入力でも負にならない
+    }
+
+    /// <summary>割り引くのは名声だけ＝指導力・信頼度・部費は春の勝ちも1勝として数える。</summary>
+    [Fact]
+    public void SpringWins_DiscountOnlyFame()
+    {
+        Manager After(int spring)
+        {
+            var m = new Manager { Fame = 0, Funds = 1000 };
+            ManagerSeasonUpdate.Apply(m, false, false, 2, new Xoshiro256Random(5), springWins: spring);
+            return m;
+        }
+        var (without, with) = (After(0), After(2));
+        Assert.True(with.Fame < without.Fame);
+        Assert.Equal(without.CoachingBatting, with.CoachingBatting, 9);
+        Assert.Equal(without.Trust, with.Trust, 9);
+    }
+
     [Fact]
     public void DraftFame_GoesThroughTheDiminishingGain()
     {

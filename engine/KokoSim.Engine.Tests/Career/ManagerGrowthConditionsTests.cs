@@ -252,9 +252,10 @@ public sealed class ManagerGrowthConditionsTests
     [Fact]
     public void Save_YearFlags_Roundtrip()
     {
-        var state = new SaveState { ManagerBlowoutLossThisYear = true, ManagerPowerhouseSchoolId = 1234 };
+        var state = new SaveState { ManagerBlowoutLossThisYear = true, ManagerPowerhouseSchoolId = 1234, ManagerSpringWinsThisYear = 4 };
         Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
         Assert.True(s.ManagerBlowoutLossThisYear);
+        Assert.Equal(4, s.ManagerSpringWinsThisYear);
         Assert.Equal(1234, s.ManagerPowerhouseSchoolId);
     }
 

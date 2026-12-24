@@ -332,7 +332,7 @@ public static class CareerEngine
         Manager m, bool reachedKoshien, bool nationalChampion, int wins, double upsetFameGain, double upsetFameLoss,
         CareerCoefficients c, ContractEffects? contracts = null, int nationalStageWins = 0, double draftFameGain = 0,
         Season.CampSkips campSkips = default, Season.CampCosts campCosts = default,
-        Func<double, ContractEffects>? fitContracts = null)
+        Func<double, ContractEffects>? fitContracts = null, int springWins = 0)
     {
         // 指導力成長（采配経験, 設計書04 §1.1）。上限近傍で減衰する漸近成長にする
         // （「気づいたら練れていた」の意図に沿った緩やかなカーブ。線形だと十数年で99へ急上昇し
@@ -355,7 +355,7 @@ public static class CareerEngine
 
         // 名声（持ち越し）。FamePerWin は勝利一律の加算、upsetFameGain/Loss は Tier 格差ぶんの金星/取りこぼし
         // （順当な結果には効かない＝二重計上でない, issue #170）。
-        m.Fame = NextFame(m.Fame, reachedKoshien, nationalChampion, wins, upsetFameGain, upsetFameLoss, c, draftFameGain);
+        m.Fame = NextFame(m.Fame, reachedKoshien, nationalChampion, wins, upsetFameGain, upsetFameLoss, c, draftFameGain, springWins);
 
         // 信頼度（校内）。
         var trust = m.Trust + c.TrustPerWin * wins + (reachedKoshien ? c.TrustKoshien : 0);
@@ -401,11 +401,13 @@ public static class CareerEngine
     /// <param name="draftFameGain">
     /// 教え子のプロ入りの名声（0以上・<see cref="DraftFameGain"/> で年上限を掛けた値。issue #1270 D1）。上昇側として逓減と年上限を受ける。
     /// </param>
+    /// <param name="springWins"><paramref name="wins"/> のうち春季大会（地区予選・県大会・地区大会）の勝ち（issue #1820）。</param>
     public static double NextFame(
         double fame, bool reachedKoshien, bool nationalChampion, int wins,
-        double upsetFameGain, double upsetFameLoss, CareerCoefficients c, double draftFameGain = 0)
+        double upsetFameGain, double upsetFameLoss, CareerCoefficients c, double draftFameGain = 0, int springWins = 0)
     {
-        var gain = c.FamePerWin * wins
+        // 春季大会の勝ちは割り引く（issue #1820）。春の勝ちも wins に入っている＝割り引く分だけ引く。
+        var gain = c.FamePerWin * (wins - Math.Clamp(springWins, 0, wins) * (1.0 - c.FameSpringWinFactor))
                    + (reachedKoshien ? c.FameKoshienAppearance : 0)
                    + (nationalChampion ? c.FameNationalChampion : 0)
                    + upsetFameGain

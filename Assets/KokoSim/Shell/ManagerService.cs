@@ -110,6 +110,8 @@ namespace KokoSim.Unity.Shell
         // 今年度に大差負けがあったか／最初に戦った強さティア S/A の学校（大敗からの学び・名将との練習試合の条件。
         // 公式戦・練習試合を問わず、年度末の総括で落とす。issue #1483）。
         private static bool _yearBlowoutLoss;
+        /// <summary>今年度の春季大会（地区予選・県大会・地区大会）の勝ち数（年度末の名声だけ割り引く・issue #1820）。</summary>
+        private static int _yearSpringWins;
         private static int _yearPowerhouseSchoolId = -1;
         private static readonly CareerCoefficients CareerCoeff = new CareerCoefficients();
         private static readonly ManagerGrowthCoefficients GrowthCoeff = new ManagerGrowthCoefficients();
@@ -180,6 +182,7 @@ namespace KokoSim.Unity.Shell
             _pendingDraftFame = 0;
             _pendingUpsetDeltas.Clear();
             _yearBlowoutLoss = false;
+            _yearSpringWins = 0;
             _yearPowerhouseSchoolId = -1;
             LastGrowthNotices = System.Array.Empty<ManagerGrowthNotice>();
         }
@@ -229,7 +232,8 @@ namespace KokoSim.Unity.Shell
         /// （夏は3年生込み・3月は新チーム）。年度末の1値で評価すると「格上に勝った」が誇張される。</para>
         /// <para><paramref name="selfStrength"/> は試合をした時点の自校の強さ。null なら今の強さ。</para>
         /// </summary>
-        public static void RecordTournamentUpsets(IReadOnlyList<BracketMatch> matches, double? selfStrength = null)
+        /// <param name="spring">春季大会（地区予選・県大会・地区大会）か。勝ち数を分けて数える（年度末の名声だけ割り引く・issue #1820）。</param>
+        public static void RecordTournamentUpsets(IReadOnlyList<BracketMatch> matches, double? selfStrength = null, bool spring = false)
         {
             if (matches == null) return;
             // 畳み込みが引退の後ろにずれる経路（issue #2487）は、敗退時点の強さを控えて渡される。
@@ -238,6 +242,7 @@ namespace KokoSim.Unity.Shell
             {
                 if (!m.ManagerInvolved) continue;
                 var won = m.WinnerId == NationService.ManagerSchoolId;
+                if (won && spring) _yearSpringWins++;
                 var opponent = NationService.SchoolById(won ? m.LoserId : m.WinnerId);
                 if (opponent == null) continue;
                 _pendingUpsetDeltas.Add(FameUpsetModel.MatchDelta(self, opponent.Strength, won, CareerCoeff));
@@ -275,6 +280,7 @@ namespace KokoSim.Unity.Shell
             s.ManagerPendingDraftFame = _pendingDraftFame;
             s.ManagerPendingUpsetDeltas = new List<double>(_pendingUpsetDeltas);
             s.ManagerBlowoutLossThisYear = _yearBlowoutLoss;
+            s.ManagerSpringWinsThisYear = _yearSpringWins;
             s.ManagerPowerhouseSchoolId = _yearPowerhouseSchoolId;
             s.PracticeLastPlayedWeek = _practice?.LastPlayedWeek;
         }
@@ -293,6 +299,7 @@ namespace KokoSim.Unity.Shell
             _pendingUpsetDeltas.Clear();
             if (s.ManagerPendingUpsetDeltas != null) _pendingUpsetDeltas.AddRange(s.ManagerPendingUpsetDeltas);
             _yearBlowoutLoss = s.ManagerBlowoutLossThisYear;
+            _yearSpringWins = s.ManagerSpringWinsThisYear;
             _yearPowerhouseSchoolId = s.ManagerPowerhouseSchoolId;
             _practice = null;
             if (s.PracticeLastPlayedWeek.HasValue) Practice.Restore(s.PracticeLastPlayedWeek);
@@ -378,12 +385,14 @@ namespace KokoSim.Unity.Shell
                 {
                     _contractCuts.AddRange(ContractList.FitToBudget(Contracts, budget));
                     return ContractEffects;
-                });
+                },
+                springWins: _yearSpringWins);
             // 見送った合宿の費用は引いた。次の年度は「行う」から（issue #1482）。
             GameSession.Current.ResetCampSkips();
             // 年内の記録は総括で使い切る。名将の名前だけは総括の会話（名将との練習試合）に出すので控えてから落とす。
             LastPowerhouseName = PowerhouseSchoolName;
             _yearBlowoutLoss = false;
+            _yearSpringWins = 0;
             _yearPowerhouseSchoolId = -1;
 
             LastGrowthDelta = ManagerGrowthDelta.Since(before, Manager);

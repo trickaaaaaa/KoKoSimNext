@@ -120,6 +120,8 @@ public sealed class SaveState
     /// 年度末の総括で落とす。旧セーブは false。
     /// </summary>
     public bool ManagerBlowoutLossThisYear { get; set; }
+    /// <summary>今年度の春季大会の勝ち数（年度末の名声だけ割り引く・issue #1820・v65）。年度末の総括で 0 に戻す。旧セーブは 0。</summary>
+    public int ManagerSpringWinsThisYear { get; set; }
     /// <summary>
     /// 今年度に最初に戦った強さティア S/A の学校の ID（名将との練習試合の条件・issue #1483・v51）。未対戦は -1。
     /// 年度末の総括で落とす。旧セーブは -1。
