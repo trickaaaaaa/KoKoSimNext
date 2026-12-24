@@ -3345,7 +3345,7 @@ screens:
       - wait: 5
       - set_text: .pa-pt-v[0] = 999
       - set_text: .pa-pt-v[1] = 100.0%
-      - set_text: .pa-tile__v[3] = 123 2/3
+      - set_text: .pa-tile__v[4] = 123 2/3
       - wait: 3
       - shot: 01-pitching-extreme
       - read: pa-pit-mid
