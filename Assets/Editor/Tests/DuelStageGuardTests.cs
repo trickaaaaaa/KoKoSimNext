@@ -2023,24 +2023,55 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>
-        /// 捕手が捕って据え置いた後に構えへ戻るクロスフェードは、止めた姿勢から始まること（issue #2587）。
-        /// 退場側をクリップ0秒の姿勢から作ると、据え置き明けに姿勢が1コマで跳ぶ。
+        /// 据え置き明けに構えへ戻るクロスフェードは、止めた姿勢から始まること（issue #2587）。
+        /// 退場側をクリップ0秒の姿勢から作ると、フェードを始めたコマで姿勢が1コマで跳ぶ。
+        /// 手の骨の動きを毎コマ測り、フェードに入ったコマの移動量が通常のコマの動きの範囲に収まることを見る。
         /// </summary>
         [Test]
-        public void Catcher_ReturnToStance_FadesOutFromTheHeldPose()
+        public void Catcher_ReturnToStance_DoesNotJumpOnTheFirstFadeFrame()
         {
             var rig = Rig;
             var pitch = new DuelPitchFlight(0.05f, 0.2f, 0.05f, 0.6f, 0.5f, 0.05f, 0.2f, 140f);
             rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null);
+            float jump = FirstFadeFrameJump(rig, r => r.CatcherFadingForTest, r => r.CatcherBoneForTest(HumanBodyBones.RightHand), 0f);
+            Assert.That(jump, Is.GreaterThanOrEqualTo(0f), "据え置き明けのクロスフェードが起きなかった");
+            Assert.That(jump, Is.LessThan(MaxFadeStartJumpM), $"フェードに入ったコマで手が {jump:F3}m 跳んだ（止めた姿勢から繋がっていない）");
+        }
+
+        /// <summary>見逃し（トップで据え置き）→構えのクロスフェードも、止めた姿勢から始まること（issue #2587）。</summary>
+        [Test]
+        public void Batter_TakeHold_ReturnToStance_DoesNotJumpOnTheFirstFadeFrame()
+        {
+            var rig = Rig;
+            var pitch = new DuelPitchFlight(0.05f, 0.2f, 0.05f, 0.6f, 0.5f, 0.05f, 0.2f, 140f);
+            rig.OnPitchWindup(0.5f);
             const float dt = 1f / 60f;
-            float exitTime = -1f;
-            for (int i = 0; i < 600 && exitTime < 0f; i++)
+            for (float t = dt; t < DuelStageRig.WindupSeconds + 1e-4f; t += dt) rig.Tick(dt);
+            rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null);
+            // 据え置き（0.45秒）が明けるまで待ち、そこから先で初めてフェードに入るコマを測る
+            float jump = FirstFadeFrameJump(rig, r => r.BatterClipForTest.Fading, r => r.BatterBoneForTest(HumanBodyBones.RightHand), 0.6f);
+            Assert.That(jump, Is.GreaterThanOrEqualTo(0f), "見逃しの据え置き明けのクロスフェードが起きなかった");
+            Assert.That(jump, Is.LessThan(MaxFadeStartJumpM), $"フェードに入ったコマで手が {jump:F3}m 跳んだ（止めた姿勢から繋がっていない）");
+        }
+
+        private const float MaxFadeStartJumpM = 0.10f;
+
+        /// <summary>skipSec 以降で初めてフェードに入ったコマの、直前のコマからの骨の移動量[m]（入らなければ -1）。</summary>
+        private static float FirstFadeFrameJump(DuelStageRig rig, System.Func<DuelStageRig, bool> fading,
+            System.Func<DuelStageRig, Vector3> bone, float skipSec)
+        {
+            const float dt = 1f / 60f;
+            Vector3 prev = bone(rig);
+            bool wasFading = fading(rig);
+            for (int i = 0; i < 900; i++)
             {
                 rig.Tick(dt);
-                exitTime = rig.CatcherFadeFromTimeForTest;
+                bool f = fading(rig);
+                Vector3 cur = bone(rig);
+                if (f && !wasFading && i * dt >= skipSec) return (cur - prev).magnitude;
+                prev = cur; wasFading = f;
             }
-            Assert.That(rig.CatcherFadingForTest, Is.True, "据え置き明けのクロスフェードが起きなかった");
-            Assert.That(exitTime, Is.GreaterThan(0.05f), $"退場側がクリップ {exitTime:F3}s（0秒の姿勢）から始まっている");
+            return -1f;
         }
     }
 }

@@ -2493,6 +2493,20 @@ namespace KokoSim.Unity.Match
         internal bool CatcherFadingForTest => _catcher != null && _catcher.FadeRemaining > 0f;
 
         /// <summary>テスト用: 捕手のクロスフェード退場側が止まっている時刻[s]（フェード中でなければ -1）。</summary>
+        /// <summary>テスト用: 捕手の骨のステージ座標（#2587。据え置き明けの1コマの移動量を測る）。</summary>
+        internal Vector3 CatcherBoneForTest(HumanBodyBones bone)
+        {
+            var t = _catcher != null && _catcher.Animator != null ? _catcher.Animator.GetBoneTransform(bone) : null;
+            return t == null ? Vector3.zero : t.position;
+        }
+
+        /// <summary>テスト用: 打者の骨のステージ座標（#2587）。</summary>
+        internal Vector3 BatterBoneForTest(HumanBodyBones bone)
+        {
+            var t = _batter != null && _batter.Animator != null ? _batter.Animator.GetBoneTransform(bone) : null;
+            return t == null ? Vector3.zero : t.position;
+        }
+
         internal float CatcherFadeFromTimeForTest
             => _catcher != null && _catcher.FadeRemaining > 0f && _catcher.FadeFrom.IsValid() ? (float)_catcher.FadeFrom.GetTime() : -1f;
 
