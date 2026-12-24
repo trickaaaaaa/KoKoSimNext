@@ -513,6 +513,8 @@ namespace KokoSim.Unity.Match
             /// <summary>いまの yaw[度]（レート制限の積分値）。</summary>
             public float Yaw;
             public bool Started;
+            public bool GaitValid;
+            public float GaitErrDeg;   // 足の運びの世界での向き−進行方向[度]（走っている間の最新・負＝未計測。issue #2591）
             /// <summary>
             /// プレー開始時の「実際の立ち位置 − engine の言う立ち位置」[m]。
             ///
@@ -811,6 +813,11 @@ namespace KokoSim.Unity.Match
                 ? Mathf.MoveTowardsAngle(st.Yaw, targetYaw, yawRate * Mathf.Max(0f, dt))
                 : targetYaw;
             st.Started = true;
+            // 検査用の実測（issue #2591）: 鏡映中の足の運びは 世界の向き＋MoveDirDeg×mir（収録は右投げの体で測った値）
+            st.GaitValid = want >= 0 && moving;
+            st.GaitErrDeg = st.GaitValid
+                ? Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(vx, vz) * Mathf.Rad2Deg, st.Yaw + wantTable[want].MoveDirDeg * mir))
+                : 0f;
 
             // クリップの差し替え。**位相を保って移る**（0へ戻すと足が跳ぶ）。
             // 発進の一発物からの引き継ぎだけは位相が対応しないのでクロスフェード
@@ -3598,6 +3605,12 @@ namespace KokoSim.Unity.Match
             for (int i = 1; i < _trail.Count; i++)
                 gap = Mathf.Max(gap, Vector3.Distance((Vector3)_trail[i - 1], (Vector3)_trail[i]));
             return (_trail.Count, gap);
+        }
+
+        /// <summary>EditMode テスト用（issue #2591）: 走っている間の「足の運びの向きと進行方向の角度差」[度]（走っていなければ負）。</summary>
+        internal float FielderGaitErrForTest(FieldPosition pos)
+        {
+            return _loco.TryGetValue(pos, out var st) && st.GaitValid ? st.GaitErrDeg : -1f;
         }
 
         /// <summary>EditMode テスト用（issue #2243）: その野手がいま流しているクリップの名前（無ければ空）。</summary>

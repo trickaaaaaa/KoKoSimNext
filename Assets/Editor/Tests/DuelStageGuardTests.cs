@@ -1041,6 +1041,35 @@ namespace KokoSim.EditorTests
                 rig.EndFieldPlay();
                 return clips;
             };
+            // 足の運びの向き（世界）と進行方向の角度差。右投げは設計どおり小さく、左投げも**同じ値**（鏡写し）になる。
+            // MoveDirDeg に鏡映の符号を掛け忘れると、左投げだけ MoveDirDeg の約2倍ずれる（issue #2591: 最大46°）
+            System.Func<bool, System.Collections.Generic.List<float>> gait = left =>
+            {
+                rig.SetFielderHandedness(left ? new[] { lf } : null);
+                rig.BeginFieldPlay(play, 0f);
+                var errs = new System.Collections.Generic.List<float>();
+                for (float t = 0f; t < 3.5f; t += step)
+                {
+                    rig.SetFieldTime(t);
+                    rig.Tick(step);
+                    errs.Add(rig.FielderGaitErrForTest(lf));
+                }
+                rig.EndFieldPlay();
+                return errs;
+            };
+            var gr = gait(false);
+            var gl = gait(true);
+            int measured = 0;
+            for (int i = 0; i < gr.Count; i++)
+            {
+                if (gr[i] < 0f || gl[i] < 0f) continue;
+                measured++;
+                // 向きは回転の速さ制限で追うので、曲がり始めの数コマは両者とも大きい＝上限は緩く、左右の差を厳しく見る
+                Assert.That(gl[i], Is.EqualTo(gr[i]).Within(1.0f),
+                    $"t={i * step:F2}s 左投げの足の運びの向きのずれが右投げと違う（右={gr[i]:F1}°・左={gl[i]:F1}°）");
+            }
+            Assert.That(measured, Is.GreaterThan(30), "前提: 走っている間の実測が取れている");
+
             var right = run(false);
             var lefty = run(true);
             // 名前の _L / _R（L90・R90・Walk_L・Shuffle_L など）の側。速さで選ぶ段は左右の表で速さが違う
