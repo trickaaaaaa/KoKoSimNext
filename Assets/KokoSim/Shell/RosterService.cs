@@ -300,7 +300,7 @@ namespace KokoSim.Unity.Shell
         /// 振った続き番号（採番は転任をまたいで単調増加・issue #644）。卒業生の退避先は空から（旧校の卒業生は
         /// 旧校のもの）。教え子名鑑（<see cref="DraftService"/>）はキャリア横断の記録なので捨てない。
         /// </summary>
-        public static void AdoptTransferRoster(List<DevelopingPlayer> roster, int nextId, int schoolId = 0)
+        public static void AdoptTransferRoster(List<DevelopingPlayer> roster, int nextId)
         {
             _roster = roster;
             _graduates = new GraduateRoll();
@@ -311,14 +311,21 @@ namespace KokoSim.Unity.Shell
             _newSchool = false;
             ProspectService.Reset();   // 旧校の入部予定者は同行しない
             ScoutService.Reset();    // 旧校でスカウト中だった候補リストも同様
-            // 3月の確定週以降の転任は、転任先の入部予定者をここで作り直す（issue #2542）。乱数列は転任先の校IDで旧校と分ける。
+        }
+
+        /// <summary>
+        /// 転任の確定の最後（自校の同定を <see cref="NationService.SetSchoolIdentity"/> で切り替えた後）に呼ぶ（issue #2542）。
+        /// 3月の確定週以降の転任なら、転任先の入部予定者をここで作り直す＝スカウト画面の名簿が空にならない。
+        /// 乱数列は転任先の校IDで旧校と分け、4月の生成も同じ <see cref="YearRng"/> を通るので3月に見せた子がそのまま入部する（#587）。
+        /// 確定週より前の転任は何もしない（その年の3月に通常どおり確定する）。
+        /// </summary>
+        public static void RebuildProspectsAfterTransfer(int schoolId)
+        {
+            if (GameClock.Week < new KokoSim.Engine.Season.SeasonCalendar().ProspectConfirmWeek) return;
             var year = GameClock.YearIndex;
-            if (GameClock.Week >= new KokoSim.Engine.Season.SeasonCalendar().ProspectConfirmWeek)
-            {
-                _transferSaltYear = year + 1;
-                _transferSalt = 0x2542_0000UL ^ ((ulong)(uint)schoolId * 0x9E37_79B9UL);
-                ProspectService.Confirm(year + 1);
-            }
+            _transferSaltYear = year + 1;
+            _transferSalt = 0x2542_0000UL ^ ((ulong)(uint)schoolId * 0x9E37_79B9UL);
+            ProspectService.Confirm(year + 1);
         }
 
         private static List<DevelopingPlayer> Build(ulong seed, double? talentCenterOverride = null)
