@@ -60,7 +60,7 @@ public static class ForcedSlowHandleGrounder
         IReadOnlyList<Fielder> fielders, FieldingCoefficients coeff)
     {
         if (kind is not (ForcedOutcome.SlowHandleGrounder or ForcedOutcome.VerySlowHandleGrounder or ForcedOutcome.RecoveredWildThrowGrounder
-            or ForcedOutcome.WildPivotDoublePlay or ForcedOutcome.LateRelayToFirst)) return null;
+            or ForcedOutcome.WildThrowFirstGrounder or ForcedOutcome.WildPivotDoublePlay or ForcedOutcome.LateRelayToFirst)) return null;
         var probe = coeff with { ErrorBaseProb = 0.0, IrregularBounceProb = 0.0 };
         if (kind is ForcedOutcome.WildPivotDoublePlay or ForcedOutcome.LateRelayToFirst)
         {
