@@ -124,7 +124,7 @@ class StopTests(unittest.TestCase):
         main = int(self.read("current.pid"))
         workers = [int(p) for p in self.read("current.workers").split()]
         self.addCleanup(lambda: [os.kill(p, signal.SIGKILL) for p in [main] + workers + self.claude_pids() if alive(p)])
-        self.assertEqual(len(workers), 2)
+        self.assertEqual(len(workers), 3)   # ワーカー2本とマージ係
 
         # 動いている間の二重起動は断られる（ワーカーだけが残っている場合も）
         again = self.start()
@@ -215,7 +215,7 @@ esac
         """差し戻されたら指摘を渡して1回だけやり直させ、通ればマージ工程へ進む（オーナー決定 2026-12-24）。"""
         calls = self.review_run("PASS")
         self.assertIn("1回だけやり直させる", self.summary())
-        self.assertIn("レビュー通過。マージ工程へ", self.summary())
+        self.assertIn("レビュー通過。マージ待ちへ", self.summary())
         self.assertIn("指摘: 境界を見ていない", self.fake_file("work-2.txt"))
         self.assertIn("PR #7", self.fake_file("work-2.txt"))
         self.assertEqual((self.fake_file("works").strip(), self.fake_file("reviews").strip()), ("2", "2"))
@@ -228,6 +228,92 @@ esac
         self.assertIn("差し戻し→needs-human", self.summary())
         self.assertIn("--add-label needs-human", calls)
         self.assertNotIn("pr merge", calls)
+
+    def queue_run(self, **env):
+        """2件を1本のワーカーで回す。レビューは必ず通り、マージは $FAKE/GO ができるまで main の CI を見る所で待つ。"""
+        script(os.path.join(self.tmp, "home", ".local", "bin", "gh"), r'''#!/bin/bash
+echo "gh $*" >> "$FAKE/calls.log"
+O="$FAKE/../origin.git"
+case "$1 $2" in
+  "issue list") case "$*" in *"--limit 1000"*) printf '1\tfirst\t0\n2\tsecond\t0\n' ;; esac ;;
+  "issue view") case "$*" in *"--json state"*) echo OPEN ;; esac ;;
+  "run list") case "$*" in *"--branch main"*) touch "$FAKE/merging"; while [ ! -f "$FAKE/GO" ]; do sleep 0.1; done ;; esac ;;
+  "pr list") n="${4#issue/}"; n="${n%-agent}"
+     case "$*" in
+       *"--state merged"*) cat "$FAKE/merged-$n" 2>/dev/null ;;
+       *) [ -f "$FAKE/merged-$n" ] || { git -C "$O" rev-parse -q --verify "refs/heads/$4" >/dev/null && echo $((n + 10)); } ;;
+     esac ;;
+  "pr view") case "$*" in *"--json state"*) [ -f "$FAKE/merged-$(($3 - 10))" ] && echo MERGED || echo OPEN ;; esac ;;
+  "pr merge") n=$(($3 - 10)); sha="$(git -C "$O" rev-parse "refs/heads/issue/$n-agent")"
+     git -C "$O" merge-base --is-ancestor main "$sha" && git -C "$O" update-ref refs/heads/main "$sha" && echo "$sha" > "$FAKE/merged-$n" ;;
+esac
+exit 0
+''')
+        script(os.path.join(self.fake, "claude"), r'''#!/bin/bash
+case "$*" in *--restricted*) echo 'VERDICT: PASS'; exit 0 ;; esac
+n="$(basename "$PWD")"; touch "$FAKE/started-$n"
+while [ -n "$HOLD_WORK" ] && [ ! -f "$FAKE/WORK" ]; do sleep 0.1; done
+echo "$n" > "$n.txt"; git add "$n.txt"; git commit -q -m "$n"; git push -q origin HEAD
+''')
+        self.assertEqual(self.start(ISSUE_WORKERS="1", MERGE_POLL="1", **env).returncode, 0)
+        self.wait_for("ワーカーの記録", lambda: len(self.read("current.workers").split()) == 2)
+        main, pids = int(self.read("current.pid")), [int(p) for p in self.read("current.workers").split()]
+        self.addCleanup(lambda: [os.kill(p, signal.SIGKILL) for p in [main] + pids if alive(p)])
+        return main, pids
+
+    def touched(self, name):
+        return os.path.exists(os.path.join(self.fake, name))
+
+    def touch(self, name):
+        open(os.path.join(self.fake, name), "w").close()
+
+    def queued(self):
+        run = sorted(d for d in os.listdir(self.path()) if d[0].isdigit())[-1]
+        return [f for f in os.listdir(self.path(run, "mergeq")) if f[0].isdigit()]
+
+    def test_next_issue_starts_while_a_merge_waits(self):
+        """マージが CI を待つ間にワーカーは次へ進み、STOP で止めても合格した分は入った順にマージして終わる。"""
+        main, _ = self.queue_run()
+        self.wait_for("1件目のマージ開始", lambda: self.touched("merging"))
+        self.wait_for("待つ間に2件目も列へ", lambda: len(self.queued()) == 2)
+        self.assertFalse(self.touched("merged-1"))
+        open(self.path("STOP"), "w").close()
+        self.touch("GO")
+        self.wait_for("終了", lambda: not alive(main))
+        out = self.summary()
+        self.assertLess(out.index("✅ #1"), out.index("✅ #2"))
+        # 2件目は1件目の入っていない main から始まったが、マージの前に載せ直されている
+        for n in (1, 2):
+            self.assertEqual(git(self.origin, "show", f"main:issue-{n}.txt"), f"issue-{n}")
+            self.assertFalse(os.path.exists(self.worktree(n)), out)
+        self.assertEqual(self.queued(), [])
+
+    def test_kill_keeps_the_work_waiting_to_be_merged(self):
+        """強制停止ではマージしない。マージの途中の1件も、列で待っていた1件も、作業を残して場所を書く。"""
+        main, pids = self.queue_run()
+        self.wait_for("2件とも列へ", lambda: self.touched("merging") and len(self.queued()) == 2)
+        os.kill(main, signal.SIGTERM)
+        self.touch("GO")   # gh の1手は終わりまで待つ作りなので、終わらせる
+        self.wait_for("本体の終了", lambda: not alive(main))
+        for p in pids:
+            self.assertFalse(alive(p), f"PID {p} が残っている")
+        self.assertNotIn("pr merge", self.fake_file("calls.log"))
+        out = self.summary()
+        self.assertIn("#1 停止の指示で中断した", out)
+        self.assertIn("#2 second — マージ待ちのまま終わった", out)
+        self.assertNotIn("#1 first — マージ待ちのまま終わった", out)
+        for n in (1, 2):
+            self.assertTrue(os.path.exists(os.path.join(self.worktree(n), f"issue-{n}.txt")))
+
+    def test_no_new_issue_starts_when_the_merger_is_gone(self):
+        """マージ係が落ちたら、マージできない PR を積み上げずに止まる。"""
+        main, pids = self.queue_run(HOLD_WORK="1")
+        self.wait_for("1件目の着手", lambda: self.touched("started-issue-1"))
+        os.kill(pids[-1], signal.SIGKILL)
+        self.touch("WORK")
+        self.wait_for("終了", lambda: not alive(main))
+        self.assertIn("マージ係が動いていない", self.summary())
+        self.assertFalse(self.touched("started-issue-2"))
 
     def test_work_is_kept_when_the_final_push_fails(self):
         """セッションが途中で終わり、退避の push もできないとき、worktree を消さない。"""
