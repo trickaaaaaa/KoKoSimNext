@@ -710,6 +710,35 @@ public sealed class TacticsTests
     }
 
     [Fact]
+    public void Captain_PresenceMultiplier_StaysOnField_WhenDefensivePositionChanges()
+    {
+        // issue #2527: 守備位置の入れ替えで実体の Position が変わっても、出場中なら在場の倍率のまま。
+        var captain = P(mental: 80);
+        captain = captain with { Leadership = 80 };
+        var state = new TeamState(TeamOf("A", captain: captain));
+        var onField = 1.0 + 64.0 * C.CaptainPresencePerPower;
+        var slot = 6; // TeamOf: captainはスロット6
+        var other = slot == 5 ? 4 : 5;
+        Assert.True(state.SwapDefensivePositions(slot, other));
+        Assert.Equal(onField, state.CaptainPresenceMultiplier(C), 9);
+    }
+
+    [Fact]
+    public void Captain_PresenceMultiplier_OnField_WhenBenchCaptainEntersAtOtherPosition()
+    {
+        // issue #2527: 控えの主将が別の守備位置の枠へ入っても在場の倍率になる。
+        var captain = P(mental: 80, pos: FieldPosition.LeftField);
+        captain = captain with { Leadership = 80 };
+        var starter = P(mental: 50, pos: FieldPosition.CenterField);
+        var team = TeamOf("A", bullpen: new[] { captain }) with { Captain = captain };
+        var state = new TeamState(team);
+        var benched = 1.0 + 64.0 * C.CaptainPresencePerPower * C.CaptainBenchFactor;
+        Assert.Equal(benched, state.CaptainPresenceMultiplier(C), 9);
+        Assert.True(state.SubstituteForTest(6, captain));
+        Assert.Equal(1.0 + 64.0 * C.CaptainPresencePerPower, state.CaptainPresenceMultiplier(C), 9);
+    }
+
+    [Fact]
     public void CaptainMessenger_ExceedsNormalCap()
     {
         // issue #860 B: 伝令役が主将なら通常上限(MessengerFactorMax=1.4)を超えて効く。
