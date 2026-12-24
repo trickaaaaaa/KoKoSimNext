@@ -182,5 +182,56 @@ public sealed class LeagueCrossTableTests
         var ranks = field.Where(s => s.Id != me.Id).Select((s, i) => (s.Id, i + 1)).ToDictionary(t => t.Id, t => t.Item2);
         var r = TournamentPreviewBuilder.BuildRosterFor(me, field, berths: 2, stage: PreviewStage.SummerPrefecture, springRanks: ranks);
         Assert.Equal("ノーシード", r.SeedLabel);
+
+        // 対照: 同じ field で自校が春に優勝（順位0）していれば、春の順位が効いて「第1シード」になる
+        var won = field.Where(s => s.Id != me.Id).Select((s, i) => (s.Id, i + 1)).ToDictionary(t => t.Id, t => t.Item2);
+        won[me.Id] = 0;
+        var r2 = TournamentPreviewBuilder.BuildRosterFor(me, field, berths: 2, stage: PreviewStage.SummerPrefecture, springRanks: won);
+        Assert.Equal("第1シード", r2.SeedLabel);
+    }
+
+    // ---- 地区大会のシード欄（1位校のシードがある地区だけ・issue #2549） ----
+
+    private static RegionalDrawPlan PlanOf(List<School> field, int prefCount, RegionalDrawRule rule, string? host)
+    {
+        // 校 i は県 (i % prefCount)・その県の中で (i / prefCount)+1 位
+        var seeds = field.Select((s, i) => (s, i)).ToDictionary(t => t.s.Id, t => new RegionalSeed($"p{t.i % prefCount}", t.i / prefCount + 1));
+        return new RegionalDrawPlan(rule, seeds, host);
+    }
+
+    [Fact]
+    public void RegionalSeedLabels_ChampionsSeeded_OnlyTheFirstPlacedSchoolsGetASeed()
+    {
+        var field = Field();   // 24校＝不戦勝8枠・1位校3校（強さ順 1,2,3 番目＝Id 1,2,3）
+        var labels = TournamentPreviewBuilder.RegionalSeedLabels(
+            PlanOf(field, 3, new RegionalDrawRule { ChampionsSeeded = true }, null), field);
+        Assert.Equal(new[] { 1, 2, 3 }, labels.Keys.OrderBy(k => k));
+        Assert.Equal("第1シード", labels[1]);
+        Assert.Equal("第3シード", labels[3]);
+    }
+
+    [Fact]
+    public void RegionalSeedLabels_HostChampionSeeded_OnlyTheHostChampion()
+    {
+        var field = Field();
+        var labels = TournamentPreviewBuilder.RegionalSeedLabels(
+            PlanOf(field, 3, new RegionalDrawRule { HostChampionSeeded = true }, "p1"), field);
+        Assert.Single(labels);
+        Assert.Equal("第1シード", labels[2]);   // p1 の1位校＝Id 2
+    }
+
+    [Fact]
+    public void RegionalSeedLabels_Empty_WhenNoSeedRuleOrNoByeOrNotDecidedByRule()
+    {
+        var field = Field();
+        // 決まりが無い地区
+        Assert.Empty(TournamentPreviewBuilder.RegionalSeedLabels(PlanOf(field, 3, RegionalDrawRule.Default, null), field));
+        // 不戦勝の枠が無い（16校）
+        var sixteen = field.Take(16).ToList();
+        Assert.Empty(TournamentPreviewBuilder.RegionalSeedLabels(
+            PlanOf(sixteen, 4, new RegionalDrawRule { ChampionsSeeded = true }, null), sixteen));
+        // 1位校（12校）が不戦勝の枠（8）より多い＝誰が不戦勝になるかは抽選まで決まらない
+        Assert.Empty(TournamentPreviewBuilder.RegionalSeedLabels(
+            PlanOf(field, 12, new RegionalDrawRule { ChampionsSeeded = true }, null), field));
     }
 }

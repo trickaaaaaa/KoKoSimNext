@@ -376,6 +376,30 @@ public static class TournamentPreviewBuilder
     }
 
     /// <summary>
+    /// 地区大会（秋の地区・春の地区）のシード欄（issue #2549・オーナー決定）。1位校のシードがある地区だけ、
+    /// 不戦勝で準々決勝などから出る1位校に「第Nシード」と書く（N は強さ順の序列でのシード校の中の順）。
+    /// それ以外の学校・シードの無い地区・不戦勝の枠が無い大会・1位校が不戦勝の枠より多くて誰が不戦勝になるか抽選まで決まらない地区は
+    /// 空（校IDが載らない）。抽選の不戦勝の選び方（<c>RegionalDraw.ByeCandidates</c>）と同じ決まりを読む。
+    /// </summary>
+    public static IReadOnlyDictionary<int, string> RegionalSeedLabels(RegionalDrawPlan plan, IReadOnlyList<School> entrants)
+    {
+        var labels = new Dictionary<int, string>();
+        var n = entrants.Count;
+        var byes = TournamentEngine.NextPowerOfTwo(n) - n;
+        if (n <= 2 || byes <= 0) return labels;
+        var rule = plan.Rule;
+        if (!rule.ChampionsSeeded && !(rule.HostChampionSeeded && plan.HostPref is not null)) return labels;
+
+        bool IsSeeded(School s) => plan.Seeds.TryGetValue(s.Id, out var v) && v.Rank == 1
+            && (rule.ChampionsSeeded || v.Pref == plan.HostPref);
+        var ranked = SeedRanking.Order(entrants, null);
+        var seeded = ranked.Where(IsSeeded).ToList();
+        if (seeded.Count == 0 || seeded.Count > byes) return labels;
+        for (var i = 0; i < seeded.Count; i++) labels[seeded[i].Id] = $"第{i + 1}シード";
+        return labels;
+    }
+
+    /// <summary>
     /// 格付けの呼び名（◎○▲）。リーグ戦には優勝が無いので ◎ は「本命」（issue #783）。
     /// </summary>
     public static string MarkLabel(ContenderMark mark, PreviewStage stage) => mark switch
