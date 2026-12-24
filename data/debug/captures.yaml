@@ -2993,16 +2993,16 @@ captures:
     scenario: of-grounder-runner-lf-lab
     manager: home
     view: rig
-    shots: [start+0.03, start+0.2, start+0.5, start+1.0]
+    shots: [start, catch-1.2, catch-0.6, catch]
   - id: infield-through-cf-2452
     name: "内野を抜けて中堅へ転がる安打の頭（issue #2452）"
     scenario: of-grounder-runner-cf-lab
     manager: home
     view: rig
-    shots: [start+0.03, start+0.2, start+0.5, start+1.0]
+    shots: [start, catch-1.2, catch-0.6, catch]
   - id: infield-through-rf-2452
     name: "内野を抜けて右翼へ転がる安打の頭（issue #2452）"
     scenario: of-grounder-runner-rf-lab
     manager: home
     view: rig
-    shots: [start+0.03, start+0.2, start+0.5, start+1.0]
+    shots: [start, catch-1.2, catch-0.6, catch]
