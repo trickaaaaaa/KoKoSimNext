@@ -144,6 +144,38 @@ public sealed class TournamentNewspaperTests
     }
 
     [Fact]
+    public void SemiAndFinalUpsets_AreKept_EvenWhenManyEarlierUpsets()
+    {
+        var weak = S(1, "弱高", 45);
+        var strong = S(2, "強高", 72);
+        var reports = new List<BackgroundGameReport>();
+        for (var i = 0; i < 6; i++) reports.Add(R(4, weak, strong, G(4, 3)));
+        reports.Add(R(2, weak, strong, G(4, 3)));
+        reports.Add(R(1, weak, strong, G(4, 3)));
+
+        var lines = TournamentNewspaper.Compose(reports, None);
+
+        Assert.Contains(lines, l => l.Text.StartsWith("決勝") && l.Text.Contains("弱高が優勝"));
+        Assert.Contains(lines, l => l.Text.StartsWith("準決勝") && l.Text.Contains("弱高が決勝へ"));
+        Assert.Equal(2 + TournamentNewspaper.MaxExtraLines, lines.Count);
+    }
+
+    [Fact]
+    public void RunnerHook_ReceivesGamesResolvedInConstructor_WhenManagerHasFirstRoundBye()
+    {
+        var schools = Enumerable.Range(0, 6)
+            .Select(i => S(100 + i, $"架空{i}", i == 0 ? 90 : 40 + i * 3)).ToList();
+        var bg = new BackgroundMatchResolver(new NationRosters(new AiRosterDeps()), new GameContext(), yearIndex: 1);
+        var runner = new TournamentRunner(schools, schools[0], new NationCoefficients(), new Xoshiro256Random(7),
+            new TournamentSchedule(), "テスト大会", playerResolver: null, backgroundResolver: bg);
+        var reports = new List<BackgroundGameReport>();
+        runner.OnBackgroundGame = reports.Add;
+
+        Assert.NotEmpty(reports);
+        Assert.Contains(reports, r => r.RoundsRemaining == 3);
+    }
+
+    [Fact]
     public void RunnerHook_ReportsEveryBackgroundGame_WithoutChangingTheOutcome()
     {
         List<School> Field() => Enumerable.Range(0, 8)

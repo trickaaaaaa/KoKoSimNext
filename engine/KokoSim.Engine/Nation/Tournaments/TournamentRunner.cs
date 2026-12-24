@@ -408,7 +408,27 @@ public sealed class TournamentRunner : ITournamentRunner
     /// 裏試合を1つ記録するたびに呼ぶ読み取り専用の観測口（地方大会新聞・issue #1485）。乱数にも状態にも触れない＝
     /// 決定論不変。ブラケットの残り消化が背景スレッドで走るので、受け側はスレッド安全にすること。
     /// </summary>
-    public Action<BackgroundGameReport>? OnBackgroundGame { get; set; }
+    public Action<BackgroundGameReport>? OnBackgroundGame
+    {
+        get => _onBackgroundGame;
+        set
+        {
+            _onBackgroundGame = value;
+            // コンストラクタ中（自校が不戦勝の1回戦など）に消化された裏試合は、観測口がまだ無く取りこぼす（issue #2547）。
+            // 取りこぼした分は口がつながった時点で順に渡す。
+            if (value is not null && _earlyReports is { } early)
+            {
+                _earlyReports = null;
+                foreach (var r in early) value(r);
+            }
+        }
+    }
+
+    private Action<BackgroundGameReport>? _onBackgroundGame;
+    // コンストラクタ中だけ溜める（口が付いた時点で空にして以後は溜めない）。
+    private List<BackgroundGameReport>? _earlyReports = new();
+    private bool _constructing = true;
+    private readonly object _earlyGate = new();
 
     public TournamentRunner(
         IReadOnlyList<School> entrants,
@@ -516,6 +536,7 @@ public sealed class TournamentRunner : ITournamentRunner
         _roundEntrants[0] = (School?[])_current.Clone();   // 初期シード配置は確定済み＝樹形図の起点。
 
         AdvanceUntilPlayerMatch();
+        _constructing = false;
     }
 
     // ===== セーブ往復（issue #565） =====
@@ -1299,7 +1320,9 @@ public sealed class TournamentRunner : ITournamentRunner
                 var g = _backgroundResolver.Resolve(a, b, _rng.Fork(BackgroundStream(streamRounds, streamSlot, attempt)), context);
                 RecordOutings(g, a, b, matchDay);
                 _onBackgroundMatch?.Invoke(a.Id, b.Id, g);   // 全国成績への畳み込みは**記録時**（上のコメント参照）。
-                OnBackgroundGame?.Invoke(new BackgroundGameReport(contextRounds, streamRounds == ThirdPlaceStreamRounds, a, b, g));
+                var report = new BackgroundGameReport(contextRounds, streamRounds == ThirdPlaceStreamRounds, a, b, g);
+                if (_onBackgroundGame is not null) _onBackgroundGame(report);
+                else if (_constructing) { lock (_earlyGate) _earlyReports?.Add(report); }
                 return g;
             });
             var winner = awayWon ? a : b;
