@@ -1050,9 +1050,9 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .hm-count__u { font-size: 14px; color: var(--hm-tx-2); padding-top: 3px; }
 .hm-root .hm-inj-scroll { max-height: 160px; flex-shrink: 1; margin-bottom: 12px; }
 .hm-root .hm-inj { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; border-top-width: 1px; border-top-color: var(--hm-line); }
-.hm-root .hm-inj__no { width: 28px; flex-shrink: 0; font-size: 14px; color: var(--hm-tx-3); -unity-text-align: middle-right; }
-.hm-root .hm-inj__n { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 14px; color: var(--hm-tx-1); margin-left: 10px; overflow: hidden; }
-.hm-root .hm-inj__st { width: 164px; flex-shrink: 0; font-size: 14px; color: var(--hm-tx-2); }
+.hm-root .hm-inj__no { width: 22px; flex-shrink: 0; font-size: 14px; color: var(--hm-tx-3); -unity-text-align: middle-right; }
+.hm-root .hm-inj__n { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 14px; color: var(--hm-tx-1); margin-left: 6px; overflow: hidden; }
+.hm-root .hm-inj__st { width: 158px; flex-shrink: 0; font-size: 14px; color: var(--hm-tx-2); }
 .hm-root .hm-inj__st--severe { color: var(--color-warn); }
 .hm-root .hm-inj__bk { width: 64px; flex-shrink: 0; font-size: 14px; color: var(--hm-tx-2); -unity-text-align: middle-right; }
 
