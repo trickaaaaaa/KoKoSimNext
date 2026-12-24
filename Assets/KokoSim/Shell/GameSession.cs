@@ -1532,7 +1532,7 @@ namespace KokoSim.Unity.Shell
             // 相手校の通算も同じ意味＝両校のHUDに出る「通算」が同じ範囲を指す。
             if (PracticeOpponent is { } practiceOpponent)
                 NationService.TournamentStats.FoldSchool(
-                    practiceOpponent.Id, result, schoolIsAway: !managerIsAway);
+                    practiceOpponent.Id, result, schoolIsAway: !managerIsAway, isOfficial: false);
             ApplyMatchGrowth(result, managerIsAway, official: false);
             ApplyPracticeGrasp(result, managerIsAway);
             ApplyMatchCondition(result, managerIsAway);

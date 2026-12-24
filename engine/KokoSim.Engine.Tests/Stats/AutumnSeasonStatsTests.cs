@@ -142,6 +142,20 @@ public sealed class AutumnSeasonStatsTests
     }
 
     [Fact]
+    public void Nation_PracticeMatch_FoldsOnlyIntoCareer()
+    {
+        var nation = new NationTournamentStats();
+        var lookup = new SchoolStatsLookup(ManagerSchoolId, new PlayerStatStore(), nation);
+
+        nation.StartTournament(TournamentKind.Autumn, Year);
+        nation.FoldSchool(OpponentSchoolId, Game(1), schoolIsAway: true);
+        nation.FoldSchool(OpponentSchoolId, Game(4), schoolIsAway: true, isOfficial: false);
+
+        Assert.Equal(1, lookup.AutumnSeasonBook(OpponentSchoolId)!.Get(PlayerId)!.Batting.Hits);
+        Assert.Equal(1, lookup.CurrentTournament(OpponentSchoolId, PlayerId)!.Batting.Hits);
+    }
+
+    [Fact]
     public void Nation_AddsTheOtherPrefecturesQualifierPath()
     {
         var nation = new NationTournamentStats();

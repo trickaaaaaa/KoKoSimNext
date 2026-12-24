@@ -406,15 +406,17 @@ public sealed class NationTournamentStats
     /// 1試合の<b>片側だけ</b>を畳み込む（issue #634）。自校戦・練習試合の相手校側が入口で、
     /// 自校のボックススコアは自校ストア（<see cref="PlayerStatStore"/>）が持つため全国側へは積まない。
     /// </summary>
-    public void FoldSchool(int schoolId, GameResult result, bool schoolIsAway)
+    public void FoldSchool(int schoolId, GameResult result, bool schoolIsAway, bool isOfficial = true)
     {
-        lock (_gate) Fold(schoolId, result, schoolIsAway);
+        lock (_gate) Fold(schoolId, result, schoolIsAway, isOfficial);
     }
 
-    private void Fold(int schoolId, GameResult result, bool schoolIsAway)
+    private void Fold(int schoolId, GameResult result, bool schoolIsAway, bool isOfficial = true)
     {
-        BookFor(_bySchool, schoolId).FoldGame(result, schoolIsAway);
         BookFor(_careerBySchool, schoolId).FoldGame(result, schoolIsAway);
+        // 練習試合（isOfficial=false）は通算だけ。今大会・この秋には積まない（issue #2554）
+        if (!isOfficial) return;
+        BookFor(_bySchool, schoolId).FoldGame(result, schoolIsAway);
         if (_autumnSeasonYear != 0) BookFor(_autumnSeasonBySchool, schoolId).FoldGame(result, schoolIsAway);
     }
 }
