@@ -140,7 +140,7 @@ namespace KokoSim.Unity.Shell
             GameClock.Restore(s);
             RosterService.Restore(s);
             // 読み直しごとに今週の調子の波を引き直す（issue #1855）。GameSeed.Restore が塩を引いた後・部員を据えた後。
-            if (GameSeed.RerollOnLoad) RosterService.RerollWeeklyCondition();
+            RosterService.RerollWeeklyCondition();
             ProspectService.Restore(s);   // ロスターの後（合流済み学年は実体をロスター側だけが持つ）
             ScoutService.Restore(s);
             ManagerService.Restore(s);
@@ -198,22 +198,21 @@ namespace KokoSim.Unity.Shell
         /// プレイヤーが決めた同定を据え、初回のロスター生成を「1年生10人だけ」に切り替える。
         /// 新規ゲーム設定画面の「この高校ではじめる」がここだけを通る＝開始手順を2箇所に書かない。
         /// </summary>
-        public static void StartNewSchool(string schoolName, int prefectureId, int? districtId, bool rerollOnLoad = true,
+        public static void StartNewSchool(string schoolName, int prefectureId, int? districtId,
             StartStrength startStrength = StartStrength.Weak)
-            => StartNewSchoolCore(schoolName, prefectureId, districtId, null, rerollOnLoad, startStrength);
+            => StartNewSchoolCore(schoolName, prefectureId, districtId, null, startStrength);
 
 #if KOKOSIM_BENCHMARK || KOKOSIM_DEBUG || UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>母種を固定して新設校を始める（ベンチマークモード・issue #1314）。ロスター生成が母種を読む前に据える。</summary>
         public static void StartNewSchool(string schoolName, int prefectureId, int? districtId, ulong masterSeed,
             StartStrength startStrength = StartStrength.Weak)
-            => StartNewSchoolCore(schoolName, prefectureId, districtId, masterSeed, true, startStrength);
+            => StartNewSchoolCore(schoolName, prefectureId, districtId, masterSeed, startStrength);
 #endif
 
-        private static void StartNewSchoolCore(string schoolName, int prefectureId, int? districtId, ulong? masterSeed, bool rerollOnLoad,
+        private static void StartNewSchoolCore(string schoolName, int prefectureId, int? districtId, ulong? masterSeed,
             StartStrength startStrength)
         {
             ResetForNewGame();
-            GameSeed.SetRerollOnLoad(rerollOnLoad);   // そのセーブの間は固定（issue #1855）
 #if KOKOSIM_BENCHMARK || KOKOSIM_DEBUG || UNITY_EDITOR || DEVELOPMENT_BUILD
             if (masterSeed is { } seed) GameSeed.Reset(seed);
 #endif
