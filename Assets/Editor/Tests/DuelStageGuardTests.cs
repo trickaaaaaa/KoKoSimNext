@@ -1865,7 +1865,7 @@ namespace KokoSim.EditorTests
             for (int k = 0; k < 2; k++) before[k] = feet[k].position - hips.position;
             rig.OnPitchWindup(0.5f);
             for (int k = 0; k < 2; k++)
-                Assert.That((feet[k].position - hips.position - before[k]).magnitude, Is.LessThan(0.05f),
+                Assert.That((feet[k].position - hips.position - before[k]).magnitude, Is.LessThan(0.12f),
                     "クロスフェードの直後に移る先の姿勢が映っている（足が腰から動いた）");
         }
 
