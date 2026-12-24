@@ -7,13 +7,14 @@ namespace KokoSim.Unity.Tournament
 {
     /// <summary>
     /// 【開発用・エディタ限定】<see cref="TournamentPamphletHtml"/> の検査（issue #645 の完了条件「純関数にテスト1本以上」）。
-    /// Unity 側にはテスト基盤が無いので、FlowCheck 系と同じく MCP の execute_code から
-    /// <c>TournamentPamphletHtmlCheck.Run()</c> を呼び、返る文字列の PASS/FAIL で判定する。
+    /// EditMode テスト <c>TournamentPamphletHtmlCheckTests</c> が毎回 <c>Run(false)</c> を呼び、
+    /// 返る文字列が「ALL PASS」で始まることを確かめる（issue #2563）。手元で目視したいときは
+    /// <c>Run()</c>（既定 true）で out/ に HTML を書き出せる。
     /// 固定のビューモデルから、各セクション見出し・自校強調・エスケープ・file URL を確かめる。
     /// </summary>
     public static class TournamentPamphletHtmlCheck
     {
-        public static string Run()
+        public static string Run(bool writeFiles = true)
         {
             var log = new StringBuilder();
             var fail = 0;
@@ -112,7 +113,7 @@ namespace KokoSim.Unity.Tournament
             Check(TournamentPreviewState.ManagerFirst(new List<TournamentPamphletHtml.School>(noOwn)).SequenceEqual(noOwn),
                 "自校が出場しない大会は並びが変わらない");
 
-            RunLeague(Check);
+            RunLeague(Check, writeFiles);
 
             log.Insert(0, fail == 0 ? "ALL PASS\n" : "FAILED " + fail + "\n");
             return log.ToString();
@@ -123,7 +124,7 @@ namespace KokoSim.Unity.Tournament
         /// 実際に回し、1節消化（途中）と全節消化（終了）の2時点で書き出して確かめる。書き出した HTML は
         /// out/pamphlet-league-{mid,end}.html に残す（ブラウザでの目視用）。
         /// </summary>
-        private static void RunLeague(System.Action<bool, string> check)
+        private static void RunLeague(System.Action<bool, string> check, bool writeFiles)
         {
             var field = new List<KokoSim.Engine.Nation.School>();
             field.Add(new KokoSim.Engine.Nation.School { Id = 1, Name = "自校高", PrefectureId = 0, Strength = 60 });
@@ -190,8 +191,11 @@ namespace KokoSim.Unity.Tournament
                 var html = TournamentPamphletHtml.RenderLeague(view, tables, schools);
                 check(html.Contains("<ol class=\"idx-schools\">\n<li class=\"own\"><a href=\"#s-0\">")
                       && html.Contains("class=\"school own\" id=\"s-0\""), tag + ": 索引・登録メンバーの先頭が自校");
-                System.IO.Directory.CreateDirectory("out");
-                System.IO.File.WriteAllText("out/pamphlet-league-" + tag + ".html", html, new UTF8Encoding(false));
+                if (writeFiles)
+                {
+                    System.IO.Directory.CreateDirectory("out");
+                    System.IO.File.WriteAllText("out/pamphlet-league-" + tag + ".html", html, new UTF8Encoding(false));
+                }
 
                 check(Count(html, "<div class=\"blk") == views.Count, tag + ": 全ブロックの星取表がある（" + views.Count + "）");
                 check(html.IndexOf("<div class=\"blk own\">") == html.IndexOf("<div class=\"blk"), tag + ": 自校ブロックが先頭");
