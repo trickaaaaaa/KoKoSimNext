@@ -3996,7 +3996,7 @@ screens:
       - wait: 5
       - show: PracticeMatch
       - wait: 5
-      - read: pm-detail
+      - read: pm-detail-name
       - read: pm-request
       - shot: 02-after-roundtrip
 
@@ -4007,7 +4007,9 @@ screens:
       - call: EventService.Clear()
       - show: PracticeMatch
       - wait: 5
+      - read: pm-count
       - click: .pm-row[0]
+      - read: pm-detail-name
       - wait: 5
       - click: pm-request
       - wait: 5
