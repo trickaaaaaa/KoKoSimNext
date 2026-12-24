@@ -3607,6 +3607,18 @@ namespace KokoSim.Unity.Match
             return (_trail.Count, gap);
         }
 
+        /// <summary>【撮影ハーネス用】守備9人の「足の運びの向きと進行方向の角度差」[度]（走っていない人は -）。issue #2591。</summary>
+        public string FielderGaitDiagForCapture()
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (FieldPosition p in System.Enum.GetValues(typeof(FieldPosition)))
+            {
+                float e = FielderGaitErrForTest(p);
+                if (e >= 0f) sb.Append(p).Append('=').Append(e.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)).Append(' ');
+            }
+            return sb.Length == 0 ? "-" : sb.ToString().TrimEnd();
+        }
+
         /// <summary>EditMode テスト用（issue #2591）: 走っている間の「足の運びの向きと進行方向の角度差」[度]（走っていなければ負）。</summary>
         internal float FielderGaitErrForTest(FieldPosition pos)
         {
