@@ -1312,7 +1312,8 @@ public static class GameEngine
                     : buntSign switch
                     {
                         OffensiveSign.SafetyBunt when session.Strikes < 2 => PitchBattingOverride.SafetyBunt,
-                        OffensiveSign.SacrificeBunt when session.Strikes < 2 => PitchBattingOverride.Bunt,
+                        // 送りバントは走者がいるあいだだけ（盗塁死などで塁が空いたら普通に打つ・issue #2511）。
+                        OffensiveSign.SacrificeBunt when session.Strikes < 2 && bases.RunnerCount > 0 => PitchBattingOverride.Bunt,
                         _ => null,
                     };
                 Tactics.PitchDirective? pitchOverride = null;
