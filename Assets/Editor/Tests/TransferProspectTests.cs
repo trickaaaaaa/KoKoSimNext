@@ -79,5 +79,18 @@ namespace KokoSim.EditorTests
             var expected = new KokoSim.Engine.Core.Xoshiro256Random(GameSeed.Master ^ (0x5535_0000UL ^ (ulong)year)).NextUInt64();
             Assert.AreEqual(expected, RosterService.YearRng(year).NextUInt64(), "転任していない進行の乱数列が変わった");
         }
+
+        [Test]
+        public void ProspectsShownAfterTransfer_JoinInApril()
+        {
+            SetWeek(46);
+            var next = GameClock.YearIndex + 1;
+            Transfer();
+            var shown = ProspectService.Current.Players.Select(p => p.Id).ToList();
+            Assert.IsNotEmpty(shown);
+            RosterService.AdvanceYear(next);
+            var joined = RosterService.Roster.Where(p => p.Grade == 1).Select(p => p.Id).ToList();
+            CollectionAssert.AreEquivalent(shown, joined, "3月に見せた予定者がそのまま入部していない");
+        }
     }
 }
