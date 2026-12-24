@@ -153,13 +153,9 @@ namespace KokoSim.Unity.Shell
             var lv = System.Math.Clamp(level, 0, def.MaxLevel);
             var current = System.Math.Clamp(Contracts.LevelOf(contractId), 0, def.MaxLevel);
             var total = ContractEffects.AnnualCost - def.Tiers[current].AnnualCost + def.Tiers[lv].AnnualCost;
-            return CanAffordContractTotal(total);
-        }
-
-        /// <summary>年契約の年額の合計[万円]が払えるか（判定は <see cref="CareerEngine.ContractsAffordable"/> の1箇所）。</summary>
-        public static bool CanAffordContractTotal(double totalContractCost)
-            => CareerEngine.ContractsAffordable(Manager.Funds, Manager.Trust, Manager.Fame, totalContractCost, CareerCoeff,
+            return CareerEngine.ContractsAffordable(Manager.Funds, Manager.Trust, Manager.Fame, total, CareerCoeff,
                 GameSession.Current.CampSkips, GameSession.Current.CampCosts);
+        }
 
         /// <summary>
         /// 発火した節目イベントと実測の差分を取り出して<b>空にする</b>（issue #612）。

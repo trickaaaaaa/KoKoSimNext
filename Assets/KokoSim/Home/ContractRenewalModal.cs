@@ -101,9 +101,7 @@ namespace KokoSim.Unity.Home
             foreach (var o in card.Options)
             {
                 var level = o.Level;
-                var choice = UiComponents.TierChoice(o.Label, o.Cost, o.Effect, o.Selected, () => OnSelect(level));
-                choice.SetEnabled(o.Selectable);   // 払えない段は選べない（issue #2482）
-                _body.Add(choice);
+                _body.Add(UiComponents.TierChoice(o.Label, o.Cost, o.Effect, o.Selected, () => OnSelect(level)));
             }
         }
 
