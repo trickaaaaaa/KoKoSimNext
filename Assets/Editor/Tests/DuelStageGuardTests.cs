@@ -2181,5 +2181,87 @@ namespace KokoSim.EditorTests
             Assert.That(fading, Is.True, "見逃しの据え置き明けのクロスフェードが起きなかった");
             Assert.That(exitTime, Is.GreaterThan(0.3f), $"退場側がクリップ {exitTime:F3}s（0秒の姿勢）から始まっている");
         }
+
+        // ---- 左打者は右打者の鏡写し（DuelBatterPose の mirrored。issue #2596） ----
+
+        /// <summary>
+        /// 同じ骨の姿勢・同じクリップ時刻で、鏡映親の下で mirrored:true の補正を掛けた骨の位置が、
+        /// 鏡映なしで mirrored:false の補正を掛けた骨の位置と（体のローカル座標で）一致すること。
+        /// 胴・肘のポール・前腕のひねり・手首のひねりと横振りは固定の角度で回すので、鏡像の空間で符号を
+        /// 裏返さないと左打者だけ逆へ回る（構えで肘が約42°・接触で胴が約16°ずれていた）。
+        /// 時刻 0.30=構え（肘・手首）／1.17=接触（胴が全開）。
+        /// </summary>
+        [TestCase(0.30f, TestName = "LeftBatter_IsMirrorOfRight_Stance")]
+        [TestCase(1.17f, TestName = "LeftBatter_IsMirrorOfRight_Contact")]
+        public void LeftBatter_IsMirrorOfRight(float clipTime)
+        {
+            var animator = Rig.ActorAnimatorForCapture(0);
+            Assert.That(animator, Is.Not.Null, "打者が組めていない");
+            var body = animator.transform;
+            var all = body.GetComponentsInChildren<Transform>(true);
+            var savedPos = new Vector3[all.Length];
+            var savedRot = new Quaternion[all.Length];
+            for (int i = 0; i < all.Length; i++) { savedPos[i] = all[i].localPosition; savedRot[i] = all[i].localRotation; }
+            var oldParent = body.parent;
+            var oldLocalPos = body.localPosition;
+            var oldLocalRot = body.localRotation;
+            var oldScale = body.localScale;
+            Vector3 aimLocal = new Vector3(0f, 1.2f, 3f);
+            var cal = DuelCalibration.Default;
+            var bones = new[]
+            {
+                HumanBodyBones.Hips, HumanBodyBones.Chest, HumanBodyBones.Head,
+                HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal,
+                HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal,
+                HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
+            };
+            Vector3[] Measure()
+            {
+                var r = new Vector3[bones.Length];
+                for (int i = 0; i < bones.Length; i++)
+                {
+                    var b = animator.GetBoneTransform(bones[i]);
+                    r[i] = b == null ? Vector3.zero : body.InverseTransformPoint(b.position);
+                }
+                return r;
+            }
+            void Restore()
+            {
+                for (int i = 0; i < all.Length; i++) { all[i].localPosition = savedPos[i]; all[i].localRotation = savedRot[i]; }
+            }
+
+            GameObject mirror = null;
+            try
+            {
+                DuelBatterPose.Apply(animator, cal, clipTime, body.TransformPoint(aimLocal), 1f, 1f, false);
+                var right = Measure();
+                Restore();
+
+                // 鏡映親（x=0面・無回転・scale.x=-1）の下へ、同じ向きのまま入れる
+                mirror = new GameObject("MirrorTest");
+                mirror.transform.localScale = new Vector3(-1f, 1f, 1f);
+                var worldRot = body.rotation;
+                body.SetParent(mirror.transform, false);
+                body.localPosition = new Vector3(-body.position.x, body.position.y, body.position.z) * 0f;
+                body.localRotation = worldRot;
+                body.localScale = oldScale;
+                Restore();
+                DuelBatterPose.Apply(animator, cal, clipTime, body.TransformPoint(aimLocal), 1f, 1f, true);
+                var left = Measure();
+
+                for (int i = 0; i < bones.Length; i++)
+                    Assert.That(Vector3.Distance(right[i], left[i]), Is.LessThan(0.01f),
+                        $"{bones[i]} が右打者の鏡写しでない（体のローカルで {Vector3.Distance(right[i], left[i]) * 100f:F1}cm ずれ・t={clipTime}）");
+            }
+            finally
+            {
+                body.SetParent(oldParent, false);
+                body.localPosition = oldLocalPos;
+                body.localRotation = oldLocalRot;
+                body.localScale = oldScale;
+                Restore();
+                if (mirror != null) Object.DestroyImmediate(mirror);
+            }
+        }
     }
 }

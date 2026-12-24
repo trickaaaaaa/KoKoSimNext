@@ -16,8 +16,11 @@ namespace KokoSim.Unity.Match
     /// 掟: クリップ内部の緩急は触らない（姿勢だけ差し替える）。バットの整列（AlignBat）は
     /// **この補正の後**に行う＝握りを詰めた後の手からバット軸を採る。
     ///
-    /// 収録は右打者（踏み込み＝左足・上の手＝右手）。補正は収録（右打者）の左右のまま掛ける＝<see cref="Apply"/> に
-    /// 左右の引数は無い。左打者は呼び出し側（<see cref="DuelStageRig"/>）がミラー親で鏡像にして見せる。
+    /// 収録は右打者（踏み込み＝左足・上の手＝右手）。左打者は呼び出し側（<see cref="DuelStageRig"/>）が
+    /// ミラー親で鏡像にして見せる。固定の角度で回す補正（胴・膝・肘のポール・前腕のひねり・手首のひねりと横振り）は
+    /// ワールド空間の回転なので、鏡像の空間では符号を裏返さないと右打者の鏡写しにならない
+    /// ＝<see cref="Apply"/> の mirrored で裏返す（issue #1660 #2596）。点や手の位置で決まる補正（視線・握りの寄せ・手首の曲げ・指）は
+    /// 幾何で決まるのでそのまま。
     /// </summary>
     public static class DuelBatterPose
     {
@@ -35,9 +38,9 @@ namespace KokoSim.Unity.Match
             FixKnee(anim, cal, clipTime, kneeWeight, mirrored);
             // 胴は頭・握りより先。背骨を回すと腕も頭も一緒に運ばれるので、後の2つが
             // 「回した後の体」を基準に当たり直す必要がある（逆順だと視線と握りが胴のぶんずれる）
-            FixTorso(anim, cal, clipTime);
+            FixTorso(anim, cal, clipTime, mirrored);
             FixHead(anim, cal, clipTime, aimPoint);
-            FixGrip(anim, cal, clipTime, gripWeight);
+            FixGrip(anim, cal, clipTime, gripWeight, mirrored);
         }
 
         // ---------------------------------------------------------------- 部品
@@ -73,8 +76,9 @@ namespace KokoSim.Unity.Match
 
         // ---------------------------------------------------------------- 握り
 
-        private static void FixGrip(Animator anim, in DuelCalibration cal, float t, float weight)
+        private static void FixGrip(Animator anim, in DuelCalibration cal, float t, float weight, bool mirrored)
         {
+            float sg = mirrored ? -1f : 1f;   // 固定角の回転の符号（鏡映親の下）
             float w = (1f - Ramp(t, cal.GripEndSec - 0.15f, cal.GripEndSec)) * Mathf.Clamp01(weight);
             if (w <= 0f) return;
             var lu = B(anim, HumanBodyBones.LeftUpperArm);
@@ -131,17 +135,17 @@ namespace KokoSim.Unity.Match
             float gr = Mathf.Lerp(cal.GripReachGuardTop, cal.GripReachGuardSwingTop, sw);
             Vector3 tl = ClampReach(lu, ll, lh, a, Vector3.Lerp(a, anchor + u * half, w), gl);
             Vector3 tr = ClampReach(ru, rl, rh, b, Vector3.Lerp(b, anchor - u * half, w), gr);
-            TwoBoneIk(lu, ll, lh, tl, cal.GripElbowPoleDeg * w);
-            TwoBoneIk(ru, rl, rh, tr, cal.GripElbowPoleDegTop * w);
+            TwoBoneIk(lu, ll, lh, tl, cal.GripElbowPoleDeg * w * sg);
+            TwoBoneIk(ru, rl, rh, tr, cal.GripElbowPoleDegTop * w * sg);
             // 前腕のひねりはIKの後・手首の前。肘→手首軸まわりなので手首の位置＝握り＝バット軸は動かない
-            RollForearm(ll, lh, cal.GripForearmRollDeg * w);
-            RollForearm(rl, rh, cal.GripForearmRollDegTop * w);
+            RollForearm(ll, lh, cal.GripForearmRollDeg * w * sg);
+            RollForearm(rl, rh, cal.GripForearmRollDegTop * w * sg);
             FixWrist(anim, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand,
                 HumanBodyBones.LeftMiddleProximal, cal.GripWristFlexDeg, cal.GripWristFlexStrength,
-                cal.GripWristTwistDeg, cal.GripWristSideDeg, w);
+                cal.GripWristTwistDeg * sg, cal.GripWristSideDeg * sg, w);
             FixWrist(anim, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand,
                 HumanBodyBones.RightMiddleProximal, cal.GripWristFlexDegTop, cal.GripWristFlexStrengthTop,
-                cal.GripWristTwistDegTop, cal.GripWristSideDegTop, w);
+                cal.GripWristTwistDegTop * sg, cal.GripWristSideDegTop * sg, w);
             FixFingers(anim, true, cal.GripFingerCurl * w);
             FixFingers(anim, false, cal.GripFingerCurlTop * w);
         }
@@ -328,7 +332,7 @@ namespace KokoSim.Unity.Match
         /// UpperChest は素体によって存在しない（Humanoid の任意ボーン）。無い場合は
         /// その配分を残りへ回して合計角を保つ＝素体を替えても効き方が変わらない。
         /// </summary>
-        private static void FixTorso(Animator anim, in DuelCalibration cal, float t)
+        private static void FixTorso(Animator anim, in DuelCalibration cal, float t, bool mirrored)
         {
             float w = Ramp(t, cal.TorsoFromSec, cal.TorsoFullSec)
                 * (1f - Ramp(t, cal.TorsoFullSec, cal.TorsoToSec));
@@ -339,7 +343,7 @@ namespace KokoSim.Unity.Match
                 if (B(anim, bone) != null) present += share;
             if (present <= 0.001f) return;
 
-            float total = cal.TorsoCloseDeg * w;
+            float total = cal.TorsoCloseDeg * w * (mirrored ? -1f : 1f);
             foreach (var (bone, share) in TorsoChain)
             {
                 var tr = B(anim, bone);
