@@ -1067,12 +1067,39 @@ public sealed class MatchProgression
     public int AdvanceUntilInningEnd()
     {
         var moved = 0;
-        while (Advance())
+        // 始めた半回。いま Pitch 窓で止まっていればその窓の半回、そうでなければ最初に読んだ歩の半回（issue #2517）。
+        (int Inning, bool IsTop)? half = IsAtPitchWindow && _steps.Current is { } cur ? (cur.Inning, cur.IsTop) : null;
+        while (true)
         {
+            if (PendingForcedPitcherChange || IsFinished) return moved;
+            IsAtPitchWindow = false;
+            GameStep step;
+            var steps = 0;
+            while (true)
+            {
+                if (++steps > MaxStepsPerAdvance) throw ProgressionRunaway();
+                if (!_steps.MoveNext())
+                {
+                    IsFinished = true;
+                    Current = null;
+                    return moved;
+                }
+                step = _steps.Current;
+                half ??= (step.Inning, step.IsTop);
+                if (step.Kind == GameStepKind.PlateAppearance) break;
+                if (step.Kind == GameStepKind.Pitch && (step.Inning, step.IsTop) != half.Value)
+                {
+                    // 盗塁死などで打席を確定せずに半回が終わった。次の半回の最初の窓で止める（AdvancePitch と同じ窓の状態）。
+                    PendingPitchIndex = _pitchIndexInCurrentPa;
+                    _pitchIndexInCurrentPa++;
+                    IsAtPitchWindow = true;
+                    return moved;
+                }
+            }
+            ConfirmPlateAppearance(step);
             moved++;
-            if (_p.CurrentOuts >= 3) break;
+            if (_p.CurrentOuts >= 3 || (step.Inning, step.IsTop) != half.Value) return moved;
         }
-        return moved;
     }
 
     /// <summary>
