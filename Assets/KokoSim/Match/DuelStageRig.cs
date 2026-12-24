@@ -5431,6 +5431,7 @@ namespace KokoSim.Unity.Match
             a.FadeRemaining = seconds;
             SuspendRootMotionForFade(a);   // 混合ルート姿勢の差分が乗る（掟。CancelFadeで戻す）
             if (fromSpeed > 0f) SetFadeFromSpeed(a, fromSpeed);
+            EvaluateGraph(a, 0f);          // 重みを退場側100%へ倒した姿勢を骨へ書く（書かないと移る先の姿勢が1コマ映る・issue #2589）
         }
 
         /// <summary>
@@ -5466,6 +5467,7 @@ namespace KokoSim.Unity.Match
             a.FadeDuration = seconds;
             a.FadeRemaining = seconds;
             SuspendRootMotionForFade(a);   // ↑の理由。CancelFade で戻す
+            EvaluateGraph(a, 0f);          // 退場側100%の姿勢を骨へ書き戻す（Seek が移る先の姿勢を書いたまま・issue #2589）
         }
 
         /// <summary>場面側からルートモーションを切り替える。フェード中なら、畳むときに戻す値を差し替える（フェード終了で古い値へ戻さない）。</summary>

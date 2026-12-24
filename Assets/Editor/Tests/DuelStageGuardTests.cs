@@ -1845,6 +1845,28 @@ namespace KokoSim.EditorTests
             Assert.That(fadeEnd, Is.EqualTo(0.45f).Within(0.002f), $"フェードの明けがクリップ {fadeEnd:F3} 秒（位相 {phase:F3}）");
         }
 
+        /// <summary>
+        /// クロスフェードを始めた直後の骨の位置は、始める前とほぼ同じであること（issue #2589）。
+        /// 重みを退場側100%へ倒しても評価し直さないと、Seek で書いた移る先の姿勢が1コマ映ってから元へ戻る。
+        /// セット姿勢（クリップ0秒）→振りかぶりの切り口（1.75秒）は手の位置が大きく違う＝跳べば数十cm動く。
+        /// </summary>
+        [Test]
+        public void Crossfade_FirstFrame_KeepsThePoseItLeaves()
+        {
+            var rig = Rig;
+            for (int i = 0; i < 6; i++) rig.Tick(1f / DuelStageRig.PoseFps);
+            var anim = rig.PitcherAnimator;
+            Assert.That(anim, Is.Not.Null, "投手が組めていない");
+            var hand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+            var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            Vector3 handBefore = hand.position - hips.position, hipsBefore = hips.position;
+            rig.OnPitchWindup(0.5f);
+            Vector3 handAfter = hand.position - hips.position;
+            Assert.That((handAfter - handBefore).magnitude, Is.LessThan(0.08f),
+                "クロスフェードの直後に移る先の姿勢が映っている（手が腰から動いた）");
+            Assert.That((hips.position - hipsBefore).magnitude, Is.LessThan(0.15f), "クロスフェードの直後に腰が跳んだ");
+        }
+
         /// <summary>見込みは投手ごとの直近の到達時間の中央値（たまの変化球で振れない）。数がたまるまでは実測の中央値。</summary>
         [Test]
         public void PreLoadFlight_IsThePitchersRecentMedian()
