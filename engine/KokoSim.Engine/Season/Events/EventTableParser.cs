@@ -262,15 +262,15 @@ public static class EventTableParser
                 case "effect_negated_by_facility": effectNegatedBy = value.Length > 0 ? value : null; break;
                 case "months": months = ParseMonths(id, value); break;
                 case "requires_region": region = value.Length > 0 ? value : null; break;
-                case "requires_graduating_class": requiresGraduatingClass = value == "true"; break;
-                case "requires_first_year": requiresFirstYear = value == "true"; break;
-                case "requires_not_first_year": requiresNotFirstYear = value == "true"; break;
+                case "requires_graduating_class": requiresGraduatingClass = ParseBool(key, value); break;
+                case "requires_first_year": requiresFirstYear = ParseBool(key, value); break;
+                case "requires_not_first_year": requiresNotFirstYear = ParseBool(key, value); break;
                 case "requires_ob":
-                    if (listKind == "variants" && elemOpen) elemRequiresOb = value == "true";
-                    else requiresOb = value == "true";
+                    if (listKind == "variants" && elemOpen) elemRequiresOb = ParseBool(key, value);
+                    else requiresOb = ParseBool(key, value);
                     break;
-                case "requires_seminar_funds": requiresSeminarFunds = value == "true"; break;
-                case "requires_transfer_draw": requiresTransferDraw = value == "true"; break;
+                case "requires_seminar_funds": requiresSeminarFunds = ParseBool(key, value); break;
+                case "requires_transfer_draw": requiresTransferDraw = ParseBool(key, value); break;
                 case "transfer_hint": elemTransferHint = ParseTransferHint(value, id); break;
                 case "hint": elemPersonalityHint = ParseStance(value); break;
                 case "text_no_ob": textNoOb = value.Length > 0 ? value : null; break;
@@ -291,6 +291,13 @@ public static class EventTableParser
                 case "who": lineWho = value; break;
                 case "name": lineName = value; break;
                 case "say": lineSay = value; break;
+                // 見出し（値を持たない）。ここに無いキーは綴り違いとして落とす（issue #2544）。
+                case "events":
+                case "effects":
+                case "cast":
+                    break;
+                default:
+                    throw new FormatException($"{id ?? "(id 前)"}: 未知のキー: {key}");
             }
         }
         FlushEvent();
@@ -313,7 +320,7 @@ public static class EventTableParser
                 case "funds": _funds = ParseDouble(key, value, 0.0); return true;
                 case "training_mult": _trainingMult = ParseDouble(key, value, 1.0); return true;
                 case "training_weeks": _trainingWeeks = ParseInt(key, value) ?? 0; return true;
-                case "training_target": _trainingPlayer = value == "player"; return true;
+                case "training_target": _trainingPlayer = ParseTrainingTarget(value); return true;
                 case "trust": _trust = ParseDouble(key, value, 0.0); return true;
                 case "fame": _fame = ParseDouble(key, value, 0.0); return true;
                 case "cohesion": _cohesion = ParseDouble(key, value, 0.0); return true;
@@ -455,6 +462,21 @@ public static class EventTableParser
     // 値が空（または null/~）なら「書かなかった」＝既定。書いてあるのに読めないものは既定へ落とさず例外にする
     // （`weight: 2,0` が黙って 1.0 になる、のような化け方を読み込み時に殺す）。
     private static bool IsAbsent(string s) => s.Length == 0 || s == "null" || s == "~";
+
+    // true／false だけ。`True` や `yes` を黙って false にしない（issue #2544）。
+    private static bool ParseBool(string key, string s) => s switch
+    {
+        "true" => true,
+        "false" => false,
+        _ => throw new FormatException($"{key} は true か false で書いてください: {s}"),
+    };
+
+    private static bool ParseTrainingTarget(string s) => s switch
+    {
+        "player" => true,
+        "team" => false,
+        _ => throw new FormatException($"training_target は player か team で書いてください: {s}"),
+    };
 
     private static int? ParseInt(string key, string s)
     {
