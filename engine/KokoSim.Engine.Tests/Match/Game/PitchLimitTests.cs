@@ -4,6 +4,7 @@ using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Tactics;
+using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Players;
 using Xunit;
@@ -71,6 +72,202 @@ public sealed class PitchLimitTests
         st.RecordPitching(st.CurrentPitcher, KokoSim.Engine.Match.AtBat.PlateAppearanceResult.Strikeout, 0, 1, 30);
         Assert.Equal(520, st.WeeklyPitchesFor(st.CurrentPitcher));
         Assert.True(st.CurrentPitcherAtWeeklyLimit());
+    }
+
+    private static Player Pit(string n, int vel) => new()
+    {
+        Name = n, Position = FieldPosition.Pitcher,
+        Pitching = new PitcherAttributes { MaxVelocityKmh = vel, Control = 60, StaminaPitches = 60, PitchRank = 55 },
+    };
+
+    /// <summary>控えは投手E（最良）と投手Fの2人。<paramref name="dh"/>＝DH制（投手は打順外）。</summary>
+    private static Team ReserveTeam(string prefix, bool dh = false)
+    {
+        Player Fld(string n, FieldPosition pos) => new() { Name = prefix + n, Position = pos };
+        var starter = Pit(prefix + "先発", 140);
+        var order = new List<Player>
+        {
+            Fld("捕", FieldPosition.Catcher), Fld("一", FieldPosition.FirstBase), Fld("二", FieldPosition.SecondBase),
+            Fld("三", FieldPosition.ThirdBase), Fld("遊", FieldPosition.Shortstop), Fld("左", FieldPosition.LeftField),
+            Fld("中", FieldPosition.CenterField), Fld("右", FieldPosition.RightField),
+            dh ? Fld("指", FieldPosition.DesignatedHitter) : starter,
+        };
+        var team = new Team
+        {
+            Name = "T" + prefix, BattingOrder = order, PitcherSlot = 8,
+            Reserves = new List<Player> { Pit(prefix + "E", 150), Pit(prefix + "F", 130) },
+        };
+        return dh ? team with { DhSlot = 8, StartingPitcher = starter } : team;
+    }
+
+    private static (TeamState St, Player E, Player F) ReserveSetup(int eCarry, int fCarry, int limit = 500)
+    {
+        var team = ReserveTeam("");
+        var e = team.Reserves[0]; var f = team.Reserves[1];
+        var st = new TeamState(team);
+        st.SetWeeklyPitchBudget(limit, new Dictionary<Player, int> { [e] = eCarry, [f] = fCarry });
+        return (st, e, f);
+    }
+
+    [Fact]
+    public void AiReliefCandidates_SkipPitcherAtWeeklyLimit()
+    {
+        var (st, _, _) = ReserveSetup(500, 0);
+        var names = st.ReliefCandidatesForAi(new FatigueCoefficients(), 7).Select(p => p.Name).ToList();
+        Assert.DoesNotContain("E", names);
+        Assert.Contains("F", names);
+    }
+
+    [Fact]
+    public void AiReliefCandidates_FallBackWhenEveryoneAtLimit()
+    {
+        var (st, _, _) = ReserveSetup(500, 500);
+        // 控えが全員上限でも、候補は空にならない（余裕のある在場の野手が残る）
+        Assert.NotEmpty(st.ReliefCandidatesForAi(new FatigueCoefficients(), 7));
+    }
+
+    [Fact]
+    public void Game_WhenEveryPitcherAtLimit_StillFinishes()
+    {
+        var (away, home, _) = Teams(5);
+        var prior = new Dictionary<Player, int>();
+        foreach (var p in home.BattingOrder.Concat(home.Reserves)) prior[p] = 500;
+        var r = GameEngine.Play(away, home, new GameContext { WeeklyPitchLimit = 500 }, new Xoshiro256Random(9),
+            homePriorWeekPitches: prior);
+        Assert.True(r.TotalPitches > 0);
+    }
+
+    [Fact]
+    public void TryChangePitcher_SkipsReserveAtWeeklyLimit_AndFallsBackWhenAllSpent()
+    {
+        var (st, _, _) = ReserveSetup(500, 0);
+        Assert.True(st.TryChangePitcher());
+        Assert.Equal("F", st.CurrentPitcher.Name);
+
+        var (st2, _, _) = ReserveSetup(500, 500);
+        Assert.True(st2.TryChangePitcher());   // 全員上限でも試合は止めない
+    }
+
+    /// <summary>AI の継投（<see cref="AiTacticsBrain"/>）は、最良の控えEが上限に達していれば次点から選ぶ。</summary>
+    [Fact]
+    public void AiGame_NeverSendsTheBestReserveAtLimit()
+    {
+        int AppearancesOfE(int limit)
+        {
+            var n = 0;
+            for (var seed = 1UL; seed <= 12; seed++)
+            {
+                var home = ReserveTeam("H") with { Tactics = new AiTacticsBrain(new AiProfile(60, 4, SchoolStyle.Standard)) };
+                var r = GameEngine.Play(ReserveTeam("A"), home, new GameContext { WeeklyPitchLimit = limit }, new Xoshiro256Random(seed),
+                    homePriorWeekPitches: new Dictionary<Player, int> { [home.Reserves[0]] = 500 });
+                Assert.True(r.HomePitching.Count >= 2 || limit == int.MaxValue, $"seed {seed}: 継投が起きていない");
+                n += r.HomePitching.Count(p => p.Name == "HE");
+            }
+            return n;
+        }
+
+        Assert.Equal(0, AppearancesOfE(500));
+        Assert.True(AppearancesOfE(int.MaxValue) > 0, "上限なしでもEが投げない＝検査が空振り");
+    }
+
+    // ===== 手動の継投（交代パネルが通る MatchProgression の経路）。上限に達した選手は投手に選べない =====
+
+    private const int Limit = 500;
+
+    /// <summary>後攻が自校（1回表を守っている・自動継投なし）。<paramref name="spent"/> の選手だけ週の球数が上限。</summary>
+    private static MatchProgression LiveOwnDefense(System.Func<Player, bool> spent, bool dh = false, int limit = Limit)
+    {
+        var own = ReserveTeam("H", dh);
+        var prior = own.BattingOrder.Concat(own.Reserves).Where(spent).ToDictionary(p => p, _ => Limit);
+        var prog = new MatchProgression(ReserveTeam("A"), own,
+            new GameContext { WeeklyPitchLimit = limit, PlayerControlsPitcherChanges = true, CapturePitches = true },
+            new Xoshiro256Random(7UL), homePriorWeekPitches: prior);
+        Assert.True(prog.Advance());
+        return prog;
+    }
+
+    private static Player Candidate(MatchProgression prog, string name)
+        => prog.SubstitutionOptions(teamIsAway: false).ReliefCandidates.Single(p => p.Name == name);
+
+    public static IEnumerable<object[]> ManualPaths() => new[]
+    {
+        new object[] { "Relieve" }, new object[] { "ChangePitcher" }, new object[] { "Convert" }, new object[] { "Swap" },
+    };
+
+    private static bool Nominate(MatchProgression prog, string path, string reserve, string fielder) => path switch
+    {
+        "Relieve" => prog.Relieve(false, Candidate(prog, reserve)),
+        "ChangePitcher" => prog.ChangePitcher(false, Candidate(prog, reserve)),
+        "Convert" => prog.ConvertPitcherAndRelieve(false, FieldPosition.LeftField, Candidate(prog, reserve)),
+        _ => prog.SwapPitcherWithFielder(false, Candidate(prog, fielder)),
+    };
+
+    [Theory]
+    [MemberData(nameof(ManualPaths))]
+    public void ManualRelief_RefusesAnyoneAtLimit_AndChangesNothing(string path)
+    {
+        // 控えEと、守備に就いている中堅手が上限。
+        var prog = LiveOwnDefense(p => p.Name is "HE" or "H中");
+        Assert.False(prog.MayNominateAsPitcher(false, Candidate(prog, "HE")));
+        Assert.False(prog.MayNominateAsPitcher(false, Candidate(prog, "H中")));
+
+        Assert.False(Nominate(prog, path, reserve: "HE", fielder: "H中"));
+
+        var after = prog.SubstitutionOptions(false);
+        Assert.Equal("H先発", after.CurrentPitcher.Name);
+        Assert.Contains(after.Reserves, p => p.Name == "HE");   // 1球も投げないまま退場しない
+        Assert.Empty(prog.PitchingChanges);
+        Assert.Empty(prog.Save().Decisions);
+
+        // 余裕のある選手は、同じ操作でそのまま替えられる。
+        Assert.True(prog.MayNominateAsPitcher(false, Candidate(prog, "HF")));
+        Assert.True(Nominate(prog, path, reserve: "HF", fielder: "H左"));
+        Assert.Equal(path == "Swap" ? "H左" : "HF", prog.SubstitutionOptions(false).CurrentPitcher.Name);
+        Assert.False(prog.PendingForcedPitcherChange);
+        Assert.True(prog.Advance());
+    }
+
+    /// <summary>issue の手順4: 強制交代の待ちで上限の控えを指名しても登板せず、待ちのまま。余裕のある控えで解ける。</summary>
+    [Fact]
+    public void ForcedChange_StaysPendingUntilSomeoneWithRoomIsChosen()
+    {
+        var prog = LiveOwnDefense(p => p.Name is "H先発" or "HE");
+        Assert.True(prog.PendingForcedPitcherChange);
+        Assert.False(prog.Relieve(false, Candidate(prog, "HE")));
+        Assert.True(prog.PendingForcedPitcherChange);
+        Assert.Equal("H先発", prog.SubstitutionOptions(false).CurrentPitcher.Name);
+        Assert.True(prog.Relieve(false, Candidate(prog, "HF")));
+        Assert.False(prog.PendingForcedPitcherChange);
+    }
+
+    /// <summary>控えも守備も全員が上限のときだけは、試合を止めないため指名を通す。1人でも余裕があれば通さない。</summary>
+    [Theory]
+    [MemberData(nameof(ManualPaths))]
+    public void ManualRelief_IsAllowedOnlyWhenEveryoneIsAtLimit(string path)
+    {
+        Assert.True(Nominate(LiveOwnDefense(_ => true), path, reserve: "HE", fielder: "H中"));
+        Assert.False(Nominate(LiveOwnDefense(p => p.Name != "H右"), path, reserve: "HE", fielder: "H中"));
+        Assert.True(Nominate(LiveOwnDefense(_ => true, limit: int.MaxValue), path, reserve: "HE", fielder: "H中"));   // 上限なし
+    }
+
+    [Fact]
+    public void DhToMound_RefusesDhAtLimit()
+    {
+        var spent = LiveOwnDefense(p => p.Name == "H指", dh: true);
+        Assert.False(spent.PromoteDhToMound(false));
+        Assert.True(spent.SubstitutionOptions(false).UsesDh);
+        Assert.Equal("H先発", spent.SubstitutionOptions(false).CurrentPitcher.Name);
+        Assert.True(LiveOwnDefense(_ => false, dh: true).PromoteDhToMound(false));
+    }
+
+    /// <summary>AI が使う <see cref="TeamState.RelieveWith"/> は上限を見ない（人選の段階で外す）＝AI の試合の経路は変わらない。</summary>
+    [Fact]
+    public void RelieveWith_ItselfDoesNotJudgeTheLimit()
+    {
+        var (st, e, _) = ReserveSetup(500, 0);
+        Assert.False(st.MayNominateAsPitcher(e));
+        Assert.True(st.RelieveWith(e));
+        Assert.Equal("E", st.CurrentPitcher.Name);
     }
 
     [Fact]

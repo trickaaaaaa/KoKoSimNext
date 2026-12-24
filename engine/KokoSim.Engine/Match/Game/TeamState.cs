@@ -1399,6 +1399,17 @@ public sealed class TeamState
         return prior + inGame;
     }
 
+    /// <summary>その選手が週の球数上限にまだ余裕があるか（上限なしは常に真・issue #2476）。</summary>
+    public bool HasWeeklyPitchRoom(Player pitcher) => WeeklyPitchesFor(pitcher) < _weeklyPitchLimit;
+
+    /// <summary>
+    /// 手動の継投で sub を投手に指名してよいか（オーナー決定 2026-12-23・issue #2476）。週の上限に達した選手は、控えでも
+    /// 守備に就いている選手でも指名できない。ただし候補（<see cref="ReliefRankingCandidates"/>＝控え全員＋在フィールドの野手）が
+    /// 全員上限に達しているときだけは、試合を止めないため誰でも指名できる。
+    /// </summary>
+    public bool MayNominateAsPitcher(Player sub)
+        => HasWeeklyPitchRoom(sub) || !ReliefRankingCandidates.Any(HasWeeklyPitchRoom);
+
     /// <summary>現投手が球数上限に達したか（達したら次打者は投げられない＝継投必須）。</summary>
     public bool CurrentPitcherAtWeeklyLimit() => WeeklyPitchesFor(EffectiveMoundPitcher()) >= _weeklyPitchLimit;
 
@@ -1431,6 +1442,11 @@ public sealed class TeamState
     public bool TryChangePitcher()
     {
         if (_reserves.Count == 0) return false;
+        // 週の上限に達した控えは飛ばす。全員が達していれば従来の順（試合を止めない・issue #2476）。
+        foreach (var p in _reserves)
+            if (p.Position == FieldPosition.Pitcher && HasWeeklyPitchRoom(p)) return ChangePitcherTo(p);
+        foreach (var p in _reserves)
+            if (HasWeeklyPitchRoom(p)) return ChangePitcherTo(p);
         foreach (var p in _reserves)
             if (p.Position == FieldPosition.Pitcher) return ChangePitcherTo(p);
         return ChangePitcherTo(_reserves[0]);
@@ -1632,7 +1648,14 @@ public sealed class TeamState
             if (IsSpentForMound(c, fatigue)) { kept ??= new List<Player>(all.Take(i)); continue; }
             kept?.Add(c);
         }
-        return kept ?? all;
+        var result = (IReadOnlyList<Player>)(kept ?? all);
+        // 週の球数上限に達した選手は外す。残りが無ければ従来の並びに落とす（issue #2476）。
+        if (_weeklyPitchLimit != int.MaxValue && result.Any(c => !HasWeeklyPitchRoom(c)))
+        {
+            var withRoom = result.Where(HasWeeklyPitchRoom).ToList();
+            if (withRoom.Count > 0) return withRoom;
+        }
+        return result;
     }
 
     private bool IsSpentForMound(Player candidate, FatigueCoefficients fatigue)
@@ -1684,6 +1707,10 @@ public sealed class TeamState
     public bool TryChangePitcherKeepingPromises(ReliefBackfillCoefficients? backfill = null)
     {
         if (_team.PromiseGuard is not { } g) return TryChangePitcher();
+        foreach (var p in _reserves)
+            if (p.Position == FieldPosition.Pitcher && !g.BlocksPitching(p) && HasWeeklyPitchRoom(p)) return ChangePitcherTo(p);
+        foreach (var p in _reserves)
+            if (!g.BlocksPitching(p) && HasWeeklyPitchRoom(p)) return ChangePitcherTo(p);
         foreach (var p in _reserves)
             if (p.Position == FieldPosition.Pitcher && !g.BlocksPitching(p)) return ChangePitcherTo(p);
         foreach (var p in _reserves)
