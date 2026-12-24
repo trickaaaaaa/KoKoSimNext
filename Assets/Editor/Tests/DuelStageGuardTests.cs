@@ -2076,7 +2076,8 @@ namespace KokoSim.EditorTests
                 bool f = fading(rig);
                 Vector3 cur = bone(rig);
                 if (edge < 0 && f && !wasFading && i * dt >= skipSec) { edge = i; held = prev; }
-                if (edge >= 0 && i == edge + 3) { UnityEngine.Debug.Log($"[edge2587] result={(cur - held).magnitude:F3}"); return (cur - held).magnitude; }
+                if (edge >= 0 && i > edge && i <= edge + 14) UnityEngine.Debug.Log($"[edge2587] k={i-edge} d={(cur - held).magnitude:F3}");
+                if (edge >= 0 && i == edge + 14) { UnityEngine.Debug.Log($"[edge2587] result={(cur - held).magnitude:F3}"); return (cur - held).magnitude; }
                 prev = cur; wasFading = f;
             }
             return -1f;
