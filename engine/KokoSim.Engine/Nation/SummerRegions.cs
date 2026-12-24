@@ -145,6 +145,10 @@ public static class SummerRegions
     {
         if (school.PrefectureId == HokkaidoId && school.DistrictId is { } d && d >= 0 && d < HokkaidoBranches.Length)
             return HokkaidoBranches[d].Split;
+        // 東京は DistrictId（0=東東京/1=西東京）が正。転任で残した旧校は奇数IDでも選んだ区画に残る（#2545）。
+        // 生成校は DistrictId＝Id%2 なので結果は変わらない。未設定・範囲外だけ Id 偶奇へ落とす。
+        if (school.PrefectureId == TokyoId && school.DistrictId is { } td && (td == 0 || td == 1))
+            return td;
         return school.Id % 2 is var m && (m == 0 || m == 1) ? m : -1;
     }
 

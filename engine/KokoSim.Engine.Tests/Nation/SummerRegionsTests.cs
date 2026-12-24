@@ -181,6 +181,41 @@ public sealed class SummerRegionsTests
         Assert.Equal("北北海道", SummerRegions.NameOf(prefs, asahikawaOdd));
     }
 
+    /// <summary>転任で残した東京の旧校（奇数Id・DistrictId 0）は、Id の偶奇でなく選んだ東東京に入る（#2545）。</summary>
+    [Fact]
+    public void Contains_TokyoUsesDistrictIdOverIdParity()
+    {
+        var prefs = MakeNation().Prefectures;
+        var regions = SummerRegions.Build(prefs);
+        var east = regions.First(r => r.PrefectureId == 12 && r.Split == 0);
+        var west = regions.First(r => r.PrefectureId == 12 && r.Split == 1);
+
+        var oddEast = new School { Id = 4001, Name = "旧校", PrefectureId = 12, DistrictId = 0, Strength = 50 };
+        Assert.True(east.Contains(oddEast));
+        Assert.False(west.Contains(oddEast));
+
+        var evenWest = new School { Id = 4002, Name = "旧校2", PrefectureId = 12, DistrictId = 1, Strength = 50 };
+        Assert.True(west.Contains(evenWest));
+        Assert.False(east.Contains(evenWest));
+
+        // 地区未設定は従来どおり Id 偶奇。
+        var none = new School { Id = 4003, Name = "無", PrefectureId = 12, Strength = 50 };
+        Assert.True(west.Contains(none));
+    }
+
+    /// <summary>生成校は DistrictId＝Id%2 なので、区画は Id 偶奇で決めた従来と1校も変わらない。</summary>
+    [Fact]
+    public void Contains_TokyoGeneratedSchools_UnchangedFromParity()
+    {
+        var prefs = MakeNation().Prefectures;
+        var regions = SummerRegions.Build(prefs);
+        for (var id = 0; id < 40; id++)
+        {
+            var school = new School { Id = id, Name = "x", PrefectureId = 12, DistrictId = id % 2, Strength = 50 };
+            Assert.Equal(id % 2, regions.Single(r => r.Contains(school)).Split);
+        }
+    }
+
     /// <summary>北海道の全支部で、AI校の所属区画が RegionFor（自校の規則）と一致する。</summary>
     [Fact]
     public void Contains_HokkaidoAllBranches_AgreesWithRegionFor()
