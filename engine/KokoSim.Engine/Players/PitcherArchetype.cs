@@ -174,15 +174,30 @@ public static class PitcherArchetypes
     }
 
     /// <summary>
+    /// 型の上乗せを割合 <paramref name="weight"/>（0〜1）だけ当てた能力から、地力（4能力）へ戻す（issue #2535）。
+    /// 自校の選手は生成時に上乗せを投手らしさ wRole で薄めて当てているので、差し引くときも同じ割合で戻す。
+    /// weight=1 は <see cref="Offsets"/>／<see cref="BaseControl"/> による全量の差し引きと同じ（相手校）。
+    /// </summary>
+    public static (double Velocity, double Control, double Stamina, double PitchRank) Unapply(
+        PitcherArchetype? a, double weight, double velocity, double control, double stamina, double pitchRank,
+        PitcherArchetypeCoefficients c)
+    {
+        if (a is not { } type) return (velocity, control, stamina, pitchRank);
+        var (dv, dc, ds, dr) = Offsets(type, c);
+        var factor = 1.0 + (ControlFactor(type, c) - 1.0) * weight;
+        return (velocity - dv * weight, (control - dc * weight) / factor, stamina - ds * weight, pitchRank - dr * weight);
+    }
+
+    /// <summary>
     /// 投手を比べるための地力の合計＝4能力から型の影響を外した和（issue #908）。エース選び・継投の人選が使う。
     /// 型の上乗せは試合の失点が型によらず揃うよう校正してあり合計は揃っていないので、素の合計で並べると型で選り好みが起きる。
     /// </summary>
     public static double StrengthSum(PitcherArchetype? a, double velocity, double control, double stamina, double pitchRank,
-        PitcherArchetypeCoefficients c)
+        PitcherArchetypeCoefficients c, double weight = 1.0)
     {
-        if (a is not { } type) return velocity + control + stamina + pitchRank;
-        var (dv, _, ds, dr) = Offsets(type, c);
-        return velocity - dv + BaseControl(type, control, c) + stamina - ds + pitchRank - dr;
+        if (a is null) return velocity + control + stamina + pitchRank;
+        var (v, ctl, st, r) = Unapply(a, weight, velocity, control, stamina, pitchRank, c);
+        return v + ctl + st + r;
     }
 
     /// <summary>表示名（展望の寸評・選手詳細で使う）。</summary>

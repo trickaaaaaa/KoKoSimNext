@@ -105,10 +105,16 @@ public sealed record PitcherAttributes
 
     /// <summary>
     /// 球質タイプ（本格派/技巧派/軟投派/バランス）。生成時に確定した型をそのまま保持する純データ。
-    /// null＝型を持たずに作られた投手（育成選手からの投影など）。表示側は null なら能力から推定する。
+    /// null＝型を持たずに作られた投手（#2535 より前のセーブの部員など）。表示側は null なら能力から推定する。
     /// 試合結果には影響しない（型の効果は既に球速・制球・キレのレベルへ焼き込み済み）。
     /// </summary>
     public PitcherArchetype? Archetype { get; init; }
+
+    /// <summary>
+    /// 型の上乗せを当てた割合（0〜1・issue #2535）。自校の選手は生成時に投手らしさ wRole で薄めて当てているので、
+    /// 地力へ戻すときも同じ割合で差し引く。相手校は全量（1）。AI 校・全国ロスター・再生データのセーブには型と一緒に載せる（無ければ1＝全量）。
+    /// </summary>
+    public double ArchetypeWeight { get; init; } = 1.0;
 
     /// <summary>実効レパートリー（未指定ならストレートのみ）。</summary>
     public IReadOnlyList<PitchSlot> EffectiveRepertoire
@@ -243,7 +249,7 @@ public sealed record PitcherAttributes
     /// </summary>
     public double PhysicalStrengthSum(PitcherArchetypeCoefficients archetypes, int delta = AbilityScale.Delta)
         => PitcherArchetypes.StrengthSum(Archetype, PhysicalLevelFromVelocityKmh(MaxVelocityKmh), Control + delta,
-            PhysicalLevelFromStaminaPitches(StaminaPitches), PitchRank + delta, archetypes);
+            PhysicalLevelFromStaminaPitches(StaminaPitches), PitchRank + delta, archetypes, ArchetypeWeight);
 
     private static readonly PitcherArchetypeCoefficients DefaultArchetypes = new();
 }

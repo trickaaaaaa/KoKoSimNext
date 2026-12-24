@@ -56,6 +56,7 @@ public static class ScoutedTeamProfile
             PitcherSense = p.PitcherSense,
             Leadership = p.Leadership,
             Archetype = p.Pitching.Archetype,
+            ArchetypeWeight = p.Pitching.ArchetypeWeight,
             StyleOffset = p.StyleOffset,
         };
         // 投影済み Player は守備位置適性を失っているので、逆投影では既知の配置（投手として置かれているか）から

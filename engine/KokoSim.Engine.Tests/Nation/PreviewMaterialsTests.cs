@@ -148,6 +148,36 @@ public sealed class PreviewMaterialsTests
         Assert.Superset(PreviewWriter.AbilityTraits.Select(t => t.Trait).ToHashSet(), seen);
     }
 
+    /// <summary>
+    /// エースの水準は、型の上乗せを受けた割合ぶんだけ差し引いた地力になる（自校の投手は投手らしさの割合だけ上乗せを受けている・issue #2535）。
+    /// 全量を引くと、割合の低い自校のエースほど実際より低く出る。
+    /// </summary>
+    [Theory]
+    [InlineData(PitcherArchetype.Finesse, "ace.finesse")]
+    [InlineData(PitcherArchetype.Pinpoint, "ace.pinpoint")]
+    [InlineData(PitcherArchetype.BreakingBallArtist, "ace.artist")]
+    public void AcePick_SubtractsOnlyTheShareOfTheArchetypeOffsetItReceived(PitcherArchetype type, string trait)
+    {
+        const double Ground = 50;
+        var (_, dc, _, dr) = PitcherArchetypes.Offsets(type, new PitcherArchetypeCoefficients());
+        var team = StrengthTeamFactory.ForSchool(Schools(40).Last(), 3);
+        var ace = team.UsesDh ? team.StartingPitcher! : team.BattingOrder[team.PitcherSlot];
+        foreach (var weight in new[] { 0.3, 0.7, 1.0 })
+        {
+            var built = MapPlayers(team, p => p != ace ? p : p with
+            {
+                Pitching = p.Pitching with
+                {
+                    Archetype = type, ArchetypeWeight = weight,
+                    Control = (int)System.Math.Round(Ground + dc * weight), PitchRank = (int)System.Math.Round(Ground + dr * weight),
+                },
+            });
+            var pick = PreviewWriter.ChooseNotable(built, pitcherLed: true);
+            Assert.Equal(trait, pick.Trait);
+            Assert.InRange(pick.Level, Ground - 0.51, Ground + 0.51);   // 能力は整数＝丸めの分だけ
+        }
+    }
+
     /// <summary>成績で選んだ特徴は、その成績でチーム1番の選手（打率は規定打数に届いた選手の中で）。数字は実際の成績。</summary>
     [Fact]
     public void StatPick_IsTheTeamsLeaderInThatStat()

@@ -43,7 +43,6 @@ public sealed class SaveFieldGuardTests
     /// <summary>部員のうち、セーブに載せないと決めた項目。</summary>
     private static readonly Dictionary<string, string> PlayerNotSaved = new()
     {
-        ["Archetype"] = "生成のときだけ使う球質タイプ（能力の配分に反映済み・保存しない）",
         ["StyleOffset"] = "生成のときだけ使う校風の偏り（能力に反映済み・保存しない）",
     };
 

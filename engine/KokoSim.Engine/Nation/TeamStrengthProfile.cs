@@ -143,13 +143,7 @@ public static class TeamStrengthProfile
         var st = (double)(p.Level(AbilityKind.Stamina) + d);
         var rk = (double)(p.PitchRankShown + d);   // 表示の球種ランク＝土台＋鍛えた分の平均（issue #2067。鍛えていなければ Level と同じ）
         if (p.Archetype is { } type)
-        {
-            var (dv, _, ds, dr) = PitcherArchetypes.Offsets(type, DefaultArchetypes);
-            v -= dv;
-            ctl = PitcherArchetypes.BaseControl(type, ctl, DefaultArchetypes);
-            st -= ds;
-            rk -= dr;
-        }
+            (v, ctl, st, rk) = PitcherArchetypes.Unapply(type, p.ArchetypeWeight, v, ctl, st, rk, DefaultArchetypes);
         return v * c.VelocityWeight + ctl * c.ControlWeight + st * c.StaminaWeight + rk * c.PitchRankWeight;
     }
 
