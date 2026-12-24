@@ -1331,6 +1331,14 @@ namespace KokoSim.Unity.Shell
         private static readonly InjuryCoefficients InjuryCoeff = new InjuryCoefficients();
         private int _matchInjurySeq;
 
+        /// <summary>試合後の怪我の悪化の乱数の種。母種（SeedMix）を混ぜてプレイごとに列を変える（issue #2560）。</summary>
+        internal static ulong MatchInjurySeed(int yearIndex, int week, int seq)
+            => 0x2913_0000UL ^ StreamKey.Of(yearIndex, week, seq) ^ GameSeed.SeedMix;
+
+        /// <summary>「大舞台で化ける」抽選の乱数の種。母種（SeedMix）を混ぜる（issue #2560）。</summary>
+        internal static ulong BigStageSeed(int yearIndex, int week, int seq)
+            => 0x8167_0000UL ^ StreamKey.Of(yearIndex, week, seq) ^ GameSeed.SeedMix;
+
         /// <summary>
         /// 試合後の怪我処理（issue #29 B/C）: 試合中に発生した受傷をロスターへ反映し、
         /// 怪我を押して出場した選手の悪化・全治延長を判定する。実戦成長と同じ合流点で1試合1回だけ呼ぶ。
@@ -1339,8 +1347,7 @@ namespace KokoSim.Unity.Shell
         private void ApplyMatchInjuries(GameResult detail, bool managerWasAway)
         {
             // 試合ごとに独立した決定論ストリーム（年度・週・試合連番から導出。連番はセーブに載る）。
-            var rng = new Xoshiro256Random(
-                0x2913_0000UL ^ StreamKey.Of(GameClock.YearIndex, GameClock.Week, ++_matchInjurySeq));
+            var rng = new Xoshiro256Random(MatchInjurySeed(GameClock.YearIndex, GameClock.Week, ++_matchInjurySeq));
             var outcomes = MatchInjuryLedger.Apply(detail, managerWasAway, RosterService.Roster, rng,
                 InjuryLabel.WithFacility(InjuryCoeff, TrainingWeek.Effects));
             if (outcomes.Count > 0) _injuryNotices.AddRange(outcomes);
@@ -1370,8 +1377,7 @@ namespace KokoSim.Unity.Shell
             var prob = opponent == null
                 ? baseProb
                 : GrowthEventModel.BigStageProb(Kind, NationService.ManagerSchool().Strength, opponent.Strength, GrowthEventsCoeff);
-            var rng = new Xoshiro256Random(
-                0x8167_0000UL ^ StreamKey.Of(GameClock.YearIndex, GameClock.Week, ++_bigStageSeq));
+            var rng = new Xoshiro256Random(BigStageSeed(GameClock.YearIndex, GameClock.Week, ++_bigStageSeq));
             _bigStageNotices.AddRange(GrowthEventModel.BigStage(
                 detail, managerWasAway, RosterService.Roster, prob, rng, GrowthEventsCoeff));
         }
