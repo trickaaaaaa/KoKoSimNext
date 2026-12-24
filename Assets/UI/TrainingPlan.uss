@@ -208,6 +208,8 @@
     color: var(--sbk-info);
 }
 .tp-root .tp-copy:hover { background-color: var(--sbk-card); }
+.tp-root .tp-copy:disabled { color: var(--sbk-rule); }   /* 委任中は押せない（issue #2638） */
+.tp-root .tp-copy:disabled:hover { background-color: rgba(0, 0, 0, 0); }
 .tp-root .tp-copy .licon { width: 18px; height: 18px; }
 
 /* ═══ 練習メニューの配分（ポップアップ） ═══ */
@@ -504,6 +506,8 @@
     font-size: 15px; color: var(--sbk-text);
 }
 .tp-root .tpm-revert:hover { background-color: var(--sbk-card); }
+.tp-root .tpm-revert:disabled { color: var(--sbk-rule); }   /* 委任中は押せない（issue #2638） */
+.tp-root .tpm-revert:disabled:hover { background-color: rgba(0, 0, 0, 0); }
 .tp-root .tpm-done {
     width: 160px; height: 46px;
     margin-left: 12px;

@@ -116,6 +116,7 @@ namespace KokoSim.Unity.Training
         public string PresetJp = "お任せ";
         public List<MenuSlot> Chips = new List<MenuSlot>();  // 横棒の元データ（メニュー別 分・固定順, Issue #133-③）
         public bool Selected;
+        public bool Delegated;   // 委任中（複製・元に戻すは押せない, issue #2638）
         public bool Nominated;   // 個別指導に指名中（部員表の★列, issue #707）
     }
 
@@ -376,10 +377,11 @@ namespace KokoSim.Unity.Training
         }
 
         /// <summary>「元に戻す」：このモーダルを開いた（＝選手を選択した）時点の配分へ復元（issue #222⑥）。</summary>
-        public void RevertSelected()
+        public bool RevertSelected()
         {
-            if (_revertIndex != _selected || IsDelegated(_selected)) return;
+            if (_revertIndex != _selected || IsDelegated(_selected)) return false;
             _roster[_selected].Plan = _revertPlan;   // null=お任せへも戻せる
+            return true;
         }
 
         public void SetYearFilter(int grade) => _yearFilter = grade;
@@ -413,11 +415,12 @@ namespace KokoSim.Unity.Training
         }
 
         /// <summary>他選手から練習計画をコピー。immutable なのでコピー元は無傷。</summary>
-        public void CopyPlanFrom(int target, int source)
+        public bool CopyPlanFrom(int target, int source)
         {
-            if (target < 0 || target >= _roster.Count || source < 0 || source >= _roster.Count) return;
-            if (IsDelegated(target)) return;
+            if (target < 0 || target >= _roster.Count || source < 0 || source >= _roster.Count) return false;
+            if (IsDelegated(target)) return false;
             SetPlan(target, PlanOf(source));   // お任せのコピーは既定プリセットを実体化して写す（従来と同挙動）
+            return true;
         }
 
         /// <summary>Custom編集: 指定メニューの分を増減（±ボタン・長押しリピート用）。プリセットは Custom へ切替。
@@ -536,6 +539,7 @@ namespace KokoSim.Unity.Training
                 GradeYear = src.Grade,
                 HandLabel = HandednessLabels.Combined(src.Throws, src.Bats),
                 Strength = PlayerStrengthProfile.Compute(src, Coeff),
+                Delegated = IsDelegated(i),
                 PresetJp = IsDelegated(i) ? "委任" : PresetJp(PlanOf(i).Preset),
                 Chips = AllocationChips(i),
                 Selected = i == _selected,
