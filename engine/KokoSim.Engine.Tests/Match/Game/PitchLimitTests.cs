@@ -227,6 +227,36 @@ public sealed class PitchLimitTests
         Assert.True(prog.Advance());
     }
 
+    /// <summary>
+    /// issue #2518: 「この打席で試合が終わったか」の述語は Steps の実際の終わりと一致する
+    /// （サヨナラ・9回裏3アウト・コールド・延長上限・後攻リードで裏を省く）。
+    /// </summary>
+    [Fact]
+    public void IsGameOverAfterPlate_MatchesWhereStepsActuallyEnds()
+    {
+        var ended = 0;
+        for (var seed = 1UL; seed <= 60; seed++)
+        foreach (var mercy in new[] { false, true })
+        {
+            var ctx = new GameContext { MercyRuleEnabled = mercy, MaxInnings = 12 };
+            var p = GameEngine.NewProgress(ReserveTeam("A"), ReserveTeam("H"), ctx, new Xoshiro256Random(seed));
+            using var e = GameEngine.Steps(p).GetEnumerator();
+            var lastPa = false;
+            var predicted = false;
+            while (e.MoveNext())
+            {
+                if (e.Current.Kind != GameStepKind.PlateAppearance) continue;
+                Assert.False(predicted, $"seed {seed} mercy {mercy}: 終わると言った後に打席が出た");
+                lastPa = true;
+                predicted = GameEngine.IsGameOverAfterPlate(p);
+            }
+            Assert.True(lastPa);
+            Assert.True(predicted, $"seed {seed} mercy {mercy}: 最後の打席を終わりと答えていない");
+            ended++;
+        }
+        Assert.Equal(120, ended);
+    }
+
     /// <summary>issue の手順4: 強制交代の待ちで上限の控えを指名しても登板せず、待ちのまま。余裕のある控えで解ける。</summary>
     [Fact]
     public void ForcedChange_StaysPendingUntilSomeoneWithRoomIsChosen()

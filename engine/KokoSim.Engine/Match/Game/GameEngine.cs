@@ -444,6 +444,32 @@ public static class GameEngine
         }
     }
 
+    /// <summary>
+    /// 直前に確定した打席（<see cref="GameProgress.CurrentOuts"/>／<see cref="GameProgress.CurrentIsTop"/>）の直後に、
+    /// <see cref="Steps"/> がもう打席を出さず試合を終えるか（issue #2518）。サヨナラ・規定回以降の決着・延長上限・
+    /// コールド（打席の途中で打ち切る裏／表を終えた時点の後攻リード）・後攻リードで裏を省く、を
+    /// <see cref="Steps"/> の終了条件と同じ形で答える。副作用・乱数消費なし。
+    /// </summary>
+    internal static bool IsGameOverAfterPlate(GameProgress p)
+    {
+        var ctx = p.Ctx;
+        var away = p.Away.Runs;
+        var home = p.Home.Runs;
+        var halfEnded = p.CurrentOuts >= 3;
+        if (p.CurrentIsTop)
+        {
+            if (!halfEnded) return false;   // 表の途中・表の終わりで先攻のコールド差は裏を行ってから
+            if (ctx.MercyRuleEnabled && p.Inning < ctx.RegulationInnings && home > away && IsMercy(p.Inning, away, home, ctx.MercyRule)) return true;
+            return p.Inning >= ctx.RegulationInnings && home > away;   // 裏を省く
+        }
+        var allowWalkoff = p.Inning >= ctx.RegulationInnings;
+        if (home > away && (allowWalkoff || (ctx.MercyRuleEnabled && IsMercy(p.Inning, away, home, ctx.MercyRule)))) return true;
+        if (!halfEnded) return false;
+        if (allowWalkoff && home != away) return true;
+        if (p.Inning >= ctx.MaxInnings) return true;
+        return ctx.MercyRuleEnabled && IsMercy(p.Inning, away, home, ctx.MercyRule);
+    }
+
     /// <summary>進行状態から最終 GameResult を組む（バッチ drain 後・対話完走後のどちらでも使える）。</summary>
     public static GameResult BuildResult(GameProgress p)
     {
