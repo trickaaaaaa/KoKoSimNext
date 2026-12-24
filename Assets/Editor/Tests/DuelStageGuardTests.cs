@@ -1043,9 +1043,13 @@ namespace KokoSim.EditorTests
             };
             var right = run(false);
             var lefty = run(true);
-            // 名前の _L / _R（L90・R90・Walk_L・Shuffle_L など）を入れ替える
-            System.Func<string, string> swap = n => System.Text.RegularExpressions.Regex.Replace(
-                n, "_([LR])(?=90|_|$)", m => m.Groups[1].Value == "L" ? "_R" : "_L");
+            // 名前の _L / _R（L90・R90・Walk_L・Shuffle_L など）の側。速さで選ぶ段は左右の表で速さが違う
+            // （Run_L90 4.36 / Run_R90 3.72 m/s）ので、段まで同じとは限らない＝**側だけ**を比べる
+            System.Func<string, string> sideOf = n =>
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(n, "_([LR])(?=90|_|$)");
+                return m.Success ? m.Groups[1].Value : "";
+            };
             int sided = 0;
             for (int i = 0; i < right.Count; i++)
             {
@@ -1053,8 +1057,12 @@ namespace KokoSim.EditorTests
             }
             Assert.That(sided, Is.GreaterThan(0), "前提: 球を見る／横へ動く収録が流れる場面");
             for (int i = 0; i < right.Count; i++)
-                Assert.That(lefty[i], Is.EqualTo(swap(right[i])),
-                    $"t={i * step:F2}s 左投げの収録が右投げの鏡写しでない（右={right[i]}）");
+            {
+                string r = sideOf(right[i]);
+                if (r == "") continue;
+                Assert.That(sideOf(lefty[i]), Is.EqualTo(r == "L" ? "R" : "L"),
+                    $"t={i * step:F2}s 左投げの収録の側が右投げの鏡写しでない（右={right[i]}・左={lefty[i]}）");
+            }
         }
 
         // ---- 動いたまま捕るゴロの滑りと、捕った瞬間の球の跳び（issue #2243） ----
