@@ -36,7 +36,7 @@ class CiGateTests(unittest.TestCase):
         sh(self.repo, "git", "commit", "-q", "-m", path)
         return sh(self.repo, "git", "rev-parse", "HEAD")
 
-    def gate(self, event, base=""):
+    def gate(self, event, base="", **extra):
         bin_dir = os.path.join(self.tmp, "bin")
         os.makedirs(bin_dir, exist_ok=True)
         with open(os.path.join(self.tmp, "runs.json"), "w") as f:
@@ -49,7 +49,7 @@ class CiGateTests(unittest.TestCase):
         out = os.path.join(self.tmp, "out")
         open(out, "w").close()
         env = dict(os.environ, EVENT=event, PR_BASE=base, GITHUB_OUTPUT=out,
-                   PATH=bin_dir + os.pathsep + os.environ["PATH"])
+                   PATH=bin_dir + os.pathsep + os.environ["PATH"], **extra)
         r = subprocess.run(["bash", "tools/ci-gate.sh"], cwd=self.repo, env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         with open(out) as f:
@@ -97,6 +97,17 @@ class CiGateTests(unittest.TestCase):
 
     def test_schedule_always_runs_heavy(self):
         self.assertEqual(self.gate("schedule")[0], "run=true")
+
+    def test_night_pr_leaves_heavy_to_the_bundle(self):
+        """夜間の個別 PR は Heavy を省く。まとめ PR・run-heavy ラベル付き・人の PR は今までどおり回す。"""
+        self.commit("engine/KokoSim.Engine/Season/A.cs")
+        def run(head, labels=""):
+            return self.gate("pull_request", self.green, PR_HEAD=head, PR_LABELS=labels)[0]
+        self.assertEqual(run("issue/12-agent"), "run=false")
+        self.assertEqual(run("issue/12-agent", "bug,run-heavy"), "run=true")
+        self.assertEqual(run("night-bundle/20261225-1"), "run=true")
+        self.assertEqual(run("issue/12-agent-prev"), "run=true")
+        self.assertEqual(run("fix/issue/12-agent"), "run=true")
 
 
 if __name__ == "__main__":

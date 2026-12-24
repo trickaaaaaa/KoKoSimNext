@@ -3,7 +3,7 @@
 #
 # open な issue を複数ワーカーで並列に解決する。1 issue = 1 プロセス（毎回まっさらなコンテキスト）。
 # セッション（claude -p）の責務は「実装→テスト緑→WIPコミット→（UIなら）実機確認→push→PR作成」まで。
-# **CI 待ち・rebase・マージはこのスクリプトのマージ係が1件ずつ行う**（内側セッションの
+# **CI 待ち・rebase・マージはこのスクリプトのマージ係が行う**（内側セッションの
 # 「CI待ちで消滅」「Monitor待ちで消滅」を構造的に根絶する）。
 # **未コミットのまま消滅したセッションへの構造的保険（issue #433）**: 実機確認待ち（Play モード・
 # スクショ完了待ち）は内側セッションが最も消滅しやすい区間で、テンプレは手順4でその前の WIP
@@ -19,10 +19,16 @@
 #     だけの衝突は main 側を採って続け、rebase 後のコードで作り直す（rebase_onto_main・issue #1255）。
 #   - 試合の解決を変える engine の束を流す夜は ISSUE_WORKERS=2（Unity 1本＋engine 1本の直列）を推奨。
 #     engine を並列にすると、指紋は自動で解けても帯（Heavy）が合成で外れうる。
-#   - マージは専用のマージ係（run_merger・1つだけ）が、待ち列（LOG_DIR/mergeq）の順に1件ずつ行う
-#     （rebase→禁止物除去→ローカル再テスト→CI 待ち→squash マージ）。ワーカーは合格した PR を列に入れたら
-#     すぐ次の issue へ進む。以前はワーカーがロックを握ったまま CI を待ち、もう1本も着手・片付けで止まって、
-#     一晩の作業時間の約3分の1が待ちだった（2026-12-23 の夜の実測）。
+#   - マージは専用のマージ係（run_merger・1つだけ）が行う。ワーカーは合格した PR を待ち列（LOG_DIR/mergeq）に
+#     入れたらすぐ次の issue へ進む。以前はワーカーがロックを握ったまま CI を待ち、もう1本も着手・片付けで
+#     止まって、一晩の作業時間の約3分の1が待ちだった（2026-12-23 の夜の実測）。
+#   - 列に2件以上あれば、最大 BUNDLE_MAX 件を1つのブランチに重ね、再テストと CI を**まとめて1回**で済ませる
+#     （merge_bundle）。main には1件＝1コミットのまま入る。1件ずつ CI を待つと、着手が速くなったぶん CI が混んで
+#     （ふだん約20分が40〜87分）、合格した24件が列にたまった（2026-12-24 の夜の実測）。
+#     赤なら半分に割って原因の件を絞る。重ねたときに衝突した件と、1件だけのときは、従来の道を通る
+#     （merge_sequence: rebase→禁止物除去→ローカル再テスト→CI 待ち→squash マージ）。
+#   - 夜間の個別 PR（issue/N-agent）の CI は Heavy を回さない（tools/ci-gate.sh）。まとめ PR で回す。
+#     1件ずつマージするときは、マージ係が run-heavy ラベルを付けて回す。
 #   - DLL（Assets/Plugins/KokoSim/KokoSim.Engine.dll）と Resources/KokoSimData の YAML 複製は Git 管理外の
 #     生成物（issue #785）。各 worktree では post-checkout / post-rewrite フックと check-unity-compile.sh
 #     が作る。万一ブランチに紛れ込んだらマージ工程で追跡から外す。
@@ -305,6 +311,27 @@ wait_pr_ci() { # $1=コミット
   done
 }
 
+# Unity 側の CI（unity-ci: 使っている字がフォントに全部あるか・生成物の混入）が赤なら真。理由を標準出力に出す。
+# 手元の再テストには無い検査なので、見ないと赤のまま main に入る（2026-12-24 の夜、フォントに無い字の入った
+# PR #2902 がマージ待ちまで進んでいた）。起動しない・終わらないときは止めない（赤と分かったものだけ止める）。
+UNITY_CI_WAIT="${UNITY_CI_WAIT:-1800}"
+unity_ci_red() { # $1=コミット $2=変えたファイルの一覧
+  local waited=0 row
+  # unity-ci.yml の起動条件（paths）と同じ
+  printf '%s\n' "$2" | grep -qE '^(Assets/|Packages/|ProjectSettings/|engine/KokoSim\.Engine/|data/|tools/(sync-engine-dll\.sh|check-font-coverage\.py)$)' || return 1
+  while [ "$waited" -lt "$UNITY_CI_WAIT" ]; do
+    row="$(gh run list --workflow unity-ci --commit "$1" --event pull_request --limit 1 \
+          --json databaseId,status,conclusion --jq '.[0] | select(. != null) | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null)"
+    case "$row" in
+      "") [ "$waited" -lt "$PR_CI_APPEAR_WAIT" ] || return 1 ;;
+      *"completed failure") echo "Unity 側の CI が赤（run ${row%% *}）"; return 0 ;;
+      *" completed "*) return 1 ;;
+    esac
+    sleep "$PR_CI_POLL"; waited=$((waited+PR_CI_POLL))
+  done
+  return 1
+}
+
 # ── 試合結果の指紋（determinism-baseline.txt）の衝突を機械で解く（issue #1255） ──
 # 試合の解決を変える PR はみな指紋を作り直すので、2本続けてマージすると必ず rebase で衝突する
 # （CLAUDE.md「手で直さない。片側を採って rebase を終え、作り直してコミット」）。以前は needs-human に
@@ -453,6 +480,16 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
       # 上で push した rebase 後のコミットの CI（Heavy シャード）を待つ。
       local ci_why ci_rc
       echo "[merge] ${heavy_why} → PR の CI を待つ" >>"$log"
+      # 夜間の個別 PR の CI は、run-heavy ラベルが無いと Heavy を省く（tools/ci-gate.sh）。ラベルを付けてから
+      # 空のコミットを push して、ラベルの付いた状態の CI を新しいコミットで走らせる（同じコミットのままだと、
+      # Heavy を省いて緑になった前の実行と見分けられない）。squash マージなので main には残らない。
+      if ! gh pr edit "$prnum" --add-label run-heavy >>"$log" 2>&1 \
+         || ! git -C "$wt" commit -q --no-verify --allow-empty -m "Run the statistical tests before merging" >>"$log" 2>&1 \
+         || ! git -C "$wt" push --no-verify -q origin "$branch" >>"$log" 2>&1; then
+        gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
+        note "- 🟡 #$num $title — Heavy の CI を起こせない→needs-human（マージ見送り。ログ: ${log}）"
+        return
+      fi
       ci_why="$(wait_pr_ci "$(git -C "$wt" rev-parse HEAD)")"; ci_rc=$?
       if [ "$ci_rc" = 1 ] && hold_on_heavy_red "$num" "$prnum" "$(printf '%s' "$ci_why" | sed -n 's/.*run \([0-9][0-9]*\).*/\1/p')" "$LOG_DIR/issue-$num-heavy.md"; then
         note "- 🟡 #$num $title — PR #${prnum} は CI の Heavy が赤→needs-human（外れた検査は issue のコメント）"
@@ -511,6 +548,13 @@ Assembly-CSharp.csproj が生成され、\\`bash tools/check-unity-compile.sh\\`
       note "- 🟡 #$num $title — Unity コンパイル検査が実行不能（雛形 csproj 不在）→needs-human"
       return
     fi
+  fi
+
+  local unity_why
+  if unity_why="$(unity_ci_red "$(git -C "$wt" rev-parse HEAD)" "$(git -C "$wt" diff --name-only 'refs/remotes/origin/main...HEAD' 2>/dev/null)")"; then
+    gh issue edit "$num" --add-label agent-failed >/dev/null 2>&1 || true
+    note "- 🔴 #$num $title — ${unity_why}→agent-failed（PR #${prnum}）"
+    return
   fi
 
   # マージ（main 未保護なので即マージ。Fixes 行で issue クローズ）。
@@ -881,7 +925,8 @@ finish_issue() { # $1=num $2=title $3=wt $4=branch $5=log $6=作業が残って�
   # タイムアウト時の WIP コミットが push されず worktree ごと消え、git fsck から救出した）。
   # マージされた PR の先頭が今の HEAD を含む（HEAD がその祖先）ときだけ「マージ済み」とみなす。
   # 判定できない（オブジェクトが手元に無い等）ときは退避する側に倒す。
-  local merged_heads already_merged=0 h head_sha
+  # まとめ PR で入った件は、自分の PR がマージ済みにならない（閉じる）ので、呼び出し側が BUNDLE_LANDED=1 で伝える。
+  local merged_heads already_merged="${BUNDLE_LANDED:-0}" h head_sha
   head_sha="$(git -C "$wt" rev-parse HEAD 2>/dev/null)"
   merged_heads="$(gh pr list --head "$branch" --state merged --limit 20 --json headRefOid,author,isCrossRepository \
     --jq ".[] | select(.author.login == \"$OWNER\" and (.isCrossRepository | not)) | .headRefOid" 2>/dev/null)"
@@ -931,7 +976,7 @@ Refs #${num}" >/dev/null 2>&1 ) \
   CUR_NUM=""; CUR_WT=""
 }
 
-# ── マージ係: 待ち列の PR を1件ずつ、入った順にマージする ──
+# ── マージ係: 待ち列の PR を、入った順にまとめてマージする ──
 # 列は MERGE_Q の「<時刻>-<issue番号>」というファイル（1行に1項目: 番号・題・worktree・ブランチ・ログ）。
 # ワーカーが全部終わると本体が END を置く。END が見えて列が空なら抜ける。
 MERGE_Q="$LOG_DIR/mergeq"
@@ -946,24 +991,227 @@ queue_merge() { # $1=num $2=title $3=wt $4=branch $5=log   返り値: 0=列に�
 read_queued() { # $1=列のファイル → Q_NUM Q_TITLE Q_WT Q_BRANCH Q_LOG
   { IFS= read -r Q_NUM; IFS= read -r Q_TITLE; IFS= read -r Q_WT; IFS= read -r Q_BRANCH; IFS= read -r Q_LOG; } < "$1"
 }
+# 片付いた件を列から外す（記録として mergeq-done に残す）
+take_off_queue() { # $1=列のファイル名
+  mkdir -p "$LOG_DIR/mergeq-done" && mv "$MERGE_Q/$1" "$LOG_DIR/mergeq-done/$1"
+}
+# 1件をマージする（まとめない道）
+merge_one() { # $1=列のファイル名
+  read_queued "$MERGE_Q/$1"
+  CUR_QUEUED="$MERGE_Q/$1"; CUR_NUM="$Q_NUM"; CUR_WT="$Q_WT"; CUR_LOG="$Q_LOG"
+  merge_sequence "$Q_NUM" "$Q_TITLE" "$Q_WT" "$Q_BRANCH" "$Q_LOG"
+  finish_issue "$Q_NUM" "$Q_TITLE" "$Q_WT" "$Q_BRANCH" "$Q_LOG" "マージできなかった"
+  take_off_queue "$1"; CUR_QUEUED=""
+}
+# 渡された件を全部片付ける。2件以上ならまとめて試し、赤なら半分に割る
+merge_files() { # $@=列のファイル名
+  local f n=0 half first="" second=""
+  [ "$#" -gt 0 ] || return 0
+  if [ "$#" -eq 1 ]; then merge_one "$1"; return 0; fi
+  merge_bundle "$@"
+  case $? in
+    0) set -- $BUNDLE_OUT ;;            # 入った。残りは衝突した件だけ
+    1) for f in $BUNDLE_IN; do n=$((n+1)); done
+       half=$(( (n + 1) / 2 )); n=0
+       for f in $BUNDLE_IN; do
+         n=$((n+1)); if [ "$n" -le "$half" ]; then first="$first $f"; else second="$second $f"; fi
+       done
+       set -- $BUNDLE_OUT               # 再帰で BUNDLE_* が書き換わる前に取っておく
+       merge_files $first
+       merge_files $second ;;
+    3) set -- $BUNDLE_OUT
+       for f in $BUNDLE_IN; do hold_bundled "$f"; done ;;
+    *) ;;                               # まとめられない。全部1件ずつ
+  esac
+  for f in "$@"; do merge_one "$f"; done
+}
 run_merger() {
   self_pid
   trap on_worker_stop TERM INT HUP
   NOTE_TARGET="$LOG_DIR/summary-merge.md"
-  local f ended
+  local files ended
   while :; do
     ended=0; [ -f "$MERGE_Q/END" ] && ended=1   # 列より先に見る（逆だと、見た後に入った最後の1件を残して抜ける）
-    f="$(ls "$MERGE_Q" 2>/dev/null | grep '^[0-9]' | head -1)"
-    if [ -z "$f" ]; then
+    files="$(ls "$MERGE_Q" 2>/dev/null | grep '^[0-9]' | head -"$BUNDLE_MAX")"
+    if [ -z "$files" ]; then
       [ "$ended" = 1 ] && return
       sleep "$MERGE_POLL"; continue
     fi
-    read_queued "$MERGE_Q/$f"
-    CUR_QUEUED="$MERGE_Q/$f"; CUR_NUM="$Q_NUM"; CUR_WT="$Q_WT"; CUR_LOG="$Q_LOG"
-    merge_sequence "$Q_NUM" "$Q_TITLE" "$Q_WT" "$Q_BRANCH" "$Q_LOG"
-    finish_issue "$Q_NUM" "$Q_TITLE" "$Q_WT" "$Q_BRANCH" "$Q_LOG" "マージできなかった"
-    rm -f "$CUR_QUEUED"; CUR_QUEUED=""
+    merge_files $files
   done
+}
+
+# ── まとめてマージする ──
+# 待っている PR を最新 main の上に1件＝1コミットで重ね、再テスト・Unity コンパイル検査・CI を1回で済ませて、
+# rebase マージで main に入れる。元の PR は閉じる（コミットの題に PR 番号と issue 番号が残る）。
+# 途中で止められても、元の PR・ブランチ・worktree・列のファイルには入れ終わるまで触らない＝作業は減らない。
+BUNDLE_MAX="${BUNDLE_MAX:-8}"            # 一度に重ねる上限。多いほど CI は減るが、赤のときの割り直しが増える
+BUNDLE_CI_WAIT="${BUNDLE_CI_WAIT:-5400}" # まとめ PR の CI を待つ上限（混んだ夜は1回87分かかった）
+MERGE_RETRY_WAIT="${MERGE_RETRY_WAIT:-10}"
+BUNDLE_WT="$WT_ROOT/night-bundle-$(basename "$LOG_DIR")"
+BUNDLE_SEQ=0; BUNDLE_BASE=""; BUNDLE_IN=""; BUNDLE_OUT=""; BUNDLE_REGEN=0; BUNDLE_PR=""; BUNDLE_BRANCH=""; BUNDLE_LANDED=0
+
+# 列の1件を、まとめ用の worktree に1コミットで重ねる。 返り値: 0=重ねた / 1=この件は1件ずつの道へ
+add_to_bundle() { # $1=列のファイル名 $2=ログ
+  local log="$2" sha pr title conf msg="$LOG_DIR/bundle-msg.txt" files word
+  read_queued "$MERGE_Q/$1"
+  pr="$(owner_pr "$Q_BRANCH" open)"; [ -n "$pr" ] || return 1
+  sha="$(git -C "$Q_WT" rev-parse HEAD 2>/dev/null)"; [ -n "$sha" ] || return 1
+  files="$(git -C "$BUNDLE_WT" diff --name-only "$BUNDLE_BASE...$sha" 2>/dev/null)"
+  # 禁止物（フォント・CI の定義・生成物）は1件ずつの道のガードに任せる
+  printf '%s\n' "$files" | grep -qE '^(\.github/workflows/|Assets/Fonts/.*\.(ttc|ttf|otf)$|Assets/UI/KokoSimFont\.asset$|Assets/Plugins/KokoSim/KokoSim\.Engine\.dll$|Assets/Resources/KokoSimData/(.*\.yaml|_index\.txt)$)' && return 1
+  # フックは切る（重ねるたびに DLL を作り直さない。検査の前に check-unity-compile.sh が作る）
+  if ! git -C "$BUNDLE_WT" -c core.hooksPath=/dev/null merge --squash "$sha" >>"$log" 2>&1; then
+    conf="$(git -C "$BUNDLE_WT" diff --name-only --diff-filter=U 2>/dev/null)"
+    # 指紋だけの衝突は、重ねた後のコードで作り直すので片側を採る（rebase_onto_main と同じ扱い）
+    if [ "$conf" != "$BASELINE_PATH" ] || ! git -C "$BUNDLE_WT" checkout --ours -- "$BASELINE_PATH" >>"$log" 2>&1 \
+       || ! git -C "$BUNDLE_WT" add -- "$BASELINE_PATH" >>"$log" 2>&1; then
+      echo "[bundle] #$Q_NUM は衝突（$(printf '%s' "$conf" | tr '\n' ' ')）→ 後で1件ずつ" >>"$log"
+      git -C "$BUNDLE_WT" reset -q --hard HEAD >>"$log" 2>&1
+      return 1
+    fi
+  fi
+  title="$(gh pr view "$pr" --json title --jq .title 2>/dev/null | sed "s/ *(#$Q_NUM)\$//")"
+  word=Refs   # PR が issue を閉じると書いているときだけ閉じる（材料だけの PR は Refs のまま）
+  gh pr view "$pr" --json body --jq .body 2>/dev/null | grep -qiE "(fix(es|ed)?|close[sd]?|resolve[sd]?):? +#$Q_NUM([^0-9]|\$)" && word=Fixes
+  printf '%s (#%s) (#%s)\n\n%s #%s\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n' \
+    "${title:-$Q_TITLE}" "$Q_NUM" "$pr" "$word" "$Q_NUM" > "$msg"
+  # main と同じ中身（差分なし）ならコミットできない → 1件ずつの道へ
+  if ! git -C "$BUNDLE_WT" commit -q --no-verify -F "$msg" >>"$log" 2>&1; then
+    git -C "$BUNDLE_WT" reset -q --hard HEAD >>"$log" 2>&1; return 1
+  fi
+  printf '%s\n' "$files" | grep -qx "$BASELINE_PATH" && BUNDLE_REGEN=1
+  return 0
+}
+
+# まとめ用の worktree を片付ける。理由があれば、まとめ PR を閉じてブランチも消す（元の PR はそのまま）
+drop_bundle() { # $1=閉じる理由（空なら PR とブランチは触らない）
+  if [ -n "$1" ] && [ -n "$BUNDLE_PR" ]; then
+    gh pr close "$BUNDLE_PR" --comment "自動: $1。元の PR はそのまま残っている。" >/dev/null 2>&1 || true
+  fi
+  if [ -n "$1" ] && [ -n "$BUNDLE_BRANCH" ]; then
+    git -C "$REPO_DIR" push --no-verify -q origin --delete "$BUNDLE_BRANCH" >/dev/null 2>&1 || true
+  fi
+  lock "$REPO_LOCK"
+  git -C "$REPO_DIR" worktree remove --force "$BUNDLE_WT" >/dev/null 2>&1 || true
+  unlock "$REPO_LOCK"
+  BUNDLE_PR=""; BUNDLE_BRANCH=""
+}
+
+# 返り値: 0=main に入れた（衝突した件は BUNDLE_OUT）/ 1=検査が赤（重ねた件は BUNDLE_IN）/
+#         2=まとめられない（全部1件ずつの道へ）/ 3=CI が終わらない（まとめ PR は開いたまま・朝へ回す）
+merge_bundle() { # $@=列のファイル名（2件以上）
+  local f log n=0 nums="" ok=1 why rc heavy=0 sha body try state="" landed pr changed
+  BUNDLE_SEQ=$((BUNDLE_SEQ+1)); BUNDLE_IN=""; BUNDLE_OUT=""; BUNDLE_REGEN=0; BUNDLE_PR=""; BUNDLE_BRANCH=""
+  log="$LOG_DIR/bundle-$BUNDLE_SEQ.log"
+  main_ci_failing && return 2   # 1件ずつの道が、止めた理由を書いて HALT を置く
+
+  lock "$REPO_LOCK"
+  git -C "$REPO_DIR" worktree remove --force "$BUNDLE_WT" >/dev/null 2>&1 || true
+  git -C "$REPO_DIR" fetch origin +refs/heads/main:refs/remotes/origin/main -q 2>>"$log" \
+    && git -C "$REPO_DIR" worktree add -q --detach "$BUNDLE_WT" refs/remotes/origin/main >>"$log" 2>&1 || ok=0
+  unlock "$REPO_LOCK"
+  if [ "$ok" = 0 ]; then drop_bundle ""; return 2; fi
+  BUNDLE_BASE="$(git -C "$BUNDLE_WT" rev-parse HEAD)"   # 以後は動かない基準を使う（ワーカーが origin/main を更新する）
+
+  for f in "$@"; do
+    if add_to_bundle "$f" "$log"; then BUNDLE_IN="$BUNDLE_IN $f"; nums="$nums #$Q_NUM"; n=$((n+1)); else BUNDLE_OUT="$BUNDLE_OUT $f"; fi
+  done
+  if [ "$n" -lt 2 ]; then drop_bundle ""; return 2; fi
+
+  if [ "$BUNDLE_REGEN" = 1 ]; then
+    if ! ( cd "$BUNDLE_WT" && DOTNET="$DOTNET" bash tools/regen-determinism-baseline.sh ) >>"$log" 2>&1; then
+      note "- 🔀 まとめた${nums} は指紋の作り直しに失敗。分けてやり直す（ログ: ${log}）"; drop_bundle ""; return 1
+    fi
+    if [ -n "$(git -C "$BUNDLE_WT" status --porcelain -- "$BASELINE_PATH" 2>/dev/null)" ]; then
+      git -C "$BUNDLE_WT" add -- "$BASELINE_PATH" >>"$log" 2>&1
+      git -C "$BUNDLE_WT" commit -q --no-verify -m "Regenerate determinism baseline after stacking${nums}" >>"$log" 2>&1
+    fi
+  fi
+
+  # 速い順に確かめる: Unity コンパイル（約10秒）→ 非Heavy（数分）→ CI
+  changed="$(git -C "$BUNDLE_WT" diff --name-only "$BUNDLE_BASE" HEAD)"
+  if printf '%s\n' "$changed" | grep -qE '^(Assets/.*|engine/KokoSim\.Engine/.*)\.cs$'; then
+    TEMPLATE_DIR="$REPO_DIR" DOTNET="$DOTNET" bash "$REPO_DIR/tools/check-unity-compile.sh" "$BUNDLE_WT" >>"$log" 2>&1; rc=$?
+    if [ "$rc" = 1 ]; then note "- 🔀 まとめた${nums} は Unity コンパイル検査が赤。分けてやり直す（ログ: ${log}）"; drop_bundle ""; return 1; fi
+    if [ "$rc" != 0 ]; then drop_bundle ""; return 2; fi   # 検査できない → 1件ずつの道が理由を書く
+  fi
+  why="engine・data を触らない"
+  if printf '%s\n' "$changed" | grep -qE '^(engine/|data/|global\.json$)'; then
+    TEST_ROOT="$BUNDLE_WT" TEST_LOCK_WAIT="$FAST_TEST_WAIT" DOTNET="$DOTNET" bash "$REPO_DIR/tools/run-fast-tests.sh" >>"$log" 2>&1; rc=$?
+    if [ "$rc" = 75 ]; then drop_bundle ""; return 2; fi
+    if [ "$rc" != 0 ]; then note "- 🔀 まとめた${nums} は非Heavy が赤。分けてやり直す（ログ: ${log}）"; drop_bundle ""; return 1; fi
+    why="$(bash "$REPO_DIR/tools/needs-heavy.sh" "$BUNDLE_BASE" "$BUNDLE_WT")" && heavy=1
+  fi
+
+  sha="$(git -C "$BUNDLE_WT" rev-parse HEAD)"
+  body="$LOG_DIR/bundle-$BUNDLE_SEQ.md"
+  {
+    echo "夜間エージェントのマージ係が、レビューに通った${n}件を1つに重ねて確かめるための PR。通ると自動で main に入る（1件＝1コミット・rebase マージ）。"
+    echo; git -C "$BUNDLE_WT" log --reverse --format='- %s' "$BUNDLE_BASE..HEAD"
+    echo; echo "${why}"
+    echo; echo "🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+  } > "$body"
+  BUNDLE_BRANCH="night-bundle/$(basename "$LOG_DIR")-$BUNDLE_SEQ"
+  if ! git -C "$BUNDLE_WT" push --no-verify -q origin "HEAD:refs/heads/$BUNDLE_BRANCH" >>"$log" 2>&1; then drop_bundle ""; return 2; fi
+  gh pr create --base main --head "$BUNDLE_BRANCH" --title "夜間の合格分${n}件をまとめて入れる" --body-file "$body" >>"$log" 2>&1
+  BUNDLE_PR="$(owner_pr "$BUNDLE_BRANCH" open)"
+  if [ -z "$BUNDLE_PR" ]; then drop_bundle "まとめ PR を作れなかった"; return 2; fi
+  note "- 📦${nums} をまとめて確かめる（PR #${BUNDLE_PR}・Heavy $([ "$heavy" = 1 ] && echo あり || echo なし)）"
+
+  if [ "$heavy" = 1 ]; then
+    why="$(PR_CI_WAIT="$BUNDLE_CI_WAIT" wait_pr_ci "$sha")"; rc=$?
+    if [ "$rc" = 1 ]; then
+      note "- 🔀 まとめ PR #${BUNDLE_PR} は${why}。分けてやり直す"; drop_bundle "CI が赤なので、分けてやり直す"; return 1
+    elif [ "$rc" != 0 ]; then
+      # 分けると CI がさらに混むので、開いたまま朝へ回す
+      note "- 🟡 まとめ PR #${BUNDLE_PR}（${nums# }）は${why}→朝に確認（通っていれば rebase でマージする）"
+      drop_bundle ""; return 3
+    fi
+  fi
+  if why="$(unity_ci_red "$sha" "$changed")"; then
+    note "- 🔀 まとめ PR #${BUNDLE_PR} は${why}。分けてやり直す"; drop_bundle "Unity 側の CI が赤なので、分けてやり直す"; return 1
+  fi
+
+  lock "$REPO_LOCK"
+  for try in 1 2 3; do
+    gh pr merge "$BUNDLE_PR" --rebase --match-head-commit "$sha" >>"$log" 2>&1
+    state="$(gh pr view "$BUNDLE_PR" --json state --jq .state 2>/dev/null)"
+    [ "$state" = "OPEN" ] || break
+    sleep "$MERGE_RETRY_WAIT"
+  done
+  unlock "$REPO_LOCK"
+  if [ "$state" != "MERGED" ]; then
+    note "- 🔀 まとめ PR #${BUNDLE_PR} をマージできない。1件ずつやり直す（ログ: ${log}）"; drop_bundle "マージできなかった"; return 2
+  fi
+  landed="$BUNDLE_PR"
+  git -C "$REPO_DIR" push --no-verify -q origin --delete "$BUNDLE_BRANCH" >/dev/null 2>&1 || true
+  BUNDLE_LANDED=1
+  for f in $BUNDLE_IN; do
+    read_queued "$MERGE_Q/$f"
+    pr="$(owner_pr "$Q_BRANCH" open)"
+    note "- ✅ #$Q_NUM $Q_TITLE — マージ済み（PR #${pr}・まとめ PR #${landed}）"
+    [ -n "$pr" ] && gh pr close "$pr" --comment "自動: まとめ PR #${landed} で main に入れた。" >/dev/null 2>&1
+    git -C "$REPO_DIR" push --no-verify -q origin --delete "$Q_BRANCH" >/dev/null 2>&1 || true
+    # コミットの Fixes で閉じるが、閉じ損ねた issue に次の夜また着手しないよう確かめる
+    if git -C "$BUNDLE_WT" log --format=%B "$BUNDLE_BASE..HEAD" 2>/dev/null | grep -qx "Fixes #$Q_NUM" \
+       && [ "$(gh issue view "$Q_NUM" --json state --jq .state 2>/dev/null)" = "OPEN" ]; then
+      gh issue close "$Q_NUM" --comment "まとめ PR #${landed} で main に入れた。" >/dev/null 2>&1 || true
+    fi
+    finish_issue "$Q_NUM" "$Q_TITLE" "$Q_WT" "$Q_BRANCH" "$Q_LOG" ""
+    take_off_queue "$f"
+  done
+  BUNDLE_LANDED=0
+  drop_bundle ""
+  return 0
+}
+
+# CI が終わらず朝へ回す1件。次の夜にまた着手しないよう needs-human を付け、作業は PR に残す
+hold_bundled() { # $1=列のファイル名
+  read_queued "$MERGE_Q/$1"
+  gh issue edit "$Q_NUM" --add-label needs-human >/dev/null 2>&1 || true
+  finish_issue "$Q_NUM" "$Q_TITLE" "$Q_WT" "$Q_BRANCH" "$Q_LOG" "まとめ PR の CI が終わらない"
+  take_off_queue "$1"
 }
 # 列に残ったまま終わる分を書き残す（kill で止めた・マージ係が途中で落ちた）
 note_unmerged() {
@@ -996,6 +1244,15 @@ on_worker_stop() {
     [ -n "$CUR_QUEUED" ] && rm -f "$CUR_QUEUED"   # マージ係の作業中の1件。ここで書いたので、列の残りには数えない
   fi
   drop_own_locks
+  # まとめている途中: 元の PR と列は手つかずなので、まとめ PR だけを片付ける
+  if [ -n "$BUNDLE_PR" ]; then
+    if [ "$(gh pr view "$BUNDLE_PR" --json state --jq .state 2>/dev/null)" = "MERGED" ]; then
+      note "- 📦 まとめ PR #${BUNDLE_PR} は main に入った後で止まった。中の件は、マージ待ちと書かれていてもマージ済み（PR は手で閉じる）"
+    else
+      note "- 📦 停止の指示で、まとめ PR #${BUNDLE_PR} を閉じた（中の件はマージ待ちのまま残る）"
+      drop_bundle "停止の指示を受けたため閉じる"
+    fi
+  fi
   exit 143
 }
 # 本体: ワーカーへ伝え、claude・テスト・待ちなどは止める。git / gh だけは1手の終わりまで待つ。

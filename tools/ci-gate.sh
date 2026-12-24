@@ -10,9 +10,12 @@
 #                  係数を変えた変更の Heavy を一度も終えないまま緑になっていた）。緑の実行は、その前の緑からの差分を
 #                  見終わっている＝打ち切られた分・赤だった分は、緑になるまで次の実行の差分に入り続ける。
 #   それ以外（schedule / workflow_dispatch） … 判定せず常に全 Heavy
+# 夜間エージェントの個別 PR（issue/N-agent）は Heavy を省く。マージ係が何件か重ねたまとめ PR
+# （night-bundle/…）で1回だけ回す（個別に回すと、同時に走る PR で CI が詰まる。2026-12-24 の夜の実測）。
+# 個別のままマージするときは、run-heavy ラベルを付けてから push する。
 # 基準を取れないときは「要る」に倒す。
 #
-# 環境変数: EVENT・PR_BASE・GH_TOKEN（push のとき gh で実行の一覧を読む。actions: read が要る）
+# 環境変数: EVENT・PR_BASE・PR_HEAD（PR のブランチ名）・PR_LABELS（コンマ区切り）・GH_TOKEN（push のとき gh で実行の一覧を読む。actions: read が要る）
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${GITHUB_OUTPUT:-/dev/null}"
@@ -36,5 +39,9 @@ echo "基準: ${what} ${base}"
 # CI の定義（シャードの分け方・Heavy の回し方）を変えたら、Heavy が実際に回るかを確かめる
 if git -C "$ROOT" diff --name-only "$base...HEAD" | grep -qxE '\.github/workflows/ci\.yml|tools/ci-gate\.sh'; then
   echo "Heavy 要: CI の定義を変更"; decide true
+fi
+if [ "$EVENT" = pull_request ] && printf '%s' "${PR_HEAD:-}" | grep -qxE 'issue/[0-9]+-agent' \
+   && ! printf '%s' ",${PR_LABELS:-}," | grep -q ',run-heavy,'; then
+  echo "Heavy 省略: 夜間の個別 PR はまとめ PR で回す（このままマージするなら run-heavy ラベルを付けて push し直す）"; decide false
 fi
 if bash "$ROOT/tools/needs-heavy.sh" "$base" "$ROOT" HEAD; then decide true; else decide false; fi
