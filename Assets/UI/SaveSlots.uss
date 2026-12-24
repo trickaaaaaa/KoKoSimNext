@@ -74,7 +74,7 @@
 .ss-count { flex-direction: row; align-items: flex-end; flex-shrink: 0; margin-left: 24px; }
 .ss-count Label { margin: 0; padding: 0; }
 .ss-count .ss-count__n { font-size: 16px; color: var(--sbk-text); }
-.ss-count .ss-count__rest { margin-left: 4px; margin-bottom: 1px; font-size: 13px; color: var(--sbk-sub); }
+.ss-count .ss-count__rest { margin-left: 4px; margin-bottom: 1px; font-size: 14px; color: var(--sbk-sub); }
 
 /* ── ② セーブデータのページ：3枠のカード（部品 SaveSlotCard）を横に3等分・上下中央 ── */
 .ss-saves { flex-grow: 1; min-height: 0; flex-direction: column; }
@@ -92,7 +92,7 @@
 .ss-saves .ss-note {
     flex-shrink: 0;
     margin-bottom: 8px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--color-warn);
     white-space: normal;
 }
