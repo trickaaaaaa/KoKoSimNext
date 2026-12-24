@@ -114,13 +114,7 @@ public static class AutumnFlowEngine
         // 21世紀枠の候補は全47県の秋季県大会の順位＋参加校数（prefResults）そのもの＝地区大会の出場枠に
         // 絞られる前の全員が対象。そこから県で1校→地区で1校→人数ぶんの3段階で絞る（issue #2183）。
         // 専用 Fork（CenturyBerthDraw）で一般選考の決定論は変えない。
-        var centuryCandidates = prefResults
-            .SelectMany(kv =>
-            {
-                var region = prefTable.ById(kv.Key)?.Region ?? "";
-                return kv.Value.FinalPlacement.Select((s, i) => new CenturyCandidate(s, i + 1, kv.Value.FinalPlacement.Count, region));
-            })
-            .ToList();
+        var centuryCandidates = CenturyCandidatesOf(prefResults, nation, prefTable);
         var centuryRng = rng.Fork(TournamentForkKeys.CenturyBerthDraw);
         var senbatsu = SenbatsuSelection.Select(
             senbatsuPlacements, senbatsuBerths, jinguChampionRegion, lossMargins,
@@ -129,4 +123,27 @@ public static class AutumnFlowEngine
         return new AutumnFlowResult(
             year, prefResults, regionResults, jinguField, jinguChampion, jinguChampionRegion, senbatsu);
     }
+
+    /// <summary>21世紀枠の線を決める校数＝県の全校（地区予選から出た学校を含む）。自県・他県・ヘッドレスの3経路が
+    /// 同じ数え方になるよう、ここだけで数える（issue #2546）。<paramref name="managerSchoolId"/> は自校が
+    /// <c>nation</c> の外にいる実ゲーム用＝自県のときだけ指定し、<c>nation</c> 側の同IDを除いて自校を1校として足す。</summary>
+    public static int CenturyEntrantCount(Nation nation, int prefectureId, int? managerSchoolId = null)
+    {
+        var n = 0;
+        foreach (var s in nation.InPrefecture(prefectureId))
+            if (managerSchoolId is null || s.Id != managerSchoolId.Value) n++;
+        return managerSchoolId is null ? n : n + 1;
+    }
+
+    /// <summary>21世紀枠の候補。順位は県大会の順位、線を決める校数は県の全校（地区予選から出た学校を含む・issue #2546）。</summary>
+    internal static List<CenturyCandidate> CenturyCandidatesOf(
+        IReadOnlyDictionary<int, PrefTournamentResult> prefResults, Nation nation, PrefectureTable prefTable)
+        => prefResults
+            .SelectMany(kv =>
+            {
+                var region = prefTable.ById(kv.Key)?.Region ?? "";
+                var entrantCount = CenturyEntrantCount(nation, kv.Key);
+                return kv.Value.FinalPlacement.Select((s, i) => new CenturyCandidate(s, i + 1, entrantCount, region));
+            })
+            .ToList();
 }

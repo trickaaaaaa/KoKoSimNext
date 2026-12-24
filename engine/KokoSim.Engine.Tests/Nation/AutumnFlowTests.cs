@@ -52,6 +52,39 @@ public sealed class AutumnFlowTests
             SyntheticNation(16, seed), PrefTable(), Regionals(), new SenbatsuBerths(),
             Coeff, year, new Xoshiro256Random(seed));
 
+    [Fact]
+    public void CenturyCandidates_CountsAllSchoolsOfPrefecture_NotOnlyPrefTournamentField()
+    {
+        // 県大会の順位が16校ぶんしか無くても、県の全校（184校）で数えて線はベスト32（issue #2546）。
+        var nation = new NationState(
+            new[] { new Prefecture(0, "第1県", 184) },
+            Enumerable.Range(0, 184).Select(i => new School { Id = i, Name = $"校{i}", PrefectureId = 0, Strength = 40 }).ToList());
+        var placement = nation.Schools.Take(16).ToList();
+        var results = new Dictionary<int, PrefTournamentResult>
+        {
+            [0] = new PrefTournamentResult(placement[0], placement),
+        };
+        var cands = AutumnFlowEngine.CenturyCandidatesOf(results, nation, PrefTable());
+        Assert.Equal(16, cands.Count);
+        Assert.All(cands, c => Assert.Equal(184, c.PrefectureEntrantCount));
+        Assert.True(SenbatsuSelection.MeetsRankThreshold(cands[0] with { PrefecturePlacement = 32 }, new CenturyBerthCoefficients()));
+    }
+
+    [Fact]
+    public void CenturyEntrantCount_SameForOwnPrefectureOtherPrefectureAndHeadless()
+    {
+        // 自校（ID 5）が nation の中にいても外にいても、自県の数え方は他県・ヘッドレスと同じ県の全校数（issue #2546）。
+        var nation = new NationState(
+            new[] { new Prefecture(0, "第1県", 184) },
+            Enumerable.Range(0, 184).Select(i => new School { Id = i, Name = $"校{i}", PrefectureId = 0, Strength = 40 }).ToList());
+                Assert.Equal(184, AutumnFlowEngine.CenturyEntrantCount(nation, 0));
+        Assert.Equal(184, AutumnFlowEngine.CenturyEntrantCount(nation, 0, managerSchoolId: 5));
+        var outside = new NationState(
+            new[] { new Prefecture(0, "第1県", 184) },
+            Enumerable.Range(0, 183).Select(i => new School { Id = i + 1000, Name = $"校{i}", PrefectureId = 0, Strength = 40 }).ToList());
+        Assert.Equal(184, AutumnFlowEngine.CenturyEntrantCount(outside, 0, managerSchoolId: 5));
+    }
+
     // ===== 対応表（prefectures.yaml） =====
 
     [Fact]
