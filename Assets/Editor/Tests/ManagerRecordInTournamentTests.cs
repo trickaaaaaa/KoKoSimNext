@@ -47,6 +47,30 @@ namespace KokoSim.EditorTests
             Assert.AreEqual((wins, losses), Shown(), "大会の後に二重に数えない");
         }
 
+        [Test]
+        public void FlushPendingBracketFold_FoldsOnlyOnce_WhenCalledRepeatedlyOrConcurrently()
+        {
+            var field = new List<School> { NationService.ManagerSchool() };
+            field.AddRange(NationService.Nation.Schools.Where(sc => sc.Id != NationService.ManagerSchoolId).Take(7));
+            var s = GameSession.Current;
+            s.EnterTournament(TournamentKind.Summer, "テスト大会",
+                new TournamentRunner(field, field[0], new NationCoefficients(), new Xoshiro256Random(7),
+                    new TournamentSchedule(), "テスト大会"), field);
+            var guard = 0;
+            while (s.Runner != null && guard++ < 20) s.PlayMatch();
+
+            BracketFinishSim.EnsureCompleted();
+            // 裏スレッド（DismissResult）とメインスレッド（完了通知）が同時に来ても1回だけ畳む（issue #2562）。
+            System.Threading.Tasks.Parallel.For(0, 8, _ => s.FlushPendingBracketFold());
+            s.FlushPendingBracketFold();
+            Assert.IsFalse(s.BracketFoldPending);
+            var once = s.Records.For(NationService.ManagerSchoolId);
+            var (w, l) = (once.OfficialWins, once.OfficialLosses);
+            s.FlushPendingBracketFold();
+            var again = s.Records.For(NationService.ManagerSchoolId);
+            Assert.AreEqual((w, l), (again.OfficialWins, again.OfficialLosses), "畳み込みは1回だけ");
+        }
+
         private static (int, int) Shown()
         {
             var r = GameSession.Current.ManagerRecordToShow();
