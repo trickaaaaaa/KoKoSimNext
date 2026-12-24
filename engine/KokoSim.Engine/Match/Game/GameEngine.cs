@@ -349,9 +349,9 @@ public static class GameEngine
     private static void TraceFieldingBreakdown(Debugging.PitchTrace rec, Player fielder, Match.Fielding.FieldingCoefficients fc)
     {
         rec.Inputs.Add("fielding", fielder.Fielding);
-        rec.Inputs.Add(Players.HiddenTraitCatalog.FieldingFirstStep.Id, fielder.FieldingPart(Players.HiddenTraitCatalog.FieldingFirstStep));
-        rec.Inputs.Add(Players.HiddenTraitCatalog.FieldingRoute.Id, fielder.FieldingPart(Players.HiddenTraitCatalog.FieldingRoute));
-        rec.Inputs.Add(Players.HiddenTraitCatalog.FieldingTransfer.Id, fielder.FieldingPart(Players.HiddenTraitCatalog.FieldingTransfer));
+        rec.Inputs.Add(Players.HiddenTraitCatalog.FieldingFirstStep.Id, fielder.FieldingPart(Players.HiddenTraitCatalog.FieldingFirstStep, fc.AbilityEffect.DeltaInt));
+        rec.Inputs.Add(Players.HiddenTraitCatalog.FieldingRoute.Id, fielder.FieldingPart(Players.HiddenTraitCatalog.FieldingRoute, fc.AbilityEffect.DeltaInt));
+        rec.Inputs.Add(Players.HiddenTraitCatalog.FieldingTransfer.Id, fielder.FieldingPart(Players.HiddenTraitCatalog.FieldingTransfer, fc.AbilityEffect.DeltaInt));
         var a = fielder.ToFielder(fc.AbilityEffect);
         rec.Mids.Add("fielder_reaction_s", a.ReactionDelaySeconds);
         rec.Mids.Add("fielder_route_factor", Match.Fielding.FieldingResolver.RouteFactor(a, fc));

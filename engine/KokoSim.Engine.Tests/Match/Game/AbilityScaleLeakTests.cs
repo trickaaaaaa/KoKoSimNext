@@ -119,6 +119,11 @@ public sealed class AbilityScaleLeakTests
             },
         };
         var types = new[] { Personality.Introvert, Personality.MoodMaker, Personality.HotBlood, Personality.LoneWolf, Personality.Normal };
+        // 守備の内訳の差（issue #2534）: 見える守備の端でも Δ=0 と Δ=7 で同じ物理になること。
+        p = p.WithHidden(p.Hidden
+            .With(HiddenTraitCatalog.FieldingFirstStep.Id, r.NextInt(-15, 16))
+            .With(HiddenTraitCatalog.FieldingRoute.Id, r.NextInt(-15, 16))
+            .With(HiddenTraitCatalog.FieldingTransfer.Id, r.NextInt(-15, 16)));
         return p.WithAxes(types[r.NextInt(0, types.Length)]);
     }
 
