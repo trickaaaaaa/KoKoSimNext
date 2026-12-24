@@ -63,8 +63,8 @@
 .ms-fcard--empty { background-color: rgba(251, 250, 246, 0.55); }
 .ms-fcard .ms-who { margin-left: 6px; margin-right: 6px; }
 .ms-fcard .ms-who__name { font-size: 15px; letter-spacing: 0.6px; }
-/* 名前の幅は86px。5文字（姓3＋名2など）までは15pxで収まる。6文字（語彙の最長＝姓3＋名3）は12px、
-   それより長い名前は11pxに落として、切らずに収める。 */
+/* 名前の幅は約95px。5文字（姓3＋名2など）までは15px、6文字（語彙の最長＝姓3＋名3）以上は14pxで、
+   6文字（84px）は切らずに収まる。7字以上は語彙に無い（収まらなければ overflow で切れる）。 */
 .ms-fcard .ms-who__name--long { font-size: 14px; letter-spacing: 0; }
 .ms-fcard .ms-who__name--xlong { font-size: 14px; letter-spacing: 0; }
 .sbk .ms-fcard .rank-chip { min-width: 20px; width: 20px; height: 20px; padding: 0; margin: 0; flex-shrink: 0; }

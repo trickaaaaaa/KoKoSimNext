@@ -292,12 +292,21 @@ namespace KokoSim.Unity.Components
                         txt.Add(cnt);
                     }
                     seg.Add(txt);
+                    // 名前＋数が入ればどちらも出す。入らなければ数だけ畳んで名前を出し、名前も入らなければ隠す。
+                    // 幅は最初に数つきで測った値を覚えておく（数を畳むと txt の幅が変わって行き来するため）。
+                    var fullW = float.NaN;
                     void Fit()
                     {
                         var room = seg.layout.width;
-                        var need = txt.layout.width;
-                        if (float.IsNaN(room) || float.IsNaN(need)) return;
-                        txt.style.visibility = need + 6f <= room ? Visibility.Visible : Visibility.Hidden;
+                        if (float.IsNaN(room)) return;
+                        var counted = txt.childCount < 2 || txt[1].resolvedStyle.display != DisplayStyle.None;
+                        if (counted && !float.IsNaN(txt.layout.width) && txt.layout.width > 0f) fullW = txt.layout.width;
+                        var nameW = name.layout.width;
+                        if (float.IsNaN(fullW) || float.IsNaN(nameW)) return;
+                        var showAll = fullW + 6f <= room;
+                        var showName = nameW + 6f <= room;
+                        txt.style.visibility = showName ? Visibility.Visible : Visibility.Hidden;
+                        if (txt.childCount >= 2) txt[1].style.display = showAll ? DisplayStyle.Flex : DisplayStyle.None;
                     }
                     seg.RegisterCallback<GeometryChangedEvent>(_ => Fit());
                     txt.RegisterCallback<GeometryChangedEvent>(_ => Fit());

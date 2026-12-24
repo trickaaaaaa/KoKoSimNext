@@ -80,7 +80,7 @@
     padding-left: 3px; padding-right: 3px;
 }
 /* さらに小サイズ（issue #452・比較カード埋め込み）：カード幅約156pxへ4組を1行で収める。
-   折り返すと2段組に戻って縦の得が消えるので、ラベル余白とチップ幅を詰めて 4×(13+20+2)=140px に収める。
+   折り返すと2段組に戻って縦の得が消えるので、ラベル余白とチップ幅を詰めて 比較カード内ではラベル余白が左4px・右1px（.sbk-cmp-pl）に上書きされ、4組で約152px＝カード幅約156pxに収める。
    flex-wrap: nowrap は必須（.cat-rank-chips の wrap を打ち消す）。 */
 .cat-rank-chips--sm { flex-wrap: nowrap; justify-content: center; }
 .cat-rank-chips--sm .cat-rank-chips__label { font-size: 14px; margin-left: 1px; margin-right: 1px; }
@@ -139,7 +139,7 @@
 
 /* ── LabeledStackBar：区切りに名前と数を書く積み上げ横棒（練習画面のリデザイン）──
    区切りは flex-grow で比例・間は2px・角は棒の外側だけ丸める（overflow で切る）。
-   余り（lstack__rest）は塗らない＝親の地が見える。文字は白・区切りより広ければ隠す（C# 側）。 */
+   余り（lstack__rest）は塗らない＝親の地が見える。文字は白・名前＋数が入らなければ数を畳み、名前も入らなければ隠す（C# 側）。 */
 .lstack {
     flex-direction: row;
     height: 26px;
