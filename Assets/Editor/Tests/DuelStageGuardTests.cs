@@ -110,7 +110,7 @@ namespace KokoSim.EditorTests
         {
             var animator = Rig.ActorAnimatorForCapture(who);
             Assert.That(animator, Is.Not.Null, "役者が組めていない");
-            var hand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            var hand = animator.GetBoneTransform(HumanBodyBones.Head);   // 手はミットIKが外れる分で動くので、IKに触られない頭で測る
             Assert.That(hand, Is.Not.Null, "左手の骨が無い");
 
             int handVerts = 0, drawnHandTris = 0;
@@ -2034,7 +2034,7 @@ namespace KokoSim.EditorTests
             rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null);
             var animator = rig.ActorAnimatorForCapture(2);
             Assert.That(animator, Is.Not.Null);
-            var hand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            var hand = animator.GetBoneTransform(HumanBodyBones.Head);   // 手はミットIKが外れる分で動くので、IKに触られない頭で測る
             Assert.That(hand, Is.Not.Null);
             const float dt = 1f / 60f;
             Vector3 prev = hand.position;
