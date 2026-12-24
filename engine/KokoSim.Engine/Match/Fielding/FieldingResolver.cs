@@ -455,6 +455,14 @@ public static class FieldingResolver
         // 本塁打: **フェンス上での高さ**がフェンス高以上（issue homerun-rate-explodes-at-high-power）。
         // 旧判定「着地距離≥フェンス距離 かつ 頂点≥フェンス高」は、柵の0〜6m先に落ちる低い当たり
         // （フェンス上では 4m に届かない）まで本塁打にしていた（実測: 本塁打の41%）。
+        // 風で流れてポールの外（ファウル側）で柵を越えた打球はファウル（スタンドへ入ったファウル・issue #2575）。
+        if (CrossedFoulSide(field, ground))
+            return new FieldingPlay
+            {
+                Result = BattedBallResult.Foul,
+                LandingX = 0, LandingZ = 0, HangTimeSeconds = 0, ApexHeightM = 0,
+                RangeM = 0, BearingDeg = ball.BearingDeg, BatterToFirstSeconds = runnerTime,
+            };
         var clearsFence = ClearsFence(field, ground);
         // 柵に当たった高さ（issue #1243）。グラブの届かない高さで当たった打球は、柵に跳ね返る前に空中で捕れない
         // （柵より手前の飛行区間は上の通り道のライナー捕球が見ている）。
@@ -961,9 +969,15 @@ public static class FieldingResolver
     private static bool ClearsFence(FieldGeometry field, BallisticIntegrator.GroundResult ground)
     {
         if (!ground.CrossedFence || ground.FenceCrossPosition.Y < field.FenceHeightM) return false;
-        if (field.Wind.Equals(Vector3D.Zero)) return true;   // 無風は打ち出し方位＝フェア確定。従来と同じ
+        return !CrossedFoulSide(field, ground);
+    }
+
+    /// <summary>風があるとき、柵を横切った点がポールの外（±45°超）か（issue #2575）。無風は打ち出し方位＝フェア確定なので常に false。</summary>
+    private static bool CrossedFoulSide(FieldGeometry field, BallisticIntegrator.GroundResult ground)
+    {
+        if (!ground.CrossedFence || field.Wind.Equals(Vector3D.Zero)) return false;
         var p = ground.FenceCrossPosition;
-        return Math.Abs(Math.Atan2(p.X, p.Z)) <= Math.PI / 4;
+        return Math.Abs(Math.Atan2(p.X, p.Z)) > Math.PI / 4;
     }
 
     /// <summary>
@@ -998,6 +1012,7 @@ public static class FieldingResolver
             && TryLineDriveCatch(avg, samples, ground.HangTimeSeconds, ground.ApexHeightM, coeff.WallCatchPenalty(FenceDistanceAt(field, fenceDist, natural) - naturalRange), coeff) is { } ldc)
             return (ldc.BudgetSeconds - ldc.ReachSeconds, ldc.Fielder.Position);
 
+        if (CrossedFoulSide(field, ground)) return (null, null);   // ファウル＝守備の担当なし
         var clearsFence = ClearsFence(field, ground);
         if (clearsFence) return (null, null);
         var fenceHitAboveReach = ground.CrossedFence && coeff.LineDriveReachHeightM > 0.0

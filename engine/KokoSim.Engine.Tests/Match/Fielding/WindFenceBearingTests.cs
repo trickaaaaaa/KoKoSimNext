@@ -88,4 +88,63 @@ public sealed class WindFenceBearingTests
         }
         Assert.True(found);
     }
+
+    [Fact]
+    public void Issue_RightCenter30_WindTwo_IsFenceHit_NotHomeRun()
+    {
+        var f = Koshien(new Vector3D(-2, 0, 0));
+        var b = Ball(165, 24, 30);
+        var g = Fly(b, f);
+        var p = g.FenceCrossPosition;
+        Assert.InRange(Math.Atan2(p.X, p.Z) * 180 / Math.PI, 27.5, 29.5);
+        Assert.InRange(Math.Sqrt(p.X * p.X + p.Z * p.Z), 106.5, 108.5);
+        Assert.InRange(p.Y, 1.5, 2.5);
+        var play = FieldingResolver.ResolveDetailed(b, f, Aero, BatterAttributes.LeagueAverage, f.StandardAlignment(), C, new Xoshiro256Random(1));
+        Assert.NotEqual(BattedBallResult.HomeRun, play.Result);
+    }
+
+    [Fact]
+    public void WindCarriesBallOverFoulPole_IsFoul_NotFairHit()
+    {
+        // 左ポール際（−43°）から風 −X 向き(4m/s)でさらに左へ流れ、ファウル側で柵を越える。
+        var f = Koshien(new Vector3D(-4, 0, 0));
+        var any = false;
+        for (var kmh = 150.0; kmh <= 185.0; kmh += 5)
+        {
+            var b = Ball(kmh, 30, -43);
+            var g = Fly(b, f);
+            if (!g.CrossedFence) continue;
+            var p = g.FenceCrossPosition;
+            if (Math.Abs(Math.Atan2(p.X, p.Z)) <= Math.PI / 4) continue;
+            any = true;
+            var play = FieldingResolver.ResolveDetailed(b, f, Aero, BatterAttributes.LeagueAverage, f.StandardAlignment(), C, new Xoshiro256Random(1));
+            Assert.Equal(BattedBallResult.Foul, play.Result);
+        }
+        Assert.True(any);
+    }
+
+    [Fact]
+    public void Hamakaze_LeftRightHomeRunCounts_BeforeAfter()
+    {
+        // 甲子園の浜風（右翼→左翼 3m/s）。同じ打球格子を、打ち出し方位の柵（変更前）と横切る方位の柵（変更後）で数える。
+        var f = Koshien(new Vector3D(-3, 0, 0));
+        int oldL = 0, oldR = 0, newL = 0, newR = 0;
+        for (var bearing = -44.0; bearing <= 44.0; bearing += 2)
+            for (var kmh = 140.0; kmh <= 185.0; kmh += 5)
+                for (var angle = 18.0; angle <= 34.0; angle += 4)
+                {
+                    var b = Ball(kmh, angle, bearing);
+                    var fence = f.FenceDistance(bearing * Math.PI / 180.0);
+                    var old = BallisticIntegrator.IntegrateToGround(b.ContactPoint(), b.InitialVelocity(), b.SpinVector(), Aero, fenceDistanceM: fence, wind: f.Wind);
+                    var now = Fly(b, f);
+                    var oldHr = old.CrossedFence && old.FenceCrossPosition.Y >= f.FenceHeightM;
+                    var newHr = now.CrossedFence && now.FenceCrossPosition.Y >= f.FenceHeightM
+                        && Math.Abs(Math.Atan2(now.FenceCrossPosition.X, now.FenceCrossPosition.Z)) <= Math.PI / 4;
+                    if (bearing < 0) { if (oldHr) oldL++; if (newHr) newL++; }
+                    else { if (oldHr) oldR++; if (newHr) newR++; }
+                }
+        _out.WriteLine($"左翼側 HR: 変更前 {oldL} → 変更後 {newL} / 右翼側 HR: 変更前 {oldR} → 変更後 {newR}");
+        Assert.True(newR <= oldR);
+        Assert.True(newL >= oldL - 20);   // 左は増える側（ポール外で落とす分だけ少し減りうる）
+    }
 }
