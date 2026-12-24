@@ -3644,3 +3644,22 @@ screens:
       - show: HomeDashboard
       - wait: 8
       - shot: 02-week4
+
+  # ── 週の球数上限に達した投手は先発に選べない（issue #2476）。開いた時点で別の投手に替わり、選び直すと確定できず理由が出る ──
+  - id: lineup-pitch-limit-2476
+    name: "スタメン設定: 週500球に達したエースは先発から外れて開く。先発に戻すと確定できず理由が出る（issue #2476）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_to_kind: Summer
+      - call: EventService.Clear()
+      - call: PitchLimitScenes.SpendStarter()
+      - show: LineupSetting
+      - wait: 10
+      - read: lu-warn
+      - shot: 01-replaced
+      - click: .lu-sp-card[0]
+      - wait: 3
+      - click: .lu-bench-row[0]
+      - wait: 5
+      - read: lu-warn
+      - shot: 02-ace-blocked
