@@ -195,7 +195,7 @@ namespace KokoSim.Unity.Shell
                     TeamOverall.Of(active));
                 var result = NationService.TransferManager(
                     departing, active, targetSchool, GameClock.YearIndex, RosterService.NextPlayerId, departingCareer);
-                RosterService.AdoptTransferRoster(result.Roster, result.NextPlayerId);
+                RosterService.AdoptTransferRoster(result.Roster, result.NextPlayerId, target.SchoolId);
                 // 転任先の AI 時代の通算は、IDを振り直した新しい部員のキーへ付け替えて自校の通算にする（#1261）。
                 GameSession.Current.Stats.Career.ReplaceWith(result.ArrivingCareer);
                 // 戦績も学校に付いて回る（issue #1413）: 去る学校の試合は旧校へ、転任先がかつて戦った試合は自校へ。
