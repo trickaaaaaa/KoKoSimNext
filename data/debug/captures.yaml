@@ -599,10 +599,10 @@ captures:
     window_calls: [FreezeLiveForCapture(false), wait_until(PlaybackForCapture), EnterFastModeForCapture, expect(FastModeForCapture=True), ClickToPauseForCapture, expect(PauseMenuOpenForCapture=True), shot]
   - id: pause-queued-fast-2522
     name: "タイムを予約したまま高速へ入って戻しても、勝手に開かない（issue #2522）"
-    scenario: fresh-start
+    scenario: pitcher-rattled-lab
     manager: home
     view: panel
-    timeout: 120
+    timeout: 240
     window_calls: [FreezeLiveForCapture(false), wait_until(EngineAheadForCapture), ClickToPauseForCapture, expect(PauseQueuedForCapture=True), EnterFastModeForCapture, expect(PauseQueuedForCapture=False), FastTickForCapture(2), ExitFastModeForCapture, wait(3), expect(PauseMenuOpenForCapture=False), shot]
   # ── 高速試合モードの出入り（issue #2523・#2524） ──
   - id: fast-speed-lit-2523
@@ -668,12 +668,12 @@ captures:
   # ── 俯瞰（2D）の球の間隔（issue #2525）。window-after.txt の判定の時刻から間隔を数える ──
   - id: topdown-pitch-interval-2525
     name: "俯瞰で見せるとき、球の間隔が約1秒（issue #2525）"
-    scenario: fresh-start
+    scenario: pitcher-rattled-lab
     manager: home
     duel_view: false
     view: panel
     window_calls: [FreezeLiveForCapture(false)]
-    window_after: 25
+    window_after: 45
   - id: timeout-offense-1175-1b
     name: "攻撃伝令の場面・後攻＝一塁側ベンチ（issue #1175）"
     scenario: offense-timeout-bottom-lab

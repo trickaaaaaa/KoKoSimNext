@@ -715,6 +715,7 @@ namespace KokoSim.Unity.Debugging
             if (arg != null)
             {
                 var t = method.GetParameters()[0].ParameterType;
+                t = Nullable.GetUnderlyingType(t) ?? t;   // 「指示か、解除（null）」を取るメソッド（SelectPitchBattingForCapture など）
                 try
                 {
                     if (t.IsEnum) args = new[] { Enum.Parse(t, arg, true) };
