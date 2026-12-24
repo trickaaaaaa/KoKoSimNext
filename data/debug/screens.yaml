@@ -3671,3 +3671,50 @@ screens:
       - show: HomeDashboard
       - wait: 8
       - shot: 02-week4
+
+  # ── 年度末に払えなくなった年契約が切れ、ホームの通知に出る（issue #2482） ──
+  - id: contract-cut-2482
+    name: "年度末に部費が足りないと、払えない年契約が切れて通知に出る（issue #2482）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - advance_to_week: 45
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("coach_batting", 1)
+      - call: ManagerService.Contracts.SetLevel("coach_pitching", 1)
+      - call: ManagerService.Contracts.SetLevel("coach_defense", 1)
+      - call: ContractRenewalService.Clear()
+      - set: {ManagerService.Manager.Funds: -400}
+      - advance_weeks: 1
+      - call: EventService.Clear()
+      - call: ContractRenewalService.Clear()
+      - show: HomeDashboard
+      - wait: 15
+      - read: =GameClock.Week
+      - read: =ManagerService.Manager.Funds
+      - read: feed-list
+      - shot: 01-home
+      - show: ManagementScreen
+      - wait: 10
+      - shot: 02-management
+
+  # ── センバツの大会名と開幕バナーの年は、実際に開く3月の年（issue #2500）。観るだけのセンバツは開幕週に組み合わせだけ（issue #2501） ──
+  - id: senbatsu-year-2500
+    name: "選外の年のセンバツ: 開幕週（第48週）の大会タブは組み合わせだけ・題名は開催年。翌週に優勝校の知らせ（issue #2500・#2501）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_to_week: 48
+      - call: EventService.Clear()
+      - read: =GameSession.Current.HasSpectatedSenbatsu
+      - read: =GameSession.Current.SenbatsuTitle
+      - read: =GameSession.Current.SenbatsuDay
+      - show: TournamentPreview
+      - wait: 10
+      - shot: 01-opening-week
+      - advance_weeks: 1
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - read: =GameSession.Current.HasSpectatedSenbatsu
+      - read: feed-list
+      - shot: 02-next-week
