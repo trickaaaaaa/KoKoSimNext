@@ -3980,3 +3980,19 @@ screens:
       - call: EventService.Clear()
       - show: RecordsScreen
       - shot: 02-history-after-transfer
+
+  - id: training-delegated-copy-2638
+    name: "委任中の選手は複製ボタン・元に戻すが押せない見た目になる（委任でない選手は今までどおり・issue #2638）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: TrainingPlan
+      - call: OpenModal(0)
+      - wait: 5
+      - shot: 01-modal-normal
+      - click: delegate-toggle
+      - wait: 3
+      - shot: 02-modal-delegated
+      - click: modal-done
+      - wait: 5
+      - shot: 03-list-delegated-copy-disabled

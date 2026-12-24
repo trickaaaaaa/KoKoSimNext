@@ -220,5 +220,16 @@ namespace KokoSim.EditorTests
             CollectionAssert.AreEqual(new[] { "フライ", "内守", "外守" }, chips.Select(c => c.ShortJp).ToArray());
             CollectionAssert.AreEqual(new[] { false, false, true }, chips.Select(c => c.AltShade).ToArray());
         }
-    }
+    
+        [Test]
+        public void Rows_DelegatedFlagFollowsDelegation_ForCopyButtonDisable()
+        {
+            var state = OpenFirst();
+            Assert.IsFalse(state.BuildView().Rows.First(r => r.Index == 0).Delegated);
+            state.ToggleDelegate(0);
+            var v = state.BuildView();
+            Assert.IsTrue(v.Rows.First(r => r.Index == 0).Delegated, "委任中の行は複製ボタンを無効にする（issue #2638）");
+            Assert.IsTrue(v.DelegateOn, "委任中は「元に戻す」を無効にする（issue #2638）");
+        }
+}
 }
