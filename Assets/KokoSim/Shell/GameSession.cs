@@ -373,6 +373,16 @@ namespace KokoSim.Unity.Shell
                 SetSpringSeedRanks(GameClock.YearIndex, SeedRanking.RanksFromPlacement(LastSpringPlacementIds));
         }
 
+        /// <summary>
+        /// 転任で学校の状態を新しい学校の0へ戻す（issue #2559）: 結束の上下 ΔU・取材のプレッシャーの保留。
+        /// 結束は学校ごとの状態＝面識の無い新しい部へ前の学校の上下を持ち込まない（設計書23 §3.1）。
+        /// </summary>
+        public void ResetSchoolStateForTransfer()
+        {
+            CohesionDelta = 0.0;
+            PendingMatchPressure = 0;
+        }
+
         /// <summary>結束を直接動かす（合宿の夜の語らいなど、効果つきの結果。issue #1482）。</summary>
         public void AddCohesion(double delta)
             => CohesionDelta = Cohesion.ClampDelta(Cohesion.AfterEvent(CohesionDelta, delta));

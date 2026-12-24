@@ -127,6 +127,22 @@ public sealed class AiSchoolYearLedger
 
     private int _championId = NoChampion;
 
+    /// <summary>
+    /// 監督の転任で学校の付け替えをする（issue #2559）。自校（<paramref name="managerId"/>）に積まれた
+    /// 勝数と王者は去る学校＝旧校（<paramref name="oldSchoolId"/>）のものへ移し、転任先
+    /// （<paramref name="targetSchoolId"/>）に積まれた勝数・王者は捨てる（転任先は自校になり全国から外れる）。
+    /// </summary>
+    public void HandOverSchool(int managerId, int oldSchoolId, int targetSchoolId)
+    {
+        lock (_gate)
+        {
+            _wins.Remove(targetSchoolId);
+            if (_wins.Remove(managerId, out var w) && w > 0) Bump(oldSchoolId, w);
+            if (_championId == managerId) _championId = oldSchoolId;
+            else if (_championId == targetSchoolId) _championId = NoChampion;
+        }
+    }
+
     /// <summary>今年度の甲子園王者を据える（大会終了時に1回）。</summary>
     public void SetChampion(int schoolId)
     {
