@@ -836,26 +836,6 @@ screens:
       - read: feed-list
       - shot: 01-home
 
-  - id: new-game-reroll-1855
-    name: "新規ゲーム設定の「試合の展開」（ロードのたびに変わる／ロードしても同じ・issue #1855）"
-    steps:
-      - show: NewGameSetup
-      - call: SetForCapture(13, "湘南台")
-      - shot: 01-on
-      - click: ngs-reroll-off
-      - shot: 02-off
-
-  - id: new-game-reroll-1855-720
-    name: "新規ゲーム設定の「試合の展開」（ロードのたびに変わる／ロードしても同じ・issue #1855）"
-    size: {w: 1280, h: 720}
-    game_scale: true
-    steps:
-      - show: NewGameSetup
-      - call: SetForCapture(13, "湘南台")
-      - shot: 01-on
-      - click: ngs-reroll-off
-      - shot: 02-off
-
   - id: new-game-hokkaido-1334
     name: "新規開始で北海道を選ぶと北北海道/南北海道の2択（PR #1387・issue #1334）"
     steps:
@@ -3644,3 +3624,15 @@ screens:
       - show: HomeDashboard
       - wait: 8
       - shot: 02-week4
+
+  # ── 新規ゲーム設定の配色9行（issue #2586。「試合の展開」の切替は廃止）。青森は候補の字数が多い県 ──
+  - id: new-game-stripe-row-2586
+    name: "新規ゲーム設定: 縞色の行まで全部見えて押せる。校名の候補が途中で切れない（北海道・青森。issue #2586）"
+    steps:
+      - show: NewGameSetup
+      - call: SetForCapture(0, "検証")
+      - wait: 20
+      - shot: 01-hokkaido
+      - call: SetForCapture(1, "検証")
+      - wait: 20
+      - shot: 02-aomori
