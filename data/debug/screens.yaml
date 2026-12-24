@@ -3986,13 +3986,14 @@ screens:
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
+      - set: {RosterService.Active.0.PlanDelegated: true}
       - show: TrainingPlan
+      - wait: 5
+      - shot: 01-list-delegated-copy-disabled
       - call: OpenModal(0)
       - wait: 5
-      - shot: 01-modal-normal
-      - click: delegate-toggle
-      - wait: 3
-      - shot: 02-modal-delegated
-      - click: modal-done
+      - shot: 02-modal-delegated-revert-disabled
+      - call: CancelModal()
+      - call: OpenModal(1)
       - wait: 5
-      - shot: 03-list-delegated-copy-disabled
+      - shot: 03-modal-normal
