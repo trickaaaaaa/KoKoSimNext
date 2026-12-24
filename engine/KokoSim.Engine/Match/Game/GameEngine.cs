@@ -446,6 +446,7 @@ public static class GameEngine
 
     /// <summary>
     /// 直前に確定した打席（<see cref="GameProgress.CurrentOuts"/>／<see cref="GameProgress.CurrentIsTop"/>）の直後に、
+    /// （打席の途中の采配窓では前の打席の状態を読む＝その半回の頭で交代待ちは判定済みなので、ここでは使い道が無い）
     /// <see cref="Steps"/> がもう打席を出さず試合を終えるか（issue #2518）。サヨナラ・規定回以降の決着・延長上限・
     /// コールド（打席の途中で打ち切る裏／表を終えた時点の後攻リード）・後攻リードで裏を省く、を
     /// <see cref="Steps"/> の終了条件と同じ形で答える。副作用・乱数消費なし。
