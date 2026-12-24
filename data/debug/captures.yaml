@@ -295,7 +295,6 @@ captures:
     overrides: {MatchLiveController.FieldersLeftForceForCapture: true}
 
   - id: throw-slip-1552
-  - id: throw-slip-1552
     name: "左翼ゴロの送球で足が滑らない（issue #1552・捕球〜リリースの水平移動と足の滑りの実測）"
     scenario: of-grounder-runner-lf-lab
     manager: home
