@@ -61,7 +61,7 @@ namespace KokoSim.Unity.Audio
         /// <summary>攻守交代の間・高速試合モードなど、いったん演奏を止める（次の <see cref="SetOffense"/> で再開）。</summary>
         public static void Rest()
         {
-            if (_host != null) _host.SetTheme(null);
+            if (_host != null) _host.FadeAll();   // 得点の曲も絞って止める（#2630）
         }
 
         /// <summary>
@@ -159,7 +159,8 @@ namespace KokoSim.Unity.Audio
 
         public void SetTheme(AudioClip clip)
         {
-            _fadingAll = false;
+            // 得点の曲を絞っている最中は絞りを続ける（絞り切ってから次の曲が始まる）
+            if (_fanfareClock < 0f) _fadingAll = false;
             _wanted = clip;
         }
 
@@ -193,9 +194,11 @@ namespace KokoSim.Unity.Audio
             _fanfare.Stop(); _fanfare.clip = null;
         }
 
-        private void Update()
+        private void Update() => Step(Time.unscaledDeltaTime);
+
+        /// <summary>1コマぶん進める（テストが時間を指定して回せるよう Update から分けてある）。</summary>
+        internal void Step(float dt)
         {
-            float dt = Time.unscaledDeltaTime;
             float step = dt / SwitchFadeSeconds;
             float prevDuck = _duck;
             _duck = Mathf.MoveTowards(_duck, _ducked ? DuckLevel : 1f, dt / DuckSeconds * (1f - DuckLevel));
