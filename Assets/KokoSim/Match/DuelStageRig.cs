@@ -5697,7 +5697,7 @@ namespace KokoSim.Unity.Match
                 // 見逃しのタイミング取り（トップで据え置き）→構え。構えが同じクリップの頭（IdleFromOwnClip=0）の
                 // ときはクリップ内の飛びになるので、ハードカットせず同一クリップ内クロスフェードで戻す
                 // （振り切り→構えの巻き戻しは従来どおりハードカット＝据え置きの後なので許容している）
-                CrossfadeActorTo(a, 0f, CrossfadeSeconds, stoppedAt);
+                CrossfadeActorTo(a, 0f, CrossfadeSeconds, -1f);
                 a.EndAt = a.IdleEndAt;
                 if (a.HoldAtEnd) a.Holding = true;
                 return;
