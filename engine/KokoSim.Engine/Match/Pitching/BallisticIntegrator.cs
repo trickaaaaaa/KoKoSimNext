@@ -134,6 +134,11 @@ public static class BallisticIntegrator
     /// <see cref="Field.FieldGeometry.Wind"/>（試合ごとに <see cref="Game.WindModel.ApplyForMatch"/> が差し替える）を渡す。
     /// 既定ゼロ＝無風＝従来の弾道と1ビットも変わらない。
     /// </param>
+    /// <param name="fenceDistanceAtBearing">
+    /// 方位角[rad]（0=中堅・+=右翼側）→その方向の柵までの距離[m]（issue #2575）。<paramref name="wind"/> が非ゼロのときだけ使い、
+    /// 毎歩「その点の方位の柵」を越えたかで横切りを決める（風で横へ流れた打球は、打ち出した方位と違う柵を越えるため）。
+    /// null か無風なら従来どおり <paramref name="fenceDistanceM"/> の半径比較＝無風の結果は1ビットも変わらない。
+    /// </param>
     public static GroundResult IntegrateToGround(
         Vector3D contactPoint,
         Vector3D initialVelocity,
@@ -143,12 +148,14 @@ public static class BallisticIntegrator
         double fenceDistanceM = double.PositiveInfinity,
         double sampleStepSeconds = 0.0,
         List<FlightSample>? samples = null,
-        Vector3D wind = default)
+        Vector3D wind = default,
+        Func<double, double>? fenceDistanceAtBearing = null)
     {
         aero = aero.ForBattedBall(); // 打球にだけ効かせる抗力の倍率（issue #2131）。1.0 なら同じ参照
         var state = new State(contactPoint, initialVelocity);
         var time = 0.0;
         var apex = contactPoint.Y;
+        var bearingFence = fenceDistanceAtBearing is not null && !wind.Equals(Vector3D.Zero);
         var trackFence = !double.IsInfinity(fenceDistanceM) && !double.IsNaN(fenceDistanceM) && fenceDistanceM > 0.0;
         var crossed = false;
         var crossAt = 0.0;
@@ -189,10 +196,23 @@ public static class BallisticIntegrator
             {
                 var r0 = HorizontalRange(state.Position);
                 var r1 = HorizontalRange(next.Position);
-                if (r1 >= fenceDistanceM && r0 < fenceDistanceM)
+                // 風のあるときは、その点の方位の柵までの距離で比べる（issue #2575）。
+                var f0 = bearingFence ? fenceDistanceAtBearing!(Math.Atan2(state.Position.X, state.Position.Z)) : fenceDistanceM;
+                var f1 = bearingFence ? fenceDistanceAtBearing!(Math.Atan2(next.Position.X, next.Position.Z)) : fenceDistanceM;
+                if (r1 >= f1 && r0 < f0)
                 {
                     // 横切りの瞬間を1歩の中で線形補間（着地の補間と同じ流儀）。
-                    var frac = r1 > r0 ? (fenceDistanceM - r0) / (r1 - r0) : 1.0;
+                    double frac;
+                    if (bearingFence)
+                    {
+                        var d0 = r0 - f0;
+                        var d1 = r1 - f1;
+                        frac = d1 > d0 ? -d0 / (d1 - d0) : 1.0;
+                    }
+                    else
+                    {
+                        frac = r1 > r0 ? (fenceDistanceM - r0) / (r1 - r0) : 1.0;   // 無風は従来式のまま（1ビットも変えない）
+                    }
                     crossed = true;
                     crossPos = state.Position + (next.Position - state.Position) * frac;
                     crossVel = state.Velocity + (next.Velocity - state.Velocity) * frac;

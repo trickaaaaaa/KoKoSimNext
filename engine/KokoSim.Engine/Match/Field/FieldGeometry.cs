@@ -147,6 +147,13 @@ public sealed record FieldGeometry
     }
 
     /// <summary>
+    /// <see cref="FenceDistance"/> をフェア範囲（±45°＝ポール）へ丸めた版（issue #2575）。風で流れた打球が
+    /// ポールの外へ出たとき、柵の式を外挿せずポールの距離で頭打ちにする。
+    /// </summary>
+    public double FenceDistanceClamped(double bearingRad) =>
+        FenceDistance(Math.Clamp(bearingRad, -Math.PI / 4, Math.PI / 4));
+
+    /// <summary>
     /// 方位角 φ [rad] の方向にある、競技場を囲む壁までの距離 [m]。フェア側（|φ|≤45°）は <see cref="FenceDistance"/>、
     /// ファウル側（|φ|&gt;45°）は <see cref="InFoulTerritory"/> と同じ形＝ラインから垂直に <see cref="FoulSideM"/> の壁
     /// （ライン沿いは両翼フェンスの距離で頭打ち）。<see cref="FenceDistance"/> は cos(2φ) の補間なのでフェアの外へ
