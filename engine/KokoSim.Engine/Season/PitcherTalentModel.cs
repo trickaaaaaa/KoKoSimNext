@@ -43,7 +43,7 @@ public static class PitcherTalentModel
 
     /// <summary>
     /// 外部コーチに見出された（覚醒）ことにする。投手系の伸びの倍率が上がる（<see cref="TrainingCoefficients.PitcherAwakenedGrowthFactor"/>）のに加え、
-    /// 投手系能力の才能上限を <see cref="InsightCoefficients.PitcherTalentCapBonus"/> だけ引き上げる（99で止める）。
+    /// 投手系能力の才能上限を <see cref="InsightCoefficients.PitcherTalentCapBonus"/> だけ引き上げる（スタミナ以外は99で止める。スタミナは上限なし）。
     /// 倍率だけでは、必要経験値が指数で増えるぶん伸びがほとんど変わらず、生成時の野手並みの才能上限にも当たるため。
     /// </summary>
     public static void Discover(DevelopingPlayer p, InsightCoefficients c)
@@ -52,7 +52,7 @@ public static class PitcherTalentModel
         foreach (var k in AbilityKinds.All)
         {
             if (!AbilityKinds.IsPitching(k)) continue;
-            p.SetCap(k, System.Math.Min(99, p.Cap(k) + c.PitcherTalentCapBonus));
+            p.RaiseCap(k, c.PitcherTalentCapBonus);
         }
     }
 

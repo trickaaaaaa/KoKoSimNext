@@ -222,7 +222,7 @@
        **外部コーチ**（見出された＝`DevelopingPlayer.PitcherTalent = Discovered`）の2段のイベントが起きる（`PitcherTalentModel`）。
        肩書き（投手か野手か）は見ない＝投手として使っていても伸び悩んでいれば対象。見立てだけでは伸びは変わらない。
        見出されると投手系の倍率の上限が外れて `training.pitcher_awakened_growth_factor`（2.0）になり、投手系の才能上限も
-       `insight.pitcher_talent_cap_bonus`（+15・99で止まる）上がる。対象は見える能力がセンスに追いついていない選手だけなので、
+       `insight.pitcher_talent_cap_bonus`（+15・スタミナ以外は99で止まる。スタミナは上限なしなので止めない＝`DevelopingPlayer.RaiseCap`）上がる。対象は見える能力がセンスに追いついていない選手だけなので、
        強い投手の伸びの目標（3年 +15〜20km/h・上限 +28）は動かない。出口はノベルの結果行と通知フィードだけで、選手詳細には常時出さない
   3. **盗塁の読み**: 旧実装が精神力で代用していた所（`StealReadModel`）を投手センス（効き Pitching 通し）へ置き換えた（牽制は #2154 で外した）
 

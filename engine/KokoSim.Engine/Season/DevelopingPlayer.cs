@@ -417,6 +417,20 @@ public sealed class DevelopingPlayer
 
     public void SetLevel(AbilityKind k, int value) => _level[(int)k] = value;
     public void SetCap(AbilityKind k, int value) => _cap[(int)k] = value;
+
+    /// <summary>
+    /// 才能上限を上げる。スタミナは上限なし（#356）＝99で切らず 上限＋量、ほかは min(99, 上限＋量)。
+    /// 今の上限を下回らない（上げるイベントで下がらない）。戻り値＝実際に上がった量。
+    /// </summary>
+    public int RaiseCap(AbilityKind k, int amount)
+    {
+        var before = _cap[(int)k];
+        var after = before + amount;
+        if (k != AbilityKind.Stamina) after = System.Math.Min(99, after);
+        if (after <= before) return 0;
+        _cap[(int)k] = after;
+        return after - before;
+    }
     public void AddExp(AbilityKind k, double value) => _exp[(int)k] += value;
     public void ConsumeExp(AbilityKind k, double value) => _exp[(int)k] -= value;
     public void IncrementLevel(AbilityKind k) => _level[(int)k]++;

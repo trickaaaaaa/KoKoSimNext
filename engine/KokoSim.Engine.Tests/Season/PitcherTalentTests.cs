@@ -30,6 +30,43 @@ public sealed class PitcherTalentTests
         return p;
     }
 
+    // --- 才能上限の引き上げ: スタミナは上限なし（#356・issue #2528）、ほかは99で止まる ---
+
+    [Fact]
+    public void Discover_StaminaCapAbove99_RisesFurther_NeverDrops()
+    {
+        var p = Make(1, 55, 20);
+        p.SetCap(AbilityKind.Stamina, 105);
+        PitcherTalentModel.Discover(p, Ic);
+        Assert.Equal(105 + Ic.PitcherTalentCapBonus, p.Cap(AbilityKind.Stamina));
+    }
+
+    [Fact]
+    public void Discover_OtherPitchingCaps_StopAt99_AndNeverDrop()
+    {
+        var p = Make(1, 55, 20);
+        p.SetCap(AbilityKind.Velocity, 95);
+        p.SetCap(AbilityKind.Control, 99);
+        PitcherTalentModel.Discover(p, Ic);
+        Assert.Equal(99, p.Cap(AbilityKind.Velocity));
+        Assert.Equal(99, p.Cap(AbilityKind.Control));
+    }
+
+    [Fact]
+    public void RaiseCap_StaminaIsUncapped_OthersStopAt99_ReturnsActualGain()
+    {
+        var p = Make(1, 55, 20);
+        p.SetCap(AbilityKind.Stamina, 99);
+        p.SetCap(AbilityKind.Contact, 99);
+        p.SetCap(AbilityKind.Power, 96);
+        Assert.Equal(5, p.RaiseCap(AbilityKind.Stamina, 5));
+        Assert.Equal(104, p.Cap(AbilityKind.Stamina));
+        Assert.Equal(0, p.RaiseCap(AbilityKind.Contact, 5));
+        Assert.Equal(99, p.Cap(AbilityKind.Contact));
+        Assert.Equal(3, p.RaiseCap(AbilityKind.Power, 5));
+        Assert.Equal(99, p.Cap(AbilityKind.Power));
+    }
+
     // --- 対象の判定: センスと見える投手能力の差だけ。役（投手か野手か）は見ない ---
 
     [Fact]
