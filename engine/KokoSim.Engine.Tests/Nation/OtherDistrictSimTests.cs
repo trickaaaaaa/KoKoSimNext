@@ -136,4 +136,15 @@ public sealed class OtherDistrictSimTests
         Assert.Empty(result.Games);
         Assert.Equal(result.Qualifiers.Select(s => s.Id), Run().Qualifiers.Select(s => s.Id));
     }
+
+    /// <summary>issue #2548: 3位決定戦は秋だけ。8校の勝ち抜きは本戦7試合＋秋のみ3位決定戦1試合。</summary>
+    [Theory]
+    [InlineData(KokoSim.Engine.Season.TournamentKind.AutumnDistrict, 8)]
+    [InlineData(KokoSim.Engine.Season.TournamentKind.SpringDistrict, 7)]
+    public void Knockout_ThirdPlaceMatch_OnlyInAutumn(KokoSim.Engine.Season.TournamentKind kind, int expectedGames)
+    {
+        var result = OtherDistrictSim.RunKnockout(MakeSchools(7000, 8), 3, Coeff, new Xoshiro256Random(11),
+            Schedule, "t", NewResolver(new NationRosters(new AiRosterDeps())), kind);
+        Assert.Equal(expectedGames, result.Games.Count);
+    }
 }

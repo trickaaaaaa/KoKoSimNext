@@ -29,16 +29,17 @@ public readonly record struct OtherDistrictGame(int AwayId, int HomeId, GameResu
 /// </summary>
 public static class OtherDistrictSim
 {
-    /// <summary>勝ち抜き戦の地区。順位上位 <paramref name="advance"/> 校が進出する。</summary>
+    /// <summary>勝ち抜き戦の地区。順位上位 <paramref name="advance"/> 校が進出する。3位決定戦は <paramref name="kind"/> が <see cref="ThirdPlaceRule"/> に当てはまるときだけ（春は無い・issue #2548）。</summary>
     public static OtherDistrictResult RunKnockout(
         IReadOnlyList<School> entrants, int advance, NationCoefficients coeff, IRandomSource rng,
-        TournamentSchedule schedule, string title, IBackgroundMatchResolver? resolver)
+        TournamentSchedule schedule, string title, IBackgroundMatchResolver? resolver,
+        Season.TournamentKind kind = Season.TournamentKind.AutumnDistrict)
     {
         if (entrants.Count <= advance) return new OtherDistrictResult(entrants, Array.Empty<OtherDistrictGame>());
 
         var games = new List<OtherDistrictGame>();
         var runner = TournamentRunner.Spectated(entrants, coeff, rng, schedule, title, resolver,
-            onBackgroundMatch: (a, h, g) => games.Add(new OtherDistrictGame(a, h, g)), thirdPlaceMatch: true);
+            onBackgroundMatch: (a, h, g) => games.Add(new OtherDistrictGame(a, h, g)), thirdPlaceMatch: ThirdPlaceRule.AppliesTo(kind));
         runner.DrainBracketResolution();
 
         var byId = entrants.ToDictionary(s => s.Id);
