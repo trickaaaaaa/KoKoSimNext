@@ -86,10 +86,10 @@ namespace KokoSim.EditorTests
             SetWeek(46);
             var next = GameClock.YearIndex + 1;
             Transfer();
-            var shown = ProspectService.Current.Players.Select(p => p.Id).ToList();
+            var shown = ProspectService.Current.Players.Select(p => p.Name).ToList();
             Assert.IsNotEmpty(shown);
             RosterService.AdvanceYear(next);
-            var joined = RosterService.Roster.Where(p => p.Grade == 1).Select(p => p.Id).ToList();
+            var joined = RosterService.Roster.Where(p => p.Grade == 1).Select(p => p.Name).ToList();
             CollectionAssert.AreEquivalent(shown, joined, "3月に見せた予定者がそのまま入部していない");
         }
     }
