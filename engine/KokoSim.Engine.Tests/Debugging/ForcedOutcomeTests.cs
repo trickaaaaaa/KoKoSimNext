@@ -181,6 +181,45 @@ public sealed class ForcedOutcomeTests
         Assert.Single(prog.Save().Decisions);
     }
 
+    /// <summary>決定の無い試合は、シークしてから最後まで流してもシークしない試合と一致する。</summary>
+    [Fact]
+    public void SeekBackWithoutDecisions_MatchesUninterrupted()
+    {
+        var full = GameResultDigest.Sha256Of(DeterminismCards.Run("avg", 21UL));
+        var prog = new MatchProgression(DeterminismCards.Team("A"), DeterminismCards.Team("H"), new GameContext(), 21UL);
+        prog.AdvancePa(12);
+        prog.SeekTo(3);
+        Assert.Empty(prog.Save().Decisions);
+        Assert.Equal(full, GameResultDigest.Sha256Of(prog.FinishRemaining()));
+    }
+
+    /// <summary>
+    /// シークで残りの強制発動を持ったまま下書きを始め、残りが捨てられても、下書きの件数と取り消しが効く。
+    /// 取り消すと下書き中に積んだ決定だけが消える（issue #2519 のレビュー指摘）。
+    /// </summary>
+    [Fact]
+    public void SeekBack_ThenSubstitutionDraft_CancelRemovesOnlyDraftDecisions()
+    {
+        var prog = new MatchProgression(DeterminismCards.Team("A"), DeterminismCards.Team("H"), new GameContext(), 21UL);
+        prog.AdvancePa(10);
+        prog.ForceNext(ForcedOutcome.HomeRun);
+        prog.AdvancePa(3);
+        prog.SeekTo(3);
+        Assert.Single(prog.Save().Decisions);
+
+        prog.BeginSubstitutionDraft();
+        var offenseIsAway = prog.Current is null || prog.Current.IsTop;
+        var applied = prog.PinchHitUpcoming(!offenseIsAway ? false : true, 0);
+        if (!applied) applied = prog.PinchHitUpcoming(offenseIsAway ? false : true, 0);
+        Assert.True(applied, "代打が入らない（前提が崩れた）");
+        Assert.Equal(1, prog.SubstitutionDraftCount);
+        Assert.Single(prog.Save().Decisions);
+
+        prog.CancelSubstitutionDraft();
+        Assert.Empty(prog.Save().Decisions);
+        Assert.False(prog.InSubstitutionDraft);
+    }
+
     /// <summary>シークしてから最後まで流した結果は、シークしない実行と完全一致する。</summary>
     [Fact]
     public void SeekThenFinish_MatchesUninterrupted()

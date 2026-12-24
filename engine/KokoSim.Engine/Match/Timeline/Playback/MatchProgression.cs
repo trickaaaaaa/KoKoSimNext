@@ -322,6 +322,14 @@ public sealed class MatchProgression
         var drop = new List<GameDecision>();
         foreach (var l in _pending.Values) foreach (var d in l) drop.Add(d);
         _pending = null;
+        // 下書きの開始点（件数）は、捨てた分だけ詰める＝取り消し・件数が捨てる前と同じ意味を保つ。
+        if (_draftMark is int mark)
+        {
+            var before = 0;
+            for (var i = 0; i < _decisions.Count && i < mark; i++)
+                if (drop.Exists(x => ReferenceEquals(x, _decisions[i]))) before++;
+            _draftMark = mark - before;
+        }
         _decisions.RemoveAll(d => drop.Exists(x => ReferenceEquals(x, d)));
     }
 
