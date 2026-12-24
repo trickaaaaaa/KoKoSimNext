@@ -83,6 +83,9 @@ namespace KokoSim.Unity.Shell
         private static ulong _rosterSeed = DefaultSeed;
         private static double? _rosterTalentCenterOverride;
 
+        /// <summary>部員が生成済みか。副作用なし（<see cref="Roster"/> と違い、参照しても既定ロスターを作らない。issue #2633）。</summary>
+        public static bool IsGenerated => _roster != null;
+
         /// <summary>共有ロスター（セッション内で同一インスタンス・順序安定）。初回アクセスで生成。夏引退者は含むが卒業生は含まない。</summary>
         public static IReadOnlyList<DevelopingPlayer> Roster => _roster ??= Build(_rosterSeed, _rosterTalentCenterOverride);
 
