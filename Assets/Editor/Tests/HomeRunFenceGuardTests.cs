@@ -76,7 +76,8 @@ namespace KokoSim.EditorTests
             {
                 for (int deg = -44; deg <= 44; deg++)
                     for (int h = 0; h < DuelStageRig.FenceScanHeights.Length; h++)
-                        Assert.That(rig.DrawnFenceGapForCapture(deg, h), Is.EqualTo(0f).Within(0.1f),
+                        // 手前に出ていたら体が入る。奥はよい（市営の球場は低い塀の上の金網が0.3m下がっている）
+                        Assert.That(rig.DrawnFenceGapForCapture(deg, h), Is.InRange(-0.1f, 0.5f),
                             $"{deg}°・高さ {DuelStageRig.FenceScanHeights[h]}m: 描いた面が判定のフェンスとずれている（NaN＝面に当たらない）");
             }
             finally { rig.Dispose(); }
