@@ -450,6 +450,34 @@ public sealed class MetricTests
         Assert.Equal(0.0, calc.Evaluate("F14", new AnalyticsQuery(Pitcher) { PitchType = PitchType.Slider }).Denominator);
     }
 
+    /// <summary>打席の途中で投手・打者が替わったら、初球は投げた／受けた本人の分だけ数える（issue #2536）。</summary>
+    [Fact]
+    public void MidAtBatChange_FirstPitchBelongsToTheOneWhoThrewOrFacedIt()
+    {
+        // 初球は投手51（替わる前）が投げ、打席は投手50が終えた。
+        var relieved = Calc(Pa(R.Strikeout, P(PitchKind.CalledStrike, true) with { PitcherId = 51 }, P(PitchKind.SwingingStrike, true)));
+        foreach (var id in new[] { "PC8", "PC10" })
+            Assert.Equal(0.0, Pit(relieved, id).Denominator);
+        // 初球は代打前の打者6が受けた。
+        var pinch = Calc(Pa(R.Strikeout, P(PitchKind.CalledStrike, true) with { BatterId = 6 }, P(PitchKind.SwingingStrike, true)));
+        foreach (var id in new[] { "C8", "C10" })
+            Assert.Equal(0.0, Bat(pinch, id).Denominator);
+        // 替わらなければ従来どおり。
+        var plain = Calc(Pa(R.Strikeout, P(PitchKind.CalledStrike, true), P(PitchKind.SwingingStrike, true)));
+        Assert.Equal(1.0, Bat(plain, "C8").Denominator);
+        Assert.Equal(1.0, Pit(plain, "PC8").Denominator);
+    }
+
+    /// <summary>先頭打者の途中で継投しても、先発は最初の球を投げた投手に付く（issue #2536）。</summary>
+    [Fact]
+    public void MidAtBatRelief_StartIsCreditedToTheFirstPitcher()
+    {
+        var calc = Calc(Pa(R.Strikeout, P(PitchKind.CalledStrike, true) with { PitcherId = 51 }, P(PitchKind.SwingingStrike, true)));
+        Assert.Equal(0.0, Pit(calc, "D19").Value);
+        var starterOnly = Calc(Pa(R.Strikeout, P(PitchKind.CalledStrike, true), P(PitchKind.SwingingStrike, true)));
+        Assert.Equal(1.0, Pit(starterOnly, "D19").Value);
+    }
+
     [Theory]
     [InlineData(PitchBattingOverride.Bunt, false, 0)]
     [InlineData(PitchBattingOverride.SafetyBunt, false, 0)]
