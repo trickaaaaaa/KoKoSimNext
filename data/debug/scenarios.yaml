@@ -640,6 +640,57 @@ scenarios:
     outs: 0
     seed: 20270764
 
+  # フェンス際の外野手（issue #2451）。長打をフェンス際で拾ってすぐ投げる場面と、本塁打を見送る場面。自然な解決をシードで固定。
+  # 係数変更で崩れたらテスト（CaromScenarioTests）が赤くなる → seed を選び直す
+  - id: of-wall-left-lab
+    name: 守備検証・フェンス際で拾ってすぐ投げる（左翼・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20282009
+  - id: of-wall-center-lab
+    name: 守備検証・フェンス際で拾ってすぐ投げる（中堅・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20284783
+  - id: of-wall-right-lab
+    name: 守備検証・フェンス際で拾ってすぐ投げる（右翼・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20280668
+  - id: hr-watch-left-lab
+    name: 守備検証・本塁打を見送る（左翼・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20284577
+  - id: hr-watch-center-lab
+    name: 守備検証・本塁打を見送る（中堅・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20289273
+  - id: hr-watch-right-lab
+    name: 守備検証・本塁打を見送る（右翼・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20280217
+
   # 外野前ヒットで二塁走者が還り、外野手→中継→本塁と送球してセーフになる場面（issue #1854）。判定に合わせる遅れを
   # 中継の内野手が全部持たず、外野手の握り替え・送球の球速・中継の握り替えへ散らす絵の確認用。force: Single で打球を単打に固定し、
   # 最初の打席が「中継して本塁セーフ」になるシードをシードで固定する。チームは呼び出し側シード 1 で組む前提

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using KokoSim.Config;
 using KokoSim.Engine.Debugging;
+using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Timeline;
@@ -40,4 +41,47 @@ public sealed class CaromScenarioTests
         var gap = Math.Sqrt(Math.Pow(at.X - rebound.To.X, 2) + Math.Pow(at.Y - rebound.To.Z, 2));
         Assert.True(gap <= 1.5, $"球まで {gap:F1}m 届いていない");
     }
+
+    /// <summary>フェンス際で拾ってすぐ投げる場面（issue #2451）。体の中心がフェンスの 0.75m 以内まで行き、着いて1.5秒以内に投げる。</summary>
+    [Theory]
+    [InlineData("of-wall-left-lab", FieldPosition.LeftField)]
+    [InlineData("of-wall-center-lab", FieldPosition.CenterField)]
+    [InlineData("of-wall-right-lab", FieldPosition.RightField)]
+    public void FirstBatter_IsPickedUpAtTheWallAndThrownBack(string id, FieldPosition fielder)
+    {
+        var (play, field, result) = FirstPlay(id);
+        Assert.NotEqual(PlateAppearanceResult.HomeRun, result);
+        var arrive = ArrivalAtFence(play, field, fielder, 0.75);
+        Assert.True(arrive is not null, $"フェンス際まで行っていない（{result}）＝seed を選び直す");
+        var release = play.Ball.First(s => s.FromRole == fielder && s.T0 >= arrive).T0;
+        Assert.InRange(release - arrive!.Value, 0.0, 1.5);
+    }
+
+    /// <summary>本塁打を見送る場面（issue #2451）。狙った外野手がフェンスの 1.0m 手前まで追う。</summary>
+    [Theory]
+    [InlineData("hr-watch-left-lab", FieldPosition.LeftField)]
+    [InlineData("hr-watch-center-lab", FieldPosition.CenterField)]
+    [InlineData("hr-watch-right-lab", FieldPosition.RightField)]
+    public void FirstBatter_HomeRunIsWatchedAtTheFence(string id, FieldPosition fielder)
+    {
+        var (play, field, result) = FirstPlay(id);
+        Assert.True(result == PlateAppearanceResult.HomeRun, $"本塁打でない（{result}）＝seed を選び直す");
+        Assert.NotNull(ArrivalAtFence(play, field, fielder, 1.05));
+    }
+
+    private static (PlaybackPlay Play, FieldGeometry Field, PlateAppearanceResult Result) FirstPlay(string id)
+    {
+        Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet(id, out var def));
+        var b = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true }, 1UL);
+        var prog = new MatchProgression(b.Away, b.Home, b.Ctx, b.Seed, b.Start);
+        for (var k = 0; k < 40 && prog.PlayLog.Count == 0; k++) prog.Advance();
+        var first = prog.PlayLog[0];
+        return (PlayTimelineAdapter.ToPlaybackPlay(first.Timeline!), b.Ctx.Field, first.Result);
+    }
+
+    private static double? ArrivalAtFence(PlaybackPlay play, FieldGeometry field, FieldPosition fielder, double withinM)
+        => play.Moves.TryGetValue(fielder, out var moves)
+            ? moves.Where(m => field.FenceDistance(Math.Atan2(m.To.X, m.To.Y)) - Math.Sqrt(m.To.X * m.To.X + m.To.Y * m.To.Y) <= withinM)
+                .Select(m => (double?)m.T1).FirstOrDefault()
+            : null;
 }

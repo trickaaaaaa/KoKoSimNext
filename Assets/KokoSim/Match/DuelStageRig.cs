@@ -4079,6 +4079,7 @@ namespace KokoSim.Unity.Match
             if (stepped)
             {
                 GroundFix(_pitcher);   // 投球ループはルートモーションでマウンドを降りるためコマ毎に接地
+                KeepOutfieldersInsideFence();   // フェンス際の送球で足が面へ入らないように（issue #2451）
                 if (_standingPreview) GroundFix(_batter);
                 // 後逸クリップも**ルートモーション付き**なのでコマ毎に接地する（issue #525 のデグレ修正）。
                 // 捕手はそれまで捕球5方向＝全部その場もの（足の上下が実測 0.075〜0.086m＝数mm）しか
