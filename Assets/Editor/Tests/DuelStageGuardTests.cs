@@ -2024,18 +2024,26 @@ namespace KokoSim.EditorTests
 
         /// <summary>
         /// 据え置き明けに構えへ戻るクロスフェードは、止めた姿勢から始まること（issue #2587）。
-        /// 退場側をクリップ0秒の姿勢から作ると、フェードを始めたコマで姿勢が1コマで跳ぶ。
-        /// 手の骨の動きを毎コマ測り、フェードに入ったコマの移動量が通常のコマの動きの範囲に収まることを見る。
+        /// 退場側をクリップ0秒の姿勢から作ると、据え置き明けに姿勢が1コマで跳ぶ。
+        /// 骨の移動量では測れなかった（フェードを始めたコマに移る先の姿勢が映る件＝#2589 と、接地・ルートの補正が
+        /// 同じコマに混ざり、実装を壊しても直しても同じ値になる）ので、退場側のクリップ時刻を直接読む。
+        /// 実装を壊して（退場時刻に -1 を渡す＝0秒の姿勢）赤になることを確認済み。
         /// </summary>
         [Test]
-        public void Catcher_ReturnToStance_DoesNotJumpOnTheFirstFadeFrame()
+        public void Catcher_ReturnToStance_FadesOutFromTheHeldPose()
         {
             var rig = Rig;
             var pitch = new DuelPitchFlight(0.05f, 0.2f, 0.05f, 0.6f, 0.5f, 0.05f, 0.2f, 140f);
             rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null);
-            float jump = FirstFadeFrameJump(rig, r => r.CatcherFadingForTest, r => Sig(r.CatcherBoneForTest), 0f);
-            Assert.That(jump, Is.GreaterThanOrEqualTo(0f), "据え置き明けのクロスフェードが起きなかった");
-            Assert.That(jump, Is.LessThan(MaxFadeStartJumpM), $"フェードに入ったコマで手が {jump:F3}m 跳んだ（止めた姿勢から繋がっていない）");
+            const float dt = 1f / 60f;
+            float exitTime = -1f;
+            for (int i = 0; i < 600 && exitTime < 0f; i++)
+            {
+                rig.Tick(dt);
+                exitTime = rig.CatcherFadeFromTimeForTest;
+            }
+            Assert.That(rig.CatcherFadingForTest, Is.True, "据え置き明けのクロスフェードが起きなかった");
+            Assert.That(exitTime, Is.GreaterThan(0.05f), $"退場側がクリップ {exitTime:F3}s（0秒の姿勢）から始まっている");
         }
 
         /// <summary>見逃し（トップで据え置き）→構えのクロスフェードも、止めた姿勢から始まること（issue #2587）。</summary>
@@ -2051,53 +2059,14 @@ namespace KokoSim.EditorTests
             // 据え置き（0.45秒）が明けて構えへ戻るクロスフェードに入るまで進め、退場側の時刻を読む。
             // 退場側がクリップ0秒の姿勢だと、トップ用の開き戻しの補正まで0秒の姿勢に掛かって上体が余計に回る
             float exitTime = -1f;
-            for (int i = 0; i < 900 && exitTime < 0f; i++)
+            bool fading = false;
+            for (int i = 0; i < 900 && !fading; i++)
             {
                 rig.Tick(dt);
-                if (i * dt >= 0.6f) exitTime = rig.BatterFadeFromTimeForTest;
+                if (i * dt >= 0.6f && rig.BatterClipForTest.Fading) { fading = true; exitTime = rig.BatterFadeFromTimeForTest; }
             }
-            Assert.That(exitTime, Is.GreaterThanOrEqualTo(0f), "見逃しの据え置き明けのクロスフェードが起きなかった");
+            Assert.That(fading, Is.True, "見逃しの据え置き明けのクロスフェードが起きなかった");
             Assert.That(exitTime, Is.GreaterThan(0.3f), $"退場側がクリップ {exitTime:F3}s（0秒の姿勢）から始まっている");
-        }
-
-        /// <summary>据え置き明けのフェードに入って3コマ後（重み約2割）までに骨が動いてよい量[m]。壊した実装では0.36。</summary>
-        private const float MaxFadeStartJumpM = 0.15f;
-
-        private static Vector3[] Sig(System.Func<HumanBodyBones, Vector3> f)
-            => new[] { f(HumanBodyBones.Head), f(HumanBodyBones.LeftHand), f(HumanBodyBones.RightHand),
-                       f(HumanBodyBones.LeftFoot), f(HumanBodyBones.RightFoot), f(HumanBodyBones.Chest) };
-
-        /// <summary>骨ごとの移動量の最大[m]。</summary>
-        private static float Dist(Vector3[] a, Vector3[] b)
-        {
-            float m = 0f;
-            for (int k = 0; k < a.Length; k++) m = Mathf.Max(m, (a[k] - b[k]).magnitude);
-            return m;
-        }
-
-        /// <summary>
-        /// skipSec 以降で初めてフェードに入ったコマの3コマ後の、入る直前のコマからの骨の最大移動量[m]（入らなければ -1）。
-        /// 入ったコマそのものは測らない: 移る先の姿勢が1コマだけ映る件（#2589）が混ざるため。
-        /// 退場側が止めた姿勢なら重み2割ぶんしか動かないが、クリップ0秒の姿勢だと移る先の形へほぼ全量跳ぶ。
-        /// </summary>
-        private static float FirstFadeFrameJump(DuelStageRig rig, System.Func<DuelStageRig, bool> fading,
-            System.Func<DuelStageRig, Vector3[]> bone, float skipSec)
-        {
-            const float dt = 1f / 60f;
-            Vector3[] prev = bone(rig);
-            bool wasFading = fading(rig);
-            int edge = -1;
-            Vector3[] held = prev;
-            for (int i = 0; i < 900; i++)
-            {
-                rig.Tick(dt);
-                bool f = fading(rig);
-                Vector3[] cur = bone(rig);
-                if (edge < 0 && f && !wasFading && i * dt >= skipSec) { edge = i; held = prev; }
-                if (edge >= 0 && i == edge + 3) return Dist(cur, held);
-                prev = cur; wasFading = f;
-            }
-            return -1f;
         }
     }
 }
