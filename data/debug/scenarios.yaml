@@ -665,7 +665,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 20280668
+    seed: 20283902   # 初球を打つ打席（途中のファウルが守備ビューで先に流れると撮影が空振りする）
   - id: hr-watch-left-lab
     name: 守備検証・本塁打を見送る（左翼・1回表無死）
     away: { school: "AI:tier=C", score: 0 }
