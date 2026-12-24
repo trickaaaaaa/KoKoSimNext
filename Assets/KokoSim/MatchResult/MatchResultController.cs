@@ -72,7 +72,7 @@ namespace KokoSim.Unity.MatchResult
             Render(MatchResultState.Build(result, req.ManagerIsAway, req.AwayName ?? "先攻", req.HomeName ?? "後攻"));
         }
 
-        // 画面を離れるときに登録を解除する（OnEnable が毎回登録するため、外さないと往復のたび多重登録になる）。
+        // 画面を離れるときに登録を解除する（無効化でツリーは捨てられ、SetActive(true) を受けた UIDocument が作り直す。OnEnable が取り直して登録する。ハンドラは念のため外しておく）。
         private void OnDisable()
         {
             if (_close != null) _close.clicked -= OnClose;

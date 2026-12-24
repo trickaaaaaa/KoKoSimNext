@@ -1785,10 +1785,6 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>
-        /// 残りブラケットの背景消化（<see cref="BracketFinishSim"/>）が完了した後、通算戦績を確定する
-        /// （issue #529。メインスレッドから <see cref="MainThreadDispatcher"/> 経由で呼ばれる）。
-        /// </summary>
-        /// <summary>
         /// 残りブラケットの畳み込みが保留中なら<b>その場で</b>確定する（<see cref="KoshienEntry"/> 専用）。
         ///
         /// <para><see cref="BracketFinishSim.EnsureCompleted"/> が返っても、完了通知は
@@ -1799,6 +1795,10 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public void FlushPendingBracketFold() => CompleteBracketFold();
 
+        /// <summary>
+        /// 残りブラケットの背景消化（<see cref="BracketFinishSim"/>）が完了した後、通算戦績を確定する
+        /// （issue #529。メインスレッドから <see cref="MainThreadDispatcher"/> 経由で呼ばれる）。
+        /// </summary>
         private void CompleteBracketFold()
         {
             var runner = _bracketFoldRunner;

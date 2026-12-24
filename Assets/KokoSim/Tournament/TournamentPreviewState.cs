@@ -54,7 +54,7 @@ namespace KokoSim.Unity.Tournament
         public sealed class MemberRow
         {
             public string Number;
-            public string Name;         // 氏名（守備位置つき）
+            public string Name;         // 氏名
             public int Grade;            // 学年（1〜3）。表示は学年チップ
             public string Hand;         // 「右投左打」
             // 成績の6列（issue #1849）。打撃3つ（打率・本塁打・打点）と投手3つ（防御率・投球回・奪三振）を
@@ -230,6 +230,10 @@ namespace KokoSim.Unity.Tournament
         internal static string SchoolWithPrefecture(string school, string prefecture)
             => string.IsNullOrEmpty(prefecture) ? school : school + "（" + prefecture + "）";
 
+        /// <summary>夏の県大会だけ、シードの根拠になる春の順位を渡す（抽選と同じ序列にする・issue #1816）。</summary>
+        private static IReadOnlyDictionary<int, int> SpringRanksOf(TK kind)
+            => kind == TK.Summer ? KokoSim.Unity.Shell.SpringSeeding.RanksForSummer() : null;
+
         /// <summary>
         /// 樹形図でクリックされた1校の校別詳細（ベンチ入りメンバー表＋チーム寸評）を組む（issue #189）。
         /// 展望の Contenders（格付け校のみ）とは独立に、出場校なら誰でもオンデマンドで生成できる。
@@ -239,10 +243,6 @@ namespace KokoSim.Unity.Tournament
         /// 成績6列のスコープ。省略したらその大会の既定（<see cref="DefaultScopeOf"/>）。甲子園では<b>県予選</b>を選べる
         /// （設計書05 §1.4b・要望「選手一人一人の県予選成績が見れる」）。
         /// </param>
-        /// <summary>夏の県大会だけ、シードの根拠になる春の順位を渡す（抽選と同じ序列にする・issue #1816）。</summary>
-        private static IReadOnlyDictionary<int, int> SpringRanksOf(TK kind)
-            => kind == TK.Summer ? KokoSim.Unity.Shell.SpringSeeding.RanksForSummer() : null;
-
         public static RosterBlock BuildSchoolDetail(int schoolId, StatScope? requestedScope = null)
         {
             var d = KokoSim.Unity.Shell.GameSession.Current.Display;
@@ -670,7 +670,7 @@ namespace KokoSim.Unity.Tournament
 
         /// <summary>
         /// 優勝候補行の寸評に添える甲子園出場歴（issue #84「甲子園 夏5回・春2回」等）。未出場は空文字。
-        /// 最高成績が準優勝以上なら添える（優勝は#65で甲子園本戦が実装されるまで発生しない）。
+        /// 最高成績が準優勝以上なら添える。
         /// </summary>
         private static string KoshienHistoryText(SchoolRecord r)
         {

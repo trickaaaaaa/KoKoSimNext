@@ -7,7 +7,7 @@ namespace KokoSim.Unity.Shell
     ///
     /// 注: 不変条件#2（乱数はシード付き IRandomSource・System.Random/Guid 禁止）は「エンジンの内部ロジック」に対する規定。
     /// ここは Shell（UnityEngine 層）での「新規ゲームの初期種の採取」であり、エンジンの決定論を壊さない唯一の外部入力。
-    /// 将来はセーブデータへ母種を保存し、ロード時に Reset で復元する。
+    /// 母種はセーブデータに保存済みで、ロード時は <see cref="Restore"/> で復元する（Reset はデバッグ用でリリース版には無い）。
     ///
     /// <para><b>設計書17 §3.1 / §8（Q18-1 確定・2026-07-21）</b>: 方針は「観測は残す、操作は消す」。
     /// 母種の<b>表示</b>（<see cref="Master"/> / <see cref="MasterHex"/> / 起動ログ1行）は読み取り専用の数字＝
