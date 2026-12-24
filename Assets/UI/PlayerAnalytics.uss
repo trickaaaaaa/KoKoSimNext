@@ -183,7 +183,9 @@
 /* ── 打撃成績・投手成績（3段の枠） ── */
 .pa-tiers { justify-content: space-between; }
 .pa-tier { flex-direction: row; flex-shrink: 0; }
-.pa-tile { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 6px; border-radius: 8px; padding: 5px 6px 6px 8px; }
+.pa-tile { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 3px; border-radius: 8px; padding: 4px 3px 5px 4px; }
+/* 枠の段のカード。14px の枠の名前が入るよう、カードの左右の余白を詰める（issue #2837） */
+.pa-cbody.pa-tiers { padding: 5px 7px 5px 7px; }
 .pa-root .pa-tile__k { font-size: 14px; color: var(--pa-sub); white-space: nowrap; }
 .pa-tile__v { color: var(--pa-ink); }
 .pa-root .pa-tile--dim .pa-tile__v { color: var(--sbk-mute-soft); }
@@ -195,12 +197,14 @@
 .pa-k-blue .pa-tile--strong { background-color: rgba(58, 94, 158, 0.14); }
 .pa-tile--mid { border-left-width: 3px; border-left-color: var(--pa-mid); background-color: rgba(85, 82, 75, 0.07); }
 .pa-tile--mid .pa-tile__v { font-size: 17px; }
-.pa-tile--small { border-radius: 0; padding: 0 0 0 6px; border-left-width: 1px; border-left-color: var(--pa-faint); }
+.pa-tile--small { border-radius: 0; padding: 0 0 0 4px; border-left-width: 1px; border-left-color: var(--pa-faint); }
 .pa-tile--small .pa-tile__v { font-size: 15px; }
 /* 投手成績は4段（大・中・小5枚×2）。段の間を空けるため、このカードだけ大・中のタイルを詰める（issue #2109） */
-.pa-tiers--pit .pa-tile--big { padding-top: 2px; padding-bottom: 2px; }
+.pa-tiers--pit .pa-tile--big { padding-top: 1px; padding-bottom: 1px; }
 .pa-tiers--pit .pa-tile--big .pa-tile__v { font-size: 20px; }
-.pa-tiers--pit .pa-tile--mid { padding-top: 3px; padding-bottom: 2px; }
+.pa-tiers--pit .pa-tile--mid { padding-top: 1px; padding-bottom: 1px; padding-left: 2px; padding-right: 2px; }
+/* ［投球］の上の段だけ、枠の名前が14pxになったぶん高さを足す（下の登板の記録の空きから取る） */
+#pa-page-pitching .pa-row--top { height: 250px; }
 .pa-tiers--pit .pa-tile--mid .pa-tile__v { font-size: 16px; }
 /* 投球回（「123 2/3」）は隣の登板数から幅を分けてもらう（登板数は見出しの幅で止まる）。2枚の合計は変えない＝大タイルとの区切りとほかの6枚はそのまま（issue #2126） */
 .pa-tile--inn { flex-grow: 1.2; }
@@ -367,17 +371,17 @@
 
 /* ── 変化量（MovementScatterView） ── */
 .pa-move { flex-direction: row; align-items: center; }
-.pa-move__chart { width: 150px; height: 150px; flex-shrink: 0; margin-right: 16px; border-radius: 8px; background-color: #f3f0e8; }
+.pa-move__chart { width: 192px; height: 150px; flex-shrink: 0; margin-right: 8px; border-radius: 8px; background-color: #f3f0e8; }
 .pa-move__legend { flex-grow: 1; min-width: 0; }
 .pa-mleg { flex-direction: row; align-items: center; margin-bottom: 10px; }
 .pa-mleg__dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 8px; }
 .pa-root .pa-mleg__label { font-size: 14px; color: var(--pa-label); }
 .mscatter { width: 100%; height: 100%; --scatter-axis: #b5afa4; --scatter-ring: #ded8cb; }
 .pa-root .mscatter__tick { position: absolute; font-size: 14px; color: var(--pa-mute); }
-.pa-root .mscatter__tick--top { top: 2px; left: 50%; margin-left: 3px; }
-.pa-root .mscatter__tick--bottom { bottom: 2px; left: 50%; margin-left: 3px; }
-.pa-root .mscatter__tick--left { left: 3px; top: 50%; margin-top: -13px; }
-.pa-root .mscatter__tick--right { right: 3px; top: 50%; margin-top: -13px; }
+.pa-root .mscatter__tick--top { top: 2px; left: 50%; margin-left: 42px; }
+.pa-root .mscatter__tick--bottom { bottom: 2px; left: 50%; margin-left: 42px; }
+.pa-root .mscatter__tick--left { left: 2px; top: 50%; margin-top: -13px; }
+.pa-root .mscatter__tick--right { right: 2px; top: 50%; margin-top: -13px; }
 
 /* ── 投球位置（5×5。マスの間隔1px・真ん中の3×3 に墨の2px枠） ── */
 .pa-loc { flex-direction: row; justify-content: space-around; align-items: center; }
