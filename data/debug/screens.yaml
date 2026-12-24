@@ -4016,6 +4016,7 @@ screens:
       - read: pm-status
       - shot: 01-after-request
       - click: advance
-      - wait: 30
+      - wait: 60
+      - read: =ScreenRouter.Instance.CurrentScreen
       - read: pm-status
       - shot: 02-after-advance
