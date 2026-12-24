@@ -3908,3 +3908,19 @@ screens:
       - call: SetForCapture(1, "検証")
       - wait: 20
       - shot: 02-aomori
+
+  # ── 最低14pxの文字（#2840・#2836 子4）：ホーム・選手・システム・上の帯 ──
+  - id: min-font-home-system-2840
+    name: "ホーム・選手の成績/能力・システム・上の帯の文字を14pxへ（issue #2840）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_weeks: 10
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - shot: 01-home
+      - show: PlayerList
+      - shot: 02-player
+      - call: SaveSlots.Save("manual1")
+      - show: SaveSlots
+      - wait: 5
+      - shot: 03-saves
