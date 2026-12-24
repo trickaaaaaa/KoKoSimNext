@@ -272,6 +272,13 @@ namespace KokoSim.Unity.Shell
         public static Team BuildManagerTeam(string name)
         {
             var lineup = UsableLineup();
+            // 週の球数上限に達した投手は先発できない（issue #2476・オーナー決定）。スタメン画面を通らない委任の試合でも、
+            // スタメン画面が開いたときと同じ並び（上限の投手を外した初期の並び）で組む。
+            if (StarterAtWeeklyLimit(lineup, name))
+            {
+                var fresh = new KokoSim.Unity.Lineup.LineupSettingState();
+                if (fresh.CanConfirm) lineup = fresh.ToLineupSpec();
+            }
             // 未設定＝スタメン画面を通らなかった場合は能力順の自動編成（従来同等の編成）。
             var team = lineup != null
                 ? RosterTeamBuilder.BuildFromLineup(lineup)
@@ -298,6 +305,42 @@ namespace KokoSim.Unity.Shell
             // 士気（設計書02 §3・issue #1603）も自校だけ＝チーム状態（結束 U）。画面のチーム状態と同じ値を見る。
             // 結束は士気を読まないので、上の項目を載せたチームから引ける。AI校は null＝恒等。
             return team with { Morale = ChemistryDisplay.CohesionOf(team) };
+        }
+
+        /// <summary>
+        /// 自校の部員のうち、次の公式戦で週の球数上限に達していて投げられない選手（部員ID。issue #2476）。試合の開始時に
+        /// 渡す持ち越し球数（<see cref="PriorWeekPitchesFor"/>）と同じ台帳・同じ数え方で引く。
+        /// 練習試合・大会の外・上限の無い年代では空。
+        /// </summary>
+        public static HashSet<int> PlayersAtWeeklyPitchLimit()
+        {
+            var gs = GameSession.Current;
+            var limit = Rules.EffectiveWeeklyPitchLimit(CalendarYear());
+            var next = gs.PendingMatchIsPractice || limit == int.MaxValue ? null : gs.Runner?.PeekNextMatchContext();
+            var spent = new HashSet<int>();
+            if (next?.Context.Ledger == null) return spent;
+            foreach (var p in RosterService.Active)
+            {
+                var key = PitcherLedgerKey.For(isManagerSchool: true, next.Manager.Id, p.Id, p.UniformNumber);
+                if (PriorWeekPitchLookup.PitchesOf(key, next.Context.Ledger, next.Context.MatchDay, Rules.WeeklyPitchWindowDays) >= limit)
+                    spent.Add(p.Id);
+            }
+            return spent;
+        }
+
+        /// <summary>週の球数上限（警告の文に出す）。上限の無い年代は int.MaxValue。</summary>
+        public static int WeeklyPitchLimit => Rules.EffectiveWeeklyPitchLimit(CalendarYear());
+
+        /// <summary>週の球数上限を数える日数（当日を含む）。</summary>
+        public static int WeeklyPitchWindowDays => Rules.WeeklyPitchWindowDays;
+
+        private static bool StarterAtWeeklyLimit(KokoSim.Engine.Season.LineupSpec lineup, string name)
+        {
+            var spent = PlayersAtWeeklyPitchLimit();
+            if (spent.Count == 0) return false;
+            var team = lineup != null ? RosterTeamBuilder.BuildFromLineup(lineup) : RosterTeamBuilder.Build(RosterService.Active, name);
+            var starter = team.StartingPitcher ?? team.BattingOrder[team.PitcherSlot];
+            return starter.SourceId is int id && spent.Contains(id);
         }
 
         /// <summary>

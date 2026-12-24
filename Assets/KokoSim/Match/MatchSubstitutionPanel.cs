@@ -1331,6 +1331,10 @@ namespace KokoSim.Unity.Match
             }
 
             var op = ResolveDef();
+            // 週の球数上限に達した選手はマウンドに上げられない（issue #2476）。判定は engine の交代の入口と同じ
+            if (op.Kind is DefKind.Relieve or DefKind.Convert or DefKind.PromoteFielder or DefKind.DhToMound
+                && op.Incoming != null && !_prog.MayNominateAsPitcher(_teamIsAway, op.Incoming))
+                return (false, SubstitutionDisplay.Hint(op.Incoming.Name + " は球数制限に達していて投げられない。"));
             switch (op.Kind)
             {
                 case DefKind.Relieve:

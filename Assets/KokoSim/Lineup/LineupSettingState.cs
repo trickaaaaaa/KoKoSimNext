@@ -245,7 +245,31 @@ namespace KokoSim.Unity.Lineup
             // メンバー設定でベンチ入りを増やしてもらう（不正な LineupSpec はエンジンが弾く）。
             _shortage = benchIn.Count < 9;
             _eligible = _shortage ? Enumerable.Range(0, _roster.Count).ToList() : benchIn;
+            var spent = KokoSim.Unity.Shell.PlayerMatchResolver.PlayersAtWeeklyPitchLimit();
+            foreach (var i in _eligible) if (spent.Contains(_roster[i].Id)) _spent.Add(i);
             if (!TryRestoreLastLineup()) SeedFromUniformNumbers();
+            ReplaceSpentStarter();
+        }
+
+        // 週の球数上限に達していて、この試合で投げられない選手（ロスターindex。issue #2476・オーナー決定）。
+        private readonly HashSet<int> _spent = new HashSet<int>();
+
+        /// <summary>先発が球数の上限に達しているか。ベンチ入りの全員が達しているときだけは、試合を止めないため通す（継投と同じ）。</summary>
+        private bool StarterIsSpent
+            => _spent.Contains(StartingPitcherIndex) && _eligible.Exists(i => !_spent.Contains(i));
+
+        // 開いた時点の先発が上限に達していたら、打順に居ない選手のうち投手力のいちばん高い、まだ投げられる選手に替える。
+        // 投手兼DH（大谷ルール）は打順も絡むので自動では替えず、確定を塞いで選び直してもらう。
+        private void ReplaceSpentStarter()
+        {
+            if (_shortage || IsTwoWay || !StarterIsSpent) return;
+            foreach (var i in ByPitching())
+            {
+                if (_spent.Contains(i) || InOrder(i) || i == _spIdx) continue;
+                if (_usesDh) _spIdx = i;
+                else if (PitcherSlot >= 0) _idx[PitcherSlot] = i;
+                return;
+            }
         }
 
         // 前の試合で確定したスタメンから始める（issue lineup-carry-over-previous-game）。
@@ -558,8 +582,9 @@ namespace KokoSim.Unity.Lineup
         /// スタメンを確定できるか（ベンチ入り9人未満なら不可）。守備網羅は engine の受け入れ条件
         /// （<see cref="DefenseAssignment.CoversAllPositions"/>＝RosterTeamBuilder.BuildFromLineup と同じ判定）
         /// をそのまま安全網に使う。ここを通した仕様が試合開始時に例外で弾かれることは無い、が契約。
+        /// 先発が週の球数上限に達しているときも確定できない（issue #2476）。
         /// </summary>
-        public bool CanConfirm => !_shortage && CoversAllPositions;
+        public bool CanConfirm => !_shortage && CoversAllPositions && !StarterIsSpent;
 
         private bool CoversAllPositions
             => DefenseAssignment.CoversAllPositions(_pos, _usesDh ? DhSlot : -1);
@@ -674,6 +699,10 @@ namespace KokoSim.Unity.Lineup
                 v.WarnText = "ベンチ入りが9人未満です。メンバー設定で背番号を割り当ててください。";
             else if (!CoversAllPositions)
                 v.WarnText = "守備位置が9ポジションを網羅していません。「守」チップの入替で直してください。";
+            else if (StarterIsSpent)
+                v.WarnText = _roster[StartingPitcherIndex].Name + " は球数制限（"
+                    + KokoSim.Unity.Shell.PlayerMatchResolver.WeeklyPitchWindowDays + "日で"
+                    + KokoSim.Unity.Shell.PlayerMatchResolver.WeeklyPitchLimit + "球）に達していて先発できません。";
             else
                 v.WarnText = InjuredStarterWarning();
 
