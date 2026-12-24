@@ -3280,6 +3280,50 @@ screens:
       - wait: 5
       - shot: 08-stats-tab-summary
 
+  # ── 選手分析の文字を最低14pxにする（issue #2837）。1280×720 の本番と同じ見え方（game_scale）で、打撃・投球・比較・一覧と3つの範囲を撮る。main の同じ id と並べて寸法を比べる ──
+  - id: player-analytics-2837
+    name: "選手分析の文字が最低14px（#2837）: ［打撃］［投球］［比較］［一覧］×［通算］［公式戦通算］［大会別］。1280×720 の見え方"
+    game_scale: true
+    size: {w: 1280, h: 720}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - shot: 01-batting
+      - click: .seg-tab[1]
+      - wait: 5
+      - shot: 02-batting-official
+      - click: .seg-tab[2]
+      - wait: 5
+      - shot: 03-batting-by-tournament
+      - click: .seg-tab[0]
+      - click: .pa-tab[1]
+      - wait: 5
+      - shot: 04-pitching
+      - click: .seg-tab[2]
+      - wait: 5
+      - shot: 05-pitching-by-tournament
+      - click: .seg-tab[0]
+      - click: .pa-tab[2]
+      - wait: 5
+      - click: .pa-rrow[3]
+      - wait: 5
+      - shot: 06-compare
+      - click: .pa-tab[3]
+      - wait: 10
+      - shot: 07-list-batting
+      - click: .seg-tab[4]
+      - wait: 10
+      - shot: 08-list-pitching
+
   # ── 選手分析の［一覧］タブ（issue #2107）。見出しは打撃の列の添字（打率=0・K%=23）。.seg-tab は範囲の3つ（0〜2）のあとに［打撃／投手］（3・4）が続く ──
   - id: roster-table-2107
     name: "選手分析［一覧］: 既定の並び（打席の多い順）→打率で並べ替え→逆向き→K%（低い方が良い）→横・縦スクロールで左の3列と見出しの行が動かない→投手の表→範囲を替える→名前を押して個別タブへ（issue #2107）"

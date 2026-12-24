@@ -15,8 +15,8 @@ namespace KokoSim.Unity.Analytics
     public sealed partial class PlayerAnalyticsController
     {
         private const float ListColWidth = 80f;
-        private const float ListFixedWidth = 210f;
-        private const float ListNumWidth = 38f;
+        private const float ListFixedWidth = 218f;
+        private const float ListNumWidth = 46f;
         private const float ListNameWidth = 112f;
         private const float ListGradeWidth = 40f;
         private static readonly string[] ListKindLabels = { "打撃", "投手" };
