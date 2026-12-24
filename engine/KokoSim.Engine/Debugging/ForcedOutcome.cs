@@ -123,6 +123,16 @@ public enum ForcedOutcome
     /// トンネルにならなかった打席（三振・四球・外野へ抜けた安打・フライ等）では次の打席へ予約を持ち越す。
     /// </summary>
     TunnelError,
+    /// <summary>
+    /// 走者なしの内野ゴロの捕球ミスを、拾い直してアウトにする（issue #817 の絵・#2594 の撮影用）。打球の物理を通し、捕球の失策確率を 1・
+    /// こぼれ幅を小さくする。拾い直してアウトにならなかった打席（失策・安打・フライ・走者あり等）では次の打席へ予約を持ち越す。
+    /// </summary>
+    InfieldFumbleRecoveredOut,
+    /// <summary>
+    /// 内野ゴロの正確な送球を一塁手が捕り損ねる失策（<c>FieldingErrorKind.Receive</c>・issue #810 の絵・#2594 の撮影用）。
+    /// 捕球・送球の失策は切り、受け手の失策確率だけ 1 にする。Receive にならなかった打席は次へ持ち越す。
+    /// </summary>
+    FirstBaseReceiveError,
     /// <summary>送りバントを一塁線へ転がす（一塁手が処理する絵の撮影用・issue #2304）。方位30°・初速7.5m/s に固定する。</summary>
     BuntFirstBaseLine,
     /// <summary>送りバントを三塁線へ転がす（三塁手が処理する絵の撮影用・issue #2304）。<see cref="BuntFirstBaseLine"/> の三塁側。</summary>
@@ -215,6 +225,14 @@ public static class ForcedOutcomes
             ErrorBaseProb = 0.0, ErrorMinProb = 0.0, ErrorMaxProb = 1.0, IrregularBounceProb = 0.0,
             OutfieldFumbleBaseProb = 1000.0, OutfieldFumbleDelayMeanSeconds = 1000.0,
             OutfieldFumbleDelayMaxFactor = (f == ForcedOutcome.OutfieldFumble ? OutfieldFumbleSeconds : LongOutfieldFumbleSeconds) / 1000.0,
+        },
+        ForcedOutcome.InfieldFumbleRecoveredOut => c with
+        {
+            ErrorBaseProb = 1.0, ErrorMinProb = 1.0, ErrorMaxProb = 1.0, FlyErrorBaseProb = 0.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 0.3,
+        },
+        ForcedOutcome.FirstBaseReceiveError => c with
+        {
+            ErrorBaseProb = 0.0, ErrorMinProb = 0.0, ErrorMaxProb = 1.0, FlyErrorBaseProb = 0.0, ThrowErrorBaseProb = 0.0, ReceiveErrorBaseProb = 1.0,
         },
         _ => c,
     };
