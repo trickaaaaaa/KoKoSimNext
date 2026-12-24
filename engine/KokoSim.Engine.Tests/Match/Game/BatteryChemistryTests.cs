@@ -160,6 +160,22 @@ public sealed class BatteryChemistryTests
     }
 
     [Fact]
+    public void RecordRunnerOut_CountsBatteryAndFieldingOuts_AndRollbackDropsThem()
+    {
+        // issue #2515: 打席の外のアウト（盗塁死など）もバッテリー・守備位置のアウトに入り、巻き戻しで消える。
+        var state = new TeamState(TeamWithIds("A", 100));
+        var pitcher = state.CurrentPitcher;
+        state.RecordRunnerOut(pitcher);
+        state.RecordRunnerOut(pitcher);
+        state.RecordRunnerOut(pitcher, -1);
+        Assert.Equal(1, Assert.Single(state.BuildBatteryOutsLines()).Outs);
+        Assert.All(state.BuildFieldingOutsLines(), l => Assert.Equal(1, l.Outs));
+        state.RecordRunnerOut(pitcher, -1);
+        Assert.Empty(state.BuildBatteryOutsLines());
+        Assert.Empty(state.BuildFieldingOutsLines());
+    }
+
+    [Fact]
     public void Game_IsDeterministic_AndLedgerChangesTheGame()
     {
         GameResult Play(IReadOnlyDictionary<(int, int), double>? ledger)
