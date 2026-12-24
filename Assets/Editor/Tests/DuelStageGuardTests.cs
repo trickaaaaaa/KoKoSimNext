@@ -1869,6 +1869,40 @@ namespace KokoSim.EditorTests
                     "クロスフェードの直後に移る先の姿勢が映っている（足が腰から動いた）");
         }
 
+        /// <summary>
+        /// 打者の足上げへのクロスフェード（CrossfadeActorToClip 経由・Tick の中から始まる）の1コマ目でも、
+        /// 構えの姿勢から足が跳ばないこと（issue #2589）。評価し直さないと、スイングクリップ側の姿勢が1コマ映る。
+        /// </summary>
+        [Test]
+        public void Crossfade_ToClip_FirstFrame_KeepsTheBatterPose()
+        {
+            var rig = Rig;
+            const float dt = 1f / 60f;
+            for (int i = 0; i < 60; i++) rig.Tick(dt);
+            var anim = rig.BatterAnimator;
+            Assert.That(anim, Is.Not.Null, "打者が組めていない");
+            var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            var feet = new[] { anim.GetBoneTransform(HumanBodyBones.LeftFoot), anim.GetBoneTransform(HumanBodyBones.RightFoot) };
+            var prev = new Vector3[2];
+            bool started = false;
+            float worst = 0f;
+            rig.OnPitchWindup(0.54f);
+            for (float t = 0f; t < DuelStageRig.WindupSeconds + 0.5f && !started; t += dt)
+            {
+                for (int k = 0; k < 2; k++) prev[k] = feet[k].position - hips.position;
+                rig.Tick(dt);
+                var b = rig.BatterClipForTest;
+                if (b.OnSwingClip && b.Fading)
+                {
+                    started = true;
+                    for (int k = 0; k < 2; k++)
+                        worst = Mathf.Max(worst, (feet[k].position - hips.position - prev[k]).magnitude);
+                }
+            }
+            Assert.That(started, Is.True, "足上げのクロスフェードが始まらなかった");
+            Assert.That(worst, Is.LessThan(0.12f), $"足上げのクロスフェードの1コマ目で足が腰から {worst:F3}m 跳んだ");
+        }
+
         /// <summary>見込みは投手ごとの直近の到達時間の中央値（たまの変化球で振れない）。数がたまるまでは実測の中央値。</summary>
         [Test]
         public void PreLoadFlight_IsThePitchersRecentMedian()
