@@ -58,7 +58,7 @@ public sealed record PrefectureResult(
 /// 裏試合（自校非関与の県）の解像度（#試合開始前ロード短縮）。
 /// <see cref="Full"/> は全カードを1球単位フルシムして全国通算成績へ積む（重い＝観戦しない試合まで詳細に解く）。
 /// <see cref="ChampionsOnly"/> は集計モデル（<see cref="AggregateMatch"/>）で勝敗だけ決めて優勝校を得る（軽い）。
-/// 甲子園本戦（Phase 3）や全国成績閲覧UIが未実装の現状、他46県は優勝校しか消費されないため既定はこちらで足りる。
+/// 甲子園本戦や全国成績の画面は実装済みだが、他の県は優勝校の分だけ集計モデルで足りる県もある（呼び出し側が解像度を選ぶ）。
 /// 個別県の詳細成績が必要になったら、その県だけ <see cref="Full"/> でオンデマンド再シムする。
 /// </summary>
 public enum SummerResolution

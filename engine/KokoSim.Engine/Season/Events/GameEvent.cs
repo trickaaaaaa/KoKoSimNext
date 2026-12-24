@@ -5,7 +5,7 @@ public enum EventKind
 {
     Fixed,   // カレンダー連動固定イベント
     Random,  // ランダムイベント（重み付き抽選）
-    Choice,  // 選択肢イベント（監督判断で分岐, Phase 5で効果接続）
+    Choice,  // 選択肢イベント（監督判断で分岐）
     System,  // 別経路で起きた出来事の提示（怪我・成長・気づき等・issue #610〜）。週次抽選には載せない
 }
 
@@ -61,7 +61,7 @@ public sealed record EventEffect(
 }
 
 /// <summary>
-/// イベント定義（データ駆動, 設計書04 §3.1）。Phase 3 は発火の基盤のみで、効果適用は Phase 5 で接続する。
+/// イベント定義（データ駆動, 設計書04 §3.1）。効果は部費・信頼・名声・練習効率・結束・次戦の重圧などへ接続済み。
 /// </summary>
 public sealed record GameEvent
 {

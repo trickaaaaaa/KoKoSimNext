@@ -75,11 +75,9 @@ public static class SummerRegions
     }
 
     /// <summary>
-    /// 新設校スタート（issue #585系）の県内地区選択向け：夏だけ2分割され、かつ秋季大会側に地区データを
-    /// 持たない県の、Split順(0,1)に対応する地区名。東京だけが該当する（分割されない45県・北海道は空）。
-    /// <c>data/pref-formats/</c>（<see cref="Tournaments.PrefFormatDistrictParser"/>）とは別経路＝
-    /// あちらは秋季大会フォーマットの実行にも使われるため、夏だけ分割される東京をそちらに混ぜると
-    /// 秋季（分割されない・単一都大会）の挙動を壊してしまう（design-05 §1.5, §1.1a）。
+    /// 新設校スタート（issue #585系）の県内地区選択向け：夏に2分割される東京の、Split順(0,1)に対応する地区名
+    /// （分割されない45県・北海道は空）。東京は秋季・春季にも同じ東西2地区の予選を持つ
+    /// （<c>data/pref-formats/tokyo.yaml</c>・issue #1819）。夏の区画名の出どころはこちら（design-05 §1.5, §1.1a）。
     /// 北海道は逆に秋季側（<c>data/pref-formats/hokkaido.yaml</c>・10支部）が正で、新規開始画面の
     /// 地区選択もそちらから出る（<see cref="HokkaidoBranches"/> 参照）。
     /// </summary>
@@ -126,7 +124,7 @@ public static class SummerRegions
     ///
     /// <para>北海道は <see cref="HokkaidoBranches"/>（10支部）のルックアップで南北を求める
     /// （支部が正・南北は多対1写像。範囲外の DistrictId も0番目＝北北海道側に倒す）。東京は
-    /// 秋季側に地区データを持たないため、従来どおり DistrictId の偶奇で決める。</para>
+    /// 従来どおり DistrictId の偶奇で決める（秋季・春季の東西2地区も同じ割り方）。</para>
     /// </summary>
     public static SummerRegion RegionFor(IReadOnlyList<Prefecture> prefectures, int prefectureId, int? districtId)
     {

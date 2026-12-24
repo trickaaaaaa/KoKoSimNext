@@ -4,10 +4,10 @@ using KokoSim.Engine.Season;
 namespace KokoSim.Engine.Stats;
 
 /// <summary>
-/// 自校選手の成績ストア（4スコープ）。通算（Career, 練習試合を含む全試合・<b>今の赴任先に居る間は永続</b>）、
+/// 自校選手の成績ストア（6スコープ）。通算（Career, 練習試合を含む全試合・<b>今の赴任先に居る間は永続</b>）、
 /// 公式戦通算（Official, 大会の試合だけ・同様）、今大会（CurrentTournament, 大会ごとにリセット）、
-/// 県予選（PrefQualifier, 夏の県予選の終了時に今大会から焼き取る）を
-/// 並行して積む。純データ・決定論・UnityEngine 非依存。
+/// 県予選（PrefQualifier, 夏の県予選の終了時に今大会から焼き取る）・
+/// 地区大会（RegionalQualifier）・この秋（AutumnSeason）を並行して積む。純データ・決定論・UnityEngine 非依存。
 /// インスタンスは横断状態として Shell（GameSession）が保持する。
 ///
 /// <para><b>転任での帰属分離（issue #1112）</b>: このストアは「監督の今の赴任先」の選手成績であって

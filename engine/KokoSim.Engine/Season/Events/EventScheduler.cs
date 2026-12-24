@@ -12,7 +12,7 @@ public sealed record FiredEvent(GameEvent Event, int Week, EventScript Script);
 /// <summary>
 /// イベント発火基盤（設計書03 §5.2 / 04 §3.2）。
 /// 各週: 該当する固定イベントを発火 ＋ 重み付き抽選でランダム/選択イベントを発火（上限は係数）。
-/// 同一イベントのクールダウン・年次フラグを管理する。効果適用は Phase 5 で接続。
+/// 同一イベントのクールダウン・年次フラグを管理する。効果の適用は呼び出し側（Shell）が行う。
 /// </summary>
 public sealed class EventScheduler
 {
