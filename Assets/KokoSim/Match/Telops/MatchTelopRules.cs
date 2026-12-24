@@ -42,13 +42,17 @@ namespace KokoSim.Unity.Match.Telops
             => IsLaterHalf(shownInning, shownIsTop, lastInning, lastIsTop) ? (shownInning, shownIsTop) : (lastInning, lastIsTop);
 
         /// <summary>
-        /// 高速モード中のタイム（ポップアップ・選手能力の見出し）の状況。大型スコアボードと同じ源＝回・表裏は
-        /// <see cref="FastBoardHalf"/>、得点は掲示板へ出した値。塁・アウト・対戦は「今の打席」が無いので呼び側で空にする（issue #2472）。
+        /// 高速モード中のタイム（ポップアップ・選手能力の見出し）の状況。得点は掲示板へ出した値。塁・アウト・対戦は
+        /// 「今の打席」が無いので呼び側で空にする（issue #2472）。
+        /// 回・表裏は、伝令や交代が効く半回＝これから始まる半回を出す（オーナー決定 2026-12-24）。掲示板の半回
+        /// （<see cref="FastBoardHalf"/>）が終わっていて、次に攻めるのが反対側（<paramref name="nextOffenseIsTop"/>）なら1つ進める
+        /// ＝「3回表」の横に次の半回の「攻撃中」が並ばない。
         /// </summary>
         public static (int Inning, bool IsTop, int AwayScore, int HomeScore) FastTimeoutSituation(
-            int lastInning, bool lastIsTop, int shownInning, bool shownIsTop, int postedAway, int postedHome)
+            int lastInning, bool lastIsTop, int shownInning, bool shownIsTop, bool nextOffenseIsTop, int postedAway, int postedHome)
         {
             var (inning, isTop) = FastBoardHalf(lastInning, lastIsTop, shownInning, shownIsTop);
+            if (isTop != nextOffenseIsTop) (inning, isTop) = isTop ? (inning, false) : (inning + 1, true);
             return (inning, isTop, postedAway, postedHome);
         }
 

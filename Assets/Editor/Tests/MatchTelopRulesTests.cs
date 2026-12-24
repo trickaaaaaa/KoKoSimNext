@@ -26,13 +26,15 @@ namespace KokoSim.EditorTests
         public void FastBoardHalf(int lastInning, bool lastIsTop, int shownInning, bool shownIsTop, int inning, bool isTop)
             => Assert.AreEqual((inning, isTop), MatchTelopRules.FastBoardHalf(lastInning, lastIsTop, shownInning, shownIsTop));
 
-        [Test]
-        public void FastTimeoutSituation_MatchesBoardHalfAndPostedScore()
-            => Assert.AreEqual((7, false, 5, 3), MatchTelopRules.FastTimeoutSituation(7, false, 7, false, 5, 3));
-
-        [Test]
-        public void FastTimeoutSituation_EnteredAtHalfHeadUsesShownHalf()
-            => Assert.AreEqual((3, true, 2, 1), MatchTelopRules.FastTimeoutSituation(2, false, 3, true, 2, 1));
+        /// <summary>回・表裏は、攻守の札・伝令・交代と同じ半回（これから始まる半回）になる。得点は掲示板へ出した値。</summary>
+        [TestCase(3, true, 3, true, false, 3, false, TestName = "3回表が終わった＝3回裏")]
+        [TestCase(3, false, 3, false, true, 4, true, TestName = "3回裏が終わった＝4回表")]
+        [TestCase(7, false, 7, false, false, 7, false, TestName = "半回の途中＝そのまま")]
+        [TestCase(2, false, 3, true, true, 3, true, TestName = "半回の頭で高速に入った＝映していた半回")]
+        public void FastTimeoutSituation_ShowsTheHalfTheActionsApplyTo(
+            int lastInning, bool lastIsTop, int shownInning, bool shownIsTop, bool nextIsTop, int inning, bool isTop)
+            => Assert.AreEqual((inning, isTop, 5, 3),
+                MatchTelopRules.FastTimeoutSituation(lastInning, lastIsTop, shownInning, shownIsTop, nextIsTop, 5, 3));
 
         // ── タイブレーク ──
 

@@ -1642,7 +1642,7 @@ namespace KokoSim.Unity.Match
 
             if (_fastMode)
             {
-                // 高速中は「今の打席」が無い＝掲示板と同じ源（半回の切れ目）。塁・アウト・対戦は空（issue #2472）。
+                // 高速中は「今の打席」が無い（半回の切れ目）＝これから始まる半回を出す。塁・アウト・対戦は空（issue #2472）。
                 var (fi, ft, fa, fh) = FastTimeoutSituationNow();
                 m.Inning = fi; m.IsTop = ft; m.AwayScore = fa; m.HomeScore = fh;
                 return m;
@@ -1717,7 +1717,8 @@ namespace KokoSim.Unity.Match
         {
             var cur = _prog?.Current;
             return KokoSim.Unity.Match.Telops.MatchTelopRules.FastTimeoutSituation(
-                cur?.Inning ?? 1, cur?.IsTop ?? true, _shownInning, _shownIsTop, _postedAwayRuns, _postedHomeRuns);
+                cur?.Inning ?? 1, cur?.IsTop ?? true, _shownInning, _shownIsTop,
+                _prog?.IsTeamOnOffense(true, ShownOffenseIsTop) ?? true, _postedAwayRuns, _postedHomeRuns);
         }
 
         private string PauseSituationText()
