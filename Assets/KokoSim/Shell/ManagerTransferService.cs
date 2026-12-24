@@ -218,6 +218,8 @@ namespace KokoSim.Unity.Shell
             }
             // 候補の校名は全国の表記（「〜高校」込み）。自校の校名は幹で持つ（表示側で「高校」を付ける）。
             NationService.SetSchoolIdentity(SchoolNames.Stem(targetName), target.PrefectureId, target.DistrictId);
+            // 3月の確定週以降の転任は転任先の入部予定者を作り直す（issue #2542）。自校の同定を替えた後に呼ぶ。
+            RosterService.RebuildProspectsAfterTransfer(target.SchoolId);
 
             // 学校の状態は新しい学校では0から（issue #2559）: 結束の上下・部全体の練習補正・取材の保留。
             GameSession.Current.ResetSchoolStateForTransfer();

@@ -119,6 +119,8 @@ public static class SaveCodec
             .Add("districtId", s.DistrictId.HasValue ? JsonValue.Of(s.DistrictId.Value) : JsonNull.Instance)
             .Add("nationOverlay", NationOverlayToJson(s.NationOverlay))
             .Add("incoming", IncomingClassSaves.ToJson(s.Incoming))
+            .Add("transferSaltYear", s.TransferSaltYear)
+            .Add("transferSalt", s.TransferSalt)
             .Add("scouting", ScoutingSaves.ToJson(s.Scouting))
             .Add("scoutFieldSelection", EnumJson.Write(s.ScoutFieldSelection))
             .Add("matchInjurySeq", s.MatchInjurySeq)
@@ -780,6 +782,9 @@ public static class SaveCodec
             NationOverlay = NationOverlayFromJson(root.Obj("nationOverlay")),
             // 入部予定者は v5 で追加。Migrate が旧セーブへ null を補うので素直に読む。
             Incoming = IncomingClassSaves.FromJson(root.Has("incoming") ? root["incoming"] : null),
+            // 転任した年の乱数の塩（issue #2542）は版を上げずに足した項目＝キーが無い旧セーブは 0/0＝塩なし。
+            TransferSaltYear = root.Has("transferSaltYear") ? root.Int("transferSaltYear") : 0,
+            TransferSalt = root.Has("transferSalt") ? root.ULong("transferSalt") : 0UL,
             // スカウト（issue #867・v26）は v6〜v25 の能動勧誘（recruiting）を置き換えた。
             // 旧キー recruiting は読まない（寮の勧誘枠はスカウトへ一本化・オーナー決定2026-11-09の8）。
             // Migrate が旧セーブへ scouting=null を補うので素直に読む。

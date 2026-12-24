@@ -207,6 +207,14 @@ public sealed class SaveState
     /// </summary>
     public IncomingClass? Incoming { get; set; }
 
+    /// <summary>
+    /// 転任した年だけ、次の4月の年度替わり（新入生・克服の抽選）の乱数列を旧校と分ける塩と、それが効く年度（YearIndex・issue #2542）。
+    /// 3月の確定週以降に転任してから4月の年度替わりまでの間だけ値を持つ。載せないと、転任後にロードを挟んだときと挟まないときで
+    /// 4月の結果が変わる。版は上げずに足した項目＝キーが無い旧セーブは 0/0＝塩なし。
+    /// </summary>
+    public int TransferSaltYear { get; set; }
+    public ulong TransferSalt { get; set; }
+
     // --- スカウト（年契約「スカウト網」の段で解禁・issue #867。v26 で追加。旧 Recruiting(v6) を置き換え） ---
     /// <summary>
     /// 候補リストと訪問の状態。<b>null＝スカウト網が未契約／まだ秋を跨いでいない</b>（旧セーブも null）。
