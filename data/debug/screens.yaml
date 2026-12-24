@@ -4008,7 +4008,7 @@ screens:
       - show: PracticeMatch
       - wait: 5
       - read: pm-count
-      - click: .pm-row[0]
+      - click: .pm-row[6]
       - read: pm-detail-name
       - wait: 5
       - click: pm-request
