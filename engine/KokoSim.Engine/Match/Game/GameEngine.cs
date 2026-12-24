@@ -2250,7 +2250,8 @@ public static class GameEngine
                 else (buntScorer, buntAdvanced) = BaserunningModel.ApplyBunt(bases, batter, buntOutcome);
                 // 誰も進まなかった打者アウトは犠打ではない（三塁走者だけ・二三塁など）。
                 // 前の走者を刺しにいった送球の失策で全員が生きたときも犠打（公認野球規則 9.08(b)・issue #2327 A4）。
-                var isSacBunt = (buntOutcome == BuntResult.SacrificeSuccess || buntWild) && buntAdvanced;
+                // 2アウトからの凡打は犠打にしない＝打数に入る（公認野球規則 9.08(a)・issue #2512）。
+                var isSacBunt = (buntOutcome == BuntResult.SacrificeSuccess || buntWild) && buntAdvanced && outs < 2;
                 offense.RecordSacrificeBunt(isSacBunt);
                 var buntRuns = 0;
                 if (buntScorer is not null)
@@ -2418,7 +2419,7 @@ public static class GameEngine
                     baseFirstBefore: sqPreFirst is not null, baseSecondBefore: sqPreSecond is not null, baseThirdBefore: sqPreThird is not null,
                     baseFirstAfter: bases.First is not null, baseSecondAfter: bases.Second is not null, baseThirdAfter: bases.Third is not null,
                     batterOrder: batterOrder, pitchLog: res.PitchLog, unearnedRuns: sqUnearnedRuns,
-                    isSacBunt: sq.Bunt == BuntResult.SacrificeSuccess, changes: paChanges);
+                    isSacBunt: sq.Bunt == BuntResult.SacrificeSuccess && outs < 2, changes: paChanges);
                 outs += sqOuts;
                 if (walkoff?.Invoke() == true)
                 {

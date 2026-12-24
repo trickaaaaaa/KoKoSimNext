@@ -77,4 +77,52 @@ public sealed class SacrificeBuntRunnerGoneTests
         }
         Assert.True(checkedAny > 0, "盗塁死のあとの球を1つも観測できなかった");
     }
+
+    // ===== issue #2512: 2アウトからのバントは犠打にしない（公認野球規則 9.08(a)） =====
+
+    private sealed class AlwaysBuntBrain : ITacticsBrain, IPitchTacticsBrain
+    {
+        public OffensiveSign CallOffense(in TacticsSituation s, IRandomSource rng) => OffensiveSign.SacrificeBunt;
+        public DefensiveTactics CallDefense(in TacticsSituation s, IRandomSource rng) => DefensiveTactics.Default;
+        public bool CallOffenseTimeout(in TacticsSituation s, IRandomSource rng) => false;
+        public bool CallDefenseTimeout(in TacticsSituation s, IRandomSource rng) => false;
+        public Player? CallPinchHit(in SubstitutionSituation s, IRandomSource rng) => null;
+        public (Player Runner, Player Sub)? CallPinchRun(in SubstitutionSituation s, IRandomSource rng) => null;
+        public (Player Out, Player Sub)? CallDefensiveSub(in SubstitutionSituation s, IRandomSource rng) => null;
+        public PitchingChangeDecision? CallPitchingChange(in PitchingChangeSituation s, IRandomSource rng) => null;
+        public PitchTacticsDirective? CallPitchAction(in PitchTacticsSituation s, IRandomSource rng) => null;
+    }
+
+    /// <summary>最初の打席が終わるまで進め、攻撃側（アウェイ）の犠打数と、打数に入らなかった打席の有無を返す。</summary>
+    private static int SacrificesInFirstPa(int outs, ulong seed)
+    {
+        var away = TeamOf("A", new AlwaysBuntBrain());
+        var prog = new MatchProgression(away, TeamOf("H", null),
+            new GameContext { CaptureTimelines = true, CapturePitches = true }, seed,
+            new ScenarioStart { Inning = 8, IsTop = true, Outs = outs, OnFirst = true });
+        for (var guard = 0; guard < 30; guard++)
+        {
+            if (prog.AdvancePitch() != AdvancePitchResult.Pitch) break;
+            if (prog.LastPitch is { EndsPlateAppearance: true }) break;
+        }
+        var sh = 0;
+        foreach (var p in away.BattingOrder) sh += prog.TodayBattingOf(true, p)?.SacrificeHits ?? 0;
+        return sh;
+    }
+
+    [Fact]
+    public void TwoOuts_BuntIsNeverASacrifice()
+    {
+        for (var seed = 1UL; seed <= 60; seed++)
+            Assert.Equal(0, SacrificesInFirstPa(2, 20261200UL + seed));
+    }
+
+    [Fact]
+    public void LessThanTwoOuts_BuntSacrificeIsStillCounted()
+    {
+        var total = 0;
+        for (var seed = 1UL; seed <= 60; seed++)
+            total += SacrificesInFirstPa(0, 20261200UL + seed);
+        Assert.True(total > 0, "0アウトの送りバントで犠打が1つも付かなかった");
+    }
 }
