@@ -104,7 +104,8 @@
 .pa-rrow--on, .pa-rrow--on:hover { background-color: var(--pa-ink); }
 .pa-root .pa-rrow--on .pa-rrow__num, .pa-root .pa-rrow--on .pa-rrow__name { color: #ffffff; }
 .pa-rrow--cmp { border-color: var(--pa-mute); }
-.sbk .pa-rrow .grade-chip { font-size: 14px; }
+.sbk .pa-rrow .grade-chip { height: 22px; }
+.sbk .pa-rrow .grade-chip__n, .sbk .pa-rrow .grade-chip__u { font-size: 14px; }
 
 /* ── 右: 本体 ── */
 .pa-main { flex-grow: 1; min-width: 0; }
@@ -371,10 +372,10 @@
 
 /* ── 変化量（MovementScatterView） ── */
 .pa-move { flex-direction: row; align-items: center; }
-.pa-move__chart { width: 192px; height: 150px; flex-shrink: 0; margin-right: 8px; border-radius: 8px; background-color: #f3f0e8; }
+.pa-move__chart { width: 186px; height: 150px; flex-shrink: 0; margin-right: 8px; border-radius: 8px; background-color: #f3f0e8; }
 .pa-move__legend { flex-grow: 1; min-width: 0; }
 .pa-mleg { flex-direction: row; align-items: center; margin-bottom: 10px; }
-.pa-mleg__dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 8px; }
+.pa-mleg__dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 6px; flex-shrink: 0; }
 .pa-root .pa-mleg__label { font-size: 14px; color: var(--pa-label); }
 .mscatter { width: 100%; height: 100%; --scatter-axis: #b5afa4; --scatter-ring: #ded8cb; }
 .pa-root .mscatter__tick { position: absolute; font-size: 14px; color: var(--pa-mute); }
@@ -441,7 +442,8 @@
 .pa-root .pa-lst__name { width: 112px; font-size: 15px; color: var(--pa-ink); letter-spacing: 0.6px; overflow: hidden; margin-right: 6px; }
 .pa-lst__name:hover { color: var(--pa-red); }
 .pa-lst__grade { width: 40px; flex-shrink: 0; align-items: flex-start; justify-content: center; }
-.sbk .pa-lst__fix .grade-chip { font-size: 14px; }
+.sbk .pa-lst__fix .grade-chip { height: 22px; padding-left: 3px; padding-right: 3px; }
+.sbk .pa-lst__fix .grade-chip__n, .sbk .pa-lst__fix .grade-chip__u { font-size: 14px; }
 
 .pa-lst__h { flex-shrink: 0; flex-direction: row; align-items: flex-end; padding: 0 6px 5px 4px; }
 .pa-lst__h:hover { background-color: rgba(0, 0, 0, 0.03); }

@@ -611,7 +611,7 @@ namespace KokoSim.Unity.Analytics
         private static readonly Dictionary<string, int> PitchColumnWidth = new Dictionary<string, int>
         {
             ["F1"] = 36, ["F2"] = 44, ["F3"] = 44, ["F4"] = 44, ["F5"] = 52, ["F6"] = 50, ["F7"] = 50, ["F8"] = 76,
-            ["F9"] = 56, ["F10"] = 64, ["F11"] = 44, ["F12"] = 48, ["F13"] = 46, ["F14"] = 52,
+            ["F9"] = 58, ["F10"] = 66, ["F11"] = 44, ["F12"] = 48, ["F13"] = 46, ["F14"] = 52,
         };
         /// <summary>球種別の列見出しの折り方（14px のまま1行では入らないので2行に折る・issue #2837）。無い列は1行。</summary>
         private static readonly Dictionary<string, string> PitchColumnHead = new Dictionary<string, string>
