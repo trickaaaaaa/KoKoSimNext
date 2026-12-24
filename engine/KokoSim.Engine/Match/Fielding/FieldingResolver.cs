@@ -408,7 +408,8 @@ public static class FieldingResolver
         var flightSamples = trackFlightPath ? new List<BallisticIntegrator.FlightSample>() : null;
         var ground = BallisticIntegrator.IntegrateToGround(
             ball.ContactPoint(), ball.InitialVelocity(), ball.SpinVector(), aero, fenceDistanceM: fenceDist,
-            sampleStepSeconds: coeff.LineDriveScanStepSeconds, samples: flightSamples, wind: field.Wind);
+            sampleStepSeconds: coeff.LineDriveScanStepSeconds, samples: flightSamples, wind: field.Wind,
+            fenceDistanceAtBearing: field.FenceDistanceClamped);
         avg.Ground = ground;
         avg.Samples = flightSamples;
         avg.FenceDistanceM = fenceDist;
@@ -425,7 +426,7 @@ public static class FieldingResolver
         // 壊れた）。着地点（柵で打ち切る前の自然な到達点）までの距離で1回だけ決める。
         var naturalLanding = ground.LandingPosition;
         var naturalRange = Math.Sqrt(naturalLanding.X * naturalLanding.X + naturalLanding.Z * naturalLanding.Z);
-        var lineDriveWallPenalty = coeff.WallCatchPenalty(fenceDist - naturalRange);
+        var lineDriveWallPenalty = coeff.WallCatchPenalty(FenceDistanceAt(field, fenceDist, naturalLanding) - naturalRange);
         if (flightSamples is { Count: > 0 }
             && TryLineDriveCatch(fielders, flightSamples, ground.HangTimeSeconds, ground.ApexHeightM, lineDriveWallPenalty, coeff) is { } ldc)
         {
@@ -462,7 +463,15 @@ public static class FieldingResolver
         // 本塁打: **フェンス上での高さ**がフェンス高以上（issue homerun-rate-explodes-at-high-power）。
         // 旧判定「着地距離≥フェンス距離 かつ 頂点≥フェンス高」は、柵の0〜6m先に落ちる低い当たり
         // （フェンス上では 4m に届かない）まで本塁打にしていた（実測: 本塁打の41%）。
-        var clearsFence = ground.CrossedFence && ground.FenceCrossPosition.Y >= field.FenceHeightM;
+        // 風で流れてポールの外（ファウル側）で柵を越えた打球はファウル（スタンドへ入ったファウル・issue #2575）。
+        if (CrossedFoulSide(field, ground))
+            return new FieldingPlay
+            {
+                Result = BattedBallResult.Foul,
+                LandingX = 0, LandingZ = 0, HangTimeSeconds = 0, ApexHeightM = 0,
+                RangeM = 0, BearingDeg = ball.BearingDeg, BatterToFirstSeconds = runnerTime,
+            };
+        var clearsFence = ClearsFence(field, ground);
         // 柵に当たった高さ（issue #1243）。グラブの届かない高さで当たった打球は、柵に跳ね返る前に空中で捕れない
         // （柵より手前の飛行区間は上の通り道のライナー捕球が見ている）。
         var fenceHitAboveReach = ground.CrossedFence && !clearsFence
@@ -524,7 +533,7 @@ public static class FieldingResolver
             // フェンス際の捕りにくさ（issue #976）: 壁を探して減速するぶん、捕球に使える時間が減る（乱数不使用）。
             // 捕るのは「予算内に届く野手の中で最速」（通り道のライナー捕球と同じ基準・issue #1243）。
             var (catcher, reach, catchBudget) = BestAirCatcher(
-                fielders, landing, ground.HangTimeSeconds, coeff.WallCatchPenalty(fenceDist - range), coeff);
+                fielders, landing, ground.HangTimeSeconds, coeff.WallCatchPenalty(FenceDistanceAt(field, fenceDist, landing) - range), coeff);
             // 捕球余裕（正=余裕あり、負=間に合わず）。判定オーバーレイ「フェア」（Issue #328②）の表示だけでなく、
             // フライ落球の難度連動（issue #532）にも使う＝平凡な飛球ほど落球確率が下限へ落ちる物理量。
             var catchMargin = catchBudget - reach;
@@ -962,6 +971,30 @@ public static class FieldingResolver
         public IrregularBounce Irregular = IrregularBounce.None;
     }
 
+    /// <summary>
+    /// 柵を越えた打球が本塁打か（issue #2575）。柵を横切った点の高さ≥フェンス高、かつ横切った点がフェア側（ポールの内側）。
+    /// 横切りの方位は積分器が「その点の方位の柵」で決めている（風で流れた打球でも実際に越えた柵の高さで判定する）。
+    /// </summary>
+    private static bool ClearsFence(FieldGeometry field, BallisticIntegrator.GroundResult ground)
+    {
+        if (!ground.CrossedFence || ground.FenceCrossPosition.Y < field.FenceHeightM) return false;
+        return !CrossedFoulSide(field, ground);
+    }
+
+    /// <summary>風があるとき、柵を横切った点がポールの外（±45°超）か（issue #2575）。無風は打ち出し方位＝フェア確定なので常に false。</summary>
+    private static bool CrossedFoulSide(FieldGeometry field, BallisticIntegrator.GroundResult ground)
+    {
+        if (!ground.CrossedFence || field.Wind.Equals(Vector3D.Zero)) return false;
+        var p = ground.FenceCrossPosition;
+        return Math.Abs(Math.Atan2(p.X, p.Z)) > Math.PI / 4;
+    }
+
+    /// <summary>
+    /// 柵までの距離（壁際の捕りにくさ用）。無風は打ち出し方位の柵（従来どおり）、風があるときは位置の方位の柵（issue #2575）。
+    /// </summary>
+    private static double FenceDistanceAt(FieldGeometry field, double launchFence, Vector3D position) =>
+        field.Wind.Equals(Vector3D.Zero) ? launchFence : field.FenceDistanceClamped(Math.Atan2(position.X, position.Z));
+
     /// <summary>平均的な野手（守備位置はそのまま・能力は全部50）。</summary>
     internal static IReadOnlyList<Fielder> AverageFielders(IReadOnlyList<Fielder> fielders)
     {
@@ -985,10 +1018,11 @@ public static class FieldingResolver
         var natural = ground.LandingPosition;
         var naturalRange = Math.Sqrt(natural.X * natural.X + natural.Z * natural.Z);
         if (a.Samples is { Count: > 0 } samples
-            && TryLineDriveCatch(avg, samples, ground.HangTimeSeconds, ground.ApexHeightM, coeff.WallCatchPenalty(fenceDist - naturalRange), coeff) is { } ldc)
+            && TryLineDriveCatch(avg, samples, ground.HangTimeSeconds, ground.ApexHeightM, coeff.WallCatchPenalty(FenceDistanceAt(field, fenceDist, natural) - naturalRange), coeff) is { } ldc)
             return (ldc.BudgetSeconds - ldc.ReachSeconds, ldc.Fielder.Position);
 
-        var clearsFence = ground.CrossedFence && ground.FenceCrossPosition.Y >= field.FenceHeightM;
+        if (CrossedFoulSide(field, ground)) return (null, null);   // ファウル＝守備の担当なし
+        var clearsFence = ClearsFence(field, ground);
         if (clearsFence) return (null, null);
         var fenceHitAboveReach = ground.CrossedFence && coeff.LineDriveReachHeightM > 0.0
             && ground.FenceCrossPosition.Y > coeff.LineDriveReachHeightM;
@@ -1005,7 +1039,7 @@ public static class FieldingResolver
         {
             if (fenceHitAboveReach) return (null, null);   // グラブの届かない高さで柵に当たる＝誰の担当でもない
             var (catcher, reach, budget) = BestAirCatcher(
-                avg, landing, ground.HangTimeSeconds, coeff.WallCatchPenalty(fenceDist - range), coeff);
+                avg, landing, ground.HangTimeSeconds, coeff.WallCatchPenalty(FenceDistanceAt(field, fenceDist, landing) - range), coeff);
             return (budget - reach, catcher.Position);
         }
         if (range > coeff.InfieldDepthM) return (null, null);   // 外野へ落ちる低い打球＝内野ゴロでもフライでもない
