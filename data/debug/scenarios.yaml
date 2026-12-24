@@ -378,7 +378,7 @@ scenarios:
     outs: 2
     bases: [1]
     force: StealCaught
-    seed: 20260736
+    seed: 20260737 # 2026-12-24 選び直し（初球が打たれて盗塁が取り消されていた）。StealScenarioTests が見張る
 
   # 守備側投手が動揺した状態で始める（issue #1178）。1回表＝後攻 home の投手が守備側・走者なし。
   # 頭上の渦巻きと投球前の汗を撮る（captures.yaml の rattled-1178 / rattled-away-1178）。

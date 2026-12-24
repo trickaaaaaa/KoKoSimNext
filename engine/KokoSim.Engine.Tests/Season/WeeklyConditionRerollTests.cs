@@ -114,21 +114,23 @@ public sealed class WeeklyConditionRerollTests
         Assert.All(old.Roster, p => Assert.Null(p.ConditionBeforeWave));
     }
 
+    /// <summary>
+    /// 塩の記録は往復する。「ロードしても同じ」を選べた頃のセーブ（rerollOnLoad のキーを持つ）もそのまま読める＝
+    /// その設定は無視し、ほかのセーブと同じく読み直すたびに変わる（入／切の廃止・issue #2586）。
+    /// </summary>
     [Fact]
-    public void RerollSetting_DefaultsOn_Roundtrips_AndMissingKeyMeansOn()
+    public void LoadSalt_Roundtrips_AndSavesWithTheOldSettingStillLoad()
     {
         var state = SaveTestFixtures.BuildRichState();
-        Assert.True(state.RerollOnLoad);
-        state.RerollOnLoad = false;
         state.LoadSalt = 0xFEEDFACECAFEBEEFUL;
         var json = SaveCodec.Serialize(state);
-        Assert.True(SaveCodec.TryDeserialize(json, out var off, out var err), err);
-        Assert.False(off.RerollOnLoad);
-        Assert.Equal(0xFEEDFACECAFEBEEFUL, off.LoadSalt);
+        Assert.DoesNotContain("rerollOnLoad", json);
+        Assert.True(SaveCodec.TryDeserialize(json, out var back, out var err), err);
+        Assert.Equal(0xFEEDFACECAFEBEEFUL, back.LoadSalt);
 
-        var stripped = json.Replace("\"rerollOnLoad\":false,", "");
-        Assert.DoesNotContain("rerollOnLoad", stripped);
-        Assert.True(SaveCodec.TryDeserialize(stripped, out var old, out err), err);
-        Assert.True(old.RerollOnLoad);
+        var old = json.Replace("\"loadSalt\":", "\"rerollOnLoad\":false,\"loadSalt\":");
+        Assert.Contains("rerollOnLoad", old);
+        Assert.True(SaveCodec.TryDeserialize(old, out var loaded, out err), err);
+        Assert.Equal(0xFEEDFACECAFEBEEFUL, loaded.LoadSalt);
     }
 }

@@ -91,8 +91,41 @@ namespace KokoSim.Unity.Analytics
             KokoSim.Unity.Components.ScoreboardStrip.Fill(_root);
             TopBarMeters.Fill(_root);   // 部費残高・名声（ManagerService 単一ソース）
 
+            // 共通トップバーの「今週を進める」（issue #2580）。付け外しは OnDisable と対（多重登録＝多重進週の防止）。
+            _advanceBtn = _root.Q<Button>("advance");
+            if (_advanceBtn != null) _advanceBtn.clicked += OnAdvance;
+
             BuildRoster();
             Render();
+        }
+
+        private Button _advanceBtn;
+
+        private void OnDisable()
+        {
+            if (_advanceBtn != null) _advanceBtn.clicked -= OnAdvance;
+        }
+
+        /// <summary>
+        /// 全タブ共通の進週処理。週・部費・名声が動くのでトップバーから描き直す。部員が入れ替わりうるので一覧も作り直し、
+        /// 見ていた選手を引き直す（引退などで居なくなったら先頭の選手）。比較の相手は外す。
+        /// </summary>
+        private void OnAdvance()
+        {
+            var before = RosterService.Active;
+            var shown = before.Count == 0 ? (int?)null : before[Mathf.Clamp(PlayerSelection.Index, 0, before.Count - 1)].Id;
+            WeekAdvance.FromSideScreen(() =>
+            {
+                var index = 0;
+                var after = RosterService.Active;
+                for (var i = 0; i < after.Count; i++) if (after[i].Id == shown) { index = i; break; }
+                PlayerSelection.Index = index;
+                _compareIndex = -1;
+                KokoSim.Unity.Components.ScoreboardStrip.Fill(_root);
+                TopBarMeters.Fill(_root);
+                BuildRoster();
+                Render();
+            });
         }
 
         // ===== 枠（帯・一覧・タブ・範囲） =====
@@ -368,7 +401,7 @@ namespace KokoSim.Unity.Analytics
                 if (i % 3 != 2) cell.style.marginRight = 3;
                 if (i / 3 != 2) cell.style.marginBottom = 3;
                 i++;
-                cell.tooltip = avgDef.Description;
+                HoverTip.Set(cell, avgDef.Description);
                 var val = new Label(avgDef.Text(z));
                 val.AddToClassList("pa-zcell__v");
                 val.AddToClassList("f-num-bd");
@@ -848,7 +881,7 @@ namespace KokoSim.Unity.Analytics
                 seg.style.flexGrow = (float)v.Value.Value;
                 seg.style.flexBasis = 0;
                 if (i < segs.Count - 1) seg.style.marginRight = 2;
-                seg.tooltip = Catalog[segs[i].Id].Name;
+                HoverTip.Set(seg, Catalog[segs[i].Id].Name);
                 bar.Add(seg);
             }
 

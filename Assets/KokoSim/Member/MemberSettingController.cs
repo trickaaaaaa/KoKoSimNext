@@ -107,12 +107,6 @@ namespace KokoSim.Unity.Member
 
             KokoSim.Unity.Components.ScoreboardStrip.Fill(_root);
             KokoSim.Unity.Shell.TopBarMeters.Fill(_root);   // 部費残高・名声（ManagerService 単一ソース）
-            var rank = _root.Q<VisualElement>("team-rank");
-            if (rank != null)
-            {
-                rank.Clear();
-                rank.Add(UiComponents.RankChip(v.TeamRankGrade));
-            }
 
             RenderNewTeamBand();
 

@@ -63,7 +63,7 @@ internal static class PreviewWriter
             var s = ranked[i];
             var r = ratings[s.Id];
             var band = Band(marks[s.Id], i + 1, ranked.Count);
-            var league = stage == PreviewStage.DistrictLeague && band is "fav" or "cont" or "dark";
+            var league = stage.IsLeague() && band is "fav" or "cont" or "dark";
             var strength = band is "fav" or "cont" or "dark" or "upper" ? ".strong" : ".weak";
             var openKey = league ? "school.open.league." + band : "school.open." + band;
             var profile = Profile(r);
@@ -489,16 +489,18 @@ internal static class PreviewWriter
     }
 
     /// <summary>
-    /// 結びの置き場。3年生が引退したあと（秋・秋の地区大会・神宮・センバツ。夏と春は3年生が居る）の2年生は最上級生なので、
-    /// 夏用の g2（「上級生を押しのけて」など）ではなく <c>player.tail.senior2</c> から引く。
+    /// 結びの置き場。学年のほかに時期で分けるものが2つある。
+    /// 3年生が引退したあと（秋・秋の地区大会・神宮・センバツ）の2年生は最上級生なので、夏用の g2（「上級生を押しのけて」など）
+    /// ではなく <c>player.tail.senior2</c>（issue #1687）。春の3年生は夏の大会が残っているので、g3（「最後の大会」「集大成」）
+    /// ではなく <c>player.tail.g3spring</c>（issue #2600）。
     /// </summary>
     internal static string TailKey(int grade, PreviewStage stage)
     {
         var g = System.Math.Clamp(grade, 1, 3);
-        // 春（地区予選・県大会・地区大会）は4月に進級した3年生がまだ居る＝2年生は最上級生ではない（issue #2302）。
-        var upperclassmenGone = stage is not (PreviewStage.SummerPrefecture or PreviewStage.SummerKoshien
-            or PreviewStage.Spring or PreviewStage.SpringRegional or PreviewStage.SpringDistrict);
-        return g == 2 && upperclassmenGone ? "player.tail.senior2" : "player.tail.g" + g;
+        var summer = stage is PreviewStage.SummerPrefecture or PreviewStage.SummerKoshien;
+        if (g == 3 && stage.IsSpring()) return "player.tail.g3spring";
+        if (g == 2 && !summer && !stage.IsSpring()) return "player.tail.senior2";
+        return "player.tail.g" + g;
     }
 
     /// <summary>1校詳細の寸評に挟む導入（「注目は2年の山田。」）。氏名の全角空白は詰める。</summary>

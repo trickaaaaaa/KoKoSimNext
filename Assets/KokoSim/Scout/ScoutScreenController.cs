@@ -30,7 +30,7 @@ namespace KokoSim.Unity.Scout
             _root = GetComponent<UIDocument>().rootVisualElement;
 
             var advance = _root.Q<Button>("advance");
-            if (advance != null) advance.clicked += () => WeekAdvance.FromSideScreen(Render);
+            if (advance != null) advance.clicked += () => WeekAdvance.FromSideScreen(() => { _status = ""; Render(); });
 
             var toManagement = _root.Q<Button>("sc-to-management");
             // 画面切替はイベント配信中に同期実行しない（配信中パネルの SetActive でイベント木が壊れる）。
@@ -45,7 +45,7 @@ namespace KokoSim.Unity.Scout
             if (contract != null) contract.clicked += () => ScoutService.RaiseContractFromScreen();
 
             // 節目の会話（候補リスト到着・念押し）から来たときは候補のタブから始める（issue #1035）。
-            // 候補リストを待っている時期（夏〜第24週）に自分で開いたときも同じ＝「リストは10月に届く」を
+            // 候補リストを待っている時期（夏〜第24週）に自分で開いたときも同じ＝「リストは秋口に届く」を
             // 最初に見せる（issue #1064）。
             var landOnCandidates = ScoutService.TakeLandOnCandidates();
             if (landOnCandidates || ScoutService.AwaitingList) _state.Tab = ScoutTab.Candidates;
@@ -61,6 +61,7 @@ namespace KokoSim.Unity.Scout
         public void Select(int index)
         {
             _selected = index;
+            _status = ""; // 前の候補の訪問結果の文を残さない（issue #2584）
             Render();
         }
 
