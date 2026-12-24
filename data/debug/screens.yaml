@@ -4001,7 +4001,7 @@ screens:
       - shot: 02-after-roundtrip
 
   - id: practice-rejection-week-2637
-    name: "申込を断られた文が、週を進めると「週1回まで」へ戻る（issue #2637）"
+    name: "申込を断られた文が出る（週が変わると消える側は PracticeMatchStateTests。画面の週送りはホームへ回送されるためここでは撮れない・issue #2637）"
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
@@ -4015,8 +4015,3 @@ screens:
       - wait: 5
       - read: pm-status
       - shot: 01-after-request
-      - click: advance
-      - wait: 60
-      - read: =ScreenRouter.Instance.CurrentScreen
-      - read: pm-status
-      - shot: 02-after-advance
