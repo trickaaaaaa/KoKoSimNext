@@ -43,14 +43,16 @@ public sealed class FingerprintCoverageTests
         yield return new object[] { "Leadership", (Func<Player, Player>)(p => p with { Leadership = 80 }) };
         yield return new object[] { "Receptiveness", (Func<Player, Player>)(p => p with { Receptiveness = 20 }) };
         yield return new object[] { "Injury", (Func<Player, Player>)(p => p with { Injury = InjurySeverity.Minor }) };
+        yield return new object[] { "Grade", (Func<Player, Player>)(p => p with { Grade = 2 }) };
+        yield return new object[] { "FieldingByPosition", (Func<Player, Player>)(p => p with { FieldingByPosition = new[] { 50, 60, 55 } }) };
+        yield return new object[] { "PositionAptitudes", (Func<Player, Player>)(p => p with { PositionAptitudes = new[] { 1, 2, 3 } }) };
     }
 
     [Theory]
     [MemberData(nameof(PlayerEdits))]
     public void Fingerprint_ChangesWhenTheLaterAddedPlayerFieldChanges(string field, Func<Player, Player> edit)
     {
-        Assert.NotEqual(Fp(), Fp(edit));
-        Assert.False(string.IsNullOrEmpty(field));
+        Assert.True(Fp() != Fp(edit), field + " を変えても指紋が変わらない");
     }
 
     public static IEnumerable<object[]> TeamEdits()
@@ -77,8 +79,7 @@ public sealed class FingerprintCoverageTests
     [MemberData(nameof(TeamEdits))]
     public void Fingerprint_ChangesWhenTheLaterAddedTeamFieldChanges(string field, Func<Team, Team> edit)
     {
-        Assert.NotEqual(Fp(), Fp(teamEdit: edit));
-        Assert.False(string.IsNullOrEmpty(field));
+        Assert.True(Fp() != Fp(teamEdit: edit), field + " を変えても指紋が変わらない");
     }
 
     public static IEnumerable<object[]> ContextEdits()
@@ -95,22 +96,69 @@ public sealed class FingerprintCoverageTests
     [MemberData(nameof(ContextEdits))]
     public void Fingerprint_ChangesWhenTheLaterAddedContextFieldChanges(string field, Func<GameContext, GameContext> edit)
     {
-        Assert.NotEqual(Fp(), Fp(ctx: edit(new GameContext())));
-        Assert.False(string.IsNullOrEmpty(field));
+        Assert.True(Fp() != Fp(ctx: edit(new GameContext())), field + " を変えても指紋が変わらない");
     }
 
     [Fact]
     public void Fingerprint_OfADefaultFixture_IsUnchanged()
     {
-        // 既定値だけの対戦カードは、追加分が何も足されない＝従来と同じ文字列から作られる。
-        // ここでは「既定を明示しても変わらない」ことで、既定の取り扱いを固定する。
+        // 既定値だけの対戦カードの指紋は、#2556 より前の実装が出した値のまま（古いトークンが生き残る）。
+        // 値は追加前の実装（コミット 9c95c78d）で同じ対戦カードから採った固定値。
+        Assert.Equal(LegacyDefaultFingerprint, Fp());
+        // 既定を明示しても同じ。
         var explicitDefaults = Fp(
             p => p with { PitcherSense = AbilityScale.AverageDisplay, Condition = Condition.Normal, ConditionValue = 0.0,
                 LeftExperiencePa = double.PositiveInfinity, BuntSuccessBonus = 0.0, ChanceHitFactor = 1.0,
-                Leadership = 50, Receptiveness = 50, Diligence = 50, Selflessness = 50, Injury = InjurySeverity.None },
+                Leadership = 50, Receptiveness = 50, Diligence = 50, Selflessness = 50, Injury = InjurySeverity.None,
+                Grade = 0, FieldingByPosition = null, PositionAptitudes = null },
             t => t with { RelieveMarginFactor = 1.0, MomentumLevel = 0, ExtraPressure = 0, CohesionDelta = 0.0 },
             new GameContext { PressureStageBonus = 0, MatchSalt = 0UL });
-        Assert.Equal(Fp(), explicitDefaults);
+        Assert.Equal(LegacyDefaultFingerprint, explicitDefaults);
+    }
+
+    private const string LegacyDefaultFingerprint = "da9cd510";
+
+    [Fact]
+    public void EveryPlayerProperty_IsInTheFingerprintOrIntentionallyLeftOut()
+    {
+        var covered = new HashSet<string>
+        {
+            "Name", "Position", "SourceId", "UniformNumber", "Grade", "Throws", "Bats", "LeftExperiencePa",
+            "Contact", "Power", "LaunchTendency", "Discipline", "Speed", "ArmStrength", "ThrowAccuracy", "Fielding",
+            "FieldingByPosition", "PositionAptitudes", "Catching", "Lead", "PitcherSense", "Bunt", "Steal", "Baserunning",
+            "Mental", "Leadership", "Receptiveness", "Diligence", "Selflessness", "BuntSuccessBonus", "ChanceHitFactor",
+            "Skills", "Condition", "ConditionValue", "Injury", "InjuryResistance", "Pitching", "Hidden",
+        };
+        // 意図して外す: 育成と表示の出自（試合の解決は能力値に反映済みの結果だけを読む）・導出（Personality は4軸から）。
+        var leftOut = new HashSet<string>
+        {
+            "Phenom", "BatterArchetype", "BatterArchetypeFocus", "BatterArchetypeIntensity", "SelfGrowthJitter",
+            "StyleOffset", "Personality",
+        };
+        var actual = typeof(Player).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.GetIndexParameters().Length == 0).Select(p => p.Name).ToHashSet();
+
+        Assert.Empty(actual.Except(covered).Except(leftOut));
+        Assert.Empty(covered.Except(actual));
+    }
+
+    [Fact]
+    public void EveryTeamProperty_IsInTheFingerprintOrIntentionallyLeftOut()
+    {
+        var covered = new HashSet<string>
+        {
+            "Name", "BattingOrder", "PitcherSlot", "Reserves", "DhSlot", "StartingPitcher", "Captain",
+            "ManagerTacticalSense", "RelieveMarginFactor", "MomentumLevel", "SchoolStrength", "Morale", "ExtraPressure",
+            "BatteryInnings", "CohesionDelta", "PromiseGuard",
+        };
+        // 意図して外す: Tactics は采配の頭脳（敵AIは ReplayBrainSpec・自校は決定列で再現するので対戦カードの同一性ではない）。
+        // BenchEntry・UsesDh は導出。
+        var leftOut = new HashSet<string> { "Tactics", "BenchEntry", "UsesDh" };
+        var actual = typeof(Team).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.GetIndexParameters().Length == 0).Select(p => p.Name).ToHashSet();
+
+        Assert.Empty(actual.Except(covered).Except(leftOut));
+        Assert.Empty(covered.Except(actual));
     }
 
     [Fact]

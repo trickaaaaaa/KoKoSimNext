@@ -222,6 +222,12 @@ public readonly record struct ReproToken(
         if (p.Selflessness != 50) ext.Append("sf:").Append(p.Selflessness.ToString(c)).Append(',');
         if (p.Injury != InjurySeverity.None) ext.Append("ij:").Append(p.Injury).Append(',');
         if (p.InjuryResistance != 50.0) ext.Append("ir:").Append(p.InjuryResistance.ToString("R", c)).Append(',');
+        // 学年（バッテリーの相性・伝令の効き）・位置ごとの守備力と適性（交代の選び・守備位置の入替）も試合の進み方を動かす。
+        if (p.Grade != 0) ext.Append("gr:").Append(p.Grade.ToString(c)).Append(',');
+        if (p.FieldingByPosition is { } fbp) ext.Append("fp:").Append(string.Join("/", fbp)).Append(',');
+        if (p.PositionAptitudes is { } apt) ext.Append("pa:").Append(string.Join("/", apt)).Append(',');
+        // 入れないと決めたもの: Phenom・BatterArchetype*・SelfGrowthJitter・StyleOffset は育成と表示の出自で、
+        // 試合の解決は読まない（読むのは能力値に反映済みの結果）。Personality は4軸からの導出。
         if (ext.Length > 0) sb.Append("|x:").Append(ext);
         sb.Append('\n');
     }
