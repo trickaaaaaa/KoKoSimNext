@@ -3980,3 +3980,17 @@ screens:
       - call: EventService.Clear()
       - show: RecordsScreen
       - shot: 02-history-after-transfer
+
+  # ── 撮影ハーネスの後始末の確認（issue #2634）。SpringEnters を立てたまま手順が失敗しても、1件の最後で false に戻る。
+  # 1件目は FAILED が正。2件目の read が false なら戻っている。
+  - id: spring-enters-leak-fail-2634
+    name: "SpringEnters を立てて手順を失敗させる（FAILED が正・#2634）"
+    steps:
+      - new_game: {seed: 1}
+      - set: {DebugStartFlow.SpringEnters: true}
+      - click: no-such-element-2634
+
+  - id: spring-enters-leak-read-2634
+    name: "直前の失敗のあと SpringEnters が false に戻っている（#2634）"
+    steps:
+      - read: =DebugStartFlow.SpringEnters
