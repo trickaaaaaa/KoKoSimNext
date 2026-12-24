@@ -637,7 +637,7 @@ public sealed class MatchProgression
         return -1;
     }
 
-    // ===== 伝令（タイム。設計書09 §3・issue #173）。打席境界の采配窓でプレイヤーが発動する。 =====
+    // ===== 伝令（タイム。設計書09 §3・issue #173）。采配窓（打席の頭と1球ごと）でプレイヤーが発動する。 =====
     // 攻守各3回・延長は回の頭で各1回に置き直す（TeamState.ResetExtraInningTimeouts を GameEngine が呼ぶ・積み増しではない）。乱数を消費しないので帯不変。
 
     /// <summary>プレイヤー発動の伝令の結果種別（<see cref="CallTimeout"/> の戻り値）。</summary>

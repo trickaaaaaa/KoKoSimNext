@@ -376,9 +376,8 @@ public static class GameEngine
     }
 
     /// <summary>
-    /// 打席境界ごとに <see cref="GameStep"/> を1つ yield する進行イテレータ（設計書09 の采配窓の土台）。
+    /// 打席境界と1球ごとの境界（<see cref="GameStepKind.Pitch"/>・設計書15）で <see cref="GameStep"/> を yield する進行イテレータ（設計書09 の采配窓の土台）。
     /// バッチ Play はこれを drain するだけ。yield は乱数を消費しないので、drain 結果は従来 Play と一致する。
-    /// 将来は打席途中（投球単位のサイン・伝令）へ境界を細分化できるよう GameStep を拡張する。
     /// </summary>
     public static IEnumerable<GameStep> Steps(GameProgress p)
     {
