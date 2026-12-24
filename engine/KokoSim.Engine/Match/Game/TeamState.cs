@@ -1273,12 +1273,12 @@ public sealed class TeamState
 
     private bool IsOnField(Player p)
     {
-        if (p == CurrentPitcher) return true;
+        if (IsSamePerson(p, CurrentPitcher)) return true; // 守備位置の書き換え後の実体でも本人とみなす（#2527）
         for (var i = 0; i < 9; i++)
         {
             if (_usesDh && i == _dhSlot) continue;   // DHは守備に就かない
             if (!_usesDh && i == _pitcherSlot) continue; // 投手枠は現投手で判定済み
-            if (_lineup[i] == p) return true;
+            if (IsSamePerson(_lineup[i], p)) return true;
         }
         return false;
     }
