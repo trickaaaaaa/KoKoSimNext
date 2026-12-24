@@ -252,6 +252,8 @@ exit 0
         script(os.path.join(self.fake, "claude"), r'''#!/bin/bash
 case "$*" in *--restricted*) echo 'VERDICT: PASS'; exit 0 ;; esac
 n="$(basename "$PWD")"; touch "$FAKE/started-$n"
+# 2件目は1件目のマージが始まってから（速いマシンだと、マージ係が最初に列を見る前に2件そろい、まとめて扱われる）
+[ "$n" = issue-1 ] || while [ ! -f "$FAKE/merging" ]; do sleep 0.1; done
 while [ -n "$HOLD_WORK" ] && [ ! -f "$FAKE/WORK" ]; do sleep 0.1; done
 echo "$n" > "$n.txt"; git add "$n.txt"; git commit -q -m "$n"; git push -q origin HEAD
 ''')
@@ -354,6 +356,7 @@ exit 0
         script(os.path.join(self.fake, "claude"), r'''#!/bin/bash
 case "$*" in *--restricted*) echo 'VERDICT: PASS'; exit 0 ;; esac
 n="$(basename "$PWD")"; f="$(cat "$FAKE/path-$n")"
+[ "$n" = issue-1 ] || while [ ! -f "$FAKE/merging" ]; do sleep 0.1; done   # 1件目だけが先に1件で始まる
 mkdir -p "$(dirname "$f")"; cp "$FAKE/text-$n" "$f"; git add -A; git commit -q -m "$n"; git push -q origin HEAD
 ''')
         with open(os.path.join(self.fake, "issues"), "w") as f:
