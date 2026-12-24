@@ -37,4 +37,27 @@ public sealed class StealScenarioTests
         Assert.NotNull(play);
         Assert.Equal(expected, Assert.Single(play!.Judgements).Kind);
     }
+
+    /// <summary>
+    /// 2死の盗塁死の場面を半回ぶん早送りすると、打席を1つも確定せずに裏の先頭の窓で止まる
+    /// （撮影レシピ fast-choice-dropped-2517 の前提。issue #2517）。
+    /// </summary>
+    [Fact]
+    public void CaughtStealingForTheThirdOut_FastForwardStopsAtTheNextHalfsWindow()
+    {
+        Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet("steal-caught-2out-lab", out var def));
+        var built = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true, CapturePitches = true }, Seed);
+        var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
+        Assert.True(ForcedOutcomes.TryParse(def.Force, out var force));
+        prog.ForceNext(force);
+        Assert.Equal(AdvancePitchResult.Pitch, prog.AdvancePitch());
+        var from = prog.Position;
+
+        Assert.Equal(0, prog.AdvanceUntilInningEnd());
+        Assert.Empty(prog.PlayLog);
+        Assert.True(prog.IsAtPitchWindow);
+        Assert.False(prog.CurrentAtBat!.IsTop);
+        Assert.Equal(1, prog.CurrentAtBat.PitchNumberInPa);
+        Assert.False(prog.IsStillAtWindow(from));
+    }
 }

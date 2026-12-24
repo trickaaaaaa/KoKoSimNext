@@ -640,6 +640,20 @@ captures:
     manager: home
     view: panel
     window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, FastTickForCapture(5), shot, ClickToPauseForCapture, expect(PauseMenuOpenForCapture=True), shot]
+  # 選んでいた1手の行方（issue #2517）。相手の盗塁死で半回が終わると、高速は自校の攻撃の頭の窓で止まる。
+  # 0/0＝打席を確定せずに半回が終わった（この止まり方に入った）ことの確かめ
+  - id: fast-choice-dropped-2517
+    name: "高速中に相手の盗塁死で攻守が替わった後に戻しても、前に選んだ「待て」が先頭打者へ残らない（issue #2517）"
+    scenario: steal-caught-2out-lab
+    manager: home
+    view: panel
+    window_calls: [SelectPitchBattingForCapture(ForceTake), expect(PendingTacticsForCapture=ForceTake), EnterFastModeForCapture, FastTickForCapture(1), expect(ShownPlateAppearancesForCapture=0/0), ExitFastModeForCapture, expect(PendingTacticsForCapture=none), wait_until(AtPaHeadWindowForCapture), expect(PendingTacticsForCapture=none), shot]
+  - id: fast-choice-kept-2517
+    name: "高速へ入ってすぐ戻したときは、選んでいた「待て」が点いたまま（issue #2517 の裏）"
+    scenario: fresh-start
+    manager: away
+    view: panel
+    window_calls: [SelectPitchBattingForCapture(ForceTake), EnterFastModeForCapture, ExitFastModeForCapture, FreezeLiveForCapture(true), expect(PendingTacticsForCapture=ForceTake), shot]
   # ── 采配カードと申告敬遠の可否（issue #2520・#2471） ──
   - id: pad-three-balls-2520
     name: "3ボールになった直後の球間で、ウエストが押せない（issue #2520）"
