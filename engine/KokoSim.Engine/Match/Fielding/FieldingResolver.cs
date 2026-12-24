@@ -1429,7 +1429,8 @@ public static class FieldingResolver
                 var f = infield[best];
                 if (!double.IsPositiveInfinity(bodyTime[best]))
                     return (f, bodyTime[best], bodyPoint[best], 0.0);
-                var knockedDownAt = Math.Max(cutTime[best], ReachTime(f, cutPoint[best], coeff) + read);
+                var knockedDownAt = Math.Max(cutTime[best],
+                    FielderReachSeconds(f, cutPoint[best], 0.0, path.HorizontalSpeedAt(cutTime[best]), coeff, read));
                 return (f, knockedDownAt, cutPoint[best], 0.0);
             }
 
@@ -1445,11 +1446,11 @@ public static class FieldingResolver
         {
             // 内野内をグラブの届く高さで通る点が皆無（想定外）→ 従来どおり着地点の最寄り内野手。
             var fallback = NearestInfielder(fielders, path.Landing);
-            return (fallback, ReachTime(fallback, path.Landing, coeff) + read, path.Landing, 0.0);
+            return (fallback, FielderReachSeconds(fallback, path.Landing, 0.0, path.HorizontalSpeedAt(path.HangTimeSeconds), coeff, read), path.Landing, 0.0);
         }
 
         var chosen = infield[best];
-        var reachToZone = ReachTime(chosen, zonePoint[best], coeff) + read;
+        var reachToZone = FielderReachSeconds(chosen, zonePoint[best], 0.0, path.HorizontalSpeedAt(zoneBallTime[best]), coeff, read);
         // 打球到達に間に合う＝待つ余裕がある。緩い打球はその余裕で前へ出る（issue #630）。
         if (reachToZone <= zoneBallTime[best])
         {
@@ -1467,7 +1468,7 @@ public static class FieldingResolver
         var time = reachToZone;
         for (var i = 0; i < CatchUpIterations; i++)
         {
-            var next = ReachTime(chosen, path.PositionAt(time), coeff) + read;
+            var next = FielderReachSeconds(chosen, path.PositionAt(time), 0.0, path.HorizontalSpeedAt(time), coeff, read);
             if (next <= time + CatchUpToleranceSeconds) break;
             time = next;
         }
