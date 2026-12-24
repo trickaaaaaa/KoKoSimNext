@@ -57,4 +57,35 @@ public class MetricEnrollmentScopeTests
         var v = calc.EvaluateMany(new[] { "A2" }, new AnalyticsQuery(Batter) { Splits = new[] { AnalyticsSplits.Recent } });
         Assert.Equal(new AnalyticsCoefficients().RecentGames, v["A2"].Value);
     }
+
+    [Fact]
+    public void TenYears_EnrollmentScope_GivesSameValuesAsReadingEveryGame()
+    {
+        // 学年表が空の記録＝絞り込みなしで全試合を読む（直す前と同じ）。学年表つき（絞り込みあり）と、全部員・全対象・全指標・切り口ごとに一致する。
+        var scoped = new MetricCalculator(TenYearLedger.Build(legacy: false));
+        var all = new MetricCalculator(TenYearLedger.Build(legacy: true));
+        var team = TenYearLedger.Enrolled(TenYearLedger.Years).Select(TenYearLedger.Key).ToList();
+        var splitSets = new[]
+        {
+            new List<AnalyticsSplit>(),
+            new List<AnalyticsSplit> { AnalyticsSplits.Recent },
+            new List<AnalyticsSplit> { AnalyticsSplits.VsLeftPitcher },
+            new List<AnalyticsSplit> { AnalyticsSplits.ScoringPosition, AnalyticsSplits.Late },
+            new List<AnalyticsSplit> { AnalyticsSplits.Fastball },
+        };
+        var subjects = new[] { MetricSubject.Batter, MetricSubject.Pitcher };
+        var checkedValues = 0;
+        foreach (var player in team.Where((_, i) => i % 3 == 0))
+            foreach (var splits in splitSets)
+            {
+                var q = new AnalyticsQuery(player) { Splits = splits };
+                var a = scoped.EvaluateSubjects(subjects, q, team);
+                foreach (var subject in subjects)
+                {
+                    Assert.Equal(all.EvaluateAll(subject, q, team), a[subject]);
+                    checkedValues += a[subject].Count;
+                }
+            }
+        Assert.True(checkedValues > 1000);
+    }
 }
