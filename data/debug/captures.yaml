@@ -3088,3 +3088,18 @@ captures:
     manager: home
     view: panel
     window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(LeftField), PickSubstitutionCandidateForCapture(0), ApplySubstitutionForCapture, shot, HoverSubstitutionQueueForCapture, shot]
+
+  # ── 撮影ハーネスの後始末の確認（issue #2634）。1件目は綴り違いで FAILED になり、先に当たった切り替えも戻る。
+  # 続けて2件目を回しても、DuelTuning.BatterOverrunLegOffForCapture は既定（false）のまま。
+  - id: overrides-typo-2634
+    name: "切り替えに綴り違いがある（FAILED が正・先に当たった切り替えが戻る確認 #2634）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    shots: [end]
+    overrides: {DuelTuning.BatterOverrunLegOffForCapture: true, DuelTuning.NoSuchMemberForCapture: true}
+
+  - id: overrides-plain-2634
+    name: "上書きなし（直前の綴り違いの切り替えが残らない確認 #2634）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    shots: [end]
