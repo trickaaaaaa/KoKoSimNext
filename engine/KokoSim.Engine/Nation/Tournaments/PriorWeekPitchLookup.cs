@@ -31,11 +31,15 @@ public static class PriorWeekPitchLookup
 
         foreach (var player in roster)
         {
-            var pitches = ledger.PitchesWithin(keyOf(player), matchDay, System.Math.Max(0, windowDays - 1));
+            var pitches = PitchesOf(keyOf(player), ledger, matchDay, windowDays);
             if (pitches > 0) map[player] = pitches;
         }
         return map;
     }
+
+    /// <summary>1人ぶんの持ち越し球数（当日を含む <paramref name="windowDays"/> 日のうち、当日より前の分）。スタメン画面の先発の可否も同じ数え方。</summary>
+    public static int PitchesOf(PitcherLedgerKey key, TournamentPitchLedger ledger, int matchDay, int windowDays)
+        => ledger.PitchesWithin(key, matchDay, System.Math.Max(0, windowDays - 1));
 
     /// <summary>
     /// 両チームぶんを<b>チームごとに別の辞書</b>で返す（<see cref="GameEngine.Play"/> の

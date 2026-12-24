@@ -28,22 +28,23 @@ public sealed class AiSubstitutionFrequencyTests
     public AiSubstitutionFrequencyTests(ITestOutputHelper output) => _out = output;
 
     // ティアごとの代表強さ（Tiers.FromStrength の帯の中央寄り）。
-    private static readonly (string Tier, double Strength)[] TierPoints =
+    internal static readonly (string Tier, double Strength)[] TierPoints =
     {
         ("G", 25), ("F", 35), ("E", 45), ("D", 55), ("C", 65), ("B", 75), ("A", 85), ("S", 92),
     };
 
     // 200 試合では ±0.1 揺れて生成の変化だけで E が 0.97 になった（#2056）。400 試合に増やした。
-    private const int GamesPerTier = 400;
+    internal const int GamesPerTier = 400;
 
     /// <summary>1校1試合あたりの平均交代回数（投手交代/代打/代走/守備固め）。</summary>
-    private readonly record struct Freq(double Relief, double PinchHit, double PinchRun, double DefSub);
+    internal readonly record struct Freq(double Relief, double PinchHit, double PinchRun, double DefSub);
 
     /// <summary>
     /// ティア <paramref name="strength"/> の両軍 AI で <paramref name="games"/> 試合回し、1校1試合あたりの
     /// 種別別交代回数を返す（両軍＝2校ぶんを母数にする）。采配能力はティアに比例させ「上級ほど的確」を反映する。
+    /// 校風は既定で型なし。ほかの校風を同じ測り方・同じ種で比べるとき（<see cref="TotalBaseballFrequencyTests"/>）だけ渡す。
     /// </summary>
-    private static Freq Measure(double strength, int tierRank, int games, ulong seed0)
+    internal static Freq Measure(double strength, int tierRank, int games, ulong seed0, SchoolStyle style = SchoolStyle.Standard)
     {
         // CapturePitches=true で交代ログ（観測専用）を埋める。試合結果・乱数消費は不変（GameEngine 束縛窓のコメント）。
         var ctx = new GameContext { CapturePitches = true };
@@ -56,11 +57,11 @@ public sealed class AiSubstitutionFrequencyTests
             var rng = new Xoshiro256Random(seed0 + (ulong)g);
             var away = StrengthTeamFactory.Create(strength, "AwayAI", rng) with
             {
-                Tactics = EnemyAiFactory.BrainFor(School(strength, tierRank, sense, id: 1)),
+                Tactics = EnemyAiFactory.BrainFor(School(strength, tierRank, sense, id: 1, style)),
             };
             var home = StrengthTeamFactory.Create(strength, "HomeAI", rng) with
             {
-                Tactics = EnemyAiFactory.BrainFor(School(strength, tierRank, sense, id: 2)),
+                Tactics = EnemyAiFactory.BrainFor(School(strength, tierRank, sense, id: 2, style)),
             };
             var r = GameEngine.Play(away, home, ctx, rng);
             foreach (var ev in r.SubstitutionLog)
@@ -86,8 +87,11 @@ public sealed class AiSubstitutionFrequencyTests
         return new Freq(relief / teamGames, pinchHit / teamGames, pinchRun / teamGames, defSub / teamGames);
     }
 
-    private static School School(double strength, int tierRank, int sense, int id)
-        => new() { Id = id, Name = $"T{tierRank}", PrefectureId = 0, Strength = strength, Style = SchoolStyle.Standard, TacticalSense = sense };
+    /// <summary>ティアごとの種の始まり（校風どうしを同じ試合で比べられるよう共有する）。</summary>
+    internal static ulong SeedOf(int tierRank) => 0xA1_0000UL + (ulong)tierRank * 1000;
+
+    private static School School(double strength, int tierRank, int sense, int id, SchoolStyle style)
+        => new() { Id = id, Name = $"T{tierRank}", PrefectureId = 0, Strength = strength, Style = style, TacticalSense = sense };
 
     private static string BuildTable(IReadOnlyList<(string Tier, Freq F)> rows)
     {
@@ -117,7 +121,7 @@ public sealed class AiSubstitutionFrequencyTests
         for (var i = 0; i < TierPoints.Length; i++)
         {
             var (tier, strength) = TierPoints[i];
-            rows.Add((tier, Measure(strength, tierRank: i, GamesPerTier, seed0: 0xA1_0000UL + (ulong)i * 1000)));
+            rows.Add((tier, Measure(strength, tierRank: i, GamesPerTier, SeedOf(i))));
         }
 
         var table = BuildTable(rows);

@@ -444,6 +444,15 @@ public sealed class MatchProgression
     }
 
     /// <summary>
+    /// この選手を投手に指名できるか（週の球数上限・issue #2476）。上限に達した選手は false で、<see cref="Relieve"/>・
+    /// <see cref="ChangePitcher"/>・<see cref="SwapPitcherWithFielder"/>・<see cref="ConvertPitcherAndRelieve"/>・
+    /// <see cref="PromoteDhToMound"/> に渡しても false が返って投手は替わらない。交代パネルが選ぶ前に「選べない」と
+    /// 見せるための読み口（状態は変えない）。
+    /// </summary>
+    public bool MayNominateAsPitcher(bool teamIsAway, Player player)
+        => _p.OffenseOf(teamIsAway).MayNominateAsPitcher(player);
+
+    /// <summary>
     /// 継投（issue #256 統合守備割当）。継投候補（<see cref="SubstitutionOptions.ReliefCandidates"/>＝
     /// 控え全員＋在フィールドの守備野手）から sub を指名してマウンドへ上げる。在フィールド野手なら
     /// 投野交代で守備穴を backfill する（<see cref="TeamState.RelieveWith"/>）。プレイヤーとAIが同じ候補集合・

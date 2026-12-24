@@ -163,6 +163,10 @@
   打席解決パイプラインは不変（設計書09 §6）
 - **タイブレーク**: 延長は無死一・二塁＋継続打順から開始（設計書09 §7で詳細）
 - 球数制限: 1投手1週間500球（複数投手育成の戦略的意味が生まれる）。「1週間」＝**前6日＋当日の7日間**（台帳は当日を含まない窓なので `PriorWeekPitchLookup` が `WeeklyPitchWindowDays-1` を渡す・issue #2488）
+  - **上限に達した投手は投手に選べない**（オーナー決定 2026-12-23・issue #2476）。AI と自動継投は人選の段階で外し
+    （`TeamState.ReliefCandidatesForAi`／`TryChangePitcher`）、自校の手動の継投・投野交代・コンバート継投・DHの登板は
+    `SubstitutionCommands` の入口で断る（`TeamState.MayNominateAsPitcher`。画面は `MatchProgression.MayNominateAsPitcher` を読む）。
+    候補が全員上限のときだけは、試合を止めないため従来どおり誰かが投げる
 - **年代連動**: 各ルールに「導入年」を持たせ、過去年代から始めるプレイでは導入年以降に自動適用。
   **常に年代どおり**で、プレイヤーが手動でOFFにする設定は作らない（2026-11-23 決定・#1477）
 - **コールドゲーム（マーシールール）**【2026-07-23実装・issue #71／OPEN-QUESTIONS Q18で方針確定】:

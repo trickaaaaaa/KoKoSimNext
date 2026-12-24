@@ -3930,7 +3930,10 @@ public sealed class GameProgress
     public void RecordPitchingChange(TeamState defense, bool isTop)
     {
         if (defense.LastPitchingChange is { } change)
-            PitchingChanges.Add(new PitchingChangeEvent(Inning, isTop, ReferenceEquals(defense, Away), change));
+            PitchingChanges.Add(new PitchingChangeEvent(Inning, isTop, ReferenceEquals(defense, Away), change)
+            {
+                SubstitutionsBefore = Substitutions.Count,
+            });
     }
 
     /// <summary>
