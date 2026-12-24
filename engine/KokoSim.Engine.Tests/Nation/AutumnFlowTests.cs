@@ -52,6 +52,24 @@ public sealed class AutumnFlowTests
             SyntheticNation(16, seed), PrefTable(), Regionals(), new SenbatsuBerths(),
             Coeff, year, new Xoshiro256Random(seed));
 
+    [Fact]
+    public void CenturyCandidates_CountsAllSchoolsOfPrefecture_NotOnlyPrefTournamentField()
+    {
+        // 県大会の順位が16校ぶんしか無くても、県の全校（184校）で数えて線はベスト32（issue #2546）。
+        var nation = new NationState(
+            new[] { new Prefecture(0, "第1県", 184) },
+            Enumerable.Range(0, 184).Select(i => new School { Id = i, Name = $"校{i}", PrefectureId = 0, Strength = 40 }).ToList());
+        var placement = nation.Schools.Take(16).ToList();
+        var results = new Dictionary<int, PrefTournamentResult>
+        {
+            [0] = new PrefTournamentResult(placement[0], placement),
+        };
+        var cands = AutumnFlowEngine.CenturyCandidatesOf(results, nation, PrefTable());
+        Assert.Equal(16, cands.Count);
+        Assert.All(cands, c => Assert.Equal(184, c.PrefectureEntrantCount));
+        Assert.True(SenbatsuSelection.MeetsRankThreshold(cands[0] with { PrefecturePlacement = 32 }, new CenturyBerthCoefficients()));
+    }
+
     // ===== 対応表（prefectures.yaml） =====
 
     [Fact]

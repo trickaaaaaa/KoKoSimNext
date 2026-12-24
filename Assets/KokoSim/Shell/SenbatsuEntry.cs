@@ -217,10 +217,15 @@ namespace KokoSim.Unity.Shell
             {
                 // 所属地区は21世紀枠の「県で1校→地区で1校」の絞り込みに使う（issue #2183）。
                 var myRegion = KokoSim.Engine.Nation.PrefectureNames.RegionOf(NationService.PrefectureId);
+                // 線を決める校数は県の全校＋自校（地区予選を勝ち抜く前を含む。他県の EntrantCount と同じ数え方・issue #2546）。
+                var myEntrantCount = 1;
+                foreach (var o in NationService.Nation.InPrefecture(NationService.PrefectureId))
+                    if (o.Id != ManagerSchoolId) myEntrantCount++;
+                if (myEntrantCount < myPlacement.Count) myEntrantCount = myPlacement.Count;
                 for (var i = 0; i < myPlacement.Count; i++)
                 {
                     var s = myPlacement[i] == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(myPlacement[i]);
-                    if (s != null) list.Add(new CenturyCandidate(s, i + 1, myPlacement.Count, myRegion));
+                    if (s != null) list.Add(new CenturyCandidate(s, i + 1, myEntrantCount, myRegion));
                 }
             }
             foreach (var r in AutumnBackgroundSim.PrefectureResults)
