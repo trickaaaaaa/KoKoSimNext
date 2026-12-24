@@ -25,7 +25,7 @@ internal static class MetricTestData
         => new()
         {
             Year = year, Week = week, Sequence = seq, Kind = kind, IsOfficial = kind is not null, OpponentId = 77, OpponentTier = tier,
-            ManagerIsAway = true, OwnGrades = new Dictionary<int, int> { [5] = 2 },
+            ManagerIsAway = true, OwnGrades = Enumerable.Range(1, 200).ToDictionary(i => i, _ => 2),   // 部員の全員（学年表は自校の在籍者を全部持つ）
         };
 
     /// <summary>1球。z＝ゾーン内。打球になった球はストレート（腕側へ30cm・縦40cm）、それ以外はスライダー（逆へ10cm）。</summary>

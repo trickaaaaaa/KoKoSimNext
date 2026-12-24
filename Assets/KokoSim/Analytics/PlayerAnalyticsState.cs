@@ -244,8 +244,9 @@ namespace KokoSim.Unity.Analytics
             var team = roster.Select(r => new PlayerKey(MatchRecordBook.ManagerKey, r.Id)).ToList();
             var query = new AnalyticsQuery(key) { Scope = baseScope };
 
-            foreach (var v in calc.EvaluateAll(MetricSubject.Batter, query, team)) view.Batter[v.MetricId] = v;
-            foreach (var v in calc.EvaluateAll(MetricSubject.Pitcher, query, team)) view.Pitcher[v.MetricId] = v;
+            var all = calc.EvaluateSubjects(new[] { MetricSubject.Batter, MetricSubject.Pitcher }, query, team);
+            foreach (var v in all[MetricSubject.Batter]) view.Batter[v.MetricId] = v;
+            foreach (var v in all[MetricSubject.Pitcher]) view.Pitcher[v.MetricId] = v;
 
             // 対戦・場面（打率と OPS。順位は付けない＝値の横に打数）。
             foreach (var split in new[]
