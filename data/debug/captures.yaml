@@ -618,7 +618,7 @@ captures:
     view: panel
     window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, FastTickForCapture(10), ExitFastModeForCapture, wait(4), shot, wait(3), shot]
   - id: fast-timeout-situation-2472
-    name: "高速モード中に開いたタイムの状況欄が、大型スコアボードと同じ回・得点になる（issue #2472）"
+    name: "高速モード中に開いたタイムの状況欄が、これから始まる半回と今の得点になる（issue #2472）"
     scenario: fresh-start
     manager: home
     view: panel
