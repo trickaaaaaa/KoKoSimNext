@@ -36,6 +36,28 @@ public enum PreviewStage
     SpringRegional,
     /// <summary>春季地区予選（勝ち抜き戦・issue #2362）。県大会（春）の出場権をかけた地区ごとの予選＝3年生がまだ居る。次は春季県大会。</summary>
     SpringDistrict,
+    /// <summary>
+    /// 春季地区予選のブロックリーグ戦（神奈川・issue #2600）。リーグ戦の言い方（優勝・シードを書かない）は
+    /// <see cref="DistrictLeague"/> と同じで、時期だけが春＝3年生がまだ居て、夏が残っている。
+    /// </summary>
+    SpringDistrictLeague,
+}
+
+/// <summary>大会プレビューの舞台の分類（リーグ戦か・春か）。文言の切り替えはここを通して見る。</summary>
+public static class PreviewStages
+{
+    /// <summary>ブロックリーグ戦の地区予選か（秋・春とも）。「優勝」「シード」「短期決戦」の語を使わない。</summary>
+    public static bool IsLeague(this PreviewStage stage)
+        => stage is PreviewStage.DistrictLeague or PreviewStage.SpringDistrictLeague;
+
+    /// <summary>春の大会か（地区予選・県大会・地区大会）。4月に進級した3年生がまだ居て、夏の大会が残っている。</summary>
+    public static bool IsSpring(this PreviewStage stage)
+        => stage is PreviewStage.Spring or PreviewStage.SpringRegional
+            or PreviewStage.SpringDistrict or PreviewStage.SpringDistrictLeague;
+
+    /// <summary>ブロックリーグ戦の地区予選の舞台。同じ県が秋にも春にもリーグ戦をする（神奈川）ので、大会の種類で分ける。</summary>
+    public static PreviewStage LeagueOf(Season.TournamentKind kind)
+        => kind == Season.TournamentKind.SpringDistrict ? PreviewStage.SpringDistrictLeague : PreviewStage.DistrictLeague;
 }
 
 /// <summary>チームの3軸レーティング（表示用0〜99。打力/投手/守備）。</summary>
@@ -174,7 +196,7 @@ public static class TournamentPreviewBuilder
 
         var meta = HasNoNextStage(stage, nextStageName)
             ? $"出場 {entrants.Count}{(stage == PreviewStage.SummerKoshien ? "代表" : "校")} ─ 自動生成プレビュー"
-            : stage == PreviewStage.DistrictLeague
+            : stage.IsLeague()
                 ? $"出場 {entrants.Count}校 ／ 各ブロック上位{berths}校が{nextStageName}へ ─ 自動生成プレビュー"
                 : $"出場 {entrants.Count}校 ／ 上位{berths}校が{nextStageName}へ ─ 自動生成プレビュー";
         var lead = BuildLead(contenders, entrants.Count, berths, nextStageName, stage);
@@ -343,7 +365,7 @@ public static class TournamentPreviewBuilder
     /// シードが無いので、同じ序列を「戦力評価N位」と書く（issue #783）。文言は engine が決める。
     /// </summary>
     public static string SeedLabel(ContenderMark mark, int seed, PreviewStage stage)
-        => stage == PreviewStage.DistrictLeague ? $"戦力評価{seed}位"
+        => stage.IsLeague() ? $"戦力評価{seed}位"
             : mark == ContenderMark.DarkHorse ? "ノーシード" : $"第{seed}シード";
 
     /// <summary>
@@ -351,7 +373,7 @@ public static class TournamentPreviewBuilder
     /// </summary>
     public static string MarkLabel(ContenderMark mark, PreviewStage stage) => mark switch
     {
-        ContenderMark.Favorite => stage == PreviewStage.DistrictLeague ? "本命" : "優勝候補",
+        ContenderMark.Favorite => stage.IsLeague() ? "本命" : "優勝候補",
         ContenderMark.Contender => "対抗",
         ContenderMark.DarkHorse => "ダークホース",
         _ => "",
@@ -359,7 +381,7 @@ public static class TournamentPreviewBuilder
 
     /// <summary>展望の格付け表の見出し。リーグ戦は「有力校」（優勝争いが無い）。</summary>
     public static string ContendersHeading(PreviewStage stage)
-        => stage == PreviewStage.DistrictLeague ? "有力校" : "優勝争いの構図";
+        => stage.IsLeague() ? "有力校" : "優勝争いの構図";
 
     // --- 成績行（今大会の実測値。裏試合フルシム #43 が全4000校ぶん積んでいる, issue #634） ---
     //
@@ -488,6 +510,8 @@ public static class TournamentPreviewBuilder
         PreviewStage.Spring => "冬を越えた各校が、夏へ向けて力を試す春の大会。",
         PreviewStage.SpringRegional => "春季県大会を勝ち抜いた顔ぶれが、地区の頂点をかけて集う。",
         PreviewStage.SpringDistrict => "冬を越えた各校が、春の県大会の出場権をかけて地区予選に臨む。",
+        PreviewStage.SpringDistrictLeague =>
+            "冬を越えた各校が、春の県大会の出場権をかけて地区予選に臨む。地区の各ブロックで総当たりが始まる。",
         _ => "新チーム始動の秋、まだ誰も完成していない。",
     };
 
@@ -495,7 +519,7 @@ public static class TournamentPreviewBuilder
     private static string Closing(PreviewStage stage, int entrantCount, int berths, string nextStageName)
         => HasNoNextStage(stage, nextStageName)
             ? "頂点に立つのは一校だけ。"
-            : stage == PreviewStage.DistrictLeague
+            : stage.IsLeague()
                 ? $"各ブロックの上位{berths}校に与えられる{nextStageName}への切符を、{entrantCount}校が争う。"
                 : $"上位{berths}校に与えられる{nextStageName}への切符を、{entrantCount}校が争う。";
 }

@@ -69,8 +69,7 @@ namespace KokoSim.Unity.Components
                 var s = _shares[i];
                 var row = new VisualElement();
                 row.AddToClassList("dn__lg");
-                row.tooltip = s.Description;
-
+                HoverTip.Set(row, s.Description);
                 var sw = new VisualElement();
                 sw.AddToClassList("dn__sw");
                 if (colorKeys != null && i < colorKeys.Count && !string.IsNullOrEmpty(colorKeys[i]))

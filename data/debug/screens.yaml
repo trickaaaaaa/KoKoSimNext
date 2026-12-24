@@ -836,26 +836,6 @@ screens:
       - read: feed-list
       - shot: 01-home
 
-  - id: new-game-reroll-1855
-    name: "新規ゲーム設定の「試合の展開」（ロードのたびに変わる／ロードしても同じ・issue #1855）"
-    steps:
-      - show: NewGameSetup
-      - call: SetForCapture(13, "湘南台")
-      - shot: 01-on
-      - click: ngs-reroll-off
-      - shot: 02-off
-
-  - id: new-game-reroll-1855-720
-    name: "新規ゲーム設定の「試合の展開」（ロードのたびに変わる／ロードしても同じ・issue #1855）"
-    size: {w: 1280, h: 720}
-    game_scale: true
-    steps:
-      - show: NewGameSetup
-      - call: SetForCapture(13, "湘南台")
-      - shot: 01-on
-      - click: ngs-reroll-off
-      - shot: 02-off
-
   - id: new-game-hokkaido-1334
     name: "新規開始で北海道を選ぶと北北海道/南北海道の2択（PR #1387・issue #1334）"
     steps:
@@ -1918,6 +1898,58 @@ screens:
       - show: ScoutScreen
       - wait: 5
       - shot: 04-scout-contracted
+
+  - id: scout-status-clears-2584
+    name: "スカウト画面: 訪問した文は別の候補を選ぶと消える（issue #2584）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 2)
+      - advance_to_week: 30
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - show: ScoutScreen
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - call: SelectTab(1)
+      - wait: 3
+      - call: Visit()
+      - wait: 3
+      - read: sc-scout-status
+      - shot: 01-after-visit
+      - call: Select(1)
+      - wait: 3
+      - read: sc-scout-status
+      - shot: 02-after-select-other
+
+  - id: scout-status-week-2584
+    name: "スカウト画面: 訪問した文は、週を進めると消える（issue #2584）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 2)
+      - advance_to_week: 30
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - show: ScoutScreen
+      - wait: 10
+      - call: SelectTab(1)
+      - wait: 3
+      - call: Visit()
+      - wait: 3
+      - read: sc-scout-status
+      - call: EventService.Clear()
+      - click: advance
+      - wait: 30
+      - read: =GameClock.Week
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - call: SelectTab(1)
+      - wait: 5
+      - read: sc-scout-status
+      - shot: 01-after-week
 
   # ── 1280×720 で見切れ・重なる箇所（ブラウザ版QA・issue #1533）──
   # 試合の場面（采配の手札・交代パネル・選手能力パネル）は captures.yaml の overflow-1280-*-1533。
@@ -3644,3 +3676,142 @@ screens:
       - show: HomeDashboard
       - wait: 8
       - shot: 02-week4
+
+  - id: player-analytics-advance-2580
+    name: "選手分析のトップバー「今週を進める」が週を進める（#2580）。押す前後のカレンダーを読む"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - read: =GameClock.Week
+      - shot: 01-before
+      - click: advance
+      - wait: 30
+      - read: =GameClock.Week
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - shot: 02-after
+      - call: EventService.Clear()
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - click: advance
+      - wait: 30
+      - read: =GameClock.Week
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - shot: 03-after-again
+
+  # ── #2581: トップバーのチーム総合ランクが画面ごとに同じか ──
+  - id: team-rank-consistency-2581
+    name: "チーム総合ランクがホーム・メンバー設定・選手・練習で同じ（#2581）"
+    steps:
+      - new_game: {seed: 1}
+      - read: team-rank-value
+      - shot: 01-home
+      - show: MemberSetting
+      - read: team-rank-value
+      - shot: 02-member
+      - show: PlayerList
+      - shot: 03-players
+      - show: TrainingPlan
+      - shot: 04-training
+
+  - id: hover-tip-2585
+    name: "練習の設定ポップアップ（ui-root だけで root クラスが無い画面）で、ホバーの吹き出しが出る（issue #2585）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: TrainingPlan
+      - call: OpenModal(0)
+      - wait: 5
+      - hover: .mrow[0]
+      - wait: 3
+      - shot: 01-hover-mrow
+      - leave: .mrow[0]
+      - wait: 3
+      - shot: 02-after-leave
+
+  # ── 秋季県大会の大会展望の出場枠と次の大会名（issue #2507）。青森＝3校・滋賀＝直接の2校だけ ──
+  - id: autumn-preview-berths-2507
+    name: "秋季県大会の大会展望: 青森は3校・滋賀は直接の2校だけで、次の大会名も県ごとに正しい（issue #2507。地区予選の無い県で撮る）"
+    steps:
+      - new_game: {seed: 1, prefecture: 1}
+      - call: TutorialService.Progress.Dismiss()
+      - call: TournamentEntry.Enter(Autumn)
+      - call: HomeState.Current.ConsumeBanner()
+      - call: EventService.Clear()
+      - read: =GameSession.Current.Kind
+      - show: TournamentPreview
+      - wait: 10
+      - click: tp-go-preview
+      - wait: 10
+      - read: tp-meta
+      - read: tp-lead
+      - shot: 01-aomori
+      - new_game: {seed: 1, prefecture: 24}
+      - call: TutorialService.Progress.Dismiss()
+      - call: TournamentEntry.Enter(Autumn)
+      - call: HomeState.Current.ConsumeBanner()
+      - call: EventService.Clear()
+      - read: =GameSession.Current.Kind
+      - show: TournamentPreview
+      - wait: 10
+      - click: tp-go-preview
+      - wait: 10
+      - read: tp-meta
+      - read: tp-lead
+      - shot: 02-shiga
+
+  - id: spring-league-preview-2600
+    name: "春のブロックリーグ戦の地区予選（神奈川）の大会展望: 注目選手の3年生に「最後の大会」「集大成」と出ない（issue #2600）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13}
+      - call: TutorialService.Progress.Dismiss()
+      - call: TournamentEntry.Enter(SpringDistrict)
+      - call: HomeState.Current.ConsumeBanner()
+      - call: EventService.Clear()
+      - read: =GameSession.Current.Kind
+      - show: TournamentPreview
+      - wait: 10
+      - click: tp-go-preview
+      - wait: 10
+      - read: tp-lead
+      - read: tp-notables
+      - shot: {name: 01-kanagawa, h: 1800}
+
+  # ── 特殊能力の札と「他N」の吹き出し（issue #2585）。メンバー設定（ui-root だけの画面）と選手一覧（root のある画面） ──
+  - id: hover-skill-chips-2585
+    name: "特殊能力の札・「他N」にカーソルを載せると説明が出て、離すと消える（issue #2585）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: HomeState.Current.GiveManySkillsForCapture()
+      - show: MemberSetting
+      - wait: 10
+      - hover: .skill-chip[0]
+      - wait: 3
+      - shot: 01-member-chip
+      - leave: .skill-chip[0]
+      - wait: 3
+      - hover: .skill-chip--more[0]
+      - wait: 3
+      - shot: 02-member-more
+      - leave: .skill-chip--more[0]
+      - wait: 3
+      - shot: 03-member-left
+
+  # ── 新規ゲーム設定の配色9行（issue #2586。「試合の展開」の切替は廃止）。青森は候補の字数が多い県 ──
+  - id: new-game-stripe-row-2586
+    name: "新規ゲーム設定: 縞色の行まで全部見えて押せる。校名の候補が途中で切れない（北海道・青森。issue #2586）"
+    steps:
+      - show: NewGameSetup
+      - call: SetForCapture(0, "検証")
+      - wait: 20
+      - shot: 01-hokkaido
+      - call: SetForCapture(1, "検証")
+      - wait: 20
+      - shot: 02-aomori

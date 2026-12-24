@@ -6604,6 +6604,8 @@ namespace KokoSim.Unity.Match
 
         /// <summary>スクショ用: 交代を確定する（ボタンと同じ経路。issue #452 の操作一巡確認用）。</summary>
         public void ApplySubstitutionForCapture() => _subPanel?.ApplyForCapture();
+        /// <summary>スクショ用: 「確定済み N件」の札にカーソルを乗せる（issue #2585）。</summary>
+        public void HoverSubstitutionQueueForCapture() => _subPanel?.HoverQueueForCapture();
 
         /// <summary>スクショ用: 交代モーダルのフッター文（保留中の操作の要約・エラー理由）。</summary>
         public string SubstitutionNoteForCapture => _subPanel?.NoteForCapture ?? "";

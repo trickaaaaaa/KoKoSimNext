@@ -231,7 +231,28 @@ public static class TransferRosterConversion
         dp.MentalCap = (int)Math.Min(99.0, Math.Max(s.Mental + 2, Math.Round(s.Mental + rng.NextGaussian(c.CapGapMean * remaining, c.CapGapSd * remaining))));
         dp.LeadCap = (int)Math.Min(99.0, Math.Max(s.Lead + 2, Math.Round(s.Lead + rng.NextGaussian(c.CapGapMean * remaining, c.CapGapSd * remaining))));
         dp.ConditionValue = s.ConditionValue;
+
+        // 対左投手経験（issue #2486）と能力ごとの伸びやすさ（issue #2066）。どちらも専用の Fork から引き、
+        // 上の推定抽選列（性格・上限など）の消費数を変えない（Fork は親を進めない）。
+        dp.LeftExperiencePa = AiTeamBuilder.EstimateLeftExperiencePa(rng.Fork(ConversionSalt ^ 0x1E57UL), ai.Grade, c);
+        AssignGrowthAptitudes(dp, rng.Fork(ConversionSalt ^ 0x2066UL), c);
         return dp;
+    }
+
+    /// <summary>
+    /// 能力ごとの伸びやすさを新入生と同じ分布から振る。球質タイプは AI校の選手に無いので投手側は対称、
+    /// 打者のミート／パワーは新入生と同じく半々で逆向きに寄せる（<see cref="ProspectGenerator.SetGrowthAptitude"/>）。
+    /// </summary>
+    private static void AssignGrowthAptitudes(DevelopingPlayer dp, IRandomSource rng, RosterCoefficients c)
+    {
+        foreach (var k in new[] { AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank })
+            ProspectGenerator.SetGrowthAptitude(dp, k, 0, 0.0, rng, c);
+        var lean = rng.NextDouble() < 0.5 ? 1.0 : -1.0;
+        ProspectGenerator.SetGrowthAptitude(dp, AbilityKind.Contact, lean, 1.0, rng, c);
+        ProspectGenerator.SetGrowthAptitude(dp, AbilityKind.Power, -lean, 1.0, rng, c);
+        foreach (var k in new[] { AbilityKind.Speed, AbilityKind.ArmStrength, AbilityKind.Fielding, AbilityKind.Catching,
+                     AbilityKind.ThrowAccuracy, AbilityKind.Bunt, AbilityKind.Steal, AbilityKind.Baserunning })
+            ProspectGenerator.SetGrowthAptitude(dp, k, 0, 0.0, rng, c);
     }
 
     private static PitchSlot? FindFastball(IReadOnlyList<PitchSlot> repertoire)

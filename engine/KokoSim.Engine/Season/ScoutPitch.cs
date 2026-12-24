@@ -29,7 +29,7 @@ public static class ScoutPitch
     public const string FirstDeclinedEventId = "scout_first_declined";
     /// <summary>契約を決めたあと「どんな子を探しましょう」と聞く会話。</summary>
     public const string FieldAskEventId = "scout_field_ask";
-    /// <summary>分野を決めたあと「10月にリストを持ってきます」で締める会話。</summary>
+    /// <summary>分野を決めたあと「秋口にリストを持ってきます」で締める会話。</summary>
     public const string FieldDoneEventId = "scout_field_done";
 
     /// <summary>入口の会話の選び分け: 契約中なら「続けるか」、契約歴ありで未契約なら「また雇うか」、契約歴なしなら初対面の調子。</summary>

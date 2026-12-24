@@ -55,7 +55,7 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// 候補リストを待っている時期か（契約済みで、夏の大会の頃〜第24週の前）。スカウト画面はこの間、
-        /// 入部済みの1年生でなく「リストは10月に届く」を出す（issue #1064）。
+        /// 入部済みの1年生でなく「リストは秋口に届く」を出す（issue #1064）。
         /// </summary>
         public static bool AwaitingList
             => ScoutMilestones.AwaitingList(Calendar, GameClock.Week, GameClock.YearIndex, Slots, Current);
@@ -93,7 +93,7 @@ namespace KokoSim.Unity.Shell
             var rng = new Xoshiro256Random(GameSeed.Master ^ (ListStream ^ (ulong)joinYearIndex));
             Current = ScoutModel.BuildCandidates(
                 joinYearIndex, SelectedField, Level, slots, NationService.PrefectureId, HomeTier(),
-                RosterService.TalentCenter(), ManagerService.ContractEffects.ScoutTalentAdd,
+                RosterService.TalentCenterFromFameOnly(), ManagerService.ContractEffects.ScoutTalentAdd,
                 new RosterCoefficients(), Coeff, StrengthCoeff, rng);
             return true;
         }

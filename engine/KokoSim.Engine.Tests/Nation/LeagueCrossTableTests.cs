@@ -97,21 +97,23 @@ public sealed class LeagueCrossTableTests
         return list;
     }
 
-    [Fact]
-    public void DistrictLeaguePreview_NeverUsesKnockoutWords()
+    [Theory]
+    [InlineData(PreviewStage.DistrictLeague)]
+    [InlineData(PreviewStage.SpringDistrictLeague)]
+    public void DistrictLeaguePreview_NeverUsesKnockoutWords(PreviewStage stage)
     {
         var field = Field();
         var p = TournamentPreviewBuilder.Build("秋季横浜地区予選", field, berths: 2, nextStageName: "県大会",
-            stage: PreviewStage.DistrictLeague);
+            stage: stage);
         var texts = new List<string> { p.Title, p.Meta, p.Lead };
         texts.AddRange(p.Contenders.Select(c => c.Blurb));
-        texts.AddRange(p.Contenders.Select(c => TournamentPreviewBuilder.MarkLabel(c.Mark, PreviewStage.DistrictLeague)));
-        texts.AddRange(p.Contenders.Select(c => TournamentPreviewBuilder.SeedLabel(c.Mark, c.Seed, PreviewStage.DistrictLeague)));
-        texts.Add(TournamentPreviewBuilder.ContendersHeading(PreviewStage.DistrictLeague));
+        texts.AddRange(p.Contenders.Select(c => TournamentPreviewBuilder.MarkLabel(c.Mark, stage)));
+        texts.AddRange(p.Contenders.Select(c => TournamentPreviewBuilder.SeedLabel(c.Mark, c.Seed, stage)));
+        texts.Add(TournamentPreviewBuilder.ContendersHeading(stage));
         // 出場校すべての校別寸評（パンフレットの登録メンバー表に載る）
         foreach (var s in field)
         {
-            var r = TournamentPreviewBuilder.BuildRosterFor(s, field, berths: 2, stage: PreviewStage.DistrictLeague);
+            var r = TournamentPreviewBuilder.BuildRosterFor(s, field, berths: 2, stage: stage);
             texts.Add(r.TeamBlurb);
             texts.Add(r.SeedLabel);
         }
@@ -120,6 +122,18 @@ public sealed class LeagueCrossTableTests
                 Assert.False(t.Contains(w), $"「{w}」が出ている: {t}");
         Assert.Contains("各ブロックの上位2校", p.Lead);
         Assert.Contains("県大会", p.Meta);
+        Assert.Equal("有力校", TournamentPreviewBuilder.ContendersHeading(stage));
+        Assert.Equal("戦力評価3位", TournamentPreviewBuilder.SeedLabel(ContenderMark.Contender, 3, stage));
+    }
+
+    /// <summary>春のリーグ戦のリードに、秋の「新チーム最初の公式戦」を出さない（issue #2600）。秋は従来どおり。</summary>
+    [Fact]
+    public void SpringLeagueLead_DoesNotTalkAboutTheNewTeam()
+    {
+        string Lead(PreviewStage stage) => TournamentPreviewBuilder.Build("横浜地区予選", Field(), berths: 2,
+            nextStageName: "県大会", stage: stage).Lead;
+        Assert.DoesNotContain("新チーム", Lead(PreviewStage.SpringDistrictLeague));
+        Assert.StartsWith("新チーム最初の公式戦。", Lead(PreviewStage.DistrictLeague));
     }
 
     [Fact]

@@ -3006,3 +3006,11 @@ captures:
     manager: home
     view: rig
     shots: [start, catch-1.2, catch-0.6, catch]
+
+  # 交代パネルの「確定済み N件」の札にカーソルを載せると、確定した交代の一覧が出る（issue #2585。tooltip はエディタ専用だった）
+  - id: hover-sub-queue-2585
+    name: "交代パネルの「確定済み」の札の吹き出し（issue #2585）"
+    scenario: fresh-start
+    manager: home
+    view: panel
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(LeftField), PickSubstitutionCandidateForCapture(0), ApplySubstitutionForCapture, shot, HoverSubstitutionQueueForCapture, shot]
