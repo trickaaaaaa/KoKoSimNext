@@ -253,22 +253,23 @@ public sealed record Player
             Fielding = Def(Fielding),
             Catching = Def(Catching),
             // 守備の内訳3つ（issue #2071）: 見える守備＋差（Lv差）を同じ効きの入口に通す。差0＝見える守備と同じ値。
-            FirstStep = Def(FieldingPart(HiddenTraitCatalog.FieldingFirstStep)),
-            Route = Def(FieldingPart(HiddenTraitCatalog.FieldingRoute)),
-            Transfer = Def(FieldingPart(HiddenTraitCatalog.FieldingTransfer)),
+            FirstStep = Def(FieldingPart(HiddenTraitCatalog.FieldingFirstStep, e.DeltaInt)),
+            Route = Def(FieldingPart(HiddenTraitCatalog.FieldingRoute, e.DeltaInt)),
+            Transfer = Def(FieldingPart(HiddenTraitCatalog.FieldingTransfer, e.DeltaInt)),
         };
     }
 
     /// <summary>
     /// 守備の内訳1つの Lv（見える守備＋差・issue #2071）。差0なら見える守備そのもの。表示1〜99 の範囲に収める
-    /// （見える守備がその外にあるときはそこまで）。
+    /// （見える守備がその外にあるときはそこまで）。境目は「今の物差し（効きの Δ＝<paramref name="deltaInt"/>）での表示1〜99」＝
+    /// 後段の <see cref="AbilityEffectCoefficients.Fielding"/> が Δ を足し戻すので、その分を引いて Δ の違う試合でも同じ物理にする（issue #2534）。
     /// </summary>
-    public int FieldingPart(HiddenTraitDefinition part)
+    public int FieldingPart(HiddenTraitDefinition part, int deltaInt)
     {
         var delta = (int)Math.Round(Hidden.Get(part), MidpointRounding.AwayFromZero);
         if (delta == 0) return Fielding;
-        var lo = Math.Min(Fielding, AbilityScale.Phys(AbilityScale.DisplayMin));
-        var hi = Math.Max(Fielding, AbilityScale.PhysMax99);
+        var lo = Math.Min(Fielding, AbilityScale.Phys(AbilityScale.DisplayMin) - deltaInt);
+        var hi = Math.Max(Fielding, AbilityScale.PhysMax99 - deltaInt);
         return Math.Clamp(Fielding + delta, lo, hi);
     }
 }

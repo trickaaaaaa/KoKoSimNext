@@ -114,9 +114,26 @@ public sealed class FieldingBreakdownTests
     [Fact]
     public void Delta_StaysWithinTheDisplayScale()
     {
-        var hi = Fielder(AbilityScale.PhysMax99 - 2, firstStep: 15).FieldingPart(HiddenTraitCatalog.FieldingFirstStep);
+        // 既定 Δ=7: 後段で Δ が足されるので 表示1〜99 で切る（issue #2534）。
+        var d = new AbilityEffectCoefficients().DeltaInt;
+        var hi = Fielder(95, firstStep: 8).FieldingPart(HiddenTraitCatalog.FieldingFirstStep, d);
+        Assert.Equal(AbilityScale.PhysMax99 - d, hi);
+        Assert.Equal(99, hi);
+        var lo = Fielder(5, transfer: -8).FieldingPart(HiddenTraitCatalog.FieldingTransfer, d);
+        Assert.Equal(1, lo);
+        // 内訳の平均が見える守備より上がらない形（一歩目−12・判断+4・握り替え+8）
+        var p = Fielder(10, firstStep: -12, route: 4, transfer: 8);
+        Assert.Equal(1, p.FieldingPart(HiddenTraitCatalog.FieldingFirstStep, d));
+        Assert.Equal(14, p.FieldingPart(HiddenTraitCatalog.FieldingRoute, d));
+        Assert.Equal(18, p.FieldingPart(HiddenTraitCatalog.FieldingTransfer, d));
+    }
+
+    [Fact]
+    public void Delta_ZeroWorld_ClampsAtPhysicalBounds()
+    {
+        var hi = Fielder(95, firstStep: 15).FieldingPart(HiddenTraitCatalog.FieldingFirstStep, 0);
         Assert.Equal(AbilityScale.PhysMax99, hi);
-        var lo = Fielder(AbilityScale.Phys(3), transfer: -15).FieldingPart(HiddenTraitCatalog.FieldingTransfer);
+        var lo = Fielder(10, transfer: -8).FieldingPart(HiddenTraitCatalog.FieldingTransfer, 0);
         Assert.Equal(AbilityScale.Phys(AbilityScale.DisplayMin), lo);
     }
 
