@@ -3996,3 +3996,38 @@ screens:
     steps:
       - read: =DebugStartFlow.SpringEnters
       - shot: 01
+
+  # ── 練習試合タブ: タブ往復で一覧・詳細・ボタンが揃う／断られた文は週が変わると消える（issue #2637）──
+  - id: practice-tab-roundtrip-2637
+    name: "練習試合で相手を選ぶ→別タブ→戻ると一覧の選択色・詳細・ボタンが揃って未選択（issue #2637）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: PracticeMatch
+      - wait: 5
+      - click: .pm-row[0]
+      - wait: 5
+      - shot: 01-selected
+      - show: ScoutScreen
+      - wait: 5
+      - show: PracticeMatch
+      - wait: 5
+      - read: pm-detail-name
+      - read: pm-request
+      - shot: 02-after-roundtrip
+
+  - id: practice-rejection-week-2637
+    name: "申込を断られた文が出る（週が変わると消える側は PracticeMatchStateTests。画面の週送りはホームへ回送されるためここでは撮れない・issue #2637）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: PracticeMatch
+      - wait: 5
+      - read: pm-count
+      - click: .pm-row[6]
+      - read: pm-detail-name
+      - wait: 5
+      - click: pm-request
+      - wait: 5
+      - read: pm-status
+      - shot: 01-after-request

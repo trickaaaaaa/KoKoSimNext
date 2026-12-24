@@ -43,6 +43,8 @@ namespace KokoSim.Unity.Practice
         /// <summary>県外の相手が並んでいるか（年契約「遠征」を結んだ年だけ true）。</summary>
         public bool IncludesAwaySchools;
         public PracticeOpponentDetail Selected;   // null=未選択
+        /// <summary>選択中の学校ID（未選択は int.MinValue）。一覧の選択色は詳細と同じここから決める。</summary>
+        public int SelectedSchoolId = int.MinValue;
         public bool ActionEnabled;
         public string ActionLabel = "練習試合を申し込む";
         public string StatusText = "";            // 申込条件・直近結果のメッセージ
@@ -63,6 +65,7 @@ namespace KokoSim.Unity.Practice
         private int _selectedId = int.MinValue;
         private string _message = "";
         private bool _messageIsWarning;
+        private int _messageWeek = int.MinValue;   // メッセージを出した週（AbsoluteWeek）。週が変わったら出さない
 
         /// <summary>行クリックで相手を選ぶ。</summary>
         public void Select(int schoolId)
@@ -94,7 +97,11 @@ namespace KokoSim.Unity.Practice
                     v.Opponents.Add(Row(s, NationService.PrefectureName(s.PrefectureId), manager, own, scheduler));
 
             var selected = Find(_selectedId);
-            if (selected != null) v.Selected = BuildDetail(selected, own);
+            if (selected != null)
+            {
+                v.Selected = BuildDetail(selected, own);
+                v.SelectedSchoolId = selected.Id;
+            }
 
             // 申込条件（エンジンの判定をそのまま文言化する）。
             var block = scheduler.CanRequest(manager, ManagerService.AbsoluteWeek);
@@ -105,7 +112,7 @@ namespace KokoSim.Unity.Practice
                 ? "相手校を選んでください"
                 : "練習試合を申し込む（" + v.CostText + "）";
 
-            if (!string.IsNullOrEmpty(_message))
+            if (!string.IsNullOrEmpty(_message) && _messageWeek == ManagerService.AbsoluteWeek)
             {
                 v.StatusText = _message;
                 v.StatusIsWarning = _messageIsWarning;
@@ -153,6 +160,7 @@ namespace KokoSim.Unity.Practice
 
             var acceptance = ManagerService.Practice.TryAccept(ManagerService.Manager, own, opponent, week, rng);
             _messageIsWarning = !acceptance.Accepted;
+            _messageWeek = week;
             switch (acceptance.Rejection)
             {
                 case PracticeMatchRejection.AlreadyPlayedThisWeek:

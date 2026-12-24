@@ -22,7 +22,6 @@ namespace KokoSim.Unity.Practice
         private RadarChartView _radar;
 
         private readonly List<AbilityBar> _factors = new List<AbilityBar>();
-        private int _selectedId = int.MinValue;
 
         private const float RadiusFactor = 0.34f;
         private const float LabelOffset = 1.22f;
@@ -48,7 +47,6 @@ namespace KokoSim.Unity.Practice
         /// <summary>スクショ・自動検証用に相手を選ぶ（通常は行クリック）。</summary>
         public void SelectOpponent(int schoolId)
         {
-            _selectedId = schoolId;
             _state.Select(schoolId);
             Render();
         }
@@ -64,7 +62,7 @@ namespace KokoSim.Unity.Practice
             // 遠征（年契約）を結んだ年は県外校も並ぶので、見出しの但し書きを合わせる。
             SetText("pm-list-title", v.IncludesAwaySchools ? "申込先（県内校＋遠征先）" : "申込先（県内校）");
 
-            RenderList(v.Opponents);
+            RenderList(v.Opponents, v.SelectedSchoolId);
             RenderDetail(v.Selected);
 
             var status = _root.Q<Label>("pm-status");
@@ -94,19 +92,19 @@ namespace KokoSim.Unity.Practice
             rank.Add(UiComponents.RankChipLegacy(TeamOverall.GradeOf(RosterService.Active)));
         }
 
-        private void RenderList(List<PracticeOpponentRow> rows)
+        private void RenderList(List<PracticeOpponentRow> rows, int selectedId)
         {
             var host = _root.Q<VisualElement>("pm-list");
             if (host == null) return;
             host.Clear();
-            foreach (var r in rows) host.Add(BuildRow(r));
+            foreach (var r in rows) host.Add(BuildRow(r, selectedId));
         }
 
-        private VisualElement BuildRow(PracticeOpponentRow r)
+        private VisualElement BuildRow(PracticeOpponentRow r, int selectedId)
         {
             var row = new VisualElement();
             row.AddToClassList("pm-row");
-            if (r.SchoolId == _selectedId) row.AddToClassList("pm-row--on");
+            if (r.SchoolId == selectedId) row.AddToClassList("pm-row--on");
 
             // 学校の欄。遠征契約中は県外校も並ぶので、県外の行にだけ県名を小さく添える
             // （どこへ遠征するのかが行を読むだけで拾える・UI原則⑥）。県内の行は従来どおり校名だけ。
