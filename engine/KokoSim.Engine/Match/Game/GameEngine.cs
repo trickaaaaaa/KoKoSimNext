@@ -1061,6 +1061,16 @@ public static class GameEngine
             var fielders = RunnerAlignment.Adjust(
                 AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics),
                 bases.First is not null, bases.Second is not null, outs, defTactics, ctx.Tactics);
+            // 守備陣の実体の控え（issue #2510）。窓で守備固め・守備位置の入替があると _lineup の実体が替わる＝
+            // 参照を比べて、打者・投手が同じでも野手の能力（baseAlignment・捕手リード・フレーミング）を組み直す。
+            var lineupSnapshot = defense.CurrentLineup.ToArray();
+            bool DefenseLineupChanged()
+            {
+                var cur = defense.CurrentLineup;
+                for (var i = 0; i < lineupSnapshot.Length; i++)
+                    if (!ReferenceEquals(cur[i], lineupSnapshot[i])) return true;
+                return false;
+            }
             // 打席文脈（守備配置・配球方針・捕手リード・スキル）。打席頭と束縛し直し（RebindMatchup）が同じ式を通る。
             AtBatContext BuildAtBatContext()
             {
@@ -1189,9 +1199,25 @@ public static class GameEngine
                     && batter.ChanceHitFactor != 1.0;
                 batterAttrs = BatterFor(offense.BattingApproach, brainHitAndRun);
                 baseAlignment = defense.DefensiveAlignment(ctx.Field, ctx.Fielding.AbilityEffect);   // 投野交代・守備交代で野手が代わりうる
+                lineupSnapshot = defense.CurrentLineup.ToArray();
                 fielders = RunnerAlignment.Adjust(
                     AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics),
                     bases.First is not null, bases.Second is not null, outs, defTactics, ctx.Tactics);
+                abCtx = BuildAtBatContext();
+                session.RebindMatchup(batterAttrs, pitcher, abCtx, batter);
+            }
+
+            // 打者・投手は同じまま、野手だけが替わったとき（守備固め・守備位置の入替）。守備の配置と打席文脈だけを組み直す。
+            // 打者・投手の束縛（walkOwner・paChanges・責任投手の台帳）には触れない。乱数は使わない（issue #2510）。
+            void RebindDefense()
+            {
+                baseAlignment = defense.DefensiveAlignment(ctx.Field, ctx.Fielding.AbilityEffect);
+                lineupSnapshot = defense.CurrentLineup.ToArray();
+                fielders = RunnerAlignment.Adjust(
+                    AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics),
+                    bases.First is not null, bases.Second is not null, outs, defTactics, ctx.Tactics);
+                if (situationBuilt)
+                    situation = situation with { Catcher = defense.Catcher };
                 abCtx = BuildAtBatContext();
                 session.RebindMatchup(batterAttrs, pitcher, abCtx, batter);
             }
@@ -1227,6 +1253,8 @@ public static class GameEngine
                 // 窓で継投・代打が入っていたら、この球からその選手で解決する（上の RebindMatchup の項）。
                 if (!ReferenceEquals(offense.PeekBatter(), batter) || !ReferenceEquals(defense.CurrentPitcher, currentPitcher))
                     RebindMatchup();
+                else if (DefenseLineupChanged())
+                    RebindDefense();
 
                 // プレイヤーの申告敬遠（issue #1473）: 打席の途中（カウントの途中）で押されたら、この球を投げる前に
                 // 打席を四球で終える（申告制＝ここから先は1球も投げない）。打席の頭で押された敬遠もここで確定する。
