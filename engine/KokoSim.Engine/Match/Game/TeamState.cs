@@ -186,10 +186,12 @@ public sealed class TeamState
     /// <summary>打席で取ったアウトを、いまのバッテリーに付ける（観測のみ＝結果・乱数順に影響しない）。</summary>
     public void NoteBatteryOuts(Player pitcher, int outs)
     {
-        if (outs <= 0 || pitcher.SourceId is not int pid || Catcher.SourceId is not int cid) return;
+        if (outs == 0 || pitcher.SourceId is not int pid || Catcher.SourceId is not int cid) return;
         if (ReferenceEquals(pitcher, Catcher)) return;
         _batteryOuts.TryGetValue((pid, cid), out var n);
-        _batteryOuts[(pid, cid)] = n + outs;
+        // 負＝盗塁死の巻き戻し（issue #2515）。0 になった組は出力から落とす。
+        if (n + outs <= 0) _batteryOuts.Remove((pid, cid));
+        else _batteryOuts[(pid, cid)] = n + outs;
     }
 
     /// <summary>バッテリーごとの守備アウト数（投手ID→捕手IDの昇順＝決定論）。</summary>
@@ -206,13 +208,14 @@ public sealed class TeamState
     /// </summary>
     public void NoteFieldingOuts(Player pitcher, int outs)
     {
-        if (outs <= 0) return;
+        if (outs == 0) return;
         foreach (var pos in FieldingPositions)
         {
             var p = pos == FieldPosition.Pitcher ? pitcher : FielderAt(pos);
             if (p?.SourceId is not int id) continue;
             _fieldingOuts.TryGetValue((id, pos), out var n);
-            _fieldingOuts[(id, pos)] = n + outs;
+            if (n + outs <= 0) _fieldingOuts.Remove((id, pos));
+            else _fieldingOuts[(id, pos)] = n + outs;
         }
     }
 
@@ -594,6 +597,9 @@ public sealed class TeamState
         var a = GetOrAddPit(key);
         a.Outs += outs;
         AppearanceOf(key, onMound: true).Outs += outs;
+        // バッテリーと9人の守備アウトも対で動かす（issue #2515。負＝巻き戻し）。
+        NoteBatteryOuts(pitcher, outs);
+        NoteFieldingOuts(pitcher, outs);
     }
 
     /// <summary>
