@@ -2061,14 +2061,15 @@ namespace KokoSim.EditorTests
             System.Func<DuelStageRig, Vector3> bone, float skipSec)
         {
             const float dt = 1f / 60f;
-            Vector3 prev = bone(rig);
+            Vector3 prev = bone(rig); UnityEngine.Debug.Log($"[edge2587] start hips={rig.BatterBoneForTest(HumanBodyBones.Hips)} hand={prev}");
             bool wasFading = fading(rig);
             for (int i = 0; i < 900; i++)
             {
                 rig.Tick(dt);
                 bool f = fading(rig);
                 Vector3 cur = bone(rig);
-                if (f != wasFading || (cur - prev).magnitude > 0.1f) UnityEngine.Debug.Log($"[edge2587] t={i*dt:F3} fading={f} bt={rig.BatterClipForTest.Time:F3} d={(cur - prev).magnitude:F3}");
+                if (i >= 48 && i <= 53) UnityEngine.Debug.Log($"[edge2587] f{i} fading={f} bt={rig.BatterClipForTest.Time:F3} hips={rig.BatterBoneForTest(HumanBodyBones.Hips)} hand={cur}");
+                if (f != wasFading || (cur - prev).magnitude > 0.1f) UnityEngine.Debug.Log($"[edge2587] t={i*dt:F3} fading={f} bt={rig.BatterClipForTest.Time:F3} d={(cur - prev).magnitude:F3} hipsNow={rig.BatterBoneForTest(HumanBodyBones.Hips)} handNow={cur}");
                 if (f && !wasFading) { UnityEngine.Debug.Log($"[edge2587] t={i*dt:F3} jump={(cur - prev).magnitude:F3}"); if (i * dt >= skipSec) return (cur - prev).magnitude; }
                 prev = cur; wasFading = f;
             }
