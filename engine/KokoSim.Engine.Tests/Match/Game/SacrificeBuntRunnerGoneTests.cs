@@ -1,0 +1,80 @@
+using System.Collections.Generic;
+using KokoSim.Engine.Core;
+using KokoSim.Engine.Debugging;
+using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Match.Tactics;
+using KokoSim.Engine.Match.Timeline.Playback;
+using KokoSim.Engine.Players;
+using Xunit;
+
+namespace KokoSim.Engine.Tests.Match.Game;
+
+/// <summary>issue #2511: 送りバントの打席で走者が盗塁死して塁が空いたら、以降の球にバントの上書きを掛けない。</summary>
+public sealed class SacrificeBuntRunnerGoneTests
+{
+    private static Player Pos(FieldPosition pos) => new() { Position = pos, Contact = 50, Power = 50, Bunt = 50 };
+
+    private sealed class BuntThenStealBrain : ITacticsBrain, IPitchTacticsBrain
+    {
+        public OffensiveSign CallOffense(in TacticsSituation s, IRandomSource rng) => OffensiveSign.SacrificeBunt;
+        public DefensiveTactics CallDefense(in TacticsSituation s, IRandomSource rng) => DefensiveTactics.Default;
+        public bool CallOffenseTimeout(in TacticsSituation s, IRandomSource rng) => false;
+        public bool CallDefenseTimeout(in TacticsSituation s, IRandomSource rng) => false;
+        public Player? CallPinchHit(in SubstitutionSituation s, IRandomSource rng) => null;
+        public (Player Runner, Player Sub)? CallPinchRun(in SubstitutionSituation s, IRandomSource rng) => null;
+        public (Player Out, Player Sub)? CallDefensiveSub(in SubstitutionSituation s, IRandomSource rng) => null;
+        public PitchingChangeDecision? CallPitchingChange(in PitchingChangeSituation s, IRandomSource rng) => null;
+        public PitchTacticsDirective? CallPitchAction(in PitchTacticsSituation s, IRandomSource rng) => null;
+    }
+
+    private static Team TeamOf(string name, ITacticsBrain? brain) => new()
+    {
+        Name = name,
+        BattingOrder = new List<Player>
+        {
+            Pos(FieldPosition.Catcher), Pos(FieldPosition.FirstBase), Pos(FieldPosition.SecondBase),
+            Pos(FieldPosition.ThirdBase), Pos(FieldPosition.Shortstop), Pos(FieldPosition.LeftField),
+            Pos(FieldPosition.CenterField), Pos(FieldPosition.RightField),
+            Pos(FieldPosition.Pitcher) with { Name = name + "P", Pitching = PitcherAttributes.LeagueAverage },
+        },
+        PitcherSlot = 8,
+        Tactics = brain,
+    };
+
+    [Fact]
+    public void AfterRunnerIsCaughtStealing_NextPitchIsNotBunted()
+    {
+        var checkedAny = 0;
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var prog = new MatchProgression(TeamOf("A", new BuntThenStealBrain()), TeamOf("H", null),
+                new GameContext { CaptureTimelines = true, CapturePitches = true },
+                20261100UL + (ulong)seed, new ScenarioStart { Inning = 8, IsTop = true, Outs = 0, OnFirst = true });
+            prog.ForceNext(ForcedOutcome.StealCaught);
+            var guard = 0;
+            var stolen = false;
+            while (guard++ < 12)
+            {
+                var r = prog.AdvancePitch();
+                if (r != AdvancePitchResult.Pitch) break;
+                var lp = prog.LastPitch;
+                if (lp is null) continue;   // 采配窓
+                if (lp.StealPlay is not null && !lp.BaseFirst && !lp.BaseSecond && !lp.BaseThird)
+                {
+                    stolen = true;
+                    continue;
+                }
+                if (!stolen) continue;
+                if (lp.PitchNumberInPa > 1)
+                {
+                    // 塁が空いたあとの球は送りバントの構えにならない
+                    Assert.NotEqual(PitchBattingOverride.Bunt, lp.Pitch.BattingSign);
+                    checkedAny++;
+                }
+                if (lp.EndsPlateAppearance) break;
+            }
+        }
+        Assert.True(checkedAny > 0, "盗塁死のあとの球を1つも観測できなかった");
+    }
+}
