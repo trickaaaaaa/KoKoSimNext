@@ -397,8 +397,8 @@ public sealed class NationTournamentStats
     {
         lock (_gate)
         {
-            Fold(awaySchoolId, result, schoolIsAway: true);
-            Fold(homeSchoolId, result, schoolIsAway: false);
+            Fold(awaySchoolId, result, schoolIsAway: true, isOfficial: true);
+            Fold(homeSchoolId, result, schoolIsAway: false, isOfficial: true);
         }
     }
 
@@ -411,7 +411,7 @@ public sealed class NationTournamentStats
         lock (_gate) Fold(schoolId, result, schoolIsAway, isOfficial);
     }
 
-    private void Fold(int schoolId, GameResult result, bool schoolIsAway, bool isOfficial = true)
+    private void Fold(int schoolId, GameResult result, bool schoolIsAway, bool isOfficial)
     {
         BookFor(_careerBySchool, schoolId).FoldGame(result, schoolIsAway);
         // 練習試合（isOfficial=false）は通算だけ。今大会・この秋には積まない（issue #2554）

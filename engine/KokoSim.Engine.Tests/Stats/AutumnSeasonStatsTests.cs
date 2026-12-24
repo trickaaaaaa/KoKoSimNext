@@ -153,6 +153,8 @@ public sealed class AutumnSeasonStatsTests
 
         Assert.Equal(1, lookup.AutumnSeasonBook(OpponentSchoolId)!.Get(PlayerId)!.Batting.Hits);
         Assert.Equal(1, lookup.CurrentTournament(OpponentSchoolId, PlayerId)!.Batting.Hits);
+        // 通算には練習試合の分も積まれる（1+4）
+        Assert.Equal(5, nation.CareerForSchool(OpponentSchoolId)!.Get(PlayerId)!.Batting.Hits);
     }
 
     [Fact]
