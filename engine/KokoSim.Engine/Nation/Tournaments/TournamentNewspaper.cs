@@ -57,7 +57,14 @@ public static class TournamentNewspaper
             var round = RoundLabel(g.RoundsRemaining);
 
             var upset = (int)loser.Tier - (int)winner.Tier >= UpsetTierGap;
-            if (upset)
+            if (upset && g.RoundsRemaining <= 2)
+            {
+                // 準決勝・決勝の番狂わせは結果の行として必ず残す（上限は掛けない・issue #2547）。
+                var tail = g.RoundsRemaining == 1 ? winner.Name + "が優勝" : winner.Name + "が決勝へ";
+                results.Add(new NewspaperLine(NewspaperKind.Upset,
+                    round + "番狂わせ　" + winner.Name + "が格上の" + loser.Name + "を " + ws + "-" + ls + " で破る　" + tail, winner.Id));
+            }
+            else if (upset)
             {
                 extras.Add(new NewspaperLine(NewspaperKind.Upset,
                     round + "番狂わせ　" + winner.Name + "が格上の" + loser.Name + "を " + ws + "-" + ls + " で破る", winner.Id));
