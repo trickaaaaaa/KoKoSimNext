@@ -13,6 +13,11 @@
   python3 tools/verify-editor.py wait              # 使える状態になるまで待つ（既定 300 秒）
   python3 tools/verify-editor.py refresh           # アセット更新＋再コンパイルを頼み、戻るまで待つ
   python3 tools/verify-editor.py refresh --timeout 600
+  python3 tools/verify-editor.py release-scene     # 開いているシーンを手放す（verify-checkout.sh がブランチの切り替え前に呼ぶ）
+
+シーンのファイルが外で変わると、Editor は「読み直すか」の確認の窓を出し、答えるまで何も受け付けない（2026-12-24 に
+#2525 のシーンの変更で起き、以後の確認が全部「応答待ち」の時間切れになった）。切り替えの前にシーンを手放しておき、
+refresh の最後に試合とデータ画面のシーン（SampleScene）を開き直す。窓が出たままなら時間切れのときにそう表示する。
 終了コード: 0＝使える（最後の行に unity_instance に渡す ID を出す）／1＝時間切れ／2＝引数の誤り。
 成功したら、以後の MCP 呼び出しは必ず `unity_instance` にこの ID を渡すか set_active_instance で選ぶこと。
 
@@ -51,6 +56,43 @@ PROBE = (
     ' + "|" + UnityEditor.EditorApplication.isUpdating + "|" + UnityEditor.EditorApplication.isPlaying'
     ' + "|" + UnityEditor.EditorUtility.scriptCompilationFailed;'
 )
+
+
+START_SCENE = "Assets/Scenes/SampleScene.unity"
+
+# 開いているシーンを空の新しいシーンに替える（ファイルが外で変わっても確認の窓が出ない）
+RELEASE_SCENE = (
+    'UnityEditor.SceneManagement.EditorSceneManager.NewScene('
+    'UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single);'
+    ' return "released";'
+)
+
+# 手放したままなら開き直す（ほかのシーンを開いているときは触らない）
+OPEN_START_SCENE = (
+    'if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path != "") return "kept";'
+    ' UnityEditor.SceneManagement.EditorSceneManager.OpenScene("%s"); return "opened";' % START_SCENE
+)
+
+
+def dialog_is_open(root=None, ps=None, sample=None):
+    """検証用 Editor が確認の窓（NSAlert）で止まっているか。macOS の sample で主スレッドを見る。分からなければ False。"""
+    root = root or os.path.dirname(VERIFY_PATH)
+    try:
+        lines = ps() if ps else subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout
+        for line in lines.splitlines():
+            pid, _, cmd = line.strip().partition(" ")
+            if "/Unity.app/Contents/MacOS/Unity" not in cmd or "-batchMode" in cmd:
+                continue
+            args = cmd.split()
+            low = [x.lower() for x in args]
+            if "-projectpath" not in low or args[low.index("-projectpath") + 1] != root:
+                continue
+            out = sample(pid) if sample else subprocess.run(
+                ["sample", pid, "1"], capture_output=True, text=True, timeout=30).stdout
+            return "runModal" in out
+    except (OSError, subprocess.SubprocessError, IndexError, ValueError):
+        pass
+    return False
 
 
 class Mcp:
@@ -126,13 +168,45 @@ def probe(m):
     return ("Play 中" if playing == "True" else "待機中"), iid
 
 
+def dialog_hint():
+    return "。検証用 Unity に確認の窓が出ている＝画面で答えるまで使えない" if dialog_is_open() else ""
+
+
+def release_scene(m):
+    """開いているシーンを手放す。Editor が居なければ何もしない（0）。居るのに手放せなければ 1。"""
+    try:
+        m.init()
+        state, iid = probe(m)
+        if not iid and state == "verify のプラグインが未接続":
+            # 起動していないか、つなぎ直しの途中。窓で止まっているときだけ知らせる
+            if dialog_is_open():
+                print("検証用 Unity に確認の窓が出ている。画面で答えるまで使えない。", flush=True)
+                return 1
+            print("検証用 Unity につながっていない（シーンは手放していない）", flush=True)
+            return 0
+        if not iid or state == "Play 中":
+            hint = "（確認の窓が出ている。画面で答えるまで使えない）" if dialog_is_open() else ""
+            print("シーンを手放せない: %s%s" % (state, hint), flush=True)
+            return 1
+        r = m.tool("execute_code", {"action": "execute", "code": RELEASE_SCENE, "unity_instance": iid}, timeout=60)
+        if not r.get("success"):
+            print("シーンを手放せない: %s" % (r.get("error") or r.get("message") or r), flush=True)
+            return 1
+        return 0
+    except (urllib.error.URLError, OSError, RuntimeError, ValueError, KeyError) as e:
+        print("MCP サーバに届かない（%s）。シーンは手放していない" % str(e)[:120], flush=True)
+        return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["wait", "refresh"])
+    ap.add_argument("cmd", choices=["wait", "refresh", "release-scene"])
     ap.add_argument("--timeout", type=int, default=300)
     a = ap.parse_args()
 
     m = Mcp()
+    if a.cmd == "release-scene":
+        return release_scene(m)
     deadline = time.time() + a.timeout
     last = None
 
@@ -160,7 +234,7 @@ def main():
                     last = str(e)
             time.sleep(5)
         else:
-            print("時間切れ: 再コンパイルを頼めなかった", flush=True)
+            print("時間切れ: 再コンパイルを頼めなかった%s" % dialog_hint(), flush=True)
             return 1
 
     t0 = time.time()
@@ -174,6 +248,8 @@ def main():
                           flush=True)
                     print(iid)
                     return 1
+                if a.cmd == "refresh" and state == "待機中":
+                    m.tool("execute_code", {"action": "execute", "code": OPEN_START_SCENE, "unity_instance": iid}, timeout=120)
                 print("使える（%s・%d 秒待った）" % (state, time.time() - t0), flush=True)
                 print(iid)
                 return 0
@@ -183,7 +259,7 @@ def main():
             print("…%s" % state, flush=True)
             last = state
         time.sleep(5)
-    print("時間切れ（%d 秒）: 最後の状態 = %s" % (a.timeout, last), flush=True)
+    print("時間切れ（%d 秒）: 最後の状態 = %s%s" % (a.timeout, last, dialog_hint()), flush=True)
     return 1
 
 

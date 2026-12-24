@@ -39,6 +39,16 @@ if ! git -C "$VERIFY_DIR" rev-parse --verify -q "${ref}^{commit}" >/dev/null; th
   fi
 fi
 
+# シーンのファイルが変わる切り替えでは、先に Editor に開いているシーンを手放させる。開いたまま替えると
+# 「読み直すか」の確認の窓が出て、答えるまで Editor が何も受け付けない（2026-12-24・verify-editor.py の説明）。
+scenes="$( { git -C "$VERIFY_DIR" diff --name-only HEAD "$ref" -- '*.unity'; git -C "$VERIFY_DIR" diff --name-only HEAD -- '*.unity'; } 2>/dev/null | sort -u)"
+if [ -n "$scenes" ]; then
+  if ! VERIFY_DIR="$VERIFY_DIR" python3 "$(dirname "$0")/verify-editor.py" release-scene; then
+    echo "シーンの変更（$(echo "$scenes" | tr '\n' ' ')）があるので、切り替えをやめた" >&2
+    exit 1
+  fi
+fi
+
 dirs="Assets ProjectSettings Packages"
 dirty="$(git -C "$VERIFY_DIR" status --porcelain -- $dirs | wc -l | tr -d ' ')"
 if [ "$dirty" != "0" ]; then
