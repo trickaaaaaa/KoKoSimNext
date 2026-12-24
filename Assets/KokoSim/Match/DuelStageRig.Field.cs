@@ -638,6 +638,9 @@ namespace KokoSim.Unity.Match
             float vz = (float)(pb.Pos.Y - pa.Pos.Y) / span;
             float speed = Mathf.Sqrt(vx * vx + vz * vz);
             bool moving = speed >= FielderIdleSpeedMps;
+            // 鏡映中（左投げ）は収録の左右が世界で裏返る（issue #2591）。収録の選び分け（球が左→左を見る収録）と
+            // 進む向き（MoveDirDeg）は右投げの体で測った値＝**収録の側の左右**へ直してから引く
+            float mir = MirrorSign(a);
 
             // 向きの2軸目: 球が進行方向のどちらに居るか（issue wire-defender-locomotion-motions）。
             // Vector2.SignedAngle は反時計回りが正＝フィールドの (x,z) では**正＝球が左手側**
@@ -647,7 +650,7 @@ namespace KokoSim.Unity.Match
             bool sideStepping = moving && pos == _sideStep.Fielder && t >= _sideStep.T0 - 1e-4f && t <= _sideStep.T1 + 1e-4f;
             if (sideStepping)
             {
-                side = SideStepBallSideDeg;
+                side = SideStepBallSideDeg * mir;
                 haveSide = true;
             }
             else if (moving)
@@ -658,7 +661,7 @@ namespace KokoSim.Unity.Match
                     var toBall = new Vector2((float)(ball.Value.X - cur.Pos.X), (float)(ball.Value.Y - cur.Pos.Y));
                     if (toBall.magnitude >= FacingMinBallDistM)
                     {
-                        side = Vector2.SignedAngle(new Vector2(vx, vz), toBall);
+                        side = Vector2.SignedAngle(new Vector2(vx, vz), toBall) * mir;
                         haveSide = true;
                     }
                 }
@@ -678,7 +681,7 @@ namespace KokoSim.Unity.Match
                 else
                 {
                     var sc = StartClips[st.StartClip];
-                    float startYaw = Mathf.Atan2(vx, vz) * Mathf.Rad2Deg - sc.MoveDirDeg;
+                    float startYaw = Mathf.Atan2(vx, vz) * Mathf.Rad2Deg - sc.MoveDirDeg * mir;
                     st.Yaw = st.Started
                         ? Mathf.MoveTowardsAngle(st.Yaw, startYaw, FielderYawRateDegPerSec * Mathf.Max(0f, dt))
                         : startYaw;
@@ -723,7 +726,13 @@ namespace KokoSim.Unity.Match
                 if (cruise <= sh.VClip * LocoSpeedMax) shuffle = side > 0f ? ShuffleRightTable : ShuffleLeftTable;
             }
             // 送球前のサイドステップは横歩きに固定する（向きの区分・速さで別の段へ落とさない）
-            if (sideStepping) { st.Facing = LocoFacing.LookRight; table = ShuffleLeftTable; shuffle = ShuffleLeftTable; }
+            if (sideStepping)
+            {
+                // 鏡映中は左右の収録を入れ替える（世界では右投げと同じ向きへ歩く）
+                var sideTable = mir < 0f ? ShuffleRightTable : ShuffleLeftTable;
+                st.Facing = mir < 0f ? LocoFacing.LookLeft : LocoFacing.LookRight;
+                table = sideTable; shuffle = sideTable;
+            }
 
             // 段を選ぶ。クランプ後にどれだけ嘘が残るかで比べる（比なので対数で見る）。
             // シャッフルは同点なら勝ち（帯の中では横向きの絵を優先）
@@ -765,7 +774,7 @@ namespace KokoSim.Unity.Match
             // 胸が球のほうへ残る
             float targetYaw = want < 0
                 ? YawFacingHome((float)cur.Pos.X, (float)cur.Pos.Y)
-                : Mathf.Atan2(vx, vz) * Mathf.Rad2Deg - wantTable[want].MoveDirDeg;
+                : Mathf.Atan2(vx, vz) * Mathf.Rad2Deg - wantTable[want].MoveDirDeg * mir;
             // ⚠ 立ち止まって「これから投げる」人は本塁でなく**的**を向いて待つ（issue #505 ②）。
             //    engine のサンプルは捕球と送球が同じ瞬間だが、実データは球を持って待つ場面がある。
             //    そこで本塁向きへ流すと、捕球中に開いておいた向きが投げる前に捨てられる
@@ -1016,12 +1025,13 @@ namespace KokoSim.Unity.Match
 
                     // 向きは球の方向で決める（走りの段と同じ材料・同じ規約）
                     var facing = LocoFacing.Forward;
+                    float mirStart = MirrorSign(FielderActor(pos));   // 左投げは収録の左右が裏返る（issue #2591）
                     var ball = LookTargetOf(play, pos, m.T0 + 0.1);
                     if (ball.HasValue)
                     {
                         var toBall = new Vector2((float)(ball.Value.X - from.X), (float)(ball.Value.Y - from.Y));
                         if (toBall.magnitude >= FacingMinBallDistM)
-                            facing = SelectFacing(LocoFacing.Forward, Vector2.SignedAngle(d, toBall), cruise);
+                            facing = SelectFacing(LocoFacing.Forward, Vector2.SignedAngle(d, toBall) * mirStart, cruise);
                     }
                     int clip = -1;
                     switch (facing)

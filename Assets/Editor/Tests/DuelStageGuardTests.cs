@@ -987,6 +987,51 @@ namespace KokoSim.EditorTests
                 $"送球クリップを流している間（{e.TFire:F2}〜{e.TRelease:F2}s）に engine の位置が {moved:F2}m 動く＝体が滑る");
         }
 
+        // ---- 左投げの野手の走り（issue #2591） ----
+
+        /// <summary>
+        /// 同じ移動を右投げ・左投げで流すと、走りの収録の左右が入れ替わる（鏡写しになる）こと。
+        /// 左投げは鏡映親ノードの下に居るので、収録を右投げと同じ名前で引くと、球を見る側・足の運びの向きが
+        /// 世界で裏返る（進行方向から最大約46°ずれて斜めに滑り、顔が球と反対を向いた）。
+        /// </summary>
+        [Test]
+        public void LeftHandedFielder_RunClips_AreMirrorOfRightHanded()
+        {
+            var rig = Rig;
+            var play = RunThroughPlay(3.8, 4.98);
+            var lf = KokoSim.Engine.Match.Field.FieldPosition.LeftField;
+            const float step = 1f / 60f;
+            System.Func<bool, System.Collections.Generic.List<string>> run = left =>
+            {
+                rig.SetFielderHandedness(left ? new[] { lf } : null);
+                rig.BeginFieldPlay(play, 0f);
+                var clips = new System.Collections.Generic.List<string>();
+                for (float t = 0f; t < 3.5f; t += step)
+                {
+                    rig.SetFieldTime(t);
+                    rig.Tick(step);
+                    clips.Add(rig.FielderClipForTest(lf) ?? "");
+                }
+                rig.EndFieldPlay();
+                return clips;
+            };
+            var right = run(false);
+            var lefty = run(true);
+            System.Func<string, string> swap = n =>
+                n.Replace("_L90", "_@").Replace("_R90", "_L90").Replace("_@", "_R90")
+                 .Replace("Shuffle_L", "Shuffle_@").Replace("Shuffle_R", "Shuffle_L").Replace("Shuffle_@", "Shuffle_R")
+                 .Replace("_To_Left", "_To_@").Replace("_To_Right", "_To_Left").Replace("_To_@", "_To_Right");
+            int sided = 0;
+            for (int i = 0; i < right.Count; i++)
+            {
+                if (right[i].Contains("L90") || right[i].Contains("R90") || right[i].Contains("Shuffle")) sided++;
+            }
+            Assert.That(sided, Is.GreaterThan(0), "前提: 球を見る／横へ動く収録が流れる場面");
+            for (int i = 0; i < right.Count; i++)
+                Assert.That(lefty[i], Is.EqualTo(swap(right[i])),
+                    $"t={i * step:F2}s 左投げの収録が右投げの鏡写しでない（右={right[i]}）");
+        }
+
         // ---- 動いたまま捕るゴロの滑りと、捕った瞬間の球の跳び（issue #2243） ----
 
         /// <summary>
