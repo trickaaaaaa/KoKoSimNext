@@ -361,20 +361,17 @@ public static class GrowthEventModel
         for (var i = 0; i < p.LearnedPitches.Count; i++)
         {
             var lp = p.LearnedPitches[i];
-            if (lp.PowerOffset >= PitchOffsetMax && lp.SharpnessOffset >= PitchOffsetMax) continue;
-            if (weakest < 0 || Sum(lp) < Sum(p.LearnedPitches[weakest])) weakest = i;
+            if (lp.SharpnessOffset >= PitchOffsetMax) continue;   // 変化球の有効軸はキレだけ（設計書02 §2.2）
+            if (weakest < 0 || lp.TotalSharpnessOffset < p.LearnedPitches[weakest].TotalSharpnessOffset) weakest = i;
         }
         if (weakest < 0) return false;
         var w = p.LearnedPitches[weakest];
         p.LearnedPitches[weakest] = w with
         {
-            PowerOffset = Math.Min(PitchOffsetMax, w.PowerOffset + c.PitchRefineGain),
             SharpnessOffset = Math.Min(PitchOffsetMax, w.SharpnessOffset + c.PitchRefineGain),
         };
         notices.Add(new GrowthNotice(p, GrowthEventType.PitchRefined, null) { Pitch = w.Type });
         return true;
-
-        static int Sum(LearnedPitch lp) => lp.PowerOffset + lp.SharpnessOffset;
     }
 
     private static bool TryBreakthrough(DevelopingPlayer p, IRandomSource rng, GrowthEventCoefficients c,
