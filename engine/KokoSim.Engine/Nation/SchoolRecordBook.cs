@@ -7,7 +7,7 @@ namespace KokoSim.Engine.Nation;
 /// <summary>甲子園本戦での最高成績（設計書05 §2.3, issue #84）。優勝が最上位。</summary>
 public enum BestResult { None, Appearance, RoundOf8, RoundOf4, RunnerUp, Champion }
 
-/// <summary>甲子園の季節区分（夏/春）。夏地方大会優勝＝夏出場、春はセンバツ選考接続待ち（issue #84）。</summary>
+/// <summary>甲子園の季節区分（夏/春）。夏地方大会優勝＝夏出場、春はセンバツ（issue #84）。</summary>
 public enum KoshienKind { Summer, Spring }
 
 /// <summary>
@@ -138,8 +138,7 @@ public sealed class SchoolRecordBook
     }
 
     /// <summary>
-    /// 甲子園出場を1回積む。当面は「夏の県大会優勝＝夏の甲子園出場」としてのみ呼ばれる（issue #84）。
-    /// 春（センバツ）は選考が実ゲームフローへ接続されたときに配線する（器のみ）。
+    /// 甲子園出場を1回積む。夏の甲子園出場（夏の県大会優勝）とセンバツ出場（選考で選ばれた年）のどちらでも呼ばれる（issue #84）。
     /// </summary>
     public void RecordKoshienAppearance(int schoolId, KoshienKind kind, int calendarYear)
     {

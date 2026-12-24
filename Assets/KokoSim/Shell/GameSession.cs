@@ -1736,7 +1736,7 @@ namespace KokoSim.Unity.Shell
 
             // 大会別アーカイブ（issue #77）: 今大会成績を「当時の学年×大会枠」＋当時の背番号で確定する。
             // ロスター情報だけで完結する＝ブラケットの残り消化を待たずに確定してよい。
-            // 現状フローは夏(県)=SummerPref・秋(県)=Autumn のみ。甲子園/センバツ枠は tournament Phase 3 で populate。
+            // 4枠（夏県・夏甲子園・秋・センバツ）とも焼く（春季大会だけ焼かない・Q66）。
             ArchiveTournamentStats();
             // 自校の成績（勝敗・優勝したか）は LastOutcome.IsChampion で既に確定済み（敗退時は常に false）。
             // 「大会全体の優勝校」の確定を待たずに出せる（issue #529 Plan A）。

@@ -8,16 +8,17 @@ namespace KokoSim.Engine.Season;
 /// <para><b>値は末尾にだけ足す</b>。セーブ（<see cref="Saves.TournamentSaveState.Kind"/>）へ int で
 /// 直列化されるので、途中に挿すと既存セーブの大会種別が別物になる。</para>
 ///
-/// <para><see cref="SummerKoshien"/>・<see cref="Regional"/>・<see cref="Jingu"/> は<b>週で始まらない</b>＝
-/// <see cref="SeasonCalendar.TournamentStartingAt"/> は決して返さない。前段の大会の後始末から直接つなぐ
-/// （設計書05 §1.1a／§1.5b）。3年引退（<see cref="SeasonCalendar.SummerRetireWeek"/>+1）・夏合宿（第18週）・
-/// 冬合宿（<see cref="SeasonCalendar.WinterCampWeek"/>）等との衝突を避けるため。</para>
+/// <para><see cref="SummerKoshien"/> は<b>週で始まらない</b>＝<see cref="SeasonCalendar.TournamentStartingAt"/> は
+/// 決して返さない。前段の大会の後始末から直接つなぐ（設計書05 §1.1a）。3年引退
+/// （<see cref="SeasonCalendar.SummerRetireWeek"/>+1）・夏合宿（第18週）等との衝突を避けるため。
+/// <see cref="Regional"/>・<see cref="Jingu"/> も <c>TournamentStartingAt</c> は返さないが、開幕月日が入る
+/// 暦週（<see cref="TournamentDate.OpeningWeek"/>）で開幕する（設計書05 §1.5b）。</para>
 ///
 /// <para><see cref="SenbatsuKoshien"/> だけは例外で、暦の週に固定した2段階（issue #1864）で始まる＝
 /// 選考発表週（<see cref="SeasonCalendar.SenbatsuAnnounceWeek"/>）は32校を読み上げるだけで大会モードへは
 /// 入らず、開幕日（既定3月19日・<see cref="TournamentDate.OpeningWeek"/>）が入る
 /// 暦週で実際に開幕する。神宮大会（11月頃）とセンバツ本戦（3月）の間に現実で数ヶ月の実プレイ週
-/// （冬合宿・新入生確定）が挟まるため、地区大会・神宮大会と同じ「即座連鎖」だけでは表現できない。</para>
+/// （冬合宿・新入生確定）が挟まるため、選考発表週と開幕週の2段階に分けている。</para>
 /// </summary>
 public enum TournamentKind
 {

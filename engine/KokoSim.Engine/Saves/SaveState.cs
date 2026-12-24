@@ -11,20 +11,6 @@ using KokoSim.Engine.Stats;
 namespace KokoSim.Engine.Saves;
 
 /// <summary>
-/// セーブ1本ぶんの中身（セーブ DTO・issue #507）。純C#・<c>UnityEngine</c> 非依存（不変条件#3）。
-/// 画面状態・スクリーン遷移など Unity 固有の一時状態は<b>載せない</b>。全国の学校・県は決定論再生成なので
-/// 保存せず（School.cs の設計注記）、保存するのは「進行して変化した実体」だけ＝自校部員・監督メタ・施設・
-/// materialize 済み全国ロスター・成績/戦績・母種シード・暦。
-///
-/// <para><b>大会中も試合と試合の間なら保存できる</b>（issue #565 F1。#483 論点3「大会中は不可」の撤回）。
-/// 進行体の可変状態は <see cref="Tournament"/> に載る。<b>観戦中（<c>MatchProgression</c> を持つ）の
-/// 中断セーブだけは対象外</b>で、これは F2 の話。</para>
-///
-/// <para>Shell の各 static サービスは <c>Capture()</c> でこの DTO を組み、<c>Restore()</c> で押し戻す。
-/// DI が要る <see cref="Nation.Roster.NationRosters"/> は <see cref="Nation.Roster.NationRosters.FromSaved"/> で
-/// 復元し、成績/戦績はサービス側の実体へ据える。</para>
-/// </summary>
-/// <summary>
 /// セーブ一覧のカードに出す概要。本体を組み立てずに見出しの流し読み（<see cref="SaveCodec.PeekHeader(System.IO.TextReader)"/>）で
 /// 取り出せるよう、セーブの最上位に単純な値として書く（部員全員の能力や通算記録を読み直さないため）。
 /// </summary>
@@ -44,6 +30,20 @@ public sealed record SaveSummary(
     public string? Color { get; init; }
 }
 
+/// <summary>
+/// セーブ1本ぶんの中身（セーブ DTO・issue #507）。純C#・<c>UnityEngine</c> 非依存（不変条件#3）。
+/// 画面状態・スクリーン遷移など Unity 固有の一時状態は<b>載せない</b>。全国の学校・県は決定論再生成なので
+/// 保存せず（School.cs の設計注記）、保存するのは「進行して変化した実体」だけ＝自校部員・監督メタ・施設・
+/// materialize 済み全国ロスター・成績/戦績・母種シード・暦。
+///
+/// <para><b>大会中も試合と試合の間なら保存できる</b>（issue #565 F1。#483 論点3「大会中は不可」の撤回）。
+/// 進行体の可変状態は <see cref="Tournament"/> に載る。<b>観戦中（<c>MatchProgression</c> を持つ）の
+/// 中断セーブだけは対象外</b>で、これは F2 の話。</para>
+///
+/// <para>Shell の各 static サービスは <c>Capture()</c> でこの DTO を組み、<c>Restore()</c> で押し戻す。
+/// DI が要る <see cref="Nation.Roster.NationRosters"/> は <see cref="Nation.Roster.NationRosters.FromSaved"/> で
+/// 復元し、成績/戦績はサービス側の実体へ据える。</para>
+/// </summary>
 public sealed class SaveState
 {
     /// <summary>

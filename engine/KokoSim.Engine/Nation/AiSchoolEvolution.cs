@@ -23,7 +23,7 @@ public static class AiSchoolEvolution
     /// <summary>
     /// 終了した年度 <paramref name="endedYearIndex"/> ぶんの進化を全 AI校へ適用する。自校は
     /// <see cref="Nation.Schools"/> に含まれない（専用ID）ので対象外＝ここで除外処理は要らない。
-    /// <paramref name="championId"/> は甲子園王者（実ゲームは本戦未実装＝-1）。
+    /// <paramref name="championId"/> は甲子園王者（いない年は -1）。
     /// </summary>
     public static void ApplyYear(
         Nation nation, IReadOnlyDictionary<int, int> winsBySchool, int championId,

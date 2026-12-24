@@ -73,9 +73,9 @@ public static class TournamentDate
 
     /// <summary>
     /// その大会が開幕日の入る暦週（<see cref="SeasonCalendar.WeekOf"/>）で開幕する種別について、
-    /// 暦週に大会モードへ入る口（issue #1864）。センバツ（選考発表週と開幕週が分かれる大会）が使う。
-    /// 地区大会・神宮大会のような「即座連鎖」の種別にも機械的に値は返るが、それらは
-    /// <see cref="SeasonCalendar.TournamentStartingAt"/> を経由しない＝呼び出し側がこの値を使わないこと。
+    /// 暦週に大会モードへ入る口（issue #1864）。センバツ（選考発表週と開幕週が分かれる大会）も使う。
+    /// 地区大会・神宮大会・春季地区大会も同じ口で開幕週を引く（<c>GameClock</c> が使う）。
+    /// <see cref="SeasonCalendar.TournamentStartingAt"/> が返すのは夏・秋・春の県大会の3つだけ（センバツの選考発表週・開幕週は <c>GameClock</c> が別に判定する）。
     /// </summary>
     public static int OpeningWeek(TournamentSchedule schedule, SeasonCalendar calendar, TournamentKind kind)
     {
