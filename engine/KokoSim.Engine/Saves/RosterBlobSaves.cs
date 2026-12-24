@@ -199,6 +199,7 @@ internal static class RosterBlobSaves
         for (var i = 0; i < header.Length; i++)
             header[i] = headerValue.List![i].AsString() ?? throw new FormatException("隠し能力の見出しに文字でない要素");
         var count = r.Count();
+        if (count > bytes.Length) throw new FormatException("選手の人数が壊れている");   // 1人に最低1バイト要る
         var players = new List<AiPlayer>(count);
         var v = new BlobValue[Fields.Length];
         for (var n = 0; n < count; n++)

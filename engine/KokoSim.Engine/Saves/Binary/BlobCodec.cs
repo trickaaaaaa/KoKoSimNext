@@ -169,12 +169,17 @@ internal sealed class BlobReader
 {
     private readonly byte[] _b;
     private int _p;
+    private int _depth;
     private readonly string[] _table;
+
+    /// <summary>並びの入れ子の上限。正規の形は3段なので十分に余裕を見て16（深い入れ子でスタックを使い切らない・#2555）。</summary>
+    internal const int MaxDepth = 16;
 
     public BlobReader(byte[] bytes)
     {
         _b = bytes;
         var n = Count();
+        if (n > _b.Length - _p) throw new FormatException("文字の表の数が壊れている");   // 1件に最低1バイト要る
         _table = new string[n];
         for (var i = 0; i < n; i++)
         {
@@ -227,8 +232,10 @@ internal sealed class BlobReader
             {
                 var n = Count();
                 if (n > _b.Length - _p) throw new FormatException("並びの数が壊れている");
+                if (++_depth > MaxDepth) throw new FormatException("並びの入れ子が深すぎる");
                 var items = n == 0 ? Array.Empty<BlobValue>() : new BlobValue[n];
                 for (var i = 0; i < n; i++) items[i] = Value();
+                _depth--;
                 return BlobValue.OfList(items);
             }
             default: throw new FormatException($"知らない印 {(byte)tag}");
