@@ -615,7 +615,7 @@ namespace KokoSim.Unity.Debugging
                 var parts = s.Arg.Split(new[] { " = " }, 2, StringSplitOptions.None);
                 if (parts.Length != 2) { Fail(s, "「要素 = 文字」の形で書く"); yield break; }
                 var el = Find(root, parts[0].Trim(), out var why);
-                var label = el as Label ?? el?.Q<Label>();
+                var label = el as Label ?? el?.Query<Label>().Last();
                 if (label == null) { Fail(s, why ?? (parts[0] + "  に Label が無い")); yield break; }
                 if (parts[1].Contains("/")) UiComponents.SetInnings(label, parts[1].Trim());
                 else label.text = parts[1].Trim();
