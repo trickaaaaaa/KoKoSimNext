@@ -4031,3 +4031,20 @@ screens:
       - wait: 5
       - read: pm-status
       - shot: 01-after-request
+
+  - id: training-delegated-copy-2638
+    name: "委任中の選手は複製ボタン・元に戻すが押せない見た目になる（委任でない選手は今までどおり・issue #2638）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - set: {RosterService.Active.0.PlanDelegated: true}
+      - show: TrainingPlan
+      - wait: 5
+      - shot: 01-list-delegated-copy-disabled
+      - call: OpenModal(0)
+      - wait: 5
+      - shot: 02-modal-delegated-revert-disabled
+      - call: CancelModal()
+      - call: OpenModal(1)
+      - wait: 5
+      - shot: 03-modal-normal
