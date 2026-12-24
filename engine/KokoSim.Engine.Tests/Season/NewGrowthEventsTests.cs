@@ -166,7 +166,47 @@ public sealed class NewGrowthEventsTests
         Assert.Equal(GrowthEventType.PitchRefined, refined.Type);
         Assert.Equal(c.NewPitchMaxBreaking, p.LearnedPitches.Count);
         var lp2 = p.LearnedPitches.Single(x => x.Type == refined.Pitch);
-        Assert.Equal(c.NewPitchOffset + c.PitchRefineGain, lp2.PowerOffset);
+        Assert.Equal(c.NewPitchOffset + c.PitchRefineGain, lp2.SharpnessOffset);
+        Assert.Equal(c.NewPitchOffset, lp2.PowerOffset);
+    }
+
+    private static DevelopingPlayer PitcherWith(params LearnedPitch[] pitches)
+    {
+        var p = Pitcher();
+        p.LearnedPitches.Clear();
+        p.LearnedPitches.AddRange(pitches);
+        return p;
+    }
+
+    [Fact]
+    public void NewPitch_Refine_PicksLowestTotalSharpness_EvenWhenAnotherPitchWasTrained()
+    {
+        var c = None() with { NewPitchWeeklyProb = 1.0, NewPitchMaxBreaking = 4 };
+        var slider = new LearnedPitch(PitchType.Slider, -15, 5) { FocusGain = 12 };   // キレ +17
+        var curve = new LearnedPitch(PitchType.Curve, 3, -8);                          // キレ -8
+        var fork = new LearnedPitch(PitchType.Fork, 0, 0);
+        var change = new LearnedPitch(PitchType.Changeup, 0, 0);
+        var p = PitcherWith(slider, curve, fork, change);
+        var n = Assert.Single(GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(3), c));
+        Assert.Equal(GrowthEventType.PitchRefined, n.Type);
+        Assert.Equal(PitchType.Curve, n.Pitch);
+        var after = p.LearnedPitches.Single(x => x.Type == PitchType.Curve);
+        Assert.Equal(-8 + c.PitchRefineGain, after.SharpnessOffset);
+        Assert.Equal(3, after.PowerOffset);
+    }
+
+    [Fact]
+    public void NewPitch_Refine_SkipsPitchesWithSharpnessAtMax_AndDoesNothingWhenAllAre()
+    {
+        var c = None() with { NewPitchWeeklyProb = 1.0, NewPitchMaxBreaking = 2 };
+        var capped = new LearnedPitch(PitchType.Slider, 0, 20);
+        var open = new LearnedPitch(PitchType.Curve, 0, 10);
+        var p = PitcherWith(capped, open);
+        var n = Assert.Single(GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(4), c));
+        Assert.Equal(PitchType.Curve, n.Pitch);
+
+        var all = PitcherWith(new LearnedPitch(PitchType.Slider, 0, 20), new LearnedPitch(PitchType.Curve, 5, 20));
+        Assert.Empty(GrowthEventModel.Week(new[] { all }, new Xoshiro256Random(5), c));
     }
 
     // ===== 練習計画に時間が入っている分野でだけ起きる（issue #1204） =====
