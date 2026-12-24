@@ -136,6 +136,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static void Restore(SaveState s)
         {
+            OpponentRank.Clear();
             GameSeed.Restore(s);
             GameClock.Restore(s);
             RosterService.Restore(s);
@@ -173,6 +174,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static void ResetForNewGame()
         {
+            OpponentRank.Clear();
             GameSeed.RerollForNewGame();
             RosterService.Reset();
             ManagerService.Reset();
