@@ -6,6 +6,7 @@ using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Engine.Players;
+using KokoSim.Engine.Season;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Nation;
@@ -575,6 +576,31 @@ public sealed class TournamentPreviewTests
         Assert.Equal("player.tail.g2", PreviewWriter.TailKey(2, PreviewStage.Spring));
         Assert.Equal("player.tail.g2", PreviewWriter.TailKey(2, PreviewStage.SpringRegional));
         Assert.Equal("player.tail.senior2", PreviewWriter.TailKey(2, PreviewStage.Autumn));   // 秋は従来どおり
+    }
+
+    /// <summary>春の3年生は夏が残っている＝春用の結び。夏・甲子園は従来の g3（issue #2600）。</summary>
+    [Fact]
+    public void ThirdYearTail_SpringHasItsOwnKey_SummerKeepsG3()
+    {
+        foreach (var s in new[] { PreviewStage.Spring, PreviewStage.SpringDistrict, PreviewStage.SpringRegional })
+            Assert.Equal("player.tail.g3spring", PreviewWriter.TailKey(3, s));
+        Assert.Equal("player.tail.g3", PreviewWriter.TailKey(3, PreviewStage.SummerPrefecture));
+        Assert.Equal("player.tail.g3", PreviewWriter.TailKey(3, PreviewStage.SummerKoshien));
+    }
+
+    /// <summary>
+    /// 神奈川は秋も春も地区予選がブロックリーグ戦（issue #2600）。リーグ戦かどうかだけで舞台を決めると、
+    /// 春の3年生に「最後の大会」、2年生に「新チームの最上級生」が付く＝大会の種類で春と秋を分ける。
+    /// </summary>
+    [Theory]
+    [InlineData(TournamentKind.SpringDistrict, "player.tail.g2", "player.tail.g3spring")]
+    [InlineData(TournamentKind.AutumnDistrict, "player.tail.senior2", "player.tail.g3")]
+    public void KanagawaBlockLeague_TailsFollowTheSeason(TournamentKind kind, string secondYear, string thirdYear)
+    {
+        var stage = PreviewStages.LeagueOf(kind);
+        Assert.True(stage.IsLeague());
+        Assert.Equal(secondYear, PreviewWriter.TailKey(2, stage));
+        Assert.Equal(thirdYear, PreviewWriter.TailKey(3, stage));
     }
 
     [Fact]
