@@ -312,6 +312,20 @@ public sealed class SkillTests
     }
 
     [Fact]
+    public void RetiredHolders_DoNotBoostTeammates_Issue2531()
+    {
+        var leader = new DevelopingPlayer { Id = 1, Grade = 3, IsRetired = true, Skills = new SkillSet(new[] { Skill.PracticeLeader, Skill.RoleModel }) };
+        var mate = new DevelopingPlayer { Id = 2, Grade = 1 };
+        PitcherRoleResolver.SeedAptitudeForRole(leader, false);
+        PitcherRoleResolver.SeedAptitudeForRole(mate, false);
+        var roster = new List<DevelopingPlayer> { leader, mate };
+
+        Assert.Equal(1.0, DevelopmentModel.TeamSkillExpFactor(mate, roster, C), 9);
+        leader.IsRetired = false;
+        Assert.True(DevelopmentModel.TeamSkillExpFactor(mate, roster, C) > 1.0);
+    }
+
+    [Fact]
     public void PracticeLeader_NoRosterOrSingleMember_NoEffect()
     {
         var p = new DevelopingPlayer { Id = 1, Skills = new SkillSet(new[] { Skill.PracticeLeader }) };

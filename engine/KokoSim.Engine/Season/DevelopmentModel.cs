@@ -234,6 +234,7 @@ public static class DevelopmentModel
         foreach (var other in roster)
         {
             if (other.Id == p.Id) continue;
+            if (other.IsRetired) continue; // 引退者は効かない（実ゲームは現役のみを渡す・issue #2531）
             if (!hasPracticeLeader && other.Skills.Has(Players.Skill.PracticeLeader))
                 hasPracticeLeader = true;
             if (!hasRoleModel && other.Grade > p.Grade && other.Skills.Has(Players.Skill.RoleModel))
