@@ -4539,6 +4539,7 @@ public static class CoefficientsLoader
         public double FameKoshienAppearance { get; set; } = D.FameKoshienAppearance;
         public double FameNationalChampion { get; set; } = D.FameNationalChampion;
         public double FamePerWin { get; set; } = D.FamePerWin;
+        public double FameSpringWinFactor { get; set; } = D.FameSpringWinFactor;
         public double FameDecay { get; set; } = D.FameDecay;
         public double FameGainCeiling { get; set; } = D.FameGainCeiling;
         public double FameSeasonRiseCap { get; set; } = D.FameSeasonRiseCap;
@@ -4603,6 +4604,7 @@ public static class CoefficientsLoader
             FameKoshienAppearance = FameKoshienAppearance,
             FameNationalChampion = FameNationalChampion,
             FamePerWin = FamePerWin,
+            FameSpringWinFactor = FameSpringWinFactor,
             FameDecay = FameDecay,
             FameGainCeiling = FameGainCeiling,
             FameSeasonRiseCap = FameSeasonRiseCap,
