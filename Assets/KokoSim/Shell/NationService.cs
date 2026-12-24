@@ -127,7 +127,7 @@ namespace KokoSim.Unity.Shell
         /// 記録した校名を、学校IDから引いた<b>今の名前</b>にして返す（issue #946「過去の記録も新しい名前に揃える」）。
         /// 表記は記録した文字列に合わせる（「〜高校」込みで記録した欄は「〜高校」、幹で記録した欄は幹）。自校は記録の表記によらず「〜高校」込み（古いセーブに幹で焼かれた分も揃う・issue #2366）。
         /// 自校（ID -1、および監督がいま率いている生成校の ID）は今の自校名、全国に無い ID は記録した名前のまま。
-        /// <para>転任前の自校の記録も ID -1 で残っているので、今の自校名で出る（自校の記録＝学校の記録と見なす）。</para>
+        /// <para>転任前の自校の記録も ID -1 で残っているので、ここでは今の自校名で出る。当時の学校名を出したい欄（記録の歴代大会の優勝校）は呼び出し側が <c>PostingHistory.SchoolNameAt</c> を使う（issue #2582）。</para>
         /// </summary>
         public static string DisplayName(int schoolId, string storedName)
         {

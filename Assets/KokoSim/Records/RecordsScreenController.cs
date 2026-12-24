@@ -118,8 +118,8 @@ namespace KokoSim.Unity.Records
 
                 row.Add(Cell(SeasonClock.TournamentCalendarYear(e.Kind, e.Year).ToString(), "rc-th__year", numeric: true));
                 // この記録は監督の歴代＝その年度に率いていた学校を添える（転任後も前任校の大会が今の学校のものに見えない・issue #1261）。
-                row.Add(Cell(GameSession.Current.PostingHistory.SchoolNameAt(e.Year, NationService.ManagerSchoolDisplayName),
-                    "rc-th__school", display: true));
+                var schoolAtYear = GameSession.Current.PostingHistory.SchoolNameAt(e.Year, NationService.ManagerSchoolDisplayName);
+                row.Add(Cell(schoolAtYear, "rc-th__school", display: true));
                 row.Add(Cell(CupName(e), "rc-th__cup"));
 
                 // 優勝の年は行の面で示す（.rc-th--own）。文字色は足さない＝アクセントを増やさない（UI原則②）。
@@ -127,7 +127,11 @@ namespace KokoSim.Unity.Records
 
                 var hasChampion = !string.IsNullOrEmpty(e.ChampionName);
                 // 優勝校は記録した時点の名前を持っている＝改名（issue #946）は ID から今の名前へ引き直す。
-                var champ = Cell(hasChampion ? NationService.DisplayName(e.ChampionId, e.ChampionName) : "―",
+                // 自校の優勝（ID -1）は今の自校名でなく、その年に率いていた学校の名前（転任後も前任校のまま・issue #2582）。
+                var champName = !hasChampion ? "―"
+                    : e.ManagerIsChampion ? schoolAtYear
+                    : NationService.DisplayName(e.ChampionId, e.ChampionName);
+                var champ = Cell(champName,
                     "rc-th__champ", display: true);
                 if (!hasChampion) champ.AddToClassList("rc-th__champ--none");
                 row.Add(champ);
