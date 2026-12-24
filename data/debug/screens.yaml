@@ -422,15 +422,17 @@ screens:
       - new_game: {seed: 1, prefecture: 22, school: 桜丘, district: 0}
       - boost_roster: {level: 95, cap: 99}
       - advance_to_kind: Autumn
-      - show: TournamentPreview
-      - wait: 10
+      - click: nav-tournament
+      - wait: 30
+      - read: =ScreenRouter.Instance.CurrentScreen
       - shot: 01-autumn-prefecture-preview
       - play_tournament: ""
       - advance_to_kind: Regional
       - read: =GameSession.Current.Title
       - read: =GameSession.Current.Field.Count
-      - show: TournamentPreview
-      - wait: 10
+      - click: nav-tournament
+      - wait: 30
+      - read: =ScreenRouter.Instance.CurrentScreen
       - shot: 02-regional-preview
 
   # ── 春・秋の地区予選の文言と流れ（issue #2362）。埼玉＝春の勝ち抜き戦の地区予選・神奈川＝春のブロックリーグ戦 ──
