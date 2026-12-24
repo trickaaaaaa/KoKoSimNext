@@ -2048,6 +2048,7 @@ namespace KokoSim.EditorTests
                 var pos = hand.position;
                 bool fading = rig.CatcherFadingForTest;
                 if (fading && !wasFading) sinceFade = 0;
+                if (sinceFade >= 0) Debug.Log($"[#2587] t={i} d={Vector3.Distance(prev,pos):F3} fading={fading}");
                 if (sinceFade >= 0) { float d = Vector3.Distance(prev, pos); if (d > 1e-4f && !firstDone) { maxJump = d; firstDone = true; } sinceFade++; }
                 wasFading = fading;
                 prev = pos;
