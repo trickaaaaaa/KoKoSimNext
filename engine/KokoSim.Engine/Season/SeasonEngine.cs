@@ -195,6 +195,8 @@ public static class SeasonEngine
                 RosterLifecycle.OnWeekEntered(roster, week, ctx.Calendar);
 
                 var campMult = ctx.Calendar.CampMultiplier(week, ctx.Training);
+                // 練習の時点で練習できた選手（怪我の週次処理より前に控える。成長イベントはこれを見る・issue #2530）。
+                var trainable = TrainingFields.SnapshotTrainable(roster, ctx.Calendar, week);
                 foreach (var p in roster)
                 {
                     if (p.IsRetired || !ctx.Calendar.CanTrain(p.Grade, week)) continue;
@@ -236,7 +238,7 @@ public static class SeasonEngine
                 // 選手成長イベント（設計書03 §5.5: 覚醒/開眼/スランプ/伸び悩み/イップス）。独立ストリーム。
                 var growthRng = rng.Fork(0x6707_0000UL ^ (ulong)(year * 100 + week));
                 var growthNotices = GrowthEventModel.Week(active, growthRng, ctx.Growth, p =>
-                    ctx.Calendar.CanTrain(p.Grade, week)
+                    trainable.Contains(p)
                         ? TrainingFields.Trained(TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, budget))
                         : System.Array.Empty<TrainingField>(),
                     p => ctx.Calendar.CanTrain(p.Grade, week)

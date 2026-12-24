@@ -71,13 +71,18 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// その週に練習時間が1分以上入っている分野（issue #1204）。成長イベント（覚醒・大覚醒・伸びしろアップ・新球種）は
-        /// この分野でしか起きない。練習できない週（引退・オフ期間）は空＝起きない。<see cref="Apply"/> と同じ解決を通す。
+        /// この分野でしか起きない。練習できない週（引退・オフ期間・怪我中）は空＝起きない（issue #2530）。<see cref="Apply"/> と同じ解決を通す。
         /// </summary>
-        public static IReadOnlyCollection<TrainingField> TrainedFields(DevelopingPlayer p, int week)
+        public static IReadOnlyCollection<TrainingField> TrainedFields(DevelopingPlayer p, int week, bool trainedThisWeek)
         {
-            if (p.IsRetired || !Calendar.CanTrain(p.Grade, week)) return System.Array.Empty<TrainingField>();
+            // trainedThisWeek＝練習の時点で練習できたか（TrainingFields.SnapshotTrainable）。怪我の週次処理の後の p.Injury は読まない（1週ずれる）。
+            if (!trainedThisWeek || p.IsRetired || !Calendar.CanTrain(p.Grade, week)) return System.Array.Empty<TrainingField>();
             return TrainingFields.Trained(Resolve(p));
         }
+
+        /// <summary>練習を回す前に、その週に練習できる選手を控える（成長イベントの分野判定用・issue #2530）。</summary>
+        public static HashSet<DevelopingPlayer> SnapshotTrainable(IEnumerable<DevelopingPlayer> roster, int week)
+            => TrainingFields.SnapshotTrainable(roster, Calendar, week);
 
         /// <summary>その週の休養枠の割合（0〜1）。スランプの立て直し（設計書03 §5.5・issue #1481）が読む。練習できない週は0。</summary>
         public static double RestShare(DevelopingPlayer p, int week)
@@ -105,7 +110,7 @@ namespace KokoSim.Unity.Shell
             double cohesionMultiplier = 1.0)
         {
             // 夏の敗退直後に引退した3年（issue #954）は第18週を待たずに練習から外れる。
-            if (p.IsRetired || !Calendar.CanTrain(p.Grade, week)) return;
+            if (!TrainingFields.CanTrainThisWeek(p, Calendar, week)) return;
 
             var plan = p.Plan ?? TrainingPlan.Default;   // 未設定は全員バランス型（issue #680）
             var assigned = AssignedPosition(p);
