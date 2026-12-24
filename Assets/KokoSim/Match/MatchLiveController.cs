@@ -313,6 +313,7 @@ namespace KokoSim.Unity.Match
         // 速度ボタン列と同じ排他選択グループの一員（_speedButtons/_speedHandlers に相乗り）。
         private bool _fastMode;
         private double _fastModeClock;
+        private ProgressPosition _fastModeFrom;   // 高速へ入ったときの進行の位置。戻すときに、窓で選んでいた1手がまだ同じ球のものかを決める
         private VisualElement _fastModeBoard;
         private FastModeFeed _fastFeed;        // 勝率バー＋テキスト速報（issue #1494）
         private double _homePrior = 0.5;       // 試合前の後攻の勝率（勝率バーの出発点）
@@ -967,6 +968,7 @@ namespace KokoSim.Unity.Match
             _fastMode = false;
             _standingDefenseHeld = false;
             _fastModeClock = 0;
+            _fastModeFrom = default;
             _pitchIdx = 0;
             _pitchClock = 0f;
             _pitchCallAt = BoardPitchCallSeconds;
@@ -4786,6 +4788,7 @@ namespace KokoSim.Unity.Match
             RefreshSpeedButtons();   // 球数制限の投手交代などボタン以外から解けた場合も点灯を合わせる（issue #2523）
             _fastModeClock = 0;
             if (on) _pauseQueued = false;   // 予約したタイムは高速へ入った時点で捨てる（戻したときに勝手に開くのを防ぐ・issue #2522）
+            if (on) _fastModeFrom = _prog?.Position ?? default;
             HoldDefenseStanceForFastMode(on);   // 守備の構えの札を高速中も効かせる（戻すときは窓を開け直す前に外す）
             if (_fastModeBoard != null) _fastModeBoard.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             // 半イニング単位で進む間は「今の打席」が無い＝カウントと塁の走者は出さない（入る前の値が残って見えるため。issue #2416）。
@@ -4834,9 +4837,10 @@ namespace KokoSim.Unity.Match
                 if (_prog != null && !_prog.IsFinished)
                 {
                     _stage = LiveStage.Idle;
-                    // 高速中に打席が進んだなら、窓で選んでいた1手は別の場面のもの＝押し込まず消す。
-                    // 窓で止まったままなら（すぐ戻した）点灯はそのまま、同じ窓を開け直して次の球へ押し込む。
-                    if (!_prog.IsAtPitchWindow) { ClearPerPaTacticsChoices(); ResetPitchTacticsChoice(); }
+                    // 高速中に試合が進んだなら、窓で選んでいた1手は別の場面のもの＝押し込まず消す。
+                    // 入ったときの窓に止まったままなら（すぐ戻した）点灯はそのまま、同じ窓を開け直して次の球へ押し込む。
+                    // 「窓に居るか」だけでは決めない: 盗塁死で半回が終わると、進んだ先の次の半回の窓で止まっている（issue #2517）。
+                    if (!_prog.IsStillAtWindow(_fastModeFrom)) { ClearPerPaTacticsChoices(); ResetPitchTacticsChoice(); }
                     // 「絵にし終えた打席数」は通常の再生でしか増えない＝高速中に立った打席が「本日の打席」に出ない（issue #2524）。
                     // 掲示板の得点はもう出ているので先出しにはならない。窓を開く前に追いつかせる。
                     _displayedLogCount = _prog.PlayLog.Count;
@@ -6365,6 +6369,20 @@ namespace KokoSim.Unity.Match
         }
         /// <summary>検証用: 絵にし終えた打席数／試合の打席数。</summary>
         public string ShownPlateAppearancesForCapture => _prog == null ? "" : _displayedLogCount + "/" + _prog.PlayLog.Count;
+
+        /// <summary>検証用: 次の1球へ押し込む予定の1手（打撃・サイン・盗塁・守備のサイン）。何も選んでいなければ none。</summary>
+        public string PendingTacticsForCapture
+        {
+            get
+            {
+                var on = new List<string>();
+                if (_pitchBattingChoice != null) on.Add(_pitchBattingChoice.ToString());
+                if (_signChoice != null) on.Add(_signChoice.ToString());
+                if (_stealChoice != null) on.Add("Steal");
+                if (_defSignChoice != null) on.Add(_defSignChoice.ToString());
+                return on.Count == 0 ? "none" : string.Join("+", on);
+            }
+        }
 
         /// <summary>検証用: いま高速試合モード中か（design-06 §3.4）。</summary>
         public bool FastModeForCapture => _fastMode;

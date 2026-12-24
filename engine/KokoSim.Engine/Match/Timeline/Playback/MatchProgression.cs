@@ -84,6 +84,12 @@ public enum AdvancePitchResult
 }
 
 /// <summary>
+/// 進行の位置（確定した打席数・いまの打席で通った采配窓の数。<see cref="MatchProgression.Position"/>）。
+/// 同じ試合の中で「あれから進んだか」を比べるための値＝位置が同じなら1球も1打席も進んでいない。
+/// </summary>
+public readonly record struct ProgressPosition(int PlateAppearances, int PitchWindows);
+
+/// <summary>
 /// 実試合を「打席単位で解決→再生→采配窓→次」で進める逐次供給ドライバ（設計書09 采配進行の土台）。
 /// <see cref="GameEngine.Steps"/> を1打席ずつ引き、各打席を <see cref="LivePlateAppearance"/> として供給する。
 /// 采配（今回は代打）は打席間に注入し、<see cref="Save"/> で保存できる決定列として記録する。
@@ -255,8 +261,23 @@ public sealed class MatchProgression
     /// <see cref="AdvancePitchResult.Pitch"/> を返した直後で、まだ次の進行（<see cref="Advance"/>／<see cref="AdvancePitch"/>／
     /// <see cref="SeekTo"/>）を呼んでいない間だけ true。窓で止まっている進行体へ <see cref="AdvancePitch"/> を呼ぶと
     /// 窓を開かずに1球投げてしまうので、呼び出し側（UI）が「投げさせずに同じ窓を開け直す」か判断する読み口。観測専用。
+    /// <para>⚠ <b>true でも「さっきと同じ窓」とは限らない</b>。<see cref="AdvanceUntilInningEnd"/> は試合を進めたうえで
+    /// 次の半回の最初の窓に止まることがある（issue #2517）。進んでいないかは <see cref="IsStillAtWindow"/> で確かめる。</para>
     /// </summary>
     public bool IsAtPitchWindow { get; private set; }
+
+    /// <summary>
+    /// いまの進行の位置。打席が確定するか采配窓を1つ通るたびに変わり、進まなければ変わらない
+    /// （<see cref="CancelSubstitutionDraft"/> の再生し直しは同じ位置へ戻る）。観測専用。
+    /// </summary>
+    public ProgressPosition Position => new(_confirmed, _pitchIndexInCurrentPa);
+
+    /// <summary>
+    /// <paramref name="from"/> を控えたときの采配窓に、いまもそのまま止まっているか。窓で選んでいた「次の1球」への指示が
+    /// まだ同じ球のものか（true）、進んで別の場面のものになったか（false）を呼び出し側（UI の高速試合モード）が決めるのに使う
+    /// （issue #2517）。窓で止まっていなければ、進んでいなくても false＝その打席はもう終わっている。観測専用。
+    /// </summary>
+    public bool IsStillAtWindow(ProgressPosition from) => IsAtPitchWindow && Position == from;
 
     /// <summary>
     /// 中断保存の状態（シード or RNG状態＋確定打席数＋打席内の消化球数＋采配決定列）。
@@ -1111,18 +1132,54 @@ public sealed class MatchProgression
     }
 
     /// <summary>
-    /// 今の半イニングが終わるまで進める（早送り）。<see cref="GameProgress.CurrentOuts"/> が3になった打席、
-    /// または試合終了で止まる。戻り値=進めた打席数。
+    /// 今の半イニングが終わるまで進める（早送り）。戻り値=進めた打席数。止まり方は次のどれか:
+    /// <list type="bullet">
+    /// <item>3アウト目の打席が確定した（<see cref="GameProgress.CurrentOuts"/> が3）＝打席の境界。<see cref="IsAtPitchWindow"/> は false</item>
+    /// <item>盗塁死などで打席を確定せずに半回が終わった（issue #2517）＝<b>次の半回の最初の采配窓</b>。
+    /// 試合は進んでいるのに <see cref="IsAtPitchWindow"/> が true になる（1球も投げていないかは <see cref="IsStillAtWindow"/> で見る）</item>
+    /// <item>同じく打席を確定せずに半回が終わり、次の半回が窓を開かずに打席を確定した（申告敬遠）＝その打席の境界</item>
+    /// <item>球数制限の交代待ち（<see cref="PendingForcedPitcherChange"/>）・試合終了</item>
+    /// </list>
     /// </summary>
     public int AdvanceUntilInningEnd()
     {
         var moved = 0;
-        while (Advance())
+        // 始めた半回。いま Pitch 窓で止まっていればその窓の半回、そうでなければ最初に読んだ歩の半回（issue #2517）。
+        (int Inning, bool IsTop)? half = IsAtPitchWindow && _steps.Current is { } cur ? (cur.Inning, cur.IsTop) : null;
+        while (true)
         {
+            if (PendingForcedPitcherChange || IsFinished) return moved;
+            IsAtPitchWindow = false;
+            GameStep step;
+            var steps = 0;
+            while (true)
+            {
+                if (++steps > MaxStepsPerAdvance) throw ProgressionRunaway();
+                if (!_steps.MoveNext())
+                {
+                    IsFinished = true;
+                    Current = null;
+                    return moved;
+                }
+                step = _steps.Current;
+                ApplyPendingAfterStep(step);
+                half ??= (step.Inning, step.IsTop);
+                if (step.Kind == GameStepKind.PlateAppearance) break;
+                if (step.Kind == GameStepKind.Pitch && (step.Inning, step.IsTop) != half.Value)
+                {
+                    // 盗塁死などで打席を確定せずに半回が終わった。次の半回の最初の窓で止める（AdvancePitch と同じ窓の状態）。
+                    PendingPitchIndex = _pitchIndexInCurrentPa;
+                    _pitchIndexInCurrentPa++;
+                    IsAtPitchWindow = true;
+                    return moved;
+                }
+                // 同じ半回で読み飛ばした Pitch 窓も数える（GameReplay.Restore・AdvancePitch と同じ数え方）。
+                if (step.Kind == GameStepKind.Pitch) _pitchIndexInCurrentPa++;
+            }
+            ConfirmPlateAppearance(step);
             moved++;
-            if (_p.CurrentOuts >= 3) break;
+            if (_p.CurrentOuts >= 3 || (step.Inning, step.IsTop) != half.Value) return moved;
         }
-        return moved;
     }
 
     /// <summary>
