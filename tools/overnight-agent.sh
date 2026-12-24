@@ -3,7 +3,7 @@
 #
 # open な issue を複数ワーカーで並列に解決する。1 issue = 1 プロセス（毎回まっさらなコンテキスト）。
 # セッション（claude -p）の責務は「実装→テスト緑→WIPコミット→（UIなら）実機確認→push→PR作成」まで。
-# **CI 待ち・rebase・マージはこのスクリプトが単一ロックで直列に行う**（内側セッションの
+# **CI 待ち・rebase・マージはこのスクリプトのマージ係が1件ずつ行う**（内側セッションの
 # 「CI待ちで消滅」「Monitor待ちで消滅」を構造的に根絶する）。
 # **未コミットのまま消滅したセッションへの構造的保険（issue #433）**: 実機確認待ち（Play モード・
 # スクショ完了待ち）は内側セッションが最も消滅しやすい区間で、テンプレは手順4でその前の WIP
@@ -19,7 +19,10 @@
 #     だけの衝突は main 側を採って続け、rebase 後のコードで作り直す（rebase_onto_main・issue #1255）。
 #   - 試合の解決を変える engine の束を流す夜は ISSUE_WORKERS=2（Unity 1本＋engine 1本の直列）を推奨。
 #     engine を並列にすると、指紋は自動で解けても帯（Heavy）が合成で外れうる。
-#   - マージは REPO ロックで直列化（rebase→禁止物除去→ローカル再テスト→squash マージ）。
+#   - マージは専用のマージ係（run_merger・1つだけ）が、待ち列（LOG_DIR/mergeq）の順に1件ずつ行う
+#     （rebase→禁止物除去→ローカル再テスト→CI 待ち→squash マージ）。ワーカーは合格した PR を列に入れたら
+#     すぐ次の issue へ進む。以前はワーカーがロックを握ったまま CI を待ち、もう1本も着手・片付けで止まって、
+#     一晩の作業時間の約3分の1が待ちだった（2026-12-23 の夜の実測）。
 #   - DLL（Assets/Plugins/KokoSim/KokoSim.Engine.dll）と Resources/KokoSimData の YAML 複製は Git 管理外の
 #     生成物（issue #785）。各 worktree では post-checkout / post-rewrite フックと check-unity-compile.sh
 #     が作る。万一ブランチに紛れ込んだらマージ工程で追跡から外す。
@@ -57,7 +60,7 @@
 #
 # 既定ではターミナルから切り離して起動する（nohup）。進捗: tail -f out/overnight/current.log
 # 止め方は2つ:
-#   touch out/overnight/STOP                 # いまの issue を最後まで処理してから止まる（マージもする）
+#   touch out/overnight/STOP                 # いまの issue を最後まで処理してから止まる（マージ待ちの分もマージする）
 #   kill $(cat out/overnight/current.pid)    # すぐ止まる。ワーカーと実行中の claude も止め、以後はマージしない。
 #                                            # 作業中だった分は worktree に残し、次のランが退避して続きから始める
 # 前のランがまだ動いている間は起動しない（同じ worktree を2つのランが触らないように・issue #2707）。
@@ -197,14 +200,12 @@ SYS_NOTES="$LOG_DIR/summary-sys.md"
 PROCESSED="$LOG_DIR/processed.txt"; : > "$PROCESSED"
 COUNTER="$LOG_DIR/counter.txt"; echo 0 > "$COUNTER"
 HALT="$LOG_DIR/HALT"
-REPO_LOCK="$LOG_DIR/.repolock"      # REPO_DIR の .git を触る操作＋マージの単一ミューテックス
+REPO_LOCK="$LOG_DIR/.repolock"      # REPO_DIR の .git を触る操作のロック（テストや CI を待つ間は握らない）
 CTR_LOCK="$LOG_DIR/.ctrlock"        # カウンタ/processed 追記用の軽量ロック
 
 # ── ロック（mkdir はアトミック。LOG_DIR はラン毎に新規なので跨ぎ stale は無い） ──
 # 持ち主の PID を <ロック>/owner に書き、**持ち主が死んでいるときだけ**奪う（issue #1232）。
-# 以前は 2400 秒待つと無条件に rm -rf で奪っていたが、merge_sequence はロックを持ったまま
-# CI 再実行待ち（最大 CI_RERUN_WAIT 秒）＋非Heavy＋PR の CI 待ち（最大 PR_CI_WAIT 秒）で正常でも超えうる。奪われた側の
-# unlock が奪った側のロックまで消し、2つのマージが同時に走る事故になる。
+# 時間で奪うと、奪われた側の unlock が奪った側のロックまで消し、2つが同時に走る事故になる。
 # bash 3.2 に BASHPID が無いので、各ワーカー（サブシェル）の PID は exec した sh の PPID で取る
 # （exec でコマンド置換のサブシェル自体を sh に置き換える＝PPID がこのシェルになる）。
 MYPID=$$
@@ -335,7 +336,9 @@ rebase_onto_main() { # $1=wt $2=log
   return 1
 }
 
-# ── マージ工程（ロック内で直列）: rebase→禁止物除去→ガード→ローカル再テスト→squash マージ ──
+# ── マージ工程: rebase→禁止物除去→ガード→ローカル再テスト→CI 待ち→squash マージ ──
+# 呼ぶのはマージ係（run_merger）だけ＝同時に2つ走らない。REPO ロックは REPO_DIR の .git を触る間だけ取る
+# （テストや CI を待つ間に握っていると、ワーカーの着手と片付けまで止まる）。
 # 返り値ではなく note で結果を残す。呼び出しは PR が存在するときのみ。
 merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
   local num="$1" title="$2" wt="$3" branch="$4" log="$5"
@@ -345,18 +348,21 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
     note "- 🔴 #$num $title — マージ対象の PR が見つからない（ブランチ ${branch}）"
     return
   fi
-  lock "$REPO_LOCK"
 
   # 赤 main への積み増し防止
   if main_ci_failing; then
     touch "$HALT"
     note "- 🛑 #$num main の直近 CI が赤。以降のマージを停止（朝に main を点検し復旧を）"
-    unlock "$REPO_LOCK"; return
+    return
   fi
 
-  if ! git -C "$REPO_DIR" fetch origin +refs/heads/main:refs/remotes/origin/main -q 2>/dev/null; then
+  local fetched=1
+  lock "$REPO_LOCK"
+  git -C "$REPO_DIR" fetch origin +refs/heads/main:refs/remotes/origin/main -q 2>/dev/null || fetched=0
+  unlock "$REPO_LOCK"
+  if [ "$fetched" = 0 ]; then
     note "- 🔴 #$num $title — origin/main 取得に失敗（マージ見送り）"
-    unlock "$REPO_LOCK"; return
+    return
   fi
 
   # rebase 前に未コミットの変更を捨てる（issue #416）。セッションが未コミットの変更を
@@ -376,7 +382,7 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
     gh pr close "$prnum" --comment "自動: 最新 main へ rebase 時にコンフリクト。手動確認のため保留します。" >/dev/null 2>&1 || true
     gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
     note "- 🟡 #$num $title — rebase コンフリクト→needs-human（他 PR と同一箇所を編集した可能性）"
-    unlock "$REPO_LOCK"; return
+    return
   fi
 
   # 指紋を作り直していた PR は、rebase 後のコードで作り直す（main 側の指紋と合成した結果を凍結し直す）。
@@ -385,7 +391,7 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
     if ! ( cd "$wt" && DOTNET="$DOTNET" bash tools/regen-determinism-baseline.sh ) >>"$log" 2>&1; then
       gh issue edit "$num" --add-label agent-failed >/dev/null 2>&1 || true
       note "- 🔴 #$num $title — rebase 後の指紋の作り直しに失敗→agent-failed（ログ: ${log}）"
-      unlock "$REPO_LOCK"; return
+      return
     fi
     if [ -n "$(git -C "$wt" status --porcelain -- "$BASELINE_PATH" 2>/dev/null)" ]; then
       git -C "$wt" add -- "$BASELINE_PATH" >>"$log" 2>&1
@@ -411,14 +417,14 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
     gh pr close "$prnum" --comment "自動ガード: 禁止物（フォント同梱 / CI 定義改変）を検出し自動クローズ。最新 main から切り直して再実装を。" >/dev/null 2>&1 || true
     gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
     note "- 🛡 #$num 禁止物混入を検出→PR クローズ＋needs-human（${badline}）"
-    unlock "$REPO_LOCK"; return
+    return
   fi
 
   # rebase 後のブランチを更新（pre-push フックの Unity 検査は check-unity-compile.sh が
   # このブランチの engine/ から DLL を作り直してから走る＝旧 DLL での誤検知は起きない。issue #432/#785）
   if ! git -C "$wt" push --force-with-lease -q origin "$branch" >>"$log" 2>&1; then
     note "- 🔴 #$num $title — rebase 後の push に失敗（マージ見送り。ログ: ${log}）"
-    unlock "$REPO_LOCK"; return
+    return
   fi
 
   # ローカル再テスト（CI と同じ発火条件＝engine/data/global.json を触ったときだけ）。
@@ -431,11 +437,11 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
     if [ "$fast_rc" = 75 ]; then
       gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
       note "- 🟡 #$num $title — ほかのテストが ${FAST_TEST_WAIT}秒空かず再テストできない→needs-human（マージ見送り）"
-      unlock "$REPO_LOCK"; return
+      return
     elif [ "$fast_rc" != 0 ]; then
       gh issue edit "$num" --add-label agent-failed >/dev/null 2>&1 || true
       note "- 🔴 #$num $title — rebase 後の non-Heavy 再テストが赤→agent-failed（ログ: ${log}）"
-      unlock "$REPO_LOCK"; return
+      return
     fi
     # Heavy は帯が動きうる変更のときだけ（判定は tools/needs-heavy.sh＝試合結果の指紋・データ・
     # 指紋で測っていない engine を見る）。CI も同じ判定で Heavy を省く（issue #1867）ので、省いた分の
@@ -450,15 +456,15 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
       ci_why="$(wait_pr_ci "$(git -C "$wt" rev-parse HEAD)")"; ci_rc=$?
       if [ "$ci_rc" = 1 ] && hold_on_heavy_red "$num" "$prnum" "$(printf '%s' "$ci_why" | sed -n 's/.*run \([0-9][0-9]*\).*/\1/p')" "$LOG_DIR/issue-$num-heavy.md"; then
         note "- 🟡 #$num $title — PR #${prnum} は CI の Heavy が赤→needs-human（外れた検査は issue のコメント）"
-        unlock "$REPO_LOCK"; return
+        return
       elif [ "$ci_rc" = 1 ]; then
         gh issue edit "$num" --add-label agent-failed >/dev/null 2>&1 || true
         note "- 🔴 #$num $title — rebase 後の ${ci_why}→agent-failed"
-        unlock "$REPO_LOCK"; return
+        return
       elif [ "$ci_rc" != 0 ]; then
         gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
         note "- 🟡 #$num $title — ${ci_why}→needs-human（マージ見送り）"
-        unlock "$REPO_LOCK"; return
+        return
       fi
     else
       echo "[merge] Heavy 省略: ${heavy_why}" >>"$log"
@@ -491,7 +497,7 @@ ${ucheck}
 
 再現: \`bash tools/check-unity-compile.sh\`（Editor 不要・約10秒）" >/dev/null 2>&1 || true
       note "- 🔴 #$num $title — Unity コンパイル検査が赤→agent-failed（${firsterr}）"
-      unlock "$REPO_LOCK"; return
+      return
     elif [ "$urc" = "2" ]; then
       # 検査不能（雛形 csproj 不在）は**マージを止める**（issue #349）。
       # 以前は「環境要因で夜が全滅するのを避ける」ため続行していたが、それだと Assets を触る PR が
@@ -503,7 +509,7 @@ ${ucheck}
 Assets/ を触る変更を無検査で main へ入れないための停止です。検証用 Unity で一度プロジェクトを開くと
 Assembly-CSharp.csproj が生成され、\\`bash tools/check-unity-compile.sh\\` が通るようになります。" >/dev/null 2>&1 || true
       note "- 🟡 #$num $title — Unity コンパイル検査が実行不能（雛形 csproj 不在）→needs-human"
-      unlock "$REPO_LOCK"; return
+      return
     fi
   fi
 
@@ -515,18 +521,19 @@ Assembly-CSharp.csproj が生成され、\\`bash tools/check-unity-compile.sh\\`
   # マージするのは、いま手元で検査を通したコミットだけ（その後に push されたものは入れない）。
   # push の直後は PR の先頭がまだ古いことがあるので、開いたままなら少し待ってやり直す。
   local try
+  lock "$REPO_LOCK"   # --delete-branch が手元のブランチも消そうとする
   for try in 1 2 3; do
     gh pr merge "$prnum" --squash --delete-branch --match-head-commit "$(git -C "$wt" rev-parse HEAD)" >>"$log" 2>&1
     [ "$(gh pr view "$prnum" --json state --jq .state 2>/dev/null)" = "OPEN" ] || break
     sleep 10
   done
+  unlock "$REPO_LOCK"
   if [ -n "$prnum" ] && [ "$(gh pr view "$prnum" --json state --jq .state 2>/dev/null)" = "MERGED" ]; then
     note "- ✅ #$num $title — マージ済み（PR #${prnum}）"
     git push origin --delete "$branch" >/dev/null 2>&1 || true   # 消し残ったリモートブランチの掃除
   else
     note "- 🔴 #$num $title — squash マージに失敗（ログ: ${log}・朝に確認を）"
   fi
-  unlock "$REPO_LOCK"
 }
 
 # ── 別セッションによる PR レビュー（マージ前ゲート） ──
@@ -821,8 +828,14 @@ ${prev_text}"
       fi
     fi
     if [ "$rc" = 0 ]; then
-      note "- ⏩ #$num $title — PR #${pr} 作成・レビュー通過。マージ工程へ [${dur}]"
-      merge_sequence "$num" "$title" "$wt" "$branch" "$log"
+      if queue_merge "$num" "$title" "$wt" "$branch" "$log"; then
+        # ここから先（マージと後片付け）はマージ係の仕事。この worktree にはもう触らない
+        note "- ⏩ #$num $title — PR #${pr} 作成・レビュー通過。マージ待ちへ [${dur}]"
+        CUR_NUM=""; CUR_WT=""
+        return
+      fi
+      touch "$HALT"
+      note "- 🛑 #$num $title — PR #${pr} はレビューを通ったが、マージ係が動いていないためマージできない。以後は着手しない [${dur}]"
     elif [ "$rc" = 1 ]; then
       gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
       gh issue comment "$num" --body "自動: PR #${pr} は夜間レビューで差し戻しになりました（指摘は PR のコメント参照）。マージしていません。" >/dev/null 2>&1 || true
@@ -840,6 +853,20 @@ ${prev_text}"
   else
     note "- 🔴 #$num $title — 未完了（変更なし。${log}）[${dur}]"
   fi
+
+  local why="PR 作成前に終了"
+  [ -n "$pr" ] && why="PR はあるがマージしていない"
+  if echo "$labels" | grep -q needs-human; then why="判断待ち（needs-human）"
+  elif echo "$labels" | grep -q agent-failed; then why="実装失敗（agent-failed）"
+  elif [ "$stalled" = 1 ]; then why="stall 検知で kill"
+  elif [ "$timed_out" = 1 ]; then why="タイムアウト"
+  fi
+  finish_issue "$num" "$title" "$wt" "$branch" "$log" "$why"
+}
+
+# ── 1 issue の後片付け（マージに回さなかった分はワーカー、回した分はマージ係が呼ぶ） ──
+finish_issue() { # $1=num $2=title $3=wt $4=branch $5=log $6=作業が残っていたときに書く理由
+  local num="$1" title="$2" wt="$3" branch="$4" log="$5" why="$6"
 
   # ── 未 push の作業を失わないための退避（issue #348） ──
   # この後の branch -D は**結果に関係なく無条件で走る**。以前は退避処理が最後の else 分岐の
@@ -864,12 +891,6 @@ ${prev_text}"
     fi
   done
   if [ "$already_merged" = 0 ] && [ -d "$wt" ] && [ -n "$(git -C "$wt" log --oneline refs/remotes/origin/main..HEAD 2>/dev/null)" ]; then
-    local why="PR 作成前に終了"
-    if echo "$labels" | grep -q needs-human; then why="判断待ち（needs-human）"
-    elif echo "$labels" | grep -q agent-failed; then why="実装失敗（agent-failed）"
-    elif [ "$stalled" = 1 ]; then why="stall 検知で kill"
-    elif [ "$timed_out" = 1 ]; then why="タイムアウト"
-    fi
     lock "$REPO_LOCK"
     # 既に open の PR がある（マージ工程で弾かれた等）ならブランチを push し直すだけでよい。
     # 閉じた・マージ済みの PR（前の夜の同名ブランチ）へ push しても PR には載らず、
@@ -910,15 +931,59 @@ Refs #${num}" >/dev/null 2>&1 ) \
   CUR_NUM=""; CUR_WT=""
 }
 
+# ── マージ係: 待ち列の PR を1件ずつ、入った順にマージする ──
+# 列は MERGE_Q の「<時刻>-<issue番号>」というファイル（1行に1項目: 番号・題・worktree・ブランチ・ログ）。
+# ワーカーが全部終わると本体が END を置く。END が見えて列が空なら抜ける。
+MERGE_Q="$LOG_DIR/mergeq"
+MERGE_POLL="${MERGE_POLL:-5}"
+MERGER_PID=""
+queue_merge() { # $1=num $2=title $3=wt $4=branch $5=log   返り値: 0=列に入れた
+  [ -n "$MERGER_PID" ] && kill -0 "$MERGER_PID" 2>/dev/null || return 1
+  # 書きかけを読まれないように、別名で書いてから名前を変える
+  printf '%s\n' "$1" "$2" "$3" "$4" "$5" > "$MERGE_Q/.new-$1" \
+    && mv "$MERGE_Q/.new-$1" "$MERGE_Q/$(date +%s)-$1"
+}
+read_queued() { # $1=列のファイル → Q_NUM Q_TITLE Q_WT Q_BRANCH Q_LOG
+  { IFS= read -r Q_NUM; IFS= read -r Q_TITLE; IFS= read -r Q_WT; IFS= read -r Q_BRANCH; IFS= read -r Q_LOG; } < "$1"
+}
+run_merger() {
+  self_pid
+  trap on_worker_stop TERM INT HUP
+  NOTE_TARGET="$LOG_DIR/summary-merge.md"
+  local f ended
+  while :; do
+    ended=0; [ -f "$MERGE_Q/END" ] && ended=1   # 列より先に見る（逆だと、見た後に入った最後の1件を残して抜ける）
+    f="$(ls "$MERGE_Q" 2>/dev/null | grep '^[0-9]' | head -1)"
+    if [ -z "$f" ]; then
+      [ "$ended" = 1 ] && return
+      sleep "$MERGE_POLL"; continue
+    fi
+    read_queued "$MERGE_Q/$f"
+    CUR_QUEUED="$MERGE_Q/$f"; CUR_NUM="$Q_NUM"; CUR_WT="$Q_WT"; CUR_LOG="$Q_LOG"
+    merge_sequence "$Q_NUM" "$Q_TITLE" "$Q_WT" "$Q_BRANCH" "$Q_LOG"
+    finish_issue "$Q_NUM" "$Q_TITLE" "$Q_WT" "$Q_BRANCH" "$Q_LOG" "マージできなかった"
+    rm -f "$CUR_QUEUED"; CUR_QUEUED=""
+  done
+}
+# 列に残ったまま終わる分を書き残す（kill で止めた・マージ係が途中で落ちた）
+note_unmerged() {
+  local f
+  for f in "$MERGE_Q"/[0-9]*; do
+    [ -f "$f" ] || continue
+    read_queued "$f"
+    note "- ⏸ #$Q_NUM $Q_TITLE — マージ待ちのまま終わった。PR は開いたまま・作業は worktree に残っている: ${Q_WT}"
+  done
+}
+
 # ── 停止の指示（kill）を受けたとき（issue #2707） ──
-CUR_NUM=""; CUR_WT=""; CUR_LOG=/dev/null
+CUR_NUM=""; CUR_WT=""; CUR_LOG=/dev/null; CUR_QUEUED=""
 drop_own_locks() {
   local l
   for l in "$REPO_LOCK" "$CTR_LOCK"; do
     [ "$(cat "$l/owner" 2>/dev/null)" = "$MYPID" ] && rm -rf "$l"
   done
 }
-# ワーカー: 実行中の git / gh の1手が終わったところでここへ来る（bash は手前のコマンドの終わりを待って trap を走らせる）。
+# ワーカーとマージ係: 実行中の git / gh の1手が終わったところでここへ来る（bash は手前のコマンドの終わりを待って trap を走らせる）。
 # claude と見張りを止め、作業中の分を worktree に残して抜ける。マージにも次の issue にも進まない。
 on_worker_stop() {
   trap '' TERM INT HUP
@@ -928,6 +993,7 @@ on_worker_stop() {
     [ -d "$(git -C "$CUR_WT" rev-parse --git-path rebase-merge 2>/dev/null)" ] \
       || commit_leftovers "$CUR_WT" "$CUR_LOG" "[WIP] stopped by request" || true
     note "- 🛑 #$CUR_NUM 停止の指示で中断した。作業は worktree に残っている: ${CUR_WT}（マージの途中だった場合は PR の状態も確認）"
+    [ -n "$CUR_QUEUED" ] && rm -f "$CUR_QUEUED"   # マージ係の作業中の1件。ここで書いたので、列の残りには数えない
   fi
   drop_own_locks
   exit 143
@@ -938,12 +1004,12 @@ on_main_stop() {
   trap '' TERM INT HUP
   touch "$HALT"
   NOTE_TARGET="$SYS_NOTES"; note "- 🛑 停止の指示を受けた。以後はマージしない。"
-  local p waited=0 left
-  for p in ${pids:-}; do kill -TERM "$p" 2>/dev/null; done
-  for p in ${pids:-}; do stop_descendants "$p" keep-git; done
+  local p waited=0 left all="${pids:-} $MERGER_PID"
+  for p in $all; do kill -TERM "$p" 2>/dev/null; done
+  for p in $all; do stop_descendants "$p" keep-git; done
   while :; do
     left=""
-    for p in ${pids:-}; do kill -0 "$p" 2>/dev/null && left="$left $p"; done
+    for p in $all; do kill -0 "$p" 2>/dev/null && left="$left $p"; done
     [ -z "$left" ] && break
     if [ "$waited" -ge "$STOP_GRACE" ]; then
       for p in $left; do stop_descendants "$p"; kill -KILL "$p" 2>/dev/null; done
@@ -953,6 +1019,7 @@ on_main_stop() {
     sleep 1; waited=$((waited+1))
   done
   : > "$WORKERS_FILE"
+  note_unmerged
   write_summary
   echo "停止した。サマリ: $SUMMARY"
   exit 143
@@ -987,6 +1054,11 @@ write_summary() {
       fi
       w=$((w+1))
     done
+    if [ -s "$LOG_DIR/summary-merge.md" ]; then
+      echo "## マージ"
+      cat "$LOG_DIR/summary-merge.md"
+      echo ""
+    fi
     if [ -s "$SYS_NOTES" ]; then
       echo "## システム"
       cat "$SYS_NOTES"
@@ -1045,10 +1117,14 @@ run_editmode_on_main() {
 pids=""
 trap on_main_stop TERM INT HUP
 w=0; while [ "$w" -lt "$ISSUE_WORKERS" ]; do : > "$LOG_DIR/summary-w$w.md"; w=$((w+1)); done
+mkdir -p "$MERGE_Q"; : > "$LOG_DIR/summary-merge.md"
+run_merger &
+MERGER_PID=$!
+echo "$MERGER_PID" > "$WORKERS_FILE"
 round=1
 while :; do
   [ -f "$REPO_DIR/out/overnight/STOP" ] && { rm -f "$REPO_DIR/out/overnight/STOP"; SKIP_EDITMODE=1; NOTE_TARGET="$SYS_NOTES"; note "- 🛑 STOP ファイル検出。終了。"; break; }
-  [ -f "$HALT" ] && { NOTE_TARGET="$SYS_NOTES"; note "- 🛑 HALT（赤 main 検出）。終了。"; break; }
+  [ -f "$HALT" ] && { NOTE_TARGET="$SYS_NOTES"; note "- 🛑 HALT（main が赤、またはマージ係の停止）。終了。"; break; }
   # 上限に達したら再取得しない。上限で着手しなかった issue は processed に入らないので、
   # 次の再取得で毎回「新着」に見え、何もしないラウンドを延々と回していた（2026-11-24 の夜に約2,100周）。
   if [ "$MAX_ISSUES" -gt 0 ] && [ "$(count_now)" -ge "$MAX_ISSUES" ]; then
@@ -1084,9 +1160,9 @@ while :; do
     pids="$pids $!"
     w=$((w+1))
   done
-  echo "$pids" > "$WORKERS_FILE"
+  echo "$pids $MERGER_PID" > "$WORKERS_FILE"
   for p in $pids; do wait "$p"; done
-  pids=""; : > "$WORKERS_FILE"
+  pids=""; echo "$MERGER_PID" > "$WORKERS_FILE"
 
   # 保険: 1件も着手しないラウンドは、同じ割当で回し直しても進まない（上限・STOP 以外の理由でも空回りさせない）。
   if [ "$(count_now)" -eq "$round_start_count" ]; then
@@ -1095,6 +1171,12 @@ while :; do
 
   round=$((round + 1))
 done
+
+# 列に残っている分のマージが終わるのを待つ（STOP で止めたときも、合格した分はマージしてから終わる）
+touch "$MERGE_Q/END"
+wait "$MERGER_PID"
+MERGER_PID=""; : > "$WORKERS_FILE"
+NOTE_TARGET="$SYS_NOTES"; note_unmerged
 
 run_editmode_on_main
 write_summary
