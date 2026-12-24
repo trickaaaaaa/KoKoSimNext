@@ -15,7 +15,7 @@ public static class RegionalPlayoff
     /// <summary>抽選ストリームの分岐ID（'PLYD'）。</summary>
     public const ulong DrawStreamId = TournamentForkKeys.RegionalPlayoffDraw;
     /// <summary>試合ストリームの分岐IDの基点（'PLYM'）。組の添字を足して使う。</summary>
-    public const ulong MatchStreamId = 0x50_4C_59_4DUL;
+    public const ulong MatchStreamId = TournamentForkKeys.RegionalPlayoffMatch;
 
     /// <summary>県大会の順位から「直接進む校」と「決定戦の候補」を分ける（県の並びは呼び出し側の順）。</summary>
     public static (List<School> Direct, List<School> Candidates) Split(

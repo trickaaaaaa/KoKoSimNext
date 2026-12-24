@@ -34,7 +34,7 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver, IReplayD
     /// 球場抽選の専用ストリームid（設計書13）。自校の試合（Shell の PlayerMatchResolver）と同じ値＝
     /// 同じ流儀で引く。Fork は親状態を進めないので、本編の乱数列（<c>rng.Fork(2)</c>）は変わらない。
     /// </summary>
-    private const ulong StadiumStreamId = 13;
+    private const ulong StadiumStreamId = TournamentForkKeys.StadiumDraw;
 
     /// <param name="onMatch">
     /// 解決した各裏試合の (先攻校ID, 後攻校ID, 結果) を受け取る任意コールバック（記録の解像度2層, Q15未決2）。
