@@ -47,8 +47,12 @@ namespace KokoSim.EditorTests
             Assert.AreEqual((wins, losses), Shown(), "大会の後に二重に数えない");
         }
 
+        /// <summary>
+        /// 残りブラケットの消化中に（裏スレッドの）DismissResult とメインの畳み込みが重なっても、
+        /// 歴代大会結果は1行・通算は1回ぶんだけで、DismissResult が戻った時点で畳み込みは済んでいる（issue #2562）。
+        /// </summary>
         [Test]
-        public void FlushPendingBracketFold_FoldsOnlyOnce_WhenCalledRepeatedlyOrConcurrently()
+        public void DismissResult_DuringBracketFinish_FoldsExactlyOnceBeforeReturning()
         {
             var field = new List<School> { NationService.ManagerSchool() };
             field.AddRange(NationService.Nation.Schools.Where(sc => sc.Id != NationService.ManagerSchoolId).Take(7));
@@ -58,17 +62,21 @@ namespace KokoSim.EditorTests
                     new TournamentSchedule(), "テスト大会"), field);
             var guard = 0;
             while (s.Runner != null && guard++ < 20) s.PlayMatch();
+            var historyBefore = s.History.Count;
 
-            BracketFinishSim.EnsureCompleted();
-            // 裏スレッド（DismissResult）とメインスレッド（完了通知）が同時に来ても1回だけ畳む（issue #2562）。
-            System.Threading.Tasks.Parallel.For(0, 8, _ => s.FlushPendingBracketFold());
-            s.FlushPendingBracketFold();
-            Assert.IsFalse(s.BracketFoldPending);
+            // 消化中（またはキューに積まれたまま）の状態で、裏スレッドの DismissResult とメインの畳み込みを重ねる。
+            var dismiss = System.Threading.Tasks.Task.Run(() => HomeState.Current.DismissResult());
+            for (var i = 0; i < 50 && !dismiss.IsCompleted; i++) s.FlushPendingBracketFold();
+            Assert.IsTrue(dismiss.Wait(60000), "DismissResult が終わらない");
+            Assert.IsFalse(s.BracketFoldPending, "DismissResult の後に畳み込みが残っている");
+
+            Assert.AreEqual(historyBefore + 1, s.History.Count, "歴代大会結果が1行ではない");
             var once = s.Records.For(NationService.ManagerSchoolId);
             var (w, l) = (once.OfficialWins, once.OfficialLosses);
             s.FlushPendingBracketFold();
             var again = s.Records.For(NationService.ManagerSchoolId);
             Assert.AreEqual((w, l), (again.OfficialWins, again.OfficialLosses), "畳み込みは1回だけ");
+            Assert.AreEqual(historyBefore + 1, s.History.Count);
         }
 
         private static (int, int) Shown()
