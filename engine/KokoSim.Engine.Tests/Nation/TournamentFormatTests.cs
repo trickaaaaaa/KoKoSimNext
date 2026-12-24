@@ -152,7 +152,7 @@ public sealed class TournamentFormatTests
     }
 
     [Fact]
-    public void PrefEngine_Hyogo_GroupSplitWithLoserBracket_PlacesChampionFirst()
+    public void PrefEngine_Hyogo_GroupSplit_PlacesChampionFirst()
     {
         var fmt = KokoSim.Config.PrefFormatLoader.LoadFromFile(DataFile("pref-formats/hyogo.yaml"));
         var teams = Schools(60, districtMod: 5); // 5地区
@@ -160,6 +160,17 @@ public sealed class TournamentFormatTests
         var r = PrefTournamentEngine.Run(fmt, teams, Coeff, new Xoshiro256Random(7), recommended);
         Assert.Equal(r.Champion, r.FinalPlacement[0]);
         Assert.Equal(r.FinalPlacement.Count, r.FinalPlacement.Select(s => s.Id).Distinct().Count());
+    }
+
+    [Fact]
+    public void PrefEngine_Hyogo_PrefecturalStageHas40QualifiersPlusRecommended()
+    {
+        var fmt = KokoSim.Config.PrefFormatLoader.LoadFromFile(DataFile("pref-formats/hyogo.yaml"));
+        var teams = Schools(60, districtMod: 5);
+        var advancers = GroupSplit.Run(teams, fmt.Stages[0], Coeff, new Xoshiro256Random(7), s => s.DistrictId);
+        Assert.Equal(40, advancers.Count); // 5地区×8（敗者復活で増えない・#2550）
+        Assert.Equal(41, advancers.Count + 1); // ＋推薦1＝県大会 entries
+        Assert.Equal(41, fmt.Stages[1].Entries);
     }
 
     // ===== 地区大会の枠配分（regional-tournaments.yaml） =====
@@ -277,7 +288,9 @@ public sealed class TournamentFormatTests
         Assert.Equal(StageType.RoundRobin, kanagawa.Stages[0].Child!.Type);
 
         var hyogo = KokoSim.Config.PrefFormatLoader.LoadFromFile(DataFile("pref-formats/hyogo.yaml"));
-        Assert.True(hyogo.Stages[0].LoserBracket!.Enabled);
+        Assert.Null(hyogo.Stages[0].LoserBracket); // 敗者復活なし＝県大会は40校＋推薦1（#2550）
+        Assert.Equal(41, hyogo.Stages[1].Entries);
+        Assert.Equal(8, hyogo.Stages[0].AdvancePerGroup);
         Assert.Equal(5, hyogo.Stages[0].Groups);
     }
 }
