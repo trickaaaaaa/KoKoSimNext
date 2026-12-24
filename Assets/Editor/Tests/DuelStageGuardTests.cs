@@ -1059,16 +1059,17 @@ namespace KokoSim.EditorTests
             };
             var gr = gait(false);
             var gl = gait(true);
-            int measured = 0;
+            int settled = 0;
             for (int i = 0; i < gr.Count; i++)
             {
-                if (gr[i] < 0f || gl[i] < 0f) continue;
-                measured++;
-                // 向きは回転の速さ制限で追うので、曲がり始めの数コマは両者とも大きい＝上限は緩く、左右の差を厳しく見る
-                Assert.That(gl[i], Is.EqualTo(gr[i]).Within(1.0f),
-                    $"t={i * step:F2}s 左投げの足の運びの向きのずれが右投げと違う（右={gr[i]:F1}°・左={gl[i]:F1}°）");
+                // 曲がり始めは向きが回転の速さ制限で追う途中＋左右の表で段が違う＝比べない。右投げが進行方向に合った（5°未満）
+                // コマで、左投げも合っていること（鏡映の符号を掛け忘れると左投げだけ MoveDirDeg の約2倍ずれる）
+                if (gr[i] < 0f || gr[i] >= 5f) continue;
+                settled++;
+                Assert.That(gl[i], Is.InRange(0f, 5f),
+                    $"t={i * step:F2}s 左投げの足の運びが進行方向からずれている（右={gr[i]:F1}°・左={gl[i]:F1}°）");
             }
-            Assert.That(measured, Is.GreaterThan(30), "前提: 走っている間の実測が取れている");
+            Assert.That(settled, Is.GreaterThan(30), "前提: 右投げが進行方向に合って走るコマが十分ある");
 
             var right = run(false);
             var lefty = run(true);
