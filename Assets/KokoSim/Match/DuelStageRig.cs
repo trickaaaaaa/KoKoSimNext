@@ -5695,7 +5695,7 @@ namespace KokoSim.Unity.Match
                 // 捕手は捕球ポーズで据え置いた後にここへ来る＝止めた姿勢と待機（構え）の頭が
                 // 離れているので、ハードカットだと跳ぶ。構え直しもクロスフェードで作る
                 if ((a == _batter && a.IdleClip == _batterOwnIdle) || a == _catcher)
-                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, CrossfadeSeconds, 0f, null, -1f);
+                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, CrossfadeSeconds, 0f, null, stoppedAt);
                 else
                     SetActorClip(a, a.IdleClip, 0f, a.IdleEndAt);   // 一発物（結果分岐）→待機ループへ復帰
                 return;
