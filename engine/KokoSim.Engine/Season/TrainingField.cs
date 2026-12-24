@@ -32,6 +32,19 @@ public static class TrainingFields
         => !p.IsRetired && calendar.CanTrain(p.Grade, week) && p.Injury == InjurySeverity.None;
 
     /// <summary>
+    /// 練習を回す<b>前</b>に、その週に練習できる選手を控える（issue #2530）。1週の流れは「練習→怪我の発生・回復→成長イベント」なので、
+    /// 成長イベントの時点で <see cref="CanTrainThisWeek"/> を読むと、発症した週は外れ・回復した週は入る（1週ずれる）。
+    /// 成長イベントの分野判定はこの控えを使う。
+    /// </summary>
+    public static HashSet<DevelopingPlayer> SnapshotTrainable(
+        IEnumerable<DevelopingPlayer> roster, SeasonCalendar calendar, int week)
+    {
+        var set = new HashSet<DevelopingPlayer>();
+        foreach (var p in roster) if (CanTrainThisWeek(p, calendar, week)) set.Add(p);
+        return set;
+    }
+
+    /// <summary>
     /// メニューの分野。休養は分野を持たないので <c>null</c>。
     /// メニューを追加したらここにも足すこと（<c>TrainingEquipmentTests</c> が取りこぼしを検出する）。
     /// </summary>

@@ -54,4 +54,41 @@ public sealed class InjuredNoGrowthEventTests
         p.Injury = InjurySeverity.None;
         Assert.NotEmpty(GrowthEventModel.Week(new[] { p }, rng, AllOn(), Fields));
     }
+
+    /// <summary>レビュー指摘: 練習→怪我の週次処理→成長イベントの流れで、残り1週の怪我は回復した週も起きない（1週ずれない）。</summary>
+    [Fact]
+    public void LastInjuredWeek_RecoversThatWeek_ButStillNoGrowthEvent()
+    {
+        var cal = new SeasonCalendar();
+        var p = Pitcher();
+        p.Injury = InjurySeverity.Minor;
+        p.InjuryWeeksRemaining = 1;
+        var rng = new Xoshiro256Random(7);
+
+        var trainable = TrainingFields.SnapshotTrainable(new[] { p }, cal, 5);   // 練習の時点＝怪我中
+        InjuryModel.WeeklyRecover(p, new InjuryCoefficients());                   // 週次処理で完治
+        Assert.Equal(InjurySeverity.None, p.Injury);
+
+        System.Collections.Generic.IReadOnlyCollection<TrainingField> Fields(DevelopingPlayer q) =>
+            trainable.Contains(q) ? new[] { TrainingField.Pitching } : System.Array.Empty<TrainingField>();
+        Assert.Empty(GrowthEventModel.Week(new[] { p }, rng, AllOn(), Fields));
+
+        // 翌週は健康で練習できるので起きる。
+        var next = TrainingFields.SnapshotTrainable(new[] { p }, cal, 6);
+        Assert.NotEmpty(GrowthEventModel.Week(new[] { p }, rng, AllOn(),
+            q => next.Contains(q) ? new[] { TrainingField.Pitching } : System.Array.Empty<TrainingField>()));
+    }
+
+    /// <summary>練習した週に発症しても、その週の成長イベントは受ける（外れない）。</summary>
+    [Fact]
+    public void OnsetThisWeek_AfterPracticing_StillRollsGrowthEvent()
+    {
+        var cal = new SeasonCalendar();
+        var p = Pitcher();
+        var rng = new Xoshiro256Random(7);
+        var trainable = TrainingFields.SnapshotTrainable(new[] { p }, cal, 5);
+        p.Injury = InjurySeverity.Moderate;   // 練習のあと発症
+        Assert.NotEmpty(GrowthEventModel.Week(new[] { p }, rng, AllOn(),
+            q => trainable.Contains(q) ? new[] { TrainingField.Pitching } : System.Array.Empty<TrainingField>()));
+    }
 }

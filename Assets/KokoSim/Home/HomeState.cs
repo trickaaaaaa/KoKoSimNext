@@ -431,12 +431,14 @@ namespace KokoSim.Unity.Home
         /// <para>効果の適用は engine が済ませる。ここは提示だけ＝<b>数値は係数と実測から作る</b>
         /// （スランプ週数は適用後の <see cref="DevelopingPlayer.SlumpWeeks"/> をそのまま読む）。</para>
         /// </summary>
+        private HashSet<DevelopingPlayer> _trainableAtPractice = new HashSet<DevelopingPlayer>();
+
         private void RunGrowthWeek()
         {
             var rng = _rng.Fork(WeeklyStream(GrowthStream));
             var week = KokoSim.Unity.Shell.GameClock.Week;
             var notices = GrowthEventModel.Week(
-                Roster, rng, _growth, p => KokoSim.Unity.Shell.TrainingWeek.TrainedFields(p, week),
+                Roster, rng, _growth, p => KokoSim.Unity.Shell.TrainingWeek.TrainedFields(p, week, _trainableAtPractice.Contains(p)),
                 p => KokoSim.Unity.Shell.TrainingWeek.RestShare(p, week));
             if (notices.Count == 0) return;
 
@@ -821,6 +823,8 @@ namespace KokoSim.Unity.Home
         private void RunPracticeWeek(double extraMult)
         {
             var week = KokoSim.Unity.Shell.GameClock.Week;
+            // 練習の時点で練習できた選手を控える（成長イベントはこれを見る＝怪我の週次処理より前・issue #2530）。
+            _trainableAtPractice = KokoSim.Unity.Shell.TrainingWeek.SnapshotTrainable(Roster, week);
             var newItems = new List<FeedItem>();
             // チーム状態（結束）の効き先④（issue #1601）: 週1回だけ求め、全部員へ同じ倍率を掛ける（自校だけ）。
             var cohesionMult = KokoSim.Unity.Shell.ChemistryDisplay.CurrentTrainingMultiplier();
