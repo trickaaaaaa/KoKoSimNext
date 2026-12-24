@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Nation.Roster;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Saves;
@@ -42,6 +43,32 @@ public sealed class RosterBlobSavesTests
         Assert.Contains(back.SelectMany(r => r.Players), p => p.Snapshot.Pitching.Repertoire is { Count: > 0 });
         // 隠し能力は投手能力の写しにも同じものが入る（Player.WithHidden と同じ）。
         Assert.All(back.SelectMany(r => r.Players), p => Assert.Equal(p.Snapshot.Hidden, p.Snapshot.Pitching.Hidden));
+    }
+
+    /// <summary>球質タイプの上乗せを当てた割合（#2535）が、詰めたバイト列と今までの JSON の両方で往復する。落ちると全量差し引きになる。</summary>
+    [Fact]
+    public void PitcherArchetypeWeight_SurvivesBothFormats()
+    {
+        var rosters = Rosters(2);
+        var src = rosters[0].Players[0];
+        var snap = src.Snapshot with
+        {
+            Pitching = src.Snapshot.Pitching with { Archetype = PitcherArchetype.Flamethrower, ArchetypeWeight = 0.6 },
+        };
+        var aps = new int[Enum.GetValues(typeof(FieldPosition)).Length];
+        for (var i = 0; i < aps.Length; i++) aps[i] = src.Aptitudes[i];
+        var typed = new AiPlayer(src.Id, src.EnrollmentYearIndex, aps, src.Phenom, src.Grade, snap);
+        var players = rosters[0].Players.ToList();
+        players[0] = typed;
+        var swapped = new List<AiSchoolRoster> { new(rosters[0].SchoolId, players, rosters[0].NextPlayerId) };
+
+        var viaBlob = RosterBlobSaves.FromJson(JsonValue.Parse(RosterBlobSaves.ToJson(swapped).ToString()).AsObject());
+        Assert.Equal(PitcherArchetype.Flamethrower, viaBlob[0].Players[0].Snapshot.Pitching.Archetype);
+        Assert.Equal(0.6, viaBlob[0].Players[0].Snapshot.Pitching.ArchetypeWeight, 1e-9);
+
+        var viaJson = AiRosterSaves.SchoolRosterFromJson(JsonValue.Parse(AiRosterSaves.SchoolRosterToJson(swapped[0]).ToString()).AsObject());
+        Assert.Equal(PitcherArchetype.Flamethrower, viaJson.Players[0].Snapshot.Pitching.Archetype);
+        Assert.Equal(0.6, viaJson.Players[0].Snapshot.Pitching.ArchetypeWeight, 1e-9);
     }
 
     [Fact]

@@ -112,7 +112,7 @@ public sealed record PitcherAttributes
 
     /// <summary>
     /// 型の上乗せを当てた割合（0〜1・issue #2535）。自校の選手は生成時に投手らしさ wRole で薄めて当てているので、
-    /// 地力へ戻すときも同じ割合で差し引く。相手校は全量（1）。セーブには載せない（自校は育成側の値から毎回写す）。
+    /// 地力へ戻すときも同じ割合で差し引く。相手校は全量（1）。AI 校・全国ロスター・再生データのセーブには型と一緒に載せる（無ければ1＝全量）。
     /// </summary>
     public double ArchetypeWeight { get; init; } = 1.0;
 

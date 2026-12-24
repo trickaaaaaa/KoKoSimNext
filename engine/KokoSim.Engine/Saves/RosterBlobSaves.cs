@@ -38,7 +38,7 @@ internal static class RosterBlobSaves
         "skillsVisible", "skillsHidden",
         "batterArchetype", "batterArchetypeFocus", "batterArchetypeIntensity",
         "cond", "condVal", "injury", "injuryRes",
-        "maxKmh", "control", "stamina", "pitchRank", "style", "pitcherArchetype", "repertoire",
+        "maxKmh", "control", "stamina", "pitchRank", "style", "pitcherArchetype", "pitcherArchetypeWeight", "repertoire",
         "quirkTilt", "quirkHeight", "quirkSide", "quirkExtension",
         "hidden",
     };
@@ -67,7 +67,7 @@ internal static class RosterBlobSaves
             cond = Of(nameof(cond)), condVal = Of(nameof(condVal)), injury = Of(nameof(injury)), injuryRes = Of(nameof(injuryRes)),
             maxKmh = Of(nameof(maxKmh)), control = Of(nameof(control)), stamina = Of(nameof(stamina)),
             pitchRank = Of(nameof(pitchRank)), style = Of(nameof(style)), pitcherArchetype = Of(nameof(pitcherArchetype)),
-            repertoire = Of(nameof(repertoire)), quirkTilt = Of(nameof(quirkTilt)), quirkHeight = Of(nameof(quirkHeight)),
+            pitcherArchetypeWeight = Of(nameof(pitcherArchetypeWeight)), repertoire = Of(nameof(repertoire)), quirkTilt = Of(nameof(quirkTilt)), quirkHeight = Of(nameof(quirkHeight)),
             quirkSide = Of(nameof(quirkSide)), quirkExtension = Of(nameof(quirkExtension)), hidden = Of(nameof(hidden));
 #pragma warning restore IDE1006
     }
@@ -143,6 +143,7 @@ internal static class RosterBlobSaves
         w.Int(pi.PitchRank);
         w.String(pi.Style.ToString());
         w.String(pi.Archetype?.ToString());
+        w.Double(pi.ArchetypeWeight);
         if (pi.Repertoire is { } rep)
         {
             w.List(rep.Count);
@@ -275,6 +276,7 @@ internal static class RosterBlobSaves
                 PitchRank = v[Ix.pitchRank].AsInt(dp.PitchRank),
                 Style = EnumNames<ThrowingStyle>.Read(v[Ix.style].AsString()),
                 Archetype = EnumNames<PitcherArchetype>.ReadNullable(v[Ix.pitcherArchetype].AsString()),
+                ArchetypeWeight = v[Ix.pitcherArchetypeWeight].AsDouble(1.0),
                 Repertoire = Repertoire(v[Ix.repertoire]),
                 // 無い（古い形）は0で読み、SaveCodec が読み込み後に DeliveryQuirkSaveMigration で埋める（JSON の形と同じ）。
                 SpinTiltQuirkDeg = v[Ix.quirkTilt].AsInt(0) / QuirkDegScale,
