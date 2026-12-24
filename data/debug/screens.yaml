@@ -422,8 +422,11 @@ screens:
       - new_game: {seed: 1, prefecture: 22, school: 桜丘, district: 0}
       - boost_roster: {level: 95, cap: 99}
       - advance_to_kind: Autumn
-      - click: ev-skip
       - wait: 10
+      - click: ev-novel
+      - wait: 3
+      - click: ev-novel
+      - wait: 5
       - click: nav-tournament
       - wait: 30
       - read: =ScreenRouter.Instance.CurrentScreen
@@ -432,8 +435,11 @@ screens:
       - advance_to_kind: Regional
       - read: =GameSession.Current.Title
       - read: =GameSession.Current.Field.Count
-      - click: ev-skip
       - wait: 10
+      - click: ev-novel
+      - wait: 3
+      - click: ev-novel
+      - wait: 5
       - click: nav-tournament
       - wait: 30
       - read: =ScreenRouter.Instance.CurrentScreen
