@@ -18,14 +18,13 @@ using UnityEngine.UIElements;
 namespace KokoSim.Unity.Match
 {
     /// <summary>
-    /// 試合ライブ進行（設計書06 §3.4 詳細モード＋設計書09 采配）。実試合を「打席単位で解決→再生→采配窓→次」
-    /// で進める。エンジンは <see cref="MatchProgression"/>（GameEngine.Steps を1打席ずつ引く）で駆動し、
-    /// 各打席のタイムラインを <see cref="Match2DPlaybackElement"/> で再生する。描画部品は再利用するが、
+    /// 試合ライブ進行（設計書06 §3.4 詳細モード＋設計書09 采配＋設計書15 1球単位の進行）。実試合を「1球ずつ解決→再生→
+    /// 采配窓→次」で進める。エンジンは <see cref="MatchProgression"/>（GameEngine.Steps を1球ずつ引く）で駆動し、
+    /// 打席のタイムラインを <see cref="Match2DPlaybackElement"/> で再生する。描画部品は再利用するが、
     /// 7サンプルの再生ハーネス（MatchDetailController/PlaybackSamples）には干渉しない。
     ///
-    /// 采配窓は「次の打席へ（采配なし）」＋「選手交代」（代打・代走・投手交代・守備交代・DH解除を
-    /// <see cref="MatchSubstitutionPanel"/> のモーダルで出し分け）＋「スキップ（委任）」（残りを委任AIへ）。
-    /// サイン・伝令の本UIは設計書09準拠の別タスク。
+    /// 采配窓は「采配の札」（サイン・打撃姿勢・守備のサイン・伝令など）＋「選手交代」（代打・代走・投手交代・守備交代・
+    /// DH解除を <see cref="MatchSubstitutionPanel"/> のモーダルで出し分け）＋「スキップ（委任）」（残りを委任AIへ）。
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public sealed class MatchLiveController : MonoBehaviour
@@ -1158,14 +1157,14 @@ namespace KokoSim.Unity.Match
             _prog = new MatchProgression(away, home, ctx, seed);
         }
 
-        // 列見出し（左=自校 / 右=相手校）。監督が先攻(away)か後攻(home)かで名前を割り当て、
-        // 校名の横のチップに先攻/後攻を書く（issue #1193）。
         /// <summary>
         /// 列見出しの校名が長い（<see cref="KokoSim.Engine.Nation.SchoolNames.LongNameLength"/> 字以上）なら小さい字で出す（issue #2348）。
         /// 21px・字間0.08em では9字目から欄（約200px）を越えて切れる。
         /// </summary>
         private static bool IsLongTitle(string name) => KokoSim.Engine.Nation.SchoolNames.IsLong(name);
 
+        // 列見出し（左=自校 / 右=相手校）。監督が先攻(away)か後攻(home)かで名前を割り当て、
+        // 校名の横のチップに先攻/後攻を書く（issue #1193）。
         private void SetColumnTitles()
         {
             var own = _managerIsAway ? _awayDisp : _homeDisp;
@@ -3182,18 +3181,18 @@ namespace KokoSim.Unity.Match
         private bool IsTerminalPitch(int index) => _paConfirmed && index == _paQueue.Count - 1;
 
         /// <summary>
+        /// 対決ビューの打者の足上げの見込み（到達時間）を分ける投手の鍵＝いまの対戦投手の選手ID（issue #2246）。
+        /// 不明は −1（全員共通の履歴）。表示専用。
+        /// </summary>
+        private int DuelTimingPitcherKey() => _atBat?.PitcherSourceId ?? _current?.PitcherSourceId ?? -1;
+
+        /// <summary>
         /// 1球のコース・弾道を対決ビューへ渡す形に写す（issue #332）。実データが揃っていない球は null
         /// ＝合成列に架空のコースを主張させない（<c>PitchSequenceSynthesizer</c> の契約）。
         /// 弾道は <c>CaptureTimelines</c> の試合だけ載るので、無い場合はコースだけ使い飛翔時間は既定へ落とす。
         /// 狙い位置（issue #396）は実着弾位置と同じ球にしか載らない（同じ <c>PitchRecord</c> 由来で必ず対）
         /// ため、欠けていた場合だけ実着弾位置へ落とす（=旧挙動と同じ「狙い＝実着弾」の縮退）。
         /// </summary>
-        /// <summary>
-        /// 対決ビューの打者の足上げの見込み（到達時間）を分ける投手の鍵＝いまの対戦投手の選手ID（issue #2246）。
-        /// 不明は −1（全員共通の履歴）。表示専用。
-        /// </summary>
-        private int DuelTimingPitcherKey() => _atBat?.PitcherSourceId ?? _current?.PitcherSourceId ?? -1;
-
         private static DuelPitchFlight? FlightOf(KokoSim.Engine.Match.Timeline.Playback.PitchToken pt)
         {
             if (pt.LocationX is not { } x || pt.LocationY is not { } y) return null;

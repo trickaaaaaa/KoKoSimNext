@@ -15,7 +15,7 @@ namespace KokoSim.Engine.Match.Game;
 /// </summary>
 public sealed record GameSaveState(ulong Seed, int ConfirmedPlateAppearances)
 {
-    // 将来: 適用した采配決定列（代打/代走/サイン/伝令）をここに持たせ、再生時に同じ打席で適用する。
+    /// <summary>適用した采配決定列（代打/代走/サイン/伝令）。再生時に同じ打席・同じ球で適用する。</summary>
     public IReadOnlyList<GameDecision> Decisions { get; init; } = System.Array.Empty<GameDecision>();
 
     /// <summary>

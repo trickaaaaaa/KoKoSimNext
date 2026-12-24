@@ -33,8 +33,8 @@ public readonly record struct HandleBobble(HandleBobbleKind Kind, FieldPosition 
 /// （内野安打の大半）は「捕ったまま突っ立っている＝怠慢」に見えていた（2026-11-03 監督報告）。</para>
 ///
 /// <para>捕球時刻・投げ始め・送球の到達は1つも動かさない。保持の長さで握り直しを出し、
-/// お手玉は engine が「お手玉の失策」（<c>FieldingErrorKind.Bobble</c>）と記録した打席だけに出す
-/// （2026-11-03: お手玉の絵で内野安打＝記録と絵の矛盾、を解消。それまでは保持2秒超で一律お手玉だった）。</para>
+/// お手玉は engine が「お手玉の失策」（<c>FieldingErrorKind.Bobble</c>）と記録した打席と、お手玉しても打者が一塁アウトの打席だけに出す
+/// （2026-11-03: お手玉の絵で内野安打＝記録と絵の矛盾、を解消。それまでは保持2秒超で一律お手玉だった。お手玉＋アウトは矛盾しない・#815）。</para>
 /// </summary>
 public static class HandleBobblePlanner
 {

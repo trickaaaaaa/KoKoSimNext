@@ -8,8 +8,8 @@ namespace KokoSim.Engine.Match.Game;
 
 /// <summary>
 /// チームの結束の係数（設計書23 §3・issue #934。YAML駆動 data/coefficients.yaml cohesion:）。
-/// 結束 U（0〜100・50がふつう）＝顔ぶれの土台 U0 ＋出来事による上下 ΔU。効き先は精神面だけ
-/// （動揺の起きにくさ・伝令の効き）で、能力そのものには効かせない。U=50 で効き先はすべて恒等。
+/// 結束 U（0〜100・50がふつう）＝顔ぶれの土台 U0 ＋出来事による上下 ΔU。効き先は設計書23 §3.4 の表のとおり
+/// （動揺・伝令・失策の連鎖・練習の伸び・イベントの起きやすさ・士気）で、能力そのものには効かせない。U=50 で効き先はすべて恒等。
 /// </summary>
 public sealed record CohesionCoefficients
 {
@@ -150,7 +150,7 @@ public sealed record CohesionCoefficients
 
 /// <summary>
 /// チームの結束（設計書23 §3）。純関数・乱数不使用。「チームの勢い」（#863・試合の結果で上がる）とは別物で、
-/// 結束は人の顔ぶれと出来事で決まる＝二重に効かせない（勢いは打撃・制球の倍率、結束は動揺と伝令だけ）。
+/// 結束は人の顔ぶれと出来事で決まる＝二重に効かせない（勢いは打撃・制球の倍率、結束の効き先は設計書23 §3.4）。
 /// </summary>
 public static class Cohesion
 {
@@ -261,7 +261,7 @@ public static class Cohesion
 
     // ===== ΔU（自校だけ。AI校は常に0＝Q40） =====
 
-    /// <summary>週ごとの減衰（10%ずつ0へ戻す）。</summary>
+    /// <summary>週ごとの減衰（<see cref="CohesionCoefficients.WeeklyDecay"/> の割合ずつ0へ戻す）。</summary>
     public static double DecayWeek(double delta, CohesionCoefficients c) => delta * (1.0 - c.WeeklyDecay);
 
     /// <summary>合宿（夏＝通常／冬＝強化）。</summary>
@@ -282,7 +282,7 @@ public static class Cohesion
     public static double AfterEvent(double delta, double eventDelta) => delta + eventDelta;
 
     /// <summary>
-    /// 1週ぶん進める（自校の週送りが呼ぶ単一の入口）: まず 10% 戻し、合宿の週なら上乗せする
+    /// 1週ぶん進める（自校の週送りが呼ぶ単一の入口）: まず <see cref="CohesionCoefficients.WeeklyDecay"/> ぶん戻し、合宿の週なら上乗せする
     /// （夏合宿＝通常・冬合宿＝強化。週は <see cref="Season.SeasonCalendar"/> の合宿週）。
     /// </summary>
     public static double AdvanceWeek(double delta, int week, Season.SeasonCalendar calendar, CohesionCoefficients c)

@@ -506,14 +506,6 @@ public static class PlaybackEvaluator
     }
 
     /// <summary>
-    /// 時刻 t で表示すべき判定（Issue #59 の判定オーバーレイ、Issue #328②で「フェア」を追加）。
-    /// 確定時刻 T が <c>[t - holdSeconds, t]</c> に入る判定のうち直近（最大 T）を返す。判定が無ければ null。
-    /// 判定イベント列（<see cref="PlaybackPlay.Judgements"/>）が単一ソース（Issue #260。
-    /// 走者レッグの終端に紐づけない＝フライの捕球アウトは捕球の瞬間に出せる）。
-    /// アウトは常時、セーフは <see cref="PlaybackJudgement.CloseCall"/>（際どい判定）だけを対象にする
-    /// ＝出し分けは既にデータ側でゲート済み。描画専用の純関数で、判定/帯には一切関与しない。
-    /// </summary>
-    /// <summary>
     /// エラーの「！」マーク・寄りカメラの遅れ[s]（<see cref="JudgementEvent.ErrorMarkDelaySeconds"/> の写し口）。
     /// 3D側（DuelStageRig.PlanErrorMark）がここを参照する。テロップの表示時刻は <see cref="DisplayTime"/>。
     /// </summary>
@@ -595,7 +587,12 @@ public static class PlaybackEvaluator
     }
 
     /// <summary>
-    /// 時刻 t に表示すべき判定（Issue #59）。<paramref name="holdSeconds"/> は表示保持[s]。
+    /// 時刻 t で表示すべき判定（Issue #59 の判定オーバーレイ、Issue #328②で「フェア」を追加）。<paramref name="holdSeconds"/> は表示保持[s]。
+    /// 確定時刻 T が <c>[t - holdSeconds, t]</c> に入る判定のうち直近（最大 T）を返す。判定が無ければ null。
+    /// 判定イベント列（<see cref="PlaybackPlay.Judgements"/>）が単一ソース（Issue #260。
+    /// 走者レッグの終端に紐づけない＝フライの捕球アウトは捕球の瞬間に出せる）。
+    /// アウトは常時、セーフは <see cref="PlaybackJudgement.CloseCall"/>（際どい判定）だけを対象にする
+    /// ＝出し分けは既にデータ側でゲート済み。描画専用の純関数で、判定/帯には一切関与しない。
     /// <c>IsAdditionalOut</c>＝このアウトより<b>前に</b>別走者(別Label)のアウト判定がこのプレー内に
     /// あるか（issue double-play-throw-pace-and-second-out-call ③案F・2026-08-27監督判断）。
     /// 併殺の2つ目のアウト（常に打者）だけを見分けるための表示専用フラグ＝判定・帯には無関係。
