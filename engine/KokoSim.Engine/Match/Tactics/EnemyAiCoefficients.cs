@@ -23,7 +23,7 @@ public sealed record EnemyAiCoefficients
     public double RecklessOnMissProb { get; init; } = 0.18;
 
     // === ② ティア層: 戦術の引き出し（設計書11 §2, 0=G〜7=S） ===
-    public int SafetyBuntMinTier { get; init; } = 2;   // E: 状況に応じたセーフティ
+    public int SafetyBuntMinTier { get; init; } = 2;   // E: 状況に応じたセーフティ（AI はセーフティバントを出さない決定＝issue #1473 のため今は効かない）
     public int StealMinTier { get; init; } = 2;        // E: 状況に応じた盗塁
     public int GambleStartMinTier { get; init; } = 4;  // C: ギャンブル始動（好ジャンプ・意表）は上級の判断（G3b）
     // issue #67: 三盗は二盗より難度が高い判断のため、上位ティアのみに引き出しを絞る（単独の本盗は採用しない・#788）。
@@ -183,7 +183,7 @@ public sealed record EnemyAiCoefficients
     // === ⑥b 相手校の代打・代走 baseline（issue #1046） ===
     // StandardTacticsBrain 素の交代条件は「現実の高校野球より控えめ」で、強豪校だと候補が一人も出ない
     // （ミート上限46を全員超える）。相手校（AiTacticsBrain）だけ、全校一律で条件を現実並みに引き上げる
-    // baseline（AiTacticsBrain.ApplyAiBaseline）。校風・監督傾向はこの上にさらに掛かる。既定の
+    // baseline（AiTacticsBrain.ApplyAiBaseline）。校風・監督傾向が先に掛かり、この baseline が最後に重なる（AiTacticsBrain.ApplyAiBaseline）。既定の
     // StandardTacticsBrain・games_10k(_tactics) 帯は素のままで不変＝この baseline を通らない。
     /// <summary>代打を考え始める回を前倒し（7→6）。</summary>
     public int AiPinchHitInningEarlier { get; init; } = 1;

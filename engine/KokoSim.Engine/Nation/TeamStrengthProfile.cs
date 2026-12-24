@@ -133,7 +133,7 @@ public static class TeamStrengthProfile
 
     /// <summary>
     /// 投手総合＝球質タイプの上乗せを差し引いた地力（issue #1302）。上乗せは試合の失点が型によらず揃うよう校正してあり
-    /// 合計は揃っていない（本格 +3.1・技巧 −1.9・軟投 −3.2＝この重みでの加重）ので、差し引かないと同じ地力でも型で動く。
+    /// 合計は揃っていない（値は PitcherArchetypeCoefficients の上乗せをこの重みで加重した和）ので、差し引かないと同じ地力でも型で動く。
     /// 型の外し方は <see cref="PitcherArchetypes.StrengthSum"/> と同じ（制球だけ割合を戻す）。型なし（null）は素のまま。
     /// </summary>
     internal static double PitcherComposite(DevelopingPlayer p, TeamStrengthCoefficients c, int d = 0)

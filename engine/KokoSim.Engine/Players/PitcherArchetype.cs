@@ -83,8 +83,8 @@ public sealed record PitcherArchetypeCoefficients
     public double FlamethrowerStamina { get; init; } = 0;
     /// <summary>
     /// 剛腕のキレの上乗せ。issue #908 では +30 だったが、issue #976（本塁打の校正）で三振の多い型ほど相対的に失点が減り、
-    /// 剛腕がバランス型より強くなった（Lv68 で −0.07〜−0.21）。オーナー決定（2026-11-15）「平均すると少し弱い」に戻すため +3 へ
-    /// （実測 1200試合: 剛腕−バランス型 Lv55 +0.15・Lv68 +0.15・Lv80 +0.54。球速 +30・荒れ球はそのまま＝三振の山は残る）。
+    /// 剛腕がバランス型より強くなった（Lv68 で −0.07〜−0.21）。オーナー決定（2026-11-15）「平均すると少し弱い」に戻すため一度 +3 へ下げ、
+    /// いまの値は下の履歴のとおり（#2263）。実測の記録は当時のもの（球速・荒れ球はそのまま＝三振の山は残る）。
     /// </summary>
     public double FlamethrowerPitchRank { get; init; } = 28;   // 3→30: issue #1988 ／ 30→3: issue #2250 ／ 3→28: issue #2263（回転数の頭打ちで剛腕だけ弱くなった分を戻す）
 
@@ -139,7 +139,7 @@ public static class PitcherArchetypes
 
     /// <summary>
     /// 型の上乗せ（球速/制球/スタミナ/キレ）の合計。投手の4能力の合計からこれを差し引くと、型によらない地力の尺度になる。
-    /// 上乗せは「試合の失点が型によらず揃う」よう実測で校正した値で、合計は揃っていない（本格派 +6・技巧派 −2・軟投派 −5）。
+    /// 上乗せは「試合の失点が型によらず揃う」よう実測で校正した値で、合計は揃っていない（値は PitcherArchetypeCoefficients の各上乗せの和）。
     /// 4能力をそのまま足して投手を比べると、同じ実力でも本格派が上に来る（issue #908）。型が無い（null）投手は 0。
     /// </summary>
     public static double OffsetSum(PitcherArchetype? a, PitcherArchetypeCoefficients c)

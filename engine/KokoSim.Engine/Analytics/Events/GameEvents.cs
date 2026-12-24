@@ -18,7 +18,7 @@ namespace KokoSim.Engine.Analytics.Events;
 /// </summary>
 public readonly record struct PlayerKey(int SchoolId, int PlayerId);
 
-/// <summary>投手×球種の回転数の1行（記録だけ。画面には出さない＝設計書24 判断14）。</summary>
+/// <summary>投手×球種の回転数の1行（記録に残し、選手分析の［投球］で読ませる＝設計書24 判断14・issue #1976）。</summary>
 public readonly record struct PitchSpinLine(bool IsAway, int PlayerId, PitchType Type, double Rpm);
 
 /// <summary>

@@ -63,7 +63,7 @@ public sealed record LiveBatterSlot(
 /// <param name="HitByPitch">今日の与死球（issue #407）。表示では与四球と合算して「与四死球」として出す。</param>
 /// <param name="EarnedRuns">今日の自責点（issue #449。ライブ防御率＝通算＋本日の合算に使う）。</param>
 /// <param name="StaminaTarget">
-/// 実効目安投球数（<see cref="TeamState.EffectiveBaseStamina"/>＝連戦の消耗を反映済み）。
+/// 実効目安投球数（<see cref="TeamState.EffectiveBaseStamina"/>。連戦の消耗は開始時の疲れに移した・issue #2060）。
 /// <see cref="StaminaRemaining"/> の分母そのもので、HUD が「87 / 118球」の分母に使う
 /// ＝バーと数字が食い違わない。0以下は分母不明（表示しない）。
 /// </param>

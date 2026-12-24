@@ -7,7 +7,7 @@ namespace KokoSim.Engine.Season;
 /// 1週間の練習→能力成長（設計書02 §5.1）。
 /// Δexp = 基礎値 × 施設係数 × (1+指導力×0.005) × 性格係数 × 成長段階係数 × 合宿倍率。
 /// 必要exp(v→v+1) = LevelUpBase×LevelUpGrowth^v（既定 100×1.04^v）、才能上限で停止（練習で上限に届いた後の exp は
-/// 同じ分野の次の長所へ回す・1メニューが週の6割以上なら exp×1.2＝issue #2086・設計書02 §5.1c）。乱数を使わない決定論。
+/// 同じ分野の次の長所へ回す・1メニューが週の6割以上なら exp に TrainingCoefficients.FocusBonusMultiplier を掛ける＝issue #2086・設計書02 §5.1c）。乱数を使わない決定論。
 /// </summary>
 public static class DevelopmentModel
 {
@@ -127,7 +127,7 @@ public static class DevelopmentModel
                     ApplyExp(p, subAbility, delta, c, overflow: true);
             }
             // シート打撃（issue #2067）: 実戦形式の練習＝練習試合の出場の3割の実戦経験（MatchGrowthModel と同じ入口）。
-            // 実戦経験は施設・指導・道具の倍率を通さない（試合の出場と同じ物差しにする）。今は入る先の能力がまだ無い。
+            // 実戦経験は施設・指導・道具の倍率を通さない（試合の出場と同じ物差しにする）。入る先は積極性・緩急への強さ・変化球対応（HiddenTraitCatalog の Experience）。
             if (menu == TrainingMenu.ScrimmageBatting)
                 MatchGrowthModel.ApplyBattingExperience(p,
                     MatchGrowthModel.ScrimmageBattingAppearances(minutes, referenceWeekMinutes, c),

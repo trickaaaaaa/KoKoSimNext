@@ -5,8 +5,8 @@ namespace KokoSim.Engine.Match.Tactics;
 /// 別軸で、1校に0〜2個まで重ねて付与する（決定1: A-1）。校風が排他1種なのに対し、こちらは複数可＝
 /// 「バント大好き＋盗塁大好き」のような掛け合わせが作れる。効果量はすべて <see cref="EnemyAiCoefficients"/>
 /// （data/coefficients.yaml enemy_ai:）駆動で、采配系は <see cref="ManagerTraitEffects.ApplyTactics"/> が
-/// <see cref="TacticsCoefficients"/> に重ね、継投系は <see cref="ManagerTraitEffects.FatigueOverride"/> が
-/// チーム別 <see cref="Game.FatigueCoefficients"/> を作る（決定4: B-1）。抜擢型だけは試合前のオーダー編成に効く。
+/// <see cref="TacticsCoefficients"/> に重ね、継投系は <see cref="Game.Team.RelieveMarginFactor"/>（<see cref="ManagerTraitEffects.RelieveMarginFactor"/> が作る）が
+/// 継投しきい値の余裕を動かす（決定4: B-1）。抜擢型だけは試合前のオーダー編成に効く。
 /// </summary>
 public enum ManagerTrait
 {

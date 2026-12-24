@@ -2310,8 +2310,8 @@ public sealed class TeamState
 
     /// <summary>
     /// スロット slot の選手を控え sub に置換する共通処理（退いた選手の守備位置を継承・リエントリー禁止）。
-    /// 非DHの投手スロットへ代打した場合、投手本人は退場扱いになるため、守備再開前に必ず継投すること
-    /// （C-2 の GameEngine が強制。TryChangePitcher が投手スロットの打者を新投手で上書きする）。
+    /// 非DHの投手スロットへ代打した場合、投手本人は退場扱いになる。守備再開前に継投するか、代打がそのままマウンドへ上がる
+    /// （<see cref="TakeMoundFromPinchHitter"/>・issue #1052）。継投するときは TryChangePitcher が投手スロットの打者を新投手で上書きする。
     /// </summary>
     private bool SubstituteAtSlot(int slot, Player sub, BoxEntry kind)
     {

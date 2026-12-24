@@ -43,7 +43,7 @@ public sealed record Team
     /// </summary>
     public int? ManagerTacticalSense { get; init; }
 
-    /// <summary>主将（設計書09 §8）。在場時チーム全体のプレッシャー負補正を統率力に応じて緩和。null=不在。</summary>
+    /// <summary>主将（設計書09 §8）。在場時は統率力に応じて全員の実効能力へ常時の底上げの倍率がかかる（<see cref="TeamState.CaptainPresenceMultiplier"/>・issue #860）。null=不在。</summary>
     public Player? Captain { get; init; }
 
     /// <summary>

@@ -193,11 +193,6 @@ public static class FormModel
     }
 
     /// <summary>
-    /// 試合限りの好不調をサンプリング（§3.3b）。大半は微小（N(0,σ)を±clampに制限）、
-    /// まれにスパイク（十数試合に一度、±0.6〜1.0）→「今日はどうもおかしい/やけに走っている」。
-    /// 事前に見えない（UIには出さない）。
-    /// </summary>
-    /// <summary>
     /// 格下の上振れ（issue #2185）が起きる割合。強さの差 <paramref name="strengthGap"/>[点] が GapStart 未満で0、GapFull 以上で最大、間は直線。
     /// </summary>
     public static double UnderdogSurgeProb(double strengthGap, FormCoefficients f)
@@ -218,6 +213,11 @@ public static class FormModel
         return f.UnderdogSurgeMin + rng.NextDouble() * (f.UnderdogSurgeMax - f.UnderdogSurgeMin);
     }
 
+    /// <summary>
+    /// 試合限りの好不調をサンプリング（§3.3b）。大半は微小（N(0,σ)を±clampに制限）、
+    /// まれにスパイク（十数試合に一度、±0.6〜1.0）→「今日はどうもおかしい/やけに走っている」。
+    /// 事前に見えない（UIには出さない）。
+    /// </summary>
     public static double SampleDayForm(IRandomSource rng, FormCoefficients f, double varianceFactor = 1.0)
     {
         if (rng.NextDouble() < f.DayFormSpikeProb)

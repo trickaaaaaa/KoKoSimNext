@@ -88,7 +88,7 @@ public sealed record DefensiveTactics
     public bool IntentionalWalk { get; init; }
     /// <summary>
     /// くさい所（issue #872）。真なら、この打席は甘い球を投げずゾーンの縁（際）を突く＝四球も辞さない勝負。
-    /// 敬遠（勝負しない）と方針なし（普通に勝負）の間。<see cref="Policy"/> とは別の軸で重ねて使え、打席が終わると解除される。
+    /// 敬遠（勝負しない）と方針なし（普通に勝負）の間。<see cref="Policy"/> とは別の軸で重ねて使え、解除するまで続く構え（issue #1473）。
     /// </summary>
     public bool PitchAround { get; init; }
 

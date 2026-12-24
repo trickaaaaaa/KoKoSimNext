@@ -22,7 +22,7 @@ public sealed record PitchRecoveryCoefficients
 /// <summary>
 /// 試合間の投手回復モデル（設計書02 §1.1e・issue #41）。純関数・決定論。
 /// 「連戦（中0〜2日）でエースの実効スタミナが落ち、休養十分（中6日〜）ならフル回復」を表現する。
-/// 本流（GameEngine）への配線は別issue（帯再校正とセット）。ここでは台帳→実効目安投球数の変換だけを提供する。
+/// 本流（GameEngine）へは配線済み（issue #41）。ここでは台帳→実効目安投球数の変換だけを提供する。
 /// </summary>
 public static class PitchRecoveryModel
 {
