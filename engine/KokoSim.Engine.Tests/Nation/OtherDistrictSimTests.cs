@@ -68,7 +68,7 @@ public sealed class OtherDistrictSimTests
         var rosters = new NationRosters(new AiRosterDeps());
 
         var result = OtherDistrictSim.RunKnockout(schools, 2, Coeff, new Xoshiro256Random(5),
-            Schedule, "秋季地区予選代表決定", NewResolver(rosters));
+            Schedule, "秋季地区予選代表決定", NewResolver(rosters), KokoSim.Engine.Season.TournamentKind.AutumnDistrict);
 
         Assert.Equal(2, result.Qualifiers.Count);
         Assert.NotEmpty(result.Games);
@@ -111,7 +111,7 @@ public sealed class OtherDistrictSimTests
     {
         var schools = MakeSchools(5000, 2);
         var result = OtherDistrictSim.RunKnockout(schools, 2, Coeff, new Xoshiro256Random(1),
-            Schedule, "t", NewResolver(new NationRosters(new AiRosterDeps())));
+            Schedule, "t", NewResolver(new NationRosters(new AiRosterDeps())), KokoSim.Engine.Season.TournamentKind.AutumnDistrict);
         Assert.Equal(2, result.Qualifiers.Count);
         Assert.Empty(result.Games);
     }
@@ -127,7 +127,7 @@ public sealed class OtherDistrictSimTests
             var schools = MakeSchools(6000, 8);
             return blockLeague
                 ? OtherDistrictSim.RunBlockLeague(Blocks(schools), 2, Coeff, new Xoshiro256Random(9), Schedule, "t", resolver: null)
-                : OtherDistrictSim.RunKnockout(schools, 4, Coeff, new Xoshiro256Random(9), Schedule, "t", resolver: null);
+                : OtherDistrictSim.RunKnockout(schools, 4, Coeff, new Xoshiro256Random(9), Schedule, "t", resolver: null, KokoSim.Engine.Season.TournamentKind.AutumnDistrict);
         }
 
         var result = Run();
@@ -135,5 +135,16 @@ public sealed class OtherDistrictSimTests
         Assert.Equal(4, result.Qualifiers.Select(s => s.Id).Distinct().Count());
         Assert.Empty(result.Games);
         Assert.Equal(result.Qualifiers.Select(s => s.Id), Run().Qualifiers.Select(s => s.Id));
+    }
+
+    /// <summary>issue #2548: 3位決定戦は秋だけ。8校の勝ち抜きは本戦7試合＋秋のみ3位決定戦1試合。</summary>
+    [Theory]
+    [InlineData(KokoSim.Engine.Season.TournamentKind.AutumnDistrict, 8)]
+    [InlineData(KokoSim.Engine.Season.TournamentKind.SpringDistrict, 7)]
+    public void Knockout_ThirdPlaceMatch_OnlyInAutumn(KokoSim.Engine.Season.TournamentKind kind, int expectedGames)
+    {
+        var result = OtherDistrictSim.RunKnockout(MakeSchools(7000, 8), 3, Coeff, new Xoshiro256Random(11),
+            Schedule, "t", NewResolver(new NationRosters(new AiRosterDeps())), kind);
+        Assert.Equal(expectedGames, result.Games.Count);
     }
 }
