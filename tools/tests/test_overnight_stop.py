@@ -81,8 +81,8 @@ class StopTests(unittest.TestCase):
         for k in ("OVERNIGHT_DETACHED", "OVERNIGHT_CAFFEINATED", "FOREGROUND", "DRY_RUN"):
             self.env.pop(k, None)
 
-    def start(self):
-        return subprocess.run(["bash", "tools/overnight-agent.sh"], cwd=self.repo, env=self.env,
+    def start(self, **env):
+        return subprocess.run(["bash", "tools/overnight-agent.sh"], cwd=self.repo, env=dict(self.env, **env),
                               capture_output=True, text=True, timeout=30)
 
     def path(self, *p):
@@ -182,6 +182,52 @@ sys.exit(1)
         self.assertIn("checkout origin/main", calls)
         self.assertEqual(calls.count("gh issue create"), 1)
         self.assertIn("5 本中 合格 4・失敗 1", self.summary())
+
+    def review_run(self, second):
+        """1件だけの夜間を、1度目のレビューは差し戻し・2度目は second の判定で回す。"""
+        script(os.path.join(self.tmp, "home", ".local", "bin", "gh"), r'''#!/bin/bash
+echo "gh $*" >> "$FAKE/calls.log"
+case "$1 $2" in
+  "issue list") case "$*" in *"--limit 1000"*) printf '1\tfirst\t0\n' ;; esac ;;
+  "issue view") case "$*" in *"--json state"*) echo OPEN ;; esac ;;
+  "pr list") git -C "$FAKE/../origin.git" rev-parse -q --verify refs/heads/issue/1-agent >/dev/null && echo 7 ;;
+esac
+''')
+        script(os.path.join(self.fake, "claude"), r'''#!/bin/bash
+case "$*" in
+  *--restricted*) n=$(($(cat "$FAKE/reviews" 2>/dev/null || echo 0) + 1)); echo $n > "$FAKE/reviews"
+     if [ $n = 1 ]; then printf '指摘: 境界を見ていない\nVERDICT: BLOCK\n'; else printf 'VERDICT: %s\n' "$SECOND"; fi ;;
+  *) n=$(($(cat "$FAKE/works" 2>/dev/null || echo 0) + 1)); echo $n > "$FAKE/works"; printf '%s\n' "$*" > "$FAKE/work-$n.txt"
+     echo "try $n" > work.txt; git add work.txt; git commit -q -m "try $n"; git push -q origin HEAD ;;
+esac
+''')
+        self.assertEqual(self.start(SECOND=second).returncode, 0)
+        main = int(self.read("current.pid"))
+        self.wait_for("終了", lambda: not alive(main))
+        with open(os.path.join(self.fake, "calls.log")) as f:
+            return f.read()
+
+    def fake_file(self, name):
+        with open(os.path.join(self.fake, name)) as f:
+            return f.read()
+
+    def test_blocked_review_is_reworked_once_then_merged(self):
+        """差し戻されたら指摘を渡して1回だけやり直させ、通ればマージ工程へ進む（オーナー決定 2026-12-24）。"""
+        calls = self.review_run("PASS")
+        self.assertIn("1回だけやり直させる", self.summary())
+        self.assertIn("レビュー通過。マージ工程へ", self.summary())
+        self.assertIn("指摘: 境界を見ていない", self.fake_file("work-2.txt"))
+        self.assertIn("PR #7", self.fake_file("work-2.txt"))
+        self.assertEqual((self.fake_file("works").strip(), self.fake_file("reviews").strip()), ("2", "2"))
+        self.assertNotIn("差し戻しになりました", calls)
+
+    def test_second_block_goes_to_the_morning(self):
+        """2度目も差し戻しなら、それ以上はやり直さずに朝へ回す。"""
+        calls = self.review_run("BLOCK")
+        self.assertEqual((self.fake_file("works").strip(), self.fake_file("reviews").strip()), ("2", "2"))
+        self.assertIn("差し戻し→needs-human", self.summary())
+        self.assertIn("--add-label needs-human", calls)
+        self.assertNotIn("pr merge", calls)
 
     def test_work_is_kept_when_the_final_push_fails(self):
         """セッションが途中で終わり、退避の push もできないとき、worktree を消さない。"""

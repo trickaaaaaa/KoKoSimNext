@@ -26,7 +26,8 @@
 #   - main の直近 CI が failure なら以降のマージを停止（赤 main への積み増し防止）。
 #   - PR ができたら、マージ工程の前に**別セッション（既定 Opus）がレビュー**する（review_pr）。
 #     実装セッションと文脈を共有しない新しい claude -p が差分・issue・設計書を読み、
-#     BLOCK なら PR に指摘をコメントして needs-human（マージしない）。判定不能もマージしない。
+#     BLOCK なら PR に指摘をコメントし、同じ作業役の設定で1回だけやり直させて再レビューする。それでも BLOCK なら
+#     needs-human（マージしない）。判定不能もマージしない。
 #
 # 読ませる文章と権限:
 #   - issue・PR の文章は tools/owner-issue-text.py が**所有者の書いたものだけ**に絞ってプロンプトへ入れる。
@@ -39,6 +40,7 @@
 #   OVERNIGHT_REVIEW_MODEL=claude-sonnet-5-5 bash tools/overnight-agent.sh  # レビュー担当のモデルを変える
 #   REVIEW_TIMEOUT=1800 bash tools/overnight-agent.sh                        # レビュー1件の上限秒数
 #   SKIP_REVIEW=1 bash tools/overnight-agent.sh                              # レビューを飛ばす（従来の動き）
+#   SKIP_REWORK=1 bash tools/overnight-agent.sh                              # 差し戻しの後のやり直しをしない
 #
 # 最後に、検証用 Editor で main の EditMode テスト（画面側・CI では回らない）を全部1回回す（issue #2709）。
 # 失敗があれば issue を立てる（同じ題の issue が開いていればコメントを足す）。STOP・kill で止めたときは回さない。
@@ -134,6 +136,7 @@ REVIEW_MODEL="${OVERNIGHT_REVIEW_MODEL:-$OPUS_MODEL}"     # レビュー担当�
 REVIEW_FALLBACK="${OVERNIGHT_REVIEW_FALLBACK:-claude-sonnet-5-5}"
 REVIEW_TIMEOUT="${REVIEW_TIMEOUT:-1800}"             # レビュー1件あたりの上限（既定30分）
 SKIP_REVIEW="${SKIP_REVIEW:-}"                        # 1 でレビュー工程を飛ばす（従来の動き）
+SKIP_REWORK="${SKIP_REWORK:-}"                        # 1 で差し戻しの後のやり直し（1回だけ）をしない
 
 command -v gh >/dev/null || { echo "gh が見つかりません" >&2; exit 1; }
 [ -x "$CLAUDE_BIN" ] || { echo "claude CLI が見つかりません: $CLAUDE_BIN" >&2; exit 1; }
@@ -617,6 +620,76 @@ set_aside_previous_branch() { # $1=num $2=branch
   echo "$prev|$pr|${from}がブランチ \`$prev\` にある。まず \`git fetch origin $prev\` して差分と、下に付けた PR・issue のコメント（レビューの指摘・オーナーの判断）を読むこと。使える部分は取り込み（cherry-pick か merge）、指摘と判断を反映して続きから仕上げる。古い前提で不要になった部分は捨ててよい。"
 }
 
+# 作業役の claude を1回動かして、終わるまで待つ（上限の秒数・無進捗の監視・残った子の掃除つき）。
+# 結果は SESSION_TIMED_OUT / SESSION_STALLED に入れる。最初の実装と、差し戻しの後のやり直しで使う。
+SESSION_TIMED_OUT=0; SESSION_STALLED=0
+run_session() { # $1=num $2=wt $3=prompt $4=model $5=fallback $6=log
+  local num="$1" wt="$2" prompt="$3" model="$4" fb="$5" log="$6"
+  # exec で claude をサブシェルに置き換える＝$pid が「殻」ではなく claude 本体を指すようにする。
+  # これをしないと kill "$pid" は殻だけ殺し、claude が孤児(PPID=1)として生き残って API 枠を握り続ける。
+  ( cd "$wt" && exec "$CLAUDE_BIN" -p "$prompt" \
+      --model "$model" --fallback-model "$fb" \
+      --dangerously-skip-permissions \
+      --disallowedTools "Bash(gh issue view *)" "Bash(gh pr view *)" ) < /dev/null > "$log" 2>&1 &
+  local pid=$! watchdog stallmon timed_out=0
+  # kill は本体＋その子(node 等)の両方に送る（取り逃し防止）
+  ( sleep "$ISSUE_TIMEOUT"; kill "$pid" 2>/dev/null; pkill -P "$pid" 2>/dev/null ) & watchdog=$!
+
+  # stall 監視: セッションの transcript(JSONL)が STALL_TIMEOUT 無進捗ならハングとみなし kill する。
+  # ハードな 90 分タイムアウトより遥かに早く抜けて次の issue へ進める（ハング API 待ちの救済）。
+  # transcript は ~/.claude/projects/<worktree パスの / と . を - に置換した名前>/ に置かれる。
+  local tdir="$HOME/.claude/projects/$(echo "$wt" | sed 's#[/.]#-#g')"
+  local stall_flag="$LOG_DIR/stalled-$num"
+  rm -f "$stall_flag"
+  (
+    while kill -0 "$pid" 2>/dev/null; do
+      sleep 60
+      jf="$(ls -t "$tdir"/*.jsonl 2>/dev/null | head -1)"
+      [ -z "$jf" ] && continue          # まだ transcript が無い（起動直後）→ 監視継続
+      age=$(( $(date +%s) - $(stat -f %m "$jf" 2>/dev/null || echo 0) ))
+      if [ "$age" -ge "$STALL_TIMEOUT" ]; then
+        touch "$stall_flag"
+        kill "$pid" 2>/dev/null; pkill -P "$pid" 2>/dev/null
+        break
+      fi
+    done
+  ) & stallmon=$!
+
+  if ! wait "$pid"; then
+    kill -0 "$watchdog" 2>/dev/null || timed_out=1
+  fi
+  { kill "$watchdog" && wait "$watchdog"; } 2>/dev/null || true
+  pkill -P "$watchdog" 2>/dev/null || true
+  { kill "$stallmon" && wait "$stallmon"; } 2>/dev/null || true
+  pkill -P "$stallmon" 2>/dev/null || true
+  pkill -P "$pid" 2>/dev/null || true    # claude 本体が残した子(node 等)の取りこぼしを最終掃除
+  SESSION_TIMED_OUT="$timed_out"; SESSION_STALLED=0; [ -f "$stall_flag" ] && SESSION_STALLED=1
+  return 0
+}
+
+# レビューで差し戻された PR を、同じ作業場所・同じブランチで1回だけやり直させて、もう一度レビューする
+# （オーナー決定 2026-12-24）。返り値は review_pr と同じ（0=PASS / 1=BLOCK / 2=判定不能）。やり直しが進まなければ 1。
+# 1回きり＝2度目も差し戻しなら朝に人が見る。SKIP_REWORK=1 で従来どおり差し戻したまま朝へ回す。
+rework_once() { # $1=num $2=pr $3=wt $4=branch $5=log $6=model $7=fallback $8=最初の指示文
+  local num="$1" pr="$2" wt="$3" branch="$4" log="$5" model="$6" fb="$7" prompt="$8"
+  local review="${log%.log}-review.md" rlog="${log%.log}-rework.log" labels before after
+  before="$(git -C "$wt" rev-parse HEAD 2>/dev/null) $(gh pr view "$pr" --json body --jq .body 2>/dev/null)"
+  prompt="${prompt}
+
+$(rework_instructions "$pr" "$branch" "$review" "${log%.log}-review-input/pr.md")"
+  : > "$rlog"
+  run_session "$num" "$wt" "$prompt" "$model" "$fb" "$rlog"
+  labels="$(gh issue view "$num" --json labels --jq '[.labels[].name] | join(",")' 2>/dev/null)"
+  case ",$labels," in *,needs-human,*|*,agent-failed,*) return 1 ;; esac
+  [ "$(owner_pr "$branch" open)" = "$pr" ] || return 1   # PR を閉じた・別の PR を作った
+  # push し忘れたコミットを失わない（レビューとマージは手元のコミットを見る）
+  git -C "$wt" push --no-verify -q origin "HEAD:refs/heads/$branch" >>"$rlog" 2>&1 || true
+  # コードも PR の説明も変わっていなければ、もう一度レビューしても同じ
+  after="$(git -C "$wt" rev-parse HEAD 2>/dev/null) $(gh pr view "$pr" --json body --jq .body 2>/dev/null)"
+  [ "$after" != "$before" ] || return 1
+  review_pr "$num" "$pr" "$wt" "$rlog"
+}
+
 # ── 1 issue の処理（ワーカー内から呼ばれる。並列で複数走る） ──
 process_issue() { # $1=num $2=title
   local num="$1" title="$2"
@@ -713,45 +786,8 @@ ${prev_text}"
   fi
   t_start="$(date +%s)"
 
-  # exec で claude をサブシェルに置き換える＝$pid が「殻」ではなく claude 本体を指すようにする。
-  # これをしないと kill "$pid" は殻だけ殺し、claude が孤児(PPID=1)として生き残って API 枠を握り続ける。
-  ( cd "$wt" && exec "$CLAUDE_BIN" -p "$prompt" \
-      --model "$issue_model" --fallback-model "$fb" \
-      --dangerously-skip-permissions \
-      --disallowedTools "Bash(gh issue view *)" "Bash(gh pr view *)" ) < /dev/null > "$log" 2>&1 &
-  local pid=$! watchdog stallmon timed_out=0
-  # kill は本体＋その子(node 等)の両方に送る（取り逃し防止）
-  ( sleep "$ISSUE_TIMEOUT"; kill "$pid" 2>/dev/null; pkill -P "$pid" 2>/dev/null ) & watchdog=$!
-
-  # stall 監視: セッションの transcript(JSONL)が STALL_TIMEOUT 無進捗ならハングとみなし kill する。
-  # ハードな 90 分タイムアウトより遥かに早く抜けて次の issue へ進める（ハング API 待ちの救済）。
-  # transcript は ~/.claude/projects/<worktree パスの / と . を - に置換した名前>/ に置かれる。
-  local tdir="$HOME/.claude/projects/$(echo "$wt" | sed 's#[/.]#-#g')"
-  local stall_flag="$LOG_DIR/stalled-$num"
-  rm -f "$stall_flag"
-  (
-    while kill -0 "$pid" 2>/dev/null; do
-      sleep 60
-      jf="$(ls -t "$tdir"/*.jsonl 2>/dev/null | head -1)"
-      [ -z "$jf" ] && continue          # まだ transcript が無い（起動直後）→ 監視継続
-      age=$(( $(date +%s) - $(stat -f %m "$jf" 2>/dev/null || echo 0) ))
-      if [ "$age" -ge "$STALL_TIMEOUT" ]; then
-        touch "$stall_flag"
-        kill "$pid" 2>/dev/null; pkill -P "$pid" 2>/dev/null
-        break
-      fi
-    done
-  ) & stallmon=$!
-
-  if ! wait "$pid"; then
-    kill -0 "$watchdog" 2>/dev/null || timed_out=1
-  fi
-  { kill "$watchdog" && wait "$watchdog"; } 2>/dev/null || true
-  pkill -P "$watchdog" 2>/dev/null || true
-  { kill "$stallmon" && wait "$stallmon"; } 2>/dev/null || true
-  pkill -P "$stallmon" 2>/dev/null || true
-  pkill -P "$pid" 2>/dev/null || true    # claude 本体が残した子(node 等)の取りこぼしを最終掃除
-  local stalled=0; [ -f "$stall_flag" ] && stalled=1
+  run_session "$num" "$wt" "$prompt" "$issue_model" "$fb" "$log"
+  local timed_out="$SESSION_TIMED_OUT" stalled="$SESSION_STALLED"
 
   local t_end dur; t_end="$(date +%s)"
   dur="$(( (t_end - t_start) / 60 ))分$(( (t_end - t_start) % 60 ))秒"
@@ -778,6 +814,11 @@ ${prev_text}"
     local rc=0
     if [ -z "$SKIP_REVIEW" ]; then
       review_pr "$num" "$pr" "$wt" "$log"; rc=$?
+      if [ "$rc" = 1 ] && [ -z "$SKIP_REWORK" ]; then
+        note "- 🔁 #$num $title — PR #${pr} はレビューで差し戻し。1回だけやり直させる [${dur}]"
+        rework_once "$num" "$pr" "$wt" "$branch" "$log" "$issue_model" "$fb" "$prompt"; rc=$?
+        t_end="$(date +%s)"; dur="$(( (t_end - t_start) / 60 ))分$(( (t_end - t_start) % 60 ))秒"
+      fi
     fi
     if [ "$rc" = 0 ]; then
       note "- ⏩ #$num $title — PR #${pr} 作成・レビュー通過。マージ工程へ [${dur}]"
