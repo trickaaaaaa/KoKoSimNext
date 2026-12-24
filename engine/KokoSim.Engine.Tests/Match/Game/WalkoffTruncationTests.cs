@@ -121,4 +121,81 @@ public sealed class WalkoffTruncationTests
         Assert.Same(p2, Assert.Single(counted).Runner);
         Assert.Equal(2, GameEngine.ScorersCountedAtWalkoff(moves, null).Count);
     }
+
+    // ---- issue #2516: コールドの点差に届いた打席の途中でも試合を終える ----
+
+    private static ScenarioStart Bottom5(int away, int home, bool third = false, bool first = false) => new()
+    {
+        Inning = 5, IsTop = false, Outs = 0, OnFirst = first, OnThird = third,
+        AwayScore = away, HomeScore = home,
+    };
+
+    private static GameResult PlayMercy(ScenarioStart scenario, ForcedOutcome outcome, ulong seed = 1UL)
+    {
+        var prog = new MatchProgression(
+            DeterminismCards.Team("A"), DeterminismCards.Team("H"),
+            new GameContext { MercyRuleEnabled = true }, seed, scenario);
+        prog.ForceNext(outcome);
+        while (prog.Advance()) { }
+        return prog.BuildResult();
+    }
+
+    [Fact]
+    public void Bottom5_WildPitchReachesMercyDiff_EndsMidPlateAppearance()
+    {
+        var hits = 0;
+        for (ulong seed = 1; seed <= 200 && hits < 5; seed++)
+        {
+            var r = PlayMercy(Bottom5(0, 9, third: true), ForcedOutcome.WildPitch, seed);
+            if (r.WildPitchCount == 0) continue;
+            if (r.Log.Any(e => e.Inning == 5 && !e.IsTop)) continue; // 同じ球で打席が決着したシードは対象外
+            // 暴投で10-0になったら、その打席のうちに必ず終わる（続きの打球で点が入らない）。
+            Assert.True(r.MercyEnded);
+            Assert.Equal(10, r.HomeRuns);
+            // 打ち切った打席の球も投手の球数に入る（サヨナラと同じ経路）。
+            Assert.True(r.AwayPitching.Sum(pl => pl.Pitches) > 0);
+            hits++;
+        }
+        Assert.True(hits >= 5, $"暴投でコールドになるシードが足りない（{hits} 件）");
+    }
+
+    [Fact]
+    public void Bottom5_DoubleOverMercyDiff_CountsOnlyRunnersUpToDiff()
+    {
+        // 9-0・一三塁から二塁打: 三塁走者が還って 10-0＝そこで終わり。一塁走者の得点は認めない。
+        var r = PlayMercy(Bottom5(0, 9, third: true, first: true), ForcedOutcome.Double);
+        Assert.True(r.MercyEnded);
+        Assert.Equal(10, r.HomeRuns);
+    }
+
+    [Fact]
+    public void Bottom5_HomeRunOverMercyDiff_CountsEveryRunner()
+    {
+        var r = PlayMercy(Bottom5(0, 9, third: true, first: true), ForcedOutcome.HomeRun);
+        Assert.True(r.MercyEnded);
+        Assert.Equal(12, r.HomeRuns);
+    }
+
+    // ---- レビュー指摘: コールドに届きえない回では数え止めを掛けない ----
+
+    [Fact]
+    public void Bottom1_BasesLoadedTriple_IsNotTruncatedByMercyRule()
+    {
+        // 1回裏 0-0 満塁の三塁打は、コールドもサヨナラも無関係＝3点が入り三塁打のまま記録される。
+        var sc = new ScenarioStart
+        {
+            Inning = 1, IsTop = false, Outs = 0, OnFirst = true, OnSecond = true, OnThird = true,
+            AwayScore = 0, HomeScore = 0,
+        };
+        var with = PlayMercy(sc, ForcedOutcome.Triple);
+        var prog = new MatchProgression(
+            DeterminismCards.Team("A"), DeterminismCards.Team("H"), new GameContext(), 1UL, sc);
+        prog.ForceNext(ForcedOutcome.Triple);
+        while (prog.Advance()) { }
+        var without = prog.BuildResult();
+        Assert.True(with.HomeLineScore[0] >= 3);
+        // コールド無効の試合と1回の得点・安打・打点が同じ＝コールドの有無で変わらない。
+        Assert.Equal(without.HomeLineScore[0], with.HomeLineScore[0]);
+        Assert.Equal(without.HomeBatting.Sum(b => b.Rbi), with.HomeBatting.Sum(b => b.Rbi));
+    }
 }
