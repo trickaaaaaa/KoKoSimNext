@@ -3767,7 +3767,10 @@ screens:
       - read: =GameSession.Current.Kind
       - show: TournamentPreview
       - wait: 10
-      - read: =ScreenRouter.Instance.CurrentScreen
+      - click: tp-go-preview
+      - wait: 10
+      - read: tp-meta
+      - read: tp-lead
       - shot: 01-aomori
       - new_game: {seed: 1, prefecture: 24}
       - call: TutorialService.Progress.Dismiss()
@@ -3777,8 +3780,28 @@ screens:
       - read: =GameSession.Current.Kind
       - show: TournamentPreview
       - wait: 10
-      - read: =ScreenRouter.Instance.CurrentScreen
+      - click: tp-go-preview
+      - wait: 10
+      - read: tp-meta
+      - read: tp-lead
       - shot: 02-shiga
+
+  - id: spring-league-preview-2600
+    name: "春のブロックリーグ戦の地区予選（神奈川）の大会展望: 注目選手の3年生に「最後の大会」「集大成」と出ない（issue #2600）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13}
+      - call: TutorialService.Progress.Dismiss()
+      - call: TournamentEntry.Enter(SpringDistrict)
+      - call: HomeState.Current.ConsumeBanner()
+      - call: EventService.Clear()
+      - read: =GameSession.Current.Kind
+      - show: TournamentPreview
+      - wait: 10
+      - click: tp-go-preview
+      - wait: 10
+      - read: tp-lead
+      - read: tp-notables
+      - shot: {name: 01-kanagawa, h: 1800}
 
   # ── 特殊能力の札と「他N」の吹き出し（issue #2585）。メンバー設定（ui-root だけの画面）と選手一覧（root のある画面） ──
   - id: hover-skill-chips-2585
