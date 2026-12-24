@@ -40,6 +40,8 @@ namespace KokoSim.Unity.Debugging
         // 場面ジャンプで始めた試合の開始局面。再現トークンの復元・指紋の照合で必要（issue #1285）。
         private static ScenarioStart _start;
         private static ulong _seed;
+        // この試合の観測バッファ。共有の DebugTraceHub.Ring は別の試合（観戦画面など）に差し替わるので、自分のを持つ（issue #2632）。
+        private static KokoSim.Engine.Debugging.RingBufferTraceSink _ring;
         // "player" 指定を実部員で解決したか（設計書17 §6, #96）。"roster"=自校ロスター／"generated"=生成校。
         private static string _playerTeamSource = "generated";
 
@@ -78,7 +80,9 @@ namespace KokoSim.Unity.Debugging
                 var seed = ParseSeed(seedHex);
                 ScenarioStart start = null;
                 var forced = ForcedOutcome.None;
-                var ctx = DebugTraceHub.AttachTo(new GameContext { CaptureTimelines = true });
+                // 観測は常に付ける。Ring は HUD 用に DebugTraceHub.Ring にも渡る（NewRing）。
+                var ring = DebugTraceHub.NewRing();
+                var ctx = new GameContext { CaptureTimelines = true } with { CaptureTrace = true, TraceSink = ring };
                 // 係数の識別子は歩くのが高いので試合を起こすたびに1回だけ（設計書17 §4.3 の coeff）。
                 var coeffId = CoefficientFingerprint.Of(ctx);
 
@@ -109,6 +113,7 @@ namespace KokoSim.Unity.Debugging
 
                 _ctx = ctx with { TraceSeed = seed, TraceCoefficientsId = coeffId };
                 _seed = seed;
+                _ring = ring;
                 _start = start;
                 _prog = new MatchProgression(_away, _home, _ctx, seed, start);
                 if (forced != ForcedOutcome.None) _prog.ForceNext(forced);
@@ -155,7 +160,7 @@ namespace KokoSim.Unity.Debugging
                 {
                     if (_prog.AdvancePitch() == AdvancePitchResult.Finished) break;
                 }
-                return DumpTrace(n);
+                return _ring == null ? DumpState() : DumpTrace(n);
             }
             catch (System.Exception e) { return Err(e.Message); }
         }
@@ -267,7 +272,7 @@ namespace KokoSim.Unity.Debugging
         /// <summary>直近 lastN 球の観測（JSONL 文字列。設計書17 §4.3 と同じキー）。</summary>
         public static string DumpTrace(int lastN)
         {
-            var ring = DebugTraceHub.Ring;
+            var ring = _ring ?? DebugTraceHub.Ring;
             if (ring == null) return Err("no-trace（DebugTraceHub.Enabled を立ててから StartMatch）");
             var sb = new StringBuilder();
             foreach (var t in ring.RecentPitches(lastN <= 0 ? 8 : lastN))
