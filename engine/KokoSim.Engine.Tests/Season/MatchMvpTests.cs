@@ -296,4 +296,29 @@ public sealed class MatchMvpTests
         Assert.Equal("制球・キレ・スタミナに経験値", MatchMvp.RewardText(new MatchMvpReward(false, true, false)));
         Assert.Null(MatchMvp.RewardText(new MatchMvpReward(false, false, false)));
     }
+
+    [Fact]
+    public void MvpReward_UsesPitchingGrowthType_NotBasicType()
+    {
+        DevelopingPlayer Make(GrowthType? pitching)
+        {
+            var p = new DevelopingPlayer { Id = 9, Name = "選手9", Grade = 2, GrowthType = GrowthType.Early, PitchingGrowthType = pitching };
+            foreach (var k in new[] { AbilityKind.Control, AbilityKind.PitchRank, AbilityKind.Stamina })
+            {
+                p.SetLevel(k, 40);
+                p.SetCap(k, 90);
+            }
+            return p;
+        }
+        var g = Game(new[] { Bat(1, 1, hits: 0) }, new[] { Pit(9, 27, 1, 10) });
+        var early = Make(null);
+        var late = Make(GrowthType.Late);
+        MatchMvp.Apply(g, false, new[] { early }, TournamentKind.Summer, 10, Calendar, Stages, C);
+        MatchMvp.Apply(g, false, new[] { late }, TournamentKind.Summer, 10, Calendar, Stages, C);
+
+        var ratio = Stages.Coefficient(GrowthType.Late, Calendar.StageIndex(2, 10))
+                    / Stages.Coefficient(GrowthType.Early, Calendar.StageIndex(2, 10));
+        Assert.True(ratio > 1.0);
+        Assert.True(late.Exp(AbilityKind.Control) > early.Exp(AbilityKind.Control));
+    }
 }

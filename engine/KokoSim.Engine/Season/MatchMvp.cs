@@ -202,11 +202,11 @@ public static class MatchMvp
         foreach (var p in roster) if (p.Id == pick.PlayerId) { dp = p; break; }
         if (dp == null) return null;
 
-        var scale = MatchGrowthModel.SuccessScale(dp, stages, calendar, week, c.MatchSuccessStageMult(kind));
+        var stageMult = c.MatchSuccessStageMult(kind);
         var grewBat = pick.BattingActive
-            && Grow(dp, BatAbilities, c.MatchSuccessBatExp * scale * c.MvpRewardMult, c);
+            && Grow(dp, BatAbilities, c.MatchSuccessBatExp, stageMult, stages, calendar, week, c);
         var grewPitch = pick.PitchingActive
-            && Grow(dp, PitchAbilities, c.MatchSuccessPitchExp * scale * c.MvpRewardMult, c);
+            && Grow(dp, PitchAbilities, c.MatchSuccessPitchExp, stageMult, stages, calendar, week, c);
 
         var before = FormModel.Quantize(dp.ConditionValue);
         dp.ConditionValue = FormModel.RaiseOneTier(dp.ConditionValue);
@@ -218,15 +218,17 @@ public static class MatchMvp
     private static readonly AbilityKind[] BatAbilities = { AbilityKind.Contact, AbilityKind.Power };
     private static readonly AbilityKind[] PitchAbilities = { AbilityKind.Control, AbilityKind.PitchRank, AbilityKind.Stamina };
 
-    /// <summary>各能力へ同じ経験値を足し、どれか1つでも経験値かLvが動いたら true（上限で止まっていれば false）。</summary>
-    private static bool Grow(DevelopingPlayer dp, AbilityKind[] kinds, double exp, TrainingCoefficients c)
+    /// <summary>各能力へ（能力の分野の成長タイプの係数で）経験値を足し、どれか1つでも経験値かLvが動いたら true（上限で止まっていれば false）。</summary>
+    private static bool Grow(DevelopingPlayer dp, AbilityKind[] kinds, double baseExp, double stageMult,
+        GrowthStageTable stages, SeasonCalendar calendar, int week, TrainingCoefficients c)
     {
         var moved = false;
         foreach (var k in kinds)
         {
             var lv = dp.Level(k);
             var e = dp.Exp(k);
-            DevelopmentModel.ApplyExp(dp, k, exp, c);
+            var scale = MatchGrowthModel.SuccessScale(dp, k, stages, calendar, week, stageMult);
+            DevelopmentModel.ApplyExp(dp, k, baseExp * scale * c.MvpRewardMult, c);
             if (dp.Level(k) != lv || dp.Exp(k) != e) moved = true;
         }
         return moved;

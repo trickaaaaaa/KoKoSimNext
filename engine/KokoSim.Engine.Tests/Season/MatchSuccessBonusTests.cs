@@ -193,4 +193,42 @@ public sealed class MatchSuccessBonusTests
 
         Assert.Equal(0.0, p.Exp(AbilityKind.Contact));
     }
+
+    private static DevelopingPlayer MixedPlayer(int id, GrowthType basic, GrowthType? pitching)
+    {
+        var p = new DevelopingPlayer { Id = id, Grade = 2, GrowthType = basic, PitchingGrowthType = pitching };
+        foreach (var k in new[] { AbilityKind.Control, AbilityKind.PitchRank, AbilityKind.Stamina })
+        {
+            p.SetLevel(k, 40);
+            p.SetCap(k, 90);
+        }
+        return p;
+    }
+
+    [Fact]
+    public void GoodPitching_UsesPitchingGrowthType_NotBasicType()
+    {
+        // 基本＝早熟・投球＝晩成。投球の能力には晩成の係数が掛かる（#2532）。
+        var p = MixedPlayer(1, GrowthType.Early, GrowthType.Late);
+        var game = Game(new[] { Bat(1, FieldPosition.Pitcher) }, new[] { new PitchingLine("P1", 18, 30, 4, 2, 3, 1, 100, 1) });
+        Run(game, new[] { p }, null);
+
+        var r = Player(0);
+        DevelopmentModel.ApplyExp(r, AbilityKind.Control,
+            C.MatchSuccessPitchExp * Stages.Coefficient(GrowthType.Late, Calendar.StageIndex(2, 10)), C);
+        Assert.Equal(r.Exp(AbilityKind.Control), p.Exp(AbilityKind.Control), 9);
+        Assert.True(p.Exp(AbilityKind.Control) > 0);
+    }
+
+    [Fact]
+    public void GoodPitching_WithSameTypeEverywhere_MatchesBasicTypeBitForBit()
+    {
+        var a = MixedPlayer(1, GrowthType.Late, null);
+        var b = MixedPlayer(1, GrowthType.Late, GrowthType.Late);
+        var game = Game(new[] { Bat(1, FieldPosition.Pitcher) }, new[] { new PitchingLine("P1", 18, 30, 4, 2, 3, 1, 100, 1) });
+        Run(game, new[] { a }, null);
+        Run(game, new[] { b }, null);
+        foreach (var k in new[] { AbilityKind.Control, AbilityKind.PitchRank, AbilityKind.Stamina })
+            Assert.Equal(a.Exp(k), b.Exp(k));
+    }
 }

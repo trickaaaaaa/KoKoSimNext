@@ -129,22 +129,20 @@ public static class MatchGrowthModel
         foreach (var f in fielding)
             if (f.SourceId is { } fid) ownErrors[fid] = ownErrors.GetValueOrDefault(fid) + f.Errors;
 
-        double Scale(DevelopingPlayer dp) => SuccessScale(dp, stages, calendar, week, stageMult);
+        double Scale(DevelopingPlayer dp, AbilityKind k) => SuccessScale(dp, k, stages, calendar, week, stageMult);
 
         foreach (var line in batting)
         {
             if (line.SourceId is not { } id || !byId.TryGetValue(id, out var dp)) continue;
             if (IsGoodBatting(line, c))
             {
-                DevelopmentModel.ApplyExp(dp, AbilityKind.Contact, c.MatchSuccessBatExp * Scale(dp), c);
-                DevelopmentModel.ApplyExp(dp, AbilityKind.Power, c.MatchSuccessBatExp * Scale(dp), c);
+                DevelopmentModel.ApplyExp(dp, AbilityKind.Contact, c.MatchSuccessBatExp * Scale(dp, AbilityKind.Contact), c);
+                DevelopmentModel.ApplyExp(dp, AbilityKind.Power, c.MatchSuccessBatExp * Scale(dp, AbilityKind.Power), c);
             }
             if (IsGoodFielding(line, ownErrors.GetValueOrDefault(id), teamErrors, c))
             {
-                var exp = c.MatchSuccessFieldExp * Scale(dp);
-                DevelopmentModel.ApplyExp(dp, AbilityKind.Fielding, exp, c);
-                DevelopmentModel.ApplyExp(dp, AbilityKind.Catching, exp, c);
-                DevelopmentModel.ApplyExp(dp, AbilityKind.ThrowAccuracy, exp, c);
+                foreach (var k in FieldAbilities)
+                    DevelopmentModel.ApplyExp(dp, k, c.MatchSuccessFieldExp * Scale(dp, k), c);
             }
         }
 
@@ -152,16 +150,17 @@ public static class MatchGrowthModel
         {
             if (line.SourceId is not { } id || !byId.TryGetValue(id, out var dp)) continue;
             if (!IsGoodPitching(line, c)) continue;
-            var exp = c.MatchSuccessPitchExp * Scale(dp);
-            DevelopmentModel.ApplyExp(dp, AbilityKind.Control, exp, c);
-            DevelopmentModel.ApplyExp(dp, AbilityKind.PitchRank, exp, c);
-            DevelopmentModel.ApplyExp(dp, AbilityKind.Stamina, exp, c);
+            foreach (var k in PitchAbilities)
+                DevelopmentModel.ApplyExp(dp, k, c.MatchSuccessPitchExp * Scale(dp, k), c);
         }
     }
 
-    /// <summary>成功体験ボーナス1回ぶんの成長段階係数×大会の格倍率。今日のMVPのご褒美（<see cref="MatchMvp"/>）も同じ値を使う。</summary>
-    internal static double SuccessScale(DevelopingPlayer dp, GrowthStageTable stages, SeasonCalendar calendar, int week, double stageMult)
-        => stages.Coefficient(dp.GrowthType, calendar.StageIndex(dp.Grade, week)) * stageMult;
+    private static readonly AbilityKind[] FieldAbilities = { AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ThrowAccuracy };
+    private static readonly AbilityKind[] PitchAbilities = { AbilityKind.Control, AbilityKind.PitchRank, AbilityKind.Stamina };
+
+    /// <summary>成功体験ボーナス1回ぶんの成長段階係数×大会の格倍率。成長タイプは能力の分野別（練習と同じ <see cref="DevelopingPlayer.GrowthTypeFor"/>）。今日のMVPのご褒美（<see cref="MatchMvp"/>）も同じ値を使う。</summary>
+    internal static double SuccessScale(DevelopingPlayer dp, AbilityKind k, GrowthStageTable stages, SeasonCalendar calendar, int week, double stageMult)
+        => stages.Coefficient(dp.GrowthTypeFor(k), calendar.StageIndex(dp.Grade, week)) * stageMult;
 
     internal static bool IsGoodBatting(BattingLine l, TrainingCoefficients c)
         => l.Hits >= c.MatchSuccessMinHits || l.Rbi >= c.MatchSuccessMinRbi || l.HomeRuns >= 1;
