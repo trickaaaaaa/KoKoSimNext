@@ -162,6 +162,8 @@ namespace KokoSim.Unity.Debugging
                     }
                 }
 
+                // 手順の途中で抜けても次のレシピへ持ち越さない（#2634）
+                DebugStartFlow.SpringEnters = false;
                 Ok = !_failed;
                 WriteOutcome(_r.Id, Ok, _errors, SummaryJson(Time.realtimeSinceStartup - t0));
             }
