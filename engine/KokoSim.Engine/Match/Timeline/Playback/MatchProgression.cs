@@ -95,6 +95,10 @@ public sealed class MatchProgression
 {
     private GameProgress _p;
     private IEnumerator<GameStep> _steps;
+    // シークで戻した後に残っている決定（元の位置に来たら当てる。issue #2519）。null＝無い。
+    private Dictionary<(int AtStep, int PitchIndex), List<GameDecision>>? _pending;
+    private int _pendingPa;
+    private int _pendingPitch;
     private readonly List<GameDecision> _decisions = new();
     private readonly ulong _seed;
     private readonly bool _seedable;   // seed ベースで構築＝Save() で中断保存できるか
@@ -303,7 +307,49 @@ public sealed class MatchProgression
     /// 打席の境界で積んだ決定と、その打席の1球目の窓で積んだ決定はどちらも PitchIndex=0 になるが、
     /// 間でエンジンが半回の頭の処理（1球指示の予約の破棄など）を挟むので、当てる時点を区別しないと再生がずれる。
     /// </summary>
-    private void Record(GameDecision d) => _decisions.Add(d with { AtPitchWindow = IsAtPitchWindow });
+    private void Record(GameDecision d)
+    {
+        DiscardPendingDecisions();
+        _decisions.Add(d with { AtPitchWindow = IsAtPitchWindow });
+    }
+
+    /// <summary>
+    /// シークで戻した後に新しい決定を積んだら、残っていた決定は捨てる（枝分かれした試合になる。issue #2519）。
+    /// </summary>
+    private void DiscardPendingDecisions()
+    {
+        if (_pending is null) return;
+        var drop = new List<GameDecision>();
+        foreach (var l in _pending.Values) foreach (var d in l) drop.Add(d);
+        _pending = null;
+        // 下書きの開始点（件数）は、捨てた分だけ詰める＝取り消し・件数が捨てる前と同じ意味を保つ。
+        if (_draftMark is int mark)
+        {
+            var before = 0;
+            for (var i = 0; i < _decisions.Count && i < mark; i++)
+                if (drop.Exists(x => ReferenceEquals(x, _decisions[i]))) before++;
+            _draftMark = mark - before;
+        }
+        _decisions.RemoveAll(d => drop.Exists(x => ReferenceEquals(x, d)));
+    }
+
+    /// <summary>ステップを1つ進めた直後に、残りの決定のうちその位置のものを当てる（<see cref="GameReplay.Restore"/> と同じ数え方）。</summary>
+    private void ApplyPendingAfterStep(GameStep step)
+    {
+        if (_pending is null) return;
+        if (step.Kind == GameStepKind.Pitch)
+        {
+            GameReplay.ApplyDecisionsBefore(_p, _pending, _pendingPa, _pendingPitch, atPitchWindow: true);
+            _pendingPitch++;
+        }
+        else
+        {
+            _pendingPa++;
+            _pendingPitch = 0;
+            GameReplay.ApplyDecisionsBefore(_p, _pending, _pendingPa, 0, atPitchWindow: false);
+        }
+        if (_pending.Count == 0) _pending = null;
+    }
 
     /// <summary>
     /// 選手交代の決定を記録し、いま止まっている采配窓の対戦（<see cref="CurrentAtBat"/>）を今の実体に合わせる。
@@ -862,6 +908,7 @@ public sealed class MatchProgression
                 return false;
             }
             step = _steps.Current;
+            ApplyPendingAfterStep(step);
         } while (step.Kind != GameStepKind.PlateAppearance);
         ConfirmPlateAppearance(step);
         return true;
@@ -885,6 +932,7 @@ public sealed class MatchProgression
             return AdvancePitchResult.Finished;
         }
         var step = _steps.Current;
+        ApplyPendingAfterStep(step);
         if (step.Kind == GameStepKind.Pitch)
         {
             PendingPitchIndex = _pitchIndexInCurrentPa;
@@ -1145,6 +1193,9 @@ public sealed class MatchProgression
             _awayPitchRecovery, _homePitchRecovery, _awayPriorWeekPitches, _homePriorWeekPitches);
         _p = resumed.Progress;
         _steps = resumed.Steps;
+        _pending = resumed.Pending.Count > 0 ? resumed.Pending : null;
+        _pendingPa = resumed.PaIndex;
+        _pendingPitch = resumed.PitchIndex;
 
         // 再生後の見かけの状態を組み直す（スコアは _p 直読みなので同期不要）。
         _confirmed = _p.Log.Count;
@@ -1182,6 +1233,7 @@ public sealed class MatchProgression
         while (_steps.MoveNext())
         {
             if (++steps > MaxStepsPerAdvance) throw ProgressionRunaway();
+            ApplyPendingAfterStep(_steps.Current);
             // Pitch 窓（設計書15）は打席確定ではないのでスコア加算・確定カウントの対象外。
             if (_steps.Current.Kind != GameStepKind.PlateAppearance) continue;
             _confirmed++;
