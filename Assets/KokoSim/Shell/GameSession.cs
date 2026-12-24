@@ -1795,17 +1795,20 @@ namespace KokoSim.Unity.Shell
         /// <see cref="MainThreadDispatcher"/> のキューに積まれただけで<b>まだ走っていない</b>
         /// （待っているのがそのメインスレッド自身だから）。甲子園は自県の代表＝この畳み込みが記録する
         /// 「夏の県大会の優勝校」を入力に取るので、待った直後に自分で確定させる必要がある。
-        /// 走った後はキューの通知が来ても null チェックで無視される＝二重には畳まれない。</para>
+        /// 走った後はキューの通知が来ても進行体が空＝無視される。呼び出しは裏スレッド（DismissResult は
+        /// BackgroundGameOp）とメインスレッド（完了通知の Drain）の両方からありうるので、進行体は
+        /// <see cref="System.Threading.Interlocked.Exchange{T}"/> で取り出した側だけが畳む＝二重には畳まれない。</para>
         /// </summary>
         public void FlushPendingBracketFold() => CompleteBracketFold();
 
         private void CompleteBracketFold()
         {
-            var runner = _bracketFoldRunner;
+            // 取り出した側だけが畳む（裏スレッドとメインスレッドが同時に来ても1回だけ・issue #2562）。
+            // 畳み込み中は BracketFoldPending が false になる＝セーブ可になるが、取り出した側が同期で畳み切る。
+            var runner = System.Threading.Interlocked.Exchange(ref _bracketFoldRunner, null);
             if (runner == null) return;
             // ブラケット全試合（自校戦＋裏試合）を通算戦績へ畳み込む（issue #84）。夏の優勝校は甲子園出場として記録。
             FoldTournamentRecords(runner, _bracketFoldKind, _bracketFoldYear, _bracketFoldSelfStrength);
-            _bracketFoldRunner = null;
         }
 
         /// <summary>
