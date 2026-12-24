@@ -107,6 +107,72 @@ public sealed class FlyReadModelTests
         Assert.True(m.ExtraStartDelaySeconds > 0.5, "ハーフウェーで待った二塁走者が打った瞬間に走っている");
     }
 
+    /// <summary>平凡な左飛（75m・滞空4.5秒・捕球に余裕）を落球した文脈（issue #2569）。起点は落下の時刻＋拾い直しの秒。</summary>
+    private static HomePlayContext DroppedRoutineFlyToLeft(double recoverSeconds)
+    {
+        var landing = new Vector3D(-47, 0, 58);
+        var situation = new HomePlaySituation(landing, 4.5 + recoverSeconds, new Player { ArmStrength = 60 }.ToFielder().ThrowSpeedMps);
+        return new HomePlayContext(Field, situation, new TacticsCoefficients(), 0.5, DefenseDepth.Normal, IsFly: true,
+            FlyRead: new FlyReadSituation(landing, 4.5, 1.5));
+    }
+
+    [Fact]
+    public void DroppedRoutineFly_RunnerOnSecondWaits_AndStartsAfterTheDrop()
+    {
+        var bases = new BaseState { Second = Runner() };
+        var (_, _, _, _, _, moves) = BaserunningModel.ApplyDetailed(
+            bases, PlateAppearanceResult.ReachedOnError, Runner(), 0, C, new SequenceRandom(0.99), collectMoves: true,
+            DroppedRoutineFlyToLeft(1.0));
+        var m = moves.Single(x => x.FromBase == 2);
+        Assert.NotNull(m.FlyHoldLeadM);
+        Assert.True(m.ExtraStartDelaySeconds > 1.0, "落球を見てから走るので、打った瞬間の始動ではない");
+    }
+
+    [Fact]
+    public void DroppedRoutineFly_ScoresFarLessThanBeforeTheRead()
+    {
+        // 読みなし（従来）＝FlyRead を持たない文脈と、読みあり（待つ）で、二塁走者の生還を比べる。
+        static int Scored(HomePlayContext h, bool waits)
+        {
+            var n = 0;
+            for (var i = 0; i < 200; i++)
+            {
+                var bases = new BaseState { Second = Runner() };
+                var rng = new Xoshiro256Random((ulong)(i + 1));
+                var (runs, _, _, _, _, _) = BaserunningModel.ApplyDetailed(
+                    bases, PlateAppearanceResult.ReachedOnError, Runner(), 0, C, rng, collectMoves: false, h);
+                n += runs;
+            }
+            return n;
+        }
+        var routine = DroppedRoutineFlyToLeft(1.0);
+        var asBefore = routine with { FlyRead = null };
+        Assert.True(Scored(routine, true) < Scored(asBefore, false) * 0.5,
+            "待った二塁走者の生還は、打った瞬間に走った従来より大きく減る");
+    }
+
+    [Fact]
+    public void DroppedFly_WithTwoOuts_RunnerStillGoesOnTheHit()
+    {
+        var bases = new BaseState { Second = Runner() };
+        var (_, _, _, _, _, moves) = BaserunningModel.ApplyDetailed(
+            bases, PlateAppearanceResult.ReachedOnError, Runner(), 2, C, new SequenceRandom(0.99), collectMoves: true,
+            DroppedRoutineFlyToLeft(1.0));
+        var m = moves.Single(x => x.FromBase == 2);
+        Assert.Null(m.FlyHoldLeadM);
+        Assert.Equal(0.0, m.ExtraStartDelaySeconds);
+    }
+
+    [Fact]
+    public void ErrorWithoutFlyRead_GroundBallErrorIsUnchanged()
+    {
+        var ctx = DroppedRoutineFlyToLeft(0.0) with { FlyRead = null, IsFly = false };
+        var bases = new BaseState { Second = Runner() };
+        var (_, _, _, _, _, moves) = BaserunningModel.ApplyDetailed(
+            bases, PlateAppearanceResult.ReachedOnError, Runner(), 0, C, new SequenceRandom(0.99), collectMoves: true, ctx);
+        Assert.Null(moves.Single(x => x.FromBase == 2).FlyHoldLeadM);
+    }
+
     [Fact]
     public void RunnerWhoReadsHit_HasNoDelay()
     {

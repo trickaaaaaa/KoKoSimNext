@@ -264,6 +264,13 @@ public sealed record FieldingPlay
     /// </summary>
     public double? CatchErrorHandlingSeconds { get; init; }
 
+    /// <summary>
+    /// フライを落球した失策（空中捕球のエラー）で、落とした球を拾い直して次の送球に移れるまでの秒（issue #2569。
+    /// 反応＋地面から拾い上げる間。ゴロの拾い直しと同じ係数で、こぼれ幅の乱数は引かない＝決定論・乱数順は不変）。
+    /// 落球以外は null。塁上の走者の判断・守備との時間勝負の起点は <see cref="FieldedAtSeconds"/> にこれを足した時刻。
+    /// </summary>
+    public double? FlyDropRecoverSeconds { get; init; }
+
     /// <summary>ファウルフライのアウト（issue #830）。落下点はファウルグラウンド。</summary>
     public bool FoulFly { get; init; }
 
@@ -448,6 +455,7 @@ public static class FieldingResolver
                 FielderThrowAccuracy = ldc.Fielder.Attributes.ThrowAccuracy,
                 CatchMarginSeconds = catchMargin,
                 ErrorKind = result == BattedBallResult.Error ? FieldingErrorKind.Catch : null,
+                FlyDropRecoverSeconds = result == BattedBallResult.Error ? FlyDropRecover(coeff) : null,
             };
         }
 
@@ -536,6 +544,7 @@ public static class FieldingResolver
                     CatchMarginSeconds = catchMargin,
                     // 空中捕球のエラーは常に捕球エラー（落球）。ロール結果の記録だけ＝新規RNGなし（issue #439）
                     ErrorKind = result == BattedBallResult.Error ? FieldingErrorKind.Catch : null,
+                    FlyDropRecoverSeconds = result == BattedBallResult.Error ? FlyDropRecover(coeff) : null,
                 };
             }
             // 捕れないフライ → 安打。着地後の転がりと幾何・走力で塁打数を決める。
@@ -1739,6 +1748,10 @@ public static class FieldingResolver
 
     /// <summary>フライ落球の判定（rng を1回消費＝従来のフライ捕球エラー判定と乱数消費順は同一, issue #532）。
     /// 落球確率だけが難度・実捕球者連動へ変わる（結果は変わる＝決定論 baseline 再生成を伴う。不変条件#2 は保たれる）。</summary>
+    /// <summary>落球を拾い直す秒（issue #2569）。ゴロの捕球ミスの回収と同じ反応＋拾い上げ（こぼれ幅の移動は乱数が要るので入れない）。</summary>
+    private static double FlyDropRecover(FieldingCoefficients coeff)
+        => coeff.RecoveryReactionSeconds + coeff.CatchFumblePickupSeconds;
+
     private static BattedBallResult MaybeFlyError(
         Fielder catcher, double catchMargin, FieldingCoefficients coeff, IRandomSource rng)
         => MathUtil.Chance(FlyCatchErrorProb(catcher, catchMargin, coeff), rng)
