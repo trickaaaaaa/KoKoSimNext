@@ -22,7 +22,7 @@ public sealed record PrefTournamentResult(
 public static class PrefTournamentEngine
 {
     /// <summary>専用の球場抽選ストリームid（本編乱数を汚さない。Fork は親状態を進めない＝決定論維持）。</summary>
-    private const ulong StadiumStreamId = 13; // 設計書13
+    private const ulong StadiumStreamId = TournamentForkKeys.StadiumDraw; // 設計書13
 
     public static PrefTournamentResult Run(
         PrefFormat format, IReadOnlyList<School> entrants, NationCoefficients coeff, IRandomSource rng,

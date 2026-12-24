@@ -43,7 +43,7 @@ public sealed record RegionalQualifierPlan(IReadOnlyList<int> CopyFromAutumn, IR
 public static class QualifierStatsSim
 {
     /// <summary>専用ストリームの識別子（'KSQP'＝KoShien Qualifier Pass）。本編と衝突しない値。</summary>
-    public const ulong StreamId = 0x4B53_5150UL;
+    public const ulong StreamId = TournamentForkKeys.KoshienQualifier;
 
     /// <summary>
     /// 代表校1校ぶんの勝ち上がりを打ち直し、その校の県予選成績を <paramref name="stats"/> へ積む。
@@ -139,7 +139,7 @@ public static class QualifierStatsSim
     }
 
     /// <summary>専用ストリームの識別子（'AUQP'＝AUtumn Qualifier Pass）。秋の県大会の道のりの打ち直し（issue #1850）。</summary>
-    public const ulong AutumnStreamId = 0x4155_5150UL;
+    public const ulong AutumnStreamId = TournamentForkKeys.AutumnQualifier;
 
     /// <summary>
     /// 秋の地区大会・神宮大会に出る他県校のうち、県大会の道のりをまだ打ち直していない校の仕事を作る（issue #1850）。
