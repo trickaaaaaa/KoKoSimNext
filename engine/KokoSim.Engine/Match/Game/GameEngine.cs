@@ -3075,6 +3075,9 @@ public static class GameEngine
                         break;
                     }
                 }
+                // 打者がアウトで、ほかに封殺された走者がいる（三塁を踏んで一塁へ送る 5-5-3・本塁送球後の転送を含む）併殺も
+                // フォースの併殺＝得点は打点にしない（規則 9.04(b)(1)・issue #2513）。DoublePlayCount は従来の範囲のまま。
+                if (batterOut && runnerMoves.Any(m => m.Out && m.Force && !m.Runner.Equals(batter))) rbiRuns = 0;
             }
 
             // 打席解決後の塁状況（塁ダイヤを結果へ更新, #4）。outs はこの後 outsThisPa を加算する前の値。

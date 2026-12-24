@@ -128,6 +128,27 @@ public sealed class RecordKeepingRulesTests
         Assert.True(scored > 0, "併殺で得点が入ったシードが無い＝何も検証していない");
     }
 
+    [Fact]
+    public void ForceDoublePlay_BasesLoaded_RunScoresWithoutRbi_WhateverTheRoute()
+    {
+        // 無死満塁の併殺（二塁経由・三塁を踏んで一塁・本塁経由のどれでも）: 還った走者の打点は付かない（issue #2513）。
+        var scenario = new ScenarioStart
+        {
+            Inning = 5, IsTop = false, Outs = 0, OnFirst = true, OnSecond = true, OnThird = true,
+            AwayScore = 0, HomeScore = 0,
+        };
+        var scored = 0;
+        for (ulong seed = 1; seed <= 120; seed++)
+        {
+            var r = PlayFirstPaOnly(scenario, ForcedOutcome.DoublePlay, seed);
+            var e = r.Log.First(x => x.Inning == 5 && !x.IsTop);
+            if (e.OutsThisPa < 2 || e.RunsScored == 0) continue;
+            scored++;
+            Assert.Equal(0, r.HomeBatting.Sum(b => b.Rbi));
+        }
+        Assert.True(scored > 0, "併殺で得点が入ったシードが無い＝何も検証していない");
+    }
+
     // ===== 3. サヨナラ打の塁打（規則 9.06(f)） =====
 
     [Fact]
