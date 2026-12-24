@@ -4078,3 +4078,25 @@ screens:
       - wait: 30
       - read: =ScreenRouter.Instance.CurrentScreen
       - shot: 02-regional-preview
+
+  # ── 転任した年の入部予定者（issue #2542）。第46週で転任した直後に、転任先の予定者が並び、4月にその子たちが入部する。
+  - id: transfer-prospects-2542
+    name: "第46週で転任した直後のスカウト画面に転任先の入部予定者が並び、4月に入部する（issue #2542）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_to_week: 46
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 01-before-transfer
+      - transfer: ""
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - read: =ProspectService.Current.Players.Count
+      - shot: 02-after-transfer
+      - advance_to_week: {week: 1, year: 2}
+      - call: EventService.Clear()
+      - show: PlayerList
+      - wait: 5
+      - shot: 03-april-roster

@@ -705,6 +705,24 @@ public sealed class SaveCodecTests
         Assert.False(old.SchoolFoundedNew);
     }
 
+    // 転任した年の乱数の塩が往復すること（落とすと、転任後のロードで4月の結果が変わる）。キーが無い旧セーブは塩なし（issue #2542）。
+    [Fact]
+    public void TransferSalt_RoundTrips_AndDefaultsToNone()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        state.TransferSaltYear = 4;
+        state.TransferSalt = 0xFEDC_BA98_7654_3210UL;   // long に収まらない値も欠けないこと
+        var json = SaveCodec.Serialize(state);
+        Assert.True(SaveCodec.TryDeserialize(json, out var s, out var err), err);
+        Assert.Equal(4, s.TransferSaltYear);
+        Assert.Equal(0xFEDC_BA98_7654_3210UL, s.TransferSalt);
+
+        var stripped = json.Replace("\"transferSaltYear\"", "\"x1\"").Replace("\"transferSalt\"", "\"x2\"");
+        Assert.True(SaveCodec.TryDeserialize(stripped, out var old, out err), err);
+        Assert.Equal(0, old.TransferSaltYear);
+        Assert.Equal(0UL, old.TransferSalt);
+    }
+
     // スカウトを持たない進行（未契約／秋を跨いでいない）も往復すること。
     [Fact]
     public void ScoutingState_Null_RoundTrips()

@@ -46,7 +46,16 @@ namespace KokoSim.Unity.Shell
         /// 「確定を前に倒しただけ」のはずが別の新入生になる。
         /// </summary>
         public static IRandomSource YearRng(int newYearIndex)
-            => new Xoshiro256Random(GameSeed.Master ^ (YearRolloverStream ^ (ulong)newYearIndex));
+            => new Xoshiro256Random(GameSeed.Master ^ (YearRolloverStream ^ (ulong)newYearIndex)
+                ^ (newYearIndex == _transferSaltYear ? _transferSalt : 0UL));
+
+        // 転任した年だけ年度替わりの乱数列を旧校と分ける塩（issue #2542）。転任していない進行は 0 のまま＝1ビットも変わらない。
+        // セーブに載せ、ロードでは必ずセーブの値へ戻す（無ければ塩なし）。確定済みの学年は ProspectService が持つが、
+        // 4月の克服の抽選（SkillOvercomeStream）もこの列から分けるので、塩が抜けるとロードを挟んだだけで結果が変わる。
+        private static int _transferSaltYear;
+        private static ulong _transferSalt;
+
+        private static void ClearTransferSalt() { _transferSaltYear = 0; _transferSalt = 0UL; }
 
         /// <summary>
         /// 新入生の才能中心値（design-04 §1「名声 → 新入生の質」＋年契約スカウト網の上乗せ）。名声は
@@ -183,6 +192,7 @@ namespace KokoSim.Unity.Shell
             // 卒業・引退で空いた背番号を、在籍部員（新入生含むベンチ外）へ小さい番号から詰める
             // （#531 と同型・既存割当は壊さない非破壊。監督はメンバー設定画面で後から自由に振り直せる）。
             UniformNumberAssigner.FillVacancies(RosterLifecycle.Active(_roster));
+            ClearTransferSalt();   // 転任の塩はその年度かぎり（issue #2542）
         }
 
         /// <summary>セーブ保存: 現在の共有ロスターと卒業生の名前の表を DTO へ写す（issue #507 / #535 / #1414）。</summary>
@@ -193,6 +203,8 @@ namespace KokoSim.Unity.Shell
             s.Graduates = _graduates;
             s.SchoolFoundedNew = _foundedNew;
             s.NextPlayerId = _nextId;   // 採番の続き（issue #644。転任後はロスターの最大Idより大きい）
+            s.TransferSaltYear = _transferSaltYear;   // 転任した年の乱数の塩（issue #2542）
+            s.TransferSalt = _transferSalt;
         }
 
         /// <summary>セーブ復元: 保存したロスターと卒業生の名前の表を据える（旧版の卒業生本体は読み込み時に
@@ -204,6 +216,9 @@ namespace KokoSim.Unity.Shell
             _graduates = s.Graduates;
             _foundedNew = s.SchoolFoundedNew;
             _nextId = PlayerIdCounter.Resume(s.NextPlayerId, s.Roster, s.Stats, s.Graduates);
+            // 塩なしのセーブ（転任していない・旧セーブ）でも必ず上書きする＝読み込む前の進行の塩を残さない（issue #2542）。
+            _transferSaltYear = s.TransferSaltYear;
+            _transferSalt = s.TransferSalt;
         }
 
         private const ulong WeeklyConditionRerollStream = 0xF0F0_1855_0000_0000UL;
@@ -222,6 +237,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>新規ゲームの完全リセット: 次アクセスで既定シード（42）から再生成させる。</summary>
         public static void Reset()
         {
+            ClearTransferSalt();
             _roster = null; _graduates = null; _nextId = 0; _newSchool = false; _foundedNew = false;
             _skillNotices.Clear();
             _rosterSeed = DefaultSeed;
@@ -306,6 +322,21 @@ namespace KokoSim.Unity.Shell
             _newSchool = false;
             ProspectService.Reset();   // 旧校の入部予定者は同行しない
             ScoutService.Reset();    // 旧校でスカウト中だった候補リストも同様
+        }
+
+        /// <summary>
+        /// 転任の確定の最後（自校の同定を <see cref="NationService.SetSchoolIdentity"/> で切り替えた後）に呼ぶ（issue #2542）。
+        /// 3月の確定週以降の転任なら、転任先の入部予定者をここで作り直す＝スカウト画面の名簿が空にならない。
+        /// 乱数列は転任先の校IDで旧校と分け、4月の生成も同じ <see cref="YearRng"/> を通るので3月に見せた子がそのまま入部する（#587）。
+        /// 確定週より前の転任は何もしない（その年の3月に通常どおり確定する）。
+        /// </summary>
+        public static void RebuildProspectsAfterTransfer(int schoolId)
+        {
+            if (GameClock.Week < new KokoSim.Engine.Season.SeasonCalendar().ProspectConfirmWeek) return;
+            var year = GameClock.YearIndex;
+            _transferSaltYear = year + 1;
+            _transferSalt = 0x2542_0000UL ^ ((ulong)(uint)schoolId * 0x9E37_79B9UL);
+            ProspectService.Confirm(year + 1);
         }
 
         private static List<DevelopingPlayer> Build(ulong seed, double? talentCenterOverride = null)
