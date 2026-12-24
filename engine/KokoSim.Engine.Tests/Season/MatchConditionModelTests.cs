@@ -121,6 +121,24 @@ public sealed class MatchConditionModelTests
     }
 
     [Fact]
+    public void BlowoutLoss_AppliesPenaltyOnlyOnce_WhenPlayerBatsAndPitches()
+    {
+        var twoWay = Player(1);
+        var batterOnly = Player(2);
+        var roster = new List<DevelopingPlayer> { twoWay, batterOnly };
+        // 個人成績由来の加減点はゼロ（規定打数未満・中立の投球）＝大敗の減点だけが残る。
+        var game = Game(
+            homeBatting: new[] { Bat(twoWay.Id, atBats: 2, hits: 0), Bat(batterOnly.Id, atBats: 2, hits: 0) },
+            homePitching: new[] { Pitch(twoWay.Id, outs: 18, runs: 3, battersFaced: 22) },
+            homeRuns: 0, awayRuns: 8);
+
+        MatchConditionModel.Apply(game, managerIsAway: false, roster, F);
+
+        Assert.Equal(-F.MatchBlowoutLossPenalty, batterOnly.ConditionValue, 10);
+        Assert.Equal(batterOnly.ConditionValue, twoWay.ConditionValue, 10);
+    }
+
+    [Fact]
     public void CloseLoss_DoesNotTriggerBlowoutPenalty()
     {
         var p = Player(1);

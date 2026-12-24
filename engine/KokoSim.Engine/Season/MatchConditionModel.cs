@@ -25,18 +25,22 @@ public static class MatchConditionModel
         var byId = new Dictionary<int, DevelopingPlayer>(roster.Count);
         foreach (var dp in roster) byId[dp.Id] = dp;
 
+        // 大敗の減点は出場した選手1人につき1回だけ（打撃・投球の両方の行に載る選手に二重に掛けない・issue #2543）
+        var penalized = new HashSet<int>();
+        double Penalty(int id) => blowoutLoss && penalized.Add(id) ? -f.MatchBlowoutLossPenalty : 0.0;
+
         foreach (var line in batting)
         {
             if (line.SourceId is not { } id || line.PlateAppearances <= 0) continue;
             if (!byId.TryGetValue(id, out var dp)) continue;
-            ApplyDelta(dp, BattingDelta(line, f) + (blowoutLoss ? -f.MatchBlowoutLossPenalty : 0.0));
+            ApplyDelta(dp, BattingDelta(line, f) + Penalty(id));
         }
 
         foreach (var line in pitching)
         {
             if (line.SourceId is not { } id || line.BattersFaced <= 0) continue;
             if (!byId.TryGetValue(id, out var dp)) continue;
-            ApplyDelta(dp, PitchingDelta(line, f) + (blowoutLoss ? -f.MatchBlowoutLossPenalty : 0.0));
+            ApplyDelta(dp, PitchingDelta(line, f) + Penalty(id));
         }
     }
 
