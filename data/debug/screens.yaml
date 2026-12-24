@@ -3989,8 +3989,10 @@ screens:
       - new_game: {seed: 1}
       - set: {DebugStartFlow.SpringEnters: true}
       - click: no-such-element-2634
+      - shot: 01
 
   - id: spring-enters-leak-read-2634
     name: "直前の失敗のあと SpringEnters が false に戻っている（#2634）"
     steps:
       - read: =DebugStartFlow.SpringEnters
+      - shot: 01
