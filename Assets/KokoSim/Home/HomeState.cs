@@ -496,6 +496,13 @@ namespace KokoSim.Unity.Home
             PushFeed(SkillFeedItems(notices, "今週"));
         }
 
+        /// <summary>撮影用（screens.yaml の hover-skill-chips-2585）。全員に見える特殊能力を6つ付ける＝札が「他N」に畳まれる場面を作る。</summary>
+        public void GiveManySkillsForCapture()
+        {
+            var many = new[] { Skill.SlowStarterBat, Skill.Streaky, Skill.Grinder, Skill.ClutchHitter, Skill.OppositeFieldHitter, Skill.TeamBatting };
+            foreach (var p in Roster) p.Skills = new SkillSet(many, System.Array.Empty<Skill>());
+        }
+
         /// <summary>
         /// 入部の条件（約束）の決着を通知フィードへ流す（設計書04 §2.4）。決着そのものは
         /// <see cref="KokoSim.Unity.Shell.ScoutPromiseTracker"/> が済ませており、ここは提示だけ。

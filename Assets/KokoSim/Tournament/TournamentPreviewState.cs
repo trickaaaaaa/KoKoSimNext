@@ -331,7 +331,7 @@ namespace KokoSim.Unity.Tournament
                 // 春の地区大会は後に続く大会が無い（issue #1814）＝終着点の文言（issue #2302。以前は秋の県大会に寄せていた）
                 TK.SpringRegional => (PreviewStage.SpringRegional, 1, ""),
                 TK.SenbatsuKoshien => (PreviewStage.SenbatsuKoshien, 1, ""),
-                _ => (PreviewStage.Autumn, 2, "地区大会"),
+                _ => AutumnPrefectureStage(),
             };
         }
 
@@ -348,6 +348,23 @@ namespace KokoSim.Unity.Tournament
             var calendarYear = KokoSim.Unity.Shell.SeasonClock.SeasonBaseYear + (KokoSim.Unity.Shell.GameClock.YearIndex - 1);
             var berths = System.Math.Max(1, fmt.BerthsFor(PrefectureNames.JisOrder[prefId], calendarYear));
             return (PreviewStage.Spring, berths, "春季" + KokoSim.Unity.Shell.RegionalEntry.RegionDisplayName(region) + "大会");
+        }
+
+        /// <summary>
+        /// 秋季県大会の段階・自県の地区大会の出場枠・次の大会名（「秋季東北大会」）。県大会が地区大会を兼ねる
+        /// 東京・北海道は優勝校がそのまま明治神宮大会へ（枠1・issue #2507）。近畿の3位決定戦には触れず直接枠だけ書く（オーナー決定）。
+        /// </summary>
+        private static (PreviewStage Stage, int Berths, string Next) AutumnPrefectureStage()
+            => AutumnPrefectureStageFor(KokoSim.Unity.Shell.NationService.PrefectureId,
+                KokoSim.Unity.Shell.SeasonClock.SeasonBaseYear + (KokoSim.Unity.Shell.GameClock.YearIndex - 1));
+
+        public static (PreviewStage Stage, int Berths, string Next) AutumnPrefectureStageFor(int prefId, int calendarYear)
+        {
+            var fmt = KokoSim.Unity.Shell.RegionalFormatProvider.ForRegion(PrefectureNames.RegionOf(prefId));
+            if (fmt == null) return (PreviewStage.Autumn, 2, "地区大会");
+            if (fmt.SinglePrefecture) return (PreviewStage.Autumn, 1, KokoSim.Engine.Season.DisplayNames.Current.Jingu);
+            var berths = System.Math.Max(1, fmt.BerthsFor(PrefectureNames.JisOrder[prefId], calendarYear));
+            return (PreviewStage.Autumn, berths, "秋季" + KokoSim.Unity.Shell.RegionalEntry.RegionDisplayName(fmt.Region) + "大会");
         }
 
         /// <summary>
