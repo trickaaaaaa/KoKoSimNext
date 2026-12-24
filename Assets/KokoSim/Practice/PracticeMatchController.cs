@@ -22,7 +22,7 @@ namespace KokoSim.Unity.Practice
         private RadarChartView _radar;
 
         private readonly List<AbilityBar> _factors = new List<AbilityBar>();
-        private int _selectedId = int.MinValue;
+        private int _selectedId = int.MinValue;   // 描画のたびに View から写す（持ち主は State）
 
         private const float RadiusFactor = 0.34f;
         private const float LabelOffset = 1.22f;
@@ -48,7 +48,6 @@ namespace KokoSim.Unity.Practice
         /// <summary>スクショ・自動検証用に相手を選ぶ（通常は行クリック）。</summary>
         public void SelectOpponent(int schoolId)
         {
-            _selectedId = schoolId;
             _state.Select(schoolId);
             Render();
         }
@@ -56,6 +55,7 @@ namespace KokoSim.Unity.Practice
         private void Render()
         {
             var v = _state.BuildView();
+            _selectedId = v.SelectedSchoolId;
 
             RenderTopBar();
             SetText("pm-own", v.OwnLabel);
