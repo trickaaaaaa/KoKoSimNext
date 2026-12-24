@@ -2819,8 +2819,9 @@ captures:
     scenario: if-grounder-3b-lab
     manager: home
     force: InfieldFumbleRecoveredOut
-    shots: [judgement-0.3, judgement+0.1, judgement+0.4, catch, release]
-    video: {from: judgement-1.2, to: release+0.6, fps: 12}
+    # 弾く瞬間は start から約1.6秒（判定は拾い直してのアウト＝約4.4秒）。絶対時刻で撮る
+    shots: [1.4, 1.7, 2.0, 2.4, 2.9]
+    video: {from: 1.0, to: 3.4, fps: 12}
     probes: [FieldCatchPlan, FielderRunDiag]
   - id: first-base-receive-2594
     name: "一塁手が送球を捕り損ねる失策（捕りにいく→グラブから落ちる→拾う・issue #2594）"
