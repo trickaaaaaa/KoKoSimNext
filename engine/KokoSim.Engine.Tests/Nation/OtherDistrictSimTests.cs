@@ -68,7 +68,7 @@ public sealed class OtherDistrictSimTests
         var rosters = new NationRosters(new AiRosterDeps());
 
         var result = OtherDistrictSim.RunKnockout(schools, 2, Coeff, new Xoshiro256Random(5),
-            Schedule, "秋季地区予選代表決定", NewResolver(rosters));
+            Schedule, "秋季地区予選代表決定", NewResolver(rosters), KokoSim.Engine.Season.TournamentKind.AutumnDistrict);
 
         Assert.Equal(2, result.Qualifiers.Count);
         Assert.NotEmpty(result.Games);
@@ -111,7 +111,7 @@ public sealed class OtherDistrictSimTests
     {
         var schools = MakeSchools(5000, 2);
         var result = OtherDistrictSim.RunKnockout(schools, 2, Coeff, new Xoshiro256Random(1),
-            Schedule, "t", NewResolver(new NationRosters(new AiRosterDeps())));
+            Schedule, "t", NewResolver(new NationRosters(new AiRosterDeps())), KokoSim.Engine.Season.TournamentKind.AutumnDistrict);
         Assert.Equal(2, result.Qualifiers.Count);
         Assert.Empty(result.Games);
     }
@@ -127,7 +127,7 @@ public sealed class OtherDistrictSimTests
             var schools = MakeSchools(6000, 8);
             return blockLeague
                 ? OtherDistrictSim.RunBlockLeague(Blocks(schools), 2, Coeff, new Xoshiro256Random(9), Schedule, "t", resolver: null)
-                : OtherDistrictSim.RunKnockout(schools, 4, Coeff, new Xoshiro256Random(9), Schedule, "t", resolver: null);
+                : OtherDistrictSim.RunKnockout(schools, 4, Coeff, new Xoshiro256Random(9), Schedule, "t", resolver: null, KokoSim.Engine.Season.TournamentKind.AutumnDistrict);
         }
 
         var result = Run();

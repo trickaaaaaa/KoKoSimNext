@@ -33,7 +33,7 @@ public static class OtherDistrictSim
     public static OtherDistrictResult RunKnockout(
         IReadOnlyList<School> entrants, int advance, NationCoefficients coeff, IRandomSource rng,
         TournamentSchedule schedule, string title, IBackgroundMatchResolver? resolver,
-        Season.TournamentKind kind = Season.TournamentKind.AutumnDistrict)
+        Season.TournamentKind kind)
     {
         if (entrants.Count <= advance) return new OtherDistrictResult(entrants, Array.Empty<OtherDistrictGame>());
 
