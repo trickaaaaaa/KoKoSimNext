@@ -2021,5 +2021,52 @@ namespace KokoSim.EditorTests
             Rig.ResetForNewPlateAppearance();   // 投球の頭は同じ入口を通る＝バント構えを下ろさない
             Assert.AreEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName());
         }
+
+        /// <summary>
+        /// 据え置き明けに構えへ戻るクロスフェードは、止めた姿勢から始まること（issue #2587）。
+        /// 退場側をクリップ0秒の姿勢から作ると、据え置き明けに姿勢が1コマで跳ぶ。
+        /// 骨の移動量では測れなかった（フェードを始めたコマに移る先の姿勢が映る件＝#2589 と、接地・ルートの補正が
+        /// 同じコマに混ざり、実装を壊しても直しても同じ値になる）ので、退場側のクリップ時刻を直接読む。
+        /// 実装を壊して（退場時刻に -1 を渡す＝0秒の姿勢）赤になることを確認済み。
+        /// </summary>
+        [Test]
+        public void Catcher_ReturnToStance_FadesOutFromTheHeldPose()
+        {
+            var rig = Rig;
+            var pitch = new DuelPitchFlight(0.05f, 0.2f, 0.05f, 0.6f, 0.5f, 0.05f, 0.2f, 140f);
+            rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null);
+            const float dt = 1f / 60f;
+            float exitTime = -1f;
+            for (int i = 0; i < 600 && exitTime < 0f; i++)
+            {
+                rig.Tick(dt);
+                exitTime = rig.CatcherFadeFromTimeForTest;
+            }
+            Assert.That(rig.CatcherFadingForTest, Is.True, "据え置き明けのクロスフェードが起きなかった");
+            Assert.That(exitTime, Is.GreaterThan(0.05f), $"退場側がクリップ {exitTime:F3}s（0秒の姿勢）から始まっている");
+        }
+
+        /// <summary>見逃し（トップで据え置き）→構えのクロスフェードも、止めた姿勢から始まること（issue #2587）。</summary>
+        [Test]
+        public void Batter_TakeHold_ReturnToStance_FadesOutFromTheHeldPose()
+        {
+            var rig = Rig;
+            var pitch = new DuelPitchFlight(0.05f, 0.2f, 0.05f, 0.6f, 0.5f, 0.05f, 0.2f, 140f);
+            rig.OnPitchWindup(0.5f);
+            const float dt = 1f / 60f;
+            for (float t = dt; t < DuelStageRig.WindupSeconds + 1e-4f; t += dt) rig.Tick(dt);
+            rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null);
+            // 据え置き（0.45秒）が明けて構えへ戻るクロスフェードに入るまで進め、退場側の時刻を読む。
+            // 退場側がクリップ0秒の姿勢だと、トップ用の開き戻しの補正まで0秒の姿勢に掛かって上体が余計に回る
+            float exitTime = -1f;
+            bool fading = false;
+            for (int i = 0; i < 900 && !fading; i++)
+            {
+                rig.Tick(dt);
+                if (i * dt >= 0.6f && rig.BatterClipForTest.Fading) { fading = true; exitTime = rig.BatterFadeFromTimeForTest; }
+            }
+            Assert.That(fading, Is.True, "見逃しの据え置き明けのクロスフェードが起きなかった");
+            Assert.That(exitTime, Is.GreaterThan(0.3f), $"退場側がクリップ {exitTime:F3}s（0秒の姿勢）から始まっている");
+        }
     }
 }
