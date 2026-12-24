@@ -4048,3 +4048,33 @@ screens:
       - call: OpenModal(1)
       - wait: 5
       - shot: 03-modal-normal
+
+  # ── 大会展望のシード欄（issue #2549）。県大会＝抽選のシード校だけ「第Nシード」・地区大会＝1位校のシードがある地区（東海）の1位校だけ ──
+  - id: seed-label-2549
+    name: "愛知（東海）：秋季県大会の展望（第Nシード／ノーシード）→秋季東海大会の展望（シード校だけ第Nシード・他は欄なし）（issue #2549）"
+    steps:
+      - new_game: {seed: 1, prefecture: 22, school: 桜丘, district: 0}
+      - boost_roster: {level: 95, cap: 99}
+      - advance_to_kind: Autumn
+      - wait: 10
+      - click: ev-novel
+      - wait: 3
+      - click: ev-novel
+      - wait: 5
+      - click: nav-tournament
+      - wait: 30
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - shot: 01-autumn-prefecture-preview
+      - play_tournament: ""
+      - advance_to_kind: Regional
+      - read: =GameSession.Current.Title
+      - read: =GameSession.Current.Field.Count
+      - wait: 10
+      - click: ev-novel
+      - wait: 3
+      - click: ev-novel
+      - wait: 5
+      - click: nav-tournament
+      - wait: 30
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - shot: 02-regional-preview
