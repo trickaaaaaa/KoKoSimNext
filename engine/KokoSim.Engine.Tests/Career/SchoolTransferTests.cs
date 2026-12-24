@@ -5,6 +5,7 @@ using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Roster;
+using KokoSim.Engine.Players;
 using KokoSim.Engine.Saves;
 using KokoSim.Engine.Season;
 using KokoSim.Engine.Tests.Saves;
@@ -95,6 +96,134 @@ public sealed class SchoolTransferTests
             b.Select(p => (p.Name, p.GrowthType, p.Personality, p.Cap(AbilityKind.Power))));
         Assert.Contains(a, p => p.IsCaptain);
         Assert.Contains(a, p => p.UniformNumber > 0);
+    }
+
+    /// <summary>引き継いだ部員は学年に応じた対左経験を持ち（全員0にならない）、同じ入力なら同じ値（issue #2486）。</summary>
+    [Fact]
+    public void ToManagerRoster_GivesLeftExperienceByGrade_Deterministically()
+    {
+        var nation = SaveTestFixtures.BuildNation();
+        var rosters = new NationRosters(new AiRosterDeps());
+        var byGrade = new Dictionary<int, List<double>> { [1] = new(), [3] = new() };
+        foreach (var school in nation.Schools.Take(40))
+        {
+            var r = rosters.GetOrBootstrap(school, Year);
+            var (a, _) = TransferRosterConversion.ToManagerRoster(r, 1, Seed);
+            var (b, _) = TransferRosterConversion.ToManagerRoster(r, 1, Seed);
+            Assert.Equal(a.Select(p => p.LeftExperiencePa), b.Select(p => p.LeftExperiencePa));
+            Assert.Equal(a.Select(p => p.AbilityGrowthAptitude(AbilityKind.Contact)),
+                b.Select(p => p.AbilityGrowthAptitude(AbilityKind.Contact)));
+            foreach (var p in a)
+                if (byGrade.ContainsKey(p.Grade)) byGrade[p.Grade].Add(p.LeftExperiencePa);
+        }
+        Assert.True(byGrade[1].Average() > 5, $"1年 {byGrade[1].Average():F1}");
+        Assert.True(byGrade[3].Average() > byGrade[1].Average() + 10,
+            $"1年 {byGrade[1].Average():F1} / 3年 {byGrade[3].Average():F1}");
+    }
+
+    /// <summary>
+    /// 対左経験と伸びやすさを足しても、前からある推定値は1つも変わらない（issue #2486 の完了条件2）。
+    /// 期待値は #2486 の<b>前</b>のコード（main の ddfe4130）で同じ入力から取った値。乱数の状態（変換後の xoshiro の
+    /// 4語と Box-Muller の予備の有無）も固定するので、Fork をやめて親の列から直接引く書き方に変えると、列の途中でも
+    /// 末尾でも赤になる。入力は手で組んだ3人＝全国の生成を変えてもこの値は動かない。
+    /// <see cref="RosterCoefficients"/> の成長・上限の係数を調整したときだけ、出力の行を貼り直す。
+    /// </summary>
+    [Fact]
+    public void ToDevelopingPlayer_KeepsEveryEarlierInferredValue()
+    {
+        var expected = new[]
+        {
+            "Late/Late/Standard/Late 1.317077485/0.745984214/1.148116658 51.788673932 52,36,50,67,49,87,77,79,77,85,54,79,65,83,76,97,75 54/52 39ad1ea621ed5974-7c6d5d10302571b2-548c5920ee5e0a0d-e4acd2f5a8c842c0+",
+            "Early/Standard/Early/Early 1.022383199/0.736680003/0.763023802 37.752846625 78,51,50,68,58,67,58,58,69,60,49,66,55,54,59,62,62 66/53 3dd5940c0b79e52e-18dcfd4b448e2565-4a2f92af592d57e1-dbfb17e3eb499a06+",
+            "Late/Late/Late/Late 1.339525408/1.245168217/1.284426860 67.231285536 84,99,50,68,44,58,48,55,52,57,54,58,49,50,55,51,51 75/37 0965ad8d6d546951-ad56567e410e1ec0-2e9f932b4343cd04-dba4dd1591767ec2+",
+        };
+        var actual = InferenceSamples().Select(ai =>
+        {
+            var rng = new Xoshiro256Random(Seed).Fork((ulong)(uint)ai.Id);
+            var dp = TransferRosterConversion.ToDevelopingPlayer(ai, rng, new RosterCoefficients(), new PersonalityCoefficients());
+            return DescribeInferred(dp, (Xoshiro256Random)rng);
+        }).ToList();
+        Assert.True(expected.SequenceEqual(actual), "推定値が変わった:\n" + string.Join("\n", actual));
+    }
+
+    /// <summary>1年の投手・2年の野手・3年の怪物。学年で伸びしろの縮み方が違うので3学年ぶん置く。</summary>
+    private static IEnumerable<AiPlayer> InferenceSamples()
+    {
+        var apt = Enumerable.Repeat(50, 9).ToArray();
+        yield return new AiPlayer(1, Year, apt, PhenomType.None, 1, new Player
+        {
+            Contact = 22, Power = 25, Speed = 31, ArmStrength = 48, Mental = 33, Lead = 21,
+            Pitching = new PitcherAttributes
+            {
+                MaxVelocityKmh = 134, Control = 41, StaminaPitches = 88, PitchRank = 37,
+                Repertoire = new[]
+                {
+                    new PitchSlot { Type = PitchType.Fastball, Power = 44, Sharpness = 37 },
+                    new PitchSlot { Type = PitchType.Slider, Power = 37, Sharpness = 42 },
+                },
+            },
+        });
+        yield return new AiPlayer(2, Year - 1, apt, PhenomType.None, 2, new Player
+        {
+            Contact = 46, Power = 39, Speed = 52, Fielding = 44, Catching = 41, Mental = 47, Lead = 36,
+        });
+        yield return new AiPlayer(3, Year - 2, apt, PhenomType.Slugger, 3, new Player
+        {
+            Contact = 71, Power = 93, Speed = 40, Discipline = 58, Mental = 62, Lead = 28,
+        });
+    }
+
+    private static string DescribeInferred(DevelopingPlayer p, Xoshiro256Random rng)
+    {
+        // 正規乱数は Math.Log/Cos を通るので、末尾の桁は OS の数学ライブラリで変わりうる＝小数9桁で比べる。
+        static string F(double v) => v.ToString("F9", System.Globalization.CultureInfo.InvariantCulture);
+        var state = rng.CaptureState();
+        return string.Join(" ",
+            $"{p.GrowthType}/{p.PitchingGrowthType}/{p.BattingGrowthType}/{p.DefenseGrowthType}",
+            $"{F(p.PitchingGrowth)}/{F(p.BattingGrowth)}/{F(p.DefenseGrowth)}",
+            F(p.InjuryResistance),
+            string.Join(",", AbilityKinds.All.Select(p.Cap)),
+            $"{p.MentalCap}/{p.LeadCap}",
+            string.Join("-", state.Take(4).Select(w => w.ToString("x16"))) + (state[5] != 0 ? "+" : ""));
+    }
+
+    /// <summary>
+    /// 能力ごとの伸びやすさは新入生と同じ分布（issue #2486・#2066）。新入生（<see cref="ProspectGenerator.Intake"/>）と
+    /// 並べて、平均・ばらつき・ミートとパワーが逆向きに寄る割合を比べる。見えない能力（選球眼・弾道・球威）は新入生と同じく1.0のまま。
+    /// </summary>
+    [Fact]
+    public void ToManagerRoster_RollsGrowthAptitudeLikeNewcomers()
+    {
+        var c = new RosterCoefficients();
+        var nation = SaveTestFixtures.BuildNation();
+        var rosters = new NationRosters(new AiRosterDeps());
+        var transferred = nation.Schools.Take(100)
+            .SelectMany(s => TransferRosterConversion.ToManagerRoster(rosters.GetOrBootstrap(s, Year), 1, Seed).Players).ToList();
+        var newcomers = new List<DevelopingPlayer>();
+        for (var s = 0; newcomers.Count < transferred.Count; s++)
+            newcomers.AddRange(ProspectGenerator.Intake(1, c, new Xoshiro256Random((ulong)(90000 + s))));
+
+        static (double Mean, double Sd) Stat(List<DevelopingPlayer> ps, AbilityKind k)
+        {
+            var mean = ps.Average(p => p.AbilityGrowthAptitude(k));
+            return (mean, System.Math.Sqrt(ps.Average(p => System.Math.Pow(p.AbilityGrowthAptitude(k) - mean, 2))));
+        }
+        static double OppositeRate(List<DevelopingPlayer> ps) => ps.Average(p =>
+            (p.AbilityGrowthAptitude(AbilityKind.Contact) - 1.0) * (p.AbilityGrowthAptitude(AbilityKind.Power) - 1.0) < 0 ? 1.0 : 0.0);
+
+        foreach (var k in AbilityKinds.All)
+        {
+            var (mean, sd) = Stat(transferred, k);
+            var (newMean, newSd) = Stat(newcomers, k);
+            // 投手側の平均だけは新入生が球質タイプへ寄るぶんわずかにずれる（AI校の選手は型を持たないので対称）＝幅で吸収する。
+            Assert.True(System.Math.Abs(mean - newMean) < 0.01, $"{k} 平均 転任 {mean:F4} / 新入生 {newMean:F4}");
+            Assert.True(System.Math.Abs(sd - newSd) < 0.005, $"{k} ばらつき 転任 {sd:F4} / 新入生 {newSd:F4}");
+        }
+        // 寄せの確率0.65どうし＝逆向きは 0.65²＋0.35²≒54.5%（寄せていなければ50%）。
+        var opposite = OppositeRate(transferred);
+        Assert.True(opposite > 0.52, $"ミート／パワーが逆向き 転任 {opposite:P1}");
+        Assert.True(System.Math.Abs(opposite - OppositeRate(newcomers)) < 0.04,
+            $"ミート／パワーが逆向き 転任 {opposite:P1} / 新入生 {OppositeRate(newcomers):P1}");
     }
 
     /// <summary>3年生は伸びしろが1年ぶんしか残っていない＝推定上限の伸びしろは1年生より小さい（平均で）。</summary>

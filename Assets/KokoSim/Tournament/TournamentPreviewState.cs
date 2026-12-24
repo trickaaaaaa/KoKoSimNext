@@ -164,7 +164,7 @@ namespace KokoSim.Unity.Tournament
             {
                 Title = preview.Title, Meta = preview.Meta, Lead = preview.Lead,
                 ContendersHeading = TournamentPreviewBuilder.ContendersHeading(stage),
-                IsLeague = stage == PreviewStage.DistrictLeague,
+                IsLeague = stage.IsLeague(),
             };
             if (showEntrants)
                 v.Entrants = koshien ? BuildEntrants(d.Field)
@@ -305,11 +305,12 @@ namespace KokoSim.Unity.Tournament
         /// 大会ごとの差分は「見出し文言（stage）」「上位何校が次へ行くか」「次の舞台」の3点だけ。
         /// 3軸・格付け・寸評のロジックは TournamentPreviewBuilder 1本で共通（engine 側で分岐）。
         /// リーグ戦（地区予選のブロック総当たり・issue #772）は各ブロックの上位校が県大会へ進む（issue #783）。
+        /// 春も同じリーグ戦をするので、春か秋かは大会の種類で分ける（issue #2600）。
         /// </summary>
         private static (PreviewStage Stage, int Berths, string Next) StageOf(KokoSim.Unity.Shell.TournamentDisplay d)
         {
             if (d.Runner is BlockLeagueRunner league)
-                return (PreviewStage.DistrictLeague, league.AdvancePerBlock, "県大会");
+                return (PreviewStages.LeagueOf(d.Kind), league.AdvancePerBlock, "県大会");
             return d.Kind switch
             {
                 TK.Summer => (PreviewStage.SummerPrefecture, 1, KokoSim.Engine.Season.DisplayNames.Current.Koshien),

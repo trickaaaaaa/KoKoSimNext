@@ -201,7 +201,7 @@ namespace KokoSim.Unity.Shell
         /// 持っている（<c>TournamentRunnerState.Current</c>・<c>RoundEntrants</c>）ので、ロードしても表は変わらない。
         ///
         /// <para>混ぜるのは抽選の列だけ（<see cref="TournamentDraw.Salted"/>）＝試合の列・他県の大会（裏の全国シム）は
-        /// 今のまま（オーナー決定 2026-12-10）。新規ゲームの「ロードしても同じ」を選んだセーブ・まだ一度もロードしていない間は 0
+        /// 今のまま（オーナー決定 2026-12-10）。まだ一度もロードしていない間は 0
         /// ＝塩を入れる前と同じ表。観るだけの大会（自校が出ない大会）には渡さない。</para>
         /// </summary>
         internal static ulong PlayerDrawSalt => GameSeed.LoadSalt;

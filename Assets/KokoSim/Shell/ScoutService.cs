@@ -93,7 +93,7 @@ namespace KokoSim.Unity.Shell
             var rng = new Xoshiro256Random(GameSeed.Master ^ (ListStream ^ (ulong)joinYearIndex));
             Current = ScoutModel.BuildCandidates(
                 joinYearIndex, SelectedField, Level, slots, NationService.PrefectureId, HomeTier(),
-                RosterService.TalentCenter(), ManagerService.ContractEffects.ScoutTalentAdd,
+                RosterService.TalentCenterFromFameOnly(), ManagerService.ContractEffects.ScoutTalentAdd,
                 new RosterCoefficients(), Coeff, StrengthCoeff, rng);
             return true;
         }

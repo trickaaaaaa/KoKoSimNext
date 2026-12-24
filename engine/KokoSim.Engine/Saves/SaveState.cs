@@ -65,14 +65,8 @@ public sealed class SaveState
     public bool LegacyFixedSeeds { get; set; }
 
     /// <summary>
-    /// セーブを読み直すたびに自校の試合の展開と今週の調子を変えるか（issue #1855）。新規ゲームの設定で決め、そのセーブの間は固定。
-    /// キーが無い（設定を作る前の）セーブは true。
-    /// </summary>
-    public bool RerollOnLoad { get; set; } = true;
-
-    /// <summary>
     /// 保存した時点で効いていたロードの塩（issue #1855・<see cref="Match.Game.GameContext.MatchSalt"/>）。バグ報告から
-    /// そのプレイを再現するための記録で、読み込みのたびに新しい塩へ引き直す。0＝まだ読み直していない／「切」。
+    /// そのプレイを再現するための記録で、読み込みのたびに新しい塩へ引き直す。0＝まだ読み直していない。
     /// </summary>
     public ulong LoadSalt { get; set; }
     public int Week { get; set; }
