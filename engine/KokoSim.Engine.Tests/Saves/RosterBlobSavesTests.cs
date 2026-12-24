@@ -144,6 +144,49 @@ public sealed class RosterBlobSavesTests
         Assert.False(string.IsNullOrEmpty(err));
     }
 
+    private static byte[] DeepNest(int depth)
+    {
+        var b = new List<byte> { 0x00 };                       // 文字の表0件
+        for (var i = 0; i < depth; i++) { b.Add(0x04); b.Add(0x02); }   // 要素1つの並び
+        b.Add(0x00);
+        return b.ToArray();
+    }
+
+    /// <summary>深い入れ子は FormatException（StackOverflow でゲームごと落ちない・#2555）。</summary>
+    [Fact]
+    public void DeepNesting_ThrowsFormatException()
+    {
+        Assert.Throws<FormatException>(() => RosterBlobSaves.SchoolFromBytes(DeepNest(50000), Array.Empty<int>()));
+        // 上限ちょうどは読める。
+        var r = new BlobReader(DeepNest(BlobReader.MaxDepth));
+        r.Value();
+        Assert.True(r.AtEnd);
+        Assert.Throws<FormatException>(() => new BlobReader(DeepNest(BlobReader.MaxDepth + 1)).Value());
+    }
+
+    /// <summary>文字の表の数・選手の人数が残りバイト数を超える塊は FormatException。</summary>
+    [Fact]
+    public void HugeCounts_ThrowFormatException()
+    {
+        var huge = new byte[] { 0x80, 0x80, 0x80, 0x80, 0x08 };   // 2^30
+        Assert.Throws<FormatException>(() => new BlobReader(huge));
+        // 表0件・見出しは Null・人数が巨大。
+        var players = new List<byte> { 0x00, 0x00 };
+        players.AddRange(huge);
+        Assert.Throws<FormatException>(() => RosterBlobSaves.SchoolFromBytes(players.ToArray(), Array.Empty<int>()));
+    }
+
+    /// <summary>塊が深い入れ子のセーブは、例外で落ちず「読めないセーブ」になる。</summary>
+    [Fact]
+    public void DeepNestedBlob_FailsTheLoad_WithoutThrowing()
+    {
+        var root = JsonValue.Parse(SaveCodec.Serialize(new SaveState { NationRosters = Rosters(1) })).AsObject();
+        var school = root.Obj("nationRosters").Arr("schools").Obj(0);
+        school.Add("blob", Convert.ToBase64String(DeepNest(50000)));
+        Assert.False(SaveCodec.TryDeserialize(root.ToString(), out _, out var err));
+        Assert.False(string.IsNullOrEmpty(err));
+    }
+
     /// <summary>デバッグ用の書き出し（Balance の save-json）は、名簿をキー付きの配列に戻す。</summary>
     [Fact]
     public void ReadableJson_ExpandsTheRosters()
