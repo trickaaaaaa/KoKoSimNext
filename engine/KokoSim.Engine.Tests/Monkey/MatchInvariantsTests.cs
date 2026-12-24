@@ -89,6 +89,16 @@ public sealed class MatchInvariantsTests
     }
 
     [Fact]
+    public void PitchingOutsOverCap_IsDetectedEvenWhenEndedEarly()
+    {
+        // 途中終了（サヨナラ・コールド）でも上限（相手の攻撃半回数×3）は超えられない（issue #2557）。
+        var r = Healthy();
+        var pitching = r.AwayPitching.ToList();
+        pitching[0] = pitching[0] with { Outs = pitching[0].Outs + 1 };
+        AssertBroken(r with { MercyEnded = true, AwayPitching = pitching }, "pitching-outs-over");
+    }
+
+    [Fact]
     public void FourthOut_IsDetected()
     {
         var r = Healthy();
