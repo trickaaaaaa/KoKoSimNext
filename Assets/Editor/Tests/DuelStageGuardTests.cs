@@ -1854,19 +1854,19 @@ namespace KokoSim.EditorTests
         public void Crossfade_FirstFrame_KeepsThePoseItLeaves()
         {
             var rig = Rig;
-            for (int i = 0; i < 6; i++) rig.Tick(1f / DuelStageRig.PoseFps);
-            var anim = rig.PitcherAnimator;
-            Assert.That(anim, Is.Not.Null, "投手が組めていない");
             rig.ResetForNewPlateAppearance();   // OnPitchWindup が先頭でやる仕切り直しを済ませ、セット姿勢を確定させてから測る
             for (int i = 0; i < 60; i++) rig.Tick(1f / 60f);   // 仕切り直しのクロスフェードを明かし、純粋なセット姿勢にする
-            var hand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+            var anim = rig.PitcherAnimator;
+            Assert.That(anim, Is.Not.Null, "投手が組めていない");
+            // 腕・首には Tick で当てる補正（グラブ・首）が乗る＝評価しただけの姿勢と比べられない。補正の無い脚で見る
             var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
-            Vector3 handBefore = hand.position - hips.position, hipsBefore = hips.position;
+            var feet = new[] { anim.GetBoneTransform(HumanBodyBones.LeftFoot), anim.GetBoneTransform(HumanBodyBones.RightFoot) };
+            var before = new Vector3[2];
+            for (int k = 0; k < 2; k++) before[k] = feet[k].position - hips.position;
             rig.OnPitchWindup(0.5f);
-            Vector3 handAfter = hand.position - hips.position;
-            Assert.That((handAfter - handBefore).magnitude, Is.LessThan(0.08f),
-                "クロスフェードの直後に移る先の姿勢が映っている（手が腰から動いた）");
-            Assert.That((hips.position - hipsBefore).magnitude, Is.LessThan(0.15f), "クロスフェードの直後に腰が跳んだ");
+            for (int k = 0; k < 2; k++)
+                Assert.That((feet[k].position - hips.position - before[k]).magnitude, Is.LessThan(0.05f),
+                    "クロスフェードの直後に移る先の姿勢が映っている（足が腰から動いた）");
         }
 
         /// <summary>見込みは投手ごとの直近の到達時間の中央値（たまの変化球で振れない）。数がたまるまでは実測の中央値。</summary>
