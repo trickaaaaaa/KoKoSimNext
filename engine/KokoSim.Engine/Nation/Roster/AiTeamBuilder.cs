@@ -110,6 +110,22 @@ public static class AiTeamBuilder
             && AceRestSelector.ShouldRestAce(school, aceRest, deps.EnemyAi);
         var starterAi = restAce ? pitchers[1] : trueAce;
 
+        // 大会の登録の背番号（SourceId→番号）。乱数を使わない純関数で大会中は動かない＝球数の台帳のキーにもなる。
+        Dictionary<int, int>? registeredNumbers = null;
+        Dictionary<int, int> Registered() => registeredNumbers ??=
+            StrengthTeamFactory.AllPlayers(BuildFrom(active, school, yearIndex, deps))
+                .Where(p => p.SourceId is not null).ToDictionary(p => p.SourceId!.Value, p => p.UniformNumber);
+
+        // 週の球数の上限（設計書05 §1.3）に達した投手は先発させない（オーナー決定 2026-12-24）。先発させると先頭打者に
+        // 投げただけで交代になる。温存で外した日は控えの順→エースの順に、投げられる者を探す。全員が上限なら元の人選のまま。
+        if (trueAce is not null && aceRest is not null
+            && WeeklyPitchLimitGate.SpentNumbers(school.Id, aceRest, modernRules, calendarYear) is { Count: > 0 } spent)
+        {
+            var preferred = restAce ? pitchers.Skip(1).Append(trueAce) : pitchers;
+            starterAi = preferred.FirstOrDefault(p => !(Registered().TryGetValue(p.Id, out var n) && spent.Contains(n))) ?? starterAi;
+            restAce = starterAi!.Id != trueAce.Id;
+        }
+
         var order = new List<Player>(9);
         var bench = new List<Player>();
         var usedIds = new HashSet<int>();
@@ -214,15 +230,15 @@ public static class AiTeamBuilder
         // 当日出ていない登録者の空き番号を若い順に借りる。
         if (restAce)
         {
-            var registered = StrengthTeamFactory.AllPlayers(BuildFrom(active, school, yearIndex, deps))
-                .ToDictionary(p => p.SourceId, p => p.UniformNumber);
+            var registered = Registered();
+            bool IsRegistered(Player p) => p.SourceId is { } id && registered.ContainsKey(id);
             var today = order.Concat(bullpen).Concat(bench).ToList();
-            var used = new HashSet<int>(today.Where(p => registered.ContainsKey(p.SourceId)).Select(p => registered[p.SourceId]));
+            var used = new HashSet<int>(today.Where(p => IsRegistered(p)).Select(p => registered[p.SourceId!.Value]));
             var free = new Queue<int>(Enumerable.Range(1, AiUniformNumbers.BenchSize).Where(n => !used.Contains(n)));
             Player Reg(Player p)
-                => p with { UniformNumber = registered.TryGetValue(p.SourceId, out var n) ? n : free.Dequeue() };
+                => p with { UniformNumber = IsRegistered(p) && registered.TryGetValue(p.SourceId!.Value, out var n) ? n : free.Dequeue() };
             // 登録者を先に確定させてから未登録者へ空き番号を配る（呼び出し順に依らず決定論）。
-            var renumbered = today.Where(p => registered.ContainsKey(p.SourceId)).Concat(today.Where(p => !registered.ContainsKey(p.SourceId)))
+            var renumbered = today.Where(p => IsRegistered(p)).Concat(today.Where(p => !IsRegistered(p)))
                 .ToDictionary(p => p.SourceId, Reg);
             order = order.Select(p => renumbered[p.SourceId]).ToList();
             bullpen = bullpen.Select(p => renumbered[p.SourceId]).ToList();

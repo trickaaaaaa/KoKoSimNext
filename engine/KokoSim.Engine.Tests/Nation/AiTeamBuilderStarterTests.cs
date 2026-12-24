@@ -125,4 +125,52 @@ public sealed class AiTeamBuilderStarterTests
         }
         Assert.Equal(20, checkedSchools);
     }
+
+    // ── 週の球数の上限（設計書05 §1.3・オーナー決定 2026-12-24）: 上限に達した投手は先発させない ──
+
+    private const int Day = 10;
+    private static readonly ModernRules Rules = new();
+
+    /// <summary>先発（背番号・選手ID）。<paramref name="spent"/> の背番号は前日までに500球投げている。</summary>
+    private static (int Number, int? Id) StarterWhenSpent(EnemyAiCoefficients ai, int year, params int[] spent)
+    {
+        var deps = new AiRosterDeps { EnemyAi = ai };
+        var school = MakeSchool(1, 90);
+        var ledger = new TournamentPitchLedger();
+        foreach (var n in spent) ledger.Record(PitcherLedgerKey.ForOpponent(school.Id, n), 500, Day - 1);
+        var team = AiTeamBuilder.Build(AiRosterFactory.Bootstrap(school, 1, deps), school, 1, deps, Rules, year,
+            new AceRestContext(Tier.G, RoundsRemaining: 3, MatchDay: Day, Ledger: ledger));
+        var starter = team.StartingPitcher ?? team.BattingOrder[team.PitcherSlot];   // DH の日は打順に投手が居ない
+        return (starter.UniformNumber, starter.SourceId);
+    }
+
+    private static readonly EnemyAiCoefficients NeverRest = new() { AceRestFloor = 0.0, AceRestCap = 0.0 };
+
+    [Fact]
+    public void AceAtTheWeeklyLimit_DoesNotStart()
+    {
+        Assert.Equal(AceRestSelector.AceUniformNumber, StarterWhenSpent(NeverRest, 2026).Number);
+        Assert.NotEqual(AceRestSelector.AceUniformNumber, StarterWhenSpent(NeverRest, 2026, AceRestSelector.AceUniformNumber).Number);
+    }
+
+    [Fact]
+    public void RestDay_SkipsTheNextPitcherAtTheLimit_AndFallsBackToTheAce()
+    {
+        var second = StarterWhenSpent(AlwaysRest, 2026);
+        var third = StarterWhenSpent(AlwaysRest, 2026, second.Number);
+        Assert.NotEqual(second.Id, third.Id);
+        Assert.NotEqual(AceRestSelector.AceUniformNumber, third.Number);
+
+        // 控えが全員上限なら、温存をやめてエースが投げる
+        var others = Enumerable.Range(2, AiUniformNumbers.BenchSize - 1).ToArray();
+        Assert.Equal(AceRestSelector.AceUniformNumber, StarterWhenSpent(AlwaysRest, 2026, others).Number);
+    }
+
+    [Fact]
+    public void EveryoneAtTheLimit_OrBeforeTheRule_KeepsTheOriginalChoice()
+    {
+        var all = Enumerable.Range(1, AiUniformNumbers.BenchSize).ToArray();
+        Assert.Equal(AceRestSelector.AceUniformNumber, StarterWhenSpent(NeverRest, 2026, all).Number);
+        Assert.Equal(AceRestSelector.AceUniformNumber, StarterWhenSpent(NeverRest, 2019, all).Number);   // 球数制限の前の年代
+    }
 }
