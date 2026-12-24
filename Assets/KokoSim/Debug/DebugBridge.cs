@@ -361,6 +361,8 @@ namespace KokoSim.Unity.Debugging
         {
             try
             {
+                // 未生成なら Active を参照しない（参照した瞬間に既定ロスターが作られてしまう・issue #2633）
+                if (!RosterService.IsGenerated) { source = "generated"; return null; }
                 var roster = RosterService.Active;
                 if (roster == null || roster.Count == 0) { source = "generated"; return null; }
                 var team = PlayerMatchResolver.BuildManagerTeam("自校");
