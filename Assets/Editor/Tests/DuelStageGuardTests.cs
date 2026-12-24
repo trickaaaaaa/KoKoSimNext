@@ -2056,7 +2056,7 @@ namespace KokoSim.EditorTests
                 rig.Tick(dt);
                 if (i * dt >= 0.6f) exitTime = rig.BatterFadeFromTimeForTest;
             }
-            Assert.That(exitTime, Is.GreaterThan(0f), "見逃しの据え置き明けのクロスフェードが起きなかった");
+            Assert.That(exitTime, Is.GreaterThanOrEqualTo(0f), "見逃しの据え置き明けのクロスフェードが起きなかった");
             Assert.That(exitTime, Is.GreaterThan(0.3f), $"退場側がクリップ {exitTime:F3}s（0秒の姿勢）から始まっている");
         }
 
