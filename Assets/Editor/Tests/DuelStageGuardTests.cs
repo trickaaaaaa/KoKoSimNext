@@ -2054,23 +2054,29 @@ namespace KokoSim.EditorTests
             Assert.That(jump, Is.LessThan(MaxFadeStartJumpM), $"フェードに入ったコマで手が {jump:F3}m 跳んだ（止めた姿勢から繋がっていない）");
         }
 
-        private const float MaxFadeStartJumpM = 0.10f;
+        /// <summary>止めた姿勢から、フェードに入って3コマ後（重み約2割）までに骨が動いてよい量[m]。</summary>
+        private const float MaxFadeStartJumpM = 0.35f;
 
-        /// <summary>skipSec 以降で初めてフェードに入ったコマの、直前のコマからの骨の移動量[m]（入らなければ -1）。</summary>
+        /// <summary>
+        /// skipSec 以降で初めてフェードに入ったコマの3コマ後の、フェードに入る直前のコマからの骨の移動量[m]（入らなければ -1）。
+        /// 入ったコマそのものは測らない: 移る先の姿勢が1コマだけ映る件（#2589）が混ざるため。
+        /// 退場側が止めた姿勢なら重み2割ぶんしか動かないが、クリップ0秒の姿勢だと移る先とほぼ同じ形＝ほぼ全量跳ぶ。
+        /// </summary>
         private static float FirstFadeFrameJump(DuelStageRig rig, System.Func<DuelStageRig, bool> fading,
             System.Func<DuelStageRig, Vector3> bone, float skipSec)
         {
             const float dt = 1f / 60f;
-            Vector3 prev = bone(rig); UnityEngine.Debug.Log($"[edge2587] start hips={rig.BatterBoneForTest(HumanBodyBones.Hips)} hand={prev}");
+            Vector3 prev = bone(rig);
             bool wasFading = fading(rig);
+            int edge = -1;
+            Vector3 held = prev;
             for (int i = 0; i < 900; i++)
             {
                 rig.Tick(dt);
                 bool f = fading(rig);
                 Vector3 cur = bone(rig);
-                if (i >= 48 && i <= 53) UnityEngine.Debug.Log($"[edge2587] f{i} fading={f} bt={rig.BatterClipForTest.Time:F3} hips={rig.BatterBoneForTest(HumanBodyBones.Hips)} hand={cur}");
-                if (f != wasFading || (cur - prev).magnitude > 0.1f) UnityEngine.Debug.Log($"[edge2587] t={i*dt:F3} fading={f} bt={rig.BatterClipForTest.Time:F3} d={(cur - prev).magnitude:F3} hipsNow={rig.BatterBoneForTest(HumanBodyBones.Hips)} handNow={cur}");
-                if (f && !wasFading) { UnityEngine.Debug.Log($"[edge2587] t={i*dt:F3} jump={(cur - prev).magnitude:F3}"); if (i * dt >= skipSec) return (cur - prev).magnitude; }
+                if (edge < 0 && f && !wasFading && i * dt >= skipSec) { edge = i; held = prev; }
+                if (edge >= 0 && i == edge + 3) { UnityEngine.Debug.Log($"[edge2587] result={(cur - held).magnitude:F3}"); return (cur - held).magnitude; }
                 prev = cur; wasFading = f;
             }
             return -1f;
