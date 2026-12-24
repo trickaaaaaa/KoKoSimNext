@@ -3909,18 +3909,60 @@ screens:
       - wait: 20
       - shot: 02-aomori
 
-  # ── 最低14pxの文字（#2840・#2836 子4）：ホーム・選手・システム・上の帯 ──
+  # ── 最低14pxの文字（#2840・#2836 子4）：ホーム・選手・システム・上の帯。1280×720（game_scale）で撮る ──
   - id: min-font-home-system-2840
-    name: "ホーム・選手の成績/能力・システム・上の帯の文字を14pxへ（issue #2840）"
+    name: "ホーム（故障者の最長行・最長名）・選手の成績/能力・システム・上の帯の文字を14pxへ（1280×720・issue #2840）"
+    size: {w: 1280, h: 720}
+    game_scale: true
     steps:
       - new_game: {seed: 1}
       - advance_weeks: 10
       - call: EventService.Clear()
+      - set: {RosterService.Active.0.Name: "小笠原　龍之介", RosterService.Active.0.Injury: Severe, RosterService.Active.0.InjuryType: Inflammation, RosterService.Active.0.InjurySite: Ankle, RosterService.Active.0.InjuryWeeksRemaining: 35}
+      - set: {RosterService.Active.1.Name: "長谷川　龍之介", RosterService.Active.1.Injury: Moderate, RosterService.Active.1.InjuryType: Inflammation, RosterService.Active.1.InjurySite: Ankle, RosterService.Active.1.InjuryWeeksRemaining: 3}
+      - set: {RosterService.Active.2.Name: "柳田　空", RosterService.Active.2.Injury: Minor, RosterService.Active.2.InjuryType: Sprain, RosterService.Active.2.InjuryWeeksRemaining: 2}
       - show: HomeDashboard
+      - wait: 8
       - shot: 01-home
+      - set: {PlayerSelection.Index: 3, PlayerSelection.Pinned: true}
       - show: PlayerList
-      - shot: 02-player
+      - wait: 5
+      - shot: 02-player-abilities
+      - click: tab-stats-btn
+      - wait: 3
+      - shot: 03-player-stats
       - call: SaveSlots.Save("manual1")
       - show: SaveSlots
       - wait: 5
-      - shot: 03-saves
+      - shot: 04-saves
+
+  - id: min-font-tournament-bar-2840
+    name: "大会中の上の帯（ボタンと日付が長い）の文字が14pxで切れない（1280×720・issue #2840）"
+    size: {w: 1280, h: 720}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - advance_weeks: 16
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 8
+      - shot: 01-tournament-home
+      - advance_to_match_day: ""
+      - show: HomeDashboard
+      - wait: 8
+      - shot: 02-match-day-home
+
+  - id: min-font-pitch-compact-2840
+    name: "メンバー設定の2人比較（投手能力タブ）で球種チップ compact が14pxで切れない（1280×720・issue #2840）"
+    size: {w: 1280, h: 720}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - transfer: ""
+      - call: EventService.Clear()
+      - show: MemberSetting
+      - click: .ms-row--out[0]
+      - hover: .ms-row[2]
+      - click: .ms-tab[1]
+      - wait: 5
+      - shot: 01-compare-pitcher
