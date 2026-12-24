@@ -780,9 +780,12 @@ namespace KokoSim.Unity.Tournament
             chip.text = "総合 " + c.TierLetter;
             chip.AddToClassList("tp-team-sub__rank");
             sub.Add(chip);
-            var seed = new Label(c.SeedLabel);
-            seed.AddToClassList("tp-seed");
-            sub.Add(seed);
+            if (!string.IsNullOrEmpty(c.SeedLabel))   // 全校が抽選の大会はシードの欄を出さない（issue #2549）
+            {
+                var seed = new Label(c.SeedLabel);
+                seed.AddToClassList("tp-seed");
+                sub.Add(seed);
+            }
             body.Add(sub);
 
             var blurb = new Label(c.Blurb);

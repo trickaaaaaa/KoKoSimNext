@@ -108,7 +108,7 @@ public sealed class LeagueCrossTableTests
         var texts = new List<string> { p.Title, p.Meta, p.Lead };
         texts.AddRange(p.Contenders.Select(c => c.Blurb));
         texts.AddRange(p.Contenders.Select(c => TournamentPreviewBuilder.MarkLabel(c.Mark, stage)));
-        texts.AddRange(p.Contenders.Select(c => TournamentPreviewBuilder.SeedLabel(c.Mark, c.Seed, stage)));
+        texts.AddRange(p.Contenders.Select(c => TournamentPreviewBuilder.SeedLabel(c.Seed, field.Count, stage)));
         texts.Add(TournamentPreviewBuilder.ContendersHeading(stage));
         // 出場校すべての校別寸評（パンフレットの登録メンバー表に載る）
         foreach (var s in field)
@@ -123,7 +123,7 @@ public sealed class LeagueCrossTableTests
         Assert.Contains("各ブロックの上位2校", p.Lead);
         Assert.Contains("県大会", p.Meta);
         Assert.Equal("有力校", TournamentPreviewBuilder.ContendersHeading(stage));
-        Assert.Equal("戦力評価3位", TournamentPreviewBuilder.SeedLabel(ContenderMark.Contender, 3, stage));
+        Assert.Equal("戦力評価3位", TournamentPreviewBuilder.SeedLabel(3, field.Count, stage));
     }
 
     /// <summary>春のリーグ戦のリードに、秋の「新チーム最初の公式戦」を出さない（issue #2600）。秋は従来どおり。</summary>
@@ -141,8 +141,46 @@ public sealed class LeagueCrossTableTests
     {
         // 既存の舞台は従来どおり（勝ち抜き戦の語のまま）
         Assert.Equal("優勝候補", TournamentPreviewBuilder.MarkLabel(ContenderMark.Favorite, PreviewStage.Autumn));
-        Assert.Equal("第3シード", TournamentPreviewBuilder.SeedLabel(ContenderMark.Contender, 3, PreviewStage.Autumn));
-        Assert.Equal("ノーシード", TournamentPreviewBuilder.SeedLabel(ContenderMark.DarkHorse, 7, PreviewStage.Autumn));
+        Assert.Equal("第3シード", TournamentPreviewBuilder.SeedLabel(3, 64, PreviewStage.Autumn));
         Assert.Equal("優勝争いの構図", TournamentPreviewBuilder.ContendersHeading(PreviewStage.SummerPrefecture));
+    }
+
+    /// <summary>「第Nシード」は抽選のシード数までだけ。伏兵も同じ規則（issue #2549）。</summary>
+    [Theory]
+    [InlineData(200, 16)]
+    [InlineData(64, 8)]
+    [InlineData(16, 2)]
+    public void SeedLabel_OnlyTheDrawnSeedsAreLabelled(int entrants, int seeds)
+    {
+        Assert.Equal(seeds, TournamentDraw.SeedCountFor(entrants));
+        foreach (var stage in new[] { PreviewStage.Autumn, PreviewStage.SummerPrefecture, PreviewStage.Spring, PreviewStage.SpringDistrict })
+        {
+            Assert.Equal("第1シード", TournamentPreviewBuilder.SeedLabel(1, entrants, stage));
+            Assert.Equal($"第{seeds}シード", TournamentPreviewBuilder.SeedLabel(seeds, entrants, stage));
+            Assert.Equal("ノーシード", TournamentPreviewBuilder.SeedLabel(seeds + 1, entrants, stage));
+            Assert.Equal("ノーシード", TournamentPreviewBuilder.SeedLabel(entrants, entrants, stage));
+        }
+    }
+
+    /// <summary>全校が抽選の大会・地区大会は「シード」の欄を出さない（issue #2549）。</summary>
+    [Theory]
+    [InlineData(PreviewStage.SummerKoshien)]
+    [InlineData(PreviewStage.SenbatsuKoshien)]
+    [InlineData(PreviewStage.Regional)]
+    [InlineData(PreviewStage.SpringRegional)]
+    [InlineData(PreviewStage.Jingu)]
+    public void SeedLabel_EmptyWhereNoSeedColumn(PreviewStage stage)
+        => Assert.Equal("", TournamentPreviewBuilder.SeedLabel(1, 49, stage));
+
+    /// <summary>春を辞退した自校（春の順位なし＝最下位）は夏に「ノーシード」。</summary>
+    [Fact]
+    public void SeedLabel_SkippedSpringSchoolIsNoSeedInSummer()
+    {
+        var field = Field();
+        var me = field[0];
+        // 他校は春の順位あり・自校だけ春の順位なし
+        var ranks = field.Where(s => s.Id != me.Id).Select((s, i) => (s.Id, i + 1)).ToDictionary(t => t.Id, t => t.Item2);
+        var r = TournamentPreviewBuilder.BuildRosterFor(me, field, berths: 2, stage: PreviewStage.SummerPrefecture, springRanks: ranks);
+        Assert.Equal("ノーシード", r.SeedLabel);
     }
 }

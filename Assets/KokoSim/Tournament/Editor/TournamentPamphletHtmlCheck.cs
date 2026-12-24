@@ -151,7 +151,7 @@ namespace KokoSim.Unity.Tournament
                     MarkSym = c.Mark == ContenderMark.Favorite ? "◎" : c.Mark == ContenderMark.Contender ? "○" : "▲",
                     MarkClass = "cont", MarkLabel = TournamentPreviewBuilder.MarkLabel(c.Mark, PreviewStage.DistrictLeague),
                     Name = c.Name, TierLetter = c.Tier.ToString(),
-                    SeedLabel = TournamentPreviewBuilder.SeedLabel(c.Mark, c.Seed, PreviewStage.DistrictLeague),
+                    SeedLabel = TournamentPreviewBuilder.SeedLabel(c.Seed, field.Count, PreviewStage.DistrictLeague),
                     Blurb = c.Blurb, Batting = c.Rating.Batting, Pitching = c.Rating.Pitching, Defense = c.Rating.Defense,
                 });
             foreach (var n in preview.NotablePlayers)

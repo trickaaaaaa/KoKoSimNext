@@ -209,7 +209,7 @@ public static class TournamentPreviewBuilder
             var b = built[c.SchoolId];
             var notable = PickNotable(c, b.Pick, b.Book, stage, yearIndex, ph, out var teamBlurb, statPeriodLabel);
             notables.Add(notable);
-            rosters.Add(BuildRoster(c, b.Team, stage, teamBlurb));
+            rosters.Add(BuildRoster(c, b.Team, stage, teamBlurb, entrants.Count));
         }
 
         return new TournamentPreview(title, meta, lead, contenders, notables, rosters);
@@ -256,7 +256,7 @@ public static class TournamentPreviewBuilder
             Rating: rating,
             Blurb: blurbs[school.Id], SchoolId: school.Id);
         PickNotable(contender, pick, book, stage, yearIndex, ph, out var teamBlurb);
-        return BuildRoster(contender, team, stage, teamBlurb);
+        return BuildRoster(contender, team, stage, teamBlurb, entrants.Count);
     }
 
     /// <summary>
@@ -346,7 +346,7 @@ public static class TournamentPreviewBuilder
             SchoolId: c.SchoolId);
     }
 
-    private static RosterExcerpt BuildRoster(PreviewContender c, Match.Game.Team team, PreviewStage stage, string teamBlurb)
+    private static RosterExcerpt BuildRoster(PreviewContender c, Match.Game.Team team, PreviewStage stage, string teamBlurb, int entrantCount)
     {
         var members = team.BattingOrder.Concat(team.Reserves)
             .Concat(team.StartingPitcher is { } sp && !team.Reserves.Contains(sp) && !team.BattingOrder.Contains(sp)
@@ -357,16 +357,23 @@ public static class TournamentPreviewBuilder
                 p.Grade, Players.HandednessLabels.Combined(p.Throws, p.Bats),
                 SourceId: p.SourceId ?? 0))
             .ToList();
-        return new RosterExcerpt(c.Name, c.Tier, SeedLabel(c.Mark, c.Seed, stage), teamBlurb, members, c.Rating, c.SchoolId);
+        return new RosterExcerpt(c.Name, c.Tier, SeedLabel(c.Seed, entrantCount, stage), teamBlurb, members, c.Rating, c.SchoolId);
     }
 
     /// <summary>
-    /// シード欄の文言。勝ち抜き戦は「第Nシード」（伏兵は「ノーシード」）。リーグ戦（地区予選）には
-    /// シードが無いので、同じ序列を「戦力評価N位」と書く（issue #783）。文言は engine が決める。
+    /// シード欄の文言（issue #2549）。実際にシードがある大会で、シードされた学校だけ「第Nシード」と書く。
+    /// 県大会（秋・春・夏・春の地区予選）は抽選のシード数（<see cref="TournamentDraw.SeedCountFor"/>）までが「第Nシード」、
+    /// それ以外は伏兵も含めて「ノーシード」（<paramref name="seed"/> は <see cref="SeedRanking.Order"/> の序列＝実際の抽選と同じ並び）。
+    /// 全校が抽選の甲子園・センバツと、シードが抽選で決まる地区大会・神宮は欄を出さない（空文字）。
+    /// リーグ戦（地区予選）にはシードが無いので、同じ序列を「戦力評価N位」と書く（issue #783）。文言は engine が決める。
     /// </summary>
-    public static string SeedLabel(ContenderMark mark, int seed, PreviewStage stage)
-        => stage.IsLeague() ? $"戦力評価{seed}位"
-            : mark == ContenderMark.DarkHorse ? "ノーシード" : $"第{seed}シード";
+    public static string SeedLabel(int seed, int entrantCount, PreviewStage stage)
+    {
+        if (stage.IsLeague()) return $"戦力評価{seed}位";
+        if (stage is PreviewStage.SummerKoshien or PreviewStage.SenbatsuKoshien
+            or PreviewStage.Regional or PreviewStage.SpringRegional or PreviewStage.Jingu) return "";
+        return seed >= 1 && seed <= TournamentDraw.SeedCountFor(entrantCount) ? $"第{seed}シード" : "ノーシード";
+    }
 
     /// <summary>
     /// 格付けの呼び名（◎○▲）。リーグ戦には優勝が無いので ◎ は「本命」（issue #783）。
