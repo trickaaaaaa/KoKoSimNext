@@ -117,6 +117,10 @@ public static class ScoutPromiseJudge
                 case ScoutPromiseKind.NoBunt:
                     Settle(outcomes, p, kept: true);
                     break;
+                case ScoutPromiseKind.SingleDigitNumber:
+                    // 保険（#2541）: 背番号決定の場面が無かった年でも、年度末までに今の背番号で決着させる
+                    Settle(outcomes, p, kept: p.UniformNumber >= 1 && p.UniformNumber <= SingleDigitMax);
+                    break;
             }
         }
         return outcomes;

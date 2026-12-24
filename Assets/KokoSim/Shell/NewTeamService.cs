@@ -73,6 +73,8 @@ namespace KokoSim.Unity.Shell
             // （CaptainSelector.BeginNewTeam がそのまま続ける）。指名を出さずに発足の流れを閉じる。
             if (transition.Retired.Count == 0)
             {
+                // 背番号決定の画面も開かないので、「一桁の背番号」の約束はここで今の背番号から決着させる（#2541）
+                ScoutPromiseTracker.AfterNumbersDecided();
                 Skip();
                 return;
             }
