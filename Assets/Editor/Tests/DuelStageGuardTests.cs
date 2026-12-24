@@ -1059,17 +1059,22 @@ namespace KokoSim.EditorTests
             };
             var gr = gait(false);
             var gl = gait(true);
-            int settled = 0;
+            int settled = 0, bad = 0;
+            var badAt = new System.Text.StringBuilder();
             for (int i = 0; i < gr.Count; i++)
             {
                 // 曲がり始めは向きが回転の速さ制限で追う途中＋左右の表で段が違う＝比べない。右投げが進行方向に合った（5°未満）
-                // コマで、左投げも合っていること（鏡映の符号を掛け忘れると左投げだけ MoveDirDeg の約2倍ずれる）
+                // コマで、左投げも合っていること（鏡映の符号を掛け忘れると左投げだけ MoveDirDeg の約2倍ずれる＝走っている間ずっと）
                 if (gr[i] < 0f || gr[i] >= 5f) continue;
                 settled++;
-                Assert.That(gl[i], Is.InRange(0f, 5f),
-                    $"t={i * step:F2}s 左投げの足の運びが進行方向からずれている（右={gr[i]:F1}°・左={gl[i]:F1}°）");
+                if (gl[i] >= 0f && gl[i] < 5f) continue;
+                bad++;
+                if (badAt.Length < 200) badAt.Append($" t={i * step:F2}s:{gl[i]:F0}°");
             }
             Assert.That(settled, Is.GreaterThan(30), "前提: 右投げが進行方向に合って走るコマが十分ある");
+            // 段の切り替わりの1〜2コマは外れてよい。符号の掛け忘れなら大半のコマが外れる
+            Assert.That(bad, Is.LessThanOrEqualTo(settled / 10),
+                $"左投げの足の運びが進行方向からずれている（{bad}/{settled}コマ）:{badAt}");
 
             var right = run(false);
             var lefty = run(true);
