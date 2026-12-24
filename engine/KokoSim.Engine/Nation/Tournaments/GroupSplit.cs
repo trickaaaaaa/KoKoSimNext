@@ -6,6 +6,8 @@ namespace KokoSim.Engine.Nation.Tournaments;
 /// 地区ブロック分割（設計書05 §1.5 group_split / CHANGELOG 27-28）。
 /// 各ブロックへ地理割 or 抽選で振り分け、ブロック内で子ステージ（knockout/round_robin）を実行し、
 /// 上位が次ステージへ進む。敗者復活（loser_bracket）は各ブロックで代表決定戦を追加する。決定論。
+/// 注: 敗者復活は現在どの県のデータも使っていない（兵庫も #2550 で外した）。純パーサ（実ゲーム経路）は読まないので、
+/// 県に足すと2経路がずれる＝足すならパーサ側も揃えること（全県テスト GroupSplit_AdvanceTotal_MatchesParserRule_ForEveryPrefecture が見張る）。
 /// </summary>
 public static class GroupSplit
 {
@@ -53,7 +55,7 @@ public static class GroupSplit
             {
                 var result = Knockout.Run(group, coeff, rng, thirdPlaceMatch: false, recorder);
                 advancers.AddRange(result.Top(advancePerGroup));
-                // 敗者復活: 進出できなかった中から代表決定戦（設計書05 §1.5, 兵庫型）。
+                // 敗者復活: 進出できなかった中から代表決定戦（設計書05 §1.5。使う県は今は無い・コード内で組んだ形式のテストだけが通す）。
                 if (loserAdvance > 0)
                 {
                     var revived = result.Placement.Skip(advancePerGroup).ToList();

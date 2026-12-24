@@ -169,8 +169,42 @@ public sealed class TournamentFormatTests
         var teams = Schools(60, districtMod: 5);
         var advancers = GroupSplit.Run(teams, fmt.Stages[0], Coeff, new Xoshiro256Random(7), s => s.DistrictId);
         Assert.Equal(40, advancers.Count); // 5地区×8（敗者復活で増えない・#2550）
-        Assert.Equal(41, advancers.Count + 1); // ＋推薦1＝県大会 entries
-        Assert.Equal(41, fmt.Stages[1].Entries);
+        Assert.Equal(41, fmt.Stages[1].Entries); // 40＋推薦1
+        Assert.Equal(advancers.Count + 1, fmt.Stages[1].Entries);
+
+        // 推薦校（地区予選に出ない1校）を足して県大会へ出すと41校が1つずつ現れる
+        var recommended = Sch(9999, 95.0, district: 0);
+        var r = PrefTournamentEngine.Run(fmt, teams, Coeff, new Xoshiro256Random(7), recommended);
+        Assert.Equal(41, r.FinalPlacement.Count);
+        Assert.Contains(r.FinalPlacement, sc => sc.Id == 9999);
+    }
+
+    /// <summary>
+    /// 全県で、Config の完全ロード（GroupSplit が実際に出す進出校数）と純パーサ（実ゲームの <see cref="PrefFormatDistrictParser.AdvanceOf"/>）
+    /// の合計が一致する。片方だけが読む項目（敗者復活 loser_bracket など）が入ると2経路の乖離がここで赤くなる（issue #2550）。
+    /// </summary>
+    [Fact]
+    public void GroupSplit_AdvanceTotal_MatchesParserRule_ForEveryPrefecture()
+    {
+        var dir = System.IO.Path.GetDirectoryName(DataFile("pref-formats/nara.yaml"))!;
+        var files = System.IO.Directory.GetFiles(dir, "*.yaml").Where(f => System.IO.Path.GetFileName(f) != "regional-tournaments.yaml");
+        var checkedCount = 0;
+        foreach (var file in files)
+        {
+            var rule = PrefFormatDistrictParser.ParseRule(System.IO.File.ReadAllText(file));
+            var fmt = KokoSim.Config.PrefFormatLoader.LoadFromFile(file);
+            var stage = fmt.Stages.FirstOrDefault(s => s.Type == StageType.GroupSplit);
+            if (stage is null || rule.Districts <= 0 || rule.IsBlockLeague) continue;
+            Assert.True(stage.LoserBracket is not { Enabled: true }, $"{fmt.Pref}: 純パーサは loser_bracket を読まない");
+
+            var teams = Schools(rule.Districts * 12, districtMod: rule.Districts);
+            var sizes = Enumerable.Range(0, rule.Districts).Select(_ => 12).ToList();
+            var viaEngine = GroupSplit.Run(teams, stage, Coeff, new Xoshiro256Random(3), s => s.DistrictId).Count;
+            var viaParser = Enumerable.Range(0, rule.Districts).Sum(d => rule.AdvanceOf(d, sizes));
+            Assert.True(viaEngine == viaParser, $"{fmt.Pref}: engine={viaEngine} parser={viaParser}");
+            checkedCount++;
+        }
+        Assert.True(checkedCount >= 3, $"検査した県が少なすぎる: {checkedCount}");
     }
 
     // ===== 地区大会の枠配分（regional-tournaments.yaml） =====
