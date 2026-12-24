@@ -41,6 +41,10 @@ public static class CoefficientFingerprint
         Append(sb, "fatigue", ctx.Fatigue);
         Append(sb, "recovery", ctx.PitchRecovery);
         Append(sb, "weather", ctx.Weather);
+        // 後から足した係数（issue #2556）。風・コールド・怪我の種類表も試合結果を動かす。
+        Append(sb, "wind", ctx.Wind);
+        Append(sb, "mercy", ctx.MercyRule);
+        Append(sb, "injurycatalog", ctx.InjuryCatalog);
         Append(sb, "form", ctx.Form);
         Append(sb, "skills", ctx.Skills);
         Append(sb, "pressure", ctx.Pressure);

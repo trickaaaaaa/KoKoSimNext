@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using KokoSim.Engine.Match.Game;
@@ -103,6 +104,16 @@ public readonly record struct ReproToken(
           .Append(ctx.Field.CenterFenceM.ToString("F2", c)).Append('|')
           .Append(ctx.Field.RightFenceM.ToString("F2", c)).Append('|')
           .Append(ctx.Field.FenceHeightM.ToString("F2", c)).Append('\n');
+        // 後から足した試合設定（issue #2556）。既定値のときは何も足さない＝既定だけの対戦カードの指紋は1バイトも変わらない。
+        // 天候（気温・雨）・プレッシャー段階・引退試合・試合ごとの塩・風の向きの偏り・屋内は、どれも試合結果を動かす。
+        var ext = new StringBuilder();
+        if (ctx.Weather is { } weather) ext.Append("w:").Append(CoefficientFingerprint.OfValue(weather, 16)).Append(',');
+        if (ctx.PressureStageBonus != 0) ext.Append("ps:").Append(ctx.PressureStageBonus.ToString(c)).Append(',');
+        if (ctx.RetirementOnLine) ext.Append("rl,");
+        if (ctx.MatchSalt != 0UL) ext.Append("ms:").Append(ctx.MatchSalt.ToString(c)).Append(',');
+        if (ctx.Field.WindBiasBearingDeg is { } bearing) ext.Append("wb:").Append(bearing.ToString("F2", c)).Append(',');
+        if (ctx.Field.Indoor) ext.Append("in,");
+        if (ext.Length > 0) sb.Append("rules2|").Append(ext).Append('\n');
         if (scenario is not null) sb.Append("scenario|").Append(scenario).Append('\n');
 
         using var sha = SHA256.Create();
@@ -120,6 +131,42 @@ public readonly record struct ReproToken(
         // 控えは1本の名簿（issue #381）。旧 "bp"/"bn" の2タグを "rs" へ統合したので、
         // 本変更をまたぐ再現トークンは指紋不一致になる＝警告して再生しない（設計書17 §3.3 の想定どおり）。
         foreach (var p in t.Reserves) AppendPlayer(sb, "rs", p);
+        AppendTeamExtras(sb, t);
+    }
+
+    /// <summary>
+    /// 後から足したチーム設定（issue #2556）。既定値のときは何も足さない＝既定だけの対戦カードの指紋は変わらない。
+    /// <b>入れないと決めたもの</b>: <c>Tactics</c>（采配の頭脳。敵AIは再生側が ReplayBrainSpec から組み直し、
+    /// 自校は決定列で再現するので、対戦カードの同一性ではない）・<c>BenchEntry</c>/<c>UsesDh</c>（導出）。
+    /// </summary>
+    private static void AppendTeamExtras(StringBuilder sb, Team t)
+    {
+        var c = CultureInfo.InvariantCulture;
+        var ext = new StringBuilder();
+        if (t.Captain is { } cap) ext.Append("cap:").Append(cap.SourceId?.ToString(c) ?? cap.Name).Append(',');
+        if (t.ManagerTacticalSense is { } ts) ext.Append("ts:").Append(ts.ToString(c)).Append(',');
+        if (t.RelieveMarginFactor != 1.0) ext.Append("rm:").Append(t.RelieveMarginFactor.ToString("R", c)).Append(',');
+        if (t.MomentumLevel != 0) ext.Append("mo:").Append(t.MomentumLevel.ToString(c)).Append(',');
+        if (t.SchoolStrength is { } ss) ext.Append("ss:").Append(ss.ToString("R", c)).Append(',');
+        if (t.Morale is { } mr) ext.Append("mr:").Append(mr.ToString("R", c)).Append(',');
+        if (t.ExtraPressure != 0) ext.Append("xp:").Append(t.ExtraPressure.ToString(c)).Append(',');
+        if (t.CohesionDelta != 0.0) ext.Append("cd:").Append(t.CohesionDelta.ToString("R", c)).Append(',');
+        if (t.BatteryInnings is { Count: > 0 } bi)
+        {
+            ext.Append("bi:");
+            foreach (var kv in bi.OrderBy(k => k.Key.PitcherId).ThenBy(k => k.Key.CatcherId))
+                ext.Append(kv.Key.PitcherId.ToString(c)).Append('-').Append(kv.Key.CatcherId.ToString(c))
+                   .Append('=').Append(kv.Value.ToString("R", c)).Append(';');
+            ext.Append(',');
+        }
+        if (t.PromiseGuard is { IsEmpty: false } g)
+        {
+            ext.Append("pg:");
+            foreach (var ids in new[] { g.NoPinchHitForIds, g.NoBuntIds, g.NoEntryIds, g.NoPitchIds })
+                ext.Append(string.Join("/", ids.OrderBy(i => i))).Append('~');
+            ext.Append(',');
+        }
+        if (ext.Length > 0) sb.Append("tx|").Append(ext).Append('\n');
     }
 
     private static void AppendPlayer(StringBuilder sb, string tag, Player p)
@@ -160,6 +207,28 @@ public readonly record struct ReproToken(
         // 隠し能力（親 issue #2043）も試合結果を動かしうる＝指紋に入れる。持っていない選手は何も足さない
         // ＝隠し能力の無い対戦カード（手で作ったチーム・表より前のトークン）の指紋は1バイトも変わらない。
         if (p.Hidden.Count > 0) sb.Append("|h:").Append(p.Hidden.ToFingerprint());
+        // 後から足した項目（issue #2556）: 投手センス・調子・対左経験・バント/チャンスの癖・性格の軸・怪我。
+        // 既定値の選手は何も足さない＝既定だけの対戦カード（手で組んだチーム・古いトークン）の指紋は変わらない。
+        var ext = new StringBuilder();
+        if (p.PitcherSense != AbilityScale.AverageDisplay) ext.Append("ps:").Append(p.PitcherSense.ToString(c)).Append(',');
+        if (p.Condition != Condition.Normal) ext.Append("cn:").Append(p.Condition).Append(',');
+        if (p.ConditionValue != 0.0) ext.Append("cv:").Append(p.ConditionValue.ToString("R", c)).Append(',');
+        if (!double.IsPositiveInfinity(p.LeftExperiencePa)) ext.Append("lx:").Append(p.LeftExperiencePa.ToString("R", c)).Append(',');
+        if (p.BuntSuccessBonus != 0.0) ext.Append("bb:").Append(p.BuntSuccessBonus.ToString("R", c)).Append(',');
+        if (p.ChanceHitFactor != 1.0) ext.Append("ch:").Append(p.ChanceHitFactor.ToString("R", c)).Append(',');
+        if (p.Leadership != 50) ext.Append("ld:").Append(p.Leadership.ToString(c)).Append(',');
+        if (p.Receptiveness != 50) ext.Append("rc:").Append(p.Receptiveness.ToString(c)).Append(',');
+        if (p.Diligence != 50) ext.Append("dl:").Append(p.Diligence.ToString(c)).Append(',');
+        if (p.Selflessness != 50) ext.Append("sf:").Append(p.Selflessness.ToString(c)).Append(',');
+        if (p.Injury != InjurySeverity.None) ext.Append("ij:").Append(p.Injury).Append(',');
+        if (p.InjuryResistance != 50.0) ext.Append("ir:").Append(p.InjuryResistance.ToString("R", c)).Append(',');
+        // 学年（バッテリーの相性・伝令の効き）・位置ごとの守備力と適性（交代の選び・守備位置の入替）も試合の進み方を動かす。
+        if (p.Grade != 0) ext.Append("gr:").Append(p.Grade.ToString(c)).Append(',');
+        if (p.FieldingByPosition is { } fbp) ext.Append("fp:").Append(string.Join("/", fbp)).Append(',');
+        if (p.PositionAptitudes is { } apt) ext.Append("pa:").Append(string.Join("/", apt)).Append(',');
+        // 入れないと決めたもの: Phenom・BatterArchetype*・SelfGrowthJitter・StyleOffset は育成と表示の出自で、
+        // 試合の解決は読まない（読むのは能力値に反映済みの結果）。Personality は4軸からの導出。
+        if (ext.Length > 0) sb.Append("|x:").Append(ext);
         sb.Append('\n');
     }
 
