@@ -550,15 +550,8 @@ public static class GrowthEventModel
         return target - before;
     }
 
-    /// <summary>才能上限を上げる（上限99）。戻り値＝実際に上がった量。</summary>
-    private static int LiftCap(DevelopingPlayer p, AbilityKind k, int amount)
-    {
-        var before = p.Cap(k);
-        var after = Math.Min(99, before + amount);
-        if (after <= before) return 0;
-        p.SetCap(k, after);
-        return after - before;
-    }
+    /// <summary>才能上限を上げる（スタミナ以外は99で止める）。戻り値＝実際に上がった量。</summary>
+    private static int LiftCap(DevelopingPlayer p, AbilityKind k, int amount) => p.RaiseCap(k, amount);
 
     /// <summary><paramref name="kinds"/> から別々の能力を <paramref name="count"/> 個選んで上げる。上がった分だけ返す。</summary>
     private static List<AbilityGain> RaiseDistinct(DevelopingPlayer p, AbilityKind[] kinds, int count, int amount,
