@@ -3755,34 +3755,30 @@ screens:
       - wait: 3
       - shot: 02-after-leave
 
-  # ── 秋季県大会の大会展望の出場枠と次の大会名（issue #2507）。宮城＝3校・東京＝明治神宮大会へ1校・滋賀＝直接の2校だけ ──
+  # ── 秋季県大会の大会展望の出場枠と次の大会名（issue #2507）。青森＝3校・滋賀＝直接の2校だけ ──
   - id: autumn-preview-berths-2507
-    name: "秋季県大会の大会展望: 宮城・東京・滋賀で、出場枠と次の大会名が県ごとに正しい（issue #2507）"
+    name: "秋季県大会の大会展望: 青森は3校・滋賀は直接の2校だけで、次の大会名も県ごとに正しい（issue #2507。地区予選の無い県で撮る）"
     steps:
-      - new_game: {seed: 1, prefecture: 3}
+      - new_game: {seed: 1, prefecture: 1}
       - call: TutorialService.Progress.Dismiss()
       - call: TournamentEntry.Enter(Autumn)
+      - call: HomeState.Current.ConsumeBanner()
       - call: EventService.Clear()
+      - read: =GameSession.Current.Kind
       - show: TournamentPreview
       - wait: 10
       - read: =ScreenRouter.Instance.CurrentScreen
-      - shot: 01-miyagi
-      - new_game: {seed: 1, prefecture: 12}
-      - call: TutorialService.Progress.Dismiss()
-      - call: TournamentEntry.Enter(Autumn)
-      - call: EventService.Clear()
-      - show: TournamentPreview
-      - wait: 10
-      - read: =ScreenRouter.Instance.CurrentScreen
-      - shot: 02-tokyo
+      - shot: 01-aomori
       - new_game: {seed: 1, prefecture: 24}
       - call: TutorialService.Progress.Dismiss()
       - call: TournamentEntry.Enter(Autumn)
+      - call: HomeState.Current.ConsumeBanner()
       - call: EventService.Clear()
+      - read: =GameSession.Current.Kind
       - show: TournamentPreview
       - wait: 10
       - read: =ScreenRouter.Instance.CurrentScreen
-      - shot: 03-shiga
+      - shot: 02-shiga
 
   # ── 特殊能力の札と「他N」の吹き出し（issue #2585）。メンバー設定（ui-root だけの画面）と選手一覧（root のある画面） ──
   - id: hover-skill-chips-2585
