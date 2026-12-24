@@ -251,6 +251,7 @@ namespace KokoSim.Unity.Match
             var shift = CatchBodyShiftNow(a);
             x += shift.x;
             z += shift.y;
+            ApplyFenceInset(a, ref x, ref z);   // フェンス際で足が面へ入らないためのずらし（issue #2451）
             // 引数は**ステージ座標**（x=+一塁側・yaw=世界の向き）。左投手は x=0 面の鏡映親ノード
             // （localScale.x=-1）の下に居るので、そのまま local へ書くと x も向きも左右が逆になる
             // ＝一塁カバーに走る左投手が三塁側へ走り、一塁は無人のままアウトになった（issue #672 の再現で実害）。
@@ -6390,6 +6391,7 @@ namespace KokoSim.Unity.Match
             // 切り替わる瞬間に engine の位置（陣形込み）へ最初から置く＝0 にする（陣形で最大約10m
             // 動く差を0.3秒で滑らせない。issue #1936）
             _loco.Clear();
+            _fenceInset.Clear();
             _locoMaxPosErr = _locoMaxYawStep = _locoMaxSpeed = 0f;
             _locoMoveFrames = _locoClampFrames = 0;
             _locoSlipMax = 0f; _locoSlipMin = float.MaxValue;
@@ -6518,6 +6520,7 @@ namespace KokoSim.Unity.Match
             _hrDeadT = float.PositiveInfinity;
             _fieldStationCuts.Clear();
             _loco.Clear();
+            _fenceInset.Clear();
             _catchEvents.Clear();
             _throwEvents.Clear();
             _runnerMotion.Clear();

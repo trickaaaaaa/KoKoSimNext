@@ -2846,6 +2846,80 @@ captures:
     video: {from: release-3.2, to: release+0.5, fps: 12}
     probes: [FielderDiag]
 
+  # フェンス際で拾ってすぐ投げる外野手の足がフェンスへ入らない（issue #2451）。before＝直す前／無印＝既定
+  - id: of-wall-2451-left-before
+    name: "フェンス際で拾ってすぐ投げる（左翼・直す前・issue #2451）"
+    scenario: of-wall-left-lab
+    manager: home
+    overrides: {DuelStageRig.FenceKeepOut: false}
+    shots: [release-0.4, release-0.1, release+0.1]
+    video: {from: release-1.5, to: release+0.8, fps: 12}
+    probes: [FielderDiag]
+
+  - id: of-wall-2451-left
+    name: "フェンス際で拾ってすぐ投げる（左翼・issue #2451）"
+    scenario: of-wall-left-lab
+    manager: home
+    shots: [release-0.4, release-0.1, release+0.1]
+    video: {from: release-1.5, to: release+0.8, fps: 12}
+    probes: [FielderDiag]
+
+  - id: of-wall-2451-center-before
+    name: "フェンス際で拾ってすぐ投げる（中堅・直す前・issue #2451）"
+    scenario: of-wall-center-lab
+    manager: home
+    overrides: {DuelStageRig.FenceKeepOut: false}
+    shots: [release-0.4, release-0.1, release+0.1]
+    video: {from: release-1.5, to: release+0.8, fps: 12}
+    probes: [FielderDiag]
+
+  - id: of-wall-2451-center
+    name: "フェンス際で拾ってすぐ投げる（中堅・issue #2451）"
+    scenario: of-wall-center-lab
+    manager: home
+    shots: [release-0.4, release-0.1, release+0.1]
+    video: {from: release-1.5, to: release+0.8, fps: 12}
+    probes: [FielderDiag]
+
+  - id: of-wall-2451-right-before
+    name: "フェンス際で拾ってすぐ投げる（右翼・直す前・issue #2451）"
+    scenario: of-wall-right-lab
+    manager: home
+    overrides: {DuelStageRig.FenceKeepOut: false}
+    shots: [release-0.4, release-0.1, release+0.1]
+    video: {from: release-1.5, to: release+0.8, fps: 12}
+    probes: [FielderDiag]
+
+  - id: of-wall-2451-right
+    name: "フェンス際で拾ってすぐ投げる（右翼・issue #2451）"
+    scenario: of-wall-right-lab
+    manager: home
+    shots: [release-0.4, release-0.1, release+0.1]
+    video: {from: release-1.5, to: release+0.8, fps: 12}
+    probes: [FielderDiag]
+
+  # 本塁打を見送る外野手（issue #2451）: 止まった直後・構えたとき・一周の間
+  - id: hr-watch-2451-left
+    name: "本塁打を見送る外野手（左翼・issue #2451）"
+    scenario: hr-watch-left-lab
+    manager: home
+    shots: [flight_end-0.6, flight_end, flight_end+2.5]
+    probes: [FielderDiag]
+
+  - id: hr-watch-2451-center
+    name: "本塁打を見送る外野手（中堅・issue #2451）"
+    scenario: hr-watch-center-lab
+    manager: home
+    shots: [flight_end-0.6, flight_end, flight_end+2.5]
+    probes: [FielderDiag]
+
+  - id: hr-watch-2451-right
+    name: "本塁打を見送る外野手（右翼・issue #2451）"
+    scenario: hr-watch-right-lab
+    manager: home
+    shots: [flight_end-0.6, flight_end, flight_end+2.5]
+    probes: [FielderDiag]
+
   # 外野からの長い送球のワンバウンド（issue #2329）
   - id: of-throw-bounce-2329-single
     name: "走者二塁の単打のバックホーム・山なりが高すぎる送球は手前で弾む（issue #2329）"
