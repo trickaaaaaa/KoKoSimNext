@@ -1,6 +1,8 @@
 # confidence: verified
 # 出典: hyogo-koyaren.or.jp, 高校野球ドットコム articles/7938, note「しんのG」
-# 型見本: 地区予選＋敗者復活代表決定戦 + 夏甲子園校の予選免除
+# 型見本: 地区予選（各地区の上位8校が県大会へ） + 夏甲子園校の予選免除
+# 敗者復活（loser_bracket）は使わない（issue #2550）。入れると各地区から1校ずつ増えて県大会が45校になり、entries: 41 と食い違う。
+# GroupSplit の敗者復活の仕組みはコードに残す（使う県は今は無い）。
 pref: hyogo
 snapshot_year: 2025
 region: kinki
@@ -15,9 +17,6 @@ stages:
     child:
       type: knockout          # 各地区内はブロックトーナメント
     advance_per_group: 8       # 各地区の上位8校（5地区×8＝40校＋夏代表の推薦。実在の55校より小規模なゲーム内校数に合わせた簡略化・issue #688）
-    loser_bracket:
-      enabled: true           # 各地区で敗者復活の代表決定戦
-      advance: null
   - name: 県大会
     type: knockout
     entries: 41               # 地区予選40（5地区×8）＋ 推薦1（東洋大姫路）。実在は56
@@ -31,4 +30,4 @@ stadiums:
   early: [municipal_small_01, municipal_small_02]
 notes:
   - 実在の県大会は56チーム＝地区予選勝ち上がり55＋夏甲子園校の推薦1（本ゲームは校数規模に合わせ41）
-  - 各地区の県大会枠内訳と敗者復活の救い上げ数は要項PDFで確定
+  - 敗者復活は持たない（各地区の上位8校だけが県大会へ進む簡略化・issue #2550）
