@@ -1877,8 +1877,12 @@ namespace KokoSim.Unity.Match
 
             // 弾いた瞬間（お手玉）。engine の判定イベントが単一ソース＝時刻を絵の側で作らない
             var fumbleAt = float.NaN;
+            var infieldFumbleOnThrow = false;   // 弾く区間が送球でも見る（一塁手の捕球ミス）
             // 外野手のファンブルは専用の時刻で受け取る（トンネルの後に弾いた打球では、失策の判定はトンネルの瞬間・issue #2404）
             if (play.OutfieldFumbleAt is { } outfieldFumble) fumbleAt = (float)outfieldFumble;
+            // 内野手の弾き（捕球ミスを拾い直してアウト・一塁手の捕球ミス）も engine が時刻を渡す（issue #2594）。
+            // 判定に Error が無い打席／弾く区間が送球の打席があるので、判定からは引けない
+            else if (play.InfieldFumbleAt is { } infieldFumble) { fumbleAt = (float)infieldFumble; infieldFumbleOnThrow = true; }
             else if (play.Fumbled && play.Judgements != null)
                 foreach (var j in play.Judgements)
                     if (j.Kind == JudgementKind.Error && !(fumbleAt <= (float)j.T)) fumbleAt = (float)j.T;   // 弾いた後の悪送球より前
@@ -1927,14 +1931,18 @@ namespace KokoSim.Unity.Match
                     kind = !isThrow ? FieldCatchKind.Tunnel
                         : seg.WildThrow == WildThrowStyle.ShortHop ? FieldCatchKind.Fumble : FieldCatchKind.Miss;
                 }
-                else if (!isThrow && !float.IsNaN(fumbleAt) && Mathf.Abs(tc - fumbleAt) < 0.05f)
+                else if (!float.IsNaN(fumbleAt) && (!isThrow || infieldFumbleOnThrow) && Mathf.Abs(tc - fumbleAt) < 0.05f)
                 {
+                    // 送球を捕り損ねる（一塁手の Receive）＝捕球の収録で捕りにいってグラブから落とす（Drop と同じ描き方）
+                    if (isThrow) { kind = FieldCatchKind.Drop; fumbleAt = float.NaN; }
+                    else {
                     // 空中の球を弾いた＝フライ落球（issue #813）。ゴロのお手玉（Fumble_L/R＝低い球を弾く収録）
                     // ではなく、飛球の捕球の収録で捕りにいってグラブから落とす
                     bool flying = eb == null ? seg is ArcSegment : eb.Kind == BallSegmentKind.Flight;
                     kind = flying ? FieldCatchKind.Drop : FieldCatchKind.Fumble;
                     aerialResolved |= aerial;
                     fumbleAt = float.NaN;   // 弾くのは1回。すぐ後の拾い直し（遅れがごく短いファンブル）は捕球として扱う
+                    }
                 }
                 else if (aerial)
                 {

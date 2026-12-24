@@ -111,6 +111,12 @@ public static partial class TimelineBuilder
         private double recoveredBallDeadAt = 0.0;
         private FieldPosition? recoveredRole = null;
         private double recoveredPickupAt = 0.0;
+        /// <summary>内野手が弾く時刻（絵の時刻・表示専用・issue #2594）。拾い直してアウト＝捕球点の時刻／一塁手の捕球ミス＝送球が着いた時刻。</summary>
+        private double? infieldFumbleAt = null;
+        /// <summary>拾い直してアウト（issue #817）で、弾いた球へ拾いに寄る野手と行き先・拾う時刻（表示専用）。</summary>
+        private FieldPosition? fumbleRetrieveRole = null;
+        private TimelinePoint? fumbleRetrieveTo = null;
+        private double fumbleRetrieveAt = 0.0;
         private double recoveredOutAt = 0.0;
         // 一塁手自身が拾い直した場合に球を持って戻る先（一塁。issue #1735）。バックアップが拾う場合は null。
         private TimelinePoint? recoveredReturnTo = null;
@@ -215,6 +221,7 @@ public static partial class TimelineBuilder
             AddFlyDropError();
             AddErrorChase();
             AddRecoveredPickup();
+            AddFumbleRetrieve();
             AddResultCaptions();
             return ToTimeline();
         }
@@ -509,6 +516,11 @@ public static partial class TimelineBuilder
                             FromRole = play.FielderRole, ToRole = firstBaseCoverer, ToBase = "first",
                         });
                         firstThrowArriveAt = outAt;
+                        // 弾いた時刻＝捕球点に着いた時刻（球が区間の終わりで弾かれる）。拾いに寄る移動は AddFumbleRetrieve が足す
+                        infieldFumbleAt = fieldedAt;
+                        fumbleRetrieveRole = play.FielderRole;
+                        fumbleRetrieveTo = fumbleRest;
+                        fumbleRetrieveAt = pickupAt;
                     }
                     else if (play.UnassistedPutout)
                     {
@@ -568,6 +580,7 @@ public static partial class TimelineBuilder
                                 From = firstBase, To = dropRest,
                                 FromRole = firstBaseCoverer,
                             });
+                            infieldFumbleAt = arrive;   // 送球が着いた瞬間に弾く（区間の終わり）
                             errorBallRest = dropRest;
                             errorBallDeadAt = arrive + ErrorDeflectSeconds;
                             errorChaser = firstBaseCoverer;
@@ -1408,6 +1421,29 @@ public static partial class TimelineBuilder
             }
         }
 
+        /// <summary>
+        /// 段10b 捕球ミスを拾い直してアウト（issue #817・#2594）: 弾いた処理野手が球へ寄るレッグ。
+        /// エラーの追いかけ（<see cref="AddErrorChase"/>）と同じ式＝脚力の上限を守り、自分の直前のレッグの行き先から出る。
+        /// </summary>
+        private void AddFumbleRetrieve()
+        {
+            if (fumbleRetrieveRole is not { } role || fumbleRetrieveTo is not { } to || Find(fielders, role) is not { } who) return;
+            var speed = Math.Max(4.0, who.Attributes.SprintSpeedMps);
+            var from = new TimelinePoint(who.Location.X, who.Location.Z);
+            var t0 = fieldedAt;
+            var lastT1 = double.MinValue;
+            foreach (var m in moves)
+            {
+                if (m.Role != role || m.T0 >= fumbleRetrieveAt) continue;
+                if (m.T1 > t0) t0 = m.T1;
+                if (m.T1 > lastT1) { lastT1 = m.T1; from = m.To; }
+            }
+            var travel = Distance(from, to) / speed;
+            var t1 = Math.Max(t0 + travel, fumbleRetrieveAt);
+            moves.Add(new FielderMove { Role = role, T0 = Math.Min(t0, t1 - travel), T1 = t1, To = to, Task = FielderTask.Chase });
+            if (t1 + 0.5 > returnTail) returnTail = t1 + 0.5;
+        }
+
         /// <summary>段10 悪送球を拾い直してアウト: 拾う役が逸れた球へ走るレッグ。</summary>
         private void AddRecoveredPickup()
         {
@@ -1482,6 +1518,7 @@ public static partial class TimelineBuilder
                 // 外野手のファンブル（issue #2393）も弾いた＝3D がお手玉の収録を流す。
                 FumbledCatch = play.ErrorKind == FieldingErrorKind.Catch || play.RecoveredCatchScatterM is not null || outfieldFumble,
                 OutfieldFumbleAt = outfieldFumble ? reachAt : null,
+                InfieldFumbleAt = infieldFumbleAt,
                 BobbleError = play.ErrorKind == FieldingErrorKind.Bobble,
                 FenceHitAt = play.Carom is { } fenceHit ? ContactAt + fenceHit.HitAtSeconds : null,
                 FenceHitPoint = play.Carom is { } fenceAt ? new TimelinePoint(fenceAt.HitPoint.X, fenceAt.HitPoint.Z) : null,
