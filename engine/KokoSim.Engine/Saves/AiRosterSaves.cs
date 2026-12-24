@@ -246,6 +246,8 @@ internal static class AiRosterSaves
            .Add(JsonValue.Of((int)Math.Round(a.ReleaseHeightOffsetM * QuirkMeterScale)))
            .Add(JsonValue.Of((int)Math.Round(a.ReleaseSideOffsetM * QuirkMeterScale)))
            .Add(JsonValue.Of((int)Math.Round(a.ExtensionOffsetM * QuirkMeterScale)));
+        // 型の上乗せを当てた割合（#2535）: 添字11。無い（古い形）は1＝全量。
+        arr.Add(JsonValue.Of(a.ArchetypeWeight));
         return arr;
     }
 
@@ -275,6 +277,7 @@ internal static class AiRosterSaves
             ReleaseHeightOffsetM = a.Count > 8 ? a.Int(8) / QuirkMeterScale : 0.0,
             ReleaseSideOffsetM = a.Count > 9 ? a.Int(9) / QuirkMeterScale : 0.0,
             ExtensionOffsetM = a.Count > 10 ? a.Int(10) / QuirkMeterScale : 0.0,
+            ArchetypeWeight = a.Count > 11 ? a.Double(11) : 1.0,
         };
     }
 

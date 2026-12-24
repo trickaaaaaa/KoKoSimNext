@@ -44,6 +44,7 @@ public class AbilityCatalogCoverageTests
         ["PitcherAttributes.Style"] = "投法（上手／横手の種類であって能力の量ではない）。#1974 で回転軸の寄せ・横手のスライダーの回転・同じ側の見えにくさに効くが、効きは ThrowingStyleTests と #1974 の測定で見る（掃引の段に並ばない）",
         ["PitcherAttributes.SpinTiltQuirkDeg"] = "回転軸の癖（#1975）。見送り（記録のみ・#2078 オーナー決定 2026-12-05）: 結果への経路を作らない。記録（E3）だけ。厳密には打球角度に1σで0.02〜0.3°ほど効く（球種で打ち消し合う）",
         ["PitcherAttributes.ReleaseSideOffsetM"] = "リリースの横位置のずれ（#1975）。見送り（記録のみ・#2078 オーナー決定 2026-12-05）: 打者の左右と組まないと効かず、横手の見慣れなさ（#1974）・投手の左右の得意不得意（#2073）と同じ指標になる。記録（E8）と観測用の弾道だけが読む",
+        ["PitcherAttributes.ArchetypeWeight"] = "球質タイプの上乗せを当てた割合（issue #2535）。継投の人選が地力で比べるための材料で、試合結果には影響しない",
         ["PitcherAttributes.Archetype"] = "球質タイプ。型の効果は球速・制球・キレへ焼き込み済みで、試合結果には影響しない",
         ["PitchSlot.Type"] = "球種（能力ではなく持ち球の種類。変化球の本数は掃引の場面で振る）",
     };

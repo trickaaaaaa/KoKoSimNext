@@ -132,6 +132,7 @@ internal static class PlayerSaves
             .Add("pitchRank", a.PitchRank)
             .Add("style", EnumJson.Write(a.Style))
             .Add("archetype", EnumJson.WriteNullable(a.Archetype))
+            .Add("archetypeWeight", a.ArchetypeWeight)
             // 投げ方の癖（v59・issue #1975）。[回転軸°, リリースの高さm, 横m, エクステンションm]。
             .Add("quirk", QuirkToJson(DeliveryQuirk.Of(a)));
         if (a.Repertoire is { } rep)
@@ -164,6 +165,7 @@ internal static class PlayerSaves
             PitchRank = o.Int("pitchRank"),
             Style = EnumJson.Read<ThrowingStyle>(o.Str("style")),
             Archetype = EnumJson.ReadNullable<PitcherArchetype>(o.Str("archetype")),
+            ArchetypeWeight = o.Has("archetypeWeight") ? o.Double("archetypeWeight") : 1.0,
             Repertoire = rep,
         };
         // キーが無い＝v58 以前。癖0で読む（全国ロスターは SaveCodec が読み込み後に DeliveryQuirkSaveMigration で埋める。

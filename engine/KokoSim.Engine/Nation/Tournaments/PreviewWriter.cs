@@ -377,6 +377,9 @@ internal static class PreviewWriter
         var type = a.Archetype ?? PitcherArchetypes.Infer(vel, a.Control, a.PitchRank);
         // 推定した型（生成時の型を持たない投手）は上乗せを受けていないので差し引かない。
         var (dv, dc, _, dr) = a.Archetype is { } born ? PitcherArchetypes.Offsets(born, ac) : (0.0, 0.0, 0.0, 0.0);
+        // 上乗せは割合ぶんだけ受けている（自校の投手は投手らしさ・相手校は1。issue #2535）
+        var w = a.ArchetypeWeight;
+        (dv, dc, dr) = (dv * w, dc * w, dr * w);
         var (trait, level) = type switch
         {
             PitcherArchetype.Power => ("ace.power", vel - dv),
