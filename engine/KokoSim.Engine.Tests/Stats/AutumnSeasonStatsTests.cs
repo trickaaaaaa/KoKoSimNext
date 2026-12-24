@@ -156,6 +156,18 @@ public sealed class AutumnSeasonStatsTests
     }
 
     [Fact]
+    public void Nation_DoesNotAddQualifierPathFromAnotherYear()
+    {
+        var nation = new NationTournamentStats();
+        nation.BeginAutumnQualifier(Year);
+        nation.FoldAutumnQualifier(OpponentSchoolId, Game(4), schoolIsAway: true);   // 去年の道のり
+        nation.StartTournament(TournamentKind.Autumn, Year + 1);                      // 翌秋
+        nation.FoldSchool(OpponentSchoolId, Game(2), schoolIsAway: true);
+
+        Assert.Equal(2, nation.AutumnSeasonForSchool(OpponentSchoolId)!.Get(PlayerId)!.Batting.Hits);
+    }
+
+    [Fact]
     public void Lookup_DispatchesAutumnBookBySchool()
     {
         var manager = new PlayerStatStore();
