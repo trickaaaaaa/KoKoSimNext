@@ -152,7 +152,7 @@
     border-top-width: 2px; border-top-color: var(--sbk-ink);
     border-bottom-width: 1px; border-bottom-color: var(--sbk-rule);
 }
-.tmo-cap { font-size: 12px; color: var(--sbk-sub); }
+.tmo-cap { font-size: 14px; color: var(--sbk-sub); }
 .tmo-situ__inning {
     width: 170px; flex-shrink: 0;
     padding: 14px 18px 14px 4px;
@@ -198,10 +198,10 @@
 .tmo-team--away { align-items: flex-end; }
 .tmo-team--home { align-items: flex-start; }
 .tmo-team__name-row { flex-direction: row; align-items: center; margin-bottom: 2px; }
-.tmo-team__name { font-size: 13px; color: var(--sbk-sub); }
+.tmo-team__name { font-size: 14px; color: var(--sbk-sub); }
 .tmo-team__name--own { color: var(--sbk-text); }
 .tmo-scrim .tmo-own-badge {
-    font-size: 10px;
+    font-size: 14px;
     color: #FFFFFF;
     background-color: var(--color-accent);
     border-radius: 3px;
@@ -223,7 +223,7 @@
     border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft);
 }
 .tmo-mrow--last { border-bottom-width: 0; }
-.tmo-mrow__role { width: 64px; flex-shrink: 0; font-size: 12px; color: var(--sbk-sub); }
+.tmo-mrow__role { width: 64px; flex-shrink: 0; font-size: 14px; color: var(--sbk-sub); }
 .tmo-mrow__num { width: 32px; flex-shrink: 0; margin-left: 14px; align-items: center; }
 .tmo-scrim .tmo-mrow__name {
     width: 132px; flex-shrink: 0; margin-left: 14px;
@@ -241,7 +241,7 @@
     width: 196px; flex-shrink: 0; margin-left: 14px;
     flex-direction: row; justify-content: flex-end; align-items: flex-end;
 }
-.tmo-scrim .tmo-stat__label { font-size: 13px; color: var(--sbk-sub); margin-left: 12px; margin-bottom: 2px; }
+.tmo-scrim .tmo-stat__label { font-size: 14px; color: var(--sbk-sub); margin-left: 12px; margin-bottom: 2px; }
 .tmo-scrim .tmo-stat__value { font-size: 17px; color: var(--sbk-text); margin-left: 4px; -unity-text-align: lower-right; }
 .tmo-mrow__cond { width: 30px; flex-shrink: 0; margin-left: 14px; align-items: center; }
 .tmo-mrow__cond .cond-face { width: 26px; height: 26px; }
@@ -268,7 +268,7 @@
 .tmo-action__head .tmo-action__title { margin-left: 12px; }
 .tmo-action__text { margin-top: 12px; }
 .tmo-action__title { font-size: 18px; color: var(--sbk-text); }
-.tmo-scrim .tmo-action__sub { font-size: 13px; color: var(--sbk-sub); margin-top: 2px; }
+.tmo-scrim .tmo-action__sub { font-size: 14px; color: var(--sbk-sub); margin-top: 2px; }
 .tmo-tile {
     width: 40px; height: 40px; flex-shrink: 0;
     border-radius: 10px;
@@ -281,7 +281,7 @@
 .tmo-to { margin-top: 12px; align-self: stretch; }
 .tmo-to__row { flex-direction: row; align-items: center; height: 19px; }
 .tmo-to__row--other { margin-top: 6px; }
-.tmo-to__side { width: 28px; flex-shrink: 0; font-size: 13px; color: var(--sbk-text); }
+.tmo-to__side { width: 28px; flex-shrink: 0; font-size: 14px; color: var(--sbk-text); }
 .tmo-to__row--other .tmo-to__side { color: var(--sbk-mute); }
 .tmo-to__dots { flex-direction: row; margin-left: 10px; }
 .tmo-to__dot {
@@ -291,7 +291,7 @@
     border-width: 1.5px; border-color: var(--sbk-mute-soft);
 }
 .tmo-to__dot--on { background-color: var(--color-accent); border-width: 0; }
-.tmo-scrim .tmo-to__text { font-size: 13px; color: var(--sbk-info); margin-left: 5px; }
+.tmo-scrim .tmo-to__text { font-size: 14px; color: var(--sbk-info); margin-left: 5px; }
 .tmo-to__row--other .tmo-to__text { color: var(--sbk-mute); }
 
 /* 5. フッター（控えめなスキップ＋主ボタン「再開」） */
@@ -311,7 +311,7 @@
 .tmo-skip__icon { width: 22px; height: 22px; flex-shrink: 0; }
 .tmo-skip__text { margin-left: 12px; }
 .tmo-skip__title { font-size: 15px; color: var(--sbk-text); }
-.tmo-scrim .tmo-skip__sub { font-size: 12px; color: var(--sbk-sub); margin-top: 1px; }
+.tmo-scrim .tmo-skip__sub { font-size: 14px; color: var(--sbk-sub); margin-top: 1px; }
 .tmo-resume {
     flex-grow: 1;
     height: 60px;

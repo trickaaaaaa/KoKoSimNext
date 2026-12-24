@@ -48,7 +48,7 @@ Label {
 }
 .mp-band__kind {
     margin-left: 12px;
-    font-size: 12px;
+    font-size: 14px;
     color: #1D1B18;
     background-color: #F6F1E7;
     border-radius: 4px;
@@ -62,7 +62,7 @@ Label {
     align-items: center;
 }
 .mp-announce__label {
-    font-size: 12px;
+    font-size: 14px;
     color: #B5AFA4;
     margin-right: 8px;
 }
@@ -130,7 +130,7 @@ Label {
 .mp-team--own { align-items: flex-end; }
 .mp-team--opp { align-items: flex-start; }
 .mp-team__turn {
-    font-size: 13px;
+    font-size: 14px;
     color: #1D1B18;
     border-radius: 4px;
     padding: 1px 8px;
@@ -182,7 +182,7 @@ Label {
     margin-right: 10px;
 }
 .mp-cond__k {
-    font-size: 12px;
+    font-size: 14px;
     color: #B5AFA4;
     margin-right: 10px;
 }
@@ -234,7 +234,7 @@ Label {
     white-space: nowrap;
 }
 .mp-col__sub {
-    font-size: 12px;
+    font-size: 14px;
     color: #6F6A60;
     margin-left: 10px;
 }
@@ -263,7 +263,7 @@ Label {
     margin-left: 12px;
     border-radius: 5px;
     border-width: 0;
-    font-size: 12px;
+    font-size: 14px;
 }
 .mp-row__name {
     flex-grow: 1;
@@ -283,13 +283,13 @@ Label {
     border-color: #3A3631;
     border-radius: 3px;
     background-color: #FFFFFF;
-    font-size: 12px;
+    font-size: 14px;
     color: #1D1B18;
 }
 .mp-row__meta-row { flex-shrink: 0; margin-left: 8px; }
 .mp-row__meta {
     flex-shrink: 0;
-    font-size: 13px;
+    font-size: 14px;
     color: #6F6A60;
     white-space: nowrap;
 }
@@ -303,7 +303,7 @@ Label {
     padding: 0 10px;
 }
 .mp-row__ord--sp {
-    font-size: 11px;
+    font-size: 14px;
     color: #6F6A60;
 }
 
@@ -335,7 +335,7 @@ Label {
     width: 80px;
     height: 16px;
     -unity-text-align: middle-center;
-    font-size: 12px;
+    font-size: 14px;
     color: #6F6A60;
 }
 .mp-radar__team {

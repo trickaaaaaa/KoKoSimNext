@@ -1467,8 +1467,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding-top: 4px;
-    padding-bottom: 4px;
+    padding-top: 2px;
+    padding-bottom: 2px;
 }
 /* セル間の区切りは上下いっぱいに引かず15%ずつ短くする＝帯を格子に見せない。
    border では詰められない（USS に border の inset は無い）ので絶対配置の細片で引く。
@@ -3075,7 +3075,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     margin-bottom: 4px;
 }
 .mside-head__side {
-    font-size: 11px;
+    font-size: 14px;
     color: var(--ms-tx-2);
     background-color: var(--ms-chip);
     border-radius: 4px;
@@ -3126,7 +3126,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     flex-shrink: 0;
     border-radius: 5px;
     margin-left: 8px;
-    font-size: 12px;
+    font-size: 14px;
     -unity-text-align: middle-center;
     padding: 0;
 }
@@ -3159,7 +3159,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     border-color: var(--ms-ink-2);
     border-radius: 3px;
     background-color: var(--ms-panel);
-    font-size: 12px;
+    font-size: 14px;
     color: var(--ms-ink);
     -unity-text-align: middle-center;
     margin-left: 8px;
@@ -3183,16 +3183,16 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     margin-bottom: 4px;
 }
 .mside-pitcher__gap { width: 18px; flex-shrink: 0; }
-.mside-pitcher__name--long { font-size: 13px; letter-spacing: 0; }    /* 5文字（姓3＋名2など） */
-.mside-pitcher__name--xlong { font-size: 11px; letter-spacing: 0; }   /* 6文字（語彙の最長＝姓3＋名3） */
+.mside-pitcher__name--long { font-size: 14px; letter-spacing: 0; margin-left: 4px; }    /* 5文字（姓3＋名2など） */
+.mside-pitcher__name--xlong { font-size: 14px; letter-spacing: 0; margin-left: 4px; }   /* 6文字（語彙の最長＝姓3＋名3） */
 .mside-pitcher__count {
     flex-direction: row;
     align-items: flex-end;
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 4px;
 }
 .mside-pitcher__n { font-size: 16px; color: var(--ms-ink); margin: 0; padding: 0; }
-.mside-pitcher__u { font-size: 12px; color: var(--ms-tx-3); margin: 0 0 2px 3px; padding: 0; }
+.mside-pitcher__u { font-size: 14px; color: var(--ms-tx-3); margin: 0 0 2px 3px; padding: 0; }
 
 /* 控え: 見出し（控え／N人）＋行（26 | 残り | 18、列の間隔10px） */
 .mside-bench-head {
@@ -3202,7 +3202,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     padding: 14px 6px 4px 6px;
     margin-bottom: 4px;
 }
-.mside-bench-head__t { font-size: 12px; color: var(--ms-tx-3); margin: 0; padding: 0; }
+.mside-bench-head__t { font-size: 14px; color: var(--ms-tx-3); margin: 0; padding: 0; }
 .mside-bench {
     flex-direction: row;
     align-items: center;
@@ -3218,7 +3218,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     border-width: 1px;
     border-color: var(--ms-bench-edge);
     border-radius: 3px;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--ms-tx-2);
     -unity-text-align: middle-center;
     margin: 0;
