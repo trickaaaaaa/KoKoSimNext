@@ -3966,3 +3966,17 @@ screens:
       - click: .ms-tab[1]
       - wait: 5
       - shot: 01-compare-pitcher
+
+  - id: transfer-champion-2582
+    name: "転任後の［歴代大会］で、前任校で優勝した行の優勝校も前任校名のまま（issue #2582）"
+    steps:
+      - new_game: {seed: 1}
+      - boost_roster: 99
+      - advance_to_week: 46
+      - call: EventService.Clear()
+      - show: RecordsScreen
+      - shot: 01-history-before
+      - transfer: ""
+      - call: EventService.Clear()
+      - show: RecordsScreen
+      - shot: 02-history-after-transfer
