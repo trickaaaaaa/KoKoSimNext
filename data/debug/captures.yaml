@@ -2813,6 +2813,24 @@ captures:
     video: {from: judgement-1.2, to: release+0.6, fps: 12}
     probes: [FieldDiveDiag, FieldCatchPlan, FielderRunDiag]
 
+  # ── 内野手の弾き（issue #2594）。judgement＝弾いた瞬間。弾く→落ちる→拾うがつながって見えるか ──
+  - id: if-fumble-recovered-2594
+    name: "内野ゴロの捕球ミスを拾い直してアウト（弾く絵・拾いに寄る・issue #2594）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    force: InfieldFumbleRecoveredOut
+    shots: [judgement-0.3, judgement+0.1, judgement+0.4, catch, release]
+    video: {from: judgement-1.2, to: release+0.6, fps: 12}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: first-base-receive-2594
+    name: "一塁手が送球を捕り損ねる失策（捕りにいく→グラブから落ちる→拾う・issue #2594）"
+    scenario: if-grounder-3b-lab
+    manager: home
+    force: FirstBaseReceiveError
+    shots: [judgement-0.3, judgement+0.1, judgement+0.5, judgement+1.0]
+    video: {from: judgement-1.2, to: judgement+2.0, fps: 12}
+    probes: [FieldCatchPlan, FielderRunDiag]
+
   # フェンスの跳ね返りを、外野手がフェンス側を向いて待ち、捕ってから振り返って投げる（issue #2395）
   - id: of-carom-2395-left
     name: "フェンスの跳ね返り（左翼・issue #2395）"
