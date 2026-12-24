@@ -69,10 +69,16 @@ public sealed class DevelopingPlayer
 
     /// <summary>
     /// 球質タイプ（試合層の <see cref="PitcherAttributes.Archetype"/> からの逆投影・issue #1302）。投手総合が型の上乗せを
-    /// 差し引くための材料で、<see cref="Nation.ScoutedTeamProfile"/> が集計用に一時的に載せる。セーブには載せない
-    /// （自校の選手は生成時に型を捨てている）。null＝型なし＝差し引かない。
+    /// 差し引くための材料。生成時（<see cref="ProspectGenerator"/>）に自校の選手へも残す（issue #2535）。
+    /// <see cref="Nation.ScoutedTeamProfile"/> も集計用に載せる。null＝型なし（旧セーブ）＝差し引かない。
     /// </summary>
-    public PitcherArchetype? Archetype { get; init; }
+    public PitcherArchetype? Archetype { get; set; }
+
+    /// <summary>
+    /// 型の上乗せを当てた割合＝生成時の投手らしさ wRole（0〜1・issue #2535）。上乗せは wRole で薄めて当てているので、
+    /// 差し引くときも同じ割合で戻す。<see cref="Archetype"/> が null のときは使わない。既定は 1（全量）。
+    /// </summary>
+    public double ArchetypeWeight { get; set; } = 1.0;
 
     /// <summary>
     /// 校風の型による能力配分の上乗せ（試合層の <see cref="Players.Player.StyleOffset"/> からの逆投影・issue #1691）。
@@ -523,6 +529,7 @@ public sealed class DevelopingPlayer
             HiddenExp = HiddenExp,
             LeftExperiencePa = LeftExperiencePa,
             Archetype = Archetype,
+            ArchetypeWeight = ArchetypeWeight,
             StyleOffset = StyleOffset,
             GrowthType = GrowthType,
             PitchingGrowthType = PitchingGrowthType,

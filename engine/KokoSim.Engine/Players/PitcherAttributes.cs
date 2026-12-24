@@ -110,6 +110,12 @@ public sealed record PitcherAttributes
     /// </summary>
     public PitcherArchetype? Archetype { get; init; }
 
+    /// <summary>
+    /// 型の上乗せを当てた割合（0〜1・issue #2535）。自校の選手は生成時に投手らしさ wRole で薄めて当てているので、
+    /// 地力へ戻すときも同じ割合で差し引く。相手校は全量（1）。セーブには載せない（自校は育成側の値から毎回写す）。
+    /// </summary>
+    public double ArchetypeWeight { get; init; } = 1.0;
+
     /// <summary>実効レパートリー（未指定ならストレートのみ）。</summary>
     public IReadOnlyList<PitchSlot> EffectiveRepertoire
         => Repertoire is { Count: > 0 } r ? r : new[] { PitchSlot.FastballOf(PitchRank) };
@@ -243,7 +249,7 @@ public sealed record PitcherAttributes
     /// </summary>
     public double PhysicalStrengthSum(PitcherArchetypeCoefficients archetypes, int delta = AbilityScale.Delta)
         => PitcherArchetypes.StrengthSum(Archetype, PhysicalLevelFromVelocityKmh(MaxVelocityKmh), Control + delta,
-            PhysicalLevelFromStaminaPitches(StaminaPitches), PitchRank + delta, archetypes);
+            PhysicalLevelFromStaminaPitches(StaminaPitches), PitchRank + delta, archetypes, ArchetypeWeight);
 
     private static readonly PitcherArchetypeCoefficients DefaultArchetypes = new();
 }

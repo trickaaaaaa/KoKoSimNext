@@ -1138,6 +1138,9 @@ public static class ProspectGenerator
             AdjustLevel(p, AbilityKind.Stamina,
                 Math.Max(pitchingFloor, LvStamina(p.Level(AbilityKind.Stamina) + ds * wRole)));
             AdjustLevel(p, AbilityKind.PitchRank, Adjusted(AbilityKind.PitchRank, dr * wRole));
+            // 型と当てた割合を残す（issue #2535）。投手総合・継投・背番号1が差し引いて比べる材料。
+            p.Archetype = archetype;
+            p.ArchetypeWeight = wRole;
         }
 
         // 投法（サイドスロー, 設計書02 §2.2・issue #1974）: 球質タイプと同じ流儀＝専用Forkで抽選し主RNG非消費。

@@ -112,6 +112,9 @@ internal static class DevelopingPlayerSaves
             .Add("hasYips", p.HasYips)
             .Add("yipsAbility", EnumJson.WriteNullable(p.YipsAbility))
             .Add("yipsDrop", p.YipsDrop)
+            // 球質タイプと当てた割合（issue #2535・版上げ不要）。キー欠損（旧セーブ）＝型なし＝差し引かない。
+            .Add("archetype", EnumJson.WriteNullable(p.Archetype))
+            .Add("archetypeWeight", p.ArchetypeWeight)
             // 投手寄り判定の遊び「前回判定」（v54・issue #1792）。null＝まだ一度も判定していない。
             .Add("pitcherRoleHyst", p.PitcherRoleLastLeansPitcher is { } h ? JsonValue.Of(h) : JsonNull.Instance)
             // 鍛える球種（設計書03 §3.1・issue #2067）。null＝未指定（旧セーブ相当）＝全球種に均等。
@@ -267,6 +270,8 @@ internal static class DevelopingPlayerSaves
             HasYips = o.Bool("hasYips"),
             YipsAbility = o.Has("yipsAbility") ? EnumJson.ReadNullable<AbilityKind>(o.Str("yipsAbility")) : null,
             YipsDrop = o.Has("yipsDrop") ? o.Int("yipsDrop") : 0,
+            Archetype = o.Has("archetype") && !o.IsNull("archetype") ? EnumJson.ReadNullable<PitcherArchetype>(o.Str("archetype")) : null,
+            ArchetypeWeight = o.Has("archetypeWeight") ? o.Double("archetypeWeight") : 1.0,
             // v53以前（キー欠損）は null＝まだ判定していない。次の LeansPitcher 呼び出しが遊び無しの
             // 素の比較で決め、以後はその結果に従う（issue #1792: 旧セーブは「現行の遊び無し判定」で初期化、の実体）。
             PitcherRoleLastLeansPitcher = o.Has("pitcherRoleHyst") && !o.IsNull("pitcherRoleHyst")

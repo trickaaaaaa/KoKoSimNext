@@ -49,4 +49,45 @@ public sealed class TeamStrengthArchetypeNeutralityTests
         var expected = 60 * C.VelocityWeight + 55 * C.ControlWeight + 50 * C.StaminaWeight + 45 * C.PitchRankWeight;
         Assert.Equal(expected, TeamStrengthProfile.PitcherComposite(p, C), 1e-9);
     }
+
+    // 自校の選手は上乗せを投手らしさ wRole で薄めて当てている（issue #2535）。同じ割合で戻せば型によらず揃う。
+    private static DevelopingPlayer WeightedPitcher(PitcherArchetype type, double w, double v, double ctl, double st, double rk)
+    {
+        var f = 1.0 + (PitcherArchetypes.ControlFactor(type, Ac) - 1.0) * w;
+        var (dv, dc, ds, dr) = PitcherArchetypes.Offsets(type, Ac);
+        var p = new DevelopingPlayer { Archetype = type, ArchetypeWeight = w };
+        PitcherRoleResolver.SeedAptitudeForRole(p, true);
+        p.SetLevel(AbilityKind.Velocity, (int)System.Math.Round(v + dv * w));
+        p.SetLevel(AbilityKind.Control, (int)System.Math.Round(ctl * f + dc * w));
+        p.SetLevel(AbilityKind.Stamina, (int)System.Math.Round(st + ds * w));
+        p.SetLevel(AbilityKind.PitchRank, (int)System.Math.Round(rk + dr * w));
+        return p;
+    }
+
+    [Theory]
+    [InlineData(PitcherArchetype.Flamethrower, 1.0)]
+    [InlineData(PitcherArchetype.Flamethrower, 0.6)]
+    [InlineData(PitcherArchetype.Pinpoint, 0.6)]
+    [InlineData(PitcherArchetype.SoftToss, 0.3)]
+    public void OwnSchoolPitcher_SameBaseStrength_GivesSameComposite_WhenWeighted(PitcherArchetype type, double w)
+    {
+        var balanced = TeamStrengthProfile.PitcherComposite(Pitcher(PitcherArchetype.Balanced, 60, 60, 60, 60), C);
+        var typed = TeamStrengthProfile.PitcherComposite(WeightedPitcher(type, w, 60, 60, 60, 60), C);
+        Assert.Equal(balanced, typed, 0.6);
+    }
+
+    [Fact]
+    public void Archetype_SurvivesSaveRoundTrip_AndOldSaveReadsAsNone()
+    {
+        var p = WeightedPitcher(PitcherArchetype.Flamethrower, 0.7, 60, 60, 60, 60);
+        var json = global::KokoSim.Engine.Saves.DevelopingPlayerSaves.ToJson(p);
+        var back = global::KokoSim.Engine.Saves.DevelopingPlayerSaves.FromJson(json);
+        Assert.Equal(PitcherArchetype.Flamethrower, back.Archetype);
+        Assert.Equal(0.7, back.ArchetypeWeight, 1e-9);
+
+        var old = global::KokoSim.Engine.Saves.DevelopingPlayerSaves.ToJson(new DevelopingPlayer());
+        var oldBack = global::KokoSim.Engine.Saves.DevelopingPlayerSaves.FromJson(old);
+        Assert.Null(oldBack.Archetype);
+        Assert.Equal(1.0, oldBack.ArchetypeWeight, 1e-9);
+    }
 }
