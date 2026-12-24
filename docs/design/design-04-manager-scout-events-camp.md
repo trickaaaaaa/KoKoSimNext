@@ -66,7 +66,7 @@
 - **名声の時間応答（2026-08-26 案C+Dで改定・`CareerEngine.NextFame`）**:
 
   ```
-  g = 4.0×公式戦勝数 + 30×甲子園出場 (+45 全国優勝) + 金星の加点（季上限8）
+  g = 4.0×公式戦勝数（春季大会の勝ちは半分＝2.0・fame_spring_win_factor） + 30×甲子園出場 (+45 全国優勝) + 金星の加点（季上限8）
   g > 0 なら g ← g × (1 − 名声/110)                     … ①逓減（fame_gain_ceiling）
   保持 = min(名声,60)×0.80 + max(名声−60,0)×0.70        … ③維持の難しさ（fame_decay_high_threshold / fame_decay_high）
   名声' = 保持 + g

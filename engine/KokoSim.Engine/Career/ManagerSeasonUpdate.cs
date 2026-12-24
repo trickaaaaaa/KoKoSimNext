@@ -39,6 +39,7 @@ public static class ManagerSeasonUpdate
     /// <param name="campSkips">この年度に見送った合宿（issue #1482）。見送った合宿の費用は引かない。既定＝どちらも行う。</param>
     /// <param name="campCosts">会話で見せて決まった合宿費（issue #2294）。既定＝決まっていない＝総括の時点の収入から引く。</param>
     /// <param name="fitContracts">年契約の年額が部費に収まらないとき、年額の予算[万円]を受けて払えない契約を切り、切ったあとの実効値を返す（issue #2482）。null＝切らない。</param>
+    /// <param name="springWins"><paramref name="wins"/> のうち春季大会の勝ち（名声だけ割り引く・issue #1820）。</param>
     public static IReadOnlyList<ManagerGrowthNotice> Apply(
         Manager m, bool reachedKoshien, bool nationalChampion, int wins,
         IRandomSource milestoneRng,
@@ -55,14 +56,15 @@ public static class ManagerSeasonUpdate
         bool facedPowerhouse = true,
         bool attendSeminar = true,
         Season.CampCosts campCosts = default,
-        Func<double, ContractEffects>? fitContracts = null)
+        Func<double, ContractEffects>? fitContracts = null,
+        int springWins = 0)
     {
         var c = careerCoeff ?? new CareerCoefficients();
         var mg = growthCoeff ?? new ManagerGrowthCoefficients();
 
         // 自然増（指導力・采配・育成眼・名声・信頼度・資金）。
         CareerEngine.ApplyResults(m, reachedKoshien, nationalChampion, wins, upsetFameGain, upsetFameLoss, c, contracts,
-            nationalStageWins, draftFameGain, campSkips, campCosts, fitContracts);
+            nationalStageWins, draftFameGain, campSkips, campCosts, fitContracts, springWins);
         m.CareerYears++;
         m.YearsAtSchool++;
         if (reachedKoshien) m.KoshienAppearances++;

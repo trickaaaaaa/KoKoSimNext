@@ -57,6 +57,11 @@ public sealed record CareerCoefficients
     public double FameKoshienAppearance { get; init; } = 30.0;
     public double FameNationalChampion { get; init; } = 45.0;
     public double FamePerWin { get; init; } = 4.0;
+    /// <summary>
+    /// 春季大会（地区予選・県大会・地区大会）の1勝で得る名声の倍率（<see cref="FamePerWin"/> に掛ける・issue #1820）。
+    /// 1.0 だと春に出るだけで名声が伸び続ける（出場と辞退の差が5年で +7.9。0.5 で +3.0・設計書05 春季 §9.4）。センバツは春季大会ではない＝割り引かない。
+    /// </summary>
+    public double FameSpringWinFactor { get; init; } = 0.5;
     public double FameDecay { get; init; } = 0.80;
 
     // 2026-08-26（案C+D）: 上の加算だけだと ①名声のレンジが強さ60台で使い切られ（定常＝勝数×20 で、
