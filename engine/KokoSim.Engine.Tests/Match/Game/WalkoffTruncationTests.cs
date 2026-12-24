@@ -147,10 +147,14 @@ public sealed class WalkoffTruncationTests
         for (ulong seed = 1; seed <= 200 && hits < 5; seed++)
         {
             var r = PlayMercy(Bottom5(0, 9, third: true), ForcedOutcome.WildPitch, seed);
-            if (r.WildPitchCount == 0 || !r.MercyEnded) continue;
-            if (r.Log.Any(e => e.Inning == 5 && !e.IsTop)) continue;
-            hits++;
+            if (r.WildPitchCount == 0) continue;
+            if (r.Log.Any(e => e.Inning == 5 && !e.IsTop)) continue; // 同じ球で打席が決着したシードは対象外
+            // 暴投で10-0になったら、その打席のうちに必ず終わる（続きの打球で点が入らない）。
+            Assert.True(r.MercyEnded);
             Assert.Equal(10, r.HomeRuns);
+            // 打ち切った打席の球も投手の球数に入る（サヨナラと同じ経路）。
+            Assert.True(r.AwayPitching.Sum(pl => pl.Pitches) > 0);
+            hits++;
         }
         Assert.True(hits >= 5, $"暴投でコールドになるシードが足りない（{hits} 件）");
     }
@@ -170,5 +174,28 @@ public sealed class WalkoffTruncationTests
         var r = PlayMercy(Bottom5(0, 9, third: true, first: true), ForcedOutcome.HomeRun);
         Assert.True(r.MercyEnded);
         Assert.Equal(12, r.HomeRuns);
+    }
+
+    // ---- レビュー指摘: コールドに届きえない回では数え止めを掛けない ----
+
+    [Fact]
+    public void Bottom1_BasesLoadedTriple_IsNotTruncatedByMercyRule()
+    {
+        // 1回裏 0-0 満塁の三塁打は、コールドもサヨナラも無関係＝3点が入り三塁打のまま記録される。
+        var sc = new ScenarioStart
+        {
+            Inning = 1, IsTop = false, Outs = 0, OnFirst = true, OnSecond = true, OnThird = true,
+            AwayScore = 0, HomeScore = 0,
+        };
+        var with = PlayMercy(sc, ForcedOutcome.Triple);
+        var prog = new MatchProgression(
+            DeterminismCards.Team("A"), DeterminismCards.Team("H"), new GameContext(), 1UL, sc);
+        prog.ForceNext(ForcedOutcome.Triple);
+        while (prog.Advance()) { }
+        var without = prog.BuildResult();
+        Assert.True(with.HomeLineScore[0] >= 3);
+        // コールド無効の試合と1回の得点・安打・打点が同じ＝コールドの有無で変わらない。
+        Assert.Equal(without.HomeLineScore[0], with.HomeLineScore[0]);
+        Assert.Equal(without.HomeBatting.Sum(b => b.Rbi), with.HomeBatting.Sum(b => b.Rbi));
     }
 }

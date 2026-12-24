@@ -627,13 +627,14 @@ public static class GameEngine
         // 打席の途中で試合を打ち切る場面か（サヨナラ＝規定回以降の裏／コールド＝規定回未満の裏・issue #2516）。
         var truncate = truncateAtWalkoff || truncateAtMercy;
         // 打ち切りに要る得点（サヨナラ＝勝ち越しの1点／コールド＝点差に届く点数）。走者の得点の数え止めに使う。
-        int RunsNeeded()
+        // コールドの点差に届く n が無い回（規定回の手前すぎる等）は null＝数え止めも安打の種類の読み替えも掛けない。
+        int? RunsNeeded()
         {
             var lead = Math.Max(1, defense.Runs - offense.Runs + 1);
             if (truncateAtWalkoff) return lead;
             for (var n = lead; n < lead + 40; n++)
                 if (IsMercy(inning, defense.Runs, offense.Runs + n, ctx.MercyRule)) return n;
-            return lead;
+            return null;
         }
 
         var bases = new BaseState();
@@ -2282,9 +2283,9 @@ public static class GameEngine
                     buntRuns = buntWildScorers.Count; // 抜けた送球ではアウトが増えない
                     // サヨナラの打ち切り（issue #2360・規則 5.08(b)）: 抜けた送球で2人還っても、勝ち越しの走者が本塁に達した時点で
                     // 試合終了＝それより後の走者の得点は認めない。走者は前から順に還る（ApplyBuntWildForce は三塁走者が先）。
-                    if (truncate)
+                    if (truncate && RunsNeeded() is { } needRuns)
                     {
-                        var walkoffNeed = Math.Max(0, RunsNeeded());
+                        var walkoffNeed = Math.Max(0, needRuns);
                         if (buntRuns > walkoffNeed)
                         {
                             buntRuns = walkoffNeed;
@@ -2566,13 +2567,14 @@ public static class GameEngine
             // 得点帰属・打点・投手の失点はすべて下の countedScorers から数える＝スコアと個人成績を揃える。
             // 走塁の解決（乱数消費）は打ち切りの前に済んでいる＝決着後の数え方だけが変わる。
             // 絵（runnerMoves）は触らない＝勝ち越し後の走者が本塁へ向かう絵は残る（表示側は別途）。
-            int? walkoffCap = truncate && res.Result != PlateAppearanceResult.HomeRun
-                ? Math.Max(0, RunsNeeded())
+            var runsNeeded = truncate ? RunsNeeded() : null;
+            int? walkoffCap = runsNeeded is { } need && res.Result != PlateAppearanceResult.HomeRun
+                ? Math.Max(0, need)
                 : null;
             var countedScorers = ScorersCountedAtWalkoff(runnerMoves, walkoffCap);
             if (walkoffCap is { } cap && runs > cap) runs = cap;
-            if (truncate)
-                paResult = WalkoffHitResult(paResult, runnerMoves, RunsNeeded());
+            if (runsNeeded is { } needForHit)
+                paResult = WalkoffHitResult(paResult, runnerMoves, needForHit);
             offense.Runs += runs;
             runsThisHalf += runs;
 
