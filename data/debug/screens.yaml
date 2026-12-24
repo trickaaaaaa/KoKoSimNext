@@ -415,18 +415,6 @@ screens:
       - wait: 10
       - shot: 02-after-spring-regional
 
-  # ── 大会展望のシード欄（issue #2549）。県大会は抽選のシード校だけ「第Nシード」・それ以外は「ノーシード」 ──
-  - id: seed-label-2549
-    name: "地区予選（勝ち抜き戦）の展望：シード欄が抽選のシード校だけ「第Nシード」になる（issue #2549）"
-    steps:
-      - new_game: {seed: 1, prefecture: 10, school: 桜丘, district: 0}
-      - boost_roster: {level: 95, cap: 99}
-      - advance_to_kind: SpringDistrict
-      - read: =GameSession.Current.Title
-      - show: TournamentPreview
-      - wait: 10
-      - shot: 01-district-preview
-
   # ── 春・秋の地区予選の文言と流れ（issue #2362）。埼玉＝春の勝ち抜き戦の地区予選・神奈川＝春のブロックリーグ戦 ──
   - id: spring-district-2362-saitama
     name: "埼玉の2年目の春：地区予選の展望（春の文言・県大会への進出数）→勝ち抜いた通知・会話→県大会の日付が地区予選の翌日以降（issue #2362）"
