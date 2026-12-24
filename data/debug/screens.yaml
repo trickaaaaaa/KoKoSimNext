@@ -3760,22 +3760,28 @@ screens:
     name: "秋季県大会の大会展望: 宮城・東京・滋賀で、出場枠と次の大会名が県ごとに正しい（issue #2507）"
     steps:
       - new_game: {seed: 1, prefecture: 3}
-      - advance_to_kind: Autumn
+      - call: TutorialService.Progress.Dismiss()
+      - call: TournamentEntry.Enter(Autumn)
       - call: EventService.Clear()
       - show: TournamentPreview
       - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
       - shot: 01-miyagi
       - new_game: {seed: 1, prefecture: 12}
-      - advance_to_kind: Autumn
+      - call: TutorialService.Progress.Dismiss()
+      - call: TournamentEntry.Enter(Autumn)
       - call: EventService.Clear()
       - show: TournamentPreview
       - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
       - shot: 02-tokyo
       - new_game: {seed: 1, prefecture: 24}
-      - advance_to_kind: Autumn
+      - call: TutorialService.Progress.Dismiss()
+      - call: TournamentEntry.Enter(Autumn)
       - call: EventService.Clear()
       - show: TournamentPreview
       - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
       - shot: 03-shiga
 
   # ── 特殊能力の札と「他N」の吹き出し（issue #2585）。メンバー設定（ui-root だけの画面）と選手一覧（root のある画面） ──
