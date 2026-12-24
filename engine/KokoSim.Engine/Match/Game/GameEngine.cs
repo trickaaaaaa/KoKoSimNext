@@ -428,7 +428,9 @@ public static class GameEngine
                             || IsMercy(p.Inning, p.Away.Runs, p.Home.Runs, ctx.MercyRule))
                 : (Func<bool>?)null;
             foreach (var s in PlayHalfSteps(p, p.Home, p.Away,
-                walkoff: stopBottomHalf, isTop: false, truncateAtWalkoff: allowWalkoff)) yield return s;
+                walkoff: stopBottomHalf, isTop: false, truncateAtWalkoff: allowWalkoff,
+                // 規定回未満の裏はコールドの点差に届いた時点で打席の途中でも打ち切る（issue #2516）。
+                truncateAtMercy: !allowWalkoff && ctx.MercyRuleEnabled)) yield return s;
 
             // 規定回以降で決着していれば終了。
             if (p.Inning >= ctx.RegulationInnings && p.Home.Runs != p.Away.Runs) break;
@@ -602,7 +604,7 @@ public static class GameEngine
 
     private static IEnumerable<GameStep> PlayHalfSteps(
         GameProgress p, TeamState offense, TeamState defense, Func<bool>? walkoff, bool isTop,
-        bool truncateAtWalkoff = false)
+        bool truncateAtWalkoff = false, bool truncateAtMercy = false)
     {
         // 従来 PlayHalf の本体をそのまま踏襲（yield 挿入と totalPitches の状態化のみ）。エイリアスで差分最小化。
         var ctx = p.Ctx;
@@ -621,6 +623,18 @@ public static class GameEngine
         // 自校側だけのプレッシャー加点（取材の後の公式戦・issue #1467 P2）。0なら恒等。
         var offenseExtraPressure = offenseTeam.ExtraPressure;
         var defenseExtraPressure = defenseTeam.ExtraPressure;
+
+        // 打席の途中で試合を打ち切る場面か（サヨナラ＝規定回以降の裏／コールド＝規定回未満の裏・issue #2516）。
+        var truncate = truncateAtWalkoff || truncateAtMercy;
+        // 打ち切りに要る得点（サヨナラ＝勝ち越しの1点／コールド＝点差に届く点数）。走者の得点の数え止めに使う。
+        int RunsNeeded()
+        {
+            var lead = Math.Max(1, defense.Runs - offense.Runs + 1);
+            if (truncateAtWalkoff) return lead;
+            for (var n = lead; n < lead + 40; n++)
+                if (IsMercy(inning, defense.Runs, offense.Runs + n, ctx.MercyRule)) return n;
+            return lead;
+        }
 
         var bases = new BaseState();
         var outs = 0;
@@ -2145,7 +2159,7 @@ public static class GameEngine
                 // 試合は終わる＝この打席は未決着のまま打ち切る（3アウト目の盗塁死と同じ扱い）。
                 // 旧実装は打席の決着後にしか判定せず、勝ち越した後も同じ打席で得点が積み増せた。
                 // 打席が同じ球で決着した場合（四球と同時の暴投等）は打席を確定させる＝下の通常経路へ。
-                if (truncateAtWalkoff && offense.Runs > defense.Runs && !session.IsComplete)
+                if (truncate && walkoff is not null && walkoff() && !session.IsComplete)
                 {
                     walkoffMidPa = true;
                     break;
@@ -2268,9 +2282,9 @@ public static class GameEngine
                     buntRuns = buntWildScorers.Count; // 抜けた送球ではアウトが増えない
                     // サヨナラの打ち切り（issue #2360・規則 5.08(b)）: 抜けた送球で2人還っても、勝ち越しの走者が本塁に達した時点で
                     // 試合終了＝それより後の走者の得点は認めない。走者は前から順に還る（ApplyBuntWildForce は三塁走者が先）。
-                    if (truncateAtWalkoff)
+                    if (truncate)
                     {
-                        var walkoffNeed = Math.Max(0, defense.Runs - offense.Runs + 1);
+                        var walkoffNeed = Math.Max(0, RunsNeeded());
                         if (buntRuns > walkoffNeed)
                         {
                             buntRuns = walkoffNeed;
@@ -2552,13 +2566,13 @@ public static class GameEngine
             // 得点帰属・打点・投手の失点はすべて下の countedScorers から数える＝スコアと個人成績を揃える。
             // 走塁の解決（乱数消費）は打ち切りの前に済んでいる＝決着後の数え方だけが変わる。
             // 絵（runnerMoves）は触らない＝勝ち越し後の走者が本塁へ向かう絵は残る（表示側は別途）。
-            int? walkoffCap = truncateAtWalkoff && res.Result != PlateAppearanceResult.HomeRun
-                ? Math.Max(0, defense.Runs - offense.Runs + 1)
+            int? walkoffCap = truncate && res.Result != PlateAppearanceResult.HomeRun
+                ? Math.Max(0, RunsNeeded())
                 : null;
             var countedScorers = ScorersCountedAtWalkoff(runnerMoves, walkoffCap);
             if (walkoffCap is { } cap && runs > cap) runs = cap;
-            if (truncateAtWalkoff)
-                paResult = WalkoffHitResult(paResult, runnerMoves, defense.Runs - offense.Runs + 1);
+            if (truncate)
+                paResult = WalkoffHitResult(paResult, runnerMoves, RunsNeeded());
             offense.Runs += runs;
             runsThisHalf += runs;
 
