@@ -48,6 +48,13 @@ namespace KokoSim.Unity.Debugging
             }
         }
 
+        /// <summary>シナリオ起動・MCP など HUD 以外が観測を立てる。HUD の印は下ろす＝HUD を閉じても戻さない。</summary>
+        public static void RaiseForScenario()
+        {
+            Enabled = true;
+            _hudRaisedEnabled = false;
+        }
+
         /// <summary>新しい観測バッファを用意して返す（前の試合のぶんは捨てる）。</summary>
         public static RingBufferTraceSink NewRing()
         {
