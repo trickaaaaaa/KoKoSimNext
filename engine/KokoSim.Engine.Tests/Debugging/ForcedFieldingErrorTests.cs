@@ -16,10 +16,13 @@ public sealed class ForcedFieldingErrorTests
     private static readonly ScenarioStart Top1 = new() { Inning = 1, IsTop = true, Outs = 0 };
 
     private static (int Errors, int Pas) PlayUntilError(ulong seed, bool force, int maxPas = 12)
+        => PlayUntilError(seed, force ? ForcedOutcome.FieldingError : (ForcedOutcome?)null, maxPas);
+
+    private static (int Errors, int Pas) PlayUntilError(ulong seed, ForcedOutcome? force, int maxPas)
     {
         var prog = new MatchProgression(
             DeterminismCards.Team("A"), DeterminismCards.Team("H"), new GameContext(), seed, Top1);
-        if (force) prog.ForceNext(ForcedOutcome.FieldingError);
+        if (force is { } f) prog.ForceNext(f);
         for (var pa = 1; pa <= maxPas; pa++)
         {
             if (!prog.Advance()) break;
@@ -112,5 +115,29 @@ public sealed class ForcedFieldingErrorTests
                     tunnel = play;
             Assert.True(tunnel is not null, $"seed {seed}: トンネルが出ない");
         }
+    }
+
+    // ── 内野手の弾き（issue #2594 の撮影用）＝強制発動で必ず起きる ──
+
+    [Fact]
+    public void FirstBaseReceiveError_MakesAReceiveErrorOnTheFirstGroundBallToFirst_ForEverySeed()
+    {
+        for (ulong seed = 1; seed <= 6; seed++)
+        {
+            var (errors, _) = PlayUntilError(seed, force: ForcedOutcome.FirstBaseReceiveError, maxPas: 40);
+            Assert.True(errors >= 1, $"seed {seed}: 一塁手の捕球ミスの失策が出ない");
+        }
+    }
+
+    [Fact]
+    public void InfieldFumbleForces_OnlyChangeTheirOwnFieldingCoefficients()
+    {
+        var c = new KokoSim.Engine.Match.Fielding.FieldingCoefficients();
+        var r = ForcedOutcomes.ApplyFielding(c, ForcedOutcome.FirstBaseReceiveError);
+        Assert.Equal(1.0, r.ReceiveErrorBaseProb);
+        Assert.Equal(0.0, r.ErrorBaseProb);
+        var f = ForcedOutcomes.ApplyFielding(c, ForcedOutcome.InfieldFumbleRecoveredOut);
+        Assert.Equal(1.0, f.ErrorMinProb);
+        Assert.Equal(0.3, f.CatchFumbleScatterSigmaM);
     }
 }

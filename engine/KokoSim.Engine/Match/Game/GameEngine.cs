@@ -859,6 +859,7 @@ public static class GameEngine
                     => ctx with { Baserunning = paBaserunning },
                 Debugging.ForcedOutcome.FieldingError or Debugging.ForcedOutcome.TunnelError
                     or Debugging.ForcedOutcome.OutfieldFumble or Debugging.ForcedOutcome.LongOutfieldFumble
+                    or Debugging.ForcedOutcome.InfieldFumbleRecoveredOut or Debugging.ForcedOutcome.FirstBaseReceiveError
                     => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyFielding(ctx.Fielding, force) },
                 Debugging.ForcedOutcome.SlowHandleGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding) },
                 // 併殺の転送の悪送球の撮影（issue #2327 A2）: 打球の処理での失策は起こさない（もたつきも0）
@@ -2240,6 +2241,12 @@ public static class GameEngine
             // 外野手のファンブルも同じ作法（issue #2393 の撮影用）
             if (force is Debugging.ForcedOutcome.OutfieldFumble or Debugging.ForcedOutcome.LongOutfieldFumble
                 && res.Play?.ErrorKind != Match.Fielding.FieldingErrorKind.Fumble)
+                p.ForceNext(force);
+            // 内野手の弾き（拾い直してアウト・一塁手の捕球ミス）も同じ作法（issue #2594 の撮影用）
+            if (force == Debugging.ForcedOutcome.InfieldFumbleRecoveredOut
+                && !(res.Play?.Result == Match.Fielding.BattedBallResult.Out && res.Play.RecoveredCatchScatterM is not null && !res.Play.UnassistedPutout))
+                p.ForceNext(force);
+            if (force == Debugging.ForcedOutcome.FirstBaseReceiveError && res.Play?.ErrorKind != Match.Fielding.FieldingErrorKind.Receive)
                 p.ForceNext(force);
             defense.AddPitchesWithFatigue(res.Pitches, PaFatiguePitches());
             p.TotalPitches += res.Pitches;

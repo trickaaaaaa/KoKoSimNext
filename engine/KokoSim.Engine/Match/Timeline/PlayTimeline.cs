@@ -321,6 +321,13 @@ public sealed record PlayTimeline
     public double? OutfieldFumbleAt { get; init; }
 
     /// <summary>
+    /// 内野手が球を弾く時刻（絵の時刻・表示専用・issue #2594）。捕球ミスを拾い直してアウト（#817）＝捕球点の区間の終わり、
+    /// 一塁手の捕球ミス（Receive・#810）＝送球の区間の終わり。判定（<see cref="Judgements"/>）には弾いた時刻が無い打席があるので別に渡す。
+    /// null＝内野手の弾きではない。
+    /// </summary>
+    public double? InfieldFumbleAt { get; init; }
+
+    /// <summary>
     /// お手玉の失策か（<c>FieldingPlay.ErrorKind == Bobble</c> の写し。表示専用・2026-11-03）。
     /// 捕ってから握り損ね、拾い直して投げたが一塁に間に合わなかった失策。3Dはこのときだけお手玉の芝居を出す。
     /// </summary>
