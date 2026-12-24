@@ -48,7 +48,7 @@ namespace KokoSim.Unity.MatchPreview
         }
 
         // 画面を離れるときに登録を解除する（ScreenRouter は同じ GameObject を SetActive で付け外しし、
-        // 有効化のたびにツリーを作り直す。ハンドラは外しておく）。
+        // SetActive(true) を受けた UIDocument がツリーを作り直す。ハンドラは念のため外しておく）。
         private void OnDisable()
         {
             if (_start != null) _start.clicked -= OnStart;
