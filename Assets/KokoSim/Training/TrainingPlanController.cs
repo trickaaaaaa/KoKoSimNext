@@ -144,7 +144,7 @@ namespace KokoSim.Unity.Training
             // 前後選手切替（issue #222⑥・一覧の現在フィルタ/ソート順）。
             Click("sel-prev", () => { _state.StepSelected(-1); _tplMenuOpen = false; Render(); _modal?.Focus(); });
             Click("sel-next", () => { _state.StepSelected(+1); _tplMenuOpen = false; Render(); _modal?.Focus(); });
-            Click("modal-revert", () => { _state.RevertSelected(); Toast("配分を元に戻しました"); Render(); });
+            Click("modal-revert", () => { if (_state.RevertSelected()) Toast("配分を元に戻しました"); Render(); });
             // 「決定」だけが変更を残す。×・暗幕・Esc は開いた時点へ戻して閉じる（issue #1534）。
             Click("tab-alloc", () => ShowAbilityFace(false));
             Click("tab-abil", () => ShowAbilityFace(true));
@@ -396,6 +396,7 @@ namespace KokoSim.Unity.Training
             var copyCell = Cell("tp-col--copy");
             var copy = IconButton(LineIcon.Kind.Copy, "tp-copy", () => OpenCopyPicker(idx));
             HoverTip.Set(copy, "ほかの選手から複製");
+            copy.SetEnabled(!r.Delegated);   // 委任中は写せない（issue #2638）
             copyCell.Add(copy);
             row.Add(copyCell);
             return row;
@@ -437,6 +438,7 @@ namespace KokoSim.Unity.Training
             // 前後選手（issue #222⑥）：一覧の端では押せない。
             _root.Q<Button>("sel-prev")?.SetEnabled(v.SelHasPrev);
             _root.Q<Button>("sel-next")?.SetEnabled(v.SelHasNext);
+            _root.Q<Button>("modal-revert")?.SetEnabled(!v.DelegateOn);   // 委任中は戻すものが無い（issue #2638）
 
             BuildFaceTabs();
             BuildPresetOptions(v);
@@ -880,9 +882,9 @@ namespace KokoSim.Unity.Training
 
                 row.RegisterCallback<ClickEvent>(_ =>
                 {
-                    _state.CopyPlanFrom(_copyTarget, src);
+                    var ok = _state.CopyPlanFrom(_copyTarget, src);
                     _copyOpen = false;
-                    Toast(srcName + " の計画を複製しました");
+                    if (ok) Toast(srcName + " の計画を複製しました");
                     Render();
                 });
                 host.Add(row);

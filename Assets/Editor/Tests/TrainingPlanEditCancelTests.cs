@@ -53,5 +53,23 @@ namespace KokoSim.EditorTests
 
             Assert.AreEqual(TrainingPreset.DefenseFocus, roster[0].Plan?.Preset);
         }
+
+        [Test]
+        public void CopyAndRevert_ReturnFalseWhenDelegated_TrueOtherwise()
+        {
+            var state = new TrainingPlanState();
+            Assume.That(RosterService.Active.Count, Is.GreaterThanOrEqualTo(2));
+
+            state.SelectPlayer(0);
+            state.BeginEdit();
+            Assert.IsTrue(state.CopyPlanFrom(0, 1), "委任でない選手には複製できる");
+            Assert.IsTrue(state.RevertSelected(), "委任でない選手は元に戻せる");
+
+            state.ToggleDelegate(0);
+            Assert.IsTrue(state.IsDelegated(0));
+            Assert.IsFalse(state.CopyPlanFrom(0, 1), "委任中は複製できない（成功の文を出さない）");
+            Assert.IsFalse(state.RevertSelected(), "委任中は元に戻せない");
+            Assert.IsTrue(state.BuildView().Rows.Find(r => r.Index == 0).Delegated);
+        }
     }
 }
