@@ -227,6 +227,99 @@ public sealed class PitchLimitTests
         Assert.True(prog.Advance());
     }
 
+    /// <summary>
+    /// issue #2518: 「この打席で試合が終わったか」の述語は Steps の実際の終わりと一致する
+    /// （サヨナラ・9回裏3アウト・コールド・延長上限・後攻リードで裏を省く）。
+    /// </summary>
+    [Fact]
+    public void IsGameOverAfterPlate_MatchesWhereStepsActuallyEnds()
+    {
+        var ended = 0;
+        var kinds = new HashSet<string>();
+        for (var seed = 1UL; seed <= 60; seed++)
+        foreach (var mercy in new[] { false, true })
+        {
+            var ctx = new GameContext { MercyRuleEnabled = mercy, MaxInnings = 12 };
+            var p = GameEngine.NewProgress(ReserveTeam("A"), ReserveTeam("H"), ctx, new Xoshiro256Random(seed));
+            using var e = GameEngine.Steps(p).GetEnumerator();
+            var lastPa = false;
+            var predicted = false;
+            while (e.MoveNext())
+            {
+                if (e.Current.Kind != GameStepKind.PlateAppearance) continue;
+                Assert.False(predicted, $"seed {seed} mercy {mercy}: 終わると言った後に打席が出た");
+                lastPa = true;
+                predicted = GameEngine.IsGameOverAfterPlate(p);
+            }
+            Assert.True(lastPa);
+            Assert.True(predicted, $"seed {seed} mercy {mercy}: 最後の打席を終わりと答えていない");
+            // どの終わり方を通ったかを数える（終わり方ごとに1回は通らないと一致を見たことにならない）。
+            var homeLeads = p.Home.Runs > p.Away.Runs;
+            kinds.Add(p.MercyEnded ? "mercy"
+                : p.Inning > ctx.RegulationInnings && p.Home.Runs == p.Away.Runs ? "maxInnings"
+                : p.CurrentIsTop && homeLeads ? "skipBottom"
+                : homeLeads && p.CurrentOuts < 3 ? "walkoff"
+                : "bottom3Out");
+            ended++;
+        }
+        Assert.Equal(120, ended);
+        foreach (var k in new[] { "mercy", "skipBottom", "walkoff", "bottom3Out" })
+            Assert.True(kinds.Contains(k), $"終わり方 {k} が60シードに出なかった（通ったのは {string.Join(",", kinds)}）");
+    }
+
+    /// <summary>
+    /// issue #2518: 自校の投手が試合の最後の1球で週の上限に届いても、決着した試合は交代待ちにならず Finished へ進む。
+    /// 1回目は上限なしで最後まで回して最後の投手の球数 N を測り、2回目は同じ試合を「持ち越し＝上限−N」で回す
+    /// （上限は最後の1球ちょうどで届く＝それまでの試合は変わらない）。サヨナラ／後攻リードで裏を省く・
+    /// 裏3アウトの負け・コールドを自校が先攻／後攻の両方で通す。
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void DecidedGame_WithOwnPitcherAtLimit_FinishesInsteadOfAwaitingChange(bool ownIsHome, bool mercy)
+    {
+        var kinds = new HashSet<string>();
+        var checkedGames = 0;
+        for (var seed = 1UL; seed <= 80; seed++)
+        {
+            var ctx0 = new GameContext { MercyRuleEnabled = mercy, MaxInnings = 12, PlayerControlsPitcherChanges = true };
+            var probe = new MatchProgression(ReserveTeam("A"), ReserveTeam("H"), ctx0, new Xoshiro256Random(seed));
+            var free = probe.FinishRemaining();
+            var pitching = ownIsHome ? free.HomePitching : free.AwayPitching;
+            if (pitching.Count != 1) continue;   // 継投があった試合は「最後の1球で届く」を作れない
+            var n = pitching[0].Pitches;
+
+            var away = ReserveTeam("A"); var home = ReserveTeam("H");
+            var ownStarter = (ownIsHome ? home : away).BattingOrder[8];
+            var prior = new Dictionary<Player, int> { [ownStarter] = Limit - n };
+            var ctx = new GameContext
+            {
+                MercyRuleEnabled = mercy, MaxInnings = 12, PlayerControlsPitcherChanges = true, WeeklyPitchLimit = Limit,
+            };
+            var prog = new MatchProgression(away, home, ctx, new Xoshiro256Random(seed),
+                awayPriorWeekPitches: ownIsHome ? null : prior, homePriorWeekPitches: ownIsHome ? prior : null);
+            var guard = 0;
+            AdvancePitchResult r;
+            while ((r = prog.AdvancePitch()) != AdvancePitchResult.Finished)
+            {
+                Assert.True(r != AdvancePitchResult.AwaitingForcedPitcherChange,
+                    $"seed {seed} home={ownIsHome} mercy={mercy}: 決着した試合で交代待ちになった");
+                Assert.True(++guard < 5000, "進行が終わらない");
+            }
+            var res = prog.BuildResult();
+            Assert.Equal(free.AwayRuns, res.AwayRuns);   // 上限が最後の1球ちょうどなら試合は変わらない
+            Assert.Equal(free.HomeRuns, res.HomeRuns);
+            kinds.Add(res.MercyEnded ? "mercy" : res.HomeRuns > res.AwayRuns ? "homeWin" : "awayWinOrDraw");
+            checkedGames++;
+        }
+        Assert.True(checkedGames >= 20, $"検査できた試合が少ない: {checkedGames}");
+        Assert.Contains("homeWin", kinds);
+        Assert.Contains("awayWinOrDraw", kinds);
+        if (mercy) Assert.Contains("mercy", kinds);
+    }
+
     /// <summary>issue の手順4: 強制交代の待ちで上限の控えを指名しても登板せず、待ちのまま。余裕のある控えで解ける。</summary>
     [Fact]
     public void ForcedChange_StaysPendingUntilSomeoneWithRoomIsChosen()

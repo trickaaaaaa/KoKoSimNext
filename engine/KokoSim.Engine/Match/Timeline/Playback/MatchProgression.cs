@@ -832,6 +832,8 @@ public sealed class MatchProgression
         get
         {
             if (!_ctx.PlayerControlsPitcherChanges || Current is null || IsFinished) return false;
+            // この打席で試合が決着していれば、終わった試合の投手は替えさせない（issue #2518）。
+            if (GameEngine.IsGameOverAfterPlate(_p)) return false;
             var sameHalf = _p.CurrentOuts < 3;
             var nextIsTop = sameHalf ? _p.CurrentIsTop : !_p.CurrentIsTop;
             var defense = _p.OffenseOf(!nextIsTop);
