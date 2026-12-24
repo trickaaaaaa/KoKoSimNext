@@ -152,6 +152,8 @@ public sealed class NationTournamentStats
         {
             var has = _autumnSeasonBySchool.TryGetValue(schoolId, out var season);
             var hasPath = _autumnQualifierBySchool.TryGetValue(schoolId, out var path);
+            // 道のりの帳簿は年度が「この秋」と同じときだけ足す（転任の翌秋に去年の分が混ざらない・#2558）
+            if (_autumnQualifierYear != _autumnSeasonYear) hasPath = false;
             if (!has && !hasPath) return null;
             var merged = new StatBook();
             if (has) merged.MergeFrom(season!);
