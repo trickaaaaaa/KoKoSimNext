@@ -1095,6 +1095,8 @@ public sealed class MatchProgression
                     IsAtPitchWindow = true;
                     return moved;
                 }
+                // 同じ半回で読み飛ばした Pitch 窓も数える（GameReplay.Restore・AdvancePitch と同じ数え方）。
+                if (step.Kind == GameStepKind.Pitch) _pitchIndexInCurrentPa++;
             }
             ConfirmPlateAppearance(step);
             moved++;

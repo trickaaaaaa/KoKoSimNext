@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using KokoSim.Engine.Debugging;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Match.Timeline.Playback;
@@ -95,6 +96,57 @@ public sealed class AdvanceUntilInningEndHalfTests
             Assert.False(prog.CurrentAtBat.IsTop, $"seed {seed}: 3回表の終わりで止まっていない");
         }
         Assert.True(found > 0, "盗塁死が一度も起きない");
+    }
+
+    /// <summary>
+    /// 打席の頭から AdvanceUntilInningEnd で盗塁死の半回を越えて止まったとき、止まった窓の番号が
+    /// AdvancePitch で同じ窓まで進めた場合と一致する（読み飛ばした窓も数える。保存→復元でも同じ局面）。
+    /// </summary>
+    /// <summary>2球目以降に毎球盗塁を試みる采配（盗塁死を打席の途中＝読み飛ばす窓の後ろで起こす）。</summary>
+    private sealed class StealFromSecondPitch : ITacticsBrain, IPitchTacticsBrain
+    {
+        private readonly StandardTacticsBrain _in = new();
+        public OffensiveSign CallOffense(in TacticsSituation s, IRandomSource rng) => _in.CallOffense(s, rng);
+        public DefensiveTactics CallDefense(in TacticsSituation s, IRandomSource rng) => _in.CallDefense(s, rng);
+        public bool CallOffenseTimeout(in TacticsSituation s, IRandomSource rng) => _in.CallOffenseTimeout(s, rng);
+        public bool CallDefenseTimeout(in TacticsSituation s, IRandomSource rng) => _in.CallDefenseTimeout(s, rng);
+        public Player? CallPinchHit(in SubstitutionSituation s, IRandomSource rng) => _in.CallPinchHit(s, rng);
+        public (Player Runner, Player Sub)? CallPinchRun(in SubstitutionSituation s, IRandomSource rng) => _in.CallPinchRun(s, rng);
+        public (Player Out, Player Sub)? CallDefensiveSub(in SubstitutionSituation s, IRandomSource rng) => _in.CallDefensiveSub(s, rng);
+        public PitchingChangeDecision? CallPitchingChange(in PitchingChangeSituation s, IRandomSource rng) => _in.CallPitchingChange(s, rng);
+        public PitchTacticsDirective? CallPitchAction(in PitchTacticsSituation s, IRandomSource rng) =>
+            s.PitchNumber >= 2 ? new PitchTacticsDirective(StealAttempt: StartType.Normal) : null;
+    }
+
+    private static MatchProgression Make(ulong seed) =>
+        new(Slow("A") with { Tactics = new StealFromSecondPitch() }, Slow("H"), new GameContext { CaptureTimelines = true, CapturePitches = true }, seed,
+            new ScenarioStart { Inning = 3, IsTop = true, Outs = 2, OnFirst = true });
+
+    [Fact]
+    public void StoppedWindowIndexMatchesAdvancePitch()
+    {
+        var found = 0;
+        for (ulong seed = 1; seed <= 300; seed++)
+        {
+            var prog = Make(seed);
+            var guard = 0;
+            while (!prog.IsFinished && guard++ < 40)
+            {
+                prog.AdvanceUntilInningEnd();
+                if (!prog.IsAtPitchWindow || prog.CurrentAtBat is not { } at) continue;
+                found++;
+                // 同じ窓（回・表裏・確定打席数）まで AdvancePitch だけで進めた値と比べる。
+                var byPitch = Make(seed);
+                var g2 = 0;
+                while (g2++ < 2000 && byPitch.AdvancePitch() != AdvancePitchResult.Finished
+                       && !(byPitch.IsAtPitchWindow && byPitch.CurrentAtBat is { } b
+                            && (b.Inning, b.IsTop) == (at.Inning, at.IsTop)
+                            && byPitch.Save().ConfirmedPlateAppearances == prog.Save().ConfirmedPlateAppearances)) { }
+                Assert.Equal(byPitch.PendingPitchIndex, prog.PendingPitchIndex);
+                Assert.Equal(byPitch.Save().ConfirmedPitchesInCurrentPa, prog.Save().ConfirmedPitchesInCurrentPa);
+            }
+        }
+        Assert.True(found > 0, "Pitch 窓で止まる場面が一度も無い");
     }
 
     private static Player Pos(FieldPosition pos) => new()
