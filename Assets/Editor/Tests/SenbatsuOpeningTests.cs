@@ -105,6 +105,60 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
+        public void Title_Senbatsu_UsesCalendarYearOfMarch_SummerAndAutumnStayOnSeasonYear()
+        {
+            var y = SeasonClock.SeasonBaseYear;
+            StringAssert.StartsWith((y + 1) + "年", SenbatsuEntry.Title(1));
+            Assert.AreEqual(y + 1, SeasonClock.TournamentCalendarYear(TournamentKind.SenbatsuKoshien, 1));
+            Assert.AreEqual(y, SeasonClock.TournamentCalendarYear(TournamentKind.SummerKoshien, 1));
+            Assert.AreEqual(y, SeasonClock.TournamentCalendarYear(TournamentKind.Autumn, 1));
+        }
+
+        [Test]
+        public void OpenIfPending_RebuildsStaleTitle_AndBannerTopMatches()
+        {
+            ReachAutumnPrefecturalFinal(managerPlayed: true);
+            GameSession.Current.SetPendingSenbatsuField(FieldWithManager, "");
+            SenbatsuEntry.Announce();
+            GameSession.Current.SetPendingSenbatsuOpening(FieldWithManager, (SeasonClock.SeasonBaseYear) + "年 古い題名", GameSession.Current.PendingSenbatsuOpeningYearIndex);
+
+            SenbatsuEntry.OpenIfPending();
+
+            Assert.AreEqual(SenbatsuEntry.Title(GameClock.YearIndex), GameSession.Current.Title);
+            StringAssert.StartsWith((SeasonClock.SeasonBaseYear + 1) + "年", KokoSim.Unity.Home.HomeState.Current.BannerTop);
+        }
+
+        /// <summary>直す前のセーブ（大会中・観るだけの両方）には1年早い題名が焼かれている。読み込んだら作り直す。</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Restore_RebuildsTheStaleTitle(bool selected)
+        {
+            ReachAutumnPrefecturalFinal(managerPlayed: true);
+            GameSession.Current.SetPendingSenbatsuField(selected ? FieldWithManager : FieldWithoutManager, "");
+            SenbatsuEntry.Announce();
+            SenbatsuEntry.OpenIfPending();
+            var save = SaveGameIO.Capture();
+            var t = selected ? save.Tournament : save.Senbatsu;
+            Assert.IsNotNull(t, "前提: 開いたセンバツがセーブに載る");
+            t.Title = SeasonClock.SeasonBaseYear + "年 古い題名";
+
+            SaveGameIO.Restore(save);
+
+            Assert.AreEqual(SenbatsuEntry.Title(GameClock.YearIndex),
+                selected ? GameSession.Current.Title : GameSession.Current.SenbatsuTitle);
+        }
+
+        /// <summary>開幕バナーの年は、夏と秋では年度の年のまま（センバツだけ翌年の3月）。</summary>
+        [TestCase(TournamentKind.Summer)]
+        [TestCase(TournamentKind.Autumn)]
+        public void BannerTop_SummerAndAutumn_StayOnSeasonYear(TournamentKind kind)
+        {
+            TournamentEntry.Enter(kind);
+            Assume.That(GameSession.Current.InTournament, "前提: 大会に入っている");
+            StringAssert.StartsWith(SeasonClock.SeasonBaseYear + "年", KokoSim.Unity.Home.HomeState.Current.BannerTop);
+        }
+
+        [Test]
         public void OpenIfPending_WithNothingPending_DoesNothing()
         {
             SenbatsuEntry.OpenIfPending();   // 未発表・新規ゲーム等＝何も控えていない

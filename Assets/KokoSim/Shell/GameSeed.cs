@@ -29,22 +29,16 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static ulong SeedMix => _legacyFixedSeeds ? 0UL : _master;
 
-        private static bool _rerollOnLoad = true;
         private static ulong _loadSalt;
         private static ulong _saltCounter;
 
         /// <summary>
-        /// セーブを読み直すたびに自校の試合の展開と今週の調子を変えるか（issue #1855）。新規ゲームの設定で決め、そのセーブの間は固定。
-        /// 既定は「入」。「切」なら塩を引かず、同じセーブ・同じ采配で同じ結果になる（従来どおり）。
-        /// </summary>
-        public static bool RerollOnLoad => _rerollOnLoad;
-
-        /// <summary>
         /// ロードの塩（issue #1855）。セーブを読み込むたびにここで1回だけ新しく引く＝Shell が唯一の外からの入力で、
-        /// engine には値として渡すだけ（<c>GameContext.MatchSalt</c>）。読み込まずに遊んでいる間は変えない。
-        /// 「切」・新規ゲーム・まだ一度も読み込んでいない間は 0＝塩を混ぜない。
+        /// engine には値として渡すだけ（<c>GameContext.MatchSalt</c>）。読み直すたびに自校の試合の展開と今週の調子が変わる。
+        /// 読み込まずに遊んでいる間は変えない。新規ゲーム・まだ一度も読み込んでいない間は 0＝塩を混ぜない。
+        /// 変えない設定は無い（新規ゲームの入／切は 2026-12-24 のオーナー決定で廃止・issue #2586）。
         /// </summary>
-        public static ulong LoadSalt => _rerollOnLoad ? _loadSalt : 0UL;
+        public static ulong LoadSalt => _loadSalt;
 
         /// <summary>母種の16進表記（バグ報告・再現トークンへの貼り付け用）。</summary>
         public static string MasterHex => Hex(_master);
@@ -69,14 +63,6 @@ namespace KokoSim.Unity.Shell
         {
             _master = RollMaster();
             _legacyFixedSeeds = false;
-            _rerollOnLoad = true;   // 設定画面の確定が SetRerollOnLoad で上書きする。既定は「入」
-            _loadSalt = 0UL;
-        }
-
-        /// <summary>新規ゲームの「ロードのたびに展開を変える」設定を据える（新規ゲーム設定画面の確定から。issue #1855）。</summary>
-        public static void SetRerollOnLoad(bool on)
-        {
-            _rerollOnLoad = on;
             _loadSalt = 0UL;
         }
 
@@ -100,7 +86,6 @@ namespace KokoSim.Unity.Shell
         {
             s.MasterSeed = _master;
             s.LegacyFixedSeeds = _legacyFixedSeeds;
-            s.RerollOnLoad = _rerollOnLoad;
             s.LoadSalt = LoadSalt;
         }
 
@@ -109,11 +94,9 @@ namespace KokoSim.Unity.Shell
         {
             _master = s.MasterSeed;
             _legacyFixedSeeds = s.LegacyFixedSeeds;
-            _rerollOnLoad = s.RerollOnLoad;
             // 読み込むたびに新しい塩を1つ引く（issue #1855）。保存していた塩（s.LoadSalt）は記録で、復元には使わない。
-            _loadSalt = _rerollOnLoad ? RollSalt() : 0UL;
-            UnityEngine.Debug.Log("[KokoSim] master seed restored <- " + Hex(_master)
-                + (_rerollOnLoad ? " / load salt = " + Hex(_loadSalt) : " / reroll off"));
+            _loadSalt = RollSalt();
+            UnityEngine.Debug.Log("[KokoSim] master seed restored <- " + Hex(_master) + " / load salt = " + Hex(_loadSalt));
         }
 
 // デバッグ面のゲート（設計書17 §8）。Editor と Development Build では常に有効、

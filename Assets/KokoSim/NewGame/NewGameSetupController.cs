@@ -54,7 +54,6 @@ namespace KokoSim.Unity.NewGame
         private Label _summary;
         private Label _error;
         private Button _start;
-        private bool _rerollOnLoad = true;   // ロードのたびに自校の試合の展開を変えるか（issue #1855・このセーブの間は固定）
 
         private Match.DuelStageRig _rig;
         private Match.DuelViewElement _rigView;
@@ -75,15 +74,13 @@ namespace KokoSim.Unity.NewGame
             _name = _root.Q<TextField>("ngs-name");
             if (_name != null) _name.maxLength = MaxNameLength;
             _suggestHost = _root.Q<VisualElement>("ngs-suggest");
+            _suggestHost?.RegisterCallback<GeometryChangedEvent>(_ => FitSuggestions());
             _summary = _root.Q<Label>("ngs-summary-text");
             _error = _root.Q<Label>("ngs-error");
             _start = _root.Q<Button>("ngs-start");
 
             BuildPreview(_root.Q<VisualElement>("ngs-preview"));
 
-            _root.Q<Label>("ngs-reroll-on")?.RegisterCallback<ClickEvent>(_ => SetReroll(true));
-            _root.Q<Label>("ngs-reroll-off")?.RegisterCallback<ClickEvent>(_ => SetReroll(false));
-            SetReroll(true);
 
             _picker.Bind(_root.Q<VisualElement>("ngs-rows"));
             _picker.Changed -= OnColorsChanged;
@@ -107,15 +104,6 @@ namespace KokoSim.Unity.NewGame
 
             ApplyPrefecture(NewGameSelection.PrefectureId, NewGameSelection.DistrictChoice);
         }
-
-        private void SetReroll(bool on)
-        {
-            _rerollOnLoad = on;
-            _root.Q<Label>("ngs-reroll-on")?.EnableInClassList("seg__cell--on", on);
-            _root.Q<Label>("ngs-reroll-off")?.EnableInClassList("seg__cell--on", !on);
-        }
-
-        internal void SetRerollForCapture(bool on) => SetReroll(on);
 
         private void OnDisable()
         {
@@ -182,6 +170,23 @@ namespace KokoSim.Unity.NewGame
 
         // ---- 校名 ---------------------------------------------------------------
 
+        /// <summary>
+        /// 候補は行に入りきる分だけ出す（issue #2586）。右端で途中まで切れたボタンは押せる場所が欠けるので、丸ごと出さない。
+        /// 場所の計算を変えないよう、畳まずに見えなくするだけにする（幅が変わったらまた測り直せる）。
+        /// </summary>
+        private void FitSuggestions()
+        {
+            if (_suggestHost == null) return;
+            var width = _suggestHost.contentRect.width;
+            if (float.IsNaN(width) || width <= 0f) return;
+            foreach (var b in _suggestHost.Children())
+            {
+                var fits = b.layout.xMax <= width + 0.5f;
+                b.style.visibility = fits ? Visibility.Visible : Visibility.Hidden;
+                b.focusable = fits;
+            }
+        }
+
         /// <summary>その県の地名から校名候補を出す（校名語彙 data/school-names.yaml と同じ表）。</summary>
         private void BuildSuggestions()
         {
@@ -193,6 +198,7 @@ namespace KokoSim.Unity.NewGame
                 var text = place;
                 var b = new Button(() => { if (_name != null) _name.value = text; }) { text = text };
                 b.AddToClassList("ngs-sug");
+                b.RegisterCallback<GeometryChangedEvent>(_ => FitSuggestions());
                 _suggestHost.Add(b);
             }
         }
@@ -288,7 +294,7 @@ namespace KokoSim.Unity.NewGame
             if (Validate().Length > 0) return;
 
             // 開始手順は SaveGameIO の1経路だけ（リセット → 同定を据える → 新設校ロスター）。
-            SaveGameIO.StartNewSchool(TypedName, _prefectureId, _districtId, _rerollOnLoad,
+            SaveGameIO.StartNewSchool(TypedName, _prefectureId, _districtId,
                 NewGameSelection.EffectiveStartStrength);
             // 配色はリセットで消えるので、同定を据えたあとに確定する（順序が逆だと選んだ色が消える）。
             TeamColorProvider.ManagerOverride = _picker.Colors;

@@ -32,6 +32,9 @@ namespace KokoSim.UnityEditorTools
             foreach (var id in ids)
                 if (!all.Exists(r => r.Id == id)) return "レシピが無い: " + id;
 
+            var sceneError = CaptureScene.EnsureOpen();
+            if (sceneError != null) return sceneError;
+
             foreach (var id in ids)
             {
                 var dir = Path.Combine(ScreenRecipeShooter.OutRoot, id);

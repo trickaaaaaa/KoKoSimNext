@@ -214,6 +214,10 @@ namespace KokoSim.Unity.Home
             PruneFeed();
             KokoSim.Unity.Shell.EventService.BeginWeek();   // この週のノベル件数を数え直す（issue #610）
             RunPracticeWeek(1.0);                       // 通常週の練習（効果1.0）
+            // 練習効率の補正を1週ぶん減らす（issue #615・#2494）。**練習の直後・イベントの発火より前**＝
+            // 「N週」と言われた週にちゃんとN回効く。発火のあとに減らすと、発火で足した補正が
+            // まだ一度も使われないまま1週ぶん短くなる。
+            KokoSim.Unity.Shell.TrainingBoostService.Tick();
             RunInjuryWeek();                            // 怪我の発生判定と回復（設計書03 §3.5）
             RunGrowthWeek();                            // 選手成長イベント（設計書03 §5.5）
             RunHiddenGrowthWordWeek();                  // 見えない能力の伸びの言葉（issue #2068）
@@ -231,9 +235,6 @@ namespace KokoSim.Unity.Home
             PushFeed(NewspaperFeedItems());             // 敗退後に消化された県大会の決勝などの取りこぼし（設計書05 §1.4）
             RunEventWeek();                             // 週次イベントの発火（設計書03 §5）
             RunDraftResultFeed();                       // 指名結果の通知フィード（ドラフトの会話は確定時に1場面で積み済み・issue #1731）
-            // 練習効率の補正を1週ぶん減らす（issue #615）。**練習を適用した後**に呼ぶ＝
-            // 「N週」と言われた週にちゃんとN回効く（先に減らすと1週ぶん短くなる）。
-            KokoSim.Unity.Shell.TrainingBoostService.Tick();
         }
 
         /// <summary>
@@ -310,6 +311,25 @@ namespace KokoSim.Unity.Home
 
         private void RunManagerGrowthFeed()
         {
+            // 年度末に払えず切られた年契約を知らせる（issue #2482）。
+            var cuts = KokoSim.Unity.Shell.ManagerService.DrainContractCuts();
+            if (cuts.Count > 0)
+            {
+                var items = new List<FeedItem>();
+                foreach (var cut in cuts)
+                    items.Add(new FeedItem
+                    {
+                        When = "今週",
+                        Text = cut.ToLevel <= 0
+                            ? cut.Name + "は部費が足りず解約になりました"
+                            : cut.Name + "は部費が足りず Lv" + cut.ToLevel + " に下がりました",
+                        Kind = FeedKind.Warn,
+                        Tag = "警告",
+                        Screen = FeedLinks.Career,
+                    });
+                PushFeed(items);
+            }
+
             var drained = KokoSim.Unity.Shell.ManagerService.DrainGrowthNotices();
             if (drained.Count == 0) return;
 
@@ -496,6 +516,13 @@ namespace KokoSim.Unity.Home
             PushFeed(SkillFeedItems(notices, "今週"));
         }
 
+        /// <summary>撮影用（screens.yaml の hover-skill-chips-2585）。全員に見える特殊能力を6つ付ける＝札が「他N」に畳まれる場面を作る。</summary>
+        public void GiveManySkillsForCapture()
+        {
+            var many = new[] { Skill.SlowStarterBat, Skill.Streaky, Skill.Grinder, Skill.ClutchHitter, Skill.OppositeFieldHitter, Skill.TeamBatting };
+            foreach (var p in Roster) p.Skills = new SkillSet(many, System.Array.Empty<Skill>());
+        }
+
         /// <summary>
         /// 入部の条件（約束）の決着を通知フィードへ流す（設計書04 §2.4）。決着そのものは
         /// <see cref="KokoSim.Unity.Shell.ScoutPromiseTracker"/> が済ませており、ここは提示だけ。
@@ -548,6 +575,21 @@ namespace KokoSim.Unity.Home
         private void RunSkillYearFeed()
         {
             var items = SkillFeedItems(KokoSim.Unity.Shell.RosterService.DrainSkillNotices(), "今週");
+            if (items.Count > 0) PushFeed(items);
+        }
+
+        /// <summary>
+        /// 大会の後始末で1週に入る（issue #2495）。時計を進め、入った週の固定イベント（卒業式・夏合宿など）だけを積む。
+        /// 夏合宿を出さない年は、入った合宿週の結束の上乗せも取り戻し、見送り扱いにして費用・倍率を無くす。
+        /// </summary>
+        private void EnterWrapUpWeek(bool skipSummerCamp)
+        {
+            KokoSim.Unity.Shell.GameClock.Advance();
+            if (skipSummerCamp && KokoSim.Unity.Shell.GameClock.Week == new KokoSim.Engine.Season.SeasonCalendar().SummerCampWeek)
+                GameSession.Current.DecideCamp(winter: false, attend: false);
+            var items = new List<FeedItem>();
+            foreach (var text in KokoSim.Unity.Shell.EventService.RunFixedWeek(skipSummerCamp))
+                items.Add(new FeedItem { When = "今週", Text = text, Kind = FeedKind.Normal, Tag = "情報" });
             if (items.Count > 0) PushFeed(items);
         }
 
@@ -847,7 +889,7 @@ namespace KokoSim.Unity.Home
             // 医務室（施設）の効果。発生率は WeeklyCheck へ倍率で、全治週は InjuryCoefficients の
             // MedicalRecoveryFactor（設計書04の備品用に空いていた口）へ載せる。医務室Lv0で 1.0＝従来一致。
             var facility = KokoSim.Unity.Shell.TrainingWeek.Effects;
-            var injury = _injury with { MedicalRecoveryFactor = facility.InjuryRecoveryFactor };
+            var injury = InjuryLabel.WithFacility(_injury, facility);
 
             foreach (var p in Roster)
             {
@@ -872,7 +914,7 @@ namespace KokoSim.Unity.Home
                 }
                 else
                 {
-                    InjuryModel.WeeklyRecover(p, _injury, InjuryCatalog.Default);
+                    InjuryModel.WeeklyRecover(p, injury, InjuryCatalog.Default);
                     if (p.Injury != InjurySeverity.None) continue;
                     newItems.Add(new FeedItem
                     {
@@ -1104,7 +1146,7 @@ namespace KokoSim.Unity.Home
         {
             get
             {
-                var year = SeasonBaseDisplayYear();
+                var year = KokoSim.Unity.Shell.SeasonClock.TournamentCalendarYear(GameSession.Current.Kind, KokoSim.Unity.Shell.GameClock.YearIndex);
                 return year + "年　" + TournamentKindNames.Of(GameSession.Current.Kind);
             }
         }
@@ -1247,10 +1289,11 @@ namespace KokoSim.Unity.Home
         }
 
         /// <summary>
-        /// 練習試合で掴んだ（issue #2354）を通知フィードとノベルへ流す。練習試合からホームへ戻ったときに呼ぶ。
-        /// 効果は engine が適用済み＝ここは提示だけ。無ければ何もしない。
+        /// 練習試合の後の通知（掴んだ・怪我）をフィードとノベルへ流す。練習試合からホームへ戻ったときに呼ぶ。
+        /// 掴んだ（issue #2354）の効果と怪我は engine が適用済み＝ここは提示だけ。無ければ何もしない。
+        /// 公式戦の怪我は PushMatchFeed がその場で引き取る＝ここに残っているのは練習試合の分だけ（issue #2499）。
         /// </summary>
-        public void PushPracticeGraspFeed()
+        public void PushPracticeMatchFeed()
         {
             var items = new List<FeedItem>();
             foreach (var n in GameSession.Current.DrainPracticeGraspNotices())
@@ -1260,6 +1303,7 @@ namespace KokoSim.Unity.Home
                 KokoSim.Unity.Shell.EventService.PushUncapped(
                     GrowthEventText.EventId(n), n.Player.Name, GrowthEventText.Effect(n, _growth, HiddenWordsOnEvent(n)), n.Player.Id);
             }
+            items.AddRange(InjuryFeedItems());
             if (items.Count > 0) PushFeed(items);
         }
 
@@ -1391,23 +1435,25 @@ namespace KokoSim.Unity.Home
 
                 // 大会が消費した週ぶん共有週を進める（大会モードは既に抜けているのでここでは時計だけ）。
                 // 大会は日で進み週暦は開幕時点で止まっているので、最終日の実月日が入る週まで進める
-                // （切り捨てだけだと7月16日に負けて7月2週へ戻って見える・issue #1548）。従来の週数
-                // （最終日が入る週までの切り捨て・A案の日程 #583 で18日＝2週・21日＝3週）より少なくはならない。
-                // 従来の週数を超えて進む分は、通常の週と同じく練習を1週ぶん回す＝暦の週ごとに練習1回が保たれる
-                // （大会中も7日ごとに練習1週ぶんが当たっている）。
+                // （切り捨てだけだと7月16日に負けて7月2週へ戻って見える・issue #1548）。最低でも1週は進む。
+                // 大会中に練習が当たった週（7日ごと・1〜6日で負けたら0）は時計だけ進め、残りは通常の練習週として回す
+                // ＝暦が進んだ週ごとに練習・怪我の回復・調子が1回ずつ回る（issue #2504）。
                 // 出場校決定戦は1日きり＝続く地区大会が週を進めるので、ここでは進めない。
                 var weeks = w.IsRegionalPlayoff ? 0 : KokoSim.Unity.Shell.GameClock.WeeksAfterTournament(w.Kind, w.TournamentDay, w.StartOffsetDays);
-                var baseline = w.IsRegionalPlayoff ? 0 : KokoSim.Engine.Season.TournamentDate.BaselineClockWeeks(w.TournamentDay);
+                var practiced = w.IsRegionalPlayoff ? 0 : KokoSim.Engine.Season.TournamentDate.PracticedWeeksDuringTournament(w.TournamentDay);
                 using (KokoSim.Unity.Shell.WrapUpTimings.Measure("0 後始末の週送り（練習・怪我・GameClock.Advance）"))
                 {
-                    if (baseline > 0) KokoSim.Unity.Shell.GameClock.Advance(baseline);
-                    for (var i = baseline; i < weeks; i++)
+                    // 甲子園に出た年（県大会優勝で向かう年を含む）は夏合宿なし（issue #2495・オーナー決定）。
+                    var skipSummerCamp = w.Kind == KokoSim.Engine.Season.TournamentKind.SummerKoshien
+                        || (w.Kind == KokoSim.Engine.Season.TournamentKind.Summer && w.IsChampion);
+                    for (var i = 0; i < practiced; i++) EnterWrapUpWeek(skipSummerCamp);
+                    for (var i = practiced; i < weeks; i++)
                     {
                         KokoSim.Unity.Shell.EventService.BeginWeek();   // 1週ごとに数え直す（issue #2505）
                         RunPracticeWeek(1.0);
                         RunInjuryWeek();
                         RunTournamentWeekTail();
-                        KokoSim.Unity.Shell.GameClock.Advance();
+                        EnterWrapUpWeek(skipSummerCamp);
                     }
                 }
                 RunDraftResultFeed();   // 後始末の週送りで指名が確定した年は通知フィードへ（issue #1731）
@@ -1439,9 +1485,6 @@ namespace KokoSim.Unity.Home
         }
 
         public void ConsumeBanner() => GameSession.Current.ConsumeBanner();
-
-        private static int SeasonBaseDisplayYear()
-            => KokoSim.Unity.Shell.SeasonClock.SeasonBaseYear + (KokoSim.Unity.Shell.GameClock.YearIndex - 1);
 
         private const int FeedBatchRoutineMax = 6;
         private const int FeedCapacity = 12;

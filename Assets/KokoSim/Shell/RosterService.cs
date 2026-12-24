@@ -54,8 +54,14 @@ namespace KokoSim.Unity.Shell
         /// 3月の確定と4月のその場生成が同じ値を使うためにここへ集約する（issue #587）。
         /// </summary>
         public static double TalentCenter()
-            => new RosterCoefficients().TalentCenterFromFame(ManagerService.Manager.Fame)
-               + ManagerService.ContractEffects.ScoutTalentAdd;
+            => TalentCenterFromFameOnly() + ManagerService.ContractEffects.ScoutTalentAdd;
+
+        /// <summary>
+        /// 名声だけの才能中心値（契約の質加算を含まない）。スカウト候補の生成は契約の質加算を
+        /// <see cref="ScoutModel.BuildCandidates"/> 側で別引数として足すので、こちらを渡す（issue #2481・二重加算を防ぐ）。
+        /// </summary>
+        public static double TalentCenterFromFameOnly()
+            => new RosterCoefficients().TalentCenterFromFame(ManagerService.Manager.Fame);
 
         /// <summary>
         /// 新設校モード（issue #585）。true なら初回生成が「1年生 <see cref="NewSchoolIntake"/> 人だけ」になる。

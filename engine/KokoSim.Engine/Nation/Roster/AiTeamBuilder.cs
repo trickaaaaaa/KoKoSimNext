@@ -44,6 +44,15 @@ public static class AiTeamBuilder
             modernRules, calendarYear, aceRest);
 
     /// <summary>
+    /// 対左投手経験の近似（個人差＝中学での経験のガウス＋学年×AI校の年間打席数）。AI校の試合投影と、
+    /// 転任で自校へ写すとき（<see cref="Career.TransferRosterConversion"/>・issue #2486）の単一ソース。
+    /// <paramref name="rng"/> は呼び出し側が Fork 済みの専用ストリーム（1回だけガウスを引く）。
+    /// </summary>
+    internal static double EstimateLeftExperiencePa(IRandomSource rng, int grade, RosterCoefficients c)
+        => System.Math.Max(0.0, rng.NextGaussian(c.LeftExperienceInitialMeanPa, c.LeftExperienceInitialSpreadPa))
+           + System.Math.Max(0, grade - 1) * c.LeftExperienceAiPaPerYear;
+
+    /// <summary>
     /// 指定の在校生リストから Team を組む（<see cref="AiRosterCycle"/> の逆算配分が怪物除外の総合力を測るのに使う）。
     /// </summary>
     internal static Team BuildFrom(IReadOnlyList<AiPlayer> active, School school, int yearIndex, AiRosterDeps deps,
@@ -77,11 +86,7 @@ public static class AiTeamBuilder
         // 個人差（中学での経験, 校ID×選手IDの決定論Fork＝調子と同じ流儀）＋学年（経験年数）から近似する
         // （オーナー決定2026-11-17）。何度呼んでも同じ値（Fork は親を進めない・不変条件#2）。
         double LeftExperiencePaOf(AiPlayer p)
-        {
-            var initial = System.Math.Max(0.0, conditionRoot.Fork(0x1E57_0000UL ^ (ulong)(uint)p.Id)
-                .NextGaussian(deps.Roster.LeftExperienceInitialMeanPa, deps.Roster.LeftExperienceInitialSpreadPa));
-            return initial + System.Math.Max(0, p.Grade - 1) * deps.Roster.LeftExperienceAiPaPerYear;
-        }
+            => EstimateLeftExperiencePa(conditionRoot.Fork(0x1E57_0000UL ^ (ulong)(uint)p.Id), p.Grade, deps.Roster);
 
         Player Snap(AiPlayer p, int number)
         {

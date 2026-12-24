@@ -333,7 +333,7 @@ public static class ScoutModel
 
     /// <summary>
     /// 候補リストを作る。<paramref name="level"/> はスカウト網の契約段（0〜3）＝枠数と見立ての段を兼ねる。
-    /// <paramref name="talentCenter"/> は受動枠と同じ中心値で、ここに候補の上振れ分（固定＋契約段の質加算）を足す。
+    /// <paramref name="talentCenter"/> は契約の質加算を含まない中心値（名声由来・受動枠と同じ）で、ここに候補の上振れ分（固定＋契約段の質加算）を足す。
     /// </summary>
     public static ScoutingState BuildCandidates(
         int yearIndex, ScoutField field, int level, int slots, int homePrefectureId, Tier homeTier,

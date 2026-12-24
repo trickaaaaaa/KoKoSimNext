@@ -61,7 +61,6 @@ namespace KokoSim.Unity.Member
         public int AssignedCount;
         public int BenchOutCount;
         public bool Locked;              // 大会中（自校が残っている間）は背番号・ベンチ入りを変えられない
-        public string TeamRankGrade = "C";
         public List<SlotView> Slots = new List<SlotView>();
         public List<PoolView> Pool = new List<PoolView>();
         public CompareCard CardA = new CompareCard();
@@ -258,9 +257,6 @@ namespace KokoSim.Unity.Member
                     IsPicked = _picked == i,
                 });
             }
-
-            if (_roster.Count > 0)
-                v.TeamRankGrade = Tiers.FromStrength(_roster.Average(p => p.AverageLevel())).ToString();
 
             // 左＝選択中(_picked)、右＝ホバー中(_hovered)。右は選択中があるときだけ／別人のときだけ。
             // 未選択のときはホバーだけで能力値を見せる（左＝ホバー選手）。クリック不要で一覧を舐められる。

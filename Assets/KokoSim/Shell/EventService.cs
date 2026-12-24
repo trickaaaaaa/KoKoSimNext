@@ -227,7 +227,21 @@ namespace KokoSim.Unity.Shell
             // チーム状態（結束）の効き先⑤（issue #1601）: 週1回だけ求め、選択肢つき選手間イベントの
             // 抽選重みへ掛ける（自校だけ）。既定1.0と同じ経路なので、呼び忘れても恒等に戻るだけ。
             Scheduler.ChoiceWeightMultiplier = ChemistryDisplay.CurrentEventWeightMultiplier();
-            var fired = Scheduler.Week(GameClock.Week, rng);
+            return Enqueue(Scheduler.Week(GameClock.Week, rng), rng);
+        }
+
+        /// <summary>
+        /// 大会の後始末で通過・到着した週の固定イベントだけを積む（issue #2495）。抽選はしない。
+        /// <paramref name="skipSummerCamp"/> が true なら夏合宿は出さない（甲子園に出た年は合宿なし・オーナー決定）。
+        /// </summary>
+        public static IReadOnlyList<string> RunFixedWeek(bool skipSummerCamp)
+        {
+            var rng = Rng();
+            return Enqueue(Scheduler.FixedWeek(GameClock.Week, rng, skipSummerCamp ? e => e.Id == SummerCampEventId : null), rng);
+        }
+
+        private static IReadOnlyList<string> Enqueue(IReadOnlyList<KokoSim.Engine.Season.Events.FiredEvent> fired, KokoSim.Engine.Core.IRandomSource rng)
+        {
             var feed = new List<string>(fired.Count);
             foreach (var f in fired)
             {

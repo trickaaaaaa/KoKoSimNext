@@ -89,6 +89,9 @@ public sealed record ContractEffects
     public static ContractEffects None { get; } = new();
 }
 
+/// <summary>年度末に払えず切られた（段を下げられた）年契約1件（issue #2482）。ToLevel=0 なら解約。</summary>
+public sealed record ContractCut(string Id, string Name, int FromLevel, int ToLevel);
+
 /// <summary>
 /// 年契約のカタログ（設計書04 §1.4a・data/coefficients.yaml <c>contracts:</c> 駆動）。
 /// 費用・効果はここだけが持ち、UI は表示と入力の中継しかしない。
@@ -102,6 +105,33 @@ public sealed record ContractCatalog
         foreach (var d in Contracts)
             if (d.Id == id) return d;
         return null;
+    }
+
+    /// <summary>
+    /// 年額の合計が <paramref name="budget"/> に収まるよう、払えない契約を切る（段を下げる・issue #2482）。
+    /// カタログの並び順に見て、先の契約ほど優先して残す。払えない契約は、予算に収まる最も高い段まで下げる（無ければ0＝解約）。
+    /// 年度末に下げる予約が既にあれば、その予約は残す。何も切らなければ空。
+    /// </summary>
+    public IReadOnlyList<ContractCut> FitToBudget(ContractSet set, double budget)
+    {
+        var cuts = new List<ContractCut>();
+        var remaining = Math.Max(0, budget);
+        foreach (var d in Contracts)
+        {
+            var lv = Math.Clamp(set.LevelOf(d.Id), 0, d.MaxLevel);
+            if (lv <= 0) continue;
+            var to = lv;
+            while (to > 0 && d.Tiers[to].AnnualCost > remaining) to--;
+            if (to < lv)
+            {
+                var scheduled = set.ScheduledLevelOf(d.Id);
+                set.SetLevel(d.Id, to);
+                if (scheduled.HasValue) set.ScheduleLevel(d.Id, scheduled.Value);
+                cuts.Add(new ContractCut(d.Id, d.Name, lv, to));
+            }
+            remaining -= d.Tiers[to].AnnualCost;
+        }
+        return cuts;
     }
 
     /// <summary>契約状態から実効値を畳む。段は 0..MaxLevel にクランプするので未知の段でも壊れない。</summary>

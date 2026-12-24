@@ -24,13 +24,16 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void Contract_IsNotAffordable_WhenAnnualCostExceedsFunds()
+        public void Contract_IsNotAffordable_WhenTotalExceedsFundsAndExpectedIncome()
         {
             var state = new ManagementState();
             ManagerService.Manager.Funds = 0;
             var rows = ContractRows(state);
             Assume.That(rows.Length, Is.GreaterThan(0), "結べる年契約が無い（前提が崩れた）");
-            foreach (var r in rows) Assert.IsFalse(r.Affordable, r.Name + " は部費0でも押せてしまう");
+            // 部費0では、年額が年間の収入の見込み（合宿費を引いたあと）を超える契約は押せない（issue #2482）。
+            Assert.IsTrue(rows.Any(r => !r.Affordable), "部費0でも全部の契約が押せてしまう");
+            foreach (var r in rows)
+                Assert.AreEqual(ManagerService.CanAffordContractLevel(r.Id, ManagerService.Contracts.LevelOf(r.Id) + 1), r.Affordable, r.Name);
 
             ManagerService.Manager.Funds = 100000;
             foreach (var r in ContractRows(state)) Assert.IsTrue(r.Affordable, r.Name + " は部費が足りても押せない");
@@ -41,7 +44,7 @@ namespace KokoSim.EditorTests
         {
             var state = new ManagementState();
             ManagerService.Manager.Funds = 0;
-            var row = ContractRows(state).First();
+            var row = ContractRows(state).First(r => !r.Affordable);
             var before = ManagerService.Contracts.LevelOf(row.Id);
             state.Sign(row.Id);
             Assert.AreEqual(before, ManagerService.Contracts.LevelOf(row.Id));

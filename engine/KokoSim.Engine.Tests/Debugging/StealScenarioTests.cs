@@ -19,6 +19,7 @@ public sealed class StealScenarioTests
     [InlineData("steal-safe-lab", JudgementKind.Safe)]
     [InlineData("steal-third-safe-lab", JudgementKind.Safe)]
     [InlineData("steal-caught-lab", JudgementKind.Out)]
+    [InlineData("steal-caught-2out-lab", JudgementKind.Out)]   // 3アウト目が盗塁死（issue #1246・#2471・#2521 の撮影が使う）
     [InlineData("double-steal-safe-lab", JudgementKind.Safe)]
     [InlineData("double-steal-caught-lab", JudgementKind.Out)]
     public void ProducesAStealPlayWithTheForcedJudgement(string id, JudgementKind expected)

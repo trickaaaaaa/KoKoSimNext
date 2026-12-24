@@ -229,7 +229,7 @@ public static class SeasonEngine
                     }
                     else
                     {
-                        InjuryModel.WeeklyRecover(p, ctx.Injury, ctx.InjuryCatalog);
+                        InjuryModel.WeeklyRecover(p, injuryOnset, ctx.InjuryCatalog);
                     }
                 }
 

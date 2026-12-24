@@ -105,9 +105,9 @@ namespace KokoSim.Unity.Home
             // ノベルを開いたまま他タブへ移ると、隠したインライン指定が残って空のホームになる。
             SetBodyVisible(true);
 
-            // 練習試合から戻ってきた: 掴んだ選手がいれば通知と会話を積む（issue #2354）。通知の行が最初の描画に載るよう
+            // 練習試合から戻ってきた: 掴んだ選手・怪我があれば通知と会話を積む（issue #2354）。通知の行が最初の描画に載るよう
             // Render の前に引き取る。会話は下の TryShowEvent で開く。
-            _state.PushPracticeGraspFeed();
+            _state.PushPracticeMatchFeed();
 
             Render();
 

@@ -61,7 +61,7 @@ namespace KokoSim.Unity.Components
                 var share = v?.Value ?? 0;
                 var a = max > 0 ? Mathf.Lerp(MinAlpha, MaxAlpha, (float)(share / max)) : 0f;
                 _cells[i].style.backgroundColor = new Color(_fill.r, _fill.g, _fill.b, v?.Value is null ? 0f : a);
-                _cells[i].tooltip = v?.Value is { } s && v.Numerator is { } n ? (s * 100).ToString("0.0") + "%（" + (long)n + "球）" : "";
+                HoverTip.Set(_cells[i], v?.Value is { } s && v.Numerator is { } n ? (s * 100).ToString("0.0") + "%（" + (long)n + "球）" : "");
             }
         }
     }

@@ -716,7 +716,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>セーブから観るだけのセンバツへ復帰する（<see cref="SenbatsuEntry.RestoreSpectated"/> から）。</summary>
         public void RestoreSpectatedSenbatsu(TournamentSaveState t, TournamentRunner runner, IReadOnlyList<School> field)
         {
-            SenbatsuTitle = t.Title;
+            SenbatsuTitle = SenbatsuEntry.Title(GameClock.YearIndex);   // 旧セーブに焼かれた1年早い題名は使わず作り直す（issue #2500）
             SenbatsuRunner = runner;
             SenbatsuField = field ?? Array.Empty<School>();
             SenbatsuDay = t.TournamentDay;
@@ -728,7 +728,7 @@ namespace KokoSim.Unity.Shell
         {
             var runner = SenbatsuRunner;
             if (runner == null) return;
-            SenbatsuDay += Math.Max(0, days);
+            SenbatsuDay += SpectatedSenbatsuWeekDays(days);
 
             using (WrapUpTimings.Measure("6 観るだけのセンバツの週送り（ラウンドの解決）", 1))
                 StepSpectatedRounds(runner, SenbatsuDay, _senbatsuTotalRounds);
@@ -1205,7 +1205,20 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public bool SpectatedRoundDueWithin(int days)
             => SpectatedRoundDue(KoshienRunner, KoshienDay + Math.Max(0, days), _koshienTotalRounds)
-               || SpectatedRoundDue(SenbatsuRunner, SenbatsuDay + Math.Max(0, days), _senbatsuTotalRounds);
+               || SpectatedRoundDue(SenbatsuRunner, SenbatsuDay + SpectatedSenbatsuWeekDays(days), _senbatsuTotalRounds);
+
+        /// <summary>
+        /// 観るだけのセンバツが次の週送りで進む日数（issue #2501）。開いたばかりの週は進めず（組み合わせを見せる）、
+        /// 翌週に決勝の日（<see cref="TournamentSchedule.FinalDay"/>）以上まで進める＝年度替わりより前に優勝校が決まる。
+        /// 既定の7日では第49週が7日目止まりで決勝が年度替わりの後へずれる。
+        /// </summary>
+        public int SpectatedSenbatsuWeekDays(int days)
+        {
+            var runner = SenbatsuRunner;
+            if (runner == null) return Math.Max(0, days);
+            var toFinal = TournamentEntry.Schedule.FinalDay(_senbatsuTotalRounds, runner.FieldSize) - SenbatsuDay;
+            return Math.Max(Math.Max(0, days), toFinal);
+        }
 
         private static bool SpectatedRoundDue(TournamentRunner runner, int day, int totalRounds)
         {
@@ -1241,7 +1254,7 @@ namespace KokoSim.Unity.Shell
             TournamentDay++;
             // 大会の実月日が10月4週目に入った日にドラフトの指名を確定し、その日の試合と試合の間に場面を出す（issue #1731）。
             DraftService.OnTournamentDay(Kind, TournamentDay);
-            return TournamentDay % 7 == 0;
+            return TournamentDate.IsPracticeDay(TournamentDay);
         }
 
         // 実戦成長（設計書02 §5.3a, Q8）用の暦・係数。HomeState の練習適用と同じ既定値運用。
@@ -1318,7 +1331,8 @@ namespace KokoSim.Unity.Shell
             // 試合ごとに独立した決定論ストリーム（年度・週・試合連番から導出。連番はセーブに載る）。
             var rng = new Xoshiro256Random(
                 0x2913_0000UL ^ StreamKey.Of(GameClock.YearIndex, GameClock.Week, ++_matchInjurySeq));
-            var outcomes = MatchInjuryLedger.Apply(detail, managerWasAway, RosterService.Roster, rng, InjuryCoeff);
+            var outcomes = MatchInjuryLedger.Apply(detail, managerWasAway, RosterService.Roster, rng,
+                InjuryLabel.WithFacility(InjuryCoeff, TrainingWeek.Effects));
             if (outcomes.Count > 0) _injuryNotices.AddRange(outcomes);
             // 怪我を押して出場させて悪化したら監督の信頼度が下がる（issue #1270 E1）。乱数は使わない。
             var worsened = 0;
@@ -1418,7 +1432,6 @@ namespace KokoSim.Unity.Shell
         {
             var list = new List<MatchInjuryOutcome>(_injuryNotices);
             _injuryNotices.Clear();
-            _skillNotices.Clear();
             return list;
         }
 
@@ -2277,7 +2290,8 @@ namespace KokoSim.Unity.Shell
         {
             Mode = GameMode.Tournament;
             Kind = t.Kind;
-            Title = t.Title;
+            // センバツだけは作り直す＝旧セーブに焼かれた1年早い題名を使わない（issue #2500）
+            Title = t.Kind == TournamentKind.SenbatsuKoshien ? SenbatsuEntry.Title(GameClock.YearIndex) : t.Title;
             Runner = runner;
             Field = field ?? Array.Empty<School>();
             TournamentDay = t.TournamentDay;

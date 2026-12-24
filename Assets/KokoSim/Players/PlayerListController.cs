@@ -71,13 +71,6 @@ namespace KokoSim.Unity.Players
             KokoSim.Unity.Components.ScoreboardStrip.Fill(_root);
             KokoSim.Unity.Shell.TopBarMeters.Fill(_root);   // 部費残高・名声（ManagerService 単一ソース）
 
-            var rank = _root.Q<VisualElement>("team-rank");
-            if (rank != null)
-            {
-                rank.Clear();
-                rank.Add(UiComponents.RankChipLegacy(v.TeamRankGrade));
-            }
-
             var rows = _root.Q<VisualElement>("player-rows");
             if (rows == null) return;
 

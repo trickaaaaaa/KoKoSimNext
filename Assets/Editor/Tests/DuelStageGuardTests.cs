@@ -949,6 +949,18 @@ namespace KokoSim.EditorTests
             Assert.That(rig.StrikeZoneWanted, Is.True, "守備ビューを抜けてもゾーンの枠が戻らない");
         }
 
+        [Test]
+        public void StrikeZone_IsNotDrawnWhileTheCameraIsReframed_AndComesBackAfterwards()
+        {
+            var rig = Rig;
+            Assert.That(rig.StrikeZoneWanted, Is.True, "前提: 対決ビューでゾーンの枠が出ない（検査が空振りしている）");
+            // 攻撃伝令・打球の無いサヨナラはどちらも FramePreview（寄り枠）でカメラを組み替える（#2590）
+            rig.FramePreview(new Vector3(0f, 3f, -6f), new Vector3(0f, 1f, 0f), 6f);
+            Assert.That(rig.StrikeZoneWanted, Is.False, "カメラを組み替えた場面でもゾーンの枠が描かれる");
+            rig.ClearPreviewFrame();
+            Assert.That(rig.StrikeZoneWanted, Is.True, "寄り枠を解いてもゾーンの枠が戻らない");
+        }
+
         // ---- 外野手が走りながら掬った後の送球（issue #1552） ----
 
         /// <summary>
@@ -1971,6 +1983,43 @@ namespace KokoSim.EditorTests
             Vector3 v = c - from; v.y = 0f;
             v -= line * Vector3.Dot(v, line);
             return v.normalized;
+        }
+
+        // ---- バント構えの状態は1つ（issue #2588） ----
+
+        private string BatterIdleName()
+        {
+            // BatterClipDiagForCapture: クリップ名 \t 時刻 \t 待機クリップ名 \t フェード残り \t バント中か
+            return Rig.BatterClipDiagForCapture().Split('\t')[2];
+        }
+
+        [Test]
+        public void BuntThenDefenseViewThenBunt_IdleStaysBuntLoop()
+        {
+            Rig.PrepareBatterBunt(true);
+            Assert.AreEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName(), "前提: バント指示で待機が Bunt_Loop");
+            Rig.ApplyCalibration(DuelCalibration.Default);   // 守備ビュー明けの再適用
+            Assert.AreEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName(), "守備ビュー明けでも Bunt_Loop のまま");
+            Rig.PrepareBatterBunt(true);
+            Assert.AreEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName());
+        }
+
+        [Test]
+        public void BuntThenPlateAppearanceHead_IdleReturnsToNormalStance()
+        {
+            Rig.PrepareBatterBunt(true);
+            Rig.ResetBatterBuntForPlateAppearanceHead();
+            Rig.ResetForNewPlateAppearance();
+            Assert.AreNotEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName(), "打席の頭で通常の構えへ");
+            Assert.IsTrue(Rig.BatterClipDiagForCapture().EndsWith("False"));
+        }
+
+        [Test]
+        public void BuntKeptThroughPitchWindupReset()
+        {
+            Rig.PrepareBatterBunt(true);
+            Rig.ResetForNewPlateAppearance();   // 投球の頭は同じ入口を通る＝バント構えを下ろさない
+            Assert.AreEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName());
         }
     }
 }

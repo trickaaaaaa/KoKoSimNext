@@ -295,6 +295,14 @@ namespace KokoSim.Unity.Match
         /// <summary>スクショ用: カーソルが一覧の外へ出た（本体の PointerLeaveEvent）。</summary>
         public void LeaveListForCapture() => SendPointer(_root?.Q<VisualElement>(className: "sx-body"), enter: false);
 
+        /// <summary>スクショ用: 「確定済み N件」の札にカーソルを乗せる（吹き出しに確定した交代の一覧が出る・issue #2585）。</summary>
+        public void HoverQueueForCapture()
+        {
+            if (_queue == null) return;
+            var at = new UnityEngine.Event { type = UnityEngine.EventType.MouseMove, mousePosition = _queue.worldBound.center };
+            using (var e = PointerEnterEvent.GetPooled(at)) { e.target = _queue; _queue.SendEvent(e); }
+        }
+
         private static VisualElement RowAt(VisualElement rows, int index)
             => rows != null && index >= 0 && index < rows.childCount ? rows[index] : null;
 
@@ -883,7 +891,7 @@ namespace KokoSim.Unity.Match
         private static Label ChoiceOption(string text, bool on, string tip)
         {
             var o = Text(text, on ? "sx-choice__opt sx-choice__opt--on f-body-bd" : "sx-choice__opt");
-            o.tooltip = tip;
+            HoverTip.Set(o, tip);
             return o;
         }
 
@@ -1306,7 +1314,7 @@ namespace KokoSim.Unity.Match
             _queue.text = "確定済み " + _reserved.Count + "件";
             var lines = new List<string>();
             for (var i = 0; i < _reserved.Count; i++) lines.Add((i + 1) + ". " + _reserved[i]);
-            _queue.tooltip = string.Join("\n", lines);
+            HoverTip.Set(_queue, string.Join("\n", lines));
         }
 
         private (bool Ready, List<NotePart> Parts) FooterState()
