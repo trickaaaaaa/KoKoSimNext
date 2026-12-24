@@ -91,6 +91,11 @@ namespace KokoSim.Unity.Components
             popup.style.borderTopLeftRadius = 6; popup.style.borderTopRightRadius = 6;
             popup.style.borderBottomLeftRadius = 6; popup.style.borderBottomRightRadius = 6;
             popup.style.whiteSpace = WhiteSpace.Normal;
+            // 出した瞬間は大きさがまだ決まっていない＝右端・下端の判定ができない。大きさが決まったら（文字が替わったときも）置き直す
+            popup.RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                if (e.oldRect.size != e.newRect.size && popup.userData is Vector2 at) Place(host, popup, at);
+            });
             host.Add(popup);
             return popup;
         }
@@ -127,6 +132,7 @@ namespace KokoSim.Unity.Components
         /// <summary>ポインタの右下に置く。画面の右端・下端からはみ出すときは左・上へ回す。</summary>
         private static void Place(VisualElement host, VisualElement popup, Vector2 pointer)
         {
+            popup.userData = pointer;
             var p = host.WorldToLocal(pointer);
             var w = float.IsNaN(popup.layout.width) ? 0f : popup.layout.width;
             var h = float.IsNaN(popup.layout.height) ? 0f : popup.layout.height;
