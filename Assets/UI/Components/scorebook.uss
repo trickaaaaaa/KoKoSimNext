@@ -402,7 +402,7 @@
     letter-spacing: 1.9px;
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-ExtraBold.asset?fileID=11400000&guid=7f2420c220fb74dc88a61dafe12284b0&type=2#ShipporiMinchoB1-ExtraBold");
 }
-.sbk .sb2-pref { font-size: 12px; color: var(--tb-sub); letter-spacing: 0; margin-top: 1px; }
+.sbk .sb2-pref { font-size: 14px; color: var(--tb-sub); letter-spacing: 0; margin-top: 1px; }
 .sbk .sb2-div { width: 1px; height: 40px; background-color: var(--tb-rule); margin: 0 28px 0 0; flex-shrink: 0; }
 .sbk .sb2-div--gap { margin-left: 36px; }
 .sbk .sb2-record__v { font-size: 22px; margin-top: 3px; }
@@ -418,7 +418,7 @@
 .sbk .sb2-right { padding: 0; border-left-width: 0; flex-shrink: 0; }
 .sbk .sb2-meter { margin-right: 30px; align-items: center; }
 .sbk .sb2-meter--start { align-items: flex-start; }
-.sbk .sb2-meter__k { font-size: 12px; color: var(--tb-sub); letter-spacing: 0; margin: 0 0 4px 0; padding: 0; }
+.sbk .sb2-meter__k { font-size: 14px; color: var(--tb-sub); letter-spacing: 0; margin: 0 0 4px 0; padding: 0; }
 .sbk .sb2-meter__v { margin: 0; padding: 0; }
 .sbk .sb2-meter__v--funds {
     font-size: 20px;

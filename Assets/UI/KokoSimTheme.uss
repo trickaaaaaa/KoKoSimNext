@@ -862,7 +862,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-ExtraBold.asset?fileID=11400000&guid=7f2420c220fb74dc88a61dafe12284b0&type=2#ShipporiMinchoB1-ExtraBold");
 }
 .hm-root .hm-card__title--sm { font-size: 16px; letter-spacing: 1.3px; }
-.hm-root .hm-card__aside { font-size: 13px; color: var(--hm-tx-2); }
+.hm-root .hm-card__aside { font-size: 14px; color: var(--hm-tx-2); }
 
 /* ── 主役のカード（高さ148・角丸14・左右32） ── */
 .hm-root .hm-hero {
@@ -893,7 +893,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     border-right-color: var(--hm-on-accent-rule);
     flex-shrink: 0;
 }
-.hm-root .hm-hero__big-k { font-size: 13px; color: var(--hm-on-accent-1); margin-bottom: 2px; }
+.hm-root .hm-hero__big-k { font-size: 14px; color: var(--hm-on-accent-1); margin-bottom: 2px; }
 .hm-root .hm-hero__big-row { flex-direction: row; align-items: flex-end; }
 .hm-root .hm-hero__big-num {
     font-size: 72px;
@@ -928,11 +928,11 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 }
 .hm-root .hm-hero__vs { font-size: 16px; color: var(--hm-on-accent-2); margin: 0 18px; }
 .hm-root .hm-hero__rank { flex-direction: row; align-items: center; margin-left: 18px; }
-.hm-root .hm-hero__rank-k { font-size: 13px; color: rgba(255, 255, 255, 0.8); margin-right: 6px; }
+.hm-root .hm-hero__rank-k { font-size: 14px; color: rgba(255, 255, 255, 0.8); margin-right: 6px; }
 .hm-root .hm-hero__rank-chip .grade { width: 28px; height: 28px; min-width: 28px; margin: 0; }
 .hm-root .hm-hero__side { flex-direction: row; align-items: center; margin-left: auto; flex-shrink: 0; }
 .hm-root .hm-hero__fact { margin-left: 28px; }
-.hm-root .hm-hero__fact-k { font-size: 12px; color: rgba(255, 255, 255, 0.75); margin-bottom: 4px; }
+.hm-root .hm-hero__fact-k { font-size: 14px; color: rgba(255, 255, 255, 0.75); margin-bottom: 4px; }
 .hm-root .hm-hero__fact-v {
     font-size: 24px;
     color: #FFFFFF;
@@ -997,7 +997,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     flex-basis: 0;
     min-width: 0;
     margin-right: 4px;
-    font-size: 12px;
+    font-size: 14px;
     color: rgba(255, 255, 255, 0.72);
     overflow: visible;
     white-space: nowrap;
@@ -1030,7 +1030,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     --radar-grid-outer: #D3CDC0;
 }
 .hm-root .hm-radar .radar-axis { align-items: center; }
-.hm-root .hm-radar .radar-axis__l { font-size: 12px; color: var(--hm-tx-2); }
+.hm-root .hm-radar .radar-axis__l { font-size: 14px; color: var(--hm-tx-2); }
 .hm-root .hm-radar .radar-axis__v {
     font-size: 20px;
     color: var(--hm-tx-1);
@@ -1047,14 +1047,14 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
 .hm-root .hm-count__n--sm { font-size: 16px; margin: 0 3px; }
-.hm-root .hm-count__u { font-size: 13px; color: var(--hm-tx-2); padding-top: 3px; }
+.hm-root .hm-count__u { font-size: 14px; color: var(--hm-tx-2); padding-top: 3px; }
 .hm-root .hm-inj-scroll { max-height: 160px; flex-shrink: 1; margin-bottom: 12px; }
 .hm-root .hm-inj { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; border-top-width: 1px; border-top-color: var(--hm-line); }
-.hm-root .hm-inj__no { width: 28px; flex-shrink: 0; font-size: 12px; color: var(--hm-tx-3); -unity-text-align: middle-right; }
-.hm-root .hm-inj__n { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 14px; color: var(--hm-tx-1); margin-left: 10px; overflow: hidden; }
-.hm-root .hm-inj__st { width: 150px; flex-shrink: 0; font-size: 12px; color: var(--hm-tx-2); }
+.hm-root .hm-inj__no { width: 22px; flex-shrink: 0; font-size: 14px; color: var(--hm-tx-3); -unity-text-align: middle-right; }
+.hm-root .hm-inj__n { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 14px; color: var(--hm-tx-1); margin-left: 6px; overflow: hidden; }
+.hm-root .hm-inj__st { width: 158px; flex-shrink: 0; font-size: 14px; color: var(--hm-tx-2); }
 .hm-root .hm-inj__st--severe { color: var(--color-warn); }
-.hm-root .hm-inj__bk { width: 64px; flex-shrink: 0; font-size: 12px; color: var(--hm-tx-2); -unity-text-align: middle-right; }
+.hm-root .hm-inj__bk { width: 64px; flex-shrink: 0; font-size: 14px; color: var(--hm-tx-2); -unity-text-align: middle-right; }
 
 /* チーム成績：項目140｜通算・公式戦・今大会は残りを等分（数字は右寄せ・今大会だけ中央）。行34・行間に淡い線。
    モックの固定幅（96/96/120）のままだと1600幅の中の列では項目と数字の間が大きく空くので、列を伸ばして詰める */
@@ -1093,7 +1093,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .hm-empty__icon { width: 34px; height: 34px; margin-right: 14px; flex-shrink: 0; color: var(--hm-tx-4); }
 .hm-root .hm-empty__icon .licon { width: 34px; height: 34px; }
 .hm-root .hm-empty__t1 { font-size: 15px; color: var(--hm-tx-strong); margin-bottom: 2px; }
-.hm-root .hm-empty__t2 { font-size: 13px; color: var(--hm-tx-2); }
+.hm-root .hm-empty__t2 { font-size: 14px; color: var(--hm-tx-2); }
 
 /* チーム内ランキング：打撃・投手を左右に。各行は 部門64｜1位（記録72右揃え＋名前）｜2位92（行44） */
 .hm-root .hm-seg { flex-direction: row; padding: 3px; background-color: var(--hm-line); border-radius: 8px; }
@@ -1104,7 +1104,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     border-width: 0;
     border-radius: 6px;
     background-color: rgba(0, 0, 0, 0);
-    font-size: 12px;
+    font-size: 14px;
     color: var(--hm-tx-2);
     -unity-text-align: middle-center;
 }
@@ -1115,9 +1115,9 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .hm-rk__gap { width: 28px; flex-shrink: 0; }
 .hm-root .hm-rk-row { flex-direction: row; align-items: center; height: 44px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--hm-line); }
 .hm-root .hm-rk-row--head { height: 26px; border-bottom-width: 2px; border-bottom-color: var(--hm-tx-1); }
-.hm-root .hm-rk-k { width: 64px; flex-shrink: 0; margin-right: 10px; font-size: 13px; color: var(--hm-tx-label); }
-.hm-root .hm-rk-k--sec { font-size: 12px; color: var(--hm-tx-1); -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold"); }
-.hm-root .hm-rk-th { font-size: 12px; color: var(--hm-tx-2); }
+.hm-root .hm-rk-k { width: 64px; flex-shrink: 0; margin-right: 10px; font-size: 14px; color: var(--hm-tx-label); }
+.hm-root .hm-rk-k--sec { font-size: 14px; color: var(--hm-tx-1); -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold"); }
+.hm-root .hm-rk-th { font-size: 14px; color: var(--hm-tx-2); }
 .hm-root .hm-rk-th--r { -unity-text-align: middle-right; }
 .hm-root .hm-rk-1 { flex-grow: 1; flex-basis: 0; min-width: 0; flex-direction: row; align-items: flex-end; margin-right: 10px; overflow: hidden; }
 .hm-root .hm-rk-1__v {
@@ -1140,8 +1140,8 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 }
 .hm-root .hm-rk-2 { width: 92px; flex-shrink: 0; align-items: flex-end; }
 .hm-root .hm-rk-2__v { font-size: 16px; color: var(--hm-tx-2); -unity-text-align: middle-right; }
-.hm-root .hm-rk-2__n { font-size: 13px; color: var(--hm-tx-3); -unity-text-align: middle-right; overflow: hidden; }
-.hm-root .hm-rk--none { font-size: 13px; color: var(--hm-tx-4); }
+.hm-root .hm-rk-2__n { font-size: 14px; color: var(--hm-tx-3); -unity-text-align: middle-right; overflow: hidden; }
+.hm-root .hm-rk--none { font-size: 14px; color: var(--hm-tx-4); }
 
 /* 個別指導：指名済み＝#F2EFE8 の角丸10（高さ52）・番号の丸はスクールカラー。空き＝点線 */
 .hm-root .gd-slot {
@@ -1159,7 +1159,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     width: 26px; height: 26px;
     border-radius: 13px;
     margin-right: 12px;
-    font-size: 12px;
+    font-size: 14px;
     color: #FFFFFF;
     -unity-text-align: middle-center;
     flex-shrink: 0;
@@ -1187,7 +1187,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .fd-body { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .hm-root .fd-meta { flex-direction: row; align-items: center; margin-bottom: 4px; }
 .hm-root .fd-tag {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--hm-tx-label);
     background-color: var(--hm-line);
     border-radius: 4px;
@@ -1196,7 +1196,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 }
 .hm-root .fd-bar--warn { background-color: var(--color-warn); }
 .hm-root .fd-tag--warn { color: #FFFFFF; background-color: var(--color-warn); }
-.hm-root .fd-time { font-size: 12px; color: var(--hm-tx-2); }
+.hm-root .fd-time { font-size: 14px; color: var(--hm-tx-2); }
 .hm-root .fd-text { font-size: 16px; color: var(--hm-tx-1); white-space: normal; }
 
 /* ============================================================ */
@@ -1305,7 +1305,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .pd2-stat-row { flex-direction: row; margin-bottom: 6px; }
 .pd2-stat { flex-grow: 1; flex-basis: 0; background-color: var(--color-strip); border-width: 1px; border-color: var(--color-line); padding: 8px 4px; align-items: center; margin-right: 6px; }
 .pd2-stat__v { font-size: 24px; color: var(--ink); }
-.pd2-stat__k { font-size: 13px; color: var(--color-muted); margin-top: 2px; }
+.pd2-stat__k { font-size: 14px; color: var(--color-muted); margin-top: 2px; }
 
 /* ===== 成績タブ（issue #77）: 能力/成績タブ・スコープ切替・成績グリッド ===== */
 .pd2-tabs { flex-direction: row; border-bottom-width: 2px; border-color: var(--color-line); margin: 0 14px 12px 14px; }
@@ -1323,7 +1323,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .pd2-statgrid { flex-direction: row; flex-wrap: wrap; padding: 8px 6px 4px 6px; }
 .pd2-statgrid--pit { border-top-width: 1px; border-color: var(--color-line); margin-top: 4px; }
 .pd2-statcell { width: 76px; padding: 4px 7px; margin: 0 4px 6px 0; background-color: var(--color-strip); border-width: 1px; border-color: var(--color-line); }
-.pd2-statcell__k { font-size: 11px; color: var(--color-muted); letter-spacing: 1px; }
+.pd2-statcell__k { font-size: 14px; color: var(--color-muted); letter-spacing: 1px; }
 .pd2-statcell__v { font-size: var(--fs-num); color: var(--ink); -unity-text-align: middle-right; }
 
 .pd2-trow { margin-bottom: 10px; padding-bottom: 6px; border-bottom-width: 1px; border-color: var(--color-line); }
@@ -1349,17 +1349,17 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 /* ストレートのみ添える最速（Issue #130）。数字 15px 太字・単位 12px。 */
 .pd2-pchip .pd2-pchip__velo { height: 22px; align-items: center; margin-left: 4px; }
 .pd2-pchip__velo .nu-num { font-size: 15px; color: var(--ms-ink); -unity-text-align: middle-left; }
-.pd2-pchip .pd2-pchip__velo .nu-unit { font-size: 12px; color: var(--ms-tx-3); margin-left: 3px; padding-top: 2px; -unity-text-align: middle-left; }
+.pd2-pchip .pd2-pchip__velo .nu-unit { font-size: 14px; color: var(--ms-tx-3); margin-left: 3px; padding-top: 2px; -unity-text-align: middle-left; }
 
 /* compact 版（比較カード 104px 高・試合中の偵察/交代 150px 高, issue #326⑤/#560）: 同じ描き方を縮める。
    札は略記＋小さいチップ。器が狭いので、部品が重ならない置き場所を選ぶ。 */
 .pd2-pchip--compact { height: 18px; }
-.pd2-pchip.pd2-pchip--compact .pd2-pchip__name { height: 18px; font-size: 12px; letter-spacing: 0; margin-right: 1px; }
+.pd2-pchip.pd2-pchip--compact .pd2-pchip__name { height: 18px; font-size: 14px; letter-spacing: 0; margin-right: 1px; }
 .pd2-pchip--compact .rank-chip { width: 14px; min-width: 14px; height: 14px; }
 /* ストレートに添える最速も小型版に合わせる（issue #560）。ここが唯一の球速表示なので名前より小さくしない。 */
 .pd2-pchip--compact .pd2-pchip__velo { height: 18px; margin-left: 0; }
-.pd2-pchip--compact .pd2-pchip__velo .nu-num { font-size: 12px; }
-.pd2-pchip.pd2-pchip--compact .pd2-pchip__velo .nu-unit { font-size: 10px; margin-left: 2px; padding-top: 1px; }
+.pd2-pchip--compact .pd2-pchip__velo .nu-num { font-size: 14px; }
+.pd2-pchip.pd2-pchip--compact .pd2-pchip__velo .nu-unit { font-size: 14px; margin-left: 2px; padding-top: 1px; }
 
 /* ═══════════════════════════════════════════════════════════════════════
    ミニマルスクロールバー（全画面共通・リファイン）

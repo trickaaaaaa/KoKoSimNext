@@ -39,7 +39,7 @@
 }
 .ssc__tags { flex-direction: row; align-items: center; flex-shrink: 0; }
 .ssc .ssc__no {
-    font-size: 13px;
+    font-size: 14px;
     letter-spacing: 1.3px;
     color: #FFFFFF;
     background-color: rgba(255, 255, 255, 0.07);   /* （白18%） */
@@ -48,7 +48,7 @@
 }
 .ssc .ssc__mark {
     margin-left: 10px;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--sbk-text);
     border-radius: 5px;
     padding: 2px 9px;
@@ -92,7 +92,7 @@
 .ssc .ssc__phase {
     margin-left: 12px;
     margin-bottom: 6px;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--sbk-info);
     background-color: var(--sbk-rule-soft);
     border-radius: 5px;
@@ -110,7 +110,7 @@
     flex-shrink: 0;
 }
 .ssc__stat { flex-direction: column; flex-shrink: 0; }
-.ssc .ssc__stat-k { font-size: 12px; color: var(--sbk-mute); }
+.ssc .ssc__stat-k { font-size: 14px; color: var(--sbk-mute); }
 .ssc__stat-v {
     margin-top: 8px;
     height: 46px;
@@ -127,7 +127,7 @@
 }
 .ssc .ssc__score { margin-left: 10px; font-size: 26px; color: var(--sbk-info); }
 .ssc .ssc__num { font-size: 28px; color: var(--sbk-text); }
-.ssc .ssc__unit { margin: 0 0 4px 3px; font-size: 13px; color: var(--sbk-info); }
+.ssc .ssc__unit { margin: 0 0 4px 3px; font-size: 14px; color: var(--sbk-info); }
 .ssc .ssc__unit--gap { margin-right: 6px; }
 .ssc .ssc__unit--pre { margin: 0 3px 4px 0; }
 .ssc .ssc__sep { margin: 0 5px 4px 5px; font-size: 15px; color: var(--sbk-night-sub); }
@@ -137,8 +137,8 @@
 .ssc__fill { flex-grow: 1; }
 .ssc__saved { flex-direction: row; align-items: center; flex-shrink: 0; }
 .ssc__saved .licon { width: 15px; height: 15px; color: var(--sbk-mute); }
-.ssc .ssc__saved-at { margin-left: 8px; font-size: 13px; color: var(--sbk-sub); }
-.ssc .ssc__saved-ago { margin-left: 8px; font-size: 13px; color: var(--sbk-text); }
+.ssc .ssc__saved-at { margin-left: 8px; font-size: 14px; color: var(--sbk-sub); }
+.ssc .ssc__saved-ago { margin-left: 8px; font-size: 14px; color: var(--sbk-text); }
 
 /* ── 下の段：ボタン（並びは画面ごと） ── */
 .ssc__ops {
@@ -198,7 +198,7 @@
 .ssc--empty .ssc__no { position: absolute; left: 26px; top: 20px; }
 .ssc .ssc__wm--top { top: 10px; bottom: auto; }
 .ssc .ssc__vacant { font-size: 30px; letter-spacing: 9px; padding-left: 9px; color: var(--sbk-mute); }
-.ssc .ssc__vacant-sub { margin-top: 12px; font-size: 13px; color: var(--sbk-sub); }
+.ssc .ssc__vacant-sub { margin-top: 12px; font-size: 14px; color: var(--sbk-sub); }
 .ssc--empty .ssc__ops--empty {
     position: absolute;
     left: 26px; right: 26px; bottom: 26px;
