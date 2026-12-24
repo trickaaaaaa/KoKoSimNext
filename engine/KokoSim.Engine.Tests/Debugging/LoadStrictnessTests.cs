@@ -133,6 +133,25 @@ public sealed class LoadStrictnessTests
         Assert.Equal(expected, ev.Kind);
     }
 
+    // issue #2544: 綴り違いのキー・true/false 以外の真偽値・未知の training_target は黙って無視せず例外。
+    [Theory]
+    [InlineData("requires_seminar_fund: true")]
+    [InlineData("requires_graduating_class: True")]
+    [InlineData("requires_ob: yes")]
+    [InlineData("wieght: 2.0")]
+    [InlineData("effects:\n      training_target: players")]
+    public void Event_UnknownKeyOrBadBoolOrTarget_Throws(string line)
+    {
+        Assert.Throws<FormatException>(() => EventTableParser.Parse(EventHead + "    " + line + "\n    text: a\n"));
+    }
+
+    [Fact]
+    public void Event_BoolFalseAndTeamTarget_Parse()
+    {
+        var ev = EventTableParser.Parse(EventHead + "    requires_ob: false\n    effects:\n      training_target: team\n    text: a\n").Single();
+        Assert.False(ev.RequiresOb);
+    }
+
     [Theory]
     [InlineData("weight: 2,0")]
     [InlineData("cooldown_weeks: four")]
