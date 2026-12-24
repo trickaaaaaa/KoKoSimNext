@@ -159,10 +159,21 @@ public sealed class ResumedGame
     public GameProgress Progress { get; }
     public IEnumerator<GameStep> Steps { get; }
 
-    internal ResumedGame(GameProgress progress, IEnumerator<GameStep> steps)
+    /// <summary>復元した位置より後に残っている決定（まだ当てていない分。issue #2519）。進行を続けるとき元の位置で当てる。</summary>
+    internal Dictionary<(int AtStep, int PitchIndex), List<GameDecision>> Pending { get; }
+    /// <summary>復元後の打席数（確定済み）。残りの決定の位置を数え続ける起点。</summary>
+    internal int PaIndex { get; }
+    /// <summary>復元後の打席内の消化球数。</summary>
+    internal int PitchIndex { get; }
+
+    internal ResumedGame(GameProgress progress, IEnumerator<GameStep> steps,
+        Dictionary<(int AtStep, int PitchIndex), List<GameDecision>> pending, int paIndex, int pitchIndex)
     {
         Progress = progress;
         Steps = steps;
+        Pending = pending;
+        PaIndex = paIndex;
+        PitchIndex = pitchIndex;
     }
 }
 
@@ -243,10 +254,10 @@ public static class GameReplay
             ApplyDecisionsBefore(p, decisionsByStep, paIndex, pitchIndex, atPitchWindow: true);
             pitchIndex++;
         }
-        return new ResumedGame(p, e);
+        return new ResumedGame(p, e, decisionsByStep, paIndex, pitchIndex);
     }
 
-    private static Dictionary<(int AtStep, int PitchIndex), List<GameDecision>> IndexDecisions(
+    internal static Dictionary<(int AtStep, int PitchIndex), List<GameDecision>> IndexDecisions(
         IReadOnlyList<GameDecision> decisions)
     {
         var map = new Dictionary<(int, int), List<GameDecision>>();
@@ -265,7 +276,7 @@ public static class GameReplay
     /// （issue #2275）。境界から1球目の窓までの間にエンジンは半回の頭の処理（1球指示の予約の破棄
     /// ＝<c>GameEngine</c> の半回頭・守備固めなど）を挟むので、窓で押した予約を境界で当てると半回の頭で消える。
     /// </param>
-    private static void ApplyDecisionsBefore(
+    internal static void ApplyDecisionsBefore(
         GameProgress p, Dictionary<(int AtStep, int PitchIndex), List<GameDecision>> byStep, int step, int pitchIndex,
         bool atPitchWindow)
     {

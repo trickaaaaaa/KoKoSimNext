@@ -150,6 +150,37 @@ public sealed class ForcedOutcomeTests
         Assert.Equal(straight, seeked.Skip(lastRestart).ToList());
     }
 
+    /// <summary>前へシークしてから最後まで流しても、残っていた強制発動が元の打席で当たる（issue #2519）。</summary>
+    [Fact]
+    public void SeekBackThenFinish_AppliesRemainingForcedOutcome()
+    {
+        static GameResult Run(bool seek)
+        {
+            var prog = new MatchProgression(DeterminismCards.Team("A"), DeterminismCards.Team("H"), new GameContext(), 21UL);
+            prog.AdvancePa(10);
+            prog.ForceNext(ForcedOutcome.HomeRun);
+            prog.AdvancePa(4);
+            if (seek) prog.SeekTo(3);
+            return prog.FinishRemaining();
+        }
+
+        Assert.Equal(GameResultDigest.Sha256Of(Run(false)), GameResultDigest.Sha256Of(Run(true)));
+    }
+
+    /// <summary>シークの後に新しい決定を積んだら、残りは捨てる（枝分かれ）。決定の無い試合は不変。</summary>
+    [Fact]
+    public void SeekBackThenNewDecision_DropsRemaining()
+    {
+        var prog = new MatchProgression(DeterminismCards.Team("A"), DeterminismCards.Team("H"), new GameContext(), 21UL);
+        prog.AdvancePa(10);
+        prog.ForceNext(ForcedOutcome.HomeRun);
+        prog.AdvancePa(2);
+        prog.SeekTo(3);
+        prog.ForceNext(ForcedOutcome.HomeRun);
+        prog.FinishRemaining();
+        Assert.Single(prog.Save().Decisions);
+    }
+
     /// <summary>シークしてから最後まで流した結果は、シークしない実行と完全一致する。</summary>
     [Fact]
     public void SeekThenFinish_MatchesUninterrupted()
