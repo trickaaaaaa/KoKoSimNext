@@ -653,6 +653,10 @@ namespace KokoSim.Unity.Match
         private void OnEnable()
         {
             _root = GetComponent<UIDocument>().rootVisualElement;
+#if KOKOSIM_DEBUG || UNITY_EDITOR || DEVELOPMENT_BUILD
+            // 開発用ビルド・Editor では試合画面で F1 の HUD を使えるようにする（閉じていれば観測は走らない）。
+            Unity.Debugging.DebugHudOverlay.Ensure();
+#endif
 
             // ScreenRouter は同じ GameObject を SetActive で付け外しするだけなので、このコンポーネントは
             // 試合をまたいで生存する。試合ごとの状態は必ずここで初期化する（前試合の _gameOver 等の持ち越しで
