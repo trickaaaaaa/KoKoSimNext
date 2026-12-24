@@ -205,6 +205,27 @@ public sealed class ScoutPromiseJudgeTests
         Assert.Equal(kept, Assert.Single(ScoutPromiseJudge.AfterNumbersDecided(new[] { p })).Kept);
     }
 
+    [Theory]
+    [InlineData(9, true)]
+    [InlineData(15, false)]
+    public void SingleDigitNumber_SettledAtYearEndWhenNeverDecided(int number, bool kept)
+    {
+        var p = Promised(ScoutPromiseKind.SingleDigitNumber);
+        p.UniformNumber = number;
+        Assert.Equal(kept, Assert.Single(ScoutPromiseJudge.AtYearEnd(new[] { p })).Kept);
+        Assert.NotEqual(ScoutPromiseStatus.Active, p.PromiseStatus);
+    }
+
+    [Fact]
+    public void SingleDigitNumber_NotSettledAtYearEndForUpperClassmen()
+    {
+        var p = Promised(ScoutPromiseKind.SingleDigitNumber);
+        p.Grade = 2;
+        p.UniformNumber = 15;
+        Assert.Empty(ScoutPromiseJudge.AfterNumbersDecided(new[] { p }));
+        Assert.Equal(ScoutPromiseStatus.Active, p.PromiseStatus);
+    }
+
     [Fact]
     public void Captain_DecidedInTheSecondYear_NotBefore()
     {

@@ -38,6 +38,9 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static void Enter(TournamentKind kind)
         {
+            // 引退者0人の年は背番号決定の場面が開かない＝秋の最初の大会に入るときに「一桁の背番号」を今の背番号で決着させる（#2541）。
+            // 決着済みは対象外なので、背番号決定を経た年に呼んでも何も起きない。
+            if (kind == TournamentKind.Autumn) ScoutPromiseTracker.AfterNumbersDecided();
             var manager = BuildManagerSchool();
             // 夏だけ北海道・東京の区画（北北海道/南北海道・東東京/西東京）を意識する。秋は47県のまま
             // ＝region=null にして従来どおり県全体を1大会にする（SummerRegions は夏の予選単位の概念）。
