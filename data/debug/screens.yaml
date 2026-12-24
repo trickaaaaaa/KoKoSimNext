@@ -1920,7 +1920,7 @@ screens:
       - shot: 04-scout-contracted
 
   - id: scout-status-clears-2584
-    name: "スカウト画面: 訪問した文は別の候補を選ぶと消え、週を送っても残らない（issue #2584）"
+    name: "スカウト画面: 訪問した文は別の候補を選ぶと消える（issue #2584）"
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
@@ -1941,17 +1941,35 @@ screens:
       - wait: 3
       - read: sc-scout-status
       - shot: 02-after-select-other
+
+  - id: scout-status-week-2584
+    name: "スカウト画面: 訪問した文は、週を進めると消える（issue #2584）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 2)
+      - advance_to_week: 30
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - show: ScoutScreen
+      - wait: 10
+      - call: SelectTab(1)
+      - wait: 3
       - call: Visit()
       - wait: 3
       - read: sc-scout-status
+      - call: EventService.Clear()
       - click: advance
-      - wait: 20
+      - wait: 30
+      - read: =GameClock.Week
       - read: =ScreenRouter.Instance.CurrentScreen
+      - call: EventService.Clear()
       - show: ScoutScreen
+      - wait: 5
       - call: SelectTab(1)
       - wait: 5
       - read: sc-scout-status
-      - shot: 03-after-week
+      - shot: 01-after-week
 
   # ── 1280×720 で見切れ・重なる箇所（ブラウザ版QA・issue #1533）──
   # 試合の場面（采配の手札・交代パネル・選手能力パネル）は captures.yaml の overflow-1280-*-1533。
@@ -3689,11 +3707,10 @@ screens:
       - wait: 5
       - click: open-analytics
       - wait: 8
-      - read: =GameSession.Current.Calendar.Week
+      - read: =GameClock.Week
       - shot: 01-before
       - click: advance
       - wait: 30
-      - read: =GameSession.Current.Calendar.Week
       - read: =GameClock.Week
       - read: =ScreenRouter.Instance.CurrentScreen
       - shot: 02-after
