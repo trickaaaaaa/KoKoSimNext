@@ -3182,14 +3182,15 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     margin-top: 6px;
     margin-bottom: 4px;
 }
-.mside-pitcher__gap { width: 18px; flex-shrink: 0; }
-.mside-pitcher__name--long { font-size: 14px; letter-spacing: 0; margin-left: 4px; }    /* 5文字（姓3＋名2など） */
-.mside-pitcher__name--xlong { font-size: 14px; letter-spacing: 0; margin-left: 4px; }   /* 6文字（語彙の最長＝姓3＋名3） */
+.mside-pitcher__gap { width: 12px; flex-shrink: 0; }
+.mside-pitcher .mside-num { margin-left: 4px; }   /* 6文字の名前（14px）の幅を作る（#2838） */
+.mside-pitcher__name--long { font-size: 14px; letter-spacing: 0; margin-left: 2px; }    /* 5文字（姓3＋名2など） */
+.mside-pitcher__name--xlong { font-size: 14px; letter-spacing: 0; margin-left: 2px; }   /* 6文字（語彙の最長＝姓3＋名3） */
 .mside-pitcher__count {
     flex-direction: row;
     align-items: flex-end;
     flex-shrink: 0;
-    margin-left: 4px;
+    margin-left: 2px;
 }
 .mside-pitcher__n { font-size: 16px; color: var(--ms-ink); margin: 0; padding: 0; }
 .mside-pitcher__u { font-size: 14px; color: var(--ms-tx-3); margin: 0 0 2px 3px; padding: 0; }
