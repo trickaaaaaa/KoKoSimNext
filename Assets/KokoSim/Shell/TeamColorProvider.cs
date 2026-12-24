@@ -13,8 +13,7 @@ namespace KokoSim.Unity.Shell
     ///
     /// 自校の配色だけはプレイヤーが領域ごとに決められる（2026-07-29 監督決定）。上書きは
     /// <see cref="ManagerOverride"/> に持ち、パレット表の外の配色も表現できる。
-    /// <b>セーブ機構がまだ無いのでセッション内だけ生きる</b>（Unity を落とせばキャリアごと消えるのは
-    /// 現状のゲーム全体と同じ。セーブを入れるときに一緒に載せる）。
+    /// <b>セーブに載る</b>（Capture でセーブ状態へ書き、Restore で戻す）。
     /// </summary>
     public static class TeamColorProvider
     {

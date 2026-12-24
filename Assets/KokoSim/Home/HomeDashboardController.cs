@@ -35,7 +35,8 @@ namespace KokoSim.Unity.Home
         private static KokoSim.Unity.Shell.RankingScope _rankScope = KokoSim.Unity.Shell.RankingScope.Career;
 
         // 登録したハンドラ（OnDisable で必ず外す）。ScreenRouter は同じ GameObject を SetActive で付け外し
-        // するだけなので、外さないと画面往復のたびに多重登録され「1クリックで複数日進む」不具合になる。
+        // するだけで、有効化のたびに OnEnable がツリーを作り直す（無効化で捨てる）。ボタンのハンドラは
+        // 外さないと往復のたびに多重登録され「1クリックで複数日進む」不具合になる。
         private Button _advanceBtn, _dialogYes, _dialogNo, _resultOk, _newTeamOk, _xtOk;
         // まとめて進行（ヒーロー帯・issue #1479）。通常週＝次の大会まで／大会中＝次の試合日まで。
         private Button _nextTournamentBtn, _nextMatchBtn;
@@ -101,8 +102,8 @@ namespace KokoSim.Unity.Home
             _renewal = new ContractRenewalModal(_root, OnRenewalClosed);
             _demoEnd = new DemoEndPanel(_root);
             _demoEnd.Bind();
-            // 本文域は必ず見える状態から始める。UIDocument のツリーは画面を離れても生き残るので、
-            // ノベルを開いたまま他タブへ移ると、隠したインライン指定が残って空のホームになる。
+            // 本文域は必ず見える状態から始める。ツリーは無効化で捨てられ有効化のたびに作り直されるが、
+            // 念のため、隠したインライン指定が残って空のホームにならないよう明示する。
             SetBodyVisible(true);
 
             // 練習試合から戻ってきた: 掴んだ選手・怪我があれば通知と会話を積む（issue #2354）。通知の行が最初の描画に載るよう
