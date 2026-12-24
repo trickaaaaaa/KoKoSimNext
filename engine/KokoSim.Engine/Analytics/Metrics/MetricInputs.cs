@@ -148,6 +148,14 @@ public sealed class MetricInputs
         => p.Sign is PitchBattingOverride.Bunt or PitchBattingOverride.SafetyBunt or PitchBattingOverride.Squeeze;
 
     /// <summary>選球眼系・球質系の分母に入る球か（R4。強制された球は除かない）。</summary>
+    /// <summary>打席の初球を投げた（受けた）のが本人か。打席途中の交代で、交代前の選手の初球が交代後の選手に入らないための判定（issue #2536）。</summary>
+    public static bool FirstPitchIsOf(PlateAppearanceEvent pa, int playerId, bool pitcher)
+        => (pitcher ? pa.Pitches[0].PitcherId : pa.Pitches[0].BatterId) == playerId;
+
+    /// <summary>先発＝守備側の最初の打席の最初の球を投げた投手。球が無ければ打席の投手（issue #2536）。</summary>
+    public static int? StarterOf(PlateAppearanceEvent? first)
+        => first is null ? null : first.Pitches.Count > 0 ? first.Pitches[0].PitcherId : first.PitcherId;
+
     public static bool IsCounted(PitchEvent p) => !p.Pitchout && !IsBunt(p);
 
     /// <summary>横変化を「投げ手側が＋」にそろえた値[m]（左投手と右投手を同じ向きで比べる）。</summary>
@@ -278,7 +286,7 @@ public sealed class MetricInputs
             if (pitched)
             {
                 pitGames++;
-                if (g.PlateAppearances.FirstOrDefault(pa => pa.IsTop != away)?.PitcherId == id) starts++;
+                if (StarterOf(g.PlateAppearances.FirstOrDefault(pa => pa.IsTop != away)) == id) starts++;
             }
         }
 

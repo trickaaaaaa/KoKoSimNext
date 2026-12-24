@@ -216,12 +216,12 @@ public sealed class MetricCatalog
             D("C6", "O-Contact%", "ゾーン外で振った球に当てた割合", "ゾーン外で振られた球に当てられた割合", Hi, Swg, x => Of(All(x).Where(p => !x.InZone(p) && MetricInputs.IsSwing(p)), MetricInputs.IsContact)),
             D("C7", "SwStr%", "全投球のうち空振りした割合", "全投球のうち空振りを取った割合", Lo, Pit, x => Of(All(x), p => p.Kind == PitchKind.SwingingStrike)),
             D("C8", "F-Strike%", "初球がストライクだった打席の割合", "初球がストライクだった対戦打者の割合", Flat, pitcher ? Bf : Pa, x => Of((pitcher ? x.Faced : x.Pas)
-                .Where(pa => !pa.IntentionalWalk && pa.Pitches.Count > 0 && MetricInputs.IsCounted(pa.Pitches[0]))
+                .Where(pa => !pa.IntentionalWalk && pa.Pitches.Count > 0 && MetricInputs.IsCounted(pa.Pitches[0]) && MetricInputs.FirstPitchIsOf(pa, x.PlayerId, pitcher))
                 .Select(pa => pa.Pitches[0]), MetricInputs.IsStrike)),
             D("C9", "Zone%", "投球のうちゾーン内に来た割合", "投球のうちゾーン内に投げた割合", Flat, Pit, x => Of(All(x), x.InZone)),
             // 初球スイング率（issue #2046・2026-12-07 オーナー承認）: 積極性（隠し能力）の主指標。分母は C8 と同じ（申告敬遠を除く・初球が投げられた打席）。
             D("C10", "1st-Swing%", "打席の初球を振った割合", "打席の初球を振られた割合", Flat, pitcher ? Bf : Pa, x => Of((pitcher ? x.Faced : x.Pas)
-                .Where(pa => !pa.IntentionalWalk && pa.Pitches.Count > 0 && MetricInputs.IsCounted(pa.Pitches[0]))
+                .Where(pa => !pa.IntentionalWalk && pa.Pitches.Count > 0 && MetricInputs.IsCounted(pa.Pitches[0]) && MetricInputs.FirstPitchIsOf(pa, x.PlayerId, pitcher))
                 .Select(pa => pa.Pitches[0]), MetricInputs.IsSwing)),
         };
     }

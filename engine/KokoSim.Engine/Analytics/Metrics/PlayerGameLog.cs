@@ -71,7 +71,7 @@ public static class PlayerGameLog
             if (pitched)
             {
                 var first = defense.FirstOrDefault();
-                var starter = first is null ? null : first.Pitches.Count > 0 ? first.Pitches[0].PitcherId : first.PitcherId;
+                var starter = MetricInputs.StarterOf(first);
                 var outs = faced.Sum(p => p.Outs)
                     + g.BaseRunning.Count(s => s.IsTop != away && s.PitcherId == id && !s.Success)
                     + g.RunnerOuts.Count(o => o.IsTop != away && o.PitcherId == id);
