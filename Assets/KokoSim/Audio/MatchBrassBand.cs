@@ -194,9 +194,11 @@ namespace KokoSim.Unity.Audio
             _fanfare.Stop(); _fanfare.clip = null;
         }
 
-        private void Update()
+        private void Update() => Step(Time.unscaledDeltaTime);
+
+        /// <summary>1コマぶん進める（テストが時間を指定して回せるよう Update から分けてある）。</summary>
+        internal void Step(float dt)
         {
-            float dt = Time.unscaledDeltaTime;
             float step = dt / SwitchFadeSeconds;
             float prevDuck = _duck;
             _duck = Mathf.MoveTowards(_duck, _ducked ? DuckLevel : 1f, dt / DuckSeconds * (1f - DuckLevel));
