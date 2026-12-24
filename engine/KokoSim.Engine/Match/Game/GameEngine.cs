@@ -3020,6 +3020,10 @@ public static class GameEngine
                 // 返球の送球が全部積まれたあとに足す＝戻る時刻を外野からの返球の到達から決めるため（表示専用）。
                 if (res.Play is { } roundPlay)
                     timeline = Match.Timeline.TimelineBuilder.AppendBatterOverrunRound(timeline, roundPlay, ctx.Field);
+
+                // 決着後の定位置戻りは、その野手が受ける・投げる最後の送球の後まで遅らせる（issue #2572・表示専用）。
+                // 送球が全部積まれたあとに1回通す＝返球の受け手が球の届く前に定位置へ戻らない。
+                timeline = Match.Timeline.TimelineBuilder.DelayReturnLegsPastThrows(timeline);
             }
 
             // 振り逃げ（第3ストライク不捕球, design-14 P1-2）: 一塁空き or 2アウトの三振でのみ判定。
