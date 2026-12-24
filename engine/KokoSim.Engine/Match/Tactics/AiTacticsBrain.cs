@@ -326,7 +326,7 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
     /// その上に高度トリガー（崩れ・僅差終盤・動揺）を②ティア関門・③校風・①能力値ミスで被せる。
     /// 高度トリガーの各 MinTier の既定は 崩れ=0／僅差終盤=2／動揺=2（issue #1046 で実戦投入済み）＝該当ティアの相手校では
     /// 発火する。StandardTacticsBrain は高度トリガーを持たず基本トリガーの時しか RNG を引かない
-    /// （＝games_10k/tactics 帯・決定論baseline は不変）。人選は Phase A では bullpen 先頭のまま。
+    /// （＝games_10k/tactics 帯・決定論baseline は不変）。人選は PickReliever の横断ランキング（控え全員の投手能力を同じ土俵で比べる）。
     /// </summary>
     public PitchingChangeDecision? CallPitchingChange(in PitchingChangeSituation s, IRandomSource rng)
     {

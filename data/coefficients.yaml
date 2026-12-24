@@ -1585,7 +1585,7 @@ enemy_ai:
   optimal_cap: 0.98
   reckless_on_miss_prob: 0.18       # 正着を外したとき無謀な盗塁に走る確率
   # ② ティア層: 各戦術の最低ティア（0=G 〜 7=S）
-  safety_bunt_min_tier: 2           # E: 状況セーフティ
+  safety_bunt_min_tier: 2           # E: 状況セーフティ（AI はセーフティバントを出さない決定＝#1473 のため今は効かない）
   steal_min_tier: 2                 # E: 状況盗塁
   steal_third_min_tier: 4            # C: issue #67 三盗は状況を見極めた上位校のみ
   gamble_start_min_tier: 4          # C: ギャンブル始動（好ジャンプ・意表, G3b）

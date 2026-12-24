@@ -12,7 +12,7 @@ public enum BatterArchetype
 {
     /// <summary>バランス型（型なし）。全部そこそこ・目立った穴なし。</summary>
     Balanced,
-    /// <summary>長距離砲: パワー・弾道が長所、走力・守備が短所。足の遅い4番。</summary>
+    /// <summary>長距離砲: パワーが長所、走力・守備が短所（弾道を動かすのは中距離ヒッターだけ・#1304）。足の遅い4番。</summary>
     PowerHitter,
     /// <summary>粗削りの強打者: パワーが長所、ミート・選球眼が短所。三振か本塁打か。</summary>
     RawSlugger,

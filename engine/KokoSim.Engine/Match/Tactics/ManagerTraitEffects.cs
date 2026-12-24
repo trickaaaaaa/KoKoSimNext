@@ -75,12 +75,12 @@ public static class ManagerTraitEffects
                     IntentionalWalkProb = Math.Max(b.IntentionalWalkProb, ai.CautiousIntentionalWalkProb),
                     IntentionalWalkMinPower = Math.Max(1, b.IntentionalWalkMinPower - ai.CautiousIntentionalWalkMinPowerRelax),
                 },
-                // 継投早め: 守備固めを1イニング早める（継投しきい値は FatigueOverride 側）。
+                // 継投早め: 守備固めを1イニング早める（継投しきい値は Team.RelieveMarginFactor 側）。
                 ManagerTrait.QuickHook => b with
                 {
                     DefensiveSubFromInning = Math.Max(1, b.DefensiveSubFromInning - ai.QuickHookDefensiveSubInningEarlier),
                 },
-                // エース酷使・抜擢型は TacticsCoefficients には効かない（それぞれ FatigueOverride / オーダー編成）。
+                // エース酷使・抜擢型は TacticsCoefficients には効かない（それぞれ Team.RelieveMarginFactor / オーダー編成）。
                 _ => b,
             };
         }

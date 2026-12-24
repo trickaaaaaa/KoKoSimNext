@@ -30,8 +30,8 @@ public enum TrainingMenu
     // 練習メニュー改訂（設計書03 §3.1・issue #2067・2026-12-05 オーナー決定）。弾道専用メニューと同じ理由で
     // Rest の前に足す（列挙は名前で保存するため、Rest より後ろに足すとセーブへの影響は無いが見た目の都合でここに置く）。
     SwingPractice,     // 素振り: 主効果=スイングスピード（隠し能力・#2044・HiddenTraitCatalog.SwingSpeed の Growth が配線）、副効果=ミート
-    ScrimmageBatting,  // シート打撃: 実戦形式。積極性(#2046) に少し経験が入る（緩急への強さ #2047・変化球対応 #2048 も入る予定）
-                        // （各issueが配線。隠し能力そのものがまだ無いため今は効果なしの枠）。控えの実戦経験の手段。
+    ScrimmageBatting,  // シート打撃: 実戦形式。積極性・緩急への強さ・変化球対応に少し経験が入る
+                        // （HiddenTraitCatalog の Experience・#2046〜#2048）。控えの実戦経験の手段。
     Rest,         // 休養
 }
 
@@ -94,7 +94,7 @@ public static class TrainingMenus
         // それまでは副効果のミートだけが少し伸びる（パワーは伸ばさない＝パワーとスイングスピードを混同させない）。
         TrainingMenu.SwingPractice => new(null, new[] { AbilityKind.Contact }, NoPos),
         // シート打撃（新設・issue #2067）: 実戦形式で伸ばす能力（緩急への強さ/変化球対応/積極性）は
-        // #2046〜#2048 がそれぞれ配線する（隠し能力の定義自体がまだ無い）。今は効果なしの枠だけ用意する。
+        // 隠し能力（HiddenTraitCatalog の Experience）へ実戦経験として入る。主効果・副効果の能力は無い。
         TrainingMenu.ScrimmageBatting => new(null, None, NoPos),
         _ => new(null, None, NoPos), // Rest
     };

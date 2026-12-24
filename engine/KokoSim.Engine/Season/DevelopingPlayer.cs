@@ -57,7 +57,7 @@ public sealed class DevelopingPlayer
     public int Grade { get; set; } = 1;             // 学年 1〜3
 
     // 投手役はここには無い（#366b）。選手は「自分は投手だ」という状態を持たない＝必要な場所が
-    // 守備位置適性から導出する（PitcherRoleResolver.LeansPitcher）。投手は配置であって属性ではない。
+    // 能力から導出する（PitcherRoleResolver.LeansPitcher・issue #1792）。投手は配置であって属性ではない。
 
     /// <summary>
     /// 投手寄り判定の遊び（ヒステリシス）が参照する「前回の判定」（issue #1792・セーブ v54）。
@@ -240,8 +240,8 @@ public sealed class DevelopingPlayer
     public int LeadCap { get; set; } = 99;
 
     /// <summary>
-    /// 投手センス（隠し能力・設計書01 §1.3・issue #1472）。生成時に球速の土台として引いた値をそのまま持つ
-    /// （<see cref="ProspectGenerator"/>）。効きは3つ: 配球の質・盗塁の読み（試合へ投影）／投手系能力の伸びやすさ
+    /// 投手センス（隠し能力・設計書01 §1.3・issue #1472）。生成時に球速の土台とは別に独立に引いた値を持つ
+    /// （<see cref="ProspectGenerator"/>・issue #1523）。効きは3つ: 配球の質・盗塁の読み（試合へ投影）／投手系能力の伸びやすさ
     /// （<see cref="DevelopmentModel"/>・打撃の才能とは独立）。練習では伸びない。表示Lv（物差し −Δ）で持つ。
     /// 選手画面の能力表には出さず、見極め（<see cref="InsightModel"/>）で推定が <see cref="PitcherSenseReading"/> に残る。
     /// </summary>
@@ -346,7 +346,7 @@ public sealed class DevelopingPlayer
     public double BattingGrowth { get; set; } = 1.0;
     public double DefenseGrowth { get; set; } = 1.0;
 
-    /// <summary>練習計画（設計書03 §3.1）。null = お任せ（投手適性からの導出で自動選択）。UIから設定・コピー。</summary>
+    /// <summary>練習計画（設計書03 §3.1）。null = お任せ（全員バランス型の <see cref="TrainingPlan.Default"/>）。UIから設定・コピー。</summary>
     public TrainingPlan? Plan { get; set; }
 
     /// <summary>
@@ -470,9 +470,9 @@ public sealed class DevelopingPlayer
     public void SetAbilityGrowthAptitude(AbilityKind k, double value) => _abilityGrowthAptitude[(int)k] = value;
 
     // 育成曲線の観測＝強さに使う「優劣が意味を持つ中核能力」。
-    // 選球眼は練習メニューに伸長経路が無い型属性のため平均から除く（OPEN-QUESTIONS Q4）。
+    // 選球眼は選球練習（PlateDiscipline）で伸びるが、型属性として平均には入れない扱いのまま（OPEN-QUESTIONS Q4）。
     // 弾道は issue #1166 で専用メニューから少し動けるようになったが、ゴロ型〜フライ型のタイプ軸で
-    // 優劣軸ではない（design-01 §1.2）ため、伸長経路の有無に関わらずそもそも「強さ」の平均には含めない。
+    // 優劣軸ではない（design-01 §1.2）ため、伸びるかどうかに関わらずそもそも「強さ」の平均には含めない。
     private static readonly AbilityKind[] BatterCore =
     {
         AbilityKind.Contact, AbilityKind.Power, AbilityKind.Speed,
@@ -481,7 +481,7 @@ public sealed class DevelopingPlayer
 
     /// <summary>
     /// 中核能力の平均レベル。育成曲線の観測に使う。どの能力群を中核とみなすかは
-    /// 守備位置適性からの導出で決める（#366b: 選手が役割を覚えていない）。
+    /// 能力からの導出で決める（#366b: 選手が役割を覚えていない・#1792）。
     /// </summary>
     public double AverageLevel() => AverageLevel(0);
 
@@ -574,7 +574,8 @@ public sealed class DevelopingPlayer
             PitcherRoleLastLeansPitcher = PitcherRoleLastLeansPitcher,
             BreakingBallFocus = BreakingBallFocus,
         };
-        // 投手役は適性からの導出なので複製しない（#377）。適性は下でコピーするため結果は一致する。
+        // 投手役は能力からの導出なので複製しない（#377）。能力は下でコピーし、判定のヒステリシスの前回値
+        // （PitcherRoleLastLeansPitcher）も上で写すため結果は一致する。
         for (var i = 0; i < Count; i++)
         {
             clone._level[i] = _level[i];

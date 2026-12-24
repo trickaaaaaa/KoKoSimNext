@@ -193,7 +193,7 @@ public static class RosterTeamBuilder
     /// <summary>
     /// ユーザーが決めたスタメン（<see cref="LineupSpec"/>）から試合用 <see cref="Team"/> を組む。
     /// 打順・守備位置・DH・先発は spec 通り。投影は <see cref="ToPlayer"/> を再利用（自動編成 Build と同じ物理層写像）。
-    /// 主将は在場なら同一 Player 参照を Team.Captain へ、ベンチ在籍なら単独投影して差す（Build と同じ挙動）。
+    /// 主将は出場登録に入っていれば同一 Player 参照を Team.Captain へ差す。ベンチ外の主将は null（両方のボーナスを失う・設計書09 §8.2）。
     /// </summary>
     public static Team BuildFromLineup(
         LineupSpec spec,
@@ -277,7 +277,7 @@ public static class RosterTeamBuilder
         if (covered.Count != 9)
             throw new ArgumentException("守備位置が9ポジションを一意に網羅していません。", nameof(spec));
 
-        // 控えは1本の名簿（issue #381）。守備位置は「投手として置くか否か」を適性から導出して付ける
+        // 控えは1本の名簿（issue #381）。守備位置は「投手として置くか否か」を能力から導出して付ける
         // （#366: 属性ではなく配置。継投の既定指名・当日の出来のサンプリングがこの配置を見る）。
         var bullpen = new List<Player>();
         var bench = new List<Player>();
@@ -289,10 +289,8 @@ public static class RosterTeamBuilder
             TrackCaptain(dp, pl);
         }
 
-        // 主将がベンチ外/未出場なら単独投影（統率力のベンチ緩和を効かせるため）。
-        if (captainDp != null && captainPlayer == null)
-            captainPlayer = Project(captainDp,
-                PitcherRoleResolver.LeansPitcher(captainDp) ? FieldPosition.Pitcher : FieldPosition.CenterField);
+        // 主将が出場登録（スタメン・先発・控え）に入っていなければ captainDp 自体が null（captainDp は登録済みの選手から探す）。
+        // ベンチ外の主将は Team.Captain = null＝常時の底上げも伝令の効きも失う（設計書09 §8.2）。
 
         return new Team
         {

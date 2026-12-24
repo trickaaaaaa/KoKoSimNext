@@ -900,10 +900,9 @@ public static class ProspectGenerator
     /// 能力（Catching / ThrowAccuracy 等）は底上げしない＝「その年は捕手が居ない」苦しさは絵に残る
     /// （投手版と同じ作法）。
     ///
-    /// 候補から**投手役の選手を外す**のが要点。捕手適性を上げると最良守備適性が上がり
-    /// <see cref="PitcherRoleResolver.LeansPitcher(DevelopingPlayer,RosterCoefficients)"/> の判定を割り得るので、
-    /// 投手を持ち上げると直前の <see cref="EnsurePitcherSupply"/> が保証した投手供給を壊す。
-    /// 逆に野手を持ち上げる分には（最良守備適性が上がる方向＝投手側へ倒れない）投手判定は動かない。
+    /// 候補から**投手役の選手を外す**動作は残している（投手を捕手に回すと直前の <see cref="EnsurePitcherSupply"/> が
+    /// 保証した投手供給を減らすため）。なお <see cref="PitcherRoleResolver.LeansPitcher(DevelopingPlayer,RosterCoefficients)"/> は
+    /// 守備位置適性を読まない（能力から導出する・issue #1792）ので、捕手適性を上げても投手判定は動かない。
     /// </summary>
     internal static void EnsureCatcherSupply(List<DevelopingPlayer> cohort, RosterCoefficients c)
     {
@@ -1323,7 +1322,6 @@ public static class ProspectGenerator
             p.SetAptitude(pos, apt[(int)pos]);
     }
 
-    /// <summary>現在値を設定し、才能上限＝現在値＋gap（凸凹・晩成補正）を振る。</summary>
     /// <summary>
     /// 既に確定した能力の現在値だけを置き直す（才能上限を引き直さない＝**乱数を消費しない**, #377）。
     /// 球質タイプのオフセット反映に使う。cap は「現在値＋2」を下回らないよう最小限だけ押し上げる

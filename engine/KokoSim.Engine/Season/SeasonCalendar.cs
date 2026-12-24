@@ -171,7 +171,7 @@ public sealed record SeasonCalendar
     /// （当落を表示から読ませない・issue #1863）。</para>
     ///
     /// <para>地区大会・神宮大会は暦の週を持たず県大会の後始末から直接つながる（開幕待ちが週をまたがない）ので、
-    /// 決まっていれば残り0＝開催中として返す。</para>
+    /// 決まっていれば残り0＝開催中として返す。開幕まで間が空く年の残り週は GameClock 側が数える（issue #1847）。</para>
     /// </summary>
     public (TournamentKind Kind, int WeeksLeft) NextTournament(
         int week, IReadOnlyCollection<TournamentKind>? entered, bool springDeclined = false)

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace KokoSim.Engine.Players;
 
-/// <summary>投法（元祖踏襲の3種）。データの箱のみ保持し、補正ロジックは現フェーズ実装しない（設計書02 §2.2 / CHANGELOG 31b）。</summary>
+/// <summary>投法（元祖踏襲の3種）。横手は回転軸・スライダーの回転・見慣れなさに効く（issue #1974。設計書02 §2.2 / CHANGELOG 31b）。</summary>
 public enum ThrowingStyle
 {
     Overhand,
@@ -80,14 +80,14 @@ public sealed record PitcherAttributes
     /// <summary>
     /// 回転軸の傾きの癖[deg]（＋＝投げ腕の側。<c>pitch_axis</c> の tilt と同じ規約で、左右の反転は
     /// <see cref="Match.Pitching.PitchSpinModel.ForThrower"/> に任せる）。全球種の回転軸に、投法の寄せの後で足す
-    /// （<see cref="Match.Pitching.PitchSpinModel.TiltForStyle"/>）。いまの判定は変化の向きを読まない＝結果への経路は #2078。
+    /// （<see cref="Match.Pitching.PitchSpinModel.TiltForStyle"/>）。いまの判定は変化の向きを読まない＝結果へは効かせないと決めた（記録だけ・#2078）。
     /// </summary>
     public double SpinTiltQuirkDeg { get; init; }
 
-    /// <summary>リリースの高さのずれ[m]（＋＝高い）。観測用の弾道だけが読む（結果への経路は #2078）。</summary>
+    /// <summary>リリースの高さのずれ[m]（＋＝高い）。空振りに効く（issue #2078・ReleaseHeight）。</summary>
     public double ReleaseHeightOffsetM { get; init; }
 
-    /// <summary>リリースの横位置のずれ[m]（＋＝投げ腕の側へ広い）。観測用の弾道だけが読む（結果への経路は #2078）。</summary>
+    /// <summary>リリースの横位置のずれ[m]（＋＝投げ腕の側へ広い）。結果へは効かせないと決めた（記録だけ・#2078）。</summary>
     public double ReleaseSideOffsetM { get; init; }
 
     /// <summary>
@@ -231,7 +231,7 @@ public sealed record PitcherAttributes
     /// 継投人選のランキングスコア（issue #209 Phase B）。球速・制球・キレ・スタミナを等級（Level）に
     /// 揃えた素点和から、<b>球質タイプの上乗せの合計を差し引いた</b>地力（issue #908）。AiTeamBuilder.PitcherScore と
     /// 同一の合成で、控え全員の投手能力を同じ土俵で比較する（球速単独で決まらない＝用語集 PitcherComposite の趣旨）。
-    /// 上乗せは試合の失点が型によらず揃うよう校正してあり合計は揃っていない（本格 +6・技巧 −2・軟投 −5）ので、
+    /// 上乗せは試合の失点が型によらず揃うよう校正してあり合計は揃っていない（値は PitcherArchetypeCoefficients の各上乗せ）ので、
     /// 差し引かないと同じ実力でも本格派ばかりが継投に選ばれる。
     /// </summary>
     public double ReliefScore(PitcherArchetypeCoefficients? archetypes = null, int delta = AbilityScale.Delta)

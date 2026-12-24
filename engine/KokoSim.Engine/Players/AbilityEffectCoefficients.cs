@@ -23,8 +23,8 @@ namespace KokoSim.Engine.Players;
 ///
 /// <para><see cref="Delta"/>（issue #1080）はこれとは別の軸: 「効き」でなく「表示の物差し」を下げる。生成側が
 /// 表示Lvを一律 −Delta して個性を出す（PR-B）一方、ここの4入口は読んだ Lv に +Delta してから従来どおりの
-/// 計算（<see cref="Scale(int, double)"/> 等）に渡す＝Delta を何にしても物理・帯・勝率は不変。本PRは Delta=0 の
-/// 配線のみで、実際に下げるのは別PR。</para>
+/// 計算（<see cref="Scale(int, double)"/> 等）に渡す＝Delta を何にしても物理・帯・勝率は不変。既定の Delta は
+/// 7（issue #1080）。</para>
 /// </summary>
 public sealed record AbilityEffectCoefficients
 {

@@ -3429,8 +3429,8 @@ public static class GameEngine
         var bat = Players.FormModel.ApplyBatter(batter.ToBatter(ctx.Batting.AbilityEffect), batter.Condition, offense.DayFormOf(batter), ctx.Form);
 
         // スキル（設計書10）: 目慣れ/尻上がり/打者一巡は試合内の登板・打席累積で効く。行動特性・球質は playMods へ。
-        // 立ち上がり難はイニング、火消しは途中登板（この試合で継投済み＝いまの投手は先発でない。再出場禁止なので
-        // 先発がマウンドへ戻ることはない）、つなぎの打撃は走者の有無で効く（issue #907）。
+        // 立ち上がり難はイニング、火消しは途中登板（この試合で継投済みなら、いまの投手は先発でないとみなす。ただしコンバート継投（issue #235）の後は
+        // 先発がマウンドへ戻れるので、厳密には CurrentPitcherIsStarter と一致しない）、つなぎの打撃は走者の有無で効く（issue #907）。
         var priorPa = offense.PriorPlateAppearances(batter);
         var priorBf = defense.PriorBattersFaced(currentPitcher);
         var inRelief = defense.PitcherChanges > 0;
