@@ -2506,7 +2506,7 @@ public static class GameEngine
                     ? relayMan.ToFielder(ctx.Baserunning.AbilityEffect).ThrowAccuracy : 50;
                 var homePlaySituation = new HomePlaySituation(
                     new Vector3D(fp.FieldedX ?? fp.LandingX, 0, fp.FieldedZ ?? fp.LandingZ),
-                    fp.CatchErrorReadyAtSeconds ?? fp.FieldedAtSeconds ?? fp.HangTimeSeconds,
+                    fp.CatchErrorReadyAtSeconds ?? ((fp.FieldedAtSeconds ?? fp.HangTimeSeconds) + (fp.FlyDropRecoverSeconds ?? 0.0)),
                     arm,
                     fp.FielderFielding,
                     // バックホーム悪送球（2026-08-30）: 処理野手のThrowAccuracy。下の errorThrowAccuracy

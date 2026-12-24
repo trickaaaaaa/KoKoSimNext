@@ -242,7 +242,7 @@ public static class BaserunningModel
 
             case PlateAppearanceResult.ReachedOnError:
             {
-                var (runs, outs, homeOuts, thirdOuts, _) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: false, mv, home, onHit: false);
+                var (runs, outs, homeOuts, thirdOuts, _) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: false, mv, home, flyReads, onHit: false);
                 // 失策の連鎖（design-14 P1-6）: 悪送球で全走者＋打者が追加1個進む。既定オフ(ErrorExtraAdvanceProb=0)
                 // では MathUtil.Chance 自体を呼ばずrng消費ゼロ＝Single と乱数消費順・結果とも完全一致。
                 var errorExtraAdvanceOccurred = false;
@@ -354,7 +354,9 @@ public static class BaserunningModel
         StartType r1Start, bool r1StealBreak, bool r2StealBreak, bool r3StealBreak)
     {
         if (home is not { FlyRead: { } fr } h) return null;
-        if (result is not (PlateAppearanceResult.Single or PlateAppearanceResult.Double or PlateAppearanceResult.InPlayOut)) return null;
+        // 失策出塁はフライの落球だけ（issue #2569）。FlyRead はフェアの飛球だけに載るので、ゴロの失策・悪送球・トンネルは null＝従来どおり。
+        if (result is not (PlateAppearanceResult.Single or PlateAppearanceResult.Double or PlateAppearanceResult.InPlayOut
+                or PlateAppearanceResult.ReachedOnError)) return null;
         if (currentOuts >= 2) return null; // 2アウトは打った瞬間に走る＝従来どおり（乱数も引かない）
         if (r1 is null && r2 is null && r3 is null) return null;
 
