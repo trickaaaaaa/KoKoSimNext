@@ -72,6 +72,21 @@ public sealed class MetricCalculator
         return Catalog.For(subject).Select(d => Ranked(d, Compute(d, inputs), query, others)).ToList();
     }
 
+    /// <summary>
+    /// 複数の対象（打者と投手など）の全指標を、材料と順位の比較用の材料を1回ずつだけ集めて出す（issue #2537）。
+    /// 値は <see cref="EvaluateAll"/> を対象ごとに呼んだときと同じ。
+    /// </summary>
+    public IReadOnlyDictionary<MetricSubject, IReadOnlyList<MetricValue>> EvaluateSubjects(
+        IReadOnlyList<MetricSubject> subjects, AnalyticsQuery query, IReadOnlyList<PlayerKey>? team = null)
+    {
+        var inputs = InputsFor(query);
+        var others = TeamInputs(query, team);
+        var result = new Dictionary<MetricSubject, IReadOnlyList<MetricValue>>();
+        foreach (var subject in subjects)
+            result[subject] = Catalog.For(subject).Select(d => Ranked(d, Compute(d, inputs), query, others)).ToList();
+        return result;
+    }
+
     /// <summary>年度別推移（G12）。学年1〜3×春夏秋の9点を古い順に。試合が無い期は「なし」＝線を切る。</summary>
     public IReadOnlyList<(int Grade, SeasonPeriod Period, MetricValue Value)> Trend(string metricId, AnalyticsQuery query)
     {

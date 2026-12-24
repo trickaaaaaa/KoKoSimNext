@@ -11,14 +11,18 @@ namespace KokoSim.Engine.Analytics.Splits;
 /// <summary>切り口の条件に渡す周辺情報（誰の成績か・その選手の試合の新しい順）。</summary>
 public sealed class SplitContext
 {
-    private readonly Dictionary<GameEventLog, int> _recency;
+    private readonly Lazy<Dictionary<GameEventLog, int>> _recency;
 
     /// <param name="recency">本人が出場した試合 → 新しい順の番号（0＝最新）。範囲（通算など）の中で数える。</param>
     internal SplitContext(PlayerKey player, AnalyticsCoefficients coefficients, Dictionary<GameEventLog, int> recency, StrikeZone? zone = null)
+        : this(player, coefficients, () => recency, zone) { }
+
+    /// <summary>新しい順の番号を使うときだけ作る（「直近N試合」の切り口が無い問い合わせでは作らない・issue #2537）。</summary>
+    internal SplitContext(PlayerKey player, AnalyticsCoefficients coefficients, Func<Dictionary<GameEventLog, int>> recency, StrikeZone? zone = null)
     {
         Player = player;
         Coefficients = coefficients;
-        _recency = recency;
+        _recency = new Lazy<Dictionary<GameEventLog, int>>(recency);
         Zone = zone ?? new StrikeZone();
     }
 
@@ -31,7 +35,7 @@ public sealed class SplitContext
     public bool IsOwnSide(GameEventLog game) => game.Header.SchoolId == Player.SchoolId;
 
     /// <summary>本人が出場した試合の新しい順の番号（0＝最新）。出場していなければ null。</summary>
-    public int? Recency(GameEventLog game) => _recency.TryGetValue(game, out var i) ? i : (int?)null;
+    public int? Recency(GameEventLog game) => _recency.Value.TryGetValue(game, out var i) ? i : (int?)null;
 }
 
 /// <summary>
