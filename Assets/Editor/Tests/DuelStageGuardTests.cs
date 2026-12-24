@@ -2033,7 +2033,7 @@ namespace KokoSim.EditorTests
             var rig = Rig;
             var pitch = new DuelPitchFlight(0.05f, 0.2f, 0.05f, 0.6f, 0.5f, 0.05f, 0.2f, 140f);
             rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null);
-            float jump = FirstFadeFrameJump(rig, r => r.CatcherFadingForTest, r => r.CatcherBoneForTest(HumanBodyBones.RightHand), 0f);
+            float jump = FirstFadeFrameJump(rig, r => r.CatcherFadingForTest, r => Sig(r.CatcherBoneForTest), 0f);
             Assert.That(jump, Is.GreaterThanOrEqualTo(0f), "据え置き明けのクロスフェードが起きなかった");
             Assert.That(jump, Is.LessThan(MaxFadeStartJumpM), $"フェードに入ったコマで手が {jump:F3}m 跳んだ（止めた姿勢から繋がっていない）");
         }
@@ -2049,7 +2049,7 @@ namespace KokoSim.EditorTests
             for (float t = dt; t < DuelStageRig.WindupSeconds + 1e-4f; t += dt) rig.Tick(dt);
             rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null);
             // 据え置き（0.45秒）が明けるまで待ち、そこから先で初めてフェードに入るコマを測る
-            float jump = FirstFadeFrameJump(rig, r => r.BatterClipForTest.Fading, r => r.BatterBoneForTest(HumanBodyBones.RightHand), 0.6f);
+            float jump = FirstFadeFrameJump(rig, r => r.BatterClipForTest.Fading, r => Sig(r.BatterBoneForTest), 0.6f);
             Assert.That(jump, Is.GreaterThanOrEqualTo(0f), "見逃しの据え置き明けのクロスフェードが起きなかった");
             Assert.That(jump, Is.LessThan(MaxFadeStartJumpM), $"フェードに入ったコマで手が {jump:F3}m 跳んだ（止めた姿勢から繋がっていない）");
         }
@@ -2062,22 +2062,34 @@ namespace KokoSim.EditorTests
         /// 入ったコマそのものは測らない: 移る先の姿勢が1コマだけ映る件（#2589）が混ざるため。
         /// 退場側が止めた姿勢なら重み2割ぶんしか動かないが、クリップ0秒の姿勢だと移る先とほぼ同じ形＝ほぼ全量跳ぶ。
         /// </summary>
+        private static Vector3[] Sig(System.Func<HumanBodyBones, Vector3> f)
+            => new[] { f(HumanBodyBones.Head), f(HumanBodyBones.LeftHand), f(HumanBodyBones.RightHand),
+                       f(HumanBodyBones.LeftFoot), f(HumanBodyBones.RightFoot), f(HumanBodyBones.Chest) };
+
+        /// <summary>骨ごとの移動量の最大[m]。</summary>
+        private static float Dist(Vector3[] a, Vector3[] b)
+        {
+            float m = 0f;
+            for (int k = 0; k < a.Length; k++) m = Mathf.Max(m, (a[k] - b[k]).magnitude);
+            return m;
+        }
+
         private static float FirstFadeFrameJump(DuelStageRig rig, System.Func<DuelStageRig, bool> fading,
-            System.Func<DuelStageRig, Vector3> bone, float skipSec)
+            System.Func<DuelStageRig, Vector3[]> bone, float skipSec)
         {
             const float dt = 1f / 60f;
-            Vector3 prev = bone(rig);
+            Vector3[] prev = bone(rig);
             bool wasFading = fading(rig);
             int edge = -1;
-            Vector3 held = prev;
+            Vector3[] held = prev;
             for (int i = 0; i < 900; i++)
             {
                 rig.Tick(dt);
                 bool f = fading(rig);
-                Vector3 cur = bone(rig);
+                Vector3[] cur = bone(rig);
                 if (edge < 0 && f && !wasFading && i * dt >= skipSec) { edge = i; held = prev; }
-                if (edge >= 0 && i > edge && i <= edge + 14) UnityEngine.Debug.Log($"[edge2587] k={i-edge} d={(cur - held).magnitude:F3}");
-                if (edge >= 0 && i == edge + 14) { UnityEngine.Debug.Log($"[edge2587] result={(cur - held).magnitude:F3}"); return (cur - held).magnitude; }
+                if (edge >= 0 && i > edge && i <= edge + 14) UnityEngine.Debug.Log($"[edge2587] k={i-edge} d={Dist(cur, held):F3}");
+                if (edge >= 0 && i == edge + 14) { UnityEngine.Debug.Log($"[edge2587] result={Dist(cur, held):F3}"); return Dist(cur, held); }
                 prev = cur; wasFading = f;
             }
             return -1f;
