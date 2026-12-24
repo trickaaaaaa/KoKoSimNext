@@ -600,7 +600,6 @@ public sealed class MatchProgression
         return true;
     }
 
-    /// <summary>原本から「まだ使える分」を除いた差＝使い切った控え（原本の並びを保つ）。</summary>
     private static IReadOnlyDictionary<TwoWayOp, TwoWayRefusal> TwoWayRefusalsOf(TeamState team)
     {
         var map = new Dictionary<TwoWayOp, TwoWayRefusal>();
@@ -610,6 +609,7 @@ public sealed class MatchProgression
         return map;
     }
 
+    /// <summary>原本から「まだ使える分」を除いた差＝使い切った控え（原本の並びを保つ）。</summary>
     private static IReadOnlyList<Player> Unavailable(IReadOnlyList<Player> roster, IReadOnlyList<Player> available)
     {
         var used = new List<Player>();
@@ -637,8 +637,8 @@ public sealed class MatchProgression
         return -1;
     }
 
-    // ===== 伝令（タイム。設計書09 §3・issue #173）。打席境界の采配窓でプレイヤーが発動する。 =====
-    // 攻守各3回・延長は毎回+1（TeamState 側で管理・延長付与は GameEngine が行う）。乱数を消費しないので帯不変。
+    // ===== 伝令（タイム。設計書09 §3・issue #173）。采配窓（打席の頭と1球ごと）でプレイヤーが発動する。 =====
+    // 攻守各3回・延長は回の頭で各1回に置き直す（TeamState.ResetExtraInningTimeouts を GameEngine が呼ぶ・積み増しではない）。乱数を消費しないので帯不変。
 
     /// <summary>プレイヤー発動の伝令の結果種別（<see cref="CallTimeout"/> の戻り値）。</summary>
     public enum PlayerTimeoutResult

@@ -342,7 +342,6 @@ public static class GameEngine
         };
     }
 
-    /// <summary>観測レコード上の選手識別子。成績集計と同じ SourceId を優先し、無ければ名前。</summary>
     /// <summary>
     /// 打球を処理した野手の守備の内訳（見えない能力・issue #2071）を1球トレースに載せる。入力は見える守備と内訳3つの Lv（差を足した値）、
     /// 途中は内訳が効く量（反応の遅れ秒・走路の倍率・内野の握り替えの倍率）。どれも純関数＝乱数を使わない（観測専用）。
@@ -359,6 +358,7 @@ public static class GameEngine
         rec.Mids.Add("fielder_transfer_factor", a.TransferFactor(fc.InfieldTransferFieldingSlope, fc.InfieldTransferFactorMin));
     }
 
+    /// <summary>観測レコード上の選手識別子。成績集計と同じ SourceId を優先し、無ければ名前。</summary>
     private static string TraceIdOf(Player p)
         => p.SourceId is { } id ? "#" + id.ToString(System.Globalization.CultureInfo.InvariantCulture) : p.Name;
 
@@ -366,11 +366,6 @@ public static class GameEngine
     private static string BaseOccupancy(bool first, bool second, bool third)
         => new string(new[] { first ? '1' : '-', second ? '2' : '-', third ? '3' : '-' });
 
-    /// <summary>
-    /// 打席境界ごとに <see cref="GameStep"/> を1つ yield する進行イテレータ（設計書09 の采配窓の土台）。
-    /// バッチ Play はこれを drain するだけ。yield は乱数を消費しないので、drain 結果は従来 Play と一致する。
-    /// 将来は打席途中（投球単位のサイン・伝令）へ境界を細分化できるよう GameStep を拡張する。
-    /// </summary>
     /// <summary>打順のパワーの平均（表示能力・敵AIの外野後退の相対基準用。issue #976 追補）。乱数不使用。</summary>
     private static double MeanPower(IReadOnlyList<Player> lineup)
     {
@@ -380,6 +375,10 @@ public static class GameEngine
         return (double)sum / lineup.Count;
     }
 
+    /// <summary>
+    /// 打席境界と1球ごとの境界（<see cref="GameStepKind.Pitch"/>・設計書15）で <see cref="GameStep"/> を yield する進行イテレータ（設計書09 の采配窓の土台）。
+    /// バッチ Play はこれを drain するだけ。yield は乱数を消費しないので、drain 結果は従来 Play と一致する。
+    /// </summary>
     public static IEnumerable<GameStep> Steps(GameProgress p)
     {
         var ctx = p.Ctx;
@@ -3297,7 +3296,6 @@ public static class GameEngine
         };
     }
 
-    /// <summary>速報・成績・動揺・伝令窓の更新（結果には影響しない共通後処理）。</summary>
     /// <summary>
     /// 打席の絵の送球へ逸れを載せる（issue #859。<see cref="Match.Timeline.ThrowScatterAssigner"/>）。判定が引いた逸れは
     /// 同じ塁へ向かう送球へ、判定の無い送球は試合の乱数を進めない別の流れ（<see cref="IRandomSource.Fork"/>）から。
@@ -3533,6 +3531,7 @@ public static class GameEngine
         offense.RecordBattedBall(batter, ball, hrDistance);
     }
 
+    /// <summary>速報・成績・動揺・伝令窓の更新（結果には影響しない共通後処理）。</summary>
     private static void FinishPlateAppearance(
         TeamState offense, TeamState defense, Player pitcher, Player batter,
         PlateAppearanceResult result, int runs, int outsThisPa, int pitches,
@@ -3652,12 +3651,6 @@ public static class GameEngine
                or Match.Field.FieldPosition.RightField;
 
     /// <summary>
-    /// 本塁以外（三塁等）で憤死した走者がこの打球にいるか（issue
-    /// outfield-hit-home-safe-and-third-out-throw-missing）。<see cref="BaserunningModel"/> は1プレー1送球
-    /// （<c>outThrowUsed</c>）なので、本塁以外で憤死した走者がいれば実際の送球はそちらへ行っており、
-    /// 本塁への安全な生還は無条件（送球なし）だったということになる。
-    /// </summary>
-    /// <summary>
     /// バックホームを描く相手を走者レッグから選ぶ（設計書12 §3, F2 Slice D＋#7）。
     /// <c>outAtHome</c>＝本塁で憤死した走者、<c>safeAtHome</c>＝生還した走者（複数なら最後に還る走者）。
     /// <para>生還は**判定で得点が記録されたときだけ**数える（issue #780）。2アウトのフライアウトでは塁上の
@@ -3689,6 +3682,12 @@ public static class GameEngine
         return (null, safeAtHome);
     }
 
+    /// <summary>
+    /// 本塁以外（三塁等）で憤死した走者がこの打球にいるか（issue
+    /// outfield-hit-home-safe-and-third-out-throw-missing）。<see cref="BaserunningModel"/> は1プレー1送球
+    /// （<c>outThrowUsed</c>）なので、本塁以外で憤死した走者がいれば実際の送球はそちらへ行っており、
+    /// 本塁への安全な生還は無条件（送球なし）だったということになる。
+    /// </summary>
     private static bool HasOutAtOtherBase(IReadOnlyList<RunnerMove> moves)
     {
         foreach (var m in moves)
@@ -3936,9 +3935,8 @@ public static class GameEngine
 }
 
 /// <summary>
-/// 試合進行の境界。現状は「打席が1つ完了した」単位のみ。設計書09 の采配には打席途中
-/// （カウント間のサイン・伝令）もあるため、<see cref="GameStepKind"/> を将来
-/// 投球単位（Pitch）・伝令（Timeout）へ拡張できるよう Kind を持たせて予約する。
+/// 試合進行の境界。打席が1つ完了した境界（PlateAppearance）と、1球ごとの境界（Pitch・設計書15）を持つ。
+/// 伝令（Timeout）など打席途中の采配窓は、必要になれば <see cref="GameStepKind"/> へ足す。
 /// </summary>
 public enum GameStepKind
 {
