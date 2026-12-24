@@ -2507,6 +2507,10 @@ namespace KokoSim.Unity.Match
             return t == null ? Vector3.zero : t.position;
         }
 
+        /// <summary>テスト用: 打者のクロスフェード退場側が止まっている時刻[s]（フェード中でなければ -1。#2587）。</summary>
+        internal float BatterFadeFromTimeForTest
+            => _batter != null && _batter.FadeRemaining > 0f && _batter.FadeFrom.IsValid() ? (float)_batter.FadeFrom.GetTime() : -1f;
+
         internal float CatcherFadeFromTimeForTest
             => _catcher != null && _catcher.FadeRemaining > 0f && _catcher.FadeFrom.IsValid() ? (float)_catcher.FadeFrom.GetTime() : -1f;
 
@@ -5697,7 +5701,7 @@ namespace KokoSim.Unity.Match
                 // 見逃しのタイミング取り（トップで据え置き）→構え。構えが同じクリップの頭（IdleFromOwnClip=0）の
                 // ときはクリップ内の飛びになるので、ハードカットせず同一クリップ内クロスフェードで戻す
                 // （振り切り→構えの巻き戻しは従来どおりハードカット＝据え置きの後なので許容している）
-                CrossfadeActorTo(a, 0f, CrossfadeSeconds, -1f);
+                CrossfadeActorTo(a, 0f, CrossfadeSeconds, stoppedAt);
                 a.EndAt = a.IdleEndAt;
                 if (a.HoldAtEnd) a.Holding = true;
                 return;
@@ -5709,7 +5713,7 @@ namespace KokoSim.Unity.Match
                 // 捕手は捕球ポーズで据え置いた後にここへ来る＝止めた姿勢と待機（構え）の頭が
                 // 離れているので、ハードカットだと跳ぶ。構え直しもクロスフェードで作る
                 if ((a == _batter && a.IdleClip == _batterOwnIdle) || a == _catcher)
-                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, CrossfadeSeconds, 0f, null, -1f);
+                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, CrossfadeSeconds, 0f, null, stoppedAt);
                 else
                     SetActorClip(a, a.IdleClip, 0f, a.IdleEndAt);   // 一発物（結果分岐）→待機ループへ復帰
                 return;

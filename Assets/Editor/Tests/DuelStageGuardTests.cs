@@ -2040,7 +2040,7 @@ namespace KokoSim.EditorTests
 
         /// <summary>見逃し（トップで据え置き）→構えのクロスフェードも、止めた姿勢から始まること（issue #2587）。</summary>
         [Test]
-        public void Batter_TakeHold_ReturnToStance_DoesNotJumpOnTheFirstFadeFrame()
+        public void Batter_TakeHold_ReturnToStance_FadesOutFromTheHeldPose()
         {
             var rig = Rig;
             var pitch = new DuelPitchFlight(0.05f, 0.2f, 0.05f, 0.6f, 0.5f, 0.05f, 0.2f, 140f);
@@ -2048,20 +2048,21 @@ namespace KokoSim.EditorTests
             const float dt = 1f / 60f;
             for (float t = dt; t < DuelStageRig.WindupSeconds + 1e-4f; t += dt) rig.Tick(dt);
             rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null);
-            // 据え置き（0.45秒）が明けるまで待ち、そこから先で初めてフェードに入るコマを測る
-            float jump = FirstFadeFrameJump(rig, r => r.BatterClipForTest.Fading, r => Sig(r.BatterBoneForTest), 0.6f);
-            Assert.That(jump, Is.GreaterThanOrEqualTo(0f), "見逃しの据え置き明けのクロスフェードが起きなかった");
-            Assert.That(jump, Is.LessThan(MaxFadeStartJumpM), $"フェードに入ったコマで手が {jump:F3}m 跳んだ（止めた姿勢から繋がっていない）");
+            // 据え置き（0.45秒）が明けて構えへ戻るクロスフェードに入るまで進め、退場側の時刻を読む。
+            // 退場側がクリップ0秒の姿勢だと、トップ用の開き戻しの補正まで0秒の姿勢に掛かって上体が余計に回る
+            float exitTime = -1f;
+            for (int i = 0; i < 900 && exitTime < 0f; i++)
+            {
+                rig.Tick(dt);
+                if (i * dt >= 0.6f) exitTime = rig.BatterFadeFromTimeForTest;
+            }
+            Assert.That(exitTime, Is.GreaterThan(0f), "見逃しの据え置き明けのクロスフェードが起きなかった");
+            Assert.That(exitTime, Is.GreaterThan(0.3f), $"退場側がクリップ {exitTime:F3}s（0秒の姿勢）から始まっている");
         }
 
-        /// <summary>止めた姿勢から、フェードに入って3コマ後（重み約2割）までに骨が動いてよい量[m]。</summary>
-        private const float MaxFadeStartJumpM = 0.35f;
+        /// <summary>据え置き明けのフェードに入って3コマ後（重み約2割）までに骨が動いてよい量[m]。壊した実装では0.36。</summary>
+        private const float MaxFadeStartJumpM = 0.15f;
 
-        /// <summary>
-        /// skipSec 以降で初めてフェードに入ったコマの3コマ後の、フェードに入る直前のコマからの骨の移動量[m]（入らなければ -1）。
-        /// 入ったコマそのものは測らない: 移る先の姿勢が1コマだけ映る件（#2589）が混ざるため。
-        /// 退場側が止めた姿勢なら重み2割ぶんしか動かないが、クリップ0秒の姿勢だと移る先とほぼ同じ形＝ほぼ全量跳ぶ。
-        /// </summary>
         private static Vector3[] Sig(System.Func<HumanBodyBones, Vector3> f)
             => new[] { f(HumanBodyBones.Head), f(HumanBodyBones.LeftHand), f(HumanBodyBones.RightHand),
                        f(HumanBodyBones.LeftFoot), f(HumanBodyBones.RightFoot), f(HumanBodyBones.Chest) };
@@ -2074,6 +2075,11 @@ namespace KokoSim.EditorTests
             return m;
         }
 
+        /// <summary>
+        /// skipSec 以降で初めてフェードに入ったコマの3コマ後の、入る直前のコマからの骨の最大移動量[m]（入らなければ -1）。
+        /// 入ったコマそのものは測らない: 移る先の姿勢が1コマだけ映る件（#2589）が混ざるため。
+        /// 退場側が止めた姿勢なら重み2割ぶんしか動かないが、クリップ0秒の姿勢だと移る先の形へほぼ全量跳ぶ。
+        /// </summary>
         private static float FirstFadeFrameJump(DuelStageRig rig, System.Func<DuelStageRig, bool> fading,
             System.Func<DuelStageRig, Vector3[]> bone, float skipSec)
         {
@@ -2088,8 +2094,7 @@ namespace KokoSim.EditorTests
                 bool f = fading(rig);
                 Vector3[] cur = bone(rig);
                 if (edge < 0 && f && !wasFading && i * dt >= skipSec) { edge = i; held = prev; }
-                if (edge >= 0 && i > edge && i <= edge + 14) UnityEngine.Debug.Log($"[edge2587] k={i-edge} d={Dist(cur, held):F3}");
-                if (edge >= 0 && i == edge + 14) { UnityEngine.Debug.Log($"[edge2587] result={Dist(cur, held):F3}"); return Dist(cur, held); }
+                if (edge >= 0 && i == edge + 3) return Dist(cur, held);
                 prev = cur; wasFading = f;
             }
             return -1f;
