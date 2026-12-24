@@ -2068,6 +2068,7 @@ namespace KokoSim.EditorTests
                 rig.Tick(dt);
                 bool f = fading(rig);
                 Vector3 cur = bone(rig);
+                if (f != wasFading || (cur - prev).magnitude > 0.1f) UnityEngine.Debug.Log($"[edge2587] t={i*dt:F3} fading={f} bt={rig.BatterClipForTest.Time:F3} d={(cur - prev).magnitude:F3}");
                 if (f && !wasFading) { UnityEngine.Debug.Log($"[edge2587] t={i*dt:F3} jump={(cur - prev).magnitude:F3}"); if (i * dt >= skipSec) return (cur - prev).magnitude; }
                 prev = cur; wasFading = f;
             }
