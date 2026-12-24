@@ -1899,6 +1899,33 @@ screens:
       - wait: 5
       - shot: 04-scout-contracted
 
+  - id: scout-lv1-recruited-prospects-2484
+    name: "スカウト網Lv1で口説き落とした子が入部予定者一覧で打走守投すべてGにならない（issue #2484）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 1)
+      - advance_to_week: 26
+      - set: {ManagerService.Manager.Fame: 100}
+      - call: ScoutService.Visit(0)
+      - call: ScoutService.Visit(0)
+      - call: ScoutService.Visit(0)
+      - call: ScoutService.Visit(1)
+      - call: ScoutService.Visit(1)
+      - call: ScoutService.Visit(1)
+      - call: EventService.Clear()
+      - advance_to_week: 47
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - read: =ProspectService.Current.Reports.Count
+      - read: =ProspectService.Current.Reports[ProspectService.Current.Reports.Count - 1].Recruited
+      - read: =ProspectService.Current.Reports[ProspectService.Current.Reports.Count - 1].Batting
+      - show: ScoutScreen
+      - wait: 5
+      - click: .seg-tab[4]
+      - wait: 10
+      - shot: 01-prospects-lv1-recruited
+
   - id: scout-status-clears-2584
     name: "スカウト画面: 訪問した文は別の候補を選ぶと消える（issue #2584）"
     steps:
@@ -3676,6 +3703,53 @@ screens:
       - show: HomeDashboard
       - wait: 8
       - shot: 02-week4
+
+  # ── 年度末に払えなくなった年契約が切れ、ホームの通知に出る（issue #2482） ──
+  - id: contract-cut-2482
+    name: "年度末に部費が足りないと、払えない年契約が切れて通知に出る（issue #2482）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - advance_to_week: 45
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("coach_batting", 1)
+      - call: ManagerService.Contracts.SetLevel("coach_pitching", 1)
+      - call: ManagerService.Contracts.SetLevel("coach_defense", 1)
+      - call: ContractRenewalService.Clear()
+      - set: {ManagerService.Manager.Funds: -400}
+      - advance_weeks: 1
+      - call: EventService.Clear()
+      - call: ContractRenewalService.Clear()
+      - show: HomeDashboard
+      - wait: 15
+      - read: =GameClock.Week
+      - read: =ManagerService.Manager.Funds
+      - read: feed-list
+      - shot: 01-home
+      - show: ManagementScreen
+      - wait: 10
+      - shot: 02-management
+
+  # ── センバツの大会名と開幕バナーの年は、実際に開く3月の年（issue #2500）。観るだけのセンバツは開幕週に組み合わせだけ（issue #2501） ──
+  - id: senbatsu-year-2500
+    name: "選外の年のセンバツ: 開幕週（第48週）の大会タブは組み合わせだけ・題名は開催年。翌週に優勝校の知らせ（issue #2500・#2501）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_to_week: 48
+      - call: EventService.Clear()
+      - read: =GameSession.Current.HasSpectatedSenbatsu
+      - read: =GameSession.Current.SenbatsuTitle
+      - read: =GameSession.Current.SenbatsuDay
+      - show: TournamentPreview
+      - wait: 10
+      - shot: 01-opening-week
+      - advance_weeks: 1
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - read: =GameSession.Current.HasSpectatedSenbatsu
+      - read: feed-list
+      - shot: 02-next-week
 
   - id: player-analytics-advance-2580
     name: "選手分析のトップバー「今週を進める」が週を進める（#2580）。押す前後のカレンダーを読む"

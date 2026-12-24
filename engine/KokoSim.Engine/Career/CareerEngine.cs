@@ -309,6 +309,15 @@ public static class CareerEngine
         => RegularIncome(trust, fame, c)
            - AnnualFixedExpense(contractCost, c, RegularIncome(trust, fame, c), skips, fixedCosts);
 
+    /// <summary>
+    /// 年契約の年額の合計が払えるか（issue #2482）。契約するときの判定＝部費＋年度末の収入の見込み
+    /// （<see cref="AnnualFundsNet"/>・大会報奨と一時金は入れない）から、合宿費と契約の年額の合計を引いて0以上か。
+    /// </summary>
+    /// <param name="totalContractCost">その契約を結んだあとの、年契約の年額の合計。</param>
+    public static bool ContractsAffordable(double funds, double trust, double fame, double totalContractCost,
+        CareerCoefficients c, Season.CampSkips skips = default, Season.CampCosts fixedCosts = default)
+        => funds + AnnualFundsNet(trust, fame, totalContractCost, c, skips, fixedCosts) >= 0;
+
     /// <summary>総括のあとの部費の見込み[万円]（総括と同じく0で止める）。信頼度・名声は総括前の値＝見込み。</summary>
     public static double ProjectedFunds(double funds, double trust, double fame, double contractCost, CareerCoefficients c,
         Season.CampSkips skips = default, Season.CampCosts fixedCosts = default)
@@ -322,7 +331,8 @@ public static class CareerEngine
     internal static void ApplyResults(
         Manager m, bool reachedKoshien, bool nationalChampion, int wins, double upsetFameGain, double upsetFameLoss,
         CareerCoefficients c, ContractEffects? contracts = null, int nationalStageWins = 0, double draftFameGain = 0,
-        Season.CampSkips campSkips = default, Season.CampCosts campCosts = default)
+        Season.CampSkips campSkips = default, Season.CampCosts campCosts = default,
+        Func<double, ContractEffects>? fitContracts = null)
     {
         // 指導力成長（采配経験, 設計書04 §1.1）。上限近傍で減衰する漸近成長にする
         // （「気づいたら練れていた」の意図に沿った緩やかなカーブ。線形だと十数年で99へ急上昇し
@@ -361,7 +371,15 @@ public static class CareerEngine
         m.Funds += AnnualDonationIncome(m.Fame, reachedKoshien, nationalChampion, c);
         m.Funds += TournamentPrizeIncome(wins, nationalStageWins, c);   // 大会報奨（issue #1469）
         // 合宿は会話で決まった額（実ゲーム）、決まっていなければ総括の時点の収入から（キャリアシム・issue #2294）。
-        m.Funds -= AnnualFixedExpense(contracts?.AnnualCost ?? c.ScoutCost, c, RegularIncome(m.Trust, m.Fame, c), campSkips, campCosts);
+        var regular = RegularIncome(m.Trust, m.Fame, c);
+        // 年契約の年額が（合宿費を引いた）部費に収まらなければ、払えない契約を切ってから引く（issue #2482）。
+        // 年契約を持たない経路（contracts / fitContracts が null）は何も変わらない。
+        if (contracts != null && fitContracts != null)
+        {
+            var campOnly = AnnualFixedExpense(0, c, regular, campSkips, campCosts);
+            if (m.Funds - campOnly < contracts.AnnualCost) contracts = fitContracts(Math.Max(0, m.Funds - campOnly));
+        }
+        m.Funds -= AnnualFixedExpense(contracts?.AnnualCost ?? c.ScoutCost, c, regular, campSkips, campCosts);
         if (m.Funds < 0) m.Funds = 0;
     }
 

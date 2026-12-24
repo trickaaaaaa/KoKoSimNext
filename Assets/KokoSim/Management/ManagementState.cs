@@ -222,7 +222,7 @@ namespace KokoSim.Unity.Management
                 row.NextEffect = ContractEffectText(next);
                 row.NextCost = next.AnnualCost;
                 // 前払いは無い（年度末の総括でまとめて引かれる）が、年額が今の部費を超える段は押せない（issue #1534）。
-                row.Affordable = ContractAffordable(funds, next.AnnualCost);
+                row.Affordable = ManagerService.CanAffordContractLevel(def.Id, lv + 1);
             }
             return row;
         }
@@ -238,9 +238,6 @@ namespace KokoSim.Unity.Management
                 : r.Name + "を" + cost + "万で買いますか？";
         }
 
-        /// <summary>年契約の段を結べるか＝その段の年額が今の部費を超えないか（issue #1534）。</summary>
-        public static bool ContractAffordable(double funds, double annualCost) => annualCost <= funds;
-
         /// <summary>年契約1段の効果の1行表記。効果ゼロ（未契約・据え置きの段）は「—」。</summary>
         public static string ContractEffectText(ContractTier t)
         {
@@ -253,7 +250,7 @@ namespace KokoSim.Unity.Management
             return parts.Count == 0 ? "—" : string.Join(" ／ ", parts);
         }
 
-        /// <summary>年契約の段を1つ上げる（契約する）。前払いは無いが、年額が今の部費を超える段は結ばない（issue #1534）。</summary>
+        /// <summary>年契約の段を1つ上げる（契約する）。前払いは無いが、契約済みの年額の合計＋合宿費が部費と年度末の収入の見込みで払えない段は結ばない（issue #1534・#2482）。</summary>
         public void Sign(string contractId)
         {
             var def = ManagerService.ContractList.Find(contractId);
@@ -280,7 +277,7 @@ namespace KokoSim.Unity.Management
                 return;
             }
 
-            if (!ContractAffordable(ManagerService.Manager.Funds, def.Tiers[lv + 1].AnnualCost))
+            if (!ManagerService.CanAffordContractLevel(contractId, lv + 1))
             {
                 _status = "部費が足りません（" + def.Name + " は年 " + def.Tiers[lv + 1].AnnualCost.ToString("0") + "万）";
                 _statusWarn = true;
