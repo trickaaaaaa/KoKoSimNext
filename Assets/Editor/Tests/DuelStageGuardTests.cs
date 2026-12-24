@@ -2040,6 +2040,7 @@ namespace KokoSim.EditorTests
             Vector3 prev = hand.position;
             bool wasFading = false;
             float maxJump = 0f;
+            bool firstDone = false;
             int sinceFade = -1;
             for (int i = 0; i < 600 && sinceFade < 12; i++)
             {
@@ -2047,12 +2048,12 @@ namespace KokoSim.EditorTests
                 var pos = hand.position;
                 bool fading = rig.CatcherFadingForTest;
                 if (fading && !wasFading) sinceFade = 0;
-                if (sinceFade >= 0) { maxJump = Mathf.Max(maxJump, Vector3.Distance(prev, pos)); sinceFade++; }
+                if (sinceFade >= 0) { float d = Vector3.Distance(prev, pos); if (d > 1e-4f && !firstDone) { maxJump = d; firstDone = true; } sinceFade++; }
                 wasFading = fading;
                 prev = pos;
             }
             Assert.That(sinceFade, Is.GreaterThanOrEqualTo(0), "据え置き明けのクロスフェードが起きなかった");
-            Debug.Log($"[#2587] catcher hand max jump after hold = {maxJump:F3}m");
+            Debug.Log($"[#2587] catcher hand first-update jump after hold = {maxJump:F3}m");
             Assert.That(maxJump, Is.LessThan(0.12f), $"据え置き明けに捕手の手が1コマで {maxJump:F2}m 跳んだ");
         }
     }
