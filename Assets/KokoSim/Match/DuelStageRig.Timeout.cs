@@ -478,6 +478,12 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
+        /// 打席の途中の球間で始めた場面の後、投手をセット姿勢から始め直す（issue #2597）。
+        /// 場面の前に予約していた振りかぶりへのカットバックは捨てる＝次の球は <see cref="PitcherAwaitsWindup"/> 経由で振りかぶりから描く。
+        /// </summary>
+        public void ResetPitcherToSetAfterTimeoutScene() { if (Available && !_toActive && !_otActive) ResetPitcherToSet(); }
+
+        /// <summary>
         /// 場面を畳んで対決ビューへ戻す（散り終えた・クリックで飛ばした・高速試合モードへ入った）。
         /// 走っていないときに呼んでも何もしない。
         /// </summary>

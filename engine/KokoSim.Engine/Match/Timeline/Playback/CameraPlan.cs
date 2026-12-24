@@ -580,6 +580,17 @@ public static class CameraPlanBuilder
         var curV = new PlaybackVec(cur.Value.X, cur.Value.Y);
         var ahead = PlaybackEvaluator.BallAt(play, leadT + LookaheadSeconds);
         var aheadV = ahead.HasValue ? new PlaybackVec(ahead.Value.X, ahead.Value.Y) : curV;
+        // いまの球（actualT）も必ず枠に入れる（issue #2452）。先の球（leadT〜leadT+Lookahead）だけだと、
+        // 速いゴロでは0.25秒で球が数m進み、いまの球が枠の後ろへはみ出して内野を抜けるところが映らない。
+        var nowB = PlaybackEvaluator.BallAt(play, actualT);
+        if (nowB.HasValue)
+        {
+            var nowV = new PlaybackVec(nowB.Value.X, nowB.Value.Y);
+            return FitBox(
+                new PlaybackVec(Math.Min(nowV.X, Math.Min(curV.X, aheadV.X)), Math.Min(nowV.Y, Math.Min(curV.Y, aheadV.Y))),
+                new PlaybackVec(Math.Max(nowV.X, Math.Max(curV.X, aheadV.X)), Math.Max(nowV.Y, Math.Max(curV.Y, aheadV.Y))),
+                fr);
+        }
         return FitBox(curV, aheadV, fr);
     }
 

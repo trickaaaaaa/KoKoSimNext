@@ -1613,6 +1613,9 @@ namespace KokoSim.Unity.Match
         private void ApplyBatterIdleClip(in DuelCalibration cal)
         {
             if (_batter == null || _swingMissClip == null) return;
+            // バント構え中は待機を Bunt_Loop のまま保つ（issue #2588）。守備ビュー明けの ApplyCalibration から
+            // 来ても通常の構えへ書き換えない＝_batterBunting と IdleClip を食い違わせない
+            if (_batterBunting) return;
             bool own = cal.IdleFromOwnClip >= 0.5f && _batterOwnIdle != null
                 && _batterOwnIdle != _swingMissClip;
             var want = own ? _batterOwnIdle : _swingMissClip;
@@ -1628,6 +1631,8 @@ namespace KokoSim.Unity.Match
 
         /// <summary>いまバント構えの待機（<see cref="_buntLoopClip"/>）を出しているか。</summary>
         private bool _batterBunting;
+        /// <summary>検証用: 打者がバントの構えか（待機の絵までバントかも合わせて見る＝状態と絵の食い違いを拾う。issue #2588）。</summary>
+        public bool BatterBuntingForCapture => _batterBunting && _batter != null && _batter.IdleClip == _buntLoopClip;
 
         /// <summary>
         /// 打者をバント構えへ切り替える/戻す（issue #490）。この球にバント/セーフティバント/スクイズの
@@ -1664,6 +1669,18 @@ namespace KokoSim.Unity.Match
             if (!Available) return;
             _safetySquareCountdown = -1f;   // 構えを指定し直す＝構え直しの予約は捨てる（バントなら直接入る・戻すなら戻す）
             SetBatterBunting(bunting, leadSeconds);
+        }
+
+        /// <summary>
+        /// 打席の頭だけ、バント構えを下ろして通常の構えへ戻す（issue #2588）。
+        /// <see cref="ResetForNewPlateAppearance"/> は投球の頭（OnPitchWindup）でも通り、その直前に
+        /// <see cref="PrepareBatterBunt"/> が済んでいるので、そちらで下ろすとバントの構えが毎回消える＝入口を分ける。
+        /// </summary>
+        public void ResetBatterBuntForPlateAppearanceHead()
+        {
+            if (!Available) return;
+            _safetySquareCountdown = -1f;
+            SetBatterBunting(false);
         }
 
         // セーフティバントの構え直し（issue #1658）: 投げるまでは打つ構えのまま、リリースの直前に構え直す。
@@ -4583,7 +4600,8 @@ namespace KokoSim.Unity.Match
         /// ゾーンの枠を描く場面か。守備ビュー（打球プレーの再生中＝守備カメラ）では投球用の枠を描かない（issue #2328・DrawRattledFx と同じ）。
         /// 次の打席で対決ビューへ戻ればまた出る。見張りは DuelStageGuardTests（issue #2368）。
         /// </summary>
-        internal bool StrikeZoneWanted => _cal.ZoneShow >= 0.5f && _root != null && _camera != null && _fieldPlay == null;
+        internal bool StrikeZoneWanted => _cal.ZoneShow >= 0.5f && _root != null && _camera != null && _fieldPlay == null
+            && _previewFrameH <= 0f;   // 寄り枠＝カメラを組み替えた場面（攻撃伝令・サヨナラ）では描かない（#2590。Backdrop と同じ見分け方）
 
         /// <summary>
         /// ストライクゾーンの枠（と、ごく薄い面）を本塁面 z=0 に重ねる。
