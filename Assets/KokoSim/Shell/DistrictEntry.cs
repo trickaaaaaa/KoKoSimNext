@@ -318,7 +318,8 @@ namespace KokoSim.Unity.Shell
                     continue;
                 }
                 jobs.Add(Job(districtId, () => OtherDistrictSim.RunKnockout(entrants, advance, NationCoeff,
-                    new Xoshiro256Random(seed), TournamentEntry.Schedule, title, NewResolver(rosters, yearIndex, spring))));
+                    new Xoshiro256Random(seed), TournamentEntry.Schedule, title, NewResolver(rosters, yearIndex, spring),
+                    DistrictKind(spring))));
             }
             return jobs;
         }
