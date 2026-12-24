@@ -124,6 +124,17 @@ public static class AutumnFlowEngine
             year, prefResults, regionResults, jinguField, jinguChampion, jinguChampionRegion, senbatsu);
     }
 
+    /// <summary>21世紀枠の線を決める校数＝県の全校（地区予選から出た学校を含む）。自県・他県・ヘッドレスの3経路が
+    /// 同じ数え方になるよう、ここだけで数える（issue #2546）。<paramref name="managerSchoolId"/> は自校が
+    /// <c>nation</c> の外にいる実ゲーム用＝自県のときだけ指定し、<c>nation</c> 側の同IDを除いて自校を1校として足す。</summary>
+    public static int CenturyEntrantCount(Nation nation, int prefectureId, int? managerSchoolId = null)
+    {
+        var n = 0;
+        foreach (var s in nation.InPrefecture(prefectureId))
+            if (managerSchoolId is null || s.Id != managerSchoolId.Value) n++;
+        return managerSchoolId is null ? n : n + 1;
+    }
+
     /// <summary>21世紀枠の候補。順位は県大会の順位、線を決める校数は県の全校（地区予選から出た学校を含む・issue #2546）。</summary>
     internal static List<CenturyCandidate> CenturyCandidatesOf(
         IReadOnlyDictionary<int, PrefTournamentResult> prefResults, Nation nation, PrefectureTable prefTable)
@@ -131,7 +142,7 @@ public static class AutumnFlowEngine
             .SelectMany(kv =>
             {
                 var region = prefTable.ById(kv.Key)?.Region ?? "";
-                var entrantCount = nation.InPrefecture(kv.Key).Count();
+                var entrantCount = CenturyEntrantCount(nation, kv.Key);
                 return kv.Value.FinalPlacement.Select((s, i) => new CenturyCandidate(s, i + 1, entrantCount, region));
             })
             .ToList();
