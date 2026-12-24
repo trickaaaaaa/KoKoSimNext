@@ -998,8 +998,34 @@ namespace KokoSim.EditorTests
         public void LeftHandedFielder_RunClips_AreMirrorOfRightHanded()
         {
             var rig = Rig;
-            var play = RunThroughPlay(3.8, 4.98);
+            // 左翼手が右へ（+x）走り、球は後ろ（本塁側）を転がる＝球を横に見ながら走る場面
             var lf = KokoSim.Engine.Match.Field.FieldPosition.LeftField;
+            var tl = new KokoSim.Engine.Match.Timeline.PlayTimeline
+            {
+                Ball = new List<KokoSim.Engine.Match.Timeline.BallSegment>
+                {
+                    new KokoSim.Engine.Match.Timeline.BallSegment
+                    {
+                        Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Roll, T0 = 0.85, T1 = 4.0,
+                        From = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 0),
+                        To = new KokoSim.Engine.Match.Timeline.TimelinePoint(-14, 110),
+                    },
+                },
+                Moves = new List<KokoSim.Engine.Match.Timeline.FielderMove>
+                {
+                    new KokoSim.Engine.Match.Timeline.FielderMove
+                    {
+                        Role = lf, T0 = 1.0, T1 = 4.0, To = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 80),
+                        Task = KokoSim.Engine.Match.Timeline.FielderTask.FieldBall,
+                    },
+                },
+                FielderStarts = new Dictionary<KokoSim.Engine.Match.Field.FieldPosition, KokoSim.Engine.Match.Timeline.TimelinePoint>
+                {
+                    [lf] = new KokoSim.Engine.Match.Timeline.TimelinePoint(-28, 80),
+                },
+                Result = "テスト", Duration = 8.0, ResolvedAt = 8.0,
+            };
+            var play = KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(tl);
             const float step = 1f / 60f;
             System.Func<bool, System.Collections.Generic.List<string>> run = left =>
             {
