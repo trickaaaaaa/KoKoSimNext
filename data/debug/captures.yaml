@@ -2986,3 +2986,23 @@ captures:
     attempts: 1
     shots: [release+0.4]
     video: {from: release-0.6, to: end, fps: 15}
+
+  # ── 内野を抜けるゴロで、守備ビューに切り替わった瞬間からいまの球が見える（issue #2452）。左・中・右の3方向 ──
+  - id: infield-through-lf-2452
+    name: "内野を抜けて左翼へ転がる安打の頭（issue #2452）"
+    scenario: of-grounder-runner-lf-lab
+    manager: home
+    view: rig
+    shots: [start+0.03, start+0.2, start+0.5, start+1.0]
+  - id: infield-through-cf-2452
+    name: "内野を抜けて中堅へ転がる安打の頭（issue #2452）"
+    scenario: of-grounder-runner-cf-lab
+    manager: home
+    view: rig
+    shots: [start+0.03, start+0.2, start+0.5, start+1.0]
+  - id: infield-through-rf-2452
+    name: "内野を抜けて右翼へ転がる安打の頭（issue #2452）"
+    scenario: of-grounder-runner-rf-lab
+    manager: home
+    view: rig
+    shots: [start+0.03, start+0.2, start+0.5, start+1.0]
