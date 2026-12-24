@@ -1043,14 +1043,13 @@ namespace KokoSim.EditorTests
             };
             var right = run(false);
             var lefty = run(true);
-            System.Func<string, string> swap = n =>
-                n.Replace("_L90", "_@").Replace("_R90", "_L90").Replace("_@", "_R90")
-                 .Replace("Shuffle_L", "Shuffle_@").Replace("Shuffle_R", "Shuffle_L").Replace("Shuffle_@", "Shuffle_R")
-                 .Replace("_To_Left", "_To_@").Replace("_To_Right", "_To_Left").Replace("_To_@", "_To_Right");
+            // 名前の _L / _R（L90・R90・Walk_L・Shuffle_L など）を入れ替える
+            System.Func<string, string> swap = n => System.Text.RegularExpressions.Regex.Replace(
+                n, "_([LR])(?=90|_|$)", m => m.Groups[1].Value == "L" ? "_R" : "_L");
             int sided = 0;
             for (int i = 0; i < right.Count; i++)
             {
-                if (right[i].Contains("L90") || right[i].Contains("R90") || right[i].Contains("Shuffle")) sided++;
+                if (right[i].Contains("L90") || right[i].Contains("R90") || right[i].Contains("Shuffle") || right[i].Contains("Walk_")) sided++;
             }
             Assert.That(sided, Is.GreaterThan(0), "前提: 球を見る／横へ動く収録が流れる場面");
             for (int i = 0; i < right.Count; i++)
