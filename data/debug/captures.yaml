@@ -277,6 +277,23 @@ captures:
     video: {from: catch-0.8, to: release+0.9, fps: 30}
     overrides: {DuelTuning.ThrowClosedWindupOffForCapture: false}
 
+  # ── 左投げの野手の走り（issue #2591）。守備9人を全員左投げにして、左翼ゴロの走りを右投げと見比べる。
+  # FielderGaitDiag＝足の運びの向きと進行方向の角度差（右投げと同じ小ささなら鏡写し） ──
+  - id: lefty-run-2591-right
+    name: "左翼ゴロの走り・右投げ（issue #2591 の見比べ）"
+    scenario: of-grounder-runner-lf-lab
+    manager: home
+    video: {from: start, to: catch, fps: 30}
+    probes: [FielderGaitDiag]
+
+  - id: lefty-run-2591-left
+    name: "左翼ゴロの走り・全員左投げ（issue #2591・足の運びが進行方向に合うか）"
+    scenario: of-grounder-runner-lf-lab
+    manager: home
+    video: {from: start, to: catch, fps: 30}
+    probes: [FielderGaitDiag]
+    overrides: {MatchLiveController.FieldersLeftForceForCapture: true}
+
   - id: throw-slip-1552
     name: "左翼ゴロの送球で足が滑らない（issue #1552・捕球〜リリースの水平移動と足の滑りの実測）"
     scenario: of-grounder-runner-lf-lab

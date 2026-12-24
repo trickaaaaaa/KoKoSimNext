@@ -987,6 +987,119 @@ namespace KokoSim.EditorTests
                 $"送球クリップを流している間（{e.TFire:F2}〜{e.TRelease:F2}s）に engine の位置が {moved:F2}m 動く＝体が滑る");
         }
 
+        // ---- 左投げの野手の走り（issue #2591） ----
+
+        /// <summary>
+        /// 同じ移動を右投げ・左投げで流すと、走りの収録の左右が入れ替わる（鏡写しになる）こと。
+        /// 左投げは鏡映親ノードの下に居るので、収録を右投げと同じ名前で引くと、球を見る側・足の運びの向きが
+        /// 世界で裏返る（進行方向から最大約46°ずれて斜めに滑り、顔が球と反対を向いた）。
+        /// </summary>
+        [Test]
+        public void LeftHandedFielder_RunClips_AreMirrorOfRightHanded()
+        {
+            var rig = Rig;
+            // 左翼手が右へ（+x）走り、球は後ろ（本塁側）を転がる＝球を横に見ながら走る場面
+            var lf = KokoSim.Engine.Match.Field.FieldPosition.LeftField;
+            var tl = new KokoSim.Engine.Match.Timeline.PlayTimeline
+            {
+                Ball = new List<KokoSim.Engine.Match.Timeline.BallSegment>
+                {
+                    new KokoSim.Engine.Match.Timeline.BallSegment
+                    {
+                        Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Roll, T0 = 0.85, T1 = 4.0,
+                        From = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 0),
+                        To = new KokoSim.Engine.Match.Timeline.TimelinePoint(-14, 110),
+                    },
+                },
+                Moves = new List<KokoSim.Engine.Match.Timeline.FielderMove>
+                {
+                    new KokoSim.Engine.Match.Timeline.FielderMove
+                    {
+                        Role = lf, T0 = 1.0, T1 = 4.0, To = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 80),
+                        Task = KokoSim.Engine.Match.Timeline.FielderTask.FieldBall,
+                    },
+                },
+                FielderStarts = new Dictionary<KokoSim.Engine.Match.Field.FieldPosition, KokoSim.Engine.Match.Timeline.TimelinePoint>
+                {
+                    [lf] = new KokoSim.Engine.Match.Timeline.TimelinePoint(-28, 80),
+                },
+                Result = "テスト", Duration = 8.0, ResolvedAt = 8.0,
+            };
+            var play = KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(tl);
+            const float step = 1f / 60f;
+            System.Func<bool, System.Collections.Generic.List<string>> run = left =>
+            {
+                rig.SetFielderHandedness(left ? new[] { lf } : null);
+                rig.BeginFieldPlay(play, 0f);
+                var clips = new System.Collections.Generic.List<string>();
+                for (float t = 0f; t < 3.5f; t += step)
+                {
+                    rig.SetFieldTime(t);
+                    rig.Tick(step);
+                    clips.Add(rig.FielderClipForTest(lf) ?? "");
+                }
+                rig.EndFieldPlay();
+                return clips;
+            };
+            // 足の運びの向き（世界）と進行方向の角度差。右投げは設計どおり小さく、左投げも**同じ値**（鏡写し）になる。
+            // MoveDirDeg に鏡映の符号を掛け忘れると、左投げだけ MoveDirDeg の約2倍ずれる（issue #2591: 最大46°）
+            System.Func<bool, System.Collections.Generic.List<float>> gait = left =>
+            {
+                rig.SetFielderHandedness(left ? new[] { lf } : null);
+                rig.BeginFieldPlay(play, 0f);
+                var errs = new System.Collections.Generic.List<float>();
+                for (float t = 0f; t < 3.5f; t += step)
+                {
+                    rig.SetFieldTime(t);
+                    rig.Tick(step);
+                    errs.Add(rig.FielderGaitErrForTest(lf));
+                }
+                rig.EndFieldPlay();
+                return errs;
+            };
+            var gr = gait(false);
+            var gl = gait(true);
+            int settled = 0, bad = 0;
+            var badAt = new System.Text.StringBuilder();
+            for (int i = 0; i < gr.Count; i++)
+            {
+                // 曲がり始めは向きが回転の速さ制限で追う途中＋左右の表で段が違う＝比べない。右投げが進行方向に合った（5°未満）
+                // コマで、左投げも合っていること（鏡映の符号を掛け忘れると左投げだけ MoveDirDeg の約2倍ずれる＝走っている間ずっと）
+                if (gr[i] < 0f || gr[i] >= 5f) continue;
+                settled++;
+                if (gl[i] >= 0f && gl[i] < 5f) continue;
+                bad++;
+                if (badAt.Length < 200) badAt.Append($" t={i * step:F2}s:{gl[i]:F0}°");
+            }
+            Assert.That(settled, Is.GreaterThan(30), "前提: 右投げが進行方向に合って走るコマが十分ある");
+            // 段の切り替わりの1〜2コマは外れてよい。符号の掛け忘れなら大半のコマが外れる
+            Assert.That(bad, Is.LessThanOrEqualTo(settled / 10),
+                $"左投げの足の運びが進行方向からずれている（{bad}/{settled}コマ）:{badAt}");
+
+            var right = run(false);
+            var lefty = run(true);
+            // 名前の _L / _R（L90・R90・Walk_L・Shuffle_L など）の側。速さで選ぶ段は左右の表で速さが違う
+            // （Run_L90 4.36 / Run_R90 3.72 m/s）ので、段まで同じとは限らない＝**側だけ**を比べる
+            System.Func<string, string> sideOf = n =>
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(n, "_([LR])(?=90|_|$)");
+                return m.Success ? m.Groups[1].Value : "";
+            };
+            int sided = 0;
+            for (int i = 0; i < right.Count; i++)
+            {
+                if (right[i].Contains("L90") || right[i].Contains("R90") || right[i].Contains("Shuffle") || right[i].Contains("Walk_")) sided++;
+            }
+            Assert.That(sided, Is.GreaterThan(0), "前提: 球を見る／横へ動く収録が流れる場面");
+            for (int i = 0; i < right.Count; i++)
+            {
+                string r = sideOf(right[i]);
+                if (r == "") continue;
+                Assert.That(sideOf(lefty[i]), Is.EqualTo(r == "L" ? "R" : "L"),
+                    $"t={i * step:F2}s 左投げの収録の側が右投げの鏡写しでない（右={right[i]}・左={lefty[i]}）");
+            }
+        }
+
         // ---- 動いたまま捕るゴロの滑りと、捕った瞬間の球の跳び（issue #2243） ----
 
         /// <summary>

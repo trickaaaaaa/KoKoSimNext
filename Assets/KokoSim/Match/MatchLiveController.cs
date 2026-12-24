@@ -180,6 +180,9 @@ namespace KokoSim.Unity.Match
         /// <summary>撮影専用（issue #1178）: 対決ビューの投手を左投手として立たせる。既定 false＝従来と完全一致。</summary>
         public static bool PitcherLeftForceForCapture;
 
+        /// <summary>撮影専用（issue #2591）: 守備の9人を全員左投げとして立たせる（左投げの走りの前後比較用）。既定 false＝従来と完全一致。</summary>
+        public static bool FieldersLeftForceForCapture;
+
         /// <summary>撮影専用（issue #1827）: 投手の帯の登板順を上書きする（2桁の「10番手」など継投後の見た目の確認用）。既定 null＝従来と完全一致。</summary>
         public static int? ReliefOrderForCapture;
 
@@ -5324,7 +5327,7 @@ namespace KokoSim.Unity.Match
             var defense = snap.OffenseIsTop ? snap.Home : snap.Away;
             var left = new System.Collections.Generic.List<KokoSim.Engine.Match.Field.FieldPosition>();
             foreach (var slot in defense.Lineup)
-                if (slot.Throws == Handedness.Left) left.Add(slot.Position);
+                if (slot.Throws == Handedness.Left || FieldersLeftForceForCapture) left.Add(slot.Position);
             _duelRig.SetFielderHandedness(left);
         }
 
