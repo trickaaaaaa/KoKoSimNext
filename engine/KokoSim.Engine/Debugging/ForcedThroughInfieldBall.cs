@@ -86,7 +86,9 @@ public static class ForcedSlowHandleGrounder
                     var play = FieldingResolver.ResolveDetailed(
                         ball, field, aero, BatterAttributes.LeagueAverage, fielders, probe, new Xoshiro256Random(1));
                     if (play.ThroughInfield || play.FielderRole != FieldPosition.SecondBase) continue;
-                    if (play.Result is not (BattedBallResult.Out or BattedBallResult.Single)) continue;
+                    // 逸れ幅の大きい悪送球は回収に間に合わず失策になる＝探す側も Error を受ける（issue #2592）
+                    if (play.Result is not (BattedBallResult.Out or BattedBallResult.Single)
+                        && !(kind == ForcedOutcome.WildThrowFirstGrounder && play.Result == BattedBallResult.Error)) continue;
                     if (play.ThrowArriveSeconds is not > 0.0 || play.UnassistedPutout) continue;
                     // 逸れた送球を一塁手が拾い直してアウト（issue #1735）になる打球だけ
                     if (kind == ForcedOutcome.RecoveredWildThrowGrounder

@@ -277,7 +277,8 @@ public static class ForcedOutcomes
             ErrorBaseProb = 0.0, ErrorMinProb = 0.0, ErrorMaxProb = 1.0,
             ThrowErrorBaseProb = 50.0,
             IrregularBounceProb = 0.0,
-            WildThrowScatterSigmaM = 25.0,
+            WildThrowScatterSigmaM = 12.0,
+            RecoveryReactionSeconds = 30.0,   // 拾い直しは必ず間に合わない（逸れ幅の乱数に依らず失策にする）
         };
 
     /// <summary>盗塁企図そのものを起こす種別か（走者一塁・二塁空きが前提）。</summary>
