@@ -111,10 +111,12 @@ namespace KokoSim.Unity.Tournament
 
         private static void AppendContenders(StringBuilder sb, List<TournamentPreviewState.ContenderRow> rows, string heading)
         {
-            // シード欄の見出しはシード制の大会だけ「シード」。リーグ戦の欄は「戦力評価N位」なので「評価」
-            var seedHead = rows.Count > 0 && rows[0].SeedLabel != null && !rows[0].SeedLabel.Contains("シード") ? "評価" : "シード";
+            // シード欄の見出しはシード制の大会だけ「シード」。リーグ戦の欄は「戦力評価N位」なので「評価」。
+            // 全校が抽選の大会（甲子園など）は欄ごと出さない（issue #2549）。
+            var hasSeedCol = rows.Exists(r => !string.IsNullOrEmpty(r.SeedLabel));
+            var seedHead = rows.Exists(r => r.SeedLabel != null && r.SeedLabel.Contains("シード")) || !hasSeedCol ? "シード" : "評価";
             sb.Append("<section id=\"contenders\">\n<h2>").Append(Esc(heading)).Append("</h2>\n<table class=\"grid\">\n<thead><tr>")
-              .Append("<th>印</th><th class=\"l\">校名</th><th>総合</th><th class=\"l\">").Append(seedHead).Append("</th>")
+              .Append("<th>印</th><th class=\"l\">校名</th><th>総合</th>").Append(hasSeedCol ? "<th class=\"l\">" + seedHead + "</th>" : "")
               .Append("<th class=\"n\">打力</th><th class=\"n\">投手</th><th class=\"n\">守備</th><th class=\"l\">寸評</th></tr></thead>\n<tbody>\n");
             foreach (var c in rows)
             {
@@ -122,7 +124,7 @@ namespace KokoSim.Unity.Tournament
                   .Append("<small>").Append(Esc(c.MarkLabel)).Append("</small></td>")
                   .Append("<td class=\"l sn\">").Append(Esc(TournamentPreviewState.SchoolWithPrefecture(c.Name, c.PrefectureName))).Append("</td>")
                   .Append("<td>").Append(Rank(c.TierLetter)).Append("</td>")
-                  .Append("<td class=\"l sub\">").Append(Esc(c.SeedLabel)).Append("</td>")
+                  .Append(hasSeedCol ? "<td class=\"l sub\">" + Esc(c.SeedLabel) + "</td>" : "")
                   .Append(Num(c.Batting)).Append(Num(c.Pitching)).Append(Num(c.Defense))
                   .Append("<td class=\"l blurb\">").Append(Esc(c.Blurb)).Append("</td></tr>\n");
             }

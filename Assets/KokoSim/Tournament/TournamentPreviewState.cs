@@ -160,6 +160,7 @@ namespace KokoSim.Unity.Tournament
                 statPeriodLabel: ScopeLabel(statScope),
                 springRanks: SpringRanksOf(d.Kind));
 
+            var regionalSeeds = RegionalSeedLabelsOf(d);   // 地区大会は1位校のシード校だけ（issue #2549）
             var v = new View
             {
                 Title = preview.Title, Meta = preview.Meta, Lead = preview.Lead,
@@ -198,7 +199,9 @@ namespace KokoSim.Unity.Tournament
                     Name = c.Name,
                     PrefectureName = PrefOf(c.SchoolId),
                     TierLetter = c.Tier.ToString(),
-                    SeedLabel = TournamentPreviewBuilder.SeedLabel(c.Mark, c.Seed, stage),
+                    SeedLabel = regionalSeeds != null
+                        ? (regionalSeeds.TryGetValue(c.SchoolId, out var rs) ? rs : "")
+                        : TournamentPreviewBuilder.SeedLabel(c.Seed, d.Field.Count, stage),
                     Blurb = history + c.Blurb,
                     Batting = c.Rating.Batting,
                     Pitching = c.Rating.Pitching,
@@ -229,6 +232,23 @@ namespace KokoSim.Unity.Tournament
         /// <summary>注目選手の所属の書き方。県名があれば「明石翔商高校（兵庫県）」、無ければ校名だけ（issue #2302）。</summary>
         internal static string SchoolWithPrefecture(string school, string prefecture)
             => string.IsNullOrEmpty(prefecture) ? school : school + "（" + prefecture + "）";
+
+        /// <summary>
+        /// 地区大会（秋・春）のシード欄（校ID→「第Nシード」。載らない校は欄なし）。地区大会以外は null（従来の <see cref="TournamentPreviewBuilder.SeedLabel"/>）。
+        /// 抽選と同じ決まり（県大会の順位・地区の draw:）から、1位校のシードがある地区の1位校だけに付ける（issue #2549）。
+        /// </summary>
+        private static IReadOnlyDictionary<int, string> RegionalSeedLabelsOf(KokoSim.Unity.Shell.TournamentDisplay d)
+        {
+            if (d.Kind is not (TK.Regional or TK.SpringRegional)) return null;
+            var prefId = KokoSim.Unity.Shell.NationService.PrefectureId;
+            var fmt = d.Kind == TK.Regional
+                ? KokoSim.Unity.Shell.RegionalFormatProvider.ForRegion(PrefectureNames.RegionOf(prefId))
+                : KokoSim.Unity.Shell.RegionalFormatProvider.SpringFormatFor(prefId);   // 春の東京は関東大会（issue #1819）
+            if (fmt == null) return new Dictionary<int, string>();
+            var calendarYear = KokoSim.Unity.Shell.SeasonClock.SeasonBaseYear + (KokoSim.Unity.Shell.GameClock.YearIndex - 1);
+            var plan = RegionalDrawPlan.FromFieldOrder(fmt.Draw, d.Field, fmt.HostFor(calendarYear));
+            return TournamentPreviewBuilder.RegionalSeedLabels(plan, d.Field);
+        }
 
         /// <summary>夏の県大会だけ、シードの根拠になる春の順位を渡す（抽選と同じ序列にする・issue #1816）。</summary>
         private static IReadOnlyDictionary<int, int> SpringRanksOf(TK kind)
@@ -265,6 +285,11 @@ namespace KokoSim.Unity.Tournament
                 statsForSchool: id => BookFor(id, blurbScope),
                 springRanks: SpringRanksOf(d.Kind));
 
+            var regionalSeeds = RegionalSeedLabelsOf(d);
+            var seedLabel = regionalSeeds != null
+                ? (regionalSeeds.TryGetValue(school.Id, out var rs) ? rs : "")
+                : excerpt.SeedLabel;
+
             // 通算戦績（issue #84）は寸評の頭に付け足す（展望の Contenders 行と同じ扱い）。
             var history = KoshienHistoryText(session.Records.For(school.Id));
 
@@ -277,7 +302,7 @@ namespace KokoSim.Unity.Tournament
                 SchoolId = school.Id,
                 SchoolName = excerpt.SchoolName,
                 TierLetter = excerpt.Tier.ToString(),
-                Tag = "総合 " + excerpt.Tier + " ／ " + excerpt.SeedLabel,
+                Tag = "総合 " + excerpt.Tier + (string.IsNullOrEmpty(seedLabel) ? "" : " ／ " + seedLabel),
                 Sub = history + excerpt.TeamBlurb,
                 StatsCaption = GamesCaption(book, scope),
                 IsCentury = IsCentury(d.Kind, school.Id),
