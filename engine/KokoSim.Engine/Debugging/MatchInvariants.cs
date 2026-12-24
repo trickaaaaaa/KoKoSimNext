@@ -151,7 +151,7 @@ public static class MatchInvariants
             if (pitching.Count == 0) return;
             var outs = pitching.Sum(p => p.Outs);
             var cap = 3 * oppHalves;
-            if (outs > cap + (partialEnd ? 3 : 0))
+            if (outs > cap)
                 v.Add(new("pitching-outs-over", $"{side}投手のアウト合計={outs} / 相手の攻撃{oppHalves}回（上限{cap}）"));
             if (!partialEnd && outs != cap)
                 v.Add(new("pitching-outs-mismatch", $"{side}投手のアウト合計={outs} / 相手の攻撃{oppHalves}回（期待{cap}）"));
