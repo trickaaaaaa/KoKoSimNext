@@ -2489,6 +2489,9 @@ namespace KokoSim.Unity.Match
             => _batter == null ? (-1f, false, false)
                 : (_batter.Time, _batter.Clip == _swingMissClip, _batter.FadeRemaining > 0f);
 
+        /// <summary>テスト用: 捕手が据え置き明けのクロスフェード中か（issue #2587）。</summary>
+        internal bool CatcherFadingForTest => _catcher != null && _catcher.FadeRemaining > 0f;
+
         internal float BatterLoadRatioForCapture
             => _batter == null ? float.NaN : _batter.Speed / Mathf.Max(0.1f, _cal.LoadSpeed);
 
@@ -5411,11 +5414,12 @@ namespace KokoSim.Unity.Match
         /// <param name="fromOverride">退場させるクリップを今のクリップの代わりに指定する（頭から回す。issue #2243＝守備ビューへ
         /// 切り替わった直後で、まだ走りの段が付いていない野手を走りから捕球へ移す）。null＝今のクリップ。</param>
         private static void CrossfadeActorToClip(Actor a, AnimationClip clip, float seekTo, float endAt,
-            float seconds, float fromSpeed = 0f, AnimationClip fromOverride = null)
+            float seconds, float fromSpeed = 0f, AnimationClip fromOverride = null, float fromTimeAt = -1f)
         {
             if (a == null || clip == null || a.Go == null || !a.Graph.IsValid()) return;
             var fromClip = fromOverride != null ? fromOverride : a.Clip;
-            float fromTime = fromOverride != null || fromClip == null ? 0f : Mathf.Clamp(a.Time, 0f, fromClip.length - 0.001f);
+            float exitAt = fromTimeAt >= 0f ? fromTimeAt : a.Time;   // 据え置き明けは止めた姿勢の時刻を呼び元が渡す（#2587）
+            float fromTime = fromOverride != null || fromClip == null ? 0f : Mathf.Clamp(exitAt, 0f, fromClip.length - 0.001f);
             SetActorClip(a, clip, seekTo, endAt);
             if (seconds <= 0f || fromClip == null || fromClip == clip) return;
 
@@ -5447,10 +5451,10 @@ namespace KokoSim.Unity.Match
             a.FadeFrom.Play();
         }
 
-        private static void CrossfadeActorTo(Actor a, float clipTime, float seconds)
+        private static void CrossfadeActorTo(Actor a, float clipTime, float seconds, float fromTimeAt = -1f)
         {
             if (a == null || a.Go == null || !a.Graph.IsValid() || a.Clip == null) return;
-            float fromTime = Mathf.Clamp(a.Time, 0f, a.Clip.length - 0.001f);
+            float fromTime = Mathf.Clamp(fromTimeAt >= 0f ? fromTimeAt : a.Time, 0f, a.Clip.length - 0.001f);
             var fromClip = a.Clip;   // 同一クリップ内の飛びなので家系は変わらないが、SyncBatterYaw向けに揃えておく
             SeekActor(a, clipTime);          // 退場側は未接続のまま＝Seek中の評価に混ざらない
             if (seconds <= 0f) return;
@@ -5665,6 +5669,7 @@ namespace KokoSim.Unity.Match
             if (a == _batter) _batTrailSwing = false;
             bool wasTakeLoad = a == _batter && _batterTakeLoad;
             if (a == _batter) { _batterTakeLoad = false; _batterTakeLoadReturning = wasTakeLoad; _batterPreLoaded = false; }
+            float stoppedAt = a.Time;   // 止めた姿勢の時刻。クロスフェードの退場側に使う（#2587）
             a.Time = 0f;
             a.EndAt = a.DefaultEndAt;   // 投手は購入クリップ6.00sの尻尾を毎回切り落とす（既定0=末尾まで）
             a.Speed = 1f;               // 一発物の速度指定は持ち越さない（待機は常に収録の速さ）
@@ -5674,7 +5679,7 @@ namespace KokoSim.Unity.Match
                 // 見逃しのタイミング取り（トップで据え置き）→構え。構えが同じクリップの頭（IdleFromOwnClip=0）の
                 // ときはクリップ内の飛びになるので、ハードカットせず同一クリップ内クロスフェードで戻す
                 // （振り切り→構えの巻き戻しは従来どおりハードカット＝据え置きの後なので許容している）
-                CrossfadeActorTo(a, 0f, CrossfadeSeconds);
+                CrossfadeActorTo(a, 0f, CrossfadeSeconds, stoppedAt);
                 a.EndAt = a.IdleEndAt;
                 if (a.HoldAtEnd) a.Holding = true;
                 return;
@@ -5686,7 +5691,7 @@ namespace KokoSim.Unity.Match
                 // 捕手は捕球ポーズで据え置いた後にここへ来る＝止めた姿勢と待機（構え）の頭が
                 // 離れているので、ハードカットだと跳ぶ。構え直しもクロスフェードで作る
                 if ((a == _batter && a.IdleClip == _batterOwnIdle) || a == _catcher)
-                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, CrossfadeSeconds);
+                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, CrossfadeSeconds, 0f, null, stoppedAt);
                 else
                     SetActorClip(a, a.IdleClip, 0f, a.IdleEndAt);   // 一発物（結果分岐）→待機ループへ復帰
                 return;

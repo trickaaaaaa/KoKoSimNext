@@ -2021,5 +2021,39 @@ namespace KokoSim.EditorTests
             Rig.ResetForNewPlateAppearance();   // 投球の頭は同じ入口を通る＝バント構えを下ろさない
             Assert.AreEqual(DuelStageRig.BatterBuntLoopClipName, BatterIdleName());
         }
+
+        /// <summary>
+        /// 捕手が捕って据え置いた後に構えへ戻るクロスフェードは、止めた姿勢から始まること（issue #2587）。
+        /// 退場側を「クリップ0秒の姿勢」から作ると、据え置き明けの最初の更新で骨が1コマで跳ぶ。
+        /// </summary>
+        [Test]
+        public void Catcher_ReturnToStance_StartsFromHeldPose_NoJump()
+        {
+            var rig = Rig;
+            var pitch = new DuelPitchFlight(0.05f, 0.2f, 0.05f, 0.6f, 0.5f, 0.05f, 0.2f, 140f);
+            rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null);
+            var animator = rig.ActorAnimatorForCapture(2);
+            Assert.That(animator, Is.Not.Null);
+            var hand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            Assert.That(hand, Is.Not.Null);
+            const float dt = 1f / 60f;
+            Vector3 prev = hand.position;
+            bool wasFading = false;
+            float maxJump = 0f;
+            int sinceFade = -1;
+            for (int i = 0; i < 600 && sinceFade < 12; i++)
+            {
+                rig.Tick(dt);
+                var pos = hand.position;
+                bool fading = rig.CatcherFadingForTest;
+                if (fading && !wasFading) sinceFade = 0;
+                if (sinceFade >= 0) { maxJump = Mathf.Max(maxJump, Vector3.Distance(prev, pos)); sinceFade++; }
+                wasFading = fading;
+                prev = pos;
+            }
+            Assert.That(sinceFade, Is.GreaterThanOrEqualTo(0), "据え置き明けのクロスフェードが起きなかった");
+            Debug.Log($"[#2587] catcher hand max jump after hold = {maxJump:F3}m");
+            Assert.That(maxJump, Is.LessThan(0.12f), $"据え置き明けに捕手の手が1コマで {maxJump:F2}m 跳んだ");
+        }
     }
 }
