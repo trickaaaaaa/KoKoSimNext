@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using KokoSim.Engine.Players;
 
 namespace KokoSim.Engine.Season;
 
@@ -23,6 +24,13 @@ public enum TrainingField
 /// <summary>練習メニュー → 分野の対応。分野判定はこのクラスにしか置かない（写像の単一ソース）。</summary>
 public static class TrainingFields
 {
+    /// <summary>
+    /// その週にこの選手が練習できるか（引退・学年別カレンダー・怪我。設計書03 §3.5・issue #2530）。
+    /// 成長イベントの分野判定と、練習の適用（<c>DevelopmentModel</c> の怪我見送り）が同じ前提になるよう、ここに1つだけ置く。
+    /// </summary>
+    public static bool CanTrainThisWeek(DevelopingPlayer p, SeasonCalendar calendar, int week)
+        => !p.IsRetired && calendar.CanTrain(p.Grade, week) && p.Injury == InjurySeverity.None;
+
     /// <summary>
     /// メニューの分野。休養は分野を持たないので <c>null</c>。
     /// メニューを追加したらここにも足すこと（<c>TrainingEquipmentTests</c> が取りこぼしを検出する）。

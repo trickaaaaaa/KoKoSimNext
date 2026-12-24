@@ -71,11 +71,11 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// その週に練習時間が1分以上入っている分野（issue #1204）。成長イベント（覚醒・大覚醒・伸びしろアップ・新球種）は
-        /// この分野でしか起きない。練習できない週（引退・オフ期間）は空＝起きない。<see cref="Apply"/> と同じ解決を通す。
+        /// この分野でしか起きない。練習できない週（引退・オフ期間・怪我中）は空＝起きない（issue #2530）。<see cref="Apply"/> と同じ解決を通す。
         /// </summary>
         public static IReadOnlyCollection<TrainingField> TrainedFields(DevelopingPlayer p, int week)
         {
-            if (p.IsRetired || !Calendar.CanTrain(p.Grade, week)) return System.Array.Empty<TrainingField>();
+            if (!TrainingFields.CanTrainThisWeek(p, Calendar, week)) return System.Array.Empty<TrainingField>();
             return TrainingFields.Trained(Resolve(p));
         }
 

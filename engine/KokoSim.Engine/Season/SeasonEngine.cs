@@ -236,7 +236,7 @@ public static class SeasonEngine
                 // 選手成長イベント（設計書03 §5.5: 覚醒/開眼/スランプ/伸び悩み/イップス）。独立ストリーム。
                 var growthRng = rng.Fork(0x6707_0000UL ^ (ulong)(year * 100 + week));
                 var growthNotices = GrowthEventModel.Week(active, growthRng, ctx.Growth, p =>
-                    ctx.Calendar.CanTrain(p.Grade, week)
+                    TrainingFields.CanTrainThisWeek(p, ctx.Calendar, week)
                         ? TrainingFields.Trained(TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, budget))
                         : System.Array.Empty<TrainingField>(),
                     p => ctx.Calendar.CanTrain(p.Grade, week)
