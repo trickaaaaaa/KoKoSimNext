@@ -1858,6 +1858,7 @@ namespace KokoSim.EditorTests
             var anim = rig.PitcherAnimator;
             Assert.That(anim, Is.Not.Null, "投手が組めていない");
             rig.ResetForNewPlateAppearance();   // OnPitchWindup が先頭でやる仕切り直しを済ませ、セット姿勢を確定させてから測る
+            for (int i = 0; i < 60; i++) rig.Tick(1f / 60f);   // 仕切り直しのクロスフェードを明かし、純粋なセット姿勢にする
             var hand = anim.GetBoneTransform(HumanBodyBones.RightHand);
             var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
             Vector3 handBefore = hand.position - hips.position, hipsBefore = hips.position;
