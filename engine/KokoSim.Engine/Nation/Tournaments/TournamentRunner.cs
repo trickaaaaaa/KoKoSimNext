@@ -61,7 +61,7 @@ public sealed record TournamentSchedule
     public int SpringOpenMonth { get; init; } = 4;
     /// <summary>春季県大会の実開幕日（第2週＝4月15〜21日に収まる日）。</summary>
     public int SpringOpenDay { get; init; } = 16;
-    /// <summary>春季地区大会の実開幕月（表示専用。春季県大会の後始末から即座連鎖するため週アンカーとは無関係）。</summary>
+    /// <summary>春季地区大会の実開幕月（この月日が入る暦週に開幕する・<see cref="Season.TournamentDate.OpeningWeek"/>）。</summary>
     public int SpringRegionalOpenMonth { get; init; } = 5;
     /// <summary>春季地区大会の実開幕日。</summary>
     public int SpringRegionalOpenDay { get; init; } = 17;
@@ -80,17 +80,15 @@ public sealed record TournamentSchedule
     /// <summary>夏の甲子園の実開幕日。</summary>
     public int KoshienOpenDay { get; init; } = 6;
 
-    /// <summary>秋季地区大会の実開幕月（表示専用。前段の秋季県大会の後始末から即座連鎖するため
-    /// 週アンカーとは無関係、設計書05 §1.5b）。</summary>
+    /// <summary>秋季地区大会の実開幕月（この月日が入る暦週に開幕する・設計書05 §1.5b）。</summary>
     public int RegionalOpenMonth { get; init; } = 10;
     /// <summary>秋季地区大会の実開幕日。</summary>
     public int RegionalOpenDay { get; init; } = 18;
-    /// <summary>明治神宮大会の実開幕月（表示専用）。</summary>
+    /// <summary>明治神宮大会の実開幕月（この月日が入る暦週に開幕する）。</summary>
     public int JinguOpenMonth { get; init; } = 11;
     /// <summary>明治神宮大会の実開幕日。</summary>
     public int JinguOpenDay { get; init; } = 15;
-    /// <summary>春のセンバツ本戦の実開幕月（表示専用。選考発表週から即座連鎖するため
-    /// 週アンカーとは無関係、設計書05 §1.5b）。</summary>
+    /// <summary>春のセンバツ本戦の実開幕月（この月日が入る暦週に開幕する・設計書05 §1.5b）。</summary>
     public int SenbatsuOpenMonth { get; init; } = 3;
     /// <summary>春のセンバツ本戦の実開幕日。</summary>
     public int SenbatsuOpenDay { get; init; } = 19;

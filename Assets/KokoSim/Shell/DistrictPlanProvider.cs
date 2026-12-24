@@ -14,10 +14,9 @@ namespace KokoSim.Unity.Shell
     /// （<see cref="SchoolNameVocabProvider"/> / <see cref="TeamColorProvider"/> と同型）。
     /// IO は Shell 層に隔離（不変条件#3）。決定論なので初回のみ読み込み静的キャッシュする。
     ///
-    /// 地区予選を持つ県（秋か春のどちらか。<c>districts:</c> を持つ県＝神奈川・兵庫・愛知・北海道のほか春だけ持つ埼玉・京都など）が表に載る。
-    /// それ以外の県は載らない。ただし東京だけは別経路（<see cref="SummerRegions.SplitDistrictNames"/>）で
-    /// 常に2地区を持つ＝夏の甲子園予選だけ都内が東東京/西東京に完全分割されるため（design-05 §1.1）。
-    /// 東京を pref-formats 側に混ぜない理由は同メソッドのXMLコメントを参照（秋季大会は分割されない）。
+    /// 地区予選を持つ県（秋か春のどちらか。<c>districts:</c> を持つ県＝東京・神奈川・兵庫・愛知・北海道のほか春だけ持つ埼玉・京都など）が表に載る。
+    /// それ以外の県は載らない。東京は秋季・春季にも東西2地区の予選を持つ（tokyo.yaml・issue #1819）。
+    /// 夏の甲子園予選の都内の東東京/西東京の分割は <see cref="SummerRegions.SplitDistrictNames"/> が持つ（design-05 §1.1）。
     /// 北海道は逆に秋季側（10支部・<c>data/pref-formats/hokkaido.yaml</c>）が正で、夏の南北はそこから
     /// 導出される（<see cref="SummerRegions.RegionFor"/>）ので、ここでは他の地区あり県と同じ経路（<see cref="Plan"/>）で拾う。
     /// </summary>
@@ -97,7 +96,7 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>その県の地区数（0＝地区なし・1＝地区が1つだけの県＝新規開始画面に地区欄を出さない）。東京だけ SummerRegions 側の2択を優先する。
         /// 新規開始画面の地区選択欄向け＝秋季大会の地区予選判定には <see cref="AutumnDistrictsOf"/>、春季には
-        /// <see cref="SpringDistrictsOf"/> を使うこと（東京はここで2を返すが、秋季は分割されない＝地区予選を開いてはいけない）。</summary>
+        /// <see cref="SpringDistrictsOf"/> を使うこと（東京はここで夏の2択を返す。秋季・春季の地区数は pref-formats 側の値）。</summary>
         public static int DistrictsOf(int prefectureId)
         {
             var summerSplit = SummerRegions.NewGameSplitNames(prefectureId).Count;

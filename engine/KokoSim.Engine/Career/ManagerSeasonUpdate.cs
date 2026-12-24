@@ -18,7 +18,7 @@ public static class ManagerSeasonUpdate
     /// 必ず Fork した独立ストリームを渡すこと（不変条件#2 決定論・設計書04 §1.1b）。戻り値は発火した節目イベント。
     /// </summary>
     /// <param name="reachedKoshien">このシーズンに甲子園（夏＝県予選優勝）へ到達したか。</param>
-    /// <param name="nationalChampion">このシーズンに全国優勝したか（甲子園本戦が実プレイ接続するまでは false）。</param>
+    /// <param name="nationalChampion">このシーズンに全国優勝したか（夏の甲子園で優勝した年は true）。</param>
     /// <param name="wins">このシーズンの公式戦勝数。</param>
     /// <param name="upsetFameGain">金星の名声上昇（issue #170・0以上）。未算出時は 0（順当扱い＝二重計上なし）。</param>
     /// <param name="upsetFameLoss">取りこぼしの名声低下（issue #170/#868・0以下）。上昇と別枠で引く。</param>

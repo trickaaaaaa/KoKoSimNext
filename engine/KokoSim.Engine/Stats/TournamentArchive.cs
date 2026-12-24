@@ -5,8 +5,7 @@ namespace KokoSim.Engine.Stats;
 /// <summary>
 /// 大会別成績の枠（issue #77 決定 2026-07-21・設計書05 §1.5）。
 /// 夏は県予選と甲子園を別枠、秋は県/地区/神宮を1枠に合算、春はセンバツ独立。
-/// 現状の大会フローは夏(県)=SummerPref・秋(県)=Autumn のみ流れる。SummerKoshien/Senbatsu の
-/// タクソノミは前方互換で用意し、甲子園進出・センバツ・秋多段（tournament Phase 3）で populate する。
+/// 4枠（SummerPref・SummerKoshien・Autumn・Senbatsu）とも埋まる（春季大会だけ焼かない・OPEN-QUESTIONS Q66）。
 /// </summary>
 public enum TournamentSlot
 {
@@ -59,7 +58,7 @@ public sealed class TournamentArchive
         => _slots.TryGetValue(key, out var m) && m.TryGetValue(sourceId, out var a) ? a : null;
 
     // 1学年の中で新しい順（春のセンバツ → 秋 → 夏の甲子園 → 夏の県）。LastUniformNumber の探索順。
-    // センバツは1月で4月の進級より前に開かれるので、進級前の学年のまま記録される＝同学年では最も新しい。
+    // センバツは3月（開幕は3月19日）で4月の進級より前に開かれるので、進級前の学年のまま記録される＝同学年では最も新しい。
     private static readonly TournamentSlot[] SlotsNewestFirst =
     {
         TournamentSlot.Senbatsu, TournamentSlot.Autumn,

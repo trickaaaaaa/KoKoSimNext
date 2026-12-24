@@ -138,7 +138,7 @@ public static class RegionalDraw
                 if (!strict.SamePref) break;
             }
         }
-        throw new System.InvalidOperationException("到達しない（level 3 は必ず置ける）");
+        throw new System.InvalidOperationException("到達しない（最後の level 6 は必ず置ける）");
     }
 
     /// <summary>決まりの段。<see cref="ChampionLimit"/> は1位校どうしが初戦で当たってよい組数の上限。</summary>
