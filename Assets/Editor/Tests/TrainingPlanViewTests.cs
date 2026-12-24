@@ -180,6 +180,37 @@ namespace KokoSim.EditorTests
             Assert.AreEqual("テンプレ1", state.BuildView().ActiveTemplate);
         }
 
+        /// <summary>issue #2636: 3つ保存→1つ消す→保存しても名前が重ならず、それぞれ自分の配分が当たり、消すと1つだけ消える。</summary>
+        [Test]
+        public void Templates_DeleteOneThenSave_KeepsNamesUniqueAndOwnPlans()
+        {
+            var state = OpenFirst();
+            state.SetPreset(0, TrainingPreset.Custom);
+            for (var i = 0; i < 3; i++)
+            {
+                state.AdjustMinutes(0, TrainingMenu.Batting, i == 0 ? 0 : -1);
+                state.AdjustMinutes(0, TrainingMenu.Bunt, i == 0 ? 0 : +1);
+                state.SaveTemplate();
+            }
+            state.RemoveTemplate("テンプレ1");
+            state.AdjustMinutes(0, TrainingMenu.Batting, -1);
+            state.AdjustMinutes(0, TrainingMenu.Bunt, +1);
+            state.SaveTemplate();
+
+            var names = state.BuildView().Templates;
+            Assert.AreEqual(3, names.Count);
+            CollectionAssert.AllItemsAreUnique(names);
+
+            foreach (var t in TrainingTemplateService.All)
+            {
+                state.ApplyTemplate(0, t.Name);
+                Assert.AreEqual(t.Name, state.BuildView().ActiveTemplate, t.Name + " を選ぶと自分の配分が当たる");
+            }
+
+            state.RemoveTemplate(names[0]);
+            Assert.AreEqual(2, state.BuildView().Templates.Count, "削除は1つだけ");
+        }
+
         /// <summary>素振り（issue #2044）は打撃系の最後＝ゴロ打撃の直後に並ぶ。主効果（スイングスピード）は見えない能力なので名前を出さない。</summary>
         [Test]
         public void SwingPractice_FollowsGroundBallHitting_WithoutNamingItsHiddenEffect()
