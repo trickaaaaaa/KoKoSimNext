@@ -110,7 +110,7 @@ namespace KokoSim.Unity.Debugging
 
                 Validate();
                 if (_errors.Count == 0) ApplyOverrides();
-                if (_errors.Count > 0) { Finish(t0); yield break; }
+                if (_errors.Count > 0) { RestoreOverrides(); Finish(t0); yield break; }  // 一部だけ当たった切り替えも戻す（#2634）
 
                 _jsonl = new StreamWriter(Path.Combine(_dir, "probes.jsonl"));
                 try
