@@ -77,6 +77,13 @@ public sealed record EnemyAiCoefficients
     public int DefensiveSubInningEarlier { get; init; } = 1;   // 守備固めを早める（守り勝つ）
     // 機動力野球: 代走を早めに使う
     public int SmallBallPinchRunInningEarlier { get; init; } = 1;
+    // 全員野球（issue #2478・設計書11 §3）: 代打・代走・継投を小刻みに動かす（型なしの約1.5倍が目標・オーナー決定 2026-12-23）。
+    // 回を早めるのが主（どのティアでも機会がほぼ同じ割合で増える）。上限・上積みを大きく緩めると、強豪だけ2〜3倍に増える。
+    public int TotalBaseballPinchHitInningEarlier { get; init; } = 2;
+    public int TotalBaseballPinchHitCeilingRelax { get; init; } = 1;
+    public int TotalBaseballPinchHitImprovementRelax { get; init; } = 1;
+    public int TotalBaseballPinchRunInningEarlier { get; init; } = 1;
+    public int TotalBaseballPinchRunSpeedCeilingRelax { get; init; } = 1;
     // 豪腕依存: マウンドへ行かず任せがち（守備伝令を絞る）
     public double AceDependentDefenseTimeoutKeepProb { get; init; } = 0.45;
 
@@ -168,6 +175,10 @@ public sealed record EnemyAiCoefficients
     public int AceDependentReliefTierPenalty { get; init; } = 2;
     /// <summary>③校風・守り勝つ: 高度継投の実効ティアをこの段だけ上げる（厚め・早め）。</summary>
     public int DefensiveMindedReliefTierBonus { get; init; } = 1;
+    /// <summary>③校風・全員野球: 疲労の基本トリガー（目安＋余裕の球数）よりこの球数だけ早く、次の投手へつなぐ（小刻みな継投・issue #2478）。0＝型なしと同じ。</summary>
+    public double TotalBaseballReliefPitchesEarlier { get; init; } = 55.0;
+    /// <summary>③校風・全員野球: 早めの継投を始める回（この回以降）。序盤から替えると、球数がかさむ下位の学校だけ目安（1試合2回）を超える。</summary>
+    public int TotalBaseballReliefFromInning { get; init; } = 6;
 
     // === ⑥b 相手校の代打・代走 baseline（issue #1046） ===
     // StandardTacticsBrain 素の交代条件は「現実の高校野球より控えめ」で、強豪校だと候補が一人も出ない
