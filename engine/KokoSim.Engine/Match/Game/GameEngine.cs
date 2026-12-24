@@ -628,6 +628,8 @@ public static class GameEngine
         // issue #1601 ②: 守備側がエラーした後、その回の間だけ失策の起きやすさが結束 U で動く。
         // 半イニング内で使い切り（次の半イニングはまた false から）＝「その回の終わりまで」。
         var hadErrorThisHalf = false;
+        // 失策の種類が増えても漏れないよう、打席の頭で守備側の失策数が増えていたら立てる（issue #2514）。
+        var errorsSeenThisHalf = defense.Errors;
         // 自責点（規則 9.16・issue #1934）: 失策と捕逸が無かった回を並べて数え直す。失点は責任投手へ今までどおり付け、
         // 自責点はこの台帳だけが足す（台帳は読むだけ＝試合の進行・乱数に触れない）。
         var ledger = new EarnedRunLedger(defense.IsSamePerson, pitcher => defense.ChargeRuns(pitcher, 0, -1));
@@ -830,6 +832,8 @@ public static class GameEngine
             // issue #1601 ②: この回で守備側が既にエラーをしていたら、結束 U（AI校も U0 で効く）に応じた
             // 倍率を失策の基準確率へ掛ける。恒等（mult=1.0）なら ApplyErrorStreak が同一参照を返すので、
             // エラーが出ていない大多数の打席は従来と1ビットも変わらない。
+            if (defense.Errors > errorsSeenThisHalf) hadErrorThisHalf = true;
+            errorsSeenThisHalf = defense.Errors;
             if (hadErrorThisHalf)
             {
                 var errorStreakMult = Cohesion.ErrorStreakMultiplier(defense.CohesionValue(ctx.Cohesion), ctx.Cohesion);

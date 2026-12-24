@@ -259,6 +259,18 @@ public sealed class CohesionTests
         Assert.Equal(c.TotalPitches, d.TotalPitches);
     }
 
+    [Fact]
+    public void LowCohesionDefense_ChangesGames_AndNeutralIsUnchanged()
+    {
+        // issue #2514: 回の中で失策が出たあと、U が低い守備では失策の基準確率が上がる（U=50 は恒等）。
+        // 失策の種類（送りバント・バックホームの悪送球）を問わず立つ。ここでは U=50 が不変・低Uで試合が動くことを固定する。
+        int[] Run(double delta) => Enumerable.Range(0, 60)
+            .Select(i => GameEngine.Play(TeamOf("A"), TeamOf("H", delta), new GameContext(), new Xoshiro256Random(100UL + (ulong)i)))
+            .Select(r => r.HomeErrors * 10000 + r.TotalPitches).ToArray();
+        Assert.Equal(Run(0), Run(0));
+        Assert.NotEqual(Run(0), Run(-100));
+    }
+
     // ===== 保存 =====
 
     [Fact]
