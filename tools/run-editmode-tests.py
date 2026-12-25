@@ -74,7 +74,7 @@ def poll(m, iid, job, deadline, log=lambda s: print(s, flush=True), sleep=time.s
 
 
 def hide_home(text):
-    """結果は公開の issue にも載るので、手元のフォルダの名前を出さない。"""
+    """結果は公開の issue にも載るので、手元のフォルダの名前を出さない。文を切り詰める前に掛ける。"""
     return text.replace(os.path.expanduser("~"), "~")
 
 
@@ -87,7 +87,7 @@ def summarize(data):
     for t in rows:
         cls = (t.get("fullName") or "").split("(")[0].rsplit(".", 1)[0].replace(PREFIX, "")
         by_class[cls] = by_class.get(cls, 0.0) + float(t.get("durationSeconds") or 0)
-    failed = [{"name": (t.get("fullName") or "").replace(PREFIX, ""), "message": hide_home((t.get("message") or "").strip()[:600])}
+    failed = [{"name": (t.get("fullName") or "").replace(PREFIX, ""), "message": hide_home((t.get("message") or "").strip())[:600]}
               for t in rows if (t.get("state") or "").startswith("Failed")]
     return {
         "total": s.get("total", 0), "passed": s.get("passed", 0), "failed": s.get("failed", 0),
