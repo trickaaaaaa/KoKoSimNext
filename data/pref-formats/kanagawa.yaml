@@ -24,6 +24,7 @@ stages:
 spring:                       # 春季地区予選（issue #1819・オーナー判断 2026-12-13）。地区は秋と同じ割り方
   exempt_autumn_top: 0          # 前年秋の県大会の上位何校が予選免除で春季県大会から出るか
   # 春も地区のブロックのリーグ戦（秋と同じ形・2026年）。前年秋の上位の予選免除なし
+# Balance の試合の記録だけが使う。実ゲームの球場は RegionalStadiumTier（Stadium.AutumnFinals）が決める（StadiumPlanFinalMatchesRegionalStadiumTierTests が一致を固定）
 stadiums:
   final: kanagawa_autumn_final
   early: [municipal_small_01, municipal_small_02]

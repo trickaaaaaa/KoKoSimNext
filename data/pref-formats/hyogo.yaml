@@ -25,6 +25,7 @@ spring:                       # 春季地区予選（issue #1819・オーナー�
   advance_total: 34           # 春季県大会へ進む合計（地区ごとは予選に出る学校数で按分）
   exempt_autumn_top: 3          # 前年秋の県大会の上位何校が予選免除で春季県大会から出るか
   # 春は5地区のブロック代表34校＋前年秋の3位まで（予選免除）＝37校（2025年）
+# Balance の試合の記録だけが使う。実ゲームの球場は RegionalStadiumTier（Stadium.AutumnFinals）が決める（StadiumPlanFinalMatchesRegionalStadiumTierTests が一致を固定）
 stadiums:
   final: hyogo_autumn_final
   early: [municipal_small_01, municipal_small_02]
