@@ -84,6 +84,7 @@ public sealed class GrounderAdvanceRaceTests
             transferSecondsOverride: C.AdvanceRelayTransferSeconds);
         Assert.NotEqual(legacy.ReleaseAtSeconds, overridden.ReleaseAtSeconds);
         var shift = overridden.ReleaseAtSeconds - legacy.ReleaseAtSeconds;
+        Assert.Equal(C.AdvanceRelayTransferSeconds - C.OutfieldTransferSeconds, shift, 9);   // ずれの量＝渡した秒 − 既定の秒
         Assert.Equal(shift, overridden.ArriveAtSeconds - legacy.ArriveAtSeconds, 9);   // 飛ぶ時間は変わらない＝到達も同じだけ動く
     }
 
