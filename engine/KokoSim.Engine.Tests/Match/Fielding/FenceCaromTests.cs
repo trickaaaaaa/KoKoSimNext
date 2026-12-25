@@ -138,10 +138,18 @@ public sealed class FenceCaromTests
             new Vector3D(0, 0, 40), dir, speedMps: 30.0, startSeconds: 2.5, fenceDistanceM: 110.0, C);
         var k = ExtraBaseResolver.ComputeFenceCarom(roll, C)!.Value;
 
+        // 反射の向き: 入射方向 d をフェンス弧の法線 n（当たった点の外向き）で d − 2(d·n)n に折り返した向き。
+        var hr = Math.Sqrt(k.HitPoint.X * k.HitPoint.X + k.HitPoint.Z * k.HitPoint.Z);
+        var nx = k.HitPoint.X / hr;
+        var nz = k.HitPoint.Z / hr;
+        var dn = dir.X * nx + dir.Z * nz;
+        Assert.True(dn > 0.0 && dn < 0.999, "前提: 斜めに当たっていない（法線と同じ向きだと反射の向きが検査にならない）");
+        Assert.Equal(dir.X - 2.0 * dn * nx, k.Direction.X, 6);
+        Assert.Equal(dir.Z - 2.0 * dn * nz, k.Direction.Z, 6);
+
         // 反射後は必ず内向き（本塁方向の成分が正）。
-        var r = Math.Sqrt(k.HitPoint.X * k.HitPoint.X + k.HitPoint.Z * k.HitPoint.Z);
-        var inwardX = -k.HitPoint.X / r;
-        var inwardZ = -k.HitPoint.Z / r;
+        var inwardX = -nx;
+        var inwardZ = -nz;
         Assert.True(k.Direction.X * inwardX + k.Direction.Z * inwardZ > 0.0, "跳ね返りが外を向いている");
         // 単位ベクトルであること。
         Assert.Equal(1.0, Math.Sqrt(k.Direction.X * k.Direction.X + k.Direction.Z * k.Direction.Z), 6);
@@ -203,11 +211,12 @@ public sealed class FenceCaromTests
     }
 
     /// <summary>
-    /// 跳ね返りの絵が「球が野手を通り過ぎる」形になっていない＝回収の瞬間に球と表示上の回収点が一致する。
-    /// あわせて球の区間が時間で連続していること（当たる瞬間で区切って繋いでいる）を見る。
+    /// 跳ね返りの球の区間が時間と位置で連続していること（当たる瞬間で区切って繋いでいる）と、
+    /// 最後の転がりの終端がフェンスより内野側へ戻っていることを見る。回収した野手の位置との一致は見ていない
+    /// （再生データから回収点を引く口が無い）。
     /// </summary>
     [Fact]
-    public void CaromSegments_AreContinuous_AndEndWhereTheBallIsRetrieved()
+    public void CaromSegments_AreContinuous_AndEndOnTheInfieldSide()
     {
         var checkedPlays = 0;
         foreach (var e in Plays())

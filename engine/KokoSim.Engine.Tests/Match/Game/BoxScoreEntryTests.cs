@@ -145,7 +145,7 @@ public sealed class BoxScoreEntryTests
     }
 
     [Fact]
-    public void 同じ選手が2回位置を替えたら_3つ並ぶ_元の位置へ戻れば4つ目も足す()
+    public void 同じ選手が2回位置を替えたら_3つ並ぶ()
     {
         var s = new TeamState(MakeTeam());
         DefendOnePa(s);

@@ -289,10 +289,13 @@ public sealed class MatchLiveSnapshotTests
         var after = prog.Snapshot();
         var slot = after.Home.Lineup.FirstOrDefault(s => s.Name == PinchHitterName);
         Assert.NotNull(slot);
-        Assert.False(string.IsNullOrEmpty(slot!.ReplacedName)); // 退いた選手名が載っている
-        // 元の打順に元選手はもういない。
-        Assert.DoesNotContain(before.Home.Lineup.Select(s => s.Name),
-            n => n == PinchHitterName); // 代打前には居なかった
+        // 代打前に同じ打順スロットにいた選手が、退いた選手名として載っている。
+        var slotIndex = after.Home.Lineup.ToList().IndexOf(slot!);
+        var replaced = before.Home.Lineup[slotIndex].Name;
+        Assert.NotEqual(PinchHitterName, replaced); // 代打前には居なかった
+        Assert.Equal(replaced, slot.ReplacedName);
+        // 退いた選手は打順に残っていない。
+        Assert.DoesNotContain(after.Home.Lineup, s => s.Name == replaced);
     }
 
     // 設計書16 §4-2 LineScorePanel の観測データ。完走後のラインスコアがボックススコアと一致すること

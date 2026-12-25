@@ -135,7 +135,7 @@ public sealed class TwoWayDhTests
     }
 
     [Fact]
-    public void AfterLeavingBothRoles_DhMayPitch_AndFielderMayRelieve()
+    public void AfterLeavingBothRoles_FielderMayRelieve()
     {
         var ph = At(FieldPosition.LeftField, "代打");
         var reliever = Reserve("二番手");

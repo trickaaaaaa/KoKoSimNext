@@ -96,7 +96,7 @@ public sealed class TimeoutLogTests
     }
 
     [Fact]
-    public void Log_DoesNotChangeTheGameResultDigest()
+    public void SameScript_ProducesTheSameTimeoutLogAndDigest()
     {
         var a = Play(new ScriptedTimeoutBrain(defenseOn: 3, offenseOn: 2));
         var b = Play(new ScriptedTimeoutBrain(defenseOn: 3, offenseOn: 2));

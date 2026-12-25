@@ -552,5 +552,7 @@ public sealed class MatchProgressionTests
         {
             Assert.False(prog.PendingForcedPitcherChange);
         }
+        // 自動で継投される（待ちを出さずに投手を替えている）。球数制限1球なので必ず替わる。
+        Assert.NotEmpty(prog.PitchingChanges);
     }
 }
