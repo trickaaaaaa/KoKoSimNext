@@ -50,7 +50,8 @@ public sealed class SwingAndScrimmagePracticeTests
     [Fact]
     public void ScrimmageBatting_HasNoVisibleAbilityEffect()
     {
-        // 緩急への強さ(#2047)・変化球対応(#2048)・積極性(#2046) はまだ存在しない＝今は効果なしの枠。
+        // シート打撃の経験は隠し能力（積極性(#2046)など・MatchGrowthModel.ApplyBattingExperience）に入る。
+        // 見える能力の主効果・副効果は持たない。
         var eff = TrainingMenus.Effects(TrainingMenu.ScrimmageBatting);
         Assert.Null(eff.Main);
         Assert.Empty(eff.Subs);
