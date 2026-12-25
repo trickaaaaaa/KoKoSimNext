@@ -1564,7 +1564,7 @@ captures:
     manager: home
     view: panel
     attempts: 1
-    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(0), ApplySubstitutionForCapture, CloseSubstitutionForCapture, wait(1), OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(LeftField), shot, ApplySubstitutionForCapture, CloseSubstitutionForCapture, wait(1), OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(LeftField), shot, ApplySubstitutionForCapture, shot, CancelSubstitutionForCapture]
+    window_calls: [OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(0), shot, ApplySubstitutionForCapture, shot, CloseSubstitutionForCapture, wait(1), OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(LeftField), shot, ApplySubstitutionForCapture, CloseSubstitutionForCapture, wait(1), OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(LeftField), shot, CancelSubstitutionForCapture]
 
   # 11-ui＝代打（9番＝投手兼DH）の控えを選んだ姿：本人はDHを退くだけで投手は続ける
   - id: two-way-pinch-hit-2361
