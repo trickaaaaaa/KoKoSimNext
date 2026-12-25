@@ -728,7 +728,7 @@
   scene: ground          # ノベル画面の背景になる場所（issue #1516・表示専用）
   weight: 1.0
   cooldown_weeks: 12
-  text: "主力が練習をサボっているらしい。"
+  text: "部員が練習をサボっているらしい。"
   variants:
     - lines:
         - who: team_manager

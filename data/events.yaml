@@ -3299,7 +3299,7 @@ events:
     scene: ground
     weight: 1.0
     cooldown_weeks: 12
-    text: "主力が練習をサボっているらしい。"
+    text: "部員が練習をサボっているらしい。"
     variants:
       - hint: scold   # 素直: ガツンと言えば響くタイプ（issue #1599・オーナー決定2026-11-25の見せ方(b)）
         lines:
