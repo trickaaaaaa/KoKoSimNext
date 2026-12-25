@@ -610,8 +610,15 @@ namespace KokoSim.Unity.Analytics
         /// <summary>球種別の表に付ける幅（モックの列幅）と、値の下に棒を付ける列（割合の4列）。</summary>
         private static readonly Dictionary<string, int> PitchColumnWidth = new Dictionary<string, int>
         {
-            ["F1"] = 36, ["F2"] = 58, ["F3"] = 44, ["F4"] = 44, ["F5"] = 52, ["F6"] = 50, ["F7"] = 50, ["F8"] = 60,
-            ["F9"] = 58, ["F10"] = 60, ["F11"] = 38, ["F12"] = 42, ["F13"] = 40, ["F14"] = 44,
+            ["F1"] = 36, ["F2"] = 54, ["F3"] = 44, ["F4"] = 44, ["F5"] = 52, ["F6"] = 50, ["F7"] = 50, ["F8"] = 76,
+            ["F9"] = 52, ["F10"] = 66, ["F11"] = 44, ["F12"] = 48, ["F13"] = 46, ["F14"] = 48,
+        };
+        /// <summary>球種別の列見出しの折り方（14px のまま1行では入らないので2行に折る・issue #2837）。無い列は1行。</summary>
+        private static readonly Dictionary<string, string> PitchColumnHead = new Dictionary<string, string>
+        {
+            ["F1"] = "投球\n数", ["F2"] = "使用\n率", ["F3"] = "平均\n球速", ["F4"] = "最高\n球速", ["F5"] = "平均\n回転数",
+            ["F6"] = "平均\n縦変化", ["F7"] = "平均\n横変化", ["F8"] = "ストライク\n率", ["F9"] = "空振り\n率", ["F10"] = "コンタクト\n率",
+            ["F11"] = "被打\n率", ["F12"] = "被長打\n率", ["F14"] = "奪三振\n率",
         };
         private static readonly HashSet<string> PitchColumnBars = new HashSet<string> { "F2", "F8", "F9", "F10" };
 
@@ -642,7 +649,7 @@ namespace KokoSim.Unity.Analytics
                 var cols = PlayerAnalyticsState.PitchTypeColumns;
                 for (var i = 0; i < cols.Length; i++)
                 {
-                    var h = Cell(Catalog[cols[i]].Name, "pa-th", i == cols.Length - 1 ? "pa-cell-last" : null);
+                    var h = Cell(PitchColumnHead.TryGetValue(cols[i], out var headText) ? headText : Catalog[cols[i]].Name, "pa-th", i == cols.Length - 1 ? "pa-cell-last" : null);
                     h.style.width = PitchColumnWidth[cols[i]];
                     Tip(h, Catalog[cols[i]]);
                     head.Add(h);
@@ -817,6 +824,16 @@ namespace KokoSim.Unity.Analytics
             return tiles;
         }
 
+        /// <summary>枠の名前。英単語2つ（Release Height など）は幅に入らないので名前だけ2行に折る（issue #2837）。「出塁率 OBP」は折らない。</summary>
+        private static string TileName(string name)
+        {
+            var sp = name.IndexOf(' ');
+            if (sp <= 0 || name.IndexOf(' ', sp + 1) >= 0) return name;
+            for (var i = 0; i < name.Length; i++)
+                if (name[i] != ' ' && !(name[i] >= 'A' && name[i] <= 'z')) return name;
+            return name.Substring(0, sp) + "\n" + name.Substring(sp + 1);
+        }
+
         /// <summary>打撃成績・投手成績の1段（同じ幅の枠を横に並べる）。サンプル不足は値を薄く。</summary>
         private void FillTiles(string host, Dictionary<string, MetricValue> dict, string tierClass, string[] strong, params string[] ids)
         {
@@ -834,7 +851,7 @@ namespace KokoSim.Unity.Analytics
                 if (v.State == MetricState.Insufficient) tile.AddToClassList("pa-tile--dim");
                 if (i == present.Count - 1) tile.style.marginRight = 0;
                 Tip(tile, def);
-                tile.Add(Cell(def.Name, "pa-tile__k", "f-body"));
+                tile.Add(Cell(TileName(def.Name), "pa-tile__k", "f-body"));
                 var value = Cell(def.Text(v), "pa-tile__v", "f-num-bd");
                 // 投球回は端数だけ小さく組み（⅓ ⅔ の字形が無い＝書体ルール）、隣の枠から幅を分けてもらう（issue #2126）
                 if (def.Format == MetricFormat.Innings)
@@ -842,6 +859,8 @@ namespace KokoSim.Unity.Analytics
                     UiComponents.SetInnings(value, value.text);
                     tile.AddToClassList("pa-tile--inn");
                 }
+                // 投手成績の2段目は8枠の幅を名前の文字数に合わせて配分する（14px の名前が隣に食い込まない・issue #2837）
+                if (host == "pa-pit-mid") tile.style.flexGrow = def.Name.Length + (def.Format == MetricFormat.Innings ? 1.2f : 0f);
                 else if (i > 0 && Catalog[present[i - 1]].Format == MetricFormat.Innings)
                     tile.AddToClassList("pa-tile--inn-next");
                 tile.Add(value);

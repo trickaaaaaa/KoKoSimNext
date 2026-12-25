@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Text;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Tournaments;
+using KokoSim.Unity.Components;
 using KokoSim.Unity.Home;
 using KokoSim.Unity.Shell;
 using UnityEngine;
@@ -199,6 +200,7 @@ namespace KokoSim.Unity.Debugging
                     case "hover": return Pointer(s, enter: true);
                     case "leave": return Pointer(s, enter: false);
                     case "scroll_to": return ScrollTo(s);
+                    case "set_text": return SetText(s);
                     case "call": return Call(s);
                     case "set": return Set(s);
                     case "wait": return Wait(s);
@@ -604,6 +606,21 @@ namespace KokoSim.Unity.Debugging
                 if (scroll == null) { Fail(s, s.Arg + " を含む ScrollView が無い"); yield break; }
                 scroll.ScrollTo(el);
                 yield return null;
+                yield return null;
+            }
+
+            /// <summary>極端な値（100.0%・123 2/3 など）の見え方を撮るため、ラベルの文字を書き換える。値: <c>.pa-pt-v[1] = 100.0%</c>（要素 = 文字。「n/3」を含む投球回は端数を小さく組む）。</summary>
+            private IEnumerator SetText(ScreenStep s)
+            {
+                var root = CurrentRoot(s);
+                if (root == null) yield break;
+                var parts = s.Arg.Split(new[] { " = " }, 2, StringSplitOptions.None);
+                if (parts.Length != 2) { Fail(s, "「要素 = 文字」の形で書く"); yield break; }
+                var el = Find(root, parts[0].Trim(), out var why);
+                var label = el as Label ?? el?.Query<Label>().Last();
+                if (label == null) { Fail(s, why ?? (parts[0] + "  に Label が無い")); yield break; }
+                if (parts[1].Contains("/")) UiComponents.SetInnings(label, parts[1].Trim());
+                else label.text = parts[1].Trim();
                 yield return null;
             }
 
