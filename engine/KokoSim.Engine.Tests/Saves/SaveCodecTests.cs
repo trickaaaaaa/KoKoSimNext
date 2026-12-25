@@ -1414,7 +1414,7 @@ public sealed class SaveCodecTests
 
         Assert.True(SaveCodec.TryDeserialize(stripped, out var s, out var err), err);
         Assert.NotEmpty(s.TournamentHistory.Entries);
-        Assert.All(s.TournamentHistory.Entries, e => Assert.Equal(0, e.PrefectureId));
+        Assert.All(s.TournamentHistory.Entries, e => Assert.Equal(TournamentHistoryEntry.UnknownPrefecture, e.PrefectureId));
     }
 
     // 全国の学校別成績（issue #634・v9）が2スコープとも往復すること。通算は大会をまたいで積むので、

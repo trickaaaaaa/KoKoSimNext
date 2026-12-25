@@ -152,13 +152,14 @@ namespace KokoSim.Unity.Records
 
         /// <summary>
         /// 大会名（「夏 神奈川」）。県は<b>その大会当時の本拠県</b>（<see cref="TournamentHistoryEntry.PrefectureId"/>・
-        /// issue #1112）から引く＝転任で県を跨いでも過去の大会名は書き換わらない。0（不明＝issue #1112 より
+        /// issue #1112）から引く＝転任で県を跨いでも過去の大会名は書き換わらない。-1（不明＝issue #1112 より
         /// 前のセーブ）だけ「いまの本拠県」へフォールバックする。
         /// </summary>
         private static string CupName(TournamentHistoryEntry e)
             => TournamentKindNames.IsPrefectural(e.Kind)
                 ? TournamentKindNames.Of(e.Kind) + " " +
-                  PrefectureNames.ShortOf(e.PrefectureId > 0 ? e.PrefectureId : NationService.PrefectureId)
+                  PrefectureNames.ShortOf(TournamentHistoryPrefecture.Resolve(
+                      e, GameSession.Current.PostingHistory.Closed.Count > 0, NationService.PrefectureId))
                 : TournamentKindNames.Of(e.Kind);
 
         // ── 戦績（自校の公式戦1試合ごと・issue #1413） ──────────────────
