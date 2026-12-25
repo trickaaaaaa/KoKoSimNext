@@ -303,6 +303,18 @@ public sealed class BuildRegisteredTests
     }
 
     [Fact]
+    public void BenchOutCaptain_IsNotCaptain_AndBenchInCaptain_Is()
+    {
+        var outRoster = Roster(total: 40, benchIn: 20);
+        outRoster[30].IsCaptain = true;   // 背番号0
+        Assert.Null(RosterTeamBuilder.BuildRegistered(outRoster, "自校").Captain);
+
+        var inRoster = Roster(total: 40, benchIn: 20);
+        inRoster[3].IsCaptain = true;
+        Assert.NotNull(RosterTeamBuilder.BuildRegistered(inRoster, "自校").Captain);
+    }
+
+    [Fact]
     public void FewerThanNineBenchIn_FallsBackToWholeRoster()
     {
         var team = RosterTeamBuilder.BuildRegistered(Roster(total: 30, benchIn: 5), "自校");
