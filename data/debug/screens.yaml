@@ -2872,6 +2872,10 @@ screens:
       - wait: 60
       - click: ev-novel
       - wait: 5
+      - click: ev-novel
+      - wait: 5
+      - click: ev-novel
+      - wait: 5
       - click: ev-skip
       - wait: 5
       - click: .choice-btn[1]
