@@ -126,13 +126,14 @@ namespace KokoSim.Unity.Match
             float h = FenceHeightM;
             mat.SetFloat("_DigitH", h * 0.36f);
             mat.SetFloat("_DigitY", h * 0.30f);
-            // 距離の数字: 両翼（ポールの少し内側）・左右中間・中堅。値は試合の判定と同じフェンス距離
+            // 距離の数字: 両翼（ポールの少し内側）・左右中間・中堅。
+            // 両端は公称の両翼（球場データの LeftFenceM/RightFenceM）を書く（#2967・オーナー決定）。中間と中堅は試合の判定と同じフェンス距離
             float[] marksDeg = { -43f, -22.5f, 0f, 22.5f, 43f };
             var marks = new Vector4[8];
             for (int k = 0; k < marksDeg.Length; k++)
             {
                 float th = marksDeg[k] * Mathf.Deg2Rad;
-                int v = Mathf.RoundToInt(FenceR(th));
+                int v = FenceMarkValue(k, marksDeg.Length, th);
                 marks[k] = new Vector4(th, v, v >= 100 ? 3 : 2, 0);
             }
             mat.SetVectorArray("_Marks", marks);
@@ -143,6 +144,14 @@ namespace KokoSim.Unity.Match
             mats[face] = mat;
             fmr.sharedMaterials = mats;
             _fenceDetailSwapped.Add((fmr, original0));
+        }
+
+        /// <summary>フェンスに描く数字。両端は公称の両翼（左=先頭・右=末尾）、それ以外は方位の実距離（#2967）。</summary>
+        internal int FenceMarkValue(int index, int count, float th)
+        {
+            if (index == 0) return Mathf.RoundToInt((float)_field.LeftFenceM);
+            if (index == count - 1) return Mathf.RoundToInt((float)_field.RightFenceM);
+            return Mathf.RoundToInt(FenceR(th));
         }
     }
 }
