@@ -13,7 +13,7 @@ namespace KokoSim.Engine.Saves;
 /// </summary>
 internal static class StatsSaves
 {
-    // ===== PlayerStatStore（5スコープ） =====
+    // ===== PlayerStatStore（自校の成績スコープ） =====
 
     public static JsonObject StoreToJson(PlayerStatStore s) => new JsonObject()
         .Add("career", BookToJson(s.Career))
@@ -89,18 +89,27 @@ internal static class StatsSaves
 
     // ===== NationTournamentStats（校ID→StatBook） =====
 
-    public static JsonArray NationStatsToJson(NationTournamentStats s)
+    /// <summary>
+    /// 全国の学校別スコープ6つ共通の書き出し。校ID昇順で、帳簿は <paramref name="bookOf"/>（ロックの中で複写して返す口）から取る。
+    /// 帳簿が無い校は飛ばす。
+    /// </summary>
+    private static JsonArray SchoolBooksToJson(IReadOnlyCollection<int> schoolIds, System.Func<int, StatBook?> bookOf)
     {
-        var ids = new List<int>(s.Schools);
+        var ids = new List<int>(schoolIds);
         ids.Sort();
         var arr = new JsonArray();
         foreach (var id in ids)
         {
-            var book = s.ForSchool(id);
+            var book = bookOf(id);
             if (book is null) continue;
             arr.Add(new JsonObject().Add("schoolId", id).Add("book", BookToJson(book)));
         }
         return arr;
+    }
+
+    public static JsonArray NationStatsToJson(NationTournamentStats s)
+    {
+        return SchoolBooksToJson(s.Schools, s.ForSchool);
     }
 
     public static void RestoreInto(NationTournamentStats target, JsonArray arr)
@@ -116,16 +125,7 @@ internal static class StatsSaves
     /// <summary>全国の通算スコープ（校ID→StatBook, issue #634）。今大会と別配列で持つ。</summary>
     public static JsonArray NationCareerToJson(NationTournamentStats s)
     {
-        var ids = new List<int>(s.CareerSchools);
-        ids.Sort();
-        var arr = new JsonArray();
-        foreach (var id in ids)
-        {
-            var book = s.CareerForSchool(id);
-            if (book is null) continue;
-            arr.Add(new JsonObject().Add("schoolId", id).Add("book", BookToJson(book)));
-        }
-        return arr;
+        return SchoolBooksToJson(s.CareerSchools, s.CareerForSchool);
     }
 
     public static void RestoreCareerInto(NationTournamentStats target, JsonArray arr)
@@ -145,16 +145,7 @@ internal static class StatsSaves
     /// </summary>
     public static JsonArray NationPrefQualifierToJson(NationTournamentStats s)
     {
-        var ids = new List<int>(s.PrefQualifierSchools);
-        ids.Sort();
-        var arr = new JsonArray();
-        foreach (var id in ids)
-        {
-            var book = s.PrefQualifierForSchool(id);
-            if (book is null) continue;
-            arr.Add(new JsonObject().Add("schoolId", id).Add("book", BookToJson(book)));
-        }
-        return arr;
+        return SchoolBooksToJson(s.PrefQualifierSchools, s.PrefQualifierForSchool);
     }
 
     public static void RestorePrefQualifierInto(NationTournamentStats target, JsonArray arr)
@@ -174,16 +165,7 @@ internal static class StatsSaves
     /// </summary>
     public static JsonArray NationRegionalQualifierToJson(NationTournamentStats s)
     {
-        var ids = new List<int>(s.RegionalQualifierSchools);
-        ids.Sort();
-        var arr = new JsonArray();
-        foreach (var id in ids)
-        {
-            var book = s.RegionalQualifierForSchool(id);
-            if (book is null) continue;
-            arr.Add(new JsonObject().Add("schoolId", id).Add("book", BookToJson(book)));
-        }
-        return arr;
+        return SchoolBooksToJson(s.RegionalQualifierSchools, s.RegionalQualifierForSchool);
     }
 
     public static void RestoreRegionalQualifierInto(NationTournamentStats target, JsonArray arr)
@@ -203,16 +185,8 @@ internal static class StatsSaves
     /// </summary>
     public static JsonObject NationAutumnQualifierToJson(NationTournamentStats s)
     {
-        var ids = new List<int>(s.AutumnQualifierSchools);
-        ids.Sort();
-        var arr = new JsonArray();
-        foreach (var id in ids)
-        {
-            var book = s.AutumnQualifierForSchool(id);
-            if (book is null) continue;
-            arr.Add(new JsonObject().Add("schoolId", id).Add("book", BookToJson(book)));
-        }
-        return new JsonObject().Add("year", s.AutumnQualifierYear).Add("schools", arr);
+        return new JsonObject().Add("year", s.AutumnQualifierYear)
+            .Add("schools", SchoolBooksToJson(s.AutumnQualifierSchools, s.AutumnQualifierForSchool));
     }
 
     public static void RestoreAutumnQualifierInto(NationTournamentStats target, JsonObject o)
@@ -228,15 +202,8 @@ internal static class StatsSaves
     /// <summary>全国の「この秋の成績」スコープ（校ID→StatBook・issue #1849）。年度と帳簿の組。他県校の県大会の道のりは別帳簿（上）が持つ。</summary>
     public static JsonObject NationAutumnSeasonToJson(NationTournamentStats s)
     {
-        var ids = new List<int>(s.AutumnSeasonSchools);
-        ids.Sort();
-        var arr = new JsonArray();
-        foreach (var id in ids)
-        {
-            var book = s.GetOrCreateAutumnSeasonBook(id);
-            arr.Add(new JsonObject().Add("schoolId", id).Add("book", BookToJson(book)));
-        }
-        return new JsonObject().Add("year", s.AutumnSeasonYear).Add("schools", arr);
+        return new JsonObject().Add("year", s.AutumnSeasonYear)
+            .Add("schools", SchoolBooksToJson(s.AutumnSeasonSchools, s.AutumnSeasonOwnForSchool));
     }
 
     public static void RestoreAutumnSeasonInto(NationTournamentStats target, JsonObject o)
