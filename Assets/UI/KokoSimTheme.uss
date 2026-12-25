@@ -542,7 +542,7 @@
 .tp-cta-wrap { align-items: center; margin-top: var(--sp-4); margin-bottom: var(--sp-4); flex-shrink: 0; }
 /* 既定テーマの .unity-button と同順位で当たるため、型＋クラスで特異度を上げて確実に勝たせる。 */
 Button.tp-cta {
-    background-color: var(--color-cta); color: #FFFFFF;
+    background-color: var(--color-cta); color: var(--color-on-fill);
     font-size: var(--fs-page); letter-spacing: 1px;
     border-width: 0; border-radius: var(--radius-card);
     padding: var(--sp-3) 40px; min-width: 320px; margin: 0;
@@ -803,8 +803,8 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .card--grow { flex-grow: 1; flex-shrink: 1; min-height: 0; }
 .card__scroll { min-height: 0; }
 .card__hd { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px; flex-shrink: 0; background-color: var(--grass); border-bottom-width: var(--nb-border-card); border-bottom-color: var(--ink); }
-.card__hd-title { font-size: 20px; letter-spacing: 1px; color: #FFFFFF; }
-.card__hd-sub { font-size: var(--fs-cap); color: #FFFFFF; opacity: 0.82; letter-spacing: 1px; }
+.card__hd-title { font-size: 20px; letter-spacing: 1px; color: var(--color-on-fill); }
+.card__hd-sub { font-size: var(--fs-cap); color: var(--color-on-fill); opacity: 0.82; letter-spacing: 1px; }
 .card__body { padding: 6px 16px 16px 16px; }
 /* flex-shrink の既定は UI Toolkit では 0。ScrollView に付けないと「中身の高さのまま」居座り、
    カードからあふれてスクロールバーも出ない（＝12件のフィードが 1,349px を要求して画面を押し広げる。
@@ -833,11 +833,11 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 /* 調子5段階の色（選手一覧・主将指名など全画面共通）。
    値の正は tokens.uss の --cond-*（この画面群は tokens.uss を読まないため写し。両者を必ず一致させること）。
    色分岐はC#側で Condition enum から行い、表示文字列で比較しない。 */
-.cond--best { color: #E0605A; }    /* = --cond-best 絶好調（赤） */
-.cond--good { color: #E8904A; }    /* = --cond-good 好調（橙） */
-.cond--normal { color: #E3BD3C; }  /* = --cond-normal 普通（黄） */
-.cond--bad { color: #7FA8D6; }     /* = --cond-bad 不調（水色） */
-.cond--worst { color: #4F6FA8; }   /* = --cond-worst 絶不調（青） */
+.cond--best { color: var(--cond-best); }    /* = --cond-best 絶好調（赤） */
+.cond--good { color: var(--cond-good); }    /* = --cond-good 好調（橙） */
+.cond--normal { color: var(--cond-normal); }  /* = --cond-normal 普通（黄） */
+.cond--bad { color: var(--cond-bad); }     /* = --cond-bad 不調（水色） */
+.cond--worst { color: var(--cond-worst); }   /* = --cond-worst 絶不調（青） */
 
 /* ═══ ホーム（Home.tournament.mock / Home.offseason.mock 準拠・1600×900基準） ═════════════
    地 #E7E2D7・カードは #FBFAF6 の角丸14（枠線なし）。主役のカード（スクールカラー地）の下に
@@ -900,12 +900,12 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .hm-hero__big-row { flex-direction: row; align-items: flex-end; }
 .hm-root .hm-hero__big-num {
     font-size: 72px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-ExtraBold.asset?fileID=11400000&guid=7f2420c220fb74dc88a61dafe12284b0&type=2#ShipporiMinchoB1-ExtraBold");
 }
 .hm-root .hm-hero__big-unit {
     font-size: 20px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     margin: 0 0 20px 4px;
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
@@ -915,7 +915,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .hm-hero__row--teams { margin-top: 10px; }
 .hm-root .hm-hero__tag {
     font-size: 17px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     background-color: var(--hm-on-accent-chip);
     border-radius: 4px;
     padding: 2px 10px;
@@ -926,7 +926,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .hm-hero__team {
     font-size: 36px;
     letter-spacing: 2.9px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-ExtraBold.asset?fileID=11400000&guid=7f2420c220fb74dc88a61dafe12284b0&type=2#ShipporiMinchoB1-ExtraBold");
 }
 .hm-root .hm-hero__vs { font-size: 16px; color: var(--hm-on-accent-2); margin: 0 18px; }
@@ -938,27 +938,27 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .hm-hero__fact-k { font-size: 14px; color: rgba(255, 255, 255, 0.75); margin-bottom: 4px; }
 .hm-root .hm-hero__fact-v {
     font-size: 24px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-ExtraBold.asset?fileID=11400000&guid=7f2420c220fb74dc88a61dafe12284b0&type=2#ShipporiMinchoB1-ExtraBold");
 }
 .hm-root .hm-hero__wx { flex-direction: row; align-items: center; height: 29px; }
 .hm-root .hm-hero__weather-icon { width: 24px; height: 24px; margin-right: 8px; }
 .hm-root .hm-hero__wx-num, .hm-root .hm-hero__wx-unit {
     font-size: 18px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
 .hm-root .hm-hero__next {
     font-size: 28px;
     letter-spacing: 2.2px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     margin-right: 14px;
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-ExtraBold.asset?fileID=11400000&guid=7f2420c220fb74dc88a61dafe12284b0&type=2#ShipporiMinchoB1-ExtraBold");
 }
 .hm-root .hm-hero__open { font-size: 14px; color: rgba(255, 255, 255, 0.8); padding-top: 8px; }
 /* 止まった理由（まとめて進行・issue #1479）。開幕の週の文言を差し替えて出す */
 .hm-root .hm-hero__open--stop {
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
 
@@ -971,7 +971,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     border-width: 0;
     border-radius: 8px;
     font-size: 16px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     background-color: var(--hm-on-accent-chip);
     -unity-text-align: middle-center;
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
@@ -993,8 +993,8 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     background-color: var(--hm-on-accent-tick);
 }
 .hm-root .hm-tick--last { margin-right: 0; }
-.hm-root .hm-tick--now { background-color: #FFFFFF; }
-.hm-root .hm-tick--open { background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: #FFFFFF; }
+.hm-root .hm-tick--now { background-color: var(--color-on-fill); }
+.hm-root .hm-tick--open { background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: var(--color-on-fill); }
 .hm-root .hm-tick-label {
     flex-grow: 1;
     flex-basis: 0;
@@ -1006,7 +1006,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     white-space: nowrap;
 }
 .hm-root .hm-tick-label.hm-tick--last { margin-right: 0; }
-.hm-root .hm-tick-label--strong { color: #FFFFFF; -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold"); }
+.hm-root .hm-tick-label--strong { color: var(--color-on-fill); -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold"); }
 
 /* ── 3列 ── */
 .hm-root .hm-dash { flex-grow: 1; flex-direction: row; padding: 16px 24px 20px 24px; min-height: 0; overflow: hidden; }
@@ -1084,7 +1084,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .hm-st-cur--th {
     height: auto;
     font-size: 14px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     padding: 4px 0;
     border-top-left-radius: 6px;
     border-top-right-radius: 6px;
@@ -1112,7 +1112,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     -unity-text-align: middle-center;
 }
 .hm-root .hm-seg__btn--first { margin-left: 0; }
-.hm-root .hm-seg__btn--on { background-color: #FFFFFF; color: var(--hm-tx-1); -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold"); }
+.hm-root .hm-seg__btn--on { background-color: var(--sf-card); color: var(--hm-tx-1); -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold"); }
 .hm-root .hm-rk { flex-direction: row; flex-grow: 1; min-height: 0; margin-top: 10px; }
 .hm-root .hm-rk__col { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .hm-root .hm-rk__gap { width: 28px; flex-shrink: 0; }
@@ -1163,7 +1163,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     border-radius: 13px;
     margin-right: 12px;
     font-size: 14px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     -unity-text-align: middle-center;
     flex-shrink: 0;
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
@@ -1198,7 +1198,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     margin-right: 8px;
 }
 .hm-root .fd-bar--warn { background-color: var(--color-warn); }
-.hm-root .fd-tag--warn { color: #FFFFFF; background-color: var(--color-warn); }
+.hm-root .fd-tag--warn { color: var(--color-on-fill); background-color: var(--color-warn); }
 .hm-root .fd-time { font-size: 14px; color: var(--hm-tx-2); }
 .hm-root .fd-text { font-size: 16px; color: var(--hm-tx-1); white-space: normal; }
 
@@ -1408,7 +1408,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .tm-scrim {
     position: absolute;
     left: 0; top: 0; right: 0; bottom: 0;
-    background-color: rgba(6, 12, 8, 0.72);
+    background-color: var(--color-scrim);
     align-items: center;
     justify-content: center;
     display: none;
@@ -1458,9 +1458,9 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 
 /* 大会モードのボタン（主要=黄CTA・副次=ゴースト・警告=破壊的操作の確認だけに使う, UI原則②） */
 .tm-btn { min-width: 120px; height: 40px; -unity-text-align: middle-center; font-size: 20px; border-radius: var(--radius-card); margin: 0 8px; }
-.tm-btn--primary { background-color: var(--color-cta); color: #FFFFFF; border-width: 0; }
+.tm-btn--primary { background-color: var(--color-cta); color: var(--color-on-fill); border-width: 0; }
 .tm-btn--ghost { background-color: var(--color-panel-deep); color: var(--color-chalk); border-width: 1px; border-color: var(--color-line); }
-.tm-btn--warn { background-color: var(--color-warn); color: #FFFFFF; border-width: 0; }
+.tm-btn--warn { background-color: var(--color-warn); color: var(--color-on-fill); border-width: 0; }
 
 /* ===== ホームメニュー（issue #509・セーブ／タイトルへ戻る） =====
    ヒーロー帯の右端に置く唯一の入口（hm-hero__match/plain が flex-grow:1 のため自然に右端へ収まる）。
@@ -1647,16 +1647,16 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 }
 .nav__item { color: var(--ink); border-radius: 0; }
 .nav__item:hover { color: var(--sky); }
-.nav__item--on { background-color: var(--sky); color: #FFFFFF; border-radius: 0; }
+.nav__item--on { background-color: var(--sky); color: var(--color-on-fill); border-radius: 0; }
 
 /* --- 主要CTA（今週を進める等）＝応援団赤・白抜き・インク枠＋ベタ影（案イ小型）。UI原則⑦ --- */
 .advance {
-    background-color: var(--color-cta); color: #FFFFFF;
+    background-color: var(--color-cta); color: var(--color-on-fill);
     border-color: var(--ink);
     border-top-width: 2px; border-left-width: 2px; border-right-width: 4px; border-bottom-width: 4px;
     border-radius: 0;
 }
-.advance:hover { background-color: #F0563C; }
+.advance:hover { background-color: var(--color-cta-hi); }
 
 /* ═══ イベント（ノベル提示・設計書03 §5 / issue #609）════════════════════════
    案B「トップバー残し・立ち絵中」。トップバーは残し、本文域（ヒーロー帯＋3カラム）だけを

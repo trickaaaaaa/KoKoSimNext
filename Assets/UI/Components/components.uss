@@ -247,12 +247,12 @@
 .plate-header__title {
     font-size: var(--fs-page);
     letter-spacing: 3px;
-    color: #FFFFFF;                    /* 芝/空プレートの白抜き題字 */
+    color: var(--color-on-fill);                    /* 芝/空プレートの白抜き題字 */
 }
 .plate-header--dirt .plate-header__title { color: var(--ink); }   /* 土プレートは明るいのでインク題字 */
 .plate-header__sub {
     font-size: var(--fs-cap);
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     opacity: 0.82;
     margin-left: 14px;
 }
@@ -321,7 +321,7 @@
     margin-right: 2px;
 }
 .seg-tab:hover { color: var(--color-chalk); }
-.seg-tab--on, .seg-tab--on:hover { background-color: var(--sky); color: #FFFFFF; border-color: var(--sky); }
+.seg-tab--on, .seg-tab--on:hover { background-color: var(--sky); color: var(--color-on-fill); border-color: var(--sky); }
 
 /* ── ToolButton：見出しプレート等に置く操作ボタン（白地・空青文字・インク枠＋小ベタ影）──
    並び替え・切替など。CTA（赤）とは別＝操作系は空の青（design-19 §5）。 */
@@ -496,7 +496,7 @@
 .seg--lg .seg__cell { width: 40px; height: 32px; font-size: 18px; }
 /* 文字数が可変なラベル向け（強攻/待て等）。幅固定セルではなくパディングで揃える。 */
 .seg--auto .seg__cell { width: auto; height: 24px; padding-left: var(--sp-2); padding-right: var(--sp-2); }
-.seg__cell--on, .seg__cell--on:hover { background-color: var(--sky); color: #FFFFFF; }
+.seg__cell--on, .seg__cell--on:hover { background-color: var(--sky); color: var(--color-on-fill); }
 /* 今は選べないセル（局面が合わない・控えが尽きた等）。押せないことを色だけで示す。 */
 .seg__cell--off { color: var(--color-faint); }
 .seg__cell--off:hover { color: var(--color-faint); }
@@ -541,7 +541,7 @@
     margin-left: var(--sp-1);
 }
 .filter-chip:hover { border-color: var(--sky); color: var(--color-chalk); }
-.filter-chip--on { background-color: var(--sky); color: #FFFFFF; border-color: var(--sky); }
+.filter-chip--on { background-color: var(--sky); color: var(--color-on-fill); border-color: var(--sky); }
 
 /* ── NamePicker：ブラウザ版の校名ピッカーの小窓（地名＋後ろの語・BrowserNamePicker・issue #2374）──
    modal-scrim / modal-card / dlg-btn と組む。地名は全部を折り返しで並べ、後ろの語の行を下に置く。 */
@@ -562,7 +562,7 @@
     border-radius: 0;
 }
 .name-chip:hover { background-color: var(--color-panel-hover); }
-.name-chip--on, .name-chip--on:hover { background-color: var(--sky); color: #FFFFFF; }
+.name-chip--on, .name-chip--on:hover { background-color: var(--sky); color: var(--color-on-fill); }
 .name-chip:disabled { color: var(--color-faint); }
 
 /* ── Switch：オン/オフトグル（委任など） ────────────────────────────── */
@@ -637,9 +637,9 @@
 /* ── DialogButton：modal-card 内の確認ダイアログ用ボタン（issue #508）──────
    主要=CTA・副次=ゴースト・警告=破壊的操作（削除等・本当の警告だけに使う＝UI原則②）。 */
 .dlg-btn { min-width: 120px; height: 40px; -unity-text-align: middle-center; font-size: 20px; border-radius: var(--radius-card); margin: 0 8px; }
-.dlg-btn--primary { background-color: var(--color-cta); color: #FFFFFF; border-width: 0; }
+.dlg-btn--primary { background-color: var(--color-cta); color: var(--color-on-fill); border-width: 0; }
 .dlg-btn--ghost { background-color: var(--color-panel-deep); color: var(--color-chalk); border-width: 1px; border-color: var(--color-line); }
-.dlg-btn--warn { background-color: var(--color-warn); color: #FFFFFF; border-width: 0; }
+.dlg-btn--warn { background-color: var(--color-warn); color: var(--color-on-fill); border-width: 0; }
 
 /* ── ConfirmDialog：問い1行＋はい／いいえの確認（modal-scrim / modal-card / dlg-btn と組む）──
    セーブ削除の確認（SaveSlots）から辞書へ移した（issue #1534 で経営の購入・年契約の確認にも使う）。 */
@@ -672,7 +672,7 @@
 }
 .banner__badge {
     background-color: var(--sky);
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     font-size: var(--fs-cap);
     letter-spacing: 2px;
     padding-left: var(--sp-2);
@@ -1337,7 +1337,7 @@
     height: var(--hud-h-name);
     -unity-text-align: middle-left;
     letter-spacing: -1px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     white-space: nowrap;
     flex-shrink: 0;
     margin-left: var(--sp-1);
@@ -1352,7 +1352,7 @@
     padding-left: 3px;
     padding-right: 3px;
     background-color: transparent;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     border-color: rgba(255, 255, 255, 0.75);
     flex-shrink: 0;
     margin-left: var(--sp-1);
@@ -1373,7 +1373,7 @@
     font-size: var(--hud-fs-num);
     height: var(--hud-h-num);
     -unity-text-align: middle-right;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
 }
 .mhud-pc__u { font-size: var(--hud-fs-lab); height: var(--hud-h-lab); color: var(--hud-label); margin-left: 1px; }
 /* 分母＝実効目安投球数「/ 118」。スタミナバーの分母と同じ値で、球数の脇に地味色で添える
@@ -1404,7 +1404,7 @@
 }
 .mhud-calm--pitcher { bottom: 100%; }
 .mhud-calm--batter { top: 100%; }
-.mhud-calm__t { font-size: var(--hud-fs-chip); height: var(--hud-h-chip); -unity-text-align: middle-left; color: #FFFFFF; }
+.mhud-calm__t { font-size: var(--hud-fs-chip); height: var(--hud-h-chip); -unity-text-align: middle-left; color: var(--color-on-fill); }
 .mhud-calm__up { font-size: var(--hud-fs-chip); height: var(--hud-h-chip); -unity-text-align: middle-left; color: var(--cond-good); margin-left: 1px; }
 
 /* 名前行のチップ（打順・守備位置・先発）。地を持つのは①打順/登板順（白地黒字）②守備位置（芝の緑地に白字・全校共通）。
@@ -1426,12 +1426,12 @@
 /* 数字に添える和文単位（「番」「年」「番手」）。Label を分ける（Oswald 時代の名残）
    ＝.nu-unit と同じ作法（設計書16 §2 書体3役ルール）。 */
 .mhud-cp__u { font-size: var(--hud-fs-cp-u); height: var(--hud-h-cp); -unity-text-align: middle-center; margin-left: 1px; }
-.mhud-cp--key { background-color: #FFFFFF; }                       /* 打順・登板順 */
+.mhud-cp--key { background-color: var(--color-on-fill); }                       /* 打順・登板順 */
 .mhud-cp--key .mhud-cp__t, .mhud-cp--key .mhud-cp__u { color: var(--ink); }
 /* 守備位置。以前は校色を地にしていたが、明るい校色だと白字が読めなかったので全校共通の芝の緑に統一
    （issue #658。見比べで監督が選定）。 */
 .mhud-cp--pos { background-color: var(--grass); }
-.mhud-cp--pos .mhud-cp__t, .mhud-cp--pos .mhud-cp__u { color: #FFFFFF; }
+.mhud-cp--pos .mhud-cp__t, .mhud-cp--pos .mhud-cp__u { color: var(--color-on-fill); }
 
 /* ── 学年チップ（UiComponents.GradeChip・色は tokens.uss --grade-1〜3）。白字・色面。 ── */
 .grade-chip { flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; flex-grow: 0; border-radius: var(--radius-chip); }
@@ -1492,7 +1492,7 @@
     font-size: var(--hud-fs-val);
     height: var(--hud-h-val);
     -unity-text-align: middle-center;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
 }
 
 /* ── 3段目＝本日の打席（打者のみ）。結果パネルを左から順に並べるだけで、見出しも器も持たない。
@@ -1529,7 +1529,7 @@
 .mhud-pa--walk { background-color: var(--color-lamp); }   /* 四球・死球・犠打犠飛・失策出塁 */
 .mhud-pa--out { background-color: var(--sky); }           /* アウト（三振・凡退） */
 /* 空青は暗いので白抜き。桜とアンバーは明るいのでインクのまま。 */
-.mhud-pa--out .mhud-pa__t { color: #FFFFFF; }
+.mhud-pa--out .mhud-pa__t { color: var(--color-on-fill); }
 
 /* ── 最下段＝スタミナ（投手のみ）。文字は持たずバーだけを帯の最下段に全幅で置く ── */
 .mhud-stam {
@@ -2983,7 +2983,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     border-top-width: 1px;
     border-top-color: var(--hud-divider);
 }
-.mhud-skills .skill-chip { font-size: var(--hud-fs-pa); color: #FFFFFF; border-color: var(--hud-divider); background-color: var(--hud-chip-dim); }
+.mhud-skills .skill-chip { font-size: var(--hud-fs-pa); color: var(--color-on-fill); border-color: var(--hud-divider); background-color: var(--hud-chip-dim); }
 .mhud-skills .skill-chip--more { color: var(--hud-label); background-color: rgba(0, 0, 0, 0); }
 
 /* ── ChoiceButton：同じ重みの選択肢1つ（issue #945・イベントの3択） ─────────────
@@ -3260,7 +3260,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     flex-shrink: 0;
 }
 .rank-badge--S { background-color: #F6E3B4; color: #6B4A00; }
-.rank-badge--A { background-color: #F6D4D0; color: #8A1F1A; }
+.rank-badge--A { background-color: var(--ms-pos-p-bg); color: var(--ms-pos-p-tx); }
 .rank-badge--B { background-color: #F8DCC6; color: #8A3D0C; }
 .rank-badge--C { background-color: #F3EAB8; color: #5F4D00; }
 .rank-badge--D { background-color: #DCEBC9; color: #35560F; }
@@ -3295,7 +3295,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     margin: 0;
     background-color: var(--sbk-ink);
     border-radius: 6px;
-    color: #ffffff;
+    color: var(--color-on-fill);
     font-size: 13px;
     white-space: normal;
 }

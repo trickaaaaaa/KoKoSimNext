@@ -41,7 +41,7 @@
 .ssc .ssc__no {
     font-size: 14px;
     letter-spacing: 1.3px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     background-color: rgba(255, 255, 255, 0.07);   /* （白18%） */
     border-radius: 5px;
     padding: 2px 10px;
@@ -54,12 +54,12 @@
     padding: 2px 9px;
 }
 .ssc__mark--latest { background-color: var(--sbk-latest); }
-.ssc__mark--playing { background-color: #FFFFFF; }
+.ssc__mark--playing { background-color: var(--color-on-fill); }
 .ssc__band-spacer { flex-grow: 1; }
 .ssc .ssc__name {
     font-size: 42px;
     letter-spacing: 3.4px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     white-space: nowrap;
     flex-shrink: 0;
 }
@@ -159,7 +159,7 @@
 }
 .ssc Button.ssc-btn--gap { margin-left: 10px; }
 .ssc Button.ssc-btn--ink,
-.ssc Button.ssc-btn--ink:hover { background-color: var(--sbk-text); color: #FFFFFF; }
+.ssc Button.ssc-btn--ink:hover { background-color: var(--sbk-text); color: var(--color-on-fill); }
 .ssc Button.ssc-btn--ink:hover { background-color: #34302B; }
 .ssc Button.ssc-btn--line,
 .ssc Button.ssc-btn--line:hover {
@@ -183,7 +183,7 @@
 .ssc-btn--trash .licon { width: 20px; height: 20px; }
 .ssc Button.ssc-btn:disabled { opacity: 0.4; }
 
-.ssc .ssc-btn--ink .ssc-btn__txt, .ssc .ssc-btn--ink .licon { color: #FFFFFF; }
+.ssc .ssc-btn--ink .ssc-btn__txt, .ssc .ssc-btn--ink .licon { color: var(--color-on-fill); }
 .ssc .ssc-btn--line .ssc-btn__txt { color: var(--sbk-text); }
 .ssc .ssc-btn--trash .licon { color: var(--sbk-danger); }
 .ssc .ssc-btn__txt--load { font-size: 20px; letter-spacing: 6px; margin-left: 6px; }
