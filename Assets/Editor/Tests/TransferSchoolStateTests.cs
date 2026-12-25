@@ -67,7 +67,7 @@ namespace KokoSim.EditorTests
         [Test]
         public void Transfer_DoesNotFlagArrivingRosterAsNewDraftCandidates_AndKeepsHistory()
         {
-            var target = NationService.Nation.Schools.First();
+            var target = NationService.Nation.Schools.OrderByDescending(x => x.Strength).First();
             DraftService.RefreshBands();   // 旧校の基準
             var history = DraftService.History;
 
@@ -84,7 +84,7 @@ namespace KokoSim.EditorTests
         [Test]
         public void Transfer_StillFlagsPlayerWhoBecomesCandidateAfterwards()
         {
-            var target = NationService.Nation.Schools.First();
+            var target = NationService.Nation.Schools.OrderByDescending(x => x.Strength).First();
             Assert.IsTrue(Open(target));
             var cand = DraftService.Evaluate().First(e => e.Band != DraftRankBand.None);
 
