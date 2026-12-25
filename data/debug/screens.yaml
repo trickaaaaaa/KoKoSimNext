@@ -4417,3 +4417,27 @@ screens:
       - read: tb-date
       - read: =GameClock.Week
       - shot: 08-after-week-6
+
+  - id: home-uss-colors-2651
+    name: "ホームの色を var() に替えた確認（開始直後・10週目・大会中・試合の日）（issue #2651）。branch と main で撮って比べる"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 5
+      - shot: 01-home-start
+      - advance_weeks: 10
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 5
+      - shot: 02-home-week10
+      - advance_weeks: 10
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 5
+      - shot: 03-home-tournament
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 5
+      - shot: 04-home-match-day
