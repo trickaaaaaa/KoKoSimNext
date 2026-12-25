@@ -26,6 +26,7 @@ class CiGateTests(unittest.TestCase):
         sh(self.repo, "git", "config", "user.name", "t")
         self.green = self.commit("docs/a.md")
         self.runs = []
+        self.artifacts = []
 
     def commit(self, path):
         full = os.path.join(self.repo, path)
@@ -41,10 +42,17 @@ class CiGateTests(unittest.TestCase):
         os.makedirs(bin_dir, exist_ok=True)
         with open(os.path.join(self.tmp, "runs.json"), "w") as f:
             json.dump(self.runs, f)
+        with open(os.path.join(self.tmp, "artifacts.json"), "w") as f:
+            json.dump(self.artifacts, f)
         # 本物の gh と同じく、渡された --jq を一覧に掛けて返す
         with open(os.path.join(bin_dir, "gh"), "w") as f:
-            f.write('#!/bin/bash\nwhile [ $# -gt 0 ]; do [ "$1" = --jq ] && q="$2"; shift; done\n'
-                    f'jq -r "$q" "{self.tmp}/runs.json"\n')
+            f.write('#!/bin/bash\n'
+                    f'src="{self.tmp}/runs.json"\n'
+                    # 成果物の一覧（gh api …/artifacts?name=X）は、本物と同じく名前で絞って返す
+                    f'if [ "$1" = api ]; then n="${{2#*name=}}"; n="${{n%%&*}}"; src="{self.tmp}/hit.json"\n'
+                    f'  jq --arg n "$n" \'{{artifacts: [.[] | select(.name == $n)]}}\' "{self.tmp}/artifacts.json" > "$src"; fi\n'
+                    'while [ $# -gt 0 ]; do [ "$1" = --jq ] && q="$2"; shift; done\n'
+                    'jq -r "$q" "$src"\n')
         os.chmod(os.path.join(bin_dir, "gh"), 0o755)
         out = os.path.join(self.tmp, "out")
         open(out, "w").close()
@@ -53,7 +61,13 @@ class CiGateTests(unittest.TestCase):
         r = subprocess.run(["bash", "tools/ci-gate.sh"], cwd=self.repo, env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         with open(out) as f:
-            return f.read().strip(), r.stdout
+            lines = f.read().split()
+        self.key = [x for x in lines if x.startswith("key=")][0][len("key="):]
+        return [x for x in lines if x.startswith("run=")][0], r.stdout
+
+    def passed(self, key, expired=False, fork=False):
+        return {"name": "heavy-ok-" + key, "expired": expired,
+                "workflow_run": {"repository_id": 1, "head_repository_id": 2 if fork else 1}}
 
     def green_run(self, sha, event="push"):
         return {"headSha": sha, "event": event}
@@ -116,6 +130,56 @@ class CiGateTests(unittest.TestCase):
         self.assertEqual(run("night-bundle/20261225-1"), "run=true")
         self.assertEqual(run("issue/12-agent-prev"), "run=true")
         self.assertEqual(run("fix/issue/12-agent"), "run=true")
+
+    def test_push_of_already_tested_content_skips_heavy(self):
+        """PR で全 Heavy に合格した中身がそのまま main に入ったら、回し直さない。"""
+        self.runs = [self.green_run(self.green)]
+        self.commit("data/coefficients.yaml")
+        self.assertEqual(self.gate("push")[0], "run=true")
+        self.artifacts = [self.passed(self.key)]
+        self.assertEqual(self.gate("push")[0], "run=false")
+        # Heavy が読まない所だけが違うのは、同じ中身
+        self.commit("Assets/A.cs")
+        self.commit("data/stadiums/a.obj")
+        self.assertEqual(self.gate("push")[0], "run=false")
+        # Heavy が読む所が1つでも違えば回す
+        for path in ("engine/A.cs", "data/skills.yaml", "global.json", ".github/workflows/ci.yml"):
+            with self.subTest(path):
+                self.commit(path)
+                self.assertEqual(self.gate("push")[0], "run=true")
+                self.artifacts.append(self.passed(self.key))
+
+    def test_marks_that_cannot_be_trusted_do_not_skip_heavy(self):
+        self.runs = [self.green_run(self.green)]
+        self.commit("data/coefficients.yaml")
+        self.gate("push")
+        for mark in (self.passed(self.key, expired=True), self.passed(self.key, fork=True)):
+            self.artifacts = [mark]
+            self.assertEqual(self.gate("push")[0], "run=true")
+
+    def test_only_pushes_use_the_mark(self):
+        """毎日の全 Heavy は印があっても回す。PR も回す（夜間エージェントは Heavy が実際に走ったことを見る）。"""
+        self.commit("data/coefficients.yaml")
+        self.gate("push")
+        self.artifacts = [self.passed(self.key)]
+        self.assertEqual(self.gate("schedule")[0], "run=true")
+        self.assertEqual(self.gate("workflow_dispatch")[0], "run=true")
+        self.assertEqual(self.gate("pull_request", self.green)[0], "run=true")
+
+    def test_stadium_models_do_not_need_heavy(self):
+        self.commit("data/stadiums/a.obj")
+        self.assertEqual(self.gate("pull_request", self.green)[0], "run=false")
+        self.commit("data/stadiums.yaml")
+        self.assertEqual(self.gate("pull_request", self.green)[0], "run=true")
+
+    def test_heavy_jobs_do_not_check_out_the_stadium_models(self):
+        """上の判定と印の鍵は「Heavy は球場の3D素材を読めない」ことに寄りかかっている。"""
+        with open(os.path.join(ROOT, ".github", "workflows", "ci.yml")) as f:
+            text = f.read()
+        self.assertIn("            !/data/stadiums/\n", text)
+        heavy = text[text.index("\n  heavy:\n"):text.index("\n  mark:\n")]
+        self.assertIn("- *checkout\n", heavy)
+        self.assertNotIn("EXTRA_PATHS", heavy)
 
 
 if __name__ == "__main__":

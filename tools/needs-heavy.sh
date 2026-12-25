@@ -47,6 +47,9 @@ while IFS= read -r f; do
     data/debug/*)                           ;;
     # 帯と係数の対応表（issue #2069）。auto-calibrate だけが読む＝試合も帯の回帰も読まない
     data/calibration-map.yaml)              ;;
+    # 球場の3D素材（.obj/.mtl/.tsv）。表示だけが使い、試合の計算は寸法（data/stadiums.yaml）しか読まない。
+    # 読むテスト（StadiumLoaderTests）は日常ループにある。CI の Heavy は、このフォルダを取得もしない
+    data/stadiums/*)                        ;;
     data/*|global.json)                     need "データ／SDK を変更（${f}）" ;;
     */determinism-baseline.txt)             need "試合結果の指紋が変わった（${f}）" ;;
     engine/KokoSim.Engine/Match/*)          ;;   # 指紋で守られている
