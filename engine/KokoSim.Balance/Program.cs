@@ -1586,6 +1586,7 @@ internal static class CommandLine
         Console.WriteLine("  growth-shape    [--years 3] [--schools 400] [--games-per-school 10] [--diagnose-games 400] [--judge-schools 2000] [--mix 球速分:変化球分 ...] [--plan 名前:Menu=分,... ...] [--seed S] [--report path] [--targets data/balance-targets.yaml]");
         Console.WriteLine("                  # 育成の形: 練習の当て方ごとに新入生を育て、能力の相関・尖った型の割合・尖った育て方の強さを出す（設計書25 段階7・#2065）");
         Console.WriteLine("  save-growth     [--years 10,30,50] [--seed S] [--report path]");
+        Console.WriteLine("  ai-pitcher-growth [--games 1000] [--schools 60] [--seed S] [--report path]  AI校の投手の成長が球種表に乗っているかと、自校・格下の勝率（issue #2958）");
         Console.WriteLine("  spring-choice   [--years 5] [--careers 20] [--prefs tottori,gunma,osaka] [--start Weak|Middle|Strong] [--spring-fame-factor F] [--seed S] [--report path]  春季大会に毎年出る/毎年辞退するの比較（issue #1820）");
         Console.WriteLine("  skill-acquisition [--schools 100] [--seed S] [--report path]   特殊能力の後天習得・克服・開示の頻度（#1471）");
         Console.WriteLine("                  # 長年プレイのセーブの大きさ・保存/読込の時間（卒業生を丸ごと持つ旧方式と名前の表の新方式・issue #1414）");
