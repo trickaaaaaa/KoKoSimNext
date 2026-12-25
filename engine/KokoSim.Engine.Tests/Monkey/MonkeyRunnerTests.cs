@@ -61,6 +61,26 @@ public sealed class MonkeyRunnerTests
     }
 
     [Fact]
+    public void Campaign_SameSignatureMixedSeverity_IsABug_AndRepresentativeIsTheBugCase()
+    {
+        // issue #2947: 同じ署名が match（不具合）と illegal（観察）の両方で出る。シードが最小なのが illegal でも不具合とする。
+        // 基底シードを振って、illegal のシードが最小になる並びも必ず含める。
+        for (ulong baseSeed = 1; baseSeed <= 12; baseSeed++)
+        {
+            CaseOutcome Run(MonkeyCase c) => Fail(c, "exception:X@Engine.Foo", "d",
+                c.Kind == MonkeyKind.Match ? FailureSeverity.Bug : FailureSeverity.Observation);
+            var r = MonkeyRunner.RunCampaign(new MonkeyRunner.CampaignOptions(
+                baseSeed, TimeSpan.FromMinutes(1), 20, new[] { MonkeyKind.Match, MonkeyKind.Illegal },
+                Array.Empty<MonkeyRunner.CorpusEntry>(), 1) { Run = Run });
+            var g = Assert.Single(r.Groups);
+            Assert.Equal(20, g.Count);
+            Assert.Equal(FailureSeverity.Bug, g.Severity);
+            Assert.Equal(MonkeyKind.Match, g.Minimal.Kind);
+            Assert.True(r.HasBug);
+        }
+    }
+
+    [Fact]
     public void Campaign_RespectsEnabledKinds()
     {
         var kinds = new System.Collections.Concurrent.ConcurrentBag<MonkeyKind>();
