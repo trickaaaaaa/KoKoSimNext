@@ -44,6 +44,23 @@ public sealed class LineupSpecTests
     }
 
     [Fact]
+    public void BuildFromLineup_SamePlayerInTwoBattingSlots_Throws()
+    {
+        var order = StandardOrder(out _);
+        order[3] = new LineupSlot(order[5].Player, FieldPosition.ThirdBase);
+        Assert.Throws<ArgumentException>(() => RosterTeamBuilder.BuildFromLineup(new LineupSpec(order)));
+    }
+
+    [Fact]
+    public void BuildFromLineup_StarterAlsoInOrderWithoutTwoWay_Throws()
+    {
+        var order = StandardOrder(out var pitcher);
+        order[8] = new LineupSlot(Dp(10, "DH"), FieldPosition.DesignatedHitter);
+        var spec = new LineupSpec(order, DhSlot: 8, StartingPitcher: order[2].Player);
+        Assert.Throws<ArgumentException>(() => RosterTeamBuilder.BuildFromLineup(spec));
+    }
+
+    [Fact]
     public void BuildFromLineup_NonDh_HonorsOrderPositionsAndSourceId()
     {
         var order = StandardOrder(out _);
