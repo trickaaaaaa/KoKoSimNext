@@ -217,7 +217,7 @@ public sealed class PitcherTalentTests
     }
 
     /// <summary>
-    /// 強い投手の伸びの目標（豪腕×名将＋フル施設で3年 +15〜20km/h・テスト上限 +28＝Heavy の Report_PowerArmProspect）を、
+    /// 強い投手の伸びの目標（豪腕×名将＋フル施設で3年 +15〜20km/h・テスト上限 +33＝Heavy の Report_PowerArmProspect）を、
     /// 見出された選手が超えない。見出されるのは見える投手能力がまだ低い選手（才能上限も新入生の高め＝70）＝同じ名将＋フル施設の
     /// 3年でも、到達点は豪腕素質（球速Lv46・才能上限99）の通常の3年後を超えない。
     /// </summary>

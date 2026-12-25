@@ -97,6 +97,9 @@ namespace KokoSim.Unity.Debugging
             private ulong _seedUsed;
             private string _result;
             private int _videoFrames;
+            private DuelCalibration? _savedCalibration;
+            private bool _calibrationWasOverridden;
+            private bool _calibrationDetached;
             public bool Ok { get; private set; }
 
             public Run(CaptureRecipe r) { _r = r; }
@@ -107,6 +110,12 @@ namespace KokoSim.Unity.Debugging
                 _dir = Path.Combine(OutRoot, _r.Id);
                 if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
                 Directory.CreateDirectory(_dir);
+
+                // キャリブレーション窓などの上書きは撮影の間だけ外す＝絵は DuelCalibration.Default で描く（#2939）
+                _calibrationWasOverridden = DuelStageRig.CalibrationOverride.HasValue;
+                _savedCalibration = DuelStageRig.CalibrationOverride;
+                DuelStageRig.CalibrationOverride = null;
+                _calibrationDetached = true;
 
                 Validate();
                 if (_errors.Count == 0) ApplyOverrides();
@@ -606,6 +615,11 @@ namespace KokoSim.Unity.Debugging
                     if (f != null) f.SetValue(null, old); else p.SetValue(null, old);
                 }
                 _restore.Clear();
+                if (_calibrationDetached)
+                {
+                    DuelStageRig.CalibrationOverride = _savedCalibration;
+                    _calibrationDetached = false;
+                }
             }
 
             private static Type FindType(string simpleOrFull)
@@ -659,6 +673,7 @@ namespace KokoSim.Unity.Debugging
                 sb.Append("  \"scenario\": \"").Append(Json(_r.Scenario)).Append("\",\n");
                 sb.Append("  \"seed\": ").Append(_seedUsed).Append(",\n");
                 sb.Append("  \"attempts_used\": ").Append(_attemptUsed).Append(",\n");
+                sb.Append("  \"calibration_override_detached\": ").Append(_calibrationWasOverridden ? "true" : "false").Append(",\n");
                 sb.Append("  \"result\": \"").Append(Json(_result ?? "")).Append("\",\n");
                 sb.Append("  \"seconds\": ").Append((Time.realtimeSinceStartup - t0).ToString("F1", CultureInfo.InvariantCulture)).Append(",\n");
                 sb.Append("  \"anchors\": {");

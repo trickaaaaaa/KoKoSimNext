@@ -181,7 +181,7 @@
     守備（手さばき）の倍率 `catch_error_fielding_slope` **0.05**（下限0.25）。平均保持は表示の守備20で1.19s／50で0.93s／90で0.63s。
     `ability-sweep`（2000試合）の守備20→80 の相手得点差は −2.99（main −2.97）。
 
-- **（#1789 での変更）** 上の内野の節の値は当時のもの。いまは もたつき 0.08／`charge_throw_speed_penalty` 0／`away_momentum_throw_speed_penalty` 0（その後 #2453 で 0.15）／`chopper_wait_factor` 0.55（#1789 で変更）。
+- **（#1789 での変更）** 上の内野の節の値は当時のもの。#1789 で もたつき 0.08／`charge_throw_speed_penalty` 0／`away_momentum_throw_speed_penalty` 0／`chopper_wait_factor` 0.55 に変更した（`away_momentum_throw_speed_penalty` はその後 #2453 で 0.15）。
 
 - **送球精度（ThrowAccuracy）の守備解決への接続（2026-07-23・Issue #37）**: 上表の送球散布σは値のみ実装済で
   守備解決から未参照だった。当面は**簡易確率式（能力値直接・σ非経由。決定点A=(a)）**で悪送球の発生を能力駆動にする

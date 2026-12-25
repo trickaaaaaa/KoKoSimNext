@@ -9,7 +9,7 @@ namespace KokoSim.Engine.Tests.Match.Fielding;
 /// <summary>
 /// 内野の到達の式に加速・横移動の割引・強打球の一歩目の遅れを足した効果の回帰（issue #1789 やること4②）。
 ///
-/// <para>採用した既定（2026-11-29・オーナー承認 案R）: 加速（<see cref="FieldingCoefficients.InfielderAccelMps2"/>＝14。issue #2131（2026-12-06・オーナー承認）で 7.5）と
+/// <para>採用した既定（2026-11-29・オーナー承認 案R）: 加速（<see cref="FieldingCoefficients.InfielderAccelMps2"/>＝14 → issue #2131（2026-12-06・オーナー承認）で 7.5 → 現在 6.0）と
 /// 強打球の一歩目の遅れ（<see cref="FieldingCoefficients.FastGrounderReactionThresholdMps"/> 系）が有効、横移動の割引
 /// （<see cref="FieldingCoefficients.InfielderLateralSpeedFactor"/>）は中立値（効きが小さく得点だけ動いたので現状オフ・式は残す）。
 /// 加速で間を抜けるゴロが増え（ゴロが内野を抜ける割合 2.0%→6.7%）、増えたぶんは内野安打の側を締めて得点帯を保った。</para>
@@ -35,13 +35,19 @@ public sealed class InfielderReachModelTests
     }
 
     [Fact]
-    public void InfielderCanCutOff_DefaultCoefficients_ShortstopCannotCutOffFastGrounder()
+    public void InfielderCanCutOff_DefaultFastGrounderDelay_ShortstopCannotCutOffFastGrounder()
     {
-        var coeff = new FieldingCoefficients();
-        var path = FastGrounderPastShortstop(coeff);
+        // 加速は無効（∞）にして、強打球の一歩目の遅れ（既定）だけの効きを見る（加速だけで届かなくなる前提に依存しない）。
+        // 遅れを払うと間に合わない境界の当たり（x=-21.0）は、遅れを外せば間に合う＝対照。
+        var coeff = new FieldingCoefficients { InfielderAccelMps2 = 1_000_000.0 };
+        var noDelay = coeff with { FastGrounderReactionThresholdMps = 1_000_000.0 };
         var fielders = new[] { Shortstop() };
 
-        Assert.False(FieldingResolver.InfielderCanCutOff(fielders, path, coeff));
+        Assert.False(FieldingResolver.InfielderCanCutOff(fielders, FastGrounderPastShortstop(coeff, -21.0), coeff));
+        Assert.True(FieldingResolver.InfielderCanCutOff(fielders, FastGrounderPastShortstop(noDelay, -21.0), noDelay));
+        // 境界の両側（0.5m ずつ）: 手前は遅れを払っても届く・先は遅れが無くても届かない＝境界が遅れで決まっている
+        Assert.True(FieldingResolver.InfielderCanCutOff(fielders, FastGrounderPastShortstop(coeff, -20.5), coeff));
+        Assert.False(FieldingResolver.InfielderCanCutOff(fielders, FastGrounderPastShortstop(noDelay, -21.5), noDelay));
     }
 
     [Fact]

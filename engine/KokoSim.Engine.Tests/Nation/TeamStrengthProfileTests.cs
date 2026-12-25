@@ -80,13 +80,15 @@ public sealed class TeamStrengthProfileTests
     [Fact]
     public void Pitching_IsAceWeighted_NotSimpleAverage()
     {
-        // エース80・2番手40。単純平均なら60、エース偏重(0.5/0.3/0.2)なら60超。
-        var r = new List<DevelopingPlayer> { Pitcher(80), Pitcher(40) };
+        // エース80・2番手50・3番手20。単純平均なら50、エース偏重(0.5/0.3/0.2)なら 40+15+4=59。
+        // 2人だと 2番手で埋めた値が単純平均と一致してしまうので、3人で値を固定する。
+        var r = new List<DevelopingPlayer> { Pitcher(80), Pitcher(50), Pitcher(20) };
         for (var i = 0; i < 9; i++) r.Add(Batter(50));
         var s = TeamStrengthProfile.Compute(r, C);
-        // ace80*0.5 + second40*0.3 + rest(=second)40*0.2 = 40 + 12 + 8 = 60 ... サブ重み次第。
-        // ここでは「エースに寄る＝単純平均(60)以上」を検証する。
-        Assert.True(s.Pitching >= 60, $"エース偏重のはずが {s.Pitching}");
+        var expected = (80 * C.AceWeight + 50 * C.SecondPitcherWeight + 20 * C.RestPitcherWeight)
+                       / (C.AceWeight + C.SecondPitcherWeight + C.RestPitcherWeight);
+        Assert.Equal(59.0, expected, 6);
+        Assert.Equal(expected, s.Pitching, 3);
     }
 
     [Fact]

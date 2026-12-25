@@ -142,7 +142,8 @@ public sealed class ErrorPickupThrowTests
 
         // 同じ手間のあとに一塁へ投げた場合の到達は、判定で「間に合わない」と決まった打者の到達より後になる
         var toFirstArrive = pick + handling + Dist(before.ErrorPickupPoint!.Value, Base("first")) / play.FielderThrowSpeedMps!.Value;
-        Assert.True(toFirstArrive > toLead.T0, "前提: 一塁送球の到達は送球の投げ始めより後");
+        var batterArrive = before.Runners.First(l => l.Label == "打").T1;
+        Assert.True(toFirstArrive > batterArrive, $"前提: 手間ぶん払った一塁送球は打者の到達に間に合わない（送球{toFirstArrive:F2} 打者{batterArrive:F2}）");
     }
 
     /// <summary>手間が無い（判定がお手玉の回収レースを持たない失策）なら従来どおり拾った直後に投げる。</summary>

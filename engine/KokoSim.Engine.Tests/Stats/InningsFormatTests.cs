@@ -22,6 +22,10 @@ public sealed class InningsFormatTests
     {
         var line = new PitchingLine("P", 16, 0, 0, 0, 0, 0, 0);
         Assert.Equal("5 1/3", line.InningsText);
+        var stat = new PitchingStatLine();
+        stat.Add(line, started: true);
+        Assert.Equal(line.InningsText, stat.InningsText);
+        Assert.Equal(line.InningsText, InningsFormat.Text(16));
     }
 
     [Theory]

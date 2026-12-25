@@ -11,5 +11,5 @@ public sealed record AceRestContext(
 {
     /// <summary>大会側の試合コンテキストと相手ティアから組み立てる（<paramref name="match"/> が null なら null）。</summary>
     public static AceRestContext? From(TournamentMatchContext? match, Tier opponentTier)
-        => match is null ? null : new AceRestContext(opponentTier, match.RestRoundsRemaining, match.MatchDay, match.Ledger, match.AceRestSalt);
+        => match is null ? null : new AceRestContext(opponentTier, match.RestRoundsRemaining, match.LedgerDay, match.Ledger, match.AceRestSalt);
 }

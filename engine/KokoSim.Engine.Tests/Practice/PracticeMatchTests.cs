@@ -296,7 +296,6 @@ public sealed class PracticeMatchTests
         public IRandomSource Fork(ulong streamId) => this;
     }
 
-    /// <summary>詳細シムの継ぎ目のスタブ（乱数を1回消費して結果を作る＝決定論を検証できる）。</summary>
     // 試合開始前の画面が天気を先読みする入口（MatchRngAfterAcceptance）は、BeginRequest が実際に試合へ渡す rng と
     // 同じ列を作る＝画面の天気・気温と試合に効く気温が一致する。
     [Fact]
@@ -329,6 +328,7 @@ public sealed class PracticeMatchTests
         }
     }
 
+    /// <summary>詳細シムの継ぎ目のスタブ（乱数を1回消費して結果を作る＝決定論を検証できる）。</summary>
     private sealed class StubResolver : IPlayerMatchResolver
     {
         public PlayerMatchDetail Resolve(School manager, School opponent, IRandomSource rng, bool mercyRuleEnabled,

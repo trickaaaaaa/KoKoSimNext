@@ -72,8 +72,8 @@ public sealed class NewSchoolIntakeTests
     }
 
     /// <summary>
-    /// 固定人数を渡さない従来の経路は、人数も中身も一切変わらない
-    /// （<c>fixedCount</c> の追加が既存の決定論を動かしていないことの固定）。
+    /// 固定人数を渡さない従来の経路は、人数が従来の帯（IntakeMin〜IntakeMax）に収まる。
+    /// 中身が従来と同じかまでは見ない（それは determinism-baseline の指紋が見る）。
     /// </summary>
     [Fact]
     public void DefaultPath_StaysInIntakeBand()

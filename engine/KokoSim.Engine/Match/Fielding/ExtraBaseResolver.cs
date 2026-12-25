@@ -42,14 +42,28 @@ public static class ExtraBaseResolver
 
         /// <summary>
         /// 時刻 t における打球の速度[m/s]（issue #811: 外野手のファンブルの難度に使う物理量）。
-        /// 着地前（まだ空中）は初速のまま、停止後は0。<see cref="PositionAt"/> と同じ減速直線を微分しただけの値で、
+        /// 着地前（まだ空中）は初速のまま、停止後は0。フェンスに達する経路は <see cref="PositionAt"/> と同じ減速直線を微分した値だが、
+        /// 柵に当たった後は跳ね返った球の速さ（到達時の残速 × <see cref="FieldingCoefficients.FenceRestitution"/> から
+        /// 同じ減速で落ちる・<see cref="ComputeFenceCarom"/> と同じ式）を返す（issue #2627）。
         /// 新たな乱数・新たな経路は持たない。
         /// </summary>
-        public double SpeedAt(double t)
+        public double SpeedAt(double t, FieldingCoefficients c)
         {
             var tau = Math.Max(0.0, t - HangTimeSeconds);
             var tStop = DecelMps2 > 0 ? InitialSpeedMps / DecelMps2 : 0.0;
             var te = Math.Min(tau, tStop);
+            if (ReachedFence)
+            {
+                var decel = Math.Max(0.1, DecelMps2);
+                var disc = Math.Max(0.0, InitialSpeedMps * InitialSpeedMps - 2.0 * decel * RollDistanceM);
+                var remaining = Math.Sqrt(disc);
+                var hitTau = (InitialSpeedMps - remaining) / decel;
+                if (tau > hitTau)
+                {
+                    var bounce = remaining * Math.Max(0.0, c.FenceRestitution);
+                    return Math.Max(0.0, bounce - decel * (tau - hitTau));
+                }
+            }
             return Math.Max(0.0, InitialSpeedMps - DecelMps2 * te);
         }
     }

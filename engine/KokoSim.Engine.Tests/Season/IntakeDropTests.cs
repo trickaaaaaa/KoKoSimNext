@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Season;
@@ -27,12 +28,21 @@ public sealed class IntakeDropTests
         AbilityKind.Steal, // 走塁練習の副効果（issue #1168）
     };
 
+    // 下げの対象の集合には入るが、身体系（名声中心から作る）なので生成では下げない能力（下の Drop テストが Speed・肩で固定）。
+    private static readonly AbilityKind[] PhysicalInSetButNotLowered =
+    {
+        AbilityKind.Speed, AbilityKind.ArmStrength, AbilityKind.Stamina,
+    };
+
     [Fact]
     public void DefaultPlan_GrowsExactlyTheExpectedAbilities()
     {
         var grown = TrainingPresets.IntakeDropAbilities();
         Assert.All(GrownByDefault, k => Assert.Contains(k, grown));
         Assert.All(NotGrownByDefault, k => Assert.DoesNotContain(k, grown));
+        // どの一覧にも無い能力が紛れていない・一覧の能力が欠けていない＝集合として一致する（スタミナ・走力・肩は身体系の一覧）。
+        Assert.True(new HashSet<AbilityKind>(GrownByDefault.Concat(PhysicalInSetButNotLowered)).SetEquals(grown),
+            $"伸びる能力: {string.Join(",", grown.OrderBy(k => k))}");
     }
 
     // issue #2085: お任せには球速練習・変化球練習が少し入る（最速・キレ・球威も少し伸びる）が、伸びが下げ幅に届かないので

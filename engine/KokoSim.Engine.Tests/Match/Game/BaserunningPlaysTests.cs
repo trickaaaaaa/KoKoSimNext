@@ -446,7 +446,8 @@ public sealed class BaserunningPlaysTests
             thrown, PlateAppearanceResult.ReachedOnError, new Player(), 0, coeff,
             new SequenceRandom(0.99, 0.0), errorKind: FieldingErrorKind.Throw);
 
-        var caught = new BaseState { Second = new Player { Baserunning = 50 }, Third = new Player { Baserunning = 50 } };
+        var caughtSecond = new Player { Baserunning = 50 };
+        var caught = new BaseState { Second = caughtSecond, Third = new Player { Baserunning = 50 } };
         var c = BaserunningModel.ApplyDetailed(
             caught, PlateAppearanceResult.ReachedOnError, new Player(), 0, coeff,
             new SequenceRandom(0.99, 0.0), errorKind: kind);
@@ -456,7 +457,7 @@ public sealed class BaserunningPlaysTests
         // 症状そのもの: お手玉で二塁走者が生還しない（悪送球なら還る）。
         Assert.Equal(2, t.Runs);
         Assert.Equal(1, c.Runs);
-        Assert.Same(caught.Third, caught.Third);   // 元二塁走者は三塁で止まる
+        Assert.Same(caughtSecond, caught.Third);   // 元二塁走者は三塁で止まる
         Assert.NotNull(caught.Third);
     }
 
@@ -550,11 +551,11 @@ public sealed class BaserunningPlaysTests
         Speed = 50, Steal = 50, Baserunning = 50, ArmStrength = 50, Fielding = 50, Catching = 50,
     };
 
-    private static Team WeakContactTeam(string name)
+    private static Team WeakContactTeam(string name, int catcherCatching = 50)
     {
         var order = new List<Player>
         {
-            WeakContact(FieldPosition.Catcher), WeakContact(FieldPosition.FirstBase), WeakContact(FieldPosition.SecondBase),
+            WeakContact(FieldPosition.Catcher) with { Catching = catcherCatching }, WeakContact(FieldPosition.FirstBase), WeakContact(FieldPosition.SecondBase),
             WeakContact(FieldPosition.ThirdBase), WeakContact(FieldPosition.Shortstop), WeakContact(FieldPosition.LeftField),
             WeakContact(FieldPosition.CenterField), WeakContact(FieldPosition.RightField),
             WeakContact(FieldPosition.Pitcher) with { Name = name + "P", Pitching = PitcherAttributes.LeagueAverage },
@@ -566,12 +567,21 @@ public sealed class BaserunningPlaysTests
     [Fact]
     public void DropThirdStrike_Disabled_DoesNotChangeGame()
     {
-        // 既定は issue #661 で再び 0（オフ）。ここでは明示的に 0 を指定してゲートを検証する。
-        var off = new GameContext { Baserunning = C with { DropThirdStrikeReachProb = 0.0 } };
-        var a = GameEngine.Play(WeakContactTeam("A"), WeakContactTeam("H"), off, new Xoshiro256Random(42));
-        var b = GameEngine.Play(WeakContactTeam("A"), WeakContactTeam("H"), off, new Xoshiro256Random(42));
-        Assert.Equal(a.AwayRuns, b.AwayRuns); // 決定論維持
-        Assert.Equal(a.TotalPitches, b.TotalPitches);
+        // 既定（0.39）ではなく明示的に 0 を指定してゲートを検証する。
+        // オフなら振り逃げは1件も起きない。対照のオン（0.9）では同じ顔ぶれ・同じシードで起きる＝ゲートが見張られる（issue #2684）。
+        // オフ側は捕手を弱く（Catching=10）・傾きを大きくして、ゲート（ReachProb>0）が外れると
+        // 捕手由来の項だけで確率が約0.4になる状態にする＝ゲートを外すと件数が増えて赤くなる。
+        var off = new GameContext { Baserunning = C with { DropThirdStrikeReachProb = 0.0, DropThirdStrikeCatchingSlope = 0.01 } };
+        var on = new GameContext { Baserunning = C with { DropThirdStrikeReachProb = 0.9 } };
+        var offCount = 0;
+        var onCount = 0;
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            offCount += GameEngine.Play(WeakContactTeam("A", 10), WeakContactTeam("H", 10), off, new Xoshiro256Random(seed)).DroppedThirdStrikeCount;
+            onCount += GameEngine.Play(WeakContactTeam("A"), WeakContactTeam("H"), on, new Xoshiro256Random(seed)).DroppedThirdStrikeCount;
+        }
+        Assert.Equal(0, offCount);
+        Assert.True(onCount > 0, "対照（0.9）でも振り逃げが0件＝ゲートの検査になっていない");
     }
 
     // 6,000試合を回す統計テスト＝Heavy（数百試合以上のフルゲームループは fast に置かない。issue #361）。
@@ -709,10 +719,10 @@ public sealed class BaserunningPlaysTests
             var a = GameEngine.Play(Brainy("A", off), Brainy("H", off), new GameContext(), new Xoshiro256Random(s));
             var b = GameEngine.Play(
                 Brainy("A", on), Brainy("H", on), new GameContext { Tactics = on }, new Xoshiro256Random(s));
-            attemptsOn += b.AwayTactics.StealAttempts + b.HomeTactics.StealAttempts;
+            attemptsOn += b.AwayTactics.StealThirdAttempts + b.HomeTactics.StealThirdAttempts;
             if (a.TotalRuns != b.TotalRuns) differs = true;
         }
-        Assert.True(attemptsOn > 0, "三盗を積極化しても盗塁企図が一度も発生しない");
+        Assert.True(attemptsOn > 0, "三盗を積極化しても三盗の企図が一度も発生しない");
         Assert.True(differs, "三盗を積極化しても試合結果が一切変わらない");
     }
 

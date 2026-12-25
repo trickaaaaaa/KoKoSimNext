@@ -145,6 +145,7 @@ public sealed class SaveSizeTests
         report.AppendLine("|---|---|---|---|---|---|");
 
         var advancedThrough = 1;
+        double firstPerPlayer = 0, lastPerPlayer = 0;
         foreach (var year in checkpoints)
         {
             while (advancedThrough < year)
@@ -164,6 +165,8 @@ public sealed class SaveSizeTests
             AiRosterSaves.RestoreInto(new NationRosters(deps), arr);
             var loadMs = sw.ElapsedMilliseconds;
 
+            lastPerPlayer = (double)rawBytes / playerCount;
+            if (year == checkpoints[0]) firstPerPlayer = lastPerPlayer;
             report.AppendLine($"| {year} | {playerCount} | {rawBytes:N0} B | {gzBytes:N0} B | " +
                 $"{(double)rawBytes / playerCount:F0} B | {loadMs} ms |");
         }
@@ -171,6 +174,10 @@ public sealed class SaveSizeTests
         var text = report.ToString();
         _out.WriteLine(text);
         TryWriteReport("save-size-by-year.txt", text);
+
+        // 実測: 1人あたり 1年目582B → 13年目585B（ほぼ増えない）。年を重ねて1人あたりが膨らむ退行を見張る。
+        Assert.True(lastPerPlayer <= firstPerPlayer * 1.15,
+            $"13年目の1人あたりが1年目の1.15倍を超えた: {firstPerPlayer:F0}B → {lastPerPlayer:F0}B");
     }
 
     private static void TryWriteReport(string fileName, string text)

@@ -140,16 +140,18 @@ public sealed class TrainingPlanTests
         var partial = NewBatter();
         DevelopmentModel.TrainWeekPlan(partial,
             new[] { new MenuAllocation(TrainingMenu.Batting, 100) }, // 300分中100分だけ使用
-            Ref, 0, 1.0, stages, c);
+            Ref, 0, 0.5, stages, c);   // 合宿倍率0.5＝満額でもレベルが上がらず exp が線形に読める
 
-        var exact = NewBatter();
-        DevelopmentModel.TrainWeekPlan(exact,
-            new[] { new MenuAllocation(TrainingMenu.Batting, 100) },
-            Ref, 0, 1.0, stages, c);
+        var full = NewBatter();
+        DevelopmentModel.TrainWeekPlan(full,
+            new[] { new MenuAllocation(TrainingMenu.Batting, Ref) }, // 300分を満額
+            Ref, 0, 0.5, stages, c);   // 合宿倍率0.5＝満額でもレベルが上がらず exp が線形に読める
 
-        // 残り200分は未配分で捨てられる＝100分ぶんの成長のみ。
-        Assert.Equal(exact.Exp(AbilityKind.Contact), partial.Exp(AbilityKind.Contact), 9);
-        Assert.Equal(0.0, partial.Exp(AbilityKind.Contact) - exact.Exp(AbilityKind.Contact), 9);
+        Assert.Equal(partial.Level(AbilityKind.Contact), full.Level(AbilityKind.Contact));
+        // 残り200分は未配分で捨てられる＝満額の exp のちょうど1/3（どちらも1メニュー100%＝集中ボーナスは同じ）。
+        // 未配分を満額へ引き伸ばす実装なら partial==full になり落ちる。
+        Assert.True(full.Exp(AbilityKind.Contact) > 0);
+        Assert.Equal(full.Exp(AbilityKind.Contact) / 3.0, partial.Exp(AbilityKind.Contact), 9);
     }
 
     // 7. お任せプリセットは現行の週サイクルと平均等価（回帰防止）。

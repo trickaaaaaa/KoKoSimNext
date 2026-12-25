@@ -141,9 +141,17 @@ public sealed class TimelineTests
             Assert.Equal(ta is null, tb is null);
             if (ta is null) continue;
             Assert.Equal(ta.Duration, tb!.Duration, 9);
+            // 件数だけでなく中身（位置・時刻・担当・向き）まで同じ。record の値比較で見る。
+            // 球の区間の弾み列（Hops）だけはリストなので参照比較にならないよう別に比べる。
             Assert.Equal(ta.Ball.Count, tb.Ball.Count);
-            Assert.Equal(ta.Moves.Count, tb.Moves.Count);
-            Assert.Equal(ta.Runners.Count, tb.Runners.Count);
+            for (var k = 0; k < ta.Ball.Count; k++)
+            {
+                Assert.Equal(ta.Ball[k] with { Hops = null }, tb.Ball[k] with { Hops = null });
+                Assert.Equal(ta.Ball[k].Hops is null, tb.Ball[k].Hops is null);
+                if (ta.Ball[k].Hops is { } ha) Assert.Equal(ha, tb.Ball[k].Hops!);
+            }
+            Assert.Equal(ta.Moves, tb.Moves);
+            Assert.Equal(ta.Runners, tb.Runners);
         }
     }
 
@@ -1255,7 +1263,7 @@ public sealed class TimelineTests
         Assert.Single(baseTl.Ball, b => b.Kind == BallSegmentKind.Throw || b.Kind == BallSegmentKind.Carry);
         var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field, batterArrive);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field);
 
         var first = new TimelinePoint(field.FirstBase.X, field.FirstBase.Z);
         var second = new TimelinePoint(field.SecondBase.X, field.SecondBase.Z);
@@ -1282,7 +1290,7 @@ public sealed class TimelineTests
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
         var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field, batterArrive);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field);
 
         var carry = tl.Ball.Single(b => b.Kind == BallSegmentKind.Carry);
         var throwSeg = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw);
@@ -1301,7 +1309,7 @@ public sealed class TimelineTests
         var baseTl = TimelineBuilder.BuildBattedBall(
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field, batterArriveAnchor: 5.0);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field);
 
         Assert.Same(baseTl, tl);
     }
@@ -1315,7 +1323,7 @@ public sealed class TimelineTests
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
         var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field, batterArrive);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field);
 
         var carryArrive = tl.Ball.Single(b => b.Kind == BallSegmentKind.Carry).T1;
         var batterOutJudgement = tl.Judgements.Single(j => j.Label == "打" && j.Kind == JudgementKind.Out);
@@ -1341,7 +1349,7 @@ public sealed class TimelineTests
         var withRunner = TimelineBuilder.AppendRunnerLegs(
             baseTl, new[] { move }, field, new BaserunningCoefficients(), new FieldingCoefficients());
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(withRunner, play, field, batterArrive, runnerOut: false);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(withRunner, play, field, runnerOut: false);
 
         var second = new TimelinePoint(field.SecondBase.X, field.SecondBase.Z);
         var throwArrive = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw).T1;
@@ -1360,7 +1368,7 @@ public sealed class TimelineTests
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
         var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field, batterArrive);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field);
 
         var carry = tl.Ball.Single(b => b.Kind == BallSegmentKind.Carry);
         var throwSeg = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw);
@@ -1459,7 +1467,7 @@ public sealed class TimelineTests
                     b => b.Kind == BallSegmentKind.Throw && Near(b.From, third) && Near(b.To, first));
                 // 封殺だけで一塁へ転送しない残差（issue #797 と同じ A-3。ForceOnly）は一塁への送球自体が
                 // 絵に無い＝この打席はこのテストの対象外（Carry→Throw連鎖そのものの検査は次の候補で続ける）。
-                // 投げないときも二塁はアウトになっていること（自分で踏んだ封殺）だけは確かめる。
+                // 投げないときも三塁はアウトになっていること（自分で踏んだ封殺）だけは確かめる。
                 if (throwSeg is null)
                 {
                     Assert.Contains(tl.Judgements, j => j.Kind == JudgementKind.Out && System.Math.Abs(j.T - carry.T1) < 1e-6);
@@ -1471,9 +1479,10 @@ public sealed class TimelineTests
                 Assert.True(throwSeg.T1 <= tl.Duration + 1e-6);
 
                 var thirdOutLeg = tl.Runners.FirstOrDefault(leg => leg.OutAtEnd && Near(leg.To, third));
-                if (thirdOutLeg is not null)
+                // アウトになった走者のレッグが無いと判定の突き合わせが丸ごと飛ぶ＝必ず見つかること。
+                Assert.NotNull(thirdOutLeg);
                 {
-                    var judgement = Assert.Single(tl.Judgements, j => j.Label == thirdOutLeg.Label);
+                    var judgement = Assert.Single(tl.Judgements, j => j.Label == thirdOutLeg!.Label);
                     Assert.Equal(JudgementKind.Out, judgement.Kind);
                     Assert.Equal(carry.T1, judgement.T, 6);
                 }
@@ -1524,9 +1533,10 @@ public sealed class TimelineTests
                 Assert.DoesNotContain(tl.Ball, b => b.Kind == BallSegmentKind.Throw && Near(b.To, second));
 
                 var secondOutLeg = tl.Runners.FirstOrDefault(leg => leg.OutAtEnd && Near(leg.To, second));
-                if (secondOutLeg is not null)
+                // アウトになった走者のレッグが無いと判定の突き合わせが丸ごと飛ぶ＝必ず見つかること。
+                Assert.NotNull(secondOutLeg);
                 {
-                    var judgement = Assert.Single(tl.Judgements, j => j.Label == secondOutLeg.Label);
+                    var judgement = Assert.Single(tl.Judgements, j => j.Label == secondOutLeg!.Label);
                     Assert.Equal(JudgementKind.Out, judgement.Kind);
                     Assert.Equal(carry.T1, judgement.T, 6);
                 }
@@ -1574,7 +1584,7 @@ public sealed class TimelineTests
     public void BackHomeThrows_DeepBall_DrawsRelayChainToHome_WithOutCaption()
     {
         var field = new FieldGeometry();
-        var play = OutfieldHit(90); // 深い当たり（issue #1862案B の分岐約82mより遠い）＝中継が入る
+        var play = OutfieldHit(90); // 深い当たり（issue #1862案B の分岐（約71m、既定の肩）より遠い）＝中継が入る
         var baseTl = TimelineBuilder.BuildBattedBall(
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
         Assert.DoesNotContain(baseTl.Ball, b => b.Kind == BallSegmentKind.Throw); // 外野安打は元々送球なし
@@ -1646,7 +1656,7 @@ public sealed class TimelineTests
     public void BackHomeThrows_DirectReturn_CutoffFielderStillStandsOnTheLine_ButDoesNotTouchTheBall()
     {
         var field = new FieldGeometry();
-        // 70m: issue #1862案B の分岐（約82m、既定肩）より近い＝直接返球になる距離。かつ外野ゾーン
+        // 70m: issue #1862案B の分岐（約71m、既定の肩）より近い＝直接返球になる距離。かつ外野ゾーン
         // （FieldGeometry.OutfieldBoundaryM=46m 超）なので陣形が二塁手を中継役に割り当てる。
         var play = FieldingPlayFixtures.OutfieldHit(FieldPosition.CenterField, landingX: 0, landingZ: 70.0, fieldedAtSeconds: 3.2);
         var baseTl = TimelineBuilder.BuildBattedBall(
@@ -1932,7 +1942,7 @@ public sealed class TimelineTests
     [Fact]
     public void StealTimeline_ThrowSpeedReflectsArmNotCatcherFielding()
     {
-        // 走力80 vs 守備90/30 の濃淡を額面どおり見る（効き＝恒等）。既定の効き 0.55 では差が矛盾ガードの中に埋もれる。
+        // 走力80 vs 守備90/30 の濃淡を額面どおり見る（効き＝恒等）。既定の効きでは差が矛盾ガードの中に埋もれる。
         var c = new BaserunningCoefficients { AbilityEffect = AbilityEffectCoefficients.Identity };
         var field = new FieldGeometry();
         var runner = new Player { Speed = 80, Steal = 75 };
@@ -3152,7 +3162,7 @@ public sealed class TimelineTests
     public void BackHomeThrows_CutoffWaypoint_MatchesCutoffFielderPosition()
     {
         var field = new FieldGeometry();
-        var play = OutfieldHit(90); // 深い当たり（issue #1862案B の分岐約82mより遠い）＝中継が入る
+        var play = OutfieldHit(90); // 深い当たり（issue #1862案B の分岐（約71m、既定の肩）より遠い）＝中継が入る
         var baseTl = TimelineBuilder.BuildBattedBall(
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
 
@@ -3386,7 +3396,7 @@ public sealed class TimelineTests
     }
 
     [Fact]
-    public void ThroughInfieldHit_FromRealPhysics_SecondInfielderIsOppositeSide_AndFingerprintFree()
+    public void ThroughInfieldHit_FromRealPhysics_SecondInfielderIsOppositeSide()
     {
         var aero = new KokoSim.Engine.Match.Pitching.Aerodynamics();
         var field = new FieldGeometry();

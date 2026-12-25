@@ -166,4 +166,26 @@ public sealed class AbilityExtremeTests
         Assert.All(result.Rows, r => Assert.True(r.Failure is null && r.Cell is not null, $"{r.Id}: {r.Failure}"));
         Assert.Contains(result.Rows, r => r.Id == AbilityExtremes.AllId && r.High);
     }
+
+    [Fact]
+    public void Report_FailureRowHasSameColumnsAsHeader_AndNoTargetsMeansNoJudgement()
+    {
+        var ok = Cell(300, 1000, 1100, 0, 0, 0, 50);
+        var r = new AbilityExtremes.Result(10, 1, new[]
+        {
+            new AbilityExtremes.Row("contact", "ミート", true, ok, null),
+            new AbilityExtremes.Row("power", "パワー", false, null, "例外 X"),
+        });
+        var lines = AbilityExtremes.Report(r).Split('\n');
+        var header = lines.First(l => l.StartsWith("| 条件"));
+        var fail = lines.First(l => l.StartsWith("| パワー"));
+        var good = lines.First(l => l.StartsWith("| ミート"));
+        int Cols(string l) => l.Count(ch => ch == '|');
+        Assert.Equal(Cols(header), Cols(fail));
+        Assert.Equal(Cols(header), Cols(good));
+        Assert.Contains("NG", fail);
+        Assert.Contains("例外 X", fail);
+        Assert.Contains("判定なし", good);
+        Assert.DoesNotContain("OK", good);
+    }
 }

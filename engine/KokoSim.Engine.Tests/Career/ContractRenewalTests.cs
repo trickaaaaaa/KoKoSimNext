@@ -98,9 +98,12 @@ public sealed class ContractRenewalTests
         Assert.Equal(3, set.LevelOf("scouting"));
     }
 
-    /// <summary>段を上げる選択はすぐ効き、その段の年額が引かれる。</summary>
+    /// <summary>
+    /// いまの段を選ぶと、その段の年額が引かれ、適用しても契約は予約なしで残る。
+    /// （更新の対象は最上段が Lv1 の系統だけで、現段より上は無い。「上げる」ことはできないので、上げる側の確認ではない）
+    /// </summary>
     [Fact]
-    public void Draft_RaisingTakesEffectNow()
+    public void Draft_ChoosingTheCurrentLevel_CostsThatLevelAndStaysSigned()
     {
         var set = Signed(("coach_batting", 0), ("expedition", 1));
         var draft = new ContractRenewalDraft(Catalog, set);

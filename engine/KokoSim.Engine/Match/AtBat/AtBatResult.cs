@@ -24,8 +24,10 @@ public sealed record AtBatResult(PlateAppearanceResult Result, int Pitches)
     public PlayTimeline? TimelineWithoutRecoveredThrow { get; init; }
 
     /// <summary>
-    /// 守備解決の幾何（設計書12 §2.2, F1）。インプレーの打席では常に入る（観戦しなくても省かない）。
-    /// 本塁クロスプレー（バックホーム憤死）の判定入力になるため、省くと本塁の判定が変わる。
+    /// 守備解決の幾何（設計書12 §2.2, F1）。通常の打撃で飛んだ打球で決着した打席（ファウルフライのアウトも含む）では、
+    /// タイムライン捕捉の有無によらず必ず入る。本塁クロスプレー（バックホーム憤死）の判定入力になるため、省くと本塁の判定が変わる。
+    /// 三振・四死球・バント・スクイズ・球数上限での打ち切り（<see cref="CutOffAtPitchLimit"/>）・打席結果の強制発動では null
+    /// （バントの処理は <see cref="BuntFielding"/> が持つ）。読む側は null を考える。
     /// GameEngine が塁状況確定後に併殺の送球連鎖などを組むため、処理野手・捕球点・送球時刻を持ち回す。
     /// </summary>
     public FieldingPlay? Play { get; init; }

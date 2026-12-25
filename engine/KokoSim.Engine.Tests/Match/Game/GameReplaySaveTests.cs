@@ -58,6 +58,9 @@ public sealed class GameReplaySaveTests
 
         // 復元（同シードで confirmedPa ぶん再生して位置を復元）→ 続きを drain。
         var resumed = GameReplay.Restore(Team("A"), Team("H"), new GameContext(), restored!);
+        // 中断位置から再開している: 復元直後に確定済みの打席が保存した数と一致する（続きを流す前に確かめる。
+        // 最後まで流した結果だけでは、1打席多く／少なく再生して止めても一致してしまう）。
+        Assert.Equal(confirmedPa, resumed.Progress.Log.Count);
         while (resumed.Steps.MoveNext()) { /* 続行 */ }
         var continued = GameResultDigest.Sha256Of(GameEngine.BuildResult(resumed.Progress));
 

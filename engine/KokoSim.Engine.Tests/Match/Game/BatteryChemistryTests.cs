@@ -190,6 +190,16 @@ public sealed class BatteryChemistryTests
         var zero = Play(new Dictionary<(int, int), double> { [(109, 100)] = 0.0 });
         Assert.Equal(a.TotalPitches, zero.TotalPitches);
         Assert.Equal(a.HomeRuns, zero.HomeRuns);
+
+        // 60イニングの記録を渡すと試合が変わるシードが1つ以上ある（issue #2684: 記録の配線が切れても緑だった）。
+        var ledger = new Dictionary<(int, int), double> { [(109, 100)] = 60.0 };
+        Assert.Contains(Enumerable.Range(0, 40), i =>
+        {
+            var seed = 11UL + (ulong)i;
+            GameResult P(IReadOnlyDictionary<(int, int), double>? l)
+                => GameEngine.Play(TeamWithIds("A", 100, l), TeamWithIds("H", 200), new GameContext(), new Xoshiro256Random(seed));
+            return GameResultDigest.Sha256Of(P(null)) != GameResultDigest.Sha256Of(P(ledger));
+        });
     }
 
     [Fact]

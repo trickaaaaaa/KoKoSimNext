@@ -61,14 +61,17 @@ public class BobbleErrorTests
     public void Disabled_TurnsEveryBobbleBackIntoAnInfieldHit()
     {
         var off = Coeff with { BobbleErrorMinJitterSeconds = 0.0 };
+        var bobbles = 0;
         for (ulong s = 1; s < 2000; s++)
         {
             var on = Resolve(s * 7919);
             if (on.ErrorKind != FieldingErrorKind.Bobble) continue;
+            bobbles++;
             var p = Resolve(s * 7919, off);
             Assert.Equal(BattedBallResult.Single, p.Result);
             Assert.Equal(on.ThrowArriveSeconds, p.ThrowArriveSeconds); // 秒は1つも動かない＝記録だけが変わる
         }
+        Assert.True(bobbles >= 40, $"お手玉が {bobbles} 件しか出ない＝無効化の検査が空回り");
     }
 
     [Fact]

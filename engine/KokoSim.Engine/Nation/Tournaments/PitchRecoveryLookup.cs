@@ -53,8 +53,8 @@ public static class PitchRecoveryLookup
     {
         if (context is null) return (new Dictionary<Player, double>(), new Dictionary<Player, double>());
 
-        var away = BuildFor(awayRoster, awayKeyOf, context.Ledger, context.MatchDay, coeff);
-        var home = BuildFor(homeRoster, homeKeyOf, context.Ledger, context.MatchDay, coeff);
+        var away = BuildFor(awayRoster, awayKeyOf, context.Ledger, context.LedgerDay, coeff);
+        var home = BuildFor(homeRoster, homeKeyOf, context.Ledger, context.LedgerDay, coeff);
         return (away, home);
     }
 

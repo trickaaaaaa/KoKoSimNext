@@ -275,6 +275,8 @@ public sealed class NationalTournamentEngineTests
         {
             // 6校＝3ラウンド。不戦勝があるので実際の試合数はラウンド数以下。
             Assert.NotEmpty(r.Path);
+            // 優勝校が勝った全カード＝ブラケット上の勝ち数と同じ数（1試合欠けても赤）。
+            Assert.Equal(r.Wins[r.ChampionId], r.Path.Count);
             Assert.True(r.Path.Count <= 3);
             // 決勝（残り1）は必ず含む＝優勝までの最後の1勝。
             Assert.Contains(r.Path, m => m.RoundsRemaining == 1);

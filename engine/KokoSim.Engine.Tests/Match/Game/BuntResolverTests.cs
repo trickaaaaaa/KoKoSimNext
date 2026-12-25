@@ -23,11 +23,12 @@ public sealed class BuntResolverTests
     // ── ①ボール球見送り ──
 
     [Fact]
-    public void TakeProbability_IsZero_AtZoneEdge_AndRisesWithDistance()
+    public void TakeProbability_StartsAtTheBaseValue_AtZoneEdge_AndRisesWithDistance()
     {
-        var batter = new Player { Discipline = 50 };
+        var batter = new Player { Discipline = 50 - AbilityScale.Delta };   // 効きの入口で中立（実効50）
         var atEdge = BuntResolver.TakeProbability(0.0, batter, C);
         var farOutside = BuntResolver.TakeProbability(0.5, batter, C);
+        Assert.Equal(C.BuntTakeBase, atEdge, 6);   // 縁の見送りは0ではなく土台の値
         Assert.True(farOutside > atEdge, $"距離で見送り確率が上がらない: edge={atEdge:F2} far={farOutside:F2}");
     }
 

@@ -18,7 +18,7 @@ namespace KokoSim.Engine.Tests.Match.Tactics;
 public sealed class EnemyAiTests
 {
     private static readonly EnemyAiCoefficients Ai = new();
-    // 采配ロジックの単体テストは表示能力を額面どおり効かせる（効き＝恒等）。既定の効き 0.55 では
+    // 采配ロジックの単体テストは表示能力を額面どおり効かせる（効き＝恒等）。既定の効きでは
     // 走力95 vs 肩20 の「余裕の盗塁」が中庸に寄り、しきい値の前提（際どい/余裕）が崩れる。
     private static readonly BaserunningCoefficients Br = new() { AbilityEffect = AbilityEffectCoefficients.Identity };
 

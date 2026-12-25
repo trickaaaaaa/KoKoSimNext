@@ -81,7 +81,7 @@ dotnet run --project engine/KokoSim.Balance -- monkey --replay mk1:match:0033821
 
 正常なセーブ（自校ロスター3学年＋全国の数校のロスター）を JSON の木で変異させる: 切り詰め・キーの削除・型の差し替え・極端な数値・版の書き換え・null 注入・ゴミの挿入・配列要素の複製（1ケース 1〜3 個）。判定:
 
-- `SaveCodec.TryDeserialize` は壊れた入力でも**例外で落ちない**（契約）。`PeekVersion`／`PeekHeader` も同じ
+- `SaveCodec.TryDeserialize` は壊れた入力でも**例外で落ちない**（契約）。`PeekHeader` も同じ
 - 読めなかったときは理由が空でない
 - 読めたセーブは 書き出し→読み込み→書き出し で**同じに戻る**（素材そのものも毎ケース確かめる）
 

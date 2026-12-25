@@ -17,6 +17,13 @@ public sealed record TournamentMatchContext(
     int RoundsRemaining, int MatchDay, TournamentPitchLedger Ledger, int TieReplay = 0, ulong AceRestSalt = 0,
     int? AceRestRoundsRemaining = null)
 {
+    /// <summary>
+    /// 投手台帳を引く日（設計書05 §1.3）。引き分け再試合は初戦の翌日の扱い＝初戦の球数が「1日休んだ状態」で効き、
+    /// 週500球にも数える。台帳へ記録する日（<see cref="MatchDay"/>）は動かさず、引く側だけをずらす
+    /// （記録をずらすと次の回戦の日と重なりうるため）。初戦（再試合回0）は <see cref="MatchDay"/> と同じ。
+    /// </summary>
+    public int LedgerDay => MatchDay + (TieReplay > 0 ? 1 : 0);
+
     /// <summary>温存判断が使う残り試合数。</summary>
     public int RestRoundsRemaining => AceRestRoundsRemaining ?? RoundsRemaining;
 

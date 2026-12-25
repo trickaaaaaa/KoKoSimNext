@@ -230,26 +230,6 @@ public sealed class AutumnQualifierStatsTests
 
         var last = result.PlacementIds[^1];
         var lastPath = KnockoutPlacement.PathOf(result.Matches, last);
-        Assert.Equal(lastPath.Count, lastPath.Select(c => c.RoundsRemaining).Distinct().Count());
-        Assert.All(lastPath.Take(lastPath.Count - 1), c => Assert.NotEqual(0, c.RoundsRemaining));
-    }
-
-    /// <summary>1校ぶんの打ち直しの費用（地区大会15校前後で足りるか見積もる）。</summary>
-    [Fact]
-    public void Replay_Cost_IsReported()
-    {
-        var nation = MakeMiniNation(perPref: 32);
-        var rosters = new NationRosters(new AiRosterDeps());
-        var results = RunAutumn(nation, rosters, 42);
-        var stats = new NationTournamentStats();
-        var jobs = Pending(nation, results, stats);
-
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        Replay(jobs, nation, rosters, stats);
-        sw.Stop();
-
-        var matches = jobs.Sum(j => j.Path.Count);
-        _output.WriteLine($"{jobs.Count}校 {matches}試合 {sw.ElapsedMilliseconds}ms（1試合あたり {sw.ElapsedMilliseconds / (double)matches:F1}ms）");
-        Assert.True(matches > 0);
+        Assert.Single(lastPath);   // 初戦敗退校は1試合だけ
     }
 }

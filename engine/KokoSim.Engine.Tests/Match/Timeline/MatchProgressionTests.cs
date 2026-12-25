@@ -137,6 +137,11 @@ public sealed class MatchProgressionTests
         Assert.Equal(10, confirmed); // 試合序盤の10打席は必ず存在する
     }
 
+    // 控えは投手→野手の順の1本の名簿＝添字0は代打要員でなく二番手投手。代打要員は名前で引く。
+    private static int PinchHitterIndex(MatchProgression prog) =>
+        prog.SubstitutionOptions(teamIsAway: false)!.Reserves
+            .Select((p, i) => (p, i)).First(x => x.p.Name == PinchHitterName).i;
+
     // (代打) 7回に代打→以降の打席にその代打が現れる（采配がエンジンに届く）。
     [Fact]
     public void PinchHitInSeventh_AppearsInSubsequentPlateAppearances()
@@ -154,7 +159,7 @@ public sealed class MatchProgressionTests
             if (prog.IsFinished) continue;
 
             // 自校（後攻 home）に代打を送る（采配窓）。送れないシードは飛ばす。
-            if (!prog.PinchHitUpcoming(offenseIsAway: false, benchIndex: 0)) continue;
+            if (!prog.PinchHitUpcoming(offenseIsAway: false, benchIndex: PinchHitterIndex(prog))) continue;
 
             // 以降の打席に代打ヒーローが現れることを確認。
             var appeared = false;
@@ -177,7 +182,8 @@ public sealed class MatchProgressionTests
         var prog = new MatchProgression(Team("A", true), Team("H", true),
             new GameContext { CaptureTimelines = true }, 42UL);
         while (prog.Advance() && prog.Current!.Inning < 7) { }
-        prog.PinchHitUpcoming(offenseIsAway: false, benchIndex: 0);
+        Assert.True(prog.PinchHitUpcoming(offenseIsAway: false, benchIndex: PinchHitterIndex(prog)), "代打を送れなかった");
+        Assert.Contains(prog.Save().Decisions, d => d.Kind == GameDecisionKind.PinchHit && !d.OffenseIsAway);
         while (prog.Advance()) { }
         var direct = GameResultDigest.Sha256Of(prog.BuildResult());
 
@@ -546,5 +552,7 @@ public sealed class MatchProgressionTests
         {
             Assert.False(prog.PendingForcedPitcherChange);
         }
+        // 自動で継投される（待ちを出さずに投手を替えている）。球数制限1球なので必ず替わる。
+        Assert.NotEmpty(prog.PitchingChanges);
     }
 }

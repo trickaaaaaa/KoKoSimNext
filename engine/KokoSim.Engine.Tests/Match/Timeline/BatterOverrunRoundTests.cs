@@ -101,7 +101,7 @@ public sealed class BatterOverrunRoundTests
         var second = Field.SecondBase;
         var end = legs[3].To;
 
-        // 弧の終点は一塁より二塁寄り（一塁の先で内野側へ回り込む）で、4〜8m離れる
+        // 弧の終点は一塁より二塁寄り（一塁の先で内野側へ回り込む）で、2.5〜8m離れる
         var away = Math.Sqrt((end.X - first.X) * (end.X - first.X) + (end.Z - first.Z) * (end.Z - first.Z));
         Assert.InRange(away, 2.5, 8.0);
         var dFirst = away;

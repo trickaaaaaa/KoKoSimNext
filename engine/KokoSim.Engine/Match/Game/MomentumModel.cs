@@ -102,25 +102,4 @@ public static class MomentumModel
     /// <summary>実効ミート・制球への倍率（段階0以下なら1.0＝恒等）。</summary>
     public static double Multiplier(int level, MomentumCoefficients c)
         => 1.0 + Math.Max(0, level) * c.MultiplierPerLevel;
-
-    /// <summary>打者へ適用（<see cref="PressureModel.ApplyBatter"/> と同じ経路）。倍率1.0なら恒等。</summary>
-    public static BatterAttributes ApplyBatter(BatterAttributes b, int level, MomentumCoefficients c)
-    {
-        var m = Multiplier(level, c);
-        if (m == 1.0) return b;
-        // 打者側は丸めない（issue #1631）: 小さな倍率が物理層の入力に届くまで double のまま保つ。
-        return b with { Contact = ClampBatterAbility(b.Contact * m) };
-    }
-
-    /// <summary>投手へ適用（<see cref="PressureModel.ApplyPitcher"/> と同じ経路）。倍率1.0なら恒等。</summary>
-    public static PitcherAttributes ApplyPitcher(PitcherAttributes p, int level, MomentumCoefficients c)
-    {
-        var m = Multiplier(level, c);
-        if (m == 1.0) return p;
-        return p with { Control = ClampAbility(p.Control * m) };
-    }
-
-    private static int ClampAbility(double v) => Math.Clamp((int)Math.Round(v), 1, 100);
-
-    private static double ClampBatterAbility(double v) => Math.Clamp(v, 1.0, 100.0);
 }

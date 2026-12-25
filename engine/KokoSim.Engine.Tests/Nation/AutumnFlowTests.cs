@@ -134,7 +134,7 @@ public sealed class AutumnFlowTests
     [Fact]
     public void SenbatsuBerths_DefaultTotal_MatchesDesignTarget_32()
     {
-        // 設計書05 §4（issue #1866改訂）。地区別固定枠29＋関東・東京の比較枠1＝一般枠29＋神宮枠1＋21世紀枠2＝32を固定
+        // 設計書05 §4（issue #1866改訂）。地区別固定枠28＋関東・東京の比較枠1＝一般枠29＋神宮枠1＋21世紀枠2＝32を固定
         // （枠の数え間違い回帰ガード）。
         var berths = new SenbatsuBerths();
         var generalTotal = berths.GeneralByRegion.Values.Sum() + berths.KantoTokyoShared;
@@ -321,5 +321,14 @@ public sealed class AutumnFlowTests
             Coeff, 2025, new Xoshiro256Random(3), formats);
         Assert.Equal(10, r.JinguField.Count);
         Assert.NotEmpty(r.SenbatsuField);
+
+        // 県別の形式が実際に読まれている＝形式を渡さない既定（3位決定戦なしの一発トーナメント）と、
+        // 奈良の県大会の結果が変わる（奈良は3位決定戦つき＝乱数の消費も順位も既定と違う）。
+        var plain = AutumnFlowEngine.Run(
+            SyntheticNation(24, 3), PrefTable(), Regionals(), new SenbatsuBerths(),
+            Coeff, 2025, new Xoshiro256Random(3));
+        string Signature(AutumnFlowResult x) => string.Join("|", x.PrefResults.OrderBy(kv => kv.Key)
+            .Select(kv => kv.Key + ":" + string.Join(",", kv.Value.FinalPlacement.Select(s => s.Id))));
+        Assert.NotEqual(Signature(plain), Signature(r));
     }
 }

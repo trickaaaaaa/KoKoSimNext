@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Tests.Match.Game;
@@ -80,6 +81,13 @@ public sealed class LivePitchStreamTests
             var confirmed = prog.Current!.PitchSeq.Pitches;
             // 敬遠など1球も投げない打席は投球列が空。合成列（PitchSequenceSynthesizer）へ落ちた打席も
             // 実記録が無いので比較対象から外す（実データのある打席だけを突き合わせる）。
+            // 実記録（PlayLog の PitchLog）が1球以上ある打席は、1球抜け・二重に流れを見逃さないよう件数を必ず課す。
+            var recorded = prog.PlayLog[^1].PitchLog;
+            if (recorded is { Count: > 0 })
+            {
+                Assert.True(confirmed.Count > 0, "実記録があるのに確定の投球列が空");
+                Assert.Equal(confirmed.Count, streamed.Count);
+            }
             if (confirmed.Count == streamed.Count && confirmed.Count > 0)
             {
                 for (var i = 0; i < confirmed.Count; i++)
@@ -105,30 +113,50 @@ public sealed class LivePitchStreamTests
         Assert.True(comparedPitches > 60, $"突き合わせた球数が少なすぎる（{comparedPitches}）");
     }
 
-    /// <summary>1球ごとの観測は、その球を投げ終えた時点の状態（アウト・塁・カウント）を正しく載せている。</summary>
+    /// <summary>
+    /// 1球ごとの観測は、その球を投げ終えた時点のアウトとカウントを正しく載せている。
+    /// 打席のログ（PlayLog）と突き合わせる: アウトは打席前〜打席後の範囲・球の通し番号は1から連番・
+    /// 四球で終えた打席の最後の球は4ボール／三振で終えた打席の最後の球は3ストライク。
+    /// （塁は投球後の盗塁・暴投で動くため、打席前後の塁とは突き合わせない。）
+    /// </summary>
     [Fact]
-    public void LivePitch_CarriesTheSituationOfThatPitch()
+    public void LivePitch_CarriesTheOutsAndCountOfThatPitch()
     {
         var prog = new MatchProgression(Team("A"), Team("H"),
             new GameContext { CapturePitches = true }, 42UL);
 
         LivePitch? prev = null;
-        var checkedPitches = 0;
+        var paPitches = new List<LivePitch>();
+        var logged = 0;
+        var checkedPa = 0;
+        var checkedEnds = 0;
         while (true)
         {
             var r = prog.AdvancePitch();
-            if (r == AdvancePitchResult.Finished) break;
             var last = prog.LastPitch;
-            if (last == null || ReferenceEquals(last, prev)) continue;
-            prev = last;
-
-            Assert.InRange(last.Outs, 0, 2);
-            Assert.InRange(last.Pitch.BallsAfter, 0, 4);
-            Assert.InRange(last.Pitch.StrikesAfter, 0, 3);
-            Assert.True(last.PitchNumberInPa >= 1);
-            checkedPitches++;
+            if (last != null && !ReferenceEquals(last, prev)) { prev = last; paPitches.Add(last); }
+            while (logged < prog.PlayLog.Count)
+            {
+                var e = prog.PlayLog[logged++];
+                if (paPitches.Count == 0) continue;
+                for (var i = 0; i < paPitches.Count; i++)
+                {
+                    var p = paPitches[i];
+                    Assert.Equal(i + 1, p.PitchNumberInPa);
+                    Assert.InRange(p.Outs, e.OutsBefore, e.OutsBefore + e.OutsThisPa);
+                    Assert.InRange(p.Pitch.BallsAfter, 0, 4);
+                    Assert.InRange(p.Pitch.StrikesAfter, 0, 3);
+                }
+                var end = paPitches[^1];
+                if (e.Result == PlateAppearanceResult.Walk && !e.IntentionalWalk) { Assert.Equal(4, end.Pitch.BallsAfter); checkedEnds++; }
+                if (e.Result == PlateAppearanceResult.Strikeout) { Assert.Equal(3, end.Pitch.StrikesAfter); checkedEnds++; }
+                checkedPa++;
+                paPitches.Clear();
+            }
+            if (r == AdvancePitchResult.Finished) break;
         }
-        Assert.True(checkedPitches > 100, $"検査した球が少なすぎる（{checkedPitches}）");
+        Assert.True(checkedPa > 30, $"検査した打席が少なすぎる（{checkedPa}）");
+        Assert.True(checkedEnds > 5, $"四球・三振で終えた打席が少なすぎる（{checkedEnds}）");
     }
 
     /// <summary>

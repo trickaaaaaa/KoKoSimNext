@@ -135,7 +135,7 @@ public sealed class NationTests
     // （SmallBallStealMinSuccessRelax 旧0.08）が主因と判明＝「損をする盗塁を選ばない」不変条件を校風ぶんだけ
     // 破っていた。緩めを0へ戻し、盗塁・送りバントの頻度側を落として直した（EnemyAiCoefficients 参照）。
     [InlineData(55, 55)]  // 互角＋強い側が机動力フル采配 → 集計0.5にフルが追随
-    [InlineData(57, 49)]  // 差8＋強い側が采配 → 集計 Logistic(8/scale)≈0.88 にフルが追随
+    [InlineData(57, 49)]  // 差8＋強い側が采配 → 集計 Logistic(8/scale)≈0.75 にフルが追随
     public void AggregateModel_StaysCalibrated_WhenStrongerSideUsesFullTactics(double sa, double sb)
     {
         // 試合数 300→600（issue #740・2026-11-03）: 互角(55,55)は 300 試合だと標準誤差 0.029 で、許容 ±0.10 の縁へ

@@ -1,3 +1,4 @@
+using KokoSim.Engine.Match.Timeline.Playback;
 using System.Collections.Generic;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Players;
@@ -216,45 +217,63 @@ public sealed class MomentumModelTests
         Assert.Equal(1.06, m3, 10);
     }
 
-    [Fact]
-    public void ApplyBatter_LevelZero_IsIdentity()
+    // 本番の適用（GameEngine の実効ミート・制球）は、倍率だけを掛けて最後に1回だけ丸める。
+    // 勢いの段階だけを変えた同じシードの試合で、初球の1球トレースの実効ミート・実効制球が倍率どおりに変わる。
+    private static Player Pos(KokoSim.Engine.Match.Field.FieldPosition pos) => new()
     {
-        var b = new BatterAttributes { Contact = 55 };
-        Assert.Same(b, MomentumModel.ApplyBatter(b, 0, C));
+        Name = pos.ToString(), Position = pos, Contact = 50, Power = 50, LaunchTendency = 50, Discipline = 50,
+        Speed = 50, ArmStrength = 50, Fielding = 50, Catching = 50,
+    };
+
+    private static Team MakeTeam(string name, int momentum)
+    {
+        return new Team
+        {
+            Name = name,
+            MomentumLevel = momentum,
+            BattingOrder = new List<Player>
+            {
+                Pos(KokoSim.Engine.Match.Field.FieldPosition.Catcher), Pos(KokoSim.Engine.Match.Field.FieldPosition.FirstBase),
+                Pos(KokoSim.Engine.Match.Field.FieldPosition.SecondBase), Pos(KokoSim.Engine.Match.Field.FieldPosition.ThirdBase),
+                Pos(KokoSim.Engine.Match.Field.FieldPosition.Shortstop), Pos(KokoSim.Engine.Match.Field.FieldPosition.LeftField),
+                Pos(KokoSim.Engine.Match.Field.FieldPosition.CenterField), Pos(KokoSim.Engine.Match.Field.FieldPosition.RightField),
+                Pos(KokoSim.Engine.Match.Field.FieldPosition.Pitcher) with { Name = name + "P", Pitching = PitcherAttributes.LeagueAverage },
+            },
+            PitcherSlot = 8,
+        };
+    }
+
+    private static (double Contact, double Control) FirstPitchTrace(int awayMomentum, int homeMomentum)
+    {
+        var sink = new KokoSim.Engine.Tests.Debugging.RecordingTraceSink();
+        var prog = new MatchProgression(MakeTeam("A", awayMomentum), MakeTeam("H", homeMomentum),
+            new GameContext { CaptureTimelines = true, CapturePitches = true, CaptureTrace = true, TraceSink = sink }, 20261226);
+        for (var i = 0; i < 4 && sink.Pitches.Count == 0; i++) prog.AdvancePitch();
+        Assert.NotEmpty(sink.Pitches);
+        var t = sink.Pitches[0];
+        Assert.True(t.Inputs.TryGet("contact", out var contact));
+        Assert.True(t.Inputs.TryGet("pitcher_control", out var control));
+        return (contact, control);
     }
 
     [Fact]
-    public void ApplyPitcher_LevelZero_IsIdentity()
+    public void Match_OffenseMomentum_RaisesEffectiveContactByTheMultiplier()
     {
-        var p = new PitcherAttributes { Control = 55 };
-        Assert.Same(p, MomentumModel.ApplyPitcher(p, 0, C));
+        var baseline = FirstPitchTrace(0, 0);
+        var boosted = FirstPitchTrace(3, 0);
+        Assert.True(boosted.Contact > baseline.Contact);
+        Assert.Equal(baseline.Contact * MomentumModel.Multiplier(3, C), boosted.Contact, 6);
+        Assert.Equal(baseline.Control, boosted.Control);
     }
 
     [Fact]
-    public void ApplyBatter_ContactRisesMonotonically_WithLevel()
+    public void Match_DefenseMomentum_RaisesEffectiveControlByTheMultiplier()
     {
-        var b = new BatterAttributes { Contact = 60 };
-        var c1 = MomentumModel.ApplyBatter(b, 1, C).Contact;
-        var c2 = MomentumModel.ApplyBatter(b, 2, C).Contact;
-        var c3 = MomentumModel.ApplyBatter(b, 3, C).Contact;
-        Assert.True(b.Contact < c1 && c1 <= c2 && c2 <= c3);
-    }
-
-    [Fact]
-    public void ApplyPitcher_ControlRisesMonotonically_WithLevel()
-    {
-        var p = new PitcherAttributes { Control = 60 };
-        var c1 = MomentumModel.ApplyPitcher(p, 1, C).Control;
-        var c2 = MomentumModel.ApplyPitcher(p, 2, C).Control;
-        var c3 = MomentumModel.ApplyPitcher(p, 3, C).Control;
-        Assert.True(p.Control < c1 && c1 <= c2 && c2 <= c3);
-    }
-
-    [Fact]
-    public void ApplyBatter_NeverExceedsAbilityCeiling()
-    {
-        var b = new BatterAttributes { Contact = 99 };
-        Assert.Equal(100, MomentumModel.ApplyBatter(b, 3, C).Contact);
+        var baseline = FirstPitchTrace(0, 0);
+        var boosted = FirstPitchTrace(0, 3);
+        Assert.True(boosted.Control > baseline.Control);
+        Assert.Equal(baseline.Control * MomentumModel.Multiplier(3, C), boosted.Control, 0);
+        Assert.Equal(baseline.Contact, boosted.Contact);
     }
 
     // ===== Team.MomentumLevel 既定 =====

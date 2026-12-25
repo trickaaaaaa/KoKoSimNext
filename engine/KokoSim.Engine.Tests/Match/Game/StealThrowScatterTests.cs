@@ -2,6 +2,7 @@ using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Players;
+using KokoSim.Engine.Match.Fielding;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Match.Game;
@@ -93,10 +94,18 @@ public sealed class StealThrowScatterTests
         var catcher = Catcher(throwAccuracy: 0); // 下限の送球精度＝σが最大
         var rng = new Xoshiro256Random(777);
 
-        var safes = 0;
+        // 悪送球の回（逸れが閾値以上）だけを数え、その全部がセーフであることを見る。
+        // 成績の下限(1%)だけでもセーフは出るので「セーフが1回でもある」では wild を外しても緑になる。
+        int wildPlays = 0, wildSafes = 0;
         for (var i = 0; i < 20000; i++)
-            if (StealResolver.ResolveVerdict(slowRunner, catcher, C, rng).Safe) safes++;
+        {
+            var v = StealResolver.ResolveVerdict(slowRunner, catcher, C, rng);
+            if (v.ThrowScatter is not { } sc || !ThrowScatterModel.IsWild(sc, C.StealThrowWildThresholdCm)) continue;
+            wildPlays++;
+            if (v.Safe) wildSafes++;
+        }
 
-        Assert.True(safes > 0, "送球精度0の捕手でも、のろい走者が一度もセーフにならない（悪送球が機能していない）");
+        Assert.True(wildPlays > 100, $"悪送球の回が少ない（{wildPlays}）");
+        Assert.Equal(wildPlays, wildSafes);
     }
 }

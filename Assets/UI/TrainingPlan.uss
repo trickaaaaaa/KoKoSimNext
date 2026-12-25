@@ -350,7 +350,7 @@
 }
 .tp-root .tpm-group--gap { margin-top: 14px; }
 .tp-root .tpm-group__name { font-size: 16px; letter-spacing: 1.3px; color: var(--sbk-text); }
-.tp-root .tpm-group__note { font-size: 14px; color: var(--sbk-mute); margin-left: 8px; }
+
 .tp-root .tpm-group__sum { font-size: 15px; color: var(--sbk-text); }
 .tp-root .tpm-group__unit { font-size: 14px; color: var(--sbk-sub); margin-left: 2px; }
 

@@ -26,14 +26,25 @@ namespace KokoSim.EditorTools
             if (!Check()) Debug.Log("[DuelBake] 焼きは最新（版 " + DuelVendorRegionBaker.BakeVersion + "）");
         }
 
-        /// <summary>古ければ警告を出して true。</summary>
-        internal static bool Check()
+        /// <summary>
+        /// 焼きが古いか（書いた版が今より小さい・無い）。焼く置き場が無い環境（まだ一度も焼いていない所）は false。
+        /// ビルド前の確認（<c>PlayerBuilder.MissingContent</c>・issue #2938）と Play 時の警告が同じ判定を使う。
+        /// </summary>
+        internal static bool IsStale(out string bakedVersion)
         {
+            bakedVersion = null;
             var dir = Path.GetDirectoryName(DuelVendorRegionBaker.BakeVersionFile);
             if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return false;
             var text = File.Exists(DuelVendorRegionBaker.BakeVersionFile) ? File.ReadAllText(DuelVendorRegionBaker.BakeVersionFile) : null;
-            if (!DuelVendorRegionBaker.IsBakeStale(text, DuelVendorRegionBaker.BakeVersion)) return false;
-            Debug.LogWarning("[DuelBake] 選手のメッシュの焼きが古い（焼いた版 " + (text == null ? "なし" : text.Trim())
+            bakedVersion = text == null ? "なし" : text.Trim();
+            return DuelVendorRegionBaker.IsBakeStale(text, DuelVendorRegionBaker.BakeVersion);
+        }
+
+        /// <summary>古ければ警告を出して true。</summary>
+        internal static bool Check()
+        {
+            if (!IsStale(out var baked)) return false;
+            Debug.LogWarning("[DuelBake] 選手のメッシュの焼きが古い（焼いた版 " + baked
                 + " ＜ 今の版 " + DuelVendorRegionBaker.BakeVersion + "）。メニュー「KokoSim/Duel/選手の顔と領域を作り直す」を実行してください"
                 + "（縦縞などの直しが絵に出ない）");
             return true;

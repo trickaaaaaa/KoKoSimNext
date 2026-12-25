@@ -140,7 +140,7 @@ namespace KokoSim.Unity.Match
             FramePreview(pos, new Vector3(mid.x, DuelTuning.OtLookY, mid.y), DuelTuning.OtFrameHeightM);
         }
 
-        /// <summary>場面が終わった（伝令が去り、打者が打席へ戻り着いた）か。</summary>
+        /// <summary>場面が終わった（打者が打席へ戻り着いた。伝令は立ったまま、場面を畳むと消える・#1741）か。</summary>
         private bool OffenseTimeoutSceneDone => _otActive && _otLeaveStartT >= 0f
             && _otT - _otLeaveStartT >= DuelTuning.OtLeaveMinSeconds && _otBatterLeg == OtLeg.Done;
 

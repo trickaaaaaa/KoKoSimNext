@@ -218,9 +218,12 @@ public sealed class AtBatSession
     /// 同じ打者に投げ続ける。実効能力と打席文脈（守備配置・配球方針・捕手リード）は呼び出し側
     /// （GameEngine の打席頭と同じ式）で組み直して渡す。乱数は一切消費しない。
     /// </summary>
-    public void RebindMatchup(BatterAttributes batter, PitcherAttributes pitcher, AtBatContext ctx, Player? batterPlayer)
+    public void RebindMatchup(BatterAttributes batter, PitcherAttributes pitcher, AtBatContext ctx, Player? batterPlayer,
+        bool batterChanged = false)
     {
         if (IsComplete) throw new System.InvalidOperationException("確定した打席の対戦は差し替えられません。");
+        // 別の打者に替わった（代打）なら、前の打者が見た球との球速差は引き継がない（issue #2628）。継投だけなら残す。
+        if (batterChanged) _previousReactionKmh = null;
         _batter = batter;
         _batterPlayer = batterPlayer;
         _pitcher = pitcher;
@@ -963,11 +966,6 @@ public sealed class AtBatSession
         return bag;
     }
 
-    /// <summary>
-    /// 弾道は観測専用（設計書15 §0.1 Q12-5）。<see cref="PitchSimulator"/> はRNGを使わない決定論積分で、
-    /// 判定には使わない（判定は <see cref="ComputeFeatures"/> の表引き）。回転は判定と同じ <see cref="SpinForPlan"/>
-    /// （<see cref="PitchSpinModel"/>）＝対決ビューの曲がりと判定が同じ回転から出る。
-    /// </summary>
     private void ResetHang()
     {
         _hangKeepThisPitch = 1.0;
@@ -988,6 +986,11 @@ public sealed class AtBatSession
         _lastPitchFeatures = hung;
     }
 
+    /// <summary>
+    /// 弾道は観測専用（設計書15 §0.1 Q12-5）。<see cref="PitchSimulator"/> はRNGを使わない決定論積分で、
+    /// 判定には使わない（判定は <see cref="ComputeFeatures"/> の表引き）。回転は判定と同じ <see cref="SpinForPlan"/>
+    /// （<see cref="PitchSpinModel"/>）＝対決ビューの曲がりと判定が同じ回転から出る。
+    /// </summary>
     private PitchTrajectory ComputeTrajectory(PitchPlan plan)
     {
         // リリース位置は観測専用（横手は低く・投げ腕側へ。設計書02 §2.2・issue #1974。投手ごとの高さ・横のずれ issue #1975）。
@@ -1019,7 +1022,8 @@ public sealed class AtBatSession
         var spread = _batting.WhiffStuffSpreadSlope != 0.0 || _batting.WhiffSharpnessSpreadSlope != 0.0;
         if (plan.Type == PitchType.Fastball)
         {
-            if (!spread) return features;
+            // 基準は高めの直球の伸び（whiff_ride_height_slope）も使う＝2つの傾きが0でも伸びの係数が非0なら作る。
+            if (!spread && _batting.WhiffRideHeightSlope == 0.0) return features;
             // 球威の差の基準＝同じ球速で球威50のストレート（issue #2029）。表引きだけ（RNG非消費）。
             var nominal = TrajectoryFeatureTable.LookupFeatures(
                 _ctx.Aerodynamics, _ctx.Mound, NominalSpin(PitchType.Fastball), plan.VelocityKmh);
@@ -1119,10 +1123,6 @@ public sealed class AtBatSession
         return new PitchResolution(EndsPlateAppearance: true);
     }
 
-    /// <summary>
-    /// バント試行で打席を確定させる（設計書15 Phase D-2b）。<see cref="AtBatResult.BuntOutcome"/> に詳細結果を
-    /// 残し、GameEngine 側が PopOut/SacrificeSuccess/InfieldHit を区別して進塁（ApplyBunt）を分岐できるようにする。
-    /// </summary>
     /// <summary>直近のバント処理の送球の逸れ（issue #859。<see cref="AtBatResult.BuntThrowScatter"/> へ写す）。</summary>
     private Fielding.ThrowScatterModel.Scatter? _buntThrowScatter;
     /// <summary>直近のバント処理の物理レース結果（issue #1092。<see cref="AtBatResult.BuntFielding"/> へ写す）。</summary>
@@ -1130,6 +1130,10 @@ public sealed class AtBatSession
     /// <summary>直近のバントがセーフティバントだったか（<see cref="AtBatResult.BuntSafety"/> へ写す）。</summary>
     private bool _buntSafety;
 
+    /// <summary>
+    /// バント試行で打席を確定させる（設計書15 Phase D-2b）。<see cref="AtBatResult.BuntOutcome"/> に詳細結果を
+    /// 残し、GameEngine 側が PopOut/SacrificeSuccess/InfieldHit を区別して進塁（ApplyBunt）を分岐できるようにする。
+    /// </summary>
     private PitchResolution FinishBunt(PlateAppearanceResult result, BuntResult bunt)
     {
         _result = new AtBatResult(result, _pitchCount)

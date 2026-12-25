@@ -184,6 +184,15 @@ public static class BaserunningModel
         => locationY < coeff.BatteryMissLowY
            || zone.DistanceOutsideM(locationX, locationY) >= coeff.BatteryMissOutsideM;
 
+    /// <summary>
+    /// 暴投・捕逸の1球あたりの確率（design-14 P2-8・issue #2984 で1つにまとめた）。暴投は投手の制球、捕逸は捕手の捕球の効き
+    /// （<c>AbilityEffect.Fielding</c> を通した値）で下がる。投球ごとの後逸の抽選と、振り逃げの暴投/捕逸の分け方が同じ式を引く。
+    /// </summary>
+    public static (double WildPitch, double PassedBall) BatteryMissProbabilities(
+        BaserunningCoefficients coeff, int pitcherControl, int catcherCatchingEffect)
+        => (MathUtil.Clamp(coeff.WildPitchProb - (pitcherControl - 50) * coeff.WildPitchControlSlope, 0.0, 1.0),
+            MathUtil.Clamp(coeff.PassedBallProb - (catcherCatchingEffect - 50) * coeff.PassedBallCatchingSlope, 0.0, 1.0));
+
     /// <summary>暴投・パスボール（design-14 P2-8）: 全走者が1つ進塁し、三塁走者は生還する。戻り値=得点。</summary>
     public static int ApplyBatteryMiss(BaseState bases)
     {

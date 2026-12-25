@@ -284,7 +284,8 @@ public sealed class AutoCalibrator
             if (after is null && _log.TryGet(b.Measure, v, out var cached)) after = cached.Metrics[b.Metric];
 
             BandStatus status;
-            if (t.Unreachable) status = BandStatus.Unreachable;
+            // 一度「届かない」になっても、最後の値が帯の中ならそのままにしない（ほかの係数が動いて入ることがある）
+            if (t.Unreachable && !(after is { } inBandAfter && b.InBand(inBandAfter))) status = BandStatus.Unreachable;
             else if (after is null) status = BandStatus.TimedOut;
             else if (b.Centered(after.Value) && t.Touched) status = BandStatus.Centered;
             else if (b.InBand(after.Value)) status = t.Touched ? BandStatus.InBand : BandStatus.AlreadyInBand;
@@ -368,6 +369,7 @@ public sealed class AutoCalibrator
         var end = goUp ? k.Max : k.Min;
         if (x0 == end)
         {
+            if (b.InBand(d0 + b.Center)) return x0;   // 端でも帯の中なら「届かない」ではない
             t.Unreachable = true;
             t.Note = string.Format(c, "係数がすでに範囲の端 {0}（中心まで {1:+0.####;-0.####}）", k.Format(end), -d0);
             return x0;
@@ -376,6 +378,9 @@ public sealed class AutoCalibrator
         if (Within(dEnd)) return end;
         if (Math.Sign(dEnd) == Math.Sign(d0))
         {
+            // 中心の許容には届かないが、測った中で中心に近い方が帯の中なら、それを残す（帯の外のときだけ届かない・issue #2996）
+            var (bestX, bestD) = Math.Abs(dEnd) < Math.Abs(d0) ? (end, dEnd) : (x0, d0);
+            if (b.InBand(bestD + b.Center)) return bestX;
             t.Unreachable = true;
             t.Note = string.Format(c, "範囲の端 {0} でも {1:0.####}（中心 {2:0.####}）", k.Format(end), dEnd + b.Center, b.Center)
                 + (Math.Abs(dEnd) > Math.Abs(d0) ? "。端でかえって遠ざかった＝表の向き（direction）が逆の疑い" : "");

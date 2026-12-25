@@ -60,6 +60,8 @@ public sealed class PeekNextMatchWeatherTests
     {
         public WeatherSample? Captured;
         public WindSample? CapturedWind;
+        /// <summary>試合が使う球場（風の癖の有無が風の抽選に効く）。既定は癖なしの標準球場。</summary>
+        public FieldGeometry Field { get; init; } = new();
         /// <summary>渡された試合 rng の指紋（Fork 先の最初の1つ。Fork は親を進めないので本解決に影響しない）。</summary>
         public double RngFingerprint;
 
@@ -68,7 +70,7 @@ public sealed class PeekNextMatchWeatherTests
         {
             Captured = WeatherModel.SampleForMatch(rng.Fork(2), Weather);
             RngFingerprint = Fingerprint(rng);
-            var ctx = new GameContext { MercyRuleEnabled = mercyRuleEnabled, Weather = Weather };
+            var ctx = new GameContext { MercyRuleEnabled = mercyRuleEnabled, Weather = Weather, Field = Field };
             CapturedWind = WindModel.ApplyForMatch(ctx, rng.Fork(2)).ResolvedWind;
             var result = GameEngine.Play(MakeTeam(manager.Name, 60), MakeTeam(opponent.Name, 55), ctx, rng.Fork(2));
             return new(result, ManagerIsAway: true);
@@ -155,7 +157,7 @@ public sealed class PeekNextMatchWeatherTests
     {
         foreach (var field in new[] { new FieldGeometry(), Stadium.Koshien.ToFieldGeometry() })
         {
-            var resolver = new CapturingResolver();
+            var resolver = new CapturingResolver { Field = field };   // 試合の解決にも同じ球場を渡す
             var r = new TournamentRunner(Field(60, 7, 55), Sch(1, 60), Coeff,
                 new Xoshiro256Random(42), Schedule, "テスト大会", resolver, new FixedScoreBackgroundResolver());
 
@@ -165,8 +167,8 @@ public sealed class PeekNextMatchWeatherTests
             if (field.WindBiasBearingDeg is null) Assert.Equal(peeked, WindModel.PeekForMatch(r.PeekNextPlayerMatchRng()!.Fork(2), Weather, new WindCoefficients(), field));
 
             r.PlayNextPlayerMatch();
-            // 癖なしの球場なら試合の解決（resolver）が使った風と同じ。
-            if (field.WindBiasBearingDeg is null) Assert.Equal(peeked, resolver.CapturedWind);
+            // 癖あり／癖なしのどちらの球場でも、試合の解決（resolver）が使った風と同じ。
+            Assert.Equal(peeked, resolver.CapturedWind);
         }
     }
 

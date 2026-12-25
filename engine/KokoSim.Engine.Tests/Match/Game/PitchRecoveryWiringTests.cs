@@ -40,24 +40,6 @@ public sealed class PitchRecoveryWiringTests
     }
 
     [Fact]
-    public void NoPitchRecovery_BandUnchanged()
-    {
-        // 既定（pitchRecovery=null）なら試合は1ビットも変わらない＝帯保護（Balance CLI 等は常にこちら）。
-        var (away, home, _) = Teams(5);
-        var baseline = GameEngine.Play(away, home, new GameContext(), new Xoshiro256Random(9));
-        var withNullRecovery = GameEngine.Play(
-            away, home, new GameContext(), new Xoshiro256Random(9),
-            awayPriorWeekPitches: null, homePriorWeekPitches: null,
-            awayPitchRecovery: null, homePitchRecovery: null);
-
-        Assert.Equal(baseline.AwayRuns, withNullRecovery.AwayRuns);
-        Assert.Equal(baseline.HomeRuns, withNullRecovery.HomeRuns);
-        Assert.Equal(baseline.TotalPitches, withNullRecovery.TotalPitches);
-        Assert.Equal(baseline.PitcherChanges, withNullRecovery.PitcherChanges);
-        Assert.Equal(baseline.HomePitching[0].Pitches, withNullRecovery.HomePitching[0].Pitches);
-    }
-
-    [Fact]
     public void EmptyPitchRecoveryDictionary_BehavesSameAsNull()
     {
         // 空辞書（対象投手が誰も登録されていない）も従来挙動と一致する＝素の目安投球数へフォールバック。

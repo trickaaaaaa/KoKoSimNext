@@ -317,8 +317,9 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
         var upcoming = Value(s.UpcomingBatter);
 
         var outgoing = s.UpcomingBatter;
+        var outgoingIsDh = IsDh(s, outgoing);
         var best = BestBy(s.Reserves, p => (int)System.Math.Round(Value(p) * 100),
-            allow: p => CanFillSlotOf(p, outgoing));
+            allow: p => CanFillSlotOf(p, outgoing, outgoingIsDh));
         if (best is null || Value(best) < upcoming + _c.PinchHitImprovement) return null;
         return best;
     }
@@ -410,9 +411,10 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
         var bestGain = int.MinValue;
         foreach (var runner in new[] { s.OnThird, s.OnSecond, s.OnFirst })
         {
-            if (runner is null || runner.Position == Field.FieldPosition.Pitcher
+            var runnerIsDh = runner is not null && IsDh(s, runner);
+            if (runner is null || (runner.Position == Field.FieldPosition.Pitcher && !runnerIsDh)
                 || P(runner.Speed) > _c.PinchRunSpeedCeiling) continue;
-            var fastest = BestBy(s.Reserves, p => p.Speed, allow: p => CanFillSlotOf(p, runner));
+            var fastest = BestBy(s.Reserves, p => p.Speed, allow: p => CanFillSlotOf(p, runner, runnerIsDh));
             if (fastest is null) continue;
             var gain = fastest.Speed - runner.Speed;
             if (gain < _c.PinchRunImprovement || gain <= bestGain) continue;
@@ -427,7 +429,11 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
     /// 次の回にその位置を守れない控えと、ブルペンの投手（投手として置かれた控え）は使わない（issue #1294）。
     /// 左投げを捕手・二塁・三塁・遊撃へ入れない規則は守備固めと同じ単一ソース。
     /// </summary>
-    private static bool CanFillSlotOf(Player candidate, Player outgoing) => CanFillPosition(candidate, outgoing.Position);
+    /// <remarks>退く選手が DH のときは守らないので守備位置の制約（左投げ）は見ない。投手枠の控えを使わない決まりは残す（#2999）。</remarks>
+    private static bool CanFillSlotOf(Player candidate, Player outgoing, bool outgoingIsDh = false)
+        => outgoingIsDh ? candidate.Position != Field.FieldPosition.Pitcher : CanFillPosition(candidate, outgoing.Position);
+
+    private static bool IsDh(in SubstitutionSituation s, Player p) => s.DhPlayer is { } d && d.Equals(p);
 
     /// <summary>
     /// 控えが守備位置 <paramref name="pos"/> に就けるか＝投手として置かれた控えを除き、左投げは

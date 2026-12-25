@@ -81,7 +81,7 @@ public sealed class BackgroundFullSimTests
     }
 
     [Fact]
-    public void OpponentStats_AreQueryable_BeforeAndAfterMatches()
+    public void OpponentStats_AreQueryable_AfterMatches_AndWinnersAccumulateMultipleGames()
     {
         var schools = MakePrefecture(300, 16);
         var (_, stats) = RunTournament(schools, 99);
@@ -91,6 +91,10 @@ public sealed class BackgroundFullSimTests
         Assert.NotEmpty(withStats);
         var book = stats.ForSchool(withStats[0])!;
         Assert.All(book.Players.Values, p => Assert.True(p.SourceId > 0));
+
+        // 16校なら優勝校は4試合を戦う。1試合の打数は多くても40前後＝最多の校の打数が60を超えるなら複数試合ぶんが積まれている。
+        var mostAtBats = stats.Schools.Max(id => stats.ForSchool(id)!.Players.Values.Sum(p => p.Batting.AtBats));
+        Assert.True(mostAtBats > 60, $"最多の校でも打数 {mostAtBats}＝複数試合ぶんが積まれていない");
     }
 
     [Fact]

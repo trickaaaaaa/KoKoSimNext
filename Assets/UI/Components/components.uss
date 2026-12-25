@@ -89,34 +89,6 @@
     padding-left: 2px; padding-right: 2px;
 }
 
-/* ── StackedBar：積み上げ横バー（練習配分の割合可視化, Issue #133） ─
-   セグメント色は .stack-bar__seg--X（値は tokens.uss --tm-*）。合計<100% の残りは
-   トラック地（白面）が見える＝休養/残り時間。黄はCTA専用なので帯に使わない。 */
-.stack-bar {
-    flex-direction: row;
-    height: 16px;
-    background-color: var(--color-panel);
-    border-width: var(--border-w); border-color: var(--color-line);
-}
-.stack-bar__seg { height: 100%; flex-shrink: 0; }
-.stack-bar__seg--batting    { background-color: var(--tm-batting); }
-.stack-bar__seg--power      { background-color: var(--tm-power); }
-.stack-bar__seg--discipline { background-color: var(--tm-discipline); }
-.stack-bar__seg--strength   { background-color: var(--tm-strength); }
-.stack-bar__seg--defense    { background-color: var(--tm-defense); }
-.stack-bar__seg--throwing   { background-color: var(--tm-throwing); }
-.stack-bar__seg--baserun    { background-color: var(--tm-baserun); }
-.stack-bar__seg--bunt       { background-color: var(--tm-bunt); }
-.stack-bar__seg--pitching   { background-color: var(--tm-pitching); }
-.stack-bar__seg--breaking   { background-color: var(--tm-breaking); }
-.stack-bar__seg--velocity   { background-color: var(--tm-velocity); }
-.stack-bar__seg--running    { background-color: var(--tm-running); }
-.stack-bar__seg--defpos     { background-color: var(--tm-defpos); }
-.stack-bar__seg--flyball    { background-color: var(--tm-flyball); }
-.stack-bar__seg--groundball { background-color: var(--tm-groundball); }
-.stack-bar__seg--swing { background-color: var(--tm-swing); }
-.stack-bar__seg--scrimmage { background-color: var(--tm-scrimmage); }
-
 /* ── 練習メニューの色（地）：tm-bg--X。記号・棒・区切りで共通（値は tokens.uss --tm-*） ── */
 .tm-bg--batting    { background-color: var(--tm-batting); }
 .tm-bg--power      { background-color: var(--tm-power); }
@@ -190,22 +162,6 @@
                         真の"ずれた影"が出る＝カード級・CTA など少数の主役向け。要素数は倍。
    どちらも枠色・影色・地色は tokens.uss のインク／面トークンだけを読む。 */
 
-/* ── 案イ：非対称ボーダー（NbBorder）。単一要素にクラス1枚で付く量産用 ── */
-.nb-border {
-    background-color: var(--day-card);
-    border-color: var(--ink);
-    border-top-width: var(--nb-border);
-    border-left-width: var(--nb-border);
-    border-right-width: var(--nb-border);
-    border-bottom-width: var(--nb-border);
-    border-radius: 0;
-}
-/* 右下だけ影ぶん太らせて「右下にベタ影が落ちている」ように見せる（枠2px＋影3px＝5px）。 */
-.nb-border--shadow {
-    border-right-width: 5px;   /* --nb-border(2) + --nb-shadow(3) */
-    border-bottom-width: 5px;
-}
-
 /* ── 案ロ：背面プレート（NbPlate）。wrapper＋影プレート＋前面の3要素 ──
    wrapper は影ぶんの余白を margin で確保し、影は out-of-flow（レイアウトを押し広げない）。
    前面は不透明面で影の重なり部分を隠す。子順は「影→前面」（後の兄弟が上に描画される）。 */
@@ -242,21 +198,20 @@
     border-bottom-color: var(--ink);
 }
 .plate-header--grass { background-color: var(--grass); }
-.plate-header--dirt  { background-color: var(--dirt); }
-.plate-header--sky   { background-color: var(--sky); }
+
 .plate-header__title {
     font-size: var(--fs-page);
     letter-spacing: 3px;
     color: #FFFFFF;                    /* 芝/空プレートの白抜き題字 */
 }
-.plate-header--dirt .plate-header__title { color: var(--ink); }   /* 土プレートは明るいのでインク題字 */
+
 .plate-header__sub {
     font-size: var(--fs-cap);
     color: #FFFFFF;
     opacity: 0.82;
     margin-left: 14px;
 }
-.plate-header--dirt .plate-header__sub { color: var(--ink); }
+
 .plate-header__spacer { flex-grow: 1; }
 
 /* ── RowWell + RowPanel：一覧の「行を独立パネル化」する共通部品（design-19）───────────
@@ -403,7 +358,6 @@
     margin-left: auto;      /* バーが無いぶん右端へ寄せて他行の値列と縦に揃える */
     flex-shrink: 0;
     justify-content: flex-end;
-    align-items: baseline;
 }
 .abil-row__numunit .nu-num { font-size: var(--fs-num); color: var(--color-chalk); }
 .abil-row__note {
@@ -494,12 +448,9 @@
 .seg__cell:hover { color: var(--color-chalk); }
 .seg--sm .seg__cell { width: 26px; height: 26px; }
 .seg--lg .seg__cell { width: 40px; height: 32px; font-size: 18px; }
-/* 文字数が可変なラベル向け（強攻/待て等）。幅固定セルではなくパディングで揃える。 */
-.seg--auto .seg__cell { width: auto; height: 24px; padding-left: var(--sp-2); padding-right: var(--sp-2); }
+
 .seg__cell--on, .seg__cell--on:hover { background-color: var(--sky); color: #FFFFFF; }
-/* 今は選べないセル（局面が合わない・控えが尽きた等）。押せないことを色だけで示す。 */
-.seg__cell--off { color: var(--color-faint); }
-.seg__cell--off:hover { color: var(--color-faint); }
+
 .seg__cell--hard { background-color: var(--color-warn); color: var(--color-chalk); }
 
 /* ── Chip：小ラベル（配分チップ・タグ） ─────────────────────────────── */
@@ -525,23 +476,6 @@
     margin-bottom: 0;
 }
 .chip--out { color: var(--color-warn); border-color: var(--color-warn); }
-
-/* ── FilterChip：トグル可能なフィルタ／ソートチップ ─────────────────── */
-.filter-chip {
-    font-size: var(--fs-label);
-    color: var(--color-muted);
-    height: 28px;
-    -unity-text-align: middle-center;
-    padding-left: 10px;
-    padding-right: 10px;
-    border-width: var(--border-w);
-    border-color: var(--color-line);
-    border-radius: var(--radius-chip);
-    background-color: var(--color-panel-deep);
-    margin-left: var(--sp-1);
-}
-.filter-chip:hover { border-color: var(--sky); color: var(--color-chalk); }
-.filter-chip--on { background-color: var(--sky); color: #FFFFFF; border-color: var(--sky); }
 
 /* ── NamePicker：ブラウザ版の校名ピッカーの小窓（地名＋後ろの語・BrowserNamePicker・issue #2374）──
    modal-scrim / modal-card / dlg-btn と組む。地名は全部を折り返しで並べ、後ろの語の行を下に置く。 */
@@ -600,7 +534,6 @@
     margin-right: 2px;
 }
 .step-btn:hover { border-color: var(--sky); }
-.step-btn--locked { color: var(--color-line); }
 
 /* ── Panel：見出し付きの区切り枠（画面の基本容器） ───────────────────── */
 .panel {
@@ -683,57 +616,6 @@
     margin-right: var(--sp-3);
 }
 
-.cmp-btn {
-    width: 22px; height: 22px;
-    -unity-text-align: middle-center;
-    font-size: var(--fs-cap);
-    color: var(--color-muted);
-    background-color: var(--color-panel-deep);
-    border-width: var(--border-w);
-    border-color: var(--color-line);
-    border-radius: var(--radius-chip);
-    margin-left: 2px;
-}
-.cmp-btn:hover { border-color: var(--sky); color: var(--sky); }
-.cmp-btn--a-on { background-color: var(--cmp-a); color: var(--color-ink); border-color: var(--cmp-a); }
-.cmp-btn--b-on { background-color: var(--cmp-b); color: var(--color-ink); border-color: var(--cmp-b); }
-
-/* ── CompareRow：2選手の能力対比（A/B 2カラム並置） ──
-   項目名を左に固定し、右にAカラム／Bカラムを横並びにする。横バーは撤去済み（issue #405・監督決定）。
-   数値＋ランクチップの併記だけで優劣を読む＝バーが占めていた横幅を文字サイズと余白に回した。
-   カラムは値の分だけの幅（flex-shrink:0）に縮め、AB間の余白で区切る。どちらのカラムかは
-   色（--cmp-a/--cmp-b）とヘッダ見出しの併記で示す。 */
-.cmp-head {
-    flex-direction: row;
-    align-items: center;
-    margin-bottom: 3px;
-    padding-bottom: 2px;
-    border-bottom-width: var(--border-w);
-    border-bottom-color: var(--color-line);
-}
-.cmp-head__spacer { width: 76px; flex-shrink: 0; justify-content: center; }
-/* ラベル列の見出し（表のグループ名を空セルへ畳む, issue #452）。独立した見出し行を持たない分、
-   縦を行に回せる。Label 既定の上下 margin/padding は行送りを狂わせるだけなので消す。 */
-.cmp-head__cap {
-    font-size: var(--fs-cap);
-    color: var(--color-muted);
-    margin-top: 0;
-    margin-bottom: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-}
-.cmp-head__col { flex-shrink: 0; flex-direction: row; align-items: center; }
-.cmp-head__col--b { margin-left: var(--sp-3); }
-.cmp-head__lab {
-    font-size: 14px;
-    color: var(--color-ink);
-    border-radius: var(--radius-chip);
-    padding-left: 5px;
-    padding-right: 5px;
-    letter-spacing: 1px;
-}
-.cmp-head__lab--a { background-color: var(--cmp-a); }
-.cmp-head__lab--b { background-color: var(--cmp-b); }
 .cmp-row { flex-direction: row; align-items: center; margin-top: 1px; margin-bottom: 1px; }
 /* ラベル幅は**和文4文字**（「スタミナ」＝投手能力表で最長）が入る実測値。文字サイズを
    --fs-cap(17px)→--fs-label(19px) へ拡大した分（横バー撤去, issue #405）、幅も比例して
@@ -753,33 +635,7 @@
    行単位で広げるとその行だけ数値の右端がずれて桁が揃わなくなる（UI原則③）。
    付け外しは UiComponents.SetCompareUnitColumn（画面側でクラス名を直書きしない, issue #246）。 */
 .cmp-rows--unit .cmp-row__val { width: var(--col-cmp-val-unit); }
-/* 密な組（issue #452）: 比較表の高さが**自分では決まらない**置き場所（交代モーダル＝隣の打順表が
-   パネル高さを決め、比較表はその余り342pxしか使えない）で、野手の9項目を内部スクロールなしに収める。
-   付け外しは UiComponents.SetCompareDense（画面側でクラス名を直書きしない, issue #246 と同じ作法）。
-   実測（1600×900・issue #452）: 素の組は 1行43px×9＋見出し46＋ヘッダ42＝493px で窓334pxに入らず、
-   **「守備」「捕球」「精神力」の3行が既定で窓の外**（縦スクローラは幅6pxで見えない）。
-   43pxの実体は Label 既定の上下 margin(4/2)＋padding(4/4) なので、**文字サイズは落とさず**そこだけ削る
-   （19px＋余白0＝29px → 行ピッチ32px＝UI原則①の基準）。9行×32＋ヘッダ38＝326px で収まる。 */
-.cmp-rows--dense .cmp-row { margin-top: 1px; margin-bottom: 1px; min-height: 30px; align-items: center; }
-.cmp-rows--dense .cmp-row__lab,
-.cmp-rows--dense .cmp-row__val { margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
-/* 見出し行を畳んだぶんラベル列を広げる（「打撃・走守」＝和文5文字が入る実測値96px。
-   素の76pxは和文4文字「スタミナ」基準なので、そのままだと見出しが切れる）。
-   ヘッダの空セルと同じ幅にしないと列が揃わない＝必ず2つ一緒に変える。 */
-.cmp-rows--dense .cmp-row__lab,
-.cmp-rows--dense .cmp-head__spacer { width: 96px; }
-.cmp-rows--dense .cmp-head { margin-bottom: 0; }
-/* 広げた列は A/B で等分して**各側の右端で揃える**（issue #452）。素の組は値セルが内容幅のまま
-   左に寄るので、広い列に置くと右に250pxの死に余白ができ、どちらの列の値かも追いにくい
-   （実測: 値の右端1172px に対しパネル右端1424px）。UI原則①（整列で捌く）／③（右揃え・桁揃え）。 */
-.cmp-rows--dense .cmp-row__side,
-.cmp-rows--dense .cmp-head__col { flex-grow: 1; flex-basis: 0; justify-content: flex-end; }
-/* 型の値（弾道）も右端へ。素の組が左揃えなのは「固定幅だと和文が収まらない」から（issue #219）で、
-   側を明け渡した今は右揃えにできる＝9行の右端が1本に揃う。 */
-.cmp-rows--dense .cmp-row--type .cmp-row__val { -unity-text-align: middle-right; }
-/* 数字＋和文単位のセル（スタミナ＝目安投球数, issue #356）は Label 2枚の**横並び**なので、
-   text-align では寄らない＝並びの側で右へ寄せる。これを忘れるとスタミナ行だけ右端が揃わない。 */
-.cmp-rows--dense .cmp-row__numunit { justify-content: flex-end; }
+
 .cmp-row__val--win { color: var(--color-chalk); }
 /* ランク併記（issue #326②）: 値セルの隣に小型チップを添える。フォントサイズはトークン化
    （旧11px直書きを是正, issue #405）。チップ文字は不可視画像差し替えなので実寸には影響しない。 */
@@ -790,22 +646,9 @@
 .cmp-row--type .cmp-row__val { width: auto; flex-grow: 1; -unity-text-align: middle-left; color: var(--color-chalk); }
 /* 上限のない量（スタミナ＝目安投球数, issue #356）: 比較行でも数字＋和文単位を分割（NumUnit）。
    数字は .nu-num（f-num）。cmp-row--type と併用。 */
-.cmp-row__numunit { flex-direction: row; align-items: baseline; }
+.cmp-row__numunit { flex-direction: row; }
 .cmp-row__numunit .nu-num { font-size: var(--fs-label); color: var(--color-chalk); }
-.cmp-card {
-    flex-grow: 1;
-    flex-basis: 0;
-    padding-left: var(--sp-3);
-    padding-right: var(--sp-3);
-    /* 上端は panel(14px)/画面側コンテナと合わせて積み上がるため詰める（issue #326⑥）。
-       詰めた分は球種チャート（cmp-card__pitch）と比較表の可視領域に回る。 */
-    padding-top: var(--sp-2);
-    /* 下端は最後の要素（チップ行/チャート）が小さいので詰める（issue #452）。 */
-    padding-bottom: var(--sp-1);
-}
-.cmp-card__lab { font-size: 14px; color: var(--color-ink); border-radius: var(--radius-chip); padding-left: 5px; padding-right: 5px; letter-spacing: 1px; }
-.cmp-card__lab--a { background-color: var(--cmp-a); }
-.cmp-card__lab--b { background-color: var(--cmp-b); }
+
 /* 選手名は**カードの外へ出さない**（issue #452）。2枚のカードは隣り合っているので、はみ出すと
    隣の名前の頭に重なって両方読めなくなる（実測: 枠105pxに文字129px＝「7 佐々木　春斗」の右に
    「10 吉川　陽向」が来て「春斗0 吉川」に見えた）。切れるほうが重なるよりまし＝自分の枠で省略する。 */
@@ -825,122 +668,6 @@
 /* メタ行の小片（投打・学年・守備位置）は既定の Label の上下の余白を持たない。22px の行に余白ぶん押し込まれ、
    字の箱が16pxになって字の下半分がカードの下端（交代パネル）や次の行（選手能力パネル）へはみ出していた（issue #1533）。 */
 .cmp-card__meta .bench-row__tag { margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
-.cmp-card__hand { font-size: 13px; color: var(--color-muted); margin-right: var(--sp-1); }
-.cmp-card__empty { color: var(--color-faint); font-size: var(--fs-cap); -unity-text-align: middle-center; }
-.cmp-card .cat-rank-chips { margin-top: var(--sp-2); }
-/* 特殊能力のチップ列（issue #738 案A＝名前の下）。最大4枠（超える分は「他N」）で2行に収まる。 */
-.cmp-card__skills { margin-top: var(--sp-1); }
-/* 比較カードは幅が狭い（約150px）＝1行に2つ・最大2行に収める小型チップ（字の直書きは .cmp-card__hand の 13px と同じ扱い）。 */
-.cmp-card__skills .skill-chip { height: 20px; font-size: 13px; padding: 0 5px; margin: 0 3px 3px 0; }
-/* 持ち球のミニ球種変化チャート（部品 PitchChartView・compact）。Painter2D 描画のため固定高を確保（issue #94） */
-.cmp-card__pitch { height: 104px; margin-top: var(--sp-2); }
-
-/* ── LineupRow：打順1枠の行（順・守・選手・通算成績・学年投打）。行高32px基準（UI原則①） ──
-   選手個人の総合ランクチップは持たない（Issue #30 で廃止・#270）。能力は右の比較カードで見る。
-   スタメン設定の打順表で使う。列幅は画面USS（LineupSetting.uss）側の .lu-row__* 幅と揃える。 */
-.lineup-row {
-    flex-direction: row;
-    align-items: center;
-    flex-grow: 1;
-    flex-basis: 0;
-    min-height: 40px;
-    /* 行の独立パネル化（共通言語＝row-panel と同じ白面＋インク枠＋ベタ影・角0）。
-       打順表は密なので影は 4px（枠2+影2）に抑え、行間も 6px にする。 */
-    background-color: var(--sf-card);
-    border-color: var(--ink);
-    border-top-width: var(--nb-border); border-left-width: var(--nb-border);
-    border-right-width: 4px; border-bottom-width: 4px;
-    border-radius: 0;
-    margin-bottom: 6px;
-    padding-left: var(--sp-2);
-    padding-right: var(--sp-2);
-}
-/* ホバー＝桜淡 ／ 選択（入替対象）＝桜（row-panel--selected と同じ選択言語）。 */
-.lineup-row:hover { background-color: var(--sakura-tint); }
-.lineup-row--picked { background-color: var(--sakura); }
-.lineup-row--picked:hover { background-color: var(--sakura); }
-.lineup-row__ord {
-    width: 22px;
-    -unity-text-align: middle-center;
-    font-size: var(--fs-num);
-    color: var(--color-chalk);
-}
-.lineup-row__name {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-    font-size: var(--fs-body);
-    color: var(--color-chalk);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-left: var(--sp-2);
-    margin-right: var(--sp-2);
-}
-.lineup-row__pos { width: 40px; margin-left: var(--sp-2); flex-direction: row; align-items: center; }
-.lineup-row__info { width: 96px; font-size: var(--fs-cap); color: var(--color-muted); }
-/* 行の字は既定の Label の上下の余白（margin 4/2＋padding 4/4）を持たない。行は高さ40px（flex-basis 0＋min-height）で
-   伸びないので、余白ぶん字の箱が28pxに押し込まれ、明朝の名前（行送り31px）の下が切れて行の下に寄って見えた（issue #1533）。
-   中身は行の中央揃え（align-items: center）なので、余白を抜いても字の位置は行の真ん中のまま。 */
-.lineup-row__ord, .lineup-row__name, .lineup-row__info, .lineup-row__arrow, .lineup-row__incoming {
-    margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0;
-}
-
-/* ── LineupRow の交代プレビュー（issue #452 パワプロ方式）──
-   操作が決まった行を「旧名 → 新名」に切り替え、確定前の姿を表の上で見せる。
-   旧名は退色して主役を新名（実ウェイト太字 .f-body-bd 併用）へ譲る。✕は保留中の操作の選び直し。 */
-.lineup-row__name--out { flex-grow: 0; flex-shrink: 1; flex-basis: auto; min-width: 48px; color: var(--color-muted); }
-.lineup-row__arrow { flex-shrink: 0; font-size: var(--fs-body); color: var(--color-muted); margin-right: var(--sp-2); }
-.lineup-row__incoming {
-    /* 主役は「変えたあとの姿」＝新名。幅が足りない行では旧名側（--out）を縮め、新名は縮めない。 */
-    flex-grow: 1;
-    flex-shrink: 0;
-    flex-basis: auto;
-    font-size: var(--fs-body);
-    color: var(--color-chalk);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-right: var(--sp-2);
-}
-.lineup-row__x {
-    width: 24px;
-    height: 24px;
-    -unity-text-align: middle-center;
-    font-size: var(--fs-cap);
-    color: var(--color-muted);
-    background-color: var(--color-panel-deep);
-    border-width: var(--border-w);
-    border-color: var(--color-line);
-    border-radius: var(--radius-chip);
-    flex-shrink: 0;
-    padding-left: 0;
-    padding-right: 0;
-    margin-left: var(--sp-1);
-}
-.lineup-row__x:hover { color: var(--color-chalk); border-color: var(--color-line-focus); }
-
-/* ── PosChip：守備位置チップ（クリックで選択→別チップのクリックで守備位置を入替）。
-   スタメン設定では「投」も含めて9枠すべて入替可（issue #233）＝--fixed は使わない。
-   --fixed は入替できない場面（試合中の交代パネルの表示専用チップ）だけに残す。指＝DH（守備に就かない）。 ── */
-.pos-chip {
-    min-width: 26px;
-    height: 24px;
-    -unity-text-align: middle-center;
-    font-size: var(--fs-label);
-    color: var(--color-chalk);
-    background-color: var(--color-panel-deep);
-    border-width: var(--border-w);
-    border-color: var(--color-line);
-    border-radius: var(--radius-chip);
-    padding-left: 4px;
-    padding-right: 4px;
-}
-.pos-chip:hover { border-color: var(--sky); }
-.pos-chip--fixed { color: var(--color-muted); background-color: var(--color-line-soft); }
-.pos-chip--dh { color: var(--sky); background-color: var(--color-line-soft); }
-/* 選択中（1つ目のチップをクリック済み）。bench-row--picked / sp-pill--picked と同じ表現。 */
-.pos-chip--picked { border-color: var(--sky); background-color: var(--color-panel-hover); }
 
 /* ── BenchRow：控え（打順外）の1行（背番号＋名前。投/野タグは Issue #93、総合ランクは #30 で廃止） ── */
 .bench-row {
@@ -948,7 +675,7 @@
     align-items: center;
     height: 64px;
     flex-shrink: 0;
-    /* lineup-row と同じ独立パネル（白面＋インク枠＋ベタ影4px・角0）。 */
+    /* 独立パネル（白面＋インク枠＋ベタ影4px・角0）。 */
     background-color: var(--sf-card);
     border-color: var(--ink);
     border-top-width: var(--nb-border); border-left-width: var(--nb-border);
@@ -959,48 +686,9 @@
     padding-right: var(--sp-2);
 }
 .bench-row:hover { background-color: var(--sakura-tint); }
-.bench-row--picked { background-color: var(--sakura); }
-.bench-row--picked:hover { background-color: var(--sakura); }
+
 .bench-row__name { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: var(--fs-label); color: var(--color-chalk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: var(--sp-2); }
 .bench-row__tag { font-size: 14px; color: var(--color-muted); background-color: var(--color-panel-deep); border-radius: var(--radius-chip); padding-left: 5px; padding-right: 5px; margin-right: var(--sp-2); }
-
-/* ── SpPill：先発投手ピル（DH制時のみ・クリックで選択→控え投手クリックで差替） ── */
-.sp-pill {
-    flex-direction: row;
-    align-items: center;
-    height: 26px;
-    background-color: var(--color-panel-deep);
-    border-width: var(--border-w);
-    border-color: var(--color-line);
-    border-radius: var(--radius-chip);
-    padding-left: var(--sp-2);
-    padding-right: var(--sp-2);
-}
-.sp-pill:hover { border-color: var(--sky); }
-.sp-pill--picked { border-color: var(--sky); background-color: var(--color-panel-hover); }
-.sp-pill__cap { font-size: var(--fs-cap); color: var(--color-muted); margin-right: var(--sp-2); }
-.sp-pill__name { font-size: var(--fs-label); color: var(--color-chalk); margin-right: var(--sp-2); }
-/* 横に伸びる先発の欄（issue #656・スタメン設定のDHバー）。打順行と同じ部品（背番号・名前・成績・学年投打・調子）を
-   1行に並べる＝行高も打順行（.lineup-row の min-height 40px）に揃える。幅は置き場所（親）の残りを全部使う。 */
-.sp-pill--wide {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-    height: auto;
-    min-height: 40px;
-}
-/* 欄の中の名前は打順行と同じ部品だが、欄が狭いので伸び縮み列の名前が幅0まで押されて消える（実測）。
-   名前に最低幅を持たせ、学年投打は固定幅でなく中身の幅にする。 */
-.sp-pill--wide .lineup-row__name { min-width: 148px; }   /* 6文字（姓3＋全角空白＋名2）が切れない幅（24px級・実測145px） */
-.sp-pill--wide .lineup-row__info { width: auto; flex-shrink: 0; }   /* 画面側の幅指定は LineupSetting.uss で同じく上書き */
-/* 詰め切れないときは名前でなく成績を省略記号で切る（名前が主役） */
-.sp-pill--wide .lineup-row__stat {
-    flex-shrink: 1;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
 
 /* ── StatBlock：成績2列（通算/今大会）。数値は右揃え・桁揃え（UI原則③） ── */
 /* ── StatTable：比較カードの成績表（issue #388） ──
@@ -1038,64 +726,16 @@
     color: var(--color-chalk);
 }
 
-/* ── AptField：守備適性ダイヤ（盤面表示）──
-   ⚠ 2026-08-09 に全画面で AptitudeStrip（下の帯）へ差し替えたため、**現在どこからも使っていない**。
-   高さ 252px（210px×2枚＋見出し）が試合中の交代モーダルに入らず、3画面で同じ部品にできなかったのが理由
-   （issue #452・案A）。盤面へ戻す判断が出たときのために形だけ残してある。 */
-.apt-pair { flex-direction: row; }
-.apt-field {
-    position: relative;
-    flex-grow: 1;
-    flex-basis: 0;
-    height: 210px;
-    background-color: var(--field-grass);
-    border-radius: var(--radius-panel);
-    border-width: var(--border-w);
-    border-color: var(--color-line);
-    overflow: hidden;
-}
-.apt-field--a { margin-right: 4px; border-top-width: 2px; border-top-color: var(--cmp-a); }
-.apt-field--b { margin-left: 4px; border-top-width: 2px; border-top-color: var(--cmp-b); }
-.apt-field__infield {
-    position: absolute;
-    width: 118px;
-    height: 118px;
-    left: 50%;
-    top: 53%;
-    translate: -50% -50%;
-    rotate: 45deg;
-    background-color: var(--field-clay);
-    border-width: 2px;
-    border-color: var(--field-line);
-    border-radius: var(--radius-chip);
-}
-.apt-field__home {
-    position: absolute;
-    width: 8px;
-    height: 8px;
-    left: 50%;
-    top: 82%;
-    translate: -50% -50%;
-    background-color: var(--field-line);
-}
-.apt-field__slots { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.apt-node {
-    position: absolute;
-    translate: -50% -50%;
-    align-items: center;
-}
-.apt-node .rank-chip { min-width: 20px; height: 22px; font-size: var(--fs-cap); }
-.apt-node__dash { font-size: var(--fs-label); color: var(--color-faint); -unity-text-align: middle-center; }
 
 /* ── AptitudeStrip：守備適性の帯（issue #452・監督選択の案A, 2026-08-09） ──
-   盤面（.apt-field 210px×2枚＋見出し＝252px）は試合中の交代モーダルに残っている高さ56pxに入らない。
+   盤面表示（210px×2枚＋見出し＝252px）は試合中の交代モーダルに残っている高さ56pxに入らない。
    同じ情報＝9ポジションの実効守備力ランクを 見出し30＋2行×30 ＝ 約90px の帯へ畳んだ形で、3画面で共有する。
    ラベル列の幅は同じパネルの .cmp-row__lab と揃える＝縦の線が通る（揃わないと帯だけ左右にずれて見える）。 */
 .apt-strip { flex-shrink: 0; margin-top: var(--sp-2); }
 .apt-strip__row { flex-direction: row; align-items: center; min-height: 30px; }
 /* 詰め版（issue #452・メンバー設定／スタメン設定）: 比較列は 表13行＋帯 を同時に見せたいので、
    見出し行を薄く・データ行を chip の高さ(22px)ぎりぎりまで寄せる。90px→70px。
-   交代モーダルは高さが別に決まっている（msub-cmp-scroll）ので付けない＝あちらの見た目は変えない。 */
+   交代モーダルは高さが別に決まっているので付けない＝あちらの見た目は変えない。 */
 .apt-strip--tight { margin-top: 0; }
 .apt-strip--tight .apt-strip__row { min-height: 26px; }
 .apt-strip--tight .apt-strip__row--head { min-height: 18px; }
@@ -1113,8 +753,7 @@
     padding-top: 0;
     padding-bottom: 0;
 }
-/* 密な組の比較表（cmp-rows--dense）の中に置いたときはラベル列も96pxへ追従する。 */
-.cmp-rows--dense .apt-strip__lab { width: 96px; }
+
 /* どちらの選手の行かは比較表と同じアクセント（--cmp-a / --cmp-b）で示す。盤面版が枠の色でやっていたのと同じ device。 */
 .apt-strip__lab--a { border-left-width: 3px; border-left-color: var(--cmp-a); padding-left: 5px; }
 .apt-strip__lab--b { border-left-width: 3px; border-left-color: var(--cmp-b); padding-left: 5px; }
@@ -1167,7 +806,7 @@
     padding-left: var(--sp-1);
     padding-right: var(--sp-1);
 }
-.mlineup-row--mirror { flex-direction: row-reverse; }
+
 /* 現打者ハイライト（状態コード＝アンバー淡色。攻守交代で左右の列を移る） */
 .mlineup-row--at-bat { background-color: rgba(245, 198, 74, 0.16); }
 .mlineup-row--at-bat .mlineup-row__name { color: var(--color-lamp); }
@@ -1200,8 +839,7 @@
    控え行（.mlineup-benchrow）も同じサイド列なので幅を揃える。
    width ではなく max-width にする（flex-grow:1/flex-basis:0 は base ルールのまま維持）。
    退いた選手名（旧 .mlineup-row__replaced）は名前を切っていたため出さない（issue #947）。 */
-.mlineup-row--compact .mlineup-row__name,
-.mlineup-benchrow .mlineup-row__name {
+.mlineup-row--compact .mlineup-row__name {
     max-width: 133px;
 }
 .mlineup-row__pos {
@@ -1210,42 +848,6 @@
     font-size: var(--fs-cap);
     color: var(--color-muted);
     flex-shrink: 0;
-}
-.mlineup-row__cond { margin-left: var(--sp-1); margin-right: var(--sp-1); }
-/* 従属メタ（学年・投打など・成績を出さない場面の右端寄せ小文字）。名前より目立たせない。 */
-.mlineup-row__meta {
-    -unity-text-align: middle-right;
-    font-size: var(--fs-cap);
-    color: var(--color-muted);
-    margin-right: var(--sp-1);
-    flex-shrink: 0;
-}
-
-/* ── 控えセクション見出し（「控え」） ── */
-.mlineup-subhead {
-    font-size: var(--fs-cap);
-    color: var(--color-faint);
-    letter-spacing: 1px;
-    height: 20px;
-    margin-top: var(--sp-2);
-    -unity-text-align: middle-left;
-    flex-shrink: 0;
-}
-.mlineup-subhead--right { -unity-text-align: middle-right; }
-
-/* ── MLineupBenchRow：控え1行（打順・今日成績なし＝スタメンより淡く従属表示）。守備位置/名前/背番号/調子。 ── */
-.mlineup-benchrow {
-    flex-direction: row;
-    align-items: center;
-    height: 26px;
-    flex-shrink: 0;
-    padding-left: var(--sp-1);
-    padding-right: var(--sp-1);
-}
-.mlineup-benchrow .mlineup-row__name {
-    -unity-font-style: normal;
-    color: var(--color-muted);
-    font-size: var(--fs-cap);
 }
 
 /* ── MLineupPitcher：各列下の固定1行（投手＝打順外・背番号/名前/球数。issue #739） ── */
@@ -1260,7 +862,7 @@
     background-color: var(--color-panel-deep);
     border-radius: var(--radius-chip);
 }
-.mlineup-pitcher--mirror { flex-direction: row-reverse; }
+
 .mlineup-pitcher__tag {
     font-size: 13px;
     color: var(--color-muted);
@@ -1976,8 +1578,7 @@
    借りるのは視覚言語であって情報ではない（design-16 §1）。ここに出すのは
    TopBar の既存情報（週・カウントダウン）だけで、試合スコアは出さない。
 
-   マスは C# 側（UiComponents.FillScoreboardCells）が値文字列から1文字ずつ生成する。
-   非数値（「開催中」「本日 試合」「―」）もそのまま升目に載るので分岐が要らない。 */
+   値は ScoreboardStrip.Fill が name で埋める。 */
 /* 明地トップバーの上の「電光掲示板」。黒緑の面＋深いインクのベゼル（筐体）＋升目マトリクスで
    甲子園の電光掲示板に寄せる。黒面積はこの島だけに閉じ込める（design-19）。
    ・ベゼル＝インク3px枠＋右下を太らせた案イ影（マウントした盤面の立体感）
@@ -2094,7 +1695,7 @@
 /* 球場・天気（issue #803）。掲示板本体の上、右端に小さく出す。天気が無い試合は
    MatchLiveController が lsc-venue-weather を display:none で隠す（球場名だけは常に出す）。 */
 /* 掲示板は黒島＝文字は常に明色（--color-* に追従させない。--sb-ink-* を使う。PR #883 レビュー指摘）。 */
-.lsc-venue { flex-direction: row; justify-content: flex-end; align-items: baseline; margin-bottom: 2px; }
+.lsc-venue { flex-direction: row; justify-content: flex-end; align-items: center; margin-bottom: 2px; }
 .lsc-venue__name { font-size: var(--fs-cap); color: var(--sb-ink-2); margin-right: 10px; }
 .lsc-venue__weather { flex-direction: row; align-items: center; }
 .lsc-venue__weather-icon { width: 24px; height: 24px; margin-right: 3px; }

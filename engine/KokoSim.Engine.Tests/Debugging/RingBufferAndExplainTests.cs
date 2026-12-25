@@ -63,10 +63,11 @@ public sealed class RingBufferAndExplainTests
         GameEngine.Play(DeterminismCards.Team("A"), DeterminismCards.Team("H"), ctx, new Xoshiro256Random(1UL));
         var firstGamePitches = ring.TotalPitches;
 
-        GameEngine.Play(DeterminismCards.Team("A"), DeterminismCards.Team("H"), ctx, new Xoshiro256Random(2UL));
+        var second = GameEngine.Play(DeterminismCards.Team("A"), DeterminismCards.Team("H"), ctx, new Xoshiro256Random(2UL));
 
-        Assert.True(ring.TotalPitches > 0);
-        Assert.NotEqual(firstGamePitches + ring.TotalPitches, ring.TotalPitches * 2 + firstGamePitches); // 加算されていない
+        Assert.True(firstGamePitches > 0);
+        // 2試合目の球数ちょうど＝前の試合の球が足し込まれていない（リセットされている）。
+        Assert.Equal(second.TotalPitches, ring.TotalPitches);
         Assert.All(ring.RecentPitches(8), t => Assert.True(t.PitchNoInGame <= ring.TotalPitches));
     }
 

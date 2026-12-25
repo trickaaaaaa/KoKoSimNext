@@ -31,6 +31,20 @@ public sealed class CareerEngineParityTests
         Assert.True(forced > 0, "強制転任が1度も起きないシードでは検証にならない");
     }
 
+    /// <summary>フリー化して本拠地へ移った年も、信頼度は転任のリセット（設計書04 §1.3・issue #2980）。</summary>
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(42UL)]
+    [InlineData(99UL)]
+    public void BecomingFree_ResetsTrust(ulong seed)
+    {
+        var t = CareerEngine.Run(28, new Manager(), Vocab, NationCoeff, C, new Xoshiro256Random(seed));
+        var free = t.Years.FirstOrDefault(y => y.Status == ManagerStatus.Free);
+        Assert.True(free != null, "フリー化しないシードでは検証にならない");
+        Assert.True(free!.Transferred);
+        Assert.Equal(C.TrustReset, free.Trust, 6);
+    }
+
     [Fact]
     public void NewGameHasNoScoutContract_SoNoScoutCostIsDeducted()
     {
