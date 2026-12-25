@@ -39,6 +39,8 @@
                 <ui:VisualElement name="away-rank" class="hm-hero__rank-chip" />
               </ui:VisualElement>
             </ui:VisualElement>
+            <!-- まとめて進行が止まった理由（大会のない時期の opening-week と同じ文・同じ見た目）。理由が無いときは隠す。 -->
+            <ui:Label name="match-stop-reason" class="hm-hero__open hm-hero__open--stop" text="" />
           </ui:VisualElement>
           <ui:VisualElement class="hm-hero__side">
             <ui:VisualElement class="hm-hero__fact">

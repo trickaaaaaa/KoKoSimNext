@@ -99,7 +99,7 @@ public sealed class AbilityGamesTests
 
     [Fact]
     public void RunShared_RejectsLadderAbilitiesBelowTheLadderGames()
-        => Assert.Throws<ArgumentException>(() => AbilitySweep.RunShared(6, 3, 1UL,
+        => Assert.ThrowsAny<ArgumentException>(() => AbilitySweep.RunShared(6, 3, 1UL,
             new HashSet<string> { "contact" }, new HashSet<string> { "contact" },
             gamesByAbility: new Dictionary<string, int> { ["contact"] = 2 }));
 

@@ -398,6 +398,33 @@ public sealed class SubstitutionTacticsTests
     }
 
     [Fact]
+    public void PinchRunAndHit_ForDh_IgnoreDefensivePositionOfTheDh()
+    {
+        // issue #2999: DH は守らないので、元の守備位置が遊撃でも左投げの控えを出せる。投手枠から入った DH にも代走を出せる。
+        var brain = new StandardTacticsBrain();
+        var left = P("左の外野手", speed: 90, contact: 90) with { Position = FieldPosition.LeftField, Throws = Handedness.Left };
+        var bench = new List<Player> { left };
+
+        var dhShort = P("遊撃出身DH", speed: 30, contact: 32) with { Position = FieldPosition.Shortstop };
+        var lineup = new List<Player> { dhShort };
+        var runSit = new SubstitutionSituation(8, 9, 1, 0, null, dhShort, null, P("打者"), false, lineup, bench) { DhPlayer = dhShort };
+        Assert.Equal("左の外野手", brain.CallPinchRun(runSit, Rng)!.Value.Sub.Name);
+        var hitSit = new SubstitutionSituation(8, 9, 0, 0, null, null, null, dhShort, false, lineup, bench) { DhPlayer = dhShort };
+        Assert.Equal("左の外野手", brain.CallPinchHit(hitSit, Rng)!.Name);
+
+        // DH でない遊撃手には今までどおり左投げを出さない。
+        var runSitNoDh = new SubstitutionSituation(8, 9, 1, 0, null, dhShort, null, P("打者"), false, lineup, bench);
+        Assert.Null(brain.CallPinchRun(runSitNoDh, Rng));
+
+        // 投手枠から入った DH には代走が出る。DH でない投手には出さない。
+        var dhPitcher = P("投手DH", speed: 30) with { Position = FieldPosition.Pitcher };
+        var pitSit = new SubstitutionSituation(8, 9, 1, 0, null, dhPitcher, null, P("打者"), false,
+            new List<Player> { dhPitcher }, bench) { DhPlayer = dhPitcher };
+        Assert.Equal("左の外野手", brain.CallPinchRun(pitSit, Rng)!.Value.Sub.Name);
+        Assert.Null(brain.CallPinchRun(pitSit with { DhPlayer = null }, Rng));
+    }
+
+    [Fact]
     public void PinchHit_SkipsBullpenPitcher()
     {
         var brain = new StandardTacticsBrain();

@@ -269,18 +269,6 @@ public static class SaveCodec
         }
     }
 
-    /// <summary>版番号だけ覗く（スロット一覧の互換表示用）。読めなければ null。</summary>
-    public static int? PeekVersion(string? text)
-    {
-        if (string.IsNullOrEmpty(text)) return null;
-        try
-        {
-            var root = JsonValue.Parse(text!).AsObject();
-            return root.Has("version") ? root.Int("version") : (int?)null;
-        }
-        catch (Exception) { return null; }
-    }
-
     /// <summary>
     /// スロット一覧表示に必要な最小限（version/week/yearIndex/schoolName）だけを覗く（issue #508・#624）。
     /// ロスター等は読まないため <see cref="TryDeserialize"/> より軽い。読めなければ null。

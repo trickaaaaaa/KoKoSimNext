@@ -55,22 +55,6 @@ public readonly record struct InjuryDiagnosis(
 public static class InjuryModel
 {
     /// <summary>
-    /// 怪我耐性（隠し）と体質スキル（設計書10）による発生率倍率。
-    /// 週次・試合中の双方でこの1本を使う（補正の掛け方を共通化）。
-    /// </summary>
-    public static double OccurrenceMultiplier(
-        double injuryResistance, SkillSet skills, InjuryCoefficients c, SkillCoefficients? skillCoeff)
-    {
-        var m = Math.Max(0.1, 1.0 - (injuryResistance - 50) * c.ResistanceSlope);
-        if (skillCoeff is not null)
-        {
-            if (skills.Has(Skill.Durable)) m *= skillCoeff.DurableInjuryFactor;
-            if (skills.Has(Skill.InjuryProne)) m *= skillCoeff.InjuryProneInjuryFactor;
-        }
-        return m;
-    }
-
-    /// <summary>
     /// 週次の発生判定。怪我していない選手に対して呼ぶ。発生したら選手状態を書き換え true。
     /// <paramref name="facilityProbFactor"/> は医務室などの施設由来の発生率倍率（1.0＝施設なし＝従来一致）。
     /// </summary>
@@ -79,7 +63,7 @@ public static class InjuryModel
     {
         if (p.Injury != InjurySeverity.None) return false;
 
-        var prob = c.WeeklyBaseProb * OccurrenceMultiplier(p.InjuryResistance, p.Skills, c, skills)
+        var prob = c.WeeklyBaseProb * InjuryOccurrence.Multiplier(p.InjuryResistance, p.Skills, c.ResistanceSlope, skills)
                    * facilityProbFactor;
         if (!MathUtil.Chance(MathUtil.Clamp(prob, 0.0, 0.5), rng)) return false;
 

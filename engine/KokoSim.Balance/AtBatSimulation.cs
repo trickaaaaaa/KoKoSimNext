@@ -577,6 +577,13 @@ public static partial class AtBatSimulation
         }
     }
 
+    /// <summary>方位（−45〜+45°＝フェア）のビン番号。範囲外は −1（0方向への切り捨てで −45° の外が左端に入らないよう Floor）。</summary>
+    public static int BearingBin(double bearingDeg)
+    {
+        var bin = (int)Math.Floor((bearingDeg + 45.0) / BearingProfile.BinWidthDeg);
+        return bin >= 0 && bin < BearingProfile.BinCount ? bin : -1;
+    }
+
     /// <summary>
     /// 打球方向と外野捕球者の分布を集計する（issue #262）。乱数消費順・結果は Run と同じ経路。
     /// <paramref name="batsOverride"/> を渡すと母集団の打席左右を固定できる（引っ張り方向の検証用）。
@@ -605,7 +612,8 @@ public static partial class AtBatSimulation
                 var detailed = AtBatResolver.ResolveDetailed(batter, pitcher, ctx, rng);
                 if (detailed.Play is not { } play || play.Result == BattedBallResult.Foul) return local;
 
-                var bin = (int)((play.BearingDeg + 45.0) / BearingProfile.BinWidthDeg);
+                // 捕られたファウルフライ（結果はアウト）はフェアの方位の表に入れない（左右とも）
+                var bin = play.FoulFly ? -1 : BearingBin(play.BearingDeg);
                 if (bin >= 0 && bin < Bins)
                 {
                     local[bin]++;

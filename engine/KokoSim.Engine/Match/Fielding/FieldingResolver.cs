@@ -551,7 +551,7 @@ public static class FieldingResolver
             if (!fenceHitAboveReach && reach <= catchBudget)
             {
                 // フライ落球は「実際に捕る野手（BestAirCatcher）」の Catching で引く（issue #532 C: 距離で選ぶ
-                // NearestFielder との食い違いを解消）。難度は捕球余裕 catchMargin で伸縮（issue #532 A/B）。
+                // 最寄り野手との食い違いを解消）。難度は捕球余裕 catchMargin で伸縮（issue #532 A/B）。
                 var result = MaybeFlyError(catcher, catchMargin, coeff, rng);
                 return Base(result) with
                 {
@@ -2164,18 +2164,6 @@ public static class FieldingResolver
             }
         }
         return (best, bestReach, bestBudget);
-    }
-
-    private static Fielder NearestFielder(IReadOnlyList<Fielder> fielders, Vector3D target)
-    {
-        Fielder best = fielders[0];
-        var bestD = double.MaxValue;
-        foreach (var f in fielders)
-        {
-            var d = (target - f.Location).LengthSquared;
-            if (d < bestD) { bestD = d; best = f; }
-        }
-        return best;
     }
 
     private static Fielder NearestInfielder(IReadOnlyList<Fielder> fielders, Vector3D target)

@@ -763,6 +763,31 @@ public sealed class TacticsTests
     }
 
     [Fact]
+    public void BenchCaptain_WhoPitchedAndLeft_StillGetsCaptainBonusAsMessenger()
+    {
+        // 控え投手の主将が登板→降板（写しが退いた選手の一覧に入る）→伝令役に選んでも主将の上乗せが付く。
+        var captain = Pitcher(name: "主将投手") with { Leadership = 80, Mental = 80 - D };
+        var next = Pitcher(name: "次の投手");
+        var team = TeamOf("A", bullpen: new[] { captain, next }) with { Captain = captain };
+        var state = new TeamState(team);
+        Assert.True(state.ChangePitcherTo(captain));
+        Assert.True(state.ChangePitcherTo(next));
+
+        var cand = state.MessengerCandidates.First(p => p.Name == "主将投手");
+        Assert.False(ReferenceEquals(cand, captain)); // 写しになっている
+        state.StartDefenseCalm(3, cand);
+        Assert.True(state.DefenseMessengerIsBenchCaptain);
+
+        // 主将でない同じ能力の選手には付かない（名前違い）。
+        var other = Pitcher(name: "別人") with { Leadership = 80, Mental = 80 - D };
+        var team2 = TeamOf("B", bullpen: new[] { other, next }) with { Captain = captain };
+        var s2 = new TeamState(team2);
+        s2.ChangePitcherTo(other); s2.ChangePitcherTo(next);
+        s2.StartDefenseCalm(3, s2.MessengerCandidates.First(p => p.Name == "別人"));
+        Assert.False(s2.DefenseMessengerIsBenchCaptain);
+    }
+
+    [Fact]
     public void AiPick_PrefersBenchCaptain_OverHigherPlainFactorReserve()
     {
         // issue #860 B: AiPickはFactorの比較だけで選ぶので、主将ボーナスが乗れば自動でベンチの主将を選ぶ

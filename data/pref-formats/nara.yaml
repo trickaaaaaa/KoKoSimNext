@@ -10,11 +10,6 @@ stages:
   - name: 県大会
     type: knockout
     third_place_match: true   # 決勝の2校は近畿大会へ直接。3位決定戦の勝者は近畿の出場校決定戦の候補（2026年〜。2025年までは直接進出）
-# 使用球場（設計書13-stadiums §2-2）: 準決勝・決勝=汎用の県営級（秋は夏と同じ会場にしない・設計書13）、序盤=市営級プールから抽選
-# Balance の試合の記録だけが使う。実ゲームの球場は RegionalStadiumTier（Stadium.AutumnFinals）が決める（StadiumPlanFinalMatchesRegionalStadiumTierTests が一致を固定）
-stadiums:
-  final: pref_large_01
-  early: [municipal_small_01, municipal_small_02]
 notes:
   - 2025近畿大会開催県
   - 連合チームあり

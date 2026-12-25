@@ -3042,16 +3042,11 @@ public static class GameEngine
                 // （BaserunningModel.ResolveDoublePlay がどちらか一方の経路しか選ばないため）。
                 else if (firstBaseSelfForceTag is { } fbt && res.Play is { IsFly: false } fbtPlay)
                 {
-                    var batterArrive = timeline.Duration;
-                    foreach (var leg in timeline.Runners)
-                    {
-                        if (leg.Label == "打") { batterArrive = leg.T1; break; }
-                    }
                     // 一塁へ走り込む秒は判定と同じ本人の脚（issue #1549）。
                     var fbtSprint = defense.PlayerAtPosition(Field.FieldPosition.FirstBase)
                         ?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps;
                     timeline = Match.Timeline.TimelineBuilder.AppendFirstBaseSelfForceTagThrows(
-                        timeline, fbtPlay, ctx.Field, batterArrive, ctx.Baserunning, runnerOut: fbt.Out,
+                        timeline, fbtPlay, ctx.Field, ctx.Baserunning, runnerOut: fbt.Out,
                         selfForceSprintSpeedMps: fbtSprint);
                 }
 
@@ -3379,7 +3374,8 @@ public static class GameEngine
             role => role is { } r && defense.PlayerAtPosition(r) is { } pl
                 ? pl.ToFielder(ctx.Baserunning.AbilityEffect).ThrowAccuracy
                 : 50,
-            rng.Fork(0x859_0000_0000UL ^ salt));
+            rng.Fork(0x859_0000_0000UL ^ salt),
+            ctx.Fielding, ctx.Baserunning);
     }
 
     /// <summary>
@@ -3548,7 +3544,7 @@ public static class GameEngine
                 defense.TimeoutSense(ctx.Tactics.TimeoutSenseNeutral),
                 ctx.Personalities.CoachingReceptivity(currentPitcher.Receptiveness), ctx.Tactics,
                 TimeoutMessenger.Factor(defense.DefenseMessenger, currentPitcher, toPitcher: true,
-                    ctx.Tactics, ctx.Personalities, defense.DefenseMessengerFromBench ? defense.Captain : null,
+                    ctx.Tactics, ctx.Personalities, defense.DefenseMessengerIsBenchCaptain ? defense.DefenseMessenger : null,
                     ctx.Batting.AbilityEffect.DeltaInt)
                 // 結束（設計書23 §3.4）: 伝令の効きに 1 + c1×(U−50)/50。U=50 で恒等。
                 * Cohesion.MessengerMultiplier(defense.CohesionValue(ctx.Cohesion), ctx.Cohesion));
@@ -3557,7 +3553,7 @@ public static class GameEngine
                 offense.TimeoutSense(ctx.Tactics.TimeoutSenseNeutral),
                 ctx.Personalities.CoachingReceptivity(batter.Receptiveness), ctx.Tactics,
                 TimeoutMessenger.Factor(offense.OffenseMessenger, batter, toPitcher: false,
-                    ctx.Tactics, ctx.Personalities, offense.OffenseMessengerFromBench ? offense.Captain : null,
+                    ctx.Tactics, ctx.Personalities, offense.OffenseMessengerIsBenchCaptain ? offense.OffenseMessenger : null,
                     ctx.Batting.AbilityEffect.DeltaInt)
                 * Cohesion.MessengerMultiplier(offense.CohesionValue(ctx.Cohesion), ctx.Cohesion));
 
@@ -3991,6 +3987,7 @@ public static class GameEngine
         {
             PitcherThrows = opponent.CurrentPitcher?.Throws,   // 左右の相性（プラトーン）判断用
             DefenseSlotSwappable = SwappableSlotsOf(team),
+            DhPlayer = team.UsesDh ? team.CurrentLineup[team.DhSlot] : null,
         };
     }
 

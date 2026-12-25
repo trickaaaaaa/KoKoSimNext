@@ -1708,14 +1708,6 @@ public sealed class SaveCodecTests
     }
 
     [Fact]
-    public void PeekVersion_ReadsHeader_OrNullWhenUnreadable()
-    {
-        var json = SaveCodec.Serialize(SaveTestFixtures.BuildRichState());
-        Assert.Equal(SaveCodec.CurrentVersion, SaveCodec.PeekVersion(json));
-        Assert.Null(SaveCodec.PeekVersion("壊れた"));
-    }
-
-    [Fact]
     public void PeekHeader_ReadsWeekAndYear_OrNullWhenUnreadable()
     {
         var json = SaveCodec.Serialize(SaveTestFixtures.BuildRichState());
