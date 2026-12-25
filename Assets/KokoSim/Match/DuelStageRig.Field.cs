@@ -5963,7 +5963,7 @@ namespace KokoSim.Unity.Match
                 if (DuelTuning.InfieldFollowOnBall
                     && PlaybackEvaluator.BallAt(_fieldPlay, t + DuelTuning.InfieldBallFollowTauS) is { } ball)
                     aim = new Vector3((float)ball.X, Mathf.Max(FieldAimYMin, (float)ball.H * 0.5f), (float)ball.Y);
-                ApplyInfieldWildThrowMarkView(t, ref aim, ref frameH);   // issue #2592: 悪送球の「！」の見せ方の比較（既定オフ）
+                ApplyInfieldWildThrowMarkView(t, ref aim, ref frameH);   // issue #2592: 悪送球の「！」の間だけ投げた野手へカット
                 return;
             }
             if (_fieldInfieldFixed)
@@ -6005,38 +6005,24 @@ namespace KokoSim.Unity.Match
             }
         }
 
-        // ---- 内野の悪送球の「！」の見せ方（issue #2592・撮影比較用。既定 0＝従来どおり）----
-        // 球追いが「！」の据え枠より先に return する＝悪送球では野手が枠の外になる。3案を DuelTuning.InfieldWildThrowMarkView で切り替えて見比べる。
-        /// <summary>エラー時刻の球が、エラーした野手から遠い（悪送球のように離れている）か。お手玉・トンネルは近い＝見せ方を変えない。</summary>
+        // ---- 内野の悪送球の「！」（issue #2592・オーナー決定 2026-12-25＝投げた野手へカット）----
+        // 球追いが「！」の据え枠より先に return する＝悪送球では野手が枠の外になる。
+        // 窓（約1.5秒）の間だけ投げた野手へカットして「！」を見せ、終われば球へ戻す。野手と球が離れている（悪送球）ときだけ。
+        /// <summary>エラー時刻の球が、エラーした野手から遠い（悪送球のように離れている）か。お手玉・トンネルは近い＝変えない。</summary>
         private bool _errorFarFromBall;
         private Vector3 _errorFielderAim;
         private bool _errorWinShown;
-        /// <summary>悪送球の「！」の見せ方が効く場面か（内野の球追い＋窓＋野手と球が離れている）。</summary>
+        /// <summary>悪送球の「！」でカットする場面か（内野の球追い＋窓＋野手と球が離れている）。</summary>
         private bool WildThrowMarkViewActive =>
-            DuelTuning.InfieldWildThrowMarkView != 0 && _fieldInfieldFollow && _errorFarFromBall
+            _fieldInfieldFollow && _errorFarFromBall
             && _errorMarkRole.HasValue && !float.IsPositiveInfinity(_errorMarkAt);
         private bool InErrorWindow(float t) => t >= _errorMarkAt && t <= _errorMarkAt + ErrorMarkSeconds;
 
         private void ApplyInfieldWildThrowMarkView(float t, ref Vector3 aim, ref float frameH)
         {
-            if (!WildThrowMarkViewActive) return;
-            if (DuelTuning.InfieldWildThrowMarkView == 1 && _errorCamFrameH > 0f)
-            {
-                // 案1: 窓の間だけ引いて、野手と球の両方を枠に入れる（台形ブレンド）
-                float w = Mathf.Min(Mathf.Clamp01((t - _errorMarkAt) / ErrorMarkCamBlendSeconds),
-                                    Mathf.Clamp01((_errorMarkAt + ErrorMarkSeconds - t) / ErrorMarkCamBlendSeconds));
-                if (w > 0f)
-                {
-                    aim = Vector3.Lerp(aim, _errorCamAim, w);
-                    frameH = Mathf.Lerp(frameH, _errorCamFrameH, w);
-                }
-            }
-            else if (DuelTuning.InfieldWildThrowMarkView == 2 && InErrorWindow(t))
-            {
-                // 案2: 窓の間だけ投げた野手へカットし、終われば球へ戻す（切り替えは ApplyFieldCamera の cut）
-                aim = _errorFielderAim;
-                frameH = 10f;
-            }
+            if (!WildThrowMarkViewActive || !InErrorWindow(t)) return;
+            aim = _errorFielderAim;
+            frameH = 10f;
         }
 
         /// <summary>マーク窓の出入りでカメラ枠をなじませる秒数（急なパン・ズームにしない）。</summary>
@@ -6229,7 +6215,7 @@ namespace KokoSim.Unity.Match
             var station = FieldStationAt(ct);
             bool cut = t >= _fieldCamCutT || _fieldFrameHShown < 0f || station != _fieldStationShown;
             bool wildWin = WildThrowMarkViewActive && InErrorWindow(ct);
-            if (DuelTuning.InfieldWildThrowMarkView == 2 && wildWin != _errorWinShown) cut = true;
+            if (wildWin != _errorWinShown) cut = true;
             _errorWinShown = wildWin;
             _fieldStationShown = station;
             if (cut)
@@ -6256,11 +6242,7 @@ namespace KokoSim.Unity.Match
                     _fieldAimXShown = Mathf.MoveTowards(_fieldAimXShown, target.x, DuelTuning.FieldPanSpeedCapMPerSecond * step);
                     _fieldAimZShown = Mathf.MoveTowards(_fieldAimZShown, target.z, DuelTuning.FieldPanSpeedCapMPerSecond * step);
                 }
-                // 案1は枠が12m→約35〜40mへ広がる＝通常の上限（12m/s）だと窓（1.5秒）の間に広がり切らない。出入りの間だけ緩める
-                float zoomCap = DuelTuning.FieldZoomSpeedCapMPerSecond
-                    * (DuelTuning.InfieldWildThrowMarkView == 1 && WildThrowMarkViewActive
-                        && ct >= _errorMarkAt - ErrorMarkCamBlendSeconds && ct <= _errorMarkAt + ErrorMarkSeconds + ErrorMarkCamBlendSeconds ? 6f : 1f);
-                _fieldFrameHShown = Mathf.MoveTowards(_fieldFrameHShown, frameH, zoomCap * step);
+                _fieldFrameHShown = Mathf.MoveTowards(_fieldFrameHShown, frameH, DuelTuning.FieldZoomSpeedCapMPerSecond * step);
             }
 
             FramePreview(station, new Vector3(_fieldAimXShown, _fieldAimY, _fieldAimZShown), _fieldFrameHShown);
@@ -6919,19 +6901,6 @@ namespace KokoSim.Unity.Match
             var head = a.Animator != null ? a.Animator.GetBoneTransform(HumanBodyBones.Head) : null;
             var basePos = head != null ? head.position : a.Go.transform.position + Vector3.up * 1.7f;
             _errorMark.transform.position = basePos + Vector3.up * ErrorMarkAboveHeadM;
-            if (_camera != null && DuelTuning.InfieldWildThrowMarkView == 3 && WildThrowMarkViewActive)
-            {
-                // 案3: 球を追ったまま、野手が画面の外なら野手の方向の画面の端へ「！」を寄せる（位置は奥行きそのまま）
-                var sp = _camera.WorldToViewportPoint(_errorMark.transform.position);
-                if (sp.z > 0f)
-                {
-                    const float edge = 0.08f;
-                    var cx = Mathf.Clamp(sp.x, edge, 1f - edge);
-                    var cy = Mathf.Clamp(sp.y, edge, 1f - edge);
-                    if (cx != sp.x || cy != sp.y)
-                        _errorMark.transform.position = _camera.ViewportToWorldPoint(new Vector3(cx, cy, sp.z));
-                }
-            }
             if (_camera != null)
             {
                 var fwd = _errorMark.transform.position - _camera.transform.position;

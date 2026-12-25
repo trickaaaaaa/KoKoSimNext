@@ -1936,48 +1936,14 @@ captures:
     probes: [FielderDiag]
 
   # ── 内野の悪送球の「！」の見せ方（issue #2592）。強制発動 WildThrowFirstGrounder＋DuelTuning.InfieldWildThrowMarkView の3案を同じ場面で見比べる ──
-  - id: wild-throw-first-2592-now
-    name: "内野ゴロの悪送球の「！」の見せ方 従来（球だけ追う・「！」は枠の外）（issue #2592）"
+  - id: wild-throw-first-2592
+    name: "内野ゴロの悪送球：「！」の間は投げた野手へカットし、終われば球へ戻る（issue #2592・オーナー決定）"
     scenario: of-grounder-norunner-lab
     manager: home
     force: WildThrowFirstGrounder
     seed: 3
-    overrides: {DuelTuning.InfieldWildThrowMarkView: 0}
-    shots: [judgement, judgement+0.6, judgement+1.2]
-    video: {from: release-0.3, to: judgement+2.2, fps: 15}
-    probes: [ErrorMark, FieldLabels]
-
-  - id: wild-throw-first-2592-a-widen
-    name: "内野ゴロの悪送球の「！」の見せ方 案1: 「！」の間だけ引いて野手と球の両方を入れる（issue #2592）"
-    scenario: of-grounder-norunner-lab
-    manager: home
-    force: WildThrowFirstGrounder
-    seed: 3
-    overrides: {DuelTuning.InfieldWildThrowMarkView: 1}
-    shots: [judgement, judgement+0.6, judgement+1.2]
-    video: {from: release-0.3, to: judgement+2.2, fps: 15}
-    probes: [ErrorMark, FieldLabels]
-
-  - id: wild-throw-first-2592-b-cut
-    name: "内野ゴロの悪送球の「！」の見せ方 案2: 「！」の間だけ投げた野手へカットして球へ戻す（issue #2592）"
-    scenario: of-grounder-norunner-lab
-    manager: home
-    force: WildThrowFirstGrounder
-    seed: 3
-    overrides: {DuelTuning.InfieldWildThrowMarkView: 2}
-    shots: [judgement, judgement+0.6, judgement+1.2]
-    video: {from: release-0.3, to: judgement+2.2, fps: 15}
-    probes: [ErrorMark, FieldLabels]
-
-  - id: wild-throw-first-2592-c-edge
-    name: "内野ゴロの悪送球の「！」の見せ方 案3: 球を追ったまま「！」を画面の端へ寄せる（issue #2592）"
-    scenario: of-grounder-norunner-lab
-    manager: home
-    force: WildThrowFirstGrounder
-    seed: 3
-    overrides: {DuelTuning.InfieldWildThrowMarkView: 3}
-    shots: [judgement, judgement+0.6, judgement+1.2]
-    video: {from: release-0.3, to: judgement+2.2, fps: 15}
+    shots: [judgement, judgement+0.6, judgement+1.2, judgement+2.0, judgement+2.6]
+    video: {from: release-0.3, to: judgement+3.0, fps: 15}
     probes: [ErrorMark, FieldLabels]
 
   - id: wild-recover-runner-1735
