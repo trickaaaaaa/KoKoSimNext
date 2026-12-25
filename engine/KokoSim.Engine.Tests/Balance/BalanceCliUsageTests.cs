@@ -58,6 +58,18 @@ public sealed class BalanceCliUsageTests
     }
 
     [Fact]
+    public void Cli_ArgumentMistakesOutsideProgramCs_ReturnExitCode1()
+    {
+        // Program.cs の外（trace・monkey・simulate-manager）の引数チェックも、素の例外でなく1行のエラーになる
+        Assert.Equal(1, RunQuiet("trace", "--only", "foo"));
+        Assert.Equal(1, RunQuiet("trace", "--ability", "contact"));
+        Assert.Equal(1, RunQuiet("monkey", "--seed", "abc"));
+        Assert.Equal(1, RunQuiet("monkey", "--foo"));
+        Assert.Equal(1, RunQuiet("monkey", "--kinds", "xx"));
+        Assert.Equal(1, RunQuiet("simulate-manager", "--start", "xx"));
+    }
+
+    [Fact]
     public void UsageException_IsDistinctFromEngineFailures()
     {
         // 測定の中で出た範囲外アクセスは UsageException ではない＝「引数エラー」の1行にならずスタックトレースで出る

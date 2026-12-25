@@ -53,6 +53,14 @@ internal static class CommandLine
     private static double ParseDouble(string name, string v) =>
         double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var r) ? r : throw new UsageException($"{name} には数値が必要です: {v}");
 
+    private static T ParseEnum<T>(string[] args, ref int i) where T : struct, Enum
+    {
+        var name = args[i];
+        var v = RequireValue(args, ref i);
+        return Enum.TryParse<T>(v, ignoreCase: true, out var r) && Enum.IsDefined(r)
+            ? r : throw new UsageException($"{name} の値が不明: {v}（{string.Join("|", Enum.GetNames<T>())}）");
+    }
+
     private static int RequireInt(string[] args, ref int i) { var n = args[i]; return ParseInt(n, RequireValue(args, ref i)); }
     private static ulong RequireULong(string[] args, ref int i) { var n = args[i]; return ParseULong(n, RequireValue(args, ref i)); }
     private static double RequireDouble(string[] args, ref int i) { var n = args[i]; return ParseDouble(n, RequireValue(args, ref i)); }
@@ -651,7 +659,7 @@ internal static class CommandLine
                 case "--careers": o = o with { Careers = RequireInt(args, ref i) }; break;
                 case "--seed": o = o with { Seed = RequireULong(args, ref i) }; break;
                 case "--prefs": o = o with { Prefectures = RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) }; break;
-                case "--start": o = o with { Start = Enum.Parse<KokoSim.Engine.Season.StartStrength>(RequireValue(args, ref i), ignoreCase: true) }; break;
+                case "--start": o = o with { Start = ParseEnum<KokoSim.Engine.Season.StartStrength>(args, ref i) }; break;
                 case "--spring-fame-factor": o = o with { SpringFameFactor = RequireDouble(args, ref i) }; break;
                 case "--data": o = o with { DataDir = RequireValue(args, ref i) }; break;
                 case "--report": reportPath = RequireValue(args, ref i); break;

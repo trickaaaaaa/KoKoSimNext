@@ -205,9 +205,9 @@ public sealed class TraceCliTests
     {
         Assert.Equal(("discipline", 80.0), TraceCommand.ParseAbility("discipline=80"));
         Assert.Equal(("pitcher_velocity", 142.5), TraceCommand.ParseAbility("pitcher_velocity=142.5"));
-        Assert.Throws<System.ArgumentException>(() => TraceCommand.ParseAbility("no_such_ability=80"));
-        Assert.Throws<System.ArgumentException>(() => TraceCommand.ParseAbility("discipline"));
-        Assert.Throws<System.ArgumentException>(() => TraceCommand.ParseAbility("discipline=high"));
+        Assert.ThrowsAny<System.ArgumentException>(() => TraceCommand.ParseAbility("no_such_ability=80"));
+        Assert.ThrowsAny<System.ArgumentException>(() => TraceCommand.ParseAbility("discipline"));
+        Assert.ThrowsAny<System.ArgumentException>(() => TraceCommand.ParseAbility("discipline=high"));
     }
 
     [Fact]
@@ -216,7 +216,7 @@ public sealed class TraceCliTests
         var dir = TempDir();
         try
         {
-            Assert.Throws<System.ArgumentException>(() => TraceCommand.Run(new TraceCommand.Options
+            Assert.ThrowsAny<System.ArgumentException>(() => TraceCommand.Run(new TraceCommand.Options
             {
                 Games = 1, OutPath = Path.Combine(dir, "x.jsonl"), ScenarioId = "any",
                 Abilities = new[] { TraceCommand.ParseAbility("contact=80") },

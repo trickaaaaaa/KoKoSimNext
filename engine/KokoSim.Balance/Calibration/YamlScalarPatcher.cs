@@ -19,7 +19,7 @@ public static class YamlScalarPatcher
         var lines = SplitLines(yaml);
         var hit = Find(lines, path);
         if (!double.TryParse(hit.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
-            throw new ArgumentException($"{path} の値 '{hit.Value}' は数値でない");
+            throw new UsageException($"{path} の値 '{hit.Value}' は数値でない");
         return v;
     }
 
@@ -54,10 +54,10 @@ public static class YamlScalarPatcher
         Hit? found = null;
         Scan(lines, full => full == path, (_, hit) =>
         {
-            if (found is not null) throw new ArgumentException($"{path} が YAML に2回ある");
+            if (found is not null) throw new UsageException($"{path} が YAML に2回ある");
             found = hit;
         });
-        return found ?? throw new ArgumentException($"{path} が YAML に無い（ブロック形式の mapping の葉だけを扱う）");
+        return found ?? throw new UsageException($"{path} が YAML に無い（ブロック形式の mapping の葉だけを扱う）");
     }
 
     private static void Scan(string[] lines, Func<string, bool> match, Action<string, Hit> onHit)
