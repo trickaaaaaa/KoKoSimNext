@@ -281,6 +281,43 @@ public sealed class DoublePlayRaceTests
         Assert.Equal(DpCount(withoutArm, 808), DpCount(withConstantArm, 808));
     }
 
+    // ================= 転送の握り替え（issue #2616: 二塁で受けて投げる野手の値で決まる）=================
+
+    [Fact]
+    public void PivotTransfer_FlowsFromHomePlayContext_ChangesDoublePlayRate()
+    {
+        // 二塁に入った野手の握り替えが速いほど転送が速く、併殺が成立しやすい。
+        var baseHome = Grounder(x: -6, z: 37, fieldedAt: 1.4, batterToFirst: 4.45);
+        var slow = baseHome with { DoublePlayPivotTransfer = 20 };
+        var fast = baseHome with { DoublePlayPivotTransfer = 80 };
+        Assert.True(DpCount(fast, 909) > DpCount(slow, 909), "ピボットの握り替えが速いほうが併殺成立が多いはず");
+    }
+
+    [Fact]
+    public void PivotTransfer_Null_FallsBackToProcessorValue_ExactMatch()
+    {
+        // 未指定(null)は従来どおり処理野手の値（Situation.OutfielderFielding）＝同じ値を明示した場合と一致する。
+        var withoutTransfer = Grounder(x: -6, z: 37, fieldedAt: 1.4, batterToFirst: 4.45);
+        var explicitSame = withoutTransfer with { DoublePlayPivotTransfer = withoutTransfer.Situation.OutfielderFielding };
+        Assert.Equal(DpCount(withoutTransfer, 910), DpCount(explicitSame, 910));
+    }
+
+    [Fact]
+    public void PivotTransfer_ProcessorValueDoesNotAffectTransferLeg()
+    {
+        // ピボットの値を固定すれば、処理野手の握り替えは二塁への送球（1本目）にだけ効く。
+        // 転送(2本目)の握り替えまで処理野手の値で変わっていたら、同じ処理野手の差で併殺の数が2回ぶん動く＝
+        // ピボット固定で処理野手だけ変えた差が、処理野手を固定しピボットだけ変えた差より小さいことで見る。
+        var baseHome = Grounder(x: -6, z: 37, fieldedAt: 1.4, batterToFirst: 4.45);
+        HomePlayContext WithProcessor(int f, int pivot) => baseHome with
+        {
+            Situation = baseHome.Situation with { OutfielderFielding = f }, DoublePlayPivotTransfer = pivot,
+        };
+        var byProcessor = Math.Abs(DpCount(WithProcessor(80, 50), 911) - DpCount(WithProcessor(20, 50), 911));
+        var byPivot = Math.Abs(DpCount(WithProcessor(50, 80), 911) - DpCount(WithProcessor(50, 20), 911));
+        Assert.True(byPivot > byProcessor, $"転送はピボットの値で動く: byPivot={byPivot} > byProcessor={byProcessor}");
+    }
+
     // ================= 併殺の代替ルート（Q31: 三塁/本塁の自己フォース）=================
     // 実際にその塁を処理した野手（FielderRole）だけが代替を検討でき、対象走者の到達見込みが
     // 二塁封殺より低い（守備に有利）ときだけ選ばれる。ゲート不成立の大多数のケースは

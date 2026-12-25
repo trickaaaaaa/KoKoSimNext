@@ -2595,7 +2595,7 @@ public static partial class TimelineBuilder
         BaserunningCoefficients? coefficients = null,
         IReadOnlyDictionary<FieldPosition, double>? pivotSprintSpeedByRole = null, bool batterOut = true,
         IReadOnlyDictionary<FieldPosition, double>? pivotThrowSpeedByRole = null, bool relayToFirst = true,
-        bool wildPivot = false)
+        bool wildPivot = false, IReadOnlyDictionary<FieldPosition, int>? pivotTransferByRole = null)
     {
         // relayToFirst=false: 先の走者を二塁で封殺するだけ（issue #797）＝二塁→一塁の2本目を描かない。打者は一塁に生きる。
         // 野選（FC・batterOut=false）は、この先どの経路を通っても（3Uアンアシスト等でこの下の早期returnに
@@ -2655,7 +2655,10 @@ public static partial class TimelineBuilder
         var pivotArm = pivotRole is { } pivotArmRole && pivotThrowSpeedByRole != null
             && pivotThrowSpeedByRole.TryGetValue(pivotArmRole, out var pArm) ? pArm : c.RelayThrowSpeedMps;
         var pivotSituation = new HomePlaySituation(
-            field.SecondBase, pathToSecond.ArriveAtSeconds, pivotArm, play.FielderFielding);
+            field.SecondBase, pathToSecond.ArriveAtSeconds, pivotArm,
+            // 握り替えは二塁で受けて投げる野手の値（issue #2616。判定側 BaserunningModel と同じ）。無ければ処理野手。
+            pivotRole is { } pivotTrRole && pivotTransferByRole != null
+            && pivotTransferByRole.TryGetValue(pivotTrRole, out var pTr) ? pTr : play.FielderFielding);
         var pathToFirst = HomePlayResolver.ResolveThrowPath(
             pivotSituation, field.FirstBase, c, transferSecondsOverride: pivotTransfer);
         var pivotAt = ContactAt + pathToFirst.ReleaseAtSeconds;
