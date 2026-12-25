@@ -253,14 +253,15 @@ public sealed class CohesionTests
     public void NeutralTeam_PlaysTheSameGame()
     {
         // 全員中立・ΔU=0 のチームは U=50＝恒等。ΔU を入れた試合とは結果が変わりうるが、決定論は保つ。
-        GameResult Play(double delta) => GameEngine.Play(TeamOf("A", delta), TeamOf("H"), new GameContext(), new Xoshiro256Random(5));
-        var a = Play(0);
-        var b = Play(0);
-        Assert.Equal(a.TotalPitches, b.TotalPitches);
-        Assert.Equal(a.AwayRuns, b.AwayRuns);
-        var c = Play(40);
-        var d = Play(40);
-        Assert.Equal(c.TotalPitches, d.TotalPitches);
+        // ΔU=0 と 40 は別の試合になるシードが1つ以上あること（issue #2684: 同じ引数どうしの比較だけでは配線が切れても緑だった）。
+        string Play(double delta, ulong seed)
+        {
+            var r = GameEngine.Play(TeamOf("A", delta), TeamOf("H"), new GameContext(), new Xoshiro256Random(seed));
+            return GameResultDigest.Sha256Of(r);
+        }
+        Assert.Equal(Play(0, 5), Play(0, 5));
+        Assert.Equal(Play(40, 5), Play(40, 5));
+        Assert.Contains(Enumerable.Range(0, 40), i => Play(0, 100UL + (ulong)i) != Play(40, 100UL + (ulong)i));
     }
 
     [Fact]

@@ -56,20 +56,11 @@ public sealed class PitcherGroundballTests
     }
 
     [Fact]
-    public void NeutralPitcher_IsIdentity_ToTheDefaultCall()
+    public void NeutralPitcher_ReadsAsZeroDegrees()
     {
-        // 平均の投手（0°）は呼び出し側の既定（引数なし）と1ビットも同じ。持っていない投手も平均の値（0°）で読む。
-        var coeff = new BattingCoefficients();
-        for (ulong seed = 1; seed <= 300; seed++)
-        {
-            var a = ContactModel.Resolve(BatterAttributes.LeagueAverage, Plan(), new PitchTrajectoryFeatures(0.2, 0.1, 0.45), true, coeff, new Xoshiro256Random(seed));
-            var b = ContactModel.Resolve(BatterAttributes.LeagueAverage, Plan(), new PitchTrajectoryFeatures(0.2, 0.1, 0.45), true, coeff, new Xoshiro256Random(seed), pitcherGroundballDeg: 0.0);
-            Assert.Equal(a.Outcome, b.Outcome);
-            Assert.Equal(a.Ball?.LaunchAngleDeg, b.Ball?.LaunchAngleDeg);
-            Assert.Equal(a.Ball?.ExitVelocityMps, b.Ball?.ExitVelocityMps);
-            Assert.Equal(a.Ball?.BearingDeg, b.Ball?.BearingDeg);
-        }
+        // 平均の投手は0°で読む（issue #2684: 引数なしと0°を書いた呼び出しは同じ呼び出しだった。効きは下の Value_Moves… が見る）。
         Assert.Equal(0.0, PitcherAttributes.LeagueAverage.Hidden.Get(Def));
+        Assert.Equal(0.0, Def.Neutral);
     }
 
     [Theory]

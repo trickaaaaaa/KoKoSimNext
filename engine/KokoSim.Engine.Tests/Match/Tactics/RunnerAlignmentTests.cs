@@ -32,15 +32,6 @@ public sealed class RunnerAlignmentTests
         Assert.Same(fielders, adjusted);
     }
 
-    [Fact]
-    public void RunnerOnThirdOnly_DoesNotChangeAnything()
-    {
-        // onThird は引数そのものが無い＝一塁手のベース付き・併殺態勢・二塁けん制のどれも三塁走者だけでは動かない。
-        var fielders = Standard();
-        var adjusted = RunnerAlignment.Adjust(fielders, onFirst: false, onSecond: false, outs: 0, DefensiveTactics.Default, C);
-        Assert.Same(fielders, adjusted);
-    }
-
     // ===== 一塁手のベース付き（二塁が空きのときだけ） =====
 
     [Fact]

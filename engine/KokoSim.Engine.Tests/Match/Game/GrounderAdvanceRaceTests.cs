@@ -74,19 +74,17 @@ public sealed class GrounderAdvanceRaceTests
     }
 
     [Fact]
-    public void ResolveThrowPath_TransferOverrideNull_IsBitIdenticalToLegacy()
+    public void ResolveThrowPath_TransferOverride_ShiftsTheReleaseByTheDifference()
     {
-        // 既存呼び出し（transferSecondsOverride を足さない）は現行 OutfieldTransferSeconds とビット一致（帯不変）。
+        // 握り替え秒を渡すと、放つ時刻が（渡した秒 − 既定の秒）だけ動く（issue #2684: null を書いて渡す比較は同じ呼び出しだった）。
         var s = new HomePlaySituation(new Vector3D(20, 0, 40), 2.0,
             new Player { ArmStrength = 55 }.ToFielder().ThrowSpeedMps);
         var legacy = HomePlayResolver.ResolveThrowPath(s, Field.ThirdBase, C);
-        var explicitNull = HomePlayResolver.ResolveThrowPath(s, Field.ThirdBase, C, transferSecondsOverride: null);
-        Assert.Equal(legacy.ReleaseAtSeconds, explicitNull.ReleaseAtSeconds, 15);
-        Assert.Equal(legacy.ArriveAtSeconds, explicitNull.ArriveAtSeconds, 15);
-        // 明示的に別の握り替え秒を渡すと到達時刻が変わる（転送握り替えが効く）。
         var overridden = HomePlayResolver.ResolveThrowPath(s, Field.ThirdBase, C,
             transferSecondsOverride: C.AdvanceRelayTransferSeconds);
         Assert.NotEqual(legacy.ReleaseAtSeconds, overridden.ReleaseAtSeconds);
+        var shift = overridden.ReleaseAtSeconds - legacy.ReleaseAtSeconds;
+        Assert.Equal(shift, overridden.ArriveAtSeconds - legacy.ArriveAtSeconds, 9);   // 飛ぶ時間は変わらない＝到達も同じだけ動く
     }
 
     // ================= 順序性（幾何・走力からの創発）=================

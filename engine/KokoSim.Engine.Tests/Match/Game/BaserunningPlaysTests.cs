@@ -567,11 +567,18 @@ public sealed class BaserunningPlaysTests
     public void DropThirdStrike_Disabled_DoesNotChangeGame()
     {
         // 既定は issue #661 で再び 0（オフ）。ここでは明示的に 0 を指定してゲートを検証する。
+        // オフなら振り逃げは1件も起きない。対照のオン（0.9）では同じ顔ぶれ・同じシードで起きる＝ゲートが見張られる（issue #2684）。
         var off = new GameContext { Baserunning = C with { DropThirdStrikeReachProb = 0.0 } };
-        var a = GameEngine.Play(WeakContactTeam("A"), WeakContactTeam("H"), off, new Xoshiro256Random(42));
-        var b = GameEngine.Play(WeakContactTeam("A"), WeakContactTeam("H"), off, new Xoshiro256Random(42));
-        Assert.Equal(a.AwayRuns, b.AwayRuns); // 決定論維持
-        Assert.Equal(a.TotalPitches, b.TotalPitches);
+        var on = new GameContext { Baserunning = C with { DropThirdStrikeReachProb = 0.9 } };
+        var offCount = 0;
+        var onCount = 0;
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            offCount += GameEngine.Play(WeakContactTeam("A"), WeakContactTeam("H"), off, new Xoshiro256Random(seed)).DroppedThirdStrikeCount;
+            onCount += GameEngine.Play(WeakContactTeam("A"), WeakContactTeam("H"), on, new Xoshiro256Random(seed)).DroppedThirdStrikeCount;
+        }
+        Assert.Equal(0, offCount);
+        Assert.True(onCount > 0, "対照（0.9）でも振り逃げが0件＝ゲートの検査になっていない");
     }
 
     // 6,000試合を回す統計テスト＝Heavy（数百試合以上のフルゲームループは fast に置かない。issue #361）。

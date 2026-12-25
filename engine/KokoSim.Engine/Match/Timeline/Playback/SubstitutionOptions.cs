@@ -15,6 +15,9 @@ public readonly record struct RunnerChoice(int BaseIndex, Player Runner);
 /// UIは「攻撃中なら代打／代走」「守備中なら守備交代（割当）」を出し分ける（issue #256 で守備側の4タブ＝投手交代／
 /// 守備交代／守備位置／DH解除は「守備の割当」1操作へ統合。継投・投野交代・守備固め・コンバート・DH解除は割当から導出）。
 /// Can*／<see cref="BlockedReasonFor"/> は各操作が今できるかの観測に引き続き使う（統合後もUIの活性判定・理由表示に用いる）。
+///
+/// <para><b>控え・打順は生きた一覧</b>: Reserves・Lineup は <c>TeamState</c> の内部リストそのもの＝交代の後は中身が変わる。
+/// 交代の前後を比べるときは、交代前に <c>ToList()</c> で名前を控えておくこと。</para>
 /// </summary>
 public sealed class SubstitutionOptions
 {
