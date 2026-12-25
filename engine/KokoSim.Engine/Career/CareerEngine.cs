@@ -128,8 +128,8 @@ public static class CareerEngine
                 baseStrength = c.FreeChoiceSchoolStrength;
                 schoolsServed++;
                 transferred = true;
-                manager.YearsAtSchool = 0;
-                manager.Funds *= c.TransferFundsCarryOverRatio;   // 部費は一部だけ持ち越す（issue #1082）
+                // 信頼度リセット・在任年数0・部費の持ち越しは実ゲームと同じ1か所（issue #2980）。
+                ManagerTransferModel.ApplyTransfer(manager, c);
             }
             // 最低在任年数（設計書04 §1.3追記）。赴任した年に採った1年生が卒業する（3年）までは
             // 強制転任の抽選そのものを行わない＝必ず残留（ManagerTransferModel.Evaluate と同じ判定式）。
@@ -139,7 +139,7 @@ public static class CareerEngine
                 // 信頼が積み上がるまでは配置転換で渡り歩く「修行編」、信頼を得れば数年腰を据える、という手触り。
                 // RetainTrustThreshold を残留確率の中点、RetainProbability を高信頼時の上限確率として使う
                 // （ロジスティック）。信頼度は転任時のみリセットするので、残留する限り年々積み上がる。
-                var z = (manager.Trust - c.RetainTrustThreshold) / c.RetainTrustSpread;
+                var z = ManagerTransferModel.RetainZ(manager.Trust, c);
                 var retainChance = c.RetainProbability / (1.0 + Math.Exp(-z));
                 var retained = rng.NextDouble() < retainChance;
                 if (!retained)
@@ -147,9 +147,7 @@ public static class CareerEngine
                     // 教員の強制転任は同一県内の異動（実ゲームの ManagerTransferModel と同じ・issue #1222）。
                     // prefId は据え置き＝赴任先の県は変えず、新しい学校の強さだけ引き直す。
                     baseStrength = rng.NextGaussian(c.NewSchoolStrengthMean, c.NewSchoolStrengthSd);
-                    manager.Trust = c.TrustReset; // 信頼度は転任でリセット
-                    manager.YearsAtSchool = 0;
-                    manager.Funds *= c.TransferFundsCarryOverRatio;   // 部費は一部だけ持ち越す（issue #1082）
+                    ManagerTransferModel.ApplyTransfer(manager, c);
                     schoolsServed++;
                     transferred = true;
                 }
