@@ -1096,6 +1096,7 @@ public static class GameEngine
             // 次塁へ向かい、空中で捕られれば元の塁へ戻れるかの勝負になる。
             var r2StealBreak = false;
             var r3StealBreak = false;
+            var r2Contact = brainHitAndRun && bases.Second is not null;   // 二塁走者もエンドランで投球と同時に走る（issue #2617）
 
             // 打順消費（設計書15 Phase D-2e）: 打席が実際に確定した時点まで遅らせる（下の squeezeAbandoned/
             // stealEndedHalf ガード直後）。ここでは進めない＝Peekのみでこの打者を握ったまま投球ループへ入る。
@@ -1730,6 +1731,7 @@ public static class GameEngine
                 var endrunThisPitch = (brainHitAndRun || manualEndrun)
                     && HitAndRunRules.IsAvailable(bases.First is not null, bases.Second is not null, bases.Third is not null);
                 r1Start = endrunThisPitch ? StartType.Contact : StartType.Normal;
+                r2Contact = endrunThisPitch && bases.Second is not null;   // 一・二塁のエンドラン（issue #2617）
                 r1StealBreak = false;
                 r2StealBreak = false;
                 r3StealBreak = false;
@@ -2595,7 +2597,7 @@ public static class GameEngine
             var (runs, extraOuts, baseOuts, batterSafeOnFc, errorExtraAdvanceOccurred, runnerMoves) = BaserunningModel.ApplyDetailed(
                 bases, res.Result, batter, outs, paBaserunning, rng, collectMoves: true,
                 homePlay, r1Start, errorThrowAccuracy, errorKind, r1StealBreak, r2StealBreak, r3StealBreak,
-                plainOut: res.CutOffAtPitchLimit);
+                plainOut: res.CutOffAtPitchLimit, r2Contact: r2Contact);
             // 外野ゴロ（issue #1130）: 落ちたフライの単打で、待った一塁走者が二塁で封殺された＝打者に安打は付かない
             // （フォースアウトが成立した打球は安打にしない・公認野球規則 9.05(b)）。記録上は野選の凡打として扱う。
             // 走塁の解決は済んでいる＝ここから下の数え方（打者アウトの有無・成績・記録）だけが変わる。
