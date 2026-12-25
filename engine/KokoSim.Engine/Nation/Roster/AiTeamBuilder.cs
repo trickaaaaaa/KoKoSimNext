@@ -217,9 +217,12 @@ public static class AiTeamBuilder
             if (!takenNumbers.Contains(n)) benchNumbers.Add(n);
         for (var i = 0; i < benchFielders.Count && i < benchNumbers.Count; i++)
         {
-            var snapped = Snap(benchFielders[i], benchNumbers[i]);
-            if (snapped.Position == FieldPosition.Pitcher)
-                snapped = snapped with { Position = Season.AptitudeRoller.BestFieldPosition(benchFielders[i].Aptitudes) };
+            // 守備位置は保存しない（#1992）ので、ロード後は値が不定（中堅）になる＝いつも適性から置く（#2959）。
+            // 生成時の値も同じ式で決まり、適性は途中で変わらないのでロードの前後で一致する。
+            var snapped = Snap(benchFielders[i], benchNumbers[i]) with
+            {
+                Position = Season.AptitudeRoller.BestFieldPosition(benchFielders[i].Aptitudes),
+            };
             bench.Add(snapped);
         }
 
