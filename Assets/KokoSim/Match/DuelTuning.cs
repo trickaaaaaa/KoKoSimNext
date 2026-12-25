@@ -396,6 +396,8 @@ namespace KokoSim.Unity.Match
         /// 立ち位置と足上げの巻き戻しも旧へ戻す（v26 までの絵）。
         /// </summary>
         public static bool BatterTopOpenOffForCapture;
+        /// <summary>【撮影用】スイング中の根の横ずれ補正（RebaseXWhileSwinging）を止める＝#2652 以前（補正が一度も働かない）の絵を再現する。既定 false。</summary>
+        public static bool SwingRebaseXOffForCapture;
 
         /// <summary>スクショ用（issue #2243 の見比べ）: 真にすると走りながら掬った外野手を捕った後も捕球の収録のまま運ぶ（D の前）。</summary>
         public static bool RunThroughHandbackOffForCapture;
