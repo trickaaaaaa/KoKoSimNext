@@ -15,7 +15,7 @@
 # 前提: このプロジェクトは asmdef を持たないので、Assets の .cs は次の2つにだけ割り振られる。
 #   Assembly-CSharp        = Editor/ 配下**以外**のすべて
 #   Assembly-CSharp-Editor = Editor/ 配下のすべて
-# 加えて Assembly-CSharp を **UNITY_EDITOR 抜き**でもう一度通す（= Player ビルドと同じ条件）。
+# 加えて Assembly-CSharp を **UNITY_EDITOR 抜き＋エディタ専用 Reference 抜き**でもう一度通す（= Player ビルドと同じ条件・#2919）。
 # （雛形の実測と件数が完全一致することを確認済み: 115件 / 13件）
 #
 # 使い方:
@@ -109,6 +109,13 @@ for asm in Assembly-CSharp Assembly-CSharp-Editor Assembly-CSharp-Player; do
   awk -v glob="$glob" -v tpldir="$TEMPLATE_DIR" -v strip="$strip_editor" '
     strip && /<DefineConstants>/ {
       gsub(/UNITY_EDITOR[A-Z0-9_]*;?/, ""); print; next }
+    # エディタ専用アセンブリへの Reference ブロックも </Reference> まで落とす（issue #2919）。
+    # 定義だけ落としても参照が残ると、#if 無しの using UnityEditor; が型解決できて緑で通ってしまう。
+    # 対象: UnityEditor / UnityEditor.*Module / *.Editor / *.Editor.* （パッケージのエディタ専用 dll）
+    strip && skipref { if (/<\/Reference>/) skipref = 0; next }
+    strip && /<Reference Include="(UnityEditor|[^"]*\.Editor[".])/ {
+      if (!/<\/Reference>/ && !/\/>[ \t]*$/) skipref = 1
+      next }
     /<Compile Include=/ { next }
     /<Analyzer Include=/ { next }
     /<HintPath>Library\// { sub(/<HintPath>Library\//, "<HintPath>" tpldir "/Library/"); print; next }
