@@ -345,4 +345,66 @@ public sealed class UniformNumberAssignerTests
         Assert.Equal(12, pitcher.UniformNumber);   // 付けた番号は動かさない
         Assert.Equal(1, of.UniformNumber);         // ベンチ外に投手が居ないので野手に付く
     }
+
+    // 投手総合の数字だけなら野手のほうが高くても、投手と判定される選手を先に選ぶ（issue #2961 オーナー決定「投手らしい選手から選ぶ」）。
+    [Fact]
+    public void FillVacancies_NewTeam_PrefersPitcherRoleOverHigherCompositeFielder()
+    {
+        var ace = Guy("万能の野手", 80);
+        var pitcher = Guy("控え投手", 50, pitcher: true);
+        ace.UniformNumber = 8;
+        pitcher.UniformNumber = 11;
+        var roster = new List<DevelopingPlayer> { ace, pitcher, Guy("ベンチ外", 70) };
+
+        UniformNumberAssigner.FillVacancies(roster, promoteAceFromBench: true);
+
+        Assert.Equal(1, pitcher.UniformNumber);
+        Assert.Equal(8, ace.UniformNumber);
+        Assert.Equal(2, roster[2].UniformNumber);
+    }
+
+    [Fact]
+    public void FillVacancies_Default_PicksPitcherFromBenchOut()
+    {
+        var fielder = Guy("野手", 80);
+        var pitcher = Guy("投手", 50, pitcher: true);
+        var roster = new List<DevelopingPlayer> { fielder, pitcher };
+
+        UniformNumberAssigner.FillVacancies(roster);
+
+        Assert.Equal(1, pitcher.UniformNumber);
+        Assert.Equal(2, fielder.UniformNumber);
+    }
+
+    // 同点は元のロスター順（乱数なし）。並びを逆にすると、先頭に来た方が選ばれる。
+    [Fact]
+    public void FillVacancies_NumberOneTie_GoesToEarlierInRoster()
+    {
+        foreach (var reversed in new[] { false, true })
+        {
+            var roster = new List<DevelopingPlayer> { Guy("甲", 50, pitcher: true), Guy("乙", 50, pitcher: true) };
+            roster[0].UniformNumber = 11;
+            roster[1].UniformNumber = 12;
+            if (reversed) roster.Reverse();
+
+            UniformNumberAssigner.FillVacancies(roster, promoteAceFromBench: true);
+
+            Assert.Equal(1, roster[0].UniformNumber);
+            Assert.NotEqual(1, roster[1].UniformNumber);
+        }
+    }
+
+    // 1番が空いていなければ、新チーム発足でも付いている番号は動かさない。
+    [Fact]
+    public void FillVacancies_NewTeam_KeepsExistingNumberOne()
+    {
+        var roster = AceRetiredRoster(out var of, out var pitcher);
+        roster[2].UniformNumber = 1;   // もともと2番の野手をプレイヤーが1番にしている
+
+        UniformNumberAssigner.FillVacancies(roster, promoteAceFromBench: true);
+
+        Assert.Equal(1, roster[2].UniformNumber);
+        Assert.Equal(12, pitcher.UniformNumber);
+        Assert.Equal(2, of.UniformNumber);
+    }
 }

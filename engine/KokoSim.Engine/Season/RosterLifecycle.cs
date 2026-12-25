@@ -55,7 +55,8 @@ public static class RosterLifecycle
     /// <summary>
     /// 新チーム発足（引退週フック, 設計書09 §8）。3年生を引退扱いにし、残った新チームの最上級生から
     /// 暫定主将を立てる。引退者が持っていた背番号は解放し、ベンチ外の在籍部員で空き枠を詰める
-    /// （<see cref="UniformNumberAssigner.FillVacancies"/>、issue #531）。以降
+    /// （<see cref="UniformNumberAssigner.FillVacancies"/>、issue #531）。空いた背番号1だけは、番号を持つ在籍部員も含めて
+    /// 投手らしい選手から選び、その選手の元の番号を詰め直す（issue #2961）。以降
     /// <see cref="CaptainSelector.IsDesignationWindow"/> の間だけプレイヤーが <see cref="CaptainSelector.Designate"/>
     /// で差し替えられる。冪等（2度呼んでも同じ状態）。
     /// </summary>

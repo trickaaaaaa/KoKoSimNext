@@ -49,10 +49,12 @@ public static class UniformNumberAssigner
     /// <see cref="DevelopingPlayer.AverageLevel"/> 降順（同点は元のロスター順＝安定ソート）で、番号の小さい順に詰める。
     /// 既存の割当（1〜20 を持つ選手）は変更しない。ベンチ外か空き番号のどちらかが尽きたら止める
     /// （部員が20人未満なら空きが残るのは正常）。乱数不使用（不変条件#2）。
-    /// <para>背番号1が空いているときは、総合力ではなく投手総合（<see cref="Nation.TeamStrengthProfile.PitcherComposite"/>）が
-    /// 最上位の選手に1番を渡す（issue #2961）。候補は既定ではベンチ外だけ（プレイヤーが付けた番号を動かさない）。
-    /// <paramref name="promoteAceFromBench"/>＝true（新チーム発足）のときは番号を持つ控え（10番台の2年生投手など）も候補にし、
-    /// 選ばれた選手の元の番号は空きとして詰め直す。同点は元のロスター順。</para>
+    /// <para>背番号1が空いているときは、総合力ではなく投手らしい選手に渡す（issue #2961）。投手と判定される選手
+    /// （<see cref="PitcherRoleResolver.CurrentRole(DevelopingPlayer)"/>）を先に、その中で投手総合
+    /// （<see cref="Nation.TeamStrengthProfile.PitcherComposite"/>）が高い順。同点は元のロスター順。投手と判定される
+    /// 候補が居なければ、残りの候補の投手総合の最上位。候補は既定ではベンチ外だけ（プレイヤーが付けた番号を動かさない）。
+    /// <paramref name="promoteAceFromBench"/>＝true（新チーム発足）のときは番号を持つ在籍部員（10番台の2年生投手など）も
+    /// 候補にし、選ばれた選手の元の番号は空きとして詰め直す。</para>
     /// </summary>
     public static void FillVacancies(IReadOnlyList<DevelopingPlayer> roster, bool promoteAceFromBench = false)
     {
@@ -63,7 +65,8 @@ public static class UniformNumberAssigner
             var candidates = roster
                 .Select((player, index) => (player, index))
                 .Where(t => promoteAceFromBench || t.player.UniformNumber == 0)
-                .OrderByDescending(t => Nation.TeamStrengthProfile.PitcherComposite(t.player, StrengthDefaults))
+                .OrderByDescending(t => PitcherRoleResolver.CurrentRole(t.player))
+                .ThenByDescending(t => Nation.TeamStrengthProfile.PitcherComposite(t.player, StrengthDefaults))
                 .ThenBy(t => t.index)
                 .ToList();
             if (candidates.Count > 0) candidates[0].player.UniformNumber = 1;
