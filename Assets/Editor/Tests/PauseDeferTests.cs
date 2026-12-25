@@ -9,6 +9,10 @@ namespace KokoSim.EditorTests
     /// </summary>
     public class PauseDeferTests
     {
+        [TestCase(false, false, false, true, TestName = "打席を終わらせる球を描いている間は待つ")]
+        public void DeferTerminalPitch(bool engineAhead, bool playback, bool fast, bool wait)
+            => Assert.AreEqual(wait, MatchLiveController.ShouldDeferPause(engineAhead, playback, fast, true));
+
         [TestCase(false, false, false, false, TestName = "采配窓ではすぐ開く")]
         [TestCase(true, false, false, true, TestName = "先に解決した球を預かっている間は待つ")]
         [TestCase(false, true, false, true, TestName = "打球の再生中は待つ")]
