@@ -13,6 +13,8 @@ public static class NotabilityModel
 {
     // 役割別の能力加重（合計1.0）。投手加重は投手総合（PitcherComposite）と同じ重みを TeamStrengthCoefficients から引く
     // （球速単独で決まらない・重みの正典を1か所に保つ・issue #1212）。
+    // 重みだけ共有する。投手総合と違い球質タイプの上乗せは差し引かない（球の速い投手は目に留まりやすい・
+    // オーナー決定 2026-12-25・issue #2981・設計書20 §2.2）。
     private static readonly (AbilityKind Kind, double Weight)[] BatterWeights =
     {
         (AbilityKind.Contact, 0.25), (AbilityKind.Power, 0.25), (AbilityKind.Speed, 0.15),
