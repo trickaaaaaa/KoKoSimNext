@@ -325,11 +325,28 @@ namespace KokoSim.UnityEditorTools
         }
 
         /// <summary>
-        /// フェンス本体の高さ。fence_outfield のサブメッシュのうち**地面に届くもの**（y≤0.01 の頂点を持つ）の最大の高さ。
-        /// 上端の黄色いライン（地面に届かない別材質）は判定の高さに含めない＝取り込み側
-        /// （stadium-import.py の fence_height）と同じ定義。
+        /// 材質名がこの接頭辞で始まる面は「フェンスの上端のライン」（元の部位名 outfield_fence_top_line）。
+        /// tools/stadium-import.py の FENCE_TOP_PREFIX と揃える（issue #2920）
         /// </summary>
-        private static float FenceBodyHeight(DuelStadiumMesh a)
+        public const string FenceTopMaterialPrefix = "fencetop__";
+
+        // 印の付く前に取り込んだ球場の上端ライン（材質名で見分けていたもの）。stadium-import.py の FENCE_TOP_MATERIAL_KEYS と揃える
+        private static readonly string[] FenceTopMaterialKeys = { "yellow", "fencetop", "fence_top", "topline", "top_line" };
+
+        public static bool IsFenceTopMaterial(string mat)
+        {
+            var n = (mat ?? "").ToLowerInvariant();
+            if (n.StartsWith(FenceTopMaterialPrefix)) return true;
+            foreach (var k in FenceTopMaterialKeys) if (n.Contains(k)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// フェンス本体の高さ。fence_outfield のサブメッシュのうち**上端のライン（材質名が fencetop__ で始まる）を除いた**最大の高さ。
+        /// 上段の金網・支柱など地面に届かない本体は数える（判定の高さは京都4.4m・福岡5.2mのように上段まで含む）。
+        /// 取り込み側（stadium-import.py の fence_height）と同じ定義＝同じ印で除く。
+        /// </summary>
+        public static float FenceBodyHeight(DuelStadiumMesh a)
         {
             var h = 0f;
             foreach (var part in a.Parts)
@@ -338,10 +355,8 @@ namespace KokoSim.UnityEditorTools
                 var v = part.Mesh.vertices;
                 for (var sub = 0; sub < part.Mesh.subMeshCount; sub++)
                 {
-                    var idx = part.Mesh.GetTriangles(sub);
-                    float lo = float.MaxValue, hi = float.MinValue;
-                    foreach (var i in idx) { lo = Mathf.Min(lo, v[i].y); hi = Mathf.Max(hi, v[i].y); }
-                    if (idx.Length > 0 && lo <= 0.01f) h = Mathf.Max(h, hi);
+                    if (part.TopLine != null && sub < part.TopLine.Length && part.TopLine[sub]) continue;
+                    foreach (var i in part.Mesh.GetTriangles(sub)) h = Mathf.Max(h, v[i].y);
                 }
             }
             return h;
@@ -465,6 +480,7 @@ namespace KokoSim.UnityEditorTools
             var index = new Dictionary<long, int>();
             var subs = new List<int[]>();
             var colors = new List<Color>();
+            var topLine = new List<bool>();
 
             foreach (var m in g.MatOrder)
             {
@@ -487,6 +503,7 @@ namespace KokoSim.UnityEditorTools
                 }
                 subs.Add(idx);
                 colors.Add(o.Mtl.TryGetValue(m, out var c) ? c : Color.magenta);
+                topLine.Add(IsFenceTopMaterial(m));
             }
             if (subs.Count == 0) return null;
 
@@ -497,7 +514,7 @@ namespace KokoSim.UnityEditorTools
             for (var i = 0; i < subs.Count; i++) mesh.SetTriangles(subs[i], i);
             mesh.RecalculateBounds();
 
-            return new DuelStadiumMesh.Part { Name = g.Name, Mesh = mesh, Colors = colors.ToArray() };
+            return new DuelStadiumMesh.Part { Name = g.Name, Mesh = mesh, Colors = colors.ToArray(), TopLine = topLine.ToArray() };
         }
 
         private static string FullPath(string rel) =>
