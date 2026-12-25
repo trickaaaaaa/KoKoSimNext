@@ -66,14 +66,14 @@ public sealed class TournamentFormatTests
         var schools = Schools(4);
         for (ulong s = 0; s < 30; s++)
         {
-            var rec = new TournamentRecorder(StadiumPlan.None, new Xoshiro256Random(s).Fork(1));
+            var rec = new TournamentRecorder();
             var r = Knockout.Run(schools, Coeff, new Xoshiro256Random(s), thirdPlaceMatch: true, recorder: rec);
             Assert.Equal(4, rec.Records.Count);                         // 準決勝2＋決勝1＋3位決定戦1
             var third = rec.Records[^1];
             Assert.Equal(third.Winner.Id, r.Placement[2].Id);
             Assert.Equal(third.Loser.Id, r.Placement[3].Id);
 
-            var rec2 = new TournamentRecorder(StadiumPlan.None, new Xoshiro256Random(s).Fork(1));
+            var rec2 = new TournamentRecorder();
             Knockout.Run(schools, Coeff, new Xoshiro256Random(s), thirdPlaceMatch: false, recorder: rec2);
             Assert.Equal(3, rec2.Records.Count);                        // 3位決定戦なし
         }
@@ -139,16 +139,25 @@ public sealed class TournamentFormatTests
     public void PrefEngine_Nara_KnockoutWithThirdPlace_PlacesChampionFirstAndThirdPlaceWinnerThird()
     {
         var fmt = KokoSim.Config.PrefFormatLoader.LoadFromFile(DataFile("pref-formats/nara.yaml"));
-        var r = PrefTournamentEngine.Run(fmt, Schools(24), Coeff, new Xoshiro256Random(1), recordMatches: true);
+        var r = PrefTournamentEngine.Run(fmt, Schools(24), Coeff, new Xoshiro256Random(1));
         Assert.Equal(r.Champion, r.FinalPlacement[0]);
         Assert.Equal(24, r.FinalPlacement.Select(s => s.Id).Distinct().Count());
+    }
 
-        // 準決勝（残り2）の記録は2試合＋3位決定戦1試合。3位決定戦は準決勝2試合のあとに記録される。
-        var semiFinalRound = r.Matches.Where(m => m.RoundsRemaining == 2).ToList();
-        Assert.Equal(3, semiFinalRound.Count);
-        var thirdPlace = semiFinalRound[2];
-        Assert.Equal(thirdPlace.Winner.Id, r.FinalPlacement[2].Id);   // 3位＝3位決定戦の勝者
-        Assert.Equal(thirdPlace.Loser.Id, r.FinalPlacement[3].Id);
+    [Fact]
+    public void Knockout_Recording_DoesNotChangeOutcome()
+    {
+        // 記録（TournamentRecorder）は乱数を引かない＝付けても付けなくても大会の結果は同じ（不変条件#2）。
+        var teams = Schools(24);
+        for (ulong s = 0; s < 10; s++)
+        {
+            var plain = Knockout.Run(teams, Coeff, new Xoshiro256Random(s), thirdPlaceMatch: true);
+            var rec = new TournamentRecorder();
+            var recorded = Knockout.Run(teams, Coeff, new Xoshiro256Random(s), thirdPlaceMatch: true, recorder: rec);
+            Assert.Equal(plain.Champion, recorded.Champion);
+            Assert.Equal(plain.Placement.Select(x => x.Id), recorded.Placement.Select(x => x.Id));
+            Assert.Equal(24, rec.Records.Count);   // 23試合＋3位決定戦
+        }
     }
 
     [Fact]

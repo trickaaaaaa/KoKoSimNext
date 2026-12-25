@@ -96,7 +96,7 @@ public sealed class LoserOrderingTests
         {
             var field = Enumerable.Range(0, entrants).Select(i => Sch(i + 1, strength: 40 + (i * 7) % 31)).ToList();
             var rng = new Xoshiro256Random(seed);
-            var recorder = new TournamentRecorder(StadiumPlan.None, rng.Fork(1));
+            var recorder = new TournamentRecorder();
             var knock = Knockout.Run(field, Coeff, rng, thirdPlaceMatch: thirdPlace, recorder: recorder);
 
             // 記録を BracketMatch へ写す（点差は勝者の得点にそのまま入れる）。3位決定戦は記録の最後に積まれる。
@@ -133,7 +133,7 @@ public sealed class LoserOrderingTests
         {
             var field = Enumerable.Range(0, 16).Select(i => Sch(i + 1, strength: 40 + (i * 3) % 29)).ToList();
             var rng = new Xoshiro256Random(seed);
-            var recorder = new TournamentRecorder(StadiumPlan.None, rng.Fork(1));
+            var recorder = new TournamentRecorder();
             var knock = Knockout.Run(field, Coeff, rng, thirdPlaceMatch: true, recorder: recorder);
             var rank = knock.Placement.Select((s, i) => (s.Id, i)).ToDictionary(x => x.Id, x => x.i);
 
