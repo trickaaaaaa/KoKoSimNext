@@ -72,7 +72,7 @@ namespace KokoSim.EditorTests
 
         private static double Progress(DevelopingPlayer p, AbilityKind k)
         {
-            var req = new TrainingCoefficients().RequiredExp(p.Level(k));
+            var req = new TrainingCoefficients().RequiredExp(AbilityScale.Phys(p.Level(k)));
             return p.Level(k) + (req > 0 ? p.Exp(k) / req : 0.0);
         }
 
@@ -107,6 +107,35 @@ namespace KokoSim.EditorTests
             TrainingBoostService.Add(Source, 1.5, 3, 0);
             foreach (var g in state.BuildView().SelectedGrowth)
                 Assert.AreEqual(before[g.Kind], g.Fraction, 0.05, g.AbilityJp + " の棒の割合が、満タンの引き直し漏れで変わった");
+        }
+
+        /// <summary>レベルが上がる週でも、伸びの見込みは0に潰れず実際の伸びと一致する（issue #2935）。</summary>
+        [Test]
+        public void Preview_StaysPositive_InTheWeekALevelIsGained()
+        {
+            var state = new TrainingPlanState();
+            state.SelectPlayer(0);
+            var p = RosterService.Active[0];
+            var kinds = state.BuildView().SelectedGrowth
+                .Where(g => g.Kind != AbilityKind.PitchRank && g.Amount > 0 && p.Level(g.Kind) < p.Cap(g.Kind) - 1)
+                .Select(g => g.Kind).ToList();
+            Assume.That(kinds.Count > 0, "前提: 伸びる能力がある");
+            var k = kinds[0];
+            // 次のレベルの直前まで経験値を貯める（必要expは engine と同じ Phys 物差し）
+            var required = new TrainingCoefficients().RequiredExp(AbilityScale.Phys(p.Level(k)));
+            p.AddExp(k, required - 1 - p.Exp(k));
+            var lvBefore = p.Level(k);
+            var progBefore = Progress(p, k);
+
+            var bar = new TrainingPlanState();
+            bar.SelectPlayer(0);
+            var amount = bar.BuildView().SelectedGrowth.First(g => g.Kind == k).Amount;
+
+            TrainingWeek.Apply(p, GameClock.Week, TrainingBoostService.MultiplierFor(p.Id), RosterService.Active,
+                ChemistryDisplay.CurrentTrainingMultiplier());
+            Assert.AreEqual(lvBefore + 1, p.Level(k), "前提: この週にレベルが1上がる");
+            Assert.Greater(amount, 0.0, "レベルが上がる週でも見込みは0より大きい");
+            Assert.AreEqual(Progress(p, k) - progBefore, amount, 1e-9);
         }
     }
 }
