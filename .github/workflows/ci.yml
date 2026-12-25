@@ -114,7 +114,7 @@ jobs:
           --filter "Category!=Heavy&Category!=Perf"
 
       # heavy シャードの網羅性（取りこぼし・重複なし）を検証する。
-      # heavy 側に置くと同じ検査を6回走らせることになるので fast に相乗りさせる。
+      # heavy 側に置くと同じ検査をシャードの数だけ走らせることになるので fast に相乗りさせる。
       - name: Heavy shard coverage
         run: bash tools/check-heavy-shards.sh
 
@@ -234,7 +234,8 @@ jobs:
 
   # 毎日の全 Heavy（schedule）が赤なら Issue を立てる（issue #1867）。同じ題の Issue が開いていれば
   # コメントを足すだけにする（毎日赤のまま放置しても Issue が増えない）。
-  # 夜間エージェントの「main の直近 CI が赤」ガードも、この run が最新ならマージを止める
+  # 夜間エージェントの「main の直近 CI が赤」ガードも、この run が赤なら、次に全 Heavy（schedule /
+  # workflow_dispatch）が緑になるまでマージを止める（後の push が緑でも再開しない。issue #2710）
   notify-nightly:
     name: notify (nightly heavy failed)
     needs: [fast, heavy]

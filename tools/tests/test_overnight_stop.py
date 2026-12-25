@@ -367,6 +367,9 @@ case "$1 $2" in
        *"--branch main"*) touch "$FAKE/merging"; while [ ! -f "$FAKE/GO" ]; do sleep 0.1; done
           # RED_MAIN があれば main は赤（1つ前は緑）。中身のファイルができてから赤くなる。再実行は終わらない
           if [ -f "$FAKE/RED_MAIN" ] && [ -e "$FAKE/$(cat "$FAKE/RED_MAIN")" ]; then
+            # FAIL_MAIN の回数だけ、赤を返す前に取得に失敗する
+            n="$(cat "$FAKE/FAIL_MAIN" 2>/dev/null || echo 0)"
+            if [ "$n" -gt 0 ]; then echo $((n-1)) > "$FAKE/FAIL_MAIN"; exit 1; fi
             if [ -f "$FAKE/rerun" ]; then r='"in_progress","conclusion":"","attempt":2'; else r='"completed","conclusion":"failure","attempt":1'; fi
             echo '[{"databaseId":6,"event":"push","status":'"$r"'},{"databaseId":5,"event":"push","status":"completed","conclusion":"success","attempt":1}]'
           fi ;;
@@ -468,14 +471,16 @@ exit 0
         self.assertIn("🔴 #3 issue 3 — Unity 側の CI が赤（run 8）→agent-failed（PR #13）", out)
         self.assertNotIn("gh pr merge 13 ", calls)
 
-    def red_main_run(self, red_after):
+    def red_main_run(self, red_after, fetch_failures=0, **env):
         """main が赤で、再実行が待つ時間内に終わらない夜。"""
+        with open(os.path.join(self.fake, "FAIL_MAIN"), "w") as f:
+            f.write(str(fetch_failures))
         # 再実行を待つ 30秒・60秒の sleep だけを短くする
         script(os.path.join(self.tmp, "home", ".local", "bin", "sleep"),
                '#!/bin/bash\ncase "$1" in 30|60) exec /bin/sleep 0.1 ;; esac\nexec /bin/sleep "$@"\n')
         with open(os.path.join(self.fake, "RED_MAIN"), "w") as f:
             f.write(red_after)
-        main = self.bundle_run({1: ("a.txt", "1"), 2: ("b.txt", "2"), 3: ("c.txt", "3")}, CI_RERUN_WAIT="60")
+        main = self.bundle_run({1: ("a.txt", "1"), 2: ("b.txt", "2"), 3: ("c.txt", "3")}, CI_RERUN_WAIT="60", **env)
         self.wait_for("終了", lambda: not alive(main), 60)
         return self.summary(), self.fake_file("calls.log")
 
@@ -488,6 +493,20 @@ exit 0
         for n in (2, 3):
             self.assertIn(f"#{n} issue {n} — マージ待ちのまま終わった", out)
             self.assertTrue(os.path.exists(self.worktree(n)))
+
+    def test_a_red_main_is_not_missed_when_one_fetch_fails(self):
+        """main の実行一覧を1回取れなくても「赤でない」とみなさず、取り直して赤を見つける（issue #3083）。"""
+        out, _ = self.red_main_run("merged-11", fetch_failures=1)
+        self.assertEqual([self.main_has(f) for f in ("a.txt", "b.txt", "c.txt")], [True, False, False], out)
+        self.assertIn("main の直近 CI が赤", out)
+
+    def test_nothing_is_merged_while_the_main_ci_cannot_be_read(self):
+        """取れないままなら、マージせずに止めて列に残す。赤とは書かない（issue #3083）。"""
+        out, calls = self.red_main_run("", fetch_failures=999, MAIN_CI_FETCH_WAIT="2")
+        self.assertNotIn("gh pr merge", calls, out)
+        self.assertIn("main の CI の結果を取得できない", out)
+        self.assertNotIn("CI が赤", out)
+        self.assertEqual(len(self.queued()), 2)
 
     def test_the_merger_leaves_the_queue_alone_after_halt(self):
         """1件目の判定で HALT が置かれたら、列の残りはマージしない（issue #2916）。"""

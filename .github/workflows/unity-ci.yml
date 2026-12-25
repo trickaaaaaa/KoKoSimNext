@@ -29,6 +29,7 @@ on:
       - "data/**"
       - "tools/sync-engine-dll.sh"
       - "tools/check-font-coverage.py"
+      - "tools/tests/test_check_font_coverage.py"
       - ".github/workflows/unity-ci.yml"
   pull_request:
     paths:
@@ -39,6 +40,7 @@ on:
       - "data/**"
       - "tools/sync-engine-dll.sh"
       - "tools/check-font-coverage.py"
+      - "tools/tests/test_check_font_coverage.py"
       - ".github/workflows/unity-ci.yml"
   workflow_dispatch:
 
@@ -80,6 +82,9 @@ jobs:
         run: pip install fonttools
       - name: Check
         run: python3 tools/check-font-coverage.py
+      # 字の集め方が壊れると、上の検査は拾えなかった字に気づかず緑になる（issue #2358・#2964）
+      - name: Test the character collection
+        run: python3 -m unittest discover -s tools/tests -p "test_check_font_coverage.py" -v
 
   # Secret の有無を先に見る。secrets は job の if: で直接参照できないので env へ写してから判定する。
   license:
