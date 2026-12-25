@@ -30,6 +30,31 @@ namespace KokoSim.Unity.Debugging
         /// <summary>HUD を表示中か（F1トグル）。</summary>
         public static bool HudVisible { get; set; }
 
+        // HUD が Enabled を立てたか（HUD を閉じたら戻す。シナリオ起動や MCP が先に立てたぶんは残す）。
+        private static bool _hudRaisedEnabled;
+
+        /// <summary>HUD の表示を切り替える。開くと観測を有効にし、閉じると HUD が立てたぶんだけ戻す（設計書17 §12.4）。</summary>
+        public static void SetHudVisible(bool on)
+        {
+            HudVisible = on;
+            if (on)
+            {
+                if (!Enabled) { Enabled = true; _hudRaisedEnabled = true; }
+            }
+            else if (_hudRaisedEnabled)
+            {
+                Enabled = false;
+                _hudRaisedEnabled = false;
+            }
+        }
+
+        /// <summary>シナリオ起動・MCP など HUD 以外が観測を立てる。HUD の印は下ろす＝HUD を閉じても戻さない。</summary>
+        public static void RaiseForScenario()
+        {
+            Enabled = true;
+            _hudRaisedEnabled = false;
+        }
+
         /// <summary>新しい観測バッファを用意して返す（前の試合のぶんは捨てる）。</summary>
         public static RingBufferTraceSink NewRing()
         {

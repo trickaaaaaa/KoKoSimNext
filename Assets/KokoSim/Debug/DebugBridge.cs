@@ -317,8 +317,8 @@ namespace KokoSim.Unity.Debugging
         /// <summary>デバッグHUDの表示を切り替える（F1キーと同じ経路）。</summary>
         public static string ToggleHud(bool on)
         {
-            DebugTraceHub.Enabled = on || DebugTraceHub.Enabled;
-            DebugTraceHub.HudVisible = on;
+            if (on && Application.isPlaying) DebugHudOverlay.Ensure();
+            DebugTraceHub.SetHudVisible(on);
             return Ok("hud", on ? "on" : "off");
         }
 
