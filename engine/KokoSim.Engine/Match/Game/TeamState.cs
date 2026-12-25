@@ -27,7 +27,6 @@ public sealed class TeamState
     private readonly HashSet<Player> _retired = new(); // 退場者（高校野球=リエントリー禁止で再出場不可）
     private readonly List<Player> _retiredOrder = new(); // 退場者の退いた順（伝令役の候補の並びを決定論にする）
     private IReadOnlyList<MatchInjuryEvent> _matchInjuries = Array.Empty<MatchInjuryEvent>();
-    private readonly string?[] _replacedAtSlot = new string?[9]; // 各スロットで直近に退いた選手名（ライブ観戦の交代表示・観測用）
     // ボックススコアの出場表記用（観測専用＝試合結果・乱数に触れない）。途中出場の入り方・入った打順枠・誰の代わりか、
     // 守備に就いた位置の並び（順番どおり・直前と同じ位置は足さない）。守備位置は「実際に守った位置」だけを持ち、選手本来の適性は使わない。
     private readonly List<Player> _entrants = new();
@@ -810,7 +809,7 @@ public sealed class TeamState
             var displayPos = _usesDh && i == _dhSlot ? FieldPosition.DesignatedHitter : p.Position;
             slots.Add(new LiveBatterSlot(
                 i + 1, p.SourceId, p.UniformNumber, p.Name, displayPos, p.Bats,
-                a?.AB ?? 0, a?.H ?? 0, a?.RBI ?? 0, _replacedAtSlot[i], p.ConditionValue, p.Grade, p.Throws,
+                a?.AB ?? 0, a?.H ?? 0, a?.RBI ?? 0, p.ConditionValue, p.Grade, p.Throws,
                 a?.HR ?? 0, a?.SB ?? 0, p.Pitching.Style));
         }
         return slots;
@@ -854,7 +853,7 @@ public sealed class TeamState
             var a = _bat.TryGetValue(KeyOf(p), out var acc) ? acc : null;
             list.Add(new LiveBatterSlot(
                 0, p.SourceId, p.UniformNumber, p.Name, p.Position, p.Bats,
-                a?.AB ?? 0, a?.H ?? 0, a?.RBI ?? 0, null, p.ConditionValue, p.Grade, p.Throws,
+                a?.AB ?? 0, a?.H ?? 0, a?.RBI ?? 0, p.ConditionValue, p.Grade, p.Throws,
                 a?.HR ?? 0, a?.SB ?? 0, p.Pitching.Style));
         }
         return list;
@@ -1880,7 +1879,6 @@ public sealed class TeamState
                 // ②: 旧投手は退場（リエントリー禁止）。ベンチ野手が旧投手の打順スロットへ入り、空いた守備位置を守る。
                 _reserves.Remove(benchFielder);
                 Retire(KeyOf(retiringPitcher));
-                _replacedAtSlot[_pitcherSlot] = retiringPitcher.Name;
                 _lineup[_pitcherSlot] = Rekey(benchFielder, benchFielder.AtPosition(vacated));
                 NoteEnteredLineup(_lineup[_pitcherSlot], _pitcherSlot, retiringPitcher.Name, pitchedBefore: false);
                 _lineup[fSlot] = mound;
@@ -1940,7 +1938,6 @@ public sealed class TeamState
             // 先発投手を空いた守備へ残す形（issue #2330 ②・規則5.11(a)(8)(14)）: 野手が登板し、投手は空いた守備へ回って
             // DH の打順へ入る。元DH は退場し、DH は消える。監督が打順を指名する（2人以上の交代＝規則5.10）。
             Retire(KeyOf(dh));
-            _replacedAtSlot[_dhSlot] = dh.Name;
             NoteDemotedToField(retiringPitcher);
             _lineup[_dhSlot] = Rekey(retiringPitcher, retiringPitcher.AtPosition(vacated));
             NoteEnteredLineup(_lineup[_dhSlot], _dhSlot, dh.Name, pitchedBefore: true);
@@ -1986,7 +1983,6 @@ public sealed class TeamState
             // ②: ベンチ野手が空き守備へ・元DHの打順スロットへ入る。元DHは退場（リエントリー禁止）。
             _reserves.Remove(benchFielder!);
             Retire(KeyOf(dh));
-            _replacedAtSlot[_dhSlot] = dh.Name;
             _lineup[_dhSlot] = Rekey(benchFielder!, benchFielder!.AtPosition(vacated));
             NoteEnteredLineup(_lineup[_dhSlot], _dhSlot, dh.Name, pitchedBefore: false);
             backfiller = benchFielder!;
@@ -2159,14 +2155,12 @@ public sealed class TeamState
         var mound = Rekey(reliever, reliever.AtPosition(FieldPosition.Pitcher));
 
         Retire(KeyOf(displaced));
-        _replacedAtSlot[fSlot] = displaced.Name;
         if (_usesDh)
         {
             // 規則5.11: 投手が守備に就けば DH は消滅する。元投手は押し出された野手の打順スロットで打ち、
             // 新投手が DH の打順スロットへ入る（打順は9人のまま）。元 DH は守る位置が無く退場する。
             var dh = _lineup[_dhSlot];
             Retire(KeyOf(dh));
-            _replacedAtSlot[_dhSlot] = dh.Name;
             _lineup[fSlot] = Rekey(oldPitcher, oldPitcher.AtPosition(to));
             NoteEnteredLineup(_lineup[fSlot], fSlot, displaced.Name, pitchedBefore: true);
             _lineup[_dhSlot] = mound;
@@ -2262,7 +2256,6 @@ public sealed class TeamState
             if (target < 0) return false;
             Retire(KeyOf(_lineup[target]));
             replacedName = _lineup[target].Name;
-            _replacedAtSlot[target] = replacedName;   // 観測: 守備位置に就いた選手が退いた
             _lineup[_dhSlot] = Rekey(dhPlayer, dhPlayer.AtPosition(pos));   // 守備力も就く位置の適性で作り直す（#1245）
             pitcherSlot = target;
         }
@@ -2270,7 +2263,6 @@ public sealed class TeamState
         {
             Retire(KeyOf(dhPlayer));
             replacedName = dhPlayer.Name;
-            _replacedAtSlot[_dhSlot] = replacedName;   // 観測: DHが退いて投手が打順へ
             pitcherSlot = _dhSlot;
         }
         NoteEnteredLineup(pitcher, pitcherSlot, replacedName, pitchedBefore: true);
@@ -2306,7 +2298,6 @@ public sealed class TeamState
             if (fs < 0) return false;
             var displaced = _lineup[fs];
             Retire(KeyOf(displaced));
-            _replacedAtSlot[fs] = displaced.Name;
             NoteDemotedToField(outgoing);
             _lineup[fs] = Rekey(outgoing, outgoing.AtPosition(to));
             NoteEnteredLineup(_lineup[fs], fs, displaced.Name, pitchedBefore: true);
@@ -2349,7 +2340,6 @@ public sealed class TeamState
         if (kind == BoxEntry.DefensiveSub) NotePosition(_lineup[slot], _lineup[slot].Position);
         // 大谷ルール（issue #2330）: マウンドにいる大谷ルールの選手に代打・代走が出ても、投手は続ける（DH は代わった選手へ）。
         if (!(IsDhSlot(slot) && TwoWayStillPitching && IsTwoWayPlayer(outgoing))) Retire(KeyOf(outgoing));
-        _replacedAtSlot[slot] = outgoing.Name;   // ライブ観戦の交代表示用（観測データ）
         Substitutions++;
         return true;
     }

@@ -3042,16 +3042,11 @@ public static class GameEngine
                 // （BaserunningModel.ResolveDoublePlay がどちらか一方の経路しか選ばないため）。
                 else if (firstBaseSelfForceTag is { } fbt && res.Play is { IsFly: false } fbtPlay)
                 {
-                    var batterArrive = timeline.Duration;
-                    foreach (var leg in timeline.Runners)
-                    {
-                        if (leg.Label == "打") { batterArrive = leg.T1; break; }
-                    }
                     // 一塁へ走り込む秒は判定と同じ本人の脚（issue #1549）。
                     var fbtSprint = defense.PlayerAtPosition(Field.FieldPosition.FirstBase)
                         ?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps;
                     timeline = Match.Timeline.TimelineBuilder.AppendFirstBaseSelfForceTagThrows(
-                        timeline, fbtPlay, ctx.Field, batterArrive, ctx.Baserunning, runnerOut: fbt.Out,
+                        timeline, fbtPlay, ctx.Field, ctx.Baserunning, runnerOut: fbt.Out,
                         selfForceSprintSpeedMps: fbtSprint);
                 }
 
