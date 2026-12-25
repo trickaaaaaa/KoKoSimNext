@@ -57,6 +57,14 @@ public sealed class SubstitutionOptions
     /// <summary>投手兼DHの選手がまだ DH の打順にいるか（DHに代打・代走が出たら false）。</summary>
     public bool TwoWayStillBatting { get; init; }
 
+    /// <summary>マウンドを降りて二度と投手へ戻れない大谷ルールの先発（降りていない・大谷ルールでなければ null・issue #2956）。</summary>
+    public Player? BarredStarter { get; init; }
+
+    /// <summary>この選手を投手に指名するのを大谷ルールが断る理由（受け付けるなら None・issue #2956）。</summary>
+    public Game.TwoWayRefusal TwoWayRefusalForPitching(Player p)
+        => BarredStarter is { } b && b.Name == p.Name && b.UniformNumber == p.UniformNumber
+            ? Game.TwoWayRefusal.CannotPitchAgain : Game.TwoWayRefusal.None;
+
     /// <summary>大谷ルールの試合で今は受け付けない交代の理由（engine の <see cref="Game.TeamState.TwoWayRefusalFor"/> と同じ値・issue #2361）。</summary>
     public IReadOnlyDictionary<Game.TwoWayOp, Game.TwoWayRefusal> TwoWayRefusals { get; init; }
         = new Dictionary<Game.TwoWayOp, Game.TwoWayRefusal>();

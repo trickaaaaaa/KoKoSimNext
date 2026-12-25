@@ -451,6 +451,7 @@ public sealed class MatchProgression
             TwoWayStillPitching = team.TwoWayStillPitching,
             TwoWayStillBatting = team.TwoWayStillBatting,
             TwoWayRefusals = TwoWayRefusalsOf(team),
+            BarredStarter = team.IsTwoWay ? team.CurrentLineup.Concat(team.AvailableReserves).FirstOrDefault(team.IsBarredFromMound) : null,
             Runners = runners,
             Reserves = team.AvailableReserves,
             UsedReserves = Unavailable(team.RosterReserves, team.AvailableReserves),
