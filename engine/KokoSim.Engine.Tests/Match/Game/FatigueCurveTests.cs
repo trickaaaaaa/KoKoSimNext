@@ -133,4 +133,13 @@ public sealed class FatigueCurveTests
         Assert.Equal(60, PitchingFatigue.Effective(tired, 160, C).BaseControl);
         Assert.Equal(60, pitcher.BaseControl); // 未消耗は Control そのまま
     }
+
+    [Fact]
+    public void JustAfterOnset_TinyControlDrop_RoundsToNoChange()
+    {
+        // issue #2983: 目安100球・制球50・61球 → 低下量≈0.003。切り捨てだと49になっていた。
+        var p = new PitcherAttributes { MaxVelocityKmh = 140, Control = 50, StaminaPitches = 100, PitchRank = 60 };
+        var tired = PitchingFatigue.Effective(p, 61, C);
+        Assert.Equal(50, tired.Control);
+    }
 }
