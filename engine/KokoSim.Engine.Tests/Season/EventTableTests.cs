@@ -1030,9 +1030,10 @@ events:
     }
 
     [Fact]
-    public void ObEvent_SkippedForNewSchool_DoesNotShiftLaterDrawsOfOtherEvents()
+    public void ObEvent_SkippedForNewSchool_NeverFires_WhileOtherEventsStillFire()
     {
-        // OB 会の寄付を抽選から外しても、残りのイベントの発火が「別の列」にならないこと（同じ乱数列で引き続ける）。
+        // OB が居ない新設校では OB 会の寄付だけが抽選から外れ、ほかのイベントは引き続き発火する。
+        // （重みの合計が変わるので、後の抽選結果が従来と同じ列になることまでは言わない）
         var events = EventTableParser.Parse(ObSample);
         var coeff = new EventCoefficients { WeeklyFireProbability = 1.0 };
         var s = new EventScheduler(events, coeff) { ObFilter = () => false };
@@ -1068,13 +1069,13 @@ events:
         Assert.DoesNotContain("OB", byId["koshien_berth_donation"].TextFor(hasOb: false));
         Assert.DoesNotContain("OB", byId["senbatsu_berth_donation"].TextFor(hasOb: false));
 
-        // OB なしの学校で選ばれうる会話に「OB」「卒業生」「先輩」が混ざらない（印の付け忘れを見張る）。
+        // OB なしの学校で選ばれうる会話に「OB」「卒業生」が混ざらない（印の付け忘れを見張る）。
         foreach (var e in byId.Values.Where(e => !e.RequiresOb))
             foreach (var v in e.Variants.Where(v => !v.RequiresOb))
                 foreach (var line in v.Lines)
                     Assert.False(
-                        line.Say.Contains("OB") && !IsObExempt(e.Id),
-                        $"{e.Id}: OB を含む会話に requires_ob が付いていない: {line.Say}");
+                        (line.Say.Contains("OB") || line.Say.Contains("卒業生")) && !IsObExempt(e.Id),
+                        $"{e.Id}: OB・卒業生を含む会話に requires_ob が付いていない: {line.Say}");
     }
 
     // 自校の教え子や外部の人の「OB」を言う話（印を付けない）。いまは無し＝増やすときは理由を添えてここへ。

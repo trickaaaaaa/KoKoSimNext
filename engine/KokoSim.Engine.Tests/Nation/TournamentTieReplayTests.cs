@@ -101,6 +101,44 @@ public sealed class TournamentTieReplayTests
         Assert.True(outcome.ManagerWon);           // 規定決着（強さ）で自校勝利
     }
 
+    // ===== 規定決着（安打数→強さ→Id）を DecideByReplay に直接渡して見る =====
+
+    private static bool AwayWonByRegulation(School away, School home, int awayHits, int homeHits)
+    {
+        // 全再試合が同点＝規定決着へ落ちる（MaxTieReplays 回まで再試合しても引き分け）。
+        var (_, awayWon, replays) = TournamentRunner.DecideByReplay(away, home,
+            _ => Box(away.Name, home.Name, 2, 2, 15, awayHits, homeHits));
+        Assert.Equal(TournamentRunner.MaxTieReplays, replays);
+        return awayWon;
+    }
+
+    [Fact]
+    public void Regulation_HitsDecideFirst_EvenAgainstStrengthAndId()
+    {
+        // 安打数だけが違う。強さ・Id は逆向き（先攻が弱く Id も大きい）でも安打数が多い側が勝つ。
+        var weakAway = Sch(9, 30);
+        var strongHome = Sch(1, 80);
+        Assert.True(AwayWonByRegulation(weakAway, strongHome, awayHits: 8, homeHits: 7));
+        Assert.False(AwayWonByRegulation(weakAway, strongHome, awayHits: 6, homeHits: 7));
+    }
+
+    [Fact]
+    public void Regulation_SameHits_StrengthDecidesBeforeId()
+    {
+        // 安打数が同じなら強い側。Id は強い側のほうが大きくても強さが先。
+        var strongAway = Sch(9, 80);
+        var weakHome = Sch(1, 30);
+        Assert.True(AwayWonByRegulation(strongAway, weakHome, 5, 5));
+        Assert.False(AwayWonByRegulation(weakHome, strongAway, 5, 5));
+    }
+
+    [Fact]
+    public void Regulation_SameHitsAndStrength_SmallerIdWins()
+    {
+        Assert.True(AwayWonByRegulation(Sch(1, 50), Sch(2, 50), 5, 5));
+        Assert.False(AwayWonByRegulation(Sch(2, 50), Sch(1, 50), 5, 5));
+    }
+
     // ===== 自校戦（観戦 CompleteRound） =====
 
     /// <summary>観戦の受け皿。BeginLive は最小進行体、再試合の Resolve は自校勝利を返す。</summary>

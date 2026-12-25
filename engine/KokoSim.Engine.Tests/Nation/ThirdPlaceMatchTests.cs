@@ -332,6 +332,15 @@ public sealed class ThirdPlaceMatchTests
         Assert.True(back.Finished);
         back.DrainBracketResolution();
         Assert.NotNull(back.ChampionName);
+
+        // 復元しない側（元の runner）を同じ手順で続けた樹形図と、復元した側の樹形図が同じ。
+        // （3位決定戦は両側とも自校が勝つ。試合の点差は resolver ごとに違うので、対戦と勝敗の並びで比べる）
+        r.PlayNextPlayerMatch();
+        r.DrainBracketResolution();
+        string Tree(TournamentRunner x) => string.Join(";", x.BuildBracketView().Matches
+            .Select(m => $"{m.RoundName}:{m.WinnerId}>{m.LoserId}"));
+        Assert.Equal(Tree(r), Tree(back));
+        Assert.Equal(r.ChampionName, back.ChampionName);
     }
 
     [Fact]

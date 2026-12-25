@@ -87,16 +87,30 @@ public sealed class BackgroundPrefetchTests
         Assert.Equal(plain.Champion, pref.Champion);
         Assert.Equal(StatTotals(plain.Stats), StatTotals(pref.Stats));
 
-        // 学校集合と、各校ごとの安打合計まで一致（畳み込みが1カード1回・同一結果）。
+        // 学校集合と、全校・全選手の打撃・投球の行まで一致（畳み込みが1カード1回・同一結果）。
         Assert.Equal(
             plain.Stats.Schools.OrderBy(x => x),
             pref.Stats.Schools.OrderBy(x => x));
-        foreach (var id in plain.Stats.Schools)
+        Assert.Equal(StatsDigest(plain.Stats), StatsDigest(pref.Stats));
+    }
+
+    /// <summary>全校・全選手の成績の指紋（NationalTournamentEngineTests.StatsDigest と同じ形）。</summary>
+    internal static string StatsDigest(NationTournamentStats stats)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var schoolId in stats.Schools.OrderBy(x => x))
         {
-            var pa = plain.Stats.ForSchool(id)!.Players.Values.Sum(p => p.Batting.Hits);
-            var pb = pref.Stats.ForSchool(id)!.Players.Values.Sum(p => p.Batting.Hits);
-            Assert.Equal(pa, pb);
+            var book = stats.ForSchool(schoolId)!;
+            sb.Append(schoolId).Append(':');
+            foreach (var (pid, line) in book.Players.OrderBy(kv => kv.Key))
+                sb.Append(pid).Append('#')
+                  .Append(line.Batting.Hits).Append('/')
+                  .Append(line.Batting.AtBats).Append('/')
+                  .Append(line.Pitching.StrikeOuts).Append('/')
+                  .Append(line.Pitching.Outs).Append(';');
+            sb.Append('|');
         }
+        return sb.ToString();
     }
 
     /// <summary>

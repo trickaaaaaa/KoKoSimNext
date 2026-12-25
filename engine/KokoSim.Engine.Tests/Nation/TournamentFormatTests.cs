@@ -139,9 +139,16 @@ public sealed class TournamentFormatTests
     public void PrefEngine_Nara_KnockoutWithThirdPlace_PlacesChampionFirstAndThirdPlaceWinnerThird()
     {
         var fmt = KokoSim.Config.PrefFormatLoader.LoadFromFile(DataFile("pref-formats/nara.yaml"));
-        var r = PrefTournamentEngine.Run(fmt, Schools(24), Coeff, new Xoshiro256Random(1));
+        var r = PrefTournamentEngine.Run(fmt, Schools(24), Coeff, new Xoshiro256Random(1), recordMatches: true);
         Assert.Equal(r.Champion, r.FinalPlacement[0]);
         Assert.Equal(24, r.FinalPlacement.Select(s => s.Id).Distinct().Count());
+
+        // 準決勝（残り2）の記録は2試合＋3位決定戦1試合。3位決定戦は準決勝2試合のあとに記録される。
+        var semiFinalRound = r.Matches.Where(m => m.RoundsRemaining == 2).ToList();
+        Assert.Equal(3, semiFinalRound.Count);
+        var thirdPlace = semiFinalRound[2];
+        Assert.Equal(thirdPlace.Winner.Id, r.FinalPlacement[2].Id);   // 3位＝3位決定戦の勝者
+        Assert.Equal(thirdPlace.Loser.Id, r.FinalPlacement[3].Id);
     }
 
     [Fact]

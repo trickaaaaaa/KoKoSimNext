@@ -114,6 +114,23 @@ public sealed class IndividualCoachingTests
 
         Assert.Equal(notNominated.Level(AbilityKind.Discipline), nominated.Level(AbilityKind.Discipline));
         Assert.Equal(notNominated.Exp(AbilityKind.Discipline), nominated.Exp(AbilityKind.Discipline));
+
+        // 守備練習の守備適性（AptitudeExp・適性の段）にも指名の倍率は乗らない（守備適性は Defense 指導力だけで動く）。
+        var defAce = new CoachingProfile { Defense = 90 };
+        var plainFielder = new DevelopingPlayer();
+        PitcherRoleResolver.SeedAptitudeForRole(plainFielder, false);
+        var namedFielder = new DevelopingPlayer { IndividualCoaching = true };
+        PitcherRoleResolver.SeedAptitudeForRole(namedFielder, false);
+        for (var i = 0; i < 20; i++)
+        {
+            DevelopmentModel.TrainWeek(plainFielder, TrainingMenu.InfieldDefense, 1, 1.0, stages, c, coaching: defAce);
+            DevelopmentModel.TrainWeek(namedFielder, TrainingMenu.InfieldDefense, 1, 1.0, stages, c, coaching: defAce);
+        }
+        foreach (var pos in DefenseGroups.Positions(DefenseGroup.Infield))
+        {
+            Assert.Equal(plainFielder.Aptitude(pos), namedFielder.Aptitude(pos));
+            Assert.Equal(plainFielder.AptitudeExp(pos), namedFielder.AptitudeExp(pos));
+        }
     }
 
     [Fact]
