@@ -29,16 +29,22 @@ namespace KokoSim.Unity.Match
         /// （収録の「下の手はグリップ・上の手はバットの中ほど」を潰さない。issue #1087）。</param>
         /// <param name="kneeWeight">膝の補正（<see cref="FixKnee"/>）の効き 0..1。バント系のクリップでは0
         /// （窓はスイング用の構えの時刻表＝1.25秒の Bunt_Loop に当てると毎周オン・オフして膝が揺れる。issue #1660）。</param>
+        /// <param name="torsoWeight">胴の補正（<see cref="FixTorso"/>）の効き 0..1。バント系のクリップでは0
+        /// （窓がスイング用の時刻表＝Bunt_Loop の末尾で上体が数度ひねられ、ループの頭で元へ飛ぶ。issue #2923）。</param>
         /// <param name="mirrored">鏡映親で鏡像にして見せている（左打者）。膝はワールド空間で回すので、
         /// 鏡像の空間では回す向きを裏返さないと右打者の鏡写しにならない（issue #1660）。</param>
+        /// <summary>テスト用: 直近の <see cref="Apply"/> に渡された胴の重み（呼び側の渡し忘れを見張る・issue #2923）。</summary>
+        internal static float LastTorsoWeightForTest = -1f;
+
         public static void Apply(Animator anim, in DuelCalibration cal, float clipTime, Vector3 aimPoint,
-            float gripWeight = 1f, float kneeWeight = 1f, bool mirrored = false)
+            float gripWeight = 1f, float kneeWeight = 1f, bool mirrored = false, float torsoWeight = 1f)
         {
             if (anim == null) return;
+            LastTorsoWeightForTest = torsoWeight;
             FixKnee(anim, cal, clipTime, kneeWeight, mirrored);
             // 胴は頭・握りより先。背骨を回すと腕も頭も一緒に運ばれるので、後の2つが
             // 「回した後の体」を基準に当たり直す必要がある（逆順だと視線と握りが胴のぶんずれる）
-            FixTorso(anim, cal, clipTime, mirrored);
+            FixTorso(anim, cal, clipTime, torsoWeight, mirrored);
             FixHead(anim, cal, clipTime, aimPoint);
             FixGrip(anim, cal, clipTime, gripWeight, mirrored);
         }
@@ -332,10 +338,10 @@ namespace KokoSim.Unity.Match
         /// UpperChest は素体によって存在しない（Humanoid の任意ボーン）。無い場合は
         /// その配分を残りへ回して合計角を保つ＝素体を替えても効き方が変わらない。
         /// </summary>
-        private static void FixTorso(Animator anim, in DuelCalibration cal, float t, bool mirrored)
+        private static void FixTorso(Animator anim, in DuelCalibration cal, float t, float weight, bool mirrored)
         {
             float w = Ramp(t, cal.TorsoFromSec, cal.TorsoFullSec)
-                * (1f - Ramp(t, cal.TorsoFullSec, cal.TorsoToSec));
+                * (1f - Ramp(t, cal.TorsoFullSec, cal.TorsoToSec)) * Mathf.Clamp01(weight);
             if (w <= 0.001f || Mathf.Abs(cal.TorsoCloseDeg) < 0.01f) return;
 
             float present = 0f;

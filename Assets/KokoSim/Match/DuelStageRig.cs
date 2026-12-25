@@ -1895,7 +1895,7 @@ namespace KokoSim.Unity.Match
             ApplyBatterTopOpen();
             // 膝も同じ重みで切る（窓がスイング用の時刻表＝Bunt_Loop の毎周で膝が揺れる・issue #1660）。
             // 左打者は鏡映親で見せている＝膝の回しを裏返す
-            DuelBatterPose.Apply(_batter.Animator, _cal, poseT, aim, gripW, kneeWeight: gripW, mirrored: _batter.Mirrored);
+            DuelBatterPose.Apply(_batter.Animator, _cal, poseT, aim, gripW, kneeWeight: gripW, mirrored: _batter.Mirrored, torsoWeight: gripW);
         }
 
         private float _topOpenLastW;   // 打撃クリップの上で最後に当てた重み（構えへ戻るクロスフェードの間に減衰させる）
