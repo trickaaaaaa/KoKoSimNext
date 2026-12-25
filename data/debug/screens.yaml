@@ -2869,7 +2869,9 @@ screens:
       - advance_weeks: 30
       - read: =GameSession.Current.InTournament
       - show: HomeDashboard
-      - wait: 20
+      - wait: 60
+      - click: ev-novel
+      - wait: 5
       - click: ev-skip
       - wait: 5
       - click: .choice-btn[1]
