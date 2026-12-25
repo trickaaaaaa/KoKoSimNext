@@ -70,14 +70,10 @@ public sealed record GrowthEventCoefficients
     public double SlumpPerformanceFactor { get; init; } = 0.93;
     /// <summary>スランプ発生時の調子押し下げ（設計書02 §3.3「イベントで上下」, issue #46）。</summary>
     public double SlumpConditionDrop { get; init; } = 0.15;
-    // スランプの立て直し（設計書03 §5.5「起用法・休養・個別指導で回復」）。何もしなければ週に1ずつ減る
+    // スランプの立て直し（設計書03 §5.5「起用法・個別指導で回復」）。何もしなければ週に1ずつ減る
     // 残り週が、下の手当てで余分に減る（0以下に切り上げ）。
     /// <summary>個別指導（3枠）に指名している週の追加回復[週]。</summary>
     public int SlumpCoachingRecoveryWeeks { get; init; } = 1;
-    /// <summary>休養とみなす下限＝その週の練習時間に占める休養枠の割合。</summary>
-    public double SlumpRestShareMin { get; init; } = 0.2;
-    /// <summary>休養枠が <see cref="SlumpRestShareMin"/> 以上の週の追加回復[週]。</summary>
-    public int SlumpRestRecoveryWeeks { get; init; } = 1;
     /// <summary>起用法: スランプ中の選手が試合で好打・好投したときの回復[週]（1試合につき1回）。</summary>
     public int SlumpMatchRecoveryWeeks { get; init; } = 1;
 
@@ -182,12 +178,10 @@ public static class GrowthEventModel
     /// <paramref name="trainedFields"/> は選手ごとのその週の練習分野（issue #1204）。覚醒・大覚醒・伸びしろアップ・
     /// 新球種は練習時間の入っている分野でしか起きない（練習していない分野の能力が伸びて計画と噛み合わなくなるのを防ぐ）。
     /// null＝分野で絞らない（練習計画を見ない呼び出し）。
-    /// <paramref name="restShare"/> は選手ごとのその週の休養枠の割合（0〜1）。スランプの立て直しにだけ使う（null＝休養なし扱い）。
     /// </summary>
     public static IReadOnlyList<GrowthNotice> Week(
         IReadOnlyList<DevelopingPlayer> roster, IRandomSource rng, GrowthEventCoefficients c,
-        Func<DevelopingPlayer, IReadOnlyCollection<TrainingField>>? trainedFields = null,
-        Func<DevelopingPlayer, double>? restShare = null)
+        Func<DevelopingPlayer, IReadOnlyCollection<TrainingField>>? trainedFields = null)
     {
         var notices = new List<GrowthNotice>();
         foreach (var p in roster)
@@ -205,8 +199,8 @@ public static class GrowthEventModel
                 continue;
             }
 
-            // スランプ進行（回復）。個別指導・休養で早く抜ける。
-            if (p.SlumpWeeks > 0) p.SlumpWeeks = Math.Max(0, p.SlumpWeeks - SlumpWeeklyRecovery(p, c, restShare));
+            // スランプ進行（回復）。個別指導で早く抜ける。
+            if (p.SlumpWeeks > 0) p.SlumpWeeks = Math.Max(0, p.SlumpWeeks - SlumpWeeklyRecovery(p, c));
 
             // --- 上昇イベント（福音・レア） ---
             var trained = trainedFields?.Invoke(p);
@@ -224,13 +218,11 @@ public static class GrowthEventModel
         return notices;
     }
 
-    /// <summary>スランプ中の1週で減る週数＝自然回復1＋個別指導＋休養。</summary>
-    internal static int SlumpWeeklyRecovery(
-        DevelopingPlayer p, GrowthEventCoefficients c, Func<DevelopingPlayer, double>? restShare)
+    /// <summary>スランプ中の1週で減る週数＝自然回復1＋個別指導。休養の枠は数えない（オーナー決定 2026-12-25・issue #2937）。</summary>
+    internal static int SlumpWeeklyRecovery(DevelopingPlayer p, GrowthEventCoefficients c)
     {
         var weeks = 1;
         if (p.IndividualCoaching) weeks += c.SlumpCoachingRecoveryWeeks;
-        if (restShare is not null && restShare(p) >= c.SlumpRestShareMin) weeks += c.SlumpRestRecoveryWeeks;
         return weeks;
     }
 
