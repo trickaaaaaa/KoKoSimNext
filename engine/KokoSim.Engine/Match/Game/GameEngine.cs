@@ -3061,6 +3061,8 @@ public static class GameEngine
                     0.0, 0.95);
                 if (MathUtil.Chance(reachProb, rng)
                     && session.PitchLog.Count > 0
+                    // 最後の球が見逃し・空振りのストライクのときだけ（2ストライクからのバントのファウルはボールデッド＝振り逃げにならない・issue #2955）
+                    && session.LastPitchKind is PitchKind.CalledStrike or PitchKind.SwingingStrike
                     && BaserunningModel.CanBatteryMiss(
                         session.PitchLog[^1].LocationX, session.PitchLog[^1].LocationY, ctx.StrikeZone, paBaserunning))
                 {
