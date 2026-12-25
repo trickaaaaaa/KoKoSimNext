@@ -490,15 +490,34 @@ public static class AiRosterCycle
         var baseControl = MathUtil.Clamp(PitcherArchetypes.BaseControl(a.Archetype, a.Control, rc.Archetypes) + dp, 10, top);
         var (_, grownControl, _, _) = PitcherArchetypes.Apply(a.Archetype, 0, baseControl, 0, 0, rc.Archetypes);
         var sl = UpKeep(PitcherAttributes.PhysicalLevelFromStaminaPitches(a.StaminaPitches), os);
+        var grownRank = UpKeep(a.PitchRank, or);
         return r with
         {
             Pitching = a with
             {
                 MaxVelocityKmh = PitcherAttributes.VelocityKmhFromPhysicalLevel(vl),
                 Control = (int)MathUtil.Clamp(Math.Round(grownControl), 10, top),
-                PitchRank = UpKeep(a.PitchRank, or),
+                PitchRank = grownRank,
                 StaminaPitches = PitcherAttributes.StaminaPitchesFromPhysicalLevel(sl),
+                // 試合の回転は球種表（Repertoire）の球威・キレだけから出る（PitchPlan/AtBatSession）。PitchRank だけ伸ばすと
+                // 6指標・展望・エース選びは伸びた後の値を読み、試合の球は入学時のままになる（issue #2958）。同じ増分を各球へ足す。
+                Repertoire = LiftRepertoire(a.Repertoire, grownRank - a.PitchRank, top),
             },
         };
+    }
+
+    /// <summary>
+    /// 球種表の各球の球威（Power）・キレ（Sharpness）へ同じだけ <paramref name="delta"/> を足し、<paramref name="ceiling"/> で切り詰める
+    /// （もともと天井より上の値は下げない）。球種表を持たない（null・空）なら null/空のまま＝<see cref="PitcherAttributes.EffectiveRepertoire"/>
+    /// が PitchRank から作る従来どおり。<paramref name="delta"/>≤0 は入力をそのまま返す（issue #2958）。
+    /// </summary>
+    internal static IReadOnlyList<PitchSlot>? LiftRepertoire(IReadOnlyList<PitchSlot>? repertoire, int delta, int ceiling)
+    {
+        if (delta <= 0 || repertoire is not { Count: > 0 } rep) return repertoire;
+        int Lift(int v) => Math.Max(v, Math.Min(v + delta, ceiling));
+        var copy = new PitchSlot[rep.Count];
+        for (var i = 0; i < rep.Count; i++)
+            copy[i] = rep[i] with { Power = Lift(rep[i].Power), Sharpness = Lift(rep[i].Sharpness) };
+        return copy;
     }
 }

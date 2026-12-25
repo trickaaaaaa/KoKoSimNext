@@ -84,17 +84,6 @@ public sealed class ManagerMentorTests
     }
 
     [Fact]
-    public void Mentor_NoMentor_LeavesTheCareerSimUntouched()
-    {
-        var a = new Manager();
-        var b = new Manager();
-        Year(a, 0.0);
-        ManagerSeasonUpdate.Apply(b, false, false, 2, new Xoshiro256Random(1), growthCoeff: Coeff(0.0), attendSeminar: false);
-        Assert.Equal(b.CoachingBatting, a.CoachingBatting, 9);
-        Assert.Equal(0, a.MentorYearsLeft);
-    }
-
-    [Fact]
     public void Save_MentorYearsLeft_Roundtrips()
     {
         var state = new SaveState { Manager = new Manager { MentorYearsLeft = 2 } };

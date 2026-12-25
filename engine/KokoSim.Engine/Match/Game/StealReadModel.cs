@@ -38,14 +38,15 @@ public static class StealReadModel
     }
 
     /// <summary>
-    /// スクイズをウエストで外される確率（設計書02 §4.4）。基礎＋捕手の守備（効き後・50中立）勾配＋状況の露骨さに、
+    /// スクイズをウエストで外される確率（設計書02 §4.4）。基礎＋捕手リード・投手センス（どちらも投手系の効き後・50中立）勾配＋状況の露骨さに、
     /// 守備AIの察知力 <paramref name="readMultiplier"/>（采配能力・ティア, 標準采配は1.0）を掛けて上限クランプ。
     /// </summary>
     public static double SqueezeWasteProbability(
-        double catcherFieldingEffective, bool obviousSituation, TacticsCoefficients t, double readMultiplier = 1.0)
+        double catcherLeadEffective, double pitcherSenseEffective, bool obviousSituation, TacticsCoefficients t, double readMultiplier = 1.0)
         => MathUtil.Clamp(
             (t.SqueezeReadBase
-             + (catcherFieldingEffective - 50) * t.SqueezeReadPerLead
+             + (catcherLeadEffective - 50) * t.SqueezeReadPerLead
+             + (pitcherSenseEffective - 50) * t.SqueezeReadPitcherSenseSlope
              + (obviousSituation ? t.SqueezeReadObviousBonus : 0.0)) * readMultiplier,
             0.0, t.SqueezeReadMax);
 

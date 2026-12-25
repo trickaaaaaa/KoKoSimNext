@@ -74,7 +74,7 @@ public sealed record Stadium
 
     /// <summary>
     /// 甲子園（設計書13 §1・OPEN-QUESTIONS Q11）。夏の甲子園の全試合はここで行われる＝
-    /// 大会ごとの球場割当（<see cref="Nation.Tournaments.StadiumPlan"/>）と違い固定なので定数で持つ。
+    /// 裏試合の球場の抽選（<c>BackgroundMatchResolver</c>）と違い固定なので定数で持つ。
     ///
     /// <para><b>両翼が狭い変則球場</b>（95m）で中堅は深い（118m）。地方の県営級（100/122）より
     /// 両翼への一発が出やすい（実測 HR% 3.22% vs 2.03%）＝「地方の広い球場で勝ち上がった打線が

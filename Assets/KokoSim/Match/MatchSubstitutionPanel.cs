@@ -1346,6 +1346,7 @@ namespace KokoSim.Unity.Match
             switch (op.Kind)
             {
                 case DefKind.Relieve:
+                    if (TwoWayBlocks(op) is { } blockedR) return (false, SubstitutionDisplay.Hint(blockedR));
                     return (true, SubstitutionDisplay.Relieve(op.Incoming, _opt.CurrentPitcher,
                         staysAsDh: _opt.TwoWayStillPitching && _opt.TwoWayStillBatting));
                 case DefKind.Convert:
@@ -1395,6 +1396,10 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private string TwoWayBlocks(in DefOp op)
         {
+            // 降りた投手兼DHの先発は、DH 解除で守備に就いていても投手へは戻れない（issue #2956）
+            if (op.Kind is DefKind.Relieve or DefKind.PromoteFielder && op.Incoming != null
+                && _opt.TwoWayRefusalForPitching(op.Incoming) == TwoWayRefusal.CannotPitchAgain)
+                return "投手兼DHは降板したら再登板できない。";
             TwoWayOp twoWayOp;
             switch (op.Kind)
             {

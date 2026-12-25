@@ -245,8 +245,7 @@ namespace KokoSim.Unity.Saves
             if (bar != null) bar.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             if (!show) return;
 
-            KokoSim.Unity.Components.ScoreboardStrip.Fill(_root);
-            TopBarMeters.Fill(_root);
+            FillTopBar();
             var rank = _root.Q<VisualElement>("team-rank");
             if (rank != null)
             {
@@ -259,8 +258,17 @@ namespace KokoSim.Unity.Saves
             if (_advanceBtn != null) _advanceBtn.clicked += OnAdvance;
         }
 
-        // 週送りのあとはトップバー（日付・部費）も描き直す（issue #1527: 日付が変わらず、進んでいないように見えた）。
-        private void OnAdvance() => WeekAdvance.FromSideScreen(() => { TopBarMeters.Fill(_root); Render(); });
+        /// <summary>トップバーの日付・戦績・進行ボタン（ScoreboardStrip）と校名・部費など（TopBarMeters）を一緒に埋める。</summary>
+        internal static void FillTopBar(VisualElement root)
+        {
+            KokoSim.Unity.Components.ScoreboardStrip.Fill(root);
+            TopBarMeters.Fill(root);
+        }
+
+        private void FillTopBar() => FillTopBar(_root);
+
+        // 週送りのあとはトップバー（日付・戦績・部費）も描き直す（issue #1527・#2930: 日付が変わらず、進んでいないように見えた）。
+        private void OnAdvance() => WeekAdvance.FromSideScreen(() => { FillTopBar(); Render(); });
 
         private Button Wire(string name, Action handler)
         {

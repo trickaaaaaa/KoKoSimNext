@@ -39,7 +39,7 @@ public sealed class EnemyLineupCompositionTests
     [Fact]
     public void ForSchool_ModernRulesBeforeIntroYear_NeverUsesDh()
     {
-        // DhIntroYear既定=2025。年代未到達なら投手がどれだけ非力でもDHは検討されない。
+        // DhIntroYear既定=2026。年代未到達なら投手がどれだけ非力でもDHは検討されない。
         foreach (var id in Enumerable.Range(1, 20))
         {
             var team = StrengthTeamFactory.ForSchool(Sch(id), yearIndex: 1,

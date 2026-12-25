@@ -132,16 +132,6 @@ public sealed class AptitudeGrowthTests
         Assert.Contains(r.AwayFieldingOuts, l => l.PlayerId == 109 && l.Position == FieldPosition.Pitcher);
     }
 
-    [Fact]
-    public void Game_FieldingOutsDoNotChangeTheGame()
-    {
-        // 観測のみ＝同シードで同じ試合（記録の有無に関わらず決定論）。
-        var a = GameEngine.Play(TeamWithIds("A", 100), TeamWithIds("H", 200), new GameContext(), new Xoshiro256Random(11));
-        var b = GameEngine.Play(TeamWithIds("A", 100), TeamWithIds("H", 200), new GameContext(), new Xoshiro256Random(11));
-        Assert.Equal(a.TotalPitches, b.TotalPitches);
-        Assert.Equal(a.AwayFieldingOuts, b.AwayFieldingOuts);
-    }
-
     // ===== ④古いセーブの置き換え =====
 
     [Fact]

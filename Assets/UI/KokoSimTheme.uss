@@ -18,14 +18,24 @@
    ⚠ instance が作る TemplateContainer は**どの USS にも当たらない裸の要素**で、既定で縮む。
    中身（.sb2 / .nav）は flex-shrink:0 なので、潰れた分だけ下の本文域が上へ乗り上げ、
    タブが隠れて押せなくなる（実測 2026-08-14: 本文が育つと 181px → 67px まで潰れた）。
-   本文側の要求高を抑えるのは .dash-col / .card__scroll の役目で、こちらは最後の砦。 */
+   本文側の要求高を抑えるのは .dash-col の役目で、こちらは最後の砦。 */
 .topbar-slot { flex-shrink: 0; }
 
 /* UI Toolkit は Web と違いパネルが固定高。コンテナが flex-shrink で潰れて
    重ならないよう、主要ブロックは縮小を禁止して自然な内容高を保つ。 */
-.header, .nav, .board, .school, .meters, .meter,
-.main, .top-row, .panel, .stats, .stat, .days, .day,
-.row, .vs, .vs__teams, .winbar, .feed__item {
+.header,
+.nav,
+.board,
+.school,
+.main,
+.panel,
+.stats,
+.stat,
+.days,
+.day,
+.row,
+.vs,
+.vs__teams {
     flex-shrink: 0;
 }
 
@@ -50,7 +60,6 @@
 }
 .school {
     flex-direction: row;
-    align-items: baseline;
 }
 .school__pref {
     font-size: 19px;
@@ -68,21 +77,7 @@
     letter-spacing: 1px;
     color: var(--ink);             /* --lamp 電光ランプ */
 }
-.meters { flex-direction: row; }
-.meter {
-    align-items: flex-end;
-    margin-left: 22px;
-}
-.meter__k {
-    font-size: 18px;
-    letter-spacing: 2px;
-    color: var(--color-muted);
-}
-.meter__v {
-    font-size: 25px;
-    flex-direction: row;
-    align-items: center;
-}
+
 .advance {
     background-color: var(--color-lamp);
     color: var(--color-ink);
@@ -121,18 +116,6 @@
     flex-wrap: wrap;
     padding: 10px 22px 0 22px;
 }
-.col-left {
-    flex-grow: 1;
-    flex-basis: 56%;
-    min-width: 420px;
-    padding-right: 14px;
-}
-.col-right {
-    flex-grow: 1;
-    flex-basis: 40%;
-    min-width: 320px;
-}
-.top-row { flex-direction: row; flex-wrap: wrap; }
 
 .panel {
     background-color: var(--color-panel);   /* --panel（枠線廃止・角丸12・面色で区切る） */
@@ -141,7 +124,7 @@
     padding: 14px 16px;
     margin-bottom: 12px;
 }
-.panel--half { flex-grow: 1; flex-basis: 45%; min-width: 200px; margin-right: 14px; }
+
 .panel__title {
     font-size: 19px;
     letter-spacing: 2px;
@@ -158,13 +141,11 @@
     padding: 16px;
     align-items: center;
 }
-.vs__tag { font-size: 19px; color: var(--color-muted); letter-spacing: 2px; }
+
 .vs__teams { flex-direction: row; align-items: center; margin: 10px 0 6px 0; }
 .vs__team { font-size: 26px; margin: 0 10px; }
 .vs__x { color: var(--color-muted); margin: 0 6px; }
-.vs__info { font-size: 20px; color: var(--color-muted); }
-.winbar { width: 100%; margin-top: 12px; }
-.winbar__lbl { flex-direction: row; justify-content: space-between; font-size: 19px; color: var(--color-muted); margin-bottom: 4px; }
+
 .bar {
     height: 10px;
     background-color: var(--color-panel-deep);
@@ -173,7 +154,7 @@
     border-color: var(--color-line);
     overflow: hidden;
 }
-.bar__fill { height: 100%; background-color: var(--sky); }
+
 .note { font-size: 20px; color: var(--color-muted); margin-top: 10px; white-space: normal; }
 
 /* ===== 部の状態 ===== */
@@ -188,24 +169,6 @@
     margin: 0 3px;
     align-items: center;
 }
-.stat__k { font-size: 18px; color: var(--color-muted); letter-spacing: 1px; }
-.stat__v { font-size: 30px; margin-top: 2px; }
-.stat__v--warn { color: var(--color-warn); }
-
-/* ===== 通知フィード ===== */
-.feed__item {
-    background-color: var(--color-panel-deep);
-    border-width: 1px;
-    border-color: var(--color-line);
-    border-left-width: 3px;
-    border-radius: var(--radius-chip);
-    padding: 8px 12px;
-    margin-bottom: 6px;
-}
-.feed__item--up { border-left-color: var(--sky); }
-.feed__item--warn { border-left-color: var(--color-warn); }
-.feed__when { font-size: 18px; color: var(--color-muted); margin-bottom: 2px; }
-.feed__text { font-size: 21px; }
 
 /* ===== 練習計画 ===== */
 .days { flex-direction: row; flex-wrap: wrap; }
@@ -220,11 +183,6 @@
     align-items: center;
     min-width: 56px;
 }
-.day__d { font-size: 19px; color: var(--color-muted); letter-spacing: 1px; }
-.day__m { font-size: 21px; margin-top: 3px; }
-.day--rest .day__m { color: var(--color-muted); }
-.day--match { border-color: var(--sky); }
-.day--match .day__m { color: var(--sky); }
 
 /* ===== 注目選手テーブル ===== */
 .row {
@@ -234,7 +192,7 @@
     border-bottom-width: 1px;
     border-bottom-color: var(--color-line-soft);
 }
-.row--head { border-bottom-color: var(--color-line); }
+
 .cell { flex-grow: 1; flex-basis: 0; font-size: 21px; }
 .cell--head { font-size: 18px; color: var(--color-muted); letter-spacing: 1px; }
 
@@ -266,15 +224,7 @@
 
 /* ===== 選手一覧（単一カラム／ツールバー／列幅） ===== */
 .col-full { flex-grow: 1; flex-basis: 100%; }
-.toolbar {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 10px;
-}
-.toolbar .panel__title { margin-bottom: 0; }
-.toolbar__ctrls { flex-direction: row; align-items: center; }
-.toolbar__counts { color: var(--color-muted); font-size: 20px; margin-right: 14px; letter-spacing: 1px; }
+
 .chip-btn {
     background-color: var(--color-panel-deep);
     color: var(--color-chalk);
@@ -294,101 +244,8 @@
 .cell--narrow { flex-grow: 0.8; }
 .cell--warn { color: var(--color-warn); }   /* 怪我など本当の警告だけ（調子色 .cond--* を借りない） */
 
-/* ===== 練習計画 ===== */
-.day__e { font-size: 18px; color: var(--color-muted); margin-top: 3px; -unity-text-align: middle-center; white-space: normal; }
-.day--edit { }
-.day--edit:hover { border-color: var(--sky); }
-.chip-btn--hard { border-color: var(--color-warn); color: var(--color-warn); }
-.chip-btn--light { border-color: var(--color-good); color: var(--color-good); }
 /* 選択中はホバーでも白文字のまま（.chip-btn:hover は特異度が上で、青地に青文字になっていた・issue #1529） */
 .chip-btn--on, .chip-btn--on:hover { background-color: var(--sky); color: var(--color-on-fill); border-color: var(--sky); }
-
-.eff-row {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    padding: 7px 4px;
-    border-bottom-width: 1px;
-    border-bottom-color: var(--color-line-soft);
-}
-.eff-row__k { font-size: 21px; }
-.eff-row__v { font-size: 22px; color: #B9D45A; }
-.eff-foot {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 10px;
-    padding: 8px 4px 0 4px;
-}
-.eff-foot__k { font-size: 18px; color: var(--color-muted); letter-spacing: 1px; }
-.eff-foot__v { font-size: 24px; color: var(--ink); }
-
-.coach-row { flex-direction: row; }
-.coach-slot {
-    flex-grow: 1;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    background-color: var(--color-panel-deep);
-    border-width: 1px;
-    border-color: var(--color-line);
-    border-radius: var(--radius-card);
-    padding: 14px;
-    margin: 0 4px;
-}
-.coach-slot__t { font-size: 20px; color: var(--color-faint); letter-spacing: 1px; }
-
-/* 部員別 練習割当テーブル */
-.cell--menu { flex-grow: 1.3; }
-.cell--mid { flex-grow: 1.6; font-size: 20px; color: var(--color-muted); }
-.menu-chip {
-    background-color: var(--color-panel-deep);
-    color: var(--color-chalk);
-    border-width: 1px;
-    border-color: var(--color-line);
-    border-radius: var(--radius-chip);
-    font-size: 20px;
-    -unity-text-align: middle-center;
-    padding: 6px 12px;
-}
-.menu-chip:hover { border-color: var(--sky); color: var(--sky); }
-.menu-chip--rest { background-color: var(--color-panel-deep); color: var(--color-muted); border-color: var(--color-line); }
-.menu-chip--locked { background-color: var(--color-field); color: var(--color-faint); border-color: var(--color-line); }
-.menu-chip--locked:hover { border-color: var(--color-line); color: var(--color-faint); }
-
-/* 選択行のハイライト */
-.row--selected { background-color: var(--sakura-tint); border-left-width: 3px; border-left-color: var(--ink); }
-
-/* 分配分エディタ（選択選手のメニュー別 分） */
-.edit-slot {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    background-color: var(--color-panel-deep);
-    border-width: 1px;
-    border-color: var(--color-line);
-    border-radius: var(--radius-card);
-    padding: 8px 10px;
-    margin: 4px;
-    min-width: 150px;
-}
-.edit-slot__name { font-size: 20px; color: var(--color-chalk); flex-grow: 1; }
-.edit-slot__min { font-size: 20px; color: var(--color-muted); -unity-text-align: middle-center; min-width: 48px; }
-.edit-slot__btn {
-    background-color: var(--color-panel-deep);
-    color: var(--color-chalk);
-    border-width: 1px;
-    border-color: var(--color-line);
-    border-radius: var(--radius-chip);
-    font-size: 22px;
-    width: 32px;
-    padding: 2px;
-}
-.edit-slot__btn:hover { border-color: var(--sky); color: var(--sky); }
-.coach-row { flex-direction: row; flex-wrap: wrap; }
-.proj--up { color: #B9D45A; }
-.proj--none { color: var(--color-faint); }
-.fat--warn { color: var(--color-warn); }
 
 /* ===== 試合（高速モード） ===== */
 .play-btn { margin-left: 0; margin-top: 14px; }
@@ -398,7 +255,6 @@
 .result-banner--draw { color: var(--color-muted); }
 
 .match-top { align-items: center; }
-.match-winbar { max-width: 460px; margin-top: 14px; }
 
 .scoreboard { flex-direction: column; align-items: center; margin-top: 6px; }
 .sb-row { flex-direction: row; align-items: center; }
@@ -444,7 +300,6 @@
 .mfeed--header { color: var(--ink); font-size: 19px; margin-top: 8px; letter-spacing: 1px; }
 .mfeed--hit { color: var(--color-chalk); font-size: 20px; }
 .mfeed--run { color: #B9D45A; font-size: 21px; }
-
 
 /* ===== 大会プレビュー（設計書06 §3.5b, mock-tournament-preview.html） ===== */
 .tp-masthead {
@@ -513,7 +368,7 @@
 
 .tp-body { flex-grow: 1; }
 .tp-team-sub { flex-direction: row; align-items: center; flex-wrap: wrap; }
-.tp-team-name { font-size: 22px; color: var(--color-chalk); }
+
 .tp-team-sub__rank { margin-left: 8px; }
 .tp-seed { font-size: var(--fs-label); color: var(--color-muted); margin-left: 8px; }
 /* 試合結果のスコア。校名（明朝）と混ぜず独立 Label にして数字の書体（.f-num＝Noto Sans JP）を当てる。 */
@@ -632,16 +487,19 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     padding-left: var(--sp-4); padding-right: var(--sp-4);
     border-bottom-width: 1px; border-bottom-color: var(--color-line-soft);
 }
-.tp-erow Label { font-size: var(--fs-label); color: var(--tx-1); margin: 0; }
+/* 子の Label（自前のセル）だけに当てる。子孫すべてだと、中に置くランク・学年チップの文字色に勝ってしまう（issue #2942）。 */
+.tp-erow > Label, .tp-ec--namebox > Label { font-size: var(--fs-label); color: var(--tx-1); margin: 0; }
 .tp-erow:hover { background-color: var(--sf-hover); }
 /* 選択中・自校は「面」で示す（線を足さない・UI原則④）。自校は一段濃い面で常に見つけられる。 */
 .tp-erow--selected { background-color: var(--sf-inset); }
-.tp-erow--own .tp-ec--name { color: var(--sky); }
+.tp-erow--own .tp-ec--name { color: var(--brk-line-fav); }
 
 .tp-ec--pref { width: var(--col-ent-pref); flex-shrink: 0; color: var(--tx-2); }
 .tp-ec--name { flex-grow: 1; flex-basis: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-ec--rank { width: var(--col-ent-rank); flex-shrink: 0; flex-direction: row; justify-content: center; }
 .tp-ec--app { width: var(--col-ent-app); flex-shrink: 0; -unity-text-align: middle-right; color: var(--tx-2); }
+/* 行の Label の色（.tp-erow > Label）より淡色を勝たせる（issue #2942）。 */
+.tp-erow > .tp-ec--pref, .tp-erow > .tp-ec--app { color: var(--tx-2); }
 /* 21世紀枠の印（issue #1937）を校名の右に置く行だけ、校名の欄を器にして中で校名＋印を横に組む
    （校名は長ければ省略され、印は削らない）。行の Label の既定（字の大きさ・余白なし）より印の既定を勝たせる。 */
 .tp-ec--namebox { flex-grow: 1; flex-basis: 0; min-width: 0; flex-direction: row; align-items: center; overflow: hidden; }
@@ -676,7 +534,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 }
 /* 既定Labelの margin だけ落とす（padding はセル側で列ごとに指定するので潰さない）。 */
 .tp-mth Label { font-size: var(--fs-th); color: var(--tx-2); margin: 0; }
-.tp-mrow Label { font-size: var(--fs-label); color: var(--tx-1); margin: 0; }
+.tp-mrow > Label { font-size: var(--fs-label); color: var(--tx-1); margin: 0; }
 .tp-mc--no { width: var(--col-mem-no); flex-shrink: 0; -unity-text-align: middle-right; padding-right: var(--sp-3); }
 .tp-mc--name { flex-grow: 1; flex-basis: 0; min-width: 0; padding-left: var(--sp-4); }
 .tp-mc--grade { width: var(--col-mem-grade); flex-shrink: 0; -unity-text-align: middle-right; align-items: flex-end; justify-content: center; }
@@ -722,9 +580,9 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .brk-leaf--left { -unity-text-align: middle-right; }
 .brk-leaf--right { -unity-text-align: middle-left; }
 .brk-leaf--out { color: var(--tx-3); }
-.brk-leaf--fav { color: var(--sky); }
+.brk-leaf--fav { color: var(--brk-line-fav); }
 /* 校別詳細へ遷移できる（issue #189）。新規装飾は増やさず、hover だけ既存アクセントで示す。 */
-.brk-leaf:hover { color: var(--sky); }
+.brk-leaf:hover { color: var(--brk-line-fav); }
 /* 校名と線の間のランクのチップ（issue #2302）。位置は NewspaperBracketElement が決める＝Label の既定の余白を消して、
    左右の山で校名との隙間をそろえ、線の高さの真ん中に置く。 */
 .brk-leaf__rank { margin: 0; padding: 0; }
@@ -733,7 +591,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .brk-scorebox { position: absolute; flex-direction: row; align-items: center; }
 .brk-score { margin: 0; padding: 0; font-size: var(--fs-label); color: var(--tx-1); }
 .brk-score--out { color: var(--tx-3); }
-.brk-score--fav { color: var(--sky); }
+.brk-score--fav { color: var(--brk-line-fav); }
 /* コールドゲームの印（設計書05 §1.3, Q18）。 */
 .brk-mercy { margin: 0 0 0 2px; padding: 0; font-size: var(--fs-cap); color: var(--tx-2); }
 
@@ -746,7 +604,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     font-size: var(--fs-label); color: var(--tx-1); margin: 0; padding: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.brk-champ__name--fav { color: var(--sky); }
+.brk-champ__name--fav { color: var(--brk-line-fav); }
 
 /* ================================================================ */
 /* ホーム ダッシュボード v2（mock-ui-v2-dashboard.html） */
@@ -759,16 +617,9 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .sb2-id { margin-right: 18px; }
 .sb2-name { font-size: 26px; letter-spacing: 1px; color: var(--color-chalk); }
 .sb2-pref { font-size: var(--fs-cap); color: var(--color-muted); letter-spacing: 2px; margin-top: 2px; }
-.sb2-rank { align-items: center; padding-left: 16px; border-left-width: 1px; border-left-color: var(--color-line); }
-.sb2-rank__k { font-size: var(--fs-cap); color: var(--color-muted); letter-spacing: 2px; }
-.sb2-rank__row { flex-direction: row; align-items: center; margin-top: 5px; }
-.sb2-rank__t { font-size: var(--fs-label); color: var(--color-chalk); margin-left: 6px; }
 
-.sb2-center { flex-grow: 1; flex-direction: row; align-items: center; justify-content: center; }
-.sb2-cell { align-items: center; }
-.sb2-cell__k { font-size: var(--fs-cap); color: var(--color-muted); letter-spacing: 2px; }
-.sb2-cell__v { font-size: 24px; color: var(--color-chalk); letter-spacing: 1px; margin-top: 2px; }
-.sb2-cell__v--amber { color: var(--color-lamp); }
+.sb2-rank__row { flex-direction: row; align-items: center; margin-top: 5px; }
+
 .sb2-div { width: 1px; height: 38px; background-color: var(--color-line); margin: 0 34px; }
 
 .sb2-right { flex-direction: row; align-items: center; padding: 0 18px; border-left-width: 1px; border-left-color: var(--color-line); }
@@ -778,12 +629,6 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 
 /* --- 3カラム本体（外側スクロールなし・内部スクロール） --- */
 .dash { flex-grow: 1; flex-direction: row; padding: 14px; overflow: hidden; }
-/* min-height:0 が無いと、カード内 ScrollView の**中身の高さ**が列の最小高になり、
-   列が縮めない＝本文域が要求する高さが青天井になる（トップバーが潰される。下の .topbar-slot 参照）。 */
-.dash-col { flex-direction: column; overflow: hidden; min-height: 0; }
-.dash-col--a { width: 440px; flex-shrink: 0; margin-right: 14px; }
-.dash-col--b { flex-grow: 1; margin-right: 14px; }
-.dash-col--c { width: 372px; flex-shrink: 0; }
 
 /* --- カード（ヘッダーバー付きパネル） --- */
 /* カード：枠線を廃し明度(面色)で区切る・角丸12・余白拡大（リファイン） */
@@ -798,43 +643,29 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
    UI Toolkit(Yoga) は flex-shrink の既定が 0 なので、明示的に 1 と min-height:0 を与えて
    内容より小さく縮めるようにし、あふれはカード内スクロールで受ける。 */
 .card--grow { flex-grow: 1; flex-shrink: 1; min-height: 0; }
-.card__scroll { min-height: 0; }
 .card__hd { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px; flex-shrink: 0; background-color: var(--grass); border-bottom-width: var(--nb-border-card); border-bottom-color: var(--ink); }
 .card__hd-title { font-size: 20px; letter-spacing: 1px; color: #FFFFFF; }
 .card__hd-sub { font-size: var(--fs-cap); color: #FFFFFF; opacity: 0.82; letter-spacing: 1px; }
 .card__body { padding: 6px 16px 16px 16px; }
-/* flex-shrink の既定は UI Toolkit では 0。ScrollView に付けないと「中身の高さのまま」居座り、
-   カードからあふれてスクロールバーも出ない（＝12件のフィードが 1,349px を要求して画面を押し広げる。
-   実測 2026-08-14）。縮められるようにして初めて「はみ出しはスクロールで受ける」が成立する。 */
-.card__scroll { flex-grow: 1; flex-shrink: 1; }
 /* ── 横並びカードの寸法（左右に並べる時。列間は margin-right で作る）───────────
    旧 pd2-card--half/--grow/--radar/--hidden/--pitch を .card に統合（部品一本化・design-19）。
    縦積み(margin-bottom)と横並び(margin-right)が両立するよう、横並びは modifier で右余白を持つ。 */
 .card--half   { flex-grow: 1; flex-basis: 0; margin-right: 14px; }   /* 等幅で伸縮 */
 .card--col    { flex-grow: 1; flex-basis: 0; margin-right: 14px; }   /* 等幅列（旧 pd2-card--grow） */
 .card--radar  { width: 318px; margin-right: 14px; }                  /* レーダー固定幅 */
-.card--hidden { width: 338px; margin-right: 14px; }                  /* 隠しパラメータ固定幅 */
+
 /* 内部に ScrollView を持つカードで本文を伸ばす（旧 pm-card__body の flex-grow を担う）。 */
 .card__body--fill { flex-grow: 1; min-height: 0; }
 /* 見出し帯の色替え（芝＝既定 / 土＝副 / 空＝操作）。plate-header と同じ役割語彙。 */
 .card__hd--dirt { background-color: var(--dirt); }
 .card__hd--dirt .card__hd-title { color: var(--ink); }
 .card__hd--dirt .card__hd-sub { color: var(--ink); }
-.card__hd--sky { background-color: var(--sky); }
+
 /* 見出し帯の高さを詰める（1画面に複数のカードを縦積みする画面用。既定 72px → 60px）。
    題字・副題の書体と色はそのままで、上下の余白だけを落とす。 */
 .card__hd--tight { padding-top: 6px; padding-bottom: 6px; }
 
 /* ホームの本体は下の「ホーム（Home.*.mock 準拠）」の節。 */
-
-/* 調子5段階の色（選手一覧・主将指名など全画面共通）。
-   値の正は tokens.uss の --cond-*（この画面群は tokens.uss を読まないため写し。両者を必ず一致させること）。
-   色分岐はC#側で Condition enum から行い、表示文字列で比較しない。 */
-.cond--best { color: #E0605A; }    /* = --cond-best 絶好調（赤） */
-.cond--good { color: #E8904A; }    /* = --cond-good 好調（橙） */
-.cond--normal { color: #E3BD3C; }  /* = --cond-normal 普通（黄） */
-.cond--bad { color: #7FA8D6; }     /* = --cond-bad 不調（水色） */
-.cond--worst { color: #4F6FA8; }   /* = --cond-worst 絶不調（青） */
 
 /* ═══ ホーム（Home.tournament.mock / Home.offseason.mock 準拠・1600×900基準） ═════════════
    地 #E7E2D7・カードは #FBFAF6 の角丸14（枠線なし）。主役のカード（スクールカラー地）の下に
@@ -1175,7 +1006,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .gd-arrow { width: 16px; height: 16px; color: var(--hm-tx-3); flex-shrink: 0; }
 .hm-root .gd-plus { width: 16px; height: 16px; color: var(--hm-tx-2); margin-right: 8px; }
 .hm-root .gd-slot--empty { background-color: rgba(0, 0, 0, 0); justify-content: center; }
-.hm-root .gd-dash { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
 .hm-root .gd-empty-t { font-size: 15px; color: var(--hm-tx-2); }
 .hm-root .gd-slot--empty.gd-slot--link:hover { background-color: var(--hm-slot); }
 
@@ -1207,9 +1038,9 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 /* --- プレイヤーヘッダー --- */
 .pd2-head { flex-direction: row; align-items: stretch; background-color: var(--color-panel); border-width: 1px; border-color: var(--color-line); margin: 14px; }
 .pd2-numbox { width: 122px; background-color: var(--color-strip); border-right-width: 1px; border-right-color: var(--color-line); align-items: center; justify-content: center; padding: 14px 0; }
-.pd2-numbox__role { color: var(--sky); font-size: var(--fs-cap); letter-spacing: 3px; }
+
 .pd2-numbox__no { font-size: 62px; color: var(--color-chalk); }
-.pd2-numbox__sub { font-size: var(--fs-cap); color: var(--color-muted); }
+
 .pd2-headmain { flex-grow: 1; flex-direction: row; align-items: center; justify-content: space-between; padding: 16px 24px; }
 .pd2-nameline { flex-direction: row; align-items: center; }
 .pd2-name { font-size: 32px; letter-spacing: 2px; color: var(--color-chalk); margin-right: 14px; }
@@ -1240,9 +1071,6 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
    カード本体・見出し帯・寸法修飾子は .card / .card__hd / .card--* に一本化した（design-19）。
    選手詳細・チーム総合力はこの容器の中に .card を並べる。 */
 .pd2-row { flex-direction: row; margin-left: 14px; margin-right: 0; margin-bottom: 14px; }
-.pd2-col-right { width: 360px; margin-right: 14px; }
-/* 右カラムのカードは横並びでなく縦積み＝右余白を消し下余白を付ける（modifier の margin-right を上書き）。 */
-.pd2-col-right .card { margin-right: 0; margin-bottom: 14px; }
 
 /* --- 能力バー --- */
 .pd2-abils { padding: 6px 14px 12px 14px; }
@@ -1284,28 +1112,10 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .pd2-hidden-v { font-size: 18px; color: var(--color-chalk); }
 .pd2-hidden-v--unknown { font-size: 19px; color: var(--color-faint); }
 
-/* --- 球種テーブル --- */
-.pd2-pitch-head { flex-direction: row; padding: 9px 0; border-bottom-width: 1px; border-bottom-color: var(--color-line); }
-.pd2-pc { font-size: var(--fs-cap); color: var(--color-muted); letter-spacing: 1px; }
-.pd2-pc--name { flex-grow: 2; flex-basis: 0; }
-.pd2-pc--rank { width: 56px; -unity-text-align: middle-center; }
-.pd2-pc--num { flex-grow: 1; flex-basis: 0; -unity-text-align: middle-right; }
-.pd2-pitch-row { flex-direction: row; align-items: center; padding: 9px 0; border-bottom-width: 1px; border-bottom-color: var(--color-line); }
-.pd2-pv--name { flex-grow: 2; flex-basis: 0; font-size: var(--fs-label); color: var(--color-chalk); }
-.pd2-pv--rank { width: 56px; flex-direction: row; justify-content: center; }
-.pd2-pv--num { flex-grow: 1; flex-basis: 0; -unity-text-align: middle-right; font-size: 18px; color: var(--color-chalk); }
-
 /* --- 特殊能力 --- */
 .pd2-skill { margin-bottom: 11px; }
 .pd2-skill__name { font-size: var(--fs-cap); color: var(--sky); background-color: rgba(245,198,74,0.12); border-width: 1px; border-color: var(--sky); padding: 3px 10px; align-self: flex-start; }
 .pd2-skill__desc { font-size: var(--fs-cap); color: var(--color-muted); margin-top: 5px; white-space: normal; }
-
-/* --- 簡易成績 --- */
-.pd2-stat-label { font-size: var(--fs-cap); color: var(--sky); letter-spacing: 1px; margin-top: 8px; margin-bottom: 6px; }
-.pd2-stat-row { flex-direction: row; margin-bottom: 6px; }
-.pd2-stat { flex-grow: 1; flex-basis: 0; background-color: var(--color-strip); border-width: 1px; border-color: var(--color-line); padding: 8px 4px; align-items: center; margin-right: 6px; }
-.pd2-stat__v { font-size: 24px; color: var(--ink); }
-.pd2-stat__k { font-size: 14px; color: var(--color-muted); margin-top: 2px; }
 
 /* ===== 成績タブ（issue #77）: 能力/成績タブ・スコープ切替・成績グリッド ===== */
 .pd2-tabs { flex-direction: row; border-bottom-width: 2px; border-color: var(--color-line); margin: 0 14px 12px 14px; }
@@ -1331,9 +1141,6 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .pd2-trow__num { font-size: 20px; color: var(--sky); width: 34px; -unity-text-align: middle-right; margin-right: 10px; }
 .pd2-trow__head .grade-chip { margin-right: 8px; }
 .pd2-trow__slot { font-size: var(--fs-body); color: var(--color-chalk); letter-spacing: 1px; }
-
-/* 行クリック可能な一覧行 */
-.row--click:hover { background-color: var(--color-line); }
 
 /* --- 球種チャート（丸の列・部品 PitchChartView。寸法の基準は 480×310） --- */
 /* 投手能力カード内へ埋め込み（issue #215）: 能力4行の下に置く。 */
@@ -1389,15 +1196,22 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
    PlayerDetail / Tournament / Match 等の残存枠線をまとめて無効化し、角丸12へ統一する。
    枠線を残すのは focus/入力/スコアボード格子（sb-cell）と、意味を持つ左アクセントのみ。
    ═══════════════════════════════════════════════════════════════════════ */
-.tp-team, .tp-lead, .pd2-head, .pd2-stat,
-.vs, .stat, .day, .coach-slot, .edit-slot {
+.tp-team,
+.tp-lead,
+.pd2-head,
+.vs,
+.stat,
+.day {
     border-width: 0;
 }
-.tp-team, .tp-lead, .pd2-head, .vs, .coach-slot, .edit-slot, .stat, .day { border-radius: var(--radius-card); }
+.tp-team,
+.tp-lead,
+.pd2-head,
+.vs,
+.stat,
+.day { border-radius: var(--radius-card); }
 /* 優勝候補だけは意味のある左アクセント（黄）を細く残す（全周枠は廃止） */
 .tp-team--fav { border-left-width: 3px; border-left-color: var(--sky); }
-/* 通知フィード（旧レイアウト）：全周枠は廃止し左アクセントのみ残す */
-.feed__item { border-width: 0; border-left-width: 3px; border-left-color: var(--color-line); }
 
 /* ===== 大会モード オーバーレイ（開幕バナー・試合開始ダイアログ・結果） ===== */
 /* 同一document内オーバーレイ。別UIDocument/PanelSettingsはScreenRouter競合になるため使わない。
@@ -1442,8 +1256,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .tm-dialog__round { font-size: 19px; color: var(--color-muted); letter-spacing: 2px; }
 .tm-dialog__vs { font-size: 24px; color: var(--color-chalk); margin-top: 6px; }
 .tm-dialog__q { font-size: 21px; color: var(--color-chalk); margin-top: 18px; margin-bottom: 20px; }
-/* 問いに添える補足1行（例: 最後の保存からの経過）。問いより弱く、警告色は使わない（UI原則②）。 */
-.tm-dialog__sub { font-size: var(--fs-cap); color: var(--color-muted); margin-top: -12px; margin-bottom: 20px; white-space: normal; -unity-text-align: middle-center; }
+
 .tm-dialog__btns { flex-direction: row; }
 
 /* 試合結果（自動消化） */
@@ -1457,7 +1270,6 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .tm-btn { min-width: 120px; height: 40px; -unity-text-align: middle-center; font-size: 20px; border-radius: var(--radius-card); margin: 0 8px; }
 .tm-btn--primary { background-color: var(--color-cta); color: #FFFFFF; border-width: 0; }
 .tm-btn--ghost { background-color: var(--color-panel-deep); color: var(--color-chalk); border-width: 1px; border-color: var(--color-line); }
-.tm-btn--warn { background-color: var(--color-warn); color: #FFFFFF; border-width: 0; }
 
 /* ===== ホームメニュー（issue #509・セーブ／タイトルへ戻る） =====
    ヒーロー帯の右端に置く唯一の入口（hm-hero__match/plain が flex-grow:1 のため自然に右端へ収まる）。
@@ -1496,7 +1308,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .nt-c-name { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: var(--fs-body); color: var(--color-chalk);
     -unity-text-align: middle-left; }
 .nt-th .nt-c-name { font-size: var(--fs-cap); color: var(--color-faint); }
-.nt-c-pos { width: 30px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-label); color: var(--color-muted); }
+
 .nt-c-rank { width: 92px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center;
     -unity-text-align: middle-center; }
 .nt-c-state { width: 156px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-cap); color: var(--color-chalk); white-space: nowrap; }
@@ -1504,7 +1316,6 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .nt-th .nt-c-rank { white-space: normal; }
 .nt-c-mental { width: 46px; flex-shrink: 0; -unity-text-align: middle-right; padding-right: 8px;
     font-size: var(--fs-label); color: var(--color-chalk); }
-.nt-c-tag { width: 44px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-cap); color: var(--color-faint); }
 
 /* 右：選択中の詳細 */
 .nt-detail { width: var(--modal-lg-detail-w); flex-shrink: 0; margin-left: 12px; background-color: var(--color-panel);
@@ -1628,12 +1439,14 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
        校名・ランク・部費/名声/CTA はインク文字で明地に載る（design-19：黒い島を最小化）。 --- */
 .sb2 { background-color: var(--sf-base); border-bottom-width: 0; }
 .sb2-left { border-right-color: var(--divider); }
-.sb2-rank { border-left-color: var(--divider); }
+
 .sb2-right { border-left-color: var(--divider); }
 .sb2-div { background-color: var(--divider); }
 .sb2-badge { background-color: var(--sf-inset); color: var(--ink); border-width: 2px; border-color: var(--ink); }
-.sb2-name, .sb2-rank__t, .sb2-meter__v { color: var(--tx-1); }
-.sb2-pref, .sb2-rank__k, .sb2-meter__k { color: var(--tx-2); }
+.sb2-name,
+.sb2-meter__v { color: var(--tx-1); }
+.sb2-pref,
+.sb2-meter__k { color: var(--tx-2); }
 /* 名声はランクのチップ画像で出す（TopBarMeters.SetRank が文字を透明化する）ので、文字色の意味色は持たない。掲示板ストリップ内の電光黄は不変。 */
 
 /* --- ナビ帯：白地に沈め、下端をインク太罫で締める。選択タブは空の青。 --- */

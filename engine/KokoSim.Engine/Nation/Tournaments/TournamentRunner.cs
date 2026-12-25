@@ -625,6 +625,11 @@ public sealed class TournamentRunner : ITournamentRunner
         // 消費する（保存時点で消化済みのはず）。
         _thirdPlacePending = DeriveThirdPlacePending();
         _nextOpponent = DeriveNextOpponent();
+
+        // 復元では溜める試合が無い（新聞用の1回戦バッファはコンストラクタ中の試合だけ）。印を下ろさないと、
+        // 観測口が付く前に進めた裏試合を溜め続け、あとから口を付けたとき済んだ試合がまとめて流れてしまう。
+        _constructing = false;
+        _earlyReports = null;
     }
 
     /// <summary>

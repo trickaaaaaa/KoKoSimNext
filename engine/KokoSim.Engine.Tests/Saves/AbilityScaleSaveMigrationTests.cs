@@ -86,4 +86,33 @@ public sealed class AbilityScaleSaveMigrationTests
         Assert.True(SaveCodec.TryDeserialize(json, out var s, out var err), err);
         Assert.Equal(json, SaveCodec.Serialize(s));
     }
+
+    private static SaveState WithReplay()
+    {
+        var state = new SaveState();
+        var rng = new KokoSim.Engine.Core.Xoshiro256Random(3020);
+        state.MatchReplays.Add(new KokoSim.Engine.Replay.MatchReplayRecord
+        {
+            Id = "r1", Year = 2, Reasons = KokoSim.Engine.Replay.NotableReason.OwnSchool, AwaySchoolId = -1, HomeSchoolId = 7,
+            Away = new KokoSim.Engine.Replay.ReplayTeamSpec(KokoSim.Engine.Nation.StrengthTeamFactory.Create(58, "A", rng), null, null, null),
+            Home = new KokoSim.Engine.Replay.ReplayTeamSpec(KokoSim.Engine.Nation.StrengthTeamFactory.Create(62, "B", rng), null, null, null),
+        });
+        return state;
+    }
+
+    [Fact]
+    public void DeltaMismatch_DropsMatchReplays()
+    {
+        var json = SaveCodec.Serialize(WithReplay());
+        Assert.True(SaveCodec.TryDeserialize(AsLegacyV41(json), out var s, out var err), err);
+        Assert.Equal(0, s.MatchReplays.Count);
+    }
+
+    [Fact]
+    public void SameDelta_KeepsMatchReplays()
+    {
+        var json = SaveCodec.Serialize(WithReplay());
+        Assert.True(SaveCodec.TryDeserialize(json, out var s, out var err), err);
+        Assert.Equal(1, s.MatchReplays.Count);
+    }
 }

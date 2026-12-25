@@ -184,6 +184,15 @@ public static class BaserunningModel
         => locationY < coeff.BatteryMissLowY
            || zone.DistanceOutsideM(locationX, locationY) >= coeff.BatteryMissOutsideM;
 
+    /// <summary>
+    /// 暴投・捕逸の1球あたりの確率（design-14 P2-8・issue #2984 で1つにまとめた）。暴投は投手の制球、捕逸は捕手の捕球の効き
+    /// （<c>AbilityEffect.Fielding</c> を通した値）で下がる。投球ごとの後逸の抽選と、振り逃げの暴投/捕逸の分け方が同じ式を引く。
+    /// </summary>
+    public static (double WildPitch, double PassedBall) BatteryMissProbabilities(
+        BaserunningCoefficients coeff, int pitcherControl, int catcherCatchingEffect)
+        => (MathUtil.Clamp(coeff.WildPitchProb - (pitcherControl - 50) * coeff.WildPitchControlSlope, 0.0, 1.0),
+            MathUtil.Clamp(coeff.PassedBallProb - (catcherCatchingEffect - 50) * coeff.PassedBallCatchingSlope, 0.0, 1.0));
+
     /// <summary>暴投・パスボール（design-14 P2-8）: 全走者が1つ進塁し、三塁走者は生還する。戻り値=得点。</summary>
     public static int ApplyBatteryMiss(BaseState bases)
     {
@@ -208,7 +217,7 @@ public static class BaserunningModel
         int currentOuts, BaserunningCoefficients coeff, IRandomSource rng, bool collectMoves = true,
         HomePlayContext? home = null, StartType r1Start = StartType.Normal, int errorThrowAccuracy = 50,
         Fielding.FieldingErrorKind? errorKind = null, bool r1StealBreak = false,
-        bool r2StealBreak = false, bool r3StealBreak = false, bool plainOut = false)
+        bool r2StealBreak = false, bool r3StealBreak = false, bool plainOut = false, bool r2Contact = false)
     {
         var mv = collectMoves ? new List<RunnerMove>() : null;
         // 打球の無い凡打（規定球数での打ち切り・issue #1241）: 走者は動かず打者だけがアウト。旧テーブルの併殺・犠飛・野選を引かない（乱数も引かない）。
@@ -219,7 +228,7 @@ public static class BaserunningModel
         // フライの読み（issue #1130）: 2アウト未満のフライで、塁上の走者が打った瞬間に走るか待つかを決める。
         // 読みの乱数は走塁の解決より先に、一塁→二塁→三塁の順で引く（際どい打球だけ・不変条件#2）。
         var flyReads = ReadFlyRunners(result, r1, r2, r3, currentOuts, home, coeff, rng,
-            r1Start, r1StealBreak, r2StealBreak, r3StealBreak);
+            r1Start, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact);
 
         switch (result)
         {
@@ -287,7 +296,7 @@ public static class BaserunningModel
             case PlateAppearanceResult.InPlayOut:
             {
                 var returnWild = new ReturnWild();
-                var (runs, outs, homeOuts, batterSafeOnFc) = ApplyInPlayOut(bases, batter, r1, r2, r3, currentOuts, coeff, rng, mv, home, r1Start, r1StealBreak, r2StealBreak, r3StealBreak, flyReads, returnWild);
+                var (runs, outs, homeOuts, batterSafeOnFc) = ApplyInPlayOut(bases, batter, r1, r2, r3, currentOuts, coeff, rng, mv, home, r1Start, r1StealBreak, r2StealBreak, r3StealBreak, flyReads, returnWild, r2Contact);
                 // 戻し送球の悪送球（issue #2360・判断事項③A）: 抜けた走者より後ろの走者も1つずつ進む。フライの走塁（タッチアップ等）を
                 // 全部解いた後に押し上げる＝途中で塁を動かして後段の判断と食い違わない（安打の悪送球と同じ形）。
                 PushRunnersBehindReturnWild(bases, returnWild, currentOuts + outs + (batterSafeOnFc ? 0 : 1),
@@ -351,7 +360,7 @@ public static class BaserunningModel
     private static FlyReads? ReadFlyRunners(
         PlateAppearanceResult result, Player? r1, Player? r2, Player? r3, int currentOuts, HomePlayContext? home,
         BaserunningCoefficients coeff, IRandomSource rng,
-        StartType r1Start, bool r1StealBreak, bool r2StealBreak, bool r3StealBreak)
+        StartType r1Start, bool r1StealBreak, bool r2StealBreak, bool r3StealBreak, bool r2Contact = false)
     {
         if (home is not { FlyRead: { } fr } h) return null;
         // 失策出塁はフライの落球だけ（issue #2569）。FlyRead はフェアの飛球だけに載るので、ゴロの失策・悪送球・トンネルは null＝従来どおり。
@@ -395,7 +404,7 @@ public static class BaserunningModel
         }
 
         var read1 = Read(r1, 1, r1Start is StartType.Contact or StartType.Gamble || r1StealBreak, r2 is null);
-        var read2 = Read(r2, 2, r2StealBreak, r3 is null);
+        var read2 = Read(r2, 2, r2StealBreak || r2Contact, r3 is null);
         var read3 = Read(r3, 3, r3StealBreak, true);
         return new FlyReads(read1, read2, read3, fr, FlyReadModel.ResumeAtSeconds(fr, coeff));
     }
@@ -1069,8 +1078,10 @@ public static class BaserunningModel
         BaseState bases, Player batter, Player? r1, Player? r2, Player? r3, int currentOuts,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, HomePlayContext? home = null,
         StartType r1Start = StartType.Normal, bool r1StealBreak = false,
-        bool r2StealBreak = false, bool r3StealBreak = false, FlyReads? reads = null, ReturnWild? returnWild = null)
+        bool r2StealBreak = false, bool r3StealBreak = false, FlyReads? reads = null, ReturnWild? returnWild = null, bool r2Contact = false)
     {
+        // 一・二塁のエンドラン（issue #2617）: 二塁走者も投球と同時に走っている。三盗の印（r2StealBreak）と違い、リード上乗せ（6m）は付かない。
+        var r2Running = r2StealBreak || r2Contact;
         if (currentOuts >= 2) return (0, 0, 0, false); // この凡打が3アウト目。進塁なし。
 
         // フォース進塁（2026-07-20, OPEN-QUESTIONS 2026-07-19項）: ゴロ凡打では打者走者が一塁へ向かうため、
@@ -1112,7 +1123,7 @@ public static class BaserunningModel
             // 投球と同時に走っていた走者（エンドラン・ギャンブル始動・盗塁の巻き戻し）はゴロを読む遅れが無い（設計書12 §4.7.1・issue #1241）。
             var r1DpDelay = r1Start is StartType.Contact or StartType.Gamble || r1StealBreak
                 ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
-            var r2DpDelay = r2StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
+            var r2DpDelay = r2Running ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             var r3DpDelay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             (extraOuts, batterSafeOnFc, dpTarget, r1AdvanceRecorded, tagOutAtSeconds) = ResolveDoublePlay(
                 bases, batter, r1, r2, r3, dp, coeff, rng, mv, r1DpDelay, r2DpDelay, r3DpDelay, currentOuts, dpWild);
@@ -1242,7 +1253,7 @@ public static class BaserunningModel
         var r2RacedBack = false;
         var r3RacedBack = false;
         if (r2 is not null && home is { IsFly: true } liner2
-            && (r2StealBreak || reads?.At(2) is { Start: FlyRunnerStart.Go }))
+            && (r2Running || reads?.At(2) is { Start: FlyRunnerStart.Go }))
         {
             r2RacedBack = true;
             // 送球が残っているときだけ勝負（残っていなければ帰塁）。盗塁の走者（#1138）も1球は1か所＝先の勝負で送球を使えば帰塁（#1241）。
@@ -1610,7 +1621,7 @@ public static class BaserunningModel
                 }
                 else
                 {
-                    ResolveGrounderAdvance(bases, r2, adv, coeff, rng, mv, ref extraOuts, r2StealBreak);
+                    ResolveGrounderAdvance(bases, r2, adv, coeff, rng, mv, ref extraOuts, r2Running);
                 }
                 r2 = null; // 進塁・憤死・自重のいずれでも二塁走者の帰趨はここで確定（自重時は bases.Second のまま）。
             }
@@ -2525,7 +2536,8 @@ public static class BaserunningModel
         // 共通定数 RelayThrowSpeedMps へフォールバック＝旧挙動と恒等）。
         var pivotArm = home.DoublePlayPivotArmMps ?? coeff.RelayThrowSpeedMps;
         var pivot = new HomePlaySituation(
-            home.Field.SecondBase, arriveAtSecond, pivotArm, home.Situation.OutfielderFielding);
+            home.Field.SecondBase, arriveAtSecond, pivotArm,
+            home.DoublePlayPivotTransfer ?? home.Situation.OutfielderFielding);   // 握り替えは二塁で受けて投げる野手の値（issue #2616）
         var relayToFirst = HomePlayResolver
             .ResolveThrowPath(pivot, home.Field.FirstBase, coeff, transferSecondsOverride: pivotTransfer)
             .ArriveAtSeconds + coeff.SecondForceTagSeconds;

@@ -108,7 +108,7 @@ public static class BuntResolver
     /// <summary>
     /// バント内野安打確率（設計書02 §4.1b/§4.3, issue #1092）。犠打・セーフティ共通で
     /// 「打者走者→一塁」対「バント処理→一塁送球」の秒勝負を logistic に通す。処理点・処理時刻・処理野手の肩は
-    /// <paramref name="fielding"/>（<see cref="RollFielding"/> の物理レース）から取り、一塁封殺と同じ
+    /// <paramref name="fielding"/>（<see cref="RollFielding"/> の物理レース）から取り、一塁送球と同じ
     /// <see cref="HomePlayResolver.DefenseTimeSeconds"/> を使う＝一塁送球と封殺を同じ1つのモデルで判定する
     /// （旧実装は「誰が処理したか特定しない」固定3.70秒を使っていた）。
     /// </summary>
@@ -234,17 +234,20 @@ public static class BuntResolver
             return (candidates[best], reachTime[best], reachPoint[best]);
         }
 
-        // 誰も間に合わないまま止まる（極端に弱いバント）: 止まった球に最も近い対象が拾いに行く。
+        // 誰も間に合わないまま止まる（極端に弱いバント）: 野手は当たった瞬間から止まる球の位置へ走っている（issue #2565）。
+        // 処理時刻は野手ごとに max(止まる時刻, 反応＋止まった球までの距離÷走力＋役割の遅れ) で、最も早い野手が拾う
+        // （一番近い野手ではなく一番早い野手）。止まる直前に届く野手（上のレース）と直後に届く野手で時刻が連続する。
         var stop = path.StopPosition;
-        var nk = 0; var nd = double.MaxValue;
+        var nk = 0; var nt = double.MaxValue;
         for (var k = 0; k < candidates.Count; k++)
         {
-            var d = (stop - starts[k]).Length;
-            if (d < nd) { nd = d; nk = k; }
+            var f = candidates[k];
+            var run = (stop - starts[k]).Length / f.Attributes.SprintSpeedMps
+                + f.Attributes.ReactionDelaySeconds + RolePenaltySeconds(f.Position, fieldingCoeff, c);
+            var at = Math.Max(end, run);
+            if (at < nt) { nt = at; nk = k; }
         }
-        var chosen = candidates[nk];
-        var at = end + nd / chosen.Attributes.SprintSpeedMps + RolePenaltySeconds(chosen.Position, fieldingCoeff, c);
-        return (chosen, at, stop);
+        return (candidates[nk], nt, stop);
     }
 
     /// <summary>
@@ -302,8 +305,8 @@ public static class BuntResolver
     /// （一塁送球と内野安打も同じ物理レースの処理点・処理時刻で判定＝「同じ1つのモデル」）。</para>
     ///
     /// 分岐: 空振り(技術/球速/球威で変動) / ファウル(技術で減少) / 小フライ(技術/球速/球威で変動) /
-    /// （成功判定、コース補正込み）本塁封殺 or 三塁封殺 or 一塁封殺 or 内野安打(いずれも時間勝負) or 犠打成功 /
-    /// 失敗=小フライ。
+    /// （成功判定、コース補正込み）本塁封殺 or 三塁封殺 or 二塁封殺（一塁走者を二塁で封殺）or 内野安打(いずれも時間勝負) or 犠打成功 /
+    /// 失敗=転がしそこね（75%はファウル＝<see cref="BaserunningCoefficients.BuntMisrollFoulShare"/>、残りが小フライ）。
     /// </summary>
     public static BuntResult Resolve(
         Player batter, PitcherAttributes pitcher, double pitchStuff, double courseDifficulty, bool safety,
@@ -365,9 +368,8 @@ public static class BuntResolver
         var rolled = RollFielding(batter, side, fielders, fieldingCoeff, c, rng, veloPenalty, stuffPenalty);
         fielding = rolled;
 
-        var infieldHitP = InfieldHitProbability(batter, safety, side, field, rolled, c, fieldingCoeff);
-        // 処理野手の送球1本の逸れ（issue #859）。どの塁へ投げるかは期待値（下の比較）で選び、
-        // 選んだ塁との勝負にだけその本の遅れ（期待値との差＝ゼロ平均）を足す。実際に処理した野手の
+        // 処理野手の送球1本の逸れ（issue #859）。どの塁へ投げるかは下の封殺の候補（前の走者が生きる見込みが
+        // しきい値未満の塁だけ・一塁とは比べない）で決め、選んだ塁との勝負にだけその本の遅れ（期待値との差＝ゼロ平均）を足す。実際に処理した野手の
         // 送球精度（rolled.Situation.ThrowerThrowAccuracy, issue #1092）で引く＝「誰が処理したか特定しない」簡略化の撤去。
         var (scatter, noise) = HomePlayResolver.SampleThrowScatter(rolled.Situation.ThrowerThrowAccuracy, c, rng);
         throwScatter = scatter;

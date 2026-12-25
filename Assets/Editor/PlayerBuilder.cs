@@ -114,7 +114,8 @@ namespace KokoSim.EditorTools
             // 3D の索引（素体・クリップ・装備）は gitignore＝端末ごとに古いことがある。ブラウザ版（WebDemoBuild）と同じく
             // ビルドの直前に焼き直し、装備などが欠けた exe を作らない（issue #1248）。
             var missing = MissingContent(KokoSim.UnityEditorTools.DuelAssetCatalogBaker.Bake(),
-                KokoSim.UnityEditorTools.DuelStadiumBaker.StaleModels());
+                KokoSim.UnityEditorTools.DuelStadiumBaker.StaleModels(),
+                KokoSim.EditorTools.DuelBakeVersionCheck.IsStale(out var bakedVersion) ? bakedVersion : null);
             var problems = Preflight().Concat(StopsBuild(flavor) ? missing : Array.Empty<string>()).ToArray();
             if (problems.Length > 0)
             {
@@ -219,11 +220,12 @@ namespace KokoSim.EditorTools
         internal static bool StopsBuild(Flavor f) => f == Flavor.Release || f == Flavor.Demo;
 
         /// <summary>
-        /// 欠けている素材（issue #2706）。どれも Git 管理外で、欠けていてもビルドは成功し、遊ぶと黙って代わりの表示になる
+        /// 欠けている素材（issue #2706）。<paramref name="staleBakeVersion"/> は選手メッシュの焼きが古いときの焼いた版（古くなければ null・issue #2938）。どれも Git 管理外で、欠けていてもビルドは成功し、遊ぶと黙って代わりの表示になる
         /// （球場は標準の形・装備や動きは消える・音は鳴らない）。
         /// </summary>
         internal static string[] MissingContent(System.Collections.Generic.IReadOnlyList<string> catalog,
-            System.Collections.Generic.IReadOnlyList<string> staleStadiums)
+            System.Collections.Generic.IReadOnlyList<string> staleStadiums,
+            string staleBakeVersion = null)
         {
             var list = new System.Collections.Generic.List<string>();
             if (KokoSim.UnityEditorTools.WebDemoBuild.HasLeftovers())
@@ -232,6 +234,9 @@ namespace KokoSim.EditorTools
                 list.Add($"3D の素材が {catalog.Count} 件欠けています（{Few(catalog)}）。素材リポジトリを取り込んでください（一覧: out/duel-stage/catalog-bake.txt）。");
             if (staleStadiums.Count > 0)
                 list.Add($"球場が {staleStadiums.Count} 件、焼かれていないか古いままです（{Few(staleStadiums)}）。メニュー「KokoSim/Duel/球場メッシュを焼く」を実行してください。");
+            // 選手メッシュの焼きの版が古い（issue #2938）。購入素体が無い環境は上の「素材が欠けています」で既に止まるので二重に出さない
+            if (staleBakeVersion != null && catalog.Count == 0)
+                list.Add($"選手メッシュの焼きが古いです（焼いた版 {staleBakeVersion} ＜ 今の版 {KokoSim.EditorTools.DuelVendorRegionBaker.BakeVersion}）。メニュー「KokoSim/Duel/選手の顔と領域を作り直す」を実行してください。");
             foreach (var (dir, what) in RequiredAudioDirs)
                 if (!AssetDatabase.IsValidFolder(dir)) list.Add($"{what}がありません（{dir}）。素材リポジトリを取り込んでください。");
             return list.ToArray();

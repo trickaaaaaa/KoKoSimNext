@@ -94,9 +94,10 @@ public sealed record EnemyAiCoefficients
     // 2) 盗塁・エンドラン好き
     public double RunAndGunStealFactor { get; init; } = 1.6;
     public double RunAndGunHitAndRunFactor { get; init; } = 1.8;
-    // issue #838 やること#3（2026-11-10実測・確認のみ、変更なし）: SmallBallと同様に確認した。
-    // 実測（強肩捕手×全員50の均一チーム）では企図0件（閾値を一度も越えない）で、損をする盗塁は作っていない。
-    public double RunAndGunStealMinSuccessRelax { get; init; } = 0.06;
+    // 盗塁の損益分岐を緩めない（0＝緩めなし。issue #2987・オーナー決定 2026-12-25）。校風 SmallBall の
+    // SmallBallStealMinSuccessRelax（#2158）と揃える＝損になる盗塁を許さず、癖は頻度（上の1.6倍・エンドラン1.8倍）だけで出す。
+    // 旧0.06は「強肩捕手×全員50で企図0件」（#838）を根拠に残していたが、盗塁が起きていない測定で損をしない裏付けにならなかった。
+    public double RunAndGunStealMinSuccessRelax { get; init; } = 0.0;
     // 3) エース酷使: 継投しきい値（RelievePitchMargin）を引き上げ＝より引っ張る（諸刃＝疲労で被打率上昇）。
     //    旧 AceOveruseHardCapAdd はハードキャップ撤廃（issue #356）に伴い撤去。
     public double AceOveruseRelieveMarginFactor { get; init; } = 1.6;

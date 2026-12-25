@@ -78,14 +78,18 @@ public sealed class CareerTests
         // 毎年転任ではない＝残留して腰を据える年がある（「3年目に花開く」サイクル）。
         Assert.Contains(teacherYears, y => !y.Transferred);
 
-        // 少なくとも1校で複数年連続在任（残留＝転任が同一県で続く。転任時は別県へ飛ぶため県の連続＝在任継続）。
-        var maxTenure = 1; var run = 1;
-        for (var i = 1; i < teacherYears.Count; i++)
+        // 在任年数＝転任（Transferred）で区切った年数。教員の強制転任は同一県内（#1222）なので県の連続は在任の代わりにならない。
+        // 転任で終わった在任（教員のまま転任した年）は、どの学校でも最低在任年数以上続いている。
+        var stints = new System.Collections.Generic.List<int>();
+        var run = 0;
+        foreach (var y in teacherYears)
         {
-            run = teacherYears[i].Prefecture == teacherYears[i - 1].Prefecture ? run + 1 : 1;
-            maxTenure = System.Math.Max(maxTenure, run);
+            run++;
+            if (y.Transferred) { stints.Add(run); run = 0; }
         }
-        Assert.True(maxTenure >= 2, $"教員期に複数年在任が一度も無い（最長 {maxTenure} 年）");
+        Assert.NotEmpty(stints);
+        Assert.All(stints, n => Assert.True(n >= CareerCoeff.MinTenureYears,
+            $"最低在任年数 {CareerCoeff.MinTenureYears} 年に満たない在任がある（{n} 年・全在任 {string.Join(",", stints)}）"));
     }
 
     [Fact]

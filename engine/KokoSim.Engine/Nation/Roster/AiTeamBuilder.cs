@@ -26,8 +26,7 @@ public static class AiTeamBuilder
     };
 
     // ベンチ入り20人制（背番号1〜20）: 先発9（野手8＋エース1）＋控え投手3（二番手=10＋散らした2つ）
-    // ＋控え野手8（残り8番号）＝20。採番規則は AiUniformNumbers（StrengthTeamFactory と共通・design-06 §3.3b）。
-    private const int BenchFielderSlots = AiUniformNumbers.BenchFielderSlots;
+    // ＋控え野手（残りの番号＝20−先発9−控え投手。控え投手が少ない・守備で先発した日は8人より増える）＝20。採番規則は AiUniformNumbers（StrengthTeamFactory と共通・design-06 §3.3b）。
     private const int ReservePitcherSlots = AiUniformNumbers.ReservePitcherSlots;
     /// <summary>マウンド組の上限＝先発投手＋控え投手枠。これを超える投手寄りの選手は野手候補へ戻す
     /// （issue ai-two-way-hitting-pitchers-start-as-fielders。旧実装は5人目以降をベンチ外へ捨てていた）。</summary>
@@ -171,7 +170,7 @@ public static class AiTeamBuilder
         // 確定させた後（下の bullpen）＝欠番を作らないため、ここでは人選だけして Snap は後回しにする。
         // マウンド組は控え投手枠へ回すのでここでは除く。
         var benchFielders = fielders.Where(p => !usedIds.Contains(p.Id))
-            .OrderByDescending(FielderScore).ThenBy(p => p.Id).Take(BenchFielderSlots).ToList();
+            .OrderByDescending(FielderScore).ThenBy(p => p.Id).ToList();   // 人数は下の benchNumbers が決める（#2607）
 
         // エース（最良投手）＝背番号は常に AceUniformNumber（1）。控え投手は上位から順に 10 →散らした2つ。
         // <b>番号は詰める</b>＝二番手が守備で先発した日はその下の投手が10を着ける（20人登録で10番が
@@ -217,9 +216,12 @@ public static class AiTeamBuilder
             if (!takenNumbers.Contains(n)) benchNumbers.Add(n);
         for (var i = 0; i < benchFielders.Count && i < benchNumbers.Count; i++)
         {
-            var snapped = Snap(benchFielders[i], benchNumbers[i]);
-            if (snapped.Position == FieldPosition.Pitcher)
-                snapped = snapped with { Position = Season.AptitudeRoller.BestFieldPosition(benchFielders[i].Aptitudes) };
+            // 守備位置は保存しない（#1992）ので、ロード後は値が不定（中堅）になる＝いつも適性から置く（#2959）。
+            // 生成時の値も同じ式で決まり、適性は途中で変わらないのでロードの前後で一致する。
+            var snapped = Snap(benchFielders[i], benchNumbers[i]) with
+            {
+                Position = Season.AptitudeRoller.BestFieldPosition(benchFielders[i].Aptitudes),
+            };
             bench.Add(snapped);
         }
 
@@ -322,7 +324,6 @@ public static class AiTeamBuilder
         return Core.AssignmentSolver.MaxWeight(w);
     }
 
-    /// <summary>投手の起用序列スコア（球速レベル＋制球＋キレ＋スタミナレベル）。</summary>
     /// <summary>
     /// 投手の起用序列スコア＝4能力の合計から<b>型の上乗せの合計を差し引いた</b>地力（issue #908）。
     /// 上乗せは試合の失点が型によらず揃うよう校正してあり合計は揃っていないので、素の合計で並べると

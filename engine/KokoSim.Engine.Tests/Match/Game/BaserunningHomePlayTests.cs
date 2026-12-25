@@ -224,10 +224,12 @@ public sealed class BaserunningHomePlayTests
     }
 
     [Fact]
-    public void WildThrow_OnGroundBallForceAtHome_PushesTrailingRunnerExtraBase()
+    public void WildThrow_OnGroundBallForceAtHome_NearlyNeverEndsInHomeOut_AndSecondRunnerReachesThird()
     {
         // 内野前進×本塁封殺（ゴロ, design-12 G1）でも同じ悪送球連鎖が効く。二塁走者が同時に居れば
         // 悪送球1本で三塁まで押し上がる（design-14型の連鎖のバックホームへの拡張）。
+        // 注: 本塁へ投げた時点で二塁走者は必ず三塁へ進む（BaserunningModel）ので、押し上げ自体は悪送球の有無を見分けない。
+        // ここで見るのは「逸れ幅が極端なら本塁憤死がほぼ消える」ことと、その連鎖で2→3の移動が出ること。
         var coeff = C with { RelayThrowErrorBaseProb = 1.0, WildThrowScatterSigmaM = 500.0 }; // 回収が絶対に間に合わない極端値
         var runner = new Player { Speed = 85, Baserunning = 80 }; // 積極的に本塁を狙う快足走者
         var rng = new Xoshiro256Random(5);

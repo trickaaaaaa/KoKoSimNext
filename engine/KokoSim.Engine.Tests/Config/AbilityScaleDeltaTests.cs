@@ -7,10 +7,10 @@ namespace KokoSim.Engine.Tests.Config;
 /// <summary>
 /// 表示能力の物差しの下げ幅 <see cref="AbilityEffectCoefficients.Delta"/>（issue #1080・PR-A）の配管を固定する。
 ///
-/// <para>PR-A は配線のみ（既定 Delta=0・生成側はまだ表示Lvを下げていない）なので、ここで固定するのは2つ:
+/// <para>PR-A は配線のみだった（当時の既定は Delta=0）が、既定は今 7。ここで固定するのは2つ:
 /// (1) Delta=0 は現状と1ビット一致（配線しても何も動かない）。
-/// (2) <b>漏れ検出</b>: 表示Lvを −Delta した上で Delta 付きの係数を通した結果は、−Delta も Delta も無しで
-/// 素の Lv を通した結果と一致する（＝入口を通らず生の Lv を読む場所があれば、ここのどちらかの等式が崩れて赤くなる）。
+/// (2) 入口の等式: 表示Lvを −Delta した上で Delta 付きの係数を通した結果は、−Delta も Delta も無しで
+/// 素の Lv を通した結果と一致する（4入口の配管の確認。入口を通らず生の Lv を読む場所を見つける漏れ検出は <c>AbilityScaleLeakTests</c> の役目）。
 /// 物理層の4入口（<see cref="Player.ToBatter(AbilityEffectCoefficients)"/>／<see cref="Player.ToFielder(AbilityEffectCoefficients)"/>／
 /// <see cref="AbilityEffectCoefficients.Pitcher(PitcherAttributes)"/>／<see cref="AbilityEffectCoefficients.Pitching(int)"/> 等の
 /// <see cref="AbilityEffectCoefficients.Scale"/> 系ヘルパ）だけを対象にする（design-21・PR-A の範囲）。</para>

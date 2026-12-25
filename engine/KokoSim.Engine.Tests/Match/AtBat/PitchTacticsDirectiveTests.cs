@@ -1,3 +1,4 @@
+using System;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
@@ -75,19 +76,35 @@ public sealed class PitchTacticsDirectiveTests
         var batter = BatterAttributes.LeagueAverage;
         var pitcher = PitcherAttributes.LeagueAverage;
 
-        for (ulong seed = 1; seed <= 30; seed++)
+        double sumBase1 = 0, sumOver1 = 0, sumBase2 = 0, sumOver2 = 0;
+        var n2 = 0;
+        for (ulong seed = 1; seed <= 300; seed++)
         {
             var baseline = AtBatSession.Begin(batter, pitcher, ctx);
-            baseline.ThrowNextPitch(new Xoshiro256Random(seed));
-            var baselineVelocity = baseline.PitchLog[0].VelocityKmh;
-
+            var rngB = new Xoshiro256Random(seed);
+            baseline.ThrowNextPitch(rngB);
             var overridden = AtBatSession.Begin(batter, pitcher, ctx);
-            overridden.ThrowNextPitch(new Xoshiro256Random(seed), gearOverride: PitcherGear.Push);
-            var overriddenVelocity = overridden.PitchLog[0].VelocityKmh;
+            var rngO = new Xoshiro256Random(seed);
+            overridden.ThrowNextPitch(rngO, gearOverride: PitcherGear.Push);
+            var v1b = baseline.PitchLog[0].VelocityKmh;
+            var v1o = overridden.PitchLog[0].VelocityKmh;
+            Assert.True(v1o >= v1b, $"seed{seed}: Push指示の球速({v1o})がベースライン({v1b})を下回る");
+            sumBase1 += v1b; sumOver1 += v1o;
 
-            Assert.True(overriddenVelocity > baselineVelocity,
-                $"seed{seed}: Push指示の球速({overriddenVelocity})がベースライン({baselineVelocity})を上回らない");
+            // 2球目は両方とも無指示。ギアが次の球に残っていれば、指示ありの側だけ速いままになる。
+            if (baseline.IsComplete || overridden.IsComplete) continue;
+            baseline.ThrowNextPitch(rngB);
+            overridden.ThrowNextPitch(rngO);
+            sumBase2 += baseline.PitchLog[1].VelocityKmh;
+            sumOver2 += overridden.PitchLog[1].VelocityKmh;
+            n2++;
         }
+
+        Assert.True(n2 > 100, $"2球目まで進んだ打席が少なすぎる（{n2}）");
+        var effect1 = (sumOver1 - sumBase1) / 300;
+        var leak2 = (sumOver2 - sumBase2) / n2;
+        Assert.True(effect1 > 0.5, $"Push の効きが小さすぎて漏れを見分けられない（{effect1:F2}km/h）");
+        Assert.True(Math.Abs(leak2) < effect1 * 0.2, $"2球目にギアの指示が残っている（1球目 +{effect1:F2}km/h・2球目 {leak2:+0.00;-0.00}km/h）");
     }
 
     [Fact]
@@ -109,17 +126,32 @@ public sealed class PitchTacticsDirectiveTests
         };
         var forceBreaking = new PitchDirective(StraightShareDelta: -0.9, AimXOffsetM: 0, AimYOffsetM: 0, AimSigmaFactor: 1.0);
 
-        var straightCount = 0;
-        var breakingCount = 0;
-        for (ulong seed = 1; seed <= 100; seed++)
+        int Straight1 = 0, Straight2 = 0, Plain2 = 0, n2 = 0;
+        const int Trials = 400;
+        for (ulong seed = 1; seed <= Trials; seed++)
         {
             var session = AtBatSession.Begin(batter, pitcher, ctx);
-            session.ThrowNextPitch(new Xoshiro256Random(seed), pitchOverride: forceBreaking);
-            if (session.PitchLog[0].PitchType == PitchType.Fastball) straightCount++;
-            else breakingCount++;
+            var rng = new Xoshiro256Random(seed);
+            session.ThrowNextPitch(rng, pitchOverride: forceBreaking);
+            if (session.PitchLog[0].PitchType == PitchType.Fastball) Straight1++;
+
+            // 2球目は指示なし。同じ乱数の流れで「1球目も指示なし」の打席と比べる。
+            var plain = AtBatSession.Begin(batter, pitcher, ctx);
+            var rngPlain = new Xoshiro256Random(seed);
+            plain.ThrowNextPitch(rngPlain);
+            if (session.IsComplete || plain.IsComplete) continue;
+            session.ThrowNextPitch(rng);
+            plain.ThrowNextPitch(rngPlain);
+            n2++;
+            if (session.PitchLog[1].PitchType == PitchType.Fastball) Straight2++;
+            if (plain.PitchLog[1].PitchType == PitchType.Fastball) Plain2++;
         }
 
-        Assert.True(breakingCount > straightCount,
-            $"変化球中心の1球指示なのに直球が多い（straight={straightCount}, breaking={breakingCount}）");
+        // 指示した1球目は変化球が多い（直球が半分を割る）。
+        Assert.True(Straight1 < Trials / 2, $"変化球中心の1球指示なのに直球が多い（straight={Straight1}/{Trials}）");
+        // 指示していない2球目は、指示なしの打席と直球の割合が揃う（指示が次の球へ残っていない）。
+        Assert.True(n2 > 100, $"2球目まで進んだ打席が少なすぎる（{n2}）");
+        Assert.True(Math.Abs(Straight2 - Plain2) / (double)n2 < 0.1,
+            $"2球目に配球の指示が残っている（指示あり直球={Straight2}/{n2}・指示なし直球={Plain2}/{n2}）");
     }
 }

@@ -97,8 +97,9 @@ namespace KokoSim.Unity.Match
 
         /// <summary>この試合の進行体・自校の攻守・両校の表示名と校IDを差し替える（試合ごとに呼ぶ）。</summary>
         public void SetMatch(MatchProgression prog, bool managerIsAway, string awayName, string homeName,
-            int awaySchoolId, int homeSchoolId)
+            int awaySchoolId, int homeSchoolId, System.Func<bool?> shownOffenseIsTop = null)
         {
+            _shownOffenseIsTop = shownOffenseIsTop;
             _prog = prog;
             _managerIsAway = managerIsAway;
             _awayName = awayName ?? "";
@@ -127,6 +128,7 @@ namespace KokoSim.Unity.Match
         // ── いま一覧に出している校 ──────────────────────────────
 
         // engine の観測 seam は「先攻(away)か」で引くので、自校の攻守から相手を出す。
+        private System.Func<bool?> _shownOffenseIsTop;   // 画面の半回（issue #2926。交代パネルと同じ）
         private bool TeamIsAway => _ownTeam ? _managerIsAway : !_managerIsAway;
         private int SchoolId => TeamIsAway ? _awaySchoolId : _homeSchoolId;
         private string SchoolName => TeamIsAway ? _awayName : _homeName;
@@ -158,7 +160,7 @@ namespace KokoSim.Unity.Match
             }
             if (_school != null) _school.text = SchoolName;
 
-            _rows = MatchScoutView.Roster(_prog.SubstitutionOptions(TeamIsAway));
+            _rows = MatchScoutView.Roster(_prog.SubstitutionOptions(TeamIsAway, _shownOffenseIsTop?.Invoke()));
             if (_shown >= _rows.Count) _shown = -1;
             RenderList();
             RenderDetail();

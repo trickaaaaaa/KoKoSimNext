@@ -929,7 +929,6 @@ public sealed class MetricTests
         Assert.Equal(2, calc.EvaluateAll(MetricSubject.Batter, new AnalyticsQuery(Batter), team).First(v => v.MetricId == "A12").Rank);
     }
 
-    /// <summary>選手側に良い向きは、投手側では逆になる。</summary>
     /// <summary>能力で決まる分が0.10未満の指標と LOB% は順位を出さない。基準の分位も持たない（LOB% は持つ）。issue #1911。</summary>
     [Theory]
     [InlineData("A16")]
@@ -975,6 +974,7 @@ public sealed class MetricTests
         });
     }
 
+    /// <summary>選手側に良い向きは、投手側では逆になる。</summary>
     [Fact]
     public void Baseline_IsMirroredForPitchers()
     {

@@ -224,6 +224,22 @@ public static class RosterTeamBuilder
             throw new ArgumentException(
                 "ベンチ外（背番号なし）の選手は出場登録できません: " + string.Join("、", benchOut), nameof(spec));
 
+        // 同じ選手が2枠に居ない（#2922）。例外は投手兼DH（DhSlot の打順枠と先発投手が同一人物）だけ。
+        var distinct = new HashSet<DevelopingPlayer>();
+        foreach (var s in spec.BattingOrder)
+            if (!distinct.Add(s.Player))
+                throw new ArgumentException("同じ選手が複数の打順枠に入っています: " + s.Player.Name, nameof(spec));
+        foreach (var r in spec.Reserves ?? Array.Empty<DevelopingPlayer>())
+            if (!distinct.Add(r))
+                throw new ArgumentException("同じ選手が打順と控えの両方に入っています: " + r.Name, nameof(spec));
+        if (spec.StartingPitcher != null && !distinct.Add(spec.StartingPitcher))
+        {
+            var isTwoWay = spec.UsesDh && spec.DhSlot >= 0
+                && ReferenceEquals(spec.BattingOrder[spec.DhSlot].Player, spec.StartingPitcher);
+            if (!isTwoWay)
+                throw new ArgumentException("先発投手が打順にも入っています（投手兼DH以外）: " + spec.StartingPitcher.Name, nameof(spec));
+        }
+
         // 主将（設計書09 §8）: 参照選手から1名を探し、同一 Player 参照を Team.Captain へ差す。
         var captainDp = referenced.FirstOrDefault(p => p.IsCaptain);
         Player? captainPlayer = null;
@@ -279,7 +295,6 @@ public static class RosterTeamBuilder
 
         // 控えは1本の名簿（issue #381）。守備位置は「投手として置くか否か」を能力から導出して付ける
         // （#366: 属性ではなく配置。継投の既定指名・当日の出来のサンプリングがこの配置を見る）。
-        var bullpen = new List<Player>();
         var bench = new List<Player>();
         foreach (var dp in spec.Reserves ?? Array.Empty<DevelopingPlayer>())
         {
@@ -299,7 +314,7 @@ public static class RosterTeamBuilder
             PitcherSlot = spec.PitcherSlot,
             DhSlot = spec.DhSlot,
             StartingPitcher = startingPitcher,
-            Reserves = TeamReserves.Merge(bullpen, bench),
+            Reserves = TeamReserves.Merge(Array.Empty<Player>(), bench),
             Tactics = spec.Tactics,
             Captain = captainPlayer,
         };

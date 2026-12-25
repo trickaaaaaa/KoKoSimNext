@@ -198,7 +198,30 @@ public sealed class TournamentNewspaperTests
         var without = Run(hooked: false);
 
         Assert.Equal(without.Champion, with.Champion);
-        Assert.NotEmpty(with.Reports);
+        // 8校のトーナメント＝7試合（引き分け再試合は同じカードの決着として1試合に数える）。
+        Assert.Equal(7, with.Reports.Count);
         Assert.All(with.Reports, r => Assert.NotEqual(r.Away.Id, r.Home.Id));
+    }
+
+    [Fact]
+    public void RestoredRunner_DoesNotBufferBackgroundGames_ForALateHook()
+    {
+        // 復元した進行体は、新聞用の1回戦バッファを溜めない。観測口なしで裏試合を進めたあとに口を付けても、
+        // 済んだ試合がまとめて流れてこない（#3019）。
+        var schools = Enumerable.Range(0, 8)
+            .Select(i => S(100 + i, $"架空{i}", 40 + (i * 37) % 45)).ToList();
+        BackgroundMatchResolver Bg() => new(new NationRosters(new AiRosterDeps()), new GameContext(), yearIndex: 1);
+        var original = new TournamentRunner(schools, schools[0], new NationCoefficients(), new Xoshiro256Random(42),
+            new TournamentSchedule(), "テスト大会", playerResolver: null, backgroundResolver: Bg());
+
+        var restored = TournamentRunner.FromSaved(original.CaptureState(), schools, schools[0],
+            new NationCoefficients(), new TournamentSchedule(), backgroundResolver: Bg());
+        while (!restored.Finished) restored.PlayNextPlayerMatch();
+        restored.DrainBracketResolution();
+
+        var reports = new List<BackgroundGameReport>();
+        restored.OnBackgroundGame = reports.Add;
+
+        Assert.Empty(reports);
     }
 }

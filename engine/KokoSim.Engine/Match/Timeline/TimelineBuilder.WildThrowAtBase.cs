@@ -174,6 +174,9 @@ public static partial class TimelineBuilder
             {
                 var m = moves[i];
                 if (m.Role != thrower || m.T1 <= throwSeg.T0 - 0.3 || m.T0 >= freeAt) continue;
+                // 送球より前に始まり、投げ始めまでに終わるレッグ（捕りに行く動き）はずらさない。戻し送球の投げ始めは捕球の
+                // 0.30秒後で、上の境目が捕球の時刻とちょうど重なり丸めで外れると、捕りに走る動きが送球の後ろへずれる（#2999）。
+                if (m.T0 < throwSeg.T0 && m.T1 <= throwSeg.T0) continue;
                 var shift = freeAt - m.T0;
                 moves[i] = m with { T0 = m.T0 + shift, T1 = m.T1 + shift };
             }

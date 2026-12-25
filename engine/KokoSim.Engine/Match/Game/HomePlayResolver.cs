@@ -236,13 +236,6 @@ public static class HomePlayResolver
         => RelayThrowSeconds(distanceM, throwSpeedMps, c) < DirectThrowSeconds(distanceM, throwSpeedMps, c);
 
     /// <summary>
-    /// 処理点→送球先ベースの送球経路と時刻を解く（中継しきい値・カットマン位置・肩・握り替えを一括）。
-    /// <see cref="DefenseTimeSeconds"/> の算式そのもの（切り出しただけで数値は不変）。
-    /// <paramref name="transferSecondsOverride"/>＝処理野手の捕球→送球（握り替え）秒の差し替え（Issue #318）。
-    /// **null なら現行 <see cref="BaserunningCoefficients.OutfieldTransferSeconds"/> と完全恒等**（既存呼び出しは
-    /// 引数を足さずビット一致を保つ）。一塁を取ってから三塁へ転送する経路だけ AdvanceRelayTransferSeconds を渡す。
-    /// </summary>
-    /// <summary>
     /// 塁へ投げた送球の精度（issue #2360）。中継する経路なら中継に入った野手（<see cref="HomePlaySituation.RelayThrowAccuracy"/>）、
     /// 直接返球なら処理した野手。逸れ・悪送球・時間のぶれはこの精度で引く（失策を付ける野手と同じ）。純計算。
     /// </summary>
@@ -253,6 +246,13 @@ public static class HomePlayResolver
         return NeedsRelay(Math.Sqrt(dx * dx + dz * dz), s.OutfielderThrowSpeedMps, c) ? s.RelayThrowAccuracy : s.ThrowerThrowAccuracy;
     }
 
+    /// <summary>
+    /// 処理点→送球先ベースの送球経路と時刻を解く（中継しきい値・カットマン位置・肩・握り替えを一括）。
+    /// <see cref="DefenseTimeSeconds"/> の算式そのもの（切り出しただけで数値は不変）。
+    /// <paramref name="transferSecondsOverride"/>＝処理野手の捕球→送球（握り替え）秒の差し替え（Issue #318）。
+    /// **null なら現行 <see cref="BaserunningCoefficients.OutfieldTransferSeconds"/> と完全恒等**（既存呼び出しは
+    /// 引数を足さずビット一致を保つ）。一塁を取ってから三塁へ転送する経路だけ AdvanceRelayTransferSeconds を渡す。
+    /// </summary>
     public static ThrowPath ResolveThrowPath(HomePlaySituation s, Vector3D targetPoint, BaserunningCoefficients c,
         double? transferSecondsOverride = null)
     {

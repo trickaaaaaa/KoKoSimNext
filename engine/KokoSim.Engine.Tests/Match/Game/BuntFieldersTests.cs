@@ -40,6 +40,9 @@ public sealed class BuntFieldersTests
         // 定位置のまま（読まれていないバント）は、一塁手・三塁手が走れる距離では届かず投手と捕手が処理する（issue #2388 のオーナー決定）。
         Assert.True(Share(FieldPosition.Pitcher) < 0.80, $"投手が処理しすぎ: {Share(FieldPosition.Pitcher):P0}");
         Assert.True(Share(FieldPosition.Catcher) <= 0.35, $"捕手が処理しすぎ: {Share(FieldPosition.Catcher):P0}");
+        // 投手と捕手の合計が大半を占める（一塁手・三塁手が半分処理しても通る、という緩さを塞ぐ）。
+        var battery = Share(FieldPosition.Pitcher) + Share(FieldPosition.Catcher);
+        Assert.True(battery >= 0.85, $"投手＋捕手の処理が少ない: {battery:P0}");
     }
 
     [Fact]

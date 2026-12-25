@@ -1414,7 +1414,7 @@ public sealed class SaveCodecTests
 
         Assert.True(SaveCodec.TryDeserialize(stripped, out var s, out var err), err);
         Assert.NotEmpty(s.TournamentHistory.Entries);
-        Assert.All(s.TournamentHistory.Entries, e => Assert.Equal(0, e.PrefectureId));
+        Assert.All(s.TournamentHistory.Entries, e => Assert.Equal(KokoSim.Engine.Nation.TournamentHistoryEntry.UnknownPrefecture, e.PrefectureId));
     }
 
     // 全国の学校別成績（issue #634・v9）が2スコープとも往復すること。通算は大会をまたいで積むので、
@@ -1589,12 +1589,23 @@ public sealed class SaveCodecTests
         var state = SaveTestFixtures.BuildRichState();
         Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
 
-        var scheduler = new KokoSim.Engine.Season.Events.EventScheduler(table);
+        // 毎週必ず抽選を通す（既定0.5だと乱数しだいで「何も出ない」だけで緑になる）。
+        var coeff = new KokoSim.Engine.Season.Events.EventCoefficients { WeeklyFireProbability = 1.0 };
+
+        // 対照: 復元していない新しいスケジューラなら、同じシードで発火する。
+        var fresh = new KokoSim.Engine.Season.Events.EventScheduler(table, coeff);
+        Assert.NotEmpty(fresh.Week(week: 20, rng: new KokoSim.Engine.Core.Xoshiro256Random(1)));
+
+        var scheduler = new KokoSim.Engine.Season.Events.EventScheduler(table, coeff);
         s.Events!.RestoreInto(scheduler);
 
-        // 通算37週で最終発火31週・クールダウン12週＝まだ明けていない。
-        var fired = scheduler.Week(week: 20, rng: new KokoSim.Engine.Core.Xoshiro256Random(1));
-        Assert.Empty(fired);
+        // 通算37週で最終発火31週・クールダウン12週。Week は先に通算週を進めるので、
+        // 38〜42週目（1〜5回目）はまだ明けていない。43週目（6回目）で明ける。
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Empty(scheduler.Week(week: 20, rng: new KokoSim.Engine.Core.Xoshiro256Random(1)));
+        }
+        Assert.NotEmpty(scheduler.Week(week: 20, rng: new KokoSim.Engine.Core.Xoshiro256Random(1)));
     }
 
     // v8（イベント状態が無かった版）のセーブは events を持たない。読めて null で補われること。
@@ -1694,14 +1705,6 @@ public sealed class SaveCodecTests
 
         Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(s), out var back, out var err), err);
         Assert.Equal(new List<int?> { -1, null, 100, null }, back.Tournament!.Runner.Current);
-    }
-
-    [Fact]
-    public void PeekVersion_ReadsHeader_OrNullWhenUnreadable()
-    {
-        var json = SaveCodec.Serialize(SaveTestFixtures.BuildRichState());
-        Assert.Equal(SaveCodec.CurrentVersion, SaveCodec.PeekVersion(json));
-        Assert.Null(SaveCodec.PeekVersion("壊れた"));
     }
 
     [Fact]

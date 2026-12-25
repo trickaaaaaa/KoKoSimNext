@@ -16,14 +16,6 @@ namespace KokoSim.Engine.Nation.Roster;
 /// </summary>
 public static class AiRosterFactory
 {
-    // 守備8位置（各コホートに1人ずつ＝2学年でベンチ20のポジション網羅を保証）。
-    private static readonly FieldPosition[] FieldSlots =
-    {
-        FieldPosition.Catcher, FieldPosition.FirstBase, FieldPosition.SecondBase,
-        FieldPosition.ThirdBase, FieldPosition.Shortstop, FieldPosition.LeftField,
-        FieldPosition.CenterField, FieldPosition.RightField,
-    };
-
     /// <summary>
     /// (校ID, 入学年度) から新入生コホートの生成シードを導く（決定論・不変条件#2）。ForSchool とは別ソルト。
     /// <paramref name="seedMix"/> はゲームの母種（issue #1228）。0＝母種なし＝従来と1ビットも違わない列
@@ -111,7 +103,7 @@ public static class AiRosterFactory
                         styleOffset: starPitchers.Contains(i) ? aceStyle : otherPitcherStyle)
                     with { Grade = 1 }
                 : StrengthTeamFactory.PositionPlayer(
-                        BestFieldPosition(aptitudes), center, rng, deps.Personality, salt++, name, mental, rc,
+                        AptitudeRoller.BestFieldPosition(aptitudes), center, rng, deps.Personality, salt++, name, mental, rc,
                         battingLift: starHitters.Contains(i) ? lift : 0.0, styleOffset: fielderStyle)
                     with { Grade = 1 };
 
@@ -221,25 +213,6 @@ public static class AiRosterFactory
     }
 
     /// <summary>
-    /// 適性が最も高い守備位置（投手を除く8つ）。生成時の <see cref="Player.Position"/> の置き場所と
-    /// 怪物の系統判定に使う。<see cref="Player.Position"/> は配置なので <see cref="AiTeamBuilder"/> が
-    /// 選抜時に上書きする＝ここで置くのは「まだ選抜を通っていない状態の見た目」でしかない。
-    /// </summary>
-    internal static FieldPosition BestFieldPosition(IReadOnlyList<int> aptitudes)
-    {
-        var best = FieldPosition.CenterField;
-        var bestValue = int.MinValue;
-        foreach (var pos in AptitudeRoller.AllPositions)
-        {
-            if (pos == FieldPosition.Pitcher) continue;
-            if (aptitudes[(int)pos] <= bestValue) continue;
-            bestValue = aptitudes[(int)pos];
-            best = pos;
-        }
-        return best;
-    }
-
-    /// <summary>
     /// 打者の型のオフセットを、生成直後のスナップショットへ1回だけ適用する（issue #1066）。
     /// オフセットは学校の強さで決まる尖り方の強さ（<see cref="BatterArchetypes.IntensityForStrength"/>）を
     /// 掛けてから適用する＝弱い学校はほぼバランス型・強豪校ほど長所短所が尖る。尖り方は毎年の成長
@@ -273,7 +246,6 @@ public static class AiRosterFactory
         };
     }
 
-    /// <summary>新入生の能力中心（未熟スタート＝Strength − FreshmanGap ＋ 名声上振れ）。</summary>
     /// <summary>
     /// 入学時の能力中心。<b>実ゲームのAI校はこちらが本線</b>（永続ロスター #80 は
     /// <see cref="StrengthTeamFactory.Create"/> を通らず <see cref="StrengthTeamFactory.Pitcher"/> /
@@ -298,16 +270,8 @@ public static class AiRosterFactory
     {
         bool LeansPitcher(AiPlayer p) => PitcherRoleResolver.LeansPitcher(ScoutedTeamProfile.ToDeveloping(p.Snapshot), rc);
 
-        bool Match(AiPlayer p) => type switch
-        {
-            PhenomType.Ace or PhenomType.Finesse => LeansPitcher(p),
-            PhenomType.StrongArm => !LeansPitcher(p) && BestFieldPosition(p.Aptitudes)
-                is FieldPosition.Catcher or FieldPosition.LeftField
-                or FieldPosition.CenterField or FieldPosition.RightField,
-            PhenomType.Slugger or PhenomType.Speedster => !LeansPitcher(p),
-            PhenomType.AllRound => true,
-            _ => false,
-        };
+        bool Match(AiPlayer p)
+            => PhenomPackages.Fits(type, LeansPitcher(p), AptitudeRoller.BestFieldPosition(p.Aptitudes));
         var candidates = new List<int>();
         for (var i = 0; i < players.Count; i++)
             if (Match(players[i])) candidates.Add(i);

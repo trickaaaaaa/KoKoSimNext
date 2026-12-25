@@ -110,7 +110,8 @@ public sealed class CatchErrorHomeThrowPictureTests
         Assert.NotEmpty(chase);
         var leg = chase[0];
         Assert.True(leg.T1 >= leg.T0);
-        Assert.True(leg.T0 >= play.FieldedAtSeconds!.Value - 1e-9, "弾く前に追いかけ始めている");
+        // 区間の時刻は打球の接触が0（FieldedAtSeconds は投球開始が0）＝Contact を足して同じ時計で比べる。
+        Assert.True(leg.T0 >= play.FieldedAtSeconds!.Value + Contact - 1e-9, "弾く前に追いかけ始めている");
         Assert.Equal(play.CatchErrorReadyAtSeconds!.Value + Contact, leg.T1, 6);
     }
 }

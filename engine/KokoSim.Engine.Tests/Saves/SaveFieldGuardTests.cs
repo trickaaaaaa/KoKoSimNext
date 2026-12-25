@@ -219,7 +219,7 @@ public sealed class SaveFieldGuardTests
     /// <summary>入れ子の中で、保存しないと決めた項目（場所の正規表現 → 理由）。</summary>
     private static readonly Dictionary<string, string> StateNotSaved = new()
     {
-        [@"^NationRosters\[\d+\]\._players\[\d+\]\.Snapshot\.Position:"] = "全国の選手の守備位置は、選手を選ぶたびに決め直す（issue #1992 で書くのをやめた）",
+        [@"^NationRosters\[\d+\]\._players\[\d+\]\.Snapshot\.Position:"] = "全国の選手の守備位置は、AiTeamBuilder が選ぶたびに置き直す（先発・マウンド組は配置、控え野手は適性から。issue #1992・#2959）",
         [@"^NationRosters\[\d+\]\._players\[\d+\]\.Snapshot\.StyleOffset\."] = "校風の偏りは能力に反映済み。残してあるのはデバッグとテストのため",
     };
 

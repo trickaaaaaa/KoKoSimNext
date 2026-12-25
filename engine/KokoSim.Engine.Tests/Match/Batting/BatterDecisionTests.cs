@@ -103,11 +103,11 @@ public sealed class BatterDecisionTests
     [Fact]
     public void SwingProbability_EdgeProximityDefault_IsIdentity()
     {
-        // 既定 0.0（＝中心）は従来と1ビットも変わらない（引数を渡さない既存テスト・呼び出しの互換保証）。
+        // 既定 0.0（＝中心）は、縁の減衰を0にした係数束で縁（1.0）を渡したときと同じ（issue #2684）。
         var withoutArg = BatterDecision.SwingProbability(true, 0.0, 0.3, Batter, Coeff);
-        var explicitZero = BatterDecision.SwingProbability(true, 0.0, 0.3, Batter, Coeff, zoneEdgeProximity: 0.0);
+        var noPenalty = BatterDecision.SwingProbability(true, 0.0, 0.3, Batter, Coeff with { ZoneEdgeSwingPenalty = 0.0 }, zoneEdgeProximity: 1.0);
 
-        Assert.Equal(withoutArg, explicitZero, 9);
+        Assert.Equal(withoutArg, noPenalty, 9);
     }
 
     [Fact]
@@ -298,12 +298,12 @@ public sealed class BatterDecisionTests
     [Fact]
     public void SwingProbability_RelativeBreakMagnitudeDefault_IsIdentity()
     {
-        // 既定0.0は従来と1ビットも変わらない（引数を渡さない既存テスト・呼び出しの互換保証）。
+        // 既定0.0は、変化量の効きを0にした係数束で大きな変化量を渡したときと同じ（issue #2684）。
         var withoutArg = BatterDecision.SwingProbability(true, 0.0, 0.0, Batter, Coeff, strikes: 2, zoneEdgeProximity: 0.0);
-        var explicitZero = BatterDecision.SwingProbability(
-            true, 0.0, 0.0, Batter, Coeff, strikes: 2, zoneEdgeProximity: 0.0, relativeBreakMagnitudeM: 0.0);
+        var noEffect = BatterDecision.SwingProbability(
+            true, 0.0, 0.0, Batter, Coeff with { TwoStrikeMiddleBreakSlope = 0.0 }, strikes: 2, zoneEdgeProximity: 0.0, relativeBreakMagnitudeM: 0.5);
 
-        Assert.Equal(withoutArg, explicitZero, 9);
+        Assert.Equal(withoutArg, noEffect, 9);
     }
 
     [Fact]

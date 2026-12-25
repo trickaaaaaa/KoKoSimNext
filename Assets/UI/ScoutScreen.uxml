@@ -37,7 +37,6 @@
           <ui:VisualElement class="sc-topband__spacer" />
           <ui:Label name="sc-milestone" class="sc-topband__item sc-topband__item--muted" text="" />
           <ui:Button name="sc-contract" class="tp-cta sc-contract" text="スカウトと契約する" />
-          <ui:Button name="sc-to-management" class="tool-btn" text="経営で変更" />
         </ui:VisualElement>
 
         <ui:VisualElement class="sc-split">

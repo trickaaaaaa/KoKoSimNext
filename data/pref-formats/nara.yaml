@@ -10,10 +10,6 @@ stages:
   - name: 県大会
     type: knockout
     third_place_match: true   # 決勝の2校は近畿大会へ直接。3位決定戦の勝者は近畿の出場校決定戦の候補（2026年〜。2025年までは直接進出）
-# 使用球場（設計書13-stadiums §2-2）: 準決勝・決勝=橿原公苑、序盤=市営級プールから抽選
-stadiums:
-  final: nara_final
-  early: [municipal_small_01, municipal_small_02]
 notes:
   - 2025近畿大会開催県
   - 連合チームあり

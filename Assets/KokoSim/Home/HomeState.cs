@@ -437,8 +437,7 @@ namespace KokoSim.Unity.Home
             var rng = _rng.Fork(WeeklyStream(GrowthStream));
             var week = KokoSim.Unity.Shell.GameClock.Week;
             var notices = GrowthEventModel.Week(
-                Roster, rng, _growth, p => KokoSim.Unity.Shell.TrainingWeek.TrainedFields(p, week, _trainableAtPractice.Contains(p)),
-                p => KokoSim.Unity.Shell.TrainingWeek.RestShare(p, week));
+                Roster, rng, _growth, p => KokoSim.Unity.Shell.TrainingWeek.TrainedFields(p, week, _trainableAtPractice.Contains(p)));
             if (notices.Count == 0) return;
 
             var items = new List<FeedItem>();

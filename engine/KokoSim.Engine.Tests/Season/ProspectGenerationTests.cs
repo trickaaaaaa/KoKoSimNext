@@ -385,9 +385,11 @@ public sealed class ProspectGenerationTests
     public void ConditionValue_DoesNotPerturb_ExistingAbilityRollSequence()
     {
         // 初期調子は独立Forkストリームで抽選する＝既存の能力・氏名ロール列は1ビットも変わらない（不変条件#2）。
+        // 調子の抽選にだけ効く係数（WeeklySigma）を変えた2本を比べる＝調子は動き、ほかは一致する。
         var a = ProspectGenerator.Intake(1, C, new Xoshiro256Random(7));
-        var b = ProspectGenerator.Intake(1, C, new Xoshiro256Random(7));
+        var b = ProspectGenerator.Intake(1, C, new Xoshiro256Random(7), form: new FormCoefficients { WeeklySigma = 0.9 });
         Assert.Equal(a.Count, b.Count);
+        Assert.Contains(Enumerable.Range(0, a.Count), i => a[i].ConditionValue != b[i].ConditionValue);
         for (var i = 0; i < a.Count; i++)
         {
             Assert.Equal(a[i].Name, b[i].Name);
@@ -457,32 +459,6 @@ public sealed class ProspectGenerationTests
         Assert.Equal(a.Count, b.Count);
         for (var i = 0; i < a.Count; i++)
             Assert.Equal(a[i].Level(AbilityKind.Stuff), b[i].Level(AbilityKind.Stuff));
-    }
-
-    [Fact]
-    public void Stuff_DoesNotPerturb_ExistingAbilityRollSequence()
-    {
-        // 球威は専用 Fork ストリームで抽選する＝CoreTwelve 列（Velocity/Control/Stamina/PitchRank 等）を
-        // 1ビットも乱さない（不変条件#2）。Stuff追加前後で他能力が変わらないことを確認する。
-        // ※ Stuff を含む AbilityKinds.All を走査し、"Stuff以外" が従来と同じ乱数序列で生成されるかを
-        //    「同シード・2回生成→完全一致」で検証する（Fork のため外的影響は隔離済み）。
-        var a = ProspectGenerator.Intake(1, C, new Xoshiro256Random(99));
-        var b = ProspectGenerator.Intake(1, C, new Xoshiro256Random(99));
-        Assert.Equal(a.Count, b.Count);
-        var coreKinds = new[]
-        {
-            AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank,
-            AbilityKind.Contact, AbilityKind.Power, AbilityKind.Discipline, AbilityKind.Speed,
-            AbilityKind.ArmStrength, AbilityKind.Fielding, AbilityKind.Catching,
-        };
-        for (var i = 0; i < a.Count; i++)
-        {
-            Assert.Equal(a[i].Name, b[i].Name);
-            foreach (var k in coreKinds)
-                Assert.Equal(a[i].Level(k), b[i].Level(k));
-            // Stuff 自体も決定論
-            Assert.Equal(a[i].Level(AbilityKind.Stuff), b[i].Level(AbilityKind.Stuff));
-        }
     }
 
     [Fact]

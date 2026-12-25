@@ -38,7 +38,7 @@ public sealed class PurchaseCatalogTests
     public void NewItems_DoNotChangeCoefOrBudget()
     {
         var e = Catalog.AggregateEffects(Maxed());
-        // 既存4系統だけで 2.40 / 700分。医務室・道具・備品は CoefAdd / BudgetAdd を持たない。
+        // 既存4系統だけで +0.49 / +140分。医務室・道具・備品は CoefAdd / BudgetAdd を持たない。
         Assert.Equal(0.49, e.CoefAdd, 3);
         Assert.Equal(140, e.BudgetAdd);
     }

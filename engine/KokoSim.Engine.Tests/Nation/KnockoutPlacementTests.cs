@@ -89,7 +89,7 @@ public sealed class KnockoutPlacementTests
     private static List<TournamentMatchRecord> RecordedMatches(IReadOnlyList<School> field, ulong seed)
     {
         var rng = new Xoshiro256Random(seed);
-        var recorder = new TournamentRecorder(StadiumPlan.None, rng.Fork(1));
+        var recorder = new TournamentRecorder();
         Knockout.Run(field, Coeff, rng, recorder: recorder);
         return recorder.Records.ToList();
     }
@@ -102,6 +102,13 @@ public sealed class KnockoutPlacementTests
         var championId = matches.Last().Winner.Id;
 
         var path = KnockoutPlacement.PathOf(matches, championId);
+
+        // 同じ記録を BracketMatch に写して NationalTournamentEngine.ChampionPathOf に通した並びと一致する。
+        var bracket = matches.Select(m => new BracketMatch(
+            m.Stage, m.RoundsRemaining, m.Winner.Name, m.Loser.Name, m.Winner.Id, m.Loser.Id,
+            m.Margin, 0, ManagerInvolved: false)).ToList();
+        var expected = NationalTournamentEngine.ChampionPathOf(bracket, championId);
+        Assert.Equal(expected, path);
 
         // 優勝校は全ラウンドぶん（8校なら3試合）勝者として現れる＝どのラウンドも敗退なし。
         Assert.Equal(3, path.Count);

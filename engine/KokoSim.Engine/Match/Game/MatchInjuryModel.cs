@@ -93,12 +93,7 @@ public static class MatchInjuryModel
     {
         if (baseProb <= 0.0 || catalog.IsEmpty) return null;
 
-        var mult = Math.Max(0.1, 1.0 - (victim.InjuryResistance - 50) * c.ResistanceSlope);
-        if (skills is not null)
-        {
-            if (victim.Skills.Has(Skill.Durable)) mult *= skills.DurableInjuryFactor;
-            if (victim.Skills.Has(Skill.InjuryProne)) mult *= skills.InjuryProneInjuryFactor;
-        }
+        var mult = InjuryOccurrence.Multiplier(victim.InjuryResistance, victim.Skills, c.ResistanceSlope, skills);
 
         var stream = rng.Fork(StreamId(inning, isTop, paIndex, scene, sub));
         if (!MathUtil.Chance(MathUtil.Clamp(baseProb * mult, 0.0, 1.0), stream)) return null;

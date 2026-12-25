@@ -33,14 +33,19 @@ public sealed class MatchSaltTests
     }
 
     [Fact]
-    public void ZeroSalt_IsIdenticalToNoSalt()
+    public void ZeroSalt_IsTheDefault_AndNonZeroSaltDiffersFromIt()
     {
-        for (ulong seed = 1; seed <= 6; seed++)
+        // 既定は0（issue #2684: 「0＝塩なし」を同じ呼び出しの比較ではなく、0以外との差で見張る）。
+        Assert.Equal(0UL, Outdoor.MatchSalt);
+        const int games = 20;
+        var changed = 0;
+        for (ulong seed = 1; seed <= games; seed++)
         {
             var (away, home) = Teams(seed);
             var plain = GameResultDigest.Sha256Of(GameEngine.Play(away, home, Outdoor, new Xoshiro256Random(seed).Fork(3)));
-            Assert.Equal(plain, Play(seed, 0UL));
+            if (plain != Play(seed, 0x1111UL)) changed++;
         }
+        Assert.True(changed >= games * 9 / 10, $"塩ありでも {games - changed}/{games} 試合が塩なしと同じ");
     }
 
     [Fact]

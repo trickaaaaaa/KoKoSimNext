@@ -46,7 +46,7 @@ public static class RegionalStadiumTier
     /// 宮城＝宮城球場（issue #961）、広島＝広島市民球場（issue #963）、
     /// 専用の3Dモデルを持つほかの県（秋田など）＝<see cref="Stadium.SummerFinals"/>。
     /// 秋は夏と会場が違う県（<see cref="Stadium.AutumnFinals"/>・issue #1020）が実在の会場（保土ケ谷・札幌ドーム・
-    /// 仙台市民・みよし など17か所）。それ以外は夏・秋とも汎用の県営級（47県すべての配線はしない＝設計書13 §1）。
+    /// 仙台市民・みよし など17か所）。夏は47都道府県すべて実在の会場、秋は上の17県と東京以外が汎用の県営級。
     /// 秋季地区予選は県を渡さない（呼び出し側。決定27）＝ここへは来ない。
     /// </summary>
     public static Stadium FinalStadiumFor(int? prefectureId, bool summer = false)

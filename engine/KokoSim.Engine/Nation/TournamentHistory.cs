@@ -17,7 +17,8 @@ namespace KokoSim.Engine.Nation;
 ///
 /// <para><see cref="PrefectureId"/> は<b>この大会の当時の自校の本拠県</b>（issue #1112）。転任で県を
 /// 跨ぐと「いまの本拠県」では過去の大会名が書き換わってしまうため、行ごとに当時の県を焼いておく。
-/// 0＝不明（issue #1112 より前のセーブ。表示側は「いまの本拠県」へフォールバックする）。</para>
+/// -1＝不明（<see cref="UnknownPrefecture"/>・issue #1112 より前のセーブ。表示側は「いまの本拠県」へフォールバックする）。
+/// 県Idは JIS 順の 0..46 で <b>0 は北海道</b>＝不明には使えない（issue #2928）。</para>
 /// </summary>
 public sealed record TournamentHistoryEntry(
     int Year,
@@ -26,7 +27,27 @@ public sealed record TournamentHistoryEntry(
     bool ManagerIsChampion,
     int ChampionId,
     string ChampionName,
-    int PrefectureId = 0);
+    int PrefectureId = TournamentHistoryEntry.UnknownPrefecture)
+{
+    /// <summary>県が不明（当時の県を焼く前の行）。0 は北海道なので別の値で表す。</summary>
+    public const int UnknownPrefecture = -1;
+}
+
+/// <summary>歴代大会の大会名に出す県の決め方（issue #2928）。</summary>
+public static class TournamentHistoryPrefecture
+{
+    /// <summary>
+    /// 行の県Id。焼いてあればそれ（0＝北海道を含む）。不明（-1）は今の県。
+    /// 転任歴が無い進行（<paramref name="hasTransferred"/>＝false）では、旧セーブを一度読み直して
+    /// 不明の行へ 0 が書かれたものも今の県で読む（県を跨いでいないので取り違えない）。
+    /// </summary>
+    public static int Resolve(TournamentHistoryEntry e, bool hasTransferred, int currentPrefectureId)
+    {
+        if (e.PrefectureId < 0) return currentPrefectureId;
+        if (e.PrefectureId == 0 && !hasTransferred) return currentPrefectureId;
+        return e.PrefectureId;
+    }
+}
 
 /// <summary>
 /// 歴代大会結果の「成績」表示文言を組み立てる純関数（issue #600）。UI側で文字列を組み立てない
@@ -76,7 +97,8 @@ public sealed class TournamentHistory
     /// </summary>
     public TournamentHistoryEntry Fold(
         IReadOnlyList<BracketMatch> matches, TournamentKind kind, int year,
-        int managerSchoolId, TournamentChampion? champion, int prefectureId = 0)
+        int managerSchoolId, TournamentChampion? champion,
+        int prefectureId = TournamentHistoryEntry.UnknownPrefecture)
     {
         // 自校が関与した最後のカードのラウンド名＝到達ラウンド。ブラケットは進行順に積まれる。
         var reached = "";

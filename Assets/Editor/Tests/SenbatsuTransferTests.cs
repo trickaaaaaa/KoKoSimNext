@@ -56,6 +56,45 @@ namespace KokoSim.EditorTests
             Assert.IsTrue(ManagerTransferService.Confirm(target.Id), "転任が確定しない");
         }
 
+        /// <summary>第46週（3月1週）の転任判定の時点へ時計を合わせる（退任年度＝いまの年度になる）。</summary>
+        private static void AtProspectConfirmWeek()
+        {
+            GameClock.Restore(new SaveState { Week = 46, YearIndex = 3 });
+        }
+
+        [Test]
+        public void LeftBeforeOpening_SenbatsuRowUsesNewSchool_SummerRowKeepsOld()
+        {
+            var target = TargetIn(OtherPrefectureId);
+            var oldName = NationService.ManagerSchoolDisplayName;
+            AtProspectConfirmWeek();
+            GameSession.Current.SetPendingSenbatsuField(Field(manager: false, targetId: target.Id), "");
+            SenbatsuEntry.Announce();
+
+            Transfer(target);
+
+            var h = GameSession.Current.PostingHistory;
+            var now = NationService.ManagerSchoolDisplayName;
+            Assert.AreNotEqual(oldName, now);
+            Assert.AreEqual(now, h.SchoolNameAtSenbatsu(3, now), "センバツの行が旧校のまま");
+            Assert.AreEqual(oldName, h.SchoolNameAt(3, now), "同じ年度の夏・秋の行は旧校のまま");
+        }
+
+        [Test]
+        public void LeftAfterSenbatsu_SenbatsuRowKeepsOldSchool()
+        {
+            var target = TargetIn(OtherPrefectureId);
+            var oldName = NationService.ManagerSchoolDisplayName;
+            // 開幕待ちの32校が残っていない（センバツは旧校のまま戦い終えた）
+            AtProspectConfirmWeek();
+
+            Transfer(target);
+
+            var h = GameSession.Current.PostingHistory;
+            var now = NationService.ManagerSchoolDisplayName;
+            Assert.AreEqual(oldName, h.SchoolNameAtSenbatsu(3, now), "旧校で戦ったセンバツが新校の名前になった");
+        }
+
         [TestCase(NationService.DefaultPrefectureId)]
         [TestCase(OtherPrefectureId)]
         public void SelectedOldSchool_PlaysAfterTheManagerLeft(int targetPrefectureId)

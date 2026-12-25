@@ -79,7 +79,7 @@ public static class GrowthShape
         var id = "plan:" + string.Join(",", minutes.Select(m => $"{m.Menu}={m.Minutes}"));
         foreach (var (menu, _) in minutes)
             if (menu != "Defense" && !Enum.TryParse<TrainingMenu>(menu, out _))
-                throw new ArgumentException($"--plan のメニューが TrainingMenu に無い: {menu}");
+                throw new UsageException($"--plan のメニューが TrainingMenu に無い: {menu}");
         return new Regimen(id, label, (p, _, budget, _) =>
         {
             var allocations = minutes
