@@ -157,6 +157,25 @@ public sealed class ProspectScoutingTests
         Assert.Equal((61.0, 42.0, 55.0, 17.0), (r.Batting, r.Mobility, r.Defense, r.Pitching));
     }
 
+    /// <summary>issue #2991: 隠し項目は段1〜3で同じ扱い（段2以上でも必ず「？×4」にならない）。開示が高いほど判明が増える。</summary>
+    [Fact]
+    public void FromRecruit_HiddenFlags_DrawnForAllTiers()
+    {
+        var p = ProspectGenerator.Intake(1, Roster, new Xoshiro256Random(2991))[0];
+        foreach (var tier in new[] { 1, 2, 3 })
+        {
+            var rep = new ScoutReport { Tier = tier, Batting = 61, Mobility = 42, Defense = 55, Pitching = 17 };
+            var known = 0;
+            for (var s = 0; s < 400; s++)
+            {
+                var r = ProspectScouting.FromRecruit(p, rep, DisclosureOf(tier), Strength, Scout, new Xoshiro256Random((ulong)(s + 1)));
+                known += (r.KnowsGrowthType ? 1 : 0) + (r.KnowsPotential ? 1 : 0)
+                       + (r.KnowsPersonality ? 1 : 0) + (r.KnowsInjuryResistance ? 1 : 0);
+            }
+            Assert.True(known > 0, $"段{tier} で隠し項目が1つも判明しない");
+        }
+    }
+
     // --- 補助 ---
 
     private static double DisclosureOf(int scoutingLevel)
