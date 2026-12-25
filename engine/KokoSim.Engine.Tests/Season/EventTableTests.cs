@@ -445,16 +445,17 @@ events:
     public void FixedEvents_DoNotShareAWeekWithSystemConversations()
     {
         var cal = new SeasonCalendar();
-        var systemWeeks = new Dictionary<int, string>
+        var systemWeeks = new (int Week, string Name)[]
         {
-            [cal.SenbatsuAnnounceWeek] = "センバツ選考発表",
-            [cal.RecruitListWeek] = "スカウト候補の到着",
-            [ScoutMilestones.DeadlineWeek(cal)] = "スカウトの念押し",
-            [ContractRenewal.RenewalWeek(cal)] = "年契約の更新",
-            [cal.DraftWeek] = "ドラフト",
+            (cal.SenbatsuAnnounceWeek, "センバツ選考発表"),
+            (cal.RecruitListWeek, "スカウト候補の到着"),
+            (ScoutMilestones.DeadlineWeek(cal), "スカウトの念押し"),
+            (ContractRenewal.RenewalWeek(cal), "年契約の更新"),
+            (cal.DraftWeek, "ドラフト"),
         };
-        var clashes = RepositoryEvents().Where(e => e.Kind == EventKind.Fixed && e.CalendarWeek is int w0 && systemWeeks.ContainsKey(w0))
-            .Select(e => $"{e.Id}: 第{e.CalendarWeek}週＝{systemWeeks[e.CalendarWeek!.Value]}と重なる").ToList();
+        var clashes = RepositoryEvents().Where(e => e.Kind == EventKind.Fixed && e.CalendarWeek is int)
+            .SelectMany(e => systemWeeks.Where(s => s.Week == e.CalendarWeek!.Value)
+                .Select(s => $"{e.Id}: 第{e.CalendarWeek}週＝{s.Name}と重なる")).ToList();
         Assert.Empty(clashes);
     }
 
