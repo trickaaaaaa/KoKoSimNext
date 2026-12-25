@@ -429,7 +429,8 @@ public sealed class MatchProgression
         var isOffense = SubstitutionCommands.IsOnOffense(_p, teamIsAway, shownOffenseIsTop);
 
         var runners = new List<RunnerChoice>(3);
-        if (isOffense && !halfEnded && !IsFinished && _p.CurrentBases is { } bases)
+        // エンジンの半回が自校の攻撃のときだけ走者を並べる（画面が前の半回のままタイブレークの塁を読まない・#2999）。
+        if (isOffense && !halfEnded && !IsFinished && _p.CurrentIsTop == teamIsAway && _p.CurrentBases is { } bases)
         {
             if (bases.First is { } r1) runners.Add(new RunnerChoice(0, r1));
             if (bases.Second is { } r2) runners.Add(new RunnerChoice(1, r2));
@@ -1260,7 +1261,10 @@ public sealed class MatchProgression
         _pitchIndexInCurrentPa = pitchesInCurrentPa;
         PendingPitchIndex = pitchesInCurrentPa > 0 ? pitchesInCurrentPa - 1 : 0;
         IsFinished = false;
-        IsAtPitchWindow = false;
+        // 采配窓で止まった状態を復元したなら、窓の印を立てる（#2999）。印は決定に刻まれ（Record・#2275）、
+        // 無いと再生側が半回の先頭打者の1球指示を境界の決定として扱い、予約の掃除で消してしまう。
+        // 保存球数が実際の打席の球数を超えて打席が確定した場合（_steps.Current が Pitch でない）は立てない。
+        IsAtPitchWindow = pitchesInCurrentPa > 0 && _steps.Current?.Kind == GameStepKind.Pitch;
         Current = null;
     }
 

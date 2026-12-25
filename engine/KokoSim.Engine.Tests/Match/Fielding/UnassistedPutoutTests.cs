@@ -172,6 +172,30 @@ public sealed class UnassistedPutoutTests
     }
 
     [Fact]
+    public void Timeline_UnassistedFlagButCatchError_FirstBasemanGoesForTheSpilledBall_NotToTheBase()
+    {
+        // issue #2999: 3U の旗が立ったまま捕球ミスの失策で確定した打席。弾いた一塁手は一塁へ走らず、
+        // こぼれた球へ寄って判定の拾い直しの時刻に拾う。
+        var baseline = FieldingPlayFixtures.InfieldGrounder(
+            FieldPosition.FirstBase, fieldedX: 18.0, fieldedZ: 23.0,
+            fieldedAtSeconds: 1.4, throwArriveSeconds: 2.1, unassistedPutout: true, result: BattedBallResult.Error)
+            with { ErrorKind = FieldingErrorKind.Catch, CatchErrorScatterM = 1.2 };
+        var play = baseline with { CatchErrorReadyAtSeconds = baseline.FieldedAtSeconds + 0.55 };
+        var tl = BuildFrom(play);
+
+        var first = new TimelinePoint(Field.FirstBase.X, Field.FirstBase.Z);
+        Assert.DoesNotContain(tl.Moves, m => m.Role == FieldPosition.FirstBase && m.Task == FielderTask.CoverBase && Near(m.To, first));
+        Assert.DoesNotContain(tl.Ball, b => b.Kind == BallSegmentKind.Carry);
+        Assert.NotNull(tl.ErrorPickupAt);
+        Assert.Equal(TimelineBuilder.ContactAt + play.CatchErrorReadyAtSeconds!.Value, tl.ErrorPickupAt!.Value, 6);
+        Assert.Equal(FieldPosition.FirstBase, tl.ErrorPickupRole);
+        // 拾い直しの最初のレッグはこぼれた球へ向かう追いかけ（一塁へ走るレッグが先に入らない）。
+        var firstLeg = tl.Moves.Where(m => m.Role == FieldPosition.FirstBase && m.T0 >= play.FieldedAtSeconds!.Value + TimelineBuilder.ContactAt - 1e-6)
+            .OrderBy(m => m.T0).First();
+        Assert.Equal(FielderTask.Chase, firstLeg.Task);
+    }
+
+    [Fact]
     public void Timeline_EndToEnd_ResolvedUnassisted_HasNoThrow()
     {
         // 判定→表示の一気通貫（フィクスチャに頼らず、リゾルバが立てた UnassistedPutout がそのまま絵に出る）。

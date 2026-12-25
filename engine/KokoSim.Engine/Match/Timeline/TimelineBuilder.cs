@@ -1184,7 +1184,7 @@ public static partial class TimelineBuilder
             }
             else
             {
-                resultText = "一塁封殺";
+                resultText = "二塁封殺";
                 captions.Add(new TimelineCaption(resolvedAt, "封殺——二塁で刺した"));
                 judgements.Add(new JudgementEvent { Label = "走1", T = resolvedAt, Kind = JudgementKind.Out });
             }
@@ -1258,7 +1258,7 @@ public static partial class TimelineBuilder
             }
             else
             {
-                resultText = "二塁封殺";
+                resultText = "三塁封殺";
                 captions.Add(new TimelineCaption(resolvedAt, "封殺——三塁で刺した"));
                 judgements.Add(new JudgementEvent { Label = "走2", T = resolvedAt, Kind = JudgementKind.Out });
             }
@@ -1382,7 +1382,7 @@ public static partial class TimelineBuilder
             else
             {
                 resolvedAt = throwArrive;
-                resultText = "三塁封殺";
+                resultText = "本塁封殺";
                 captions.Add(new TimelineCaption(resolvedAt, "封殺——本塁で刺した"));
                 judgements.Add(new JudgementEvent { Label = "走3", T = resolvedAt, Kind = JudgementKind.Out });
             }
