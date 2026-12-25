@@ -3,7 +3,7 @@
    ネイティブ解像度の半分の大きさで置くか」だけを決める静的な値＝動き（translate/scale/opacity）は
    必ずインラインstyleで上書きするので、ここでは一切書かない（混ざると二重定義で事故る）。
 
-   位置は1600×900基準。基準点(left/top)はPNGの中心が来る座標で、margin(-半幅,-半高)で中心合わせする
+   位置は画面中央(left/top 50%)からの相対（margin）。16:9以外の画面でもずれない（#2945）。margin(-半幅,-半高)で中心合わせする
    （UI Toolkitのtranslateはコードのアニメーションだけのために空けておく）。 */
 
 /* ── Calls（判定11種・pitch-call/judgement-call 共用の画像面） ── */
@@ -35,47 +35,47 @@
 /* ── プレイボール／ゲームセット（issue #1179 §1・§4。作り・位置・タイムラインは共通、素材と色だけ変える） ── */
 .tl-gt-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
 
-.tl-gt-dim { position: absolute; left: 800px; top: 450px; width: 1600px; height: 900px; margin-left: -800px; margin-top: -450px; background-image: url("project:///Assets/UI/Telops/PlayBall/playball_dim.png"); }
+.tl-gt-dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-image: url("project:///Assets/UI/Telops/PlayBall/playball_dim.png"); }
 
 .tl-gt-lines { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.tl-gt-line { position: absolute; border-radius: 2px; background-color: #FFFFFF; }
-.tl-gt-line-1 { left: 200px; top: 318px; width: 520px; height: 3px; border-radius: 1.5px; opacity: 0.85; }
-.tl-gt-line-2 { left: 820px; top: 352px; width: 360px; height: 2px; border-radius: 1px; opacity: 0.6; }
-.tl-gt-line-3 { left: 520px; top: 560px; width: 640px; height: 4px; border-radius: 2px; }
-.tl-gt-line-4 { left: 120px; top: 600px; width: 300px; height: 2px; border-radius: 1px; opacity: 0.7; }
-.tl-gt-line-5 { left: 1080px; top: 520px; width: 260px; height: 2px; border-radius: 1px; opacity: 0.5; }
+.tl-gt-line { position: absolute; left: 50%; top: 50%; border-radius: 2px; background-color: #FFFFFF; }
+.tl-gt-line-1 { margin-left: -600px; margin-top: -132px; width: 520px; height: 3px; border-radius: 1.5px; opacity: 0.85; }
+.tl-gt-line-2 { margin-left: 20px; margin-top: -98px; width: 360px; height: 2px; border-radius: 1px; opacity: 0.6; }
+.tl-gt-line-3 { margin-left: -280px; margin-top: 110px; width: 640px; height: 4px; border-radius: 2px; }
+.tl-gt-line-4 { margin-left: -680px; margin-top: 150px; width: 300px; height: 2px; border-radius: 1px; opacity: 0.7; }
+.tl-gt-line-5 { margin-left: 280px; margin-top: 70px; width: 260px; height: 2px; border-radius: 1px; opacity: 0.5; }
 
 .tl-gt-group { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 
-.tl-pb-shadow { position: absolute; left: 801px; top: 448px; width: 1043px; height: 251.5px; margin-left: -521.5px; margin-top: -125.75px; background-image: url("project:///Assets/UI/Telops/PlayBall/playball_shadow.png"); }
-.tl-pb-extrude { position: absolute; left: 801px; top: 448px; width: 1043px; height: 251.5px; margin-left: -521.5px; margin-top: -125.75px; background-image: url("project:///Assets/UI/Telops/PlayBall/playball_extrude_mask.png"); }
-.tl-pb-face { position: absolute; left: 801px; top: 448px; width: 1043px; height: 251.5px; margin-left: -521.5px; margin-top: -125.75px; background-image: url("project:///Assets/UI/Telops/PlayBall/playball_face.png"); }
-.tl-pb-sub { position: absolute; left: 788px; top: 538px; width: 267px; height: 61.5px; margin-left: -133.5px; margin-top: -30.75px; background-image: url("project:///Assets/UI/Telops/PlayBall/playball_sub.png"); }
-.tl-pb-bar { position: absolute; top: 536px; width: 64px; height: 4px; }
-.tl-pb-bar-left { left: 574.5px; }
-.tl-pb-bar-right { left: 937.5px; }
+.tl-pb-shadow { position: absolute; left: 50%; top: 50%; width: 1043px; height: 251.5px; margin-left: -520.5px; margin-top: -127.75px; background-image: url("project:///Assets/UI/Telops/PlayBall/playball_shadow.png"); }
+.tl-pb-extrude { position: absolute; left: 50%; top: 50%; width: 1043px; height: 251.5px; margin-left: -520.5px; margin-top: -127.75px; background-image: url("project:///Assets/UI/Telops/PlayBall/playball_extrude_mask.png"); }
+.tl-pb-face { position: absolute; left: 50%; top: 50%; width: 1043px; height: 251.5px; margin-left: -520.5px; margin-top: -127.75px; background-image: url("project:///Assets/UI/Telops/PlayBall/playball_face.png"); }
+.tl-pb-sub { position: absolute; left: 50%; top: 50%; width: 267px; height: 61.5px; margin-left: -145.5px; margin-top: 57.25px; background-image: url("project:///Assets/UI/Telops/PlayBall/playball_sub.png"); }
+.tl-pb-bar { position: absolute; left: 50%; top: 50%; margin-top: 86px; width: 64px; height: 4px; }
+.tl-pb-bar-left { margin-left: -225.5px; }
+.tl-pb-bar-right { margin-left: 137.5px; }
 
-.tl-gs-shadow { position: absolute; left: 795px; top: 453px; width: 1048px; height: 248px; margin-left: -524px; margin-top: -124px; background-image: url("project:///Assets/UI/Telops/GameSet/gameset_shadow.png"); }
-.tl-gs-extrude { position: absolute; left: 795px; top: 453px; width: 1048px; height: 248px; margin-left: -524px; margin-top: -124px; background-image: url("project:///Assets/UI/Telops/GameSet/gameset_extrude_mask.png"); }
-.tl-gs-face { position: absolute; left: 795px; top: 453px; width: 1048px; height: 248px; margin-left: -524px; margin-top: -124px; background-image: url("project:///Assets/UI/Telops/GameSet/gameset_face.png"); }
-.tl-gs-sub { position: absolute; left: 788px; top: 538px; width: 248px; height: 61.5px; margin-left: -124px; margin-top: -30.75px; background-image: url("project:///Assets/UI/Telops/GameSet/gameset_sub.png"); }
-.tl-gs-bar { position: absolute; top: 536px; width: 64px; height: 4px; background-color: #FFFFFF; }
-.tl-gs-bar-left { left: 584px; }
-.tl-gs-bar-right { left: 928px; }
+.tl-gs-shadow { position: absolute; left: 50%; top: 50%; width: 1048px; height: 248px; margin-left: -529px; margin-top: -121px; background-image: url("project:///Assets/UI/Telops/GameSet/gameset_shadow.png"); }
+.tl-gs-extrude { position: absolute; left: 50%; top: 50%; width: 1048px; height: 248px; margin-left: -529px; margin-top: -121px; background-image: url("project:///Assets/UI/Telops/GameSet/gameset_extrude_mask.png"); }
+.tl-gs-face { position: absolute; left: 50%; top: 50%; width: 1048px; height: 248px; margin-left: -529px; margin-top: -121px; background-image: url("project:///Assets/UI/Telops/GameSet/gameset_face.png"); }
+.tl-gs-sub { position: absolute; left: 50%; top: 50%; width: 248px; height: 61.5px; margin-left: -136px; margin-top: 57.25px; background-image: url("project:///Assets/UI/Telops/GameSet/gameset_sub.png"); }
+.tl-gs-bar { position: absolute; left: 50%; top: 50%; margin-top: 86px; width: 64px; height: 4px; background-color: #FFFFFF; }
+.tl-gs-bar-left { margin-left: -216px; }
+.tl-gs-bar-right { margin-left: 128px; }
 
 /* タイブレーク（プレイボールと同じ作り・素材と位置だけ差し替え。巨大な英字は出さない＝プレイボールとそろえる） */
-.tl-tb-shadow { position: absolute; left: 799px; top: 448px; width: 1060px; height: 253px; margin-left: -530px; margin-top: -126.5px; background-image: url("project:///Assets/UI/Telops/TieBreak/tiebreak_shadow.png"); }
-.tl-tb-extrude { position: absolute; left: 799px; top: 448px; width: 1060px; height: 253px; margin-left: -530px; margin-top: -126.5px; background-image: url("project:///Assets/UI/Telops/TieBreak/tiebreak_extrude_mask.png"); }
-.tl-tb-face { position: absolute; left: 799px; top: 448px; width: 1060px; height: 253px; margin-left: -530px; margin-top: -126.5px; background-image: url("project:///Assets/UI/Telops/TieBreak/tiebreak_face.png"); }
-.tl-tb-sub { position: absolute; left: 789px; top: 538px; width: 262px; height: 62px; margin-left: -131px; margin-top: -31px; background-image: url("project:///Assets/UI/Telops/TieBreak/tiebreak_sub.png"); }
-.tl-tb-bar { position: absolute; top: 535px; width: 64px; height: 4px; }
-.tl-tb-bar-left { left: 594px; }
-.tl-tb-bar-right { left: 933px; }
+.tl-tb-shadow { position: absolute; left: 50%; top: 50%; width: 1060px; height: 253px; margin-left: -531px; margin-top: -128.5px; background-image: url("project:///Assets/UI/Telops/TieBreak/tiebreak_shadow.png"); }
+.tl-tb-extrude { position: absolute; left: 50%; top: 50%; width: 1060px; height: 253px; margin-left: -531px; margin-top: -128.5px; background-image: url("project:///Assets/UI/Telops/TieBreak/tiebreak_extrude_mask.png"); }
+.tl-tb-face { position: absolute; left: 50%; top: 50%; width: 1060px; height: 253px; margin-left: -531px; margin-top: -128.5px; background-image: url("project:///Assets/UI/Telops/TieBreak/tiebreak_face.png"); }
+.tl-tb-sub { position: absolute; left: 50%; top: 50%; width: 262px; height: 62px; margin-left: -142px; margin-top: 57px; background-image: url("project:///Assets/UI/Telops/TieBreak/tiebreak_sub.png"); }
+.tl-tb-bar { position: absolute; left: 50%; top: 50%; margin-top: 85px; width: 64px; height: 4px; }
+.tl-tb-bar-left { margin-left: -206px; }
+.tl-tb-bar-right { margin-left: 133px; }
 
 /* ── ホームラン（issue #1179 §3） ── */
 .tl-hr-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
 .tl-hr-dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(14, 12, 10, 0.24); }
-.tl-hr-group { position: absolute; left: 800px; top: 450px; width: 583px; height: 171.5px; margin-left: -291.5px; margin-top: -85.75px; }
+.tl-hr-group { position: absolute; left: 50%; top: 50%; width: 583px; height: 171.5px; margin-left: -291.5px; margin-top: -85.75px; }
 .tl-hr-img { position: absolute; left: 0; top: 0; width: 583px; height: 171.5px; }
 .tl-hr-base { background-image: url("project:///Assets/UI/Telops/HomeRun/homerun_base.png"); }
 .tl-hr-gold-00 { background-image: url("project:///Assets/UI/Telops/HomeRun/homerun_gold_00.png"); }
@@ -99,8 +99,9 @@
    judgement-call を介さなくなったため器を共有しない）。 */
 .tl-hr-distance {
     position: absolute;
-    left: 800px;
-    top: 590px;
+    left: 50%;
+    top: 50%;
+    margin-top: 140px;
     margin-left: -200px;
     width: 400px;
     font-size: var(--fs-body);
@@ -120,4 +121,4 @@
 /* ── サヨナラ（ホームランと同じ大きさ・動き。金色のコマ送りなし） ── */
 .tl-sy-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
 .tl-sy-dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(14, 12, 10, 0.24); }
-.tl-sy-img { position: absolute; left: 800px; top: 450px; width: 476px; height: 171px; margin-left: -238px; margin-top: -85.5px; background-image: url("project:///Assets/UI/Telops/Sayonara/sayonara.png"); }
+.tl-sy-img { position: absolute; left: 50%; top: 50%; width: 476px; height: 171px; margin-left: -238px; margin-top: -85.5px; background-image: url("project:///Assets/UI/Telops/Sayonara/sayonara.png"); }
