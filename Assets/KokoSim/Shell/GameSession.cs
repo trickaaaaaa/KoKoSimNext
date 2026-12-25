@@ -153,7 +153,7 @@ namespace KokoSim.Unity.Shell
         /// ブラケット全カード確定後でないと集計できないため、別途ここへ確定時点の Runner/Kind/Year を控えて
         /// 消化完了後に確定させる。
         /// </summary>
-        private ITournamentRunner _bracketFoldRunner;
+        private volatile ITournamentRunner _bracketFoldRunner;
         private TournamentKind _bracketFoldKind;
         private int _bracketFoldYear;
         /// <summary>畳み込み待ちに控えた、敗退した時点（3年生込み）の自校の強さ（issue #2487）。</summary>
@@ -1791,9 +1791,13 @@ namespace KokoSim.Unity.Shell
         /// <see cref="MainThreadDispatcher"/> のキューに積まれただけで<b>まだ走っていない</b>
         /// （待っているのがそのメインスレッド自身だから）。甲子園は自県の代表＝この畳み込みが記録する
         /// 「夏の県大会の優勝校」を入力に取るので、待った直後に自分で確定させる必要がある。
-        /// 走った後はキューの通知が来ても null チェックで無視される＝二重には畳まれない。</para>
+        /// 走った後はキューの通知が来ても進行体が空＝無視される。呼び出しは裏スレッド（DismissResult は
+        /// BackgroundGameOp）とメインスレッド（完了通知の Drain）の両方からありうるので、lock で直列化し、
+        /// 後から来た側は先の側が畳み終えるまで待つ＝二重には畳まれず、戻った時点で確定済み。</para>
         /// </summary>
         public void FlushPendingBracketFold() => CompleteBracketFold();
+
+        private readonly object _bracketFoldLock = new object();
 
         /// <summary>
         /// 残りブラケットの背景消化（<see cref="BracketFinishSim"/>）が完了した後、通算戦績を確定する
@@ -1801,11 +1805,21 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         private void CompleteBracketFold()
         {
-            var runner = _bracketFoldRunner;
-            if (runner == null) return;
-            // ブラケット全試合（自校戦＋裏試合）を通算戦績へ畳み込む（issue #84）。夏の優勝校は甲子園出場として記録。
-            FoldTournamentRecords(runner, _bracketFoldKind, _bracketFoldYear, _bracketFoldSelfStrength);
-            _bracketFoldRunner = null;
+            // 畳み込み全体を lock で囲む（issue #2562）。後から来た側（裏スレッドの DismissResult / メインの Drain）は
+            // 先に入った側が畳み終えるまで待ち、その後は進行体が空＝何もせず戻る。だから「戻った時点で確定済み」が
+            // 保証され（3年の引退より前に畳み終わる）、二重にも積まれない。進行体は畳み終えてから消す＝
+            // 畳み込み中も BracketFoldPending は true のままでセーブは抑止される。
+            lock (_bracketFoldLock)
+            {
+                var runner = _bracketFoldRunner;
+                if (runner == null) return;
+                try
+                {
+                    // ブラケット全試合（自校戦＋裏試合）を通算戦績へ畳み込む（issue #84）。夏の優勝校は甲子園出場として記録。
+                    FoldTournamentRecords(runner, _bracketFoldKind, _bracketFoldYear, _bracketFoldSelfStrength);
+                }
+                finally { _bracketFoldRunner = null; }
+            }
         }
 
         /// <summary>

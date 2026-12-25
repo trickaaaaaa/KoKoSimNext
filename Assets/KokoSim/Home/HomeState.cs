@@ -1397,6 +1397,11 @@ namespace KokoSim.Unity.Home
             var wrapUp = GameSession.Current.ConsumeTournamentWrapUp();
             if (wrapUp is { } w)
             {
+                // 残りブラケットの畳み込みは3年の引退（OnTournamentEnded）より前に確定する（issue #2562）。
+                // 番狂わせの名声は試合の時点の強さで計算する（設計書04 §1.2・#170）。製品の操作では消化は
+                // とうに終わっているので待ちは増えない。
+                KokoSim.Unity.Shell.BracketFinishSim.EnsureCompleted();
+                GameSession.Current.FlushPendingBracketFold();
                 var news = NewspaperFeedItems();   // 敗退と同時に消化された準決勝・決勝など（設計書05 §1.4）
                 if (news.Count > 0) PushFeed(news);
                 // 地区予選は優勝でなく「県大会進出／敗退」で語る。ブロックリーグ戦（issue #772）は進出校が決まっているが、
@@ -1405,8 +1410,6 @@ namespace KokoSim.Unity.Home
                 if (districtQualified == null && w.Kind is KokoSim.Engine.Season.TournamentKind.AutumnDistrict
                         or KokoSim.Engine.Season.TournamentKind.SpringDistrict)
                 {
-                    KokoSim.Unity.Shell.BracketFinishSim.EnsureCompleted();
-                    GameSession.Current.FlushPendingBracketFold();
                     var qualifierIds = GameSession.Current.LastDistrictQualifierIds;
                     districtQualified = qualifierIds is { Count: > 0 }
                         ? qualifierIds.Contains(KokoSim.Unity.Shell.NationService.ManagerSchoolId)
