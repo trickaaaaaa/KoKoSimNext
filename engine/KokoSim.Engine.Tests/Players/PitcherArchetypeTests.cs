@@ -23,8 +23,8 @@ public sealed class PitcherArchetypeTests
         => t.BattingOrder.Concat(t.Reserves).Where(p => p.Position == FieldPosition.Pitcher);
 
     /// <summary>
-    /// 実戦計測は本番と同じ data/coefficients.yaml で回す（C#既定値は YAML と乖離しており、
-    /// 既定値で校正すると本番の得点環境と違う土俵で中立性を見てしまう）。
+    /// 実戦計測は本番と同じ data/coefficients.yaml で回す（C#既定値と YAML の乖離は #402 で解消済みで、
+    /// 一致は CoefficientsDefaultsConsistencyTests が固定する。ここは YAML を直接読む経路の確認を兼ねる）。
     /// </summary>
     private static GameContext YamlContext()
     {

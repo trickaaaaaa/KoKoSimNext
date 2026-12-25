@@ -409,7 +409,7 @@ public sealed class AiRosterTests
             var rng = AiRosterFactory.CohortSeed(i, 1).Fork(0x9E01_0000UL);
             if (PhenomPackages.Roll(c, rng).IsSpike()) hits++;
         }
-        // 期待 4000 ± 3σ(≈170)。
+        // 期待 4000。許容は ±400（約7σ）。
         Assert.InRange(hits, 3600, 4400);
     }
 

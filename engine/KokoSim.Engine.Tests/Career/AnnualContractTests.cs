@@ -219,7 +219,7 @@ public sealed class AnnualContractTests
             6);
     }
 
-    /// <summary>新規ゲームの既定（未契約）は、従来のスカウト費15万ぶんだけ支出が軽い。</summary>
+    /// <summary>新規ゲームの既定（未契約）は、従来のスカウト費（ScoutCost＝100万）ぶんだけ支出が軽い。</summary>
     [Fact]
     public void YearEnd_WithInitialContracts_SavesTheLegacyScoutFee()
     {
