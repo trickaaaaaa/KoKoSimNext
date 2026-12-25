@@ -87,7 +87,7 @@ skills:
     category: pitching
     hidden_eligible: false
     name: 火消し
-    description: 途中から登板したとき、最初の打者から全力で投げられる
+    description: 途中から登板した直後の数人に、制球と球威が上がる
   - id: ShakyStart
     category: pitching
     hidden_eligible: true
