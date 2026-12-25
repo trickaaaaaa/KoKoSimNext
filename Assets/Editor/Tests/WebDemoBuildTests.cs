@@ -245,8 +245,9 @@ namespace KokoSim.EditorTests
             Assert.IsTrue(stopped.Any(m => m.Contains(kept) && !m.Contains("akita_not_kept")));
             // 3D 素材の欠けは止める
             Assert.IsTrue(WebDemoBuild.MissingContent(new[] { "装備 A" }, none).Any(m => m.Contains("装備 A")));
-            // 外した声のフォルダが無くても止めない（曲は Windows 版と同じく見る）
-            Assert.IsFalse(WebDemoBuild.MissingContent(none, none).Any(m => m.Contains("場内放送の声")));
+            // 外した声のフォルダが無くても止めない（端末の素材に左右されないよう、除外表の中身で固定する）
+            Assert.IsTrue(WebDemoBuild.WebExcludedResourceDirs.Any(d => d.Contains("VoiceVox")), "声のフォルダが検査の除外に入っていない");
+            Assert.IsFalse(WebDemoBuild.WebExcludedResourceDirs.Any(d => d.Contains("Suno")), "曲まで検査から外している");
         }
 
         /// <summary>

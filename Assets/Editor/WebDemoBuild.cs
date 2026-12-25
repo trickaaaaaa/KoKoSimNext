@@ -110,8 +110,10 @@ namespace KokoSim.UnityEditorTools
             bool ok = false;
 
             RestoreLeftovers();
-            // 索引は gitignore＝端末ごとに古いことがある（装備・素体の欠けを防ぐ）。焼き直したうえで Windows 版と同じ検査を通す（#2941）
-            var problems = MissingContent(DuelAssetCatalogBaker.Bake(), DuelStadiumBaker.StaleModels());
+            // 索引は gitignore＝端末ごとに古いことがある（装備・素体の欠けを防ぐ）。焼き直したうえで Windows 版と同じ検査
+            // （engine DLL・YAML・シーン＋3D素材・球場・音）を通す（#2941）
+            var problems = PlayerBuilder.CommonPreflight()
+                .Concat(MissingContent(DuelAssetCatalogBaker.Bake(), DuelStadiumBaker.StaleModels())).ToArray();
             if (problems.Length > 0)
             {
                 Debug.LogError("[WebDemo] ビルド前の確認で止めました:\n- " + string.Join("\n- ", problems));
