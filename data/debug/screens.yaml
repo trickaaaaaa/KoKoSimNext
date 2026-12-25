@@ -1207,6 +1207,22 @@ screens:
       - click: .hm-seg__btn[0]
       - shot: 03-long-names
 
+  - id: bracket-opens-at-own-school-2936
+    name: "大会画面を開いたとき、トーナメント表は自校の最新の試合が中央に来る（左上の端から始まらない・issue #2936）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13}
+      - advance_weeks: 16
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 10
+      - read: tp-bracket-scroll
+      - shot: 01-bracket-opened
+      - show: HomeDashboard
+      - show: TournamentPreview
+      - wait: 10
+      - shot: 02-bracket-reopened
+
   - id: senbatsu-watch-1265
     name: "観るだけのセンバツが大会タブと通知フィードに出る（選考発表は第42週＝2月1週目・PR #1365・issue #1265 / #1732）"
     steps:
