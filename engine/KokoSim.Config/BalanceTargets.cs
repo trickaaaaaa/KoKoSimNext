@@ -89,7 +89,7 @@ public sealed record GameTacticsTargets
     /// <summary>単独盗塁の成功率。解決式の物理層（<see cref="Match.Game.StealResolver"/>）が返す到達可能
     /// レンジ自体が現実の高校野球（65〜70%）より低い（design-14「リーグ平均を動かすなら jump/pop time を
     /// 動かす」参照、本issueのスコープ外）ため、帯は現行物理層の実測値（3000試合で37.5%）を中心に取る。</summary>
-    public Band StealSuccessRate { get; init; } = new(0.20, 0.80);
+    public Band StealSuccessRate { get; init; } = new(0.60, 0.80);
     // 1球采配（設計書15 Phase C-2）: 追い込まれ矯正/3-0待て/決め球切替の影響を最も受ける指標。
     public Band StrikeoutRate { get; init; } = new(0.13, 0.23);
     public Band WalkRate { get; init; } = new(0.06, 0.10);
