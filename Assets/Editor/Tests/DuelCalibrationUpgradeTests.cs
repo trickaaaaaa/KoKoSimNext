@@ -42,7 +42,7 @@ namespace KokoSim.EditorTests
             Assert.That(up.TopBatMinElevDeg, Is.EqualTo(60f), "バットの仰角の下限が 0 のまま");
             Assert.That(up.StrideSquare, Is.EqualTo(0.5f), "踏み出しの寄せが 0 のまま");
             Assert.That(up.HipHold, Is.EqualTo(0.5f), "腰の抑えが 0 のまま");
-            Assert.That(up.BatterX, Is.EqualTo(-0.90f).Within(1e-6f), "踏み出しを寄せたのに立ち位置が旧のまま＝芯が球から遠い");
+            Assert.That(up.BatterX, Is.EqualTo(DuelCalibration.Default.BatterX).Within(1e-6f), "踏み出しを寄せたのに立ち位置が旧のまま＝芯が球から遠い");
             Assert.That(up.IdleYawDeg, Is.EqualTo(112f), "その版で動かした項目以外は調整値のまま");
 
             // いまの版で保存された値は触らない（立ち位置を調整し直したJSONが巻き戻らない）
@@ -52,6 +52,21 @@ namespace KokoSim.EditorTests
             var same = DuelCalibration.Upgrade(tuned);
             Assert.That(same.BatterX, Is.EqualTo(-0.93f));
             Assert.That(same.TopOpenDeg, Is.EqualTo(28f));
+        }
+
+        [Test]
+        public void V28_MovesTheStance_ForTheSwingRebase_AndKeepsOtherTunedValues()
+        {
+            // v27 で保存された調整済みJSON＝スイング中の横ずれ補正が働く前の立ち位置（#2652）
+            var saved = DuelCalibration.Default;
+            saved.Version = 27;
+            saved.BatterX = -0.90f;
+            saved.IdleYawDeg = 112f;
+
+            var up = DuelCalibration.Upgrade(saved);
+
+            Assert.That(up.BatterX, Is.EqualTo(-0.75f).Within(1e-6f), "補正が働くのに立ち位置が旧のまま＝接触の芯が球から約13cm遠い");
+            Assert.That(up.IdleYawDeg, Is.EqualTo(112f), "その版で動かした項目以外は調整値のまま");
         }
     }
 }

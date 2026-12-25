@@ -249,7 +249,7 @@ namespace KokoSim.Unity.Match
         // 腰だけ抑えると足が残って上体がのけぞる（実測: 50%で頭が約11cm逆へ）
         public float HipHold;
 
-        private const int CurrentVersion = 27;
+        private const int CurrentVersion = 28;
 
         public static DuelCalibration Default => new DuelCalibration
         {
@@ -269,7 +269,10 @@ namespace KokoSim.Unity.Match
             // 実測（接触1.17）: -0.71→0.382m / **-0.96→0.631m** / -1.16→0.826m（design-18 §4.5-⑪）
             // v27: 踏み出しを半分まっすぐへ寄せた（StrideSquare）ぶん、接触の体が本塁から離れるので 6cm 寄せた
             // （芯→打点の実測: 寄せる前 24.5cm → 18.9cm＝踏み出しを直す前の 17.7cm とほぼ同じ。§4.5-㉗）
-            BatterX = -0.90f, BatterZ = 0.06f,
+            // v28（#2652）: スイング中の根の横ずれ補正（RebaseXWhileSwinging）が実際に働くようになり、接触の体が約0.15m
+            // 本塁から離れた。実プレーと同じ手順で測った芯→打点（BatContactExact の「実プレー」行・接触1.17）:
+            // 補正が一度も働いていなかった旧＝4.5cm／補正だけ働かせると13.3cm／**15cm 寄せて 0.3cm**（10cm→4.1cm・20cm→4.7cm）
+            BatterX = -0.75f, BatterZ = 0.06f,
             CatcherX = -0.02f, CatcherZ = -1.0f,
             UmpireX = 0.18f, UmpireZ = -1.88f,   // #291のスロット位置から微調整
             CapOffset = Vector3.zero,
@@ -639,6 +642,11 @@ namespace KokoSim.Unity.Match
                 c.StrideSquare = d.StrideSquare;
                 c.HipHold = d.HipHold;
                 // 立ち位置は新項目ではないが、踏み出しを寄せた量と組で解いた値＝残すと芯が球から約6cm遠いまま
+                c.BatterX = d.BatterX;
+            }
+            if (c.Version < 28)   // v28: スイング中の横ずれ補正が働くようになった（#2652）
+            {
+                // 立ち位置は補正が働く前提で解き直した値＝調整済みJSONの値を残すと、接触の芯が球から約13cm遠いまま
                 c.BatterX = d.BatterX;
             }
             c.Version = CurrentVersion;
@@ -5718,6 +5726,8 @@ namespace KokoSim.Unity.Match
             // 頭出し直後（RebaseActorXZ）で一度戻すだけでは以降が素通しでスイングと同時に右へ
             // ステップして見える（issue #446）。z（投手方向の踏み込み）は残したいので、こちらは
             // x だけ毎コマ基準へ戻す（z は触らない）。
+            // このフラグは打者だけが持つ（SpawnActor 側。打者が再生するのはスイング・バント・見逃しの足上げ＝打撃系の一発物だけ）ので、
+            // 「待機以外」は打撃系に限られる。守備・走者の走りは触らない。
             // 条件は「待機以外を再生中」（issue #2652）。以前は「待機と同じクリップで振っている」としていたが、
             // ApplyCalibration が待機を自作構えクリップへ差し替えるので、スイング・バントは必ず別クリップになり
             // 一度も働いていなかった
