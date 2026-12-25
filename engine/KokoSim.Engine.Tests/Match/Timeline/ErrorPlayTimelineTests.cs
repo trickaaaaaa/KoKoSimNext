@@ -15,7 +15,6 @@ namespace KokoSim.Engine.Tests.Match.Timeline;
 /// </summary>
 public sealed class ErrorPlayTimelineTests
 {
-    private const double ContactAt = 0.85;   // TimelineBuilder.ContactAt の写し（private のため）
 
     private static PlayTimeline Build(FieldingPlay play)
     {
@@ -41,7 +40,7 @@ public sealed class ErrorPlayTimelineTests
 
         Assert.DoesNotContain(tl.Ball, b => b.Kind is BallSegmentKind.Throw or BallSegmentKind.Carry);
         // 弾く絵: 捕球時刻から始まる短い転がり。終点は処理点から数m先（本塁→処理点の延長）。
-        var fieldedAt = ContactAt + 1.4;
+        var fieldedAt = TimelineBuilder.ContactAt + 1.4;
         var deflect = Assert.Single(tl.Ball, b => b.Kind == BallSegmentKind.Roll && b.T0 == fieldedAt);
         Assert.Equal(3.0, Dist(deflect.From, deflect.To), 3);
 
@@ -78,12 +77,12 @@ public sealed class ErrorPlayTimelineTests
 
         var j = Assert.Single(tl.Judgements);
         Assert.Equal(JudgementKind.Error, j.Kind);
-        Assert.Equal(ContactAt + 3.0, j.T, 6);
+        Assert.Equal(TimelineBuilder.ContactAt + 3.0, j.T, 6);
 
         // ① 逸れた球は一塁カバー（処理が二塁手なので一塁手）が振り返って追いかける（issue #439 追記）
         var chase = Assert.Single(tl.Moves, m => m.Task == FielderTask.Chase);
         Assert.Equal(FieldPosition.FirstBase, chase.Role);
-        Assert.Equal(ContactAt + 3.0 + 0.35, chase.T0, 6);      // 届くはずだった時刻＋反応
+        Assert.Equal(TimelineBuilder.ContactAt + 3.0 + 0.35, chase.T0, 6);      // 届くはずだった時刻＋反応
         Assert.Equal(0.0, Dist(chase.To, thrown.To), 3);        // 行き先＝球が止まる点
         Assert.True(chase.T1 >= thrown.T1, "球が止まる前に拾い終わっている");
     }
@@ -98,7 +97,7 @@ public sealed class ErrorPlayTimelineTests
         var tl = Build(play);
 
         var j = Assert.Single(tl.Judgements, x => x.Kind == JudgementKind.Error);
-        Assert.Equal(ContactAt + 3.5, j.T, 6);
+        Assert.Equal(TimelineBuilder.ContactAt + 3.5, j.T, 6);
     }
 
     // 従来のアウト・内野安打の絵は不変（エラー分岐の追加でフォース送球・3U運びが消えていないこと）。
