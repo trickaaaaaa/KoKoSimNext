@@ -49,6 +49,8 @@ public static partial class GameSimulation
                     if (e.Result == Engine.Match.AtBat.PlateAppearanceResult.ReachedOnError) lf[(int)fpos]++;
                 }
                 if (e.ThrowRecovered) local[8]++;
+                // 走塁中の悪送球の失策（issue #2602）。打者の記録とは別に送球者へ付く＝悪送球として数える。
+                local[3] += e.ThrowErrors.Count;
                 // 外野手のファンブル（issue #811）は安打のまま失策が成立する（Result≠ReachedOnError）＝
                 // Result でなく ErrorKind で判定しないと種類別カウントから漏れる。
                 if (e.Result != Engine.Match.AtBat.PlateAppearanceResult.ReachedOnError
