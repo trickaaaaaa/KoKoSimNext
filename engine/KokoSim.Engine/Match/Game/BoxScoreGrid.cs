@@ -16,6 +16,8 @@ public sealed record BoxScoreGridCell(int PaIndex, int Inning, PlateAppearanceRe
     public bool IsSacBunt { get; init; }
     /// <summary>この打席で増えたアウト数（<see cref="PlayLogEntry.OutsThisPa"/> の写し。2以上＝併殺）。</summary>
     public int OutsThisPa { get; init; }
+    /// <summary>申告敬遠の打席か（<see cref="PlayLogEntry.IntentionalWalk"/> の写し。結果は Walk のまま＝四球の数え方は変わらない）。</summary>
+    public bool IntentionalWalk { get; init; }
 }
 
 /// <summary>打席グリッドの1行（打順枠×選手）。<see cref="BattingLine"/> と (Order, Name) で対応する。</summary>
@@ -69,6 +71,7 @@ public static class BoxScoreGrid
             cells[i].Add(new BoxScoreGridCell(pa, e.Inning, e.Result, e.RunsScored)
             {
                 IsSacFly = e.IsSacFly, IsSacBunt = e.IsSacBunt, OutsThisPa = e.OutsThisPa,
+                IntentionalWalk = e.IntentionalWalk,
             });
         }
 

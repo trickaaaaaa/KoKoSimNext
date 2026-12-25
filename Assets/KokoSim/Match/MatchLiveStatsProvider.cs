@@ -209,11 +209,12 @@ namespace KokoSim.Unity.Match
         // ── 本日の打撃成績（スコアブック略記） ────────────────────────────────
         // 「遊ゴ」「中飛」「右安」「左２」のように守備位置1文字＋結果1文字で書く。
         // 打球の種類・処理野手・方向はエンジンの観測データ（PlayLogEntry の追加フィールド）から引く。
-        // 打席単位で持っていない情報（野選・振り逃げ・敬遠）は結果種別どおりに丸める。
+        // 打席単位で持っていない情報（野選・振り逃げ）は結果種別どおりに丸める。
 
         /// <summary>1打席の結果をスコアブック略記へ。</summary>
         public static string ScorebookAbbr(PlayLogEntry e)
         {
+            if (e.IntentionalWalk) return KokoSim.Unity.MatchResult.MatchResultState.IntentionalWalkText;
             switch (e.Result)
             {
                 case PlateAppearanceResult.Strikeout: return "三振";
