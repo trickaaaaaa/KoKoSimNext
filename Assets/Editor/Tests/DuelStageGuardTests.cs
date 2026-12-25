@@ -2330,5 +2330,62 @@ namespace KokoSim.EditorTests
                 if (mirror != null) Object.DestroyImmediate(mirror);
             }
         }
+
+        // ---- バントの構えで胴の補正を切る（issue #2923） ----
+
+        /// <summary>
+        /// 胴の補正の重み0で、バント系クリップの全区間（0〜1.6秒）の時刻に当てても背骨が回らないこと。
+        /// 窓がスイング用の時刻表＝Bunt_Loop の末尾で上体が約6°ひねられ、ループの頭で元へ飛んでいた。
+        /// 重みを掛けない実装へ壊すと赤になる（呼び側 DuelStageRig.FixBatterPose は 1−BuntBatFlatWeight を渡す）。
+        /// </summary>
+        [Test]
+        public void BuntStance_TorsoFixIsOff_AllClipTimes()
+        {
+            var animator = Rig.ActorAnimatorForCapture(0);
+            Assert.That(animator, Is.Not.Null, "打者が組めていない");
+            var body = animator.transform;
+            var all = body.GetComponentsInChildren<Transform>(true);
+            var savedPos = new Vector3[all.Length];
+            var savedRot = new Quaternion[all.Length];
+            for (int i = 0; i < all.Length; i++) { savedPos[i] = all[i].localPosition; savedRot[i] = all[i].localRotation; }
+            var spine = new[] { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest };
+            var cal = DuelCalibration.Default;
+            try
+            {
+                for (float t = 0f; t <= 1.6f; t += 0.05f)
+                    foreach (bool mirrored in new[] { false, true })
+                    {
+                        for (int i = 0; i < all.Length; i++) { all[i].localPosition = savedPos[i]; all[i].localRotation = savedRot[i]; }
+                        DuelBatterPose.Apply(animator, cal, t, body.TransformPoint(new Vector3(0f, 1.2f, 3f)),
+                            0f, 0f, mirrored, 0f);
+                        foreach (var b in spine)
+                        {
+                            var tr = animator.GetBoneTransform(b);
+                            if (tr == null) continue;
+                            // 頭の補正は首・頭だけを回す＝背骨は胴の補正が切れていれば動かない
+                            Assert.That(Quaternion.Angle(tr.rotation, SavedWorld(all, savedRot, tr)),
+                                Is.LessThan(0.01f), $"{b} が胴の補正で回っている（t={t:F2}・mirrored={mirrored}）");
+                        }
+                    }
+            }
+            finally
+            {
+                for (int i = 0; i < all.Length; i++) { all[i].localPosition = savedPos[i]; all[i].localRotation = savedRot[i]; }
+            }
+        }
+
+        private static Quaternion SavedWorld(Transform[] all, Quaternion[] savedRot, Transform bone)
+        {
+            // 保存した localRotation から世界回転を組み直す（親の回転も保存値で）
+            var q = Quaternion.identity;
+            var chain = new System.Collections.Generic.List<Transform>();
+            for (var t = bone; t != null; t = t.parent) chain.Add(t);
+            for (int k = chain.Count - 1; k >= 0; k--)
+            {
+                int idx = System.Array.IndexOf(all, chain[k]);
+                q *= idx >= 0 ? savedRot[idx] : chain[k].localRotation;
+            }
+            return q;
+        }
     }
 }
