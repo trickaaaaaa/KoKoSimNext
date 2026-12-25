@@ -33,16 +33,10 @@ public sealed class FoulFlyTests
     [InlineData(180.0, 20.0, false)]    // ネットの向こう
     [InlineData(60.0, 30.0, true)]      // 一塁側・ラインから 7.8m
     [InlineData(80.0, 30.0, false)]     // 一塁側・ラインから 17m＝スタンド
-    [InlineData(-55.0, 80.0, true)]     // 三塁側・ポール手前・ラインから 13.9m…の手前（境界の内側か外側かは幅次第）
+    [InlineData(-55.0, 80.0, false)]    // 三塁側・ラインから 13.9m（r·sin10°）＝13m を超えるのでスタンド
     public void InFoulTerritory(double bearingDeg, double r, bool want)
     {
         var p = At(bearingDeg, r);
-        if (bearingDeg == -55.0)
-        {
-            // ラインからの距離 = r·sin(10°) = 13.9m > 13m なのでスタンド
-            Assert.False(Field.InFoulTerritory(p));
-            return;
-        }
         Assert.Equal(want, Field.InFoulTerritory(p));
     }
 

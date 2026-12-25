@@ -53,8 +53,7 @@ public sealed class MatchLiveSnapshotTests
         };
     }
 
-    // シードは「7回に到達し、その後に代打の打順が回ってくる」局面を選んだもの
-    // （Issue #24 で打球の塁打数決定が変わり、42 では代打の打順が回る前に試合が終わるようになった）。
+    // 標準の進行（シード43・固定）。代打の打順が回る局面は下の NewPinchHitProg が受け持つ。
     private static MatchProgression NewProg() =>
         new(Team("A", withSourceIds: false, withBench: true),
             Team("H", withSourceIds: true, withBench: true),
