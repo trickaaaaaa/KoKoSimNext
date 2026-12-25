@@ -52,7 +52,7 @@ public sealed record PitchingCoefficients
 
     /// <summary>
     /// コントロール表示値(1〜100)から本塁面での投球散布の標準偏差σ[m]を求める。
-    /// 設計書02 §1.2: σ = 30 − C×0.22 [cm]（例: C50→19cm, C100→8cm）。制球50未満は ＋extraBelow×(50−C)（issue #1589）、
+    /// 設計書02 §1.2: σ = 30 − C×0.22 [cm]（例: C50→19cm。制球50超は追加で縮み、C100は下限の2cm）。制球50未満は ＋extraBelow×(50−C)（issue #1589）、
     /// 制球50超は −extraAbove×(C−50)（issue #1988）。
     /// </summary>
     public double ControlSigmaMeters(int control) => ControlSigmaMeters(control, control);
