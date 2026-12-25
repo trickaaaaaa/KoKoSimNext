@@ -30,8 +30,11 @@ public sealed class OtherDistrictSimTests
             Fame = 40 + (i * 13) % 30,
         }).ToList();
 
-    private static BackgroundMatchResolver NewResolver(NationRosters rosters)
-        => new(rosters, new GameContext(), yearIndex: 1, stats: null);
+    private static BackgroundMatchResolver NewResolver(NationRosters rosters, NationTournamentStats? stats = null)
+        => new(rosters, new GameContext(), yearIndex: 1, stats: stats);
+
+    private static int TotalAtBats(NationTournamentStats s, IEnumerable<School> schools)
+        => schools.Sum(x => s.CareerForSchool(x.Id)?.Players.Values.Sum(p => p.Batting.AtBats) ?? 0);
 
     private static IReadOnlyList<IReadOnlyList<School>> Blocks(List<School> schools)
         => new IReadOnlyList<School>[] { schools.Take(4).ToList(), schools.Skip(4).Take(4).ToList() };
@@ -83,13 +86,22 @@ public sealed class OtherDistrictSimTests
     public void Sim_DoesNotFoldStatsByItself()
     {
         var schools = MakeSchools(3000, 8);
-        var stats = new NationTournamentStats();
-        var rosters = new NationRosters(new AiRosterDeps());
 
+        // 成績を渡さない解決役では、何も積まれない。
+        var none = new NationTournamentStats();
         OtherDistrictSim.RunBlockLeague(Blocks(schools), 2, Coeff, new Xoshiro256Random(3),
-            Schedule, "秋季地区予選代表決定", NewResolver(rosters));
+            Schedule, "秋季地区予選代表決定", NewResolver(new NationRosters(new AiRosterDeps())));
+        Assert.Empty(none.CareerSchools);
 
-        Assert.Empty(stats.CareerSchools);
+        // 成績を渡した解決役では、各試合がちょうど1回ずつ積まれる＝戻り値の試合を呼び出し側が積み直した合計と一致
+        // （シム自身がもう一度積むと2倍になって落ちる）。
+        var passed = new NationTournamentStats();
+        var result = OtherDistrictSim.RunBlockLeague(Blocks(schools), 2, Coeff, new Xoshiro256Random(3),
+            Schedule, "秋季地区予選代表決定", NewResolver(new NationRosters(new AiRosterDeps()), passed));
+        var refolded = new NationTournamentStats();
+        foreach (var g in result.Games) refolded.FoldMatch(g.AwayId, g.HomeId, g.Game);
+        Assert.True(TotalAtBats(refolded, schools) > 0);
+        Assert.Equal(TotalAtBats(refolded, schools), TotalAtBats(passed, schools));
     }
 
     [Fact]

@@ -97,8 +97,8 @@ public sealed class CatcherSupplyTests
     }
 
     /// <summary>
-    /// 下限は乱数を消費しない＝同シードで生成物が完全一致する（不変条件#2）。
-    /// 乱数を引く実装に変わると、下限が発動したコホートの以降の生成がずれてここが落ちる。
+    /// 同シードで生成物が完全一致する（決定論・不変条件#2）。下限が乱数を消費しないことまでは見ていない
+    /// （同じ実装を2回回して比べるだけ）。
     /// </summary>
     [Fact]
     public void Intake_StaysDeterministic()
