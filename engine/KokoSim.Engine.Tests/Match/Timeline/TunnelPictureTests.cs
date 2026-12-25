@@ -18,7 +18,6 @@ namespace KokoSim.Engine.Tests.Match.Timeline;
 public sealed class TunnelPictureTests
 {
     private static readonly FieldGeometry Field = new();
-    private const double ContactAt = 0.85;   // TimelineBuilder の接触時刻（private const と同値・既存テストと同じ書き方）
 
     private static readonly FieldingCoefficients AlwaysTunnel = new()
     {

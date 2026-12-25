@@ -177,12 +177,11 @@ public sealed class ErrorTunnelTests
             tunnel, Field.StandardAlignment(), Field, null, runnersOn: true,
             TimelineBuilder.DescribeResult(tunnel));
 
-        const double ContactAt = 0.85;   // TimelineBuilder の接触時刻（private const と同値・既存テストと同じ書き方）
         var err = Assert.Single(tl.Judgements, j => j.Kind == JudgementKind.Error);
         _out.WriteLine(string.Format(CultureInfo.InvariantCulture,
             "エラー表示 {0:F2}s（抜かれた {1:F2}s / 回収 {2:F2}s）",
-            err.T, ContactAt + tunnel.ErrorAtSeconds!.Value, ContactAt + tunnel.FieldedAtSeconds!.Value));
-        Assert.Equal(ContactAt + tunnel.ErrorAtSeconds!.Value, err.T, 3);
+            err.T, TimelineBuilder.ContactAt + tunnel.ErrorAtSeconds!.Value, TimelineBuilder.ContactAt + tunnel.FieldedAtSeconds!.Value));
+        Assert.Equal(TimelineBuilder.ContactAt + tunnel.ErrorAtSeconds!.Value, err.T, 3);
     }
 
     /// <summary>
