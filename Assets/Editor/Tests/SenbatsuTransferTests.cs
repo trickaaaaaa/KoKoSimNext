@@ -67,9 +67,9 @@ namespace KokoSim.EditorTests
         {
             var target = TargetIn(OtherPrefectureId);
             var oldName = NationService.ManagerSchoolDisplayName;
+            AtProspectConfirmWeek();
             GameSession.Current.SetPendingSenbatsuField(Field(manager: false, targetId: target.Id), "");
             SenbatsuEntry.Announce();
-            AtProspectConfirmWeek();
 
             Transfer(target);
 
