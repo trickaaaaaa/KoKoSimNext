@@ -24,14 +24,15 @@ public sealed record AtBatResult(PlateAppearanceResult Result, int Pitches)
     public PlayTimeline? TimelineWithoutRecoveredThrow { get; init; }
 
     /// <summary>
-    /// 守備解決の幾何（設計書12 §2.2, F1）。CaptureTimeline 時のみ非null＝統計シムはゼロコスト。
+    /// 守備解決の幾何（設計書12 §2.2, F1）。インプレーの打席では常に入る（観戦しなくても省かない）。
+    /// 本塁クロスプレー（バックホーム憤死）の判定入力になるため、省くと本塁の判定が変わる。
     /// GameEngine が塁状況確定後に併殺の送球連鎖などを組むため、処理野手・捕球点・送球時刻を持ち回す。
     /// </summary>
     public FieldingPlay? Play { get; init; }
 
     /// <summary>
     /// この打席で実際に解いた1球ごとの記録（設計書15 §4）。観測データ＝試合結果に影響しない。
-    /// バント/スクイズ等 <see cref="AtBatSession"/> を通らない経路では null（統一は Phase D）。
+    /// バント・スクイズ・敬遠も <see cref="AtBatSession"/> を通るので入る。
     /// </summary>
     public IReadOnlyList<PitchRecord>? PitchLog { get; init; }
 

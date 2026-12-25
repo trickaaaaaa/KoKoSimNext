@@ -1365,7 +1365,7 @@ public static class BaserunningModel
                 bases.Third = null;
                 r3 = null;
             }
-            // 深さが本塁プレーの有無を決める（G1）: 後退=献上して還す／前進=本塁で勝負／通常=従来テーブル。
+            // 深さが本塁プレーの有無を決める（G1）: 後退=献上して還す／前進=本塁で勝負／通常=打者の一塁到達時刻から組む時間の勝負（issue #1788。従来テーブルは物理レースが組めない経路だけ）。
             else if (home is { IsFly: false } h && extraOuts == 0 && h.InfieldDepth == Tactics.DefenseDepth.Deep && !h.RunEndsGame)
             {
                 runs++; // 内野後退＝献上。三塁走者は悠々生還。
@@ -1590,8 +1590,8 @@ public static class BaserunningModel
 
         // 進塁打で二塁走者が三塁へ。フォースは確定進塁（rng非消費）。非フォース×ゴロ×一塁走者なし×
         // 三塁空き（＝典型的な進塁打の1場面）は 18%固定テーブルでなく「捕球点→三塁の物理レース」で解く
-        // （Issue #318, 設計書12 §3.5）。守備は幾何（P_direct）で「一塁を取る/一塁を捨てて三塁へ直接投げる/
-        // 走者は自重」を選び、送り判定1段だけが本塁・三塁レースと同じ流儀で入る。それ以外（フォース・フライ・
+        // （Issue #318, 設計書12 §3.5）。守備は一塁を取り、走者は幾何（P_relay の転送レース）で進む/自重を選ぶ
+        // （「一塁を捨てて三塁へ直接投げる」分岐は廃止済み。ResolveGrounderAdvance 参照）。送り判定1段だけが本塁・三塁レースと同じ流儀で入る。それ以外（フォース・フライ・
         // extraOuts>0・home無し）は従来テーブル（ProductiveOutAdvanceProb）へフォールバック（rng消費順も従来どおり）。
         // フライ捕球での非フォース進塁はタッチアップ＝捕球まで塁を離れられない。絵の起点にだけ使う
         // 観測値（表示専用・乱数不使用。issue score-display-before-home-touch）。

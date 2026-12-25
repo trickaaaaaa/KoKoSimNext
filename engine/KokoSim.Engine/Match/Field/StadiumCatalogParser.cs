@@ -5,7 +5,7 @@ namespace KokoSim.Engine.Match.Field;
 
 /// <summary>
 /// data/stadiums.yaml を <see cref="Stadium"/> の一覧へ変換する純パーサ（IO・依存なし＝不変条件#3。issue #905）。
-/// Unity は YamlDotNet（<c>KokoSim.Config.StadiumCatalogLoader</c>）を持たないので、StreamingAssets に複製した
+/// Unity は YamlDotNet（<c>KokoSim.Config.StadiumCatalogLoader</c>）を持たないので、Resources（TextAsset）に複製した
 /// 同じ YAML をこれで読む。<b>解釈は Config 側のローダと1件残らず一致させる</b>
 /// （<c>StadiumCatalogParserConsistencyTests</c> が実ファイルで固定する）。
 ///

@@ -847,7 +847,7 @@ public sealed record FieldingCoefficients
     /// 見ないため、内野手の頭を越えて内野の後ろ（内野の深さ〜外野の定位置の間）へすぐ落ちる低い飛球は、着地点まで
     /// 背走しないと捕れない扱いになり、ほぼ全部安打だった。内野手（一・二・三・遊）だけ、落ちてくる途中のこの高さ
     /// 以下の点でも迎えて捕れるとする（到達・予算の式は上昇区間と同じ＝人の脚力と反応の範囲を超えない）。
-    /// 背走しながら肩越しに捕るので、正面で跳べる <see cref="LineDriveReachHeightM"/> より低い。0以下＝無効。
+    /// 背走しながら肩越しに捕る想定だが、いまの既定は <see cref="LineDriveReachHeightM"/> と同じ2.2m（どちらも2.20）。0以下＝無効。
     /// </summary>
     public double InfieldDescendingCatchHeightM { get; init; } = 2.2;
 }

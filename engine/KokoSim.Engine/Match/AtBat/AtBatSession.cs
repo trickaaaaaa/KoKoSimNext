@@ -30,8 +30,8 @@ public readonly record struct PitchResolution(bool EndsPlateAppearance, bool Squ
 /// 従来の密ループと <b>打席結果・消費RNG・球数まで完全一致</b>する。1球内のRNG消費順（配球→散布→打者判断
 /// →コンタクト→守備）は現行と1ビットも変えない。yield（球間の采配窓）は乱数を消費しない。</para>
 ///
-/// <para>Phase A では通常打席の投球ループだけを担う。バント/スクイズ/盗塁/敬遠は GameEngine 側の
-/// 従来経路のまま温存する（統一は Phase D）。</para>
+/// <para>通常打席に加え、バント・スクイズ・敬遠もこの投球ループを通る（設計書15 Phase D で統一済み）。
+/// 盗塁の解決だけは GameEngine 側に残る。</para>
 /// </summary>
 public sealed class AtBatSession
 {
