@@ -1556,6 +1556,16 @@ captures:
     attempts: 1
     window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(0), shot, CancelSubstitutionForCapture, OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(Pitcher), shot, CancelSubstitutionForCapture, OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(Shortstop), shot, CancelSubstitutionForCapture]
 
+  # ── 降りた投手兼DHの先発は、DH解除で守備に就いても投手へ戻れない（issue #2956・規則5.11(b)）。
+  #    11-ui＝継投→DH解除で左翼へ→投枠＋左翼（元の先発）を選んだ姿：確定できず理由が出る ──
+  - id: two-way-no-return-2956
+    name: "交代パネル：降りた投手兼DHの先発を、DH解除で守備に就けた後に登板させようとすると理由つきで弾く（#2956）"
+    scenario: two-way-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(0), ApplySubstitutionForCapture, CloseSubstitutionForCapture, wait(1), OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(LeftField), shot, ApplySubstitutionForCapture, CloseSubstitutionForCapture, wait(1), OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(LeftField), shot, ApplySubstitutionForCapture, shot, CancelSubstitutionForCapture]
+
   # 11-ui＝代打（9番＝投手兼DH）の控えを選んだ姿：本人はDHを退くだけで投手は続ける
   - id: two-way-pinch-hit-2361
     name: "交代パネル：投手兼DHへの代打は、本人がDHを退くだけで投手は続ける（#2361）"
