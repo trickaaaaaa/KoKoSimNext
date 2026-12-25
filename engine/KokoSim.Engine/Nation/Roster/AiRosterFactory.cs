@@ -273,7 +273,6 @@ public static class AiRosterFactory
         };
     }
 
-    /// <summary>新入生の能力中心（未熟スタート＝Strength − FreshmanGap ＋ 名声上振れ）。</summary>
     /// <summary>
     /// 入学時の能力中心。<b>実ゲームのAI校はこちらが本線</b>（永続ロスター #80 は
     /// <see cref="StrengthTeamFactory.Create"/> を通らず <see cref="StrengthTeamFactory.Pitcher"/> /

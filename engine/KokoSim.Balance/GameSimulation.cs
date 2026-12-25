@@ -299,10 +299,10 @@ public static partial class GameSimulation
         return total.ToStats(games);
     }
 
-    /// <summary>並列集計用の部分和（整数のみ＝マージ順に依らず決定論）。</summary>
     /// <summary>ゾーン内の位置をEdgeProximity（中心0〜縁上1）で3分割する（issue #1967。0=真ん中&lt;1/3・1=中間・2=縁≥2/3）。</summary>
     private static int ZoneThird(double edgeProximity) => edgeProximity < 1.0 / 3.0 ? 0 : edgeProximity < 2.0 / 3.0 ? 1 : 2;
 
+    /// <summary>並列集計用の部分和（整数のみ＝マージ順に依らず決定論）。</summary>
     private sealed class Accumulator
     {
         public readonly int[] Hist = new int[30];

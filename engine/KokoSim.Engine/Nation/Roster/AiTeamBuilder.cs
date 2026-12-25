@@ -324,7 +324,6 @@ public static class AiTeamBuilder
         return Core.AssignmentSolver.MaxWeight(w);
     }
 
-    /// <summary>投手の起用序列スコア（球速レベル＋制球＋キレ＋スタミナレベル）。</summary>
     /// <summary>
     /// 投手の起用序列スコア＝4能力の合計から<b>型の上乗せの合計を差し引いた</b>地力（issue #908）。
     /// 上乗せは試合の失点が型によらず揃うよう校正してあり合計は揃っていないので、素の合計で並べると
