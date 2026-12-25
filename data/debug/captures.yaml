@@ -81,14 +81,14 @@ captures:
     manager: home
     view: panel
     attempts: 1
-    window_calls: [expect(TacticsAcceptingInputForCapture=True), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), expect(TacticsAcceptingInputForCapture=False), shot, wait_until(PitchInFlightForCapture), expect(WindupAwaitsReleaseForCapture=False), expect(TacticsAcceptingInputForCapture=True), shot]
+    window_calls: [expect(TacticsAcceptingInputForCapture=True), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(WindupAwaitsReleaseForCapture=False), expect(TacticsAcceptingInputForCapture=True), shot]
   - id: accept-windup-bunt-2927
     name: "振りかぶり前に押したバントは初球に効き、構えが解けない（issue #2927）"
     scenario: steal-sign-lab
     manager: home
     view: panel
     attempts: 1
-    window_calls: [SelectPitchBattingForCapture(Bunt), expect(PendingTacticsForCapture=Bunt), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), expect(TacticsAcceptingInputForCapture=False), expect(BatterBuntingForCapture=True), shot, wait_until(PitchInFlightForCapture), expect(BatterBuntingForCapture=True), expect(TacticsAcceptingInputForCapture=True), shot]
+    window_calls: [SelectPitchBattingForCapture(Bunt), expect(PendingTacticsForCapture=Bunt), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), expect(BatterBuntingForCapture=True), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(BatterBuntingForCapture=True), expect(TacticsAcceptingInputForCapture=True), shot]
   - id: accept-windup-relief-2927
     name: "打席の途中で継投した直後の球：振りかぶり中は押せず、リリースで戻る（issue #2927）"
     scenario: steal-sign-lab
@@ -96,7 +96,7 @@ captures:
     view: panel
     attempts: 1
     window_pitch: 2
-    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(1), ApplySubstitutionForCapture, expect(TacticsAcceptingInputForCapture=True), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), expect(TacticsAcceptingInputForCapture=False), shot, wait_until(PitchInFlightForCapture), expect(TacticsAcceptingInputForCapture=True), shot]
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(1), ApplySubstitutionForCapture, expect(TacticsAcceptingInputForCapture=True), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), shot, wait_until(PitchInFlightForCapture), expect(TacticsAcceptingInputForCapture=True), shot]
 
   # ── 電光掲示板の風（issue #1810）。強い風（3.5m/s 以上）のときだけ矢印＋m/s が出て、弱い・無風の日は何も出ない ──
   # デモ試合には天気（＝風）が無いので、overrides で風速・向きを与えて掲示板（イニング間のスコア画面）を撮る。
