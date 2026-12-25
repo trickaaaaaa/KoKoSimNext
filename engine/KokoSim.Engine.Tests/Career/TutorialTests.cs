@@ -151,7 +151,7 @@ public sealed class TutorialTests
     [Fact]
     public void Table_HasArrivalAndEveryScene_AsSystemEvents_SpokenByTheTeamManager()
     {
-        var events = EventTableParser.Parse(File.ReadAllText(FindDataFile("events.yaml")));
+        var events = EventTableParser.Parse(File.ReadAllText(TestData.Find("events.yaml")));
         var ids = AllScenes().Select(Tutorial.EventId)
             .Concat(new[] { Tutorial.ArrivalNewSchoolEventId, Tutorial.ArrivalTransferEventId, Tutorial.DismissedEventId });
         foreach (var id in ids)
@@ -170,7 +170,7 @@ public sealed class TutorialTests
     [Fact]
     public void NewSchoolArrival_EveryVariant_SaysFirstYearsOnly_AndTeacherAppointment_WithoutManagerSpeaking()
     {
-        var events = EventTableParser.Parse(File.ReadAllText(FindDataFile("events.yaml")));
+        var events = EventTableParser.Parse(File.ReadAllText(TestData.Find("events.yaml")));
         var e = events.Single(x => x.Id == Tutorial.ArrivalNewSchoolEventId);
         Assert.Contains("教員", e.Text);
         foreach (var v in e.Variants)
@@ -182,15 +182,4 @@ public sealed class TutorialTests
         }
     }
 
-    private static string FindDataFile(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", fileName);
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException($"data/{fileName} がリポジトリ内に見つかりません。");
-    }
 }

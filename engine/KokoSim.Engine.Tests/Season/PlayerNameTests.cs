@@ -240,7 +240,7 @@ public sealed class PlayerNameTests
     public void Yaml_AndBakedDefaults_AreInSync()
     {
         var yaml = PlayerNamesLoader.LoadFromFile(
-            Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("player-names.yaml"));
+            TestData.Find("player-names.yaml"));
         var baked = new PlayerNameVocab();
 
         Assert.Equal(baked.GivenWeightExponent, yaml.GivenWeightExponent, 6);

@@ -57,7 +57,7 @@ public sealed class DraftLoaderTests
     [Fact]
     public void LoadsRepositoryDraftFile()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("draft.yaml");
+        var path = TestData.Find("draft.yaml");
         var c = DraftLoader.LoadFromFile(path);
 
         // 数値の健全性（バンド境界は降順、加重は正）。
@@ -74,14 +74,14 @@ public sealed class DraftLoaderTests
     public void RepositoryDraftFile_MatchesCsharpDefaults()
     {
         // Unity 実プレイは YAML を読まず C# 既定で走る（不変条件#4）。record の値等価で全項目を比べる。
-        var c = DraftLoader.LoadFromFile(YamlSentinelSupport.FindDataFile("draft.yaml"));
+        var c = DraftLoader.LoadFromFile(TestData.Find("draft.yaml"));
         Assert.Equal(new KokoSim.Engine.Career.Draft.DraftCoefficients(), c);
     }
 
     [Fact]
     public void EveryNumericYamlLeaf_ReachesTheModel()
     {
-        var sentinel = YamlSentinelSupport.Build(YamlSentinelSupport.FindDataFile("draft.yaml"));
+        var sentinel = YamlSentinelSupport.Build(TestData.Find("draft.yaml"));
         var c = DraftLoader.Parse(sentinel.Text);
         var seen = YamlSentinelSupport.NumbersOf(c).Select(YamlSentinelSupport.Key).ToHashSet();
 

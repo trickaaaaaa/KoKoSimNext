@@ -136,7 +136,7 @@ public sealed class AbilitySensitivityTests
     public void AbilitySensitivityTargets_AreBoundToKnownConditions()
     {
         var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+            TestData.Find("balance-targets.yaml"));
         var ids = AbilitySweep.Conditions.Select(c => c.Id).ToHashSet();
 
         Assert.NotEmpty(targets.Abilities);

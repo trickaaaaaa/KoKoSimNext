@@ -16,7 +16,7 @@ public sealed class SpringRegionalEngineTests
 
     private static RegionalFormatSet LoadSpring()
         => RegionalFormatParser.Parse(System.IO.File.ReadAllText(
-            Balance.BalanceRegressionTests.FindDataFile("spring-regional-tournaments.yaml")));
+            TestData.Find("spring-regional-tournaments.yaml")));
 
     private static NationModel MiniNation(int prefectures = 3, int perPref = 8)
     {
@@ -35,7 +35,7 @@ public sealed class SpringRegionalEngineTests
     [Fact]
     public void SpringFormat_AgreesWithConfigLoader()
     {
-        var path = Balance.BalanceRegressionTests.FindDataFile("spring-regional-tournaments.yaml");
+        var path = TestData.Find("spring-regional-tournaments.yaml");
         var viaConfig = KokoSim.Config.RegionalFormatLoader.LoadFromFile(path);
         var viaParser = LoadSpring();
 
@@ -61,7 +61,7 @@ public sealed class SpringRegionalEngineTests
     {
         // 春の東京は都大会が地区大会を兼ねず、上位2校が関東大会へ出る（issue #1819）。ほかの地区割りは秋と同じ。
         var autumn = RegionalFormatParser.Parse(System.IO.File.ReadAllText(
-            Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml")));
+            TestData.Find("pref-formats/regional-tournaments.yaml")));
         var spring = LoadSpring();
 
         Assert.Equal(autumn.Regions.Select(r => r.Region).Where(r => r != "tokyo"), spring.Regions.Select(r => r.Region));
@@ -126,7 +126,7 @@ public sealed class SpringRegionalEngineTests
     public void HostBonusBerths_DefaultsToOne_ForTheAutumnTable()
     {
         var autumn = RegionalFormatParser.Parse(System.IO.File.ReadAllText(
-            Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml")));
+            TestData.Find("pref-formats/regional-tournaments.yaml")));
         Assert.All(autumn.Regions, r => Assert.Equal(1, r.HostBonusBerths));
     }
 

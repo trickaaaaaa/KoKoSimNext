@@ -16,27 +16,6 @@ namespace KokoSim.Engine.Saves;
 /// </summary>
 internal static class AiRosterSaves
 {
-    // ===== NationRosters（materialize 済み全校） =====
-
-    public static JsonArray NationRostersToJson(NationRosters rosters)
-    {
-        var ids = new List<int>(rosters.Schools);
-        ids.Sort();
-        var arr = new JsonArray();
-        foreach (var id in ids)
-            if (rosters.TryGet(id, out var r))
-                arr.Add(SchoolRosterToJson(r));
-        return arr;
-    }
-
-    /// <summary>空の <see cref="NationRosters"/> へ復元する（既存エントリは <see cref="NationRosters.ClearRosters"/> で一掃）。</summary>
-    public static void RestoreInto(NationRosters target, JsonArray arr)
-    {
-        target.ClearRosters();
-        foreach (var v in arr.Items)
-            target.RestoreRoster(SchoolRosterFromJson(v.AsObject()));
-    }
-
     // ===== AiSchoolRoster =====
 
     public static JsonObject SchoolRosterToJson(AiSchoolRoster r)

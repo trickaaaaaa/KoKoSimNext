@@ -147,7 +147,7 @@ public sealed class CoefficientsLoaderTests
     [Fact]
     public void LoadsRepositoryCoefficientsFile()
     {
-        var path = FindDataFile("coefficients.yaml");
+        var path = TestData.Find("coefficients.yaml");
         var bundle = CoefficientsLoader.LoadFromFile(path);
 
         Assert.Equal(1, bundle.Version);
@@ -257,19 +257,5 @@ public sealed class CoefficientsLoaderTests
         Assert.Equal(0.5, bundle.PitchRecovery.MaxReductionFraction, 6);
     }
 
-    /// <summary>テスト実行ディレクトリから上へ辿って data/ 配下のファイルを探す。</summary>
-    private static string FindDataFile(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", fileName);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException($"data/{fileName} がリポジトリ内に見つかりません。");
-    }
+
 }

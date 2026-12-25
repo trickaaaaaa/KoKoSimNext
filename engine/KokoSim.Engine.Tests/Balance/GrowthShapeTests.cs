@@ -17,7 +17,7 @@ public sealed class GrowthShapeTests
     private const ulong Seed = 42UL;
 
     private static GrowthShapeTargets LoadTargets()
-        => BalanceTargetsLoader.LoadGrowthShapeFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+        => BalanceTargetsLoader.LoadGrowthShapeFromFile(TestData.Find("balance-targets.yaml"));
 
     /// <summary>Heavy の学校数とシード（2026-12-05 オーナー決定＝2000校×2シードの平均。1シードあたり新入生 約2万人）。</summary>
     private const int HeavySchools = 2000;

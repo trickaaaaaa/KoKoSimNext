@@ -198,7 +198,7 @@ public sealed class HiddenGrowthWordTests
     [Fact]
     public void Words_CoverEveryKindAndLine_AndHiddenGrowingAbilities()
     {
-        var path = Path.Combine(FindRepoRoot(), "data", "hidden-growth-words.yaml");
+        var path = TestData.Find("hidden-growth-words.yaml");
         var words = HiddenGrowthWordsParser.Parse(File.ReadAllText(path));
         foreach (var kind in HiddenGrowthWordModel.Kinds)
             foreach (var line in System.Enum.GetValues(typeof(HiddenWordLine)).Cast<HiddenWordLine>())
@@ -216,15 +216,9 @@ public sealed class HiddenGrowthWordTests
     [Fact]
     public void Events_ExistForEveryKind()
     {
-        var text = File.ReadAllText(Path.Combine(FindRepoRoot(), "data", "events.yaml"));
+        var text = File.ReadAllText(TestData.Find("events.yaml"));
         foreach (var kind in HiddenGrowthWordModel.Kinds)
             Assert.Contains("id: hidden_growth_" + HiddenGrowthWordModel.KeyOf(kind).Replace('.', '_'), text);
     }
 
-    private static string FindRepoRoot()
-    {
-        var dir = new DirectoryInfo(System.AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "global.json"))) dir = dir.Parent;
-        return dir?.FullName ?? throw new DirectoryNotFoundException("repo root");
-    }
 }

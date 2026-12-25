@@ -25,7 +25,7 @@ public sealed class BattedBallBearingTests
     public void OutfieldCatches_AreNotCenterHeavy(ulong seed)
     {
         var p = AtBatSimulation.RunBearingProfile(
-            AtBats, seed, BalanceRegressionTests.FindDataFile("coefficients.yaml"));
+            AtBats, seed, TestData.Find("coefficients.yaml"));
         _out.WriteLine(p.ToMarkdown());
 
         // しきい値は実測で決めた（オーナー決定 2026-07-27）。issue 起票時の目安は 40% だったが、
@@ -48,7 +48,7 @@ public sealed class BattedBallBearingTests
     public void BearingHistogram_IsNotConcentratedInTheMiddleThird(ulong seed)
     {
         var p = AtBatSimulation.RunBearingProfile(
-            AtBats, seed, BalanceRegressionTests.FindDataFile("coefficients.yaml"));
+            AtBats, seed, TestData.Find("coefficients.yaml"));
         _out.WriteLine(p.ToMarkdown());
 
         // 中央3分の1（|方位| < 15°）。修正前は 56.1%。
@@ -63,7 +63,7 @@ public sealed class BattedBallBearingTests
     [Fact]
     public void PullDirection_FlipsWithBatterHandedness()
     {
-        var coeff = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeff = TestData.Find("coefficients.yaml");
         var right = AtBatSimulation.RunBearingProfile(AtBats, 7UL, coeff, batsOverride: Engine.Players.Handedness.Right);
         var left = AtBatSimulation.RunBearingProfile(AtBats, 7UL, coeff, batsOverride: Engine.Players.Handedness.Left);
         _out.WriteLine("右打\n" + right.ToMarkdown());

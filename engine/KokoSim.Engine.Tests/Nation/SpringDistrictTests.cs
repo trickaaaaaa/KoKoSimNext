@@ -14,7 +14,7 @@ public sealed class SpringDistrictTests
 {
     private static IEnumerable<string> PrefFormatTexts()
     {
-        var dir = Path.GetDirectoryName(Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml"))!;
+        var dir = Path.GetDirectoryName(TestData.Find("pref-formats/regional-tournaments.yaml"))!;
         return Directory.GetFiles(dir, "*.yaml").Where(f => !f.EndsWith("regional-tournaments.yaml")).Select(File.ReadAllText);
     }
 

@@ -50,7 +50,7 @@ public static class PlayerGameLog
         foreach (var g in store.Games)
         {
             index++;
-            if (!q.Scope.Includes(g) || (g.Header.SchoolId != school && g.Header.OpponentId != school)) continue;
+            if (!q.Scope.Includes(g) || !g.Header.CountsFor(school)) continue;
             var away = (g.Header.SchoolId == school) == g.Header.ManagerIsAway;
 
             var batted = g.PlateAppearances.Where(p => p.IsResolved && p.IsTop == away && p.BatterId == id).ToList();

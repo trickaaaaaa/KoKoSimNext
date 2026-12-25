@@ -20,7 +20,7 @@ public class DisplayNamesTests
     {
         // 架空名に替えたら engine の既定値（Balance CLI・engine 単体のテストが使う）もそろえる。
         // 片方だけ替えた状態を赤で知らせる（不変条件#4 と同じ考え方）。
-        var table = DisplayNamesParser.Parse(File.ReadAllText(FindDataFile("display-names.yaml")));
+        var table = DisplayNamesParser.Parse(File.ReadAllText(TestData.Find("display-names.yaml")));
         var defaults = new DisplayNames();
         foreach (var (key, get) in DisplayNames.Keys)
             Assert.True(get(defaults) == get(table), $"{key}: 表「{get(table)}」と既定値「{get(defaults)}」が違う");
@@ -30,7 +30,7 @@ public class DisplayNamesTests
     public void RepositoryTable_WritesEveryKey()
     {
         // 書き忘れたキーは黙って既定値（実名）になる＝架空名に替えたつもりで実名が残る。全部書いてあることを固定する。
-        var text = File.ReadAllText(FindDataFile("display-names.yaml"));
+        var text = File.ReadAllText(TestData.Find("display-names.yaml"));
         foreach (var (key, _) in DisplayNames.Keys)
             Assert.Contains("\n" + key + ":", "\n" + text.Replace("\r", ""));
     }
@@ -82,7 +82,7 @@ public class DisplayNamesTests
     {
         // 実名を文に直接書くと、表を替えてもその文だけ実名が残る。差し込み語で書く（コメント行は対象外）。
         var banned = new[] { "甲子園", "センバツ", "選抜", "神宮", "選手権" };
-        var lines = File.ReadAllLines(FindDataFile("events.yaml"));
+        var lines = File.ReadAllLines(TestData.Find("events.yaml"));
         for (var i = 0; i < lines.Length; i++)
         {
             var line = lines[i].TrimStart();
@@ -92,17 +92,6 @@ public class DisplayNamesTests
         }
     }
 
-    private static string FindDataFile(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", fileName);
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException($"data/{fileName} がリポジトリ内に見つかりません。");
-    }
 }
 
 /// <summary>

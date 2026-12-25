@@ -183,7 +183,7 @@ public sealed class TimelineTests
     [Fact]
     public void FormationsYaml_LoadsAndMatchesDefaultShape()
     {
-        var path = BalanceRegressionTests.FindDataFile("defensive-formations.yaml");
+        var path = TestData.Find("defensive-formations.yaml");
         var table = FormationsLoader.LoadFromFile(path);
         foreach (BallZone zone in System.Enum.GetValues(typeof(BallZone)))
         {
@@ -3139,7 +3139,7 @@ public sealed class TimelineTests
     [Fact]
     public void FormationsYaml_MatchesDefaultTableExactly()
     {
-        var path = BalanceRegressionTests.FindDataFile("defensive-formations.yaml");
+        var path = TestData.Find("defensive-formations.yaml");
         var yaml = FormationsLoader.LoadFromFile(path);
         foreach (BallZone zone in System.Enum.GetValues(typeof(BallZone)))
         {
