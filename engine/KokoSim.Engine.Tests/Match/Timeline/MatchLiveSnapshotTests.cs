@@ -568,15 +568,47 @@ public sealed class MatchLiveSnapshotTests
         // 前の投手には確定済みの球数として付いている
         Assert.Equal(before.Pitches + thrown, prog.TodayPitchingOf(teamIsAway: false, outgoing)!.Pitches);
 
-        // 打席が終わった後も、前の投手は交代までの球数のまま・新投手は残りの球だけ。
-        var newPitchesAtWindow = 0;
-        while (prog.AdvancePitch() == AdvancePitchResult.Pitch && prog.CurrentAtBat is { IsTop: true })
-            newPitchesAtWindow = prog.CurrentAtBat!.PitchNumberInPa - 1 - thrown;
+        // 打席が終わるまで進める。前の投手は交代までの球数のまま・新投手は残りの球ちょうど。
+        // 打席の総球数は確定した打席の記録（PlayLog）の最後の1行から取る。
+        var plateAppearancesBefore = prog.PlayLog.Count;
+        AdvancePitchResult next;
+        do
+        {
+            next = prog.AdvancePitch();
+        } while (next == AdvancePitchResult.Pitch);
+        Assert.Equal(AdvancePitchResult.PlateAppearance, next);
+        Assert.Equal(plateAppearancesBefore + 1, prog.PlayLog.Count);
+        var paPitches = prog.PlayLog[^1].Pitches;
+        Assert.True(paPitches > thrown, "交代の後も1球以上投げて決着するはず");
         var oldLine = prog.TodayPitchingOf(teamIsAway: false, outgoing)!;
         Assert.Equal(before.Pitches + thrown, oldLine.Pitches);
-        Assert.True(newPitchesAtWindow >= 0);
         var newLine = prog.TodayPitchingOf(teamIsAway: false, reliever);
-        Assert.True((newLine?.Pitches ?? 0) >= 1, "新投手に残りの球が付いていない");
+        Assert.Equal(paPitches - thrown, newLine?.Pitches ?? 0);
+    }
+
+    // 打席の途中で継投した試合を最後まで進めると、両投手の球数の合計が試合の総投球数（守る側ぶん）と合う。
+    [Fact]
+    public void MidPaRelief_PitchesAcrossBothPitchersSumToGameTotal()
+    {
+        var prog = new MatchProgression(Team("A", withSourceIds: false, withBench: true),
+            Team("H", withSourceIds: true, withBench: true),
+            new GameContext { CaptureTimelines = true, CapturePitches = true }, 43UL);
+        AdvancePitchResult r;
+        do
+        {
+            r = prog.AdvancePitch();
+        } while (r != AdvancePitchResult.Finished
+            && !(r == AdvancePitchResult.Pitch && prog.CurrentAtBat is { IsTop: true, PitchNumberInPa: >= 4 }));
+        Assert.Equal(AdvancePitchResult.Pitch, r);
+        var reliever = prog.SubstitutionOptions(teamIsAway: false).Reserves.First(p => p.Position == FieldPosition.Pitcher);
+        Assert.True(prog.ChangePitcher(teamIsAway: false, reliever));
+
+        while (prog.AdvancePitch() != AdvancePitchResult.Finished) { }
+        var result = prog.BuildResult();
+        // 両チームの投手の球数の合計 ＝ 試合の総投球数（未決着で終わった打席の球も含む）
+        var sum = result.HomePitching.Sum(l => l.Pitches) + result.AwayPitching.Sum(l => l.Pitches);
+        Assert.Equal(result.TotalPitches, sum);
+        Assert.Contains(result.HomePitching, l => l.Name == reliever.Name);
     }
 
     // ===== issue #407: 対決ビューの投手HUDに与四死球を出す（LivePitcherToday.Walks/HitByPitch）=====
