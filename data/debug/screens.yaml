@@ -2877,7 +2877,9 @@ screens:
       - wait: 30
       - read: =GameSession.Current.ReachedMatchDay
       - shot: 02-after-click
-      - call: EventService.Clear()
+      - click: ev-novel
+      - click: ev-novel
+      - wait: 10
       - shot: 03-stop-reason-2965
 
   - id: japan-map-north-2291
