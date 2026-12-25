@@ -174,6 +174,43 @@ public sealed class SamePitchPlayResolutionTests
         Assert.True(caught >= 10, $"盗塁死で3アウトになったシードが足りない（{caught} 件）");
     }
 
+    /// <summary>
+    /// 2'. 2アウト一・三塁・2ストライクの重盗の球が三振なら、三振が3アウト目＝得点も盗塁も残らない（issue #2953）。
+    /// 9回裏同点でも試合は終わらない（サヨナラにならない）。
+    /// </summary>
+    [Theory]
+    [InlineData(1, true, 0, 0)]    // 1回表
+    [InlineData(9, false, 3, 3)]   // 9回裏同点
+    public void DoubleSteal_StrikeoutAtTwoOuts_NoRunNoSteal(int inning, bool isTop, int away, int home)
+    {
+        var struck = 0; var dropped = 0; var outs3 = 0;
+        for (ulong seed = 1; seed <= 600; seed++)
+        {
+            var ctx = new GameContext { Baserunning = C with { DoubleStealThirdBreakProb = 1.0 } };
+            var prog = new MatchProgression(Team("A"), Team("H"), ctx, seed, new ScenarioStart
+            {
+                Inning = inning, IsTop = isTop, Outs = 2, OnFirst = true, OnThird = true, Strikes = 2,
+                AwayScore = away, HomeScore = home,
+            });
+            if (prog.AdvancePitch() != AdvancePitchResult.Pitch) continue;
+            prog.SetStealAttempt(offenseIsAway: isTop, StartType.Normal, StealTarget.Second);
+            prog.AdvancePitch();
+            var (log, _) = PlayFirstPas(prog);
+            if (log.Count == 0 || log[0] is not { Result: PlateAppearanceResult.Strikeout, Pitches: 1, OutsBefore: 2 } pa) continue;
+            struck++;
+            // 盗塁は成立しない（振り逃げが成立した球でも、盗塁の記録は取り消して走塁は振り逃げの解決に任せる）。
+            Assert.DoesNotContain(prog.BuildResult().StealLog, s => s.Success);
+            if (pa.OutsThisPa == 0) { dropped++; continue; }   // 振り逃げ成立: 走者の進塁・得点は振り逃げの解決（打者が一塁へ）
+            // 打者アウト＝3アウト目: 得点なし・サヨナラなし。
+            outs3++;
+            Assert.Equal(0, pa.RunsScored);
+            Assert.Equal(away, prog.AwayScore);
+            Assert.Equal(home, prog.HomeScore);
+            if (!isTop) Assert.True(prog.CurrentAtBat is null || prog.CurrentAtBat.IsTop, $"seed {seed}: サヨナラで終わった");
+        }
+        Assert.True(outs3 >= 5, $"三振で3アウト目になったシードが足りない（{outs3} 件・振り逃げ {dropped} 件）");
+    }
+
     /// <summary>3. 2アウトのスクイズは、打者が一塁でアウト（3アウト目）なら三塁走者の得点を認めない（規則5.08(a)）。</summary>
     [Fact]
     public void Squeeze_BatterOutForThirdOut_DoesNotScoreRunnerFromThird()
