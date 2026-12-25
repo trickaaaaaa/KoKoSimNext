@@ -4054,30 +4054,28 @@ screens:
     name: "愛知（東海）：秋季県大会の展望（第Nシード／ノーシード）→秋季東海大会の展望（シード校だけ第Nシード・他は欄なし）（issue #2549）"
     steps:
       - new_game: {seed: 1, prefecture: 22, school: 桜丘, district: 0}
+      - call: TutorialService.Progress.Dismiss()
       - boost_roster: {level: 95, cap: 99}
       - advance_to_kind: Autumn
+      - call: HomeState.Current.ConsumeBanner()
+      - call: EventService.Clear()
+      - show: TournamentPreview
       - wait: 10
-      - click: ev-novel
-      - wait: 3
-      - click: ev-novel
-      - wait: 5
-      - click: nav-tournament
-      - wait: 30
-      - read: =ScreenRouter.Instance.CurrentScreen
-      - shot: 01-autumn-prefecture-preview
+      - click: tp-go-preview
+      - wait: 10
+      - read: =GameSession.Current.Title
+      - shot: {name: 01-autumn-prefecture-preview, h: 2600}
       - play_tournament: ""
       - advance_to_kind: Regional
+      - call: HomeState.Current.ConsumeBanner()
+      - call: EventService.Clear()
       - read: =GameSession.Current.Title
       - read: =GameSession.Current.Field.Count
+      - show: TournamentPreview
       - wait: 10
-      - click: ev-novel
-      - wait: 3
-      - click: ev-novel
-      - wait: 5
-      - click: nav-tournament
-      - wait: 30
-      - read: =ScreenRouter.Instance.CurrentScreen
-      - shot: 02-regional-preview
+      - click: tp-go-preview
+      - wait: 10
+      - shot: {name: 02-regional-preview, h: 2600}
 
   # ── 転任した年の入部予定者（issue #2542）。第46週で転任した直後に、転任先の予定者が並び、4月にその子たちが入部する。
   - id: transfer-prospects-2542
