@@ -2885,7 +2885,6 @@ screens:
       - wait: 3
       - click: ev-novel
       - wait: 10
-      - read: match-stop-reason
       - shot: 03-stop-reason-2965
 
   - id: japan-map-north-2291
