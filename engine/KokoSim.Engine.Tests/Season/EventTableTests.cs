@@ -506,6 +506,16 @@ events:
         Assert.False(e.HasChoices);   // 段の選択は専用の画面（会話の後）で行う
     }
 
+    /// <summary>更新の対象はスカウト網を除く（#1064）ので、会話にスカウトは出さない（issue #2978）。会話は3通りのまま。</summary>
+    [Fact]
+    public void ContractRenewalEvent_HasNoScout_AndKeepsThreeVariants()
+    {
+        var e = RepositoryEvents().Single(x => x.Id == KokoSim.Engine.Career.ContractRenewal.EventId);
+        Assert.Equal(3, e.Variants.Count);
+        foreach (var v in e.Variants)
+            Assert.DoesNotContain(v.Lines, l => l.Who == EventRoles.Scout);
+    }
+
     /// <summary>
     /// 主役つき提示は<b>同じ週でも人が違えば別の会話</b>になること（issue #610）。
     /// 同じ週に2人が同時に故障したとき、一字一句同じ会話が2回続くと「バグに見える」。
