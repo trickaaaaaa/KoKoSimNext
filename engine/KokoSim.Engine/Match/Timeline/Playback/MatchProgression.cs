@@ -251,9 +251,25 @@ public sealed class MatchProgression
     {
         get
         {
-            if (IsFinished || _p.LiveAtBat is not { } at) return 0;
-            return Math.Max(0, Math.Min(PendingPitchIndex, at.PitchNumberInPa - 1));
+            var n = LivePaPitches(out var thrower, out var defendingAway);
+            // 継投を指名した直後（まだ束縛し直す前）は、新投手はこの打席でまだ0球
+            return thrower is not null && _p.OffenseOf(defendingAway).IsSamePerson(thrower, _p.OffenseOf(defendingAway).CurrentPitcher)
+                ? n : 0;
         }
+    }
+
+    /// <summary>
+    /// いまの打席で、前の継投までに確定済みの分を除いた投球数（issue #2957）。投げているのは <paramref name="thrower"/>
+    /// （継投を指名しても次の窓で束縛し直すまでは前の投手のまま）。
+    /// </summary>
+    private int LivePaPitches(out Player? thrower, out bool defendingAway)
+    {
+        thrower = null;
+        defendingAway = false;
+        if (IsFinished || _p.LiveAtBat is not { } at) return 0;
+        thrower = _p.PaPitcher;
+        defendingAway = !at.IsTop;
+        return Math.Max(0, Math.Min(PendingPitchIndex, at.PitchNumberInPa - 1) - _p.PaPitchesCommitted);
     }
 
     /// <summary>
@@ -476,8 +492,10 @@ public sealed class MatchProgression
         var line = team.TodayPitchingOf(player);
         var liveAtBat = _p.LiveAtBat;
         var defending = liveAtBat is not null && liveAtBat.IsTop != teamIsAway;
-        var shown = LivePendingPitches;
-        if (!defending || shown <= 0 || player is null || !player.Equals(team.CurrentPitcher)) return line;
+        Player? thrower = null;
+        var shown = defending ? LivePaPitches(out thrower, out _) : 0;
+        // 打席途中の継投は次の窓で束縛し直すまで前の投手が投げている扱い＝その打席ぶんは前の投手の行へ足す（issue #2957）
+        if (!defending || shown <= 0 || player is null || thrower is null || !team.IsSamePerson(player, thrower)) return line;
         return line is null
             ? new PitchingLine(player.Name, 0, 0, 0, 0, 0, 0, shown, player.SourceId,
                 UniformNumber: player.UniformNumber)

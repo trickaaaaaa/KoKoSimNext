@@ -536,6 +536,49 @@ public sealed class MatchLiveSnapshotTests
         Assert.Equal(0, snap.Home.Pitcher.Pitches);
     }
 
+    // issue #2957: 打席の途中で継投すると、その打席でそこまでに投げた球数は前の投手に付き、新投手は0球から始まる。
+    // 打席の後も前の投手は実際に投げた数・新投手は残りだけになる。
+    [Fact]
+    public void MidPaRelief_PitchesBeforeChangeBelongToOutgoingPitcher()
+    {
+        var prog = new MatchProgression(Team("A", withSourceIds: false, withBench: true),
+            Team("H", withSourceIds: true, withBench: true),
+            new GameContext { CaptureTimelines = true, CapturePitches = true }, 43UL);
+
+        // 表の守備＝ホームの投手。3球投げて未決着の窓まで進める。
+        AdvancePitchResult r;
+        do
+        {
+            r = prog.AdvancePitch();
+        } while (r != AdvancePitchResult.Finished
+            && !(r == AdvancePitchResult.Pitch && prog.CurrentAtBat is { IsTop: true, PitchNumberInPa: >= 4 }));
+        Assert.Equal(AdvancePitchResult.Pitch, r);
+
+        var before = prog.Snapshot().Home.Pitcher;
+        var thrown = prog.CurrentAtBat!.PitchNumberInPa - 1;
+        Assert.Equal(thrown, before.PendingPitches);
+        var outgoing = prog.SubstitutionOptions(teamIsAway: false).CurrentPitcher;
+        var reliever = prog.SubstitutionOptions(teamIsAway: false).Reserves.First(p => p.Position == FieldPosition.Pitcher);
+        Assert.True(prog.ChangePitcher(teamIsAway: false, reliever));
+
+        var after = prog.Snapshot().Home.Pitcher;
+        Assert.Equal(reliever.Name, after.Name);
+        Assert.Equal(0, after.PendingPitches);
+        Assert.Equal(0, after.Pitches);
+        // 前の投手には確定済みの球数として付いている
+        Assert.Equal(before.Pitches + thrown, prog.TodayPitchingOf(teamIsAway: false, outgoing)!.Pitches);
+
+        // 打席が終わった後も、前の投手は交代までの球数のまま・新投手は残りの球だけ。
+        var newPitchesAtWindow = 0;
+        while (prog.AdvancePitch() == AdvancePitchResult.Pitch && prog.CurrentAtBat is { IsTop: true })
+            newPitchesAtWindow = prog.CurrentAtBat!.PitchNumberInPa - 1 - thrown;
+        var oldLine = prog.TodayPitchingOf(teamIsAway: false, outgoing)!;
+        Assert.Equal(before.Pitches + thrown, oldLine.Pitches);
+        Assert.True(newPitchesAtWindow >= 0);
+        var newLine = prog.TodayPitchingOf(teamIsAway: false, reliever);
+        Assert.True((newLine?.Pitches ?? 0) >= 1, "新投手に残りの球が付いていない");
+    }
+
     // ===== issue #407: 対決ビューの投手HUDに与四死球を出す（LivePitcherToday.Walks/HitByPitch）=====
     // 与四球と与死球は別カウントで持つ（表示側で合算する。記録としては正しい形にしておく＝issue本文の要求）。
 

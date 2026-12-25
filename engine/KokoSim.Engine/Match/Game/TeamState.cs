@@ -615,6 +615,19 @@ public sealed class TeamState
         AppearanceOf(key, onMound: true).Pitches += pitches;
     }
 
+    /// <summary>
+    /// 打席の途中で継投したとき、前の投手がその打席で投げた球数と疲労（ギア込み）を前の投手へ確定させる（issue #2957）。
+    /// 交代の時点でスティントは保存済みなのでそこへ足し、登板記録（週の球数上限・成績）にも足す。対戦記録は動かさない。
+    /// </summary>
+    public void CommitMidPaPitches(Player outgoing, int pitches, double fatiguePitches)
+    {
+        if (pitches <= 0) return;
+        var key = KeyOf(outgoing);
+        _stint.TryGetValue(key, out var s);
+        _stint[key] = (s.Pitches + pitches, s.Fatigue + fatiguePitches);
+        RecordUnresolvedPitches(outgoing, pitches);
+    }
+
     /// <summary>当該試合でこの打者が既に完了した打席数（尻上がり等の試合内非線形スキル用, 設計書10）。</summary>
     public int PriorPlateAppearances(Player batter) => _bat.TryGetValue(KeyOf(batter), out var a) ? a.PA : 0;
 

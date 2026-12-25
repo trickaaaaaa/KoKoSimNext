@@ -792,6 +792,7 @@ public static class GameEngine
             var batterOrder = offense.CurrentBatterOrder; // ライブ観戦のスタメン列ハイライト用（打順消費前に採取）
             var currentPitcher = defense.CurrentPitcher; // 成績計上用の投手アイデンティティ
             paPitcher = currentPitcher;
+            p.PaPitcher = currentPitcher;
             // 打者一巡: 打席に立つ選手は塁上に居ないので、前の出塁で残った責任投手を忘れる
             // （残すと救援のときに出た同じ選手の生還が先発へ付く）。
             responsible.Remove(batter);
@@ -998,6 +999,7 @@ public static class GameEngine
             // ギアの消耗は「その球に実際に使ったギア」で数える（issue #2461）。ギアごとの球数を控えて最後に掛ける＝
             // 打席を通して同じギアなら「球数×倍率」の1回の掛け算と同じ値（采配AI同士の試合は1ビットも変わらない）。
             int pushedPitches = 0, coastedPitches = 0, normalPitches = 0;
+            p.PaPitchesCommitted = 0;   // 打席の途中で継投したとき前の投手へ確定させた球数（issue #2957）
             void CountGear(PitcherGear gear, int pitches)
             {
                 if (gear == PitcherGear.Push) pushedPitches += pitches;
@@ -1212,7 +1214,7 @@ public static class GameEngine
             // 采配窓で継投・代打が入ったとき（プレイヤーの手動交代。AI・一括シムはここへ来ない＝帯不変）、
             // この打席の投手・打者を差し替えて実効能力・打席文脈・AtBatSession を組み直す。頭の窓は上で束縛より
             // 前に開いたので通常ここへは来ないが、打席途中の窓（クリック中断→交代）では毎回ここで拾う＝
-            // 新投手が同じカウントから同じ打者に投げ続ける（成績・球数はこの打席ぶんまるごと新投手へ＝簡略）。
+            // 新投手が同じカウントから同じ打者に投げ続ける（球数・疲労は交代までを前の投手へ確定・残りが新投手。対戦・安打・四球は打席を終えた投手に付く）。
             // 乱数は一切消費しない（EffectiveMatchup / BuildAtBatContext はすべて純関数）。
             void RebindMatchup()
             {
@@ -1222,6 +1224,18 @@ public static class GameEngine
                 // 打者有利のカウント（2-0・2-1・3-0・3-1・3-2）で継投して四球なら、その走者は前の投手が負う（規則 9.16(h)）。
                 if (!defense.IsSamePerson(currentPitcher, nextPitcher))
                     walkOwner = session.Balls >= 2 && session.Balls > session.Strikes ? walkOwner ?? currentPitcher : walkOwner;
+                if (!defense.IsSamePerson(currentPitcher, nextPitcher))
+                {
+                    // ここまでの球数と疲労（ギア込み）は前の投手のもの。前の投手のスティントと登板記録へ確定させ、
+                    // 打席の終わりは残りの球だけを新投手へ積む（issue #2957・設計書09 §6.2）。
+                    var thrown = session.PitchCount - p.PaPitchesCommitted;
+                    if (thrown > 0)
+                    {
+                        defense.CommitMidPaPitches(currentPitcher, thrown, PaFatiguePitches());
+                        p.PaPitchesCommitted = session.PitchCount;
+                        pushedPitches = coastedPitches = normalPitches = 0;
+                    }
+                }
                 if (!defense.IsSamePerson(currentPitcher, nextPitcher))
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
                         session.PitchCount + 1, IsPitcher: true, PlayerRef(currentPitcher), PlayerRef(nextPitcher),
@@ -1233,6 +1247,7 @@ public static class GameEngine
                 batter = offense.PeekBatter();
                 currentPitcher = defense.CurrentPitcher;
                 paPitcher = currentPitcher;
+                p.PaPitcher = currentPitcher;
                 responsible.Remove(batter);
                 SyncRunning();
                 ledger.Enter(currentPitcher, bases, outs);
@@ -2197,8 +2212,8 @@ public static class GameEngine
             }
             if (walkoffMidPa)
             {
-                defense.AddPitchesWithFatigue(session.PitchCount, PaFatiguePitches());
-                defense.RecordUnresolvedPitches(currentPitcher, session.PitchCount);
+                defense.AddPitchesWithFatigue(session.PitchCount - p.PaPitchesCommitted, PaFatiguePitches());
+                defense.RecordUnresolvedPitches(currentPitcher, session.PitchCount - p.PaPitchesCommitted);
                 RecordUnresolved();
                 p.TotalPitches += session.PitchCount;
                 p.CurrentBases = bases;
@@ -2210,8 +2225,8 @@ public static class GameEngine
             if (squeezeAbandoned || stealEndedHalf)
             {
                 // 打席は未決着でも投げた球は投手の球数に数える（issue #779。サヨナラ打ち切りと同じ扱い）。
-                defense.AddPitchesWithFatigue(session.PitchCount, PaFatiguePitches());
-                defense.RecordUnresolvedPitches(currentPitcher, session.PitchCount);
+                defense.AddPitchesWithFatigue(session.PitchCount - p.PaPitchesCommitted, PaFatiguePitches());
+                defense.RecordUnresolvedPitches(currentPitcher, session.PitchCount - p.PaPitchesCommitted);
                 RecordUnresolved();
                 p.TotalPitches += session.PitchCount;
                 // 局面スナップショットも3アウトで締める（issue #1050）。打席未決着で半回を抜けるこの経路は Pa() を
@@ -2250,7 +2265,7 @@ public static class GameEngine
                 p.ForceNext(force);
             if (force == Debugging.ForcedOutcome.FirstBaseReceiveError && res.Play?.ErrorKind != Match.Fielding.FieldingErrorKind.Receive)
                 p.ForceNext(force);
-            defense.AddPitchesWithFatigue(res.Pitches, PaFatiguePitches());
+            defense.AddPitchesWithFatigue(res.Pitches - p.PaPitchesCommitted, PaFatiguePitches());
             p.TotalPitches += res.Pitches;
 
             // 死球（設計書03 §3.5）: 当たり所によっては骨折・打撲。
@@ -2372,7 +2387,7 @@ public static class GameEngine
                 var buntErrorRole = buntWild && res.BuntFielding is { } wildFielding ? wildFielding.Fielder : default;
                 ledger.Apply(BuntEvent(res.Result), batter, 1, bases, buntScorers, ResponsibleFor, BatterOuts(bases, batter));
                 FinishPlateAppearance(offense, defense, currentPitcher, batter,
-                    res.Result, buntRuns, buntOuts, res.Pitches, inning, isTop, log, ctx,
+                    res.Result, buntRuns, buntOuts, res.Pitches, inning, isTop, log, ctx, midPaCommitted: p.PaPitchesCommitted,
                     pitcherRuns: buntOwnRuns, unearnedRuns: buntUnearned,
                     timeline: buntTimeline,
                     outsBefore: outs,
@@ -2466,7 +2481,7 @@ public static class GameEngine
                     defense, ctx, rng, (ulong)log.Count * 16 + 4);
                 ledger.Apply(BuntEvent(res.Result), batter, 1, bases, sqScorers, ResponsibleFor, BatterOuts(bases, batter));
                 FinishPlateAppearance(offense, defense, currentPitcher, batter,
-                    res.Result, sqRuns, sqOuts, res.Pitches, inning, isTop, log, ctx,
+                    res.Result, sqRuns, sqOuts, res.Pitches, inning, isTop, log, ctx, midPaCommitted: p.PaPitchesCommitted,
                     pitcherRuns: sqOwnRuns,
                     timeline: sqTimeline,
                     outsBefore: outs,
@@ -3194,7 +3209,7 @@ public static class GameEngine
                 pitcherRuns: ownRunsThisPa,
                 play: res.Play, rbi: rbiRuns,
                 intentionalWalk: defTactics.IntentionalWalk || force == Debugging.ForcedOutcome.IntentionalWalk,
-                changes: paChanges, throwErrors: throwErrors);
+                changes: paChanges, throwErrors: throwErrors, midPaCommitted: p.PaPitchesCommitted);
             // 敬遠（design-14 P1-3・設計書15 Phase D-2a）: 統一ステッパ経由でも、四球の内訳として別記録する。
             if (defTactics.IntentionalWalk) offense.IntentionalWalkCount++;
 
@@ -3560,6 +3575,7 @@ public static class GameEngine
         bool isSacFly = false,
         int unearnedRuns = 0,
         Match.Fielding.FieldingPlay? play = null,
+        int midPaCommitted = 0,
         bool isSacBunt = false,
         int? pitcherRuns = null,
         int? rbi = null,
@@ -3598,7 +3614,7 @@ public static class GameEngine
             : null;
         // pitcherRuns＝この打席の投手に付ける失点（引き継ぎ走者の分は呼び出し側が責任投手へ付けた後）。
         // 省略時は runs 全部＝走者の由来を持たない経路（バント等・得点なし）向け。
-        defense.RecordPitching(pitcher, result, pitcherRuns ?? runs, outsThisPa, pitches, decisivePitch, unearnedRuns);
+        defense.RecordPitching(pitcher, result, pitcherRuns ?? runs, outsThisPa, pitches - midPaCommitted, decisivePitch, unearnedRuns);
         // 動揺からの立ち直り（設計書23 §2.4）: 相性 K が高いバッテリーは自然回復に要るアウトが1つ少ない。
         // 結束（設計書23 §3.4）: 動揺の発生閾値に ±1 の段（U≥70 で動揺しにくく、U<30 でしやすい）。
         defense.NotePitchingResult(result, Math.Max(1, ctx.Tactics.RattledThresholdFor(ctx.Batting.AbilityEffect.Phys(pitcher.Mental))
@@ -3988,6 +4004,12 @@ public sealed class GameProgress
     public bool MercyEnded { get; set; }
     /// <summary>両軍累計球数。</summary>
     public int TotalPitches { get; set; }
+
+    /// <summary>いまの打席で、途中の継投により前の投手へ確定済みの球数（打席頭で0・issue #2957）。</summary>
+    public int PaPitchesCommitted { get; set; }
+
+    /// <summary>いまの打席で球を投げている投手（打席頭と継投の束縛し直しで更新。観測用・issue #2957）。</summary>
+    public Player? PaPitcher { get; set; }
     /// <summary>打席の速報記録（打席確定ごとに追記される）。</summary>
     public List<PlayLogEntry> Log { get; } = new();
     /// <summary>試合中に発生した怪我（設計書03 §3.5）。観測データ＝試合進行・乱数順には影響しない。</summary>
