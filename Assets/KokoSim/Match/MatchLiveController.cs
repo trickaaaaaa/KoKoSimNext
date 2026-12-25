@@ -547,11 +547,14 @@ namespace KokoSim.Unity.Match
         /// </summary>
         /// <para>高速試合モードには待つ相手（再生）が無い。<see cref="_stage"/> は高速に入る前の値のまま残るので、
         /// 高速中は再生中とみなさない（みなすと高速の間ずっとタイムが開かない）。</para>
-        private bool PauseMustWait => ShouldDeferPause(EngineAheadOfScreen, _stage == LiveStage.Play, _fastMode);
+        private bool PauseMustWait => ShouldDeferPause(EngineAheadOfScreen, _stage == LiveStage.Play, _fastMode,
+            _stage == LiveStage.Pitch && _paConfirmed);
 
         /// <summary>タイムを待たせるか（純関数・EditMode テスト用）。</summary>
-        internal static bool ShouldDeferPause(bool engineAhead, bool playbackInProgress, bool fastMode)
-            => engineAhead || (playbackInProgress && !fastMode);
+        /// <para>打席を終わらせる球を投球ステージで描いている間（<paramref name="terminalPitchDrawing"/>・issue #2926）も待たせる。
+        /// 初球は振りかぶりの前に解決済み（<see cref="_paConfirmed"/>）で <see cref="EngineAheadOfScreen"/> が立たない。</para>
+        internal static bool ShouldDeferPause(bool engineAhead, bool playbackInProgress, bool fastMode, bool terminalPitchDrawing = false)
+            => engineAhead || ((playbackInProgress || terminalPitchDrawing) && !fastMode);
         [SerializeField] private float runnerGoHoldSeconds = 1.6f;
         // 出現/消失の演出（issue #479）。USS の transition は display の切替をまたいで走らないので、
         // 「表示にしてから次フレームで is-enter を外す」で出現を、「is-enter を戻してから畳む」で消失を出す。
@@ -850,7 +853,8 @@ namespace KokoSim.Unity.Match
             ApplyDuelViewState();
             // 強制交代（球数制限）は次の半回の守備への継投＝エンジンの局面で開く（画面はまだ前の半回を映している）。
             _subPanel.SetMatch(_prog, _managerIsAway, () => _forcedSubPause ? (bool?)null : ShownOffenseIsTop);
-            _scoutPanel.SetMatch(_prog, _managerIsAway, _awayDisp, _homeDisp, _awaySchoolId, _homeSchoolId);
+            _scoutPanel.SetMatch(_prog, _managerIsAway, _awayDisp, _homeDisp, _awaySchoolId, _homeSchoolId,
+                () => _forcedSubPause ? (bool?)null : ShownOffenseIsTop);
             // 指示パネルの初期フェーズ（1打席目の攻守）。以降は采配窓ごとに OpenWindow が追従させる。
             if (_prog != null) _signPad?.SetPhase(_prog.IsTeamOnOffense(_managerIsAway, ShownOffenseIsTop));
             // 試合開始前の掲示板（校名と空の升目）を先に掲げる。掲げないと最初の打席が確定するまで枠が出ない。
