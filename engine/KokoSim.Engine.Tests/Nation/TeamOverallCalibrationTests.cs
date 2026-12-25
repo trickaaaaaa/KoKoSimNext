@@ -39,6 +39,7 @@ public sealed class TeamOverallCalibrationTests
         var ts = new TeamStrengthCoefficients();
         _out.WriteLine("talentCenter | 旧総合 | 新総合(較正済) | 残差 | ティア");
         double maxResidual = 0;
+        double maxLowResidual = 0;
         foreach (var center in new[] { 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0 })
         {
             double oldSum = 0, newSum = 0;
@@ -54,6 +55,7 @@ public sealed class TeamOverallCalibrationTests
             var newAvg = newSum / samples;
             var residual = newAvg - oldAvg;
             maxResidual = System.Math.Max(maxResidual, System.Math.Abs(residual));
+            if (center <= 50) maxLowResidual = System.Math.Max(maxLowResidual, System.Math.Abs(residual));
             _out.WriteLine($"{center,11:0} | {oldAvg,5:0.0} | {newAvg,12:0.0} | {residual,+5:0.0} | {Tiers.FromStrength(newAvg)}");
         }
         _out.WriteLine($"最大残差 = {maxResidual:0.0}");
@@ -66,6 +68,8 @@ public sealed class TeamOverallCalibrationTests
         // 振り分けられるかが旧判定と完全一致しなくなった（入部時点の率は32.88%→32.87%に校正済みだが、
         // 個々の振り分けは変わる）。強さ80で残差が −3.0〜−3.1 に伸びたぶんだけ 3.0→3.2 に広げる
         // （低〜中位帯は従来どおり |残差|<1.1 のまま・PR参照）。
+        // 実測: 中心20〜50は最大0.99・60=1.66・70=2.37・80=3.13。低〜中位帯は全体の3.2では緩すぎる＝分けて見る。
+        Assert.True(maxLowResidual < 1.2, $"低〜中位帯(中心≤50)の較正残差が大きすぎる: {maxLowResidual:0.00}");
         Assert.True(maxResidual < 3.2, $"較正残差が大きすぎる: {maxResidual:0.0}");
     }
 }

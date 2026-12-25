@@ -123,7 +123,9 @@ public sealed class PhysicalStatsTests
         }
         // 投げた球のほとんどに球速が付く（球数と一致する＝1球も取りこぼさない or 打席外の球だけ差が出る）。
         var thrown = pitchers.Sum(p => p.VelocitySamples);
-        Assert.InRange(thrown, 1, pitchers.Sum(p => p.Pitches));
+        // 実測: 311球中311球（全球に付く）。9割を割ったら記録の取りこぼし。
+        var totalPitches = pitchers.Sum(p => p.Pitches);
+        Assert.InRange(thrown, (int)(totalPitches * 0.9), totalPitches);
         foreach (var p in pitchers.Where(p => p.VelocitySamples > 0))
         {
             Assert.InRange(p.VelocitySumKmh / p.VelocitySamples, 70, 170);
