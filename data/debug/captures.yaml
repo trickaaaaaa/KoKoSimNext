@@ -2041,6 +2041,13 @@ captures:
     view: rig
     overrides: {MatchLiveController.StadiumIdOverrideForCapture: aomori_final, DuelStageRig.CrowdLayersShown: 3}
     shots: [flight_end-1.0, flight_end-0.3, flight_end]
+  - id: stadium-hr-kagoshima
+    name: "球場モデルの確認：本塁打の着弾・フェンス本体の高さ（鹿児島。上端ラインを除いた3.0mで描かれる・issue #2920）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: kagoshima_final}
+    shots: [flight_end-1.0, flight_end-0.3, flight_end]
   - id: stadium-duel-hiroshima
     name: "球場モデルの確認：対決ビュー・ネット裏の一枚絵（広島・スタンドが壁へめり込む古いモデル）"
     scenario: steal-sign-lab

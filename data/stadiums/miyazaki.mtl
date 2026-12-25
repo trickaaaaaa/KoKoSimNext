@@ -23,6 +23,8 @@ newmtl fence_green
 Kd 0.1216 0.3020 0.2353
 newmtl fence_cap
 Kd 0.3725 0.6392 0.5176
+newmtl fencetop__fence_cap
+Kd 0.3725 0.6392 0.5176
 newmtl wall_green
 Kd 0.1451 0.3490 0.2902
 newmtl step_concrete

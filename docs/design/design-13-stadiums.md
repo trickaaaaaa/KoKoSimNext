@@ -176,7 +176,7 @@ stadiums:
 - **焼いた寸法は資産が持つ**: `DuelStadiumMesh.BakedLeftM/BakedRightM/BakedCenterM/BakedFenceHeightM`（左右別・issue #959）。モデルも判定と違う
   寸法の試合では 6.2 と同じ式で変形される（standard＝95/118/3.2、神宮＝97.5/120/3.5）
   **焼いた寸法の出どころは OBJ 先頭の `# kokosim:` 行だけ**（standard は `tools/stadium-gen.py` の PARAMS が書く。コードに既定値は持たない＝無い OBJ は焼けない）。
-  「球場メッシュを検証する」はフェンス高も照合する（フェンス本体＝地面に届くサブメッシュの最大高 vs `BakedFenceHeightM`。上端の黄色いラインは含めない）
+  「球場メッシュを検証する」はフェンス高も照合する（フェンス本体＝`fence_outfield` から上端のラインを除いた面の最大高 vs `BakedFenceHeightM`。上端のラインは元の部位名 `outfield_fence_top_line` の面で、取り込み時に材質名へ `fencetop__` を付けて印にする＝取り込み（`fence_height`）と検証は同じ印で除く。上段の金網・支柱など地面に届かない本体は数える。issue #2920）
 - **外部で作ったモデルの取り込み**は `tools/stadium-import.py` に集約（手作業で直さない）:
   本塁を原点へ／地面の層を2mm刻みに詰める（外部モデルは数cm積むが選手の足は y=0）／判定と照合する部品
   （マウンド・投手板・塁・本塁）を standard の検証済み部品に差し替え／透過の部位を捨てる（シェーダは不透明）／

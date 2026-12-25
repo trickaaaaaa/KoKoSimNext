@@ -377,6 +377,8 @@ def main():
                 name = stand_name(side, c[0], c[2])
             else:
                 name = RENAME.get(g, g)
+            if g == "outfield_fence_top_line":
+                m = FENCE_TOP_PREFIX + m   # 上端のラインの印（RENAME でフェンスへまとめるので、ここで残さないと手がかりが消える。issue #2920）
             emit(name, m, tri)
 
     # 2c. ファウルラインの始点をボックスの前側の白線へ
@@ -577,10 +579,16 @@ def warp_fence_to_engine(V, groups, left, right, center):
 
 # フェンス上端のライン（判定の高さに含めない）の材質名に含まれる語（小文字で比較）
 FENCE_TOP_MATERIAL_KEYS = ("yellow", "fencetop", "fence_top", "topline", "top_line")
+# 元の部位名が outfield_fence_top_line の面の材質に付ける接頭辞（issue #2920）。OBJ・MTL に残り、
+# DuelStadiumBaker の検証（フェンス高）が同じ印で上端ラインを除く＝両者の定義はこの印で一致する。
+# 値は DuelStadiumBaker.FenceTopMaterialPrefix と揃える
+FENCE_TOP_PREFIX = "fencetop__"
 
 
 def fence_height(out):
-    """判定に効くフェンス本体（上端のラインを除く）の高さ。上端ラインは材質名で見分ける。
+    """判定に効くフェンス本体（上端のラインを除く）の高さ。fence_outfield の面のうち、材質名が
+    FENCE_TOP_PREFIX で始まる（元の部位名 outfield_fence_top_line）か、名前に FENCE_TOP_MATERIAL_KEYS を含むものを除いた最大高。
+    上段の金網・支柱など地面に届かない本体は数える（判定の高さは京都4.4m・福岡5.2mのように上段まで含む）。
     issue #1255: 以前は材質名に "Yellow" を含むか（大文字小文字区別）だけで、材質の無い面で落ち、
     "yellow"・"FenceTop" 等の名前では上端ラインまで本体に数えて高さが盛られていた。"""
     def is_top_line(m):
@@ -736,7 +744,8 @@ def write_mtl(base, used, mtl, smtl, mtl_color="linear"):
         if m.startswith("std_"):
             kd = smtl.get(m[4:], {}).get("Kd", (1, 0, 1))            # standard は sRGB のまま
         else:
-            kd = mtl.get(m, {}).get("Kd", (1, 0, 1))
+            src = m[len(FENCE_TOP_PREFIX):] if m.startswith(FENCE_TOP_PREFIX) else m
+            kd = mtl.get(src, {}).get("Kd", (1, 0, 1))
             if mtl_color == "linear":
                 kd = tuple(srgb(c) for c in kd)
         out.append("newmtl %s\nKd %.4f %.4f %.4f" % (m, kd[0], kd[1], kd[2]))
