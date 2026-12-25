@@ -151,14 +151,17 @@ public static partial class GameSimulation
         public long[] FlyErrorsByPos { get; init; } = new long[FieldPositionCount];
         public long[] GroundChancesByPos { get; init; } = new long[FieldPositionCount];
         public long[] GroundErrorsByPos { get; init; } = new long[FieldPositionCount];
+        /// <summary>走塁中の悪送球の失策（issue #2602・<see cref="PlayLogEntry.ThrowErrors"/>）の送球者の位置別。
+        /// 打球の機会に紐づかないので、フライ・ゴロの列（落球率・ゴロ失策率の分母）には混ぜず別の列で持つ。</summary>
+        public long[] ThrowErrorsByPos { get; init; } = new long[FieldPositionCount];
 
-        /// <summary>ログから数えた失策総数（両軍計・全試合。フライ落球＋ゴロ失策）。外野シェアの分母。</summary>
+        /// <summary>ログから数えた失策総数（両軍計・全試合。フライ落球＋ゴロ失策＋走塁中の悪送球）。外野シェアの分母。</summary>
         public long TotalLoggedErrors
         {
             get
             {
                 long sum = 0;
-                for (var i = 0; i < FlyErrorsByPos.Length; i++) sum += FlyErrorsByPos[i] + GroundErrorsByPos[i];
+                for (var i = 0; i < FlyErrorsByPos.Length; i++) sum += FlyErrorsByPos[i] + GroundErrorsByPos[i] + ThrowErrorsByPos[i];
                 return sum;
             }
         }
@@ -169,7 +172,7 @@ public static partial class GameSimulation
             get
             {
                 long sum = 0;
-                foreach (var i in OutfieldPositionIndices) sum += FlyErrorsByPos[i] + GroundErrorsByPos[i];
+                foreach (var i in OutfieldPositionIndices) sum += FlyErrorsByPos[i] + GroundErrorsByPos[i] + ThrowErrorsByPos[i];
                 return sum;
             }
         }
@@ -333,6 +336,7 @@ public static partial class GameSimulation
         public readonly long[] FlyErrors = new long[FieldPositionCount];
         public readonly long[] GroundChances = new long[FieldPositionCount];
         public readonly long[] GroundErrors = new long[FieldPositionCount];
+        public readonly long[] ThrowErrors = new long[FieldPositionCount];
         // 本塁打の出方（issue #1014）。
         public readonly HomeRunProfile Hr = new();
 
@@ -398,6 +402,9 @@ public static partial class GameSimulation
                     if (e.BattedIsFly) { FlyChances[pi]++; if (isError) FlyErrors[pi]++; }
                     else { GroundChances[pi]++; if (isError) GroundErrors[pi]++; }
                 }
+
+                // 走塁中の悪送球の失策（issue #2602）。打者の記録とは別に送球者へ付く＝別の列で数える。
+                foreach (var t in e.ThrowErrors) ThrowErrors[(int)t.Role]++;
 
                 // 球種別の空振り率・チェイス率（設計書15 Phase E-4）。PitchLog は AtBatSession 経由の打席にのみ載る。
                 if (e.PitchLog is null) continue;
@@ -507,6 +514,7 @@ public static partial class GameSimulation
                 FlyErrors[i] += o.FlyErrors[i];
                 GroundChances[i] += o.GroundChances[i];
                 GroundErrors[i] += o.GroundErrors[i];
+                ThrowErrors[i] += o.ThrowErrors[i];
             }
             HomeWins += o.HomeWins;
             Ties += o.Ties;
@@ -588,6 +596,7 @@ public static partial class GameSimulation
             FlyErrorsByPos = FlyErrors,
             GroundChancesByPos = GroundChances,
             GroundErrorsByPos = GroundErrors,
+            ThrowErrorsByPos = ThrowErrors,
             HomeRunProfile = Hr,
         };
     }
