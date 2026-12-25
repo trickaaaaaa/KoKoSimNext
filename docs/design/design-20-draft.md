@@ -53,6 +53,10 @@ AbilityScore = (1 - ceilW) · cur + ceilW · cap     # 既定 ceilW = 0.35
 - 打者加重（合計1.0）: Contact .25 / Power .25 / Speed .15 / Fielding .15 / ArmStrength .10 / Catching .10
 - 投手加重（合計1.0）: Velocity .40 / Control .25 / Stamina .15 / PitchRank .20
   （＝用語集 PitcherComposite と同一。球速単独で決まらない）
+  - **重みだけが同じで、球質タイプの上乗せは差し引かない**（オーナー決定 2026-12-25・issue #2981）。
+    投手総合（`TeamStrengthProfile.PitcherComposite`）や画面の「投」のランク・足切りは型の上乗せを差し引いて地力で比べる（#1302）が、
+    注目度は見た目の能力のまま合成する＝球の速い投手（剛腕など）はスカウトの目に留まりやすい、という見立てで意図どおり。
+    同じ地力でも剛腕は注目度が約4〜5点高く、技巧派・軟投派は低くなる。
 - **両方の加重で合成し、高い方を採る**（2026-08-02 改訂・issue #366 / #378）。
   旧仕様は `DevelopingPlayer.IsPitcher` で加重表を選んでいたが、**役割はスカウトが見立てるもので
   選手が持つ属性ではない**（設計書01 §1.1a）。二刀流は投打の良い方で評価される。
