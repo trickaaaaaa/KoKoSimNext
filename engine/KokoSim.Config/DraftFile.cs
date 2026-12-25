@@ -6,7 +6,7 @@ namespace KokoSim.Config;
 
 /// <summary>
 /// data/draft.yaml（ドラフト係数）のローダ（設計書20, 不変条件#3=IOはこの層に隔離）。
-/// C# 既定（<see cref="DraftCoefficients"/>）が Unity 実プレイの真値、YAML は sim/テスト調整用。
+/// 正典は data/draft.yaml。C# 既定（<see cref="DraftCoefficients"/>）は Unity 実プレイ用で、一致は DraftLoaderTests が固定する。
 /// 未指定フィールドは既定値のまま（IgnoreUnmatchedProperties＋null合体）。
 /// </summary>
 public static class DraftLoader

@@ -1012,7 +1012,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
   `growth-shape`（プリセットは鍛える球種を選ばない）では0で、ほかの能力との相関は無い。
 
 スイングスピード（swing_speed・#2044・2026-12-07 オーナー決定・入口は打撃）:
-- **持ち方**: 定義表 `HiddenTraitCatalog.SwingSpeed`（打者・Lv・平均50・Fork 0x2044・1Lv 刻み）。生成は N(50, 10Lv)、±20 で打ち切り
+- **持ち方**: 定義表 `HiddenTraitCatalog.SwingSpeed`（打者・Lv・平均50・Fork 0x2044・1Lv 刻み）。生成は N(50, 10Lv)（物理値。表示では平均43）、±20 で打ち切り
   （`roster: batter_swing_speed_sigma_lv`・`_clip_lv` と C#既定）。**練習で上げる能力**（2026-12-07 オーナー）＝生まれつきの差は小さめにし、
   差は主に素振りで付ける（出発点の σ 13・±26 から下げ、伸びを倍にした）。特殊能力「速球打ち」を置き換えた（設計書10 §2.1）。
 - **効く所**（`Match/Batting/SwingSpeed.cs`・`ContactModel.Resolve`）: d＝`effect.Batting(Lv) − effect.Batting(50)`。
@@ -1037,7 +1037,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
   B13@G17.Fast +9.0・B13@G17.Slow +5.0。パワーは Fast +14.7・Slow +14.7（同じ）＝速い球と遅い球の初速の差（スイングスピード +4.0・パワー 0）で見分ける。
 
 積極性（batter_aggressiveness・#2046・2026-12-07 オーナー決定・入口は打撃）:
-- **持ち方**: 定義表 `HiddenTraitCatalog.Aggressiveness`（打者・Lv・平均50・Fork 0x2046・1Lv 刻み）。生成は N(50, 20Lv)、±40 で打ち切り
+- **持ち方**: 定義表 `HiddenTraitCatalog.Aggressiveness`（打者・Lv・平均50・Fork 0x2046・1Lv 刻み）。生成は N(50, 20Lv)（物理値。表示では平均43）、±40 で打ち切り
   （`roster: batter_aggressiveness_sigma_lv`・`_clip_lv` と C#既定）。**生まれつき大きめ・伸びは小さく**（オーナー）＝ほぼ性分。
   特殊能力「初球から振る」を置き換えた（設計書10 §2.1。旧スキルは初球を0.62で必ず振る両刃で、自軍得点 −0.48 だった）。
 - **効く所**（`Match/Batting/Aggressiveness.cs`・`BatterDecision.SwingProbability`）: d＝`effect.Batting(Lv) − effect.Batting(50)`。ゾーン内・2ストライク前の球だけ。
