@@ -528,6 +528,25 @@ public sealed class TimelineTests
     }
 
     [Fact]
+    public void DoublePlayThrows_PivotTransfer_UsesPivotFielderNotProcessor()
+    {
+        // issue #2616: 二塁→一塁の転送の握り替えは二塁に入った野手の値。処理野手（遊撃手）の値は転送に効かない。
+        var field = new FieldGeometry();
+        var play = GrounderOut();   // 遊撃手が処理＝二塁カバーは二塁手
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
+        double ReleaseOfSecondThrow(int secondBaseTransfer)
+        {
+            var tl = TimelineBuilder.AppendDoublePlayThrows(
+                baseTl, play, field, batterArrive, batterOut: false, wildPivot: true,   // 物理の秒のまま（打者の到達への寄せを通さない）
+                pivotTransferByRole: new Dictionary<FieldPosition, int> { [FieldPosition.SecondBase] = secondBaseTransfer, [FieldPosition.Shortstop] = secondBaseTransfer });   // どちらが二塁に入っても同じ値
+            return tl.Ball.Where(b => b.Kind == BallSegmentKind.Throw).ElementAt(1).T0;
+        }
+        Assert.True(ReleaseOfSecondThrow(80) < ReleaseOfSecondThrow(20) - 0.05, "ピボットの握り替えが速いほど転送が早く出る");
+    }
+
+    [Fact]
     public void DoublePlayThrows_CarryThrowerAndReceiverRoles()
     {
         // Issue E1: 3D守備ビューは「誰が投げるモーションをするか」を決める必要がある。座標だけの

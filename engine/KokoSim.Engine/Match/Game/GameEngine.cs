@@ -2544,6 +2544,8 @@ public static class GameEngine
                 var dpPivotArm = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps;
                 // 併殺の転送の送球精度（issue #2360）: 逸れと悪送球はピボットに入った野手の精度で引く（以前は50の直書き）。
                 var dpPivotAccuracy = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowAccuracy;
+                // 併殺の転送の握り替え（issue #2616）: これもピボットに入った野手の値（処理野手の値ではない）。
+                var dpPivotTransfer = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).Transfer;
                 // 自己フォース（Q31）の一段目は処理野手自身が対象塁へ走り込む動き（issue #1273）。送球（肩）でなく
                 // 処理した本人の脚（SprintSpeedMps）＝その野手の Speed 由来。null＝単体テスト等で未配線のときは
                 // BaserunningCoefficients.SelfForceFielderSprintSpeedMps（league average）へフォールバックする。
@@ -2566,7 +2568,8 @@ public static class GameEngine
                     // 絵で中継に入った野手に付く。本塁へ送球がある打席は必ず走者がいる（runnersOn: true）。
                     RelayRole: relayRole,
                     DoublePlayPivotThrowAccuracy: dpPivotAccuracy,
-                    RunEndsGame: RunFromThirdEndsGame());
+                    RunEndsGame: RunFromThirdEndsGame(),
+                    DoublePlayPivotTransfer: dpPivotTransfer);
             }
 
             // 打席前の走者（野選の責任投手・打点に使う）。この後 ApplyDetailed が bases を書き換えるため先に控える。
@@ -2780,11 +2783,22 @@ public static class GameEngine
                                 defense.PlayerAtPosition(Field.FieldPosition.Shortstop)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps
                                     ?? new FielderAttributes().ThrowSpeedMps,
                         };
+                        // 転送の握り替え（issue #2616）も判定側と同じく二塁に入った野手の値。
+                        var pivotTransferByRole = new Dictionary<Field.FieldPosition, int>
+                        {
+                            [Field.FieldPosition.SecondBase] =
+                                defense.PlayerAtPosition(Field.FieldPosition.SecondBase)?.ToFielder(ctx.Baserunning.AbilityEffect).Transfer
+                                    ?? new FielderAttributes().Transfer,
+                            [Field.FieldPosition.Shortstop] =
+                                defense.PlayerAtPosition(Field.FieldPosition.Shortstop)?.ToFielder(ctx.Baserunning.AbilityEffect).Transfer
+                                    ?? new FielderAttributes().Transfer,
+                        };
                         timeline = Match.Timeline.TimelineBuilder.AppendDoublePlayThrows(
                             timeline, dpPlay, ctx.Field, batterArrive, ctx.Baserunning,
                             pivotSprintSpeedByRole, batterOut: !batterSafeOnFc,
                             pivotThrowSpeedByRole: pivotThrowSpeedByRole, relayToFirst: !forceOnlyDraw,
-                            wildPivot: runnerMoves.Any(m => m.FromBase == 0 && m.WildThrowBy is not null));
+                            wildPivot: runnerMoves.Any(m => m.FromBase == 0 && m.WildThrowBy is not null),
+                            pivotTransferByRole: pivotTransferByRole);
                     }
                     // 併殺の代替ルート（二塁/三塁/本塁の自己フォース, issue #1549・Q31）: 遊撃手/二塁手/三塁手/
                     // 捕手/投手が自打球を自分でベースへ運んで封殺→一塁へ自己送球。上の二塁封殺(hasForceAtSecond)
