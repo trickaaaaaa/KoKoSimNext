@@ -1658,6 +1658,27 @@ screens:
       - wait: 8
       - shot: 04-opened-from-feed
 
+  - id: feed-first-open-2639
+    name: "選手タブを一度も開かずに通知の選手の行を押す＝初回でも例外が出ず、指名した選手が出る。2回目も別の選手が出る（issue #2639）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_weeks: 2
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 5
+      - click: .fd-item--link[4]
+      - wait: 8
+      - read: name
+      - read: "=PlayerSelection.Index"
+      - shot: 01-first-open-from-feed
+      - show: HomeDashboard
+      - wait: 5
+      - click: .fd-item--link[2]
+      - wait: 8
+      - read: name
+      - read: "=PlayerSelection.Index"
+      - shot: 02-second-open-from-feed
+
   - id: favorite-feed-1476
     name: "展望で自校に印（◎○▲）が付くと、開幕の通知に部員の反応を添えて1行出る（issue #1476）"
     steps:
