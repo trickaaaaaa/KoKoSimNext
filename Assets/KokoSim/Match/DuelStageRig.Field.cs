@@ -1428,10 +1428,6 @@ namespace KokoSim.Unity.Match
         private const float CatchReachSlack = 0.85f;
 
         /// <summary>
-        /// 捕球クリップを選ぶ**純関数**（乱数を引かない＝同じプレーは常に同じ絵）。
-        /// 主軸は球の高さ、副軸は近づき方。残差はグラブIKが詰めるので、ここは「系統が合っていれば良い」。
-        /// </summary>
-        /// <summary>
         /// お手玉（弾く）の収録。左右2本（実測 2026-08-14）。<c>Moment</c> は「グラブが球へ届いて
         /// 弾く瞬間」＝グラブが最も下がったコマで、その後の**もう一度掴みにいく芝居**（L=1.10s／R=1.36s）
         /// ではない。<c>tDisp</c>（構えからの移動量の最大）はその後者に立つので使えない。
@@ -1564,7 +1560,7 @@ namespace KokoSim.Unity.Match
         ///
         /// <para>高さの主軸は使わない。<c>CatchHeightFor</c> は種別ごとの定数（滞空は一律 1.40m）で
         /// 飛球の間に差が無く、飛び込むかどうかを決められるのは engine の**捕球余裕**だけだからである。
-        /// 落球側（余裕が負）は常に横っ飛び＝「飛び込んだが届かなかった」の絵（監督決定 2026-08-13）。</para>
+        /// 落球側（余裕が負）の横っ飛びは #674 で廃止。いまの落球側は <c>SelectFieldMiss</c> が近づき方で選ぶ（#1084）。</para>
         /// </summary>
         private static int SelectFieldDive(float catchMarginSeconds, CatchApproach approach)
         {
@@ -1613,6 +1609,10 @@ namespace KokoSim.Unity.Match
             return current;
         }
 
+        /// <summary>
+        /// 捕球クリップを選ぶ**純関数**（乱数を引かない＝同じプレーは常に同じ絵）。
+        /// 主軸は球の高さ、副軸は近づき方。残差はグラブIKが詰めるので、ここは「系統が合っていれば良い」。
+        /// </summary>
         private static int SelectFieldCatch(float ballHeightM, CatchApproach approach)
         {
             int best = -1;
@@ -1805,13 +1805,6 @@ namespace KokoSim.Unity.Match
             return low;
         }
 
-        /// <summary>
-        /// 【撮影ハーネス用】守備の芝居の実測（issue wire-unused-defender-motions）。
-        ///
-        /// <c>内訳</c> は engine の結果から選ばれた芝居の数＝しきい値が母集団で効いているかの根拠。
-        /// <c>接地</c> は飛び込み中の体の最下点の対地高で、**負ならめり込んでいる**（絵では
-        /// 「そういう姿勢」と区別できないので数で見る＝design-18 §3.3 と同じ理由）。
-        /// </summary>
         /// <summary>【診断用】守備の役ごとの、いまの位置（ステージ座標）・活性・描画の有無・対決の役との兼用。</summary>
         public string FielderPlaceDiagForCapture(params FieldPosition[] roles)
         {
@@ -1829,6 +1822,13 @@ namespace KokoSim.Unity.Match
             return sb.ToString();
         }
 
+        /// <summary>
+        /// 【撮影ハーネス用】守備の芝居の実測（issue wire-unused-defender-motions）。
+        ///
+        /// <c>内訳</c> は engine の結果から選ばれた芝居の数＝しきい値が母集団で効いているかの根拠。
+        /// <c>接地</c> は飛び込み中の体の最下点の対地高で、**負ならめり込んでいる**（絵では
+        /// 「そういう姿勢」と区別できないので数で見る＝design-18 §3.3 と同じ理由）。
+        /// </summary>
         public string FieldDiveDiagForCapture() => string.Format(
             System.Globalization.CultureInfo.InvariantCulture,
             "内訳 捕球={0} 飛び込み={1} 届かず={2} お手玉={3}\t接地={4:F3}〜{5:F3}m\t直近={6}@{7:F2}s({8})→今{9:F2}s",
@@ -2391,13 +2391,6 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// お手玉の左右を**打球の到来方向**で決める（監督決定 2026-08-13。乱数を引かない＝決定論）。
-        ///
-        /// <para>球がその野手の右手側へ流れていれば <c>Fumble_R</c>、左手側なら <c>Fumble_L</c>。
-        /// 「体の向き」は捕球と同じくグラブが球へ向くよう後から回すので、判定は<b>向きに依らない量</b>
-        /// ——球の進行方向と「野手→球」の外積の符号——で採る。</para>
-        /// </summary>
-        /// <summary>
         /// もたつきのお手玉で流すお手玉の収録（左右）。捕球予定（<see cref="BuildFieldCatchPlan"/>）と同じ
         /// <see cref="SelectFumbleSide"/> で選ぶ＝弾く芝居・起き上がりの尺・グラブの距離がずれない。
         /// </summary>
@@ -2425,6 +2418,13 @@ namespace KokoSim.Unity.Match
             return best;
         }
 
+        /// <summary>
+        /// お手玉の左右を**打球の到来方向**で決める（監督決定 2026-08-13。乱数を引かない＝決定論）。
+        ///
+        /// <para>球がその野手の右手側へ流れていれば <c>Fumble_R</c>、左手側なら <c>Fumble_L</c>。
+        /// 「体の向き」は捕球と同じくグラブが球へ向くよう後から回すので、判定は<b>向きに依らない量</b>
+        /// ——球の進行方向と「野手→球」の外積の符号——で採る。</para>
+        /// </summary>
         private static int SelectFumbleSide(PlaybackPlay play, FieldPosition who, float tc, PlaybackBallSegment seg)
         {
             var end = seg.At(seg.T1 - seg.T0);
@@ -3165,12 +3165,6 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 停止中、まだ生きている（飛んでいる／転がっている／保持中の）球があればその方向[度]を返す
-        /// （issue fence-camera-zoom-and-outfielder-facing）。<see cref="TryPendingThrowYaw"/> と同じ
-        /// 「本塁向きへ流れ戻るのを防ぐ」作法で、対象を送球予定でなく球そのものに広げたもの。
-        /// 距離が近すぎる（自分がちょうど居る位置＝球を持っている本人）ときは向きが数値的に決まらないので拾わない。
-        /// </summary>
-        /// <summary>
         /// 本塁打のとき、外野手が見送る先＝球が最後に止まる点（スタンドに当たって止まる点・engine 座標）。
         /// 本塁打でなければ null（issue #921）。
         /// </summary>
@@ -3348,6 +3342,12 @@ namespace KokoSim.Unity.Match
             return null;
         }
 
+        /// <summary>
+        /// 停止中、まだ生きている（飛んでいる／転がっている／保持中の）球があればその方向[度]を返す
+        /// （issue fence-camera-zoom-and-outfielder-facing）。<see cref="TryPendingThrowYaw"/> と同じ
+        /// 「本塁向きへ流れ戻るのを防ぐ」作法で、対象を送球予定でなく球そのものに広げたもの。
+        /// 距離が近すぎる（自分がちょうど居る位置＝球を持っている本人）ときは向きが数値的に決まらないので拾わない。
+        /// </summary>
         private bool TryFacingLiveBall(float t, PlaybackVec here, out float yaw)
         {
             yaw = 0f;
@@ -4399,19 +4399,19 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 球の位置（stage-local）。engine の真値を基本に、**手に持っている間**と
-        /// **手を離れた直後**だけ差し替える（design-15 の3区間）。
-        ///   ① 手の中 … 捕ってから投げるまで＝投げ手の手ボーンの子と同じ位置
-        ///   ② 寄せ  … リリース直後、手と engine の送球線の差を <see cref="ThrowHandoffSeconds"/> で 0 へ
-        ///   ③ 受け  … 捕球点（F5）
-        /// </summary>
-        /// <summary>
         /// この時刻の球が野手の手・グラブに収まっているか（<see cref="FieldBallPoint"/> が毎コマ決める）。
         /// 収まっている間は球の影を消す（issue #1081）。影は飛んでいる球の高さを読む手がかり（#401①）で、
         /// 実寸・ほぼ黒の丸なので、捕った後もグラブの真下＝足元に残ると「球が地面に落ちた」ように見えた。
         /// </summary>
         private bool _ballHeldNow;
 
+        /// <summary>
+        /// 球の位置（stage-local）。engine の真値を基本に、**手に持っている間**と
+        /// **手を離れた直後**だけ差し替える（design-15 の3区間）。
+        ///   ① 手の中 … 捕ってから投げるまで＝投げ手の手ボーンの子と同じ位置
+        ///   ② 寄せ  … リリース直後、手と engine の送球線の差を <see cref="ThrowHandoffSeconds"/> で 0 へ
+        ///   ③ 受け  … 捕球点（F5）
+        /// </summary>
         private Vector3 FieldBallPoint(Vector3 enginePos, float t)
         {
             _ballHeldNow = false;
@@ -5801,7 +5801,7 @@ namespace KokoSim.Unity.Match
         private float _fieldInfieldOutT0, _fieldInfieldOutT1;
         private Vector3 _fieldInfieldOutAim;
 
-        /// <summary>転がる打球で、球も送球も内野（本塁から45m以内）に収まるプレーか。</summary>
+        /// <summary>転がる打球で、球も送球も内野に収まるプレーか（奥行き Y が45m以内かだけを見る＝線際は本塁から60mを超えても真）。</summary>
         private static bool IsInfieldGrounder(PlaybackPlay play)
         {
             if (play?.Ball == null) return false;
@@ -6640,10 +6640,6 @@ namespace KokoSim.Unity.Match
             };
         }
 
-        /// <summary>
-        /// <see cref="Snapshot"/> の亜種＝いま再生中のクリップではなく、その役者のアイドル姿勢を
-        /// 「対決ビューへ戻る先」として控える（対決ビュー据え置きの送球が発火した投げ手専用。上の項）。
-        /// </summary>
         private bool IsPassedBallClipPlaying()
         {
             if (_catcher == null || _passedBallClips == null) return false;
@@ -6652,6 +6648,10 @@ namespace KokoSim.Unity.Match
             return false;
         }
 
+        /// <summary>
+        /// <see cref="Snapshot"/> の亜種＝いま再生中のクリップではなく、その役者のアイドル姿勢を
+        /// 「対決ビューへ戻る先」として控える（対決ビュー据え置きの送球が発火した投げ手専用。上の項）。
+        /// </summary>
         private static DuelActorSnapshot IdleSnapshot(Actor a)
         {
             if (a == null || a.Go == null) return default;
@@ -7076,14 +7076,6 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 捕球後・保持中の球の位置（stage-local）＝**描かれているグラブ（ミット中心）**。
-        /// 送球の保持区間で既に「描かれている手」を使っている <see cref="ThrowHandNow"/> と同型
-        /// （捕手の <c>TryPutBallInMitt</c>＝球をミットの子にするのと同じ意図。design-18 §4.5-③）。
-        /// これが無いと、捕球後は空間固定の <see cref="FieldCatchEvent.Point"/> に球が置き去りになり、
-        /// 待機へ戻っていくグラブから球だけが微妙にずれて見える（issue #399 ①）。
-        /// アニメータが無い（未生成・破棄済み等）ときだけ、確定済みの捕球点へフォールバックする。
-        /// </summary>
-        /// <summary>
         /// 握り直し（<see cref="HandleBobbleKind.Juggle"/>）の間だけ、球をグラブから上へ小さく浮かせる
         /// （放物線で浮いて同じグラブへ戻る）。それ以外は 0。
         /// </summary>
@@ -7096,6 +7088,14 @@ namespace KokoSim.Unity.Match
             return new Vector3(0f, 4f * JuggleHeightM * u * (1f - u), 0f);
         }
 
+        /// <summary>
+        /// 捕球後・保持中の球の位置（stage-local）＝**描かれているグラブ（ミット中心）**。
+        /// 送球の保持区間で既に「描かれている手」を使っている <see cref="ThrowHandNow"/> と同型
+        /// （捕手の <c>TryPutBallInMitt</c>＝球をミットの子にするのと同じ意図。design-18 §4.5-③）。
+        /// これが無いと、捕球後は空間固定の <see cref="FieldCatchEvent.Point"/> に球が置き去りになり、
+        /// 待機へ戻っていくグラブから球だけが微妙にずれて見える（issue #399 ①）。
+        /// アニメータが無い（未生成・破棄済み等）ときだけ、確定済みの捕球点へフォールバックする。
+        /// </summary>
         private Vector3 CatchGloveNow(FieldCatchEvent e)
         {
             var a = FielderActor(e.Pos);
