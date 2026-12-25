@@ -453,7 +453,10 @@ public sealed class AtBatSession
 
                 case BuntResult.InfieldHit:
                     RecordPitch(PitchKind.InPlay, plan, loc, inZone, swung: true, sign: battingOverride);
-                    return FinishBunt(PlateAppearanceResult.Single, bunt);
+                    // 前の走者を刺しにいって全員セーフ（issue #2614）: 安打ではなく野選＋犠打（GameEngine側で犠打に数える）。
+                    // 結果の値（BuntResult.InfieldHit）は変えない＝bunt_infield_hit_rate の数え方・乱数は従来どおり。
+                    return FinishBunt(_buntFielding is { ForceAttemptBase: > 0 }
+                        ? PlateAppearanceResult.InPlayOut : PlateAppearanceResult.Single, bunt);
 
                 case BuntResult.FieldersChoice:
                     // 先の走者を狙って生かし、打者は一塁で刺せた形（野選・安打にしない。issue #1258）。

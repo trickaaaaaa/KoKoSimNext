@@ -47,7 +47,7 @@ public class BuntForceFailedTimelineTests
         Assert.False(leg.OutAtEnd);
         Assert.True(leg.T1 <= throws[0].T1 + 1e-6, "走者が送球より先に着く（セーフ）");
         Assert.DoesNotContain(tl.Judgements, j => j.Kind == JudgementKind.Out);
-        Assert.Equal("内野安打", tl.Result);
+        Assert.Equal("野選", tl.Result);   // 記録は犠打＋野選（issue #2614）
     }
 
     [Theory]

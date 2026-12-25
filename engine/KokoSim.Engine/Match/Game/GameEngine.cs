@@ -2310,7 +2310,9 @@ public static class GameEngine
                 // 誰も進まなかった打者アウトは犠打ではない（三塁走者だけ・二三塁など）。
                 // 前の走者を刺しにいった送球の失策で全員が生きたときも犠打（公認野球規則 9.08(b)・issue #2327 A4）。
                 // 2アウトからの凡打は犠打にしない＝打数に入る（公認野球規則 9.08(a)・issue #2512）。
-                var isSacBunt = (buntOutcome == BuntResult.SacrificeSuccess || buntWild) && buntAdvanced && outs < 2;
+                // 前の走者を刺しにいって全員セーフ（野選）も犠打（issue #2614）。安打にも被安打にもしない。
+                var buntForceFailed = buntOutcome == BuntResult.InfieldHit && res.BuntFielding is { ForceAttemptBase: > 0 };
+                var isSacBunt = (buntOutcome == BuntResult.SacrificeSuccess || buntWild || buntForceFailed) && buntAdvanced && outs < 2;
                 offense.RecordSacrificeBunt(isSacBunt);
                 var buntRuns = 0;
                 if (buntScorer is not null)
