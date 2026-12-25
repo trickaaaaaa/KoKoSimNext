@@ -32,7 +32,7 @@
 .lu-root .lu-head__match { font-size: 15px; color: var(--sbk-sub); margin-right: 16px; }
 .lu-root .lu-head__opp { font-size: 15px; color: var(--sbk-text); }
 .lu-root .lu-head__spacer { flex-grow: 1; }
-.lu-root .lu-head__cap { font-size: 12px; color: var(--sbk-sub); margin-right: 10px; }
+.lu-root .lu-head__cap { font-size: 14px; color: var(--sbk-sub); margin-right: 10px; }
 .lu-root .lu-head__rank { flex-direction: row; align-items: center; }
 .lu-root .lu-head__value { font-size: 22px; color: var(--sbk-text); margin-left: 8px; }
 
@@ -52,7 +52,7 @@
     padding-left: 18px;
     padding-right: 18px;
 }
-.lu-root .lu-th { font-size: 12px; color: var(--sbk-sub); }
+.lu-root .lu-th { font-size: 14px; color: var(--sbk-sub); }
 
 /* 列（ヘッダーとデータで共用）。要素間の横の間隔10は、2列目以降の左マージンで作る。 */
 .lu-root .lu-c-ord { width: 36px; flex-shrink: 0; -unity-text-align: middle-center; }
@@ -97,7 +97,7 @@
 
 /* 警告（編成不備・故障者起用）。本当の警告なので怪我タグと同じ色。空なら非表示。 */
 .lu-root .lu-warn {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--sbk-injury-fg);
     white-space: normal;
     margin-top: 4px;
@@ -115,13 +115,13 @@
     padding-right: 17px;
 }
 .lu-root .lu-sp-card.sbk-card--sel { padding-left: 16px; padding-right: 16px; }
-.lu-root .lu-sp-card__cap { font-size: 13px; color: var(--sbk-sub); }
+.lu-root .lu-sp-card__cap { font-size: 14px; color: var(--sbk-sub); }
 .lu-root .lu-sp-card__info-row { margin-top: 2px; }
 .lu-root .lu-sp-card__info { font-size: 15px; color: var(--sbk-info); white-space: nowrap; }
 .lu-root .lu-sp-stats { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: 10px; }
-.lu-root .lu-sp-stats__lab { font-size: 13px; color: var(--sbk-sub); margin-left: 12px; margin-right: 4px; }
+.lu-root .lu-sp-stats__lab { font-size: 14px; color: var(--sbk-sub); margin-left: 12px; margin-right: 4px; }
 .lu-root .lu-sp-stats__val { font-size: 17px; color: var(--sbk-text); }
-.lu-root .lu-sp-stats__frac { font-size: 11px; color: var(--sbk-text); align-self: flex-start; margin-top: 0; margin-left: 1px; }
+.lu-root .lu-sp-stats__frac { font-size: 14px; color: var(--sbk-text); align-self: flex-start; margin-top: 0; margin-left: 1px; }
 
 /* ── 中央列：控え（幅290） ── */
 .lu-root .lu-bench-col { width: 290px; flex-shrink: 0; margin-right: 24px; }
@@ -158,10 +158,10 @@
 /* 成績表は能力表と同じ列（ラベル64）に揃え、級数を比較表の小見出しと揃える。 */
 .lu-root .lu-cmp__stats .stat-table__row { height: 22px; }
 .lu-root .lu-cmp__stats .stat-table__row--head { height: 18px; }
-.lu-root .lu-cmp__stats .stat-table__lab { width: 64px; font-size: 12px; color: var(--sbk-sub); }
-.lu-root .lu-cmp__stats .stat-table__scope { font-size: 12px; color: var(--sbk-sub); -unity-text-align: middle-right; }
+.lu-root .lu-cmp__stats .stat-table__lab { width: 64px; font-size: 14px; color: var(--sbk-sub); }
+.lu-root .lu-cmp__stats .stat-table__scope { font-size: 14px; color: var(--sbk-sub); -unity-text-align: middle-right; }
 .lu-root .lu-cmp__stats .stat-table__val { font-size: 15px; color: var(--sbk-text); -unity-text-align: middle-right; }
-.lu-root .lu-cmp-stat-name { font-size: 12px; color: var(--sbk-info); margin-top: 6px; margin-bottom: 2px; }
+.lu-root .lu-cmp-stat-name { font-size: 14px; color: var(--sbk-info); margin-top: 6px; margin-bottom: 2px; }
 
 /* ── フッター（高さ56） ── */
 .lu-root .lu-foot { flex-direction: row; height: 56px; flex-shrink: 0; margin-top: 20px; }

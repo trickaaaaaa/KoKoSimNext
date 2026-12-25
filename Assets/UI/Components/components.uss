@@ -80,12 +80,12 @@
     padding-left: 3px; padding-right: 3px;
 }
 /* さらに小サイズ（issue #452・比較カード埋め込み）：カード幅約156pxへ4組を1行で収める。
-   折り返すと2段組に戻って縦の得が消えるので、ラベル余白とチップ幅を詰めて 4×(13+20+2)=140px に収める。
+   折り返すと2段組に戻って縦の得が消えるので、ラベル余白とチップ幅を詰めて 比較カード内ではラベル余白が左4px・右1px（.sbk-cmp-pl）に上書きされ、4組で約152px＝カード幅約156pxに収める。
    flex-wrap: nowrap は必須（.cat-rank-chips の wrap を打ち消す）。 */
 .cat-rank-chips--sm { flex-wrap: nowrap; justify-content: center; }
-.cat-rank-chips--sm .cat-rank-chips__label { font-size: 11px; margin-left: 1px; margin-right: 1px; }
+.cat-rank-chips--sm .cat-rank-chips__label { font-size: 14px; margin-left: 1px; margin-right: 1px; }
 .cat-rank-chips--sm .grade {
-    min-width: 20px; height: 20px; font-size: 11px;
+    min-width: 20px; height: 22px; font-size: 14px;
     padding-left: 2px; padding-right: 2px;
 }
 
@@ -151,8 +151,8 @@
 .lstack__rest { height: 100%; flex-basis: 0; flex-shrink: 1; min-width: 0; }
 .lstack__txt { position: absolute; flex-direction: row; align-items: center; }
 /* 文字は「.lstack .x」（クラス2つ）で書く＝画面ルートの Label の余白リセット（クラス＋型）に負けない */
-.lstack .lstack__name { font-size: 11px; color: var(--color-on-fill); margin: 0; padding: 0; }
-.lstack .lstack__count { font-size: 11px; color: var(--color-on-fill); opacity: 0.8; margin: 0 0 0 4px; padding: 0; }
+.lstack .lstack__name { font-size: 14px; color: var(--color-on-fill); margin: 0; padding: 0; }
+.lstack .lstack__count { font-size: 14px; color: var(--color-on-fill); opacity: 0.8; margin: 0 0 0 4px; padding: 0; }
 
 /* ── TimeAllocSlider：練習時間ドラッグバー（issue #222②） ─
    トラックをクリック/ドラッグした位置を10分刻みへスナップして割り当てる。埋まっていない

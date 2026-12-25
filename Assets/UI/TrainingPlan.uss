@@ -40,7 +40,7 @@
 .tp-root .tp-coach__title { font-size: 18px; letter-spacing: 1.4px; color: var(--sbk-text); }
 .tp-root .tp-coach__count { flex-direction: row; align-items: flex-end; margin-top: 2px; }
 .tp-root .tp-coach__count-num { font-size: 14px; color: var(--sbk-text); }
-.tp-root .tp-coach__count-cap { font-size: 12px; color: var(--sbk-sub); margin-left: 3px; margin-bottom: 1px; }
+.tp-root .tp-coach__count-cap { font-size: 14px; color: var(--sbk-sub); margin-left: 3px; margin-bottom: 1px; }
 .tp-root .tp-coach__slots { flex-direction: row; align-items: center; }
 
 /* 1枠：300×50。指名中はスクールカラーの2px枠＋6%の地（C# で色を流す）。空きは点線（DashedFrame）。 */
@@ -59,7 +59,7 @@
 .tp-root .tp-slot__body { flex-grow: 1; flex-shrink: 1; min-width: 0; flex-direction: row; align-items: center; margin-right: 10px; overflow: hidden; }
 .tp-root .tp-slot__name { font-size: 17px; letter-spacing: 1px; color: var(--sbk-text); }
 .tp-root .tp-slot__meta { margin-left: 8px; }
-.tp-root .tp-slot__hand { font-size: 12px; color: var(--sbk-sub); }
+.tp-root .tp-slot__hand { font-size: 14px; color: var(--sbk-sub); }
 .tp-root .tp-slot__x {
     width: 30px; height: 30px; flex-shrink: 0;
     border-radius: 6px; border-width: 0;
@@ -71,7 +71,7 @@
 .tp-root .tp-slot__x:hover { background-color: var(--sbk-rule-soft); }
 .tp-root .tp-slot__x .licon { width: 16px; height: 16px; }
 .tp-root .tp-slot__empty { flex-direction: row; align-items: center; }
-.tp-root .tp-slot__empty-t { font-size: 13px; color: var(--sbk-mute); }
+.tp-root .tp-slot__empty-t { font-size: 14px; color: var(--sbk-mute); }
 .tp-root .tp-slot__empty-star { width: 14px; height: 14px; color: var(--sbk-mute); margin: 0 4px; }
 
 /* 背番号の箱（白地＋墨の1.5px枠・角丸3） */
@@ -80,7 +80,7 @@
     height: 22px; min-width: 28px;
     background-color: var(--sbk-card);
     border-width: 1.5px; border-color: var(--sbk-patch-line); border-radius: 3px;
-    font-size: 12px; color: var(--sbk-text);
+    font-size: 14px; color: var(--sbk-text);
     -unity-text-align: middle-center;
     padding: 0 4px;
 }
@@ -103,9 +103,9 @@
 }
 .tp-root .tp-toolbar__title { font-size: 18px; letter-spacing: 1.4px; color: var(--sbk-text); margin-right: 14px; }
 .tp-root .tp-toolbar__count-num { font-size: 14px; color: var(--sbk-text); }
-.tp-root .tp-toolbar__count-cap { font-size: 12px; color: var(--sbk-sub); margin-left: 3px; }
+.tp-root .tp-toolbar__count-cap { font-size: 14px; color: var(--sbk-sub); margin-left: 3px; }
 .tp-root .tp-toolbar__spacer { flex-grow: 1; }
-.tp-root .tp-toolbar__cap { font-size: 12px; color: var(--sbk-sub); margin-right: 10px; }
+.tp-root .tp-toolbar__cap { font-size: 14px; color: var(--sbk-sub); margin-right: 10px; }
 .tp-root .tp-toolbar__cap--gap { margin-left: 18px; }
 
 /* つまみ型の切り替え（地 #ECE8DF・余白3・角丸9。選択中は白地＋淡い1px枠＋墨の太字） */
@@ -120,7 +120,7 @@
     padding: 0 14px;
     border-radius: 6px;
     border-width: 1px; border-color: rgba(0, 0, 0, 0);
-    font-size: 13px; color: var(--sbk-sub);
+    font-size: 14px; color: var(--sbk-sub);
     -unity-text-align: middle-center;
 }
 .tp-root .tp-seg__item:hover { color: var(--sbk-text); }
@@ -134,7 +134,7 @@
     margin: 0 20px;
     border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft);
 }
-.tp-root .tp-th { font-size: 12px; color: var(--sbk-mute); }
+.tp-root .tp-th { font-size: 14px; color: var(--sbk-mute); }
 .tp-root .tp-col--nom { width: 44px;  flex-shrink: 0; }
 .tp-root .tp-col--id { width: 300px; flex-shrink: 0; margin-left: 14px; }
 .tp-root .tp-col--rank { width: 188px; flex-shrink: 0; margin-left: 14px; }
@@ -173,14 +173,14 @@
 .tp-root .tp-cell--id { overflow: hidden; }
 .tp-root .trow__name { font-size: 18px; letter-spacing: 1px; color: var(--sbk-text); margin-left: 12px; }
 .tp-root .trow__meta { margin-left: 12px; }
-.tp-root .trow__hand { font-size: 12px; color: var(--sbk-sub); }
+.tp-root .trow__hand { font-size: 14px; color: var(--sbk-sub); }
 
 /* 能力：「打・走・守・投」の見出しとランクのチップ（22角）の組を間隔10で */
 .tp-root .tp-ranks { flex-direction: row; align-items: center; }
 .tp-root .tp-ranks__pair { flex-direction: row; align-items: center; margin-right: 10px; }
-.tp-root .tp-ranks__label { font-size: 11px; color: var(--sbk-mute); margin-right: 4px; }
-.tp-root .tp-chip22 { width: 22px; min-width: 22px; height: 22px; margin: 0; padding: 0; font-size: 12px; }
-.tp-root .tp-chip20 { width: 20px; min-width: 20px; height: 20px; margin: 0; padding: 0; font-size: 11px; }
+.tp-root .tp-ranks__label { font-size: 14px; color: var(--sbk-mute); margin-right: 4px; }
+.tp-root .tp-chip22 { width: 22px; min-width: 22px; height: 22px; margin: 0; padding: 0; font-size: 14px; }
+.tp-root .tp-chip20 { width: 20px; min-width: 20px; height: 20px; margin: 0; padding: 0; font-size: 14px; }
 
 /* 練習メニュー：型の名前（104）｜横棒（残り）・間隔14 */
 .tp-root .tp-menu__type { width: 104px; flex-shrink: 0; font-size: 14px; color: var(--sbk-text); }
@@ -196,7 +196,7 @@
     padding: 0;
 }
 .tp-root .tp-go:hover { background-color: var(--sbk-card); }
-.tp-root .tp-go__t { font-size: 13px; color: var(--sbk-text); }
+.tp-root .tp-go__t { font-size: 14px; color: var(--sbk-text); }
 .tp-root .tp-go .licon { width: 14px; height: 14px; color: var(--sbk-text); margin-left: 4px; }
 .tp-root .tp-copy {
     width: 36px; height: 36px;
@@ -222,7 +222,7 @@
     border-radius: 18px;
     overflow: hidden;
 }
-.tp-root .tpm-cap { font-size: 12px; color: var(--sbk-sub); }
+.tp-root .tpm-cap { font-size: 14px; color: var(--sbk-sub); }
 
 /* アイコンだけの四角いボタン（前・次・閉じる） */
 .tp-root .tpm-iconbtn {
@@ -260,7 +260,7 @@
 .tp-root .tpm-head__name { font-size: 28px; letter-spacing: 2.2px; color: var(--sbk-text); }
 .tp-root .tpm-head__metarow { flex-direction: row; align-items: center; margin-top: 4px; }
 .tp-root .tpm-head__meta { margin-right: 12px; }
-.tp-root .tpm-head__hand { font-size: 13px; color: var(--sbk-sub); }
+.tp-root .tpm-head__hand { font-size: 14px; color: var(--sbk-sub); }
 .tp-root .tpm-head__cats .tp-ranks__pair { margin-right: 8px; }
 
 /* 個別指導のボタン（高さ40・角丸9）。枠の太さは指名中/未指名で 1.5 に揃える＝大きさを変えない */
@@ -280,7 +280,7 @@
 
 .tp-root .tpm-delegate { flex-direction: row; align-items: center; margin-left: 14px; }
 .tp-root .tpm-delegate .switch { margin-right: 8px; }
-.tp-root .tpm-delegate__state { font-size: 13px; color: var(--sbk-info); }
+.tp-root .tpm-delegate__state { font-size: 14px; color: var(--sbk-info); }
 
 /* ② メニューの型の行（高さ124＝40のボタン2段。面のタブ・見出しは1段目に揃える） */
 .tp-root .tpm-presetrow {
@@ -304,7 +304,7 @@
 .tp-root .tpm-preset:hover { border-color: var(--sbk-mute); }
 .tp-root .tpm-preset--on, .tp-root .tpm-preset--on:hover { background-color: var(--sbk-text); border-color: var(--sbk-text); color: var(--color-on-fill); }
 .tp-root .tpm-preset--locked { opacity: 0.45; }
-.tp-root .tpm-lock { height: 40px; -unity-text-align: middle-left; font-size: 12px; color: var(--sbk-mute); }
+.tp-root .tpm-lock { height: 40px; -unity-text-align: middle-left; font-size: 14px; color: var(--sbk-mute); }
 
 .tp-root .tpm-budget { width: 250px; flex-shrink: 0; }
 .tp-root .tpm-budget__top { flex-direction: row; align-items: flex-end; height: 36px; }
@@ -312,7 +312,7 @@
 .tp-root .tpm-budget__total { font-size: 28px; color: var(--sbk-text); }
 .tp-root .tpm-budget__total--short { color: var(--sbk-short); }
 .tp-root .tpm-budget__of { font-size: 14px; color: var(--sbk-sub); margin-left: 4px; margin-bottom: 5px; }
-.tp-root .tpm-budget__remain { font-size: 12px; color: var(--sbk-short); margin-right: 8px; margin-bottom: 6px; }
+.tp-root .tpm-budget__remain { font-size: 14px; color: var(--sbk-short); margin-right: 8px; margin-bottom: 6px; }
 .tp-root .tpm-budget__bar { margin-top: 4px; }
 .tp-root .tpm-budget__bar .lstack { background-color: var(--sbk-rule-soft); }
 
@@ -350,9 +350,9 @@
 }
 .tp-root .tpm-group--gap { margin-top: 14px; }
 .tp-root .tpm-group__name { font-size: 16px; letter-spacing: 1.3px; color: var(--sbk-text); }
-.tp-root .tpm-group__note { font-size: 12px; color: var(--sbk-mute); margin-left: 8px; }
+.tp-root .tpm-group__note { font-size: 14px; color: var(--sbk-mute); margin-left: 8px; }
 .tp-root .tpm-group__sum { font-size: 15px; color: var(--sbk-text); }
-.tp-root .tpm-group__unit { font-size: 12px; color: var(--sbk-sub); margin-left: 2px; }
+.tp-root .tpm-group__unit { font-size: 14px; color: var(--sbk-sub); margin-left: 2px; }
 
 /* 練習の行：記号26｜項目名｜(適性44)｜棒92｜分数40｜増減62・間隔10 */
 .tp-root .mrow {
@@ -365,16 +365,16 @@
 .tp-root .mrow__icon {
     width: 26px; height: 26px; flex-shrink: 0;
     border-radius: 6px;
-    font-size: 13px; color: var(--color-on-fill);
+    font-size: 14px; color: var(--color-on-fill);
     -unity-text-align: middle-center;
 }
 .tp-root .mrow__name { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 14px; color: var(--sbk-text); margin-left: 10px; }
 .tp-root .mrow__apt { width: 44px; flex-shrink: 0; flex-direction: row; align-items: center; margin-left: 10px; }
-.tp-root .mrow__apt-v { font-size: 12px; color: var(--sbk-mute); margin-left: 4px; }
+.tp-root .mrow__apt-v { font-size: 14px; color: var(--sbk-mute); margin-left: 4px; }
 .tp-root .mrow__bar { width: 92px; flex-shrink: 0; margin-left: 10px; }
 .tp-root .mrow__min { width: 40px; flex-shrink: 0; flex-direction: row; align-items: flex-end; justify-content: flex-end; margin-left: 10px; }
 .tp-root .mrow__min-v { font-size: 17px; color: var(--sbk-text); }
-.tp-root .mrow__min-u { font-size: 11px; color: var(--sbk-text); margin-left: 1px; margin-bottom: 2px; }
+.tp-root .mrow__min-u { font-size: 14px; color: var(--sbk-text); margin-left: 1px; margin-bottom: 2px; }
 .tp-root .mrow__step {
     width: 62px; height: 28px; flex-shrink: 0;
     flex-direction: row;
@@ -414,8 +414,8 @@
 }
 .tp-root .mfocus__chip:hover { border-color: var(--sbk-mute); }
 .tp-root .mfocus__chip--on, .tp-root .mfocus__chip--on:hover { border-width: 2px; border-color: var(--sbk-text); padding: 0 9px; }
-.tp-root .mfocus__name { font-size: 13px; color: var(--sbk-text); margin: 0; padding: 0; }
-.tp-root .mfocus__rank { width: 18px; min-width: 18px; height: 18px; margin: 0 0 0 6px; padding: 0; font-size: 11px; }
+.tp-root .mfocus__name { font-size: 14px; color: var(--sbk-text); margin: 0; padding: 0; }
+.tp-root .mfocus__rank { width: 18px; min-width: 18px; height: 18px; margin: 0 0 0 6px; padding: 0; font-size: 14px; }
 .tp-root .mfocus--locked { opacity: 0.45; }
 .tp-root .mfocus--locked .mfocus__chip:hover { border-color: var(--sbk-rule); }
 
@@ -442,8 +442,8 @@
     border-bottom-width: 1px; border-bottom-color: var(--sbk-well);
 }
 .tp-root .tpm-ggroup--gap { margin-top: 10px; }
-.tp-root .tpm-ggroup__name { font-size: 13px; color: var(--sbk-info); }
-.tp-root .tpm-ggroup__note { font-size: 11px; color: var(--sbk-mute); }
+.tp-root .tpm-ggroup__name { font-size: 14px; color: var(--sbk-info); }
+.tp-root .tpm-ggroup__note { font-size: 14px; color: var(--sbk-mute); }
 .tp-root .tpm-glist { flex-shrink: 0; }
 
 /* 能力の行：能力名64｜ランク20｜数値34（右寄せ）｜伸びの棒（残り）・間隔10 */
@@ -453,14 +453,14 @@
     height: 26px;
 }
 .tp-root .grow--still { opacity: 0.45; }
-.tp-root .grow__name { width: 64px; flex-shrink: 0; font-size: 13px; color: var(--sbk-text); }
+.tp-root .grow__name { width: 64px; flex-shrink: 0; font-size: 14px; color: var(--sbk-text); }
 .tp-root .grow__chip { margin-left: 10px; }
-.tp-root .grow__val { width: 34px; flex-shrink: 0; font-size: 13px; color: var(--sbk-text); -unity-text-align: middle-right; margin-left: 10px; }
+.tp-root .grow__val { width: 34px; flex-shrink: 0; font-size: 14px; color: var(--sbk-text); -unity-text-align: middle-right; margin-left: 10px; }
 .tp-root .grow__track { flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 10px; }
 .tp-root .grow__fill { height: 10px; border-radius: 3px; }
-.tp-root .grow__text { font-size: 13px; color: var(--sbk-info); margin-left: 10px; }
+.tp-root .grow__text { font-size: 14px; color: var(--sbk-info); margin-left: 10px; }
 .tp-root .grow__tag {
-    font-size: 11px; color: var(--color-on-fill);
+    font-size: 14px; color: var(--color-on-fill);
     border-radius: 4px;
     padding: 1px 7px;
     margin-left: 10px;
@@ -543,7 +543,7 @@
 
 /* ═══ 複製ピッカー（tp-copy-modal・コピー元を選ぶ, Issue #133-⑤） ═══ */
 .tp-root .tpc-card {
-    width: 760px; max-width: 86%; max-height: 82%;
+    width: 940px; max-width: 86%; max-height: 82%;   /* 帯の中の「走塁 40」が14pxで入る幅（issue #2839） */
     background-color: var(--sbk-sheet);
     border-width: 0;
     border-radius: 18px;
@@ -557,7 +557,7 @@
     border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft);
 }
 .tp-root .tpc-head__name { font-size: 22px; letter-spacing: 1.5px; color: var(--sbk-text); }
-.tp-root .tpc-head__cap { font-size: 13px; color: var(--sbk-sub); margin-left: 12px; }
+.tp-root .tpc-head__cap { font-size: 14px; color: var(--sbk-sub); margin-left: 12px; }
 .tp-root .tpc-scroll { flex-grow: 1; min-height: 0; }
 .tp-root .tpc-list { padding: 4px 24px 12px 24px; }
 .tp-root .tpc-row {
@@ -569,8 +569,8 @@
 .tp-root .tpc-row__body { width: 190px; flex-shrink: 0; margin-left: 12px; }
 .tp-root .tpc-row__name { font-size: 16px; letter-spacing: 1px; color: var(--sbk-text); }
 .tp-root .tpc-row__meta { margin-top: 2px; }
-.tp-root .tpc-row__hand { font-size: 12px; color: var(--sbk-sub); }
-.tp-root .tpc-row__preset { width: 96px; flex-shrink: 0; font-size: 13px; color: var(--sbk-text); margin-left: 12px; }
+.tp-root .tpc-row__hand { font-size: 14px; color: var(--sbk-sub); }
+.tp-root .tpc-row__preset { width: 96px; flex-shrink: 0; font-size: 14px; color: var(--sbk-text); margin-left: 12px; }
 .tp-root .tpc-row__bar { flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 12px; }
 
 /* toast */

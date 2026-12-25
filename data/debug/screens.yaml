@@ -4198,3 +4198,32 @@ screens:
       - set_text: .pa-c-round[3] = 代表決定戦
       - wait: 3
       - shot: 01-batting-long
+
+  # メンバー・オーダー・練習の文字を最低14pxにする（issue #2839）。1280×720 の窓の本番の見え方（game_scale）で撮る
+  - id: min-font-2839
+    name: "メンバー・オーダー・練習の文字が14px以上で、札・行・帯から切れ・はみ出しが無い（issue #2839）"
+    size: {w: 1280, h: 720}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - set: {RosterService.Active.0.Name: "佐々木　健太郎", RosterService.Active.1.Name: "長谷川　虎太郎", RosterService.Active.2.Name: "五十嵐　慎之介"}
+      - show: MemberSetting
+      - wait: 5
+      - click: .ms-fcard[0]
+      - hover: .ms-row[1]
+      - shot: 01-member
+      - show: LineupSetting
+      - wait: 5
+      - shot: 02-lineup
+      - show: TrainingPlan
+      - call: Nominate(0)
+      - wait: 5
+      - shot: 03-training-list
+      - call: OpenModal(0)
+      - wait: 5
+      - shot: 04-training-modal
+      - call: CancelModal()
+      - click: .tp-copy[0]
+      - wait: 5
+      - shot: 05-training-copy
