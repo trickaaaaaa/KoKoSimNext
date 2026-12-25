@@ -93,7 +93,6 @@ captures:
     name: "打席の途中で継投した直後の球：振りかぶり中は押せず、リリースで戻る（issue #2927）"
     scenario: bunt-likely-lab
     manager: home
-    manager: home
     view: panel
     attempts: 1
     window_pitch: 2
