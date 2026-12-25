@@ -115,9 +115,9 @@ public sealed class SkillReviewTests
             => (double)t.Balls.Count(x => x.Ball.BearingDeg > 0 && x.Ball.LaunchAngleDeg < 10) / t.Balls.Count;
         Assert.True(RightGrounders(skilled) > RightGrounders(plain) + 0.015,
             $"右方向のゴロ {RightGrounders(skilled):P1} > {RightGrounders(plain):P1}");
-        // issue #2453 で弱いゴロがヒットになりやすくなり、右方向のゴロを増やしても打率がほぼ下がらなくなった
-        // （20000打席で .343 対 .342）。打率を「はっきり上げない」（揺れの幅 0.004 以内）だけを見る。
-        Assert.True(skilled.Avg < plain.Avg + 0.004, $"打率 {skilled.Avg:F3} < {plain.Avg:F3}＋0.004");
+        // 代償: ヒットになりにくい（issue #2979）。#2453 の後は差が .001 まで縮んでいたので質の低下を強めた。
+        // 厳密な不等号で「下がる」ことを見る（#2131 で承認済みの強さ＝約 .006 下がる）。
+        Assert.True(skilled.Avg < plain.Avg, $"打率 {skilled.Avg:F3} < {plain.Avg:F3}");
     }
 
     [Fact]
