@@ -162,6 +162,15 @@ public sealed class NationTournamentStats
         }
     }
 
+    /// <summary>
+    /// 学校IDの「この秋の成績」のうち、積んだ試合だけの<b>複写</b>（未登録なら null・セーブ用）。
+    /// <see cref="AutumnSeasonForSchool"/> と違い県大会の道のり（別帳簿で保存される）を足さない＝二重に保存されない。
+    /// </summary>
+    public StatBook? AutumnSeasonOwnForSchool(int schoolId)
+    {
+        lock (_gate) return _autumnSeasonBySchool.TryGetValue(schoolId, out var b) ? Snapshot(b) : null;
+    }
+
     /// <summary>「この秋の成績」を持つ学校ID一覧（セーブ用・スナップショット）。</summary>
     public IReadOnlyCollection<int> AutumnSeasonSchools
     {
