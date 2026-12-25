@@ -1226,6 +1226,7 @@ screens:
     name: "大会のトーナメント表で自校の校名・得点が青で出て、ほかの学校と見分けられる（issue #2943）"
     steps:
       - new_game: {seed: 1, prefecture: 13}
+      - call: TutorialService.Progress.Dismiss()
       - advance_weeks: 16
       - advance_to_match_day: ""
       - call: EventService.Clear()
