@@ -2871,9 +2871,6 @@ screens:
       - show: HomeDashboard
       - wait: 20
       - call: EventService.Clear()
-      - click: ev-novel
-      - click: ev-novel
-      - click: ev-novel
       - wait: 10
       - shot: 01-tournament-hero
       - click: advance-next-match
