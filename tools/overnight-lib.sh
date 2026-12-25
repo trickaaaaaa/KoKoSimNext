@@ -1,10 +1,37 @@
 #!/usr/bin/env bash
 # 夜間エージェント（tools/overnight-agent.sh）の部品。読み込む側（source）で使う。
 # 本体から切り離してあるのは、claude や GitHub を動かさずに試せるようにするため（tools/tests/test_overnight_lib.py）。
+#   - ワーカーどうしの排他（ロック）
 #   - 動いているランを見分ける・子と孫まで止める（issue #2707）
 #   - worktree に、まだどこにも残していない作業があるかを見る・退避する（issue #2708）
 #   - main の CI の実行一覧から「いま赤か」を決める（issue #2710）
 #   - 赤い CI のログから、落ちたテストと理由だけを抜き出す（issue #2712）
+
+# ── ロック（中身が持ち主の PID のファイル。LOG_DIR はラン毎に新規なので跨ぎ stale は無い） ──
+# 「無いときだけ作る」は bash 自身（set -C）に任せる。mkdir コマンドは、Ubuntu 26.04 の uutils 版が
+# 同時に実行すると両方に成功を返し、2人が同時に入った（issue #3085）。
+# **持ち主が死んでいるときだけ**奪う（issue #1232）。
+# 時間で奪うと、奪われた側の unlock が奪った側のロックまで消し、2つが同時に走る事故になる。
+# bash 3.2 に BASHPID が無いので、各ワーカー（サブシェル）の PID は exec した sh の PPID で取る
+# （exec でコマンド置換のサブシェル自体を sh に置き換える＝PPID がこのシェルになる）。
+MYPID=$$
+self_pid() { MYPID="$(exec sh -c 'echo $PPID')"; }
+lock() {
+  local l="$1" owner
+  until ( set -C; echo "$MYPID" > "$l" ) 2>/dev/null; do
+    owner="$(cat "$l" 2>/dev/null)"
+    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+      echo "[lock] 持ち主 PID ${owner} が居ないので ${l##*/} を回収" >&2
+      rm -f "$l"; continue
+    fi
+    sleep 2
+  done
+}
+# 自分が持っているときだけ外す（他人のロックを消さない）
+unlock() {
+  local owner; owner="$(cat "$1" 2>/dev/null)"
+  if [ -z "$owner" ] || [ "$owner" = "$MYPID" ]; then rm -f "$1" 2>/dev/null || true; fi
+}
 
 # ── プロセス ──
 

@@ -21,6 +21,29 @@ def write(path, text="x\n"):
         f.write(text)
 
 
+class LockTests(unittest.TestCase):
+    def test_two_workers_never_hold_the_lock_together(self):
+        """mkdir が排他にならない環境でも、同時に足した数を取りこぼさない（issue #3085）。
+
+        Ubuntu 26.04 の mkdir（uutils）は、同時に実行すると両方に成功を返す。いつも成功する mkdir で同じことを起こす。"""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        run = subprocess.run(["bash", "-c", r'''. "$1"; cd "$2"
+sleep() { command sleep 0.01; }
+mkdir() { command mkdir -p "$@"; }
+for t in $(seq 1 15); do
+  echo 0 > count
+  for w in 1 2 3; do ( self_pid; lock "$PWD/l"; c="$(cat count)"; echo $((c+1)) > count; unlock "$PWD/l" ) & done
+  wait; cat count
+done
+[ -e l ] && echo "ロックが残った"
+( exit 0 ) & dead=$!; wait; echo "$dead" > l
+lock "$PWD/l"; [ "$(cat l)" = "$$" ] && echo "死んだ持ち主から回収した"
+echo 1 > l; unlock "$PWD/l"; [ "$(cat l)" = 1 ] && echo "他人のロックは消さない"
+''', "_", LIB, tmp], capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.stdout.split("\n"), ["3"] * 15 + ["死んだ持ち主から回収した", "他人のロックは消さない", ""], run.stderr)
+
+
 class LeftoverTests(unittest.TestCase):
     def setUp(self):
         self.tmp = os.path.realpath(tempfile.mkdtemp())

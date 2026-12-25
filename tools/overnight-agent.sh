@@ -213,31 +213,6 @@ fi
 REPO_LOCK="$LOG_DIR/.repolock"      # REPO_DIR の .git を触る操作のロック（テストや CI を待つ間は握らない）
 CTR_LOCK="$LOG_DIR/.ctrlock"        # カウンタ/processed 追記用の軽量ロック
 
-# ── ロック（mkdir はアトミック。LOG_DIR はラン毎に新規なので跨ぎ stale は無い） ──
-# 持ち主の PID を <ロック>/owner に書き、**持ち主が死んでいるときだけ**奪う（issue #1232）。
-# 時間で奪うと、奪われた側の unlock が奪った側のロックまで消し、2つが同時に走る事故になる。
-# bash 3.2 に BASHPID が無いので、各ワーカー（サブシェル）の PID は exec した sh の PPID で取る
-# （exec でコマンド置換のサブシェル自体を sh に置き換える＝PPID がこのシェルになる）。
-MYPID=$$
-self_pid() { MYPID="$(exec sh -c 'echo $PPID')"; }
-lock() {
-  local l="$1" owner
-  until mkdir "$l" 2>/dev/null; do
-    owner="$(cat "$l/owner" 2>/dev/null)"
-    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
-      echo "[lock] 持ち主 PID ${owner} が居ないので ${l##*/} を回収" >&2
-      rm -rf "$l"; continue
-    fi
-    sleep 2
-  done
-  echo "$MYPID" > "$l/owner"
-}
-# 自分が持っているときだけ外す（他人のロックを消さない）
-unlock() {
-  local owner; owner="$(cat "$1/owner" 2>/dev/null)"
-  if [ -z "$owner" ] || [ "$owner" = "$MYPID" ]; then rm -rf "$1" 2>/dev/null || true; fi
-}
-
 # ワーカー用: 自分の summary ファイルへ追記（NOTE_TARGET は各ワーカーが設定）
 NOTE_TARGET="$SYS_NOTES"
 note() { echo "$1" | tee -a "$NOTE_TARGET"; }
@@ -1272,7 +1247,7 @@ CUR_NUM=""; CUR_WT=""; CUR_LOG=/dev/null; CUR_QUEUED=""
 drop_own_locks() {
   local l
   for l in "$REPO_LOCK" "$CTR_LOCK"; do
-    [ "$(cat "$l/owner" 2>/dev/null)" = "$MYPID" ] && rm -rf "$l"
+    [ "$(cat "$l" 2>/dev/null)" = "$MYPID" ] && rm -f "$l"
   done
 }
 # ワーカーとマージ係: 実行中の git / gh の1手が終わったところでここへ来る（bash は手前のコマンドの終わりを待って trap を走らせる）。
