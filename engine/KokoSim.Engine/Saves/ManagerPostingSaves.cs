@@ -18,7 +18,8 @@ internal static class ManagerPostingSaves
                 .Add("wins", p.Wins)
                 .Add("losses", p.Losses)
                 .Add("summerApp", p.SummerAppearances)
-                .Add("springApp", p.SpringAppearances));
+                .Add("springApp", p.SpringAppearances)
+                .Add("leftBeforeSenbatsu", p.LeftBeforeSenbatsu));
         return arr;
     }
 
@@ -37,6 +38,7 @@ internal static class ManagerPostingSaves
                 Losses = o.Int("losses"),
                 SummerAppearances = o.Int("summerApp"),
                 SpringAppearances = o.Int("springApp"),
+                LeftBeforeSenbatsu = o.Has("leftBeforeSenbatsu") && o.Bool("leftBeforeSenbatsu"),
             });
         }
         return list;

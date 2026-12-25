@@ -27,6 +27,12 @@ public sealed class ManagerPosting
     public int Losses { get; set; }
     public int SummerAppearances { get; set; }
     public int SpringAppearances { get; set; }
+
+    /// <summary>
+    /// 退任年度のセンバツの開幕前に去った（＝その年度のセンバツは次の赴任先で戦う・issue #2929）。
+    /// 転任は3月の総括週（第46週）に確定し、センバツは同じ年度の第48週に開く。旧セーブは false（従来どおり旧校）。
+    /// </summary>
+    public bool LeftBeforeSenbatsu { get; set; }
 }
 
 /// <summary>
@@ -85,7 +91,7 @@ public sealed class ManagerPostingHistory
     /// 通算からの差分を確定して積む。次の赴任は翌年度（<paramref name="endedYearIndex"/>+1）から始まる＝
     /// その就任年度と基準値をここで確定する。退任年度は <see cref="ManagerPostingYears.EndedYearIndexAtConfirm"/> で求める。
     /// </summary>
-    public void Close(string schoolName, int endedYearIndex, SchoolRecord current)
+    public void Close(string schoolName, int endedYearIndex, SchoolRecord current, bool leftBeforeSenbatsu = false)
     {
         var end = Math.Max(CurrentStartYearIndex, endedYearIndex);
         _closed.Add(new ManagerPosting
@@ -97,6 +103,7 @@ public sealed class ManagerPostingHistory
             Losses = current.OfficialLosses - BaselineLosses,
             SummerAppearances = current.SummerAppearances - BaselineSummerAppearances,
             SpringAppearances = current.SpringAppearances - BaselineSpringAppearances,
+            LeftBeforeSenbatsu = leftBeforeSenbatsu,
         });
         CurrentStartYearIndex = end + 1;
         BaselineWins = current.OfficialWins;
@@ -114,6 +121,21 @@ public sealed class ManagerPostingHistory
         foreach (var p in _closed)
             if (yearIndex >= p.StartYearIndex && yearIndex <= p.EndYearIndex) return p.SchoolName;
         return currentSchoolName;
+    }
+
+    /// <summary>
+    /// センバツの行の校名（issue #2929）。センバツの開幕前に去った赴任の退任年度は、次の赴任先
+    /// （さらに次が無ければ <paramref name="currentSchoolName"/>）で戦っている。それ以外は <see cref="SchoolNameAt"/> と同じ。
+    /// </summary>
+    public string SchoolNameAtSenbatsu(int yearIndex, string currentSchoolName)
+    {
+        for (var i = 0; i < _closed.Count; i++)
+        {
+            var p = _closed[i];
+            if (p.LeftBeforeSenbatsu && p.EndYearIndex == yearIndex)
+                return i + 1 < _closed.Count ? _closed[i + 1].SchoolName : currentSchoolName;
+        }
+        return SchoolNameAt(yearIndex, currentSchoolName);
     }
 
     /// <summary>今の赴任ぶんの差分（勝・敗・夏出場・春出場）。</summary>

@@ -161,8 +161,14 @@ namespace KokoSim.Unity.Shell
             var departingStartYearIndex = GameSession.Current.PostingHistory.CurrentStartYearIndex;
             var departingEndYearIndex =
                 ManagerPostingYears.EndedYearIndexAtConfirm(GameClock.YearIndex, GameClock.Week, SeasonCalendarInstance);
+            // センバツの開幕前に去るなら、その年度のセンバツは新しい学校で戦う（控えの32校が残っている間・issue #2929）。
+            var pendingSenbatsu = GameSession.Current.PendingSenbatsuOpeningFieldIds;
+            var leftBeforeSenbatsu = departingEndYearIndex == GameClock.YearIndex
+                && pendingSenbatsu != null && pendingSenbatsu.Count > 0
+                && GameSession.Current.PendingSenbatsuOpeningYearIndex == departingEndYearIndex;
             GameSession.Current.PostingHistory.Close(
-                departingSchoolName, departingEndYearIndex, GameSession.Current.Records.For(NationService.ManagerSchoolId));
+                departingSchoolName, departingEndYearIndex, GameSession.Current.Records.For(NationService.ManagerSchoolId),
+                leftBeforeSenbatsu);
             // 個人成績も旧校ぶんで区切る（issue #1112）。PostingHistory は集計値の差分で済むが、個人成績は
             // 選手単位なので差分できず、複写してから現本体を空にする（新しい赴任先の記録タブに
             // 旧校の選手が混ざらないようにする）。
