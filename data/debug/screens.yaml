@@ -4238,3 +4238,33 @@ screens:
       - click: .tp-copy[0]
       - wait: 5
       - shot: 05-training-copy
+
+  - id: side-advance-topbar-2930
+    name: "システムタブで「今週を進める」→トップバーの日付・戦績が次の週に変わる（#2930）。通常の週と大会中の日送り"
+    steps:
+      - new_game: {seed: 7, prefecture: 14, school: 桜丘, district: 0}
+      - advance_weeks: 2
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - read: =ScoreboardStrip.DateNow()
+      - shot: 01-before
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: tb-date
+      - read: =ScoreboardStrip.DateNow()
+      - shot: 02-after-week
+      - advance_to_kind: Summer
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - shot: 03-tournament-before
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: tb-date
+      - read: =ScoreboardStrip.DateNow()
+      - shot: 04-tournament-after
