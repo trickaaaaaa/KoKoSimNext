@@ -211,10 +211,21 @@ public sealed class StealReadModelTests
     public void SqueezeWasteProbability_ScalesWithReadMultiplier_AndKeepsMax()
     {
         var t = new TacticsCoefficients();
-        var plain = StealReadModel.SqueezeWasteProbability(50, false, t);
+        var plain = StealReadModel.SqueezeWasteProbability(50, 50, false, t);
         Assert.Equal(t.SqueezeReadBase, plain, 12);
-        Assert.Equal(plain * 1.5, StealReadModel.SqueezeWasteProbability(50, false, t, 1.5), 12);
-        Assert.Equal(plain * 0.5, StealReadModel.SqueezeWasteProbability(50, false, t, 0.5), 12);
-        Assert.Equal(t.SqueezeReadMax, StealReadModel.SqueezeWasteProbability(99, true, t, 100.0), 12);
+        Assert.Equal(plain * 1.5, StealReadModel.SqueezeWasteProbability(50, 50, false, t, 1.5), 12);
+        Assert.Equal(plain * 0.5, StealReadModel.SqueezeWasteProbability(50, 50, false, t, 0.5), 12);
+        Assert.Equal(t.SqueezeReadMax, StealReadModel.SqueezeWasteProbability(99, 99, true, t, 100.0), 12);
+    }
+
+    [Fact]
+    public void SqueezeWasteProbability_RisesWithCatcherLeadAndPitcherSense_AverageKeepsBase()
+    {
+        var t = new TacticsCoefficients();
+        var avg = StealReadModel.SqueezeWasteProbability(50, 50, false, t);
+        Assert.Equal(t.SqueezeReadBase, avg, 12);
+        Assert.True(StealReadModel.SqueezeWasteProbability(90, 50, false, t) > avg);
+        Assert.True(StealReadModel.SqueezeWasteProbability(20, 50, false, t) < avg);
+        Assert.True(StealReadModel.SqueezeWasteProbability(50, 90, false, t) > avg);
     }
 }

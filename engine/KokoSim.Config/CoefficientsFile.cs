@@ -3070,6 +3070,7 @@ public static class CoefficientsLoader
         public double PutInPlayPowerPenalty { get; set; } = D.PutInPlayPowerPenalty;
         public double SqueezeReadBase { get; set; } = D.SqueezeReadBase;
         public double SqueezeReadPerLead { get; set; } = D.SqueezeReadPerLead;
+        public double SqueezeReadPitcherSenseSlope { get; set; } = D.SqueezeReadPitcherSenseSlope;
         public double SqueezeReadObviousBonus { get; set; } = D.SqueezeReadObviousBonus;
         public double SqueezeReadMax { get; set; } = D.SqueezeReadMax;
         // 陣形の初期守備位置
@@ -3230,6 +3231,7 @@ public static class CoefficientsLoader
             PutInPlayPowerPenalty = PutInPlayPowerPenalty,
             SqueezeReadBase = SqueezeReadBase,
             SqueezeReadPerLead = SqueezeReadPerLead,
+            SqueezeReadPitcherSenseSlope = SqueezeReadPitcherSenseSlope,
             SqueezeReadObviousBonus = SqueezeReadObviousBonus,
             SqueezeReadMax = SqueezeReadMax,
             InfieldInFactor = InfieldInFactor,
