@@ -107,7 +107,7 @@ public sealed class FirstBaseOverrunTests
         var tl = Build(play);
         var legs = tl.Runners.Where(r => r.Label == "打").ToList();
         Assert.Equal(2, legs.Count);
-        Assert.Equal(0.85 + batterToFirstSeconds, legs[0].T1, 9);
+        Assert.Equal(TimelineBuilder.ContactAt + batterToFirstSeconds, legs[0].T1, 9);
     }
 
     [Fact]

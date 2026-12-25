@@ -24,13 +24,6 @@ public sealed class ManagerGrowthConditionsTests
         BigLossProb = bigLoss, FamousRivalProb = rival, ProObVisitBaseProb = 0, ProObVisitFameSlope = 0, MentorProb = 0,
     };
 
-    private static string FindDataFile(string name)
-    {
-        var dir = new DirectoryInfo(System.AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "data", name))) dir = dir.Parent;
-        return Path.Combine(dir!.FullName, "data", name);
-    }
-
     // ===== 大敗からの学び =====
 
     [Fact]
@@ -206,7 +199,7 @@ public sealed class ManagerGrowthConditionsTests
     [Fact]
     public void SeminarEvent_IsAWinterFixedQuestionWithJoinAndSkip()
     {
-        var e = EventTableParser.Parse(File.ReadAllText(FindDataFile("events.yaml"))).Single(x => x.Id == "coaching_seminar");
+        var e = EventTableParser.Parse(File.ReadAllText(TestData.Find("events.yaml"))).Single(x => x.Id == "coaching_seminar");
 
         Assert.Equal(EventKind.Fixed, e.Kind);
         Assert.True(e.CalendarWeek > new SeasonCalendar().WinterCampWeek, "冬のオフ＝冬合宿のあと");
@@ -233,7 +226,7 @@ public sealed class ManagerGrowthConditionsTests
     [Fact]
     public void SeminarEvent_IsNotAskedWhenTheClubCannotAffordIt()
     {
-        var events = EventTableParser.Parse(File.ReadAllText(FindDataFile("events.yaml")));
+        var events = EventTableParser.Parse(File.ReadAllText(TestData.Find("events.yaml")));
         var week = events.Single(x => x.Id == "coaching_seminar").CalendarWeek!.Value;
 
         bool Asked(System.Func<bool>? filter)

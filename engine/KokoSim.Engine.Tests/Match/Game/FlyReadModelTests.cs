@@ -131,8 +131,8 @@ public sealed class FlyReadModelTests
     [Fact]
     public void DroppedRoutineFly_ScoresFarLessThanBeforeTheRead()
     {
-        // 読みなし（従来）＝FlyRead を持たない文脈と、読みあり（待つ）で、二塁走者の生還を比べる。
-        static int Scored(HomePlayContext h, bool waits)
+        // 読みなし（従来）＝FlyRead を持たない文脈と、読みあり（待つか走るかは乱数で決まる）で、二塁走者の生還を比べる。
+        static int Scored(HomePlayContext h)
         {
             var n = 0;
             for (var i = 0; i < 200; i++)
@@ -147,7 +147,7 @@ public sealed class FlyReadModelTests
         }
         var routine = DroppedRoutineFlyToLeft(1.0);
         var asBefore = routine with { FlyRead = null };
-        Assert.True(Scored(routine, true) < Scored(asBefore, false) * 0.5,
+        Assert.True(Scored(routine) < Scored(asBefore) * 0.5,
             "待った二塁走者の生還は、打った瞬間に走った従来より大きく減る");
     }
 

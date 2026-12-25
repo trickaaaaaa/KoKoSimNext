@@ -17,7 +17,7 @@ public sealed class RegionalNationEngineTests
 
     private static RegionalFormatSet LoadRealFormats()
         => KokoSim.Config.RegionalFormatLoader.LoadFromFile(
-            Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml"));
+            TestData.Find("pref-formats/regional-tournaments.yaml"));
 
     /// <summary>47県ぶんの秋季県大会プレースメントを合成する（各県6校、県ごとに校IDをずらす）。</summary>
     private static (Dictionary<int, IReadOnlyList<int>> Placements, Dictionary<int, School> Byid) MakePlacements()

@@ -81,19 +81,28 @@ public sealed class PracticeMatchScheduler
         Manager manager, School managerSchool, School opponent, int week,
         IPlayerMatchResolver resolver, IRandomSource rng)
     {
-        var blocked = CanRequest(manager, week);
-        var chance = AcceptChance(manager, managerSchool, opponent);
-        if (blocked != PracticeMatchRejection.None)
-            return new PracticeMatchOutcome(false, blocked, chance, null);
-
-        if (rng.NextDouble() >= chance)
-            return new PracticeMatchOutcome(false, PracticeMatchRejection.Declined, chance, null);
+        var rejection = Judge(manager, managerSchool, opponent, week, rng, out var chance);
+        if (rejection != PracticeMatchRejection.None)
+            return new PracticeMatchOutcome(false, rejection, chance, null);
 
         // 練習試合は大会ラウンドの概念がない＝コールドゲームは常にOFF（設計書05 §1.3, Q18は大会限定）。
         var detail = resolver.Resolve(managerSchool, opponent, rng.Fork(MatchStreamId), mercyRuleEnabled: false);
         manager.Funds -= _c.Cost;
         LastPlayedWeek = week;
         return new PracticeMatchOutcome(true, PracticeMatchRejection.None, chance, detail);
+    }
+
+    /// <summary>
+    /// 申込の可否＋受諾判定の唯一の入口（<see cref="Request"/>／<see cref="TryAccept"/>／<see cref="BeginRequest"/> 共通）。
+    /// 可否で弾くときは乱数を引かず、通ったときだけ受諾判定で <b>1回</b> 引く（<see cref="MatchRngAfterAcceptance"/> もこの約束の一部）。
+    /// </summary>
+    private PracticeMatchRejection Judge(
+        Manager manager, School managerSchool, School opponent, int week, IRandomSource rng, out double chance)
+    {
+        var blocked = CanRequest(manager, week);
+        chance = AcceptChance(manager, managerSchool, opponent);
+        if (blocked != PracticeMatchRejection.None) return blocked;
+        return PracticeMatchModel.Accepts(chance, rng) ? PracticeMatchRejection.None : PracticeMatchRejection.Declined;
     }
 
     /// <summary>受諾判定の後に試合へ渡す rng の Fork 番号（<see cref="Request"/>／<see cref="BeginRequest"/> 共通）。</summary>
@@ -107,7 +116,7 @@ public sealed class PracticeMatchScheduler
     /// </summary>
     public static IRandomSource MatchRngAfterAcceptance(IRandomSource rng)
     {
-        rng.NextDouble();
+        PracticeMatchModel.Accepts(1.0, rng); // 受諾判定の「1回引く」＝Judge と同じ約束（結果は捨てる）
         return rng.Fork(MatchStreamId);
     }
 
@@ -120,14 +129,8 @@ public sealed class PracticeMatchScheduler
     public PracticeMatchAcceptance TryAccept(
         Manager manager, School managerSchool, School opponent, int week, IRandomSource rng)
     {
-        var blocked = CanRequest(manager, week);
-        var chance = AcceptChance(manager, managerSchool, opponent);
-        if (blocked != PracticeMatchRejection.None)
-            return new PracticeMatchAcceptance(false, blocked, chance);
-
-        return rng.NextDouble() >= chance
-            ? new PracticeMatchAcceptance(false, PracticeMatchRejection.Declined, chance)
-            : new PracticeMatchAcceptance(true, PracticeMatchRejection.None, chance);
+        var rejection = Judge(manager, managerSchool, opponent, week, rng, out var chance);
+        return new PracticeMatchAcceptance(rejection == PracticeMatchRejection.None, rejection, chance);
     }
 
     /// <summary>
@@ -146,13 +149,9 @@ public sealed class PracticeMatchScheduler
         Manager manager, School managerSchool, School opponent, int week,
         IPlayerMatchResolver resolver, IRandomSource rng)
     {
-        var blocked = CanRequest(manager, week);
-        var chance = AcceptChance(manager, managerSchool, opponent);
-        if (blocked != PracticeMatchRejection.None)
-            return new PracticeMatchLiveOutcome(false, blocked, chance, null);
-
-        if (rng.NextDouble() >= chance)
-            return new PracticeMatchLiveOutcome(false, PracticeMatchRejection.Declined, chance, null);
+        var rejection = Judge(manager, managerSchool, opponent, week, rng, out var chance);
+        if (rejection != PracticeMatchRejection.None)
+            return new PracticeMatchLiveOutcome(false, rejection, chance, null);
 
         var live = resolver.BeginLive(managerSchool, opponent, rng.Fork(MatchStreamId), mercyRuleEnabled: false);
         manager.Funds -= _c.Cost;

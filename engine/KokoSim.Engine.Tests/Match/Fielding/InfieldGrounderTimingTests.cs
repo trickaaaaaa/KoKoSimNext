@@ -216,8 +216,7 @@ public sealed class InfieldGrounderTimingTests
             var t = TimelineBuilder.BuildBattedBall(
                 p, Field.StandardAlignment(), Field, null, runnersOn: false, TimelineBuilder.DescribeResult(p));
             var seg = Assert.Single(t.Ball, b => b.Kind == BallSegmentKind.Throw);
-            const double ContactAt = 0.85;   // TimelineBuilder の接触時刻（private const と同値・既存テストと同じ書き方）
-            holds.Add(seg.T0 - (ContactAt + p.FieldedAtSeconds!.Value));
+            holds.Add(seg.T0 - (TimelineBuilder.ContactAt + p.FieldedAtSeconds!.Value));
         }
         holds.Sort();
         var min = holds[0];
@@ -263,8 +262,7 @@ public sealed class InfieldGrounderTimingTests
                 p, Field.StandardAlignment(), Field, null, runnersOn: false, TimelineBuilder.DescribeResult(p));
             var seg = System.Linq.Enumerable.FirstOrDefault(t.Ball, b => b.Kind == BallSegmentKind.Throw);
             if (seg is null) continue;
-            const double ContactAt = 0.85;   // TimelineBuilder の接触時刻（private const と同値・既存テストと同じ書き方）
-            drawnHolds.Add(seg.T0 - (ContactAt + p.FieldedAtSeconds.Value));
+            drawnHolds.Add(seg.T0 - (TimelineBuilder.ContactAt + p.FieldedAtSeconds.Value));
         }
         engineHolds.Sort();
         drawnHolds.Sort();

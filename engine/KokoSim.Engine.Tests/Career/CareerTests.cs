@@ -20,7 +20,7 @@ public sealed class CareerTests
     private static CareerTimeline RunCareer(int years, ulong seed)
         => CareerEngine.Run(years, new Manager(), Vocab, NationCoeff, CareerCoeff, new Xoshiro256Random(seed));
 
-    private static string DataFile(string name) => Balance.BalanceRegressionTests.FindDataFile(name);
+    private static string DataFile(string name) => TestData.Find(name);
     private static PrefectureTable PrefTable()
         => KokoSim.Config.PrefectureTableLoader.LoadFromFile(DataFile("prefectures.yaml"));
     private static RegionalFormatSet Regionals()

@@ -16,7 +16,7 @@ namespace KokoSim.Engine.Tests.Nation;
 public sealed class PreviewPhrasesTests
 {
     private static readonly PreviewPhrases Phrases = PreviewPhrasesParser.Parse(
-        File.ReadAllText(Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("preview-phrases.yaml")));
+        File.ReadAllText(TestData.Find("preview-phrases.yaml")));
 
     /// <summary>出場200校の県大会（強さ12〜95・校風6種が混ざる）。</summary>
     private static List<School> Field200()

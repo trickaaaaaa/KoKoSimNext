@@ -67,7 +67,7 @@ public sealed class StadiumLoaderTests
     [Fact]
     public void LoadsRealDataFile_WithUniqueIds()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var path = TestData.Find("stadiums.yaml");
         var catalog = StadiumCatalogLoader.LoadCatalog(path);
 
         // 架空タイプ・聖地・47県決勝が揃う
@@ -92,7 +92,7 @@ public sealed class StadiumLoaderTests
     [Fact]
     public void KoshienDefault_MatchesTheRepositoryYaml()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var path = TestData.Find("stadiums.yaml");
         var yaml = StadiumCatalogLoader.LoadCatalog(path)["koshien"];
         var code = Stadium.Koshien;
 
@@ -117,7 +117,7 @@ public sealed class StadiumLoaderTests
     [InlineData("nishi_tokyo_final")]
     public void JinguDefault_MatchesTheRepositoryYaml(string id)
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var path = TestData.Find("stadiums.yaml");
         var yaml = StadiumCatalogLoader.LoadCatalog(path)[id];
         var code = Stadium.Jingu;
 
@@ -141,7 +141,7 @@ public sealed class StadiumLoaderTests
     [Fact]
     public void YokohamaDefault_MatchesTheRepositoryYaml()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var path = TestData.Find("stadiums.yaml");
         var yaml = StadiumCatalogLoader.LoadCatalog(path)["kanagawa_final"];
         var code = Stadium.Yokohama;
 
@@ -169,7 +169,7 @@ public sealed class StadiumLoaderTests
     [InlineData("minami_hokkaido_final")]
     public void HokkaidoBallparkDefault_MatchesTheRepositoryYaml(string id)
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var path = TestData.Find("stadiums.yaml");
         var yaml = StadiumCatalogLoader.LoadCatalog(path)[id];
         var code = Stadium.HokkaidoBallpark;
 
@@ -197,7 +197,7 @@ public sealed class StadiumLoaderTests
     [Fact]
     public void MiyagiDefault_MatchesTheRepositoryYaml()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var path = TestData.Find("stadiums.yaml");
         var yaml = StadiumCatalogLoader.LoadCatalog(path)["miyagi_final"];
         var code = Stadium.Miyagi;
 
@@ -224,7 +224,7 @@ public sealed class StadiumLoaderTests
     [Fact]
     public void HiroshimaDefault_MatchesTheRepositoryYaml()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var path = TestData.Find("stadiums.yaml");
         var yaml = StadiumCatalogLoader.LoadCatalog(path)["hiroshima_final"];
         var code = Stadium.Hiroshima;
 
@@ -252,7 +252,7 @@ public sealed class StadiumLoaderTests
     [Fact]
     public void AutumnFinalDefaults_MatchTheRepositoryYaml()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var path = TestData.Find("stadiums.yaml");
         var catalog = StadiumCatalogLoader.LoadCatalog(path);
         var yamlIds = catalog.Keys.Where(k => k.EndsWith("_autumn_final")).OrderBy(k => k).ToList();
         var codeIds = Stadium.AutumnFinals.Values.Select(s => s.Id).OrderBy(k => k).ToList();
@@ -274,7 +274,7 @@ public sealed class StadiumLoaderTests
     [Fact]
     public void AutumnFinals_AreKeyedByTheMatchingPrefecture()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("prefectures.yaml");
+        var path = TestData.Find("prefectures.yaml");
         var names = System.IO.File.ReadLines(path)
             .Select(l => System.Text.RegularExpressions.Regex.Match(l, @"id:\s*(\d+),\s*name:\s*(\w+)"))
             .Where(m => m.Success)
@@ -291,7 +291,7 @@ public sealed class StadiumLoaderTests
     [Fact]
     public void SummerFinalDefaults_MatchTheRepositoryYaml()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var path = TestData.Find("stadiums.yaml");
         var catalog = StadiumCatalogLoader.LoadCatalog(path);
         var dir = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, "stadiums");
         Assert.NotEmpty(Stadium.SummerFinals);
@@ -318,7 +318,7 @@ public sealed class StadiumLoaderTests
     [InlineData("pref_large_01")]
     public void RegionalTierDefaults_MatchTheRepositoryYaml(string id)
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var path = TestData.Find("stadiums.yaml");
         var yaml = StadiumCatalogLoader.LoadCatalog(path)[id];
         var code = id switch
         {

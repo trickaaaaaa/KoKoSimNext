@@ -122,13 +122,13 @@ public sealed class SkillTests
 
     // ===== 打席パイプライン: 各スキルが観測可能な方向に効く =====
 
-    private static (double avg, double pitchesPerPa, double babip) SimAtBats(
+    private static (double avg, double pitchesPerPa) SimAtBats(
         SkillPlayMods mods, BatterAttributes? batter = null, PitcherAttributes? pitcher = null, int n = 6000)
     {
         var b = batter ?? new BatterAttributes();
         var p = pitcher ?? PitcherAttributes.LeagueAverage;
         var ctx = new AtBatContext { Skills = mods };
-        int hits = 0, atBats = 0, pitches = 0, balls = 0, hr = 0;
+        int hits = 0, atBats = 0, pitches = 0;
         for (var i = 0; i < n; i++)
         {
             // 打席ごとに同じ種から引き直す（共通乱数法）。スキル有無の2条件が同じ乱数列を共有するので
@@ -136,13 +136,11 @@ public sealed class SkillTests
             var rng = new Xoshiro256Random((ulong)(20260716 + i));
             var r = AtBatResolver.ResolveDetailed(b, p, ctx, rng);
             pitches += r.Pitches;
-            if (r.Result is PlateAppearanceResult.Walk) balls++;
-            var ab = r.Result is not (PlateAppearanceResult.Walk);
-            if (ab) atBats++;
+            // 打数＝四球・死球を除く（SkillReviewTests と同じ数え方）。
+            if (r.Result is not (PlateAppearanceResult.Walk or PlateAppearanceResult.HitByPitch)) atBats++;
             if (r.Result.IsHit()) hits++;
-            if (r.Result == PlateAppearanceResult.HomeRun) hr++;
         }
-        return ((double)hits / atBats, (double)pitches / n, 0);
+        return ((double)hits / atBats, (double)pitches / n);
     }
 
     [Fact]
@@ -534,7 +532,7 @@ public sealed class SkillTests
     [Fact]
     public void SkillsCatalogYaml_CoversEveryEnumValue()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("skills.yaml");
+        var path = TestData.Find("skills.yaml");
         var catalog = KokoSim.Config.SkillsCatalogLoader.LoadFromFile(path);
         var defined = catalog.Select(e => e.Id).ToHashSet();
         foreach (Skill s in Enum.GetValues(typeof(Skill)))
@@ -550,7 +548,7 @@ public sealed class SkillTests
     [Fact]
     public void SkillGenerator_HiddenIneligible_MatchesSkillsYaml()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("skills.yaml");
+        var path = TestData.Find("skills.yaml");
         var catalog = KokoSim.Config.SkillsCatalogLoader.LoadFromFile(path);
         var exempt = new HashSet<Skill> { Skill.Monster };
         var expected = catalog.Where(e => !e.HiddenEligible && !exempt.Contains(e.Id)).Select(e => e.Id).ToHashSet();
@@ -590,7 +588,7 @@ public sealed class SkillTests
     [Fact]
     public void CoefficientsYaml_LoadsSkillEffects()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var path = TestData.Find("coefficients.yaml");
         var b = KokoSim.Config.CoefficientsLoader.LoadFromFile(path);
         Assert.Equal(new SkillCoefficients().EffectivelyWildStuffBonus, b.Skills.EffectivelyWildStuffBonus, 9);
         Assert.Equal(new SkillCoefficients().CommonSkillProb, b.Skills.CommonSkillProb, 9);

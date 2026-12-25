@@ -260,7 +260,7 @@ public sealed class AiSchoolEvolutionTests
     public void TwentyYears_PrefectureDominance_StaysWithinBands()
     {
         var targets = BalanceTargetsLoader.LoadNationDominanceFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+            TestData.Find("balance-targets.yaml"));
 
         var medians = new List<double>();
         var tenPlus = new List<int>();

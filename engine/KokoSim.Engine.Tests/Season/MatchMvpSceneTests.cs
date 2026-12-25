@@ -146,14 +146,16 @@ public sealed class MatchMvpSceneTests
         Assert.Equal(C.MvpWinningHit, only.Bonus, 6);
     }
 
-    [Fact]
-    public void RunWithoutRbi_GivesNoScene()
+    [Theory]
+    [InlineData(7)]   // 失策で勝ち越し
+    [InlineData(8)]   // 暴投で勝ち越し
+    public void RunWithoutRbi_GivesNoScene(int inning)
     {
-        // 失策で勝ち越した打席（打点0）は、打者の場面にしない。
+        // 失策でも暴投でも、打点0の得点（勝ち越し）は、その打席の打者の場面にしない。
         var log = new List<PlayLogEntry>
         {
             Pa(1, true, 21, 3, 0, 0, runs: 1),
-            Pa(7, false, 1, 31, 0, 1, runs: 2, rbi: 0),
+            Pa(inning, false, 1, 31, 0, 1, runs: 2, rbi: 0),
         };
         var g = Game(2, 1, new[] { Bat(1, 1) }, new[] { Pit(3, 27, 1, 3) }, log);
 
@@ -249,38 +251,23 @@ public sealed class MatchMvpSceneTests
         Assert.Equal(4, MatchMvp.Scenes(g, managerIsAway: false, C).Closer!.Value.Id);
     }
 
-    [Fact]
-    public void RbiMovesTheMargin_SecondRunOnAnErrorMakesATyingHitNotAComeback()
+    [Theory]
+    [InlineData(4)]   // 2点入るが打点は1（もう1点は失策）＝逆転でなく同点打
+    [InlineData(8)]   // 決勝点を実際に入れた打席でも、打点だけでは同点なら決勝打にしない
+    public void RbiMovesTheMargin_SecondRunOnAnErrorMakesATyingHitNotAComebackOrWinningHit(int inning)
     {
-        // 0-1 の4回裏に2点入るが打点は1（もう1点は失策）。打点で動いた点差は同点＝同点打。
+        // 0-1 から2点入るが打点は1（もう1点は失策）。打点で動いた点差は同点＝同点打。
         var log = new List<PlayLogEntry>
         {
             Pa(1, true, 21, 3, 0, 0, runs: 1),
-            Pa(4, false, 1, 31, 0, 1, runs: 2, rbi: 1),
+            Pa(inning, false, 1, 31, 0, 1, runs: 2, rbi: 1),
             Pa(9, true, 22, 3, 2, 1),
-        };
-        var g = Game(2, 1, new[] { Bat(1, 1, hits: 1, rbi: 1) }, new[] { Pit(3, 27, 1, 3) }, log);
-
-        var scenes = MatchMvp.Scenes(g, managerIsAway: false, C).Batting;
-
-        var s = Assert.Single(scenes);
-        Assert.Equal(MatchMvpSceneKind.Tying, s.Scene.Kind);
-        Assert.Equal(C.MvpTying, s.Bonus, 6);
-    }
-
-    [Fact]
-    public void RbiMovesTheMargin_TheRealLeadTakenByAnErrorIsNotAWinningHit()
-    {
-        // 決勝点を実際に入れた打席でも、打点だけでは同点（もう1点は失策）なら決勝打にしない。
-        var log = new List<PlayLogEntry>
-        {
-            Pa(1, true, 21, 3, 0, 0, runs: 1),
-            Pa(8, false, 1, 31, 0, 1, runs: 2, rbi: 1),
         };
         var g = Game(2, 1, new[] { Bat(1, 1, hits: 1, rbi: 1) }, new[] { Pit(3, 27, 1, 3) }, log);
 
         var s = Assert.Single(MatchMvp.Scenes(g, managerIsAway: false, C).Batting);
         Assert.Equal(MatchMvpSceneKind.Tying, s.Scene.Kind);
+        Assert.Equal(C.MvpTying, s.Bonus, 6);
     }
 
     [Fact]
@@ -343,20 +330,6 @@ public sealed class MatchMvpSceneTests
         var s = Assert.Single(MatchMvp.Scenes(g, managerIsAway: false, C).Batting, x => x.Id == 2);
         Assert.Equal(MatchMvpSceneKind.WalkOff, s.Scene.Kind);
         Assert.Equal(11, s.Scene.Inning);
-    }
-
-    [Fact]
-    public void WildPitchLead_GivesNoWinningHitToTheBatter()
-    {
-        // 暴投で勝ち越し（打点0）。その打席の打者には場面を付けない。
-        var log = new List<PlayLogEntry>
-        {
-            Pa(1, true, 21, 3, 0, 0, runs: 1),
-            Pa(8, false, 1, 31, 0, 1, runs: 2, rbi: 0),
-        };
-        var g = Game(2, 1, new[] { Bat(1, 1) }, new[] { Pit(3, 27, 1, 3) }, log);
-
-        Assert.Empty(MatchMvp.Scenes(g, managerIsAway: false, C).Batting);
     }
 
     [Theory]

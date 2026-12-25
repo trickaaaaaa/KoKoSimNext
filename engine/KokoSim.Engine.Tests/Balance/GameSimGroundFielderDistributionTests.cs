@@ -28,7 +28,7 @@ public sealed class GameSimGroundFielderDistributionTests
     [Fact]
     public void GroundChances_AreNotDominatedByThirdBaseAndShortstop()
     {
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeffPath = TestData.Find("coefficients.yaml");
         var s = GameSimulation.Run(3000, 20260827UL, coeffPath);
         _out.WriteLine(Format(s));
 
