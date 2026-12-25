@@ -21,7 +21,7 @@ public sealed class AbilityPairTests
         => BalanceTargetsLoader.LoadAbilitySensitivityFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
 
     /// <summary>
-    /// CI は <c>KOKOSIM_ABILITY_SHARD=k/n</c> で組を割って回す（ability-pairs-1〜n・issue #2174）。yaml の pairs の並びの
+    /// <c>KOKOSIM_ABILITY_SHARD=k/n</c> で組を割って回せる（issue #2174。いまの CI は割らずに1本＝ability-pairs）。yaml の pairs の並びの
     /// k 番目、k+n 番目、… の組だけを測る。未設定は全部（手元）。組ごとの測定は互いに依存しない（同じシード）＝分けても結果は同じ。
     /// </summary>
     internal static IReadOnlyList<AbilityPairSpec> OwnedPairs(IReadOnlyList<AbilityPairSpec> pairs, string? shard)
