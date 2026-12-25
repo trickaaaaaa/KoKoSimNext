@@ -2879,6 +2879,9 @@ screens:
       - wait: 30
       - read: =GameSession.Current.ReachedMatchDay
       - shot: 02-after-click
+      - call: EventService.Clear()
+      - click: ev-novel
+      - wait: 3
       - click: ev-novel
       - wait: 3
       - click: ev-novel
