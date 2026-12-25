@@ -152,4 +152,27 @@ public sealed class SqueezeSingleThrowTests
         Assert.Same(b, bases.First);
         Assert.Same(r1, bases.Second);
     }
+
+    /// <summary>issue #2951: 外されたスクイズの球は、ピッチアウトと同じ外角の高めへ着弾し、Pitchout の印が付く。</summary>
+    [Theory]
+    [InlineData(Handedness.Right)]
+    [InlineData(Handedness.Left)]
+    public void WastedSqueeze_IsRecordedAsAPitchoutAtTheWideLocation(Handedness bats)
+    {
+        var batter = new BatterAttributes { Contact = 55, Bats = bats };
+        var bunter = new Player { Bunt = 70, Speed = 50 };
+        var runner = new Player { Baserunning = 50, Speed = 50 };
+        var zone = new StrikeZone();
+        var expected = AtBatSession.PitchoutLocation(zone, bats);
+        var s = AtBatSession.Begin(batter, Pitcher, new AtBatContext { Fielders = Field.StandardAlignment() },
+            batterPlayer: bunter, thirdBaseRunner: runner, squeezeWasteProbability: 1.0);
+        s.ThrowNextPitch(new Xoshiro256Random(5), PitchBattingOverride.Squeeze);
+        var rec = s.PitchLog[^1];
+        Assert.Equal(PitchKind.Ball, rec.Kind);
+        Assert.True(rec.Pitchout);
+        Assert.Equal(expected.X, rec.LocationX, 9);
+        Assert.Equal(expected.Y, rec.LocationY, 9);
+        Assert.Equal(PitchBattingOverride.Squeeze, rec.Sign);
+        Assert.Equal(1, rec.BallsAfter);
+    }
 }

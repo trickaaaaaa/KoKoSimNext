@@ -510,7 +510,10 @@ public sealed class AtBatSession
                 if (sq.Wasted)
                 {
                     _balls++;
-                    RecordPitch(PitchKind.Ball, plan, loc, inZone, sign: battingOverride);
+                    // 外された球はピッチアウトと同じ着弾（外角の高め）・印で記録する（issue #2951）。サインは残す。
+                    ResetHang();
+                    RecordPitch(PitchKind.Ball, plan, PitchoutLocation(ctx.StrikeZone, batter.Bats), inZone: false,
+                        sign: battingOverride, pitchout: true);
                     // 4球目のウエスト＝四球。打者は出塁し、走者は挟殺ではなく四球の進塁（強制のみ）で扱う。
                     if (_balls >= 4) return Finish(PlateAppearanceResult.Walk);
                 }
