@@ -234,17 +234,20 @@ public static class BuntResolver
             return (candidates[best], reachTime[best], reachPoint[best]);
         }
 
-        // 誰も間に合わないまま止まる（極端に弱いバント）: 止まった球に最も近い対象が拾いに行く。
+        // 誰も間に合わないまま止まる（極端に弱いバント）: 野手は当たった瞬間から止まる球の位置へ走っている（issue #2565）。
+        // 処理時刻は野手ごとに max(止まる時刻, 反応＋止まった球までの距離÷走力＋役割の遅れ) で、最も早い野手が拾う
+        // （一番近い野手ではなく一番早い野手）。止まる直前に届く野手（上のレース）と直後に届く野手で時刻が連続する。
         var stop = path.StopPosition;
-        var nk = 0; var nd = double.MaxValue;
+        var nk = 0; var nt = double.MaxValue;
         for (var k = 0; k < candidates.Count; k++)
         {
-            var d = (stop - starts[k]).Length;
-            if (d < nd) { nd = d; nk = k; }
+            var f = candidates[k];
+            var run = (stop - starts[k]).Length / f.Attributes.SprintSpeedMps
+                + f.Attributes.ReactionDelaySeconds + RolePenaltySeconds(f.Position, fieldingCoeff, c);
+            var at = Math.Max(end, run);
+            if (at < nt) { nt = at; nk = k; }
         }
-        var chosen = candidates[nk];
-        var at = end + nd / chosen.Attributes.SprintSpeedMps + RolePenaltySeconds(chosen.Position, fieldingCoeff, c);
-        return (chosen, at, stop);
+        return (candidates[nk], nt, stop);
     }
 
     /// <summary>

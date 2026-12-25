@@ -245,12 +245,12 @@ public sealed record BaserunningCoefficients
     // 打者走者の反応・左打者の一歩目は守備側の1本（FieldingCoefficients.RunnerReactionSeconds /
     // LeftBatterFirstStepBonusSeconds）を読む。以前はここに同じ値の複製を持っていた（issue #2198）。
     /// <summary>犠打の構え遅延[s]（早く見せて走り出しが遅れる）。</summary>
-    public double SacrificeBuntSquareDelaySeconds { get; init; } = 0.35;
+    public double SacrificeBuntSquareDelaySeconds { get; init; } = 0.15;
     /// <summary>セーフティ（プッシュ/ドラッグ）の構え遅延[s]（走りながら転がすので小さい）。</summary>
     public double SafetyBuntSquareDelaySeconds { get; init; } = 0.12;
     /// <summary>内野安打 margin→確率の logistic 幅[s]。defenseTime は <see cref="HomePlayResolver.DefenseTimeSeconds"/>
     /// を <see cref="BuntResolver.BuntFielding"/>（物理レース, issue #1092）の実処理点から引く＝封殺と同じモデル。</summary>
-    public double BuntInfieldHitTimeScale { get; init; } = 0.20;
+    public double BuntInfieldHitTimeScale { get; init; } = 0.30;
 
     // === バント: ボール球見送り（issue bunt-no-take-on-ball-pitches）===
     // バントサイン中でも、明確なボール球は構えを解いて見送れる（打者の選球眼で変動）。スクイズは対象外

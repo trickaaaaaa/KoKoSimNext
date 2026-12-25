@@ -795,9 +795,9 @@ baserunning:
   # バント内野安打の時間軸判定（設計書02 §4.1b, Step4-②）: 打者走者→一塁 対 バント処理→送球
   bunt_base_distance_m: 27.4
   # 打者走者の反応・左打者の一歩目は fielding.runner_reaction_seconds / left_batter_first_step_bonus_seconds の1本（issue #2198）
-  sacrifice_bunt_square_delay_seconds: 0.35  # 犠打は早く構えて走り出しが遅い
+  sacrifice_bunt_square_delay_seconds: 0.15  # 犠打は早く構えて走り出しが遅い（#2565 で処理の段差を直したのに合わせ 0.35→0.15）
   safety_bunt_square_delay_seconds: 0.12     # セーフティは走りながら転がす
-  bunt_infield_hit_time_scale: 0.20          # margin→確率のlogistic幅（defenseTimeは物理レースの処理点から引く, issue #1092）
+  bunt_infield_hit_time_scale: 0.30          # #2565 で 0.20→0.30。margin→確率のlogistic幅（defenseTimeは物理レースの処理点から引く, issue #1092）
   # バント: ボール球見送り（issue bunt-no-take-on-ball-pitches）。スクイズは対象外（一球でコミット）
   bunt_take_base: 0.20
   bunt_take_distance_slope: 1.2
