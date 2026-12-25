@@ -913,6 +913,45 @@ captures:
     window_calls: [FreezeLiveForCapture(false), ShowGameTelopForCapture(false), wait(1.2), shot, ShowGameTelopForCapture(true), wait(1.2), shot]
     window_after: 0
 
+  # 16:9 以外の全画面でテロップが中央に出て暗幕が端まで掛かる（issue #2945）。game_scale＝本番と同じ参照解像度 1600×900（match 0.5）のまま実解像度で描く。
+  # 11-ui＝プレイボール／12-ui＝ゲームセット／13-ui＝タイブレーク／14-ui＝ホームラン（飛距離つき）／15-ui＝サヨナラ
+  - id: telop-aspect-16x10-2945
+    name: "テロップ5種：16:10（2560×1600）（issue #2945）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    size: {w: 2560, h: 1600}
+    game_scale: true
+    attempts: 1
+    window_calls: [FreezeLiveForCapture(false), ShowGameTelopForCapture(false), wait(1.2), shot, ShowGameTelopForCapture(true), wait(1.2), shot, ShowTieBreakTelopForCapture, wait(1.2), shot, ShowHomeRunTelopForCapture(125), wait(1.6), shot, HideHomeRunTelopForCapture, ShowSayonaraTelopForCapture, wait(1.2), shot]
+    window_after: 0
+
+  # 16:9 以外の全画面でテロップが中央に出て暗幕が端まで掛かる（issue #2945）。game_scale＝本番と同じ参照解像度 1600×900（match 0.5）のまま実解像度で描く。
+  # 11-ui＝プレイボール／12-ui＝ゲームセット／13-ui＝タイブレーク／14-ui＝ホームラン（飛距離つき）／15-ui＝サヨナラ
+  - id: telop-aspect-21x9-2945
+    name: "テロップ5種：21:9（3440×1440）（issue #2945）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    size: {w: 3440, h: 1440}
+    game_scale: true
+    attempts: 1
+    window_calls: [FreezeLiveForCapture(false), ShowGameTelopForCapture(false), wait(1.2), shot, ShowGameTelopForCapture(true), wait(1.2), shot, ShowTieBreakTelopForCapture, wait(1.2), shot, ShowHomeRunTelopForCapture(125), wait(1.6), shot, HideHomeRunTelopForCapture, ShowSayonaraTelopForCapture, wait(1.2), shot]
+    window_after: 0
+
+  # 16:9 以外の全画面でテロップが中央に出て暗幕が端まで掛かる（issue #2945）。game_scale＝本番と同じ参照解像度 1600×900（match 0.5）のまま実解像度で描く。
+  # 11-ui＝プレイボール／12-ui＝ゲームセット／13-ui＝タイブレーク／14-ui＝ホームラン（飛距離つき）／15-ui＝サヨナラ
+  - id: telop-aspect-16x9-2945
+    name: "テロップ5種：16:9（1600×900・main比較用）（issue #2945）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    size: {w: 1600, h: 900}
+    game_scale: true
+    attempts: 1
+    window_calls: [FreezeLiveForCapture(false), ShowGameTelopForCapture(false), wait(1.2), shot, ShowGameTelopForCapture(true), wait(1.2), shot, ShowTieBreakTelopForCapture, wait(1.2), shot, ShowHomeRunTelopForCapture(125), wait(1.6), shot, HideHomeRunTelopForCapture, ShowSayonaraTelopForCapture, wait(1.2), shot]
+    window_after: 0
+
   - id: telop-tiebreak
     name: "タイブレークのテロップ（10回表の頭・プレイボールの後に1回だけ）"
     scenario: tiebreak-10th
