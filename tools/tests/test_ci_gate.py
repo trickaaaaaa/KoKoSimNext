@@ -70,6 +70,14 @@ class CiGateTests(unittest.TestCase):
         self.commit("docs/b.md")
         self.assertEqual(self.gate("push")[0], "run=false")
 
+    def test_broken_judge_means_heavy(self):
+        """「不要」と読むのは終了コード1だけ。判定が壊れたら回す側に倒す（issue #2730）。"""
+        for body, want in (("exit 0", "true"), ("exit 1", "false"), ("exit 2", "true"), ("case x in", "true"), ("no-such-command", "true")):
+            with open(os.path.join(self.repo, "tools", "needs-heavy.sh"), "w") as f:
+                f.write(body + "\n")
+            with self.subTest(body):
+                self.assertEqual(self.gate("pull_request", self.green)[0], "run=" + want)
+
     def test_no_green_run_means_heavy(self):
         self.commit("docs/b.md")
         self.assertEqual(self.gate("push")[0], "run=true")

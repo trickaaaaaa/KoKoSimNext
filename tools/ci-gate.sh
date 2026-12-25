@@ -44,4 +44,10 @@ if [ "$EVENT" = pull_request ] && printf '%s' "${PR_HEAD:-}" | grep -qxE 'issue/
    && ! printf '%s' ",${PR_LABELS:-}," | grep -q ',run-heavy,'; then
   echo "Heavy 省略: 夜間の個別 PR はまとめ PR で回す（このままマージするなら run-heavy ラベルを付けて push し直す）"; decide false
 fi
-if bash "$ROOT/tools/needs-heavy.sh" "$base" "$ROOT" HEAD; then decide true; else decide false; fi
+# 「不要」は終了コード1だけ。判定が壊れたとき（構文エラーの2・見つからない127 など）は「要る」に倒す（issue #2730）
+bash "$ROOT/tools/needs-heavy.sh" "$base" "$ROOT" HEAD
+case $? in
+  0) decide true ;;
+  1) decide false ;;
+  *) echo "Heavy 要: 判定スクリプトが失敗した（tools/needs-heavy.sh）"; decide true ;;
+esac

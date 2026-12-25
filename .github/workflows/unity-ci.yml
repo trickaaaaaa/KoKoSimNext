@@ -29,6 +29,7 @@ on:
       - "data/**"
       - "tools/sync-engine-dll.sh"
       - "tools/check-font-coverage.py"
+      - "tools/check-unity-meta.py"
       - "tools/tests/test_check_font_coverage.py"
       - ".github/workflows/unity-ci.yml"
   pull_request:
@@ -40,6 +41,7 @@ on:
       - "data/**"
       - "tools/sync-engine-dll.sh"
       - "tools/check-font-coverage.py"
+      - "tools/check-unity-meta.py"
       - "tools/tests/test_check_font_coverage.py"
       - ".github/workflows/unity-ci.yml"
   workflow_dispatch:
@@ -47,6 +49,10 @@ on:
 concurrency:
   group: unity-ci-${{ github.ref }}
   cancel-in-progress: true
+
+# 既定は読み取りだけ。要るジョブだけ個別に足す（issue #2722）
+permissions:
+  contents: read
 
 jobs:
   # 生成物（engine DLL・Resources/KokoSimData の YAML 複製）が追跡に戻っていないかを見る（issue #785）。
@@ -56,7 +62,7 @@ jobs:
     name: generated files are not tracked
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Check
         run: |
           tracked="$(git ls-files -- Assets/Plugins/KokoSim/KokoSim.Engine.dll ':(glob)Assets/Resources/KokoSimData/**/*.yaml' Assets/Resources/KokoSimData/_index.txt)"
@@ -66,6 +72,9 @@ jobs:
             exit 1
           fi
           echo "OK: 生成物は追跡されていません"
+      - name: Every asset has its .meta
+        if: always()
+        run: python3 tools/check-unity-meta.py
 
   # 使っている字（data/ の YAML・画面のコードの文字列・UXML）が焼いたフォントに全部入っているか（issue #2307）。
   # ブラウザ版は足りない字を OS のフォントで代わりに描けず □ になる。Unity 版の FontCoverageTests は
@@ -74,12 +83,12 @@ jobs:
     name: fonts cover every used character
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: Install fontTools
-        run: pip install fonttools
+        run: pip install fonttools==4.60.2
       - name: Check
         run: python3 tools/check-font-coverage.py
       # 字の集め方が壊れると、上の検査は拾えなかった字に気づかず緑になる（issue #2358・#2964）
@@ -124,13 +133,16 @@ jobs:
     needs: license
     if: needs.license.outputs.configured == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write   # unity-test-runner が結果をチェックとして書く
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           lfs: true
 
       # Library/ のキャッシュ（無いと毎回インポートで10分以上かかる）。
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: Library
           key: Library-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
@@ -140,7 +152,7 @@ jobs:
       # engine の DLL と Resources/KokoSimData の YAML 複製は Git 管理外（issue #785）。ここで作ってから
       # Unity に渡す（このブランチの engine/ と data/ から作る＝PR の engine 変更込みで検査される）。
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: "10.0.x"
 
@@ -149,7 +161,7 @@ jobs:
 
       # EditMode で走らせるのが目的ではなく、**Assets 全体がコンパイルできること**を見るのが目的。
       # コンパイルエラーがあれば Unity が非ゼロで終わるのでジョブが赤になる。
-      - uses: game-ci/unity-test-runner@v4
+      - uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4.4.1
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
