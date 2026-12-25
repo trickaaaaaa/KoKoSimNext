@@ -89,9 +89,34 @@ public sealed class StealOnDeadBallTests
         Assert.Contains(pitches, p => p.Pitch.Kind == PitchKind.InPlay);
     }
 
+    /// <summary>全球で盗塁を試みながら1試合回し、(投げる前の局面, 投げた球) を集める。</summary>
+    private static List<(LiveAtBat Before, LivePitch Pitch)> PlayStealingEveryPitchWithBefore(ulong seed, StealTarget target)
+    {
+        var prog = new MatchProgression(Team("A"), Team("H"),
+            new GameContext { CaptureTimelines = true, CapturePitches = true }, seed);
+        var list = new List<(LiveAtBat, LivePitch)>();
+        LiveAtBat? before = null;
+        LivePitch? seen = null;
+        while (true)
+        {
+            var r = prog.AdvancePitch();
+            var lp = prog.LastPitch;
+            if (lp is not null && !ReferenceEquals(lp, seen) && before is not null) { seen = lp; list.Add((before, lp)); }
+            if (r == AdvancePitchResult.Finished) break;
+            if (r == AdvancePitchResult.Pitch)
+            {
+                before = prog.CurrentAtBat;
+                prog.SetStealAttempt(true, StartType.Gamble, target);
+                prog.SetStealAttempt(false, StartType.Gamble, target);
+            }
+        }
+        return list;
+    }
+
     /// <summary>
     /// ファウルはボールデッド＝盗塁企図だけではその球で塁・アウトが動かない。
-    /// 打席の2球目以降だけを見る（初球は打席頭との比較先が無い）。
+    /// 比べる相手は<b>投げる前の局面</b>（LivePitch の塁・アウトは投げ終えた直後の値）。
+    /// 前の球と比べると、1球目で崩れていても2球目と一致してしまい巻き戻しの漏れを見逃す。
     /// </summary>
     [Theory]
     [InlineData(1UL)]
@@ -100,23 +125,20 @@ public sealed class StealOnDeadBallTests
     [InlineData(2026UL)]
     public void FoulPitch_LeavesBasesAndOutsUntouched(ulong seed)
     {
-        var (_, pitches) = PlayStealingEveryPitch(seed, StealTarget.Second);
+        var pitches = PlayStealingEveryPitchWithBefore(seed, StealTarget.Second);
 
-        for (var i = 1; i < pitches.Count; i++)
+        var foulsWithRunnerOnFirst = 0;
+        foreach (var (before, cur) in pitches)
         {
-            var cur = pitches[i];
             if (cur.Pitch.Kind != PitchKind.Foul) continue;
-            if (cur.PitchNumberInPa <= 1) continue;      // 同じ打席の前の球が無い
-            var prev = pitches[i - 1];
-            // 直前の球が暴投・捕逸になりうる球（ボール・見逃し・空振り）だと、その球の観測（LivePitch の塁）は
-            // 暴投の進塁を反映する前の値＝次の球の局面と食い違うのは正当（ファウルのせいではない）。
-            // 初球・序盤カウントの見送り（issue #683）で球の並びが変わり、この食い違いが顕在化した。
-            if (prev.Pitch.Kind is PitchKind.Ball or PitchKind.CalledStrike or PitchKind.SwingingStrike) continue;
-            Assert.Equal(prev.Outs, cur.Outs);
-            Assert.Equal(prev.BaseFirst, cur.BaseFirst);
-            Assert.Equal(prev.BaseSecond, cur.BaseSecond);
-            Assert.Equal(prev.BaseThird, cur.BaseThird);
+            if (before.BaseFirst) foulsWithRunnerOnFirst++;
+            Assert.Equal(before.Outs, cur.Outs);
+            Assert.Equal(before.BaseFirst, cur.BaseFirst);
+            Assert.Equal(before.BaseSecond, cur.BaseSecond);
+            Assert.Equal(before.BaseThird, cur.BaseThird);
         }
+        // 前提: 一塁に走者がいる局面のファウル（＝盗塁が取り消される球）が実際にあること。
+        Assert.True(foulsWithRunnerOnFirst > 0, "一塁走者がいるファウルが無い＝巻き戻しを見ていない");
     }
 
     /// <summary>

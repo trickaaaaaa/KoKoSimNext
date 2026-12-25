@@ -97,8 +97,9 @@ public sealed class PitchAroundTests
         var d = new Xoshiro256Random(77);
         PitchSelection.Select(pitcher, Zone, new(), new(), c, PitcherGear.Normal, null);
         PitchSelection.Select(pitcher, Zone, new(), new(), d, PitcherGear.Normal, Around());
-        d.NextDouble();
-        Assert.NotEqual(c.NextDouble(), d.NextDouble());
+        // 少ない側 c を1つ進めると d と揃う＝縁の抽選はちょうど1回（0回・2回以上なら揃わない）。
+        c.NextDouble();
+        Assert.Equal(c.NextDouble(), d.NextDouble());
     }
 
     [Fact]
