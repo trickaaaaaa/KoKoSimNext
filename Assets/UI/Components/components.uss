@@ -1893,7 +1893,7 @@
 }
 .bs-row--last { border-bottom-width: 0; }
 /* 自校の行（順位表など・issue #772）。選択行と同じ桜色の地＝一覧をスキャンして自校が拾える（UI原則⑥）。 */
-.bs-row--mine { background-color: var(--mine-row-bg); }
+.bs-row--mine { background-color: var(--sakura-tint); }
 /* 表の見出し行。本体との境はインク（外枠と同じ強さ）で明確に分ける。 */
 .bs-row--head {
     height: 26px;

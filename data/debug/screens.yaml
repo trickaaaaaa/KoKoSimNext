@@ -1236,6 +1236,31 @@ screens:
       - wait: 10
       - shot: {name: 01-bracket-own-mark, h: 2400}
 
+  - id: own-school-roster-2943
+    name: "センバツ展望の出場校の名簿で自校の校名が青（樹形図の自校の線と同じ）で出て、ほかの学校と見分けられる（issue #2943）"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[2]
+      - wait: 3
+      - click: .sbk-seg__opt[1]
+      - wait: 3
+      - click: .sbk-seg__opt[4]
+      - wait: 3
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - advance_to_kind: SenbatsuKoshien
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - shot: {name: 01-roster-own-mark, h: 2400}
+
   - id: senbatsu-watch-1265
     name: "観るだけのセンバツが大会タブと通知フィードに出る（選考発表は第42週＝2月1週目・PR #1365・issue #1265 / #1732）"
     steps:
