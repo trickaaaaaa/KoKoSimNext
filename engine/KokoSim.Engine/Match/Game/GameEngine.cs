@@ -2024,6 +2024,7 @@ public static class GameEngine
                 Timeline.Playback.PlaybackPlay? squeezeRundownPlay = null;
                 var squeezeEndsHalf = false;
                 if (pitchRes.SqueezeRunnerCaughtAtThird && bases.Third is { } rundownRunner
+                    && outs < 3   // 同じ球の盗塁死が3アウト目なら挟殺は起きない（issue #2954）
                     && !(outs >= 2 && pitchRes.EndsPlateAppearance))
                 {
                     bases.Third = null;
