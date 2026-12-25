@@ -2306,8 +2306,8 @@ events:
       - lines:
           - who: team_manager
             say: "監督、今年も契約の更新の時期です。去年の領収書、見ましたか。"
-          - who: scout
-            say: "去年の働きぶり、見ていただけましたか。"
+          - who: captain
+            say: "去年の契約の分、ということですよね。"
           - who: team_manager
             say: "見ました。だから今日、決めるんです。"
       - lines:
@@ -2315,15 +2315,15 @@ events:
             say: "マネージャーが、年契約の書類をクリアファイルごと机に置いた。ファイルの角が少し折れている。"
           - who: team_manager
             say: "続けるのも、見直すのも、今日決められます。何も決めなければ、今のまま続きます。"
-          - who: scout
+          - who: captain
             say: "つまり、黙っていても払うってことですね。"
       - lines:
-          - who: scout
-            say: "更新ですか。うちは今のままで、お願いしたいところですが。"
+          - who: captain
+            say: "更新ですか。今のままで、お願いしたいところですが。"
           - who: manager
             say: "順番に見ていく。"
           - who: team_manager
-            say: "お願いする相手は、スカウトさんじゃなくて部費です。"
+            say: "お願いする相手は、主将じゃなくて部費です。"
 
   # ドラフトの場面（issue #1731）。指名の確定（10月4週目＝SeasonCalendar.DraftWeek）で**1場面だけ**積む。
   # 会議の様子 → 指名の結果、を1つにまとめ、結果は最終行に全員ぶん並べる（HomeState でなく DraftService が積む）。
