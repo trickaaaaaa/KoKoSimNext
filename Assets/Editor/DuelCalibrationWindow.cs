@@ -24,6 +24,8 @@ namespace KokoSim.EditorTools
         private const string JsonPath = "out/duel-calibration.json";
 
         [SerializeField] private DuelCalibration _cal = DuelCalibration.Default;
+        // つまみを動かした／JSONを読んだ印。印があるときだけ、ドメインを読み直しても上書きを張り直す（#2939）
+        [SerializeField] private bool _touched;
         private Vector2 _scroll;
 
         [MenuItem("KokoSim/対決ビュー キャリブレーション")]
@@ -35,6 +37,8 @@ namespace KokoSim.EditorTools
 
         private void OnEnable()
         {
+            // 開いただけでは上書きしない（保存してある古い値が Default に勝たないように）
+            if (!_touched) { _cal = DuelCalibration.Default; return; }
             // ドメインリロード後: 窓側の値（シリアライズ保持）が正。旧スキーマ値は既定で補完してから張り直す
             if (DuelStageRig.CalibrationOverride.HasValue) _cal = DuelStageRig.CalibrationOverride.Value;
             _cal = DuelCalibration.Upgrade(_cal);
@@ -130,19 +134,20 @@ namespace KokoSim.EditorTools
             _cal.LightDir.y = EditorGUILayout.Slider("ライト向き Y", _cal.LightDir.y, -1f, 1f);
             _cal.LightDir.z = EditorGUILayout.Slider("ライト向き Z", _cal.LightDir.z, -1f, 1f);
 
-            if (EditorGUI.EndChangeCheck()) Push();
+            if (EditorGUI.EndChangeCheck()) { _touched = true; Push(); }
             EditorGUILayout.EndScrollView();
 
             EditorGUILayout.Space();
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("既定値へ戻す")) { _cal = DuelCalibration.Default; Push(); }
+                if (GUILayout.Button("既定値へ戻す")) ResetToDefault();
                 using (new EditorGUI.DisabledScope(!File.Exists(JsonPath)))
                 {
                     if (GUILayout.Button("JSON読込"))
                     {
                         _cal = DuelCalibration.Upgrade(
                             JsonUtility.FromJson<DuelCalibration>(File.ReadAllText(JsonPath)));
+                        _touched = true;
                         Push();
                     }
                 }
@@ -150,6 +155,18 @@ namespace KokoSim.EditorTools
             }
             EditorGUILayout.HelpBox("確定したら書き出したJSONの値を DuelCalibration.Default へ焼き戻す（ツール値は仮）", MessageType.None);
         }
+
+        /// <summary>印を消し、上書きを外して Default で描く。</summary>
+        internal void ResetToDefault()
+        {
+            _touched = false;
+            _cal = DuelCalibration.Default;
+            DuelStageRig.CalibrationOverride = null;
+            var live = DuelStageRig.Live;
+            if (live != null && live.Available) live.ApplyCalibration(_cal);
+        }
+
+        internal bool Touched => _touched;
 
         private void Push()
         {
