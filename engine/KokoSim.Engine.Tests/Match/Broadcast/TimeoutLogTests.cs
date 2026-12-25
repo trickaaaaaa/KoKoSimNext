@@ -88,8 +88,11 @@ public sealed class TimeoutLogTests
         var result = GameEngine.Play(away, home, new GameContext(), rng);
 
         var e = Assert.Single(result.TimeoutLog);
-        if (e.Messenger is { } m)
-            Assert.True(home.Reserves.Any(r => r.Name == m.Name && r.UniformNumber == m.Number));
+        // 控えがいる場面＝伝令役が null のほうが不具合（null を許すと素通りする）。
+        Assert.NotEmpty(home.Reserves);
+        Assert.NotNull(e.Messenger);
+        var m = e.Messenger!;
+        Assert.Contains(home.Reserves, r => r.Name == m.Name && r.UniformNumber == m.Number);
     }
 
     [Fact]

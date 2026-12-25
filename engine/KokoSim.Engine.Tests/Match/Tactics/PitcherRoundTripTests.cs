@@ -167,6 +167,7 @@ public sealed class PitcherRoundTripTests
     public void Game_AiWithNoBullpen_DoesNotPingPongPitchersAndFielders()
     {
         // 控え投手ゼロの校どうし。往復していた頃は同じ2人が何度も入れ替わった。
+        var totalChanges = 0;
         for (ulong seed = 1; seed <= 40; seed++)
         {
             var r = GameEngine.Play(NoBullpenTeam("A", 100.5), NoBullpenTeam("H", 100.5),
@@ -174,6 +175,7 @@ public sealed class PitcherRoundTripTests
             foreach (var away in new[] { true, false })
             {
                 var log = r.PitchingChangeLog.Where(e => e.DefenseIsAway == away).ToList();
+                totalChanges += log.Count;
                 foreach (var g in log.GroupBy(e => (e.Inning, e.Change.InPitcherName)))
                     Assert.True(g.Count() <= 1, $"seed {seed}: {g.Key.InPitcherName} が{g.Key.Inning}回に{g.Count()}度登板");
                 foreach (var g in log.GroupBy(e => e.Inning))
@@ -193,5 +195,6 @@ public sealed class PitcherRoundTripTests
                 }
             }
         }
+        Assert.True(totalChanges >= 30, $"40試合で継投が {totalChanges} 回しか無い＝往復の検査が空回り");
     }
 }

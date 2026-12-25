@@ -43,6 +43,8 @@ public sealed class FirstBaseCoverArrivalTests
 
         var basePt = new TimelinePoint(field.FirstBase.X, field.FirstBase.Z);
         var throws = tl.Ball.Where(s => s.Kind == BallSegmentKind.Throw && s.ToBase == "first").ToList();
+        // 一塁手が処理して自分で踏まない設定＝一塁への送球は必ず1本ある（0本なら何も確かめずに緑になる）。
+        Assert.Single(throws);
         foreach (var t in throws)
         {
             var receiver = t.ToRole!.Value;
@@ -131,6 +133,7 @@ public sealed class FirstBaseCoverArrivalInGamesTests
             }
         });
 
+        Assert.True(total > 100, $"一塁への送球が少なすぎる（{total}）＝検査が空");
         Assert.True(late.Count == 0, $"一塁送球 {total} 本のうち、受け手が球より遅れた例あり（最大 {worst:F2}s）: " + string.Join(" / ", late));
     }
 }

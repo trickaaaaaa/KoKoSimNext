@@ -61,6 +61,8 @@ public sealed class FirstBasePictureMatchesVerdictTests
                        + (contradictions > 0 ? $"・最悪 {worstSafe:F2}s 先着" : ""));
 
         Assert.True(outs + hits >= 500, $"一塁の勝負が {outs + hits} 件しか採れていない＝テストが空回り");
+        // 食い違いを数えるのはセーフ側だけ＝セーフ（内野安打）が1件も採れないと0件で緑になる。
+        Assert.True(hits >= 8, $"セーフ側が {hits} 件しか採れていない＝食い違いの検査が空回り");
         Assert.Equal(0, contradictions);
     }
 

@@ -113,12 +113,23 @@ public sealed class MatchLiveSnapshotTests
         Assert.True(snapAb <= boxAb, $"snapAb={snapAb} > boxAb={boxAb}");
         Assert.True(snapHits <= boxHits, $"snapHits={snapHits} > boxHits={boxHits}");
 
-        // 継投も途中出場も無ければ現ラインナップ＝スタメン9人で完全一致。
-        if (result.PitcherChanges == 0 && result.HomeBatting.Count == 9)
+        // 継投・途中出場があっても比べる＝打順の行を名前でボックススコアの行に突き合わせる（件数の下限つき）。
+        var matched = 0;
+        foreach (var slot in snap.Home.Lineup)
         {
-            Assert.Equal(boxAb, snapAb);
-            Assert.Equal(boxHits, snapHits);
+            var line = result.HomeBatting.FirstOrDefault(b => b.Name == slot.Name);
+            if (line is null)
+            {
+                // 継投で入ったばかりの投手など、まだ打席に立っていない行はボックススコアに行が無い＝打数・安打も0。
+                Assert.Equal(0, slot.AtBats);
+                Assert.Equal(0, slot.Hits);
+                continue;
+            }
+            Assert.Equal(line.AtBats, slot.AtBats);
+            Assert.Equal(line.Hits, slot.Hits);
+            matched++;
         }
+        Assert.True(matched >= 8, $"突き合わせた打順の行が少なすぎる（{matched}）");
     }
 
     /// <summary>一塁走者・二塁空きの間、常に盗塁を試みるブレイン（PlayerAttributionTests と同型）。</summary>
@@ -223,10 +234,11 @@ public sealed class MatchLiveSnapshotTests
         while (prog.Advance()) { }
         var result = prog.BuildResult();
         var final = prog.Snapshot();
-        var boxStarterPitches = result.HomePitching.Sum(p => p.Pitches);
-        // スナップショットは「現投手」1人分。継投が無ければ先発＝現投手で全球数一致。
-        if (result.PitcherChanges == 0 && result.HomePitching.Count == 1)
-            Assert.Equal(boxStarterPitches, final.Home.Pitcher.Pitches);
+        // スナップショットは「現投手」1人分。継投があっても、名前でボックススコアの行を引いて比べる。
+        var box = result.HomePitching.FirstOrDefault(p => p.Name == final.Home.Pitcher.Name);
+        Assert.True(box != null, $"現投手 {final.Home.Pitcher.Name} がボックススコアに無い");
+        Assert.True(box!.Pitches > 0, "現投手の球数が0＝比べる中身が無い");
+        Assert.Equal(box.Pitches, final.Home.Pitcher.Pitches);
     }
 
     // Current の対戦アイデンティティ（打順・投手名・左右）が埋まり、スナップショットの攻撃側スロットと整合する。
@@ -585,12 +597,12 @@ public sealed class MatchLiveSnapshotTests
         var result = prog.BuildResult();
         var final = prog.Snapshot();
 
-        if (result.PitcherChanges == 0 && result.HomePitching.Count == 1)
-        {
-            var box = result.HomePitching[0];
-            Assert.Equal(box.Walks, final.Home.Pitcher.Walks);
-            Assert.Equal(box.HitBatters, final.Home.Pitcher.HitByPitch);
-        }
+        // 継投があっても、現投手の名前でボックススコアの行を引いて比べる。
+        var box = result.HomePitching.FirstOrDefault(p => p.Name == final.Home.Pitcher.Name);
+        Assert.True(box != null, $"現投手 {final.Home.Pitcher.Name} がボックススコアに無い");
+        Assert.True(box!.BattersFaced > 0, "現投手が1人も打者と対戦していない＝比べる中身が無い");
+        Assert.Equal(box.Walks, final.Home.Pitcher.Walks);
+        Assert.Equal(box.HitBatters, final.Home.Pitcher.HitByPitch);
     }
 
     // タイムのポップアップが投手の左右打を出す（DH制では投手が打順に居ない＝打順の行から引けない）。
@@ -650,11 +662,10 @@ public sealed class MatchLiveSnapshotTests
         var result = prog.BuildResult();
         var final = prog.Snapshot();
 
-        if (result.PitcherChanges == 0 && result.HomePitching.Count == 1)
-        {
-            var box = result.HomePitching[0];
-            Assert.Equal(box.EarnedRuns, final.Home.Pitcher.EarnedRuns);
-        }
+        var box = result.HomePitching.FirstOrDefault(p => p.Name == final.Home.Pitcher.Name);
+        Assert.True(box != null, $"現投手 {final.Home.Pitcher.Name} がボックススコアに無い");
+        Assert.True(box!.BattersFaced > 0, "現投手が1人も打者と対戦していない＝比べる中身が無い");
+        Assert.Equal(box.EarnedRuns, final.Home.Pitcher.EarnedRuns);
     }
 
     /// <summary>
