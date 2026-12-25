@@ -26,8 +26,9 @@ public sealed record SkillCoefficients
     public double TeamBattingLaunchShiftDeg { get; init; } = -2.0;
     /// <summary>つなぎの打撃: 走者ありの打席でコンタクト品質へ足す量（負＝打球が弱くなりヒットになりにくい）。</summary>
     /// <remarks>issue #2131（2026-12-06 オーナー承認）: -0.005→-0.015。内野フライを減らした後、-0.005 では打率が下がらなかった
-    /// （走者あり・2万打席で .336→.338。-0.015 で .330）。</remarks>
-    public double TeamBattingQualityShift { get; init; } = -0.015;
+    /// （走者あり・2万打席で .336→.338。-0.015 で .330）。
+    /// issue #2979: #2453 で弱いゴロが抜けやすくなり -0.015 では差が .001 に消えた→-0.022（2万打席で約 .006 下がる＝#2131 承認の強さ。-0.020 .004／-0.024 .009）。</remarks>
+    public double TeamBattingQualityShift { get; init; } = -0.022;
     /// <summary>粘り打ち: ファウル率の拡大倍率（球数を吐かせる）。</summary>
     public double GrinderFoulFactor { get; init; } = 1.30;
     /// <summary>ムラっけ: 当日の出来（day-form）の振れ幅の拡大倍率。</summary>
