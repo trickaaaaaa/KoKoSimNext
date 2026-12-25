@@ -95,7 +95,7 @@ public sealed class AiTeamBuilderStarterTests
         var all = team.BattingOrder.Concat(team.Reserves).ToList();
         Assert.All(all, p => Assert.InRange(p.UniformNumber, 1, 20));
         Assert.Equal(all.Count, all.Select(p => p.UniformNumber).Distinct().Count());
-        Assert.True(all.Count <= 20);
+        Assert.Equal(20, all.Count + (team.StartingPitcher is null ? 0 : 1));
     }
 
     /// <summary>issue #2455: 背番号は大会の登録で固定。温存日でも、同じ選手は登録（エース先発日）の番号のまま

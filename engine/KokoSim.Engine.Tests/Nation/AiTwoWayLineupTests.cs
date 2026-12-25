@@ -50,6 +50,22 @@ public sealed class AiTwoWayLineupTests
             }
     }
 
+    /// <summary>issue #2607: 在校生20人以上なら、先発（DH の先発投手を含む）＋控えが20人・背番号が1〜20ちょうど。
+    /// 控え投手が守備で先発した日や投手寄りの部員が少ない年も、控え野手がその分だけ増えて埋める。</summary>
+    [Fact]
+    public void BenchIsAlwaysTwenty_WithUniformNumbersOneToTwenty()
+    {
+        var deps = NoPhenomDeps();
+        foreach (var (_, team, roster) in SampleTeams(deps, 60))
+        {
+            var all = team.BattingOrder.Concat(team.Reserves).ToList();
+            if (team.StartingPitcher is { } sp && !all.Any(p => p.UniformNumber == sp.UniformNumber)) all.Add(sp);
+            if (roster.Players.Count(p => p.Grade is >= 1 and <= 3) < 20) continue;
+            Assert.Equal(20, all.Count);
+            Assert.Equal(Enumerable.Range(1, 20), all.Select(p => p.UniformNumber).OrderBy(n => n));
+        }
+    }
+
     [Fact]
     public void StartingFielders_OutBatTheMoundGroup_OnAverage_AndSurplusPitchersAreNotThrownAway()
     {
@@ -91,7 +107,9 @@ public sealed class AiTwoWayLineupTests
         var betterShare = (double)moundBetterThanWorstStarter / moundNonStarters;
         _out.WriteLine($"先発野手 {starterAvg:F1} / 投手組 {moundAvg:F1} / 控え野手 {benchAvg:F1} （平均打撃＝(ミート＋パワー＋選球眼)/3）");
         _out.WriteLine($"投手組（先発投手を除く）のうち最も打てない先発野手より打てる者: {betterShare:P0}（{moundBetterThanWorstStarter}/{moundNonStarters}）");
-        _out.WriteLine($"ベンチ外の在校生: {benchOutTotal}（{teams}校。2学年22人−20人枠＝構造上 2/校 まで出る）");
+        _out.WriteLine($"ベンチ外の在校生: {benchOutTotal}（{teams}校。在校生20人以上の学校は20人そろうので常に0）");
+
+        Assert.Equal(0, benchOutTotal);   // issue #2607: 控え投手が守備で先発した人数ぶん控え野手を補充する
 
         // 施策後の固定（2026-08-16 実測: 施策前 38.5/37.1/35.7・82%、施策後 42.0/35.8/34.3・42%）:
         // 先発野手の平均打撃 ≥ 投手組の平均打撃、"最も打てない先発より打てる控え投手" は少数派
