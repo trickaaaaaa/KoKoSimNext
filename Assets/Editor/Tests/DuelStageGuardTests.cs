@@ -1958,6 +1958,73 @@ namespace KokoSim.EditorTests
             Assert.That(fadeEnd, Is.EqualTo(0.45f).Within(0.002f), $"フェードの明けがクリップ {fadeEnd:F3} 秒（位相 {phase:F3}）");
         }
 
+        /// <summary>
+        /// クロスフェードを始めた直後の骨の位置は、始める前とほぼ同じであること（issue #2589）。
+        /// 重みを退場側100%へ倒しても評価し直さないと、Seek で書いた移る先の姿勢が1コマ映ってから元へ戻る。
+        /// セット姿勢（クリップ0秒）→振りかぶりの切り口（1.75秒）は手の位置が大きく違う＝跳べば数十cm動く。
+        /// </summary>
+        [Test]
+        public void Crossfade_FirstFrame_KeepsThePoseItLeaves()
+        {
+            var rig = Rig;
+            rig.ResetForNewPlateAppearance();   // OnPitchWindup が先頭でやる仕切り直しを済ませ、セット姿勢を確定させてから測る
+            for (int i = 0; i < 60; i++) rig.Tick(1f / 60f);   // 仕切り直しのクロスフェードを明かし、純粋なセット姿勢にする
+            var anim = rig.PitcherAnimator;
+            Assert.That(anim, Is.Not.Null, "投手が組めていない");
+            var before = PoseSnapshot(anim);
+            rig.OnPitchWindup(0.5f);
+            AssertPoseKept(before, PoseSnapshot(anim), "振りかぶりの1コマ目");
+        }
+
+        // 足・手（腰からの位置）と顔の向き。手と顔はポーズのコマごとに補正が乗る所＝補正の掛け直しが抜けるとここだけが跳ぶ（issue #2589）
+        private static readonly HumanBodyBones[] FadeStartBones =
+            { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftHand, HumanBodyBones.RightHand };
+
+        private static (Vector3[] Pos, Quaternion Head) PoseSnapshot(Animator anim)
+        {
+            var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            var pos = new Vector3[FadeStartBones.Length];
+            for (int k = 0; k < pos.Length; k++) pos[k] = anim.GetBoneTransform(FadeStartBones[k]).position - hips.position;
+            return (pos, anim.GetBoneTransform(HumanBodyBones.Head).rotation);
+        }
+
+        private static void AssertPoseKept((Vector3[] Pos, Quaternion Head) before, (Vector3[] Pos, Quaternion Head) after, string where)
+        {
+            for (int k = 0; k < FadeStartBones.Length; k++)
+                Assert.That((after.Pos[k] - before.Pos[k]).magnitude, Is.LessThan(0.12f),
+                    $"{where}: {FadeStartBones[k]} が腰から {(after.Pos[k] - before.Pos[k]).magnitude:F3}m 跳んだ");
+            Assert.That(Quaternion.Angle(before.Head, after.Head), Is.LessThan(12f),
+                $"{where}: 顔の向きが {Quaternion.Angle(before.Head, after.Head):F0}° 跳んだ");
+        }
+
+        /// <summary>
+        /// 打者の足上げへのクロスフェード（CrossfadeActorToClip 経由・Tick の中から始まる）の1コマ目でも、
+        /// 構えの姿勢から足が跳ばないこと（issue #2589）。評価し直さないと、スイングクリップ側の姿勢が1コマ映る。
+        /// </summary>
+        [Test]
+        public void Crossfade_ToClip_FirstFrame_KeepsTheBatterPose()
+        {
+            var rig = Rig;
+            const float dt = 1f / 60f;
+            for (int i = 0; i < 60; i++) rig.Tick(dt);
+            var anim = rig.BatterAnimator;
+            Assert.That(anim, Is.Not.Null, "打者が組めていない");
+            bool started = false;
+            rig.OnPitchWindup(0.54f);
+            for (float t = 0f; t < DuelStageRig.WindupSeconds + 0.5f && !started; t += dt)
+            {
+                var prev = PoseSnapshot(anim);
+                rig.Tick(dt);
+                var b = rig.BatterClipForTest;
+                if (b.OnSwingClip && b.Fading)
+                {
+                    started = true;
+                    AssertPoseKept(prev, PoseSnapshot(anim), "足上げの1コマ目");
+                }
+            }
+            Assert.That(started, Is.True, "足上げのクロスフェードが始まらなかった");
+        }
+
         /// <summary>見込みは投手ごとの直近の到達時間の中央値（たまの変化球で振れない）。数がたまるまでは実測の中央値。</summary>
         [Test]
         public void PreLoadFlight_IsThePitchersRecentMedian()

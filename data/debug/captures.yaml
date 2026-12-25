@@ -3153,3 +3153,14 @@ captures:
     scenario: if-grounder-3b-lab
     manager: home
     shots: [end]
+
+  # クロスフェード開始直後に移る先の姿勢が1コマ映る件（issue #2589）。頭から6秒を60fpsで連番＝投手の投げ始め・打者の足上げ・捕手の構え直しをコマ送りで見る
+  - id: crossfade-first-frame-2589
+    name: "クロスフェードの1コマ目：頭から6秒を60fpsで（issue #2589）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 6
+    video: {from: start, to: end, fps: 60}
+    probes: [PreLoadDiag, BatterFootDiag]
