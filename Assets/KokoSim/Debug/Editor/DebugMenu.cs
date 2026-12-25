@@ -149,7 +149,7 @@ namespace KokoSim.Unity.Debugging.EditorTools
 
         private static void Start(string scenarioId)
         {
-            DebugTraceHub.Enabled = true;   // 起こす試合は必ず観測付き（HUD・DumpTrace の前提）
+            DebugTraceHub.RaiseForScenario();   // 起こす試合は必ず観測付き（HUD・DumpTrace の前提）
             Log(DebugBridge.StartMatch(scenarioId, ""));
         }
 

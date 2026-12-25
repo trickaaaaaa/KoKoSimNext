@@ -82,8 +82,7 @@ namespace KokoSim.Unity.Debugging
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb != null && kb.f1Key.wasPressedThisFrame)
             {
-                DebugTraceHub.HudVisible = !DebugTraceHub.HudVisible;
-                if (DebugTraceHub.HudVisible) DebugTraceHub.Enabled = true;
+                DebugTraceHub.SetHudVisible(!DebugTraceHub.HudVisible);
             }
 
             var ring = DebugTraceHub.Ring;
