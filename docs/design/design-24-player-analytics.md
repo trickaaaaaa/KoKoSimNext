@@ -365,7 +365,7 @@
 - 基本成績のカウンタ: `BattingStatLine`・`PitchingStatLine`・`FieldingStatLine`（通算／公式戦通算／今大会）と大会別アーカイブ。既存画面（選手詳細・記録室・ホーム・スタメン設定・試合中HUD・大会展望・ドラフト）は今の読み口のまま動かさない
 - 1球・1打席の記録: `GameResult.Log`（`PlayLogEntry`＋`PitchRecord`）。全試合で常に作られている
 - 試合後の流し込み口: `GameSession.PlayMatch`／`CompleteMatch`／`CompletePracticeMatch`（自校の試合はここを必ず通る）
-- 画面の部品: `SegTabs`・`StatTable`・`RadarChartView`・`GrowthChartView`・`PitchChartView`・`BaseballFieldElement`・`StackedBar`・`EmptyState`
+- 画面の部品: `SegTabs`・`StatTable`・`RadarChartView`・`GrowthChartView`・`PitchChartView`・`BaseballFieldElement`・`EmptyState`（旧 `StackedBar` は使われず #2650 で撤去）
 
 ### 10.2 新しく作るもの
 

@@ -2118,7 +2118,7 @@ namespace KokoSim.Unity.Match
         {
             _signPad?.SetDefs(new[]
             {
-                // ── 攻撃: 打ち方（1手）──  Art はカードの絵（Assets/UI/Images/signs）。Icon は絵が無いときに敷く1文字。
+                // ── 攻撃: 打ち方（1手）──  Art はカードの絵（Assets/UI/Images/cards）。Icon は絵が無いときに敷く1文字。
                 new SignDef { Id = "batting-swing", Label = "積極的に", Icon = "打", Art = "swing", Offense = true, Group = "batting",
                     GroupLabel = "打撃", OnSelect = () => { _pitchBattingChoice = PitchBattingOverride.ForceSwing; PrepareBuntStance(false); },
                     OnClear = () => _pitchBattingChoice = null },

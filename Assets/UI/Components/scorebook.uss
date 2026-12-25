@@ -109,7 +109,6 @@
     color: var(--sbk-text);
 }
 
-
 /* ── 差し色クラス（既定値。実行時は SchoolAccent.Apply が上書き） ── */
 .sbk .acc-fg { color: var(--color-accent); }
 .sbk .acc-bg { background-color: var(--color-accent); }
@@ -281,7 +280,6 @@
 .sbk-bar--lose .sbk-bar__fill { opacity: 0.35; }
 /* 数値なし（弾道などのタイプ軸）。テキストだけを置く。 */
 .sbk-bar__text { font-size: 14px; color: var(--sbk-text); -unity-text-align: middle-left; }
-.sbk-bar__none { font-size: 14px; color: var(--sbk-lose); }
 
 /* ═══════════════════════════════════════════════════════════════════════
    design-22 G1：シェルと共通の器をスコアブックへ（.sbk を付けたデータ画面だけ）
@@ -346,16 +344,25 @@
 .sbk .card__hd-sub, .sbk .plate-header__sub { color: var(--sbk-sub); opacity: 1; }
 
 /* 小さな器（ボタン・枠・小片）：淡い1px枠 */
-.sbk .nb-border, .sbk .tool-btn, .sbk .banner, .sbk .lv-pip, .sbk .ev__stage,
-.sbk .ev-por__head, .sbk .ev-por__body, .sbk .ev-por__image, .sbk .tpm-head, .sbk .tpm-preset-strip,
-.sbk .tpm-foot, .sbk .tpc-head, .sbk .tp-ed-id, .sbk Button.ngs-sug, .sbk .name-chip {
+.sbk .tool-btn,
+.sbk .banner,
+.sbk .lv-pip,
+.sbk .ev__stage,
+.sbk .ev-por__head,
+.sbk .ev-por__body,
+.sbk .ev-por__image,
+.sbk .tpm-head,
+.sbk .tpm-foot,
+.sbk .tpc-head,
+.sbk Button.ngs-sug,
+.sbk .name-chip {
     border-color: var(--sbk-card-line);
 }
 .sbk .tool-btn, .sbk Button.ngs-sug, .sbk .name-chip { border-width: 1px; border-radius: var(--sbk-r-chip); }
 
 /* ── 行パネル：紙色の上に白カードの行を6px間隔で積む。選択は墨の2px枠 ── */
 .sbk .row-well { background-color: rgba(0, 0, 0, 0); padding: 4px 0 12px 0; }
-.sbk .row-panel, .sbk .lineup-row, .sbk .bench-row {
+.sbk .row-panel, .sbk .bench-row {
     border-color: var(--sbk-card-line);
     border-width: 1px;
     border-radius: var(--sbk-r-card);
@@ -370,7 +377,6 @@
     padding-left: 15px; padding-right: 15px; padding-top: 7px; padding-bottom: 7px;
 }
 .sbk .row-panel--dense.row-panel--selected, .sbk .row-panel--dense.row-panel--selected:hover { padding-top: 3px; padding-bottom: 3px; }
-.sbk .row--selected { border-color: var(--sbk-ink); }
 
 /* 表（リーグ表・ボックススコア）の外枠と見出し下の線は淡い1px（設計書22 §2。--line-focus は sbk が読み替えない） */
 .sbk .bs-table { border-color: var(--sbk-card-line); }
@@ -511,16 +517,20 @@
     border-radius: 8px;
     padding: 3px;
 }
-.sbk .ms-tab, .sbk .seg-tab, .sbk .filter-chip {
+.sbk .ms-tab,
+.sbk .seg-tab {
     background-color: rgba(0, 0, 0, 0);
     border-width: 1px;
     border-color: rgba(0, 0, 0, 0);
     border-radius: var(--sbk-r-chip);
     color: var(--sbk-sub);
 }
-.sbk .ms-tab:hover, .sbk .seg-tab:hover, .sbk .filter-chip:hover { color: var(--sbk-text); border-color: rgba(0, 0, 0, 0); }
-.sbk .ms-tab--on, .sbk .seg-tab--on, .sbk .filter-chip--on,
-.sbk .ms-tab--on:hover, .sbk .seg-tab--on:hover, .sbk .filter-chip--on:hover {
+.sbk .ms-tab:hover,
+.sbk .seg-tab:hover { color: var(--sbk-text); border-color: rgba(0, 0, 0, 0); }
+.sbk .ms-tab--on,
+.sbk .seg-tab--on,
+.sbk .ms-tab--on:hover,
+.sbk .seg-tab--on:hover {
     background-color: var(--sbk-card);
     color: var(--sbk-text);
     border-color: var(--sbk-card-line);
@@ -598,8 +608,7 @@
    G3 残りのデータ画面
    ═══════════════════════════════════════════════════════════════════════ */
 /* 主ボタン（応援団赤）の文字は白。試合開始前・試合結果の CTA はアンバー時代の暗文字のままだった。 */
-.sbk Button.mp-cta,
-.sbk Button.mr-cta { color: var(--color-on-fill); }
+.sbk Button.mp-cta { color: var(--color-on-fill); }
 
 /* レーダーの軸ラベル：Label 既定の上下余白のぶん「名前」と「値」の間が空き、値が6角形に重なっていた。 */
 .sbk .radar-axis__l,

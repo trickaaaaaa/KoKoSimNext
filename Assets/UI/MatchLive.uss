@@ -29,7 +29,6 @@
     margin-right: 8px;
 }
 
-
 /* 場内放送のスイッチの行（issue #1193）。chip-btn と同じ高さ・左の間隔で並べ、行ごと押せる。 */
 .mlive-announce {
     flex-direction: row;
