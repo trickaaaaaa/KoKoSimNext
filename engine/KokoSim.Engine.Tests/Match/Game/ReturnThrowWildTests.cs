@@ -180,11 +180,19 @@ public sealed class ReturnThrowWildTests
     {
         // 戻し送球の悪送球を多めにした試合で、チーム計と個人の失策が一致し、試合が最後まで回る。
         var c = new BaserunningCoefficients { DoubledOffThrowErrorBaseProb = 0.6 };
+        var wildRuns = 0;
         for (ulong seed = 1; seed <= 20; seed++)
         {
             var r = AnalyticsObservationTests.Play(seed, ctx => ctx with { Baserunning = c });
             Assert.Equal(r.AwayErrors, r.AwayFielding.Sum(l => l.Errors));
             Assert.Equal(r.HomeErrors, r.HomeFielding.Sum(l => l.Errors));
+            foreach (var e in r.Log.Where(e => e.RunsScored > e.Rbi && e.Result == PlateAppearanceResult.InPlayOut))
+            {
+                wildRuns++;
+                // 悪送球で還った点は打点にならない。還った点がすべて悪送球ぶんなら犠飛でもない。
+                if (e.Rbi == 0) Assert.False(e.IsSacFly, $"seed={seed} 悪送球だけで入った点が犠飛になっている");
+            }
         }
+        Assert.True(wildRuns > 0, "悪送球で生還した打席が1件も出ない（検査が空振り）");
     }
 }

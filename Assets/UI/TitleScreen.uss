@@ -90,7 +90,7 @@
 /* ── スコアブック（design-22 G3） ── */
 .sbk.ts-root { background-color: var(--sbk-paper); }
 .sbk .ts-title { color: var(--sbk-text); }
-.sbk .ts-rule { background-color: var(--sbk-text); }
+
 .sbk .ts-menu-item { color: var(--sbk-text); }
 .sbk .ts-menu-item:hover { color: var(--sbk-sub); }
 .sbk .ts-version { color: var(--sbk-sub); }

@@ -171,17 +171,25 @@ public sealed class GameEngineTests
     [Fact]
     public void HomeLeadingAfterTop9_DoesNotBatBottom()
     {
-        // 後攻が最終回終了時に勝っていれば InningsPlayed=9 で終わる（裏の攻撃なし or サヨナラ）。
-        // 対称チームで多数回し、9回で終わる試合が存在することを確認。
+        // 9回表・後攻が1点リードの場面から始め、先攻が追いつけなかった試合では9回裏を行わない
+        // （打席が無い＝HomeLineScore は8回ぶん・サヨナラ扱いにもならない）。
+        // GameEngine の「最終回以降、後攻がリードなら裏を省く」を消すと、9回裏に1打席入って赤になる。
         var ctx = new GameContext();
-        var nineInningGames = 0;
-        var root = new Xoshiro256Random(3);
-        for (var i = 0; i < 40; i++)
+        var scenario = new ScenarioStart { Inning = 9, IsTop = true, AwayScore = 0, HomeScore = 1 };
+        var checkedGames = 0;
+        for (ulong seed = 1; seed <= 40; seed++)
         {
-            var r = GameEngine.Play(BuildTeam("A"), BuildTeam("H"), ctx, root.Fork((ulong)i));
-            if (r.InningsPlayed == 9) nineInningGames++;
+            var p = GameEngine.NewProgress(BuildTeam("A"), BuildTeam("H"), ctx, new Xoshiro256Random(seed), scenarioStart: scenario);
+            foreach (var _ in GameEngine.Steps(p)) { }
+            var r = GameEngine.BuildResult(p);
+            if (r.AwayRuns > 0) continue; // 先攻が得点した試合は裏に入るのが正しい＝対象外
+            checkedGames++;
+            Assert.Equal(9, r.InningsPlayed);
+            Assert.Equal(8, r.HomeLineScore.Count);
+            Assert.False(r.WalkoffWin);
+            Assert.True(r.HomeWon);
         }
-        Assert.True(nineInningGames > 0);
+        Assert.True(checkedGames > 0, "先攻が無得点の試合が1つも無い（シード範囲を見直す）。");
     }
 
     /// <summary>issue #537: 5回表を終えた時点で後攻が10点差リード → 5回裏を行わず終了する。</summary>

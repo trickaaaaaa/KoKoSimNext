@@ -38,27 +38,25 @@ public sealed class ManagerTraitEffectsTests
     }
 
     [Fact]
-    public void RunAndGun_RaisesStealAndHitAndRun_RelaxesSuccessBar()
+    public void RunAndGun_RaisesStealAndHitAndRun_KeepsSuccessBar()
     {
         var b = new TacticsCoefficients();
         var t = ManagerTraitEffects.ApplyTactics(b, new[] { ManagerTrait.RunAndGun }, Ai);
         Assert.True(t.StealProb > b.StealProb);
         Assert.True(t.HitAndRunProb > b.HitAndRunProb);
-        Assert.True(t.StealMinSuccess < b.StealMinSuccess);
+        Assert.Equal(b.StealMinSuccess, t.StealMinSuccess);
     }
 
     [Fact]
-    public void RunAndGun_AlsoLoosensStealThird_LikeSmallBall()
+    public void RunAndGun_AlsoRaisesStealThirdFreq_WithoutLoweringBar()
     {
         var b = new TacticsCoefficients();
         var t = ManagerTraitEffects.ApplyTactics(b, new[] { ManagerTrait.RunAndGun }, Ai);
         Assert.True(t.StealThirdProb > b.StealThirdProb);
-        Assert.True(t.StealThirdMinSuccess < b.StealThirdMinSuccess);
-        Assert.True(t.StealThirdMinSuccess >= 0.30);
+        Assert.Equal(b.StealThirdMinSuccess, t.StealThirdMinSuccess);
         // 一・二塁の重盗も同じ（issue #2430）
         Assert.True(t.DoubleStealProb > b.DoubleStealProb);
-        Assert.True(t.DoubleStealMinSuccess < b.DoubleStealMinSuccess);
-        Assert.True(t.DoubleStealMinSuccess >= 0.30);
+        Assert.Equal(b.DoubleStealMinSuccess, t.DoubleStealMinSuccess);
     }
 
     [Fact]

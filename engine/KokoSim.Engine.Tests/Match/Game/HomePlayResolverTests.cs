@@ -99,7 +99,7 @@ public sealed class HomePlayResolverTests
         var s = Situation(70, 3.1); // 接戦帯（走塁判断の差が生還率に出る）
         var dull = ScoreRate(Runner(baserunning: 20), 2, s);
         var sharp = ScoreRate(Runner(baserunning: 90), 2, s);
-        Assert.True(sharp >= dull, $"走塁判断で生還率が下がっている: dull={dull} sharp={sharp}");
+        Assert.True(sharp > dull, $"走塁判断で生還率が上がっていない: dull={dull} sharp={sharp}");
     }
 
     // --- 契約: 確率はクランプされ、決定論である ---
@@ -158,9 +158,21 @@ public sealed class HomePlayResolverTests
     }
 
     [Fact]
-    public void DefenseTime_UsesRelayForLongThrows_AndDirectForShort()
+    public void ThrowPath_UsesRelayForLongThrows_AndDirectForShort()
     {
-        // 閾値(60m)を跨ぐと中継が入り、直線外挿より遅くなる（握り替え分）。
+        // 中継を挟むかは「中継のほうが速いか」で決まる（距離しきい値の決め打ちではない）。短い送球は直接、
+        // 十分遠ければ中継になり、中継になった距離では直接投げるより到着が早い（遅いなら中継を選ばない）。
+        var home = new Vector3D(0, 0, 0);
+        Assert.False(HomePlayResolver.ResolveThrowPath(Situation(30, 0.0), home, C).HasRelay, "近い送球は直接");
+        double? firstRelay = null;
+        for (var d = 30.0; d <= 150.0; d += 5.0)
+            if (HomePlayResolver.ResolveThrowPath(Situation(d, 0.0), home, C).HasRelay) { firstRelay = d; break; }
+        Assert.NotNull(firstRelay);
+        Assert.True(firstRelay > 30.0);
+        // それより遠い処理点では（強肩でも）中継のまま戻らない＝一度中継になれば距離が伸びても直接に戻らない。
+        for (var d = firstRelay!.Value; d <= 150.0; d += 5.0)
+            Assert.True(HomePlayResolver.ResolveThrowPath(Situation(d, 0.0), home, C).HasRelay, $"{d}m で中継から直接へ戻った");
+        // 遠い送球ほど時間がかかる。
         var shortThrow = HomePlayResolver.DefenseTimeSeconds(Situation(50, 0.0), C);
         var longThrow = HomePlayResolver.DefenseTimeSeconds(Situation(90, 0.0), C);
         Assert.True(longThrow > shortThrow, "遠い送球ほど時間がかかる");

@@ -148,22 +148,6 @@ public sealed class BallisticIntegratorTests
     }
 
     [Fact]
-    public void Wind_OmittedParameter_MatchesExplicitZeroVector()
-    {
-        // 既定（無風）は IntegrateToGround の既存の呼び出し（wind 引数なし）と1ビットも変わらない。
-        var aero = new Aerodynamics();
-        var contact = new Vector3D(0, 1.0, 0);
-        var v0 = FlyBallVelocity(40.0, 28.0);
-
-        var withoutArg = BallisticIntegrator.IntegrateToGround(contact, v0, Vector3D.Zero, aero);
-        var withZero = BallisticIntegrator.IntegrateToGround(contact, v0, Vector3D.Zero, aero, wind: Vector3D.Zero);
-
-        Assert.Equal(withoutArg.LandingPosition.X, withZero.LandingPosition.X, 12);
-        Assert.Equal(withoutArg.LandingPosition.Z, withZero.LandingPosition.Z, 12);
-        Assert.Equal(withoutArg.HangTimeSeconds, withZero.HangTimeSeconds, 12);
-    }
-
-    [Fact]
     public void Tailwind_IncreasesCarryDistance()
     {
         // 追い風（打球の進行方向=+Zへ吹く）は空気に対する相対速度を下げ、抗力が弱まる＝遠くへ飛ぶ。

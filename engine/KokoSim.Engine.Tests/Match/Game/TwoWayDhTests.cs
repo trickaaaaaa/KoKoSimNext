@@ -4,6 +4,8 @@ using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Players;
+using KokoSim.Engine.Match.Timeline.Playback;
+using KokoSim.Engine.Core;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Match.Game;
@@ -62,6 +64,79 @@ public sealed class TwoWayDhTests
         Assert.False(s.TwoWayStillPitching);
         Assert.Equal(TwoWayRefusal.CannotPitchAgain, s.TwoWayRefusalFor(TwoWayOp.DhToMound));   // 再登板はできない
         Assert.False(s.PromoteDhToMound());               // DH から登板させる交代も弾く
+    }
+
+    [Fact]
+    public void StarterReleasedToField_AfterRelief_CannotReturnToMound()
+    {
+        // 継投→DH解除で守備（ここまでは規則上できる）→本人の登板は断る（規則5.11(b)・issue #2956）
+        var reliever = At(FieldPosition.Pitcher, "二番手") with { Pitching = PitcherAttributes.LeagueAverage };
+        var s = new TeamState(MakeTwoWay(new[] { reliever }));
+        Assert.True(s.ChangePitcherTo(reliever));
+        Assert.True(s.ReleaseDh(FieldPosition.LeftField));   // 守備に就くところまでは通る
+        Assert.False(s.UsesDh);
+        var starter = s.CurrentLineup.First(p => p.Name == "大谷");
+        Assert.Equal(FieldPosition.LeftField, starter.Position);
+
+        Assert.Equal(TwoWayRefusal.CannotPitchAgain, s.TwoWayRefusalForPitching(starter));
+        Assert.False(s.CanRelieveWith(starter));
+        Assert.False(s.RelieveWith(starter));
+        Assert.Equal("二番手", s.CurrentPitcher.Name);
+        Assert.DoesNotContain(s.ReliefRankingCandidates, p => p.Name == "大谷");
+        Assert.Contains(s.ReliefRankingCandidates, p => p.Name == "CenterField先発");   // 他の野手は候補のまま
+    }
+
+    [Fact]
+    public void ProgressionOptions_ExposeTheBarredStarter_ToTheScreen()
+    {
+        // 画面が読む SubstitutionOptions（進行体経由）。降りた先発だけが BarredStarter に入り、理由は再登板不可（#2956）
+        var reliever = At(FieldPosition.Pitcher, "二番手") with { Pitching = PitcherAttributes.LeagueAverage };
+        var opp = MakeTwoWay() with { Name = "相手校" };
+        var prog = new MatchProgression(opp, MakeTwoWay(new[] { reliever }), new GameContext(), new Xoshiro256Random(5UL));
+        var before = prog.SubstitutionOptions(teamIsAway: false);
+        Assert.Null(before.BarredStarter);   // まだ投げている（対照）
+        Assert.Equal(TwoWayRefusal.None, before.TwoWayRefusalForPitching(Ace));
+
+        Assert.True(prog.Relieve(false, before.Reserves.Single(p => p.Name == "二番手")));
+        Assert.True(prog.ReleaseDh(false, FieldPosition.LeftField));
+        var after = prog.SubstitutionOptions(teamIsAway: false);
+        Assert.Equal("大谷", after.BarredStarter?.Name);
+        var starter = after.Lineup.First(p => p.Name == "大谷");
+        Assert.Equal(TwoWayRefusal.CannotPitchAgain, after.TwoWayRefusalForPitching(starter));
+        Assert.Equal(TwoWayRefusal.None, after.TwoWayRefusalForPitching(after.Lineup.First(p => p.Name == "CenterField先発")));
+    }
+
+    [Fact]
+    public void KeepingPromises_NeverPicksTheBarredStarter_AsTheFielderToMound()
+    {
+        // 控えが約束の子だけ＋降りた先発が制球＋球速で野手の最良 → 緊急登板の野手に本人を選ばない（#2956）
+        var second = At(FieldPosition.Pitcher, "二番手") with { Pitching = PitcherAttributes.LeagueAverage };
+        var promised = At(FieldPosition.Pitcher, "約束の子") with { SourceId = 77 };
+        var strong = Ace with { Pitching = PitcherAttributes.LeagueAverage with { Control = 90, MaxVelocityKmh = 150 } };
+        var baseTeam = MakeTwoWay(new[] { second, promised });
+        var t = baseTeam with
+        {
+            BattingOrder = baseTeam.BattingOrder.Select(p => p.Name == "大谷" ? strong : p).ToList(),
+            StartingPitcher = strong,
+            PromiseGuard = new MatchPromiseGuard(System.Array.Empty<int>(), System.Array.Empty<int>(), System.Array.Empty<int>(), new[] { 77 }),
+        };
+        var s = new TeamState(t);
+        Assert.True(s.ChangePitcherTo(second));
+        Assert.True(s.ReleaseDh(FieldPosition.LeftField));
+        var starter = s.CurrentLineup.First(p => p.Name == "大谷");
+        Assert.True(starter.Pitching.Control + starter.Pitching.MaxVelocityKmh
+            > s.CurrentLineup.Where(p => p.Name != "大谷").Max(p => p.Pitching.Control + p.Pitching.MaxVelocityKmh));   // 外す行が効く場面
+
+        Assert.True(s.TryChangePitcherKeepingPromises());
+        Assert.NotEqual("大谷", s.CurrentPitcher.Name);
+        Assert.NotEqual("約束の子", s.CurrentPitcher.Name);
+    }
+
+    [Fact]
+    public void StarterStillPitching_IsNotBarred()
+    {
+        var s = new TeamState(MakeTwoWay());
+        Assert.Equal(TwoWayRefusal.None, s.TwoWayRefusalForPitching(Ace));
     }
 
     [Fact]
@@ -135,7 +210,7 @@ public sealed class TwoWayDhTests
     }
 
     [Fact]
-    public void AfterLeavingBothRoles_DhMayPitch_AndFielderMayRelieve()
+    public void AfterLeavingBothRoles_FielderMayRelieve()
     {
         var ph = At(FieldPosition.LeftField, "代打");
         var reliever = Reserve("二番手");

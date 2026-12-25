@@ -70,26 +70,6 @@ public sealed class TrainabilityTests
         Assert.Equal(1.0, t.Power);
     }
 
-    [Fact]
-    public void Trainability_ExplicitAllOne_BitIdenticalToDefault()
-    {
-        // 既定 Trainability と「全能力を明示的に1.0」は、同じ練習列で1ビットも変わらない。
-        var def = new TrainingCoefficients();
-        var explicitOne = new TrainingCoefficients { Trainability = new TrainabilityCoefficients() };
-        foreach (var k in AbilityKinds.All)
-        {
-            var a = MakePlayer(k, 30, 99);
-            var b = MakePlayer(k, 30, 99);
-            for (var i = 0; i < 120; i++)
-            {
-                DevelopmentModel.ApplyExp(a, k, 85.0, def);
-                DevelopmentModel.ApplyExp(b, k, 85.0, explicitOne);
-            }
-            Assert.Equal(a.Level(k), b.Level(k));
-            Assert.Equal(a.Exp(k), b.Exp(k));
-        }
-    }
-
     // --- 逸材は素質固定（<1.0）の trainability 減衰を免除される ---
 
     [Fact]

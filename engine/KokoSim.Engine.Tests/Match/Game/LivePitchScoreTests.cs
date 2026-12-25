@@ -136,9 +136,11 @@ public sealed class LivePitchScoreTests
         var prog = new MatchProgression(FastTeam("A"), FastTeam("H"), ctx, 3UL);
         while (prog.AdvancePitch() != AdvancePitchResult.Finished) { }
 
-        // 最終打席の得点まで含めた集計と、最後の1球観測の差＝その打席で入った点だけ。
+        // 最終打席の得点まで含めた集計と、最後の1球観測の差＝その最後の打席で入った点だけ。
         Assert.NotNull(prog.LastPitch);
-        Assert.True(prog.LastPitch!.AwayScore <= prog.AwayScore);
-        Assert.True(prog.LastPitch!.HomeScore <= prog.HomeScore);
+        var lastPa = prog.PlayLog[prog.PlayLog.Count - 1];
+        var scoredInLastPa = lastPa.RunsScored;
+        var lastPitchTotal = prog.LastPitch!.AwayScore + prog.LastPitch!.HomeScore;
+        Assert.Equal(prog.AwayScore + prog.HomeScore - scoredInLastPa, lastPitchTotal);
     }
 }

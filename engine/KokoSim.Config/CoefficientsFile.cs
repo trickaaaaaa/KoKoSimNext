@@ -1987,8 +1987,6 @@ public static class CoefficientsLoader
         public double SlumpPerformanceFactor { get; set; } = D.SlumpPerformanceFactor;
         public double SlumpConditionDrop { get; set; } = D.SlumpConditionDrop;
         public int SlumpCoachingRecoveryWeeks { get; set; } = D.SlumpCoachingRecoveryWeeks;
-        public double SlumpRestShareMin { get; set; } = D.SlumpRestShareMin;
-        public int SlumpRestRecoveryWeeks { get; set; } = D.SlumpRestRecoveryWeeks;
         public int SlumpMatchRecoveryWeeks { get; set; } = D.SlumpMatchRecoveryWeeks;
         public double PlateauCapProximity { get; set; } = D.PlateauCapProximity;
         public double PlateauWeeklyProb { get; set; } = D.PlateauWeeklyProb;
@@ -2043,8 +2041,6 @@ public static class CoefficientsLoader
             SlumpPerformanceFactor = SlumpPerformanceFactor,
             SlumpConditionDrop = SlumpConditionDrop,
             SlumpCoachingRecoveryWeeks = SlumpCoachingRecoveryWeeks,
-            SlumpRestShareMin = SlumpRestShareMin,
-            SlumpRestRecoveryWeeks = SlumpRestRecoveryWeeks,
             SlumpMatchRecoveryWeeks = SlumpMatchRecoveryWeeks,
             PlateauCapProximity = PlateauCapProximity,
             PlateauWeeklyProb = PlateauWeeklyProb,
@@ -3070,6 +3066,7 @@ public static class CoefficientsLoader
         public double PutInPlayPowerPenalty { get; set; } = D.PutInPlayPowerPenalty;
         public double SqueezeReadBase { get; set; } = D.SqueezeReadBase;
         public double SqueezeReadPerLead { get; set; } = D.SqueezeReadPerLead;
+        public double SqueezeReadPitcherSenseSlope { get; set; } = D.SqueezeReadPitcherSenseSlope;
         public double SqueezeReadObviousBonus { get; set; } = D.SqueezeReadObviousBonus;
         public double SqueezeReadMax { get; set; } = D.SqueezeReadMax;
         // 陣形の初期守備位置
@@ -3230,6 +3227,7 @@ public static class CoefficientsLoader
             PutInPlayPowerPenalty = PutInPlayPowerPenalty,
             SqueezeReadBase = SqueezeReadBase,
             SqueezeReadPerLead = SqueezeReadPerLead,
+            SqueezeReadPitcherSenseSlope = SqueezeReadPitcherSenseSlope,
             SqueezeReadObviousBonus = SqueezeReadObviousBonus,
             SqueezeReadMax = SqueezeReadMax,
             InfieldInFactor = InfieldInFactor,

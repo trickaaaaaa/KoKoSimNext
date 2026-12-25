@@ -45,7 +45,7 @@ public class SpringChoiceSimulationTests
 
     [Fact]
     public void PrefectureWithSpringDistrictQualifier_IsRejected()
-        => Assert.Throws<ArgumentException>(() => SpringChoiceSimulation.Run(Small with { Prefectures = new[] { "kanagawa" } }));
+        => Assert.ThrowsAny<ArgumentException>(() => SpringChoiceSimulation.Run(Small with { Prefectures = new[] { "kanagawa" } }));
 
     [Fact]
     public void Paired_TakesMeanAndStdErrOfPairDifferences()

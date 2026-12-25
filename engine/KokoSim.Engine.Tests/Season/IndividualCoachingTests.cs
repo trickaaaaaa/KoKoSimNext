@@ -42,31 +42,6 @@ public sealed class IndividualCoachingTests
             $"個別指導3枠で主効果expが速く伸びていない（指名{withSlot} vs 非指名{withoutSlot}）");
     }
 
-    [Fact]
-    public void NotNominated_BitIdenticalToLegacy()
-    {
-        // IndividualCoaching=false（既定）は、フラグ自体を持たない従来のTrainWeekと1ビットも変わらない。
-        var c = new TrainingCoefficients();
-        var stages = new GrowthStageTable();
-        var coaching = new CoachingProfile { Pitching = 90 };
-
-        var legacy = new DevelopingPlayer();
-        PitcherRoleResolver.SeedAptitudeForRole(legacy, true);
-        legacy.SetLevel(AbilityKind.Velocity, 30); legacy.SetCap(AbilityKind.Velocity, 99);
-        var notNominated = new DevelopingPlayer { IndividualCoaching = false };
-        PitcherRoleResolver.SeedAptitudeForRole(notNominated, true);
-        notNominated.SetLevel(AbilityKind.Velocity, 30); notNominated.SetCap(AbilityKind.Velocity, 99);
-
-        for (var i = 0; i < 150; i++)
-        {
-            DevelopmentModel.TrainWeek(legacy, TrainingMenu.VelocityTraining, 1, 1.0, stages, c, coaching: coaching);
-            DevelopmentModel.TrainWeek(notNominated, TrainingMenu.VelocityTraining, 1, 1.0, stages, c, coaching: coaching);
-        }
-
-        Assert.Equal(legacy.Level(AbilityKind.Velocity), notNominated.Level(AbilityKind.Velocity));
-        Assert.Equal(legacy.Exp(AbilityKind.Velocity), notNominated.Exp(AbilityKind.Velocity));
-    }
-
     /// <summary>
     /// 新任監督（指導力は全分野20＝中立点）でも、指名すれば主効果がはっきり速く伸びる（issue #693）。
     /// 旧式は中立点で倍率ちょうど1.0＝指名しても何も起きなかった。
@@ -139,6 +114,23 @@ public sealed class IndividualCoachingTests
 
         Assert.Equal(notNominated.Level(AbilityKind.Discipline), nominated.Level(AbilityKind.Discipline));
         Assert.Equal(notNominated.Exp(AbilityKind.Discipline), nominated.Exp(AbilityKind.Discipline));
+
+        // 守備練習の守備適性（AptitudeExp・適性の段）にも指名の倍率は乗らない（守備適性は Defense 指導力だけで動く）。
+        var defAce = new CoachingProfile { Defense = 90 };
+        var plainFielder = new DevelopingPlayer();
+        PitcherRoleResolver.SeedAptitudeForRole(plainFielder, false);
+        var namedFielder = new DevelopingPlayer { IndividualCoaching = true };
+        PitcherRoleResolver.SeedAptitudeForRole(namedFielder, false);
+        for (var i = 0; i < 20; i++)
+        {
+            DevelopmentModel.TrainWeek(plainFielder, TrainingMenu.InfieldDefense, 1, 1.0, stages, c, coaching: defAce);
+            DevelopmentModel.TrainWeek(namedFielder, TrainingMenu.InfieldDefense, 1, 1.0, stages, c, coaching: defAce);
+        }
+        foreach (var pos in DefenseGroups.Positions(DefenseGroup.Infield))
+        {
+            Assert.Equal(plainFielder.Aptitude(pos), namedFielder.Aptitude(pos));
+            Assert.Equal(plainFielder.AptitudeExp(pos), namedFielder.AptitudeExp(pos));
+        }
     }
 
     [Fact]

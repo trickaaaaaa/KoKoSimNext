@@ -837,7 +837,8 @@ namespace KokoSim.Unity.Training
         /// <summary>連続レベル進捗＝レベル＋（次までのexp割合）。週差分を取ると「今週の成長量」になる。</summary>
         private double LevelProgress(DevelopingPlayer p, AbilityKind k)
         {
-            var req = _training.RequiredExp(p.Level(k));
+            // 必要expはエンジン（DevelopmentModel.ApplyExp）と同じく「表示Lv＋7」（AbilityScale.Phys）で引く（issue #2935）。
+            var req = _training.RequiredExp(AbilityScale.Phys(p.Level(k)));
             var progress = p.Level(k) + (req > 0 ? p.Exp(k) / req : 0.0);
             if (k != AbilityKind.PitchRank || p.LearnedPitches.Count == 0) return progress;
             // 表示のキレ＝土台＋球種ごとの鍛えた分の平均（issue #2067）。鍛える球種を選ぶと経験値は共有の PitchRank でなく

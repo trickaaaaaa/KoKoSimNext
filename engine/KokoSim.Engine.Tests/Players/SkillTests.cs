@@ -410,23 +410,22 @@ public sealed class SkillTests
     [Fact]
     public void TeamSkillExpFactor_FeedsIntoTrainWeek_ActualGrowthDiffers()
     {
-        int LevelAfter(bool withLeader)
+        double ExpAfterOneWeek(bool withLeader)
         {
             var p = new DevelopingPlayer { Id = 2 };
             var leader = new DevelopingPlayer { Id = 1, Skills = new SkillSet(new[] { Skill.PracticeLeader }) };
             PitcherRoleResolver.SeedAptitudeForRole(p, false);
             PitcherRoleResolver.SeedAptitudeForRole(leader, false);
-            p.SetLevel(AbilityKind.Contact, 30);
+            p.SetLevel(AbilityKind.Contact, 70);
             p.SetCap(AbilityKind.Contact, 99);
             var roster = withLeader ? new List<DevelopingPlayer> { p, leader } : new List<DevelopingPlayer> { p };
-            var stages = new GrowthStageTable();
-            var tc = new TrainingCoefficients();
-            for (var w = 0; w < 20; w++)
-                DevelopmentModel.TrainWeek(p, TrainingMenu.Batting, 0, 1.0, stages, tc, C, roster: roster);
-            return p.Level(AbilityKind.Contact);
+            DevelopmentModel.TrainWeek(p, TrainingMenu.Batting, 0, 1.0, new GrowthStageTable(), new TrainingCoefficients(), C, roster: roster);
+            Assert.Equal(70, p.Level(AbilityKind.Contact)); // 1週ではレベルが上がらない＝経験値をそのまま比べられる
+            return p.Exp(AbilityKind.Contact);
         }
-        Assert.True(LevelAfter(withLeader: true) >= LevelAfter(withLeader: false),
-            "練習リーダーが居るのに伸びが同等以上になっていない");
+        var without = ExpAfterOneWeek(withLeader: false);
+        Assert.True(without > 0);
+        Assert.Equal(without * C.PracticeLeaderExpFactor, ExpAfterOneWeek(withLeader: true), 6);
     }
 
     // ===== シーズン: 体質スキル =====
@@ -434,24 +433,12 @@ public sealed class SkillTests
     [Fact]
     public void Diligent_GrowsFaster_Lazy_Slower()
     {
-        int LevelAfter(Skill? skill)
-        {
-            var p = new DevelopingPlayer
-            {
-                Skills = skill is { } s ? new SkillSet(new[] { s }) : SkillSet.Empty,
-            };
-            PitcherRoleResolver.SeedAptitudeForRole(p, false);
-            p.SetLevel(AbilityKind.Contact, 30);
-            p.SetCap(AbilityKind.Contact, 99);
-            var stages = new GrowthStageTable();
-            var tc = new TrainingCoefficients();
-            for (var w = 0; w < 20; w++)
-                DevelopmentModel.TrainWeek(p, TrainingMenu.Batting, 0, 1.0, stages, tc, C);
-            return p.Level(AbilityKind.Contact);
-        }
-        var plain = LevelAfter(null);
-        Assert.True(LevelAfter(Skill.Diligent) >= plain, "練習熱心は伸びが同等以上のはず");
-        Assert.True(LevelAfter(Skill.Lazy) <= plain, "サボり癖は伸びが同等以下のはず");
+        // 1週ぶんの経験値を素の値と比べ、係数どおりの倍率になっていること（>=／<= では係数の行が消えても緑になる）。
+        var plain = ContactExpAt(null, 0);
+        Assert.True(plain > 0);
+        Assert.Equal(plain * C.DiligentExpFactor, ContactExpAt(Skill.Diligent, 0), 6);
+        Assert.Equal(plain * C.LazyExpFactor, ContactExpAt(Skill.Lazy, 0), 6);
+        Assert.True(C.DiligentExpFactor > 1.0 && C.LazyExpFactor < 1.0);
     }
 
     private static double ContactExpAt(Skill? skill, int stageIndex, GrowthType growth = GrowthType.Standard)
@@ -618,7 +605,7 @@ public sealed class SkillTests
             players.AddRange(ProspectGenerator.Intake(1, new RosterCoefficients(), new Xoshiro256Random(s), skills: C));
         var withSkill = players.Count(p => !p.Skills.IsEmpty);
         // 一部は持つが全員ではない（純化＝ばらまかない）。
-        Assert.InRange((double)withSkill / players.Count, 0.10, 0.95);
+        Assert.InRange((double)withSkill / players.Count, 0.80, 0.93); // 実測 0.877
         // 怪物は極稀。
         var monsters = players.Count(p => p.Skills.Has(Skill.Monster));
         Assert.True(monsters < players.Count * 0.05, "怪物が多すぎる");

@@ -41,14 +41,25 @@ public sealed class ScoutingTests
     public void Distance_UsesRegionBands(int from, int to, RecruitDistance expected)
         => Assert.Equal(expected, PrefectureRegions.DistanceBetween(from, to));
 
+    [Theory]
+    // 各地方の最初と最後の県Id（境界）。JIS順0基点。
+    [InlineData(0, JapanRegion.HokkaidoTohoku)] [InlineData(6, JapanRegion.HokkaidoTohoku)]
+    [InlineData(7, JapanRegion.Kanto)] [InlineData(13, JapanRegion.Kanto)]
+    [InlineData(14, JapanRegion.Chubu)] [InlineData(22, JapanRegion.Chubu)]
+    [InlineData(23, JapanRegion.Kinki)] [InlineData(29, JapanRegion.Kinki)]
+    [InlineData(30, JapanRegion.Chugoku)] [InlineData(34, JapanRegion.Chugoku)]
+    [InlineData(35, JapanRegion.Shikoku)] [InlineData(38, JapanRegion.Shikoku)]
+    [InlineData(39, JapanRegion.Kyushu)] [InlineData(46, JapanRegion.Kyushu)]
+    public void RegionOf_BoundaryPrefectures_BelongToTheirRegion(int id, JapanRegion expected)
+        => Assert.Equal(expected, PrefectureRegions.RegionOf(id));
+
     [Fact]
     public void EveryPrefectureHasRegion()
     {
-        for (var id = 0; id < PrefectureNames.Japanese.Count; id++)
-            Assert.Equal(PrefectureRegions.RegionOf(id), PrefectureRegions.RegionOf(id));
-        Assert.Equal(JapanRegion.HokkaidoTohoku, PrefectureRegions.RegionOf(0));
-        Assert.Equal(JapanRegion.Kanto, PrefectureRegions.RegionOf(13));
-        Assert.Equal(JapanRegion.Kyushu, PrefectureRegions.RegionOf(46));
+        // 全県が7地方のどれかに入り、各地方が少なくとも1県を持つ。
+        var regions = Enumerable.Range(0, PrefectureNames.Japanese.Count).Select(PrefectureRegions.RegionOf).ToList();
+        Assert.All(regions, r => Assert.True(System.Enum.IsDefined(typeof(JapanRegion), r)));
+        Assert.Equal(System.Enum.GetValues(typeof(JapanRegion)).Length, regions.Distinct().Count());
     }
 
     // ── 候補リストの生成 ────────────────────────────────────────
@@ -490,11 +501,11 @@ public sealed class ScoutingTests
     }
 
     /// <summary>
-    /// スカウトは受動枠の生成列を1ビットも乱さない（不変条件#2）。呼び出し側が別ストリームを渡す前提を、
-    /// 「同じ母種から Fork した2本」で確かめる＝スカウトを何回引いても新入生は変わらない。
+    /// 受動枠の新入生は同じシードで同じ顔ぶれになる（不変条件#2）。スカウトは自前の乱数源を受け取る作りで
+    /// 受動枠の乱数と共有しない（構造で隔離）ので、ここは「スカウトを挟んでも受動枠が同じ」ことの決定論だけを見る。
     /// </summary>
     [Fact]
-    public void Scouting_DoesNotDisturbPassiveIntake()
+    public void PassiveIntake_IsDeterministic_EvenWithScoutingInBetween()
     {
         const ulong master = 20261109UL;
 

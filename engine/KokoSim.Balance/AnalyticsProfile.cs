@@ -302,6 +302,11 @@ public static class AnalyticsProfile
         return new MetricSpread(id, all.Count, Math.Sqrt(between), Math.Sqrt(within), share);
     }
 
+    private static int SpreadBlocks(int games) => Math.Max(2, games / (Teams * BlockGames));
+
+    /// <summary><see cref="MetricSpreads"/> が実際に回す試合数（区切りの倍数に丸める・最低2区切り）。</summary>
+    public static int MetricSpreadGames(int games) => SpreadBlocks(games) * Teams * BlockGames;
+
     /// <summary>
     /// 指標ごとの「能力で決まる分」（選手間の散らばり÷全体）。能力の読み取りやすさの表（設計書25 段階6）が使う。
     /// 試合の作りは <see cref="Run"/> と同じ（強さ50のチーム <see cref="Teams"/> 個・1区切り <see cref="BlockGames"/> 試合）。
@@ -310,7 +315,7 @@ public static class AnalyticsProfile
     {
         var ctx = new GameContext();
         var analytics = new AnalyticsCoefficients();
-        var blocks = Math.Max(2, games / (Teams * BlockGames));
+        var blocks = SpreadBlocks(games);
         var logs = new GameEventLog[blocks * Teams * BlockGames];
         Parallel.For(0, logs.Length, i => logs[i] = PlayGame(i, seed, ctx, null));
         var values = CollectMetricValues(logs, blocks, analytics, ctx);

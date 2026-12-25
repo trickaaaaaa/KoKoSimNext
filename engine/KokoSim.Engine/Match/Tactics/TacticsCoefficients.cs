@@ -289,13 +289,12 @@ public sealed record TacticsCoefficients
     public double PutInPlayContactBoost { get; init; } = 0.14;
     public double PutInPlayPowerPenalty { get; init; } = 0.18;
 
-    /// <summary>スクイズのウエスト（バッテリー察知, 設計書09 §1）: 基礎＋捕手の判断（Fielding）勾配＋状況の露骨さ。</summary>
+    /// <summary>スクイズのウエスト（バッテリー察知, 設計書09 §1）: 基礎＋捕手リード・投手センス勾配＋状況の露骨さ。</summary>
     public double SqueezeReadBase { get; init; } = 0.08;
-    /// <summary>
-    /// 捕手の <b>Fielding</b>（効き後・50 中立）1あたりの読まれる確率の加算。名前は PerLead だが捕手の Lead（リード能力）
-    /// ではなく Fielding を読む（GameEngine の <c>SqueezeWasteNow</c>）。改名は YAML キーも伴うので別途。
-    /// </summary>
+    /// <summary>捕手リード（投手系の効き後・50 中立）1あたりの読まれる確率の加算（issue #2615 で守備からリードへ）。</summary>
     public double SqueezeReadPerLead { get; init; } = 0.002;
+    /// <summary>投手センス（隠し・投手系の効き後・50 中立）1あたりの読まれる確率の加算。盗塁の読み（StealReadPitcherSenseSlope）と同じ向き。</summary>
+    public double SqueezeReadPitcherSenseSlope { get; init; } = 0.0005;
     public double SqueezeReadObviousBonus { get; init; } = 0.05;
     /// <summary>スクイズを読まれてウエストされる確率の上限（読みの基礎・捕手守備・明白さの加算を足した後に頭打ち）。</summary>
     public double SqueezeReadMax { get; init; } = 0.60;

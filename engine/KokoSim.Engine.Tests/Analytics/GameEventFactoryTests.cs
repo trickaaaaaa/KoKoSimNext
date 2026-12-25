@@ -132,7 +132,6 @@ public sealed class GameEventFactoryTests
         Assert.All(log.Fielding, f => Assert.Equal(f.IsTop, log.PlateAppearances[f.PaIndex].IsTop));
     }
 
-    /// <summary>上の照合が空振りしていない＝各カードに狙ったプレーが実際に入っている。</summary>
     /// <summary>本人の得点・失点・自責点は両軍ともボックススコアと一致し、0だけの行は持たない。</summary>
     [Fact]
     public void Runs_MatchTheBoxScore()
@@ -154,6 +153,7 @@ public sealed class GameEventFactoryTests
         }
     }
 
+    /// <summary>上の照合が空振りしていない＝各カードに狙ったプレーが実際に入っている。</summary>
     [Fact]
     public void Cards_ActuallyContainTheRarePlays()
     {

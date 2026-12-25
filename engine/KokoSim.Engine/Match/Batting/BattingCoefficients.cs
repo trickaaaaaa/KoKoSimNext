@@ -249,7 +249,7 @@ public sealed record BattingCoefficients
     /// <summary>見慣れ度の毎球の減衰率λ。1に近いほど記憶が長く残る（0.85＝半減期約4.3球）。</summary>
     public double PitchFamiliarityDecay { get; init; } = 0.85;
     /// <summary>
-    /// 見慣れ度の基準値。平均的な持ち球構成（ストレート＋変化球2つ・均等配球）の定常値に置くことで、
+    /// 見慣れ度の基準値。平均的な持ち球構成（ストレート＋変化球2つ・均等配球）の定常値ではなく、実際の生成ロスターで中立になるよう測った値（PR #888）に置くことで、
     /// 平均的な投手では効き（<see cref="ContactModel.PitchFamiliarityEffect"/>）が0＝得点環境の平均を動かさない。
     /// </summary>
     public double PitchFamiliarityBaselineLevel { get; init; } = 0.7;

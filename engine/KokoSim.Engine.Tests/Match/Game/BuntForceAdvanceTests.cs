@@ -188,7 +188,7 @@ public sealed class BuntForceAdvanceTests
 
     private static LivePlateAppearance? BuntOnce(ulong seed, int outs)
     {
-        var prog = new MatchProgression(Team("A"), Team("H"), new GameContext(), seed,
+        var prog = new MatchProgression(Team("A"), Team("H"), new GameContext { CaptureTimelines = true }, seed,
             new ScenarioStart { Inning = 1, IsTop = true, Outs = outs, OnFirst = true, OnSecond = true, OnThird = true });
         prog.ForceNext(ForcedOutcome.BuntInPlay);
         if (prog.AdvancePitch() != AdvancePitchResult.Pitch) return null;
@@ -244,7 +244,8 @@ public sealed class BuntForceAdvanceTests
         for (ulong seed = 1; seed <= 400; seed++)
         {
             var pa = BuntOnce(seed, outs: 2);
-            if (pa is null || pa.Result != PlateAppearanceResult.InPlayOut) continue;
+            // 全員セーフの野選（issue #2614）も InPlayOut だが、アウトが無いので押し出しの得点が入る＝イニングを終えた凡打だけ見る
+            if (pa is null || pa.Result != PlateAppearanceResult.InPlayOut || pa.Play?.Result == "野選") continue;
             outsSeen++;
             Assert.Equal(0, pa.RunsScored);
         }

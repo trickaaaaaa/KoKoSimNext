@@ -136,7 +136,7 @@ public sealed class SeasonCalendarTests
     [Fact]
     public void NextTournament_NeverGoesNegative_AndCountsDownByOne()
     {
-        // 全50週で残り週が非負（「開催中」は開幕週の2回だけ）。
+        // 全50週で残り週が非負（「開催中」は春・夏・秋の開幕週の3回だけ）。
         var live = 0;
         for (var w = 0; w < _cal.WeeksPerYear; w++)
         {

@@ -24,8 +24,8 @@ namespace KokoSim.Unity.Components
         /// ラインスコア（左側の掲示板）を埋める。inning/isTop は現在の回（表裏）。
         /// finished=true なら進行中の回が無い扱いにして「現在の回」の点灯をやめる。
         ///
-        /// 右袖の B/S/O ランプ・塁ダイヤは1球ごとに動くので、画面コントローラが
-        /// <c>lsc-b1</c>/<c>lsc-base-1</c> 等の name を直接トグルする（この部品は器と見た目だけを持つ）。
+        /// 右袖の B/S/O ランプ・塁ダイヤは、この部品では切り替えない
+        /// （器と見た目だけを持つ。使う2か所とも components.uss で隠している）。
         /// </summary>
         /// <param name="venueName">
         /// その試合の球場名（issue #803。<see cref="GameContext.StadiumName"/> の写しが単一ソース＝UIで

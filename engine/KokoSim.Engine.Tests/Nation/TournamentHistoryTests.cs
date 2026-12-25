@@ -153,7 +153,7 @@ public sealed class TournamentHistoryTests
         var e = new TournamentHistory().Fold(LostInThirdRound(), TournamentKind.Summer, year: 1,
             ManagerId, champion: null);
 
-        Assert.Equal(0, e.PrefectureId);
+        Assert.Equal(TournamentHistoryEntry.UnknownPrefecture, e.PrefectureId);
     }
 
     // ── 積み上げ ────────────────────────────────────────

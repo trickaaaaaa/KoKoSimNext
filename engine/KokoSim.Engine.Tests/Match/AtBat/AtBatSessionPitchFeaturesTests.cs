@@ -9,15 +9,15 @@ namespace KokoSim.Engine.Tests.Match.AtBat;
 
 /// <summary>
 /// 設計書15 Phase E-1 の合否テスト。<see cref="AtBatSession"/> が毎球の判定用弾道特徴量
-/// （<see cref="AtBatSession.LastPitchFeatures"/>）を参照可能にすること、かつまだどの判定にも
-/// 接続していない（帯・RNG消費が Phase D 時点と完全不変）ことを固定する。
+/// （<see cref="AtBatSession.LastPitchFeatures"/>）を参照可能にすることを固定する。
+/// （Phase E-1 当時は判定へ未接続だったが、今は接続済み＝「接続していない」ことはここで検査していない。）
 /// </summary>
 public sealed class AtBatSessionPitchFeaturesTests
 {
     private static readonly FieldGeometry Field = new();
 
     [Fact]
-    public void ThrowNextPitch_PopulatesLastPitchFeatures_MatchingTableLookup()
+    public void ThrowNextPitch_PopulatesLastPitchFeatures_WithinTheTableRange()
     {
         var batter = BatterAttributes.LeagueAverage;
         var pitcher = PitcherAttributes.LeagueAverage;

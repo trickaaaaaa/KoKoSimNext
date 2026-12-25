@@ -173,6 +173,12 @@ public readonly record struct SubstitutionSituation(
     /// <summary>Lineup と同じ添字で「守備交代の対象にできる枠か」（投手枠・DH枠は false）。null＝全枠可（テスト用の素組み）。</summary>
     public IReadOnlyList<bool>? DefenseSlotSwappable { get; init; }
 
+    /// <summary>
+    /// いま打順に入っている DH の選手（DH 制でなければ null）。DH は守備に就かないので、代打・代走で入る控えを
+    /// 守備位置（左投げの制約など）で絞らない／投手枠から入った DH にも代走を出せるようにする判断用。
+    /// </summary>
+    public Player? DhPlayer { get; init; }
+
     /// <summary>得点圏（二塁 or 三塁に走者）か＝代打の「場面」入力（設計書11 §4）。</summary>
     public bool RunnerInScoringPosition => OnSecond is not null || OnThird is not null;
 }

@@ -75,7 +75,7 @@ public sealed class SubFactorOverrideTests
     }
 
     [Fact]
-    public void Defense_OneYear_MeasuredGrowth_FieldingSameCatchingAbout1_75x()
+    public void Defense_OneYear_FieldingUnchanged_CatchingGrowsMore()
     {
         var stages = new GrowthStageTable();
         var before = new TrainingCoefficients { SubFactorOverrides = Array.Empty<SubFactorOverride>() };

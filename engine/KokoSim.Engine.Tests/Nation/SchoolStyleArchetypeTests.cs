@@ -48,9 +48,29 @@ public sealed class SchoolStyleArchetypeTests
             // 校正は線形（加重和がちょうど0）だが、強豪校では一方の能力が天井(99)に当たって非線形に
             // 目減りする（特に豪腕依存のエースは球速やわらかい天井＋他3能力の硬い天井を同時に踏む）。
             // 許容は実測（SchoolStyleArchetypeTests 自身）で決めた帯＝天井の目減り分だけ緩める。
-            Assert.True(Math.Abs(baseline - styled) < 3.5,
-                $"style={style} strength={strength}: base={baseline:F2} styled={styled:F2}");
+            // 実測（強さ40/65/85）の最大差: 40=1.86（守り勝つ）・65=0.55（豪腕依存）・85=3.01（豪腕依存）。
+            // 効きの片側は全部で約1.9なので、65 を一律 3.5 で許すと校正が壊れても緑になる＝強さごとに分ける。
+            var tolerance = strength switch { 40.0 => 2.2, 65.0 => 0.8, _ => 3.5 };
+            Assert.True(Math.Abs(baseline - styled) < tolerance,
+                $"style={style} strength={strength}: base={baseline:F2} styled={styled:F2} tol={tolerance}");
         }
+    }
+
+    [Fact]
+    public void StyleCoefficients_WeightedSumIsNearZero()
+    {
+        // 乱数に依らず係数から直接、各型の総合への寄与（加重和）が0に近いことを見る
+        // （重みは SchoolStyleCoefficients のコメントにある、選手層込みの実効重み）。
+        // 強さ40の許容(2.2)は効きの片側(約1.9)より広いので、校正の崩れはここで赤にする。
+        var c = new SchoolStyleCoefficients();
+        var power = 0.228 * c.PowerHittingBatting + 0.328 * c.PowerHittingPitching + 0.216 * c.PowerHittingDefense;
+        var defensive = 0.228 * c.DefensiveMindedBatting + 0.328 * c.DefensiveMindedPitching + 0.216 * c.DefensiveMindedDefense;
+        var smallBall = 0.096 * c.SmallBallPower + 0.112 * c.SmallBallMobility;
+        var ace = 0.14 * c.AceDependentAceBoost + 0.416 * c.AceDependentOthersPenalty;
+        Assert.InRange(power, -0.3, 0.3);
+        Assert.InRange(defensive, -0.3, 0.3);
+        Assert.InRange(smallBall, -0.3, 0.3);
+        Assert.InRange(ace, -0.3, 0.3);
     }
 
     [Fact]

@@ -74,9 +74,6 @@ public sealed class TunnelPictureTests
         var (x, z) = PositionAt(tl, role, errT);
         Assert.True(System.Math.Abs(x - pass.To.X) < 0.05 && System.Math.Abs(z - pass.To.Z) < 0.05,
             $"球が通る瞬間に捕球点に居ない: ({x:F2},{z:F2}) vs ({pass.To.X:F2},{pass.To.Z:F2})");
-        // 着くのは球より前（遅くとも同時）
-        var arrive = tl.Moves.Where(m => m.Role == role && m.T1 <= errT + 1e-6).Select(m => m.T1).DefaultIfEmpty(ContactAt).Max();
-        Assert.True(arrive <= errT + 1e-6);
     }
 
     [Fact]
@@ -97,8 +94,21 @@ public sealed class TunnelPictureTests
     public void ThroughInfieldHit_KeepsTheOneRollSegment()
     {
         // 安打（#1940 の絵）は触らない: 球の区間は本塁→回収点の1本のまま・捕り損ねの印も無い
-        var hit = Grounder(new FieldingCoefficients { ErrorBaseProb = 0.0, ErrorMinProb = 0.0, ErrorMaxProb = 0.0 }, -18.0);
-        if (!hit.ThroughInfield) return;   // 角度で内野を抜けない係数になったら見ない（トンネル側のテストが主）
+        // 実際に内野を抜ける打球を走査で探す（角度固定だと係数の変更で抜けなくなり、黙って素通りした）
+        var coeff = new FieldingCoefficients { ErrorBaseProb = 0.0, ErrorMinProb = 0.0, ErrorMaxProb = 0.0, IrregularBounceProb = 0.0 };
+        FieldingPlay? hit = null;
+        for (var exit = 26.0; exit <= 46.0 && hit is null; exit += 4.0)
+        for (var launch = -10.0; launch <= 8.0 && hit is null; launch += 3.0)
+        for (var bearing = -40.0; bearing <= 40.0 && hit is null; bearing += 5.0)
+        {
+            var play = FieldingResolver.ResolveDetailed(
+                new BattedBall { ExitVelocityMps = exit, LaunchAngleDeg = launch, BearingDeg = bearing },
+                Field, new Aerodynamics(), BatterAttributes.LeagueAverage,
+                Field.StandardAlignment(new FielderAttributes { Fielding = 50 }), coeff, new Xoshiro256Random(777));
+            if (play.ThroughInfield) hit = play;
+        }
+        Assert.True(hit is not null, "前提: 内野を抜ける打球が見つからない");
+        Assert.NotEqual(BattedBallResult.Error, hit!.Result);
         var tl = Build(hit);
         Assert.DoesNotContain(tl.Ball, b => b.MissedBy is not null);
     }

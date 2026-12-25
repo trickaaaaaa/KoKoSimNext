@@ -463,7 +463,7 @@ public static class AbilitySweep
         {
             var unknown = only.Where(id => Conditions.All(c => c.Id != id)).ToList();
             if (unknown.Count > 0)
-                throw new ArgumentException(
+                throw new UsageException(
                     $"--only に知らない能力 Id: {string.Join(", ", unknown)}（使える Id: {string.Join(", ", Conditions.Select(c => c.Id))}）");
         }
         var opp = UniformTeam("相手校");
@@ -550,11 +550,11 @@ public static class AbilitySweep
         int GamesOf(string id) => gamesByAbility is not null && gamesByAbility.TryGetValue(id, out var g) ? g : games;
         var tooFew = ladderOnly.Where(id => GamesOf(id) < ladderGames).ToList();
         if (tooFew.Count > 0)
-            throw new ArgumentException($"段の逆転のある能力は {ladderGames} 試合以上（先頭を使い回す）: " + string.Join(", ", tooFew));
+            throw new UsageException($"段の逆転のある能力は {ladderGames} 試合以上（先頭を使い回す）: " + string.Join(", ", tooFew));
         if (ladderOnly.Any(id => !only.Contains(id)))
-            throw new ArgumentException("段の逆転の能力は能力感度の能力に含まれること: " + string.Join(", ", ladderOnly.Where(id => !only.Contains(id))));
+            throw new UsageException("段の逆転の能力は能力感度の能力に含まれること: " + string.Join(", ", ladderOnly.Where(id => !only.Contains(id))));
         var unknown = only.Where(id => Conditions.All(c => c.Id != id)).ToList();
-        if (unknown.Count > 0) throw new ArgumentException($"知らない能力 Id: {string.Join(", ", unknown)}");
+        if (unknown.Count > 0) throw new UsageException($"知らない能力 Id: {string.Join(", ", unknown)}");
 
         var opp = UniformTeam("相手校");
         var (baseline, ladderBaseline) = MeasureWithPrefix("baseline", "基準（全員50）", BaseLevel, UniformTeam("自校"), opp,
@@ -846,6 +846,7 @@ public static class AbilitySweep
         sb.AppendLine("# 能力感度の掃引（issue #840）");
         sb.AppendLine();
         sb.AppendLine(c, $"- シード: {r.Seed} / 1条件あたり {r.Games} 試合 / 得点の誤差はおよそ ±{3.2 / Math.Sqrt(r.Games):F2}（1σ）");
+        if (targets is null) sb.AppendLine("- **期待との照合なし**（balance-targets.yaml を読んでいない。「NG が無い」ではなく照合そのものが省かれている）");
         sb.AppendLine("- 全能力50の均一チーム同士（投手はストレート＋変化球2つ・ランク50）。采配Brainあり。能力を1つだけ変え、**片方のチームだけ**に当てる");
         sb.AppendLine("- 自軍得点＝攻撃側の効果 / 相手得点＝守備側の効果。変えたチームの先攻・後攻は試合ごとに入れ替え（後攻の9回裏省略を避ける）");
         sb.AppendLine("- 併殺・暴投は両軍計（どちらの側のものか記録に無い）");

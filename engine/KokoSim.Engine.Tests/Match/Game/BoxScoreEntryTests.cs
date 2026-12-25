@@ -145,7 +145,7 @@ public sealed class BoxScoreEntryTests
     }
 
     [Fact]
-    public void 同じ選手が2回位置を替えたら_3つ並ぶ_元の位置へ戻れば4つ目も足す()
+    public void 同じ選手が2回位置を替えたら_3つ並ぶ()
     {
         var s = new TeamState(MakeTeam());
         DefendOnePa(s);
@@ -232,9 +232,9 @@ public sealed class BoxScoreEntryTests
     }
 
     [Fact]
-    public void 位置の並びは試合結果の指紋に触れない_観測だけ()
+    public void 位置の並びは同じシードなら同じ_決定論()
     {
-        // 同じシードの試合を2回回しても並びを含めて同じ（乱数を使わない）。
+        // 同じシードの試合を2回回しても並びを含めて同じ（決定論。指紋に触れないことは determinism-baseline が見張る）。
         static GameResult Play()
         {
             var rng = new KokoSim.Engine.Core.Xoshiro256Random(7);

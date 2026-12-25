@@ -110,7 +110,7 @@ public sealed class HomeRunProfileTests
     [Fact]
     public void FromRealGames_CountsMatchLog_AndEveryOverTheFenceHomeRunHasClearance()
     {
-        var field = Stadium.MunicipalSmall01.ToFieldGeometry();   // フェンス2m・両翼91m＝本塁打が出やすい
+        var field = Stadium.MunicipalSmall01.ToFieldGeometry();   // フェンス3.0m・両翼92m＝本塁打が出やすい
         var p = HomeRunMeasurement.MeasureProfile(16, 1014UL, (i, g) =>
             (KokoSim.Engine.Nation.StrengthTeamFactory.Create(60, "A", g), KokoSim.Engine.Nation.StrengthTeamFactory.Create(60, "H", g), new GameContext { Field = field }));
 

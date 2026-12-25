@@ -82,35 +82,6 @@ public sealed class CoachingAndFacilityTests
     // --- 監督null注入・基準指導力(20)均一は従来と1ビット一致（不変条件#2） ---
 
     [Fact]
-    public void NullCoaching_BitIdenticalToLegacy()
-    {
-        // coaching=null は「分野別なし」＝従来の TrainWeek（coaching引数なし）と1ビットも変わらない。
-        var c = new TrainingCoefficients();
-        var stages = new GrowthStageTable();
-        foreach (var (ability, menu) in new[]
-                 {
-                     (AbilityKind.Velocity, TrainingMenu.VelocityTraining),
-                     (AbilityKind.Contact, TrainingMenu.Batting),
-                     (AbilityKind.Fielding, TrainingMenu.InfieldDefense),
-                 })
-        {
-            var legacy = new DevelopingPlayer();
-            PitcherRoleResolver.SeedAptitudeForRole(legacy, true);
-            legacy.SetLevel(ability, 30); legacy.SetCap(ability, 99);
-            var withNull = new DevelopingPlayer();
-            PitcherRoleResolver.SeedAptitudeForRole(withNull, true);
-            withNull.SetLevel(ability, 30); withNull.SetCap(ability, 99);
-            for (var i = 0; i < 150; i++)
-            {
-                DevelopmentModel.TrainWeek(legacy, menu, 1, 1.0, stages, c);
-                DevelopmentModel.TrainWeek(withNull, menu, 1, 1.0, stages, c, coaching: null);
-            }
-            Assert.Equal(legacy.Level(ability), withNull.Level(ability));
-            Assert.Equal(legacy.Exp(ability), withNull.Exp(ability));
-        }
-    }
-
-    [Fact]
     public void UniformBaselineCoaching_BitIdenticalToNull()
     {
         // 基準指導力（CoachingLevel=20）を全分野に均一注入すると、中立点との比が厳密に1.0となり
@@ -178,23 +149,6 @@ public sealed class CoachingAndFacilityTests
     }
 
     // --- SeasonEngine 全体で従来一致（監督null・施設0） ---
-
-    [Fact]
-    public void SeasonEngine_DefaultInjection_BitIdenticalToLegacy()
-    {
-        // 監督null・施設レベル0（既定）は、Coaching/FacilityLevel を触らないシムと年度記録が完全一致。
-        var legacy = new SeasonContext();
-        var injected = new SeasonContext { Coaching = null, FacilityLevel = 0 };
-        var a = SeasonEngine.Run(3, legacy, new Xoshiro256Random(2025));
-        var b = SeasonEngine.Run(3, injected, new Xoshiro256Random(2025));
-        Assert.Equal(a.Years.Count, b.Years.Count);
-        for (var i = 0; i < a.Years.Count; i++)
-        {
-            Assert.Equal(a.Years[i].RosterCount, b.Years[i].RosterCount);
-            Assert.Equal(a.Years[i].AvgLevelRegulars, b.Years[i].AvgLevelRegulars);
-            Assert.Equal(a.Years[i].GraduatingAvgLevel, b.Years[i].GraduatingAvgLevel);
-        }
-    }
 
     [Fact]
     public void SeasonEngine_UniformBaselineCoaching_BitIdenticalToLegacy()

@@ -169,4 +169,41 @@ public sealed class ManagerPostingHistoryTests
         Assert.Equal("二校目高校", history.SchoolNameAt(5, "今の高校"));
         Assert.Equal("今の高校", history.SchoolNameAt(6, "今の高校"));
     }
+
+    // issue #2929: 3月に転任して新しい学校でセンバツを戦う。夏・秋の行は旧校のまま、センバツの行だけ新しい学校。
+    [Fact]
+    public void SchoolNameAtSenbatsu_LeftBeforeSenbatsu_UsesNextSchool()
+    {
+        var history = new ManagerPostingHistory();
+        history.Close("前任高校", endedYearIndex: 3, new SchoolRecord(), leftBeforeSenbatsu: true);
+
+        Assert.Equal("今の高校", history.SchoolNameAtSenbatsu(3, "今の高校"));
+        Assert.Equal("前任高校", history.SchoolNameAt(3, "今の高校"));   // 同年度の夏・秋
+        Assert.Equal("前任高校", history.SchoolNameAtSenbatsu(2, "今の高校"));
+        Assert.Equal("今の高校", history.SchoolNameAtSenbatsu(4, "今の高校"));
+    }
+
+    [Fact]
+    public void SchoolNameAtSenbatsu_LeftAfterSenbatsu_StaysOldSchool()
+    {
+        var history = new ManagerPostingHistory();
+        history.Close("前任高校", endedYearIndex: 3, new SchoolRecord());
+        Assert.Equal("前任高校", history.SchoolNameAtSenbatsu(3, "今の高校"));
+    }
+
+    [Fact]
+    public void SchoolNameAtSenbatsu_TwoTransfersInARow_PicksTheSecondSchool()
+    {
+        var history = new ManagerPostingHistory();
+        history.Close("一校目", endedYearIndex: 3, new SchoolRecord(), leftBeforeSenbatsu: true);
+        history.Close("二校目", endedYearIndex: 5, new SchoolRecord());
+        Assert.Equal("二校目", history.SchoolNameAtSenbatsu(3, "今の高校"));
+    }
+
+    [Fact]
+    public void LeftBeforeSenbatsu_SurvivesSaveRoundTrip()
+    {
+        var arr = ManagerPostingSaves.ClosedToJson(new[] { new ManagerPosting { SchoolName = "A", StartYearIndex = 1, EndYearIndex = 2, LeftBeforeSenbatsu = true } });
+        Assert.True(ManagerPostingSaves.ClosedFromJson(arr)[0].LeftBeforeSenbatsu);
+    }
 }

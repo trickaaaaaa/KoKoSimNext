@@ -269,6 +269,37 @@ public sealed class InjuryAndEventsTests
         var fired = GrowthEventModel.Week(new[] { maxed }, rng, c);
         Assert.Contains(fired, n => n.Type == GrowthEventType.Plateau);
         Assert.True(maxed.BattingGrowth < before);
+        Assert.Equal(GrowthDomain.Batting, fired.First(n => n.Type == GrowthEventType.Plateau).Domain);
+    }
+
+    [Fact]
+    public void Plateau_NoticeCarriesDomainThatWasLowered_Defense()
+    {
+        var c = new GrowthEventCoefficients { PlateauWeeklyProb = 1.0, AwakeningWeeklyProb = 0, BreakthroughWeeklyProb = 0, SlumpWeeklyProb = 0, YipsWeeklyProb = 0 };
+        var p = Guy();
+        foreach (var k in AbilityKinds.All) { p.SetLevel(k, 30); p.SetCap(k, 70); }
+        foreach (var k in new[] { AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ThrowAccuracy }) { p.SetLevel(k, 69); p.SetCap(k, 70); }
+        var before = p.DefenseGrowth;
+        var fired = GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(3), c);
+        var n = fired.Single(x => x.Type == GrowthEventType.Plateau);
+        Assert.Equal(GrowthDomain.Defense, n.Domain);
+        Assert.True(p.DefenseGrowth < before);
+    }
+
+    [Fact]
+    public void Plateau_NoticeCarriesDomainThatWasLowered_Pitching()
+    {
+        var c = new GrowthEventCoefficients { PlateauWeeklyProb = 1.0, AwakeningWeeklyProb = 0, BreakthroughWeeklyProb = 0, SlumpWeeklyProb = 0, YipsWeeklyProb = 0 };
+        var p = Guy();
+        PitcherRoleResolver.SeedAptitudeForRole(p, true);
+        foreach (var k in AbilityKinds.All) { p.SetLevel(k, 30); p.SetCap(k, 70); }
+        foreach (var k in AbilityKinds.Pitching) { p.SetLevel(k, 69); p.SetCap(k, 70); }
+        Assert.True(PitcherRoleResolver.LeansPitcher(p));
+        var before = p.PitchingGrowth;
+        var fired = GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(3), c);
+        var n = fired.Single(x => x.Type == GrowthEventType.Plateau);
+        Assert.Equal(GrowthDomain.Pitching, n.Domain);
+        Assert.True(p.PitchingGrowth < before);
     }
 
     [Fact]
@@ -463,10 +494,10 @@ public sealed class InjuryAndEventsTests
         }
     }
 
-    // ===== Season 統合: 10年回して怪我が発生・回復し、破綻しない =====
+    // ===== Season 統合: 怪我の発生率を上げて10年回してもロスターが破綻しない（発生・回復そのものは上の個別テストが見る） =====
 
     [Fact]
-    public void Season_TenYears_InjuriesOccurAndHeal_NoCorruption()
+    public void Season_TenYears_WithRaisedInjuryRate_RosterStaysInNormalBand()
     {
         var ctx = new SeasonContext
         {

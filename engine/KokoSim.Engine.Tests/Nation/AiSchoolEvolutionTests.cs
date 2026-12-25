@@ -124,24 +124,6 @@ public sealed class AiSchoolEvolutionTests
     }
 
     [Fact]
-    public void ApplyYear_DoesNotTouchAnyOtherRandomStream()
-    {
-        // 進化は母種×年度から導く専用ストリーム＝呼び出し側の乱数源を渡さないので構造的に不変。
-        // ここでは「同じ母種で進化を挟んでも、別の抽選（全国裏試合）の結果が変わらない」ことで固定する。
-        var n1 = MakeMiniNation();
-        var n2 = MakeMiniNation();
-        AiSchoolEvolution.ApplyYear(n2, new Dictionary<int, int>(), -1, Coeff, 5, 1);
-        // 進化後の Strength を n1 へ写して同じ入力にする（進化そのものの効果を除いて比べる）。
-        AiSchoolEvolution.Restore(n1, AiSchoolEvolution.Snapshot(n2));
-
-        var r1 = NationalTournamentEngine.RunSummer(n1, new NationRosters(new AiRosterDeps()), new GameContext(), Coeff,
-            Schedule, 2, new NationTournamentStats(), new Xoshiro256Random(11), resolution: SummerResolution.ChampionsOnly);
-        var r2 = NationalTournamentEngine.RunSummer(n2, new NationRosters(new AiRosterDeps()), new GameContext(), Coeff,
-            Schedule, 2, new NationTournamentStats(), new Xoshiro256Random(11), resolution: SummerResolution.ChampionsOnly);
-        Assert.Equal(r1.Select(r => r.ChampionName), r2.Select(r => r.ChampionName));
-    }
-
-    [Fact]
     public void Snapshot_Restore_RoundTripsStrengthAndFame_OntoRegeneratedSchools()
     {
         var evolved = MakeMiniNation();

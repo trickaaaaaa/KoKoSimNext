@@ -20,13 +20,9 @@ stages:
       advance: 2              # 各ブロックの1位・2位が県大会へ（1地区約14校・7地区で約98校＋夏代表の推薦。監督決定 2026-11-03）
   - name: 県大会
     type: knockout
-# 使用球場（設計書13-stadiums §2-2）: 準決勝・決勝=保土ケ谷球場（秋の会場・設計書13 §6.4）、序盤=市営級プールから抽選
 spring:                       # 春季地区予選（issue #1819・オーナー判断 2026-12-13）。地区は秋と同じ割り方
   exempt_autumn_top: 0          # 前年秋の県大会の上位何校が予選免除で春季県大会から出るか
   # 春も地区のブロックのリーグ戦（秋と同じ形・2026年）。前年秋の上位の予選免除なし
-stadiums:
-  final: kanagawa_autumn_final
-  early: [municipal_small_01, municipal_small_02]
 notes:
   - 春も秋も地区予選は地区のブロックのリーグ戦（春は2026年〜・issue #1819）。春は前年秋の上位の予選免除なし
   - seed_exemptionの推薦校は県大会から登場

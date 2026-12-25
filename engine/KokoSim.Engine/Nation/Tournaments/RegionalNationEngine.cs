@@ -96,10 +96,9 @@ public static class RegionalNationEngine
                 if (entrants.Count == 0) { placement = Array.Empty<int>(); }
                 else
                 {
-                    // カード記録は球場割当なし（StadiumPlan.None）で回す＝本編の乱数列には触れない
-                    // （TournamentRecorder の球場抽選は専用 Fork のみで消費し、対戦解決の rng は進めない）。
+                    // カード記録は乱数を引かない＝本編の乱数列には触れない。
                     // センバツの「選手一人一人の地区大会成績」再シム（QualifierStatsSim）の入力になる。
-                    var recorder = new TournamentRecorder(StadiumPlan.None, regionRng.Fork(TournamentForkKeys.RegionalRecorder));
+                    var recorder = new TournamentRecorder();
                     var draw = RegionalDrawPlan.FromPlacements(fmt.Draw, placements, fmt.HostFor(calendarYear));   // issue #2332
                     var knock = Knockout.Run(entrants, coeff, regionRng, thirdPlaceMatch: true, recorder: recorder, regionalDraw: draw);
                     placement = knock.Placement.Select(s => s.Id).ToList();

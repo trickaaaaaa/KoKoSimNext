@@ -279,10 +279,10 @@ namespace KokoSim.Unity.Shell
                 var fresh = new KokoSim.Unity.Lineup.LineupSettingState();
                 if (fresh.CanConfirm) lineup = fresh.ToLineupSpec();
             }
-            // 未設定＝スタメン画面を通らなかった場合は能力順の自動編成（従来同等の編成）。
+            // 未設定＝スタメン画面を通らなかった場合は登録メンバー（背番号1〜20）だけの自動編成（issue #2960・確定前後で結束が変わらない）。
             var team = lineup != null
                 ? RosterTeamBuilder.BuildFromLineup(lineup)
-                : RosterTeamBuilder.Build(RosterService.Active, name);
+                : RosterTeamBuilder.BuildRegistered(RosterService.Active, name);
             // 伝令の効き目は監督の采配能力で変わる（設計書09 §3・issue #714）。チームの勢い（issue #863）は
             // 自校だけが持つ（相手校・AI校は Team.MomentumLevel の既定0のまま＝ここでは触らない）。
             team = team with
@@ -338,7 +338,7 @@ namespace KokoSim.Unity.Shell
         {
             var spent = PlayersAtWeeklyPitchLimit();
             if (spent.Count == 0) return false;
-            var team = lineup != null ? RosterTeamBuilder.BuildFromLineup(lineup) : RosterTeamBuilder.Build(RosterService.Active, name);
+            var team = lineup != null ? RosterTeamBuilder.BuildFromLineup(lineup) : RosterTeamBuilder.BuildRegistered(RosterService.Active, name);
             var starter = team.StartingPitcher ?? team.BattingOrder[team.PitcherSlot];
             return starter.SourceId is int id && spent.Contains(id);
         }

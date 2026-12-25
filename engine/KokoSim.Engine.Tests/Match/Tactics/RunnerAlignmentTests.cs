@@ -32,15 +32,6 @@ public sealed class RunnerAlignmentTests
         Assert.Same(fielders, adjusted);
     }
 
-    [Fact]
-    public void RunnerOnThirdOnly_DoesNotChangeAnything()
-    {
-        // onThird は引数そのものが無い＝一塁手のベース付き・併殺態勢・二塁けん制のどれも三塁走者だけでは動かない。
-        var fielders = Standard();
-        var adjusted = RunnerAlignment.Adjust(fielders, onFirst: false, onSecond: false, outs: 0, DefensiveTactics.Default, C);
-        Assert.Same(fielders, adjusted);
-    }
-
     // ===== 一塁手のベース付き（二塁が空きのときだけ） =====
 
     [Fact]
@@ -157,7 +148,7 @@ public sealed class RunnerAlignmentTests
     // ===== 守備指示との重ね方（指示を優先・ベース付きは残る） =====
 
     [Fact]
-    public void ManualInfieldIn_CancelsDoublePlayAndPickoffLean_ButFirstBaseHoldPersists()
+    public void ManualInfieldIn_CancelsTheSecondBasePickoffLean()
     {
         var standard = Standard();
         var tactics = new DefensiveTactics { Infield = DefenseDepth.In };

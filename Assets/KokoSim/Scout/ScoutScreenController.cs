@@ -32,11 +32,6 @@ namespace KokoSim.Unity.Scout
             var advance = _root.Q<Button>("advance");
             if (advance != null) advance.clicked += () => WeekAdvance.FromSideScreen(() => { _status = ""; Render(); });
 
-            var toManagement = _root.Q<Button>("sc-to-management");
-            // 画面切替はイベント配信中に同期実行しない（配信中パネルの SetActive でイベント木が壊れる）。
-            if (toManagement != null)
-                toManagement.clicked += () => ScreenRouter.Instance?.ShowDeferred("ManagementScreen");
-
             var visit = _root.Q<Button>("sc-visit");
             if (visit != null) visit.clicked += Visit;
 

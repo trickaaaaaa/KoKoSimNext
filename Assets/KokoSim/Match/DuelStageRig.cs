@@ -249,7 +249,7 @@ namespace KokoSim.Unity.Match
         // 腰だけ抑えると足が残って上体がのけぞる（実測: 50%で頭が約11cm逆へ）
         public float HipHold;
 
-        private const int CurrentVersion = 27;
+        private const int CurrentVersion = 28;
 
         public static DuelCalibration Default => new DuelCalibration
         {
@@ -269,7 +269,10 @@ namespace KokoSim.Unity.Match
             // 実測（接触1.17）: -0.71→0.382m / **-0.96→0.631m** / -1.16→0.826m（design-18 §4.5-⑪）
             // v27: 踏み出しを半分まっすぐへ寄せた（StrideSquare）ぶん、接触の体が本塁から離れるので 6cm 寄せた
             // （芯→打点の実測: 寄せる前 24.5cm → 18.9cm＝踏み出しを直す前の 17.7cm とほぼ同じ。§4.5-㉗）
-            BatterX = -0.90f, BatterZ = 0.06f,
+            // v28（#2652）: スイング中の根の横ずれ補正（RebaseXWhileSwinging）が実際に働くようになり、接触の体が約0.15m
+            // 本塁から離れた。実プレーと同じ手順で測った芯→打点（BatContactExact の「実プレー」行・接触1.17）:
+            // 補正が一度も働いていなかった旧＝4.5cm／補正だけ働かせると13.3cm／**15cm 寄せて 0.3cm**（10cm→4.1cm・20cm→4.7cm）
+            BatterX = -0.75f, BatterZ = 0.06f,
             CatcherX = -0.02f, CatcherZ = -1.0f,
             UmpireX = 0.18f, UmpireZ = -1.88f,   // #291のスロット位置から微調整
             CapOffset = Vector3.zero,
@@ -641,6 +644,11 @@ namespace KokoSim.Unity.Match
                 // 立ち位置は新項目ではないが、踏み出しを寄せた量と組で解いた値＝残すと芯が球から約6cm遠いまま
                 c.BatterX = d.BatterX;
             }
+            if (c.Version < 28)   // v28: スイング中の横ずれ補正が働くようになった（#2652）
+            {
+                // 立ち位置は補正が働く前提で解き直した値＝調整済みJSONの値を残すと、接触の芯が球から約13cm遠いまま
+                c.BatterX = d.BatterX;
+            }
             c.Version = CurrentVersion;
             return c;
         }
@@ -654,9 +662,8 @@ namespace KokoSim.Unity.Match
     /// HideAndDontSave でシーンを汚さない。
     ///
     /// 素体FBXとモーション（Assets/Animo＝再配布NG・gitignore）はエディタ実行時のみ AssetDatabase から
-    /// 引く。ビルドへの同梱方法は本実装時に決める（この段階では Available=false で何もしない）。
-    /// 表示内容は当面のループ芝居（投手=投球ループ／打者・捕手・審判=待機）。エンジンのpitch進行との
-    /// 同期は §7-2 アンカー同期の実装時に接続する。
+    /// 引く。ビルドへは DuelAssetCatalog で同梱する（素体・モーションが無い環境では Available=false で何もしない）。
+    /// 表示内容はエンジンの pitch 進行に1球ごとに同期する（§7-2 アンカー同期）。
     /// </summary>
     // 守備・走塁の3D化（打球処理の3D一本化）で足す分は DuelStageRig.Field.cs に置く。
     // 型を切り出さず partial にするのは、nested な Actor も _root 等の private も
@@ -1350,7 +1357,7 @@ namespace KokoSim.Unity.Match
             var cal0 = DuelCalibration.Upgrade(CalibrationOverride ?? DuelCalibration.Default);
 
             // yawはクリップごとの素の向き実測（DuelMotionSpike.RunFacingProbe）から:
-            // 投手クリップ（自作Rokoko）は素で+Z向き＝PitcherYaw、脇3クリップ（購入AA）も素で+Z向き
+            // 投手クリップ（購入クリップ。設計書18 §7-2 の PitcherYaw=270 の項）は素で+Z向き＝PitcherYaw、脇3クリップ（購入AA）も素で+Z向き
             // 投手・打者・捕手は購入素体（無い環境ではU2素体へ自動フォールバック）。球審だけはU2素体のまま。
             var vendor = LoadVendorBody();
             bool useVendor = vendor != null;
@@ -1437,7 +1444,7 @@ namespace KokoSim.Unity.Match
             _camera.farClipPlane = 200f;
             _camera.targetTexture = Target;
 
-            // ポスタライズ常設（監督選定 2026-07-28: 6段・輪郭なし）。カメラは中間RTへ描き、
+            // ポスタライズ（既定は素通し＝DuelTuning.PosterizeLevels=1。2段以上にしたときだけ効く。当初の監督選定 2026-07-28: 6段・輪郭なし）。カメラは中間RTへ描き、
             // カメラ描画完了フックで Pass0 を当てて Target へ落とす。シェーダ欠落時は従来どおり素通し
             var postShader = Shader.Find("KokoSim/DuelStagePixelPost");
             if (postShader != null)
@@ -1533,11 +1540,6 @@ namespace KokoSim.Unity.Match
         public static DuelCalibration? CalibrationOverride;
 
         /// <summary>
-        /// 絵作りパラメータを反映する（生成時と、キャリブレーションツールのスライダ操作から毎回）。
-        /// カメラ位置は「注視点(0, AimY, AimZ)から俯角・横角の方向へ後退」の逆算で、
-        /// 既定値なら従来のハードコード定数（-dz*0.0668 / +dz*0.0782）と同じ位置になる。
-        /// </summary>
-        /// <summary>
         /// 被り角は**殻の中心**を軸に回す。枠の原点（頭ボーン＝首の付け根）で回すと
         /// 角度を1度いじるたびにヘルメットが弧を描いて位置まで動き、
         /// 「位置は決まったので向きだけ直す」ができない。中心を保つぶんを位置で打ち消す
@@ -1549,6 +1551,11 @@ namespace KokoSim.Unity.Match
             mount.localPosition = cal.HelmetOffset + HelmetPivot - helmetRot * HelmetPivot;
         }
 
+        /// <summary>
+        /// 絵作りパラメータを反映する（生成時と、キャリブレーションツールのスライダ操作から毎回）。
+        /// カメラ位置は「注視点(0, AimY, AimZ)から俯角・横角の方向へ後退」の逆算で、
+        /// 既定値なら従来のハードコード定数（-dz*0.0668 / +dz*0.0782）と同じ位置になる。
+        /// </summary>
         public void ApplyCalibration(DuelCalibration cal)
         {
             if (_camera == null) return;
@@ -1638,18 +1645,6 @@ namespace KokoSim.Unity.Match
         public bool BatterBuntingForCapture => _batterBunting && _batter != null && _batter.IdleClip == _buntLoopClip;
 
         /// <summary>
-        /// 打者をバント構えへ切り替える/戻す（issue #490）。この球にバント/セーフティバント/スクイズの
-        /// 指示が出ているかを、リリース直前に毎球渡す（<see cref="ApplyBatterIdleClip"/> と同じ「待機中で
-        /// なければ FinishOneShot の復帰時に効く」流儀＝振っている最中に構えが割り込んで壊れない）。
-        /// バント構えクリップが無い環境（購入パック未取得）では常に無視して通常の打撃構えのまま。
-        /// </summary>
-        /// <summary>
-        /// 次に投げる球にバント/セーフティバント/スクイズの指示が出ているかを、**投球の描画に入る前**に渡す
-        /// （issue #490 実機確認 2026-08-06）。構えへの移行 <see cref="BatterIdleToBuntClipName"/> は 1.10秒
-        /// かかる一方、リリースから着弾までは 0.45秒しかない＝<see cref="OnPitchReleased"/> で切り替えると
-        /// **構えに入り切る前に球が来る**（実測: バント指示の球で打者が通常の構えのままフルスイングしていた）。
-        /// </summary>
-        /// <summary>
         /// スクショ用: 打者がいま出しているクリップ（名前・クリップ内時刻・待機クリップ・フェード残り・
         /// バント構えの状態）。「構えが変わらない」ときに、切り替えが届いていないのか届いた上で
         /// 別のものに上書きされているのかは**絵では区別できない**ので実測で採る（design-18 §3.3 と同型）。
@@ -1661,6 +1656,12 @@ namespace KokoSim.Unity.Match
                  + (_batter.IdleClip == null ? "null" : _batter.IdleClip.name) + "\t"
                  + _batter.FadeRemaining.ToString("F2") + "\t" + _batterBunting;
 
+        /// <summary>
+        /// 次に投げる球にバント/セーフティバント/スクイズの指示が出ているかを、**投球の描画に入る前**に渡す
+        /// （issue #490 実機確認 2026-08-06）。構えへの移行 <see cref="BatterIdleToBuntClipName"/> は 1.10秒
+        /// かかる一方、リリースから着弾までは 0.45秒しかない＝<see cref="OnPitchReleased"/> で切り替えると
+        /// **構えに入り切る前に球が来る**（実測: バント指示の球で打者が通常の構えのままフルスイングしていた）。
+        /// </summary>
         /// <param name="leadSeconds">
         /// この呼び出しから球が来るまでの猶予[秒]。移行クリップ（1.10秒）を通せるだけの猶予がある
         /// ときだけ「構えに入る芝居」を見せ、足りなければ**構えそのものへ直接入る**。
@@ -1733,6 +1734,12 @@ namespace KokoSim.Unity.Match
             RefixPoseAtFadeStart(_batter);
         }
 
+        /// <summary>
+        /// 打者をバント構えへ切り替える/戻す（issue #490）。この球にバント/セーフティバント/スクイズの
+        /// 指示が出ているかを、リリース直前に毎球渡す（<see cref="ApplyBatterIdleClip"/> と同じ「待機中で
+        /// なければ FinishOneShot の復帰時に効く」流儀＝振っている最中に構えが割り込んで壊れない）。
+        /// バント構えクリップが無い環境（購入パック未取得）では常に無視して通常の打撃構えのまま。
+        /// </summary>
         private void SetBatterBunting(bool bunting, float leadSeconds = 0f)
         {
             if (_batter == null) return;
@@ -1760,15 +1767,6 @@ namespace KokoSim.Unity.Match
             RefixPoseAtFadeStart(_batter);
         }
 
-        /// <summary>
-        /// 打者クリップの「立ち向きの家系」を判定し、対応する較正yawを返す（issue #514）。
-        /// 家系は4つ: 自作Rokoko構え(own idle・<see cref="_cal"/>.IdleYawDeg) / バント構え・結果
-        /// （Bunt_Loop・Bunt_Hitting・Bunt_Miss＝<see cref="_cal"/>.BuntYawDeg。squaring＝投手正対なので
-        /// 他の家系と別枠） / バントへの移行（Idle_To_Bunt＝<see cref="_cal"/>.BuntTransitionYawDeg。
-        /// クリップ自身が回り込む芝居を持つため、ハードカットで直結するBunt_Loopに合わせた専用値が要る。
-        /// 理由は<see cref="DuelCalibration.BuntTransitionYawDeg"/>のコメント参照） / それ以外＝
-        /// 購入AA打撃系の既定（<see cref="_cal"/>.BatterYawDeg）。
-        /// </summary>
         /// <summary>
         /// バットを真横へ寝かせる重み（issue #938）。バントの待機・当てる・空振りは1、構えへの移行は進みに応じて0→1。
         /// クロスフェード中は退場側の重みから入場側の重みへ補間する（通常構え⇔バント構えの切り替えで飛ばないため）。
@@ -1832,6 +1830,15 @@ namespace KokoSim.Unity.Match
         /// <summary>バントで握り線をバット軸に使い始める両手の間隔[m]（この2倍で握り線そのもの）。</summary>
         private const float BuntHandsMinApartM = 0.12f;
 
+        /// <summary>
+        /// 打者クリップの「立ち向きの家系」を判定し、対応する較正yawを返す（issue #514）。
+        /// 家系は4つ: 自作Rokoko構え(own idle・<see cref="_cal"/>.IdleYawDeg) / バント構え・結果
+        /// （Bunt_Loop・Bunt_Hitting・Bunt_Miss＝<see cref="_cal"/>.BuntYawDeg。squaring＝投手正対なので
+        /// 他の家系と別枠） / バントへの移行（Idle_To_Bunt＝<see cref="_cal"/>.BuntTransitionYawDeg。
+        /// クリップ自身が回り込む芝居を持つため、ハードカットで直結するBunt_Loopに合わせた専用値が要る。
+        /// 理由は<see cref="DuelCalibration.BuntTransitionYawDeg"/>のコメント参照） / それ以外＝
+        /// 購入AA打撃系の既定（<see cref="_cal"/>.BatterYawDeg）。
+        /// </summary>
         private float YawForBatterClip(AnimationClip clip)
         {
             // Mixamo素材（gitignore）が無い環境では _swingMissClip が _batterOwnIdle と同一クリップへ
@@ -1973,7 +1980,17 @@ namespace KokoSim.Unity.Match
 
         /// <summary>撮影の見比べで旧の絵へ戻すときだけ、v27 で寄せた立ち位置を元へ戻す量（ふだんは0）。</summary>
         private static float BatterStandShiftForCapture
-            => BatterTopOpenOff ? -DuelBatterTopOpen.StandCloserM : 0f;
+            => (BatterTopOpenOff ? -DuelBatterTopOpen.StandCloserM : 0f) + (SwingRebaseXOff ? SwingRebaseStandShiftM : 0f);
+
+        /// <summary>v28（#2652）で立ち位置を本塁側へ寄せた量[m]。撮影の「旧」（補正を止める）で元の立ち位置へ戻すのに使う。</summary>
+        private const float SwingRebaseStandShiftM = -0.15f;
+
+        /// <summary>撮影の見比べ用（#2652）。Editor だけ。ビルドでは常に false＝補正が働く。</summary>
+#if UNITY_EDITOR
+        private static bool SwingRebaseXOff => DuelTuning.SwingRebaseXOffForCapture;
+#else
+        private static bool SwingRebaseXOff => false;
+#endif
 
         /// <summary>撮影の見比べ用の切り替え（Editor だけ。ビルドでは常に false）。</summary>
 #if UNITY_EDITOR
@@ -4909,7 +4926,6 @@ namespace KokoSim.Unity.Match
 
         private int _rtW = BaseWidth, _rtH = BaseHeight;
 
-        /// <summary>水平視野角を基準構図（垂直2.9°@16:9）で固定し、現RT縦横比から垂直FOVを逆算する。</summary>
         /// <summary>
         /// 【プレビュー用】投手と打者を並べて直立で立たせる（チーム設定画面の配色確認）。
         ///
@@ -5034,6 +5050,7 @@ namespace KokoSim.Unity.Match
         private float _previewFrameH;
         private float _previewDist;
 
+        /// <summary>水平視野角を基準構図（垂直2.9°@16:9）で固定し、現RT縦横比から垂直FOVを逆算する。</summary>
         private void ApplyFov()
         {
             float aspect = Target.width / (float)Target.height;
@@ -5394,10 +5411,6 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// クリップの頭出し（アンカー同期用）。ルートモーションはデルタ蓄積なので、
-        /// スポーン姿勢へ戻してから0→目標時刻を60fps刻みで前進させる（スパイクのSample()と同じ方式）。
-        /// </summary>
-        /// <summary>
         /// 【撮影ハーネス・プローブ用】打者の (クリップ内時刻[秒], 再生速度[倍])。
         /// 速度を入れると「絵が違う」だけでは頭出しのずれか速度そのものかを切り分けられないので、
         /// 目測でなくこの実測窓で判定する。
@@ -5413,6 +5426,10 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public bool BatterHolding => _batter != null && _batter.HoldRemaining > 0f;
 
+        /// <summary>
+        /// クリップの頭出し（アンカー同期用）。ルートモーションはデルタ蓄積なので、
+        /// スポーン姿勢へ戻してから0→目標時刻を60fps刻みで前進させる（スパイクのSample()と同じ方式）。
+        /// </summary>
         private static void SeekActor(Actor a, float clipTime)
         {
             if (a == null) return;
@@ -5427,25 +5444,6 @@ namespace KokoSim.Unity.Match
             a.PoseAdvanced = true;   // 頭出しもポーズを書き直す＝補正を当て直す回
         }
 
-        /// <summary>
-        /// 現在のポーズを退場させながら clipTime へ繋ぐ（セット姿勢→投球の切り口用）。
-        ///
-        /// クリップ内部の緩急は触らない＝頭出し位置と短いクロスフェードだけで合わせる（design-18 §4.5の掟）。
-        ///
-        /// **フェード中は applyRootMotion を切る**。退場側は Pause してあるが、それで
-        /// 「ルートモーション寄与ゼロ」にはならない——ミキサーが transform へ流すのは
-        /// 両入力の**ルート姿勢を重みで混ぜた結果の差分**なので、重みが動いている間は
-        /// 退場側（フォロースルーのルート姿勢）へ引っぱられて巨大なデルタが注入される。
-        /// 実測（2026-07-30 DuelRootMotionProbe・切り口1.75s→3.0sを12fpsで再生）:
-        ///   フェード無し    dPos=(-0.31,-0.58) dYaw=-107.4°
-        ///   フェード有り    dPos=( 0.06,-0.02) dYaw=+124.0°  ← 231°ずれ・1コマ目だけで98°振れる
-        ///   フェード有り＋凍結 dPos=(-0.32,-0.57) dYaw=-108.8°
-        /// 凍結すると 0.25秒ぶんの前進（実測0.016m・1.4°）を捨てるが、切り口1.75〜2.0sは
-        /// 踏み込み前でほとんど動かないので実害は無い。縦は `GroundFix` が毎コマ直す。
-        ///
-        /// 手順の順序が重要: 退場させたい時刻を控える → 先に Seek（SeekActor は CancelFade を通るので、
-        /// 退場側を先に繋ぐと捨てられてしまう） → Seek 後に退場ポーズを作って重みを in0=1 へ倒す。
-        /// </summary>
         /// <summary>
         /// **別クリップへ**差し替えながら現在の姿勢を退場させる（構え→スイングの切り口）。
         /// <see cref="CrossfadeActorTo"/> は同じクリップ内の飛びを繋ぐもので、クリップ自体が変わる
@@ -5498,6 +5496,25 @@ namespace KokoSim.Unity.Match
             a.FadeFrom.Play();
         }
 
+        /// <summary>
+        /// 現在のポーズを退場させながら clipTime へ繋ぐ（セット姿勢→投球の切り口用）。
+        ///
+        /// クリップ内部の緩急は触らない＝頭出し位置と短いクロスフェードだけで合わせる（design-18 §4.5の掟）。
+        ///
+        /// **フェード中は applyRootMotion を切る**。退場側は Pause してあるが、それで
+        /// 「ルートモーション寄与ゼロ」にはならない——ミキサーが transform へ流すのは
+        /// 両入力の**ルート姿勢を重みで混ぜた結果の差分**なので、重みが動いている間は
+        /// 退場側（フォロースルーのルート姿勢）へ引っぱられて巨大なデルタが注入される。
+        /// 実測（2026-07-30 DuelRootMotionProbe・切り口1.75s→3.0sを12fpsで再生）:
+        ///   フェード無し    dPos=(-0.31,-0.58) dYaw=-107.4°
+        ///   フェード有り    dPos=( 0.06,-0.02) dYaw=+124.0°  ← 231°ずれ・1コマ目だけで98°振れる
+        ///   フェード有り＋凍結 dPos=(-0.32,-0.57) dYaw=-108.8°
+        /// 凍結すると 0.25秒ぶんの前進（実測0.016m・1.4°）を捨てるが、切り口1.75〜2.0sは
+        /// 踏み込み前でほとんど動かないので実害は無い。縦は `GroundFix` が毎コマ直す。
+        ///
+        /// 手順の順序が重要: 退場させたい時刻を控える → 先に Seek（SeekActor は CancelFade を通るので、
+        /// 退場側を先に繋ぐと捨てられてしまう） → Seek 後に退場ポーズを作って重みを in0=1 へ倒す。
+        /// </summary>
         /// <param name="blendTurn">頭出しに含まれる体の回転（ルートモーション）も、フェードの間に少しずつ回す（issue #2589）。
         /// 付けないと、姿勢は繋がっても体の向きだけが始まりの1コマで一度に変わる（セット→振りかぶりの切り口で25°）。
         /// 終わりの向きは付けないときと同じ＝その後の投球・リリースの位置は変わらない。</param>
@@ -5710,8 +5727,13 @@ namespace KokoSim.Unity.Match
             // スイング区間（EndAt!=IdleEndAt）も同じクリップに横のルートモーションが乗っており、
             // 頭出し直後（RebaseActorXZ）で一度戻すだけでは以降が素通しでスイングと同時に右へ
             // ステップして見える（issue #446）。z（投手方向の踏み込み）は残したいので、こちらは
-            // x だけ毎コマ基準へ戻す（z は触らない）
-            else if (a.RebaseXWhileSwinging && a.Clip == a.IdleClip && a.EndAt != a.IdleEndAt)
+            // x だけ毎コマ基準へ戻す（z は触らない）。
+            // このフラグは打者だけが持つ（SpawnActor 側。打者が再生するのはスイング・バント・見逃しの足上げ＝打撃系の一発物だけ）ので、
+            // 「待機以外」は打撃系に限られる。守備・走者の走りは触らない。
+            // 条件は「待機以外を再生中」（issue #2652）。以前は「待機と同じクリップで振っている」としていたが、
+            // ApplyCalibration が待機を自作構えクリップへ差し替えるので、スイング・バントは必ず別クリップになり
+            // 一度も働いていなかった
+            else if (a.RebaseXWhileSwinging && !SwingRebaseXOff && (a.Clip != a.IdleClip || a.EndAt != a.IdleEndAt))
             {
                 var lp = a.Go.transform.localPosition;
                 lp.x = a.BasePos.x;
@@ -5916,7 +5938,7 @@ namespace KokoSim.Unity.Match
         //   仰角35°… 振り切りで実測線がカメラ軸を向き、棒が点に潰れて消える絵への対処
         // いずれも**両手が開いていた頃の補正**で、握りを直した今は実測線をそのまま使える（BatAxisFromGrip）
         // 走り出しからバットを放った扱いで非表示。**2026-07-31 以降は発火しない**＝全スイングを
-        // SwingFinishSec(1.63) で打ち切るようにしたので、打者が走り出す所まで再生されなくなった。
+        // SwingFinishSec(1.433) で打ち切るようにしたので、打者が走り出す所まで再生されなくなった。
         // 走り出しを見せる作りに戻すときのために残してある（design-18 §4.5-⑭）
         private const float BatDropTime = BatterRunStart;
         private bool _batOneHand;       // いま片手追従中か（診断用）
@@ -6233,7 +6255,7 @@ namespace KokoSim.Unity.Match
 
             // インプレーの走り出し以降はバットを放った扱い（実物はトスするが小道具は消すのが最も自然）。
             // 放すのは「クリップを走り出しの先まで流す＝実際に走る」インプレー（EndAt=0）だけ。
-            // 空振り・ファールは EndAt=BatterRunStart で打ち切る＝Timeが3.25に達した停止ポーズでも
+            // 空振り・ファールは SwingFinishSec で打ち切る＝Timeが3.25に達した停止ポーズでも
             // 打者は走らないので持ったまま（旧実装は空振りの振り切りホールドでバットが消えていた）
             if (_batter.Time >= BatDropTime && _batter.EndAt <= 0f)
             {
@@ -6347,8 +6369,6 @@ namespace KokoSim.Unity.Match
                     else { _buntHeldAxis = handAxis; _buntHeldValid = true; }
                     axis = Vector3.Slerp(axis, handAxis, buntFlat).normalized;
                 }
-                else if (buntFlat > 0.001f)
-                    axis = Vector3.Slerp(axis, BuntFlatAxis(), buntFlat).normalized;
                 // 構えのバットを立てる（焼いた向きを足上げ〜トップも運ぶので、ここで立てればトップも立つ。§4.5-㉗）
                 if (!BatterTopOpenOff && buntFlat <= 0.001f)
                     axis = DuelBatterTopOpen.RaiseBat(axis, _cal.TopBatMinElevDeg);
@@ -7475,12 +7495,15 @@ namespace KokoSim.Unity.Match
             bool savedOff = DuelTuning.BatterTopOpenOffForCapture;
             float standX = _batter.BasePos.x;
             var sb = new System.Text.StringBuilder("anchor=" + anchor.ToString("F2"));
-            void Measure(string name, System.Action setup)
+            // post＝頭出しの後に足す処理。実プレーはスイング中に根の x を基準へ戻す（#2652）ので、
+            // 頭出しの積分が乗せた x のドリフトを外して、基準＋off へ置いて測る
+            void Measure(string name, System.Action setup, System.Action post = null, System.Action<float> seeker = null)
             {
                 setup();
                 _hipRefValid = false; _rearRefValid = false;
-                SeekBatter(HipRefSeekSec);
-                SeekBatter(anchor);
+                if (seeker != null) { seeker(HipRefSeekSec); seeker(anchor); }
+                else { SeekBatter(HipRefSeekSec); SeekBatter(anchor); }
+                if (post != null) { post(); FixBatterPose(); AlignBat(); }
                 var tr = _root.transform;
                 var axis = (_bat.transform.rotation * Vector3.up).normalized;
                 float half = Mathf.Max(0.1f, _cal.BatLengthM) * 0.5f;
@@ -7514,6 +7537,18 @@ namespace KokoSim.Unity.Match
                 Measure("立ち位置を旧へ", () => { Reset(); SetActorXZ(_batter, standX - (savedOff ? 0f : DuelBatterTopOpen.StandCloserM), _batter.BasePos.z); });
                 Measure("踏み出し・腰なし", () => { Reset(); _cal.StrideSquare = 0f; _cal.HipHold = 0f; });
                 Measure("補正なし・立ち位置は現状", () => { Reset(); _cal.TopOpenDeg = 0f; _cal.StrideSquare = 0f; _cal.HipHold = 0f; _cal.TopBatMinElevDeg = 0f; });
+                // 実プレー（#2652）: 頭出しの積分でなく、実プレーと同じ手順（構え直後の水平ドリフトを PlayRebaseSec で基準へ戻し、
+                // その後は x だけ毎コマ戻す＝StepActor）で接触まで進めて測る。stand＝立ち位置を本塁側（+x）へ寄せる量
+                foreach (bool rebaseX in new[] { false, true })
+                    foreach (float stand in new[] { 0f, 0.05f, 0.10f, 0.15f, 0.20f })
+                    {
+                        bool rx = rebaseX; float st = stand;
+                        Measure("実プレー x補正" + (rx ? "あり" : "なし") + " 寄せ" + st.ToString("F2"), () =>
+                        {
+                            Reset();
+                            SetActorXZ(_batter, standX + st, _batter.BasePos.z);
+                        }, null, t => SeekBatterLikePlay(t, rx));
+            }
             }
             finally
             {
@@ -7523,6 +7558,36 @@ namespace KokoSim.Unity.Match
                 SeekBatter(orig);
             }
             return sb.ToString();
+        }
+
+        /// <summary>実プレーの打者の根の動かし方（頭出し→基準へ戻す→以降 x だけ毎コマ戻す）を再現する頭出し（撮影の実測用・#2652）。</summary>
+        private const float PlayRebaseSec = 0.75f;
+        private void SeekBatterLikePlay(float clipTime, bool rebaseX)
+        {
+            var a = _batter;
+            CancelFade(a);
+            a.Holding = false;
+            RewindActor(a);
+            float target = Mathf.Clamp(clipTime, 0f, a.Clip.length - 0.001f);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(target * 60f));
+            float dt = target / steps;
+            bool rebased = false;
+            for (int i = 0; i < steps; i++)
+            {
+                EvaluateGraph(a, dt);
+                float t = dt * (i + 1);
+                if (!rebased && t >= PlayRebaseSec) { RebaseActorXZ(a); rebased = true; }
+                else if (rebased && rebaseX)
+                {
+                    var lp = a.Go.transform.localPosition;
+                    lp.x = a.BasePos.x;
+                    a.Go.transform.localPosition = lp;
+                }
+            }
+            a.Time = target;
+            a.PoseAdvanced = true;
+            FixBatterPose();
+            AlignBat();
         }
 
         private const float HipRefSeekSec = 0.85f;

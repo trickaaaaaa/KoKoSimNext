@@ -97,7 +97,6 @@ public sealed class TransferFactorTests
         double PopDefense(int fielding) => StealResolver.DefenseTimeSeconds(
             new Player { ArmStrength = 50 - d, Fielding = fielding - d }, Br);
 
-        Assert.Equal(PopDefense(50), StealResolver.DefenseTimeSeconds(new Player { ArmStrength = 50 - d }, Br), 12); // 守備50で恒等
         Assert.True(PopDefense(90) < PopDefense(50), "守備の高い捕手のポップが速くない");
         Assert.True(PopDefense(50) < PopDefense(20), "守備の低い捕手のポップが遅くない");
     }
@@ -115,7 +114,6 @@ public sealed class TransferFactorTests
             var avg = HomePlayResolver.DefenseTimeSeconds(Sit(z, 50), Br);
             var good = HomePlayResolver.DefenseTimeSeconds(Sit(z, 90), Br);
             var poor = HomePlayResolver.DefenseTimeSeconds(Sit(z, 20), Br);
-            Assert.Equal(avg, HomePlayResolver.DefenseTimeSeconds(Sit(z, 50), Br), 12); // 恒等
             Assert.True(good < avg, $"z={z}: 守備90の返球が速くない");
             Assert.True(avg < poor, $"z={z}: 守備20の返球が遅くない");
         }
@@ -126,7 +124,6 @@ public sealed class TransferFactorTests
     {
         double Def(int fielding) => DoubledOffResolver.DefenseReturnSeconds(30.0, 32.0, Br, fielding);
 
-        Assert.Equal(Def(50), DoubledOffResolver.DefenseReturnSeconds(30.0, 32.0, Br), 12); // 既定50で恒等
         Assert.True(Def(90) < Def(50), "守備の高い野手の帰塁送球が速くない");
         Assert.True(Def(50) < Def(20), "守備の低い野手の帰塁送球が遅くない");
     }

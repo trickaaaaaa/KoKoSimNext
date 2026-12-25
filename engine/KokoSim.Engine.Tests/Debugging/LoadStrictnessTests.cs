@@ -145,6 +145,28 @@ public sealed class LoadStrictnessTests
         Assert.Throws<FormatException>(() => EventTableParser.Parse(EventHead + "    " + line + "\n    text: a\n"));
     }
 
+    // リストの後ろに書いたイベント直下のキーは、最後の要素ではなくイベント直下のものとして読む（issue #3021）。
+    [Fact]
+    public void Event_EffectsAfterOutcomes_BelongToEvent()
+    {
+        var yaml = EventHead + "    kind: Choice\n    text: a\n    outcomes:\n"
+            + "      - stance: scold\n        result: improved\n        lines:\n          - who: coach\n            say: x\n"
+            + "    effects:\n      funds: -5\n";
+        var ev = EventTableParser.Parse(yaml).Single();
+        Assert.Equal(-5, ev.Effect.Funds);
+        Assert.All(ev.Outcomes, o => Assert.True(o.Effect is null));
+    }
+
+    [Fact]
+    public void Event_RequiresObAfterVariants_BelongsToEvent()
+    {
+        var yaml = EventHead + "    text: a\n    variants:\n      - lines:\n          - who: coach\n            say: x\n"
+            + "    requires_ob: true\n";
+        var ev = EventTableParser.Parse(yaml).Single();
+        Assert.True(ev.RequiresOb);
+        Assert.All(ev.Variants, v => Assert.False(v.RequiresOb));
+    }
+
     [Fact]
     public void Event_BoolFalseAndTeamTarget_Parse()
     {

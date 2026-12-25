@@ -42,8 +42,8 @@ internal static class TournamentHistorySaves
                 o.Bool("champion"),
                 o.Int("championId"),
                 o.Str("championName") ?? "",
-                // pref は issue #1112 で追加。旧セーブは項目ごと無い＝0（不明。表示側がいまの本拠県へフォールバック）。
-                o.Has("pref") ? o.Int("pref") : 0));
+                // pref は issue #1112 で追加。旧セーブは項目ごと無い＝-1（不明。表示側がいまの本拠県へフォールバック）。
+                o.Has("pref") ? o.Int("pref") : TournamentHistoryEntry.UnknownPrefecture));
         }
     }
 }

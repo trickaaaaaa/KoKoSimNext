@@ -245,6 +245,16 @@ public sealed class PlaybackDisplaySyncTests
                 var cur = prog.Current;
                 if (cur?.Play is not { } play || cur.RunsScored <= 0) continue;
                 scoringPlays++;
+                // 実レッグ由来であること: 最後に動いたレッグが本塁で終わり、アウトでない走者の数（テスト側で数え直す）。
+                // RunScoreTimes は足りない分を必ず継ぎ足すので、件数・昇順だけでは「本塁レッグを描かない」を捕まえられない。
+                var homeArrivals = play.Runners.Count(r =>
+                {
+                    var leg = r.Segs?.LastOrDefault(sg =>
+                        !PlaybackDisplaySync.IsStationaryLeg(sg));
+                    return leg is not null && !leg.OutAtEnd && leg.To.X * leg.To.X + leg.To.Y * leg.To.Y < 4.0;
+                });
+                Assert.True(homeArrivals >= cur.RunsScored,
+                    $"生還 {cur.RunsScored} に対し本塁へ着いて終わる走者のレッグが {homeArrivals} 本しかない（本塁レッグを描いていない）");
                 var times = PlaybackDisplaySync.RunScoreTimes(play, cur.RunsScored, 0.5);
                 Assert.Equal(cur.RunsScored, times.Count);
                 // 保険パス（等間隔の継ぎ足し）を通っていない＝全部が実レッグ由来:

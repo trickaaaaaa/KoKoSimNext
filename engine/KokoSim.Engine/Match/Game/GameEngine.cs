@@ -865,6 +865,7 @@ public static class GameEngine
                 // 併殺の転送の悪送球の撮影（issue #2327 A2）: 打球の処理での失策は起こさない（もたつきも0）
                 Debugging.ForcedOutcome.WildPivotDoublePlay or Debugging.ForcedOutcome.LateRelayToFirst => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding, 0.0) },
                 Debugging.ForcedOutcome.RecoveredWildThrowGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyRecoveredWildThrow(ctx.Fielding) },
+                Debugging.ForcedOutcome.WildThrowFirstGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyWildThrowFirst(ctx.Fielding) },
                 Debugging.ForcedOutcome.VerySlowHandleGrounder => ctx with
                 {
                     Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding, Debugging.ForcedOutcomes.VerySlowHandleJitterSeconds),
@@ -1039,12 +1040,13 @@ public static class GameEngine
             var squeezeSign = sign == OffensiveSign.Squeeze && bases.Third is not null ? sign : (OffensiveSign?)null;
             var squeezeThirdRunner = bases.Third;
             // ウエストを読まれる確率（設計書02 §4.4）。現在の局面（捕手・アウト・点差）から都度求める純関数。
-            // 捕手の効きは Fielding（SqueezeReadPerLead は名前に反して捕手の Lead ではなく Fielding にかかる）。
+            // 読みは盗塁のピッチアウトと同じ入口＝捕手リード＋投手センス（投手系の効き・issue #2615）。守備は読まない。
             // 打席頭の brain スクイズは頭の値で1回だけ計算（＝従来と完全一致）、手動スクイズ（issue #492 C）は
             // 打席途中に押されうるので下の投球ループで球ごとに取り直す。
             // 守備が采配AIなら采配能力・ティアで読む力が変わる（設計書11 §1・§2・issue #1490。標準采配は×1.0）。
             double SqueezeWasteNow() => StealReadModel.SqueezeWasteProbability(
-                ctx.Fielding.AbilityEffect.Fielding(defense.Catcher.Fielding),
+                ctx.Batting.AbilityEffect.Pitching(defense.Catcher.Lead),
+                ctx.Batting.AbilityEffect.Pitching(currentPitcher.PitcherSense),
                 outs == 1 && Math.Abs(offense.Runs - defense.Runs) <= 1,
                 ctx.Tactics, defense.ReadMultiplier);
             var squeezeWaste = squeezeSign is null ? 0.0 : SqueezeWasteNow();
@@ -1095,6 +1097,7 @@ public static class GameEngine
             // 次塁へ向かい、空中で捕られれば元の塁へ戻れるかの勝負になる。
             var r2StealBreak = false;
             var r3StealBreak = false;
+            var r2Contact = brainHitAndRun && bases.Second is not null;   // 二塁走者もエンドランで投球と同時に走る（issue #2617）
 
             // 打順消費（設計書15 Phase D-2e）: 打席が実際に確定した時点まで遅らせる（下の squeezeAbandoned/
             // stealEndedHalf ガード直後）。ここでは進めない＝Peekのみでこの打者を握ったまま投球ループへ入る。
@@ -1161,7 +1164,7 @@ public static class GameEngine
                                or Debugging.ForcedOutcome.ThroughInfieldLeft or Debugging.ForcedOutcome.ThroughInfieldMiddle
                                or Debugging.ForcedOutcome.ThroughInfieldRight or Debugging.ForcedOutcome.SlowHandleGrounder
                                or Debugging.ForcedOutcome.VerySlowHandleGrounder or Debugging.ForcedOutcome.InfieldLineOut
-                               or Debugging.ForcedOutcome.RecoveredWildThrowGrounder
+                               or Debugging.ForcedOutcome.RecoveredWildThrowGrounder or Debugging.ForcedOutcome.WildThrowFirstGrounder
                                or Debugging.ForcedOutcome.WildThrowHome or Debugging.ForcedOutcome.WildThrowThird
                                or Debugging.ForcedOutcome.WildPivotDoublePlay or Debugging.ForcedOutcome.WildReturnThrow
                                or Debugging.ForcedOutcome.LateRelayToFirst
@@ -1226,7 +1229,8 @@ public static class GameEngine
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
                         session.PitchCount + 1, IsPitcher: true, PlayerRef(currentPitcher), PlayerRef(nextPitcher),
                         currentPitcher.Throws));
-                if (!offense.IsSamePerson(batter, nextBatter))
+                var batterChanged = !offense.IsSamePerson(batter, nextBatter);
+                if (batterChanged)
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
                         session.PitchCount + 1, IsPitcher: false, PlayerRef(batter), PlayerRef(nextBatter),
                         batter.Bats));
@@ -1250,7 +1254,7 @@ public static class GameEngine
                     AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics),
                     bases.First is not null, bases.Second is not null, outs, defTactics, ctx.Tactics);
                 abCtx = BuildAtBatContext();
-                session.RebindMatchup(batterAttrs, pitcher, abCtx, batter);
+                session.RebindMatchup(batterAttrs, pitcher, abCtx, batter, batterChanged);
             }
 
             // 打者・投手は同じまま、野手だけが替わったとき（守備固め・守備位置の入替）。守備の配置と打席文脈だけを組み直す。
@@ -1729,6 +1733,7 @@ public static class GameEngine
                 var endrunThisPitch = (brainHitAndRun || manualEndrun)
                     && HitAndRunRules.IsAvailable(bases.First is not null, bases.Second is not null, bases.Third is not null);
                 r1Start = endrunThisPitch ? StartType.Contact : StartType.Normal;
+                r2Contact = endrunThisPitch && bases.Second is not null;   // 一・二塁のエンドラン（issue #2617）
                 r1StealBreak = false;
                 r2StealBreak = false;
                 r3StealBreak = false;
@@ -1847,22 +1852,33 @@ public static class GameEngine
                 // 三盗（二塁走者）・重盗で本塁へ走った三塁走者も、投球と同時に走っていた事実を r2StealBreak /
                 // r3StealBreak で走塁モデルへ渡す（issue #1138）。ゴロなら読む遅れ無しで進塁し、空中で捕られれば飛び出しの勝負になる。
                 //  - HitByPitch … 死球はその時点でボールデッド（issue #1144）。ファウルと同じく走者は元の塁へ戻り、
-                //             打者への一塁の付与（押し出し）だけで塁が動く。四球はインプレー＝盗塁は成立しうるので戻さない
+                //             打者への一塁の付与（押し出し）だけで塁が動く。四球の球の盗塁成功は塁の動きと重盗の生還を残し、盗塁の記録だけ消す（issue #2982・下の四球の項）
                 //  - 3アウト目の盗塁死で、この球が打席を終わらせた（三振・四球・死球）… 打席の決着が先に立つ
                 //             （三振が3アウト目／四球・死球は走者に安全進塁権）＝盗塁死は成立しない（issue #779）
                 //  - 四球の球での二盗死・重盗死（issue #1206）… 打者に一塁が与えられると一塁走者は二塁への安全進塁権を
                 //             得る＝刺されない。三盗は二塁走者が詰められていない（一塁が空き）ので、そのまま成立する。
                 //             一・二塁の重盗は二塁走者も詰められている＝三塁への安全進塁権があるので、刺されない（issue #2429）
+                //  - 2アウトからの三振は三振が3アウト目＝盗塁の成功・重盗の得点は成立しない（issue #2953・規則5.08(a)）。
+                //             振り逃げの成立は後逸の抽選が扱う（2アウトでは DroppedThirdStrikeDecides で後逸扱いにならない＝盗塁は無かったことにする）
+                // 両立の判定は PitchPlayRules に集めてある（issue #2984）。ここでは「1球の事実」を組んで渡すだけ。
                 stealStood = stealRecRunner is not null;
-                if (stealRecRunner is not null
-                    && (session.LastPitchKind is AtBat.PitchKind.Foul or AtBat.PitchKind.InPlay or AtBat.PitchKind.HitByPitch
-                        || (runnerOutEndsHalf && pitchRes.EndsPlateAppearance)
-                        // 2アウトからの三振は三振が3アウト目＝盗塁の成功・重盗の得点は成立しない（issue #2953・規則5.08(a)）。
-                        // 振り逃げの成立は後逸の抽選が扱う（2アウトでは droppedThirdStrikeDecides で後逸扱いにならない＝盗塁は無かったことにする）。
-                        || (steal0Outs == 2 && pitchRes.EndsPlateAppearance
-                            && session.LastPitchKind is AtBat.PitchKind.CalledStrike or AtBat.PitchKind.SwingingStrike)
-                        || (!stealRecSuccess && steal0First is not null && pitchRes.EndsPlateAppearance
-                            && session.LastPitchKind == AtBat.PitchKind.Ball)))
+                PitchPlayFacts PitchFacts() => new()
+                {
+                    FirstOccupiedAtPitch = steal0First is not null,
+                    OutsAtPitch = steal0Outs,
+                    OutsNow = outs,
+                    RunnersNow = bases.RunnerCount,
+                    Kind = session.LastPitchKind,
+                    EndsPlateAppearance = pitchRes.EndsPlateAppearance,
+                    Pitchout = pitchoutThisPitch,
+                    LoggedPitchout = session.PitchLog.Count > 0 && session.PitchLog[^1].Pitchout,
+                    StealAttempted = stealRecRunner is not null,
+                    StealSuccess = stealRecSuccess,
+                    StealStood = stealStood,
+                    RunnerOutEndsHalf = runnerOutEndsHalf,
+                    RunnerPutOut = runnerPutOutThisPitch,
+                };
+                if (PitchPlayRules.StealVoided(PitchFacts()))
                 {
                     stealStood = false;
                     UndoStealOnThisPitch();
@@ -1882,42 +1898,27 @@ public static class GameEngine
                 }
 
                 // 後逸の抽選（この球で1回だけ）。確率・着弾コース・第3ストライクの扱いは下の「暴投・パスボール」の項。
+                // 引くか・成立するかは PitchPlayRules（issue #2984）、確率の式は BaserunningModel.BatteryMissProbabilities。
                 double wpProb = 0.0, pbProb = 0.0;
                 bool RollBatteryMiss()
                 {
-                    if (bases.RunnerCount == 0 && !stealStood) return false;
-                    if (pitchoutThisPitch
-                        || session.LastPitchKind is not (PitchKind.Ball or PitchKind.CalledStrike or PitchKind.SwingingStrike)
+                    var facts = PitchFacts();
+                    if (!PitchPlayRules.RollsBatteryMiss(facts)
                         || (paBaserunning.WildPitchProb <= 0.0 && paBaserunning.PassedBallProb <= 0.0)) return false;
-                    wpProb = MathUtil.Clamp(
-                        paBaserunning.WildPitchProb - (pitcher.Control - 50) * paBaserunning.WildPitchControlSlope,
-                        0.0, 1.0);
-                    pbProb = MathUtil.Clamp(
-                        paBaserunning.PassedBallProb - (ctx.Fielding.AbilityEffect.Fielding(defense.Catcher.Catching) - 50) * paBaserunning.PassedBallCatchingSlope,
-                        0.0, 1.0);
-                    // 打者が振り逃げで走れる第3ストライクか。盗塁した球は、投球の時点の一塁・アウトで見る
-                    // （盗塁で空いた一塁へ打者は走れない・issue #2421）。
-                    // エンドランの空振り・スクイズの挟殺で走者が動いた球も同じ（投球の時点の塁・アウトで見る・issue #2469）。
-                    var firstOpen = steal0First is null;
-                    var droppedThirdStrikeDecides = pitchRes.EndsPlateAppearance
-                        && session.LastPitchKind is PitchKind.CalledStrike or PitchKind.SwingingStrike
-                        && (firstOpen || steal0Outs == 2);
+                    (wpProb, pbProb) = BaserunningModel.BatteryMissProbabilities(
+                        paBaserunning, pitcher.Control, ctx.Fielding.AbilityEffect.Fielding(defense.Catcher.Catching));
                     // 着弾コースのゲート（issue #525・監督判断 2026-08-07）: 捕手が捕り損ねうる球（低い球/大きく
                     // 外れた球）だけを対象にする。ゾーン内の捕れる球は構造的に対象外＝捕れる球が後逸にならない。
                     // 判定式は BaserunningModel.CanBatteryMiss に集約。Chance は対象球ごとに必ず1回引き、コースの
-                    // ゲートはその後段に置く（乱数消費の位置と回数を球の行き先で変えない）。
-                    // 外されたスクイズの球（ウエスト）は捕手が構えた球＝後逸にしない。抽選は引いたまま結果を捨てる（乱数の順序を変えない・issue #2951）。
+                    // ゲート・両立の判定はその後段に置く（乱数消費の位置と回数を球の行き先で変えない）。
                     return MathUtil.Chance(wpProb + pbProb, rng)
-                        && !session.PitchLog[^1].Pitchout
-                        && BaserunningModel.CanBatteryMiss(
-                            session.PitchLog[^1].LocationX, session.PitchLog[^1].LocationY, ctx.StrikeZone, paBaserunning)
-                        && !droppedThirdStrikeDecides
-                        && !runnerPutOutThisPitch;
+                        && PitchPlayRules.BatteryMissStands(facts, BaserunningModel.CanBatteryMiss(
+                            session.PitchLog[^1].LocationX, session.PitchLog[^1].LocationY, ctx.StrikeZone, paBaserunning));
                 }
 
                 // 投球の時点で一塁が埋まっていて2アウト未満なら、走者が盗塁・エンドラン・スクイズで動いても
                 // 三振の打者はアウト（規則 5.05(a)(2)・issue #2469）。
-                stealVacatedFirst = steal0First is not null && steal0Outs < 2;
+                stealVacatedFirst = PitchPlayRules.FirstBlockedForStrikeout(PitchFacts());
 
                 // 盗塁した球の後逸（issue #2421）: 逸らした捕手は塁へ投げられない＝盗塁死も重盗も無かったことにし、
                 // 盗塁成功として走者を1つ進める。後逸ぶんの進塁は下の「暴投・パスボール」が足す。
@@ -1946,14 +1947,29 @@ public static class GameEngine
                     }
                 }
 
+                // 四球の球で成立した盗塁（issue #2982・オーナー決定 2026-12-25）: 一塁が埋まっていた投球で四球になったら、
+                // 一塁走者の進塁は四球によるもの＝盗塁の記録（企図・成功・重盗の数・企図ログ）だけを消す。
+                // 塁の動きと重盗の三塁走者の生還（得点・責任投手）は残す。一塁が空いた単独の三盗は従来どおり成立。
+                if (stealStood && stealRecSuccess && steal0First is not null && pitchRes.EndsPlateAppearance
+                    && session.LastPitchKind == AtBat.PitchKind.Ball)
+                {
+                    offense.UndoSteal(stealRecRunner!, success: true, stealRecThird);
+                    p.StealLog.RemoveAt(p.StealLog.Count - 1);
+                    if (stealTrailer is not null)
+                    {
+                        offense.RecordDoubleSteal(success: true, -1);
+                        offense.UndoSteal(stealTrailer, success: true);
+                        p.StealLog.RemoveAt(p.StealLog.Count - 1);
+                    }
+                }
+
                 // エンドランの空振り（設計書09 §1: 「空振り→走者憤死」）: 打席を終わらせるかに関わらず、
                 // スタートを切った一塁走者はこの球が空振りに終わるたび憤死の危機を負う（旧実装は「打席を
                 // 終わらせた最後の球が三振だった場合」だけを見ていたが、Fix Bで空振り自体が増えるため
                 // 2ストライク未満の途中の空振りも同じリスクを持たせる。盗塁ブロックと同じ「即座にoutsへ
                 // 計上しRecordRunnerOutで投球回へ計上、3死目なら半回を終える」idiomへ揃える）。
                 // ただし2アウトからの空振り三振は三振が3アウト目＝走者の憤死は起きない（issue #779）。
-                if (endrunThisPitch && bases.First is not null && session.LastPitchKind == AtBat.PitchKind.SwingingStrike
-                    && !(outs >= 2 && pitchRes.EndsPlateAppearance))
+                if (endrunThisPitch && bases.First is not null && PitchPlayRules.HitAndRunCaughtContest(PitchFacts()))
                 {
                     // 捕手の送球先（issue #1234・2026-11-24 オーナー判断）: 二塁が空なら二塁で一塁走者と、一・二塁なら
                     // 三塁で先頭の二塁走者と勝負する（旧実装は一・二塁で一塁走者を抽選なしで憤死させ、二塁走者は止めていた）。
@@ -2024,8 +2040,7 @@ public static class GameEngine
                 Timeline.Playback.PlaybackPlay? squeezeRundownPlay = null;
                 var squeezeEndsHalf = false;
                 if (pitchRes.SqueezeRunnerCaughtAtThird && bases.Third is { } rundownRunner
-                    && outs < 3   // 同じ球の盗塁死が3アウト目なら挟殺は起きない（issue #2954）
-                    && !(outs >= 2 && pitchRes.EndsPlateAppearance))
+                    && PitchPlayRules.SqueezeRundownAllowed(PitchFacts()))   // 同じ球の盗塁死が3アウト目なら挟殺は起きない（issue #2954）
                 {
                     bases.Third = null;
                     outs++;
@@ -2310,7 +2325,9 @@ public static class GameEngine
                 // 誰も進まなかった打者アウトは犠打ではない（三塁走者だけ・二三塁など）。
                 // 前の走者を刺しにいった送球の失策で全員が生きたときも犠打（公認野球規則 9.08(b)・issue #2327 A4）。
                 // 2アウトからの凡打は犠打にしない＝打数に入る（公認野球規則 9.08(a)・issue #2512）。
-                var isSacBunt = (buntOutcome == BuntResult.SacrificeSuccess || buntWild) && buntAdvanced && outs < 2;
+                // 前の走者を刺しにいって全員セーフ（野選）も犠打（issue #2614）。安打にも被安打にもしない。
+                var buntForceFailed = buntOutcome == BuntResult.InfieldHit && res.BuntFielding is { ForceAttemptBase: > 0 };
+                var isSacBunt = (buntOutcome == BuntResult.SacrificeSuccess || buntWild || buntForceFailed) && buntAdvanced && outs < 2;
                 offense.RecordSacrificeBunt(isSacBunt);
                 var buntRuns = 0;
                 if (buntScorer is not null)
@@ -2541,6 +2558,8 @@ public static class GameEngine
                 var dpPivotArm = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps;
                 // 併殺の転送の送球精度（issue #2360）: 逸れと悪送球はピボットに入った野手の精度で引く（以前は50の直書き）。
                 var dpPivotAccuracy = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowAccuracy;
+                // 併殺の転送の握り替え（issue #2616）: これもピボットに入った野手の値（処理野手の値ではない）。
+                var dpPivotTransfer = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).Transfer;
                 // 自己フォース（Q31）の一段目は処理野手自身が対象塁へ走り込む動き（issue #1273）。送球（肩）でなく
                 // 処理した本人の脚（SprintSpeedMps）＝その野手の Speed 由来。null＝単体テスト等で未配線のときは
                 // BaserunningCoefficients.SelfForceFielderSprintSpeedMps（league average）へフォールバックする。
@@ -2563,7 +2582,8 @@ public static class GameEngine
                     // 絵で中継に入った野手に付く。本塁へ送球がある打席は必ず走者がいる（runnersOn: true）。
                     RelayRole: relayRole,
                     DoublePlayPivotThrowAccuracy: dpPivotAccuracy,
-                    RunEndsGame: RunFromThirdEndsGame());
+                    RunEndsGame: RunFromThirdEndsGame(),
+                    DoublePlayPivotTransfer: dpPivotTransfer);
             }
 
             // 打席前の走者（野選の責任投手・打点に使う）。この後 ApplyDetailed が bases を書き換えるため先に控える。
@@ -2589,7 +2609,7 @@ public static class GameEngine
             var (runs, extraOuts, baseOuts, batterSafeOnFc, errorExtraAdvanceOccurred, runnerMoves) = BaserunningModel.ApplyDetailed(
                 bases, res.Result, batter, outs, paBaserunning, rng, collectMoves: true,
                 homePlay, r1Start, errorThrowAccuracy, errorKind, r1StealBreak, r2StealBreak, r3StealBreak,
-                plainOut: res.CutOffAtPitchLimit);
+                plainOut: res.CutOffAtPitchLimit, r2Contact: r2Contact);
             // 外野ゴロ（issue #1130）: 落ちたフライの単打で、待った一塁走者が二塁で封殺された＝打者に安打は付かない
             // （フォースアウトが成立した打球は安打にしない・公認野球規則 9.05(b)）。記録上は野選の凡打として扱う。
             // 走塁の解決は済んでいる＝ここから下の数え方（打者アウトの有無・成績・記録）だけが変わる。
@@ -2690,348 +2710,9 @@ public static class GameEngine
             }
 
             // タイムラインへ走者レッグを合成（CHANGELOG 32: 走者進塁の動きも再生対象）。
-            var timeline = res.Timeline;
-            // 悪送球を拾い直してアウト（issue #1735）: 走者がいても、併殺・封殺・転送などで最初の送球を差し替える
-            // 経路が無ければ逸れた球を拾い直す絵のまま。差し替える経路があれば一塁へ正着する普通の送球を土台にする。
-            if (res.TimelineWithoutRecoveredThrow is { } plainFirstThrow
-                && (batterSafeOnFc || runnerMoves.Any(m => m.Out || m.SelfForceDoublePlayLead || m.FirstBaseSelfForceTag
-                                                           || m.ForceOnly || m.HomeForceRelay || m.HomeRelaySkipped)))
-                timeline = plainFirstThrow;
-            if (timeline is not null)
-            {
-                if (runnerMoves.Count > 0)
-                {
-                    // フライ捕球なら捕球時刻を渡す＝進塁する走者は全員タッチアップ（捕球起点）になる。
-                    var flyCaughtAt = res.Play is { IsFly: true, Result: Match.Fielding.BattedBallResult.Out } caughtFly
-                        ? caughtFly.FieldedAtSeconds ?? caughtFly.HangTimeSeconds   // 接触からの秒（TagUpCatchAtSeconds と同じ基準）
-                        : (double?)null;
-                    // 失策の連鎖（design-14 P1-6）で同一走者に積まれた続きの move は、失策の瞬間より前に
-                    // 走り出させない（issue error-extra-advance-phantom-runner）。悪送球＝一塁へ届くはずだった時刻。
-                    var errorAt = res.Play is { Result: Match.Fielding.BattedBallResult.Error } chainErrPlay
-                        ? chainErrPlay.ErrorAtSeconds
-                          ?? (chainErrPlay.ErrorKind == Match.Fielding.FieldingErrorKind.Throw ? chainErrPlay.ThrowArriveSeconds : null)
-                        : null;
-                    timeline = Match.Timeline.TimelineBuilder.AppendRunnerLegs(
-                        timeline, runnerMoves, ctx.Field, paBaserunning, ctx.Fielding, flyCaughtAt, errorAt);
-
-                    // 併殺(二塁封殺)かつ内野ゴロなら、ボールの送球連鎖を 6-4-3 型に差し替える（設計書12 §2, F1 Slice 3）。
-                    // 野選（FC, design-14 P1-1）も同じ二塁封殺 RunnerMove を積む。BuildBattedBall は二塁封殺・
-                    // 野選の区別を知らずに「打」レッグ・判定を一塁アウトとして作ってしまっている（打球の基礎
-                    // 解決＝直接送球1本の前提で組むため）ので、FCでも呼んで実際の結末（打者セーフ）へ
-                    // 描き直す（issue double-play-throw-pace-and-second-out-call の追加報告。以前は !batterSafeOnFc
-                    // で除外していたため、野選が「打者も一塁アウト＝併殺成立」に誤って見えていた）。
-                    var hasForceAtSecond = false;
-                    RunnerMove? selfForceLead = null;
-                    RunnerMove? firstBaseSelfForceTag = null;
-                    var forceOnlyDraw = false;   // 先の走者を封殺するだけ＝一塁へ転送しない（issue #797）
-                    foreach (var m in runnerMoves)
-                    {
-                        // SelfForceDoublePlayLead を先に見る: 二塁の自己フォース（issue #1549・6-6-3/4-4-3）は
-                        // 対象走者・対象塁が標準の二塁封殺ルートと同じ一塁走者・二塁のまま（FromBase=1/ToBase=2/
-                        // Force=true も同じ形）＝Force だけでは区別できない。三塁/本塁の自己フォース代替と同じ
-                        // SelfForceDoublePlayLead フラグで先に拾い、取れなければ標準の二塁封殺（Force）、
-                        // それも無ければ一塁手自己フォース→二塁タッチ（issue 3-6-tag-double-play・同じ
-                        // FromBase=1/ToBase=2 でも Force=false）の順で判定する。
-                        if (m.SelfForceDoublePlayLead) selfForceLead = m;
-                        else if (m.Out && m.FromBase == 1 && m.ToBase == 2 && m.Force) hasForceAtSecond = true;
-                        else if (m.FirstBaseSelfForceTag) firstBaseSelfForceTag = m;
-                        if (m.ForceOnly) forceOnlyDraw = true;
-                    }
-                    if (hasForceAtSecond && res.Play is { IsFly: false } dpPlay)
-                    {
-                        // 打者走者の一塁到達（"打"レッグ終端）を食い違いガードのアンカーにする。
-                        var batterArrive = timeline.Duration;
-                        foreach (var leg in timeline.Runners)
-                        {
-                            if (leg.Label == "打") { batterArrive = leg.T1; break; }
-                        }
-                        // 判定側（BaserunningModel.ResolveDoublePlay）と同じ値を渡す＝絵と判定が同じ秒で組まれる
-                        // （issue double-play-throw-pace-and-second-out-call 案B/C）。
-                        var pivotSprintSpeedByRole = new Dictionary<Field.FieldPosition, double>
-                        {
-                            [Field.FieldPosition.SecondBase] =
-                                defense.PlayerAtPosition(Field.FieldPosition.SecondBase)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
-                                    ?? new FielderAttributes().SprintSpeedMps,
-                            [Field.FieldPosition.Shortstop] =
-                                defense.PlayerAtPosition(Field.FieldPosition.Shortstop)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
-                                    ?? new FielderAttributes().SprintSpeedMps,
-                            // 一塁手が処理した併殺（3-6-3）で投げ終えてから一塁へ戻る脚・投手の一塁カバーの脚（issue #1853・表示専用）
-                            [Field.FieldPosition.FirstBase] =
-                                defense.PlayerAtPosition(Field.FieldPosition.FirstBase)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
-                                    ?? new FielderAttributes().SprintSpeedMps,
-                            [Field.FieldPosition.Pitcher] =
-                                defense.PlayerAtPosition(Field.FieldPosition.Pitcher)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
-                                    ?? new FielderAttributes().SprintSpeedMps,
-                        };
-                        // 中継球速（issue⑦）: 絵側の二塁カバー役は AppendDoublePlayThrows 内部の実際の陣形
-                        // （CoverRoleAt）で決まる＝2B/SSどちらが来ても引けるよう両方を渡す。判定側
-                        // （HomePlayContext.DoublePlayPivotArmMps）とは別経路の辞書だが、実際に選ばれる役
-                        // （二塁手/遊撃手のどちらが処理側と反対か）は同じ対応（DefensiveFormation）から
-                        // 出るので値は一致する。
-                        var pivotThrowSpeedByRole = new Dictionary<Field.FieldPosition, double>
-                        {
-                            [Field.FieldPosition.SecondBase] =
-                                defense.PlayerAtPosition(Field.FieldPosition.SecondBase)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps
-                                    ?? new FielderAttributes().ThrowSpeedMps,
-                            [Field.FieldPosition.Shortstop] =
-                                defense.PlayerAtPosition(Field.FieldPosition.Shortstop)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps
-                                    ?? new FielderAttributes().ThrowSpeedMps,
-                        };
-                        timeline = Match.Timeline.TimelineBuilder.AppendDoublePlayThrows(
-                            timeline, dpPlay, ctx.Field, batterArrive, ctx.Baserunning,
-                            pivotSprintSpeedByRole, batterOut: !batterSafeOnFc,
-                            pivotThrowSpeedByRole: pivotThrowSpeedByRole, relayToFirst: !forceOnlyDraw,
-                            wildPivot: runnerMoves.Any(m => m.FromBase == 0 && m.WildThrowBy is not null));
-                    }
-                    // 併殺の代替ルート（二塁/三塁/本塁の自己フォース, issue #1549・Q31）: 遊撃手/二塁手/三塁手/
-                    // 捕手/投手が自打球を自分でベースへ運んで封殺→一塁へ自己送球。上の二塁封殺(hasForceAtSecond)
-                    // とは互いに排他（BaserunningModel.ResolveDoublePlay がどちらか一方の経路しか選ばないため。
-                    // 二塁の自己フォースは対象塁も二塁のままだが、SelfForceDoublePlayLead を上で先に拾うので
-                    // hasForceAtSecond 側へは吸われない）。
-                    else if (selfForceLead is { } sfl && res.Play is { IsFly: false } sfPlay)
-                    {
-                        var batterArrive = timeline.Duration;
-                        foreach (var leg in timeline.Runners)
-                        {
-                            if (leg.Label == "打") { batterArrive = leg.T1; break; }
-                        }
-                        // 自分で運ぶ秒は判定と同じ本人の脚（HomePlayContext.SelfForceSprintSpeedMps と同じ出所・issue #1549）。
-                        var sfSprint = sfPlay.FielderRole is { } sfRole
-                            ? defense.PlayerAtPosition(sfRole)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
-                            : null;
-                        timeline = Match.Timeline.TimelineBuilder.AppendSelfForceDoublePlayThrows(
-                            timeline, sfPlay, ctx.Field, batterArrive, sfl.ToBase, ctx.Baserunning,
-                            batterOut: !batterSafeOnFc, relayToFirst: !forceOnlyDraw, selfForceSprintSpeedMps: sfSprint);
-                    }
-                    // 併殺の代替ルート（一塁手の自己フォース→二塁タッチ, issue 3-6-tag-double-play）:
-                    // 一塁手が自打球を自分で一塁へ運んでフォース（送球なし）→二塁へ送球して一塁走者にタッチ。
-                    // 上の二塁封殺(hasForceAtSecond)・三塁/本塁の自己フォース(selfForceLead)とは互いに排他
-                    // （BaserunningModel.ResolveDoublePlay がどちらか一方の経路しか選ばないため）。
-                    else if (firstBaseSelfForceTag is { } fbt && res.Play is { IsFly: false } fbtPlay)
-                    {
-                        var batterArrive = timeline.Duration;
-                        foreach (var leg in timeline.Runners)
-                        {
-                            if (leg.Label == "打") { batterArrive = leg.T1; break; }
-                        }
-                        // 一塁へ走り込む秒は判定と同じ本人の脚（issue #1549）。
-                        var fbtSprint = defense.PlayerAtPosition(Field.FieldPosition.FirstBase)
-                            ?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps;
-                        timeline = Match.Timeline.TimelineBuilder.AppendFirstBaseSelfForceTagThrows(
-                            timeline, fbtPlay, ctx.Field, batterArrive, ctx.Baserunning, runnerOut: fbt.Out,
-                            selfForceSprintSpeedMps: fbtSprint);
-                    }
-
-                    // 飛び出しの勝負（フライ捕球→一塁走者が戻る vs 戻し送球）: 戻し送球を描く
-                    // （issue fly-out-runner-dp-table-and-doubled-off-depiction）。走者レッグは AppendRunnerLegs が積む。
-                    if (res.Play is { IsFly: true } doPlay)
-                    {
-                        timeline = Match.Timeline.TimelineBuilder.AppendDoubledOffThrow(
-                            timeline, doPlay, runnerMoves, ctx.Field, paBaserunning);
-                    }
-                }
-
-                // 打席前から塁上にいて動かなかった走者を静止トークンで描く（#3）。移動走者とは二重に描かない。
-                // 2アウトのフライアウトはタッチアップ不要のため、静止させず接触直後にスタートさせる（#299）。
-                // 2アウトのゴロアウトもフォースの有無に関係なく全走者が走り、打者が一塁でアウトになる時刻で止まる（#625・#2245）。
-                timeline = Match.Timeline.TimelineBuilder.AppendHeldRunners(
-                    timeline, preFirst, preSecond, preThird,
-                    preFirstPlayer, preSecondPlayer, preThirdPlayer,
-                    runnerMoves, ctx.Field, outsBefore, res.Play, paBaserunning);
-
-                // ゴロの進塁打で二塁走者が三塁で刺された（issue #801）: 打者を取った一塁から三塁へ転送する。
-                // 判定はこの転送との勝負で決まっているのに、絵には一塁への送球しか無かった。
-                if (res.Play is { IsFly: false } advPlay
-                    && runnerMoves.Any(m => m.FromBase == 2 && m.ToBase == 3 && m.Out && !m.Force))
-                {
-                    var advTarget = Match.Timeline.TimelineBuilder.ResolveOutfieldReturnTarget(runnerMoves, advPlay.Result);
-                    if (advTarget.RunnerOut && advTarget.BaseName == "third")
-                        timeline = Match.Timeline.TimelineBuilder.AppendAdvanceRelayToThird(
-                            timeline, advPlay, ctx.Field, advTarget.AnchorLabel, paBaserunning);
-                }
-
-                // バックホーム: 本塁で憤死した走者、または外野安打で生還した走者がいれば送球連鎖
-                // （外野→中継→本塁）を描く（設計書12 §3, F2 Slice D＋#7 セーフ生還も描く）。
-                var homeThrowAdded = false;
-                // 三塁への悪送球（issue #2327）: 走者は三塁を回って還る＝動きは1本（一→本）にまとまり、上の返球の向き先の
-                // 決め方では本塁や二塁へ投げる絵になる。実際の送球は三塁へ行った＝三塁へ返球を描き、下で悪送球に描き替える。
-                if (res.Play is { } thirdWildPlay
-                    && runnerMoves.Any(m => m.WildThrowBy is not null && m.ToBase == 3 && m.DoubledOffThrowArriveSeconds is null))
-                {
-                    timeline = Match.Timeline.TimelineBuilder.AppendOutfieldReturnThrow(
-                        timeline, thirdWildPlay, ctx.Field, "third", 0.0, ctx.Fielding, paBaserunning, runnerOut: false,
-                        runnerMoves.Any(m => m.FromBase > 0));
-                    homeThrowAdded = true;
-                }
-                // 本塁の自己フォース併殺（Q31）は本塁への球（運び／捕手への送球）を AppendSelfForceDoublePlayThrows が
-                // 既に描いている＝ここでもう1本描くと、同じ瞬間に2本の球が本塁へ向かう（issue #830 で表に出た）
-                var selfForceAtHome = runnerMoves.Any(m => m.SelfForceDoublePlayLead && m.ToBase == 4 && m.Out);
-                homeThrowAdded |= selfForceAtHome;
-                // 戻し送球が抜けた打席（issue #2327 A3）: 送球は戻った走者の塁へ行った（AppendDoubledOffThrow が描く）＝本塁への
-                // 返球は描かない。抜けた走者自身が還った場合だけでなく、別の走者がタッチアップで還った場合も（issue #2359）。
-                homeThrowAdded |= runnerMoves.Any(m => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null);
-                if (res.Play is { FielderThrowSpeedMps: not null } bhPlay && !selfForceAtHome && !homeThrowAdded)
-                {
-                    var (outAtHome, safeAtHome) = FindHomeArrivals(timeline, runnerMoves);
-                    if (outAtHome is { } o)
-                    {
-                        timeline = Match.Timeline.TimelineBuilder.AppendBackHomeThrows(
-                            timeline, bhPlay, ctx.Field, o.T1, runnerOut: true, paBaserunning,
-                            forceAtHome: runnerMoves.Any(m => m.ToBase == 4 && m.Out && m.Force));
-                        homeThrowAdded = true;
-                        // 本封→一封（issue #741）: 本塁封殺のあと捕手が一塁へ転送した。打者の生死は判定どおり。
-                        if (runnerMoves.Any(m => m.HomeForceRelay || m.HomeRelaySkipped))
-                        {
-                            var batterArrive = timeline.Duration;
-                            foreach (var leg in timeline.Runners)
-                                if (leg.Label == "打") { batterArrive = leg.T1; break; }
-                            // タッチで刺したとき（Force でない）は、走者が着いてから転送する／間に合わない見込みなら投げない（issue #2573）。
-                            var relayMove = runnerMoves.First(m => m.HomeForceRelay || m.HomeRelaySkipped);
-                            timeline = Match.Timeline.TimelineBuilder.AppendHomeForceRelay(
-                                timeline, ctx.Field, batterArrive, batterOut: !batterSafeOnFc, paBaserunning,
-                                runnerArriveAnchor: relayMove.Force ? null : o.T1, throwToFirst: !relayMove.HomeRelaySkipped);
-                        }
-                    }
-                    else if (safeAtHome is { } fcHome && batterSafeOnFc && res.Result == PlateAppearanceResult.InPlayOut
-                        && bhPlay is { IsFly: false } && !HasOutAtOtherBase(runnerMoves))
-                    {
-                        // 本塁へ投げてセーフ＝打者は野選で一塁セーフ（一塁へは投げていない）。issue #1240。
-                        timeline = Match.Timeline.TimelineBuilder.AppendHomeSafeFieldersChoice(
-                            timeline, bhPlay, ctx.Field, fcHome.T1, paBaserunning);
-                        homeThrowAdded = true;
-                    }
-                    else if (safeAtHome is { } s && (bhPlay.RangeM > Field.FieldGeometry.OutfieldBoundaryM || bhPlay.ThroughInfield)
-                        && !HasOutAtOtherBase(runnerMoves))
-                    {
-                        // 外野安打での生還は際どくなくても返球を描く（ボールが外野で死なない, #7）。
-                        // ただし同じ打球で本塁以外（三塁等）に憤死した走者がいるなら、実際の送球は
-                        // そちら（1プレー1送球＝BaserunningModel の outThrowUsed）へ行っている＝
-                        // ここで本塁への演出用送球を描くと、実際にアウトを取った送球が下のブロックで
-                        // 握りつぶされてしまう（issue outfield-hit-home-safe-and-third-out-throw-missing）。
-                        timeline = Match.Timeline.TimelineBuilder.AppendBackHomeThrows(
-                            timeline, bhPlay, ctx.Field, s.T1, runnerOut: false, paBaserunning);
-                        homeThrowAdded = true;
-                    }
-                }
-
-                // 本塁送球が無い外野安打は、先頭走者の到達塁へ返球してボールを内野へ戻す（#6）。
-                // 狙う塁は**走塁結果から**決める（issue #627）。打者の塁打数だけで決めていた頃は、単打で
-                // 一塁走者が三塁まで進んでも二塁へ返していた。返球到達のアンカーも同じ走者のレッグ終端に
-                // 揃える＝打者走者に紐付けると「三塁へ投げるが打者の一塁到達に合わせて着く」ことになる。
-                // トンネル（issue #632）も外野まで球が行く＝返球しないと外野手が球を持ったまま棒立ちになる
-                // （issue #629 ③と同じ症状）。ただしお手玉・悪送球・フライ落球は「拾い直し」を持つので、
-                // 下の AppendErrorReturnThrow が投げる＝二重に積まないよう ErrorPickupAt が無い失策だけを拾う。
-                // 浅い打球（46m以下）でも、他の塁で走者を刺したならその送球は実在する＝必ず描く（issue #801:
-                // 一・二塁の単打で一塁走者が三塁で刺されたのに、送球が1本も無いまま 7.6 秒でアウトになっていた）。
-                if (!homeThrowAdded && res.Play is { } ofHit
-                    && (ofHit.RangeM > Field.FieldGeometry.OutfieldBoundaryM || ofHit.ThroughInfield || HasOutAtOtherBase(runnerMoves))
-                    && (ofHit.Result is Match.Fielding.BattedBallResult.Single
-                            or Match.Fielding.BattedBallResult.Double or Match.Fielding.BattedBallResult.Triple
-                        || (ofHit.Result == Match.Fielding.BattedBallResult.Error && timeline.ErrorPickupAt is null)))
-                {
-                    var returnTo = Match.Timeline.TimelineBuilder.ResolveOutfieldReturnTarget(runnerMoves, ofHit.Result);
-                    var runnerArrive = 0.0;
-                    foreach (var leg in timeline.Runners)
-                        if (leg.Label == returnTo.AnchorLabel && leg.T1 > runnerArrive) runnerArrive = leg.T1;
-                    // 中継しきい値は肩連動（issue #526）＝判定と同じ係数を渡して絵と食い違わせない
-                    // 走者ありで外野手が転がる球を捕る打席は走りながら掬う（issue #1079・表示専用。塁上の走者＝打者走者以外）。
-                    // 捕る瞬間に球が転がっているかは AppendOutfieldReturnThrow が球の区間で見る（外野前で弾んだライナーも含む）
-                    var runThrough = runnerMoves.Any(m => m.FromBase > 0);
-                    timeline = Match.Timeline.TimelineBuilder.AppendOutfieldReturnThrow(
-                        timeline, ofHit, ctx.Field, returnTo.BaseName, runnerArrive, ctx.Fielding, paBaserunning,
-                        returnTo.RunnerOut, runThrough);
-                    // 刺した送球が「間ゼロ」でも走者より遅れて着く分は、走者を送球の到達へ揃える（issue #801・#685 と同じ）。
-                    if (returnTo.RunnerOut)
-                        timeline = Match.Timeline.TimelineBuilder.AlignTaggedRunnerToThrow(
-                            timeline, returnTo.BaseName, returnTo.AnchorLabel);
-                }
-
-                // 外野フライのタッチアップで別の走者が進塁を刺された（issue #685）: 捕った外野手からその塁へ投げる。
-                // 生還者がいると上の本塁返球は「他塁の憤死あり」で外れ、外野返球は安打専用なので、どこにも
-                // 入らず球が1本も返らないまま走者がアウトになっていた。1プレー1送球＝刺した塁へ投げる。
-                // 既に送球を積んだプレー（飛び出しの戻し送球）では AppendOutfieldReturnThrow 側が二重に投げない。
-                if (!homeThrowAdded && res.Play is { IsFly: true, Result: Match.Fielding.BattedBallResult.Out } tagPlay
-                    && HasOutAtOtherBase(runnerMoves))
-                {
-                    var tagTarget = Match.Timeline.TimelineBuilder.ResolveOutfieldReturnTarget(runnerMoves, tagPlay.Result);
-                    if (tagTarget.RunnerOut)
-                    {
-                        var runnerArrive = 0.0;
-                        foreach (var leg in timeline.Runners)
-                            if (leg.Label == tagTarget.AnchorLabel && leg.T1 > runnerArrive) runnerArrive = leg.T1;
-                        timeline = Match.Timeline.TimelineBuilder.AppendOutfieldReturnThrow(
-                            timeline, tagPlay, ctx.Field, tagTarget.BaseName, runnerArrive, ctx.Fielding, paBaserunning,
-                            runnerOut: true);
-                        timeline = Match.Timeline.TimelineBuilder.AlignTaggedRunnerToThrow(
-                            timeline, tagTarget.BaseName, tagTarget.AnchorLabel);
-                    }
-                }
-
-                // 失策でこぼれた球を拾った野手は内野へ投げ返す（issue #629 ③）。積まないと、拾った野手が
-                // 球を持ったまま棒立ちで、走者が本塁まで走り抜けるのを眺めている絵になる。
-                // 本塁クロスプレーを描いた打席では投げない＝上の AppendBackHomeThrows と二重にならない。
-                if (!homeThrowAdded && res.Play is { } errPlay && timeline.ErrorPickupAt is not null)
-                {
-                    // 同じ打球で本塁以外（三塁等）に憤死した走者がいるなら、実際の送球はそちらへ行っている
-                    // （issue outfield-hit-home-safe-and-third-out-throw-missing の続報）。以前は拾い直した
-                    // 野手を無条件で二塁/投手へ機械的に投げ返していたため、実際にアウトを取った送球が
-                    // 「棒立ち防止」の演出用送球に握りつぶされて消えていた。
-                    var errReturn = Match.Timeline.TimelineBuilder.ResolveOutfieldReturnTarget(runnerMoves, errPlay.Result);
-                    string? outAtOtherBaseName = null;
-                    var outAtOtherBaseArrive = 0.0;
-                    if (errReturn.RunnerOut)
-                    {
-                        outAtOtherBaseName = errReturn.BaseName;
-                        foreach (var leg in timeline.Runners)
-                            if (leg.Label == errReturn.AnchorLabel && leg.T1 > outAtOtherBaseArrive) outAtOtherBaseArrive = leg.T1;
-                    }
-                    timeline = Match.Timeline.TimelineBuilder.AppendErrorReturnThrow(
-                        timeline, errPlay, ctx.Field, outAtOtherBaseName, outAtOtherBaseArrive);
-                    // 刺した送球が走者より遅れて着く分は、走者を送球の到達へ揃える（issue #903。#801/#685 と同じ）。
-                    // 捕球ミスで二塁走者が三塁を狙って刺される場面は、絵の拾い直し（追いかけの脚）が判定の時計
-                    // （CatchErrorReadyAtSeconds）より遅れることがあり、揃えないと「球が届く前にアウト」になる。
-                    if (outAtOtherBaseName is not null)
-                        timeline = Match.Timeline.TimelineBuilder.AlignTaggedRunnerToThrow(
-                            timeline, outAtOtherBaseName, errReturn.AnchorLabel);
-                }
-
-                // 本塁・三塁への悪送球（issue #2327）: 判定で逸れた送球を、受け手が捕り損ねて後ろへ抜ける絵に描き替え、
-                // 「エラー」の判定を立てる。受け手は絵の送球の宛先の野手（issue #2359）で、下の対応は宛先が無いときの
-                // 塁の担当（本塁＝捕手・三塁＝三塁手）。表示専用・乱数不使用。
-                foreach (var wildMove in runnerMoves)
-                {
-                    if (wildMove.WildThrowBy is null) continue;
-                    // 送球が向かった塁: 戻し送球（issue #2327 A2/A3）は走者が戻った塁。本塁・三塁への勝負はその塁。打者（併殺の転送）は一塁。
-                    var wildBase = wildMove.DoubledOffThrowArriveSeconds is not null
-                            ? wildMove.FromBase switch { 1 => "first", 2 => "second", _ => "third" }
-                        : wildMove.ToBase == 4 ? "home"
-                        : wildMove.ToBase == 3 ? "third"
-                        : wildMove.FromBase == 0 ? "first"
-                        : null;
-                    if (wildBase is null) continue;
-                    var wildReceiver = wildBase switch
-                    {
-                        "home" => Field.FieldPosition.Catcher,
-                        "third" => Field.FieldPosition.ThirdBase,
-                        "second" => Field.FieldPosition.SecondBase,
-                        _ => Field.FieldPosition.FirstBase,
-                    };
-                    timeline = Match.Timeline.TimelineBuilder.AppendWildThrowAtBase(
-                        timeline, ctx.Field, wildBase, wildReceiver,
-                        wildMove.ThrowScatter,
-                        Match.Timeline.TimelineBuilder.RunnerLabelOf(runnerMoves, wildMove.Runner)
-                            ?? (wildMove.FromBase == 0 ? "打" : $"走{wildMove.FromBase}"));
-                }
-
-                // 外野への単打で一塁に止まる打者走者は、一塁を回って返球が内野へ戻ったら一塁へ戻る（issue #1765）。
-                // 返球の送球が全部積まれたあとに足す＝戻る時刻を外野からの返球の到達から決めるため（表示専用）。
-                if (res.Play is { } roundPlay)
-                    timeline = Match.Timeline.TimelineBuilder.AppendBatterOverrunRound(timeline, roundPlay, ctx.Field);
-
-                // 決着後の定位置戻りは、その野手が受ける・投げる最後の送球の後まで遅らせる（issue #2572・表示専用）。
-                // 送球が全部積まれたあとに1回通す＝返球の受け手が球の届く前に定位置へ戻らない。
-                timeline = Match.Timeline.TimelineBuilder.DelayReturnLegsPastThrows(timeline);
-            }
+            var timeline = ComposePlateAppearanceTimeline(
+                res, runnerMoves, batterSafeOnFc, ctx, paBaserunning, defense,
+                preFirst, preSecond, preThird, preFirstPlayer, preSecondPlayer, preThirdPlayer, outsBefore);
 
             // 振り逃げ（第3ストライク不捕球, design-14 P1-2）: 一塁空き or 2アウトの三振でのみ判定。
             // 既定オフ(DropThirdStrikeReachProb=0)では分岐自体に入らずrng消費ゼロ。投手にはKを計上したまま
@@ -3057,8 +2738,9 @@ public static class GameEngine
                     foreach (var m in countedScorers)
                         if (preThirdPlayer is not null && m.Runner.Equals(preThirdPlayer)) rbiRuns++;
             }
-            if (res.Result == PlateAppearanceResult.Strikeout && (bases.First is null || outs == 2) && !stealVacatedFirst
-                && !batteryMissEndedPa && paBaserunning.DropThirdStrikeReachProb > 0.0)
+            if (PitchPlayRules.RollsDroppedThirdStrike(
+                    res.Result == PlateAppearanceResult.Strikeout, bases.First is not null, outs, stealVacatedFirst, batteryMissEndedPa)
+                && paBaserunning.DropThirdStrikeReachProb > 0.0)
             {
                 var reachProb = MathUtil.Clamp(
                     paBaserunning.DropThirdStrikeReachProb
@@ -3067,16 +2749,15 @@ public static class GameEngine
                 if (MathUtil.Chance(reachProb, rng)
                     && session.PitchLog.Count > 0
                     // 最後の球が見逃し・空振りのストライクのときだけ（2ストライクからのバントのファウルはボールデッド＝振り逃げにならない・issue #2955）
-                    && session.LastPitchKind is PitchKind.CalledStrike or PitchKind.SwingingStrike
-                    && BaserunningModel.CanBatteryMiss(
-                        session.PitchLog[^1].LocationX, session.PitchLog[^1].LocationY, ctx.StrikeZone, paBaserunning))
+                    && PitchPlayRules.DroppedThirdStrikeStands(session.LastPitchKind, BaserunningModel.CanBatteryMiss(
+                        session.PitchLog[^1].LocationX, session.PitchLog[^1].LocationY, ctx.StrikeZone, paBaserunning)))
                 {
                     droppedThirdStrikeReached = true;
                     // 暴投か捕逸か（自責点だけが見る）。分け方は投球ごとの判定と同じ比。
+                    var (dtsWp, dtsPb) = BaserunningModel.BatteryMissProbabilities(
+                        paBaserunning, pitcher.Control, ctx.Fielding.AbilityEffect.Fielding(defense.Catcher.Catching));
                     droppedThirdStrikePassedBall = BatteryMissKind(
-                        MathUtil.Clamp(paBaserunning.WildPitchProb - (pitcher.Control - 50) * paBaserunning.WildPitchControlSlope, 0.0, 1.0),
-                        MathUtil.Clamp(paBaserunning.PassedBallProb - (ctx.Fielding.AbilityEffect.Fielding(defense.Catcher.Catching) - 50) * paBaserunning.PassedBallCatchingSlope, 0.0, 1.0),
-                        rng, inning, isTop, log.Count, session.PitchCount) == EarnedRunEvent.PassedBall;
+                        dtsWp, dtsPb, rng, inning, isTop, log.Count, session.PitchCount) == EarnedRunEvent.PassedBall;
                     // 振り逃げは捕手が球を逸らしたときにしか成立しない（上のコースのゲート＝暴投・捕逸と同じ）ので、
                     // 先に暴投と同じ ApplyBatteryMiss で走者を1つずつ進め（三塁走者は生還）、そのあと打者を一塁へ置く
                     // （issue #1142）。ApplyBatteryMiss は一塁を空けるので、2アウトで一塁が埋まっていても
@@ -3220,6 +2901,368 @@ public static class GameEngine
         offense.RecordInningRuns(runsThisHalf);
     }
 
+    /// <summary>
+    /// 打席の決着の絵（タイムライン）へ走者レッグ・送球の連鎖を合成する（CHANGELOG 32・issue #2984 で PlayHalfSteps から切り出した）。
+    /// 表示専用: 判定済みの値（打席の結果・走者の動き）から絵を組むだけで、乱数を引かず、塁・アウト・記録を一切書き換えない。
+    /// 捕捉オフ（<see cref="AtBatResult.Timeline"/> が null）なら何もせず null を返す。
+    /// </summary>
+    private static Match.Timeline.PlayTimeline? ComposePlateAppearanceTimeline(
+        AtBatResult res, IReadOnlyList<RunnerMove> runnerMoves, bool batterSafeOnFc,
+        GameContext ctx, BaserunningCoefficients paBaserunning, TeamState defense,
+        bool preFirst, bool preSecond, bool preThird,
+        Player? preFirstPlayer, Player? preSecondPlayer, Player? preThirdPlayer, int outsBefore)
+    {
+        var timeline = res.Timeline;
+        // 悪送球を拾い直してアウト（issue #1735）: 走者がいても、併殺・封殺・転送などで最初の送球を差し替える
+        // 経路が無ければ逸れた球を拾い直す絵のまま。差し替える経路があれば一塁へ正着する普通の送球を土台にする。
+        if (res.TimelineWithoutRecoveredThrow is { } plainFirstThrow
+            && (batterSafeOnFc || runnerMoves.Any(m => m.Out || m.SelfForceDoublePlayLead || m.FirstBaseSelfForceTag
+                                                       || m.ForceOnly || m.HomeForceRelay || m.HomeRelaySkipped)))
+            timeline = plainFirstThrow;
+        if (timeline is not null)
+        {
+            if (runnerMoves.Count > 0)
+            {
+                // フライ捕球なら捕球時刻を渡す＝進塁する走者は全員タッチアップ（捕球起点）になる。
+                var flyCaughtAt = res.Play is { IsFly: true, Result: Match.Fielding.BattedBallResult.Out } caughtFly
+                    ? caughtFly.FieldedAtSeconds ?? caughtFly.HangTimeSeconds   // 接触からの秒（TagUpCatchAtSeconds と同じ基準）
+                    : (double?)null;
+                // 失策の連鎖（design-14 P1-6）で同一走者に積まれた続きの move は、失策の瞬間より前に
+                // 走り出させない（issue error-extra-advance-phantom-runner）。悪送球＝一塁へ届くはずだった時刻。
+                var errorAt = res.Play is { Result: Match.Fielding.BattedBallResult.Error } chainErrPlay
+                    ? chainErrPlay.ErrorAtSeconds
+                      ?? (chainErrPlay.ErrorKind == Match.Fielding.FieldingErrorKind.Throw ? chainErrPlay.ThrowArriveSeconds : null)
+                    : null;
+                timeline = Match.Timeline.TimelineBuilder.AppendRunnerLegs(
+                    timeline, runnerMoves, ctx.Field, paBaserunning, ctx.Fielding, flyCaughtAt, errorAt);
+
+                // 併殺(二塁封殺)かつ内野ゴロなら、ボールの送球連鎖を 6-4-3 型に差し替える（設計書12 §2, F1 Slice 3）。
+                // 野選（FC, design-14 P1-1）も同じ二塁封殺 RunnerMove を積む。BuildBattedBall は二塁封殺・
+                // 野選の区別を知らずに「打」レッグ・判定を一塁アウトとして作ってしまっている（打球の基礎
+                // 解決＝直接送球1本の前提で組むため）ので、FCでも呼んで実際の結末（打者セーフ）へ
+                // 描き直す（issue double-play-throw-pace-and-second-out-call の追加報告。以前は !batterSafeOnFc
+                // で除外していたため、野選が「打者も一塁アウト＝併殺成立」に誤って見えていた）。
+                var hasForceAtSecond = false;
+                RunnerMove? selfForceLead = null;
+                RunnerMove? firstBaseSelfForceTag = null;
+                var forceOnlyDraw = false;   // 先の走者を封殺するだけ＝一塁へ転送しない（issue #797）
+                foreach (var m in runnerMoves)
+                {
+                    // SelfForceDoublePlayLead を先に見る: 二塁の自己フォース（issue #1549・6-6-3/4-4-3）は
+                    // 対象走者・対象塁が標準の二塁封殺ルートと同じ一塁走者・二塁のまま（FromBase=1/ToBase=2/
+                    // Force=true も同じ形）＝Force だけでは区別できない。三塁/本塁の自己フォース代替と同じ
+                    // SelfForceDoublePlayLead フラグで先に拾い、取れなければ標準の二塁封殺（Force）、
+                    // それも無ければ一塁手自己フォース→二塁タッチ（issue 3-6-tag-double-play・同じ
+                    // FromBase=1/ToBase=2 でも Force=false）の順で判定する。
+                    if (m.SelfForceDoublePlayLead) selfForceLead = m;
+                    else if (m.Out && m.FromBase == 1 && m.ToBase == 2 && m.Force) hasForceAtSecond = true;
+                    else if (m.FirstBaseSelfForceTag) firstBaseSelfForceTag = m;
+                    if (m.ForceOnly) forceOnlyDraw = true;
+                }
+                if (hasForceAtSecond && res.Play is { IsFly: false } dpPlay)
+                {
+                    // 打者走者の一塁到達（"打"レッグ終端）を食い違いガードのアンカーにする。
+                    var batterArrive = timeline.Duration;
+                    foreach (var leg in timeline.Runners)
+                    {
+                        if (leg.Label == "打") { batterArrive = leg.T1; break; }
+                    }
+                    // 判定側（BaserunningModel.ResolveDoublePlay）と同じ値を渡す＝絵と判定が同じ秒で組まれる
+                    // （issue double-play-throw-pace-and-second-out-call 案B/C）。
+                    var pivotSprintSpeedByRole = new Dictionary<Field.FieldPosition, double>
+                    {
+                        [Field.FieldPosition.SecondBase] =
+                            defense.PlayerAtPosition(Field.FieldPosition.SecondBase)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
+                                ?? new FielderAttributes().SprintSpeedMps,
+                        [Field.FieldPosition.Shortstop] =
+                            defense.PlayerAtPosition(Field.FieldPosition.Shortstop)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
+                                ?? new FielderAttributes().SprintSpeedMps,
+                        // 一塁手が処理した併殺（3-6-3）で投げ終えてから一塁へ戻る脚・投手の一塁カバーの脚（issue #1853・表示専用）
+                        [Field.FieldPosition.FirstBase] =
+                            defense.PlayerAtPosition(Field.FieldPosition.FirstBase)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
+                                ?? new FielderAttributes().SprintSpeedMps,
+                        [Field.FieldPosition.Pitcher] =
+                            defense.PlayerAtPosition(Field.FieldPosition.Pitcher)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
+                                ?? new FielderAttributes().SprintSpeedMps,
+                    };
+                    // 中継球速（issue⑦）: 絵側の二塁カバー役は AppendDoublePlayThrows 内部の実際の陣形
+                    // （CoverRoleAt）で決まる＝2B/SSどちらが来ても引けるよう両方を渡す。判定側
+                    // （HomePlayContext.DoublePlayPivotArmMps）とは別経路の辞書だが、実際に選ばれる役
+                    // （二塁手/遊撃手のどちらが処理側と反対か）は同じ対応（DefensiveFormation）から
+                    // 出るので値は一致する。
+                    var pivotThrowSpeedByRole = new Dictionary<Field.FieldPosition, double>
+                    {
+                        [Field.FieldPosition.SecondBase] =
+                            defense.PlayerAtPosition(Field.FieldPosition.SecondBase)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps
+                                ?? new FielderAttributes().ThrowSpeedMps,
+                        [Field.FieldPosition.Shortstop] =
+                            defense.PlayerAtPosition(Field.FieldPosition.Shortstop)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps
+                                ?? new FielderAttributes().ThrowSpeedMps,
+                    };
+                    // 転送の握り替え（issue #2616）も判定側と同じく二塁に入った野手の値。
+                    var pivotTransferByRole = new Dictionary<Field.FieldPosition, int>
+                    {
+                        [Field.FieldPosition.SecondBase] =
+                            defense.PlayerAtPosition(Field.FieldPosition.SecondBase)?.ToFielder(ctx.Baserunning.AbilityEffect).Transfer
+                                ?? new FielderAttributes().Transfer,
+                        [Field.FieldPosition.Shortstop] =
+                            defense.PlayerAtPosition(Field.FieldPosition.Shortstop)?.ToFielder(ctx.Baserunning.AbilityEffect).Transfer
+                                ?? new FielderAttributes().Transfer,
+                    };
+                    timeline = Match.Timeline.TimelineBuilder.AppendDoublePlayThrows(
+                        timeline, dpPlay, ctx.Field, batterArrive, ctx.Baserunning,
+                        pivotSprintSpeedByRole, batterOut: !batterSafeOnFc,
+                        pivotThrowSpeedByRole: pivotThrowSpeedByRole, relayToFirst: !forceOnlyDraw,
+                        wildPivot: runnerMoves.Any(m => m.FromBase == 0 && m.WildThrowBy is not null),
+                        pivotTransferByRole: pivotTransferByRole);
+                }
+                // 併殺の代替ルート（二塁/三塁/本塁の自己フォース, issue #1549・Q31）: 遊撃手/二塁手/三塁手/
+                // 捕手/投手が自打球を自分でベースへ運んで封殺→一塁へ自己送球。上の二塁封殺(hasForceAtSecond)
+                // とは互いに排他（BaserunningModel.ResolveDoublePlay がどちらか一方の経路しか選ばないため。
+                // 二塁の自己フォースは対象塁も二塁のままだが、SelfForceDoublePlayLead を上で先に拾うので
+                // hasForceAtSecond 側へは吸われない）。
+                else if (selfForceLead is { } sfl && res.Play is { IsFly: false } sfPlay)
+                {
+                    var batterArrive = timeline.Duration;
+                    foreach (var leg in timeline.Runners)
+                    {
+                        if (leg.Label == "打") { batterArrive = leg.T1; break; }
+                    }
+                    // 自分で運ぶ秒は判定と同じ本人の脚（HomePlayContext.SelfForceSprintSpeedMps と同じ出所・issue #1549）。
+                    var sfSprint = sfPlay.FielderRole is { } sfRole
+                        ? defense.PlayerAtPosition(sfRole)?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps
+                        : null;
+                    timeline = Match.Timeline.TimelineBuilder.AppendSelfForceDoublePlayThrows(
+                        timeline, sfPlay, ctx.Field, batterArrive, sfl.ToBase, ctx.Baserunning,
+                        batterOut: !batterSafeOnFc, relayToFirst: !forceOnlyDraw, selfForceSprintSpeedMps: sfSprint);
+                }
+                // 併殺の代替ルート（一塁手の自己フォース→二塁タッチ, issue 3-6-tag-double-play）:
+                // 一塁手が自打球を自分で一塁へ運んでフォース（送球なし）→二塁へ送球して一塁走者にタッチ。
+                // 上の二塁封殺(hasForceAtSecond)・三塁/本塁の自己フォース(selfForceLead)とは互いに排他
+                // （BaserunningModel.ResolveDoublePlay がどちらか一方の経路しか選ばないため）。
+                else if (firstBaseSelfForceTag is { } fbt && res.Play is { IsFly: false } fbtPlay)
+                {
+                    // 一塁へ走り込む秒は判定と同じ本人の脚（issue #1549）。
+                    var fbtSprint = defense.PlayerAtPosition(Field.FieldPosition.FirstBase)
+                        ?.ToFielder(ctx.Baserunning.AbilityEffect).SprintSpeedMps;
+                    timeline = Match.Timeline.TimelineBuilder.AppendFirstBaseSelfForceTagThrows(
+                        timeline, fbtPlay, ctx.Field, ctx.Baserunning, runnerOut: fbt.Out,
+                        selfForceSprintSpeedMps: fbtSprint);
+                }
+
+                // 飛び出しの勝負（フライ捕球→一塁走者が戻る vs 戻し送球）: 戻し送球を描く
+                // （issue fly-out-runner-dp-table-and-doubled-off-depiction）。走者レッグは AppendRunnerLegs が積む。
+                if (res.Play is { IsFly: true } doPlay)
+                {
+                    timeline = Match.Timeline.TimelineBuilder.AppendDoubledOffThrow(
+                        timeline, doPlay, runnerMoves, ctx.Field, paBaserunning);
+                }
+            }
+
+            // 打席前から塁上にいて動かなかった走者を静止トークンで描く（#3）。移動走者とは二重に描かない。
+            // 2アウトのフライアウトはタッチアップ不要のため、静止させず接触直後にスタートさせる（#299）。
+            // 2アウトのゴロアウトもフォースの有無に関係なく全走者が走り、打者が一塁でアウトになる時刻で止まる（#625・#2245）。
+            timeline = Match.Timeline.TimelineBuilder.AppendHeldRunners(
+                timeline, preFirst, preSecond, preThird,
+                preFirstPlayer, preSecondPlayer, preThirdPlayer,
+                runnerMoves, ctx.Field, outsBefore, res.Play, paBaserunning);
+
+            // ゴロの進塁打で二塁走者が三塁で刺された（issue #801）: 打者を取った一塁から三塁へ転送する。
+            // 判定はこの転送との勝負で決まっているのに、絵には一塁への送球しか無かった。
+            if (res.Play is { IsFly: false } advPlay
+                && runnerMoves.Any(m => m.FromBase == 2 && m.ToBase == 3 && m.Out && !m.Force))
+            {
+                var advTarget = Match.Timeline.TimelineBuilder.ResolveOutfieldReturnTarget(runnerMoves, advPlay.Result);
+                if (advTarget.RunnerOut && advTarget.BaseName == "third")
+                    timeline = Match.Timeline.TimelineBuilder.AppendAdvanceRelayToThird(
+                        timeline, advPlay, ctx.Field, advTarget.AnchorLabel, paBaserunning);
+            }
+
+            // バックホーム: 本塁で憤死した走者、または外野安打で生還した走者がいれば送球連鎖
+            // （外野→中継→本塁）を描く（設計書12 §3, F2 Slice D＋#7 セーフ生還も描く）。
+            var homeThrowAdded = false;
+            // 三塁への悪送球（issue #2327）: 走者は三塁を回って還る＝動きは1本（一→本）にまとまり、上の返球の向き先の
+            // 決め方では本塁や二塁へ投げる絵になる。実際の送球は三塁へ行った＝三塁へ返球を描き、下で悪送球に描き替える。
+            if (res.Play is { } thirdWildPlay
+                && runnerMoves.Any(m => m.WildThrowBy is not null && m.ToBase == 3 && m.DoubledOffThrowArriveSeconds is null))
+            {
+                timeline = Match.Timeline.TimelineBuilder.AppendOutfieldReturnThrow(
+                    timeline, thirdWildPlay, ctx.Field, "third", 0.0, ctx.Fielding, paBaserunning, runnerOut: false,
+                    runnerMoves.Any(m => m.FromBase > 0));
+                homeThrowAdded = true;
+            }
+            // 本塁の自己フォース併殺（Q31）は本塁への球（運び／捕手への送球）を AppendSelfForceDoublePlayThrows が
+            // 既に描いている＝ここでもう1本描くと、同じ瞬間に2本の球が本塁へ向かう（issue #830 で表に出た）
+            var selfForceAtHome = runnerMoves.Any(m => m.SelfForceDoublePlayLead && m.ToBase == 4 && m.Out);
+            homeThrowAdded |= selfForceAtHome;
+            // 戻し送球が抜けた打席（issue #2327 A3）: 送球は戻った走者の塁へ行った（AppendDoubledOffThrow が描く）＝本塁への
+            // 返球は描かない。抜けた走者自身が還った場合だけでなく、別の走者がタッチアップで還った場合も（issue #2359）。
+            homeThrowAdded |= runnerMoves.Any(m => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null);
+            if (res.Play is { FielderThrowSpeedMps: not null } bhPlay && !selfForceAtHome && !homeThrowAdded)
+            {
+                var (outAtHome, safeAtHome) = FindHomeArrivals(timeline, runnerMoves);
+                if (outAtHome is { } o)
+                {
+                    timeline = Match.Timeline.TimelineBuilder.AppendBackHomeThrows(
+                        timeline, bhPlay, ctx.Field, o.T1, runnerOut: true, paBaserunning,
+                        forceAtHome: runnerMoves.Any(m => m.ToBase == 4 && m.Out && m.Force));
+                    homeThrowAdded = true;
+                    // 本封→一封（issue #741）: 本塁封殺のあと捕手が一塁へ転送した。打者の生死は判定どおり。
+                    if (runnerMoves.Any(m => m.HomeForceRelay || m.HomeRelaySkipped))
+                    {
+                        var batterArrive = timeline.Duration;
+                        foreach (var leg in timeline.Runners)
+                            if (leg.Label == "打") { batterArrive = leg.T1; break; }
+                        // タッチで刺したとき（Force でない）は、走者が着いてから転送する／間に合わない見込みなら投げない（issue #2573）。
+                        var relayMove = runnerMoves.First(m => m.HomeForceRelay || m.HomeRelaySkipped);
+                        timeline = Match.Timeline.TimelineBuilder.AppendHomeForceRelay(
+                            timeline, ctx.Field, batterArrive, batterOut: !batterSafeOnFc, paBaserunning,
+                            runnerArriveAnchor: relayMove.Force ? null : o.T1, throwToFirst: !relayMove.HomeRelaySkipped);
+                    }
+                }
+                else if (safeAtHome is { } fcHome && batterSafeOnFc && res.Result == PlateAppearanceResult.InPlayOut
+                    && bhPlay is { IsFly: false } && !HasOutAtOtherBase(runnerMoves))
+                {
+                    // 本塁へ投げてセーフ＝打者は野選で一塁セーフ（一塁へは投げていない）。issue #1240。
+                    timeline = Match.Timeline.TimelineBuilder.AppendHomeSafeFieldersChoice(
+                        timeline, bhPlay, ctx.Field, fcHome.T1, paBaserunning);
+                    homeThrowAdded = true;
+                }
+                else if (safeAtHome is { } s && (bhPlay.RangeM > Field.FieldGeometry.OutfieldBoundaryM || bhPlay.ThroughInfield)
+                    && !HasOutAtOtherBase(runnerMoves))
+                {
+                    // 外野安打での生還は際どくなくても返球を描く（ボールが外野で死なない, #7）。
+                    // ただし同じ打球で本塁以外（三塁等）に憤死した走者がいるなら、実際の送球は
+                    // そちら（1プレー1送球＝BaserunningModel の outThrowUsed）へ行っている＝
+                    // ここで本塁への演出用送球を描くと、実際にアウトを取った送球が下のブロックで
+                    // 握りつぶされてしまう（issue outfield-hit-home-safe-and-third-out-throw-missing）。
+                    timeline = Match.Timeline.TimelineBuilder.AppendBackHomeThrows(
+                        timeline, bhPlay, ctx.Field, s.T1, runnerOut: false, paBaserunning);
+                    homeThrowAdded = true;
+                }
+            }
+
+            // 本塁送球が無い外野安打は、先頭走者の到達塁へ返球してボールを内野へ戻す（#6）。
+            // 狙う塁は**走塁結果から**決める（issue #627）。打者の塁打数だけで決めていた頃は、単打で
+            // 一塁走者が三塁まで進んでも二塁へ返していた。返球到達のアンカーも同じ走者のレッグ終端に
+            // 揃える＝打者走者に紐付けると「三塁へ投げるが打者の一塁到達に合わせて着く」ことになる。
+            // トンネル（issue #632）も外野まで球が行く＝返球しないと外野手が球を持ったまま棒立ちになる
+            // （issue #629 ③と同じ症状）。ただしお手玉・悪送球・フライ落球は「拾い直し」を持つので、
+            // 下の AppendErrorReturnThrow が投げる＝二重に積まないよう ErrorPickupAt が無い失策だけを拾う。
+            // 浅い打球（46m以下）でも、他の塁で走者を刺したならその送球は実在する＝必ず描く（issue #801:
+            // 一・二塁の単打で一塁走者が三塁で刺されたのに、送球が1本も無いまま 7.6 秒でアウトになっていた）。
+            if (!homeThrowAdded && res.Play is { } ofHit
+                && (ofHit.RangeM > Field.FieldGeometry.OutfieldBoundaryM || ofHit.ThroughInfield || HasOutAtOtherBase(runnerMoves))
+                && (ofHit.Result is Match.Fielding.BattedBallResult.Single
+                        or Match.Fielding.BattedBallResult.Double or Match.Fielding.BattedBallResult.Triple
+                    || (ofHit.Result == Match.Fielding.BattedBallResult.Error && timeline.ErrorPickupAt is null)))
+            {
+                var returnTo = Match.Timeline.TimelineBuilder.ResolveOutfieldReturnTarget(runnerMoves, ofHit.Result);
+                var runnerArrive = 0.0;
+                foreach (var leg in timeline.Runners)
+                    if (leg.Label == returnTo.AnchorLabel && leg.T1 > runnerArrive) runnerArrive = leg.T1;
+                // 中継しきい値は肩連動（issue #526）＝判定と同じ係数を渡して絵と食い違わせない
+                // 走者ありで外野手が転がる球を捕る打席は走りながら掬う（issue #1079・表示専用。塁上の走者＝打者走者以外）。
+                // 捕る瞬間に球が転がっているかは AppendOutfieldReturnThrow が球の区間で見る（外野前で弾んだライナーも含む）
+                var runThrough = runnerMoves.Any(m => m.FromBase > 0);
+                timeline = Match.Timeline.TimelineBuilder.AppendOutfieldReturnThrow(
+                    timeline, ofHit, ctx.Field, returnTo.BaseName, runnerArrive, ctx.Fielding, paBaserunning,
+                    returnTo.RunnerOut, runThrough);
+                // 刺した送球が「間ゼロ」でも走者より遅れて着く分は、走者を送球の到達へ揃える（issue #801・#685 と同じ）。
+                if (returnTo.RunnerOut)
+                    timeline = Match.Timeline.TimelineBuilder.AlignTaggedRunnerToThrow(
+                        timeline, returnTo.BaseName, returnTo.AnchorLabel);
+            }
+
+            // 外野フライのタッチアップで別の走者が進塁を刺された（issue #685）: 捕った外野手からその塁へ投げる。
+            // 生還者がいると上の本塁返球は「他塁の憤死あり」で外れ、外野返球は安打専用なので、どこにも
+            // 入らず球が1本も返らないまま走者がアウトになっていた。1プレー1送球＝刺した塁へ投げる。
+            // 既に送球を積んだプレー（飛び出しの戻し送球）では AppendOutfieldReturnThrow 側が二重に投げない。
+            if (!homeThrowAdded && res.Play is { IsFly: true, Result: Match.Fielding.BattedBallResult.Out } tagPlay
+                && HasOutAtOtherBase(runnerMoves))
+            {
+                var tagTarget = Match.Timeline.TimelineBuilder.ResolveOutfieldReturnTarget(runnerMoves, tagPlay.Result);
+                if (tagTarget.RunnerOut)
+                {
+                    var runnerArrive = 0.0;
+                    foreach (var leg in timeline.Runners)
+                        if (leg.Label == tagTarget.AnchorLabel && leg.T1 > runnerArrive) runnerArrive = leg.T1;
+                    timeline = Match.Timeline.TimelineBuilder.AppendOutfieldReturnThrow(
+                        timeline, tagPlay, ctx.Field, tagTarget.BaseName, runnerArrive, ctx.Fielding, paBaserunning,
+                        runnerOut: true);
+                    timeline = Match.Timeline.TimelineBuilder.AlignTaggedRunnerToThrow(
+                        timeline, tagTarget.BaseName, tagTarget.AnchorLabel);
+                }
+            }
+
+            // 失策でこぼれた球を拾った野手は内野へ投げ返す（issue #629 ③）。積まないと、拾った野手が
+            // 球を持ったまま棒立ちで、走者が本塁まで走り抜けるのを眺めている絵になる。
+            // 本塁クロスプレーを描いた打席では投げない＝上の AppendBackHomeThrows と二重にならない。
+            if (!homeThrowAdded && res.Play is { } errPlay && timeline.ErrorPickupAt is not null)
+            {
+                // 同じ打球で本塁以外（三塁等）に憤死した走者がいるなら、実際の送球はそちらへ行っている
+                // （issue outfield-hit-home-safe-and-third-out-throw-missing の続報）。以前は拾い直した
+                // 野手を無条件で二塁/投手へ機械的に投げ返していたため、実際にアウトを取った送球が
+                // 「棒立ち防止」の演出用送球に握りつぶされて消えていた。
+                var errReturn = Match.Timeline.TimelineBuilder.ResolveOutfieldReturnTarget(runnerMoves, errPlay.Result);
+                string? outAtOtherBaseName = null;
+                var outAtOtherBaseArrive = 0.0;
+                if (errReturn.RunnerOut)
+                {
+                    outAtOtherBaseName = errReturn.BaseName;
+                    foreach (var leg in timeline.Runners)
+                        if (leg.Label == errReturn.AnchorLabel && leg.T1 > outAtOtherBaseArrive) outAtOtherBaseArrive = leg.T1;
+                }
+                timeline = Match.Timeline.TimelineBuilder.AppendErrorReturnThrow(
+                    timeline, errPlay, ctx.Field, outAtOtherBaseName, outAtOtherBaseArrive);
+                // 刺した送球が走者より遅れて着く分は、走者を送球の到達へ揃える（issue #903。#801/#685 と同じ）。
+                // 捕球ミスで二塁走者が三塁を狙って刺される場面は、絵の拾い直し（追いかけの脚）が判定の時計
+                // （CatchErrorReadyAtSeconds）より遅れることがあり、揃えないと「球が届く前にアウト」になる。
+                if (outAtOtherBaseName is not null)
+                    timeline = Match.Timeline.TimelineBuilder.AlignTaggedRunnerToThrow(
+                        timeline, outAtOtherBaseName, errReturn.AnchorLabel);
+            }
+
+            // 本塁・三塁への悪送球（issue #2327）: 判定で逸れた送球を、受け手が捕り損ねて後ろへ抜ける絵に描き替え、
+            // 「エラー」の判定を立てる。受け手は絵の送球の宛先の野手（issue #2359）で、下の対応は宛先が無いときの
+            // 塁の担当（本塁＝捕手・三塁＝三塁手）。表示専用・乱数不使用。
+            foreach (var wildMove in runnerMoves)
+            {
+                if (wildMove.WildThrowBy is null) continue;
+                // 送球が向かった塁: 戻し送球（issue #2327 A2/A3）は走者が戻った塁。本塁・三塁への勝負はその塁。打者（併殺の転送）は一塁。
+                var wildBase = wildMove.DoubledOffThrowArriveSeconds is not null
+                        ? wildMove.FromBase switch { 1 => "first", 2 => "second", _ => "third" }
+                    : wildMove.ToBase == 4 ? "home"
+                    : wildMove.ToBase == 3 ? "third"
+                    : wildMove.FromBase == 0 ? "first"
+                    : null;
+                if (wildBase is null) continue;
+                var wildReceiver = wildBase switch
+                {
+                    "home" => Field.FieldPosition.Catcher,
+                    "third" => Field.FieldPosition.ThirdBase,
+                    "second" => Field.FieldPosition.SecondBase,
+                    _ => Field.FieldPosition.FirstBase,
+                };
+                timeline = Match.Timeline.TimelineBuilder.AppendWildThrowAtBase(
+                    timeline, ctx.Field, wildBase, wildReceiver,
+                    wildMove.ThrowScatter,
+                    Match.Timeline.TimelineBuilder.RunnerLabelOf(runnerMoves, wildMove.Runner)
+                        ?? (wildMove.FromBase == 0 ? "打" : $"走{wildMove.FromBase}"));
+            }
+
+            // 外野への単打で一塁に止まる打者走者は、一塁を回って返球が内野へ戻ったら一塁へ戻る（issue #1765）。
+            // 返球の送球が全部積まれたあとに足す＝戻る時刻を外野からの返球の到達から決めるため（表示専用）。
+            if (res.Play is { } roundPlay)
+                timeline = Match.Timeline.TimelineBuilder.AppendBatterOverrunRound(timeline, roundPlay, ctx.Field);
+
+            // 決着後の定位置戻りは、その野手が受ける・投げる最後の送球の後まで遅らせる（issue #2572・表示専用）。
+            // 送球が全部積まれたあとに1回通す＝返球の受け手が球の届く前に定位置へ戻らない。
+            timeline = Match.Timeline.TimelineBuilder.DelayReturnLegsPastThrows(timeline);
+        }
+        return timeline;
+    }
+
     /// <summary>暴投か捕逸か（規則 9.16・issue #1934 案A）: 起きた後に2つの確率の比で分ける。本流の乱数は進めない。</summary>
     private static EarnedRunEvent BatteryMissKind(
         double wildPitch, double passedBall, IRandomSource rng, int inning, bool isTop, int paIndex, int pitchNumber)
@@ -3331,7 +3374,8 @@ public static class GameEngine
             role => role is { } r && defense.PlayerAtPosition(r) is { } pl
                 ? pl.ToFielder(ctx.Baserunning.AbilityEffect).ThrowAccuracy
                 : 50,
-            rng.Fork(0x859_0000_0000UL ^ salt));
+            rng.Fork(0x859_0000_0000UL ^ salt),
+            ctx.Fielding, ctx.Baserunning);
     }
 
     /// <summary>
@@ -3500,7 +3544,7 @@ public static class GameEngine
                 defense.TimeoutSense(ctx.Tactics.TimeoutSenseNeutral),
                 ctx.Personalities.CoachingReceptivity(currentPitcher.Receptiveness), ctx.Tactics,
                 TimeoutMessenger.Factor(defense.DefenseMessenger, currentPitcher, toPitcher: true,
-                    ctx.Tactics, ctx.Personalities, defense.DefenseMessengerFromBench ? defense.Captain : null,
+                    ctx.Tactics, ctx.Personalities, defense.DefenseMessengerIsBenchCaptain ? defense.DefenseMessenger : null,
                     ctx.Batting.AbilityEffect.DeltaInt)
                 // 結束（設計書23 §3.4）: 伝令の効きに 1 + c1×(U−50)/50。U=50 で恒等。
                 * Cohesion.MessengerMultiplier(defense.CohesionValue(ctx.Cohesion), ctx.Cohesion));
@@ -3509,7 +3553,7 @@ public static class GameEngine
                 offense.TimeoutSense(ctx.Tactics.TimeoutSenseNeutral),
                 ctx.Personalities.CoachingReceptivity(batter.Receptiveness), ctx.Tactics,
                 TimeoutMessenger.Factor(offense.OffenseMessenger, batter, toPitcher: false,
-                    ctx.Tactics, ctx.Personalities, offense.OffenseMessengerFromBench ? offense.Captain : null,
+                    ctx.Tactics, ctx.Personalities, offense.OffenseMessengerIsBenchCaptain ? offense.OffenseMessenger : null,
                     ctx.Batting.AbilityEffect.DeltaInt)
                 * Cohesion.MessengerMultiplier(offense.CohesionValue(ctx.Cohesion), ctx.Cohesion));
 
@@ -3943,6 +3987,7 @@ public static class GameEngine
         {
             PitcherThrows = opponent.CurrentPitcher?.Throws,   // 左右の相性（プラトーン）判断用
             DefenseSlotSwappable = SwappableSlotsOf(team),
+            DhPlayer = team.UsesDh ? team.CurrentLineup[team.DhSlot] : null,
         };
     }
 

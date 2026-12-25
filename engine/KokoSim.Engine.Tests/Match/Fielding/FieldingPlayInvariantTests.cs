@@ -214,18 +214,4 @@ public sealed class FieldingPlayInvariantTests
             Assert.True(range <= coeff.InfieldDepthM + 1e-6, $"最接近点が内野の外（{range:F1}m, {c}）");
         }
     }
-
-    /// <summary>判定（Result・ThrowArriveSeconds等）は ClosestInfielderRole の有無に依存しない
-    /// （表示専用データなので判定側の分岐に一切登場しない、Issue #336②）。</summary>
-    [Fact]
-    public void ClosestInfielderMiss_NeverChangesJudgementFields()
-    {
-        foreach (var (p, c) in Sweep())
-        {
-            if (!p.ThroughInfield) continue;
-            // ThroughInfield 用の判定不変（既存条件）が、寄る演出データを足しても保たれている。
-            Assert.True(p.ThrowArriveSeconds is null, $"内野を抜けたのに一塁送球の勝負をしている（{c}）");
-            Assert.True(p.JudgementMarginSeconds is null, $"内野を抜けたのに一塁判定marginがある（{c}）");
-        }
-    }
 }

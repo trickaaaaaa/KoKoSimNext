@@ -258,14 +258,16 @@ public sealed class RegionalDrawTests
     }
 
     [Fact]
-    public void PrefectureTournamentDraw_IsUnchanged_WhenNoRegionalPlanIsGiven()
+    public void PrefectureTournamentDraw_PinsTheCurrentArrangement_WhenNoRegionalPlanIsGiven()
     {
         // 県大会・甲子園は従来の抽選のまま（地区大会の一式を渡さない経路）。
         var schools = Enumerable.Range(0, 40).Select(i => new School { Id = i, Name = $"S{i}", PrefectureId = 0, Strength = 30 + i }).ToList();
+        // 今の並び（スロット順の校ID・空きは -1）を書いて固定する＝抽選の決まりを変えたらここが赤くなる。
         var a = TournamentDraw.Arrange(schools, new Xoshiro256Random(9).Fork(TournamentDraw.DrawStreamId));
-        var r = Knockout.Run(schools, new NationCoefficients(), new Xoshiro256Random(9));
-        var b = Knockout.Run(schools, new NationCoefficients(), new Xoshiro256Random(9), regionalDraw: null);
-        Assert.Equal(r.Placement.Select(s => s.Id), b.Placement.Select(s => s.Id));
         Assert.Equal(64, a.Length);
+        Assert.Equal(
+            new[] { 39, -1, 15, 6, 23, -1, 25, -1, 26, -1, 16, 19, 18, -1, 14, -1, 36, -1, 11, 31, 28, -1, 17, -1, 1, -1, 35, 24, 10, -1, 13, -1,
+                    38, -1, 3, 21, 20, -1, 5, -1, 8, -1, 9, 30, 4, -1, 12, -1, 37, -1, 0, 34, 29, -1, 27, -1, 33, -1, 32, 2, 7, -1, 22, -1 },
+            a.Select(s => s?.Id ?? -1));
     }
 }

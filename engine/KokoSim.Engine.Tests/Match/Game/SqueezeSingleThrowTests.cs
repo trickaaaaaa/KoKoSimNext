@@ -105,18 +105,20 @@ public sealed class SqueezeSingleThrowTests
     public void HomeThrowThatFindsRunnerSafe_NeverGivesTheDefenseABatterOut()
     {
         var rng = new Xoshiro256Random(21);
-        var seenSafeAtHome = false;
-        for (var i = 0; i < 20000 && !seenSafeAtHome; i++)
+        var seenSafeAtHome = 0;
+        for (var i = 0; i < 20000; i++)
         {
             var o = SqueezeResolver.Resolve(new Player { Bunt = 70 }, new Player { Baserunning = 1, Speed = 1 },
                 Pitcher, 0.0, 0.0, null, null, Field, Fielders, FieldingCoeff, 0.0, C, rng);
-            if (!IsBallInPlay(o) || o.RunnerOut || o.Runs != 1 || o.Bunt == BuntResult.SacrificeSuccess) continue;
+            // 見たい形＝本塁へ投げて、走者が間に合った（刺せなかった）局面。打者アウトの形（SacrificeSuccess）も飛ばさず通す。
+            if (!IsBallInPlay(o) || !o.ThrewHome || o.RunnerOut) continue;
+            Assert.Equal(1, o.Runs);
             // 本塁へ投げて間に合われた形: 打者は一塁で生きる（安打か野選）。
             Assert.False(o.BatterOut);
-            Assert.True(o.Bunt is BuntResult.InfieldHit or BuntResult.FieldersChoice);
-            seenSafeAtHome = true;
+            Assert.True(o.Bunt is BuntResult.InfieldHit or BuntResult.FieldersChoice, $"{o.Bunt}");
+            seenSafeAtHome++;
         }
-        Assert.True(seenSafeAtHome);
+        Assert.True(seenSafeAtHome > 0);
     }
 
     [Fact]

@@ -69,7 +69,7 @@ public sealed class HomeAwayAssignmentTests
         for (var i = 0; i < 200 && !found; i++)
         {
             var r = ResolveLikePlayerMatchResolver(managerIsAway: true, root.Fork((ulong)i));
-            if (r.InningsPlayed == 9 && r.HomeWon) found = true;
+            if (r.WalkoffWin) found = true;
         }
         Assert.True(found, "先攻(away)の自校が9回でサヨナラ負けする試合が1つも見つからなかった。");
     }

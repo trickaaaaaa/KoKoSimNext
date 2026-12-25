@@ -239,16 +239,19 @@ public sealed class UniformNumberAssignerTests
     [Fact]
     public void FillVacancies_StopsWhenBenchOutIsExhausted_LeavesRemainingSlotsVacant()
     {
-        // 20人ちょうど、うち2名だけベンチ外(番号0)。空き番号は 2 つ用意する。
+        // 空き番号は 2 つ（6 と 16）だが、ベンチ外の候補は1名だけ（16番の選手は部を去った）。
         var roster = Roster(20);
         UniformNumberAssigner.AutoAssign(roster);
-        UniformNumberAssigner.Clear(roster[5]);   // 6番が空く
-        UniformNumberAssigner.Clear(roster[15]);  // 16番が空く
-        // ベンチ外は roster[5]と roster[15]のみ(2名)。空き番号も6,16の2つ＝過不足なく埋まる。
+        roster.RemoveAt(15);                      // 16番が空く（候補にはならない）
+        UniformNumberAssigner.Clear(roster[5]);   // 6番が空く＝候補はこの1名だけ
 
         UniformNumberAssigner.FillVacancies(roster);
 
+        // 候補が尽きた時点で止まる＝空き番号が余っても例外にならず、全員に重複なく番号がある。
         Assert.DoesNotContain(roster, p => p.UniformNumber == 0);
+        Assert.Equal(6, roster[5].UniformNumber);   // 若い空き番号から埋まり、16番は余ったまま
+        Assert.DoesNotContain(roster, p => p.UniformNumber == 16);
+        Assert.Equal(roster.Count, roster.Select(p => p.UniformNumber).Distinct().Count());
         Assert.True(UniformNumberAssigner.Validate(roster));
     }
 

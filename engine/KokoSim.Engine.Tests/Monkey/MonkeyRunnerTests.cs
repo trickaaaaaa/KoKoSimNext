@@ -200,6 +200,6 @@ public sealed class MonkeyRunnerTests
     {
         Assert.Equal(2, MonkeyCommand.Run(new[] { "--replay", "garbage" }));
         Assert.Equal(0, MonkeyCommand.Run(new[] { "--replay", new MonkeyCase(MonkeyKind.Save, 4UL).ToString() }));
-        Assert.Throws<ArgumentException>(() => MonkeyCommand.Run(new[] { "--bogus" }));
+        Assert.ThrowsAny<ArgumentException>(() => MonkeyCommand.Run(new[] { "--bogus" }));
     }
 }

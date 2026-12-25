@@ -112,7 +112,7 @@ internal static class AiRosterSaves
     // 全国ロスター（13年目で展開後50MB・全体の73.8%）を縮める。AiPlayer は既に id・grade・phenom を
     // 持っているので、Player 側の同じ値（SourceId=id・Grade=grade・Phenom=phenom。全て生成時に同期され
     // 以後ずれない＝AiRosterFactory/AiRosterCycle で検証済み）は書かない（案1）。Position・UniformNumber は
-    // AiTeamBuilder が選抜のたびに必ず上書きしてから使う（保存値は一度も読まれない）ので同じく省く。
+    // 省く。AiTeamBuilder は先発野手・マウンド組・控え野手の守備位置を選抜のたびに置き直す（控え野手は適性から・#2959）。
     // 残りはキー付きオブジェクトでなく位置固定の配列で書く（案3）＝フィールド名の文字列を46,000人×毎回
     // 書かずに済む。添字の並びはここが単一ソース（下の ToJson/FromJson の対応を崩さないこと）。
     //
@@ -166,7 +166,7 @@ internal static class AiRosterSaves
     /// <summary>
     /// <paramref name="id"/>/<paramref name="grade"/>/<paramref name="phenom"/> は呼び出し側
     /// （<see cref="AiPlayerFromJson"/>）が持つ AiPlayer 側の値をそのまま焼き込む（SourceId=id・Grade=grade・Phenom=phenom）。
-    /// Position・UniformNumber は記録しない＝既定（CenterField・0）のまま返す（使う側が選抜のたびに上書きする）。
+    /// Position・UniformNumber は記録しない＝既定（CenterField・0）のまま返す（AiTeamBuilder が選抜のたびに置き直す。控え野手は適性から・#2959）。
     /// </summary>
     private static Player SnapshotFromJsonCompact(JsonArray a, int id, int grade, PhenomType phenom, IReadOnlyList<string> hiddenHeader)
     {

@@ -199,4 +199,21 @@ public sealed class BuntWildForceTests
         }
         Assert.True(wild > 0, "送りバントの封殺の送球が抜けた打席が1つも無い");
     }
+    [Fact]
+    public void ForceAttemptFailed_AllSafe_IsSacrificeNotHit()
+    {
+        // 前の走者を刺しにいって全員セーフ（issue #2614）: 打者は犠打（打数・安打なし）＝野選。投手に被安打を付けない。
+        var c = new BaserunningCoefficients { BuntForceThrowErrorBaseProb = 0.0, BuntForceOutLeadRunnerSafeThreshold = 1.0 };
+        var allSafe = 0;
+        for (ulong seed = 1; seed <= 120; seed++)
+        {
+            var r = AnalyticsObservationTests.Play(seed, ctx => ctx with { Baserunning = c });
+            foreach (var e in r.Log.Where(e => e.IsSacBunt && e.OutsThisPa == 0
+                && e.Result == KokoSim.Engine.Match.AtBat.PlateAppearanceResult.InPlayOut))
+                allSafe++;
+            // 犠打の打席が安打として記録されることは無い
+            Assert.DoesNotContain(r.Log, e => e.IsSacBunt && KokoSim.Engine.Match.AtBat.PlateAppearanceResultExtensions.IsHit(e.Result));
+        }
+        Assert.True(allSafe > 0, "封殺を狙って全員セーフの犠打が1つも無い");
+    }
 }

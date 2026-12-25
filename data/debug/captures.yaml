@@ -74,6 +74,30 @@ captures:
     view: rig
     speed: 4
     duel_seconds: 16
+  # ── 振りかぶりから描く球は、リリース前は采配カードを受け付けない（issue #2927）。窓では押せる→振りかぶり中は押せない→リリースで戻る ──
+  - id: accept-windup-first-2927
+    name: "初球：振りかぶり中は采配カードが押せず、リリースで戻る（issue #2927）"
+    scenario: bunt-likely-lab
+    manager: away
+    view: panel
+    attempts: 1
+    window_calls: [expect(TacticsAcceptingInputForCapture=True), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(WindupAwaitsReleaseForCapture=False), expect(TacticsAcceptingInputForCapture=True), shot]
+  - id: accept-windup-bunt-2927
+    name: "振りかぶり前に押したバントは初球に効き、構えが解けない（issue #2927）"
+    scenario: bunt-likely-lab
+    manager: away
+    view: panel
+    attempts: 1
+    window_calls: [SelectPitchBattingForCapture(Bunt), expect(PendingTacticsForCapture=Bunt), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), expect(BatterBuntingForCapture=True), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(BatterBuntingForCapture=True), expect(TacticsAcceptingInputForCapture=True), shot]
+  - id: accept-windup-relief-2927
+    name: "打席の途中で継投した直後の球：振りかぶり中は押せず、リリースで戻る（issue #2927）"
+    scenario: bunt-likely-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_pitch: 2
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(1), ApplySubstitutionForCapture, CloseSubstitutionForCapture, FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(TacticsAcceptingInputForCapture=True), shot]
+
   # ── 電光掲示板の風（issue #1810）。強い風（3.5m/s 以上）のときだけ矢印＋m/s が出て、弱い・無風の日は何も出ない ──
   # デモ試合には天気（＝風）が無いので、overrides で風速・向きを与えて掲示板（イニング間のスコア画面）を撮る。
   - id: board-wind-strong-1810
@@ -616,6 +640,13 @@ captures:
     manager: home
     view: panel
     window_calls: [FreezeLiveForCapture(false), wait_until(PlaybackForCapture), ClickToPauseForCapture, expect(PauseMenuOpenForCapture=False), expect(PauseQueuedForCapture=True), shot, wait_until(PauseMenuOpenForCapture), expect(PlaybackForCapture=False), expect(PauseQueuedForCapture=False), shot]
+  - id: pause-terminal-pitch-2926
+    name: "打席を終わらせる球を描いている間（初球の振りかぶり〜）に押したタイムは、次の窓まで待つ（issue #2926）"
+    scenario: fresh-start
+    force: Single
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), wait_until(PlateAppearanceOverForCapture), ClickToPauseForCapture, expect(PauseMenuOpenForCapture=False), expect(PauseQueuedForCapture=True), shot, wait_until(PauseMenuOpenForCapture), expect(PauseQueuedForCapture=False), shot]
   - id: pause-fast-2470
     name: "打球の再生中に高速へ入った後のタイムは、すぐ開く（issue #2470）"
     scenario: fresh-start
@@ -880,6 +911,45 @@ captures:
     view: panel
     attempts: 1
     window_calls: [FreezeLiveForCapture(false), ShowGameTelopForCapture(false), wait(1.2), shot, ShowGameTelopForCapture(true), wait(1.2), shot]
+    window_after: 0
+
+  # 16:9 以外の全画面でテロップが中央に出て暗幕が端まで掛かる（issue #2945）。game_scale＝本番と同じ参照解像度 1600×900（match 0.5）のまま実解像度で描く。
+  # 11-ui＝プレイボール／12-ui＝ゲームセット／13-ui＝タイブレーク／14-ui＝ホームラン（飛距離つき）／15-ui＝サヨナラ
+  - id: telop-aspect-16x10-2945
+    name: "テロップ5種：16:10（2560×1600）（issue #2945）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    size: {w: 2560, h: 1600}
+    game_scale: true
+    attempts: 1
+    window_calls: [FreezeLiveForCapture(false), ShowGameTelopForCapture(false), wait(1.2), shot, ShowGameTelopForCapture(true), wait(1.2), shot, ShowTieBreakTelopForCapture, wait(1.2), shot, ShowHomeRunTelopForCapture(125), wait(1.6), shot, HideHomeRunTelopForCapture, ShowSayonaraTelopForCapture, wait(1.2), shot]
+    window_after: 0
+
+  # 16:9 以外の全画面でテロップが中央に出て暗幕が端まで掛かる（issue #2945）。game_scale＝本番と同じ参照解像度 1600×900（match 0.5）のまま実解像度で描く。
+  # 11-ui＝プレイボール／12-ui＝ゲームセット／13-ui＝タイブレーク／14-ui＝ホームラン（飛距離つき）／15-ui＝サヨナラ
+  - id: telop-aspect-21x9-2945
+    name: "テロップ5種：21:9（3440×1440）（issue #2945）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    size: {w: 3440, h: 1440}
+    game_scale: true
+    attempts: 1
+    window_calls: [FreezeLiveForCapture(false), ShowGameTelopForCapture(false), wait(1.2), shot, ShowGameTelopForCapture(true), wait(1.2), shot, ShowTieBreakTelopForCapture, wait(1.2), shot, ShowHomeRunTelopForCapture(125), wait(1.6), shot, HideHomeRunTelopForCapture, ShowSayonaraTelopForCapture, wait(1.2), shot]
+    window_after: 0
+
+  # 16:9 以外の全画面でテロップが中央に出て暗幕が端まで掛かる（issue #2945）。game_scale＝本番と同じ参照解像度 1600×900（match 0.5）のまま実解像度で描く。
+  # 11-ui＝プレイボール／12-ui＝ゲームセット／13-ui＝タイブレーク／14-ui＝ホームラン（飛距離つき）／15-ui＝サヨナラ
+  - id: telop-aspect-16x9-2945
+    name: "テロップ5種：16:9（1600×900・main比較用）（issue #2945）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    size: {w: 1600, h: 900}
+    game_scale: true
+    attempts: 1
+    window_calls: [FreezeLiveForCapture(false), ShowGameTelopForCapture(false), wait(1.2), shot, ShowGameTelopForCapture(true), wait(1.2), shot, ShowTieBreakTelopForCapture, wait(1.2), shot, ShowHomeRunTelopForCapture(125), wait(1.6), shot, HideHomeRunTelopForCapture, ShowSayonaraTelopForCapture, wait(1.2), shot]
     window_after: 0
 
   - id: telop-tiebreak
@@ -1486,6 +1556,16 @@ captures:
     attempts: 1
     window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(0), shot, CancelSubstitutionForCapture, OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(Pitcher), shot, CancelSubstitutionForCapture, OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(Shortstop), shot, CancelSubstitutionForCapture]
 
+  # ── 降りた投手兼DHの先発は、DH解除で守備に就いても投手へ戻れない（issue #2956・規則5.11(b)）。
+  #    11-ui＝継投→DH解除で左翼へ→投枠＋左翼（元の先発）を選んだ姿：確定できず理由が出る ──
+  - id: two-way-no-return-2956
+    name: "交代パネル：降りた投手兼DHの先発を、DH解除で守備に就けた後に登板させようとすると理由つきで弾く（#2956）"
+    scenario: two-way-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(0), shot, ApplySubstitutionForCapture, shot, CloseSubstitutionForCapture, wait(1), OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(DesignatedHitter), PickSubstitutionSlotForCapture(LeftField), shot, ApplySubstitutionForCapture, CloseSubstitutionForCapture, wait(1), OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(LeftField), shot, CancelSubstitutionForCapture]
+
   # 11-ui＝代打（9番＝投手兼DH）の控えを選んだ姿：本人はDHを退くだけで投手は続ける
   - id: two-way-pinch-hit-2361
     name: "交代パネル：投手兼DHへの代打は、本人がDHを退くだけで投手は続ける（#2361）"
@@ -1855,6 +1935,17 @@ captures:
     video: {from: release-0.2, to: judgement+0.6, fps: 10}
     probes: [FielderDiag]
 
+  # ── 内野の悪送球の「！」の見せ方（issue #2592）。強制発動 WildThrowFirstGrounder＋DuelTuning.InfieldWildThrowMarkView の3案を同じ場面で見比べる ──
+  - id: wild-throw-first-2592
+    name: "内野ゴロの悪送球：「！」の間は投げた野手へカットし、終われば球へ戻る（issue #2592・オーナー決定）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: WildThrowFirstGrounder
+    seed: 3
+    shots: [judgement, judgement+0.6, judgement+1.2, judgement+2.0, judgement+2.6]
+    video: {from: release-0.3, to: judgement+3.0, fps: 15}
+    probes: [ErrorMark, FieldLabels]
+
   - id: wild-recover-runner-1735
     name: "同じ場面で走者二塁（走者ありでも拾い直して戻る絵のまま・issue #1735）"
     scenario: wild-recover-runner-lab
@@ -1962,6 +2053,15 @@ captures:
     manager: home
     view: panel
     duel_seconds: 0.1
+
+  # ── 使われていない USS の整理（#2650）。試合画面のラインスコア（球場名・天気）・交代パネル・偵察パネル・伝令選択を撮る。main と並べて差を見る ──
+  - id: uss-cleanup-2650-match
+    name: "試合画面のラインスコア→交代パネル→偵察パネルと詳細→伝令選択（USS 整理で崩れていないか・#2650）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [shot, OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(LeftField), PickSubstitutionCandidateForCapture(0), shot, CancelSubstitutionForCapture, OpenScoutForCapture, shot, HoverScoutRowForCapture(6), shot, CloseScoutForCapture, OpenMessengerPickerForCapture, shot, CloseMessengerPicker]
 
   - id: grade-chip-match-panels-1828
     name: "交代パネルのカード・偵察パネルの表と詳細・伝令役の選択の学年チップ（issue #1828）"
@@ -3211,3 +3311,47 @@ captures:
     video: {from: start, to: end, fps: 24}
     probes: [SetHeadDiag]
     overrides: {DuelPitcherArmSlot.Enabled: true}
+
+  # ── スイング中の横ずれ補正が働く（issue #2652）。旧＝補正を止める（以前の絵）／新＝既定。BatterRootDiag の根Δx が接触まで0になり、BatContactDiag の芯→打点が悪化しないか ──
+  - id: swing-rebase-x-R-old
+    name: "スイング中の横ずれ補正・右打者・旧（#2652 以前＝補正なし・立ち位置 -0.90）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterRootDiag, BatContactDiag]
+    overrides: {DuelTuning.SwingRebaseXOffForCapture: true}
+
+  - id: swing-rebase-x-R-new
+    name: "スイング中の横ずれ補正・右打者・新"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterRootDiag, BatContactDiag]
+
+  - id: swing-rebase-x-L-old
+    name: "スイング中の横ずれ補正・左打者・旧（#2652 以前＝補正なし・立ち位置 -0.90）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterRootDiag, BatContactDiag]
+    overrides: {DuelTuning.BatterForceLeftForCapture: true, DuelTuning.SwingRebaseXOffForCapture: true}
+
+  - id: swing-rebase-x-L-new
+    name: "スイング中の横ずれ補正・左打者・新"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterRootDiag, BatContactDiag]
+    overrides: {DuelTuning.BatterForceLeftForCapture: true}
