@@ -217,6 +217,19 @@ public static class GrounderGapGames
         return Alignment.Standard;
     }
 
+    /// <summary>
+    /// 生成選手には選手IDが無く、ログの BatterSourceId から打者を引けない。測定側で振る（乱数は引かない＝試合は変わらない）。
+    /// </summary>
+    internal static Team WithSourceIds(Team t, int firstId)
+    {
+        var id = firstId;
+        return t with
+        {
+            BattingOrder = t.BattingOrder.Select(p => p with { SourceId = id++ }).ToArray(),
+            Reserves = t.Reserves.Select(p => p with { SourceId = id++ }).ToArray(),
+        };
+    }
+
     private static Dictionary<int, Player> BattersBySource(Team t)
     {
         var d = new Dictionary<int, Player>();
@@ -286,8 +299,8 @@ public static class GrounderGapGames
                     BrainKind.Ai => new AiTacticsBrain(new AiProfile(TacticalSense: 50, TierRank: 3, SchoolStyle.TotalBaseball)),
                     _ => null,
                 };
-                var away = GameSimulation.GenerateTeam(g, "遠征校") with { Tactics = awayBrain };
-                var home = GameSimulation.GenerateTeam(g, "地元校") with { Tactics = homeBrain };
+                var away = WithSourceIds(GameSimulation.GenerateTeam(g, "遠征校"), 1) with { Tactics = awayBrain };
+                var home = WithSourceIds(GameSimulation.GenerateTeam(g, "地元校"), 1001) with { Tactics = homeBrain };
                 var r = GameEngine.Play(away, home, ctx, g);
                 AddGame(local, r, brainKind, ctx, away, home);
                 return local;

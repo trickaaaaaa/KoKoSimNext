@@ -569,10 +569,10 @@ internal static class CommandLine
             Console.WriteLine(report);
         }
         foreach (var f in GrowthShape.Failures(result.Shares, targets.MinSurvival))
-            Console.WriteLine($"残る割合が基準を下回った型（seed {o.Seed}・{o.Schools}校）: {f.Spec.Label}（{f.Regimen}）{f.Survival:0.00}");
+            Console.WriteLine($"残る割合が基準を下回った型（seed {o.Seed}・{o.Schools}校）: {f.Spec.Label}（{f.Regimen}）{f.Survival:0.00}{GrowthShape.NoteIfUncomputable(f.Survival)}");
         foreach (var j in result.Judged ?? Array.Empty<GrowthShape.SeedAverage>())
             if (!GrowthShape.Passes(j.Survival, targets.MinSurvival))
-                Console.WriteLine($"Heavy と同じ判定で下回った型: {j.Spec.Label}（{j.Regimen}）{j.Survival:0.00}");
+                Console.WriteLine($"Heavy と同じ判定で下回った型: {j.Spec.Label}（{j.Regimen}）{j.Survival:0.00}{GrowthShape.NoteIfUncomputable(j.Survival)}");
         return 0;
     }
 

@@ -865,6 +865,9 @@ public static class GrowthShape
     /// <summary>残る割合が基準を満たすか。計算できない値（入学時の該当者0人＝NaN）は不合格（画面・レポート・Heavy が全部これを通す・issue #2997）。</summary>
     public static bool Passes(double survival, double minSurvival) => !double.IsNaN(survival) && survival >= minSurvival;
 
+    /// <summary>不合格の理由。残る割合が計算できない（入学時の該当者0人）ときだけ理由を返す。</summary>
+    public static string NoteIfUncomputable(double survival) => double.IsNaN(survival) ? "（入学時の該当者0人）" : "";
+
     /// <summary>判定の行（集中育成）のうち、残る割合が基準を下回った型。お任せ・役割ごとのお任せの行は表示のみなので見ない。</summary>
     public static IReadOnlyList<ArchetypeShare> Failures(IReadOnlyList<ArchetypeShare> shares, double minSurvival)
         => shares.Where(s => s.Judged && !Passes(s.Survival, minSurvival)).ToList();
@@ -910,7 +913,7 @@ public static class GrowthShape
         foreach (var s in r.Shares)
         {
             var cond = string.Join("・", s.Spec.High.Select(id => Label(id) + "↑").Concat(s.Spec.Low.Select(id => Label(id) + "↓")));
-            var verdict = !s.Judged ? "表示のみ" : Passes(s.Survival, r.Targets.MinSurvival) ? "○" : "**×**";
+            var verdict = !s.Judged ? "表示のみ" : Passes(s.Survival, r.Targets.MinSurvival) ? "○" : "**×**" + NoteIfUncomputable(s.Survival);
             sb.AppendLine(C, $"| {s.Spec.Label} | {cond} | {(IsPitcherArchetype(s.Spec) ? "投手" : "野手")} {s.Population} | {s.Regimen} | {Pct(s.Entry)}（{s.EntryCount}） | {Pct(s.Graduation)}（{s.GraduationCount}） | {Num(s.Survival)} | {verdict} |");
         }
         sb.AppendLine();
@@ -921,7 +924,7 @@ public static class GrowthShape
             sb.AppendLine("| 型 | 育て方 | シードごと（入学時→卒業時＝残る割合） | 平均 | 判定 |");
             sb.AppendLine("|---|---|---|---|---|");
             foreach (var j in judged)
-                sb.AppendLine(C, $"| {j.Spec.Label} | {j.Regimen} | {string.Join("／", j.PerSeed.Select(s => $"{Pct(s.Entry)}→{Pct(s.Graduation)}＝{Num(s.Survival)}"))} | {Num(j.Survival)} | {(Passes(j.Survival, r.Targets.MinSurvival) ? "○" : "**×**")} |");
+                sb.AppendLine(C, $"| {j.Spec.Label} | {j.Regimen} | {string.Join("／", j.PerSeed.Select(s => $"{Pct(s.Entry)}→{Pct(s.Graduation)}＝{Num(s.Survival)}"))} | {Num(j.Survival)} | {(Passes(j.Survival, r.Targets.MinSurvival) ? "○" : "**×**" + NoteIfUncomputable(j.Survival))} |");
             sb.AppendLine();
         }
 

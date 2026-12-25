@@ -33,6 +33,16 @@ public sealed class BalanceCliLightFixesTests
         Assert.False(StandardTacticsBrain.IsBuntThreat(Tc, Fx, true, false, false, 0, 7, false, -1, batterPower: 90, batterBunt: 80));
     }
 
+    [Fact]
+    public void GrounderGap_Run_CountsBuntShiftPlateAppearances()
+    {
+        // 実際の集計の経路（生成選手にIDが無いと打者を引けず、常に0件になる）
+        var standard = GrounderGapGames.Run(60, 42UL, GrounderGapGames.BrainKind.Standard, false);
+        Assert.True(standard.PaByAlignment[(int)GrounderGapGames.Alignment.BuntShift] > 0);
+        var none = GrounderGapGames.Run(20, 42UL, GrounderGapGames.BrainKind.None, false);
+        Assert.Equal(0, none.PaByAlignment[(int)GrounderGapGames.Alignment.BuntShift]);
+    }
+
     // 2. 外野後退の強打者の数え方
     [Fact]
     public void OutfieldDeepBatter_UsesPhysicalPowerAndLineupMean()
