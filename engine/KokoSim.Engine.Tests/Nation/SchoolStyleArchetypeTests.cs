@@ -48,8 +48,11 @@ public sealed class SchoolStyleArchetypeTests
             // 校正は線形（加重和がちょうど0）だが、強豪校では一方の能力が天井(99)に当たって非線形に
             // 目減りする（特に豪腕依存のエースは球速やわらかい天井＋他3能力の硬い天井を同時に踏む）。
             // 許容は実測（SchoolStyleArchetypeTests 自身）で決めた帯＝天井の目減り分だけ緩める。
-            Assert.True(Math.Abs(baseline - styled) < 3.5,
-                $"style={style} strength={strength}: base={baseline:F2} styled={styled:F2}");
+            // 実測（強さ40/65/85）の最大差: 40=1.86（守り勝つ）・65=0.55（豪腕依存）・85=3.01（豪腕依存）。
+            // 効きの片側は全部で約1.9なので、65 を一律 3.5 で許すと校正が壊れても緑になる＝強さごとに分ける。
+            var tolerance = strength switch { 40.0 => 2.2, 65.0 => 0.8, _ => 3.5 };
+            Assert.True(Math.Abs(baseline - styled) < tolerance,
+                $"style={style} strength={strength}: base={baseline:F2} styled={styled:F2} tol={tolerance}");
         }
     }
 
