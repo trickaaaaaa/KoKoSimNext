@@ -1301,6 +1301,22 @@ screens:
       - click: .seg-tab[1]
       - shot: 04-personal-records-year2
 
+  - id: records-senbatsu-transfer-2929
+    name: "第46週に転任した年の記録画面の校名（歴代大会・戦績。センバツの行だけ新しい学校・夏秋は旧校・issue #2929）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_to_week: 46
+      - read: =GameSession.Current.PostingHistory.SchoolNameAt(1, "今")
+      - call: EventService.Clear()
+      - transfer: ""
+      - read: =GameSession.Current.PostingHistory.SchoolNameAt(1, "今")
+      - read: =GameSession.Current.PostingHistory.SchoolNameAtSenbatsu(1, "今")
+      - call: EventService.Clear()
+      - show: RecordsScreen
+      - shot: 01-records-after-transfer
+      - click: .seg-tab[2]
+      - shot: 02-records-match-history
+
   - id: match-history-1413
     name: "記録画面の［戦績］タブ・過去の試合の結果画面・閉じると戦績へ戻る・転任後は旧校に残る（issue #1413）"
     steps:
