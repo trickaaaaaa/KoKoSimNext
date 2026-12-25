@@ -113,7 +113,8 @@ public sealed class PlayLogBattedObservationTests
         Assert.True(sacBunts.Count > 0, "40試合（采配あり）で送りバント成功が一度も記録されなかった（配線未達の疑い）");
         Assert.All(sacBunts, e =>
         {
-            Assert.True(e.OutsThisPa >= 1, "犠打成功なのに打席アウトが記録されていない");
+            // 前の走者を刺しにいって全員セーフ（野選・issue #2614）の犠打はアウトが無い
+            Assert.True(e.OutsThisPa >= 1 || e.Result == PlateAppearanceResult.InPlayOut, "犠打成功なのに打席アウトが記録されていない");
             Assert.Null(e.FieldedBy);
         });
     }

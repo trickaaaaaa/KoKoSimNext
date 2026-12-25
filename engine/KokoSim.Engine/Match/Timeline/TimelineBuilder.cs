@@ -1180,7 +1180,7 @@ public static partial class TimelineBuilder
             if (forceFailed)
             {
                 resolvedAt = Math.Max(resolvedAt, r1Arrive);
-                resultText = "内野安打";
+                resultText = isSqueeze ? "内野安打" : "野選";
                 captions.Add(new TimelineCaption(resolvedAt, "セーフ！ 二塁封殺ならず"));
             }
             else
@@ -1254,7 +1254,7 @@ public static partial class TimelineBuilder
             if (forceFailed)
             {
                 resolvedAt = Math.Max(resolvedAt, r2Arrive);
-                resultText = "内野安打";
+                resultText = isSqueeze ? "内野安打" : "野選";
                 captions.Add(new TimelineCaption(resolvedAt, "セーフ！ 三塁封殺ならず"));
             }
             else
@@ -1377,7 +1377,7 @@ public static partial class TimelineBuilder
             else if (forceFailed)
             {
                 resolvedAt = Math.Max(throwArrive, r3Arrive);
-                resultText = "内野安打";
+                resultText = isSqueeze ? "内野安打" : "野選";
                 captions.Add(new TimelineCaption(resolvedAt, "セーフ！ 本塁封殺ならず"));
             }
             else
