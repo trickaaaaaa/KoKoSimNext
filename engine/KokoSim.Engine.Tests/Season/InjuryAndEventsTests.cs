@@ -287,6 +287,22 @@ public sealed class InjuryAndEventsTests
     }
 
     [Fact]
+    public void Plateau_NoticeCarriesDomainThatWasLowered_Pitching()
+    {
+        var c = new GrowthEventCoefficients { PlateauWeeklyProb = 1.0, AwakeningWeeklyProb = 0, BreakthroughWeeklyProb = 0, SlumpWeeklyProb = 0, YipsWeeklyProb = 0 };
+        var p = Guy();
+        PitcherRoleResolver.SeedAptitudeForRole(p, true);
+        foreach (var k in AbilityKinds.All) { p.SetLevel(k, 30); p.SetCap(k, 70); }
+        foreach (var k in AbilityKinds.Pitching) { p.SetLevel(k, 69); p.SetCap(k, 70); }
+        Assert.True(PitcherRoleResolver.LeansPitcher(p));
+        var before = p.PitchingGrowth;
+        var fired = GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(3), c);
+        var n = fired.Single(x => x.Type == GrowthEventType.Plateau);
+        Assert.Equal(GrowthDomain.Pitching, n.Domain);
+        Assert.True(p.PitchingGrowth < before);
+    }
+
+    [Fact]
     public void Yips_RequiresContext_AndCanBeOvercome()
     {
         var rng = new Xoshiro256Random(4);

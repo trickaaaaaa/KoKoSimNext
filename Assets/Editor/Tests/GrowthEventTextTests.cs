@@ -21,5 +21,17 @@ namespace KokoSim.EditorTests
             Assert.That(feed, Does.Not.Contain("  "));
             Assert.That(GrowthEventText.Effect(n, c).Sentence, Does.Contain(word));
         }
+
+        [Test]
+        public void EveryEventType_Feed_HasNoEmptySlot_EvenWithoutAbilityOrDomain()
+        {
+            var p = new DevelopingPlayer { Name = "田中" };
+            var c = new GrowthEventCoefficients();
+            foreach (GrowthEventType t in System.Enum.GetValues(typeof(GrowthEventType)))
+            {
+                var n = new GrowthNotice(p, t, null);
+                Assert.That(GrowthEventText.Feed(n, c), Does.Not.Contain("  "), t.ToString());
+            }
+        }
     }
 }

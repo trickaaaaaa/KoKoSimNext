@@ -34,7 +34,7 @@ public sealed record GrowthNotice(DevelopingPlayer Player, GrowthEventType Type,
 {
     /// <summary>実際に上がった能力と量（issue #694。上がった順）。下降イベント等では空。</summary>
     public IReadOnlyList<AbilityGain> Gains { get; init; } = Array.Empty<AbilityGain>();
-    /// <summary>起きた分野（覚醒・大覚醒・伸びしろアップ・大舞台）。</summary>
+    /// <summary>起きた分野（覚醒・大覚醒・伸びしろアップ・大舞台・伸び悩み）。</summary>
     public GrowthDomain? Domain { get; init; }
     /// <summary>覚えた／磨いた球種（NewPitch / PitchRefined）。</summary>
     public PitchType? Pitch { get; init; }

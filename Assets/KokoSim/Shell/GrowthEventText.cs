@@ -64,7 +64,7 @@ namespace KokoSim.Unity.Shell
             }
         }
 
-        /// <summary>分野の呼び名（伸びしろアップの文に使う）。</summary>
+        /// <summary>分野の呼び名（伸びしろアップ・頭打ちの文に使う）。</summary>
         private static string DomainJp(GrowthDomain? d)
         {
             switch (d)
@@ -121,7 +121,7 @@ namespace KokoSim.Unity.Shell
         public static string Feed(GrowthNotice n, GrowthEventCoefficients c)
         {
             var who = n.Player.Name;
-            var ability = n.Ability.HasValue ? AbilityLabels.Jp(n.Ability.Value) : "";
+            var ability = n.Ability.HasValue ? AbilityLabels.Jp(n.Ability.Value) : "能力";
             switch (n.Type)
             {
                 case GrowthEventType.Awakening:
