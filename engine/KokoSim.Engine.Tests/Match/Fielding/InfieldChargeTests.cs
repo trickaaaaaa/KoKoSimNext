@@ -243,12 +243,14 @@ public sealed class InfieldChargeTests
     }
 
     /// <summary>
-    /// チャージの前進量は乱数を引かない（不変条件#2）。前進量の上限だけを変えて同じ打球を同じシードで解いても、
+    /// チャージの前進量の大きさは乱数の消費本数を変えない（不変条件#2）。前進量の上限だけを変えて同じ打球を同じシードで解いても、
     /// 乱数の消費本数が変わらない（前進量で次の打席以降の乱数列がずれない）。同じ設定で解き直せば結果も同じ。
+    /// 前進量に比例して引く実装（走査ループ内で引くなど）は赤になるが、呼び出しごとに一定本数を引く実装は見えない
+    /// （ChargeCatch は乱数を引数に取らないので、引くには引数の追加が要り、その差分はレビューで見える）。
     /// （チャージ無効との比較はしない: 捕球が遅れると送球の勝負の乱数の本数が変わるため、チャージ自身の消費とは言えない。）
     /// </summary>
     [Fact]
-    public void Charge_IsDeterministic_AndConsumesNoRandom()
+    public void Charge_IsDeterministic_AndDrawCountDoesNotDependOnAdvance()
     {
         FieldingPlay Solve(FieldingCoefficients coeff, out long draws)
         {

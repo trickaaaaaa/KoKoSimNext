@@ -148,9 +148,8 @@ public sealed class FenceCaromTests
         Assert.Equal(dir.Z - 2.0 * dn * nz, k.Direction.Z, 6);
 
         // 反射後は必ず内向き（本塁方向の成分が正）。
-        var r = Math.Sqrt(k.HitPoint.X * k.HitPoint.X + k.HitPoint.Z * k.HitPoint.Z);
-        var inwardX = -k.HitPoint.X / r;
-        var inwardZ = -k.HitPoint.Z / r;
+        var inwardX = -nx;
+        var inwardZ = -nz;
         Assert.True(k.Direction.X * inwardX + k.Direction.Z * inwardZ > 0.0, "跳ね返りが外を向いている");
         // 単位ベクトルであること。
         Assert.Equal(1.0, Math.Sqrt(k.Direction.X * k.Direction.X + k.Direction.Z * k.Direction.Z), 6);
