@@ -490,11 +490,11 @@ public sealed class ScoutingTests
     }
 
     /// <summary>
-    /// スカウトは受動枠の生成列を1ビットも乱さない（不変条件#2）。呼び出し側が別ストリームを渡す前提を、
-    /// 「同じ母種から Fork した2本」で確かめる＝スカウトを何回引いても新入生は変わらない。
+    /// 受動枠の新入生は同じシードで同じ顔ぶれになる（不変条件#2）。スカウトは自前の乱数源を受け取る作りで
+    /// 受動枠の乱数と共有しない（構造で隔離）ので、ここは「スカウトを挟んでも受動枠が同じ」ことの決定論だけを見る。
     /// </summary>
     [Fact]
-    public void Scouting_DoesNotDisturbPassiveIntake()
+    public void PassiveIntake_IsDeterministic_EvenWithScoutingInBetween()
     {
         const ulong master = 20261109UL;
 

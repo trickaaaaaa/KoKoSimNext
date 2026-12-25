@@ -91,9 +91,9 @@ public sealed class SpringSeedRankingTests
     public void Arrange_WithoutSpringRanks_IsUnchanged()
     {
         var field = Field16();
+        // 春の順位なし＝強さ順の従来どおりの並び。今の並び（スロット順の校ID）を書いて固定する。
         var before = TournamentDraw.Arrange(field, Draw(5));
-        var after = TournamentDraw.Arrange(field, Draw(5), springRanks: null);
-        Assert.Equal(before.Select(s => s?.Id), after.Select(s => s?.Id));
+        Assert.Equal(new[] { 1, 14, 5, 16, 7, 11, 13, 15, 2, 6, 9, 12, 4, 3, 10, 8 }, before.Select(s => s?.Id ?? -1));
         Assert.Equal(1, before[0]!.Id);   // 強さ順なら最強校が第1シード
     }
 

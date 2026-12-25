@@ -240,7 +240,9 @@ public sealed class BackgroundPrefetchTests
         runner.DrainBracketResolution();   // issue #529: 敗退後の残り消化は明示的に最後まで回す
 
         var champBefore = runner.ChampionName;
-        runner.PrefetchCurrentRoundBackgroundCards();   // 終了後は何もしない
+        var computedBefore = runner.BackgroundCardsComputed;
+        runner.PrefetchCurrentRoundBackgroundCards();   // 終了後は何もしない＝裏カードを新しく解かない
+        Assert.Equal(computedBefore, runner.BackgroundCardsComputed);
         Assert.Equal(champBefore, runner.ChampionName);
     }
 }

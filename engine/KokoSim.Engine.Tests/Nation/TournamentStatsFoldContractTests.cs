@@ -65,9 +65,12 @@ public sealed class TournamentStatsFoldContractTests
         Assert.True(folded.Schools.Count >= field.Count - 1);
         Assert.All(field.Skip(1), s => Assert.NotNull(folded.ForSchool(s.Id)));
 
-        var notFolded = new NationTournamentStats();
-        Finish(NewRunner(field, 11, NewResolver(), null));
-        Assert.Empty(notFolded.Schools);
+        // 受け取り口（コールバック）が無いなら積まない。積む・積まないで大会の進み方は変わらない（同シードで同じ優勝校）。
+        var notFoldedRunner = NewRunner(field, 11, NewResolver(), null);
+        Finish(notFoldedRunner);
+        var foldedRunner = NewRunner(field, 11, NewResolver(), new NationTournamentStats());
+        Finish(foldedRunner);
+        Assert.Equal(foldedRunner.ChampionName, notFoldedRunner.ChampionName);
     }
 
     [Fact]

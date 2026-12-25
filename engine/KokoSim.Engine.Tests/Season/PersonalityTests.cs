@@ -356,33 +356,20 @@ public sealed class PersonalityTests
     [Fact]
     public void Coaching_ReceptiveBeatsStubborn_NullIsNeutral()
     {
-        double Gain(Personality type, PersonalityCoefficients? pc)
-        {
-            var c = new TrainingCoefficients();
-            var stages = new GrowthStageTable();
-            var p = PersonalityFixture.Developing(type);
-            p.SetLevel(AbilityKind.Contact, 30 - KokoSim.Engine.Players.AbilityScale.Delta);   // 今の物差しの30（issue #1080）
-            p.SetCap(AbilityKind.Contact, 99);
-            var before = p.Level(AbilityKind.Contact) + p.Exp(AbilityKind.Contact) / 100.0;
-            for (var w = 0; w < 30; w++)
-                DevelopmentModel.TrainWeek(p, TrainingMenu.Batting, 1, 1.0, stages, c, personalities: pc);
-            return (p.Level(AbilityKind.Contact) + p.Exp(AbilityKind.Contact) / 100.0) - before;
-        }
-
         // 素直さだけ違う2人（勤勉さは同じ）で比べる。
-        double GainR(int receptiveness)
+        double GainR(int receptiveness, PersonalityCoefficients? pc)
         {
             var c = new TrainingCoefficients();
             var p = new DevelopingPlayer { Receptiveness = receptiveness };
             p.SetLevel(AbilityKind.Contact, 30 - KokoSim.Engine.Players.AbilityScale.Delta);   // 今の物差しの30（issue #1080）
             p.SetCap(AbilityKind.Contact, 99);
             for (var w = 0; w < 30; w++)
-                DevelopmentModel.TrainWeek(p, TrainingMenu.Batting, 1, 1.0, new GrowthStageTable(), c, personalities: PC);
+                DevelopmentModel.TrainWeek(p, TrainingMenu.Batting, 1, 1.0, new GrowthStageTable(), c, personalities: pc);
             return p.Level(AbilityKind.Contact) + p.Exp(AbilityKind.Contact) / 100.0;
         }
-        Assert.True(GainR(90) > GainR(10));
-        // personalities=null は素直さを見ない（従来の呼び出しと一致）。勤勉さは既定の式で常に効く。
-        Assert.Equal(Gain(Personality.Normal, PC), Gain(Personality.Normal, null), 6);
+        Assert.True(GainR(90, PC) > GainR(10, PC));
+        // personalities=null は素直さを見ない＝素直さが10でも90でも伸びは同じ（勤勉さは既定の式で常に効く）。
+        Assert.Equal(GainR(10, null), GainR(90, null), 9);
     }
 
     [Fact]

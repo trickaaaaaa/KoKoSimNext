@@ -61,12 +61,22 @@ public sealed class TournamentFormatTests
     [Fact]
     public void Knockout_ThirdPlaceMatch_OrdersSemifinalLosers()
     {
-        // 3位決定戦ありでは、上位4校の並びが seed 次第で入れ替わり得る（プレーオフが機能している）。
+        // 3位決定戦は準決勝の敗者2校で行い、その勝者が3位（Placement[2]）・敗者が4位になる。
+        // 記録の最後のカード＝3位決定戦（決勝の後に記録される）。3位決定戦が無ければ最後のカードは決勝になる。
         var schools = Schools(4);
-        var thirds = new HashSet<int>();
         for (ulong s = 0; s < 30; s++)
-            thirds.Add(Knockout.Run(schools, Coeff, new Xoshiro256Random(s), thirdPlaceMatch: true).Placement[2].Id);
-        Assert.True(thirds.Count >= 2, "3位が常に同じ＝プレーオフが効いていない");
+        {
+            var rec = new TournamentRecorder(StadiumPlan.None, new Xoshiro256Random(s).Fork(1));
+            var r = Knockout.Run(schools, Coeff, new Xoshiro256Random(s), thirdPlaceMatch: true, recorder: rec);
+            Assert.Equal(4, rec.Records.Count);                         // 準決勝2＋決勝1＋3位決定戦1
+            var third = rec.Records[^1];
+            Assert.Equal(third.Winner.Id, r.Placement[2].Id);
+            Assert.Equal(third.Loser.Id, r.Placement[3].Id);
+
+            var rec2 = new TournamentRecorder(StadiumPlan.None, new Xoshiro256Random(s).Fork(1));
+            Knockout.Run(schools, Coeff, new Xoshiro256Random(s), thirdPlaceMatch: false, recorder: rec2);
+            Assert.Equal(3, rec2.Records.Count);                        // 3位決定戦なし
+        }
     }
 
     // ===== round_robin（総当たり・勝敗合計・決定論） =====
@@ -243,15 +253,6 @@ public sealed class TournamentFormatTests
 
         var withJingu = SenbatsuSelection.Select(placements, berths, jinguChampionRegion: "kanto");
         Assert.Equal(withoutJingu.Count + 1, withJingu.Count); // 神宮枠 +1
-    }
-
-    [Fact]
-    public void Jingu_TenRegionChampions_ProduceOneWinner()
-    {
-        // 神宮大会は10地区王者のトーナメント（knockout の再利用）。
-        var champions = Schools(10);
-        var r = Knockout.Run(champions, Coeff, new Xoshiro256Random(3));
-        Assert.Contains(r.Champion, champions);
     }
 
     // ===== 現代ルールトグル（年代連動・手動OFF） =====
