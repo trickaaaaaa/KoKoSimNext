@@ -1306,11 +1306,8 @@ screens:
     steps:
       - new_game: {seed: 1}
       - advance_to_week: 46
-      - read: =GameSession.Current.PostingHistory.SchoolNameAt(1, "今")
       - call: EventService.Clear()
       - transfer: ""
-      - read: =GameSession.Current.PostingHistory.SchoolNameAt(1, "今")
-      - read: =GameSession.Current.PostingHistory.SchoolNameAtSenbatsu(1, "今")
       - call: EventService.Clear()
       - show: RecordsScreen
       - shot: 01-records-after-transfer
