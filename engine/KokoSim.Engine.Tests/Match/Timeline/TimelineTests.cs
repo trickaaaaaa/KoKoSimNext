@@ -306,11 +306,11 @@ public sealed class TimelineTests
         // ただし一塁手の送球は、受け手の投手が一塁へ着くまで持って待つ（issue #672）＝判定より遅れうる。
         // その場合も判定の値より早くはならず、投げ始め(T0)が同じだけ後ろへずれるので上の速度は変わらない。
         if (role == FieldPosition.FirstBase)
-            Assert.True(throwSeg.T1 >= 0.85 + play.ThrowArriveSeconds!.Value - 1e-6, "受け手を待つ間で送球が判定より早く着いた");
+            Assert.True(throwSeg.T1 >= TimelineBuilder.ContactAt + play.ThrowArriveSeconds!.Value - 1e-6, "受け手を待つ間で送球が判定より早く着いた");
         else
-            Assert.Equal(0.85 + play.ThrowArriveSeconds!.Value, throwSeg.T1, 6);
+            Assert.Equal(TimelineBuilder.ContactAt + play.ThrowArriveSeconds!.Value, throwSeg.T1, 6);
         // 投げ始め(T0)は捕球より前には遡らない。
-        Assert.True(throwSeg.T0 >= 0.85 + play.FieldedAtSeconds!.Value - 1e-6, "捕球より前に投げ始めている");
+        Assert.True(throwSeg.T0 >= TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value - 1e-6, "捕球より前に投げ始めている");
     }
 
     [Fact]
@@ -923,7 +923,7 @@ public sealed class TimelineTests
         var tl = TimelineBuilder.AppendDoublePlayThrows(baseTl, play, field, batterArrive);
 
         var throws = tl.Ball.Where(b => b.Kind == BallSegmentKind.Throw).ToList();
-        var fieldedAt = 0.85 + play.FieldedAtSeconds!.Value;
+        var fieldedAt = TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value;
         Assert.True(throws[0].T0 > fieldedAt + 1e-6, "処理と同時に投げてしまっている（握り替えが無い）");
 
         var dist = System.Math.Sqrt(
@@ -2790,8 +2790,8 @@ public sealed class TimelineTests
         Assert.Equal(play.FieldedZ!.Value, roll.To.Z, 6);
         // 時刻も着地→回収でエンジンの値どおり、かつ放物線と連続。
         Assert.Equal(flight.T1, roll.T0, 6);
-        Assert.Equal(0.85 + play.HangTimeSeconds, roll.T0, 6);
-        Assert.Equal(0.85 + play.FieldedAtSeconds!.Value, roll.T1, 6);
+        Assert.Equal(TimelineBuilder.ContactAt + play.HangTimeSeconds, roll.T0, 6);
+        Assert.Equal(TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value, roll.T1, 6);
     }
 
     /// <summary>#301②: 空中捕球（回収点＝着地点）では転がり区間を足さない（従来の絵のまま）。</summary>
@@ -2880,7 +2880,7 @@ public sealed class TimelineTests
         var tl = TimelineBuilder.BuildBattedBall(
             play, field.StandardAlignment(), field, null, runnersOn: false, TimelineBuilder.DescribeResult(play));
 
-        var fieldedAt = 0.85 + play.FieldedAtSeconds!.Value;
+        var fieldedAt = TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value;
         var role = play.FielderRole!.Value;
 
         // 実捕球者の移動レッグは回収点で終わり、回収時刻までに着く。
@@ -2947,7 +2947,7 @@ public sealed class TimelineTests
 
         // 走者アンカーを極端に早く（＝処理直後）置いても、送球が光速にならないこと。
         var tl = TimelineBuilder.AppendBackHomeThrows(
-            baseTl, play, field, homeArriveAnchor: 0.85 + play.FieldedAtSeconds!.Value + 0.05, runnerOut: true);
+            baseTl, play, field, homeArriveAnchor: TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value + 0.05, runnerOut: true);
 
         var throws = tl.Ball.Where(b => b.Kind == BallSegmentKind.Throw).ToList();
         Assert.NotEmpty(throws);

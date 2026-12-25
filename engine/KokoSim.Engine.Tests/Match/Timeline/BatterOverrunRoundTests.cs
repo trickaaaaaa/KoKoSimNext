@@ -89,7 +89,7 @@ public sealed class BatterOverrunRoundTests
         Assert.Single(without);
         Assert.Equal(without[0].T0, with[0].T0, 9);
         Assert.Equal(without[0].T1, with[0].T1, 9);
-        Assert.Equal(0.85 + play.BatterToFirstSeconds, with[0].T1, 9);
+        Assert.Equal(TimelineBuilder.ContactAt + play.BatterToFirstSeconds, with[0].T1, 9);
         Assert.False(with[0].OutAtEnd);
     }
 
