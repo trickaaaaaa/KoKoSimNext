@@ -1228,7 +1228,8 @@ public static class GameEngine
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
                         session.PitchCount + 1, IsPitcher: true, PlayerRef(currentPitcher), PlayerRef(nextPitcher),
                         currentPitcher.Throws));
-                if (!offense.IsSamePerson(batter, nextBatter))
+                var batterChanged = !offense.IsSamePerson(batter, nextBatter);
+                if (batterChanged)
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
                         session.PitchCount + 1, IsPitcher: false, PlayerRef(batter), PlayerRef(nextBatter),
                         batter.Bats));
@@ -1252,7 +1253,7 @@ public static class GameEngine
                     AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics),
                     bases.First is not null, bases.Second is not null, outs, defTactics, ctx.Tactics);
                 abCtx = BuildAtBatContext();
-                session.RebindMatchup(batterAttrs, pitcher, abCtx, batter);
+                session.RebindMatchup(batterAttrs, pitcher, abCtx, batter, batterChanged);
             }
 
             // 打者・投手は同じまま、野手だけが替わったとき（守備固め・守備位置の入替）。守備の配置と打席文脈だけを組み直す。

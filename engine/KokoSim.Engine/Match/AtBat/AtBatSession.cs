@@ -218,9 +218,12 @@ public sealed class AtBatSession
     /// 同じ打者に投げ続ける。実効能力と打席文脈（守備配置・配球方針・捕手リード）は呼び出し側
     /// （GameEngine の打席頭と同じ式）で組み直して渡す。乱数は一切消費しない。
     /// </summary>
-    public void RebindMatchup(BatterAttributes batter, PitcherAttributes pitcher, AtBatContext ctx, Player? batterPlayer)
+    public void RebindMatchup(BatterAttributes batter, PitcherAttributes pitcher, AtBatContext ctx, Player? batterPlayer,
+        bool batterChanged = false)
     {
         if (IsComplete) throw new System.InvalidOperationException("確定した打席の対戦は差し替えられません。");
+        // 別の打者に替わった（代打）なら、前の打者が見た球との球速差は引き継がない（issue #2628）。継投だけなら残す。
+        if (batterChanged) _previousReactionKmh = null;
         _batter = batter;
         _batterPlayer = batterPlayer;
         _pitcher = pitcher;
