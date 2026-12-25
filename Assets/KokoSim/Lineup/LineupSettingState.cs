@@ -304,15 +304,26 @@ namespace KokoSim.Unity.Lineup
             // 投手（背番号1）と野手8人（背番号2〜9）を背番号から拾う。守備位置は背番号の慣例どおりで動かさない。
             // 投手を先に押さえる＝穴埋めが役割で候補を絞らなくなったので（#379）、先に野手を埋めると
             // 投手力上位が野手枠に吸われて投手枠へ2番手が回る。
+            // 2パス（#2922）: 先に背番号1〜9の持ち主を全員押さえ、空き枠だけを後から埋める。
+            // その場で埋めると、まだ見ていない背番号の持ち主を拾って同じ選手が2枠に入る。
             var pit = IndexOfUniform(1);
-            if (pit < 0) pit = FallbackPitcher();
+            var owners = new int[8];
+            var reserved = new HashSet<int>();
+            if (pit >= 0) reserved.Add(pit);
+            for (var i = 0; i < 8; i++)
+            {
+                owners[i] = IndexOfUniform(i + 2);
+                if (owners[i] >= 0) reserved.Add(owners[i]);
+            }
+
+            if (pit < 0) pit = FallbackPitcher(reserved);
             _idx[8] = pit;   // 野手の穴埋め（FallbackFielder）が投手を拾わないための仮押さえ。下で並べ直す。
 
             var fielders = new List<(int Idx, FieldPosition Pos)>(8);
             for (var i = 0; i < 8; i++)
             {
-                var idx = IndexOfUniform(i + 2);
-                if (idx < 0) idx = FallbackFielder(fielders);
+                var idx = owners[i];
+                if (idx < 0) idx = FallbackFielder(fielders, reserved);
                 fielders.Add((idx, FielderPositions[i]));
             }
 
@@ -335,8 +346,10 @@ namespace KokoSim.Unity.Lineup
         // 未割当時：まだ打順に居ない選手を打撃力順で拾う（打順に入れる枠なので打てる順）。
         // 役割では絞らない＝打てる投手はそのまま打順に入る（#366「投手は配置であって属性ではない」/#379）。
         // picked は同じシード内で確保済みの枠（_idx へはまだ書いていないので InOrder では拾えない）。
-        private int FallbackFielder(List<(int Idx, FieldPosition Pos)> picked)
+        private int FallbackFielder(List<(int Idx, FieldPosition Pos)> picked, HashSet<int> reserved)
         {
+            foreach (var i in ByBatting())
+                if (!InOrder(i) && !reserved.Contains(i) && !picked.Any(x => x.Idx == i)) return i;
             foreach (var i in ByBatting())
                 if (!InOrder(i) && !picked.Any(x => x.Idx == i)) return i;
             return ByBatting().First(i => !InOrder(i));
@@ -344,7 +357,13 @@ namespace KokoSim.Unity.Lineup
 
         // 投手枠は投手力順（打撃力で選ぶと投げられない選手が9番に来る）。ここも役割では絞らない
         // ＝投手力が一番高い者が立つ。順位付けは Strength(i).Pitching＝カテゴリ別ランクと同じ単一ソース。
-        private int FallbackPitcher() => ByPitching().First(i => !InOrder(i));
+        // 背番号2〜9の持ち主（reserved）は野手枠に入るので先に除く。
+        private int FallbackPitcher(HashSet<int> reserved)
+        {
+            foreach (var i in ByPitching())
+                if (!InOrder(i) && !reserved.Contains(i)) return i;
+            return ByPitching().First(i => !InOrder(i));
+        }
 
         // 候補列挙は常にベンチ入りのみ（自動シード・控え一覧・ToLineupSpec の控えが全部これを通る）。
         // 並べ替えキーは枠の用途に合わせる（issue #270／#30 で「選手個人の総合ランク」は廃止済み）。
@@ -584,7 +603,19 @@ namespace KokoSim.Unity.Lineup
         /// をそのまま安全網に使う。ここを通した仕様が試合開始時に例外で弾かれることは無い、が契約。
         /// 先発が週の球数上限に達しているときも確定できない（issue #2476）。
         /// </summary>
-        public bool CanConfirm => !_shortage && CoversAllPositions && !StarterIsSpent;
+        public bool CanConfirm => !_shortage && CoversAllPositions && !HasDuplicatePlayer && !StarterIsSpent;
+
+        // 同じ選手が2枠に居る（投手兼DHだけは許す）。engine の BuildFromLineup も同じ条件で弾く（#2922）。
+        private bool HasDuplicatePlayer
+        {
+            get
+            {
+                var seen = new HashSet<int>();
+                for (var i = 0; i < 9; i++)
+                    if (_idx[i] >= 0 && !seen.Add(_idx[i])) return true;
+                return false;
+            }
+        }
 
         private bool CoversAllPositions
             => DefenseAssignment.CoversAllPositions(_pos, _usesDh ? DhSlot : -1);
