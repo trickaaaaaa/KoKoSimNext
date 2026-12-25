@@ -963,11 +963,6 @@ public sealed class AtBatSession
         return bag;
     }
 
-    /// <summary>
-    /// 弾道は観測専用（設計書15 §0.1 Q12-5）。<see cref="PitchSimulator"/> はRNGを使わない決定論積分で、
-    /// 判定には使わない（判定は <see cref="ComputeFeatures"/> の表引き）。回転は判定と同じ <see cref="SpinForPlan"/>
-    /// （<see cref="PitchSpinModel"/>）＝対決ビューの曲がりと判定が同じ回転から出る。
-    /// </summary>
     private void ResetHang()
     {
         _hangKeepThisPitch = 1.0;
@@ -988,6 +983,11 @@ public sealed class AtBatSession
         _lastPitchFeatures = hung;
     }
 
+    /// <summary>
+    /// 弾道は観測専用（設計書15 §0.1 Q12-5）。<see cref="PitchSimulator"/> はRNGを使わない決定論積分で、
+    /// 判定には使わない（判定は <see cref="ComputeFeatures"/> の表引き）。回転は判定と同じ <see cref="SpinForPlan"/>
+    /// （<see cref="PitchSpinModel"/>）＝対決ビューの曲がりと判定が同じ回転から出る。
+    /// </summary>
     private PitchTrajectory ComputeTrajectory(PitchPlan plan)
     {
         // リリース位置は観測専用（横手は低く・投げ腕側へ。設計書02 §2.2・issue #1974。投手ごとの高さ・横のずれ issue #1975）。
