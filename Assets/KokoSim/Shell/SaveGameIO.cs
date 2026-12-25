@@ -136,6 +136,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static void Restore(SaveState s)
         {
+            OpponentRank.Clear();
             GameSeed.Restore(s);
             GameClock.Restore(s);
             RosterService.Restore(s);
@@ -164,6 +165,8 @@ namespace KokoSim.Unity.Shell
             if (s.Senbatsu != null) SenbatsuEntry.RestoreSpectated(s.Senbatsu);
             // 代表校の県予選／地区大会成績の積み残しを背景で積み直す（issue #1116）。進行体を組み直した後。
             QualifierStatsRecovery.ResumeAfterLoad(s);
+            // 復元の途中で引かれた半端な値が控えに残らないよう、末尾でも捨てる（issue #2561）。
+            OpponentRank.Clear();
         }
 
         /// <summary>
@@ -173,6 +176,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static void ResetForNewGame()
         {
+            OpponentRank.Clear();
             GameSeed.RerollForNewGame();
             RosterService.Reset();
             ManagerService.Reset();
