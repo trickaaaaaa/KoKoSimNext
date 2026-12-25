@@ -2877,6 +2877,8 @@ screens:
       - read: =GameSession.Current.ReachedMatchDay
       - shot: 02-after-click
       - click: ev-skip
+      - wait: 5
+      - click: .choice-btn[1]
       - wait: 10
       - shot: 03-stop-reason-2965
 
