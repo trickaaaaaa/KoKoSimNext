@@ -275,7 +275,7 @@ public sealed class LineupSpecTests
 /// <summary>issue #667: 登録メンバーだけで20人を組む <see cref="RosterTeamBuilder.BuildRegistered"/>。</summary>
 public sealed class BuildRegisteredTests
 {
-    private static List<DevelopingPlayer> Roster(int total, int benchIn)
+    private static List<DevelopingPlayer> Roster(int total, int benchIn, bool personalityByBench = false)
     {
         var list = new List<DevelopingPlayer>();
         for (var i = 1; i <= total; i++)
@@ -284,6 +284,8 @@ public sealed class BuildRegisteredTests
             {
                 Id = i, Name = $"部員{i}", Grade = 1 + i % 3,
                 UniformNumber = i <= benchIn ? i : 0,
+                Leadership = personalityByBench ? (i <= benchIn ? 40 : 90) : 50,
+                Selflessness = personalityByBench ? (i <= benchIn ? 60 : 10) : 50,
             };
             PitcherRoleResolver.SeedAptitudeForRole(p, pitcher: i % 5 == 0);
             list.Add(p);
@@ -312,6 +314,27 @@ public sealed class BuildRegisteredTests
         var inRoster = Roster(total: 40, benchIn: 20);
         inRoster[3].IsCaptain = true;
         Assert.NotNull(RosterTeamBuilder.BuildRegistered(inRoster, "自校").Captain);
+    }
+
+    /// <summary>issue #2960: 未確定（BuildRegistered）と確定（BuildFromLineup）で、結束の計算対象（20人）が同じ＝同じ値。</summary>
+    [Fact]
+    public void Cohesion_UnsetAndConfirmedLineup_AreEqual()
+    {
+        // ベンチ入りは中庸、ベンチ外は統率が高く献身が低い（旧経路＝全員から能力順に選ぶと混ざって値がずれる）。
+        var roster = Roster(total: 40, benchIn: 20, personalityByBench: true);
+        var c = new CohesionCoefficients();
+
+        var unset = RosterTeamBuilder.BuildRegistered(roster, "自校");
+        Assert.Equal(20, unset.BattingOrder.Concat(unset.Reserves).Count());
+
+        // 未確定の並びをそのままスタメンとして確定したチーム（打順9人＋控えは残りのベンチ入り）。
+        var byId = roster.ToDictionary(p => p.Id);
+        var slots = unset.BattingOrder.Select(p => new LineupSlot(byId[p.SourceId!.Value], p.Position)).ToList();
+        var reserves = unset.Reserves.Select(p => byId[p.SourceId!.Value]).ToList();
+        var confirmed = RosterTeamBuilder.BuildFromLineup(
+            new LineupSpec(slots, unset.PitcherSlot, Reserves: reserves, Name: "自校"));
+
+        Assert.Equal(Cohesion.ForTeam(confirmed, c), Cohesion.ForTeam(unset, c), 9);
     }
 
     [Fact]
