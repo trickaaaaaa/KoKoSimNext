@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using KokoSim.Engine.Career;
+using KokoSim.Engine.Career.Draft;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Saves;
 using KokoSim.Unity.Shell;
