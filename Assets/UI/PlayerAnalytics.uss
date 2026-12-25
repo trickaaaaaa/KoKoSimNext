@@ -71,7 +71,7 @@
 .pa-hd__ic { width: 22px; height: 22px; border-radius: 11px; background-color: var(--pa-k); margin-right: 8px; flex-shrink: 0; }
 .card-icon { width: 100%; height: 100%; }
 .pa-root .pa-hd__title { flex-grow: 1; font-size: 14px; color: #ffffff; letter-spacing: 1.4px; }
-.pa-root .pa-hd__sub { font-size: 11px; color: var(--pa-rule); }
+.pa-root .pa-hd__sub { font-size: 14px; color: var(--pa-rule); }
 .pa-cbody { flex-grow: 1; min-height: 0; padding: 8px 14px 10px 14px; }
 
 /* 高さを均等に分ける行 */
@@ -86,12 +86,12 @@
 
 /* ── 左: 部員の一覧 ── */
 .pa-side { width: 196px; flex-shrink: 0; margin-right: 12px; }
-.pa-root .pa-back { height: 22px; font-size: 12px; color: var(--pa-sub); -unity-text-align: middle-left; padding-left: 2px; margin-bottom: 4px; }
+.pa-root .pa-back { height: 24px; font-size: 14px; color: var(--pa-sub); -unity-text-align: middle-left; padding-left: 2px; margin-bottom: 4px; }
 .pa-back:hover { color: var(--pa-ink); }
 .pa-roster { flex-grow: 1; min-height: 0; background-color: var(--pa-card); border-radius: 12px; padding: 10px 8px; }
 .pa-roster__hd { flex-direction: row; justify-content: space-between; align-items: flex-end; padding: 0 4px 6px 4px; margin-bottom: 6px; border-bottom-width: 2px; border-bottom-color: var(--pa-ink); flex-shrink: 0; }
 .pa-root .pa-roster__title { font-size: 14px; color: var(--pa-ink); letter-spacing: 1.1px; }
-.pa-root .pa-roster__count { font-size: 11px; color: var(--pa-sub); }
+.pa-root .pa-roster__count { font-size: 14px; color: var(--pa-sub); }
 .pa-roster__list { flex-grow: 1; min-height: 0; }
 .pa-rrow {
     flex-direction: row; align-items: center; height: 34px; flex-shrink: 0; padding: 0 8px;
@@ -99,32 +99,33 @@
     border-width: 2px; border-color: rgba(0, 0, 0, 0);
 }
 .pa-rrow:hover { background-color: var(--pa-faint); }
-.pa-root .pa-rrow__num { width: 22px; font-size: 13px; color: var(--pa-ink); -unity-text-align: middle-right; margin-right: 8px; }
+.pa-root .pa-rrow__num { width: 22px; font-size: 14px; color: var(--pa-ink); -unity-text-align: middle-right; margin-right: 8px; }
 .pa-root .pa-rrow__name { flex-grow: 1; min-width: 0; font-size: 15px; color: var(--pa-ink); letter-spacing: 0.6px; margin-right: 8px; overflow: hidden; }
 .pa-rrow--on, .pa-rrow--on:hover { background-color: var(--pa-ink); }
 .pa-root .pa-rrow--on .pa-rrow__num, .pa-root .pa-rrow--on .pa-rrow__name { color: #ffffff; }
 .pa-rrow--cmp { border-color: var(--pa-mute); }
-.sbk .pa-rrow .grade-chip { font-size: 10px; }
+.sbk .pa-rrow .grade-chip { height: 22px; }
+.sbk .pa-rrow .grade-chip__n, .sbk .pa-rrow .grade-chip__u { font-size: 14px; }
 
 /* ── 右: 本体 ── */
 .pa-main { flex-grow: 1; min-width: 0; }
 
-.pa-head { flex-direction: row; align-items: stretch; height: 72px; flex-shrink: 0; margin-bottom: 8px; }
+.pa-head { flex-direction: row; align-items: stretch; height: 80px; flex-shrink: 0; margin-bottom: 8px; }
 .pa-head__id { flex-direction: row; align-items: center; width: 300px; flex-shrink: 0; }
 .pa-root .pa-head__num { font-size: 50px; color: var(--pa-ink); margin-right: 14px; }
 .pa-head__who { justify-content: center; min-width: 0; }
 .pa-head__nameline { flex-direction: row; align-items: center; }
 .pa-root .pa-head__name { font-size: 28px; color: var(--pa-ink); letter-spacing: 2.8px; margin-right: 8px; }
-.pa-root .pa-head__meta { font-size: 12px; color: var(--pa-sub); margin-top: 4px; }
+.pa-root .pa-head__meta { font-size: 14px; color: var(--pa-sub); margin-top: 4px; }
 .pa-kpis { flex-direction: row; }
 .pa-kpis--bat { flex-grow: 4; flex-basis: 0; min-width: 0; }
 .pa-kpis--pit { flex-grow: 3; flex-basis: 0; min-width: 0; }
-.pa-kpi-sep { width: 1px; background-color: var(--pa-rule); margin-right: 10px; flex-shrink: 0; }
+.pa-kpi-sep { width: 1px; background-color: var(--pa-rule); margin-right: 4px; flex-shrink: 0; }
 
 /* 主要な数字のカード（MetricTileView を見出し用に）。上の辺に色の線、打撃＝赤・投球＝青 */
 .sbk .pa-kpis .mtile {
-    flex-grow: 1; flex-basis: 0; min-width: 0; width: auto; height: 72px;
-    padding: 6px 10px; margin-right: 10px;
+    flex-grow: 1; flex-basis: 0; min-width: 0; width: auto; height: 80px;
+    padding: 3px 6px; margin-right: 4px;
     background-color: var(--pa-card); border-radius: 10px;
     border-width: 3px 0 0 0; border-color: var(--pa-red);
     justify-content: space-between;
@@ -133,15 +134,15 @@
 .sbk .pa-kpis .mtile:hover { border-color: var(--pa-red); }
 .sbk .pa-kpis--pit .mtile:hover { border-color: var(--pa-blue); }
 .sbk .pa-kpis .mtile__name {
-    font-size: 11px; color: var(--pa-red);
+    font-size: 14px; color: var(--pa-red);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
 .sbk .pa-kpis--pit .mtile__name { color: var(--pa-blue); }
 .sbk .pa-kpis .mtile__main { margin-top: 0; }
 .sbk .pa-kpis .mtile__value { font-size: 25px; }
-.sbk .pa-kpis .mtile__standing { margin-top: 0; height: 14px; }
-.sbk .pa-kpis .mtile__rank { font-size: 10px; color: var(--pa-sub); }
-.sbk .pa-kpis .mtile__pct { font-size: 10px; color: var(--pa-sub); margin-left: 8px; }
+.sbk .pa-kpis .mtile__standing { margin-top: 0; height: 18px; }
+.sbk .pa-kpis .mtile__rank { font-size: 14px; color: var(--pa-sub); }
+.sbk .pa-kpis .mtile__pct { font-size: 14px; color: var(--pa-sub); margin-left: 6px; }
 
 /* タブと範囲 */
 .pa-tabsrow { flex-direction: row; justify-content: space-between; align-items: stretch; height: 34px; flex-shrink: 0; margin-bottom: 8px; border-bottom-width: 1px; border-bottom-color: var(--pa-rule); }
@@ -152,7 +153,7 @@
 .pa-tabsrow__right { flex-direction: row; align-items: center; }
 .pa-scope { flex-shrink: 0; }
 .sbk .pa-scope .seg-tabs { background-color: #ded8cb; padding: 3px; border-radius: 8px; flex-direction: row; }
-.sbk .pa-scope .seg-tab { height: 26px; padding: 0 14px; margin: 0; font-size: 12px; border-radius: 6px; border-width: 0; color: var(--pa-sub); }
+.sbk .pa-scope .seg-tab { height: 26px; padding: 0 14px; margin: 0; font-size: 14px; border-radius: 6px; border-width: 0; color: var(--pa-sub); }
 .sbk .pa-scope .seg-tab--on, .sbk .pa-scope .seg-tab--on:hover {
     background-color: #ffffff; color: var(--pa-ink);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
@@ -183,8 +184,10 @@
 /* ── 打撃成績・投手成績（3段の枠） ── */
 .pa-tiers { justify-content: space-between; }
 .pa-tier { flex-direction: row; flex-shrink: 0; }
-.pa-tile { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 6px; border-radius: 8px; padding: 5px 6px 6px 8px; }
-.pa-root .pa-tile__k { font-size: 10px; color: var(--pa-sub); white-space: nowrap; }
+.pa-tile { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 3px; border-radius: 8px; padding: 4px 3px 5px 4px; }
+/* 枠の段のカード。14px の枠の名前が入るよう、カードの左右の余白を詰める（issue #2837） */
+.pa-cbody.pa-tiers { padding: 5px 7px 5px 7px; }
+.pa-root .pa-tile__k { font-size: 14px; color: var(--pa-sub); white-space: nowrap; }
 .pa-tile__v { color: var(--pa-ink); }
 .pa-root .pa-tile--dim .pa-tile__v { color: var(--sbk-mute-soft); }
 .pa-tile--big { border-left-width: 3px; border-left-color: var(--pa-k); }
@@ -195,12 +198,14 @@
 .pa-k-blue .pa-tile--strong { background-color: rgba(58, 94, 158, 0.14); }
 .pa-tile--mid { border-left-width: 3px; border-left-color: var(--pa-mid); background-color: rgba(85, 82, 75, 0.07); }
 .pa-tile--mid .pa-tile__v { font-size: 17px; }
-.pa-tile--small { border-radius: 0; padding: 0 0 0 6px; border-left-width: 1px; border-left-color: var(--pa-faint); }
+.pa-tile--small { border-radius: 0; padding: 0 0 0 4px; border-left-width: 1px; border-left-color: var(--pa-faint); }
 .pa-tile--small .pa-tile__v { font-size: 15px; }
 /* 投手成績は4段（大・中・小5枚×2）。段の間を空けるため、このカードだけ大・中のタイルを詰める（issue #2109） */
-.pa-tiers--pit .pa-tile--big { padding-top: 2px; padding-bottom: 2px; }
+.pa-tiers--pit .pa-tile--big { padding-top: 1px; padding-bottom: 1px; }
 .pa-tiers--pit .pa-tile--big .pa-tile__v { font-size: 20px; }
-.pa-tiers--pit .pa-tile--mid { padding-top: 3px; padding-bottom: 2px; }
+.pa-tiers--pit .pa-tile--mid { padding-top: 1px; padding-bottom: 1px; padding-left: 2px; padding-right: 2px; }
+/* ［投球］の上の段だけ、枠の名前が14pxになったぶん高さを足す（下の登板の記録の空きから取る） */
+#pa-page-pitching .pa-row--top { height: 250px; }
 .pa-tiers--pit .pa-tile--mid .pa-tile__v { font-size: 16px; }
 /* 投球回（「123 2/3」）は隣の登板数から幅を分けてもらう（登板数は見出しの幅で止まる）。2枚の合計は変えない＝大タイルとの区切りとほかの6枚はそのまま（issue #2126） */
 .pa-tile--inn { flex-grow: 1.2; }
@@ -212,15 +217,15 @@
 .pa-spray__side { flex-grow: 1; min-width: 0; justify-content: space-between; }
 .pa-spray__dir { flex-grow: 1; justify-content: space-around; }
 .pa-dir__line { flex-direction: row; justify-content: space-between; align-items: flex-end; margin-bottom: 3px; }
-.pa-root .pa-dir__k { font-size: 12px; color: var(--pa-sub); }
+.pa-root .pa-dir__k { font-size: 14px; color: var(--pa-sub); }
 .pa-dir__v { font-size: 16px; color: var(--pa-ink); }
 .pa-dim .pa-dir__v { color: var(--sbk-mute-soft); }
 .pa-spray__dir .pa-track { height: 7px; border-radius: 4px; }
 .pa-spray__dir .pa-fill { border-radius: 4px; }
 .pa-spray__legend { flex-direction: row; flex-wrap: wrap; border-top-width: 1px; border-top-color: var(--pa-faint); padding-top: 6px; flex-shrink: 0; }
-.pa-legend__item { width: 50%; flex-direction: row; align-items: center; height: 18px; }
+.pa-legend__item { width: 50%; flex-direction: row; align-items: center; height: 20px; }
 .pa-legend__dot { width: 8px; height: 8px; border-radius: 4px; margin-right: 5px; }
-.pa-root .pa-legend__label { font-size: 11px; color: var(--pa-label); }
+.pa-root .pa-legend__label { font-size: 14px; color: var(--pa-label); }
 .pa-dot--hr { background-color: var(--pa-red); }
 .pa-dot--xbh { background-color: var(--pa-blue); }
 .pa-dot--single { background-color: var(--pa-ink); }
@@ -247,9 +252,9 @@
 .pa-sharebar__seg { height: 100%; }
 .pa-sharelegend { flex-direction: row; justify-content: space-between; margin-top: 4px; }
 .pa-sharelegend__item { flex-direction: row; align-items: center; }
-.pa-sharelegend__sq { width: 8px; height: 8px; margin-right: 4px; }
-.pa-root .pa-sharelegend__k { font-size: 11px; color: var(--pa-sub); margin-right: 4px; }
-.pa-sharelegend__v { font-size: 13px; color: var(--pa-ink); }
+.pa-sharelegend__sq { width: 7px; height: 7px; margin-right: 3px; flex-shrink: 0; }   /* 3項目とも「33.3%」でも四角がつぶれず、前の数字に触れない（#2837） */
+.pa-root .pa-sharelegend__k { font-size: 14px; color: var(--pa-sub); margin-right: 2px; }
+.pa-sharelegend__v { font-size: 14px; color: var(--pa-ink); }
 .pa-dim .pa-sharelegend__v { color: var(--sbk-mute-soft); }
 .pa-seg--gb { background-color: #8f6233; }
 .pa-seg--ld { background-color: #4c8a5c; }
@@ -262,16 +267,16 @@
 .pa-qgrid__col--gap { margin-right: 16px; }
 .pa-qitem { margin-bottom: 5px; }
 .pa-qitem__line { flex-direction: row; justify-content: space-between; align-items: center; }
-.pa-root .pa-qitem__k { font-size: 11px; color: var(--pa-sub); }
+.pa-root .pa-qitem__k { font-size: 14px; color: var(--pa-sub); }
 .pa-qitem__v { font-size: 14px; color: var(--pa-ink); }
 .pa-dim .pa-qitem__v { color: var(--sbk-mute-soft); }
 .pa-qitem .pa-track { height: 5px; border-radius: 3px; margin-top: 2px; }
 
 /* ── 能力 ── */
-.pa-root .pa-arow__k { width: 46px; font-size: 13px; color: var(--pa-label); margin-right: 8px; }
+.pa-root .pa-arow__k { width: 46px; font-size: 14px; color: var(--pa-label); margin-right: 8px; }
 .pa-arow__chip { width: 22px; height: 22px; margin-right: 8px; align-items: center; justify-content: center; flex-shrink: 0; }
-.sbk .pa-arow__chip .rank-chip { width: 22px; height: 22px; min-width: 22px; padding: 0; margin: 0; font-size: 12px; }
-.pa-root .pa-arow__type { font-size: 11px; color: var(--pa-label); }
+.sbk .pa-arow__chip .rank-chip { width: 22px; height: 22px; min-width: 22px; padding: 0; margin: 0; font-size: 14px; }
+.pa-root .pa-arow__type { font-size: 14px; color: var(--pa-label); }
 .pa-arow .pa-track { flex-grow: 1; height: 8px; border-radius: 4px; margin-right: 8px; }
 .pa-arow .pa-fill { border-radius: 4px; }
 .pa-arow__v { width: 26px; font-size: 15px; color: var(--pa-ink); -unity-text-align: middle-right; }
@@ -281,23 +286,23 @@
 .pa-zone { width: 186px; height: 150px; border-width: 2px; border-color: var(--pa-ink); border-radius: 9px; padding: 4px; flex-direction: row; flex-wrap: wrap; flex-shrink: 0; }
 .pa-zcell { width: 56px; height: 44px; border-radius: 6px; align-items: center; justify-content: center; }
 .pa-zcell__v { font-size: 15px; }
-.pa-zcell__n { font-size: 10px; }
+.pa-zcell__n { font-size: 14px; }
 
 /* ── 選球眼・打者の反応（棒の行） ── */
-.pa-root .pa-brow__k { width: 84px; font-size: 12px; color: var(--pa-sub); margin-right: 8px; }
+.pa-root .pa-brow__k { width: 84px; font-size: 14px; color: var(--pa-sub); margin-right: 8px; }
 .pa-brow .pa-track { flex-grow: 1; margin-right: 8px; }
-.pa-brow__v { width: 46px; font-size: 13px; color: var(--pa-ink); -unity-text-align: middle-right; }
+.pa-brow__v { width: 46px; font-size: 14px; color: var(--pa-ink); -unity-text-align: middle-right; }
 .pa-dim .pa-brow__v { color: var(--sbk-mute-soft); }
 
 /* ── 対戦・場面（表＋打率の棒） ── */
-.pa-shead { height: 18px; flex-shrink: 0; flex-direction: row; align-items: center; border-bottom-width: 1.5px; border-bottom-color: var(--pa-ink); }
-.pa-root .pa-sth { font-size: 10px; color: var(--pa-mute); -unity-text-align: middle-right; }
+.pa-shead { height: 22px; flex-shrink: 0; flex-direction: row; align-items: center; border-bottom-width: 1.5px; border-bottom-color: var(--pa-ink); }
+.pa-root .pa-sth { font-size: 14px; color: var(--pa-mute); -unity-text-align: middle-right; }
 .pa-root .pa-s-label { width: 76px; margin-right: 8px; }
 .pa-root .pa-s-den { width: 38px; margin-right: 8px; -unity-text-align: middle-right; }
 .pa-root .pa-s-bar { flex-grow: 1; min-width: 0; margin-right: 8px; }
 .pa-root .pa-s-avg { width: 46px; margin-right: 8px; -unity-text-align: middle-right; }
 .pa-root .pa-s-ops { width: 52px; -unity-text-align: middle-right; }
-.pa-root .pa-std { font-size: 12px; color: var(--pa-sub); }
+.pa-root .pa-std { font-size: 14px; color: var(--pa-sub); }
 .pa-stv { font-size: 14px; color: var(--pa-ink); }
 .pa-dim .pa-stv { color: var(--sbk-mute-soft); }
 
@@ -309,12 +314,12 @@
 .pa-best__box--gap { margin-right: 6px; }
 .pa-best__vline { flex-direction: row; align-items: flex-end; }
 .pa-root .pa-best__v { font-size: 26px; color: #6b4a00; }
-.pa-root .pa-best__u { font-size: 11px; color: var(--pa-sub); margin-left: 2px; margin-bottom: 5px; }
-.pa-root .pa-best__k { font-size: 11px; color: var(--pa-sub); margin-top: 1px; }
+.pa-root .pa-best__u { font-size: 14px; color: var(--pa-sub); margin-left: 2px; margin-bottom: 5px; }
+.pa-root .pa-best__k { font-size: 14px; color: var(--pa-sub); margin-top: 1px; }
 
 /* ── 走塁・守備／打撃の内訳（項目名と値の行） ── */
 .pa-erow.pa-kv { justify-content: space-between; }
-.pa-root .pa-kv__k { font-size: 12px; color: var(--pa-sub); }
+.pa-root .pa-kv__k { font-size: 14px; color: var(--pa-sub); }
 .pa-kv__v { font-size: 15px; color: var(--pa-ink); -unity-text-align: middle-right; }
 .pa-extra .pa-kv__v { font-size: 16px; }
 .pa-dim .pa-kv__v { color: var(--sbk-mute-soft); }
@@ -324,16 +329,16 @@
 
 /* ── 表（直近の試合・登板の記録・球種別）。見出しの行は固定、行だけスクロール ── */
 .pa-table { padding-bottom: 4px; }
-.pa-table__head { flex-direction: row; align-items: center; height: 22px; flex-shrink: 0; border-bottom-width: 1.5px; border-bottom-color: var(--pa-ink); }
+.pa-table__head { flex-direction: row; align-items: center; height: 24px; flex-shrink: 0; border-bottom-width: 1.5px; border-bottom-color: var(--pa-ink); }
 .pa-table__body { flex-grow: 1; min-height: 0; }
 .pa-trow { flex-direction: row; align-items: center; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--pa-faint); }
-.pa-root .pa-th { font-size: 11px; color: var(--pa-mute); margin-right: 8px; }
-.pa-root .pa-td { font-size: 12px; color: var(--pa-sub); margin-right: 8px; }
+.pa-root .pa-th { font-size: 14px; color: var(--pa-mute); margin-right: 8px; }
+.pa-root .pa-td { font-size: 14px; color: var(--pa-sub); margin-right: 8px; }
 .pa-root .pa-td--name { font-size: 14px; color: var(--pa-ink); letter-spacing: 0.56px; margin-right: 8px; overflow: hidden; }
 .pa-root .pa-td--num { font-size: 15px; color: var(--pa-ink); -unity-text-align: middle-right; margin-right: 8px; }
 .pa-root .pa-td--zero { color: var(--pa-zero); }
 .pa-c-date { width: 48px; }
-.pa-c-tourn { width: 76px; }
+.pa-c-tourn { width: 130px; }
 .pa-c-round { width: 70px; }
 .pa-c-label { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .pa-c-res { width: 92px; flex-direction: row; align-items: center; margin-right: 8px; }
@@ -341,20 +346,20 @@
 .pa-c-n60 { width: 60px; }
 .pa-c-n66 { width: 66px; -unity-text-align: middle-right; }
 .pa-trow > .pa-cell-last, .pa-table__head > .pa-cell-last { margin-right: 0; }
-.pa-wl { width: 22px; height: 20px; border-radius: 5px; font-size: 12px; -unity-text-align: middle-center; margin-right: 8px; }
+.pa-wl { width: 22px; height: 20px; border-radius: 5px; font-size: 14px; -unity-text-align: middle-center; margin-right: 8px; }
 .pa-root .pa-wl--w { background-color: #f6d4d0; color: #8a1f1a; }
 .pa-root .pa-wl--l { background-color: #d6e6f3; color: #1f4f7a; }
 .pa-root .pa-wl--d { background-color: #e6e3dc; color: #55524b; }
-.pa-res__score { font-size: 13px; color: var(--pa-ink); }
+.pa-res__score { font-size: 14px; color: var(--pa-ink); }
 
 /* 投球回（整数＋小さな「1/3」） */
 .pa-inn { flex-direction: row; justify-content: flex-end; align-items: flex-end; }
-.pa-root .pa-inn__frac { font-size: 11px; color: var(--pa-sub); margin-left: 2px; margin-bottom: 2px; }
+.pa-root .pa-inn__frac { font-size: 14px; color: var(--pa-sub); margin-left: 2px; margin-bottom: 2px; }
 
 /* ── 球種別 ── */
 .pa-ptype__usage { height: 12px; flex-direction: row; border-radius: 4px; overflow: hidden; flex-shrink: 0; margin-bottom: 6px; }
-.pa-ptype__head { height: 26px; }
-.pa-root .pa-ptype__head .pa-th { font-size: 10px; -unity-text-align: middle-right; white-space: nowrap; margin-right: 3px; }
+.pa-ptype__head { height: 40px; }
+.pa-root .pa-ptype__head .pa-th { font-size: 14px; -unity-text-align: middle-right; white-space: nowrap; margin-right: 3px; }
 .pa-root .pa-ptype__head .pa-cell-last { margin-right: 0; }
 .pa-pt-name { width: 118px; flex-grow: 1; flex-direction: row; align-items: center; margin-right: 3px; }
 .pa-pt-dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 8px; flex-shrink: 0; }
@@ -367,22 +372,22 @@
 
 /* ── 変化量（MovementScatterView） ── */
 .pa-move { flex-direction: row; align-items: center; }
-.pa-move__chart { width: 150px; height: 150px; flex-shrink: 0; margin-right: 16px; border-radius: 8px; background-color: #f3f0e8; }
+.pa-move__chart { width: 186px; height: 150px; flex-shrink: 0; margin-right: 8px; border-radius: 8px; background-color: #f3f0e8; }
 .pa-move__legend { flex-grow: 1; min-width: 0; }
 .pa-mleg { flex-direction: row; align-items: center; margin-bottom: 10px; }
-.pa-mleg__dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 8px; }
-.pa-root .pa-mleg__label { font-size: 12px; color: var(--pa-label); }
+.pa-mleg__dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 6px; flex-shrink: 0; }
+.pa-root .pa-mleg__label { font-size: 14px; color: var(--pa-label); }
 .mscatter { width: 100%; height: 100%; --scatter-axis: #b5afa4; --scatter-ring: #ded8cb; }
-.pa-root .mscatter__tick { position: absolute; font-size: 9px; color: var(--pa-mute); }
-.pa-root .mscatter__tick--top { top: 2px; left: 50%; margin-left: 3px; }
-.pa-root .mscatter__tick--bottom { bottom: 2px; left: 50%; margin-left: 3px; }
-.pa-root .mscatter__tick--left { left: 3px; top: 50%; margin-top: -13px; }
-.pa-root .mscatter__tick--right { right: 3px; top: 50%; margin-top: -13px; }
+.pa-root .mscatter__tick { position: absolute; font-size: 14px; color: var(--pa-mute); }
+.pa-root .mscatter__tick--top { top: 2px; left: 50%; margin-left: 42px; }
+.pa-root .mscatter__tick--bottom { bottom: 2px; left: 50%; margin-left: 42px; }
+.pa-root .mscatter__tick--left { left: 2px; top: 50%; margin-top: -13px; }
+.pa-root .mscatter__tick--right { right: 2px; top: 50%; margin-top: -13px; }
 
 /* ── 投球位置（5×5。マスの間隔1px・真ん中の3×3 に墨の2px枠） ── */
 .pa-loc { flex-direction: row; justify-content: space-around; align-items: center; }
 .pa-loc__one { align-items: center; }
-.pa-root .pa-loc__label { font-size: 11px; color: var(--pa-label); margin-bottom: 5px; }
+.pa-root .pa-loc__label { font-size: 14px; color: var(--pa-label); margin-bottom: 5px; }
 .pa-loc__grid { width: 120px; height: 120px; border-radius: 6px; overflow: hidden; background-color: #f3f0e8; }
 .locgrid { width: 100%; height: 100%; flex-direction: row; flex-wrap: wrap; --locgrid-fill: #c0453a; }
 .locgrid__cell { width: 23.2px; height: 23.2px; }
@@ -398,12 +403,12 @@
 .pa-cmp { flex-grow: 1; flex-shrink: 1; min-height: 0; margin-bottom: 0; }
 .pa-cmp-empty { display: none; flex-grow: 1; }
 .pa-crow { flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-faint); }
-.pa-crow__k { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 13px; color: var(--sbk-sub); }
+.pa-crow__k { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 14px; color: var(--sbk-sub); }
 .pa-crow__v { width: 64px; font-size: 15px; color: var(--sbk-info); -unity-text-align: middle-right; }
 .pa-crow__v--win { color: var(--sbk-text); }
 .pa-crow__v--dim { color: var(--sbk-mute-soft); }
 .pa-chead { flex-direction: row; align-items: flex-end; height: 22px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--sbk-rule); }
-.pa-root .pa-chead__name { width: 64px; font-size: 13px; color: var(--sbk-text); -unity-text-align: middle-right; overflow: hidden; }
+.pa-root .pa-chead__name { width: 64px; font-size: 14px; color: var(--sbk-text); -unity-text-align: middle-right; overflow: hidden; }
 
 /* ═══ 文字を太く（2026-12-02 オーナー指示「文字が細くて見えづらい」）。本文・数字はすべて Noto Sans JP の Bold。
    上の共通の帯（TopBar）は変えない＝ .pa-body の中だけ。明朝（.f-display）はもとから ExtraBold。 ═══ */
@@ -417,41 +422,42 @@
 .pa-lst { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; margin-right: 0; padding: 8px 0 0 0; }
 .pa-lst__bar { flex-direction: row; justify-content: space-between; align-items: center; flex-shrink: 0; padding: 0 12px 8px 12px; }
 .sbk .pa-lst__kind .seg-tabs { background-color: #ded8cb; padding: 3px; border-radius: 8px; flex-direction: row; }
-.sbk .pa-lst__kind .seg-tab { height: 26px; padding: 0 16px; margin: 0; font-size: 12px; border-radius: 6px; border-width: 0; color: var(--pa-sub); }
+.sbk .pa-lst__kind .seg-tab { height: 26px; padding: 0 16px; margin: 0; font-size: 14px; border-radius: 6px; border-width: 0; color: var(--pa-sub); }
 .sbk .pa-lst__kind .seg-tab--on, .sbk .pa-lst__kind .seg-tab--on:hover {
     background-color: #ffffff; color: var(--pa-ink);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
-.pa-root .pa-lst__count { font-size: 11px; color: var(--pa-sub); }
+.pa-root .pa-lst__count { font-size: 14px; color: var(--pa-sub); }
 .pa-lst__scroll { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; }
 
-.pa-lst__hrow { position: absolute; left: 0; top: 0; flex-direction: row; height: 40px; background-color: var(--pa-card); border-bottom-width: 1.5px; border-bottom-color: var(--pa-ink); }
-.pa-lst__body { padding-top: 40px; }
+.pa-lst__hrow { position: absolute; left: 0; top: 0; flex-direction: row; height: 46px; background-color: var(--pa-card); border-bottom-width: 1.5px; border-bottom-color: var(--pa-ink); }
+.pa-lst__body { padding-top: 46px; }
 .pa-lst__row { flex-direction: row; height: 32px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--pa-faint); }
 .pa-lst__row:hover { background-color: rgba(0, 0, 0, 0.03); }
 .pa-lst__spacer { flex-shrink: 0; }
 /* 左に固定する3列。後から描かれる＝横にずれてきた値の上に重なる（地は不透明） */
 .pa-lst__fix { position: absolute; top: 0; bottom: 0; flex-direction: row; align-items: center; background-color: var(--pa-card); border-right-width: 1px; border-right-color: var(--pa-rule); }
 .pa-lst__row:hover .pa-lst__fix { background-color: #f1eee6; }
-.pa-root .pa-lst__num { width: 38px; font-size: 13px; color: var(--pa-ink); -unity-text-align: middle-right; margin-right: 8px; }
+.pa-root .pa-lst__num { width: 46px; font-size: 14px; color: var(--pa-ink); -unity-text-align: middle-right; margin-right: 8px; }
 .pa-root .pa-lst__name { width: 112px; font-size: 15px; color: var(--pa-ink); letter-spacing: 0.6px; overflow: hidden; margin-right: 6px; }
 .pa-lst__name:hover { color: var(--pa-red); }
 .pa-lst__grade { width: 40px; flex-shrink: 0; align-items: flex-start; justify-content: center; }
-.sbk .pa-lst__fix .grade-chip { font-size: 10px; }
+.sbk .pa-lst__fix .grade-chip { height: 22px; padding-left: 3px; padding-right: 3px; }
+.sbk .pa-lst__fix .grade-chip__n, .sbk .pa-lst__fix .grade-chip__u { font-size: 14px; }
 
 .pa-lst__h { flex-shrink: 0; flex-direction: row; align-items: flex-end; padding: 0 6px 5px 4px; }
 .pa-lst__h:hover { background-color: rgba(0, 0, 0, 0.03); }
-.pa-root .pa-lst__hl { flex-grow: 1; flex-shrink: 1; min-width: 0; font-size: 10px; color: var(--pa-sub); -unity-text-align: lower-right; white-space: normal; }
+.pa-root .pa-lst__hl { flex-grow: 1; flex-shrink: 1; min-width: 0; font-size: 14px; color: var(--pa-sub); -unity-text-align: lower-right; white-space: normal; }
 .pa-lst__h--sort { background-color: rgba(76, 138, 92, 0.30); }
 .pa-lst__h--sort:hover { background-color: rgba(76, 138, 92, 0.30); }
 .pa-root .pa-lst__h--sort .pa-lst__hl { color: var(--pa-ink); }
 .pa-lst__arrow { width: 8px; height: 14px; margin-left: 3px; flex-shrink: 0; }
 .pa-lst__fixh { position: absolute; top: 0; bottom: 0; flex-direction: row; align-items: flex-end; padding-bottom: 5px; background-color: var(--pa-card); border-right-width: 1px; border-right-color: var(--pa-rule); }
-.pa-root .pa-lst__fixh .pa-lst__hl { flex-grow: 0; font-size: 10px; -unity-text-align: lower-left; }
+.pa-root .pa-lst__fixh .pa-lst__hl { flex-grow: 0; font-size: 14px; -unity-text-align: lower-left; }
 
 .pa-lst__c { flex-shrink: 0; flex-direction: row; align-items: center; justify-content: flex-end; padding: 0 6px 0 4px; }
 .pa-root .pa-lst__v { font-size: 14px; color: var(--pa-ink); -unity-text-align: middle-right; }
-.pa-root .pa-lst__frac { font-size: 10px; color: var(--pa-sub); margin-left: 2px; margin-top: 4px; }
+.pa-root .pa-lst__frac { font-size: 14px; color: var(--pa-sub); margin-left: 2px; margin-top: 4px; }
 .pa-lst__c--sort { background-color: rgba(76, 138, 92, 0.18); }
 .pa-root .pa-lst__c--thin .pa-lst__v { color: var(--sbk-mute-soft); }
 .pa-lst__row--dim .pa-lst__fix { background-color: var(--pa-card); }

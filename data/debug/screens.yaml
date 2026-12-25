@@ -4100,3 +4100,101 @@ screens:
       - show: PlayerList
       - wait: 5
       - shot: 03-april-roster
+
+  # ── 選手分析の文字を最低14pxにする（issue #2837）。1280×720 の本番と同じ見え方（game_scale）で、打撃・投球・比較・一覧と3つの範囲を撮る。main の同じ id と並べて寸法を比べる ──
+  - id: player-analytics-2837
+    name: "選手分析の文字が最低14px（#2837）: ［打撃］［投球］［比較］［一覧］×［通算］［公式戦通算］［大会別］。1280×720 の見え方"
+    game_scale: true
+    size: {w: 1280, h: 720}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - shot: 01-batting
+      - click: .seg-tab[1]
+      - wait: 5
+      - shot: 02-batting-official
+      - click: .seg-tab[2]
+      - wait: 5
+      - shot: 03-batting-by-tournament
+      - click: .seg-tab[0]
+      - click: .pa-tab[1]
+      - wait: 5
+      - shot: 04-pitching
+      - click: .seg-tab[2]
+      - wait: 5
+      - shot: 05-pitching-by-tournament
+      - click: .seg-tab[0]
+      - click: .pa-tab[2]
+      - wait: 5
+      - click: .pa-rrow[3]
+      - wait: 5
+      - shot: 06-compare
+      - click: .pa-tab[3]
+      - wait: 10
+      - shot: 07-list-batting
+      - click: .seg-tab[4]
+      - wait: 10
+      - shot: 08-list-pitching
+
+  # ── 極端な値（#2837 レビュー指摘）。球種別の使用率 100.0%・投球数3桁、投手成績の投球回 123 2/3 で切れ・重なりが無いか。文字を書き換えて撮る ──
+  - id: player-analytics-2837-extreme
+    name: "選手分析［投球］の極端な値: 使用率100.0%・投球数999・投球回123 2/3（#2837）"
+    game_scale: true
+    size: {w: 1280, h: 720}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - click: .pa-tab[1]
+      - wait: 5
+      - set_text: .pa-pt-v[0] = 999
+      - set_text: .pa-pt-v[1] = 100.0%
+      - set_text: .pa-tile--inn = 123 2/3
+      - wait: 3
+      - shot: 01-pitching-extreme
+      - read: pa-pit-mid
+
+  # ── 直近の試合の大会名がいちばん長いとき（#2837 レビュー指摘）。春季地区予選＋3字の県名。［登板の記録］も同じ列幅で、相手の列はこちらより広い。
+  - id: player-analytics-2837-long-names
+    name: "選手分析: 直近の試合の大会名・回戦・相手がいちばん長いときに切れない（#2837）"
+    game_scale: true
+    size: {w: 1280, h: 720}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - click: .pa-tab[0]
+      - wait: 5
+      - set_text: .pa-c-tourn[1] = 春季地区予選 神奈川
+      - set_text: .pa-c-round[1] = 準々決勝
+      - set_text: .pa-c-label[1] = 五所川原農林商業
+      - set_text: .pa-c-tourn[2] = 地区予選 神奈川
+      - set_text: .pa-c-tourn[3] = 春季地区大会
+      - set_text: .pa-c-round[3] = 代表決定戦
+      - wait: 3
+      - shot: 01-batting-long
