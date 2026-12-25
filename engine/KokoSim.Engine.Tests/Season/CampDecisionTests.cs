@@ -17,13 +17,6 @@ public class CampDecisionTests
     private static readonly CareerCoefficients Career = new();
     private static readonly CohesionCoefficients C = new();
 
-    private static string FindDataFile(string name)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "data", name))) dir = dir.Parent;
-        return Path.Combine(dir!.FullName, "data", name);
-    }
-
     [Fact]
     public void CampMultiplier_DefaultSkips_IsUnchanged()
     {
@@ -138,7 +131,7 @@ public class CampDecisionTests
     [InlineData("winter_camp", 38)]
     public void RepositoryTable_CampEvents_AskWhetherToHoldTheCamp(string id, int week)
     {
-        var e = EventTableParser.Parse(File.ReadAllText(FindDataFile("events.yaml"))).Single(x => x.Id == id);
+        var e = EventTableParser.Parse(File.ReadAllText(TestData.Find("events.yaml"))).Single(x => x.Id == id);
         Assert.Equal(EventKind.Fixed, e.Kind);
         Assert.Equal(week, e.CalendarWeek);
         Assert.Equal(new[] { EventStance.CampJoin, EventStance.CampSkip }, e.Choices.Select(c => c.Stance).ToArray());

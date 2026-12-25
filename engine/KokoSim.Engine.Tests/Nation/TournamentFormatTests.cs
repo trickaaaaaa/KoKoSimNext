@@ -26,7 +26,7 @@ public sealed class TournamentFormatTests
             .Select(i => Sch(i, 20 + (i * 61 % 70), districtMod is { } m ? i % m : (int?)null))
             .ToList();
 
-    private static string DataFile(string name) => Balance.BalanceRegressionTests.FindDataFile(name);
+    private static string DataFile(string name) => TestData.Find(name);
 
     // ===== knockout（順位付き・3位決定戦・決定論） =====
 

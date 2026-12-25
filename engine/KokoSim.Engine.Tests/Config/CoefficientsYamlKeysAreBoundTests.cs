@@ -22,7 +22,7 @@ public sealed class CoefficientsYamlKeysAreBoundTests
     [Fact]
     public void EveryYamlKey_HasADtoProperty()
     {
-        var path = FindDataFile("coefficients.yaml");
+        var path = TestData.Find("coefficients.yaml");
         var yaml = new YamlStream();
         using (var reader = new StreamReader(path)) yaml.Load(reader);
         var root = (YamlMappingNode)yaml.Documents[0].RootNode;
@@ -45,7 +45,7 @@ public sealed class CoefficientsYamlKeysAreBoundTests
     [Fact]
     public void EveryBalanceTargetsKey_HasADtoProperty()
     {
-        var path = FindDataFile("balance-targets.yaml");
+        var path = TestData.Find("balance-targets.yaml");
         var yaml = new YamlStream();
         using (var reader = new StreamReader(path)) yaml.Load(reader);
         var root = (YamlMappingNode)yaml.Documents[0].RootNode;
@@ -86,15 +86,4 @@ public sealed class CoefficientsYamlKeysAreBoundTests
         }
     }
 
-    private static string FindDataFile(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", fileName);
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException(fileName);
-    }
 }

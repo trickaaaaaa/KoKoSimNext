@@ -107,7 +107,7 @@ events:
     // ===== 正典（data/events.yaml）そのものの検査 =====
 
     internal static IReadOnlyList<GameEvent> RepositoryEvents()
-        => EventTableParser.Parse(File.ReadAllText(FindDataFile("events.yaml")));
+        => EventTableParser.Parse(File.ReadAllText(TestData.Find("events.yaml")));
 
     [Fact]
     public void RepositoryTable_ParsesAndEveryEventHasText()
@@ -969,7 +969,7 @@ events:
     [Fact]
     public void RealTable_SpringEntryIsNotAskedInTheFirstYear()
     {
-        var events = EventTableParser.Parse(File.ReadAllText(FindDataFile("events.yaml")));
+        var events = EventTableParser.Parse(File.ReadAllText(TestData.Find("events.yaml")));
         var entry = events.Single(e => e.Id == "spring_entry");
         var skip = events.Single(e => e.Id == "spring_first_year_skip");
         Assert.True(entry.RequiresNotFirstYear);
@@ -1275,7 +1275,7 @@ events:
     [Fact]
     public void RepositoryTable_EveryEventDeclaresScene()
     {
-        var yaml = File.ReadAllText(FindDataFile("events.yaml"));
+        var yaml = File.ReadAllText(TestData.Find("events.yaml"));
         var events = EventTableParser.Parse(yaml);
         var declared = yaml.Replace("\r\n", "\n").Split('\n').Count(l => l.StartsWith("    scene: "));
         Assert.Equal(events.Count, declared);
@@ -1387,15 +1387,4 @@ events:
         }
     }
 
-    private static string FindDataFile(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", fileName);
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException($"data/{fileName} がリポジトリ内に見つかりません。");
-    }
 }

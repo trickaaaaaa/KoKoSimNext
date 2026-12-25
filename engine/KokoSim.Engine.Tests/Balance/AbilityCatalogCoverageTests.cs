@@ -184,7 +184,7 @@ public class AbilityCatalogCoverageTests
     [Fact]
     public void EveryCatalogAbility_HasAMetricExpectation_OrAReasonNotTo()
     {
-        var t = KokoSim.Config.BalanceTargetsLoader.LoadAbilitySensitivityFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+        var t = KokoSim.Config.BalanceTargetsLoader.LoadAbilitySensitivityFromFile(TestData.Find("balance-targets.yaml"));
         var catalog = AbilityCatalog.All.Select(a => a.Id).ToHashSet();
         var missing = AbilityCatalog.All.Select(a => a.Id).Where(id =>
             !(t.Abilities.TryGetValue(id, out var e) && e.Metrics.Count > 0)
@@ -203,7 +203,7 @@ public class AbilityCatalogCoverageTests
     [Fact]
     public void DesignDoc_HasASectionForEveryCatalogAbility()
     {
-        var path = Path.Combine(Path.GetDirectoryName(BalanceRegressionTests.FindDataFile("balance-targets.yaml"))!,
+        var path = Path.Combine(Path.GetDirectoryName(TestData.Find("balance-targets.yaml"))!,
             "..", "docs", "design", "design-25-ability-verification.md");
         var text = File.ReadAllText(path);
         var section = text[text.IndexOf("## 4.", StringComparison.Ordinal)..text.IndexOf("## 5.", StringComparison.Ordinal)];

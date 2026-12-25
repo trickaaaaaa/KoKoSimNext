@@ -35,7 +35,7 @@ public class SchoolNameRepeatTests
     [Fact]
     public void RepositoryVocabulary_NeverMakesARepeatedName()
     {
-        var v = SchoolNameVocabParser.Parse(File.ReadAllText(FindDataFile("school-names.yaml")));
+        var v = SchoolNameVocabParser.Parse(File.ReadAllText(TestData.Find("school-names.yaml")));
         var rng = new Xoshiro256Random(3);
         var prefIds = new[] { -1 }.Concat(v.PlacesByPrefecture.Keys).ToList();
         foreach (var prefId in prefIds)
@@ -76,15 +76,4 @@ public class SchoolNameRepeatTests
         Assert.Equal(new[] { "南陽東高校" }, names);
     }
 
-    private static string FindDataFile(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", fileName);
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException($"data/{fileName} がリポジトリ内に見つかりません。");
-    }
 }

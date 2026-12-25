@@ -219,17 +219,7 @@ stages:
         Assert.Empty(PrefFormatDistrictParser.BuildWeights(new[] { bad }));
     }
 
-    private static string PrefFormatDir()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", "pref-formats");
-            if (Directory.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new DirectoryNotFoundException("data/pref-formats がリポジトリ内に見つかりません。");
-    }
+    private static string PrefFormatDir() => TestData.Find("pref-formats");
 
     private static string FindPrefFormat(string fileName) => Path.Combine(PrefFormatDir(), fileName);
 }

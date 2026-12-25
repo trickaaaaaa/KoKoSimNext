@@ -18,7 +18,7 @@ public sealed class BalanceTargetsDefaultsConsistencyTests
     [Fact]
     public void CSharpDefaultBands_MatchRepositoryBalanceTargetsYaml()
     {
-        var yaml = File.ReadAllText(FindDataFile("balance-targets.yaml"));
+        var yaml = File.ReadAllText(TestData.Find("balance-targets.yaml"));
         var parsed = new (string Section, object Value)[]
         {
             ("atbat_10k", BalanceTargetsLoader.Parse(yaml)),
@@ -49,15 +49,4 @@ public sealed class BalanceTargetsDefaultsConsistencyTests
             $"C#既定の帯と data/balance-targets.yaml が {mismatches.Count} 件乖離（YAML へ揃える）:\n" + string.Join("\n", mismatches));
     }
 
-    private static string FindDataFile(string name)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var path = Path.Combine(dir.FullName, "data", name);
-            if (File.Exists(path)) return path;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException(name);
-    }
 }

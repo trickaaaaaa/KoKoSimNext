@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Nation;
@@ -55,6 +57,22 @@ public sealed class TournamentScheduleIntegrationTests
         return runner.CaptureState().PitchLedger.Select(o => o.MatchDay).ToList();
     }
 
+    private static readonly ulong[] SharedSeeds = { 11, 22, 33 };
+
+    /// <summary>
+    /// シード11・22・33 の大会は1回だけ並列に回し、テストどうしで使い回す（読むだけ）。テストごとに回し直すと、
+    /// 同じクラスのテストは直列なので同じ大会の作り直しがそのまま待ち時間になる（.claude/rules/engine-tests.md）。
+    /// 大会はシードごとに独立＝並列でも結果は同じ。
+    /// </summary>
+    private static readonly Lazy<IReadOnlyDictionary<ulong, IReadOnlyList<int>>> Shared = new(() =>
+    {
+        var days = new IReadOnlyList<int>[SharedSeeds.Length];
+        Parallel.For(0, SharedSeeds.Length, i => days[i] = RunTournamentDays(SharedSeeds[i]));
+        return SharedSeeds.Select((seed, i) => (seed, days: days[i])).ToDictionary(x => x.seed, x => x.days);
+    });
+
+    private static IReadOnlyList<int> DaysOf(ulong seed) => Shared.Value[seed];
+
     /// <summary>日程表が予告する「試合のある日」の集合（ラウンドごとの分散を畳んだもの）。</summary>
     private static SortedSet<int> ExpectedDays()
     {
@@ -76,9 +94,9 @@ public sealed class TournamentScheduleIntegrationTests
     public void PlayedDays_MatchTheScheduleExactly()
     {
         var expected = ExpectedDays();
-        foreach (var seed in new ulong[] { 11, 22, 33 })
+        foreach (var seed in SharedSeeds)
         {
-            var actual = new SortedSet<int>(RunTournamentDays(seed));
+            var actual = new SortedSet<int>(DaysOf(seed));
             Assert.Equal(expected, actual);
         }
     }
@@ -93,9 +111,9 @@ public sealed class TournamentScheduleIntegrationTests
     {
         var quarterfinalDay = Schedule.RoundStartDay(Rounds, Rounds - 3);
         var semifinalDay = Schedule.RoundStartDay(Rounds, Rounds - 2);
-        foreach (var seed in new ulong[] { 11, 22, 33 })
+        foreach (var seed in SharedSeeds)
         {
-            var days = RunTournamentDays(seed);
+            var days = DaysOf(seed);
             Assert.DoesNotContain(quarterfinalDay + 1, days);
             Assert.DoesNotContain(semifinalDay + 1, days);
         }
@@ -106,7 +124,7 @@ public sealed class TournamentScheduleIntegrationTests
     [Trait("Category", "Heavy")]
     public void TournamentSpansTheScheduledNumberOfDays()
     {
-        var days = RunTournamentDays(11);
+        var days = DaysOf(11);
         Assert.Equal(Schedule.FirstRoundDay, days.Min());
         Assert.Equal(Schedule.FinalDay(Rounds), days.Max());
     }
@@ -116,7 +134,7 @@ public sealed class TournamentScheduleIntegrationTests
     [Trait("Category", "Heavy")]
     public void FirstRound_IsActuallySpreadInAFullRun()
     {
-        var days = RunTournamentDays(11);
+        var days = DaysOf(11);
         var firstRoundDays = days.Where(d => d < Schedule.RoundStartDay(Rounds, 1)).Distinct().ToList();
         Assert.Equal(Schedule.SpreadDaysFor(Rounds), firstRoundDays.Count);
     }

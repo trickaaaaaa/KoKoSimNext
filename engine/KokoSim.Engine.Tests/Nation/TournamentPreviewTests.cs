@@ -670,7 +670,7 @@ public sealed class TournamentPreviewTests
             .Select(id => Sch(id, 45, SchoolStyle.Standard, $"分散{id}高校"))
             .ToList();
         var phrases = PreviewPhrasesParser.Parse(System.IO.File.ReadAllText(
-            Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("preview-phrases.yaml")));
+            TestData.Find("preview-phrases.yaml")));
 
         var blurbs = TournamentPreviewBuilder.SchoolBlurbsFor(many, berths: 2, PreviewStage.Autumn, 1, phrases).Values;
 

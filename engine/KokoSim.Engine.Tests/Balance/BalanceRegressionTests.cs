@@ -18,8 +18,8 @@ public sealed class BalanceRegressionTests
     [InlineData(2024UL)]
     public void TenThousandAtBats_StayWithinTargetBands(ulong seed)
     {
-        var coeffPath = FindDataFile("coefficients.yaml");
-        var targets = BalanceTargetsLoader.LoadFromFile(FindDataFile("balance-targets.yaml"));
+        var coeffPath = TestData.Find("coefficients.yaml");
+        var targets = BalanceTargetsLoader.LoadFromFile(TestData.Find("balance-targets.yaml"));
 
         var stats = AtBatSimulation.Run(10000, seed, coeffPath);
 
@@ -47,7 +47,7 @@ public sealed class BalanceRegressionTests
     [Fact]
     public void Simulation_IsDeterministic()
     {
-        var coeffPath = FindDataFile("coefficients.yaml");
+        var coeffPath = TestData.Find("coefficients.yaml");
         var a = AtBatSimulation.Run(3000, 99, coeffPath);
         var b = AtBatSimulation.Run(3000, 99, coeffPath);
         Assert.Equal(a.Hits, b.Hits);
@@ -56,15 +56,4 @@ public sealed class BalanceRegressionTests
         Assert.Equal(a.Walks, b.Walks);
     }
 
-    internal static string FindDataFile(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", fileName);
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException($"data/{fileName} が見つかりません。");
-    }
 }

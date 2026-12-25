@@ -14,7 +14,7 @@ public sealed class SchoolNamesLoaderTests
 {
     private static SchoolNameVocab LoadVocab()
         => SchoolNamesLoader.LoadFromFile(
-            Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("school-names.yaml"));
+            TestData.Find("school-names.yaml"));
 
     // UniqueName の連番フォールバックは「第2」等のアラビア数字（public_suffixes の 第一/第二/第三＝漢数字とは別）。
     private static readonly Regex ArabicOrdinalFallback = new(@"第[0-9]");

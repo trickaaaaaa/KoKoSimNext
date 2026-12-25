@@ -18,7 +18,7 @@ public sealed class CoefficientsYamlValuesReachModelTests
     [Fact]
     public void EveryNumericYamlLeaf_ReachesTheModel()
     {
-        var sentinel = YamlSentinelSupport.Build(YamlSentinelSupport.FindDataFile("coefficients.yaml"));
+        var sentinel = YamlSentinelSupport.Build(TestData.Find("coefficients.yaml"));
         Assert.True(sentinel.Markers.Count > 1000, $"数値の葉が少なすぎる（{sentinel.Markers.Count}）。走査が壊れている");
 
         var bundle = CoefficientsLoader.Parse(sentinel.Text);

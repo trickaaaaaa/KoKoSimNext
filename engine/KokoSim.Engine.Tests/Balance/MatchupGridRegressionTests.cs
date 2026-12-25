@@ -28,8 +28,8 @@ public sealed class MatchupGridRegressionTests
     public void MatchupGrid_StaysWithinTargetBands(ulong seed)
     {
         var targets = BalanceTargetsLoader.LoadMatchupGridFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+            TestData.Find("balance-targets.yaml"));
+        var coeffPath = TestData.Find("coefficients.yaml");
 
         var grid = AtBatSimulation.RunMatchupGrid(6000, seed, coeffPath);
         _out.WriteLine(grid.ToMarkdown());
