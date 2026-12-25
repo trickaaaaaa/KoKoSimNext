@@ -121,6 +121,10 @@ public static class PrefFormatDistrictParser
 
         void CloseStage()
         {
+            if (stageGrouping is not null && stageGrouping is not ("geographic" or "draw"))
+                throw new System.IO.InvalidDataException($"{pref}: 未知の grouping: '{stageGrouping}'（geographic／draw）");
+            if (stageType == "group_split" && stageGrouping is null)
+                throw new System.IO.InvalidDataException($"{pref}: group_split には grouping が要る（geographic／draw）");
             if (found == 0 && stageType == "group_split" && stageGrouping == "geographic" && stageGroups is { } g)
             {
                 found = g;
@@ -159,7 +163,12 @@ public static class PrefFormatDistrictParser
                     weights = ParseInlineList(v0)
                         .Select(x => double.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : double.NaN)
                         .ToList();
-                else if (k0 == "district_assignment") geographic = v0 == "geographic";
+                else if (k0 == "district_assignment")
+                {
+                    if (v0 is not ("geographic" or "draw" or "none"))
+                        throw new System.IO.InvalidDataException($"{pref}: 未知の district_assignment: '{v0}'（geographic／draw／none）");
+                    geographic = v0 == "geographic";
+                }
                 else if (k0 == "seed_exemption") seedExemption = v0 == "true";
                 else if (k0 == "stages") inStages = true;
                 else if (k0 == "spring") { inSpring = true; hasSpring = true; }

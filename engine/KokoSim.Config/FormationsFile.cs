@@ -39,7 +39,7 @@ public static class FormationsLoader
     private sealed class RuleDto
     {
         public string Zone { get; set; } = "";
-        public string Runners { get; set; } = "any";
+        public string? Runners { get; set; }
         public Dictionary<string, AssignmentDto>? Assignments { get; set; }
 
         public FormationRule ToModel()
@@ -58,7 +58,8 @@ public static class FormationsLoader
             {
                 "none" => false,
                 "on_base" => true,
-                _ => null,
+                "any" or null or "" => null,
+                _ => throw new InvalidDataException($"未知の runners: '{Runners}'（any／none／on_base）"),
             };
             var assignments = new List<FormationAssignment>();
             foreach (var (posName, a) in Assignments ?? new Dictionary<string, AssignmentDto>())
