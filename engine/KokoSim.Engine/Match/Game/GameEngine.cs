@@ -1852,7 +1852,7 @@ public static class GameEngine
                 // 三盗（二塁走者）・重盗で本塁へ走った三塁走者も、投球と同時に走っていた事実を r2StealBreak /
                 // r3StealBreak で走塁モデルへ渡す（issue #1138）。ゴロなら読む遅れ無しで進塁し、空中で捕られれば飛び出しの勝負になる。
                 //  - HitByPitch … 死球はその時点でボールデッド（issue #1144）。ファウルと同じく走者は元の塁へ戻り、
-                //             打者への一塁の付与（押し出し）だけで塁が動く。四球はインプレー＝盗塁は成立しうるので戻さない
+                //             打者への一塁の付与（押し出し）だけで塁が動く。四球の球の盗塁成功は塁の動きと重盗の生還を残し、盗塁の記録だけ消す（issue #2982・下の四球の項）
                 //  - 3アウト目の盗塁死で、この球が打席を終わらせた（三振・四球・死球）… 打席の決着が先に立つ
                 //             （三振が3アウト目／四球・死球は走者に安全進塁権）＝盗塁死は成立しない（issue #779）
                 //  - 四球の球での二盗死・重盗死（issue #1206）… 打者に一塁が与えられると一塁走者は二塁への安全進塁権を
@@ -1948,6 +1948,22 @@ public static class GameEngine
                         else { bases.Second = bases.First; bases.First = null; }
                         stealPlay = null;            // 盗塁の送球は無い。絵は後逸の1本にまとめる
                         runnerOutEndsHalf = false;
+                    }
+                }
+
+                // 四球の球で成立した盗塁（issue #2982・オーナー決定 2026-12-25）: 一塁が埋まっていた投球で四球になったら、
+                // 一塁走者の進塁は四球によるもの＝盗塁の記録（企図・成功・重盗の数・企図ログ）だけを消す。
+                // 塁の動きと重盗の三塁走者の生還（得点・責任投手）は残す。一塁が空いた単独の三盗は従来どおり成立。
+                if (stealStood && stealRecSuccess && steal0First is not null && pitchRes.EndsPlateAppearance
+                    && session.LastPitchKind == AtBat.PitchKind.Ball)
+                {
+                    offense.UndoSteal(stealRecRunner!, success: true, stealRecThird);
+                    p.StealLog.RemoveAt(p.StealLog.Count - 1);
+                    if (stealTrailer is not null)
+                    {
+                        offense.RecordDoubleSteal(success: true, -1);
+                        offense.UndoSteal(stealTrailer, success: true);
+                        p.StealLog.RemoveAt(p.StealLog.Count - 1);
                     }
                 }
 

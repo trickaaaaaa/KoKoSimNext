@@ -280,6 +280,37 @@ public sealed class SamePitchPlayResolutionTests
         Assert.True(walks >= 10, $"初球四球のシードが足りない（{walks} 件）");
     }
 
+    /// <summary>
+    /// 5'. 四球の球で二盗が成功しても、盗塁の記録（企図・成功・重盗・企図ログ）は残さない（issue #2982・オーナー決定）。
+    /// 塁の動きは四球の進塁として残り、重盗の三塁走者の生還は残る。
+    /// </summary>
+    [Theory]
+    [InlineData(false, false, StealTarget.Second)]   // 一塁走者だけの二盗
+    [InlineData(false, true, StealTarget.Second)]    // 一・三塁の重盗
+    [InlineData(true, false, StealTarget.Third)]     // 一・二塁の重盗
+    public void FourthBall_SuccessfulStealIsNotRecorded(bool second, bool third, StealTarget target)
+    {
+        var walks = 0;
+        var scored = 0;
+        for (ulong seed = 1; seed <= 400; seed++)
+        {
+            var prog = new MatchProgression(Team("A"), Team("H"), new GameContext { CaptureTimelines = true, CapturePitches = true }, seed,
+                new ScenarioStart { Inning = 1, IsTop = true, Outs = 0, OnFirst = true, OnSecond = second, OnThird = third, Balls = 3 });
+            if (prog.AdvancePitch() != AdvancePitchResult.Pitch) continue;
+            prog.SetStealAttempt(offenseIsAway: true, StartType.Gamble, target);
+            var (log, away) = PlayFirstPas(prog);
+            if (log.Count < 1 || log[0] is not { IsTop: true, Inning: 1, Result: PlateAppearanceResult.Walk, Pitches: 1 } pa) continue;
+            walks++;
+            var result = prog.BuildResult();
+            Assert.DoesNotContain(result.StealLog, st => st.Success);
+            Assert.Equal(0, result.AwayTactics.StealSuccesses);
+            Assert.Equal(0, result.AwayTactics.DoubleStealSuccesses);
+            if (away > 0) scored++;
+        }
+        Assert.True(walks >= 10, $"初球四球のシードが足りない（{walks} 件）");
+        if (third) Assert.True(scored >= 1, "重盗の三塁走者の生還が残る場面が一度も無い");
+    }
+
     /// <summary>6. サヨナラで試合が終わった後に継投判断をしない（PitcherChanges／継投ログに残さない）。</summary>
     [Fact]
     public void WalkOff_DoesNotChangePitcherAfterGameEnds()
