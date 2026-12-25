@@ -2880,6 +2880,8 @@ screens:
       - wait: 30
       - read: =GameSession.Current.ReachedMatchDay
       - shot: 02-after-click
+      - call: EventService.Clear()
+      - shot: 03-stop-reason-2965
 
   - id: japan-map-north-2291
     name: "県選択の日本地図の向き（12°）：全国図・東京と沖縄に乗せたとき・北海道/東京の拡大・勢力図（issue #2291）"

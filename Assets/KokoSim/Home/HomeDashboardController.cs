@@ -909,6 +909,13 @@ namespace KokoSim.Unity.Home
                     if (!string.IsNullOrEmpty(v.AwayRankGrade)) rank.Add(UiComponents.RankChipLegacy(v.AwayRankGrade));
                 }
                 SetText("match-day", v.MatchDay);
+                // まとめて進行が止まった理由（大会のない時期と同じ「停止：〇〇」）。理由が無いときは行ごと隠す。
+                var stopLabel = _root.Q<Label>("match-stop-reason");
+                if (stopLabel != null)
+                {
+                    stopLabel.text = _stopReason != null ? "停止：" + _stopReason : "";
+                    stopLabel.style.display = _stopReason != null ? DisplayStyle.Flex : DisplayStyle.None;
+                }
                 // 天気（issue #803/#1199）。試合当日だけ・屋内は出さない。地はスクールカラー＝暗い背景用のマーク。
                 var weatherGroup = _root.Q<VisualElement>("weather-group");
                 if (weatherGroup != null)
