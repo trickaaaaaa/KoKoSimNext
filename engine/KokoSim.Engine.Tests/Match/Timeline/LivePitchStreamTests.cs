@@ -80,6 +80,13 @@ public sealed class LivePitchStreamTests
             var confirmed = prog.Current!.PitchSeq.Pitches;
             // 敬遠など1球も投げない打席は投球列が空。合成列（PitchSequenceSynthesizer）へ落ちた打席も
             // 実記録が無いので比較対象から外す（実データのある打席だけを突き合わせる）。
+            // 実記録（PlayLog の PitchLog）が1球以上ある打席は、1球抜け・二重に流れを見逃さないよう件数を必ず課す。
+            var recorded = prog.PlayLog[^1].PitchLog;
+            if (recorded is { Count: > 0 })
+            {
+                Assert.True(confirmed.Count > 0, "実記録があるのに確定の投球列が空");
+                Assert.Equal(confirmed.Count, streamed.Count);
+            }
             if (confirmed.Count == streamed.Count && confirmed.Count > 0)
             {
                 for (var i = 0; i < confirmed.Count; i++)

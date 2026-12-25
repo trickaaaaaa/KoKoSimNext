@@ -143,6 +143,7 @@ public sealed class ErrorBallPictureTests
 
         Assert.NotNull(before.ErrorPickupAt);   // 拾い直しの絵は出る
         var added = after.Ball.Skip(before.Ball.Count).ToList();
+        Assert.NotEmpty(added);   // 一塁への送球が足される（0本だと下の検査が空になる）
         Assert.DoesNotContain(added, b => b.FromRole == FieldPosition.Pitcher && b.ToRole == FieldPosition.Pitcher);
         // 打者がまだ走っていれば一塁へ刺しにいく（issue #809）。マウンドへは投げない
         Assert.All(added, b => Assert.Equal("first", b.ToBase));

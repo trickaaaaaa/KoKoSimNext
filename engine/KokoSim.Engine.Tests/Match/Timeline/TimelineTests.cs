@@ -1471,9 +1471,10 @@ public sealed class TimelineTests
                 Assert.True(throwSeg.T1 <= tl.Duration + 1e-6);
 
                 var thirdOutLeg = tl.Runners.FirstOrDefault(leg => leg.OutAtEnd && Near(leg.To, third));
-                if (thirdOutLeg is not null)
+                // アウトになった走者のレッグが無いと判定の突き合わせが丸ごと飛ぶ＝必ず見つかること。
+                Assert.NotNull(thirdOutLeg);
                 {
-                    var judgement = Assert.Single(tl.Judgements, j => j.Label == thirdOutLeg.Label);
+                    var judgement = Assert.Single(tl.Judgements, j => j.Label == thirdOutLeg!.Label);
                     Assert.Equal(JudgementKind.Out, judgement.Kind);
                     Assert.Equal(carry.T1, judgement.T, 6);
                 }
@@ -1524,9 +1525,10 @@ public sealed class TimelineTests
                 Assert.DoesNotContain(tl.Ball, b => b.Kind == BallSegmentKind.Throw && Near(b.To, second));
 
                 var secondOutLeg = tl.Runners.FirstOrDefault(leg => leg.OutAtEnd && Near(leg.To, second));
-                if (secondOutLeg is not null)
+                // アウトになった走者のレッグが無いと判定の突き合わせが丸ごと飛ぶ＝必ず見つかること。
+                Assert.NotNull(secondOutLeg);
                 {
-                    var judgement = Assert.Single(tl.Judgements, j => j.Label == secondOutLeg.Label);
+                    var judgement = Assert.Single(tl.Judgements, j => j.Label == secondOutLeg!.Label);
                     Assert.Equal(JudgementKind.Out, judgement.Kind);
                     Assert.Equal(carry.T1, judgement.T, 6);
                 }
