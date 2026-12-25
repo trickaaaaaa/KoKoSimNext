@@ -9,7 +9,7 @@ Shader "KokoSim/DuelGroundDecal"
     }
     SubShader
     {
-        // 不透明な物（選手・白線）の後に描く。深度は書かない＝選手の手前には出ない
+        // 不透明な物（選手）の後に描く（白線・本塁・塁は絵の後に描く＝DrawMarkingsAfterGroundDecal）。深度は書かない＝選手の手前には出ない
         Tags { "RenderType" = "Transparent" "Queue" = "Geometry+10" }
         Pass
         {
