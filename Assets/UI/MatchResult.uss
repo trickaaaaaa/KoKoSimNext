@@ -83,7 +83,7 @@
     padding: 0;
 }
 .mres-line__stat { width: 52px; flex-shrink: 0; -unity-text-align: middle-center; margin: 0; padding: 0; }
-.mres-line__h { font-size: 12px; color: var(--ms-tx-3); }
+.mres-line__h { font-size: 14px; color: var(--ms-tx-3); }
 .mres-line__h--sum { color: var(--ms-ink); }
 .mres-line__name { font-size: 17px; color: var(--ms-ink); }
 .mres-line__name--lose { color: var(--ms-tx-2); }
@@ -134,7 +134,7 @@
     padding: 0;
 }
 .mres-block__title {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ms-tx-2);
     margin: 22px 0 8px 0;
     padding: 0;
@@ -152,7 +152,7 @@
 }
 .mres-tr--head { min-height: 30px; border-bottom-color: var(--mr-rule); }
 .mres-tr--total { border-top-width: 1.5px; border-top-color: var(--ms-ink); border-bottom-width: 0; }
-.mres-th { font-size: 11px; color: var(--ms-tx-3); -unity-text-align: middle-right; }
+.mres-th { font-size: 14px; color: var(--ms-tx-3); -unity-text-align: middle-right; }
 .mres-th--center { -unity-text-align: middle-center; }
 .mres-c-name.mres-th { -unity-text-align: middle-left; }
 .mres-c-pname.mres-th { -unity-text-align: middle-left; }
@@ -191,7 +191,7 @@
 /* セルの中身 */
 .mres-ord { font-size: 15px; color: var(--ms-ink); }
 .mres-name { font-size: 16px; letter-spacing: 0.96px; color: var(--ms-ink); }   /* 0.06em */
-.mres-total__label { font-size: 13px; color: var(--ms-ink); padding-left: 6px; }
+.mres-total__label { font-size: 14px; color: var(--ms-ink); padding-left: 6px; }
 .mres-num { font-size: 16px; }
 .mres-zero { color: var(--mr-zero); }
 .mres-ink { color: var(--ms-ink); }
@@ -209,7 +209,7 @@
 .mres-pa {
     height: 26px;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: 14px;
     -unity-text-align: middle-center;
     border-width: 0;
 }
