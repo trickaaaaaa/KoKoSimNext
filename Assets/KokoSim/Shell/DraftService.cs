@@ -132,7 +132,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>
         /// 転任でロスターが丸ごと替わったときの基準の採り直し（issue #2931）。転任先の部員は新しい Id なので、
         /// 旧校のバンドを残すと全員が「圏外から候補入り」に見える。教え子名鑑（<see cref="History"/>）は消さない。
-        /// ロスターと成績を差し替えた後に呼ぶこと。
+        /// 未消費の変化（旧校の部員の話）も意図して捨てる。ロスターと成績を差し替えた後に呼ぶこと。
         /// </summary>
         public static void ResetBaseline()
         {

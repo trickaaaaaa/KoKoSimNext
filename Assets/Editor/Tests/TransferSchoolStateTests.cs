@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using KokoSim.Engine.Career;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Saves;
@@ -70,10 +71,30 @@ namespace KokoSim.EditorTests
             var history = DraftService.History;
 
             Assert.IsTrue(Open(target));
+            Assert.IsTrue(DraftService.Evaluate().Any(e => e.Band != DraftRankBand.None),
+                "前提: 転任先に候補級の選手が居る");
             DraftService.RefreshBands();   // 転任後の最初の週送り
 
             Assert.AreEqual(0, DraftService.PendingChanges.Count, "転任時点の候補は候補入りにならない");
+            Assert.AreEqual(0, DraftService.DrainChanges().Count, "通知（会話の元）も0件");
             Assert.AreSame(history, DraftService.History, "教え子名鑑は消えない");
+        }
+
+        [Test]
+        public void Transfer_StillFlagsPlayerWhoBecomesCandidateAfterwards()
+        {
+            var target = NationService.Nation.Schools.First();
+            Assert.IsTrue(Open(target));
+            var cand = DraftService.Evaluate().First(e => e.Band != DraftRankBand.None);
+
+            // 転任後の基準から1人だけ「圏外だった」ことにする＝転任後に本当に候補入りした選手
+            var f = typeof(DraftService).GetField("_bands", BindingFlags.NonPublic | BindingFlags.Static);
+            var bands = (Dictionary<int, DraftRankBand>)f.GetValue(null);
+            bands[cand.PlayerId] = DraftRankBand.None;
+            DraftService.RefreshBands();
+
+            Assert.AreEqual(1, DraftService.PendingChanges.Count);
+            Assert.AreEqual(cand.PlayerId, DraftService.PendingChanges[0].PlayerId);
         }
 
         [Test]
