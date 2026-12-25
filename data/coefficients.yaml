@@ -1634,7 +1634,7 @@ enemy_ai:
   bunt_heavy_bunt_inning_earlier: 2
   run_and_gun_steal_factor: 1.6              # 2) 盗塁・エンドラン好き
   run_and_gun_hit_and_run_factor: 1.8
-  run_and_gun_steal_min_success_relax: 0.06 # issue #838 やること#3: 実測で確認済み。強肩相手では企図0件で問題なし
+  run_and_gun_steal_min_success_relax: 0.0  # 損益分岐を緩めない（issue #2987・校風 #2158 と同じ）。癖は頻度だけで出す
   ace_overuse_relieve_margin_factor: 1.6     # 3) エース酷使（継投を引っ張る＝諸刃。ハードキャップ撤廃で margin だけで表現, issue #356）
   quick_hook_relieve_margin_factor: 0.45     # 4) 継投早め
   quick_hook_defensive_sub_inning_earlier: 1
