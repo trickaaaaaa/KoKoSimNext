@@ -236,7 +236,7 @@ namespace KokoSim.EditorTools
                 list.Add($"球場が {staleStadiums.Count} 件、焼かれていないか古いままです（{Few(staleStadiums)}）。メニュー「KokoSim/Duel/球場メッシュを焼く」を実行してください。");
             // 選手メッシュの焼きの版が古い（issue #2938）。購入素体が無い環境は上の「素材が欠けています」で既に止まるので二重に出さない
             if (staleBakeVersion != null && catalog.Count == 0)
-                list.Add($"選手メッシュの焼きが古いです（焼いた版 {staleBakeVersion} ＜ 今の版 {KokoSim.UnityEditorTools.DuelVendorRegionBaker.BakeVersion}）。メニュー「KokoSim/Duel/選手の顔と領域を作り直す」を実行してください。");
+                list.Add($"選手メッシュの焼きが古いです（焼いた版 {staleBakeVersion} ＜ 今の版 {KokoSim.EditorTools.DuelVendorRegionBaker.BakeVersion}）。メニュー「KokoSim/Duel/選手の顔と領域を作り直す」を実行してください。");
             foreach (var (dir, what) in RequiredAudioDirs)
                 if (!AssetDatabase.IsValidFolder(dir)) list.Add($"{what}がありません（{dir}）。素材リポジトリを取り込んでください。");
             return list.ToArray();
