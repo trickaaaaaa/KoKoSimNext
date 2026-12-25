@@ -36,6 +36,7 @@ public sealed record MatchInjuryCoefficients
 
 /// <summary>
 /// 試合中に発生した怪我1件（観測データ。試合結果・乱数順には影響しない）。
+/// <c>IsAway</c>＝受傷者が後攻でなく先攻（Away）側の選手か。学校名は同名校で壊れるので側で自校を判定する（issue #2914）。
 /// 全治週は Season 層（InjuryModel.ToDiagnosis）で確定するのでここには持たない。
 /// </summary>
 public sealed record MatchInjuryEvent(
@@ -46,7 +47,8 @@ public sealed record MatchInjuryEvent(
     string PlayerName,
     int? PlayerSourceId,
     int PlayerNumber,
-    InjuryDraw Draw)
+    InjuryDraw Draw,
+    bool IsAway)
 {
     public InjuryType Type => Draw.Type;
     public InjurySite Site => Draw.Site;
@@ -84,7 +86,7 @@ public static class MatchInjuryModel
     /// 発生率には怪我耐性・体質スキルの共通倍率（週次判定と同じ掛け方）が乗る。
     /// </summary>
     public static MatchInjuryEvent? Roll(
-        InjuryScene scene, double baseProb, Player victim, string teamName,
+        InjuryScene scene, double baseProb, Player victim, string teamName, bool victimIsAway,
         int inning, bool isTop, int paIndex,
         IRandomSource rng, MatchInjuryCoefficients c, SkillCoefficients? skills, InjuryCatalog catalog,
         int sub = 0)
@@ -103,6 +105,6 @@ public static class MatchInjuryModel
 
         if (catalog.Draw(scene, stream) is not { } draw) return null;
         return new MatchInjuryEvent(inning, isTop, scene, teamName,
-            victim.Name, victim.SourceId, victim.UniformNumber, draw);
+            victim.Name, victim.SourceId, victim.UniformNumber, draw, victimIsAway);
     }
 }

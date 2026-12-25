@@ -34,8 +34,8 @@ public enum MatchInjuryOutcomeKind
 /// <para>
 /// MatchGrowthModel と同じ合流点・同じ SourceId 突き合わせで使う。試合中の判定は観測のみで
 /// 選手状態を書き換えないため、実際の状態遷移はすべてここへ集約される。
-/// AI校は <see cref="DevelopingPlayer"/> を持たない（毎年生成される Player のみ）ため反映先が無く、
-/// 怪我状態の持ち越し自体が存在しない。
+/// AI校は <see cref="DevelopingPlayer"/> を持たない（Player のみ）ため反映先が無く、
+/// 怪我状態の持ち越し自体が存在しない。相手校の選手IDは自校部員のIDと重なるので、受傷者の側（IsAway）で絞る。
 /// </para>
 /// </summary>
 public static class MatchInjuryLedger
@@ -69,6 +69,7 @@ public static class MatchInjuryLedger
         // ② 試合中の受傷。自校選手（SourceId あり）のみ。同じ選手に複数回起きたら重い方を残す。
         foreach (var e in detail.Injuries)
         {
+            if (e.IsAway != managerIsAway) continue; // 相手校の受傷（同じ SourceId の自校部員を巻き込まない・issue #2914）
             if (e.PlayerSourceId is not { } id || !byId.TryGetValue(id, out var dp)) continue;
             var diagnosis = InjuryModel.ToDiagnosis(e.Draw, c);
             // 既に同等以上の怪我をしているなら上書きしない（軽い新規で重傷が消えるのを防ぐ）。

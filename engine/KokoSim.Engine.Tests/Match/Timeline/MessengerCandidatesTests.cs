@@ -45,7 +45,7 @@ public sealed class MessengerCandidatesTests
 
     private static MatchInjuryEvent Hurt(string team, string name) => new(
         Inning: 3, IsTop: true, Scene: InjuryScene.Sliding, TeamName: team, PlayerName: name,
-        PlayerSourceId: null, PlayerNumber: 0, Draw: default);
+        PlayerSourceId: null, PlayerNumber: 0, Draw: default, IsAway: true);
 
     private static Player Reserve(TeamState ts, string suffix) => ts.Reserves.First(r => r.Name.EndsWith(suffix));
 

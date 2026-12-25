@@ -1579,7 +1579,7 @@ public static class GameEngine
                     if (bases.First is { } slider)
                     {
                         Hurt(MatchInjuryModel.Roll(
-                            InjuryScene.Sliding, ctx.MatchInjury.SlidingProb, slider, offense.Name,
+                            InjuryScene.Sliding, ctx.MatchInjury.SlidingProb, slider, offense.Name, isTop,
                             inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog,
                             sub: session.PitchCount));
                     }
@@ -1684,7 +1684,7 @@ public static class GameEngine
                     if (bases.Second is { } thirdSlider)
                     {
                         Hurt(MatchInjuryModel.Roll(
-                            InjuryScene.Sliding, ctx.MatchInjury.SlidingProb, thirdSlider, offense.Name,
+                            InjuryScene.Sliding, ctx.MatchInjury.SlidingProb, thirdSlider, offense.Name, isTop,
                             inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog,
                             sub: session.PitchCount));
                     }
@@ -2255,7 +2255,7 @@ public static class GameEngine
             if (res.Result == PlateAppearanceResult.HitByPitch)
             {
                 Hurt(MatchInjuryModel.Roll(
-                    InjuryScene.HitByPitch, ctx.MatchInjury.HitByPitchProb, batter, offense.Name,
+                    InjuryScene.HitByPitch, ctx.MatchInjury.HitByPitchProb, batter, offense.Name, isTop,
                     inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog));
             }
 
@@ -2264,7 +2264,7 @@ public static class GameEngine
                 > defense.EffectiveBaseStamina(currentPitcher) + ctx.MatchInjury.OveruseOverPitches)
             {
                 Hurt(MatchInjuryModel.Roll(
-                    InjuryScene.Overuse, ctx.MatchInjury.OveruseProb, currentPitcher, defense.Name,
+                    InjuryScene.Overuse, ctx.MatchInjury.OveruseProb, currentPitcher, defense.Name, !isTop,
                     inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog));
             }
 
@@ -2661,7 +2661,7 @@ public static class GameEngine
                 {
                     Hurt(MatchInjuryModel.Roll(
                         Players.InjuryScene.HomeCollision, ctx.MatchInjury.HomeCollisionProb, victim,
-                        catcherHurt ? defense.Name : offense.Name,
+                        catcherHurt ? defense.Name : offense.Name, catcherHurt ? !isTop : isTop,
                         inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog));
                 }
             }
@@ -2677,7 +2677,7 @@ public static class GameEngine
                     && defense.PlayerAtPosition(role) is { } outfielder)
                 {
                     Hurt(MatchInjuryModel.Roll(
-                        Players.InjuryScene.FenceCrash, ctx.MatchInjury.FenceCrashProb, outfielder, defense.Name,
+                        Players.InjuryScene.FenceCrash, ctx.MatchInjury.FenceCrashProb, outfielder, defense.Name, !isTop,
                         inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog));
                 }
             }

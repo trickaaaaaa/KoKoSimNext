@@ -52,7 +52,7 @@ public sealed class MedicalRecoveryFactorTests
         {
             AwayName = "A", HomeName = "H", AwayRuns = 0, HomeRuns = 0,
             InningsPlayed = 9, TotalPitches = 0, PitcherChanges = 0,
-            Injuries = new[] { new MatchInjuryEvent(5, true, InjuryScene.HitByPitch, "A", "受傷者", 7, 3, draw) },
+            Injuries = new[] { new MatchInjuryEvent(5, true, InjuryScene.HitByPitch, "A", "受傷者", 7, 3, draw, IsAway: true) },
         };
         var o = MatchInjuryLedger.Apply(detail, true, new[] { dp }, new Xoshiro256Random(1), med);
         Assert.Equal(10, Assert.Single(o).WeeksRemaining);
