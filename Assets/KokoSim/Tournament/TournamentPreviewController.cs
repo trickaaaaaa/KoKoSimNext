@@ -424,7 +424,8 @@ namespace KokoSim.Unity.Tournament
             var scroll = _root.Q<ScrollView>("tp-bracket-scroll");
             if (scroll == null || _bracketView == null) return;
             if (_bracketView.resolvedStyle.display == DisplayStyle.None) return;
-            if (scroll.contentViewport.layout.width < 1f || scroll.contentContainer.layout.width < 1f) return;
+            // レイアウト前の幅は NaN（NaN < 1f は false）＝ !(x >= 1f) で弾く。弾かないと (0,0) を控えて自校中央に置く式を通らない（#2936）
+            if (!(scroll.contentViewport.layout.width >= 1f) || !(scroll.contentContainer.layout.width >= 1f)) return;
             _savedBracketScroll = scroll.scrollOffset;
         }
 
