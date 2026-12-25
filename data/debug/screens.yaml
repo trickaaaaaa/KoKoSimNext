@@ -4417,3 +4417,62 @@ screens:
       - read: tb-date
       - read: =GameClock.Week
       - shot: 08-after-week-6
+
+  # ── 使われていない USS の整理（#2650）。全データ画面を巡って書体監査と errors を見る ──
+
+  - id: uss-cleanup-2650
+    name: "新規→主要な全データ画面を順に撮る（USS のクラス整理で崩れていないか・#2650）"
+    steps:
+      - new_game: {seed: 7, prefecture: 14, school: 桜丘, district: 0}
+      - show: HomeDashboard
+      - wait: 5
+      - shot: 00-HomeDashboard
+      - show: PlayerList
+      - wait: 5
+      - shot: 01-PlayerList
+      - show: TrainingPlan
+      - wait: 5
+      - shot: 02-TrainingPlan
+      - show: TournamentPreview
+      - wait: 5
+      - shot: 03-TournamentPreview
+      - show: MemberSetting
+      - wait: 5
+      - shot: 04-MemberSetting
+      - show: LineupSetting
+      - wait: 5
+      - shot: 05-LineupSetting
+      - show: RecordsScreen
+      - wait: 5
+      - shot: 06-RecordsScreen
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 07-ScoutScreen
+      - show: ManagementScreen
+      - wait: 5
+      - shot: 08-ManagementScreen
+      - show: CareerScreen
+      - wait: 5
+      - shot: 09-CareerScreen
+      - show: TeamStrength
+      - wait: 5
+      - shot: 10-TeamStrength
+      - show: MatchPreview
+      - wait: 5
+      - shot: 11-MatchPreview
+      - show: PracticeMatch
+      - wait: 5
+      - shot: 12-PracticeMatch
+      - show: SaveSlots
+      - wait: 5
+      - shot: 13-SaveSlots
+      - show: TeamSetting
+      - wait: 5
+      - shot: 14-TeamSetting
+
+  - id: uss-cleanup-2650-title
+    name: "タイトル画面（TitleScreen.uss の整理で崩れていないか・#2650）"
+    steps:
+      - show: TitleScreen
+      - wait: 5
+      - shot: 00-title

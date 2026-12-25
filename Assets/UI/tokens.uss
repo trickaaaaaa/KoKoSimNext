@@ -83,8 +83,7 @@
        向きはランクチップ（--rank-*: 赤系が上・青系が下）と揃える。旧配色は信号機式（緑＝良・赤＝悪）で、
        同じ行に並ぶランク色と意味が逆だった（2026-08-15 改定）。調子は状態コードなので警告色（--color-warn）を
        兼ねさせない＝怪我・球数の警告は --color-warn / --color-lamp を使い、--cond-* を借りない。
-       この定義を正とし、KokoSimTheme.uss の .cond--best/good/normal/bad/worst、
-       ConditionFace.cs / ConditionLabels.ColorHex を必ず一致させること。 */
+       この定義を正とし、ConditionFace.cs / ConditionLabels.ColorHex を必ず一致させること。 */
     --cond-best:   #E0605A;
     --cond-good:   #E8904A;
     --cond-normal: #E3BD3C;
@@ -587,19 +586,14 @@
 .abil-row--lg .abil-row__label,
 .num-badge,
 .seg__cell--on,
-.filter-chip--on,
 .panel__title,
 .cmp-row__val--win,
-.lineup-row__ord,
-.pos-chip,
 .radar-axis--lg .radar-axis__l,
 .radar-axis--lg .radar-axis__v,
 .pitch-call__judge,
 .bs-cell--team,
 .bs-cell--total,
-.meter__v,
 .advance,
-.stat__v,
 .cell--head,
 .grade,
 .sb-cell--team,
@@ -617,8 +611,6 @@ Button.tp-cta,
 .sb2-badge,
 .sb2-meter__v,
 .card__hd-title,
-.hm-ts__v,
-.nm-vs,
 .pd2-numbox__no,
 .pd2-captain,
 .ts-overall-value,
@@ -626,45 +618,27 @@ Button.tp-cta,
 .pd2-hidden-v--unknown,
 .tm-btn--primary,
 .mp-cta,
-.msub-section,
-.msub-btn--go,
-.ms-section,
 .ms-tab--on,
 .pm-cta,
-.tp-camp__title,
-.tp-camp__mult,
 .tp-coach__title,
-.nom-slot__num,
 .tp-toolbar__title,
 .tp-th,
-.preset-open__label,
 .tpm-tab--on,
 .seg-tab--on,
 .tpm-done,
-.tp-ed-id__num,
-.nom-btn--on,
-.tp-ed-section__title,
-.mslot__icon,
-.mslot__min,
-.tp-tpl__title,
 .tp-toast {
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
 
 /* Medium：12px 以下の小さな強調（Bold だと字画が潰れて読みにくくなる帯） */
 .banner__badge,
-.field-chip__num,
-.cmp-head__lab,
 .stat-table__scope,
 .mlineup-row__ord,
 .mlineup-row__pos,
-.mlineup-subhead,
 .mlineup-pitcher__tag,
 .fd-tag,
 .pd2-skill__name,
-.skill-chip,
-.cmp-head__cap,
-.msub-group {
+.skill-chip {
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Medium.asset?fileID=11400000&guid=cbbe2e847b1fb4f839c984a420d81dcb&type=2#NotoSansJP-Medium");
 }
 
@@ -682,9 +656,6 @@ Button.tp-cta,
 .sb2-name,
 .school__name,
 .vs__team,
-.nm-team__n,
-.mp-title,
-.mp-side__name,
 .msub-title,
 .pm-title,
 .md-title,
@@ -722,21 +693,14 @@ Button.tp-cta,
 .pd2-name, /* 選手詳細の大見出し名 */
 .pd2-pchip__name, /* 選手詳細・比較チップの名前 */
 .cell--name, /* 部員名簿テーブルの選手列 */
-.slot-card__name, /* スタメン枠カードの選手名 */
 .cmp-card__name, /* 比較カードの選手名 */
-.lineup-row__name, /* スタメン設定・行の選手名 */
 .bench-row__name, /* 控えベンチ・行の選手名 */
 .mlineup-row__name, /* 試合ラインナップ・行の選手名 */
 .st-name, /* 成績表の選手名 */
 .tpc-row__name, /* 個別指導のコピー先選択・行の選手名 */
-.tp-ed-who__name, /* 練習モーダル・見出しの選手名 */
 .tp-pcard__nm, /* 大会プレビュー・選手カードの名前 */
-.field-chip__name, /* 球場図チップの選手名 */
-.pool-chip__name, /* メンバー設定・選手プールの名前 */
 .trow__name, /* 練習割当テーブル・行の選手名（実クラスは trow__name） */
-.nom-slot__name, /* 個別指導枠に指名された選手名 */
 .gd-name, /* ホーム・個別指導枠の選手名 */
-.hm-rk-e__n, /* ホーム・チーム内ランキングの選手名 */
 .hm-inj__n, /* ホーム・故障者リストの選手名 */
 .nt-c-name, /* 新チーム発足・主将候補リストの名前 */
 .nt-d__name { /* 新チーム発足・主将候補詳細の名前 */
