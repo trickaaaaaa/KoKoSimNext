@@ -259,12 +259,22 @@ count_now() { cat "$COUNTER"; }
 # engine-ci の判定には入らない。再実行の仕組みは、ほかのゆらぎで落ちたときのためにそのまま残す。
 # 再実行は最大 CI_RERUN_WAIT 秒待つ。2回目も赤なら本物の赤として真を返す。
 CI_RERUN_WAIT="${CI_RERUN_WAIT:-1500}"
+# 実行の一覧を取れない間は「赤でない」と決めず、取り直す。MAIN_CI_FETCH_WAIT 秒たっても取れなければ、
+# 赤と同じく真を返してマージを止める（issue #3083）。止めた理由は MAIN_CI_WHY に入れる。
+MAIN_CI_FETCH_WAIT="${MAIN_CI_FETCH_WAIT:-1800}"
 main_ci_failing() {
-  local row id attempt
+  local row id attempt runs tried=0
+  MAIN_CI_WHY="main の直近 CI が赤"
+  until runs="$(gh run list --branch main --workflow engine-ci --limit 60 \
+        --json databaseId,status,conclusion,attempt,event 2>/dev/null)"; do
+    if [ "$tried" -ge "$MAIN_CI_FETCH_WAIT" ]; then
+      MAIN_CI_WHY="main の CI の結果を取得できない（${MAIN_CI_FETCH_WAIT}秒待った）"; return 0
+    fi
+    sleep "$PR_CI_POLL"; tried=$((tried+PR_CI_POLL))
+  done
   # どの実行を見るかは main_ci_red（tools/overnight-lib.sh）が決める: 打ち切られた実行は飛ばす・
   # 毎日の全 Heavy の赤は、全 Heavy が緑になるまで赤のまま（issue #1255・#2710）
-  row="$(gh run list --branch main --workflow engine-ci --limit 60 \
-        --json databaseId,status,conclusion,attempt,event 2>/dev/null | main_ci_red)" || return 1
+  row="$(printf '%s' "$runs" | main_ci_red)" || return 1
   id="${row%% *}"; attempt="${row#* }"
   if [ "${attempt:-1}" -le 1 ] && gh run rerun "$id" --failed >/dev/null 2>&1; then
     echo "main CI が赤（run ${id}）。落ちたジョブを1回だけ再実行して確かめる…"
@@ -389,7 +399,7 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
   # 赤 main への積み増し防止
   if main_ci_failing; then
     touch "$HALT"
-    note "- 🛑 #$num main の直近 CI が赤。以降のマージを停止（朝に main を点検し復旧を）"
+    note "- 🛑 #$num ${MAIN_CI_WHY}。以降のマージを停止（朝に main を点検し復旧を）"
     return
   fi
 
@@ -497,7 +507,7 @@ $(printf '%s\n' "$forgot" | sed 's/^/- /')" >/dev/null 2>&1 || true
     # Heavy は帯が動きうる変更のときだけ（判定は tools/needs-heavy.sh＝試合結果の指紋・データ・
     # 指紋で測っていない engine を見る）。CI も同じ判定で Heavy を省く（issue #1867）ので、省いた分の
     # 取りこぼしは main の毎日1回の全 Heavy（03:00 JST）が拾う。それが赤なら上の「main の直近 CI が赤」
-    # ガードで以降のマージが止まる（その run が main の最新の完了 run である間）。
+    # ガードで以降のマージが止まる（次に全 Heavy＝schedule / workflow_dispatch が緑になるまで）。
     local heavy_why
     if heavy_why="$(bash "$REPO_DIR/tools/needs-heavy.sh" refs/remotes/origin/main "$wt")"; then
       # 手元では回さない（issue #2383: ワーカーどうしで Heavy が重なり、過負荷で時間切れ・誤検知が起きた）。
@@ -1136,7 +1146,7 @@ merge_bundle() { # $@=列のファイル名（2件以上）
   # gh が失敗した等）赤いままマージへ進みうる（issue #2916）
   if main_ci_failing; then
     touch "$HALT"
-    note "- 🛑 main の直近 CI が赤。以降のマージを停止（朝に main を点検し復旧を）"
+    note "- 🛑 ${MAIN_CI_WHY}。以降のマージを停止（朝に main を点検し復旧を）"
     return 2
   fi
 
