@@ -77,21 +77,21 @@ captures:
   # ── 振りかぶりから描く球は、リリース前は采配カードを受け付けない（issue #2927）。窓では押せる→振りかぶり中は押せない→リリースで戻る ──
   - id: accept-windup-first-2927
     name: "初球：振りかぶり中は采配カードが押せず、リリースで戻る（issue #2927）"
-    scenario: steal-sign-lab
-    manager: home
+    scenario: bunt-likely-lab
+    manager: away
     view: panel
     attempts: 1
     window_calls: [expect(TacticsAcceptingInputForCapture=True), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(WindupAwaitsReleaseForCapture=False), expect(TacticsAcceptingInputForCapture=True), shot]
   - id: accept-windup-bunt-2927
     name: "振りかぶり前に押したバントは初球に効き、構えが解けない（issue #2927）"
-    scenario: steal-sign-lab
-    manager: home
+    scenario: bunt-likely-lab
+    manager: away
     view: panel
     attempts: 1
     window_calls: [SelectPitchBattingForCapture(Bunt), expect(PendingTacticsForCapture=Bunt), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), expect(BatterBuntingForCapture=True), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(BatterBuntingForCapture=True), expect(TacticsAcceptingInputForCapture=True), shot]
   - id: accept-windup-relief-2927
     name: "打席の途中で継投した直後の球：振りかぶり中は押せず、リリースで戻る（issue #2927）"
-    scenario: steal-sign-lab
+    scenario: bunt-likely-lab
     manager: home
     view: panel
     attempts: 1
