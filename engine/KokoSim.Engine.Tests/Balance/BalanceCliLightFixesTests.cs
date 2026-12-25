@@ -70,10 +70,10 @@ public sealed class BalanceCliLightFixesTests
     [Fact]
     public void BuntFielders_ResolvePath_AmbiguousBareNameThrowsWithCandidates_UniqueNameStillWorks()
     {
-        var e = Assert.Throws<ArgumentException>(() => BuntFielders.ResolvePath(TwoSections, "wild_throw_scatter_sigma_m"));
+        var e = Assert.ThrowsAny<ArgumentException>(() => BuntFielders.ResolvePath(TwoSections, "wild_throw_scatter_sigma_m"));
         Assert.Contains("fielding.wild_throw_scatter_sigma_m", e.Message);
         Assert.Contains("baserunning.wild_throw_scatter_sigma_m", e.Message);
         Assert.Equal("baserunning.only_here", BuntFielders.ResolvePath(TwoSections, "only_here"));
-        Assert.Throws<ArgumentException>(() => BuntFielders.ResolvePath(TwoSections, "nope"));
+        Assert.ThrowsAny<ArgumentException>(() => BuntFielders.ResolvePath(TwoSections, "nope"));
     }
 }

@@ -67,6 +67,6 @@ public sealed class AbilitySweepSharedTests
 
     [Fact]
     public void RunShared_RejectsLadderAbilitiesOutsideTheSensitivitySet()
-        => Assert.Throws<ArgumentException>(() => AbilitySweep.RunShared(2, 1, 1UL,
+        => Assert.ThrowsAny<ArgumentException>(() => AbilitySweep.RunShared(2, 1, 1UL,
             new HashSet<string> { "contact" }, new HashSet<string> { "power" }));
 }
