@@ -237,6 +237,9 @@ namespace KokoSim.Unity.Shell
             // 部員が丸ごと入れ替わるので前校のスタメンは意味を持たない（issue #955）。
             GameSession.Current.LastLineup = null;
 
+            // 前の学校のバンドが残ると転任先の候補が全員「候補入り」と通知される（issue #2931）。
+            DraftService.ResetBaseline();
+
             Clear();
             // 新しい学校のマネージャー（2年か3年）が出迎える（issue #1496）。チュートリアルは転任では出さない。
             TutorialService.OnTransferred();
