@@ -3,7 +3,8 @@ name: engine-ci
 # エンジンの CI: dotnet test が回ることが Phase 0 の完了条件（design-07 §3）。
 #
 # ジョブ構成（PRのCIが12分かかっていた問題への対応 / issue #17, #23）:
-#   fast  … Category!=Heavy&Category!=Perf。日常ループ相当。数分で返るPRの主フィードバック
+#   fast  … Category!=Heavy&Category!=Perf。日常ループ相当。3本に割って数分で返すPRの主フィードバック
+#   shard-coverage … fast・heavy のシャードが、テストを過不足なく覆うかの検査
 #   gate  … この変更に Heavy が要るかを tools/ci-gate.sh（中身は tools/needs-heavy.sh）で判定する（issue #1867）。
 #           main への push では「最後に緑だった実行」からの差分を見る＝続けてマージして途中で打ち切られた
 #           変更も、次の判定に入る（issue #2710）
@@ -35,7 +36,7 @@ on:
       - "data/**"
       - "global.json"
       - ".github/workflows/ci.yml"
-      # fast ジョブが呼ぶシャード網羅の検査。これだけを直す PR でも CI を回す（issue #1232）
+      # shard-coverage ジョブが呼ぶシャード網羅の検査。これだけを直す PR でも CI を回す（issue #1232）
       - "tools/check-heavy-shards.sh"
       # Heavy を回すかの判定
       - "tools/ci-gate.sh"
@@ -48,7 +49,7 @@ on:
       - "data/**"
       - "global.json"
       - ".github/workflows/ci.yml"
-      # fast ジョブが呼ぶシャード網羅の検査。これだけを直す PR でも CI を回す（issue #1232）
+      # shard-coverage ジョブが呼ぶシャード網羅の検査。これだけを直す PR でも CI を回す（issue #1232）
       - "tools/check-heavy-shards.sh"
       # Heavy を回すかの判定
       - "tools/ci-gate.sh"
@@ -99,31 +100,80 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/ci-gate.sh
 
+  # 日常ループを3本に割る（1本で約7分だった・2026-12-25）。時間が揃うように名前空間で分け、最後の others は
+  # 否定フィルタの受け皿にする（新しいテストが取りこぼされない）。網羅は shard-coverage が見る。
   fast:
-    name: fast (Category!=Heavy&Category!=Perf)
+    name: fast (${{ matrix.shard.name }})
     runs-on: ubuntu-latest
+    env:
+      EXTRA_PATHS: /data/stadiums/   # 球場の3D素材を読むテスト（StadiumLoaderTests）があるのは fast だけ
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - name: match-game
+            filter: "Category!=Heavy&Category!=Perf&(FullyQualifiedName~Tests.Match.Game.|FullyQualifiedName~Tests.Match.Fielding.)"
+          - name: match-rest
+            filter: "Category!=Heavy&Category!=Perf&(FullyQualifiedName~Tests.Match.|FullyQualifiedName~Tests.Balance.|FullyQualifiedName~Tests.Players.)&FullyQualifiedName!~Tests.Match.Game.&FullyQualifiedName!~Tests.Match.Fielding."
+          - name: others
+            filter: "Category!=Heavy&Category!=Perf&FullyQualifiedName!~Tests.Match.&FullyQualifiedName!~Tests.Balance.&FullyQualifiedName!~Tests.Players."
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # engine のテストが読む所だけを取り出す（全体は約625MB・Assets と球場の3D素材が大半）。
+      # 2026-12-25 に、ふだん15秒の取得が19分止まったジョブがあった。2分で打ち切り、次のステップでやり直す
+      - &checkout
+        name: Checkout
+        id: checkout
+        timeout-minutes: 2
+        continue-on-error: true
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: &checkout-paths
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/*/
+            /.github/
+            /data/
+            !/data/stadiums/
+            /docs/design/
+            /engine/
+            /tools/
+            ${{ env.EXTRA_PATHS }}
 
-      - name: Setup .NET
+      - &checkout-retry
+        name: Checkout (retry)
+        if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: *checkout-paths
+
+      - &setup-dotnet
+        name: Setup .NET
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: "10.0.x"
 
-      - name: Restore
+      - &restore
+        name: Restore
         run: dotnet restore engine/KokoSim.sln
 
-      - name: Build
+      - &build
+        name: Build
         run: dotnet build engine/KokoSim.sln --configuration Release --no-restore
 
       - name: Test
         run: >
           dotnet test engine/KokoSim.sln --configuration Release --no-build
-          --filter "Category!=Heavy&Category!=Perf"
+          --filter "${{ matrix.shard.filter }}"
 
-      # heavy シャードの網羅性（取りこぼし・重複なし）を検証する。
-      # heavy 側に置くと同じ検査をシャードの数だけ走らせることになるので fast に相乗りさせる。
-      - name: Heavy shard coverage
+  # fast・heavy のシャードの網羅性（取りこぼし・重複なし）を検証する。テストは回さず名前を並べるだけ。
+  shard-coverage:
+    name: shard coverage
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *checkout-retry
+      - *setup-dotnet
+      - name: Check
         run: bash tools/check-heavy-shards.sh
 
   heavy:
@@ -135,29 +185,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # 2026-12-25 に 25本→14本へ組み直した。弾道計算を軽くして（PR #3122）テストの合計が約43分に縮み、
+        # 1分前後のシャードは準備（取得・ビルド＝約1分）のほうが長くなっていたため。
+        # 1本のテストは長くて約4分。fast・gate・shard coverage を足して19本＝同時に走れる20本に1回ぶんが収まる。
         shard:
           # タイムライン記録のコスト計測は経過時間の「比」を見る性能テストなので、
           # 他テストと同居させるとランナーの CPU 競合で比がぶれる。専用シャードで単独実行する。
           - name: timeline-cost
             filter: "Category=Heavy&FullyQualifiedName~CaptureTimelinesCost"
-          # 旧 balance シャード（10分28秒）で最も重い1メソッド。2シードまとめると5分45秒だったので
-          # シードでも割る。FullyQualifiedName は Theory の引数を含まないので DisplayName で分ける。
-          - name: stadium-runs-seed42
-            filter: "Category=Heavy&FullyQualifiedName~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&DisplayName!~2024"
-          - name: stadium-runs-seed2024
-            filter: "Category=Heavy&FullyQualifiedName~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&DisplayName~2024"
-          - name: game-bands
-            filter: "Category=Heavy&(FullyQualifiedName~GameRegressionTests.Games_StayWithinTargetBands|FullyQualifiedName~GameRegressionTests.TacticsGames_StayWithinTargetBands)"
-          - name: game-rest
-            filter: "Category=Heavy&(FullyQualifiedName~Balance.GameRegressionTests|FullyQualifiedName~Balance.BalanceRegressionTests)&FullyQualifiedName!~GameRegressionTests.Games_StayWithinTargetBands&FullyQualifiedName!~GameRegressionTests.TacticsGames_StayWithinTargetBands"
-          # 型3種×守備2水準×1500試合＝9000試合を単一メソッドで回すため単独シャード。
-          # 逐次ループなので分割はここが限界（これ以上はテスト側の並列化か試合数の見直しが要る）。
-          - name: archetype-defense
-            filter: "Category=Heavy&FullyQualifiedName~PitcherArchetypeTests.PowerPitchers_StrikeOutMore"
-          # 以下3つは 2026-11-09 に rest（21分＝CI全体の律速）から切り出した重いもの。
           # 能力感度（両端×1000試合）と段の逆転（設計書25 段階3・5段×500試合）は1回の掃引を共有する（issue #2174・AbilitySweepHeavy）。
-          # 段の両端は能力感度の両端の先頭500試合をそのまま使う＝値・判定は別々に回したときと同じ。同じ filter を
-          # KOKOSIM_ABILITY_SHARD=k/n で能力ごとに割る（台帳の順のラウンドロビン・外し忘れの判定は測ったシャードだけ・系列は 1 番目だけ＝PR #2168）。
+          # 同じ filter を KOKOSIM_ABILITY_SHARD=k/n で能力ごとに割る（台帳の順のラウンドロビン・外し忘れの判定は測ったシャードだけ・
+          # 系列は 1 番目だけ＝PR #2168）。1番目が約4分で、Heavy 全体で一番長い。
           - name: ability-1
             ability_shard: "1/6"
             filter: "Category=Heavy&(FullyQualifiedName~AbilitySensitivityTests|FullyQualifiedName~AbilityLadderTests)"
@@ -176,62 +214,33 @@ jobs:
           - name: ability-6
             ability_shard: "6/6"
             filter: "Category=Heavy&(FullyQualifiedName~AbilitySensitivityTests|FullyQualifiedName~AbilityLadderTests)"
-          # 実ロスター vs strength ラダーの照合。2メソッドとも数分かかり独立なので1つずつ。
-          - name: roster-calibration
-            filter: "Category=Heavy&FullyQualifiedName~PlayerMatchCalibrationTests.RosterTeam_VsStrengthLadder_IsMonotonic"
-          - name: roster-calibration-ai
-            filter: "Category=Heavy&FullyQualifiedName~PlayerMatchCalibrationTests&FullyQualifiedName!~PlayerMatchCalibrationTests.RosterTeam_VsStrengthLadder_IsMonotonic"
-          # 打順3巡目（3000試合）と低ティア帯（3強度×400試合×2シード）。
-          - name: tto-lowtier
-            filter: "Category=Heavy&(FullyQualifiedName~TimesThroughOrderTests|FullyQualifiedName~LowTierRegressionTests)"
-          # 以下は 2026-12-04 に rest（28〜41分＝CI全体の律速）から切り出した（issue #2041）。
-          # rest は CPU 律速（テスト時間の合計156分÷4コア≈40分）なので、ランナーを分けるとほぼ比例して縮む。
-          # 2026-12-08（issue #2174）: 旧 ability-stadium（27分＝Heavy 全体の律速）を、組み合わせ（26分）・極端な値（22分）・残りに割った。
-          # 組み合わせは能力感度と同じく KOKOSIM_ABILITY_SHARD=k/n で組を割る（yaml の pairs の並びのラウンドロビン・外し忘れは測ったシャードだけ）。
-          - name: ability-pairs-1
-            ability_shard: "1/3"
+          # 能力の組み合わせの四隅（約3分）。KOKOSIM_ABILITY_SHARD=k/n で組を割れる（重くなったら分ける）。
+          - name: ability-pairs
             filter: "Category=Heavy&FullyQualifiedName~Balance.AbilityPairTests"
-          - name: ability-pairs-2
-            ability_shard: "2/3"
-            filter: "Category=Heavy&FullyQualifiedName~Balance.AbilityPairTests"
-          - name: ability-pairs-3
-            ability_shard: "3/3"
-            filter: "Category=Heavy&FullyQualifiedName~Balance.AbilityPairTests"
-          # 台帳の全能力を表示1/99にしたときの健全範囲（約22分）。
-          - name: ability-extremes
-            filter: "Category=Heavy&FullyQualifiedName~Balance.AbilityExtremeTests"
-          # 球場の本塁打/長打（得点順の2つは上の stadium-runs-*）、打球の方向・頂点、投打の格差、内野フライ。
-          - name: stadium-batted
-            filter: "Category=Heavy&FullyQualifiedName!~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&(FullyQualifiedName~Balance.StadiumRegressionTests|FullyQualifiedName~Balance.BattedBallBearingTests|FullyQualifiedName~Balance.BattedBallApexTests|FullyQualifiedName~Balance.MatchupGridRegressionTests|FullyQualifiedName~Balance.InfieldFlyRegressionTests)"
-          # 毎日の乱打（8分の時間箱・全コアを使う＝同じランナーの他のテストを遅らせる）。issue #2174 で rest から出した。
-          - name: monkey
-            filter: "Category=Heavy&FullyQualifiedName~Monkey.MonkeyNightlyTests"
-          # 球質タイプの中立性・剛腕（型7種×2400試合ほか・約17分）。issue #2174 で rest から出した（三振の比較は上の archetype-defense）。
-          - name: archetype-balance
-            filter: "Category=Heavy&FullyQualifiedName~PitcherArchetypeTests&FullyQualifiedName!~PitcherArchetypeTests.PowerPitchers_StrikeOutMore"
-          # 采配AI（敵AIの注入・監督の特徴・交代の頻度）と校風の得点差（合計約45分）。
-          - name: ai-tactics
-            filter: "Category=Heavy&(FullyQualifiedName~Nation.EnemyAiInjectionTests|FullyQualifiedName~Nation.ManagerTraitInjectionTests|FullyQualifiedName~Nation.Roster.ManagerTraitPersistentRosterTests|FullyQualifiedName~Match.Tactics.AiSubstitutionFrequencyTests|FullyQualifiedName~Balance.SchoolStyleGameImpactTests)"
-          # 育成の形（設計書25 段階7・issue #2065）: 集中育成5通り × 2000校 × 3年 × 2シード。試合は回さず育成だけ。
-          - name: growth-shape
-            filter: "Category=Heavy&FullyQualifiedName~Balance.GrowthShapeTests"
-          # 受け皿。上のどれにも入らない Heavy（Nation・型の中立性・大会日程・中継/走塁 ほか）はここで走る。
+          # 試合・打席・球場・打球・投打の格差の帯（約3分）。
+          - name: match-bands
+            filter: "Category=Heavy&(FullyQualifiedName~Balance.GameRegressionTests|FullyQualifiedName~Balance.BalanceRegressionTests|FullyQualifiedName~Balance.StadiumRegressionTests|FullyQualifiedName~Balance.BattedBallBearingTests|FullyQualifiedName~Balance.BattedBallApexTests|FullyQualifiedName~Balance.MatchupGridRegressionTests|FullyQualifiedName~Balance.InfieldFlyRegressionTests)"
+          # 球質タイプの中立性と、実ロスター vs strength ラダーの照合（約3分）。
+          - name: archetype-roster
+            filter: "Category=Heavy&(FullyQualifiedName~PitcherArchetypeTests|FullyQualifiedName~PlayerMatchCalibrationTests)"
+          # 打順3巡目・低ティア帯と、台帳の全能力を表示1/99にしたときの健全範囲（約4分）。
+          - name: lowtier-extremes
+            filter: "Category=Heavy&(FullyQualifiedName~TimesThroughOrderTests|FullyQualifiedName~LowTierRegressionTests|FullyQualifiedName~Balance.AbilityExtremeTests)"
+          # 采配AI（敵AIの注入・監督の特徴・交代の頻度）・校風の得点差と、育成の形（設計書25 段階7・issue #2065）（約3分半）。
+          - name: ai-growth
+            filter: "Category=Heavy&(FullyQualifiedName~Nation.EnemyAiInjectionTests|FullyQualifiedName~Nation.ManagerTraitInjectionTests|FullyQualifiedName~Nation.Roster.ManagerTraitPersistentRosterTests|FullyQualifiedName~Match.Tactics.AiSubstitutionFrequencyTests|FullyQualifiedName~Balance.SchoolStyleGameImpactTests|FullyQualifiedName~Balance.GrowthShapeTests)"
+          # rest から出した重いもの（全員野球の頻度・球審の際どい球）と、毎日の乱打（約2分半）。
+          - name: frequency-monkey
+            filter: "Category=Heavy&(FullyQualifiedName~Match.Tactics.TotalBaseballFrequencyTests|FullyQualifiedName~Balance.UmpireEdgeNeutralTests|FullyQualifiedName~Monkey.MonkeyNightlyTests)"
+          # 受け皿。上のどれにも入らない Heavy（Nation・大会日程・中継/走塁 ほか）はここで走る（約3分半）。
           - name: rest
-            filter: "Category=Heavy&FullyQualifiedName!~CaptureTimelinesCost&FullyQualifiedName!~StadiumRegressionTests.NarrowStandardWide_OrderRunsPerTeam&FullyQualifiedName!~Balance.GameRegressionTests&FullyQualifiedName!~Balance.BalanceRegressionTests&FullyQualifiedName!~PitcherArchetypeTests.PowerPitchers_StrikeOutMore&FullyQualifiedName!~AbilitySensitivityTests&FullyQualifiedName!~AbilityLadderTests&FullyQualifiedName!~PlayerMatchCalibrationTests&FullyQualifiedName!~TimesThroughOrderTests&FullyQualifiedName!~LowTierRegressionTests&FullyQualifiedName!~Balance.AbilityExtremeTests&FullyQualifiedName!~Balance.AbilityPairTests&FullyQualifiedName!~Balance.StadiumRegressionTests&FullyQualifiedName!~Balance.BattedBallBearingTests&FullyQualifiedName!~Balance.BattedBallApexTests&FullyQualifiedName!~Balance.MatchupGridRegressionTests&FullyQualifiedName!~Balance.InfieldFlyRegressionTests&FullyQualifiedName!~Nation.EnemyAiInjectionTests&FullyQualifiedName!~Nation.ManagerTraitInjectionTests&FullyQualifiedName!~Nation.Roster.ManagerTraitPersistentRosterTests&FullyQualifiedName!~Match.Tactics.AiSubstitutionFrequencyTests&FullyQualifiedName!~Balance.SchoolStyleGameImpactTests&FullyQualifiedName!~Balance.GrowthShapeTests&FullyQualifiedName!~Monkey.MonkeyNightlyTests&FullyQualifiedName!~PitcherArchetypeTests"
+            filter: "Category=Heavy&FullyQualifiedName!~CaptureTimelinesCost&FullyQualifiedName!~AbilitySensitivityTests&FullyQualifiedName!~AbilityLadderTests&FullyQualifiedName!~Balance.AbilityPairTests&FullyQualifiedName!~Balance.GameRegressionTests&FullyQualifiedName!~Balance.BalanceRegressionTests&FullyQualifiedName!~Balance.StadiumRegressionTests&FullyQualifiedName!~Balance.BattedBallBearingTests&FullyQualifiedName!~Balance.BattedBallApexTests&FullyQualifiedName!~Balance.MatchupGridRegressionTests&FullyQualifiedName!~Balance.InfieldFlyRegressionTests&FullyQualifiedName!~PitcherArchetypeTests&FullyQualifiedName!~PlayerMatchCalibrationTests&FullyQualifiedName!~TimesThroughOrderTests&FullyQualifiedName!~LowTierRegressionTests&FullyQualifiedName!~Balance.AbilityExtremeTests&FullyQualifiedName!~Nation.EnemyAiInjectionTests&FullyQualifiedName!~Nation.ManagerTraitInjectionTests&FullyQualifiedName!~Nation.Roster.ManagerTraitPersistentRosterTests&FullyQualifiedName!~Match.Tactics.AiSubstitutionFrequencyTests&FullyQualifiedName!~Balance.SchoolStyleGameImpactTests&FullyQualifiedName!~Balance.GrowthShapeTests&FullyQualifiedName!~Match.Tactics.TotalBaseballFrequencyTests&FullyQualifiedName!~Balance.UmpireEdgeNeutralTests&FullyQualifiedName!~Monkey.MonkeyNightlyTests"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
-        with:
-          dotnet-version: "10.0.x"
-
-      - name: Restore
-        run: dotnet restore engine/KokoSim.sln
-
-      - name: Build
-        run: dotnet build engine/KokoSim.sln --configuration Release --no-restore
-
+      - *checkout
+      - *checkout-retry
+      - *setup-dotnet
+      - *restore
+      - *build
       - name: Test
         # ability_shard を持つシャードだけ能力で割る（空なら全能力＝従来どおり。issue #2165）
         env:
@@ -246,7 +255,7 @@ jobs:
   # workflow_dispatch）が緑になるまでマージを止める（後の push が緑でも再開しない。issue #2710）
   notify-nightly:
     name: notify (nightly heavy failed)
-    needs: [fast, heavy]
+    needs: [fast, heavy, shard-coverage]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
