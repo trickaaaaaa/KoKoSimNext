@@ -170,6 +170,37 @@ public sealed class NewGrowthEventsTests
         Assert.Equal(c.NewPitchOffset, lp2.PowerOffset);
     }
 
+    [Theory]
+    [InlineData(10, 0)]
+    [InlineData(10, 3)]
+    [InlineData(7, 4)]
+    public void NewPitch_DoesNotLowerPitchRankShown(int gain0, int gain1)
+    {
+        var c = None() with { NewPitchWeeklyProb = 1.0 };
+        var p = PitcherWith(
+            new LearnedPitch(PitchType.Slider, 0, 0) { FocusGain = gain0 },
+            new LearnedPitch(PitchType.Curve, 0, 0) { FocusGain = gain1 });
+        var before = p.PitchRankShown;
+        Assert.True(before > p.Level(AbilityKind.PitchRank));
+
+        var n = Assert.Single(GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(3), c));
+        Assert.Equal(GrowthEventType.NewPitch, n.Type);
+
+        Assert.Equal(3, p.LearnedPitches.Count);
+        Assert.True(p.PitchRankShown >= before, $"{before} -> {p.PitchRankShown}");
+        Assert.Equal((gain0 + gain1) / 2, p.LearnedPitches.Single(x => x.Type == n.Pitch).FocusGain);
+    }
+
+    [Fact]
+    public void NewPitch_WithoutFocusTraining_StartsAtZeroFocusGain()
+    {
+        var c = None() with { NewPitchWeeklyProb = 1.0 };
+        var p = PitcherWith(new LearnedPitch(PitchType.Slider, 0, 0));
+        GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(3), c);
+        Assert.All(p.LearnedPitches, lp => Assert.Equal(0, lp.FocusGain));
+        Assert.Equal(p.Level(AbilityKind.PitchRank), p.PitchRankShown);
+    }
+
     private static DevelopingPlayer PitcherWith(params LearnedPitch[] pitches)
     {
         var p = Pitcher();
