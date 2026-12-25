@@ -953,6 +953,18 @@ public sealed class TacticsTests
     }
 
     [Fact]
+    public void Captain_AsDh_GetsFullPresenceMultiplier()
+    {
+        // issue #2986: DH の主将も「試合に出ている」＝底上げは満額（ベンチの3割ではない）。
+        var captain = P(contact: 70, power: 80, mental: 80) with { Name = "ADH", Leadership = 80 };
+        var team = DhTeam("A");
+        var order = team.BattingOrder.ToList();
+        order[8] = captain;
+        var state = new TeamState(team with { BattingOrder = order, Captain = captain });
+        Assert.Equal(1.0 + 64.0 * C.CaptainPresencePerPower, state.CaptainPresenceMultiplier(C), 9);
+    }
+
+    [Fact]
     public void Dh_RequiresStartingPitcher()
         => Assert.Throws<System.ArgumentException>(() => new TeamState(DhTeam("A") with { StartingPitcher = null }));
 

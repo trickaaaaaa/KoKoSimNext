@@ -1286,7 +1286,7 @@ public sealed class TeamState
         if (IsSamePerson(p, CurrentPitcher)) return true; // 守備位置の書き換え後の実体でも本人とみなす（#2527）
         for (var i = 0; i < 9; i++)
         {
-            if (_usesDh && i == _dhSlot) continue;   // DHは守備に就かない
+            // DHも試合に出ている＝底上げは満額（issue #2986・オーナー決定 2026-12-25）。伝令は別（#2305）。
             if (!_usesDh && i == _pitcherSlot) continue; // 投手枠は現投手で判定済み
             if (IsSamePerson(_lineup[i], p)) return true;
         }
