@@ -666,10 +666,11 @@ screens:
       - call: OpenModal(0)
       - wait: 5
       - shot: 01-before
-      - call: RosterService.Active.0.AddExp(Contact, 250)
-      - call: RosterService.Active.0.AddExp(Power, 250)
-      - call: RosterService.Active.0.AddExp(Speed, 250)
-      - call: RosterService.Active.0.AddExp(Velocity, 250)
+      - read: =RosterService.Active.0.Name
+      - read: =RosterService.Active.0.Level(Contact)
+      - call: RosterService.Active.0.AddExp(Contact, 180)
+      - call: RosterService.Active.0.AddExp(Power, 160)
+      - call: RosterService.Active.0.AddExp(Speed, 620)
       - call: CancelModal()
       - call: OpenModal(0)
       - wait: 5
