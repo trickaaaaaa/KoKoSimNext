@@ -1216,7 +1216,6 @@ screens:
       - call: EventService.Clear()
       - show: TournamentPreview
       - wait: 10
-      - read: tp-bracket-scroll
       - shot: 01-bracket-opened
       - show: HomeDashboard
       - show: TournamentPreview
