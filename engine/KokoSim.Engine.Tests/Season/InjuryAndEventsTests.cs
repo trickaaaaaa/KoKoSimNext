@@ -494,10 +494,10 @@ public sealed class InjuryAndEventsTests
         }
     }
 
-    // ===== Season 統合: 10年回して怪我が発生・回復し、破綻しない =====
+    // ===== Season 統合: 怪我の発生率を上げて10年回してもロスターが破綻しない（発生・回復そのものは上の個別テストが見る） =====
 
     [Fact]
-    public void Season_TenYears_InjuriesOccurAndHeal_NoCorruption()
+    public void Season_TenYears_WithRaisedInjuryRate_RosterStaysInNormalBand()
     {
         var ctx = new SeasonContext
         {

@@ -230,7 +230,6 @@ public sealed class AutumnQualifierStatsTests
 
         var last = result.PlacementIds[^1];
         var lastPath = KnockoutPlacement.PathOf(result.Matches, last);
-        Assert.Equal(lastPath.Count, lastPath.Select(c => c.RoundsRemaining).Distinct().Count());
-        Assert.All(lastPath.Take(lastPath.Count - 1), c => Assert.NotEqual(0, c.RoundsRemaining));
+        Assert.Single(lastPath);   // 初戦敗退校は1試合だけ
     }
 }

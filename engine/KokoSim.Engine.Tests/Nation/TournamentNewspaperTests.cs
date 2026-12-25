@@ -198,7 +198,8 @@ public sealed class TournamentNewspaperTests
         var without = Run(hooked: false);
 
         Assert.Equal(without.Champion, with.Champion);
-        Assert.NotEmpty(with.Reports);
+        // 8校のトーナメント＝7試合（引き分け再試合は同じカードの決着として1試合に数える）。
+        Assert.Equal(7, with.Reports.Count);
         Assert.All(with.Reports, r => Assert.NotEqual(r.Away.Id, r.Home.Id));
     }
 }

@@ -1,4 +1,6 @@
 using KokoSim.Engine.Career;
+using KokoSim.Engine.Core;
+using KokoSim.Engine.Nation;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Career;
@@ -28,12 +30,27 @@ public sealed class TransferHintTests
     public void TierFor_AgreesWithEvaluate_AboutWhetherTheDrawHappens()
     {
         // 総括（YearsAtSchool++）の後の Evaluate が抽選に入る年と、匂わせを出す年が一致する。
+        // Trust=0・乱数0.99なら抽選に入れば必ず強制転任＝ForcedTransfer かどうかが「抽選があったか」。
+        var nation = NationGenerator.Generate(new SchoolNameVocab(), new NationCoefficients(), new Xoshiro256Random(2026));
         for (var years = 0; years < 6; years++)
         {
-            var hint = TransferHint.TierFor(Teacher(50, years), C) != null;
-            var atEvaluate = years + 1 >= C.MinTenureYears;
-            Assert.Equal(atEvaluate, hint);
+            var hint = TransferHint.TierFor(Teacher(0, years), C) != null;
+
+            var afterSummary = Teacher(0, years);
+            afterSummary.YearsAtSchool++;   // 総括で在任が1つ進む
+            var result = ManagerTransferModel.Evaluate(afterSummary, 13, nation, new FixedDoubleRandom(0.99), C);
+            Assert.Equal(result.Kind == TransferEventKind.ForcedTransfer, hint);
         }
+    }
+
+    private sealed class FixedDoubleRandom(double value) : IRandomSource
+    {
+        private readonly IRandomSource _inner = new Xoshiro256Random(1);
+        public ulong NextUInt64() => _inner.NextUInt64();
+        public double NextDouble() => value;
+        public int NextInt(int minInclusive, int maxExclusive) => _inner.NextInt(minInclusive, maxExclusive);
+        public double NextGaussian(double mean = 0.0, double stdDev = 1.0) => _inner.NextGaussian(mean, stdDev);
+        public IRandomSource Fork(ulong streamId) => _inner.Fork(streamId);
     }
 
     [Fact]
