@@ -865,6 +865,7 @@ public static class GameEngine
                 // 併殺の転送の悪送球の撮影（issue #2327 A2）: 打球の処理での失策は起こさない（もたつきも0）
                 Debugging.ForcedOutcome.WildPivotDoublePlay or Debugging.ForcedOutcome.LateRelayToFirst => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding, 0.0) },
                 Debugging.ForcedOutcome.RecoveredWildThrowGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyRecoveredWildThrow(ctx.Fielding) },
+                Debugging.ForcedOutcome.WildThrowFirstGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyWildThrowFirst(ctx.Fielding) },
                 Debugging.ForcedOutcome.VerySlowHandleGrounder => ctx with
                 {
                     Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding, Debugging.ForcedOutcomes.VerySlowHandleJitterSeconds),
@@ -1163,7 +1164,7 @@ public static class GameEngine
                                or Debugging.ForcedOutcome.ThroughInfieldLeft or Debugging.ForcedOutcome.ThroughInfieldMiddle
                                or Debugging.ForcedOutcome.ThroughInfieldRight or Debugging.ForcedOutcome.SlowHandleGrounder
                                or Debugging.ForcedOutcome.VerySlowHandleGrounder or Debugging.ForcedOutcome.InfieldLineOut
-                               or Debugging.ForcedOutcome.RecoveredWildThrowGrounder
+                               or Debugging.ForcedOutcome.RecoveredWildThrowGrounder or Debugging.ForcedOutcome.WildThrowFirstGrounder
                                or Debugging.ForcedOutcome.WildThrowHome or Debugging.ForcedOutcome.WildThrowThird
                                or Debugging.ForcedOutcome.WildPivotDoublePlay or Debugging.ForcedOutcome.WildReturnThrow
                                or Debugging.ForcedOutcome.LateRelayToFirst

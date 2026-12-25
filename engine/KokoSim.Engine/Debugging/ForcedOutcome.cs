@@ -100,6 +100,12 @@ public enum ForcedOutcome
     /// </summary>
     RecoveredWildThrowGrounder,
     /// <summary>
+    /// 打席の初球を「二塁手が捕って一塁へ投げた送球が大きく逸れ、拾い直しが間に合わず失策」のゴロにする（issue #2592 の撮影用）。
+    /// <see cref="RecoveredWildThrowGrounder"/> の裏＝悪送球を必ず引き、逸れ幅を大きくして回収レースに負ける形に寄せる。
+    /// 打球は <see cref="SlowHandleGrounder"/> と同じく決まった順で探す（乱数を引かない）。
+    /// </summary>
+    WildThrowFirstGrounder,
+    /// <summary>
     /// 打席の初球を「内野手が通り道でノーバウンド捕球するライナーのアウト」にする（issue #1724 の撮影用）。
     /// 実際の守備位置でライナー捕球が成立する打球を決まった順で探して当てる（乱数を引かない）。
     /// </summary>
@@ -277,6 +283,20 @@ public static class ForcedOutcomes
             ThrowErrorBaseProb = 50.0,
             IrregularBounceProb = 0.0,
             WildThrowScatterSigmaM = 2.0,
+        };
+
+    /// <summary>
+    /// <see cref="ForcedOutcome.WildThrowFirstGrounder"/> の1打席ぶんの守備係数。悪送球の確率を1へ寄せ（捕球の失策・イレギュラーは切る）、
+    /// 逸れ幅を大きくして一塁手・バックアップの拾い直しが間に合わない失策にする（issue #2592）。
+    /// </summary>
+    public static Match.Fielding.FieldingCoefficients ApplyWildThrowFirst(Match.Fielding.FieldingCoefficients c)
+        => c with
+        {
+            ErrorBaseProb = 0.0, ErrorMinProb = 0.0, ErrorMaxProb = 1.0,
+            ThrowErrorBaseProb = 50.0,
+            IrregularBounceProb = 0.0,
+            WildThrowScatterSigmaM = 12.0,
+            RecoveryReactionSeconds = 30.0,   // 拾い直しは必ず間に合わない（逸れ幅の乱数に依らず失策にする）
         };
 
     /// <summary>盗塁企図そのものを起こす種別か（走者一塁・二塁空きが前提）。</summary>

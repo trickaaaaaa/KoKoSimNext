@@ -5963,6 +5963,7 @@ namespace KokoSim.Unity.Match
                 if (DuelTuning.InfieldFollowOnBall
                     && PlaybackEvaluator.BallAt(_fieldPlay, t + DuelTuning.InfieldBallFollowTauS) is { } ball)
                     aim = new Vector3((float)ball.X, Mathf.Max(FieldAimYMin, (float)ball.H * 0.5f), (float)ball.Y);
+                ApplyInfieldWildThrowMarkView(t, ref aim, ref frameH);   // issue #2592: 悪送球の「！」の間だけ投げた野手へカット
                 return;
             }
             if (_fieldInfieldFixed)
@@ -6002,6 +6003,26 @@ namespace KokoSim.Unity.Match
                     frameH = Mathf.Lerp(frameH, _errorCamFrameH, w);
                 }
             }
+        }
+
+        // ---- 内野の悪送球の「！」（issue #2592・オーナー決定 2026-12-25＝投げた野手へカット）----
+        // 球追いが「！」の据え枠より先に return する＝悪送球では野手が枠の外になる。
+        // 窓（約1.5秒）の間だけ投げた野手へカットして「！」を見せ、終われば球へ戻す。野手と球が離れている（悪送球）ときだけ。
+        /// <summary>エラー時刻の球が、エラーした野手から遠い（悪送球のように離れている）か。お手玉・トンネルは近い＝変えない。</summary>
+        private bool _errorFarFromBall;
+        private Vector3 _errorFielderAim;
+        private bool _errorWinShown;
+        /// <summary>悪送球の「！」でカットする場面か（内野の球追い＋窓＋野手と球が離れている）。</summary>
+        private bool WildThrowMarkViewActive =>
+            _fieldInfieldFollow && _errorFarFromBall
+            && _errorMarkRole.HasValue && !float.IsPositiveInfinity(_errorMarkAt);
+        private bool InErrorWindow(float t) => t >= _errorMarkAt && t <= _errorMarkAt + ErrorMarkSeconds;
+
+        private void ApplyInfieldWildThrowMarkView(float t, ref Vector3 aim, ref float frameH)
+        {
+            if (!WildThrowMarkViewActive || !InErrorWindow(t)) return;
+            aim = _errorFielderAim;
+            frameH = 10f;
         }
 
         /// <summary>マーク窓の出入りでカメラ枠をなじませる秒数（急なパン・ズームにしない）。</summary>
@@ -6193,6 +6214,9 @@ namespace KokoSim.Unity.Match
             // 速度上限つきで寄せる（高さ=issue #399②-2、水平・ズーム=2026-08-05 監督報告で追加）。
             var station = FieldStationAt(ct);
             bool cut = t >= _fieldCamCutT || _fieldFrameHShown < 0f || station != _fieldStationShown;
+            bool wildWin = WildThrowMarkViewActive && InErrorWindow(ct);
+            if (wildWin != _errorWinShown) cut = true;
+            _errorWinShown = wildWin;
             _fieldStationShown = station;
             if (cut)
             {
@@ -6840,6 +6864,7 @@ namespace KokoSim.Unity.Match
             // 収めるのは①エラーした野手 ②エラー時刻の球 ③窓終端の球（転がり先。球が先に消える
             // プレーでは手前の時刻へ落ちる）。枠は動かさない＝球は枠の中で転がる
             _errorCamFrameH = 0f;
+            _errorFarFromBall = false;
             if (_errorMarkRole != null)
             {
                 var pts = new System.Collections.Generic.List<Vector2>(3);
@@ -6853,6 +6878,8 @@ namespace KokoSim.Unity.Match
                 var min = pts[0]; var max = pts[0];
                 foreach (var p in pts) { min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
                 var c = (min + max) * 0.5f;
+                _errorFielderAim = new Vector3(pts[0].x, FieldAimYMin + 0.6f, pts[0].y);
+                _errorFarFromBall = pts.Count > 1 && Vector2.Distance(pts[0], pts[1]) > 8f;
                 _errorCamAim = new Vector3(c.x, FieldAimYMin, c.y);
                 // 対角で収める＝縦横どちらへ散っても入る。縦寸へは最悪アスペクト(4:3)換算（安全側）
                 _errorCamFrameH = Mathf.Max(12f,
