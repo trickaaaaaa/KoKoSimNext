@@ -1260,6 +1260,9 @@ screens:
       - click: tp-go-preview
       - wait: 20
       - shot: {name: 01-roster-own-mark, h: 2400}
+      - scroll_to: .tp-erow--own
+      - wait: 10
+      - shot: {name: 02-roster-own-row, h: 2400}
 
   - id: senbatsu-watch-1265
     name: "観るだけのセンバツが大会タブと通知フィードに出る（選考発表は第42週＝2月1週目・PR #1365・issue #1265 / #1732）"
