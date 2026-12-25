@@ -55,8 +55,8 @@ public static class PriorWeekPitchLookup
     {
         if (context is null) return (new Dictionary<Player, int>(), new Dictionary<Player, int>());
 
-        var away = BuildFor(awayRoster, awayKeyOf, context.Ledger, context.MatchDay, windowDays);
-        var home = BuildFor(homeRoster, homeKeyOf, context.Ledger, context.MatchDay, windowDays);
+        var away = BuildFor(awayRoster, awayKeyOf, context.Ledger, context.LedgerDay, windowDays);
+        var home = BuildFor(homeRoster, homeKeyOf, context.Ledger, context.LedgerDay, windowDays);
         return (away, home);
     }
 }
