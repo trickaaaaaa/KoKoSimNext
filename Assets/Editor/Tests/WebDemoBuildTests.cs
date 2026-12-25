@@ -226,6 +226,13 @@ namespace KokoSim.EditorTests
             Assert.IsTrue(some.Any(m => m.Contains("装備 A")));
             Assert.IsTrue(some.Any(m => m.Contains("akita") && m.Contains("球場メッシュを焼く")));
 
+            // 選手メッシュの焼きが古いと問題を返す（購入素体が無い環境は索引の欠けで出ているので二重にしない・#2938）
+            var stale = KokoSim.EditorTools.PlayerBuilder.MissingContent(System.Array.Empty<string>(), System.Array.Empty<string>(), "1");
+            Assert.AreEqual(full + 1, stale.Length);
+            Assert.IsTrue(stale.Any(m => m.Contains("焼きが古い") && m.Contains("選手の顔と領域を作り直す")));
+            var staleNoVendor = KokoSim.EditorTools.PlayerBuilder.MissingContent(new[] { "素体" }, System.Array.Empty<string>(), "1");
+            Assert.IsFalse(staleNoVendor.Any(m => m.Contains("焼きが古い")));
+
             Assert.IsTrue(KokoSim.EditorTools.PlayerBuilder.StopsBuild(KokoSim.EditorTools.PlayerBuilder.Flavor.Release));
             Assert.IsTrue(KokoSim.EditorTools.PlayerBuilder.StopsBuild(KokoSim.EditorTools.PlayerBuilder.Flavor.Demo));
             Assert.IsFalse(KokoSim.EditorTools.PlayerBuilder.StopsBuild(KokoSim.EditorTools.PlayerBuilder.Flavor.Dev));

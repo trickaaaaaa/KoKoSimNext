@@ -28,6 +28,30 @@ public sealed class FenceCaromTests
     // ---- 跳ね返りの処理の秒（判定・issue #976 追補） ----
 
     /// <summary>
+    /// 柵に当たった後の SpeedAt は跳ね返りの速さ（残速×反発から減速）になり、当たる前は従来の減速直線のまま（issue #2627）。
+    /// </summary>
+    [Fact]
+    public void SpeedAt_AfterFenceHit_IsBounceSpeed_BeforeIsUnchanged()
+    {
+        var roll = ExtraBaseResolver.RollFrom(
+            new Vector3D(0, 0, 80), new Vector3D(0, 0, 1), speedMps: 17.0, startSeconds: 0.0,
+            fenceDistanceM: 110.0, C);
+        Assert.True(roll.ReachedFence);
+        var carom = ExtraBaseResolver.ComputeFenceCarom(roll, C)!.Value;
+
+        // 当たる前: 従来どおり減速直線
+        var before = carom.HitAtSeconds - 0.5;
+        var tau = Math.Max(0.0, before - roll.HangTimeSeconds);
+        Assert.Equal(Math.Max(0.0, roll.InitialSpeedMps - roll.DecelMps2 * tau), roll.SpeedAt(before, C), 9);
+
+        // 当たった 1 秒後: 跳ね返り初速から減速した値（転がり続けている値より十分小さい）
+        var after = carom.HitAtSeconds + 1.0;
+        var expected = Math.Max(0.0, carom.SpeedMps - carom.DecelMps2 * 1.0);
+        Assert.Equal(expected, roll.SpeedAt(after, C), 9);
+        Assert.True(roll.SpeedAt(after, C) < roll.InitialSpeedMps - roll.DecelMps2 * (after - roll.HangTimeSeconds));
+    }
+
+    /// <summary>
     /// 野手が壁際で待っていても、フェンスに当たった球は跳ね返りの処理（<see cref="FieldingCoefficients.FenceCaromSeconds"/>）
     /// の分だけ回収が遅れる。旧実装は球をフェンス上に置いたまま「着いた瞬間に拾う」だったので、この秒が判定に一度も乗らなかった。
     /// </summary>

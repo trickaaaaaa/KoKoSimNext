@@ -1039,12 +1039,13 @@ public static class GameEngine
             var squeezeSign = sign == OffensiveSign.Squeeze && bases.Third is not null ? sign : (OffensiveSign?)null;
             var squeezeThirdRunner = bases.Third;
             // ウエストを読まれる確率（設計書02 §4.4）。現在の局面（捕手・アウト・点差）から都度求める純関数。
-            // 捕手の効きは Fielding（SqueezeReadPerLead は名前に反して捕手の Lead ではなく Fielding にかかる）。
+            // 読みは盗塁のピッチアウトと同じ入口＝捕手リード＋投手センス（投手系の効き・issue #2615）。守備は読まない。
             // 打席頭の brain スクイズは頭の値で1回だけ計算（＝従来と完全一致）、手動スクイズ（issue #492 C）は
             // 打席途中に押されうるので下の投球ループで球ごとに取り直す。
             // 守備が采配AIなら采配能力・ティアで読む力が変わる（設計書11 §1・§2・issue #1490。標準采配は×1.0）。
             double SqueezeWasteNow() => StealReadModel.SqueezeWasteProbability(
-                ctx.Fielding.AbilityEffect.Fielding(defense.Catcher.Fielding),
+                ctx.Batting.AbilityEffect.Pitching(defense.Catcher.Lead),
+                ctx.Batting.AbilityEffect.Pitching(currentPitcher.PitcherSense),
                 outs == 1 && Math.Abs(offense.Runs - defense.Runs) <= 1,
                 ctx.Tactics, defense.ReadMultiplier);
             var squeezeWaste = squeezeSign is null ? 0.0 : SqueezeWasteNow();
@@ -1095,6 +1096,7 @@ public static class GameEngine
             // 次塁へ向かい、空中で捕られれば元の塁へ戻れるかの勝負になる。
             var r2StealBreak = false;
             var r3StealBreak = false;
+            var r2Contact = brainHitAndRun && bases.Second is not null;   // 二塁走者もエンドランで投球と同時に走る（issue #2617）
 
             // 打順消費（設計書15 Phase D-2e）: 打席が実際に確定した時点まで遅らせる（下の squeezeAbandoned/
             // stealEndedHalf ガード直後）。ここでは進めない＝Peekのみでこの打者を握ったまま投球ループへ入る。
@@ -1226,7 +1228,8 @@ public static class GameEngine
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
                         session.PitchCount + 1, IsPitcher: true, PlayerRef(currentPitcher), PlayerRef(nextPitcher),
                         currentPitcher.Throws));
-                if (!offense.IsSamePerson(batter, nextBatter))
+                var batterChanged = !offense.IsSamePerson(batter, nextBatter);
+                if (batterChanged)
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
                         session.PitchCount + 1, IsPitcher: false, PlayerRef(batter), PlayerRef(nextBatter),
                         batter.Bats));
@@ -1250,7 +1253,7 @@ public static class GameEngine
                     AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics),
                     bases.First is not null, bases.Second is not null, outs, defTactics, ctx.Tactics);
                 abCtx = BuildAtBatContext();
-                session.RebindMatchup(batterAttrs, pitcher, abCtx, batter);
+                session.RebindMatchup(batterAttrs, pitcher, abCtx, batter, batterChanged);
             }
 
             // 打者・投手は同じまま、野手だけが替わったとき（守備固め・守備位置の入替）。守備の配置と打席文脈だけを組み直す。
@@ -1729,6 +1732,7 @@ public static class GameEngine
                 var endrunThisPitch = (brainHitAndRun || manualEndrun)
                     && HitAndRunRules.IsAvailable(bases.First is not null, bases.Second is not null, bases.Third is not null);
                 r1Start = endrunThisPitch ? StartType.Contact : StartType.Normal;
+                r2Contact = endrunThisPitch && bases.Second is not null;   // 一・二塁のエンドラン（issue #2617）
                 r1StealBreak = false;
                 r2StealBreak = false;
                 r3StealBreak = false;
@@ -1857,6 +1861,10 @@ public static class GameEngine
                 if (stealRecRunner is not null
                     && (session.LastPitchKind is AtBat.PitchKind.Foul or AtBat.PitchKind.InPlay or AtBat.PitchKind.HitByPitch
                         || (runnerOutEndsHalf && pitchRes.EndsPlateAppearance)
+                        // 2アウトからの三振は三振が3アウト目＝盗塁の成功・重盗の得点は成立しない（issue #2953・規則5.08(a)）。
+                        // 振り逃げの成立は後逸の抽選が扱う（2アウトでは droppedThirdStrikeDecides で後逸扱いにならない＝盗塁は無かったことにする）。
+                        || (steal0Outs == 2 && pitchRes.EndsPlateAppearance
+                            && session.LastPitchKind is AtBat.PitchKind.CalledStrike or AtBat.PitchKind.SwingingStrike)
                         || (!stealRecSuccess && steal0First is not null && pitchRes.EndsPlateAppearance
                             && session.LastPitchKind == AtBat.PitchKind.Ball)))
                 {
@@ -2020,6 +2028,7 @@ public static class GameEngine
                 Timeline.Playback.PlaybackPlay? squeezeRundownPlay = null;
                 var squeezeEndsHalf = false;
                 if (pitchRes.SqueezeRunnerCaughtAtThird && bases.Third is { } rundownRunner
+                    && outs < 3   // 同じ球の盗塁死が3アウト目なら挟殺は起きない（issue #2954）
                     && !(outs >= 2 && pitchRes.EndsPlateAppearance))
                 {
                     bases.Third = null;
@@ -2305,7 +2314,9 @@ public static class GameEngine
                 // 誰も進まなかった打者アウトは犠打ではない（三塁走者だけ・二三塁など）。
                 // 前の走者を刺しにいった送球の失策で全員が生きたときも犠打（公認野球規則 9.08(b)・issue #2327 A4）。
                 // 2アウトからの凡打は犠打にしない＝打数に入る（公認野球規則 9.08(a)・issue #2512）。
-                var isSacBunt = (buntOutcome == BuntResult.SacrificeSuccess || buntWild) && buntAdvanced && outs < 2;
+                // 前の走者を刺しにいって全員セーフ（野選）も犠打（issue #2614）。安打にも被安打にもしない。
+                var buntForceFailed = buntOutcome == BuntResult.InfieldHit && res.BuntFielding is { ForceAttemptBase: > 0 };
+                var isSacBunt = (buntOutcome == BuntResult.SacrificeSuccess || buntWild || buntForceFailed) && buntAdvanced && outs < 2;
                 offense.RecordSacrificeBunt(isSacBunt);
                 var buntRuns = 0;
                 if (buntScorer is not null)
@@ -2536,6 +2547,8 @@ public static class GameEngine
                 var dpPivotArm = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps;
                 // 併殺の転送の送球精度（issue #2360）: 逸れと悪送球はピボットに入った野手の精度で引く（以前は50の直書き）。
                 var dpPivotAccuracy = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowAccuracy;
+                // 併殺の転送の握り替え（issue #2616）: これもピボットに入った野手の値（処理野手の値ではない）。
+                var dpPivotTransfer = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).Transfer;
                 // 自己フォース（Q31）の一段目は処理野手自身が対象塁へ走り込む動き（issue #1273）。送球（肩）でなく
                 // 処理した本人の脚（SprintSpeedMps）＝その野手の Speed 由来。null＝単体テスト等で未配線のときは
                 // BaserunningCoefficients.SelfForceFielderSprintSpeedMps（league average）へフォールバックする。
@@ -2558,7 +2571,8 @@ public static class GameEngine
                     // 絵で中継に入った野手に付く。本塁へ送球がある打席は必ず走者がいる（runnersOn: true）。
                     RelayRole: relayRole,
                     DoublePlayPivotThrowAccuracy: dpPivotAccuracy,
-                    RunEndsGame: RunFromThirdEndsGame());
+                    RunEndsGame: RunFromThirdEndsGame(),
+                    DoublePlayPivotTransfer: dpPivotTransfer);
             }
 
             // 打席前の走者（野選の責任投手・打点に使う）。この後 ApplyDetailed が bases を書き換えるため先に控える。
@@ -2584,7 +2598,7 @@ public static class GameEngine
             var (runs, extraOuts, baseOuts, batterSafeOnFc, errorExtraAdvanceOccurred, runnerMoves) = BaserunningModel.ApplyDetailed(
                 bases, res.Result, batter, outs, paBaserunning, rng, collectMoves: true,
                 homePlay, r1Start, errorThrowAccuracy, errorKind, r1StealBreak, r2StealBreak, r3StealBreak,
-                plainOut: res.CutOffAtPitchLimit);
+                plainOut: res.CutOffAtPitchLimit, r2Contact: r2Contact);
             // 外野ゴロ（issue #1130）: 落ちたフライの単打で、待った一塁走者が二塁で封殺された＝打者に安打は付かない
             // （フォースアウトが成立した打球は安打にしない・公認野球規則 9.05(b)）。記録上は野選の凡打として扱う。
             // 走塁の解決は済んでいる＝ここから下の数え方（打者アウトの有無・成績・記録）だけが変わる。
@@ -2772,11 +2786,22 @@ public static class GameEngine
                                 defense.PlayerAtPosition(Field.FieldPosition.Shortstop)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps
                                     ?? new FielderAttributes().ThrowSpeedMps,
                         };
+                        // 転送の握り替え（issue #2616）も判定側と同じく二塁に入った野手の値。
+                        var pivotTransferByRole = new Dictionary<Field.FieldPosition, int>
+                        {
+                            [Field.FieldPosition.SecondBase] =
+                                defense.PlayerAtPosition(Field.FieldPosition.SecondBase)?.ToFielder(ctx.Baserunning.AbilityEffect).Transfer
+                                    ?? new FielderAttributes().Transfer,
+                            [Field.FieldPosition.Shortstop] =
+                                defense.PlayerAtPosition(Field.FieldPosition.Shortstop)?.ToFielder(ctx.Baserunning.AbilityEffect).Transfer
+                                    ?? new FielderAttributes().Transfer,
+                        };
                         timeline = Match.Timeline.TimelineBuilder.AppendDoublePlayThrows(
                             timeline, dpPlay, ctx.Field, batterArrive, ctx.Baserunning,
                             pivotSprintSpeedByRole, batterOut: !batterSafeOnFc,
                             pivotThrowSpeedByRole: pivotThrowSpeedByRole, relayToFirst: !forceOnlyDraw,
-                            wildPivot: runnerMoves.Any(m => m.FromBase == 0 && m.WildThrowBy is not null));
+                            wildPivot: runnerMoves.Any(m => m.FromBase == 0 && m.WildThrowBy is not null),
+                            pivotTransferByRole: pivotTransferByRole);
                     }
                     // 併殺の代替ルート（二塁/三塁/本塁の自己フォース, issue #1549・Q31）: 遊撃手/二塁手/三塁手/
                     // 捕手/投手が自打球を自分でベースへ運んで封殺→一塁へ自己送球。上の二塁封殺(hasForceAtSecond)
@@ -3061,6 +3086,8 @@ public static class GameEngine
                     0.0, 0.95);
                 if (MathUtil.Chance(reachProb, rng)
                     && session.PitchLog.Count > 0
+                    // 最後の球が見逃し・空振りのストライクのときだけ（2ストライクからのバントのファウルはボールデッド＝振り逃げにならない・issue #2955）
+                    && session.LastPitchKind is PitchKind.CalledStrike or PitchKind.SwingingStrike
                     && BaserunningModel.CanBatteryMiss(
                         session.PitchLog[^1].LocationX, session.PitchLog[^1].LocationY, ctx.StrikeZone, paBaserunning))
                 {

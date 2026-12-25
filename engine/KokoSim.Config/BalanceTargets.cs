@@ -107,13 +107,6 @@ public sealed record GameTacticsTargets
 }
 
 /// <summary>
-/// 低ティア・非対称マッチの許容帯（issue #536 / #578 Step 4・tiers_low セクション）。
-///
-/// <para>既存4帯は「平均的なチーム同士」だけを測っているので、格差マッチの体験は帯が全部緑のまま壊れる
-/// （#536 の実測）。ここが守るのは<b>体験そのもの</b>＝開始直後の自校が格上に完封される率と、
-/// 表示1ティアあたりの得点の落ち方。</para>
-/// </summary>
-/// <summary>
 /// 県内の寡占（issue prefecture-dominance・2026-08-18）。集計モデル（ChampionsOnly＝実ゲームの他県裏試合と同じ部品）で
 /// 全国4000校×20年を回し、49地区それぞれの「最多優勝校の優勝回数」の分布を固定する。帯4本は大会も勢力図も測らないので、
 /// 「同じ校が27大会連続優勝」は帯が全部緑のまま起きた。現実の県（20年で最多校 5〜7回・聖光学院/明徳級で13〜16）に寄せる。
@@ -148,6 +141,13 @@ public sealed record LowTierMercyTargets
     public Band MercyShutoutLossRateVsE45 { get; init; } = new(0.01, 0.07);
 }
 
+/// <summary>
+/// 低ティア・非対称マッチの許容帯（issue #536 / #578 Step 4・tiers_low セクション）。
+///
+/// <para>既存4帯は「平均的なチーム同士」だけを測っているので、格差マッチの体験は帯が全部緑のまま壊れる
+/// （#536 の実測）。ここが守るのは<b>体験そのもの</b>＝開始直後の自校が格上に完封される率と、
+/// 表示1ティアあたりの得点の落ち方。</para>
+/// </summary>
 public sealed record LowTierTargets
 {
     /// <summary>自校の得点（ほぼ互角の相手＝強度40）。</summary>

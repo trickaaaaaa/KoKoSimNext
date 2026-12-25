@@ -73,7 +73,7 @@ docs/design/                  # 設計書01〜23・UI-BUILD-METHOD・OPEN-QUESTI
 
 ```bash
 dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"    # 日常ループ（前半 約3分＋後半 約3分・2026-12-23実測・10コア）。並行して作業しているときは bash tools/run-fast-tests.sh 1 → 2（同時に1本だけ走る）
-dotnet test engine/ -c Release --filter "Category=Heavy"     # 統計回帰（手元では全部回さず PR の CI に任せる。CI は25本に分けて15〜25分・足すと約175分・2026-12-23実測。1クラスだけなら bash tools/run-heavy.sh <クラス名>）
+dotnet test engine/ -c Release --filter "Category=Heavy"     # 統計回帰（手元では全部回さず PR の CI に任せる。CI は14本に分けて回す・テストを足すと約45分・2026-12-25実測。1クラスだけなら bash tools/run-heavy.sh <クラス名>）
 dotnet test engine/ -c Release --filter "Category=Perf"      # 時間計測の番人（Trace_OverheadDoesNotBlowUp 1本・数分。CI の合否には入れず perf.yml が毎日1回回す。issue #2031）
 dotnet test engine/ -c Release                               # 全テスト実行
 dotnet run --project engine/KokoSim.Balance -- \
@@ -96,9 +96,9 @@ dotnet run --project engine/KokoSim.Balance -- \
   CI（fast/heavy）も `tools/sync-engine-dll.sh` も Release ビルド＝Debug で回す場面はない。
   engine に `#if DEBUG` / `Debug.Assert` は無いので検証内容も変わらない
 - 統計回帰（`[Trait("Category","Heavy")]`）はバランス係数・確率モデルを変えたら必ず通す（不変条件#5）。回すのは PR の CI でよい＝緑を待ってからマージする
-  要るかどうかは `bash tools/needs-heavy.sh`（終了コード0＝要る・理由を1行表示）で判定する。data/・試合結果の指紋
+  要るかどうかは `bash tools/needs-heavy.sh`（終了コード0＝要る・理由を1行表示）で判定する。data/（球場の3D素材 data/stadiums/ は除く）・試合結果の指紋
   （determinism-baseline.txt）・指紋で測っていない engine（Match/ 以外）・Heavy のテスト自体を触ったら要る。
-  試合の解決（Match/）だけで指紋が不変なら帯は動かない＝省いてよい（日常ループの緑が前提）。**CI も同じ判定で省く**（PR と main への push で「要る」ときだけ回す。main は最後に緑だった実行からの差分で判定＝続けてマージして打ち切られた分も次に入る・issue #2710。main で毎日1回（03:00 JST）全 Heavy を回し、赤なら Issue が自動で立つ。issue #1867）
+  試合の解決（Match/）だけで指紋が不変なら帯は動かない＝省いてよい（日常ループの緑が前提）。**CI も同じ判定で省く**（PR と main への push で「要る」ときだけ回す。main は、PR で全 Heavy に合格した中身と同じなら「要る」でも省く。main は最後に緑だった実行からの差分で判定＝続けてマージして打ち切られた分も次に入る・issue #2710。main で毎日1回（03:00 JST）全 Heavy を回し、赤なら Issue が自動で立つ。issue #1867）
 - **能力感度の検査**（`AbilitySensitivityTests`・Heavy）は、帯が測らない「能力を変えたとき結果が動くか／逆向きでないか」を見張る。
   期待は `data/balance-targets.yaml` の `ability_sensitivity`、既知の不具合は `known_defects` に issue 番号付きで載せる（直ったら外す＝外し忘れは赤になる）。
   新しく赤くなった能力は新しい穴。解決式・能力の効き（`ability_effect`）・采配AIを触ったら、`ability-sweep` の表で意図どおりか確かめる

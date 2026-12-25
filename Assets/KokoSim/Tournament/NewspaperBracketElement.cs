@@ -38,7 +38,7 @@ namespace KokoSim.Unity.Tournament
         // tokens.uss の値の写し（USS が解決されるまでの初期値）。正は tokens.uss。
         private Color _line = new Color(0.541f, 0.533f, 0.482f);   // #8A887B = --tx-3
         private Color _win = new Color(0.075f, 0.082f, 0.071f);    // #131512 = --ink
-        private Color _fav = new Color(0.243f, 0.557f, 0.816f);    // #3E8ED0 = --sky
+        private Color _fav = new Color(0.243f, 0.557f, 0.816f);    // #3E8ED0 = --brk-line-fav
 
         private readonly NewspaperBracket _b;
 

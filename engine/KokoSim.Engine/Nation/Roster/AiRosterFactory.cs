@@ -223,7 +223,7 @@ public static class AiRosterFactory
     /// <summary>
     /// 適性が最も高い守備位置（投手を除く8つ）。生成時の <see cref="Player.Position"/> の置き場所と
     /// 怪物の系統判定に使う。<see cref="Player.Position"/> は配置なので <see cref="AiTeamBuilder"/> が
-    /// 選抜時に上書きする＝ここで置くのは「まだ選抜を通っていない状態の見た目」でしかない。
+    /// 選抜時に置き直す（控え野手もこの式で置く・#2959）＝ここで置くのは「まだ選抜を通っていない状態の見た目」でしかない。
     /// </summary>
     internal static FieldPosition BestFieldPosition(IReadOnlyList<int> aptitudes)
     {
@@ -273,7 +273,6 @@ public static class AiRosterFactory
         };
     }
 
-    /// <summary>新入生の能力中心（未熟スタート＝Strength − FreshmanGap ＋ 名声上振れ）。</summary>
     /// <summary>
     /// 入学時の能力中心。<b>実ゲームのAI校はこちらが本線</b>（永続ロスター #80 は
     /// <see cref="StrengthTeamFactory.Create"/> を通らず <see cref="StrengthTeamFactory.Pitcher"/> /

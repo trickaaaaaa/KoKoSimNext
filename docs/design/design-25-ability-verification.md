@@ -537,7 +537,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 |---|---|---|---|
 | 一歩目 | `fielding_first_step` | 反応の遅れ `ReactionDelaySeconds`（ゴロ・フライ・バントの到達、ファウルの追い、絵の出足） | H3（H1・H2） |
 | 打球判断 | `fielding_route` | フライの走路取り（`FieldingResolver.RouteFactor`→`CatchTimeBudget`）、内野の横の守備範囲（`InfielderFieldingRadiusM`） | H4・H1 |
-| 握り替え | `fielding_transfer` | `TransferFactor`（内野の送球・外野の返球・併殺・飛び出しの帰塁送球・捕手の盗塁と本塁の送球・バントの処理） | H5・H6（捕手は H7） |
+| 握り替え | `fielding_transfer` | `TransferFactor`（内野の送球・外野の返球・併殺（二塁→一塁の転送は二塁で受けて投げる野手の値・一塁への最初の送球は処理した野手の値＝#2616）・飛び出しの帰塁送球・捕手の盗塁と本塁の送球・バントの処理） | H5・H6（捕手は H7） |
 
 - **#740 の見直し**: 走路取りは以前、守備50より上の上乗せだけだった（絵で落下点に先着しているのに安打になるのを避けるため）。
   打球判断は下にも効かせる（50未満で走れる時間が縮む）。絵は、捕れなかったフライの処理野手が落ちた後に着く今の追い方がそのまま合わせる
@@ -564,6 +564,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | 球威の上乗せ | `PitchSelection.Select`（PitchPlan.cs:136） | 球威↑ → 空振り↑ |
 | 球種の選び方 | `ChoosePitch`（:164） | 投手の強い軸へ寄せる |
 | 盗塁の読み | `StealReadModel.cs:33` | — |
+| スクイズの読み（#2615） | `StealReadModel.SqueezeWasteProbability`（`squeeze_read_per_lead`） | リード↑ → ウエストで外される↑（旧実装は捕手の守備を読んでいた） |
 | 配球の高さ（#2179・2026-12-08 案A） | `PitchSelection.RideAimShiftM`（`aim_ride_height_shift_per_effect` 0.04） | 伸びる投手は高め・伸びない投手は低めへ（効きは小さい＝球威×リードの四隅 2000試合で、リード高のとき球威の相手得点の効き −1.11→−1.30） |
 
 - 主指標（案）: 投手側の PC7 SwStr% ↑、相手得点 ↓
@@ -1011,7 +1012,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
   `growth-shape`（プリセットは鍛える球種を選ばない）では0で、ほかの能力との相関は無い。
 
 スイングスピード（swing_speed・#2044・2026-12-07 オーナー決定・入口は打撃）:
-- **持ち方**: 定義表 `HiddenTraitCatalog.SwingSpeed`（打者・Lv・平均50・Fork 0x2044・1Lv 刻み）。生成は N(50, 10Lv)、±20 で打ち切り
+- **持ち方**: 定義表 `HiddenTraitCatalog.SwingSpeed`（打者・Lv・平均50・Fork 0x2044・1Lv 刻み）。生成は N(50, 10Lv)（物理値。表示では平均43）、±20 で打ち切り
   （`roster: batter_swing_speed_sigma_lv`・`_clip_lv` と C#既定）。**練習で上げる能力**（2026-12-07 オーナー）＝生まれつきの差は小さめにし、
   差は主に素振りで付ける（出発点の σ 13・±26 から下げ、伸びを倍にした）。特殊能力「速球打ち」を置き換えた（設計書10 §2.1）。
 - **効く所**（`Match/Batting/SwingSpeed.cs`・`ContactModel.Resolve`）: d＝`effect.Batting(Lv) − effect.Batting(50)`。
@@ -1036,7 +1037,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
   B13@G17.Fast +9.0・B13@G17.Slow +5.0。パワーは Fast +14.7・Slow +14.7（同じ）＝速い球と遅い球の初速の差（スイングスピード +4.0・パワー 0）で見分ける。
 
 積極性（batter_aggressiveness・#2046・2026-12-07 オーナー決定・入口は打撃）:
-- **持ち方**: 定義表 `HiddenTraitCatalog.Aggressiveness`（打者・Lv・平均50・Fork 0x2046・1Lv 刻み）。生成は N(50, 20Lv)、±40 で打ち切り
+- **持ち方**: 定義表 `HiddenTraitCatalog.Aggressiveness`（打者・Lv・平均50・Fork 0x2046・1Lv 刻み）。生成は N(50, 20Lv)（物理値。表示では平均43）、±40 で打ち切り
   （`roster: batter_aggressiveness_sigma_lv`・`_clip_lv` と C#既定）。**生まれつき大きめ・伸びは小さく**（オーナー）＝ほぼ性分。
   特殊能力「初球から振る」を置き換えた（設計書10 §2.1。旧スキルは初球を0.62で必ず振る両刃で、自軍得点 −0.48 だった）。
 - **効く所**（`Match/Batting/Aggressiveness.cs`・`BatterDecision.SwingProbability`）: d＝`effect.Batting(Lv) − effect.Batting(50)`。ゾーン内・2ストライク前の球だけ。

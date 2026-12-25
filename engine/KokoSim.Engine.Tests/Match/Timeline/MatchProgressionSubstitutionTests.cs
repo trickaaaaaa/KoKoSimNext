@@ -194,13 +194,15 @@ public sealed class MatchProgressionSubstitutionTests
         var opt = AdvanceUntilDefense(prog, teamIsAway: false);
         Assert.NotNull(opt);
 
-        var third = opt!.Reserves[2];   // 先頭ではなく3人目を指名する（TryChangePitcher との違い）
+        // Reserves は TeamState の生きた一覧＝交代後に中身が変わるので、交代前に名前を控える（issue #2684）。
+        var before = opt!.Reserves.Select(p => p.Name).ToList();
+        var third = opt.Reserves[2];   // 先頭ではなく3人目を指名する（TryChangePitcher との違い）
         Assert.True(prog.ChangePitcher(teamIsAway: false, third));
 
         var after = prog.SubstitutionOptions(teamIsAway: false);
         Assert.Equal(third.Name, after.CurrentPitcher.Name);
         Assert.DoesNotContain(after.Reserves, p => p.Name == third.Name);
-        Assert.Contains(after.Reserves, p => p.Name == opt.Reserves[0].Name);   // 飛ばした投手はまだ使える
+        Assert.Contains(after.Reserves, p => p.Name == before[0]);   // 飛ばした投手はまだ使える
     }
 
     [Fact]
@@ -211,7 +213,9 @@ public sealed class MatchProgressionSubstitutionTests
         var opt = AdvanceUntilDefense(prog, teamIsAway: false);
         Assert.NotNull(opt);
 
-        Assert.Equal(opt!.Reserves.Count, opt.PitcherCandidates.Count);
+        // Reserves は生きた一覧＝交代前に名前を控える（issue #2684）。
+        var before = opt!.Reserves.Select(p => p.Name).ToList();
+        Assert.Equal(opt.Reserves.Count, opt.PitcherCandidates.Count);
         var fielder = opt.Reserves.First(p => p.Position != KokoSim.Engine.Match.Field.FieldPosition.Pitcher);
         Assert.Contains(opt.PitcherCandidates, p => p.Name == fielder.Name);
 
@@ -220,7 +224,8 @@ public sealed class MatchProgressionSubstitutionTests
         var after = prog.SubstitutionOptions(teamIsAway: false);
         Assert.Equal(fielder.Name, after.CurrentPitcher.Name);
         Assert.DoesNotContain(after.Reserves, p => p.Name == fielder.Name);   // ベンチから消費
-        Assert.Equal(opt.Reserves.Count, after.Reserves.Count);              // 控えは手つかず
+        // 1人だけ減り、ほかの控えは手つかず。
+        Assert.Equal(before.Where(n => n != fielder.Name).ToList(), after.Reserves.Select(p => p.Name).ToList());
     }
 
     [Fact]

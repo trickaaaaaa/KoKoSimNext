@@ -41,20 +41,24 @@ public sealed class VelocityCeilingTests
         Assert.True(top <= 142.0 + 1e-9, $"表示の最速 142 を超えた（{top:F2}）");
     }
 
+    /// <summary>ストレートだけの投手の毎球の球速を、本体の PitchSelection.Select で n 球ぶん引く（抽選式を写さない・issue #2605）。</summary>
     private static (double Mean, double Sd, double AtCeiling) Sample(double max, double boost, int n = 200_000)
     {
         var p = Pitcher(max) with { MaxVelocityKmh = max + boost, NativeMaxVelocityKmh = max };
-        var (ceiling, dropMean) = PitchSelection.VelocityCeiling(p, PitcherGear.Normal, P);
-        var sigma = PitchSelection.VelocityDropSigma(dropMean, P);
+        var (ceiling, _) = PitchSelection.VelocityCeiling(p, PitcherGear.Normal, P);
         var rng = new Xoshiro256Random(11);
+        var zone = new StrikeZone();
+        var batting = new BattingCoefficients();
         double sum = 0, sum2 = 0;
         var exact = 0;
         for (var i = 0; i < n; i++)
         {
-            var v = ceiling - MathUtil.Clamp(rng.NextGaussian(dropMean, sigma), 0.0, P.VelocityDropMaxKmh);
+            var plan = PitchSelection.Select(p, zone, batting, P, rng, PitcherGear.Normal);
+            Assert.Equal(PitchType.Fastball, plan.Type);
+            var v = plan.VelocityKmh;
             sum += v;
             sum2 += v * v;
-            if (v == ceiling) exact++;
+            if (v >= ceiling - 1e-9) exact++;
         }
         var mean = sum / n;
         return (mean, Math.Sqrt(sum2 / n - mean * mean), (double)exact / n);

@@ -338,6 +338,26 @@ namespace KokoSim.EditorTests
             }
         }
 
+        /// <summary>
+        /// リリースの頭出し（<see cref="DuelStageRig.OnPitchReleased(float,DuelPitchOutcome)"/>）は骨を書き直す＝
+        /// 首の補正も当て直す。抜けると、リリースのコマから次の12fpsのコマまで収録のままの首が映る（issue #2925）。
+        /// <c>Tick</c> の前に、いまの首のひねり（turn）が補正の目標（tgt）と一致していること。
+        /// </summary>
+        [Test]
+        public void PitchRelease_ReappliesNeckFix_BeforeNextTick()
+        {
+            var rig = Rig;
+            for (int i = 0; i < 30; i++) rig.Tick(1f / 60f);
+            rig.OnPitchReleased(0f, DuelPitchOutcome.CalledStrike);
+            string diag = rig.SetHeadDiagForCapture();
+            var m = System.Text.RegularExpressions.Regex.Match(diag, @"tgt=(-?[\d.]+) turn=(-?[\d.]+)");
+            Assert.That(m.Success, $"診断が読めない: {diag}");
+            float tgt = float.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            float turn = float.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(turn, tgt)), Is.LessThan(2f),
+                $"リリース直後の首が補正されていない（turn={turn:F1} tgt={tgt:F1}）: {diag}");
+        }
+
         // ---- インプレー打球の据え置き（issue #481 / #1099） ----
 
         /// <summary>
@@ -2329,6 +2349,85 @@ namespace KokoSim.EditorTests
                 Restore();
                 if (mirror != null) Object.DestroyImmediate(mirror);
             }
+        }
+
+        // ---- バントの構えで胴の補正を切る（issue #2923） ----
+
+        /// <summary>
+        /// 胴の補正の重み0で、バント系クリップの全区間（0〜1.6秒）の時刻に当てても背骨が回らないこと。
+        /// 窓がスイング用の時刻表＝Bunt_Loop の末尾で上体が約6°ひねられ、ループの頭で元へ飛んでいた。
+        /// 重みを掛けない実装へ壊すと赤になる（呼び側 DuelStageRig.FixBatterPose は 1−BuntBatFlatWeight を渡す）。
+        /// </summary>
+        [Test]
+        public void BuntStance_TorsoFixIsOff_AllClipTimes()
+        {
+            var animator = Rig.ActorAnimatorForCapture(0);
+            Assert.That(animator, Is.Not.Null, "打者が組めていない");
+            var body = animator.transform;
+            var all = body.GetComponentsInChildren<Transform>(true);
+            var savedPos = new Vector3[all.Length];
+            var savedRot = new Quaternion[all.Length];
+            for (int i = 0; i < all.Length; i++) { savedPos[i] = all[i].localPosition; savedRot[i] = all[i].localRotation; }
+            var spine = new[] { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest };
+            var cal = DuelCalibration.Default;
+            try
+            {
+                for (float t = 0f; t <= 1.6f; t += 0.05f)
+                    foreach (bool mirrored in new[] { false, true })
+                    {
+                        for (int i = 0; i < all.Length; i++) { all[i].localPosition = savedPos[i]; all[i].localRotation = savedRot[i]; }
+                        DuelBatterPose.Apply(animator, cal, t, body.TransformPoint(new Vector3(0f, 1.2f, 3f)),
+                            0f, 0f, mirrored, 0f);
+                        foreach (var b in spine)
+                        {
+                            var tr = animator.GetBoneTransform(b);
+                            if (tr == null) continue;
+                            // 頭の補正は首・頭だけを回す＝背骨は胴の補正が切れていれば動かない
+                            Assert.That(Quaternion.Angle(tr.rotation, SavedWorld(all, savedRot, tr)),
+                                Is.LessThan(0.01f), $"{b} が胴の補正で回っている（t={t:F2}・mirrored={mirrored}）");
+                        }
+                    }
+            }
+            finally
+            {
+                for (int i = 0; i < all.Length; i++) { all[i].localPosition = savedPos[i]; all[i].localRotation = savedRot[i]; }
+            }
+        }
+
+        /// <summary>
+        /// 実際の再生経路（リグを回す）で、バント構えの間に渡る胴の重みが0であること（issue #2923）。
+        /// 呼び側 FixBatterPose が torsoWeight を渡し忘れる変異を見張る。通常の構えでは1のまま。
+        /// </summary>
+        [Test]
+        public void BuntStance_RigPassesZeroTorsoWeight_NormalStanceKeepsOne()
+        {
+            var rig = Rig;
+            const float dt = 1f / 60f;
+            for (int i = 0; i < 30; i++) rig.Tick(dt);
+            Assert.That(DuelBatterPose.LastTorsoWeightForTest, Is.EqualTo(1f), "通常の構えで胴の補正が切れている");
+            rig.PrepareBatterBunt(true);
+            float maxW = 0f;
+            // 移行（1.1秒）＋ループ1周以上。移行の間は 1→0 へなめらかに下がり、構えに入ったら0
+            for (int i = 0; i < 60 * 3; i++)
+            {
+                rig.Tick(dt);
+                if (i > 60 * 2) maxW = Mathf.Max(maxW, DuelBatterPose.LastTorsoWeightForTest);
+            }
+            Assert.That(maxW, Is.EqualTo(0f).Within(1e-4f), "バント構えの間も胴の補正が掛かっている");
+        }
+
+        private static Quaternion SavedWorld(Transform[] all, Quaternion[] savedRot, Transform bone)
+        {
+            // 保存した localRotation から世界回転を組み直す（親の回転も保存値で）
+            var q = Quaternion.identity;
+            var chain = new System.Collections.Generic.List<Transform>();
+            for (var t = bone; t != null; t = t.parent) chain.Add(t);
+            for (int k = chain.Count - 1; k >= 0; k--)
+            {
+                int idx = System.Array.IndexOf(all, chain[k]);
+                q *= idx >= 0 ? savedRot[idx] : chain[k].localRotation;
+            }
+            return q;
         }
     }
 }

@@ -74,6 +74,30 @@ captures:
     view: rig
     speed: 4
     duel_seconds: 16
+  # ── 振りかぶりから描く球は、リリース前は采配カードを受け付けない（issue #2927）。窓では押せる→振りかぶり中は押せない→リリースで戻る ──
+  - id: accept-windup-first-2927
+    name: "初球：振りかぶり中は采配カードが押せず、リリースで戻る（issue #2927）"
+    scenario: bunt-likely-lab
+    manager: away
+    view: panel
+    attempts: 1
+    window_calls: [expect(TacticsAcceptingInputForCapture=True), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(WindupAwaitsReleaseForCapture=False), expect(TacticsAcceptingInputForCapture=True), shot]
+  - id: accept-windup-bunt-2927
+    name: "振りかぶり前に押したバントは初球に効き、構えが解けない（issue #2927）"
+    scenario: bunt-likely-lab
+    manager: away
+    view: panel
+    attempts: 1
+    window_calls: [SelectPitchBattingForCapture(Bunt), expect(PendingTacticsForCapture=Bunt), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), expect(BatterBuntingForCapture=True), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(BatterBuntingForCapture=True), expect(TacticsAcceptingInputForCapture=True), shot]
+  - id: accept-windup-relief-2927
+    name: "打席の途中で継投した直後の球：振りかぶり中は押せず、リリースで戻る（issue #2927）"
+    scenario: bunt-likely-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_pitch: 2
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(1), ApplySubstitutionForCapture, CloseSubstitutionForCapture, FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(TacticsAcceptingInputForCapture=True), shot]
+
   # ── 電光掲示板の風（issue #1810）。強い風（3.5m/s 以上）のときだけ矢印＋m/s が出て、弱い・無風の日は何も出ない ──
   # デモ試合には天気（＝風）が無いので、overrides で風速・向きを与えて掲示板（イニング間のスコア画面）を撮る。
   - id: board-wind-strong-1810
@@ -144,6 +168,15 @@ captures:
     video: {from: result-0.6, to: end, fps: 30}
     probes: [RunnerDiag]
     attempts: 6
+  # バント構えの上体（胴の補正を切る・issue #2923）。chest の位置が構えのループで揺れない（右打者。左打者は DuelStageGuardTests の mirrored で見る）
+  - id: bunt-stance-torso-2923-right
+    name: "バント構えで上体がひねられて飛ばない・右打者（issue #2923）"
+    scenario: steal-sign-lab
+    manager: away
+    view: rig
+    sign: Bunt
+    duel_seconds: 6
+    probes: [BatterBodyDiag, BatterClipDiag]
   - id: bunt-throw-1089
     name: "バント処理の送球が低く速い（issue #1089）"
     scenario: steal-sign-lab
@@ -607,6 +640,13 @@ captures:
     manager: home
     view: panel
     window_calls: [FreezeLiveForCapture(false), wait_until(PlaybackForCapture), ClickToPauseForCapture, expect(PauseMenuOpenForCapture=False), expect(PauseQueuedForCapture=True), shot, wait_until(PauseMenuOpenForCapture), expect(PlaybackForCapture=False), expect(PauseQueuedForCapture=False), shot]
+  - id: pause-terminal-pitch-2926
+    name: "打席を終わらせる球を描いている間（初球の振りかぶり〜）に押したタイムは、次の窓まで待つ（issue #2926）"
+    scenario: fresh-start
+    force: Single
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), wait_until(PlateAppearanceOverForCapture), ClickToPauseForCapture, expect(PauseMenuOpenForCapture=False), expect(PauseQueuedForCapture=True), shot, wait_until(PauseMenuOpenForCapture), expect(PauseQueuedForCapture=False), shot]
   - id: pause-fast-2470
     name: "打球の再生中に高速へ入った後のタイムは、すぐ開く（issue #2470）"
     scenario: fresh-start
@@ -3171,3 +3211,34 @@ captures:
     duel_seconds: 6
     video: {from: start, to: end, fps: 60}
     probes: [PreLoadDiag, BatterFootDiag]
+
+  # ── 投手の首の補正をリリースの頭出しで当て直す（issue #2925）。probes の SetHeadDiag で毎コマ turn と tgt を比べる（リリースのコマで離れないこと） ──
+  - id: pitch-release-neck-right-2925
+    name: "リリースの首: 右投手（issue #2925）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [SetHeadDiag]
+  - id: pitch-release-neck-left-2925
+    name: "リリースの首: 左投手（issue #2925）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [SetHeadDiag]
+    overrides: {MatchLiveController.PitcherLeftForceForCapture: true}
+  - id: pitch-release-neck-sidearm-2925
+    name: "リリースの首: 横手（issue #2925）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [SetHeadDiag]
+    overrides: {DuelPitcherArmSlot.Enabled: true}

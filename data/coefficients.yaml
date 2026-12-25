@@ -26,7 +26,7 @@ mound:
 
 # --- 投球（表示層→物理層, 設計書02 §1.2） ---
 pitching:
-  # コントロール → 投球散布σ[cm]: σ = intercept − C×slope（例: C50→19cm, C100→8cm）
+  # コントロール → 投球散布σ[cm]: σ = intercept − C×slope（例: C50→19cm。制球50超は追加で縮み、C100は下限 min_sigma_cm の2cm）
   control_to_sigma:
     intercept_cm: 30.0
     slope_cm_per_point: 0.22
@@ -291,8 +291,8 @@ batting:
   # 球種の慣れ（設計書02 §2.3b 案A・issue #836）: 対戦回数の慣れ（上）とは別軸。配球で同じ球種が連投されると、
   # その球種だけ「見慣れ度」が指数移動平均（λ=decay）で溜まり、空振りにくく・打球の質も上がる。持ち球が
   # 少ない／偏った投手ほど同じ球種が連投されやすく、新しい特徴量なしで自然に強く効く。基準値(baseline)は
-  # 「ストレート＋変化球2つ・均等配球」の定常値（見慣れ度の使用率加重平均≈2.7）に置き、平均的な持ち球構成の
-  # 投手では効きが0＝得点環境の平均を動かさない。球種ランクが高い球ほど割引（慣れを万能にしない）。
+  # 「ストレート＋変化球2つ・均等配球」の定常値（≈2.7）ではなく、実際の生成ロスターで効きが中立（平均的な投手で0）になるよう測った 0.7（PR #888）に置き、
+  # 得点環境の平均を動かさない。球種ランクが高い球ほど割引（慣れを万能にしない）。
   pitch_familiarity_decay: 0.85
   pitch_familiarity_baseline_level: 0.7
   pitch_familiarity_rank_discount_per_point: 0.01
@@ -580,7 +580,7 @@ fielding:
   # 捕球エラー確定後も「弾いたら即失策」にしない。こぼれ幅→拾い直しのロス（recovery_reaction_seconds共有+
   # こぼれ幅÷脚力）を守備所要時間へ加算してもう一度同じ判定基準で再評価する（間に合えばアウトに戻る）。
   # こぼれた球は捕球点のすぐそば＝バックアップ野手の概念は無く、回収役は常に処理野手自身。
-  catch_fumble_scatter_sigma_m: 2.5   # こぼれ幅の標準偏差[m]（半正規分布）。送球逸れ(6.0)より小さい
+  catch_fumble_scatter_sigma_m: 2.5   # こぼれ幅の標準偏差[m]（半正規分布）。送球逸れ(3.0・#1260)より小さい
   catch_fumble_pickup_seconds: 0.30  # 弾いて転がった球を拾い上げる間[s]（issue #1685）。拾い直しのロス＝recovery_reaction_seconds＋こぼれ幅÷脚力＋これ。お手玉の失策はここで起きる
   catch_error_fielding_slope: 0.05  # 内野ゴロの捕球ミス（お手玉・トンネル）確率に掛ける守備（手さばき）倍率の傾き（issue #1685）。倍率=max(min,1−(効き後の守備−50)×これ)。守備50で×1.0。もたつきの守備伸縮とお手玉のしきい値が作っていた守備差を引き継ぐ（0.05＝守備20→80の相手得点差を main と同水準に）
   catch_error_fielding_factor_min: 0.25  # 同倍率の下限
@@ -795,9 +795,9 @@ baserunning:
   # バント内野安打の時間軸判定（設計書02 §4.1b, Step4-②）: 打者走者→一塁 対 バント処理→送球
   bunt_base_distance_m: 27.4
   # 打者走者の反応・左打者の一歩目は fielding.runner_reaction_seconds / left_batter_first_step_bonus_seconds の1本（issue #2198）
-  sacrifice_bunt_square_delay_seconds: 0.35  # 犠打は早く構えて走り出しが遅い
+  sacrifice_bunt_square_delay_seconds: 0.15  # 犠打は早く構えて走り出しが遅い（#2565 で処理の段差を直したのに合わせ 0.35→0.15）
   safety_bunt_square_delay_seconds: 0.12     # セーフティは走りながら転がす
-  bunt_infield_hit_time_scale: 0.20          # margin→確率のlogistic幅（defenseTimeは物理レースの処理点から引く, issue #1092）
+  bunt_infield_hit_time_scale: 0.30          # #2565 で 0.20→0.30。margin→確率のlogistic幅（defenseTimeは物理レースの処理点から引く, issue #1092）
   # バント: ボール球見送り（issue bunt-no-take-on-ball-pitches）。スクイズは対象外（一球でコミット）
   bunt_take_base: 0.20
   bunt_take_distance_slope: 1.2
@@ -1384,7 +1384,7 @@ tactics:
   squeeze_min_bunt: 55
   # issue steal-thresholds-unreachable（2026-08-27）: 旧0.72は実ロスター実測の到達可能上限（p99=60.7%・
   # max=65.8%）を超えていて原理的に一度も通らない死にコードだった。当時の引き直し先 0.50 は概ねp70相当（詳細は
-  # TacticsCoefficients.StealMinSuccess のコメント参照）。現行値は下の 0.52（#838 で 0.65 → #1275 で 0.52）。
+  # TacticsCoefficients.StealMinSuccess のコメント参照）。現行値は下の 0.65（#838 で 0.65 → #1275 で 0.52 → #2169 で 0.65）。
   steal_min_success: 0.65          # issue #2169: 0.52→0.65（見込みを判定と揃えたら 0.52 では弱肩の捕手のほうが失点が少ない逆向きが出た・捕手の立ち上がり 0.32 秒とセット・2026-12-08 オーナー判断）。読まれる確率込みの成功見込みがこの値以上で仕掛ける（0アウトの閾値）。#838 で 0.65 に上げたら企図が1チーム0.25回/試合まで減ったので、目標（1チームあたり1.0〜2.0回/試合）へ #1275 で 0.52（≈1.45回・成功率≈64%）へ再校正。
   steal_prob: 0.45
   # issue #838: 損益分岐のアウト数別オフセット（セイバーメトリクス近似）と、閾値直上の崖をなだらかにする傾き。
@@ -1503,7 +1503,8 @@ tactics:
   put_in_play_contact_boost: 0.14  # 当てに行け
   put_in_play_power_penalty: 0.18
   squeeze_read_base: 0.08          # ウエスト（バッテリー察知）
-  squeeze_read_per_lead: 0.002
+  squeeze_read_per_lead: 0.002   # 捕手リード（効き後）1あたり。issue #2615 で守備から変更
+  squeeze_read_pitcher_sense_slope: 0.0005   # 投手センス（効き後）1あたり
   squeeze_read_obvious_bonus: 0.05
   squeeze_read_max: 0.60  # ウエストを読まれる確率の上限
   # 陣形→初期守備位置（効果は幾何＝物理から出る, §2.1）
@@ -1774,8 +1775,6 @@ growth:
   slump_condition_drop: 0.15         # スランプ発生時の調子押し下げ（イベント→ConditionValue, issue #46）
   # スランプの立て直し（設計書03 §5.5・issue #1481）。自然回復は週1。下の手当てで余分に減る
   slump_coaching_recovery_weeks: 1   # 個別指導に指名している週の追加回復
-  slump_rest_share_min: 0.2          # 休養とみなす下限＝練習時間に占める休養枠の割合
-  slump_rest_recovery_weeks: 1       # 休養枠がそれ以上の週の追加回復
   slump_match_recovery_weeks: 1      # 起用法: スランプ中の選手が試合で好打・好投したときの回復（1試合1回）
   plateau_cap_proximity: 3.0
   plateau_weekly_prob: 0.004
@@ -2043,7 +2042,7 @@ training:
   hidden_swing_speed_exp_factor: 2.0
   hidden_swing_speed_max_lv: 90.0
   # 積極性（打者の隠し能力・issue #2046・2026-12-07 オーナー決定）: 打席に立った実戦の出場1回ぶん（シート打撃は換算した量）に注ぐ exp
-  # （成長段階係数を掛ける）。伸びは小さく＝ほぼ性分（3年のレギュラーで +5 程度）。上限は生成の打ち切りの上側（50＋40）。
+  # （成長段階係数を掛ける）。伸びは小さく＝ほぼ性分（3年のレギュラーで +5 程度）。上限は生成の打ち切りの上側（物理50＋40＝表示83）より少し上の90。
   hidden_aggressiveness_exp_per_appearance: 40.0
   hidden_aggressiveness_max_lv: 90.0
   # 緩急への強さ（打者の隠し能力・issue #2047・2026-12-07 オーナー決定）: 積極性と同じ形で実戦の出場（とシート打撃）で少し伸びる。
@@ -2053,7 +2052,7 @@ training:
   hidden_curveball_adjustment_exp_per_appearance: 40.0
   hidden_curveball_adjustment_max_lv: 90.0
   # 緩急の幅（投手の隠し能力・issue #2063・2026-12-07 オーナー決定）: 変化球練習でカーブかチェンジアップを鍛える球種に選んだ週だけ、
-  # 主効果の exp×exp_factor を注ぐ（副効果は小さめ・キレとは別の係数）。上限は表示76（生成の打ち切りの上側＝平均46＋26 より少し上）。
+  # 主効果の exp×exp_factor を注ぐ（副効果は小さめ・キレとは別の係数）。上限は表示76（生成の打ち切りの上側＝表示69 より少し上）。
   hidden_speed_spread_exp_factor: 0.25
   hidden_speed_spread_max_lv: 76.0
   # 才能上限に届いた後の exp: 同じ分野で上限に届いていない能力のうち Lv の一番高いもの（次の長所）へこの割合を回す（0＝捨てる）。
@@ -2066,8 +2065,8 @@ training:
   group_defense_other_aptitude_weight: 0.5
   # 能力別 trainability（伸ばしやすさ, Issue #114）: 能力の素質の形（内在特性）。exp加算時に乗算する。
   # GrowthMultiplier（分野別の伸びしろ・個体差）や環境倍率（監督指導力・施設 #115）とは直交する。
-  # 既定は全1.0で従来と1ビットも変わらない。未指定の能力は1.0。
-  # 方針（会話 2026-07-22）: 足=素質固定でフラット／技術系=相対的に伸びやすい／球速=1.0固定（環境が担う）／弾道=触らない。
+  # 未指定の能力は1.0（下に書いた能力だけ変えてある）。
+  # 方針（会話 2026-07-22）: 足=素質固定でフラット／技術系=相対的に伸びやすい／球速=1.0固定（環境が担う）／弾道=0.5（#1166）。
   # 値はたたき台（要統計回帰校正・出力レポートは out/overnight/issue-114/）。
   trainability:
     speed: 0.4            # 足＝素質固定。ほぼ伸びない（足の速い子／遅い子の手触り）
@@ -2153,7 +2152,7 @@ training:
   pitcher_sense_growth_max: 1.0        # 上乗せしない（2.0→1.2→1.0。2.0 だと豪腕＋名将＋施設フルの3年で +31.9km/h・1.2 でも +29.6km/h で帯 ≤28 の外）
   # シート打撃（issue #2067・2026-12-05 オーナー決定）で得る実戦経験の重み＝「練習試合の出場の3割」。
   # 基準の週の時間をまるごとシート打撃に充てた週＝練習試合1試合の出場×0.3（時間に比例）。経験の入る先の
-  # 緩急への強さ(#2047)・変化球対応(#2048)・積極性(#2046) はまだ無く、今は何も伸ばさない（入口だけ配線済み）。
+  # 積極性(#2046)・緩急への強さ(#2047)・変化球対応(#2048) が伸びる（HiddenTraitCatalog の Experience）。
   scrimmage_batting_practice_weight: 0.3
 
 # --- 始めるときの強さ（体験版だけ選べる・issue #2288／#2298／#2365） ---
@@ -2429,7 +2428,7 @@ mercy_rule:
   late_diff: 7
 
 # --- センバツ（選抜）の地区別一般選考枠（設計書05 §4）---
-# 地区別の固定枠29＋関東・東京の比較枠1＝一般選考29＋神宮枠1（神宮優勝地区へ+1。コード側）＋21世紀枠2＝32校規模。
+# 地区別の固定枠28＋関東・東京の比較枠1＝一般選考29＋神宮枠1（神宮優勝地区へ+1。コード側）＋21世紀枠2＝32校規模。
 # 基準は2024年（第96回）以降の実数そのまま＝一般選考29（北海道1・東北3・関東東京6・北信越2・東海3・近畿6・中国2・四国2・九州4）
 # ＋神宮1＋21世紀2＝32（issue #1866・オーナー決定2026-12-01。旧実装は21世紀枠を採らず中国3・九州5へ上乗せしていた）。
 # 関東・東京は固定枠（関東4・東京1）＋比較枠1＝計6（現実の「関東・東京6」に対応・issue #1852）。
@@ -2664,7 +2663,7 @@ facilities:
 # スカウト網 Lv1（100万/年・質への効果0）は career.scout_cost と同額。新規ゲームは全部未契約から始まる。
 #
 # 年額の決め方（2026-11-23 オーナー決定・issue #1299 案B＝旧額の約3倍）: 収入は 予算80+0.8×信頼度＋設備投資50
-# ＋後援会10×名声＋大会報奨（1勝10万・甲子園/センバツの勝ち30万）＋イベント（期待値 年+140）。合宿45万を引いた
+# ＋後援会10×名声＋大会報奨（1勝10万・甲子園/センバツの勝ち30万）＋イベント（期待値 年+140）。合宿費（決まって入る収入の約23%・下限45万・#2294）を引いた
 # 「自由に使える額」は 新任約300／弱小約380／中堅約620／強豪約940／名門約1,600（out/economy-proposal-1299.md 実測）。
 # 全部を最上段にすると 420+60+160×3＝960万/年＝強豪の定常でも全部は取れず（甲子園に出た年だけ届く）、
 # 目安は 新任=Lv1かコーチ1人／弱小=Lv1＋コーチ1人／中堅=Lv3＋コーチ1人 か Lv2＋コーチ2人／名門=全部。
@@ -2900,7 +2899,7 @@ roster:
   # gap（mean/sd）に乗じる。既定1.0で従来一致。cap_gap_mean 26×0.4≈10（＝天井も近い）。逸材は免除。
   speed_cap_gap_factor: 0.4
   # 逸材（隠しフラグ, Issue #114 / Q20）の出現率。素質固定能力の cap 圧縮・trainability 減衰を免除
-  # ＝規格外の俊足が稀に出る。既定0.0（逸材なし＝従来一致）。値はたたき台（要実測校正）。
+  # ＝規格外の俊足が稀に出る。既定は0.02（#402）。値はたたき台（要実測校正）。
   prodigy_prob: 0.02
   # 変化球レパートリー（設計書02 §2.2）: 投手適性の連続量(RoleWeight)で本数が決まる 🟡
   pitcher_second_pitch_prob: 0.75
@@ -3054,7 +3053,7 @@ roster:
   pitcher_spin_efficiency_sigma_pct: 3.0
   pitcher_spin_efficiency_clip_pct: 6.0
   # 制球の形（投手・issue #2057・2026-12-06 オーナー承認）: 縦÷横の散らばりの比 r。対数正規で中心1.0・1σで×1.25（ln r ~ N(0, ln1.25)）、
-  # 0.67〜1.5（ln で ±ln1.5）で打ち切り。生まれつき（伸びない）・見えない能力。効きは ControlScatter.Sample の1か所（pitching: control_to_sigma: shape_walk_exponent）。
+  # 0.67〜1.5（ln で ±ln1.5）で打ち切り。生まれつき（伸びない）・見えない能力。効きは ControlScatter.Sample の1か所（pitching: control_to_sigma: shape_wide_exponent／shape_tall_exponent）。
   pitcher_control_shape_sigma_ratio: 1.25
   pitcher_control_shape_clip_ratio: 1.5
   # 球種ごとの制球（投手・issue #2058・2026-12-07 オーナー決定）: 変化球8種それぞれが持つ、制球への差分[表示Lv]（ストレートは基準0＝持たない）。
@@ -3062,12 +3061,12 @@ roster:
   # 変化球練習で鍛える球種に選ぶと副効果で伸びる（training: hidden_pitch_control_*）。
   pitcher_pitch_control_sigma_lv: 8.0
   pitcher_pitch_control_clip_lv: 16.0
-  # スイングスピード（打者・issue #2044・2026-12-07 オーナー決定）: 表示Lv（平均50）。練習で上げる能力（オーナー）なので
+  # スイングスピード（打者・issue #2044・2026-12-07 オーナー決定）: 表示Lv（平均43＝物理50）。練習で上げる能力（オーナー）なので
   # 生まれつきの差は小さめ（σ 10・±20）にし、差は主に素振りで付く（training: hidden_swing_speed_*）。
   # 効きは batting: swing_speed_*（打球初速と速い球の打球の質）。
   batter_swing_speed_sigma_lv: 10.0
   batter_swing_speed_clip_lv: 20.0
-  # 積極性（打者・issue #2046・2026-12-07 オーナー決定）: 表示Lv（平均50）。生まれつき大きめ（σ 20・±40）＝ほぼ性分。
+  # 積極性（打者・issue #2046・2026-12-07 オーナー決定）: 表示Lv（平均43＝物理50）。生まれつき大きめ（σ 20・±40）＝ほぼ性分。
   # 実戦の出場とシート打撃で少しだけ伸びる（training: hidden_aggressiveness_*）。効きは batting: aggressiveness_*。
   batter_aggressiveness_sigma_lv: 20.0
   batter_aggressiveness_clip_lv: 40.0

@@ -127,7 +127,7 @@ public static class DevelopmentModel
                     ApplyExp(p, subAbility, delta, c, overflow: true);
             }
             // シート打撃（issue #2067）: 実戦形式の練習＝練習試合の出場の3割の実戦経験（MatchGrowthModel と同じ入口）。
-            // 実戦経験は施設・指導・道具の倍率を通さない（試合の出場と同じ物差しにする）。入る先は積極性・緩急への強さ・変化球対応（HiddenTraitCatalog の Experience）。
+            // 実戦経験は施設・指導・道具の倍率を通さない（試合の出場と同じ物差しにする）。入る先は積極性・緩急への強さ・変化球対応（HiddenTraitCatalog の Experience・実際に伸びる）。
             if (menu == TrainingMenu.ScrimmageBatting)
                 MatchGrowthModel.ApplyBattingExperience(p,
                     MatchGrowthModel.ScrimmageBattingAppearances(minutes, referenceWeekMinutes, c),

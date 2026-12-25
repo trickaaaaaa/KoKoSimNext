@@ -547,11 +547,14 @@ namespace KokoSim.Unity.Match
         /// </summary>
         /// <para>高速試合モードには待つ相手（再生）が無い。<see cref="_stage"/> は高速に入る前の値のまま残るので、
         /// 高速中は再生中とみなさない（みなすと高速の間ずっとタイムが開かない）。</para>
-        private bool PauseMustWait => ShouldDeferPause(EngineAheadOfScreen, _stage == LiveStage.Play, _fastMode);
+        private bool PauseMustWait => ShouldDeferPause(EngineAheadOfScreen, _stage == LiveStage.Play, _fastMode,
+            _stage == LiveStage.Pitch && _paConfirmed);
 
         /// <summary>タイムを待たせるか（純関数・EditMode テスト用）。</summary>
-        internal static bool ShouldDeferPause(bool engineAhead, bool playbackInProgress, bool fastMode)
-            => engineAhead || (playbackInProgress && !fastMode);
+        /// <para>打席を終わらせる球を投球ステージで描いている間（<paramref name="terminalPitchDrawing"/>・issue #2926）も待たせる。
+        /// 初球は振りかぶりの前に解決済み（<see cref="_paConfirmed"/>）で <see cref="EngineAheadOfScreen"/> が立たない。</para>
+        internal static bool ShouldDeferPause(bool engineAhead, bool playbackInProgress, bool fastMode, bool terminalPitchDrawing = false)
+            => engineAhead || ((playbackInProgress || terminalPitchDrawing) && !fastMode);
         [SerializeField] private float runnerGoHoldSeconds = 1.6f;
         // 出現/消失の演出（issue #479）。USS の transition は display の切替をまたいで走らないので、
         // 「表示にしてから次フレームで is-enter を外す」で出現を、「is-enter を戻してから畳む」で消失を出す。
@@ -850,7 +853,8 @@ namespace KokoSim.Unity.Match
             ApplyDuelViewState();
             // 強制交代（球数制限）は次の半回の守備への継投＝エンジンの局面で開く（画面はまだ前の半回を映している）。
             _subPanel.SetMatch(_prog, _managerIsAway, () => _forcedSubPause ? (bool?)null : ShownOffenseIsTop);
-            _scoutPanel.SetMatch(_prog, _managerIsAway, _awayDisp, _homeDisp, _awaySchoolId, _homeSchoolId);
+            _scoutPanel.SetMatch(_prog, _managerIsAway, _awayDisp, _homeDisp, _awaySchoolId, _homeSchoolId,
+                () => _forcedSubPause ? (bool?)null : ShownOffenseIsTop);
             // 指示パネルの初期フェーズ（1打席目の攻守）。以降は采配窓ごとに OpenWindow が追従させる。
             if (_prog != null) _signPad?.SetPhase(_prog.IsTeamOnOffense(_managerIsAway, ShownOffenseIsTop));
             // 試合開始前の掲示板（校名と空の升目）を先に掲げる。掲げないと最初の打席が確定するまで枠が出ない。
@@ -1536,12 +1540,19 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// 采配カードの受付ゲート（issue #493）。実際にエンジンへ指示が反映される締切（<see cref="ThrowFromWindow"/>
         /// が読む瞬間）は変えない——対決ビューで<b>次の1球の投手モーションが始まった</b>ら、見た目にも
-        /// 押せなくする。俯瞰（デバッグ2D）は振りかぶりが無いので対象外＝常時受付のまま（球間そのものが窓）。
+        /// 押せなくする。初球・守備ビュー帰り・継投後のように<b>振りかぶりから描く球</b>（<c>_pitchFirstPending</c>）は、
+        /// 指示の押し込みと1球の解決が振りかぶりを描く前に終わっているので、リリースまで締め切る（issue #2927。リリースで開き直す）。
+        /// 俯瞰（デバッグ2D）は振りかぶりが無いので対象外＝常時受付のまま（球間そのものが窓）。
         /// 采配窓（打席の頭の間・打席途中の球間）は常に開け直す＝投球フェーズを抜けた瞬間に自動で戻る。
         /// </summary>
+        internal static bool IsTacticsAccepting(bool inPitchPhase, bool duelPacingActive,
+            bool hasCutToNextWindup, bool pitchFirstPending)
+            => !(inPitchPhase && duelPacingActive && (hasCutToNextWindup || pitchFirstPending));
+
         private void UpdateTacticsAcceptance()
         {
-            var accepting = !(_inPitchPhase && DuelPacingActive && (_duelRig?.HasCutToNextWindup ?? false));
+            var accepting = IsTacticsAccepting(_inPitchPhase, DuelPacingActive,
+                _duelRig?.HasCutToNextWindup ?? false, _pitchFirstPending);
             _signPad?.SetAcceptingInput(accepting);
         }
 
@@ -6348,6 +6359,8 @@ namespace KokoSim.Unity.Match
         public bool PlaybackForCapture => _stage == LiveStage.Play;
         /// <summary>検証用: 投げた球を描いていて、まだ判定を出していないか。</summary>
         public bool PitchInFlightForCapture => _inPitchPhase && !_pitchCallDone && _pitchClock >= 0f && !EngineAheadOfScreen;
+        /// <summary>検証用（issue #2927）: 振りかぶりから描いている球が、リリース待ちか。</summary>
+        public bool WindupAwaitsReleaseForCapture => _pitchFirstPending;
         /// <summary>検証用: 判定を出し終え、次の振りかぶりに入る前の球間か（打席は続いている）。</summary>
         public bool PitchGapForCapture => InTacticsAcceptWindow() && !EngineAheadOfScreen && _atBatNext is { PitchNumberInPa: > 1 };
         /// <summary>検証用: 3ボールになった球を盤面へ映し終え、走者が居るまま次の球を待っているか。</summary>

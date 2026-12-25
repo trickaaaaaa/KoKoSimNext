@@ -7,7 +7,7 @@ using Xunit;
 
 namespace KokoSim.Engine.Tests.Season;
 
-/// <summary>スランプの立て直し（設計書03 §5.5・issue #1481）: 起用法・休養・個別指導で早く抜ける。</summary>
+/// <summary>スランプの立て直し（設計書03 §5.5・issue #1481）: 起用法・個別指導で早く抜ける（休養は数えない・#2937）。</summary>
 public sealed class SlumpRecoveryTests
 {
     private static GrowthEventCoefficients Quiet() => new()
@@ -24,9 +24,9 @@ public sealed class SlumpRecoveryTests
         return p;
     }
 
-    private static int Week(DevelopingPlayer p, double rest = 0.0)
+    private static int Week(DevelopingPlayer p)
     {
-        GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(1), Quiet(), null, _ => rest);
+        GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(1), Quiet());
         return p.SlumpWeeks;
     }
 
@@ -43,33 +43,13 @@ public sealed class SlumpRecoveryTests
     }
 
     [Fact]
-    public void RestWeek_ShortensTheSlumpFaster_OnlyAtOrAboveTheShareThreshold()
+    public void Coaching_NeverGoesBelowZero()
     {
-        var c = Quiet();
-        Assert.Equal(3, Week(Slumping(5), rest: c.SlumpRestShareMin));
-        Assert.Equal(4, Week(Slumping(5), rest: c.SlumpRestShareMin - 0.01));
-    }
-
-    [Fact]
-    public void CoachingAndRest_Stack_AndNeverGoBelowZero()
-    {
-        var p = Slumping(5);
+        var p = Slumping(3);
         p.IndividualCoaching = true;
-        Assert.Equal(2, Week(p, rest: 0.5));
-        Assert.Equal(0, Week(p, rest: 0.5));
-        Assert.Equal(0, Week(p, rest: 0.5));
-    }
-
-    [Fact]
-    public void RestShare_IsRestMinutesOverBudget()
-    {
-        var plan = new TrainingPlan
-        {
-            Preset = TrainingPreset.Custom,
-            Allocations = new[] { new MenuAllocation(TrainingMenu.Batting, 200), new MenuAllocation(TrainingMenu.Rest, 100) },
-        };
-        Assert.Equal(100 / 300.0, TrainingPresets.RestShare(plan, 300), 6);
-        Assert.Equal(0.0, TrainingPresets.RestShare(TrainingPlan.Default, 300));
+        Assert.Equal(1, Week(p));
+        Assert.Equal(0, Week(p));
+        Assert.Equal(0, Week(p));
     }
 
     private static GameResult Game(BattingLine[] batting, PitchingLine[] pitching) => new()

@@ -18,7 +18,6 @@ public static partial class TimelineBuilder
 {
     /// <summary>投球の所要時間[s]（演出用の固定値。実測球速の反映は詳細モードで）。</summary>
     private const double PitchDuration = 0.45;
-    /// <summary>投球開始→接触までのリード[s]。</summary>
     /// <summary>接触（打球発生）のタイムライン時刻[s]。走者・野手のレッグはこれを起点に「接触からの秒」を足す。</summary>
     public const double ContactAt = 0.85;
 
@@ -124,10 +123,6 @@ public static partial class TimelineBuilder
     }
 
     /// <summary>
-    /// 塁 <paramref name="fromBase"/> から次塁へ <paramref name="leadM"/> [m] 出たリード位置。
-    /// 走者の時計（<see cref="RunnerClock.SegmentSeconds"/>）が距離から引いているのと同じ量を絵にも乗せる。
-    /// </summary>
-    /// <summary>
     /// 処理野手が実際に体を運ぶ地点（表示専用）。走れる距離 <paramref name="runnableM"/> で届かないぶんは
     /// 守備範囲 <paramref name="reachM"/>（飛びつき・伸ばした腕）が埋める、として手前で止める。
     ///
@@ -161,6 +156,10 @@ public static partial class TimelineBuilder
             c.InfielderFieldingRadiusFloorM, c.InfielderFieldingRadiusCapM);
     }
 
+    /// <summary>
+    /// 塁 <paramref name="fromBase"/> から次塁へ <paramref name="leadM"/> [m] 出たリード位置。
+    /// 走者の時計（<see cref="RunnerClock.SegmentSeconds"/>）が距離から引いているのと同じ量を絵にも乗せる。
+    /// </summary>
     private static TimelinePoint LeadPoint(FieldGeometry field, int fromBase, double leadM)
     {
         if (leadM <= 0) return BasePoint(field, BaseName(fromBase));
@@ -942,6 +941,15 @@ public static partial class TimelineBuilder
         };
     }
 
+    /// <summary><see cref="BuildBunt"/> の <c>fielding</c> 省略時の既定値（テスト便宜。issue #1092）。
+    /// 投手がマウンドとホームの中間あたりで平均的な肩・守備で処理したとみなす代表値＝新しい判定式は発明しない
+    /// （BuntResolver.RollFielding を呼ばない固定点なので、本番経路では必ず実レースの値を渡すこと）。</summary>
+    private static BuntResolver.BuntFielding DefaultFielding(BaserunningCoefficients c)
+        => new(
+            FieldPosition.Pitcher,
+            new HomePlaySituation(new Core.Vector3D(0, 0, 6.0), 0.9, Players.FielderAttributes.LeagueAverage.ThrowSpeedMps),
+            LaunchSpeedMps: 0.0, LaunchBearingDeg: 0.0);
+
     /// <summary>バント・スクイズのタイムライン（design-14・issue #490）。乱数不使用——判定
     /// （<see cref="BuntResolver"/>/<see cref="SqueezeResolver"/>）は呼び出し元で既に確定済みの結果
     /// <paramref name="result"/> を渡すだけで、ここでは新たな抽選をしない。
@@ -971,15 +979,6 @@ public static partial class TimelineBuilder
     /// <see cref="BuntResult.FieldersChoice"/>/<see cref="BuntResult.InfieldHit"/>＝走者が先に生還（打者は一塁で生きる）。
     /// 走者の出足は判定と同じ <see cref="BaserunningCoefficients.SqueezeThirdRunnerStartDelaySeconds"/>。
     /// </param>
-    /// <summary><see cref="BuildBunt"/> の <c>fielding</c> 省略時の既定値（テスト便宜。issue #1092）。
-    /// 投手がマウンドとホームの中間あたりで平均的な肩・守備で処理したとみなす代表値＝新しい判定式は発明しない
-    /// （BuntResolver.RollFielding を呼ばない固定点なので、本番経路では必ず実レースの値を渡すこと）。</summary>
-    private static BuntResolver.BuntFielding DefaultFielding(BaserunningCoefficients c)
-        => new(
-            FieldPosition.Pitcher,
-            new HomePlaySituation(new Core.Vector3D(0, 0, 6.0), 0.9, Players.FielderAttributes.LeagueAverage.ThrowSpeedMps),
-            LaunchSpeedMps: 0.0, LaunchBearingDeg: 0.0);
-
     public static PlayTimeline BuildBunt(
         Player batter, IReadOnlyList<Fielder> fielders, BuntResult result,
         Player? preFirst, Player? preSecond, Player? preThird,
@@ -1180,7 +1179,7 @@ public static partial class TimelineBuilder
             if (forceFailed)
             {
                 resolvedAt = Math.Max(resolvedAt, r1Arrive);
-                resultText = "内野安打";
+                resultText = isSqueeze ? "内野安打" : "野選";
                 captions.Add(new TimelineCaption(resolvedAt, "セーフ！ 二塁封殺ならず"));
             }
             else
@@ -1254,7 +1253,7 @@ public static partial class TimelineBuilder
             if (forceFailed)
             {
                 resolvedAt = Math.Max(resolvedAt, r2Arrive);
-                resultText = "内野安打";
+                resultText = isSqueeze ? "内野安打" : "野選";
                 captions.Add(new TimelineCaption(resolvedAt, "セーフ！ 三塁封殺ならず"));
             }
             else
@@ -1377,7 +1376,7 @@ public static partial class TimelineBuilder
             else if (forceFailed)
             {
                 resolvedAt = Math.Max(throwArrive, r3Arrive);
-                resultText = "内野安打";
+                resultText = isSqueeze ? "内野安打" : "野選";
                 captions.Add(new TimelineCaption(resolvedAt, "セーフ！ 本塁封殺ならず"));
             }
             else
@@ -2184,15 +2183,6 @@ public static partial class TimelineBuilder
     }
 
     /// <summary>
-    /// 同一走者（<b>参照同値</b>）の連続 move（前の <c>ToBase</c> == 次の <c>FromBase</c>・前がアウトでない）を
-    /// 1本に連結する（issue error-extra-advance-phantom-runner）。失策の連鎖
-    /// （<c>BaserunningModel.ApplyErrorExtraAdvance</c>）は「もう1つ進む」ぶんを別 move として積むので、
-    /// そのまま描くと 2本目が「打席前から次塁に居た走者」になり幻の走者が立つ。判定・記録は move 列のまま
-    /// （得点は <c>ToBase&gt;=4</c> を数えるだけ）なので、連結は描画の中だけで行う。
-    /// <c>Player</c> は record（値同値）なので参照同値で結ぶ（能力が同じ別人を掴まない＝#627 と同じ注意）。
-    /// 戻り値の第2要素は連鎖ぶんが始まる塁（連結が無ければ null）。
-    /// </summary>
-    /// <summary>
     /// その走者のレッグに <see cref="AppendRunnerLegs"/> が付けるラベル（打者＝"打"・塁上の走者＝連結後の並びの通し番号 "走n"）。
     /// 判定イベント（「エラー」など）をレッグと同じラベルで立てるため（issue #2359。塁番号で付けると別の走者を指す）。
     /// 見つからなければ null。
@@ -2213,6 +2203,15 @@ public static partial class TimelineBuilder
         return null;
     }
 
+    /// <summary>
+    /// 同一走者（<b>参照同値</b>）の連続 move（前の <c>ToBase</c> == 次の <c>FromBase</c>・前がアウトでない）を
+    /// 1本に連結する（issue error-extra-advance-phantom-runner）。失策の連鎖
+    /// （<c>BaserunningModel.ApplyErrorExtraAdvance</c>）は「もう1つ進む」ぶんを別 move として積むので、
+    /// そのまま描くと 2本目が「打席前から次塁に居た走者」になり幻の走者が立つ。判定・記録は move 列のまま
+    /// （得点は <c>ToBase&gt;=4</c> を数えるだけ）なので、連結は描画の中だけで行う。
+    /// <c>Player</c> は record（値同値）なので参照同値で結ぶ（能力が同じ別人を掴まない＝#627 と同じ注意）。
+    /// 戻り値の第2要素は連鎖ぶんが始まる塁（連結が無ければ null）。
+    /// </summary>
     internal static List<(RunnerMove Move, int? ChainFromBase)> MergeChainedMoves(IReadOnlyList<RunnerMove> moves)
     {
         var merged = new List<(RunnerMove Move, int? ChainFromBase)>(moves.Count);
@@ -2595,7 +2594,7 @@ public static partial class TimelineBuilder
         BaserunningCoefficients? coefficients = null,
         IReadOnlyDictionary<FieldPosition, double>? pivotSprintSpeedByRole = null, bool batterOut = true,
         IReadOnlyDictionary<FieldPosition, double>? pivotThrowSpeedByRole = null, bool relayToFirst = true,
-        bool wildPivot = false)
+        bool wildPivot = false, IReadOnlyDictionary<FieldPosition, int>? pivotTransferByRole = null)
     {
         // relayToFirst=false: 先の走者を二塁で封殺するだけ（issue #797）＝二塁→一塁の2本目を描かない。打者は一塁に生きる。
         // 野選（FC・batterOut=false）は、この先どの経路を通っても（3Uアンアシスト等でこの下の早期returnに
@@ -2655,7 +2654,10 @@ public static partial class TimelineBuilder
         var pivotArm = pivotRole is { } pivotArmRole && pivotThrowSpeedByRole != null
             && pivotThrowSpeedByRole.TryGetValue(pivotArmRole, out var pArm) ? pArm : c.RelayThrowSpeedMps;
         var pivotSituation = new HomePlaySituation(
-            field.SecondBase, pathToSecond.ArriveAtSeconds, pivotArm, play.FielderFielding);
+            field.SecondBase, pathToSecond.ArriveAtSeconds, pivotArm,
+            // 握り替えは二塁で受けて投げる野手の値（issue #2616。判定側 BaserunningModel と同じ）。無ければ処理野手。
+            pivotRole is { } pivotTrRole && pivotTransferByRole != null
+            && pivotTransferByRole.TryGetValue(pivotTrRole, out var pTr) ? pTr : play.FielderFielding);
         var pathToFirst = HomePlayResolver.ResolveThrowPath(
             pivotSituation, field.FirstBase, c, transferSecondsOverride: pivotTransfer);
         var pivotAt = ContactAt + pathToFirst.ReleaseAtSeconds;
@@ -4479,14 +4481,6 @@ public static partial class TimelineBuilder
     }
 
     /// <summary>
-    /// この野手が [t0,t1) に別のレッグで走っているか（レッグの二重付与よけ）。
-    ///
-    /// <para>再生の <c>PlaybackEvaluator.FielderAt</c> は同じ役の移動を**順に合成**する（前のレッグの
-    /// 到達点を次のレッグの出発点にする）ので、時刻が重なった2本は「両方の行き先へ同時に寄る」
-    /// 合成移動になり、どちらのレッグの尺よりも速く動く。判定には出ず絵にも「向きが変」としか
-    /// 出ないので、重なりを作る側で塞ぐ（検出は LegSpeedTests / PictureNeverSplitsAFielder）。</para>
-    /// </summary>
-    /// <summary>
     /// ベースカバーのレッグの到達時刻[s]。球の到達の <see cref="CoverSetSeconds"/> 前に着く急ぎ度を、
     /// 距離（fielder-leg-speed-by-distance）から決める。間に合わない距離なら全力。
     /// </summary>
@@ -4580,6 +4574,14 @@ public static partial class TimelineBuilder
     /// <summary>運び手が手を伸ばして届く分（<see cref="BuildBattedBall"/> の既定 fielderReachM と同じ）。</summary>
     private const double CarryReachM = 4.20;
 
+    /// <summary>
+    /// この野手が [t0,t1) に別のレッグで走っているか（レッグの二重付与よけ）。
+    ///
+    /// <para>再生の <c>PlaybackEvaluator.FielderAt</c> は同じ役の移動を**順に合成**する（前のレッグの
+    /// 到達点を次のレッグの出発点にする）ので、時刻が重なった2本は「両方の行き先へ同時に寄る」
+    /// 合成移動になり、どちらのレッグの尺よりも速く動く。判定には出ず絵にも「向きが変」としか
+    /// 出ないので、重なりを作る側で塞ぐ（検出は LegSpeedTests / PictureNeverSplitsAFielder）。</para>
+    /// </summary>
     private static bool IsBusy(IReadOnlyList<FielderMove> moves, FieldPosition role, double t0, double t1)
     {
         foreach (var m in moves)

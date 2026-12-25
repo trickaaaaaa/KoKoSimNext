@@ -161,8 +161,14 @@ namespace KokoSim.Unity.Shell
             var departingStartYearIndex = GameSession.Current.PostingHistory.CurrentStartYearIndex;
             var departingEndYearIndex =
                 ManagerPostingYears.EndedYearIndexAtConfirm(GameClock.YearIndex, GameClock.Week, SeasonCalendarInstance);
+            // センバツの開幕前に去るなら、その年度のセンバツは新しい学校で戦う（控えの32校が残っている間・issue #2929）。
+            var pendingSenbatsu = GameSession.Current.PendingSenbatsuOpeningFieldIds;
+            var leftBeforeSenbatsu = departingEndYearIndex == GameClock.YearIndex
+                && pendingSenbatsu != null && pendingSenbatsu.Count > 0
+                && GameSession.Current.PendingSenbatsuOpeningYearIndex == departingEndYearIndex;
             GameSession.Current.PostingHistory.Close(
-                departingSchoolName, departingEndYearIndex, GameSession.Current.Records.For(NationService.ManagerSchoolId));
+                departingSchoolName, departingEndYearIndex, GameSession.Current.Records.For(NationService.ManagerSchoolId),
+                leftBeforeSenbatsu);
             // 個人成績も旧校ぶんで区切る（issue #1112）。PostingHistory は集計値の差分で済むが、個人成績は
             // 選手単位なので差分できず、複写してから現本体を空にする（新しい赴任先の記録タブに
             // 旧校の選手が混ざらないようにする）。
@@ -230,6 +236,9 @@ namespace KokoSim.Unity.Shell
 
             // 部員が丸ごと入れ替わるので前校のスタメンは意味を持たない（issue #955）。
             GameSession.Current.LastLineup = null;
+
+            // 前の学校のバンドが残ると転任先の候補が全員「候補入り」と通知される（issue #2931）。
+            DraftService.ResetBaseline();
 
             Clear();
             // 新しい学校のマネージャー（2年か3年）が出迎える（issue #1496）。チュートリアルは転任では出さない。

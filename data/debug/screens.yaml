@@ -656,6 +656,26 @@ screens:
       - wait: 5
       - shot: 06-modal-yellow
 
+  - id: training-levelup-week-2935
+    name: "レベルが上がる週でも「この配分で伸びる能力」の棒が出る（issue #2935）。経験値を次のレベルの直前まで貯めた選手で配分を開く"
+    size: {w: 1600, h: 900}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: TrainingPlan
+      - call: OpenModal(0)
+      - wait: 5
+      - shot: 01-before
+      - read: =RosterService.Active.0.Name
+      - read: =RosterService.Active.0.Level(Contact)
+      - call: RosterService.Active.0.AddExp(Contact, 180)
+      - call: RosterService.Active.0.AddExp(Power, 160)
+      - call: RosterService.Active.0.AddExp(Speed, 620)
+      - call: CancelModal()
+      - call: OpenModal(0)
+      - wait: 5
+      - shot: 02-exp-stocked
+
   - id: training-presets-2385
     name: "練習の設定ポップアップのメニューの型が14個・2段（issue #2385）。枠からはみ出さないか・捕手汎用を選ぶと捕手守備になるか"
     size: {w: 1600, h: 900}
@@ -1187,6 +1207,63 @@ screens:
       - click: .hm-seg__btn[0]
       - shot: 03-long-names
 
+  - id: bracket-opens-at-own-school-2936
+    name: "大会画面を開いたとき、トーナメント表は自校の最新の試合が中央に来る（左上の端から始まらない・issue #2936）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13}
+      - advance_weeks: 16
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 10
+      - shot: {name: 01-bracket-opened, h: 2400}
+      - show: HomeDashboard
+      - show: TournamentPreview
+      - wait: 10
+      - shot: {name: 02-bracket-reopened, h: 2400}
+
+  - id: own-school-mark-2943
+    name: "大会のトーナメント表で自校の校名・得点が青で出て、ほかの学校と見分けられる（issue #2943）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13}
+      - call: TutorialService.Progress.Dismiss()
+      - advance_weeks: 16
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - call: GameSession.Current.ConsumeBanner()
+      - wait: 10
+      - show: TournamentPreview
+      - wait: 10
+      - shot: {name: 01-bracket-own-mark, h: 2400}
+
+  - id: own-school-roster-2943
+    name: "センバツ展望の出場校の名簿で自校の校名が青（樹形図の自校の線と同じ）で出て、ほかの学校と見分けられる（issue #2943）"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[2]
+      - wait: 3
+      - click: .sbk-seg__opt[1]
+      - wait: 3
+      - click: .sbk-seg__opt[4]
+      - wait: 3
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - advance_to_kind: SenbatsuKoshien
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - shot: {name: 01-roster-own-mark, h: 2400}
+      - scroll_to: .tp-erow--own
+      - wait: 10
+      - shot: {name: 02-roster-own-row, h: 3600}
+
   - id: senbatsu-watch-1265
     name: "観るだけのセンバツが大会タブと通知フィードに出る（選考発表は第42週＝2月1週目・PR #1365・issue #1265 / #1732）"
     steps:
@@ -1300,6 +1377,19 @@ screens:
       - shot: 03-records-year2
       - click: .seg-tab[1]
       - shot: 04-personal-records-year2
+
+  - id: records-senbatsu-transfer-2929
+    name: "第46週に転任した年の記録画面の校名（歴代大会・戦績。センバツの行だけ新しい学校・夏秋は旧校・issue #2929）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_to_week: 46
+      - call: EventService.Clear()
+      - transfer: ""
+      - call: EventService.Clear()
+      - show: RecordsScreen
+      - shot: 01-records-after-transfer
+      - click: .seg-tab[2]
+      - shot: 02-records-match-history
 
   - id: match-history-1413
     name: "記録画面の［戦績］タブ・過去の試合の結果画面・閉じると戦績へ戻る・転任後は旧校に残る（issue #1413）"
@@ -4225,3 +4315,84 @@ screens:
       - click: .tp-copy[0]
       - wait: 5
       - shot: 05-training-copy
+
+  - id: side-advance-topbar-2930
+    name: "システムタブで「今週を進める」→トップバーの日付・戦績が次の週に変わる（#2930）。通常の週。未読の場面があるとホームへ回送される"
+    steps:
+      - new_game: {seed: 7, prefecture: 14, school: 桜丘, district: 0}
+      - advance_weeks: 5
+      - call: EventService.Clear()   # 未読の場面があると週送りはホームへ回送される（#1527）
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - read: =GameClock.Week
+      - shot: 01-before
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: tb-date
+      - read: =GameClock.Week
+      - shot: 02-after-week
+      # 初めて部費で買えるようになった週の説明（#1496）が積まれて回送されたので、消してもう1週、システムタブで進める
+      - call: EventService.Clear()
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - shot: 03-before-2nd
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =EventService.HasPending
+      - read: tb-date
+      - read: =GameClock.Week
+      - shot: 04-after-2nd-week
+      - call: EventService.Clear()
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =EventService.HasPending
+      - read: tb-date
+      - read: =GameClock.Week
+      - shot: 05-after-week-3
+      - call: EventService.Clear()
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =EventService.HasPending
+      - read: tb-date
+      - read: =GameClock.Week
+      - shot: 06-after-week-4
+      - call: EventService.Clear()
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =EventService.HasPending
+      - read: tb-date
+      - read: =GameClock.Week
+      - shot: 07-after-week-5
+      - call: EventService.Clear()
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =EventService.HasPending
+      - read: tb-date
+      - read: =GameClock.Week
+      - shot: 08-after-week-6

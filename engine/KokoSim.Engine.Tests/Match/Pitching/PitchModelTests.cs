@@ -336,10 +336,12 @@ public sealed class PitchModelTests
     public void CatcherLead_FiftyIsIdentity()
     {
         var pitcher = new PitcherAttributes { MaxVelocityKmh = 145.0 };
-        // 同シードなら乱数列は不変。リード50は従来（引数省略＝50）と1ビットも変わらない。
-        var baseline = PitchSelection.Select(pitcher, Zone, Bat, Pit, new Xoshiro256Random(7));
+        // 同シードなら乱数列は不変。リード50（既定の係数）は、効きが0の係数束でどのリードを渡したときとも同じ球威になる
+        // ＝中立点が50にある（issue #2684: 引数省略と50を書いた呼び出しは同じ呼び出しだった）。
+        var zero = Pit with { CatcherLeadStuffPerPoint = 0.0 };
         var lead50 = PitchSelection.Select(pitcher, Zone, Bat, Pit, new Xoshiro256Random(7), catcherLead: 50);
-        Assert.Equal(baseline.Stuff, lead50.Stuff, 12);
+        var noEffect = PitchSelection.Select(pitcher, Zone, Bat, zero, new Xoshiro256Random(7), catcherLead: 80);
+        Assert.Equal(noEffect.Stuff, lead50.Stuff, 12);
     }
 
     [Fact]
@@ -372,14 +374,20 @@ public sealed class PitchModelTests
             {
                 new PitchSlot { Type = PitchType.Fastball, Power = 90, Sharpness = 90 },
                 new PitchSlot { Type = PitchType.Slider, Power = 50, Sharpness = 15 },
-                new PitchSlot { Type = PitchType.Curve, Power = 50, Sharpness = 15 },
             },
         };
 
-        var baseline = PitchSelection.Select(pitcher, Zone, Bat, Pit, new Xoshiro256Random(42));
-        var withLead = PitchSelection.Select(pitcher, Zone, Bat, Pit, new Xoshiro256Random(42), catcherLead: 50);
-        Assert.Equal(baseline.Type, withLead.Type);
-        Assert.Equal(baseline.VelocityKmh, withLead.VelocityKmh, 9);
+        // 比べる相手は、リードの効きを全部0にした係数束（issue #2684）。変化球が2本以上だと、リードが50でないとき
+        // 重み付け抽選へ入り乱数の使い方が変わる（係数0でも）ので、ここは変化球1本で配球のシェアの寄せだけを見る。
+        var zero = Pit with { CatcherLeadStuffPerPoint = 0.0, LeadStraightShareMaxShift = 0.0, LeadPitchWeightMaxExponent = 0.0 };
+        for (ulong seed = 42; seed < 62; seed++)
+        {
+            var noEffect = PitchSelection.Select(pitcher, Zone, Bat, zero, new Xoshiro256Random(seed), catcherLead: 80);
+            var withLead = PitchSelection.Select(pitcher, Zone, Bat, Pit, new Xoshiro256Random(seed), catcherLead: 50);
+            Assert.Equal(noEffect.Type, withLead.Type);
+            Assert.Equal(noEffect.VelocityKmh, withLead.VelocityKmh, 9);
+            Assert.Equal(noEffect.Stuff, withLead.Stuff, 12);
+        }
     }
 
     [Fact]
@@ -448,7 +456,8 @@ public sealed class PitchModelTests
         };
         for (ulong s = 0; s < 50; s++)
         {
-            var a = PitchSelection.Select(pitcher, Zone, Bat, Pit, new Xoshiro256Random(s), catcherLead: 63);
+            // センス50（既定の係数）は、センスの重みを0にした束でセンス90を渡したときと同じ（issue #2684）。
+            var a = PitchSelection.Select(pitcher, Zone, Bat, Pit with { PitcherSenseLeadWeight = 0.0 }, new Xoshiro256Random(s), catcherLead: 63, pitcherSense: 90);
             var b = PitchSelection.Select(pitcher, Zone, Bat, Pit, new Xoshiro256Random(s), catcherLead: 63, pitcherSense: 50);
             Assert.Equal(a.Type, b.Type);
             Assert.Equal(a.Stuff, b.Stuff, 12);

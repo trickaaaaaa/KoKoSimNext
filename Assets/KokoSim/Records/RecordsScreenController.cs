@@ -118,7 +118,7 @@ namespace KokoSim.Unity.Records
 
                 row.Add(Cell(SeasonClock.TournamentCalendarYear(e.Kind, e.Year).ToString(), "rc-th__year", numeric: true));
                 // この記録は監督の歴代＝その年度に率いていた学校を添える（転任後も前任校の大会が今の学校のものに見えない・issue #1261）。
-                var schoolAtYear = GameSession.Current.PostingHistory.SchoolNameAt(e.Year, NationService.ManagerSchoolDisplayName);
+                var schoolAtYear = SchoolNameFor(e.Kind, e.Year);
                 row.Add(Cell(schoolAtYear, "rc-th__school", display: true));
                 row.Add(Cell(CupName(e), "rc-th__cup"));
 
@@ -152,13 +152,14 @@ namespace KokoSim.Unity.Records
 
         /// <summary>
         /// 大会名（「夏 神奈川」）。県は<b>その大会当時の本拠県</b>（<see cref="TournamentHistoryEntry.PrefectureId"/>・
-        /// issue #1112）から引く＝転任で県を跨いでも過去の大会名は書き換わらない。0（不明＝issue #1112 より
+        /// issue #1112）から引く＝転任で県を跨いでも過去の大会名は書き換わらない。-1（不明＝issue #1112 より
         /// 前のセーブ）だけ「いまの本拠県」へフォールバックする。
         /// </summary>
         private static string CupName(TournamentHistoryEntry e)
             => TournamentKindNames.IsPrefectural(e.Kind)
                 ? TournamentKindNames.Of(e.Kind) + " " +
-                  PrefectureNames.ShortOf(e.PrefectureId > 0 ? e.PrefectureId : NationService.PrefectureId)
+                  PrefectureNames.ShortOf(TournamentHistoryPrefecture.Resolve(
+                      e, GameSession.Current.PostingHistory.Closed.Count > 0, NationService.PrefectureId))
                 : TournamentKindNames.Of(e.Kind);
 
         // ── 戦績（自校の公式戦1試合ごと・issue #1413） ──────────────────
@@ -192,13 +193,19 @@ namespace KokoSim.Unity.Records
                 : new[] { UiComponents.EmptyState("まだ公式戦をしていない。", "試合を終えるたびに1行ずつ増える。") });
         }
 
+        /// <summary>その大会を戦った学校の校名。センバツだけ、開幕前に転任した年度は新しい学校（issue #2929）。</summary>
+        private static string SchoolNameFor(TournamentKind kind, int year)
+            => kind == TournamentKind.SenbatsuKoshien
+                ? GameSession.Current.PostingHistory.SchoolNameAtSenbatsu(year, NationService.ManagerSchoolDisplayName)
+                : GameSession.Current.PostingHistory.SchoolNameAt(year, NationService.ManagerSchoolDisplayName);
+
         private VisualElement MatchRow(MatchRecord r)
         {
             var row = new VisualElement();
             row.AddToClassList("rc-mt");
 
             row.Add(Cell(r.Month > 0 ? r.Month + "月" + r.Day + "日" : "―", "rc-mt__date", numeric: true));
-            row.Add(Cell(GameSession.Current.PostingHistory.SchoolNameAt(r.Year, NationService.ManagerSchoolDisplayName),
+            row.Add(Cell(SchoolNameFor(r.Kind, r.Year),
                 "rc-mt__school", display: true));
             row.Add(Cell(TournamentKindNames.Of(r.Kind) + " " + r.RoundName, "rc-mt__cup"));
             // 相手校は記録した時点の名前を持っている＝改名（issue #946）は ID から今の名前へ引き直す。

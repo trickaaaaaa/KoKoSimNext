@@ -101,6 +101,35 @@ public sealed class DroppedThirdStrikeRunnerMovedTests
         Assert.True(caught > 0, "エンドランの憤死が一度も起きない");
     }
 
+    /// <summary>2ストライクからのバント・セーフティバント・スクイズのファウル（スリーバント失敗）は、振り逃げにならず打者アウト（issue #2955）。</summary>
+    [Theory]
+    [InlineData(PitchBattingOverride.Bunt)]
+    [InlineData(PitchBattingOverride.SafetyBunt)]
+    [InlineData(PitchBattingOverride.Squeeze)]
+    public void ThreeBuntFoul_BatterIsOut_NoDroppedThirdStrike(PitchBattingOverride sign)
+    {
+        var fouls = 0;
+        for (ulong seed = 1; seed <= 1500; seed++)
+        {
+            var prog = new MatchProgression(Team("A", false), Team("H", false), Ctx(0.0), seed,
+                new ScenarioStart { Inning = 3, IsTop = true, Outs = 1, OnThird = true });
+            var bunted = false;
+            AdvancePitchResult r;
+            do
+            {
+                if (prog.CurrentAtBat is { Strikes: 2 }) { prog.SetPitchBattingOverride(true, sign); bunted = true; }
+                r = prog.AdvancePitch();
+                if (bunted) break;
+            } while (r == AdvancePitchResult.Pitch);
+            if (!bunted || r == AdvancePitchResult.Pitch || prog.LastPitch is not { } lp || lp.Pitch.Kind != PitchKind.Foul) continue;
+            fouls++;
+            Assert.Null(lp.DropThirdStrikePlay);
+            Assert.False(lp.BaseFirst, $"seed {seed}: 打者が一塁に生きている");
+            Assert.True(lp.BaseThird, $"seed {seed}: 三塁走者が動いている");
+        }
+        Assert.True(fouls > 0, "スリーバント失敗が一度も起きない");
+    }
+
     private static Team Team(string name, bool slow)
     {
         Player Pos(FieldPosition pos) => new()

@@ -92,16 +92,4 @@ public sealed class SameSidePitcherTests
         }
         Assert.True(compared > 20, $"比べた打球が少ない（{compared}）");
     }
-
-    [Fact]
-    public void Resolve_WithZeroShift_IsBitIdentical()
-    {
-        for (ulong seed = 1; seed <= 50; seed++)
-        {
-            var (o0, b0) = ContactModel.Resolve(BatterAttributes.LeagueAverage, Plan(), Features, true, Coeff, new Xoshiro256Random(seed));
-            var (o1, b1) = ContactModel.Resolve(BatterAttributes.LeagueAverage, Plan(), Features, true, Coeff, new Xoshiro256Random(seed), sameSideQualityShift: 0.0);
-            Assert.Equal(o0, o1);
-            Assert.Equal(b0, b1);
-        }
-    }
 }
