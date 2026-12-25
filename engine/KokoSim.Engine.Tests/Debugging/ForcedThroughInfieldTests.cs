@@ -124,6 +124,24 @@ public sealed class ForcedThroughInfieldTests
     }
 
     /// <summary>
+    /// 強制発動 <see cref="ForcedOutcome.FarWildThrowGrounder"/>（issue #2595 の撮影用）: 初球が二塁ゴロで、
+    /// 一塁送球が一塁手から離れて抜け、一塁手の追う移動が入る（拾い直しの間に合う・合わないは問わない）。
+    /// </summary>
+    [Theory]
+    [InlineData(3UL)]
+    public void FarWildThrowGrounder_FirstPitchIsASecondBaseGrounderWithAWildThrow(ulong seed)
+    {
+        var prog = new MatchProgression(Team("A"), Team("H"), new GameContext { CaptureTimelines = true }, seed,
+            new ScenarioStart { Inning = 1, IsTop = true, Outs = 0 });
+        prog.ForceNext(ForcedOutcome.FarWildThrowGrounder);
+        Assert.Equal(AdvancePitchResult.Pitch, prog.AdvancePitch());
+        Assert.Equal(AdvancePitchResult.PlateAppearance, prog.AdvancePitch());
+
+        var play = prog.Current!.Play!;
+        Assert.Contains(play.Ball, b => b.FromRole == FieldPosition.SecondBase && b.MissedBy == FieldPosition.FirstBase);
+    }
+
+    /// <summary>
     /// 強制発動 <see cref="ForcedOutcome.InfieldLineOut"/>（issue #1724 の撮影用）: 初球が、内野手が通り道で
     /// ノーバウンド捕球するライナーのアウトになる。
     /// </summary>

@@ -100,6 +100,11 @@ public enum ForcedOutcome
     /// </summary>
     RecoveredWildThrowGrounder,
     /// <summary>
+    /// <see cref="RecoveredWildThrowGrounder"/> の逸れ幅を大きくした版（issue #2595 の撮影用）。二塁手の一塁送球が一塁手から数m以上
+    /// 離れて抜け、一塁手が追う場面（滑って見えないかの確認）を作る。拾い直しが間に合うかは問わない（失策になってよい）。
+    /// </summary>
+    FarWildThrowGrounder,
+    /// <summary>
     /// 打席の初球を「内野手が通り道でノーバウンド捕球するライナーのアウト」にする（issue #1724 の撮影用）。
     /// 実際の守備位置でライナー捕球が成立する打球を決まった順で探して当てる（乱数を引かない）。
     /// </summary>
@@ -278,6 +283,16 @@ public static class ForcedOutcomes
             IrregularBounceProb = 0.0,
             WildThrowScatterSigmaM = 2.0,
         };
+
+    /// <summary>
+    /// <see cref="ForcedOutcome.FarWildThrowGrounder"/> の1打席ぶんの守備係数。悪送球を必ず引き、逸れ幅の標準偏差を大きく
+    /// （<see cref="FarWildThrowScatterSigmaM"/>）して、一塁手が数m追う形にする。
+    /// </summary>
+    public static Match.Fielding.FieldingCoefficients ApplyFarWildThrow(Match.Fielding.FieldingCoefficients c)
+        => ApplyRecoveredWildThrow(c) with { WildThrowScatterSigmaM = FarWildThrowScatterSigmaM };
+
+    /// <summary><see cref="ForcedOutcome.FarWildThrowGrounder"/> の逸れ幅の標準偏差（m）。</summary>
+    public const double FarWildThrowScatterSigmaM = 6.0;
 
     /// <summary>盗塁企図そのものを起こす種別か（走者一塁・二塁空きが前提）。</summary>
     public static bool ForcesStealAttempt(this ForcedOutcome f)

@@ -60,7 +60,7 @@ public static class ForcedSlowHandleGrounder
         IReadOnlyList<Fielder> fielders, FieldingCoefficients coeff)
     {
         if (kind is not (ForcedOutcome.SlowHandleGrounder or ForcedOutcome.VerySlowHandleGrounder or ForcedOutcome.RecoveredWildThrowGrounder
-            or ForcedOutcome.WildPivotDoublePlay or ForcedOutcome.LateRelayToFirst)) return null;
+            or ForcedOutcome.FarWildThrowGrounder or ForcedOutcome.WildPivotDoublePlay or ForcedOutcome.LateRelayToFirst)) return null;
         var probe = coeff with { ErrorBaseProb = 0.0, IrregularBounceProb = 0.0 };
         if (kind is ForcedOutcome.WildPivotDoublePlay or ForcedOutcome.LateRelayToFirst)
         {
@@ -86,7 +86,9 @@ public static class ForcedSlowHandleGrounder
                     var play = FieldingResolver.ResolveDetailed(
                         ball, field, aero, BatterAttributes.LeagueAverage, fielders, probe, new Xoshiro256Random(1));
                     if (play.ThroughInfield || play.FielderRole != FieldPosition.SecondBase) continue;
-                    if (play.Result is not (BattedBallResult.Out or BattedBallResult.Single)) continue;
+                    // 逸れ幅の大きい悪送球（FarWildThrowGrounder）は拾い直せず失策になる＝Error も受ける（issue #2595）
+                    if (play.Result is not (BattedBallResult.Out or BattedBallResult.Single)
+                        && !(kind == ForcedOutcome.FarWildThrowGrounder && play.Result == BattedBallResult.Error)) continue;
                     if (play.ThrowArriveSeconds is not > 0.0 || play.UnassistedPutout) continue;
                     // 逸れた送球を一塁手が拾い直してアウト（issue #1735）になる打球だけ
                     if (kind == ForcedOutcome.RecoveredWildThrowGrounder
