@@ -71,6 +71,14 @@ class RunTests(unittest.TestCase):
         self.run_main(["A"], finished(test("A.X", "Failed", message="at " + path)))
         self.assertNotIn(os.path.expanduser("~"), self.md)
 
+    def test_local_paths_do_not_leak_when_the_message_is_cut(self):
+        # 600文字の切れ目がホームのパスの途中（最後の1文字の手前）に来る長い失敗文
+        home = os.path.expanduser("~")
+        head = "x" * (600 - (len(home) - 1))
+        self.run_main(["A"], finished(test("A.X", "Failed", message=head + home + "/A.cs")))
+        self.assertIn(head + "~", self.md)
+        self.assertNotIn(home[:-1], self.md)
+
     def test_silence_during_a_heavy_test_is_waited_out(self):
         running = {"success": True, "data": {"status": "running", "progress": {"completed": 1, "total": 2}}}
         lost = {"success": False, "error": "TimeoutError", "data": None}
