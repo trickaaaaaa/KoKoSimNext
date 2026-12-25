@@ -1155,17 +1155,28 @@ public sealed class TeamState
     /// </summary>
     public bool OffenseMessengerFromBench { get; private set; }
     public bool DefenseMessengerFromBench { get; private set; }
+    /// <summary>
+    /// 伝令役がベンチの主将か（主将の上乗せを付けるか）。出した時点で本人判定まで済ませて持つ。
+    /// 控えを出場させるときは守備位置の写しを作るので、退いた選手は <see cref="Captain"/> と参照が一致しない。
+    /// そのため参照比較でなく <see cref="IsSamePerson"/> で決める。
+    /// </summary>
+    public bool OffenseMessengerIsBenchCaptain { get; private set; }
+    public bool DefenseMessengerIsBenchCaptain { get; private set; }
+    private bool IsBenchCaptain(Player? messenger) =>
+        messenger is not null && Captain is { } cap && !IsInPlay(messenger) && IsSamePerson(messenger, cap);
     public void StartOffenseCalm(int pa, Player? messenger = null)
     {
         OffenseCalmPa = Math.Max(OffenseCalmPa, pa);
         OffenseMessenger = messenger;
         OffenseMessengerFromBench = messenger is not null && !IsInPlay(messenger);
+        OffenseMessengerIsBenchCaptain = IsBenchCaptain(messenger);
     }
     public void StartDefenseCalm(int pa, Player? messenger = null)
     {
         DefenseCalmPa = Math.Max(DefenseCalmPa, pa);
         DefenseMessenger = messenger;
         DefenseMessengerFromBench = messenger is not null && !IsInPlay(messenger);
+        DefenseMessengerIsBenchCaptain = IsBenchCaptain(messenger);
     }
     public void TickOffenseCalm() { if (OffenseCalmPa > 0) OffenseCalmPa--; }
     public void TickDefenseCalm() { if (DefenseCalmPa > 0) DefenseCalmPa--; }

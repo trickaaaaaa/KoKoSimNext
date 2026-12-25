@@ -108,7 +108,7 @@ public static class BuntResolver
     /// <summary>
     /// バント内野安打確率（設計書02 §4.1b/§4.3, issue #1092）。犠打・セーフティ共通で
     /// 「打者走者→一塁」対「バント処理→一塁送球」の秒勝負を logistic に通す。処理点・処理時刻・処理野手の肩は
-    /// <paramref name="fielding"/>（<see cref="RollFielding"/> の物理レース）から取り、一塁封殺と同じ
+    /// <paramref name="fielding"/>（<see cref="RollFielding"/> の物理レース）から取り、一塁送球と同じ
     /// <see cref="HomePlayResolver.DefenseTimeSeconds"/> を使う＝一塁送球と封殺を同じ1つのモデルで判定する
     /// （旧実装は「誰が処理したか特定しない」固定3.70秒を使っていた）。
     /// </summary>
@@ -305,7 +305,7 @@ public static class BuntResolver
     /// （一塁送球と内野安打も同じ物理レースの処理点・処理時刻で判定＝「同じ1つのモデル」）。</para>
     ///
     /// 分岐: 空振り(技術/球速/球威で変動) / ファウル(技術で減少) / 小フライ(技術/球速/球威で変動) /
-    /// （成功判定、コース補正込み）本塁封殺 or 三塁封殺 or 一塁封殺 or 内野安打(いずれも時間勝負) or 犠打成功 /
+    /// （成功判定、コース補正込み）本塁封殺 or 三塁封殺 or 二塁封殺 or 内野安打(いずれも時間勝負) or 犠打成功 /
     /// 失敗=小フライ。
     /// </summary>
     public static BuntResult Resolve(

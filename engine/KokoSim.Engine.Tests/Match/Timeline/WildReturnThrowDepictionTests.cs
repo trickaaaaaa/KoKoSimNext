@@ -112,4 +112,37 @@ public sealed class WildReturnThrowDepictionTests
         Assert.Contains(wild.Ball, s => s.MissedBy is not null);
         Assert.Contains(wild.Judgements, j => j.Kind == JudgementKind.Error);
     }
+
+    [Fact]
+    public void ThrowerCatchLeg_EndingAtTheCatch_IsNotShiftedBehindTheWildThrow()
+    {
+        // issue #2999: 捕球の時刻に着く FieldBall レッグが、境目の丸め（捕球 + 0.30 − 0.3）で「戻り」とみなされて送球の後ろへずれた。
+        var basePt = new TimelinePoint(Field.SecondBase.X, Field.SecondBase.Z);
+        var from = new TimelinePoint(-8.0, 50.0);
+        const double catchAt = 2.0, throwAt = catchAt + 0.30;
+        var tl = new PlayTimeline
+        {
+            Duration = 5, Result = "アウト", ResolvedAt = 4.0,
+            Ball = new[]
+            {
+                new BallSegment
+                {
+                    Kind = BallSegmentKind.Throw, T0 = throwAt, T1 = throwAt + 1.2, From = from, To = basePt,
+                    FromRole = FieldPosition.CenterField, ToRole = FieldPosition.SecondBase, ToBase = "second",
+                },
+            },
+            Moves = new[]
+            {
+                // 丸めの誤差で境目（throwAt − 0.3）より少しだけ大きくなった捕球の時刻
+                new FielderMove { Role = FieldPosition.CenterField, T0 = 0.4, T1 = throwAt - 0.3 + 1e-12, To = from, Task = FielderTask.FieldBall },
+                // 投げる直前に始まる戻りは今までどおり遅らせる
+                new FielderMove { Role = FieldPosition.CenterField, T0 = throwAt, T1 = throwAt + 1.0, To = new TimelinePoint(0, 80), Task = FielderTask.Hold },
+            },
+        };
+        var r = TimelineBuilder.AppendWildThrowAtBase(tl, Field, "second", FieldPosition.SecondBase, new ThrowScatterModel.Scatter(0, 0), "走1");
+        var catchLeg = Assert.Single(r.Moves, m => m.Role == FieldPosition.CenterField && m.Task == FielderTask.FieldBall);
+        Assert.True(catchLeg.T1 <= throwAt - 0.3 + 1e-9, $"捕りに行くレッグが捕球の時刻から遅れた（T1={catchLeg.T1}）");
+        var ret = Assert.Single(r.Moves, m => m.Role == FieldPosition.CenterField && m.Task == FielderTask.Hold);
+        Assert.True(ret.T0 > throwAt + 0.5, $"投げる直前に始まる戻りが遅れていない（T0={ret.T0}）");
+    }
 }
