@@ -157,10 +157,11 @@ public sealed class CameraPlanBuilderTests
     [Fact]
     public void Build_HeldBallFollowsRunner_DefaultsOff()
     {
+        Assert.False(CameraFraming.Default.HeldBallFollowsRunner);
         foreach (var play in PlaybackSamples.All)
         {
             var a = CameraPlanBuilder.Build(play);
-            var b = CameraPlanBuilder.Build(play, CameraFraming.Default);
+            var b = CameraPlanBuilder.Build(play, CameraFraming.Default with { HeldBallFollowsRunner = false });
             Assert.Equal(a.Count, b.Count);
             for (var i = 0; i < a.Count; i++)
             {

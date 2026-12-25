@@ -57,12 +57,12 @@ public sealed class FirstToThirdRaceTests
     public void HomeParams_Unchanged_MatchLegacyHomeMath()
     {
         // 本塁レースは HomeTagSeconds / HomeSuccessBias / HomeMarginScale をそのまま使う＝挙動据え置き。
-        var runner = new Player { Speed = 55, Baserunning = 60 };
-        var s = new HomePlaySituation(new Vector3D(0, 0, 40), 2.0,
-            new Player { ArmStrength = 55 }.ToFielder().ThrowSpeedMps);
-        var viaParams = HomePlayResolver.SuccessProbability(runner, 3, s, Field, C, HomePlayResolver.HomeParams(C));
-        var viaLegacy = HomePlayResolver.SuccessProbability(runner, 3, s, Field, C); // 後方互換オーバーロード
-        Assert.Equal(viaLegacy, viaParams, 12);
+        // （issue #2684: 旧形は新形を呼ぶだけで比べても同じだったので、係数束の中身を係数と突き合わせる）
+        var p = HomePlayResolver.HomeParams(C);
+        Assert.Equal(4, p.TargetBase);
+        Assert.Equal(C.HomeTagSeconds, p.TagSeconds, 12);
+        Assert.Equal(C.HomeSuccessBias, p.SuccessBias, 12);
+        Assert.Equal(C.HomeMarginScale, p.MarginScale, 12);
     }
 
     [Fact]
