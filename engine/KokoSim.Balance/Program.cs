@@ -48,6 +48,7 @@ internal static class CommandLine
             "skill-acquisition" => RunSkillAcquisition(args[1..]),
             "pitch-around" => RunPitchAround(args[1..]),
             "sidearm-profile" => RunSidearmProfile(args[1..]),
+            "ai-pitcher-growth" => RunAiPitcherGrowth(args[1..]),
             "calibrate" => RunCalibrate(args[1..]),
             "auto-calibrate" => RunAutoCalibrate(args[1..]),
             "infield-timing" => RunInfieldTiming(args[1..]),
@@ -277,6 +278,30 @@ internal static class CommandLine
             }
         }
         var report = SidearmProfile.Report(atBats, seed, coefficientsPath);
+        if (reportPath is not null) WriteReportFile(reportPath, report);
+        Console.WriteLine(report);
+        return 0;
+    }
+
+    /// <summary>AI校の投手の成長が球種表に乗っているかと、試合の手応えの計測（issue #2958）。</summary>
+    private static int RunAiPitcherGrowth(string[] args)
+    {
+        var games = 1000;
+        var schools = 60;
+        var seed = 42UL;
+        string? reportPath = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--schools": schools = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        var report = AiPitcherGrowthProbe.Report(games, schools, seed);
         if (reportPath is not null) WriteReportFile(reportPath, report);
         Console.WriteLine(report);
         return 0;
