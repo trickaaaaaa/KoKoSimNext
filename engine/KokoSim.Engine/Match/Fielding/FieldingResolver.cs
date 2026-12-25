@@ -388,7 +388,9 @@ public static class FieldingResolver
         var runnerTime = BatterToFirstSeconds(field, batter, coeff);
 
         // フェア/ファウル: 方位角が±45°を越えたらファウル。
-        if (Math.Abs(ball.BearingDeg) > 45.0)
+        // ただし風があるときは空中の飛球を落ちた場所で決める（issue #2952）: 打ち出しが45°超でも風で内側に落ちるならフェアの処理へ進む。
+        // 無風は従来どおり打ち出し方位だけ（1ビットも変わらない）。
+        if (Math.Abs(ball.BearingDeg) > 45.0 && !LandsFairByWind(ball, field, aero, coeff))
         {
             // ファウルフライ（issue #830）: ファウルグラウンドに落ちる前に野手が届けばアウト（乱数不使用）
             if (coeff.FoulFlyShare > 0.0 && ResolveFoulFly(ball, field, aero, fielders, coeff, runnerTime) is { } foulOut)
@@ -402,7 +404,7 @@ public static class FieldingResolver
         }
 
         var bearingRad = ball.BearingDeg * Math.PI / 180.0;
-        var fenceDist = field.FenceDistance(bearingRad);
+        var fenceDist = field.FenceDistanceClamped(bearingRad);   // フェア範囲内は FenceDistance と同値。風で内側へ流れる45°超の打球だけ外挿を避ける（issue #2952）
         // 飛行経路の標本（issue #1135）。LineDriveReachHeightM<=0 なら記録しない＝従来と完全に同じ積分コスト。
         var trackFlightPath = coeff.LineDriveReachHeightM > 0.0;
         var flightSamples = trackFlightPath ? new List<BallisticIntegrator.FlightSample>() : null;
@@ -414,6 +416,18 @@ public static class FieldingResolver
         avg.Samples = flightSamples;
         avg.FenceDistanceM = fenceDist;
 
+        // 風で外（ファウル側）へ流れて柵の手前に落ちた飛球はファウル（issue #2952）。野手が間に合えばファウルフライのアウト。
+        if (LandsFoulByWind(field, ground, coeff))
+        {
+            if (coeff.FoulFlyShare > 0.0 && ResolveFoulFly(ball, field, aero, fielders, coeff, runnerTime) is { } windFoulOut)
+                return windFoulOut;
+            return new FieldingPlay
+            {
+                Result = BattedBallResult.Foul,
+                LandingX = 0, LandingZ = 0, HangTimeSeconds = 0, ApexHeightM = 0,
+                RangeM = 0, BearingDeg = ball.BearingDeg, BatterToFirstSeconds = runnerTime,
+            };
+        }
         // 通り道のライナー捕球（issue #1135）: 着地点（本塁打／フェンス直撃の判定より先）を待たず、
         // 飛行経路の途中で野手が正面にいればノーバウンド捕球でアウトにする。遊撃手の胸の高さを通って
         // 外野に落ちるライナー（頂点は高いが着地点基準では遊撃手が候補に出てこない）と、低いライナー
@@ -981,6 +995,25 @@ public static class FieldingResolver
         return !CrossedFoulSide(field, ground);
     }
 
+    /// <summary>風があるとき、柵の手前に落ちた飛球の着地点がラインの外（±45°超）か（issue #2952）。無風・柵越え・低い打球は false。</summary>
+    private static bool LandsFoulByWind(FieldGeometry field, BallisticIntegrator.GroundResult ground, FieldingCoefficients coeff)
+    {
+        if (field.Wind.Equals(Vector3D.Zero) || ground.CrossedFence || ground.ApexHeightM < coeff.FlyApexThresholdM) return false;
+        var p = ground.LandingPosition;
+        return Math.Abs(Math.Atan2(p.X, p.Z)) > Math.PI / 4;
+    }
+
+    /// <summary>風があるとき、打ち出しが45°超の飛球が風で内側（フェア）に落ちるか（issue #2952）。無風・低い打球は false。</summary>
+    private static bool LandsFairByWind(BattedBall ball, FieldGeometry field, Aerodynamics aero, FieldingCoefficients coeff)
+    {
+        if (field.Wind.Equals(Vector3D.Zero)) return false;
+        var g = BallisticIntegrator.IntegrateToGround(
+            ball.ContactPoint(), ball.InitialVelocity(), ball.SpinVector(), aero, wind: field.Wind);
+        if (g.ApexHeightM < coeff.FlyApexThresholdM) return false;
+        var p = g.LandingPosition;
+        return Math.Abs(Math.Atan2(p.X, p.Z)) <= Math.PI / 4;
+    }
+
     /// <summary>風があるとき、柵を横切った点がポールの外（±45°超）か（issue #2575）。無風は打ち出し方位＝フェア確定なので常に false。</summary>
     private static bool CrossedFoulSide(FieldGeometry field, BallisticIntegrator.GroundResult ground)
     {
@@ -1017,6 +1050,7 @@ public static class FieldingResolver
         var fenceDist = a.FenceDistanceM;
         var natural = ground.LandingPosition;
         var naturalRange = Math.Sqrt(natural.X * natural.X + natural.Z * natural.Z);
+        if (LandsFoulByWind(field, ground, coeff)) return (null, null);   // 風で外へ落ちたファウル（issue #2952）
         if (a.Samples is { Count: > 0 } samples
             && TryLineDriveCatch(avg, samples, ground.HangTimeSeconds, ground.ApexHeightM, coeff.WallCatchPenalty(FenceDistanceAt(field, fenceDist, natural) - naturalRange), coeff) is { } ldc)
             return (ldc.BudgetSeconds - ldc.ReachSeconds, ldc.Fielder.Position);
