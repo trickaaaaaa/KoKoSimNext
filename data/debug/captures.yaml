@@ -1939,10 +1939,8 @@ captures:
   # 強制発動 FarWildThrowGrounder（散らばりσ=6m）。シード3で一塁の脇へ抜ける（MissedBy=FirstBase）。probes の FielderDiag で足元の速さ・クリップを読む ──
   - id: wild-far-2595
     name: "二塁ゴロの送球が一塁手から大きく逸れ、一塁手が追う（滑って見えないか・issue #2595）"
-    scenario: of-grounder-norunner-lab
+    scenario: wild-far-lab
     manager: home
-    force: FarWildThrowGrounder
-    seed: 3
     shots: [release, judgement-0.4, judgement, judgement+0.4, judgement+0.8, judgement+1.2]
     video: {from: release-0.2, to: judgement+2.0, fps: 10}
     probes: [FielderDiag]

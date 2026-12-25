@@ -605,6 +605,18 @@ scenarios:
     outs: 0
     seed: 20263104 # issue #2056: ゴロ・フライを打たせるの生成で選び直し／issue #2091: 投球の高さの項で選び直し／issue #2179: 配球の高さで選び直し／issue #2071: 守備の内訳の生成で選び直し
 
+  # 二塁ゴロの送球が一塁手から大きく逸れる場面（issue #2595・滑って見えないかの撮影用）。強制発動 FarWildThrowGrounder が打球と大きな逸れ幅を作る。
+  # 悪送球になるかは乱数＝シードで固定（seed 2＝一塁手が約9m追う悪送球・撮って確かめた値）
+  - id: wild-far-lab
+    name: 守備検証・二塁ゴロの送球が一塁手から大きく逸れる（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    force: FarWildThrowGrounder
+    seed: 2
+
   # フェンスに当たって跳ね返った球を外野手が処理する場面（issue #2395）。強制発動は使わず自然な解決をシードで固定。
   # 係数変更で崩れたらテスト（CaromScenarioTests）が赤くなる → seed を選び直す
   - id: of-carom-left-lab
