@@ -1981,7 +1981,10 @@ namespace KokoSim.Unity.Match
 
         /// <summary>撮影の見比べで旧の絵へ戻すときだけ、v27 で寄せた立ち位置を元へ戻す量（ふだんは0）。</summary>
         private static float BatterStandShiftForCapture
-            => BatterTopOpenOff ? -DuelBatterTopOpen.StandCloserM : 0f;
+            => (BatterTopOpenOff ? -DuelBatterTopOpen.StandCloserM : 0f) + (SwingRebaseXOff ? SwingRebaseStandShiftM : 0f);
+
+        /// <summary>v28（#2652）で立ち位置を本塁側へ寄せた量[m]。撮影の「旧」（補正を止める）で元の立ち位置へ戻すのに使う。</summary>
+        private const float SwingRebaseStandShiftM = -0.15f;
 
         /// <summary>撮影の見比べ用（#2652）。Editor だけ。ビルドでは常に false＝補正が働く。</summary>
 #if UNITY_EDITOR

@@ -3305,7 +3305,7 @@ captures:
 
   # ── スイング中の横ずれ補正が働く（issue #2652）。旧＝補正を止める（以前の絵）／新＝既定。BatterRootDiag の根Δx が接触まで0になり、BatContactDiag の芯→打点が悪化しないか ──
   - id: swing-rebase-x-R-old
-    name: "スイング中の横ずれ補正・右打者・旧（#2652 以前）"
+    name: "スイング中の横ずれ補正・右打者・旧（#2652 以前＝補正なし・立ち位置 -0.90）"
     scenario: fresh-start
     manager: home
     view: rig
@@ -3326,7 +3326,7 @@ captures:
     probes: [BatterRootDiag, BatContactDiag]
 
   - id: swing-rebase-x-L-old
-    name: "スイング中の横ずれ補正・左打者・旧（#2652 以前）"
+    name: "スイング中の横ずれ補正・左打者・旧（#2652 以前＝補正なし・立ち位置 -0.90）"
     scenario: fresh-start
     manager: home
     view: rig
