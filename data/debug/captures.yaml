@@ -96,7 +96,7 @@ captures:
     view: panel
     attempts: 1
     window_pitch: 2
-    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(1), ApplySubstitutionForCapture, CloseSubstitutionForCapture, FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), shot, wait_until(PitchInFlightForCapture), expect(TacticsAcceptingInputForCapture=True), shot]
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(1), ApplySubstitutionForCapture, CloseSubstitutionForCapture, FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(TacticsAcceptingInputForCapture=True), shot]
 
   # ── 電光掲示板の風（issue #1810）。強い風（3.5m/s 以上）のときだけ矢印＋m/s が出て、弱い・無風の日は何も出ない ──
   # デモ試合には天気（＝風）が無いので、overrides で風速・向きを与えて掲示板（イニング間のスコア画面）を撮る。
