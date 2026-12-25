@@ -47,17 +47,4 @@ public sealed class InfielderFieldingRadiusWiringTests
         Assert.True(veryLow >= coeff.InfielderFieldingRadiusFloorM, $"veryLow={veryLow}");
         Assert.True(veryHigh <= coeff.InfielderFieldingRadiusCapM, $"veryHigh={veryHigh}");
     }
-
-    [Fact]
-    public void DiveReach_NeverExceedsRadius_EvenWhenFloorIsBelowDiveReach()
-    {
-        // InfielderDiveReachM（issue前からの飛びつきリーチ）は「常に半径以下」の約束がある。
-        // 半径の下限を飛びつきリーチより小さく設定しても（想定外の係数誤設定）、FieldInfieldGrounder の
-        // diveReach[k] = Min(cutRadius[k], InfielderDiveReachM) がこの約束を構造的に守ることを固定する。
-        var coeff = new FieldingCoefficients { InfielderFieldingRadiusFloorM = 1.0 };
-        var radius = FieldingResolver.InfielderRadius(Shortstop(1), coeff);
-        var diveReach = System.Math.Min(radius, coeff.InfielderDiveReachM);
-
-        Assert.True(diveReach <= radius);
-    }
 }

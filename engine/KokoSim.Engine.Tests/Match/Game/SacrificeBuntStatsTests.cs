@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Debugging;
+using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
@@ -66,82 +68,34 @@ public sealed class SacrificeBuntStatsTests
     }
 
     /// <summary>
-    /// 一塁封殺（ForceOutAtSecond, issue bunt-no-take-on-ball-pitches）は打者が生きている（野選相当）ので、
-    /// 犠打（SH）にはせず通常の打数（AB）として計上する。GameEngine は
-    /// isSacBunt: buntOutcome == BuntResult.SacrificeSuccess を渡す＝ForceOutAtSecond では常に false。
+    /// 封殺（ForceOutAtSecond/Third/Home）・小フライ併殺は打者が生きている（野選相当）か犠打ではないので、
+    /// 犠打（SH）にせず通常の打数（AB）として計上する（issue #2605: 式を写さず試合を通して見る）。
+    /// 走者を置いてバントを転がし、封殺になった打席（BuntForceOuts が増えた打席）だけを拾う。
     /// </summary>
-    [Fact]
-    public void RecordBatting_ForceOutAtSecond_CountsAsAtBat_NotSH()
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public void ForceOutOnBunt_CountsAsAtBat_NotSH(bool first, bool second, bool third)
     {
-        var team = TeamOf("A");
-        var batter = team.BattingOrder[0];
-        var state = new TeamState(team);
-        var isSacBunt = BuntResult.ForceOutAtSecond == BuntResult.SacrificeSuccess; // GameEngineと同じ式
-
-        state.RecordBatting(batter, PlateAppearanceResult.InPlayOut, rbi: 0, isSacBunt: isSacBunt);
-
-        var line = state.BuildBattingLines().Single(l => l.Order == 1);
-        Assert.Equal(1, line.AtBats);
-        Assert.Equal(0, line.SacrificeHits);
-    }
-
-    /// <summary>
-    /// 二塁封殺（ForceOutAtThird, 1・2塁の真のフォース）も一塁封殺と同じ理由（打者生存＝野選相当）で
-    /// 犠打ではなく通常の打数として計上する。GameEngine は isSacBunt: buntOutcome == SacrificeSuccess を
-    /// 渡す＝ForceOutAtThird でも常に false。
-    /// </summary>
-    [Fact]
-    public void RecordBatting_ForceOutAtThird_CountsAsAtBat_NotSH()
-    {
-        var team = TeamOf("A");
-        var batter = team.BattingOrder[0];
-        var state = new TeamState(team);
-        var isSacBunt = BuntResult.ForceOutAtThird == BuntResult.SacrificeSuccess; // GameEngineと同じ式
-
-        state.RecordBatting(batter, PlateAppearanceResult.InPlayOut, rbi: 0, isSacBunt: isSacBunt);
-
-        var line = state.BuildBattingLines().Single(l => l.Order == 1);
-        Assert.Equal(1, line.AtBats);
-        Assert.Equal(0, line.SacrificeHits);
-    }
-
-    /// <summary>
-    /// 本塁封殺（ForceOutAtHome, 満塁の真のフォース）も同じ理由（打者生存＝野選相当）で犠打ではなく
-    /// 通常の打数として計上する。GameEngine は isSacBunt: buntOutcome == SacrificeSuccess を渡す＝
-    /// ForceOutAtHome でも常に false。
-    /// </summary>
-    [Fact]
-    public void RecordBatting_ForceOutAtHome_CountsAsAtBat_NotSH()
-    {
-        var team = TeamOf("A");
-        var batter = team.BattingOrder[0];
-        var state = new TeamState(team);
-        var isSacBunt = BuntResult.ForceOutAtHome == BuntResult.SacrificeSuccess; // GameEngineと同じ式
-
-        state.RecordBatting(batter, PlateAppearanceResult.InPlayOut, rbi: 0, isSacBunt: isSacBunt);
-
-        var line = state.BuildBattingLines().Single(l => l.Order == 1);
-        Assert.Equal(1, line.AtBats);
-        Assert.Equal(0, line.SacrificeHits);
-    }
-
-    /// <summary>
-    /// 小フライ併殺（PopOutDoubledOff, design-09「小フライ併殺」）も打者はフライアウトで犠打ではない。
-    /// GameEngine は isSacBunt: buntOutcome == SacrificeSuccess を渡す＝PopOutDoubledOff でも常に false。
-    /// </summary>
-    [Fact]
-    public void RecordBatting_PopOutDoubledOff_CountsAsAtBat_NotSH()
-    {
-        var team = TeamOf("A");
-        var batter = team.BattingOrder[0];
-        var state = new TeamState(team);
-        var isSacBunt = BuntResult.PopOutDoubledOff == BuntResult.SacrificeSuccess; // GameEngineと同じ式
-
-        state.RecordBatting(batter, PlateAppearanceResult.InPlayOut, rbi: 0, isSacBunt: isSacBunt);
-
-        var line = state.BuildBattingLines().Single(l => l.Order == 1);
-        Assert.Equal(1, line.AtBats);
-        Assert.Equal(0, line.SacrificeHits);
+        var seen = 0;
+        for (ulong seed = 1; seed <= 600 && seen < 3; seed++)
+        {
+            var prog = new MatchProgression(TeamOf("A"), TeamOf("H"), new GameContext(), seed,
+                new ScenarioStart { Inning = 1, IsTop = true, Outs = 0, OnFirst = first, OnSecond = second, OnThird = third });
+            prog.ForceNext(ForcedOutcome.BuntInPlay);
+            if (prog.AdvancePitch() != AdvancePitchResult.Pitch) continue;
+            prog.SetPitchBattingOverride(offenseIsAway: true, PitchBattingOverride.Bunt);
+            if (prog.AdvancePitch() != AdvancePitchResult.PlateAppearance) continue;
+            var result = prog.BuildResult();
+            if (result.AwayTactics.BuntForceOuts == 0) continue;
+            seen++;
+            var line = result.AwayBatting.Single(l => l.PlateAppearances == 1);
+            Assert.Equal(1, line.AtBats);
+            Assert.Equal(0, line.SacrificeHits);
+            Assert.All(result.Log, e => Assert.False(e.IsSacBunt));
+        }
+        Assert.True(seen > 0, "封殺になったバント打席が1度も出なかった（探索範囲を広げる）");
     }
 
     // ===== BattingStatLine（打率・出塁率の分母から完全に除外） =====
