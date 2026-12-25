@@ -7487,12 +7487,12 @@ namespace KokoSim.Unity.Match
             var sb = new System.Text.StringBuilder("anchor=" + anchor.ToString("F2"));
             // post＝頭出しの後に足す処理。実プレーはスイング中に根の x を基準へ戻す（#2652）ので、
             // 頭出しの積分が乗せた x のドリフトを外して、基準＋off へ置いて測る
-            void Measure(string name, System.Action setup, System.Action post = null)
+            void Measure(string name, System.Action setup, System.Action post = null, System.Action<float> seeker = null)
             {
                 setup();
                 _hipRefValid = false; _rearRefValid = false;
-                SeekBatter(HipRefSeekSec);
-                SeekBatter(anchor);
+                if (seeker != null) { seeker(HipRefSeekSec); seeker(anchor); }
+                else { SeekBatter(HipRefSeekSec); SeekBatter(anchor); }
                 if (post != null) { post(); FixBatterPose(); AlignBat(); }
                 var tr = _root.transform;
                 var axis = (_bat.transform.rotation * Vector3.up).normalized;
@@ -7527,20 +7527,18 @@ namespace KokoSim.Unity.Match
                 Measure("立ち位置を旧へ", () => { Reset(); SetActorXZ(_batter, standX - (savedOff ? 0f : DuelBatterTopOpen.StandCloserM), _batter.BasePos.z); });
                 Measure("踏み出し・腰なし", () => { Reset(); _cal.StrideSquare = 0f; _cal.HipHold = 0f; });
                 Measure("補正なし・立ち位置は現状", () => { Reset(); _cal.TopOpenDeg = 0f; _cal.StrideSquare = 0f; _cal.HipHold = 0f; _cal.TopBatMinElevDeg = 0f; });
-                // 実プレー（#2652）: 根を基準＋(ox,oz)へ置く。実プレーの根Δは接触で x=0（補正あり）・z≈+0.17（補正なし・踏み込み）。
-                // ox を足すのは立ち位置（BatterX）を本塁側（+x）へ寄せるのと同じ
-                foreach (float oz in new[] { 0.17f, 0.12f, 0.07f, 0.02f })
-                    foreach (float ox in new[] { 0f, 0.05f, 0.10f, 0.15f, 0.20f, 0.25f, 0.30f })
+                // 実プレー（#2652）: 頭出しの積分でなく、実プレーと同じ手順（構え直後の水平ドリフトを PlayRebaseSec で基準へ戻し、
+                // その後は x だけ毎コマ戻す＝StepActor）で接触まで進めて測る。stand＝立ち位置を本塁側（+x）へ寄せる量
+                foreach (bool rebaseX in new[] { false, true })
+                    foreach (float stand in new[] { 0f, 0.05f, 0.10f, 0.15f, 0.20f })
                     {
-                        float px = ox, pz = oz;
-                        Measure("根(" + px.ToString("F2") + "," + pz.ToString("F2") + ")", Reset, () =>
+                        bool rx = rebaseX; float st = stand;
+                        Measure("実プレー x補正" + (rx ? "あり" : "なし") + " 寄せ" + st.ToString("F2"), () =>
                         {
-                            var lp = _batter.Go.transform.localPosition;
-                            lp.x = _batter.BasePos.x + px;
-                            lp.z = _batter.BasePos.z + pz;
-                            _batter.Go.transform.localPosition = lp;
-                        });
-                    }
+                            Reset();
+                            SetActorXZ(_batter, standX + st, _batter.BasePos.z);
+                        }, null, t => SeekBatterLikePlay(t, rx));
+            }
             }
             finally
             {
@@ -7550,6 +7548,36 @@ namespace KokoSim.Unity.Match
                 SeekBatter(orig);
             }
             return sb.ToString();
+        }
+
+        /// <summary>実プレーの打者の根の動かし方（頭出し→基準へ戻す→以降 x だけ毎コマ戻す）を再現する頭出し（撮影の実測用・#2652）。</summary>
+        private const float PlayRebaseSec = 0.75f;
+        private void SeekBatterLikePlay(float clipTime, bool rebaseX)
+        {
+            var a = _batter;
+            CancelFade(a);
+            a.Holding = false;
+            RewindActor(a);
+            float target = Mathf.Clamp(clipTime, 0f, a.Clip.length - 0.001f);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(target * 60f));
+            float dt = target / steps;
+            bool rebased = false;
+            for (int i = 0; i < steps; i++)
+            {
+                EvaluateGraph(a, dt);
+                float t = dt * (i + 1);
+                if (!rebased && t >= PlayRebaseSec) { RebaseActorXZ(a); rebased = true; }
+                else if (rebased && rebaseX)
+                {
+                    var lp = a.Go.transform.localPosition;
+                    lp.x = a.BasePos.x;
+                    a.Go.transform.localPosition = lp;
+                }
+            }
+            a.Time = target;
+            a.PoseAdvanced = true;
+            FixBatterPose();
+            AlignBat();
         }
 
         private const float HipRefSeekSec = 0.85f;
