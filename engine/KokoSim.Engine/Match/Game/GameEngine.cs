@@ -1039,12 +1039,13 @@ public static class GameEngine
             var squeezeSign = sign == OffensiveSign.Squeeze && bases.Third is not null ? sign : (OffensiveSign?)null;
             var squeezeThirdRunner = bases.Third;
             // ウエストを読まれる確率（設計書02 §4.4）。現在の局面（捕手・アウト・点差）から都度求める純関数。
-            // 捕手の効きは Fielding（SqueezeReadPerLead は名前に反して捕手の Lead ではなく Fielding にかかる）。
+            // 読みは盗塁のピッチアウトと同じ入口＝捕手リード＋投手センス（投手系の効き・issue #2615）。守備は読まない。
             // 打席頭の brain スクイズは頭の値で1回だけ計算（＝従来と完全一致）、手動スクイズ（issue #492 C）は
             // 打席途中に押されうるので下の投球ループで球ごとに取り直す。
             // 守備が采配AIなら采配能力・ティアで読む力が変わる（設計書11 §1・§2・issue #1490。標準采配は×1.0）。
             double SqueezeWasteNow() => StealReadModel.SqueezeWasteProbability(
-                ctx.Fielding.AbilityEffect.Fielding(defense.Catcher.Fielding),
+                ctx.Batting.AbilityEffect.Pitching(defense.Catcher.Lead),
+                ctx.Batting.AbilityEffect.Pitching(currentPitcher.PitcherSense),
                 outs == 1 && Math.Abs(offense.Runs - defense.Runs) <= 1,
                 ctx.Tactics, defense.ReadMultiplier);
             var squeezeWaste = squeezeSign is null ? 0.0 : SqueezeWasteNow();

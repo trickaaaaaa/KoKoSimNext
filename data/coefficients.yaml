@@ -1503,7 +1503,8 @@ tactics:
   put_in_play_contact_boost: 0.14  # 当てに行け
   put_in_play_power_penalty: 0.18
   squeeze_read_base: 0.08          # ウエスト（バッテリー察知）
-  squeeze_read_per_lead: 0.002
+  squeeze_read_per_lead: 0.002   # 捕手リード（効き後）1あたり。issue #2615 で守備から変更
+  squeeze_read_pitcher_sense_slope: 0.0005   # 投手センス（効き後）1あたり
   squeeze_read_obvious_bonus: 0.05
   squeeze_read_max: 0.60  # ウエストを読まれる確率の上限
   # 陣形→初期守備位置（効果は幾何＝物理から出る, §2.1）
