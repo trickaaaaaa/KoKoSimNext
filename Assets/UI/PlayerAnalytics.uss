@@ -256,10 +256,10 @@
 .pa-root .pa-sharelegend__k { font-size: 14px; color: var(--pa-sub); margin-right: 2px; }
 .pa-sharelegend__v { font-size: 14px; color: var(--pa-ink); }
 .pa-dim .pa-sharelegend__v { color: var(--sbk-mute-soft); }
-.pa-seg--gb { background-color: var(--tm-strength); }
-.pa-seg--ld { background-color: var(--tm-defense); }
-.pa-seg--fb { background-color: var(--tm-pitching); }
-.pa-seg--hard { background-color: var(--tm-batting); }
+.pa-seg--gb { background-color: var(--pa-seg-gb); }
+.pa-seg--ld { background-color: var(--pa-seg-ld); }
+.pa-seg--fb { background-color: var(--pa-seg-fb); }
+.pa-seg--hard { background-color: var(--pa-seg-hard); }
 .pa-seg--med { background-color: #d9a441; }
 .pa-seg--soft { background-color: var(--hm-tx-4); }
 .pa-qgrid { flex-direction: row; border-top-width: 1px; border-top-color: var(--pa-faint); padding-top: 6px; flex-shrink: 0; }
@@ -347,7 +347,7 @@
 .pa-c-n66 { width: 66px; -unity-text-align: middle-right; }
 .pa-trow > .pa-cell-last, .pa-table__head > .pa-cell-last { margin-right: 0; }
 .pa-wl { width: 22px; height: 20px; border-radius: 5px; font-size: 14px; -unity-text-align: middle-center; margin-right: 8px; }
-.pa-root .pa-wl--w { background-color: var(--ms-pos-p-bg); color: var(--ms-pos-p-tx); }
+.pa-root .pa-wl--w { background-color: var(--pa-win-bg); color: var(--pa-win-tx); }
 .pa-root .pa-wl--l { background-color: #d6e6f3; color: #1f4f7a; }
 .pa-root .pa-wl--d { background-color: #e6e3dc; color: #55524b; }
 .pa-res__score { font-size: 14px; color: var(--pa-ink); }

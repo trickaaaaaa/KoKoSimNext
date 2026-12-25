@@ -831,7 +831,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 /* ホームの本体は下の「ホーム（Home.*.mock 準拠）」の節。 */
 
 /* 調子5段階の色（選手一覧・主将指名など全画面共通）。
-   値の正は tokens.uss の --cond-*（この画面群は tokens.uss を読まないため写し。両者を必ず一致させること）。
+   値の正は tokens.uss の --cond-*（var() で読む）。
    色分岐はC#側で Condition enum から行い、表示文字列で比較しない。 */
 .cond--best { color: var(--cond-best); }    /* = --cond-best 絶好調（赤） */
 .cond--good { color: var(--cond-good); }    /* = --cond-good 好調（橙） */

@@ -3260,7 +3260,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     flex-shrink: 0;
 }
 .rank-badge--S { background-color: #F6E3B4; color: #6B4A00; }
-.rank-badge--A { background-color: var(--ms-pos-p-bg); color: var(--ms-pos-p-tx); }
+.rank-badge--A { background-color: var(--rank-a-bg); color: var(--rank-a-tx); }
 .rank-badge--B { background-color: #F8DCC6; color: #8A3D0C; }
 .rank-badge--C { background-color: #F3EAB8; color: #5F4D00; }
 .rank-badge--D { background-color: #DCEBC9; color: #35560F; }

@@ -16,6 +16,18 @@ class CheckUssColorsTests(unittest.TestCase):
         hits = [h for h in M.scan(M.token_map()) if h[3]]
         self.assertEqual(hits, [], "\n".join(f"{f}:{i}: {c} -> {t}" for f, i, c, t in hits))
 
+    def test_color_ok_marker_skips_line(self):
+        import tempfile
+        d = pathlib.Path(tempfile.mkdtemp()); (d / "a.uss").write_text(
+            ".a { color: #1D1B18; } /* uss-color-ok: 別の役割 */\n.b { color: #1D1B18; }\n", encoding="utf-8")
+        old = M.UI, M.ROOT
+        M.UI, M.ROOT = d, d
+        try:
+            hits = M.scan({"#1d1b18": ["--tb-ink"]})
+        finally:
+            M.UI, M.ROOT = old
+        self.assertEqual([h[1] for h in hits], [2])
+
 
 if __name__ == "__main__":
     unittest.main()

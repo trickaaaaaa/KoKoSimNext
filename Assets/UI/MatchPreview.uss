@@ -68,7 +68,7 @@ Label {
 }
 .mp-announce .switch {
     background-color: rgba(255, 255, 255, 0.10);
-    border-color: var(--hm-on-accent-chip);
+    border-color: var(--mp-on-band-line);
 }
 .mp-announce .switch__knob { background-color: var(--hm-tx-3); }
 .mp-announce .switch--on { background-color: var(--tb-text); border-color: var(--tb-text); }
@@ -100,7 +100,7 @@ Label {
     width: 1px;
     height: 60px;
     flex-shrink: 0;
-    background-color: var(--hm-on-accent-chip);
+    background-color: var(--mp-on-band-line);
     margin: 0 28px;
 }
 
@@ -164,7 +164,7 @@ Label {
     width: 1px;
     height: 20px;
     margin: 0 36px;
-    background-color: var(--hm-on-accent-chip);
+    background-color: var(--mp-on-band-line);
 }
 .mp-cond__icon {
     width: 18px;
@@ -175,7 +175,7 @@ Label {
 .mp-cond__icon--sun { color: #F2C25A; }
 .mp-cond__icon--cloud { color: var(--tb-sub); }
 .mp-cond__icon--rain { color: #7FA8D1; }
-.mp-cond__icon--temp { color: var(--cond-good); }
+.mp-cond__icon--temp { color: var(--mp-temp-icon); }
 .mp-cond__wind {
     width: 60px;
     height: 44px;

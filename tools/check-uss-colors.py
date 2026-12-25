@@ -6,6 +6,8 @@ tokens.uss に同じ値の変数があるのに var(--…) を通さず色を書
   python3 tools/check-uss-colors.py --all      # 固有の色（トークン無し）も一覧に出す（終了コードは変えない）
 変数の定義（--x: …。行の途中も含む）・コメント・url() は数えない。tokens.uss は定義の置き場なので対象外。
 .sbk 内で値が変わる変数があるので、替える先は値でなく役割で選ぶこと。
+役割が違うのに値がたまたまトークンと同じ固有の色は、その行に /* uss-color-ok: 理由 */ と書けば数えない（借用を避けるため）。
+2か所以上で使う固有の色は tokens.uss に役割の名前を付ける。
 """
 import re, sys, pathlib
 
@@ -39,8 +41,12 @@ def scan(tokens):
     for f in sorted(UI.rglob("*.uss")):
         if f.name == "tokens.uss":
             continue
-        text = strip_comments(f.read_text(encoding="utf-8"))
+        raw = f.read_text(encoding="utf-8")
+        raw_lines = raw.splitlines()
+        text = strip_comments(raw)
         for i, line in enumerate(text.splitlines(), 1):
+            if "uss-color-ok" in raw_lines[i - 1]:
+                continue
             if re.match(r"\s*--[a-z0-9-]+\s*:", line):
                 continue
             line2 = re.sub(r"url\([^)]*\)", "", line)

@@ -451,6 +451,12 @@
     --ms-bench-edge: #B5AFA4;   /* 控えの背番号の箱の枠 */
     --ms-atbat:      #F7EEDF;   /* 今の打者の行の地 */
     --ms-atbat-ink:  #C08410;   /* 今の打者の名前（山吹を濃くしてベージュの上で読めるように） */
+    --rank-a-bg:     #F6D4D0;  --rank-a-tx:     #8A1F1A;   /* ランクAのバッジ */
+    --pa-win-bg:     #F6D4D0;  --pa-win-tx:     #8A1F1A;   /* 選手分析の勝ち（W）の印 */
+    --pa-seg-gb:     #8F6233;  --pa-seg-ld:     #4C8A5C;   /* 打球の種類の帯: ゴロ・ライナー */
+    --pa-seg-fb:     #3A5E9E;  --pa-seg-hard:   #C0453A;   /* フライ・強い当たり */
+    --mp-temp-icon:  #E8904A;   /* 試合前の気温アイコン */
+    --mp-on-band-line: rgba(255, 255, 255, 0.16);   /* 試合前の帯の区切り線・スイッチの枠 */
     --ms-pos-p-bg:   #F6D4D0;  --ms-pos-p-tx:   #8A1F1A;   /* 守備位置チップ: 投 */
     --ms-pos-c-bg:   #DBE8F5;  --ms-pos-c-tx:   #1D4E80;   /* 捕 */
     --ms-pos-if-bg:  #F6E6CF;  --ms-pos-if-tx:  #7A4510;   /* 一・二・三・遊 */
