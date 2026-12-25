@@ -251,24 +251,6 @@ public sealed class FieldViewCutTests
         Assert.True(checkedPlays >= 5, $"外野単打の芝居つきプレーが {checkedPlays} 件しかない＝テストが空回り");
     }
 
-    /// <summary>判定オーバーレイは短くした尺の中に必ず収まる（「切ったせいで一度も見えない」を作らない）。</summary>
-    [Fact]
-    public void ShortenedTail_StillCoversTheJudgementWindow()
-    {
-        const double hold = 0.6;
-        const double tail = 0.6;
-        var bad = new List<string>();
-
-        foreach (var (entry, play) in Plays())
-        {
-            if (PlaybackEvaluator.LastJudgementEndTime(play, hold) is not { } judged) continue;
-            // MatchLiveController.PlayEndTime と同じ組み方（判定の窓を必ず max で含める）。
-            var end = Math.Max(Math.Min(play.Dur, PlaybackDisplaySync.LastActionTime(play) + tail), judged);
-            if (end < judged - 1e-9) bad.Add($"{entry}: 判定が {judged - end:F2}s ぶん切れる");
-        }
-        Assert.True(bad.Count == 0, string.Join(" / ", bad.Take(5)));
-    }
-
     // ---- 補助 ----
 
     private static IEnumerable<(string Result, PlaybackPlay Play)> Plays()

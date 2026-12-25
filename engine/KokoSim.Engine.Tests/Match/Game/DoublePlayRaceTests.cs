@@ -286,14 +286,10 @@ public sealed class DoublePlayRaceTests
     // 二塁封殺より低い（守備に有利）ときだけ選ばれる。ゲート不成立の大多数のケースは
     // 上のテスト（一塁走者のみ・FielderRole未指定）が既に固定している＝完全不変。
 
-    /// <summary>自己フォース一段目（処理野手自身が対象塁へ走り込む）の到達時刻[s]（issue #1273）。
-    /// 送球でなく自分の脚（<see cref="BaserunningCoefficients.SelfForceFielderSprintSpeedMps"/>）で運ぶ＝
-    /// BaserunningModel.SelfForceArriveAtBaseSeconds（private）と同じ式。</summary>
+    /// <summary>自己フォース一段目（処理野手自身が対象塁へ走り込む）の到達時刻[s]（issue #1273・#1549）。
+    /// 式を写さず本体（BaserunningModel.SelfForceArriveAtBaseSeconds）をそのまま呼ぶ＝本体の配線が外れたら赤くなる（issue #2605）。</summary>
     private static double SelfForceArriveAtBase(HomePlayContext home, Vector3D targetPoint)
-    {
-        var sprintSpeedMps = home.SelfForceSprintSpeedMps ?? C.SelfForceFielderSprintSpeedMps;
-        return home.Situation.BallFieldedAtSeconds + (home.Situation.BallFieldedPoint - targetPoint).Length / sprintSpeedMps;
-    }
+        => BaserunningModel.SelfForceArriveAtBaseSeconds(home, targetPoint, C);
 
     private static double PLeadSafe(
         HomePlayContext home, Player runner, int fromBase, HomePlayResolver.BasePlayParams force)

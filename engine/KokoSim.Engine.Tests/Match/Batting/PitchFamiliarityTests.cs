@@ -1,3 +1,4 @@
+using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Batting;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Pitching;
@@ -114,13 +115,25 @@ public sealed class PitchFamiliarityTests
     [Fact]
     public void Quality_RisesAsPitchFamiliarityLevelRises()
     {
+        // 本体の ContactModel.Resolve を同じシードで見慣れ度だけ変えて呼び、両方フェアになった球の品質の差を見る
+        // （品質への足し算をテスト側に写さない・issue #2605）。ContactModel.cs の配線が外れると差が消えて赤くなる。
         var plan = PlanOf(PitchType.Fastball);
         var feat = Feat(0.1);
-        var lowBias = ContactModel.PitcherContactQualityBias(plan, feat, C)
-            + C.PitchFamiliarityQualityPerLevel * ContactModel.PitchFamiliarityEffect(0.0, plan.PitchRank, C);
-        var highBias = ContactModel.PitcherContactQualityBias(plan, feat, C)
-            + C.PitchFamiliarityQualityPerLevel * ContactModel.PitchFamiliarityEffect(C.PitchFamiliarityBaselineLevel + 4.0, plan.PitchRank, C);
-        Assert.True(highBias > lowBias);
+        var raised = 0;
+        var compared = 0;
+        for (ulong seed = 1; seed <= 300; seed++)
+        {
+            var (_, b0) = ContactModel.Resolve(Batter, plan, feat, true, C, new Xoshiro256Random(seed), pitchFamiliarityLevel: 0.0);
+            var (_, b1) = ContactModel.Resolve(Batter, plan, feat, true, C, new Xoshiro256Random(seed),
+                pitchFamiliarityLevel: C.PitchFamiliarityBaselineLevel + 4.0);
+            if (b0?.ContactQuality is not { } q0 || b1?.ContactQuality is not { } q1) continue;
+            if (q0 <= ContactModel.QualityMin || q1 >= C.QualityMax) continue;   // 打ち切りに当たった球は差が出ない
+            compared++;
+            Assert.True(q1 >= q0, $"seed {seed}: 見慣れるほど品質が下がった {q0:F4} → {q1:F4}");
+            if (q1 > q0) raised++;
+        }
+        Assert.True(compared > 30, $"比べた打球が少ない（{compared}）");
+        Assert.Equal(compared, raised);
     }
 
     // ── 継投リセット（TeamState） ──
