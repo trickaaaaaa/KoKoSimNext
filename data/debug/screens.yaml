@@ -2879,6 +2879,8 @@ screens:
       - click: ev-skip
       - wait: 5
       - click: .choice-btn[1]
+      - wait: 5
+      - click: ev-novel
       - wait: 10
       - shot: 03-stop-reason-2965
 
