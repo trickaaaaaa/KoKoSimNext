@@ -217,7 +217,7 @@ public sealed class InjuryTypeAndMatchTests
             for (var i = 0; i < 4000; i++)
             {
                 // paIndex を振って独立ストリームを回す。
-                if (MatchInjuryModel.Roll(InjuryScene.HitByPitch, 0.2, victim, "T", 1, true, i,
+                if (MatchInjuryModel.Roll(InjuryScene.HitByPitch, 0.2, victim, "T", true, 1, true, i,
                         rng, c, new SkillCoefficients(), InjuryCatalog.Default) is not null) n++;
             }
             return n;
@@ -234,6 +234,51 @@ public sealed class InjuryTypeAndMatchTests
 
     // ===== C. 試合後の反映（試合中発生 ＋ 押して出場） =====
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Ledger_IgnoresOpponentInjury_WithSameSourceId(bool managerIsAway)
+    {
+        // 相手校の選手が同じ SourceId(7) で受傷しても、自校の部員(Id=7)は怪我をしない（issue #2914）。
+        var dp = new DevelopingPlayer { Id = 7, Name = "自校部員" };
+        var draw = new InjuryDraw(InjuryType.Fracture, InjurySite.Hand, InjurySeverity.Moderate, 2.0);
+        var detail = new GameResult
+        {
+            AwayName = "A", HomeName = "H", AwayRuns = 0, HomeRuns = 0,
+            InningsPlayed = 9, TotalPitches = 0, PitcherChanges = 0,
+            Injuries = new[]
+            {
+                new MatchInjuryEvent(5, true, InjuryScene.HitByPitch, "X", "相手選手", 7, 3, draw, IsAway: !managerIsAway),
+            },
+        };
+
+        var outcomes = MatchInjuryLedger.Apply(detail, managerIsAway, new[] { dp },
+            new Xoshiro256Random(1), Inj);
+
+        Assert.Equal(InjurySeverity.None, dp.Injury);
+        Assert.Empty(outcomes);
+    }
+
+    [Fact]
+    public void Ledger_AppliesHomeSideInjury_WhenManagerIsHome()
+    {
+        var dp = new DevelopingPlayer { Id = 7, Name = "受傷者" };
+        var draw = new InjuryDraw(InjuryType.Fracture, InjurySite.Hand, InjurySeverity.Moderate, 2.0);
+        var detail = new GameResult
+        {
+            AwayName = "A", HomeName = "H", AwayRuns = 0, HomeRuns = 0,
+            InningsPlayed = 9, TotalPitches = 0, PitcherChanges = 0,
+            Injuries = new[]
+            {
+                new MatchInjuryEvent(5, false, InjuryScene.HitByPitch, "H", "受傷者", 7, 3, draw, IsAway: false),
+            },
+        };
+        var outcomes = MatchInjuryLedger.Apply(detail, managerIsAway: false, new[] { dp },
+            new Xoshiro256Random(1), Inj);
+        Assert.Equal(InjurySeverity.Moderate, dp.Injury);
+        Assert.Single(outcomes);
+    }
+
     [Fact]
     public void Ledger_AppliesMatchInjury_ToRosterById()
     {
@@ -245,7 +290,7 @@ public sealed class InjuryTypeAndMatchTests
             InningsPlayed = 9, TotalPitches = 0, PitcherChanges = 0,
             Injuries = new[]
             {
-                new MatchInjuryEvent(5, true, InjuryScene.HitByPitch, "A", "受傷者", 7, 3, draw),
+                new MatchInjuryEvent(5, true, InjuryScene.HitByPitch, "A", "受傷者", 7, 3, draw, IsAway: true),
             },
         };
 
@@ -314,7 +359,7 @@ public sealed class InjuryTypeAndMatchTests
                 Injuries = new[]
                 {
                     new MatchInjuryEvent(5, true, InjuryScene.HitByPitch, "A", "故障者", 3, 3,
-                        new InjuryDraw(InjuryType.Fracture, InjurySite.Hand, InjurySeverity.Severe, 2.0)),
+                        new InjuryDraw(InjuryType.Fracture, InjurySite.Hand, InjurySeverity.Severe, 2.0), IsAway: true),
                 },
             };
         }
