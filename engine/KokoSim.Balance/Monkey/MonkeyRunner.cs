@@ -209,7 +209,11 @@ public static class MonkeyRunner
             .GroupBy(x => x.Failure.Signature).OrderBy(g => g.Key, StringComparer.Ordinal);
         foreach (var g in bySig)
         {
-            var first = g.OrderBy(x => x.Outcome.Case.Seed).First();
+            // 同じ署名に不具合と観察が混ざったら不具合とし、代表も不具合の中でシードが最小のものにする（issue #2947）。
+            var pool = g.Any(x => x.Failure.Severity == FailureSeverity.Bug)
+                ? g.Where(x => x.Failure.Severity == FailureSeverity.Bug)
+                : g.AsEnumerable();
+            var first = pool.OrderBy(x => x.Outcome.Case.Seed).First();
             var minimal = first.Outcome.Case;
             if (first.Failure.Severity == FailureSeverity.Bug || first.Failure.Signature.StartsWith("illegal", StringComparison.Ordinal))
                 minimal = Shrink(first.Outcome.Case, g.Key, maxReruns: 24, run);
