@@ -131,15 +131,4 @@ internal static class YamlSentinelSupport
             Walk(f.GetValue(o), acc, visited, depth + 1);
     }
 
-    public static string FindDataFile(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", fileName);
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException($"data/{fileName} がリポジトリ内に見つかりません。");
-    }
 }

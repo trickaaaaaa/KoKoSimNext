@@ -11,7 +11,7 @@ public sealed class AbilityShardTests
     private static IReadOnlySet<string> SensitivityUniverse()
     {
         var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+            TestData.Find("balance-targets.yaml"));
         var only = new HashSet<string>(targets.Abilities.Keys);
         only.UnionWith(AbilityCatalog.All.Select(a => a.Id).Where(id => !targets.InertExempt.ContainsKey(id)));
         return only;

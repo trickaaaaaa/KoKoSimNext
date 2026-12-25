@@ -23,12 +23,7 @@ public sealed class InjuryTypeAndMatchTests
     private static readonly InjuryCoefficients Inj = new();
 
     private static string DataPath(string file)
-    {
-        var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "data"))) dir = dir.Parent;
-        Assert.NotNull(dir);
-        return Path.Combine(dir!.FullName, "data", file);
-    }
+        => TestData.Find(file);
 
     // ===== A. 傷病の種類 =====
 

@@ -14,7 +14,7 @@ public sealed class LoggedErrorsAgreeTests
     [InlineData(2024UL)]
     public void LoggedErrors_EqualBoxScoreErrors(ulong seed)
     {
-        var s = GameSimulation.Run(150, seed, BalanceRegressionTests.FindDataFile("coefficients.yaml"));
+        var s = GameSimulation.Run(150, seed, TestData.Find("coefficients.yaml"));
         Assert.True(s.ThrowErrorsByPos.Sum() > 0, "走塁中の悪送球が1件も起きない＝検査にならない");
         Assert.Equal(s.TotalErrors, s.TotalLoggedErrors);
     }

@@ -15,7 +15,7 @@ public sealed class StadiumRegressionTests
 {
     private static FieldGeometry Stadium(string id)
     {
-        var catalog = StadiumCatalogLoader.LoadCatalog(BalanceRegressionTests.FindDataFile("stadiums.yaml"));
+        var catalog = StadiumCatalogLoader.LoadCatalog(TestData.Find("stadiums.yaml"));
         return catalog[id].ToFieldGeometry();
     }
 
@@ -24,7 +24,7 @@ public sealed class StadiumRegressionTests
     [InlineData(2024UL)]
     public void NarrowStandardWide_OrderHomeRunsAndSlugging(ulong seed)
     {
-        var coeff = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeff = TestData.Find("coefficients.yaml");
         const int atBats = 40000;
 
         var narrow = AtBatSimulation.Run(atBats, seed, coeff, Stadium("municipal_small_01"));
@@ -54,7 +54,7 @@ public sealed class StadiumRegressionTests
     [InlineData(2024UL)]
     public void NarrowStandardWide_OrderRunsPerTeam(ulong seed)
     {
-        var coeff = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeff = TestData.Find("coefficients.yaml");
         const int games = 3000;
 
         var narrow = GameSimulation.Run(games, seed, coeff, Stadium("municipal_small_01"));
@@ -79,7 +79,7 @@ public sealed class StadiumRegressionTests
     {
         // 甲子園(95/118)は実寸では両翼が狭い変則球場。地方の広い決勝球場(100/122)より本塁打が出やすい。
         // ※設計書13-stadiums §4 の旧記述「甲子園は本塁打が出にくい」は実寸と食い違う（OPEN-QUESTIONS Q11）。
-        var coeff = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeff = TestData.Find("coefficients.yaml");
         const int atBats = 40000;
 
         var koshien = AtBatSimulation.Run(atBats, seed, coeff, Stadium("koshien"));
@@ -103,7 +103,7 @@ public sealed class StadiumRegressionTests
     [InlineData(2024UL)]
     public void Koshien_LowerFence_LiftsHomeRunsOverTheDefaultField(ulong seed)
     {
-        var coeff = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeff = TestData.Find("coefficients.yaml");
         const int atBats = 40000;
 
         var koshien = AtBatSimulation.Run(atBats, seed, coeff, Stadium("koshien"));

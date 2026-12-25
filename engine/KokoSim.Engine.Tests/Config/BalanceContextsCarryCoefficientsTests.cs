@@ -22,7 +22,7 @@ public sealed class BalanceContextsCarryCoefficientsTests : IDisposable
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"coef-sentinel-{Guid.NewGuid():N}.yaml");
 
     public BalanceContextsCarryCoefficientsTests()
-        => File.WriteAllText(_path, YamlSentinelSupport.Build(YamlSentinelSupport.FindDataFile("coefficients.yaml")).Text);
+        => File.WriteAllText(_path, YamlSentinelSupport.Build(TestData.Find("coefficients.yaml")).Text);
 
     public void Dispose() => File.Delete(_path);
 

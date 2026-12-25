@@ -146,7 +146,7 @@ public sealed class OutfieldWildThrowErrorTests
     {
         // 判定（失策の帰属）と絵（陣形の Cutoff）は同じ表・同じ点で中継役を引く（issue #2359）
         Assert.Equal(expected, FormationTable.Default.CutoffRoleAt(x, z, runnersOn: true));
-        var yaml = KokoSim.Config.FormationsLoader.LoadFromFile(KokoSim.Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("defensive-formations.yaml"));
+        var yaml = KokoSim.Config.FormationsLoader.LoadFromFile(TestData.Find("defensive-formations.yaml"));
         Assert.Equal(expected, yaml.CutoffRoleAt(x, z, runnersOn: true));
         // 内野の打球には中継が無い
         Assert.Null(FormationTable.Default.CutoffRoleAt(5.0, 30.0, runnersOn: true));

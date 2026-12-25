@@ -14,7 +14,7 @@ public sealed class TeamColorTests
 {
     private static TeamColorPalette LoadReal()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("team-colors.yaml");
+        var path = TestData.Find("team-colors.yaml");
         var palette = TeamColorParser.Parse(File.ReadAllText(path));
         Assert.NotNull(palette);
         return palette!;

@@ -18,7 +18,7 @@ public sealed class AbilityPairTests
     private const ulong Seed = 42UL;
 
     private static AbilitySensitivityTargets LoadTargets()
-        => BalanceTargetsLoader.LoadAbilitySensitivityFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+        => BalanceTargetsLoader.LoadAbilitySensitivityFromFile(TestData.Find("balance-targets.yaml"));
 
     /// <summary>
     /// <c>KOKOSIM_ABILITY_SHARD=k/n</c> で組を割って回せる（issue #2174。いまの CI は割らずに1本＝ability-pairs）。yaml の pairs の並びの

@@ -19,7 +19,7 @@ public sealed class AbilityExtremeTests
     private const ulong Seed = 42UL;
 
     private static AbilitySensitivityTargets LoadTargets()
-        => BalanceTargetsLoader.LoadAbilitySensitivityFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+        => BalanceTargetsLoader.LoadAbilitySensitivityFromFile(TestData.Find("balance-targets.yaml"));
 
     [Trait("Category", "Heavy")]   // 台帳の能力 × 低高 ＋ 全能力同時 × 100試合（パワーだけ200・yaml の extremes.games）
     [Fact]

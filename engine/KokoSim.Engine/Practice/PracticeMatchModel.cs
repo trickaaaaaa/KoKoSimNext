@@ -21,8 +21,7 @@ public static class PracticeMatchModel
         return Math.Clamp(p, c.MinAccept, c.MaxAccept);
     }
 
-    /// <summary>受諾判定を1回引く。同シード同結果（不変条件#2）。</summary>
-    public static bool Accepts(Tier managerTier, Tier opponentTier, double fame,
-        PracticeMatchCoefficients c, IRandomSource rng)
-        => rng.NextDouble() < AcceptChance(managerTier, opponentTier, fame, c);
+    /// <summary>受諾判定を1回引く（乱数を必ず1回消費する）。同シード同結果（不変条件#2）。受諾の式はここだけ。</summary>
+    public static bool Accepts(double acceptChance, IRandomSource rng)
+        => rng.NextDouble() < acceptChance;
 }
