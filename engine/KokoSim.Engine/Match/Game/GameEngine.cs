@@ -788,6 +788,7 @@ public static class GameEngine
             }
             yield return Pitch();
 
+            offense.PaStartRuns = offense.Runs;   // 打席中に入った得点を数える起点（issue #2985）
             var batter = offense.PeekBatter();
             var batterOrder = offense.CurrentBatterOrder; // ライブ観戦のスタメン列ハイライト用（打順消費前に採取）
             var currentPitcher = defense.CurrentPitcher; // 成績計上用の投手アイデンティティ
@@ -3659,7 +3660,8 @@ public static class GameEngine
         defense.NotePitchingResult(result, Math.Max(1, ctx.Tactics.RattledThresholdFor(ctx.Batting.AbilityEffect.Phys(pitcher.Mental))
                 + Cohesion.RattledThresholdStep(defense.CohesionValue(ctx.Cohesion), ctx.Cohesion)),
             outsThisPa, BatteryChemistry.RecoveryOuts(ctx.Tactics.RattledRecoveryOuts,
-                defense.BatteryK(pitcher, ctx.Chemistry), ctx.Chemistry), runs);
+                defense.BatteryK(pitcher, ctx.Chemistry), ctx.Chemistry),
+            Math.Max(runs, offense.Runs - offense.PaStartRuns));
         defense.NoteBatteryOuts(pitcher, outsThisPa);
         defense.NoteFieldingOuts(pitcher, outsThisPa);
         offense.TickOffenseCalm();
