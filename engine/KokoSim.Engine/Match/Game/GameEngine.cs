@@ -3659,7 +3659,7 @@ public static class GameEngine
         defense.NotePitchingResult(result, Math.Max(1, ctx.Tactics.RattledThresholdFor(ctx.Batting.AbilityEffect.Phys(pitcher.Mental))
                 + Cohesion.RattledThresholdStep(defense.CohesionValue(ctx.Cohesion), ctx.Cohesion)),
             outsThisPa, BatteryChemistry.RecoveryOuts(ctx.Tactics.RattledRecoveryOuts,
-                defense.BatteryK(pitcher, ctx.Chemistry), ctx.Chemistry));
+                defense.BatteryK(pitcher, ctx.Chemistry), ctx.Chemistry), runs);
         defense.NoteBatteryOuts(pitcher, outsThisPa);
         defense.NoteFieldingOuts(pitcher, outsThisPa);
         offense.TickOffenseCalm();
