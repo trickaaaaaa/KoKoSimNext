@@ -85,6 +85,11 @@
      `ci.yml` の発火条件は `engine/` `data/` `global.json` だけで **`Assets/` は CI に無い**（issue #349）＝
      この検査だけが Assets のコンパイルを見る唯一のゲートである（PR #344 は using 漏れのまま main に入り
      Unity が丸ごと落ちた）。下の目視確認がブリッジ不応答でスキップになっても、**この検査はスキップできない**。
+   - **`Assets/` にファイルかフォルダを足したら、対の `.meta` も一緒にコミットする**（消した・名前を変えたときは `.meta` も同じように）。
+     忘れると CI の「Every asset has its .meta」が赤になり、マージできない（実例 PR #3110）。push の前に
+     `python3 tools/check-unity-meta.py` が緑になることを確かめる。`.meta` は、verify で `refresh` した後に
+     `__VERIFY_DIR__` 側にできたものを自分の worktree へ写す（次の `verify-checkout.sh` で捨てられるので、その前に）。
+     verify に接続できないときに `.cs` を足したなら、`fileFormatVersion: 2` と `guid: <新しい32桁の16進>` の2行で作る
    - 検証専用チェックアウト `__VERIFY_DIR__` に自分のブランチを反映する:
      `bash tools/verify-checkout.sh issue/__ISSUE__-agent`
      （素の `git checkout --detach` は前の検証で Unity が作った未追跡の .meta 等で止まる。このスクリプトは
