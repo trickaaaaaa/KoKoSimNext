@@ -152,13 +152,13 @@ public sealed record TrainingCoefficients
     /// </summary>
     public double HiddenAggressivenessExpPerAppearance { get; init; } = 40.0;
 
-    /// <summary>積極性（issue #2046）が実戦で届く上限[表示Lv]（生成の打ち切りの上側＝平均50＋40）。</summary>
+    /// <summary>積極性（issue #2046）が実戦で届く上限[表示Lv]（生成の打ち切りの上側＝表示83）より少し上の90。</summary>
     public double HiddenAggressivenessMaxLv { get; init; } = 90.0;
 
     /// <summary>緩急への強さ（打者の隠し能力・issue #2047・2026-12-07 オーナー決定）の伸び: 実戦の出場1回ぶんの exp（積極性と同じ形・伸びは小さく）。</summary>
     public double HiddenSpeedChangeExpPerAppearance { get; init; } = 40.0;
 
-    /// <summary>緩急への強さ（issue #2047）が実戦で届く上限[表示Lv]（積極性と同じ90＝生成の打ち切りの上側 平均46＋40 より少し上）。</summary>
+    /// <summary>緩急への強さ（issue #2047）が実戦で届く上限[表示Lv]（積極性と同じ90＝生成の打ち切りの上側より少し上）。</summary>
     public double HiddenSpeedChangeMaxLv { get; init; } = 90.0;
 
     /// <summary>変化球対応（打者の隠し能力・issue #2048・2026-12-09 オーナー決定）の伸び: 実戦の出場1回ぶんの exp（積極性・緩急への強さと同じ形・伸びは小さく）。</summary>
@@ -173,7 +173,7 @@ public sealed record TrainingCoefficients
     /// </summary>
     public double HiddenSpeedSpreadExpFactor { get; init; } = 0.25;
 
-    /// <summary>緩急の幅（issue #2063）が練習で届く上限[表示Lv]（生成の打ち切りの上側 平均46＋26 より少し上）。</summary>
+    /// <summary>緩急の幅（issue #2063）が練習で届く上限[表示Lv]（生成の打ち切りの上側 表示69 より少し上）。</summary>
     public double HiddenSpeedSpreadMaxLv { get; init; } = 76.0;
 
     /// <summary>
