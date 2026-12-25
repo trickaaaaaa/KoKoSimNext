@@ -206,6 +206,10 @@ SYS_NOTES="$LOG_DIR/summary-sys.md"
 PROCESSED="$LOG_DIR/processed.txt"; : > "$PROCESSED"
 COUNTER="$LOG_DIR/counter.txt"; echo 0 > "$COUNTER"
 HALT="$LOG_DIR/HALT"
+# STOP は、置いたときに動いているランだけに効く。前のランが読まずに終わった分はここで消す（issue #2918）
+if [ -f "$REPO_DIR/out/overnight/STOP" ]; then
+  rm -f "$REPO_DIR/out/overnight/STOP"; echo "前のランで置かれたまま残っていた STOP を消した。"
+fi
 REPO_LOCK="$LOG_DIR/.repolock"      # REPO_DIR の .git を触る操作のロック（テストや CI を待つ間は握らない）
 CTR_LOCK="$LOG_DIR/.ctrlock"        # カウンタ/processed 追記用の軽量ロック
 
@@ -288,25 +292,28 @@ FAST_TEST_WAIT="${FAST_TEST_WAIT:-3600}"        # マージ前の再テストで
 PR_CI_WAIT="${PR_CI_WAIT:-3600}"                # CI が終わるまで（実測は約17〜20分）
 PR_CI_POLL="${PR_CI_POLL:-30}"
 wait_pr_ci() { # $1=コミット
-  local sha="$1" waited=0 row id st heavy
+  local sha="$1" waited=0 row id="" st heavy
   while :; do
-    # 同じコミットの実行が複数あれば新しいもの。取得に失敗した回は「まだ無い」と同じ扱いで待つ
-    row="$(gh run list --workflow engine-ci --commit "$sha" --event pull_request --limit 1 \
-          --json databaseId,status,conclusion --jq '.[0] | select(. != null) | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null)"
-    if [ -z "$row" ]; then
+    # 同じコミットの実行が複数あれば新しいもの。gh が失敗した回は何も分からないので、次の回まで待つ。
+    # 「起動しない」と決めるのは、取得できて実行が無く、それまでに一度も見つけていないときだけ（issue #2915）
+    if row="$(gh run list --workflow engine-ci --commit "$sha" --event pull_request --limit 1 \
+          --json databaseId,status,conclusion --jq '.[0] | select(. != null) | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null)" && [ -z "$row" ] && [ -z "$id" ]; then
       [ "$waited" -lt "$PR_CI_APPEAR_WAIT" ] || { echo "CI が起動しない（${PR_CI_APPEAR_WAIT}秒待った）"; return 2; }
-    else
+    fi
+    if [ -n "$row" ]; then
       id="${row%% *}"; st="${row#* }"
       case "$st" in
         "completed success")
-          heavy="$(gh run view "$id" --json jobs --jq '[.jobs[] | select((.name | startswith("heavy")) and .conclusion=="success")] | length' 2>/dev/null)"
-          [ "${heavy:-0}" -gt 0 ] && return 0
-          echo "CI は緑だが Heavy が走っていない（run ${id}）"; return 2 ;;
+          # 件数を取れなかった回は決めずに、次の回でもう一度見る
+          if heavy="$(gh run view "$id" --json jobs --jq '[.jobs[] | select((.name | startswith("heavy")) and .conclusion=="success")] | length' 2>/dev/null)"; then
+            [ "${heavy:-0}" -gt 0 ] && return 0
+            echo "CI は緑だが Heavy が走っていない（run ${id}）"; return 2
+          fi ;;
         "completed failure") echo "CI が赤（run ${id}）"; return 1 ;;
         completed*) echo "CI が最後まで走っていない（run ${id}: ${st#completed }）"; return 2 ;;
       esac
-      [ "$waited" -lt "$PR_CI_WAIT" ] || { echo "CI が ${PR_CI_WAIT}秒で終わらない（run ${id}）"; return 2; }
     fi
+    [ "$waited" -lt "$PR_CI_WAIT" ] || { echo "CI が ${PR_CI_WAIT}秒で終わらない（run ${id:-を取得できない}）"; return 2; }
     sleep "$PR_CI_POLL"; waited=$((waited+PR_CI_POLL))
   done
 }
@@ -316,14 +323,17 @@ wait_pr_ci() { # $1=コミット
 # PR #2902 がマージ待ちまで進んでいた）。起動しない・終わらないときは止めない（赤と分かったものだけ止める）。
 UNITY_CI_WAIT="${UNITY_CI_WAIT:-1800}"
 unity_ci_red() { # $1=コミット $2=変えたファイルの一覧
-  local waited=0 row
+  local waited=0 row seen=""
   # unity-ci.yml の起動条件（paths）と同じ
   printf '%s\n' "$2" | grep -qE '^(Assets/|Packages/|ProjectSettings/|engine/KokoSim\.Engine/|data/|tools/(sync-engine-dll\.sh|check-font-coverage\.py)$)' || return 1
   while [ "$waited" -lt "$UNITY_CI_WAIT" ]; do
-    row="$(gh run list --workflow unity-ci --commit "$1" --event pull_request --limit 1 \
-          --json databaseId,status,conclusion --jq '.[0] | select(. != null) | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null)"
+    # gh が失敗した回と、一度見つけた後に空が返った回は、待ち続ける（wait_pr_ci と同じ・issue #2915）
+    if row="$(gh run list --workflow unity-ci --commit "$1" --event pull_request --limit 1 \
+          --json databaseId,status,conclusion --jq '.[0] | select(. != null) | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null)" && [ -z "$row" ] && [ -z "$seen" ]; then
+      [ "$waited" -lt "$PR_CI_APPEAR_WAIT" ] || return 1
+    fi
+    [ -n "$row" ] && seen=1
     case "$row" in
-      "") [ "$waited" -lt "$PR_CI_APPEAR_WAIT" ] || return 1 ;;
       *"completed failure") echo "Unity 側の CI が赤（run ${row%% *}）"; return 0 ;;
       *" completed "*) return 1 ;;
     esac
@@ -389,6 +399,20 @@ merge_sequence() { # $1=num $2=title $3=wt $4=branch $5=log
   unlock "$REPO_LOCK"
   if [ "$fetched" = 0 ]; then
     note "- 🔴 #$num $title — origin/main 取得に失敗（マージ見送り）"
+    return
+  fi
+
+  # コミットし忘れた新しいファイルがあると、下の検査がそれを拾って緑になり、コンパイルできないコミットが main に
+  # 入る（issue #2917）。[WIP] コミットにして（finish_issue が PR のブランチへ push する）人に戻す。
+  local forgot
+  forgot="$(forgotten_files "$wt")"
+  if [ -n "$forgot" ]; then
+    commit_leftovers "$wt" "$log" "[WIP] files left uncommitted by the session" || true
+    gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
+    gh pr comment "$prnum" --body "自動: コミットされていない新しいファイルが作業フォルダに残っていたため、マージを止めました。要るものか確かめてください（[WIP] コミットにして、このブランチへ足します）。
+
+$(printf '%s\n' "$forgot" | sed 's/^/- /')" >/dev/null 2>&1 || true
+    note "- 🟡 #$num $title — コミットし忘れたファイルがある→needs-human（マージ見送り）: $(printf '%s\n' "$forgot" | head -5 | tr '\n' ' ')（計 $(printf '%s\n' "$forgot" | wc -l | tr -d ' ') 件）"
     return
   fi
 
@@ -997,6 +1021,7 @@ take_off_queue() { # $1=列のファイル名
 }
 # 1件をマージする（まとめない道）
 merge_one() { # $1=列のファイル名
+  [ -f "$HALT" ] && return 0   # 止めた後は列に残す（note_unmerged が書き残す・issue #2916）
   read_queued "$MERGE_Q/$1"
   CUR_QUEUED="$MERGE_Q/$1"; CUR_NUM="$Q_NUM"; CUR_WT="$Q_WT"; CUR_LOG="$Q_LOG"
   merge_sequence "$Q_NUM" "$Q_TITLE" "$Q_WT" "$Q_BRANCH" "$Q_LOG"
@@ -1033,6 +1058,7 @@ run_merger() {
   while :; do
     ended=0; [ -f "$MERGE_Q/END" ] && ended=1   # 列より先に見る（逆だと、見た後に入った最後の1件を残して抜ける）
     files="$(ls "$MERGE_Q" 2>/dev/null | grep '^[0-9]' | head -"$BUNDLE_MAX")"
+    [ -f "$HALT" ] && files=""   # 止めた後はマージしない。処理中のワーカーが列に入れられるよう、END までは残る
     if [ -z "$files" ]; then
       [ "$ended" = 1 ] && return
       sleep "$MERGE_POLL"; continue
@@ -1057,6 +1083,7 @@ add_to_bundle() { # $1=列のファイル名 $2=ログ
   read_queued "$MERGE_Q/$1"
   pr="$(owner_pr "$Q_BRANCH" open)"; [ -n "$pr" ] || return 1
   sha="$(git -C "$Q_WT" rev-parse HEAD 2>/dev/null)"; [ -n "$sha" ] || return 1
+  [ -z "$(forgotten_files "$Q_WT")" ] || return 1   # コミットし忘れは、1件ずつの道が退避して人に戻す（issue #2917）
   files="$(git -C "$BUNDLE_WT" diff --name-only "$BUNDLE_BASE...$sha" 2>/dev/null)"
   # 禁止物（フォント・CI の定義・生成物）は1件ずつの道のガードに任せる
   printf '%s\n' "$files" | grep -qE '^(\.github/workflows/|Assets/Fonts/.*\.(ttc|ttf|otf)$|Assets/UI/KokoSimFont\.asset$|Assets/Plugins/KokoSim/KokoSim\.Engine\.dll$|Assets/Resources/KokoSimData/(.*\.yaml|_index\.txt)$)' && return 1
@@ -1104,7 +1131,14 @@ merge_bundle() { # $@=列のファイル名（2件以上）
   local f log n=0 nums="" ok=1 why rc heavy=0 sha body try state="" landed pr changed
   BUNDLE_SEQ=$((BUNDLE_SEQ+1)); BUNDLE_IN=""; BUNDLE_OUT=""; BUNDLE_REGEN=0; BUNDLE_PR=""; BUNDLE_BRANCH=""
   log="$LOG_DIR/bundle-$BUNDLE_SEQ.log"
-  main_ci_failing && return 2   # 1件ずつの道が、止めた理由を書いて HALT を置く
+  [ -f "$HALT" ] && return 2
+  # 赤と分かったここで HALT を置く。1件ずつの道の判定に任せると、間に結果が変わって（再実行が打ち切られた・
+  # gh が失敗した等）赤いままマージへ進みうる（issue #2916）
+  if main_ci_failing; then
+    touch "$HALT"
+    note "- 🛑 main の直近 CI が赤。以降のマージを停止（朝に main を点検し復旧を）"
+    return 2
+  fi
 
   lock "$REPO_LOCK"
   git -C "$REPO_DIR" worktree remove --force "$BUNDLE_WT" >/dev/null 2>&1 || true

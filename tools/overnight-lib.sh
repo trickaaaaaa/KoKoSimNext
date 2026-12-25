@@ -78,6 +78,14 @@ has_uncommitted() { # $1=worktree
   [ -n "$st" ]
 }
 
+# コミットに入っていない新しいファイル（未追跡と、add しただけのもの。生成物は除く）を1行ずつ出す。
+# `git reset --hard` は未追跡のファイルを残し、add しただけのファイルは消す。
+forgotten_files() { # $1=worktree
+  build_excludes
+  git -C "$1" -c core.quotePath=false status --porcelain --untracked-files=all -- . ${EXCLUDES[@]+"${EXCLUDES[@]}"} 2>/dev/null \
+    | sed -n -e 's/^?? //p' -e 's/^A. //p'
+}
+
 # worktree に、消すと失われる作業があるか。あれば理由を1行出して 0、無ければ 1。
 #   - 未コミットの変更・未追跡のファイル（生成物は除く）
 #   - リモートのどのブランチにも載っていないコミット
@@ -184,12 +192,15 @@ REWORK
 # engine-ci の実行一覧（gh run list の JSON・新しい順）から、main が赤かを決める。
 # 赤なら「実行の番号 試行回数」を出して 0、赤でなければ 1。
 #   - 打ち切られた実行（cancelled）は飛ばし、最後に結果の出た実行を見る
+#   - やり直している最中の実行（試行2回目以降で、まだ終わっていない）は赤とみなす。飛ばすと、赤を確かめている間だけ
+#     1つ前の緑が最新に見える（issue #2916）
 #   - 毎日の全 Heavy（schedule）が赤なら、その後に全 Heavy（schedule / workflow_dispatch）が緑になるまで赤とみなす。
 #     push の実行は Heavy を省いて緑になることがあり、それで赤が隠れるため（issue #2710）
 main_ci_red() { # 標準入力=JSON [{databaseId,status,conclusion,attempt,event}]
   local row
   row="$(jq -r '
-    [ .[] | select(.status=="completed" and (.conclusion=="success" or .conclusion=="failure"))
+    [ .[] | if .status != "completed" and (.attempt // 1) > 1 then .status = "completed" | .conclusion = "failure" else . end
+          | select(.status=="completed" and (.conclusion=="success" or .conclusion=="failure"))
           | select(.event=="push" or .event=="schedule" or .event=="workflow_dispatch") ] as $done
     | ([ $done[] | select(.event!="push") ][0]) as $full
     | ($done[0]) as $last
