@@ -1902,7 +1902,9 @@ public static class GameEngine
                     // 外れた球）だけを対象にする。ゾーン内の捕れる球は構造的に対象外＝捕れる球が後逸にならない。
                     // 判定式は BaserunningModel.CanBatteryMiss に集約。Chance は対象球ごとに必ず1回引き、コースの
                     // ゲートはその後段に置く（乱数消費の位置と回数を球の行き先で変えない）。
+                    // 外されたスクイズの球（ウエスト）は捕手が構えた球＝後逸にしない。抽選は引いたまま結果を捨てる（乱数の順序を変えない・issue #2951）。
                     return MathUtil.Chance(wpProb + pbProb, rng)
+                        && !session.PitchLog[^1].Pitchout
                         && BaserunningModel.CanBatteryMiss(
                             session.PitchLog[^1].LocationX, session.PitchLog[^1].LocationY, ctx.StrikeZone, paBaserunning)
                         && !droppedThirdStrikeDecides
