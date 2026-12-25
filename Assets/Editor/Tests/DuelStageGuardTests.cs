@@ -338,6 +338,26 @@ namespace KokoSim.EditorTests
             }
         }
 
+        /// <summary>
+        /// リリースの頭出し（<see cref="DuelStageRig.OnPitchReleased(float,DuelPitchOutcome)"/>）は骨を書き直す＝
+        /// 首の補正も当て直す。抜けると、リリースのコマから次の12fpsのコマまで収録のままの首が映る（issue #2925）。
+        /// <c>Tick</c> の前に、いまの首のひねり（turn）が補正の目標（tgt）と一致していること。
+        /// </summary>
+        [Test]
+        public void PitchRelease_ReappliesNeckFix_BeforeNextTick()
+        {
+            var rig = Rig;
+            for (int i = 0; i < 30; i++) rig.Tick(1f / 60f);
+            rig.OnPitchReleased(0f, DuelPitchOutcome.CalledStrike);
+            string diag = rig.SetHeadDiagForCapture();
+            var m = System.Text.RegularExpressions.Regex.Match(diag, @"tgt=(-?[\d.]+) turn=(-?[\d.]+)");
+            Assert.That(m.Success, $"診断が読めない: {diag}");
+            float tgt = float.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            float turn = float.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(turn, tgt)), Is.LessThan(2f),
+                $"リリース直後の首が補正されていない（turn={turn:F1} tgt={tgt:F1}）: {diag}");
+        }
+
         // ---- インプレー打球の据え置き（issue #481 / #1099） ----
 
         /// <summary>
