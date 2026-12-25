@@ -87,8 +87,8 @@ public sealed record GameTacticsTargets
     /// 両軍計ではなく**1チームあたり**で測る（<c>GameSimStats.StealAttemptsPerTeamGame</c>）。</summary>
     public Band StealAttemptPerGame { get; init; } = new(1.0, 2.0);
     /// <summary>単独盗塁の成功率。解決式の物理層（<see cref="Match.Game.StealResolver"/>）が返す到達可能
-    /// レンジ自体が現実の高校野球（65〜70%）より低い（design-14「リーグ平均を動かすなら jump/pop time を
-    /// 動かす」参照、本issueのスコープ外）ため、帯は現行物理層の実測値（3000試合で37.5%）を中心に取る。</summary>
+    /// レンジ自体が現実の高校野球（65〜70%）より低かった頃は 0.20〜0.80 だった。#1275・#2169 の再校正の後の
+    /// 実測は 73〜75%（2000試合×seed42/7）＝下限を 0.60 に上げ、成功率4割台の「損な盗塁」で赤になるようにした（#2702）。</summary>
     public Band StealSuccessRate { get; init; } = new(0.60, 0.80);
     // 1球采配（設計書15 Phase C-2）: 追い込まれ矯正/3-0待て/決め球切替の影響を最も受ける指標。
     public Band StrikeoutRate { get; init; } = new(0.13, 0.23);
