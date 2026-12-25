@@ -616,6 +616,13 @@ captures:
     manager: home
     view: panel
     window_calls: [FreezeLiveForCapture(false), wait_until(PlaybackForCapture), ClickToPauseForCapture, expect(PauseMenuOpenForCapture=False), expect(PauseQueuedForCapture=True), shot, wait_until(PauseMenuOpenForCapture), expect(PlaybackForCapture=False), expect(PauseQueuedForCapture=False), shot]
+  - id: pause-terminal-pitch-2926
+    name: "打席を終わらせる球を描いている間（初球の振りかぶり〜）に押したタイムは、次の窓まで待つ（issue #2926）"
+    scenario: fresh-start
+    force: Single
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), wait_until(PlateAppearanceOverForCapture), ClickToPauseForCapture, expect(PauseMenuOpenForCapture=False), expect(PauseQueuedForCapture=True), shot, wait_until(PauseMenuOpenForCapture), expect(PauseQueuedForCapture=False), shot]
   - id: pause-fast-2470
     name: "打球の再生中に高速へ入った後のタイムは、すぐ開く（issue #2470）"
     scenario: fresh-start
