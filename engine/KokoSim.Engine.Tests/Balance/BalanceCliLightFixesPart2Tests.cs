@@ -84,7 +84,7 @@ public sealed class BalanceCliLightFixesPart2Tests
     [Fact]
     public void PitchAround_ReadsPitchAroundCoefficientsFromTheFile()
     {
-        var orig = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var orig = TestData.Find("coefficients.yaml");
         var text = File.ReadAllText(orig);
         Assert.Contains("pitch_around_overshoot_m: 0.02", text);
         var tmp = Path.Combine(Path.GetTempPath(), "coeff-2997-" + Guid.NewGuid().ToString("N") + ".yaml");
@@ -124,17 +124,17 @@ public sealed class BalanceCliLightFixesPart2Tests
         var withW = GameSimulation.ApplyWeatherChoice(plain, true);
         Assert.NotNull(withW.Weather);
         var yaml = GameSimulation.ApplyWeatherChoice(
-            GameSimulation.BuildContext(BalanceRegressionTests.FindDataFile("coefficients.yaml")), true);
+            GameSimulation.BuildContext(TestData.Find("coefficients.yaml")), true);
         Assert.Equal(yaml.Weather, withW.Weather);
         var a = GameSimulation.Run(20, 42UL, null, null, false, false);
         var b = GameSimulation.Run(20, 42UL, null, null, false, true);
-        var c = GameSimulation.Run(20, 42UL, BalanceRegressionTests.FindDataFile("coefficients.yaml"), null, false, true);
+        var c = GameSimulation.Run(20, 42UL, TestData.Find("coefficients.yaml"), null, false, true);
         Assert.NotEqual(GameSimulation.Report(a, 42UL), GameSimulation.Report(b, 42UL));
         Assert.Equal(GameSimulation.Report(c, 42UL), GameSimulation.Report(b, 42UL));
         // 線際の表も同じ入口を通る
         string Corner(string? path, bool on) => GameSimulation.RunCornerLineGames(20, 42UL, path, null, on).ToMarkdown();
         Assert.NotEqual(Corner(null, false), Corner(null, true));
-        Assert.Equal(Corner(BalanceRegressionTests.FindDataFile("coefficients.yaml"), true), Corner(null, true));
+        Assert.Equal(Corner(TestData.Find("coefficients.yaml"), true), Corner(null, true));
     }
 
     // 7. --check-through の引数の順序
