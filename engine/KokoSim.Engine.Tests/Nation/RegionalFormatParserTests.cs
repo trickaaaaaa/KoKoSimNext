@@ -16,7 +16,7 @@ public sealed class RegionalFormatParserTests
     [Fact]
     public void Parse_AgreesWithConfigLoader_ForTheRealFile()
     {
-        var path = Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml");
+        var path = TestData.Find("pref-formats/regional-tournaments.yaml");
         var text = System.IO.File.ReadAllText(path);
 
         var viaConfig = KokoSim.Config.RegionalFormatLoader.LoadFromFile(path);
@@ -48,7 +48,7 @@ public sealed class RegionalFormatParserTests
     [Fact]
     public void Parse_TenRegions_AllPresent()
     {
-        var path = Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml");
+        var path = TestData.Find("pref-formats/regional-tournaments.yaml");
         var set = RegionalFormatParser.Parse(System.IO.File.ReadAllText(path));
 
         var expected = new[]
@@ -148,7 +148,7 @@ public sealed class RegionalFormatHostRotationTests
 {
     private static RegionalFormat Region(string name) =>
         KokoSim.Config.RegionalFormatLoader.LoadFromFile(
-            Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml")).ForRegion(name)!;
+            TestData.Find("pref-formats/regional-tournaments.yaml")).ForRegion(name)!;
 
     [Fact]
     public void HostFor_UsesTableYearsAsIs_AndRotatesBeyondTheTable()
@@ -219,7 +219,7 @@ public sealed class RegionalFormatHostRotationTests
     public void Hyogo_DistrictNamesHaveNoNonexistentEastWestHarima()
     {
         var hyogo = KokoSim.Config.PrefFormatLoader.LoadFromFile(
-            Balance.BalanceRegressionTests.FindDataFile("pref-formats/hyogo.yaml"));
+            TestData.Find("pref-formats/hyogo.yaml"));
         Assert.Equal(5, hyogo.Districts.Count);
         Assert.DoesNotContain("東西播", hyogo.Districts);
         Assert.Contains("西播", hyogo.Districts);
@@ -238,10 +238,10 @@ public sealed class RegionalFormatHostRotationTests
 public sealed class RegionalFormatHostRotationOrderTests
 {
     private static RegionalFormatSet LoadSpring() => RegionalFormatParser.Parse(System.IO.File.ReadAllText(
-        Balance.BalanceRegressionTests.FindDataFile("spring-regional-tournaments.yaml")));
+        TestData.Find("spring-regional-tournaments.yaml")));
 
     private static RegionalFormatSet LoadAutumn() => RegionalFormatParser.Parse(System.IO.File.ReadAllText(
-        Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml")));
+        TestData.Find("pref-formats/regional-tournaments.yaml")));
 
     [Fact]
     public void Parse_HostRotation_ReadsTheOrderedList()

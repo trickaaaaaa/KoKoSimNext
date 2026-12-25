@@ -195,7 +195,7 @@ public class AbilityReadabilityTests
     [Fact]
     public void RowsAndReport_ComeOutOfASmallSweep()
     {
-        var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+        var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(TestData.Find("balance-targets.yaml"));
         var result = AbilitySweep.Run(24, 11UL, only: new HashSet<string> { "contact", "pitcher_sense" }, metrics: true);
         var o = new AbilityReadability.Options();
 

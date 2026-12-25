@@ -17,7 +17,7 @@ public sealed class RegionalPlayoffTests
 
     private static RegionalFormat Kinki()
         => KokoSim.Config.RegionalFormatLoader.LoadFromFile(
-            Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml")).ForRegion("kinki")!;
+            TestData.Find("pref-formats/regional-tournaments.yaml")).ForRegion("kinki")!;
 
     private static School Sch(int id, double strength = 50) => new() { Id = id, Name = $"校{id}", PrefectureId = 0, Strength = strength };
 
@@ -132,7 +132,7 @@ public sealed class RegionalPlayoffTests
     public void RunOtherRegions_Kinki2028_HasSixteenWithPlayoffAppliedOnce()
     {
         var formats = KokoSim.Config.RegionalFormatLoader.LoadFromFile(
-            Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml"));
+            TestData.Find("pref-formats/regional-tournaments.yaml"));
         var placements = new Dictionary<int, IReadOnlyList<int>>();
         var byId = new Dictionary<int, School>();
         for (var pref = 0; pref < 47; pref++)

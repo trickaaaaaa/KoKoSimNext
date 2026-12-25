@@ -18,7 +18,7 @@ public sealed class AbilityEffectConsistencyTests
     [Fact]
     public void LoadedBundle_DistributesOneBlockToThreeDomains()
     {
-        var b = CoefficientsLoader.LoadFromFile(BalanceRegressionTests.FindDataFile("coefficients.yaml"));
+        var b = CoefficientsLoader.LoadFromFile(TestData.Find("coefficients.yaml"));
         Assert.Equal(b.Batting.AbilityEffect, b.Fielding.AbilityEffect);
         Assert.Equal(b.Batting.AbilityEffect, b.Baserunning.AbilityEffect);
     }

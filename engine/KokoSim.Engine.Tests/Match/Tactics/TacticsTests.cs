@@ -1033,7 +1033,7 @@ public sealed class TacticsTests
     [Fact]
     public void CoefficientsYaml_LoadsPressureAndTactics()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var path = TestData.Find("coefficients.yaml");
         var b = KokoSim.Config.CoefficientsLoader.LoadFromFile(path);
         Assert.Equal(new PressureCoefficients().MultiplierSlope, b.Pressure.MultiplierSlope, 9);
         Assert.Equal(new TacticsCoefficients().SacBuntProb, b.Tactics.SacBuntProb, 9);

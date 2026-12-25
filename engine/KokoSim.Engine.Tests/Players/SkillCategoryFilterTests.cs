@@ -13,7 +13,7 @@ namespace KokoSim.Engine.Tests.Players;
 public sealed class SkillCategoryFilterTests
 {
     private static readonly Dictionary<Skill, SkillCategory> Catalog = SkillCatalogParser
-        .Parse(File.ReadAllText(Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("skills.yaml")))
+        .Parse(File.ReadAllText(TestData.Find("skills.yaml")))
         .ToDictionary(e => e.Id, e => e.Category);
 
     private static SkillCategory? CategoryOf(Skill s) => Catalog.TryGetValue(s, out var c) ? c : null;

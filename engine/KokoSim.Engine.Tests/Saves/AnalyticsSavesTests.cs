@@ -303,6 +303,27 @@ public sealed class AnalyticsSavesTests
         Assert.Equal(new[] { true, false, true }, back.Games.Select(g => g.Header.OpponentLinked));
     }
 
+    /// <summary>転任で切った試合（OpponentLinked=false）の相手側は、その学校の選手の指標・試合ごとの行に数えない（issue #3022・設計書24 §10.3）。</summary>
+    [Fact]
+    public void Transfer_UnlinkedOpponentGame_IsNotCountedForThatSchoolsPlayers()
+    {
+        var store = Store(3);   // 相手は 77・78・79
+        var game = store.Games[1];
+        var key = game.PlateAppearances.Select(p => game.BatterKey(p)).First(k => k is { SchoolId: 78 })!.Value;
+        var q = new AnalyticsQuery(key);
+        var calc = new MetricCalculator(store);
+
+        Assert.NotEmpty(PlayerGameLog.Build(store, q));
+        Assert.True(calc.Evaluate("A2", q).Value > 0);
+
+        store.HandOverSchool(900, 78);   // 78 へ転任＝その試合の相手側はつながない
+
+        Assert.Empty(PlayerGameLog.Build(store, q));
+        Assert.False(calc.Evaluate("A2", q).Value > 0);
+        // 自校の選手の行は残る
+        Assert.NotEmpty(PlayerGameLog.Build(store, new AnalyticsQuery(new PlayerKey(900, 100))));
+    }
+
     /// <summary>通し: 途中で保存→読み込みを挟んだ記録から出す指標が、ボックススコアの手計算・挟まない場合と一致する。</summary>
     [Fact]
     public void Metrics_SurviveSaveAndLoad_AndMatchTheBoxScores()

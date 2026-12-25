@@ -13,7 +13,7 @@ namespace KokoSim.Engine.Tests.Balance;
 public sealed class AbilityGamesTests
 {
     private static AbilitySensitivityTargets LoadTargets()
-        => BalanceTargetsLoader.LoadAbilitySensitivityFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+        => BalanceTargetsLoader.LoadAbilitySensitivityFromFile(TestData.Find("balance-targets.yaml"));
 
     [Fact]
     public void Loader_ReadsGamesForAbilitiesPairsAndExtremes()

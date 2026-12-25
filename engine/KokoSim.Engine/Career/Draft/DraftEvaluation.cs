@@ -15,14 +15,11 @@ public enum DraftRankBand
     FirstRound = 4,
 }
 
-/// <summary>バンドの表示補助（文言・代表順位）。engine 側は純データ、文言整形は UI で行ってもよい。</summary>
+/// <summary>バンドの表示補助（文言・順位の範囲と按分）。engine 側は純データ、文言整形は UI で行ってもよい。</summary>
 public static class DraftRankBands
 {
     /// <summary>候補か（圏外でない）。</summary>
     public static bool IsCandidate(this DraftRankBand band) => band != DraftRankBand.None;
-
-    /// <summary>バンドの最上位の指名順位（バンド内で最も注目度が高いときの round）。圏外は0。</summary>
-    public static int RepresentativeRound(this DraftRankBand band) => RoundRange(band).Top;
 
     /// <summary>
     /// バンドが対応する指名順位の範囲（Top=最上位, Bottom=最下位）。1位候補は1位だけ、上位は2〜3位、

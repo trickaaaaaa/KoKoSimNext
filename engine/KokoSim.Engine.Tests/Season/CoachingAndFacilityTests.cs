@@ -178,7 +178,7 @@ public sealed class CoachingAndFacilityTests
     [Fact]
     public void Report_PowerArmProspect_WithAceAndFullFacility_Gains15To33Kmh()
     {
-        var bundle = CoefficientsLoader.LoadFromFile(BalanceRegressionTests.FindDataFile("coefficients.yaml"));
+        var bundle = CoefficientsLoader.LoadFromFile(TestData.Find("coefficients.yaml"));
         var c = bundle.Training;
         var stages = new GrowthStageTable();
 
@@ -230,7 +230,7 @@ public sealed class CoachingAndFacilityTests
         sb.AppendLine();
         sb.AppendLine($"ターゲット「豪腕素質×名将＋フル施設で3年 +15〜20km/h」: {(aceFullGain >= 15.0 ? "成立" : "未達")}");
 
-        var outDir = Path.Combine(BalanceRegressionTests.FindDataFile("coefficients.yaml"),
+        var outDir = Path.Combine(TestData.Find("coefficients.yaml"),
             "..", "..", "out", "overnight", "issue-115");
         Directory.CreateDirectory(outDir);
         File.WriteAllText(Path.Combine(outDir, "environment-growth-report.md"), sb.ToString());

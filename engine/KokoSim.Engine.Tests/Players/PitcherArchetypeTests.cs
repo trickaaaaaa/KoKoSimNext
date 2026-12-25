@@ -29,7 +29,7 @@ public sealed class PitcherArchetypeTests
     private static GameContext YamlContext()
     {
         var b = KokoSim.Config.CoefficientsLoader.LoadFromFile(
-            KokoSim.Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("coefficients.yaml"));
+            TestData.Find("coefficients.yaml"));
         return new GameContext
         {
             Aerodynamics = b.Aerodynamics, Pitching = b.Pitching, Batting = b.Batting,

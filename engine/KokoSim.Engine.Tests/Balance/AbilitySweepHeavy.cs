@@ -25,7 +25,7 @@ internal static class AbilitySweepHeavy
     public static readonly Lazy<Sweep> Shared = new(() =>
     {
         var targets = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+            TestData.Find("balance-targets.yaml"));
         // 実ゲームと同じ C#既定の係数で測る。期待のある能力と、台帳の能力（場面でだけ効くものを除く）を測る。
         // 揺れは期待を書いた指標だけ見積もる（全指標だと評価が約90×10組・#1994）。
         var only = new HashSet<string>(targets.Abilities.Keys);

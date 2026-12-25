@@ -19,9 +19,9 @@ namespace KokoSim.Engine.Tests.Nation;
 public sealed class PreviewMaterialsTests
 {
     private static readonly PreviewPhrases Phrases = PreviewPhrasesParser.Parse(
-        File.ReadAllText(Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("preview-phrases.yaml")))
+        File.ReadAllText(TestData.Find("preview-phrases.yaml")))
         .WithSkillNames(SkillCatalogParser.Parse(
-                File.ReadAllText(Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("skills.yaml")))
+                File.ReadAllText(TestData.Find("skills.yaml")))
             .ToDictionary(e => e.Id, e => e.Name));
 
     private static readonly PreviewStage[] AllStages = System.Enum.GetValues<PreviewStage>();

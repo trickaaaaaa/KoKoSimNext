@@ -31,7 +31,7 @@ public sealed class CoefficientsDefaultsConsistencyTests
     [Fact]
     public void CSharpDefaults_MatchRepositoryCoefficientsYaml()
     {
-        var bundle = CoefficientsLoader.LoadFromFile(FindDataFile("coefficients.yaml"));
+        var bundle = CoefficientsLoader.LoadFromFile(TestData.Find("coefficients.yaml"));
         var mismatches = new List<string>();
 
         foreach (var prop in typeof(CoefficientsBundle).GetProperties(BindingFlags.Public | BindingFlags.Instance))
@@ -143,15 +143,4 @@ public sealed class CoefficientsDefaultsConsistencyTests
         _ => v.ToString() ?? "null",
     };
 
-    private static string FindDataFile(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", fileName);
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException($"data/{fileName} がリポジトリ内に見つかりません。");
-    }
 }

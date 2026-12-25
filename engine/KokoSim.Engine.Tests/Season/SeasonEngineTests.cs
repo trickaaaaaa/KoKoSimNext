@@ -15,8 +15,8 @@ public sealed class SeasonEngineTests
 {
     internal static SeasonContext LoadContext()
     {
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
-        var eventsPath = BalanceRegressionTests.FindDataFile("events.yaml");
+        var coeffPath = TestData.Find("coefficients.yaml");
+        var eventsPath = TestData.Find("events.yaml");
         var b = CoefficientsLoader.LoadFromFile(coeffPath);
         return new SeasonContext
         {
@@ -245,7 +245,7 @@ public sealed class SeasonEngineTests
     [Fact]
     public void EventScheduler_LoadsFromYaml()
     {
-        var events = EventsLoader.LoadFromFile(BalanceRegressionTests.FindDataFile("events.yaml"));
+        var events = EventsLoader.LoadFromFile(TestData.Find("events.yaml"));
         Assert.NotEmpty(events);
         Assert.Contains(events, e => e.Id == "summer_camp");
     }

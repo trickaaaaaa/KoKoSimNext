@@ -173,7 +173,7 @@ public sealed class MetricInputs
         // 自校の選手は、その試合当時の学年表（OwnGrades）に載っている試合だけ見る＝入学前・引退後の年を飛ばす（issue #2537）。
         // 学年表が空の記録（旧セーブ）は今までどおり見る。
         var games = store.Games.Where(g => q.Scope.Includes(g)
-            && (g.Header.SchoolId == school || g.Header.OpponentId == school)
+            && g.Header.CountsFor(school)
             && !(g.Header.SchoolId == school && g.Header.OwnGrades.Count > 0 && !g.Header.OwnGrades.ContainsKey(id))).ToList();
         // 出場した試合（打者＝終えた打席がある／投手＝投げた球か対戦打者がある）を新しい順に数える。
         bool IsAway(GameEventLog g) => (g.Header.SchoolId == school) == g.Header.ManagerIsAway;
