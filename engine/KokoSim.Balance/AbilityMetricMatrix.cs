@@ -221,12 +221,18 @@ public static class AbilityMetricMatrix
             .SelectMany(x => Moves(x.Ladder[0], x.Ladder[^1]).Select(m => (x.Condition.Label, m)))
             .Where(x => Math.Abs(x.m.Z) >= MovedZ)
             .GroupBy(x => x.m.MetricId);
+        // 定義の順に、素の指標のすぐ後へ同じ指標の切り口つきのキー（PC7@G18.High など）を並べる
+        var byKey = byMetric.ToDictionary(x => x.Key, StringComparer.Ordinal);
         foreach (var def in catalog.Definitions)
         {
-            var g = byMetric.FirstOrDefault(x => x.Key == def.Id);
-            if (g is null) continue;
-            var list = g.OrderByDescending(x => Math.Abs(x.m.Z)).Take(6).Select(x => $"{x.Label} {Z(x.m.Z)}");
-            sb.AppendLine($"| {def.Id} {def.Name} | {string.Join("、", list)} |");
+            var keys = new List<string> { def.Id };
+            keys.AddRange(byKey.Keys.Where(k => k != def.Id && MetricKeys.MetricIdOf(k) == def.Id).OrderBy(k => k, StringComparer.Ordinal));
+            foreach (var key in keys)
+            {
+                if (!byKey.TryGetValue(key, out var g)) continue;
+                var list = g.OrderByDescending(x => Math.Abs(x.m.Z)).Take(6).Select(x => $"{x.Label} {Z(x.m.Z)}");
+                sb.AppendLine($"| {Name(key)} | {string.Join("、", list)} |");
+            }
         }
         sb.AppendLine();
 

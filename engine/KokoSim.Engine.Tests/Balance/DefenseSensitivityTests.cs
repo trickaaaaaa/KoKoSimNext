@@ -44,6 +44,13 @@ public sealed class DefenseSensitivityTests
     }
 
     [Fact]
+    public void Run_BudgetWithoutCache_IsRejectedBeforeMeasuring()
+    {
+        // --cache なしの --budget-sec は、結果を捨てて「続きから」と案内することになる＝測り始める前に止める（issue #2996）
+        Assert.Throws<ArgumentException>(() => Run(1, 832UL, null, null, budgetSeconds: 1));
+    }
+
+    [Fact]
     public void Run_ResumesFromCache_AndReportMatches()
     {
         var path = Path.Combine(Path.GetTempPath(), $"defense-sensitivity-{Guid.NewGuid():N}.tsv");

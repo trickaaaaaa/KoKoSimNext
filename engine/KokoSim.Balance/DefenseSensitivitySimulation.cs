@@ -253,6 +253,8 @@ public static class DefenseSensitivitySimulation
     public static (string? Markdown, int Remaining) Run(
         int games, ulong seed, string? coefficientsPath = null, string? cachePath = null, double? budgetSeconds = null)
     {
+        if (budgetSeconds is not null && cachePath is null)
+            throw new ArgumentException("--budget-sec には --cache が要ります（測った結果を書く先が無いと、打ち切った分を続きから測れない）");
         var cacheKey = $"{games}\t{seed}\t{coefficientsPath ?? "-"}";
         var cache = LoadCache(cachePath, cacheKey);
         var clock = System.Diagnostics.Stopwatch.StartNew();

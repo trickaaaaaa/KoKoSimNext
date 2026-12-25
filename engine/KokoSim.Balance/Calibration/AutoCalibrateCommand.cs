@@ -308,7 +308,9 @@ public static class AutoCalibrateCommand
         sb.Append(baseYaml).Append('\n');
         sb.Append(string.Join(",", o.Seeds)).Append('|').Append(o.AtBats).Append('|').Append(o.Games).Append('|');
         sb.Append(typeof(KokoSim.Engine.Core.Xoshiro256Random).Assembly.ManifestModule.ModuleVersionId).Append('|');
-        sb.Append(typeof(AtBatSimulation).Assembly.ManifestModule.ModuleVersionId);
+        sb.Append(typeof(AtBatSimulation).Assembly.ManifestModule.ModuleVersionId).Append('|');
+        // YAML を係数へ写す KokoSim.Config。中身だけの変更では Balance は再コンパイルされない（参照アセンブリが変わらない）ので別に入れる（issue #2996）
+        sb.Append(typeof(KokoSim.Config.CoefficientsLoader).Assembly.ManifestModule.ModuleVersionId);
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }
 

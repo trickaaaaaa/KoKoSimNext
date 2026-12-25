@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
+using KokoSim.Balance.Calibration;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 
@@ -12,6 +12,20 @@ namespace KokoSim.Balance;
 /// </summary>
 public static class BuntFielders
 {
+    /// <summary>
+    /// <c>--set</c> のキーを YAML のパスに決める。節つき（<c>baserunning.wild_throw_scatter_sigma_m</c>）はそのまま、
+    /// 名前だけは1か所に決まるときだけ通し、2か所以上なら候補を並べて止める（issue #2996）。
+    /// </summary>
+    public static string ResolvePath(string yaml, string key)
+    {
+        if (key.Contains('.')) return key;
+        var paths = YamlScalarPatcher.PathsEndingWith(yaml, key);
+        if (paths.Count == 0) throw new ArgumentException($"係数 {key} が見つからない");
+        if (paths.Count > 1)
+            throw new ArgumentException($"係数 {key} は {paths.Count} か所にある。節つきで指定する: {string.Join("／", paths)}");
+        return paths[0];
+    }
+
     public static string Run(int games, ulong seed, string baseYaml, IReadOnlyList<string> sets)
     {
         var sb = new StringBuilder();
@@ -26,9 +40,7 @@ public static class BuntFielders
             {
                 var parts = kv.Split('=');
                 var key = parts[0].Trim();
-                var re = new Regex($"^(\\s*{Regex.Escape(key)}:\\s*)[-0-9.]+", RegexOptions.Multiline);
-                if (!re.IsMatch(yaml)) throw new ArgumentException($"係数 {key} が見つからない");
-                yaml = re.Replace(yaml, m => m.Groups[1].Value + parts[1].Trim(), 1);
+                yaml = YamlScalarPatcher.Write(yaml, ResolvePath(yaml, key), parts[1].Trim());
             }
             var tmp = Path.Combine(Path.GetTempPath(), $"bunt-fielders-{Guid.NewGuid():N}.yaml");
             File.WriteAllText(tmp, yaml);
