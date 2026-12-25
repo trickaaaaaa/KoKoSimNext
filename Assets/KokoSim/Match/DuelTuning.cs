@@ -9,6 +9,8 @@ namespace KokoSim.Unity.Match
     /// </summary>
     public static class DuelTuning
     {
+        /// <summary>【issue #2657 の見比べ専用・既定 false＝動き不変】届かない芝居の横（L90/R90）の左右の割り当てを入れ替える。</summary>
+        public static bool SwapMissSideForCapture = false;
         /// <summary>もたつきの芝居を付けるか（見比べ撮影用の静的スイッチ。既定 true）。</summary>
         public static bool HandleBobbleEnabled = true;
         /// <summary>捕ってから投げるまでの立ち止まりを埋めるか（捕球の収録を流し切る＋余れば送球の的へサイドステップで寄る）（見比べ撮影用の静的スイッチ。既定 true）。</summary>

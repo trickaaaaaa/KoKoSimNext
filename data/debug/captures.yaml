@@ -51,6 +51,48 @@
 # 名前の綴り違い（force / sign / probes / overrides）は黙って飛ばさず FAILED になる。
 
 captures:
+  - id: miss-lr-left-now-2657
+    name: "届かない横の芝居・left・今の割り当て（issue #2657）"
+    scenario: fly-near-miss-left-lab
+    manager: away
+    view: rig
+    seed: 1
+    shots: [judgement-1.0, judgement-0.5, judgement, judgement+0.5]
+    video: {from: judgement-1.2, to: judgement+1.2, fps: 15}
+    attempts: 2
+
+  - id: miss-lr-left-swap-2657
+    name: "届かない横の芝居・left・L90/R90入れ替え（issue #2657）"
+    scenario: fly-near-miss-left-lab
+    manager: away
+    view: rig
+    seed: 1
+    shots: [judgement-1.0, judgement-0.5, judgement, judgement+0.5]
+    video: {from: judgement-1.2, to: judgement+1.2, fps: 15}
+    overrides: {DuelTuning.SwapMissSideForCapture: true}
+    attempts: 2
+
+  - id: miss-lr-right-now-2657
+    name: "届かない横の芝居・right・今の割り当て（issue #2657）"
+    scenario: fly-near-miss-right-lab
+    manager: away
+    view: rig
+    seed: 1
+    shots: [judgement-1.0, judgement-0.5, judgement, judgement+0.5]
+    video: {from: judgement-1.2, to: judgement+1.2, fps: 15}
+    attempts: 2
+
+  - id: miss-lr-right-swap-2657
+    name: "届かない横の芝居・right・L90/R90入れ替え（issue #2657）"
+    scenario: fly-near-miss-right-lab
+    manager: away
+    view: rig
+    seed: 1
+    shots: [judgement-1.0, judgement-0.5, judgement, judgement+0.5]
+    video: {from: judgement-1.2, to: judgement+1.2, fps: 15}
+    overrides: {DuelTuning.SwapMissSideForCapture: true}
+    attempts: 2
+
   # ── 倍速ごとの采配カードの受付時間（issue #2120）。判定→次球の投手モーション開始の実時間を accept-window.txt に書く。
   # 1倍速は約1.3秒・2倍速は約0.98秒（3/4）・4倍速は約0.33秒。2倍速は振りかぶりとリリースがずれていないかを絵でも見る
   - id: accept-window-1x-2120

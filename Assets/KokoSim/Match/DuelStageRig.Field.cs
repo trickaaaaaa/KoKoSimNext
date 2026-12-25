@@ -1293,8 +1293,8 @@ namespace KokoSim.Unity.Match
         {
             CatchApproach.Back => DiveAnchorBackJump,
             CatchApproach.Forward => MissAnchorForward,
-            CatchApproach.Left => MissAnchorLeft,
-            CatchApproach.Right => MissAnchorRight,
+            CatchApproach.Left => DuelTuning.SwapMissSideForCapture ? MissAnchorRight : MissAnchorLeft,
+            CatchApproach.Right => DuelTuning.SwapMissSideForCapture ? MissAnchorLeft : MissAnchorRight,
             _ => MissAnchorStill,
         };
 
