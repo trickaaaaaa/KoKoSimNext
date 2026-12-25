@@ -1,6 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Debugging;
+using KokoSim.Engine.Match.AtBat;
+using KokoSim.Engine.Match.Tactics;
+using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Fielding;
 using KokoSim.Engine.Match.Game;
@@ -267,8 +271,93 @@ public sealed class CohesionTests
         int[] Run(double delta) => Enumerable.Range(0, 60)
             .Select(i => GameEngine.Play(TeamOf("A"), TeamOf("H", delta), new GameContext(), new Xoshiro256Random(100UL + (ulong)i)))
             .Select(r => r.HomeErrors * 10000 + r.TotalPitches).ToArray();
-        Assert.Equal(Run(0), Run(0));
         Assert.NotEqual(Run(0), Run(-100));
+    }
+
+    // issue #2949: エラー後の倍率（ErrorStreakCap）の配線を試合で見張る。動揺の段（LowThreshold/HighThreshold）を
+    // 止めて、動く係数を ErrorStreakCap だけにする（そうしないと ΔU の差が動揺の閾値経由でも試合を変えてしまう）。
+    private static GameContext StreakCtx(double cap) => new()
+    {
+        Cohesion = new CohesionCoefficients { LowThreshold = -1, HighThreshold = 101, ErrorStreakCap = cap },
+    };
+
+    private static GameResult PlayStreak(double homeDelta, double cap, ulong seed)
+        => GameEngine.Play(TeamOf("A"), TeamOf("H", homeDelta), StreakCtx(cap), new Xoshiro256Random(seed));
+
+    private static (int Errors, int Runs, int Pitches) Key(GameResult r) => (r.HomeErrors, r.AwayRuns, r.TotalPitches);
+
+    [Fact]
+    public void ErrorStreakCap_LowCohesion_ChangesOnlyGamesWithErrors()
+    {
+        var withError = 0;
+        var changed = 0;
+        for (ulong seed = 1; seed <= 150; seed++)
+        {
+            var off = PlayStreak(-100, 1.0, seed);
+            var on = PlayStreak(-100, 1.5, seed);
+            if (off.HomeErrors == 0 && on.HomeErrors == 0)
+            {
+                // 失策が1つも無い試合は倍率が一度も使われない＝完全一致
+                Assert.Equal(Key(off), Key(on));
+                Assert.Equal(off.HomeRuns, on.HomeRuns);
+            }
+            else withError++;
+            if (!Key(off).Equals(Key(on)) || off.HomeRuns != on.HomeRuns) changed++;
+        }
+        Assert.True(withError > 0, "失策のある試合が1つも出なかった");
+        Assert.True(changed > 0, "ErrorStreakCap を変えても低結束の試合が1つも変わらない＝倍率が配線されていない");
+    }
+
+    [Fact]
+    public void ErrorStreakCap_AfterWildBuntForce_TakesEffectFromTheNextPlateAppearanceInTheSameInning()
+    {
+        // 送りバントの封殺の悪送球は 877 行の「打席頭で失策数が増えていたら立てる」でしか合図が立たない失策（issue #2514）。
+        // 1回表・無死満塁で最初の打席にそれを起こし、同じ回の以降の打席で倍率が効く（＝試合が変わる）ことを見る。
+        // 比べるのは悪送球の次の1打席（結果・得点・アウト・塁）だけ。2打席目以降は自然な失策で合図が立って
+        // 877 行が無くても差が出るので、直後の1打席に絞る（それまでの失策は封殺の悪送球だけ＝合図が立つのは 877 行だけ）。
+        string? Run(double cap, ulong seed)
+        {
+            var prog = new MatchProgression(TeamOf("A"), TeamOf("H", -100), StreakCtx(cap), seed,
+                new ScenarioStart { Inning = 1, IsTop = true, Outs = 0, OnFirst = true, OnSecond = true, OnThird = true });
+            prog.ForceNext(ForcedOutcome.WildBuntForce);
+            if (prog.AdvancePitch() != AdvancePitchResult.Pitch) return null;
+            prog.SetPitchBattingOverride(offenseIsAway: true, PitchBattingOverride.Bunt);
+            if (prog.AdvancePitch() != AdvancePitchResult.PlateAppearance || prog.Current is not { Result: PlateAppearanceResult.ReachedOnError })
+                return null;
+            for (var i = 0; i < 400 && !prog.IsFinished; i++)
+            {
+                if (prog.AdvancePitch() != AdvancePitchResult.PlateAppearance) continue;
+                return prog.Current is { } pa && pa.Inning == 1 && pa.IsTop
+                    ? $"{pa.Result}/{pa.RunsScored}/{pa.OutsBefore}/{pa.BaseFirstAfter}{pa.BaseSecondAfter}{pa.BaseThirdAfter}"
+                    : null;
+            }
+            return null;
+        }
+
+        var seen = 0;
+        var changed = 0;
+        for (ulong seed = 1; seed <= 3000; seed++)
+        {
+            var off = Run(1.0, seed);
+            if (off is null) continue;
+            seen++;
+            if (off != Run(1.5, seed)) changed++;
+        }
+        Assert.True(seen > 0, "封殺の悪送球の打席が1度も出なかった");
+        Assert.True(changed > 0, "封殺の悪送球のあとで ErrorStreakCap を変えても直後の打席が変わらない＝877行の合図が効いていない");
+    }
+
+    [Fact]
+    public void ErrorStreakCap_NeutralCohesion_DoesNotChangeGames()
+    {
+        // U=50 の倍率は恒等（1.0）＝Cap を変えても試合は1ビットも変わらない。
+        for (ulong seed = 1; seed <= 60; seed++)
+        {
+            var a = PlayStreak(0, 1.0, seed);
+            var b = PlayStreak(0, 1.5, seed);
+            Assert.Equal(Key(a), Key(b));
+            Assert.Equal(a.HomeRuns, b.HomeRuns);
+        }
     }
 
     // ===== 保存 =====
