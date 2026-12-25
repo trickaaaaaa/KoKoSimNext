@@ -1857,6 +1857,10 @@ public static class GameEngine
                 if (stealRecRunner is not null
                     && (session.LastPitchKind is AtBat.PitchKind.Foul or AtBat.PitchKind.InPlay or AtBat.PitchKind.HitByPitch
                         || (runnerOutEndsHalf && pitchRes.EndsPlateAppearance)
+                        // 2アウトからの三振は三振が3アウト目＝盗塁の成功・重盗の得点は成立しない（issue #2953・規則5.08(a)）。
+                        // 振り逃げの成立は後逸の抽選が扱う（2アウトでは droppedThirdStrikeDecides で後逸扱いにならない＝盗塁は無かったことにする）。
+                        || (steal0Outs == 2 && pitchRes.EndsPlateAppearance
+                            && session.LastPitchKind is AtBat.PitchKind.CalledStrike or AtBat.PitchKind.SwingingStrike)
                         || (!stealRecSuccess && steal0First is not null && pitchRes.EndsPlateAppearance
                             && session.LastPitchKind == AtBat.PitchKind.Ball)))
                 {
