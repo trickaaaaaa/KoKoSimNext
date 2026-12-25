@@ -159,6 +159,30 @@ class StopTests(unittest.TestCase):
         with open(os.path.join(self.fake, "prompt-issue-1.txt")) as f:
             self.assertIn(next(b for b in prev if b.startswith("issue/1-")), f.read(), "続きの場所をセッションに伝えていない")
 
+    def test_stop_left_by_a_killed_run_does_not_stop_the_next_one(self):
+        """STOP は、置いたときに動いているランだけに効く（issue #2918）。"""
+        self.assertEqual(self.start().returncode, 0)
+        self.wait_for("2本の claude", lambda: len(self.claude_pids()) == 4)
+        main = int(self.read("current.pid"))
+        workers = [int(p) for p in self.read("current.workers").split()]
+        self.addCleanup(lambda: [os.kill(p, signal.SIGKILL) for p in [main] + workers + self.claude_pids() if alive(p)])
+        open(self.path("STOP"), "w").close()
+        # 動いているランの STOP は、予定の表示や、断られた二重起動では消えない
+        self.assertEqual(self.start(DRY_RUN="1").returncode, 0)
+        self.assertEqual(self.start().returncode, 1)
+        self.assertTrue(os.path.exists(self.path("STOP")))
+        os.kill(main, signal.SIGTERM)   # 待ち切れずに止める
+        self.wait_for("本体の終了", lambda: not alive(main))
+
+        open(os.path.join(self.fake, "QUICK"), "w").close()
+        self.assertEqual(self.start().returncode, 0)
+        self.wait_for("2回目の本体の記録", lambda: self.read("current.pid").strip() not in ("", str(main)))
+        second = int(self.read("current.pid"))
+        self.wait_for("2回目の終了", lambda: not alive(second))
+        self.assertIn("着手 2 件", self.summary())
+        self.assertNotIn("STOP ファイル検出", self.summary())
+        self.assertIn("STOP を消した", self.read("current.log"))
+
     def test_editmode_failure_on_main_becomes_an_issue(self):
         """全部の処理が終わった後に画面側のテストを回し、失敗したら issue を立てる（issue #2709）。"""
         open(os.path.join(self.fake, "QUICK"), "w").close()
@@ -290,6 +314,18 @@ echo "$n" > "$n.txt"; git add "$n.txt"; git commit -q -m "$n"; git push -q origi
             self.assertFalse(os.path.exists(self.worktree(n)), out)
         self.assertEqual(self.queued(), [])
 
+    def test_stop_during_a_run_finishes_the_current_issue_only(self):
+        """ランの途中で置いた STOP: いまの issue を終えてマージし、次には着手しない。"""
+        main, _ = self.queue_run(HOLD_WORK="1")
+        self.wait_for("1件目の着手", lambda: self.touched("started-issue-1"))
+        open(self.path("STOP"), "w").close()
+        self.touch("WORK")
+        self.touch("GO")
+        self.wait_for("終了", lambda: not alive(main))
+        self.assertIn("✅ #1", self.summary())
+        self.assertIn("STOP ファイル検出", self.summary())
+        self.assertFalse(self.touched("started-issue-2"))
+
     def test_kill_keeps_the_work_waiting_to_be_merged(self):
         """強制停止ではマージしない。マージの途中の1件も、列で待っていた1件も、作業を残して場所を書く。"""
         main, pids = self.queue_run()
@@ -328,13 +364,19 @@ case "$1 $2" in
   "issue list") case "$*" in *"--limit 1000"*) cat "$FAKE/issues" ;; esac ;;
   "issue view") case "$*" in *"--json state"*) echo OPEN ;; esac ;;
   "run list") case "$*" in
-       *"--branch main"*) touch "$FAKE/merging"; while [ ! -f "$FAKE/GO" ]; do sleep 0.1; done ;;
+       *"--branch main"*) touch "$FAKE/merging"; while [ ! -f "$FAKE/GO" ]; do sleep 0.1; done
+          # RED_MAIN があれば main は赤（1つ前は緑）。中身のファイルができてから赤くなる。再実行は終わらない
+          if [ -f "$FAKE/RED_MAIN" ] && [ -e "$FAKE/$(cat "$FAKE/RED_MAIN")" ]; then
+            if [ -f "$FAKE/rerun" ]; then r='"in_progress","conclusion":"","attempt":2'; else r='"completed","conclusion":"failure","attempt":1'; fi
+            echo '[{"databaseId":6,"event":"push","status":'"$r"'},{"databaseId":5,"event":"push","status":"completed","conclusion":"success","attempt":1}]'
+          fi ;;
        *"--commit"*) sha="$(echo "$*" | sed 's/.*--commit \([0-9a-f]*\).*/\1/')"; touch "$FAKE/ci-waiting"
           case "$*" in *unity-ci*) if git -C "$O" grep -q NOFONT "$sha" 2>/dev/null; then echo "8 completed failure"; else echo "8 completed success"; fi; exit 0 ;; esac
           if [ -f "$FAKE/CI_HANGS" ]; then echo "9 in_progress "
           elif git -C "$O" grep -q BAD "$sha" 2>/dev/null; then echo "9 completed failure"; else echo "9 completed success"; fi ;;
      esac ;;
-  "run view") echo 3 ;;
+  "run rerun") touch "$FAKE/rerun" ;;
+  "run view") case "$*" in *"--json status"*) echo "in_progress " ;; *) echo 3 ;; esac ;;
   "pr list") p="$(num "$4")"
      case "$*" in
        *"--state merged"*) cat "$FAKE/merged-$p" 2>/dev/null ;;
@@ -358,6 +400,9 @@ case "$*" in *--restricted*) echo 'VERDICT: PASS'; exit 0 ;; esac
 n="$(basename "$PWD")"; f="$(cat "$FAKE/path-$n")"
 [ "$n" = issue-1 ] || while [ ! -f "$FAKE/merging" ]; do sleep 0.1; done   # 1件目だけが先に1件で始まる
 mkdir -p "$(dirname "$f")"; cp "$FAKE/text-$n" "$f"; git add -A; git commit -q -m "$n"; git push -q origin HEAD
+[ -f "$FAKE/leave-$n" ] && while read -r g; do mkdir -p "$(dirname "$g")"; echo left > "$g"; done < "$FAKE/leave-$n"   # コミットし忘れ
+[ -f "$FAKE/stage-$n" ] && git add -A   # add だけしてコミットし忘れ
+exit 0
 ''')
         with open(os.path.join(self.fake, "issues"), "w") as f:
             f.writelines(f"{n}\tissue {n}\t0\n" for n in writes)
@@ -422,6 +467,61 @@ mkdir -p "$(dirname "$f")"; cp "$FAKE/text-$n" "$f"; git add -A; git commit -q -
         self.assertEqual([self.main_has("Assets/b.txt"), self.main_has("Assets/c.txt")], [True, False], out)
         self.assertIn("🔴 #3 issue 3 — Unity 側の CI が赤（run 8）→agent-failed（PR #13）", out)
         self.assertNotIn("gh pr merge 13 ", calls)
+
+    def red_main_run(self, red_after):
+        """main が赤で、再実行が待つ時間内に終わらない夜。"""
+        # 再実行を待つ 30秒・60秒の sleep だけを短くする
+        script(os.path.join(self.tmp, "home", ".local", "bin", "sleep"),
+               '#!/bin/bash\ncase "$1" in 30|60) exec /bin/sleep 0.1 ;; esac\nexec /bin/sleep "$@"\n')
+        with open(os.path.join(self.fake, "RED_MAIN"), "w") as f:
+            f.write(red_after)
+        main = self.bundle_run({1: ("a.txt", "1"), 2: ("b.txt", "2"), 3: ("c.txt", "3")}, CI_RERUN_WAIT="60")
+        self.wait_for("終了", lambda: not alive(main), 60)
+        return self.summary(), self.fake_file("calls.log")
+
+    def test_nothing_is_merged_while_the_rerun_of_a_red_main_is_unfinished(self):
+        """まとめる前の判定で main が赤なら、再実行を待ち切れなくても、1件ずつの道でマージへ進まない（issue #2916）。"""
+        out, calls = self.red_main_run("merged-11")   # 1件目が入った後に赤くなる
+        self.assertEqual([self.main_has(f) for f in ("a.txt", "b.txt", "c.txt")], [True, False, False], out)
+        self.assertIn("main の直近 CI が赤", out)
+        self.assertEqual(calls.count("gh run rerun"), 1)
+        for n in (2, 3):
+            self.assertIn(f"#{n} issue {n} — マージ待ちのまま終わった", out)
+            self.assertTrue(os.path.exists(self.worktree(n)))
+
+    def test_the_merger_leaves_the_queue_alone_after_halt(self):
+        """1件目の判定で HALT が置かれたら、列の残りはマージしない（issue #2916）。"""
+        out, calls = self.red_main_run("")
+        self.assertNotIn("gh pr merge", calls, out)
+        self.assertIn("#1 main の直近 CI が赤", out)
+        for n in (2, 3):
+            self.assertIn(f"#{n} issue {n} — マージ待ちのまま終わった", out)
+        self.assertEqual(len(self.queued()), 2)
+
+    def leave(self, n, *paths, kind="leave"):
+        with open(os.path.join(self.fake, f"{kind}-issue-{n}"), "w") as f:
+            f.writelines(p + "\n" for p in paths)
+
+    def test_a_forgotten_file_stops_the_merge_and_is_kept(self):
+        """コミットし忘れたファイルのある PR は、検査がそれを拾って緑になるので、マージせず人に戻す（issue #2917）。
+        1件だけで来た件（1）も、まとめる列に並んだ件（3・4）も同じ。生成物だけなら今までどおり入る（2）。"""
+        self.leave(1, "engine/Forgot1.cs")
+        self.leave(2, "Assets/Plugins/KokoSim/KokoSim.Engine.dll", "Assets/Resources/KokoSimData/x/y.yaml",
+                   "Assets/Resources/KokoSimData/_index.txt")
+        self.leave(3, "engine/わすれ.cs")
+        self.leave(4, "engine/Staged.cs")
+        self.leave(4, kind="stage")
+        main = self.bundle_run({1: ("engine/a.txt", "1"), 2: ("engine/b.txt", "2"), 3: ("engine/c.txt", "3"),
+                                4: ("engine/d.txt", "4"), 5: ("engine/e.txt", "BAD")})
+        self.wait_for("終了", lambda: not alive(main), 90)
+        out, calls = self.summary(), self.fake_file("calls.log")
+        self.assertEqual([self.main_has(f"engine/{c}.txt") for c in "abcde"], [False, True, False, False, False], out)
+        for n, name in ((1, "engine/Forgot1.cs"), (3, "engine/わすれ.cs"), (4, "engine/Staged.cs")):
+            self.assertIn(f"gh issue edit {n} --add-label needs-human", calls)
+            self.assertNotIn(f"gh pr merge {n + 10} ", calls)
+            self.assertIn(name, next(l for l in out.splitlines() if l.startswith(f"- 🟡 #{n} ")))
+            self.assertEqual(git(self.origin, "show", f"issue/{n}-agent:{name}"), "left")   # PR のブランチに残る
+        self.assertNotIn("gh issue edit 2 --add-label needs-human", calls)
 
     def test_kill_while_a_bundle_waits_keeps_every_pr(self):
         """まとめ PR の CI を待つ間に止めたら、まとめ PR だけを閉じ、中の件は全部マージ待ちのまま残す。"""

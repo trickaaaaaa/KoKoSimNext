@@ -134,8 +134,9 @@ clear_local_leftovers "{self.repo}" "{self.wt}" "{BRANCH}" "{self.tmp}/log"'''
 
 
 class MainCiTests(unittest.TestCase):
-    def red(self, *runs):
-        rows = [{"databaseId": n, "status": s, "conclusion": c, "attempt": 1, "event": e} for n, s, c, e in runs]
+    def red(self, *runs):   # (番号, 状態, 結果, きっかけ[, 試行回数])
+        rows = [{"databaseId": r[0], "status": r[1], "conclusion": r[2], "event": r[3],
+                 "attempt": r[4] if len(r) > 4 else 1} for r in runs]
         r = subprocess.run(["bash", "-c", f'. "{LIB}"; main_ci_red'], input=json.dumps(rows),
                            capture_output=True, text=True)
         return r.stdout.split()[0] if r.returncode == 0 else None
@@ -156,8 +157,72 @@ class MainCiTests(unittest.TestCase):
         self.assertIsNone(self.red((2, "completed", "success", "workflow_dispatch"), nightly))
         self.assertIsNone(self.red((3, "completed", "success", "push"), (2, "completed", "success", "schedule"), nightly))
 
+    def test_a_red_run_stays_red_while_it_is_rerun(self):
+        """再実行（試行2回目）が終わるまでは赤のまま。1つ前の緑を最新とみなさない（issue #2916）。"""
+        green = (1, "completed", "success", "push")
+        for status in ("queued", "in_progress"):
+            self.assertEqual(self.red((2, status, "", "push", 2), green), "2")
+            # 毎日の全 Heavy の再実行中は、後の push が緑でも赤のまま
+            self.assertEqual(self.red((3, "completed", "success", "push"), (2, status, "", "schedule", 2), green), "2")
+        self.assertIsNone(self.red((2, "completed", "success", "push", 2), green))
+        self.assertIsNone(self.red((3, "completed", "success", "push"), (2, "completed", "success", "schedule", 2), green))
+        self.assertIsNone(self.red((2, "in_progress", "", "push"), green), "1回目の実行中は赤とみなさない")
+
     def test_pull_request_runs_are_ignored(self):
         self.assertIsNone(self.red((1, "completed", "failure", "pull_request")))
+
+
+class CiWaitTests(unittest.TestCase):
+    """CI を待つ間に gh が1回失敗しても、待ちを打ち切らない（issue #2915）。
+
+    本体から関数だけを取り出し、gh と sleep を偽物にして呼ぶ。偽物からは呼び元の waited（待った秒数）が見える。
+    """
+
+    def wait(self, call, gh, **env):
+        script = f"""set -u
+eval "$(sed -n -e '/^wait_pr_ci()/,/^}}/p' -e '/^unity_ci_red()/,/^}}/p' "{ROOT}/tools/overnight-agent.sh")"
+PR_CI_APPEAR_WAIT=300; PR_CI_WAIT=3600; PR_CI_POLL=30; UNITY_CI_WAIT=1800
+sleep() {{ :; }}
+gh() {{ {gh}
+}}
+{call}; rc=$?; echo "waited=${{waited:-}}" >&2; exit $rc"""
+        r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
+        return r.returncode, r.stdout.strip()
+
+    # 20分で緑になる engine-ci。$waited が FAIL_AT の回だけ失敗する
+    RUNS = """case "$1 $2" in
+  "run view") %s ;;
+  *) [ "$waited" = %d ] && return 1
+     if [ "$waited" -lt 1200 ]; then echo "9 in_progress "; else echo "9 completed %s"; fi ;;
+esac"""
+
+    def test_one_failed_fetch_does_not_end_the_wait(self):
+        for at in (120, 360):
+            self.assertEqual(self.wait("wait_pr_ci abc", self.RUNS % ("echo 3", at, "success")), (0, ""), at)
+        rc, why = self.wait("wait_pr_ci abc", self.RUNS % ("echo 3", 360, "failure"))
+        self.assertEqual((rc, why), (1, "CI が赤（run 9）"))
+
+    def test_one_failed_heavy_count_does_not_end_the_wait(self):
+        view = '[ "$waited" = 1200 ] && return 1; echo 3'
+        self.assertEqual(self.wait("wait_pr_ci abc", self.RUNS % (view, -1, "success")), (0, ""))
+        rc, why = self.wait("wait_pr_ci abc", self.RUNS % ("echo 0", -1, "success"))
+        self.assertEqual(rc, 2)
+        self.assertIn("Heavy が走っていない", why)
+
+    def test_the_wait_still_ends(self):
+        """実行が現れなければ300秒、gh が失敗し続ける・CI が終わらないときは上限で打ち切る。"""
+        self.assertEqual(self.wait("wait_pr_ci abc", '[ "$waited" -le 300 ] || echo "9 completed success"'),
+                         (2, "CI が起動しない（300秒待った）"))
+        self.assertEqual(self.wait("wait_pr_ci abc", "return 1")[0], 2)
+        rc, why = self.wait("wait_pr_ci abc", 'echo "9 in_progress "')
+        self.assertEqual((rc, why), (2, "CI が 3600秒で終わらない（run 9）"))
+
+    def test_red_unity_ci_is_seen_after_a_failed_fetch(self):
+        call = "unity_ci_red abc Assets/a.cs"
+        self.assertEqual(self.wait(call, self.RUNS % (":", 360, "failure")), (0, "Unity 側の CI が赤（run 9）"))
+        self.assertEqual(self.wait(call, self.RUNS % (":", 360, "success"))[0], 1)
+        # 起動しなければ300秒で先へ進む（その後に赤が出ても見に行かない＝今までどおり）
+        self.assertEqual(self.wait(call, '[ "$waited" -le 300 ] || echo "9 completed failure"')[0], 1)
 
 
 # 本物の CI（PR #2454）のログの形。タブ区切りで、ジョブ・手順・時刻つきの行
