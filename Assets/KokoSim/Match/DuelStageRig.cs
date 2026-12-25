@@ -1154,6 +1154,9 @@ namespace KokoSim.Unity.Match
             public float FadeFromSpeed;
             public bool RootMotionBeforeFade;        // フェード開始前の applyRootMotion（CancelFade で元の値へ戻す）
             public bool FadeRootMotionSaved;         // ↑を控えている間だけ true（二重フェードで false を控え直さない）
+            /// <summary>体の向きもフェードの重みで回すか（<see cref="CrossfadeActorTo"/> の blendTurn）。</summary>
+            public bool FadeTurn;
+            public Quaternion FadeTurnFrom, FadeTurnTo;
             public Vector3 BasePos;
             public Quaternion BaseRot;
             public float GroundY;
@@ -1727,6 +1730,7 @@ namespace KokoSim.Unity.Match
             CrossfadeActorToClip(_batter, _buntIdleToStanceClip, 0f, 0f, SafetySquareFadeSeconds);
             _batter.Speed = _buntIdleToStanceClip.length / SafetySquareSeconds;   // SetActorClip の後（差し替えで持ち越さないため）
             GroundFix(_batter);
+            RefixPoseAtFadeStart(_batter);
         }
 
         private void SetBatterBunting(bool bunting, float leadSeconds = 0f)
@@ -1753,6 +1757,7 @@ namespace KokoSim.Unity.Match
             CrossfadeActorToClip(_batter, useTransition ? _buntIdleToStanceClip : _buntLoopClip,
                 0f, 0f, CrossfadeSeconds);
             GroundFix(_batter);
+            RefixPoseAtFadeStart(_batter);
         }
 
         /// <summary>
@@ -2158,8 +2163,9 @@ namespace KokoSim.Unity.Match
             ResetForNewPlateAppearance();
             // 采配窓の間はセット姿勢（クリップ0秒）で静止している（ResetForNewPlateAppearance）ので、
             // ここで振りかぶりの切り口へ入って等速再生を始める＝時計 −WindupSeconds と一致する。
-            CrossfadeActorTo(_pitcher, DeliveryStartTime, CrossfadeSeconds);
+            CrossfadeActorTo(_pitcher, DeliveryStartTime, CrossfadeSeconds, blendTurn: true);
             GroundFix(_pitcher);
+            RefixPoseAtFadeStart(_pitcher);
             _pitcher.Speed = 1f;   // 采配窓の静止を解いて等速再生を始める
             PitcherAwaitsWindup = false;
             BeginPitcherSweat();   // 動揺中なら投球動作の入りで汗が飛ぶ（issue #1178）
@@ -2341,6 +2347,7 @@ namespace KokoSim.Unity.Match
             PitcherAwaitsWindup = true;
             CrossfadeActorTo(_pitcher, 0f, CrossfadeSeconds);
             GroundFix(_pitcher);
+            RefixPoseAtFadeStart(_pitcher);
             // クロスフェードは実時間（Tick は対決ビューが映っている間ずっと回る）で進むので、
             // 進めたままだと采配窓の間（paHeadDwellSeconds）に投球動作が先走って見える。
             // OnPitchWindup が実際の投球開始でここを1へ戻すまで進めない＝止まって見えるのが
@@ -2976,6 +2983,7 @@ namespace KokoSim.Unity.Match
                     if (_batterPreLoaded) CrossfadeActorToClip(_batter, _hbpClip, HbpReact - flight, 4.2f, 0.15f);
                     else SetActorClip(_batter, _hbpClip, HbpReact - flight, 4.2f);
                     _batter.Speed = 1f;   // PreLoad の LoadSpeed を持ち越さない（SetActorClip は倍率を戻さない。issue #1264②）
+                    if (_batterPreLoaded) RefixPoseAtFadeStart(_batter);
                     _batterPreLoaded = false;
                     break;
                 // NotCaught（暴投・捕逸・振り逃げ。issue #525）。打者が振ったかは分類でなく batterSwung が持つ
@@ -3069,7 +3077,8 @@ namespace KokoSim.Unity.Match
             // 構えを別クリップにしていると、ここが**クリップの切り口**になる（構え→スイング）。
             // 頭出しだけだと姿勢が飛ぶので投手のカットバックと同じクロスフェードで繋ぐ。
             // 同じクリップのとき（既定）は従来どおり頭出しだけ＝絵は1ビットも変わらない
-            if (_batter.Clip != clip) CrossfadeActorToClip(_batter, clip, seek, endAt, CrossfadeSeconds);
+            bool fades = _batter.Clip != clip;
+            if (fades) CrossfadeActorToClip(_batter, clip, seek, endAt, CrossfadeSeconds);
             else SetActorClip(_batter, clip, seek, endAt);
             _batter.Speed = k;   // SetActorClip の後（差し替えで持ち越さないため）
             _batter.HoldSeconds = hold;   // 同上（SetActorClip が保留中の据え置きを打ち消す）
@@ -3091,6 +3100,30 @@ namespace KokoSim.Unity.Match
             // RebaseXWhileSwinging が引き継いで戻す（issue #446）。z（投手方向の踏み込み）は
             // どちらの機構も触らないのでそのまま残る
             RebaseActorXZ(_batter);
+            if (fades) RefixPoseAtFadeStart(_batter);
+        }
+
+        /// <summary>
+        /// クロスフェードを始めた直後に、その役の補正（打者＝視線・握り・バット／投手＝グラブ・首・腕の角度）を掛け直す（issue #2589）。
+        /// クロスフェードの開始は骨を素の姿勢で書き直すが、補正が掛かるのはポーズのコマ（<see cref="PoseFps"/>）が進んだときだけ。
+        /// 足上げ・振りかぶり・バントの構え直しはコマの合間に始まるので、掛け直さないと次のコマまで顔がそっぽを向き、
+        /// 手がバットから離れる。骨は書き直したばかり＝二度当てにはならない（<see cref="Actor.PoseAdvanced"/> の注意と同じ条件）。
+        /// </summary>
+        private void RefixPoseAtFadeStart(Actor a)
+        {
+            if (a == null || a.FadeRemaining <= 0f) return;   // 差し替えだけで済んだ（フェードなし）
+            if (a == _batter)
+            {
+                if (_standingPreview) return;   // Tick と同じ条件
+                FixBatterPose();
+                AlignBat();
+            }
+            else if (a == _pitcher)
+            {
+                FixPitcherSetGlove();
+                FixPitcherSetHead();
+                FixPitcherArmSlot();
+            }
         }
 
         /// <summary>頭出し直後の水平位置を基準位置へ戻す（縦＝接地は GroundFix が別に見るので触らない）。</summary>
@@ -4006,6 +4039,7 @@ namespace KokoSim.Unity.Match
                     // 頭出しだけだと跳ぶ（差し替え前からのハードカット）。同じクロスフェードで繋ぐ
                     CrossfadeActorTo(_pitcher, _cutClipTime, CrossfadeSeconds);
                     GroundFix(_pitcher);
+                    RefixPoseAtFadeStart(_pitcher);
                     HasCutToNextWindup = true;   // 次の1球の振りかぶりへ入った＝采配カードの受付締切
                     BeginPitcherSweat();         // 動揺中なら投球動作の入りで汗が飛ぶ（issue #1178）
                 }
@@ -5443,6 +5477,7 @@ namespace KokoSim.Unity.Match
             a.FadeRemaining = seconds;
             SuspendRootMotionForFade(a);   // 混合ルート姿勢の差分が乗る（掟。CancelFadeで戻す）
             if (fromSpeed > 0f) SetFadeFromSpeed(a, fromSpeed);
+            EvaluateGraph(a, 0f);          // 重みを退場側100%へ倒した姿勢を骨へ書く（書かないと移る先の姿勢が1コマ映る・issue #2589）
         }
 
         /// <summary>
@@ -5459,11 +5494,15 @@ namespace KokoSim.Unity.Match
             a.FadeFrom.Play();
         }
 
-        private static void CrossfadeActorTo(Actor a, float clipTime, float seconds, float fromTimeAt = -1f)
+        /// <param name="blendTurn">頭出しに含まれる体の回転（ルートモーション）も、フェードの間に少しずつ回す（issue #2589）。
+        /// 付けないと、姿勢は繋がっても体の向きだけが始まりの1コマで一度に変わる（セット→振りかぶりの切り口で25°）。
+        /// 終わりの向きは付けないときと同じ＝その後の投球・リリースの位置は変わらない。</param>
+        private static void CrossfadeActorTo(Actor a, float clipTime, float seconds, float fromTimeAt = -1f, bool blendTurn = false)
         {
             if (a == null || a.Go == null || !a.Graph.IsValid() || a.Clip == null) return;
             float fromTime = Mathf.Clamp(fromTimeAt >= 0f ? fromTimeAt : a.Time, 0f, a.Clip.length - 0.001f);
             var fromClip = a.Clip;   // 同一クリップ内の飛びなので家系は変わらないが、SyncBatterYaw向けに揃えておく
+            var turnFrom = a.Go.transform.localRotation;
             SeekActor(a, clipTime);          // 退場側は未接続のまま＝Seek中の評価に混ざらない
             if (seconds <= 0f) return;
 
@@ -5478,6 +5517,14 @@ namespace KokoSim.Unity.Match
             a.FadeDuration = seconds;
             a.FadeRemaining = seconds;
             SuspendRootMotionForFade(a);   // ↑の理由。CancelFade で戻す
+            if (blendTurn)
+            {
+                a.FadeTurn = true;
+                a.FadeTurnFrom = turnFrom;
+                a.FadeTurnTo = a.Go.transform.localRotation;
+                a.Go.transform.localRotation = turnFrom;
+            }
+            EvaluateGraph(a, 0f);          // 退場側100%の姿勢を骨へ書き戻す（Seek が移る先の姿勢を書いたまま・issue #2589）
         }
 
         /// <summary>場面側からルートモーションを切り替える。フェード中なら、畳むときに戻す値を差し替える（フェード終了で古い値へ戻さない）。</summary>
@@ -5515,6 +5562,7 @@ namespace KokoSim.Unity.Match
             a.FadeRemaining = 0f;
             a.FadeDuration = 0f;
             a.FadeFromSpeed = 0f;
+            if (a.FadeTurn) { a.FadeTurn = false; a.Go.transform.localRotation = a.FadeTurnTo; }   // 途中で畳んでも行き先の向きにする
             bool wasFading = a.FadeFrom.IsValid();
             if (wasFading)
             {
@@ -5632,6 +5680,7 @@ namespace KokoSim.Unity.Match
                 float w = u * u * (3f - 2f * u);
                 a.Mixer.SetInputWeight(0, 1f - w);
                 a.Mixer.SetInputWeight(1, w);
+                if (a.FadeTurn) a.Go.transform.localRotation = Quaternion.Slerp(a.FadeTurnFrom, a.FadeTurnTo, w);
                 if (a.FadeRemaining <= 0f) CancelFade(a);
             }
             // **速度は Evaluate 側にも掛ける**。`a.Time` だけ speed 倍にして Evaluate を等速で回すと、
