@@ -65,6 +65,33 @@ public sealed class TwoWayDhTests
     }
 
     [Fact]
+    public void StarterReleasedToField_AfterRelief_CannotReturnToMound()
+    {
+        // 継投→DH解除で守備（ここまでは規則上できる）→本人の登板は断る（規則5.11(b)・issue #2956）
+        var reliever = At(FieldPosition.Pitcher, "二番手") with { Pitching = PitcherAttributes.LeagueAverage };
+        var s = new TeamState(MakeTwoWay(new[] { reliever }));
+        Assert.True(s.ChangePitcherTo(reliever));
+        Assert.True(s.ReleaseDh(FieldPosition.LeftField));   // 守備に就くところまでは通る
+        Assert.False(s.UsesDh);
+        var starter = s.CurrentLineup.First(p => p.Name == "大谷");
+        Assert.Equal(FieldPosition.LeftField, starter.Position);
+
+        Assert.Equal(TwoWayRefusal.CannotPitchAgain, s.TwoWayRefusalForPitching(starter));
+        Assert.False(s.CanRelieveWith(starter));
+        Assert.False(s.RelieveWith(starter));
+        Assert.Equal("二番手", s.CurrentPitcher.Name);
+        Assert.DoesNotContain(s.ReliefRankingCandidates, p => p.Name == "大谷");
+        Assert.Contains(s.ReliefRankingCandidates, p => p.Name == "CenterField先発");   // 他の野手は候補のまま
+    }
+
+    [Fact]
+    public void StarterStillPitching_IsNotBarred()
+    {
+        var s = new TeamState(MakeTwoWay());
+        Assert.Equal(TwoWayRefusal.None, s.TwoWayRefusalForPitching(Ace));
+    }
+
+    [Fact]
     public void PinchHitterForTheDh_KeepsHimPitching()
     {
         var ph = At(FieldPosition.LeftField, "代打");

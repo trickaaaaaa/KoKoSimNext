@@ -133,6 +133,16 @@ public sealed class TeamState
         }
     }
 
+    /// <summary>
+    /// 大谷ルールの先発で、すでにマウンドを降りた選手か（DH の生死とは別に見る・issue #2956）。
+    /// 降りた先発は DH として残ることも、DH 解除で守備に就くこともできるが、投手へは戻れない（規則5.11(b)）。
+    /// </summary>
+    public bool IsBarredFromMound(Player p) => _twoWay && IsTwoWayPlayer(p) && !IsTwoWayPlayer(CurrentPitcher);
+
+    /// <summary>この選手を投手に指名するのを大谷ルールが断る理由（受け付けるなら None・画面の理由表示用・issue #2956）。</summary>
+    public TwoWayRefusal TwoWayRefusalForPitching(Player p)
+        => IsBarredFromMound(p) ? TwoWayRefusal.CannotPitchAgain : TwoWayRefusal.None;
+
     private bool IsTwoWayPlayer(Player p) => _twoWay && KeyOf(p).Equals(KeyOf(_starter));
 
     /// <summary>守備位置 <paramref name="pos"/> に就いている打順内の選手（DH枠は除く）。投手は呼び出し側で扱う。</summary>
@@ -1729,7 +1739,7 @@ public sealed class TeamState
         {
             if (i == skip) continue;
             var f = _lineup[i];
-            if (g.BlocksPitching(f)) continue;
+            if (g.BlocksPitching(f) || IsBarredFromMound(f)) continue;
             var score = f.Pitching.Control + f.Pitching.MaxVelocityKmh;
             if (score > bestScore) { best = f; bestScore = score; }
         }
@@ -1762,10 +1772,11 @@ public sealed class TeamState
             if (TwoWayRefusalFor(TwoWayOp.PromoteFielder) != TwoWayRefusal.None) return list;
             // 在フィールドの守備野手を横断候補に含める。非DHは現投手スロットを、DHはDHスロット（守備に就かない）を除く。
             // DHでは投手は打順外＝_lineup に居ないので、DHスロットを除けば残り8人がそのまま守備8人になる。
+            // 降りた大谷ルールの先発は DH 解除で守備に就いていても候補に入れない（#2956）。
             var skip = _usesDh ? _dhSlot : _pitcherSlot;
             for (var i = 0; i < _lineup.Length; i++)
             {
-                if (i != skip) list.Add(_lineup[i]);
+                if (i != skip && !IsBarredFromMound(_lineup[i])) list.Add(_lineup[i]);
             }
             return list;
         }
@@ -1806,6 +1817,7 @@ public sealed class TeamState
     /// </summary>
     public bool CanRelieveWith(Player sub, bool starterToField = false)
     {
+        if (IsBarredFromMound(sub)) return false;   // 降りた大谷ルールの先発は DH 解除後も再登板できない（#2956）
         var fSlot = OnFieldReliefSlot(sub);
         if (fSlot < 0) return _reserves.Contains(sub);
         if (!MayReturnToMound(_lineup[fSlot])) return false;   // 同じ回に投手→野手→投手は1度まで（規則5.10）
