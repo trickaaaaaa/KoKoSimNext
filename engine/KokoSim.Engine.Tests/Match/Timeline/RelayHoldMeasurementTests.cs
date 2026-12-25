@@ -13,7 +13,7 @@ namespace KokoSim.Engine.Tests.Match.Timeline;
 
 /// <summary>
 /// 本塁への中継で、内野手が握り替えを超えて球を持った秒の分布（issue #1854）。環境変数
-/// <c>KOKOSIM_RELAY_HOLD_GAMES</c>（試合数）を立てたときだけ走り、（既定の出力先は作業フォルダの relay-hold.md。<c>KOKOSIM_RELAY_HOLD_OUT</c> で変えられる）へ書く。
+/// <c>KOKOSIM_RELAY_HOLD_GAMES</c>（試合数）を立てたときだけ走り、作業フォルダの <c>relay-hold.md</c> へ書く（<c>KOKOSIM_RELAY_HOLD_OUT</c> で出力先を変えられる）。
 /// 直す前後を同じ試合（シード1..N・全員リーグ平均＝握り替え倍率1.0）で比べるための計測。通常の実行では何もしない。
 /// </summary>
 public sealed class RelayHoldMeasurementTests

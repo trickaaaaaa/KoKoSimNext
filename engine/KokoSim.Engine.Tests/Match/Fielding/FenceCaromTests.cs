@@ -201,8 +201,6 @@ public sealed class FenceCaromTests
             $"長打の {(double)doubles.Fence / doubles.Total:P0} にしか跳ね返りが付いていない");
         Assert.True((double)singles.Fence / singles.Total <= 0.05,
             $"単打の {(double)singles.Fence / singles.Total:P0} に跳ね返りが付いている（フェンス手前で止まるはず）");
-        Assert.True((double)singles.Fence / singles.Total <= 0.05,
-            $"単打の {(double)singles.Fence / singles.Total:P0} に跳ね返りが付いている（フェンス手前で止まるはず）");
     }
 
     /// <summary>
