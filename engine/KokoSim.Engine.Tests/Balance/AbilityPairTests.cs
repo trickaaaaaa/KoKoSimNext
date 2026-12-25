@@ -204,6 +204,22 @@ public sealed class AbilityPairTests
     }
 
     [Fact]
+    public void Report_ShowsNoValueForASideWithoutStdErr_InsteadOfThrowing()
+    {
+        var t = BalanceTargetsLoader.ParseAbilitySensitivity(Yaml.Replace("known_defects:", "known_defects_unused:"));
+        // 相方が高い側（LH・HH）だけ指標の揺れが無い
+        var highMissing = Pair(Cell(5, 4, 0.50), Cell(5, 4), Cell(7, 4, 0.60), Cell(7, 4));
+        var text = AbilityPairSweep.Report(Result(highMissing), t);
+        Assert.Contains("値なし", text);
+        Assert.Contains("C4", text);
+        // 低い側だけ欠けた場合も、行は黙って消えない
+        var lowMissing = Pair(Cell(5, 4), Cell(5, 4, 0.50), Cell(7, 4), Cell(7, 4, 0.60));
+        var text2 = AbilityPairSweep.Report(Result(lowMissing), t);
+        Assert.Contains("値なし", text2);
+        Assert.Contains("C4", text2);
+    }
+
+    [Fact]
     public void Effects_SkipInvariantMetrics()
     {
         // 不変の期待（issue #2119）は向きが無いので、組み合わせの向きの変化に数えない

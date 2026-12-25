@@ -222,15 +222,19 @@ public static class AbilityPairSweep
             sb.AppendLine("| 能力 | 測るもの | 期待 | 相方が低いとき | 相方が高いとき | 縮み | 向きの変化 |");
             sb.AppendLine("|---|---|---|---|---|---|---|");
             var effects = Effects(p, targets);
-            foreach (var low in effects.Where(e => !e.PartnerHigh))
+            // 低い側・高い側の鍵（能力・測るもの）を合わせて行にする。片側だけ揺れが無い指標も「値なし」で出す（issue #2996）
+            var keys = effects.Select(e => (e.Ability, e.Measure)).Distinct().ToList();
+            foreach (var (ability, measure) in keys)
             {
-                var high = effects.First(e => e.PartnerHigh && e.Ability == low.Ability && e.Measure == low.Measure);
-                var shrink = Shrink(low, high) is { } s ? s.ToString("0.00", c) : "-";
-                var rev = reversals.Where(x => x.Pair == p.Spec.Key && x.Effect.Ability == low.Ability && x.Effect.Measure == low.Measure).ToList();
-                var exempt = IsExempt(p.Spec, low) || IsExempt(p.Spec, high);
+                var low = effects.FirstOrDefault(e => !e.PartnerHigh && e.Ability == ability && e.Measure == measure);
+                var high = effects.FirstOrDefault(e => e.PartnerHigh && e.Ability == ability && e.Measure == measure);
+                var any = (low ?? high)!;
+                var shrink = low is not null && high is not null && Shrink(low, high) is { } s ? s.ToString("0.00", c) : "-";
+                var rev = reversals.Where(x => x.Pair == p.Spec.Key && x.Effect.Ability == ability && x.Effect.Measure == measure).ToList();
+                var exempt = (low is not null && IsExempt(p.Spec, low)) || (high is not null && IsExempt(p.Spec, high));
                 var mark = exempt && rev.Count == 0 ? "対象外" : rev.Count == 0 ? "-" : rev[0].KnownIssue is { } n ? $"あり（既知 #{n}）" : "**あり（新しい穴）**";
-                var label = (p.A.Key == low.Ability ? p.A : p.B).Label;
-                sb.AppendLine($"| {label} | {MeasureLabel(low)} | {(low.Expect == SensitivityDirection.Up ? "↑" : "↓")} | {Num(low.Measure, low.Delta)} | {Num(high.Measure, high.Delta)} | {shrink} | {mark} |");
+                var label = (p.A.Key == ability ? p.A : p.B).Label;
+                sb.AppendLine($"| {label} | {MeasureLabel(any)} | {(any.Expect == SensitivityDirection.Up ? "↑" : "↓")} | {(low is null ? "値なし" : Num(measure, low.Delta))} | {(high is null ? "値なし" : Num(measure, high.Delta))} | {shrink} | {mark} |");
             }
             sb.AppendLine();
         }

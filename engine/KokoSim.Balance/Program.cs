@@ -424,6 +424,7 @@ internal static class CommandLine
         }
         if (extremes)
         {
+            if (targets is null) return Fail("--extremes には balance-targets.yaml（--targets）が要ります。");
             report += AbilityExtremes.Report(AbilityExtremes.Run(games, seed, coefficientsPath, only), targets);
         }
         if (reportPath is not null)
