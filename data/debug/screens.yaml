@@ -2883,10 +2883,6 @@ screens:
       - click: ev-novel
       - wait: 3
       - click: ev-novel
-      - wait: 3
-      - click: ev-novel
-      - wait: 3
-      - click: ev-novel
       - wait: 10
       - shot: 03-stop-reason-2965
 
