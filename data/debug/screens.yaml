@@ -656,6 +656,26 @@ screens:
       - wait: 5
       - shot: 06-modal-yellow
 
+  - id: training-levelup-week-2935
+    name: "レベルが上がる週でも「この配分で伸びる能力」の棒が出る（issue #2935）。経験値を次のレベルの直前まで貯めた選手で配分を開く"
+    size: {w: 1600, h: 900}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: TrainingPlan
+      - call: OpenModal(0)
+      - wait: 5
+      - shot: 01-before
+      - read: =RosterService.Active.0.Name
+      - read: =RosterService.Active.0.Level(Contact)
+      - call: RosterService.Active.0.AddExp(Contact, 180)
+      - call: RosterService.Active.0.AddExp(Power, 160)
+      - call: RosterService.Active.0.AddExp(Speed, 620)
+      - call: CancelModal()
+      - call: OpenModal(0)
+      - wait: 5
+      - shot: 02-exp-stocked
+
   - id: training-presets-2385
     name: "練習の設定ポップアップのメニューの型が14個・2段（issue #2385）。枠からはみ出さないか・捕手汎用を選ぶと捕手守備になるか"
     size: {w: 1600, h: 900}
