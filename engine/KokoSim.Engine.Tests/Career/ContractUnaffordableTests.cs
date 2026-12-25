@@ -73,15 +73,28 @@ public sealed class ContractUnaffordableTests
     public void Summary_CutsContractsTheClubCannotPay_InsteadOfDroppingTheBalance()
     {
         var set = Signed(("scouting", 3));
+        var fullCost = Catalog.Aggregate(set).AnnualCost;
         var cuts = new System.Collections.Generic.List<ContractCut>();
-        var m = Poor(0);
+        const double start = 0;
+        var m = Poor(start);
         var rng = new Xoshiro256Random(1);
-        ManagerSeasonUpdate.Apply(m, false, false, 0, rng, contracts: Catalog.Aggregate(set),
+        ManagerSeasonUpdate.Apply(m, false, false, 0, rng, contracts: Catalog.Aggregate(set), attendSeminar: false,
             fitContracts: budget => { cuts.AddRange(Catalog.FitToBudget(set, budget)); return Catalog.Aggregate(set); });
         Assert.NotEmpty(cuts);
         Assert.True(set.LevelOf("scouting") < 3);
-        // 切ったあとの年額は、払える分だけ（年額＋合宿費が収入に収まる）＝部費は赤字ぶんを消さずに済む。
-        Assert.True(m.Funds >= 0);
+
+        // 総括後の信頼度・名声から、その年の収入と合宿費を出す（大会の勝ちは無し・一時金も無し）。
+        var income = CareerEngine.AnnualBudgetIncome(m.Trust, C) + CareerEngine.AnnualDonationIncome(m.Fame, false, false, C);
+        var regular = CareerEngine.RegularIncome(m.Trust, m.Fame, C);
+        var camps = CareerEngine.AnnualFixedExpense(0, C, regular);
+        var cutCost = Catalog.Aggregate(set).AnnualCost;
+
+        // 切る前の年額なら赤字（差額が黙って消える条件）で、切ったあとの年額は収まっている。
+        Assert.True(start + income - camps - fullCost < 0);
+        Assert.True(cutCost < fullCost);
+        var expected = start + income - camps - cutCost;
+        Assert.True(expected > 0);   // 0への丸めが効いていない
+        Assert.Equal(expected, m.Funds, 6);
     }
 
     [Fact]
@@ -91,6 +104,6 @@ public sealed class ContractUnaffordableTests
         var m = Poor(0);
         ManagerSeasonUpdate.Apply(m, false, false, 0, new Xoshiro256Random(1), contracts: Catalog.Aggregate(set));
         Assert.Equal(3, set.LevelOf("scouting"));
-        Assert.True(m.Funds >= 0);
+        Assert.Equal(0, m.Funds);   // 赤字ぶんは0へ丸められる
     }
 }
