@@ -3180,3 +3180,34 @@ captures:
     duel_seconds: 6
     video: {from: start, to: end, fps: 60}
     probes: [PreLoadDiag, BatterFootDiag]
+
+  # ── 投手の首の補正をリリースの頭出しで当て直す（issue #2925）。probes の SetHeadDiag で毎コマ turn と tgt を比べる（リリースのコマで離れないこと） ──
+  - id: pitch-release-neck-right-2925
+    name: "リリースの首: 右投手（issue #2925）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [SetHeadDiag]
+  - id: pitch-release-neck-left-2925
+    name: "リリースの首: 左投手（issue #2925）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [SetHeadDiag]
+    overrides: {MatchLiveController.PitcherLeftForceForCapture: true}
+  - id: pitch-release-neck-sidearm-2925
+    name: "リリースの首: 横手（issue #2925）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [SetHeadDiag]
+    overrides: {DuelPitcherArmSlot.Enabled: true}

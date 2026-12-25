@@ -2862,7 +2862,7 @@ namespace KokoSim.Unity.Match
             SeekActor(_pitcher, ReleaseTime);
             _pitcher.Go.transform.localPosition = keepPos;
             GroundFix(_pitcher);
-            FixPitcherArmSlot();   // 頭出しはポーズを書き直す＝投法の補正を当て直す
+            FixPitcherPoseFixes();   // 頭出しは骨を書き直す＝グラブ・首・投法の補正を当て直す（issue #2925。首が抜けるとリリースの1〜5コマだけ収録の向きが映る）
             // 振りかぶりを通らずにリリースが来た（セットで止めたまま）＝止めたままだとリリースの形で固まる。
             // 呼び出し側は PitcherAwaitsWindup を見て振りかぶりから投げるが、取りこぼしても絵が凍らないように
             if (PitcherAwaitsWindup) { _pitcher.Speed = 1f; PitcherAwaitsWindup = false; }
@@ -3120,10 +3120,16 @@ namespace KokoSim.Unity.Match
             }
             else if (a == _pitcher)
             {
-                FixPitcherSetGlove();
-                FixPitcherSetHead();
-                FixPitcherArmSlot();
+                FixPitcherPoseFixes();
             }
+        }
+
+        /// <summary>投手の3つの補正（グラブ・首・投法）をまとめて当てる。骨を書き直した直後に呼ぶ（issue #2925）。</summary>
+        private void FixPitcherPoseFixes()
+        {
+            FixPitcherSetGlove();   // セットでグラブが握りを覆う（issue #927）
+            FixPitcherSetHead();    // 首を投球の切り口へ揃える（issue #912）
+            FixPitcherArmSlot();    // 投法の試作（サイドスロー。既定オフ）
         }
 
         /// <summary>頭出し直後の水平位置を基準位置へ戻す（縦＝接地は GroundFix が別に見るので触らない）。</summary>
@@ -4154,9 +4160,7 @@ namespace KokoSim.Unity.Match
                 RefreshHeldPitcherForSetFixes();   // 静止中に補正の効きが動いたら評価し直す（issue #912）
                 if (_pitcher != null && _pitcher.PoseAdvanced)
                 {
-                    FixPitcherSetGlove();   // セットでグラブが握りを覆う（issue #927）
-                    FixPitcherSetHead();    // セットで待つ間の首を投球の切り口へ揃える（issue #912）
-                    FixPitcherArmSlot();    // 投法の試作（サイドスロー。既定オフ）
+                    FixPitcherPoseFixes();
                 }
                 SampleBatTrail();      // AlignBat の**後**＝組み上がったバットの端点を採る
             }
