@@ -5710,8 +5710,11 @@ namespace KokoSim.Unity.Match
             // スイング区間（EndAt!=IdleEndAt）も同じクリップに横のルートモーションが乗っており、
             // 頭出し直後（RebaseActorXZ）で一度戻すだけでは以降が素通しでスイングと同時に右へ
             // ステップして見える（issue #446）。z（投手方向の踏み込み）は残したいので、こちらは
-            // x だけ毎コマ基準へ戻す（z は触らない）
-            else if (a.RebaseXWhileSwinging && a.Clip == a.IdleClip && a.EndAt != a.IdleEndAt)
+            // x だけ毎コマ基準へ戻す（z は触らない）。
+            // 条件は「待機以外を再生中」（issue #2652）。以前は「待機と同じクリップで振っている」としていたが、
+            // ApplyCalibration が待機を自作構えクリップへ差し替えるので、スイング・バントは必ず別クリップになり
+            // 一度も働いていなかった
+            else if (a.RebaseXWhileSwinging && (a.Clip != a.IdleClip || a.EndAt != a.IdleEndAt))
             {
                 var lp = a.Go.transform.localPosition;
                 lp.x = a.BasePos.x;
