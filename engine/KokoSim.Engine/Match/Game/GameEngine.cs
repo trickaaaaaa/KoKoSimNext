@@ -1226,9 +1226,8 @@ public static class GameEngine
                 var nextPitcher = defense.CurrentPitcher;
                 // 打者有利のカウント（2-0・2-1・3-0・3-1・3-2）で継投して四球なら、その走者は前の投手が負う（規則 9.16(h)）。
                 if (!defense.IsSamePerson(currentPitcher, nextPitcher))
-                    walkOwner = session.Balls >= 2 && session.Balls > session.Strikes ? walkOwner ?? currentPitcher : walkOwner;
-                if (!defense.IsSamePerson(currentPitcher, nextPitcher))
                 {
+                    walkOwner = session.Balls >= 2 && session.Balls > session.Strikes ? walkOwner ?? currentPitcher : walkOwner;
                     // ここまでの球数と疲労（ギア込み）は前の投手のもの。前の投手のスティントと登板記録へ確定させ、
                     // 打席の終わりは残りの球だけを新投手へ積む（issue #2957・設計書09 §6.2）。
                     var thrown = session.PitchCount - p.PaPitchesCommitted;
@@ -1238,11 +1237,10 @@ public static class GameEngine
                         p.PaPitchesCommitted = session.PitchCount;
                         pushedPitches = coastedPitches = normalPitches = 0;
                     }
-                }
-                if (!defense.IsSamePerson(currentPitcher, nextPitcher))
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
                         session.PitchCount + 1, IsPitcher: true, PlayerRef(currentPitcher), PlayerRef(nextPitcher),
                         currentPitcher.Throws));
+                }
                 var batterChanged = !offense.IsSamePerson(batter, nextBatter);
                 if (batterChanged)
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
