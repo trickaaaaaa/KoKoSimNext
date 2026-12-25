@@ -47,5 +47,16 @@ namespace KokoSim.EditorTests
         {
             Assert.AreEqual(speed, MatchLiveController.PitchClockScale(speed, true), 1e-6f);
         }
+
+        // issue #2927: 振りかぶりから描く球（初球・守備ビュー帰り・継投後）はリリース前を締め切る
+        [Test]
+        public void Accepting_ClosedWhileFirstPitchWindupPending_ReopensAtRelease()
+        {
+            Assert.IsFalse(MatchLiveController.IsTacticsAccepting(true, true, false, true));
+            Assert.IsTrue(MatchLiveController.IsTacticsAccepting(true, true, false, false));
+            Assert.IsFalse(MatchLiveController.IsTacticsAccepting(true, true, true, false));
+            Assert.IsTrue(MatchLiveController.IsTacticsAccepting(false, true, false, true));
+            Assert.IsTrue(MatchLiveController.IsTacticsAccepting(true, false, false, true));
+        }
     }
 }

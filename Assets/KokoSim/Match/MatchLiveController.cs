@@ -1543,9 +1543,14 @@ namespace KokoSim.Unity.Match
         /// 押せなくする。俯瞰（デバッグ2D）は振りかぶりが無いので対象外＝常時受付のまま（球間そのものが窓）。
         /// 采配窓（打席の頭の間・打席途中の球間）は常に開け直す＝投球フェーズを抜けた瞬間に自動で戻る。
         /// </summary>
+        internal static bool IsTacticsAccepting(bool inPitchPhase, bool duelPacingActive,
+            bool hasCutToNextWindup, bool pitchFirstPending)
+            => !(inPitchPhase && duelPacingActive && (hasCutToNextWindup || pitchFirstPending));
+
         private void UpdateTacticsAcceptance()
         {
-            var accepting = !(_inPitchPhase && DuelPacingActive && (_duelRig?.HasCutToNextWindup ?? false));
+            var accepting = IsTacticsAccepting(_inPitchPhase, DuelPacingActive,
+                _duelRig?.HasCutToNextWindup ?? false, _pitchFirstPending);
             _signPad?.SetAcceptingInput(accepting);
         }
 
