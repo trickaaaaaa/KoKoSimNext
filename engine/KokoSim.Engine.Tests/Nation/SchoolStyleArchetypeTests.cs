@@ -57,6 +57,23 @@ public sealed class SchoolStyleArchetypeTests
     }
 
     [Fact]
+    public void StyleCoefficients_WeightedSumIsNearZero()
+    {
+        // 乱数に依らず係数から直接、各型の総合への寄与（加重和）が0に近いことを見る
+        // （重みは SchoolStyleCoefficients のコメントにある、選手層込みの実効重み）。
+        // 強さ40の許容(2.2)は効きの片側(約1.9)より広いので、校正の崩れはここで赤にする。
+        var c = new SchoolStyleCoefficients();
+        var power = 0.228 * c.PowerHittingBatting + 0.328 * c.PowerHittingPitching + 0.216 * c.PowerHittingDefense;
+        var defensive = 0.228 * c.DefensiveMindedBatting + 0.328 * c.DefensiveMindedPitching + 0.216 * c.DefensiveMindedDefense;
+        var smallBall = 0.096 * c.SmallBallPower + 0.112 * c.SmallBallMobility;
+        var ace = 0.14 * c.AceDependentAceBoost + 0.416 * c.AceDependentOthersPenalty;
+        Assert.InRange(power, -0.3, 0.3);
+        Assert.InRange(defensive, -0.3, 0.3);
+        Assert.InRange(smallBall, -0.3, 0.3);
+        Assert.InRange(ace, -0.3, 0.3);
+    }
+
+    [Fact]
     public void Standard_IsUnaffectedByIntensityRoll()
     {
         // 型なし（Standard/TotalBaseball）は尖り方の抽選値に関わらず常に丸いまま（単体で厳密一致でよい）。
