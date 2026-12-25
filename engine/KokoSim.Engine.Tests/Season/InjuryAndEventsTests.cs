@@ -269,6 +269,21 @@ public sealed class InjuryAndEventsTests
         var fired = GrowthEventModel.Week(new[] { maxed }, rng, c);
         Assert.Contains(fired, n => n.Type == GrowthEventType.Plateau);
         Assert.True(maxed.BattingGrowth < before);
+        Assert.Equal(GrowthDomain.Batting, fired.First(n => n.Type == GrowthEventType.Plateau).Domain);
+    }
+
+    [Fact]
+    public void Plateau_NoticeCarriesDomainThatWasLowered_Defense()
+    {
+        var c = new GrowthEventCoefficients { PlateauWeeklyProb = 1.0, AwakeningWeeklyProb = 0, BreakthroughWeeklyProb = 0, SlumpWeeklyProb = 0, YipsWeeklyProb = 0 };
+        var p = Guy();
+        foreach (var k in AbilityKinds.All) { p.SetLevel(k, 30); p.SetCap(k, 70); }
+        foreach (var k in new[] { AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ThrowAccuracy }) { p.SetLevel(k, 69); p.SetCap(k, 70); }
+        var before = p.DefenseGrowth;
+        var fired = GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(3), c);
+        var n = fired.Single(x => x.Type == GrowthEventType.Plateau);
+        Assert.Equal(GrowthDomain.Defense, n.Domain);
+        Assert.True(p.DefenseGrowth < before);
     }
 
     [Fact]

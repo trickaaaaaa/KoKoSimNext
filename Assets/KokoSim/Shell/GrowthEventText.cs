@@ -143,7 +143,7 @@ namespace KokoSim.Unity.Shell
                 case GrowthEventType.Slump:
                     return who + " がスランプに入った（" + n.Player.SlumpWeeks + " 週）";
                 case GrowthEventType.Plateau:
-                    return who + " の " + ability + " が頭打ちになった";
+                    return who + " の" + DomainJp(n.Domain) + "が頭打ちになった";
                 case GrowthEventType.Yips:
                     return who + " が " + ability + " を崩した（−" + c.YipsAbilityDrop + "）";
                 default:
@@ -195,7 +195,7 @@ namespace KokoSim.Unity.Shell
                                                + "%・" + n.Player.SlumpWeeks + " 週）");
                 case GrowthEventType.Plateau:
                     // 恒久の頭打ち。数値を出すと「劣化した」に見えるので、伸びしろの話として書く。
-                    return PresentedEffect.Bad(who + " の" + ability + "は、もう大きくは伸びない");
+                    return PresentedEffect.Bad(who + " の" + DomainJp(n.Domain) + "は、もう大きくは伸びない");
                 case GrowthEventType.Yips:
                     return PresentedEffect.Bad(who + " の" + ability + "が −" + c.YipsAbilityDrop + " 下がった");
                 default:

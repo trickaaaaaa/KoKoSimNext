@@ -512,11 +512,11 @@ public static class GrowthEventModel
 
         switch (domain)
         {
-            case "pitching": p.PitchingGrowth *= c.PlateauGrowthFactor; break;
-            case "batting": p.BattingGrowth *= c.PlateauGrowthFactor; break;
+            case GrowthDomain.Pitching: p.PitchingGrowth *= c.PlateauGrowthFactor; break;
+            case GrowthDomain.Batting: p.BattingGrowth *= c.PlateauGrowthFactor; break;
             default: p.DefenseGrowth *= c.PlateauGrowthFactor; break;
         }
-        notices.Add(new GrowthNotice(p, GrowthEventType.Plateau, null));
+        notices.Add(new GrowthNotice(p, GrowthEventType.Plateau, null) { Domain = domain });
         return true;
     }
 
@@ -626,7 +626,7 @@ public static class GrowthEventModel
         trained is null || trained.Contains(TrainingFields.Of(d));
 
     /// <summary>才能上限に迫っている分野（伸び悩みの文脈）。無ければ null。</summary>
-    private static string? NearestCapDomain(DevelopingPlayer p, double proximity)
+    private static GrowthDomain? NearestCapDomain(DevelopingPlayer p, double proximity)
     {
         double Gap(AbilityKind[] kinds)
         {
@@ -634,9 +634,9 @@ public static class GrowthEventModel
             foreach (var k in kinds) sum += p.Cap(k) - p.Level(k);
             return sum / kinds.Length;
         }
-        if (PitcherRoleResolver.LeansPitcher(p) && Gap(AbilityKinds.Pitching) <= proximity) return "pitching";
-        if (Gap(new[] { AbilityKind.Contact, AbilityKind.Power, AbilityKind.Discipline }) <= proximity) return "batting";
-        if (Gap(new[] { AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ThrowAccuracy }) <= proximity) return "defense";
+        if (PitcherRoleResolver.LeansPitcher(p) && Gap(AbilityKinds.Pitching) <= proximity) return GrowthDomain.Pitching;
+        if (Gap(new[] { AbilityKind.Contact, AbilityKind.Power, AbilityKind.Discipline }) <= proximity) return GrowthDomain.Batting;
+        if (Gap(new[] { AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ThrowAccuracy }) <= proximity) return GrowthDomain.Defense;
         return null;
     }
 }
