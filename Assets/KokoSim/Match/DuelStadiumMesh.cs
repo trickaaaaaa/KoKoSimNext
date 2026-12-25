@@ -45,7 +45,7 @@ namespace KokoSim.Unity.Match
             [Tooltip("サブメッシュごとの色。MTL の Kd をそのまま入れる（sRGB）")]
             public Color[] Colors = new Color[0];
 
-            [Tooltip("サブメッシュごとの「フェンスの上端のライン」印（材質名 fencetop__*）。Colors と同数・同順。判定の高さに含めない（issue #2920）。古い資産は空＝焼き直すまで検証が赤")]
+            [Tooltip("サブメッシュごとの「フェンスの上端のライン」印（材質名 fencetop__*）。Colors と同数・同順。判定の高さに含めない（issue #2920）。古い資産は空＝何も外さず全面の最大高を測る（上端ラインを含む球場は焼き直すまで本体が高く出る）")]
             public bool[] TopLine = new bool[0];
         }
 

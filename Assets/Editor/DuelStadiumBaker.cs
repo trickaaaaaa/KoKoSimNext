@@ -333,9 +333,10 @@ namespace KokoSim.UnityEditorTools
         // 印の付く前に取り込んだ球場の上端ライン（材質名で見分けていたもの）。stadium-import.py の FENCE_TOP_MATERIAL_KEYS と揃える
         private static readonly string[] FenceTopMaterialKeys = { "yellow", "fencetop", "fence_top", "topline", "top_line" };
 
-        private static bool IsFenceTopMaterial(string mat)
+        public static bool IsFenceTopMaterial(string mat)
         {
             var n = (mat ?? "").ToLowerInvariant();
+            if (n.StartsWith(FenceTopMaterialPrefix)) return true;
             foreach (var k in FenceTopMaterialKeys) if (n.Contains(k)) return true;
             return false;
         }
@@ -345,7 +346,7 @@ namespace KokoSim.UnityEditorTools
         /// 上段の金網・支柱など地面に届かない本体は数える（判定の高さは京都4.4m・福岡5.2mのように上段まで含む）。
         /// 取り込み側（stadium-import.py の fence_height）と同じ定義＝同じ印で除く。
         /// </summary>
-        private static float FenceBodyHeight(DuelStadiumMesh a)
+        public static float FenceBodyHeight(DuelStadiumMesh a)
         {
             var h = 0f;
             foreach (var part in a.Parts)
