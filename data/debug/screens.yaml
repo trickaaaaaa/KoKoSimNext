@@ -4434,7 +4434,7 @@ screens:
       - advance_weeks: 10
       - call: EventService.Clear()
       - show: HomeDashboard
-      - wait: 5
+      - wait: 3000ms
       - shot: 03-home-tournament
       - advance_to_match_day: ""
       - call: EventService.Clear()
