@@ -21,6 +21,8 @@ newmtl fence_black
 Kd 0.0950 0.1150 0.1100
 newmtl line_orange
 Kd 0.9300 0.4000 0.1200
+newmtl fencetop__line_orange
+Kd 0.9300 0.4000 0.1200
 newmtl wall_green
 Kd 0.1900 0.3300 0.2400
 newmtl steel_black
