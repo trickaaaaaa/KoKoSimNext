@@ -862,9 +862,12 @@ public static class GrowthShape
         return new Result(o, targets, cohorts, shares, strength, diagnosis, judged);
     }
 
+    /// <summary>残る割合が基準を満たすか。計算できない値（入学時の該当者0人＝NaN）は不合格（画面・レポート・Heavy が全部これを通す・issue #2997）。</summary>
+    public static bool Passes(double survival, double minSurvival) => !double.IsNaN(survival) && survival >= minSurvival;
+
     /// <summary>判定の行（集中育成）のうち、残る割合が基準を下回った型。お任せ・役割ごとのお任せの行は表示のみなので見ない。</summary>
     public static IReadOnlyList<ArchetypeShare> Failures(IReadOnlyList<ArchetypeShare> shares, double minSurvival)
-        => shares.Where(s => s.Judged && (double.IsNaN(s.Survival) || s.Survival < minSurvival)).ToList();
+        => shares.Where(s => s.Judged && !Passes(s.Survival, minSurvival)).ToList();
 
     // ── レポート ──
 
@@ -886,6 +889,7 @@ public static class GrowthShape
         var pitchers = auto.Samples.Count(s => s.Pitcher);
         sb.AppendLine("# 育成の形（設計書25 段階7・issue #2065）");
         sb.AppendLine();
+        sb.AppendLine(C, $"- 係数: {o.CoefficientsPath ?? "C#既定"}");
         sb.AppendLine(C, $"- 学校 {o.Schools} 校 × 1年目の新入生を {o.Years} 年（seed {o.Seed}）。新入生 {auto.Samples.Count} 人（入学時に投手寄り {pitchers} 人・野手寄り {auto.Samples.Count - pitchers} 人）");
         sb.AppendLine("- 育成は SeasonEngine の週次育成（実ゲームと同じ式）。能力は台帳（AbilityCatalog）の全能力を、試合で使う形（ToPlayer・怪我/スランプの下げは外す・守備は一番得意な位置）で読む");
         sb.AppendLine(C, $"- 型の上位／下位＝母集団の中の上位／下位 {r.Targets.Quantile * 100:0}%。残る割合＝卒業時の割合 ÷ 入学時の割合。赤の判定は集中育成の行だけ（基準 {r.Targets.MinSurvival:0.0#} 以上・Heavy は 2000校×2シードの平均）。お任せ・役割ごとのお任せは表示のみ");
@@ -906,7 +910,7 @@ public static class GrowthShape
         foreach (var s in r.Shares)
         {
             var cond = string.Join("・", s.Spec.High.Select(id => Label(id) + "↑").Concat(s.Spec.Low.Select(id => Label(id) + "↓")));
-            var verdict = !s.Judged ? "表示のみ" : double.IsNaN(s.Survival) ? "—" : s.Survival >= r.Targets.MinSurvival ? "○" : "**×**";
+            var verdict = !s.Judged ? "表示のみ" : Passes(s.Survival, r.Targets.MinSurvival) ? "○" : "**×**";
             sb.AppendLine(C, $"| {s.Spec.Label} | {cond} | {(IsPitcherArchetype(s.Spec) ? "投手" : "野手")} {s.Population} | {s.Regimen} | {Pct(s.Entry)}（{s.EntryCount}） | {Pct(s.Graduation)}（{s.GraduationCount}） | {Num(s.Survival)} | {verdict} |");
         }
         sb.AppendLine();
@@ -917,7 +921,7 @@ public static class GrowthShape
             sb.AppendLine("| 型 | 育て方 | シードごと（入学時→卒業時＝残る割合） | 平均 | 判定 |");
             sb.AppendLine("|---|---|---|---|---|");
             foreach (var j in judged)
-                sb.AppendLine(C, $"| {j.Spec.Label} | {j.Regimen} | {string.Join("／", j.PerSeed.Select(s => $"{Pct(s.Entry)}→{Pct(s.Graduation)}＝{Num(s.Survival)}"))} | {Num(j.Survival)} | {(j.Survival >= r.Targets.MinSurvival ? "○" : "**×**")} |");
+                sb.AppendLine(C, $"| {j.Spec.Label} | {j.Regimen} | {string.Join("／", j.PerSeed.Select(s => $"{Pct(s.Entry)}→{Pct(s.Graduation)}＝{Num(s.Survival)}"))} | {Num(j.Survival)} | {(Passes(j.Survival, r.Targets.MinSurvival) ? "○" : "**×**")} |");
             sb.AppendLine();
         }
 

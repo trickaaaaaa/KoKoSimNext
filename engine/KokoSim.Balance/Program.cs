@@ -571,7 +571,7 @@ internal static class CommandLine
         foreach (var f in GrowthShape.Failures(result.Shares, targets.MinSurvival))
             Console.WriteLine($"残る割合が基準を下回った型（seed {o.Seed}・{o.Schools}校）: {f.Spec.Label}（{f.Regimen}）{f.Survival:0.00}");
         foreach (var j in result.Judged ?? Array.Empty<GrowthShape.SeedAverage>())
-            if (j.Survival < targets.MinSurvival)
+            if (!GrowthShape.Passes(j.Survival, targets.MinSurvival))
                 Console.WriteLine($"Heavy と同じ判定で下回った型: {j.Spec.Label}（{j.Regimen}）{j.Survival:0.00}");
         return 0;
     }
@@ -1018,17 +1018,13 @@ internal static class CommandLine
     /// <summary>レポート先のディレクトリが無ければ作ってから書く（issue #1232: out/ の無い clone 直後に calibrate 等が落ちていた）。</summary>
     private static void WriteReportFile(string reportPath, string text)
     {
-        var dir = Path.GetDirectoryName(Path.GetFullPath(reportPath));
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        File.WriteAllText(reportPath, text);
+        OutputFile.WriteAllText(reportPath, text);
     }
 
     private static void WriteReport(string? reportPath, string text)
     {
         if (reportPath is null) return;
-        var dir = Path.GetDirectoryName(Path.GetFullPath(reportPath));
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        File.WriteAllText(reportPath, text);
+        OutputFile.WriteAllText(reportPath, text);
         Console.WriteLine($"レポートを出力しました: {reportPath}");
     }
 
@@ -1212,6 +1208,7 @@ internal static class CommandLine
         var noRunnerAlignment = false;
         double? dpLat = null, dpFwd = null, pkLat = null, ssMax = null;
         string? summaryLabel = null;
+        int? checkThrough = null;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -1230,10 +1227,9 @@ internal static class CommandLine
                 case "--check-through":
                 {
                     // 「抜けた」の定義（処理野手が外野手）と ThroughInfield の食い違いを打席の経路で数えて終わる。
-                    var n = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
-                    var (g, both, flagOnly, roleOnly) = AtBatSimulation.CheckThroughDefinition(n, seed);
-                    Console.WriteLine($"ゴロ系 {g}: 両方 {both}・ThroughInfield だけ {flagOnly}・処理野手が外野だけ {roleOnly}");
-                    return 0;
+                    // 引数を全部読んでから実行する（後ろの --seed・--coefficients も効かせ、打ち間違いはエラーにする・issue #2997）。
+                    checkThrough = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    break;
                 }
                 case "--brain":
                     brain = RequireValue(args, ref i) switch
@@ -1246,6 +1242,12 @@ internal static class CommandLine
                     break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
+        }
+        if (checkThrough is { } ct)
+        {
+            var (g, both, flagOnly, roleOnly) = AtBatSimulation.CheckThroughDefinition(ct, seed, coefficientsPath);
+            Console.WriteLine($"打席数 {ct}・seed {seed}: ゴロ系 {g}: 両方 {both}・ThroughInfield だけ {flagOnly}・処理野手が外野だけ {roleOnly}");
+            return 0;
         }
         var shift = dpLat is null && dpFwd is null && pkLat is null && ssMax is null
             ? null
@@ -1460,7 +1462,7 @@ internal static class CommandLine
         }
         if (matchupGrid)
         {
-            var grid = AtBatSimulation.RunMatchupGrid(atBats, seed, coefficientsPath);
+            var grid = AtBatSimulation.RunMatchupGrid(atBats, seed, coefficientsPath, field: stadium);
             text += $"\n## 投打差の格子（各 {atBats:N0} 打席・seed {seed}）\n\n" + grid.ToMarkdown();
         }
         if (apex)
@@ -1479,12 +1481,7 @@ internal static class CommandLine
 
         if (reportPath is not null)
         {
-            var dir = Path.GetDirectoryName(Path.GetFullPath(reportPath));
-            if (!string.IsNullOrEmpty(dir))
-            {
-                Directory.CreateDirectory(dir);
-            }
-            File.WriteAllText(reportPath, text);
+            OutputFile.WriteAllText(reportPath, text);
             Console.WriteLine($"レポートを出力しました: {reportPath}");
         }
 
@@ -1545,7 +1542,7 @@ internal static class CommandLine
             using var reader = new StreamReader(s, System.Text.Encoding.UTF8);
             text = reader.ReadToEnd();
         }
-        File.WriteAllText(output, KokoSim.Engine.Saves.SaveCodec.ToReadableJson(text));
+        OutputFile.WriteAllText(output, KokoSim.Engine.Saves.SaveCodec.ToReadableJson(text));
         Console.WriteLine($"書き出しました: {output}");
         return 0;
     }

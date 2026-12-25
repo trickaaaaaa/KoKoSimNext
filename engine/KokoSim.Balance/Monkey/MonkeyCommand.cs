@@ -78,9 +78,7 @@ public static class MonkeyCommand
 
     private static void WriteFile(string path, string text)
     {
-        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        File.WriteAllText(path, text);
+        OutputFile.WriteAllText(path, text);
         Console.WriteLine($"レポートを出力しました: {path}");
     }
 }

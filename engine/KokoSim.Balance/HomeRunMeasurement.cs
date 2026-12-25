@@ -229,7 +229,7 @@ public static class HomeRunMeasurement
                 o.Games, Next("koshien-no-deep-of-kana"), log, (i, g) => { var (a, h) = PickPair(g, weakOf.Length); return (weakOf[a], weakOf[h], ctxK); }));
             var kana = KanaTeams();
             notes.Add(string.Create(CultureInfo.InvariantCulture,
-                $"打順のうちパワー≥{new TacticsCoefficients().OutfieldDeepMinPower}（敵AIが外野を後退させる打者）の割合: 甲子園の2校（最強校）{PowerShare(teams):P0}／神奈川の学校 {PowerShare(kana):P0}"));
+                $"打順のうち敵AIが外野を後退させる打者（采配と同じ条件＝物理パワー≥{new TacticsCoefficients().OutfieldDeepMinPower}かつ打線の平均＋{new TacticsCoefficients().OutfieldDeepAboveLineupMean:0.#}以上）の割合: 甲子園の2校（最強校）{PowerShare(teams):P0}／神奈川の学校 {PowerShare(kana):P0}"));
             notes.Add(string.Create(CultureInfo.InvariantCulture,
                 $"外野手の平均（最強校 / 神奈川）: 走速 {OfAvg(teams, f => f.SprintSpeedMps):F2} / {OfAvg(kana, f => f.SprintSpeedMps):F2} m/s・反応 {OfAvg(teams, f => f.ReactionDelaySeconds):F3} / {OfAvg(kana, f => f.ReactionDelaySeconds):F3} s・送球 {OfAvg(teams, f => f.ThrowSpeedMps):F2} / {OfAvg(kana, f => f.ThrowSpeedMps):F2} m/s・守備 {OfAvg(teams, f => f.Fielding):F1} / {OfAvg(kana, f => f.Fielding):F1}"));
             notes.Add(string.Create(CultureInfo.InvariantCulture,
@@ -426,11 +426,28 @@ public static class HomeRunMeasurement
         return teams;
     }
 
-    private static double PowerShare(Team[] teams)
+    /// <summary>
+    /// 敵AIが外野を後退させる打者の割合。采配（<see cref="StandardTacticsBrain.IsOutfieldDeepBatter"/>）と同じ条件で数える
+    /// ＝表示パワーを物理へ直した値と、打線の平均（チームごと）との差の両方を見る（issue #2997）。
+    /// </summary>
+    public static double PowerShare(Team[] teams)
     {
-        var th = new TacticsCoefficients().OutfieldDeepMinPower;
-        var all = teams.SelectMany(t => t.BattingOrder).ToList();
-        return all.Count == 0 ? 0 : (double)all.Count(p => p.Power >= th) / all.Count;
+        var c = new TacticsCoefficients();
+        var effect = new KokoSim.Engine.Players.AbilityEffectCoefficients();
+        var total = 0;
+        var deep = 0;
+        foreach (var t in teams)
+        {
+            var order = t.BattingOrder;
+            if (order.Count == 0) continue;
+            var mean = order.Average(p => (double)p.Power);
+            foreach (var p in order)
+            {
+                total++;
+                if (StandardTacticsBrain.IsOutfieldDeepBatter(c, effect, p.Power, mean)) deep++;
+            }
+        }
+        return total == 0 ? 0 : (double)deep / total;
     }
 
     private static bool IsOf(Player p)

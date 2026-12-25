@@ -264,7 +264,7 @@ public static partial class GameSimulation
     {
         var ctx = BuildContext(coefficientsPath, field);
         // 天候は既定オフ。coefficients.yaml に weather ブロックがあっても applyWeather:false の間は剥がして従来挙動に固定する。
-        if (!applyWeather) ctx = ctx with { Weather = null };
+        ctx = ApplyWeatherChoice(ctx, applyWeather);
         // 係数ファイルの外から文脈を差し替える口（表示→物理の効きの掃引など。既定 null＝従来と1ビットも変えない）。
         if (contextTransform is not null) ctx = contextTransform(ctx);
         var brain = useTacticsBrain ? new StandardTacticsBrain(ctx.Tactics, ctx.Baserunning) : null;
@@ -599,6 +599,16 @@ public static partial class GameSimulation
             ThrowErrorsByPos = ThrowErrors,
             HomeRunProfile = Hr,
         };
+    }
+
+    /// <summary>
+    /// --weather の選択を文脈へ反映する（issue #2997）。false＝天候を剥がす（従来）。true＝係数ファイルに weather が無くても
+    /// C#既定の8月の気温（YAML と同じ値）を入れる＝係数ファイルの有無によらず夏の気温で測る。
+    /// </summary>
+    public static GameContext ApplyWeatherChoice(GameContext ctx, bool applyWeather)
+    {
+        if (!applyWeather) return ctx with { Weather = null };
+        return ctx.Weather is null ? ctx with { Weather = WeatherModel.ForMonth(8) } : ctx;
     }
 
     public static GameContext BuildContext(string? coefficientsPath, FieldGeometry? field = null)

@@ -975,11 +975,11 @@ public static partial class AtBatSimulation
     };
 
     public static MatchupGrid RunMatchupGrid(int atBatsPerCell, ulong seed, string? coefficientsPath = null,
-        int[]? pitcherLevels = null, int[]? batterLevels = null)
+        int[]? pitcherLevels = null, int[]? batterLevels = null, FieldGeometry? field = null)
     {
         var pl = pitcherLevels ?? DefaultGridPitcherLevels;
         var bl = batterLevels ?? DefaultGridBatterLevels;
-        var ctx = BuildContext(coefficientsPath);
+        var ctx = BuildContext(coefficientsPath, field);
         var root = new Xoshiro256Random(seed);
         var cells = pl.Length * bl.Length;
         var forks = new IRandomSource[cells * atBatsPerCell];

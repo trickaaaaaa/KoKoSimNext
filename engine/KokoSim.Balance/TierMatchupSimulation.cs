@@ -135,7 +135,14 @@ public static class TierMatchupSimulation
         sb.AppendLine("# 低ティア帯・非対称マッチの得点環境（issue #536 Phase 1・計測のみ）");
         sb.AppendLine();
         sb.AppendLine(c, $"- シード: {seed} ／ 1マスあたり {games} 試合 ／ 係数: {coefficientsPath ?? "C#既定"}");
-        sb.AppendLine("- **この計測では係数も帯も生成パラメータも変更していない**（Phase 2 はオーナー判断後に別 issue）");
+        var defRoster = new RosterCoefficients();
+        var compressChanged = coeff.TierCompressionSlope != defRoster.TierCompressionSlope
+            || coeff.TierCompressionPivot != defRoster.TierCompressionPivot
+            || coeff.TierCompressionKnee != defRoster.TierCompressionKnee;
+        sb.AppendLine(c, $"- ティア圧縮: slope={coeff.TierCompressionSlope:F2} ／ pivot={coeff.TierCompressionPivot:F1} ／ knee={coeff.TierCompressionKnee:F1}");
+        sb.AppendLine(compressChanged
+            ? "- **この計測ではティア圧縮の値を既定から差し替えている**（係数ファイルと帯は変更していない）"
+            : "- **この計測では係数も帯も生成パラメータも変更していない**（Phase 2 はオーナー判断後に別 issue）");
         sb.AppendLine();
 
         // ── ① ティア格子（AI校 vs AI校） ──

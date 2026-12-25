@@ -55,8 +55,10 @@ public static class PitchAroundSimulation
     {
         var ctx = AtBatSimulation.BuildContext(coefficientsPath);
         if (qualityPerEdgeOverride is { } q) ctx = ctx with { Batting = ctx.Batting with { ContactQualityPerEdge = q } };
+        // 縁狙いの係数（pitch_around_*）は渡された係数ファイルの tactics から（実ゲームは ctx.Tactics から作る）。issue #2997。
+        var tactics = coefficientsPath is null ? new TacticsCoefficients() : GameSimulation.BuildContext(coefficientsPath).Tactics;
         if (pitchAround)
-            ctx = ctx with { Directive = PitchDirective.Identity with { Edge = new TacticsCoefficients().EdgeAimFor(Handedness.Right) } };
+            ctx = ctx with { Directive = PitchDirective.Identity with { Edge = tactics.EdgeAimFor(Handedness.Right) } };
 
         var root = new Xoshiro256Random(seed);
         var forks = new IRandomSource[atBats];
