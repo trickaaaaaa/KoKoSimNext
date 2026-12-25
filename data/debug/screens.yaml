@@ -2866,22 +2866,12 @@ screens:
     name: "ホーム: 大会中は次の試合日まで進める→止まった理由（停止：イベント発生など）がヒーロー帯に出る（issue #1479・#2965）"
     steps:
       - new_game: {seed: 1}
+      - call: TutorialService.Progress.Dismiss()
       - advance_weeks: 30
       - read: =GameSession.Current.InTournament
+      - call: EventService.Clear()
       - show: HomeDashboard
-      - wait: 60
-      - click: ev-novel
-      - wait: 5
-      - click: ev-novel
-      - wait: 5
-      - click: ev-novel
-      - wait: 5
-      - click: ev-skip
-      - wait: 5
-      - click: .choice-btn[1]
-      - wait: 5
-      - click: ev-novel
-      - wait: 10
+      - wait: 30
       - shot: 01-tournament-hero
       - click: advance-next-match
       - wait: 30
