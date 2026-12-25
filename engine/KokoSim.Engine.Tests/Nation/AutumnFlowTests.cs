@@ -134,7 +134,7 @@ public sealed class AutumnFlowTests
     [Fact]
     public void SenbatsuBerths_DefaultTotal_MatchesDesignTarget_32()
     {
-        // 設計書05 §4（issue #1866改訂）。地区別固定枠29＋関東・東京の比較枠1＝一般枠29＋神宮枠1＋21世紀枠2＝32を固定
+        // 設計書05 §4（issue #1866改訂）。地区別固定枠28＋関東・東京の比較枠1＝一般枠29＋神宮枠1＋21世紀枠2＝32を固定
         // （枠の数え間違い回帰ガード）。
         var berths = new SenbatsuBerths();
         var generalTotal = berths.GeneralByRegion.Values.Sum() + berths.KantoTokyoShared;

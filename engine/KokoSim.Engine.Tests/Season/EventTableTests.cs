@@ -76,9 +76,9 @@ events:
     }
 
     /// <summary>
-    /// <c>kind:</c> の全種別が読めること。パーサは未知の語を Random へ落とすので、種別を足したときに
-    /// <c>ParseKind</c> を直し忘れると<b>例外もパース失敗も出ずに Random へ化ける</b>
-    /// （＝週次抽選のプールに入り、重み合計が変わって発火の乱数列までずれる。issue #610 で実際に踏んだ）。
+    /// <c>kind:</c> の全種別が読めること。未知の語は <see cref="FormatException"/> で落ちる（Random へは落とさない）ので、
+    /// 種別を足して <c>ParseKind</c> を直し忘れても黙って Random へ化けはしない。ただし<b>既知の語を別の種別へ
+    /// 読み違える</b>と、週次抽選のプールに入り重み合計が変わって発火の乱数列までずれる（issue #610 で実際に踏んだ）。
     /// </summary>
     [Theory]
     [InlineData("Fixed", EventKind.Fixed)]

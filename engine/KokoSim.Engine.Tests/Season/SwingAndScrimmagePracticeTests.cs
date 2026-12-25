@@ -4,8 +4,8 @@ using Xunit;
 namespace KokoSim.Engine.Tests.Season;
 
 /// <summary>
-/// 素振り・シート打撃（新設・設計書03 §3.1・issue #2067）。主効果（スイングスピード／緩急への強さ等）を
-/// 担う能力はまだ無く、この issue では「枠」だけを用意する（#2044・#2046〜#2048 が主効果を配線する）。
+/// 素振り・シート打撃（新設・設計書03 §3.1・issue #2067）。主効果は、素振り＝スイングスピード（#2044）、
+/// シート打撃＝積極性など（#2046）の隠し能力に入る（見える能力には入らない）。
 /// </summary>
 public sealed class SwingAndScrimmagePracticeTests
 {
@@ -48,7 +48,7 @@ public sealed class SwingAndScrimmagePracticeTests
         => Assert.Equal(TrainingField.Batting, TrainingFields.Of(TrainingMenu.ScrimmageBatting));
 
     [Fact]
-    public void ScrimmageBatting_HasNoAbilityEffectYet()
+    public void ScrimmageBatting_HasNoVisibleAbilityEffect()
     {
         // 緩急への強さ(#2047)・変化球対応(#2048)・積極性(#2046) はまだ存在しない＝今は効果なしの枠。
         var eff = TrainingMenus.Effects(TrainingMenu.ScrimmageBatting);

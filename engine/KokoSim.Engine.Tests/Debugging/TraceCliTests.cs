@@ -11,7 +11,7 @@ namespace KokoSim.Engine.Tests.Debugging;
 /// <summary>
 /// 設計書17 §4.3/§4.4（F1）の CLI 側受け入れ:
 ///  - JSONL が1行1JSONで、キー名が設計書§4.3どおり（jq で切れる）
-///  - <c>trace-diff</c> が「係数を1つ変えたトレース」の最初の食い違い球を正しく指す
+///  - <c>trace-diff</c> が、同じトレースの1球だけ値を書き換えたとき、その球を最初の食い違いとして指す
 ///  - 同一条件の2本は「食い違いなし」になる
 /// </summary>
 public sealed class TraceCliTests
@@ -106,7 +106,7 @@ public sealed class TraceCliTests
     }
 
     /// <summary>
-    /// 係数を1つだけ変えたときに、trace-diff が最初に食い違った球を指すこと。
+    /// 同じトレースの途中の1球だけ値を書き換えたとき、trace-diff がその球（球番号）を最初の食い違いとして指すこと。
     /// 回帰の原因特定を二分探索から1コマンドへ落とす、という本サブコマンドの存在理由そのもの。
     /// </summary>
     [Fact]
@@ -120,20 +120,35 @@ public sealed class TraceCliTests
             var baseOpts = new TraceCommand.Options { Games = 2, Seed = 9UL };
 
             TraceCommand.Run(baseOpts with { OutPath = a });
-            // 係数変更のかわりに「同じ土俵で1点だけ違う条件」＝別シードで作った試合と突き合わせる。
-            // （係数YAMLの書き換えはテストから触れないので、食い違いの検出能力だけをここで固定する）
-            TraceCommand.Run(baseOpts with { OutPath = b, Seed = 10UL });
+            // 係数YAMLはテストから書き換えられないので、同じトレースの pitch 行を1本だけ書き換えて突き合わせる。
+            const int target = 4;   // 0始まりの pitch 行番号（5球目）
+            var lines = File.ReadAllLines(a);
+            var seen = 0;
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Length == 0) continue;
+                var node = System.Text.Json.Nodes.JsonNode.Parse(lines[i])!;
+                if (node["t"]?.GetValue<string>() != "pitch") continue;
+                if (seen++ != target) continue;
+                node["plan"]!["kmh"] = 250.0;   // 実際の球速とは必ず違う値
+                lines[i] = node.ToJsonString();
+                break;
+            }
+            Assert.True(seen > target, "書き換える球が無い");
+            File.WriteAllLines(b, lines);
 
             var diff = TraceDiff.Compare(a, b);
             Assert.False(diff.Identical);
             Assert.NotNull(diff.FirstDivergence);
             Assert.NotNull(diff.DivergedField);
             Assert.NotEqual(diff.ValueA, diff.ValueB);
+            Assert.Equal(target, diff.FirstDivergence!.Index);
+            Assert.Contains("plan.kmh", diff.DivergedField);
 
             var report = TraceDiff.Report(diff, a, b);
             Assert.Contains("最初の食い違い", report);
             Assert.Contains("球目", report);
-            Assert.Contains("スイング率", report);
+            Assert.Contains("plan.kmh", report);
         }
         finally { Directory.Delete(dir, recursive: true); }
     }

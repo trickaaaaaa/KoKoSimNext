@@ -17,8 +17,8 @@ namespace KokoSim.Engine.Tests.Nation;
 /// 日程表モデル（issue #583）は試合日を全面的に変えるので、大会レベルの安全網をここで張る。</para>
 ///
 /// <para>測るのは「日程表が実際の進行にそのまま出ているか」＝<b>試合が行われた日の集合</b>。
-/// 投手ごとの登板間隔は測れない（球数台帳の <c>ForPlayer</c> キーが校内選手IDで、
-/// AI校をまたいで衝突している＝別issue。<see cref="TournamentPitchLedger"/> 参照）。</para>
+/// 投手ごとの登板間隔はここでは測らない（台帳のキーが AI校をまたいで衝突していた件は直っている。
+/// <c>TournamentPitchLedgerKeyTests</c> と <see cref="TournamentPitchLedger"/> 参照）。</para>
 /// </summary>
 public sealed class TournamentScheduleIntegrationTests
 {
