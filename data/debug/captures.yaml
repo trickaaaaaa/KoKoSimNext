@@ -2054,6 +2054,15 @@ captures:
     view: panel
     duel_seconds: 0.1
 
+  # ── 使われていない USS の整理（#2650）。試合画面のラインスコア（球場名・天気）・交代パネル・偵察パネル・伝令選択を撮る。main と並べて差を見る ──
+  - id: uss-cleanup-2650-match
+    name: "試合画面のラインスコア→交代パネル→偵察パネルと詳細→伝令選択（USS 整理で崩れていないか・#2650）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [shot, OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(LeftField), PickSubstitutionCandidateForCapture(0), shot, CancelSubstitutionForCapture, OpenScoutForCapture, shot, HoverScoutRowForCapture(6), shot, CloseScoutForCapture, OpenMessengerPickerForCapture, shot, CloseMessengerPicker]
+
   - id: grade-chip-match-panels-1828
     name: "交代パネルのカード・偵察パネルの表と詳細・伝令役の選択の学年チップ（issue #1828）"
     scenario: steal-sign-lab

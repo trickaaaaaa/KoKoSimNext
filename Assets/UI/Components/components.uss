@@ -669,36 +669,13 @@
    字の箱が16pxになって字の下半分がカードの下端（交代パネル）や次の行（選手能力パネル）へはみ出していた（issue #1533）。 */
 .cmp-card__meta .bench-row__tag { margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
 
-/* ── LineupRow：打順1枠の行（順・守・選手・通算成績・学年投打）。行高32px基準（UI原則①） ──
-   選手個人の総合ランクチップは持たない（Issue #30 で廃止・#270）。能力は右の比較カードで見る。
-   スタメン設定の打順表で使う。列幅は画面USS（LineupSetting.uss）側の .lu-row__* 幅と揃える。 */
-.lineup-row {
-    flex-direction: row;
-    align-items: center;
-    flex-grow: 1;
-    flex-basis: 0;
-    min-height: 40px;
-    /* 行の独立パネル化（共通言語＝row-panel と同じ白面＋インク枠＋ベタ影・角0）。
-       打順表は密なので影は 4px（枠2+影2）に抑え、行間も 6px にする。 */
-    background-color: var(--sf-card);
-    border-color: var(--ink);
-    border-top-width: var(--nb-border); border-left-width: var(--nb-border);
-    border-right-width: 4px; border-bottom-width: 4px;
-    border-radius: 0;
-    margin-bottom: 6px;
-    padding-left: var(--sp-2);
-    padding-right: var(--sp-2);
-}
-/* ホバー＝桜淡 ／ 選択（入替対象）＝桜（row-panel--selected と同じ選択言語）。 */
-.lineup-row:hover { background-color: var(--sakura-tint); }
-
 /* ── BenchRow：控え（打順外）の1行（背番号＋名前。投/野タグは Issue #93、総合ランクは #30 で廃止） ── */
 .bench-row {
     flex-direction: row;
     align-items: center;
     height: 64px;
     flex-shrink: 0;
-    /* lineup-row と同じ独立パネル（白面＋インク枠＋ベタ影4px・角0）。 */
+    /* 独立パネル（白面＋インク枠＋ベタ影4px・角0）。 */
     background-color: var(--sf-card);
     border-color: var(--ink);
     border-top-width: var(--nb-border); border-left-width: var(--nb-border);
@@ -749,27 +726,16 @@
     color: var(--color-chalk);
 }
 
-.apt-field {
-    position: relative;
-    flex-grow: 1;
-    flex-basis: 0;
-    height: 210px;
-    background-color: var(--field-grass);
-    border-radius: var(--radius-panel);
-    border-width: var(--border-w);
-    border-color: var(--color-line);
-    overflow: hidden;
-}
 
 /* ── AptitudeStrip：守備適性の帯（issue #452・監督選択の案A, 2026-08-09） ──
-   盤面（.apt-field 210px×2枚＋見出し＝252px）は試合中の交代モーダルに残っている高さ56pxに入らない。
+   盤面表示（210px×2枚＋見出し＝252px）は試合中の交代モーダルに残っている高さ56pxに入らない。
    同じ情報＝9ポジションの実効守備力ランクを 見出し30＋2行×30 ＝ 約90px の帯へ畳んだ形で、3画面で共有する。
    ラベル列の幅は同じパネルの .cmp-row__lab と揃える＝縦の線が通る（揃わないと帯だけ左右にずれて見える）。 */
 .apt-strip { flex-shrink: 0; margin-top: var(--sp-2); }
 .apt-strip__row { flex-direction: row; align-items: center; min-height: 30px; }
 /* 詰め版（issue #452・メンバー設定／スタメン設定）: 比較列は 表13行＋帯 を同時に見せたいので、
    見出し行を薄く・データ行を chip の高さ(22px)ぎりぎりまで寄せる。90px→70px。
-   交代モーダルは高さが別に決まっている（msub-cmp-scroll）ので付けない＝あちらの見た目は変えない。 */
+   交代モーダルは高さが別に決まっているので付けない＝あちらの見た目は変えない。 */
 .apt-strip--tight { margin-top: 0; }
 .apt-strip--tight .apt-strip__row { min-height: 26px; }
 .apt-strip--tight .apt-strip__row--head { min-height: 18px; }

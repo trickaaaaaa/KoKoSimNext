@@ -4469,3 +4469,10 @@ screens:
       - show: TeamSetting
       - wait: 5
       - shot: 14-TeamSetting
+
+  - id: uss-cleanup-2650-title
+    name: "タイトル画面（TitleScreen.uss の整理で崩れていないか・#2650）"
+    steps:
+      - show: TitleScreen
+      - wait: 5
+      - shot: 00-title

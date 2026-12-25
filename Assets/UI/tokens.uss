@@ -83,8 +83,7 @@
        向きはランクチップ（--rank-*: 赤系が上・青系が下）と揃える。旧配色は信号機式（緑＝良・赤＝悪）で、
        同じ行に並ぶランク色と意味が逆だった（2026-08-15 改定）。調子は状態コードなので警告色（--color-warn）を
        兼ねさせない＝怪我・球数の警告は --color-warn / --color-lamp を使い、--cond-* を借りない。
-       この定義を正とし、KokoSimTheme.uss の .cond--best/good/normal/bad/worst、
-       ConditionFace.cs / ConditionLabels.ColorHex を必ず一致させること。 */
+       この定義を正とし、ConditionFace.cs / ConditionLabels.ColorHex を必ず一致させること。 */
     --cond-best:   #E0605A;
     --cond-good:   #E8904A;
     --cond-normal: #E3BD3C;

@@ -21,11 +21,22 @@ for p in uss_files:
             defined[c].add(p.name)
 text_files = [p for p in ASSETS.rglob("*") if p.suffix in (".uxml", ".cs", ".yaml", ".json", ".txt") and "Packages" not in p.parts]
 text_files += [p for p in (root / "data").rglob("*.yaml")]
-blob = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in text_files)
+def strip_other(p):
+    """コメントだけに名前が出るものを使用中と数えない（C# の // /* */・UXML の <!-- -->・YAML の # 行）。"""
+    t = p.read_text(encoding="utf-8", errors="ignore")
+    if p.suffix == ".cs":
+        t = re.sub(r'/\*.*?\*/', '', t, flags=re.S)
+        t = re.sub(r'(?m)^\s*//.*$|(?<=[;{}\s])//\s.*$', '', t)
+    elif p.suffix == ".uxml":
+        t = re.sub(r'<!--.*?-->', '', t, flags=re.S)
+    elif p.suffix == ".yaml":
+        t = re.sub(r'(?m)^\s*#.*$|\s#\s.*$', '', t)
+    return t
+blob = "\n".join(strip_other(p) for p in text_files)
 tokens = set(re.findall(r'[A-Za-z_][A-Za-z0-9_-]*', blob))
 prefixes = set(re.findall(r'"([A-Za-z_][A-Za-z0-9_-]*[-_])"', blob))
 # 連結・補間で作る名前: "abc-" + x / "abc" + x / $"abc-{x}" の abc を接頭辞とみなす（C# のみ）
-cs_blob = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in text_files if p.suffix == ".cs")
+cs_blob = "\n".join(strip_other(p) for p in text_files if p.suffix == ".cs")
 prefixes |= set(re.findall(r'"([A-Za-z_][A-Za-z0-9_-]*)"\s*\+', cs_blob))
 prefixes |= set(re.findall(r'\$"[^"{]*?([A-Za-z_][A-Za-z0-9_-]*)\{', cs_blob))
 # 接頭辞を配列で持ち、後ろに "-bar" 等を足す GameTelopView（種類ごとのクラス）

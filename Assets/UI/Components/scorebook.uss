@@ -362,7 +362,7 @@
 
 /* ── 行パネル：紙色の上に白カードの行を6px間隔で積む。選択は墨の2px枠 ── */
 .sbk .row-well { background-color: rgba(0, 0, 0, 0); padding: 4px 0 12px 0; }
-.sbk .row-panel, .sbk .lineup-row, .sbk .bench-row {
+.sbk .row-panel, .sbk .bench-row {
     border-color: var(--sbk-card-line);
     border-width: 1px;
     border-radius: var(--sbk-r-card);
