@@ -26,8 +26,7 @@ public static class AiTeamBuilder
     };
 
     // ベンチ入り20人制（背番号1〜20）: 先発9（野手8＋エース1）＋控え投手3（二番手=10＋散らした2つ）
-    // ＋控え野手8（残り8番号）＝20。採番規則は AiUniformNumbers（StrengthTeamFactory と共通・design-06 §3.3b）。
-    private const int BenchFielderSlots = AiUniformNumbers.BenchFielderSlots;
+    // ＋控え野手（残りの番号＝20−先発9−控え投手。控え投手が少ない・守備で先発した日は8人より増える）＝20。採番規則は AiUniformNumbers（StrengthTeamFactory と共通・design-06 §3.3b）。
     private const int ReservePitcherSlots = AiUniformNumbers.ReservePitcherSlots;
     /// <summary>マウンド組の上限＝先発投手＋控え投手枠。これを超える投手寄りの選手は野手候補へ戻す
     /// （issue ai-two-way-hitting-pitchers-start-as-fielders。旧実装は5人目以降をベンチ外へ捨てていた）。</summary>
@@ -171,7 +170,7 @@ public static class AiTeamBuilder
         // 確定させた後（下の bullpen）＝欠番を作らないため、ここでは人選だけして Snap は後回しにする。
         // マウンド組は控え投手枠へ回すのでここでは除く。
         var benchFielders = fielders.Where(p => !usedIds.Contains(p.Id))
-            .OrderByDescending(FielderScore).ThenBy(p => p.Id).Take(BenchFielderSlots).ToList();
+            .OrderByDescending(FielderScore).ThenBy(p => p.Id).ToList();   // 人数は下の benchNumbers が決める（#2607）
 
         // エース（最良投手）＝背番号は常に AceUniformNumber（1）。控え投手は上位から順に 10 →散らした2つ。
         // <b>番号は詰める</b>＝二番手が守備で先発した日はその下の投手が10を着ける（20人登録で10番が

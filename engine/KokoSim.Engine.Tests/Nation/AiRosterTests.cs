@@ -385,7 +385,7 @@ public sealed class AiRosterTests
         var team = AiTeamBuilder.Build(roster, school, 1, deps);
         Assert.Equal(9, team.BattingOrder.Count);
 
-        var total = team.BattingOrder.Count + team.Reserves.Count + team.Reserves.Count;
+        var total = team.BattingOrder.Count + team.Reserves.Count + (team.StartingPitcher is null ? 0 : 1);
         Assert.True(total >= 20, $"ベンチ入り20人が成立しない (total={total})");
 
         // 守備固めが全ポジション成立（先発＋控えで8守備位置を網羅）。
