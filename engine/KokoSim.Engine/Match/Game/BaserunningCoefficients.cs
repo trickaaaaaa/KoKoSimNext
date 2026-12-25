@@ -729,7 +729,7 @@ public sealed record BaserunningCoefficients
     /// 同じ既定）。</summary>
     public double FirstForceSuccessBias { get; init; } = 0.00;
     /// <summary>二塁タッチ（一塁の自己フォース後に一塁手が自ら送球）のタッチ[s]（<see cref="SecondForceTagSeconds"/>
-    /// と同軸だが、フォースでなく実際に走者へタッチする分の遅れを別係数として分離できるよう独立させる）。</summary>
+    /// と同軸だが、フォースでなく実際に走者へタッチする分の遅れを別係数として分離できるよう独立させる）。
     /// issue #1139: 0.10→0.22（+0.12。フォースの <see cref="SecondForceTagSeconds"/> とは別に、
     /// タッチ固有の遅れを持たせる）。<see cref="SecondTagSuccessBias"/> を増分ぶん差し引いて margin を不変に保つ。</summary>
     public double SecondTagSeconds { get; init; } = 0.22;

@@ -254,10 +254,6 @@ internal static class CommandLine
         return 0;
     }
 
-    /// <summary>
-    /// 能力感度の掃引（issue #840）。能力を1つずつ 20 / 80 に振り、結果（得点など）が期待どおり動くかを表にする。
-    /// 統計帯は平均的なチーム同士しか測らないので、効いていない／逆向きの能力は帯が緑のまま残る。
-    /// </summary>
     /// <summary>くさい所（issue #872）の効果測定: 強打者×制球3段で「方針なし／くさい所」を比べる。</summary>
     private static int RunSidearmProfile(string[] args)
     {
@@ -334,6 +330,10 @@ internal static class CommandLine
         return 0;
     }
 
+    /// <summary>
+    /// 能力感度の掃引（issue #840）。能力を1つずつ 20 / 80 に振り、結果（得点など）が期待どおり動くかを表にする。
+    /// 統計帯は平均的なチーム同士しか測らないので、効いていない／逆向きの能力は帯が緑のまま残る。
+    /// </summary>
     private static int RunAbilitySweep(string[] args)
     {
         var games = 2000;
@@ -1007,10 +1007,6 @@ internal static class CommandLine
         Console.WriteLine($"レポートを出力しました: {reportPath}");
     }
 
-    /// <summary>
-    /// 内野ゴロの判定margin分布を実測する（issue #358）。帯に内野安打の指標が無いため、
-    /// 守備の所要時間に関わる係数を動かす前後の比較はこのコマンドで行う。
-    /// </summary>
     /// <summary>走者二塁のゴロ凡打で二塁走者が三塁へ走った割合と憤死率（issue #1418）。</summary>
     private static int RunGrounderAdvance(string[] args)
     {
@@ -1089,6 +1085,10 @@ internal static class CommandLine
         return 0;
     }
 
+    /// <summary>
+    /// 内野ゴロの判定margin分布を実測する（issue #358）。帯に内野安打の指標が無いため、
+    /// 守備の所要時間に関わる係数を動かす前後の比較はこのコマンドで行う。
+    /// </summary>
     private static int RunInfieldTiming(string[] args, bool profile = false)
     {
         var atBats = 40000;

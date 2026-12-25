@@ -87,12 +87,6 @@ public static class ContactModel
     }
 
     /// <summary>
-    /// 球威・キレの差による空振りの上乗せ（issue #2029・#1987 Q72）。球威＝そのストレートの誘発変化の合成量（ホップ）、
-    /// キレ＝変化球のストレートからの外れ。どちらも、同じ投手が同じ球速で能力50の球を投げたときの値
-    /// （<see cref="WhiffSpreadReference"/>）からのずれに、実球速の割引（<see cref="BreakDeceptionFactor"/>）と傾きを掛ける。
-    /// 基準が球種・球速ごとに中心に合うので、球種ごとの平均の空振り率はほとんど動かない。基準が無ければ0（従来どおり）。
-    /// </summary>
-    /// <summary>
     /// 高めの直球の伸び（issue #2178）: ストレートだけ、<see cref="BattingCoefficients.WhiffRideHeightSlope"/> × 伸びのずれ × 着弾の高さ。
     /// 伸びのずれは <see cref="WhiffSpreadTerm"/> と同じ（能力50の球からの変化量のずれ・実球速の割引つき）。変化球・基準が無い・高さ0・傾き0は0。
     /// 乱数は使わない。
@@ -104,6 +98,12 @@ public static class ContactModel
         return coeff.WhiffRideHeightSlope * BreakDeceptionFactor(velocityKmh, coeff) * (features.BreakMagnitudeM - r.FastballBreakM) * heightInZone;
     }
 
+    /// <summary>
+    /// 球威・キレの差による空振りの上乗せ（issue #2029・#1987 Q72）。球威＝そのストレートの誘発変化の合成量（ホップ）、
+    /// キレ＝変化球のストレートからの外れ。どちらも、同じ投手が同じ球速で能力50の球を投げたときの値
+    /// （<see cref="WhiffSpreadReference"/>）からのずれに、実球速の割引（<see cref="BreakDeceptionFactor"/>）と傾きを掛ける。
+    /// 基準が球種・球速ごとに中心に合うので、球種ごとの平均の空振り率はほとんど動かない。基準が無ければ0（従来どおり）。
+    /// </summary>
     public static double WhiffSpreadTerm(PitchTrajectoryFeatures features, double velocityKmh, BattingCoefficients coeff)
     {
         if (features.SpreadReference is not { } r) return 0.0;
@@ -233,11 +233,6 @@ public static class ContactModel
     }
 
     /// <summary>
-    /// 打球方向のくせ（隠し能力・issue #2045・設計書25 §4.7）による引っ張りの中心のずれ[deg]。＋＝その打者の引っ張り方向。
-    /// 物理量（°）なので効きの入口は通さない。値そのもの＝平均の打者で0。流し打ち（スキル）の縮小倍率は掛けない
-    /// （倍率はタイミング・打球角の引っ張りの項だけを縮める）。
-    /// </summary>
-    /// <summary>
     /// 投球の高さによる打球角度のずれ[deg]（issue #2091）。ゾーン中心からの高さのずれ÷ゾーンの半高を ±1 で打ち切り、
     /// <see cref="BattingCoefficients.LaunchAnglePerPitchHeightEdgeDeg"/> を掛ける（高め＝＋・低め＝−）。乱数を使わない純関数。
     /// </summary>
@@ -248,6 +243,11 @@ public static class ContactModel
         return coeff.LaunchAnglePerPitchHeightEdgeDeg * r;
     }
 
+    /// <summary>
+    /// 打球方向のくせ（隠し能力・issue #2045・設計書25 §4.7）による引っ張りの中心のずれ[deg]。＋＝その打者の引っ張り方向。
+    /// 物理量（°）なので効きの入口は通さない。値そのもの＝平均の打者で0。流し打ち（スキル）の縮小倍率は掛けない
+    /// （倍率はタイミング・打球角の引っ張りの項だけを縮める）。
+    /// </summary>
     public static double PullTendencyDeg(BatterAttributes batter) => batter.Hidden.Get(HiddenTraitCatalog.PullTendency);
 
     public static (ContactOutcome Outcome, BattedBall? Ball) Resolve(

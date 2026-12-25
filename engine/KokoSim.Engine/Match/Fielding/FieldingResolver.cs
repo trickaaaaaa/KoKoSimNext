@@ -20,18 +20,15 @@ public enum BattedBallResult
 }
 
 /// <summary>
-/// 失策の種類（issue #439 / #632）。Catch=捕球エラー（お手玉・落球）／Throw=悪送球／
-/// Tunnel=トンネル（股・脇を抜けて球が外野へ行く）。
+/// 失策の種類（issue #439 / #632）。Catch=捕球で弾いて前へこぼす／Throw=悪送球／
+/// Tunnel=トンネル（股・脇を抜けて球が外野へ行く。issue #632）／
+/// Bobble=お手玉（握り損ねて拾い直すあいだに打者が一塁へ着く。送球は正しく一塁へ届くが遅い。2026-11-03 監督報告）／
+/// Receive=一塁手の捕球ミス（送球は正確なのに一塁手が落とす／ショートバウンドを捕れない。失策は一塁手に付く。issue #810）／
+/// Fumble=外野手のファンブル（安打の回収時に弾く・後逸して余分に進塁される。安打の記録は変えず、失策は外野手に付く。issue #811）。
 ///
 /// <para>Catch/Throw は「絵の選び方」だけの観測データだが、<b>Tunnel は球の行き先が違う</b>
 /// ＝失策後の走者の進塁が幾何で決まる（不変条件#1）。issue #629 の失策連鎖（悪送球だけに乗る
 /// 一律確率）と役割が分かれていて、こちらは<b>外野からの返球との時間勝負</b>になる。</para>
-/// </summary>
-/// <summary>
-/// 失策の種別。Catch=捕球で弾いて前へこぼす／Throw=悪送球／Tunnel=股を抜かれる（issue #632）／
-/// Bobble=お手玉（握り損ねて拾い直すあいだに打者が一塁へ着く。送球は正しく一塁へ届くが遅い。2026-11-03 監督報告）／
-/// Receive=一塁手の捕球ミス（送球は正確なのに一塁手が落とす／ショートバウンドを捕れない。失策は一塁手に付く。issue #810）／
-/// Fumble=外野手のファンブル（安打の回収時に弾く・後逸して余分に進塁される。安打の記録は変えず、失策は外野手に付く。issue #811）。
 /// </summary>
 public enum FieldingErrorKind { Catch, Throw, Tunnel, Bobble, Receive, Fumble }
 
@@ -898,21 +895,6 @@ public static class FieldingResolver
     }
 
     /// <summary>
-    /// イレギュラーバウンドの抽選（Issue #63 (c)。一律確率＝球場の土質との接続は将来の別Issue）。
-    /// 乱数消費: 発生判定1回＋発生時に横ぶれ・反発の2回。
-    /// </summary>
-    /// <summary>
-    /// 内野の打球処理のもたつき[s]を引く（<see cref="FieldingCoefficients.InfieldHandleJitterMeanSeconds"/>）。
-    ///
-    /// <para>指数分布の逆関数法。下限0・右に裾＝「たいていは澱みなく、たまに大きくもたつく」。
-    /// 上限は平均の <see cref="FieldingCoefficients.InfieldHandleJitterMaxFactor"/> 倍で切る
-    /// （指数の裾は無限に伸びるので、切らないと「捕ってから4秒動かない内野手」が極稀に出る＝
-    /// これは<b>絵に出る量</b>なので実在しない値を残さない）。</para>
-    ///
-    /// <para>⚠ 平均が 0 でも<b>必ず1つ引く</b>。分岐で消費数を変えると同シード同結果が壊れる
-    /// （不変条件#2。係数を 0 にして帯を比べる、という運用ができなくなる）。</para>
-    /// </summary>
-    /// <summary>
     /// 送球精度のリーグ平均（50）からの差分だけの期待遅れ[s]（issue #858）。内野ゴロ→一塁送球・外野からの
     /// 返球（<see cref="ExtraBaseResolver.ThrowArriveSeconds"/>）が共有する。受け手は league average 固定
     /// （Catching=50＝個別の受け手を特定しない。帯への影響をゼロに保つための意図的な簡略化）。
@@ -1110,6 +1092,17 @@ public static class FieldingResolver
         => coeff.InfieldHandleJitterMeanSeconds <= 0.0 ? 0.0
             : coeff.InfieldHandleJitterMeanSeconds * (1.0 - Math.Exp(-coeff.InfieldHandleJitterMaxFactor));
 
+    /// <summary>
+    /// 内野の打球処理のもたつき[s]を引く（<see cref="FieldingCoefficients.InfieldHandleJitterMeanSeconds"/>）。
+    ///
+    /// <para>指数分布の逆関数法。下限0・右に裾＝「たいていは澱みなく、たまに大きくもたつく」。
+    /// 上限は平均の <see cref="FieldingCoefficients.InfieldHandleJitterMaxFactor"/> 倍で切る
+    /// （指数の裾は無限に伸びるので、切らないと「捕ってから4秒動かない内野手」が極稀に出る＝
+    /// これは<b>絵に出る量</b>なので実在しない値を残さない）。</para>
+    ///
+    /// <para>⚠ 平均が 0 でも<b>必ず1つ引く</b>。分岐で消費数を変えると同シード同結果が壊れる
+    /// （不変条件#2。係数を 0 にして帯を比べる、という運用ができなくなる）。</para>
+    /// </summary>
     internal static double DrawHandleJitter(FieldingCoefficients coeff, IRandomSource rng, double jitterFactor = 1.0)
     {
         var u = rng.NextDouble();
@@ -1123,6 +1116,10 @@ public static class FieldingResolver
         return Math.Min(jitter * jitterFactor, cap * Math.Max(1.0, jitterFactor));
     }
 
+    /// <summary>
+    /// イレギュラーバウンドの抽選（Issue #63 (c)。一律確率＝球場の土質との接続は将来の別Issue）。
+    /// 乱数消費: 発生判定1回＋発生時に横ぶれ・反発の2回。
+    /// </summary>
     private static IrregularBounce DrawIrregular(FieldingCoefficients coeff, IRandomSource rng)
     {
         if (!MathUtil.Chance(coeff.IrregularBounceProb, rng)) return IrregularBounce.None;
@@ -1814,24 +1811,17 @@ public static class FieldingResolver
         return MathUtil.Clamp(errProb, coeff.ErrorMinProb, coeff.ErrorMaxProb);
     }
 
-    /// <summary>フライ落球の判定（rng を1回消費＝従来のフライ捕球エラー判定と乱数消費順は同一, issue #532）。
-    /// 落球確率だけが難度・実捕球者連動へ変わる（結果は変わる＝決定論 baseline 再生成を伴う。不変条件#2 は保たれる）。</summary>
     /// <summary>落球を拾い直す秒（issue #2569）。ゴロの捕球ミスの回収と同じ反応＋拾い上げ（こぼれ幅の移動は乱数が要るので入れない）。</summary>
     private static double FlyDropRecover(FieldingCoefficients coeff)
         => coeff.RecoveryReactionSeconds + coeff.CatchFumblePickupSeconds;
 
+    /// <summary>フライ落球の判定（rng を1回消費＝従来のフライ捕球エラー判定と乱数消費順は同一, issue #532）。
+    /// 落球確率だけが難度・実捕球者連動へ変わる（結果は変わる＝決定論 baseline 再生成を伴う。不変条件#2 は保たれる）。</summary>
     private static BattedBallResult MaybeFlyError(
         Fielder catcher, double catchMargin, FieldingCoefficients coeff, IRandomSource rng)
         => MathUtil.Chance(FlyCatchErrorProb(catcher, catchMargin, coeff), rng)
             ? BattedBallResult.Error : BattedBallResult.Out;
 
-    /// <summary>
-    /// 内野ゴロ→一塁送球のエラー判定（Issue #37, design-14 P1-6b）。捕球ロール(Catching)→送球ロール(ThrowAccuracy)→
-    /// 受け手の捕球ロール(Catching, issue #810)の3段階。送球ロールは <see cref="FieldingCoefficients.ThrowErrorBaseProb"/>、
-    /// 受け手ロールは <see cref="FieldingCoefficients.ReceiveErrorBaseProb"/> が &gt; 0 のときのみ引く＝既定0では
-    /// 両方スキップ（現行と乱数消費順・結果とも完全一致, 決定論不変）。extraProb はイレギュラーバウンドを
-    /// 捕球ロールへ加算する（Issue #63・既定0で恒等）。
-    /// </summary>
     /// <summary>
     /// 捕球エラーのうちトンネルになる割合（issue #2285）。正面（横ずれ0）で <see cref="FieldingCoefficients.TunnelShareProb"/>、
     /// 横ずれが <see cref="FieldingCoefficients.TunnelShareZeroLateralM"/> で 0 になるよう直線で下げる。
@@ -1858,6 +1848,13 @@ public static class FieldingResolver
         return Math.Abs(fielderLocation.X * catchPoint.Z / len - fielderLocation.Z * catchPoint.X / len);
     }
 
+    /// <summary>
+    /// 内野ゴロ→一塁送球のエラー判定（Issue #37, design-14 P1-6b）。捕球ロール(Catching)→送球ロール(ThrowAccuracy)→
+    /// 受け手の捕球ロール(Catching, issue #810)の3段階。送球ロールは <see cref="FieldingCoefficients.ThrowErrorBaseProb"/>、
+    /// 受け手ロールは <see cref="FieldingCoefficients.ReceiveErrorBaseProb"/> が &gt; 0 のときのみ引く＝既定0では
+    /// 両方スキップ（現行と乱数消費順・結果とも完全一致, 決定論不変）。extraProb はイレギュラーバウンドを
+    /// 捕球ロールへ加算する（Issue #63・既定0で恒等）。
+    /// </summary>
     private static (BattedBallResult Result, FieldingErrorKind? ErrorKind) MaybeInfieldError(
         IReadOnlyList<Fielder> fielders, Fielder infielder,
         FieldingCoefficients coeff, IRandomSource rng, double extraProb = 0.0, int? throwAccuracy = null,

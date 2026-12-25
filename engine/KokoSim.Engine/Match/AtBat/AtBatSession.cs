@@ -1119,10 +1119,6 @@ public sealed class AtBatSession
         return new PitchResolution(EndsPlateAppearance: true);
     }
 
-    /// <summary>
-    /// バント試行で打席を確定させる（設計書15 Phase D-2b）。<see cref="AtBatResult.BuntOutcome"/> に詳細結果を
-    /// 残し、GameEngine 側が PopOut/SacrificeSuccess/InfieldHit を区別して進塁（ApplyBunt）を分岐できるようにする。
-    /// </summary>
     /// <summary>直近のバント処理の送球の逸れ（issue #859。<see cref="AtBatResult.BuntThrowScatter"/> へ写す）。</summary>
     private Fielding.ThrowScatterModel.Scatter? _buntThrowScatter;
     /// <summary>直近のバント処理の物理レース結果（issue #1092。<see cref="AtBatResult.BuntFielding"/> へ写す）。</summary>
@@ -1130,6 +1126,10 @@ public sealed class AtBatSession
     /// <summary>直近のバントがセーフティバントだったか（<see cref="AtBatResult.BuntSafety"/> へ写す）。</summary>
     private bool _buntSafety;
 
+    /// <summary>
+    /// バント試行で打席を確定させる（設計書15 Phase D-2b）。<see cref="AtBatResult.BuntOutcome"/> に詳細結果を
+    /// 残し、GameEngine 側が PopOut/SacrificeSuccess/InfieldHit を区別して進塁（ApplyBunt）を分岐できるようにする。
+    /// </summary>
     private PitchResolution FinishBunt(PlateAppearanceResult result, BuntResult bunt)
     {
         _result = new AtBatResult(result, _pitchCount)
