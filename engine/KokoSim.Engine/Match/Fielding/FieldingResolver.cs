@@ -1666,7 +1666,7 @@ public static class FieldingResolver
         var effectiveRetrieveAt = retrieveAt;
         if (coeff.OutfieldFumbleBaseProb > 0.0 && IsOutfield(retriever.Position))
         {
-            var ballSpeed = roll.SpeedAt(retrieveAt);
+            var ballSpeed = roll.SpeedAt(retrieveAt, coeff);
             if (MaybeOutfieldFumble(retriever, ballSpeed, coeff, rng))
             {
                 fumbled = true;
