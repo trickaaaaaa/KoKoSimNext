@@ -436,6 +436,29 @@ events:
         Assert.Empty(clashes);
     }
 
+    /// <summary>
+    /// 固定イベントは、System の会話が出る週とも重ならない（issue #2976）。講習会がセンバツの選考発表（第42週）、
+    /// 校長の話がスカウトの念押し（第44週）と同じ週に出ていた。比べるのは選考発表・スカウトの候補到着／念押し・
+    /// 年契約の更新・ドラフトの週。
+    /// </summary>
+    [Fact]
+    public void FixedEvents_DoNotShareAWeekWithSystemConversations()
+    {
+        var cal = new SeasonCalendar();
+        var systemWeeks = new (int Week, string Name)[]
+        {
+            (cal.SenbatsuAnnounceWeek, "センバツ選考発表"),
+            (cal.RecruitListWeek, "スカウト候補の到着"),
+            (ScoutMilestones.DeadlineWeek(cal), "スカウトの念押し"),
+            (ContractRenewal.RenewalWeek(cal), "年契約の更新"),
+            (cal.DraftWeek, "ドラフト"),
+        };
+        var clashes = RepositoryEvents().Where(e => e.Kind == EventKind.Fixed && e.CalendarWeek is int)
+            .SelectMany(e => systemWeeks.Where(s => s.Week == e.CalendarWeek!.Value)
+                .Select(s => $"{e.Id}: 第{e.CalendarWeek}週＝{s.Name}と重なる")).ToList();
+        Assert.Empty(clashes);
+    }
+
     /// <summary>スカウトの節目の会話（issue #1035）は週次抽選に載らない System で、スカウトが話す。出すのは判定（ScoutMilestones）。</summary>
     [Fact]
     public void ScoutMilestoneEvents_AreSystemKind_WithScoutVoice()
@@ -1087,7 +1110,7 @@ events:
 events:
   - id: principal_talk
     kind: Fixed
-    calendar_week: 44
+    calendar_week: 43
     requires_transfer_draw: true
     text: ""校長に呼ばれた。""
     variants:
@@ -1136,7 +1159,7 @@ events:
         {
             var s = new EventScheduler(events, coeff);
             if (wired) s.TransferHintFilter = () => tier;
-            return s.Week(44, new Xoshiro256Random(7)).SingleOrDefault(f => f.Event.Id == "principal_talk")?.Script.Lines[0].Say;
+            return s.Week(43, new Xoshiro256Random(7)).SingleOrDefault(f => f.Event.Id == "principal_talk")?.Script.Lines[0].Say;
         }
 
         Assert.Equal("高い段。", Talk(TransferHintTier.High));

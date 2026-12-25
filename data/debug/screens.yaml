@@ -468,7 +468,7 @@ screens:
       - read: ngs-district
       - shot: 02-saitama-district-field
 
-  # ── 指導者講習会（issue #1483）。冬のオフ（第42週）に出る質問（費用・今年のテーマ・効果）→ 選ぶ → 何を学んで何が上がったか ──
+  # ── 指導者講習会（issue #1483）。冬のオフ（第41週）に出る質問（費用・今年のテーマ・効果）→ 選ぶ → 何を学んで何が上がったか ──
   - id: seminar-join-1483
     name: "指導者講習会の誘い→参加する（テーマの指導力が上がり部費が減る・結果行・issue #1483）"
     steps:
@@ -529,13 +529,13 @@ screens:
       - shot: 01-skip-outcome
       - read: =ManagerService.Manager.Funds
 
-  # ── 転任判定の前の校長の会話（issue #1606）。教員監督・在任3年目の2月（第44週）。信頼度の段ごとに撮る ──
+  # ── 転任判定の前の校長の会話（issue #1606）。教員監督・在任3年目の2月（第43週）。信頼度の段ごとに撮る ──
 
   - id: principal-talk-high-1606
     name: "転任判定の前の校長の会話・高い段（issue #1606）"
     steps:
       - new_game: {seed: 1}
-      - advance_to_week: {week: 43, year: 1}
+      - advance_to_week: {week: 42, year: 1}
       - set: {ManagerService.Manager.YearsAtSchool: 2, ManagerService.Manager.Trust: 75}
       - call: EventService.Clear()
       - advance_weeks: 1
@@ -557,7 +557,7 @@ screens:
     name: "転任判定の前の校長の会話・中ほどの段（issue #1606）"
     steps:
       - new_game: {seed: 1}
-      - advance_to_week: {week: 43, year: 1}
+      - advance_to_week: {week: 42, year: 1}
       - set: {ManagerService.Manager.YearsAtSchool: 2, ManagerService.Manager.Trust: 60}
       - call: EventService.Clear()
       - advance_weeks: 1
@@ -579,7 +579,7 @@ screens:
     name: "転任判定の前の校長の会話・低い段（issue #1606）"
     steps:
       - new_game: {seed: 1}
-      - advance_to_week: {week: 43, year: 1}
+      - advance_to_week: {week: 42, year: 1}
       - set: {ManagerService.Manager.YearsAtSchool: 2, ManagerService.Manager.Trust: 30}
       - call: EventService.Clear()
       - advance_weeks: 1
