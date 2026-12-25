@@ -110,7 +110,14 @@ namespace KokoSim.UnityEditorTools
             bool ok = false;
 
             RestoreLeftovers();
-            DuelAssetCatalogBaker.Bake();   // 索引は gitignore＝端末ごとに古いことがある（装備・素体の欠けを防ぐ）
+            // 索引は gitignore＝端末ごとに古いことがある（装備・素体の欠けを防ぐ）。焼き直したうえで Windows 版と同じ検査を通す（#2941）
+            var problems = MissingContent(DuelAssetCatalogBaker.Bake(), DuelStadiumBaker.StaleModels());
+            if (problems.Length > 0)
+            {
+                Debug.LogError("[WebDemo] ビルド前の確認で止めました:\n- " + string.Join("\n- ", problems));
+                if (batch) EditorApplication.Exit(1);
+                return;
+            }
 
             var codeGen = PlayerSettings.GetIl2CppCodeGeneration(NamedBuildTarget.WebGL);
             bool fallbackBefore = PlayerSettings.WebGL.decompressionFallback;
@@ -153,6 +160,16 @@ namespace KokoSim.UnityEditorTools
             Debug.Log($"[WebDemo] result={summary.result} errors={summary.totalErrors} "
                       + $"download={files / 1048576.0:F1}MB out={outDir}");
             if (batch) EditorApplication.Exit(ok ? 0 : 1);
+        }
+
+        /// <summary>
+        /// ビルド前に止める欠けの一覧（Windows 版と同じ検査＝<see cref="PlayerBuilder.MissingContent"/>）。
+        /// ブラウザ版で意図して外す物は除く: 残さない球場（<see cref="KeptStadiumModels"/> 以外）の焼き残しと、<see cref="WebExcludedResourceDirs"/> の声。
+        /// </summary>
+        internal static string[] MissingContent(IReadOnlyList<string> catalog, IReadOnlyList<string> staleStadiums)
+        {
+            var stale = staleStadiums.Where(m => KeptStadiumModels.Contains(m)).ToList();
+            return PlayerBuilder.MissingContent(catalog, stale, WebExcludedResourceDirs);
         }
 
         // ---- 弾道の表 --------------------------------------------------------------

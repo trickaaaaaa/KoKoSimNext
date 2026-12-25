@@ -223,7 +223,8 @@ namespace KokoSim.EditorTools
         /// （球場は標準の形・装備や動きは消える・音は鳴らない）。
         /// </summary>
         internal static string[] MissingContent(System.Collections.Generic.IReadOnlyList<string> catalog,
-            System.Collections.Generic.IReadOnlyList<string> staleStadiums)
+            System.Collections.Generic.IReadOnlyList<string> staleStadiums,
+            System.Collections.Generic.IReadOnlyCollection<string> skipDirs = null)
         {
             var list = new System.Collections.Generic.List<string>();
             if (KokoSim.UnityEditorTools.WebDemoBuild.HasLeftovers())
@@ -233,7 +234,7 @@ namespace KokoSim.EditorTools
             if (staleStadiums.Count > 0)
                 list.Add($"球場が {staleStadiums.Count} 件、焼かれていないか古いままです（{Few(staleStadiums)}）。メニュー「KokoSim/Duel/球場メッシュを焼く」を実行してください。");
             foreach (var (dir, what) in RequiredAudioDirs)
-                if (!AssetDatabase.IsValidFolder(dir)) list.Add($"{what}がありません（{dir}）。素材リポジトリを取り込んでください。");
+                if ((skipDirs == null || !skipDirs.Contains(dir)) && !AssetDatabase.IsValidFolder(dir)) list.Add($"{what}がありません（{dir}）。素材リポジトリを取り込んでください。");
             return list.ToArray();
         }
 

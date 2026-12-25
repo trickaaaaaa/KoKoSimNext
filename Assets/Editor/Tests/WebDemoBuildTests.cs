@@ -232,6 +232,23 @@ namespace KokoSim.EditorTests
             Assert.IsFalse(KokoSim.EditorTools.PlayerBuilder.StopsBuild(KokoSim.EditorTools.PlayerBuilder.Flavor.Bench));
         }
 
+        [Test]
+        public void WebMissingContent_SkipsWhatTheWebBuildDropsOnPurpose()
+        {
+            var none = System.Array.Empty<string>();
+            var kept = WebDemoBuild.KeptStadiumModels[1];
+            // 残さない球場の焼き残しは止めない・残す球場は止める
+            var baseline = WebDemoBuild.MissingContent(none, none);
+            Assert.AreEqual(baseline.Length, WebDemoBuild.MissingContent(none, new[] { "akita_not_kept" }).Length);
+            var stopped = WebDemoBuild.MissingContent(none, new[] { kept, "akita_not_kept" });
+            Assert.AreEqual(baseline.Length + 1, stopped.Length);
+            Assert.IsTrue(stopped.Any(m => m.Contains(kept) && !m.Contains("akita_not_kept")));
+            // 3D 素材の欠けは止める
+            Assert.IsTrue(WebDemoBuild.MissingContent(new[] { "装備 A" }, none).Any(m => m.Contains("装備 A")));
+            // 外した声のフォルダが無くても止めない（曲は Windows 版と同じく見る）
+            Assert.IsFalse(WebDemoBuild.MissingContent(none, none).Any(m => m.Contains("場内放送の声")));
+        }
+
         /// <summary>
         /// 索引が指す購入素体は、どの枠にもマテリアルを持たない。持っていると、使わないテクスチャ（2048角）が
         /// マテリアル経由でビルドに入る（ブラウザ版の容量・#1323）。試合は全部の枠を自前の材質へ塗り替える
