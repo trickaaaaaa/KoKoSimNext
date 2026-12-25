@@ -192,21 +192,25 @@ public sealed class FumbleErrorTests
         var off = FumbleOnly(0.0);
         var on = FumbleOnly(1.0, delayMeanSeconds: 3.0, maxProb: 1.0); // 大きく後逸させる
 
-        var found = false;
-        for (ulong seed = 1; seed <= 500 && !found; seed++)
+        int fumbles = 0, extended = 0, unchanged = 0;
+        for (ulong seed = 1; seed <= 500; seed++)
         {
             var baseline = OutfieldSingle(off, leftFieldCatching: 50, seed);
             var fumbled = OutfieldSingle(on, leftFieldCatching: 50, seed);
             if (fumbled.ErrorKind != FieldingErrorKind.Fumble) continue;
-            found = true;
+            fumbles++;
             _out.WriteLine($"seed={seed}: {baseline.Result}({baseline.FieldedAtSeconds:F2}s) "
                            + $"→ {fumbled.Result}({fumbled.FieldedAtSeconds:F2}s)");
             // 回収が遅れた分だけ回収時刻が後ろへ動く。
             Assert.True(fumbled.FieldedAtSeconds > baseline.FieldedAtSeconds);
             // 塁打数は後退しない（遅れれば伸びるか、同じ塁で止まる＝一律加算ではなく時間勝負）。
             Assert.True(Bases(fumbled.Result) >= Bases(baseline.Result));
+            if (Bases(fumbled.Result) > Bases(baseline.Result)) extended++; else unchanged++;
         }
-        Assert.True(found, "500シード内でファンブルが1件も出ない");
+        Assert.True(fumbles > 0, "500シード内でファンブルが1件も出ない");
+        // 一律加算ではなく時間勝負＝伸びた件も、同じ塁で止まった件も両方ある（片方だけなら別の仕組み）。
+        Assert.True(extended >= 1, $"塁打数が伸びた件が無い（{fumbles}件中）");
+        Assert.True(unchanged >= 1, $"塁打数が変わらなかった件が無い（{fumbles}件中）");
     }
 
     /// <summary>

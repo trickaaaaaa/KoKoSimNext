@@ -80,7 +80,8 @@ public sealed class BounceTimelineTests
             play, field.StandardAlignment(), field, null, runnersOn: false, TimelineBuilder.DescribeResult(play));
         var pb = PlayTimelineAdapter.ToPlaybackPlay(tl);
 
-        var bounceSeg = pb.Ball.First(s => s is EndpointBallSegment);
+        // 先頭の EndpointBallSegment は投球区間（高さ1.7mから始まる）なので、Bounce の区間を名指しする。
+        var bounceSeg = pb.Ball.OfType<EndpointBallSegment>().Single(s => s.Kind == BallSegmentKind.Bounce);
         // セグメント途中で高さが 0 を離れて跳ねる（地を這う Roll と区別できる）。
         var maxH = 0.0;
         var dur = bounceSeg.T1 - bounceSeg.T0;
@@ -90,5 +91,7 @@ public sealed class BounceTimelineTests
             if (h > maxH) maxH = h;
         }
         Assert.True(maxH > 0.5, $"バウンドの高さが出ていない（max {maxH:F2}m）");
+        // 最高点は BounceApexHeightM に近い（減衰する3山の最初の山＝頂点の約9割〜頂点）。
+        Assert.InRange(maxH, play.BounceApexHeightM * 0.8, play.BounceApexHeightM + 0.01);
     }
 }
