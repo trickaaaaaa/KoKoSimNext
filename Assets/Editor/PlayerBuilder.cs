@@ -232,15 +232,21 @@ namespace KokoSim.EditorTools
                 list.Add($"3D の素材が {catalog.Count} 件欠けています（{Few(catalog)}）。素材リポジトリを取り込んでください（一覧: out/duel-stage/catalog-bake.txt）。");
             if (staleStadiums.Count > 0)
                 list.Add($"球場が {staleStadiums.Count} 件、焼かれていないか古いままです（{Few(staleStadiums)}）。メニュー「KokoSim/Duel/球場メッシュを焼く」を実行してください。");
-            foreach (var (dir, what) in RequiredAudioDirs)
+            foreach (var (dir, what, _) in RequiredAudioDirs)
                 if (!AssetDatabase.IsValidFolder(dir)) list.Add($"{what}がありません（{dir}）。素材リポジトリを取り込んでください。");
             return list.ToArray();
         }
 
-        private static readonly (string Dir, string What)[] RequiredAudioDirs =
+        /// <summary>
+        /// 欠けると黙って鳴らない音の置き場。<c>Resources</c> は音を読むコード（MatchSfx / MatchBrassBand / MatchAnnouncer）が
+        /// 読む Resources 内の頭。コードに音の読み先を足したら、ここにも足す（テスト <c>AudioResourceDirs_AreAllInRequiredAudioDirs</c> が見張る・issue #2940）。
+        /// </summary>
+        internal static readonly (string Dir, string What, string Resources)[] RequiredAudioDirs =
         {
-            ("Assets/KokoSim/Audio/Vendor/Suno", "応援の曲"),
-            ("Assets/KokoSim/Audio/Vendor/VoiceVox/Resources", "場内放送の声"),
+            ("Assets/KokoSim/Audio/Vendor/Suno", "応援の曲", "Music/Brass/"),
+            ("Assets/KokoSim/Audio/Vendor/VoiceVox/Resources", "場内放送の声", "Voice/KyushuSora/Announce/"),
+            ("Assets/KokoSim/Audio/Vendor/OnJin", "打球・捕球の効果音", "Sfx/OnJin/"),
+            ("Assets/KokoSim/Audio/Vendor/Cheer", "歓声", "Sfx/Cheer/"),
         };
 
         private static string Few(System.Collections.Generic.IReadOnlyList<string> names)

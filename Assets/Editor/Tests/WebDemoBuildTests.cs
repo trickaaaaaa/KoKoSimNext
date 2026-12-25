@@ -232,6 +232,24 @@ namespace KokoSim.EditorTests
             Assert.IsFalse(KokoSim.EditorTools.PlayerBuilder.StopsBuild(KokoSim.EditorTools.PlayerBuilder.Flavor.Bench));
         }
 
+        /// <summary>音を読むコードの Resources 読み先が、ビルド前の欠け検査の表に全部載っている（issue #2940）。</summary>
+        [Test]
+        public void AudioResourceDirs_AreAllInRequiredAudioDirs()
+        {
+            var root = Path.GetFullPath(Path.Combine(Application.dataPath, "KokoSim/Audio"));
+            var re = new System.Text.RegularExpressions.Regex("const string \\w+ = \"((?:Sfx|Music|Voice)/[^\"]*)\"");
+            var found = 0;
+            foreach (var f in new[] { "MatchSfx.cs", "MatchBrassBand.cs", "MatchAnnouncer.cs" })
+                foreach (System.Text.RegularExpressions.Match m in re.Matches(File.ReadAllText(Path.Combine(root, f))))
+                {
+                    found++;
+                    var dir = m.Groups[1].Value;
+                    Assert.IsTrue(KokoSim.EditorTools.PlayerBuilder.RequiredAudioDirs.Any(r => dir.StartsWith(r.Resources)),
+                        $"{f} が読む {dir} が PlayerBuilder.RequiredAudioDirs に無い");
+                }
+            Assert.GreaterOrEqual(found, 4, "音の読み先を1つも拾えない（検査の正規表現が古い）");
+        }
+
         /// <summary>
         /// 索引が指す購入素体は、どの枠にもマテリアルを持たない。持っていると、使わないテクスチャ（2048角）が
         /// マテリアル経由でビルドに入る（ブラウザ版の容量・#1323）。試合は全部の枠を自前の材質へ塗り替える
