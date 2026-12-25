@@ -7527,17 +7527,20 @@ namespace KokoSim.Unity.Match
                 Measure("立ち位置を旧へ", () => { Reset(); SetActorXZ(_batter, standX - (savedOff ? 0f : DuelBatterTopOpen.StandCloserM), _batter.BasePos.z); });
                 Measure("踏み出し・腰なし", () => { Reset(); _cal.StrideSquare = 0f; _cal.HipHold = 0f; });
                 Measure("補正なし・立ち位置は現状", () => { Reset(); _cal.TopOpenDeg = 0f; _cal.StrideSquare = 0f; _cal.HipHold = 0f; _cal.TopBatMinElevDeg = 0f; });
-                // 実プレー（#2652）: 根の x を基準＋off へ置く。off＝立ち位置を本塁側（+x）へ寄せる量に等しい
-                foreach (float off in new[] { -0.04f, 0f, 0.02f, 0.04f, 0.06f, 0.07f, 0.08f, 0.10f })
-                {
-                    float o = off;
-                    Measure("根x=基準" + (o >= 0 ? "+" : "") + o.ToString("F2"), Reset, () =>
+                // 実プレー（#2652）: 根を基準＋(ox,oz)へ置く。実プレーの根Δは接触で x=0（補正あり）・z≈+0.17（補正なし・踏み込み）。
+                // ox を足すのは立ち位置（BatterX）を本塁側（+x）へ寄せるのと同じ
+                foreach (float oz in new[] { 0.17f, 0.12f, 0.07f, 0.02f })
+                    foreach (float ox in new[] { 0f, 0.05f, 0.10f, 0.15f, 0.20f, 0.25f, 0.30f })
                     {
-                        var lp = _batter.Go.transform.localPosition;
-                        lp.x = _batter.BasePos.x + o;
-                        _batter.Go.transform.localPosition = lp;
-                    });
-                }
+                        float px = ox, pz = oz;
+                        Measure("根(" + px.ToString("F2") + "," + pz.ToString("F2") + ")", Reset, () =>
+                        {
+                            var lp = _batter.Go.transform.localPosition;
+                            lp.x = _batter.BasePos.x + px;
+                            lp.z = _batter.BasePos.z + pz;
+                            _batter.Go.transform.localPosition = lp;
+                        });
+                    }
             }
             finally
             {
