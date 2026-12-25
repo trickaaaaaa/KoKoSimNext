@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Debugging;
 using KokoSim.Engine.Match.Batting;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Fielding;
@@ -241,17 +242,40 @@ public sealed class InfieldChargeTests
         Assert.True(costly.FielderThrowAccuracy >= free.FielderThrowAccuracy - (int)On.ChargeThrowAccuracyPenalty);
     }
 
-    /// <summary>チャージは乱数を引かない＝同じ打球を何度解いても同じ結果（不変条件#2）。</summary>
+    /// <summary>
+    /// チャージの前進量は乱数を引かない（不変条件#2）。前進量の上限だけを変えて同じ打球を同じシードで解いても、
+    /// 乱数の消費本数が変わらない（前進量で次の打席以降の乱数列がずれない）。同じ設定で解き直せば結果も同じ。
+    /// （チャージ無効との比較はしない: 捕球が遅れると送球の勝負の乱数の本数が変わるため、チャージ自身の消費とは言えない。）
+    /// </summary>
     [Fact]
     public void Charge_IsDeterministic_AndConsumesNoRandom()
     {
-        for (var i = 0; i < 5; i++)
+        FieldingPlay Solve(FieldingCoefficients coeff, out long draws)
         {
-            var a = Grounder(12.0, -6.0, On);
-            var b = Grounder(12.0, -6.0, On);
-            Assert.Equal(a.FieldedAtSeconds, b.FieldedAtSeconds);
-            Assert.Equal(a.FieldedX, b.FieldedX);
-            Assert.Equal(a.FieldedZ, b.FieldedZ);
+            var rng = new CountingRandomSource(new Xoshiro256Random(777));
+            var play = FieldingResolver.ResolveDetailed(
+                new BattedBall { ExitVelocityMps = 12.0, LaunchAngleDeg = 4.0, BearingDeg = -6.0 },
+                Field, Aero, BatterAttributes.LeagueAverage,
+                Field.StandardAlignment(new FielderAttributes { Fielding = 50 }), coeff, rng);
+            draws = rng.Stats.Draws;
+            return play;
+        }
+
+        var charged = Solve(On, out var drawsOn);
+        var uncharged = Solve(Off, out _);
+        Assert.True(charged.FieldedAtSeconds < uncharged.FieldedAtSeconds, "前提: チャージで捕球が早まる場面");
+        var shorter = On with { ChargeMaxAdvanceCornerM = On.ChargeMaxAdvanceCornerM / 10, ChargeMaxAdvanceMiddleM = On.ChargeMaxAdvanceMiddleM / 10 };
+        var half = Solve(shorter, out var drawsHalf);
+        Assert.True(half.FieldedAtSeconds > charged.FieldedAtSeconds, "前提: 前進量を1割にすると捕球が遅れる");
+        Assert.Equal(drawsOn, drawsHalf);
+
+        for (var i = 0; i < 3; i++)
+        {
+            var again = Solve(On, out var d);
+            Assert.Equal(charged.FieldedAtSeconds, again.FieldedAtSeconds);
+            Assert.Equal(charged.FieldedX, again.FieldedX);
+            Assert.Equal(charged.FieldedZ, again.FieldedZ);
+            Assert.Equal(drawsOn, d);
         }
     }
 }

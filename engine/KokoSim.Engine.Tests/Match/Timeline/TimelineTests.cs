@@ -141,9 +141,17 @@ public sealed class TimelineTests
             Assert.Equal(ta is null, tb is null);
             if (ta is null) continue;
             Assert.Equal(ta.Duration, tb!.Duration, 9);
+            // 件数だけでなく中身（位置・時刻・担当・向き）まで同じ。record の値比較で見る。
+            // 球の区間の弾み列（Hops）だけはリストなので参照比較にならないよう別に比べる。
             Assert.Equal(ta.Ball.Count, tb.Ball.Count);
-            Assert.Equal(ta.Moves.Count, tb.Moves.Count);
-            Assert.Equal(ta.Runners.Count, tb.Runners.Count);
+            for (var k = 0; k < ta.Ball.Count; k++)
+            {
+                Assert.Equal(ta.Ball[k] with { Hops = null }, tb.Ball[k] with { Hops = null });
+                Assert.Equal(ta.Ball[k].Hops is null, tb.Ball[k].Hops is null);
+                if (ta.Ball[k].Hops is { } ha) Assert.Equal(ha, tb.Ball[k].Hops!);
+            }
+            Assert.Equal(ta.Moves, tb.Moves);
+            Assert.Equal(ta.Runners, tb.Runners);
         }
     }
 
@@ -3388,7 +3396,7 @@ public sealed class TimelineTests
     }
 
     [Fact]
-    public void ThroughInfieldHit_FromRealPhysics_SecondInfielderIsOppositeSide_AndFingerprintFree()
+    public void ThroughInfieldHit_FromRealPhysics_SecondInfielderIsOppositeSide()
     {
         var aero = new KokoSim.Engine.Match.Pitching.Aerodynamics();
         var field = new FieldGeometry();

@@ -33,7 +33,7 @@ public sealed class RetrieveEarliestInterceptTests
     [InlineData(-20.0, 34.0)] // 左中間寄り
     [InlineData(20.0, 34.0)]  // 右中間寄り
     [InlineData(-38.0, 30.0)] // ライン寄り
-    public void Retrieve_TakesTheEarliestInterceptNotAFenceSidePickup(double bearingDeg, double speedMps)
+    public void Retrieve_IsNotMuchLaterThanTheEarliestIntercept(double bearingDeg, double speedMps)
     {
         var rad = bearingDeg * Math.PI / 180.0;
         var dir = new Vector3D(Math.Sin(rad), 0, Math.Cos(rad));
@@ -45,7 +45,7 @@ public sealed class RetrieveEarliestInterceptTests
         var (who, at) = ExtraBaseResolver.Retrieve(fielders, path, Coeff);
 
         var best = fielders.Min(f => BruteForceEarliest(f, path));
-        // 回収時刻はフェンスの跳ね返りの処理を足すことがある＝それより早くはならない。遅れても刻み幅ぶんまで。
+        // 検査するのは上限だけ: 回収はフェンスの跳ね返りの処理を足すことがあるので早くなる側は見ない。遅れは刻み幅ぶんまで。
         Assert.True(at <= best + 0.06,
             $"方位{bearingDeg}° 初速{speedMps}m/s: 回収 {at:F2}s（{who.Position}）が最初に追いつける {best:F2}s より遅い");
     }

@@ -422,7 +422,7 @@ public sealed class MatchProgressionSubstitutionTests
         }
 
         Assert.True(pinchRunDone && pinchHitDone && pitcherDone && defSubDone,
-            "シナリオが5機能を実際に行使していない（テストの前提が崩れている）");
+            "シナリオが4機能（代走・代打・投手交代・守備固め）を実際に行使していない（テストの前提が崩れている）");
         digest = GameResultDigest.Sha256Of(prog.BuildResult());
         return prog;
     }

@@ -446,7 +446,8 @@ public sealed class BaserunningPlaysTests
             thrown, PlateAppearanceResult.ReachedOnError, new Player(), 0, coeff,
             new SequenceRandom(0.99, 0.0), errorKind: FieldingErrorKind.Throw);
 
-        var caught = new BaseState { Second = new Player { Baserunning = 50 }, Third = new Player { Baserunning = 50 } };
+        var caughtSecond = new Player { Baserunning = 50 };
+        var caught = new BaseState { Second = caughtSecond, Third = new Player { Baserunning = 50 } };
         var c = BaserunningModel.ApplyDetailed(
             caught, PlateAppearanceResult.ReachedOnError, new Player(), 0, coeff,
             new SequenceRandom(0.99, 0.0), errorKind: kind);
@@ -456,7 +457,7 @@ public sealed class BaserunningPlaysTests
         // 症状そのもの: お手玉で二塁走者が生還しない（悪送球なら還る）。
         Assert.Equal(2, t.Runs);
         Assert.Equal(1, c.Runs);
-        Assert.Same(caught.Third, caught.Third);   // 元二塁走者は三塁で止まる
+        Assert.Same(caughtSecond, caught.Third);   // 元二塁走者は三塁で止まる
         Assert.NotNull(caught.Third);
     }
 
@@ -718,10 +719,10 @@ public sealed class BaserunningPlaysTests
             var a = GameEngine.Play(Brainy("A", off), Brainy("H", off), new GameContext(), new Xoshiro256Random(s));
             var b = GameEngine.Play(
                 Brainy("A", on), Brainy("H", on), new GameContext { Tactics = on }, new Xoshiro256Random(s));
-            attemptsOn += b.AwayTactics.StealAttempts + b.HomeTactics.StealAttempts;
+            attemptsOn += b.AwayTactics.StealThirdAttempts + b.HomeTactics.StealThirdAttempts;
             if (a.TotalRuns != b.TotalRuns) differs = true;
         }
-        Assert.True(attemptsOn > 0, "三盗を積極化しても盗塁企図が一度も発生しない");
+        Assert.True(attemptsOn > 0, "三盗を積極化しても三盗の企図が一度も発生しない");
         Assert.True(differs, "三盗を積極化しても試合結果が一切変わらない");
     }
 

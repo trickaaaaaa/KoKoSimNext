@@ -148,7 +148,7 @@ public sealed class RunnerAlignmentTests
     // ===== 守備指示との重ね方（指示を優先・ベース付きは残る） =====
 
     [Fact]
-    public void ManualInfieldIn_CancelsDoublePlayAndPickoffLean_ButFirstBaseHoldPersists()
+    public void ManualInfieldIn_CancelsTheSecondBasePickoffLean()
     {
         var standard = Standard();
         var tactics = new DefensiveTactics { Infield = DefenseDepth.In };
