@@ -637,7 +637,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .tp-erow:hover { background-color: var(--sf-hover); }
 /* 選択中・自校は「面」で示す（線を足さない・UI原則④）。自校は一段濃い面で常に見つけられる。 */
 .tp-erow--selected { background-color: var(--sf-inset); }
-.tp-erow--own .tp-ec--name { color: var(--sky); }
+.tp-erow--own .tp-ec--name { color: var(--brk-line-fav); }
 
 .tp-ec--pref { width: var(--col-ent-pref); flex-shrink: 0; color: var(--tx-2); }
 .tp-ec--name { flex-grow: 1; flex-basis: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -725,9 +725,9 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .brk-leaf--left { -unity-text-align: middle-right; }
 .brk-leaf--right { -unity-text-align: middle-left; }
 .brk-leaf--out { color: var(--tx-3); }
-.brk-leaf--fav { color: var(--sky); }
+.brk-leaf--fav { color: var(--brk-line-fav); }
 /* 校別詳細へ遷移できる（issue #189）。新規装飾は増やさず、hover だけ既存アクセントで示す。 */
-.brk-leaf:hover { color: var(--sky); }
+.brk-leaf:hover { color: var(--brk-line-fav); }
 /* 校名と線の間のランクのチップ（issue #2302）。位置は NewspaperBracketElement が決める＝Label の既定の余白を消して、
    左右の山で校名との隙間をそろえ、線の高さの真ん中に置く。 */
 .brk-leaf__rank { margin: 0; padding: 0; }
@@ -736,7 +736,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .brk-scorebox { position: absolute; flex-direction: row; align-items: center; }
 .brk-score { margin: 0; padding: 0; font-size: var(--fs-label); color: var(--tx-1); }
 .brk-score--out { color: var(--tx-3); }
-.brk-score--fav { color: var(--sky); }
+.brk-score--fav { color: var(--brk-line-fav); }
 /* コールドゲームの印（設計書05 §1.3, Q18）。 */
 .brk-mercy { margin: 0 0 0 2px; padding: 0; font-size: var(--fs-cap); color: var(--tx-2); }
 
@@ -749,7 +749,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     font-size: var(--fs-label); color: var(--tx-1); margin: 0; padding: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.brk-champ__name--fav { color: var(--sky); }
+.brk-champ__name--fav { color: var(--brk-line-fav); }
 
 /* ================================================================ */
 /* ホーム ダッシュボード v2（mock-ui-v2-dashboard.html） */
