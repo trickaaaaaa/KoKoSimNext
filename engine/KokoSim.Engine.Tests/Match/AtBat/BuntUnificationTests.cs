@@ -195,7 +195,7 @@ public sealed class BuntUnificationTests
                 found = true;
             }
         }
-        Assert.True(found, "一塁封殺（ForceOutAtSecond）のケースが見つからなかった");
+        Assert.True(found, "二塁封殺（ForceOutAtSecond）のケースが見つからなかった");
     }
 
     /// <summary>1・2塁の真のフォースで二塁走者が三塁封殺されるケース（ForceOutAtThird）が
@@ -222,7 +222,7 @@ public sealed class BuntUnificationTests
                 found = true;
             }
         }
-        Assert.True(found, "二塁封殺（ForceOutAtThird）のケースが見つからなかった");
+        Assert.True(found, "三塁封殺（ForceOutAtThird）のケースが見つからなかった");
     }
 
     /// <summary>満塁の真のフォースで三塁走者が本塁封殺されるケース（ForceOutAtHome）が
@@ -249,7 +249,7 @@ public sealed class BuntUnificationTests
                 found = true;
             }
         }
-        Assert.True(found, "三塁封殺（ForceOutAtHome）のケースが見つからなかった");
+        Assert.True(found, "本塁封殺（ForceOutAtHome）のケースが見つからなかった");
     }
 
     /// <summary>小フライからのライナー併殺（PopOutDoubledOff, design-09）がAtBatSession経由でも再現すること。</summary>

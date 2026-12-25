@@ -267,7 +267,6 @@ public sealed class FieldViewCutTests
         }
     }
 
-    /// <summary>柵越え（球は 4.2 秒で死ぬ）＋打者がダイヤモンドを一周する（14.5 秒）プレー。</summary>
     // ---- 返球が先に着いて走者を待つ（issue #1938） ----
 
     /// <summary>球が先に着いて走者を待つ塁は、走者がアウトになったあと、再生の終わりまで枠から外れない。</summary>
@@ -327,6 +326,7 @@ public sealed class FieldViewCutTests
         }
     }
 
+    /// <summary>柵越え（球は 4.2 秒で死ぬ）＋打者がダイヤモンドを一周する（14.5 秒）プレー。</summary>
     private static PlaybackPlay HomeRunLikePlay()
     {
         var first = FieldDiagramGeometry.First;

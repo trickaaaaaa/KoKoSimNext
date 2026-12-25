@@ -1467,7 +1467,7 @@ public sealed class TimelineTests
                     b => b.Kind == BallSegmentKind.Throw && Near(b.From, third) && Near(b.To, first));
                 // 封殺だけで一塁へ転送しない残差（issue #797 と同じ A-3。ForceOnly）は一塁への送球自体が
                 // 絵に無い＝この打席はこのテストの対象外（Carry→Throw連鎖そのものの検査は次の候補で続ける）。
-                // 投げないときも二塁はアウトになっていること（自分で踏んだ封殺）だけは確かめる。
+                // 投げないときも三塁はアウトになっていること（自分で踏んだ封殺）だけは確かめる。
                 if (throwSeg is null)
                 {
                     Assert.Contains(tl.Judgements, j => j.Kind == JudgementKind.Out && System.Math.Abs(j.T - carry.T1) < 1e-6);
@@ -1584,7 +1584,7 @@ public sealed class TimelineTests
     public void BackHomeThrows_DeepBall_DrawsRelayChainToHome_WithOutCaption()
     {
         var field = new FieldGeometry();
-        var play = OutfieldHit(90); // 深い当たり（issue #1862案B の分岐約82mより遠い）＝中継が入る
+        var play = OutfieldHit(90); // 深い当たり（issue #1862案B の分岐（約71m、既定の肩）より遠い）＝中継が入る
         var baseTl = TimelineBuilder.BuildBattedBall(
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
         Assert.DoesNotContain(baseTl.Ball, b => b.Kind == BallSegmentKind.Throw); // 外野安打は元々送球なし
@@ -1656,7 +1656,7 @@ public sealed class TimelineTests
     public void BackHomeThrows_DirectReturn_CutoffFielderStillStandsOnTheLine_ButDoesNotTouchTheBall()
     {
         var field = new FieldGeometry();
-        // 70m: issue #1862案B の分岐（約82m、既定肩）より近い＝直接返球になる距離。かつ外野ゾーン
+        // 70m: issue #1862案B の分岐（約71m、既定の肩）より近い＝直接返球になる距離。かつ外野ゾーン
         // （FieldGeometry.OutfieldBoundaryM=46m 超）なので陣形が二塁手を中継役に割り当てる。
         var play = FieldingPlayFixtures.OutfieldHit(FieldPosition.CenterField, landingX: 0, landingZ: 70.0, fieldedAtSeconds: 3.2);
         var baseTl = TimelineBuilder.BuildBattedBall(
@@ -1942,7 +1942,7 @@ public sealed class TimelineTests
     [Fact]
     public void StealTimeline_ThrowSpeedReflectsArmNotCatcherFielding()
     {
-        // 走力80 vs 守備90/30 の濃淡を額面どおり見る（効き＝恒等）。既定の効き 0.55 では差が矛盾ガードの中に埋もれる。
+        // 走力80 vs 守備90/30 の濃淡を額面どおり見る（効き＝恒等）。既定の効きでは差が矛盾ガードの中に埋もれる。
         var c = new BaserunningCoefficients { AbilityEffect = AbilityEffectCoefficients.Identity };
         var field = new FieldGeometry();
         var runner = new Player { Speed = 80, Steal = 75 };
@@ -3162,7 +3162,7 @@ public sealed class TimelineTests
     public void BackHomeThrows_CutoffWaypoint_MatchesCutoffFielderPosition()
     {
         var field = new FieldGeometry();
-        var play = OutfieldHit(90); // 深い当たり（issue #1862案B の分岐約82mより遠い）＝中継が入る
+        var play = OutfieldHit(90); // 深い当たり（issue #1862案B の分岐（約71m、既定の肩）より遠い）＝中継が入る
         var baseTl = TimelineBuilder.BuildBattedBall(
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
 

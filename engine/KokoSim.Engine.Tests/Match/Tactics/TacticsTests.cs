@@ -20,7 +20,7 @@ namespace KokoSim.Engine.Tests.Match.Tactics;
 public sealed class TacticsTests
 {
     private static readonly TacticsCoefficients C = new();
-    // 盗塁の始動・三盗の単体テストは表示能力を額面どおり効かせる（効き＝恒等）。既定の効き 0.55 では
+    // 盗塁の始動・三盗の単体テストは表示能力を額面どおり効かせる（効き＝恒等）。既定の効きでは
     // 走力95 vs 肩20 が中庸に寄り「際どい/余裕」のしきい値前提が崩れる。
     private static readonly BaserunningCoefficients Br = new() { AbilityEffect = AbilityEffectCoefficients.Identity };
 
@@ -687,7 +687,7 @@ public sealed class TacticsTests
         Assert.Equal(1.0 + 64.0 * C.CaptainPresencePerPower * C.CaptainBenchFactor,
             bench.CaptainPresenceMultiplier(C), 9);
 
-        // 主将が引いた瞬間に恒等へ戻る（在場→ベンチの切り替わりをIsOnFieldで判定）。
+        // 主将がいないチームは恒等（1.0）。
         Assert.Equal(1.0, new TeamState(TeamOf("C")).CaptainPresenceMultiplier(C));
     }
 

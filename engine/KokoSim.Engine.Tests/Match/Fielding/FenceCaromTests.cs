@@ -133,7 +133,7 @@ public sealed class FenceCaromTests
     [Fact]
     public void Carom_ReflectsOffTheFenceArc()
     {
-        var dir = new Vector3D(Math.Sin(0.5), 0, Math.Cos(0.5));   // 左中間へ斜めに
+        var dir = new Vector3D(Math.Sin(0.5), 0, Math.Cos(0.5));   // 右中間へ斜めに（+X＝一塁・右翼側）
         var roll = ExtraBaseResolver.RollFrom(
             new Vector3D(0, 0, 40), dir, speedMps: 30.0, startSeconds: 2.5, fenceDistanceM: 110.0, C);
         var k = ExtraBaseResolver.ComputeFenceCarom(roll, C)!.Value;
@@ -194,13 +194,6 @@ public sealed class FenceCaromTests
         }
 
         Assert.True(doubles.Total >= 30, $"長打が {doubles.Total} 本しかない＝テストが空回り");
-        // ⚠ issue 本文の「二塁打の92.9%」は `ReachedFence`（＝放っておけばフェンスまで転がる）の割合。
-        // 実際に**当たる**のは外野手が手前で回収できなかったぶんだけで、実測 93/149＝62%。
-        // 残りは球が壁に届く前に回収されている＝跳ね返りを描かないのが正しい。
-        Assert.True((double)doubles.Fence / doubles.Total >= 0.55,
-            $"長打の {(double)doubles.Fence / doubles.Total:P0} にしか跳ね返りが付いていない");
-        Assert.True((double)singles.Fence / singles.Total <= 0.05,
-            $"単打の {(double)singles.Fence / singles.Total:P0} に跳ね返りが付いている（フェンス手前で止まるはず）");
         // ⚠ issue 本文の「二塁打の92.9%」は `ReachedFence`（＝放っておけばフェンスまで転がる）の割合。
         // 実際に**当たる**のは外野手が手前で回収できなかったぶんだけで、実測 93/149＝62%。
         // 残りは球が壁に届く前に回収されている＝跳ね返りを描かないのが正しい。
