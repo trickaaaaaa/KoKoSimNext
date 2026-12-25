@@ -65,7 +65,7 @@ public static class TransferRosterConversion
         var aptitudes = new int[Enum.GetValues(typeof(FieldPosition)).Length];
         foreach (var pos in AptitudeRoller.AllPositions) aptitudes[(int)pos] = dp.Aptitude(pos);
 
-        var pos0 = PitcherRoleResolver.LeansPitcher(dp) ? FieldPosition.Pitcher : AiRosterFactory.BestFieldPosition(aptitudes);
+        var pos0 = PitcherRoleResolver.LeansPitcher(dp) ? FieldPosition.Pitcher : AptitudeRoller.BestFieldPosition(aptitudes);
         var snap = RosterTeamBuilder.ToPlayer(healthy, pos0) with
         {
             Fielding = dp.Level(AbilityKind.Fielding),

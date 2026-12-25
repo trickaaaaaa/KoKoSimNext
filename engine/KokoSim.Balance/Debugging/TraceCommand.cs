@@ -42,9 +42,10 @@ public static class TraceCommand
     {
         var eq = value.IndexOf('=');
         if (eq <= 0 || !double.TryParse(value.AsSpan(eq + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
-            throw new System.ArgumentException($"--ability は id=値 の形で指定してください: {value}");
+            throw new UsageException($"--ability は id=値 の形で指定してください: {value}");
         var id = value[..eq].Trim();
-        KokoSim.Engine.Players.AbilityCatalog.Get(id);
+        try { KokoSim.Engine.Players.AbilityCatalog.Get(id); }
+        catch (System.ArgumentException e) { throw new UsageException(e.Message); }
         return (id, v);
     }
 
@@ -147,7 +148,7 @@ public static class TraceCommand
             var catalog = KokoSim.Config.DebugScenarioLoader.LoadFromRepoOrEmpty();
             if (!catalog.TryGet(o.ScenarioId, out var def))
             {
-                throw new System.ArgumentException(
+                throw new UsageException(
                     $"未知のシナリオid: {o.ScenarioId}（{KokoSim.Config.DebugScenarioLoader.DefaultRelativePath} に {catalog.Count} 件）");
             }
             scenarioDef = def;
@@ -155,7 +156,7 @@ public static class TraceCommand
         }
 
         if (o.Abilities.Count > 0 && o.ScenarioId is not null)
-            throw new System.ArgumentException("--ability と --scenario は同時に指定できません（シナリオは自前のチームを持つ）。");
+            throw new UsageException("--ability と --scenario は同時に指定できません（シナリオは自前のチームを持つ）。");
         (Team Away, Team Home)? uniform = o.Abilities.Count > 0 ? UniformTeams(o.Abilities) : null;
 
         // 強制発動（設計書17 §6.1）。--force が優先し、無ければシナリオ側の force 指定を使う。
@@ -164,7 +165,7 @@ public static class TraceCommand
         {
             if (!ForcedOutcomes.TryParse(o.Force, out forced))
             {
-                throw new System.ArgumentException(
+                throw new UsageException(
                     $"未知の --force 値: {o.Force}（{string.Join("|", System.Enum.GetNames(typeof(ForcedOutcome)))}）");
             }
         }
@@ -218,7 +219,7 @@ public static class TraceCommand
                 "pa" => JsonlTraceSink.Kinds.Pa,
                 "end" => JsonlTraceSink.Kinds.End,
                 "all" => JsonlTraceSink.Kinds.All,
-                _ => throw new System.ArgumentException($"未知の --only 値: {part}（game|pitch|pa|end|all）"),
+                _ => throw new UsageException($"未知の --only 値: {part}（game|pitch|pa|end|all）"),
             };
         }
         return kinds;

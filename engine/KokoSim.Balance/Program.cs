@@ -20,14 +20,50 @@ internal static class CommandLine
 
         try
         {
+            CheckInputFilesExist(args);
             return Dispatch(args);
         }
-        catch (Exception e) when (e is FormatException or OverflowException or ArgumentException)
+        catch (UsageException e)
         {
-            // 引数の打ち間違い（数値でない・範囲外・値の欠け・未知の --only）はスタックトレースでなく1行で返す（issue #1232）
+            // 引数の打ち間違い（数値でない・値の欠け・未知の --only・無い入力ファイル）はスタックトレースでなく1行で返す（issue #1232）。
+            // 測定の実行中に出た例外（engine の不具合）は UsageException ではないので、そのままスタックトレースになる（issue #3017）。
             return Fail($"引数エラー: {e.Message}");
         }
     }
+
+    /// <summary>入力として読むファイルを渡すオプション。測り始める前に在るかを確かめる（無いと測定の途中でスタックトレースになる）。</summary>
+    private static readonly string[] InputFileOptions = { "--coefficients", "--targets", "--school-names", "--events", "--save", "--a", "--b", "--in" };
+
+    private static void CheckInputFilesExist(string[] args)
+    {
+        for (var i = 1; i + 1 < args.Length; i++)
+        {
+            if (Array.IndexOf(InputFileOptions, args[i]) < 0) continue;
+            if (!File.Exists(args[i + 1])) throw new UsageException($"ファイルが無い: {args[i + 1]}（{args[i]}）");
+            i++;
+        }
+    }
+
+    private static int ParseInt(string name, string v) =>
+        int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var r) ? r : throw new UsageException($"{name} には整数が必要です: {v}");
+
+    private static ulong ParseULong(string name, string v) =>
+        ulong.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var r) ? r : throw new UsageException($"{name} には0以上の整数が必要です: {v}");
+
+    private static double ParseDouble(string name, string v) =>
+        double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var r) ? r : throw new UsageException($"{name} には数値が必要です: {v}");
+
+    private static T ParseEnum<T>(string[] args, ref int i) where T : struct, Enum
+    {
+        var name = args[i];
+        var v = RequireValue(args, ref i);
+        return Enum.TryParse<T>(v, ignoreCase: true, out var r) && Enum.IsDefined(r)
+            ? r : throw new UsageException($"{name} の値が不明: {v}（{string.Join("|", Enum.GetNames<T>())}）");
+    }
+
+    private static int RequireInt(string[] args, ref int i) { var n = args[i]; return ParseInt(n, RequireValue(args, ref i)); }
+    private static ulong RequireULong(string[] args, ref int i) { var n = args[i]; return ParseULong(n, RequireValue(args, ref i)); }
+    private static double RequireDouble(string[] args, ref int i) { var n = args[i]; return ParseDouble(n, RequireValue(args, ref i)); }
 
     private static int Dispatch(string[] args)
     {
@@ -85,8 +121,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": o = o with { Games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--seed": o = o with { Seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--games": o = o with { Games = RequireInt(args, ref i) }; break;
+                case "--seed": o = o with { Seed = RequireULong(args, ref i) }; break;
                 case "--out": o = o with { OutPath = RequireValue(args, ref i) }; break;
                 case "--coefficients": o = o with { CoefficientsPath = RequireValue(args, ref i) }; break;
                 case "--stadium": o = o with { Field = ResolveStadium(RequireValue(args, ref i)) }; break;
@@ -140,7 +176,7 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
@@ -175,19 +211,19 @@ internal static class CommandLine
                     o = o with
                     {
                         Seeds = RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                            .Select(x => ulong.Parse(x, CultureInfo.InvariantCulture)).ToArray(),
+                            .Select(x => ParseULong("--seeds", x)).ToArray(),
                     };
                     break;
-                case "--at-bats": o = o with { AtBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--games": o = o with { Games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--budget-sec": o = o with { BudgetSec = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--at-bats": o = o with { AtBats = RequireInt(args, ref i) }; break;
+                case "--games": o = o with { Games = RequireInt(args, ref i) }; break;
+                case "--budget-sec": o = o with { BudgetSec = RequireDouble(args, ref i) }; break;
                 case "--trials": o = o with { TrialsPath = RequireValue(args, ref i) }; break;
                 case "--resume": o = o with { Resume = true }; break;
                 case "--report": o = o with { ReportPath = RequireValue(args, ref i) }; break;
                 case "--apply": o = o with { Apply = true }; break;
                 case "--recenter": o = o with { Recenter = true }; break;
-                case "--max-sweeps": o = o with { MaxSweeps = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--max-evals": o = o with { MaxEvals = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--max-sweeps": o = o with { MaxSweeps = RequireInt(args, ref i) }; break;
+                case "--max-evals": o = o with { MaxEvals = RequireInt(args, ref i) }; break;
                 case "--only":
                     o = o with
                     {
@@ -195,8 +231,8 @@ internal static class CommandLine
                             RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)),
                     };
                     break;
-                case "--verify-at-bats": o = o with { VerifyAtBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--verify-games": o = o with { VerifyGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--verify-at-bats": o = o with { VerifyAtBats = RequireInt(args, ref i) }; break;
+                case "--verify-games": o = o with { VerifyGames = RequireInt(args, ref i) }; break;
                 case "--no-verify": o = o with { VerifyAtBats = 0, VerifyGames = 0 }; break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
@@ -223,14 +259,14 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 // ティア圧縮の掃引（issue #578 Step 1）。指定しなければ C#既定＝実ゲームと同じ値で走る。
-                case "--compress-slope": slope = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--compress-pivot": pivot = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--compress-knee": knee = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--compress-slope": slope = RequireDouble(args, ref i); break;
+                case "--compress-pivot": pivot = RequireDouble(args, ref i); break;
+                case "--compress-knee": knee = RequireDouble(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
         }
@@ -266,8 +302,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--atbats": atBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--atbats": atBats = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
@@ -290,9 +326,9 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--schools": schools = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--schools": schools = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
@@ -313,8 +349,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--atbats": atBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--atbats": atBats = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
@@ -341,8 +377,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 case "--tactics": tactics = true; break;
@@ -377,8 +413,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); gamesGiven = true; break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); gamesGiven = true; break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 case "--targets": targetsPath = RequireValue(args, ref i); break;
@@ -392,15 +428,14 @@ internal static class CommandLine
                 // 能力×指標の表（設計書25 段階2）: 段を5つに増やし、設計書24 の指標を全部出す（約2.5倍の時間）。
                 case "--metrics": metrics = true; break;
                 // 段の数（--metrics のとき・既定5）。2＝両端だけ＝Heavy の能力感度（AbilitySensitivityTests）と同じ測り方。
-                case "--steps": steps = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--steps": steps = RequireInt(args, ref i); break;
                 // 調整中は見たい項目だけ回す（全24項目×2水準は重い）。例: --only speed,steal,steal_fast,catcher_arm
                 case "--only": only = new System.Collections.Generic.HashSet<string>(
                     RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
         }
-        targetsPath ??= System.IO.File.Exists("data/balance-targets.yaml") ? "data/balance-targets.yaml" : null;
-        var targets = targetsPath is null ? null : BalanceTargetsLoader.LoadAbilitySensitivityFromFile(targetsPath);
+        var targets = ResolveAbilityTargets(targetsPath);
 
         var report = "";
         if (margins)
@@ -424,6 +459,7 @@ internal static class CommandLine
         }
         if (extremes)
         {
+            if (targets is null) return Fail("--extremes には balance-targets.yaml（--targets）が要ります。");
             report += AbilityExtremes.Report(AbilityExtremes.Run(games, seed, coefficientsPath, only), targets);
         }
         if (reportPath is not null)
@@ -453,23 +489,22 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--spread-games": spreadGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--spread-games": spreadGames = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 case "--targets": targetsPath = RequireValue(args, ref i); break;
                 case "--only": only = new System.Collections.Generic.HashSet<string>(
                     RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
-                case "--delta": o = o with { Delta = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--official-games": o = o with { OfficialGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--practice-games": o = o with { PracticeGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--ace-share": o = o with { AceShare = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--delta": o = o with { Delta = RequireDouble(args, ref i) }; break;
+                case "--official-games": o = o with { OfficialGames = RequireInt(args, ref i) }; break;
+                case "--practice-games": o = o with { PracticeGames = RequireInt(args, ref i) }; break;
+                case "--ace-share": o = o with { AceShare = RequireDouble(args, ref i) }; break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
         }
-        targetsPath ??= System.IO.File.Exists("data/balance-targets.yaml") ? "data/balance-targets.yaml" : null;
-        var targets = targetsPath is null ? null : BalanceTargetsLoader.LoadAbilitySensitivityFromFile(targetsPath);
+        var targets = ResolveAbilityTargets(targetsPath);
 
         var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics: true, splitKeys: AbilitySweep.SplitMetricKeys(targets));
         var spreads = AnalyticsProfile.MetricSpreads(spreadGames, seed);
@@ -496,8 +531,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--schools": schools = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--schools": schools = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
@@ -525,18 +560,18 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--years": o = o with { Years = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--schools": o = o with { Schools = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--games-per-school": o = o with { GamesPerSchool = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--diagnose-games": o = o with { DiagnoseGames = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--judge-schools": o = o with { JudgeSchools = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--seed": o = o with { Seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--years": o = o with { Years = RequireInt(args, ref i) }; break;
+                case "--schools": o = o with { Schools = RequireInt(args, ref i) }; break;
+                case "--games-per-school": o = o with { GamesPerSchool = RequireInt(args, ref i) }; break;
+                case "--diagnose-games": o = o with { DiagnoseGames = RequireInt(args, ref i) }; break;
+                case "--judge-schools": o = o with { JudgeSchools = RequireInt(args, ref i) }; break;
+                case "--seed": o = o with { Seed = RequireULong(args, ref i) }; break;
                 case "--coefficients": o = o with { CoefficientsPath = RequireValue(args, ref i) }; break;
                 case "--mix":
                 {
                     var parts = RequireValue(args, ref i).Split(':');
                     if (parts.Length != 2) return Fail("--mix は 球速分:変化球分（例 20:10）");
-                    o = o with { Mixes = o.Mixes.Append((int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture))).ToArray() };
+                    o = o with { Mixes = o.Mixes.Append((ParseInt("--mix", parts[0]), ParseInt("--mix", parts[1]))).ToArray() };
                     break;
                 }
                 case "--plan":
@@ -544,10 +579,17 @@ internal static class CommandLine
                     // 名前:Menu=分,Menu=分,...（週300分のとき。Defense＝ふだんの守備練習）
                     var v = RequireValue(args, ref i);
                     var colon = v.IndexOf(':');
-                    if (colon <= 0) return Fail("--plan は 名前:Menu=分,...（例 B:Batting=70,Pitching=50,Defense=40）");
-                    var items = v[(colon + 1)..].Split(',').Select(x => x.Split('='))
-                        .Select(x => (x[0].Trim(), int.Parse(x[1], CultureInfo.InvariantCulture))).ToArray();
-                    o = o with { Plans = o.Plans.Append((v[..colon], (IReadOnlyList<(string, int)>)items)).ToArray() };
+                    const string planUsage = "--plan は 名前:Menu=分,...（例 B:Batting=70,Pitching=50,Defense=40）";
+                    if (colon <= 0) return Fail(planUsage);
+                    var items = new List<(string, int)>();
+                    foreach (var part in v[(colon + 1)..].Split(','))
+                    {
+                        var kv = part.Split('=');
+                        if (kv.Length != 2 || kv[0].Trim().Length == 0 || !int.TryParse(kv[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes))
+                            throw new UsageException($"{planUsage}。「{part}」は Menu=分 の形ではない");
+                        items.Add((kv[0].Trim(), minutes));
+                    }
+                    o = o with { Plans = o.Plans.Append((v[..colon], (IReadOnlyList<(string, int)>)items.ToArray())).ToArray() };
                     break;
                 }
                 case "--targets": targetsPath = RequireValue(args, ref i); break;
@@ -586,8 +628,8 @@ internal static class CommandLine
             switch (args[i])
             {
                 case "--years": years = RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Select(v => int.Parse(v, CultureInfo.InvariantCulture)).ToArray(); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                    .Select(v => ParseInt("--years", v)).ToArray(); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
@@ -613,12 +655,12 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--years": o = o with { Years = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--careers": o = o with { Careers = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--seed": o = o with { Seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--years": o = o with { Years = RequireInt(args, ref i) }; break;
+                case "--careers": o = o with { Careers = RequireInt(args, ref i) }; break;
+                case "--seed": o = o with { Seed = RequireULong(args, ref i) }; break;
                 case "--prefs": o = o with { Prefectures = RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) }; break;
-                case "--start": o = o with { Start = Enum.Parse<KokoSim.Engine.Season.StartStrength>(RequireValue(args, ref i), ignoreCase: true) }; break;
-                case "--spring-fame-factor": o = o with { SpringFameFactor = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--start": o = o with { Start = ParseEnum<KokoSim.Engine.Season.StartStrength>(args, ref i) }; break;
+                case "--spring-fame-factor": o = o with { SpringFameFactor = RequireDouble(args, ref i) }; break;
                 case "--data": o = o with { DataDir = RequireValue(args, ref i) }; break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
@@ -652,10 +694,10 @@ internal static class CommandLine
             switch (args[i])
             {
                 case "--years":
-                    years = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    years = RequireInt(args, ref i);
                     break;
                 case "--seed":
-                    seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    seed = RequireULong(args, ref i);
                     break;
                 case "--report":
                     reportPath = RequireValue(args, ref i);
@@ -670,7 +712,7 @@ internal static class CommandLine
                     autumnDataDir = RequireValue(args, ref i);
                     break;
                 case "--start-year":
-                    startYear = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    startYear = RequireInt(args, ref i);
                     break;
                 default:
                     return Fail($"未知のオプション: {args[i]}");
@@ -700,10 +742,10 @@ internal static class CommandLine
             switch (args[i])
             {
                 case "--years":
-                    years = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    years = RequireInt(args, ref i);
                     break;
                 case "--seed":
-                    seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    seed = RequireULong(args, ref i);
                     break;
                 case "--report":
                     reportPath = RequireValue(args, ref i);
@@ -718,7 +760,7 @@ internal static class CommandLine
                     autumnDataDir = RequireValue(args, ref i);
                     break;
                 case "--start-year":
-                    startYear = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    startYear = RequireInt(args, ref i);
                     break;
                 default:
                     return Fail($"未知のオプション: {args[i]}");
@@ -746,10 +788,10 @@ internal static class CommandLine
             switch (args[i])
             {
                 case "--years":
-                    years = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    years = RequireInt(args, ref i);
                     break;
                 case "--seed":
-                    seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    seed = RequireULong(args, ref i);
                     break;
                 case "--report":
                     reportPath = RequireValue(args, ref i);
@@ -787,10 +829,10 @@ internal static class CommandLine
             switch (args[i])
             {
                 case "--games":
-                    games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    games = RequireInt(args, ref i);
                     break;
                 case "--seed":
-                    seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    seed = RequireULong(args, ref i);
                     break;
                 case "--report":
                     reportPath = RequireValue(args, ref i);
@@ -835,12 +877,12 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 case "--cache": cachePath = RequireValue(args, ref i); break;
-                case "--budget-sec": budgetSec = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--budget-sec": budgetSec = RequireDouble(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
         }
@@ -873,13 +915,13 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
-                case "--leadership": leadership = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--mental": mental = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--batting-gap": battingGap = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--leadership": leadership = RequireInt(args, ref i); break;
+                case "--mental": mental = RequireInt(args, ref i); break;
+                case "--batting-gap": battingGap = RequireInt(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
         }
@@ -901,8 +943,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
@@ -925,8 +967,8 @@ internal static class CommandLine
             switch (args[i])
             {
                 case "--stadium": stadiumId = RequireValue(args, ref i); break;
-                case "--at-bats": atBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--at-bats": atBats = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
@@ -949,11 +991,11 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--cohorts": cohorts = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--cohorts": cohorts = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
-                case "--talent-center": talentCenter = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--talent-center": talentCenter = RequireDouble(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
         }
@@ -979,8 +1021,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--skills-only": skillsOnly = true; break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
@@ -1000,8 +1042,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": o = o with { Games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
-                case "--seed": o = o with { Seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture) }; break;
+                case "--games": o = o with { Games = RequireInt(args, ref i) }; break;
+                case "--seed": o = o with { Seed = RequireULong(args, ref i) }; break;
                 case "--save": o = o with { SavePath = RequireValue(args, ref i) }; break;
                 case "--only": o = o with { Only = new System.Collections.Generic.HashSet<string>(RequireValue(args, ref i).Split(',')) }; break;
                 case "--coefficients": o = o with { CoefficientsPath = RequireValue(args, ref i) }; break;
@@ -1041,8 +1083,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
         }
@@ -1060,8 +1102,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
@@ -1079,8 +1121,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 default: return Fail($"未知のオプション: {args[i]}");
             }
@@ -1099,8 +1141,8 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--coefficients": yaml = RequireValue(args, ref i); break;
                 case "--set": sets.AddRange(RequireValue(args, ref i).Split('|')); break;
                 default: return Fail($"未知のオプション: {args[i]}");
@@ -1127,10 +1169,10 @@ internal static class CommandLine
             {
                 case "--at-bats":
                 case "--games":
-                    atBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    atBats = RequireInt(args, ref i);
                     break;
                 case "--seed":
-                    seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    seed = RequireULong(args, ref i);
                     break;
                 case "--coefficients":
                     coefficientsPath = RequireValue(args, ref i);
@@ -1174,10 +1216,10 @@ internal static class CommandLine
             {
                 case "--at-bats":
                 case "--games":
-                    atBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    atBats = RequireInt(args, ref i);
                     break;
                 case "--seed":
-                    seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    seed = RequireULong(args, ref i);
                     break;
                 case "--coefficients":
                     coefficientsPath = RequireValue(args, ref i);
@@ -1216,21 +1258,21 @@ internal static class CommandLine
         {
             switch (args[i])
             {
-                case "--games": games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--seed": seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
                 case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
                 case "--report": reportPath = RequireValue(args, ref i); break;
                 case "--no-runner-alignment": noRunnerAlignment = true; break;
                 // 寄せ量の一時的な上書き（issue #2249 続き）。data/ と C# 既定は変えない。
-                case "--dp-lateral": dpLat = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--dp-forward": dpFwd = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--pickoff-lateral": pkLat = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--ss-max-lateral": ssMax = double.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--dp-lateral": dpLat = RequireDouble(args, ref i); break;
+                case "--dp-forward": dpFwd = RequireDouble(args, ref i); break;
+                case "--pickoff-lateral": pkLat = RequireDouble(args, ref i); break;
+                case "--ss-max-lateral": ssMax = RequireDouble(args, ref i); break;
                 case "--summary": summaryLabel = RequireValue(args, ref i); break;
                 case "--check-through":
                 {
                     // 「抜けた」の定義（処理野手が外野手）と ThroughInfield の食い違いを打席の経路で数えて終わる。
-                    var n = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    var n = RequireInt(args, ref i);
                     var (g, both, flagOnly, roleOnly) = AtBatSimulation.CheckThroughDefinition(n, seed);
                     Console.WriteLine($"ゴロ系 {g}: 両方 {both}・ThroughInfield だけ {flagOnly}・処理野手が外野だけ {roleOnly}");
                     return 0;
@@ -1241,7 +1283,7 @@ internal static class CommandLine
                         "none" => KokoSim.Balance.GrounderGapGames.BrainKind.None,
                         "standard" => KokoSim.Balance.GrounderGapGames.BrainKind.Standard,
                         "ai" => KokoSim.Balance.GrounderGapGames.BrainKind.Ai,
-                        var v => throw new ArgumentException($"--brain は none|standard|ai: {v}"),
+                        var v => throw new UsageException($"--brain は none|standard|ai: {v}"),
                     };
                     break;
                 default: return Fail($"未知のオプション: {args[i]}");
@@ -1278,10 +1320,10 @@ internal static class CommandLine
             {
                 case "--at-bats":
                 case "--games":
-                    atBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    atBats = RequireInt(args, ref i);
                     break;
                 case "--seed":
-                    seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    seed = RequireULong(args, ref i);
                     break;
                 case "--coefficients":
                     coefficientsPath = RequireValue(args, ref i);
@@ -1318,10 +1360,10 @@ internal static class CommandLine
             {
                 case "--at-bats":
                 case "--games":
-                    atBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    atBats = RequireInt(args, ref i);
                     break;
                 case "--seed":
-                    seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    seed = RequireULong(args, ref i);
                     break;
                 case "--coefficients":
                     coefficientsPath = RequireValue(args, ref i);
@@ -1355,10 +1397,10 @@ internal static class CommandLine
             switch (args[i])
             {
                 case "--games":
-                    games = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    games = RequireInt(args, ref i);
                     break;
                 case "--seed":
-                    seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    seed = RequireULong(args, ref i);
                     break;
                 case "--coefficients":
                     coefficientsPath = RequireValue(args, ref i);
@@ -1411,7 +1453,7 @@ internal static class CommandLine
                     histogram = true;
                     break;
                 case "--pa-per-game":
-                    paPerGame = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    paPerGame = RequireInt(args, ref i);
                     break;
                 case "--apex":
                     // issue #451: 打球の頂点/滞空/4分類の分布診断（フライがフライっぽく見えないの before/after）。
@@ -1423,10 +1465,10 @@ internal static class CommandLine
                     break;
                 case "--at-bats":
                 case "--games":
-                    atBats = int.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    atBats = RequireInt(args, ref i);
                     break;
                 case "--seed":
-                    seed = ulong.Parse(RequireValue(args, ref i), CultureInfo.InvariantCulture);
+                    seed = RequireULong(args, ref i);
                     break;
                 case "--report":
                     reportPath = RequireValue(args, ref i);
@@ -1497,8 +1539,24 @@ internal static class CommandLine
         if (stadiumId is null) return null;
         var catalog = StadiumCatalogLoader.LoadCatalog(FindDataFile("stadiums.yaml"));
         if (!catalog.TryGetValue(stadiumId, out var stadium))
-            throw new ArgumentException($"未知の球場id: {stadiumId}（data/stadiums.yaml）");
+            throw new UsageException($"未知の球場id: {stadiumId}（data/stadiums.yaml）");
         return stadium.ToFieldGeometry();
+    }
+
+    /// <summary>
+    /// 能力感度の期待（balance-targets.yaml）を読む。--targets があればそのファイル（無ければエラー）、
+    /// 無ければ <see cref="FindDataFile"/> と同じく上のフォルダへ辿って探す（作業フォルダがリポジトリの直下でなくても見つかる・issue #3017）。
+    /// どこにも無ければ null（期待なしで回り、レポートに「照合なし」と書く）。
+    /// </summary>
+    private static AbilitySensitivityTargets? ResolveAbilityTargets(string? targetsPath)
+    {
+        if (targetsPath is not null)
+        {
+            if (!File.Exists(targetsPath)) throw new UsageException($"ファイルが無い: {targetsPath}（--targets）");
+            return BalanceTargetsLoader.LoadAbilitySensitivityFromFile(targetsPath);
+        }
+        try { return BalanceTargetsLoader.LoadAbilitySensitivityFromFile(FindDataFile("balance-targets.yaml")); }
+        catch (FileNotFoundException) { return null; }
     }
 
     private static string FindDataFile(string fileName)
@@ -1517,7 +1575,7 @@ internal static class CommandLine
     {
         if (i + 1 >= args.Length)
         {
-            throw new ArgumentException($"{args[i]} には値が必要です。");
+            throw new UsageException($"{args[i]} には値が必要です。");
         }
         return args[++i];
     }

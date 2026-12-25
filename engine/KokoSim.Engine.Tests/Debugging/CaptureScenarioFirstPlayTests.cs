@@ -1,0 +1,106 @@
+using System;
+using System.Linq;
+using KokoSim.Config;
+using KokoSim.Engine.Debugging;
+using KokoSim.Engine.Match.AtBat;
+using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Match.Game;
+
+using KokoSim.Engine.Match.Timeline;
+using KokoSim.Engine.Match.Timeline.Playback;
+using Xunit;
+
+namespace KokoSim.Engine.Tests.Debugging;
+
+/// <summary>
+/// 撮影用の場面（data/debug/scenarios.yaml）が、<b>最初の1打席で狙いの結果を出す</b>こと（issue #2994）。
+/// 係数や選手の生成が変わって結果がずれたら赤くなる→シードを選び直す。
+/// 見張る場面: home-tag-out-lab・if-grounder-1b-cover-lab・p-fly-lab・p-fly-lab-fast・dropped-third-strike-ai-lab。
+/// </summary>
+public sealed class CaptureScenarioFirstPlayTests
+{
+    private static ScenarioDefinition Def(string id)
+    {
+        Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet(id, out var def), id + " が無い");
+        return def;
+    }
+
+    private static (MatchProgression Prog, PlayTimeline? Tl) FirstPlay(ScenarioDefinition def, ulong teamBase)
+    {
+        var built = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true, CapturePitches = true }, teamBase);
+        var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
+        Assert.True(prog.Advance(), "最初の打席が確定しない");
+        return (prog, prog.PlayLog[^1].Timeline);
+    }
+
+    private static double PitcherSpeed(PlayTimeline tl)
+    {
+        var fs = tl.FielderStarts![FieldPosition.Pitcher];
+        var m = tl.Moves.First(f => f.Role == FieldPosition.Pitcher);
+        return Math.Sqrt((m.To.X - fs.X) * (m.To.X - fs.X) + (m.To.Z - fs.Z) * (m.To.Z - fs.Z)) / (m.T1 - m.T0);
+    }
+
+    [Fact]
+    public void HomeTagOut_FirstPlateAppearance_IsASingleThrownDirectlyHomeForAnOut()
+    {
+        var def = Def("home-tag-out-lab");
+        var (prog, tl) = FirstPlay(def, ScenarioBuilder.DeclaredSeedTeamBase);
+        Assert.Contains("ヒット", tl!.Result);
+        var throws = tl.Ball.Where(b => b.Kind == BallSegmentKind.Throw).ToList();
+        Assert.Single(throws);
+        Assert.Equal("home", throws[0].ToBase);
+        Assert.Contains(tl.Runners, r => r.Label.StartsWith("走") && r.OutAtEnd);
+
+        // 場面の force: Single でも、最初の打席は単打（撮影レシピは force: None で自然な打席を撮る）
+        var built = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true, CapturePitches = true }, ScenarioBuilder.DeclaredSeedTeamBase);
+        var forced = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
+        forced.ForceNext(def.ResolveForce());
+        Assert.True(forced.Advance());
+        Assert.Equal(PlateAppearanceResult.Single, forced.PlayLog[^1].Result);
+    }
+
+    [Fact]
+    public void FirstBaseCover_FirstPlateAppearance_IsAFirstBaseGrounderToThePitcher()
+    {
+        var (_, tl) = FirstPlay(Def("if-grounder-1b-cover-lab"), ScenarioBuilder.DeclaredSeedTeamBase);
+        Assert.Contains("ファーストゴロ", tl!.Result);
+        var t = Assert.Single(tl.Ball, b => b.Kind == BallSegmentKind.Throw);
+        Assert.Equal(FieldPosition.FirstBase, t.FromRole);
+        Assert.Equal(FieldPosition.Pitcher, t.ToRole);
+        Assert.Contains(tl.Moves, m => m.Role == FieldPosition.Pitcher && m.Task == FielderTask.CoverBase);
+    }
+
+    [Theory]
+    [InlineData("p-fly-lab")]
+    [InlineData("p-fly-lab-fast")]
+    public void PitcherFly_FirstPlateAppearance_IsAPitcherFlyOnTheFirstPitch(string id)
+    {
+        var (prog, tl) = FirstPlay(Def(id), ScenarioBuilder.DeclaredSeedTeamBase);
+        Assert.Contains("ピッチャーフライ", tl!.Result);
+        Assert.Equal(1, prog.PlayLog[^1].Pitches);
+    }
+
+    [Fact]
+    public void PitcherFlyFast_PitcherClosesInFasterThanTheNormalScene()
+    {
+        var slow = FirstPlay(Def("p-fly-lab"), ScenarioBuilder.DeclaredSeedTeamBase).Tl!;
+        var fast = FirstPlay(Def("p-fly-lab-fast"), ScenarioBuilder.DeclaredSeedTeamBase).Tl!;
+        Assert.True(PitcherSpeed(fast) > PitcherSpeed(slow), "p-fly-lab-fast の寄りが p-fly-lab より速くない");
+    }
+
+    [Fact]
+    public void DroppedThirdStrike_FirstPlateAppearance_IsALowSwingingStrikeoutOnTheFirstPitch()
+    {
+        var def = Def("dropped-third-strike-ai-lab");
+        var built = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true, CapturePitches = true }, ScenarioBuilder.DeclaredSeedTeamBase);
+        var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
+        prog.ForceNext(def.ResolveForce());
+        Assert.True(prog.Advance());
+        var e = prog.PlayLog[^1];
+        Assert.Equal(PlateAppearanceResult.Strikeout, e.Result);
+        Assert.Equal(1, e.Pitches);
+        var last = e.PitchLog![^1];
+        Assert.Equal(PitchKind.SwingingStrike, last.Kind);
+        Assert.True(last.LocationY < 0.6, $"低めでない（LocationY={last.LocationY:F2}）");
+    }
+}

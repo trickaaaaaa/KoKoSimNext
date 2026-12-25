@@ -7,8 +7,15 @@ public static class MonkeyCommand
 {
     private static string Value(string[] args, ref int i)
     {
-        if (i + 1 >= args.Length) throw new ArgumentException($"{args[i]} には値が必要です。");
+        if (i + 1 >= args.Length) throw new UsageException($"{args[i]} には値が必要です。");
         return args[++i];
+    }
+
+    private static T ParseNum<T>(string[] args, ref int i) where T : IParsable<T>
+    {
+        var name = args[i];
+        var v = Value(args, ref i);
+        return T.TryParse(v, CultureInfo.InvariantCulture, out var r) ? r : throw new UsageException($"{name} には数値が必要です: {v}");
     }
 
     public static int Run(string[] args)
@@ -24,19 +31,19 @@ public static class MonkeyCommand
         {
             switch (args[i])
             {
-                case "--seed": seed = ulong.Parse(Value(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--minutes": minutes = double.Parse(Value(args, ref i), CultureInfo.InvariantCulture); break;
-                case "--max-cases": maxCases = long.Parse(Value(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--seed": seed = ParseNum<ulong>(args, ref i); break;
+                case "--minutes": minutes = ParseNum<double>(args, ref i); break;
+                case "--max-cases": maxCases = ParseNum<long>(args, ref i); break;
                 case "--replay": replay = Value(args, ref i); break;
                 case "--report": reportPath = Value(args, ref i); break;
                 case "--json": jsonPath = Value(args, ref i); break;
                 case "--corpus": corpusPath = Value(args, ref i); break;
-                case "--workers": workers = int.Parse(Value(args, ref i), CultureInfo.InvariantCulture); break;
+                case "--workers": workers = ParseNum<int>(args, ref i); break;
                 case "--kinds":
                     kinds = Value(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                        .Select(k => Enum.Parse<MonkeyKind>(k, ignoreCase: true)).ToList();
+                        .Select(k => Enum.TryParse<MonkeyKind>(k, ignoreCase: true, out var mk) ? mk : throw new UsageException($"--kinds に未知の種類: {k}")).ToList();
                     break;
-                default: throw new ArgumentException($"未知のオプション: {args[i]}");
+                default: throw new UsageException($"未知のオプション: {args[i]}");
             }
         }
 

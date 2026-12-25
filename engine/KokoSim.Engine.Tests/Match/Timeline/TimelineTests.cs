@@ -1263,7 +1263,7 @@ public sealed class TimelineTests
         Assert.Single(baseTl.Ball, b => b.Kind == BallSegmentKind.Throw || b.Kind == BallSegmentKind.Carry);
         var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field, batterArrive);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field);
 
         var first = new TimelinePoint(field.FirstBase.X, field.FirstBase.Z);
         var second = new TimelinePoint(field.SecondBase.X, field.SecondBase.Z);
@@ -1290,7 +1290,7 @@ public sealed class TimelineTests
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
         var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field, batterArrive);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field);
 
         var carry = tl.Ball.Single(b => b.Kind == BallSegmentKind.Carry);
         var throwSeg = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw);
@@ -1309,7 +1309,7 @@ public sealed class TimelineTests
         var baseTl = TimelineBuilder.BuildBattedBall(
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field, batterArriveAnchor: 5.0);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field);
 
         Assert.Same(baseTl, tl);
     }
@@ -1323,7 +1323,7 @@ public sealed class TimelineTests
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
         var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field, batterArrive);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field);
 
         var carryArrive = tl.Ball.Single(b => b.Kind == BallSegmentKind.Carry).T1;
         var batterOutJudgement = tl.Judgements.Single(j => j.Label == "打" && j.Kind == JudgementKind.Out);
@@ -1349,7 +1349,7 @@ public sealed class TimelineTests
         var withRunner = TimelineBuilder.AppendRunnerLegs(
             baseTl, new[] { move }, field, new BaserunningCoefficients(), new FieldingCoefficients());
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(withRunner, play, field, batterArrive, runnerOut: false);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(withRunner, play, field, runnerOut: false);
 
         var second = new TimelinePoint(field.SecondBase.X, field.SecondBase.Z);
         var throwArrive = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw).T1;
@@ -1368,7 +1368,7 @@ public sealed class TimelineTests
             play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
         var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field, batterArrive);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, field);
 
         var carry = tl.Ball.Single(b => b.Kind == BallSegmentKind.Carry);
         var throwSeg = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw);

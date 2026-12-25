@@ -3707,7 +3707,7 @@ namespace KokoSim.Unity.Match
 
             // 2D俯瞰のカメラワーク（Issue #119）は使わない＝固定全景。切り替えボタンは issue #1193 で撤去した。
             _view.CameraWorkEnabled = false;
-            // 判定オーバーレイ（#59）の表示窓はプレー時間軸で数えるので、倍速を渡して実時間の見え方を保つ（#236 症状A）。
+            // 判定オーバーレイ（#59）の表示窓はプレー時間軸で数えるので、倍速を渡す（#236 症状A）。判定の表示は #1179 で速度に追従して縮む＝PlaybackSpeed は今どこも読まない（残す判断は Match2DPlaybackElement.cs の PlaybackSpeed の項）。
             _view.PlaybackSpeed = _speed;
             _view.CallsSuppressed = _gameTelopOn;   // プレイボール/ゲームセット中は判定テロップを出さない（issue #1179）
 

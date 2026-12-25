@@ -115,9 +115,26 @@ public sealed class SqueezeHomeThrowTimelineTests
         var tl = TimelineBuilder.BuildBunt(
             new Player { Name = "打者", Speed = 60, Bunt = 70 }, Fielders, BuntResult.ForceOutAtHome,
             new Player(), new Player(), r3, null, null, null, C, Field, fielding: PitcherFielding());
-        Assert.Equal("三塁封殺", tl.Result);
+        Assert.Equal("本塁封殺", tl.Result);
         Assert.Single(tl.Runners, r => r.Label == "走3" && r.OutAtEnd && r.Force);
         Assert.Contains(tl.Captions, cap => cap.Text.Contains("封殺"));
+    }
+
+    [Theory]
+    [InlineData(BuntResult.ForceOutAtSecond, "二塁封殺")]
+    [InlineData(BuntResult.ForceOutAtThird, "三塁封殺")]
+    [InlineData(BuntResult.ForceOutAtHome, "本塁封殺")]
+    public void BuntForceOut_ResultName_IsTheBaseWhereTheRunnerWasForced(BuntResult result, string word)
+    {
+        // issue #2999: 結果名は走者の元の塁でなく、封殺した塁で呼ぶ（BuntResult の列挙の説明と同じ）。
+        var r1 = new Player { Name = "一塁走者", Speed = 40, Baserunning = 40 };
+        var r2 = new Player { Name = "二塁走者", Speed = 40, Baserunning = 40 };
+        var r3 = new Player { Name = "三塁走者", Speed = 40, Baserunning = 40 };
+        var tl = TimelineBuilder.BuildBunt(
+            new Player { Name = "打者", Speed = 60, Bunt = 70 }, Fielders, result,
+            r1, result == BuntResult.ForceOutAtSecond ? null : r2, result == BuntResult.ForceOutAtHome ? r3 : null,
+            null, null, null, C, Field, fielding: PitcherFielding());
+        Assert.Equal(word, tl.Result);
     }
 
     /// <summary>判定（SqueezeResolver）が本塁へ投げた全打球で、絵が判定の勝敗どおりになる（判定＝絵）。</summary>

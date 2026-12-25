@@ -101,9 +101,9 @@ public sealed class AbilityPairTests
     [Fact]
     public void Resolve_RejectsUnknownAbilities_SameAbilityTwice_AndOpponentOnBothSides()
     {
-        Assert.Throws<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "nope")));
-        Assert.Throws<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "contact")));
-        Assert.Throws<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("opponent:contact", "opponent:power")));
+        Assert.ThrowsAny<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "nope")));
+        Assert.ThrowsAny<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "contact")));
+        Assert.ThrowsAny<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("opponent:contact", "opponent:power")));
         var (a, b) = AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "opponent:pitcher_velocity"));
         Assert.False(a.Opponent);
         Assert.True(b.Opponent);
@@ -120,7 +120,7 @@ public sealed class AbilityPairTests
         var (none, _) = AbilityPairSweep.BuildTeams(a, a.Ability.Low, b, b.Ability.Low);
         Assert.All(none.BattingOrder, p => Assert.False(p.Skills.Has(Skill.TeamBatting)));
         // 下ごしらえの要る特殊能力（チャンス○は精神力20の打線）は組にしない
-        Assert.Throws<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "skill_clutch_hitter")));
+        Assert.ThrowsAny<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "skill_clutch_hitter")));
     }
 
     [Fact]
@@ -201,6 +201,22 @@ public sealed class AbilityPairTests
         var contact = effects.Single(e => e.Ability == "contact" && e.Measure == "offense" && e.PartnerHigh);
         Assert.Equal(2.0, contact.Delta, 6);                // 相手の最速が高いとき 自軍得点 3→5
         Assert.DoesNotContain(effects, e => e.Ability.StartsWith("opponent:") && e.Measure.StartsWith("metric:"));
+    }
+
+    [Fact]
+    public void Report_ShowsNoValueForASideWithoutStdErr_InsteadOfThrowing()
+    {
+        var t = BalanceTargetsLoader.ParseAbilitySensitivity(Yaml.Replace("known_defects:", "known_defects_unused:"));
+        // 相方が高い側（LH・HH）だけ指標の揺れが無い
+        var highMissing = Pair(Cell(5, 4, 0.50), Cell(5, 4), Cell(7, 4, 0.60), Cell(7, 4));
+        var text = AbilityPairSweep.Report(Result(highMissing), t);
+        Assert.Contains("値なし", text);
+        Assert.Contains("C4", text);
+        // 低い側だけ欠けた場合も、行は黙って消えない
+        var lowMissing = Pair(Cell(5, 4), Cell(5, 4, 0.50), Cell(7, 4), Cell(7, 4, 0.60));
+        var text2 = AbilityPairSweep.Report(Result(lowMissing), t);
+        Assert.Contains("値なし", text2);
+        Assert.Contains("C4", text2);
     }
 
     [Fact]

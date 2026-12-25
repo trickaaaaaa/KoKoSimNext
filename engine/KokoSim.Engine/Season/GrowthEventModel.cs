@@ -344,7 +344,11 @@ public static class GrowthEventModel
                 if (!p.LearnedPitches.Exists(x => x.Type == t)) pool.Add(t);
             if (pool.Count == 0) return false;
             var type = pool[rng.NextInt(0, pool.Count)];
-            p.LearnedPitches.Add(new LearnedPitch(type, c.NewPitchOffset, c.NewPitchOffset));
+            // 鍛えた分は今の平均（切り捨て）から始める＝割る数が増えても表示のキレが下がらない（issue #2990・2026-12-25 オーナー決定）。
+            var focusSum = 0;
+            foreach (var lp in p.LearnedPitches) focusSum += lp.FocusGain;
+            var startGain = p.LearnedPitches.Count == 0 ? 0 : focusSum / p.LearnedPitches.Count;
+            p.LearnedPitches.Add(new LearnedPitch(type, c.NewPitchOffset, c.NewPitchOffset) { FocusGain = startGain });
             notices.Add(new GrowthNotice(p, GrowthEventType.NewPitch, null) { Pitch = type });
             return true;
         }

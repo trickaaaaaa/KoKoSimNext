@@ -307,7 +307,7 @@ public sealed class TimelineDrawingFaultsTests
             play, Field.StandardAlignment(), Field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
         var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
 
-        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, Field, batterArrive);
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(baseTl, play, Field);
 
         AssertCarrierMoves(tl, FieldPosition.FirstBase);
         AssertNoOverlappingMoves(tl, "一塁自己フォース");

@@ -87,18 +87,7 @@ public static class ProspectPhenom
 
     /// <summary>型がこの選手に合うか（AI校の <c>AiRosterFactory.PickPhenomMember</c> と同じ読み・適性から導出）。</summary>
     public static bool Fits(DevelopingPlayer p, PhenomType type, RosterCoefficients c)
-    {
-        var leans = PitcherRoleResolver.LeansPitcher(p, c);
-        return type switch
-        {
-            PhenomType.Ace or PhenomType.Finesse => leans,
-            PhenomType.StrongArm => !leans && BestFieldPosition(p)
-                is FieldPosition.Catcher or FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField,
-            PhenomType.Slugger or PhenomType.Speedster => !leans,
-            PhenomType.AllRound => true,
-            _ => false,
-        };
-    }
+        => PhenomPackages.Fits(type, PitcherRoleResolver.LeansPitcher(p, c), BestFieldPosition(p));
 
     /// <summary>
     /// 型のパッケージを載せる（主軸 S帯＋同系統の支持能力の底上げ。帯は <see cref="PhenomCoefficients"/>・AI校と共有）。
@@ -155,15 +144,9 @@ public static class ProspectPhenom
 
     private static FieldPosition BestFieldPosition(DevelopingPlayer p)
     {
-        var best = FieldPosition.Catcher;
-        var bestApt = int.MinValue;
-        foreach (var pos in AptitudeRoller.AllPositions)
-        {
-            if (pos == FieldPosition.Pitcher) continue;
-            var a = p.Aptitude(pos);
-            if (a > bestApt) { best = pos; bestApt = a; }
-        }
-        return best;
+        var apt = new int[System.Enum.GetValues(typeof(FieldPosition)).Length];
+        foreach (var pos in AptitudeRoller.AllPositions) apt[(int)pos] = p.Aptitude(pos);
+        return AptitudeRoller.BestFieldPosition(apt);
     }
 
     private static PhenomType PickWeighted((PhenomType Type, double Weight)[] items, IRandomSource rng)

@@ -44,8 +44,19 @@ public static class PhenomPackages
     /// <summary>この種別が投手に付くか（Ace/Finesse＝投手・総合型は投手にも野手にも付き得る）。</summary>
     public static bool IsPitcherType(PhenomType t) => t is PhenomType.Ace or PhenomType.Finesse;
 
-    /// <summary>この種別が捕手/外野に付くか（鉄砲肩）。</summary>
-    public static bool IsThrowerType(PhenomType t) => t is PhenomType.StrongArm;
+    /// <summary>
+    /// 型がこの選手に合うか（自校の <c>ProspectPhenom.Fits</c> と AI校の <c>AiRosterFactory.PickPhenomMember</c> の共通の判定）。
+    /// 投手系＝投手寄り・鉄砲肩＝投手寄りでなく最良適性が捕手/外野・打撃系＝投手寄りでない・総合型＝誰でも。
+    /// </summary>
+    public static bool Fits(PhenomType type, bool leansPitcher, FieldPosition bestField) => type switch
+    {
+        PhenomType.Ace or PhenomType.Finesse => leansPitcher,
+        PhenomType.StrongArm => !leansPitcher && bestField
+            is FieldPosition.Catcher or FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField,
+        PhenomType.Slugger or PhenomType.Speedster => !leansPitcher,
+        PhenomType.AllRound => true,
+        _ => false,
+    };
 
     /// <summary>
     /// パッケージを適用して怪物選手を返す（<see cref="Player.Phenom"/> を立て、主軸S帯＋支持底上げ）。
