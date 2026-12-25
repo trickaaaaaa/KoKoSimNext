@@ -112,7 +112,7 @@ namespace KokoSim.Unity.Components
         /// <summary>
         /// ランクチップ（KokoSimTheme.uss の .grade 系＝旧ミラー）。
         /// components.uss を読み込んでいない画面（選手一覧・ホーム・大会）向けの互換口。
-        /// 全画面が部品辞書を読み込むようになったら <see cref="RankChip"/> に統合して廃止する。
+        /// 部品辞書を読んでいない休眠画面（MatchScreen）が残るので、まだ廃止しない。
         /// </summary>
         public static Label RankChipLegacy(string grade, RankChipSize size = RankChipSize.Normal)
         {
@@ -205,39 +205,6 @@ namespace KokoSim.Unity.Components
             lbl.AddToClassList("cat-rank-rows__label");
             row.Add(lbl);
             row.Add(RankChipLegacy(tier.ToString()));
-        }
-
-        // ===== StackedBar（積み上げ横バー: 練習配分の割合可視化, Issue #133） =====
-
-        /// <summary>
-        /// 積み上げ横バーのセグメント1本ぶんの入力。色は components.uss の
-        /// `.stack-bar__seg--{StyleClass}`（値は tokens.uss のトークン）で与える＝直書き禁止（UI原則⑤）。
-        /// </summary>
-        public sealed class StackedBarSegment
-        {
-            public string StyleClass = "";  // 色クラス接尾辞（空＝色なし）
-            public float Fraction;          // バー全幅に対する割合 0..1
-            public string Tooltip = "";     // ホバー凡例（メニュー名＋分）
-        }
-
-        /// <summary>
-        /// 積み上げ横バー。セグメントの合計が 1 未満なら右側が余白として残る
-        /// （練習配分では余白＝休養。塗らないことで「残り時間」が読める）。
-        /// </summary>
-        public static VisualElement StackedBar(IReadOnlyList<StackedBarSegment> segments)
-        {
-            var bar = new VisualElement();
-            bar.AddToClassList("stack-bar");
-            foreach (var s in segments)
-            {
-                var seg = new VisualElement();
-                seg.AddToClassList("stack-bar__seg");
-                if (!string.IsNullOrEmpty(s.StyleClass)) seg.AddToClassList("stack-bar__seg--" + s.StyleClass);
-                seg.style.width = Length.Percent(Mathf.Clamp01(s.Fraction) * 100f);
-                HoverTip.Set(seg, s.Tooltip);
-                bar.Add(seg);
-            }
-            return bar;
         }
 
         // ===== LabeledStackBar（区切りに名前と数を書く積み上げ横棒・練習画面のリデザイン） =====
@@ -434,55 +401,6 @@ namespace KokoSim.Unity.Components
             return box;
         }
 
-        // ===== VerticalName（縦書き選手名・甲子園両翼式。設計書16 §9-2 の試作） =====
-
-        /// <summary>
-        /// 縦書きの選手名1列（打順／守備／姓を1字1行）。UI Toolkit に縦書きが無いので
-        /// 1文字＝1 Label のスタックで組む。姓だけを立てるのが実物の両翼（名は出さない）。
-        /// </summary>
-        public static VisualElement VerticalName(string order, string position, string family, bool lit = false)
-        {
-            var col = new VisualElement();
-            col.AddToClassList("vname");
-            if (lit) col.AddToClassList("vname--lit");
-
-            var ord = new Label(order);
-            ord.AddToClassList("vname__ord");
-            ord.AddToClassList("f-dot");
-            col.Add(ord);
-
-            var pos = new Label(position);
-            pos.AddToClassList("vname__pos");
-            pos.AddToClassList("f-dot");
-            col.Add(pos);
-
-            foreach (var ch in family ?? "")
-            {
-                var c = new Label(ch.ToString());
-                c.AddToClassList("vname__ch");
-                c.AddToClassList("f-display");   // 校名と同じ太明朝（人名も掲示板の外の声）
-                col.Add(c);
-            }
-            return col;
-        }
-
-        // ===== RuleHead（新聞の柱見出し。英語 eyebrow の置き換え） =====
-
-        /// <summary>縦罫＋明朝の小見出し。アンバーは使わない（見出しは頻出するため）。</summary>
-        public static VisualElement RuleHead(string text)
-        {
-            var head = new VisualElement();
-            head.AddToClassList("rule-head");
-            var rule = new VisualElement();
-            rule.AddToClassList("rule-head__rule");
-            head.Add(rule);
-            var label = new Label(text);
-            label.AddToClassList("rule-head__text");
-            label.AddToClassList("f-display");
-            head.Add(label);
-            return head;
-        }
-
         // ===== CallText（盤面の判定オーバーレイの大型テキスト）=====
 
         /// <summary>
@@ -510,17 +428,6 @@ namespace KokoSim.Unity.Components
         /// </summary>
         public const float CallShadowBlurEm = 0.125f;
         private static readonly Color CallShadowColor = new Color(0f, 0f, 0f, 0.9f);
-
-        /// <summary>
-        /// 判定テキストの面（<paramref name="face"/>）と硬い影の複製（<paramref name="shadow"/>）へ
-        /// 同じ文字を書く。USS の text-shadow は1要素1つしか持てないので、ぼかし影は面が、
-        /// 硬い影（0 3px 0）はこの複製が担う＝**必ず対で書く**（片方だけ書くと影が前の判定のまま残る）。
-        /// </summary>
-        public static void SetCallText(Label face, Label shadow, string text)
-        {
-            if (face != null) face.text = text;
-            if (shadow != null) shadow.text = text;
-        }
 
         /// <summary>
         /// 判定テキストの大きさと字間を器の実幅から算出して面と影へ入れる。
@@ -1079,37 +986,6 @@ namespace KokoSim.Unity.Components
         // ===== CompareRow（2選手の能力対比） =====
 
         /// <summary>
-        /// 比較表のヘッダ（2カラムの見出し）。<see cref="CompareRow"/> の並びの直前に1本だけ置く。
-        /// ラベルは**意味のある語だけ**を渡す（例: 選手交代の「退く」「入る」）。
-        /// 「A」「B」のような抽象記号は意味を持たないので渡さない（issue #234）。既定引数を置かないのは
-        /// プレースホルダが漏れるのを防ぐため＝どちらのカラムかは、上に並ぶ比較カードの**選手名**と
-        /// カラムのアクセント色（--cmp-a / --cmp-b）で判別する。見出しが要らない画面はこの部品を呼ばない
-        /// （メンバー設定・スタメン決定がその形）。
-        /// <para><paramref name="caption"/> を渡すと、表のグループ名（例「打撃・走守」）を
-        /// <b>ラベル列の見出し</b>として空セルへ畳む（issue #452）。独立した見出し行を持たない分だけ
-        /// 縦を稼ぐので、<see cref="SetCompareDense"/> と対で使う。渡さなければ従来どおり空セル。</para>
-        /// </summary>
-        public static VisualElement CompareHeader(string labelA, string labelB, string caption = null)
-        {
-            var head = new VisualElement();
-            head.AddToClassList("cmp-head");
-
-            var spacer = new VisualElement();
-            spacer.AddToClassList("cmp-head__spacer");
-            if (!string.IsNullOrEmpty(caption))
-            {
-                var cap = new Label(caption);
-                cap.AddToClassList("cmp-head__cap");
-                spacer.Add(cap);
-            }
-            head.Add(spacer);
-
-            head.Add(HeadCol(labelA, "a"));
-            head.Add(HeadCol(labelB, "b"));
-            return head;
-        }
-
-        /// <summary>
         /// 比較表の値セル幅を「単位つきの物理量（例「131km/h」）が収まる幅」に切り替える（issue #246）。
         /// <paramref name="rowsHost"/>＝<see cref="CompareRow"/> を並べるホスト要素に付けるので、
         /// <b>同じ表の全行が同じ幅</b>になりバーの起点と桁が揃ったままになる（行ごとに広げると崩れる）。
@@ -1117,18 +993,6 @@ namespace KokoSim.Unity.Components
         /// </summary>
         public static void SetCompareUnitColumn(VisualElement rowsHost, bool on)
             => rowsHost?.EnableInClassList("cmp-rows--unit", on);
-
-        /// <summary>
-        /// 比較表を密な組（行のピッチを UI原則①の32px基準へ）に切り替える（issue #452）。
-        /// <b>列の高さが自分では決まらない</b>置き場所——交代モーダルのように隣の列（打順表）が
-        /// パネルの高さを決め、比較表はその余りしか使えない——で、野手の9項目（弾道〜精神力）を
-        /// 内部スクロールなしで収めるための組。素の組（43pxピッチ）だと5.5行しか窓に入らず、
-        /// <b>守備交代の判断に一番要る「守備」「捕球」が既定で窓の外</b>に落ちる。
-        /// 文字サイズは落とさず、Label 既定の上下 margin/padding（＝43pxの実体）だけを削る。
-        /// グループ名は <see cref="CompareHeader"/> の caption へ畳む（見出し1行ぶんも縦に回す）。
-        /// </summary>
-        public static void SetCompareDense(VisualElement rowsHost, bool on)
-            => rowsHost?.EnableInClassList("cmp-rows--dense", on);
 
         /// <summary>
         /// 2選手比較の1行（項目名｜A: 値＋ランクチップ｜B: 値＋ランクチップ）。
@@ -1258,19 +1122,6 @@ namespace KokoSim.Unity.Components
                 if (!ok) return false;
             }
             return true;
-        }
-
-        private static VisualElement HeadCol(string text, string side)
-        {
-            var col = new VisualElement();
-            col.AddToClassList("cmp-head__col");
-            col.AddToClassList("cmp-head__col--" + side);
-
-            var lab = new Label(text);
-            lab.AddToClassList("cmp-head__lab");
-            lab.AddToClassList("cmp-head__lab--" + side);
-            col.Add(lab);
-            return col;
         }
 
         // text: 値ラベルの上書き（null＝value.ToString()）。fill は横バー撤去（issue #405）で未使用だが、

@@ -157,10 +157,6 @@
     flex-shrink: 0;
 }
 
-/* ── 詳細ペイン ─────────────────────────────────────────── */
-.ss-d__name {
-    color: var(--color-chalk);
-}
 .ss-d__sub {
     font-size: var(--fs-cap);
     color: var(--color-muted);
