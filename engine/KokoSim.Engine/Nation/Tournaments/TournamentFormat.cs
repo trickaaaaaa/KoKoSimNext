@@ -84,7 +84,4 @@ public sealed record PrefFormat
 
     /// <summary>春の地区予選（YAML の <c>spring:</c>）。無い県は null。秋に地区予選が無い県（岐阜・三重・京都）が地区を持つ根拠（issue #2363）。</summary>
     public PrefFormatDistrictParser.SpringDistrictRule? Spring { get; init; }
-
-    /// <summary>使用球場プラン（設計書13-stadiums §2-2）。序盤=early 抽選・準決勝/決勝=final。既定は割当なし。</summary>
-    public StadiumPlan Stadiums { get; init; } = StadiumPlan.None;
 }
