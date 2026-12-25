@@ -2863,7 +2863,7 @@ screens:
       - shot: 03-reason-on-hero
 
   - id: home-advance-next-match-1479
-    name: "ホーム: 大会中は次の試合日まで進める→止まった理由（停止：試合日）がヒーロー帯に出る（issue #1479・#2965）"
+    name: "ホーム: 大会中は次の試合日まで進める→止まった理由（停止：イベント発生）がヒーロー帯に出る（issue #1479・#2965）"
     steps:
       - new_game: {seed: 1}
       - advance_weeks: 30
@@ -2879,7 +2879,11 @@ screens:
       - wait: 30
       - read: =GameSession.Current.ReachedMatchDay
       - shot: 02-after-click
-      - click: tm-dialog-no
+      - click: ev-novel
+      - wait: 3
+      - click: ev-novel
+      - wait: 3
+      - click: ev-novel
       - wait: 10
       - read: match-stop-reason
       - shot: 03-stop-reason-2965
