@@ -1975,6 +1975,13 @@ namespace KokoSim.Unity.Match
         private static float BatterStandShiftForCapture
             => BatterTopOpenOff ? -DuelBatterTopOpen.StandCloserM : 0f;
 
+        /// <summary>撮影の見比べ用（#2652）。Editor だけ。ビルドでは常に false＝補正が働く。</summary>
+#if UNITY_EDITOR
+        private static bool SwingRebaseXOff => DuelTuning.SwingRebaseXOffForCapture;
+#else
+        private static bool SwingRebaseXOff => false;
+#endif
+
         /// <summary>撮影の見比べ用の切り替え（Editor だけ。ビルドでは常に false）。</summary>
 #if UNITY_EDITOR
         private static bool BatterTopOpenOff => DuelTuning.BatterTopOpenOffForCapture;
@@ -5714,7 +5721,7 @@ namespace KokoSim.Unity.Match
             // 条件は「待機以外を再生中」（issue #2652）。以前は「待機と同じクリップで振っている」としていたが、
             // ApplyCalibration が待機を自作構えクリップへ差し替えるので、スイング・バントは必ず別クリップになり
             // 一度も働いていなかった
-            else if (a.RebaseXWhileSwinging && (a.Clip != a.IdleClip || a.EndAt != a.IdleEndAt))
+            else if (a.RebaseXWhileSwinging && !SwingRebaseXOff && (a.Clip != a.IdleClip || a.EndAt != a.IdleEndAt))
             {
                 var lp = a.Go.transform.localPosition;
                 lp.x = a.BasePos.x;
