@@ -171,10 +171,11 @@ public sealed class RosterLifecycleTests
 
         Assert.Equal(0, captain.UniformNumber);          // 引退者の番号は解放される
         Assert.Equal(0, reserve.UniformNumber);
-        Assert.Equal(3, starterA.UniformNumber);         // 在籍者の既存割当は変わらない
-        // 空いた1・2番を、ベンチ外の在籍部員のうち AverageLevel 降順で詰める。
-        Assert.Equal(1, benchOutStrong.UniformNumber);
-        Assert.Equal(2, benchOutWeak.UniformNumber);
+        // 1番は在籍部員の投手総合最上位（二年A）が継ぎ（issue #2961）、元の3番は空きとして詰め直される。
+        Assert.Equal(1, starterA.UniformNumber);
+        // 空いた2・3番を、ベンチ外の在籍部員のうち AverageLevel 降順で詰める。
+        Assert.Equal(2, benchOutStrong.UniformNumber);
+        Assert.Equal(3, benchOutWeak.UniformNumber);
         Assert.True(UniformNumberAssigner.Validate(roster));
     }
 
@@ -190,7 +191,7 @@ public sealed class RosterLifecycleTests
         RosterLifecycle.BeginNewTeam(roster);
 
         Assert.Equal(0, captain.UniformNumber);
-        Assert.Equal(2, starterA.UniformNumber);         // 埋める相手がいないので1番は空のまま
+        Assert.Equal(1, starterA.UniformNumber);         // 在籍者が1人だけなので1番を継ぐ（issue #2961）
         Assert.True(UniformNumberAssigner.Validate(roster));
     }
 

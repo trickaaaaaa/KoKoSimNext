@@ -299,4 +299,47 @@ public sealed class UniformNumberAssignerTests
 
         Assert.Equal(before, roster.Select(p => p.UniformNumber));
     }
+
+    private static List<DevelopingPlayer> AceRetiredRoster(out DevelopingPlayer outfielder, out DevelopingPlayer juniorPitcher)
+    {
+        var roster = new List<DevelopingPlayer>();
+        outfielder = Guy("OF", 60);          // ベンチ外で総合力最上位の野手
+        juniorPitcher = Guy("P2", 40, pitcher: true);
+        foreach (var k in new[] { AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina })
+            juniorPitcher.SetLevel(k, 99);
+        roster.Add(outfielder);
+        roster.Add(juniorPitcher);
+        juniorPitcher.UniformNumber = 12;
+        for (var i = 0; i < 8; i++)
+        {
+            var p = Guy($"F{i}", 50);
+            p.UniformNumber = i + 2;
+            roster.Add(p);
+        }
+        return roster;
+    }
+
+    [Fact]
+    public void FillVacancies_NewTeam_PromotesBestPitcherIncludingBenchNumbers()
+    {
+        var roster = AceRetiredRoster(out var of, out var pitcher);
+
+        UniformNumberAssigner.FillVacancies(roster, promoteAceFromBench: true);
+
+        Assert.Equal(1, pitcher.UniformNumber);
+        Assert.NotEqual(1, of.UniformNumber);
+        Assert.NotEqual(0, of.UniformNumber);   // 空いた12番へ詰まる
+        Assert.True(UniformNumberAssigner.Validate(roster));
+    }
+
+    [Fact]
+    public void FillVacancies_Default_GivesOneToBestPitcherAmongBenchOutOnly()
+    {
+        var roster = AceRetiredRoster(out var of, out var pitcher);
+
+        UniformNumberAssigner.FillVacancies(roster);
+
+        Assert.Equal(12, pitcher.UniformNumber);   // 付けた番号は動かさない
+        Assert.Equal(1, of.UniformNumber);         // ベンチ外に投手が居ないので野手に付く
+    }
 }

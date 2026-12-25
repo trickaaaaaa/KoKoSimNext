@@ -63,7 +63,7 @@ public static class RosterLifecycle
     {
         var retired = RetireThirdYears(roster);
         foreach (var p in retired) UniformNumberAssigner.Clear(p);
-        UniformNumberAssigner.FillVacancies(Active(roster));
+        UniformNumberAssigner.FillVacancies(Active(roster), promoteAceFromBench: true);
         var captain = CaptainSelector.BeginNewTeam(roster);
         return new NewTeamTransition(retired, captain);
     }
