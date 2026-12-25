@@ -2374,6 +2374,28 @@ namespace KokoSim.EditorTests
             }
         }
 
+        /// <summary>
+        /// 実際の再生経路（リグを回す）で、バント構えの間に渡る胴の重みが0であること（issue #2923）。
+        /// 呼び側 FixBatterPose が torsoWeight を渡し忘れる変異を見張る。通常の構えでは1のまま。
+        /// </summary>
+        [Test]
+        public void BuntStance_RigPassesZeroTorsoWeight_NormalStanceKeepsOne()
+        {
+            var rig = Rig;
+            const float dt = 1f / 60f;
+            for (int i = 0; i < 30; i++) rig.Tick(dt);
+            Assert.That(DuelBatterPose.LastTorsoWeightForTest, Is.EqualTo(1f), "通常の構えで胴の補正が切れている");
+            rig.PrepareBatterBunt(true);
+            float maxW = 0f;
+            // 移行（1.1秒）＋ループ1周以上。移行の間は 1→0 へなめらかに下がり、構えに入ったら0
+            for (int i = 0; i < 60 * 3; i++)
+            {
+                rig.Tick(dt);
+                if (i > 60 * 2) maxW = Mathf.Max(maxW, DuelBatterPose.LastTorsoWeightForTest);
+            }
+            Assert.That(maxW, Is.EqualTo(0f).Within(1e-4f), "バント構えの間も胴の補正が掛かっている");
+        }
+
         private static Quaternion SavedWorld(Transform[] all, Quaternion[] savedRot, Transform bone)
         {
             // 保存した localRotation から世界回転を組み直す（親の回転も保存値で）

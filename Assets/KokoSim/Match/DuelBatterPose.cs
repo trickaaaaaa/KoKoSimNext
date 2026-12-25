@@ -33,10 +33,14 @@ namespace KokoSim.Unity.Match
         /// （窓がスイング用の時刻表＝Bunt_Loop の末尾で上体が数度ひねられ、ループの頭で元へ飛ぶ。issue #2923）。</param>
         /// <param name="mirrored">鏡映親で鏡像にして見せている（左打者）。膝はワールド空間で回すので、
         /// 鏡像の空間では回す向きを裏返さないと右打者の鏡写しにならない（issue #1660）。</param>
+        /// <summary>テスト用: 直近の <see cref="Apply"/> に渡された胴の重み（呼び側の渡し忘れを見張る・issue #2923）。</summary>
+        internal static float LastTorsoWeightForTest = -1f;
+
         public static void Apply(Animator anim, in DuelCalibration cal, float clipTime, Vector3 aimPoint,
             float gripWeight = 1f, float kneeWeight = 1f, bool mirrored = false, float torsoWeight = 1f)
         {
             if (anim == null) return;
+            LastTorsoWeightForTest = torsoWeight;
             FixKnee(anim, cal, clipTime, kneeWeight, mirrored);
             // 胴は頭・握りより先。背骨を回すと腕も頭も一緒に運ばれるので、後の2つが
             // 「回した後の体」を基準に当たり直す必要がある（逆順だと視線と握りが胴のぶんずれる）
