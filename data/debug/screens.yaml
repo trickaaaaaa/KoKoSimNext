@@ -4240,31 +4240,82 @@ screens:
       - shot: 05-training-copy
 
   - id: side-advance-topbar-2930
-    name: "システムタブで「今週を進める」→トップバーの日付・戦績が次の週に変わる（#2930）。通常の週と大会中の日送り"
+    name: "システムタブで「今週を進める」→トップバーの日付・戦績が次の週に変わる（#2930）。通常の週。未読の場面があるとホームへ回送される"
     steps:
       - new_game: {seed: 7, prefecture: 14, school: 桜丘, district: 0}
-      - advance_weeks: 2
+      - advance_weeks: 5
+      - call: EventService.Clear()   # 未読の場面があると週送りはホームへ回送される（#1527）
       - set: {SaveSlots.Entry: Tab}
       - show: SaveSlots
       - wait: 5
       - read: tb-date
-      - read: =ScoreboardStrip.DateNow()
+      - read: =GameClock.Week
       - shot: 01-before
       - click: advance
       - wait: 10
       - read: =ScreenRouter.Instance.CurrentScreen
       - read: tb-date
-      - read: =ScoreboardStrip.DateNow()
+      - read: =GameClock.Week
       - shot: 02-after-week
-      - advance_to_kind: Summer
+      # 初めて部費で買えるようになった週の説明（#1496）が積まれて回送されたので、消してもう1週、システムタブで進める
+      - call: EventService.Clear()
       - set: {SaveSlots.Entry: Tab}
       - show: SaveSlots
       - wait: 5
       - read: tb-date
-      - shot: 03-tournament-before
+      - shot: 03-before-2nd
       - click: advance
       - wait: 10
       - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =EventService.HasPending
       - read: tb-date
-      - read: =ScoreboardStrip.DateNow()
-      - shot: 04-tournament-after
+      - read: =GameClock.Week
+      - shot: 04-after-2nd-week
+      - call: EventService.Clear()
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =EventService.HasPending
+      - read: tb-date
+      - read: =GameClock.Week
+      - shot: 05-after-week-3
+      - call: EventService.Clear()
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =EventService.HasPending
+      - read: tb-date
+      - read: =GameClock.Week
+      - shot: 06-after-week-4
+      - call: EventService.Clear()
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =EventService.HasPending
+      - read: tb-date
+      - read: =GameClock.Week
+      - shot: 07-after-week-5
+      - call: EventService.Clear()
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: tb-date
+      - click: advance
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =EventService.HasPending
+      - read: tb-date
+      - read: =GameClock.Week
+      - shot: 08-after-week-6
