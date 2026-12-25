@@ -50,13 +50,13 @@ public static class AbilityPairSweep
             var opponent = key.StartsWith(AbilityPairSpec.OpponentPrefix, StringComparison.Ordinal);
             var id = opponent ? key[AbilityPairSpec.OpponentPrefix.Length..] : key;
             var def = AbilityCatalog.All.FirstOrDefault(a => a.Id == id) ?? SkillSide(id)
-                ?? throw new ArgumentException($"pairs: 能力の台帳に無い Id: {key}（使える Id: {string.Join(", ", AbilityCatalog.All.Select(a => a.Id))}・特殊能力 {string.Join(", ", AbilitySweep.Skills.Select(s => s.Condition.Id))}）");
+                ?? throw new UsageException($"pairs: 能力の台帳に無い Id: {key}（使える Id: {string.Join(", ", AbilityCatalog.All.Select(a => a.Id))}・特殊能力 {string.Join(", ", AbilitySweep.Skills.Select(s => s.Condition.Id))}）");
             return new Side(def, opponent);
         }
         var a = One(spec.A);
         var b = One(spec.B);
-        if (a.Key == b.Key) throw new ArgumentException($"pairs: 同じ能力どうしの組: {spec.Key}");
-        if (a.Opponent && b.Opponent) throw new ArgumentException($"pairs: 両方が相手側の組（能力を変えたチームが無い）: {spec.Key}");
+        if (a.Key == b.Key) throw new UsageException($"pairs: 同じ能力どうしの組: {spec.Key}");
+        if (a.Opponent && b.Opponent) throw new UsageException($"pairs: 両方が相手側の組（能力を変えたチームが無い）: {spec.Key}");
         return (a, b);
     }
 
@@ -66,7 +66,7 @@ public static class AbilityPairSweep
         var c = AbilitySweep.Skills.Select(s => s.Condition).FirstOrDefault(c => c.Id == id);
         if (c is null) return null;
         if (c.Prelude is not null || c.OpponentPrelude is not null || c.TeamPrelude is not null)
-            throw new ArgumentException($"pairs: 下ごしらえの要る特殊能力は組にできない: {id}");
+            throw new UsageException($"pairs: 下ごしらえの要る特殊能力は組にできない: {id}");
         return new AbilityDefinition(c.Id, c.Label, AbilityVisibility.Shown, c.Scope, AbilityEntry.None,
             c.Low, c.High, c.Unit, c.Apply, Array.Empty<string>(), c.Low, c.High);
     }

@@ -271,8 +271,8 @@ public sealed class YamlScalarPatcherTests
     [Fact]
     public void MissingPath_Throws()
     {
-        Assert.Throws<ArgumentException>(() => YamlScalarPatcher.Read(Yaml, "batting.nope"));
-        Assert.Throws<ArgumentException>(() => YamlScalarPatcher.Read(Yaml, "pitching.control_to_sigma"));
+        Assert.ThrowsAny<ArgumentException>(() => YamlScalarPatcher.Read(Yaml, "batting.nope"));
+        Assert.ThrowsAny<ArgumentException>(() => YamlScalarPatcher.Read(Yaml, "pitching.control_to_sigma"));
     }
 }
 

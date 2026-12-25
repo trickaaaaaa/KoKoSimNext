@@ -101,9 +101,9 @@ public sealed class AbilityPairTests
     [Fact]
     public void Resolve_RejectsUnknownAbilities_SameAbilityTwice_AndOpponentOnBothSides()
     {
-        Assert.Throws<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "nope")));
-        Assert.Throws<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "contact")));
-        Assert.Throws<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("opponent:contact", "opponent:power")));
+        Assert.ThrowsAny<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "nope")));
+        Assert.ThrowsAny<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "contact")));
+        Assert.ThrowsAny<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("opponent:contact", "opponent:power")));
         var (a, b) = AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "opponent:pitcher_velocity"));
         Assert.False(a.Opponent);
         Assert.True(b.Opponent);
@@ -120,7 +120,7 @@ public sealed class AbilityPairTests
         var (none, _) = AbilityPairSweep.BuildTeams(a, a.Ability.Low, b, b.Ability.Low);
         Assert.All(none.BattingOrder, p => Assert.False(p.Skills.Has(Skill.TeamBatting)));
         // 下ごしらえの要る特殊能力（チャンス○は精神力20の打線）は組にしない
-        Assert.Throws<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "skill_clutch_hitter")));
+        Assert.ThrowsAny<ArgumentException>(() => AbilityPairSweep.Resolve(new AbilityPairSpec("contact", "skill_clutch_hitter")));
     }
 
     [Fact]

@@ -57,7 +57,7 @@ public static class AutoCalibrateCommand
         if (o.Only is { } only)
         {
             var unknown = only.Where(id => bands.All(b => b.Id != id && b.Metric != id)).ToList();
-            if (unknown.Count > 0) throw new ArgumentException("--only に表に無い帯: " + string.Join(", ", unknown));
+            if (unknown.Count > 0) throw new UsageException("--only に表に無い帯: " + string.Join(", ", unknown));
             bands = bands.Where(b => only.Contains(b.Id) || only.Contains(b.Metric)).ToList();
         }
         var initial = bands.ToDictionary(b => b.Knob.Path, b => YamlScalarPatcher.Read(baseYaml, b.Knob.Path), StringComparer.Ordinal);
