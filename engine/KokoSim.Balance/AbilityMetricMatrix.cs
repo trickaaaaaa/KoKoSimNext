@@ -43,6 +43,25 @@ public static class AbilityMetricMatrix
     /// <summary>「動いた」とみなす差（揺れの何倍か）。</summary>
     public const double MovedZ = 3.0;
 
+    /// <summary>
+    /// 段の並びの逆転の数。隣り合う段で、効く向き（<paramref name="z"/> の符号）と逆に、両段の標準誤差を合わせた揺れの <see cref="MovedZ"/> 倍を超えて動いた段。
+    /// どちらかの段に揺れが無い（値が出た組が足りない）ときは比べない＝<see cref="AbilitySweep.LadderReversals"/> と同じ基準。
+    /// </summary>
+    public static int CountReversals(IReadOnlyList<AbilitySweep.Cell> ladder, string metricId, double z)
+    {
+        var count = 0;
+        for (var i = 1; i < ladder.Count; i++)
+        {
+            if (!ladder[i - 1].Metrics!.Values.TryGetValue(metricId, out var a) || a.State != MetricState.Normal || a.Value is not { } va) continue;
+            if (!ladder[i].Metrics!.Values.TryGetValue(metricId, out var b) || b.State != MetricState.Normal || b.Value is not { } vb) continue;
+            if (!ladder[i - 1].Metrics!.StdErr.TryGetValue(metricId, out var se0) || !ladder[i].Metrics!.StdErr.TryGetValue(metricId, out var se1)) continue;
+            var step = vb - va;
+            var se = Math.Sqrt(se0 * se0 + se1 * se1);
+            if (Math.Sign(step) == -Math.Sign(z) && Math.Abs(step) > MovedZ * se) count++;
+        }
+        return count;
+    }
+
     /// <summary>1条件の指標（値と、その値の揺れ＝標準誤差）。</summary>
     public sealed record MetricSet(IReadOnlyDictionary<string, MetricValue> Values, IReadOnlyDictionary<string, double> StdErr);
 
@@ -239,7 +258,7 @@ public static class AbilityMetricMatrix
         // 4. 5段の並び
         sb.AppendLine("## 4. 段の並び（大きく動いた指標の上位3つ）");
         sb.AppendLine();
-        sb.AppendLine("後半÷前半＝(高−中)÷(中−低)。1前後なら直線、0に近いと頭打ち、負なら途中で逆向き。50 ちょうどで乱数の引き方が変わる能力は中段が跳ねることがある（設計書25 §3）。");
+        sb.AppendLine("後半÷前半＝(高−中)÷(中−低)。1前後なら直線、0に近いと頭打ち、負なら途中で逆向き。逆転＝隣り合う段で、揺れの3倍（MovedZ）を超えて逆向きに動いた段の数（どちらかの段に揺れが無ければ比べない）。50 ちょうどで乱数の引き方が変わる能力は中段が跳ねることがある（設計書25 §3）。");
         sb.AppendLine();
         sb.AppendLine("| 条件 | 指標 | 段ごとの値 | 後半÷前半 | 逆転 |");
         sb.AppendLine("|---|---|---|---|---|");
@@ -254,13 +273,7 @@ public static class AbilityMetricMatrix
                 var first = vals[mid]!.Value - vals[0]!.Value;
                 var second = vals[^1]!.Value - vals[mid]!.Value;
                 var ratio = Math.Abs(first) > 1e-12 ? (second / first).ToString("0.00", c) : "-";
-                var reversals = 0;
-                for (var i = 1; i < ladder.Count; i++)
-                {
-                    var step = vals[i]!.Value - vals[i - 1]!.Value;
-                    var se = Math.Sqrt(Sq(ladder[i].Metrics!.StdErr.GetValueOrDefault(m.MetricId)) + Sq(ladder[i - 1].Metrics!.StdErr.GetValueOrDefault(m.MetricId)));
-                    if (Math.Sign(step) == -Math.Sign(m.Z) && Math.Abs(step) > 2 * se) reversals++;
-                }
+                var reversals = CountReversals(ladder, m.MetricId, m.Z);
                 sb.AppendLine($"| {cond.Label} | {Name(m.MetricId)} | {string.Join(" / ", ladder.Select((cell, i) => $"{cell.Value.ToString("0", c)}:{Val(m.MetricId, vals[i]!.Value)}"))} | {ratio} | {(reversals > 0 ? $"**{reversals}段**" : "-")} |");
             }
         }

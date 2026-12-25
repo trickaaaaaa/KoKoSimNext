@@ -20,9 +20,9 @@ public static class BuntFielders
     {
         if (key.Contains('.')) return key;
         var paths = YamlScalarPatcher.PathsEndingWith(yaml, key);
-        if (paths.Count == 0) throw new ArgumentException($"係数 {key} が見つからない");
+        if (paths.Count == 0) throw new UsageException($"係数 {key} が見つからない");
         if (paths.Count > 1)
-            throw new ArgumentException($"係数 {key} は {paths.Count} か所にある。節つきで指定する: {string.Join("／", paths)}");
+            throw new UsageException($"係数 {key} は {paths.Count} か所にある。節つきで指定する: {string.Join("／", paths)}");
         return paths[0];
     }
 
