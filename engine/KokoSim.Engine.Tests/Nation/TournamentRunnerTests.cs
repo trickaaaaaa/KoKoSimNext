@@ -478,7 +478,7 @@ public sealed class TournamentRunnerTests
         r.CompleteNextPlayerMatch(again.Progression.BuildResult());
 
         Assert.False(r.HasPendingLiveMatch);
-        Assert.Equal(Schedule.RoundStartDay(3, 1), r.NextMatchDay);   // ラウンドが進んだ（日程が据え置かれない）。
+        Assert.Equal(Schedule.RoundStartDay(r.TotalRounds, 1, r.FieldSize), r.NextMatchDay);   // ラウンドが進んだ（日程が据え置かれない）。
     }
 
     [Fact]

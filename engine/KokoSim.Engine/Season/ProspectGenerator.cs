@@ -1038,14 +1038,14 @@ public static class ProspectGenerator
         // 投手適性もここで全選手に振る（Issue #174: 投手も守備位置と同列の創発）。独立ストリーム(Fork)。
         AssignAptitudes(p, c, rng.Fork(AptitudeStreamId(year, index)));
 
-        // 投手役は投手適性から創発（旧 PitcherShare コイン投げ廃止, Issue #174）。
-        // 役割判定は供給バイアス込み（実プレイに必要な投手率へ寄せる）で決める。
-        // 一方 w（能力の連続補間の重み）は素の適性差から作る＝明確な野手は w≈0 で打撃が total を保つ
+        // 適性から決まるのは重みだけ（旧 PitcherShare コイン投げ廃止, Issue #174）。投手かどうかは
+        // 生成の最後に出来上がった能力で決める（PitcherRoleResolver.LeansPitcher・#1792）＝ここでは判定しない。
+        // w（能力の連続補間の重み）は素の適性差から作る＝明確な野手は w≈0 で打撃が total を保つ
         // （バイアスを w に混ぜると全野手の打撃が下がり帯が大きくずれるため分離）。
-        // #377: 判定結果を選手へ書き戻さない（役割は適性からの導出＝同じ式が2箇所に増えない）。
+        // #377: 判定結果を選手へ書き戻さない（同じ式が2箇所に増えない）。
         // w＝能力の配分に使う重み（バイアス無し）、wRole＝「投手としてどれだけ読めるか」（バイアス込み・
-        // 判定境界で 0.5）。持ち物は wRole、能力の配分は w と使い分ける（PitcherRoleResolver 参照）。
-        var (naturalPitcher, w, wRole) = ResolvePitcherRole(p, c);
+        // 判定境界で 0.5）。持ち物（変化球・投法など）は wRole、能力の配分は w と使い分ける（PitcherRoleResolver 参照）。
+        var (w, wRole) = ResolvePitcherWeights(p, c);
         // 左のプレミア（issue #1475）: 投手らしさが高いほど・強豪（能力中心が高い）ほど左投げ。
         p.Throws = HandednessModel.Throws(hand, wRole, talentCenter, c);
 
@@ -1163,7 +1163,7 @@ public static class ProspectGenerator
         SetWithCap(p, AbilityKind.Velocity, veloLevel, c, rng);
 
         // 球威（Issue #274）: ストレートのホップ成分を担う育成軸。球速練習の主効果に接続。
-        // 本流 rng を1ビットも消費しないよう専用 Fork ストリームから引く（CoreTwelve列の後方互換を保つ）。
+        // 本流 rng を1ビットも消費しないよう専用 Fork ストリームから引く（本流の乱数の列の後方互換を保つ）。
         // #377: 二択を廃止。もともと真側が w 補間で、w=0 では偽側と一致するので分岐を畳むだけで連続になる。
         {
             var stuffRng = rng.Fork(StuffStreamId(year, index));
@@ -1402,7 +1402,7 @@ public static class ProspectGenerator
     /// <summary>逸材フラグ抽選の独立ストリームID（他ストリームと別の上位ビット, Issue #114）。</summary>
     private static ulong ProdigyStreamId(int year, int index) => 0x6C43_0000UL ^ (ulong)(year * 1000 + index + 1);
 
-    /// <summary>球威抽選の独立ストリームID（CoreTwelve列を1ビットも乱さない, Issue #274）。</summary>
+    /// <summary>球威抽選の独立ストリームID（本流の乱数の列を1ビットも乱さない, Issue #274）。</summary>
     private static ulong StuffStreamId(int year, int index) => 0x8D52_0000UL ^ (ulong)(year * 1000 + index + 1);
 
     /// <summary>成長タイプの分野別化抽選の独立ストリームID（能力ロール列を1ビットも乱さない, issue #866）。</summary>
@@ -1427,21 +1427,20 @@ public static class ProspectGenerator
     private static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
     /// <summary>
-    /// 投手役（創発）と投手寄せ重み w∈[0,1] を返す（Issue #174）。
-    /// 役割: 投手適性＋供給バイアス が最良守備位置適性を上回れば投手（供給率を狙い値へ寄せる）。
+    /// 投手寄せ重み w∈[0,1] と投手らしさ wRole を返す（Issue #174）。投手かどうかの判定はしない。
+    /// wRole: 供給バイアス込みの重み（判定境界で 0.5）。持ち物に使う。
     /// w: 素の適性差 (投手適性 − 最良守備適性) をスパンでロジスティック squash（バイアス非混入）。
     ///    明確な野手は w≈0 で打撃が total を保ち、明確な投手は w≈1 で投手能力が total になる。
     /// </summary>
-    private static (bool NaturalPitcher, double Weight, double RoleWeight) ResolvePitcherRole(
+    private static (double Weight, double RoleWeight) ResolvePitcherWeights(
         DevelopingPlayer p, RosterCoefficients c)
     {
         var aptPitcher = p.Aptitude(FieldPosition.Pitcher);
         var bestField = 0;
         foreach (var pos in AllPositions)
             if (pos != FieldPosition.Pitcher) bestField = Math.Max(bestField, p.Aptitude(pos));
-        // 判定・重みとも式は PitcherRoleResolver にしか無い（#377: 判定のコピーを作らない）。
-        return (PitcherRoleResolver.IsNaturalPitcher(aptPitcher, bestField, c),
-                PitcherRoleResolver.PitcherWeight(aptPitcher, bestField, c),
+        // 重みの式は PitcherRoleResolver にしか無い（#377: 式のコピーを作らない）。
+        return (PitcherRoleResolver.PitcherWeight(aptPitcher, bestField, c),
                 PitcherRoleResolver.RoleWeight(aptPitcher, bestField, c));
     }
 

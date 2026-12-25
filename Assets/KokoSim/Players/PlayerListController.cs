@@ -41,8 +41,10 @@ namespace KokoSim.Unity.Players
             var pinned = PlayerSelection.Pinned;
             if (pinned) { _hasHovered = true; PlayerSelection.Pinned = false; }
 
+            // 詳細は同じ GameObject の PlayerDetailController が自分の OnEnable（この後に走る）で
+            // PlayerSelection.Index を描く。ここで RenderForSelection を呼ぶと、初回は Detail の
+            // _state が未生成で NullReferenceException になり、2回目以降も前回の古い木へ描くだけ（issue #2639）。
             Render();
-            if (pinned) _detail?.RenderForSelection();
         }
 
         private void OnDisable()

@@ -434,7 +434,7 @@ events:
   - id: coaching_seminar
     kind: Fixed
     scene: office
-    calendar_week: 42
+    calendar_week: 41
     requires_seminar_funds: true
     text: "指導者講習会の案内が届いた。マネージャーが、参加するか聞いてきた。"
     variants:
@@ -490,11 +490,11 @@ events:
   # 3月の転任判定（総括週＝第46週・ManagerTransferModel）の前に、校長が学校の見方を匂わせる（issue #1606・設計書04 §1.3）。
   # 出るのは「教員監督で、この年度末に残留の抽選がある」年だけ（requires_transfer_draw。判定は engine の TransferHint.TierFor）。
   # 文は信頼度の段で出し分ける（transfer_hint: high/mid/low＝残留確率の式の中点±傾き）。**数字・確率・「信頼度」の語は出さない**。
-  # 高い段でも異動はありうる（残留の上限は0.8）ので「確約」の文にしない。第45週は年契約の更新の会話があるので1週前に置く。
+  # 高い段でも異動はありうる（残留の上限は0.8）ので「確約」の文にしない。第44週はスカウトの念押し・第45週は年契約の更新の会話があるので第43週に置く。
   - id: principal_talk
     kind: Fixed
     scene: office
-    calendar_week: 44
+    calendar_week: 43
     requires_transfer_draw: true
     text: "校長に呼ばれた。年度末の人事の前に、少し話をした。"
     variants:
@@ -2306,8 +2306,8 @@ events:
       - lines:
           - who: team_manager
             say: "監督、今年も契約の更新の時期です。去年の領収書、見ましたか。"
-          - who: scout
-            say: "去年の働きぶり、見ていただけましたか。"
+          - who: captain
+            say: "去年の契約の分、ということですよね。"
           - who: team_manager
             say: "見ました。だから今日、決めるんです。"
       - lines:
@@ -2315,15 +2315,15 @@ events:
             say: "マネージャーが、年契約の書類をクリアファイルごと机に置いた。ファイルの角が少し折れている。"
           - who: team_manager
             say: "続けるのも、見直すのも、今日決められます。何も決めなければ、今のまま続きます。"
-          - who: scout
+          - who: captain
             say: "つまり、黙っていても払うってことですね。"
       - lines:
-          - who: scout
-            say: "更新ですか。うちは今のままで、お願いしたいところですが。"
+          - who: captain
+            say: "更新ですか。今のままで、お願いしたいところですが。"
           - who: manager
             say: "順番に見ていく。"
           - who: team_manager
-            say: "お願いする相手は、スカウトさんじゃなくて部費です。"
+            say: "お願いする相手は、主将じゃなくて部費です。"
 
   # ドラフトの場面（issue #1731）。指名の確定（10月4週目＝SeasonCalendar.DraftWeek）で**1場面だけ**積む。
   # 会議の様子 → 指名の結果、を1つにまとめ、結果は最終行に全員ぶん並べる（HomeState でなく DraftService が積む）。
@@ -3299,7 +3299,7 @@ events:
     scene: ground
     weight: 1.0
     cooldown_weeks: 12
-    text: "主力が練習をサボっているらしい。"
+    text: "部員が練習をサボっているらしい。"
     variants:
       - hint: scold   # 素直: ガツンと言えば響くタイプ（issue #1599・オーナー決定2026-11-25の見せ方(b)）
         lines:

@@ -152,10 +152,13 @@ public static class AbilityExtremes
         {
             var level = LevelLabel(row.Id, row.High);
             var v = violations.FirstOrDefault(x => x.Id == row.Id && x.Side == SideOf(row.High));
-            var mark = v is null ? "OK" : v.KnownIssue is { } n ? $"NG（既知 #{n}）" : "**NG（新しい穴）**";
+            // 期待（targets）が無いときは判定していない＝「OK」と書かない。失敗（例外・終わらない）は期待によらず NG
+            var mark = targets is null
+                ? (row.Failure is null ? "判定なし" : "**NG（失敗）**")
+                : v is null ? "OK" : v.KnownIssue is { } n ? $"NG（既知 #{n}）" : "**NG（新しい穴）**";
             if (row.Cell is null)
             {
-                sb.AppendLine($"| {row.Label} | {level} | {string.Concat(Enumerable.Repeat("- | ", 11))}- | {mark}: {row.Failure} |");
+                sb.AppendLine($"| {row.Label} | {level} | {string.Concat(Enumerable.Repeat("- | ", 11))}{mark}: {row.Failure} |");
                 continue;
             }
             var x = row.Cell;

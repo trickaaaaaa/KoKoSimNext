@@ -246,6 +246,15 @@ public static class EventTableParser
             var key = body.Substring(0, colon).Trim();
             var value = Unquote(body.Substring(colon + 1).Trim());
 
+            // リストの見出し（variants/outcomes/choices）と同じか浅い深さのキーに戻ったら、読みかけの要素を閉じる。
+            // 閉じた後のキーはイベント直下のもの（後ろに書いた effects: / requires_ob: が最後の要素へ吸われない）。
+            if (!isItem && listKind.Length > 0 && variantsKeyIndent >= 0 && keyIndent <= variantsKeyIndent)
+            {
+                FlushVariant();
+                listKind = "";
+                variantsKeyIndent = linesKeyIndent = -1;
+            }
+
             // 効果のキーは outcomes: の要素の中なら結果ごと、それ以外はイベントの効果へ。
             var target = listKind == "outcomes" && elemOpen ? elemEff : eff;
             if (target.TrySet(key, value, id)) continue;

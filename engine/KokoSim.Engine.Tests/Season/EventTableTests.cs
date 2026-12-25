@@ -76,9 +76,9 @@ events:
     }
 
     /// <summary>
-    /// <c>kind:</c> の全種別が読めること。パーサは未知の語を Random へ落とすので、種別を足したときに
-    /// <c>ParseKind</c> を直し忘れると<b>例外もパース失敗も出ずに Random へ化ける</b>
-    /// （＝週次抽選のプールに入り、重み合計が変わって発火の乱数列までずれる。issue #610 で実際に踏んだ）。
+    /// <c>kind:</c> の全種別が読めること。未知の語は <see cref="FormatException"/> で落ちる（Random へは落とさない）ので、
+    /// 種別を足して <c>ParseKind</c> を直し忘れても黙って Random へ化けはしない。ただし<b>既知の語を別の種別へ
+    /// 読み違える</b>と、週次抽選のプールに入り重み合計が変わって発火の乱数列までずれる（issue #610 で実際に踏んだ）。
     /// </summary>
     [Theory]
     [InlineData("Fixed", EventKind.Fixed)]
@@ -436,6 +436,29 @@ events:
         Assert.Empty(clashes);
     }
 
+    /// <summary>
+    /// 固定イベントは、System の会話が出る週とも重ならない（issue #2976）。講習会がセンバツの選考発表（第42週）、
+    /// 校長の話がスカウトの念押し（第44週）と同じ週に出ていた。比べるのは選考発表・スカウトの候補到着／念押し・
+    /// 年契約の更新・ドラフトの週。
+    /// </summary>
+    [Fact]
+    public void FixedEvents_DoNotShareAWeekWithSystemConversations()
+    {
+        var cal = new SeasonCalendar();
+        var systemWeeks = new (int Week, string Name)[]
+        {
+            (cal.SenbatsuAnnounceWeek, "センバツ選考発表"),
+            (cal.RecruitListWeek, "スカウト候補の到着"),
+            (ScoutMilestones.DeadlineWeek(cal), "スカウトの念押し"),
+            (ContractRenewal.RenewalWeek(cal), "年契約の更新"),
+            (cal.DraftWeek, "ドラフト"),
+        };
+        var clashes = RepositoryEvents().Where(e => e.Kind == EventKind.Fixed && e.CalendarWeek is int)
+            .SelectMany(e => systemWeeks.Where(s => s.Week == e.CalendarWeek!.Value)
+                .Select(s => $"{e.Id}: 第{e.CalendarWeek}週＝{s.Name}と重なる")).ToList();
+        Assert.Empty(clashes);
+    }
+
     /// <summary>スカウトの節目の会話（issue #1035）は週次抽選に載らない System で、スカウトが話す。出すのは判定（ScoutMilestones）。</summary>
     [Fact]
     public void ScoutMilestoneEvents_AreSystemKind_WithScoutVoice()
@@ -481,6 +504,16 @@ events:
         var e = RepositoryEvents().Single(x => x.Id == KokoSim.Engine.Career.ContractRenewal.EventId);
         Assert.Equal(EventKind.System, e.Kind);
         Assert.False(e.HasChoices);   // 段の選択は専用の画面（会話の後）で行う
+    }
+
+    /// <summary>更新の対象はスカウト網を除く（#1064）ので、会話にスカウトは出さない（issue #2978）。会話は3通りのまま。</summary>
+    [Fact]
+    public void ContractRenewalEvent_HasNoScout_AndKeepsThreeVariants()
+    {
+        var e = RepositoryEvents().Single(x => x.Id == KokoSim.Engine.Career.ContractRenewal.EventId);
+        Assert.Equal(3, e.Variants.Count);
+        foreach (var v in e.Variants)
+            Assert.DoesNotContain(v.Lines, l => l.Who == EventRoles.Scout);
     }
 
     /// <summary>
@@ -1087,7 +1120,7 @@ events:
 events:
   - id: principal_talk
     kind: Fixed
-    calendar_week: 44
+    calendar_week: 43
     requires_transfer_draw: true
     text: ""校長に呼ばれた。""
     variants:
@@ -1136,7 +1169,7 @@ events:
         {
             var s = new EventScheduler(events, coeff);
             if (wired) s.TransferHintFilter = () => tier;
-            return s.Week(44, new Xoshiro256Random(7)).SingleOrDefault(f => f.Event.Id == "principal_talk")?.Script.Lines[0].Say;
+            return s.Week(43, new Xoshiro256Random(7)).SingleOrDefault(f => f.Event.Id == "principal_talk")?.Script.Lines[0].Say;
         }
 
         Assert.Equal("高い段。", Talk(TransferHintTier.High));

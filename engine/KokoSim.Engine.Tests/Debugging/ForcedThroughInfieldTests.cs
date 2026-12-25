@@ -124,6 +124,28 @@ public sealed class ForcedThroughInfieldTests
     }
 
     /// <summary>
+    /// 強制発動 <see cref="ForcedOutcome.WildThrowFirstGrounder"/>（issue #2592 の撮影用）: 初球が二塁ゴロで、
+    /// 一塁送球が大きく逸れて拾い直しが間に合わず、打者走者は一塁でアウトにならない。
+    /// </summary>
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(42UL)]
+    public void WildThrowFirstGrounder_ThrowIsWildAndBecomesAnError(ulong seed)
+    {
+        var prog = new MatchProgression(Team("A"), Team("H"), new GameContext { CaptureTimelines = true }, seed,
+            new ScenarioStart { Inning = 1, IsTop = true, Outs = 0 });
+        prog.ForceNext(ForcedOutcome.WildThrowFirstGrounder);
+        Assert.Equal(AdvancePitchResult.Pitch, prog.AdvancePitch());
+        Assert.Equal(AdvancePitchResult.PlateAppearance, prog.AdvancePitch());
+
+        var play = prog.Current!.Play!;
+        Assert.DoesNotContain(play.Judgements, j => j.Label == "打" && j.Kind == JudgementKind.Out);
+        Assert.NotNull(play.Ball.OfType<EndpointBallSegment>().FirstOrDefault(b => b.FromRole == FieldPosition.SecondBase && b.Kind == BallSegmentKind.Throw && b.ToBase == null));
+        // 送球が逸れて回収にも間に合わない＝打者走者は一塁でアウトにならない
+        Assert.NotEmpty(play.Judgements);
+    }
+
+    /// <summary>
     /// 強制発動 <see cref="ForcedOutcome.InfieldLineOut"/>（issue #1724 の撮影用）: 初球が、内野手が通り道で
     /// ノーバウンド捕球するライナーのアウトになる。
     /// </summary>

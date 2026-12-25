@@ -21,7 +21,6 @@ namespace KokoSim.Engine.Match.Game;
 /// <param name="AtBats">今日の打数。</param>
 /// <param name="Hits">今日の安打。</param>
 /// <param name="Rbi">今日の打点。</param>
-/// <param name="ReplacedName">このスロットで直近に退いた選手名（交代表示用。無交代なら null）。</param>
 /// <param name="ConditionValue">調子の真値（連続値・両校とも）。相手校の観測誤認は Shell 側の
 /// <see cref="Players.FormModel.Observe"/> が計算する（設計書02 §3.3, issue #47）。</param>
 /// <param name="Grade">学年（1-3）。両校とも <see cref="Player.Grade"/> から引ける（相手校も生成時に採番済み）。</param>
@@ -31,7 +30,7 @@ namespace KokoSim.Engine.Match.Game;
 /// <param name="StolenBases">今日の盗塁（走者として決めたぶん。その選手が次に打席に立ったとき帯に出る・issue #1743）。</param>
 public sealed record LiveBatterSlot(
     int Order, int? SourceId, int Number, string Name, FieldPosition Position, Handedness Bats,
-    int AtBats, int Hits, int Rbi, string? ReplacedName, double ConditionValue = 0.0,
+    int AtBats, int Hits, int Rbi, double ConditionValue = 0.0,
     int Grade = 0, Handedness Throws = Handedness.Right, int HomeRuns = 0, int StolenBases = 0,
     ThrowingStyle Style = ThrowingStyle.Overhand);
 

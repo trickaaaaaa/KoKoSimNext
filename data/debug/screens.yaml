@@ -468,7 +468,7 @@ screens:
       - read: ngs-district
       - shot: 02-saitama-district-field
 
-  # ── 指導者講習会（issue #1483）。冬のオフ（第42週）に出る質問（費用・今年のテーマ・効果）→ 選ぶ → 何を学んで何が上がったか ──
+  # ── 指導者講習会（issue #1483）。冬のオフ（第41週）に出る質問（費用・今年のテーマ・効果）→ 選ぶ → 何を学んで何が上がったか ──
   - id: seminar-join-1483
     name: "指導者講習会の誘い→参加する（テーマの指導力が上がり部費が減る・結果行・issue #1483）"
     steps:
@@ -529,13 +529,13 @@ screens:
       - shot: 01-skip-outcome
       - read: =ManagerService.Manager.Funds
 
-  # ── 転任判定の前の校長の会話（issue #1606）。教員監督・在任3年目の2月（第44週）。信頼度の段ごとに撮る ──
+  # ── 転任判定の前の校長の会話（issue #1606）。教員監督・在任3年目の2月（第43週）。信頼度の段ごとに撮る ──
 
   - id: principal-talk-high-1606
     name: "転任判定の前の校長の会話・高い段（issue #1606）"
     steps:
       - new_game: {seed: 1}
-      - advance_to_week: {week: 43, year: 1}
+      - advance_to_week: {week: 42, year: 1}
       - set: {ManagerService.Manager.YearsAtSchool: 2, ManagerService.Manager.Trust: 75}
       - call: EventService.Clear()
       - advance_weeks: 1
@@ -557,7 +557,7 @@ screens:
     name: "転任判定の前の校長の会話・中ほどの段（issue #1606）"
     steps:
       - new_game: {seed: 1}
-      - advance_to_week: {week: 43, year: 1}
+      - advance_to_week: {week: 42, year: 1}
       - set: {ManagerService.Manager.YearsAtSchool: 2, ManagerService.Manager.Trust: 60}
       - call: EventService.Clear()
       - advance_weeks: 1
@@ -579,7 +579,7 @@ screens:
     name: "転任判定の前の校長の会話・低い段（issue #1606）"
     steps:
       - new_game: {seed: 1}
-      - advance_to_week: {week: 43, year: 1}
+      - advance_to_week: {week: 42, year: 1}
       - set: {ManagerService.Manager.YearsAtSchool: 2, ManagerService.Manager.Trust: 30}
       - call: EventService.Clear()
       - advance_weeks: 1
@@ -1657,6 +1657,27 @@ screens:
       - click: .fd-item--link[0]
       - wait: 8
       - shot: 04-opened-from-feed
+
+  - id: feed-first-open-2639
+    name: "選手タブを一度も開かずに通知の選手の行を押す＝初回でも例外が出ず、指名した選手が出る。2回目も別の選手が出る（issue #2639）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_weeks: 2
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 5
+      - click: .fd-item--link[4]
+      - wait: 8
+      - read: name
+      - read: "=PlayerSelection.Index"
+      - shot: 01-first-open-from-feed
+      - show: HomeDashboard
+      - wait: 5
+      - click: .fd-item--link[2]
+      - wait: 8
+      - read: name
+      - read: "=PlayerSelection.Index"
+      - shot: 02-second-open-from-feed
 
   - id: favorite-feed-1476
     name: "展望で自校に印（◎○▲）が付くと、開幕の通知に部員の反応を添えて1行出る（issue #1476）"
@@ -2842,23 +2863,23 @@ screens:
       - shot: 03-reason-on-hero
 
   - id: home-advance-next-match-1479
-    name: "ホーム: 大会中は次の試合日まで進める（issue #1479）"
+    name: "ホーム: 大会中は次の試合日まで進める→止まった理由（停止：試合日など）がヒーロー帯に出る（issue #1479・#2965）"
     steps:
       - new_game: {seed: 1}
+      - call: TutorialService.Progress.Dismiss()
       - advance_weeks: 30
       - read: =GameSession.Current.InTournament
-      - show: HomeDashboard
-      - wait: 20
       - call: EventService.Clear()
-      - click: ev-novel
-      - click: ev-novel
-      - click: ev-novel
-      - wait: 10
+      - show: HomeDashboard
+      - wait: 30
       - shot: 01-tournament-hero
       - click: advance-next-match
       - wait: 30
       - read: =GameSession.Current.ReachedMatchDay
       - shot: 02-after-click
+      - click: tm-dialog-no
+      - wait: 10
+      - shot: 03-stop-reason-2965
 
   - id: japan-map-north-2291
     name: "県選択の日本地図の向き（12°）：全国図・東京と沖縄に乗せたとき・北海道/東京の拡大・勢力図（issue #2291）"
@@ -4396,3 +4417,62 @@ screens:
       - read: tb-date
       - read: =GameClock.Week
       - shot: 08-after-week-6
+
+  # ── 使われていない USS の整理（#2650）。全データ画面を巡って書体監査と errors を見る ──
+
+  - id: uss-cleanup-2650
+    name: "新規→主要な全データ画面を順に撮る（USS のクラス整理で崩れていないか・#2650）"
+    steps:
+      - new_game: {seed: 7, prefecture: 14, school: 桜丘, district: 0}
+      - show: HomeDashboard
+      - wait: 5
+      - shot: 00-HomeDashboard
+      - show: PlayerList
+      - wait: 5
+      - shot: 01-PlayerList
+      - show: TrainingPlan
+      - wait: 5
+      - shot: 02-TrainingPlan
+      - show: TournamentPreview
+      - wait: 5
+      - shot: 03-TournamentPreview
+      - show: MemberSetting
+      - wait: 5
+      - shot: 04-MemberSetting
+      - show: LineupSetting
+      - wait: 5
+      - shot: 05-LineupSetting
+      - show: RecordsScreen
+      - wait: 5
+      - shot: 06-RecordsScreen
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 07-ScoutScreen
+      - show: ManagementScreen
+      - wait: 5
+      - shot: 08-ManagementScreen
+      - show: CareerScreen
+      - wait: 5
+      - shot: 09-CareerScreen
+      - show: TeamStrength
+      - wait: 5
+      - shot: 10-TeamStrength
+      - show: MatchPreview
+      - wait: 5
+      - shot: 11-MatchPreview
+      - show: PracticeMatch
+      - wait: 5
+      - shot: 12-PracticeMatch
+      - show: SaveSlots
+      - wait: 5
+      - shot: 13-SaveSlots
+      - show: TeamSetting
+      - wait: 5
+      - shot: 14-TeamSetting
+
+  - id: uss-cleanup-2650-title
+    name: "タイトル画面（TitleScreen.uss の整理で崩れていないか・#2650）"
+    steps:
+      - show: TitleScreen
+      - wait: 5
+      - shot: 00-title

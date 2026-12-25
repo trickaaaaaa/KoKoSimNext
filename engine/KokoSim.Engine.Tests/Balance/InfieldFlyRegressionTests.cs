@@ -66,7 +66,7 @@ public sealed class InfieldFlyRegressionTests
             + $"infieldFlyOuts={infieldFlyOuts}({infieldFlyPerGame:F2}/game, {infieldFlyShare:P1}) "
             + $"outfieldFlyOuts={outfieldFlyOuts}({outfieldFlyPerGame:F2}/game, {outfieldFlyShare:P1})");
 
-        // オーナー承認済み目標（4〜6%・1試合2〜4本）の内側に収める。実ゲーム（永続ロスター＋敵AI）は
+        // オーナー承認済み目標（4〜6%・1試合2〜4本）に対し、許容は 3.5〜6.5%・1試合2〜4本。実ゲーム（永続ロスター＋敵AI）は
         // この汎用母集団より少し低めに出る（issue #1065 実測: 12.2% vs 汎用13.6%）ので、下限側に寄せて
         // マージンを持たせる。
         Assert.InRange(infieldFlyShare, 0.035, 0.065);

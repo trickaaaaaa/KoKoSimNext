@@ -130,7 +130,7 @@ F1でGoが出た後は「既存画面の移行（F2/F3）」と「未実装画�
 |---|---|---|
 | ~~**F0 フォント基盤**~~ **完了 2026-07-21** | フォント取得（OFL同梱）・SDF化・ユーティリティクラス・書体検証ボード。SDF生成は `Assets/Editor/FontAssetBuilder.cs` にツール化（メニュー「KokoSim/Fonts」）。文字セットは `data/` のYAMLを走査して自動収集する＝語彙を増やしても豆腐が出ない。生成条件は 64pt / padding 6 / SDFAA / 4096角 / **Static**（Dynamicだと終了時にアトラスがクリアされる）。和文6書体×32.8MB＋Oswald2書体で計205MB | ✅ 書体確定済み |
 | **F1 試作2画面** <br>**実装完了 2026-07-21・ゲート待ち** | **`.ui-root` の既定フォントを Plex Regular へ差し替え済み（＝旧 KokoSimFont の豆腐758字も同時に解消。§8参照）。** ScoreboardStrip化したTopBar（案B「升目グリッド」）＋大会展望を新文法へ。角丸を 6/8/6/2 へ縮小。**文法カバレッジ確認**は §10 に結果 | before/after比較 → **全面展開のGo/NoGo** |
-| **F2 試合の顔** <br>**実装完了 2026-07-21・ゲート待ち** | LineScorePanel（案A「統合1枚板」）で MatchLive 上部2段を置換。ライブ用のラインスコアはエンジンの観測 seam（`MatchLiveSnapshot.AwayLine/HomeLine`）を拡張して供給する。縦書き選手名は VerticalName 部品として1点試作済み（`screenshots/f2-vertical-name-trial.png`） | スクショ確認・縦書き採否 |
+| **F2 試合の顔** <br>**実装完了 2026-07-21・ゲート待ち** | LineScorePanel（案A「統合1枚板」）で MatchLive 上部2段を置換。ライブ用のラインスコアはエンジンの観測 seam（`MatchLiveSnapshot.AwayLine/HomeLine`）を拡張して供給する。縦書き選手名は VerticalName 部品として1点試作済み（#2650 で撤去）（`screenshots/f2-vertical-name-trial.png`） | スクショ確認・縦書き採否 |
 | ~~**F3 全画面展開**~~ **完了 2026-07-22** | 疑似ボールド全廃（146ルール→Plex実ウェイト）、形の角化（67箇所）、校名とページ見出しの明朝化、英語eyebrowの残存廃止。**残作業4件（ホーム主役帯1-A／数値のOswald化2-B／人名の明朝3-A／練習アンバー4-B）も実装＋実機検証して push 済み（0cf61dd）**。詳細は §9-5〜9 | スクショ確認 ✅ |
 | ~~**F4 仕上げ**~~ **完了 2026-07-22** | 旧フォント参照の残存grep＝**実参照ゼロ確認**（残るはルール説明コメントのみ）。疑似ボールド `-unity-font-style: bold` の**実宣言ゼロ**（ComponentGallery の2箇所を実ウェイト化）。UI-BUILD-METHOD.md に「書体3役ルール」節を追加＋CLAUDE.md UI原則に要点追記＋README-Unity.md のフォント記述を最新化。**頻出字の事前ベイクは見送り（後回し可）** | 完了報告 ✅ |
 
@@ -156,8 +156,8 @@ F1でGoが出た後は「既存画面の移行（F2/F3）」と「未実装画�
 ## 9. 未決事項（各ゲートでユーザーが決める。実装で勝手に決めない）
 
 1. ~~**ScoreboardStripの適用範囲**~~ → **2026-07-21 クローズ**。**全画面ヘッダー**（TopBar が単一ソースなので1改修で全画面波及）
-2. ~~**縦書き選手名**（甲子園両翼式）~~ → **2026-07-21 保留（部品は温存）**。VerticalName として試作済み
-   （`UiComponents.VerticalName` ＋ components.uss の `.vname*`。見え方は `screenshots/f2-vertical-name-trial.png`）。
+2. ~~**縦書き選手名**（甲子園両翼式）~~ → **2026-07-21 保留**（部品は #2650 で撤去＝使われていなかった。採るときは作り直す）。VerticalName として試作済み
+   （旧 `UiComponents.VerticalName` ＋ components.uss の `.vname*`。見え方は `screenshots/f2-vertical-name-trial.png`）。
    **すぐには使わない**＝どの画面にも当てない。実装方法として辞書に残し、使いどころが出たら当てる
 3. ~~**書体の最終確定**~~ → **2026-07-21 クローズ**。§2 の表を参照（明朝は Bold＋ExtraBold 併用、本文 IBM Plex Sans JP、数字 Oswald、掲示板 DotGothic16）
 4. ~~**角丸の最終値**~~ → **2026-07-21 クローズ**。**カード6 / モーダル8 / パネル6 / チップ2**（旧 12/16/10/6 から縮小）。

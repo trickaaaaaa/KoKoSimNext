@@ -87,10 +87,10 @@ public static class SpringChoiceSimulation
             ?? throw new InvalidOperationException("data/ が見つからない（--data で指定する）");
         foreach (var pref in o.Prefectures)
         {
-            if (PrefectureNames.IdOf(pref) < 0) throw new ArgumentException($"県名が不明: {pref}");
+            if (PrefectureNames.IdOf(pref) < 0) throw new UsageException($"県名が不明: {pref}");
             var fmt = Path.Combine(dataDir, "pref-formats", pref + ".yaml");
             if (File.Exists(fmt) && File.ReadAllText(fmt).Contains("\nspring:", StringComparison.Ordinal))
-                throw new ArgumentException($"{pref} は春季の地区予選を持つ県（この測定は前段を省けないので使えない）");
+                throw new UsageException($"{pref} は春季の地区予選を持つ県（この測定は前段を省けないので使えない）");
         }
 
         var vocab = SchoolNamesLoader.LoadFromFile(Path.Combine(dataDir, "school-names.yaml"));

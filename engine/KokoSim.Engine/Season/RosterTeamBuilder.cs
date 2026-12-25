@@ -295,7 +295,6 @@ public static class RosterTeamBuilder
 
         // 控えは1本の名簿（issue #381）。守備位置は「投手として置くか否か」を能力から導出して付ける
         // （#366: 属性ではなく配置。継投の既定指名・当日の出来のサンプリングがこの配置を見る）。
-        var bullpen = new List<Player>();
         var bench = new List<Player>();
         foreach (var dp in spec.Reserves ?? Array.Empty<DevelopingPlayer>())
         {
@@ -315,7 +314,7 @@ public static class RosterTeamBuilder
             PitcherSlot = spec.PitcherSlot,
             DhSlot = spec.DhSlot,
             StartingPitcher = startingPitcher,
-            Reserves = TeamReserves.Merge(bullpen, bench),
+            Reserves = TeamReserves.Merge(Array.Empty<Player>(), bench),
             Tactics = spec.Tactics,
             Captain = captainPlayer,
         };

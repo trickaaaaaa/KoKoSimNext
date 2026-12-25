@@ -51,7 +51,6 @@ public static class TournamentForkKeys
     public const ulong TournamentDraw = 0x44_52_41_57UL;      // 'DRAW'
     public const ulong RegionalPlayoffDraw = 0x50_4C_59_44UL; // 'PLYD'
     public const ulong BlockDraw = 0xB10C_D2A3UL;
-    public const ulong RegionalRecorder = 0xB10C_57AD_0000UL;
     public const ulong AceRestSalt = 0xACE5_5A17UL;
     public const ulong KnockoutBackground = 0xB6B6_0000UL;
     public const ulong KnockoutPlayer = 0xA5A5_0000UL;
@@ -60,8 +59,8 @@ public static class TournamentForkKeys
 
     /// <summary>地区大会の優勝決定戦（プレーオフ）の試合。組ごとに <c>MatchPlayoffMatch + 組の添字</c>（足し算）で分岐する。</summary>
     public const ulong RegionalPlayoffMatch = 0x50_4C_59_4DUL; // 'PLYM'
-    /// <summary>球場の抽選（設計書13）。大会の乱数（PrefTournamentEngine）または1試合の乱数（BackgroundMatchResolver）から分岐し、
-    /// 親が別々なので互いには衝突しない。どちらの親でも他のキーは大きな値＝13 と重ならない。</summary>
+    /// <summary>球場の抽選（設計書13）。裏試合の球場の抽選（BackgroundMatchResolver）が1試合の乱数から分岐する。
+    /// 他のキーは大きな値＝13 と重ならない。</summary>
     public const ulong StadiumDraw = 13;
 
     // --- 県大会の道のり打ち直しの試合ごとの分岐（校ID・相手校ID・残りラウンドを XOR で混ぜる） ---
@@ -91,7 +90,6 @@ public static class TournamentForkKeys
         new(nameof(KoshienQualifier), KoshienQualifier, QualifierBits, ForkScope.QualifierRoot),
         new(nameof(AutumnQualifier), AutumnQualifier, QualifierBits, ForkScope.QualifierRoot),
         new(nameof(BlockDraw), BlockDraw, 0, ForkScope.Tournament),
-        new(nameof(RegionalRecorder), RegionalRecorder, 0, ForkScope.Tournament),
         new(nameof(AceRestSalt), AceRestSalt, 0, ForkScope.Tournament),
         new(nameof(KnockoutBackground), KnockoutBackground, CardBits, ForkScope.Tournament),
         new(nameof(KnockoutPlayer), KnockoutPlayer, CardBits, ForkScope.Tournament),

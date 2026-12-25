@@ -260,9 +260,9 @@ public sealed class MatchLiveSnapshotTests
         Assert.Equal(cur.BatterName, offense[cur.BatterOrder - 1].Name);
     }
 
-    // 代打を送ると、スナップショットの該当スロットが代打選手へ入れ替わり、退いた選手名が ReplacedName に載る。
+    // 代打を送ると、スナップショットの該当スロットが代打選手へ入れ替わり、退いた選手は打順から消える。
     [Fact]
-    public void PinchHit_SwapsSlot_AndRecordsReplacedName()
+    public void PinchHit_SwapsSlot()
     {
         var prog = NewPinchHitProg();
         while (prog.Advance() && prog.Current!.Inning < 7) { }
@@ -288,11 +288,10 @@ public sealed class MatchLiveSnapshotTests
         var after = prog.Snapshot();
         var slot = after.Home.Lineup.FirstOrDefault(s => s.Name == PinchHitterName);
         Assert.NotNull(slot);
-        // 代打前に同じ打順スロットにいた選手が、退いた選手名として載っている。
+        // 代打前に同じ打順スロットにいた選手が、代打と入れ替わっている。
         var slotIndex = after.Home.Lineup.ToList().IndexOf(slot!);
         var replaced = before.Home.Lineup[slotIndex].Name;
         Assert.NotEqual(PinchHitterName, replaced); // 代打前には居なかった
-        Assert.Equal(replaced, slot.ReplacedName);
         // 退いた選手は打順に残っていない。
         Assert.DoesNotContain(after.Home.Lineup, s => s.Name == replaced);
     }

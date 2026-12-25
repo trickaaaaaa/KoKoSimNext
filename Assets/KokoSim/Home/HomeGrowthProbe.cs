@@ -80,7 +80,7 @@ namespace KokoSim.Unity.Home
                 for (var f = 0; f < 4; f++) { yield return null; yield return new WaitForEndOfFrame(); }
             }
 
-            // 他画面の回帰確認（.topbar-slot / .card__scroll は共通USS＝全画面に効く）
+            // 他画面の回帰確認（.topbar-slot は共通USS＝全画面に効く）
             foreach (var screen in new[] { "PlayerList", "TrainingPlan", "RecordsScreen", "ManagementScreen", "MemberSetting" })
             {
                 var d2 = Open(screen);

@@ -1,6 +1,7 @@
 using System;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Players;
+using KokoSim.Engine.Replay;
 using KokoSim.Engine.Season;
 
 namespace KokoSim.Engine.Saves;
@@ -10,6 +11,9 @@ namespace KokoSim.Engine.Saves;
 /// 読み込み時に「保存時の Δ − いまの Δ」だけ表示Lvをずらす＝物理Lv（今の物差し）は保存したときと同じ。
 /// 対象: 自校の部員（能力・才能上限・精神力・リード・成長推移）、入部予定者（本人と見立て）、スカウト候補（本人と見立て）、
 /// 全国の永続ロスター（AI校の選手）。弾道・守備位置適性・性格・km/h・目安投球数は物差しの外なので触らない。
+/// 注目試合の再生データ（<see cref="MatchReplayBook"/>）は選手を表示Lvのまま持ち、ずらすと対応（主将・先発・回復・週の球数）が崩れるので
+/// ずらさず<b>全部捨てる</b>（Δ がずれているときだけ。エンジンの版が変わった記録を捨てる決まり #2493 と同じ扱い）。
+/// 固定の試合での再生可否判定は Δ を変えても変わらず、残すと黙って別の試合を再生してしまうため。
 /// </summary>
 public static class AbilityScaleSaveMigration
 {
@@ -21,6 +25,7 @@ public static class AbilityScaleSaveMigration
         var by = savedDelta - AbilityScale.Delta;
         if (by == 0) return;
 
+        s.MatchReplays.Clear();
         foreach (var p in s.Roster) ShiftDeveloping(p, by);
         if (s.Incoming is { } inc)
         {
