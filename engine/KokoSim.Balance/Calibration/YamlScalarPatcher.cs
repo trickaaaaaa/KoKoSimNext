@@ -19,7 +19,7 @@ public static class YamlScalarPatcher
         var lines = SplitLines(yaml);
         var hit = Find(lines, path);
         if (!double.TryParse(hit.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
-            throw new ArgumentException($"{path} の値 '{hit.Value}' は数値でない");
+            throw new UsageException($"{path} の値 '{hit.Value}' は数値でない");
         return v;
     }
 
@@ -38,11 +38,32 @@ public static class YamlScalarPatcher
 
     private static string[] SplitLines(string yaml) => yaml.Split('\n');
 
+    /// <summary>
+    /// 末尾のキー名が <paramref name="name"/> の葉のパス（重複していれば全部）。名前だけで係数を指す道具が、
+    /// 同名の節違いを区別するのに使う（issue #2996）。
+    /// </summary>
+    public static IReadOnlyList<string> PathsEndingWith(string yaml, string name)
+    {
+        var result = new List<string>();
+        Scan(SplitLines(yaml), full => full.Split('.')[^1] == name, (full, _) => result.Add(full));
+        return result;
+    }
+
     private static Hit Find(string[] lines, string path)
+    {
+        Hit? found = null;
+        Scan(lines, full => full == path, (_, hit) =>
+        {
+            if (found is not null) throw new UsageException($"{path} が YAML に2回ある");
+            found = hit;
+        });
+        return found ?? throw new UsageException($"{path} が YAML に無い（ブロック形式の mapping の葉だけを扱う）");
+    }
+
+    private static void Scan(string[] lines, Func<string, bool> match, Action<string, Hit> onHit)
     {
         var stack = new List<(int Indent, string Key)>();
         int? seqIndent = null;
-        Hit? found = null;
         for (var i = 0; i < lines.Length; i++)
         {
             var raw = lines[i].TrimEnd('\r');
@@ -74,13 +95,11 @@ public static class YamlScalarPatcher
                 continue;
             }
             var full = string.Join(".", stack.Select(s => s.Key).Append(key));
-            if (full != path) continue;
-            if (found is not null) throw new ArgumentException($"{path} が YAML に2回ある");
+            if (!match(full)) continue;
             var lead = valueText.Length - valueText.TrimStart(' ').Length;
             var value = valueText.Trim();
-            found = new Hit(i, restStart + lead, value.Length, value);
+            onHit(full, new Hit(i, restStart + lead, value.Length, value));
         }
-        return found ?? throw new ArgumentException($"{path} が YAML に無い（ブロック形式の mapping の葉だけを扱う）");
     }
 
     /// <summary>行末コメント（空白＋#）を除いた値の部分。値の先頭の空白は残す（位置の計算に使う）。</summary>

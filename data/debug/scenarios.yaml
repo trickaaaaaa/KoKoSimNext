@@ -104,7 +104,7 @@ scenarios:
     bases: [2]
     count: { balls: 1, strikes: 2 }
     force: DroppedThirdStrike
-    seed: 1010
+    seed: 1010 # CaptureScenarioFirstPlayTests が見張る（issue #2994）
 
   - id: walkoff-lab
     name: サヨナラ検証（9回裏無死一三塁・同点）
@@ -721,7 +721,7 @@ scenarios:
     outs: 0
     bases: [2]
     force: Single
-    seed: 99 # issue #1870 案C: レフト前ヒット・直接返球で本塁憤死
+    seed: 845 # issue #1870 案C: 直接返球で本塁憤死（旧 99 はショートのエラーにずれた＝issue #2994 で選び直し。ライト前ヒット→直接返球。CaptureScenarioFirstPlayTests が見張る）
 
   # 内野ゴロの一塁送球（issue #1095: 送球の振りかぶりで体を閉じる補正の確認）。最初の打席がサードゴロ。
   # チームは呼び出し側シード 1 で組む前提（ThrowWindupScenarioTests と同じ。撮影時は GameSeedOverrideForCapture = 1）
@@ -772,9 +772,9 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 20263149
+    seed: 1968 # issue #2994: 旧 20263149 はファーストフライにずれたため選び直し（3-1。CaptureScenarioFirstPlayTests が見張る）
 
-  # ピッチャーフライを投手が追って捕る（投手の足が滑って見えた件）。最初の打席が投手への飛球（初球・7.4m を約3.4秒で寄る）。
+  # ピッチャーフライを投手が追って捕る（投手の足が滑って見えた件）。最初の打席が投手への飛球（初球）。
   # チームは呼び出し側シード 1 で組む前提（if-grounder-1b-cover-lab と同じ顔ぶれ）
   - id: p-fly-lab
     name: 守備検証・ピッチャーフライを投手が捕る（1回表無死）
@@ -783,9 +783,9 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 20271776
+    seed: 2167 # issue #2994: 旧 20271776 はセンターフライにずれたため選び直し（初球のピッチャーフライ。CaptureScenarioFirstPlayTests が見張る）
 
-  # 同じく、寄りが速め（7.7m を約2.1秒）のピッチャーフライ
+  # 同じく、寄りが p-fly-lab より速め（距離÷秒が大きい）のピッチャーフライ
   - id: p-fly-lab-fast
     name: 守備検証・ピッチャーフライを投手が捕る・寄りが速め（1回表無死）
     away: { school: "AI:tier=C", score: 0 }
@@ -793,7 +793,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 20270651
+    seed: 3864 # issue #2994: 旧 20270651 はセンターフライにずれたため選び直し（初球のピッチャーフライ・寄りは p-fly-lab より速い。CaptureScenarioFirstPlayTests が見張る）
 
   # 外野からの長い送球のワンバウンドの撮影用（issue #2329）
   - id: of-home-throw-single-2329

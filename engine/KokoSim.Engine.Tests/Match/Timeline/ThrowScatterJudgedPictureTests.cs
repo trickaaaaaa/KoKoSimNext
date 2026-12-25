@@ -145,12 +145,30 @@ public class ThrowScatterJudgedPictureTests
     [Fact]
     public void DisplayOnlyScatter_StaysInsideTheWildThreshold()
     {
+        // 係数から閾値を計算して比べる（上限の式を書き写さない）。判定は HomePlayResolver.IsWildThrow と同じ式。
+        var fc = new KokoSim.Engine.Match.Fielding.FieldingCoefficients();
+        var bc = new KokoSim.Engine.Match.Game.BaserunningCoefficients();
+        double Th(int acc, double baseProb, double slope)
+            => ThrowScatterModel.WildThresholdCmForProbability(
+                ThrowScatterModel.SigmaCmForAccuracy(acc), MathUtil.Clamp(baseProb - (acc - 50) * slope, 0.0, 1.0));
         var rng = new Xoshiro256Random(3);
-        foreach (var acc in new[] { 1, 30, 50, 99 })
+        foreach (var acc in new[] { 1, 30, 50, 70, 99 })
         {
-            var cap = ThrowScatterAssigner.DisplayRadialCapSigma * ThrowScatterModel.SigmaCmForAccuracy(acc);
+            var thresholds = new[]
+            {
+                Th(acc, fc.ThrowErrorBaseProb, fc.ThrowErrorAccuracySlope),            // 一塁
+                Th(acc, bc.RelayThrowErrorBaseProb, bc.WildThrowAccuracySlope),        // 本塁
+                Th(acc, bc.ThirdThrowErrorBaseProb, bc.WildThrowAccuracySlope),        // 三塁
+                Th(acc, bc.DoublePlayPivotThrowErrorBaseProb, bc.WildThrowAccuracySlope), // 転送
+                Th(acc, bc.DoubledOffThrowErrorBaseProb, bc.WildThrowAccuracySlope),   // 戻し送球
+                Th(acc, bc.BuntForceThrowErrorBaseProb, bc.WildThrowAccuracySlope),    // 封殺
+            };
+            var min = thresholds.Min();
             for (var i = 0; i < 20_000; i++)
-                Assert.True(ThrowScatterAssigner.DisplayScatter(acc, rng).RadialCm <= cap + 1e-9);
+            {
+                var r = ThrowScatterAssigner.DisplayScatter(acc, rng, fc, bc).RadialCm;
+                Assert.True(r <= min + 1e-9, $"精度{acc}: 逸れ {r}cm が最小の閾値 {min}cm を超えた");
+            }
         }
     }
 

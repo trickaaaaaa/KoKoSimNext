@@ -1022,7 +1022,8 @@ public sealed class AtBatSession
         var spread = _batting.WhiffStuffSpreadSlope != 0.0 || _batting.WhiffSharpnessSpreadSlope != 0.0;
         if (plan.Type == PitchType.Fastball)
         {
-            if (!spread) return features;
+            // 基準は高めの直球の伸び（whiff_ride_height_slope）も使う＝2つの傾きが0でも伸びの係数が非0なら作る。
+            if (!spread && _batting.WhiffRideHeightSlope == 0.0) return features;
             // 球威の差の基準＝同じ球速で球威50のストレート（issue #2029）。表引きだけ（RNG非消費）。
             var nominal = TrajectoryFeatureTable.LookupFeatures(
                 _ctx.Aerodynamics, _ctx.Mound, NominalSpin(PitchType.Fastball), plan.VelocityKmh);

@@ -34,7 +34,6 @@ public static class PrefFormatLoader
         public string DistrictAssignment { get; set; } = "none";
         public bool SeedExemption { get; set; }
         public List<StageDto>? Stages { get; set; }
-        public StadiumsDto? Stadiums { get; set; }
         public SpringDto? Spring { get; set; }
 
         public PrefFormat ToModel() => new()
@@ -52,7 +51,6 @@ public static class PrefFormatLoader
             },
             SeedExemption = SeedExemption,
             Stages = (Stages ?? new List<StageDto>()).Select(s => s.ToModel()).ToList(),
-            Stadiums = Stadiums?.ToModel() ?? StadiumPlan.None,
             Spring = Spring is null ? null : new PrefFormatDistrictParser.SpringDistrictRule(Spring.AdvanceTotal, Spring.ExemptAutumnTop),
         };
     }
@@ -61,14 +59,6 @@ public static class PrefFormatLoader
     {
         public int? AdvanceTotal { get; set; }
         public int ExemptAutumnTop { get; set; }
-    }
-
-    private sealed class StadiumsDto
-    {
-        public string? Final { get; set; }
-        public List<string>? Early { get; set; }
-
-        public StadiumPlan ToModel() => new(Final, Early ?? new List<string>());
     }
 
     private sealed class StageDto

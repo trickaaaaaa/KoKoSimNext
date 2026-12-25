@@ -1026,7 +1026,10 @@ public static partial class TimelineBuilder
                 // （ボールの Carry セグメントと同時にベースへ着く）。投手カバーは firstBaseCoverer=一塁手自身なので
                 // 上のループで押し出し済み＝生成されない。体が刺殺時刻までに走り切れない残り（ベースへ踏み込む脚）は
                 // reach ぶんで詰める（StopWithinReach。他の運びレッグと同型で脚力を超えさせない, LegSpeedTests）。
-                if (play.UnassistedPutout && play.FielderRole == FieldPosition.FirstBase)
+                // 捕球ミスの失策で確定した打席（ErrorKind=Catch）は、判定が 3U の旗を立てた後に失策を引くので旗が残る。
+                // 弾いた一塁手は一塁へ走らず、こぼれた球へ寄って拾い直す（#2999）。
+                if (play.UnassistedPutout && play.FielderRole == FieldPosition.FirstBase
+                    && !(play.Result == BattedBallResult.Error && play.ErrorKind == FieldingErrorKind.Catch))
                 {
                     var firstBaseman = Find(fielders, FieldPosition.FirstBase);
                     if (firstBaseman is not null && play.ThrowArriveSeconds is { } putoutArrive)

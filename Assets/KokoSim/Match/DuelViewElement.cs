@@ -67,7 +67,7 @@ namespace KokoSim.Unity.Match
                 return;
             }
 
-            // リグ未結線時のフォールバック（固定480×270の整数倍スナップ）
+            // リグ未結線時のフォールバック（基準960×540（DuelStageRig.BaseWidth/BaseHeight）の整数倍スナップ）
             int s = Mathf.Max(1, Mathf.FloorToInt(
                 Mathf.Min(wPx / DuelStageRig.BaseWidth, hPx / DuelStageRig.BaseHeight)));
             style.width = DuelStageRig.BaseWidth * s / sppp;

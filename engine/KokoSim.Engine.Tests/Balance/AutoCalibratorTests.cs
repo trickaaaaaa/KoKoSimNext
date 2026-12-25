@@ -104,6 +104,31 @@ public sealed class AutoCalibratorTests
     }
 
     [Fact]
+    public void EdgeInBandButNotCentered_KeepsTheEdgeValueAndIsNotUnreachable()
+    {
+        // 帯 0.40〜0.60（中心 0.50・許容 ±0.01）。今の値 0.30 で 0.30、範囲の端 1.0 で 0.45＝中心には届かないが帯の中（issue #2996）
+        var band = Band("m", "k", 0.40, 0.60, +1);
+        var sim = new FakeSim(k => new() { ["m"] = 0.30 + 0.15 * k["k"] });
+        var r = Run(new[] { band }, new() { ["k"] = 0.0 }, sim);
+
+        var o = Assert.Single(r.Bands);
+        Assert.Equal(BandStatus.InBand, o.Status);
+        Assert.Equal(1.0, r.Final["k"]);
+        Assert.False(r.HasUnreachable);
+    }
+
+    [Fact]
+    public void Recenter_BandAlreadyInBandAtTheEdge_IsNotUnreachable()
+    {
+        // はじめから帯の中（0.45）で、係数は範囲の端。中心へは寄れないが帯の中
+        var band = Band("m", "k", 0.40, 0.60, +1);
+        var sim = new FakeSim(k => new() { ["m"] = 0.30 + 0.15 * k["k"] });
+        var r = Run(new[] { band }, new() { ["k"] = 1.0 }, sim, recenter: true);
+        Assert.False(r.HasUnreachable);
+        Assert.NotEqual(BandStatus.Unreachable, r.Bands[0].Status);
+    }
+
+    [Fact]
     public void WrongDirectionInTheMap_IsReportedAsUnreachableWithAHint()
     {
         // 表は「上げると上がる」だが、実際は上げると下がる
@@ -246,8 +271,8 @@ public sealed class YamlScalarPatcherTests
     [Fact]
     public void MissingPath_Throws()
     {
-        Assert.Throws<ArgumentException>(() => YamlScalarPatcher.Read(Yaml, "batting.nope"));
-        Assert.Throws<ArgumentException>(() => YamlScalarPatcher.Read(Yaml, "pitching.control_to_sigma"));
+        Assert.ThrowsAny<ArgumentException>(() => YamlScalarPatcher.Read(Yaml, "batting.nope"));
+        Assert.ThrowsAny<ArgumentException>(() => YamlScalarPatcher.Read(Yaml, "pitching.control_to_sigma"));
     }
 }
 

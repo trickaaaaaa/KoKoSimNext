@@ -89,7 +89,7 @@ public sealed class KnockoutPlacementTests
     private static List<TournamentMatchRecord> RecordedMatches(IReadOnlyList<School> field, ulong seed)
     {
         var rng = new Xoshiro256Random(seed);
-        var recorder = new TournamentRecorder(StadiumPlan.None, rng.Fork(1));
+        var recorder = new TournamentRecorder();
         Knockout.Run(field, Coeff, rng, recorder: recorder);
         return recorder.Records.ToList();
     }

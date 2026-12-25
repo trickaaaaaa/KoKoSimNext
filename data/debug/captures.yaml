@@ -3311,3 +3311,47 @@ captures:
     video: {from: start, to: end, fps: 24}
     probes: [SetHeadDiag]
     overrides: {DuelPitcherArmSlot.Enabled: true}
+
+  # ── スイング中の横ずれ補正が働く（issue #2652）。旧＝補正を止める（以前の絵）／新＝既定。BatterRootDiag の根Δx が接触まで0になり、BatContactDiag の芯→打点が悪化しないか ──
+  - id: swing-rebase-x-R-old
+    name: "スイング中の横ずれ補正・右打者・旧（#2652 以前＝補正なし・立ち位置 -0.90）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterRootDiag, BatContactDiag]
+    overrides: {DuelTuning.SwingRebaseXOffForCapture: true}
+
+  - id: swing-rebase-x-R-new
+    name: "スイング中の横ずれ補正・右打者・新"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterRootDiag, BatContactDiag]
+
+  - id: swing-rebase-x-L-old
+    name: "スイング中の横ずれ補正・左打者・旧（#2652 以前＝補正なし・立ち位置 -0.90）"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterRootDiag, BatContactDiag]
+    overrides: {DuelTuning.BatterForceLeftForCapture: true, DuelTuning.SwingRebaseXOffForCapture: true}
+
+  - id: swing-rebase-x-L-new
+    name: "スイング中の横ずれ補正・左打者・新"
+    scenario: fresh-start
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 7
+    video: {from: start, to: end, fps: 24}
+    probes: [BatterRootDiag, BatContactDiag]
+    overrides: {DuelTuning.BatterForceLeftForCapture: true}
