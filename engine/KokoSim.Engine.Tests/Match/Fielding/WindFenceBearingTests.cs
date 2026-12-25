@@ -147,4 +147,61 @@ public sealed class WindFenceBearingTests
         Assert.True(newR <= oldR);
         Assert.True(newL >= oldL - 20);   // 左は増える側（ポール外で落とす分だけ少し減りうる）
     }
+
+    // ---- issue #2952: 柵の手前に落ちた飛球も、落ちた場所でフェア／ファウルを決める ----
+
+    private static FieldingPlay Play(BattedBall b, FieldGeometry f)
+        => FieldingResolver.ResolveDetailed(b, f, Aero, BatterAttributes.LeagueAverage, f.StandardAlignment(), C, new Xoshiro256Random(1));
+
+    private static bool IsFoulOutcome(FieldingPlay p) => p.Result == BattedBallResult.Foul || p.FoulFly;
+
+    [Theory]
+    [InlineData(-43.0)]
+    [InlineData(-44.0)]
+    public void Hamakaze_FlyDriftingOutsideLeftLine_IsFoul_NotHit(double bearing)
+    {
+        var f = Koshien(new Vector3D(-4, 0, 0));
+        var b = Ball(125, 35, bearing);
+        var g = Fly(b, f);
+        Assert.False(g.CrossedFence);
+        Assert.True(Math.Atan2(g.LandingPosition.X, g.LandingPosition.Z) < -Math.PI / 4);
+        Assert.True(IsFoulOutcome(Play(b, f)));
+    }
+
+    [Fact]
+    public void Hamakaze_FlyDriftingInsideRightLine_IsNotFoul()
+    {
+        var f = Koshien(new Vector3D(-4, 0, 0));
+        var b = Ball(125, 35, 46);
+        var g = Fly(b, f);
+        Assert.InRange(Math.Atan2(g.LandingPosition.X, g.LandingPosition.Z) * 180 / Math.PI, 40, 45);
+        Assert.False(IsFoulOutcome(Play(b, f)));
+    }
+
+    [Fact]
+    public void WindDriftedFoulFly_CaughtByFielder_IsFoulFlyOut()
+    {
+        var f = Koshien(new Vector3D(-4, 0, 0));
+        var found = false;
+        for (var kmh = 80.0; kmh <= 130.0 && !found; kmh += 2)
+            for (var bearing = -45.0; bearing <= -40.0; bearing += 1)
+            {
+                var b = Ball(kmh, 55, bearing);
+                var g = Fly(b, f);
+                if (g.CrossedFence || Math.Atan2(g.LandingPosition.X, g.LandingPosition.Z) >= -Math.PI / 4) continue;
+                var p = Play(b, f);
+                _out.WriteLine($"{kmh} {bearing} land=({g.LandingPosition.X:F1},{g.LandingPosition.Z:F1}) apex={g.ApexHeightM:F1} {p.Result} ff={p.FoulFly}");
+                Assert.True(IsFoulOutcome(p));
+                if (p.FoulFly) { Assert.Equal(BattedBallResult.Out, p.Result); found = true; break; }
+            }
+        Assert.True(found);
+    }
+
+    [Fact]
+    public void NoWind_BearingOnlyDecidesFoul()
+    {
+        var f = Koshien(Vector3D.Zero);
+        Assert.True(IsFoulOutcome(Play(Ball(125, 35, -46), f)));
+        Assert.False(IsFoulOutcome(Play(Ball(125, 35, -44), f)));
+    }
 }
