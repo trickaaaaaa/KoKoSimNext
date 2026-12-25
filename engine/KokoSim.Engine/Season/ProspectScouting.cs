@@ -142,6 +142,7 @@ public static class ProspectScouting
     /// <summary>
     /// 口説き落とした候補を入部予定者の見立てへ移す（issue #2484）。候補一覧で4分野を見せていた
     /// （<see cref="ScoutReport.Tier"/> が2以上）なら、その値をそのまま引き継ぐ＝見えていた値は変わらない。
+    /// 隠し項目（成長タイプ・伸びしろ・性格・怪我耐性）は段によらず契約の開示で引く（issue #2991）。
     /// 段1は4分野を持たない（0のまま）ので、契約の開示で受動枠の子と同じ <see cref="Survey(DevelopingPlayer, double, TeamStrengthCoefficients, ProspectScoutingCoefficients, IRandomSource)"/> を引き直す
     /// ＝「見立て無しの0」がランクGとして出ない。乱数は呼び出し側が渡す専用ストリーム（不変条件#2）。
     /// </summary>
@@ -150,13 +151,21 @@ public static class ProspectScouting
         TeamStrengthCoefficients strength, ProspectScoutingCoefficients c, IRandomSource rng)
     {
         if (report is null || report.Tier < 2) return Survey(p, disclosure, strength, c, rng);
+        // 隠し項目は受動枠の子・段1と同じ契約の開示で引く（issue #2991・オーナー決定A）。4分野の値は引き継ぐ。
+        var d = MathUtil.Clamp(disclosure, 0.0, 1.0);
+        var reveal = c.RevealMin + (c.RevealMax - c.RevealMin) * d;
         return new ProspectReport
         {
+            PlayerId = p.Id,
             Name = p.Name,
             Batting = report.Batting,
             Mobility = report.Mobility,
             Defense = report.Defense,
             Pitching = report.Pitching,
+            KnowsGrowthType = MathUtil.Chance(reveal, rng),
+            KnowsPotential = MathUtil.Chance(reveal, rng),
+            KnowsPersonality = MathUtil.Chance(reveal, rng),
+            KnowsInjuryResistance = MathUtil.Chance(reveal, rng),
         };
     }
 
