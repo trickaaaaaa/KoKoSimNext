@@ -144,6 +144,15 @@ captures:
     video: {from: result-0.6, to: end, fps: 30}
     probes: [RunnerDiag]
     attempts: 6
+  # バント構えの上体（胴の補正を切る・issue #2923）。chest の位置が構えのループで揺れない（右打者。左打者は DuelStageGuardTests の mirrored で見る）
+  - id: bunt-stance-torso-2923-right
+    name: "バント構えで上体がひねられて飛ばない・右打者（issue #2923）"
+    scenario: steal-sign-lab
+    manager: away
+    view: rig
+    sign: Bunt
+    duel_seconds: 6
+    probes: [BatterBodyDiag, BatterClipDiag]
   - id: bunt-throw-1089
     name: "バント処理の送球が低く速い（issue #1089）"
     scenario: steal-sign-lab
