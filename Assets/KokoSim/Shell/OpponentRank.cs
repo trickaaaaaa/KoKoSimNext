@@ -15,6 +15,9 @@ namespace KokoSim.Unity.Shell
         private static readonly Dictionary<int, TeamStrength> Cache = new Dictionary<int, TeamStrength>();
         private static (int Year, int Week, int Day) _cachedAt = (-1, -1, -1);
 
+        /// <summary>控えを捨てる。新規開始・ロードで進行が替わるとき（年・週が同じでも別の進行になる・issue #2561）。</summary>
+        public static void Clear() { Cache.Clear(); _cachedAt = (-1, -1, -1); }
+
         public static TeamStrength ProfileOf(School school)
         {
             var s = GameSession.Current;
