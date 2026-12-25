@@ -7485,12 +7485,15 @@ namespace KokoSim.Unity.Match
             bool savedOff = DuelTuning.BatterTopOpenOffForCapture;
             float standX = _batter.BasePos.x;
             var sb = new System.Text.StringBuilder("anchor=" + anchor.ToString("F2"));
-            void Measure(string name, System.Action setup)
+            // post＝頭出しの後に足す処理。実プレーはスイング中に根の x を基準へ戻す（#2652）ので、
+            // 頭出しの積分が乗せた x のドリフトを外して、基準＋off へ置いて測る
+            void Measure(string name, System.Action setup, System.Action post = null)
             {
                 setup();
                 _hipRefValid = false; _rearRefValid = false;
                 SeekBatter(HipRefSeekSec);
                 SeekBatter(anchor);
+                if (post != null) { post(); FixBatterPose(); AlignBat(); }
                 var tr = _root.transform;
                 var axis = (_bat.transform.rotation * Vector3.up).normalized;
                 float half = Mathf.Max(0.1f, _cal.BatLengthM) * 0.5f;
@@ -7524,6 +7527,17 @@ namespace KokoSim.Unity.Match
                 Measure("立ち位置を旧へ", () => { Reset(); SetActorXZ(_batter, standX - (savedOff ? 0f : DuelBatterTopOpen.StandCloserM), _batter.BasePos.z); });
                 Measure("踏み出し・腰なし", () => { Reset(); _cal.StrideSquare = 0f; _cal.HipHold = 0f; });
                 Measure("補正なし・立ち位置は現状", () => { Reset(); _cal.TopOpenDeg = 0f; _cal.StrideSquare = 0f; _cal.HipHold = 0f; _cal.TopBatMinElevDeg = 0f; });
+                // 実プレー（#2652）: 根の x を基準＋off へ置く。off＝立ち位置を本塁側（+x）へ寄せる量に等しい
+                foreach (float off in new[] { -0.04f, 0f, 0.02f, 0.04f, 0.06f, 0.07f, 0.08f, 0.10f })
+                {
+                    float o = off;
+                    Measure("根x=基準" + (o >= 0 ? "+" : "") + o.ToString("F2"), Reset, () =>
+                    {
+                        var lp = _batter.Go.transform.localPosition;
+                        lp.x = _batter.BasePos.x + o;
+                        _batter.Go.transform.localPosition = lp;
+                    });
+                }
             }
             finally
             {
