@@ -63,6 +63,20 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
+        public void Transfer_DoesNotFlagArrivingRosterAsNewDraftCandidates_AndKeepsHistory()
+        {
+            var target = NationService.Nation.Schools.First();
+            DraftService.RefreshBands();   // 旧校の基準
+            var history = DraftService.History;
+
+            Assert.IsTrue(Open(target));
+            DraftService.RefreshBands();   // 転任後の最初の週送り
+
+            Assert.AreEqual(0, DraftService.PendingChanges.Count, "転任時点の候補は候補入りにならない");
+            Assert.AreSame(history, DraftService.History, "教え子名鑑は消えない");
+        }
+
+        [Test]
         public void Stay_KeepsSchoolState()
         {
             Dirty();
