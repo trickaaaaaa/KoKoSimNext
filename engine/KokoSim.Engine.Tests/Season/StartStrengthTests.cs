@@ -87,12 +87,12 @@ public sealed class StartStrengthTests
     [Fact]
     public void RealNation_Hokkaido_RegionSizes_AreFixed()
     {
-        var dataDir = Path.GetDirectoryName(Balance.BalanceRegressionTests.FindDataFile("prefectures.yaml"))!;
+        var dataDir = Path.GetDirectoryName(TestData.Find("prefectures.yaml"))!;
         var formatDir = Path.Combine(dataDir, "pref-formats");
         var table = KokoSim.Config.PrefectureTableLoader.LoadFromFile(Path.Combine(dataDir, "prefectures.yaml"));
         var texts = Directory.GetFiles(formatDir, "*.yaml")
             .Where(p => Path.GetFileName(p) != "regional-tournaments.yaml").Select(File.ReadAllText).ToList();
-        var vocab = KokoSim.Config.SchoolNamesLoader.LoadFromFile(Balance.BalanceRegressionTests.FindDataFile("school-names.yaml"));
+        var vocab = KokoSim.Config.SchoolNamesLoader.LoadFromFile(TestData.Find("school-names.yaml"));
         // NationService（Unity）と同じ: 固定シード2026・純パーサの計画と重み。
         var nation = NationGenerator.Generate(vocab, new NationCoefficients(), new Xoshiro256Random(2026),
             PrefFormatDistrictParser.BuildPlan(texts), PrefFormatDistrictParser.BuildWeights(texts));

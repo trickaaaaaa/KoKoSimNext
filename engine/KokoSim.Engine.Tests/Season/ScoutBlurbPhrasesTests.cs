@@ -14,7 +14,7 @@ namespace KokoSim.Engine.Tests.Season;
 public sealed class ScoutBlurbPhrasesTests
 {
     private static readonly ScoutBlurbPhrases Phrases = ScoutBlurbPhrasesParser.Parse(
-        File.ReadAllText(Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("scout-blurbs.yaml")));
+        File.ReadAllText(TestData.Find("scout-blurbs.yaml")));
 
     private static readonly string[] Axes = { "batting", "mobility", "defense", "pitching" };
     private static readonly string[] Buckets = { "high", "mid", "low" };

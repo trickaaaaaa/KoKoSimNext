@@ -282,9 +282,9 @@ public sealed class CalibrationMapTests
     [Fact]
     public void RepositoryMap_CoversTheFirstFiveBands_AndEveryKnobIsWritable()
     {
-        var map = File.ReadAllText(BalanceRegressionTests.FindDataFile("calibration-map.yaml"));
-        var targets = File.ReadAllText(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
-        var coeffs = File.ReadAllText(BalanceRegressionTests.FindDataFile("coefficients.yaml"));
+        var map = File.ReadAllText(TestData.Find("calibration-map.yaml"));
+        var targets = File.ReadAllText(TestData.Find("balance-targets.yaml"));
+        var coeffs = File.ReadAllText(TestData.Find("coefficients.yaml"));
         var bands = CalibrationMap.Parse(map, targets);
 
         Assert.Superset(new HashSet<string>(bands.Select(b => b.Id)), new HashSet<string>
@@ -294,7 +294,7 @@ public sealed class CalibrationMapTests
         });
 
         var engineRoot = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(
-            BalanceRegressionTests.FindDataFile("coefficients.yaml")))!, "engine", "KokoSim.Engine");
+            TestData.Find("coefficients.yaml")))!, "engine", "KokoSim.Engine");
         foreach (var b in bands)
         {
             // 今の値が表の範囲の中・刻みに乗っている

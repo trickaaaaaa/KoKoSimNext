@@ -108,10 +108,7 @@ public sealed class AiSubstitutionFrequencyTests
 
     private static string RepoRoot()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "data", "coefficients.yaml")))
-            dir = dir.Parent;
-        return dir?.FullName ?? AppContext.BaseDirectory;
+        return TestData.RepoRoot;
     }
 
     [Fact]

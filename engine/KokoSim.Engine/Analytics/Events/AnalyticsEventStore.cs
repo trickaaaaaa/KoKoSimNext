@@ -64,6 +64,7 @@ public sealed class AnalyticsEventStore
     /// <summary>セーブ復元専用。</summary>
     public void Clear() => _games.Clear();
 
+    // 以下6本の引き口は、テストが指標の計算結果との突き合わせに使う。本番（指標・試合ごとの行）は使わない。
     /// <summary>その選手が打者として終えた打席（未決着は入らない）。</summary>
     public IEnumerable<(GameEventLog Game, PlateAppearanceEvent Pa)> PlateAppearancesOf(PlayerKey player)
     {

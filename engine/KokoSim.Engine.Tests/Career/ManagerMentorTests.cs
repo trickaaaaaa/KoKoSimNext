@@ -105,9 +105,7 @@ public sealed class ManagerMentorTests
     [Fact]
     public void Events_MeetingTellsTheYears_AndFarewellExists()
     {
-        var dir = new DirectoryInfo(System.AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "data", "events.yaml"))) dir = dir.Parent;
-        var events = EventTableParser.Parse(File.ReadAllText(Path.Combine(dir!.FullName, "data", "events.yaml")));
+        var events = EventTableParser.Parse(File.ReadAllText(TestData.Find("events.yaml")));
 
         var meet = events.Single(e => e.Id == "mgr_mentor");
         Assert.All(meet.Variants, v => Assert.Contains(v.Lines, l => l.Say.Contains("{mentor_years}")));

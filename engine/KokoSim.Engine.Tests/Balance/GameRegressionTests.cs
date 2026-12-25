@@ -24,7 +24,7 @@ public sealed class GameRegressionTests
 
     private static GameSimulation.Stats CachedRun(int games, ulong seed, bool applyWeather = false)
     {
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeffPath = TestData.Find("coefficients.yaml");
         return BandRuns.GetOrAdd((games, seed, applyWeather), key => new System.Lazy<GameSimulation.Stats>(
             () => GameSimulation.Run(key.Games, key.Seed, coeffPath, applyWeather: key.Weather))).Value;
     }
@@ -35,7 +35,7 @@ public sealed class GameRegressionTests
     public void Games_StayWithinTargetBands(ulong seed)
     {
         var targets = BalanceTargetsLoader.LoadGameFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+            TestData.Find("balance-targets.yaml"));
 
         var s = CachedRun(2000, seed);
 
@@ -83,9 +83,9 @@ public sealed class GameRegressionTests
     [InlineData(2024UL)]
     public void TacticsGames_StayWithinTargetBands(ulong seed)
     {
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeffPath = TestData.Find("coefficients.yaml");
         var targets = BalanceTargetsLoader.LoadGameTacticsFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+            TestData.Find("balance-targets.yaml"));
 
         var s = GameSimulation.Run(2000, seed, coeffPath, useTacticsBrain: true);
 
@@ -140,7 +140,7 @@ public sealed class GameRegressionTests
     [InlineData(2024UL)]
     public void SummerWeatherGames_StayWithinTargetBands(ulong seed)
     {
-        var targetsPath = BalanceRegressionTests.FindDataFile("balance-targets.yaml");
+        var targetsPath = TestData.Find("balance-targets.yaml");
         var summerTargets = BalanceTargetsLoader.LoadGameSummerFromFile(targetsPath);
 
         var baseline = CachedRun(2000, seed);                       // 天候オフ＝平時（Games_StayWithinTargetBands と共有）
@@ -163,7 +163,7 @@ public sealed class GameRegressionTests
     public void SummerWeatherSimulation_IsDeterministic()
     {
         // 気温を専用Forkで引いても同シード同結果（不変条件#2・DoD）。
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeffPath = TestData.Find("coefficients.yaml");
         var a = GameSimulation.Run(500, 7, coeffPath, applyWeather: true);
         var b = GameSimulation.Run(500, 7, coeffPath, applyWeather: true);
         Assert.Equal(a.TotalTeamRuns, b.TotalTeamRuns);
@@ -175,7 +175,7 @@ public sealed class GameRegressionTests
     public void WeatherOff_MatchesLegacyBaseline_Exactly()
     {
         // 天候オフ（既定）は weather ブロックの有無に関係なく従来と1ビットも変わらない（帯不変の担保）。
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeffPath = TestData.Find("coefficients.yaml");
         var withWeatherStripped = GameSimulation.Run(500, 7, coeffPath);                    // applyWeather:false
         var summer = GameSimulation.Run(500, 7, coeffPath, applyWeather: true);
         Assert.NotEqual(withWeatherStripped.TotalTeamRuns, summer.TotalTeamRuns);           // 天候は確かに効いている
@@ -184,7 +184,7 @@ public sealed class GameRegressionTests
     [Fact]
     public void Simulation_IsDeterministic()
     {
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeffPath = TestData.Find("coefficients.yaml");
         var a = GameSimulation.Run(500, 7, coeffPath);
         var b = GameSimulation.Run(500, 7, coeffPath);
         Assert.Equal(a.TotalTeamRuns, b.TotalTeamRuns);
@@ -196,7 +196,7 @@ public sealed class GameRegressionTests
     public void HomeWinRate_IsNearFiftyPercent()
     {
         // 両チームは対称なランダム生成なので後攻勝率は概ね5割（サヨナラ規定の妥当性確認）。
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var coeffPath = TestData.Find("coefficients.yaml");
         var s = GameSimulation.Run(2000, 99, coeffPath);
         Assert.InRange(s.HomeWinRate, 0.44, 0.58);
     }

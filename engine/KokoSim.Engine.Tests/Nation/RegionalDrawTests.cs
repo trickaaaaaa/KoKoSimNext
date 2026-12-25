@@ -16,10 +16,10 @@ public sealed class RegionalDrawTests
     private const int Seeds = 300;
 
     private static RegionalFormatSet Autumn() => RegionalFormatParser.Parse(System.IO.File.ReadAllText(
-        Balance.BalanceRegressionTests.FindDataFile("pref-formats/regional-tournaments.yaml")));
+        TestData.Find("pref-formats/regional-tournaments.yaml")));
 
     private static RegionalFormatSet Spring() => RegionalFormatParser.Parse(System.IO.File.ReadAllText(
-        Balance.BalanceRegressionTests.FindDataFile("spring-regional-tournaments.yaml")));
+        TestData.Find("spring-regional-tournaments.yaml")));
 
     /// <summary>地区の出場校（県ごとに順位の順）。強さは無作為（抽選が強さに頼らないことも見る）。</summary>
     private static (List<School> Field, RegionalDrawPlan Plan) Field(RegionalFormat fmt, int year)
@@ -239,7 +239,7 @@ public sealed class RegionalDrawTests
     {
         foreach (var file in new[] { "pref-formats/regional-tournaments.yaml", "spring-regional-tournaments.yaml" })
         {
-            var path = Balance.BalanceRegressionTests.FindDataFile(file);
+            var path = TestData.Find(file);
             var viaConfig = KokoSim.Config.RegionalFormatLoader.LoadFromFile(path);
             var viaParser = RegionalFormatParser.Parse(System.IO.File.ReadAllText(path));
             foreach (var c in viaConfig.Regions)

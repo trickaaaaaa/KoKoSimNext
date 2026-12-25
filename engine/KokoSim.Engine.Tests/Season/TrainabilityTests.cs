@@ -189,7 +189,7 @@ public sealed class TrainabilityTests
     [Fact]
     public void Report_ThreeYearGrowth_SpeedStaysFlat_TechnicalGrows()
     {
-        var bundle = CoefficientsLoader.LoadFromFile(BalanceRegressionTests.FindDataFile("coefficients.yaml"));
+        var bundle = CoefficientsLoader.LoadFromFile(TestData.Find("coefficients.yaml"));
         var c = bundle.Training;
         var stages = new GrowthStageTable();
 
@@ -251,7 +251,7 @@ public sealed class TrainabilityTests
         sb.AppendLine($"- ミート(Contact) 平均gap: {GapMean(AbilityKind.Contact):F1}");
         sb.AppendLine($"- 逸材出現率: {prodigyRate:P1}");
 
-        var outDir = Path.Combine(BalanceRegressionTests.FindDataFile("coefficients.yaml"), "..", "..", "out", "overnight", "issue-114");
+        var outDir = Path.Combine(TestData.Find("coefficients.yaml"), "..", "..", "out", "overnight", "issue-114");
         Directory.CreateDirectory(outDir);
         File.WriteAllText(Path.Combine(outDir, "growth-report.md"), sb.ToString());
 

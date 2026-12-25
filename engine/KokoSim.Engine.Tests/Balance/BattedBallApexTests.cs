@@ -22,7 +22,7 @@ public sealed class BattedBallApexTests
     public void ApexProfile_ReportsMonotoneQuantiles_AndConsistentCounts()
     {
         var p = AtBatSimulation.RunApexProfile(
-            4000, 42UL, BalanceRegressionTests.FindDataFile("coefficients.yaml"));
+            4000, 42UL, TestData.Find("coefficients.yaml"));
         _out.WriteLine(p.ToMarkdown());
 
         // 4分類のいずれも観測され、フライ件数は距離帯の和に一致する。
@@ -51,7 +51,7 @@ public sealed class BattedBallApexTests
     public void OutfieldFly_ApexP50_ReachesRealisticOrder(ulong seed)
     {
         var p = AtBatSimulation.RunApexProfile(
-            30000, seed, BalanceRegressionTests.FindDataFile("coefficients.yaml"));
+            30000, seed, TestData.Find("coefficients.yaml"));
         _out.WriteLine(p.ToMarkdown());
 
         const int Outfield = 2; // range≥70m

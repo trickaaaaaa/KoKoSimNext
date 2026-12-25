@@ -80,7 +80,7 @@ public class SchoolNameExclusionTests
     {
         // 綴り違いの除外は黙って効かない。リストの全部が「語幹＋接尾」で作れる名前であること、
         // どの語幹も接尾が1つ以上残ること（全部除外だと語幹ごとずれて分布が偏る）を固定する。
-        var v = SchoolNameVocabParser.Parse(File.ReadAllText(FindDataFile("school-names.yaml")));
+        var v = SchoolNameVocabParser.Parse(File.ReadAllText(TestData.Find("school-names.yaml")));
         Assert.NotEmpty(v.ExcludedPrivateNames);
         var possible = v.PrivateStems.SelectMany(s => v.PrivateSuffixes.Select(x => s + x)).ToHashSet();
         foreach (var name in v.ExcludedPrivateNames)
@@ -166,7 +166,7 @@ public class SchoolNameExclusionTests
     {
         // 綴り違いの除外は黙って効かない。リストの全部が「地名＋特徴語」で作れる名前であること、
         // どの地名も特徴語が1つ以上残ること（全部除外だと引いたままの名前が出て実在と一致する）を固定する。
-        var v = SchoolNameVocabParser.Parse(File.ReadAllText(FindDataFile("school-names.yaml")));
+        var v = SchoolNameVocabParser.Parse(File.ReadAllText(TestData.Find("school-names.yaml")));
         Assert.NotEmpty(v.ExcludedPublicNames);
         var places = v.PlacePrefixes.Concat(v.PlacesByPrefecture.Values.SelectMany(p => p)).Distinct().ToList();
         var possible = places.SelectMany(p => v.PublicSuffixes.Select(x => p + x)).ToHashSet();
@@ -177,15 +177,4 @@ public class SchoolNameExclusionTests
                 $"地名「{place}」の特徴語が全部除外されている");
     }
 
-    private static string FindDataFile(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", fileName);
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException($"data/{fileName} がリポジトリ内に見つかりません。");
-    }
 }

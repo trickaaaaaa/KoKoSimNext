@@ -72,6 +72,12 @@ public sealed record GameEventHeader
     /// <summary>投手ごとの投げ方（<see cref="PitcherReleaseLines"/> で作る）。変換のとき、投げた投手の行だけに絞る。</summary>
     public IReadOnlyList<PitcherReleaseLine> Releases { get; init; } = Array.Empty<PitcherReleaseLine>();
 
+    /// <summary>
+    /// この学校の選手として数える試合か。自校側はそのまま、相手側は <see cref="OpponentLinked"/> のときだけ真
+    /// （転任で切った試合の相手側を別人の成績に混ぜない・設計書24 §10.3）。
+    /// </summary>
+    public bool CountsFor(int schoolId) => SchoolId == schoolId || (OpponentId == schoolId && OpponentLinked);
+
     /// <summary>先攻／後攻と選手IDから選手のキーを作る。IDの無い選手・相手校が分からない試合の相手は null。</summary>
     public PlayerKey? KeyOf(bool isAway, int? playerId)
     {
