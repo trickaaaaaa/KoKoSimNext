@@ -166,8 +166,23 @@ public sealed class NationalTournamentEngineTests
         var run = NationalTournamentEngine.BeginSummer(
             nation, new NationRosters(new AiRosterDeps()), new GameContext(), Coeff, Schedule,
             yearIndex: 1, parStats, new Xoshiro256Random(123));
-        System.Threading.Tasks.Parallel.ForEach(run.Jobs, job => job());
+        // 戻り値（優勝校・校別勝数・勝ち上がり）が実ゲームの代表校と年間台帳に使われる＝順番どおりに集めて比べる。
+        var parResults = run.Jobs.AsParallel().AsOrdered().Select(j => j()).ToList();
 
+        Assert.Equal(seqResults.Count, parResults.Count);
+        Assert.NotEmpty(seqResults);
+        for (var i = 0; i < seqResults.Count; i++)
+        {
+            var a = seqResults[i];
+            var b = parResults[i];
+            Assert.Equal(a.PrefectureId, b.PrefectureId);
+            Assert.Equal(a.ChampionId, b.ChampionId);
+            Assert.Equal(a.ChampionName, b.ChampionName);
+            Assert.Equal(a.Entrants, b.Entrants);
+            Assert.Equal(a.Path.Select(m => m.ToString()), b.Path.Select(m => m.ToString()));
+            Assert.Equal(a.Wins.OrderBy(kv => kv.Key).Select(kv => (kv.Key, kv.Value)),
+                         b.Wins.OrderBy(kv => kv.Key).Select(kv => (kv.Key, kv.Value)));
+        }
         Assert.Equal(StatsDigest(seqStats), StatsDigest(parStats));   // 並列でも積算結果は不変
     }
 

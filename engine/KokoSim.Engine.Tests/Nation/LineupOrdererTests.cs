@@ -238,6 +238,25 @@ public sealed class LineupOrdererTests
     }
 
     [Fact]
+    public void Compose_ModernRulesAfterIntroYear_BestHitterOnBenchIsAPitcher_PitcherGoesToDh()
+    {
+        // DH の候補は控え全員（投手枠を含む）。控えで一番打てるのが投手なら、その投手が DH に入る（先発投手本人ではない）。
+        var fielders = Enumerable.Range(0, 8).Select(i => P($"野手{i}", contact: 55, power: 55)).ToList();
+        var ace = Pitcher("非力エース", contact: 10, power: 10);
+        var benchPitcher = Pitcher("打てる控え投手", contact: 95, power: 95);
+        var bench = new List<Player> { P("並み控え", contact: 50, power: 50), benchPitcher };
+        var team = BuildTeam(ace, fielders, bench);
+
+        var result = LineupOrderer.Compose(team, C, new ModernRules(), calendarYear: 2026);
+
+        Assert.True(result.UsesDh);
+        Assert.Same(ace, result.StartingPitcher);
+        Assert.Same(benchPitcher, result.BattingOrder[result.DhSlot]);
+        Assert.NotSame(ace, result.BattingOrder[result.DhSlot]);
+        Assert.DoesNotContain(benchPitcher, result.Reserves);
+    }
+
+    [Fact]
     public void Compose_ModernRulesAfterIntroYear_StrongHittingPitcher_IsTwoWayDh()
     {
         // 大谷ルール（issue #2330 オーナー決定 B）: DH の時代は打撃型エースを投手兼 DH にする（控えを DH へ繰り上げない）。

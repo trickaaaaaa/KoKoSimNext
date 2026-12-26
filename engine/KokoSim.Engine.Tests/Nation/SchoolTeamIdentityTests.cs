@@ -5,6 +5,7 @@ using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Players;
+using KokoSim.Engine.Season;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Nation;
@@ -133,20 +134,38 @@ public sealed class SchoolTeamIdentityTests
                      All(viaCreate).Select(p => (p.Name, p.UniformNumber)));
     }
 
+    /// <summary>小さい語彙＝下の名前の重複回避の引き直しが何度も起きる（それでも主乱数は引かない契約）。</summary>
+    private static PlayerNameVocab SmallVocab() => new()
+    {
+        FamilyNames = new[] { "甲", "乙", "丙" }.Select(v => new WeightedName { Value = v }).ToList(),
+        GivenNames = new[] { "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "百", "千" }
+            .Select(v => new WeightedName { Value = v }).ToList(),
+    };
+
     [Fact]
     public void Create_MainRngStream_IsUnchangedByIdentityForks()
     {
-        // 氏名・投打・学年は Fork（主RNG非消費）で付与する契約。同じ rng を続けて使う後続の消費が
-        // 変わっていないこと＝能力ロール列が不変であることを、能力値の一致で担保する。
+        // 氏名・投打・学年は Fork（主RNG非消費）で付与する契約。抽選の中身（氏名の語彙）だけを変えた2つを比べ、
+        // 氏名は変わるのに全員の能力と生成後の主乱数の状態が同じ＝抽選が主乱数を引いていないことを見る。
         var rngA = new Xoshiro256Random(1234);
         var teamA = StrengthTeamFactory.Create(70, "A", rngA);
-        var afterA = rngA.NextDouble();
+        var stateA = rngA.CaptureState();
 
         var rngB = new Xoshiro256Random(1234);
-        var teamB = StrengthTeamFactory.Create(70, "A", rngB);
-        var afterB = rngB.NextDouble();
+        var teamB = StrengthTeamFactory.Create(70, "A", rngB, nameVocab: SmallVocab());
+        var stateB = rngB.CaptureState();
 
-        Assert.Equal(afterA, afterB);
-        Assert.Equal(teamA.BattingOrder.Select(p => p.Contact), teamB.BattingOrder.Select(p => p.Contact));
+        // 比べる意味があること: 語彙を変えた側で氏名が実際に変わっている
+        Assert.NotEqual(All(teamA).Select(p => p.Name), All(teamB).Select(p => p.Name));
+
+        Assert.Equal(stateA, stateB);
+        Assert.Equal(All(teamA).Select(p => (p.Contact, p.Power, p.Discipline, p.Speed)),
+                     All(teamB).Select(p => (p.Contact, p.Power, p.Discipline, p.Speed)));
+        Assert.Equal(teamA.StartingPitcher is null, teamB.StartingPitcher is null);
+        var pa = All(teamA).Where(p => p.Pitching is not null).Select(p => p.Pitching!).ToList();
+        var pb = All(teamB).Where(p => p.Pitching is not null).Select(p => p.Pitching!).ToList();
+        Assert.Equal(pa.Count, pb.Count);
+        Assert.Equal(pa.Select(x => (x.MaxVelocityKmh, x.Control, x.PitchRank)),
+                     pb.Select(x => (x.MaxVelocityKmh, x.Control, x.PitchRank)));
     }
 }
