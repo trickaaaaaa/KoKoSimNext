@@ -34,7 +34,8 @@ public sealed class FirstBasePictureMatchesVerdictTests
     public void ThrowArrivalOrder_NeverContradictsTheCall()
     {
         int outs = 0, hits = 0, contradictions = 0;
-        double worstSafe = 0;
+        int outChecked = 0, outContradictions = 0;
+        double worstSafe = 0, worstOut = 0;
 
         foreach (var e in Plays())
         {
@@ -54,6 +55,18 @@ public sealed class FirstBasePictureMatchesVerdictTests
                 contradictions++;
                 worstSafe = System.Math.Max(worstSafe, leg.T1 - throwToFirst.T1);
             }
+            // アウト側: 打者が一塁でアウト（OutAtEnd）で、一塁への送球が1本だけの打席に限る。
+            // 悪送球を拾い直してアウト（#815）など最初の送球でアウトになっていない打席は外す。
+            if (!called && leg.OutAtEnd
+                && e.Timeline.Ball.Count(b => b.Kind == BallSegmentKind.Throw && b.ToBase == "first") == 1)
+            {
+                outChecked++;
+                if (leg.T1 < throwToFirst.T1)   // アウトなのに打者が先に着く絵
+                {
+                    outContradictions++;
+                    worstOut = System.Math.Max(worstOut, throwToFirst.T1 - leg.T1);
+                }
+            }
             if (called) hits++; else outs++;
         }
 
@@ -64,6 +77,11 @@ public sealed class FirstBasePictureMatchesVerdictTests
         // 食い違いを数えるのはセーフ側だけ＝セーフ（内野安打）が1件も採れないと0件で緑になる。
         Assert.True(hits >= 8, $"セーフ側が {hits} 件しか採れていない＝食い違いの検査が空回り");
         Assert.Equal(0, contradictions);
+
+        _out.WriteLine($"アウト側の検査 {outChecked} 件＝食い違い {outContradictions} 件"
+                       + (outContradictions > 0 ? $"・最悪 {worstOut:F2}s 打者が先着" : ""));
+        Assert.True(outChecked >= 100, $"アウト側が {outChecked} 件しか採れていない＝検査が空回り");
+        Assert.Equal(0, outContradictions);
     }
 
     /// <summary>
