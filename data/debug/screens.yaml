@@ -477,6 +477,8 @@ screens:
       - call: RegionalEntry.StartPlayoffForCapture()
       - read: =GameSession.Current.Kind
       - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
       - show: TournamentPreview
       - wait: 20
       - shot: 00-opened
@@ -4008,6 +4010,8 @@ screens:
       - call: EventService.Clear()
       - read: =GameSession.Current.Kind
       - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
       - show: TournamentPreview
       - wait: 20
       - shot: 00-opened
@@ -4023,6 +4027,8 @@ screens:
       - call: EventService.Clear()
       - read: =GameSession.Current.Kind
       - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
       - show: TournamentPreview
       - wait: 20
       - shot: 00-opened
