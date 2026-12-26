@@ -1483,6 +1483,10 @@ public sealed class SaveCodecTests
         var stats = new KokoSim.Engine.Stats.PlayerStatStore();
         stats.StartTournament();
         stats.FoldGame(SaveTestFixtures.SyntheticGame(), managerIsAway: true, isOfficial: true);
+        var info = new Dictionary<int, (int Grade, int UniformNumber)>();
+        var n = 1;
+        foreach (var id in stats.CurrentTournament.Players.Keys) info[id] = (2, n++);
+        stats.ArchiveCurrentTournament(KokoSim.Engine.Stats.TournamentSlot.SummerPref, info, year: 2);
         stats.CloseForTransfer("前任校", startYearIndex: 1, endYearIndex: 2);
         stats.StartTournament();
         stats.FoldGame(SaveTestFixtures.SyntheticGame(), managerIsAway: true, isOfficial: true);
@@ -1497,6 +1501,19 @@ public sealed class SaveCodecTests
         Assert.Equal(2, closed.EndYearIndex);
         Assert.NotEmpty(closed.Career.Players);
         Assert.NotEmpty(s.Stats.Career.Players); // 今の赴任先ぶんも別に積まれている
+        // 退任校の大会別アーカイブ（成績・背番号・年度）も往復する。
+        Assert.NotEmpty(closed.Archive.Keys);
+        foreach (var key in closed.Archive.Keys)
+            foreach (var kv in closed.Archive.Slot(key)!)
+            {
+                var before = stats.ClosedSchools[0].Archive.Get(key, kv.Key)!;
+                Assert.Equal(2, kv.Value.Year);
+                Assert.Equal(before.UniformNumber, kv.Value.UniformNumber);
+                Assert.True(kv.Value.UniformNumber > 0);
+                Assert.Equal(before.Batting.Hits, kv.Value.Batting.Hits);
+                Assert.Equal(before.Batting.AtBats, kv.Value.Batting.AtBats);
+                Assert.Equal(before.Pitching.Outs, kv.Value.Pitching.Outs);
+            }
     }
 
     // 旧セーブ（closedSchools が無い）も読めること。転任の区切りをまだ記録していないだけで、
