@@ -52,11 +52,11 @@ screens:
     name: "ホームの通知欄（#3012・新規ゲーム直後と1週後。前の進行の新聞材料が出ないこと）"
     steps:
       - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
-      - show: HomeScreen
+      - show: HomeDashboard
       - wait: 10
       - shot: 01-home-new
       - advance_weeks: 1
-      - show: HomeScreen
+      - show: HomeDashboard
       - wait: 10
       - shot: 02-home-week1
   # ── 製品版（スレッドのある側）の通し確認・Web 体験版の直しで壊れていないか（#1323） ──
