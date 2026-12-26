@@ -31,6 +31,7 @@
 #                       judgement（最初の判定）/ result / end（再生が閉じる直前＝長さの0.15秒手前）
 #   video       : {from: catch-0.8, to: release+0.9, fps: 30}＝その区間を連番で撮る
 #   duel_seconds: 対決ビューのまま撮る秒数（最初の球から）。duel_from: launch で試合の画面が出た瞬間から（プレイボール等）
+#                 連番だけを撮る経路＝shots は撮られず、video は {from: start, to: end} 以外だと読まれない。併用は FAILED（#2995）
 #   duel_frames : false＝duel_seconds の連番を書かず probes だけ毎コマ採る（長い通しの実測用・issue #2246）
 #   probes      : 毎コマ probes.jsonl に書く実測（DuelStageRig の *ForCapture。ForCapture は省略可）
 #   overrides   : 見比べ用の切り替え（{DuelTuning.Xxx: true} の形。static のフィールド/プロパティ）。終わったら戻す
@@ -456,7 +457,6 @@ captures:
     manager: away
     force: HomeRun
     view: panel
-    duel_seconds: 40.0
     shots: [start, result+0.3, end]
 
   - id: rattled-1178

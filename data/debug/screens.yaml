@@ -2760,18 +2760,12 @@ screens:
       - show: HomeDashboard
       - wait: 10
       - shot: 07-captain
-      # 言葉の段（最長の「ちょっとギクシャク」まで下げて、欠けと重なりを見る）
-      - call: GameSession.Current.ApplyCohesionEvent(true)
-      - call: GameSession.Current.ApplyCohesionEvent(true)
+      # 言葉の段（最長の「めっちゃええ感じ」「ちょっとギクシャク」へ結束の上下を直接置いて、欠けと重なりを見る。#2995）
+      - set: {GameSession.Current.CohesionDelta: 40}
       - show: TeamStrength
       - wait: 5
       - shot: 08-best
-      - call: GameSession.Current.ApplyCohesionEvent(false)
-      - call: GameSession.Current.ApplyCohesionEvent(false)
-      - call: GameSession.Current.ApplyCohesionEvent(false)
-      - call: GameSession.Current.ApplyCohesionEvent(false)
-      - call: GameSession.Current.ApplyCohesionEvent(false)
-      - call: GameSession.Current.ApplyCohesionEvent(false)
+      - set: {GameSession.Current.CohesionDelta: -12}
       - show: TeamStrength
       - wait: 5
       - shot: 09-low
@@ -4116,6 +4110,23 @@ screens:
     name: "直前の失敗のあと SpringEnters が false に戻っている（#2634）"
     steps:
       - read: =DebugStartFlow.SpringEnters
+      - shot: 01
+
+  # 体験版・ブラウザ版の切り替えも同じ（#2995）。leak-fail → leak-read の順に回し、read が3つとも false なら戻っている
+  - id: demo-browser-leak-fail-2995
+    name: "体験版・ブラウザ版の切り替えを立てて手順を失敗させる（FAILED が正・#2995）"
+    steps:
+      - new_game: {seed: 1}
+      - set: {DemoGate.ForceInEditor: true}
+      - set: {BuildPlatform.ForceBrowserInEditor: true}
+      - click: no-such-element-2995
+      - shot: 01
+
+  - id: demo-browser-leak-read-2995
+    name: "直前の失敗のあと体験版・ブラウザ版の切り替えが false に戻っている（#2995）"
+    steps:
+      - read: =DemoGate.ForceInEditor
+      - read: =BuildPlatform.ForceBrowserInEditor
       - shot: 01
 
   # ── 練習試合タブ: タブ往復で一覧・詳細・ボタンが揃う／断られた文は週が変わると消える（issue #2637）──
