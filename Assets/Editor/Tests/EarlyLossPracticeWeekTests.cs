@@ -101,5 +101,41 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(startWeek + 1, GameClock.Week);
             Assert.AreEqual(InjuryWeeks - 1, injured.InjuryWeeksRemaining);
         }
+
+        private static List<double> FormAfterRunFormWeekAt(int week, int dayZeroSeed = 0)
+        {
+            var roster = RosterService.Active.ToList();
+            foreach (var q in roster) q.ConditionValue = 0.5;
+            GameClock.Restore(new SaveState { Week = week, YearIndex = 1 });
+            typeof(HomeState).GetMethod("RunFormWeek", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(HomeState.Current, null);
+            return roster.Select(q => q.ConditionValue).ToList();
+        }
+
+        /// <summary>
+        /// 3日目に負けた明けの1週で足される調子の波は、開幕週のそれと別の種で、暦の1週につきちょうど1回（#3007）。
+        /// 直す前は時計を進める前に引いたので開幕週と全員同じ値になり、最後の週の波は引かれなかった。
+        /// </summary>
+        [Test]
+        public void LosingOnDayThree_FormWaveIsOnceAndDiffersFromOpeningWeek()
+        {
+            var openingWeek = GameClock.Week;
+            var opening = FormAfterRunFormWeekAt(openingWeek);                 // 開幕週で足される波
+            var expectedNext = FormAfterRunFormWeekAt(openingWeek + 1);        // 明けの週に1回だけ引いた波
+
+            GameClock.Restore(new SaveState { Week = openingWeek, YearIndex = 1 });
+            var roster = RosterService.Active.ToList();
+            foreach (var q in roster) q.ConditionValue = 0.5;
+            EnterTournament();
+            for (var d = 0; d < 3; d++) HomeState.Current.AdvanceDay();
+            foreach (var q in roster) q.ConditionValue = 0.5;   // 大会中は動かない前提を外し、明けの1週だけを測る
+            LoseToday();
+            HomeState.Current.DismissResult();
+            Assert.AreEqual(openingWeek + 1, GameClock.Week);
+            var actual = roster.Select(q => q.ConditionValue).ToList();
+
+            CollectionAssert.AreNotEqual(opening, actual, "開幕週とまったく同じ揺れが足されている");
+            CollectionAssert.AreEqual(expectedNext, actual, "明けの週の波が、その週に1回だけ引いた波と一致しない");
+        }
     }
 }

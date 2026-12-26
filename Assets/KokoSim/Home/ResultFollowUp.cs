@@ -27,4 +27,25 @@ namespace KokoSim.Unity.Home
         /// <summary>会話を閉じ終えたあと、開幕バナーへ続けるか。</summary>
         public static bool AfterNovelClosed(bool bannerPending) => bannerPending;
     }
+
+    /// <summary>試合日に着いたとき最初に出す場面（issue #3007）。</summary>
+    public enum MatchDayFollowUpStep
+    {
+        None,
+        Event,
+        MatchDialog,
+    }
+
+    /// <summary>
+    /// 試合日に着いたときの順番を決める純関数。会話が溜まっていれば種類を問わず先に読ませ、無ければ開始確認。
+    /// 読み終えると HomeDashboardController.OnNovelClosed が開始確認へ続ける。
+    /// </summary>
+    public static class MatchDayFollowUp
+    {
+        public static MatchDayFollowUpStep Decide(bool reachedMatchDay, bool eventPending)
+        {
+            if (!reachedMatchDay) return MatchDayFollowUpStep.None;
+            return eventPending ? MatchDayFollowUpStep.Event : MatchDayFollowUpStep.MatchDialog;
+        }
+    }
 }

@@ -301,6 +301,7 @@ namespace KokoSim.Unity.NewGame
             // 配色はリセットで消えるので、同定を据えたあとに確定する（順序が逆だと選んだ色が消える）。
             TeamColorProvider.ManagerOverride = _picker.Colors;
             KokoSim.Unity.Home.HomeState.Reset();   // 前セッションの通知フィードを持ち越さない
+            KokoSim.Unity.Home.HomeState.Current.PushNewTeamStartedFeed();   // 新規ゲームの最初の1行だけ（#3007）
             // 赴任イベント（マネージャーの出迎え）→最初の説明をホームのノベルへ積む（issue #1496）。
             // 開始手順（StartNewSchool）には入れない＝撮影レシピ・ベンチマークの new_game は会話なしでホームに着く。
             TutorialService.OnNewSchoolStarted();

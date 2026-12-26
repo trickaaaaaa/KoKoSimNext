@@ -202,7 +202,7 @@ namespace KokoSim.Unity.Home
             {
                 // 試合日に着いていたら日を進めず、開始確認を出し直すだけにする。進めると「いいえ」の後に
                 // 押すたび大会の日付だけが試合日を追い越し、大会明けの時計送り（TournamentDay/7 週）も増えていた。
-                if (_state.ReachedMatchDay) { ShowMatchDay(); return; }
+                if (_state.ReachedMatchDay) { ShowMatchDayOrEvent(); return; }
             }
 
             // 止まるまで進める・重い節目の週（年度替わり・大会入り・AI校の節目成長など）は、ロードのポップアップを
@@ -224,6 +224,9 @@ namespace KokoSim.Unity.Home
                 if (step > 0 && KokoSim.Unity.Shell.BackgroundWork.Busy) Render();
                 if (KokoSim.Unity.Shell.BackgroundWork.DeferUntilIdle(untilStop ? _advanceUntilStop : _advanceOnce)) return;
                 if (step > 0 && KokoSim.Unity.Shell.BackgroundGameOp.Running) break;
+                // 体験版: まとめて進む途中で区切りに着いたら、週を進めず終了画面を出す（#3007）。
+                if (KokoSim.Unity.Shell.DemoGate.HaltRepeat(step, _state.InTournament, KokoSim.Unity.Shell.DemoGate.StopBeforeAdvance))
+                { Render(); _demoEnd?.Show(); return; }
 
                 if (inTournament ? StepDay() : StepWeek()) return;   // 止まる場面に着いた（その場面の画面は出した）
                 if (!untilStop) break;
@@ -251,6 +254,8 @@ namespace KokoSim.Unity.Home
                 else if (!_state.InTournament && KokoSim.Unity.Shell.GameClock.NextWeekIsHeavy())
                     yield return KokoSim.Unity.Shell.LoadingJob.WaitBackgroundIdle();
                 if (step > 0 && KokoSim.Unity.Shell.BackgroundGameOp.Running) break;
+                if (KokoSim.Unity.Shell.DemoGate.HaltRepeat(step, _state.InTournament, KokoSim.Unity.Shell.DemoGate.StopBeforeAdvance))
+                { Render(); _demoEnd?.Show(); yield break; }
 
                 if (inTournament ? StepDay() : StepWeek()) yield break;   // 止まる場面に着いた（その場面の画面は出した）
                 if (!untilStop) break;
@@ -267,14 +272,13 @@ namespace KokoSim.Unity.Home
         private bool StepDay()
         {
             _state.AdvanceDay();
-            // ドラフトの指名が確定した日は、試合日でも先に場面を読む（読み終えたら OnNovelClosed が試合の開始確認へ続ける・issue #1731）。
-            var draftSceneDue = KokoSim.Unity.Shell.EventService.HasPendingWhere(
-                id => System.Linq.Enumerable.Contains(KokoSim.Engine.Career.Draft.DraftScene.AllEventIds, id));
-            if (_state.ReachedMatchDay && !draftSceneDue)
+            // 溜まった会話（ドラフトの指名・怪我・成長など）は種類を問わず試合日でも先に読む（読み終えたら
+            // OnNovelClosed が試合の開始確認へ続ける・issue #1731・#3007）。「いいえ」の後に開く経路が無かった。
+            if (_state.ReachedMatchDay)
             {
                 _stopReason = "試合日";
                 Render();
-                ShowMatchDay();   // 試合日に到達→開始確認（要件7・惰性防止）
+                ShowMatchDayOrEvent();   // 試合日に到達→（会話があれば先に）開始確認（要件7・惰性防止）
                 return true;
             }
             // 大会中も7日ごとに怪我・気づきのイベントが積まれる。ここで出さないとキューに残ったまま
@@ -287,6 +291,14 @@ namespace KokoSim.Unity.Home
                 return true;
             }
             return false;
+        }
+
+        /// <summary>試合日に着いたときの画面。会話が溜まっていれば先に出し、無ければ開始確認を出す（<see cref="MatchDayFollowUp"/>）。</summary>
+        private void ShowMatchDayOrEvent()
+        {
+            var step = MatchDayFollowUp.Decide(_state.ReachedMatchDay, KokoSim.Unity.Shell.EventService.HasPending);
+            if (step == MatchDayFollowUpStep.Event && TryShowEvent()) return;
+            ShowMatchDay();
         }
 
         /// <summary>通常週の1週。止まる場面に着いたらその画面を出して true、何も無ければ false。</summary>
@@ -357,7 +369,7 @@ namespace KokoSim.Unity.Home
             // 優勝して次の大会へ連鎖した試合: 試合後の会話を読み終えてから開幕バナーを出す（issue #1845）。
             else if (ResultFollowUp.AfterNovelClosed(_state.BannerPending)) ShowBanner();
             // 試合の日の説明（issue #1496）を読み終えたら、試合の開始確認へ続ける。
-            else if (_state.InTournament && _state.ReachedMatchDay) ShowDialog();
+            else if (_state.InTournament && _state.ReachedMatchDay) ShowMatchDay();
             else if (KokoSim.Unity.Shell.UniformNumberService.Pending) GoToUniformNumbers();
             // スカウトの節目の会話（分野選び・候補リスト到着・念押し）を読み終えたらスカウト画面へ（issue #1035）。
             else if (KokoSim.Unity.Shell.ScoutService.TakeNavigation())

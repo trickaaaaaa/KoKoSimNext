@@ -100,6 +100,7 @@ namespace KokoSim.Unity.Debugging
             yield return null;
             SaveGameIO.StartNewSchool(NationService.DefaultSchoolName, req.PrefectureId, null, seed);
             HomeState.Reset();
+            HomeState.Current.PushNewTeamStartedFeed();   // 新規開始の最初の通知欄を従来どおりにする（#3007）
             var boost = RosterBoost.Apply(BoostLevel, BoostCap);
 
             var gate = GateKind(req.Scene, req.PrefectureId);

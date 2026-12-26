@@ -42,11 +42,22 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>夏の大会（県大会・甲子園・観るだけの甲子園）がまだ動いているか。</summary>
         private static bool SummerOngoing
-            => GameSession.Current.InTournament || GameSession.Current.HasSpectatedKoshien;
+            => SummerOngoingFor(GameSession.Current.InTournament, GameSession.Current.Kind, GameSession.Current.HasSpectatedKoshien);
+
+        /// <summary>夏の大会が動いているか。自校の大会は夏の県大会と夏の甲子園だけを数える（秋季大会などは夏ではない・#3007）。</summary>
+        public static bool SummerOngoingFor(bool inTournament, TournamentKind kind, bool spectatedKoshien)
+            => spectatedKoshien || (inTournament && (kind == TournamentKind.Summer || kind == TournamentKind.SummerKoshien));
 
         /// <summary>体験版で、週を進める前に止める（＝終了画面を出す）か。</summary>
         public static bool StopBeforeAdvance
             => Enabled && DemoScope.StopBeforeAdvance(GameClock.YearIndex, GameClock.Week, SummerOngoing, Calendar);
+
+        /// <summary>
+        /// まとめて進む繰り返しの2歩目以降で、通常週を進める前に止めるか（#3007）。入口の1回だけでは、
+        /// 途中の週で夏が終わっても区切りを越えて進んでいた。大会中の日送りは週を進めないので見ない。
+        /// </summary>
+        public static bool HaltRepeat(int step, bool inTournament, bool stopBeforeAdvance)
+            => step > 0 && !inTournament && stopBeforeAdvance;
 
         /// <summary>側画面で止めたとき、ホームに着いたら終了画面を出すよう頼む。</summary>
         public static void RequestEndScreen() => _endScreenRequested = true;
