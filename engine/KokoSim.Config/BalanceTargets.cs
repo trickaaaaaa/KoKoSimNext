@@ -81,14 +81,14 @@ public sealed record GameTacticsTargets
     /// <summary>一・二塁の重盗を仕掛けた回数/試合（両軍計・issue #2430）。</summary>
     public Band DoubleStealPerGame { get; init; } = new(0.005, 0.05);
     /// <summary>単独盗塁（二盗・三盗・本盗計）の企図/試合。issue steal-thresholds-unreachable（2026-08-27）:
-    /// 采配閾値が解決式の到達可能上限を超えていて長らく実質0件だった。閾値を実測レンジへ再校正した後の
-    /// 実測（3000試合・tactics有効）は 0.24/試合。旧来「0件が正常」だった帯を、この回帰で初めて意味を持つ
-    /// 帯として追加する。issue #1275: #838 のオーナー目標（1チーム1.0〜2.0回/試合）へ更新。この帯だけ
-    /// 両軍計ではなく**1チームあたり**で測る（<c>GameSimStats.StealAttemptsPerTeamGame</c>）。</summary>
+    /// 采配閾値が解決式の到達可能上限を超えていて長らく実質0件だった。
+    /// 今の実測は1チーム 1.48／1.49 回/試合（#2169 後・2000試合×seed42/7）。#838 のオーナー目標（1チーム1.0〜2.0回/試合）。
+    /// この帯だけ両軍計ではなく**1チームあたり**で測る（<c>GameSimStats.StealAttemptsPerTeamGame</c>）。
+    /// 経緯は data/balance-targets.yaml の steal_attempt_per_game を見る。</summary>
     public Band StealAttemptPerGame { get; init; } = new(1.0, 2.0);
-    /// <summary>単独盗塁の成功率。解決式の物理層（<see cref="Match.Game.StealResolver"/>）が返す到達可能
-    /// レンジ自体が現実の高校野球（65〜70%）より低かった頃は 0.20〜0.80 だった。#1275・#2169 の再校正の後の
-    /// 実測は 73〜75%（2000試合×seed42/7）＝下限を 0.60 に上げ、成功率4割台の「損な盗塁」で赤になるようにした（#2702）。</summary>
+    /// <summary>単独盗塁の成功率。解決式（<see cref="Match.Game.StealResolver"/>）の今の実測は 73.0／74.6%
+    /// （#2169 後・2000試合×seed42/7）。下限を 0.60 に上げ、成功率4割台の「損な盗塁」で赤になるようにした（#2702）。
+    /// 経緯は data/balance-targets.yaml の steal_attempt_per_game を見る。</summary>
     public Band StealSuccessRate { get; init; } = new(0.60, 0.80);
     // 1球采配（設計書15 Phase C-2）: 追い込まれ矯正/3-0待て/決め球切替の影響を最も受ける指標。
     public Band StrikeoutRate { get; init; } = new(0.13, 0.23);

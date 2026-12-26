@@ -6,7 +6,7 @@ namespace KokoSim.Config;
 
 /// <summary>
 /// data/stadiums.yaml（球場カタログ）のローダ（設計書13-stadiums §1）。IO はこの層に隔離（不変条件#3）。
-/// 寸法（両翼・中堅・フェンス高）に加え、②環境の風の癖（<c>wind_bearing_deg</c>・issue #1614）も読む。③ビジュアルは後回し。
+/// 寸法（両翼・中堅・フェンス高）に加え、②環境の風の癖（<c>wind_bearing_deg</c>・issue #1614）も読む。表示専用の `model`（3D球場のモデル名）・`soil`（内野の土の色）と、`indoor`（ドーム＝天候・気温を効かせない）も読む。
 /// `stadiums:`（架空基礎タイプ＋聖地）と `prefecture_finals:`（実測ベース47県）の2セクションを結合して返す。
 /// 球場の追加は YAML 編集で完結する（不変条件#4）。
 /// </summary>

@@ -7,7 +7,8 @@ namespace KokoSim.Config;
 
 /// <summary>
 /// data/defensive-formations.yaml のローダ（CHANGELOG 33）。IO はこの層に隔離（不変条件#3）。
-/// 陣形の調整は YAML 編集だけで完結する（不変条件#4）。
+/// ゲームも Balance CLI もこの YAML を読まず `FormationTable.Default` で走る（呼ぶのはテストだけ）。
+/// 陣形を変えるときは C# 既定にも同じ変更が要る（一致は同期テストが見る・不変条件#4）。
 /// </summary>
 public static class FormationsLoader
 {
