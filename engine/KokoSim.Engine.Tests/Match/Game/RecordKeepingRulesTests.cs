@@ -201,6 +201,17 @@ public sealed class RecordKeepingRulesTests
         Assert.Equal("-", line.EraText);
     }
 
+    /// <summary>アウト0の投手は防御率・WHIP・K/9 がそろって値なし（0.00 と出さない・#3016）。</summary>
+    [Fact]
+    public void ZeroOuts_EraWhipKPer9_AreAllDash()
+    {
+        var line = new PitchingStatLine();
+        line.Add(new PitchingLine("P", 0, 2, 2, 2, 0, 0, 10, null, 0, 0, 0, null, 2), started: false);
+        Assert.Equal("-", line.EraText);
+        Assert.Equal("-", line.WhipText);
+        Assert.Equal("-", line.KPer9Text);
+    }
+
     [Fact]
     public void Era_WithOuts_IsFormatted()
     {

@@ -226,7 +226,8 @@ namespace KokoSim.Unity.Debugging
                 {
                     var map = FlowMap(v);
                     return map != null && map.TryGetValue("w", out var w) && map.TryGetValue("h", out var h)
-                           && int.TryParse(w, out r.Width) && int.TryParse(h, out r.Height);
+                           && int.TryParse(w, out r.Width) && int.TryParse(h, out r.Height)
+                           && r.Width > 0 && r.Height > 0;   // 0 以下は撮影で例外になる（#3016）
                 }
                 case "teams":
                 {

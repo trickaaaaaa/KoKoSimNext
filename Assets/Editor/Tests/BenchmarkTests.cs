@@ -120,5 +120,14 @@ namespace KokoSim.EditorTests
             }
             finally { System.Threading.Thread.CurrentThread.CurrentCulture = old; }
         }
+
+        [Test]
+        public void MatchAll_TakesOnlyDuelAndField_NotTheOpeningLoad()
+        {
+            Assert.IsTrue(BenchmarkStats.IsMatchPlayLabel("match_duel"));
+            Assert.IsTrue(BenchmarkStats.IsMatchPlayLabel("match_field"));
+            Assert.IsFalse(BenchmarkStats.IsMatchPlayLabel("match_open"));
+            Assert.IsFalse(BenchmarkStats.IsMatchPlayLabel("title"));
+        }
     }
 }

@@ -72,6 +72,9 @@ public sealed class PitchingStatLine
     /// <summary>奪三振率（9回換算, アウト0なら0）。</summary>
     public double KPer9 => Outs > 0 ? StrikeOuts * 27.0 / Outs : 0.0;
 
+    /// <summary>奪三振率の表示文字列（"9.00"。アウト0は "-"・防御率・WHIP と同じ）。</summary>
+    public string KPer9Text => Outs > 0 ? KPer9.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "-";
+
     /// <summary>
     /// 複数投手の累積成績を1本に合算する（チーム成績用・issue #2506）。防御率・WHIP は合算後の
     /// <see cref="Era"/>／<see cref="Whip"/> から出す＝式を画面側に持たない（防御率は自責点ベース）。

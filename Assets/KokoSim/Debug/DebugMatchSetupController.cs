@@ -154,7 +154,9 @@ namespace KokoSim.Unity.Debugging
 #if KOKOSIM_DEBUG || UNITY_EDITOR || DEVELOPMENT_BUILD
             foreach (var def in DebugScenarios.Catalog.All)
             {
-                labels.Add(string.IsNullOrEmpty(def.Name) ? def.Id : def.Name);
+                var label = string.IsNullOrEmpty(def.Name) ? def.Id : def.Name;
+                if (labels.Contains(label)) label += " [" + def.Id + "]";   // 選びは文字列から引くので、重ならないようにする（#3016）
+                labels.Add(label);
                 _sceneIds.Add(def.Id);
             }
 #endif

@@ -419,7 +419,7 @@ namespace KokoSim.Unity.Benchmark
             {
                 var list = _frames[label];
                 FrameRows(Row, label, BenchmarkStats.Summarize(list));
-                if (label.StartsWith("match_")) all.AddRange(list);
+                if (BenchmarkStats.IsMatchPlayLabel(label)) all.AddRange(list);
             }
             if (all.Count > 0) FrameRows(Row, "match_all", BenchmarkStats.Summarize(all));
 
