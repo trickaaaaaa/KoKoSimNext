@@ -9,6 +9,7 @@ using KokoSim.Unity.Shell;        // 球種チャート（PitchChartView / Pitch
 using UnityEngine.UIElements;
 using TwoWayOp = KokoSim.Engine.Match.Game.TwoWayOp;             // 投手兼DHの拒否理由
 using TwoWayRefusal = KokoSim.Engine.Match.Game.TwoWayRefusal;
+using MoundReturnRefusal = KokoSim.Engine.Match.Game.MoundReturnRefusal;
 
 namespace KokoSim.Unity.Match
 {
@@ -459,7 +460,7 @@ namespace KokoSim.Unity.Match
             _slots.Clear();
             // 投（非DHは打順内・DHは打順外の CurrentPitcher）。
             if (_opt.UsesDh)
-                _slots.Add(new DefenseSlot(FieldPosition.Pitcher, _opt.CurrentPitcher, -1, SlotRole.Pitcher));
+                _slots.Add(new DefenseSlot(FieldPosition.Pitcher, _opt.NextMoundPitcher, -1, SlotRole.Pitcher));
             else if (_opt.PitcherSlot >= 0 && _opt.PitcherSlot < _opt.Lineup.Count)
                 _slots.Add(new DefenseSlot(FieldPosition.Pitcher, _opt.Lineup[_opt.PitcherSlot], _opt.PitcherSlot, SlotRole.Pitcher));
             // 守備8枠（守備位置で引く）。
@@ -668,15 +669,17 @@ namespace KokoSim.Unity.Match
                     return s.Role == SlotRole.Pitcher ? RowPreview.To(op.Incoming) : (RowPreview?)null;
                 case DefKind.Convert:
                     // 打順の行は動かさない（issue #2970）。非DH＝元投手は自分の行のまま守備位置だけ移り、押し出された野手の行に
-                    // 控え投手が入ってマウンドへ。DH制＝押し出された野手の行に元投手が入り、DHの行に控え投手が入る（DHは消滅）。
+                    // 控え投手が入ってマウンドへ。DH制＝押し出された野手の行に元投手が入り、DHの行は退場（#3010・設計書09 §6.2）。控え投手は打順外の［投］の行に出す。
                     if (!_opt.UsesDh)
                     {
                         if (s.Role == SlotRole.Pitcher) return RowPreview.Move(op.Pos);
                         if (s.Role == SlotRole.Fielder && s.Pos == op.Pos) return RowPreview.ToAt(op.Incoming, FieldPosition.Pitcher);
                         return null;
                     }
-                    if (s.Role == SlotRole.Fielder && s.Pos == op.Pos) return RowPreview.ToAt(_opt.CurrentPitcher, op.Pos);
-                    if (s.Role == SlotRole.Dh) return RowPreview.ToAt(op.Incoming, FieldPosition.Pitcher);
+                    if (s.Role == SlotRole.Fielder && s.Pos == op.Pos) return RowPreview.ToAt(_opt.NextMoundPitcher, op.Pos);
+                    // 規則どおり指名打者も退場する（設計書09 §6.2・#3010）。控え投手は投の行に出す。
+                    if (s.Role == SlotRole.Dh) return RowPreview.Out();
+                    if (s.Role == SlotRole.Pitcher) return RowPreview.To(op.Incoming);
                     return null;
                 case DefKind.PromoteFielder:
                     // 打順の行は動かさず、その行の守備位置だけを替える（issue #2970）。
@@ -691,7 +694,7 @@ namespace KokoSim.Unity.Match
                     if (StarterStaysAt(op) != null)
                     {
                         // 元の投手を守備に残す（#2330）：DHの行に元の投手が入ってその守備位置へ、元DHは退場。
-                        if (s.Role == SlotRole.Dh) return RowPreview.ToAt(_opt.CurrentPitcher, op.Pos);
+                        if (s.Role == SlotRole.Dh) return RowPreview.ToAt(_opt.NextMoundPitcher, op.Pos);
                         return null;
                     }
                     if (s.Role == SlotRole.Pitcher) return RowPreview.Out();
@@ -875,7 +878,7 @@ namespace KokoSim.Unity.Match
                 var s = _slots.FirstOrDefault(t => t.Role == SlotRole.Fielder && t.Pos == pos);
                 if (s.Player == null) continue;
                 var to = pos;
-                var chip = ChoiceOption(PosJp(to), _convertTo == to, PosJp(to) + "へ回す（" + NameOf(s.Player) + " が退場）");
+                var chip = ChoiceOption(PosJp(to), _convertTo == to, PosJp(to) + "へ回す（" + NameOf(s.Player) + (_opt.UsesDh ? "と" + NameOf(_opt.Lineup[_opt.DhSlot]) : "") + " が退場）");
                 chip.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); _convertTo = to; Render(); });
                 opts.Add(chip);
             }
@@ -942,7 +945,7 @@ namespace KokoSim.Unity.Match
                 if (a.Role == SlotRole.Pitcher)
                     return _convertTo is { } to
                         ? new DefOp(DefKind.Convert, cand, pos: to, outgoing: FielderAt(to))
-                        : new DefOp(DefKind.Relieve, cand, outgoing: _opt.CurrentPitcher);
+                        : new DefOp(DefKind.Relieve, cand, outgoing: _opt.NextMoundPitcher);
                 if (a.Role == SlotRole.Fielder)
                     return new DefOp(DefKind.Assign, cand, slotA: a.LineupSlot, pos: a.Pos, outgoing: a.Player);
                 return new DefOp(DefKind.Invalid);   // 控え→指 は不可
@@ -980,7 +983,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private Player SwapBackfiller()
         {
-            if (!_opt.UsesDh) return _opt.CurrentPitcher;
+            if (!_opt.UsesDh) return _opt.NextMoundPitcher;
             var dh = _slots.FirstOrDefault(s => s.Role == SlotRole.Dh);
             return dh.Player;
         }
@@ -1247,16 +1250,16 @@ namespace KokoSim.Unity.Match
             {
                 case DefKind.Relieve:
                 case DefKind.Convert:
-                    return (_opt.CurrentPitcher, op.Incoming, true, "退く", "入る");
+                    return (_opt.NextMoundPitcher, op.Incoming, true, "退く", "入る");
                 case DefKind.PromoteFielder:
                     // 非DHは入れ替え＝現投手は退場せず守備へ回る。「退く」でなく「降板／登板」で呼ぶ（issue #452）。
-                    return (_opt.CurrentPitcher, op.Incoming, true, "降板", "登板");
+                    return (_opt.NextMoundPitcher, op.Incoming, true, "降板", "登板");
                 case DefKind.FielderSwap:
                     return (_slots[_pickedSlot].Player, _slots[_pickedSlot2].Player, false, "1人目", "2人目");
                 case DefKind.Assign:
                     return (op.Outgoing, op.Incoming, false, "退く", "入る");
                 case DefKind.DhToMound:
-                    return (_opt.CurrentPitcher, op.Incoming, true, "降板", "登板");
+                    return (_opt.NextMoundPitcher, op.Incoming, true, "降板", "登板");
                 case DefKind.DhToPos:
                     return (op.Outgoing, _slots[_pickedSlot].Role == SlotRole.Dh ? _slots[_pickedSlot].Player : _slots[_pickedSlot2].Player,
                         false, "退く", "DH");
@@ -1358,24 +1361,35 @@ namespace KokoSim.Unity.Match
             if (op.Kind is DefKind.Relieve or DefKind.Convert or DefKind.PromoteFielder or DefKind.DhToMound
                 && op.Incoming != null && !_prog.MayNominateAsPitcher(_teamIsAway, op.Incoming))
                 return (false, SubstitutionDisplay.Hint(op.Incoming.Name + " は球数制限に達していて投げられない。"));
+            // 同じ回の往復の規則（規則5.10・issue #3010）。engine の交代の入口と同じ判定を確定前に読む。当たっている選手の名前で断る
+            if (op.Kind is DefKind.Relieve or DefKind.PromoteFielder && op.Incoming != null)
+            {
+                var refusal = _prog.MoundReturnRefusalFor(_teamIsAway, op.Incoming,
+                    starterToField: op.Kind == DefKind.PromoteFielder && StarterStaysAt(op) != null,
+                    allowBenchBackfill: op.Kind == DefKind.Relieve);
+                if (refusal == MoundReturnRefusal.IncomingAlreadyReturned)
+                    return (false, SubstitutionDisplay.Hint(op.Incoming.Name + " は同じ回にもう投手へ戻れない。"));
+                if (refusal == MoundReturnRefusal.PitcherCannotTakeField)
+                    return (false, SubstitutionDisplay.Hint(_opt.NextMoundPitcher.Name + " は同じ回にもう守備へ回れない。"));
+            }
             switch (op.Kind)
             {
                 case DefKind.Relieve:
                     if (TwoWayBlocks(op) is { } blockedR) return (false, SubstitutionDisplay.Hint(blockedR));
-                    return (true, SubstitutionDisplay.Relieve(op.Incoming, _opt.CurrentPitcher,
+                    return (true, SubstitutionDisplay.Relieve(op.Incoming, _opt.NextMoundPitcher,
                         staysAsDh: _opt.TwoWayStillPitching && _opt.TwoWayStillBatting));
                 case DefKind.Convert:
                     if (TwoWayBlocks(op) is { } blockedC) return (false, SubstitutionDisplay.Hint(blockedC));
-                    return (true, SubstitutionDisplay.Convert(op.Incoming, _opt.CurrentPitcher, op.Pos, op.Outgoing,
+                    return (true, SubstitutionDisplay.Convert(op.Incoming, _opt.NextMoundPitcher, op.Pos, op.Outgoing,
                         _opt.UsesDh ? _opt.Lineup[_opt.DhSlot] : null));
                 case DefKind.PromoteFielder:
                     if (TwoWayBlocks(op) is { } blockedP) return (false, SubstitutionDisplay.Hint(blockedP));
                     if (StarterStaysAt(op) != null)
-                        return (true, SubstitutionDisplay.PromoteFielderDhStarterStays(op.Incoming, _opt.CurrentPitcher, op.Pos, SwapBackfiller()));
+                        return (true, SubstitutionDisplay.PromoteFielderDhStarterStays(op.Incoming, _opt.NextMoundPitcher, op.Pos, SwapBackfiller()));
                     // 単純な入れ替え。非DHは誰も退場しない＝元投手は後で再登板できる（issue #452）。
                     return _opt.UsesDh
-                        ? (true, SubstitutionDisplay.PromoteFielderDh(op.Incoming, SwapBackfiller(), op.Pos, _opt.CurrentPitcher))
-                        : (true, SubstitutionDisplay.PromoteFielder(op.Incoming, _opt.CurrentPitcher, op.Pos));
+                        ? (true, SubstitutionDisplay.PromoteFielderDh(op.Incoming, SwapBackfiller(), op.Pos, _opt.NextMoundPitcher))
+                        : (true, SubstitutionDisplay.PromoteFielder(op.Incoming, _opt.NextMoundPitcher, op.Pos));
                 case DefKind.FielderSwap:
                     return (true, SubstitutionDisplay.FielderSwap(_slots[_pickedSlot].Player, _slots[_pickedSlot].Pos,
                         _slots[_pickedSlot2].Player, _slots[_pickedSlot2].Pos));
@@ -1391,8 +1405,8 @@ namespace KokoSim.Unity.Match
                 case DefKind.DhToMound:
                     if (TwoWayBlocks(op) is { } blockedM) return (false, SubstitutionDisplay.Hint(blockedM));
                     if (StarterStaysAt(op) is { } stayM)
-                        return (true, SubstitutionDisplay.DhToMoundStarterStays(op.Incoming, _opt.CurrentPitcher, stayM, FielderAt(stayM)));
-                    return (true, SubstitutionDisplay.DhToMound(op.Incoming, _opt.CurrentPitcher));
+                        return (true, SubstitutionDisplay.DhToMoundStarterStays(op.Incoming, _opt.NextMoundPitcher, stayM, FielderAt(stayM)));
+                    return (true, SubstitutionDisplay.DhToMound(op.Incoming, _opt.NextMoundPitcher));
                 case DefKind.Invalid:
                     return (false, SubstitutionDisplay.Hint("この組み合わせでは操作できない（控え→指は不可）。"));
                 default:
@@ -1442,7 +1456,7 @@ namespace KokoSim.Unity.Match
         /// <summary>投手兼DH（大谷ルール）が投げている間に、その DH へ代打・代走を出すか（本人は DH を退くだけで投手は続ける）。</summary>
         private bool KeepsPitching(Player outgoing)
             => outgoing != null && _opt.TwoWayStillPitching && _opt.TwoWayStillBatting
-               && outgoing.Name == _opt.CurrentPitcher.Name && outgoing.UniformNumber == _opt.CurrentPitcher.UniformNumber;
+               && outgoing.Name == _opt.NextMoundPitcher.Name && outgoing.UniformNumber == _opt.NextMoundPitcher.UniformNumber;
 
         private void Apply()
         {

@@ -45,6 +45,15 @@ public sealed class SubstitutionOptions
     /// <summary>現在の投手。</summary>
     public required Player CurrentPitcher { get; init; }
 
+    private Player? _nextMoundPitcher;
+
+    /// <summary>
+    /// 次にマウンドに立つ投手（<see cref="Game.TeamState.EffectiveMoundPitcher"/>）。非DHで投手に代打・代走を出した直後は
+    /// <see cref="CurrentPitcher"/> が退いた旧投手のまま残るが、守備に就く半回の頭で代打の選手が引き継ぐ。
+    /// 継投・コンバート・投野交代で「退く投手」になるのはこちら（issue #3010）。通常は <see cref="CurrentPitcher"/> と同じ。
+    /// </summary>
+    public Player NextMoundPitcher { get => _nextMoundPitcher ?? CurrentPitcher; init => _nextMoundPitcher = value; }
+
     /// <summary>投手が入っている打順スロット（DH制では -1＝打順外）。</summary>
     public required int PitcherSlot { get; init; }
 

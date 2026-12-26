@@ -462,6 +462,7 @@ public sealed class MatchProgression
             StartingLineup = team.StartingLineup,
             UpcomingBatterSlot = team.CurrentBatterOrder - 1,
             CurrentPitcher = team.CurrentPitcher,
+            NextMoundPitcher = team.EffectiveMoundPitcher(),
             PitcherSlot = team.UsesDh ? -1 : team.PitcherSlot,
             UsesDh = team.UsesDh,
             DhSlot = team.DhSlot,
@@ -539,6 +540,13 @@ public sealed class MatchProgression
     /// </summary>
     public bool MayNominateAsPitcher(bool teamIsAway, Player player)
         => _p.OffenseOf(teamIsAway).MayNominateAsPitcher(player);
+
+    /// <summary>
+    /// この在フィールドの選手を、いまの回に投手へ上げるのを、同じ回の往復の規則が断るか・どちらの選手のせいか（issue #3010）。
+    /// 状態は変えない。<see cref="MayNominateAsPitcher"/> と同じ形の、交代パネル向けの読み口。
+    /// </summary>
+    public MoundReturnRefusal MoundReturnRefusalFor(bool teamIsAway, Player player, bool starterToField = false, bool allowBenchBackfill = true)
+        => _p.OffenseOf(teamIsAway).MoundReturnRefusalAt(_p.Inning, player, starterToField, allowBenchBackfill, _p.Ctx.ReliefBackfill);
 
     /// <summary>
     /// 継投（issue #256 統合守備割当）。継投候補（<see cref="SubstitutionOptions.ReliefCandidates"/>＝

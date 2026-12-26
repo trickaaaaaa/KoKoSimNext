@@ -209,4 +209,39 @@ public sealed class PitcherRoundTripTests
         }
         Assert.True(totalChanges >= 30, $"40試合で継投が {totalChanges} 回しか無い＝往復の検査が空回り");
     }
+
+    [Fact]
+    public void MoundReturnRefusal_NamesThePitcherWhoCannotTakeTheField_WithoutChangingState()
+    {
+        // issue #3010: 交代パネルが確定前に理由を読めること。先発→右翼・右翼→投手→先発がマウンドへ戻る、の後にもう一度入れ替えると、
+        // 断られるのは「上がる右翼手」ではなく「この回に1度戻った先発が守備へ回れない」から。
+        var st = new TeamState(NoBullpenTeam("T"));
+        st.NoteInning(5);
+        var starter = st.CurrentPitcher;
+        var right = st.CurrentLineup.First(p => p.Name == "右");
+        Assert.Equal(MoundReturnRefusal.None, st.MoundReturnRefusalAt(5, right, allowBenchBackfill: false));
+        Assert.True(st.RelieveWith(right, null, allowBenchBackfill: false));          // 先発→右翼・右翼→投手
+        var back = At(st, FieldPosition.RightField);
+        Assert.Equal(MoundReturnRefusal.None, st.MoundReturnRefusalAt(5, back, allowBenchBackfill: false));    // 先発の1度目の戻りは上げられる
+        Assert.True(st.RelieveWith(back, null, allowBenchBackfill: false));
+        Assert.Equal(starter.Name, st.CurrentPitcher.Name);
+        var again = At(st, FieldPosition.RightField);
+        Assert.Equal(MoundReturnRefusal.PitcherCannotTakeField, st.MoundReturnRefusalAt(5, again, allowBenchBackfill: false));
+        Assert.Equal(MoundReturnRefusal.None, st.MoundReturnRefusalAt(6, again, allowBenchBackfill: false));   // 回が替われば上げられる
+        // 問い合わせで状態（NoteInning で知らせた回）が変わらない＝回が6へ漏れていれば上げられてしまう
+        Assert.False(st.RelieveWith(again, null, allowBenchBackfill: false));
+        Assert.Equal(starter.Name, st.CurrentPitcher.Name);
+    }
+
+    [Fact]
+    public void NextMoundPitcher_AfterPinchHitForPitcher_IsThePinchHitter()
+    {
+        var st = new TeamState(NoBullpenTeam("T"));
+        var pitcher = st.CurrentPitcher;
+        Assert.Equal(pitcher.Name, st.EffectiveMoundPitcher().Name);
+        for (var i = 0; i < st.PitcherSlot; i++) st.NextBatter();   // 投手の打順まで進める
+        Assert.True(st.PinchHitNext(st.Reserves[0]));
+        Assert.Equal(pitcher.Name, st.CurrentPitcher.Name);   // 半回の頭まで退いた投手のまま
+        Assert.Equal("控", st.EffectiveMoundPitcher().Name);
+    }
 }

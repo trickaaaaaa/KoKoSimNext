@@ -1632,6 +1632,14 @@ captures:
     window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(LeftField), shot, ApplySubstitutionForCapture, OpenSubstitutionForCapture, shot, CancelSubstitutionForCapture]
 
   # コンバート継投・DH制の投野交代（issue #2970）。各レシピ＝確定前の表→確定後の表の2枚。
+  # 同じ回の往復の断り（issue #3010）。投手と左翼を入れ替え → 戻す → もう一度入れ替えようとする。11-ui＝断る理由が、上がる左翼手でなく
+  # 「この回に1度戻った投手が守備へ回れない」になる
+  - id: substitution-roundtrip-3010
+    name: "交代パネル：同じ回にもう守備へ回れない投手の名前で断る（issue #3010）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: panel
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(LeftField), ApplySubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(LeftField), ApplySubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(LeftField), shot, CancelSubstitutionForCapture]
   - id: substitution-convert-nodh-2970
     name: "選手交代（守備）：コンバート継投（DHなし）。控え投手が登板・元の投手は左へ。確定前後で一致（issue #2970）"
     scenario: steal-sign-lab

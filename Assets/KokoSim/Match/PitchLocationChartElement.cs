@@ -106,6 +106,9 @@ namespace KokoSim.Unity.Match
             var label = new Label(number.ToString()) { pickingMode = PickingMode.Ignore };
             label.AddToClassList("plchart__num");
             label.AddToClassList("f-num-bd");
+            // 足した直後は書体がまだ決まらず DigitDropPx が 0 を返す＝レイアウトが済んだ後に置き直す（issue #3010）。
+            // 位置が変わらなければ GeometryChangedEvent は再び立たないので、置き直しは収束する。
+            label.RegisterCallback<GeometryChangedEvent>(_ => PlaceNumbers());
             Add(label);
             _marks.Add(new Mark(x, y, result, breaking, angle, label));
             PlaceNumbers();

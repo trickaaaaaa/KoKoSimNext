@@ -1487,7 +1487,7 @@ public sealed class TeamState
     /// 守備に就く半回の頭でマウンドへ上がるその選手（<see cref="TakeMoundFromPinchHitter"/> と同じ条件・issue #2477）。
     /// 退いた投手の球数で強制交代を立てないための読み替えで、状態は変えない。
     /// </summary>
-    private Player EffectiveMoundPitcher()
+    public Player EffectiveMoundPitcher()
     {
         if (_usesDh || !IsRetired(CurrentPitcher)) return CurrentPitcher;
         var occupant = _lineup[_pitcherSlot];
@@ -1937,6 +1937,29 @@ public sealed class TeamState
         if (RefusesRoundTripDemotion(sub, starterToField, backfill ?? new ReliefBackfillCoefficients(), allowBenchBackfill)) return false;
         // 大谷ルールの試合で野手を登板させると DH が消え、大谷ルールの選手の扱いが細かくなる＝受け付けない（issue #2330）
         return TwoWayRefusalFor(starterToField ? TwoWayOp.PromoteFielderPitcherStays : TwoWayOp.PromoteFielder) == TwoWayRefusal.None;
+    }
+
+    /// <summary>
+    /// 在フィールドの選手を、回 <paramref name="inning"/> の今、投手へ上げるのを、同じ回の往復の規則（規則5.10・#1742・#3064）が
+    /// 断るか。断るなら、どちらの選手のせいかも返す（状態は変えない・issue #3010）。控えなら <see cref="MoundReturnRefusal.None"/>。
+    /// <see cref="CanRelieveWith"/> は <see cref="NoteInning"/> で知らされた回で判定するので、画面が確定前に問い合わせるための入口。
+    /// </summary>
+    public MoundReturnRefusal MoundReturnRefusalAt(int inning, Player sub, bool starterToField = false, bool allowBenchBackfill = true,
+        ReliefBackfillCoefficients? backfill = null)
+    {
+        var saved = _inning;
+        _inning = inning;
+        try
+        {
+            var fSlot = OnFieldReliefSlot(sub);
+            if (fSlot < 0) return MoundReturnRefusal.None;
+            if (!MayReturnToMound(_lineup[fSlot])) return MoundReturnRefusal.IncomingAlreadyReturned;
+            // 投手に代打を出した直後は、退いた投手が CurrentPitcher に残る。次にマウンドへ立つのは代打の選手＝往復はしていない
+            if (!ReferenceEquals(EffectiveMoundPitcher(), CurrentPitcher)) return MoundReturnRefusal.None;
+            return RefusesRoundTripDemotion(sub, starterToField, backfill ?? new ReliefBackfillCoefficients(), allowBenchBackfill)
+                ? MoundReturnRefusal.PitcherCannotTakeField : MoundReturnRefusal.None;
+        }
+        finally { _inning = saved; }
     }
 
     /// <summary>継投に指名された選手が、いま守備に就いている打順スロット（投手・DHの枠は除く）。控えなら -1。</summary>
