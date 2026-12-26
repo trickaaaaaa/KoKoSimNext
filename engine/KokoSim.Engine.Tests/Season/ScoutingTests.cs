@@ -528,6 +528,73 @@ public sealed class ScoutingTests
 
     // ── 補助 ────────────────────────────────────────────────
 
+    private static string Given(string name) => name.Substring(name.LastIndexOf('　') + 1);
+
+    [Theory]
+    [InlineData(11)]
+    [InlineData(22)]
+    [InlineData(33)]
+    [InlineData(44)]
+    public void BuildCandidates_AvoidsGivenNamesOfExistingMembers(int seed)
+    {
+        // 在籍部員の下の名前を避けて候補を作る（苗字は被ってよい）。能力は変わらない。issue #3001
+        var plain = Build(seed, level: 3, ScoutField.Omakase);
+        var existing = plain.Candidates.Select(c => c.Player.Name).ToList();   // 候補と同じ名前の部員がいる最悪の場合
+        var avoided = ScoutModel.BuildCandidates(
+            yearIndex: 2, field: ScoutField.Omakase, level: 3, slots: ScoutModel.SlotsForLevel(3, Contracts),
+            homePrefectureId: 13, homeTier: Tier.C, talentCenter: Roster.TalentCenterDefault,
+            contractQualityAdd: 6, roster: Roster, c: C, strengthCoeff: Strength,
+            rng: new Xoshiro256Random((ulong)seed), existingNames: existing);
+
+        var taken = new HashSet<string>(existing.Select(Given));
+        Assert.All(avoided.Candidates, c => Assert.DoesNotContain(Given(c.Player.Name), taken));
+        Assert.Equal(plain.Candidates.Count, avoided.Candidates.Count);
+        for (var i = 0; i < plain.Candidates.Count; i++)
+            Assert.Equal(plain.Candidates[i].Player.Level(AbilityKind.Contact), avoided.Candidates[i].Player.Level(AbilityKind.Contact));
+    }
+
+    [Fact]
+    public void AvoidGivenNameClashes_RedrawsOnlyAutoKids_AndKeepsScoutedNames()
+    {
+        var vocab = new PlayerNameVocab();
+        var players = ProspectGenerator.Intake(2, Roster, new Xoshiro256Random(5), fixedCount: 6).ToList();
+        // 自動の子4人＋スカウトで入る子2人。自動の1人目はスカウトの子と、2人目は在籍部員と下の名前が同じ。
+        players[0].Name = "甲　" + Given(players[4].Name);
+        var existing = new[] { "乙　" + Given(players[1].Name) };
+        var before = players.Select(p => p.Name).ToList();
+
+        ProspectGenerator.AvoidGivenNameClashes(players, null, fixedFrom: 4, existing, new Xoshiro256Random(77), vocab);
+
+        Assert.Equal(before[4], players[4].Name);
+        Assert.Equal(before[5], players[5].Name);
+        var given = players.Select(p => Given(p.Name)).ToList();
+        Assert.Equal(given.Count, given.Distinct().Count());
+        Assert.DoesNotContain(Given(existing[0]), given);
+        Assert.NotEqual(before[0], players[0].Name);
+        Assert.NotEqual(before[1], players[1].Name);
+        Assert.Equal(before[2], players[2].Name);
+        Assert.Equal(before[3], players[3].Name);
+    }
+
+    [Fact]
+    public void AvoidGivenNameClashes_NoDuplicatesAmongAutoKids_ManySeeds()
+    {
+        var vocab = new PlayerNameVocab();
+        for (var seed = 1; seed <= 200; seed++)
+        {
+            var players = ProspectGenerator.Intake(2, Roster, new Xoshiro256Random((ulong)seed), fixedCount: 8).ToList();
+            // 2人目（自動）をスカウトの子と同じ名前にして引き直させ、残る1人目と被らないことを見る
+            players[1].Name = "甲　" + Given(players[6].Name);
+            var existing = new[] { "乙　" + Given(players[2].Name) };
+
+            ProspectGenerator.AvoidGivenNameClashes(players, null, fixedFrom: 6, existing, new Xoshiro256Random((ulong)seed + 1000), vocab);
+
+            var given = players.Select(p => Given(p.Name)).ToList();
+            Assert.Equal(given.Count, given.Distinct().Count());
+            Assert.DoesNotContain(Given(existing[0]), given);
+        }
+    }
+
     private static ScoutingState Build(int seed, int level, ScoutField field) => ScoutModel.BuildCandidates(
         yearIndex: 2, field: field, level: level, slots: ScoutModel.SlotsForLevel(level, Contracts),
         homePrefectureId: 13, homeTier: Tier.C, talentCenter: Roster.TalentCenterDefault,

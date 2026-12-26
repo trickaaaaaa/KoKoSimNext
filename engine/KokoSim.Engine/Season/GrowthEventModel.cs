@@ -186,6 +186,10 @@ public static class GrowthEventModel
         var notices = new List<GrowthNotice>();
         foreach (var p in roster)
         {
+            // スランプ進行（回復）。個別指導で早く抜ける。乱数を使わないので、イップス克服の判定より前に置いても列は変わらない
+            // （克服した週に回復が飛ばされていた・issue #3001）。
+            if (p.SlumpWeeks > 0) p.SlumpWeeks = Math.Max(0, p.SlumpWeeks - SlumpWeeklyRecovery(p, c));
+
             // イップス克服（下降からの回復を先に判定: 取り返す道を残す）。
             if (p.HasYips && MathUtil.Chance(c.YipsOvercomeWeeklyProb, rng))
             {
@@ -198,9 +202,6 @@ public static class GrowthEventModel
                 notices.Add(new GrowthNotice(p, GrowthEventType.YipsOvercome, k));
                 continue;
             }
-
-            // スランプ進行（回復）。個別指導で早く抜ける。
-            if (p.SlumpWeeks > 0) p.SlumpWeeks = Math.Max(0, p.SlumpWeeks - SlumpWeeklyRecovery(p, c));
 
             // --- 上昇イベント（福音・レア） ---
             var trained = trainedFields?.Invoke(p);

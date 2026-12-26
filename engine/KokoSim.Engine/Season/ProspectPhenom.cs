@@ -138,7 +138,7 @@ public static class ProspectPhenom
         var headroom = Math.Max(2, p.Cap(k) - cur);
         p.SetLevel(k, target);
         // 今の物差し（物理Lv）で当てる（issue #1080）＝天井は 99+Δ。
-        var cap = k == AbilityKind.Stamina ? target + headroom : Math.Min(Players.AbilityScale.PhysMax99, target + headroom);
+        var cap = k == AbilityKind.Stamina ? target + headroom : Math.Min(ProspectGenerator.CapCeiling(k), target + headroom);
         if (p.Cap(k) < cap) p.SetCap(k, cap);
     }
 

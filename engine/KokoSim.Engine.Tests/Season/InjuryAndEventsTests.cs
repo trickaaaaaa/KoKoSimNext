@@ -60,6 +60,36 @@ public sealed class InjuryAndEventsTests
         Assert.Equal(Inj.SevereRecoveryWeeks + Inj.ModerateRecoveryWeeks + Inj.MinorRecoveryWeeks, weeks);
     }
 
+    [Theory]
+    [InlineData(InjurySeverity.Minor, 1)]
+    [InlineData(InjurySeverity.Minor, 2)]
+    [InlineData(InjurySeverity.Moderate, 1)]
+    [InlineData(InjurySeverity.Moderate, 4)]
+    [InlineData(InjurySeverity.Severe, 1)]
+    [InlineData(InjurySeverity.Severe, 8)]
+    [InlineData(InjurySeverity.Severe, 14)]
+    [InlineData(InjurySeverity.Severe, 30)]
+    public void Injury_PlayThrough_Worsen_AlwaysExtendsMoreThanNotWorsening(InjurySeverity sev, int remaining)
+    {
+        // 悪化したら必ず今より延びる（固定の週数で上書きして縮めない）。悪化しないときの延びより大きい。issue #3001
+        var worsen = new InjuryCoefficients { PlayThroughWorsenProb = 1.0 };
+        var p = Guy();
+        p.Injury = sev;
+        p.InjuryWeeksRemaining = remaining;
+        Assert.True(InjuryModel.PlayThrough(p, new Xoshiro256Random(9), worsen));
+        var worsenGain = p.InjuryWeeksRemaining - remaining;
+
+        var calm = new InjuryCoefficients { PlayThroughWorsenProb = 0.0 };
+        var q = Guy();
+        q.Injury = sev;
+        q.InjuryWeeksRemaining = remaining;
+        Assert.False(InjuryModel.PlayThrough(q, new Xoshiro256Random(9), calm));
+        var calmGain = q.InjuryWeeksRemaining - remaining;
+
+        Assert.True(worsenGain > 0, "悪化で全治が延びていない: " + remaining + "→" + p.InjuryWeeksRemaining);
+        Assert.True(worsenGain > calmGain, "悪化の延び(" + worsenGain + ")が悪化しない延び(" + calmGain + ")以下");
+    }
+
     [Fact]
     public void Injury_PlayThrough_CanWorsen_AndExtend()
     {
@@ -300,6 +330,29 @@ public sealed class InjuryAndEventsTests
         var n = fired.Single(x => x.Type == GrowthEventType.Plateau);
         Assert.Equal(GrowthDomain.Pitching, n.Domain);
         Assert.True(p.PitchingGrowth < before);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Yips_OvercomeWeek_StillRecoversSlump(bool coaching)
+    {
+        // イップスを克服した週も、スランプの残り週は減る（自然回復1＋個別指導）。issue #3001
+        var c = new GrowthEventCoefficients
+        {
+            YipsOvercomeWeeklyProb = 1.0, YipsWeeklyProb = 0, AwakeningWeeklyProb = 0, BreakthroughWeeklyProb = 0,
+            SlumpWeeklyProb = 0, PlateauWeeklyProb = 0,
+        };
+        var p = Guy();
+        p.SlumpWeeks = 10;
+        p.HasYips = true;
+        p.IndividualCoaching = coaching;
+        var fired = GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(7), c);
+        Assert.Contains(fired, n => n.Type == GrowthEventType.YipsOvercome);
+        Assert.False(p.HasYips);
+        var expected = 1 + (coaching ? c.SlumpCoachingRecoveryWeeks : 0);
+        Assert.Equal(10 - expected, p.SlumpWeeks);
+        if (coaching) Assert.True(c.SlumpCoachingRecoveryWeeks > 0);
     }
 
     [Fact]

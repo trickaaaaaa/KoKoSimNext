@@ -14,8 +14,9 @@ public static class MatchGrowthModel
 {
     /// <summary>
     /// 1試合ぶんの実戦成長を適用する。<paramref name="managerIsAway"/>=true なら detail の Away 側が自校。
-    /// 出場の定義: 打撃ラインで打席1以上（守備専任交代は現ボックススコアに現れないため対象外）、
-    /// または投手ラインで打者1人以上と対戦。捕手リードは「捕手として出場した」選手のみ伸びる。
+    /// 出場の定義: 打撃ラインで打席1以上（打席に立たなかった守備要員は対象外）、
+    /// または投手ラインで打者1人以上と対戦。捕手リードは実際に守った位置（<see cref="BattingLine.Positions"/>）に
+    /// 捕手が入っている選手のみ伸びる（<see cref="BattingLine.Position"/> は表示専用で、途中出場は仮の位置・issue #3001）。
     /// </summary>
     public static void Apply(
         GameResult detail, bool managerIsAway, IReadOnlyList<DevelopingPlayer> roster,
@@ -35,7 +36,7 @@ public static class MatchGrowthModel
             if (!byId.TryGetValue(id, out var dp) || !grown.Add(id)) continue;
             var stage = StageWithCaptain(dp, stages, calendar, week, c);
             GrowMentalAndBaserunning(dp, stage, c);
-            if (line.Position == FieldPosition.Catcher) GrowLead(dp, stage, c);
+            if (line.Positions.Contains(FieldPosition.Catcher)) GrowLead(dp, stage, c);
             ApplyBattingExperience(dp, 1.0, stage, c);
         }
 

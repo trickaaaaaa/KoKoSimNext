@@ -29,6 +29,9 @@ namespace KokoSim.Unity.Shell
         /// <summary>口説き落とした候補の見立ての引き直し用ストリーム（issue #2484）。</summary>
         private const ulong RecruitSurveyStream = 0x5587_0001UL;
 
+        /// <summary>差し替えのあと自動の子の下の名前を引き直す専用ストリーム（issue #3001）。</summary>
+        private const ulong RecruitNameStream = 0x5587_0002UL;
+
         private static readonly ProspectScoutingCoefficients ScoutCoeff = new ProspectScoutingCoefficients();
         private static readonly TeamStrengthCoefficients StrengthCoeff = new TeamStrengthCoefficients();
 
@@ -105,6 +108,12 @@ namespace KokoSim.Unity.Shell
                 Current.Players.Add(c.Player);
                 Current.Reports.Add(r);
             }
+            // 同じ年の新入生（自動の子）の下の名前が、在籍部員やスカウトで入る子と被っていたら自動の子の側を引き直す（issue #3001）。
+            // 候補の名前は秋から画面に出ているので動かさない。名前は専用ストリーム＝能力は動かない。
+            ProspectGenerator.AvoidGivenNameClashes(
+                Current.Players, Current.Reports, Current.Players.Count - n,
+                ScoutService.SurvivorNames(),
+                new Xoshiro256Random(GameSeed.Master ^ (RecruitNameStream ^ (ulong)Current.YearIndex)));
         }
 
         /// <summary>
