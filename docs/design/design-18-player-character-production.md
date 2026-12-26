@@ -2299,7 +2299,8 @@ issue batter-timing-load-earlier）**: 一発物をリリースで予約する�
      収録では一致しない（本クリップは約68°ずれ）。`RunRootPathProbe`（本差し替えで追加）で
      踏み込みベクトルを実測し、**セット基準でなくリリース基準でyawを決める**（採用 `PitcherYaw=236°`）。
      ③Edit modeの単発描画はスキンが前ポーズのまま止まる既知現象のため、`RunPoseSheet` の絵は
-     モーション検証に使えない。**確認はPlay modeの `DuelViewRecorder` で行う**（骨・ルートの数値だけは
+     （`DuelMotionSpike.SpawnBody` に `forceMatrixRecalculationPerRender` を入れて直したが）
+     モーション検証の決め手に使わない。**確認はPlay modeの `DuelViewRecorder` で行う**（骨・ルートの数値だけは
      Edit modeでも正しい）
    - **打撃モーションも自作モーキャップへ差し替え（2026-07-27）**
      （⚠ **その後さらに差し替わった**: 2026-07-30 に スイングは Mixamo「Baseball Strike」へ、構えだけ自作のまま＝**現行は §3.1a**。

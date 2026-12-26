@@ -20,7 +20,7 @@ namespace KokoSim.UnityEditorTools
     /// <para>engine の実試合（<see cref="MatchProgression"/>）からプレーを流し、DuelStageRig を
     /// 実ゲームと同じ 12fps で通しながら**どの野手がどの収録を流したか**を機械的に拾う。
     /// 見たい収録（背走・シャッフル・見ながら走る・発進）が出た場面だけ、その野手の**横**から
-    /// 寄りの連続コマ（6コマ）を撮る。F3 の全景シートでは野手が 10〜30px で向きが読めない。</para>
+    /// 寄りの連続コマ（8コマ）を撮る。F3 の全景シートでは野手が 10〜30px で向きが読めない。</para>
     ///
     /// <para>横から撮る理由: 「胸がどちらを向いて、どちらへ動いているか」は進行方向に直交する
     /// 位置からしか分離できない（正面/背面からだと前走りも背走も同じ絵になる）。カメラは
@@ -189,7 +189,7 @@ namespace KokoSim.UnityEditorTools
                 foreach (var h in hits)
                 {
                     rig.BeginFieldPlay(h.Play, h.Contact);
-                    // 窓: 見つけたコマの 0.25 秒前から 6 コマ
+                    // 窓: 見つけたコマの 1 コマ前（約0.083秒前）から 8 コマ
                     float t0 = Mathf.Max(h.Contact, h.T - 1f / DuelStageRig.PoseFps);
                     var frames = new List<Texture2D>();
                     // カメラは窓の中央時刻の立ち位置に固定。進行方向に直交する側（球から見て右手）から

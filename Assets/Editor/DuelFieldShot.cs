@@ -8,9 +8,11 @@ namespace KokoSim.UnityEditorTools
     /// <summary>
     /// 【開発用・エディタ限定・使い捨て】球場の最小追加（S1・打球処理3D化 F1）の確認撮影。
     ///
-    /// 2枚だけ撮る:
+    /// 4枚撮る:
     ///   duel.png … **対決構図のまま**（＝F1の受け入れ「画素差分 0」を突き合わせる相手）
-    ///   wide.png … 本塁後方高所の全景（＝塁とファウルラインが乗ったかを見る）
+    ///   duel-defense.png … 対決構図のまま守備9人を出した絵（野手が望遠でフレーム外か）
+    ///   wide-defense.png … 本塁後方高所の全景＋守備9人
+    ///   wide.png … 同じ全景で守備を伏せた絵（＝塁とファウルラインが乗ったかを見る）
     ///
     /// Edit mode の単発描画はスキンが前ポーズのまま焼かれる既知現象があるが（design-18 §7-3）、
     /// ここで見たいのは**プリミティブの地面・塁・線**（MeshRenderer）なので影響しない。
@@ -50,7 +52,8 @@ namespace KokoSim.UnityEditorTools
                 //   ClearPreviewFrame() が戻すのは**画角だけ**で、FramePreview が動かした
                 //   カメラの位置・向きは戻らない（全景の位置から望遠で撮る絵になり、
                 //   duel-defense が画面の56%も違った。2026-08-01 実害）。
-                //   対決構図へ戻す公開APIが無いので、対決の絵は全部先に撮り切る。
+                //   対決構図へ戻すには、続けて ApplyCalibration を呼ぶ（DuelBatterPoseLabWindow が例）。
+                //   ここでは戻さず、対決の絵を全部先に撮り切る。
 
                 rig.RenderNow();
                 Write(rig.Target, "duel");

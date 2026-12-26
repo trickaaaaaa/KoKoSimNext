@@ -157,7 +157,7 @@ namespace KokoSim.UnityEditorTools
         internal const string VendorBodyRuntimePath = "Assets/DuelSpike/Vendor/Generated/VendorBody_Runtime.prefab";
 
         /// <summary>
-        /// FBX を複製し、各 Renderer の先頭のマテリアル（試合が差し替える枠）を外したプレハブとして保存する。
+        /// FBX を複製し、各 Renderer のマテリアルを全部の枠で外したプレハブ（試合は全部の枠を差し替える）として保存する。
         ///
         /// <b>なぜ要るか</b>: 試合では全 Renderer のマテリアルを領域塗り分けへ差し替える（DuelStageRig.SpawnActor）ので、
         /// FBX のマテリアルとそのテクスチャ（2048角×7枚・約24MB）は描画に一度も使われない。それでも FBX を
