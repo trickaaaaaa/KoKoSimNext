@@ -2619,7 +2619,7 @@ screens:
       - wait: 2
       - shot: 09-member-outside
 
-  # ── #3032 SystemTabShooter（使い捨て）の後継: 大会中にタブから開いたセーブ画面で保存できる（#565） ──
+  # ── #3032 大会中にタブから開いたセーブ画面で保存できる（#565） ──
   - id: save-in-tournament-3032
     name: "システムタブ: 大会中でも保存できる（canSave が true・戻るボタンの無いタブ入口。#565・#3032）"
     steps:
