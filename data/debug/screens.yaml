@@ -4486,3 +4486,11 @@ screens:
       - show: TitleScreen
       - wait: 5
       - shot: 00-title
+
+  # #2974 ホームの「チームランク」カード（押せるカード）。:hover は撮影で再現できないので、通常時の見た目が崩れていないことだけ確かめる
+  - id: home-team-rank-link-2974
+    name: ホームのチームランクカード（hm-card--link）
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - show: HomeDashboard
+      - shot: 01-home
