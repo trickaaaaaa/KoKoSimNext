@@ -33,6 +33,25 @@ internal static class AiRosterSaves
         return o;
     }
 
+    /// <summary>
+    /// 人が読む用（<see cref="SaveCodec.ToReadableJson"/>）。選手の能力は <see cref="PlayerSaves.ToJson"/> のキー付きで書く
+    /// （隠し能力は選手ごとの "hiddenTraits" に出るので、学校の見出し "hk" は要らない）。読み込み側は配列・オブジェクトの両方を読める。
+    /// </summary>
+    public static JsonObject SchoolRosterToReadableJson(AiSchoolRoster r)
+    {
+        var players = new JsonArray();
+        foreach (var p in r.Players)
+        {
+            var o = AiPlayerToJson(p);
+            o.Add("snapshot", PlayerSaves.ToJson(p.Snapshot));
+            players.Add(o);
+        }
+        return new JsonObject()
+            .Add("schoolId", r.SchoolId)
+            .Add("nextPlayerId", r.NextPlayerId)
+            .Add("players", players);
+    }
+
     public static AiSchoolRoster SchoolRosterFromJson(JsonObject o)
     {
         var header = o.Has("hk") ? HiddenTraitSaves.HeaderFromJson(o.Arr("hk")) : Array.Empty<string>();
