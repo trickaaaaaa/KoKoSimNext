@@ -145,7 +145,9 @@ namespace KokoSim.Unity.Shell
                 case GrowthEventType.Plateau:
                     return who + " の" + DomainJp(n.Domain) + "が頭打ちになった";
                 case GrowthEventType.Yips:
-                    return who + " が " + ability + " を崩した（−" + YipsDropAmount(n, c) + "）";
+                    return n.Player.YipsDrop > 0
+                        ? who + " が " + ability + " を崩した（−" + n.Player.YipsDrop + "）"
+                        : who + " が " + ability + " を崩した";
                 default:
                     return who + " が " + ability + " の不調を克服した";
             }
@@ -197,7 +199,13 @@ namespace KokoSim.Unity.Shell
                     // 恒久の頭打ち。数値を出すと「劣化した」に見えるので、伸びしろの話として書く。
                     return PresentedEffect.Bad(who + " の" + DomainJp(n.Domain) + "は、もう大きくは伸びない");
                 case GrowthEventType.Yips:
-                    return PresentedEffect.Bad(who + " の" + ability + "が −" + YipsDropAmount(n, c) + " 下がった");
+                    {
+                        // 実際に下がった量。下限1で0のときは数字を出さない（発症の通知はその場で作られる＝記録は必ずある）
+                        var drop = n.Player.YipsDrop;
+                        return PresentedEffect.Bad(drop > 0
+                            ? who + " の" + ability + "が −" + drop + " 下がった"
+                            : who + " が " + ability + " の不調で苦しんでいる");
+                    }
                 default:
                     {
                         // 実際に戻った量（engine が Gains に載せる）。上限で0なら数字を出さない（issue #3012）
@@ -208,10 +216,6 @@ namespace KokoSim.Unity.Shell
                     }
             }
         }
-
-        // 発症で実際に下がった量（下限1で止まったぶんは含まない）。記録の無い旧セーブだけ係数の値
-        private static int YipsDropAmount(GrowthNotice n, GrowthEventCoefficients c)
-            => n.Player.YipsDrop > 0 ? n.Player.YipsDrop : c.YipsAbilityDrop;
 
         // 0.93 → "7"（落ち幅の％）。四捨五入で整数にする＝小数の％は帯で読みにくい。
         private static string Percent(double factor)

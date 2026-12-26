@@ -35,5 +35,39 @@ namespace KokoSim.EditorTests
             Assert.That(saved.Tournament, Is.Not.Null);
             Assert.That(saved.Tournament.ManagerStrength, Is.EqualTo(63.5));
         }
+
+        [Test]
+        public void RestoreRunner_UsesSavedStrength_NotRecomputedFromRoster()
+        {
+            SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, 42UL);
+            TournamentEntry.Enter(TournamentKind.Summer);
+            var gs = GameSession.Current;
+            Assume.That(gs.InTournament, "前提: 大会に入っている");
+            var saved = new SaveState();
+            gs.Capture(saved);
+            var t = saved.Tournament;
+            Assume.That(t.ManagerStrength.HasValue, "前提: 入場時の強さが載っている");
+
+            // 入場後に部員の総合が動いた状態を、保存値と食い違う値で作る（現在の部員からは出ない値）
+            t.ManagerStrength = t.ManagerStrength.Value + 17.0;
+            TournamentEntry.RestoreRunner(t);
+
+            var manager = GameSession.Current.Field.First(sc => sc.Id == NationService.ManagerSchoolId);
+            Assert.That(manager.Strength, Is.EqualTo(t.ManagerStrength.Value));
+        }
+
+        [Test]
+        public void RestoreRunner_OldSaveWithoutStrength_RecomputesAsBefore()
+        {
+            SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, 42UL);
+            TournamentEntry.Enter(TournamentKind.Summer);
+            var saved = new SaveState();
+            GameSession.Current.Capture(saved);
+            var t = saved.Tournament;
+            t.ManagerStrength = null;
+            TournamentEntry.RestoreRunner(t);
+            var manager = GameSession.Current.Field.First(sc => sc.Id == NationService.ManagerSchoolId);
+            Assert.That(manager.Strength, Is.GreaterThan(0));
+        }
     }
 }

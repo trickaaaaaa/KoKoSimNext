@@ -37,5 +37,17 @@ namespace KokoSim.EditorTests
             Assert.That(Texts(home).Count(t => t.Contains("約束太郎")), Is.EqualTo(before + 1));
             Assert.That(ScoutPromiseTracker.DrainNotices(), Is.Empty);
         }
+
+        [Test]
+        public void UniformNumberConfirm_FlushesPromiseNoticesToFeed_WithoutAdvancingWeek()
+        {
+            SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, 42UL);
+            var home = HomeState.Current;
+            var p = new DevelopingPlayer { Name = "背番号次郎" };
+            ScoutPromiseTracker.AddNoticeForTest(new ScoutPromiseOutcome(p, ScoutPromiseKind.Captain, false));
+            UniformNumberService.Confirm();
+            Assert.That(Texts(home).Count(t => t.Contains("背番号次郎")), Is.EqualTo(1));
+            Assert.That(ScoutPromiseTracker.DrainNotices(), Is.Empty);
+        }
     }
 }
