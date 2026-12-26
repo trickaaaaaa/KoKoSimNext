@@ -41,31 +41,39 @@ public static class LiveWinProbability
     /// </summary>
     public static double HomeWinProbability(
         PlayLogEntry? lastPlay, int awayRuns, int homeRuns,
-        int regulationInnings = 9, double homePrior = 0.5)
+        int regulationInnings = 9, double homePrior = 0.5, int? tieBreakStartInning = null)
     {
         if (lastPlay is null)
-            return HomeWinProbability(awayRuns, homeRuns, 1, true, 0, false, false, false, regulationInnings, homePrior);
+            return HomeWinProbability(awayRuns, homeRuns, 1, true, 0, false, false, false, regulationInnings, homePrior, tieBreakStartInning);
         var outs = lastPlay.OutsBefore + lastPlay.OutsThisPa;
         if (outs >= 3)
         {
             var nextIsTop = !lastPlay.IsTop;
             var inning = lastPlay.IsTop ? lastPlay.Inning : lastPlay.Inning + 1;
-            return HomeWinProbability(awayRuns, homeRuns, inning, nextIsTop, 0, false, false, false, regulationInnings, homePrior);
+            // タイブレークの回の頭は無死一・二塁（設計書09 §7）。
+            var tb = tieBreakStartInning is { } t && inning >= t;
+            return HomeWinProbability(awayRuns, homeRuns, inning, nextIsTop, 0, tb, tb, false, regulationInnings, homePrior, tieBreakStartInning);
         }
         return HomeWinProbability(awayRuns, homeRuns, lastPlay.Inning, lastPlay.IsTop, outs,
-            lastPlay.BaseFirstAfter, lastPlay.BaseSecondAfter, lastPlay.BaseThirdAfter, regulationInnings, homePrior);
+            lastPlay.BaseFirstAfter, lastPlay.BaseSecondAfter, lastPlay.BaseThirdAfter, regulationInnings, homePrior, tieBreakStartInning);
     }
 
     /// <summary>後攻が勝つ確率（0〜1）。</summary>
+    /// <param name="tieBreakStartInning">タイブレークの開始回（無ければ null）。</param>
     /// <param name="homePrior">試合前の後攻の勝率（既定0.5＝力の差を見ない）。</param>
     public static double HomeWinProbability(
         int awayRuns, int homeRuns, int inning, bool isTop, int outs,
         bool first, bool second, bool third,
-        int regulationInnings = 9, double homePrior = 0.5)
+        int regulationInnings = 9, double homePrior = 0.5, int? tieBreakStartInning = null)
     {
         var o = Math.Clamp(outs, 0, 2);
         var mask = (first ? 1 : 0) | (second ? 2 : 0) | (third ? 4 : 0);
         var currentRuns = RunExpectancy[mask * 3 + o];
+
+        // タイブレークの回は、これから始まる半回も無死一・二塁から始まる＝平均得点は表の値（#2998）。
+        var perHalf = tieBreakStartInning is { } tbStart && inning >= tbStart
+            ? RunExpectancy[(1 | 2) * 3]
+            : RunsPerHalfInning;
 
         int awayFuture, homeFuture;
         if (inning <= regulationInnings)
@@ -83,7 +91,7 @@ public static class LiveWinProbability
         if (inning > regulationInnings) remaining += ExtraInningTail;
 
         var margin = homeRuns - awayRuns
-            + RunsPerHalfInning * (homeFuture - awayFuture)
+            + perHalf * (homeFuture - awayFuture)
             + (isTop ? -currentRuns : currentRuns);
 
         var prior = Math.Clamp(homePrior, MinProbability, 1.0 - MinProbability);

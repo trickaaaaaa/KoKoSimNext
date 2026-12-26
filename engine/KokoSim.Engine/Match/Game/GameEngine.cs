@@ -718,7 +718,7 @@ public static class GameEngine
                         ? "#" + bid.ToString(System.Globalization.CultureInfo.InvariantCulture)
                         : last.BatterName,
                     Result = last.Result,
-                    Rbi = last.RunsScored,
+                    Rbi = last.Rbi,
                     OutsAfter = outs,
                     Pitches = last.Pitches,
                     RunnerSummary = BaseOccupancy(last.BaseFirstAfter, last.BaseSecondAfter, last.BaseThirdAfter),
@@ -1311,6 +1311,7 @@ public static class GameEngine
             var walkoffMidPa = false;
             var batteryMissEndedPa = false;   // 打席を終わらせた球で暴投・捕逸が起きたか（同じ1球を振り逃げで二重に解かない・issue #1206）
             var stealVacatedFirst = false;     // 直近の球の投球の時点で一塁が埋まっていて2アウト未満だったか（盗塁・エンドラン・スクイズで空いても打者は振り逃げできない・issue #2421/#2469）
+            var lastPitchRunnerPutOut = false; // 最後の球で捕手が送球して走者を刺したか（盗塁死・エンドラン憤死・スクイズ挟殺）。真なら振り逃げの結果は捨てる（抽選は引く・#2998）
             var atHeadWindow = true;   // 打席の頭の窓は束縛の前（上）で開いた
             while (!session.IsComplete)
             {
@@ -1346,6 +1347,7 @@ public static class GameEngine
                     offense.ConsumePendingOffensiveSign();
                     offense.ConsumePendingPitchBattingOverride();
                     offense.ConsumePendingSteal();
+                    defense.ConsumePendingPitchDefenseOverride(); // 投げなかった球の守備指示も捨てる（次の打者に持ち越さない・#2998）
                     session.ThrowNextPitch(rng);
                     continue;
                 }
@@ -2008,7 +2010,8 @@ public static class GameEngine
                             caughtRunner, defense.Catcher, paBaserunning,
                             target: hrTarget,
                             receiver: hrReceiver,
-                            pitcherQuickOffsetSeconds: hrQuickOffset)
+                            pitcherQuickOffsetSeconds: hrQuickOffset,
+                            firstBaseHeld: hrTarget == StealTarget.Second && !dt.BuntShift)
                             - ctx.Tactics.HitAndRunCaughtPenalty;
                     var caughtSafe = MathUtil.Chance(
                         MathUtil.Clamp(stealSafeProb, ctx.Tactics.HitAndRunCaughtSafeMin, ctx.Tactics.HitAndRunCaughtSafeMax), rng);
@@ -2039,7 +2042,8 @@ public static class GameEngine
                         var hrResult = caughtSafe ? StealResult.Safe : StealResult.CaughtStealing;
                         var hrTimes = StealResolver.Forced(
                             caughtRunner, defense.Catcher, paBaserunning, hrResult,
-                            startType: StartType.Contact, target: hrTarget, receiver: hrReceiver, pitcherQuickOffsetSeconds: hrQuickOffset);
+                            startType: StartType.Contact, target: hrTarget, receiver: hrReceiver, pitcherQuickOffsetSeconds: hrQuickOffset,
+                            firstBaseHeld: hrTarget == StealTarget.Second && !dt.BuntShift);
                         stealPlay = Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(
                             Timeline.TimelineBuilder.BuildSteal(
                                 caughtRunner, defense.Catcher, hrResult,
@@ -2064,6 +2068,7 @@ public static class GameEngine
                 Timeline.Playback.PlaybackPlay? squeezeRundownPlay = null;
                 var squeezeEndsHalf = false;
                 if (pitchRes.SqueezeRunnerCaughtAtThird && bases.Third is { } rundownRunner
+                    && missThisPitch != true   // 盗塁の球が後逸になったら捕手は送球できない＝挟殺も起きない（#2998 C）
                     && PitchPlayRules.SqueezeRundownAllowed(PitchFacts()))   // 同じ球の盗塁死が3アウト目なら挟殺は起きない（issue #2954）
                 {
                     bases.Third = null;
@@ -2080,6 +2085,7 @@ public static class GameEngine
                     }
                     squeezeEndsHalf = outs >= 3;
                 }
+                lastPitchRunnerPutOut = runnerPutOutThisPitch || (stealStood && !stealRecSuccess && missThisPitch != true);
 
                 // 1球ぶんの観測（設計書15 Phase D-1 のUI採用）: 投げ終えた球と、その時点の局面・対戦を控える。
                 // 打席が確定する前に1球ずつ絵にするための供給口で、MatchProgression.AdvancePitch と対で使う。
@@ -2775,6 +2781,7 @@ public static class GameEngine
                     - (ctx.Fielding.AbilityEffect.Fielding(defense.Catcher.Catching) - 50) * paBaserunning.DropThirdStrikeCatchingSlope,
                     0.0, 0.95);
                 if (MathUtil.Chance(reachProb, rng)
+                    && !lastPitchRunnerPutOut
                     && session.PitchLog.Count > 0
                     // 最後の球が見逃し・空振りのストライクのときだけ（2ストライクからのバントのファウルはボールデッド＝振り逃げにならない・issue #2955）
                     && PitchPlayRules.DroppedThirdStrikeStands(session.LastPitchKind, BaserunningModel.CanBatteryMiss(

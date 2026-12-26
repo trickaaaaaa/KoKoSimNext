@@ -45,7 +45,7 @@ public sealed record LiveBatterSlot(
 /// <param name="StrikeOuts">今日の奪三振。</param>
 /// <param name="ConditionValue">調子の真値（連続値・両校とも。相手校の観測誤認は Shell 側, issue #47）。</param>
 /// <param name="Grade">学年（1-3）。</param>
-/// <param name="ReliefOrder">登板順（1=先発、2=2番手…）。チームの継投回数+1。</param>
+/// <param name="ReliefOrder">登板順（1=先発、2=2番手…）。実際に投げた投手の並びから出す（継投の回数ではない・#2998）。</param>
 /// <param name="StaminaRemaining">
 /// スタミナ残量（1=満タン、0=目安投球数を使い切った）。実効消費球数（ギア重み込み）を
 /// その投手の目安投球数で割った残り。継投の目安として表示するための観測値で、

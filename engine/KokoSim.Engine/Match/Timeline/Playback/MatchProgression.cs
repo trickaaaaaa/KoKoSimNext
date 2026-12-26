@@ -717,6 +717,9 @@ public sealed class MatchProgression
     /// タイブレークに入る最初の回か（設計書09 §7）。この回の表の攻撃が始まるときに画面が「タイブレーク」のテロップを1回だけ出す。
     /// タイブレークが無い試合（年代で切る・<see cref="GameContext.TieBreakEnabled"/>）は常に false。
     /// </summary>
+    /// <summary>タイブレークの開始回。タイブレークが無い試合は null（勝率バー用・issue #2998）。</summary>
+    public int? TieBreakStartInning => _ctx.TieBreakEnabled ? _ctx.TieBreakStartInning : null;
+
     public bool IsTieBreakStartInning(int inning) => _ctx.TieBreakEnabled && inning == _ctx.TieBreakStartInning;
 
     /// <summary>自校（teamIsAway）の攻撃伝令の残り回数（攻3回・延長は1イニング1回, 設計書09 §3）。</summary>

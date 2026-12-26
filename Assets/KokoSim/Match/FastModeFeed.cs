@@ -52,7 +52,7 @@ namespace KokoSim.Unity.Match
             if (_awaySeg == null || _homeSeg == null) return;
             var home = LiveWinProbability.HomeWinProbability(
                 log.Count > 0 ? log[log.Count - 1] : null, prog.AwayScore, prog.HomeScore,
-                prog.RegulationInnings, homePrior);
+                prog.RegulationInnings, homePrior, prog.TieBreakStartInning);
             var homePct = Math.Min(99, Math.Max(1, (int)Math.Round(home * 100.0)));
             var awayPct = 100 - homePct;
             _awaySeg.style.flexGrow = awayPct;
