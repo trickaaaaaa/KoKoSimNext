@@ -43,6 +43,18 @@ public static partial class AtBatSimulation
         public required int[] DirTotal { get; init; }
         public required int[] DirCaught { get; init; }
 
+        /// <summary>距離の階級の見出し。最後の階級は範囲の外（33m以上）も入るので「〜」で書く（issue #3093）。</summary>
+        public static string DistLabel(int di)
+            => di == DistBinCount - 1
+                ? $"{di * DistBinWidthM:F0}m〜"
+                : $"{di * DistBinWidthM:F0}-{(di + 1) * DistBinWidthM:F0}m";
+
+        /// <summary>滞空時間の階級の見出し。両端の階級は範囲の外も入る（最初は「〜2.0」・最後は「5.5〜」）。</summary>
+        public static string TimeLabel(int t)
+            => t == 0 ? $"〜{TimeBinMinSeconds + TimeBinWidthSeconds:F1}"
+             : t == TimeBinCount - 1 ? $"{TimeBinMinSeconds + t * TimeBinWidthSeconds:F1}〜"
+             : $"{TimeBinMinSeconds + t * TimeBinWidthSeconds:F1}-{TimeBinMinSeconds + (t + 1) * TimeBinWidthSeconds:F1}";
+
         private static double Rate(int a, int b) => b > 0 ? (double)a / b : double.NaN;
 
         public string ToMarkdown()
@@ -50,9 +62,9 @@ public static partial class AtBatSimulation
             var c = CultureInfo.InvariantCulture;
             var sb = new StringBuilder();
 
-            sb.AppendLine("## 方向別の全体捕球率（issue #1802）");
+            sb.AppendLine("## 方向別の全体捕球率（issue #1802・機会＝外野の深さに落ちた・捕られた飛球〔落ちた安打を含む〕／捕球＝アウトにした数）");
             sb.AppendLine();
-            sb.AppendLine("外野の深さに落ちる／捕られる飛球・ライナーの捕球率。向きの全体率は母集団（距離・滞空の分布）の違いを含むので、");
+            sb.AppendLine("外野の深さの飛球・ライナー（機会には落ちた安打も入る。「捕球」＝アウトにした数だけ）の捕球率。向きの全体率は母集団（距離・滞空の分布）の違いを含むので、");
             sb.AppendLine("向きそのものの差は下の「同じマスでの向き別捕球率」で見る。");
             sb.AppendLine();
             sb.AppendLine("| 向き | 機会 | 捕球 | 捕球率 |");
@@ -73,14 +85,14 @@ public static partial class AtBatSimulation
             sb.AppendLine();
             sb.Append("| 距離\\\\滞空 |");
             for (var t = 0; t < TimeBinCount; t++)
-                sb.Append(c, $" {TimeBinMinSeconds + t * TimeBinWidthSeconds:F1}-{TimeBinMinSeconds + (t + 1) * TimeBinWidthSeconds:F1} |");
+                sb.Append(c, $" {TimeLabel(t)} |");
             sb.AppendLine();
             sb.Append("|---|");
             for (var t = 0; t < TimeBinCount; t++) sb.Append("---:|");
             sb.AppendLine();
             for (var di = 0; di < DistBinCount; di++)
             {
-                sb.Append(c, $"| {di * DistBinWidthM:F0}-{(di + 1) * DistBinWidthM:F0}m |");
+                sb.Append(c, $"| {DistLabel(di)} |");
                 for (var t = 0; t < TimeBinCount; t++)
                 {
                     var n = 0; var k = 0;
@@ -105,8 +117,8 @@ public static partial class AtBatSimulation
                 for (var t = 0; t < TimeBinCount; t++)
                 {
                     if (Opportunities[t, di, 0] < 20 || Opportunities[t, di, 1] < 20 || Opportunities[t, di, 2] < 20) continue;
-                    var distLabel = $"{di * DistBinWidthM:F0}-{(di + 1) * DistBinWidthM:F0}m";
-                    var timeLabel = $"{TimeBinMinSeconds + t * TimeBinWidthSeconds:F1}-{TimeBinMinSeconds + (t + 1) * TimeBinWidthSeconds:F1}";
+                    var distLabel = DistLabel(di);
+                    var timeLabel = TimeLabel(t);
                     sb.AppendLine(c, $"| {distLabel} | {timeLabel} | "
                         + $"{Rate(Caught[t, di, 0], Opportunities[t, di, 0]):P0}(n={Opportunities[t, di, 0]}) | "
                         + $"{Rate(Caught[t, di, 1], Opportunities[t, di, 1]):P0}(n={Opportunities[t, di, 1]}) | "

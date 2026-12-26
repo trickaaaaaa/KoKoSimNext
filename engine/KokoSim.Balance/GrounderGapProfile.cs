@@ -71,7 +71,7 @@ public static partial class AtBatSimulation
             {
                 sb.AppendLine(c, $"## {HandName(hand)}");
                 sb.AppendLine();
-                sb.AppendLine("| 方位角（0=センター・＋は一塁側/−は三塁側） | ゴロ系 | 内野で止まった | 抜けた | 抜けた割合 | 安打 | 安打率 | 投手処理 | 投手処理の平均初速[km/h] |");
+                sb.AppendLine("| 方位角（0=センター・＋は一塁側/−は三塁側） | ゴロ系 | 内野で止まった | 抜けた | 抜けた割合 | 安打（失策込み） | 安打率（失策込み） | 投手処理 | 投手処理の平均初速[km/h] |");
                 sb.AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|");
                 for (var bin = 0; bin < BinCount; bin++)
                 {
@@ -117,7 +117,8 @@ public static partial class AtBatSimulation
                         ? $"{(ClosedDistanceSumM[tb, p] / count).ToString("F1", c)}m(n={count})"
                         : "-";
                 }
-                sb.AppendLine(c, $"| {low:F1}〜{low + TimeBinWidthSeconds:F1} | {cells[0]} | {cells[1]} | {cells[2]} | {cells[3]} | {cells[4]} |");
+                var label = tb == TimeBinCount - 1 ? $"{low:F1}〜" : $"{low:F1}〜{low + TimeBinWidthSeconds:F1}";   // 最後の階級は範囲の外も入る
+                sb.AppendLine(c, $"| {label} | {cells[0]} | {cells[1]} | {cells[2]} | {cells[3]} | {cells[4]} |");
             }
             sb.AppendLine();
             return sb.ToString();

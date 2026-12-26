@@ -336,7 +336,7 @@ public static class AbilityReadability
         // 2. まとめ
         sb.AppendLine("## 2. まとめ（能力ごとの一番読みやすい主指標）");
         sb.AppendLine();
-        sb.AppendLine("| 能力 | 見える | 主指標 | 分母の種類 | 20→80 | 差10の年 | ±10の年 | 混ざり（最大） | 形 |");
+        sb.AppendLine($"| 能力 | 見える | 主指標 | 分母の種類 | 20→80 | 差{o.Delta:0}の年 | ±{o.Delta:0}の年 | 混ざり（最大） | 形 |");
         sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
         foreach (var g in rows.GroupBy(x => x.ConditionId))
         {

@@ -87,4 +87,37 @@ public sealed class BalanceCliUsageTests
             Array.Empty<AbilitySweep.Cell>(), Array.Empty<AbilitySweep.Cell>());
         Assert.Contains("期待との照合なし", AbilitySweep.Report(r, null));
     }
+
+    // ---- issue #3093: 使い方に Dispatch の全コマンドが載る ----
+
+    [Fact]
+    public void Usage_ListsEveryDispatchedCommand()
+    {
+        var old = Console.Out;
+        var w = new StringWriter();
+        Console.SetOut(w);
+        try { Assert.Equal(0, CommandLine.Run(Array.Empty<string>())); }
+        finally { Console.SetOut(old); }
+        var usage = w.ToString();
+        Assert.True(CommandLine.Commands.Count >= 30);
+        foreach (var name in CommandLine.Commands.Keys)
+            Assert.True(
+                System.Text.RegularExpressions.Regex.IsMatch(usage, @"^\s+" + System.Text.RegularExpressions.Regex.Escape(name) + @"(\s|$)", System.Text.RegularExpressions.RegexOptions.Multiline),
+                $"使い方に載っていない: {name}");
+    }
+
+    // ---- issue #3093: calibrate の「平均50」は既定の Player（表示43＝物理50） ----
+
+    [Fact]
+    public void Calibrate_Average50Row_MatchesDefaultPlayer()
+    {
+        var report = KokoSim.Balance.Step4Calibration.Report(42, null);
+        var baserun = new KokoSim.Engine.Match.Game.BaserunningCoefficients();
+        var fielding = new KokoSim.Engine.Match.Fielding.FieldingCoefficients();
+        var b = new KokoSim.Engine.Players.Player().ToBatter(baserun.AbilityEffect);
+        var right = new KokoSim.Engine.Match.Field.FieldGeometry().BaseDistanceM / b.SpeedToFirstMps() + fielding.RunnerReactionSeconds;
+        var row = Array.Find(report.Split('\n'), l => l.StartsWith("| 平均50 |"));
+        Assert.NotNull(row);
+        Assert.Contains($"| {right:F2} |", row);
+    }
 }
