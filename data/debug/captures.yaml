@@ -459,6 +459,8 @@ captures:
     view: panel
     # 本塁打は守備ビューの再生が無いので shots（再生の時計）では撮れない＝対決ビューの連番を粗く（2枚/秒）撮り、
     # video/ の中で本塁打の結果の前後の帯（本塁打・打点）を見比べる（duel_seconds と shots は併用できない・#2995）
+    # duel_from: launch＝試合の画面が出た瞬間から撮る（本塁打の「増える前」の帯も写す）
+    duel_from: launch
     duel_seconds: 40.0
     video: {from: start, to: end, fps: 2}
 
