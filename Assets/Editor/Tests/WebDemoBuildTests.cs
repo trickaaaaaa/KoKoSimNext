@@ -273,6 +273,30 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>
+        /// 音を読むコードの Resources 読み先が、ビルド前の欠け検査の表に全部載っている（issue #2940）。
+        /// ファイル名を決め打ちせず AudioClip を読む .cs を全部見る＝音を読むクラスを足したときも拾う。
+        /// </summary>
+        [Test]
+        public void AudioResourceDirs_AreAllInRequiredAudioDirs()
+        {
+            var path = new System.Text.RegularExpressions.Regex("\"((?:\\w+/)+)\"");
+            var readers = Directory.GetFiles(Path.Combine(Application.dataPath, "KokoSim"), "*.cs", SearchOption.AllDirectories)
+                .Select(f => (Name: Path.GetFileName(f), Text: File.ReadAllText(f)))
+                .Where(f => f.Text.Contains("Resources.Load<AudioClip>")).ToArray();
+            CollectionAssert.IsSubsetOf(new[] { "MatchSfx.cs", "MatchBrassBand.cs", "MatchAnnouncer.cs" }, readers.Select(r => r.Name).ToArray());
+
+            var table = KokoSim.EditorTools.PlayerBuilder.RequiredAudioDirs;
+            foreach (var (name, text) in readers)
+            {
+                var dirs = path.Matches(text).Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToArray();
+                Assert.IsNotEmpty(dirs, $"{name} の音の読み先を拾えない（検査の正規表現が古い）");
+                foreach (var dir in dirs)
+                    Assert.IsTrue(table.Any(r => dir.StartsWith(r.Resources, System.StringComparison.Ordinal)),
+                        $"{name} が読む {dir} が PlayerBuilder.RequiredAudioDirs に無い");
+            }
+        }
+
+        /// <summary>
         /// 索引が指す購入素体は、どの枠にもマテリアルを持たない。持っていると、使わないテクスチャ（2048角）が
         /// マテリアル経由でビルドに入る（ブラウザ版の容量・#1323）。試合は全部の枠を自前の材質へ塗り替える
         /// （DuelStageRig.SpawnActor・#1610。先頭だけ替えていたころは2つ目の素肌がブラウザ版で消えた）。
