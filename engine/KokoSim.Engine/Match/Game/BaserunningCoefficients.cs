@@ -43,7 +43,7 @@ public sealed record BaserunningCoefficients
     /// <para>issue #1164（2026-11-20）で 0.90→0.20：失策の種類別按分（捕球48/悪送球34/受け手18・オーナー決定）に
     /// 合わせて <see cref="Fielding.FieldingCoefficients.ThrowErrorBaseProb"/> を約4.5倍へ上げたため、この確率が
     /// 0.90のままだと失策連鎖/試合が参考帯（0.10–0.80）を超える（実測0.848–0.881）。悪送球1回あたりの連鎖確率を
-    /// 下げて帯内（実測0.197–0.213）に戻した。</para></summary>
+    /// 下げて帯内（実測0.197–0.213）に戻した。その後の校正で、いまの値は 0.50。</para></summary>
     public double ErrorExtraAdvanceProb { get; init; } = 0.50;
     /// <summary>失策連鎖の送球精度連動（Issue #37 / design-14 P1-6b）。連鎖確率 = ErrorExtraAdvanceProb −
     /// (送球者 ThrowAccuracy − 50)×この値。issue #169で 0.0→0.003 に正値化＝「送球が不正確な野手の失策ほど連鎖しやすい」（YAML sim値と一致）。</summary>
@@ -194,7 +194,7 @@ public sealed record BaserunningCoefficients
     public double StealHomeDistanceM { get; init; } = 21.5;
     /// <summary>一・三塁で二盗を仕掛けた際、三塁走者も同時にスタートして本塁を狙う基準確率（design-14 P1-4）。
     /// 投げた塁（二塁）だけがアウト対象という原則から、成立時の三塁走者は無条件生還。
-    /// issue #402で 0.0→0.4 に正値化＝実ゲームで一・三塁重盗が発火（YAML校正値と一致）。</summary>
+    /// issue #402で 0.0→0.4 に正値化＝実ゲームで一・三塁重盗が発火。その後 #1275 で 0.12 に校正（YAML校正値と一致）。</summary>
     public double DoubleStealThirdBreakProb { get; init; } = 0.12;
 
     // === 送球の逸れ（捕手の盗塁送球, issue #841）===
@@ -417,7 +417,7 @@ public sealed record BaserunningCoefficients
     /// 外野で処理した球を本塁へ投げるときの、外野手の捕球→送球[s]（issue #1870 案A・2026-12-09 オーナー決定）。
     /// 本塁レース（<see cref="HomePlayResolver.HomeParams"/>）でだけ <see cref="OutfieldTransferSeconds"/> の代わりに使う。
     /// 塁打数の判定が同じ外野手に使う秒（拾い上げ 0.30＋握り替え 0.70＝<c>ExtraBaseResolver.ReadySeconds</c>）に揃えた。
-    /// タッチアップ・三塁・内野の本塁送球は使わない。延ばした 0.40 秒は <see cref="OutfieldHomeSuccessBias"/> で
+    /// 三塁・内野の本塁送球は使わない（タッチアップは #2225 から使う）。延ばした 0.40 秒は <see cref="OutfieldHomeSuccessBias"/> で
     /// 校正項から引く＝判定の margin は変わらない（守備50のとき）。
     /// </summary>
     public double HomeThrowHoldSeconds { get; init; } = 1.00;
@@ -485,7 +485,7 @@ public sealed record BaserunningCoefficients
     /// </summary>
     public double WildThrowOnSafeHomeRaceProb { get; init; } = 0.0;
     /// <summary>
-    /// 併殺の転送（二塁→一塁）の悪送球の基準確率（ピボットの送球精度は未配線＝50。issue #2327 A2・判断事項②B）。
+    /// 併殺の転送（二塁→一塁）の悪送球の基準確率（ピボットの送球精度は #2360 で配線済み＝転送したピボットの ThrowAccuracy を渡す。issue #2327 A2・判断事項②B）。
     /// 転送に使った逸れで決める（乱数を足さない）。逸れたら打者は一塁に生き、二塁が空いていれば二塁へ。失策はピボットへ。
     /// </summary>
     public double DoublePlayPivotThrowErrorBaseProb { get; init; } = 0.025;

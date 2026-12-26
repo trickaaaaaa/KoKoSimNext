@@ -204,7 +204,7 @@ public sealed record FieldingCoefficients
     /// 保持は 0.80〜1.16秒（頭打ち0.36秒）。減った内野安打は実際の起き方へ物理層で振り替えた:
     /// ボテボテ（前へ突っ込みながらの送球は弱い <see cref="ChargeThrowSpeedPenalty"/>）・深い位置
     /// （一塁と逆へ流れながらの送球は弱い <see cref="AwayMomentumThrowSpeedPenalty"/>＋長い送球の失速
-    /// <see cref="ThrowDistanceDragPerM"/>を一塁送球にも適用）・高いバウンド（<see cref="ChopperWaitFactor"/> 0.55→0.85）。
+    /// <see cref="ThrowDistanceDragPerM"/>を一塁送球にも適用）・高いバウンド（<see cref="ChopperWaitFactor"/> 当初 0.55→0.85・いまは 0.55＝#1789）。
     /// 実測（60,000打席×seed 42/7）: 内野安打 7.7/7.3% → 8.2/7.6%。</para>
     /// </summary>
     public double InfieldHandleJitterMeanSeconds { get; init; } = 0.08;
@@ -641,7 +641,7 @@ public sealed record FieldingCoefficients
     // 採用（2026-11-29・オーナー承認 案R）: Accel=14 と FastGrounderReaction* を有効、LateralSpeedFactor は中立
     // （0.9 でも抜ける割合が 2.0→2.6% しか動かず得点だけ +0.1 したため）。加速で間を抜けるゴロが増える一方、
     // 処理点が遅れて内野安打も増えるので、内野安打の側（InfieldHandleJitterMeanSeconds 0.12→0.08・ChopperWaitFactor
-    // 0.85→0.55・ChargeThrowPenaltySeconds/ChargeThrowSpeedPenalty/AwayMomentumThrowSpeedPenalty を0）を締めて
+    // 0.85→0.55・ChargeThrowPenaltySeconds/ChargeThrowSpeedPenalty/AwayMomentumThrowSpeedPenalty を0。ただし AwayMomentumThrowSpeedPenalty はその後 #2453 で 0.15）を締めて
     // 得点帯を保った。80,000打席 seed42: ゴロが内野を抜ける割合 2.0%→6.7%（間の方向で11〜12%・正面は1%のまま）、
     // 内野安打 ゴロの8.9%→3.4%。夏場帯の上限 6.35→6.45・併殺帯の下限 1.00→0.90 を張り直した（data/balance-targets.yaml）。
 
@@ -847,7 +847,7 @@ public sealed record FieldingCoefficients
     /// 見ないため、内野手の頭を越えて内野の後ろ（内野の深さ〜外野の定位置の間）へすぐ落ちる低い飛球は、着地点まで
     /// 背走しないと捕れない扱いになり、ほぼ全部安打だった。内野手（一・二・三・遊）だけ、落ちてくる途中のこの高さ
     /// 以下の点でも迎えて捕れるとする（到達・予算の式は上昇区間と同じ＝人の脚力と反応の範囲を超えない）。
-    /// 背走しながら肩越しに捕るので、正面で跳べる <see cref="LineDriveReachHeightM"/> より低い。0以下＝無効。
+    /// 背走しながら肩越しに捕る想定だが、いまの既定は <see cref="LineDriveReachHeightM"/> と同じ2.2m（どちらも2.20）。0以下＝無効。
     /// </summary>
     public double InfieldDescendingCatchHeightM { get; init; } = 2.2;
 }
