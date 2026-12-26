@@ -42,9 +42,16 @@ public class TournamentForkKeysTests
     [Fact]
     public void AllKeysUsedByNationTournaments_AreListed()
     {
-        var names = TournamentForkKeys.All.Select(k => k.Name).ToHashSet();
-        foreach (var n in new[] { "RegionalPlayoffMatch", "StadiumDraw", "KoshienQualifier", "AutumnQualifier" })
-            Assert.Contains(n, names);
+        // 公開の const ulong を型から全部引き、同じ名前・同じ値の行が All にあること（足して載せ忘れると赤）。
+        var consts = typeof(TournamentForkKeys)
+            .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(ulong))
+            .ToList();
+        Assert.True(consts.Count >= 15, $"const が少なすぎる（反射が効いていない）: {consts.Count}");
+        var missing = consts
+            .Where(f => !TournamentForkKeys.All.Any(k => k.Name == f.Name && k.Base == (ulong)f.GetRawConstantValue()!))
+            .Select(f => f.Name).ToList();
+        Assert.Empty(missing);
     }
 
     [Fact]

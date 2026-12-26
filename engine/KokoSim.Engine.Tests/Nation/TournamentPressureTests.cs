@@ -61,14 +61,27 @@ public class TournamentPressureTests
         Assert.True(ctx.MercyRuleEnabled);
     }
 
+    // 決勝+3・終盤+1・接戦+1・満塁+2・引退がかかる+1 ＝ 8（上限ちょうど）。
     [Fact]
-    public void Pressure_FinalSummerLateCloseRisp_ReachesCap()
+    public void Pressure_FinalSummerLateCloseBasesLoaded_ReachesCap()
+    {
+        var c = new PressureCoefficients();
+        var ctx = TournamentPressure.Apply(new GameContext(), TournamentKind.Summer, Final());
+        var p = PressureModel.Compute(
+            new PressureSituation(ctx.PressureStageBonus, 9, 1, true, true, true, ctx.RetirementOnLine), c);
+        Assert.Equal(8, c.MaxIndex);
+        Assert.Equal(8, p);
+    }
+
+    // 得点圏（満塁でない）なら 3+1+1+1+1 ＝ 7＝上限の1つ下。
+    [Fact]
+    public void Pressure_FinalSummerLateCloseRisp_IsSeven()
     {
         var c = new PressureCoefficients();
         var ctx = TournamentPressure.Apply(new GameContext(), TournamentKind.Summer, Final());
         var p = PressureModel.Compute(
             new PressureSituation(ctx.PressureStageBonus, 9, 1, true, false, false, ctx.RetirementOnLine), c);
-        Assert.Equal(System.Math.Min(c.MaxIndex, 3 + 1 + 1 + c.RispPoint + c.RetirementPoint), p);
+        Assert.Equal(7, p);
     }
 
     private static TournamentMatchContext Final() => new(RoundsRemaining: 1, MatchDay: 1, Ledger: new TournamentPitchLedger());

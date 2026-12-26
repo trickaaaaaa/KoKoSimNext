@@ -105,6 +105,10 @@ public sealed class TournamentFormatTests
 
     // ===== group_split（地区割・進出数・敗者復活） =====
 
+    // 地区は Id の偶奇と無関係に割る（Id%2 の均等割へ落ちたら地区が混ざって赤くなるように）。
+    private static List<School> DistrictedSchools()
+        => Enumerable.Range(0, 8).Select(i => Sch(i, 20 + (i * 61 % 70), i < 4 ? 0 : 1)).ToList();
+
     [Fact]
     public void GroupSplit_Geographic_AdvancesOnePerGroup()
     {
@@ -113,10 +117,13 @@ public sealed class TournamentFormatTests
             Type = StageType.GroupSplit, Groups = 2, Grouping = GroupingMode.Geographic,
             Child = new ChildStage(StageType.Knockout, null), AdvancePerGroup = 1,
         };
-        var teams = Schools(8, districtMod: 2); // DistrictId 0/1 が4校ずつ
-        var advancers = GroupSplit.Run(teams, stage, Coeff, new Xoshiro256Random(2), s => s.DistrictId);
-        Assert.Equal(2, advancers.Count);
-        Assert.Equal(2, advancers.Select(a => a.Id).Distinct().Count());
+        var teams = DistrictedSchools();
+        for (ulong seed = 0; seed < 40; seed++)
+        {
+            var advancers = GroupSplit.Run(teams, stage, Coeff, new Xoshiro256Random(seed), s => s.DistrictId);
+            Assert.Equal(2, advancers.Count);
+            Assert.Equal(new[] { 0, 1 }, advancers.Select(a => a.DistrictId!.Value).OrderBy(d => d).ToArray());
+        }
     }
 
     [Fact]
@@ -128,9 +135,15 @@ public sealed class TournamentFormatTests
             Child = new ChildStage(StageType.Knockout, null), AdvancePerGroup = 1,
             LoserBracket = new LoserBracketRule(true, 1),
         };
-        var teams = Schools(8, districtMod: 2);
-        var advancers = GroupSplit.Run(teams, stage, Coeff, new Xoshiro256Random(5), s => s.DistrictId);
-        Assert.Equal(4, advancers.Count); // 各ブロック 正規1＋敗者復活1
+        var teams = DistrictedSchools();
+        for (ulong seed = 0; seed < 40; seed++)
+        {
+            var advancers = GroupSplit.Run(teams, stage, Coeff, new Xoshiro256Random(seed), s => s.DistrictId);
+            Assert.Equal(4, advancers.Count); // 各ブロック 正規1＋敗者復活1
+            Assert.Equal(4, advancers.Select(a => a.Id).Distinct().Count());
+            foreach (var g in advancers.GroupBy(a => a.DistrictId))
+                Assert.Equal(2, g.Count());
+        }
     }
 
     // ===== PrefTournamentEngine（3県サンプルをYAMLから実行） =====
