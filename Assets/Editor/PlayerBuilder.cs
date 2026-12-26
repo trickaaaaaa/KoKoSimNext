@@ -248,15 +248,21 @@ namespace KokoSim.EditorTools
             // 選手メッシュの焼きの版が古い（issue #2938）。購入素体が無い環境は上の「素材が欠けています」で既に止まるので二重に出さない
             if (staleBakeVersion != null && catalog.Count == 0)
                 list.Add($"選手メッシュの焼きが古いです（焼いた版 {staleBakeVersion} ＜ 今の版 {KokoSim.EditorTools.DuelVendorRegionBaker.BakeVersion}）。メニュー「KokoSim/Duel/選手の顔と領域を作り直す」を実行してください。");
-            foreach (var (dir, what) in RequiredAudioDirs)
+            foreach (var (dir, what, _) in RequiredAudioDirs)
                 if (!AssetDatabase.IsValidFolder(dir)) list.Add($"{what}がありません（{dir}）。素材リポジトリを取り込んでください。");
             return list.ToArray();
         }
 
-        private static readonly (string Dir, string What)[] RequiredAudioDirs =
+        /// <summary>
+        /// 欠けると黙って鳴らない音の置き場。<c>Resources</c> は音を読むコード（MatchSfx / MatchBrassBand / MatchAnnouncer）が
+        /// 読む Resources 内の頭。コードに音の読み先を足したら、ここにも足す（テスト <c>AudioResourceDirs_AreAllInRequiredAudioDirs</c> が見張る・issue #2940）。
+        /// </summary>
+        internal static readonly (string Dir, string What, string Resources)[] RequiredAudioDirs =
         {
-            ("Assets/KokoSim/Audio/Vendor/Suno", "応援の曲"),
-            ("Assets/KokoSim/Audio/Vendor/VoiceVox/Resources", "場内放送の声"),
+            ("Assets/KokoSim/Audio/Vendor/Suno", "応援の曲", "Music/Brass/"),
+            ("Assets/KokoSim/Audio/Vendor/VoiceVox/Resources", "場内放送の声", "Voice/KyushuSora/Announce/"),
+            ("Assets/KokoSim/Audio/Vendor/OnJin", "打球・捕球の効果音", "Sfx/OnJin/"),
+            ("Assets/KokoSim/Audio/Vendor/Cheer", "歓声", "Sfx/Cheer/"),
         };
 
         private static string Few(System.Collections.Generic.IReadOnlyList<string> names)
