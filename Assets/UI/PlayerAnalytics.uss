@@ -70,7 +70,7 @@
 }
 .pa-hd__ic { width: 22px; height: 22px; border-radius: 11px; background-color: var(--pa-k); margin-right: 8px; flex-shrink: 0; }
 .card-icon { width: 100%; height: 100%; }
-.pa-root .pa-hd__title { flex-grow: 1; font-size: 14px; color: #ffffff; letter-spacing: 1.4px; }
+.pa-root .pa-hd__title { flex-grow: 1; font-size: 14px; color: var(--color-on-fill); letter-spacing: 1.4px; }
 .pa-root .pa-hd__sub { font-size: 14px; color: var(--pa-rule); }
 .pa-cbody { flex-grow: 1; min-height: 0; padding: 8px 14px 10px 14px; }
 
@@ -102,7 +102,7 @@
 .pa-root .pa-rrow__num { width: 22px; font-size: 14px; color: var(--pa-ink); -unity-text-align: middle-right; margin-right: 8px; }
 .pa-root .pa-rrow__name { flex-grow: 1; min-width: 0; font-size: 15px; color: var(--pa-ink); letter-spacing: 0.6px; margin-right: 8px; overflow: hidden; }
 .pa-rrow--on, .pa-rrow--on:hover { background-color: var(--pa-ink); }
-.pa-root .pa-rrow--on .pa-rrow__num, .pa-root .pa-rrow--on .pa-rrow__name { color: #ffffff; }
+.pa-root .pa-rrow--on .pa-rrow__num, .pa-root .pa-rrow--on .pa-rrow__name { color: var(--color-on-fill); }
 .pa-rrow--cmp { border-color: var(--pa-mute); }
 .sbk .pa-rrow .grade-chip { height: 22px; }
 .sbk .pa-rrow .grade-chip__n, .sbk .pa-rrow .grade-chip__u { font-size: 14px; }
@@ -155,7 +155,7 @@
 .sbk .pa-scope .seg-tabs { background-color: #ded8cb; padding: 3px; border-radius: 8px; flex-direction: row; }
 .sbk .pa-scope .seg-tab { height: 26px; padding: 0 14px; margin: 0; font-size: 14px; border-radius: 6px; border-width: 0; color: var(--pa-sub); }
 .sbk .pa-scope .seg-tab--on, .sbk .pa-scope .seg-tab--on:hover {
-    background-color: #ffffff; color: var(--pa-ink);
+    background-color: var(--sf-card); color: var(--pa-ink);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
 .pa-tourn { width: 200px; flex-shrink: 0; margin-left: 8px; }
@@ -256,12 +256,12 @@
 .pa-root .pa-sharelegend__k { font-size: 14px; color: var(--pa-sub); margin-right: 2px; }
 .pa-sharelegend__v { font-size: 14px; color: var(--pa-ink); }
 .pa-dim .pa-sharelegend__v { color: var(--sbk-mute-soft); }
-.pa-seg--gb { background-color: #8f6233; }
-.pa-seg--ld { background-color: #4c8a5c; }
-.pa-seg--fb { background-color: #3a5e9e; }
-.pa-seg--hard { background-color: #c0453a; }
+.pa-seg--gb { background-color: var(--pa-seg-gb); }
+.pa-seg--ld { background-color: var(--pa-seg-ld); }
+.pa-seg--fb { background-color: var(--pa-seg-fb); }
+.pa-seg--hard { background-color: var(--pa-seg-hard); }
 .pa-seg--med { background-color: #d9a441; }
-.pa-seg--soft { background-color: #b5afa4; }
+.pa-seg--soft { background-color: var(--hm-tx-4); }
 .pa-qgrid { flex-direction: row; border-top-width: 1px; border-top-color: var(--pa-faint); padding-top: 6px; flex-shrink: 0; }
 .pa-qgrid__col { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .pa-qgrid__col--gap { margin-right: 16px; }
@@ -347,7 +347,7 @@
 .pa-c-n66 { width: 66px; -unity-text-align: middle-right; }
 .pa-trow > .pa-cell-last, .pa-table__head > .pa-cell-last { margin-right: 0; }
 .pa-wl { width: 22px; height: 20px; border-radius: 5px; font-size: 14px; -unity-text-align: middle-center; margin-right: 8px; }
-.pa-root .pa-wl--w { background-color: #f6d4d0; color: #8a1f1a; }
+.pa-root .pa-wl--w { background-color: var(--pa-win-bg); color: var(--pa-win-tx); }
 .pa-root .pa-wl--l { background-color: #d6e6f3; color: #1f4f7a; }
 .pa-root .pa-wl--d { background-color: #e6e3dc; color: #55524b; }
 .pa-res__score { font-size: 14px; color: var(--pa-ink); }
@@ -424,7 +424,7 @@
 .sbk .pa-lst__kind .seg-tabs { background-color: #ded8cb; padding: 3px; border-radius: 8px; flex-direction: row; }
 .sbk .pa-lst__kind .seg-tab { height: 26px; padding: 0 16px; margin: 0; font-size: 14px; border-radius: 6px; border-width: 0; color: var(--pa-sub); }
 .sbk .pa-lst__kind .seg-tab--on, .sbk .pa-lst__kind .seg-tab--on:hover {
-    background-color: #ffffff; color: var(--pa-ink);
+    background-color: var(--sf-card); color: var(--pa-ink);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
 .pa-root .pa-lst__count { font-size: 14px; color: var(--pa-sub); }

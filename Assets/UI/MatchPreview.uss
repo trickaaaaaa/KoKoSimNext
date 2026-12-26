@@ -8,7 +8,7 @@
 
 .mp-root {
     flex-grow: 1;
-    background-color: #E7E2D7;
+    background-color: var(--hm-ground);
     padding: 20px 24px;
 }
 /* スコアブックの Label 既定の余白を、この画面ではすべて自前で決める。
@@ -24,7 +24,7 @@ Label {
 .mp-band {
     height: 200px;
     flex-shrink: 0;
-    background-color: #1D1B18;
+    background-color: var(--tb-ink);
     border-radius: 16px;
     padding: 18px 32px 0 32px;
     overflow: hidden;
@@ -44,13 +44,13 @@ Label {
 .mp-band__title {
     font-size: 17px;
     letter-spacing: 2px;
-    color: #F6F1E7;
+    color: var(--tb-text);
 }
 .mp-band__kind {
     margin-left: 12px;
     font-size: 14px;
-    color: #1D1B18;
-    background-color: #F6F1E7;
+    color: var(--tb-ink);
+    background-color: var(--tb-text);
     border-radius: 4px;
     padding: 2px 9px;
 }
@@ -63,16 +63,16 @@ Label {
 }
 .mp-announce__label {
     font-size: 14px;
-    color: #B5AFA4;
+    color: var(--tb-sub);
     margin-right: 8px;
 }
 .mp-announce .switch {
     background-color: rgba(255, 255, 255, 0.10);
-    border-color: rgba(255, 255, 255, 0.16);
+    border-color: var(--mp-on-band-line);
 }
-.mp-announce .switch__knob { background-color: #8C867B; }
-.mp-announce .switch--on { background-color: #F6F1E7; border-color: #F6F1E7; }
-.mp-announce .switch--on .switch__knob { background-color: #1D1B18; }
+.mp-announce .switch__knob { background-color: var(--hm-tx-3); }
+.mp-announce .switch--on { background-color: var(--tb-text); border-color: var(--tb-text); }
+.mp-announce .switch--on .switch__knob { background-color: var(--tb-ink); }
 
 /* 対戦カード：残りの半分｜96px｜残りの半分。上下中央。 */
 .mp-card {
@@ -93,14 +93,14 @@ Label {
     flex-shrink: 0;
     -unity-text-align: middle-center;
     font-size: 26px;
-    color: #8C867B;
+    color: var(--hm-tx-3);
     padding-top: 24px;
 }
 .mp-card__rule {
     width: 1px;
     height: 60px;
     flex-shrink: 0;
-    background-color: rgba(255, 255, 255, 0.16);
+    background-color: var(--mp-on-band-line);
     margin: 0 28px;
 }
 
@@ -122,7 +122,7 @@ Label {
 .mp-rank__score {
     margin-left: 10px;
     font-size: 22px;
-    color: #B5AFA4;
+    color: var(--tb-sub);
 }
 
 /* 先攻・後攻の札＋校名。自校は右寄せ・相手は左寄せ。 */
@@ -131,7 +131,7 @@ Label {
 .mp-team--opp { align-items: flex-start; }
 .mp-team__turn {
     font-size: 14px;
-    color: #1D1B18;
+    color: var(--tb-ink);
     border-radius: 4px;
     padding: 1px 8px;
     background-color: #D9D3C7;
@@ -140,7 +140,7 @@ Label {
     margin-top: 6px;
     font-size: 46px;
     letter-spacing: 4.6px;
-    color: #F6F1E7;
+    color: var(--tb-text);
     white-space: nowrap;
 }
 
@@ -164,18 +164,18 @@ Label {
     width: 1px;
     height: 20px;
     margin: 0 36px;
-    background-color: rgba(255, 255, 255, 0.16);
+    background-color: var(--mp-on-band-line);
 }
 .mp-cond__icon {
     width: 18px;
     height: 18px;
     margin-right: 10px;
-    color: #B5AFA4;
+    color: var(--tb-sub);
 }
 .mp-cond__icon--sun { color: #F2C25A; }
-.mp-cond__icon--cloud { color: #B5AFA4; }
+.mp-cond__icon--cloud { color: var(--tb-sub); }
 .mp-cond__icon--rain { color: #7FA8D1; }
-.mp-cond__icon--temp { color: #E8904A; }
+.mp-cond__icon--temp { color: var(--mp-temp-icon); }
 .mp-cond__wind {
     width: 60px;
     height: 44px;
@@ -183,12 +183,12 @@ Label {
 }
 .mp-cond__k {
     font-size: 14px;
-    color: #B5AFA4;
+    color: var(--tb-sub);
     margin-right: 10px;
 }
 .mp-cond__v {
     font-size: 16px;
-    color: #F6F1E7;
+    color: var(--tb-text);
 }
 
 /* ── ② 本体 ── */
@@ -198,7 +198,7 @@ Label {
     margin: 16px 0;
 }
 .mp-col {
-    background-color: #FBFAF6;
+    background-color: var(--ms-panel);
     border-radius: 14px;
     padding: 16px 20px;
 }
@@ -218,24 +218,24 @@ Label {
     padding-bottom: 8px;
     margin-bottom: 4px;
     border-bottom-width: 2px;
-    border-bottom-color: #1D1B18;
+    border-bottom-color: var(--ms-ink);
 }
 .mp-col__mark {
     width: 6px;
     height: 20px;
     border-radius: 2px;
     margin-right: 10px;
-    background-color: #3A3631;
+    background-color: var(--ms-ink-2);
 }
 .mp-col__title {
     font-size: 19px;
     letter-spacing: 1.5px;
-    color: #1D1B18;
+    color: var(--ms-ink);
     white-space: nowrap;
 }
 .mp-col__sub {
     font-size: 14px;
-    color: #6F6A60;
+    color: var(--ms-tx-3);
     margin-left: 10px;
 }
 
@@ -248,14 +248,14 @@ Label {
     flex-shrink: 0;
     margin-top: 4px;     /* モックの列の gap: 4px */
     border-bottom-width: 1px;
-    border-bottom-color: #ECE8DF;
+    border-bottom-color: var(--hm-line);
 }
 .mp-row__ord {
     width: 22px;
     flex-shrink: 0;
     -unity-text-align: middle-center;
     font-size: 17px;
-    color: #1D1B18;
+    color: var(--ms-ink);
 }
 .mp-row .sbk-pos {
     width: 26px;
@@ -272,7 +272,7 @@ Label {
     margin-left: 12px;
     font-size: 17px;
     letter-spacing: 1.4px;
-    color: #1D1B18;
+    color: var(--ms-ink);
     white-space: nowrap;
 }
 .mp-row .sbk-patch {
@@ -280,17 +280,17 @@ Label {
     height: 20px;
     margin-left: 12px;
     border-width: 1.5px;
-    border-color: #3A3631;
+    border-color: var(--ms-ink-2);
     border-radius: 3px;
-    background-color: #FFFFFF;
+    background-color: var(--sf-card);
     font-size: 14px;
-    color: #1D1B18;
+    color: var(--ms-ink);
 }
 .mp-row__meta-row { flex-shrink: 0; margin-left: 8px; }
 .mp-row__meta {
     flex-shrink: 0;
     font-size: 14px;
-    color: #6F6A60;
+    color: var(--ms-tx-3);
     white-space: nowrap;
 }
 .mp-lineup__fill { flex-grow: 1; }
@@ -304,7 +304,7 @@ Label {
 }
 .mp-row__ord--sp {
     font-size: 14px;
-    color: #6F6A60;
+    color: var(--ms-tx-3);
 }
 
 /* 戦力比較：上段にレーダー2つ（重ねない）、下段に左右対比の棒グラフ。 */
@@ -336,7 +336,7 @@ Label {
     height: 16px;
     -unity-text-align: middle-center;
     font-size: 14px;
-    color: #6F6A60;
+    color: var(--ms-tx-3);
 }
 .mp-radar__team {
     position: absolute;
@@ -367,7 +367,7 @@ Label {
     height: 44px;
     border-radius: 10px;
     border-width: 2px;
-    border-color: #FBFAF6;
+    border-color: var(--ms-panel);
     font-size: 28px;
 }
 
@@ -387,7 +387,7 @@ Label {
     width: 40px;
     flex-shrink: 0;
     font-size: 20px;
-    color: #8C867B;
+    color: var(--hm-tx-3);
 }
 .mp-bar__num--own { -unity-text-align: middle-right; margin-right: 10px; }
 .mp-bar__num--opp { -unity-text-align: middle-left; margin-left: 10px; }
@@ -412,7 +412,7 @@ Label {
    棒に角丸を付けると、位置によって暗い棒の中に白い点が2段並ぶ描画の乱れが出た（2026-11-26 実測。
    角丸を外すと消え、左右反転しても残った）。 */
 .mp-bar__track { overflow: hidden; }
-.mp-bar__track--opp .mp-bar__fill { background-color: #3A3631; }
+.mp-bar__track--opp .mp-bar__fill { background-color: var(--ms-ink-2); }
 .mp-bar__fill { height: 16px; }
 .mp-bar__label {
     width: 76px;
@@ -420,10 +420,10 @@ Label {
     margin: 0 10px;
     -unity-text-align: middle-center;
     font-size: 14px;
-    color: #4F4A42;
+    color: var(--ms-tx-2);
 }
 /* 高いほう（同点は両方）＝濃く・太く。低いほう＝棒を薄く・数値を細く淡く。 */
-.mp-bar__num--hi-opp { color: #1D1B18; }
+.mp-bar__num--hi-opp { color: var(--ms-ink); }
 .mp-bar__fill--lo-own { opacity: 0.40; }
 .mp-bar__fill--lo-opp { opacity: 0.35; }
 
@@ -436,7 +436,7 @@ Label {
     border-radius: 14px;
     font-size: 24px;
     letter-spacing: 9.6px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     -unity-text-align: middle-center;
 }
 /* 準備中（BeginMatch 等）は押せない見た目にする（issue #325・無言で無視しない）。 */

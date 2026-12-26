@@ -38,7 +38,7 @@
 .tl-gt-dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-image: url("project:///Assets/UI/Telops/PlayBall/playball_dim.png"); }
 
 .tl-gt-lines { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.tl-gt-line { position: absolute; left: 50%; top: 50%; border-radius: 2px; background-color: #FFFFFF; }
+.tl-gt-line { position: absolute; left: 50%; top: 50%; border-radius: 2px; background-color: var(--color-on-fill); }
 .tl-gt-line-1 { margin-left: -600px; margin-top: -132px; width: 520px; height: 3px; border-radius: 1.5px; opacity: 0.85; }
 .tl-gt-line-2 { margin-left: 20px; margin-top: -98px; width: 360px; height: 2px; border-radius: 1px; opacity: 0.6; }
 .tl-gt-line-3 { margin-left: -280px; margin-top: 110px; width: 640px; height: 4px; border-radius: 2px; }
@@ -59,7 +59,7 @@
 .tl-gs-extrude { position: absolute; left: 50%; top: 50%; width: 1048px; height: 248px; margin-left: -529px; margin-top: -121px; background-image: url("project:///Assets/UI/Telops/GameSet/gameset_extrude_mask.png"); }
 .tl-gs-face { position: absolute; left: 50%; top: 50%; width: 1048px; height: 248px; margin-left: -529px; margin-top: -121px; background-image: url("project:///Assets/UI/Telops/GameSet/gameset_face.png"); }
 .tl-gs-sub { position: absolute; left: 50%; top: 50%; width: 248px; height: 61.5px; margin-left: -136px; margin-top: 57.25px; background-image: url("project:///Assets/UI/Telops/GameSet/gameset_sub.png"); }
-.tl-gs-bar { position: absolute; left: 50%; top: 50%; margin-top: 86px; width: 64px; height: 4px; background-color: #FFFFFF; }
+.tl-gs-bar { position: absolute; left: 50%; top: 50%; margin-top: 86px; width: 64px; height: 4px; background-color: var(--color-on-fill); }
 .tl-gs-bar-left { margin-left: -216px; }
 .tl-gs-bar-right { margin-left: 128px; }
 

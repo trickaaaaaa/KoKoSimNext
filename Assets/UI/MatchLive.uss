@@ -201,7 +201,7 @@
 .tmo-team__name--own { color: var(--sbk-text); }
 .tmo-scrim .tmo-own-badge {
     font-size: 14px;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
     background-color: var(--color-accent);
     border-radius: 3px;
     padding: 0 4px;
@@ -319,11 +319,11 @@
     border-width: 0;
     border-radius: 12px;
     flex-direction: row; align-items: center; justify-content: center;
-    color: #FFFFFF;
+    color: var(--color-on-fill);
 }
 .tmo-resume:hover { opacity: 0.88; }
 .tmo-resume__icon { width: 18px; height: 18px; flex-shrink: 0; margin-right: 12px; }
-.tmo-resume__label { font-size: 20px; letter-spacing: 6px; color: #FFFFFF; }
+.tmo-resume__label { font-size: 20px; letter-spacing: 6px; color: var(--color-on-fill); }
 
 /* 伝令役の人選（issue #716）: 控え一覧。行は部品辞書の bench-row（背番号・名前・学年・性格）。 */
 .tmo-messenger__cap { font-size: 24px; color: var(--sbk-text); }
