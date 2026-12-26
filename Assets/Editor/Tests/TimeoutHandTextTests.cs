@@ -15,5 +15,13 @@ namespace KokoSim.EditorTests
             Assert.AreEqual("右投右打", TimeoutPopupModel.HandText(Handedness.Right, Handedness.Right));
             Assert.AreEqual("左投左打", TimeoutPopupModel.HandText(Handedness.Left, Handedness.Left));
         }
+
+        /// <summary>対戦欄の名前は、姓と名の間の全角の空白を半角に詰める（#3014 項目9）。</summary>
+        [Test]
+        public void NameText_NarrowsTheFullWidthSpace()
+        {
+            Assert.AreEqual("長谷川 龍之介", TimeoutPopupView.NameText("長谷川　龍之介"));
+            Assert.AreEqual("", TimeoutPopupView.NameText(null));
+        }
     }
 }

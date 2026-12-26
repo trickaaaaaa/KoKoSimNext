@@ -6593,6 +6593,15 @@ namespace KokoSim.Unity.Match
         /// <summary>表示だけを差し替える（エンジンに触れない）。アウト・走者・伝令0回などの見え方の確認用。</summary>
         internal void RenderTimeoutForCapture(TimeoutPopupModel m) => _timeoutView?.Render(m);
         internal VisualElement PauseModalForCapture => _pauseModal;
+        /// <summary>スクショ用（#3014 項目9）: タイムの対戦欄の打者・投手の名前を、いちばん長い「姓3字＋全角空白＋名3字」に差し替えて描き直す（空白の詰め方も View を通る）。</summary>
+        internal void LongNamesForCapture()
+        {
+            var m = TimeoutModelForCapture();
+            if (m == null) return;
+            if (m.Batter != null) m.Batter.Name = "長谷川　龍之介";
+            if (m.Pitcher != null) m.Pitcher.Name = "長谷川　龍之介";
+            RenderTimeoutForCapture(m);
+        }
         /// <summary>スクショ用（issue #716）: 伝令役の一覧で i 番目（背番号順でなく控えの添字）を選んで送る。</summary>
         internal void PickMessengerForCapture(int i) => SendTimeout(i);
         /// <summary>スクショ用: 能力ビューアを開く／閉じる／タブを切り替える（issue #602 の受け入れ絵）。以下 Scout 系はその一式。</summary>
