@@ -167,9 +167,16 @@ namespace KokoSim.Unity.Shell
         private static IReadOnlyDictionary<int, PrefFormatDistrictParser.AutumnDistrictRule> LoadRules()
         {
             var texts = ReadAllYaml();
-            return texts == null
-                ? new Dictionary<int, PrefFormatDistrictParser.AutumnDistrictRule>()
-                : PrefFormatDistrictParser.BuildRules(texts);
+            if (texts == null) return new Dictionary<int, PrefFormatDistrictParser.AutumnDistrictRule>();
+            try
+            {
+                return PrefFormatDistrictParser.BuildRules(texts);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[県内地区] 規則の解釈失敗（{e.Message}）。地区予選なしで継続。");
+                return new Dictionary<int, PrefFormatDistrictParser.AutumnDistrictRule>();
+            }
         }
 
         /// <summary>Resources（DataFiles）の県別 YAML を全部読む（regional-tournaments は地区表ではないので除く）。無ければ null。</summary>

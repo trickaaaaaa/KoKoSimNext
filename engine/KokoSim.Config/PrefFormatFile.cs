@@ -31,7 +31,7 @@ public static class PrefFormatLoader
         public string Region { get; set; } = "";
         public List<string>? Districts { get; set; }
         public List<double>? DistrictWeights { get; set; }
-        public string DistrictAssignment { get; set; } = "none";
+        public string? DistrictAssignment { get; set; }
         public bool SeedExemption { get; set; }
         public List<StageDto>? Stages { get; set; }
         public SpringDto? Spring { get; set; }
@@ -47,7 +47,8 @@ public static class PrefFormatLoader
             {
                 "geographic" => Engine.Nation.Tournaments.DistrictAssignment.Geographic,
                 "draw" => Engine.Nation.Tournaments.DistrictAssignment.Draw,
-                _ => Engine.Nation.Tournaments.DistrictAssignment.None,
+                "none" or null or "" => Engine.Nation.Tournaments.DistrictAssignment.None,
+                _ => throw new InvalidDataException($"{Pref}: 未知の district_assignment: '{DistrictAssignment}'（geographic／draw／none）"),
             },
             SeedExemption = SeedExemption,
             Stages = (Stages ?? new List<StageDto>()).Select(s => s.ToModel()).ToList(),
@@ -67,7 +68,7 @@ public static class PrefFormatLoader
         public string Type { get; set; } = "knockout";
         public bool ThirdPlaceMatch { get; set; }
         public int? Groups { get; set; }
-        public string Grouping { get; set; } = "geographic";
+        public string? Grouping { get; set; }
         public ChildDto? Child { get; set; }
         public int? AdvancePerGroup { get; set; }
         public int? AdvanceTotal { get; set; }
@@ -80,12 +81,22 @@ public static class PrefFormatLoader
             Type = ParseStage(Type),
             ThirdPlaceMatch = ThirdPlaceMatch,
             Groups = Groups,
-            Grouping = Grouping == "draw" ? GroupingMode.Draw : GroupingMode.Geographic,
+            Grouping = ParseGrouping(),
             Child = Child is null ? null : new ChildStage(ParseStage(Child.Type), Child.TeamsPerGroup, Child.Advance),
             AdvancePerGroup = AdvancePerGroup,
             AdvanceTotal = AdvanceTotal,
             LoserBracket = LoserBracket is null ? null : new LoserBracketRule(LoserBracket.Enabled, LoserBracket.Advance),
             Entries = Entries,
+        };
+
+        // group_split は必須（ゲーム側の読み込みと食い違わせない）。ほかの型は省略なら geographic。
+        private GroupingMode ParseGrouping() => Grouping switch
+        {
+            "geographic" => GroupingMode.Geographic,
+            "draw" => GroupingMode.Draw,
+            null or "" when ParseStage(Type) != StageType.GroupSplit => GroupingMode.Geographic,
+            null or "" => throw new InvalidDataException($"ステージ '{Name}': group_split には grouping が要る（geographic／draw）"),
+            _ => throw new InvalidDataException($"ステージ '{Name}': 未知の grouping: '{Grouping}'（geographic／draw）"),
         };
 
         private static StageType ParseStage(string t) => t switch

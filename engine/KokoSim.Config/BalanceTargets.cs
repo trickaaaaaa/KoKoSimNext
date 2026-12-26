@@ -347,10 +347,10 @@ public static class BalanceTargetsLoader
         var d = new BalanceTargets { BattingAverage = default!, StrikeoutRate = default!, WalkRate = default!, HomeRunRate = default! };
         return new BalanceTargets
         {
-            BattingAverage = a.BattingAverage!.ToBand(),
-            StrikeoutRate = a.StrikeoutRate!.ToBand(),
-            WalkRate = a.WalkRate!.ToBand(),
-            HomeRunRate = a.HomeRunRate!.ToBand(),
+            BattingAverage = Req(a.BattingAverage, "atbat_10k.batting_average"),
+            StrikeoutRate = Req(a.StrikeoutRate, "atbat_10k.strikeout_rate"),
+            WalkRate = Req(a.WalkRate, "atbat_10k.walk_rate"),
+            HomeRunRate = Req(a.HomeRunRate, "atbat_10k.home_run_rate"),
             Slugging = a.Slugging?.ToBand() ?? d.Slugging,
             DoubleRate = a.DoubleRate?.ToBand() ?? d.DoubleRate,
             TripleRate = a.TripleRate?.ToBand() ?? d.TripleRate,
@@ -366,10 +366,10 @@ public static class BalanceTargetsLoader
         var d = new GameTargets { RunsPerTeam = default!, PitchesPerGame = default!, MinutesPerGame = default!, InningsPerGame = default! };
         return new GameTargets
         {
-            RunsPerTeam = g.RunsPerTeam!.ToBand(),
-            PitchesPerGame = g.PitchesPerGame!.ToBand(),
-            MinutesPerGame = g.MinutesPerGame!.ToBand(),
-            InningsPerGame = g.InningsPerGame!.ToBand(),
+            RunsPerTeam = Req(g.RunsPerTeam, "games_10k.runs_per_team"),
+            PitchesPerGame = Req(g.PitchesPerGame, "games_10k.pitches_per_game"),
+            MinutesPerGame = Req(g.MinutesPerGame, "games_10k.minutes_per_game"),
+            InningsPerGame = Req(g.InningsPerGame, "games_10k.innings_per_game"),
             HomePlayOutsPerGame = g.HomePlayOutsPerGame?.ToBand() ?? d.HomePlayOutsPerGame,
             SingleSecondScoresNoOut = g.SingleSecondScoresNoOut?.ToBand() ?? d.SingleSecondScoresNoOut,
             SingleSecondScoresOneOut = g.SingleSecondScoresOneOut?.ToBand() ?? d.SingleSecondScoresOneOut,
@@ -416,7 +416,7 @@ public static class BalanceTargetsLoader
         var d = new GameTacticsTargets { RunsPerTeam = default! };
         return new GameTacticsTargets
         {
-            RunsPerTeam = g.RunsPerTeam!.ToBand(),
+            RunsPerTeam = Req(g.RunsPerTeam, "games_10k_tactics.runs_per_team"),
             IntentionalWalkPerGame = g.IntentionalWalkPerGame?.ToBand() ?? d.IntentionalWalkPerGame,
             DoubleStealThirdBreakPerGame = g.DoubleStealThirdBreakPerGame?.ToBand() ?? d.DoubleStealThirdBreakPerGame,
             DoubleStealPerGame = g.DoubleStealPerGame?.ToBand() ?? d.DoubleStealPerGame,
@@ -680,8 +680,45 @@ public static class BalanceTargetsLoader
     }
 
     private static RootDto Root(string yaml)
-        => Deserializer.Deserialize<RootDto>(yaml)
+    {
+        var root = Deserializer.Deserialize<RootDto>(yaml)
             ?? throw new InvalidDataException("balance-targets.yaml が空です。");
+        ValidateBands(root, "");
+        return root;
+    }
+
+    /// <summary>必須の帯。無ければ鍵の名前つきで止める（NullReferenceException にしない）。</summary>
+    private static Band Req(BandDto? b, string key)
+        => b?.ToBand() ?? throw new InvalidDataException($"{key} がありません。");
+
+    /// <summary>
+    /// 書いてある帯は min と max の両方が要り、min &lt;= max であること（片方の書き忘れが 0 になって通るのを防ぐ）。
+    /// セクション配下の BandDto を反射で全部回し、鍵の名前（例 games_10k.runs_per_team）つきで例外にする。
+    /// </summary>
+    private static void ValidateBands(object? dto, string path)
+    {
+        if (dto is null) return;
+        foreach (var prop in dto.GetType().GetProperties())
+        {
+            var v = prop.GetValue(dto);
+            if (v is null) continue;
+            var yamlName = prop.GetCustomAttributes(typeof(YamlMemberAttribute), false)
+                               .OfType<YamlMemberAttribute>().FirstOrDefault()?.Alias
+                           ?? UnderscoredNamingConvention.Instance.Apply(prop.Name);
+            var key = path.Length == 0 ? yamlName : path + "." + yamlName;
+            if (v is BandDto band)
+            {
+                if (band.Min is null || band.Max is null)
+                    throw new InvalidDataException($"{key}: min と max の両方が要る（{(band.Min is null ? "min" : "max")} がありません）。");
+                if (band.Min > band.Max)
+                    throw new InvalidDataException($"{key}: min が max より大きい（min={band.Min}, max={band.Max}）。");
+            }
+            else if (prop.PropertyType.DeclaringType == typeof(BalanceTargetsLoader))
+            {
+                ValidateBands(v, key);
+            }
+        }
+    }
 
     private sealed class RootDto
     {
@@ -914,8 +951,9 @@ public static class BalanceTargetsLoader
 
     private sealed class BandDto
     {
-        public double Min { get; set; }
-        public double Max { get; set; }
-        public Band ToBand() => new(Min, Max);
+        public double? Min { get; set; }
+        public double? Max { get; set; }
+        // Root() の ValidateBands を通ったあとだけ呼ぶ（min／max は必ずある）。
+        public Band ToBand() => new(Min!.Value, Max!.Value);
     }
 }
