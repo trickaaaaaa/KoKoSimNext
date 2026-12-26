@@ -116,7 +116,8 @@ public sealed record AtBatContext
 
     /// <summary>
     /// 対戦投手の投げ手。変化球の横の曲がる向きだけに効く（<see cref="Pitching.PitchSpinModel.ForThrower"/>）。
-    /// 判定は変化の大きさ・ストレートとの差しか見ないので試合結果は動かない。既定は右（<see cref="Players.Player.Throws"/> の既定と同じ）。
+    /// 変化の向きだけでなく、スイッチ打者の打席側（<c>EffectiveBats</c>）・打者と投手の左右の対応（<c>SameSidePitcher</c>）・
+    /// 投手の左右の得意（<c>PitcherPlatoon</c>）にも効くので、左投手を相手にするときは必ず渡す（渡さないと右投手として解く）。既定は右（<see cref="Players.Player.Throws"/> の既定と同じ）。
     /// </summary>
     public Handedness PitcherThrows { get; init; } = Handedness.Right;
 

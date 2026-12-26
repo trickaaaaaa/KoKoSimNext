@@ -156,7 +156,7 @@ stages:
   - name: 県大会
     type: group_split
     groups: 3
-    grouping: random
+    grouping: draw
 ";
         Assert.Equal(("nara", 0), PrefFormatDistrictParser.Parse(yaml));
     }

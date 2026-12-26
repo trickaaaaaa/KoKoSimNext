@@ -16,7 +16,7 @@ public sealed record PitchSpec
     /// <summary>鉛直リリース角[deg]（+で上向き）。ホップ量は無回転球との差分で測るため本値には依存しない。</summary>
     public double LaunchAngleDeg { get; init; }
 
-    /// <summary>水平方位角[deg]（+で三塁側へ）。</summary>
+    /// <summary>水平方位角[deg]（+で一塁側へ）。</summary>
     public double AimAzimuthDeg { get; init; }
 
     /// <summary>角速度ベクトル[rad/s]。バックスピン主体のストレートは X 軸負方向成分を持つ（上向きマグヌス）。</summary>

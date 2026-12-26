@@ -36,7 +36,7 @@ public sealed class GrowthShapeTests
         var results = GrowthShape.FocusSurvival(targets, HeavySchools, HeavySeeds);
         Assert.All(results.SelectMany(r => r.PerSeed),
             s => Assert.True(s.EntryCount >= 30, $"{s.Spec.Label}: 入学時の該当者が少なすぎて割合が測れない（{s.EntryCount}人）"));
-        var failures = results.Where(r => double.IsNaN(r.Survival) || r.Survival < targets.MinSurvival)
+        var failures = results.Where(r => !GrowthShape.Passes(r.Survival, targets.MinSurvival))
             .Select(r => $"{r.Spec.Label}（{r.Regimen}）: 残る割合 {r.Survival:0.00}（シードごと "
                          + string.Join("／", r.PerSeed.Select(s => $"{s.Entry:P1}→{s.Graduation:P1}＝{s.Survival:0.00}")) + "）")
             .ToList();

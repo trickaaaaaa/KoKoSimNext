@@ -308,7 +308,7 @@ public static partial class GameSimulation
         FieldGeometry? field = null, bool applyWeather = false)
     {
         var ctx = BuildContext(coefficientsPath, field);
-        if (!applyWeather) ctx = ctx with { Weather = null };
+        ctx = ApplyWeatherChoice(ctx, applyWeather);
         var root = new Xoshiro256Random(seed);
         var forks = new IRandomSource[games];
         for (var i = 0; i < games; i++) forks[i] = root.Fork((ulong)i);

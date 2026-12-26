@@ -193,7 +193,7 @@ public sealed record BattingCoefficients
     /// 投打差（球威 − ミート項）の対数オッズ寄与を頭打ちにする soft-cap（issue matchup-gap-saturation-k-rate）。
     /// z 寄与 = cap × tanh(d / cap)。互角近傍（|d| ≪ cap）は従来の線形と一致し、大差では ±cap で飽和する
     /// ＝A投手が格下打線から平均24三振・四球ゼロを取る「線形で飽和しない効き」を止める。0 以下＝無効（従来の線形）。
-    /// 既定 1.2: P80(146km/h) vs B30 の d≈2.4 → 1.15、P50 vs B45（d≈0.15）は不変。平均同士（atbat_10k）は帯内のまま。
+    /// 既定 1.3（導入時は 1.2）: P80(146km/h) vs B30 の d≈2.4 → 1.24（1.2 のときは 1.16）、P50 vs B45（d≈0.15）は不変。平均同士（atbat_10k）は帯内のまま。
     /// </summary>
     public double WhiffMatchupCap { get; init; } = 1.3;
 

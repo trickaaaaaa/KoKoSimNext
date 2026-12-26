@@ -788,6 +788,7 @@ public static class GameEngine
             }
             yield return Pitch();
 
+            offense.PaStartRuns = offense.Runs;   // 打席中に入った得点を数える起点（issue #2985）
             var batter = offense.PeekBatter();
             var batterOrder = offense.CurrentBatterOrder; // ライブ観戦のスタメン列ハイライト用（打順消費前に採取）
             var currentPitcher = defense.CurrentPitcher; // 成績計上用の投手アイデンティティ
@@ -1612,7 +1613,7 @@ public static class GameEngine
                     bases.First = null;
 
                     // 一・三塁の重盗（design-14 P1-4）: 二盗の送球中に三塁走者も本塁を狙う。既定は
-                    // DoubleStealThirdBreakProb=0.4（issue #402 で正値化）。0（無効）にすると分岐自体に入らずrng消費ゼロ＝単独二盗と完全一致。
+                    // DoubleStealThirdBreakProb=0.12（issue #402 で正値化・#1275 で校正）。0（無効）にすると分岐自体に入らずrng消費ゼロ＝単独二盗と完全一致。
                     // 投げた塁（二塁）だけがアウト対象という原則から、成立時の三塁走者は無条件生還。
                     // issue #619: 未消費の手動スクイズ予約があるときは三塁走者を
                     // 走らせない（同じ球で三塁走者がスクイズと重盗の両方に使われるのを防ぐ）。
@@ -3669,7 +3670,8 @@ public static class GameEngine
         defense.NotePitchingResult(result, Math.Max(1, ctx.Tactics.RattledThresholdFor(ctx.Batting.AbilityEffect.Phys(pitcher.Mental))
                 + Cohesion.RattledThresholdStep(defense.CohesionValue(ctx.Cohesion), ctx.Cohesion)),
             outsThisPa, BatteryChemistry.RecoveryOuts(ctx.Tactics.RattledRecoveryOuts,
-                defense.BatteryK(pitcher, ctx.Chemistry), ctx.Chemistry));
+                defense.BatteryK(pitcher, ctx.Chemistry), ctx.Chemistry),
+            Math.Max(runs, offense.Runs - offense.PaStartRuns));
         defense.NoteBatteryOuts(pitcher, outsThisPa);
         defense.NoteFieldingOuts(pitcher, outsThisPa);
         offense.TickOffenseCalm();
