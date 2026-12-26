@@ -19,9 +19,9 @@ public sealed class AdvanceUntilInningEndHalfTests
     private static MatchProgression New(ulong seed) =>
         new(DeterminismCards.Team("A"), DeterminismCards.Team("H"), new GameContext(), seed);
 
-    /// <summary>両校が2球目以降に毎球盗塁を試みる試合（盗塁死で終わる半回が普通の試合よりずっと多い）。</summary>
+    /// <summary>両校が3球目以降（投げ終えた球数が2以上）に毎球盗塁を試みる試合（盗塁死で終わる半回が普通の試合よりずっと多い）。</summary>
     private static MatchProgression Stealing(ulong seed) =>
-        new(Slow("A") with { Tactics = new StealFromSecondPitch() }, Slow("H") with { Tactics = new StealFromSecondPitch() },
+        new(Slow("A") with { Tactics = new StealFromThirdPitch() }, Slow("H") with { Tactics = new StealFromThirdPitch() },
             new GameContext { CapturePitches = true }, seed);
 
     /// <summary>1球ずつ進めて見えた半回（＝1回ずつ止まるべき半回）。</summary>
@@ -118,8 +118,8 @@ public sealed class AdvanceUntilInningEndHalfTests
         Assert.True(found > 0, "盗塁死が一度も起きない");
     }
 
-    /// <summary>2球目以降に毎球盗塁を試みる采配（盗塁死を打席の途中＝読み飛ばす窓の後ろで起こす）。</summary>
-    private sealed class StealFromSecondPitch : ITacticsBrain, IPitchTacticsBrain
+    /// <summary>3球目以降に毎球盗塁を試みる采配（PitchNumber は投げ終えた球数＝初球の前は0なので、2以上は3球目から。盗塁死を打席の途中＝読み飛ばす窓の後ろで起こす）。</summary>
+    private sealed class StealFromThirdPitch : ITacticsBrain, IPitchTacticsBrain
     {
         private readonly StandardTacticsBrain _in = new();
         public OffensiveSign CallOffense(in TacticsSituation s, IRandomSource rng) => _in.CallOffense(s, rng);

@@ -268,7 +268,7 @@ public sealed class HomePlayResolverTests
     [Fact]
     public void IsWildThrow_ZeroBaseProb_NeverFires_AndConsumesNoRandomState()
     {
-        // 既定オフ（RelayThrowErrorBaseProb<=0）では旧経路と完全一致＝rngを一切消費しない
+        // 無効（RelayThrowErrorBaseProb<=0）では旧経路と完全一致＝rngを一切消費しない
         // （MathUtil.Chance を呼ばずガードで捨てる。ErrorExtraAdvanceProb と同じ流儀）。
         var touched = new Xoshiro256Random(11);
         var untouched = new Xoshiro256Random(11);

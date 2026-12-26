@@ -2730,7 +2730,7 @@ public static class GameEngine
                 preFirst, preSecond, preThird, preFirstPlayer, preSecondPlayer, preThirdPlayer, outsBefore);
 
             // 振り逃げ（第3ストライク不捕球, design-14 P1-2）: 一塁空き or 2アウトの三振でのみ判定。
-            // 既定オフ(DropThirdStrikeReachProb=0)では分岐自体に入らずrng消費ゼロ。投手にはKを計上したまま
+            // 0 を渡す(DropThirdStrikeReachProb=0・無効)と分岐自体に入らずrng消費ゼロ。投手にはKを計上したまま
             // 打者はアウトにしない（PlateAppearanceResult自体は Strikeout のまま変えない＝打数1・無安打は自動的に満たす）。
             // 着弾コースのゲート（issue #525・監督判断 2026-08-07）: 暴投・捕逸と同じ条件を振り逃げにも掛ける。
             // 第3ストライクが捕手の捕り損ねうる球（低い/大きく外れた球）のときだけ成立＝ゾーン内で見逃した/空振り

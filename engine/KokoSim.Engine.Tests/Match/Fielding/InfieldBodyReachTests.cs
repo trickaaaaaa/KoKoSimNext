@@ -23,8 +23,9 @@ namespace KokoSim.Engine.Tests.Match.Fielding;
 /// <para>①半径 4.2m（内野を抜けるかの判定ノブ）で触れると判定した打球も、処理点・処理時刻は体が飛びつきの
 /// 実効リーチ（<see cref="FieldingCoefficients.InfielderDiveReachM"/>）まで寄れた時刻・点で採る。以前は
 /// 内野ゴロアウトの 22% で体が球から 3〜4m 離れたまま「捕球→送球」していた。</para>
-/// <para>②ミドルの前進上限 4→10m: 79 km/h の遊撃正面ゴロで 3.3m しか出ず内野安打だったものが、8m 以上前へ出て
-/// 1.8s 以内に捕りアウトになる。コーナーは不変。</para>
+/// <para>②ミドルの前進上限 4→10m: 79 km/h の遊撃正面ゴロで 3.3m しか出ず内野安打だったものが、5.5m 以上前へ出て
+/// 2.1s 以内に捕りアウトになる（弱いゴロの一歩目の遅れ SoftGrounderReadMaxSeconds を0にして測る＝既定の試合の値ではない。
+/// 前進の上限を外すと 9.6m・1.76s）。コーナーは不変。</para>
 /// </summary>
 public sealed class InfieldBodyReachTests
 {
