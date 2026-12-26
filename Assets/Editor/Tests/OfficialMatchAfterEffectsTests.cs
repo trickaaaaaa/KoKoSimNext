@@ -43,15 +43,13 @@ namespace KokoSim.EditorTests
             var s = Enter();
             s.PlayMatch();
             var auto = Snapshot(s);
-            var autoScore = s.LastOutcome.Detail;
+            var autoDetail = s.LastOutcome.Detail;
+            Assert.IsNotNull(autoDetail, "詳細シムで回った自校戦のはず");
 
             s = Enter();
-            var live = s.BeginMatch();
-            var result = live.Progression.SkipDelegateToAi(live.ManagerIsAway, ManagerService.TacticalSenseForAi);
-            s.CompleteMatch(result);
-            if (!ReferenceEquals(null, autoScore) && (autoScore.HomeRuns != s.LastOutcome.Detail.HomeRuns
-                || autoScore.AwayRuns != s.LastOutcome.Detail.AwayRuns))
-                Assert.Inconclusive("結果の作り方（采配）が違い試合が分かれた＝後処理の比較にならない");
+            s.BeginMatch();
+            // 采配の作り方（自動／委任）は経路で違うので、自動消化で出た試合の中身をそのままライブの終局として戻す。
+            s.CompleteMatch(autoDetail);
             Assert.AreEqual(auto, Snapshot(s));
         }
     }
