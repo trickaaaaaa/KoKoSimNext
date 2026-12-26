@@ -374,7 +374,7 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>自校が出場校決定戦（自校と相手の2校の一発勝負）へ対話で入る。</summary>
-        private static bool StartPlayoff(string region, int yearIndex, School opponent)
+        internal static bool StartPlayoff(string region, int yearIndex, School opponent)
         {
             var manager = ManagerSchool();
             var field = new List<School> { manager, opponent };

@@ -33,7 +33,7 @@ internal static class PreviewWriter
     /// 県大会・秋の県大会・地区予選は開幕前に成績が無い（あっても大会の途中で文が変わる）ので使わない。
     /// </summary>
     internal static bool UsesStats(PreviewStage stage)
-        => stage is PreviewStage.SummerKoshien or PreviewStage.Regional or PreviewStage.Jingu or PreviewStage.SenbatsuKoshien;
+        => stage is PreviewStage.SummerKoshien or PreviewStage.Regional or PreviewStage.RegionalPlayoff or PreviewStage.Jingu or PreviewStage.SenbatsuKoshien;
 
     /// <summary>成績の文の頭（「県予選では3本塁打」の「県予選では」）。</summary>
     internal static string PeriodPhrase(PreviewStage stage) => stage switch
@@ -415,7 +415,7 @@ internal static class PreviewWriter
     /// <summary>「{area}屈指」の {area}。県の大会は県内、秋・春の地区大会は地区、甲子園・神宮は全国。</summary>
     internal static string Area(PreviewStage stage) => stage switch
     {
-        PreviewStage.Regional or PreviewStage.SpringRegional => "地区",
+        PreviewStage.Regional or PreviewStage.RegionalPlayoff or PreviewStage.SpringRegional => "地区",
         PreviewStage.SummerKoshien or PreviewStage.SenbatsuKoshien or PreviewStage.Jingu => "全国",
         _ => "県内",
     };
