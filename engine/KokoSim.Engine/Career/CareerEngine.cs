@@ -87,7 +87,7 @@ public static class CareerEngine
             };
 
             // 全国大会（47県予選→甲子園）。監督校を自県に加える。
-            var (reachedKoshien, nationalChampion, wins, koshienWins, upsetMatches) =
+            var (reachedKoshien, nationalChampion, wins, koshienWins, upsetMatches, summerReps) =
                 SimulateSeason(nation, managerSchool, prefId, nationCoeff, rng);
 
             // 番狂わせ連動の名声デルタ（issue #170）。自校 vs 相手の Tier 格差で金星/取りこぼしを算出。
@@ -104,7 +104,8 @@ public static class CareerEngine
                 var calYear = startYear + (year - 1);
                 var af = AutumnFlowEngine.Run(
                     autumnNation, prefTable!, regionals!, senbatsuB, nationCoeff, calYear,
-                    rng.Fork(0xAB77_0000UL ^ (ulong)year), prefFormats);
+                    rng.Fork(0xAB77_0000UL ^ (ulong)year), prefFormats,
+                    AutumnFlowEngine.RecommendedBy(summerReps));
                 reachedJingu = af.JinguField.Any(s => s.Id == managerSchool.Id);
                 reachedSenbatsu = af.SenbatsuField.Any(s => s.Id == managerSchool.Id);
             }
@@ -173,7 +174,7 @@ public static class CareerEngine
         };
     }
 
-    private static (bool ReachedKoshien, bool NationalChampion, int Wins, int KoshienWins, IReadOnlyList<TrackedMatch> UpsetMatches) SimulateSeason(
+    private static (bool ReachedKoshien, bool NationalChampion, int Wins, int KoshienWins, IReadOnlyList<TrackedMatch> UpsetMatches, IReadOnlyList<School> SummerReps) SimulateSeason(
         NationState nation, School managerSchool, int prefId, NationCoefficients coeff, IRandomSource rng)
     {
         var reps = new List<School>(49);
@@ -214,7 +215,7 @@ public static class CareerEngine
             upsetMatches.AddRange(koshien.TrackedMatches);
         }
 
-        return (reachedKoshien, nationalChampion, managerWins, koshienWins, upsetMatches);
+        return (reachedKoshien, nationalChampion, managerWins, koshienWins, upsetMatches, reps);
     }
 
     /// <summary>部費の年間収入[万円]＝学校予算＋信頼度ぶん。経営タブ・年契約の更新の見込みと総括が同じ式を使う。</summary>

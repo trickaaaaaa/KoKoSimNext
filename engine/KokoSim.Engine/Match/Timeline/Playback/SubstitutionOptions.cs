@@ -33,6 +33,12 @@ public sealed class SubstitutionOptions
     /// <summary>現在の打順9人（交代反映済み・スロット0-8）。</summary>
     public required IReadOnlyList<Player> Lineup { get; init; }
 
+    /// <summary>試合開始時の打順（スタメン）。約束「代打を出さない」は、スタメンの子にだけ効く（issue #3065）。</summary>
+    public IReadOnlyList<Player> StartingLineup { get; init; } = System.Array.Empty<Player>();
+
+    /// <summary>この選手が試合開始時の打順に居たか（途中出場なら false）。</summary>
+    public bool StartedGame(Player? p) => Game.TeamState.StartedGame(StartingLineup, p);
+
     /// <summary>次打者の打順スロット（0-8）。代打はこのスロットを置き換える。</summary>
     public required int UpcomingBatterSlot { get; init; }
 

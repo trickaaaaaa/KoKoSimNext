@@ -1553,6 +1553,16 @@ captures:
     attempts: 1
     window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(Shortstop), shot, PickSubstitutionStarterStayForCapture(Shortstop), shot, ApplySubstitutionForCapture, shot, CancelSubstitutionForCapture]
 
+  # ── 約束「代打を出さない」の警告はスタメンの子だけ（issue #3065）。11-ui＝スタメンの打者に代打（警告が出る）／12-ui＝1回目の確定
+  #    （「約束を破って確定」に変わるだけ）／13-ui＝代打で出た子（途中出場・同じ約束）にまた代打（警告が出ない）／14-ui＝1回で確定する ──
+  - id: pinch-hit-promise-3065
+    name: "交代パネル：代打を出さない約束の警告は、スタメンの子には出て途中出場の子には出ない（#3065）"
+    scenario: wild-pitch-lab
+    manager: away
+    view: panel
+    attempts: 1
+    window_calls: [PromiseNoPinchHitForCapture, OpenSubstitutionForCapture, PickSubstitutionCandidateForCapture(0), shot, ApplySubstitutionForCapture, shot, ApplySubstitutionForCapture, PromiseNoPinchHitForCapture, PickSubstitutionCandidateForCapture(0), shot, ApplySubstitutionForCapture, shot, CancelSubstitutionForCapture]
+
   # ── 投手兼DH（大谷ルール）の交代パネルの文（issue #2361）。11-ui＝継投（投枠＋控え：「元の投手」の選択は出ない・DHに残る）／
   #    12-ui＝指枠＋投枠（降板後でないので弾く理由）／13-ui＝投枠＋野手（野手は登板できない理由）──
   - id: two-way-defense-2361

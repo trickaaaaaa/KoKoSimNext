@@ -390,7 +390,8 @@ public static class BalanceTargetsLoader
 
     /// <summary>
     /// 夏場の天候（気温）モデル有効時の許容帯（Issue #120, games_10k_summer セクション）。
-    /// 一般帯（games_10k）を土台に、games_10k_summer で指定された指標だけ上書きする（未指定は一般帯を流用）。
+    /// 一般帯（games_10k）を土台に、games_10k_summer で上書きできるのは得点・球数・イニングの3つだけ（未指定は一般帯を流用）。
+    /// ほかの指標を書くと束縛で例外になる（GamesSummerDto）。
     /// </summary>
     public static GameTargets LoadGameSummerFromFile(string path) => ParseGameSummer(File.ReadAllText(path));
 
@@ -737,7 +738,7 @@ public static class BalanceTargetsLoader
         public GamesTacticsDto? Games10kTactics { get; set; }
 
         [YamlMember(Alias = "games_10k_summer")]
-        public GamesDto? Games10kSummer { get; set; }
+        public GamesSummerDto? Games10kSummer { get; set; }
 
         [YamlMember(Alias = "tiers_low")]
         public TiersLowDto? TiersLow { get; set; }
@@ -912,6 +913,17 @@ public static class BalanceTargetsLoader
         // C#既定 1.30–2.60 が黙って使われていた。2026-08-18 に本塁打帯の再校正で発覚）。
         [YamlMember(Alias = "doubles_per_homerun")]
         public BandDto? DoublesPerHomeRun { get; set; }
+    }
+
+    /// <summary>
+    /// games_10k_summer の受け皿。上書きできるのは得点・球数・イニングの3つだけ（読む側のテストがある帯だけ）。
+    /// 型を GamesDto と分けてあるので、ほかの指標を書くと束縛の段階で赤になる（黙って捨てない。issue #3065）。
+    /// </summary>
+    private sealed class GamesSummerDto
+    {
+        public BandDto? RunsPerTeam { get; set; }
+        public BandDto? PitchesPerGame { get; set; }
+        public BandDto? InningsPerGame { get; set; }
     }
 
     private sealed class GamesDto

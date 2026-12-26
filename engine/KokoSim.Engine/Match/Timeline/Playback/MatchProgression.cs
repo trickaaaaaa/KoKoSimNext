@@ -459,6 +459,7 @@ public sealed class MatchProgression
             IsOffense = isOffense,
             IsFinished = IsFinished,
             Lineup = team.CurrentLineup,
+            StartingLineup = team.StartingLineup,
             UpcomingBatterSlot = team.CurrentBatterOrder - 1,
             CurrentPitcher = team.CurrentPitcher,
             PitcherSlot = team.UsesDh ? -1 : team.PitcherSlot,

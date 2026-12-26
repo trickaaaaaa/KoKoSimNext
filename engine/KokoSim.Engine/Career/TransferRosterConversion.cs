@@ -153,6 +153,7 @@ public static class TransferRosterConversion
             PitchingGrowthType = pitchingGrowthType,
             BattingGrowthType = battingGrowthType,
             DefenseGrowthType = defenseGrowthType,
+            // 怪物を逸材（足の cap 圧縮免除）とみなすのは転任の変換だけ。自校に入る新入生の怪物（ProspectPhenom）は IsProdigy を立てない。
             IsProdigy = ai.Phenom != PhenomType.None,
             Phenom = ai.Phenom,
             Throws = s.Throws,
@@ -177,7 +178,8 @@ public static class TransferRosterConversion
         var remaining = MathUtil.Clamp((4 - ai.Grade) / 3.0, 1.0 / 3.0, 1.0);
         int CapFor(AbilityKind k, int level)
         {
-            var gapFactor = c.CapGapFactor(k) * remaining;
+            // 逸材の免除を含む係数は新入生と同じ関数（ProspectGenerator.CapGapFactorFor）。乱数の消費数は変わらない。
+            var gapFactor = ProspectGenerator.CapGapFactorFor(dp, k, c) * remaining;
             // 晩成の上乗せ（issue #866）は能力 k が属する分野の成長タイプで判定する（分野外は基本タイプ）。
             var gap = rng.NextGaussian(c.CapGapMean * gapFactor, c.CapGapSd * gapFactor)
                       + (dp.GrowthTypeFor(k) == GrowthType.Late ? c.LateCapBonus * remaining : 0);
@@ -230,9 +232,12 @@ public static class TransferRosterConversion
             dp.LearnedPitches.Add(new LearnedPitch(slot.Type, slot.Power - pit.PitchRank, slot.Sharpness - pit.PitchRank));
         }
 
-        // 精神系の上限も同じ流儀（新入生は現在値＋gap、下限は現在値＋2）。
-        dp.MentalCap = (int)Math.Min(99.0, Math.Max(s.Mental + 2, Math.Round(s.Mental + rng.NextGaussian(c.CapGapMean * remaining, c.CapGapSd * remaining))));
-        dp.LeadCap = (int)Math.Min(99.0, Math.Max(s.Lead + 2, Math.Round(s.Lead + rng.NextGaussian(c.CapGapMean * remaining, c.CapGapSd * remaining))));
+        // 精神系の上限も新入生と同じ流儀（現在値＋gap＋晩成の上乗せ。下限は現在値＋2）。リードは野球脳との相関も入れる
+        // （ProspectGenerator の mentalCap／leadCap と同じ式。乱数は2回のまま＝消費順は不変）。
+        var lateBonus = growth == GrowthType.Late ? c.LateCapBonus * remaining : 0.0;
+        dp.MentalCap = (int)Math.Min(99.0, Math.Max(s.Mental + 2, Math.Round(s.Mental + rng.NextGaussian(c.CapGapMean * remaining, c.CapGapSd * remaining) + lateBonus)));
+        dp.LeadCap = (int)Math.Min(99.0, Math.Max(s.Lead + 2, Math.Round(s.Lead + rng.NextGaussian(c.CapGapMean * remaining, c.CapGapSd * remaining)
+            + lateBonus + (s.Mental - 50) * c.LeadCapMentalCorr * remaining)));
         dp.ConditionValue = s.ConditionValue;
 
         // 対左投手経験（issue #2486）と能力ごとの伸びやすさ（issue #2066）。どちらも専用の Fork から引き、

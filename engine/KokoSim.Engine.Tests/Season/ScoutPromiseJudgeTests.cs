@@ -301,10 +301,33 @@ public sealed class ScoutPromiseJudgeTests
     public void BreaksWhenPinchHitFor_MatchesTheGameJudgement()
     {
         var p = Promised(ScoutPromiseKind.NoPinchHitter);
-        Assert.True(ScoutPromiseJudge.BreaksWhenPinchHitFor(p, TournamentKind.Summer));
-        Assert.False(ScoutPromiseJudge.BreaksWhenPinchHitFor(p, TournamentKind.SenbatsuKoshien));
+        Assert.True(ScoutPromiseJudge.BreaksWhenPinchHitFor(p, TournamentKind.Summer, isStarter: true));
+        Assert.False(ScoutPromiseJudge.BreaksWhenPinchHitFor(p, TournamentKind.SenbatsuKoshien, isStarter: true));
         p.PromiseStatus = ScoutPromiseStatus.Broken;
-        Assert.False(ScoutPromiseJudge.BreaksWhenPinchHitFor(p, TournamentKind.Summer));
+        Assert.False(ScoutPromiseJudge.BreaksWhenPinchHitFor(p, TournamentKind.Summer, isStarter: true));
+    }
+
+    /// <summary>
+    /// 同じ場面（代打を送られる）で、試合中の警告と試合後の判定が一致する（issue #3065）。
+    /// スタメンの子は両方が「破る」、控えから途中出場した子は両方が「破らない」。
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PinchHitWarning_AgreesWithTheAfterGameJudgement(bool starter)
+    {
+        var after = Promised(ScoutPromiseKind.NoPinchHitter);
+        var warn = Promised(ScoutPromiseKind.NoPinchHitter);
+        var sub = new DevelopingPlayer { Id = 50, Name = "代打" };
+        var pinchHit = Sub(sub, 6, BoxEntry.PinchHit, after.Name);
+        var batting = starter
+            ? Batting(Start(after, 6), pinchHit)
+            : Batting(Start(new DevelopingPlayer { Id = 51, Name = "先発" }, 6),
+                Sub(after, 6, BoxEntry.PinchRun, "先発"), pinchHit);
+        var brokeAfterGame = Judge(after, batting, Pitching()).Any(o => !o.Kept);
+        var warns = ScoutPromiseJudge.BreaksWhenPinchHitFor(warn, TournamentKind.Summer, isStarter: starter);
+        Assert.Equal(starter, brokeAfterGame);
+        Assert.Equal(brokeAfterGame, warns);
     }
 
     // ── 補助 ────────────────────────────────────────────────

@@ -1536,7 +1536,7 @@ namespace KokoSim.Unity.Match
                     && _opt.UpcomingBatterSlot >= 0 && _opt.UpcomingBatterSlot < _opt.Lineup.Count)
                 {
                     var batter = _opt.Lineup[_opt.UpcomingBatterSlot];
-                    Check(batter, ScoutPromiseTracker.BreaksWhenPinchHitFor(batter.SourceId));
+                    Check(batter, ScoutPromiseTracker.BreaksWhenPinchHitFor(batter.SourceId, _opt.StartedGame(batter)));
                 }
                 return;
             }

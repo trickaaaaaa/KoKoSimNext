@@ -83,7 +83,8 @@ public static class NationEngine
                 var calYear = startYear + (year - 1);
                 var af = AutumnFlowEngine.Run(
                     nation, prefTable!, regionals!, senbatsu, coeff, calYear,
-                    rng.Fork(0xAB77_0000UL ^ (ulong)year), prefFormats);
+                    rng.Fork(0xAB77_0000UL ^ (ulong)year), prefFormats,
+                    AutumnFlowEngine.RecommendedBy(reps));
                 autumn = new AutumnSummary(af.JinguChampion, af.JinguChampionRegion, af.SenbatsuField);
             }
 

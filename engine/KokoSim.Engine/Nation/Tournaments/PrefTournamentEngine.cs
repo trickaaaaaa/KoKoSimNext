@@ -20,7 +20,7 @@ public static class PrefTournamentEngine
 {
     public static PrefTournamentResult Run(
         PrefFormat format, IReadOnlyList<School> entrants, NationCoefficients coeff, IRandomSource rng,
-        School? recommended = null)
+        IReadOnlyList<School>? recommended = null)
     {
         if (entrants.Count == 0) throw new System.ArgumentException("参加校が空です。");
 
@@ -29,6 +29,17 @@ public static class PrefTournamentEngine
             : null;
 
         var pool = entrants.ToList();
+        // 予選免除: 推薦校は地区予選（最初のステージ群）に出ず、県大会（knockout）から1回だけ登場する。
+        // 県の全校に含まれたまま渡されても、ここで Id で除いておく（除かないと県大会の段で同じ校が2回入る・issue #3065）。
+        var exempt = format.SeedExemption && recommended is { Count: > 0 }
+            ? recommended.GroupBy(r => r.Id).Select(g => g.First()).ToList()
+            : new List<School>();
+        if (exempt.Count > 0)
+        {
+            var ids = new HashSet<int>(exempt.Select(r => r.Id));
+            var rest = pool.Where(sc => !ids.Contains(sc.Id)).ToList();
+            if (rest.Count > 0) pool = rest;
+        }
         KnockoutResult? lastKnock = null;
         IReadOnlyList<Standing>? lastStandings = null;
         var recommendedAdded = false;
@@ -50,10 +61,11 @@ public static class PrefTournamentEngine
                     break;
 
                 case StageType.Knockout:
-                    // 予選免除（設計書05 §1.5 / CHANGELOG 27）: 夏甲子園校を県大会（knockoutステージ）へ推薦。
-                    if (format.SeedExemption && recommended is not null && !recommendedAdded)
+                    // 予選免除（設計書05 §1.5 / CHANGELOG 27）: 夏の代表校（複数可・東京は2校）を県大会（knockoutステージ）へ推薦。
+                    if (!recommendedAdded)
                     {
-                        pool.Add(recommended);
+                        foreach (var r in exempt)
+                            if (pool.All(x => x.Id != r.Id)) pool.Add(r);
                         recommendedAdded = true;
                     }
                     lastKnock = Knockout.Run(pool, coeff, rng, stage.ThirdPlaceMatch);

@@ -1674,6 +1674,24 @@ public sealed class TeamState
     /// <summary>約束の見張り（自校の公式戦だけ。null＝見張らない）。</summary>
     public MatchPromiseGuard? PromiseGuard => _team.PromiseGuard;
 
+    /// <summary>試合開始時の打順9人（交代の前）。</summary>
+    public IReadOnlyList<Player> StartingLineup => _team.BattingOrder;
+
+    /// <summary>試合開始時の打順（スタメン）に居たか。途中出場の選手は false（約束「代打を出さない」はスタメンの子だけ見る・issue #3065）。</summary>
+    public bool StartedGame(Player? p) => StartedGame(_team.BattingOrder, p);
+
+    /// <summary>スタメン一覧に選手が居るか（選手の同一性は <see cref="Player.SourceId"/>。無ければ名前＋背番号）。</summary>
+    public static bool StartedGame(IReadOnlyList<Player> startingLineup, Player? p)
+    {
+        if (p is null) return false;
+        foreach (var s in startingLineup)
+        {
+            if (p.SourceId is { } id && s.SourceId is { } sid) { if (id == sid) return true; }
+            else if (s.Name == p.Name && s.UniformNumber == p.UniformNumber) return true;
+        }
+        return false;
+    }
+
     /// <summary>采配AIに見せる控え＝途中から出すと約束を破る子を除いた控え（見張りが無ければ控えそのもの）。</summary>
     public IReadOnlyList<Player> EligibleReserves
     {

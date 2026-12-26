@@ -71,11 +71,11 @@ namespace KokoSim.Unity.Shell
                    && ScoutPromiseJudge.BreaksOnEntry(p, pitches, GameSession.Current.Kind, NextMatchStamp());
         }
 
-        /// <summary>代打を送ると約束を破る打者か（公式戦のときだけ）。</summary>
-        public static bool BreaksWhenPinchHitFor(int? sourceId)
+        /// <summary>代打を送ると約束を破る打者か（公式戦のときだけ。<paramref name="isStarter"/>＝この試合のスタメンか・途中出場なら破りにならない）。</summary>
+        public static bool BreaksWhenPinchHitFor(int? sourceId, bool isStarter)
         {
             var p = HolderOf(sourceId);
-            return p != null && InOfficialTournament && ScoutPromiseJudge.BreaksWhenPinchHitFor(p, GameSession.Current.Kind);
+            return p != null && InOfficialTournament && ScoutPromiseJudge.BreaksWhenPinchHitFor(p, GameSession.Current.Kind, isStarter);
         }
 
         /// <summary>決着した約束を取り出して空にする（通知フィードへ流す用）。</summary>

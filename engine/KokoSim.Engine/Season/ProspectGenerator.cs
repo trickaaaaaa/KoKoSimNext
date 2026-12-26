@@ -1368,14 +1368,23 @@ public static class ProspectGenerator
     /// <summary>才能上限の天井（今の物差し）。能力は 99+Δ（表示99・issue #1080）、弾道は物差しの外なので 99 のまま。</summary>
     internal static int CapCeiling(AbilityKind k) => k == AbilityKind.LaunchTendency ? 99 : Players.AbilityScale.PhysMax99;
 
+    /// <summary>
+    /// 伸びしろ（才能上限の gap）の mean/sd にかける係数。能力別の圧縮（足）を、逸材（IsProdigy）は免除する。
+    /// 新入生（<see cref="SetWithCap"/>）と転任先の部員の推定（TransferRosterConversion）が同じ式を使う（issue #3065）。
+    /// </summary>
+    internal static double CapGapFactorFor(DevelopingPlayer p, AbilityKind k, RosterCoefficients c)
+    {
+        var gapFactor = c.CapGapFactor(k);
+        return p.IsProdigy ? Math.Max(1.0, gapFactor) : gapFactor;
+    }
+
     private static void SetWithCap(DevelopingPlayer p, AbilityKind k, int level,
         RosterCoefficients c, IRandomSource rng, double extraGap = 0.0)
     {
         // 能力別 cap gap 圧縮（Issue #114）: 素質固定能力（足）は天井も近い＝両方きつく。逸材（IsProdigy）は免除。
         // gap の mean/sd を同率で縮める。NextGaussian は mean/sd に依らず同数の乱数を消費するため、
         // 係数1.0（既定・非逸材の他能力）では従来と1ビットも変わらない（不変条件#2）。
-        var gapFactor = c.CapGapFactor(k);
-        if (p.IsProdigy) gapFactor = Math.Max(1.0, gapFactor);
+        var gapFactor = CapGapFactorFor(p, k, c);
         // 晩成の上乗せ（issue #866）は能力 k が属する分野の成長タイプで判定する（分野外は基本タイプ）。
         var gap = rng.NextGaussian(c.CapGapMean * gapFactor, c.CapGapSd * gapFactor)
                   + (p.GrowthTypeFor(k) == GrowthType.Late ? c.LateCapBonus : 0)

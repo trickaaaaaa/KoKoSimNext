@@ -331,4 +331,29 @@ public sealed class AutumnFlowTests
             .Select(kv => kv.Key + ":" + string.Join(",", kv.Value.FinalPlacement.Select(s => s.Id))));
         Assert.NotEqual(Signature(plain), Signature(r));
     }
+
+    [Fact]
+    public void SeedExemption_SummerRepsEnterPrefTournament_TokyoHasTwo()
+    {
+        // 免除のある県（東京）の夏の代表2校は、秋の県大会に必ず1回ずつ出る（issue #3065）。
+        var nation = SyntheticNation(70, 5);
+        var table = PrefTable();
+        var tokyoId = table.Prefectures.First(p => p.Name == "tokyo").Id;
+        var tokyo = nation.InPrefecture(tokyoId).ToList();
+        foreach (var sc in tokyo) sc.DistrictId = sc.Id % 2;
+        var reps = new[] { tokyo[0], tokyo[1] };
+        var formats = new Dictionary<string, PrefFormat>
+        {
+            ["tokyo"] = KokoSim.Config.PrefFormatLoader.LoadFromFile(DataFile("pref-formats/tokyo.yaml")),
+        };
+        var r = AutumnFlowEngine.Run(
+            nation, table, Regionals(), new SenbatsuBerths(), Coeff, 2025, new Xoshiro256Random(5), formats,
+            AutumnFlowEngine.RecommendedBy(reps));
+        var placement = r.PrefResults[tokyoId].FinalPlacement;
+        Assert.Equal(placement.Count, placement.Select(x => x.Id).Distinct().Count());
+        Assert.Contains(placement, x => x.Id == reps[0].Id);
+        Assert.Contains(placement, x => x.Id == reps[1].Id);
+        // 県大会は 地区予選の通過62＋推薦2（全校70のうち推薦を除く68校から62）
+        Assert.Equal(64, placement.Count);
+    }
 }
