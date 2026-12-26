@@ -55,4 +55,30 @@ public sealed class ForcedFoulTests
         Assert.Equal(expected, pitch.FoulFlight!.FoulView);
         if (expected == FoulViewKind.ChasedFly) Assert.NotEmpty(pitch.FoulFlight.Moves);
     }
+
+    /// <summary>
+    /// 叩きつけ・高く上がる・ライナーのファウル（issue #1074・#1766）。初球が必ずファウルになり、打席は続く。
+    /// 打球の形（<see cref="ForcedFoulBall"/>）に合わせて、打球の向き・仰角で見分ける。
+    /// </summary>
+    [Theory]
+    [InlineData(ForcedOutcome.GroundFoul, 1UL)]
+    [InlineData(ForcedOutcome.GroundFoul, 42UL)]
+    [InlineData(ForcedOutcome.HighFoul, 1UL)]
+    [InlineData(ForcedOutcome.HighFoul, 42UL)]
+    [InlineData(ForcedOutcome.LinerFoul, 1UL)]
+    [InlineData(ForcedOutcome.LinerFoul, 42UL)]
+    public void ForcedFoul_GroundHighAndLiner_FirstPitchIsAFoul(ForcedOutcome force, ulong seed)
+    {
+        var prog = new MatchProgression(Team("A"), Team("H"), new GameContext { CaptureTimelines = true, CapturePitches = true }, seed,
+            new ScenarioStart { Inning = 1, IsTop = true, Outs = 0 });
+        prog.ForceNext(force);
+        Assert.Equal(AdvancePitchResult.Pitch, prog.AdvancePitch());   // 1球目の手前の采配窓
+        Assert.Equal(AdvancePitchResult.Pitch, prog.AdvancePitch());   // ファウル＝打席は続く
+
+        var pitch = prog.LastPitch!.Pitch;
+        Assert.Equal(PitchKind.Foul, pitch.Kind);
+        Assert.Equal(1, pitch.StrikesAfter);
+        // 守備ビューへ移る2種（追うファウルフライ・大ファウル）ではない＝対決ビューのまま
+        Assert.True(pitch.FoulFlight is null || pitch.FoulFlight.FoulView == FoulViewKind.None);
+    }
 }

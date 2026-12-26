@@ -70,6 +70,9 @@ public sealed class DebugTraceTests
     private static Team Ai(string name) =>
         Team(name) with { Tactics = new AiTacticsBrain(new AiProfile(TacticalSense: 85, TierRank: 6, SchoolStyle.Standard)) };
 
+    /// <summary>決定論カードの全部（カードを足せば自動で対象に入る・issue #3070）。</summary>
+    public static IEnumerable<object[]> AllCards() => DeterminismCards.CardNames.Select(n => new object[] { n });
+
     // ===== 中核テスト: 観測は結果を変えない =====
 
     /// <summary>
@@ -80,10 +83,7 @@ public sealed class DebugTraceTests
     /// 1シードでも不一致なら本設計は no-go（設計書17 §9 F1 DoD）。
     /// </summary>
     [Theory]
-    [InlineData("avg")]
-    [InlineData("tactics")]
-    [InlineData("modern")]
-    [InlineData("pitch-tactics")]
+    [MemberData(nameof(AllCards))]
     public void CaptureTrace_DoesNotChangeGameResultDigest(string card)
     {
         var baseline = DeterminismBaseline.Load();
@@ -91,7 +91,7 @@ public sealed class DebugTraceTests
         {
             Assert.True(baseline.TryGetValue($"{card} {seed}", out var off),
                 $"ベースライン欠落: {card} {seed}");
-            var on = GameResultDigest.Sha256Of(RunTraced(card, seed, new RecordingTraceSink()));
+            var on = GameResultDigest.Sha256Of(DeterminismCards.Run(card, seed, c => c with { CaptureTrace = true, TraceSink = new RecordingTraceSink() }));
             Assert.Equal(off, on);
         }
     }
@@ -374,28 +374,5 @@ public sealed class DebugTraceTests
         var json = TraceJson.Pitch(t);
         Assert.Contains("\"in\":{\"zeta\":3.25,\"alpha\":2}", json);
         Assert.Contains("\"mid\":{\"whiff_p\":0.1235,\"bad\":null}", json);
-    }
-
-    private static GameResult RunTraced(string card, ulong seed, IDebugTraceSink sink)
-    {
-        var rng = new Xoshiro256Random(seed);
-        GameContext Ctx(GameContext baseCtx) => baseCtx with { CaptureTrace = true, TraceSink = sink };
-        switch (card)
-        {
-            case "avg":
-                return GameEngine.Play(Team("A"), Team("H"), Ctx(new GameContext()), rng);
-            case "tactics":
-                return GameEngine.Play(
-                    Team("A") with { Tactics = new StandardTacticsBrain() },
-                    Team("H") with { Tactics = new StandardTacticsBrain() },
-                    Ctx(new GameContext()), rng);
-            case "modern":
-                return GameEngine.Play(Team("A"), Team("H"),
-                    Ctx(new GameContext { TieBreakEnabled = true, TieBreakStartInning = 10, MercyRuleEnabled = true }), rng);
-            case "pitch-tactics":
-                return GameEngine.Play(Ai("A"), Ai("H"), Ctx(new GameContext()), rng);
-            default:
-                throw new System.ArgumentOutOfRangeException(nameof(card), card, "unknown card");
-        }
     }
 }
