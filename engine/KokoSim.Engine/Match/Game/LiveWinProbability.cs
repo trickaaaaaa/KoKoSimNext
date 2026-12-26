@@ -47,7 +47,7 @@ public static class LiveWinProbability
         if (lastPlay is null)
             return HomeWinProbability(awayRuns, homeRuns, 1, true, 0, false, false, false, regulationInnings, homePrior, tieBreakStartInning);
         var outs = lastPlay.OutsBefore + lastPlay.OutsThisPa;
-        if (outs >= 3)
+        if (outs >= 3 || lastPlay.RunnerOutEndedHalf)
         {
             var nextIsTop = !lastPlay.IsTop;
             var inning = lastPlay.IsTop ? lastPlay.Inning : lastPlay.Inning + 1;

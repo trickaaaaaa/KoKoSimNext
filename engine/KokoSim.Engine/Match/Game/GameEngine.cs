@@ -2911,13 +2911,15 @@ public static class GameEngine
                 timeline = timeline with { Result = Match.Timeline.TimelineBuilder.DescribeOutfieldForceOut(forcePlay) };
             FinishPlateAppearance(offense, defense, currentPitcher, batter,
                 paResult, runs, outsThisPa, res.Pitches, inning, isTop, log, ctx, timeline,
-                outsBefore, preFirst, preSecond, preThird, postFirst, postSecond, postThird,
+                // 一塁が空いた三盗死が3アウト目になった四球（issue #3064）だけ、ここで outs が3になっている。
+                // 記録のアウト数は「決着した球の直前」＝2で残し、回が終わったことは別の印で伝える（issue #3290）。
+                Math.Min(outsBefore, 2), preFirst, preSecond, preThird, postFirst, postSecond, postThird,
                 batterOrder, res.PitchLog, errorFielder, errorRole, isSacFly, unearnedRunsThisPa,
                 pitcherRuns: ownRunsThisPa,
                 play: res.Play, rbi: rbiRuns,
                 intentionalWalk: defTactics.IntentionalWalk || force == Debugging.ForcedOutcome.IntentionalWalk,
                 changes: paChanges, throwErrors: throwErrors, midPaCommitted: p.PaPitchesCommitted,
-                strikeoutOwner: strikeoutOwner);
+                strikeoutOwner: strikeoutOwner, runnerOutEndedHalf: outsBefore >= 3);
             // 敬遠（design-14 P1-3・設計書15 Phase D-2a）: 統一ステッパ経由でも、四球の内訳として別記録する。
             if (defTactics.IntentionalWalk) offense.IntentionalWalkCount++;
 
@@ -3663,7 +3665,8 @@ public static class GameEngine
         IReadOnlyList<MidPlateAppearanceChange>? changes = null,
         IReadOnlyList<Match.Field.FieldPosition>? throwErrors = null,
         Match.Fielding.FieldingErrorKind? errorKind = null,
-        Player? strikeoutOwner = null)
+        Player? strikeoutOwner = null,
+        bool runnerOutEndedHalf = false)
     {
         // 走塁中の悪送球の失策（issue #2327）: 送球者の守備位置ごとに1つ。
         var throwErrorLines = new List<ThrowErrorRecord>();
@@ -3734,6 +3737,7 @@ public static class GameEngine
             PitcherStyle = pitcher.Pitching.Style,
             // 走塁中の悪送球の失策（issue #2327）。
             ThrowErrors = throwErrorLines,
+            RunnerOutEndedHalf = runnerOutEndedHalf,
             // 分析用の写し（設計書24 §9・issue #1908）。
             LandingX = play?.LandingX,
             LandingZ = play?.LandingZ,

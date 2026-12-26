@@ -17,7 +17,8 @@ namespace KokoSim.Engine.Match.Game;
 /// <param name="RunsScored">このプレーで入った得点。</param>
 /// <param name="Timeline">プレーのタイムライン（CHANGELOG 32。GameContext.CaptureTimelines オン時のみ非null）。</param>
 /// <param name="Pitches">この打席の投球数（中継風カウントの表示に使う。集計はPitchingLine側）。</param>
-/// <param name="OutsBefore">決着した球の直前のアウト数（0-2。BSO表示用）。打席途中の盗塁や盗塁死を含む。</param>
+/// <param name="OutsBefore">決着した球の直前のアウト数（0-2。BSO表示用）。打席途中の盗塁や盗塁死を含む。
+/// 決着した球の盗塁死が3アウト目になった四球だけは、その盗塁死を含めず2（<see cref="RunnerOutEndedHalf"/> が真・issue #3290）。</param>
 /// <param name="BaseFirstBefore">決着した球の直前に一塁占有か（塁ダイヤ表示用。打席途中の盗塁・盗塁死を含む）。</param>
 /// <param name="BaseSecondBefore">決着した球の直前に二塁占有か。</param>
 /// <param name="BaseThirdBefore">決着した球の直前に三塁占有か。</param>
@@ -114,6 +115,12 @@ public sealed record PlayLogEntry(
     /// <see cref="OutsBefore"/>・塁の Before と同じ時点＝決着球と同時の暴投・重盗で先に入った点は含む。</summary>
     public int OffenseRunsBefore { get; init; }
     public int DefenseRunsBefore { get; init; }
+
+    /// <summary>
+    /// 四球で決着した球の盗塁死（一塁が空いた三盗死・issue #3064）が3アウト目になり、この打席の記録を最後に半回が終わったか。
+    /// 走者のアウトは打席のアウト（<see cref="OutsThisPa"/>）に数えないので、「打席の後は3アウト」をこの印で伝える（issue #3290）。
+    /// </summary>
+    public bool RunnerOutEndedHalf { get; init; }
 
     /// <summary>この打席の打点。合計は <see cref="BattingLine.Rbi"/> と一致する。</summary>
     public int Rbi { get; init; }
