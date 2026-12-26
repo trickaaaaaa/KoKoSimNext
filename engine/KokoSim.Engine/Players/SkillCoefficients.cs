@@ -126,7 +126,7 @@ public sealed record SkillCoefficients
     public double PlaySkillProb { get; init; } = 0.10;
     /// <summary>付与されたスキルが隠しになる割合（気づきで開示される眠った素質）。</summary>
     public double HiddenShare { get; init; } = 0.22;
-    /// <summary>目玉スキル（怪物・投法の妙）の極稀な出現確率。</summary>
+    /// <summary>目玉スキル（怪物）の出現確率。</summary>
     public double MarqueeSkillProb { get; init; } = 0.008;
     /// <summary>統率傾向がこの値以上だと精神的支柱を持ちやすくなる閾値と加算確率。</summary>
     public int PillarLeadershipThreshold { get; init; } = 68;

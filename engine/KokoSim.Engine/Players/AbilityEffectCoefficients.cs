@@ -80,7 +80,7 @@ public sealed record AbilityEffectCoefficients
     /// </summary>
     public double Delta { get; init; } = AbilityScale.Delta;
 
-    /// <summary>恒等（従来と1ビット一致）。テストと非物理経路の既定。</summary>
+    /// <summary>効きの倍率だけ恒等（物差しを下げる前と同じ物理になる）。表示Lv→物理Lv の +Δ は掛かる。テストと非物理経路の既定。</summary>
     public static readonly AbilityEffectCoefficients Identity = new()
     {
         BattingScale = 1.0, FieldingScale = 1.0, ArmScale = 1.0, RunningScale = 1.0, PitchingScale = 1.0,
@@ -111,7 +111,7 @@ public sealed record AbilityEffectCoefficients
     public int DeltaInt => (int)Math.Round(Delta);
 
     /// <summary>
-    /// 球速の反応[km/h]: 最速 v を Lv50 の最速（<see cref="PitcherAttributes.VelocityKmhFromLevel"/>(pivot)＝132km/h）を軸に
+    /// 球速の反応[km/h]: 最速 v を Lv50 の最速（<see cref="PitcherAttributes.VelocityKmhFromPhysicalLevel"/>(pivot)＝132km/h）を軸に
     /// <c>pivotKmh + scale×(v − pivotKmh)</c>。scale 1.0 で恒等。<see cref="Pitcher"/> がこれと実最速の差を
     /// <see cref="PitcherAttributes.ReactionVelocityOffsetKmh"/> に焼き、PitchSelection が毎球の実球速に足す＝
     /// 「その投手のストレートの速さの差」だけを寝かせ、消耗・調子・ギア・ドロップ・変化球の緩急はそのまま残す。
@@ -126,7 +126,7 @@ public sealed record AbilityEffectCoefficients
 
     /// <summary>
     /// 投手能力の入口: 制球・キレ（PitchRank／各球種の Power・Sharpness）を寝かせ、球速の反応オフセットを焼いた写しを返す。
-    /// 最速km/h・目安球数・投法・球質タイプは据え置き（画面に出る単位・型）。scale 1.0 なら同一インスタンス。
+    /// 最速km/h・目安球数・投法・球質タイプは据え置き（画面に出る単位・型）。scale 1.0 かつ Delta 0 なら同一インスタンス。
     /// </summary>
     public PitcherAttributes Pitcher(PitcherAttributes p)
     {

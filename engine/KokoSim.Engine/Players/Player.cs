@@ -78,7 +78,7 @@ public sealed record Player
     public Player AtPosition(FieldPosition pos) => this with { Position = pos, Fielding = FieldingAt(pos) };
     public int Catching { get; init; } = AbilityScale.AverageDisplay;
 
-    /// <summary>捕手リード（配球の質, 設計書01 §2①）。高いほど良い配球。捕手のみ意味を持つ。50=平均で恒等。</summary>
+    /// <summary>捕手リード（配球の質, 設計書01 §2①）。高いほど良い配球。捕手のみ意味を持つ。表示43（物理50）=平均で恒等。</summary>
     public int Lead { get; init; } = AbilityScale.AverageDisplay;
 
     /// <summary>
@@ -94,7 +94,7 @@ public sealed record Player
     public int Steal { get; init; } = AbilityScale.AverageDisplay;
     public int Baserunning { get; init; } = AbilityScale.AverageDisplay;
 
-    /// <summary>精神力（設計書02 §3）。プレッシャー指数との積で場面補正になる。50=補正なし。</summary>
+    /// <summary>精神力（設計書02 §3）。プレッシャー指数との積で場面補正になる。表示43（物理50）=補正なし。</summary>
     public int Mental { get; init; } = AbilityScale.AverageDisplay;
 
     /// <summary>統率傾向（性格の一部, CHANGELOG 22b）。主将の統率力 = 統率傾向×精神力（設計書09 §8）。</summary>
@@ -212,7 +212,7 @@ public sealed record Player
     public Player WithHidden(HiddenTraits hidden)
         => this with { Hidden = hidden, Pitching = Pitching with { Hidden = hidden } };
 
-    /// <summary>表示能力そのまま（効き＝恒等）。物理解決へ渡す値は <see cref="ToBatter(AbilityEffectCoefficients)"/> を使う。</summary>
+    /// <summary>効きの倍率は1.0。表示Lv→物理Lv の +Δ（7）は掛かる。物理解決へ渡す値は <see cref="ToBatter(AbilityEffectCoefficients)"/> を使う。</summary>
     public BatterAttributes ToBatter() => ToBatter(AbilityEffectCoefficients.Identity);
 
     /// <summary>
@@ -231,7 +231,7 @@ public sealed record Player
         Hidden = Hidden,
     };
 
-    /// <summary>表示能力そのまま（効き＝恒等）。物理解決へ渡す値は <see cref="ToFielder(AbilityEffectCoefficients)"/> を使う。</summary>
+    /// <summary>効きの倍率は1.0。表示Lv→物理Lv の +Δ（7）は掛かる。物理解決へ渡す値は <see cref="ToFielder(AbilityEffectCoefficients)"/> を使う。</summary>
     public FielderAttributes ToFielder() => ToFielder(AbilityEffectCoefficients.Identity);
 
     /// <summary>
