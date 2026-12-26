@@ -277,7 +277,7 @@ public static class DevelopmentModel
     {
         // 伸びしろ係数（分野別成長効率倍率, 設計書02 §5.1）× 能力別 trainability（伸ばしやすさ, Issue #114）。
         // trainability は能力の素質の形（内在特性）。逸材（IsProdigy）は素質固定の減衰（<1.0）を免除する
-        // （＝規格外の俊足が稀に伸びる）。既定（全1.0）では従来と1ビットも変わらない（不変条件#2）。
+        // （＝規格外の俊足が稀に伸びる）。既定は YAML の校正値（issue #402）。
         var trainability = c.Trainability.For(ability);
         if (p.IsProdigy) trainability = Math.Max(1.0, trainability);
         // 投手センス（issue #1472）: 投手系の能力だけ、打撃の才能とは独立に投手センスで伸びやすさが変わる。

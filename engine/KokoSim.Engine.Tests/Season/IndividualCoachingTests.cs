@@ -53,7 +53,7 @@ public sealed class IndividualCoachingTests
         Assert.Equal(20, rookie.Pitching);
 
         // issue #2086 の2つは個別指導と関係なく両方に同じだけ足され、伸びが進んで必要expの増え方で差が縮むので止めて比べる:
-        // 1メニューだけの週の打ち込みボーナス（A・×1.2）と、上限0のままの副効果（球威・スタミナ）の exp が球速へ回る分（③）。
+        // 1メニューだけの週の打ち込みボーナス（A・TrainingCoefficients.FocusBonusMultiplier）と、上限0のままの副効果（球威・スタミナ）の exp が球速へ回る分（③）。
         var c = new TrainingCoefficients { FocusBonusMultiplier = 1.0, CapOverflowRate = 0.0 };
         var withSlot = GainByTrainWeek(AbilityKind.Velocity, TrainingMenu.VelocityTraining, nominated: true, coaching: rookie, coefficients: c, weeks: 15);
         var withoutSlot = GainByTrainWeek(AbilityKind.Velocity, TrainingMenu.VelocityTraining, nominated: false, coaching: rookie, coefficients: c, weeks: 15);

@@ -34,8 +34,10 @@ public sealed record RosterCoefficients
     /// </summary>
     public double PitcherAptitudeBias { get; init; } = 8.0;
     /// <summary>
-    /// 投手適性→投手能力の連続化スパン（Issue #174）。(投手適性＋bias − 最良守備適性) をこの幅で
-    /// ロジスティック squash して投手寄せ重み w∈[0,1] を作る。小さいほど二極化（≒従来のON/OFF）、
+    /// 投手適性→投手能力の連続化スパン（Issue #174）。ロジスティック squash の幅。
+    /// 投手寄せ重み w∈[0,1] は素の適性差（投手適性 − 最良守備適性・バイアス無し）、投手らしさ wRole は
+    /// バイアス込みの適性差（投手適性＋bias − 最良守備適性）を、どちらも同じこの幅で squash して作る
+    /// （w にバイアスを入れると全野手の打撃が下がり帯が動く）。小さいほど二極化（≒従来のON/OFF）、
     /// 大きいほどなだらか。投手能力の中心（制球/キレ/投手センス）は offCenter↔total を w で補間する。
     /// </summary>
     public double PitcherAptitudeWeightSpan { get; init; } = 6.0;

@@ -22,7 +22,8 @@ public sealed record PitcherTalentNotice(DevelopingPlayer Player, PitcherTalentS
 /// 投手の素質の見出し（issue #1523・オーナー判断 2026-11-24）。週次に、対象の選手を見立て→外部コーチの2段で進める。
 /// 対象＝<b>隠しの投手センス</b>と<b>いま見えている投手能力（球速・制球・キレの平均）</b>の差が大きい選手。
 /// 投手として使っている選手でも、伸び悩んでいれば対象になる（役判定の <c>LeansPitcher</c> は使わない）。
-/// 変える状態は <see cref="DevelopingPlayer.PitcherTalent"/> だけ。能力・才能上限は動かさない。
+/// 変える状態は <see cref="DevelopingPlayer.PitcherTalent"/> と、見出されたとき（<see cref="Discover"/>）の投手系能力の才能上限
+/// （<see cref="InsightCoefficients.PitcherTalentCapBonus"/> だけ上がる）。能力の値そのものは動かさない。
 /// </summary>
 public static class PitcherTalentModel
 {

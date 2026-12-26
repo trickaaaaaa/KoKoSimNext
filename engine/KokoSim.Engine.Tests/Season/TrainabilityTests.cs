@@ -13,7 +13,7 @@ namespace KokoSim.Engine.Tests.Season;
 
 /// <summary>
 /// 能力別 trainability（伸ばしやすさ）係数と才能上限gap圧縮・逸材例外（Issue #114）の検証。
-/// ・trainability が exp に乗る（&gt;1で速く／&lt;1で遅く）。既定1.0で従来と完全一致（不変条件#2）。
+/// ・trainability が exp に乗る（&gt;1で速く／&lt;1で遅く）。既定は YAML の校正値（issue #402）。
 /// ・足(Speed) の cap gap 圧縮＝天井も近い。逸材（IsProdigy）は cap 圧縮・trainability 減衰を免除。
 /// </summary>
 public sealed class TrainabilityTests
@@ -155,7 +155,7 @@ public sealed class TrainabilityTests
         Assert.True(SpeedGap(prod) > SpeedGap(tight), "逸材が圧縮を免除されていない（天井が近いまま）");
     }
 
-    // --- 決定論: 既定係数（ProdigyProb=0・factor=1.0）で逸材は出ず従来と一致 ---
+    // --- 決定論: 逸材の確率0なら逸材は出ない ---
 
     [Fact]
     public void ExplicitZeroProdigyProb_ProducesNoProdigies()

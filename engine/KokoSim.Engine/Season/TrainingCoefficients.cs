@@ -187,7 +187,7 @@ public sealed record TrainingCoefficients
 
     /// <summary>
     /// 能力別 trainability（伸ばしやすさ）係数（Issue #114）。exp加算時に乗算する内在特性。
-    /// 既定（全1.0）で従来と完全一致。
+    /// 既定は data/coefficients.yaml training.trainability の校正値（issue #402）。
     /// </summary>
     public TrainabilityCoefficients Trainability { get; init; } = new();
 

@@ -13,7 +13,7 @@ public enum TrainingField
 {
     /// <summary>打撃（ミート打撃・長打打撃・選球練習・筋力トレ）。</summary>
     Batting,
-    /// <summary>守備（守備練習・遠投送球・ポジション別守備）。</summary>
+    /// <summary>守備（内野・外野・捕手の守備練習・遠投送球。位置別のメニューは #1636 で廃止）。</summary>
     Defense,
     /// <summary>走塁（走塁練習・ランニング・バント練習）。</summary>
     BaseRunning,
