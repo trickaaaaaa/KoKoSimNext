@@ -37,6 +37,8 @@ namespace KokoSim.Unity.Shell
         // 「別スロットの同じ年」の結果も弾ける（母種が違えば全国の学校そのものが別物になる）。
         private static ulong _resultsSeed;
         private static bool _resultsSeedSet;
+        // 除いた県（自県）。同じシードでも本拠県が違えば積まれた「他県」の中身が違う（転任した枝のセーブ等・issue #3011）。
+        private static int _resultsExcludePrefecture;
         // 消化中に GC を挟むか。ゲームプレイ中の背景消化ではフレームを守るために挟むが、
         // ロード復帰の追いつき実行（47県で実測80ms）では 1 回の Gen2 GC の方が高くつくので挟まない。
         private static volatile bool _collectGarbage = true;
@@ -80,11 +82,11 @@ namespace KokoSim.Unity.Shell
         /// <b>シードで判定する</b>のが要点＝結果はセーブに載らず static に残り続けるので、件数だけを見ると
         /// 去年の結果や別スロットの結果を今年の地区大会へそのまま流し込んでしまう。
         /// </summary>
-        public static bool HasResultsFor(ulong seed)
+        public static bool HasResultsFor(ulong seed, int excludePrefectureId)
         {
             lock (ResultsGate)
             {
-                if (!_resultsSeedSet || _resultsSeed != seed) return false;
+                if (!_resultsSeedSet || _resultsSeed != seed || _resultsExcludePrefecture != excludePrefectureId) return false;
                 return Running || Results.Count > 0;
             }
         }
@@ -120,6 +122,7 @@ namespace KokoSim.Unity.Shell
             {
                 Results.Clear();
                 _resultsSeed = seed;
+                _resultsExcludePrefecture = excludePrefectureId;
                 _resultsSeedSet = true;
             }
 

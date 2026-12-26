@@ -58,6 +58,9 @@ namespace KokoSim.Unity.Shell
         // AutumnBackgroundSim と同じ理由＝母種が違えば「同じ年」でも全国の学校そのものが別物になる。
         private static ulong _resultsSeed;
         private static bool _resultsSeedSet;
+        // 除いた県・区画（自校の本拠）。同じシードでも本拠が違えば積まれた「他県」の中身が違う（issue #3011）。
+        private static int _resultsExcludePrefecture;
+        private static int? _resultsExcludeSplit;
         // 校別勝数を年間台帳（AI校進化の材料）へ積むか。**ロード復帰の積み直しでは false**＝
         // 勝数はセーブ（nationYearWins）から復元済みで、積むと二重計上になる。
         private static volatile bool _foldLedger = true;
@@ -114,11 +117,12 @@ namespace KokoSim.Unity.Shell
         /// この大会（<paramref name="seed"/>）の他県ぶんが手元にある（消化済み or 消化中）か。
         /// <see cref="Start"/> を二重に呼ばないための判定（<c>AutumnBackgroundSim.HasResultsFor</c> と同型）。
         /// </summary>
-        public static bool HasResultsFor(ulong seed)
+        public static bool HasResultsFor(ulong seed, int excludePrefectureId, int? excludeSplit)
         {
             lock (ResultsGate)
             {
-                if (!_resultsSeedSet || _resultsSeed != seed) return false;
+                if (!_resultsSeedSet || _resultsSeed != seed
+                    || _resultsExcludePrefecture != excludePrefectureId || _resultsExcludeSplit != excludeSplit) return false;
                 return Running || Results.Count > 0;
             }
         }
@@ -165,6 +169,8 @@ namespace KokoSim.Unity.Shell
             {
                 Results.Clear();
                 _resultsSeed = seed;
+                _resultsExcludePrefecture = excludePrefectureId;
+                _resultsExcludeSplit = excludeSplit;
                 _resultsSeedSet = true;
             }
 

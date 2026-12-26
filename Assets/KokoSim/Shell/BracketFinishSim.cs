@@ -63,16 +63,40 @@ namespace KokoSim.Unity.Shell
             var knockout = runner as TournamentRunner;
             var computedBefore = knockout?.BackgroundCardsComputed ?? 0;
             var matchesBefore = runner.BuildBracketView().Matches.Count;
-            _task = BackgroundWork.RunSteps(() => Step(runner)).ContinueWith(_ =>
-                MainThreadDispatcher.Enqueue(() =>
+            _task = StartCore(
+                () => Step(runner),
+                () => runner.BracketResolutionPending,
+                runner.DrainBracketResolution,
+                () =>
                 {
                     WrapUpTimings.Count("2' 負けた後に記録した残りの試合", runner.BuildBracketView().Matches.Count - matchesBefore);
                     if (knockout != null)
                         WrapUpTimings.Count("2' そのうち負けた後に新たに解いた試合", knockout.BackgroundCardsComputed - computedBefore);
+                    onComplete?.Invoke();
+                });
+        }
+
+        /// <summary>
+        /// 背景消化の本体（テストから進行体なしで回せるよう、進行体への依存を関数で受ける）。
+        /// 先行 Task の例外は継続の中でログに出す（issue #1226・#3011）。まだ決着していなければ
+        /// メインスレッドで残りを解き直してから <paramref name="onComplete"/> を呼ぶ＝決勝の無いまま畳まない
+        /// （解き直しても結果は同じ＝決定論）。
+        /// </summary>
+        internal static Task StartCore(Func<bool> step, Func<bool> pending, Action drain, Action onComplete)
+        {
+            return BackgroundWork.RunSteps(step).ContinueWith(t =>
+            {
+                if (t.IsFaulted && t.Exception != null)
+                    UnityEngine.Debug.LogException(t.Exception.GetBaseException());   // 継続側の Task だけを持つと例外が EnsureCompleted に届かない（issue #3011）
+                MainThreadDispatcher.Enqueue(() =>
+                {
+                    try { if (pending()) drain(); }
+                    catch (Exception e) { UnityEngine.Debug.LogException(e); }
                     _task = null;
                     _total = 0;
                     onComplete?.Invoke();
-                }), TaskContinuationOptions.ExecuteSynchronously);
+                });
+            }, TaskContinuationOptions.ExecuteSynchronously);
         }
 
         /// <summary>1歩＝1ラウンド。まだラウンドが残っていれば true を返す（ブラウザ版はコマごとに少しずつ回す。#1588）。</summary>

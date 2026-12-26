@@ -245,6 +245,7 @@ namespace KokoSim.Unity.Shell
         private static IReadOnlyList<string> Enqueue(IReadOnlyList<KokoSim.Engine.Season.Events.FiredEvent> fired, KokoSim.Engine.Core.IRandomSource rng)
         {
             var feed = new List<string>(fired.Count);
+            PresentedEvent seminar = null;
             foreach (var f in fired)
             {
                 if (f.Event.HasChoices)
@@ -256,6 +257,7 @@ namespace KokoSim.Unity.Shell
                     _pending.Add(c);
                     _queuedThisWeek++;
                     feed.Add(c.FeedText);
+                    if (f.Event.Id == SeminarEventId) seminar = c;
                     continue;
                 }
                 // 創部した年の春季大会の見送り。辞退は新規ゲームの初期化で決めてあるが、それより前のセーブを
@@ -273,6 +275,14 @@ namespace KokoSim.Unity.Shell
                 _pending.Add(e);
                 _queuedThisWeek++;
                 feed.Add(e.FeedText);
+            }
+            // 同じ週のほかのイベントの出費（練習道具が壊れた等）で払えなくなった講習会の誘いは出さない（issue #3011・#1483）。
+            // 誘いを出すかは発火の時点の部費で決まり、出費はその後に引かれる＝ここで改めて確かめる。
+            if (seminar != null && !ManagerService.CanAttendSeminar)
+            {
+                _pending.Remove(seminar);
+                _queuedThisWeek--;
+                feed.Remove(seminar.FeedText);
             }
             return feed;
         }
@@ -424,8 +434,12 @@ namespace KokoSim.Unity.Shell
                 var before = m.Funds;
                 m.Funds = System.Math.Max(0.0, m.Funds + effect.Funds);
                 var d = m.Funds - before;
-                parts.Add("部費 " + Signed(d) + " 万");
-                if (d < 0) bad = true;
+                // 表示で0に丸まる動き（動かなかった・0.5万未満）は結果行に並べない（名声と同じ・issue #3011）。
+                if (System.Math.Abs(d) >= 0.5)
+                {
+                    parts.Add("部費 " + Signed(d) + " 万");
+                    if (d < 0) bad = true;
+                }
             }
             if (effect.HasTrainingBoost)
             {
@@ -626,6 +640,7 @@ namespace KokoSim.Unity.Shell
                     parts.Add(ManagerGrowthText.AreaLabel(area) + "指導 " + Signed(ManagerGrowthText.CoachingOf(m, area) - before));
                     parts.Add("部費 " + Signed(m.Funds - funds) + " 万");
                 }
+                else outcome = null;   // 払えず参加できなかったなら、参加した前提の会話は足さない（issue #3011）
             }
             // 結果ごとの効果（信頼度・練習効率など）。文は実際に動いた量で書く。
             var applied = outcome != null
@@ -731,6 +746,7 @@ namespace KokoSim.Unity.Shell
         {
             _scheduler = null;                    // イベント表を読み直してから状態を据える
             _pending.Clear();
+            _queuedThisWeek = 0;                  // 直前の進行で積んだ件数を持ち越さない（issue #3011）
             if (s.Events != null) s.Events.RestoreInto(Scheduler);
         }
 
