@@ -65,6 +65,8 @@ namespace KokoSim.UnityEditorTools
         /// 観客の丸め方（<see cref="DuelCrowdBaker.CrowdStyle"/>）を指定して焼く（issue #1844・比較用。MCP execute_code から呼ぶ）。
         /// <paramref name="models"/> はカンマ区切りのモデル名（null か空＝全部）。焼いたあと既定の丸め方へ戻す。
         /// 戻り値は モデルごとの「観客人数・観客の三角形・球場全体の三角形」の表（タブ区切り）。
+        /// ⚠ 焼いた資産は比較用のまま残る（static の値を戻すだけ）。<see cref="StaleModels"/> は「古い」と返すので、
+        /// 比べ終わったら最後に「球場メッシュを焼く」を回して既定の焼き方へ戻すこと。
         /// </summary>
         public static string BakeCrowdStyle(string style, string models = null)
         {
@@ -94,7 +96,13 @@ namespace KokoSim.UnityEditorTools
         /// 焼き元（OBJ・MTL・座席の TSV）の中身と焼き方の版から作る印。焼いたメッシュは Git 管理外なので、main を取り込んだだけでは
         /// 新しくならない。日時では比べない＝checkout しただけで OBJ のほうが新しくなる。
         /// </summary>
-        internal static string SourceKey(string objPath)
+        internal static string SourceKey(string objPath) => SourceKey(objPath, DuelCrowdBaker.Style, DuelCrowdBaker.BakeSprites);
+
+        /// <summary>
+        /// 既定（<see cref="DuelCrowdBaker.DefaultStyle"/>・板人形あり）と違う焼き方には印の末尾に焼き方を足す＝
+        /// 比較用に焼いた球場は「古い」になる（issue #3006）。既定で焼いた印は従来と同じ。
+        /// </summary>
+        internal static string SourceKey(string objPath, DuelCrowdBaker.CrowdStyle style, bool bakeSprites)
         {
             var stem = Path.ChangeExtension(objPath, null);
             using var sha = SHA256.Create();
@@ -105,7 +113,10 @@ namespace KokoSim.UnityEditorTools
                 var hash = sha.ComputeHash(File.ReadAllBytes(f));
                 all.Write(hash, 0, hash.Length);
             }
-            return BakeVersion + ":" + System.BitConverter.ToString(sha.ComputeHash(all.ToArray())).Replace("-", "").Substring(0, 16);
+            var key = BakeVersion + ":" + System.BitConverter.ToString(sha.ComputeHash(all.ToArray())).Replace("-", "").Substring(0, 16);
+            if (style != DuelCrowdBaker.DefaultStyle) key += ":style=" + style;
+            if (!bakeSprites) key += ":nosprites";
+            return key;
         }
 
         /// <summary>
@@ -122,7 +133,7 @@ namespace KokoSim.UnityEditorTools
             {
                 var model = Path.GetFileNameWithoutExtension(src);
                 var asset = AssetDatabase.LoadAssetAtPath<DuelStadiumMesh>(assetPathFor(model));
-                if (asset == null || asset.SourceKey != SourceKey(src)) stale.Add(model);
+                if (asset == null || asset.SourceKey != SourceKey(src, DuelCrowdBaker.DefaultStyle, DuelCrowdBaker.DefaultBakeSprites)) stale.Add(model);
             }
             return stale;
         }

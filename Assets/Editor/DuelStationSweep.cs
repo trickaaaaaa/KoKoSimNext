@@ -37,7 +37,7 @@ namespace KokoSim.UnityEditorTools
         {
             Directory.CreateDirectory(Dir);
             var log = new StringBuilder();
-            log.AppendLine("heightM\tplay\tmaxZoom\tmarginM\tt\tballX\tballZ\tballH\tframeH_m\taimY\taimPx\tballPx\tballU\tballV");
+            log.AppendLine("heightM\t" + DuelStageRig.FieldFrameDiagHeader);
 
             var savedIn = DuelTuning.FieldStationInfield;
             var savedOut = DuelTuning.FieldStationOutfield;

@@ -52,7 +52,7 @@ namespace KokoSim.UnityEditorTools
         {
             Directory.CreateDirectory(Dir);
             var log = new StringBuilder();
-            log.AppendLine("shot\tplay\tmaxZoom\tmarginM\tt\tballX\tballZ\tballH\tframeH_m\taimY\taimPx\tballPx\tballU\tballV");
+            log.AppendLine("shot\t" + DuelStageRig.FieldFrameDiagHeader);
 
             var savedIn = DuelTuning.FieldStationInfield;
             var savedOut = DuelTuning.FieldStationOutfield;

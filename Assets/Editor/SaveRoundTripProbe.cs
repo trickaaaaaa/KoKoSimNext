@@ -94,40 +94,9 @@ namespace KokoSim.Unity.EditorProbes
 
         public static string PhaseA()
         {
-            SaveGameIO.ResetForNewGame();
-            GameSeed.Reset(20260809UL);
-
-            // 進行を作る。夏の大会週へ入ると Tournament モードになり保存できなくなるので、その手前まで。
-            GameClock.Advance(8);
-            if (GameSession.Current.Mode != GameMode.Normal)
-                return "NG: 8週進めた時点で大会モードに入っている（週数を減らすこと）";
-
-            // 全国ロスターを materialize（本拠県の全校＝実プレイで最初に触られる範囲）。
-            NationService.Rosters.BootstrapAll(NationService.PrefectureSchools, GameClock.YearIndex);
-
-            // 既定値のままだと「復元しなくても一致する」ので、保存対象を必ず既定から動かす。
-            var m = ManagerService.Manager;
-            m.Funds = 777;
-            m.Fame = 42;
-            m.Trust = 63;
-            m.CoachingBatting = 31;
-            m.CareerYears = 3;
-            ManagerService.Facilities.SetLevel("lighting", 2);
-            ManagerService.Facilities.SetLevel("indoor", 1);
-
-            // 戦績・成績（大会をまたぐ永続分）。
-            var rec = GameSession.Current.Records;
-            rec.RecordOfficialMatch(NationService.ManagerSchoolId, NationService.PrefectureSchools[0].Id);
-            rec.RecordOfficialMatch(NationService.ManagerSchoolId, NationService.PrefectureSchools[1].Id);
-            rec.RecordKoshienAppearance(NationService.ManagerSchoolId, KoshienKind.Summer, GameClock.YearIndex);
-            GameSession.Current.Year = GameClock.YearIndex;
-
-            // 自校チームカラーの上書き（null でないこと自体が復元対象）。
-            TeamColorProvider.ManagerOverride = TeamColorProvider.For(7);
-
-            // 自校部員も既定から動かす（背番号・怪我・調子は DevelopingPlayer に載る）。
-            var roster = RosterService.Roster;
-            if (roster.Count > 0) roster[0].UniformNumber = 99;
+            // 下ごしらえは Setup と共通（春季辞退・8週・既定から動かす）。夏の大会週へ入ると保存できなくなるので、その手前まで。
+            var setup = Setup();
+            if (setup != null) return setup;
 
             if (!SaveSlots.Save(SlotId)) return "NG: 保存できなかった（CanSave=false）";
 
@@ -141,6 +110,7 @@ namespace KokoSim.Unity.EditorProbes
         {
             SaveGameIO.ResetForNewGame();
             GameSeed.Reset(seed);
+            GameSession.Current.DecideSpring(false);   // 春季大会は辞退（週2で開幕して大会モードに入るため。issue #1813・#3006）
             GameClock.Advance(8);
             if (GameSession.Current.Mode != GameMode.Normal)
                 return "NG: 8週進めた時点で大会モードに入っている（週数を減らすこと）";

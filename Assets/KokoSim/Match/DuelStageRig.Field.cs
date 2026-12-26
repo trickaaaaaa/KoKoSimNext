@@ -7203,6 +7203,9 @@ namespace KokoSim.Unity.Match
         /// 「打球の行方が読めるか」は絵で見るが、**なぜ読めないのか**（枠が広すぎる／球が小さすぎる／
         /// 追えていない）は絵では切り分けられないので、枠の実寸と画面pxを並べて出す。
         /// </summary>
+        /// <summary><see cref="FieldFrameDiagForCapture"/> が返す行の見出し（列の並びはその string.Format と同じ。issue #3006）。</summary>
+        public const string FieldFrameDiagHeader = "play\tmaxZoom\tmarginM\tt\tballX\tballZ\tballH\tframeH_m\taimY\taimPx\tballPx\tballU\tballV\tstationY";
+
         public string FieldFrameDiagForCapture(float t)
         {
             var ball = _fieldPlay == null ? null : PlaybackEvaluator.BallAt(_fieldPlay, t);
