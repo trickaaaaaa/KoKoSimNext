@@ -84,6 +84,14 @@ class RunHeavyTests(unittest.TestCase):
         self.held_lock(owner=str(os.getpid()), started=started)
         self.assertEqual(self.run_heavy(), (75, None))
 
+    def test_a_lock_taken_over_by_someone_else_is_not_removed_at_the_end(self):
+        thief = os.path.join(os.path.dirname(self.lock), "thief")   # 走っている間に、別の人が取り直した状態を作る
+        with open(thief, "w") as f:
+            f.write(f"#!/bin/sh\necho 1 > '{self.lock}/owner'\n")
+        os.chmod(thief, 0o755)
+        self.run_heavy(DOTNET=thief)
+        self.assertTrue(os.path.isdir(self.lock))
+
     def test_a_dead_owner_is_released(self):
         p = subprocess.Popen(["true"])
         p.wait()

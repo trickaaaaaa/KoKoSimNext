@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -129,6 +130,42 @@ class ChatUrlIsKept(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     run.chat("new", "prompt.md")
             self.assertFalse(os.path.exists(state))
+
+
+# 偽の Chrome。入力欄に入る割合（FILL）で「送信の前の失敗」を、応答が始まらないことで「送信の後の失敗」を作る
+FAKE_PLAYWRIGHT = """
+let text = '';
+const el = { waitFor: async () => {}, click: async () => {}, innerText: async () => text, first: () => el, getByRole: () => el };
+const page = { url: () => 'https://claude.ai/chat/abc?x=1', goto: async () => {}, locator: () => el, waitForURL: async () => {},
+  keyboard: { insertText: async t => { text = t.slice(0, t.length * Number(process.env.FILL)); } }, evaluate: async () => false };
+exports.chromium = { connectOverCDP: async () => ({ contexts: () => [{ pages: () => [], newPage: async () => page }] }) };
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node が無い")
+class ChatJsPrintsUrlOnlyAfterSending(unittest.TestCase):
+    def new(self, fill):
+        with tempfile.TemporaryDirectory() as d:
+            write(os.path.join(d, ".cache/kokosim-stadium-auto/node_modules/playwright-core/index.js"), FAKE_PLAYWRIGHT)
+            write(os.path.join(d, "fast.js"), "const t = setTimeout; global.setTimeout = f => t(f, 0);\n")
+            write(os.path.join(d, "prompt.md"), "依頼文" * 20)
+            profile = os.path.join(d, ".cache", "kokosim-claude-design-profile")
+            for name, line in (("lsof", "echo 1"), ("ps", f"echo '--user-data-dir={profile}'")):
+                write(os.path.join(d, "bin", name), f"#!/bin/sh\n{line}\n")
+                os.chmod(os.path.join(d, "bin", name), 0o755)
+            env = dict(os.environ, HOME=d, FILL=fill, PATH=os.path.join(d, "bin") + os.pathsep + os.environ["PATH"])
+            return subprocess.run([shutil.which("node"), "-r", os.path.join(d, "fast.js"), os.path.join(TOOLS, "stadium-auto", "chat.js"),
+                                   "new", os.path.join(d, "prompt.md")], env=env, capture_output=True, text=True, timeout=30)
+
+    def test_failure_before_sending_prints_no_url(self):
+        r = self.new("0.1")
+        self.assertEqual((r.returncode, r.stdout), (1, ""), r.stderr)
+        self.assertIn("送信していない", r.stderr)
+
+    def test_failure_after_sending_prints_the_url(self):
+        r = self.new("1")
+        self.assertEqual((r.returncode, r.stdout), (1, "https://claude.ai/chat/abc\n"), r.stderr)
+        self.assertIn("応答が始まらない", r.stderr)
 
 
 if __name__ == "__main__":

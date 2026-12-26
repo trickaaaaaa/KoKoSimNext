@@ -55,7 +55,12 @@ run_tests_alone() { # $1=絞り込み
   held=0
   pid=""
   # 取る前に張る。取った直後・番号を書く前に切られても外れるように、取れたかは held で持つ
-  release() { [ "$held" = 1 ] && rm -rf "$TEST_LOCK"; return 0; }
+  # 番号が別の人のものなら外さない（万一回収されて取り直されていたとき、その人のロックを消さない）
+  release() {
+    [ "$held" = 1 ] || return 0
+    case "$(cat "$TEST_LOCK/owner" 2>/dev/null)" in ""|"$$") rm -rf "$TEST_LOCK" ;; esac
+    return 0
+  }
   trap release EXIT
   # 途中で切られたら（Bash ツールの時間切れなど）テストも止めてからロックを外す。止めないと、外れたロックの裏で走り続ける
   trap '[ -n "$pid" ] && { pkill -TERM -P "$pid"; kill "$pid"; wait "$pid"; } 2>/dev/null; exit 143' INT TERM HUP
