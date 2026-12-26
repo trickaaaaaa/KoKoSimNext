@@ -2627,10 +2627,13 @@ screens:
       - call: EventService.Clear()
       - advance_to_kind: Summer
       - advance_days: 1
+      - call: GameSession.Current.ConsumeBanner()
       - set: {SaveSlots.Entry: Tab}
+      - show: HomeDashboard
       - show: SaveSlots
       - wait: 5
       - read: =SaveGameIO.CanSave
+      - read: =SaveGameIO.SaveDisabledReason()
       - read: =GameSession.Current.Mode
       - shot: 01-in-tournament
 
