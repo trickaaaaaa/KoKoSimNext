@@ -4767,6 +4767,8 @@ screens:
       - new_game: {seed: 1}
       - advance_weeks: 20
       - read: =GameSession.Current.UniformNumbersLocked
+      - wait: 5000ms
+      - call: EventService.Clear()
       - show: MemberSetting
-      - wait: 5
+      - wait: 3000ms
       - shot: 03-member-in-tournament
