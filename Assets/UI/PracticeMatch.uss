@@ -118,6 +118,8 @@
     min-width: 0;
 }
 .pm-row__name {
+    margin: 0;
+    padding: 0;
     flex-grow: 1;
     flex-basis: 0;
     min-width: 0;
@@ -143,12 +145,16 @@
     flex-direction: row;
 }
 .pm-row__trad {
+    margin: 0;
+    padding: 0;
     width: var(--col-pm-trad);
     flex-shrink: 0;
     font-size: var(--fs-cap);
     color: var(--color-muted);
 }
 .pm-row__num {
+    margin: 0;
+    padding: 0;
     width: var(--col-pm-num);
     flex-shrink: 0;
     font-size: var(--fs-num);
