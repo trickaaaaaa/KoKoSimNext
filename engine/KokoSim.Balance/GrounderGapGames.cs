@@ -62,6 +62,8 @@ public static class GrounderGapGames
         FirstBaseHoldOnly,
         /// <summary>内野前進（采配の条件に当たる場面。AI は一部だけ前進する）。</summary>
         InfieldIn,
+        /// <summary>バントシフト（送りバントが見込める場面。二遊間は定位置・併殺態勢も一塁手のベース付きも無し）。</summary>
+        BuntShift,
     }
 
     public static string AlignmentLabel(Alignment a, BrainKind brain) => a switch
@@ -71,13 +73,14 @@ public static class GrounderGapGames
         Alignment.DoublePlayAndPickoff => "併殺態勢＋二塁けん制（一二塁/満塁・2死未満）",
         Alignment.PickoffOnly => "二塁けん制のみ（遊撃だけ二塁寄り）",
         Alignment.FirstBaseHoldOnly => "一塁手ベース付きのみ（一塁/一三塁・2死）",
+        Alignment.BuntShift => "バントシフト（無死・走者一/二塁・終盤の僅差・非力でバントの利く打者）",
         Alignment.InfieldIn => brain == BrainKind.Ai
             ? "内野前進の条件（AIは一部だけ前進・残りは下の寄せ）"
             : "内野前進（三塁あり・2死未満・8回以降・守備側リード1点以内）",
         _ => "?",
     };
 
-    public const int AlignmentCount = 6;
+    public const int AlignmentCount = 7;
 
     /// <summary>寄せ量の一時的な上書き（null の項目は係数のまま）。</summary>
     public sealed record ShiftOverride(
@@ -189,14 +192,18 @@ public static class GrounderGapGames
     }
 
     /// <summary>
-    /// 決着球の内野の配置を区分する。<paramref name="infieldIn"/> は采配（Standard）の内野前進の条件。
+    /// 決着球の内野の配置を区分する。<paramref name="buntShift"/> は <see cref="StandardTacticsBrain.IsBuntThreat"/> の判定（<c>bunt_shift_prob</c> は1として数える）。<paramref name="infieldIn"/> は采配（Standard）の内野前進の条件。
     /// 采配なし（<see cref="BrainKind.None"/>）では内野前進は出ない。
     /// </summary>
     public static Alignment Classify(bool onFirst, bool onSecond, bool onThird, int outs, int inning,
-        int offenseRunsBefore, int defenseRunsBefore, BrainKind brain, TacticsCoefficients c)
+        int offenseRunsBefore, int defenseRunsBefore, BrainKind brain, TacticsCoefficients c,
+        bool buntShift = false)
     {
         if (brain != BrainKind.None)
         {
+            // バントシフト中は寄せ・ベース付きをやめる（RunnerAlignment.Adjust）＝併殺態勢などに数えない。
+            // 三塁走者がいる場面ではバント好機にならないので、内野前進とは重ならない。
+            if (buntShift) return Alignment.BuntShift;
             var defenseLead = defenseRunsBefore - offenseRunsBefore;
             if (onThird && outs < 2 && inning >= c.InfieldInFromInning && defenseLead <= c.InfieldInMaxLead)
                 return Alignment.InfieldIn;
@@ -208,6 +215,27 @@ public static class GrounderGapGames
         if (pickoff) return Alignment.PickoffOnly;
         if (onFirst) return Alignment.FirstBaseHoldOnly; // 一塁・一三塁の2死
         return Alignment.Standard;
+    }
+
+    /// <summary>
+    /// 生成選手には選手IDが無く、ログの BatterSourceId から打者を引けない。測定側で振る（乱数は引かない＝試合は変わらない）。
+    /// </summary>
+    internal static Team WithSourceIds(Team t, int firstId)
+    {
+        var id = firstId;
+        return t with
+        {
+            BattingOrder = t.BattingOrder.Select(p => p with { SourceId = id++ }).ToArray(),
+            Reserves = t.Reserves.Select(p => p with { SourceId = id++ }).ToArray(),
+        };
+    }
+
+    private static Dictionary<int, Player> BattersBySource(Team t)
+    {
+        var d = new Dictionary<int, Player>();
+        foreach (var p in t.BattingOrder.Concat(t.BenchEntry))
+            if (p.SourceId is { } id) d.TryAdd(id, p);
+        return d;
     }
 
     private static bool IsOutfield(FieldPosition? p)
@@ -271,18 +299,22 @@ public static class GrounderGapGames
                     BrainKind.Ai => new AiTacticsBrain(new AiProfile(TacticalSense: 50, TierRank: 3, SchoolStyle.TotalBaseball)),
                     _ => null,
                 };
-                var away = GameSimulation.GenerateTeam(g, "遠征校") with { Tactics = awayBrain };
-                var home = GameSimulation.GenerateTeam(g, "地元校") with { Tactics = homeBrain };
+                var away = WithSourceIds(GameSimulation.GenerateTeam(g, "遠征校"), 1) with { Tactics = awayBrain };
+                var home = WithSourceIds(GameSimulation.GenerateTeam(g, "地元校"), 1001) with { Tactics = homeBrain };
                 var r = GameEngine.Play(away, home, ctx, g);
-                AddGame(local, r, brainKind, ctx.Tactics);
+                AddGame(local, r, brainKind, ctx, away, home);
                 return local;
             },
             local => { lock (gate) total.Merge(local); });
         return total;
     }
 
-    private static void AddGame(Profile p, GameResult r, BrainKind brain, TacticsCoefficients c)
+    private static void AddGame(Profile p, GameResult r, BrainKind brain, GameContext ctx, Team away, Team home)
     {
+        var c = ctx.Tactics;
+        // 打者の能力（バントシフトの判定用）。表の攻撃側は先攻＝遠征校。控えから出た打者も引けるように両方持つ。
+        var awayBatters = BattersBySource(away);
+        var homeBatters = BattersBySource(home);
         p.Games++;
         p.DoublePlays += r.DoublePlayCount;
         p.Runs += r.AwayRuns + r.HomeRuns;
@@ -302,8 +334,17 @@ public static class GrounderGapGames
                 }
             }
             var mask = (e.BaseFirstBefore ? 1 : 0) | (e.BaseSecondBefore ? 2 : 0) | (e.BaseThirdBefore ? 4 : 0);
+            var buntShift = false;
+            if (brain != BrainKind.None && e.BatterSourceId is { } sid
+                && (e.IsTop ? awayBatters : homeBatters).TryGetValue(sid, out var batter))
+            {
+                var tieBreak = ctx.TieBreakEnabled && e.Inning >= ctx.TieBreakStartInning;
+                buntShift = StandardTacticsBrain.IsBuntThreat(c, ctx.Baserunning.AbilityEffect,
+                    e.BaseFirstBefore, e.BaseSecondBefore, e.BaseThirdBefore, e.OutsBefore, e.Inning, tieBreak,
+                    e.OffenseRunsBefore - e.DefenseRunsBefore, batter.Power, batter.Bunt);
+            }
             var align = Classify(e.BaseFirstBefore, e.BaseSecondBefore, e.BaseThirdBefore, e.OutsBefore, e.Inning,
-                e.OffenseRunsBefore, e.DefenseRunsBefore, brain, c);
+                e.OffenseRunsBefore, e.DefenseRunsBefore, brain, c, buntShift);
             p.PaByBases[mask]++;
             p.PaByAlignment[(int)align]++;
 

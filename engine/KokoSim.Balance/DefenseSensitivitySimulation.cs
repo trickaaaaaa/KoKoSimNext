@@ -268,7 +268,7 @@ public static class DefenseSensitivitySimulation
             var cell = Measure(c, games, seed, coefficientsPath);
             measuredAny = true;
             cells[c] = cell;
-            if (cachePath is not null) File.AppendAllText(cachePath, cacheKey + "\t" + Serialize(cell) + "\n");
+            if (cachePath is not null) OutputFile.AppendAllText(cachePath, cacheKey + "\t" + Serialize(cell) + "\n");
         }
         return remaining > 0 ? (null, remaining) : (ToMarkdown(cells, games, seed), 0);
     }

@@ -76,7 +76,7 @@ public static class AutoCalibrateCommand
             resumeNote = LoadTrials(o.TrialsPath, fingerprint, log);
         }
         var workYaml = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(o.TrialsPath)) ?? ".", "auto-calibrate.work.yaml");
-        Directory.CreateDirectory(Path.GetDirectoryName(workYaml)!);
+        OutputFile.EnsureDirectory(workYaml);
 
         IReadOnlyDictionary<string, double> Evaluate(string measure, IReadOnlyDictionary<string, double> knobs)
         {
@@ -125,9 +125,7 @@ public static class AutoCalibrateCommand
         var report = Report(o, coeffPath, mapPath, result, verify, changes, csharp, baseYaml, applied, resumeNote, searchSec,
             watch.Elapsed.TotalSeconds, log.Trials.Count);
         Console.Write(report);
-        var dir = Path.GetDirectoryName(Path.GetFullPath(o.ReportPath));
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        File.WriteAllText(o.ReportPath, report);
+        OutputFile.WriteAllText(o.ReportPath, report);
         Console.WriteLine($"レポートを出力しました: {o.ReportPath}");
 
         if (result.TimedOut) return 2;
@@ -283,9 +281,8 @@ public static class AutoCalibrateCommand
             }).ToList(),
         };
         var full = Path.GetFullPath(path);
-        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         var tmp = full + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(dto, Json));
+        OutputFile.WriteAllText(tmp, JsonSerializer.Serialize(dto, Json));
         File.Move(tmp, full, overwrite: true);
     }
 

@@ -61,10 +61,12 @@ public static class NationSimulation
         // 勢力図変動: 優勝校が毎年変わるか、県が散るか。
         var distinctChampions = h.Years.Select(y => y.ChampionId).Distinct().Count();
         var distinctPrefs = h.Years.Select(y => y.ChampionPrefecture).Distinct().Count();
-        var avgTierChanges = h.Years.Skip(1).Average(y => (double)y.TierChangesFromLastYear);
+        var avgTierChangesText = h.Years.Count < 2
+            ? "—"
+            : h.Years.Skip(1).Average(y => (double)y.TierChangesFromLastYear).ToString("F0", c);
         sb.AppendLine(c, $"- 異なる優勝校数: {distinctChampions}/{h.Years.Count}（勢力図変動）");
         sb.AppendLine(c, $"- 優勝県のばらつき: {distinctPrefs}県");
-        sb.AppendLine(c, $"- 年間ティア変動校数(平均): {avgTierChanges:F0}");
+        sb.AppendLine(c, $"- 年間ティア変動校数(平均): {avgTierChangesText}");
         sb.AppendLine();
 
         sb.AppendLine("| 年 | 優勝校 | 県 | 強さ | 平均強さ | S | A | B | ティア変動 |");

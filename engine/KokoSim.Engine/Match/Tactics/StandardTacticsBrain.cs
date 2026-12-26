@@ -81,14 +81,34 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
         _ => 1.0,
     };
 
+    /// <summary>
+    /// 相手の送りバント好機か（バントシフトの前提。CallOffense の送りバント判定の鏡写し＝点差の窓・打者のバント能力も同じ）。
+    /// 測定（grounder-gap-games）からも同じ判定を呼ぶための純関数（写しを増やさない・issue #2997）。
+    /// 打者の能力は表示値（<see cref="Player.Power"/>・<see cref="Player.Bunt"/>）。
+    /// </summary>
+    public static bool IsBuntThreat(TacticsCoefficients c, AbilityEffectCoefficients effect,
+        bool onFirst, bool onSecond, bool onThird, int outs, int inning, bool tieBreak, int scoreDiff,
+        int batterPower, int batterBunt)
+        => !onThird && outs == 0 && (onFirst || onSecond)
+           && (inning >= c.SacBuntFromInning || tieBreak)
+           && scoreDiff >= -c.SacBuntMaxBehind && scoreDiff <= c.SacBuntMaxAhead
+           && effect.Phys(batterPower) <= c.SacBuntMaxPower && effect.Phys(batterBunt) >= c.SacBuntMinSkill;
+
+    /// <summary>
+    /// 外野を下げる強打者か。絶対基準（<see cref="TacticsCoefficients.OutfieldDeepMinPower"/>）と、
+    /// 打線の中で抜けているか（相対基準・issue #976 追補。<paramref name="lineupMeanPower"/> ＜=0 なら見ない）の両方。
+    /// 測定（hr-measure）からも同じ判定を呼ぶための純関数（issue #2997）。
+    /// </summary>
+    public static bool IsOutfieldDeepBatter(TacticsCoefficients c, AbilityEffectCoefficients effect, int batterPower, double lineupMeanPower)
+        => effect.Phys(batterPower) >= c.OutfieldDeepMinPower
+           && (c.OutfieldDeepAboveLineupMean <= 0.0 || lineupMeanPower <= 0.0
+               || batterPower >= lineupMeanPower + c.OutfieldDeepAboveLineupMean);
+
     public DefensiveTactics CallDefense(in TacticsSituation s, IRandomSource rng)
     {
         // バントシフト: 相手の送りバント好機（CallOffense の送りバント判定の鏡写し＝点差の窓・打者のバント能力も同じ）を読む。
-        var buntThreat = s.OnThird is null && s.Outs == 0
-                         && (s.OnFirst is not null || s.OnSecond is not null)
-                         && (s.Inning >= _c.SacBuntFromInning || s.TieBreak)
-                         && s.ScoreDiff >= -_c.SacBuntMaxBehind && s.ScoreDiff <= _c.SacBuntMaxAhead
-                         && P(s.Batter.Power) <= _c.SacBuntMaxPower && P(s.Batter.Bunt) >= _c.SacBuntMinSkill;
+        var buntThreat = IsBuntThreat(_c, _br.AbilityEffect, s.OnFirst is not null, s.OnSecond is not null, s.OnThird is not null,
+            s.Outs, s.Inning, s.TieBreak, s.ScoreDiff, s.Batter.Power, s.Batter.Bunt);
         var buntShift = buntThreat && rng.NextDouble() < _c.BuntShiftProb;
 
         // 内野前進: 三塁走者・2アウト未満・終盤の僅差（守備側リードは最大 InfieldInMaxLead）。
@@ -101,9 +121,7 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
 
         // 外野: 強打者に後退、最終回同点で決勝走者が二塁、または非力な打者なら前進（issue #1925）。
         // 強打者は絶対基準（OutfieldDeepMinPower）と、打線の中で抜けているか（相対基準・issue #976 追補）の両方で見る。
-        var slugger = P(s.Batter.Power) >= _c.OutfieldDeepMinPower
-                      && (_c.OutfieldDeepAboveLineupMean <= 0.0 || s.OffenseLineupMeanPower <= 0.0
-                          || s.Batter.Power >= s.OffenseLineupMeanPower + _c.OutfieldDeepAboveLineupMean);
+        var slugger = IsOutfieldDeepBatter(_c, _br.AbilityEffect, s.Batter.Power, s.OffenseLineupMeanPower);
         // 非力な打者（絶対基準のみ・OutfieldInMaxPower 参照のコメントどおり相対基準は設けない）。
         var weakBatter = P(s.Batter.Power) <= _c.OutfieldInMaxPower;
         var winningRunnerOnSecond = s.Inning >= s.RegulationInnings && s.ScoreDiff == 0 && s.OnSecond is not null;
