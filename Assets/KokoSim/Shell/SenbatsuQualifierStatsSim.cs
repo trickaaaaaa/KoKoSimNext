@@ -32,7 +32,6 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public static class SenbatsuQualifierStatsSim
     {
-        private const int ManagerSchoolId = -1;
         private const int StepSleepMs = 2;
         private const int PausedPollMs = 16;
         private const int CollectEveryMatches = 48;
@@ -90,7 +89,7 @@ namespace KokoSim.Unity.Shell
             var plan = QualifierStatsSim.PlanRegionalQualifier(
                 fieldIds, otherRegions, myRegionPlacement ?? (IReadOnlyCollection<int>)Array.Empty<int>(),
                 myRegionMatches, myRegionViaAutumn, prefectureResults,
-                NationService.SchoolById, stats, ManagerSchoolId);
+                NationService.SchoolById, stats, NationService.ManagerSchoolId);
             foreach (var id in plan.CopyFromAutumn) stats.CopyAutumnToRegionalQualifier(id);
             var pending = plan.Replays;
             if (pending.Count == 0) return;

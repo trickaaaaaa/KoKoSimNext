@@ -26,7 +26,6 @@ namespace KokoSim.Unity.Shell
     public static class DistrictEntry
     {
         private static readonly NationCoefficients NationCoeff = new NationCoefficients();
-        private const int ManagerSchoolId = -1;
 
         /// <summary>秋季・春季地区予選が終わった直後に呼ぶ。<b>地区予選以外・自校非対話モードなら何もしない</b>。</summary>
         /// <param name="districtLastDay">終わった地区予選そのものの最終日（大会内経過日・<see cref="TournamentWrapUp.LastDay"/>）。
@@ -66,7 +65,7 @@ namespace KokoSim.Unity.Shell
                 return false;
             }
 
-            var manager = ManagerSchool();
+            var manager = NationService.ManagerSchool();
             var title = TournamentEntry.TournamentTitle(prefKind);
             var seed = TournamentEntry.TournamentSeed(prefKind, yearIndex);
 
@@ -114,7 +113,7 @@ namespace KokoSim.Unity.Shell
             int districtCount, IReadOnlyList<int> myQualifierIds,
             IReadOnlyDictionary<int, OtherDistrictResult> otherDistricts)
         {
-            var manager = ManagerSchool();
+            var manager = NationService.ManagerSchool();
             var field = new List<School>();
             for (var d = 0; d < districtCount; d++)
             {
@@ -122,7 +121,7 @@ namespace KokoSim.Unity.Shell
                 {
                     foreach (var id in myQualifierIds)
                     {
-                        var mine = id == ManagerSchoolId ? manager : NationService.SchoolById(id);
+                        var mine = id == NationService.ManagerSchoolId ? manager : NationService.SchoolById(id);
                         if (mine != null) field.Add(mine);
                     }
                     continue;
@@ -153,7 +152,7 @@ namespace KokoSim.Unity.Shell
             foreach (var id in ids)
             {
                 if (field.Any(s => s.Id == id)) continue;
-                var school = id == ManagerSchoolId ? ManagerSchool() : NationService.SchoolById(id);
+                var school = id == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(id);
                 if (school != null) field.Add(school);
             }
         }
@@ -166,7 +165,7 @@ namespace KokoSim.Unity.Shell
             foreach (var id in GameSession.Current.SpringExemptIdsThisYear)
             {
                 if (field.Any(s => s.Id == id)) continue;
-                var school = id == ManagerSchoolId ? ManagerSchool() : NationService.SchoolById(id);
+                var school = id == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(id);
                 if (school != null && school.PrefectureId == NationService.PrefectureId) field.Add(school);
             }
         }
@@ -278,7 +277,7 @@ namespace KokoSim.Unity.Shell
             int prefectureId, int districtCount, int yearIndex, bool spring)
         {
             var jobs = new List<KeyValuePair<int, Func<OtherDistrictResult>>>();
-            var myDistrict = ManagerSchool().DistrictId ?? 0;
+            var myDistrict = NationService.ManagerSchool().DistrictId ?? 0;
             var rosters = NationService.Rosters;
             // 春は前年秋の上位校（予選免除）を地区予選に出さない（issue #1819）。
             var exempt = spring ? GameSession.Current.SpringExemptIdsThisYear.ToHashSet() : new HashSet<int>();
@@ -342,6 +341,5 @@ namespace KokoSim.Unity.Shell
                 afterMatch: OtherDistrictBackgroundSim.PauseGate,
                 useRegionalStadiumTier: true, summerStadiums: false, prefectureFinalStadiums: false);
 
-        private static School ManagerSchool() => RegionalEntry.ManagerSchool();
     }
 }

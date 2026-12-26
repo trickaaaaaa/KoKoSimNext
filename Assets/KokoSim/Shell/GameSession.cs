@@ -1560,6 +1560,19 @@ namespace KokoSim.Unity.Shell
             JoinPrefetch();   // 現ラウンドのプレフェッチを完了させてから本解決（背景と前景を排他）。
             var matchDay = Runner.NextMatchDay;
             LastOutcome = Runner.PlayNextPlayerMatch();
+            AfterOfficialMatch(matchDay);
+            return LastOutcome;
+        }
+
+        /// <summary>
+        /// 自校の公式戦の結果が決まった後の処理（成長・調子・MVP・怪我・約束の判定・戦績・大会の抜け）。
+        /// 自動消化（<see cref="PlayMatch"/>）とライブ観戦（<see cref="CompleteMatch"/>）の両経路が通る唯一の口＝
+        /// 「観戦してもしなくても結果は同じ」を書き忘れで破れない形にする（#3029）。呼ぶ順番に意味がある
+        /// （怪我の反映の後に約束を判定する・戦績を積んだ後に大会を抜ける）ので並べ替えない。
+        /// </summary>
+        /// <param name="matchDay">結果が確定する前の次戦日（<c>Runner.NextMatchDay</c>）。</param>
+        private void AfterOfficialMatch(int matchDay)
+        {
             SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
             // 詳細シムで回った自校戦なら、ボックススコアを通算/今大会成績へ畳み込む。
             if (LastOutcome.Detail is { } detail)
@@ -1584,7 +1597,6 @@ namespace KokoSim.Unity.Shell
             ResultPending = true;
             ExitTournamentIfFinished();
             KickPrefetch();   // 次ラウンドの自県裏カードを先行して温める（未終了時のみ）。
-            return LastOutcome;
         }
 
         /// <summary>
@@ -1618,29 +1630,7 @@ namespace KokoSim.Unity.Shell
         {
             var matchDay = Runner.NextMatchDay;
             LastOutcome = Runner.CompleteNextPlayerMatch(result);
-            if (LastOutcome.Detail is { } detail)
-            {
-                Stats.FoldGame(detail, LastOutcome.ManagerWasAway);
-                FoldOpponentIntoNation(detail, LastOutcome);
-                ApplyMatchGrowth(detail, LastOutcome.ManagerWasAway, official: true);
-                ApplyMatchCondition(detail, LastOutcome.ManagerWasAway);
-                ApplyMatchMvp(detail, LastOutcome.ManagerWasAway);
-                ApplyMatchInjuries(detail, LastOutcome.ManagerWasAway);
-                ApplyBigStage(detail, LastOutcome.ManagerWasAway, LastOutcome.OpponentId);
-                RecordMatchForManagerGrowth(detail, LastOutcome.ManagerWasAway, NationService.SchoolById(LastOutcome.OpponentId));
-                ApplyMatchSkills(detail, LastOutcome.ManagerWasAway, matchDay);
-                ApplyMomentum(detail, LastOutcome.ManagerWasAway, LastOutcome.OpponentId);
-                ApplyBatteryInnings(detail, LastOutcome.ManagerWasAway, isOfficial: true);
-                ApplyLeftExperienceGrowth(detail, LastOutcome.ManagerWasAway, isOfficial: true);
-                // 入部の条件（約束）の判定（設計書04 §2.4）。公式戦だけ。怪我の反映の後＝この試合で負った怪我は次の試合から数えない。
-                ScoutPromiseTracker.AfterOfficialGame(detail, LastOutcome.ManagerWasAway, Kind, matchDay);
-            }
-            SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
-            RecordOfficialMatch(LastOutcome, matchDay);
-            PendingMatchPressure = 0;   // 取材のプレッシャーは公式戦1試合だけ（issue #1467）
-            ResultPending = true;
-            ExitTournamentIfFinished();
-            KickPrefetch();   // 次ラウンドの自県裏カードを先行して温める（未終了時のみ）。
+            AfterOfficialMatch(matchDay);
             return LastOutcome;
         }
 

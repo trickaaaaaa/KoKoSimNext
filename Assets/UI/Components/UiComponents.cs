@@ -984,15 +984,6 @@ namespace KokoSim.Unity.Components
         // ===== CompareRow（2選手の能力対比） =====
 
         /// <summary>
-        /// 比較表の値セル幅を「単位つきの物理量（例「131km/h」）が収まる幅」に切り替える（issue #246）。
-        /// <paramref name="rowsHost"/>＝<see cref="CompareRow"/> を並べるホスト要素に付けるので、
-        /// <b>同じ表の全行が同じ幅</b>になりバーの起点と桁が揃ったままになる（行ごとに広げると崩れる）。
-        /// 投手能力の表のように単位つきの行を含むときだけ true にする。
-        /// </summary>
-        public static void SetCompareUnitColumn(VisualElement rowsHost, bool on)
-            => rowsHost?.EnableInClassList("cmp-rows--unit", on);
-
-        /// <summary>
         /// 2選手比較の1行（項目名｜A: 値＋ランクチップ｜B: 値＋ランクチップ）。
         /// 横バーは撤去済み（issue #405）。数値とランクチップの併記だけで優劣を読む。
         /// </summary>

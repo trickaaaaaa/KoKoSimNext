@@ -29,7 +29,7 @@ supersedes: design-19「デーゲーム・フルNB」の面・枠・影・カー
 | 面・線・カード・行・トップバー・2択切替 | データ画面だけ | 画面ルートに `sbk` クラスを付けた画面の中だけで効く（`scorebook.uss`）。試合中の画面は付けない＝今の昼NBのまま |
 | 試合結果画面と試合画面の左右のチーム欄 | **例外＝専用の器**（§10） | `.sbk` を付けない。`.mres-card`／`.mside-*` と固定色 `--mr-*`／`--ms-*`。昼NBでもスコアブックでもない第三の見た目として §10 が正典 |
 | 書体（Noto Sans JP） | 全画面 | 既定フォント3箇所（`tokens.uss .ui-root`／`KokoSimTheme.uss .root`／`KokoSimTextSettings.asset`）と `.f-body*` `.f-num*` を Noto に向ける |
-| 調子5色 | 全画面 | `ConditionFace` の既定色・`tokens.uss --cond-*`・`ConditionLabels.ColorHex` の3面を同時に変える |
+| 調子5色 | 全画面 | `ConditionFace` の既定色・`tokens.uss --cond-*`・`KokoSimTheme.uss .cond--*` の3面を同時に変える |
 | 主ボタン | 全画面 | 応援団赤のまま（`--color-cta`） |
 
 `.sbk` はスキン切替の唯一のスイッチ。部品（components.uss）の新スキン版は `.sbk .部品` のセレクタで書き、
@@ -126,7 +126,7 @@ supersedes: design-19「デーゲーム・フルNB」の面・枠・影・カー
 
 - **G0 完了（2026-11-09）**: 既定フォント3箇所と `.f-body*` `.f-num*`・移行レジストリを Noto Sans JP へ向け替え
   （Regular→Regular／Medium→Medium／SemiBold→Bold／Oswald Medium→Regular／Oswald SemiBold→Bold）。
-  調子5色を4面（tokens `--cond-*`／KokoSimTheme `.cond--*`／`ConditionFace`／`ConditionLabels.ColorHex`）で同期。
+  調子5色を3面（tokens `--cond-*`／KokoSimTheme `.cond--*`／`ConditionFace`）で同期。
   書体の監査は `ScreenshotBatch` が `<prefix>fonts.txt` に書く（`FontAudit`）。データ18画面で Plex・Oswald ゼロ。
   旧書体と並べた比較で、G0 起因の崩れは無し。以下は旧書体でも同じだった既存の問題（G2/G3 で扱う）:
   経営「資金」の説明2行の折り返し／試合開始前のレーダーのラベルが図に重なる／試合中の投手行（投 10 … 22球）の下端が欠ける／

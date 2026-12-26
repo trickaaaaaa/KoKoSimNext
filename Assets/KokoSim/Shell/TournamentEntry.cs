@@ -30,7 +30,6 @@ namespace KokoSim.Unity.Shell
         /// 開幕月日が2箇所に散らないようにする。C#既定＝data/coefficients.yaml tournament: と同値。
         /// </summary>
         public static TournamentSchedule Schedule { get; } = new TournamentSchedule();
-        private const int ManagerSchoolId = -1;      // 自校（生成校と衝突しない専用ID）
 
         /// <summary>
         /// 大会モードへ入る（進行体＋全国裏試合フルシムを構築して <see cref="GameSession"/> へ公開する）。
@@ -41,7 +40,7 @@ namespace KokoSim.Unity.Shell
             // 引退者0人の年は背番号決定の場面が開かない＝秋の最初の大会に入るときに「一桁の背番号」を今の背番号で決着させる（#2541）。
             // 決着済みは対象外なので、背番号決定を経た年に呼んでも何も起きない。
             if (kind == TournamentKind.Autumn) ScoutPromiseTracker.AfterNumbersDecided();
-            var manager = BuildManagerSchool();
+            var manager = NationService.ManagerSchool();
             // 夏だけ北海道・東京の区画（北北海道/南北海道・東東京/西東京）を意識する。秋は47県のまま
             // ＝region=null にして従来どおり県全体を1大会にする（SummerRegions は夏の予選単位の概念）。
             var region = kind == TournamentKind.Summer
@@ -161,7 +160,7 @@ namespace KokoSim.Unity.Shell
             bool foldLedger = true, bool collectGarbage = true)
         {
             // 自校の区画（北海道・東京は分割）だけを除外する。Enter と同じ導出でないと、
-            // 積み直しで自校の区画がもう一度背景消化され代表が二重に出る（BuildManagerSchool の
+            // 積み直しで自校の区画がもう一度背景消化され代表が二重に出る（NationService.ManagerSchool の
             // 県・地区は NationService の同定そのものなので、ここでは直接引く）。
             NationBackgroundSim.Start(NationService.Nation, NationService.Rosters, stats, NationCoeff, Schedule,
                 yearIndex, calendarYear, NationService.PrefectureId, SummerExcludeSplit(),
@@ -290,7 +289,7 @@ namespace KokoSim.Unity.Shell
         {
             if (t == null) return;
             // 強さは入場時の値のまま（今の部員から計算し直すとシードの序列・上振れ・温存の判断がずれる・issue #3012）。
-            var manager = BuildManagerSchool(t.ManagerStrength);
+            var manager = NationService.ManagerSchool(t.ManagerStrength);
             var field = ResolveField(t.FieldSchoolIds, manager);
             var yearIndex = GameClock.YearIndex;
             var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
@@ -387,19 +386,6 @@ namespace KokoSim.Unity.Shell
                     + "（" + DistrictPlanProvider.DistrictTitleName(pref, d) + "）";
             }
             return year + "年 秋季" + PrefectureNames.JapaneseOf(pref) + "大会";
-        }
-
-        private static School BuildManagerSchool(double? savedStrength = null)
-        {
-            var trainable = RosterService.Active.Where(p => p.Grade <= 3).ToList();
-            // 総合＝6指標のリーグ標準化総合（③）。復元のときは入場時に保存した値を使う（無い旧セーブは計算し直す）。
-            var strength = savedStrength ?? (trainable.Count == 0 ? 40.0 : TeamOverall.Of(trainable));
-            return new School
-            {
-                Id = ManagerSchoolId, Name = NationService.ManagerSchoolDisplayName,
-                PrefectureId = NationService.PrefectureId, DistrictId = NationService.DistrictId,
-                Strength = strength,
-            };
         }
 
         /// <summary>

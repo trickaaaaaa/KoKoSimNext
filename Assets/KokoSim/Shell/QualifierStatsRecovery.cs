@@ -17,7 +17,6 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public static class QualifierStatsRecovery
     {
-        private const int ManagerSchoolId = -1;
 
         public static void ResumeAfterLoad(SaveState s)
         {
@@ -63,7 +62,7 @@ namespace KokoSim.Unity.Shell
             var missing = false;
             foreach (var id in fieldIds)
             {
-                if (id == ManagerSchoolId || id == homeId) continue;   // 自県の代表は実測（スナップショット）を持つ
+                if (id == NationService.ManagerSchoolId || id == homeId) continue;   // 自県の代表は実測（スナップショット）を持つ
                 if (!HasStats(stats.PrefQualifierForSchool(id))) { missing = true; break; }
             }
             if (!missing) return;
@@ -80,7 +79,7 @@ namespace KokoSim.Unity.Shell
             var missing = false;
             foreach (var id in fieldIds)
             {
-                if (id == ManagerSchoolId) continue;
+                if (id == NationService.ManagerSchoolId) continue;
                 if (HasStats(stats.RegionalQualifierForSchool(id))) continue;
                 // 自地区の他校は道のりがセーブに載らず積み直せない＝毎回の待ちを生まないよう数えない。
                 var school = NationService.SchoolById(id);

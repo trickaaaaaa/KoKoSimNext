@@ -32,9 +32,7 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public static class ScoutService
     {
-        private const ulong ListStream = 0x5588_0000UL;
         private const ulong VisitStream = 0x5589_0000UL;
-        private const ulong ResolveStream = 0x558A_0000UL;
         private const ulong PromiseStream = 0x558B_0000_0000_0000UL;
 
         private static readonly ScoutCoefficients Coeff = new ScoutCoefficients();
@@ -90,7 +88,7 @@ namespace KokoSim.Unity.Shell
             if (slots <= 0) return false;
             if (Current != null && Current.YearIndex == joinYearIndex) return false;
 
-            var rng = new Xoshiro256Random(GameSeed.Master ^ (ListStream ^ (ulong)joinYearIndex));
+            var rng = new Xoshiro256Random(GameSeed.Master ^ (YearStreams.ScoutList ^ (ulong)joinYearIndex));
             Current = ScoutModel.BuildCandidates(
                 joinYearIndex, SelectedField, Level, slots, NationService.PrefectureId, HomeTier(),
                 RosterService.TalentCenterFromFameOnly(), ManagerService.ContractEffects.ScoutTalentAdd,
@@ -269,7 +267,7 @@ namespace KokoSim.Unity.Shell
         {
             if (Current == null || Current.Resolved || Current.YearIndex != joinYearIndex) return 0;
 
-            var rng = new Xoshiro256Random(GameSeed.Master ^ (ResolveStream ^ (ulong)joinYearIndex));
+            var rng = new Xoshiro256Random(GameSeed.Master ^ (YearStreams.ScoutResolve ^ (ulong)joinYearIndex));
             var won = ScoutModel.Resolve(
                 Current, ManagerService.Manager.Fame, HomeTier(), HasDorm, RosterService.Active, StrengthCoeff, Coeff, rng);
 

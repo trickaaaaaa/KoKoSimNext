@@ -31,7 +31,7 @@ namespace KokoSim.Unity.Shell
     /// 実績が存在しなかった。ここで週送りへ接続する。
     ///
     /// <para><b>帯不変</b>（設計書20 §7）: 注目度は純関数で乱数を使わず、指名だけが母種から導く
-    /// 独立ストリームを引く（<see cref="NominationStream"/>）。本編の乱数列は1ビットも進まない。</para>
+    /// 独立ストリームを引く（<see cref="YearStreams.DraftNomination"/>）。本編の乱数列は1ビットも進まない。</para>
     ///
     /// <para><b>評価の母数は公式戦通算</b>（<see cref="PlayerStatStore.Official"/>）。練習試合の成績は
     /// 公になった実績ではないのでスカウトの評価軸に載せない。</para>
@@ -39,7 +39,6 @@ namespace KokoSim.Unity.Shell
     public static class DraftService
     {
         /// <summary>指名抽選の独立ストリーム識別子（<see cref="GameSeed.Master"/> と混合）。</summary>
-        private const ulong NominationStream = 0x5586_0000UL;
 
         /// <summary>係数（C#既定＝data/draft.yaml と同値）。</summary>
         public static DraftCoefficients Coefficients { get; private set; } = new DraftCoefficients();
@@ -181,7 +180,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         private static void Nominate(int yearIndex, int calendarYear)
         {
-            var rng = new Xoshiro256Random(GameSeed.Master ^ (NominationStream ^ (ulong)yearIndex));
+            var rng = new Xoshiro256Random(GameSeed.Master ^ (YearStreams.DraftNomination ^ (ulong)yearIndex));
             var result = DraftEngine.RunNomination(yearIndex, Pool, StatsOf, Coefficients, Strength, rng);
             History.AddFrom(result, calendarYear, UniformNumberOf);
 

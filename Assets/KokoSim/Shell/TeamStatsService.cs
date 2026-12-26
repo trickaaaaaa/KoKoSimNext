@@ -30,6 +30,9 @@ namespace KokoSim.Unity.Shell
         public List<RankEntry> Top = new List<RankEntry>();
     }
 
+    /// <summary>チーム内ランキングの集計範囲（ホームの切り替え）。</summary>
+    public enum RankingScope { Career, Official, Tournament }
+
     /// <summary>
     /// 自校のチーム成績・チーム内ランキングを組み立てる（ホーム画面の情報構成・2026-07-21）。
     /// 集計元は <see cref="GameSession"/> が持つ <see cref="PlayerStatStore"/>（自校選手のみ・3スコープ）。
@@ -37,9 +40,6 @@ namespace KokoSim.Unity.Shell
     /// （記録画面が出来たら同じサービスを引く＝2箇所目のコピーを作らない）。
     /// 表示専用＝ゲームバランスには影響しない。UnityEngine 非依存。
     /// </summary>
-    /// <summary>チーム内ランキングの集計範囲（ホームの切り替え）。</summary>
-    public enum RankingScope { Career, Official, Tournament }
-
     public static class TeamStatsService
     {
         private const string Dash = "—";
@@ -171,14 +171,6 @@ namespace KokoSim.Unity.Shell
                 key: s => s.Pitching.Outs,
                 text: s => s.Pitching.InningsText));
             return rows;
-        }
-
-        /// <summary>データ源が無い部門の空枠（常に「—」）。行が消えないよう固定長で埋める。</summary>
-        private static RankRow Placeholder(string section, string label)
-        {
-            var row = new RankRow { Section = section, Label = label };
-            for (var i = 0; i < TopCount; i++) row.Top.Add(new RankEntry { Empty = true });
-            return row;
         }
 
         private static RankRow Build(StatBook book, Dictionary<int, string> names, string section, string label,

@@ -41,7 +41,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>自校が春を辞退した年の、自県の春季県大会の順位（自校を除く）。</summary>
         internal static Dictionary<int, int> DeclinedRanks(int yearIndex)
         {
-            var rng = new Xoshiro256Random(GameSeed.Master ^ (ulong)(9600 + yearIndex * 10 + (int)TournamentKind.Spring));
+            var rng = new Xoshiro256Random(SpringRegionalEntry.SpringSummarySeed(yearIndex));
             var result = SpringRegionalEngine.RunPrefectures(
                 NationService.Nation, new[] { NationService.PrefectureId }, NationCoeff, rng).FirstOrDefault();
             return result == null

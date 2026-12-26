@@ -18,7 +18,10 @@ namespace KokoSim.Unity.Shell
     {
         private static readonly NationCoefficients NationCoeff = new NationCoefficients();
         private static readonly SeasonCalendar Cal = new SeasonCalendar();
-        private const int ManagerSchoolId = -1;
+
+        /// <summary>神宮大会の乱数の種（開幕直後の経路と開幕週まで控える経路が同じ式を通る）。</summary>
+        internal static ulong JinguSeed(int yearIndex)
+            => GameSeed.Master ^ (ulong)(9600 + yearIndex * 10 + (int)TournamentKind.Jingu);
 
         /// <summary>
         /// 自地区の順位付き出場校ID（<paramref name="myRegionPlacement"/>、先頭が地区王者）から神宮大会へ
@@ -36,8 +39,8 @@ namespace KokoSim.Unity.Shell
                 otherRegions = ComputeOtherRegions(myRegion, yearIndex);
 
             var field = new List<School>();
-            var myChampion = myRegionChampionId == ManagerSchoolId
-                ? RegionalEntry.ManagerSchool() : NationService.SchoolById(myRegionChampionId);
+            var myChampion = myRegionChampionId == NationService.ManagerSchoolId
+                ? NationService.ManagerSchool() : NationService.SchoolById(myRegionChampionId);
             if (myChampion == null) return false;
             field.Add(myChampion);
             foreach (var r in otherRegions)
@@ -57,9 +60,9 @@ namespace KokoSim.Unity.Shell
                 return false;
             }
 
-            var seed = GameSeed.Master ^ (ulong)(9600 + yearIndex * 10 + (int)TournamentKind.Jingu);
+            var seed = JinguSeed(yearIndex);
             var title = Title(yearIndex);
-            var championIsManager = myRegionChampionId == ManagerSchoolId;
+            var championIsManager = myRegionChampionId == NationService.ManagerSchoolId;
 
             if (championIsManager)
             {
@@ -106,11 +109,11 @@ namespace KokoSim.Unity.Shell
             var field = new List<School>(fieldIds.Count);
             foreach (var id in fieldIds)
             {
-                var s = id == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(id);
+                var s = id == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(id);
                 if (s != null) field.Add(s);
             }
-            var championIsManager = fieldIds.Count > 0 && fieldIds[0] == ManagerSchoolId;
-            var seed = GameSeed.Master ^ (ulong)(9600 + yearIndex * 10 + (int)TournamentKind.Jingu);
+            var championIsManager = fieldIds.Count > 0 && fieldIds[0] == NationService.ManagerSchoolId;
+            var seed = JinguSeed(yearIndex);
             var myRegion = PrefectureNames.RegionOf(NationService.PrefectureId);
 
             // センバツ選考（ContinueFrom の非王者経路）が使う自地区の順位は、確定時点で控えておいた値を使う
@@ -120,7 +123,7 @@ namespace KokoSim.Unity.Shell
             IReadOnlyList<RegionalResult> otherRegions;
             using (WrapUpTimings.Measure("3b 他地区の地区大会 ComputeOtherRegions（神宮開幕時の再計算）"))
                 otherRegions = ComputeOtherRegions(myRegion, yearIndex);
-            var myRegionChampionId = myRegionPlacement.Count > 0 ? myRegionPlacement[0] : ManagerSchoolId;
+            var myRegionChampionId = myRegionPlacement.Count > 0 ? myRegionPlacement[0] : NationService.ManagerSchoolId;
 
             return ResolveField(field, seed, title, championIsManager, myRegion, myRegionChampionId, otherRegions, myRegionPlacement, yearIndex);
         }
@@ -137,7 +140,7 @@ namespace KokoSim.Unity.Shell
         {
             if (championIsManager)
             {
-                var manager = RegionalEntry.ManagerSchool();
+                var manager = NationService.ManagerSchool();
                 // 他地区の王者は県大会の個人成績が無い＝試合中の相手の成績が「—」になる。県大会の道のりを打ち直して通算へ積む
                 // （地区大会で積んだ校は積み済みの目印で飛ばす。issue #1850）。
                 RegionalEntry.StartOpponentQualifierReplay(field, yearIndex);
@@ -228,7 +231,7 @@ namespace KokoSim.Unity.Shell
             var seed = GameSeed.Master ^ (ulong)(9550 + yearIndex * 10);
             return RegionalNationEngine.RunOtherRegions(
                 RegionalFormatProvider.Set, placements, PrefectureNames.RegionOf,
-                id => id == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(id),
+                id => id == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(id),
                 NationCoeff, new Xoshiro256Random(seed), calendarYear, excludeRegion: myRegion,
                 prefectureLossMargins: prefMargins);
         }

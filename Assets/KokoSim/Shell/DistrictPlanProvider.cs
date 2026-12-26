@@ -94,7 +94,7 @@ namespace KokoSim.Unity.Shell
         public static int SummerSeedCountOf(int prefectureId)
             => SummerSeedRecommendation.CountOf(SeedExemptionOf(prefectureId), SummerRegions.NewGameSplitNames(prefectureId).Count > 0);
 
-        /// <summary>その県の地区数（0＝地区なし・1＝地区が1つだけの県＝新規開始画面に地区欄を出さない）。東京だけ SummerRegions 側の2択を優先する。
+        /// <summary>その県の地区数（0＝地区なし・1＝地区が1つだけの県＝新規開始画面に地区欄を出さない）。東京と北海道は SummerRegions 側の2択を優先する。
         /// 新規開始画面の地区選択欄向け＝秋季大会の地区予選判定には <see cref="AutumnDistrictsOf"/>、春季には
         /// <see cref="SpringDistrictsOf"/> を使うこと（東京はここで夏の2択を返す。秋季・春季の地区数は pref-formats 側の値）。</summary>
         public static int DistrictsOf(int prefectureId)
@@ -144,7 +144,7 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// 表示名。東京は夏のブラケット名（東東京/西東京）で出す（<see cref="SummerRegions.SplitDistrictNames"/>
-        /// と同じ順序＝index 0/1 がそのまま Split 0/1 に対応）。地区予選のある県（神奈川・兵庫・愛知・北海道）は
+        /// と同じ順序＝index 0/1 がそのまま Split 0/1 に対応）。<c>districts:</c> を持つ県は
         /// YAML の districts: の実名（地区Id順・issue #725）。名前の数が地区数と食い違う県だけ「第N地区」。
         /// </summary>
         public static string DistrictLabel(int prefectureId, int districtId)
@@ -203,30 +203,23 @@ namespace KokoSim.Unity.Shell
 
         private static IReadOnlyDictionary<int, int> Load()
         {
+            var texts = ReadAllYaml();
+            if (texts == null)
+            {
+                Debug.LogWarning($"[県内地区] Resources に pref-formats が無い（{DataFiles.Describe(RelativeDir)}）。地区なしで継続。");
+                return new Dictionary<int, int>();
+            }
             try
             {
-                var dir = DataFiles.Describe(RelativeDir);
-                var files = DataFiles.ReadAll(RelativeDir);
-                if (files.Count > 0)
-                {
-                    var texts = new List<string>();
-                    foreach (var (name, text) in files)
-                    {
-                        // 地区表ではない（大会の地区＝地方大会の枠表）ので読まない。
-                        if (name == "regional-tournaments") continue;
-                        texts.Add(text);
-                    }
-                    var plan = PrefFormatDistrictParser.BuildPlan(texts);
-                    Debug.Log($"[県内地区] 読込成功: {plan.Count} 県が地区を持つ");
-                    return plan;
-                }
-                Debug.LogWarning($"[県内地区] Resources に pref-formats が無い（{dir}）。地区なしで継続。");
+                var plan = PrefFormatDistrictParser.BuildPlan(texts);
+                Debug.Log($"[県内地区] 読込成功: {plan.Count} 県が地区を持つ");
+                return plan;
             }
             catch (Exception e)
             {
                 Debug.LogWarning($"[県内地区] 読込失敗（{e.Message}）。地区なしで継続。");
+                return new Dictionary<int, int>();
             }
-            return new Dictionary<int, int>();
         }
     }
 }

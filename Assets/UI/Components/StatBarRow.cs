@@ -45,17 +45,6 @@ namespace KokoSim.Unity.Components
             Add(track);
         }
 
-        /// <summary>数値の無い行（弾道のタイプ表示など）。テキストだけを置く。</summary>
-        public static VisualElement TextOnly(string text)
-        {
-            var el = new VisualElement();
-            el.AddToClassList("sbk-bar");
-            var l = new Label(text ?? "");
-            l.AddToClassList("sbk-bar__text");
-            el.Add(l);
-            return el;
-        }
-
         /// <summary>選手がいない側の空セル。</summary>
         public static VisualElement Empty()
         {

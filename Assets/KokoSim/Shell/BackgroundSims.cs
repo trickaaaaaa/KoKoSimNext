@@ -39,7 +39,7 @@ namespace KokoSim.Unity.Shell
         public static void Hurry(bool rostersMayChange = true)
         {
             if (NationBackgroundSim.Running) NationBackgroundSim.SetThrottle(NationBackgroundSim.SimThrottle.Boost);
-            if (AutumnBackgroundSim.Running) AutumnBackgroundSim.SetThrottle(NationBackgroundSim.SimThrottle.Boost);
+            if (AutumnBackgroundSim.Running) AutumnBackgroundSim.Hurry();
             if (rostersMayChange && OtherDistrictBackgroundSim.Running) OtherDistrictBackgroundSim.Hurry();
         }
 

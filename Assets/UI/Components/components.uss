@@ -626,11 +626,6 @@
     -unity-text-align: middle-right;
     margin-right: var(--sp-1);
 }
-/* 単位つきの物理量（「131km/h」＝最大7文字, issue #94）を含む表は、値セルを**表ごと**広げる。
-   行単位で広げるとその行だけ数値の右端がずれて桁が揃わなくなる（UI原則③）。
-   付け外しは UiComponents.SetCompareUnitColumn（画面側でクラス名を直書きしない, issue #246）。 */
-.cmp-rows--unit .cmp-row__val { width: var(--col-cmp-val-unit); }
-
 .cmp-row__val--win { color: var(--color-chalk); }
 /* ランク併記（issue #326②）: 値セルの隣に小型チップを添える。フォントサイズはトークン化
    （旧11px直書きを是正, issue #405）。チップ文字は不可視画像差し替えなので実寸には影響しない。 */
