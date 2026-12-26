@@ -74,7 +74,7 @@ public sealed record PreviewContender(
 /// <summary>
 /// 注目選手1人（設計書06 §3.5b「注目選手ピックアップ」）。
 /// 氏名・背番号・学年・投打・最速球速は<b>実際の対戦相手ラインナップと同一の真値</b>
-/// （StrengthTeamFactory.ForSchool 由来）。StatLine の成績値は<b>今大会の実測値</b>
+/// （実ゲームは永続ロスター NationRosters.TeamFor・既定は StrengthTeamFactory.ForSchool 由来）。StatLine の成績値は<b>今大会の実測値</b>
 /// （裏試合フルシム #43 が積んだ値。まだ1試合もしていなければ成績を出さない, issue #634）。
 ///
 /// <paramref name="PitcherLed"/> は<b>選手の属性ではなく校の看板の別</b>＝この校を投手力で採ったか
@@ -315,7 +315,7 @@ public static class TournamentPreviewBuilder
         return marks;
     }
 
-    // ===== 注目選手・登録メンバー（材料は実戦と同一の ForSchool 出力） =====
+    // ===== 注目選手・登録メンバー（材料は実戦と同一の相手校＝teamProvider の出力。既定だけ ForSchool） =====
 
     /// <summary>
     /// 1校の注目選手の紹介文を組む（issue #784）。選び方は <see cref="PreviewWriter.ChooseNotable"/>

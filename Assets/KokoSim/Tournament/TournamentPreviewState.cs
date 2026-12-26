@@ -9,8 +9,8 @@ namespace KokoSim.Unity.Tournament
     /// <summary>
     /// 大会プレビュー画面の ViewModel（設計書06 §3.5b, mock-tournament-preview.html）。UnityEngine 非依存。
     /// 出場校は「今まさに開催中の大会」（GameSession.Field＝自校＋県内校）を使う。
-    /// 注目選手・登録メンバーは実際の対戦相手ラインナップと同一ソース（StrengthTeamFactory.ForSchool）から
-    /// 組まれるため、展望で見た選手が実戦でそのまま出てくる。
+    /// 注目選手・登録メンバーは実際の対戦相手ラインナップと同一ソース（永続ロスター NationRosters.TeamFor。
+    /// StrengthTeamFactory.ForSchool は既定のみ）から組まれるため、展望で見た選手が実戦でそのまま出てくる。
     /// UI（Controller）はこの View を描画するだけ。
     /// </summary>
     public sealed class TournamentPreviewState
