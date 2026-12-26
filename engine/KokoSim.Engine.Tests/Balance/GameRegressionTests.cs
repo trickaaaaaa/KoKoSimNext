@@ -17,7 +17,7 @@ public sealed class GameRegressionTests
     /// Games_StayWithinTargetBands と同一の GameSimulation.Run(2000, seed) で、素通しだと
     /// シードごとに2000試合を二重計算していた。GameSimulation.Run は純関数（同引数同結果）なので
     /// 帯検証はここを通して共有する。決定論の検証テスト（*_IsDeterministic /
-    /// WeatherOff_MatchesLegacyBaseline_Exactly）は「2回実行して一致」を見る本体なので通さない。
+    /// WeatherOn_DiffersFromWeatherOff）は「2回実行して一致」を見る本体なので通さない。
     /// </summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<
         (int Games, ulong Seed, bool Weather), System.Lazy<GameSimulation.Stats>> BandRuns = new();
@@ -172,9 +172,10 @@ public sealed class GameRegressionTests
     }
 
     [Fact]
-    public void WeatherOff_MatchesLegacyBaseline_Exactly()
+    public void WeatherOn_DiffersFromWeatherOff()
     {
-        // 天候オフ（既定）は weather ブロックの有無に関係なく従来と1ビットも変わらない（帯不変の担保）。
+        // 対照: 天候オンは天候オフと結果が違う（天候は確かに効いている）。
+        // 「天候オフは従来と1ビットも変わらない」の恒等性は GateIdentityTests が試合の指紋で見張る（issue #3090）。
         var coeffPath = TestData.Find("coefficients.yaml");
         var withWeatherStripped = GameSimulation.Run(500, 7, coeffPath);                    // applyWeather:false
         var summer = GameSimulation.Run(500, 7, coeffPath, applyWeather: true);

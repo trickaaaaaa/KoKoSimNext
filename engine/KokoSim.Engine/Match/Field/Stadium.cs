@@ -82,7 +82,7 @@ public sealed record Stadium
     /// 出にくい）は実寸では成立しないため、実測を採って設計書13を改訂済み。</para>
     ///
     /// <para><b>値は <c>data/stadiums.yaml</c> の <c>koshien</c> と一致させること</b>（不変条件#4）。
-    /// <c>StadiumDefaultsConsistencyTests</c> が両者の一致を固定する。</para>
+    /// <c>StadiumLoaderTests.KoshienDefault_MatchesTheRepositoryYaml</c> が両者の一致を固定する。</para>
     /// </summary>
     public static Stadium Koshien { get; } = new()
     {

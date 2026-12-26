@@ -183,9 +183,10 @@ public sealed class SkillTests
     }
 
     [Fact]
-    public void Game_NoSkills_IdenticalToBaseline()
+    public void Game_NoSkills_IsDeterministic()
     {
-        // スキル欄が空のチーム同士なら、スキル機構を通しても結果は1ビットも変わらない（帯不変の担保）。
+        // スキル欄が空のチーム同士の試合が同シードで同じ結果になる（決定論）。基準との一致は
+        // 決定論ベースライン（avg カード＝スキルなし）が EngineDeterminismGateTests で見張る。
         var ctx = new GameContext();
         for (ulong s = 0; s < 12; s++)
         {

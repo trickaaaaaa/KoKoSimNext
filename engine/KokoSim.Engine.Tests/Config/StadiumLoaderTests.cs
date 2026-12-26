@@ -104,6 +104,8 @@ public sealed class StadiumLoaderTests
         Assert.Equal(yaml.RightM, code.RightM, 6);
         Assert.Equal(yaml.CenterM, code.CenterM, 6);
         Assert.Equal(yaml.FenceHeightM, code.FenceHeightM, 6);
+        // 全項目（風の癖・土の色・屋内・モデルも）。別 id で同じ球場を使うものは id と格だけ YAML 側に合わせて比べる（issue #3090）。
+        Assert.Equal(yaml, code with { Id = yaml.Id, Tier = yaml.Tier });
     }
 
     /// <summary>
@@ -132,6 +134,8 @@ public sealed class StadiumLoaderTests
         Assert.Equal(yaml.RightM, code.RightM, 6);
         Assert.Equal(yaml.CenterM, code.CenterM, 6);
         Assert.Equal(yaml.FenceHeightM, code.FenceHeightM, 6);
+        // 全項目（風の癖・土の色・屋内・モデルも）。別 id で同じ球場を使うものは id と格だけ YAML 側に合わせて比べる（issue #3090）。
+        Assert.Equal(yaml, code with { Id = yaml.Id, Tier = yaml.Tier });
     }
 
     /// <summary>
@@ -154,6 +158,8 @@ public sealed class StadiumLoaderTests
         Assert.Equal(yaml.RightM, code.RightM, 6);
         Assert.Equal(yaml.CenterM, code.CenterM, 6);
         Assert.Equal(yaml.FenceHeightM, code.FenceHeightM, 6);
+        // 全項目（風の癖・土の色・屋内・モデルも）。別 id で同じ球場を使うものは id と格だけ YAML 側に合わせて比べる（issue #3090）。
+        Assert.Equal(yaml, code with { Id = yaml.Id, Tier = yaml.Tier });
 
         var dataDir = System.IO.Path.GetDirectoryName(path)!;
         Assert.True(System.IO.File.Exists(System.IO.Path.Combine(dataDir, "stadiums", "yokohama.obj")));
@@ -181,6 +187,8 @@ public sealed class StadiumLoaderTests
         Assert.Equal(yaml.RightM, code.RightM, 6);
         Assert.Equal(yaml.CenterM, code.CenterM, 6);
         Assert.Equal(yaml.FenceHeightM, code.FenceHeightM, 6);
+        // 全項目（風の癖・土の色・屋内・モデルも）。別 id で同じ球場を使うものは id と格だけ YAML 側に合わせて比べる（issue #3090）。
+        Assert.Equal(yaml, code with { Id = yaml.Id, Tier = yaml.Tier });
         Assert.NotEqual(code.LeftM, code.RightM);
 
         var dataDir = System.IO.Path.GetDirectoryName(path)!;
@@ -210,6 +218,8 @@ public sealed class StadiumLoaderTests
         Assert.Equal(yaml.RightM, code.RightM, 6);
         Assert.Equal(yaml.CenterM, code.CenterM, 6);
         Assert.Equal(yaml.FenceHeightM, code.FenceHeightM, 6);
+        // 全項目（風の癖・土の色・屋内・モデルも）。別 id で同じ球場を使うものは id と格だけ YAML 側に合わせて比べる（issue #3090）。
+        Assert.Equal(yaml, code with { Id = yaml.Id, Tier = yaml.Tier });
 
         var dataDir = System.IO.Path.GetDirectoryName(path)!;
         var obj = System.IO.Path.Combine(dataDir, "stadiums", "miyagi.obj");
@@ -237,6 +247,8 @@ public sealed class StadiumLoaderTests
         Assert.Equal(yaml.RightM, code.RightM, 6);
         Assert.Equal(yaml.CenterM, code.CenterM, 6);
         Assert.Equal(yaml.FenceHeightM, code.FenceHeightM, 6);
+        // 全項目（風の癖・土の色・屋内・モデルも）。別 id で同じ球場を使うものは id と格だけ YAML 側に合わせて比べる（issue #3090）。
+        Assert.Equal(yaml, code with { Id = yaml.Id, Tier = yaml.Tier });
 
         var dataDir = System.IO.Path.GetDirectoryName(path)!;
         var obj = System.IO.Path.Combine(dataDir, "stadiums", "hiroshima.obj");
@@ -282,6 +294,28 @@ public sealed class StadiumLoaderTests
         Assert.Equal(47, names.Count);
         foreach (var (pref, st) in Stadium.AutumnFinals)
             Assert.Equal(names[pref] + "_autumn_final", st.Id);
+    }
+
+    /// <summary>
+    /// 夏の会場の県（<see cref="Stadium.SummerFinals"/> のキー）が YAML の id の県名と一致すること（issue #3090）。
+    /// 県を取り違えて登録すると別の県の球場（柵の距離も違う）で試合をするが、期待値を同じ表から作るテストでは見つからない。
+    /// あわせて、個別のプロパティを持つ5県（北海道・宮城・東京・神奈川・広島）と合わせて47県を過不足なく覆うこと。
+    /// </summary>
+    [Fact]
+    public void SummerFinals_AreKeyedByTheMatchingPrefecture_AndCoverAll47()
+    {
+        var path = TestData.Find("prefectures.yaml");
+        var names = System.IO.File.ReadLines(path)
+            .Select(l => System.Text.RegularExpressions.Regex.Match(l, @"id:\s*(\d+),\s*name:\s*(\w+)"))
+            .Where(m => m.Success)
+            .ToDictionary(m => int.Parse(m.Groups[1].Value), m => m.Groups[2].Value);
+        Assert.Equal(47, names.Count);
+        foreach (var (pref, st) in Stadium.SummerFinals)
+            Assert.Equal(names[pref] + "_final", st.Id);
+
+        var individual = new[] { 0, 3, 12, 13, 33 };   // 北海道（南北で別）・宮城・東京・神奈川・広島
+        Assert.All(individual, k => Assert.False(Stadium.SummerFinals.ContainsKey(k)));
+        Assert.Equal(Enumerable.Range(0, 47), Stadium.SummerFinals.Keys.Concat(individual).OrderBy(x => x));
     }
 
     /// <summary>
@@ -335,6 +369,8 @@ public sealed class StadiumLoaderTests
         Assert.Equal(yaml.RightM, code.RightM, 6);
         Assert.Equal(yaml.CenterM, code.CenterM, 6);
         Assert.Equal(yaml.FenceHeightM, code.FenceHeightM, 6);
+        // 全項目（風の癖・土の色・屋内・モデルも）。別 id で同じ球場を使うものは id と格だけ YAML 側に合わせて比べる（issue #3090）。
+        Assert.Equal(yaml, code with { Id = yaml.Id, Tier = yaml.Tier });
         Assert.Equal(yaml.Soil, code.Soil);   // 表示専用の土の色も揃える（実ゲームは C#既定で走る）
     }
 

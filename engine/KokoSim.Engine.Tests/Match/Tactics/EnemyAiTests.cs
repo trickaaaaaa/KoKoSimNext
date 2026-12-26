@@ -81,6 +81,21 @@ public sealed class EnemyAiTests
     }
 
     [Fact]
+    public void Tier_HitAndRun_GatedByTier_WithHighTierControl()
+    {
+        // 一塁走者だけ・ミート60・パワー40・1アウト＝標準のエンドラン条件を満たす局面（送りバントは0アウト限定なので先に引かない）。
+        // 最下位ティアは関門で0回、HitAndRunMinTier 以上は出る＝関門を消すと下位が赤になり、対照で局面の有効性も固定する（issue #3090）。
+        var s = Sit(inning: 5, outs: 1, first: P(), batter: P(contact: 60, power: 40));
+        int Count(int tier)
+        {
+            var brain = new AiTacticsBrain(new AiProfile(90, tier, SchoolStyle.SmallBall), baserunning: Br, aiCoeff: Ai);
+            return RollOffense(brain, s, 500).Count(x => x == OffensiveSign.HitAndRun);
+        }
+        Assert.Equal(0, Count(0));
+        Assert.True(Count(Ai.HitAndRunMinTier) >= 1, "上位ティアではエンドランが出る局面のはず（対照）");
+    }
+
+    [Fact]
     public void Tier_IntendedStealsScaleWithTier()
     {
         // 盗塁好機で、上級(引き出しにある＝意図的に走る)は初級(偶発の無謀な盗塁のみ)より遥かに多く走る。

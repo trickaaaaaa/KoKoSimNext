@@ -181,10 +181,18 @@ public sealed class ManagerTransferModelTests
         {
             var m = new Manager { Status = ManagerStatus.Free };
             var nation = BuildNation();
-            return ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random(777), C);
+            return ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random(2), C);
         }
 
-        Assert.Equal(Run(), Run());
+        // seed 2 はフリー監督にオファーが届く種（届かない種だと静的な Stayed どうしを比べるだけで空回りする）。
+        // 候補は参照の一覧なので record の等値は使わず、種類と候補校の並びで比べる。
+        var a = Run();
+        var b = Run();
+        Assert.Equal(TransferEventKind.FreeAgentOffer, a.Kind);
+        Assert.NotEmpty(a.Candidates);
+        Assert.Equal(a.Kind, b.Kind);
+        Assert.Equal(a.CanStay, b.CanStay);
+        Assert.Equal(a.Candidates.Select(x => x.SchoolId), b.Candidates.Select(x => x.SchoolId));
     }
 
     [Fact]

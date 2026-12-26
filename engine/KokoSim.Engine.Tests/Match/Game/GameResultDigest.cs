@@ -12,8 +12,12 @@ using KokoSim.Engine.Match.Tactics;
 namespace KokoSim.Engine.Tests.Match.Game;
 
 /// <summary>
-/// GameResult の「完全一致」ダイジェスト（決定論ゲート用）。スコア・全ログ・全統計・全カウンタを
-/// 正規化した文字列へ落とし、SHA256 で固定する。イテレータ化リファクタの前後で1ビットの差も検出する。
+/// GameResult のダイジェスト（決定論ゲート用）。試合の流れ（スコア・イニング別得点・全打席のログ・1球ごとの球種/球速/コース）と
+/// 主な成績（打者: 打席・安打・二三塁打・本塁打・打点・四球・三振／投手: アウト・対戦打者・被安打・失点・奪三振・四球・球数／
+/// 守備・走塁のカウンタの一部）を正規化した文字列へ落とし、SHA256 で固定する。流れが1ビットでも動けば検出する。
+/// <b>入っていないもの</b>: 暴投の数・コールド・先の走者だけの封殺・個人の得点/盗塁/死球/犠打/犠飛・自責点・被本塁打・
+/// 打席ごとの塁とアウト・一・二塁の重盗の数。これらは流れが同じまま<b>数え方だけ</b>を変えても指紋が動かない
+/// ＝そうした変更は tools/needs-heavy.sh が「不要」と答えるので、毎日の全 Heavy で初めて見つかることがある（issue #3090）。
 /// （設計者Claude指示: 打席単位ステップ化の決定論ゲート。1シードでも不一致なら no-go）
 /// </summary>
 public static class GameResultDigest
@@ -77,7 +81,7 @@ public static class GameResultDigest
 }
 
 /// <summary>
-/// 決定論ゲートの代表対戦カード（数種）＋シード列。イテレータ化の前後で全カード×全シードの
+/// 決定論ゲートの代表対戦カード（avg/tactics/modern/pitch-tactics/messenger/dh-weather/varied の7枚）＋シード列。全カード×全シードの
 /// GameResult ダイジェストが一致することを保証する（統計テストが触る主要コードパスを網羅）。
 /// </summary>
 public static class DeterminismCards

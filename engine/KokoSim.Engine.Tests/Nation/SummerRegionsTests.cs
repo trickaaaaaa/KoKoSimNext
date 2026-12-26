@@ -309,6 +309,11 @@ public sealed class SummerRegionsTests
         Assert.Equal(
             new[] { "札幌", "旭川", "函館", "室蘭", "小樽", "空知", "名寄", "北見", "十勝", "釧根" },
             SummerRegions.HokkaidoBranchNames);
+        // YAML 側だけ並びを変えても赤になる（秋と夏で違う地区の学校になる・issue #3090）。
+        var rule = KokoSim.Engine.Nation.Tournaments.PrefFormatDistrictParser.ParseRule(
+            System.IO.File.ReadAllText(TestData.Find(System.IO.Path.Combine("pref-formats", "hokkaido.yaml"))));
+        Assert.NotNull(rule.Names);
+        Assert.Equal(rule.Names!, SummerRegions.HokkaidoBranchNames);
     }
 
     /// <summary>自校の区画（DistrictId基準）と、その区画の Entrants（Id偶奇基準）は独立に決まる。

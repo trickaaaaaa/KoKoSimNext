@@ -86,6 +86,37 @@ public sealed class CoefficientsYamlKeysAreBoundTests
             UnboundKeys("family_name:\n  - value: 佐藤\n", typeof(PlayerNamesLoader), "RootDto"));
     }
 
+    /// <summary>入れ子（能力の期待・指標・組み合わせ・既知の不具合・育成の型）の中の知らない鍵も拾う（issue #3090・元 #2612）。</summary>
+    [Theory]
+    [InlineData("ability_sensitivity:\n  abilities:\n    contact:\n      offense: { expect: up, min: 2.0 }\n", "ability_sensitivity.abilities.contact.offense.min")]
+    [InlineData("ability_sensitivity:\n  abilities:\n    contact:\n      metrics:\n        PC7: { expect: up, min_runs: 1 }\n", "ability_sensitivity.abilities.contact.metrics.PC7.min_runs")]
+    [InlineData("ability_sensitivity:\n  abilities:\n    contact:\n      gamez: 3\n", "ability_sensitivity.abilities.contact.gamez")]
+    [InlineData("ability_sensitivity:\n  pairs:\n    - { a: contact, b: power, gamez: 3 }\n", "ability_sensitivity.pairs[0].gamez")]
+    [InlineData("ability_sensitivity:\n  known_defects:\n    - { ability: contact, side: offense, issue: 1, noet: x }\n", "ability_sensitivity.known_defects[0].noet")]
+    [InlineData("growth_shape:\n  archetypes:\n    - { id: a, lable: x }\n", "growth_shape.archetypes[0].lable")]
+    public void NestedBalanceTargetsKeys_AreChecked(string yamlText, string expectedPath)
+        => Assert.Equal(new[] { expectedPath }, UnboundKeys(yamlText, typeof(BalanceTargetsLoader), "RootDto"));
+
+    /// <summary>下限を書き忘れた／鍵を取り違えた up／down は、0（向きさえ合えば合格）に落とさず読み込みで落とす。</summary>
+    [Theory]
+    [InlineData("ability_sensitivity:\n  abilities:\n    contact:\n      offense: { expect: up }\n", "min_runs")]
+    [InlineData("ability_sensitivity:\n  abilities:\n    contact:\n      offense: { expect: up, min: 2.0 }\n", "min_runs")]
+    [InlineData("ability_sensitivity:\n  abilities:\n    contact:\n      metrics:\n        PC7: { expect: down }\n", "min")]
+    [InlineData("ability_sensitivity:\n  abilities:\n    contact:\n      metrics:\n        PC7: { expect: down, min_runs: 1 }\n", "min")]
+    public void UpDownWithoutLowerBound_Throws(string yamlText, string expectedKey)
+    {
+        var e = Assert.Throws<InvalidDataException>(() => BalanceTargetsLoader.ParseAbilitySensitivity(yamlText));
+        Assert.Contains(expectedKey, e.Message);
+    }
+
+    [Fact]
+    public void ZeroOrNegativeLowerBound_StillLoads()
+    {
+        var t = BalanceTargetsLoader.ParseAbilitySensitivity(
+            "ability_sensitivity:\n  abilities:\n    contact:\n      offense: { expect: up, min_runs: 0.0 }\n      defense: { expect: down, min_runs: -0.26 }\n");
+        Assert.NotNull(t.Abilities["contact"].Offense);
+    }
+
     [Fact]
     public void FormationsLoader_ThrowsWhenNoFormations()
         => Assert.Throws<InvalidDataException>(() => FormationsLoader.Parse("formation:\n  - zone: bunt\n"));
@@ -101,6 +132,16 @@ public sealed class CoefficientsYamlKeysAreBoundTests
         Walk(root, dtoType, "", unbound);
         return unbound;
     }
+
+    private static bool IsDto(Type t)
+        => t.IsClass && t != typeof(string) && !typeof(System.Collections.IEnumerable).IsAssignableFrom(t);
+
+    private static Type? DictionaryValueType(Type t)
+        => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(Dictionary<,>) && t.GetGenericArguments()[0] == typeof(string)
+            ? t.GetGenericArguments()[1] : null;
+
+    private static Type? ListElementType(Type t)
+        => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(List<>) ? t.GetGenericArguments()[0] : null;
 
     private static void Walk(YamlMappingNode node, Type dtoType, string path, List<string> unbound)
     {
@@ -118,12 +159,24 @@ public sealed class CoefficientsYamlKeysAreBoundTests
                 unbound.Add($"{path}{key}");
                 continue;
             }
-            // 入れ子の mapping は DTO の型が「プロパティを持つクラス」のときだけ潜る（Dictionary/List は素通し）。
+            // 入れ子は DTO（プロパティを持つクラス）の型へ潜る。Dictionary<string,T> は鍵の名前を見ず値だけ、
+            // List<T> は要素ごとに潜る（T が DTO のとき。issue #3090: 能力の期待56行ぶんの中の取り違えを拾う）。
+            var t = Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType;
             if (v is YamlMappingNode child)
             {
-                var t = Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType;
-                if (t.IsClass && t != typeof(string) && !typeof(System.Collections.IEnumerable).IsAssignableFrom(t))
-                    Walk(child, t, $"{path}{key}.", unbound);
+                if (IsDto(t)) Walk(child, t, $"{path}{key}.", unbound);
+                else if (DictionaryValueType(t) is { } dv && IsDto(dv))
+                    foreach (var (ck, cv) in child.Children)
+                        if (cv is YamlMappingNode cm) Walk(cm, dv, $"{path}{key}.{((YamlScalarNode)ck).Value}.", unbound);
+            }
+            else if (v is YamlSequenceNode seq && ListElementType(t) is { } et && IsDto(et))
+            {
+                var i = 0;
+                foreach (var item in seq.Children)
+                {
+                    if (item is YamlMappingNode im) Walk(im, et, $"{path}{key}[{i}].", unbound);
+                    i++;
+                }
             }
         }
     }
