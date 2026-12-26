@@ -65,53 +65,51 @@ internal static class CommandLine
     private static ulong RequireULong(string[] args, ref int i) { var n = args[i]; return ParseULong(n, RequireValue(args, ref i)); }
     private static double RequireDouble(string[] args, ref int i) { var n = args[i]; return ParseDouble(n, RequireValue(args, ref i)); }
 
-    private static int Dispatch(string[] args)
+    /// <summary>コマンド名→実行関数。Dispatch と「使い方に全部載っているか」のテストが同じ表を見る（issue #3093）。</summary>
+    internal static readonly IReadOnlyDictionary<string, Func<string[], int>> Commands = new Dictionary<string, Func<string[], int>>
     {
-        return args[0] switch
-        {
-            "simulate" => RunSimulate(args[1..]),
-            "simulate-games" => RunSimulateGames(args[1..]),
-            "simulate-career" => RunSimulateCareer(args[1..]),
-            "simulate-nation" => RunSimulateNation(args[1..]),
-            "simulate-manager" => RunSimulateManager(args[1..]),
-            "simulate-tiers" => RunSimulateTiers(args[1..]),
-            "defense-sensitivity" => RunDefenseSensitivity(args[1..]),
-            "ability-sweep" => RunAbilitySweep(args[1..]),
-            "ability-readability" => RunAbilityReadability(args[1..]),
-            "save-growth" => RunSaveGrowth(args[1..]),
-            "spring-choice" => RunSpringChoice(args[1..]),
-            "growth-shape" => RunGrowthShape(args[1..]),
-            "skill-acquisition" => RunSkillAcquisition(args[1..]),
-            "pitch-around" => RunPitchAround(args[1..]),
-            "sidearm-profile" => RunSidearmProfile(args[1..]),
-            "ai-pitcher-growth" => RunAiPitcherGrowth(args[1..]),
-            "calibrate" => RunCalibrate(args[1..]),
-            "auto-calibrate" => RunAutoCalibrate(args[1..]),
-            "infield-timing" => RunInfieldTiming(args[1..]),
-            "infield-hit-profile" => RunInfieldTiming(args[1..], profile: true),
-            "corner-line-profile" => RunCornerLineProfile(args[1..]),
-            "corner-line-games" => RunCornerLineGames(args[1..]),
-            "grounder-gap-profile" => RunGrounderGapProfile(args[1..]),
-            "grounder-gap-games" => RunGrounderGapGames(args[1..]),
-            "outfield-reach-profile" => RunOutfieldReachProfile(args[1..]),
-            "error-kinds" => RunErrorKinds(args[1..]),
-            "catch-error-range" => RunCatchErrorRange(args[1..]),
-            "bunt-fielders" => RunBuntFielders(args[1..]),
-            "grounder-advance" => RunGrounderAdvance(args[1..]),
-            "trace" => RunTrace(args[1..]),
-            "trace-diff" => RunTraceDiff(args[1..]),
-            "captain-usage" => RunCaptainUsage(args[1..]),
-            "relief-frequency" => RunReliefFrequency(args[1..]),
-            "hr-measure" => RunHrMeasure(args[1..]),
-            "analytics-profile" => RunAnalyticsProfile(args[1..]),
-            "over-the-head" => RunOverTheHead(args[1..]),
-            "home-throws" => RunHomeThrows(args[1..]),
-            "pitcher-role-calibration" => RunPitcherRoleCalibration(args[1..]),
-            "monkey" => KokoSim.Balance.Monkey.MonkeyCommand.Run(args[1..]),
-            "save-json" => RunSaveJson(args[1..]),
-            _ => Fail($"未知のコマンド: {args[0]}"),
-        };
-    }
+        ["simulate"] = a => RunSimulate(a),
+        ["simulate-games"] = a => RunSimulateGames(a),
+        ["simulate-career"] = a => RunSimulateCareer(a),
+        ["simulate-nation"] = a => RunSimulateNation(a),
+        ["simulate-manager"] = a => RunSimulateManager(a),
+        ["simulate-tiers"] = a => RunSimulateTiers(a),
+        ["defense-sensitivity"] = a => RunDefenseSensitivity(a),
+        ["ability-sweep"] = a => RunAbilitySweep(a),
+        ["ability-readability"] = a => RunAbilityReadability(a),
+        ["save-growth"] = a => RunSaveGrowth(a),
+        ["spring-choice"] = a => RunSpringChoice(a),
+        ["growth-shape"] = a => RunGrowthShape(a),
+        ["skill-acquisition"] = a => RunSkillAcquisition(a),
+        ["pitch-around"] = a => RunPitchAround(a),
+        ["sidearm-profile"] = a => RunSidearmProfile(a),
+        ["ai-pitcher-growth"] = a => RunAiPitcherGrowth(a),
+        ["calibrate"] = a => RunCalibrate(a),
+        ["auto-calibrate"] = a => RunAutoCalibrate(a),
+        ["infield-timing"] = a => RunInfieldTiming(a),
+        ["infield-hit-profile"] = a => RunInfieldTiming(a, profile: true),
+        ["corner-line-profile"] = a => RunCornerLineProfile(a),
+        ["corner-line-games"] = a => RunCornerLineGames(a),
+        ["grounder-gap-profile"] = a => RunGrounderGapProfile(a),
+        ["grounder-gap-games"] = a => RunGrounderGapGames(a),
+        ["outfield-reach-profile"] = a => RunOutfieldReachProfile(a),
+        ["error-kinds"] = a => RunErrorKinds(a),
+        ["catch-error-range"] = a => RunCatchErrorRange(a),
+        ["bunt-fielders"] = a => RunBuntFielders(a),
+        ["grounder-advance"] = a => RunGrounderAdvance(a),
+        ["trace"] = a => RunTrace(a),
+        ["trace-diff"] = a => RunTraceDiff(a),
+        ["relief-frequency"] = a => RunReliefFrequency(a),
+        ["hr-measure"] = a => RunHrMeasure(a),
+        ["analytics-profile"] = a => RunAnalyticsProfile(a),
+        ["home-throws"] = a => RunHomeThrows(a),
+        ["pitcher-role-calibration"] = a => RunPitcherRoleCalibration(a),
+        ["monkey"] = a => KokoSim.Balance.Monkey.MonkeyCommand.Run(a),
+        ["save-json"] = a => RunSaveJson(a),
+    };
+
+    private static int Dispatch(string[] args)
+        => Commands.TryGetValue(args[0], out var run) ? run(args[1..]) : Fail($"未知のコマンド: {args[0]}");
 
     /// <summary>デバッグ観測（設計書17 §4.4）: 1球単位のトレースを JSONL で書き出す。</summary>
     private static int RunTrace(string[] args)
@@ -291,7 +289,7 @@ internal static class CommandLine
         return 0;
     }
 
-    /// <summary>くさい所（issue #872）の効果測定: 強打者×制球3段で「方針なし／くさい所」を比べる。</summary>
+    /// <summary>投法（サイドスロー）の効き目（issue #1974）: 同じ能力の投手を上手・横手で投げさせ、右打者・左打者への成績と変化量を並べる。</summary>
     private static int RunSidearmProfile(string[] args)
     {
         var atBats = 100_000;
@@ -339,6 +337,7 @@ internal static class CommandLine
         return 0;
     }
 
+    /// <summary>くさい所（issue #872）の効果測定: 強打者×制球3段で「方針なし／くさい所」を比べる。</summary>
     private static int RunPitchAround(string[] args)
     {
         var atBats = 200_000;
@@ -618,6 +617,7 @@ internal static class CommandLine
         return 0;
     }
 
+    /// <summary>長年プレイしたときのセーブの大きさ・保存/読込の時間（issue #1414）。セーブの形や保存の方式を変えたときに前後を比べる。</summary>
     private static int RunSaveGrowth(string[] args)
     {
         var years = new[] { 10, 30, 50 };
@@ -897,42 +897,6 @@ internal static class CommandLine
         return 0;
     }
 
-    /// <summary>
-    /// 主将の起用ジレンマ（issue #860 C）: 「主将スタメン」と「最良選手スタメン＋主将ベンチ（伝令）」の
-    /// 勝率比較。係数も帯も動かさない計測専用コマンド。
-    /// </summary>
-    private static int RunCaptainUsage(string[] args)
-    {
-        var games = 3000;
-        var seed = 42UL;
-        string? reportPath = null;
-        string? coefficientsPath = null;
-        var leadership = 85;
-        var mental = 75;
-        var battingGap = 10;
-
-        for (var i = 0; i < args.Length; i++)
-        {
-            switch (args[i])
-            {
-                case "--games": games = RequireInt(args, ref i); break;
-                case "--seed": seed = RequireULong(args, ref i); break;
-                case "--report": reportPath = RequireValue(args, ref i); break;
-                case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
-                case "--leadership": leadership = RequireInt(args, ref i); break;
-                case "--mental": mental = RequireInt(args, ref i); break;
-                case "--batting-gap": battingGap = RequireInt(args, ref i); break;
-                default: return Fail($"未知のオプション: {args[i]}");
-            }
-        }
-
-        var result = KokoSim.Balance.CaptainUsageSimulation.Run(games, seed, coefficientsPath, leadership, mental, battingGap);
-        var text = KokoSim.Balance.CaptainUsageSimulation.Report(result, seed, leadership, mental, battingGap);
-        Console.Write(text);
-        WriteReport(reportPath, text);
-        return 0;
-    }
-
     /// <summary>敵AIの継投の出方をティア別・理由別に測る（issue #2370）。係数・帯・解決式は一切変えない計測専用コマンド。</summary>
     private static int RunReliefFrequency(string[] args)
     {
@@ -950,30 +914,6 @@ internal static class CommandLine
             }
         }
         var text = ReliefFrequency.Report(ReliefFrequency.Run(games, seed), games, seed);
-        Console.Write(text);
-        WriteReport(reportPath, text);
-        return 0;
-    }
-
-    /// <summary>「頭を越えた！」字幕の対象打球の実測（issue #1738）。係数・帯・解決式は一切変えない計測専用コマンド。</summary>
-    private static int RunOverTheHead(string[] args)
-    {
-        var atBats = 400000;
-        var seed = 42UL;
-        string? reportPath = null;
-        string? stadiumId = null;
-        for (var i = 0; i < args.Length; i++)
-        {
-            switch (args[i])
-            {
-                case "--stadium": stadiumId = RequireValue(args, ref i); break;
-                case "--at-bats": atBats = RequireInt(args, ref i); break;
-                case "--seed": seed = RequireULong(args, ref i); break;
-                case "--report": reportPath = RequireValue(args, ref i); break;
-                default: return Fail($"未知のオプション: {args[i]}");
-            }
-        }
-        var text = AtBatSimulation.OverTheHeadProbe(atBats, seed, ResolveStadium(stadiumId));
         Console.Write(text);
         WriteReport(reportPath, text);
         return 0;
@@ -1010,7 +950,7 @@ internal static class CommandLine
         return 0;
     }
 
-    /// <summary>本塁打の実測（issue #1014）。係数・帯・解決式は一切変えない計測専用コマンド。</summary>
+    /// <summary>分析の指標の校正（設計書24 P3b・issue #1911）: 比の線・FIP・LOB%・分位表・能力で決まる分と揺れを測る。係数・帯は動かさない計測専用コマンド。</summary>
     private static int RunAnalyticsProfile(string[] args)
     {
         var games = 8000;
@@ -1034,6 +974,7 @@ internal static class CommandLine
         return 0;
     }
 
+    /// <summary>本塁打の実測（issue #1014）。係数・帯・解決式は一切変えない計測専用コマンド。</summary>
     private static int RunHrMeasure(string[] args)
     {
         var o = new HomeRunMeasurement.Options();
@@ -1297,8 +1238,10 @@ internal static class CommandLine
         var p = KokoSim.Balance.GrounderGapGames.Run(games, seed, brain, noRunnerAlignment, coefficientsPath, shift);
         if (summaryLabel is not null)
         {
-            // 掃引の比較用に1行だけ出す（見出しは --summary-header で別に出す）。
-            Console.WriteLine(KokoSim.Balance.GrounderGapGames.SummaryRow(p, summaryLabel));
+            // 掃引の比較用に1行だけ出す。--report にも書く（ファイルには見出し行を付ける・issue #3093）。
+            var row = KokoSim.Balance.GrounderGapGames.SummaryRow(p, summaryLabel);
+            Console.WriteLine(row);
+            WriteReport(reportPath, KokoSim.Balance.GrounderGapGames.SummaryHeader + "\n" + row + "\n");
             return 0;
         }
         var text = KokoSim.Balance.GrounderGapGames.ToMarkdown(p, brain, noRunnerAlignment, seed);
@@ -1610,22 +1553,34 @@ internal static class CommandLine
         Console.WriteLine("KokoSim.Balance — ヘッドレスシミュレーションCLI");
         Console.WriteLine();
         Console.WriteLine("使い方:");
-        Console.WriteLine("  simulate        [--at-bats N] [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--stadium ID] [--histogram] [--apex] [--by-pitcher-rank] [--matchup-grid] [--pa-per-game 76]");
+        Console.WriteLine("  simulate        [--at-bats N] [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--stadium ID] [--histogram] [--apex] [--fly-shape] [--by-pitcher-rank] [--matchup-grid] [--pa-per-game 76]");
         Console.WriteLine("  simulate-games  [--games N]   [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--stadium ID] [--weather] [--tactics]");
+        Console.WriteLine("  calibrate       [--seed S] [--report path] [--coefficients path]   # 走塁・送球・バントの物理値の表（設計書02 §4。表の「平均50」は物理Lv50＝表示43）");
+        Console.WriteLine("  infield-timing  [--at-bats N] [--seed S] [--coefficients path] [--stadium ID]   # 内野ゴロの判定marginの分布（issue #358・計測のみ）");
+        Console.WriteLine("  infield-hit-profile [--at-bats N] [--seed S] [--coefficients path] [--stadium ID]   # 内野安打の型別内訳（issue #759）");
+        Console.WriteLine("  corner-line-profile [--at-bats N] [--seed S] [--coefficients path] [--stadium ID]   # 一塁手・三塁手の線際/間の分布を打席単位で（issue #1640）");
+        Console.WriteLine("  corner-line-games   [--games N] [--seed S] [--coefficients path] [--stadium ID] [--weather]   # 同じ検討を試合単位で（issue #1640）");
+        Console.WriteLine("  grounder-gap-profile [--at-bats N] [--seed S] [--coefficients path] [--stadium ID]   # 内野ゴロの向き別の抜けた/止まった（issue #1789）");
+        Console.WriteLine("  grounder-gap-games [--games N] [--seed S] [--report path] [--coefficients path] [--brain none|standard|ai] [--no-runner-alignment] [--dp-lateral X] [--dp-forward X] [--pickoff-lateral X] [--ss-max-lateral X] [--summary ラベル] [--check-through N]");
+        Console.WriteLine("                  # 試合の経路でセンター方向のゴロの抜け方を測る（issue #2249）。--summary は掃引用の1行（--report には見出し行つきで書く）");
+        Console.WriteLine("  outfield-reach-profile [--at-bats N] [--seed S] [--coefficients path] [--stadium ID] [--csv path]   # 外野手の到達：距離×滞空時間の捕球率（issue #1802）");
+        Console.WriteLine("  error-kinds     [--games N] [--seed S] [--coefficients path]   # 失策の種類別の出現数（issue #812）");
+        Console.WriteLine("  catch-error-range [--games N] [--seed S] [--coefficients path]   # 捕球失策の範囲の実測");
+        Console.WriteLine("  bunt-fielders   [--games N] [--seed S] [--coefficients path] [--set key=value;key=value|...]   # バント処理の野手の内訳と犠打の結果を係数の組ごとに並べる（issue #2304）");
+        Console.WriteLine("  grounder-advance [--games N] [--seed S]   # 走者二塁のゴロ凡打で三塁へ走った割合と憤死率（issue #1418）");
+        Console.WriteLine("  home-throws     [--games N] [--seed S] [--report path] [--coefficients path] [--tactics]   # 本塁への送球の実測。--tactics は両チームに StandardTacticsBrain を付与（敬遠/重盗の校正用）");
         Console.WriteLine("  relief-frequency [--games N] [--seed S] [--report path]   # 敵AIの継投の出方（ティア別・理由別・先発の降板回。issue #2370・計測のみ）");
-        Console.WriteLine("  over-the-head   [--at-bats N] [--seed S] [--report path] [--stadium ID]   # 「頭を越えた！」字幕の対象打球の実測（issue #1738・計測のみ）");
         Console.WriteLine("  pitcher-role-calibration [--cohorts N] [--seed S] [--report path] [--coefficients path]   # 入部時点の投手寄り率の実測（issue #1792・計測のみ）");
         Console.WriteLine("  monkey [--seed S] [--minutes M] [--max-cases N] [--kinds match,illegal,save,nation] [--corpus path] [--report path] [--json path] [--replay mk1:...]   # 乱打して壊れ方を探す（設計書26・issue #2077）");
         Console.WriteLine("  save-json --in path.sav --out path.json   # セーブを人が読める JSON に書き出す（全国ロスターを戻す・issue #2192）");
         Console.WriteLine("  analytics-profile [--games N] [--seed S] [--skills-only] [--report path]");
         Console.WriteLine("  hr-measure      [--games N]   [--seed S] [--report path] [--save path/to.sav] [--only id,id] [--coefficients path]");
         Console.WriteLine("                  # 本塁打の実測（issue #1014・計測のみ）: 帯の条件／球場別／季節の気温／実ゲーム条件（県大会・甲子園）／ティア格子／監督の試合");
-        Console.WriteLine("                  [--tactics]                              # 両チームに StandardTacticsBrain を付与（敬遠/重盗の校正用）");
         Console.WriteLine("  simulate-tiers  [--games N]   [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--compress-slope X] [--compress-pivot Y] [--compress-knee Z]");
         Console.WriteLine("                  # ティア格子（強度30〜60の総当たり）＋実プレイの自校vs相手校＋ランク式の食い違い（issue #536・計測のみ）");
         Console.WriteLine("  defense-sensitivity [--games N] [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--cache path] [--budget-sec S]");
         Console.WriteLine("                  # 走力・守備を20/50/80/100に固定した守備側の失点・BABIP・アウト率＋打撃±30との比較（issue #832・計測のみ）");
-        Console.WriteLine("  sidearm-profile [--atbats N] [--seed S] [--report path] [--coefficients ...]   # 投法（サイドスロー）の効き目（issue #1974）");
+        Console.WriteLine("  sidearm-profile [--atbats N] [--seed S] [--report path] [--coefficients ...]   # 投法（サイドスロー）の効き目（issue #1974）。上手/横手で同じ投手を比べる＝投法の効きを変えたとき・新しい投法を足したときに回す");
         Console.WriteLine("  pitch-around    [--atbats N] [--seed S] [--report path] [--coefficients ...]   # くさい所（縁狙い）の効果測定（issue #872）");
         Console.WriteLine("  auto-calibrate  [--map data/calibration-map.yaml] [--coefficients ...] [--targets ...] [--seeds 42] [--at-bats 6000] [--games 400]");
         Console.WriteLine("                  [--budget-sec S] [--trials out/auto-calibrate-trials.json] [--resume] [--report out/auto-calibrate.md] [--apply]");
@@ -1638,17 +1593,17 @@ internal static class CommandLine
         Console.WriteLine("                  # 能力を1つずつ20/80に振り結果が動くかを見る（issue #840・片側だけ変更・先攻後攻入れ替え）");
         Console.WriteLine("  ability-readability [--games N] [--spread-games N] [--seed S] [--report path] [--only id,id] [--delta 10] [--official-games 10] [--practice-games 15] [--ace-share 0.5]");
         Console.WriteLine("                  # 見えない能力の読み取りやすさ（主指標を何年で読めるか・ほかの能力との混ざり・能力で決まる分。設計書25 段階6・計測のみ）");
-        Console.WriteLine("  growth-shape    [--years 3] [--schools 400] [--games-per-school 10] [--diagnose-games 400] [--judge-schools 2000] [--mix 球速分:変化球分 ...] [--plan 名前:Menu=分,... ...] [--seed S] [--report path] [--targets data/balance-targets.yaml]");
+        Console.WriteLine("  growth-shape    [--years 3] [--schools 400] [--games-per-school 10] [--diagnose-games 400] [--judge-schools 0（既定＝判定表を出さない。例 2000）] [--mix 球速分:変化球分 ...] [--plan 名前:Menu=分,... ...] [--seed S] [--report path] [--targets data/balance-targets.yaml]");
         Console.WriteLine("                  # 育成の形: 練習の当て方ごとに新入生を育て、能力の相関・尖った型の割合・尖った育て方の強さを出す（設計書25 段階7・#2065）");
         Console.WriteLine("  save-growth     [--years 10,30,50] [--seed S] [--report path]");
+        Console.WriteLine("                  # 長年プレイのセーブの大きさ・保存/読込の時間（卒業生を丸ごと持つ旧方式と名前の表の新方式・issue #1414）。セーブの形・保存方式を変えたとき前後を比べる");
         Console.WriteLine("  ai-pitcher-growth [--games 1000] [--schools 60] [--seed S] [--report path]  AI校の投手の成長が球種表に乗っているかと、自校・格下の勝率（issue #2958）");
         Console.WriteLine("  spring-choice   [--years 5] [--careers 20] [--prefs tottori,gunma,osaka] [--start Weak|Middle|Strong] [--spring-fame-factor F] [--seed S] [--report path]  春季大会に毎年出る/毎年辞退するの比較（issue #1820）");
         Console.WriteLine("  skill-acquisition [--schools 100] [--seed S] [--report path]   特殊能力の後天習得・克服・開示の頻度（#1471）");
-        Console.WriteLine("                  # 長年プレイのセーブの大きさ・保存/読込の時間（卒業生を丸ごと持つ旧方式と名前の表の新方式・issue #1414）");
         Console.WriteLine("  simulate-career [--years N]   [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--events data/events.yaml]");
         Console.WriteLine("  simulate-nation [--years N]   [--seed S] [--report path] [--school-names data/school-names.yaml]");
         Console.WriteLine("                  [--autumn data] [--start-year 2025]   # 秋の大会フロー(秋季→地区→神宮→センバツ)を併走");
-        Console.WriteLine("  simulate-manager[--years N]   [--seed S] [--report path] [--coefficients data/coefficients.yaml]");
+        Console.WriteLine("  simulate-manager [--years N]   [--seed S] [--report path] [--coefficients data/coefficients.yaml]");
         Console.WriteLine("                  [--autumn data] [--start-year 2025]   # 監督校の秋季→センバツ経路を記録");
         Console.WriteLine();
         Console.WriteLine("  # デバッグ観測（設計書17）");
