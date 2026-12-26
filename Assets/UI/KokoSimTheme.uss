@@ -183,7 +183,7 @@
 /* ===== 等級チップ（S〜G 共通カラー, 色覚対応で文字併記） ===== */
 /* 等級チップはパワプロ風レター画像（components.uss .rank-chip と同方式のミラー）。
    文字は画像に焼き込み済み。Label テキストはレイアウト幅のために残し透明化する。
-   塗り色（バー・レーダー等）は tokens.uss --rank-* ＝画像から抽出した代表色（RankPalette.cs と3面同期）。 */
+   塗り色（バー・レーダー等）は RankPalette.cs（C#が正）の画像から抽出した代表色。 */
 .grade {
     min-width: 28px;
     height: 30px;

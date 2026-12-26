@@ -904,7 +904,7 @@ namespace KokoSim.Unity.Components
 
         /// <summary>
         /// 能力バー行（アイコン／能力名＋副題／ランクチップ／バー／数値／補足）。
-        /// バー色はランク連動（RankPalette＝tokens.uss --rank-*）で、画面側で色を決めない。
+        /// バー色はランク連動（RankPalette）で、画面側で色を決めない。
         /// </summary>
         public static VisualElement AbilityRow(AbilityRowData d)
         {

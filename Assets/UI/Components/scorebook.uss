@@ -224,7 +224,7 @@
 .sbk .rank-chip--sbk36 { min-width: 36px; width: 36px; height: 36px; padding: 0; flex-shrink: 0; }
 
 /* ── ConditionFace：この試作では輪郭リングを出さない（白カードの上なので「普通」も溶けない） ── */
-.sbk .cond-face { --face-ring: rgba(0, 0, 0, 0); }   /* 調子の色は全画面共通（tokens.uss --cond-*）。ここでは輪郭だけ消す */
+.sbk .cond-face { --face-ring: rgba(0, 0, 0, 0); }   /* 調子の色は全画面共通（ConditionFace.cs）。ここでは輪郭だけ消す */
 .sbk .cond-face--26 { width: 26px; height: 26px; }
 .sbk .cond-face--24 { width: 24px; height: 24px; }
 
@@ -292,7 +292,7 @@
 .sbk {
     /* 面 */
     --sf-base: #F2EFE8;  --color-field: #F2EFE8;
-    --sf-raise: #F2EFE8; --color-strip: #F2EFE8;
+    --color-strip: #F2EFE8;
     --sf-card: #FFFFFF;  --color-panel: #FFFFFF;
     --sf-inset: #F4F1EA; --color-panel-deep: #F4F1EA;
     --sf-hover: #ECE8DF; --color-panel-hover: #ECE8DF;
@@ -300,7 +300,7 @@
     --color-row-hover: #F7F5F0;
     /* 文字（--ink は文字色として残す。枠は下で個別に淡色へ） */
     --ink: #1D1B18;
-    --tx-1: #1D1B18; --color-chalk: #1D1B18; --day-tx-1: #1D1B18;
+    --tx-1: #1D1B18; --color-chalk: #1D1B18;
     --tx-2: #6F6A60; --color-muted: #6F6A60; --day-tx-2: #6F6A60;
     --tx-3: #8A857A; --color-faint: #8A857A; --day-tx-3: #8A857A;
     /* 線 */
