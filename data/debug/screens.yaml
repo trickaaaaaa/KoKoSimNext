@@ -481,6 +481,54 @@ screens:
       - read: ngs-district
       - shot: 02-saitama-district-field
 
+  # ── 大会展望の軽いバグ3件（issue #3013）。近畿の出場校決定戦の文・打席だけの選手の行 ──
+  - id: tournament-preview-playoff-3013
+    name: "近畿（滋賀）の出場校決定戦の大会展望に「秋季近畿大会」が出て「明治神宮」「地区の頂点」が出ない（issue #3013 項目2）"
+    steps:
+      - new_game: {seed: 1, prefecture: 24, school: 湖北台, district: 0}
+      - call: RegionalEntry.StartPlayoffForCapture()
+      - read: =GameSession.Current.Kind
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
+      - show: TournamentPreview
+      - wait: 20
+      - shot: 00-opened
+      - click: tp-go-preview
+      - wait: 20
+      - read: tp-meta
+      - read: tp-lead
+      - shot: 01-playoff-preview
+
+  - id: tournament-preview-scope-3013
+    name: "夏の甲子園の展望で成績の切替を「今大会」にしても、次のセンバツの展望は地区大会の側から始まる（issue #3013 項目1）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - boost_roster: {level: 95, cap: 99}
+      - advance_to_kind: SummerKoshien
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - read: .seg-tab[0]
+      - click: .seg-tab[1]
+      - wait: 5
+      - read: tp-ed-tag
+      - shot: 01-koshien-current-scope
+      - advance_to_kind: SenbatsuKoshien
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - read: tp-ed-tag
+      - shot: 02-senbatsu-opens-regional
+
   # ── 指導者講習会（issue #1483）。冬のオフ（第41週）に出る質問（費用・今年のテーマ・効果）→ 選ぶ → 何を学んで何が上がったか ──
   - id: rename-in-tournament-3011
     name: "大会の途中で自校を改名しても出場校一覧で自校が「〜高校」付きで揃う（issue #3011 項目7）"
@@ -3977,10 +4025,14 @@ screens:
       - call: HomeState.Current.ConsumeBanner()
       - call: EventService.Clear()
       - read: =GameSession.Current.Kind
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
       - show: TournamentPreview
-      - wait: 10
+      - wait: 20
+      - shot: 00-opened
       - click: tp-go-preview
-      - wait: 10
+      - wait: 20
       - read: tp-meta
       - read: tp-lead
       - shot: 01-aomori
@@ -3990,10 +4042,14 @@ screens:
       - call: HomeState.Current.ConsumeBanner()
       - call: EventService.Clear()
       - read: =GameSession.Current.Kind
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
       - show: TournamentPreview
-      - wait: 10
+      - wait: 20
+      - shot: 00-opened
       - click: tp-go-preview
-      - wait: 10
+      - wait: 20
       - read: tp-meta
       - read: tp-lead
       - shot: 02-shiga

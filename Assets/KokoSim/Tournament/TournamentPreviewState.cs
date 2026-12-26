@@ -133,6 +133,12 @@ namespace KokoSim.Unity.Tournament
                 : KokoSim.Engine.Stats.AutumnStatsScope.IsAutumn(kind) ? StatScope.Autumn
                 : StatScope.CurrentTournament;
 
+        /// <summary>
+        /// 描画時の成績スコープ。大会が替わった（種類か年が違う）ら既定へ戻し、同じ大会の間は選んだ切替を保つ（issue #3013）。
+        /// </summary>
+        public static StatScope ScopeForTournament(StatScope current, (TK Kind, int Year)? last, (TK Kind, int Year) now)
+            => last != now ? DefaultScopeOf(now.Kind) : current;
+
         /// <summary>大会が開催中でなければ null（呼び出し側は空状態を出す）。</summary>
         public View Build()
         {
@@ -336,6 +342,10 @@ namespace KokoSim.Unity.Tournament
         {
             if (d.Runner is BlockLeagueRunner league)
                 return (PreviewStages.LeagueOf(d.Kind), league.AdvancePerBlock, "県大会");
+            // 近畿の出場校決定戦（2校の一発勝負）は本番の地区大会と別の文にする（issue #3013）。
+            if (KokoSim.Unity.Shell.RegionalEntry.IsPlayoff(d.Kind, d.Field))
+                return (PreviewStage.RegionalPlayoff, 1, "秋季" + KokoSim.Unity.Shell.RegionalEntry.RegionDisplayName(
+                    PrefectureNames.RegionOf(KokoSim.Unity.Shell.NationService.PrefectureId)) + "大会");
             return d.Kind switch
             {
                 TK.Summer => (PreviewStage.SummerPrefecture, 1, KokoSim.Engine.Season.DisplayNames.Current.Koshien),
@@ -644,9 +654,10 @@ namespace KokoSim.Unity.Tournament
             row.Avg = row.HomeRuns = row.Rbi = row.Era = row.Innings = row.StrikeOuts = "—";
             if (stats == null) return;
 
-            if (stats.Batting.AtBats > 0)
+            if (stats.Batting.PlateAppearances > 0)
             {
-                row.Avg = KokoSim.Unity.Match.MatchLiveStatsProvider.Avg(stats.Batting.Average);
+                // 打数0（犠飛・四球だけ）は打率だけ「—」のまま。本塁打・打点は打席があれば数字で出す（issue #3013）。
+                if (stats.Batting.AtBats > 0) row.Avg = KokoSim.Unity.Match.MatchLiveStatsProvider.Avg(stats.Batting.Average);
                 row.HomeRuns = stats.Batting.HomeRuns.ToString();
                 row.Rbi = stats.Batting.Rbi.ToString();
             }

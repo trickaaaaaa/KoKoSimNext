@@ -16,6 +16,7 @@ namespace KokoSim.EditorTests
         private const int TwoWay = 2;
         private const int PitcherOnly = 3;
         private const int Bench = 4;
+        private const int SacOnly = 5;
 
         private static PlayerStats StatsOf(int id)
         {
@@ -26,6 +27,8 @@ namespace KokoSim.EditorTests
                 {
                     new BattingLine(1, FieldPosition.CenterField, "野手", 4, 4, 2, 0, 0, 1, 0, 1, 0, SourceId: Batter),
                     new BattingLine(2, FieldPosition.Pitcher, "二刀流", 4, 4, 1, 0, 0, 0, 0, 1, 0, SourceId: TwoWay),
+                    // 打席1・打数0・打点1（犠飛だけ）の代打（issue #3013）
+                    new BattingLine(3, FieldPosition.LeftField, "代打", 1, 0, 0, 0, 0, 0, 1, 0, 0, SourceId: SacOnly, SacrificeFlies: 1),
                 },
                 AwayPitching = new[]
                 {
@@ -72,6 +75,32 @@ namespace KokoSim.EditorTests
             var row = Fill(StatsOf(Bench));
             foreach (var cell in new[] { row.Avg, row.HomeRuns, row.Rbi, row.Era, row.Innings, row.StrikeOuts })
                 Assert.AreEqual("—", cell);
+        }
+
+        [Test]
+        public void FillStats_PlateAppearanceWithoutAtBat_ShowsRbiAndHomeRunsButDashAvg()
+        {
+            var row = Fill(StatsOf(SacOnly));
+            Assert.AreEqual("—", row.Avg);
+            Assert.AreEqual("0", row.HomeRuns);
+            Assert.AreEqual("1", row.Rbi);
+        }
+
+        [Test]
+        public void ScopeForTournament_ResetsOnlyWhenTournamentChanges()
+        {
+            var chosen = TournamentPreviewState.StatScope.CurrentTournament;
+            var summer = (TournamentKind.SummerKoshien, 1);
+            // 同じ大会（種類も年も同じ）の間は選んだ切替を保つ。
+            Assert.AreEqual(chosen, TournamentPreviewState.ScopeForTournament(chosen, summer, summer));
+            // 種類が替われば既定へ。年だけ替わっても（センバツ→次の年のセンバツ）既定へ。
+            Assert.AreEqual(TournamentPreviewState.StatScope.RegionalQualifier,
+                TournamentPreviewState.ScopeForTournament(chosen, summer, (TournamentKind.SenbatsuKoshien, 1)));
+            Assert.AreEqual(TournamentPreviewState.StatScope.PrefQualifier,
+                TournamentPreviewState.ScopeForTournament(chosen, summer, (TournamentKind.SummerKoshien, 2)));
+            // 最初の描画（まだ何も覚えていない）も既定から。
+            Assert.AreEqual(TournamentPreviewState.StatScope.PrefQualifier,
+                TournamentPreviewState.ScopeForTournament(chosen, null, summer));
         }
 
         [Test]

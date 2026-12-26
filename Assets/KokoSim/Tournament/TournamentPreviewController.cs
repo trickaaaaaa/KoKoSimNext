@@ -572,6 +572,8 @@ namespace KokoSim.Unity.Tournament
 
         private int? _entrantSchool;   // 右ペインに出している学校ID（null＝先頭を出す）
         private TournamentPreviewState.StatScope _entrantScope = TournamentPreviewState.StatScope.PrefQualifier;
+        // 最後に成績の切替を決めた大会（種類と年）。替わったら既定へ戻す（issue #3013）。
+        private (KokoSim.Engine.Season.TournamentKind Kind, int Year)? _entrantScopeTournament;
 
         /// <summary>
         /// 出場校の名簿を描く。県大会（Entrants が空）ではセクションごと出さない
@@ -663,6 +665,10 @@ namespace KokoSim.Unity.Tournament
                 : TournamentPreviewState.StatScope.PrefQualifier;
             // 地区大会・神宮大会は「この秋」の通算だけで、切替の枠は出さない（issue #1848・#1849）。
             var hasQualifierTab = senbatsu || koshien;
+            var display = KokoSim.Unity.Shell.GameSession.Current.Display;
+            var tournament = (display.Kind, KokoSim.Unity.Shell.GameSession.Current.Year);
+            _entrantScope = TournamentPreviewState.ScopeForTournament(_entrantScope, _entrantScopeTournament, tournament);
+            _entrantScopeTournament = tournament;
             if (!hasQualifierTab)
                 _entrantScope = TournamentPreviewState.DefaultScopeOf(KokoSim.Unity.Shell.GameSession.Current.Display.Kind);
             else if (_entrantScope != qualifierScope && _entrantScope != TournamentPreviewState.StatScope.CurrentTournament)
