@@ -16,11 +16,11 @@ command -v "$DOTNET" >/dev/null 2>&1 || DOTNET=/usr/local/share/dotnet/dotnet
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SLN="$ROOT/engine/KokoSim.sln"
-CI_YML="$ROOT/.github/workflows/ci.yml"
+CI_YML="${CI_YML:-$ROOT/.github/workflows/ci.yml}"   # 検査の自己確認のため差し替えられる
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-"$DOTNET" build "$SLN" -c Release >/dev/null
+[ -n "${ONLY_ABILITY_SHARDS:-}" ] || "$DOTNET" build "$SLN" -c Release >/dev/null
 
 # フィルタ式ごとに、そのシャードで走るテストの完全修飾名を列挙する。
 list_tests() {
@@ -69,7 +69,66 @@ check_job() {
   echo "OK: ${job} のシャードは全体を過不足なく覆っている"
 }
 
+# 同じ filter を ability_shard（k/n）で割っているシャードの組を確かめる（issue #3100-9）。
+# 上の check_job は同じ filter を1つにまとめて集合を比べるので、k の抜け・重複や n の食い違いを見ない。
+#   - 同じ filter の中で n が全部同じ
+#   - k が 1〜n を1回ずつ
+#   - ability_shard のあるものと無いものが混ざらない
+# bash 3.2 で動かすため mapfile・連想配列は使わない。
+check_ability_shards() { # $1=ジョブ名
+  local job="$1"
+  awk -v job="  ${job}:" '
+    /^  [^ #]/ { on = ($0 == job); next }
+    !on { next }
+    /^ *- name:/ { shard = "-"; next }
+    /^ *ability_shard:/ { v = $0; sub(/^[^"]*"/, "", v); sub(/".*$/, "", v); shard = v; next }
+    /^ *filter: "/ { f = $0; sub(/^ *filter: "/, "", f); sub(/"$/, "", f); print f "\t" shard }
+  ' "$CI_YML" | LC_ALL=C sort > "$WORK/pairs.txt"
+  local bad=0 filters f
+  filters="$(cut -f1 "$WORK/pairs.txt" | uniq)"
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    local shards
+    shards="$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$WORK/pairs.txt")"
+    if printf '%s\n' "$shards" | grep -qx -- '-'; then
+      if [ "$(printf '%s\n' "$shards" | wc -l | tr -d ' ')" != 1 ]; then
+        echo "NG: ${job} の「${f}」は ability_shard のあるものと無いものが混ざっている（または同じ filter が重複）" >&2
+        bad=1
+      fi
+      continue
+    fi
+    local ns n k
+    ns="$(printf '%s\n' "$shards" | sed 's#^[^/]*/##' | LC_ALL=C sort -u)"
+    if [ "$(printf '%s\n' "$ns" | wc -l | tr -d ' ')" != 1 ]; then
+      echo "NG: ${job} の「${f}」は ability_shard の n が食い違っている: $(printf '%s' "$ns" | tr '\n' ' ')" >&2
+      bad=1; continue
+    fi
+    n="$ns"
+    case "$n" in ''|*[!0-9]*) echo "NG: ${job} の「${f}」の ability_shard が k/n の形でない" >&2; bad=1; continue ;; esac
+    k=1
+    while [ "$k" -le "$n" ]; do
+      c="$(printf '%s\n' "$shards" | grep -cx "${k}/${n}" || true)"
+      if [ "$c" != 1 ]; then
+        echo "NG: ${job} の「${f}」の ability_shard ${k}/${n} が ${c} 個（1個でなければならない）" >&2
+        bad=1
+      fi
+      k=$((k + 1))
+    done
+    if [ "$(printf '%s\n' "$shards" | wc -l | tr -d ' ')" != "$n" ]; then
+      echo "NG: ${job} の「${f}」は ability_shard が ${n} 個でない（範囲外の k か余分がある）" >&2
+      bad=1
+    fi
+  done <<< "$filters"
+  [ "$bad" = 0 ] && echo "OK: ${job} の ability_shard は k=1..n を1回ずつ・n は揃っている"
+  return "$bad"
+}
+
 status=0
+if [ -n "${ONLY_ABILITY_SHARDS:-}" ]; then   # 自己確認用: ci.yml の写しを CI_YML で渡し、k/n の検査だけ回す
+  check_ability_shards heavy || exit 1
+  exit 0
+fi
 check_job heavy "Category=Heavy" || status=1
 check_job fast "Category!=Heavy&Category!=Perf" || status=1
+check_ability_shards heavy || status=1
 exit "$status"

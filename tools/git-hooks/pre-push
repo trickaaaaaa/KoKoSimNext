@@ -24,7 +24,7 @@ if printf '%s\n' "$diff" | grep -qE '^(data/.*\.yaml|Assets/.*\.(cs|uxml)|Assets
          echo "[pre-push] 🔴 焼いたフォントに無い字があります（ブラウザ版で □ になる）。Unity の「KokoSim/Fonts/本番用の SDF を生成」で焼き直してください。push を止めました（--no-verify で回避可）。"
          exit 1 ;;
       *) echo "$fout"
-         echo "[pre-push] 🔴 字の検査を実行できませんでした（終了コード $frc。字が無いのではなく、検査そのものの不具合）。push を止めました（--no-verify で回避可）。"
+         echo "[pre-push] 🔴 字の検査を実行できませんでした（終了コード ${frc}。字が無いのではなく、検査そのものの不具合）。push を止めました（--no-verify で回避可）。"
          exit 1 ;;
     esac
   else

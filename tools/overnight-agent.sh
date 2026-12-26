@@ -431,8 +431,15 @@ $(printf '%s\n' "$forgot" | sed 's/^/- /')" >/dev/null 2>&1 || true
   # 生成物（DLL / Resources/KokoSimData 複製）は Git 管理外（issue #785）。紛れ込んでいたら追跡から外す
   # （作業ツリーのファイルは残す＝Unity 検査で使う）。
   if [ -n "$(git -C "$wt" ls-files -- $GEN_FILES 2>/dev/null)" ]; then
-    git -C "$wt" rm -r -q --cached -- $GEN_FILES >/dev/null 2>&1 || true
+    # --ignore-unmatch が無いと、3つのうち1つでも該当が無い時点で何も外さずに失敗する（issue #2713）
+    git -C "$wt" rm -r -q --cached --ignore-unmatch -- $GEN_FILES >/dev/null 2>&1 || true
     git -C "$wt" commit -q -m "chore: untrack generated engine DLL / YAML copies (#785)" >/dev/null 2>&1 || true
+    # 外せていなければマージしない
+    if [ -n "$(git -C "$wt" ls-files -- $GEN_FILES 2>/dev/null)" ]; then
+      gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
+      note "- 🟡 #$num $title — 生成物（DLL / YAML 複製）を追跡から外せない→needs-human（マージ見送り）"
+      return
+    fi
   fi
 
   # 禁止物ガード: フォントバイナリ / 静的フォント資産 / CI 定義の改変はマージしない

@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 # pull / merge の後に engine DLL を作り直す（DLL は Git 管理外・issue #785）。
+# 信頼の判定（issue #2723）: 切り替え先の HEAD が origin のブランチかローカルのブランチに含まれるときだけ、
+# 作業ツリーのスクリプトを動かす。よそのリモートから取った差分を、読む前に動かさないため。
+# このフックは .git/hooks の写し＝切り替え先のコミットの中身ではない。変えたら bash tools/install-git-hooks.sh で入れ直す。
+trusted_head() {
+  [ -n "$(git for-each-ref --count=1 --contains HEAD refs/heads refs/remotes/origin 2>/dev/null)" ]
+}
 root="$(git rev-parse --show-toplevel)"
 [ -f "$root/tools/sync-engine-dll-if-changed.sh" ] || exit 0
+trusted_head || { echo "[engine-dll] このコミットは origin／ローカルのブランチに含まれないので自動では動かしません。中身を確かめてから bash tools/sync-engine-dll.sh を回してください。"; exit 0; }
 bash "$root/tools/sync-engine-dll-if-changed.sh" ORIG_HEAD HEAD

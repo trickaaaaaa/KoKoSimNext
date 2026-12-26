@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # ブランチを切り替えたら engine DLL を作り直す（DLL は Git 管理外・issue #785）。
 # $1=旧HEAD $2=新HEAD $3=1ならブランチ切替（0はファイル単位の checkout＝対象外）
+# 信頼の判定（issue #2723）: 切り替え先の HEAD が origin のブランチかローカルのブランチに含まれるときだけ、
+# 作業ツリーのスクリプトを動かす。よそのリモートから取った差分を、読む前に動かさないため。
+# このフックは .git/hooks の写し＝切り替え先のコミットの中身ではない。変えたら bash tools/install-git-hooks.sh で入れ直す。
+trusted_head() {
+  [ -n "$(git for-each-ref --count=1 --contains HEAD refs/heads refs/remotes/origin 2>/dev/null)" ]
+}
 [ "${3:-0}" = 1 ] || exit 0
 # rebase の途中で走る checkout は無視する（完了時に post-rewrite が1回だけ回す）
 gd="$(git rev-parse --git-dir 2>/dev/null)" || exit 0
 [ -d "$gd/rebase-merge" ] || [ -d "$gd/rebase-apply" ] && exit 0
 root="$(git rev-parse --show-toplevel)"
 [ -f "$root/tools/sync-engine-dll-if-changed.sh" ] || exit 0   # 導入前の古いコミットを checkout した場合
+trusted_head || { echo "[engine-dll] このコミットは origin／ローカルのブランチに含まれないので自動では動かしません。中身を確かめてから bash tools/sync-engine-dll.sh を回してください。"; exit 0; }
 bash "$root/tools/sync-engine-dll-if-changed.sh" "$1" "$2"
