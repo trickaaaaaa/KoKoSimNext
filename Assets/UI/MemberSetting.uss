@@ -157,6 +157,8 @@
     white-space: normal;
     margin: 8px 4px 4px 4px;
 }
+/* 大会中は背番号を変えられない＝効かない操作の案内は出さない（#1749・#3015） */
+.ms-locked .ms-out__note { display: none; }
 .ms-hidden { display: none; }
 .sbk Button.ms-auto-btn {
     height: 46px;

@@ -87,6 +87,8 @@
 .mres-line__h--sum { color: var(--ms-ink); }
 .mres-line__name { font-size: 17px; color: var(--ms-ink); }
 .mres-line__name--lose { color: var(--ms-tx-2); }
+/* 9字以上の校名（SchoolNames.IsLong）は14px＝10字で140pxで欄に収まる（#3015） */
+.mres-line__name--long { font-size: 14px; }
 .mres-line__runs { font-size: 20px; }
 .mres-line__x { font-size: 17px; color: var(--mr-muted); }
 .mres-line__sum { font-size: 26px; color: var(--ms-ink); }

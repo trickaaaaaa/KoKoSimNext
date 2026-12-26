@@ -32,8 +32,8 @@
     --pa-brown: #8f6233;
     --pa-mid: #55524b;
 }
-.pa-root Label { margin: 0; padding: 0; }
-/* ↑ は「クラス＋型」で単一クラスより強い。余白を持つ Label は下で .pa-root を前に付けて指定する。 */
+.pa-body Label { margin: 0; padding: 0; }
+/* ↑ は「クラス＋型」で単一クラスより強い。上の共通の帯（TopBar）の Label には効かせない＝本体だけ（#3015）。余白を持つ Label は下で .pa-root を前に付けて指定する。 */
 
 /* カードの色（アイコンの地・帯の線・棒の塗り） */
 .pa-k-red { --pa-k: var(--pa-red); }
@@ -158,7 +158,7 @@
     background-color: var(--sf-card); color: var(--pa-ink);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
-.pa-tourn { width: 200px; flex-shrink: 0; margin-left: 8px; }
+.pa-root .pa-tourn { width: 200px; flex-shrink: 0; margin-left: 8px; }
 
 /* ── ページ ── */
 .pa-page { display: none; flex-grow: 1; min-height: 0; }
@@ -346,7 +346,7 @@
 .pa-c-n60 { width: 60px; }
 .pa-c-n66 { width: 66px; -unity-text-align: middle-right; }
 .pa-trow > .pa-cell-last, .pa-table__head > .pa-cell-last { margin-right: 0; }
-.pa-wl { width: 22px; height: 20px; border-radius: 5px; font-size: 14px; -unity-text-align: middle-center; margin-right: 8px; }
+.pa-root .pa-wl { width: 22px; height: 20px; border-radius: 5px; font-size: 14px; -unity-text-align: middle-center; margin-right: 8px; }
 .pa-root .pa-wl--w { background-color: var(--pa-win-bg); color: var(--pa-win-tx); }
 .pa-root .pa-wl--l { background-color: #d6e6f3; color: #1f4f7a; }
 .pa-root .pa-wl--d { background-color: #e6e3dc; color: #55524b; }

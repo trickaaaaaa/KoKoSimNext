@@ -118,6 +118,7 @@ namespace KokoSim.Unity.MatchResult
             if (!last) row.AddToClassList("mres-line__row--sep");
             var team = Cell(r.TeamName, "mres-line__team", "mres-line__name");
             if (!r.Won) team.AddToClassList("mres-line__name--lose");
+            if (KokoSim.Engine.Nation.SchoolNames.IsLong(r.TeamName)) team.AddToClassList("mres-line__name--long");
             row.Add(team);
             for (var i = 0; i < innings; i++)
             {

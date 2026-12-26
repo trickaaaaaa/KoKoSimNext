@@ -4710,3 +4710,66 @@ screens:
       - read: =ScreenRouter.Instance.CurrentScreen
       - read: =GameSession.Current.Kind
       - shot: 02-live
+
+  # ── #3015 軽いバグ: Unity UI（USS・UXML・部品）8件。上の帯の位置・列の見出しと中身・書体・大会別の間隔・案内文 ──
+  - id: ui-light-3015
+    name: "名簿・スカウト・練習試合の見出し／選手分析の大会別・勝敗札／大会中のメンバー案内（#3015）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - show: PlayerList
+      - wait: 8
+      - shot: 01-player-list
+      - show: ScoutScreen
+      - wait: 8
+      - shot: 02-scout
+      - show: PracticeMatch
+      - wait: 8
+      - shot: 03-practice-match
+      - show: MemberSetting
+      - wait: 8
+      - shot: 04-member-outside-tournament
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - shot: 05-list-topbar
+      - click: open-analytics
+      - wait: 8
+      - shot: 06-analytics-topbar
+      - click: .seg-tab[2]
+      - wait: 5
+      - shot: 07-by-tournament
+      - click: .pa-tab[1]
+      - wait: 5
+      - shot: 08-pitching
+
+  - id: ui-light-3015b
+    name: "スカウト候補の見出し・大会中のメンバー案内・10字校名の試合結果・練習試合の列そろえ（#3015 追い）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 2)
+      - advance_to_week: 30
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - show: ScoutScreen
+      - wait: 10
+      - call: SelectTab(1)
+      - wait: 5
+      - shot: 01-scout-candidates
+      - show: PracticeMatch
+      - wait: 8
+      - read: =GameSession.Current.InTournament
+      - shot: 02-practice-match
+      - new_game: {seed: 1}
+      - advance_weeks: 20
+      - read: =GameSession.Current.UniformNumbersLocked
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - show: MemberSetting
+      - wait: 10
+      - shot: 03-member-in-tournament

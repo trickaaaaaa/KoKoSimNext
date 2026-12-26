@@ -16,13 +16,13 @@
 .pl-split__right { flex-grow: 0; flex-shrink: 0; width: 54%; padding: 0 var(--sp-4) var(--sp-4) var(--sp-4); }
 
 /* 見出し行：井（row-well）の中に置くがパネルにはしない。列は行パネルの内容と揃える。
-   行パネル内容の左右インセット（左＝枠2+pad16／右＝枠5+pad16）を、井の padding(12) を除いた
+   行パネル内容の左右インセット（左右とも 枠1+pad16＝17px。スコアブックの枠は全周1px）を、井の padding(12) を除いた
    差分だけ見出しにも与えて、下の行パネルとカラムをそろえる。 */
 .pl-thead {
     flex-direction: row;
     align-items: center;
     background-color: rgba(0, 0, 0, 0);
-    padding: 6px 21px 8px 18px;
+    padding: 6px 17px 8px 17px;
 }
 .pl-thead .cell--head { color: var(--color-faint); }
 
