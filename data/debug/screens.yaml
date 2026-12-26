@@ -4745,3 +4745,28 @@ screens:
       - click: .pa-tab[1]
       - wait: 5
       - shot: 08-pitching
+
+  - id: ui-light-3015b
+    name: "スカウト候補の見出し・大会中のメンバー案内・10字校名の試合結果・練習試合の列そろえ（#3015 追い）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 2)
+      - advance_to_week: 30
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - show: ScoutScreen
+      - wait: 10
+      - call: SelectTab(1)
+      - wait: 5
+      - shot: 01-scout-candidates
+      - show: PracticeMatch
+      - wait: 8
+      - read: =GameSession.Current.InTournament
+      - shot: 02-practice-match
+      - advance_to_kind: Summer
+      - call: EventService.Clear()
+      - show: MemberSetting
+      - wait: 5
+      - read: =GameSession.Current.UniformNumbersLocked
+      - shot: 03-member-in-tournament
