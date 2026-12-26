@@ -950,6 +950,7 @@ Refs #${num}" >/dev/null 2>&1 ) \
   if [ "$already_merged" = 0 ] && why_left="$(unsaved_work "$wt")"; then
     note "- 📂 #$num $title — ${why_left}が残っているので worktree を消していない: ${wt}"
   else
+    keep_shots "$REPO_DIR" "$wt" 2>/dev/null
     git -C "$REPO_DIR" worktree remove --force "$wt" 2>/dev/null || true
     git -C "$REPO_DIR" branch -D "$branch" >/dev/null 2>&1 || true
   fi
