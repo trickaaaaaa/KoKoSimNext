@@ -287,11 +287,12 @@ public sealed class CalibrationMapTests
         var coeffs = File.ReadAllText(TestData.Find("coefficients.yaml"));
         var bands = CalibrationMap.Parse(map, targets);
 
-        Assert.Superset(new HashSet<string>(bands.Select(b => b.Id)), new HashSet<string>
+        // xUnit の Assert.Superset(expected, actual) は「actual が expected を全部含む」＝期待の5本が先（issue #3069）
+        Assert.Superset(new HashSet<string>
         {
             "atbat_10k.batting_average", "atbat_10k.strikeout_rate", "atbat_10k.walk_rate",
             "atbat_10k.home_run_rate", "games_10k.runs_per_team",
-        });
+        }, new HashSet<string>(bands.Select(b => b.Id)));
 
         var engineRoot = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(
             TestData.Find("coefficients.yaml")))!, "engine", "KokoSim.Engine");
