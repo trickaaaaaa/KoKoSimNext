@@ -2177,6 +2177,20 @@ captures:
     view: rig
     overrides: {MatchLiveController.StadiumIdOverrideForCapture: koshien}
     shots: [start, flight_end-0.6, flight_end]
+  - id: fence-digits-pref-large-2921
+    name: "フェンスの距離の数字：県営球場（広い・両翼100／中堅122）（issue #2921）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: pref_large_01, MatchLiveController.StadiumFieldForCapture: true}
+    shots: [start, flight_end-0.6, flight_end]
+  - id: fence-digits-center-2921
+    name: "フェンスの距離の数字：県営球場（広い）の中堅が122と出る（issue #2921）"
+    scenario: hr-wall-center-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: pref_large_01, MatchLiveController.StadiumFieldForCapture: true}
+    shots: [flight_end-1.0, flight_end-0.4, flight_end]
   - id: crowd-duel-koshien-1844
     name: "観客の丸め方：対決ビュー・ネット裏（甲子園・満員）（issue #1844）"
     scenario: steal-sign-lab

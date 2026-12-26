@@ -147,6 +147,10 @@ namespace KokoSim.Unity.Match
         /// 甲子園・神宮の観客の見え方を撮るときだけ球場ID（data/stadiums.yaml の id）を与える。既定 null＝従来と完全一致。
         /// </summary>
         public static string StadiumIdOverrideForCapture;
+#if UNITY_EDITOR
+        /// <summary>撮影専用: true なら <see cref="StadiumIdOverrideForCapture"/> の球場の寸法（フェンス距離）でも描く（既定は寸法を替えない。issue #2921）。</summary>
+        public static bool StadiumFieldForCapture;
+#endif
 
         /// <summary>
         /// 【開発用・エディタ限定】場面ジャンプで始めた試合の校名（先攻・後攻）。撮影レシピの <c>teams</c>。
@@ -4944,6 +4948,11 @@ namespace KokoSim.Unity.Match
             DuelStageRig.InitialStadiumId = _prog?.StadiumId;   // issue #905
 #if UNITY_EDITOR
             if (!string.IsNullOrEmpty(StadiumIdOverrideForCapture)) DuelStageRig.InitialStadiumId = StadiumIdOverrideForCapture;
+            if (StadiumFieldForCapture && !string.IsNullOrEmpty(StadiumIdOverrideForCapture))
+            {
+                var capStadium = KokoSim.Unity.Shell.StadiumCatalogProvider.Find(StadiumIdOverrideForCapture);
+                if (capStadium != null) DuelStageRig.InitialField = capStadium.ToFieldGeometry();
+            }
 #endif
             var rig = new DuelStageRig();
             DuelStageRig.InitialTeamColors = null;   // 静的な受け渡し窓は使ったら必ず閉じる
