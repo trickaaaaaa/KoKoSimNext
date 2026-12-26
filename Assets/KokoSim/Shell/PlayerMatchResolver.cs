@@ -242,14 +242,10 @@ namespace KokoSim.Unity.Shell
             // 永続ロスター（#80）から相手校チームを組む。使い捨て生成を廃し、秋に対戦した2年生が翌夏に成長して
             // 戻ってくる。展望（TournamentPreview）も同じ Rosters.TeamFor を通り実戦と一致する。
             var team = NationService.Rosters.TeamFor(opponent, yearIndex, Rules, calendarYear, aceRest);
-            var brain = EnemyAiFactory.BrainFor(opponent);
-            var orderRng = AiRosterFactory.CohortSeed(opponent.Id, yearIndex, GameSeed.SeedMix).Fork(0x0BDE_0000UL);
-            var reordered = brain.ComposeBattingOrder(team.BattingOrder, orderRng);
-            // 投手枠・DH枠は並べ替え前のインデックス基準なので、engine の単一入口
-            // （Team.WithBattingOrder＝同一参照から引き直す純関数）へ通す。Q21 の解決（2026-07-22）で
-            // 相手校にも当季の調子差が付き、この並べ替えは日常的に非恒等になった＝投手枠を引き直さないと
-            // 9番へ落ちた野手が登板扱いになる（issue #352）。
-            return team.WithBattingOrder(reordered) with { Tactics = brain };
+            // 打順の並べ替え（調子）と投手枠・DH枠の引き直し（issue #352）は engine の単一入口で行う。
+            // 裏試合（BackgroundMatchResolver）も同じ入口を通る＝同じ学校・同じ年度なら打順が一致する（issue #2988）。
+            return EnemyAiFactory.PrepareTeam(
+                team, EnemyAiFactory.BrainFor(opponent), opponent.Id, yearIndex, GameSeed.SeedMix);
         }
 
         /// <summary>
@@ -260,9 +256,8 @@ namespace KokoSim.Unity.Shell
         {
             var yearIndex = GameSession.Current.Year;
             var team = NationService.Rosters.PeekTeamFor(opponent, yearIndex, Rules, CalendarYear());
-            var brain = EnemyAiFactory.BrainFor(opponent);
-            var orderRng = AiRosterFactory.CohortSeed(opponent.Id, yearIndex, GameSeed.SeedMix).Fork(0x0BDE_0000UL);
-            return team.WithBattingOrder(brain.ComposeBattingOrder(team.BattingOrder, orderRng)) with { Tactics = brain };
+            return EnemyAiFactory.PrepareTeam(
+                team, EnemyAiFactory.BrainFor(opponent), opponent.Id, yearIndex, GameSeed.SeedMix);
         }
 
         /// <summary>

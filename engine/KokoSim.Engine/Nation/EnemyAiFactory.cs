@@ -1,3 +1,4 @@
+using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Tactics;
 
@@ -52,6 +53,25 @@ public static class EnemyAiFactory
         var withTraits = ManagerTraitEffects.ApplyTactics(tactics ?? new TacticsCoefficients(), managerTraits, ai);
         return new AiTacticsBrain(profile, withTraits, baserunning, ai, form, lineup, skills, fielding, roster);
     }
+
+    /// <summary>
+    /// 打順の並べ替え（調子・設計書11 §4, issue #48）の乱数の種。学校ID＋年度＋母種（<c>AiRosterDeps.SeedMix</c>）
+    /// だけで決まる専用ストリーム＝試合の乱数とは独立で、自校の相手としても裏試合でも同じ判断になる（issue #2988）。
+    /// </summary>
+    public static IRandomSource BattingOrderRng(int schoolId, int yearIndex, ulong seedMix)
+        => Roster.AiRosterFactory.CohortSeed(schoolId, yearIndex, seedMix).Fork(0x0BDE_0000UL);
+
+    /// <summary>
+    /// 相手校のチームを仕上げる単一入口（issue #2988）。采配ブレインの打順の並べ替え（調子・校風・采配力）を通し、
+    /// 投手枠・DH枠を <see cref="Team.WithBattingOrder"/> で引き直してから、ブレインを差す。自校の相手
+    /// （Shell の PlayerMatchResolver）も他校どうしの裏試合（<c>BackgroundMatchResolver</c>）もここを通す＝
+    /// 同じ学校・同じ年度なら同じ打順になる（設計書11 §5）。
+    /// </summary>
+    public static Team PrepareTeam(Team team, AiTacticsBrain brain, int schoolId, int yearIndex, ulong seedMix)
+    {
+        var reordered = brain.ComposeBattingOrder(team.BattingOrder, BattingOrderRng(schoolId, yearIndex, seedMix));
+        return team.WithBattingOrder(reordered) with { Tactics = brain };
+    }
 }
 
 /// <summary>
@@ -61,4 +81,8 @@ public static class EnemyAiFactory
 public sealed class EnemyAiBrainFactory : Tournaments.IEnemyBrainFactory
 {
     public Match.Tactics.ITacticsBrain BrainFor(School school) => EnemyAiFactory.BrainFor(school);
+
+    /// <summary>自校の相手と同じ仕上げ（<see cref="EnemyAiFactory.PrepareTeam"/>）＝打順の並べ替えまで通す（issue #2988）。</summary>
+    public Team PrepareTeam(Team team, School school, int yearIndex, ulong seedMix)
+        => EnemyAiFactory.PrepareTeam(team, EnemyAiFactory.BrainFor(school), school.Id, yearIndex, seedMix);
 }
