@@ -7,7 +7,7 @@ using KokoSim.Engine.Season;
 namespace KokoSim.Engine.Nation;
 
 /// <summary>
-/// 実体化済みの相手校（<see cref="StrengthTeamFactory.ForSchool"/> が返す <see cref="Team"/>）から
+/// 実体化済みの相手校（<see cref="Team"/>。実ゲームは永続ロスター <c>NationRosters.TeamFor</c>・既定は <see cref="StrengthTeamFactory.ForSchool"/> が返す）から
 /// 6指標の <see cref="TeamStrength"/> を求める。自校と同じ <see cref="TeamStrengthProfile"/> を通すため、
 /// レーダーの軸の意味とスケールが自校と完全に一致する（練習試合の相手選択で並べて比較できる）。
 /// 乱数を使わない純関数（不変条件#2）。

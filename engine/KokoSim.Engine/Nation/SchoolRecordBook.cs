@@ -67,7 +67,7 @@ public sealed class SchoolRecord
     public string SummerAppearanceLabel { get; internal set; } = "";
     public string SpringAppearanceLabel { get; internal set; } = "";
 
-    /// <summary>甲子園本戦の通算勝敗（<see cref="SchoolRecordBook.FoldTournament"/> が夏の甲子園で積む）。</summary>
+    /// <summary>甲子園本戦の通算勝敗（<see cref="SchoolRecordBook.FoldTournament"/> が甲子園本戦（夏・センバツ）で積む）。</summary>
     public int KoshienWins { get; internal set; }
     public int KoshienLosses { get; internal set; }
 
@@ -160,7 +160,7 @@ public sealed class SchoolRecordBook
         if (r.BestResult == BestResult.None) r.BestResult = BestResult.Appearance;
     }
 
-    /// <summary>甲子園本戦1試合ぶんの勝敗。<see cref="FoldTournament"/> が夏の甲子園で呼ぶ。</summary>
+    /// <summary>甲子園本戦1試合ぶんの勝敗。<see cref="FoldTournament"/> が甲子園本戦（夏・センバツ）で呼ぶ。</summary>
     public void RecordKoshienMatch(int winnerId, int loserId)
     {
         For(winnerId).KoshienWins++;
