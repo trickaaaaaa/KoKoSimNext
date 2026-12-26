@@ -155,6 +155,67 @@ events:
     }
 
     /// <summary>
+    /// 「去年」を使ってよいイベントの許可リスト（issue #3061）。創部1年目は部員が全員1年生＝去年は無い。
+    /// 許可は、2年目以降にしか出ない（進級・転任・前年の結果・監督やスカウトの話）ものだけ。
+    /// </summary>
+    private static readonly string[] LastYearAllowedIds =
+    {
+        "mgr_koshien_experience", "skill_overcome_grade", "scout_choose_field", "arrival_transfer",
+        "senbatsu_berth_donation",
+    };
+
+    [Fact]
+    public void RepositoryTable_LastYearOnlyInAllowedEvents()
+    {
+        var offenders = new List<string>();
+        foreach (var e in RepositoryEvents())
+        {
+            if (LastYearAllowedIds.Contains(e.Id)) continue;
+            foreach (var v in e.Variants)
+                foreach (var l in v.Lines)
+                    if ((l.Name ?? "").Contains("去年") || (l.Say ?? "").Contains("去年"))
+                        offenders.Add($"{e.Id}: {l.Say}");
+        }
+        Assert.True(offenders.Count == 0, "創部1年目でおかしくなる「去年」:\n" + string.Join("\n", offenders));
+    }
+
+    // ===== 主役が主将のとき、主将が主役を他人のように話す会話を選ばない（issue #3061） =====
+
+    private static IEnumerable<GameEvent> CaptainTalkEvents()
+        => RepositoryEvents().Where(e => e.Variants.Any(v => v.CaptainTalksAboutSubject));
+
+    [Fact]
+    public void PickScript_SubjectIsCaptain_NeverPicksCaptainTalkingAboutSubject()
+    {
+        var events = CaptainTalkEvents().ToList();
+        Assert.NotEmpty(events);
+        foreach (var e in events)
+            for (var week = 1; week <= 200; week++)
+                Assert.False(
+                    EventScheduler.PickScript(e, week, 7, new Xoshiro256Random(1), subjectIsCaptain: true).CaptainTalksAboutSubject,
+                    $"{e.Id} 週{week}: 主将が主役を他人のように話している");
+    }
+
+    [Fact]
+    public void PickScript_SubjectIsNotCaptain_PicksExactlyAsBefore()
+    {
+        foreach (var e in CaptainTalkEvents())
+            for (var week = 1; week <= 50; week++)
+            {
+                var before = EventScheduler.PickScript(e, week, 7, new Xoshiro256Random(1));
+                var after = EventScheduler.PickScript(e, week, 7, new Xoshiro256Random(1), subjectIsCaptain: false);
+                Assert.Same(before, after);
+            }
+    }
+
+    [Fact]
+    public void RepositoryTable_EveryCaptainTalkEventHasAConversationWithoutIt()
+    {
+        var bad = CaptainTalkEvents().Where(e => e.Variants.All(v => v.CaptainTalksAboutSubject)).Select(e => e.Id).ToList();
+        Assert.True(bad.Count == 0, "主将が出ない会話が1通りも無いイベント: " + string.Join(", ", bad));
+    }
+
+    /// <summary>
     /// 既存イベントが消えていないこと。文言を書き足すつもりでファイルを書き直したときに
     /// 行ごと落ちるのが一番起きやすく（実際に issue #609 の作業中、選択肢イベント2件を落とした）、
     /// <b>抽選プールが変わるので発火の乱数列まで動く</b>＝黙って「いつ何が起きるか」がずれる。

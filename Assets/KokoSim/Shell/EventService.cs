@@ -198,6 +198,8 @@ namespace KokoSim.Unity.Shell
                         FirstYearFilter = () => GameClock.YearIndex == 1,
                         // OB（卒業生）の居ない新設校では、OB会の寄付などOBが出てくる話を出さない（issue #1615）。
                         ObFilter = () => RosterService.HasOb,
+                        // 主役が主将のとき、主将が主役を他人のように話す会話は選ばない（issue #3061）。
+                        SubjectIsCaptainFilter = () => Subject() is { IsCaptain: true },
                         // 指導者講習会の誘いは、費用を払える資金があるときだけ（issue #1483）。
                         SeminarFundsFilter = () => ManagerService.CanAttendSeminar,
                         // 転任判定の前の校長の会話は、教員監督でこの年度末に残留の抽選がある年だけ（issue #1606）。
@@ -384,7 +386,11 @@ namespace KokoSim.Unity.Shell
             if (!string.IsNullOrEmpty(subjectName)) values["player"] = subjectName;
             if (extra != null) foreach (var kv in extra) values[kv.Key] = kv.Value;
             var hasOb = RosterService.HasOb;
-            var script = EventScheduler.PickScript(e, Scheduler.AbsoluteWeek, salt, Rng(NovelPurpose), hasOb);
+            // 主役が主将本人なら、主将が主役を他人のように話す会話を外す（issue #3061）。
+            var cap = Captain();
+            var subjectIsCaptain = cap != null && !string.IsNullOrEmpty(subjectName) && cap.Name == subjectName;
+            var script = EventScheduler.PickScript(e, Scheduler.AbsoluteWeek, salt, Rng(NovelPurpose), hasOb,
+                subjectIsCaptain: subjectIsCaptain);
 
             _pending.Add(new PresentedEvent
             {

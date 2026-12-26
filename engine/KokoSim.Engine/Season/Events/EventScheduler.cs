@@ -174,6 +174,12 @@ public sealed class EventScheduler
     public Func<bool>? ObFilter { get; set; }
 
     /// <summary>
+    /// 週次の会話の主役が主将本人か（issue #3061）。true の週は、主将が主役のことを話す会話
+    /// （<see cref="EventScript.CaptainTalksAboutSubject"/>）を選ばない。<b>null（既定）は絞らない</b>＝従来どおり。
+    /// </summary>
+    public Func<bool>? SubjectIsCaptainFilter { get; set; }
+
+    /// <summary>
     /// 講習会の費用を払える資金が部費にあるか（issue #1483）。足りない年は講習会の誘いを出さない。
     /// <b>未設定（null）のときは出さない</b>＝監督を持たないヘッドレスシムには出ない（帯・ゴールデン不変）。
     /// </summary>
@@ -211,7 +217,8 @@ public sealed class EventScheduler
     {
         _lastFiredWeek[e.Id] = _absoluteWeek;
         if (e.SetsAnnualFlag is { } flag) _annualFlags.Add(flag);
-        fired.Add(new FiredEvent(e, week, PickScript(e, _absoluteWeek, 0, rng, ObFilter?.Invoke() ?? true, TransferHintFilter?.Invoke())));
+        fired.Add(new FiredEvent(e, week, PickScript(e, _absoluteWeek, 0, rng, ObFilter?.Invoke() ?? true, TransferHintFilter?.Invoke(),
+            subjectIsCaptain: SubjectIsCaptainFilter?.Invoke() ?? false)));
     }
 
     /// <summary>
@@ -238,9 +245,14 @@ public sealed class EventScheduler
     /// 選択肢つき選手間イベントで、当事者の性格にいちばん合う対応（issue #1599・<see cref="EventChoiceResolver.BestMatchingStance"/>）。
     /// 指定があれば、その対応を匂わせる会話（と匂わせの無い会話）だけから引く。null（既定）は絞らない。
     /// </param>
+    /// <param name="subjectIsCaptain">
+    /// 主役が主将本人か（issue #3061）。true なら主将が主役のことを話す会話を候補から外して引く。
+    /// false（既定）は絞らない＝従来と同じ引き方。
+    /// </param>
     public static EventScript PickScript(
         GameEvent e, int absoluteWeek, int salt, IRandomSource rng, bool hasOb = true,
-        Career.TransferHintTier? transferHint = null, EventStance? personalityHint = null)
+        Career.TransferHintTier? transferHint = null, EventStance? personalityHint = null,
+        bool subjectIsCaptain = false)
     {
         if (e.Variants.Count == 0) return EventScript.Single(EventRoles.Narration, e.Text);
         var candidates = e.Variants;
@@ -261,6 +273,12 @@ public sealed class EventScheduler
             var open = new List<EventScript>(candidates.Count);
             foreach (var v in candidates) if (!v.RequiresOb) open.Add(v);
             if (open.Count > 0) candidates = open;   // 全部が OB 前提のイベントは出せる会話が無い＝全会話から引く（データの欠陥はテストが見張る）
+        }
+        if (subjectIsCaptain)
+        {
+            var open = new List<EventScript>(candidates.Count);
+            foreach (var v in candidates) if (!v.CaptainTalksAboutSubject) open.Add(v);
+            if (open.Count > 0) candidates = open;   // 全部が該当するイベントは全会話から引く（データの欠陥はテストが見張る）
         }
         if (candidates.Count == 1) return candidates[0];
         return candidates[rng.Fork(StreamOf(e.Id, absoluteWeek, salt)).NextInt(0, candidates.Count)];
