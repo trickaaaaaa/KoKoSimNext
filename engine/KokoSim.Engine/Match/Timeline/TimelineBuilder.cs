@@ -2956,8 +2956,8 @@ public static partial class TimelineBuilder
         };
         var targetBaseName = targetBase switch { 2 => "second", 3 => "third", _ => "home" };
 
-        // 一段目（処理点→対象塁）: 送球ではなく自分で運ぶ（UnassistedPutout と同じ Carry 表現）。判定モデルと
-        // 同じ式・transferSecondsOverride: 0.0（握り替えなし＝その場でベースへ踏み込むだけ）。
+        // 一段目（処理点→対象塁）: 送球ではなく自分で運ぶ（UnassistedPutout と同じ Carry 表現）。握り替えなし
+        // （transferSecondsOverride: 0.0）。自分で運ぶ経路では下で SelfForceRunSeconds（本人の脚）の秒に上書きする。
         var situation = new HomePlaySituation(
             new Core.Vector3D(fieldPoint.X, 0, fieldPoint.Z), fieldedAtSeconds, arm, play.FielderFielding);
         var pathToTarget = HomePlayResolver.ResolveThrowPath(situation, force.TargetPoint, c, transferSecondsOverride: 0.0);
@@ -3104,8 +3104,8 @@ public static partial class TimelineBuilder
         var second = BasePoint(field, "second");
         var secondRole = CoverRoleAt(timeline, second, FieldPosition.SecondBase);
 
-        // 一段目（処理点→一塁）: 送球ではなく自分で運ぶ（UnassistedPutout と同じ Carry 表現）。判定モデルと
-        // 同じ式・握り替えなし（その場でベースへ踏み込むだけ）。
+        // 一段目（処理点→一塁）: 送球ではなく自分で運ぶ（UnassistedPutout と同じ Carry 表現）。握り替えなし
+        // （その場でベースへ踏み込むだけ）。
         // 判定（ResolveDoublePlayFirstBaseTag・issue #1273）と同じく本人の脚で走り込む秒（issue #1549。送球の秒で
         // 描くと一瞬で一塁に着く＝判定ともずれる）。
         var sprint = selfForceSprintSpeedMps ?? c.SelfForceFielderSprintSpeedMps;

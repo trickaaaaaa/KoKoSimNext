@@ -1006,8 +1006,8 @@ public sealed class MatchProgression
     {
         var e = _p.Log[step.LogIndex];
 
-        // 投球列（設計書15 §4）: AtBatSession が解いた実データを最優先。バント/スクイズ等 PitchLog が無い
-        // 経路（統一はPhase D）だけ、結果と整合する合成列にフォールバックする（打席固有シード＝メインRNG非依存）。
+        // 投球列（設計書15 §4）: AtBatSession が解いた実データを最優先（バント・スクイズを含む全経路で入る）。
+        // 合成に落ちるのは、投球0の申告敬遠と打席の頭で効かせたデバッグの強制発動だけ、結果と整合する合成列にフォールバックする（打席固有シード＝メインRNG非依存）。
         PitchSequence pitchSeq;
         if (e.PitchLog is { Count: > 0 } pitchLog)
         {
