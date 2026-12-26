@@ -51,7 +51,7 @@ public static class HandleBobblePlanner
 
     /// <summary>
     /// このプレーのもたつきの見せ方。対象は「ゴロ（転がり・バウンド）を内野手が捕って、そのまま送球する」打席だけ。
-    /// 本物の失策（<see cref="PlaybackPlay.Fumbled"/>）・飛球・外野の返球は対象外。
+    /// 球を弾いた打席（<see cref="PlaybackPlay.Fumbled"/>＝失策・拾い直してアウト）・飛球・外野の返球は対象外。
     /// </summary>
     public static HandleBobble Plan(PlaybackPlay play)
     {
@@ -68,7 +68,7 @@ public static class HandleBobblePlanner
 
     /// <summary>
     /// 「ゴロを内野手が捕って、そのまま送球する」区間を探す（<see cref="Plan"/> と <see cref="ApplyStep"/> の共通の入口）。
-    /// 本物の失策・飛球・外野の返球・打球の直後が送球でないプレーは false。
+    /// 球を弾いた打席（失策・拾い直してアウト）・飛球・外野の返球・打球の直後が送球でないプレーは false。
     /// </summary>
     public static bool TryFindHold(PlaybackPlay play, out FieldPosition fielder, out double catchT, out double releaseT)
     {

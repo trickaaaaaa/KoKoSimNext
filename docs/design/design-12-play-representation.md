@@ -556,7 +556,7 @@ MLB の値は tangotiger.net の「Taking the Extra Base on Hits」の突入率�
 基準判断は状況（`TacticsSituation`）を読む。盗塁は既に「走者 vs 捕手の成功率推定 × 閾値」で決めている。
 
 ### 5.2 新走塁判断のスロットイン
-- **セオリー vs 意表**: 「意表」は既に創発している——③校風の閾値緩和（`SmallBallStealMinSuccessRelax`）＋①能力値の `RecklessOnMissProb`。
+- **セオリー vs 意表**: 「意表」は既に創発している——③校風（機動力校は盗塁を仕掛ける頻度 `SmallBallStealFactor`＝1.4倍とギャンブル始動の多さ。閾値の緩め `SmallBallStealMinSuccessRelax` は #2158 で0）＋①能力値の `RecklessOnMissProb`。
 - **コンタクト／ギャンブル**: 新 `OffensiveSign` を、既存エンドラン・スクイズと同じ枠でゲート＆バイアス。②で弱小校は使えず、③で機動力校が多用、①で下手な監督が守備が整っているのにゴロゴーして憤死——自動で色がつく。
 - **内野の深さ読み**: **新規配線が1本要る**。現状 `TacticsSituation` に相手の内野深さが入っていない。守備AIは自分の状況から前進/後退を決めている（`StandardTacticsBrain`）。その深さを攻撃側の状況へ見せれば「下がっている→還す」を判断できる＝守備と攻撃が同じ盤面を見て手を変えるいたちごっこが創発。
 

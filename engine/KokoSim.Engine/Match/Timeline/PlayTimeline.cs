@@ -311,6 +311,7 @@ public sealed record PlayTimeline
     /// <summary>
     /// 打球処理で球を弾いたか（<c>FieldingPlay.ErrorKind</c> が Catch か、外野手の Fumble の写し。表示専用）。
     /// 3Dの守備が「お手玉」の収録を流す条件そのもの。悪送球（Throw）は false。
+    /// 拾い直してアウトに戻った捕球ミス（#817）でも true＝失策の有無ではなく「球を弾いたか」。失策は <c>Judgements</c> の Error で見る。
     /// </summary>
     public bool FumbledCatch { get; init; }
 

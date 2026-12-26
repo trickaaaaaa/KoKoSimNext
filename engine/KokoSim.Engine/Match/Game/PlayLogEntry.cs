@@ -16,23 +16,23 @@ namespace KokoSim.Engine.Match.Game;
 /// <param name="Result">打席結果。</param>
 /// <param name="RunsScored">このプレーで入った得点。</param>
 /// <param name="Timeline">プレーのタイムライン（CHANGELOG 32。GameContext.CaptureTimelines オン時のみ非null）。</param>
-/// <param name="Pitches">この打席の投球数（中継風カウントの合成に使う。集計はPitchingLine側）。</param>
-/// <param name="OutsBefore">打席開始時のアウト数（0-2。BSO表示用）。</param>
-/// <param name="BaseFirstBefore">打席前に一塁占有か（塁ダイヤ表示用）。</param>
-/// <param name="BaseSecondBefore">打席前に二塁占有か。</param>
-/// <param name="BaseThirdBefore">打席前に三塁占有か。</param>
+/// <param name="Pitches">この打席の投球数（中継風カウントの表示に使う。集計はPitchingLine側）。</param>
+/// <param name="OutsBefore">決着した球の直前のアウト数（0-2。BSO表示用）。打席途中の盗塁や盗塁死を含む。</param>
+/// <param name="BaseFirstBefore">決着した球の直前に一塁占有か（塁ダイヤ表示用。打席途中の盗塁・盗塁死を含む）。</param>
+/// <param name="BaseSecondBefore">決着した球の直前に二塁占有か。</param>
+/// <param name="BaseThirdBefore">決着した球の直前に三塁占有か。</param>
 /// <param name="BaseFirstAfter">打席解決後に一塁占有か（結果で塁ダイヤを更新）。</param>
 /// <param name="BaseSecondAfter">打席解決後に二塁占有か。</param>
 /// <param name="BaseThirdAfter">打席解決後に三塁占有か。</param>
 /// <param name="BatterOrder">この打者の打順（1-9。0=不明）。ライブ観戦のスタメン列ハイライト用。</param>
-/// <param name="BatterSourceId">打者の選手ID（自校のみ。相手校生成選手は null）。通算成績・背番号の join キー。</param>
+/// <param name="BatterSourceId">打者の選手ID（両校とも入る。校をまたいで一意ではないので校IDと組で使う）。通算成績・背番号の join キー。</param>
 /// <param name="BatterBats">打者の左右打（マッチアップHUD表示用）。</param>
 /// <param name="BatterPosition">打者の守備位置（スタメン列の相手校背番号フォールバック用）。</param>
-/// <param name="PitcherSourceId">対戦投手の選手ID（自校のみ。相手校は null）。</param>
+/// <param name="PitcherSourceId">対戦投手の選手ID（両校とも入る。校をまたいで一意ではないので校IDと組で使う）。</param>
 /// <param name="PitcherName">対戦投手名（マッチアップHUD表示用）。</param>
 /// <param name="PitcherThrows">対戦投手の左右投（マッチアップHUD表示用）。</param>
-/// <param name="PitchLog">この打席の1球ごとの実データ（設計書15 §4）。<see cref="AtBat.AtBatSession"/> を通らない
-/// 経路（バント/スクイズ等）は null（統一は Phase D）。</param>
+/// <param name="PitchLog">この打席の1球ごとの実データ（設計書15 §4）。バント・スクイズを含む全経路で入る
+/// （投球0の申告敬遠は空の列）。</param>
 /// <param name="BatterConditionValue">打者の調子の真値（連続値・両校とも。相手校の観測誤認は Shell 側で計算, issue #47）。</param>
 /// <param name="PitcherConditionValue">対戦投手の調子の真値（連続値・両校とも）。</param>
 /// <param name="FieldedBy">打球を処理した野手の守備位置（<see cref="Fielding.FieldingPlay.FielderRole"/> の写し。
@@ -45,8 +45,7 @@ namespace KokoSim.Engine.Match.Game;
 /// <param name="BattedBearingDeg">打球方向[度]（<see cref="Fielding.FieldingPlay.BearingDeg"/> の写し。本塁打の左/中/右の導出用）。</param>
 /// <param name="OutsThisPa">この打席で増えたアウト数（併殺の検出用）。</param>
 /// <param name="IsSacFly">犠飛か（issue #68 のフライ捕球＋タッチアップ生還判定の写し）。</param>
-/// <param name="IsSacBunt">送りバント/スクイズ成功か（<see cref="BuntResult.SacrificeSuccess"/>）。</param>
-/// <remarks>
+/// <param name="IsSacBunt">送りバント/スクイズ成功か（<see cref="BuntResult.SacrificeSuccess"/>。封殺の悪送球で全員が生きたときも真。誰も進まない・2アウトからは偽）。</param>
 /// <param name="ErrorKind">失策の種類（<see cref="Fielding.FieldingPlay.ErrorKind"/> の写し。issue #812）。フライ落球は
 /// null（ReachedOnError かつ <paramref name="BattedIsFly"/>）。</param>
 /// <param name="WildThrowScatterM">悪送球の逸れ幅[m]（<see cref="Fielding.FieldingPlay.WildThrowScatterM"/> の写し。issue #812）。</param>
@@ -55,6 +54,7 @@ namespace KokoSim.Engine.Match.Game;
 /// 本塁打以外は null。issue #1014: フェンス際の本塁打の割合を Balance CLI で測る観測用）。</param>
 /// <param name="IntentionalWalk">申告敬遠で終えた打席か（プレイヤー指示・AI とも）。表示専用＝投げていない打席の
 /// 合成投球列を空にする（敬遠ボールを描かない）ための印。判定・乱数順・digest に影響しない。</param>
+/// <remarks>
 /// Timeline 以降の追加フィールドはすべて「観測データ」で試合結果に影響しない（判定・乱数順は不変）。
 /// うち PitchLog は決定論ゲート GameResultDigest のハッシュ対象（設計書15 §3.2, Phase Bで再ベースライン済み。
 /// Trajectory は含めない）。それ以外のフィールドはハッシュ対象外＝足しても SHA 不変。
