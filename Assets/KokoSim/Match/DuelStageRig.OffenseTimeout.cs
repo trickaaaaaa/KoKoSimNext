@@ -3,7 +3,7 @@ using UnityEngine;
 namespace KokoSim.Unity.Match
 {
     /// <summary>
-    /// 攻撃伝令の場面（issue #1175）。自校の攻撃伝令を送ったら、次の球の前に「伝令が打者に耳打ちする」絵を差し込む。
+    /// 攻撃伝令の場面（issue #1175）。攻撃伝令を送ったら（自校・相手校とも）、次の球の前に「伝令が打者に耳打ちする」絵を差し込む。
     /// 守備伝令の場面（<see cref="BeginTimeoutScene"/>・issue #1174）の攻撃版で、入口・テロップ・クリックで飛ばす・
     /// 高速試合モードの扱いは呼び出し側（MatchLiveController）で共通。
     ///

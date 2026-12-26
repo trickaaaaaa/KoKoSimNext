@@ -222,7 +222,7 @@ namespace KokoSim.Unity.Match
         /// <summary>打者が打席を外して下がる距離[m]（本塁から遠ざかる向き）。</summary>
         public static float OtBatterBackM = 1.3f;
 
-        /// <summary>打者のベンチ側に並ぶ伝令との間隔[m]（腰と腰）。耳打ちで伝令の口と打者の耳が 0.2〜0.3m に収まる所。</summary>
+        /// <summary>打者の外側に並ぶ伝令との間隔[m]（腰と腰）。耳打ちで伝令の口と打者の耳が 0.2〜0.3m に収まる所。</summary>
         public static float OtPairGapM = 0.55f;
 
         /// <summary>並んだ2人が互いへ向き合う角度[度]（センター方向から内へ）。</summary>
