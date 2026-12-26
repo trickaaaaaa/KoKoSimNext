@@ -51,6 +51,28 @@ public sealed class MonkeyRunnerTests
     }
 
     [Fact]
+    public void Campaign_Timeout_IsNotShrunkNorRerun()
+    {
+        // issue #2681: 終わらないケースは縮小（最大24回×時間切れ待ち）も再現の再実行もしない。timeout 以外の縮小は従来どおり。
+        var timeoutRuns = 0;
+        CaseOutcome Run(MonkeyCase c)
+        {
+            if (c.Seed % 2 == 0)
+            {
+                Interlocked.Increment(ref timeoutRuns);
+                return Fail(c, MonkeyRunner.TimeoutSignature, "終わらない");
+            }
+            return c.Seed % 3 == 0 && !c.Has("stdfield") ? Fail(c, "same-bug", "d") : Pass(c);
+        }
+        var r = MonkeyRunner.RunCampaign(new MonkeyRunner.CampaignOptions(
+            1, TimeSpan.FromMinutes(1), 40, new[] { MonkeyKind.Match }, Array.Empty<MonkeyRunner.CorpusEntry>(), 1) { Run = Run });
+        var t = r.Groups.Single(g => g.Signature == MonkeyRunner.TimeoutSignature);
+        Assert.Equal(timeoutRuns, t.Count);   // 乱打で走った回数だけ＝縮小・再現の再実行は0回
+        Assert.Empty(t.Minimal.Codes);        // 元のケースのまま
+        Assert.False(r.Groups.Single(g => g.Signature == "same-bug").Minimal.Has("stdfield"));   // 他は縮小される
+    }
+
+    [Fact]
     public void Campaign_ObservationsDoNotFailTheRun()
     {
         CaseOutcome Run(MonkeyCase c) => Fail(c, "illegal-accepted:x", "受理された", FailureSeverity.Observation);

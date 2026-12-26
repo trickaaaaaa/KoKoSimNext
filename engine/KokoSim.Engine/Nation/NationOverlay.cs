@@ -75,9 +75,17 @@ public static class SchoolNames
     /// </summary>
     public const int MaxStemLength = 8;
 
+    /// <summary>校名に使えない文字（「&lt;」「&gt;」と制御文字）が無いか。UI Toolkit のリッチテキストで &lt;br&gt; &lt;b&gt; がタグとして効くのを入口で止める（issue #2635）。</summary>
+    public static bool HasOnlyUsableChars(string s)
+    {
+        foreach (var ch in s)
+            if (ch == '<' || ch == '>' || char.IsControl(ch)) return false;
+        return true;
+    }
+
     /// <summary>
     /// 改名の入力を幹へ整える（issue #946）。前後の空白（全角を含む）を落とし、末尾の「高校」は外す。
-    /// 空なら null＝改名の取り消し（生成時の名前に戻す）。上限を超えたら false。
+    /// 空なら null＝改名の取り消し（生成時の名前に戻す）。上限を超える・「<」「>」や制御文字を含むなら false。
     /// </summary>
     public static bool TryNormalizeStem(string? input, out string? stem)
     {
@@ -86,7 +94,7 @@ public static class SchoolNames
         while (t.EndsWith(Suffix, StringComparison.Ordinal))
             t = t.Substring(0, t.Length - Suffix.Length).Trim().Trim('\u3000').Trim();
         if (t.Length == 0) { stem = null; return true; }
-        if (t.Length > MaxStemLength) { stem = null; return false; }
+        if (t.Length > MaxStemLength || !HasOnlyUsableChars(t)) { stem = null; return false; }
         stem = t;
         return true;
     }

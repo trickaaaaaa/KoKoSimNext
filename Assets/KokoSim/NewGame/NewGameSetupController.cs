@@ -209,7 +209,8 @@ namespace KokoSim.Unity.NewGame
             get
             {
                 var raw = _name?.value ?? "";
-                return SchoolNames.TryNormalizeStem(raw, out var stem) && stem != null ? stem : raw.Trim();
+                // 「高校」だけの入力は空（stem==null）＝校名未入力として扱う（そのまま返すと確認の行が「高校高校」になる・#2635）
+                return SchoolNames.TryNormalizeStem(raw, out var stem) ? (stem ?? "") : raw.Trim();
             }
         }
 
@@ -218,6 +219,7 @@ namespace KokoSim.Unity.NewGame
         {
             var name = TypedName;
             if (name.Length == 0) return _browserName != null && _browserName.Active ? "候補から校名を選んでください" : "校名を入力してください";
+            if (!SchoolNames.HasOnlyUsableChars(name)) return "使えない文字があります";
             if (name.Length > MaxNameLength) return "校名は " + MaxNameLength + " 文字までです";
             // 同じ県に同名の生成校が居ると大会表で見分けが付かない。県内だけ見れば足りる
             // （対戦相手として並ぶのは県内校だから）。新規ゲームは全国を作り直すので、前の進行の差分が

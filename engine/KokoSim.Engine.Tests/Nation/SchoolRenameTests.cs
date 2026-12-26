@@ -69,6 +69,18 @@ public sealed class SchoolRenameTests
         Assert.Null(stem);   // 幹が空＝取り消し（issue #3000）
     }
 
+    [Theory]
+    [InlineData("桜<br>丘")]
+    [InlineData("<b>桜丘")]
+    [InlineData("桜丘>")]
+    [InlineData("桜\n丘")]
+    [InlineData("桜\u0007丘")]
+    public void TryNormalizeStem_RejectsAngleBracketsAndControlChars(string input)
+    {
+        Assert.False(SchoolNames.TryNormalizeStem(input, out var stem));   // issue #2635: タグとして効く文字は入口で弾く
+        Assert.Null(stem);
+    }
+
     [Fact]
     public void TryNormalizeStem_TrimsStripsSuffixAndLimitsLength()
     {
