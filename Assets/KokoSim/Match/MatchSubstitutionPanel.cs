@@ -1646,10 +1646,13 @@ namespace KokoSim.Unity.Match
             who.AddToClassList("sx-lrow__who");
             if (preview is { } pv)
             {
-                who.Add(NumBox(SubstitutionDisplay.Number(p), "sx-num--gone"));
+                // 入る選手＋守備位置を並べる行は幅が足りず位置チップが切れるので、退く側の背番号を省き矢印を詰める（issue #2970）。
+                var tight = pv.In != null && pv.Pos != null;
+                if (!tight) who.Add(NumBox(SubstitutionDisplay.Number(p), "sx-num--gone"));
                 who.Add(Text(p?.Name ?? "—", "sx-lrow__name sx-lrow__name--gone f-display-lg"));
                 var arrow = new LineIcon(LineIcon.Kind.Walk);
                 arrow.AddToClassList("sx-lrow__arrow");
+                if (tight) arrow.AddToClassList("sx-lrow__arrow--tight");
                 who.Add(arrow);
                 if (pv.In != null)
                 {

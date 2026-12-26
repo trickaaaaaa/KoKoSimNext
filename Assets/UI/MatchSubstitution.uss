@@ -224,6 +224,7 @@
 .sx-scrim .sx-lrow__name--gone { font-size: 16px; color: var(--sbk-mute); margin-left: 8px; }
 .sx-scrim .sx-lrow__name--in { color: var(--sbk-red); margin-left: 8px; }
 .sx-scrim .sx-lrow__arrow { width: 18px; height: 18px; flex-shrink: 0; color: var(--sbk-red); margin: 0 8px; }
+.sx-scrim .sx-lrow__arrow--tight { margin: 0 4px; }
 .sx-scrim .sx-lrow__to { font-size: 14px; color: var(--sbk-red); margin-left: 6px; }
 .sx-scrim .sx-lrow__info { flex-shrink: 0; flex-direction: row; align-items: center; margin-left: 10px; }
 .sx-scrim .sx-lrow__info .sx-hand { margin-right: 12px; }
