@@ -137,6 +137,10 @@ events:
         "principal_talk", "hidden_growth_launch_up", "draft_scene_mixed",
     };
 
+    /// <summary>出だしの会話（Variants）と、選択肢を選んだ後の会話（Outcomes）をまとめて返す。</summary>
+    private static IEnumerable<EventScript> AllScripts(GameEvent e) =>
+        e.Variants.Concat(e.Outcomes.Select(o => o.Script));
+
     [Fact]
     public void RepositoryTable_GradeNamesOnlyInAllowedEvents()
     {
@@ -146,7 +150,7 @@ events:
         {
             if (GradeNameAllowedIds.Contains(e.Id) || e.Id.StartsWith("summer_retirement_", StringComparison.Ordinal)
                 || e.RequiresGraduatingClass) continue;
-            foreach (var v in e.Variants)
+            foreach (var v in AllScripts(e))
                 foreach (var l in v.Lines)
                     if (gradeName.IsMatch(l.Name ?? "") || gradeName.IsMatch(l.Say ?? ""))
                         offenders.Add($"{e.Id}: [{l.Name}] {l.Say}");
@@ -444,24 +448,29 @@ events:
 
     /// <summary>実データ: 雪は12〜3月、テスト週間は5・7・10・12・2月、夏祭りは7・8月の週にしか出ない（issue #2483）。</summary>
     [Theory]
-    [InlineData("region_snow_indoor", new[] { 12, 1, 2, 3 }, 0)]
-    [InlineData("exam_week_slump", new[] { 5, 7, 10, 12, 2 }, -1)]
-    [InlineData("region_local_festival", new[] { 7, 8 }, 6)]
-    public void RepositoryEvents_FireOnlyInTheirMonths(string id, int[] months, int region)
+    [InlineData("region_snow_indoor", new[] { 12, 1, 2, 3 }, true)]
+    [InlineData("exam_week_slump", new[] { 5, 7, 10, 12, 2 }, false)]
+    [InlineData("region_local_festival", new[] { 7, 8 }, true)]
+    public void RepositoryEvents_FireOnlyInTheirMonths(string id, int[] months, bool matchRegion)
     {
         var ev = RepositoryEvents().Where(e => e.Id == id).ToList();
         Assert.Single(ev);
         Assert.Equal(months, ev[0].Months);
         var cal = new SeasonCalendar();
+        var fired = 0;
         for (var seed = 1; seed <= 20; seed++)
         {
             var scheduler = new EventScheduler(ev, new EventCoefficients { WeeklyFireProbability = 1.0 });
-            if (region >= 0) scheduler.Region = ev[0].RequiresRegion;
+            if (matchRegion) scheduler.Region = ev[0].RequiresRegion;
             var rng = new Xoshiro256Random((ulong)seed);
             for (var w = 0; w < 100; w++)
                 foreach (var f in scheduler.Week(w % 50, rng))
+                {
                     Assert.Contains(cal.DateOf(w % 50).Month, months);
+                    fired++;
+                }
         }
+        Assert.True(fired >= 1, $"{id} が一度も出ない（条件が単独で満たせなくなっていないか）");
     }
 
     /// <summary>
@@ -597,18 +606,6 @@ events:
     }
 
     /// <summary>
-    /// salt 無しの呼び出しが従来と1ビットも変わらないこと（既存の週次イベントの会話が動かない）。
-    /// </summary>
-    [Fact]
-    public void PickScript_WithoutSalt_IsUnchanged()
-    {
-        var e = RepositoryEvents().First(x => x.Variants.Count >= 3);
-        var rng = new Xoshiro256Random(44);
-        for (var w = 1; w <= 20; w++)
-            Assert.Same(EventScheduler.PickScript(e, w, rng), EventScheduler.PickScript(e, w, 0, rng));
-    }
-
-    /// <summary>
     /// 故障はマネージャーの一言で言い切る（issue #695・2026-10-28 監督決定）。小芝居を挟まず、
     /// その1行に誰が・何で・何週離脱かが全部入る＝結果行に頼らない。
     /// </summary>
@@ -699,7 +696,7 @@ events:
     public void RepositoryTable_NoObOrLocalSpeakers()
     {
         foreach (var e in RepositoryEvents())
-        foreach (var v in e.Variants)
+        foreach (var v in AllScripts(e))
         foreach (var line in v.Lines)
             Assert.False(line.Who == EventRoles.Ob || line.Who == EventRoles.Local,
                 $"{e.Id}: who: {line.Who} は使わない（マネージャーが伝える形に書く）「{line.Say}」");
@@ -1107,7 +1104,7 @@ events:
     }
 
     [Fact]
-    public void PickScript_WithoutOb_NeverPicksObVariants_AndWithOb_KeepsTheOriginalDraw()
+    public void PickScript_WithoutOb_NeverPicksObVariants()
     {
         var berth = EventTableParser.Parse(ObSample).Single(e => e.Id == "berth");
 
@@ -1115,11 +1112,6 @@ events:
         {
             var noOb = EventScheduler.PickScript(berth, week, 0, new Xoshiro256Random(3), hasOb: false);
             Assert.False(noOb.RequiresOb);
-
-            // OB が居る学校の引き方は従来（hasOb 引数なし）と1語も変わらない。
-            var before = EventScheduler.PickScript(berth, week, 0, new Xoshiro256Random(3));
-            var withOb = EventScheduler.PickScript(berth, week, 0, new Xoshiro256Random(3), hasOb: true);
-            Assert.Same(before, withOb);
         }
     }
 

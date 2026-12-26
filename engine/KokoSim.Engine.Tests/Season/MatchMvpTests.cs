@@ -139,7 +139,6 @@ public sealed class MatchMvpTests
     [Fact]
     public void Tie_BreaksByRbi_ThenInnings_ThenBattingOrder_AndIsRepeatable()
     {
-        // 点数がちょうど同じ: A＝4安打(4)・打点0、B＝1安打(1)+1打点(1)+1得点…は異なるので組む。
         // A: 2安打 + 打点0 + 得点0 = 2。B: 打点2 = 2。→ 打点が多いBが勝つ。
         var a = Bat(1, 1, hits: 2);
         var b = Bat(2, 2, rbi: 2);
@@ -153,6 +152,14 @@ public sealed class MatchMvpTests
         // 何度やっても同じ。
         for (var i = 0; i < 3; i++)
             Assert.Equal(1, Choose(g2, Player(2), Player(1))!.PlayerId);
+
+        // 点数も打点も同じ投手2人: 投球回が長い方（ID は大きい8）が勝つ。
+        // 8＝6回1失点0奪三振（6−1＝5点）、7＝5回無失点0奪三振（5点）。
+        var g3 = Game(Array.Empty<BattingLine>(), new[] { Pit(7, 15, 0, 0), Pit(8, 18, 1, 0) });
+        var pick3 = Choose(g3, Player(7), Player(8))!;
+        Assert.Equal(5.0, pick3.Score, 6);
+        Assert.Equal(8, pick3.PlayerId);
+        Assert.Equal(8, Choose(g3, Player(8), Player(7))!.PlayerId);
     }
 
     [Fact]

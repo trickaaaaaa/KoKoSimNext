@@ -83,8 +83,12 @@ public sealed class ScoutMilestonesTests
         Assert.False(ScoutMilestones.ShowContractHint(Cal, Cal.SummerTournamentStartWeek + 1, slots: 0, hasEverContracted: false));
         Assert.False(ScoutMilestones.ShowContractHint(Cal, Cal.SummerTournamentStartWeek - 1, slots: 0, hasEverContracted: false));
         Assert.False(ScoutMilestones.ShowContractHint(Cal, Cal.RecruitListWeek, slots: 0, hasEverContracted: false));
-        Assert.False(ScoutMilestones.ShowContractHint(Cal, week: 18, slots: 0, hasEverContracted: true));
-        Assert.False(ScoutMilestones.ShowContractHint(Cal, week: 18, slots: 2, hasEverContracted: false));
+        // 案内が出る2つの週でも、契約したことがある学校・契約中の学校には出さない。
+        foreach (var week in new[] { Cal.SummerTournamentStartWeek, Cal.RecruitListWeek - 1 })
+        {
+            Assert.False(ScoutMilestones.ShowContractHint(Cal, week, slots: 0, hasEverContracted: true));
+            Assert.False(ScoutMilestones.ShowContractHint(Cal, week, slots: 2, hasEverContracted: false));
+        }
     }
 
     [Fact]

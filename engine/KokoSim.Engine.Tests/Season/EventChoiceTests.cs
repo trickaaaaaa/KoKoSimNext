@@ -163,7 +163,7 @@ events:
     {
         var roles = new HashSet<string>
         {
-            EventRoles.Player, EventRoles.TeamManager, EventRoles.Ob, EventRoles.Scout, EventRoles.Local,
+            EventRoles.Player, EventRoles.TeamManager, EventRoles.Scout,
             EventRoles.Captain, EventRoles.Narration,
         };
         foreach (var e in RepositoryEvents())
