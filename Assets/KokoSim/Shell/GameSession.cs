@@ -109,7 +109,7 @@ namespace KokoSim.Unity.Shell
         {
             foreach (var field in new[] { Field, KoshienField, SenbatsuField })
                 foreach (var s in field)
-                    if (s != null && s.Id == NationService.ManagerSchoolId) s.Rename(stem);
+                    if (s != null && s.Id == NationService.ManagerSchoolId) s.Rename(SchoolNames.Full(stem));
         }
 
         /// <summary>大会内経過日（開幕=0日目）。日送りで +1。</summary>
@@ -1815,6 +1815,19 @@ namespace KokoSim.Unity.Shell
                 if (runner == null) return;
                 try
                 {
+                    // 背景消化が決着しないまま来たら（例外で止まった等）、決勝の無いまま畳まず解き直す（決定論・issue #3011）。
+                    // 背景がまだ走っている間は触らない（同じ進行体を2スレッドで進めない）。
+                    if (!BracketFinishSim.Running)
+                    {
+                        lock (BracketFinishSim.DrainLock)   // 完了通知側の解き直しと直列化する（二重に進めない）
+                        {
+                            if (runner.BracketResolutionPending)
+                            {
+                                try { runner.DrainBracketResolution(); }
+                                catch (System.Exception e) { UnityEngine.Debug.LogException(e); }
+                            }
+                        }
+                    }
                     // ブラケット全試合（自校戦＋裏試合）を通算戦績へ畳み込む（issue #84）。夏の優勝校は甲子園出場として記録。
                     FoldTournamentRecords(runner, _bracketFoldKind, _bracketFoldYear, _bracketFoldSelfStrength);
                 }

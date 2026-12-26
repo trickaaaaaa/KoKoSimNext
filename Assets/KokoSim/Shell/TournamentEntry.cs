@@ -141,6 +141,11 @@ namespace KokoSim.Unity.Shell
                 brains, collectGarbage);
         }
 
+        /// <summary>夏の背景消化で除く自校の区画（北海道・東京のみ。他は null）。</summary>
+        private static int? SummerExcludeSplit()
+            => SummerRegions.RegionFor(
+                NationService.Nation.Prefectures, NationService.PrefectureId, NationService.DistrictId)?.Split;
+
         /// <summary>秋季全国裏試合のシード。母種＋年から導出＝<b>この大会の同定でもある</b>
         /// （<see cref="AutumnBackgroundSim.HasResultsFor"/> が手元の結果と突き合わせる鍵）。</summary>
         private static ulong AutumnBackgroundSeed(int yearIndex)
@@ -158,10 +163,8 @@ namespace KokoSim.Unity.Shell
             // 自校の区画（北海道・東京は分割）だけを除外する。Enter と同じ導出でないと、
             // 積み直しで自校の区画がもう一度背景消化され代表が二重に出る（BuildManagerSchool の
             // 県・地区は NationService の同定そのものなので、ここでは直接引く）。
-            var region = SummerRegions.RegionFor(
-                NationService.Nation.Prefectures, NationService.PrefectureId, NationService.DistrictId);
             NationBackgroundSim.Start(NationService.Nation, NationService.Rosters, stats, NationCoeff, Schedule,
-                yearIndex, calendarYear, NationService.PrefectureId, region?.Split,
+                yearIndex, calendarYear, NationService.PrefectureId, SummerExcludeSplit(),
                 SummerBackgroundSeed(yearIndex), brains, foldLedger, collectGarbage);
         }
 
@@ -172,7 +175,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         internal static void EnsureSummerBackgroundResults(int yearIndex)
         {
-            if (!NationBackgroundSim.HasResultsFor(SummerBackgroundSeed(yearIndex)))
+            if (!NationBackgroundSim.HasResultsFor(SummerBackgroundSeed(yearIndex), NationService.PrefectureId, SummerExcludeSplit()))
             {
                 var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
                 StartSummerBackgroundSim(yearIndex, calendarYear, NationService.TournamentStats,
@@ -184,7 +187,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>秋季全国裏試合の結果（他県の地区順位）を手元に戻して完了まで待つ。夏の版と同じ理由。</summary>
         internal static void EnsureAutumnBackgroundResults(int yearIndex)
         {
-            if (!AutumnBackgroundSim.HasResultsFor(AutumnBackgroundSeed(yearIndex)))
+            if (!AutumnBackgroundSim.HasResultsFor(AutumnBackgroundSeed(yearIndex), NationService.PrefectureId))
             {
                 var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
                 StartAutumnBackgroundSim(yearIndex, calendarYear, NationService.TournamentStats,
@@ -316,7 +319,7 @@ namespace KokoSim.Unity.Shell
             if (t.Kind == TournamentKind.AutumnDistrict || t.Kind == TournamentKind.Autumn
                 || t.Kind == TournamentKind.Regional || t.Kind == TournamentKind.Jingu)
             {
-                if (!AutumnBackgroundSim.HasResultsFor(AutumnBackgroundSeed(yearIndex)))
+                if (!AutumnBackgroundSim.HasResultsFor(AutumnBackgroundSeed(yearIndex), NationService.PrefectureId))
                     StartAutumnBackgroundSim(yearIndex, calendarYear, stats, brains, collectGarbage: false);
             }
 
@@ -327,7 +330,7 @@ namespace KokoSim.Unity.Shell
             // 甲子園本戦（SummerKoshien）での復帰では要らない。49代表は進行体（fieldSchoolIds）に
             // 焼かれており、KoshienEntry.EnterAfterPrefectureTournament はもう走らないため。
             if (t.Kind == TournamentKind.Summer
-                && !NationBackgroundSim.HasResultsFor(SummerBackgroundSeed(yearIndex)))
+                && !NationBackgroundSim.HasResultsFor(SummerBackgroundSeed(yearIndex), NationService.PrefectureId, SummerExcludeSplit()))
             {
                 StartSummerBackgroundSim(
                     yearIndex, calendarYear, stats, brains, foldLedger: false, collectGarbage: false);

@@ -106,14 +106,16 @@ namespace KokoSim.Unity.Shell
 // 測るために要る。計測版は製品版の配布物には入れない（tools/build-player.sh bench）。
 #if KOKOSIM_BENCHMARK || KOKOSIM_DEBUG || UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>
-        /// 母種を明示設定（デバッグ・将来のセーブ復元用）。同じ値を入れれば同じ展開に再現。
+        /// 母種を明示設定（デバッグ用）。同じ値を入れれば、新規ゲームで同じ母種を引いたときと同じ展開に再現する
+        /// ＝ロードの塩と旧セーブの印は落とす（issue #3011）。
         /// 設計書17 §8（Q18-1）: 「固定」は操作面なのでリリースビルドからは型ごと消える。
-        /// セーブ復元でこれが必要になったら、復元専用の別APIとして define の外へ切り出すこと
-        /// （「表示は残す・固定は消す」の線は動かさない）。
+        /// セーブ復元は define の外にある <see cref="Restore"/> が担う。
         /// </summary>
         public static void Reset(ulong master)
         {
             _master = master;
+            _loadSalt = 0UL;
+            _legacyFixedSeeds = false;
             UnityEngine.Debug.Log("[KokoSim] master seed <- " + Hex(master));
         }
 

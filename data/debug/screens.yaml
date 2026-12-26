@@ -470,6 +470,18 @@ screens:
       - shot: 02-saitama-district-field
 
   # ── 指導者講習会（issue #1483）。冬のオフ（第41週）に出る質問（費用・今年のテーマ・効果）→ 選ぶ → 何を学んで何が上がったか ──
+  - id: rename-in-tournament-3011
+    name: "大会の途中で自校を改名しても出場校一覧で自校が「〜高校」付きで揃う（issue #3011 項目7）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - advance_to_kind: Summer
+      - read: =NationService.ManagerSchoolId
+      - call: NationService.RenameSchool(-1, "港北")
+      - read: =GameSession.Current.Field.0.Name
+      - show: TournamentPreview
+      - wait: 10
+      - shot: 01-field-after-rename
+
   - id: seminar-join-1483
     name: "指導者講習会の誘い→参加する（テーマの指導力が上がり部費が減る・結果行・issue #1483）"
     steps:
