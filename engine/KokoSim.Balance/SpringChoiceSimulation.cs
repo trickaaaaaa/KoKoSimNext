@@ -24,16 +24,17 @@ namespace KokoSim.Balance;
 /// <list type="bullet">
 /// <item>週の練習（<see cref="DevelopmentModel.TrainWeekPlan"/>・お任せ）・調子・週次の怪我・成長イベント（<see cref="SeasonEngine"/> と同じ並び）</item>
 /// <item>大会中は7日ごとに練習が半分（<see cref="TrainingCoefficients.TournamentPracticeMult"/>）、大会明けの週送りは
-/// <see cref="TournamentDate.ClockWeeksAfter"/>（HomeState の後始末と同じ：半分の練習の週・練習の無い週・通常の週）</item>
+/// <see cref="TournamentDate.ClockWeeksAfter"/>（HomeState の後始末と同じ：大会中に練習が当たった週だけ半分の練習、残りは通常の練習週・issue #2504）</item>
 /// <item>自校の試合は詳細シム（相手は永続ロスター <see cref="NationRosters.PeekTeamFor"/>）。試合後に実戦成長・守備適性・成功体験・
-/// 調子・今日のMVP（勝った公式戦）・試合中の怪我（<see cref="MatchInjuryLedger"/>）・番狂わせの名声</item>
+/// 調子・スランプの立て直し・大舞台の化け・実戦経験のスキル習得・今日のMVP（勝った公式戦）・試合中の怪我（<see cref="MatchInjuryLedger"/>）・番狂わせの名声
+/// （成長イベントは SeasonEngine と同じく練習できた選手・練習した分野に絞る・覚醒のスキル習得つき）</item>
 /// <item>夏のシードは <see cref="SeedRanking"/>（春に出た年は自校の県大会の順位、辞退した年は自校抜きの集計モデルの順位＝自校は最後尾）</item>
 /// <item>年度末に <see cref="ManagerSeasonUpdate.Apply"/>（公式戦の勝ち数・甲子園出場・番狂わせ）で名声を更新し、翌年の新入生の質
 /// （<see cref="RosterCoefficients.TalentCenterFromFame"/>）へ返す</item>
 /// </list>
 ///
 /// <para>省いたもの（両条件に同じだけ効くか、春の損得と関係が薄い）: 甲子園・センバツ・秋の地区大会の試合、練習試合、スカウト、
-/// 施設・合宿の費用、AI校の年次進化、県大会の地区予選（地区予選を持たない県だけを選ぶ）。</para>
+/// 施設・合宿の費用、AI校の年次進化、勢い・バッテリーの相性・対左投手の経験・監督成長の記録（試合の後の効きのうち小さいもの）、県大会の地区予選（地区予選を持たない県だけを選ぶ）。</para>
 /// </summary>
 public static class SpringChoiceSimulation
 {
@@ -74,6 +75,10 @@ public static class SpringChoiceSimulation
         public int WeeklyInjuries { get; init; }
         public int InjuredAtSummer { get; init; }
         public double PracticeWeeks { get; init; }
+        /// <summary>練習の週を回した回数（倍率なし）。年の週数と一致する＝進んだ週は全部練習が回る（issue #2504）。</summary>
+        public int PracticeRuns { get; init; }
+        /// <summary>春の試合（県・地区）の後に試合後の成長（大舞台・スキル・スランプ立て直し）を回した回数。辞退した年は0（issue #3063）。</summary>
+        public int SpringMatchGrowth { get; init; }
         public int MvpAwards { get; init; }
         public double UpsetFameGain { get; init; }
         public double UpsetFameLoss { get; init; }
@@ -162,6 +167,8 @@ public static class SpringChoiceSimulation
         // 1年ぶんの集計（RunYear の頭で空にする）
         private int _matchInjuries, _weeklyInjuries, _officialWins, _mvp, _matchSeq;
         private double _practiceWeeks;
+        private int _practiceRuns;
+        private int _springMatchGrowth;
         private readonly List<double> _upsets = new();
 
         public CareerRunner(Nation nation, int prefId, RegionalFormatSet springSet, NationCoefficients nationCoeff,
@@ -210,6 +217,8 @@ public static class SpringChoiceSimulation
         {
             _matchInjuries = _weeklyInjuries = _officialWins = _mvp = _matchSeq = 0;
             _practiceWeeks = 0;
+            _practiceRuns = 0;
+            _springMatchGrowth = 0;
             _upsets.Clear();
 
             if (year > 1)
@@ -313,7 +322,7 @@ public static class SpringChoiceSimulation
                 SummerSeedRank = summerSeedRank, SummerSeeded = summerSeeded,
                 SummerWins = summer.Wins, SummerBest8 = summer.RoundsLeftAtExit <= 3, SummerChampion = summer.Champion,
                 OfficialWins = _officialWins, MatchInjuries = _matchInjuries, WeeklyInjuries = _weeklyInjuries,
-                InjuredAtSummer = injuredAtSummer, PracticeWeeks = _practiceWeeks, MvpAwards = _mvp,
+                InjuredAtSummer = injuredAtSummer, PracticeWeeks = _practiceWeeks, PracticeRuns = _practiceRuns, SpringMatchGrowth = _springMatchGrowth, MvpAwards = _mvp,
                 UpsetFameGain = gain, UpsetFameLoss = loss,
             };
         }
@@ -382,17 +391,16 @@ public static class SpringChoiceSimulation
                 placement = KnockoutPlacement.FromMatches(runner.BuildBracketView().Matches, id => byId[id]).Select(s => s.Id).ToList();
             }
 
-            // 大会明けの週送り（HomeState の後始末と同じ）。大会中は7日ごとに練習半分の1週、時計は従来の切り捨て週まで
-            // 練習なしで進め、最終日の実月日の週まで届かない分は通常の週として回す。
+            // 大会明けの週送り（HomeState の後始末と同じ・issue #2504）。大会中に練習が当たった週
+            // （<see cref="TournamentDate.PracticedWeeksDuringTournament"/>＝7日ごとに1回）は練習半分の1週として回し、
+            // 残りは通常の練習週（倍率1.0）。1〜6日で負けた大会は練習が当たらないので、進んだ週は全部通常の練習週になる
+            // （BaselineClockWeeks は最低1を返すので「時計だけ」の週に使わない）。
             var weeks = TournamentDate.ClockWeeksAfter(_schedule, _cal, kind, lastDay, startWeek);
-            var baseline = TournamentDate.BaselineClockWeeks(lastDay);
-            var halfWeeks = lastDay / 7;
+            var halfWeeks = TournamentDate.PracticedWeeksDuringTournament(lastDay);
             for (var i = 0; i < weeks && startWeek + i < _cal.WeeksPerYear; i++)
             {
                 var w = startWeek + i;
-                if (i < halfWeeks) PlainWeek(year, w, _training.TournamentPracticeMult);
-                else if (i < baseline) RosterLifecycle.OnWeekEntered(_roster, w, _cal);
-                else PlainWeek(year, w, 1.0);
+                PlainWeek(year, w, i < halfWeeks ? _training.TournamentPracticeMult : 1.0);
             }
             return new TourneyResult(games, wins, champion, roundsLeft, Math.Max(1, weeks), placement);
         }
@@ -402,6 +410,9 @@ public static class SpringChoiceSimulation
         {
             RosterLifecycle.OnWeekEntered(_roster, week, _cal);
             _practiceWeeks += practiceMult;
+            _practiceRuns++;
+            // 練習の時点で練習できた選手（成長イベントの分野判定はこれを見る・SeasonEngine と同じ・issue #2530）。
+            var trainable = TrainingFields.SnapshotTrainable(_roster, _cal, week);
             var (facilityCoef, budget) = _ctx.ResolveFacility();
             var training = _training with { FacilityCoef = facilityCoef };
             var coaching = CoachingProfile.FromManager(_manager);
@@ -427,7 +438,12 @@ public static class SpringChoiceSimulation
                 }
                 else InjuryModel.WeeklyRecover(p, _injury, _ctx.InjuryCatalog);
             }
-            GrowthEventModel.Week(active, Stream(0x67_0000_0000UL, year, week), _growthEvents);
+            // 成長イベントは練習できた選手の練習した分野でだけ起きる（SeasonEngine と同じ絞り込み）。覚醒でスキルも（#1471）。
+            var growth = GrowthEventModel.Week(active, Stream(0x67_0000_0000UL, year, week), _growthEvents, p =>
+                trainable.Contains(p)
+                    ? TrainingFields.Trained(TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, budget, p, null))
+                    : Array.Empty<TrainingField>());
+            SkillAcquisitionModel.OnGrowthEvents(growth, Stream(0x5C_1000_0000UL, year, week), _ctx.SkillAcquisition);
         }
 
         /// <summary>自校の1試合の後始末（GameSession の合流点と同じ順）。</summary>
@@ -446,7 +462,15 @@ public static class SpringChoiceSimulation
                 _officialWins++;
                 if (MatchMvp.Apply(detail, away, _roster, kind, week, _cal, _stages, _training) is not null) _mvp++;
             }
-            var injRng = Stream(0x29_0000_0000UL, year, ((int)kind << 8) + ++_matchSeq);
+            // 起用法によるスランプの立て直し（乱数なし）・大舞台の化け・実戦経験のスキル習得（GameSession の合流点と同じ並び）。
+            GrowthEventModel.SlumpRecoveryAfterMatch(detail, away, _roster, _growthEvents);
+            if (kind is TournamentKind.Spring or TournamentKind.SpringRegional) _springMatchGrowth++;
+            var matchKey = ((int)kind << 8) + ++_matchSeq;
+            var bigStage = GrowthEventModel.BigStageProb(kind, selfStrength, opponent.Strength, _growthEvents);
+            if (bigStage > 0.0)
+                GrowthEventModel.BigStage(detail, away, _roster, bigStage, Stream(0xB6_0000_0000UL, year, matchKey), _growthEvents);
+            SkillAcquisitionModel.AfterOfficialMatch(detail, away, _roster, Stream(0x5C_2000_0000UL, year, matchKey), _ctx.SkillAcquisition);
+            var injRng = Stream(0x29_0000_0000UL, year, matchKey);
             foreach (var o in MatchInjuryLedger.Apply(detail, away, _roster, injRng, _injury))
                 if (o.Kind == MatchInjuryOutcomeKind.Occurred) _matchInjuries++;
             if (mgrRuns != oppRuns) _upsets.Add(FameUpsetModel.MatchDelta(selfStrength, opponent.Strength, won, _career));
@@ -542,7 +566,7 @@ public static class SpringChoiceSimulation
         sb.AppendLine(c, $"- 年数: {o.Years} / 県ごとのキャリア数: {o.Careers}（条件ごと） / 開始の強さ: {o.Start} / シード: {o.Seed}");
         sb.AppendLine("- 2条件は同じ開始ロスター・同じ乱数。違いは春季県大会（勝ち進めば春季地区大会）に出るかだけ。");
         sb.AppendLine("- 差＝出場−辞退（同じキャリアどうしの対の差の平均）。±は標準誤差。**太字**は差が標準誤差の2倍を超えるもの。");
-        sb.AppendLine("- 省いたもの: 甲子園・センバツ・秋の地区大会の試合、練習試合、スカウト、施設、AI校の年次進化（どれも両条件に同じだけ効く）。");
+        sb.AppendLine("- 省いたもの: 甲子園・センバツ・秋の地区大会の試合、練習試合、スカウト、施設、AI校の年次進化、勢い・バッテリーの相性・対左投手の経験・監督成長の記録（これらは足していない＝出場側にだけ付く小さな効きが入らず、出場の得はやや小さめに出る）。");
         sb.AppendLine();
 
         void Table(string? pref)

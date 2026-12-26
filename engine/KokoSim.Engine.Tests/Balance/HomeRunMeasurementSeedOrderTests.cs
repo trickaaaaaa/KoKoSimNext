@@ -16,4 +16,19 @@ public sealed class HomeRunMeasurementSeedOrderTests
             order.Skip(order.Count - 4).Take(3).ToArray());
         Assert.Equal(order.Count, order.Distinct().Count());
     }
+
+    /// <summary>セーブの母種が相手校の打順の乱数に効く（issue #3063）。旧い固定シードのセーブは母種を混ぜない。</summary>
+    [Fact]
+    public void SaveSeedMix_ChangesOpponentOrderRng_AndLegacyIsZero()
+    {
+        var a = new KokoSim.Engine.Saves.SaveState { MasterSeed = 111UL, LegacyFixedSeeds = false };
+        var b = new KokoSim.Engine.Saves.SaveState { MasterSeed = 222UL, LegacyFixedSeeds = false };
+        var legacy = new KokoSim.Engine.Saves.SaveState { MasterSeed = 111UL, LegacyFixedSeeds = true };
+        Assert.Equal(111UL, HomeRunMeasurement.SaveSeedMix(a));
+        Assert.Equal(0UL, HomeRunMeasurement.SaveSeedMix(legacy));
+
+        ulong Draw(ulong mix) => HomeRunMeasurement.OpponentOrderRng(7, 2, mix).NextUInt64();
+        Assert.NotEqual(Draw(HomeRunMeasurement.SaveSeedMix(a)), Draw(HomeRunMeasurement.SaveSeedMix(b)));
+        Assert.Equal(Draw(0), Draw(HomeRunMeasurement.SaveSeedMix(legacy)));
+    }
 }

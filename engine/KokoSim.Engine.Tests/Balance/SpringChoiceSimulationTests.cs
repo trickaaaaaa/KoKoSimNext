@@ -30,8 +30,30 @@ public class SpringChoiceSimulationTests
         // 辞退した自校は春の順位を持たない＝夏のシード序列の最後尾（SeedRanking）
         Assert.Equal(size, decline.SummerSeedRank);
         Assert.False(decline.SummerSeeded);
-        // 春の大会に出た分だけ練習の週（倍率込み）が減る
-        Assert.True(enter.PracticeWeeks < decline.PracticeWeeks);
+        // 春の大会に出た分だけ練習の週（倍率込み）が減る（大会中は練習半分）。早く負けて練習が当たらなかった年は
+        // 減らないのが正しい（進んだ週は全部通常の練習週・issue #2504）ので「以下」で見る。
+        Assert.True(enter.PracticeWeeks <= decline.PracticeWeeks);
+    }
+
+    /// <summary>辞退した年は、春の試合が原因の成長（大舞台・スキル・スランプ立て直し）が入らない（issue #3063）。</summary>
+    [Fact]
+    public void DeclineArm_HasNoSpringMatchGrowth_EnterArmDoes()
+    {
+        var enter = Runs.Value.Single(r => r.Arm == SpringChoiceSimulation.Arm.Enter).Years[0];
+        var decline = Runs.Value.Single(r => r.Arm == SpringChoiceSimulation.Arm.Decline).Years[0];
+        Assert.Equal(0, decline.SpringMatchGrowth);
+        Assert.Equal(enter.SpringGames, enter.SpringMatchGrowth);
+        Assert.True(enter.SpringMatchGrowth >= 1);
+    }
+
+    /// <summary>早く負けた大会でも、進んだ週数＝練習が回った回数（時計だけの週を作らない・issue #2504）。</summary>
+    [Fact]
+    public void EveryAdvancedWeek_RunsPractice_InBothArms()
+    {
+        var weeks = new KokoSim.Engine.Season.SeasonCalendar().WeeksPerYear;
+        foreach (var r in Runs.Value)
+            foreach (var y in r.Years)
+                Assert.Equal(weeks, y.PracticeRuns);
     }
 
     [Fact]
