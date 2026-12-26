@@ -148,8 +148,10 @@ public static class InjuryModel
             InjurySeverity.Minor => InjurySeverity.Moderate,
             _ => InjurySeverity.Severe,
         };
+        // 重度は上の段が無い＝すでに長く残っていると、固定の週数で上書きすると縮む。今の残り週と新しい段階の週数の大きい方に足す（issue #3001）。
         p.InjuryWeeksRemaining =
-            RecoveryWeeks(p.Injury, c, RecoveryFactorOf(p.InjuryType, catalog)) + c.WorsenExtraWeeks;
+            Math.Max(p.InjuryWeeksRemaining, RecoveryWeeks(p.Injury, c, RecoveryFactorOf(p.InjuryType, catalog)))
+            + c.WorsenExtraWeeks;
         return true;
     }
 

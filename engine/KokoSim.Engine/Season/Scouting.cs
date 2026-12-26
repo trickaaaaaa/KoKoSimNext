@@ -334,12 +334,14 @@ public static class ScoutModel
     /// <summary>
     /// 候補リストを作る。<paramref name="level"/> はスカウト網の契約段（0〜3）＝枠数と見立ての段を兼ねる。
     /// <paramref name="talentCenter"/> は契約の質加算を含まない中心値（名声由来・受動枠と同じ）で、ここに候補の上振れ分（固定＋契約段の質加算）を足す。
+    /// <paramref name="existingNames"/> は入部時に残る在籍部員（1・2年）の氏名＝下の名前の重複よけ（issue #3001）。
     /// </summary>
     public static ScoutingState BuildCandidates(
         int yearIndex, ScoutField field, int level, int slots, int homePrefectureId, Tier homeTier,
         double talentCenter, double contractQualityAdd, RosterCoefficients roster, ScoutCoefficients c,
         TeamStrengthCoefficients strengthCoeff, IRandomSource rng,
-        SkillCoefficients? skills = null, PersonalityCoefficients? personalities = null, FormCoefficients? form = null)
+        SkillCoefficients? skills = null, PersonalityCoefficients? personalities = null, FormCoefficients? form = null,
+        IEnumerable<string>? existingNames = null)
     {
         var state = new ScoutingState { YearIndex = yearIndex, Field = field, Slots = Math.Max(0, slots) };
         if (state.Slots <= 0) return state;
@@ -351,7 +353,7 @@ public static class ScoutModel
 
         var pool = ProspectGenerator.Intake(
             yearIndex, roster, rng, skills: skills, personalities: personalities, form: form,
-            talentCenter: center, fixedCount: poolSize);
+            talentCenter: center, fixedCount: poolSize, existingNames: existingNames);
 
         List<DevelopingPlayer> chosen;
         if (field == ScoutField.Omakase || pool.Count <= listSize)

@@ -928,6 +928,35 @@ public static class ProspectGenerator
         best.SetAptitude(FieldPosition.Catcher, CatcherRoleResolver.MinimumAptitude(c));
     }
 
+    /// <summary>
+    /// 入部予定者の下の名前が、在籍部員や（口説き落として差し替えた）別の予定者と被っていたら、被った側の名前だけ引き直す
+    /// （issue #3001・#11 と同じ「苗字は被ってよい・下の名前は被らない」）。
+    /// <paramref name="players"/> の <paramref name="fixedFrom"/> 以降はスカウトで入る子＝名前を動かさず「使用済み」として数える
+    /// （候補の名前は秋から画面に出ている）。それより前の自動の子だけを、先頭から順に確かめて直す。
+    /// 引き直しは1人ずつ専用の Fork ストリーム＝能力・ほかの乱数列は動かない。被りが無ければ何も変えない。
+    /// <paramref name="reports"/> は同じ並び（null 可）で、直した子の名前も揃える。
+    /// </summary>
+    public static void AvoidGivenNameClashes(
+        IList<DevelopingPlayer> players, IList<ProspectReport>? reports, int fixedFrom,
+        IEnumerable<string> existingNames, IRandomSource rng, PlayerNameVocab? nameVocab = null)
+    {
+        var vocab = nameVocab ?? new PlayerNameVocab();
+        var used = new HashSet<string>();
+        foreach (var n in existingNames) used.Add(GivenPart(n));
+        for (var i = Math.Max(0, fixedFrom); i < players.Count; i++) used.Add(GivenPart(players[i].Name));
+        var autoCount = Math.Min(Math.Max(0, fixedFrom), players.Count);
+        var seen = new HashSet<string>();
+        for (var i = 0; i < autoCount; i++)
+        {
+            var given = GivenPart(players[i].Name);
+            if (!used.Contains(given) && seen.Add(given)) continue;
+            var name = PlayerNameGenerator.Generate(vocab, rng.Fork(0x4E41_0000UL + (ulong)i), used);
+            players[i].Name = name;
+            seen.Add(GivenPart(name));
+            if (reports != null && i < reports.Count) reports[i].Name = name;
+        }
+    }
+
     /// <summary>「苗字　名前」から下の名前だけを取り出す（区切りが無ければ全体を名前とみなす）。</summary>
     private static string GivenPart(string fullName)
     {
@@ -1337,7 +1366,7 @@ public static class ProspectGenerator
     }
 
     /// <summary>才能上限の天井（今の物差し）。能力は 99+Δ（表示99・issue #1080）、弾道は物差しの外なので 99 のまま。</summary>
-    private static int CapCeiling(AbilityKind k) => k == AbilityKind.LaunchTendency ? 99 : Players.AbilityScale.PhysMax99;
+    internal static int CapCeiling(AbilityKind k) => k == AbilityKind.LaunchTendency ? 99 : Players.AbilityScale.PhysMax99;
 
     private static void SetWithCap(DevelopingPlayer p, AbilityKind k, int level,
         RosterCoefficients c, IRandomSource rng, double extraGap = 0.0)

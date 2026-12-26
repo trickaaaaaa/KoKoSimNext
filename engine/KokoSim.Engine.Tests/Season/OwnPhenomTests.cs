@@ -49,6 +49,20 @@ public sealed class OwnPhenomTests
         Assert.True(p.Level(AbilityKind.Contact) >= Never.Phenom.SupportMin);
     }
 
+    [Fact]
+    public void Slugger_LaunchTendencyCap_StaysWithin99()
+    {
+        // 弾道の才能上限は99まで（物差しの外なので 99+Δ にしない）。issue #3001
+        for (var seed = 1; seed <= 60; seed++)
+        {
+            var p = ProspectGenerator.Intake(1, Never, new Xoshiro256Random((ulong)seed), fixedCount: 1)[0];
+            p.SetLevel(AbilityKind.LaunchTendency, 50);
+            p.SetCap(AbilityKind.LaunchTendency, 76);   // 伸びしろ26
+            ProspectPhenom.Apply(p, PhenomType.Slugger, Never.Phenom, new Xoshiro256Random((ulong)(seed + 1000)));
+            Assert.True(p.Cap(AbilityKind.LaunchTendency) <= 99, "seed=" + seed + " cap=" + p.Cap(AbilityKind.LaunchTendency));
+        }
+    }
+
     // ── ① 受動枠の新入生 ──────────────────────────────
 
     [Fact]

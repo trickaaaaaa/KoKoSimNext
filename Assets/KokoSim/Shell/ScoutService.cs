@@ -94,7 +94,8 @@ namespace KokoSim.Unity.Shell
             Current = ScoutModel.BuildCandidates(
                 joinYearIndex, SelectedField, Level, slots, NationService.PrefectureId, HomeTier(),
                 RosterService.TalentCenterFromFameOnly(), ManagerService.ContractEffects.ScoutTalentAdd,
-                new RosterCoefficients(), Coeff, StrengthCoeff, rng);
+                new RosterCoefficients(), Coeff, StrengthCoeff, rng,
+                existingNames: SurvivorNames());
             return true;
         }
 
@@ -248,6 +249,14 @@ namespace KokoSim.Unity.Shell
         {
             var p = At(index);
             return p == null ? 0.0 : ScoutModel.VisitCost(p.Distance, Coeff);
+        }
+
+        /// <summary>入部時に在籍している部員（1・2年）の氏名。下の名前の重複よけに渡す（issue #3001）。</summary>
+        internal static List<string> SurvivorNames()
+        {
+            var names = new List<string>();
+            foreach (var p in RosterService.Roster) if (p.Grade <= 2) names.Add(p.Name);
+            return names;
         }
 
         /// <summary>

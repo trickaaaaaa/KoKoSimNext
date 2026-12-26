@@ -53,7 +53,7 @@ public sealed class DevelopingPlayer
     /// </summary>
     public int Id { get; set; }
 
-    public string Name { get; init; } = "部員";
+    public string Name { get; set; } = "部員";   // 入部予定の自動の子は、スカウト入部との下の名前の重複で引き直す（issue #3001）
     public int Grade { get; set; } = 1;             // 学年 1〜3
 
     // 投手役はここには無い（#366b）。選手は「自分は投手だ」という状態を持たない＝必要な場所が

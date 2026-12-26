@@ -28,7 +28,7 @@ public sealed class MatchGrowthModelTests
     }
 
     private static BattingLine Bat(int order, FieldPosition pos, int sourceId, int pa)
-        => new(order, pos, $"P{sourceId}", pa, pa, 0, 0, 0, 0, 0, 0, 0, sourceId);
+        => new(order, pos, $"P{sourceId}", pa, pa, 0, 0, 0, 0, 0, 0, 0, sourceId) { Positions = new[] { pos } };
 
     private static GameResult Game(IReadOnlyList<BattingLine> homeBatting, IReadOnlyList<PitchingLine> homePitching)
         => new()
@@ -73,6 +73,34 @@ public sealed class MatchGrowthModelTests
         Assert.True(catcher.LeadExp > 0 || catcher.Lead > 46, "捕手出場でリードが伸びていない");
         Assert.Equal(0.0, infielder.LeadExp);
         Assert.Equal(46, infielder.Lead);
+    }
+
+    [Fact]
+    public void Lead_UsesPositionsActuallyPlayed_NotDisplayPosition()
+    {
+        // 代打から捕手に入った控え・途中で捕手へ回った先発も伸びる。DHだけ・ほかの位置だけの選手は伸びない。issue #3001
+        var starterCatcher = Fielder(1);
+        var subCatcher = Fielder(2);      // 代打で出て捕手を守る（表示用の Position は仮の中堅）
+        var movedShortstop = Fielder(3);  // 先発の遊撃手が途中で捕手へ
+        var dh = Fielder(4);
+        var outfielder = Fielder(5);
+        var roster = new List<DevelopingPlayer> { starterCatcher, subCatcher, movedShortstop, dh, outfielder };
+        var game = Game(new[]
+        {
+            Bat(1, FieldPosition.SecondBase, starterCatcher.Id, 4) with { Positions = new[] { FieldPosition.Catcher, FieldPosition.FirstBase } },
+            Bat(2, FieldPosition.CenterField, subCatcher.Id, 1) with { Entry = BoxEntry.PinchHit, Positions = new[] { FieldPosition.Catcher } },
+            Bat(3, FieldPosition.Shortstop, movedShortstop.Id, 4) with { Positions = new[] { FieldPosition.Shortstop, FieldPosition.Catcher } },
+            Bat(4, FieldPosition.DesignatedHitter, dh.Id, 4),
+            Bat(5, FieldPosition.CenterField, outfielder.Id, 4),
+        }, Array.Empty<PitchingLine>());
+
+        MatchGrowthModel.Apply(game, managerIsAway: false, roster, week: 10, Calendar, Stages, C);
+
+        Assert.True(starterCatcher.LeadExp > 0);
+        Assert.True(subCatcher.LeadExp > 0, "代打から捕手に入った選手のリードが伸びていない");
+        Assert.True(movedShortstop.LeadExp > 0, "途中で捕手へ回った先発のリードが伸びていない");
+        Assert.Equal(0.0, dh.LeadExp);
+        Assert.Equal(0.0, outfielder.LeadExp);
     }
 
     [Fact]
