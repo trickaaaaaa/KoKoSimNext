@@ -108,8 +108,8 @@ public sealed class GameEventFactoryTests
                 var outs = mine.Sum(p => p.Outs)
                            + log.BaseRunning.Count(s => s.IsTop != away && s.PitcherId == line.SourceId && !s.Success)
                            + log.RunnerOuts.Count(o => o.IsTop != away && o.PitcherId == line.SourceId);
-                // 球数はボックススコアと同じ付き方（打席を終えた投手）で数える。
-                var pitches = faced.Where(p => p.PitcherId == line.SourceId).Sum(p => p.Pitches.Count);
+                // 球数は実際に投げた投手で数える（打席の途中で継投した分は前の投手へ・issue #2957）。
+                var pitches = faced.SelectMany(p => p.Pitches).Count(x => x.PitcherId == line.SourceId);
                 var expected = (line.Outs, line.BattersFaced, line.Hits, line.HomeRunsAllowed, line.StrikeOuts, line.Walks, line.HitBatters, line.Pitches);
                 var actual = (outs, mine.Length, mine.Count(p => p.Result!.Value.IsHit()), Of(PlateAppearanceResult.HomeRun),
                     Of(PlateAppearanceResult.Strikeout), Of(PlateAppearanceResult.Walk), Of(PlateAppearanceResult.HitByPitch), pitches);
