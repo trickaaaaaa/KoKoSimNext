@@ -632,8 +632,9 @@ public static partial class TimelineBuilder
             });
             throwStart = Math.Max(throwStart, coverArrive);
             var homeFlight = Distance(backstopPt, Home) / catcherAbility.ThrowSpeedMps;
-            // 三盗の走者が生還する球は到着が遅い＝球が先に着いたのにセーフ、に見えないよう投げ始めを待つ（下の塁への送球と同じ作法）。
-            if (steal is { Target: StealTarget.Third } && scoreAt is { } stealerHome
+            // 三塁走者が生還する球は到着が遅い＝球が先に着いたのにセーフ、に見えないよう投げ始めを待つ（下の塁への送球と同じ作法）。
+            // 盗塁に限らない（足の遅い走者の暴投・捕逸でも球が先に本塁で待つ・issue #2620）。
+            if (scoreAt is { } stealerHome
                 && stealerHome + VerdictGuardLagSeconds - homeFlight > throwStart)
             {
                 throwStart = stealerHome + VerdictGuardLagSeconds - homeFlight;

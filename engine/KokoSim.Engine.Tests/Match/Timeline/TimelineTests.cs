@@ -2084,12 +2084,13 @@ public sealed class TimelineTests
         Assert.All(tl.Runners, r => Assert.False(r.OutAtEnd));
         Assert.Empty(tl.Judgements);
 
-        // ボールは後逸（Roll）→捕手の返球（Throw）の2セグメント。
-        Assert.Equal(2, tl.Ball.Count);
-        Assert.Equal(BallSegmentKind.Roll, tl.Ball[0].Kind);
-        Assert.Equal(BallSegmentKind.Throw, tl.Ball[1].Kind);
-        Assert.Equal(FieldPosition.Catcher, tl.Ball[1].FromRole);
-        Assert.Equal(FieldPosition.Pitcher, tl.Ball[1].ToRole);
+        // ボールは後逸（Roll）→（走者の生還を待つ Carry）→捕手の返球（Throw）。Carry は走者の足次第で入る（issue #2620）。
+        var ballMoves = tl.Ball.Where(b => b.Kind != BallSegmentKind.Carry).ToList();
+        Assert.Equal(2, ballMoves.Count);
+        Assert.Equal(BallSegmentKind.Roll, ballMoves[0].Kind);
+        Assert.Equal(BallSegmentKind.Throw, ballMoves[1].Kind);
+        Assert.Equal(FieldPosition.Catcher, ballMoves[1].FromRole);
+        Assert.Equal(FieldPosition.Pitcher, ballMoves[1].ToRole);
 
         Assert.Contains(tl.Moves, m => m.Role == FieldPosition.Catcher && m.Task == FielderTask.FieldBall);
         Assert.True(tl.ResolvedAt <= tl.Duration);
@@ -2113,6 +2114,25 @@ public sealed class TimelineTests
         Assert.Equal(FieldPosition.Pitcher, throwSeg.ToRole);
         // 投手が着いてから投げる。
         Assert.True(throwSeg.T0 >= cover.T1, "投手が着く前に投げている");
+    }
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(50)]
+    [InlineData(90)]
+    public void BatteryMissTimeline_ThirdRunnerScores_BallReachesHomeAfterRunner_ForAnySpeed(int speed)
+    {
+        // issue #2620: 足の遅い三塁走者でも、球が先に本塁で待っているのに生還、にならない（盗塁でない暴投・捕逸）。
+        var c = new BaserunningCoefficients();
+        var field = new FieldGeometry();
+        var catcher = new Player { Position = FieldPosition.Catcher, ArmStrength = 50 };
+        var pitcher = new Player { Position = FieldPosition.Pitcher, Speed = 50 };
+
+        var tl = TimelineBuilder.BuildBatteryMiss(null, null, Runner("R3", speed, speed), pitcher, catcher, c, field);
+
+        var runnerLeg = tl.Runners.Single(r => r.Label == "走三");
+        var throwSeg = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw);
+        Assert.True(throwSeg.T1 >= runnerLeg.T1, $"球({throwSeg.T1:F2})が走者({runnerLeg.T1:F2})より先に本塁へ着く");
     }
 
     private static (BaserunningCoefficients C, FieldGeometry Field, Player Catcher, Player Pitcher) BatteryMissCast(int arm = 50)
