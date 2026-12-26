@@ -178,7 +178,7 @@
              値は TimeoutPopupView が TimeoutPopupModel から流し込む。ボタンの name は従来どおり。 -->
         <ui:VisualElement name="pause-modal" class="ui-root modal-scrim sbk tmo-scrim">
             <ui:VisualElement class="tmo-card">
-                <ui:VisualElement name="pm-menu" class="tmo-body">
+                <ui:VisualElement name="pm-menu">
 
                     <ui:VisualElement class="tmo-head">
                         <ui:VisualElement class="tmo-head__bar" />
@@ -196,14 +196,14 @@
                             </ui:VisualElement>
                         </ui:VisualElement>
                         <ui:VisualElement class="tmo-situ__mid">
-                            <ui:VisualElement class="tmo-situ__group">
+                            <ui:VisualElement>
                                 <ui:Label class="tmo-cap f-body" text="アウト" />
                                 <ui:VisualElement class="tmo-outs">
                                     <ui:VisualElement name="pm-out-1" class="tmo-out" />
                                     <ui:VisualElement name="pm-out-2" class="tmo-out" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
-                            <ui:VisualElement class="tmo-situ__group tmo-situ__group--bases">
+                            <ui:VisualElement class="tmo-situ__group--bases">
                                 <ui:Label class="tmo-cap f-body" text="走者" />
                                 <ui:VisualElement class="tmo-bases">
                                     <ui:VisualElement name="pm-base-2" class="tmo-base tmo-base--second" />
