@@ -22,7 +22,7 @@ public sealed class ScoutBlurbPhrases
         => _pools.TryGetValue(key, out var p) && p.Count > 0 ? p : FallbackPool(key);
 
     /// <summary>
-    /// YAML を読めなかったときの最小語彙（Unity の StreamingAssets 欠落・テストの既定）。
+    /// YAML を読めなかったときの最小語彙（Unity の Resources 欠落・テストの既定）。
     /// どの置き場にも1文だけ返す（本番は必ず YAML を渡す）。
     /// </summary>
     public static ScoutBlurbPhrases Fallback { get; } = new(new Dictionary<string, IReadOnlyList<string>>());
@@ -32,7 +32,7 @@ public sealed class ScoutBlurbPhrases
 
 /// <summary>
 /// data/scout-blurbs.yaml を <see cref="ScoutBlurbPhrases"/> へ変換する純パーサ（IO・依存なし＝不変条件#3）。
-/// <see cref="Nation.Tournaments.PreviewPhrasesParser"/> と同じ流儀で、Unity（StreamingAssets）とテスト（data/）が
+/// <see cref="Nation.Tournaments.PreviewPhrasesParser"/> と同じ流儀で、Unity（Resources の YAML）とテスト（data/）が
 /// 同一コードで読む。
 ///
 /// 対応する構文はこのファイルが使う部分集合だけ:

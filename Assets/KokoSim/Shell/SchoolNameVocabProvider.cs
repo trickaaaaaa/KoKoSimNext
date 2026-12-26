@@ -13,7 +13,7 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public static class SchoolNameVocabProvider
     {
-        // StreamingAssets 配下の配置（tools でも data/ から複製する）。
+        // Resources 配下の配置（tools が data/ から Assets/Resources/KokoSimData/ へ複製し、DataFiles が読む）。
         private const string RelativePath = "KokoSim/school-names.yaml";
 
         private static SchoolNameVocab _cached;

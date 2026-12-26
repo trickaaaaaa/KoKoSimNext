@@ -35,7 +35,7 @@ public sealed class PreviewPhrases
         => _pools.TryGetValue(key, out var p) && p.Count > 0 ? p : FallbackPool(key);
 
     /// <summary>
-    /// YAML を読めなかったときの最小語彙（Unity の StreamingAssets 欠落・テストの既定）。どの置き場にも1文だけ
+    /// YAML を読めなかったときの最小語彙（Unity の Resources 欠落・テストの既定）。どの置き場にも1文だけ
     /// 返す＝文は組めるが、組み合わせが1通りなので同じ大会で文が被りうる（本番は必ず YAML を渡す）。
     /// </summary>
     public static PreviewPhrases Fallback { get; } = new(new Dictionary<string, IReadOnlyList<string>>());
@@ -53,7 +53,7 @@ public sealed class PreviewPhrases
 
 /// <summary>
 /// data/preview-phrases.yaml を <see cref="PreviewPhrases"/> へ変換する純パーサ（IO・依存なし＝不変条件#3）。
-/// <see cref="Players.SkillCatalogParser"/> と同じ流儀で、Unity（StreamingAssets）とテスト（data/）が同一コードで読む。
+/// <see cref="Players.SkillCatalogParser"/> と同じ流儀で、Unity（Resources の YAML）とテスト（data/）が同一コードで読む。
 ///
 /// 対応する構文はこのファイルが使う部分集合だけ:
 ///   - 全行コメント（先頭が <c>#</c>）と空行は無視

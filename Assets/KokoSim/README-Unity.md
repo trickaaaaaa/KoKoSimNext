@@ -8,7 +8,7 @@
 ## 構成
 
 - `Assets/Plugins/KokoSim/KokoSim.Engine.dll` … 純エンジン（netstandard2.1・外部依存なし）。`Assembly-CSharp` が自動参照。
-  **Git 管理外の生成物**（issue #785）。`Assets/StreamingAssets/KokoSim/**/*.yaml`（data/ の複製）も同じ。
+  **Git 管理外の生成物**（issue #785）。`Assets/Resources/KokoSimData/**/*.yaml`（data/ の複製）も同じ。
 - `Assets/UI/HomeDashboard.uxml` … ホーム画面レイアウト（設計書06 §3.1）。全体を `ScrollView` で縦スクロール。
 - `Assets/UI/KokoSimTheme.uss` … スコアボードテーマ（モックの配色・等級カラーを UI Toolkit へ移植）。
 - `Assets/UI/KokoSimRuntimeTheme.tss` … 既定ランタイムテーマ（`@import unity-theme://default`）。
@@ -33,7 +33,7 @@
 ## clone 直後（Unity で開く前に必須）
 
 ```bash
-bash tools/install-git-hooks.sh   # フック導入＋engine DLL・StreamingAssets を生成
+bash tools/install-git-hooks.sh   # フック導入＋engine DLL・Resources の YAML 複製を生成
 ```
 DLL は Git 管理外なので、これを回さずに Unity で開くと engine が見つからずコンパイルが全滅します
 （DLL の .meta も孤児扱いで消されるので、その場合は `git checkout -- Assets/Plugins` で戻してください）。
