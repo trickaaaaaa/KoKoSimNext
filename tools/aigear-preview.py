@@ -3,7 +3,7 @@
 # 使い方:
 #   blender --background --python tools/aigear-preview.py -- <in.fbx> <out_prefix> [size_px]
 #
-# 出力: <out_prefix>-{pZ,pX,nZ,nY,pY,q}.png（正射影・単色マット・原点中心）。
+# 出力: <out_prefix>-{front,side,back,side2,top,q}.png（正射影・単色マット・原点中心）。
 # Unityを起動せず生成物の向きと形を確かめるための道具。装備の「装着正位」（正面+Z・上+Y）は
 # 資産ごとに寝ていたり前後が逆だったりするので、実測してから正位へ焼く（DuelGearMeshes 参照）。
 # Unity側の PreviewRenderUtility でも同じことはできるが、生メッシュ（50万tri級）を

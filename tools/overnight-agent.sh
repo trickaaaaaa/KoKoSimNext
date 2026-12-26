@@ -523,7 +523,7 @@ $(printf '%s\n' "$forgot" | sed 's/^/- /')" >/dev/null 2>&1 || true
   # Unity 実機確認はブリッジ不応答時にスキップ可なので、無検査でマージされてしまう。
   # 実際に PR #344 が using 漏れ（CS0103）のまま入り Unity が丸ごと落ちた。
   # check-unity-compile.sh は Editor を起動せず約10秒で Assets 全体をコンパイルする。
-  # 終了コード 2（雛形 csproj が無い＝検査不能）はマージを止めない（環境要因で夜が全滅するのを避ける）。
+  # 終了コード 2（雛形 csproj が無い＝検査不能）も止めて needs-human にする（理由は下の分岐）。
   local unity_paths
   # engine の public API を変えるだけの PR も Assets を壊しうる（DLL 経由。issue #1232）ので、engine 本体の .cs も対象
   unity_paths="$(git -C "$wt" diff --name-only 'refs/remotes/origin/main...HEAD' 2>/dev/null | grep -E '^(Assets/.*|engine/KokoSim\.Engine/.*)\.cs$' || true)"

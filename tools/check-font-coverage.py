@@ -3,7 +3,7 @@
 
 ブラウザ版は足りない字を OS のフォントで代わりに描けず □ になる（Editor と Mac は代わりに描くので見ても気づけない）。
 同じ検査の Unity 版は Assets/Editor/Tests/FontCoverageTests.cs（EditMode）だが、Unity CI はライセンス未登録で回っていない。
-これは同じ規則を写した検査で、engine の CI・Assets の CI・pre-push から回す。
+これは同じ規則を写した検査で、unity-ci（Assets・engine・data の変更で起動）と pre-push から回す。
 
 使う字の集め方は Assets/Editor/FontAssetBuilder.cs の ProductionCharacterSet() と同じ:
   - ASCII 印字可能・ひらがな＋カタカナ全域・FontAssetBuilder.cs の Add("...") に書いた字

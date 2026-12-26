@@ -5,7 +5,7 @@
 ## 最初の1回だけ
 
 ```bash
-mkdir -p ~/.cache/kokosim-stadium-auto && cd ~/.cache/kokosim-stadium-auto && npm init -y && npm i playwright-core@1.61.1
+( mkdir -p ~/.cache/kokosim-stadium-auto && cd ~/.cache/kokosim-stadium-auto && npm init -y && npm i playwright-core@1.61.1 )
 node tools/stadium-auto/chat.js login   # 開いた Chrome で claude.ai にログインする（人がやる）
 ```
 
