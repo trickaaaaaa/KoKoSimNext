@@ -97,7 +97,7 @@ PARAMS = dict(
     SEG_FAIR=96,          # columns across the fair sector (also the fence arc)
     SEG_FOUL=30,          # columns per side across foul territory
 )
-# 案を並べるとき用の上書き（例: PARK_MOW_N=16 python3 generate_stadium.py mow16）
+# 案を並べるとき用の上書き（例: PARK_MOW_N=16 python3 tools/stadium-gen.py mow16）
 for _k, _v0 in list(PARAMS.items()):
     _v = os.environ.get("PARK_" + _k)
     if _v is not None:
@@ -483,12 +483,9 @@ def build_fences(M):
     # backstop: posts + rails only, no netting
     M.grp("backstop", "conc_dark")
     r = P.BACK_R + 1.0
-    # ⚠ 支柱の割り付けは**奇数本にしない**。118〜242° を8等分すると真ん中(180°)に1本来て、
-    #   対決ビュー（本塁の真後ろが背景）で打者の背中に柱が刺さる（2026-08-01 実測）。
-    #   9等分＝10本にして 180° を柱の間に落とす。
     # ⚠ 本塁の**真後ろは空けておく**。対決カメラ (0,1.6,78.44) は本塁の裏を背景に映すので、
     #   支柱が入ると打者の両脇に太い柱が立つ（BACK_R を 30→20m に詰めた 2026-08-01 に実害）。
-    #   枠は r=21 のところで幅 9.0m ＝ ±12.3°。余裕を見て中央 ±22° を柱なしの一枚にする。
+    #   枠は r=21 のところで幅 9.0m ＝ ±12.3°。余裕を見て中央 ±22° を柱なしの一枚にする（左右に4本ずつの計8本）。
     for lo, hi, n in ((118.0, 158.0, 3), (202.0, 242.0, 3)):
         for i in range(n + 1):
             t = (lo + i * (hi - lo) / n) * D2R
