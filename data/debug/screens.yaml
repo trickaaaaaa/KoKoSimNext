@@ -4589,3 +4589,32 @@ screens:
       - wait: 3
       - read: ss-title-since
       - shot: 02-unsaved
+
+  # ── 甲子園の後の練習試合（issue #2933）。直前の大会を夏の甲子園にしたまま練習試合を申し込み、観戦の画面を撮る。
+  # 球場は市営級（黒土）・電光掲示板の球場名は空欄になる（直す前は甲子園が出ていた） ──
+  - id: practice-after-koshien-2933
+    name: "夏の甲子園に出た後の練習試合が、甲子園でなく市営級の球場になる（issue #2933）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_weeks: 3
+      - call: EventService.Clear()
+      - set: {ManagerService.Manager.Fame: 100, ManagerService.Manager.Funds: 500, GameSession.Current.Kind: SummerKoshien}
+      - show: PracticeMatch
+      - wait: 5
+      - click: .pm-row[2]
+      - wait: 5
+      - click: pm-request
+      - wait: 20
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - call: EventService.Clear()
+      - show: LineupSetting
+      - wait: 10
+      - click: lu-ok
+      - wait: 20
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - shot: 01-preview
+      - click: mp-start
+      - wait: 12000ms
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - read: =GameSession.Current.Kind
+      - shot: 02-live
