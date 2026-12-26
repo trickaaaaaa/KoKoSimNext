@@ -106,7 +106,7 @@ namespace KokoSim.EditorTests
             Enqueue("gear_broken");
             var e = EventService.Peek();
             Assert.IsNotNull(e);
-            Assert.IsFalse(e.Lines.Any(l => l.Say != null && l.Say.Contains("部費")), "動かなかった部費は出さない");
+            Assert.IsFalse(e.Lines.Any(l => l.Who == EventRoles.Result), "動かなかった部費は結果行に出さない");
         }
 
         [Test]
@@ -114,7 +114,7 @@ namespace KokoSim.EditorTests
         {
             ManagerService.Manager.Funds = 60;
             Enqueue("gear_broken");
-            Assert.IsTrue(EventService.Peek().Lines.Any(l => l.Say != null && l.Say.Contains("部費 −18 万")));
+            Assert.IsTrue(EventService.Peek().Lines.Any(l => l.Who == EventRoles.Result && l.Say.Contains("部費 −18 万")));
         }
 
         [Test]
