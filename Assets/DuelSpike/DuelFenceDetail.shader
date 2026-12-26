@@ -112,10 +112,13 @@ Shader "KokoSim/DuelFenceDetail"
                     float w = _DigitH * _DigitAspect;
                     float x0 = mk.x * r - n * w * 0.5;   // 中央揃え
                     float2 q = float2((s - x0) / w, (y - _DigitY) / _DigitH);
-                    if (q.x < 0 || q.x > n || q.y < 0 || q.y > 1) continue;
+                    if (q.x < 0 || q.x >= n || q.y < 0 || q.y > 1) continue;
                     float idx = floor(q.x);
                     // 左から idx 桁目の数字
-                    float d = floor(fmod(mk.y / pow(10.0, n - 1.0 - idx), 10.0));
+                    // 小数の丸め誤差（122*0.1=12.1999998 等）で1小さくならないよう、整数にしてから一の位を取る（#2921）。
+                    // 同じ式を DuelFenceDigitsTests が float で回して固定している
+                    float t = floor(mk.y / pow(10.0, n - 1.0 - idx) + 0.001);
+                    float d = t - 10.0 * floor(t / 10.0 + 0.001);
                     // 本塁側から見ると s は右（一塁側）へ増える＝左から順に並べればそのまま読める
                     aDigit = max(aDigit, digitMask(d, float2(q.x - idx, q.y), gx, gy));
                 }
