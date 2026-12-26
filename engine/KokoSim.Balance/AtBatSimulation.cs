@@ -570,7 +570,7 @@ public static partial class AtBatSimulation
                 var share = InPlay > 0 ? (double)Bins[i] / InPlay : 0;
                 sb.AppendLine(c, $"| {BinLowDeg(i):F0}〜{BinLowDeg(i) + BinWidthDeg:F0}° | {Bins[i]} | {share:P1} |");
             }
-            sb.AppendLine(c, $"\n外野捕球: 左 {LeftShare:P1} / 中 {CenterShare:P1} / 右 {RightShare:P1}"
+            sb.AppendLine(c, $"\n外野手が処理したフライ・ライナー（落ちた安打を含む）: 左 {LeftShare:P1} / 中 {CenterShare:P1} / 右 {RightShare:P1}"
                              + $"（計 {OutfieldCatches}）");
             sb.AppendLine(c, $"中央3分の1（|方位| < 15°）: {CenterThirdShare:P1}（インプレー {InPlay}）");
             return sb.ToString();
@@ -1126,7 +1126,6 @@ public static partial class AtBatSimulation
         sb.AppendLine(c, $"| BABIP | {s.Babip:F3} | 参考 |");
         sb.AppendLine(c, $"| 出塁率 OBP | {s.OnBase:F3} | 参考 |");
         sb.AppendLine(c, $"| 長打率 SLG | {s.Slugging:F3} | {BandText.Avg(bands?.Slugging)} |");
-        sb.AppendLine();
         sb.AppendLine(c, $"| 二塁打率 2B% | {s.DoubleRate:P2} | {BandText.Pct(bands?.DoubleRate)} |");
         sb.AppendLine(c, $"| 三塁打率 3B% | {s.TripleRate:P2} | {BandText.Pct(bands?.TripleRate)} |");
         sb.AppendLine(c, $"| 二塁打÷本塁打 | {s.DoublesPerHomeRun:F2} | {BandText.Num(bands?.DoublesPerHomeRun, "0.##")} |");

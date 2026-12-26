@@ -754,6 +754,9 @@ public static partial class GameSimulation
         sb.AppendLine(c, $"| 三振率（打席あたり） | {s.StrikeoutRate:P2} | 参考 |");
         sb.AppendLine(c, $"| うち見逃し三振率（打席あたり） | {s.LookingStrikeoutRate:P2} | 参考（目標帯未設定） |");
         sb.AppendLine(c, $"| 見逃し三振の割合（三振に占める） | {s.LookingStrikeoutShare:P1} | 参考（実野球はおよそ3割前後） |");
+        sb.AppendLine(c, $"| 四球率（打席あたり） | {s.WalkRate:P2} | 参考 |");
+        sb.AppendLine(c, $"| 死球率（打席あたり） | {s.HitByPitchRate:P2} | 参考 |");
+        sb.AppendLine(c, $"| 本塁打率（打席あたり） | {s.HomeRunRate:P2} | 参考 |");
         sb.AppendLine();
         sb.AppendLine("### 見逃し三振・2ストライクの見送りのゾーン内の位置内訳（issue #1967）");
         sb.AppendLine();
@@ -764,9 +767,6 @@ public static partial class GameSimulation
         {
             sb.AppendLine(c, $"| {thirdLabels[i]} | {s.LookingStrikeoutShareOfThird(i):P1} | {s.TwoStrikeZoneTakeRateOfThird(i):P2} |");
         }
-        sb.AppendLine(c, $"| 四球率（打席あたり） | {s.WalkRate:P2} | 参考 |");
-        sb.AppendLine(c, $"| 死球率（打席あたり） | {s.HitByPitchRate:P2} | 参考 |");
-        sb.AppendLine(c, $"| 本塁打率（打席あたり） | {s.HomeRunRate:P2} | 参考 |");
         sb.AppendLine();
         sb.AppendLine("## 1試合（両軍計）の本塁打数の分布（issue #1014）");
         sb.AppendLine();

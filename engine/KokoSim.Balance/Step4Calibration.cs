@@ -28,6 +28,7 @@ public static class Step4Calibration
         var sb = new StringBuilder();
         sb.AppendLine("# Step 4 バランス校正レポート");
         sb.AppendLine($"- seed: {seed} / 係数: {coefficientsPath ?? "(既定)"}");
+        sb.AppendLine($"- 表の能力値はすべて**物理Lv（今の物差し）**。選手には表示Lv＝物理−{AbilityScale.Delta} を渡して測っている（「平均50」＝表示{AbilityScale.Disp(50)}）。");
         sb.AppendLine();
 
         // === 1. 本塁→一塁タイム（設計書02 §4.1b: 右4.2-4.3 / 左4.0-4.2 / 俊足3.8-3.9 / 鈍足4.5） ===
@@ -36,7 +37,7 @@ public static class Step4Calibration
         sb.AppendLine("|---|---|---|");
         foreach (var (label, sp) in new[] { ("鈍足20", 20), ("平均50", 50), ("俊足80", 80), ("快足95", 95) })
         {
-            var b = new Player { Speed = sp }.ToBatter(baserun.AbilityEffect);
+            var b = new Player { Speed = AbilityScale.Disp(sp) }.ToBatter(baserun.AbilityEffect);
             var right = field.BaseDistanceM / b.SpeedToFirstMps() + fielding.RunnerReactionSeconds;
             var left = right - fielding.LeftBatterFirstStepBonusSeconds;
             sb.AppendLine($"| {label} | {right:F2} | {left:F2} |");
@@ -49,7 +50,7 @@ public static class Step4Calibration
         sb.AppendLine("|---|---|");
         foreach (var (label, sp, st) in new[] { ("平均50/50", 50, 50), ("俊足75/75", 75, 75), ("快足90/90", 90, 90) })
         {
-            var runner = new Player { Speed = sp, Steal = st };
+            var runner = new Player { Speed = AbilityScale.Disp(sp), Steal = AbilityScale.Disp(st) };
             sb.AppendLine($"| {label} | {StealResolver.RunnerTimeSeconds(runner, baserun):F2} |");
         }
         sb.AppendLine();
@@ -60,11 +61,11 @@ public static class Step4Calibration
         sb.AppendLine("|---|---|---|---|");
         string DefRow(string label, System.Func<int, double> f) => $"| {label} | {f(50):F2} | {f(70):F2} | {f(90):F2} |";
         sb.AppendLine(DefRow("捕手 二塁送球 総所要", arm =>
-            StealResolver.DefenseTimeSeconds(new Player { Position = FieldPosition.Catcher, ArmStrength = arm }, baserun)));
+            StealResolver.DefenseTimeSeconds(new Player { Position = FieldPosition.Catcher, ArmStrength = AbilityScale.Disp(arm) }, baserun)));
         // 三遊間深部(約40m)→一塁(約38m送球)を肩別に。処理0.9s+持ち替え+送球。
         sb.AppendLine(DefRow("三遊間深部→一塁 送球到達", arm =>
         {
-            var throwSpeed = new Player { ArmStrength = arm }.ToFielder(baserun.AbilityEffect).ThrowSpeedMps;
+            var throwSpeed = new Player { ArmStrength = AbilityScale.Disp(arm) }.ToFielder(baserun.AbilityEffect).ThrowSpeedMps;
             return 0.9 + fielding.InfieldPlayOverheadSeconds + fielding.ThrowTransferSeconds + 38.0 / throwSpeed;
         }));
         sb.AppendLine();
@@ -75,11 +76,11 @@ public static class Step4Calibration
         sb.AppendLine("|---|---|---|---|");
         foreach (var (label, sp, st) in new[] { ("平均50/50", 50, 50), ("俊足75/75", 75, 75), ("快足90/90", 90, 90) })
         {
-            var runner = new Player { Speed = sp, Steal = st };
+            var runner = new Player { Speed = AbilityScale.Disp(sp), Steal = AbilityScale.Disp(st) };
             var row = new StringBuilder($"| {label} ");
             foreach (var arm in new[] { 40, 55, 70 })
             {
-                var catcher = new Player { Position = FieldPosition.Catcher, ArmStrength = arm };
+                var catcher = new Player { Position = FieldPosition.Catcher, ArmStrength = AbilityScale.Disp(arm) };
                 row.Append($"| {StealResolver.SuccessProbability(runner, catcher, baserun) * 100:F0} ");
             }
             sb.AppendLine(row.Append('|').ToString());
@@ -94,7 +95,7 @@ public static class Step4Calibration
         foreach (var (label, bunt, speed) in new[]
                  { ("下手30", 30, 50), ("平均50", 50, 50), ("上手75", 75, 50), ("快足×上手75", 75, 90) })
         {
-            var batter = new Player { Bunt = bunt, Speed = speed };
+            var batter = new Player { Bunt = AbilityScale.Disp(bunt), Speed = AbilityScale.Disp(speed) };
             int sac = 0, ih = 0, pop = 0, foul = 0, miss = 0;
             var rng = new Xoshiro256Random(seed ^ (ulong)bunt);
             for (var i = 0; i < 20000; i++)
@@ -119,8 +120,8 @@ public static class Step4Calibration
         sb.AppendLine("## 5b. 送りバント結果 × 投手球速 [%]（一塁走者あり・バント50・N=20000。速い球ほど強く投手前へ→二塁封殺が増える）");
         sb.AppendLine("| 球速 | 犠打成功 | 二塁封殺 | 内野安打 | 小フライ(併殺含む) | ファウル | 空振り |");
         sb.AppendLine("|---|---|---|---|---|---|---|");
-        var bunter = new Player { Bunt = 50, Speed = 50 };
-        var firstRunner = new Player { Speed = 50 };
+        var bunter = new Player { Bunt = AbilityScale.Disp(50), Speed = AbilityScale.Disp(50) };
+        var firstRunner = new Player { Speed = AbilityScale.Disp(50) };
         foreach (var kmh in new[] { 120.0, 135.0, 150.0 })
         {
             var p = new PitcherAttributes { MaxVelocityKmh = kmh };
