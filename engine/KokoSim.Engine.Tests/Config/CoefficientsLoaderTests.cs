@@ -1,7 +1,6 @@
 using System.Linq;
 using KokoSim.Config;
 using KokoSim.Engine.Match.Pitching;
-using KokoSim.Engine.Players;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Config;
@@ -144,18 +143,16 @@ public sealed class CoefficientsLoaderTests
         Assert.Equal(new MoundGeometry().ReleaseToPlateDistanceM, bundle.Mound.ReleaseToPlateDistanceM);
     }
 
+    /// <summary>
+    /// リポジトリの <c>coefficients.yaml</c> が読めて、読んだ係数が全体として筋の通る形になる。
+    /// 個々の値を書き写して比べることはしない（綴り違い＝<see cref="CoefficientsYamlKeysAreBoundTests"/>、
+    /// 値がモデルへ届くこと＝<see cref="CoefficientsYamlValuesReachModelTests"/>、C#既定との一致＝<see cref="CoefficientsDefaultsConsistencyTests"/>）。
+    /// </summary>
     [Fact]
     public void LoadsRepositoryCoefficientsFile()
     {
         var path = TestData.Find("coefficients.yaml");
         var bundle = CoefficientsLoader.LoadFromFile(path);
-
-        Assert.Equal(1, bundle.Version);
-        // リポジトリの初期値（設計書02 §1.2）
-        Assert.Equal(0.35, bundle.Aerodynamics.DragCoefficient, 6);
-        Assert.Equal(16.74, bundle.Mound.ReleaseToPlateDistanceM, 6);
-        Assert.Equal(30.0, bundle.Pitching.ControlSigmaInterceptCm, 6);
-        Assert.Equal(0.19, bundle.Pitching.ControlSigmaMeters(50), 6);
 
         // 読み込んだ係数で 145km/h・2200rpm を解くと妥当な弾道になる
         var traj = PitchSimulator.Simulate(
@@ -163,99 +160,20 @@ public sealed class CoefficientsLoaderTests
             bundle.Aerodynamics, bundle.Mound);
         Assert.InRange(traj.InducedVerticalBreakM, 0.30, 0.55);
 
-        // 性格（設計書23 §1）: 種の8タイプが読み込まれ、代表値と軸の傾きが反映される。
-        var spawnable = bundle.Personalities.Profiles.Where(p => p.SpawnWeight > 0).ToList();
-        Assert.Equal(13, spawnable.Count);   // 既存8タイプ＋出にくいマスの5タイプ（Q44）
-        Assert.Equal(95, bundle.Personalities.Profile(Personality.HonorStudent).Receptiveness);
-        Assert.Equal(5, bundle.Personalities.Profile(Personality.Genius).Selflessness);
-        Assert.Equal(0.06, bundle.Personalities.BuntSlopeLow, 6);
-        Assert.Equal(12.0, bundle.Personalities.AxisSd, 6);
-
-        // 本塁クロスプレー係数（F2, 設計書12 §3）が YAML から実際に束縛される
-        // （IgnoreUnmatchedProperties のため綴り違いは黙って既定値になる＝ここで実値を固定して検出する）。
-        Assert.Equal(1.24, bundle.Baserunning.HomeSuccessBias, 6);   // #316 で 2.00→1.57、issue #1139 で HomeTagSeconds+0.16 を引いて 1.41、issue #1870 案C で +0.17 を引いて 1.24
-        Assert.Equal(0.25, bundle.Baserunning.HomeMarginScale, 6);
         // 走者の物理（Issue #316）: 打者走者側（fielding）と同値でなければならない。
-        Assert.Equal(1.15, bundle.Baserunning.RunnerTopSpeedFactor, 6);
-        Assert.Equal(0.30, bundle.Baserunning.RunnerBaseTurnSeconds, 6);
         Assert.Equal(bundle.Fielding.RunningTopSpeedFactor, bundle.Baserunning.RunnerTopSpeedFactor, 6);
         Assert.Equal(bundle.Fielding.BaseTurnSeconds, bundle.Baserunning.RunnerBaseTurnSeconds, 6);
-        Assert.Equal(0.76, bundle.Baserunning.ThirdSuccessBias, 6);   // #316 で 1.50→0.88、issue #1139 で ThirdTagSeconds+0.12 を引いて 0.76
-        Assert.Equal(32.0, bundle.Baserunning.RelayThrowSpeedMps, 6);
-        Assert.Equal(0.010, bundle.Baserunning.HomeThrowDistanceDragPerM, 6);   // issue #1862案B: 直接返球の距離減衰（しきい値の決め打ちを置き換え）
-        Assert.Equal(0.06, bundle.Baserunning.FieldersChoiceProb, 6); // 野選（FC, design-14 P1-1）帯再校正済み値（2026-07-17）
 
-        // 本塁送り判定の采配閾値（F2, 設計書12 §3/§4）も YAML から束縛される。
-        Assert.Equal(0.50, bundle.Tactics.SendHomeMinSuccess, 6);
-        Assert.Equal(0.30, bundle.Tactics.SendHomeTwoOutRelax, 6);
-        Assert.Equal(0.50, bundle.Tactics.SendHomeAggressionSpan, 6);
+        // 性格（設計書23 §1）: 種になるタイプの数（既存8タイプ＋出にくいマスの5タイプ・Q44）。
+        Assert.Equal(13, bundle.Personalities.Profiles.Count(p => p.SpawnWeight > 0));
 
-        // 買えるもの（Issue #128 とその拡張）: 施設5系統＋練習道具4＋備品1が YAML から束縛される。
-        // 全部を最大まで買っても練習効率・週練習時間はLv4包絡 (1.49 / 440分・issue #865) のままで、
-        // 医務室・道具・備品はそこへ一切足さない＝ #115 の校正が保たれる（yaml と C#既定のドリフト検出）。
+        // 買えるもの（Issue #128 とその拡張）: 全部を最大まで買っても練習効率・週練習時間は
+        // Lv4包絡 (1.49 / 440分・issue #865) のまま＝ #115 の校正が保たれる。
         Assert.Equal(10, bundle.Facilities.Facilities.Count);
         var maxSet = new KokoSim.Engine.Season.FacilitySet();
         foreach (var f in bundle.Facilities.Facilities) maxSet.SetLevel(f.Id, f.MaxLevel);
         var (coefAdd, budgetAdd) = bundle.Facilities.Aggregate(maxSet);
         Assert.Equal(0.49, coefAdd, 3);
         Assert.Equal(140, budgetAdd);
-
-        // 拡張した効果の軸も YAML から束縛される（医務室・道具・備品）。
-        var effects = bundle.Facilities.AggregateEffects(maxSet);
-        Assert.Equal(0.85 * 0.85 * 0.85, effects.InjuryProbFactor, 6);
-        Assert.Equal(0.90 * 0.90 * 0.90, effects.InjuryRecoveryFactor, 6);
-        Assert.Equal(1.12 * 1.12, effects.Equipment.Batting, 6);
-        Assert.Equal(1.12 * 1.12, effects.Equipment.Pitching, 6);
-        Assert.Equal(1.5, effects.InsightProbFactor, 6);
-        Assert.Equal(0.05, effects.InsightAccuracyAdd, 6);
-        Assert.Equal(20.0, bundle.Career.SummerCampCost, 6);
-        Assert.Equal(25.0, bundle.Career.WinterCampCost, 6);
-        Assert.Equal(100.0, bundle.Career.ScoutCost, 6);
-
-        // 練習試合（設計書03 §週ターン③）の係数も YAML から束縛される。
-        Assert.Equal(1.0, bundle.PracticeMatch.Cost, 6);
-        Assert.Equal(0.80, bundle.PracticeMatch.BaseAccept, 6);
-        Assert.Equal(0.20, bundle.PracticeMatch.TierGapPenalty, 6);
-        Assert.Equal(0.40, bundle.PracticeMatch.FameWeight, 6);
-        Assert.Equal(1.55, bundle.Baserunning.HomeGrounderStartDelaySeconds, 6); // G1 ゴロ走者遅延
-
-        // ライナー併殺（G2, 設計書12 §4）の係数も YAML から束縛される。
-        Assert.Equal(1.00, bundle.Baserunning.LinerCommitCapSeconds, 6);
-        Assert.Equal(7.25, bundle.Baserunning.LinerReferenceSprintSpeedMps, 6);
-        Assert.Equal(0.30, bundle.Baserunning.DoubledOffTransferSeconds, 6);
-        Assert.Equal(-0.10, bundle.Baserunning.DoubledOffSuccessBias, 6);   // issue #1139 で DoubledOffTagSeconds+0.10 を引いて 0.0→-0.10
-
-        // 守備の読み/ピッチアウト（G3, 設計書12 §5）の係数も YAML から束縛される。
-        Assert.Equal(0.42, bundle.Baserunning.StealExpectednessIntercept, 6);
-        Assert.Equal(0.15, bundle.Baserunning.StealReadIntercept, 6);
-        Assert.Equal(0.55, bundle.Baserunning.MaxPitchoutProb, 6);
-        Assert.Equal(0.35, bundle.Baserunning.PitchoutDefenseBonusSeconds, 6);
-
-        // ギャンブル始動の采配（G3b, 設計書12 §5）も YAML から束縛される。
-        Assert.Equal(0.82, bundle.Tactics.GambleStartMaxSuccess, 6);
-        Assert.Equal(0.40, bundle.Tactics.GambleStartProb, 6);
-        Assert.Equal(4, bundle.EnemyAi.GambleStartMinTier);
-        Assert.Equal(1.8, bundle.EnemyAi.SmallBallGambleStartFactor, 6);
-
-        // 相手校の調子観測（誤認モデル, issue #47）も YAML から束縛される。
-        Assert.Equal(0.65, bundle.Form.ObserveSigmaBase, 6);
-        Assert.Equal(-0.0063, bundle.Form.ObserveSigmaPerTalentEye, 6);
-        Assert.Equal(0.02, bundle.Form.ObserveSigmaMin, 6);
-
-        // チーム総合力6指標の重み（設計決定 2026-07-18）も YAML から束縛される。
-        Assert.Equal(0.28, bundle.TeamStrength.PitchingWeight, 6);
-        Assert.Equal(0.24, bundle.TeamStrength.BattingWeight, 6);
-        Assert.Equal(0.08, bundle.TeamStrength.MentalWeight, 6);
-        Assert.Equal(0.50, bundle.TeamStrength.AceWeight, 6);
-        Assert.Equal(9, bundle.TeamStrength.LineupSize);
-        Assert.Equal(1.037, bundle.TeamStrength.OverallScale, 6);   // リーグ標準化（③）
-        Assert.Equal(-6.6, bundle.TeamStrength.OverallOffset, 6);
-
-        // 試合間の回復モデル（issue #41）も YAML から束縛される。
-        Assert.Equal(7.0, bundle.PitchRecovery.FullRecoveryDays, 6);
-        Assert.Equal(100.0, bundle.PitchRecovery.ReferencePitches, 6);
-        Assert.Equal(0.5, bundle.PitchRecovery.MaxReductionFraction, 6);
     }
-
-
 }
