@@ -16,7 +16,8 @@ namespace KokoSim.Engine.Tests.Match.AtBat;
 ///     独立試行（IPitchTacticsBrain.CallPitchAction）になり、最初の1球で試みない場合でも後続の球で
 ///     発動しうる（＝旧アーキテクチャでは不可能だったタイミング）、
 /// (2) 解決式（StealReadModel/StealResolver/重盗ロール）は変更なしのまま機能し、
-///     試合が例外なく最後まで進む（塁状況が壊れて破綻しないことの回帰確認）。
+///     試合が例外なく最後まで進む（企図が記録され最後まで進むことだけを見る。盗塁死のあとの塁の後始末は
+///     TwoOutCaughtStealingTests と SacrificeBuntRunnerGoneTests が見ている）。
 /// </summary>
 public sealed class StealUnificationTests
 {
@@ -81,7 +82,8 @@ public sealed class StealUnificationTests
 
     /// <summary>
     /// 常時盗塁指示のチームで複数試合流すと、企図が実際に記録され（配線が生きている）、かつ試合が
-    /// 例外なく最後まで進む（毎球ループへの移設で塁状況が壊れないことの回帰確認）。
+    /// 例外なく最後まで進む。見ているのは企図の数が1以上であることだけで、走者の消し忘れは検出しない
+    /// （塁の後始末は TwoOutCaughtStealingTests・SacrificeBuntRunnerGoneTests が見ている）。
     /// </summary>
     [Fact]
     public void AlwaysSteal_RecordsStealsAndCompletesGamesAcrossSeeds()

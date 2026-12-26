@@ -17,7 +17,9 @@ namespace KokoSim.Engine.Tests.Match.AtBat;
 ///     打者続行させる（<see cref="PitchResolution.SqueezeRunnerCaughtAtThird"/>）。バントファウルは走者が戻る別経路（SqueezeFailureTests）、
 /// (2) SacrificeSuccess/InfieldHit/PopOut は <see cref="AtBatResult.Squeeze"/> で打席を確定・区別できる、
 /// (3) 実球（PitchSelection→ControlScatter）を経て実PitchLogが残る、
-/// (4) GameEngine 側で bases.Third の消去（生還時のみ）と進塁が正しく分岐する、ことを固定する。
+/// (4) 常時スクイズで試合を流すと企図が記録され、例外なく最後まで進む、ことを固定する。
+/// 塁の後始末（アウトになった走者を塁から消すこと）は見ていない＝挟殺の直後に三塁が空くことは
+/// <c>SqueezeFailureTests.RundownPitch_CarriesThePlay_AndTheStateAfterIt</c> が固定する。
 /// </summary>
 public sealed class SqueezeUnificationTests
 {
@@ -240,7 +242,8 @@ public sealed class SqueezeUnificationTests
 
     /// <summary>
     /// 常にスクイズを指示するチームで複数試合流すと、犠打企図が実際に記録され（配線が生きている）、かつ試合が
-    /// 例外なく最後まで進む（三塁走者アウト時の bases.Third クリア漏れがあれば塁状況が壊れて破綻するはず）。
+    /// 例外なく最後まで進む。見ているのは企図の数が1以上であることだけで、走者の消し忘れは検出しない
+    /// （挟殺後の三塁の後始末は SqueezeFailureTests が見ている）。
     /// </summary>
     [Fact]
     public void AlwaysSqueeze_RecordsSqueezesAndCompletesGamesAcrossSeeds()

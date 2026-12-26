@@ -225,9 +225,9 @@ public sealed class BaserunningPlaysTests
         Assert.InRange((double)third / trials, 0.46, 0.54);
     }
 
-    // --- 野選（フィールダースチョイス, FC, design-14 P1-1）: 既定オフでは従来の乱数消費・結果と完全一致 ---
+    // --- 野選（フィールダースチョイス, FC, design-14 P1-1）: 0 を渡す（無効）と従来の乱数消費・結果と完全一致 ---
 
-    /// <summary>rng 呼び出し回数を数えるだけの委譲ラッパー（既定オフ時の消費列不変を検証するため）。</summary>
+    /// <summary>rng 呼び出し回数を数えるだけの委譲ラッパー（無効時の消費列不変を検証するため）。</summary>
     private sealed class CountingRandom : IRandomSource
     {
         private readonly IRandomSource _inner;
@@ -350,7 +350,7 @@ public sealed class BaserunningPlaysTests
         Assert.True(fast > slow, $"打者走力でFC率が上がらない: slow={slow:F2} fast={fast:F2}");
     }
 
-    // --- 失策の連鎖（design-14 P1-6）: 既定オフでは Single と完全に同一のrng消費・結果 ---
+    // --- 失策の連鎖（design-14 P1-6）: 0 を渡す（無効）と Single と完全に同一のrng消費・結果 ---
 
     [Fact]
     public void ErrorExtraAdvance_Disabled_MatchesSingleExactly()
@@ -533,7 +533,7 @@ public sealed class BaserunningPlaysTests
         }
     }
 
-    // --- 振り逃げ（第3ストライク不捕球, design-14 P1-2）: 既定オフでは従来の試合結果と完全一致 ---
+    // --- 振り逃げ（第3ストライク不捕球, design-14 P1-2）: 0 を渡す（無効）と従来の試合結果と完全一致 ---
     // 判定自体は GameEngine.PlayHalf（private）に埋め込まれているため、BaserunningModel.IsBatterOut の
     // 純関数部分は直接、rng消費・帯への影響は GameEngine.Play を通した統計的な検証で担保する。
 
@@ -673,7 +673,7 @@ public sealed class BaserunningPlaysTests
         Assert.Null(bases.Third);
     }
 
-    // --- 一・三塁の重盗（design-14 P1-4）: 既定オフでは単独二盗と完全一致 ---
+    // --- 一・三塁の重盗（design-14 P1-4）: 0 を渡す（無効）と単独二盗と完全一致 ---
 
     [Fact]
     public void DoubleStealThirdBreak_EnabledByDefault_MatchesCalibratedYaml()
@@ -726,7 +726,7 @@ public sealed class BaserunningPlaysTests
         Assert.True(differs, "三盗を積極化しても試合結果が一切変わらない");
     }
 
-    // --- 暴投・パスボール（design-14 P2-8, 設計書15 Phase D-3）: 既定オフでは rng 消費ゼロ・走者無しでは無発 ---
+    // --- 暴投・パスボール（design-14 P2-8, 設計書15 Phase D-3）: 0 を渡す（無効）と rng 消費ゼロ・走者無しでは無発 ---
 
     [Fact]
     public void ApplyBatteryMiss_AllRunnersAdvanceOne_ThirdScores()

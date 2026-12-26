@@ -208,7 +208,7 @@ public sealed class BaserunningHomePlayTests
     [Fact]
     public void WildThrow_Disabled_MatchesPreExistingBehavior_NoOutsEliminated()
     {
-        // 既定オフ(RelayThrowErrorBaseProb=0)では従来どおり憤死が普通に出る＝悪送球導入前の帯と一致。
+        // 悪送球を無効にする(RelayThrowErrorBaseProb=0)と、憤死が1件以上出る（見ているのはこれだけ）。
         var home = Context(distanceM: 15, fieldedAt: 0.7, arm: 60, aggression: 1.0);
         var coeff = C with { RelayThrowErrorBaseProb = 0.0 };
         var rng = new Xoshiro256Random(5);

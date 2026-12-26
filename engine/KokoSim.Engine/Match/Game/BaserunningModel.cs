@@ -252,7 +252,7 @@ public static class BaserunningModel
             case PlateAppearanceResult.ReachedOnError:
             {
                 var (runs, outs, homeOuts, thirdOuts, _) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: false, mv, home, flyReads, onHit: false);
-                // 失策の連鎖（design-14 P1-6）: 悪送球で全走者＋打者が追加1個進む。既定オフ(ErrorExtraAdvanceProb=0)
+                // 失策の連鎖（design-14 P1-6）: 悪送球で全走者＋打者が追加1個進む。0 を渡す(ErrorExtraAdvanceProb=0・無効)
                 // では MathUtil.Chance 自体を呼ばずrng消費ゼロ＝Single と乱数消費順・結果とも完全一致。
                 var errorExtraAdvanceOccurred = false;
                 if (coeff.ErrorExtraAdvanceProb > 0.0)

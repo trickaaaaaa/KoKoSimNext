@@ -28,7 +28,7 @@ public readonly record struct PitchTacticsSituation(
     TacticsSituation Base,
     int Balls,
     int Strikes,
-    int PitchNumber,
+    int PitchNumber, // この打席で投げ終えた球数（初球の前は0）
     AtBat.PitchKind? LastPitchOutcome);
 
 /// <summary>

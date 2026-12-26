@@ -12,7 +12,8 @@ namespace KokoSim.Engine.Tests.Match.Game;
 /// 中断保存の素地（設計者Claude条件3）: GameProgress の保存状態がシリアライズ可能で、
 /// 「保存→復元→続行」した最終結果が「中断なしの同シード実行」と完全一致することを保証する。
 /// 決定論エンジンなので保存物はシード＋確定打席数（＋采配決定列）だけで足り、復元は再生で状態を再構築する。
-/// 打席途中で保存しても enumerator の位置が再生で正しく復元されるため一致する。
+/// このクラスが渡すのは確定した打席数だけ＝保存位置は必ず打席の境目。打席の途中で保存する場合
+/// （ConfirmedPitchesInCurrentPa）は MatchProgressionWindowSubstitutionTests が見ている。
 /// </summary>
 public sealed class GameReplaySaveTests
 {
@@ -44,7 +45,7 @@ public sealed class GameReplaySaveTests
 
     [Theory]
     [InlineData(3UL, 1)]    // 1打席目で中断（半頭に近い）
-    [InlineData(7UL, 14)]   // イニングを跨いだ打席途中で中断
+    [InlineData(7UL, 14)]   // 14打席目の後で中断（イニングを跨ぐ）
     [InlineData(42UL, 25)]  // 終盤寄りで中断
     public void SaveRestoreContinue_MatchesUninterrupted(ulong seed, int confirmedPa)
     {
