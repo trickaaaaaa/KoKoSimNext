@@ -15,9 +15,10 @@ namespace KokoSim.EditorTools
     /// 製品ビルドを作る入口（issue #1310・docs/release/steam-roadmap.md 段階1）。
     ///
     /// 対象は Windows x64・Mono（Mac から作れる。IL2CPP の Windows 版は Windows 上でしか作れない）。
-    /// 3種類を同じ手順で作り分ける。
+    /// 4種類を同じ手順で作り分ける。
     ///   製品版   … define なし
-    ///   体験版   … KOKOSIM_DEMO を足す（区切りの実装は段階4。今は define を立てるだけ）
+    ///   体験版   … KOKOSIM_DEMO を足す。2年目の夏が終わると週送りが止まり終了画面が出る（DemoGate・steam-roadmap 段階4）。
+    ///              タイトルの「はじめから」（強さの選択を挟む）と転任の判定も製品版と変わる＝配る前に区切りまで確かめる
     ///   開発ビルド … Development（DEVELOPMENT_BUILD＝デバッグ HUD・デバッグ試合が入る。Profiler 接続可）
     ///   計測版 … 製品版と同じ設定に KOKOSIM_BENCHMARK を足す（-benchmark で重さを測る。issue #1314）。配布はしない
     ///

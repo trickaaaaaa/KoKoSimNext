@@ -19,7 +19,7 @@ namespace KokoSim.UnityEditorTools
     /// 【開発用・エディタ限定】フェンス際の外野手の体が、フェンスの面へ入るかの実測（issue #2451）。
     ///
     /// <para>実試合（engine をヘッドレスで回す）の打球を拾い、MatchLiveController と同じ順序
-    /// （<see cref="DuelStageRig.BeginFieldPlay"/> → <see cref="DuelStageRig.SetFieldTime"/> → <see cref="DuelStageRig.Tick"/>）で流し、
+    /// （<see cref="DuelStageRig.BeginFieldPlay"/> → <see cref="DuelStageRig.Tick"/> → <see cref="DuelStageRig.SetFieldTime"/>。最初のコマだけ Tick を飛ばす）で流し、
     /// 毎コマ外野手3人の全ての骨から、フェンスの面までの余白を測る（<see cref="DuelStageRig.OutfielderFenceClearance"/>）。
     /// 余白が負＝骨が面の外へ入っている。刻みは固定（1/60秒）＝Editor の重さで結果は変わらない。</para>
     ///
@@ -176,8 +176,10 @@ namespace KokoSim.UnityEditorTools
             rig.BeginFieldPlay(play, t0);
             for (float ft = t0; ft < end; ft += Dt)
             {
+                // 本番（MatchLiveController.Update）と同じ「ポーズを進める Tick → 時刻を置く SetFieldTime」の順。
+                // 逆だと、グラブを球へ寄せる補正が入る前の画面に出ない姿勢を測ってしまう
+                if (ft > t0) rig.Tick(Dt);
                 rig.SetFieldTime(ft);
-                rig.Tick(Dt);
                 var c = rig.OutfielderFenceClearance();
                 if (c.Fielders < 3) continue;
                 row.Frames++;
@@ -211,8 +213,8 @@ namespace KokoSim.UnityEditorTools
                 int i = 0;
                 for (float ft = t0; ft < end; ft += Dt)
                 {
+                    if (ft > t0) rig.Tick(Dt);   // 本番と同じ順（Tick → SetFieldTime）
                     rig.SetFieldTime(ft);
-                    rig.Tick(Dt);
                     if (ft >= from && ft <= to && i++ % 5 == 0) sb.AppendLine(rig.FenceTraceForCapture(pos));
                 }
             }

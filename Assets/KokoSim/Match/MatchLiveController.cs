@@ -349,7 +349,7 @@ namespace KokoSim.Unity.Match
         // と同じ値を上限にする（あちらより長く待たない＝二重の安全網にしない）。
         private bool _battedHoldActive;
         private float _battedHoldClock;
-        private const float BattedHoldSafetyCapSeconds = 1.5f;
+        public const float BattedHoldSafetyCapSeconds = 1.5f;   // 実測ツール（FoulReboundProbe）も読む
         // 伝令の3Dの場面（issue #1174/#1175）の打ち切り。通常は15秒前後で終わる＝その倍で切る。
         private const float TimeoutSceneSafetyCapSeconds = 30f;
         /// <summary>「打った瞬間」の本塁打で、対決ビューのまま打者を映して見送る秒数（issue #704。**絵で決める値**）。</summary>

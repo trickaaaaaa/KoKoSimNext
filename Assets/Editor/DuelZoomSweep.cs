@@ -31,7 +31,7 @@ namespace KokoSim.UnityEditorTools
         /// <summary>寄りの段。frameH の下限は 2×Margin なので MaxZoom はその上限に合わせて開ける。</summary>
         private static readonly (string Key, float MaxZoom, float Margin)[] Tiers =
         {
-            ("t0", 6f, 6.0f),    // 現行（監督が見た絵）
+            ("t0", 0f, 0f),      // 現行＝Run の頭で今の DuelTuning（FieldMaxZoom / FieldMarginM）の値に置き換える
             ("t1", 13f, 6.0f),   // MaxZoom だけ上限まで開ける＝Margin が効いて頭打ちになる段
             ("t2", 26f, 3.0f),
             ("t3", 40f, 2.0f),
@@ -53,6 +53,9 @@ namespace KokoSim.UnityEditorTools
             Directory.CreateDirectory(Dir);
             var log = new StringBuilder();
             log.AppendLine("shot\t" + DuelStageRig.FieldFrameDiagHeader);
+
+            // t0 は「今のゲームの絵」＝実行時の既定値（書き換える前の値）で撮る
+            Tiers[0] = ("t0", DuelTuning.FieldMaxZoom, DuelTuning.FieldMarginM);
 
             var savedIn = DuelTuning.FieldStationInfield;
             var savedOut = DuelTuning.FieldStationOutfield;

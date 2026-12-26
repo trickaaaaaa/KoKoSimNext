@@ -20,11 +20,12 @@ namespace KokoSim.UnityEditorTools
     /// <para>実試合（engine をヘッドレスで回す）のファウルを全部拾い、<b>対決ビュー</b>の経路（<see cref="DuelStageRig.OnPitchReleased"/>
     /// → <see cref="DuelStageRig.Tick"/>）と、守備ビューへ切り替わるファウル（<see cref="FoulViewKind"/> が None 以外）の
     /// <b>守備ビュー</b>の経路（<see cref="DuelStageRig.BeginFieldPlay"/> → <see cref="DuelStageRig.SetFieldTime"/>）を、
-    /// MatchLiveController と同じ順序で再生して、毎コマの球の<b>画面上の位置</b>（対決カメラ／守備カメラのビューポート）を測る。
+    /// MatchLiveController と同じ順序（Tick → SetFieldTime。最初のコマだけ Tick を飛ばす）で再生して、毎コマの球の<b>画面上の位置</b>（対決カメラ／守備カメラのビューポート）を測る。
     /// 見た目の問題なので世界座標でなく画面座標で測る（カメラが動けば、球が真っ直ぐ飛んでいても画面では折り返す）。</para>
     ///
-    /// <para>拾う条件: ①水平に往復（進んだ向きと逆へ戻った px）②画面から出て戻る ③落ちてから上がる（高さ[m]で測り、
-    /// 地面のバウンドと区別するため最大の跳ね上がりを出す）。結果は <c>out/foul-rebound-1766/report.txt</c>。
+    /// <para>拾う条件（<c>IsBad</c>）: ①水平に往復（進んだ向きと逆へ戻った px）②画面から出て戻る ③球そのものの水平の戻り。
+    /// 「落ちてから上がる」縦の跳ね上がり[m]は、地面のバウンド（正しい動き）と区別できないので合否には入れず、
+    /// 参考に全件の最大値と上位を要約へ出す。結果は <c>out/foul-rebound-1766/report.txt</c>。
     /// 呼び方: MCP execute_code で <c>KokoSim.UnityEditorTools.FoulReboundProbe.Run(100, 1)</c>。</para>
     /// </summary>
     public static class FoulReboundProbe
@@ -170,15 +171,15 @@ namespace KokoSim.UnityEditorTools
             rig.OnPitchReleased(-1f, DuelPitchOutcome.FoulContact, pitch, f.Batted);
             if (f.Batted == null)
             {
-                // 打球を持たないファウル（バント系など）: リリースから 1.6 秒の球の動きをそのまま測る
-                for (float c = 0f; c < 1.6f; c += Dt) { duel.Add(Snap(rig, c)); rig.Tick(Dt); }
+                // 打球を持たないファウル（バント系など）: リリースから本番の上限（1.5 秒）の球の動きをそのまま測る
+                for (float c = 0f; c < MatchLiveController.BattedHoldSafetyCapSeconds; c += Dt) { duel.Add(Snap(rig, c)); rig.Tick(Dt); }
                 rig.HideBall();
                 return;
             }
             for (int i = 0; i < 400 && rig.BattedElapsedSeconds < 0f; i++) { if (pre != null) pre.Add(Snap(rig, i * Dt)); rig.Tick(Dt); }
             bool toField = f.Play.FoulView != FoulViewKind.None;
             float clock = 0f;
-            float safety = 1.6f;
+            float safety = MatchLiveController.BattedHoldSafetyCapSeconds;   // 本番の上限（1.5秒）と同じ
             while (clock < safety)
             {
                 if (toField && rig.BattedOutOfFrame) break;
@@ -207,8 +208,8 @@ namespace KokoSim.UnityEditorTools
             float t0 = ft;
             while (ft < end)
             {
+                if (ft > t0) rig.Tick(Dt);   // 本番と同じ順（Tick → SetFieldTime）。最初のコマは Tick を飛ばす
                 rig.SetFieldTime(ft);
-                rig.Tick(Dt);
                 field.Add(Snap(rig, ft - t0));
                 ft += Dt;
             }
@@ -476,6 +477,7 @@ namespace KokoSim.UnityEditorTools
             var sb = new StringBuilder();
             int duelN = 0, fieldN = 0, duelBad = 0, fieldBad = 0, none = 0, chased = 0, big = 0, noBall = 0;
             var badLines = new StringBuilder();
+            var rises = new List<(float M, float At, string View, string Desc)>();   // 縦の跳ね上がり（参考値・全件）
             try
             {
                 foreach (var f in fouls)
@@ -492,11 +494,13 @@ namespace KokoSim.UnityEditorTools
 
                     var d = Analyze("duel", duel);
                     duelN++;
+                    rises.Add((d.VerticalRiseM, d.VerticalRiseAt, "対決", f.Describe()));
                     if (d.IsBad) { duelBad++; badLines.AppendLine($"[対決] {f.Describe()} 戻り{d.BackPx:F1}px@{d.BackAt:F2}s 世界戻り{d.WorldBackM:F2}m@{d.WorldBackAt:F2}s 再入{d.Reentries}(出た側{d.ExitSide}) 跳ね{d.VerticalRiseM:F2}m@{d.VerticalRiseAt:F2}s 見えたコマ{d.VisibleFrames}"); }
                     if (field.Count > 0)
                     {
                         var fl = Analyze("field", field);
                         fieldN++;
+                        rises.Add((fl.VerticalRiseM, fl.VerticalRiseAt, "守備", f.Describe()));
                         if (fl.IsBad) { fieldBad++; badLines.AppendLine($"[守備] {f.Describe()} 戻り{fl.BackPx:F1}px@{fl.BackAt:F2}s 世界戻り{fl.WorldBackM:F2}m@{fl.WorldBackAt:F2}s 再入{fl.Reentries}(出た側{fl.ExitSide}) 跳ね{fl.VerticalRiseM:F2}m@{fl.VerticalRiseAt:F2}s 見えたコマ{fl.VisibleFrames}"); }
                     }
                 }
@@ -506,6 +510,11 @@ namespace KokoSim.UnityEditorTools
             sb.AppendLine($"試合 {games}（seed {seed0}〜）・ファウル {fouls.Count} 本（通常 {none} / 打球なし {noBall} / 追ったフライ {chased} / 大ファウル {big}）");
             sb.AppendLine($"対決ビュー: {duelN} 本中 {duelBad} 本が水平に {HorizontalBackPx}px 超戻る／画面へ再入");
             sb.AppendLine($"守備ビュー: {fieldN} 本中 {fieldBad} 本が同様");
+            // 参考: 落ちてから上がる縦の跳ね上がり（地面のバウンドも含む＝合否には入れない）
+            rises.Sort((a, b) => b.M.CompareTo(a.M));
+            sb.AppendLine($"縦の跳ね上がり（参考・合否に入れない）: 最大 {(rises.Count > 0 ? rises[0].M : 0f):F2}m。上位:");
+            for (int i = 0; i < rises.Count && i < 5; i++)
+                sb.AppendLine($"  [{rises[i].View}] {rises[i].Desc} 跳ね{rises[i].M:F2}m@{rises[i].At:F2}s");
             sb.AppendLine(badLines.ToString());
             File.WriteAllText(Path.Combine(Dir, "report.txt"), sb.ToString());
             return sb.ToString();
