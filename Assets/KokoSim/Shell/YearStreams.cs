@@ -22,6 +22,11 @@ namespace KokoSim.Unity.Shell
         /// <summary>新設校のマネージャー（年度なし＝そのまま使う）。</summary>
         public const ulong ManagerNewSchool = 0x1430_0001UL;
 
+        /// <summary>転任のたびの新規ロスター生成（RosterService）。</summary>
+        public const ulong TransferRoster = 0x558B_0000UL;
+        /// <summary>年度替わりの新入生生成（RosterService.YearRng・#535）。</summary>
+        public const ulong YearRollover = 0x5535_0000UL;
+
         public const ulong DraftNomination = 0x5586_0000UL;
         public const ulong ScoutList = 0x5588_0000UL;
         public const ulong ScoutResolve = 0x558A_0000UL;
@@ -35,6 +40,7 @@ namespace KokoSim.Unity.Shell
         {
             (nameof(ProspectSurvey), ProspectSurvey), (nameof(RecruitSurvey), RecruitSurvey), (nameof(RecruitName), RecruitName),
             (nameof(ManagerSummerChange), ManagerSummerChange), (nameof(ManagerTransferChange), ManagerTransferChange),
+            (nameof(TransferRoster), TransferRoster), (nameof(YearRollover), YearRollover),
             (nameof(DraftNomination), DraftNomination), (nameof(ScoutList), ScoutList), (nameof(ScoutResolve), ScoutResolve),
             (nameof(ManagerMilestone), ManagerMilestone), (nameof(ManagerTransferRoll), ManagerTransferRoll), (nameof(ManagerRoll), ManagerRoll),
         };

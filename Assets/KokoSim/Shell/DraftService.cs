@@ -38,8 +38,6 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public static class DraftService
     {
-        /// <summary>指名抽選の独立ストリーム識別子（<see cref="GameSeed.Master"/> と混合）。</summary>
-
         /// <summary>係数（C#既定＝data/draft.yaml と同値）。</summary>
         public static DraftCoefficients Coefficients { get; private set; } = new DraftCoefficients();
 
