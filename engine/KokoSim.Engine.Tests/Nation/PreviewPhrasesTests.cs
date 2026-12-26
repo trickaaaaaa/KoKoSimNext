@@ -118,6 +118,35 @@ public sealed class PreviewPhrasesTests
         foreach (var k in NoteKeys) Assert.True(N(k) >= 4, k);
     }
 
+    /// <summary>エースの見出しは、ほかの投手と比べない（issue #3061）。控えのほうが速い・制球が良い場合でも嘘にならない。</summary>
+    [Fact]
+    public void Yaml_AceHeads_DoNotClaimBestInTeam()
+    {
+        foreach (var k in Phrases.Keys.Where(k => k.StartsWith("player.head.ace.")))
+        foreach (var line in Phrases.Pool(k))
+            foreach (var w in new[] { "チームで一番", "チームでいちばん", "チームの誰にも" })
+                Assert.False(line.Contains(w), $"{k}:「{line}」に {w}");
+    }
+
+    /// <summary>見えない能力（選球眼・弾道・球威・盗塁のスタート）は紹介文に書かない（issue #3061・#2099）。</summary>
+    [Fact]
+    public void Yaml_NoHiddenAbilityWords()
+    {
+        foreach (var k in Phrases.Keys)
+        foreach (var line in Phrases.Pool(k))
+            foreach (var w in new[] { "選球眼", "弾道", "球威", "盗塁のスタート" })
+                Assert.False(line.Contains(w), $"{k}:「{line}」に {w}");
+    }
+
+    /// <summary>senior2 の結びはセンバツ（3月）でも通じる＝「来春」「来年」を使わない（issue #3061）。</summary>
+    [Fact]
+    public void Yaml_Senior2Tail_HasNoNextYearWords()
+    {
+        foreach (var line in Phrases.Pool("player.tail.senior2"))
+            foreach (var w in new[] { "来春", "来年" })
+                Assert.False(line.Contains(w), $"「{line}」に {w}");
+    }
+
     /// <summary>
     /// 成績の数字・{period}（「県予選では」）は、成績で選ぶ特徴の見出しと成績の材料にだけ書く。
     /// 成績の無い大会でも使う部品に書くと「県予選では」が空のまま出る。

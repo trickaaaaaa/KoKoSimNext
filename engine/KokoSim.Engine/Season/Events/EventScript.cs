@@ -37,6 +37,25 @@ public sealed record EventScript(IReadOnlyList<EventLine> Lines)
     /// </summary>
     public EventStance? PersonalityHint { get; init; }
 
+    /// <summary>
+    /// 主将が話し、かつ会話のどこかに主役（<c>{player}</c>）が出てくる会話か（issue #3061）。主役が主将本人のとき、
+    /// こうした会話は主将が自分の名前を他人のように出すので選ばない（選択肢つきイベントが主将を当事者から除くのと同じ考え）。
+    /// </summary>
+    public bool CaptainTalksAboutSubject
+    {
+        get
+        {
+            var captain = false;
+            var mentions = false;
+            foreach (var l in Lines)
+            {
+                if (l.Who == EventRoles.Captain) captain = true;
+                if (l.Say.Contains("{player}") || l.Name.Contains("{player}")) mentions = true;
+            }
+            return captain && mentions;
+        }
+    }
+
     /// <summary>1行だけの会話（旧 <c>text:</c> しか持たないイベントの後方互換）。</summary>
     public static EventScript Single(string who, string text) => new(new[] { new EventLine(who, "", text) });
 }

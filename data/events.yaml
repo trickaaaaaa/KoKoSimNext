@@ -248,7 +248,7 @@ events:
             name: "{player}"
             say: "先輩、{koshien}って、どんな景色なんですか。"
           - who: captain
-            say: "まだ見てねえよ。だから、みんなで見に行くんだろ。"
+            say: "言葉じゃ伝わらねえよ。だから、みんなで見に行くんだろ。"
           - who: narration
             say: "笑い声が、布団の中でくぐもって響いた。"
       - stance: camp_join
@@ -335,7 +335,7 @@ events:
             say: "効果は、練習の経験値が{camp_mult}倍になることと、チームの状態が大きく上がることです。"
       - lines:
           - who: captain
-            say: "冬合宿、今年もありますよね。夏に負けた分、取り返したいんです。"
+            say: "冬合宿、ありますよね。夏に負けた分、取り返したいんです。"
           - who: team_manager
             say: "費用は部費から{camp_cost}万円、期間は{camp_weeks}週間。経験値が{camp_mult}倍になって、チームの状態も大きく上がります。"
           - who: team_manager
@@ -1055,7 +1055,7 @@ events:
             say: "いいぞ。その感じを忘れるな。"
       - lines:
           - who: captain
-            say: "{player}、化けましたね。夏前にこれは大きい。"
+            say: "{player}、化けましたね。この時期にこれは大きい。"
           - who: team_manager
             say: "本人が一番驚いてる顔してますよ。"
 
@@ -1176,7 +1176,7 @@ events:
             say: "周りで練習していた部員たちが、いつの間にか手を止めて見ていた。"
       - lines:
           - who: captain
-            say: "{player}、去年までと完全に別人ですよ。何があったんですか。"
+            say: "{player}、この前までと完全に別人ですよ。何があったんですか。"
           - who: team_manager
             say: "スカウトの人が来たら、真っ先に見せたいですね。"
 
@@ -1352,7 +1352,7 @@ events:
           - who: narration
             say: "道具も同じ、フォームも同じ。なのに{player}は、首をかしげてばかりいる。"
           - who: captain
-            say: "{player}、気にすんな。俺も去年やった。"
+            say: "{player}、気にすんな。俺も前にやった。"
 
   - id: growth_plateau
     kind: System
@@ -1366,7 +1366,7 @@ events:
             say: "なら、伸ばす場所を変えよう。"
       - lines:
           - who: narration
-            say: "測っても、去年の数字とほとんど変わらない。"
+            say: "測っても、前の数字とほとんど変わらない。"
           - who: narration
             say: "{player}は、ここが上限かもしれなかった。"
       - lines:
@@ -1548,12 +1548,12 @@ events:
           - who: narration
             say: "{player}の伸び方が、ほかの部員と少し違ってきていた。"
           - who: manager
-            say: "去年の測定と並べてみてくれ。"
+            say: "前の測定と並べてみてくれ。"
       - lines:
           - who: narration
             say: "同じ練習をしていても、伸びる時期は選手ごとに違う。"
           - who: narration
-            say: "{player}の測定値を去年から辿ると、形が見えてきていた。"
+            say: "{player}の測定値を前から辿ると、形が見えてきていた。"
       - lines:
           - who: team_manager
             say: "{player}の見立て、当たってますかね。"
@@ -2307,9 +2307,9 @@ events:
     variants:
       - lines:
           - who: team_manager
-            say: "監督、今年も契約の更新の時期です。去年の領収書、見ましたか。"
+            say: "監督、今年も契約の更新の時期です。これまでの領収書、見ましたか。"
           - who: captain
-            say: "去年の契約の分、ということですよね。"
+            say: "これまでの契約の分、ということですよね。"
           - who: team_manager
             say: "見ました。だから今日、決めるんです。"
       - lines:
