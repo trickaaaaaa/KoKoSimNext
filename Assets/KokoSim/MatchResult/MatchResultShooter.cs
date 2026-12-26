@@ -63,6 +63,24 @@ namespace KokoSim.Unity.MatchResult
             ctrl.RenderForCapture(PlaySubsGame(), managerIsAway: false, AwayName, HomeName);
         }
 
+        /// <summary>撮影レシピから呼ぶ。自校（後攻）の守備で申告敬遠を何度か出した試合を結果画面へ流す（issue #2969）。</summary>
+        public static void ShowIbbGameForRecipe()
+        {
+            var ctrl = Object.FindFirstObjectByType<MatchResultController>(FindObjectsInactive.Include);
+            var home = RosterTeamBuilder.Build(RosterService.Active, HomeName);
+            var away = StrengthTeamFactory.Create(58, AwayName, new Xoshiro256Random(99UL));
+            var prog = new KokoSim.Engine.Match.Timeline.Playback.MatchProgression(away, home, new GameContext(), 2026UL);
+            var ibb = 0;
+            for (var guard = 0; guard < 800 && ibb < 3 && prog.Advance(); guard++)
+            {
+                var o = prog.SubstitutionOptions(teamIsAway: false);
+                if (!o.IsOffense && guard % 9 == 0) { prog.SetIntentionalWalk(false); ibb++; }
+            }
+            var r = prog.SkipDelegateToAi(false, 50);
+            Debug.Log("[MR] ibb requested=" + ibb);
+            ctrl.RenderForCapture(r, managerIsAway: false, AwayName, HomeName);
+        }
+
         // 自校（後攻）が代打・代走・守備交代を出した試合を作る（自動試合は交代をしないので進行体を直接操作する）。
         private static GameResult PlaySubsGame()
         {
