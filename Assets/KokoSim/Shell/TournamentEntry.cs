@@ -289,7 +289,8 @@ namespace KokoSim.Unity.Shell
         public static void RestoreRunner(TournamentSaveState t)
         {
             if (t == null) return;
-            var manager = BuildManagerSchool();
+            // 強さは入場時の値のまま（今の部員から計算し直すとシードの序列・上振れ・温存の判断がずれる・issue #3012）。
+            var manager = BuildManagerSchool(t.ManagerStrength);
             var field = ResolveField(t.FieldSchoolIds, manager);
             var yearIndex = GameClock.YearIndex;
             var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
@@ -388,11 +389,11 @@ namespace KokoSim.Unity.Shell
             return year + "年 秋季" + PrefectureNames.JapaneseOf(pref) + "大会";
         }
 
-        private static School BuildManagerSchool()
+        private static School BuildManagerSchool(double? savedStrength = null)
         {
             var trainable = RosterService.Active.Where(p => p.Grade <= 3).ToList();
-            // 総合＝6指標のリーグ標準化総合（③）。
-            var strength = trainable.Count == 0 ? 40.0 : TeamOverall.Of(trainable);
+            // 総合＝6指標のリーグ標準化総合（③）。復元のときは入場時に保存した値を使う（無い旧セーブは計算し直す）。
+            var strength = savedStrength ?? (trainable.Count == 0 ? 40.0 : TeamOverall.Of(trainable));
             return new School
             {
                 Id = ManagerSchoolId, Name = NationService.ManagerSchoolDisplayName,

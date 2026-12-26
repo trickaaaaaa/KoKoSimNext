@@ -19,14 +19,15 @@ internal static class TournamentSaves
     public static JsonValue ToJson(TournamentSaveState? t)
     {
         if (t is null) return JsonNull.Instance;
-        return new JsonObject()
+        var json = new JsonObject()
             .Add("kind", EnumJson.Write(t.Kind))
             .Add("title", t.Title)
             .Add("day", t.TournamentDay)
             .Add("startOffsetDays", t.StartOffsetDays)
             .Add("bannerPending", t.BannerPending)
-            .Add("fieldSchoolIds", IntsToJson(t.FieldSchoolIds))
-            .Add("runner", RunnerToJson(t.Runner));
+            .Add("fieldSchoolIds", IntsToJson(t.FieldSchoolIds));
+        if (t.ManagerStrength is { } ms) json.Add("managerStrength", ms);   // 無いときはキーを出さない（旧セーブと同形）
+        return json.Add("runner", RunnerToJson(t.Runner));
     }
 
     private static JsonObject RunnerToJson(TournamentRunnerState r)
@@ -163,6 +164,7 @@ internal static class TournamentSaves
             StartOffsetDays = o.Has("startOffsetDays") ? o.Int("startOffsetDays") : 0,
             BannerPending = o.Bool("bannerPending"),
             FieldSchoolIds = IntsFromJson(o.Arr("fieldSchoolIds")),
+            ManagerStrength = o.Has("managerStrength") ? o.Double("managerStrength") : null,
             Runner = RunnerFromJson(o.Obj("runner")),
         };
     }

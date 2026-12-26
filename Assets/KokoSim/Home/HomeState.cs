@@ -533,6 +533,16 @@ namespace KokoSim.Unity.Home
         /// </summary>
         private void RunPromiseFeed()
         {
+            FlushPromiseFeed();
+        }
+
+        /// <summary>
+        /// 溜まった約束の決着の知らせをいまホームの通知欄へ移す。主将の指名・背番号の確定で決着した分は
+        /// 次の週送りまで待たず、確定した直後に呼ぶ（知らせは静的な溜めでセーブに載らず、週を進めずに保存→読込すると
+        /// 一度も出なかった・issue #3012）。取り出して空にするので週送りで二重には出ない。
+        /// </summary>
+        public void FlushPromiseFeed()
+        {
             var items = PromiseFeedItems("今週");
             if (items.Count > 0) PushFeed(items);
         }

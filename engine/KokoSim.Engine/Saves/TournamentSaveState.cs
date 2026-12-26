@@ -38,6 +38,14 @@ public sealed class TournamentSaveState
     /// <summary>開幕演出をUIがまだ出していないか。</summary>
     public bool BannerPending { get; set; }
 
+    /// <summary>
+    /// 大会に入ったときの自校の強さ（<see cref="KokoSim.Engine.Nation.School.Strength"/>・issue #3012）。
+    /// 復元で今の部員から計算し直すと、実戦成長・練習で動いた値でシードの序列（大会展望の「第Nシード」）と
+    /// 格下の上振れ・エース温存の判断が読み直しの前後でずれる＝入場時の値のまま復元する。
+    /// null＝項目の無い旧セーブ・観るだけの大会（自校が居ない）→今までどおり計算し直す。版数は上げない。
+    /// </summary>
+    public double? ManagerStrength { get; set; }
+
     /// <summary>今大会の出場校 Id（自校を含む）。大会展望が実際の出場校を引くために持つ。</summary>
     public List<int> FieldSchoolIds { get; set; } = new();
 

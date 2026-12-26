@@ -382,6 +382,34 @@ public sealed class InjuryAndEventsTests
         Assert.Equal(60, tired.Level(AbilityKind.ThrowAccuracy));
     }
 
+    [Fact]
+    public void Yips_Overcome_NoticeCarriesActualRaisedAmount_WhenCapStopsIt()
+    {
+        // 才能上限の手前で克服すると、通知には下げた量でなく実際に上がった量が載る（issue #3012）
+        var c = new GrowthEventCoefficients { YipsOvercomeWeeklyProb = 1.0, YipsWeeklyProb = 0, AwakeningWeeklyProb = 0, BreakthroughWeeklyProb = 0, SlumpWeeklyProb = 0, PlateauWeeklyProb = 0 };
+        var p = Guy();
+        p.HasYips = true;
+        p.YipsAbility = AbilityKind.ThrowAccuracy;
+        p.YipsDrop = 5;
+        p.SetCap(AbilityKind.ThrowAccuracy, 40);
+        p.SetLevel(AbilityKind.ThrowAccuracy, 38);
+        var n = GrowthEventModel.Week(new[] { p }, new Xoshiro256Random(1), c).Single(x => x.Type == GrowthEventType.YipsOvercome);
+        Assert.Equal(40, p.Level(AbilityKind.ThrowAccuracy));
+        var g = Assert.Single(n.Gains);
+        Assert.Equal(AbilityKind.ThrowAccuracy, g.Ability);
+        Assert.Equal(2, g.Amount);
+
+        // すでに上限なら 0＝Gains は空
+        var q = Guy();
+        q.HasYips = true;
+        q.YipsAbility = AbilityKind.ThrowAccuracy;
+        q.YipsDrop = 5;
+        q.SetCap(AbilityKind.ThrowAccuracy, 40);
+        q.SetLevel(AbilityKind.ThrowAccuracy, 40);
+        var n2 = GrowthEventModel.Week(new[] { q }, new Xoshiro256Random(1), c).Single(x => x.Type == GrowthEventType.YipsOvercome);
+        Assert.Empty(n2.Gains);
+    }
+
     // ===== 気づきイベント（§5.6: 育成眼→頻度・精度） =====
 
     [Fact]

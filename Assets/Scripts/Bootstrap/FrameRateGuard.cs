@@ -26,6 +26,7 @@ namespace KokoSim.Bootstrap
             set
             {
                 PlayerPrefs.SetInt(PrefKey, Mathf.Clamp(value, MinFps, MaxFps));
+                PlayerPrefs.Save(); // 終了処理に任せない（issue #3012）
                 Apply();
             }
         }

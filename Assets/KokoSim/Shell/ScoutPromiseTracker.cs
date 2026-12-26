@@ -86,6 +86,9 @@ namespace KokoSim.Unity.Shell
             return list;
         }
 
+        /// <summary>テスト用: 決着した約束の知らせを溜める。</summary>
+        internal static void AddNoticeForTest(ScoutPromiseOutcome o) => _notices.Add(o);
+
         /// <summary>通知フィードの1行。</summary>
         public static string FeedText(ScoutPromiseOutcome o)
             => o.Kept

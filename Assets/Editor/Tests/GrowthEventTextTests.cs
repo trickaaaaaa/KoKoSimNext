@@ -33,5 +33,31 @@ namespace KokoSim.EditorTests
                 Assert.That(GrowthEventText.Feed(n, c), Does.Not.Contain("  "), t.ToString());
             }
         }
+
+        [Test]
+        public void YipsOvercome_Effect_UsesActualRaisedAmount_AndHidesNumberAtZero()
+        {
+            var p = new DevelopingPlayer { Name = "田中" };
+            var c = new GrowthEventCoefficients();
+            var two = new GrowthNotice(p, GrowthEventType.YipsOvercome, AbilityKind.Control)
+            { Gains = new[] { new AbilityGain(AbilityKind.Control, 2) } };
+            var s2 = GrowthEventText.Effect(two, c).Sentence;
+            Assert.That(s2, Does.Contain("＋2"));
+            Assert.That(s2, Does.Not.Contain("＋" + c.YipsAbilityDrop));
+            var zero = new GrowthNotice(p, GrowthEventType.YipsOvercome, AbilityKind.Control);
+            var s0 = GrowthEventText.Effect(zero, c).Sentence;
+            Assert.That(s0, Does.Not.Contain("＋"));
+            Assert.That(s0, Does.Contain("克服"));
+        }
+
+        [Test]
+        public void Yips_Onset_UsesActualDrop()
+        {
+            var p = new DevelopingPlayer { Name = "田中", YipsDrop = 2 };
+            var c = new GrowthEventCoefficients();
+            var n = new GrowthNotice(p, GrowthEventType.Yips, AbilityKind.Control);
+            Assert.That(GrowthEventText.Effect(n, c).Sentence, Does.Contain("−2"));
+            Assert.That(GrowthEventText.Feed(n, c), Does.Contain("−2"));
+        }
     }
 }

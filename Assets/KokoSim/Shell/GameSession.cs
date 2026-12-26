@@ -2209,6 +2209,13 @@ namespace KokoSim.Unity.Shell
             };
         }
 
+        /// <summary>出場校の中の自校の強さ。入場時に作った School そのもの＝大会中に動かない。自校が居なければ null。</summary>
+        private static double? ManagerStrengthInField(IReadOnlyList<School> field)
+        {
+            foreach (var s in field) if (s.Id == NationService.ManagerSchoolId) return s.Strength;
+            return null;
+        }
+
         /// <summary>大会モードの進行を DTO へ（通常モード・保存できない局面なら null）。</summary>
         private TournamentSaveState CaptureTournament()
         {
@@ -2223,6 +2230,7 @@ namespace KokoSim.Unity.Shell
                 StartOffsetDays = TournamentStartOffsetDays,
                 BannerPending = BannerPending,
                 FieldSchoolIds = ids,
+                ManagerStrength = ManagerStrengthInField(Field),   // 入場時の自校の強さ（issue #3012）
                 Runner = Runner.CaptureState(),
             };
         }
@@ -2376,6 +2384,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>進行体・演出フラグ・試合フロー中継・通知バッファを初期状態へ（保存対象外の一時状態）。</summary>
         private void ClearTransient()
         {
+            NewspaperService.Clear();   // 前の進行の地方大会新聞の材料を持ち越さない（issue #3012）
             Mode = GameMode.Normal;
             Kind = default;
             Title = "";
