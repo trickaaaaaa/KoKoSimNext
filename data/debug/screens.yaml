@@ -494,8 +494,8 @@ screens:
       - wait: 10
       - click: tp-go-preview
       - wait: 10
-      - read: .tp-ed-tab
-      - click: .tp-ed-tab[1]
+      - read: .seg-tab[0]
+      - click: .seg-tab[1]
       - wait: 5
       - read: tp-ed-tag
       - shot: 01-koshien-current-scope
