@@ -3363,6 +3363,27 @@ public static partial class TimelineBuilder
     }
 
     /// <summary>
+    /// 一塁手が処理した内野ゴロ（3U の絵）で本塁へ投げるとき、一塁手が一塁へ走りながら投げる絵を直す（issue #2622）。
+    /// 3U の運び（CoverBase のレッグ）を外し、リリースまで捕球点で止まり、投げ終えてから一塁へ戻る
+    /// （<see cref="ReturnFirstBasemanAfterThrow"/>・二塁送球の併殺 3-6-3 と同じ作法）。
+    /// 一塁手の処理でなければ何も変えない。戻り値の Receiver は一塁で受ける野手（変えないとき null）。表示専用。
+    /// </summary>
+    private static (IReadOnlyList<FielderMove> Moves, FieldPosition? Receiver) SettleFirstBasemanForHomeThrow(
+        PlayTimeline timeline, IReadOnlyList<BallSegment> ball, FieldingPlay? play, FieldGeometry field,
+        double receiveDeadline, bool relayToFirst)
+    {
+        if (play is not { FielderRole: FieldPosition.FirstBase, UnassistedPutout: true }) return (timeline.Moves, null);
+        var release = double.MaxValue;
+        foreach (var seg in ball)
+            if (seg.Kind == BallSegmentKind.Throw && seg.FromRole == FieldPosition.FirstBase && seg.T0 < release) release = seg.T0;
+        if (release == double.MaxValue) return (timeline.Moves, null);
+        var (moves, receiver) = ReturnFirstBasemanAfterThrow(
+            timeline, timeline.Moves, play, field, FieldPointOf(play), release, receiveDeadline, relayToFirst,
+            FieldPosition.FirstBase, null);
+        return (moves, receiver);
+    }
+
+    /// <summary>
     /// 内野ゴロで本塁へ投げ、走者がセーフになった（打者は野選で一塁に生きる）打球の送球を描く（issue #1240）。
     /// 守備が投げたのは本塁への1本だけ＝基礎解決（<see cref="BuildBattedBall"/>）が積んだ「処理点→一塁」の
     /// 直接送球は実際には投げていないので除き、打者のアウトの表現も訂正する。<see cref="AppendBackHomeThrows"/>
@@ -3384,7 +3405,9 @@ public static partial class TimelineBuilder
                 && seg.ToBase == "first" && Distance(seg.From, Home) > 0.5;
             if (!directToFirst) ball.Add(seg);
         }
-        return PatchFieldersChoiceBatterLeg(tl with { Ball = ball }, batterArrive, closeCall: false);
+        // 一塁手が処理したなら、止まって本塁へ投げる（一塁へ走りながら投げない・issue #2622）。
+        var (settled, _) = SettleFirstBasemanForHomeThrow(tl, ball, play, field, batterArrive, relayToFirst: false);
+        return PatchFieldersChoiceBatterLeg(tl with { Ball = ball, Moves = settled }, batterArrive, closeCall: false);
     }
 
     /// <summary>
@@ -3396,7 +3419,8 @@ public static partial class TimelineBuilder
     /// </summary>
     public static PlayTimeline AppendHomeForceRelay(
         PlayTimeline timeline, FieldGeometry field, double batterArriveAnchor, bool batterOut,
-        BaserunningCoefficients? coefficients = null, double? runnerArriveAnchor = null, bool throwToFirst = true)
+        BaserunningCoefficients? coefficients = null, double? runnerArriveAnchor = null, bool throwToFirst = true,
+        FieldingPlay? play = null)
     {
         var c = coefficients ?? new BaserunningCoefficients();
         var first = BasePoint(field, "first");
@@ -3420,8 +3444,9 @@ public static partial class TimelineBuilder
         if (!throwToFirst)
         {
             // タッチで刺したが転送は間に合わない見込み＝一塁へは投げない（issue #2573）。打者は野選で生きる。
+            var (settledNoRelay, _) = SettleFirstBasemanForHomeThrow(timeline, ball, play, field, batterArriveAnchor, relayToFirst: false);
             return PatchFieldersChoiceBatterLeg(
-                timeline with { Ball = ball }, batterArriveAnchor, closeCall: false);
+                timeline with { Ball = ball, Moves = settledNoRelay }, batterArriveAnchor, closeCall: false);
         }
 
         // タッチ（封殺でない）なら、走者が着いてから触って投げる（issue #2573）。判定（HomeForceRelayArriveSeconds）と同じ秒。
@@ -3432,7 +3457,10 @@ public static partial class TimelineBuilder
         var flight = LegSeconds(Distance(Home, first), c.RelayThrowSpeedMps);
         var physical = releaseAt + flight + c.SecondForceTagSeconds;
         var (firstThrowStart, firstArrive) = GuardTransferToFirst(releaseAt, physical, batterArriveAnchor, batterOut, startAt);
-        var receiver = CoverRoleAt(timeline, first, FieldPosition.FirstBase);
+        // 一塁手が処理したなら、止まって本塁へ投げ、転送の到達までに一塁へ戻る（戻れなければ投手が入る・issue #2622）。
+        var (settledMoves, settledReceiver) = SettleFirstBasemanForHomeThrow(timeline, ball, play, field, firstArrive, relayToFirst: true);
+        if (settledReceiver is not null) timeline = timeline with { Moves = settledMoves };
+        var receiver = settledReceiver ?? CoverRoleAt(timeline, first, FieldPosition.FirstBase);
         ball.Add(new BallSegment
         {
             Kind = BallSegmentKind.Throw, T0 = firstThrowStart, T1 = firstArrive,

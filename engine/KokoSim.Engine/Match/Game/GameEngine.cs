@@ -3153,7 +3153,7 @@ public static class GameEngine
                         var relayMove = runnerMoves.First(m => m.HomeForceRelay || m.HomeRelaySkipped);
                         timeline = Match.Timeline.TimelineBuilder.AppendHomeForceRelay(
                             timeline, ctx.Field, batterArrive, batterOut: !batterSafeOnFc, paBaserunning,
-                            runnerArriveAnchor: relayMove.Force ? null : o.T1, throwToFirst: !relayMove.HomeRelaySkipped);
+                            runnerArriveAnchor: relayMove.Force ? null : o.T1, throwToFirst: !relayMove.HomeRelaySkipped, play: bhPlay);
                     }
                 }
                 else if (safeAtHome is { } fcHome && batterSafeOnFc && res.Result == PlateAppearanceResult.InPlayOut
