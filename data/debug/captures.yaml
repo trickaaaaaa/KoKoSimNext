@@ -1372,7 +1372,7 @@ captures:
     view: panel
     attempts: 1
     teams: {away: "宮前工業大学付属高校", home: "青雲学院商大付属高校"}
-    window_calls: [OpenPauseMenuForCapture, wait(1), shot]
+    window_calls: [OpenPauseMenuForCapture, wait(1), shot, LongNamesForCapture, wait(1), shot]
     window_after: 2
 
   - id: ibb-timeout-no-1563
