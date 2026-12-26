@@ -3414,3 +3414,11 @@ captures:
     video: {from: start, to: end, fps: 24}
     probes: [BatterRootDiag, BatContactDiag]
     overrides: {DuelTuning.BatterForceLeftForCapture: true}
+  # 高速中の交代・伝令が速報に出る（issue #2968）。11-ui＝4半回進めて相手校の伝令を送った直後（いちばん上に伝令の行）
+  # ／12-ui＝さらに5半回（5回表の途中の継投が、その前の打席の結果より後に並ぶ）
+  - id: fast-feed-subs-2968
+    name: "高速中の継投・代打・伝令が、速報に打席結果と時系列で1行ずつ並ぶ（issue #2968）"
+    scenario: fresh-start
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(true), EnterFastModeForCapture, FastTickForCapture(4), FastOpponentTimeoutForCapture, FastTickForCapture(0), shot, FastTickForCapture(5), shot]

@@ -359,7 +359,7 @@ namespace KokoSim.Unity.Match
         private string _awayDisp = "先攻", _homeDisp = "後攻";
         // 勝者が要る文脈か（大会戦=true／練習試合=false, issue #269）。結果画面の引き分け表記に渡す。
         private bool _rematchOnTie = true;
-        private readonly List<string> _capHist = new();   // 実況履歴（直近3件）
+        private readonly List<string> _capHist = new();   // 実況履歴（直近3件・表示先 caption-history は #289 で撤去済み＝画面には出ない）
 
         private MatchProgression _prog;
         private KokoSim.Engine.Match.Game.Team _homeTeam;
@@ -582,7 +582,7 @@ namespace KokoSim.Unity.Match
         // 交代テロップ（issue #920）。交代を確定した瞬間（自校は交代パネルを閉じて再開した瞬間、AI は次の球の前）に
         // 進行を止めて盤面の下へ出す。止め方はイニング間画面（_inningBreakOn）と同じ型＝PumpEngine に入らせず
         // Update で早期に抜け、時間かクリックで明ける。同じ間合いの交代はチームごとに1枚（SubstitutionTelop）。
-        // 高速試合モードでは出さない（実況履歴の1行だけ）。
+        // 高速試合モードでは出さない（速報の1行だけ）。
         [SerializeField] private float subTelopHoldSeconds = 3f;
         private SubTelopView _subTelop;
         private readonly Queue<KokoSim.Engine.Match.Broadcast.TelopCard> _subTelopQueue = new();
@@ -1796,7 +1796,7 @@ namespace KokoSim.Unity.Match
             if (kind == MatchProgression.PlayerTimeoutResult.Unavailable) return;
             _timeoutSentThisPause = true;
             // 守備伝令は「マウンドに集まる」場面（issue #1174）、攻撃伝令は「打者に耳打ちする」場面（issue #1175）を
-            // 予約する。高速試合モードでは出さない（実況の1行だけ）
+            // 予約する。高速試合モードでは出さない（速報の1行だけ）
             if (!_fastMode && (kind == MatchProgression.PlayerTimeoutResult.Defense
                                || kind == MatchProgression.PlayerTimeoutResult.Offense))
             {
@@ -2612,7 +2612,7 @@ namespace KokoSim.Unity.Match
 
         // ── 交代テロップ（issue #920。旧・交代ポップアップ issue #209 の置き換え）──
         // 直前の進行で増えた交代ログ（_prog.Substitutions＝代打・代走・守備交代・継投・DH解除）を取り込み、
-        // 実況履歴に1行ずつ残しつつ、同じ間合いの交代をチームごとに1枚のテロップにして進行を止める。
+        // 速報（高速中）と履歴に1行ずつ残しつつ、同じ間合いの交代をチームごとに1枚のテロップにして進行を止める。
         // 高速試合モード中は履歴だけ（止めない）。観測データの表示のみ＝試合結果に影響しない。
         private void DrainSubstitutionEvents()
         {
@@ -2626,7 +2626,7 @@ namespace KokoSim.Unity.Match
             for (var i = _subLogCount; i < log.Count; i++)
             {
                 fresh.Add(log[i]);
-                PushHistory("⇄ " + KokoSim.Engine.Match.Broadcast.SubstitutionTelop.HistoryLine(log[i]));
+                PushFeedNote("⇄ " + KokoSim.Engine.Match.Broadcast.SubstitutionTelop.HistoryLine(log[i]), log[i].PlateAppearance);
             }
             _subLogCount = log.Count;
             if (_fastMode || _gameOver || CaptureMode || _subTelop == null) return;
@@ -2757,7 +2757,7 @@ namespace KokoSim.Unity.Match
             return offense;
         }
 
-        // 采配AIの伝令（相手校・委任中の自校）のログを取り込む（issue #1739）。実況履歴に1行ずつ残し、高速試合モード以外では
+        // 采配AIの伝令（相手校・委任中の自校）のログを取り込む（issue #1739）。速報（高速中）と履歴に1行ずつ残し、高速試合モード以外では
         // 自校の伝令と同じ場面とテロップを予約する。観測データの表示のみ＝試合結果に影響しない。
         private void DrainTimeoutEvents()
         {
@@ -2767,7 +2767,7 @@ namespace KokoSim.Unity.Match
             for (var i = _timeoutLogCount; i < log.Count; i++)
             {
                 var e = log[i];
-                PushHistory("☎ " + KokoSim.Engine.Match.Broadcast.TimeoutTelop.HistoryLine(e, e.TeamIsAway ? _awayDisp : _homeDisp));
+                PushFeedNote("☎ " + KokoSim.Engine.Match.Broadcast.TimeoutTelop.HistoryLine(e, e.TeamIsAway ? _awayDisp : _homeDisp), e.PlateAppearance);
                 // 撮影ハーネスは自動進行しない＝既存の撮影を変えないよう場面は予約しない（相手校の伝令は撮影専用の入口から入れる）
                 if (_fastMode || _gameOver || CaptureMode) continue;
                 QueueTimeoutScene(e);
@@ -2886,7 +2886,7 @@ namespace KokoSim.Unity.Match
             var e = new KokoSim.Engine.Match.Game.TimeoutEvent(
                 _atBat?.Inning ?? 1, _atBat?.IsTop ?? snap.OffenseIsTop, oppIsAway, offense, _prog.PlayLog.Count,
                 messenger == null ? null : new KokoSim.Engine.Match.Game.SubstitutionPlayer(messenger.SourceId, messenger.UniformNumber, messenger.Name));
-            PushHistory("☎ " + KokoSim.Engine.Match.Broadcast.TimeoutTelop.HistoryLine(e, oppIsAway ? _awayDisp : _homeDisp));
+            PushFeedNote("☎ " + KokoSim.Engine.Match.Broadcast.TimeoutTelop.HistoryLine(e, oppIsAway ? _awayDisp : _homeDisp), e.PlateAppearance);
             if (!_fastMode) QueueTimeoutScene(e);
             return true;
         }
@@ -4830,7 +4830,7 @@ namespace KokoSim.Unity.Match
                 _sayonaraTelop?.Hide();
                     if (_scoreCallOn) { _scoreCallOn = false; if (_scoreCall != null) _scoreCall.style.display = DisplayStyle.None; }
                 if (_inningBreakOn) { _inningBreakOn = false; _inningBreakClock = 0f; _afterInningBreak = null; SetVisible(_inningBreak, false); }
-                ClearSubTelop();   // 交代テロップも畳む（高速中の交代は実況履歴の1行だけ。issue #920）
+                ClearSubTelop();   // 交代テロップも畳む（高速中の交代は速報の1行だけ。issue #920）
                 ClearTimeoutScene();   // 伝令の場面も（issue #1174）
                 _fastFeed?.Begin(_prog);   // 速報はここから先だけ積む（入る前の打席は出さない）
                 PostFastModeBoard();
@@ -4865,7 +4865,7 @@ namespace KokoSim.Unity.Match
             if (_fastModeClock < fastModeHalfInningSeconds) return;
             _fastModeClock -= fastModeHalfInningSeconds;
             _prog.AdvanceUntilInningEnd();
-            DrainSubstitutionEvents();   // 高速中の交代は実況履歴の1行だけ（止めない。issue #920）
+            DrainSubstitutionEvents();   // 高速中の交代は速報の1行だけ（止めない。issue #920）
             if (_prog.IsFinished) { EndGame(_prog.BuildResult()); return; }
             SyncShownHalfToFastMode();
             // 球数制限で投手交代待ちになった＝早送り中でも必ず一旦止めてプレイヤーに選ばせる。
@@ -5586,7 +5586,7 @@ namespace KokoSim.Unity.Match
             row.Add(MakeLabel(s.Order.ToString(), "mside-row__ord"));
             row.Add(MakeLabel(MatchLiveStatsProvider.PosAbbr(s.Position), "mside-pos", PosChipClass(s.Position), "f-body-bd"));
             // 退いた選手（←旧選手名）は出さない＝名前の幅を食って入った選手の名前が切れるため。
-            // 交代は交代テロップ（#920）と実況の履歴で見せる（issue #947・監督決定）。
+            // 交代は交代テロップ（#920）と速報の1行（高速中）で見せる（issue #947・監督決定）。
             row.Add(MakeLabel(SideName(s.Name), "mside-row__name"));   // フルネーム
             row.Add(MakeLabel(NumText(s.Number), "mside-num", "f-body-bd"));
             var face = new ConditionFace();
@@ -6024,6 +6024,14 @@ namespace KokoSim.Unity.Match
         }
 
         // ── 実況履歴（プレー確定ごとに直近3件を薄く積む省スペース型） ──
+        // 交代・伝令の1行。高速試合モード中は速報（FastModeFeed）にも時系列で差し込む（issue #2968）。
+        // 通常の速度では速報へ積まない＝戻したあとに重ねて出ない（高速に入るたび Begin で空になる）。
+        private void PushFeedNote(string text, int feedPosition = -1)
+        {
+            if (_fastMode) _fastFeed?.AddNote(_prog, text, feedPosition);
+            PushHistory(text);
+        }
+
         private void PushHistory(string text)
         {
             if (string.IsNullOrEmpty(text)) return;
@@ -6399,11 +6407,15 @@ namespace KokoSim.Unity.Match
         /// <summary>【撮影ハーネス用】高速試合モードを解いて通常の速度へ戻す。止めたままだと次の窓を取りに行けないので、先に止めを解く。</summary>
         public void ExitFastModeForCapture() { _paused = false; SetFastMode(false); }
 
+        /// <summary>スクショ用（issue #2968）: 相手校の伝令を記録員で送る（高速中は速報の1行だけになる）。</summary>
+        public void FastOpponentTimeoutForCapture() => SendOpponentTimeoutForCapture(-1);
+
         /// <summary>スクショ用（issue #1494）: 高速試合モードを半イニング <paramref name="halves"/> ぶん進める（采配窓で止めたままでも進む）。</summary>
         public void FastTickForCapture(int halves)
         {
             if (!_fastMode || _prog == null) return;
             for (var i = 0; i < halves && !_prog.IsFinished; i++) _prog.AdvanceUntilInningEnd();
+            DrainSubstitutionEvents();   // 本番の TickFastMode と同じく、進めたあとに交代・伝令を速報へ取り込む
             SyncShownHalfToFastMode();
             PostFastModeBoard();
         }
