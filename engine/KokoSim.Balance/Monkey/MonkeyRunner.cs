@@ -239,7 +239,7 @@ public static class MonkeyRunner
 
     // ---- レポート ----
 
-    public static string ReplayCommand(MonkeyCase c) => $"dotnet run --project engine/KokoSim.Balance -- monkey --replay {c}";
+    public static string ReplayCommand(MonkeyCase c) => $"dotnet run --project engine/KokoSim.Balance -c Release -- monkey --replay {c}";
 
     public static string Report(CampaignResult r)
     {

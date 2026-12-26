@@ -12,8 +12,8 @@ Coordinate system (strict):
 Everything is driven by the constants in PARAMS below.
 Only the standard library is used.
 
-    python3 generate_stadium.py            # -> stadium.obj / stadium.mtl
-    python3 generate_stadium.py park       # -> park.obj / park.mtl
+    python3 tools/stadium-gen.py            # -> stadium.obj / stadium.mtl
+    python3 tools/stadium-gen.py park      # -> park.obj / park.mtl
 """
 
 import math

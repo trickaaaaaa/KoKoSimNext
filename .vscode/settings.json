@@ -67,5 +67,5 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "KoKoSimNext-verify.slnx"
+    "dotnet.defaultSolution": "KoKoSimNext.slnx"
 }

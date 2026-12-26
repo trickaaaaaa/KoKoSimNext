@@ -31,7 +31,7 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void Growth_ListsFielderNineThenPitcherFive_WithoutPitchTypes_AndHiddenAbilities()
+        public void Growth_ListsFielderThenPitcher_WithoutPitchTypes_AndHiddenAbilities()
         {
             var v = OpenFirst().BuildView();
             var fielder = v.SelectedGrowth.Where(g => !g.Pitcher).Select(g => g.Kind).ToArray();
@@ -49,7 +49,7 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void Growth_LaunchAndVelocityAreText_OthersCarryRank()
+        public void Growth_VelocityIsText_OthersCarryRank()
         {
             var v = OpenFirst().BuildView();
             foreach (var g in v.SelectedGrowth)
