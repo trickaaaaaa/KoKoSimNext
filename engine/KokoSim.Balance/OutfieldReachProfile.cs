@@ -62,9 +62,9 @@ public static partial class AtBatSimulation
             var c = CultureInfo.InvariantCulture;
             var sb = new StringBuilder();
 
-            sb.AppendLine("## 方向別の全体捕球率（issue #1802・外野手が処理したフライ・ライナー＝落ちた安打を含む）");
+            sb.AppendLine("## 方向別の全体捕球率（issue #1802・機会＝外野の深さに落ちた・捕られた飛球〔落ちた安打を含む〕／捕球＝アウトにした数）");
             sb.AppendLine();
-            sb.AppendLine("外野手が処理した飛球・ライナー（落ちた安打を含む。「捕球」＝処理した数）の捕球率。向きの全体率は母集団（距離・滞空の分布）の違いを含むので、");
+            sb.AppendLine("外野の深さの飛球・ライナー（機会には落ちた安打も入る。「捕球」＝アウトにした数だけ）の捕球率。向きの全体率は母集団（距離・滞空の分布）の違いを含むので、");
             sb.AppendLine("向きそのものの差は下の「同じマスでの向き別捕球率」で見る。");
             sb.AppendLine();
             sb.AppendLine("| 向き | 機会 | 捕球 | 捕球率 |");

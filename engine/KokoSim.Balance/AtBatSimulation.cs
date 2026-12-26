@@ -531,7 +531,7 @@ public static partial class AtBatSimulation
         public required int[] Outfield { get; init; }
         /// <summary>ビンに入ったインプレー打球の総数。</summary>
         public int InPlay { get; init; }
-        /// <summary>外野手が捕ったフライ・ライナーの総数。</summary>
+        /// <summary>外野手が処理したフライ・ライナーの総数（落ちた安打を含む）。</summary>
         public int OutfieldCatches { get; init; }
 
         public const int BinCount = 9;
@@ -597,7 +597,7 @@ public static partial class AtBatSimulation
         var forks = new IRandomSource[atBats];
         for (var i = 0; i < atBats; i++) forks[i] = root.Fork((ulong)i);
 
-        // レイアウト: [0..9)=方位角ビン, [9..12)=外野捕球(左/中/右), [12]=インプレー数, [13]=外野捕球数
+        // レイアウト: [0..9)=方位角ビン, [9..12)=外野手が処理したフライ・ライナー(左/中/右・落ちた安打を含む), [12]=インプレー数, [13]=外野手処理数
         const int Bins = BearingProfile.BinCount;
         var width = Bins + 3 + 2;
         var total = new int[width];
