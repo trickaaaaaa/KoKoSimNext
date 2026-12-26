@@ -1203,7 +1203,7 @@ skills:
   choke_negative_amplify: 2.0            # ×: raw<0 を2倍に拡大
   choke_ceiling_per_pressure: 0.008      # ×: raw の上限 −0.008×P（精神力が高くても圧で少し落ちる）
   # チーム系
-  spiritual_pillar_captain_factor: 1.4   # 精神的支柱: 主将の緩和量拡大（設計書09 §8）
+  spiritual_pillar_captain_factor: 1.4   # 精神的支柱: 主将の底上げ倍率の拡大（設計書09 §8）
   moodmaker_mitigation_bonus: 0.06       # ムードメーカー: 出場中なら緩和量へ加算（主将とは別枠、複数人でも重複しない）
   practice_leader_exp_factor: 1.05       # 練習リーダー: 保有者が居ると他の全部員の週間経験値へ乗る倍率
   role_model_exp_factor: 1.08            # お手本: 先輩・同ポジション保有者が居るとその後輩の週間経験値へ乗る倍率
@@ -2079,6 +2079,8 @@ training:
     discipline: 1.20
     control: 1.20
     pitch_rank: 1.20
+    # 球威（ストレートの有効軸・#274）。キレ(1.20)とは別に1.0（球速練習の副効果として伸びる量。上げるなら帯の確認が要る）
+    stuff: 1.0
     bunt: 1.30
     contact: 1.15
     # 以下は現状維持（1.0固定・明示）: 肩/球速/スタミナ/パワー/盗塁/走塁判断
@@ -3160,9 +3162,6 @@ roster:
   # 打者能力の成長量を解き直すときの g の上限（AiRosterCycle.SolveGrowthG の2段目）。型ありの成長は天井で頭が寝るので
   # 型なし（1段目・上限40）より大きな g が要る。40では強さ80〜85が目標を1〜3点下回った。
   batter_archetype_growth_solve_max_g: 60.0
-  # 旧フィールド（後方互換）
-  init_level_mean: 32.0
-  init_level_sd: 8.0
   # 打順編成＋DH使用判断（issue #54, 設計書11 §4「オーダー編成」）。自校・AI校で共有する。
   # 1番=出塁力＋走力、2番=小技・ミート、中軸=打撃総合（最強打者は4番）、6番以降=残りを打撃総合順。
   lineup_leadoff_discipline_weight: 0.45
@@ -3234,7 +3233,6 @@ persistent_roster:
   fame_recruit_weight: 0.04     # 名声由来の入学時上振れ（(Fame−50)×これ）
   annual_growth: 6.0            # 逆算配分のベースライン年間成長素点
   senior_growth_factor: 0.75    # 3年（引退間際）の成長係数（0.4→0.75 2026-08-18: 逆算配分の伸びが2年に集中して2年>3年が6〜8割の校で起きていた）
-  target_tolerance: 3.0         # 逆算配分の許容誤差（翌夏チーム総合 vs 進化後Strength）
   max_residual_per_node: 4.0    # 逆算残差補正の1節目あたり上限
   # 年3節目の分割比（夏大会後 / 秋大会後 / 冬明け）。合計1.0。
   summer_node_share: 0.34

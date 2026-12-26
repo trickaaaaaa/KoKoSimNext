@@ -20,6 +20,9 @@ public sealed class AiRosterTests
     private static School MakeSchool(int id = 7, double strength = 55, double fame = 45)
         => new() { Id = id, Name = "架空東", PrefectureId = 13, Strength = strength, Fame = fame };
 
+    /// <summary>逆算配分の許容誤差（テスト側の定数。係数ではない＝YAML に置かない）。</summary>
+    private const double TargetTolerance = 3.0;
+
     /// <summary>怪物を無効化した deps（逆算整合の分離用）。</summary>
     private static AiRosterDeps NoPhenomDeps() => new()
     {
@@ -143,7 +146,7 @@ public sealed class AiRosterTests
             var target = AiRosterCycle.GrowthTarget(school, deps);
 
             Assert.Equal(deps.Roster.CompressStrength(strength), target, 9);
-            Assert.InRange(overall, target - deps.Persistent.TargetTolerance - 3, target + deps.Persistent.TargetTolerance);
+            Assert.InRange(overall, target - TargetTolerance - 3, target + TargetTolerance);
             // 圧縮が効く帯（ピボット40より上）では raw より明確に低い＝raw へ戻す旧挙動の再発検出。恒等では raw に一致する。
             if (slope < 1.0 && strength >= 55) Assert.True(overall < strength - 3, $"raw の強さまで育っている: overall={overall:F1} raw={strength}");
         }
@@ -162,8 +165,8 @@ public sealed class AiRosterTests
             var team = AiTeamBuilder.Build(roster, school, y, deps);
             var overall = ScoutedTeamProfile.Compute(team, deps.TeamStrength).Overall;
             var target = AiRosterCycle.GrowthTarget(school, deps);
-            Assert.InRange(overall, target - deps.Persistent.TargetTolerance - 4,
-                target + deps.Persistent.TargetTolerance);
+            Assert.InRange(overall, target - TargetTolerance - 4,
+                target + TargetTolerance);
         }
     }
 
@@ -223,7 +226,7 @@ public sealed class AiRosterTests
         AiRosterCycle.BeginYear(roster, school, 2, deps);
         var overall = ScoutedTeamProfile.Compute(AiTeamBuilder.Build(roster, school, 2, deps), deps.TeamStrength).Overall;
         var target = AiRosterCycle.GrowthTarget(school, deps);
-        Assert.InRange(overall, target - deps.Persistent.TargetTolerance - 4, target + deps.Persistent.TargetTolerance);
+        Assert.InRange(overall, target - TargetTolerance - 4, target + TargetTolerance);
     }
 
     /// <summary>
@@ -266,8 +269,8 @@ public sealed class AiRosterTests
         var team = AiTeamBuilder.Build(roster, school, 2, deps);
         var overall = ScoutedTeamProfile.Compute(team, deps.TeamStrength).Overall;
         var target = AiRosterCycle.GrowthTarget(school, deps);
-        Assert.InRange(overall, target - deps.Persistent.TargetTolerance - 4,
-            target + deps.Persistent.TargetTolerance);
+        Assert.InRange(overall, target - TargetTolerance - 4,
+            target + TargetTolerance);
     }
 
     /// <summary>
@@ -329,7 +332,7 @@ public sealed class AiRosterTests
         Assert.True(Mean(1) < Mean(2) && Mean(2) < Mean(3), $"{Mean(1):F1}/{Mean(2):F1}/{Mean(3):F1}");
         var overall = ScoutedTeamProfile.Compute(AiTeamBuilder.Build(roster, school, 3, deps), deps.TeamStrength).Overall;
         var target = AiRosterCycle.GrowthTarget(school, deps);
-        Assert.InRange(overall, target - deps.Persistent.TargetTolerance - 4, target + deps.Persistent.TargetTolerance);
+        Assert.InRange(overall, target - TargetTolerance - 4, target + TargetTolerance);
     }
 
     /// <summary>
@@ -346,7 +349,7 @@ public sealed class AiRosterTests
         AiRosterCycle.BeginYear(roster, school, 2, deps);
         var overall = ScoutedTeamProfile.Compute(AiTeamBuilder.Build(roster, school, 2, deps), deps.TeamStrength).Overall;
         var target = AiRosterCycle.GrowthTarget(school, deps);
-        Assert.InRange(overall, target - deps.Persistent.TargetTolerance - 4, target + deps.Persistent.TargetTolerance);
+        Assert.InRange(overall, target - TargetTolerance - 4, target + TargetTolerance);
         Assert.All(roster.Players, p => Assert.Equal(0, p.PendingBudget));
     }
 
@@ -561,6 +564,6 @@ public sealed class AiRosterTests
         var team = AiTeamBuilder.Build(roster, school, 1, deps);
         var overall = ScoutedTeamProfile.Compute(team, deps.TeamStrength).Overall;
         // 怪物なしは圧縮後の Strength を大きく超えない（上乗せは怪物だけの効果）。
-        Assert.True(overall <= AiRosterCycle.GrowthTarget(school, deps) + deps.Persistent.TargetTolerance);
+        Assert.True(overall <= AiRosterCycle.GrowthTarget(school, deps) + TargetTolerance);
     }
 }

@@ -2579,6 +2579,7 @@ public static class CoefficientsLoader
         public double Control { get; set; } = D.Control;
         public double Stamina { get; set; } = D.Stamina;
         public double PitchRank { get; set; } = D.PitchRank;
+        public double Stuff { get; set; } = D.Stuff;
         public double Bunt { get; set; } = D.Bunt;
         public double Steal { get; set; } = D.Steal;
         public double Baserunning { get; set; } = D.Baserunning;
@@ -2598,6 +2599,7 @@ public static class CoefficientsLoader
             Control = Control,
             Stamina = Stamina,
             PitchRank = PitchRank,
+            Stuff = Stuff,
             Bunt = Bunt,
             Steal = Steal,
             Baserunning = Baserunning,
@@ -3694,8 +3696,6 @@ public static class CoefficientsLoader
         public double AptitudeGroupAffinitySd { get; set; } = D.AptitudeGroupAffinitySd;
         public double AptitudePositionNoiseSd { get; set; } = D.AptitudePositionNoiseSd;
         // 旧フィールド（後方互換）
-        public double InitLevelMean { get; set; } = D.InitLevelMean;
-        public double InitLevelSd { get; set; } = D.InitLevelSd;
         // 球質タイプ（本格派/技巧派/軟投派）: 出現割合と配分オフセット。自校・AI校で共有する。
         public double ArchetypePowerShare { get; set; } = AD.PowerShare;
         public double ArchetypeFinesseShare { get; set; } = AD.FinesseShare;
@@ -4186,8 +4186,6 @@ public static class CoefficientsLoader
             AptitudeBaseSd = AptitudeBaseSd,
             AptitudeGroupAffinitySd = AptitudeGroupAffinitySd,
             AptitudePositionNoiseSd = AptitudePositionNoiseSd,
-            InitLevelMean = InitLevelMean,
-            InitLevelSd = InitLevelSd,
         };
     }
 
@@ -4210,7 +4208,6 @@ public static class CoefficientsLoader
         public double FameRecruitWeight { get; set; } = D.FameRecruitWeight;
         public double AnnualGrowth { get; set; } = D.AnnualGrowth;
         public double SeniorGrowthFactor { get; set; } = D.SeniorGrowthFactor;
-        public double TargetTolerance { get; set; } = D.TargetTolerance;
         public double MaxResidualPerNode { get; set; } = D.MaxResidualPerNode;
         public double SummerNodeShare { get; set; } = D.SummerNodeShare;
         public double AutumnNodeShare { get; set; } = D.AutumnNodeShare;
@@ -4250,7 +4247,6 @@ public static class CoefficientsLoader
             FameRecruitWeight = FameRecruitWeight,
             AnnualGrowth = AnnualGrowth,
             SeniorGrowthFactor = SeniorGrowthFactor,
-            TargetTolerance = TargetTolerance,
             MaxResidualPerNode = MaxResidualPerNode,
             SummerNodeShare = SummerNodeShare,
             AutumnNodeShare = AutumnNodeShare,

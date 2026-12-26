@@ -78,9 +78,6 @@ public sealed record PersistentRosterCoefficients
     /// 2年が +g・3年が +0.4g で **2年が3年を追い越す**（実測: 全ティアで 58〜82% の校）。</summary>
     public double SeniorGrowthFactor { get; init; } = 0.75;
 
-    /// <summary>逆算配分の許容誤差（進化後Strength と 翌夏チーム総合 の差の許容帯・テスト整合）。</summary>
-    public double TargetTolerance { get; init; } = 3.0;
-
     /// <summary>逆算残差補正の1適用あたりの上限（一気に寄せず複数節目でならす・暴走防止）。</summary>
     public double MaxResidualPerNode { get; init; } = 4.0;
 

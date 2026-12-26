@@ -220,6 +220,20 @@ events:
     }
 
     /// <summary>
+    /// issue #3088（元 #2666）: 実戦で特殊能力を身につけた会話（skill_match_acquired）は投手にも通る文であること。
+    /// 打者だけの言葉（打席）が入ると、好投で習得した投手に「最後の打席から」と出る。会話の数は変えない（抽選は不変）。
+    /// </summary>
+    [Fact]
+    public void RepositoryTable_SkillMatchAcquired_DoesNotTalkAboutBatting()
+    {
+        var e = RepositoryEvents().Single(x => x.Id == "skill_match_acquired");
+        Assert.NotEmpty(e.Variants);
+        foreach (var v in e.Variants)
+            foreach (var line in v.Lines)
+                Assert.DoesNotContain("打席", line.Say);
+    }
+
+    /// <summary>
     /// 既存イベントが消えていないこと。文言を書き足すつもりでファイルを書き直したときに
     /// 行ごと落ちるのが一番起きやすく（実際に issue #609 の作業中、選択肢イベント2件を落とした）、
     /// <b>抽選プールが変わるので発火の乱数列まで動く</b>＝黙って「いつ何が起きるか」がずれる。

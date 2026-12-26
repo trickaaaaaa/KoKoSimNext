@@ -1788,7 +1788,7 @@ events:
     variants:
       - lines:
           - who: narration
-            say: "あの試合の最後の打席から、{player}の顔つきが変わっていた。"
+            say: "あの試合から、{player}の顔つきが変わっていた。"
           - who: player
             name: "{player}"
             say: "あの試合で、何かつかめた気がします。"

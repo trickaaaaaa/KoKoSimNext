@@ -635,10 +635,6 @@ public sealed record RosterCoefficients
     /// <summary>各ポジ個別の個体差σ。</summary>
     public double AptitudePositionNoiseSd { get; init; } = 6.0;
 
-    // 旧フィールド（後方互換・他コードから参照）。生成は上記モデルに移行。
-    public double InitLevelMean { get; init; } = 32.0;
-    public double InitLevelSd { get; init; } = 8.0;
-
     /// <summary>球質タイプ（本格派/技巧派/軟投派）の出現割合と配分オフセット。自校・AI校で共有する。</summary>
     public PitcherArchetypeCoefficients Archetypes { get; init; } = new();
 
