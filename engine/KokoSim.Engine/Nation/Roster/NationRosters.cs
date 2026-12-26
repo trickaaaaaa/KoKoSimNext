@@ -130,6 +130,24 @@ public sealed class NationRosters
         }
     }
 
+    /// <summary>
+    /// セーブ復元の直後に1回: 旧セーブ（精神系を振っていない世代）の後埋めを、保持している全校へ一度ずつ行う（issue #3000）。
+    /// 値は (校ID, 選手ID) の決定論 Fork＝いつ行っても同じだが、<see cref="PeekTeamFor"/>・年度替わり・成長の節目は辞書を直接引くので
+    /// <see cref="GetOrBootstrap"/> の遅延検査を通らない。ここで先に済ませれば呼ばれる順で結果が変わらない。
+    /// <paramref name="schoolById"/> で解決できない学校は触らない（遅延検査が残る）。
+    /// </summary>
+    public void BackfillMentalAll(System.Func<int, School?> schoolById)
+    {
+        List<AiSchoolRoster> snapshot;
+        lock (_gate) snapshot = new List<AiSchoolRoster>(_rosters.Values);
+        foreach (var r in snapshot)
+        {
+            if (r.MentalBackfillChecked || schoolById(r.SchoolId) is not { } s) continue;
+            AiMentalModel.BackfillIfUnrolled(r, s, _deps);
+            r.MentalBackfillChecked = true;
+        }
+    }
+
     /// <summary>全参加校をあらかじめブートストラップする（ゲーム開始時の一括生成・性能実測対象）。</summary>
     public void BootstrapAll(IEnumerable<School> schools, int yearIndex)
     {

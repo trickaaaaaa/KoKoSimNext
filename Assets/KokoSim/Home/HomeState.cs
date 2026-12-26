@@ -1543,7 +1543,9 @@ namespace KokoSim.Unity.Home
                 var leagueQualified = r is KokoSim.Engine.Nation.Tournaments.BlockLeagueRunner lg
                     ? lg.ManagerQualified
                     : s.DistrictKnockoutQualified(s.Kind, r.BracketResolutionPending, r.BuildBracketView().Matches);
-                view.GameTag = leagueQualified is { } q ? (q ? "県大会進出" : "敗退") : r.IsChampion ? "優勝" : "敗退";
+                // 出場校決定戦（2校の一発勝負）は勝っても「優勝」ではない（issue #3000）
+                var isPlayoff = KokoSim.Unity.Shell.RegionalEntry.IsPlayoff(s.Kind, s.Field);
+                view.GameTag = leagueQualified is { } q ? (q ? "県大会進出" : "敗退") : r.IsChampion ? (isPlayoff ? "勝利" : "優勝") : "敗退";
                 view.AwayTeam = "―";
                 view.AwaySub = "";
                 view.GameDate = leagueQualified != null || r.IsChampion ? "全試合終了" : "大会敗退";

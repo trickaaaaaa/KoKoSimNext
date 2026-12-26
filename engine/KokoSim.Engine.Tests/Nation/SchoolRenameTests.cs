@@ -59,6 +59,16 @@ public sealed class SchoolRenameTests
         Assert.Equal("架空102高校", reapplied.Schools.Single(s => s.Id == 102).Name);
     }
 
+    [Theory]
+    [InlineData("高校")]
+    [InlineData("高校高校")]
+    [InlineData("　高校 ")]
+    public void TryNormalizeStem_SuffixOnlyInputIsEmpty(string input)
+    {
+        Assert.True(SchoolNames.TryNormalizeStem(input, out var stem));
+        Assert.Null(stem);   // 幹が空＝取り消し（issue #3000）
+    }
+
     [Fact]
     public void TryNormalizeStem_TrimsStripsSuffixAndLimitsLength()
     {

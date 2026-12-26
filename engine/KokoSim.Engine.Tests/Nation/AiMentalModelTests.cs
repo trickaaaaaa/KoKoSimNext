@@ -225,4 +225,45 @@ public sealed class AiMentalModelTests
         var got = nr.GetOrBootstrap(school, 2);
         Assert.True(got.Players.Select(p => p.Snapshot.Mental).Distinct().Count() > 5);
     }
+
+    private static AiSchoolRoster LegacyRoster(School school, AiRosterDeps deps)
+    {
+        var legacy = AiRosterFactory.Bootstrap(school, 2, deps);
+        foreach (var p in legacy.Players)
+            p.Snapshot = p.Snapshot with { Mental = AbilityScale.AverageDisplay, Leadership = 50, Lead = AbilityScale.AverageDisplay };
+        return legacy;
+    }
+
+    /// <summary>復元の直後に一括で後埋めすれば、PeekTeamFor と TeamFor は同じチームを返す（issue #3000）。</summary>
+    [Fact]
+    public void BackfillMentalAll_MakesPeekAndTeamForAgree()
+    {
+        var deps = new AiRosterDeps();
+        var school = MakeSchool(31, 66, SchoolStyle.DefensiveMinded);
+        var nr = NationRosters.FromSaved(deps, new[] { LegacyRoster(school, deps) });
+        nr.BackfillMentalAll(id => id == school.Id ? school : null);
+
+        var peek = ScoutedTeamProfile.Compute(nr.PeekTeamFor(school, 2), new TeamStrengthCoefficients());
+        var team = ScoutedTeamProfile.Compute(nr.TeamFor(school, 2), new TeamStrengthCoefficients());
+        Assert.Equal(team.Mental, peek.Mental);
+        Assert.Equal(team.Overall, peek.Overall);
+        Assert.True(nr.TryGet(school.Id, out var r));
+        Assert.True(r.Players.Select(p => p.Snapshot.Mental).Distinct().Count() > 5);
+    }
+
+    /// <summary>一括の後埋めの後は、年度替わりを通しても2・3年生の精神力が振られている（issue #3000）。</summary>
+    [Fact]
+    public void BackfillMentalAll_ThenBeginExistingYear_KeepsRolledMental()
+    {
+        var deps = new AiRosterDeps();
+        var school = MakeSchool(31, 66, SchoolStyle.DefensiveMinded);
+        var nr = NationRosters.FromSaved(deps, new[] { LegacyRoster(school, deps) });
+        nr.BackfillMentalAll(id => id == school.Id ? school : null);
+        nr.BeginExistingYear(id => id == school.Id ? school : null, 3);
+
+        Assert.True(nr.TryGet(school.Id, out var r));
+        var upper = r.Players.Where(p => p.Grade >= 2).ToList();
+        Assert.True(upper.Count >= 10);
+        Assert.True(upper.Select(p => p.Snapshot.Mental).Distinct().Count() > 5);
+    }
 }

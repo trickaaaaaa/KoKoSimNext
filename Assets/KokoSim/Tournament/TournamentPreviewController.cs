@@ -164,9 +164,11 @@ namespace KokoSim.Unity.Tournament
                 ? session.DistrictKnockoutQualified(display.Kind, runner.BracketResolutionPending, view.Matches)
                 : null;
 
+            // 出場校決定戦（2校の一発勝負）は勝っても「優勝」ではない（issue #3000）
+            var isPlayoff = KokoSim.Unity.Shell.RegionalEntry.IsPlayoff(display.Kind, display.Field);
             var status = !live ? "自校は出場していません"
                 : league != null ? (league.Finished ? (league.ManagerQualified ? "自校 県大会進出" : "自校 敗退") : "自校 進行中")
-                : view.ManagerIsChampion ? "自校 優勝！"
+                : view.ManagerIsChampion ? (isPlayoff ? "自校 勝利" : "自校 優勝！")
                 : view.ManagerEliminated ? (knockoutQualified == true ? "自校 県大会進出" : "自校 敗退")
                 : "自校 進行中";
             SetText("tb-title", view.Title);
@@ -183,7 +185,7 @@ namespace KokoSim.Unity.Tournament
             else if (runner.Finished && league != null)
                 next = league.ManagerQualified ? "全試合終了 ─ 県大会進出" : "全試合終了 ─ 敗退";
             else if (runner.Finished)
-                next = view.ManagerIsChampion ? "全試合終了 ─ 優勝"
+                next = view.ManagerIsChampion ? (isPlayoff ? "全試合終了 ─ 勝利" : "全試合終了 ─ 優勝")
                     : knockoutQualified == true ? "全試合終了 ─ 県大会進出" : "自校は敗退しました";
             else if (session.ReachedMatchDay)
                 next = "本日 試合　" + runner.RoundName + "　vs " + (runner.NextOpponent?.Name ?? "―");

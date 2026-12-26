@@ -447,6 +447,8 @@ namespace KokoSim.Unity.Shell
             YearLedger.SetChampion(s.NationKoshienChampionId);
             // 自校の同定（旧セーブは Migrate が桜丘・神奈川で補ってくる）。県別キャッシュもここで落ちる。
             SetSchoolIdentity(s.SchoolName, s.PrefectureId, s.DistrictId);
+            // 旧セーブの精神系の後埋めを全校へ一度ずつ（issue #3000）。全国は進化後の強さが載ってから引く。
+            _rosters.BackfillMentalAll(id => SchoolById(id));
         }
 
         /// <summary>

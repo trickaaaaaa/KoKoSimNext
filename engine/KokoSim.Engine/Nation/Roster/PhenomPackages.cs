@@ -123,13 +123,17 @@ public static class PhenomPackages
             rng.NextInt(c.AllRoundMin, c.AllRoundMax + 1));
         var staLevel = System.Math.Max(PitcherAttributes.PhysicalLevelFromStaminaPitches(a.StaminaPitches),
             rng.NextInt(c.AllRoundMin, c.AllRoundMax + 1));
+        // 乱数の引く順は従来どおり（球速→スタミナ→制球→キレ）
+        var newControl = Hi(a.Control);
+        var newRank = Hi(a.PitchRank);
         return result with
         {
             Pitching = a with
             {
                 MaxVelocityKmh = PitcherAttributes.VelocityKmhFromPhysicalLevel(velLevel),
-                Control = Hi(a.Control),
-                PitchRank = Hi(a.PitchRank),
+                Control = newControl,
+                PitchRank = newRank,
+                Repertoire = AiRosterCycle.LiftRepertoire(a.Repertoire, newRank - a.PitchRank, AbilityScale.PhysMax99, breakingOnly: true),
                 StaminaPitches = PitcherAttributes.StaminaPitchesFromPhysicalLevel(staLevel),
             },
         };
@@ -143,13 +147,18 @@ public static class PhenomPackages
         var staLevel = PitcherAttributes.PhysicalLevelFromStaminaPitches(a.StaminaPitches);
         if (mainVelocity) velLevel = System.Math.Max(velLevel, rng.NextInt(c.MainMin, c.MainMax + 1));
         if (supportStamina) staLevel = System.Math.Max(staLevel, rng.NextInt(c.SupportMin, c.SupportMax + 1));
+        var newControl = mainControl ? Main(a.Control, c, rng) : a.Control;   // 制球は学校準拠（剛腕はノーコン味）
+        var newRank = supportPitchRank ? Support(a.PitchRank, c, rng) : a.PitchRank;
         return p with
         {
             Pitching = a with
             {
                 MaxVelocityKmh = PitcherAttributes.VelocityKmhFromPhysicalLevel(velLevel),
-                Control = mainControl ? Main(a.Control, c, rng) : a.Control,   // 制球は学校準拠（剛腕はノーコン味）
-                PitchRank = supportPitchRank ? Support(a.PitchRank, c, rng) : a.PitchRank,
+                Control = newControl,
+                PitchRank = newRank,
+                // 試合の回転は球種表の球威・キレから出る＝PitchRank だけ上げても試合の変化球は変わらない（issue #3000）。
+                // ストレートの球威は自校の怪物に合わせて上げない。
+                Repertoire = AiRosterCycle.LiftRepertoire(a.Repertoire, newRank - a.PitchRank, AbilityScale.PhysMax99, breakingOnly: true),
                 StaminaPitches = PitcherAttributes.StaminaPitchesFromPhysicalLevel(staLevel),
             },
         };

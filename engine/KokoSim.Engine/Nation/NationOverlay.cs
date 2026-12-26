@@ -82,7 +82,9 @@ public static class SchoolNames
     public static bool TryNormalizeStem(string? input, out string? stem)
     {
         var t = (input ?? "").Trim().Trim('\u3000').Trim();
-        t = Stem(t).Trim().Trim('\u3000').Trim();
+        // 末尾の「高校」は長さの条件なしに繰り返し外す（「高校」「高校高校」だけの入力は空＝取り消し・issue #3000）。Stem の約束は変えない
+        while (t.EndsWith(Suffix, StringComparison.Ordinal))
+            t = t.Substring(0, t.Length - Suffix.Length).Trim().Trim('\u3000').Trim();
         if (t.Length == 0) { stem = null; return true; }
         if (t.Length > MaxStemLength) { stem = null; return false; }
         stem = t;

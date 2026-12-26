@@ -97,4 +97,45 @@ public sealed class AiPitcherRepertoireGrowthTests
         Assert.InRange(MeanGap(3) - g1, -1.5, 1.5);
         Assert.InRange(MeanGap(2) - g1, -1.5, 1.5);
     }
+
+    /// <summary>怪物（剛腕・超技巧・総合型）のキレの底上げが、変化球の球種表にも同じだけ乗る（issue #3000）。ストレートの球威は上げない。</summary>
+    [Theory]
+    [InlineData(PhenomType.Ace)]
+    [InlineData(PhenomType.Finesse)]
+    [InlineData(PhenomType.AllRound)]
+    public void PhenomPackage_LiftsBreakingSharpness_ByThePitchRankRaise(PhenomType type)
+    {
+        var raised = 0;
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var p = Pitcher(Attrs(new[]
+            {
+                new PitchSlot { Type = PitchType.Fastball, Power = 30, Sharpness = 30 },
+                new PitchSlot { Type = PitchType.Slider, Power = 30, Sharpness = 30 },
+                new PitchSlot { Type = PitchType.Fork, Power = 30, Sharpness = 35 },
+            })) with { Pitching = Attrs(null) with { PitchRank = 30, Repertoire = new[]
+            {
+                new PitchSlot { Type = PitchType.Fastball, Power = 30, Sharpness = 30 },
+                new PitchSlot { Type = PitchType.Slider, Power = 30, Sharpness = 30 },
+                new PitchSlot { Type = PitchType.Fork, Power = 30, Sharpness = 35 },
+            } } };
+            var after = PhenomPackages.Apply(p, type, new PhenomCoefficients(), new KokoSim.Engine.Core.Xoshiro256Random((ulong)seed));
+            var delta = after.Pitching.PitchRank - p.Pitching.PitchRank;
+            Assert.True(delta >= 0);
+            var rep = after.Pitching.Repertoire!;
+            Assert.Equal(30, rep[0].Power);                     // ストレートの球威は動かさない
+            Assert.Equal(30 + delta, rep[1].Sharpness);
+            Assert.Equal(35 + delta, rep[2].Sharpness);
+            if (delta > 0) raised++;
+        }
+        Assert.True(raised >= 10, $"raised={raised}");
+    }
+
+    [Fact]
+    public void PhenomPackage_WithoutRepertoire_StaysEmpty()
+    {
+        var after = PhenomPackages.Apply(Pitcher(Attrs(null)), PhenomType.AllRound, new PhenomCoefficients(),
+            new KokoSim.Engine.Core.Xoshiro256Random(3));
+        Assert.Null(after.Pitching.Repertoire);
+    }
 }

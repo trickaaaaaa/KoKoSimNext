@@ -105,7 +105,8 @@ namespace KokoSim.Unity.Lineup
                 match = gs.Title;
                 if (!runner.Finished && runner.NextOpponent != null)
                 {
-                    match += "　" + runner.RoundName;
+                    // 出場校決定戦は大会名の末尾と重ねない
+                    if (!match.EndsWith(runner.RoundName)) match += "　" + runner.RoundName;
                     opp = "vs " + runner.NextOpponent.Name;
                 }
             }

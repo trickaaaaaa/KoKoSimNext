@@ -394,6 +394,9 @@ public sealed class TournamentRunner : ITournamentRunner
     public string? ChampionName { get; private set; }
 
     private readonly bool _isNationalTournament;
+    // 地区大会の出場校決定戦（2校の一発勝負・勝てば地区大会へ）。残りラウンドは1になるが決勝ではない（issue #3000）。
+    // ラウンド名・コールド・重圧はこの印で決める。試合結果の記録（BracketMatch.RoundsRemaining）は1のまま＝勝者を拾う側は崩れない。
+    private readonly bool _qualifierPlayoff;
 
     private readonly bool _thirdPlaceMatch;
     // 自校が準決勝で負け、3位決定戦がまだ残っている間だけ真（PlayerActive は真のまま・自校の次戦＝3位決定戦）。
@@ -443,10 +446,11 @@ public sealed class TournamentRunner : ITournamentRunner
         bool thirdPlaceMatch = false,
         IReadOnlyDictionary<int, int>? springRanks = null,
         ulong drawSalt = 0UL,
-        RegionalDrawPlan? regionalDraw = null)
+        RegionalDrawPlan? regionalDraw = null,
+        bool qualifierPlayoff = false)
         : this(entrants, ManagerIdIn(entrants, manager), coeff, rng, schedule, title,
                playerResolver, backgroundResolver, isNationalTournament, onBackgroundMatch, thirdPlaceMatch, springRanks,
-               drawSalt, regionalDraw)
+               drawSalt, regionalDraw, qualifierPlayoff)
     {
     }
 
@@ -504,8 +508,10 @@ public sealed class TournamentRunner : ITournamentRunner
         bool thirdPlaceMatch,
         IReadOnlyDictionary<int, int>? springRanks,
         ulong drawSalt,
-        RegionalDrawPlan? regionalDraw)
+        RegionalDrawPlan? regionalDraw,
+        bool qualifierPlayoff = false)
     {
+        _qualifierPlayoff = qualifierPlayoff;
         _coeff = coeff;
         _rng = rng;
         _thirdPlaceMatch = thirdPlaceMatch;
@@ -578,6 +584,7 @@ public sealed class TournamentRunner : ITournamentRunner
         _backgroundResolver = backgroundResolver;
         _managerId = manager.Id;
         _isNationalTournament = state.IsNationalTournament;
+        _qualifierPlayoff = state.QualifierPlayoff;
         _thirdPlaceMatch = state.ThirdPlaceMatch;
         _onBackgroundMatch = onBackgroundMatch;
         Title = state.Title;
@@ -672,6 +679,7 @@ public sealed class TournamentRunner : ITournamentRunner
             Title = Title,
             IsNationalTournament = _isNationalTournament,
             ThirdPlaceMatch = _thirdPlaceMatch,
+            QualifierPlayoff = _qualifierPlayoff,
             PlayerActive = PlayerActive,
             IsChampion = IsChampion,
             ChampionName = ChampionName,
@@ -708,7 +716,8 @@ public sealed class TournamentRunner : ITournamentRunner
 
     /// <inheritdoc/>
     public int? NextMatchRoundsRemaining
-        => _nextOpponent is null ? null : _thirdPlacePending ? 2 : TournamentRecorder.RoundsRemaining(_current.Length);
+        => _nextOpponent is null ? null : _thirdPlacePending ? 2
+            : _qualifierPlayoff ? 2 : TournamentRecorder.RoundsRemaining(_current.Length);
 
     /// <summary>自校の次戦を自動消化する。勝てば次戦へ進み、負ければ大会終了（残りは背景消化）。</summary>
     public PlayerMatchOutcome PlayNextPlayerMatch()
@@ -874,7 +883,16 @@ public sealed class TournamentRunner : ITournamentRunner
     /// 本解決が別の日を渡すと、メモ化 resolver が別条件で温めた結果を本解決が拾ってしまうため、必ずここを通す。
     /// </summary>
     private TournamentMatchContext MatchContextOf(int roundsRemaining, int matchDay, int attempt = 0, int? aceRestRounds = null)
-        => new(roundsRemaining, matchDay, _pitchLedger, attempt, TournamentMatchContext.AceRestSaltOf(_rng), aceRestRounds);
+    {
+        // 出場校決定戦は決勝ではない＝試合の文脈には「決勝でない」残りラウンド（2）を渡す（重圧・球場の段階が予選扱いになる）。
+        // 温存判断（残り試合数）は実際の残り1のまま。
+        if (_qualifierPlayoff && roundsRemaining == 1)
+        {
+            aceRestRounds ??= roundsRemaining;
+            roundsRemaining = 2;
+        }
+        return new(roundsRemaining, matchDay, _pitchLedger, attempt, TournamentMatchContext.AceRestSaltOf(_rng), aceRestRounds);
+    }
 
     private int MatchDayOf(int roundsRemaining, int slot)
         => _schedule.MatchDay(
@@ -1536,11 +1554,14 @@ public sealed class TournamentRunner : ITournamentRunner
     /// 甲子園本大会（<see cref="_isNationalTournament"/>）＋地方大会の決勝（roundsRemaining==1）はOFF、
     /// それ以外の地方大会はON。
     /// </summary>
-    private bool MercyRuleEnabledFor(int roundsRemaining) => !_isNationalTournament && roundsRemaining != 1;
+    private bool MercyRuleEnabledFor(int roundsRemaining) => !_isNationalTournament && (roundsRemaining != 1 || _qualifierPlayoff);
+
+    /// <summary>出場校決定戦のラウンド名（決勝と書かない。issue #3000）。</summary>
+    public const string QualifierPlayoffRoundName = "出場校決定戦";
 
     private string RoundNameFor(int roundsRemaining) => roundsRemaining switch
     {
-        1 => "決勝",
+        1 => _qualifierPlayoff ? QualifierPlayoffRoundName : "決勝",
         2 => "準決勝",
         3 => "準々決勝",
         _ => (_totalRounds - roundsRemaining + 1) + "回戦",
