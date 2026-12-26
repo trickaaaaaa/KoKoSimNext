@@ -10,6 +10,14 @@ namespace KokoSim.Engine.Tests.Monkey;
 /// </summary>
 public sealed class MonkeySmokeTests
 {
+    // 天候ありの試合が最初に引く弾道の表は作るのに数秒かかる。混んだ CI で RunCase の30秒の見切りに入ると誤って赤になる
+    // （RunCampaign・monkey コマンドと同じ理由・#2157）ので、2本とも先に作る。クラスで1回だけ。
+    private static readonly Lazy<bool> Prewarmed = new(() =>
+    {
+        MonkeyRunner.PrewarmTrajectoryTables(Environment.ProcessorCount);
+        return true;
+    });
+
     private static string BugsOf(IEnumerable<CaseOutcome> outcomes)
         => string.Join("\n", outcomes.SelectMany(o => o.Failures
             .Where(f => f.Severity == FailureSeverity.Bug)
@@ -18,6 +26,7 @@ public sealed class MonkeySmokeTests
     [Fact]
     public void FixedSeeds_AreClean()
     {
+        Assert.True(Prewarmed.Value);
         var cases = new List<MonkeyCase>();
         for (var i = 0; i < 16; i++) cases.Add(new(MonkeyKind.Match, MonkeyCase.SeedFor(2077, i)));
         for (var i = 0; i < 6; i++) cases.Add(new(MonkeyKind.Illegal, MonkeyCase.SeedFor(2078, i)));
@@ -34,6 +43,7 @@ public sealed class MonkeySmokeTests
         var path = Path.Combine(AppContext.BaseDirectory, "Monkey", "monkey-corpus.txt");
         var corpus = MonkeyRunner.ParseCorpus(File.ReadAllText(path));
         Assert.NotEmpty(corpus);
+        Assert.True(Prewarmed.Value);
 
         var outcomes = new CaseOutcome[corpus.Count];
         Parallel.For(0, corpus.Count, i => outcomes[i] = MonkeyRunner.RunCase(corpus[i].Case));
