@@ -79,13 +79,18 @@ public sealed class VariedCardCoverageTests
         Assert.True(Changes(null, home: SchoolStyle.Standard), "後攻の校風が効いていない");
     }
 
-    /// <summary>全員の能力が平均から離れ、選手の中でも選手どうしでも揃っていない。</summary>
+    /// <summary>選手どうしでも、同じ選手の中の能力どうしでも、値が揃っていない（取り違えが指紋に出る前提）。</summary>
     [Fact]
     public void Values_AreSpreadOut()
     {
         for (var k = 0; k < AbilityCatalog.All.Count; k++)
         {
             var shares = Enumerable.Range(0, DeterminismCards.VariedTeamSize * 2).Select(i => DeterminismCards.VariedShare(i, k)).ToList();
+            Assert.Equal(shares.Count, shares.Distinct().Count());
+        }
+        for (var i = 0; i < DeterminismCards.VariedTeamSize * 2; i++)
+        {
+            var shares = Enumerable.Range(0, AbilityCatalog.All.Count).Select(k => DeterminismCards.VariedShare(i, k)).ToList();
             Assert.Equal(shares.Count, shares.Distinct().Count());
         }
     }

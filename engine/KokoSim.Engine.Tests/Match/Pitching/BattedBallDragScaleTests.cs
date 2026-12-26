@@ -19,16 +19,9 @@ public sealed class BattedBallDragScaleTests
     [Fact]
     public void ScaleOne_IsBitIdentical()
     {
+        // 倍率1.0は同じ参照を返す＝打球用に作り直さない（弾道の効きは LargerScale_ShortensTheBattedBall が抗力係数と突き合わせる）。
         var plain = new Aerodynamics { BattedBallDragScale = 1.0 };
-        var one = new Aerodynamics() with { BattedBallDragScale = 1.0 };
         Assert.Same(plain, plain.ForBattedBall());
-
-        var contact = new Vector3D(0, 1.0, 0);
-        var spin = new Vector3D(-1800 * 2 * System.Math.PI / 60.0, 0, 0);
-        var a = BallisticIntegrator.IntegrateToGround(contact, FlyBall(38.0, 30.0), spin, plain);
-        var b = BallisticIntegrator.IntegrateToGround(contact, FlyBall(38.0, 30.0), spin, one);
-        Assert.Equal(a.LandingPosition.Z, b.LandingPosition.Z);
-        Assert.Equal(a.HangTimeSeconds, b.HangTimeSeconds);
     }
 
     [Fact]
