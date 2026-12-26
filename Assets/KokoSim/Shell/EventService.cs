@@ -580,6 +580,7 @@ namespace KokoSim.Unity.Shell
         {
             if (e == null || !e.AwaitingChoice || e.Pending == null) return false;
             var pending = e.Pending;
+            SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
 
             var subject = FindActive(pending.SubjectId);
             var axes = subject != null ? PersonalityAxes.Of(subject) : PersonalityAxes.Neutral;

@@ -123,6 +123,7 @@ namespace KokoSim.Unity.Shell
         public static void Confirm()
         {
             if (_draft != null) _draft.ApplyTo(ManagerService.Contracts);
+            SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
             Clear();
         }
 

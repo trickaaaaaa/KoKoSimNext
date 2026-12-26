@@ -285,6 +285,7 @@ namespace KokoSim.Unity.Management
             }
 
             set.SetLevel(contractId, lv + 1);
+            SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
             _status = def.Name + " を Lv" + (lv + 1) + " で契約しました（年 "
                       + def.Tiers[lv + 1].AnnualCost.ToString("0") + "万）";
             _statusWarn = false;
@@ -299,6 +300,7 @@ namespace KokoSim.Unity.Management
             var def = ManagerService.ContractList.Find(contractId);
             if (def == null || contractId == ScoutPitch.ContractId) return;
             ManagerService.Contracts.ScheduleCancel(contractId);
+            SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
             _status = def.Name + " を年度末に解約します";
             _statusWarn = false;
         }
@@ -309,6 +311,7 @@ namespace KokoSim.Unity.Management
             var def = ManagerService.ContractList.Find(contractId);
             if (def == null) return;
             ManagerService.Contracts.ClearSchedule(contractId);
+            SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
             _status = def.Name + " の解約を取り消しました";
             _statusWarn = false;
         }
@@ -335,6 +338,7 @@ namespace KokoSim.Unity.Management
             switch (result)
             {
                 case FacilityPurchaseResult.Ok:
+                    SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
                     _status = name + " を Lv" + ManagerService.Facilities.LevelOf(facilityId) + " へ上げました";
                     _statusWarn = false;
                     break;

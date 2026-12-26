@@ -89,6 +89,15 @@ namespace KokoSim.Unity.Shell
         public static SavePoint? LastSavedAt { get; private set; }
 
         /// <summary>
+        /// 最後の保存・読込の後に、日も週も進まない進行（試合の消化・イベントの選択・部費や契約の変更）があったか（issue #2934）。
+        /// 保存・読込・新規開始で下ろす。<b>セーブ対象ではない</b>（セッション内の目安）。
+        /// </summary>
+        public static bool UnsavedProgress { get; private set; }
+
+        /// <summary>保存後に進行が動いたことを記す（試合の結果反映・イベントの選択・購入・契約・スカウトの訪問）。</summary>
+        public static void MarkProgress() => UnsavedProgress = true;
+
+        /// <summary>
         /// この進行を最後に保存／読込したファイル（null＝新しく始めてまだ保存していない）。セーブデータ画面が
         /// 「プレイ中」の枠を決めるのに使う。<b>セーブ対象ではない</b>（セッション内の目安）。
         /// </summary>
@@ -102,6 +111,7 @@ namespace KokoSim.Unity.Shell
         {
             ActivePath = null;
             LastSavedAt = null;
+            UnsavedProgress = false;
         }
 
         /// <summary>全 static サービスから現在状態を集めて DTO を組む。</summary>
@@ -194,6 +204,7 @@ namespace KokoSim.Unity.Shell
             TrainingTemplateService.Clear();
             GameClock.Reset();
             LastSavedAt = null;   // 新しい進行＝まだ一度も保存していない
+            UnsavedProgress = false;
             ActivePath = null;
         }
 
@@ -307,6 +318,7 @@ namespace KokoSim.Unity.Shell
         {
             WebStorage.Flush();   // ブラウザ版は IndexedDB へ書き出さないと開き直しで消える
             LastSavedAt = SavePoint.Of(state);
+            UnsavedProgress = false;
             ActivePath = path;
             // セーブの前に止めた自校の山の外の先読み（issue #2240）を続きから始め直す（解き終えた分はキャッシュに当たる）
             GameSession.Current?.ResumeLookahead();
@@ -395,6 +407,7 @@ namespace KokoSim.Unity.Shell
             Restore(state);
             // 読んだ直後は「その地点が保存済み」＝未保存の経過は0週から数え直す。
             LastSavedAt = SavePoint.Of(state);
+            UnsavedProgress = false;
             ActivePath = path;
         }
 

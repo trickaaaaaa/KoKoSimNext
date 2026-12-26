@@ -1527,6 +1527,7 @@ namespace KokoSim.Unity.Shell
         {
             // 先攻/後攻は BeginPracticeMatch で解決済みの値を使う（対戦カード表示・実試合と必ず一致する）。
             var managerIsAway = _practiceManagerIsAway;
+            SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
             Stats.FoldGame(result, managerIsAway, isOfficial: false);
             // 相手校側も全国成績へ（issue #634）。自校の通算（Career）が練習試合を含むので、
             // 相手校の通算も同じ意味＝両校のHUDに出る「通算」が同じ範囲を指す。
@@ -1559,6 +1560,7 @@ namespace KokoSim.Unity.Shell
             JoinPrefetch();   // 現ラウンドのプレフェッチを完了させてから本解決（背景と前景を排他）。
             var matchDay = Runner.NextMatchDay;
             LastOutcome = Runner.PlayNextPlayerMatch();
+            SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
             // 詳細シムで回った自校戦なら、ボックススコアを通算/今大会成績へ畳み込む。
             if (LastOutcome.Detail is { } detail)
             {
@@ -1633,6 +1635,7 @@ namespace KokoSim.Unity.Shell
                 // 入部の条件（約束）の判定（設計書04 §2.4）。公式戦だけ。怪我の反映の後＝この試合で負った怪我は次の試合から数えない。
                 ScoutPromiseTracker.AfterOfficialGame(detail, LastOutcome.ManagerWasAway, Kind, matchDay);
             }
+            SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
             RecordOfficialMatch(LastOutcome, matchDay);
             PendingMatchPressure = 0;   // 取材のプレッシャーは公式戦1試合だけ（issue #1467）
             ResultPending = true;
