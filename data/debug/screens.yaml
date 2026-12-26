@@ -4519,3 +4519,31 @@ screens:
       - wait: 10
       - read: =ScreenRouter.Instance.CurrentScreen
       - shot: {name: 01-match-preview, h: 1600}
+
+  # ── 競合校の「格上／同格」とトップバーのランク（issue #2971） ──
+  # 秋の部員10人で能力を52に揃えると総合 49.83＝トップバーは四捨五入の 50 で D。競合校 D が「同格」、C が「格上」（薄い字）になる
+  - id: scout-rival-tier-2971
+    name: "スカウト画面の競合校の格上／同格がトップバーのランクと揃う（issue #2971）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 2)
+      - advance_to_week: 30
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - boost_roster: 52
+      - set: {ScoutService.Current.Candidates.0.RivalTier: D, ScoutService.Current.Candidates.1.RivalTier: C}
+      - show: HomeDashboard
+      - wait: 5
+      - show: ScoutScreen
+      - wait: 10
+      - call: SelectTab(1)
+      - wait: 3
+      - call: Select(0)
+      - wait: 3
+      - read: sc-scout
+      - shot: 01-same-tier
+      - call: Select(1)
+      - wait: 3
+      - read: sc-scout
+      - shot: 02-higher-tier

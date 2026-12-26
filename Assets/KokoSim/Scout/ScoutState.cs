@@ -262,7 +262,7 @@ namespace KokoSim.Unity.Scout
                 HasEstimate = r.Tier >= 2,
                 Hometown = PrefectureNames.JapaneseOf(c.PrefectureId),
                 DistanceWord = PrefectureRegions.DisplayName(c.Distance),
-                RivalTier = c.RivalTier + RivalRelation(ScoutModel.TierRank(c.RivalTier) - ScoutModel.TierRank(HomeTier())),
+                RivalTier = RivalLabel(c.RivalTier, HomeTier()),
                 RivalIsStronger = ScoutModel.TierRank(c.RivalTier) > ScoutModel.TierRank(HomeTier()),
                 Targeted = c.Targeted,
                 Visits = c.Visits,
@@ -320,7 +320,14 @@ namespace KokoSim.Unity.Scout
             _ => "",
         };
 
-        private static Tier HomeTier() => Tiers.FromStrength(TeamOverall.Of(RosterService.Active));
+        /// <summary>画面に出すランク（トップバーと同じ四捨五入後の点から決める）。入部の成功率・競合校の抽選は ScoutService.HomeTier のまま（#2971）。</summary>
+        private static Tier HomeTier() => HomeTierOf(TeamOverall.Of(RosterService.Active));
+
+        public static Tier HomeTierOf(double overall) => Tiers.FromDisplayed(overall);
+
+        /// <summary>競合校のランク＋「（格上／同格／格下）」。自校ランクは画面のランク（HomeTier）を渡す。</summary>
+        public static string RivalLabel(Tier rivalTier, Tier home)
+            => rivalTier.ToString() + RivalRelation(ScoutModel.TierRank(rivalTier) - ScoutModel.TierRank(home));
 
         private int WeeksUntilCandidates()
         {
