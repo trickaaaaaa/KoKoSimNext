@@ -2632,6 +2632,37 @@ public static partial class TimelineBuilder
     /// の割当を単一ソースにし、割当が無い（既にその場に居て移動が発生しない）ときだけ
     /// <paramref name="fallback"/> の定位置担当へ落とす。
     /// </summary>
+    /// <summary>
+    /// 二塁カバーを <paramref name="pivot"/> に揃える（issue #2624）。陣形の表が打球の左右で決めた二塁カバーが別の野手なら外し、
+    /// ピボットに二塁カバーが無ければ足す（一塁カバーの注入 #257 と同じ形）。ピボットがほかの動きで塞がっていれば足さない。表示専用。
+    /// </summary>
+    private static IReadOnlyList<FielderMove> SwapSecondBaseCover(PlayTimeline timeline, TimelinePoint second, FieldPosition pivot)
+    {
+        bool IsSecondCover(FielderMove m) => m.Task == FielderTask.CoverBase && Distance(m.To, second) < 1.0;
+        var hasPivot = false;
+        var hasOther = false;
+        foreach (var m in timeline.Moves)
+        {
+            if (!IsSecondCover(m)) continue;
+            if (m.Role == pivot) hasPivot = true; else hasOther = true;
+        }
+        if (hasPivot && !hasOther) return timeline.Moves;
+
+        var moves = new List<FielderMove>(timeline.Moves.Count + 1);
+        foreach (var m in timeline.Moves)
+            if (!(IsSecondCover(m) && m.Role != pivot)) moves.Add(m);
+        if (hasPivot) return moves;
+
+        if (timeline.FielderStarts is not { } starts || !starts.TryGetValue(pivot, out var from)) return moves;
+        var dist = Distance(from, second);
+        if (dist < 0.5) return moves;
+        var t0 = ContactAt + 0.35;
+        var t1 = t0 + dist / Math.Max(4.0, new FielderAttributes().SprintSpeedMps);
+        if (IsBusy(moves, pivot, t0, t1)) return moves;
+        moves.Add(new FielderMove { Role = pivot, T0 = t0, T1 = t1, To = second, Task = FielderTask.CoverBase });
+        return moves;
+    }
+
     private static FieldPosition CoverRoleAt(PlayTimeline timeline, TimelinePoint at, FieldPosition fallback)
     {
         foreach (var m in timeline.Moves)
@@ -2717,7 +2748,9 @@ public static partial class TimelineBuilder
         // 送球の投げ手／受け手（Issue E1）。**併殺はここが最近傍マッチの壊れる場所**＝
         // 二塁の周りに遊撃手・二塁手・走者が同時に居るので、座標だけでは中継役を取り違える。
         // pivotRole はこの先の2本目の中継球速（issue⑦）にも使うため、ここで先に確定させる。
-        var pivotRole = CoverRoleAt(timeline, second, FieldPosition.SecondBase);
+        // 二塁に入る野手は判定と同じ関数で、実際に捕った野手から決める（表のゾーン別担当は見ない・issue #2624）。
+        var pivotRole = DoublePlayPivots.For(play.FielderRole);
+        var coverMoves = SwapSecondBaseCover(timeline, second, pivotRole);
         var firstRole = CoverRoleAt(timeline, first, FieldPosition.FirstBase);
 
         // 2本目（二塁→一塁）: ピボット握り替え・タッチは判定と同じ式。中継球速は実際に二塁カバーへ
@@ -2749,7 +2782,7 @@ public static partial class TimelineBuilder
         // 一塁手が処理したゴロ（3-6-3）: 捕ってから走り出さず、止まって二塁へ投げ、投げ終えてから一塁へ戻って受ける
         // （issue #1853）。ゴロの処理で3U（自分でベースを踏む）として組まれた一塁手の運びは、球だけを差し替える
         // この関数では消えず、捕球の直後から一塁へ走りながら投げる絵になっていた。
-        var moves = timeline.Moves;
+        var moves = coverMoves;
         if (play.FielderRole == FieldPosition.FirstBase && play.UnassistedPutout)
         {
             (moves, firstRole) = ReturnFirstBasemanAfterThrow(

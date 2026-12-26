@@ -2585,8 +2585,7 @@ public static class GameEngine
                 // （FormationTable の全ゾーンでこの対応＝遊撃手/三塁手が処理→二塁手がカバー、それ以外
                 // （二塁手/一塁手/投手/捕手）が処理→遊撃手がカバー）。判定層はゾーン表を持たないので、
                 // 処理役から同じ対応を導く（DefensiveFormation.BuildGenericRules と等価）。
-                var dpPivotRole = fp.FielderRole is Field.FieldPosition.ThirdBase or Field.FieldPosition.Shortstop
-                    ? Field.FieldPosition.SecondBase : Field.FieldPosition.Shortstop;
+                var dpPivotRole = Match.Timeline.DoublePlayPivots.For(fp.FielderRole);
                 var dpPivotArm = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps;
                 // 併殺の転送の送球精度（issue #2360）: 逸れと悪送球はピボットに入った野手の精度で引く（以前は50の直書き）。
                 var dpPivotAccuracy = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowAccuracy;
