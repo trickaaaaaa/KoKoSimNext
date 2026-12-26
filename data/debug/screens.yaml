@@ -2619,6 +2619,21 @@ screens:
       - wait: 2
       - shot: 09-member-outside
 
+  # ── #3032 SystemTabShooter（使い捨て）の後継: 大会中にタブから開いたセーブ画面で保存できる（#565） ──
+  - id: save-in-tournament-3032
+    name: "システムタブ: 大会中でも保存できる（canSave が true・戻るボタンの無いタブ入口。#565・#3032）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - advance_to_kind: Summer
+      - advance_days: 1
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - read: =SaveGameIO.CanSave
+      - read: =GameSession.Current.Mode
+      - shot: 01-in-tournament
+
   # ── セーブ・ロードのリデザイン：縦長のカード3枚（つづきから／セーブデータで共通）＋ロードの汎用ポップアップ ──
   # 手動3へ実際に保存して最後に消す。撮影の間はセーブの置き場所が本物から離れ、手動の枠は写しが置かれる（SaveSandbox・issue #2578）
   # ＝本物のセーブは変わらない。手動1・2に本物がある環境の並び（空きは手動3だけ）を前提に、押すボタンの番号を書いている。
