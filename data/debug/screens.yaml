@@ -4112,7 +4112,7 @@ screens:
       - read: =DebugStartFlow.SpringEnters
       - shot: 01
 
-  # 体験版・ブラウザ版の切り替えも同じ（#2995）。leak-fail → leak-read の順に回し、read が3つとも false なら戻っている
+  # 体験版・ブラウザ版の切り替えも同じ（#2995）。leak-fail → leak-read の順に回し、read が2つとも False なら戻っている
   - id: demo-browser-leak-fail-2995
     name: "体験版・ブラウザ版の切り替えを立てて手順を失敗させる（FAILED が正・#2995）"
     steps:
