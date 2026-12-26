@@ -35,6 +35,7 @@
 #   submit: name               決定キーで押す
 #   hover / leave: name        マウスを載せる／離す（PointerEnter/Leave。:hover の見た目は変わらない）
 #   scroll_to: name | .class[添字]   その要素が見えるまで、いちばん近い ScrollView を送る（枠の中だけスクロールする一覧の下の方を撮る用）
+#   set_text: .pa-pt-v[1] = 100.0%   要素の文字を書き換える（極端な値の見え方を撮る用。「n/3」を含む投球回は端数を小さく組む）
 #   call: Method(1, "a")       表示中の画面のコントローラのメソッド
 #   call: ManagerService.Contracts.ScheduleCancel("scouting")   KokoSim の型から辿った先のメソッド
 #   set: {ManagerService.Manager.Funds: 20, RosterService.Active.0.IsCaptain: true}

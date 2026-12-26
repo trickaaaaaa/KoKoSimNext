@@ -13,6 +13,8 @@
 #   scenario    : 場面（scenarios.yaml の id）。必須
 #   seed        : 試合のシード（既定 1）。attempts 回まで 1 ずつ進めて撮り直す（既定 3）
 #   timeout     : 1回あたり守備ビューの再生を待つ上限[s]（既定 90）
+#   speed       : 試合の速さ（既定 1。例: 2）
+#   helmet      : {away: E11D48, home: …}＝打者のヘルメットの色（# は付けない）
 #   force       : 最初の打席に予約する強制発動（ForcedOutcome の名前。シナリオの force より優先）
 #                 欲しい結果が強制で作れないときは、シードを回さず ForcedOutcome に種類を足す
 #   sign        : 監督の攻撃中、毎球の采配窓で押す打撃の指示（PitchBattingOverride の名前。例: Bunt）
@@ -2450,7 +2452,6 @@ captures:
     video: {from: start, to: end, fps: 24}
     overrides: {DuelPitcherArmSlot.Enabled: true}
 
-  # ── プロモーション用: サイドスローで最後の打者を三振に取る（1-2から決着・強制発動なし＝自然な投球のまま） ──
   # ── 【試作】対決ビューの背景を一枚絵にする（標準球場）。いまの絵は backdrop-duel-std-mix・比べる相手は crowd-duel-std-1844（3Dの球場のまま） ──
   - id: backdrop-fly-std
     name: "【試作】一枚絵の背景：守備カメラでは板が出ないこと（standard）"

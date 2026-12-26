@@ -120,7 +120,7 @@ public sealed record FieldingCoefficients
     /// <summary>
     /// 内野ゴロ処理のオーバーヘッド[s]（設計書02 §4.1b の時間軸校正）。捕球姿勢づくり・ステップ。
     /// <see cref="ThrowTransferSeconds"/> と足したものが「捕ってから離すまで」＝守備50で 0.80s
-    /// （守備90で約0.64s／守備20で約0.92s。内野の握り替え倍率 <see cref="InfieldTransferFieldingSlope"/> を効き後の守備で通した
+    /// （表示の守備90で約0.56s／守備20で約0.96s。0.80s は表示43。内野の握り替え倍率 <see cref="InfieldTransferFieldingSlope"/> を効き後の守備で通した
     /// 0.10＋0.70×倍率）。実際の内野手の 0.6〜0.9秒に合わせてある。
     /// issue #358 で 0.88→0.10 へ引き戻した。0.88 は #261 の得点環境の戻しを「内野手の処理時間」という
     /// 物理量に載せた値で、握り替え0.70と合わせて<b>捕球点で1.58秒ボールを持つ</b>＝実際の約2倍だった
@@ -231,18 +231,18 @@ public sealed record FieldingCoefficients
     public double InfieldTransferFieldingSlope { get; init; } = 0.025;
 
     /// <summary>内野の握り替え倍率の下限（最速側のクランプ, issue #765）。issue #1685 で傾きを 0.025 にしてから、
-    /// 表示のおおよそ守備85以上で効く（握り替え0.455秒＝捕ってから離すまで約0.56秒が最速）。</summary>
+    /// 効き後の守備が約64以上＝表示76以上で効く（握り替え0.455秒＝捕ってから離すまで約0.56秒が最速）。</summary>
     public double InfieldTransferFactorMin { get; init; } = 0.65;
 
     /// <summary>
     /// もたつき（<see cref="InfieldHandleJitterMeanSeconds"/>）の平均を守備で伸縮する傾き（issue #765）。
     /// 倍率 = max(<see cref="InfieldHandleJitterFactorMin"/>, 1 − (守備−50)×この値)。
     /// 上手い内野手は「一発で握り替える」＝もたつきがほぼ出ず、下手な内野手ほど握り損ね・お手玉が増える。
-    /// 守備50で×1.0（帯不変）。表示の守備90で約×0.41／守備20で約×1.44（効き後の守備で計算）。data/coefficients.yaml と同値。
+    /// 守備50で×1.0（帯不変）。表示の守備90で約×0.32／守備20で約×1.32（効き後の守備で計算・×1.0 は表示43）。data/coefficients.yaml と同値。
     /// </summary>
     public double InfieldHandleJitterFieldingSlope { get; init; } = 0.036;
 
-    /// <summary>もたつき倍率の下限（issue #765）。どんな名手でも、たまには握り直す。効きを通すと表示 Lv100 でも倍率は約0.262で届かない（死んだクランプ＝安全弁のみ）。</summary>
+    /// <summary>もたつき倍率の下限（issue #765）。どんな名手でも、たまには握り直す。効き後の守備で計算して表示93以上で下限に当たる。。</summary>
     public double InfieldHandleJitterFactorMin { get; init; } = 0.25;
     /// <summary>
     /// お手玉の失策（2026-11-03）: もたつき[s]がこれ以上で、もたつきが無ければアウトだったセーフは
@@ -638,7 +638,7 @@ public sealed record FieldingCoefficients
     // 3つの係数は中立（旧式と同一）に近づけることができる: Accel→∞・LateralSpeedFactor=1・
     // FastGrounderReactionThresholdMps=∞ がそれぞれの無効値。
     //
-    // 採用（2026-11-29・オーナー承認 案R）: Accel=14 と FastGrounderReaction* を有効、LateralSpeedFactor は中立
+    // 採用（2026-11-29・オーナー承認 案R。Accel は後に 6.0 へ・InfielderAccelMps2 の remarks）: Accel=14（当時）と FastGrounderReaction* を有効、LateralSpeedFactor は中立
     // （0.9 でも抜ける割合が 2.0→2.6% しか動かず得点だけ +0.1 したため）。加速で間を抜けるゴロが増える一方、
     // 処理点が遅れて内野安打も増えるので、内野安打の側（InfieldHandleJitterMeanSeconds 0.12→0.08・ChopperWaitFactor
     // 0.85→0.55・ChargeThrowPenaltySeconds/ChargeThrowSpeedPenalty/AwayMomentumThrowSpeedPenalty を0）を締めて

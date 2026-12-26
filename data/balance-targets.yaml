@@ -133,9 +133,6 @@ games_10k:
   # 暴投・パスボール（design-14 P2-8, 設計書15 Phase D-3）: 実測≈0.56-0.59/試合（両軍計, seed42/2024）。
   wild_pitch_per_game: { min: 0.15, max: 1.00 }
 
-# --- design-14 第1段（P1）: 采配Brain（StandardTacticsBrain, GameSimulation --tactics）ありでのみ発生する系 ---
-# 敬遠・重盗・牽制は守備側/攻撃側の采配判断が引き金のため、Brain付きシミュレーションでのみ検証する
-# （GameRegressionTests は無指示＝Brainなしのため、これらは通常の games_10k では常に0）。
 # --- 低ティア・非対称マッチ（issue #536 / #578 Step 4） ---
 # 既存4帯は「平均的なチーム同士」しか測っていない（games_10k の入力は N(50,12)・ティアも非対称も入力に無い）。
 # そのため「開始直後の自校が格上に一方的にやられる」は**帯が全部緑のまま**起きた（#536 の実測）。
@@ -234,6 +231,9 @@ matchup_grid:
   walk_rate_p90_b75:      { min: 0.03, max: 0.13 }   # S投手 vs B打者。修正前 0.01
   walk_rate_p50_b45:      { min: 0.06, max: 0.10 }   # 互角近傍は不変（0.08）
 
+# --- design-14 第1段（P1）: 采配Brain（StandardTacticsBrain, GameSimulation --tactics）ありでのみ発生する系 ---
+# 敬遠・重盗・牽制は守備側/攻撃側の采配判断が引き金のため、Brain付きシミュレーションでのみ検証する
+# （GameRegressionTests は無指示＝Brainなしのため、これらは通常の games_10k では常に0）。
 games_10k_tactics:
   # 上限を 6.2→6.7 に一般帯（games_10k）と整合（issue #63, 2026-07-24）: #123 で守備力連動→失策失点増を
   # 許容して一般帯を 6.0→6.7 に拡張した際、この tactics 帯の更新が漏れていた（旧コメント「実測≈3.9-4.0」は
@@ -408,13 +408,13 @@ ability_sensitivity:
     # 0.3→0.2（2026-12-07 オーナー判断・issue #2122）。走者一塁で一塁手がベースに付き一二塁間が空くので、ゴロを打つ弾道20の打者が得をする
     # （弾道20の得点 4.00→4.24・seed 42）。20→80 の差は seed 42 で +0.47→+0.28、seed 7 で +0.59→+0.44。実際の野球どおりとして受け入れ、向きだけ見張る
     # →−0.3（2026-12-07 オーナー判断・issue #2142）。弾道は「本塁打が増えて安打が減る」打撃の形の能力とし、得点は期待しない
-    # （はっきり逆向きでないことだけ見る＝mental と同じ扱い。−0.3 は 1000試合の差の揺れ ±0.14 の約2倍）。主な期待は metrics の本塁打側。
+    # （はっきり逆向きでないことだけ見る＝mental と同じ扱い。−0.3 は 1000試合の差の揺れ ±0.14 の約2倍）。#2229（2026-12-09）で 3σ の余裕に合わせて −0.40 へ。主な期待は metrics の本塁打側。
     # 満初速 143.5＋0.5×パワー（物理60超に上乗せ）で平均的な打者の満初速が 172.5→170.5km/h になり、1000試合×seed42 で +0.07
     # （本塁打率 0.20→1.44%・安打 10.10→9.11）。
     launch:           { offense: { expect: up, min_runs: -0.40 }, metrics: { B15: { expect: up, min: 9.5 }, B7: { expect: up, min: 0.17 }, B6: { expect: down, min: 0.18 } } }
     discipline:       { games: 500, offense: { expect: up, min_runs: 0.5 }, metrics: { C3: { expect: down, min: 0.07 }, A16: { expect: up, min: 0.028 }, C2: { expect: up, min: 0.015 } } }
     speed:            { offense: { expect: up, min_runs: 0.5 }, defense: { expect: down, min_runs: 0.95 }, metrics: { A19: { expect: up, min: 0.016 }, D10: { expect: down, min: 0.014 } } }
-    steal_fast:       { offense: { expect: up, min_runs: -0.27 }, metrics: { A25: { expect: up, min: 0.065 } } }   # 走力80の走者で盗塁20→80。#838 で一度逆向きになったが #1275 の再校正（steal_min_success 0.52）で直った。#1631 で打者能力の丸めを撤去した間接波及で +0.27 に薄まり、0.30→0.25 へ（2026-11-27 オーナー判断）。#1802 で外野の空中捕球に加速を入れた間接波及で CI +0.20（手元 seed42 +0.24）に薄まり、0.25→0.15 へ（2026-11-29 オーナー判断・向きは正しいまま）。#2074 で低いライナーの逆回転を弱めて単打（盗塁の機会）が減った間接波及で CI +0.119 に薄まり、0.15→0.10 へ（2026-12-06 オーナー判断・向きは正しいまま）
+    steal_fast:       { offense: { expect: up, min_runs: -0.27 }, metrics: { A25: { expect: up, min: 0.065 } } }   # 走力80の走者で盗塁20→80。#838 で一度逆向きになったが #1275 の再校正（steal_min_success 0.52）で直った。#1631 で打者能力の丸めを撤去した間接波及で +0.27 に薄まり、0.30→0.25 へ（2026-11-27 オーナー判断）。#1802 で外野の空中捕球に加速を入れた間接波及で CI +0.20（手元 seed42 +0.24）に薄まり、0.25→0.15 へ（2026-11-29 オーナー判断・向きは正しいまま）。#2074 で低いライナーの逆回転を弱めて単打（盗塁の機会）が減った間接波及で CI +0.119 に薄まり、0.15→0.10 へ（2026-12-06 オーナー判断・向きは正しいまま）。#2229（2026-12-09）で 3σ の余裕に合わせて −0.27 へ
     arm:              { games: 500, defense: { expect: down, min_runs: 0.2 }, metrics: { D17: { expect: up, min: 0.03 } } }
     throw_accuracy:   { games: 3000, defense: { expect: down, min_runs: 0.09 } }
     fielding:         { games: 500, defense: { expect: down, min_runs: 2.0 }, metrics: { D10: { expect: down, min: 0.034 }, D14: { expect: down, min: 0.22 } } }
@@ -426,7 +426,7 @@ ability_sensitivity:
     fielding_transfer:   { defense: { expect: down, min_runs: 0.0 }, metrics: { H6: { expect: down, min: 0.02 }, H5: { expect: up, min: 0.06 }, H1: { expect: up, min: 0.06 } } }
     # 守備の指標 H1〜H7（#2071 後半・設計書24 §3.3）。500試合×seed42・±20Lv の実測の約半分: 一歩目 H3 +0.129／打球判断 H2 +0.397・H4 +0.504／
     # 握り替え H6 −0.040・H5 +0.118・H1 +0.133。
-    mental:           { offense: { expect: up, min_runs: -0.26 }, defense: { expect: down, min_runs: -0.11 }, metrics: { D15: { expect: down, min: 0.04 } } }   # 打者側は弱い＝はっきり逆向きでないことだけ見る（2026-11-09 #835: 3シード −0.04/+0.10/+0.11・1回の揺れ±0.1 で 0.00 は揺れで割れる）。投手側 0.1→0.05（2026-11-20 #1092: seed 42/7/2024 で 0.09/0.16/0.27＝向きは常に正しく、42だけ揺れの下振れで割れた）
+    mental:           { offense: { expect: up, min_runs: -0.26 }, defense: { expect: down, min_runs: -0.11 }, metrics: { D15: { expect: down, min: 0.04 } } }   # 打者側は弱い＝はっきり逆向きでないことだけ見る（2026-11-09 #835: 3シード −0.04/+0.10/+0.11・1回の揺れ±0.1 で 0.00 は揺れで割れる）。投手側 0.1→0.05（2026-11-20 #1092: seed 42/7/2024 で 0.09/0.16/0.27＝向きは常に正しく、42だけ揺れの下振れで割れた）。#2229（2026-12-09）で 3σ の余裕に合わせて −0.11 へ
     condition:        { games: 500, offense: { expect: up, min_runs: 1.0 }, defense: { expect: down, min_runs: 1.0 }, metrics: { E1: { expect: up, min: 1.0 }, B13: { expect: up, min: 2.5 } } }
     catcher_arm:      { defense: { expect: down, min_runs: 0.3 } }   # 弱肩の捕手が相手得点を減らす(#838)
     # issue #2250: 回転数は代表の球速に比例する＝E2 Spin Rate も球速で上がる（実測 1000試合 1246→1717rpm・+471。全球種の平均）。min は約半分。
@@ -453,11 +453,11 @@ ability_sensitivity:
     # 「はっきり逆向きでないこと」だけ見る（mental の打者側と同じ流儀）。2026-11-14 seed42/1000試合の実測を併記。
     receptiveness:    { offense: { expect: up, min_runs: -0.45 } }     # 伝令の落ち着きだけに効く（実測 −0.01）
     diligence:        { offense: { expect: up, min_runs: -0.15 } }     # 効きは自主成長だけ。ただし 50 から動かすと性格タイプが「普通」でなくなり結束の顔ぶれに数えられる（Cohesion・Q57）＝20 と 80 は同じ結果（実測 0.00）
-    selflessness:     { offense: { expect: down, min_runs: -0.28 }, metrics: { B4: { expect: down, min: -0.003 } } }
+    selflessness:     { offense: { expect: down, min_runs: -0.28 }, metrics: { B4: { expect: down, min: -0.003 } } }   # 献身ほどチャンスの長打が下がり、犠打の上乗せより大きい（実測 −0.13）
     # バッテリーの相性（#933・Q52 決着で強化）: K=±1 にそろえた測定（3000試合）で相手得点 +0.13／−0.14。ただしこの掃引の振れ幅
     # （捕手の統率×投手の素直さ 20→80）は K −0.21→+0.21 しかなく、効きは約 −0.06 点＝1000試合の揺れ（±0.1）と同程度。
     # はっきり逆向きでないことだけ見る。向きと大きさは BatteryChemistryTests（K に単調）と OPEN-QUESTIONS Q52 の実測で固定。
-    battery_affinity: { defense: { expect: down, min_runs: -0.42 } }   # 献身ほどチャンスの長打が下がり、犠打の上乗せより大きい（実測 −0.13）
+    battery_affinity: { defense: { expect: down, min_runs: -0.42 } }
     # 捕手リード（設計書25 §4.4）: 能力を変えたチームの投手が投げたときの空振り（PC7）が増え、当てられる率（PC4）が下がる。
     catcher_lead:     { metrics: { PC7: { expect: up, min: 0.003 }, PC4: { expect: down, min: 0.0065 } } }
     # フレーミング（捕手・隠し能力・issue #2072・2026-12-10 オーナー決定・単位は生成のσ＝0.15 logit）: 縁 ±5cm の見逃しのストライクの対数オッズに足す。
