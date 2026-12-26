@@ -1309,6 +1309,16 @@ captures:
     shots: [catch, release-0.3, release+0.2, judgement, end]
     probes: [ErrorMark, FieldLabels]
 
+  # 走者二塁のお手玉（issue #3002 の1）。拾い直した遊撃手が三塁へ投げ、三塁手が三塁へ入って受ける
+  # （直す前は三塁手がベースから5m離れて立ち、球だけがベースへ飛んでいた）
+  - id: catch-error-third-3002
+    name: "走者二塁の内野ゴロのお手玉→三塁へ投げ、三塁手がベースに入って受ける（issue #3002）"
+    scenario: catch-error-third-lab
+    manager: home
+    force: FieldingError
+    shots: [catch, release-0.3, release+0.3, release+0.65, release+1.0, end]
+    probes: [ErrorMark, FieldLabels]
+
   # ── 采配の手札を1列で左右に（左＝サイン／右＝構え）・新しい4つ（issue #1473）──
   # どれも 01-window で攻撃・守備の左右に分けた手札が見える。02-pressed が押した直後、03-after がその球の後。
   # 場面は1回表・無死一塁（steal-sign-lab）。manager: away＝自校が攻撃、home＝自校が守備。

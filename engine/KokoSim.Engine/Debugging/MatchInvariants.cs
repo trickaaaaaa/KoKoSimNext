@@ -188,7 +188,11 @@ public static class MatchInvariants
             {
                 // 退場になるのは控えとの交代だけ。投野交代・コンバートで投手が守備へ回る継投は、元の投手が試合に残る。
                 // 投手兼DH（大谷ルール）の先発投手が控えと交代で降りても、DH としては打順に残る（退場は両方の役を退いたとき）。
+                // DH の選手を登板させる形（DhToMound）も、旧投手が空いた守備位置へ回る（Backfill が本人）なら試合に残る（#3002-4）。
+                var oldPitcherStays = pc.Change.Kind == PitchingChangeKind.DhToMound
+                                      && pc.Change.BackfillName == pc.Change.OutPitcherName;
                 var retires = pc.Change.Kind is PitchingChangeKind.ReserveRelief or PitchingChangeKind.DhToMound
+                              && !oldPitcherStays
                               && !twoWayNames[teamIsAway ? 0 : 1].Contains(pc.Change.OutPitcherName);
                 var seq = pc.SubstitutionsBefore * 2;
                 moves.Add((seq, order++, pc.Inning, (pc.Change.InPitcherNumber, pc.Change.InPitcherName),

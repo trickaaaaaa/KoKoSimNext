@@ -93,6 +93,60 @@ public sealed class AnalyticsSavesTests
         Assert.Equal(41, back.NextSequence);
     }
 
+    /// <summary>異常な数値（NaN・無限大・int を超える値）は 0 で書く＝セーブが読めなくならない（#3002-6）。</summary>
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    [InlineData(1e30)]
+    [InlineData(-1e30)]
+    [InlineData(3.0e6)]   // × 1000 が int を超える
+    public void WeirdNumbers_AreWrittenAsZero(double v)
+    {
+        Assert.Equal(0, GameEventRounding.ToInt(v, GameEventRounding.Fine));
+        Assert.Equal(1234, GameEventRounding.ToInt(1.2344, GameEventRounding.Fine));   // 普通の値は変わらない
+        Assert.Equal(-1234, GameEventRounding.ToInt(-1.2344, GameEventRounding.Fine));
+    }
+
+    /// <summary>記録の値に NaN・無限大・int を超える値が混じっても、保存→ロードが通る（異常値は 0 で戻る・ほかの値はそのまま）（#3002-6）。</summary>
+    [Theory]
+    [InlineData(double.NegativeInfinity)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NaN)]
+    [InlineData(1e30)]
+    public void WeirdValueInARecord_SaveThenLoad_Works(double bad)
+    {
+        var good = Store(1).Games[0];
+        var pa = good.PlateAppearances.First(x => x.Pitches.Count > 0);
+        var pitches = pa.Pitches.ToList();
+        pitches[0] = pitches[0] with { VerticalBreakM = bad, LocationX = bad };
+        var bent = good with
+        {
+            PlateAppearances = good.PlateAppearances.Select(x => ReferenceEquals(x, pa) ? x with { Pitches = pitches } : x).ToList()
+        };
+        var store = new AnalyticsEventStore();
+        store.Add(bent);
+        var back = Reload(store).Analytics.Games[0];
+        var loaded = back.PlateAppearances[good.PlateAppearances.ToList().IndexOf(pa)].Pitches[0];
+        Assert.Equal(0, loaded.VerticalBreakM);
+        Assert.Equal(0, loaded.LocationX);
+        Assert.Equal(pitches[0].VelocityKmh, loaded.VelocityKmh);
+    }
+
+    /// <summary>書けてしまった int.MinValue のセーブも読める。int を超える桁は壊れたセーブとして FormatException 系で落ちる。</summary>
+    [Fact]
+    public void IntMinValue_InASavedRecord_CanBeLoaded()
+    {
+        var text = SaveCodec.Serialize(new SaveState { Analytics = Store(1) });
+        // fr の最初の「,3桁,」（打席の最初の球の縁の確率）を差し替える。
+        var re = new System.Text.RegularExpressions.Regex("(\"fr\":\"[^\"]*?,)(\\d{3})(,)");
+        var edited = re.Replace(text, "${1}-2147483648${3}", 1);
+        Assert.NotEqual(text, edited);
+        Assert.True(SaveCodec.TryDeserialize(edited, out _, out var err), err);
+        var tooBig = re.Replace(text, "${1}2147483648${3}", 1);
+        Assert.False(SaveCodec.TryDeserialize(tooBig, out _, out _));
+    }
+
     /// <summary>全部の項目を既定と違う値にした記録（試合で起きにくい組み合わせ・null も）。</summary>
     [Fact]
     public void RoundTrip_KeepsRareFields()

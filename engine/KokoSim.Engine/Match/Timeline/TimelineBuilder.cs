@@ -1775,7 +1775,10 @@ public static partial class TimelineBuilder
                     FromRole = fromRole, ToRole = outToRole, ToBase = outAtOtherBaseName,
                 },
             };
-            return timeline with { Ball = outBall, Duration = Math.Max(timeline.Duration, outArrive + 0.6) };
+            // 三塁で刺す送球も、受ける野手が三塁へ入る（#3002-1）。
+            var outMoves = outKind == BallSegmentKind.Throw && outAtOtherBaseName == "third"
+                ? WithThirdCoverLeg(timeline, outToRole, outTo, outArrive) : timeline.Moves;
+            return timeline with { Ball = outBall, Moves = outMoves, Duration = Math.Max(timeline.Duration, outArrive + 0.6) };
         }
 
         // 拾った時点でまだ走っている走者がいる（issue #809）: まず先頭走者が向かう塁へ投げて刺しにいく
@@ -1791,6 +1794,7 @@ public static partial class TimelineBuilder
             var leadTo = BasePoint(field, lead.BaseName);
             var leadRole = CoverRoleAt(timeline, leadTo, DefaultBaseGuard(lead.BaseName));
             var ballLead = new List<BallSegment>(timeline.Ball);
+            IReadOnlyList<FielderMove>? coverMoves = null;
             var holder = fromRole;
             var holderAt = from;
             var heldFrom = leadT0;
@@ -1809,6 +1813,9 @@ public static partial class TimelineBuilder
                 holder = leadRole;
                 holderAt = leadTo;
                 heldFrom = arrive;
+                // 三塁へ投げるなら、受ける野手が三塁へ入る（陣形が三塁カバーを積んでいない失策のプレーで、
+                // 三塁手が定位置に立ったまま球だけが三塁へ飛ぶ絵を避ける・#3002-1）。既にカバーがあれば急ぎ度だけ引き直す。
+                if (lead.BaseName == "third") coverMoves = WithThirdCoverLeg(timeline, leadRole, leadTo, arrive);
             }
             var end = heldFrom;
             // プレーが止まってから投手へ返す（受け手が持ち直す間を置く）。投手がマウンドに居ないなら返さない
@@ -1825,7 +1832,10 @@ public static partial class TimelineBuilder
                 end = backT1;
             }
             if (ballLead.Count == timeline.Ball.Count) return timeline;
-            return timeline with { Ball = ballLead, Duration = Math.Max(timeline.Duration, end + 0.6) };
+            return timeline with
+            {
+                Ball = ballLead, Moves = coverMoves ?? timeline.Moves, Duration = Math.Max(timeline.Duration, end + 0.6),
+            };
         }
 
         // 投手のお手玉＝拾った本人が投手。自分から自分へは投げないし、他所へ投げる理由も無い＝そのまま持っている。

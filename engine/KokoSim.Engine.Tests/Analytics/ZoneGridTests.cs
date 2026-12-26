@@ -52,6 +52,18 @@ public sealed class ZoneGridTests
         => Assert.Equal(cell, ZoneGrid.Cell5(Zone, x, y));
 
     [Theory]
+    [InlineData(0.216, 0.775, 13)]       // 右端の線上＝内側の右の列（#3002-2）
+    [InlineData(-0.216, 0.775, 11)]      // 左端の線上
+    [InlineData(0.0, 0.50, 17)]          // 下端の線上＝内側の下の段
+    [InlineData(0.0, 1.05, 7)]           // 上端の線上
+    [InlineData(0.216, 0.50, 18)]        // 右下の隅ちょうど
+    [InlineData(-0.216, 1.05, 6)]        // 左上の隅ちょうど
+    [InlineData(0.217, 0.775, 14)]       // 1mm 外側は外側1周のまま
+    [InlineData(0.0, 0.499, 22)]
+    public void Cell5_PutsBallsOnTheZoneEdgeInTheInnerThreeByThree(double x, double y, int cell)
+        => Assert.Equal(cell, ZoneGrid.Cell5(Zone, x, y));
+
+    [Theory]
     [InlineData(0.0, 3.00, 2)]           // 大きく高く外れた球＝外側1周の上の段の真ん中
     [InlineData(-2.0, 0.775, 10)]        // 大きく三塁側に外れた球＝外側1周の左の列の真ん中
     [InlineData(2.0, -1.0, 24)]          // 大きく右下に外れた球＝右下の角

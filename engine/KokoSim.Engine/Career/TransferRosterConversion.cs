@@ -49,7 +49,7 @@ public static class TransferRosterConversion
     }
 
     /// <summary>
-    /// 育成選手1人を AI校の選手へ。スナップショットは試合投影と同じ値（怪我・スランプの一時補正は外す）。
+    /// 育成選手1人を AI校の選手へ。スナップショットは試合投影と同じ値（怪我・スランプ・イップスの一時補正は外す）。
     /// 守備力だけは<b>適性を掛ける前の地力</b>を置く。AI校は適性を割当の重みにだけ使い、試合の守備力には掛けない
     /// （自校だけ掛ける非対称は仕様＝設計書05 §2.3・issue #1268。<see cref="AiTeamBuilder"/>）。
     /// 逸材フラグは AI校の怪物種別に対応する概念が無いので写さない（怪物は一芸型/総合型の生成時パッケージ）。
@@ -61,6 +61,8 @@ public static class TransferRosterConversion
         healthy.InjuryType = InjuryType.None;
         healthy.InjuryWeeksRemaining = 0;
         healthy.SlumpWeeks = 0;
+        // イップスも一時的な不調＝下がった能力を戻して渡す（AI校には克服の機会が無い・#3002-3）。
+        if (healthy.HasYips) GrowthEventModel.OvercomeYips(healthy, new GrowthEventCoefficients());
 
         var aptitudes = new int[Enum.GetValues(typeof(FieldPosition)).Length];
         foreach (var pos in AptitudeRoller.AllPositions) aptitudes[(int)pos] = dp.Aptitude(pos);

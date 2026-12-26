@@ -11,8 +11,8 @@ namespace KokoSim.Engine.Analytics.Metrics;
 /// ゾーンのマス割り（設計書24・issue #1968）。向きは捕手から見た向き＝エンジンの X と同じ（左＝三塁側＝−X）。
 /// マスの番号は上の段の左から右へ、行ごとに数える（0 が左上）。
 /// <list type="bullet">
-/// <item>3×3: ストライクゾーンを縦横3等分した9マス。枠の外の球は X・Y をゾーンの範囲に丸めて、いちばん近いマスに数える</item>
-/// <item>5×5: 3×3 の外側に同じ大きさのマスを1周足した25マス。外へ大きく外れた球は外枠に丸めて、外側1周のいちばん近いマスに数える</item>
+/// <item>3×3: ストライクゾーンを縦横3等分した9マス。縁の線上の球（右端・下端も）は内側のマス。枠の外の球は X・Y をゾーンの範囲に丸めて、いちばん近いマスに数える</item>
+/// <item>5×5: 3×3 の外側に同じ大きさのマスを1周足した25マス。縁の線上の球は四辺とも内側の3×3。外へ大きく外れた球は外枠に丸めて、外側1周のいちばん近いマスに数える</item>
 /// </list>
 /// </summary>
 public static class ZoneGrid
@@ -34,12 +34,18 @@ public static class ZoneGrid
         var h = (zone.TopM - zone.BottomM) / InnerSize;
         var left = -zone.HalfWidthM - ring * w;
         var top = zone.TopM + ring * h;
-        var col = Clamp((int)Math.Floor((x - left) / w), size);
-        var row = Clamp((int)Math.Floor((top - y) / h), size);
+        // ゾーンの範囲の中（縁の線上を含む＝StrikeZone.Contains と同じ）は、軸ごとに内側の3マスへ入れる。
+        // 5×5 では右端・下端の線上が外側のマスへ落ちるのを防ぐ（左端・上端は floor で内側に入る）。
+        var col = x >= -zone.HalfWidthM && x <= zone.HalfWidthM
+            ? ring + Clamp((int)Math.Floor((x + zone.HalfWidthM) / w), InnerSize)
+            : Clamp((int)Math.Floor((x - left) / w), size);
+        var row = y >= zone.BottomM && y <= zone.TopM
+            ? ring + Clamp((int)Math.Floor((zone.TopM - y) / h), InnerSize)
+            : Clamp((int)Math.Floor((top - y) / h), size);
         return row * size + col;
     }
 
-    // 境目ちょうどの球（右端・下端の線上）は内側のマスに入れる＝Clamp で size−1 に落とす。
+    // 範囲の外へ出た球は端のマスに丸める。
     private static int Clamp(int i, int size) => i < 0 ? 0 : i >= size ? size - 1 : i;
 }
 

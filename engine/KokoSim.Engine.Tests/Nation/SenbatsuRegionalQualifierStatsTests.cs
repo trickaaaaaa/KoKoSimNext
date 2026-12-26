@@ -114,6 +114,43 @@ public sealed class SenbatsuRegionalQualifierStatsTests
         Assert.Equal(careerBefore, stats.CareerForSchool(champion)!.Players.Values.Sum(p => p.Batting.AtBats));
     }
 
+    /// <summary>去年の秋の道のり帳簿が残っていても、年度を据え直せば写さず打ち直しの対象になる（#3002-8）。</summary>
+    [Fact]
+    public void StaleAutumnBookFromLastYear_IsReplayedNotCopied_AfterBeginAutumnQualifier()
+    {
+        var nation = MakeMiniNation();
+        var rosters = new NationRosters(new AiRosterDeps());
+        var results = RunAutumn(nation, rosters);
+        var pref = results.Single(r => r.PrefectureId == SinglePrefId);
+        var champion = pref.ChampionId;
+        var byId = nation.Schools.ToDictionary(s => s.Id);
+        var stats = new NationTournamentStats();
+        stats.BeginAutumnQualifier(1);
+        var autumn = QualifierStatsSim.PendingAutumnJobs(new[] { champion }, results, id => byId[id], stats, MyPrefectureId);
+        var resolver = new BackgroundMatchResolver(rosters, new GameContext(), 1, stats: null);
+        var rng = new Xoshiro256Random(11);
+        foreach (var j in autumn)
+            QualifierStatsSim.ReplayPath(j.SchoolId, j.Path, id => byId[id], resolver, stats.FoldAutumnQualifier,
+                Schedule, QualifierStatsSim.RoundsFor(j.Entrants), 1, rng);
+
+        // 翌年のセンバツの仕込み: 年度を据え直す前は去年の帳簿を写してしまう（これが症状）。
+        var stale = QualifierStatsSim.PlanRegionalQualifier(
+            new[] { champion }, new[] { SinglePrefRegion(pref) }, new int[0], null, false, results, id => byId[id], stats);
+        Assert.Equal(new[] { champion }, stale.CopyFromAutumn);
+
+        stats.BeginAutumnQualifier(2);
+        var plan = QualifierStatsSim.PlanRegionalQualifier(
+            new[] { champion }, new[] { SinglePrefRegion(pref) }, new int[0], null, false, results, id => byId[id], stats);
+        Assert.Empty(plan.CopyFromAutumn);
+        Assert.Equal(new[] { champion }, plan.Replays.Select(j => j.SchoolId));
+
+        // 同じ年度で呼び直しても、積み済みは消えない。
+        Replay(plan, nation, rosters, stats);
+        Assert.True(HasStats(stats, champion));
+        stats.BeginAutumnQualifier(2);
+        Assert.True(HasStats(stats, champion));
+    }
+
     /// <summary>自校が出ず同期で解いた自地区の大会は、全カードを渡せば他校ぶんの成績が入る。自校が対話で戦った年（null）は打ち直さない。</summary>
     [Fact]
     public void OwnRegion_SyncSolved_ReplaysFromMatches_ButInteractiveYearDoesNot()

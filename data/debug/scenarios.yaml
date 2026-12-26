@@ -736,6 +736,17 @@ scenarios:
     force: FieldingError
     seed: 20263315 # issue #2056: ゴロ・フライを打たせるの生成で選び直し／issue #2047: 緩急（前の球との球速差）の効きで選び直し 20263312→20263313／issue #2371: 球速の落ち幅（案A2）で選び直し 20263313→20263315
 
+  - id: catch-error-third-lab
+    name: 守備検証・走者二塁でショートゴロのお手玉→拾い直して三塁へ（1回表無死二塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [2]
+    force: FieldingError
+    seed: 20263342
+
   # 二塁ゴロの一塁送球が逸れ、一塁手が拾い直して一塁へ戻ってアウト（issue #1735）。走者二塁（封殺・併殺の無い進塁だけ）の比較用。
   # 強制発動 RecoveredWildThrowGrounder が打球・悪送球・小さい逸れ幅を作る（シードは問わない）。走者なしは of-grounder-norunner-lab を使う
   - id: wild-recover-runner-lab

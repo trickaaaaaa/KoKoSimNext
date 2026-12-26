@@ -62,6 +62,8 @@ namespace KokoSim.Unity.Shell
             var fieldIds = field.Select(s => s.Id).ToList();
             var managerIsCentury = field.Any(s => s.Id == ManagerSchoolId) && generalOnly.All(s => s.Id != ManagerSchoolId);
             GameSession.Current.SetPendingSenbatsuField(fieldIds, jinguChampionRegion, managerIsCentury);
+            // 自校が地区大会に出ないまま21世紀枠で選ばれた年は、展望の自校の「地区大会」成績に今年の秋の成績を写す（#3002-9）。
+            if (managerIsCentury) GameSession.Current.Stats.FillRegionalQualifierFromAutumnIfEmpty();
             // 21世紀枠で選ばれた校＝一般選考（＋神宮枠）に居ない出場校。大会展望の印に使う（issue #1937）。
             var generalIds = new HashSet<int>(generalOnly.Select(s => s.Id));
             GameSession.Current.SetSenbatsuCenturyIds(fieldIds.Where(id => !generalIds.Contains(id)));

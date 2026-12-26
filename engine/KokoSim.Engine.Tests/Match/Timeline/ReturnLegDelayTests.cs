@@ -102,8 +102,6 @@ public sealed class ReturnLegDelayTests
             foreach (var b in tl.Ball)
             {
                 if (b.Kind != BallSegmentKind.Throw || b.ToRole is not { } role || b.ToBase is null) continue;
-                // 三塁手は戻りレッグと無関係な既存のずれ（後処理を外しても同じ41件・処理で動いている最中）なので対象外
-                if (role == FieldPosition.ThirdBase) continue;
                 var home = tl.FielderStarts is { } st && st.TryGetValue(role, out var h) ? h : b.To;
                 var p = PositionAt(tl, role, b.T1);
                 var d = System.Math.Sqrt((p.X - b.To.X) * (p.X - b.To.X) + (p.Z - b.To.Z) * (p.Z - b.To.Z));
@@ -112,7 +110,8 @@ public sealed class ReturnLegDelayTests
                     bad.Add($"{role}->{b.ToBase} t={b.T1:F2} d={d:F1}");
             }
         }
-        Assert.True(checkedThrows > 0);
+        // 確かめた送球の数に下限を付ける（実測612・半分ほど）。三塁手も対象（#3002-1: 三塁へ入るカバーが無かった失策のプレー）。
+        Assert.True(checkedThrows >= 300, $"確かめた送球が少なすぎる: {checkedThrows}");
         Assert.True(bad.Count == 0, string.Join("\n", bad.Take(10)) + $"\n(計{bad.Count}/{checkedThrows})");
     }
 }

@@ -184,7 +184,7 @@ internal sealed class BlobReader
         for (var i = 0; i < n; i++)
         {
             var len = Count();
-            if (len < 0 || _p + len > _b.Length) throw new FormatException("文字の表が壊れている");
+            if (len < 0 || len > _b.Length - _p) throw new FormatException("文字の表が壊れている");
             _table[i] = Encoding.UTF8.GetString(_b, _p, len);
             _p += len;
         }
