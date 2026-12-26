@@ -58,7 +58,7 @@
 
     /* ── カラー：ランクS〜G・調子5段階は C# が正（変数は持たない・issue #3030） ──────────────
        ランク＝Assets/KokoSim/Shell/RankPalette.cs（チップは画像 Assets/UI/Images/ranks/）。
-       調子＝ConditionFace.cs / ConditionLabels.ColorHex。USS から読む色は CustomStyleProperty（--face-*）で上書きする。 */
+       調子＝ConditionFace.cs。USS から読む色は CustomStyleProperty（--face-*）で上書きする。 */
 
     /* ── カラー：学年1〜3年（全画面共通の単一ソース・オーナー決定 2026-11-30 案A・issue #1828） ──────────────
        1年=青緑 / 2年=藍 / 3年=えんじ。ランク（橙・桃・赤・黄・緑・青・灰）と調子（赤→橙→黄→水色→青）の
