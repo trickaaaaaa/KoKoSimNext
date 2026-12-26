@@ -4486,3 +4486,15 @@ screens:
       - show: TitleScreen
       - wait: 5
       - shot: 00-title
+
+  - id: opponent-order-2988
+    name: "試合前画面（オーダー交換）の相手校の打順が engine の単一入口（EnemyAiFactory.PrepareTeam）で組まれて出る（issue #2988）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_weeks: 20
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - show: MatchPreview
+      - wait: 10
+      - read: =ScreenRouter.Instance.CurrentScreen
+      - shot: {name: 01-match-preview, h: 1600}
