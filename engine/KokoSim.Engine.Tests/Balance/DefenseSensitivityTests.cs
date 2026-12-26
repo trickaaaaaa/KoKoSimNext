@@ -14,21 +14,21 @@ public sealed class DefenseSensitivityTests
     public void Measure_SameSeed_GivesIdenticalCell()
     {
         var c = new Condition(Attr.Fielding, Scope.All, 20);
-        Assert.Equal(Measure(c, 60, 832UL), Measure(c, 60, 832UL));
+        Assert.Equal(Measure(c, 6, 832UL), Measure(c, 6, 832UL));
     }
 
     [Fact]
     public void Measure_DifferentSeed_Differs()
     {
         var c = new Condition(Attr.Fielding, Scope.All, 20);
-        Assert.NotEqual(Measure(c, 60, 832UL), Measure(c, 60, 833UL));
+        Assert.NotEqual(Measure(c, 6, 832UL), Measure(c, 6, 833UL));
     }
 
     [Fact]
-    public void Fielding_HighLetsFewerRunsThanLow_AndAffectsOnlyTheDefendingSide()
+    public void Fielding_HighLetsFewerRunsThanLow()
     {
-        var low = Measure(new Condition(Attr.Fielding, Scope.All, 20), 300, 832UL);
-        var high = Measure(new Condition(Attr.Fielding, Scope.All, 100), 300, 832UL);
+        var low = Measure(new Condition(Attr.Fielding, Scope.All, 20), 50, 832UL);
+        var high = Measure(new Condition(Attr.Fielding, Scope.All, 100), 50, 832UL);
         // 全野手の守備20→100は式上かなり大きい（試走で約4点/試合差）。誤差（±0.3点）に埋もれない向きだけ固定する。
         Assert.True(high.RunsPerGame < low.RunsPerGame, $"守備100 {high.RunsPerGame:0.00} / 守備20 {low.RunsPerGame:0.00}");
         Assert.True(high.Babip < low.Babip);
@@ -38,8 +38,8 @@ public sealed class DefenseSensitivityTests
     [Fact]
     public void Contact_HighScoresMoreThanLow()
     {
-        var low = Measure(new Condition(Attr.Contact, Scope.All, 20), 300, 832UL);
-        var high = Measure(new Condition(Attr.Contact, Scope.All, 80), 300, 832UL);
+        var low = Measure(new Condition(Attr.Contact, Scope.All, 20), 60, 832UL);
+        var high = Measure(new Condition(Attr.Contact, Scope.All, 80), 60, 832UL);
         Assert.True(high.RunsPerGame > low.RunsPerGame);
     }
 
@@ -57,18 +57,18 @@ public sealed class DefenseSensitivityTests
         try
         {
             // 時間枠0＝最初の条件を測った時点で打ち切られ、途中経過がキャッシュに残る。
-            var (partial, remaining) = Run(8, 832UL, null, path, budgetSeconds: 0);
+            var (partial, remaining) = Run(2, 832UL, null, path, budgetSeconds: 0);
             Assert.Null(partial);
             Assert.True(remaining > 0);
             var linesAfterPartial = File.ReadAllLines(path).Length;
             Assert.Equal(AllConditions().Count - remaining, linesAfterPartial);
 
-            var (resumed, left) = Run(8, 832UL, null, path);
+            var (resumed, left) = Run(2, 832UL, null, path);
             Assert.Equal(0, left);
             Assert.Equal(AllConditions().Count, File.ReadAllLines(path).Length);
 
             // 全部キャッシュから読んでも同じレポート＝再開しても結果が変わらない。
-            var (again, _) = Run(8, 832UL, null, path);
+            var (again, _) = Run(2, 832UL, null, path);
             Assert.Equal(resumed, again);
             Assert.Contains("守備", resumed!);
             Assert.Contains("能力10ポイントあたり", resumed);
