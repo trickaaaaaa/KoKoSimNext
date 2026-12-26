@@ -51,7 +51,7 @@ public static class AbilityHistory
     {
         var last = p.History[^1];
         foreach (var k in AbilityKinds.All)
-            if (last.Level(k) != p.Level(k)) return false;
+            if (last.Level(k) != p.ShownLevel(k)) return false;
         return true;
     }
 
@@ -66,7 +66,7 @@ public static class AbilityHistory
     public static void Record(DevelopingPlayer p, int week)
     {
         var levels = new int[AbilityKinds.All.Length];
-        foreach (var k in AbilityKinds.All) levels[(int)k] = p.Level(k);
+        foreach (var k in AbilityKinds.All) levels[(int)k] = p.ShownLevel(k);
         var sample = new AbilitySample(p.Grade, week, levels);
 
         var h = p.History;
@@ -85,7 +85,7 @@ public static class AbilityHistory
         if (list.Count > 0 && list[^1].Grade == p.Grade && list[^1].Week == week)
             list.RemoveAt(list.Count - 1);
         var levels = new int[AbilityKinds.All.Length];
-        foreach (var k in AbilityKinds.All) levels[(int)k] = p.Level(k);
+        foreach (var k in AbilityKinds.All) levels[(int)k] = p.ShownLevel(k);
         list.Add(new AbilitySample(p.Grade, week, levels));
         return list;
     }

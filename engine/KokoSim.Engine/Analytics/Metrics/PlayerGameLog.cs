@@ -41,6 +41,26 @@ public sealed record PlayerGameLogRow
 /// <summary>選手の試合ごとの行を作る（範囲だけを見る。切り口は掛けない）。</summary>
 public static class PlayerGameLog
 {
+    /// <summary>
+    /// その試合に <paramref name="isMember"/> の選手が出たか（打席か投球が1つでもあれば出場とみなす。<see cref="Build"/> と同じ判定）。
+    /// 在籍しているだけの試合は含めない（選手分析の大会別の選択肢に使う・#3016）。
+    /// </summary>
+    public static bool Participated(GameEventLog g, int school, System.Func<int, bool> isMember)
+    {
+        var away = (g.Header.SchoolId == school) == g.Header.ManagerIsAway;
+        foreach (var p in g.PlateAppearances)
+        {
+            if (p.IsTop == away)
+            {
+                if (p.IsResolved && p.BatterId is { } b && isMember(b)) return true;
+                continue;
+            }
+            if (p.IsResolved && p.PitcherId is { } pid && isMember(pid)) return true;
+            foreach (var x in p.Pitches) if (x.PitcherId is { } xid && isMember(xid)) return true;
+        }
+        return false;
+    }
+
     /// <summary>出場した試合を新しい順に。<paramref name="limit"/> を超える古い試合は落とす。</summary>
     public static IReadOnlyList<PlayerGameLogRow> Build(AnalyticsEventStore store, AnalyticsQuery q, int limit = int.MaxValue)
     {

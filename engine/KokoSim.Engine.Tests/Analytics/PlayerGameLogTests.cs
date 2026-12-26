@@ -84,4 +84,25 @@ public sealed class PlayerGameLogTests
         var left = calc.Evaluate("D10", q with { Splits = new[] { Engine.Analytics.Splits.AnalyticsSplits.VsLeftBatter } });
         Assert.Equal(MetricState.None, left.State);
     }
+
+    // #3016: 大会の選択肢は「打席か投球があった試合」だけで作る（在籍しているだけでは出場に数えない）。
+    [Fact]
+    public void Participated_IsTrueOnlyWhenTheMemberBattedOrPitched()
+    {
+        var school = Batter.SchoolId;
+        var played = Game(Header(), Pa(R.Single, P(PitchKind.InPlay, true)));
+        Assert.True(PlayerGameLog.Participated(played, school, id => id == 5));       // 打者として
+        Assert.False(PlayerGameLog.Participated(played, school, id => id == 6));      // 在籍だけ（OwnGrades にはいる）
+        Assert.False(PlayerGameLog.Participated(Game(Header()), school, id => id == 5)); // 打席が1つも無い試合
+    }
+
+    [Fact]
+    public void Participated_CountsPitchingForTheOwnTeamOnly()
+    {
+        var school = Batter.SchoolId;
+        var g = Game(Header(), Pa(R.Single, P(PitchKind.InPlay, true)));
+        // 自校は先攻＝打席は自校の打撃。投手50は相手校の選手なので自校の出場者としては数えない。
+        Assert.False(PlayerGameLog.Participated(g, school, id => id == 50));
+        Assert.True(PlayerGameLog.Participated(g, 77, id => id == 50));
+    }
 }

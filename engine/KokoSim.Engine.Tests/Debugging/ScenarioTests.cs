@@ -26,6 +26,15 @@ public sealed class ScenarioTests
         Assert.Contains(catalog.All, s => s.Id == "bases-loaded-9th");
     }
 
+    /// <summary>場面の表示名が重ならない（デバッグ試合のドロップダウンは文字列から選びを引くので、重なると先の場面が始まる・#3016）。</summary>
+    [Fact]
+    public void ScenarioNames_AreUnique()
+    {
+        var names = Catalog().All.Select(s => string.IsNullOrEmpty(s.Name) ? s.Id : s.Name).ToList();
+        Assert.True(names.Count >= 5);
+        Assert.Empty(names.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key));
+    }
+
     /// <summary>リリースビルドでは data/debug/ が存在しない。欠損は正常系（0件・例外なし）。</summary>
     [Fact]
     public void MissingScenarioFile_IsNormal_NotAnError()

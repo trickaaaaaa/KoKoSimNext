@@ -446,11 +446,11 @@ namespace KokoSim.Unity.Players
             cells.Add(new StatCell("失点", N(p.Runs)));
             cells.Add(new StatCell("被本塁打", N(p.HomeRunsAllowed)));
             cells.Add(new StatCell("奪三振", N(p.StrikeOuts)));
-            cells.Add(new StatCell("K/9", Dec2(p.KPer9)));
+            cells.Add(new StatCell("K/9", p.KPer9Text));
             cells.Add(new StatCell("与四球", N(p.Walks)));
             cells.Add(new StatCell("与死球", N(p.HitBatters)));
             cells.Add(new StatCell("球数", N(p.Pitches)));
-            cells.Add(new StatCell("WHIP", Dec2(p.Whip)));
+            cells.Add(new StatCell("WHIP", p.WhipText));
             cells.Add(Phys("平均球速", p.AverageVelocityKmh, "km/h"));
             // キャリアハイ
             cells.Add(Phys("最速", p.MaxVelocityKmh, "km/h"));
