@@ -37,5 +37,23 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(v.Budget, v.SelectedTotal, preset + " の配分欄の合計が練習時間に届かない");
             Assert.AreEqual(0, v.SelectedRemaining);
         }
+
+        /// <summary>issue #2972: 室内練習場など施設ありでも、練習時間を使い切る（残りが出ない）。</summary>
+        [TestCase(TrainingPreset.Balanced)]
+        [TestCase(TrainingPreset.BatterAuto)]
+        [TestCase(TrainingPreset.DefenseFocus)]
+        public void EveryPreset_FillsTheWholeBudget_WithIndoorFacility(TrainingPreset preset)
+        {
+            for (var lv = 1; lv <= 3; lv++)
+            {
+                ManagerService.Facilities.SetLevel("indoor", lv);
+                var state = new TrainingPlanState();
+                state.SelectPlayer(0);
+                state.SetPreset(0, preset);
+                var v = state.BuildView();
+                Assert.AreEqual(0, v.Budget % 10, "室内練習場Lv" + lv + " の練習時間が10分刻みでない");
+                Assert.AreEqual(v.Budget, v.SelectedTotal, "室内練習場Lv" + lv);
+            }
+        }
     }
 }
