@@ -33,6 +33,7 @@ public sealed class AbilityShardTests
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]
+    [InlineData(6)]
     public void Shards_PartitionTheUniverse_ExactlyOnce(int count)
     {
         var universe = SensitivityUniverse();

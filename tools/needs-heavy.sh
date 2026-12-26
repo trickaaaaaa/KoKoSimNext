@@ -55,6 +55,10 @@ while IFS= read -r f; do
     data/*|global.json)                     need "データ／SDK を変更（${f}）" ;;
     */determinism-baseline.txt)             need "試合結果の指紋が変わった（${f}）" ;;
     engine/KokoSim.Engine/Match/*)          ;;   # 指紋で守られている
+    # Heavy だけが使う補助（試合数・シード・割り振り）と csproj。属性の文字が無いので下の一般則では拾えない
+    # （issue #2704・#2729）。Balance/ を丸ごと要るにすると日常ループだけのテストの変更でも回るので広すぎる
+    engine/KokoSim.Engine.Tests/Balance/AbilitySweepHeavy.cs|engine/KokoSim.Engine.Tests/Balance/AbilityShard.cs|engine/KokoSim.Engine.Tests/*.csproj)
+                                            need "Heavy の共通部品／csproj を変更（${f}）" ;;
     engine/KokoSim.Engine.Tests/*)
       # Heavy のテスト自体を触ったら回す（消したファイルは中身を見られないので回す）。
       # 未コミットの変更はディスク上の中身を見る

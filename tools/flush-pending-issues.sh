@@ -73,7 +73,7 @@ for f in "$DIR"/*.md; do
   # ラベル引数を組む。無いラベルは事前に作る（色・説明は .claude/skills/issue/SKILL.md の表と同じ）。
   label_args=()
   IFS=',' read -ra labels <<<"$(field "$f" labels)"
-  for l in "${labels[@]}"; do
+  for l in ${labels[@]+"${labels[@]}"}; do
     l="$(echo "$l" | xargs)"   # 前後の空白を落とす
     [[ -z "$l" ]] && continue
     label_args+=(--label "$l")
@@ -88,7 +88,7 @@ for f in "$DIR"/*.md; do
   fi
 
   # 領域ラベルが未作成でも起票が落ちないよう、先に作る（既存なら何もしない）。
-  for l in "${labels[@]}"; do
+  for l in ${labels[@]+"${labels[@]}"}; do
     l="$(echo "$l" | xargs)"
     case "$l" in
       area:engine)  gh label create "$l" --repo "$REPO" --color 1D3227 --description "engine/ 純C#エンジン" 2>/dev/null || true ;;
@@ -103,7 +103,7 @@ for f in "$DIR"/*.md; do
 
   tmp="$(mktemp)"
   printf '%s\n' "$body" >"$tmp"
-  url="$(gh issue create --repo "$REPO" --title "$title" "${label_args[@]}" --body-file "$tmp")"
+  url="$(gh issue create --repo "$REPO" --title "$title" ${label_args[@]+"${label_args[@]}"} --body-file "$tmp")"
   rm -f "$tmp"
 
   # 二重起票を防ぐため、採番された URL をフロントマターへ書き戻す。

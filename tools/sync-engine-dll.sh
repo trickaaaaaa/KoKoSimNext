@@ -44,8 +44,10 @@ if [ -d "$ROOT/Assets/StreamingAssets/KokoSim" ]; then
 fi
 SA_DIR="$ROOT/Assets/Resources/KokoSimData"
 mkdir -p "$SA_DIR"
+KEEP_LIST="$(mktemp)"   # 複製したファイルの SA_DIR からの相対パス。最後に、これに無い複製先の YAML を消す（issue #2721）
 for y in japan-map.yaml school-names.yaml team-colors.yaml events.yaml skills.yaml preview-phrases.yaml scout-blurbs.yaml hidden-growth-words.yaml stadiums.yaml display-names.yaml spring-regional-tournaments.yaml; do
   place "$ROOT/data/$y" "$SA_DIR/$y"
+  echo "$y" >> "$KEEP_LIST"
 done
 
 # 県フォーマット（新規ゲーム設定の県内地区・issue #585）。Unity は地区数だけを
@@ -54,7 +56,21 @@ PF_DIR="$SA_DIR/pref-formats"
 mkdir -p "$PF_DIR"
 for y in "$ROOT"/data/pref-formats/*.yaml; do
   place "$y" "$PF_DIR/$(basename "$y")"
+  echo "pref-formats/$(basename "$y")" >> "$KEEP_LIST"
 done
+
+# data/ から消えた YAML の複製を残さない（ブランチを戻しても複製だけ残り、ゲームが読み続けるため）。
+# 消すのは SA_DIR の下の *.yaml だけ。.meta は Git で追跡されていなければ一緒に消す。
+LC_ALL=C sort -o "$KEEP_LIST" "$KEEP_LIST"
+(cd "$SA_DIR" && find . -name '*.yaml' -type f | sed 's#^\./##' | LC_ALL=C sort) | LC_ALL=C comm -23 - "$KEEP_LIST" | while IFS= read -r stale; do
+  [ -n "$stale" ] || continue
+  rm -f "$SA_DIR/$stale"
+  if ! git -C "$ROOT" ls-files --error-unmatch "Assets/Resources/KokoSimData/$stale.meta" >/dev/null 2>&1; then
+    rm -f "$SA_DIR/$stale.meta"
+  fi
+  echo "削除（data/ に無い）: Assets/Resources/KokoSimData/$stale"
+done
+rm -f "$KEEP_LIST"
 
 # 複製した YAML の一覧（KokoSimData からの相対パス・拡張子なし・1行1件）。DataFiles が起動時にメインスレッドで
 # これを読み、全部の中身を先に控える。Resources.Load はメインスレッドからしか呼べず、大会の後始末など

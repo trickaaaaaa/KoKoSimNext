@@ -16,6 +16,8 @@
 #   Assembly-CSharp        = Editor/ 配下**以外**のすべて
 #   Assembly-CSharp-Editor = Editor/ 配下のすべて
 # 加えて Assembly-CSharp を **UNITY_EDITOR 抜き＋エディタ専用 Reference 抜き**でもう一度通す（= Player ビルドと同じ条件・#2919）。
+# さらに Assembly-CSharp-Web＝上に加えて UNITY_STANDALONE 系を外し UNITY_WEBGL;KOKOSIM_DEMO を足して通す
+# （ブラウザ版・体験版だけの #if の中をコンパイルする・issue #2719）。
 # （雛形の実測と件数が完全一致することを確認済み: 115件 / 13件）
 #
 # 使い方:
@@ -58,7 +60,7 @@ fi
 # 残ると Unity が「知らない csproj」を拾い、次回の検査も古い中身を読む。
 cleanup_gates() {
   rm -f "$TARGET/Assembly-CSharp.unitygate.csproj" "$TARGET/Assembly-CSharp-Editor.unitygate.csproj" \
-        "$TARGET/Assembly-CSharp-Player.unitygate.csproj"
+        "$TARGET/Assembly-CSharp-Player.unitygate.csproj" "$TARGET/Assembly-CSharp-Web.unitygate.csproj"
 }
 trap cleanup_gates EXIT
 trap 'exit 130' INT TERM
@@ -69,7 +71,10 @@ rc=0
 # `#if UNITY_EDITOR` の中に紛れていても手元では一切気づけず、**Player ビルドで初めて落ちる**。
 # 実際に DuelStageRig の左右ミラー（左打者・左投手）一式が録画ハーネスの #if の中に
 # 入っており、最初の Player ビルドで CS0103 になった。
-for asm in Assembly-CSharp Assembly-CSharp-Editor Assembly-CSharp-Player; do
+# 4パス目 "Assembly-CSharp-Web" は、ブラウザ版・体験版だけの `#if UNITY_WEBGL && !UNITY_EDITOR`／`#if KOKOSIM_DEMO` の
+# 中（BackgroundWork・WebStorage・WebCanvas・DemoGate など）をコンパイルする。上の3通りはどれもそこを通らず、
+# 共通メソッドの引数を変えて呼び出しを直し忘れても緑のままブラウザ版のビルドで初めて落ちた。
+for asm in Assembly-CSharp Assembly-CSharp-Editor Assembly-CSharp-Player Assembly-CSharp-Web; do
   # Assembly-CSharp-Editor は Assembly-CSharp を参照する。前者が落ちていると
   # 「KokoSim.Unity.Match が無い」等の派生エラーで溢れて本当の原因が埋まるので、
   # 先が赤なら Editor 側は回さない（原因だけを報告する）。
@@ -80,7 +85,7 @@ for asm in Assembly-CSharp Assembly-CSharp-Editor Assembly-CSharp-Player; do
 
   # Player パスは Assembly-CSharp の雛形を借りる（定義だけ差し替える）
   src="$asm"
-  [ "$asm" = "Assembly-CSharp-Player" ] && src="Assembly-CSharp"
+  case "$asm" in Assembly-CSharp-Player|Assembly-CSharp-Web) src="Assembly-CSharp" ;; esac
   tpl="$TEMPLATE_DIR/$src.csproj"
   if [ ! -f "$tpl" ]; then
     echo "雛形 csproj がありません: ${tpl}（Unity で一度プロジェクトを開くと生成されます）" >&2
@@ -106,9 +111,16 @@ for asm in Assembly-CSharp Assembly-CSharp-Editor Assembly-CSharp-Player; do
   # Player パスだけ UNITY_EDITOR 系の定義を落とす（Player ビルドと同じ条件でコンパイルする）
   strip_editor=0
   [ "$asm" = "Assembly-CSharp-Player" ] && strip_editor=1
-  awk -v glob="$glob" -v tpldir="$TEMPLATE_DIR" -v strip="$strip_editor" '
+  web=0
+  if [ "$asm" = "Assembly-CSharp-Web" ]; then strip_editor=1; web=1; fi
+  awk -v glob="$glob" -v tpldir="$TEMPLATE_DIR" -v strip="$strip_editor" -v web="$web" '
     strip && /<DefineConstants>/ {
-      gsub(/UNITY_EDITOR[A-Z0-9_]*;?/, ""); print; next }
+      gsub(/UNITY_EDITOR[A-Z0-9_]*;?/, "")
+      if (web) {
+        gsub(/(UNITY|PLATFORM)_STANDALONE[A-Z0-9_]*;?/, "")
+        sub(/<DefineConstants>/, "<DefineConstants>UNITY_WEBGL;KOKOSIM_DEMO;")
+      }
+      print; next }
     # エディタ専用アセンブリへの Reference ブロックも </Reference> まで落とす（issue #2919）。
     # 定義だけ落としても参照が残ると、#if 無しの using UnityEditor; が型解決できて緑で通ってしまう。
     # 対象: UnityEditor / UnityEditor.*Module / *.Editor / *.Editor.* （パッケージのエディタ専用 dll）
