@@ -2337,6 +2337,8 @@ namespace KokoSim.Unity.Match
             // 振りかぶりの頭の仕切り直しで、始めたばかりの構えへの移行（Idle_To_Bunt）を捨てない（issue #3008）
             bool keepBuntTransition = _keepBuntTransitionOnReset;
             _keepBuntTransitionOnReset = false;
+            // 頭出しを飛ばす経路でも、前の打席のスイング倍率は持ち越さない（移行クリップは等速で再生する）
+            if (_batter != null && keepBuntTransition) _batter.Speed = 1f;
             if (_batter != null && _batter.IdleClip != null && !keepBuntTransition)
             {
                 SetActorClip(_batter, _batter.IdleClip, 0f, _batter.IdleEndAt);
