@@ -85,12 +85,12 @@ namespace KokoSim.EditorTests
 
             var inPrefecture = HomeState.Current.BuildView();
             Assert.AreEqual("ランク", inPrefecture.AwayRankLabel, "県大会では県名を付けない");
-            StringAssert.StartsWith("ランク ", inPrefecture.AwaySub);
+            Assert.AreEqual(OpponentRank.Of(opponent).ToString(), inPrefecture.AwayRankGrade);
 
             s.EnterTournament(TournamentKind.Regional, "秋季地区大会", s.Runner, s.Field);
             var regional = HomeState.Current.BuildView();
             Assert.AreEqual(prefecture + "・ランク", regional.AwayRankLabel, "地区大会は県名が先");
-            StringAssert.StartsWith(prefecture + "・ランク ", regional.AwaySub);
+            Assert.AreEqual(OpponentRank.Of(opponent).ToString(), regional.AwayRankGrade);
         }
 
         private static System.Collections.Generic.List<School> FieldFromThreePrefectures()

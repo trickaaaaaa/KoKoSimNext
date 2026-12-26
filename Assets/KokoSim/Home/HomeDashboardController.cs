@@ -215,30 +215,18 @@ namespace KokoSim.Unity.Home
                 return;
             }
 
-            var inTournament = _state.InTournament;
-            for (var step = 0; step < MaxAdvanceSteps; step++)
-            {
-                // ブラウザ版は裏の仕事を回し切ってから進める（#1588）。週送りの節目の「終わるまで待つ」が
-                // 1コマで数百試合を回すとメモリを使い切る。回し切ったら同じ操作をもう一度走らせる。
-                // 繰り返しの途中でも1回ごとに見る（待つ間は止まったことにせず、続きから走らせる）。
-                if (step > 0 && KokoSim.Unity.Shell.BackgroundWork.Busy) Render();
-                if (KokoSim.Unity.Shell.BackgroundWork.DeferUntilIdle(untilStop ? _advanceUntilStop : _advanceOnce)) return;
-                if (step > 0 && KokoSim.Unity.Shell.BackgroundGameOp.Running) break;
-                // 体験版: まとめて進む途中で区切りに着いたら、週を進めず終了画面を出す（#3007）。
-                if (KokoSim.Unity.Shell.DemoGate.HaltRepeat(step, _state.InTournament, KokoSim.Unity.Shell.DemoGate.StopBeforeAdvance))
-                { Render(); _demoEnd?.Show(); return; }
+            // 1歩だけ進める（繰り返しと止まる条件は AdvanceRoutine だけに置く）。
+            // ブラウザ版は裏の仕事を回し切ってから進める（#1588）。週送りの節目の「終わるまで待つ」が
+            // 1コマで数百試合を回すとメモリを使い切る。回し切ったら同じ操作をもう一度走らせる。
+            if (KokoSim.Unity.Shell.BackgroundWork.DeferUntilIdle(_advanceOnce)) return;
 
-                if (inTournament ? StepDay() : StepWeek()) return;   // 止まる場面に着いた（その場面の画面は出した）
-                if (!untilStop) break;
-                // 大会が終わった・始まった（モードが変わった）ら、日と週を取り違えて進めないよう繰り返しを終える。
-                if (_state.InTournament != inTournament || (inTournament && _state.TournamentFinished)) break;
-            }
+            if (_state.InTournament ? StepDay() : StepWeek()) return;   // 止まる場面に着いた（その場面の画面は出した）
             Render();
         }
 
         /// <summary>
         /// <see cref="Advance"/> の繰り返しを、1歩ごとにコマを返しながら回す（<see cref="KokoSim.Unity.Shell.LoadingJob"/> の手順）。
-        /// 1歩の中身・止まる条件は同期版と同じ。重い節目の手前では裏シムが止まるのをコマをまたいで待つ
+        /// 1歩の中身は <see cref="Advance"/> の1回分と同じ。止まる条件はここだけに置く。重い節目の手前では裏シムが止まるのをコマをまたいで待つ
         /// （節目の中の完了待ちは即返る）。ブラウザ版は同期版と同じく、裏の仕事を回し切ってから1歩進める。
         /// </summary>
         private System.Collections.IEnumerator AdvanceRoutine(bool untilStop)

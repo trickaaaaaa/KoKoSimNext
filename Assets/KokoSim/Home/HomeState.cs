@@ -13,13 +13,10 @@ using KokoSim.Unity.Shell;
 
 namespace KokoSim.Unity.Home
 {
-    public enum FeedKind { Normal, Up, Warn, Discover }
-
     public sealed class FeedItem
     {
         public string When = "今週";
         public string Text = "";
-        public FeedKind Kind = FeedKind.Normal;
         public string Tag = "情報";   // 成長 / 警告 / 発見 / 情報
         /// <summary>毎週大量に出る定常の行（練習の能力+1）。フィードの枠が足りないときは先に押し出される。</summary>
         public bool Routine;
@@ -54,7 +51,6 @@ namespace KokoSim.Unity.Home
     public sealed class GuidanceSlot
     {
         public string Name = "";
-        public string Focus = "";
         public bool Empty;
     }
 
@@ -69,21 +65,9 @@ namespace KokoSim.Unity.Home
 
     public sealed class HomeView
     {
-        public string TeamRankGrade = "C";
-        public string CountdownLabel = "夏予選まで";
-        public string CountdownValue = "";
-        /// <summary>掲示板の升目に載せる短縮カウントダウン（"15週" / "3日" / "本日試合" / "開催中" / "―"）。</summary>
-        public string CountdownCells = "";
-        /// <summary>年の小書きに続けて出す補足（"夏の大会 7月13日"）。升目には載せない。</summary>
-        public string WeekSuffix = "";
-
         public string HomeTeam = "桜丘";
         public string AwayTeam = "北都大付属";
         public string GameTag = "練習試合";
-        public string HomeSub = "";   // 自校側の小書きは出さない（校名で分かる。issue #730）
-        public string AwaySub = "県立・強豪";
-        public string GameDate = "";
-        public string Venue = "自校グラウンド";
         /// <summary>天気の状態（マークの元）。試合の無い週・次戦未確定は null＝天気欄を出さない（issue #803/#1200）。</summary>
         public WeatherState? Weather;
         /// <summary>気温の数値部分（単位抜き）。<see cref="Weather"/> と同時にしか立たない。</summary>
@@ -207,7 +191,7 @@ namespace KokoSim.Unity.Home
         /// セーブの読み込み後に作られる新品へ、起きていない出来事が混ざっていた。
         /// </summary>
         public void PushNewTeamStartedFeed()
-            => _feed.Add(new FeedItem { When = "先週", Text = "新チームが始動した。", Kind = FeedKind.Normal, Tag = "情報" });
+            => _feed.Add(new FeedItem { When = "先週", Text = "新チームが始動した。", Tag = "情報" });
 
         /// <summary>今週を進める: 全部員を1週練習させ→怪我の週次処理→共有週を進める。
         /// 大会開幕週の大会モード遷移は共通クロック <see cref="GameClock"/> の週入りフックへ集約した
@@ -291,14 +275,13 @@ namespace KokoSim.Unity.Home
             var items = new List<FeedItem>();
             var champion = GameSession.Current.ConsumeKoshienResult();
             if (!string.IsNullOrEmpty(champion))
-                items.Add(new FeedItem { When = "大会", Text = champion + " が全国制覇。", Kind = FeedKind.Normal, Tag = "情報", Screen = FeedLinks.Tournament });
+                items.Add(new FeedItem { When = "大会", Text = champion + " が全国制覇。", Tag = "情報", Screen = FeedLinks.Tournament });
             var senbatsuChampion = GameSession.Current.ConsumeSenbatsuResult();
             if (!string.IsNullOrEmpty(senbatsuChampion))
                 items.Add(new FeedItem
                 {
                     When = "大会",
                     Text = senbatsuChampion + " が" + KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "優勝。",
-                    Kind = FeedKind.Normal,
                     Tag = "情報",
                     Screen = FeedLinks.Tournament,
                 });
@@ -328,7 +311,6 @@ namespace KokoSim.Unity.Home
                         Text = cut.ToLevel <= 0
                             ? cut.Name + "は部費が足りず解約になりました"
                             : cut.Name + "は部費が足りず Lv" + cut.ToLevel + " に下がりました",
-                        Kind = FeedKind.Warn,
                         Tag = "警告",
                         Screen = FeedLinks.Career,
                     });
@@ -361,7 +343,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = "今週",
                     Text = ManagerGrowthText.Feed(lead, delta),
-                    Kind = FeedKind.Up,
                     Tag = "成長",
                     Screen = FeedLinks.Career,
                 },
@@ -416,7 +397,6 @@ namespace KokoSim.Unity.Home
                     {
                         When = "今週",
                         Text = ManagerGrowthText.Feed(KokoSim.Engine.Career.ManagerGrowthEventType.MentorFarewell, delta),
-                        Kind = FeedKind.Up,
                         Tag = "成長",
                         Screen = FeedLinks.Career,
                     },
@@ -453,7 +433,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = "今週",
                     Text = GrowthEventText.Feed(n, _growth),
-                    Kind = GrowthEventText.IsGood(n.Type) ? FeedKind.Up : FeedKind.Warn,
                     Tag = GrowthEventText.IsGood(n.Type) ? "成長" : "警告",
                     Screen = FeedLinks.Players, PlayerId = n.Player.Id,
                 });
@@ -480,7 +459,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = when,
                     Text = KokoSim.Unity.Shell.SkillChangeText.Feed(n),
-                    Kind = tag == "発見" ? FeedKind.Discover : FeedKind.Up,
                     Tag = tag,
                     Screen = FeedLinks.Players, PlayerId = n.Player.Id,
                 });
@@ -560,7 +538,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = "今週",
                     Text = "スカウトと契約すると秋に候補が届く",
-                    Kind = FeedKind.Discover,
                     Tag = "発見",
                     Screen = FeedLinks.Scout,
                 },
@@ -575,7 +552,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = when,
                     Text = KokoSim.Unity.Shell.ScoutPromiseTracker.FeedText(o),
-                    Kind = o.Kept ? FeedKind.Up : FeedKind.Warn,
                     Tag = o.Kept ? "情報" : "警告",
                     PlayerId = o.Player.Id,
                 });
@@ -603,7 +579,7 @@ namespace KokoSim.Unity.Home
                 GameSession.Current.DecideCamp(winter: false, attend: false);
             var items = new List<FeedItem>();
             foreach (var text in KokoSim.Unity.Shell.EventService.RunFixedWeek(skipSummerCamp))
-                items.Add(new FeedItem { When = "今週", Text = text, Kind = FeedKind.Normal, Tag = "情報" });
+                items.Add(new FeedItem { When = "今週", Text = text, Tag = "情報" });
             if (items.Count > 0) PushFeed(items);
         }
 
@@ -621,7 +597,7 @@ namespace KokoSim.Unity.Home
         {
             var items = new List<FeedItem>();
             foreach (var text in KokoSim.Unity.Shell.EventService.RunWeek())
-                items.Add(new FeedItem { When = "今週", Text = text, Kind = FeedKind.Normal, Tag = "情報" });
+                items.Add(new FeedItem { When = "今週", Text = text, Tag = "情報" });
             if (items.Count > 0) PushFeed(items);
         }
 
@@ -642,7 +618,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = "今週",
                     Text = "来春の入部予定者 " + n + "名 が決まった。スカウトの見立てが届いている。",
-                    Kind = FeedKind.Discover,
                     Tag = "発見",
                     Screen = FeedLinks.Scout,
                 });
@@ -656,7 +631,6 @@ namespace KokoSim.Unity.Home
                     When = "今週",
                     Text = "スカウト候補 " + n + "名 のリストが届いた。枠は "
                            + KokoSim.Unity.Shell.ScoutService.Slots + "名。",
-                    Kind = FeedKind.Discover,
                     Tag = "発見",
                     Screen = FeedLinks.Scout,
                 });
@@ -669,7 +643,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = "今週",
                     Text = "口説いた候補 " + won + "名 が入部を決めた。",
-                    Kind = FeedKind.Up,
                     Tag = "成長",
                     Screen = FeedLinks.Scout,
                 });
@@ -682,7 +655,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = "今週",
                     Text = "新入生 " + n + "名 が入部した。能力が見えるようになった。",
-                    Kind = FeedKind.Discover,
                     Tag = "発見",
                     Screen = FeedLinks.Players,
                 });
@@ -707,7 +679,6 @@ namespace KokoSim.Unity.Home
                     {
                         When = "今週",
                         Text = c.Name + " がドラフト候補に挙がった（" + DraftRankBands.Label(c.To) + "）",
-                        Kind = FeedKind.Discover,
                         Tag = "発見",
                         Screen = FeedLinks.Players, PlayerId = c.PlayerId,
                     });
@@ -736,7 +707,6 @@ namespace KokoSim.Unity.Home
                     When = "今週",
                     Text = c.Name + " の評価が" + (c.Improved ? "上がった" : "下がった")
                            + "（" + DraftRankBands.Label(c.From) + "→" + to + "）",
-                    Kind = c.Improved ? FeedKind.Up : FeedKind.Warn,
                     Tag = c.Improved ? "成長" : "警告",
                     Screen = FeedLinks.Players, PlayerId = c.PlayerId,
                 });
@@ -765,7 +735,6 @@ namespace KokoSim.Unity.Home
                         {
                             When = "今週",
                             Text = pick.Name + " がドラフト" + pick.Round + "位指名！",
-                            Kind = FeedKind.Discover,
                             Tag = "発見",
                             Screen = FeedLinks.Players, PlayerId = pick.PlayerId,
                         }
@@ -773,7 +742,6 @@ namespace KokoSim.Unity.Home
                         {
                             When = "今週",
                             Text = pick.Name + " は指名されなかった。",
-                            Kind = FeedKind.Normal,
                             Tag = "情報",
                             Screen = FeedLinks.Players, PlayerId = pick.PlayerId,
                         });
@@ -788,7 +756,6 @@ namespace KokoSim.Unity.Home
                     {
                         When = "今週",
                         Text = d.Pick.Name + " のプロ入りでOB会から祝い金（部費 ＋" + amount + " 万）",
-                        Kind = FeedKind.Up,
                         Tag = "情報",
                         Screen = FeedLinks.Players, PlayerId = d.Pick.PlayerId,
                     });
@@ -806,13 +773,13 @@ namespace KokoSim.Unity.Home
         {
             var items = new List<FeedItem>
             {
-                new FeedItem { When = "本日", Text = GameSession.Current.Title + "が開幕した。", Kind = FeedKind.Discover, Tag = "情報", Screen = FeedLinks.Tournament },
+                new FeedItem { When = "本日", Text = GameSession.Current.Title + "が開幕した。", Tag = "情報", Screen = FeedLinks.Tournament },
             };
             // 展望で自校に印（◎○▲）が付いていれば、部員の反応を添えて1行足す（設計書06 §3.5b・issue #1476）。
             // 印は大会画面の展望と同じ組み立てから読む＝画面とずれない。
             var own = new KokoSim.Unity.Tournament.TournamentPreviewState().Build()?.Contenders.Find(c => c.IsManager);
             if (own != null)
-                items.Add(new FeedItem { When = "本日", Text = MarkedFeedText(own), Kind = FeedKind.Discover, Tag = "発見", Screen = FeedLinks.Tournament });
+                items.Add(new FeedItem { When = "本日", Text = MarkedFeedText(own), Tag = "発見", Screen = FeedLinks.Tournament });
             PushFeed(items);
         }
 
@@ -858,7 +825,6 @@ namespace KokoSim.Unity.Home
                     {
                         When = "今週",
                         Text = p.Name + " との信頼が深まった（精神力 +" + mentalGained + "）",
-                        Kind = FeedKind.Up,
                         Tag = "成長",
                         Screen = FeedLinks.Players, PlayerId = p.Id,
                         Routine = true,
@@ -875,7 +841,6 @@ namespace KokoSim.Unity.Home
                         {
                             When = "今週",
                             Text = p.Name + " の " + AbilityJp(k) + " が +" + gained,
-                            Kind = FeedKind.Up,
                             Tag = "成長",
                             Screen = FeedLinks.Players, PlayerId = p.Id,
                             Routine = true,
@@ -919,7 +884,6 @@ namespace KokoSim.Unity.Home
                         Text = p.Name + " が " + InjuryLabel.Diagnosis(p.InjuryType, p.InjurySite) + "（"
                                + InjuryLabel.Severity(p.Injury) + "・全治 "
                                + InjuryLabel.WeeksToFullRecovery(p) + " 週）",
-                        Kind = FeedKind.Warn,
                         Tag = "警告",
                         Screen = FeedLinks.Players, PlayerId = p.Id,
                     });
@@ -936,7 +900,6 @@ namespace KokoSim.Unity.Home
                     {
                         When = "今週",
                         Text = p.Name + " が怪我から復帰した。",
-                        Kind = FeedKind.Up,
                         Tag = "情報",
                         Screen = FeedLinks.Players, PlayerId = p.Id,
                     });
@@ -987,7 +950,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = "今週",
                     Text = text,
-                    Kind = FeedKind.Up,
                     Tag = "成長",
                     Screen = FeedLinks.Players, PlayerId = n.Player.Id,
                 });
@@ -1032,7 +994,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = "今週",
                     Text = InsightText(n),
-                    Kind = FeedKind.Discover,
                     Tag = "発見",
                     Screen = FeedLinks.Players, PlayerId = n.Player.Id,
                 });
@@ -1080,7 +1041,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = "今週",
                     Text = KokoSim.Unity.Shell.PitcherTalentText.Feed(n),
-                    Kind = n.Stage == PitcherTalentStage.Discovered ? FeedKind.Up : FeedKind.Discover,
                     Tag = KokoSim.Unity.Shell.PitcherTalentText.Tag(n),
                     Screen = FeedLinks.Players, PlayerId = n.Player.Id,
                 });
@@ -1169,7 +1129,6 @@ namespace KokoSim.Unity.Home
         public bool BannerPending => GameSession.Current.BannerPending;
         public bool ReachedMatchDay => GameSession.Current.ReachedMatchDay;
         public bool TournamentFinished => GameSession.Current.Runner?.Finished ?? false;
-        public PlayerMatchOutcome LastOutcome => GameSession.Current.LastOutcome;
 
         /// <summary>開幕バナー上段（例「2028年　夏」）。</summary>
         public string BannerTop
@@ -1255,7 +1214,6 @@ namespace KokoSim.Unity.Home
                     When = "本日",
                     Text = o.RoundName + " vs " + o.OpponentName + "　" + o.ManagerScore + "-" + o.OpponentScore + "　" + verb,
                     // 負けは終わった試合＝手を打つ警告ではない。大会の締めの敗退と同じく情報扱い（UI原則②・issue #1607）
-                    Kind = o.ManagerWon ? FeedKind.Up : FeedKind.Normal,
                     Screen = FeedLinks.Records, RecordsPage = FeedLinks.RecordsMatchesPage,
                     Tag = "情報",
                 },
@@ -1301,7 +1259,6 @@ namespace KokoSim.Unity.Home
             {
                 When = "本日",
                 Text = mvp.Pick.Name + " が今日のMVP" + (reward == null ? "" : "（" + reward + "）"),
-                Kind = FeedKind.Up, Tag = "成長",
                 Screen = FeedLinks.Players, PlayerId = mvp.Pick.PlayerId,
             };
         }
@@ -1314,7 +1271,7 @@ namespace KokoSim.Unity.Home
         {
             var items = new List<FeedItem>();
             foreach (var _ in GameSession.Current.DrainMomentumNotices())
-                items.Add(new FeedItem { When = "本日", Text = "チームに勢いがついた。", Kind = FeedKind.Up, Tag = "情報" });
+                items.Add(new FeedItem { When = "本日", Text = "チームに勢いがついた。", Tag = "情報" });
             return items;
         }
 
@@ -1328,7 +1285,7 @@ namespace KokoSim.Unity.Home
             var items = new List<FeedItem>();
             foreach (var n in GameSession.Current.DrainPracticeGraspNotices())
             {
-                items.Add(new FeedItem { When = "本日", Text = GrowthEventText.Feed(n, _growth), Kind = FeedKind.Up, Tag = "成長" });
+                items.Add(new FeedItem { When = "本日", Text = GrowthEventText.Feed(n, _growth), Tag = "成長" });
                 // 週の上限で落とさない（能力だけ上がって会話が出ない、を避ける・issue #2366）。
                 KokoSim.Unity.Shell.EventService.PushUncapped(
                     GrowthEventText.EventId(n), n.Player.Name, GrowthEventText.Effect(n, _growth, HiddenWordsOnEvent(n)), n.Player.Id);
@@ -1345,7 +1302,7 @@ namespace KokoSim.Unity.Home
             var items = new List<FeedItem>();
             foreach (var n in GameSession.Current.DrainBigStageNotices())
             {
-                items.Add(new FeedItem { When = "本日", Text = GrowthEventText.Feed(n, c), Kind = FeedKind.Up, Tag = "成長" });
+                items.Add(new FeedItem { When = "本日", Text = GrowthEventText.Feed(n, c), Tag = "成長" });
                 PushGrowthEvent(n, c);
             }
             return items;
@@ -1365,7 +1322,6 @@ namespace KokoSim.Unity.Home
                 {
                     When = "本日",
                     Text = line.Text,
-                    Kind = news ? FeedKind.Discover : FeedKind.Normal,
                     Tag = news ? "発見" : "情報",
                     Screen = FeedLinks.Tournament,
                 });
@@ -1397,7 +1353,7 @@ namespace KokoSim.Unity.Home
                         text = n.PlayerName + " は怪我を押して出場した（復帰が " + n.WeeksRemaining + " 週先へ）";
                         break;
                 }
-                items.Add(new FeedItem { When = "本日", Text = text, Kind = FeedKind.Warn, Tag = "警告", Screen = FeedLinks.Players, PlayerId = n.PlayerId });
+                items.Add(new FeedItem { When = "本日", Text = text, Tag = "警告", Screen = FeedLinks.Players, PlayerId = n.PlayerId });
             }
             return items;
         }
@@ -1441,10 +1397,10 @@ namespace KokoSim.Unity.Home
                         ? qualifierIds.Contains(KokoSim.Unity.Shell.NationService.ManagerSchoolId)
                         : w.IsChampion;
                 }
-                var (summary, good) = WrapUpSummary(w, districtQualified);
+                var (summary, _) = WrapUpSummary(w, districtQualified);
                 PushFeed(new List<FeedItem>
                 {
-                    new FeedItem { When = "大会", Text = summary, Kind = good ? FeedKind.Up : FeedKind.Normal, Tag = "情報", Screen = FeedLinks.Tournament },
+                    new FeedItem { When = "大会", Text = summary, Tag = "情報", Screen = FeedLinks.Tournament },
                 });
                 // 地区予選リーグ戦を通過したらマネージャーが会話で知らせる（issue #1133）。結果行にブロック順位を出す。
                 // 保存できない局面（WrapUp待ち）でしか通らず、ここで1回だけ積むのでロードで二重にならない。
@@ -1554,21 +1510,15 @@ namespace KokoSim.Unity.Home
             var s = GameSession.Current;
             var r = s.Runner;
             view.TournamentMode = true;
-            view.CountdownLabel = "次戦まで";
 
             // 大会中は実月日で出す（issue #583）。週暦は50週×7日で実暦と一致しないため、
             // 大会期間だけ実カレンダーで数える（書式は GameSession.DateSuffix が単一ソース）。
-            view.WeekSuffix = s.DateSuffix;
 
             view.HomeTeam = NationService.ManagerSchoolDisplayName;
-            view.HomeSub = "";
-            view.Venue = s.Title;
             view.TournamentName = s.Title;
 
             if (r.Finished)
             {
-                view.CountdownValue = "―";
-                view.CountdownCells = "―";
                 // 地区予選は優勝でなく「県大会進出／敗退」で語る。勝ち抜き戦は残りのブラケットが解けていないと順位が出ない（null＝従来どおり）。
                 var leagueQualified = r is KokoSim.Engine.Nation.Tournaments.BlockLeagueRunner lg
                     ? lg.ManagerQualified
@@ -1577,8 +1527,6 @@ namespace KokoSim.Unity.Home
                 var isPlayoff = KokoSim.Unity.Shell.RegionalEntry.IsPlayoff(s.Kind, s.Field);
                 view.GameTag = leagueQualified is { } q ? (q ? "県大会進出" : "敗退") : r.IsChampion ? (isPlayoff ? "勝利" : "優勝") : "敗退";
                 view.AwayTeam = "―";
-                view.AwaySub = "";
-                view.GameDate = leagueQualified != null || r.IsChampion ? "全試合終了" : "大会敗退";
                 view.HeroDays = "―";
                 view.MatchDay = "―";
                 // 次戦が無い＝天気欄は出さない（issue #803, 固定文字の廃止）。
@@ -1587,13 +1535,8 @@ namespace KokoSim.Unity.Home
             {
                 var days = s.DaysUntilNextMatch;
                 var reached = s.ReachedMatchDay;
-                view.CountdownValue = reached ? "本日 試合" : days + " 日";
-                view.CountdownCells = reached ? "本日試合" : days + "日";
                 view.GameTag = r.RoundName;
                 view.AwayTeam = r.NextOpponent?.Name ?? "―";
-                view.AwaySub = r.NextOpponent != null
-                    ? OpponentPrefecture.RankLabel(s.Kind, r.NextOpponent) + " " + OpponentRank.Of(r.NextOpponent)   // 通算勝敗は出さない（issue #730 で #84 を撤回）。他県と当たる大会は県名が先（issue #1848）
-                    : "";
                 view.AwayRankGrade = r.NextOpponent != null ? OpponentRank.Of(r.NextOpponent).ToString() : "";
                 view.AwayRankLabel = OpponentPrefecture.RankLabel(s.Kind, r.NextOpponent);
                 view.HeroDays = reached ? "0" : days.ToString();
@@ -1611,9 +1554,6 @@ namespace KokoSim.Unity.Home
                     view.WeatherTempValue = Math.Round(weather.TemperatureC).ToString();
                     view.WeatherTempUnit = "℃";
                 }
-                // 日付欄は実月日（issue #583）。カウントダウンの升目は「あと N 日」のまま
-                // ＝「いつ」と「あと何日」は別の情報なので両方出す。
-                view.GameDate = reached ? "本日 試合" : s.NextMatchDateLabel + " 試合";
             }
         }
 
@@ -1624,7 +1564,6 @@ namespace KokoSim.Unity.Home
             // 資金・名声・信頼度のトップバー表示は TopBarMeters（ManagerService 単一ソース）へ集約済み。
 
             var roster = Roster;
-            view.TeamRankGrade = KokoSim.Unity.Shell.TeamOverall.GradeOf(roster);
 
             // 故障者（設計書03 §3.5: 部位・程度は常に可視）。重い順→学年順で並べる。
             foreach (var p in roster.Where(x => x.Injury != InjurySeverity.None)
@@ -1656,9 +1595,6 @@ namespace KokoSim.Unity.Home
                 view.TournamentMode = false;
                 var next = KokoSim.Unity.Shell.GameClock.NextTournament;
                 var left = next.WeeksLeft;
-                view.CountdownLabel = SeasonClock.CountdownLabel(next.Kind, KokoSim.Unity.Shell.GameClock.SenbatsuOpeningPending);
-                view.CountdownValue = left > 0 ? "残り " + left + " 週" : "開催中";
-                view.CountdownCells = left > 0 ? left + "週" : "開催中";
                 // 主役ヒーロー帯（通常週）: 数字＝f-num にするため単位と分けて持つ。
                 view.HeroBigValue = left > 0 ? left.ToString() : "開催中";
                 view.HeroBigUnit = left > 0 ? "週" : "";

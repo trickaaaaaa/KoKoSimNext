@@ -35,8 +35,6 @@ namespace KokoSim.Unity.Home
             if (_next != null) _next.clicked -= OnNext;
         }
 
-        public bool IsOpen => _modal != null && _modal.resolvedStyle.display != DisplayStyle.None;
-
         /// <summary>待ちがあれば開く（無ければ何もしない）。開けたら true。</summary>
         public bool OpenIfPending()
         {

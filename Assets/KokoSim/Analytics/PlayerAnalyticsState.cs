@@ -87,7 +87,6 @@ namespace KokoSim.Unity.Analytics
         public string Tournament = "";
         public string Round = "";
         public string Opponent = "";
-        public string Result = "";
         /// <summary>勝敗の種別（見せ方のための値＝勝敗の札の色。2026-12-02 のリデザイン）。</summary>
         public PlayerAnalyticsOutcome Outcome;
         /// <summary>スコア（自校-相手）。</summary>
@@ -129,13 +128,10 @@ namespace KokoSim.Unity.Analytics
         public string Name = "";
         public int GradeYear;
         public string ThrowsBats = "";
-        public string SchoolName = "";
-        public string OverallGrade = "D";
         /// <summary>能力（見える能力の横棒）。選手詳細と同じ値。弾道・選球眼は出さない（設計書24 §13）。</summary>
         public List<AbilityBar> Abilities = new List<AbilityBar>();
 
-        /// <summary>打者/投手の記録がある（通算。範囲を変えてもタブの出し分けは変わらない）。</summary>
-        public bool HasBatting;
+        /// <summary>投手の記録がある（通算。範囲を変えてもタブの出し分けは変わらない）。</summary>
         public bool HasPitching;
 
         public AnalyticsCoefficients Coefficients = new AnalyticsCoefficients();
@@ -236,9 +232,6 @@ namespace KokoSim.Unity.Analytics
                 Name = detail.Name,
                 GradeYear = detail.GradeYear,
                 ThrowsBats = detail.ThrowsBats,
-                SchoolName = NationService.ManagerSchoolDisplayName,
-                OverallGrade = detail.OverallGrade,
-                HasBatting = detail.CareerStatsFull.HasBatting,
                 HasPitching = detail.CareerStatsFull.HasPitching,
                 Coefficients = Coefficients,
             };
@@ -406,14 +399,12 @@ namespace KokoSim.Unity.Analytics
 
         private static PlayerAnalyticsGameRow GameRow(PlayerGameLogRow row)
         {
-            var outcome = row.OwnRuns > row.OpponentRuns ? "勝" : row.OwnRuns < row.OpponentRuns ? "負" : "分";
             return new PlayerAnalyticsGameRow
             {
                 Date = row.Month > 0 ? row.Month + "/" + row.Day : "",
                 Tournament = row.Kind is { } k ? TournamentShortName(k) : "練習試合",
                 Round = row.Kind is null ? "" : row.RoundName,
                 Opponent = row.OpponentName,
-                Result = outcome + " " + row.OwnRuns + "-" + row.OpponentRuns,
                 Outcome = row.OwnRuns > row.OpponentRuns ? PlayerAnalyticsOutcome.Win
                     : row.OwnRuns < row.OpponentRuns ? PlayerAnalyticsOutcome.Loss : PlayerAnalyticsOutcome.Draw,
                 Score = row.OwnRuns + "-" + row.OpponentRuns,

@@ -81,26 +81,6 @@ namespace KokoSim.Unity.Audio
         }
 
         /// <summary>
-        /// 切り替えボタン（chip-btn）を場内放送のオン/オフに結ぶ。点灯は <c>chip-btn--on</c>。
-        /// 戻り値は外すための処理（画面の OnDisable で呼ぶ）。
-        /// </summary>
-        public static System.Action BindToggle(Button button)
-        {
-            if (button == null) return () => { };
-            if (!Available) { button.style.display = DisplayStyle.None; return () => { }; }
-            void Apply() => button.EnableInClassList("chip-btn--on", Enabled);
-            void Click() => Enabled = !Enabled;
-            button.clicked += Click;
-            EnabledChanged += Apply;
-            Apply();
-            return () =>
-            {
-                button.clicked -= Click;
-                EnabledChanged -= Apply;
-            };
-        }
-
-        /// <summary>
         /// 試合画面の操作列のスイッチ（部品辞書の <c>.switch</c>）に結び付ける（issue #1193）。
         /// <paramref name="row"/>（「場内放送」の文字＋スイッチ）のどこを押しても切り替わり、
         /// <paramref name="sw"/> に <c>switch--on</c> を付け外しする。返り値は解除。

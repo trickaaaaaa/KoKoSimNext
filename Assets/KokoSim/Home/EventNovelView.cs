@@ -56,9 +56,6 @@ namespace KokoSim.Unity.Home
             if (_skip != null) _skip.RegisterCallback(_skipClick);
         }
 
-        /// <summary>いま開いているか（開いている間はホームの本文域を隠す）。</summary>
-        public bool IsOpen => _event != null;
-
         /// <summary>画面を離れるときの後始末（多重登録の防止＝OnDisable から呼ぶ）。</summary>
         public void Dispose()
         {

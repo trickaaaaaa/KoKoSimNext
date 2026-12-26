@@ -23,9 +23,6 @@ namespace KokoSim.Unity.Home
 
         public DemoEndPanel(VisualElement root) { _root = root; }
 
-        /// <summary>今開いているか。</summary>
-        public bool IsOpen => _modal != null && _modal.resolvedStyle.display == DisplayStyle.Flex;
-
         public void Bind()
         {
             _modal = _root.Q<VisualElement>("de-modal");

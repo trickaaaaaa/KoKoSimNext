@@ -2600,11 +2600,10 @@ namespace KokoSim.EditorTests
                 // 鏡映親（x=0面・無回転・scale.x=-1）の下へ、同じ向きのまま入れる
                 mirror = new GameObject("MirrorTest");
                 mirror.transform.localScale = new Vector3(-1f, 1f, 1f);
-                var worldRot = body.rotation;
                 body.SetParent(mirror.transform, false);
-                body.localPosition = new Vector3(-body.position.x, body.position.y, body.position.z) * 0f;
-                body.localRotation = worldRot;
                 body.localScale = oldScale;
+                // Restore() が体自身の位置と向きも元のローカルの値へ戻す。比べるのは体のローカル座標なので、
+                // 鏡映親の下での置き場所（位置・向き）は結果に影響しない。
                 Restore();
                 DuelBatterPose.Apply(animator, cal, clipTime, body.TransformPoint(aimLocal), 1f, 1f, true);
                 var left = Measure();
