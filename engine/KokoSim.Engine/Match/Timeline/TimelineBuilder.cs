@@ -1608,6 +1608,26 @@ public static partial class TimelineBuilder
         return judgements;
     }
 
+    /// <summary>
+    /// フォースのアウト（<see cref="RunnerLeg.Force"/>）の判定時刻を、その塁へ実際に着く送球・運びの到達 <paramref name="arriveAt"/> へ差し替える
+    /// （issue #2623。ほかの封殺と同じ＝球が踏んだ瞬間に「アウト」）。レッグそのものは縮めない。タッチのアウトは触らない。
+    /// 判定が到達より早ければそのまま（遅らせない）。表示専用。
+    /// </summary>
+    private static IReadOnlyList<JudgementEvent> RetimeForceOutToThrowArrive(
+        IReadOnlyList<RunnerLeg> runners, IReadOnlyList<JudgementEvent> judgements, TimelinePoint target, double arriveAt)
+    {
+        foreach (var leg in runners)
+        {
+            if (leg.Label == "打" || !leg.Force || !leg.OutAtEnd || Distance(leg.To, target) >= 0.5) continue;
+            var updated = new List<JudgementEvent>(judgements.Count);
+            foreach (var j in judgements)
+                updated.Add(j.Label == leg.Label && j.Kind == JudgementKind.Out && Math.Abs(j.T - leg.T1) < 1e-9 && arriveAt < j.T
+                    ? j with { T = arriveAt } : j);
+            judgements = updated;
+        }
+        return judgements;
+    }
+
     /// <summary>打者のアウト判定の時刻を、描いた一塁の到達 <paramref name="firstArrive"/> へ差し替える（描かれない直接送球の到達ではなく）。</summary>
     private static IReadOnlyList<JudgementEvent> RetimeBatterOut(IReadOnlyList<JudgementEvent> judgements, double firstArrive)
     {
@@ -3359,7 +3379,11 @@ public static partial class TimelineBuilder
         }
 
         var duration = Math.Max(timeline.Duration, homeArrive + 1.0);
-        return timeline with { Ball = ball, Captions = captions, Duration = duration };
+        // 本塁の封殺（満塁のフォース）は、球が着いて捕手が踏んだ瞬間に「アウト」（走者の到着を待たない・issue #2623）。
+        var homeJudgements = runnerOut && forceAtHome
+            ? RetimeForceOutToThrowArrive(timeline.Runners, timeline.Judgements, Home, homeArrive)
+            : timeline.Judgements;
+        return timeline with { Ball = ball, Captions = captions, Duration = duration, Judgements = homeJudgements };
     }
 
     /// <summary>
@@ -3758,7 +3782,11 @@ public static partial class TimelineBuilder
             CoverRoleAt(timeline, target, DefaultBaseGuard(leadBaseName)), leadBaseName);
 
         var duration = Math.Max(timeline.Duration, arrive + 1.0);
-        return timeline with { Ball = ball, Duration = duration };
+        // 外野ゴロ・落ちたフライの封殺は、球が着いて踏んだ瞬間に「アウト」（走者の到着を待たない・issue #2623）。
+        var outJudgements = runnerOut
+            ? RetimeForceOutToThrowArrive(timeline.Runners, timeline.Judgements, target, arrive)
+            : timeline.Judgements;
+        return timeline with { Ball = ball, Duration = duration, Judgements = outJudgements };
     }
 
     /// <summary>捕る瞬間の球が地面を転がって（弾んで）いるか＝捕球時刻に終わる球の区間がゴロ・バウンド（issue #1079）。
