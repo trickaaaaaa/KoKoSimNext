@@ -142,10 +142,31 @@ public sealed class FoulViewTests
 
         Assert.NotNull(chase);
         var ground = BallisticIntegrator.IntegrateToGround(ball.ContactPoint(), ball.InitialVelocity(), ball.SpinVector(), Aero);
-        var best = fielders.Min(f => (ground.LandingPosition - f.Location).Length / f.Attributes.SprintSpeedMps
-                                     + f.Attributes.ReactionDelaySeconds);
+        var best = fielders.Min(f => FieldingResolver.AirReachTime(f, ground.LandingPosition, Coeff));
         Assert.Equal(best, chase!.ReachSeconds, 9);
         Assert.Equal(ground.HangTimeSeconds, chase.HangSeconds, 9);
+    }
+
+    /// <summary>issue #2626: 守備位置ごとに、Chase の到達秒が判定（BestAirCatcher）と同じ式（外野手の加速・投手の出遅れ込み）になる。</summary>
+    [Theory]
+    [InlineData(FieldPosition.LeftField)]
+    [InlineData(FieldPosition.CenterField)]
+    [InlineData(FieldPosition.RightField)]
+    [InlineData(FieldPosition.Pitcher)]
+    [InlineData(FieldPosition.FirstBase)]
+    [InlineData(FieldPosition.Shortstop)]
+    public void Chase_ReachMatchesVerdictFormula_ForEachPosition(FieldPosition pos)
+    {
+        var ball = new BattedBall { ExitVelocityMps = 24.0, LaunchAngleDeg = 70.0, BearingDeg = 62.0 };
+        var ground = BallisticIntegrator.IntegrateToGround(ball.ContactPoint(), ball.InitialVelocity(), ball.SpinVector(), Aero);
+        var only = Field.StandardAlignment().First(f => f.Position == pos);
+
+        var chase = FoulView.Chase(ball, Field, Aero, new[] { only }, Coeff);
+
+        Assert.NotNull(chase);
+        Assert.Equal(FieldingResolver.AirReachTime(only, ground.LandingPosition, Coeff), chase!.ReachSeconds, 9);
+        if (pos == FieldPosition.Pitcher)
+            Assert.True(chase.ReachSeconds >= FieldingResolver.ReachTime(only, ground.LandingPosition, Coeff) + Coeff.PitcherFieldingReactionPenaltySeconds - 1e-9);
     }
 
     [Fact]

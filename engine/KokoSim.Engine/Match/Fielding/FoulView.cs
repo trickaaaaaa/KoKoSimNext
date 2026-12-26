@@ -63,8 +63,8 @@ public static class FoulView
         var bestReach = double.MaxValue;
         foreach (var f in fielders)
         {
-            // 判定（ResolveFoulFly）の ReachTime と同じ式
-            var t = (landing - f.Location).Length / f.Attributes.SprintSpeedMps + f.Attributes.ReactionDelaySeconds;
+            // 判定（ResolveFoulFly の BestAirCatcher）と同じ式（外野手の加速・投手の出遅れ込み。issue #2626）
+            var t = FieldingResolver.AirReachTime(f, landing, coeff);
             if (t < bestReach) { bestReach = t; best = f; }
         }
         if (best is null) return null;
