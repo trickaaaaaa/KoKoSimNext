@@ -1319,6 +1319,9 @@ namespace KokoSim.Unity.Match
             var thrown = ReferenceEquals(_prog.LastPitch, before) ? null : _prog.LastPitch;
             ResetPitchTacticsChoice();
             _preStep = new PreResolvedStep { Result = result, Thrown = thrown, SnapshotBefore = snapBefore };
+            // 狙いが分かったので、振りかぶりの間に捕手が構えを寄せ始める（リリースで一度に跳ばない・issue #3008）
+            if (thrown != null && FlightOf(thrown.Pitch) is { } nextFlight)
+                _duelRig.AimCatcherAhead(nextFlight.AimX, DuelStageRig.CatcherAimSlideSeconds);
             ShowRunnerGo(thrown);
         }
 
@@ -2510,8 +2513,8 @@ namespace KokoSim.Unity.Match
                 _pitchFirstPending = true;
                 // 打者の足上げの予約に、この球の到達時間と投手を渡す（この球は解決済み。issue #2246）
                 _duelRig.TimingPitcherKey = DuelTimingPitcherKey();
-                _duelRig.OnPitchWindup(index >= 0 && index < _paQueue.Count
-                    ? FlightOf(_paQueue[index].Token)?.FlightSeconds ?? 0f : 0f);
+                var windupFlight = index >= 0 && index < _paQueue.Count ? FlightOf(_paQueue[index].Token) : null;
+                _duelRig.OnPitchWindup(windupFlight?.FlightSeconds ?? 0f, windupFlight?.AimX ?? float.NaN);
                 if (safetyNow) ScheduleSafetySquare(DuelStageRig.WindupSeconds);   // OnPitchWindup が打者を構えへ戻すので、その後に予約する
                 return;
             }

@@ -783,6 +783,104 @@ namespace KokoSim.EditorTests
                 "守備ビューから戻った投手のルートモーションが切れたまま＝次の打席から横を向いて投げる");
         }
 
+        /// <summary>
+        /// 守備ビューの開始時刻 t0 で、もう捕球の収録に入っている野手（投手正面の打球）の体の向きが、
+        /// 捕球の前後で1コマに上限（540°/s）を超えて変わらないこと（issue #3008）。
+        /// 向きを書き込んだのに「走りを始めた」印を立てないと、据え置きが明けたコマで目標へ1コマで跳ぶ。
+        /// </summary>
+        [Test]
+        public void Fielder_CatchingAtFieldStart_DoesNotSnapYaw()
+        {
+            var rig = Rig;
+            var pitcher = rig.ActorAnimatorForCapture(1);
+            Assert.That(pitcher, Is.Not.Null, "前提: 投手がいる");
+            var play = PitcherFieldsPlay();
+            const float t0 = 1.3f;   // 捕球（1.6秒）の収録の開始より後から流す
+            rig.BeginFieldPlay(play, t0);
+            float step = 1f / DuelStageRig.PoseFps;
+            float prev = float.NaN, worst = 0f;
+            for (float t = t0; t < 4.5f; t += step)
+            {
+                rig.SetFieldTime(t);
+                rig.Tick(step);
+                float yaw = pitcher.transform.eulerAngles.y;
+                if (!float.IsNaN(prev)) worst = Mathf.Max(worst, Mathf.Abs(Mathf.DeltaAngle(prev, yaw)));
+                prev = yaw;
+            }
+            rig.EndFieldPlay();
+            Assert.That(worst, Is.LessThanOrEqualTo(540f * step + 1f),
+                $"1コマの向きの変化が上限を超えた（最大 {worst:F1}°）");
+        }
+
+        /// <summary>
+        /// 捕球の実測の「手首」＝手首の目標（IK に渡した点）と実際の手首の距離。腕が届く所では小さく、
+        /// 届かない所では大きくなること（補正の後のミット位置から逆算すると全体の残差と同じ値になり分けられなかった・issue #3008）。
+        /// </summary>
+        [Test]
+        public void CatchDiag_WristError_SeparatesReachableFromUnreachable()
+        {
+            var animator = Rig.ActorAnimatorForCapture(0);
+            Assert.That(animator, Is.Not.Null, "打者が組めていない");
+            var all = animator.transform.GetComponentsInChildren<Transform>(true);
+            var savedPos = new Vector3[all.Length];
+            var savedRot = new Quaternion[all.Length];
+            for (int i = 0; i < all.Length; i++) { savedPos[i] = all[i].localPosition; savedRot[i] = all[i].localRotation; }
+            void Restore() { for (int i = 0; i < all.Length; i++) { all[i].localPosition = savedPos[i]; all[i].localRotation = savedRot[i]; } }
+            try
+            {
+                var near = DuelCatcherPose.MittCenter(animator) + new Vector3(0.05f, 0.02f, 0.05f);
+                var wn = DuelCatcherPose.ReachMittDeepLean(animator, near, 1f);
+                Assert.That(wn.HasValue, Is.True);
+                float errNear = DuelCatcherPose.WristError(animator, wn.Value);
+                Restore();
+                var far = animator.GetBoneTransform(HumanBodyBones.Hips).position + new Vector3(0f, 0f, 6f);
+                var wf = DuelCatcherPose.ReachMittDeepLean(animator, far, 1f);
+                Assert.That(wf.HasValue, Is.True);
+                float errFar = DuelCatcherPose.WristError(animator, wf.Value);
+                Assert.That(errNear, Is.LessThan(0.05f), "届く所なのに手首が目標から離れている");
+                Assert.That(errFar, Is.GreaterThan(1f), "届かない所なのに手首の誤差が小さい（全体の残差と打ち消し合っていないか）");
+            }
+            finally { Restore(); }
+        }
+
+        /// <summary>
+        /// 内野ゴロの枠（縦12m固定）は本塁からの距離で決める。ライン際の本塁から60mで拾うゴロは奥行きが42mでも内野ではない
+        /// （奥行きだけで見ていた・issue #3008）。ふつうの内野ゴロ（投手前）は内野のまま。
+        /// </summary>
+        [Test]
+        public void IsInfieldGrounder_UsesDistanceFromHome()
+        {
+            Assert.That(DuelStageRig.IsInfieldGrounder(PitcherFieldsPlay()), Is.True, "前提: 投手前のゴロは内野ゴロ");
+            var left = KokoSim.Engine.Match.Field.FieldPosition.LeftField;
+            var pt = new KokoSim.Engine.Match.Timeline.TimelinePoint(-42.0, 42.0);   // 本塁から約59m・奥行き42m
+            var tl = new KokoSim.Engine.Match.Timeline.PlayTimeline
+            {
+                Ball = new List<KokoSim.Engine.Match.Timeline.BallSegment>
+                {
+                    new KokoSim.Engine.Match.Timeline.BallSegment
+                    {
+                        Kind = KokoSim.Engine.Match.Timeline.BallSegmentKind.Roll, T0 = 0.1, T1 = 2.5,
+                        From = new KokoSim.Engine.Match.Timeline.TimelinePoint(0, 0), To = pt,
+                    },
+                },
+                Moves = new List<KokoSim.Engine.Match.Timeline.FielderMove>
+                {
+                    new KokoSim.Engine.Match.Timeline.FielderMove
+                    {
+                        Role = left, T0 = 1.0, T1 = 2.5, To = pt,
+                        Task = KokoSim.Engine.Match.Timeline.FielderTask.FieldBall,
+                    },
+                },
+                FielderStarts = new Dictionary<KokoSim.Engine.Match.Field.FieldPosition, KokoSim.Engine.Match.Timeline.TimelinePoint>
+                {
+                    [left] = new KokoSim.Engine.Match.Timeline.TimelinePoint(-30.0, 35.0),
+                },
+                Result = "テスト", Duration = 4.0, ResolvedAt = 4.0,
+            };
+            var play = KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(tl);
+            Assert.That(DuelStageRig.IsInfieldGrounder(play), Is.False, "ライン際の本塁から約59mのゴロが内野ゴロの枠になっている");
+        }
+
         /// <summary>投手前のゴロを投手が自分で捕る打球（捕球の収録が役者のルートモーションを切る）。</summary>
         private static KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay PitcherFieldsPlay()
         {
@@ -1444,6 +1542,130 @@ namespace KokoSim.EditorTests
                 $"体を {plan[0].BodyShiftM:F2}m 寄せて捕る＝捕った後に元の位置へ平行移動で戻る（足を据えたまま滑る）");
             var d = new Vector2(plan[0].Point.x - (float)pt.X, plan[0].Point.z - (float)pt.Z).magnitude;
             Assert.That(d, Is.LessThan(1.2f), $"捕球点が engine の野手の位置から {d:F2}m 離れている");
+        }
+
+        // ---- 対決ビューの切り替わりの1コマ（issue #3008） ----
+
+        /// <summary>初球のバント: 振りかぶりの頭の仕切り直しで、始めた Idle_To_Bunt を捨てない。</summary>
+        [Test]
+        public void FirstPitchBunt_KeepsIdleToBuntThroughWindup()
+        {
+            Rig.PrepareBatterBunt(true, DuelStageRig.WindupSeconds);
+            var before = Rig.BatterClipDiagForCapture().Split('\t')[0];
+            if (before != DuelStageRig.BatterIdleToBuntClipName) Assert.Ignore("構えへの移行クリップが無い環境（前提: " + before + "）");
+            Rig.OnPitchWindup();
+            Assert.That(Rig.BatterClipDiagForCapture().Split('\t')[0], Is.EqualTo(DuelStageRig.BatterIdleToBuntClipName),
+                "振りかぶりの頭の仕切り直しで、構えに入る動きが捨てられて1コマでバントの構えに替わっている");
+        }
+
+        /// <summary>構えへ戻した直後の両手の間隔が、1コマ進めた後と同じ（補正の抜けた姿勢が映らない）。</summary>
+        [Test]
+        public void ResetBatterToStance_AppliesPoseFixImmediately()
+        {
+            var rig = Rig;
+            const float dt = 1f / 60f;
+            for (int i = 0; i < 30; i++) rig.Tick(dt);
+            var animator = rig.ActorAnimatorForCapture(0);
+            float Gap() => Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.LeftHand).position,
+                                            animator.GetBoneTransform(HumanBodyBones.RightHand).position);
+            rig.ResetForNewPlateAppearance();
+            float gapNow = Gap();
+            rig.Tick(1f / DuelStageRig.PoseFps);
+            float gapNext = Gap();
+            Assert.That(Mathf.Abs(gapNow - gapNext), Is.LessThan(0.01f),
+                $"構えへ戻した直後の握りが補正前の姿勢（{gapNow:F3} → 次のコマ {gapNext:F3}）");
+        }
+
+        /// <summary>守備伝令の場面の後始末（セットへ戻す）で、打者の足上げの予約も捨てる（2度上げ）。</summary>
+        [Test]
+        public void ResetPitcherToSet_DropsBatterPreLoadReservation()
+        {
+            var rig = Rig;
+            rig.OnPitchWindup(0.45f);
+            Assert.That(rig.PreLoadArmedForTest, Is.True, "前提: 振りかぶりで足上げが予約される");
+            rig.ResetPitcherToSetForTest();
+            Assert.That(rig.PreLoadArmedForTest, Is.False, "セットへ戻したのに足上げの予約が残っている（明けた後に発火して2度上げ）");
+            for (int i = 0; i < 120; i++) rig.Tick(1f / 60f);
+            Assert.That(rig.PreLoadArmedForTest, Is.False);
+        }
+
+        /// <summary>捕手の構えは、リリースのフレームで狙いへ跳ばない（振りかぶりの間に寄せ終える）。</summary>
+        [Test]
+        public void Catcher_DoesNotJumpAtRelease_WhenAimWasKnownAhead()
+        {
+            var rig = Rig;
+            const float dt = 1f / 60f;
+            var pitch = new DuelPitchFlight(0.15f, 0.6f, 0.15f, 0.6f, 0.45f, 0.05f, 0.2f, 140f);
+            rig.AimCatcherAhead(pitch.AimX, DuelStageRig.CatcherAimSlideSeconds);
+            float prev = rig.CatcherBaseXForTest, worst = 0f;
+            for (int i = 0; i < 60; i++)   // 振りかぶり（1.3秒）の途中まで
+            {
+                rig.Tick(dt);
+                worst = Mathf.Max(worst, Mathf.Abs(rig.CatcherBaseXForTest - prev));
+                prev = rig.CatcherBaseXForTest;
+            }
+            rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null, false, false, batterSwung: false);
+            for (int i = 0; i < 20; i++)
+            {
+                rig.Tick(dt);
+                worst = Mathf.Max(worst, Mathf.Abs(rig.CatcherBaseXForTest - prev));
+                prev = rig.CatcherBaseXForTest;
+            }
+            Assert.That(worst, Is.LessThan(0.02f), $"捕手が1フレームで {worst * 100f:F1}cm 動いた");
+        }
+
+        /// <summary>先に寄せなかった球でも、リリースのフレームで一度に跳ばず、短い時間で狙いへ着く。</summary>
+        [Test]
+        public void Catcher_SlidesAfterRelease_WhenAimWasNotKnownAhead()
+        {
+            var rig = Rig;
+            const float dt = 1f / 60f;
+            var pitch = new DuelPitchFlight(0.15f, 0.6f, 0.15f, 0.6f, 0.45f, 0.05f, 0.2f, 140f);
+            float x0 = rig.CatcherBaseXForTest;
+            rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, pitch, null, false, false, batterSwung: false);
+            Assert.That(Mathf.Abs(rig.CatcherBaseXForTest - x0), Is.LessThan(0.02f), "リリースのフレームで一度に動いた");
+            for (int i = 0; i < 30; i++) rig.Tick(dt);
+            Assert.That(rig.CatcherBaseXForTest - x0, Is.EqualTo(0.15f).Within(0.01f), "狙いへ寄り切っていない");
+        }
+
+        // ---- 塁審の判定は走者ごとに照合する（issue #3008） ----
+
+        /// <summary>
+        /// 飛球の捕球アウト（Label=打・走者のレッグに印なし）の判定が、後の走者の塁でのアウトのレッグを横取りしない。
+        /// 塁審は塁でのアウトの時刻（3.0秒）に動く＝捕球の時刻（1.0秒）では動かない。
+        /// </summary>
+        [Test]
+        public void BaseCall_FlyOutJudgement_DoesNotStealRunnerOutLeg()
+        {
+            var second = KokoSim.Engine.Match.Field.FieldDiagramGeometry.Second;
+            var first = KokoSim.Engine.Match.Field.FieldDiagramGeometry.First;
+            var play = new KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay
+            {
+                Name = "t", Dur = 5, Result = "x", ResAt = 1,
+                Ball = new KokoSim.Engine.Match.Timeline.Playback.PlaybackBallSegment[0],
+                Runners = new[]
+                {
+                    new KokoSim.Engine.Match.Timeline.Playback.PlaybackRunner
+                    {
+                        Label = "走1",
+                        Segs = new[]
+                        {
+                            new KokoSim.Engine.Match.Timeline.Playback.PlaybackRun(1.0, 3.0,
+                                new KokoSim.Engine.Match.Timeline.Playback.PlaybackVec(first.X, first.Y),
+                                new KokoSim.Engine.Match.Timeline.Playback.PlaybackVec(second.X, second.Y)) { OutAtEnd = true },
+                        },
+                    },
+                },
+                Judgements = new[]
+                {
+                    new KokoSim.Engine.Match.Timeline.Playback.PlaybackJudgement(1.0, KokoSim.Engine.Match.Timeline.JudgementKind.Out, false, "打"),
+                    new KokoSim.Engine.Match.Timeline.Playback.PlaybackJudgement(3.0, KokoSim.Engine.Match.Timeline.JudgementKind.Out, false, "走1"),
+                },
+            };
+            var calls = Rig.BaseCallPlanForTest(play);
+            Assert.That(calls.Count, Is.EqualTo(1), "塁でのアウト1件だけが予定に入るはず");
+            Assert.That(calls[0].Ump, Is.EqualTo(1), "二塁の塁審が動くはず");
+            Assert.That(calls[0].TStart, Is.GreaterThan(2.0f), "捕球の時刻でなく塁でのアウトの時刻に動くはず");
         }
 
         // ---- 塁審は帽子だけ（マスク・胸当てが無い。issue #1740） ----
@@ -2278,9 +2500,10 @@ namespace KokoSim.EditorTests
         /// 裏返さないと左打者だけ逆へ回る（構えで肘が約42°・接触で胴が約16°ずれていた）。
         /// 時刻 0.30=構え（肘・手首）／1.17=接触（胴が全開）。
         /// </summary>
-        [TestCase(0.30f, TestName = "LeftBatter_IsMirrorOfRight_Stance")]
-        [TestCase(1.17f, TestName = "LeftBatter_IsMirrorOfRight_Contact")]
-        public void LeftBatter_IsMirrorOfRight(float clipTime)
+        [TestCase(0.30f, 0f, TestName = "LeftBatter_IsMirrorOfRight_Stance")]
+        [TestCase(1.17f, 0f, TestName = "LeftBatter_IsMirrorOfRight_Contact")]
+        [TestCase(0.30f, 20f, TestName = "LeftBatter_IsMirrorOfRight_HeadYawOffset")]   // 視線の微調整角も鏡写し（issue #3008）
+        public void LeftBatter_IsMirrorOfRight(float clipTime, float headYawOffsetDeg)
         {
             var animator = Rig.ActorAnimatorForCapture(0);
             Assert.That(animator, Is.Not.Null, "打者が組めていない");
@@ -2295,6 +2518,7 @@ namespace KokoSim.EditorTests
             var oldScale = body.localScale;
             Vector3 aimLocal = new Vector3(0f, 1.2f, 3f);
             var cal = DuelCalibration.Default;
+            cal.HeadYawOffsetDeg = headYawOffsetDeg;
             var bones = new[]
             {
                 HumanBodyBones.Hips, HumanBodyBones.Chest, HumanBodyBones.Head,

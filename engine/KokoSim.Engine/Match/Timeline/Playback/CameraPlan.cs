@@ -480,7 +480,8 @@ public static class CameraPlanBuilder
         return end.X * end.X + end.Y * end.Y <= InfieldRadiusM * InfieldRadiusM;
     }
 
-    private const double InfieldRadiusM = 45.0;
+    /// <summary>内野とみなす本塁からの距離[m]。engine（空中捕球）と Unity の守備ビュー（内野ゴロの枠）が同じ値を引く（issue #3008）。</summary>
+    public const double InfieldRadiusM = 45.0;
 
     private static CameraViewport RawTargetCore(PlaybackPlay play, double actualT, double leadT, CameraFraming fr, double wideStart)
     {

@@ -2848,10 +2848,21 @@ namespace KokoSim.Unity.Match
                             // 走ってきた向きから、捕る1コマ前までに回し切る（一度に跳ばない・issue #2243）。
                             // 捕球の区間の回頭（送球の残りの回頭と同じ経路）に任せる
                             float turnBy = Mathf.Max(1f / PoseFps, e.TCatch - 1f / PoseFps - t);
+                            if (!st.Started)
+                            {
+                                // 守備ビューの最初のコマで発火したときは Yaw が初期値0°（センター向き）のまま＝
+                                // 走る向き（無ければ捕る向き）から回し始める（issue #3008）
+                                var p0 = PlaybackEvaluator.FielderAt(_fieldPlay, e.Pos, t).Pos;
+                                var p1 = PlaybackEvaluator.FielderAt(_fieldPlay, e.Pos, t + 0.05f).Pos;
+                                float mx = (float)(p1.X - p0.X), mz = (float)(p1.Y - p0.Y);
+                                st.Yaw = (mx * mx + mz * mz) > 1e-4f ? Mathf.Atan2(mx, mz) * Mathf.Rad2Deg : yawGoal;
+                            }
                             st.ThrowYawTo = yawGoal;
                             st.ThrowYawRate = Mathf.Abs(Mathf.DeltaAngle(st.Yaw, yawGoal)) / turnBy;
                         }
                         else st.Yaw = yawGoal;
+                        // 向きを書き込んだ＝以後は上限つきで回す（立てないと窓が明けたコマで目標へ1コマで跳ぶ・issue #3008）
+                        st.Started = true;
                         _loco[e.Pos] = st;
                         var catchPos = PlaybackEvaluator.FielderAt(_fieldPlay, e.Pos, t).Pos;
                         var catchEntry = EntryOffsetAt(st, t);
@@ -3434,8 +3445,9 @@ namespace KokoSim.Unity.Match
                 // ポーズを書き直していない体（据え置き・恒久停止・間引き）には当てない＝同じ姿勢へ補正が
                 // 積み上がる（Actor.PoseAdvanced・issue #368 と同型）。_poseGen は誰か1人が進めば進むので、
                 // 体ごとに見る
+                Vector3? wristGoal = null;
                 if (w > 0f && a.PoseAdvanced)
-                    DuelCatcherPose.ReachMittDeepLean(a.Animator, _root.transform.TransformPoint(aim), w);
+                    wristGoal = DuelCatcherPose.ReachMittDeepLean(a.Animator, _root.transform.TransformPoint(aim), w);
 
                 // ⚠ 測るのは**ミット中心**（手首→中指付け根の中点）。手ボーンの原点は手首なので、
                 //    そこで測ると常にミットの厚みぶん外れた値が出る（捕手の受け入れと同じ単一ソース）
@@ -3454,8 +3466,10 @@ namespace KokoSim.Unity.Match
                     var wrist = a.Animator.GetBoneTransform(HumanBodyBones.LeftHand);
                     if (wrist != null)
                     {
-                        _catchWristErrMax = Mathf.Max(_catchWristErrMax,
-                            Vector3.Distance(wrist.position, target - (DuelCatcherPose.MittCenter(a.Animator) - wrist.position)));
+                        // 手首の目標は IK に渡した点（補正の前に決めたもの）。補正の後のミット位置から逆算すると
+                        // 手首の位置が打ち消し合い、全体の残差と同じ値になる（issue #3008）
+                        if (wristGoal.HasValue)
+                            _catchWristErrMax = Mathf.Max(_catchWristErrMax, Vector3.Distance(wrist.position, wristGoal.Value));
                         _catchMittErrMax = Mathf.Max(_catchMittErrMax,
                             (DuelCatcherPose.MittCenter(a.Animator) - wrist.position).magnitude);
                     }
@@ -5801,8 +5815,8 @@ namespace KokoSim.Unity.Match
         private float _fieldInfieldOutT0, _fieldInfieldOutT1;
         private Vector3 _fieldInfieldOutAim;
 
-        /// <summary>転がる打球で、球も送球も内野に収まるプレーか（奥行き Y が45m以内かだけを見る＝線際は本塁から60mを超えても真）。</summary>
-        private static bool IsInfieldGrounder(PlaybackPlay play)
+        /// <summary>転がる打球で、球も送球も内野に収まるプレーか（本塁からの距離が45m以内かで見る。奥行きだけで見ると、線際で本塁から60mの外野手が拾うゴロも内野ゴロの枠になる・issue #3008）。</summary>
+        internal static bool IsInfieldGrounder(PlaybackPlay play)
         {
             if (play?.Ball == null) return false;
             var rolled = false;
@@ -5813,7 +5827,8 @@ namespace KokoSim.Unity.Match
                 if (eb.Kind == BallSegmentKind.Roll || eb.Kind == BallSegmentKind.Bounce) rolled = true;
                 var a = eb.At(0);
                 var b = eb.At(eb.T1 - eb.T0);
-                if (a.Y > 45.0 || b.Y > 45.0) return false;
+                double r2 = CameraPlanBuilder.InfieldRadiusM * CameraPlanBuilder.InfieldRadiusM;
+                if (a.X * a.X + a.Y * a.Y > r2 || b.X * b.X + b.Y * b.Y > r2) return false;
             }
             return rolled;
         }

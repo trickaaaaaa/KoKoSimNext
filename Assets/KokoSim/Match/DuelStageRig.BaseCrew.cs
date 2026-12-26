@@ -164,7 +164,7 @@ namespace KokoSim.Unity.Match
             _baseCalls.Clear();
             if (play?.Runners == null || play.Judgements == null) return;
 
-            var legs = new List<(int Ump, float T1, bool Out)>();
+            var legs = new List<(int Ump, float T1, bool Out, string Label)>();
             foreach (var r in play.Runners)
             {
                 if (r?.Segs == null) continue;
@@ -180,7 +180,7 @@ namespace KokoSim.Unity.Match
                         float d = (to - BaseBag(b)).magnitude;
                         if (d < best) { best = d; ump = b - 1; }
                     }
-                    if (ump >= 0) legs.Add((ump, (float)seg.T1, seg.OutAtEnd));
+                    if (ump >= 0) legs.Add((ump, (float)seg.T1, seg.OutAtEnd, r.Label));
                 }
             }
             if (legs.Count == 0) return;
@@ -198,6 +198,8 @@ namespace KokoSim.Unity.Match
                 for (int i = 0; i < legs.Count; i++)
                 {
                     if (used[i] || legs[i].Out != isOut) continue;
+                    // 同じ走者のレッグだけが候補（飛球の捕球アウトの判定が、後の走者のレッグを横取りしない・issue #3008）
+                    if (!string.IsNullOrEmpty(j.Label) && legs[i].Label != j.Label) continue;
                     float dt = legs[i].T1 - (float)j.T;
                     if (dt < -0.5f || dt >= bestDt) continue;
                     bestDt = dt; pick = i;
@@ -206,6 +208,15 @@ namespace KokoSim.Unity.Match
                 used[pick] = true;
                 _baseCalls.Add(new BaseCall { Ump = legs[pick].Ump, TStart = (float)j.T - BaseCallLeadSeconds, Out = isOut });
             }
+        }
+
+        /// <summary>テスト用: 判定の予定表を組んで (塁審 0=一塁, 開始時刻, アウトか) を返す（issue #3008）。</summary>
+        internal List<(int Ump, float TStart, bool Out)> BaseCallPlanForTest(PlaybackPlay play)
+        {
+            BuildBaseCallPlan(play);
+            var r = new List<(int, float, bool)>();
+            foreach (var c in _baseCalls) r.Add((c.Ump, c.TStart, c.Out));
+            return r;
         }
 
         /// <summary>盗塁のセーフ（際どさによらず塁審が動く判定）の決着レッグか。判定の走者ラベルと終端時刻で引く。</summary>
