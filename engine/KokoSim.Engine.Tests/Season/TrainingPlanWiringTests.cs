@@ -14,7 +14,9 @@ namespace KokoSim.Engine.Tests.Season;
 /// 実効配分へ解決し <see cref="DevelopmentModel.TrainWeekPlan"/> を1回呼ぶ」という同一経路
 /// （<c>KokoSim.Unity.Shell.TrainingWeek.Apply</c>）へ束ねた。
 /// このクラスが見るのは engine 側の <see cref="TrainingPresets.Resolve"/>・<see cref="DevelopmentModel.TrainWeekPlan"/> と
-/// <see cref="DevelopingPlayer.Clone"/> の一致だけ。Unity が渡す倍率（練習ブースト・チーム状態など）の食い違いは対象外。以前は実適用が固定7周期メニューを全部員へ
+/// <see cref="DevelopingPlayer.Clone"/> の一致だけ。Unity が渡す倍率（練習ブースト・チーム状態など）の食い違いは対象外。
+///
+/// 以前は実適用が固定7周期メニューを全部員へ
 /// 一律適用しており、配分・監督指導力・性格・体質スキルが実ゲームで無効だった。
 ///
 /// この配線を守る自動ゲートが Unity 側には無い（CI は Assets を通らない）ため、経路が依存する

@@ -72,6 +72,9 @@ public sealed class CatcherSupplyTests
         for (var i = 0; i < cohort.Count; i++)
             cohort[i].SetAptitude(FieldPosition.Catcher, ReferenceEquals(cohort[i], pitcher) ? 49 : 10);
 
+        // 前提: 投手でない人が居る（候補が空にならず、投手を避けて選ぶ経路を通る）。
+        Assert.Contains(cohort, p => !PitcherRoleResolver.LeansPitcher(p, C));
+
         ProspectGenerator.EnsureCatcherSupply(cohort, C);
 
         Assert.Equal(49, pitcher.Aptitude(FieldPosition.Catcher));

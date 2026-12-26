@@ -20,9 +20,9 @@ public sealed class GrowthGainDisplayTests
     private const int D = AbilityScale.Delta;
 
     [Theory]
-    [InlineData(44 - D, 4)]   // 折れ目をまたぐ: 131→132 km/h
-    [InlineData(64 - D, 4)]   // 上の区分: 138→140 km/h
-    [InlineData(52 - D, 4)]   // 上の区分だけ: 134→135 km/h
+    [InlineData(44 - D, 4)]   // 下の区分（0.47 km/h per Lv）: 127→129
+    [InlineData(64 - D, 4)]   // 上の区分（0.36 km/h per Lv）: 136→137
+    [InlineData(52 - D, 4)]   // Lv50 をまたぐ: 131→133
     [InlineData(99, 4)]
     public void VelocityGain_IsTheDifferenceOfDisplayedKmh(int levelAfter, int amount)
     {
