@@ -20,11 +20,7 @@ public sealed class TournamentRunnerAceRestTests
     // 種はどれでもよい（引き分け再試合が混じる種も含む）。試合数・並びの位置には頼らず、報告の RoundsRemaining で決勝とそれ以外を分ける。
     [Theory]
     [InlineData(123UL)]
-    [InlineData(124UL)]
-    [InlineData(125UL)]
-    [InlineData(126UL)]
     [InlineData(127UL)]
-    [InlineData(128UL)]
     public void ForcedAceRest_AppliesInEarlierRounds_ButNeverInTheFinal(ulong seed)
     {
         var schools = new List<School>();

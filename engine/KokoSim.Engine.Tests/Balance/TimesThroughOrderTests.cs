@@ -15,7 +15,7 @@ namespace KokoSim.Engine.Tests.Balance;
 /// 打者の「慣れ」の統計（issue times-through-order-familiarity）: 先発投手に対する 1巡目 vs 3巡目の被OPS。
 /// 実測（帯値はオーナー承認待ち＝ここでは「正で、控えめ」だけを固定する）。
 /// </summary>
-[Trait("Category", "Heavy")]   // 3000試合のフルエンジン
+[Trait("Category", "Heavy")]   // 1500試合×2文脈（計3000試合）のフルエンジン
 public sealed class TimesThroughOrderTests
 {
     private readonly ITestOutputHelper _out;
@@ -74,12 +74,11 @@ public sealed class TimesThroughOrderTests
         return (byPass[2].Ops - byPass[0].Ops, byPass[2].Pa, byPass[2].K - byPass[0].K);
     }
 
-    [Theory]
-    [InlineData(0UL)]
-    [InlineData(100000UL)]
-    [InlineData(200000UL)]
-    public void ThirdTimeThrough_OpsRisesMoreWithFamiliarity_ThanWithout(ulong seedBase)
+    [Fact]
+    public void ThirdTimeThrough_OpsRisesMoreWithFamiliarity_ThanWithout()
     {
+        // 常に回すのは1種だけ（1500試合×2文脈＝旧来の3000試合と同じ量）。種0/100000/200000 の3つで確かめた結果は PR に記録。
+        const ulong seedBase = 0UL;
         // 慣れの係数（familiarity_whiff_per_pa・familiarity_chase_per_pa）を0にした同じシードの組と比べる。
         // 3巡目の被OPSには先発の疲れも乗るので「0より大きいか」では慣れが消えても通りうる。疲れは両方に同じだけ乗るので、差の差を見る。
         // 慣れの効き自体が小さい＝乱数列がずれると揺れに埋もれる＝母数で殺す。

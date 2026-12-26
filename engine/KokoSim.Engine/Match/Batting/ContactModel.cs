@@ -400,7 +400,7 @@ public static class ContactModel
     internal const double QualityMin = 0.05;
 
     /// <summary>ミートによる打球角度σの倍率（締まり）。ミート50で1.0・上がるほど小さく、下限 LaunchAngleSigmaContactFloor で止まる。乱数は引かない。</summary>
-    public static double LaunchAngleContactTighten(double contact, BattingCoefficients coeff) =>
+    internal static double LaunchAngleContactTighten(double contact, BattingCoefficients coeff) =>
         coeff.LaunchAngleSigmaPerContact > 0.0
             ? Math.Max(coeff.LaunchAngleSigmaContactFloor, 1.0 - coeff.LaunchAngleSigmaPerContact * (contact - 50))
             : 1.0;
