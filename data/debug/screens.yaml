@@ -33,7 +33,7 @@
 #   show: ManagementScreen     画面を開く（GameObject 名＝ScreenRouter の画面名）
 #   click: name | .class[添字]   押す（ClickEvent。Button なら自動で決定キーと同じ NavigationSubmitEvent）
 #   submit: name               決定キーで押す
-#   hover / leave: name        マウスを載せる／離す（PointerEnter/Leave。:hover の見た目は変わらない）
+#   hover / leave: name        マウスを載せる／離す（PointerEnter/Leave＋USS の :hover も立てる／外す）
 #   scroll_to: name | .class[添字]   その要素が見えるまで、いちばん近い ScrollView を送る（枠の中だけスクロールする一覧の下の方を撮る用）
 #   set_text: .pa-pt-v[1] = 100.0%   要素の文字を書き換える（極端な値の見え方を撮る用。「n/3」を含む投球回は端数を小さく組む）
 #   call: Method(1, "a")       表示中の画面のコントローラのメソッド
@@ -4487,10 +4487,12 @@ screens:
       - wait: 5
       - shot: 00-title
 
-  # #2974 ホームの「チームランク」カード（押せるカード）。:hover は撮影で再現できないので、通常時の見た目が崩れていないことだけ確かめる
+  # #2974 ホームの「チームランク」カード（押せるカード）。通常時と、hover 中（地の色が変わる）を撮る
   - id: home-team-rank-link-2974
     name: ホームのチームランクカード（hm-card--link）
     steps:
       - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
       - show: HomeDashboard
       - shot: 01-home
+      - hover: .hm-card--link
+      - shot: 02-home-hover

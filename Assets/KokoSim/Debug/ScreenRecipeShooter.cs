@@ -570,7 +570,8 @@ namespace KokoSim.Unity.Debugging
 
             /// <summary>
             /// マウスを載せる（hover＝PointerEnterEvent）／離す（leave＝PointerLeaveEvent）。値は click と同じ書き方。
-            /// ホバーで開くポップオーバー等の確認用。:hover の見た目（USS の疑似クラス）はこれでは変わらない。
+            /// ホバーで開くポップオーバー等の確認用。USS の :hover も、内部の疑似状態（pseudoStates）を
+            /// リフレクションで立てて再現する（hover で立て、leave で外す。祖先にも立てる＝実マウスと同じ）。
             /// </summary>
             private IEnumerator Pointer(ScreenStep s, bool enter)
             {
@@ -588,8 +589,22 @@ namespace KokoSim.Unity.Debugging
                 {
                     using (var e = PointerLeaveEvent.GetPooled()) { e.target = el; el.SendEvent(e); }
                 }
+                for (var p = el; p != null; p = p.parent) SetHoverPseudo(p, enter);
                 yield return null;
                 yield return null;
+            }
+
+            /// <summary>USS の :hover を立てる／外す。pseudoStates は internal なのでリフレクションで触る（撮影専用）。</summary>
+            private static void SetHoverPseudo(VisualElement el, bool on)
+            {
+                var prop = typeof(VisualElement).GetProperty("pseudoStates",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                if (prop == null) return;
+                var type = prop.PropertyType;
+                var cur = System.Convert.ToInt32(prop.GetValue(el));
+                var hover = System.Convert.ToInt32(System.Enum.Parse(type, "Hover"));
+                var next = on ? (cur | hover) : (cur & ~hover);
+                prop.SetValue(el, System.Enum.ToObject(type, next));
             }
 
             /// <summary>
