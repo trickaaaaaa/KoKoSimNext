@@ -256,4 +256,75 @@ public sealed class CenturyBerthSelectionTests
         // 9地区から2校＝地区あたり 900×2/9＝200 回前後（重みが全校同じなので一様）。
         Assert.All(counts.Values, n => Assert.InRange(n, 140, 260));
     }
+    // ===== 重み付き抽選の重み（公立・遠ざかった年数・県大会の順位。issue #3090）=====
+    // 同じ県に条件だけが違う2校を置き（枠は1）、数千シードの当選比を重みの比と比べる。
+    // 既定係数: 未出場・1位の公立 = 1 + 1(公立) + 30×0.08(年数) + 1(順位) = 5.4。
+
+    private const int WeightTrials = 4000;
+
+    /// <summary>校1（a）が選ばれた割合。a・b は同じ県・同じ地区の候補。</summary>
+    private static double WinRateOfFirst(
+        CenturyCandidate a, CenturyCandidate b, SchoolRecordBook? records, CenturyBerthCoefficients coeff)
+    {
+        var berths = CenturyOnly with { Century = coeff with { Count = 1 } };
+        var candidates = new List<CenturyCandidate> { a, b };
+        var wins = 0;
+        for (ulong seed = 1; seed <= WeightTrials; seed++)
+        {
+            var field = SenbatsuSelection.Select(
+                EmptyPlacements, berths, null, null, candidates, records, 2026, new Xoshiro256Random(seed));
+            Assert.Single(field);
+            if (field[0].Id == a.School.Id) wins++;
+        }
+        return wins / (double)WeightTrials;
+    }
+
+    private static CenturyCandidate Cand(int id, Establishment est = Establishment.Public, int placement = 1)
+        => new(Sch(id, est, prefectureId: 1), placement, 64, "kanto");
+
+    /// <summary>二項分布の揺れ（4σ）ぶんの許容。</summary>
+    private static double Tolerance(double p) => 4 * System.Math.Sqrt(p * (1 - p) / WeightTrials);
+
+    private static void AssertRate(double expected, double actual)
+        => Assert.InRange(actual, expected - Tolerance(expected), expected + Tolerance(expected));
+
+    private static SchoolRecordBook AppearedIn(int schoolId, int year)
+    {
+        var book = new SchoolRecordBook();
+        book.RecordKoshienAppearance(schoolId, KoshienKind.Summer, year);
+        return book;
+    }
+
+    private static readonly CenturyBerthCoefficients Default = new();
+
+    [Fact]
+    public void Weight_PublicVsPrivate_FollowsPublicBonus()
+    {
+        var rate = WinRateOfFirst(Cand(1), Cand(2, Establishment.Private), null, Default);
+        AssertRate(5.4 / (5.4 + 4.4), rate);
+    }
+
+    [Fact]
+    public void Weight_NeverAppearedVsFifteenYearsAway_FollowsYearsAwayWeight()
+    {
+        // 未出場（30年相当＝2.4）対 15年ぶり（1.2）。
+        var rate = WinRateOfFirst(Cand(1), Cand(2), AppearedIn(2, 2026 - 15), Default);
+        AssertRate(5.4 / (5.4 + 4.2), rate);
+    }
+
+    [Fact]
+    public void Weight_FirstVsSixteenthPlace_FollowsRankWeight()
+    {
+        // 参加校64＝ベスト16が線。16位の順位の係数は 1 - 15/16。
+        var rate = WinRateOfFirst(Cand(1), Cand(2, placement: 16), null, Default);
+        AssertRate(5.4 / (5.4 + 4.4 + 1.0 / 16), rate);
+    }
+
+    [Fact]
+    public void Weight_ZeroingEachCoefficient_MakesItEvenOdds()
+    {
+        AssertRate(0.5, WinRateOfFirst(Cand(1), Cand(2, Establishment.Private), null, Default with { PublicBonus = 0 }));
+        AssertRate(0.5, WinRateOfFirst(Cand(1), Cand(2), AppearedIn(2, 2026 - 15), Default with { YearsAwayWeight = 0 }));
+        AssertRate(0.5, WinRateOfFirst(Cand(1), Cand(2, placement: 16), null, Default with { RankWeight = 0 }));
+    }
 }

@@ -18,6 +18,9 @@ namespace KokoSim.Engine.Tests.Analytics;
 /// </summary>
 public sealed class FieldingMetricTests
 {
+    /// <summary>このクラスが手計算で突き合わせている守備の指標（MetricTests が全指標の手計算の取りこぼしを見るのに使う）。</summary>
+    public static readonly string[] HandComputedIds = { "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8" };
+
     private const int Short = 6, Second = 4, Center = 8, Catcher = 2;
 
     private static BattedBallEvent Ball(BattedBallClass cls, FieldPosition by, int byId, R result, double? margin, FieldPosition resp, int respId,
@@ -90,11 +93,42 @@ public sealed class FieldingMetricTests
             c.Evaluate("H7", new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, Catcher))).State);   // 企図5未満
     }
 
+    private static PitchEvent Edge(PitchKind kind, int catcher = Catcher, double? probability = 0.5)
+        => MetricTestData.P(kind, z: false) with { CatcherId = catcher, EdgeStrikeProbability = probability };
+
+    private static MetricCalculator EdgeCalc(int calledStrikes, int balls)
+    {
+        var pitches = new List<PitchEvent>();
+        for (var i = 0; i < calledStrikes; i++) pitches.Add(Edge(PitchKind.CalledStrike));
+        for (var i = 0; i < balls; i++) pitches.Add(Edge(PitchKind.Ball));
+        // 数えない球: 縁の球でない（確率なし）・別の捕手が受けた・ゾーンの縁でのスイング。
+        pitches.Add(Edge(PitchKind.CalledStrike, probability: null));
+        pitches.Add(Edge(PitchKind.Ball, probability: null));
+        pitches.Add(Edge(PitchKind.CalledStrike, catcher: 9));
+        pitches.Add(Edge(PitchKind.Ball, catcher: 9));
+        var pa = MetricTestData.Pa(null, pitches.ToArray()) with { IsTop = false };
+        return new MetricCalculator(MetricTestData.Store(MetricTestData.Game(MetricTestData.Header(), pa)));
+    }
+
+    /// <summary>H8（フレーミング・issue #2072）を手計算と突き合わせる＝分子はストライクの判定、分母は縁の見逃し（確率あり）だけ。</summary>
+    [Fact]
+    public void H8_EdgeStrikeRate_MatchesHandComputedValue()
+    {
+        var q = new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, Catcher));
+        var v = EdgeCalc(calledStrikes: 45, balls: 15).Evaluate("H8", q);
+        Assert.Equal(MetricState.Normal, v.State);
+        Assert.Equal(45, v.Numerator);
+        Assert.Equal(60, v.Denominator);
+        Assert.Equal(0.75, v.Value);
+        // 下限（縁の見逃し50）に届かなければサンプル不足。
+        Assert.Equal(MetricState.Insufficient, EdgeCalc(calledStrikes: 30, balls: 10).Evaluate("H8", q).State);
+    }
+
     [Fact]
     public void Catalog_HasEightFielderMetrics()
     {
         // H8 EdgeStrikeRate は捕手のフレーミング（issue #2072）。
-        Assert.Equal(new[] { "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8" },
+        Assert.Equal(HandComputedIds,
             System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(MetricCatalog.Default.For(MetricSubject.Fielder), d => d.Id)));
     }
 }

@@ -224,7 +224,7 @@ public sealed class DraftTests
         var result = DraftEngine.RunNomination(1, roster,
             _ => null, c, S, new Xoshiro256Random(42));
 
-        Assert.All(result.Picks, p => Assert.Equal(1, p.PlayerId));   // 1人だけ
+        Assert.Equal(1, Assert.Single(result.Picks).PlayerId);   // 3年の候補1人だけ（0人でも通る形にしない）
     }
 
     [Fact]

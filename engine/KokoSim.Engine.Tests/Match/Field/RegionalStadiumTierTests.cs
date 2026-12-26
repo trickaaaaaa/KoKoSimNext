@@ -103,7 +103,7 @@ public sealed class RegionalStadiumTierTests
         Assert.Same(Stadium.AutumnFinals[kanagawa], RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), kanagawa, summer: false));
         Assert.Same(Stadium.AutumnFinals[kanagawa], RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), kanagawa));
         Assert.Same(Stadium.PrefLarge, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), null, summer: false));
-        // 他県・県不明は夏でも県営級、東京は夏秋とも神宮
+        // 県不明は県営級、それ以外の県は夏はその県の決勝球場（47県が揃った）。東京は夏秋とも神宮
         foreach (var pref in new int?[] { null, 11, 14, 46 })
             Assert.Same(SummerVenueOrGeneric(pref), RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), pref, summer: true));
         Assert.Same(Stadium.Jingu, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), 12, summer: true));
@@ -326,7 +326,7 @@ public sealed class RegionalStadiumTierTests
         Assert.Same(Stadium.PrefLarge, RegionalStadiumTier.ForStadium(roundsRemaining, new Xoshiro256Random(1), akita, summer: false));
     }
 
-    /// <summary>秋の会場を足しても夏は変わらない（夏に実在の会場を使うのは東京・神奈川・北海道・宮城・広島と <see cref="Stadium.SummerFinals"/> だけ）。</summary>
+    /// <summary>秋の会場を足しても夏は変わらない（夏は47県すべてに実在の会場がある＝東京・神奈川・北海道・宮城・広島は個別のプロパティ、残りは <see cref="Stadium.SummerFinals"/>）。</summary>
     [Fact]
     public void SummerFinalRounds_AreUnchangedByTheAutumnVenues()
     {

@@ -450,7 +450,10 @@ public static class BalanceTargetsLoader
                 "down" => SensitivityDirection.Down,
                 _ => throw new InvalidDataException($"ability_sensitivity.{where}.expect は up か down: '{s.Expect}'"),
             };
-            return new SideExpectation(dir, s.MinRuns);
+            // 下限の書き忘れ・書き間違い（min と取り違え等）は黙って0にせず弾く（0は明記すれば今も通る・issue #3090）。
+            if (s.MinRuns is not { } minRuns)
+                throw new InvalidDataException($"ability_sensitivity.{where}: up／down には min_runs（期待する向きに最低これだけ動く得点）が要る");
+            return new SideExpectation(dir, minRuns);
         }
 
         // 指標の期待: up／down は min（期待する向きに最低これだけ動く）、invariant は max_abs（差の絶対値の上限・issue #2119）。
@@ -473,7 +476,9 @@ public static class BalanceTargetsLoader
             };
             if (m.MaxAbs is not null)
                 throw new InvalidDataException($"ability_sensitivity.{where}: max_abs は invariant だけに書く（up／down は min）");
-            return new MetricExpectation(dir, m.Min ?? 0);
+            if (m.Min is not { } min)
+                throw new InvalidDataException($"ability_sensitivity.{where}: up／down には min（期待する向きに最低これだけ動く値）が要る");
+            return new MetricExpectation(dir, min);
         }
 
         // 試合数（issue #2216）: 書いたなら正の整数。
@@ -844,7 +849,7 @@ public static class BalanceTargetsLoader
     private sealed class SideDto
     {
         public string? Expect { get; set; }
-        public double MinRuns { get; set; }
+        public double? MinRuns { get; set; }
     }
 
     private sealed class KnownDefectDto

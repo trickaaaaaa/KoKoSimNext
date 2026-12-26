@@ -468,14 +468,15 @@ public sealed class ProspectGenerationTests
         // 相関係数ではなく、高Velocity群の平均Stuffが低Velocity群より大きいことを確認する。
         var pop = Cohort(C.TalentCenterDefault);
         var pitchers = pop.Where(p => PitcherRoleResolver.LeansPitcher(p)).ToList();
-        if (pitchers.Count < 10) return; // 投手が少ない場合はスキップ（統計的意味なし）
+        Assert.True(pitchers.Count >= 10, $"投手が{pitchers.Count}人しか居ない＝相関を見る材料が無い（0件で緑にしない）");
 
         var medianVelo = pitchers.Select(p => p.Level(AbilityKind.Velocity)).OrderBy(v => v)
             .ElementAt(pitchers.Count / 2);
         var highVelo = pitchers.Where(p => p.Level(AbilityKind.Velocity) >= medianVelo).ToList();
         var lowVelo = pitchers.Where(p => p.Level(AbilityKind.Velocity) < medianVelo).ToList();
 
-        if (lowVelo.Count == 0 || highVelo.Count == 0) return;
+        Assert.NotEmpty(highVelo);
+        Assert.NotEmpty(lowVelo);
 
         var avgStuffHigh = highVelo.Average(p => p.Level(AbilityKind.Stuff));
         var avgStuffLow = lowVelo.Average(p => p.Level(AbilityKind.Stuff));

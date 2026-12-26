@@ -106,7 +106,9 @@ public sealed class MetricTests
                 foreach (var (type, known) in new[] { (PitchType.Fastball, KnownFastball), (PitchType.Slider, KnownSlider) })
                     AssertKnown(Sampled.Evaluate(d.Id, new AnalyticsQuery(Pitcher) { PitchType = type }), known[d.Id]);
             }
-            else if (d.Subject == MetricSubject.Fielder) continue;   // 守備の手計算は FieldingMetricTests
+            else if (d.Subject == MetricSubject.Fielder)
+                // 守備の手計算は FieldingMetricTests。そこの表に無い守備の指標（足し忘れ）は赤にする（issue #3090）。
+                Assert.Contains(d.Id, FieldingMetricTests.HandComputedIds);
             else if (d.Id.StartsWith("PC") || d.Id.StartsWith("PB")) AssertKnown(Pit(Sampled, d.Id), Known[d.Id.Substring(1)]);   // 投手側は同じ球・打球を裏から見る
             else AssertKnown(d.Subject == MetricSubject.Batter ? Bat(Sampled, d.Id) : Pit(Sampled, d.Id), Known[d.Id]);
     }
@@ -278,7 +280,7 @@ public sealed class MetricTests
     public void NoData_EveryRatioIsMissing_AndCountsAreZero()
     {
         var empty = new MetricCalculator(new AnalyticsEventStore());
-        foreach (var subject in new[] { MetricSubject.Batter, MetricSubject.Pitcher, MetricSubject.PitchType })
+        foreach (var subject in new[] { MetricSubject.Batter, MetricSubject.Pitcher, MetricSubject.PitchType, MetricSubject.Fielder })
             foreach (var v in empty.EvaluateAll(subject, new AnalyticsQuery(Batter) { PitchType = PitchType.Fastball }))
             {
                 var def = MetricCatalog.Default[v.MetricId];

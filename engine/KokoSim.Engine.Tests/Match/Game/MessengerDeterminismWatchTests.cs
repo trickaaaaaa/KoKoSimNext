@@ -6,14 +6,16 @@ using Xunit;
 namespace KokoSim.Engine.Tests.Match.Game;
 
 /// <summary>
-/// 決定論ベースラインが伝令役の人選（issue #716）を見張れていること（issue #721）。
-/// 「messenger」カードで伝令役の係数を中立（常に1.0）に固定すると、少なくとも1シードの digest が変わる
-/// ＝AI の伝令で選んだ控えの効き目が試合結果に届いている。他のカードは控えが中立で、この差が出ない。
+/// 伝令役の人選（issue #716）の見張り（issue #721・#3090）。2本ある:
+/// ① 係数が試合に届いている検査＝伝令役の係数を中立にすると、500シードのどれかで digest が変わる（シードを広く取る）。
+/// ② ベースラインの見張りが効いている検査＝messenger カードのベースラインと同じシード（1〜50）のうち、中立にすると
+///   digest が変わる本数を数え、0本なら「シードを選び直す」と知らせる（0本だと人選の変更が指紋に出ない）。
+/// 他のカードは控えが中立で、この差が出ない。
 /// </summary>
 public sealed class MessengerDeterminismWatchTests
 {
     [Fact]
-    public void MessengerCard_DigestDependsOnMessengerFactor()
+    public void MessengerFactor_ReachesTheGame_Over500Seeds()
     {
         var neutral = new GameContext
         {
@@ -29,6 +31,22 @@ public sealed class MessengerDeterminismWatchTests
             .Any(seed => GameResultDigest.Sha256Of(DeterminismCards.RunMessenger(seed, new GameContext()))
                         != GameResultDigest.Sha256Of(DeterminismCards.RunMessenger(seed, neutral)));
         Assert.True(changed, "伝令役の係数を中立にしても digest が1つも変わらない＝人選が試合に届いていない（見張りが効かない）");
+    }
+
+    [Fact]
+    public void MessengerCard_BaselineSeeds_BranchOnTheMessengerFactor()
+    {
+        var neutral = new GameContext
+        {
+            Tactics = new TacticsCoefficients { MessengerFactorMin = 1.0, MessengerFactorMax = 1.0 },
+        };
+        var branching = DeterminismCards.Seeds()
+            .AsParallel()
+            .Count(seed => GameResultDigest.Sha256Of(DeterminismCards.RunMessenger(seed, new GameContext()))
+                           != GameResultDigest.Sha256Of(DeterminismCards.RunMessenger(seed, neutral)));
+        Assert.True(branching >= 1,
+            "messenger カードのベースライン（シード1〜50）に、伝令役の人選で結果が分かれる試合が1本も無い。"
+            + "このカードでは人選の変更が指紋に出ない＝messenger カードのシードを選び直すこと（issue #3090）");
     }
 
     [Fact]

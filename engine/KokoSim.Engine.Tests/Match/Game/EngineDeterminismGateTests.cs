@@ -5,9 +5,10 @@ using Xunit;
 namespace KokoSim.Engine.Tests.Match.Game;
 
 /// <summary>
-/// 決定論ゲート（設計者Claude指示）。打席単位ステップ化リファクタの前後で GameResult が1ビットも
-/// 変わらないことを保証する。代表カード（avg/tactics/modern）×50シードの GameResult ダイジェスト
-/// （スコア・全ログ・全統計・全カウンタ）を凍結ベースライン determinism-baseline.txt と照合する。
+/// 決定論ゲート（設計者Claude指示）。試合の流れが1ビットも変わらないことを保証する。
+/// 代表カード7枚（avg/tactics/modern/pitch-tactics/messenger/dh-weather/varied）×50シードの GameResult ダイジェスト
+/// （試合の流れと主な成績。<b>入っていない集計</b>は <see cref="GameResultDigest"/> の説明を見ること）を凍結ベースライン
+/// determinism-baseline.txt と照合する。
 /// 1シードでも不一致なら no-go（どのカード/シードが割れたかを列挙して失敗）。
 /// ゲート通過後も回帰テストとして恒久保持する。
 /// </summary>

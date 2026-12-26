@@ -662,15 +662,60 @@ events:
         }
     }
 
+    /// <summary>イベントの差し込み語を全部集める（会話の台詞・話者名のほか、通知フィードの文 Text／TextWithoutOb も。issue #3090）。</summary>
+    private static IEnumerable<string> PlaceholderKeysOf(GameEvent e)
+        => e.Variants.SelectMany(v => v.Lines)
+            .SelectMany(line => EventTextFormat.KeysIn(line.Say).Concat(EventTextFormat.KeysIn(line.Name)))
+            .Concat(EventTextFormat.KeysIn(e.Text))
+            .Concat(e.TextWithoutOb is { } t ? EventTextFormat.KeysIn(t) : Enumerable.Empty<string>());
+
     [Fact]
     public void RepositoryTable_UsesOnlyKnownPlaceholders()
     {
         // 差し込み語の書き間違いは「{plyaer}」のまま画面に出る。データ側で先に止める。
         foreach (var e in RepositoryEvents())
-        foreach (var v in e.Variants)
-        foreach (var line in v.Lines)
-        foreach (var key in EventTextFormat.KeysIn(line.Say).Concat(EventTextFormat.KeysIn(line.Name)))
+        foreach (var key in PlaceholderKeysOf(e))
             Assert.True(EventTextFormat.KnownKeys.Contains(key), $"{e.Id}: 未知の差し込み語 {{{key}}}");
+    }
+
+    /// <summary>data/events.yaml の冒頭の表「語→それだけが渡すイベント」。ほかのイベントで使うと画面に {語} のまま出る。</summary>
+    private static readonly Dictionary<string, string[]> RestrictedKeys = new()
+    {
+        ["injury"] = new[] { "injury_occurred" },
+        ["weeks"] = new[] { "injury_occurred" },
+        ["mentor_years"] = new[] { "mgr_mentor" },
+        ["mvp_deed"] = new[] { "postgame_mvp" },
+        ["region"] = new[] { "regional_qualified", "regional_playoff", "jingu_qualified" },
+        ["season"] = new[] { "district_league_qualified", "district_qualified" },
+        ["camp_cost"] = new[] { "summer_camp", "winter_camp" },
+        ["camp_weeks"] = new[] { "summer_camp", "winter_camp" },
+        ["camp_mult"] = new[] { "summer_camp", "winter_camp" },
+        ["area"] = new[] { "mgr_big_loss", "coaching_seminar" },
+        ["lesson"] = new[] { "mgr_big_loss", "coaching_seminar" },
+        ["rival"] = new[] { "mgr_rival_lesson", "coaching_seminar" },
+        ["seminar_cost"] = new[] { "coaching_seminar" },
+        ["seminar_boost"] = new[] { "coaching_seminar" },
+    };
+
+    [Fact]
+    public void RepositoryTable_RestrictedPlaceholders_AreUsedOnlyByTheirEvents()
+    {
+        var used = 0;
+        foreach (var e in RepositoryEvents())
+        foreach (var key in PlaceholderKeysOf(e).Distinct())
+        {
+            if (RestrictedKeys.TryGetValue(key, out var owners))
+            {
+                used++;
+                Assert.True(owners.Contains(e.Id), $"{e.Id}: {{{key}}} は {string.Join("/", owners)} だけが渡す語");
+            }
+            else if (key is "drafted" or "missed")
+            {
+                used++;
+                Assert.StartsWith("draft_scene_", e.Id);
+            }
+        }
+        Assert.True(used >= 5, $"制限つきの差し込み語の使用が {used} 件しか見つからない（表と data の対応が崩れていないか）");
     }
 
     /// <summary>

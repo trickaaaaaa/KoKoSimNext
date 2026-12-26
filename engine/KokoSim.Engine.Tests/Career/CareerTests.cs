@@ -182,8 +182,11 @@ public sealed class CareerTests
         // 勝数係数を半分にした（#981）ので育ちが遅く、シード7は20年で届かない。届くシード（12本中5本）を使う。
         var t = RunWithAutumn(20, 5);
         Assert.True(t.SenbatsuAppearances >= 1, $"センバツ出場が生涯0回: {t.SenbatsuAppearances}");
-        // 神宮出場（地区優勝）はセンバツ出場を含意しないが、記録が立つ年はセンバツ経路と整合。
-        Assert.All(t.Years.Where(y => y.ReachedJingu), y => Assert.True(y.ReachedSenbatsu));
+        // 神宮に出た年はセンバツにも出ている（神宮枠＝神宮優勝校の地区に1枠付く）。神宮に出た年が1年以上あることも確かめる
+        // （0年だと下の検査が空回りする）。
+        var jinguYears = t.Years.Where(y => y.ReachedJingu).ToList();
+        Assert.NotEmpty(jinguYears);
+        Assert.All(jinguYears, y => Assert.True(y.ReachedSenbatsu));
         Assert.Equal(t.Years.Count(y => y.ReachedSenbatsu), t.SenbatsuAppearances);
     }
 

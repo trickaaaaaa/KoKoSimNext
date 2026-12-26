@@ -82,10 +82,11 @@ public sealed class LeftPitcherExperienceRegressionTests
     }
 
     [Fact]
-    public void Deficit_DoesNotChangeAnything_WhenCallerGatesToZero()
+    public void Deficit_ZeroRun_IsDeterministic()
     {
-        // 右投手相手は呼び出し側（GameEngine.BuildAtBatContext）が常に0を渡す＝この境界の恒等性を
-        // deficit=0 の2回実行がビット単位で一致することで確認する（1ビットも変わらない, issue 完了条件）。
+        // deficit=0 の同じ呼び出しがビット単位で一致する（決定論）だけを見る。
+        // 「右投手相手は対左経験によらず1ビットも変わらない」（GameEngine の左投手だけの分岐）は
+        // 試合エンジンを通す GateIdentityTests が見張る（issue #3090）。
         var a = Run(2000, 7UL, 0.0);
         var b = Run(2000, 7UL, 0.0);
         Assert.Equal(a.OnBase, b.OnBase);

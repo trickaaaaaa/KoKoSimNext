@@ -497,7 +497,7 @@ public sealed class ScoutingTests
 
         var weak = ScoutModel.OpportunityScore(candidate, weakRoster, Strength);
         var strong = ScoutModel.OpportunityScore(candidate, strongRoster, Strength);
-        Assert.True(weak >= strong, $"弱いロスターの方が空きが大きくない: weak={weak:F2} strong={strong:F2}");
+        Assert.True(weak > strong, $"弱いロスターの方が空きが大きくない: weak={weak:F2} strong={strong:F2}");
     }
 
     /// <summary>
