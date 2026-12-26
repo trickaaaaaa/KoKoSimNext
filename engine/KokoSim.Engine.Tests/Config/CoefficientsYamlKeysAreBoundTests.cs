@@ -143,6 +143,27 @@ public sealed class CoefficientsYamlKeysAreBoundTests
     private static Type? ListElementType(Type t)
         => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(List<>) ? t.GetGenericArguments()[0] : null;
 
+    /// <summary>
+    /// games_10k_summer で上書きできるのは得点・球数・イニングの3つだけ（issue #3065）。
+    /// ほかの指標を書くと DTO 未束縛として赤になる（前は GamesDto を共有していたので束縛が通り、値が黙って捨てられた）。
+    /// </summary>
+    [Fact]
+    public void GamesSummer_OnlyRunsPitchesInnings_AreBound()
+    {
+        var dtoType = typeof(BalanceTargetsLoader).GetNestedType("RootDto", BindingFlags.NonPublic)!;
+        var yaml = new YamlStream();
+        yaml.Load(new StringReader("""
+            games_10k_summer:
+              runs_per_team: { min: 1, max: 2 }
+              pitches_per_game: { min: 1, max: 2 }
+              innings_per_game: { min: 1, max: 2 }
+              errors_per_game: { min: 1, max: 2 }
+            """));
+        var unbound = new List<string>();
+        Walk((YamlMappingNode)yaml.Documents[0].RootNode, dtoType, "", unbound);
+        Assert.Equal(new[] { "games_10k_summer.errors_per_game" }, unbound);
+    }
+
     private static void Walk(YamlMappingNode node, Type dtoType, string path, List<string> unbound)
     {
         // [YamlMember(Alias=…)] が付いていればその名前、無ければ規約変換（snake_case）で束縛される。

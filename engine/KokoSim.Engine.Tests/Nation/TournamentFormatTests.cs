@@ -184,10 +184,25 @@ public sealed class TournamentFormatTests
         var qualified = 0;
         for (ulong s = 0; s < 20; s++)
         {
-            var r = PrefTournamentEngine.Run(fmt, teams, Coeff, new Xoshiro256Random(s), recommended);
+            var r = PrefTournamentEngine.Run(fmt, teams, Coeff, new Xoshiro256Random(s), new[] { recommended });
             if (r.FinalPlacement.Take(2).Any(q => q.Id == 999)) qualified++;
         }
         Assert.True(qualified > 10, $"予選免除の最強推薦校が地区大会へ届く回数が少なすぎる: {qualified}/20");
+    }
+
+    [Fact]
+    public void PrefEngine_RecommendedInsideEntrants_AppearsOnlyOnceInPlacement()
+    {
+        // 推薦校が県の全校（entrants）に含まれたまま渡されても、地区予選に出ず県大会から1回だけ登場する（issue #3065）。
+        var fmt = KokoSim.Config.PrefFormatLoader.LoadFromFile(DataFile("pref-formats/kanagawa.yaml"));
+        var teams = Schools(60, districtMod: 7);
+        for (ulong s = 0; s < 10; s++)
+        {
+            var r = PrefTournamentEngine.Run(fmt, teams, Coeff, new Xoshiro256Random(s), new[] { teams[3], teams[4] });
+            Assert.Equal(r.FinalPlacement.Count, r.FinalPlacement.Select(x => x.Id).Distinct().Count());
+            Assert.Contains(r.FinalPlacement, x => x.Id == teams[3].Id);
+            Assert.Contains(r.FinalPlacement, x => x.Id == teams[4].Id);
+        }
     }
 
     [Fact]
@@ -196,7 +211,7 @@ public sealed class TournamentFormatTests
         var fmt = KokoSim.Config.PrefFormatLoader.LoadFromFile(DataFile("pref-formats/hyogo.yaml"));
         var teams = Schools(60, districtMod: 5); // 5地区
         var recommended = Sch(999, 95.0, district: 0);
-        var r = PrefTournamentEngine.Run(fmt, teams, Coeff, new Xoshiro256Random(7), recommended);
+        var r = PrefTournamentEngine.Run(fmt, teams, Coeff, new Xoshiro256Random(7), new[] { recommended });
         Assert.Equal(r.Champion, r.FinalPlacement[0]);
         Assert.Equal(r.FinalPlacement.Count, r.FinalPlacement.Select(s => s.Id).Distinct().Count());
     }
@@ -213,7 +228,7 @@ public sealed class TournamentFormatTests
 
         // 推薦校（地区予選に出ない1校）を足して県大会へ出すと41校が1つずつ現れる
         var recommended = Sch(9999, 95.0, district: 0);
-        var r = PrefTournamentEngine.Run(fmt, teams, Coeff, new Xoshiro256Random(7), recommended);
+        var r = PrefTournamentEngine.Run(fmt, teams, Coeff, new Xoshiro256Random(7), new[] { recommended });
         Assert.Equal(41, r.FinalPlacement.Count);
         Assert.Contains(r.FinalPlacement, sc => sc.Id == 9999);
     }

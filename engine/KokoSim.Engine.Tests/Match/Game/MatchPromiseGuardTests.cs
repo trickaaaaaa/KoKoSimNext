@@ -143,6 +143,22 @@ public sealed class MatchPromiseGuardTests
     }
 
     [Fact]
+    public void StartedGame_IsFalseForSomeoneWhoCameInLater()
+    {
+        // 「代打を出さない」はスタメンの子だけ（途中出場の子に代打を送っても破りにならない・issue #3065）。
+        var bench = new[] { Reserve(20, FieldPosition.LeftField), Reserve(21, FieldPosition.LeftField) };
+        var state = new TeamState(MakeTeam(bench, Guard(noPinchHitFor: new[] { 1, 20 })));
+        var first = state.PeekBatter();
+        Assert.True(state.StartedGame(first));
+        Assert.True(state.PinchHitNext(bench[0]));
+        var batter = state.PeekBatter();
+        Assert.Equal(20, batter.SourceId);
+        Assert.False(state.StartedGame(batter));   // 控えから出た子
+        Assert.True(state.StartedGame(first));     // 代打を送られた元の子は、スタメンだったまま
+        Assert.True(state.PromiseGuard!.BlocksPinchHitFor(batter));   // 約束の対象ではある＝止める所でスタメンを見る
+    }
+
+    [Fact]
     public void GuardFor_BuildsOnlyFromLivePromises()
     {
         var roster = new List<DevelopingPlayer>

@@ -209,9 +209,14 @@ public static class ScoutPromiseJudge
         };
     }
 
-    /// <summary>代打を送られると「代打を出さないで」を破る打者か（交代画面の警告に使う。状態は書き換えない）。</summary>
-    public static bool BreaksWhenPinchHitFor(DevelopingPlayer batter, TournamentKind kind)
+    /// <summary>
+    /// 代打を送られると「代打を出さないで」を破る打者か（交代画面の警告に使う。状態は書き換えない）。
+    /// 試合後の判定（<see cref="AfterOfficialGame"/>）と同じ物差し＝<paramref name="isStarter"/>（この試合のスタメンか）が要る。
+    /// 途中出場の子に代打を送っても破りにならない（設計書04 §2.4「スタメンで出た公式戦で代打を送られた」）。
+    /// </summary>
+    public static bool BreaksWhenPinchHitFor(DevelopingPlayer batter, TournamentKind kind, bool isStarter)
     {
+        if (!isStarter) return false;
         var inFirstYearWindow = kind == TournamentKind.Summer || kind == TournamentKind.SummerKoshien || IsAutumn(kind);
         return batter.PromiseStatus == ScoutPromiseStatus.Active && batter.Promise == ScoutPromiseKind.NoPinchHitter
                && batter.Grade == 1 && inFirstYearWindow;
@@ -232,7 +237,8 @@ public static class ScoutPromiseJudge
         foreach (var p in roster)
         {
             if (p.PromiseStatus != ScoutPromiseStatus.Active || p.Id <= 0) continue;
-            if (BreaksWhenPinchHitFor(p, kind)) noPinchHitFor.Add(p.Id);
+            // スタメンかどうかは試合前に分からない＝見張りには「約束の対象か」だけ入れ、止める所（GameEngine）でスタメンを見る。
+            if (BreaksWhenPinchHitFor(p, kind, isStarter: true)) noPinchHitFor.Add(p.Id);
             if (p.Promise == ScoutPromiseKind.NoBunt && p.Grade == 1 && inFirstYearWindow) noBunt.Add(p.Id);
             if (p.Promise == ScoutPromiseKind.RestFirstSummer && p.Grade == 1 && isSummer) noEntry.Add(p.Id);
             if (BreaksOnEntry(p, pitches: true, kind, pitchDayStamp) && p.Promise == ScoutPromiseKind.NoConsecutiveDays)

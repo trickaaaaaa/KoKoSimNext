@@ -33,6 +33,14 @@ public static class AutumnFlowEngine
         Stages = new[] { new StageFormat { Name = "県大会", Type = StageType.Knockout } },
     };
 
+    /// <summary>
+    /// 夏の代表校（県Idごと。<c>seed_exemption</c> の県は地区予選を免除され県大会から出る。東京は東西の2校）を
+    /// 県ごとにまとめる（<see cref="Run"/> の <c>recommended</c> へ渡す）。
+    /// </summary>
+    public static IReadOnlyDictionary<int, IReadOnlyList<School>> RecommendedBy(IEnumerable<School> summerReps)
+        => summerReps.GroupBy(s => s.PrefectureId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<School>)g.ToList());
+
     public static AutumnFlowResult Run(
         NationState nation,
         PrefectureTable prefTable,
@@ -42,7 +50,7 @@ public static class AutumnFlowEngine
         int year,
         IRandomSource rng,
         IReadOnlyDictionary<string, PrefFormat>? prefFormats = null,
-        IReadOnlyDictionary<int, School>? recommended = null,
+        IReadOnlyDictionary<int, IReadOnlyList<School>>? recommended = null,
         SchoolRecordBook? records = null)
     {
         prefFormats ??= new Dictionary<string, PrefFormat>();
@@ -57,7 +65,7 @@ public static class AutumnFlowEngine
             if (entrants.Count == 0) continue;
 
             var fmt = prefFormats.TryGetValue(info.Name, out var f) ? f : DefaultKnockout;
-            School? rec = null;
+            IReadOnlyList<School>? rec = null;
             if (recommended is not null) recommended.TryGetValue(pref.Id, out rec);
             prefResults[pref.Id] = PrefTournamentEngine.Run(fmt, entrants, coeff, rng, rec);
         }

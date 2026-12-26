@@ -4016,9 +4016,10 @@ public static class GameEngine
                 SubSituationFor(offense, defense, ctx, inning, outs, bases),
                 rng.Fork(TacticsCallStreamId(inning, isTop, paIndex, PinchHitSalt)))
             is { } sub
-            // 約束の見張り: 「代打を出さないで」の打者へは送らない／「1年夏は出さないで」の控えは出さない。
+            // 約束の見張り: 「代打を出さないで」のスタメンの打者へは送らない（途中出場の子は破りにならない・試合後の判定と同じ）／「1年夏は出さないで」の控えは出さない。
             && !(offense.PromiseGuard is { } guard
-                 && (guard.BlocksEntry(sub) || guard.BlocksPinchHitFor(offense.PeekBatter()))))
+                 && (guard.BlocksEntry(sub)
+                     || (guard.BlocksPinchHitFor(offense.PeekBatter()) && offense.StartedGame(offense.PeekBatter())))))
         {
             offense.PinchHitNext(sub);
         }

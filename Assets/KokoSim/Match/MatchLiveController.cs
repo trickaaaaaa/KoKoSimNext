@@ -6563,6 +6563,22 @@ namespace KokoSim.Unity.Match
             }
         }
 
+        /// <summary>スクショ用（issue #3065）: いまの打者を1年生にして約束「代打を出さない」を持たせ、公式戦の最中にする。交代パネルの警告の確認用。</summary>
+        public void PromiseNoPinchHitForCapture()
+        {
+            if (!KokoSim.Unity.Shell.ScoutPromiseTracker.InOfficialTournament)
+                KokoSim.Unity.Shell.TournamentEntry.Enter(KokoSim.Engine.Season.TournamentKind.Summer);
+            var opt = _prog.SubstitutionOptions(_managerIsAway, ShownOffenseIsTop);
+            var id = opt.Lineup[opt.UpcomingBatterSlot].SourceId;
+            foreach (var p in KokoSim.Unity.Shell.RosterService.Roster)
+            {
+                if (p.Id != id) continue;
+                p.Grade = 1;   // この約束は1年目の夏・秋だけ
+                p.Promise = KokoSim.Engine.Season.ScoutPromiseKind.NoPinchHitter;
+                p.PromiseStatus = KokoSim.Engine.Season.ScoutPromiseStatus.Active;
+            }
+        }
+
         /// <summary>スクショ用: 選手交代モーダルを開く（局面に合う種別で開く）。</summary>
         public void OpenSubstitutionForCapture() => _subPanel?.Open();
 
