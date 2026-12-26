@@ -1127,8 +1127,10 @@ public static class BaserunningModel
                 ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             var r2DpDelay = r2Running ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             var r3DpDelay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
+            // 本塁の勝負（後段）と同じ遅れ。重盗で走っていた三塁走者はゴロを読む遅れが無い（#2998）。
+            var r3HomeDelay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.HomeGrounderStartDelaySeconds;
             (extraOuts, batterSafeOnFc, dpTarget, r1AdvanceRecorded, tagOutAtSeconds) = ResolveDoublePlay(
-                bases, batter, r1, r2, r3, dp, coeff, rng, mv, r1DpDelay, r2DpDelay, r3DpDelay, currentOuts, dpWild);
+                bases, batter, r1, r2, r3, dp, coeff, rng, mv, r1DpDelay, r2DpDelay, r3DpDelay, currentOuts, dpWild, r3HomeDelay);
             if (extraOuts > 0)
             {
                 // どの塁を攻めたかで空ける走者が違う（Q31）。二塁/三塁が空けば、後続の押し出し進塁
@@ -1631,7 +1633,7 @@ public static class BaserunningModel
             {
                 // フライ捕球＝タッチアップ（design-14 P3-11）。18%固定でなく犠飛と同じ物理レース。
                 // フライではフォースが掛からない（r2Forced は必ず false）ので分岐を分けない。
-                ResolveFlyTagUp(bases, r2, 2, fly2, coeff, rng, mv, ref extraOuts, returnThrowUsed);
+                ResolveFlyTagUp(bases, r2, 2, fly2, coeff, rng, mv, ref extraOuts, ref returnThrowUsed);
                 r2 = null; // 進塁・憤死・自重のいずれでも帰趨はここで確定（自重時は bases.Second のまま）。
             }
             // フライで先に追加アウトが出た打席（extraOuts>0）は進めない＝固定確率の進塁打はゴロ・home無しだけ（#1130）。
@@ -1654,7 +1656,7 @@ public static class BaserunningModel
             {
                 // 一塁→二塁のタッチアップ（design-14 P3-11）。二塁への送球は最短なので、
                 // 浅い・中くらいのフライでは到達見込みが送り閾値に届かず自重する＝実物どおり稀になる。
-                ResolveFlyTagUp(bases, r1, 1, fly1, coeff, rng, mv, ref extraOuts, returnThrowUsed);
+                ResolveFlyTagUp(bases, r1, 1, fly1, coeff, rng, mv, ref extraOuts, ref returnThrowUsed);
             }
             else if (r1Forced || (home is not { IsFly: true } && MathUtil.Chance(coeff.ProductiveOutAdvanceProb, rng)))
             {
@@ -1951,7 +1953,7 @@ public static class BaserunningModel
     private static void ResolveFlyTagUp(
         BaseState bases, Player runner, int fromBase, HomePlayContext fly,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv,
-        ref int extraOuts, bool throwUsed = false)
+        ref int extraOuts, ref bool throwUsed)
     {
         var p = fromBase == 2
             ? HomePlayResolver.TagUpThirdParams(fly.Field, coeff)
@@ -1968,6 +1970,7 @@ public static class BaserunningModel
             if (fromBase == 2) { bases.Third = runner; bases.Second = null; } else { bases.Second = runner; bases.First = null; }
             return;
         }
+        throwUsed = true; // 送球の勝負を引く＝1球は1か所。後続（一塁走者）のタッチアップは勝負なしで進む（#2998）。
 
         var margin = HomePlayResolver.TagUpMargin(runner, fromBase, fly.Situation, fly.Field, coeff, p);
         var closeCall = Math.Abs(margin) < coeff.CloseCallMarginSeconds;
@@ -2036,7 +2039,7 @@ public static class BaserunningModel
     private static (int ExtraOuts, bool BatterSafeOnFc, DoublePlayForceTarget Target, bool R1AdvanceRecorded, double? TagOutAtSeconds) ResolveDoublePlay(
         BaseState bases, Player batter, Player r1, Player? r2, Player? r3, HomePlayContext home,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv,
-        double r1Delay, double r2Delay, double r3Delay, int currentOuts, DoublePlayWild? wild = null)
+        double r1Delay, double r2Delay, double r3Delay, int currentOuts, DoublePlayWild? wild = null, double? r3HomeDelay = null)
     {
         // 一・三塁（二塁は空き）の内野前進も同じ扱い（issue #2568）: 前進守備は「1点を防ぐ」ための指示＝無死は二塁へ投げず
         // 本塁の勝負を先に見る。1死は併殺でチェンジにできる見込みと本塁で刺せる見込みを比べて高いほうを選ぶ。
@@ -2045,7 +2048,7 @@ public static class BaserunningModel
             && home.InfieldDepth == Tactics.DefenseDepth.In;
         if ((home.RunEndsGame || infieldInFirstAndThird) && r3 is not null)
             return ResolveDoublePlayWhenRunEndsGame(
-                bases, batter, r1, r2, r3, home, coeff, rng, mv, r1Delay, r2Delay, r3Delay, currentOuts, wild);
+                bases, batter, r1, r2, r3, home, coeff, rng, mv, r1Delay, r2Delay, r3Delay, currentOuts, wild, r3HomeDelay ?? coeff.HomeGrounderStartDelaySeconds);
 
         var thirdCandidate = r2 is not null && home.FielderRole == FieldPosition.ThirdBase;
         // 本塁のフォースは満塁（一・二・三塁とも占有）でなければ成立しない（ApplyRunnerAdvance の r3Forced と同じ定義）。
@@ -2176,12 +2179,12 @@ public static class BaserunningModel
         ResolveDoublePlayWhenRunEndsGame(
         BaseState bases, Player batter, Player r1, Player? r2, Player r3, HomePlayContext home,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv,
-        double r1Delay, double r2Delay, double r3Delay, int currentOuts, DoublePlayWild? wild)
+        double r1Delay, double r2Delay, double r3Delay, int currentOuts, DoublePlayWild? wild, double r3HomeDelay)
     {
         // 本塁へ投げたときに走者が生きる見込み（後段の本塁の勝負と同じ式）。満塁なら本塁はフォース（issue #2447）。
         var homeThrowParams = r2 is not null ? HomePlayResolver.HomeForceParams(coeff) : HomePlayResolver.HomeParams(coeff);
         var pSafeOnHomeThrow = HomePlayResolver.SuccessProbability(
-            r3, 3, home.Situation, home.Field, coeff, homeThrowParams, coeff.HomeGrounderStartDelaySeconds);
+            r3, 3, home.Situation, home.Field, coeff, homeThrowParams, r3HomeDelay);
         HomePlaySituation StepOn(HomePlayResolver.BasePlayParams force) => home.Situation with
         {
             BallFieldedPoint = force.TargetPoint,

@@ -854,9 +854,25 @@ public sealed class TeamState
         return new LivePitcherToday(
             p.SourceId, p.UniformNumber, p.Name, p.Throws,
             a?.Pitches ?? 0, a?.Outs ?? 0, a?.Runs ?? 0, a?.SO ?? 0, p.ConditionValue,
-            p.Grade, PitcherChanges + 1, StaminaRemainingOf(p, FatiguePitches + pendingPitches),
+            p.Grade, ReliefOrderOf(p), StaminaRemainingOf(p, FatiguePitches + pendingPitches),
             pendingPitches, a?.BB ?? 0, a?.HB ?? 0, a?.EarnedRuns ?? 0,
             EffectiveBaseStamina(p), PriorWeekPitchesOf(p), _weeklyPitchLimit, p.Bats, p.Pitching.Style);
+    }
+
+    /// <summary>
+    /// 登板順（1＝先発・2＝2番手…）。実際に投げた投手の並び（<see cref="_appearances"/>・初登板の順）から出す。
+    /// すでに投げていればその順番、まだなら「投げた投手の人数＋1」（いまの投手がまだ投げていなければその次を空けておく）。
+    /// <see cref="PitcherChanges"/> は代打→守りの頭の継投などで1球も投げずに増えるので使わない（#2998）。
+    /// </summary>
+    private int ReliefOrderOf(Player p)
+    {
+        var seen = new List<Player>();
+        foreach (var (key, _) in _appearances)
+            if (!seen.Exists(k => k.Equals(key))) seen.Add(key);
+        var idx = seen.FindIndex(k => k.Equals(KeyOf(p)));
+        if (idx >= 0) return idx + 1;
+        var currentPitched = seen.Exists(k => k.Equals(KeyOf(CurrentPitcher)));
+        return seen.Count + 1 + (ReferenceEquals(p, CurrentPitcher) || currentPitched ? 0 : 1);
     }
 
     /// <summary>ライブ観戦の控え（未出場の交代候補・背番号順）。打順は持たないので Order=0。観測データ。</summary>
@@ -889,7 +905,7 @@ public sealed class TeamState
             list.Add(new LivePitcherToday(
                 p.SourceId, p.UniformNumber, p.Name, p.Throws,
                 a?.Pitches ?? 0, a?.Outs ?? 0, a?.Runs ?? 0, a?.SO ?? 0, p.ConditionValue,
-                p.Grade, PitcherChanges + 2, 1.0, Walks: a?.BB ?? 0, HitByPitch: a?.HB ?? 0,
+                p.Grade, ReliefOrderOf(p), 1.0, Walks: a?.BB ?? 0, HitByPitch: a?.HB ?? 0,
                 EarnedRuns: a?.EarnedRuns ?? 0, Bats: p.Bats, Style: p.Pitching.Style));
         }
         return list;
@@ -1003,6 +1019,11 @@ public sealed class TeamState
         _pendingPitchBattingOverride = null;
         return v;
     }
+
+    /// <summary>1球の守備上書き（配球/ギア/陣形/バントシフト）が予約されたまま残っているか。読むだけ（issue #2998）。</summary>
+    public bool HasPendingPitchDefenseOverride =>
+        _pendingPitchPolicy is not null || _pendingPitchGear is not null || _pendingPitchInfield is not null
+        || _pendingPitchOutfield is not null || _pendingPitchBuntShift is not null;
 
     /// <summary>予約された守備上書き（配球/ギア/陣形）を読み出して消費する（1球限り）。</summary>
     public (PitchPolicy? Policy, Pitching.PitcherGear? Gear, DefenseDepth? Infield, DefenseDepth? Outfield, bool? BuntShift)
@@ -1208,8 +1229,9 @@ public sealed class TeamState
     public void NotePitchingResult(PlateAppearanceResult r, int rattledThreshold, int outsThisPa, int recoveryOuts,
         int runsThisPa = 0)
     {
+        // 打者が生きてアウトが増えなかった打席（野選の全員セーフ・振り逃げ）も出塁（#2998）。
         if (r.IsHit() || r is PlateAppearanceResult.Walk or PlateAppearanceResult.HitByPitch
-            or PlateAppearanceResult.ReachedOnError)
+            or PlateAppearanceResult.ReachedOnError || outsThisPa == 0)
         {
             _consecutiveBaserunners++;
             if (_consecutiveBaserunners >= rattledThreshold) PitcherRattled = true;

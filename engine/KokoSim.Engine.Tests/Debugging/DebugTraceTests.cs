@@ -243,7 +243,7 @@ public sealed class DebugTraceTests
         for (var i = 0; i < result.Log.Count; i++)
         {
             Assert.Equal(result.Log[i].Result, sink.PlateAppearances[i].Result);
-            Assert.Equal(result.Log[i].RunsScored, sink.PlateAppearances[i].Rbi);
+            Assert.Equal(result.Log[i].Rbi, sink.PlateAppearances[i].Rbi);   // 打点（得点ではない・#2998）
             Assert.Equal(result.Log[i].Pitches, sink.PlateAppearances[i].Pitches);
             Assert.InRange(sink.PlateAppearances[i].OutsAfter, 0, 3);
         }
