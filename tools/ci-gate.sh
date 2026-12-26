@@ -68,7 +68,7 @@ if [ -z "$base" ] || [ -z "${base//0/}" ] || ! git -C "$ROOT" cat-file -e "${bas
 fi
 echo "基準: ${what} ${base}"
 # CI の定義（シャードの分け方・Heavy の回し方）を変えたら、Heavy が実際に回るかを確かめる
-if git -C "$ROOT" diff --name-only "$base...HEAD" | grep -qxE '\.github/workflows/ci\.yml|tools/ci-gate\.sh'; then
+if git -C "$ROOT" diff --name-only "$base...HEAD" | grep -xE '\.github/workflows/ci\.yml|tools/ci-gate\.sh' >/dev/null; then
   echo "Heavy 要: CI の定義を変更"; heavy_needed
 fi
 if [ "$EVENT" = pull_request ] && printf '%s' "${PR_HEAD:-}" | grep -qxE 'issue/[0-9]+-agent' \

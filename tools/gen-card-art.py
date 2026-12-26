@@ -285,7 +285,7 @@ def field_card(field, hm, key, side):
     img = field.transform((full, h), Image.AFFINE, (k, 0, x0, 0, k, CROP_Y0), Image.BICUBIC).convert("RGBA")
     miss = int((field.width - x0) / k)               # 元絵が足りない右端の列（ここは隣に隠れる）
     if miss < full:
-        img.paste(img.crop((2 * miss - full - 2, 0, miss - 2, h)).transpose(Image.FLIP_LEFT_RIGHT), (miss - 2, 0))
+        img.paste(img.crop((2 * miss - full - 4, 0, miss - 2, h)).transpose(Image.FLIP_LEFT_RIGHT), (miss - 2, 0))
     lay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
 

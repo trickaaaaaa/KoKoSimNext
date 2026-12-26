@@ -138,7 +138,8 @@ dialog::backdrop{background:rgba(19,21,18,.62)}
 """
 
 JS = r"""
-const TILE = __FRAME__;
+const TILE0 = __FRAME__;
+let tile = TILE0;   // いまの1コマの幅（×1/×2 のボタンで更新）
 const DATA = __DATA__;
 const state = {playing: !window.matchMedia('(prefers-reduced-motion: reduce)').matches, speed: 1, t: 0};
 const tiles = [];
@@ -174,7 +175,7 @@ function build(){
       const btn = document.createElement('button');
       btn.className = 'stage';
       btn.dataset.n = it.n;
-      btn.style.backgroundSize = (TILE * it.f) + 'px auto';
+      btn.style.backgroundSize = (tile * it.f) + 'px auto';
       btn.setAttribute('aria-label', it.n + ' を拡大');
       btn.addEventListener('click', () => openClip(it));
       const cap = document.createElement('figcaption');
@@ -201,7 +202,7 @@ function loop(now){
   for (const t of tiles){
     if (!t.el.dataset.on) continue;
     const f = Math.floor((state.t / t.it.d) * t.it.f) % t.it.f;
-    t.el.style.backgroundPositionX = (-f * TILE) + 'px';
+    t.el.style.backgroundPositionX = (-f * tile) + 'px';
   }
   if (modal.open && cur){
     if (state.playing){
@@ -253,8 +254,9 @@ document.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click
     o.setAttribute('aria-pressed', String(o === b)));
 }));
 document.querySelectorAll('[data-tile]').forEach(b => b.addEventListener('click', () => {
-  document.documentElement.style.setProperty('--tile', b.dataset.tile + 'px');
-  tiles.forEach(t => t.el.style.backgroundSize = (parseInt(b.dataset.tile, 10) * t.it.f) + 'px auto');
+  tile = parseInt(b.dataset.tile, 10);
+  document.documentElement.style.setProperty('--tile', tile + 'px');
+  tiles.forEach(t => t.el.style.backgroundSize = (tile * t.it.f) + 'px auto');
   document.querySelectorAll('[data-tile]').forEach(o =>
     o.setAttribute('aria-pressed', String(o === b)));
 }));
