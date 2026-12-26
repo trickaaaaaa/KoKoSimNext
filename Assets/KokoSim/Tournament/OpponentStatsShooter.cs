@@ -48,7 +48,17 @@ namespace KokoSim.Unity.Tournament
 
         private readonly StringBuilder _log = new StringBuilder();
 
+        private KokoSim.Unity.Match.CaptureHarnessGuard _guard;
+
+        private void OnDestroy() => _guard?.Restore();
+
         private IEnumerator Start()
+        {
+            _guard = new KokoSim.Unity.Match.CaptureHarnessGuard();
+            return _guard.Wrap(Body());
+        }
+
+        private IEnumerator Body()
         {
             Application.runInBackground = true;
             Time.captureDeltaTime = 1f / 30f;

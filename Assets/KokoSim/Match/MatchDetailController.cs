@@ -31,6 +31,8 @@ namespace KokoSim.Unity.Match
         {
             _root = GetComponent<UIDocument>().rootVisualElement;
             _plays = PlaybackSamples.All;
+            _speed = 1f;      // ボタンの点灯は UXML の初期状態（×1）へ戻るので、速度も合わせる（#3009）
+            _paused = false;
 
             // 球場再生要素をステージへ差し込む（mock: canvas）。
             var host = _root.Q<VisualElement>("field-host");
@@ -93,6 +95,7 @@ namespace KokoSim.Unity.Match
         {
             _play = p;
             _t = 0;
+            _paused = false;   // CaptureSeek で止めた後も、プレーを選び直せば再生が始まる（#3009）
             _view.SetPlay(p);
             foreach (var b in _playButtons) b.EnableInClassList("chip-btn--on", b.text == p.Name);
             RenderFrame();

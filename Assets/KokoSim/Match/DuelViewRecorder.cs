@@ -20,7 +20,17 @@ namespace KokoSim.Unity.Match
         // リポジトリ直下の out/（Git 管理外）。以前は手元の一時フォルダの直書きで、ほかの環境では出力が見つからなかった
         private static string Dir => System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "out", "duel-rec"));
 
+        private KokoSim.Unity.Match.CaptureHarnessGuard _guard;
+
+        private void OnDestroy() => _guard?.Restore();
+
         private IEnumerator Start()
+        {
+            _guard = new KokoSim.Unity.Match.CaptureHarnessGuard();
+            return _guard.Wrap(Body());
+        }
+
+        private IEnumerator Body()
         {
             Application.runInBackground = true;
             MatchLiveController.CaptureMode = true;

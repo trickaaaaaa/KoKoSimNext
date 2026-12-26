@@ -481,7 +481,7 @@ namespace KokoSim.Unity.Match
         {
             if (_judgementHost == null || _judgementTelop == null) return;
             _judgementTelop.SetFace(callClass);
-            _judgementTelop.Tick(0.0, JudgementHoldSeconds, JudgementCallInSeconds, JudgementCallOutSeconds);
+            _judgementTelop.Tick(JudgementCallInSeconds, JudgementHoldSeconds, JudgementCallInSeconds, JudgementCallOutSeconds);
             _judgementHost.style.display = DisplayStyle.Flex;
             if (_judgementOwned) _judgementHost.BringToFront();
         }

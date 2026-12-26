@@ -881,6 +881,37 @@ captures:
     view: panel
     duel_seconds: 23.0
     video: {from: start, to: end, fps: 24}
+  - id: walkoff-minidia-3009
+    name: "サヨナラ安打: 場面が始まったら走者の小ダイヤが消える（issue #3009）"
+    scenario: game-end-walkoff-lab
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), wait_until(WalkoffSceneActiveForCapture), wait(0.3), expect(MiniDiamondVisibleForCapture=False), shot, wait(3), expect(MiniDiamondVisibleForCapture=False), shot]
+  - id: walkoff-minidia-hr-3009
+    name: "サヨナラ本塁打: 場面が始まったら走者の小ダイヤが消える（issue #3009）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), wait_until(PlaybackForCapture), wait(0.5), shot, wait_until(WalkoffSceneActiveForCapture), wait(0.3), expect(MiniDiamondVisibleForCapture=False), shot, wait(3), expect(MiniDiamondVisibleForCapture=False), shot]
+  - id: walkoff-fast-exit-3009
+    name: "暴投のサヨナラの球の再生中に高速へ入ってすぐ戻しても、試合が終わって結果へ進む（issue #3009）"
+    scenario: game-end-walkoff-wildpitch-lab
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), wait_until(PlaybackForCapture), EnterFastModeForCapture, ExitFastModeForCapture, wait(30), expect(IsGameOver=True), shot]
+  # 高速のまま終わる・高速中の委任で終わる: 終局処理は1回だけ・サヨナラの場面もテロップも出さない（issue #1176 の決め）
+  - id: walkoff-fast-stay-3009
+    name: "高速のままサヨナラで終わると、サヨナラの場面を出さずに結果へ進む（issue #3009）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    view: panel
+    window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, wait_until(IsGameOver), expect(EndGameCallsForCapture=1), expect(SayonaraPendingForCapture=False), expect(WalkoffSceneActiveForCapture=False), shot]
+  - id: walkoff-fast-delegate-3009
+    name: "高速中に委任して終わっても、終局処理は1回だけ（issue #3009）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    view: panel
+    window_calls: [EnterFastModeForCapture, SkipToAiForCapture, expect(IsGameOver=True), expect(EndGameCallsForCapture=1), expect(SayonaraPendingForCapture=False), expect(WalkoffSceneActiveForCapture=False), shot]
   # ── 試合テロップの画像化（issue #1179）。画面全体（panel）で撮る ──
   - id: telop-calls-1179
     name: "1球の判定テロップ（ストライク／ボール等）が画像で出る（issue #1179）"

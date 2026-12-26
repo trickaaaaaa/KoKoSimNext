@@ -73,9 +73,14 @@ namespace KokoSim.Unity.Match
             string awayName, string homeName, double homePrior)
         {
             if (_awaySeg == null || _homeSeg == null) return;
-            var home = LiveWinProbability.HomeWinProbability(
-                log.Count > 0 ? log[log.Count - 1] : null, prog.AwayScore, prog.HomeScore,
-                prog.RegulationInnings, homePrior, prog.TieBreakStartInning);
+            // 盗塁死・牽制死で打席が確定しないまま攻撃が終わると PlayLog は増えない。次の半回の窓で止まっているなら、
+            // その窓の場面（CurrentAtBat）から出す。窓で止まっていないときだけ CurrentAtBat は信用できない（SetFastMode の罠）ので読まない（#3009）。
+            var home = prog.IsAtPitchWindow && prog.CurrentAtBat is { } window
+                ? LiveWinProbability.HomeWinProbabilityAtWindow(window, prog.AwayScore, prog.HomeScore,
+                    prog.RegulationInnings, homePrior, prog.TieBreakStartInning)
+                : LiveWinProbability.HomeWinProbability(
+                    log.Count > 0 ? log[log.Count - 1] : null, prog.AwayScore, prog.HomeScore,
+                    prog.RegulationInnings, homePrior, prog.TieBreakStartInning);
             var homePct = Math.Min(99, Math.Max(1, (int)Math.Round(home * 100.0)));
             var awayPct = 100 - homePct;
             _awaySeg.style.flexGrow = awayPct;

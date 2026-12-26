@@ -32,7 +32,17 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public static float IntervalOverride = 0f;
 
+        private KokoSim.Unity.Match.CaptureHarnessGuard _guard;
+
+        private void OnDestroy() => _guard?.Restore();
+
         private IEnumerator Start()
+        {
+            _guard = new KokoSim.Unity.Match.CaptureHarnessGuard();
+            return _guard.Wrap(Body());
+        }
+
+        private IEnumerator Body()
         {
             Application.runInBackground = true;
             MatchLiveController.CaptureMode = true;

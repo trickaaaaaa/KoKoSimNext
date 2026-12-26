@@ -294,7 +294,7 @@ namespace KokoSim.Unity.Match
         {
             var outs = (career?.Outs ?? 0) + todayOuts;
             var earnedRuns = (career?.EarnedRuns ?? 0) + todayEarnedRuns;
-            return outs > 0 ? (earnedRuns * 27.0 / outs).ToString("0.00") : "—";
+            return outs > 0 ? (earnedRuns * 27.0 / outs).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "—";
         }
 
         /// <summary>今日の成績（例 2-1、打点があれば 2-1 ①）。</summary>
@@ -308,7 +308,7 @@ namespace KokoSim.Unity.Match
         private static string FormatAvg(double avg)
         {
             // .342 形式（先頭0を省く）。
-            var t = avg.ToString("0.000");
+            var t = avg.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
             return t.StartsWith("0") ? t.Substring(1) : t;
         }
 
