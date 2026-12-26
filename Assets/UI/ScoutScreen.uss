@@ -82,11 +82,12 @@ Button.sc-contract {
     align-items: center;
     height: var(--h-thead);
     flex-shrink: 0;
-    padding-left: 18px;
-    padding-right: 21px;
+    padding-left: 17px;
+    padding-right: 17px;
     border-bottom-width: 1px;
     border-bottom-color: var(--divider);
 }
+.sc-thead__gutter { width: var(--scrollbar-w); flex-shrink: 0; }
 .sc-th {
     font-size: var(--fs-th);
     color: var(--color-muted);

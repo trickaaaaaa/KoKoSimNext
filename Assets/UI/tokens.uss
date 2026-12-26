@@ -699,7 +699,6 @@ Button.tp-cta,
    ここに入れるのは「人名だけ」。大会名（.tm-banner__name 等）や数値セルは対象外。 */
 .pd2-name, /* 選手詳細の大見出し名 */
 .pd2-pchip__name, /* 選手詳細・比較チップの名前 */
-.cell--name, /* 部員名簿テーブルの選手列 */
 .cmp-card__name, /* 比較カードの選手名 */
 .bench-row__name, /* 控えベンチ・行の選手名 */
 .mlineup-row__name, /* 試合ラインナップ・行の選手名 */

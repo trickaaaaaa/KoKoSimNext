@@ -71,10 +71,15 @@
     align-items: center;
     height: var(--h-thead);
     flex-shrink: 0;
+    padding-left: var(--sp-1);
+    padding-right: var(--sp-1);
     border-bottom-width: 1px;
     border-bottom-color: var(--divider);
 }
+.pm-thead__gutter { width: var(--scrollbar-w); flex-shrink: 0; }
 .pm-th {
+    margin: 0;
+    padding: 0;
     font-size: var(--fs-th);
     color: var(--color-muted);
 }

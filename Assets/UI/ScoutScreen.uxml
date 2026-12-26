@@ -60,6 +60,7 @@
                     <ui:Label name="sc-th-3" class="sc-th sc-th--est" text="事前の見立て" />
                     <ui:Label name="sc-th-4" class="sc-th sc-th--unknown" text="？" />
                     <ui:Label name="sc-th-5" class="sc-th sc-th--visits" text="訪問" />
+                    <ui:VisualElement class="sc-thead__gutter" />
                   </ui:VisualElement>
                   <ui:ScrollView name="sc-scroll" mode="Vertical" class="sc-scroll">
                     <ui:VisualElement name="sc-rows" />

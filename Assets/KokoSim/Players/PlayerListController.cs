@@ -100,7 +100,9 @@ namespace KokoSim.Unity.Players
             });
 
             row.Add(NumberCell(r.UniformNumber));
-            row.Add(Cell(r.Name, "cell--name"));
+            var nameCell = Cell(r.Name, "cell--name");
+            nameCell.AddToClassList("f-display");   // 人名は明朝（列幅のクラスと分ける・#3015）
+            row.Add(nameCell);
             // 学年は学年色のチップ（GradeChip）。列は固定幅
             // （flex-basis:0 の比例配分だと詰まった行で幅0になり文字が隣列へ重なる）。
             var gradeCell = new VisualElement();
