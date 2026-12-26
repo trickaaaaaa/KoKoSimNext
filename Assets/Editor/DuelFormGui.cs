@@ -13,7 +13,7 @@ namespace KokoSim.EditorTools
     {
         /// <summary>
         /// <see cref="DrawBattingForm"/> が触る項目の全部（窓の「既定値へ戻す」が戻す対象・issue #3005）。
-        /// つまみを足したらここにも足す（足し忘れは EditMode テスト DuelFormGuiTests が赤にする）。
+        /// つまみを足したらここにも足す（足し忘れは EditMode テスト DuelEditorToolsLightBugTests.ResetBattingForm_ResetsEveryKnobDrawn_AndLeavesTheRest が赤にする）。
         /// カメラ・空・装着位置はこの窓に出ないので載せない。
         /// </summary>
         internal static readonly string[] BattingFormFields =

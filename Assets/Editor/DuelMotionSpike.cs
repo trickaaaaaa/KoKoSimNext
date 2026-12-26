@@ -1463,6 +1463,17 @@ namespace KokoSim.EditorTools
         }
 
         /// <summary>
+        /// ワールド座標 <paramref name="p"/> を素体の座標系（位置・回転だけ）へ直す＝メートル。
+        /// <c>body.transform.InverseTransformPoint</c> は localScale（身長合わせの縮尺 約0.96）でも割るので約4%大きく出ていた（issue #3005）。
+        /// </summary>
+        internal static Vector3 BodyLocal(GameObject body, Vector3 p) => BodyLocalOf(body.transform.position, body.transform.rotation, p);
+
+        internal static Vector3 BodyLocalOf(Vector3 origin, Quaternion rot, Vector3 p) => Quaternion.Inverse(rot) * (p - origin);
+
+        /// <summary>水平の向き <paramref name="facing"/> の +Z からの角度（+X を向けば +90・列名 yawFromPlusZ のとおり。issue #3005）。</summary>
+        internal static float YawFromPlusZ(Vector3 facing) => Vector3.SignedAngle(Vector3.forward, facing, Vector3.up);
+
+        /// <summary>
         /// 守備・走塁クリップの**素の胸の向き**実測（打球処理の3D化 F2〜）。
         ///
         /// <see cref="RunFacingProbe"/> は対決4体むけに「狙いの向き」を job ごとに固定して
@@ -1474,17 +1485,6 @@ namespace KokoSim.EditorTools
         /// 必ずここへ1行足して実測してから yaw を決める（design-18 §7-3 の掟）。
         /// ⚠ 途中で向きが変わる芝居（捕逸・送球）は**入りの構えで測る**＝normTime は小さく取る。
         /// </summary>
-        /// <summary>
-        /// ワールド座標 <paramref name="p"/> を素体の座標系（位置・回転だけ）へ直す＝メートル。
-        /// <c>body.transform.InverseTransformPoint</c> は localScale（身長合わせの縮尺 約0.96）でも割るので約4%大きく出ていた（issue #3005）。
-        /// </summary>
-        internal static Vector3 BodyLocal(GameObject body, Vector3 p) => BodyLocalOf(body.transform.position, body.transform.rotation, p);
-
-        internal static Vector3 BodyLocalOf(Vector3 origin, Quaternion rot, Vector3 p) => Quaternion.Inverse(rot) * (p - origin);
-
-        /// <summary>水平の向き <paramref name="facing"/> の +Z からの角度（+X を向けば +90・列名 yawFromPlusZ のとおり。issue #3005）。</summary>
-        internal static float YawFromPlusZ(Vector3 facing) => Vector3.SignedAngle(Vector3.forward, facing, Vector3.up);
-
         public static string RunFielderFacingProbe()
         {
             try

@@ -56,12 +56,18 @@ namespace KokoSim.UnityEditorTools
                     bool isSprite = part.Name.StartsWith(DuelCrowdBaker.SpritePartPrefix);
                     bool isBox = part.Name.StartsWith(DuelCrowdBaker.PartPrefix);
                     if ((isSprite && crowd != "sprite") || (isBox && crowd != "box")) continue;
+                    // 層はゲームと同じく CrowdLayersShown（既定3＝満員）までだけ描く
+                    int layer;
+                    var suffix = part.Name.Substring(part.Name.LastIndexOf('_') + 1);
+                    if (isSprite || isBox) { if (int.TryParse(suffix, out layer) && layer >= DuelStageRig.CrowdLayersShown) continue; }
                     var go = new GameObject(part.Name) { hideFlags = HideFlags.HideAndDontSave };
                     go.transform.SetParent(root.transform, false);
                     go.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
                     if (isSprite)
                     {
-                        go.AddComponent<MeshRenderer>().sharedMaterial = spriteMat;
+                        var smr = go.AddComponent<MeshRenderer>();
+                        smr.sharedMaterial = spriteMat;
+                        smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // ゲームと同じ（影を落とさない）
                         continue;
                     }
                     var mats = new Material[part.Colors.Length];
