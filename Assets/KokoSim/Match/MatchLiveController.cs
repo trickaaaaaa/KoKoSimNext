@@ -2010,10 +2010,10 @@ namespace KokoSim.Unity.Match
             {
                 // ── 攻撃: 打ち方（1手）──  Art はカードの絵（Assets/UI/Images/cards）。Icon は絵が無いときに敷く1文字。
                 new SignDef { Id = "batting-swing", Label = "積極的に", Icon = "打", Art = "swing", Offense = true, Group = "batting",
-                    GroupLabel = "打撃", OnSelect = () => { _pitchBattingChoice = PitchBattingOverride.ForceSwing; PrepareBuntStance(false); },
+                    OnSelect = () => { _pitchBattingChoice = PitchBattingOverride.ForceSwing; PrepareBuntStance(false); },
                     OnClear = () => _pitchBattingChoice = null },
                 new SignDef { Id = "batting-take", Label = "待て", Icon = "待", Art = "take", Offense = true, Group = "batting",
-                    GroupLabel = "打撃", OnSelect = () => { _pitchBattingChoice = PitchBattingOverride.ForceTake; PrepareBuntStance(false); },
+                    OnSelect = () => { _pitchBattingChoice = PitchBattingOverride.ForceTake; PrepareBuntStance(false); },
                     OnClear = () => _pitchBattingChoice = null },
                 // ── 攻撃: 仕掛け（1手・走者が要る）──
                 // ⚠ バント・スクイズは**押した瞬間**に構えの差し替えも始める（issue #490）。
@@ -2022,17 +2022,16 @@ namespace KokoSim.Unity.Match
                 // Idle_To_Bunt が t=0.00＝始まったばかり）。窓の滞在時間ぶんを丸ごと使わないと
                 // 着弾までに構えへ入り切らない。
                 new SignDef { Id = "batting-bunt", Label = "バント", Icon = "犠", Art = "bunt", Offense = true, Group = "batting",
-                    GroupLabel = "打撃", EnabledIf = () => RunnerOnAnyBase,
+                    EnabledIf = () => RunnerOnAnyBase,
                     OnSelect = () => { _pitchBattingChoice = PitchBattingOverride.Bunt; PrepareBuntStance(true); },
                     OnClear = () => { _pitchBattingChoice = null; PrepareBuntStance(false); } },
                 // セーフティバント（issue #1473）: 走力で内野安打を狙う＝走者が居なくても出せる。
                 // 構えは前倒しせず、投げるまでは打つ構えのまま**リリースの直前に構え直す**（不意を突く絵。issue #1658）。
                 new SignDef { Id = "batting-safety", Label = "セーフティバント", CardLabel = "セーフティ\nバント", Icon = "セ", Art = "safety", Offense = true, Group = "batting",
-                    GroupLabel = "打撃",
                     OnSelect = () => { _pitchBattingChoice = PitchBattingOverride.SafetyBunt; PrepareBuntStance(false); },
                     OnClear = () => { _pitchBattingChoice = null; PrepareBuntStance(false); } },
                 new SignDef { Id = "batting-squeeze", Label = "スクイズ", CardLabel = "スクイズ", Icon = "決", Art = "squeeze", Offense = true, Group = "batting",
-                    GroupLabel = "打撃", EnabledIf = () => RunnerOnThird,
+                    EnabledIf = () => RunnerOnThird,
                     OnSelect = () =>
                     {
                         _pitchBattingChoice = PitchBattingOverride.Squeeze;
@@ -2046,61 +2045,61 @@ namespace KokoSim.Unity.Match
                     } },
                 new SignDef { Id = "sign-hitrun", Label = "エンドラン", CardLabel = "エンドラン", Icon = "走", Art = "hitrun", Offense = true, Group = "batting",
                     // 盗塁と同じ球に押せない（engine は盗塁で一塁走者を先に動かすので、エンドランが効かなくなる・issue #1263）。
-                    GroupLabel = "打撃", EnabledIf = () => EndrunAvailable && _stealChoice == null,
+                    EnabledIf = () => EndrunAvailable && _stealChoice == null,
                     OnSelect = () => { _signChoice = OffensiveSign.HitAndRun; _signPad?.RefreshEnabled(); },
                     OnClear = () => { _signChoice = null; _signPad?.RefreshEnabled(); } },
                 // 狙う塁は塁状況で一意に決まる（一塁→二盗／二塁→三盗／一・二塁→重盗。三塁のみは盗塁不可・issue #788）ので、
                 // カードは1枚のままラベルだけ書き換える（issue #622・案A）。
                 new SignDef { Id = "run-steal", Label = "盗塁", Icon = "盗", Art = "steal", Offense = true, Group = "run",
-                    GroupLabel = "走塁", LabelOf = () => StealCardLabel,
+                    LabelOf = () => StealCardLabel,
                     ArtOf = () => StealTargetNow == StealTarget.Third ? "steal-third" : "steal",
                     EnabledIf = () => StealTargetNow != null && _signChoice != OffensiveSign.HitAndRun,
                     OnSelect = () => { _stealChoice = StartType.Gamble; _signPad?.RefreshEnabled(); },
                     OnClear = () => { _stealChoice = null; _signPad?.RefreshEnabled(); } },
                 // ── 攻撃: 構え（方針・解除するまで続く）──
                 new SignDef { Id = "app-work", Stance = true, Label = "待球策", Icon = "粘", Art = "work", Offense = true, Group = "approach",
-                    GroupLabel = "姿勢", OnSelect = () => PushApproach(BattingApproach.WorkCount),
+                    OnSelect = () => PushApproach(BattingApproach.WorkCount),
                     OnClear = () => PushApproach(BattingApproach.Normal) },
                 new SignDef { Id = "app-ground", Stance = true, Label = "転がせ", Icon = "転", Art = "ground", Offense = true, Group = "approach",
-                    GroupLabel = "姿勢", OnSelect = () => PushApproach(BattingApproach.GroundBall),
+                    OnSelect = () => PushApproach(BattingApproach.GroundBall),
                     OnClear = () => PushApproach(BattingApproach.Normal) },
                 new SignDef { Id = "app-slug", Stance = true, Label = "長打狙い", Icon = "長", Art = "slug", Offense = true, Group = "approach",
-                    GroupLabel = "姿勢", OnSelect = () => PushApproach(BattingApproach.Slug),
+                    OnSelect = () => PushApproach(BattingApproach.Slug),
                     OnClear = () => PushApproach(BattingApproach.Normal) },
                 new SignDef { Id = "app-put", Stance = true, Label = "当てに行け", Icon = "当", Art = "put", Offense = true, Group = "approach",
-                    GroupLabel = "姿勢", OnSelect = () => PushApproach(BattingApproach.PutInPlay),
+                    OnSelect = () => PushApproach(BattingApproach.PutInPlay),
                     OnClear = () => PushApproach(BattingApproach.Normal) },
 
                 // ── 守備・左＝サイン（その1球・使うと解ける。issue #1473）──
                 // ウエスト: 次の1球を外す。走者が居ないとき（2026-11-23 オーナー判断）と3ボール（外すと四球。エンジンと同じ規則）は消灯する。
                 new SignDef { Id = "def-pitchout", Label = "ウエスト", CardLabel = "ウエスト", Icon = "外", Art = "pitchout", Offense = false, Group = "defsign",
-                    GroupLabel = "サイン", EnabledIf = () => PitchoutAvailable,
+                    EnabledIf = () => PitchoutAvailable,
                     OnSelect = () => _defSignChoice = DefenseSign.Pitchout, OnClear = () => _defSignChoice = null },
 
                 // ── 守備・右＝構え（解除するまで続く）──
                 // 陣形4枚（issue #1892）: 内野前進・外野前進／後退（どちらか一方）・バントシフト。外すと普通＝委任の判断に戻る。
                 // 内野後退は盤面の幅に収まらないので出さない（2026-12-01 オーナー決定）。
                 new SignDef { Id = "def-infield-in", Label = "内野前進", Icon = "前", Art = "infield-in", Offense = false, Stance = true, Group = "infield",
-                    GroupLabel = "陣形", OnSelect = () => PushDefInfield(DefenseDepth.In), OnClear = () => PushDefInfield(null) },
+                    OnSelect = () => PushDefInfield(DefenseDepth.In), OnClear = () => PushDefInfield(null) },
                 new SignDef { Id = "def-outfield-in", Label = "外野前進", Icon = "浅", Art = "outfield-in", Offense = false, Stance = true, Group = "outfield",
-                    GroupLabel = "陣形", OnSelect = () => PushDefOutfield(DefenseDepth.In), OnClear = () => PushDefOutfield(null) },
+                    OnSelect = () => PushDefOutfield(DefenseDepth.In), OnClear = () => PushDefOutfield(null) },
                 new SignDef { Id = "def-outfield-deep", Label = "外野後退", Icon = "深", Art = "outfield-deep", Offense = false, Stance = true, Group = "outfield",
-                    GroupLabel = "陣形", OnSelect = () => PushDefOutfield(DefenseDepth.Deep), OnClear = () => PushDefOutfield(null) },
+                    OnSelect = () => PushDefOutfield(DefenseDepth.Deep), OnClear = () => PushDefOutfield(null) },
                 // バントシフト（issue #1473）: 一・三塁手のチャージ。内野前進と重ねられる（一・三塁はシフトが優先＝AlignmentTactics）。
                 new SignDef { Id = "def-buntshift", Label = "バントシフト", CardLabel = "バント\nシフト", Icon = "シ", Art = "buntshift", Offense = false, Stance = true, Group = "buntshift",
-                    GroupLabel = "陣形", OnSelect = () => PushDefBuntShift(true), OnClear = () => PushDefBuntShift(false) },
+                    OnSelect = () => PushDefBuntShift(true), OnClear = () => PushDefBuntShift(false) },
                 new SignDef { Id = "policy-fast", Label = "直球中心", Icon = "直", Art = "fastball", Offense = false, Stance = true, Group = "policy",
-                    GroupLabel = "配球", OnSelect = () => PushDefPolicy(PitchPolicy.FastballHeavy), OnClear = () => PushDefPolicy(null) },
+                    OnSelect = () => PushDefPolicy(PitchPolicy.FastballHeavy), OnClear = () => PushDefPolicy(null) },
                 new SignDef { Id = "policy-break", Label = "変化球中心", Icon = "変", Art = "breaking", Offense = false, Stance = true, Group = "policy",
-                    GroupLabel = "配球", OnSelect = () => PushDefPolicy(PitchPolicy.BreakingHeavy), OnClear = () => PushDefPolicy(null) },
+                    OnSelect = () => PushDefPolicy(PitchPolicy.BreakingHeavy), OnClear = () => PushDefPolicy(null) },
                 new SignDef { Id = "policy-zone", Label = "コントロール重視", CardLabel = "コントロール\n重視", Icon = "制", Art = "control", Offense = false, Stance = true, Group = "policy",
-                    GroupLabel = "配球", OnSelect = () => PushDefPolicy(PitchPolicy.ControlFirst), OnClear = () => PushDefPolicy(null) },
+                    OnSelect = () => PushDefPolicy(PitchPolicy.ControlFirst), OnClear = () => PushDefPolicy(null) },
                 // 際どい所（issue #872・旧名くさい所）: ゾーンの際を突き、甘い球を投げない（四球も辞さない）。
                 // 2026-11-23 オーナー判断（issue #1473）で名前を「際どい所」に変え、ほかの構えと同じく解除するまで続く。
                 new SignDef { Id = "def-pitch-around", Label = "際どい所", CardLabel = "際どい所", Icon = "際", Art = "pitcharound", Offense = false, Stance = true, Group = "pitcharound",
-                    GroupLabel = "打席", OnSelect = () => PushPitchAround(true), OnClear = () => PushPitchAround(false) },
+                    OnSelect = () => PushPitchAround(true), OnClear = () => PushPitchAround(false) },
                 new SignDef { Id = "gear-push", Label = "とばしていけ", Icon = "飛", Art = "push", Offense = false, Stance = true, Group = "gear",
-                    GroupLabel = "ギア", OnSelect = () => PushDefGear(PitcherGear.Push), OnClear = () => PushDefGear(null) },
+                    OnSelect = () => PushDefGear(PitcherGear.Push), OnClear = () => PushDefGear(null) },
             });
         }
 

@@ -9,7 +9,7 @@ namespace KokoSim.Unity.Components
         public string Label;
         /// <summary>
         /// 局面で変わる表示名（null=<see cref="Label"/> 固定）。同じ1枚の意味が塁状況で変わる札
-        /// （盗塁→三盗→本盗・issue #622）のために、<see cref="TacticsCardDeck.RefreshEnabled"/> が
+        /// （盗塁→三盗→重盗・issue #622）のために、<see cref="TacticsCardDeck.RefreshEnabled"/> が
         /// 可否と一緒に文字も引き直す。
         /// </summary>
         public Func<string> LabelOf;
@@ -37,9 +37,6 @@ namespace KokoSim.Unity.Components
         public bool Stance;
         /// <summary>排他グループ（例: "batting" / "policy"）。同グループ内で1つだけ選べる。</summary>
         public string Group;
-        public string GroupLabel;
-        /// <summary>既定（任せ/通常）。選択すると同グループの点灯が消える＝指示なし。</summary>
-        public bool IsDefault;
         /// <summary>有効条件（null=常に有効）。走者・カウント等の局面条件を将来ここへ。</summary>
         public Func<bool> EnabledIf;
         public Action OnSelect;

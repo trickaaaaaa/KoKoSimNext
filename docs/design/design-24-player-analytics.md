@@ -377,7 +377,7 @@
 | `engine/KokoSim.Engine/Analytics/AnalyticsCoefficients.cs`＋`data/coefficients.yaml` の `analytics:` 節 | 閾値・下限・定数（YAML と C# 既定を一致させる） |
 | `engine/KokoSim.Engine/Saves/AnalyticsSaves.cs` | 記録の保存（版を1つ上げる。旧セーブは空で始まる） |
 | `engine/KokoSim.Engine/Match/` への追記 | 【写】の値を `PitchRecord`／`PlayLogEntry` へ写す（縦横の変化・満初速・着地点・飛距離・滞空・決着球の直前の得点・打点・盗塁ほか §9） |
-| `Assets/` | 分析ページと、部品辞書への追加（ドーナツ・打球方向図・指標タイル。今は無い） |
+| `Assets/` | 分析ページと、部品辞書への追加（打球の点 `SprayDotsView`・指標タイル `MetricTileView`。ドーナツ・打球方向図は #1969 で置き換え・#3030 で削除） |
 
 ### 10.3 保存先と容量
 

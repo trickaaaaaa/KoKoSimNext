@@ -28,7 +28,6 @@
 .board,
 .school,
 .main,
-.panel,
 .stats,
 .stat,
 .days,
@@ -115,21 +114,6 @@
     flex-direction: row;
     flex-wrap: wrap;
     padding: 10px 22px 0 22px;
-}
-
-.panel {
-    background-color: var(--color-panel);   /* --panel（枠線廃止・角丸12・面色で区切る） */
-    border-width: 0;
-    border-radius: var(--radius-card);
-    padding: 14px 16px;
-    margin-bottom: 12px;
-}
-
-.panel__title {
-    font-size: 19px;
-    letter-spacing: 2px;
-    color: var(--color-muted);
-    margin-bottom: 7px;
 }
 
 /* ===== 次の試合 ===== */

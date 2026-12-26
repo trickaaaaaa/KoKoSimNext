@@ -14,7 +14,7 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public sealed class ConditionFace : VisualElement
     {
-        // tokens.uss --cond-best/good/normal/bad/worst のミラー。design-22 G0 で新5色。
+        // 調子5色の正はここ（tokens.uss には --cond-good だけが残る）。design-22 G0 で新5色。
         private static readonly Color Excellent = new(0xE0 / 255f, 0x60 / 255f, 0x5A / 255f); // 赤
         private static readonly Color Good = new(0xE8 / 255f, 0x90 / 255f, 0x4A / 255f);      // 橙
         private static readonly Color Normal = new(0xE3 / 255f, 0xBD / 255f, 0x3C / 255f);    // 黄

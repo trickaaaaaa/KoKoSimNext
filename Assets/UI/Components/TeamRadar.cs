@@ -12,8 +12,12 @@ namespace KokoSim.Unity.Components
     /// </summary>
     public sealed class TeamRadar : VisualElement
     {
-        private static readonly Color GridInner = new Color32(0xEC, 0xE8, 0xDF, 0xFF);
-        private static readonly Color GridOuter = new Color32(0xD9, 0xD4, 0xC8, 0xFF);
+        // 格子の色は USS の --radar-grid-inner／--radar-grid-outer から取る（RadarChart と同じ変数）。
+        // 下は USS が読めないときの初期値だけ。この画面の値は MatchPreview.uss の .mp-radar .team-radar が入れる。
+        private static readonly CustomStyleProperty<Color> GridInnerProp = new("--radar-grid-inner");
+        private static readonly CustomStyleProperty<Color> GridOuterProp = new("--radar-grid-outer");
+        private static readonly Color FallbackGridInner = new Color32(0xEC, 0xE8, 0xDF, 0xFF);
+        private static readonly Color FallbackGridOuter = new Color32(0xD9, 0xD4, 0xC8, 0xFF);
 
         private IReadOnlyList<float> _values01 = new float[0];
         private Color _color = Color.black;
@@ -43,10 +47,7 @@ namespace KokoSim.Unity.Components
         /// 0 番が真上・時計回り（画面座標は y が下向き）。
         /// </summary>
         public static Vector2 AxisPoint(Vector2 center, float radius, int i, int n)
-        {
-            var a = -Mathf.PI / 2f + 2f * Mathf.PI * i / n;
-            return center + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius;
-        }
+            => RadarChart.AxisPoint(center.x, center.y, radius, i, n);
 
         private void OnGenerate(MeshGenerationContext mgc)
         {
@@ -55,6 +56,9 @@ namespace KokoSim.Unity.Components
             var r = contentRect;
             if (r.width < 4f || r.height < 4f) return;
             var c = new Vector2(r.x + r.width * 0.5f, r.y + r.height * 0.5f);
+            var style = mgc.visualElement.customStyle;
+            var gridInner = style.TryGetValue(GridInnerProp, out var gi) ? gi : FallbackGridInner;
+            var gridOuter = style.TryGetValue(GridOuterProp, out var go) ? go : FallbackGridOuter;
             var p = mgc.painter2D;
             p.lineJoin = LineJoin.Round;
             p.lineCap = LineCap.Round;
@@ -63,11 +67,11 @@ namespace KokoSim.Unity.Components
             p.lineWidth = 1f;
             foreach (var f in new[] { 0.25f, 0.5f, 0.75f, 1f })
             {
-                p.strokeColor = f >= 1f ? GridOuter : GridInner;
+                p.strokeColor = f >= 1f ? gridOuter : gridInner;
                 Polygon(p, c, n, i => Radius * f);
                 p.Stroke();
             }
-            p.strokeColor = GridInner;
+            p.strokeColor = gridInner;
             for (var i = 0; i < n; i++)
             {
                 p.BeginPath();
