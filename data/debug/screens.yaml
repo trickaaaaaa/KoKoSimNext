@@ -4764,9 +4764,9 @@ screens:
       - wait: 8
       - read: =GameSession.Current.InTournament
       - shot: 02-practice-match
-      - advance_to_kind: Summer
-      - call: EventService.Clear()
+      - new_game: {seed: 1}
+      - advance_weeks: 20
+      - read: =GameSession.Current.UniformNumbersLocked
       - show: MemberSetting
       - wait: 5
-      - read: =GameSession.Current.UniformNumbersLocked
       - shot: 03-member-in-tournament
