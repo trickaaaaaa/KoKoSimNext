@@ -457,7 +457,10 @@ captures:
     manager: away
     force: HomeRun
     view: panel
-    shots: [start, result+0.3, end]
+    # 本塁打は守備ビューの再生が無いので shots（再生の時計）では撮れない＝対決ビューの連番を粗く（2枚/秒）撮り、
+    # video/ の中で本塁打の結果の前後の帯（本塁打・打点）を見比べる（duel_seconds と shots は併用できない・#2995）
+    duel_seconds: 40.0
+    video: {from: start, to: end, fps: 2}
 
   - id: rattled-1178
     name: "投手が動揺している間、頭上で渦巻きが回り、投げる前に汗が飛ぶ（issue #1178・後攻＝自校の投手）"
