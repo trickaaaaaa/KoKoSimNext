@@ -5,7 +5,9 @@ namespace KokoSim.Engine.Nation;
 
 /// <summary>
 /// 学校属性→敵AIプロファイルの対応（設計書11）。三層＝①采配能力 ②ティア(強さ由来) ③校風。
-/// フル采配の自校戦にだけ使う。裏試合（集計モデル, §5）はこのブレインを回さず分布を直接サンプルする。
+/// 自校戦と、フルシムで解く裏試合（<c>BackgroundMatchResolver</c>・設計書05 §1.4・11 §5）の両方で使う。
+/// 敵AIの係数を変えると、自校戦だけでなく他校の勝敗や個人成績も変わる。
+/// 集計モデル（<see cref="AggregateMatch"/>）はフルシムで解かない所の近道で、このブレインは回さない。
 /// </summary>
 public static class EnemyAiFactory
 {

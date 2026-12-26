@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace KokoSim.Engine.Nation;
 
-/// <summary>8地方区分（JIS順の県Idをまとめる）。勧誘の「距離」を測る唯一の物差し（issue #588）。</summary>
+/// <summary>7地方区分（JIS順の県Idをまとめる。北海道と東北は1つにまとめる）。勧誘の「距離」を測る唯一の物差し（issue #588）。</summary>
 public enum JapanRegion
 {
     HokkaidoTohoku = 0,
@@ -32,7 +32,7 @@ public enum RecruitDistance
 }
 
 /// <summary>
-/// 県Id → 8地方の対応と、地方どうしの隣接（issue #588）。
+/// 県Id → 7地方の対応と、地方どうしの隣接（issue #588）。
 ///
 /// <para><b>座標や実距離は持たない。</b> 県に緯度経度を持たせるとデータの正典が増え、
 /// 「どこまで正確なら正しいのか」が決まらない。勧誘の距離は成功率の段差にしか使わないので、

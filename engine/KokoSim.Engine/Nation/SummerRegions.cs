@@ -11,9 +11,10 @@ namespace KokoSim.Engine.Nation;
 /// </summary>
 public sealed record SummerRegion(int PrefectureId, string Name, int? Split)
 {
-    /// <summary>学校がこの区画に属するか。Split未設定の区画は県内全校。分割県は、北海道で支部（DistrictId）を
-    /// 持つ学校なら支部から導いた南北（自校の <see cref="SummerRegions.RegionFor"/> と同じ規則・issue #1217）、
-    /// それ以外は Id 偶奇で2分割（GroupSplit.cs の地理未設定フォールバックと同じ規約。地理的な意味は持たない機械的な等分）。</summary>
+    /// <summary>学校がこの区画に属するか。Split未設定の区画は県内全校（分割しない県は常に一致する）。分割県は、
+    /// 北海道は支部（DistrictId）から導いた南北、東京は DistrictId（0=東東京／1=西東京）で決める
+    /// （<see cref="SummerRegions.RegionFor"/> と同じ規則・issue #1217・#2545）。未設定・範囲外だけ Id 偶奇で2分割
+    /// （GroupSplit.cs の地理未設定フォールバックと同じ規約）。自校も DistrictId があれば一致する。</summary>
     public bool Contains(School school)
         => school.PrefectureId == PrefectureId
            && (Split is not { } s || SummerRegions.SplitOf(school) == s);
@@ -116,8 +117,8 @@ public static class SummerRegions
         => nation.InPrefecture(region.PrefectureId).Where(region.Contains);
 
     /// <summary>
-    /// 学校 Id の偶奇に頼れない主体（自校＝専用ID。<see cref="SummerRegion.Contains"/> がどの区画にも
-    /// 一致しない）が属する区画を、県内地区 <c>DistrictId</c> から決める（issue 北海道・東京分割）。
+    /// 県と県内地区 <c>DistrictId</c> から、属する夏の区画を決める（issue 北海道・東京分割。
+    /// 学校 Id の偶奇に頼れない主体＝自校などにも使う）。
     /// 地区は新チーム発足時に地理固定割で付与済み（設計書05 §2.2）＝この選び方も学校のIdとは無関係に
     /// セーブをまたいで安定する。地区未設定（null）は0区画目（北北海道/東東京）に倒す。
     /// 非分割県は該当する1区画をそのまま返す。
@@ -137,8 +138,8 @@ public static class SummerRegions
         return matches.First(r => r.Split == split);
     }
 
-    /// <summary>分割県の学校の Split（0/1）。北海道で支部が範囲内なら支部から、それ以外は Id 偶奇
-    /// （自校の負Idは偶奇のどちらにも一致しない＝-1を返す）。</summary>
+    /// <summary>分割県の学校の Split（0/1）。北海道は支部、東京は DistrictId（0/1）。未設定・範囲外だけ Id 偶奇
+    /// （負の奇数 Id は偶奇のどちらにも一致しない＝-1を返す。負の偶数は `%` が 0 になり区画0へ入る）。</summary>
     internal static int SplitOf(School school)
     {
         if (school.PrefectureId == HokkaidoId && school.DistrictId is { } d && d >= 0 && d < HokkaidoBranches.Length)
@@ -166,8 +167,8 @@ public static class SummerRegions
     /// その学校が属する夏の区画名（"北北海道" / "神奈川" 等）。甲子園の出場校一覧が
     /// 「どこの代表か」を出すために引く（設計書05 §1.1）。
     ///
-    /// <para>どの区画にも属さない学校（自校＝専用IDで <see cref="Nation"/> に居ない、
-    /// 分割県で Id の偶奇が合わない等）は県名へ落とす＝呼び出し側で分岐させない。
+    /// <para>どの区画にも属さない学校（分割県で地区が未設定・範囲外かつ Id が負の奇数のときだけ）は県名へ落とす
+    /// ＝呼び出し側で分岐させない。
     /// 乱数を使わない純関数。</para>
     /// </summary>
     public static string NameOf(IReadOnlyList<Prefecture> prefectures, School school)
