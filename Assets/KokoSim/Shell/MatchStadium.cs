@@ -83,6 +83,13 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>
+        /// 練習試合の球場（issue #2933）。<see cref="GameSession.Kind"/> は大会を抜けても前の大会のまま残るので見ない。
+        /// 大会外は序盤扱い＝市営級（設計書13 §1）。
+        /// </summary>
+        public static Stadium ForPractice(IRandomSource? rng)
+            => RegionalStadiumTier.ForStadium(null, rng, prefectureId: null, summer: false);
+
+        /// <summary>
         /// 自校の地区のその年の開催県の県ID（地区→開催県の唯一の引き口・issue #1860）。年は通し番号（YearIndex）で受け、
         /// 表（<c>host_by_year</c>）の西暦へ直して引く。地区の定義が無い・開催県が決まらないときは null。
         /// </summary>

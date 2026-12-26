@@ -181,7 +181,7 @@ namespace KokoSim.Unity.MatchPreview
                 GameSession.PracticeMatchRng(opponent.Id, gs.PracticeWeek));
             SetWeather(v, WeatherModel.SampleForMatch(matchRng.Fork(2), coefficients));
             // 練習試合の球場寸法も実試合と同じ入口（StadiumFor＝rng を Fork するだけ）で引く。
-            var field = PlayerMatchResolver.StadiumFor(null, matchRng, NationService.PrefectureId)?.ToFieldGeometry()
+            var field = PlayerMatchResolver.StadiumFor(null, matchRng, NationService.PrefectureId, tournament: false)?.ToFieldGeometry()
                         ?? new FieldGeometry();
             if (WindModel.PeekForMatch(matchRng.Fork(2), coefficients, WindModel.Base, field) is { } wind)
                 v.Wind = MatchWindView.From(wind);
