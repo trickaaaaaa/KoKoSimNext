@@ -199,38 +199,8 @@ namespace KokoSim.EditorTools
                 {
                     if (GUILayout.Button("既定値へ戻す"))
                     {
-                        var d = DuelCalibration.Default;
                         // 触るのは打撃フォームだけ（カメラ・空・装着位置の調整を巻き添えにしない）
-                        _cal.BatterYawDeg = d.BatterYawDeg;
-                        _cal.GripGapM = d.GripGapM;
-                        _cal.GripPullBias = d.GripPullBias;
-                        _cal.GripElbowPoleDeg = d.GripElbowPoleDeg;
-                        _cal.GripElbowPoleDegTop = d.GripElbowPoleDegTop;
-                        _cal.GripWristFlexDeg = d.GripWristFlexDeg;
-                        _cal.GripWristFlexStrength = d.GripWristFlexStrength;
-                        _cal.GripWristFlexDegTop = d.GripWristFlexDegTop;
-                        _cal.GripWristFlexStrengthTop = d.GripWristFlexStrengthTop;
-                        _cal.GripWristTwistDeg = d.GripWristTwistDeg;
-                        _cal.GripWristTwistDegTop = d.GripWristTwistDegTop;
-                        _cal.GripWristSideDeg = d.GripWristSideDeg;
-                        _cal.GripWristSideDegTop = d.GripWristSideDegTop;
-                        _cal.GripReachGuard = d.GripReachGuard;
-                        _cal.GripReachGuardSwing = d.GripReachGuardSwing;
-                        _cal.GripReachGuardTop = d.GripReachGuardTop;
-                        _cal.GripReachGuardSwingTop = d.GripReachGuardSwingTop;
-                        _cal.GripFingerCurl = d.GripFingerCurl;
-                        _cal.GripFingerCurlTop = d.GripFingerCurlTop;
-                        _cal.GripForearmRollDeg = d.GripForearmRollDeg;
-                        _cal.GripForearmRollDegTop = d.GripForearmRollDegTop;
-                        _cal.HeadStrength = d.HeadStrength;
-                        _cal.HeadYawOffsetDeg = d.HeadYawOffsetDeg;
-                        _cal.HeadElevDeg = d.HeadElevDeg;
-                        _cal.HeadNeckShare = d.HeadNeckShare;
-                        _cal.HeadUntilSec = d.HeadUntilSec;
-                        _cal.KneeDeg = d.KneeDeg;
-                        _cal.KneeFromSec = d.KneeFromSec;
-                        _cal.KneeFullSec = d.KneeFullSec;
-                        _cal.KneeToSec = d.KneeToSec;
+                        DuelFormGui.ResetBattingForm(ref _cal, DuelCalibration.Default);
                         Push();
                     }
                     using (new EditorGUI.DisabledScope(!File.Exists(JsonPath)))

@@ -47,6 +47,34 @@ namespace KokoSim.EditorTools
             return RunRole(role, 0, 9999);
         }
 
+        /// <summary>
+        /// 一覧（tsv）の行を併合する。同じクリップ（1列目）は <paramref name="fresh"/> の行で差し替え、無い行は足し、名前順に並べる。
+        /// 見出しは <paramref name="fresh"/> のものを使う。
+        /// </summary>
+        internal static string MergeTsv(string existing, string fresh)
+        {
+            var rows = new SortedDictionary<string, string>(System.StringComparer.Ordinal);
+            string header = null;
+            void Add(string text, bool isFresh)
+            {
+                if (string.IsNullOrEmpty(text)) return;
+                bool first = true;
+                foreach (var raw in text.Replace("\r", "").Split('\n'))
+                {
+                    if (raw.Length == 0) continue;
+                    if (first) { first = false; if (isFresh) header = raw; continue; }
+                    int tab = raw.IndexOf('\t');
+                    rows[tab > 0 ? raw.Substring(0, tab) : raw] = raw;
+                }
+            }
+            Add(existing, false);
+            Add(fresh, true);
+            var sb = new StringBuilder();
+            sb.AppendLine(header ?? "");
+            foreach (var r in rows.Values) sb.AppendLine(r);
+            return sb.ToString();
+        }
+
         /// <summary>MCPのタイムアウト回避用に from/count で分割実行できる。</summary>
         public static string RunRole(string role, int from, int count)
         {
@@ -254,7 +282,10 @@ namespace KokoSim.EditorTools
                 rig.Dispose();
             }
 
-            File.WriteAllText(Path.Combine(outDir, "catalog_" + role + ".tsv"), sb.ToString());
+            // 分けて実行しても一覧に全区間が残るよう、既にある行へ差し替え・追記する（issue #3005）
+            var tsvPath = Path.Combine(outDir, "catalog_" + role + ".tsv");
+            var merged = MergeTsv(File.Exists(tsvPath) ? File.ReadAllText(tsvPath) : null, sb.ToString());
+            File.WriteAllText(tsvPath, merged);
             Debug.Log("[DuelMotionCatalog] " + role + " -> " + outDir + "\n" + sb);
             return sb.ToString();
         }

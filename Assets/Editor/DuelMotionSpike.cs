@@ -302,20 +302,31 @@ namespace KokoSim.EditorTools
                 cam.farClipPlane = 100f;
 
                 var rt = new RenderTexture(800, 800, 24); rt.Create();
-                cam.targetTexture = rt;
-                Render(cam, rt);
-                var prev = RenderTexture.active;
-                RenderTexture.active = rt;
-                var tex = new Texture2D(800, 800, TextureFormat.RGBA32, false);
-                tex.ReadPixels(new Rect(0, 0, 800, 800), 0, 0);
-                tex.Apply();
-                RenderTexture.active = prev;
-                cam.targetTexture = null;
-                var outPath = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "out/duel-stage/motion/debug_top.png");
-                File.WriteAllBytes(outPath, tex.EncodeToPNG());
-                Object.DestroyImmediate(tex);
-                rt.Release(); Object.DestroyImmediate(rt);
-                Object.DestroyImmediate(camGo);
+                Texture2D tex = null;
+                string outPath;
+                try
+                {
+                    cam.targetTexture = rt;
+                    Render(cam, rt);
+                    var prev = RenderTexture.active;
+                    RenderTexture.active = rt;
+                    tex = new Texture2D(800, 800, TextureFormat.RGBA32, false);
+                    tex.ReadPixels(new Rect(0, 0, 800, 800), 0, 0);
+                    tex.Apply();
+                    RenderTexture.active = prev;
+                    cam.targetTexture = null;
+                    var outDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "out/duel-stage/motion");
+                    Directory.CreateDirectory(outDir);   // clone 直後は無い（issue #3005）
+                    outPath = Path.Combine(outDir, "debug_top.png");
+                    File.WriteAllBytes(outPath, tex.EncodeToPNG());
+                }
+                finally
+                {
+                    // 例外でもカメラと描画先をシーンに残さない
+                    if (tex != null) Object.DestroyImmediate(tex);
+                    rt.Release(); Object.DestroyImmediate(rt);
+                    Object.DestroyImmediate(camGo);
+                }
                 return outPath;
             }
             finally
@@ -1221,6 +1232,7 @@ namespace KokoSim.EditorTools
 
                 var rt = new RenderTexture(640, 360, 24); rt.Create();
                 var outDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "out/duel-stage/motion");
+                Directory.CreateDirectory(outDir);   // clone 直後は無い（issue #3005）
                 var shots = new[]
                 {
                     new { name = "tune_stance_side", t = 0.10f, camPos = new Vector3(-0.9f, 1.3f, 3.0f), look = new Vector3(-0.9f, 1.1f, 0f) },
@@ -1451,6 +1463,17 @@ namespace KokoSim.EditorTools
         }
 
         /// <summary>
+        /// ワールド座標 <paramref name="p"/> を素体の座標系（位置・回転だけ）へ直す＝メートル。
+        /// <c>body.transform.InverseTransformPoint</c> は localScale（身長合わせの縮尺 約0.96）でも割るので約4%大きく出ていた（issue #3005）。
+        /// </summary>
+        internal static Vector3 BodyLocal(GameObject body, Vector3 p) => BodyLocalOf(body.transform.position, body.transform.rotation, p);
+
+        internal static Vector3 BodyLocalOf(Vector3 origin, Quaternion rot, Vector3 p) => Quaternion.Inverse(rot) * (p - origin);
+
+        /// <summary>水平の向き <paramref name="facing"/> の +Z からの角度（+X を向けば +90・列名 yawFromPlusZ のとおり。issue #3005）。</summary>
+        internal static float YawFromPlusZ(Vector3 facing) => Vector3.SignedAngle(Vector3.forward, facing, Vector3.up);
+
+        /// <summary>
         /// 守備・走塁クリップの**素の胸の向き**実測（打球処理の3D化 F2〜）。
         ///
         /// <see cref="RunFacingProbe"/> は対決4体むけに「狙いの向き」を job ごとに固定して
@@ -1512,7 +1535,7 @@ namespace KokoSim.EditorTools
                     sb.AppendLine(string.Format(CultureInfo.InvariantCulture,
                         "{0}\t{1:F3}\t{2:F3}\t{3:F3}\t{4:F3}\t{5:F1}\t{6:F2}",
                         name, facing.x, facing.z, hips.x, hips.z,
-                        Vector3.SignedAngle(facing, new Vector3(0f, 0f, -1f), Vector3.up), clip.length));
+                        YawFromPlusZ(facing), clip.length));
                     Object.DestroyImmediate(body);
                 }
                 Debug.Log("[DuelMotionSpike] fielder facing probe\n" + sb);
@@ -1929,7 +1952,7 @@ namespace KokoSim.EditorTools
                         // 肩の線から作った解剖学的な前後左右で採ると、収録が捕球までに体を回している分だけ
                         // ずれ、その表で yaw を決めると「グラブが球の方を向いていない」形になる
                         // （2026-08-01 実測: 残差 0.026m → 0.165m。**絵ではカメラの狙い外しと区別できない**）
-                        loc[i] = body.transform.InverseTransformPoint(glove);
+                        loc[i] = BodyLocal(body, glove);
                         footY[i] = glove.y - Mathf.Min(lf.y, rf.y);
                         Object.DestroyImmediate(body);
                     }
@@ -2027,7 +2050,7 @@ namespace KokoSim.EditorTools
                         var tb = anim.GetBoneTransform(b);
                         if (tb != null) low = Mathf.Min(low, tb.position.y - baseY);
                     }
-                    var loc = body.transform.InverseTransformPoint(glove);
+                    var loc = BodyLocal(body, glove);
                     if (i == 0) loc0 = loc;
                     sb.AppendLine(string.Format(CultureInfo.InvariantCulture,
                         "{0}\t{1:F2}\t{2:F3}\t{3:F3}\t{4:F3}\t{5:F3}\t{6:F3}\t{7:F3}\t{8:F3}\t{9:F3}",
@@ -2094,7 +2117,7 @@ namespace KokoSim.EditorTools
                         float mv = i == 0 || (rxz - prev).sqrMagnitude < 1e-10f ? 0f
                             : Mathf.Atan2(rxz.x - prev.x, rxz.y - prev.y) * Mathf.Rad2Deg;
                         prev = rxz;
-                        var g = body.transform.InverseTransformPoint(glove);
+                        var g = BodyLocal(body, glove);
                         var lfl = root.transform.InverseTransformPoint(lf);
                         var rfl = root.transform.InverseTransformPoint(rf);
                         sb.AppendLine(string.Format(CultureInfo.InvariantCulture,
@@ -2180,7 +2203,7 @@ namespace KokoSim.EditorTools
                         var lf = anim.GetBoneTransform(HumanBodyBones.LeftFoot).position;
                         var rf = anim.GetBoneTransform(HumanBodyBones.RightFoot).position;
                         // 軸は**アクターのローカル**（捕球プローブと同じ理由。yaw を決める座標系に揃える）
-                        loc[i] = body.transform.InverseTransformPoint(hand);
+                        loc[i] = BodyLocal(body, hand);
                         footY[i] = hand.y - Mathf.Min(lf.y, rf.y);
                         Object.DestroyImmediate(body);
                     }
@@ -2307,7 +2330,7 @@ namespace KokoSim.EditorTools
                             //    Sliding_Type01_Succ が 0.22s・手の高さ 0.958m ＝ まだ走っている所を
                             //    「塁に触った」と誤判定した）。塁に触るのは地面の高さの出来事
                             if (tr.position.y - floor > TouchGroundM) continue;
-                            var p = body.transform.InverseTransformPoint(tr.position);
+                            var p = BodyLocal(body, tr.position);
                             if (p.z > best.z) { best = new Vector3(p.x, tr.position.y - floor, p.z); bestLimb = b; }
                         }
                         if (best.z <= float.MinValue * 0.5f) best = new Vector3(0f, 0f, -99f);
@@ -2429,7 +2452,7 @@ namespace KokoSim.EditorTools
                         lfY[i] = lf.y - floor;
                         rfY[i] = rf.y - floor;
                         handY[i] = lh.y - floor;
-                        handZ[i] = body.transform.InverseTransformPoint(lh).z;
+                        handZ[i] = BodyLocal(body, lh).z;
 
                         // 触る瞬間の候補。⚠ ここだけは <see cref="RunRunnerArriveProbe"/> と**同じ採り方**
                         // （足元＝両足の低い方）にしないと runner.tsv の tTouch と突き合わせられない。
@@ -2441,7 +2464,7 @@ namespace KokoSim.EditorTools
                             var tr = anim.GetBoneTransform(b);
                             if (tr == null) continue;
                             if (tr.position.y - floorFeet > TouchGroundM) continue;
-                            float z = body.transform.InverseTransformPoint(tr.position).z;
+                            float z = BodyLocal(body, tr.position).z;
                             if (z > best) { best = z; bestLimb = b; }
                         }
                         reachZ[i] = best <= float.MinValue * 0.5f ? -99f : best;
@@ -2539,7 +2562,7 @@ namespace KokoSim.EditorTools
                         var lf = anim.GetBoneTransform(HumanBodyBones.LeftFoot).position;
                         var rf = anim.GetBoneTransform(HumanBodyBones.RightFoot).position;
                         // 軸は**アクターのローカル**（F5 の捕球プローブと同じ理由。yaw を決める座標系に揃える）
-                        loc[i] = body.transform.InverseTransformPoint(glove);
+                        loc[i] = BodyLocal(body, glove);
                         footY[i] = glove.y - Mathf.Min(lf.y, rf.y);
                         Object.DestroyImmediate(body);
                     }

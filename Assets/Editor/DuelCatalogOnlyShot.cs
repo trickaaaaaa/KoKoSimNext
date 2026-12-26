@@ -55,6 +55,7 @@ namespace KokoSim.UnityEditorTools
         {
             bool prevForce = DuelTuning.ForceCatalogOnly;
             DuelTuning.ForceCatalogOnly = catalogOnly;
+            DuelStageRig.ClearCatalogCache();   // 索引も控えている（焼き直した直後に古い控えを引かない）
             DuelGearMeshes.ClearCache();   // 装備は読んだものを使い回す＝捨てないと経路を切り替えても絵が変わらない
             var rig = new DuelStageRig();
             try
