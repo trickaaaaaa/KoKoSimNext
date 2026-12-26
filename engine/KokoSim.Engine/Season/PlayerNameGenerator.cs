@@ -63,7 +63,7 @@ public sealed class PlayerNameVocab
 public static class PlayerNameGenerator
 {
     /// <summary>同一チーム内で下の名前が被ったときのリロール上限（超えたら未使用語彙を走査して確定）。</summary>
-    private const int MaxGivenRerolls = 24;
+    internal const int MaxGivenRerolls = 24;
 
     /// <summary>
     /// フルネームから苗字を取り出す（全角・半角どちらの空白でも区切る）。空白が無ければ名前そのまま。
@@ -88,7 +88,7 @@ public static class PlayerNameGenerator
     public static string Generate(PlayerNameVocab v, IRandomSource rng, ISet<string>? usedGivenNames)
     {
         var family = PickWeighted(v.FamilyNames, v.FamilyEffectiveWeights, rng);
-        var given = PickGiven(v, rng, usedGivenNames);
+        var given = PickGiven(v, rng, usedGivenNames, out _);
         usedGivenNames?.Add(given);
         if (family.Length == 0) return given;
         if (given.Length == 0) return family;
@@ -96,8 +96,10 @@ public static class PlayerNameGenerator
     }
 
     /// <summary>未使用の下の名前を引く。リロール上限に達したら語彙を順に走査して未使用の1件を採る。</summary>
-    private static string PickGiven(PlayerNameVocab v, IRandomSource rng, ISet<string>? used)
+    /// <param name="fellBack">リロール上限に達して語彙の走査で確定したら true（テスト用の観測。乱数の引き方は変えない）。</param>
+    internal static string PickGiven(PlayerNameVocab v, IRandomSource rng, ISet<string>? used, out bool fellBack)
     {
+        fellBack = false;
         var weights = v.GivenEffectiveWeights;
         var given = PickWeighted(v.GivenNames, weights, rng);
         if (used == null || !used.Contains(given)) return given;
@@ -107,6 +109,7 @@ public static class PlayerNameGenerator
             given = PickWeighted(v.GivenNames, weights, rng);
             if (!used.Contains(given)) return given;
         }
+        fellBack = true;
         // 語彙が枯れかけている場合の確定手段（乱数由来のオフセットから走査＝偏りを作らない）。
         var list = v.GivenNames;
         if (list == null || list.Count == 0) return given;

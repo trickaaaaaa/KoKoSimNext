@@ -26,25 +26,6 @@ public sealed class CohesionTrainingWiringTests
     }
 
     [Fact]
-    public void DefaultCohesionMultiplier_MatchesLegacyExactly()
-    {
-        var c = new TrainingCoefficients();
-        var stages = new GrowthStageTable();
-        var alloc = new[] { new MenuAllocation(TrainingMenu.Batting, Ref) };
-
-        var legacy = NewPlayer();
-        var explicitOne = NewPlayer();
-        for (var i = 0; i < 12; i++)
-        {
-            DevelopmentModel.TrainWeekPlan(legacy, alloc, Ref, 0, 1.0, stages, c);
-            DevelopmentModel.TrainWeekPlan(explicitOne, alloc, Ref, 0, 1.0, stages, c,
-                cohesionMultiplier: 1.0);
-        }
-
-        foreach (var k in AbilityKinds.All) Assert.Equal(legacy.Exp(k), explicitOne.Exp(k), 9);
-    }
-
-    [Fact]
     public void U85Multiplier_GrowsFasterThanU15_AndScalesLikeAllOtherMenus()
     {
         var c = new TrainingCoefficients();

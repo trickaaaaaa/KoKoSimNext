@@ -100,21 +100,43 @@ public sealed class PitcherRoleEmergenceTests
     [Fact]
     public void LeansPitcher_Hysteresis_SmallChangeDoesNotFlip_LargeChangeDoes()
     {
+        var c = RosterCoefficients.Default;
+        var upper = c.PitcherRoleGeta + c.PitcherRoleHysteresisBand;
+        var lower = c.PitcherRoleGeta - c.PitcherRoleHysteresisBand;
+        var pitchKinds = new[] { AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank };
+        var otherKinds = new[] { AbilityKind.Contact, AbilityKind.Power, AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ArmStrength };
+
         var p = new DevelopingPlayer();
-        foreach (var k in new[] { AbilityKind.Velocity, AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank })
-            p.SetLevel(k, 60);
-        foreach (var k in new[] { AbilityKind.Contact, AbilityKind.Power, AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ArmStrength })
-            p.SetLevel(k, 30);
-        Assert.True(PitcherRoleResolver.LeansPitcher(p)); // 前回判定=投手寄りが確定
+        void Set(int pitch, int other)
+        {
+            foreach (var k in pitchKinds) p.SetLevel(k, pitch);
+            foreach (var k in otherKinds) p.SetLevel(k, other);
+        }
 
-        // 制球が1だけ下がる（能力が1つ下がる程度）→ 遊びの帯の中なので投手寄りのまま。
-        p.SetLevel(AbilityKind.Control, 59);
-        Assert.True(PitcherRoleResolver.LeansPitcher(p));
+        // （全能力をそろえた選手: 投手4能力＝pitch・ほか＝40。差は pitch が1上がるごとに約1.05増える）
+        // 1. 初回: 帯の上（約 +18.0 > +14.75）→ 投手寄り。
+        Set(50, 40);
+        Assert.True(PitcherRoleResolver.RoleDiff(p, c) > upper);
+        Assert.True(PitcherRoleResolver.LeansPitcher(p, c));
 
-        // 打撃・守備側を大きく伸ばす（帯を超える）→ 野手寄りへ切り替わる。
-        foreach (var k in new[] { AbilityKind.Contact, AbilityKind.Power, AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ArmStrength })
-            p.SetLevel(k, 90);
-        Assert.False(PitcherRoleResolver.LeansPitcher(p));
+        // 2. 投手能力を下げる（約 +2.3）: 帯の中。素の比較（diff > geta）なら野手寄りに落ちるが、前回を保つ。
+        Set(35, 40);
+        var d2 = PitcherRoleResolver.RoleDiff(p, c);
+        Assert.InRange(d2, lower, upper);
+        Assert.True(d2 <= c.PitcherRoleGeta, "素の比較では野手寄りになる値でなければ遊びを見られない");
+        Assert.True(PitcherRoleResolver.LeansPitcher(p, c));
+
+        // 3. さらに下げる（約 −8.2）: 帯の下を越えたので野手寄りへ切り替わる。
+        Set(25, 40);
+        Assert.True(PitcherRoleResolver.RoleDiff(p, c) < lower);
+        Assert.False(PitcherRoleResolver.LeansPitcher(p, c));
+
+        // 4. 戻す（約 +7.5）: 帯の中。素の比較なら投手寄りだが、前回（野手寄り）を保つ。
+        Set(40, 40);
+        var d4 = PitcherRoleResolver.RoleDiff(p, c);
+        Assert.InRange(d4, lower, upper);
+        Assert.True(d4 > c.PitcherRoleGeta, "素の比較では投手寄りになる値でなければ遊びを見られない");
+        Assert.False(PitcherRoleResolver.LeansPitcher(p, c));
     }
 
     // --- 投手供給 ---

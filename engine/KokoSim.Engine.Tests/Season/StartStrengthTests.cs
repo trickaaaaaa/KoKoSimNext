@@ -47,12 +47,35 @@ public sealed class StartStrengthTests
         => Assert.Equal(expected, StartStrengths.SizeOf(schools, C));
 
     [Fact]
-    public void Values_KeepCappedPlayersAtThreeOrFewer()
+    public void Values_AreTheDecidedOnes()
     {
-        // 総合力の上限90に張り付く人数が10人中3人までになる値（issue #2365 案B・夏の測定）。
+        // 決めた値のまま（issue #2365 案B）。人数の約束そのものは下の CappedShare_… が数える。
         Assert.Equal(84.0, C.MiddleTalentCenterLarge);
         Assert.Equal(84.0, C.StrongTalentCenterMedium);
         Assert.Equal(86.0, C.StrongTalentCenterLarge);
+    }
+
+    /// <summary>
+    /// 才能中心84・86で、1年生の総合力が上限（TalentMax）に張り付く割合が10人中3人（＋端数）以下（issue #2365）。
+    /// 総合力は ProspectGenerator の中の「clamp(N(才能中心−入学時の下げ, TalentSd), TalentMin, TalentMax)」と同じ決め方で
+    /// 1万回引いて数える（今の係数で86は約3.1人・84は約2.3人）。
+    /// </summary>
+    [Theory]
+    [InlineData(84.0)]
+    [InlineData(86.0)]
+    public void CappedShare_AtTheDecidedTalentCenters_IsAboutThreeOfTen(double talentCenter)
+    {
+        var rng = new Xoshiro256Random(2365);
+        var mean = talentCenter - Roster.IntakeDropFor(talentCenter);
+        const int n = 10000;
+        var capped = 0;
+        for (var i = 0; i < n; i++)
+        {
+            var total = MathUtil.Clamp(rng.NextGaussian(mean, Roster.TalentSd), Roster.TalentMin, Roster.TalentMax);
+            if (total >= Roster.TalentMax) capped++;
+        }
+        var perTen = capped * (double)NewSchoolIntake / n;
+        Assert.InRange(perTen, 1.0, 3.3);
     }
 
     [Fact]
