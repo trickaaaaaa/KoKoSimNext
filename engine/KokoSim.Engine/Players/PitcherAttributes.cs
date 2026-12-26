@@ -56,7 +56,7 @@ public sealed record PitcherAttributes
     /// <summary>
     /// スタミナ＝目安投球数（§1.1e）。本来の力を保てる球数。他能力と独立に生成・管理。
     /// 内部の消耗カーブ（残量減→球速天井・制球低下）は PitchingFatigue が駆動する。
-    /// 既定は「各50＝D帯」の目安投球数（<see cref="StaminaPitchesFromLevel"/>(50)＝100.5球, issue #408）。
+    /// 既定は「各表示43（物理50）＝D帯」の目安投球数（<see cref="StaminaPitchesFromPhysicalLevel"/>(50)＝100.5球。<c>StaminaPitchesFromLevel</c>(50) は105.75球, issue #408）。
     /// </summary>
     public double StaminaPitches { get; init; } = 100.5;
 
@@ -230,7 +230,7 @@ public sealed record PitcherAttributes
     public static int PhysicalLevelFromVelocityKmh(double kmh)
         => (int)Math.Round(Math.Clamp(PhysicalLevelFromVelocityKmhExact(kmh), 1, AbilityScale.PhysMax100));
 
-    /// <summary>リーグ平均的な投手（球速132km/h, 各50 = D帯, 目安100.5球 = Lv50, issue #408）。</summary>
+    /// <summary>リーグ平均的な投手（球速132km/h, 各表示43（物理50）= D帯, 目安100.5球 = 物理Lv50, issue #408）。</summary>
     public static PitcherAttributes LeagueAverage => new();
 
     /// <summary>

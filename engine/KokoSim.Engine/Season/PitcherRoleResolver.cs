@@ -61,7 +61,7 @@ public static class PitcherRoleResolver
     /// **供給バイアスを含む**＝<see cref="IsNaturalPitcher"/> の判定境界でちょうど 0.5 になる。
     ///
     /// 能力の配分（打撃⇔投球）には <see cref="PitcherWeight"/> を、「投手らしさ」で決まる持ち物
-    /// （変化球レパートリー・投手経歴・投法の妙）にはこちらを使う。バイアスを能力側の w に混ぜると
+    /// （変化球レパートリー・投手経歴）にはこちらを使う。バイアスを能力側の w に混ぜると
     /// 全野手の打撃が下がって帯が大きくずれるので、2つは分けたまま扱うこと。
     /// </summary>
     public static double RoleWeight(int pitcherAptitude, int bestFieldAptitude, RosterCoefficients c)

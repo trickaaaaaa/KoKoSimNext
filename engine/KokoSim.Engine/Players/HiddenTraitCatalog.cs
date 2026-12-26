@@ -448,12 +448,13 @@ public static class HiddenTraitCatalog
         return Math.Min(AbilityCatalog.LowLevel, Math.Max(AbilityCatalog.ExtremeLowLevel, reach));
     }
 
+    /// <summary>掃引で使う球種（対象球種の先頭。無ければ null）。</summary>
+    private static PitchType? FirstPitch(HiddenTraitDefinition d) => d.TargetPitches.Count > 0 ? d.TargetPitches[0] : null;
+
     /// <summary>
     /// 球種ごとの能力（issue #2058）を掃引で測るために、投手がその球種を投げるようにする（持っていなければ最後の変化球を
     /// その球種に替える＝球の強さはそのまま）。低い側・高い側の両方に同じように掛かるので差は能力の効きだけ。
     /// </summary>
-    private static PitchType? FirstPitch(HiddenTraitDefinition d) => d.TargetPitches.Count > 0 ? d.TargetPitches[0] : null;
-
     private static Player Throwing(Player p, PitchType? pitch)
     {
         if (pitch is not { } t || p.Pitching is not { } a) return p;
