@@ -367,9 +367,9 @@ public static partial class TimelineBuilder
 
     /// <summary>盗塁プレーのタイムライン（mock-steal-2d-view.html と同構造）。乱数不使用（issue #485）。
     ///
-    /// <para>二盗（既定）・三盗・本盗と、一・三塁の重盗（<paramref name="doubleStealScorer"/> の生還）を
-    /// 同一経路で描く。狙う塁 <paramref name="target"/> で走者レッグの塁・受け手・送球先を一般化する。
-    /// 本盗は捕手からの送球区間そのものが無い（投球が送球を兼ねる＝判定は本塁タッチのみ）ので送球セグメントを持たない。</para>
+    /// <para>描くのは二盗（既定）・三盗と、一・三塁の重盗（<paramref name="doubleStealScorer"/> の生還）だけ。
+    /// 狙う塁 <paramref name="target"/> で走者レッグの塁・受け手・送球先を一般化する。
+    /// 本塁を突くのは重盗の三塁走者だけで、単独の本盗は入れない（issue #788。実装は例外で拒む）。</para>
     ///
     /// <para>秒は判定（<see cref="StealResolver"/>）と同一の分解で組む＝絵のために別秒を発明しない（design-18 §4.5-③/⑨）。
     /// <paramref name="pitchout"/>/<paramref name="startType"/> は判定側の <see cref="StealResolver.DefenseTimeSeconds"/> と
@@ -403,7 +403,7 @@ public static partial class TimelineBuilder
             _ => ("first", "second", FieldPosition.Shortstop, "二塁"),
         };
         var fromPt = BasePoint(field, fromName);
-        var toPt = BasePoint(field, toName); // "home" は BasePoint の既定で本塁(0,0)へ落ちる
+        var toPt = BasePoint(field, toName);
         var runnerArrive = runnerTime;
 
         var pitchStart = 0.0;
@@ -2312,7 +2312,7 @@ public static partial class TimelineBuilder
     /// "走一/走二/走三"。T0=0,T1=Duration の0長レッグ＝定点表示。結果不変・乱数不使用の表示専用。
     ///
     /// 2アウトのフライアウト（#299）はタッチアップ不要のため例外: 静止させず、接触直後
-    /// （<see cref="AppendRunnerLegs"/> と同じ ContactAt+0.10）から走者速度で次塁方向へスタートさせ、
+    /// （<c>HomePlayResolver.RunnerContextOf</c> の <c>StartDelaySeconds</c> ＝ <see cref="AppendRunnerLegs"/> と同じ出足）から走者速度で次塁方向へスタートさせ、
     /// 捕球時刻（イニング終了）でその位置に止める（帰塁の描画はしない）。
     ///
     /// <para>2アウトの<b>ゴロアウト</b>も同じ扱いにする（issue #625）。判定側（<c>BaserunningModel</c>）は
@@ -2907,8 +2907,9 @@ public static partial class TimelineBuilder
     /// 併殺の代替ルート（二塁/三塁/本塁の自己フォース, issue #1549・Q31）の送球連鎖を描く。既存の
     /// 「野手→一塁」1本 Throw を、「処理点→対象塁（自己フォース, Carry）→一塁（自己送球, Throw）」の2本に
     /// 差し替える。結果不変・乱数不使用の表示専用。判定モデル（<see cref="BaserunningModel"/> の
-    /// <c>ResolveDoublePlaySelfForce</c>）と<b>同じ入力・同じ式</b>（<see cref="HomePlayResolver.ResolveThrowPath"/>）
-    /// で秒を組む＝<see cref="AppendDoublePlayThrows"/> と同じ設計。
+    /// <c>ResolveDoublePlaySelfForce</c>）と<b>同じ入力</b>で秒を組む＝<see cref="AppendDoublePlayThrows"/> と同じ設計。
+    /// 自分で運ぶ一段目は <see cref="BaserunningModel.SelfForceRunSeconds"/>（本人の脚）、二段目の自己送球と
+    /// 運ばない経路（遠い本塁＝捕手へ送球）は <see cref="HomePlayResolver.ResolveThrowPath"/> の式。
     ///
     /// <para>一段目（処理点→対象塁）は送球ではなく<see cref="BallSegmentKind.Carry"/>（グラブに収めたまま
     /// 走ってベースを踏む）＝<see cref="FieldingPlay.UnassistedPutout"/>（3U）と同じ表現。二段目（対象塁→
@@ -2993,8 +2994,8 @@ public static partial class TimelineBuilder
                 FromRole = play.FielderRole, ToRole = FieldPosition.Catcher, ToBase = targetBaseName,
             });
 
-        // 二段目（対象塁→一塁）: 同じ野手がそのまま投げる自己送球（中継なし）。起点は対象塁・時刻は判定モデルと
-        // 同じ基準（BallFieldedAtSeconds＝一段目と同じ捕球時刻。ResolveDoublePlaySelfForce 参照）、握り替えは
+        // 二段目（対象塁→一塁）: 同じ野手がそのまま投げる自己送球（中継なし）。起点は対象塁。時刻は下のとおり
+        // 自分で運んだ場合は対象塁へ着いた時刻、運ばない場合だけ捕球時刻（ResolveDoublePlaySelfForce 参照）、握り替えは
         // 自己フォース専用の DoublePlaySelfForceRelayTransferSeconds。
         // 自分で運んだ場合の起点は判定（ResolveDoublePlaySelfForce・issue #1273）と同じく<b>対象塁へ着いた時刻</b>
         // （本人の脚で走った到達）。捕球時刻を起点にすると、運びを脚の秒にしたぶん一塁への送球が詰まって
@@ -3003,11 +3004,11 @@ public static partial class TimelineBuilder
         var selfForceSituation = new HomePlaySituation(force.TargetPoint, relayFrom, arm, play.FielderFielding);
         var pathToFirst = HomePlayResolver.ResolveThrowPath(
             selfForceSituation, field.FirstBase, c, transferSecondsOverride: c.DoublePlaySelfForceRelayTransferSeconds);
-        // 判定モデルの握り替え起点は一段目と同じ捕球時刻（対象塁への到達＝targetArrive を待たない）なので、
-        // 一段目の運びが長い稀なケース（対象を守る野手が遠くまで追ったゴロ）では、この式のまま描くと
-        // 「まだベースへ向かっている絵なのに一塁へ投げ始めている」順序矛盾になる（実測3000試合1573件中2件・
-        // 最大0.061秒の逆転）。判定の到達秒（firstArrive）はそのまま（結果不変）、表示だけ「対象塁へ着くまでは
-        // 投げ始めない」下限で詰める（GuardAgainstVerdict と同型の表示専用ガード）。
+        // 自分で運ぶときは、判定も絵も握り替えの起点は<b>対象塁へ着いた時刻</b>（relayFrom）。
+        // 下限 Math.Max(…, targetArrive) が実際に効くのは、遠い本塁で捕手へ投げる経路（起点が捕球時刻のまま）だけで、
+        // そこでは対象塁への到達を待たないと「まだベースへ向かっている絵なのに一塁へ投げ始めている」順序矛盾になる
+        // （実測3000試合1573件中2件・最大0.061秒の逆転）。判定の到達秒（firstArrive）はそのまま（結果不変）、
+        // 表示だけ「対象塁へ着くまでは投げ始めない」下限で詰める（GuardAgainstVerdict と同型の表示専用ガード）。
         var throwStart = Math.Max(ContactAt + pathToFirst.ReleaseAtSeconds, targetArrive);
         var firstArrivePhysical = ContactAt + pathToFirst.ArriveAtSeconds + c.SecondForceTagSeconds;
         var (firstThrowStart, firstArrive) = GuardTransferToFirst(
@@ -3073,7 +3074,8 @@ public static partial class TimelineBuilder
     /// 既存の「野手→一塁」1本の送球/保持運びを、「処理点→一塁（自己フォース, Carry）→二塁（送球, Throw）」
     /// の2本に差し替える。結果不変・乱数不使用の表示専用。判定モデル
     /// （<see cref="Game.BaserunningModel"/> の <c>ResolveDoublePlayFirstBaseTag</c>）と<b>同じ入力・同じ式</b>
-    /// （<see cref="HomePlayResolver.ResolveThrowPath"/>）で秒を組む＝<see cref="AppendSelfForceDoublePlayThrows"/>
+    /// で秒を組む（一段目の運びは <see cref="BaserunningModel.SelfForceRunSeconds"/>＝本人の脚、二段目は
+    /// <see cref="HomePlayResolver.ResolveThrowPath"/>）＝<see cref="AppendSelfForceDoublePlayThrows"/>
     /// と同じ設計だが、対象の向きが逆（打者を一塁で自己フォース→一塁走者を二塁でタッチ）。
     ///
     /// <para>一段目（処理点→一塁）は送球ではなく<see cref="BallSegmentKind.Carry"/>（グラブに収めたまま走って
@@ -3120,14 +3122,14 @@ public static partial class TimelineBuilder
             FromRole = play.FielderRole, ToRole = play.FielderRole, ToBase = "first",
         });
 
-        // 二段目（一塁→二塁）: 同じ野手がそのまま投げる自己送球（中継なし）。起点は一塁ベース・時刻は判定
-        // モデルと同じ基準（BallFieldedAtSeconds＝一段目と同じ捕球時刻。ResolveDoublePlayFirstBaseTag 参照）、
+        // 二段目（一塁→二塁）: 同じ野手がそのまま投げる自己送球（中継なし）。起点は一塁ベース・時刻は<b>一塁へ着いた時刻</b>
+        // （atFirstSeconds＝本人の脚で走った到達。判定 ResolveDoublePlayFirstBaseTag と同じ）、
         // 握り替えは自己フォース専用の DoublePlaySelfForceRelayTransferSeconds。
         var selfForceSituation = new HomePlaySituation(field.FirstBase, atFirstSeconds, arm, play.FielderFielding);
         var pathToSecond = HomePlayResolver.ResolveThrowPath(
             selfForceSituation, field.SecondBase, c, transferSecondsOverride: c.DoublePlaySelfForceRelayTransferSeconds);
-        // 判定モデルの握り替え起点は一段目と同じ捕球時刻（一塁到達＝firstArrive を待たない）なので、表示だけ
-        // 「一塁へ着くまでは投げ始めない」下限で詰める（AppendSelfForceDoublePlayThrows と同型のガード）。
+        // 下限 firstArrive は、一塁のタッチ秒（FirstForceTagSeconds）を含めた到達より前に投げ始めない表示専用のガード
+        // （AppendSelfForceDoublePlayThrows と同型。この関数は #2618 で消すか直すかが未決）。
         var throwStart = Math.Max(ContactAt + pathToSecond.ReleaseAtSeconds, firstArrive);
         var secondArrivePhysical = ContactAt + pathToSecond.ArriveAtSeconds + c.SecondTagSeconds;
 

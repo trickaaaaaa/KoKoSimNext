@@ -554,9 +554,9 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
                 StealProb = Clamp01(b.StealProb * ai.SmallBallStealFactor),
                 StealMinSuccess = MathUtil.Clamp(b.StealMinSuccess - ai.SmallBallStealMinSuccessRelax, 0.4, 0.99),
                 // issue #67: 機動力校は三盗も同じ重みで多用する（狙う塁ごとに専用係数は設けない）。
-                // 下限クランプ: issue #949 で素の既定値を 0.045→0.45 に引き直したのに合わせ 0.01→0.30。
-                // 素の既定値より緩和後が高くなる逆転は起きず（0.45−0.08＝0.37≧0.30）、緩め幅を大きくしても
-                // 「3回に1回も生きない三盗」は選ばない（二盗の下限0.4と同じ役割。三盗は見込みの天井が低いぶん一段下）。
+                // 緩めは既定0（issue #2158）。機動力の色は仕掛ける頻度とギャンブル始動の多さで出す。
+                // 下限クランプ（0.30）は、係数を戻して緩めを大きくしても「3回に1回も生きない三盗」は選ばない安全網
+                // （二盗の下限0.4と同じ役割。三盗は見込みの天井が低いぶん一段下）。
                 StealThirdProb = Clamp01(b.StealThirdProb * ai.SmallBallStealFactor),
                 StealThirdMinSuccess = MathUtil.Clamp(b.StealThirdMinSuccess - ai.SmallBallStealMinSuccessRelax, 0.30, 0.99),
                 // 一・二塁の重盗も三盗と同じ重み・同じ下限（issue #2430）。ティアの下限も狙う塁＝三塁の StealThirdMinTier を使う。

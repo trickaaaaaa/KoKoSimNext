@@ -27,7 +27,7 @@ public sealed class LivePlateAppearance
     public bool IntentionalWalk { get; init; }
 
     // ── 中継風カウント表示用（#4）。すべて観測データで結果には影響しない ──
-    /// <summary>合成した投球列（B/S を1球ずつ点灯させる。結果と整合・独立シード）。</summary>
+    /// <summary>投球列（B/S を1球ずつ点灯させる。実データ優先・記録が無い打席だけ結果と整合する合成＝独立シード）。</summary>
     public PitchSequence PitchSeq { get; init; } = PitchSequence.Empty;
     /// <summary>打席開始時のアウト数（0-2）。</summary>
     public int OutsBefore { get; init; }

@@ -9,8 +9,9 @@ namespace KokoSim.Engine.Match.Timeline.Playback;
 /// 1球とその直後のカウント（B/S）。<see cref="PitchType"/> / <see cref="VelocityKmh"/> は
 /// 実1球記録（<see cref="PitchRecord"/>）由来の観測値で、**実記録がない合成列では null**（＝表示側は出さない）。
 /// 表示専用の付帯情報で、判定・帯には一切関与しない。
-/// <see cref="FoulFlight"/>（Issue #313）は物理層を持つファウル（<see cref="PitchRecord.BattedBall"/> 非null）
-/// だけが非null＝実記録がない合成列・物理を生成しないファウル（バント/スクイズ・FoulShare経路）は null のまま。
+/// <see cref="FoulFlight"/>（Issue #313）は実1球記録のファウルなら必ず非null（null は実記録の無い合成列だけ）。
+/// 打球データ（<see cref="PitchRecord.BattedBall"/>）が無いファウルでは <c>DisplayFoulBall</c> が作った表示専用の打球（#2433）で、
+/// 分析・判定には使わない。打球データの有無を見分けたいときは <see cref="PitchRecord.BattedBall"/> を見る。
 /// <see cref="LocationX"/> / <see cref="LocationY"/> / <see cref="Trajectory"/>（Issue #332）も同様に
 /// 実1球記録だけが非null。コースは <see cref="PitchRecord.LocationX"/> の写しで、判定に使われた実着弾位置
 /// そのもの（合成列に架空のコースを作らせるのは禁止＝<see cref="PitchSequenceSynthesizer"/> のコメント参照）。
@@ -38,7 +39,7 @@ public readonly record struct PitchToken(
     Tactics.PitchBattingOverride? BattingSign = null,
     bool Pitchout = false);
 
-/// <summary>1打席の投球列（中継風カウントの合成データ）。</summary>
+/// <summary>1打席の投球列（中継風カウント。実データ優先で、記録が無い打席だけ合成）。</summary>
 public sealed record PitchSequence(IReadOnlyList<PitchToken> Pitches)
 {
     public static readonly PitchSequence Empty = new(Array.Empty<PitchToken>());
@@ -47,8 +48,9 @@ public sealed record PitchSequence(IReadOnlyList<PitchToken> Pitches)
 /// <summary>
 /// 投球列の合成器（設計 Group G, #4）。
 ///
-/// エンジンは打席を「1回で」解決し、投球ごとのボール/ストライクをモデル化していない。決定論ゲートと
-/// バランス帯を壊さず中継風の B/S カウントを見せるため、**打席結果が確定した後**に、結果と整合する
+/// 用途は、1球も投げずに確定した打席（申告敬遠・打席の頭で効かせたデバッグの強制発動）用。
+/// 全打席（バント・スクイズ含む）に1球ごとの実データがあるので、それ以外では使わない（設計書15 §4）。
+/// 決定論ゲートとバランス帯を壊さず中継風の B/S カウントを見せるため、**打席結果が確定した後**に、結果と整合する
 /// 妥当な投球列を合成する。合成は専用の <see cref="Xoshiro256Random"/>（打席固有のハッシュ由来シード）だけを
 /// 使い、メインの試合 RNG ストリームには一切触れない。総投球数と最終カウント（K=3ストライク／BB=4ボール／
 /// インプレー=打った瞬間）は実データと整合し、途中の内訳は妥当だが架空。判定・帯には無関係。
