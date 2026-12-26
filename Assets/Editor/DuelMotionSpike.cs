@@ -43,32 +43,13 @@ namespace KokoSim.EditorTools
 
         public static string RunPoseSheet(float aimY, string tag)
         {
-            try
-            {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                return RenderPoseSheet(aimY, tag);
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            return WithStage(root => RenderPoseSheet(root, aimY, tag));
         }
 
-        private static string RenderPoseSheet(float aimY, string tag)
+        private static string RenderPoseSheet(GameObject root, float aimY, string tag)
         {
-            int layer = LayerMask.NameToLayer(DuelStageComposer.LayerName);
-            var outDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "out/duel-stage/motion");
-            Directory.CreateDirectory(outDir);
+            var outDir = OutDir("out/duel-stage/motion");
 
-            SpawnPose.Clear();
-            AnkleOffset.Clear();
-            var root = GameObject.Find(DuelStageComposer.RootName);
-            foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-            {
-                var t = root.transform.Find(proxy);
-                if (t != null) t.gameObject.SetActive(false);
-            }
 
             // 素体4体（色分けはプロキシ踏襲）。yawはクリップごとの素の向き実測（RunFacingProbe）から:
             // 投手（自作Rokoko）も脇3クリップ（打者/捕手/審判/スイング・購入AA）も素で+Z向き
@@ -93,13 +74,8 @@ namespace KokoSim.EditorTools
 
 
 
-            var camGo = new GameObject("~DuelStageCamera") { hideFlags = HideFlags.DontSave };
-            var cam = camGo.AddComponent<Camera>();
-            cam.cullingMask = 1 << layer;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.55f, 0.78f, 0.90f);
-            cam.nearClipPlane = 0.1f;
-            cam.farClipPlane = 200f;
+            GameObject camGo;
+            var cam = NewStageCamera(out camGo);
             // aimY 変種は旧R構図の選定用だった。採用構図が R-comp60 になった現在は共通カメラを使う
             ApplyAdoptedCamera(cam);
 
@@ -130,18 +106,11 @@ namespace KokoSim.EditorTools
                     int pitPx = DuelStageComposer.MeasureScreenHeight(cam, pitcher);
                     DuelStageComposer.Render(cam, rt);
 
-                    var prev = RenderTexture.active;
-                    Graphics.Blit(rt, big);
-                    RenderTexture.active = big;
-                    var tex = new Texture2D(1920, 1080, TextureFormat.RGBA32, false);
-                    tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
-                    tex.Apply();
-                    RenderTexture.active = prev;
 
                     var file = string.Format(CultureInfo.InvariantCulture, "pose_{0}_t{1:000}_pit{2}px.png",
                         tag, Mathf.RoundToInt(t * 100f), pitPx);
-                    File.WriteAllBytes(Path.Combine(outDir, file), tex.EncodeToPNG());
-                    Object.DestroyImmediate(tex);
+                    Graphics.Blit(rt, big);
+                    SavePng(big, Path.Combine(outDir, file));
                     sb.AppendLine(file);
                 }
             }
@@ -165,32 +134,13 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunQuantStrips()
         {
-            try
-            {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                return RenderQuantStrips();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            return WithStage(root => RenderQuantStrips(root));
         }
 
-        private static string RenderQuantStrips()
+        private static string RenderQuantStrips(GameObject root)
         {
-            int layer = LayerMask.NameToLayer(DuelStageComposer.LayerName);
-            var outDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "out/duel-stage/motion/quant");
-            Directory.CreateDirectory(outDir);
+            var outDir = OutDir("out/duel-stage/motion/quant");
 
-            SpawnPose.Clear();
-            AnkleOffset.Clear();
-            var root = GameObject.Find(DuelStageComposer.RootName);
-            foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-            {
-                var t = root.transform.Find(proxy);
-                if (t != null) t.gameObject.SetActive(false);
-            }
 
             var pitcher = SpawnBody(root, "body-pitcher",
                 new Vector3(0f, DuelStageComposer.MoundHeight, DuelStageComposer.MoundDistance), KokoSim.Unity.Match.DuelStageRig.PitcherYaw,
@@ -204,13 +154,8 @@ namespace KokoSim.EditorTools
             Sample(catcher, FindClip("AA_Baseball_Catcher_Idle"), 0.50f); GroundFix(catcher, 0f);
             Sample(umpire, FindClip("AA_Baseball_Umpire_Crouch_Idle"), 0.50f); GroundFix(umpire, 0f);
 
-            var camGo = new GameObject("~DuelStageCamera") { hideFlags = HideFlags.DontSave };
-            var cam = camGo.AddComponent<Camera>();
-            cam.cullingMask = 1 << layer;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.55f, 0.78f, 0.90f);
-            cam.nearClipPlane = 0.1f;
-            cam.farClipPlane = 200f;
+            GameObject camGo;
+            var cam = NewStageCamera(out camGo);
             ApplyAdoptedCamera(cam);
 
             const float WindowStartSec = 1.8f; // t=0.30（足上げ前）
@@ -234,16 +179,8 @@ namespace KokoSim.EditorTools
                         GroundFix(pitcher, DuelStageComposer.MoundHeight);
 
                         DuelStageComposer.Render(cam, rt);
-                        var prev = RenderTexture.active;
-                        RenderTexture.active = rt;
-                        var tex = new Texture2D(480, 270, TextureFormat.RGBA32, false);
-                        tex.ReadPixels(new Rect(0, 0, 480, 270), 0, 0);
-                        tex.Apply();
-                        RenderTexture.active = prev;
-
                         var file = string.Format(CultureInfo.InvariantCulture, "q{0}_{1:000}.png", fps, i);
-                        File.WriteAllBytes(Path.Combine(outDir, file), tex.EncodeToPNG());
-                        Object.DestroyImmediate(tex);
+                        SavePng(rt, Path.Combine(outDir, file));
                     }
                     sb.AppendLine("fps=" + fps + " frames=" + frames);
                 }
@@ -259,82 +196,6 @@ namespace KokoSim.EditorTools
             return sb.ToString();
         }
 
-        /// <summary>配置・向きデバッグ用の真上俯瞰（画面上=+z=投手側）。pose sheetと同じ配置で1枚だけ撮る。</summary>
-        public static string RunTopDebug(float pitchT)
-        {
-            try
-            {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
-
-                var pitcher = SpawnBody(root, "body-pitcher",
-                    new Vector3(0f, DuelStageComposer.MoundHeight, DuelStageComposer.MoundDistance), KokoSim.Unity.Match.DuelStageRig.PitcherYaw,
-                    new Color(0.92f, 0.92f, 0.90f));
-                var batter = SpawnBody(root, "body-batter", new Vector3(-0.9f, 0f, 0f), 90f, new Color(0.16f, 0.20f, 0.38f));
-                var catcher = SpawnBody(root, "body-catcher", new Vector3(0f, 0f, -1.0f), 0f, new Color(0.25f, 0.27f, 0.30f));
-                var umpire = SpawnBody(root, "body-umpire", new Vector3(-0.35f, 0f, -1.7f), 0f, new Color(0.12f, 0.12f, 0.13f));
-
-                Sample(batter, FindClip("AA_Baseball_Batter_Idle_Loop"), 0.30f); GroundFix(batter, 0f);
-                Sample(catcher, FindClip("AA_Baseball_Catcher_Idle"), 0.50f); GroundFix(catcher, 0f);
-                Sample(umpire, FindClip("AA_Baseball_Umpire_Crouch_Idle"), 0.50f); GroundFix(umpire, 0f);
-                Sample(pitcher, FindClip(KokoSim.Unity.Match.DuelStageRig.PitcherClipName), pitchT);
-                GroundFix(pitcher, DuelStageComposer.MoundHeight);
-
-                var camGo = new GameObject("~topCam") { hideFlags = HideFlags.DontSave };
-                var cam = camGo.AddComponent<Camera>();
-                cam.cullingMask = 1 << LayerMask.NameToLayer(DuelStageComposer.LayerName);
-                cam.orthographic = true;
-                cam.orthographicSize = 11f;   // 本塁(z=0)〜マウンド(z=18.44)を1枚に収める（向きデバッグ用）
-                cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = new Color(0.2f, 0.2f, 0.2f);
-                cam.transform.position = new Vector3(0f, 30f, 9f);
-                cam.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                cam.nearClipPlane = 0.1f;
-                cam.farClipPlane = 100f;
-
-                var rt = new RenderTexture(800, 800, 24); rt.Create();
-                Texture2D tex = null;
-                string outPath;
-                try
-                {
-                    cam.targetTexture = rt;
-                    Render(cam, rt);
-                    var prev = RenderTexture.active;
-                    RenderTexture.active = rt;
-                    tex = new Texture2D(800, 800, TextureFormat.RGBA32, false);
-                    tex.ReadPixels(new Rect(0, 0, 800, 800), 0, 0);
-                    tex.Apply();
-                    RenderTexture.active = prev;
-                    cam.targetTexture = null;
-                    var outDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "out/duel-stage/motion");
-                    Directory.CreateDirectory(outDir);   // clone 直後は無い（issue #3005）
-                    outPath = Path.Combine(outDir, "debug_top.png");
-                    File.WriteAllBytes(outPath, tex.EncodeToPNG());
-                }
-                finally
-                {
-                    // 例外でもカメラと描画先をシーンに残さない
-                    if (tex != null) Object.DestroyImmediate(tex);
-                    rt.Release(); Object.DestroyImmediate(rt);
-                    Object.DestroyImmediate(camGo);
-                }
-                return outPath;
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
-        }
-
         /// <summary>
         /// 各クリップの「素の胸の向き」実測（向き不一致調査 2026-07-26）。yaw=0で1体スポーン→代表時刻を
         /// サンプル→肩線から胸法線を出し、狙いの世界向きへ合わせる必要yawを返す。
@@ -343,18 +204,8 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunFacingProbe()
         {
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
 
                 var jobs = new[]
                 {
@@ -411,11 +262,7 @@ namespace KokoSim.EditorTools
                 }
                 Debug.Log("[DuelMotionSpike] facing probe\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         /// <summary>
@@ -430,23 +277,12 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunFrameVariants()
         {
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
 
                 int layer = LayerMask.NameToLayer(DuelStageComposer.LayerName);
-                var outDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "out/duel-stage/frame");
-                Directory.CreateDirectory(outDir);
+                var outDir = OutDir("out/duel-stage/frame");
 
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
 
                 var pitcher = SpawnBody(root, "body-pitcher",
                     new Vector3(0f, DuelStageComposer.MoundHeight, DuelStageComposer.MoundDistance), KokoSim.Unity.Match.DuelStageRig.PitcherYaw,
@@ -483,12 +319,8 @@ namespace KokoSim.EditorTools
                 };
                 var pitchTimes = new[] { 0.35f, 0.53f };
 
-                var camGo = new GameObject("~DuelStageCamera") { hideFlags = HideFlags.DontSave };
-                var cam = camGo.AddComponent<Camera>();
-                cam.cullingMask = 1 << layer;
-                cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = new Color(0.55f, 0.78f, 0.90f);
-                cam.nearClipPlane = 0.1f;
+                GameObject camGo;
+                var cam = NewStageCamera(out camGo);
                 cam.farClipPlane = 400f;
 
                 var rt = new RenderTexture(480, 270, 24, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Point };
@@ -517,18 +349,11 @@ namespace KokoSim.EditorTools
                             int batPx = DuelStageComposer.MeasureScreenHeight(cam, batter);
                             DuelStageComposer.Render(cam, rt);
 
-                            var prev = RenderTexture.active;
-                            Graphics.Blit(rt, big);
-                            RenderTexture.active = big;
-                            var tex = new Texture2D(1920, 1080, TextureFormat.RGBA32, false);
-                            tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
-                            tex.Apply();
-                            RenderTexture.active = prev;
 
                             var file = string.Format(CultureInfo.InvariantCulture,
                                 "frame_{0}_t{1:000}.png", v.name, Mathf.RoundToInt(t * 100f));
-                            File.WriteAllBytes(Path.Combine(outDir, file), tex.EncodeToPNG());
-                            Object.DestroyImmediate(tex);
+                            Graphics.Blit(rt, big);
+                            SavePng(big, Path.Combine(outDir, file));
                             sb.AppendLine(string.Format(CultureInfo.InvariantCulture,
                                 "{0} pit={1}px bat={2}px ratio={3:F2}", file, pitPx, batPx, batPx / (float)pitPx));
                         }
@@ -544,11 +369,7 @@ namespace KokoSim.EditorTools
 
                 Debug.Log("[DuelMotionSpike] frame variants -> " + outDir + "\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         private static GameObject Primitive(GameObject root, PrimitiveType type, string name,
@@ -575,18 +396,8 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunPitcherProbe()
         {
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
 
                 var clip = FindClip(KokoSim.Unity.Match.DuelStageRig.PitcherClipName);
                 var sb = new StringBuilder();
@@ -619,11 +430,7 @@ namespace KokoSim.EditorTools
                 }
                 Debug.Log("[DuelMotionSpike] pitcher probe\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         /// <summary>
@@ -633,18 +440,8 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunReactionProbe()
         {
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
 
                 var jobs = new[]
                 {
@@ -678,11 +475,7 @@ namespace KokoSim.EditorTools
                 }
                 Debug.Log("[DuelMotionSpike] reaction probe\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         /// <summary>
@@ -692,18 +485,8 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunClipSpeedProbe(string clipName, string boneName, float stepSec)
         {
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
                 var clip = FindClip(clipName);
                 if (clip == null) return clipName + " NOT FOUND";
                 var bone = (HumanBodyBones)System.Enum.Parse(typeof(HumanBodyBones), boneName);
@@ -728,11 +511,7 @@ namespace KokoSim.EditorTools
                 sb.Append('\n');
                 Debug.Log("[DuelMotionSpike] clip speed probe\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         /// <summary>
@@ -742,18 +521,8 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunBatterLoadProbe(string clipName, float fromSec, float toSec, float stepSec)
         {
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
                 var clip = FindClip(clipName);
                 if (clip == null) return clipName + " NOT FOUND";
                 var sb = new StringBuilder();
@@ -781,11 +550,7 @@ namespace KokoSim.EditorTools
                 }
                 Debug.Log("[DuelMotionSpike] batter load probe\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         /// <summary>
@@ -795,18 +560,8 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunHandGapProbe()
         {
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
                 var clips = new[]
                 {
                     "AA_Baseball_Batter_Idle_Loop",
@@ -840,26 +595,19 @@ namespace KokoSim.EditorTools
                 }
                 Debug.Log("[DuelMotionSpike] hand gap probe\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         /// <summary>
-        /// 投球クリップのyaw候補4種（-90/0/90/180）をリリース(0.508)と直後(0.60)で撮り比べる目視決着用。
-        /// 出力: out/duel-stage/frame/pitchyaw_[yaw]_t[時刻].png（採用構図R-comp60）
+        /// 全プローブ共通の準備と後始末（後始末→BuildStage→SpawnPose/AnkleOffset を消す→代役4体を隠す→終わったら後始末）。
+        /// 代役を隠す処理はここだけ。body はステージルートを受け取る。
         /// </summary>
-        public static string RunPitcherYawSheet()
+        private static T WithStage<T>(System.Func<GameObject, T> body)
         {
             try
             {
                 DuelStageComposer.Cleanup();
                 DuelStageComposer.BuildStage();
-                int layer = LayerMask.NameToLayer(DuelStageComposer.LayerName);
-                var outDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "out/duel-stage/frame");
-                Directory.CreateDirectory(outDir);
                 SpawnPose.Clear();
                 AnkleOffset.Clear();
                 var root = GameObject.Find(DuelStageComposer.RootName);
@@ -868,66 +616,51 @@ namespace KokoSim.EditorTools
                     var t = root.transform.Find(proxy);
                     if (t != null) t.gameObject.SetActive(false);
                 }
-                var batter = SpawnBody(root, "body-batter", new Vector3(-0.9f, 0f, 0f), 90f, new Color(0.16f, 0.20f, 0.38f));
-                Sample(batter, FindClip("AA_Baseball_Batter_Idle_Loop"), 0.30f); GroundFix(batter, 0f);
-
-                var clip = FindClip(KokoSim.Unity.Match.DuelStageRig.PitcherClipName);
-                var camGo = new GameObject("~DuelStageCamera") { hideFlags = HideFlags.DontSave };
-                var cam = camGo.AddComponent<Camera>();
-                cam.cullingMask = 1 << layer;
-                cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = new Color(0.55f, 0.78f, 0.90f);
-                cam.nearClipPlane = 0.1f;
-                cam.farClipPlane = 400f;
-                ApplyAdoptedCamera(cam);
-
-                var rt = new RenderTexture(480, 270, 24, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Point };
-                rt.Create();
-                var big = new RenderTexture(1920, 1080, 0, RenderTextureFormat.ARGB32);
-                big.Create();
-                var sb = new StringBuilder();
-                try
-                {
-                    cam.targetTexture = rt;
-                    foreach (var yaw in new[] { -90f, 0f, 90f, 180f })
-                    {
-                        var pitcher = SpawnBody(root, "body-pitcher",
-                            new Vector3(0f, DuelStageComposer.MoundHeight, DuelStageComposer.MoundDistance), yaw,
-                            new Color(0.92f, 0.92f, 0.90f));
-                        foreach (var t in new[] { 0.53f, 0.60f })
-                        {
-                            Sample(pitcher, clip, t);
-                            GroundFix(pitcher, DuelStageComposer.MoundHeight);
-                            DuelStageComposer.Render(cam, rt);
-                            var prev = RenderTexture.active;
-                            Graphics.Blit(rt, big);
-                            RenderTexture.active = big;
-                            var tex = new Texture2D(1920, 1080, TextureFormat.RGBA32, false);
-                            tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
-                            tex.Apply();
-                            RenderTexture.active = prev;
-                            var file = string.Format(CultureInfo.InvariantCulture,
-                                "pitchyaw_{0}_t{1:000}.png", Mathf.RoundToInt(yaw), Mathf.RoundToInt(t * 100f));
-                            File.WriteAllBytes(Path.Combine(outDir, file), tex.EncodeToPNG());
-                            Object.DestroyImmediate(tex);
-                            sb.AppendLine(file);
-                        }
-                        Object.DestroyImmediate(pitcher);
-                    }
-                }
-                finally
-                {
-                    cam.targetTexture = null;
-                    rt.Release(); Object.DestroyImmediate(rt);
-                    big.Release(); Object.DestroyImmediate(big);
-                    Object.DestroyImmediate(camGo);
-                }
-                Debug.Log("[DuelMotionSpike] pitcher yaw sheet -> " + outDir + "\n" + sb);
-                return sb.ToString();
+                return body(root);
             }
             finally
             {
                 DuelStageComposer.Cleanup();
+            }
+        }
+
+        /// <summary>出力先フォルダ（プロジェクト直下の out/ 配下）。無ければ作る（clone 直後は無い・issue #3005）。</summary>
+        private static string OutDir(string relative)
+        {
+            var dir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, relative);
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        /// <summary>撮影用カメラ（対決ステージ層だけ・空色ベタ）。呼び側が DestroyImmediate する。</summary>
+        private static Camera NewStageCamera(out GameObject camGo)
+        {
+            camGo = new GameObject("~DuelStageCamera") { hideFlags = HideFlags.DontSave };
+            var cam = camGo.AddComponent<Camera>();
+            cam.cullingMask = 1 << LayerMask.NameToLayer(DuelStageComposer.LayerName);
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.55f, 0.78f, 0.90f);
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 200f;
+            return cam;
+        }
+
+        /// <summary>RT の中身を PNG にして書き出す（読み出し用 Texture2D は都度破棄）。</summary>
+        private static void SavePng(RenderTexture rt, string path)
+        {
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+            try
+            {
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(path, tex.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                Object.DestroyImmediate(tex);
             }
         }
 
@@ -944,11 +677,6 @@ namespace KokoSim.EditorTools
             cam.transform.position = new Vector3(-dz * 0.0668f, aimY + dz * 0.0782f, camZ);
             cam.transform.LookAt(new Vector3(0f, aimY, 1f));
             cam.fieldOfView = 2.9f;
-        }
-
-        private static void Render(Camera cam, RenderTexture rt)
-        {
-            DuelStageComposer.Render(cam, rt);
         }
 
         // ---- 小道具（§3.3: 自作プリミティブ＋手ボーンアタッチ） --------------
@@ -1031,32 +759,13 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunSwingSheet()
         {
-            try
-            {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                return RenderSwingSheet();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            return WithStage(root => RenderSwingSheet(root));
         }
 
-        private static string RenderSwingSheet()
+        private static string RenderSwingSheet(GameObject root)
         {
-            int layer = LayerMask.NameToLayer(DuelStageComposer.LayerName);
-            var outDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "out/duel-stage/motion");
-            Directory.CreateDirectory(outDir);
+            var outDir = OutDir("out/duel-stage/motion");
 
-            SpawnPose.Clear();
-            AnkleOffset.Clear();
-            var root = GameObject.Find(DuelStageComposer.RootName);
-            foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-            {
-                var t = root.transform.Find(proxy);
-                if (t != null) t.gameObject.SetActive(false);
-            }
 
             var pitcher = SpawnBody(root, "body-pitcher",
                 new Vector3(0f, DuelStageComposer.MoundHeight, DuelStageComposer.MoundDistance), KokoSim.Unity.Match.DuelStageRig.PitcherYaw,
@@ -1072,13 +781,8 @@ namespace KokoSim.EditorTools
             Sample(catcher, FindClip("AA_Baseball_Catcher_Idle"), 0.50f); GroundFix(catcher, 0f);
             Sample(umpire, FindClip("AA_Baseball_Umpire_Crouch_Idle"), 0.50f); GroundFix(umpire, 0f);
 
-            var camGo = new GameObject("~DuelStageCamera") { hideFlags = HideFlags.DontSave };
-            var cam = camGo.AddComponent<Camera>();
-            cam.cullingMask = 1 << layer;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.55f, 0.78f, 0.90f);
-            cam.nearClipPlane = 0.1f;
-            cam.farClipPlane = 200f;
+            GameObject camGo;
+            var cam = NewStageCamera(out camGo);
             ApplyAdoptedCamera(cam);
 
             var rt = new RenderTexture(480, 270, 24, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Point };
@@ -1099,18 +803,11 @@ namespace KokoSim.EditorTools
                     int batPx = DuelStageComposer.MeasureScreenHeight(cam, batter);
                     DuelStageComposer.Render(cam, rt);
 
-                    var prev = RenderTexture.active;
-                    Graphics.Blit(rt, big);
-                    RenderTexture.active = big;
-                    var tex = new Texture2D(1920, 1080, TextureFormat.RGBA32, false);
-                    tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
-                    tex.Apply();
-                    RenderTexture.active = prev;
 
                     var file = string.Format(CultureInfo.InvariantCulture, "pose_swing_t{0:000}_bat{1}px.png",
                         Mathf.RoundToInt(t * 100f), batPx);
-                    File.WriteAllBytes(Path.Combine(outDir, file), tex.EncodeToPNG());
-                    Object.DestroyImmediate(tex);
+                    Graphics.Blit(rt, big);
+                    SavePng(big, Path.Combine(outDir, file));
                     sb.AppendLine(file);
                 }
             }
@@ -1124,157 +821,6 @@ namespace KokoSim.EditorTools
 
             Debug.Log("[DuelMotionSpike] swing sheet -> " + outDir + "\n" + sb);
             return sb.ToString();
-        }
-
-        /// <summary>スイングの実タイミング走査: t0..t1をn等分し、近接サイドから連番で撮る。</summary>
-        public static string RunSwingScan(float t0, float t1, int n)
-        {
-            try
-            {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
-
-                var batter = SpawnBody(root, "body-batter", new Vector3(-0.9f, 0f, 0f), 90f, new Color(0.16f, 0.20f, 0.38f));
-                var bat = SpawnBat(root);
-                var clip = FindClip("AA_Baseball_Batter_Swing_Type01_Hitting");
-
-                var camGo = new GameObject("~scanCam") { hideFlags = HideFlags.DontSave };
-                var cam = camGo.AddComponent<Camera>();
-                cam.cullingMask = 1 << LayerMask.NameToLayer(DuelStageComposer.LayerName);
-                cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = new Color(0.75f, 0.75f, 0.75f);
-                cam.fieldOfView = 40f;
-                cam.nearClipPlane = 0.05f;
-                cam.farClipPlane = 50f;
-                cam.transform.position = new Vector3(-0.9f, 1.2f, 3.2f);
-                cam.transform.LookAt(new Vector3(-0.9f, 1.0f, 0f));
-
-                var rt = new RenderTexture(480, 270, 24); rt.Create();
-                var outDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "out/duel-stage/motion/scan");
-                Directory.CreateDirectory(outDir);
-                var sb = new StringBuilder();
-                try
-                {
-                    cam.targetTexture = rt;
-                    for (int i = 0; i < n; i++)
-                    {
-                        float t = Mathf.Lerp(t0, t1, n <= 1 ? 0f : (float)i / (n - 1));
-                        Sample(batter, clip, t);
-                        GroundFix(batter, 0f);
-                        AlignBat(batter, bat);
-                        DuelStageComposer.Render(cam, rt);
-                        var prev = RenderTexture.active;
-                        RenderTexture.active = rt;
-                        var tex = new Texture2D(480, 270, TextureFormat.RGBA32, false);
-                        tex.ReadPixels(new Rect(0, 0, 480, 270), 0, 0);
-                        tex.Apply();
-                        RenderTexture.active = prev;
-                        var file = string.Format(CultureInfo.InvariantCulture, "scan_t{0:000}.png", Mathf.RoundToInt(t * 1000f));
-                        File.WriteAllBytes(Path.Combine(outDir, file), tex.EncodeToPNG());
-                        Object.DestroyImmediate(tex);
-                        sb.AppendLine(file);
-                    }
-                    return sb.ToString();
-                }
-                finally
-                {
-                    cam.targetTexture = null;
-                    rt.Release(); Object.DestroyImmediate(rt);
-                    Object.DestroyImmediate(camGo);
-                }
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
-        }
-
-        /// <summary>
-        /// バット整列の検証用: 打者単体＋両手整列バットで構え(t=0.10)と当たり(t=0.35)を近接2アングルで撮る。
-        /// </summary>
-        public static string RunPropTune()
-        {
-            try
-            {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
-
-                var batter = SpawnBody(root, "body-batter", new Vector3(-0.9f, 0f, 0f), 90f, new Color(0.16f, 0.20f, 0.38f));
-                var bat = SpawnBat(root);
-
-                var clip = FindClip("AA_Baseball_Batter_Swing_Type01_Hitting");
-                var camGo = new GameObject("~tuneCam") { hideFlags = HideFlags.DontSave };
-                var cam = camGo.AddComponent<Camera>();
-                cam.cullingMask = 1 << LayerMask.NameToLayer(DuelStageComposer.LayerName);
-                cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = new Color(0.75f, 0.75f, 0.75f);
-                cam.fieldOfView = 35f;
-                cam.nearClipPlane = 0.05f;
-                cam.farClipPlane = 50f;
-
-                var rt = new RenderTexture(640, 360, 24); rt.Create();
-                var outDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "out/duel-stage/motion");
-                Directory.CreateDirectory(outDir);   // clone 直後は無い（issue #3005）
-                var shots = new[]
-                {
-                    new { name = "tune_stance_side", t = 0.10f, camPos = new Vector3(-0.9f, 1.3f, 3.0f), look = new Vector3(-0.9f, 1.1f, 0f) },
-                    new { name = "tune_stance_front", t = 0.10f, camPos = new Vector3(2.2f, 1.3f, 0f), look = new Vector3(-0.9f, 1.1f, 0f) },
-                    new { name = "tune_contact_side", t = 0.35f, camPos = new Vector3(-0.9f, 1.3f, 3.0f), look = new Vector3(-0.9f, 1.1f, 0f) },
-                    new { name = "tune_contact_front", t = 0.35f, camPos = new Vector3(2.2f, 1.3f, 0f), look = new Vector3(-0.9f, 1.1f, 0f) },
-                };
-                try
-                {
-                    cam.targetTexture = rt;
-                    var sb = new StringBuilder();
-                    foreach (var shot in shots)
-                    {
-                        Sample(batter, clip, shot.t);
-                        GroundFix(batter, 0f);
-                        AlignBat(batter, bat);
-                        cam.transform.position = shot.camPos;
-                        cam.transform.LookAt(shot.look);
-                        DuelStageComposer.Render(cam, rt);
-                        var prev = RenderTexture.active;
-                        RenderTexture.active = rt;
-                        var tex = new Texture2D(640, 360, TextureFormat.RGBA32, false);
-                        tex.ReadPixels(new Rect(0, 0, 640, 360), 0, 0);
-                        tex.Apply();
-                        RenderTexture.active = prev;
-                        File.WriteAllBytes(Path.Combine(outDir, shot.name + ".png"), tex.EncodeToPNG());
-                        Object.DestroyImmediate(tex);
-                        sb.AppendLine(shot.name + ".png");
-                    }
-                    return sb.ToString();
-                }
-                finally
-                {
-                    cam.targetTexture = null;
-                    rt.Release(); Object.DestroyImmediate(rt);
-                    Object.DestroyImmediate(camGo);
-                }
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
         }
 
         // ---- 素体・サンプリング ----------------------------------------------
@@ -1394,18 +940,8 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunRootPathProbe(string clipName, float stepSec)
         {
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
                 var clip = FindClip(clipName);
                 if (clip == null) return clipName + " NOT FOUND";
 
@@ -1435,11 +971,7 @@ namespace KokoSim.EditorTools
                 }
                 Debug.Log("[DuelMotionSpike] root path probe\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         private static readonly System.Collections.Generic.Dictionary<GameObject, float> AnkleOffset =
@@ -1487,18 +1019,8 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunFielderFacingProbe()
         {
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
 
                 var clips = new[]
                 {
@@ -1540,11 +1062,7 @@ namespace KokoSim.EditorTools
                 }
                 Debug.Log("[DuelMotionSpike] fielder facing probe\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         /// <summary>
@@ -1554,18 +1072,8 @@ namespace KokoSim.EditorTools
         /// </summary>
         public static string RunBatterTimeoutProbe()
         {
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
                 var clips = new[]
                 {
                     "Batter_Mixamo_Strike_01",
@@ -1625,11 +1133,7 @@ namespace KokoSim.EditorTools
                 }
                 Debug.Log("[DuelMotionSpike] batter timeout probe\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         /// <summary>
@@ -1672,18 +1176,8 @@ namespace KokoSim.EditorTools
                 "Offense_Base_Sliding_Type01_Succ", "Offense_Base_Sliding_Type01_Fail",
             };
 
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
 
                 var sb = new StringBuilder();
                 sb.AppendLine("clip\tlen\tdx\tdz\tdist\tv_clip\tchestX\tchestZ\tmoveVsChest");
@@ -1727,11 +1221,7 @@ namespace KokoSim.EditorTools
                 System.IO.File.WriteAllText("out/duel-stage/locomotion.tsv", sb.ToString());
                 Debug.Log("[DuelMotionSpike] locomotion probe -> out/duel-stage/locomotion.tsv\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         [UnityEditor.MenuItem("KokoSim/Duel/F4 走行クリップを実測する")]
@@ -1762,18 +1252,8 @@ namespace KokoSim.EditorTools
                 "Defender_Movement_Crouch_To_Run_R90",
             };
             float[] times = { 0.05f, 0.30f, 0.55f, 0.80f, 1.00f };
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
                 int neckTurn = -1, headTurn = -1;
                 for (int i = 0; i < HumanTrait.MuscleCount; i++)
                 {
@@ -1845,11 +1325,7 @@ namespace KokoSim.EditorTools
                 System.IO.File.WriteAllText("out/duel-stage/locomotion-facing.tsv", sb.ToString());
                 Debug.Log("[DuelMotionSpike] locomotion facing probe -> out/duel-stage/locomotion-facing.tsv\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         [UnityEditor.MenuItem("KokoSim/Duel/F4 走行クリップの向きを実測する")]
@@ -1900,18 +1376,8 @@ namespace KokoSim.EditorTools
             };
             const float dt = 0.02f;
 
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
 
                 var sb = new StringBuilder();
                 // gy … グラブの**足元からの**高さ（接地を足で解くクリップの狙点＝従来の主軸）
@@ -1981,11 +1447,7 @@ namespace KokoSim.EditorTools
                 System.IO.File.WriteAllText("out/duel-stage/fieldcatch-detail.tsv", DumpFrames(root, dt));
                 Debug.Log("[DuelMotionSpike] fielder catch probe -> out/duel-stage/fieldcatch.tsv\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         [UnityEditor.MenuItem("KokoSim/Duel/F5 野手の捕球クリップを実測する")]
@@ -2081,18 +1543,8 @@ namespace KokoSim.EditorTools
                 "Defender_Movement_Run_To_Catching_Type01",
                 "Defender_Movement_Shuffle_L_Catching", "Defender_Movement_Shuffle_R_Catching",
             };
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
                 var sb = new StringBuilder();
                 sb.AppendLine("clip\tt\trootX\trootZ\trootYaw\tv\tmoveDeg\tgx\tgz\tgyFoot\tgyAbs\tlfY\trfY\tlfX\tlfZ\trfX\trfZ");
                 foreach (var shortName in names)
@@ -2131,11 +1583,7 @@ namespace KokoSim.EditorTools
                 System.IO.Directory.CreateDirectory("out/duel-stage");
                 System.IO.File.WriteAllText("out/duel-stage/moving-catch.tsv", sb.ToString());
                 return "out/duel-stage/moving-catch.tsv";
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         /// <summary>
@@ -2170,18 +1618,8 @@ namespace KokoSim.EditorTools
             };
             const float dt = 0.02f;
 
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
 
                 var sb = new StringBuilder();
                 sb.AppendLine("clip\tlen\ttPeak\tvPeak\thy\thx\thz\tdirDeg\televDeg\ttFwd\tfwdMax\ttHigh\thiMax");
@@ -2241,11 +1679,7 @@ namespace KokoSim.EditorTools
                 System.IO.File.WriteAllText("out/duel-stage/throw.tsv", sb.ToString());
                 Debug.Log("[DuelMotionSpike] throw probe -> out/duel-stage/throw.tsv\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         [UnityEditor.MenuItem("KokoSim/Duel/F6 送球クリップを実測する")]
@@ -2276,18 +1710,8 @@ namespace KokoSim.EditorTools
             };
             const float dt = 0.02f;
 
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
 
                 var sb = new StringBuilder();
                 sb.AppendLine("clip\tlen\ttTouch\treachX\treachZ\treachY\tlimb\ttLow\thipLow");
@@ -2359,11 +1783,7 @@ namespace KokoSim.EditorTools
                 System.IO.File.WriteAllText("out/duel-stage/runner.tsv", sb.ToString());
                 Debug.Log("[DuelMotionSpike] runner arrive probe -> out/duel-stage/runner.tsv\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         [UnityEditor.MenuItem("KokoSim/Duel/F7 走者の到達クリップを実測する")]
@@ -2397,18 +1817,8 @@ namespace KokoSim.EditorTools
             const float TouchGroundM = 0.35f;   // RunRunnerArriveProbe と同じ「塁に触れる高さ」
             const float FootAirM = 0.12f;       // 足がこれ以上浮いたら接地していない
 
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
 
                 var sum = new StringBuilder();
                 var raw = new StringBuilder();
@@ -2502,11 +1912,7 @@ namespace KokoSim.EditorTools
                 System.IO.File.WriteAllText("out/duel-stage/diveback-raw.tsv", raw.ToString());
                 Debug.Log("[DuelMotionSpike] dive-back probe -> out/duel-stage/diveback.tsv\n" + sum);
                 return sum.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         [UnityEditor.MenuItem("KokoSim/Duel/F7 頭から突っ込む帰塁の切り取り位置を実測する")]
@@ -2529,18 +1935,8 @@ namespace KokoSim.EditorTools
             var names = new[] { "Defender_Tag_Out", "Catcher_Tag_Out" };
             const float dt = 0.02f;
 
-            try
+            return WithStage(root =>
             {
-                DuelStageComposer.Cleanup();
-                DuelStageComposer.BuildStage();
-                SpawnPose.Clear();
-                AnkleOffset.Clear();
-                var root = GameObject.Find(DuelStageComposer.RootName);
-                foreach (var proxy in new[] { "pitcher", "batter", "catcher", "umpire" })
-                {
-                    var t = root.transform.Find(proxy);
-                    if (t != null) t.gameObject.SetActive(false);
-                }
 
                 var sb = new StringBuilder();
                 sb.AppendLine("clip\tlen\tdispMax\ttDisp\ttPeak\tvPeak\tgy\tgx\tgz");
@@ -2587,11 +1983,7 @@ namespace KokoSim.EditorTools
                 System.IO.File.WriteAllText("out/duel-stage/tagout.tsv", sb.ToString());
                 Debug.Log("[DuelMotionSpike] tag-out probe -> out/duel-stage/tagout.tsv\n" + sb);
                 return sb.ToString();
-            }
-            finally
-            {
-                DuelStageComposer.Cleanup();
-            }
+            });
         }
 
         [UnityEditor.MenuItem("KokoSim/Duel/F9 タッチアウトの受け手クリップを実測する")]
