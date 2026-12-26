@@ -84,6 +84,21 @@ class RunTests(unittest.TestCase):
         lost = {"success": False, "error": "TimeoutError", "data": None}
         self.assertEqual(self.run_main(["--all"], running, OSError("切れた"), lost, finished(test("A.X"))), 0)
 
+    def test_a_forgotten_job_ends_at_once_with_the_reason(self):
+        gone = {"success": False, "error": "Unknown job_id.", "data": None}
+        with mock.patch("sys.stderr") as err:
+            rc = self.run_main(["--all"], gone)
+        self.assertEqual(rc, 2)
+        self.assertEqual(len(self.mcp.calls), 2, "run_tests と get_test_job 1回だけ（待ち続けない）")
+        self.assertIn("再起動", "".join(c.args[0] for c in err.write.call_args_list))
+
+    def test_failed_without_results_shows_the_error(self):
+        broken = {"success": True, "data": {"status": "failed", "error": "コンパイルで中断"}}
+        with mock.patch("sys.stderr") as err:
+            rc = self.run_main(["--all"], broken)
+        self.assertEqual(rc, 2)
+        self.assertIn("コンパイルで中断", "".join(c.args[0] for c in err.write.call_args_list))
+
     def test_nothing_ran_is_not_a_success(self):
         self.assertEqual(self.run_main(["NoSuchTests"], finished()), 2)
 

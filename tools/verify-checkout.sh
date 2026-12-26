@@ -16,6 +16,7 @@ set -euo pipefail
 # 既定は「本体のチェックアウト＋ -verify」。どの worktree から呼んでも本体の場所（.git の親）から求める。
 MAIN_DIR="$(dirname "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)")"
 VERIFY_DIR="${VERIFY_DIR:-${MAIN_DIR}-verify}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 ref="${1:-}"
 if [ -z "$ref" ]; then
   echo "使い方: bash tools/verify-checkout.sh <ブランチ名かコミット>" >&2
@@ -29,6 +30,14 @@ fi
 case "$(cd "$VERIFY_DIR" && pwd -P)" in
   *-verify) ;;
   *) echo "VERIFY_DIR が検証用（*-verify）ではありません: ${VERIFY_DIR}" >&2; exit 1 ;;
+esac
+
+# origin/… は手元の参照が古いかもしれないので、先に最新を取る。取れなければ古いかもしれないと出して続ける
+case "$ref" in
+  origin/*)
+    if ! git -C "$VERIFY_DIR" fetch -q origin 2>/dev/null; then
+      echo "⚠ origin から取れなかった。${ref} は古いかもしれない（手元の参照で続ける）" >&2
+    fi ;;
 esac
 
 if ! git -C "$VERIFY_DIR" rev-parse --verify -q "${ref}^{commit}" >/dev/null; then
@@ -50,17 +59,31 @@ if [ -n "$scenes" ]; then
 fi
 
 dirs="Assets ProjectSettings Packages"
-dirty="$(git -C "$VERIFY_DIR" status --porcelain -- $dirs | wc -l | tr -d ' ')"
-if [ "$dirty" != "0" ]; then
+# 一覧は先に変数へ受ける。`| head -20` だと千件を超えると head が先に閉じて git が SIGPIPE で終わり、
+# set -o pipefail でこのスクリプトごと止まる（掃除も切り替えもしないまま・issue #3004）
+left="$(git -C "$VERIFY_DIR" status --porcelain -- $dirs)"
+dirty="$(printf '%s' "$left" | grep -c '' || true)"
+if [ -n "$left" ]; then
   echo "verify の Unity 側の残り ${dirty} 件を捨てる:"
-  git -C "$VERIFY_DIR" status --porcelain -- $dirs | head -20 | sed 's/^/  /'
+  printf '%s\n' "$left" | sed -n '1,20p' | sed 's/^/  /'
   git -C "$VERIFY_DIR" checkout -q -- $dirs
   git -C "$VERIFY_DIR" clean -q -fd -- $dirs
 fi
 
+old_head="$(git -C "$VERIFY_DIR" rev-parse HEAD)"
 if ! out="$(git -C "$VERIFY_DIR" checkout -q --detach "$ref" 2>&1)"; then
   echo "切り替えに失敗:" >&2
   echo "$out" | head -30 >&2
   exit 1
 fi
-echo "verify を ${ref}（$(git -C "$VERIFY_DIR" rev-parse --short HEAD)）に切り替えた"
+[ -n "$out" ] && echo "$out"   # post-checkout フック（engine DLL の作り直し）の出力。成功したときも見せる
+
+# engine DLL が今のコミットのものか確かめる。フックは失敗しても 0 で終わるので、ここで同じ判定をもう一度回して失敗を拾う
+# （印があれば作り直し済みの切り替えでは何もしない）。失敗したら古い DLL で検証が進まないよう 1 で終わる
+if [ -f "$HERE/sync-engine-dll-if-changed.sh" ]; then
+  if ! (cd "$VERIFY_DIR" && SYNC_STRICT=1 bash "$HERE/sync-engine-dll-if-changed.sh" "$old_head" HEAD); then
+    echo "engine DLL を作り直せなかった。古い DLL のまま検証しないこと（${VERIFY_DIR} で bash tools/sync-engine-dll.sh を確かめる）" >&2
+    exit 1
+  fi
+fi
+echo "verify を ${ref}（$(git -C "$VERIFY_DIR" rev-parse --short HEAD)・$(git -C "$VERIFY_DIR" log -1 --format='%ci %s' | cut -c1-100)）に切り替えた"

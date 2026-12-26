@@ -59,7 +59,7 @@ async function open(ctx, url) {
   return p;
 }
 const busy = p => p.evaluate(() => [...document.querySelectorAll('button')].some(b => /応答を停止|Stop response/i.test(b.getAttribute('aria-label') || '')));
-async function send(p, file) {
+async function send(p, file, onSent) {
   const text = fs.readFileSync(file, 'utf8');
   const box = p.locator('[data-testid=chat-input]').first();
   await box.waitFor({ timeout: 60000 });
@@ -68,6 +68,7 @@ async function send(p, file) {
   await sleep(1500);
   if ((await box.innerText()).length < text.length * 0.7) die(1, '入力欄に全文が入らなかった（送信していない）');
   await p.locator('[data-testid=chat-input-send]').first().click();
+  if (onSent) onSent();
   for (let i = 0; i < 30; i++) { if (await busy(p)) return; await sleep(1000); }
   die(1, '送信したが応答が始まらない');
 }
@@ -80,7 +81,9 @@ const cmds = {
     catch { await p.reload({ waitUntil: 'domcontentloaded' }); await tile.click({ timeout: 90000 }); }   // 開いた直後は重い
     await p.waitForURL(/\/chat\//, { timeout: 60000 });
     await sleep(4000);
-    await send(p, file);
+    // 送信を押した直後に出す。応答が始まらず失敗しても、呼び出し側が URL を残せる（最後の行にも出す）。
+    // 送信の前の失敗では出さない＝空のチャットを待ち続けず、次の実行で作り直す
+    await send(p, file, () => console.log(p.url().split(/[?#]/)[0]));
     console.log(p.url().split(/[?#]/)[0]);
   },
   async reply(url, file) { await send(await open(await connect(), url), file); console.log(url); },

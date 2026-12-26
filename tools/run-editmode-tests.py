@@ -32,6 +32,10 @@ POLL_SECONDS = 15
 DONE = ("succeeded", "failed", "cancelled")
 
 
+class JobLost(Exception):
+    """Unity が再起動して、テストの記録（job_id）が消えた。"""
+
+
 def unwrap(r):
     """道具の返事は {"result": {...}} で包まれていることがある。"""
     return r.get("result") if isinstance(r, dict) and isinstance(r.get("result"), dict) and "success" in r["result"] else r
@@ -56,10 +60,15 @@ def poll(m, iid, job, deadline, log=lambda s: print(s, flush=True), sleep=time.s
             r = unwrap(m.tool("get_test_job", {"job_id": job, "include_details": True, "include_failed_tests": True,
                                                "unity_instance": iid}, timeout=60))
             data = r.get("data") or {}
+            err = str(r.get("error") or r.get("message") or "") if isinstance(r, dict) and r.get("success") is False else ""
+            if "unknown job_id" in err.lower():
+                raise JobLost(err)
             if data.get("status") in DONE:
                 return data
             p = data.get("progress") or {}
             note = "%s/%s %s" % (p.get("completed", "?"), p.get("total", "?"), p.get("current_test_full_name") or "")
+        except JobLost:
+            raise
         except Exception as e:  # noqa: BLE001 — 応答待ちの間の失敗は種類を問わず次の回へ
             note = "応答待ち（%s）" % str(e)[:80]
             try:
@@ -140,9 +149,17 @@ def main(argv=None, mcp=None):
     except Exception as e:  # noqa: BLE001
         print("検証用 Editor を使えない: %s" % str(e)[:300], file=sys.stderr)
         return 2
-    data = poll(m, iid, job, time.time() + a.timeout)
+    try:
+        data = poll(m, iid, job, time.time() + a.timeout)
+    except JobLost as e:
+        print("検証用 Unity が再起動して、テストの記録が消えた（%s）。もう一度回す" % str(e)[:100], file=sys.stderr)
+        return 2
     if data is None:
         print("時間切れ（%d 秒）。テストは Editor の中で続いている（job %s）" % (a.timeout, job), file=sys.stderr)
+        return 2
+    if data.get("status") == "failed" and not (data.get("result") or {}).get("results"):
+        print("テストが失敗で終わった（結果なし）: %s" % hide_home(str(data.get("error") or data.get("message") or "理由は返らなかった"))[:300],
+              file=sys.stderr)
         return 2
     r = summarize(data)
     os.makedirs(a.out, exist_ok=True)
