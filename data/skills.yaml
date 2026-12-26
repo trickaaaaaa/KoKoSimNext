@@ -99,12 +99,12 @@ skills:
     category: team
     hidden_eligible: false
     name: ムードメーカー
-    description: チームの士気を底上げする
+    description: 出場中、仲間の緊張を和らげる
   - id: SpiritualPillar
     category: team
     hidden_eligible: true
     name: 精神的支柱
-    description: 主将適性。在場時チームのプレッシャー負補正を和らげる
+    description: 主将にすると、チーム全員の力をより引き出す
   - id: PracticeLeader
     category: team
     hidden_eligible: false

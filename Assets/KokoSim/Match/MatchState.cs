@@ -81,9 +81,9 @@ namespace KokoSim.Unity.Match
         public MatchState()
         {
             // 自校: ホーム画面と同一 seed=42 の弱小校ロースター。
-            _homeTeam = RosterTeamBuilder.Build(BuildRoster(42, 32), HomeName);
-            // 相手校: やや格上（初期能力 42）の生成ロースター（実氏名）。
-            _awayTeam = RosterTeamBuilder.Build(BuildRoster(7, 42), AwayName);
+            _homeTeam = RosterTeamBuilder.Build(BuildRoster(42), HomeName);
+            // 相手校: 別シードの生成ロースター（実氏名）。強さの指定は無い（旧 init_level_mean は生成に効かなかったので廃止）。
+            _awayTeam = RosterTeamBuilder.Build(BuildRoster(7), AwayName);
         }
 
         /// <summary>試合を1つ実行する（呼ぶたび別シードで違う展開）。</summary>
@@ -205,10 +205,10 @@ namespace KokoSim.Unity.Match
 
         // ===== ロスター生成 =====
 
-        private static IReadOnlyList<DevelopingPlayer> BuildRoster(ulong seed, double initMean)
+        private static IReadOnlyList<DevelopingPlayer> BuildRoster(ulong seed)
         {
             var rng = new Xoshiro256Random(seed);
-            var coeff = new RosterCoefficients { InitLevelMean = initMean };
+            var coeff = new RosterCoefficients();
             var list = new List<DevelopingPlayer>();
             for (var grade = 1; grade <= 3; grade++)
                 foreach (var p in ProspectGenerator.Intake(grade, coeff, rng))

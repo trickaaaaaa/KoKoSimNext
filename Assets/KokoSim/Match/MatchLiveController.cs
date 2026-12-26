@@ -1208,20 +1208,6 @@ namespace KokoSim.Unity.Match
             };
         }
 
-        private static IReadOnlyList<DevelopingPlayer> BuildRoster(ulong seed, double initMean)
-        {
-            var rng = new KokoSim.Engine.Core.Xoshiro256Random(seed);
-            var coeff = new RosterCoefficients { InitLevelMean = initMean };
-            var list = new List<DevelopingPlayer>();
-            for (var grade = 1; grade <= 3; grade++)
-                foreach (var p in ProspectGenerator.Intake(grade, coeff, rng))
-                {
-                    p.Grade = grade;
-                    list.Add(p);
-                }
-            return list;
-        }
-
         // ── 1球進行のポンプ（設計書15 §8・issue #173 の自動連続進行を1球単位へ移したもの）──
         // 「采配窓 →〈間〉→ 1球 → 描く → 次の窓」を連鎖し、打席が確定した球だけ打球再生へ寄り道する。
         // プレイヤーは盤面クリックで任意に中断し、采配を差し込んでから「再開」で戻る。

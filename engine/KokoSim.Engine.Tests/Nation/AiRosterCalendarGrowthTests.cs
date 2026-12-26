@@ -23,6 +23,9 @@ namespace KokoSim.Engine.Tests.Nation;
 /// </summary>
 public sealed class AiRosterCalendarGrowthTests : IClassFixture<AiRosterCalendarGrowthTests.Runs>
 {
+    /// <summary>逆算配分の許容誤差（テスト側の定数。係数ではない）。</summary>
+    private const double TargetTolerance = 3.0;
+
     private const int SchoolCount = 200;
     private const int LastYear = 11;
 
@@ -195,7 +198,7 @@ public sealed class AiRosterCalendarGrowthTests : IClassFixture<AiRosterCalendar
                 $"｜秋 1/2年 = {Tally.Share(t.AutumnNotable, 1):P0}/{Tally.Share(t.AutumnNotable, 2):P0}");
             var d = t.SummerOverallMinusTarget;
             _out.WriteLine($"  夏の総合−ターゲット 平均 {d.Average():+0.00;-0.00} / 絶対値平均 {d.Average(Math.Abs):F2} / 最小 {d.Min():F2} / 最大 {d.Max():F2}" +
-                $"｜上振れ(>+{new PersistentRosterCoefficients().TargetTolerance}) {d.Count(x => x > new PersistentRosterCoefficients().TargetTolerance) * 100.0 / d.Count:F1}%" +
+                $"｜上振れ(>+{TargetTolerance}) {d.Count(x => x > TargetTolerance) * 100.0 / d.Count:F1}%" +
                 $"｜秋の伸び（同じ顔ぶれ）平均 {t.AutumnGainOverSummer.Average():F2}");
         }
     }
@@ -218,7 +221,7 @@ public sealed class AiRosterCalendarGrowthTests : IClassFixture<AiRosterCalendar
     public void SummerTeamOverall_MatchesGrowthTarget_LikeReference()
     {
         Report();
-        var tol = new PersistentRosterCoefficients().TargetTolerance;
+        var tol = TargetTolerance;
         var c = _runs.Calendar.SummerOverallMinusTarget;
         var r = _runs.Reference.SummerOverallMinusTarget;
         // 参照実装と同じ許容（AiRosterTests.ReverseSolve_HoldsAcrossTurnover: −tol−4 〜 +tol）。

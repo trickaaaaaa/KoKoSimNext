@@ -33,7 +33,7 @@ public sealed record TrainabilityCoefficients
     public double Control { get; init; } = 1.20;
     public double Stamina { get; init; } = 1.0;
     public double PitchRank { get; init; } = 1.20;
-    /// <summary>球威(Stuff)の trainability。PitchRank(キレ)と同スケール（Issue #274）。</summary>
+    /// <summary>球威(Stuff)の trainability（Issue #274）。キレ(PitchRank 1.20)とは別の値で既定は 1.0（YAML の training.trainability.stuff と一致）。</summary>
     public double Stuff { get; init; } = 1.0;
     public double Bunt { get; init; } = 1.30;
     public double Steal { get; init; } = 1.0;

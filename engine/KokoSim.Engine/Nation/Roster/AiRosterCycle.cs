@@ -42,7 +42,7 @@ public enum AiGrowthNode
 ///
 /// <para><see cref="AdvanceOneYear"/> は<b>テストの参照実装（原子操作）</b>＝4月に1年分を即時適用する。暦どおりの経路
 /// （<see cref="BeginYear"/> → 夏の節目 → 秋 → 冬）と夏の大会時点の学年の水準・チーム総合が一致する
-/// （丸めの差は <see cref="PersistentRosterCoefficients.TargetTolerance"/> 内）。</para>
+/// （丸めの差は数点内。テスト側の許容幅）。</para>
 /// </summary>
 public static class AiRosterCycle
 {
