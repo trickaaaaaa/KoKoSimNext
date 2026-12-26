@@ -713,13 +713,13 @@ public sealed class MatchProgression
     /// </summary>
     public int RegulationInnings => _ctx.RegulationInnings;
 
+    /// <summary>タイブレークの開始回。タイブレークが無い試合は null（勝率バー用・issue #2998）。</summary>
+    public int? TieBreakStartInning => _ctx.TieBreakEnabled ? _ctx.TieBreakStartInning : null;
+
     /// <summary>
     /// タイブレークに入る最初の回か（設計書09 §7）。この回の表の攻撃が始まるときに画面が「タイブレーク」のテロップを1回だけ出す。
     /// タイブレークが無い試合（年代で切る・<see cref="GameContext.TieBreakEnabled"/>）は常に false。
     /// </summary>
-    /// <summary>タイブレークの開始回。タイブレークが無い試合は null（勝率バー用・issue #2998）。</summary>
-    public int? TieBreakStartInning => _ctx.TieBreakEnabled ? _ctx.TieBreakStartInning : null;
-
     public bool IsTieBreakStartInning(int inning) => _ctx.TieBreakEnabled && inning == _ctx.TieBreakStartInning;
 
     /// <summary>自校（teamIsAway）の攻撃伝令の残り回数（攻3回・延長は1イニング1回, 設計書09 §3）。</summary>
@@ -798,6 +798,10 @@ public sealed class MatchProgression
         Record(new GameDecision(_confirmed, GameDecisionKind.PitchBattingOverride, offenseIsAway, BenchIndex: 0,
             Batting: battingOverride, PitchIndex: PendingPitchIndex));
     }
+
+    /// <summary>守備の1球指示が予約のまま残っているか（offenseIsAway＝攻撃側が先攻か）。表示・検査用の読み口（issue #2998）。</summary>
+    public bool HasPendingPitchDefenseOverride(bool offenseIsAway)
+        => _p.OffenseOf(!offenseIsAway).HasPendingPitchDefenseOverride;
 
     /// <summary>
     /// 次の1球に効く打撃指示のうち、予約済みでまだ消費していないもの（issue #490）。

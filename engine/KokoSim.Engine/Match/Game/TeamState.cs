@@ -1020,6 +1020,11 @@ public sealed class TeamState
         return v;
     }
 
+    /// <summary>1球の守備上書き（配球/ギア/陣形/バントシフト）が予約されたまま残っているか。読むだけ（issue #2998）。</summary>
+    public bool HasPendingPitchDefenseOverride =>
+        _pendingPitchPolicy is not null || _pendingPitchGear is not null || _pendingPitchInfield is not null
+        || _pendingPitchOutfield is not null || _pendingPitchBuntShift is not null;
+
     /// <summary>予約された守備上書き（配球/ギア/陣形）を読み出して消費する（1球限り）。</summary>
     public (PitchPolicy? Policy, Pitching.PitcherGear? Gear, DefenseDepth? Infield, DefenseDepth? Outfield, bool? BuntShift)
         ConsumePendingPitchDefenseOverride()
