@@ -44,7 +44,7 @@ public static class MonkeyRunner
         if (!thread.Join(limit))
         {
             Interlocked.Increment(ref _leakedThreads);
-            return new CaseOutcome(c, new[] { new MonkeyFailure("timeout", $"{limit.TotalSeconds:F0}秒で終わらない（無限ループの疑い）") },
+            return new CaseOutcome(c, new[] { new MonkeyFailure(TimeoutSignature, $"{limit.TotalSeconds:F0}秒で終わらない（無限ループの疑い）") },
                 Describe(c), null, sw.Elapsed);
         }
         if (crashed is not null)
@@ -54,6 +54,9 @@ public static class MonkeyRunner
         }
         return outcome!;
     }
+
+    /// <summary>時間切れの失敗の署名。縮小の対象外（issue #2681）。</summary>
+    public const string TimeoutSignature = "timeout";
 
     private static int _leakedThreads;
 
@@ -216,6 +219,14 @@ public static class MonkeyRunner
                 : g.AsEnumerable();
             var first = pool.OrderBy(x => x.Outcome.Case.Seed).First();
             var minimal = first.Outcome.Case;
+            // 時間切れ（終わらないケース）は縮小しない・再実行もしない（issue #2681）。
+            // 縮小は印ごとに最大 TimeoutLimit 待ち、放置スレッドを1本ずつ増やす。元のケースのままでも再現できるので、そのまま再現コマンドにする。
+            if (g.Key == TimeoutSignature)
+            {
+                groups.Add(new FailureGroup(g.Key, first.Failure.Severity, g.Count(), minimal, first.Failure.Detail,
+                    first.Outcome.Description, first.Outcome.Repro));
+                continue;
+            }
             if (first.Failure.Severity == FailureSeverity.Bug || first.Failure.Signature.StartsWith("illegal", StringComparison.Ordinal))
                 minimal = Shrink(first.Outcome.Case, g.Key, maxReruns: 24, run);
             var repro = run(minimal);   // 縮小後の説明と k1 トークン

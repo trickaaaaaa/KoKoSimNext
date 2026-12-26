@@ -20,18 +20,30 @@ public sealed record AtBatContext
     /// それ以外（<c>WildReturnThrow</c>）は振らせるだけ。
     /// </summary>
     public Debugging.ForcedOutcome ForcedFirstPitch { get; init; }
-    public Aerodynamics Aerodynamics { get; init; } = new();
-    public MoundGeometry Mound { get; init; } = new();
-    public StrikeZone StrikeZone { get; init; } = new();
-    public FieldGeometry Field { get; init; } = new();
-    public PitchingCoefficients Pitching { get; init; } = new();
-    public BattingCoefficients Batting { get; init; } = new();
-    public FieldingCoefficients Fielding { get; init; } = new();
+    // 既定値は共有の読み取り専用インスタンス（#2629）。呼び出し側が毎打席ぜんぶ上書きするので、
+    // プロパティ初期化子で毎回 new すると捨てるだけの確保が打席ごとに出ていた。record は init 専用＝共有しても書き換わらない。
+    private static readonly Aerodynamics DefaultAerodynamics = new();
+    private static readonly MoundGeometry DefaultMound = new();
+    private static readonly StrikeZone DefaultStrikeZone = new();
+    private static readonly FieldGeometry DefaultField = new();
+    private static readonly PitchingCoefficients DefaultPitching = new();
+    private static readonly BattingCoefficients DefaultBatting = new();
+    private static readonly FieldingCoefficients DefaultFielding = new();
+    private static readonly BaserunningCoefficients DefaultBaserunning = new();
+    private static readonly IReadOnlyList<Fielder> DefaultFielders = new FieldGeometry().StandardAlignment().ToArray();
+
+    public Aerodynamics Aerodynamics { get; init; } = DefaultAerodynamics;
+    public MoundGeometry Mound { get; init; } = DefaultMound;
+    public StrikeZone StrikeZone { get; init; } = DefaultStrikeZone;
+    public FieldGeometry Field { get; init; } = DefaultField;
+    public PitchingCoefficients Pitching { get; init; } = DefaultPitching;
+    public BattingCoefficients Batting { get; init; } = DefaultBatting;
+    public FieldingCoefficients Fielding { get; init; } = DefaultFielding;
     /// <summary>バント（設計書15 Phase D-2b）等、走塁系の解決に使う係数。</summary>
-    public BaserunningCoefficients Baserunning { get; init; } = new();
+    public BaserunningCoefficients Baserunning { get; init; } = DefaultBaserunning;
 
     /// <summary>守備配置（既定は league-average の標準配置）。</summary>
-    public IReadOnlyList<Fielder> Fielders { get; init; } = new FieldGeometry().StandardAlignment();
+    public IReadOnlyList<Fielder> Fielders { get; init; } = DefaultFielders;
 
     /// <summary>投手ギア「飛ばす/流す」（設計書02 §1.1f）。采配（設計書09）が設定する。既定Normal。</summary>
     public PitcherGear Gear { get; init; } = PitcherGear.Normal;
