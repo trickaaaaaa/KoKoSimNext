@@ -1586,6 +1586,15 @@ captures:
     attempts: 1
     window_calls: [OpenSubstitutionForCapture, shot, PickSubstitutionSlotForCapture(RightField), shot, PickSubstitutionCandidateForCapture(0), shot, ToggleSubstitutionCmpViewForCapture, shot, CancelSubstitutionForCapture, OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(1), shot, CancelSubstitutionForCapture, OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(LeftField), PickSubstitutionSlotForCapture(CenterField), shot, ApplySubstitutionForCapture, shot, CancelSubstitutionForCapture]
 
+  # 投手と野手の入れ替え（issue #2970）。1枚目＝確定前の打順表（行は動かず守備位置だけ「→ 投」「→ 左」）／2枚目＝確定後の打順表。
+  - id: substitution-swap-preview-2970
+    name: "選手交代（守備）：投手⇄左翼の入れ替え。確定前後で打順・守備位置が一致する（issue #2970）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(LeftField), shot, ApplySubstitutionForCapture, OpenSubstitutionForCapture, shot, CancelSubstitutionForCapture]
+
   - id: substitution-redesign-offense
     name: "選手交代（攻撃）：代打の未選択→控えを選んだ姿"
     scenario: steal-sign-lab
