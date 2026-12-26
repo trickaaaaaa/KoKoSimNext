@@ -25,15 +25,21 @@ public sealed class DeliveryQuirkSaveTests
 
     // 自校側（キー付き）: "quirk":[a,b,c,d]
     private static readonly Regex QuirkKey = new("\"quirk\":\\[[^\\]]*\\],?");
-    // 全国ロスター（圧縮）: 投手の配列の末尾（archetype の後の repertoire＝配列か null）に続く整数4つ
-    private static readonly Regex CompactQuirk = new("(\\]|null),-?\\d+,-?\\d+,-?\\d+,-?\\d+\\]\\]");
+    // 全国ロスター（v61 以降・詰めたバイト列）は項目名の表に名前がある。知らない名前に替える＝その項目が無いセーブと同じに読む（PitcherSenseSaveMigrationTests と同じ作法）。
+    private static readonly string[] CompactQuirkColumns = { "quirkTilt", "quirkHeight", "quirkSide", "quirkExtension" };
 
     /// <summary>v59 の JSON から癖を消し、版を v58 に戻す（v58 以前のセーブの形）。</summary>
     private static string AsLegacyV58(string json)
     {
         Assert.Contains("\"quirk\":", json);
         json = QuirkKey.Replace(json, "");
-        json = CompactQuirk.Replace(json, "$1]]");
+        foreach (var col in CompactQuirkColumns)
+        {
+            // 置き換えが実際に起きたことを先に確かめる（起きないと全国側が旧形にならず、移行を消しても緑になる）
+            Assert.Contains($"\"{col}\"", json);
+            json = json.Replace($"\"{col}\"", $"\"droppedForLegacyTest_{col}\"");
+            Assert.DoesNotContain($"\"{col}\"", json);
+        }
         Assert.DoesNotContain("\"quirk\"", json);
         return json.Replace($"\"version\":{SaveCodec.CurrentVersion}", "\"version\":58");
     }
@@ -79,9 +85,13 @@ public sealed class DeliveryQuirkSaveTests
     [Fact]
     public void LegacySave_FillsQuirksDeterministically_ShapedLikeGeneration()
     {
-        var json = AsLegacyV58(SaveCodec.Serialize(State(12345)));
+        var src = State(12345);
+        var json = AsLegacyV58(SaveCodec.Serialize(src));
 
         Assert.True(SaveCodec.TryDeserialize(json, out var a, out var e1), e1);
+        // 全国ロスターの癖は旧形で消えているので、元の値とは別に埋め直される（全国側の移行を消すと元の値のまま／0 になり赤）
+        Assert.NotEmpty(AiQuirks(src));
+        Assert.NotEqual(AiQuirks(src), AiQuirks(a));
         Assert.True(SaveCodec.TryDeserialize(json, out var b, out var e2), e2);
         Assert.Equal(OwnQuirks(a), OwnQuirks(b));
         Assert.Equal(AiQuirks(a), AiQuirks(b));

@@ -81,9 +81,16 @@ public sealed class MonkeyMatchTests
     [Fact]
     public void IllegalCases_ProduceIllegalMoves_AndNoBugs()
     {
-        var o = MonkeyMatch.Run(new MonkeyCase(MonkeyKind.Illegal, 8UL));
-        Assert.Contains("不正手率", o.Description);
-        Assert.DoesNotContain(o.Failures, f => f.Severity == FailureSeverity.Bug);
+        // 説明文は設定から作る固定の文なので、実際に乱数采配が不正な手を出したか（IllegalMoves）で見る。1シードに頼らず数シードの合計。
+        var total = 0;
+        foreach (var seed in new ulong[] { 8, 9, 10, 11 })
+        {
+            var o = MonkeyMatch.Run(new MonkeyCase(MonkeyKind.Illegal, seed));
+            Assert.Contains("不正手率", o.Description);
+            Assert.DoesNotContain(o.Failures, f => f.Severity == FailureSeverity.Bug);
+            total += o.IllegalMoves;
+        }
+        Assert.True(total > 0, "不正な手が1つも出ていない（不正手率が采配へ渡っていない？）");
     }
 
     [Fact]

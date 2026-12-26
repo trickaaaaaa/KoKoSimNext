@@ -26,8 +26,11 @@ public sealed class PlayerModelExpansionTests
     [Fact]
     public void ThrowScatterSigma_NeverBelowFourCm()
     {
-        var f = new FielderAttributes { ThrowAccuracy = 100 };
-        Assert.True(f.ThrowScatterSigmaCm >= 4.0);
+        // 精度100は 40−36=4.0 で下限が無くても通る。式が4を下回る入力（110＝0.4cm、能力の物差しを下げた後は表示99が内部106になる）で
+        // ちょうど下限4.0になることを見る（issue #3068）。
+        Assert.Equal(4.0, new FielderAttributes { ThrowAccuracy = 110 }.ThrowScatterSigmaCm, 6);
+        Assert.Equal(4.0, new FielderAttributes { ThrowAccuracy = 106 }.ThrowScatterSigmaCm, 6);
+        Assert.Equal(4.0, new FielderAttributes { ThrowAccuracy = 100 }.ThrowScatterSigmaCm, 6);
     }
 
     // --- 肩(ArmStrength)と送球精度は独立フィールド ---

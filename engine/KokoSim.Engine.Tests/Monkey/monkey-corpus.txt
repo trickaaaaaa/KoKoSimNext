@@ -15,3 +15,6 @@ mk1:save:077ada0b4df1a81c:keep=3
 
 # 不正な手を撃つ試合（観察のみで不具合なし）
 mk1:illegal:0f2af5282f435db2
+
+# 打席前のアウト数が3になる（outs-range・#3290。直ったら known を外す）
+mk1:match:4bb32cc5c96655ae:notwoway,nodh,stdfield,nowx,notie,nomercy,reg9,stdpitch,norand-away,mv-timeout,mv-defensivesub,mv-swap,mv-releasedh known #3290

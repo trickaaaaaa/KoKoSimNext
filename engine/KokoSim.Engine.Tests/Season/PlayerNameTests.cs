@@ -243,6 +243,14 @@ public sealed class PlayerNameTests
             TestData.Find("player-names.yaml"));
         var baked = new PlayerNameVocab();
 
+        // 鍵が欠けても Parse は既定で埋める（仕様）ので、「既定と既定」を比べて緑にならないよう、YAML に鍵が在ることを先に確かめる（issue #3068）。
+        var stream = new YamlDotNet.RepresentationModel.YamlStream();
+        stream.Load(new System.IO.StringReader(System.IO.File.ReadAllText(TestData.Find("player-names.yaml"))));
+        var keys = ((YamlDotNet.RepresentationModel.YamlMappingNode)stream.Documents[0].RootNode).Children.Keys
+            .Select(k => ((YamlDotNet.RepresentationModel.YamlScalarNode)k).Value).ToList();
+        Assert.Contains("family_names", keys);
+        Assert.Contains("given_names", keys);
+
         Assert.Equal(baked.GivenWeightExponent, yaml.GivenWeightExponent, 6);
         Assert.Equal(baked.FamilyWeightExponent, yaml.FamilyWeightExponent, 6);
         AssertSameVocab(baked.FamilyNames, yaml.FamilyNames, "family_names");

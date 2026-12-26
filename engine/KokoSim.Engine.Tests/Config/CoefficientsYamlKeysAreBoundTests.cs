@@ -60,6 +60,48 @@ public sealed class CoefficientsYamlKeysAreBoundTests
             "data/balance-targets.yaml に DTO 未束縛の鍵（YAML を編集しても効かない）:\n" + string.Join("\n", unbound));
     }
 
+    /// <summary>
+    /// 係数以外のローダ（ドラフト・陣形・氏名・傷病）も同じ罠を踏む（<c>IgnoreUnmatchedProperties()</c>）。
+    /// 数値でない鍵（candidate_min_tier 等）は <c>EveryNumericYamlLeaf_ReachesTheModel</c> に見えない（issue #3068）。
+    /// </summary>
+    [Theory]
+    [InlineData("draft.yaml", typeof(DraftLoader), "FileDto")]
+    [InlineData("defensive-formations.yaml", typeof(FormationsLoader), "FileDto")]
+    [InlineData("player-names.yaml", typeof(PlayerNamesLoader), "RootDto")]
+    [InlineData("injuries.yaml", typeof(InjuryCatalogLoader), "FileDto")]
+    public void EveryOtherLoaderYamlKey_HasADtoProperty(string file, Type loader, string dtoName)
+    {
+        var unbound = UnboundKeys(File.ReadAllText(TestData.Find(file)), loader, dtoName);
+        Assert.True(unbound.Count == 0, $"data/{file} に DTO 未束縛の鍵（YAML を編集しても効かない）:\n" + string.Join("\n", unbound));
+    }
+
+    [Fact]
+    public void MisspelledKeys_AreReportedAsUnbound()
+    {
+        Assert.Equal(new[] { "draft.candidate_min_tire" },
+            UnboundKeys("draft:\n  candidate_min_tire: S\n  ability_weight: 1.0\n", typeof(DraftLoader), "FileDto"));
+        Assert.Equal(new[] { "formation" },
+            UnboundKeys("formation:\n  - zone: bunt\n", typeof(FormationsLoader), "FileDto"));
+        Assert.Equal(new[] { "family_name" },
+            UnboundKeys("family_name:\n  - value: 佐藤\n", typeof(PlayerNamesLoader), "RootDto"));
+    }
+
+    [Fact]
+    public void FormationsLoader_ThrowsWhenNoFormations()
+        => Assert.Throws<InvalidDataException>(() => FormationsLoader.Parse("formation:\n  - zone: bunt\n"));
+
+    private static List<string> UnboundKeys(string yamlText, Type loader, string dtoName)
+    {
+        var yaml = new YamlStream();
+        yaml.Load(new StringReader(yamlText));
+        var root = (YamlMappingNode)yaml.Documents[0].RootNode;
+        var dtoType = loader.GetNestedType(dtoName, BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException($"{loader.Name}.{dtoName} が見つからない");
+        var unbound = new List<string>();
+        Walk(root, dtoType, "", unbound);
+        return unbound;
+    }
+
     private static void Walk(YamlMappingNode node, Type dtoType, string path, List<string> unbound)
     {
         // [YamlMember(Alias=…)] が付いていればその名前、無ければ規約変換（snake_case）で束縛される。

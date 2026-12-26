@@ -278,7 +278,7 @@ internal static class MonkeyMatch
 
     private sealed class NonTerminationException(string message) : Exception(message);
 
-    private static GameResult RunStepwise(MatchSpec s, bool pokeIllegalApi, List<MonkeyFailure> live, bool illegalKind, int maxPitchWindows)
+    private static GameResult RunStepwise(MatchSpec s, bool pokeIllegalApi, List<MonkeyFailure> live, bool illegalKind, int maxPitchWindows, Action<int>? onIllegalMoves = null)
     {
         var (away, home, ctx) = Build(s, capturePitches: true);
         var prog = new MatchProgression(away, home, ctx, s.GameSeed);
@@ -322,8 +322,11 @@ internal static class MonkeyMatch
                 PokeDhMoves(prog, poke, live, seen);
             }
         }
+        onIllegalMoves?.Invoke(IllegalMovesOf(away) + IllegalMovesOf(home));
         return prog.BuildResult();
     }
+
+    private static int IllegalMovesOf(Team t) => (t.Tactics as RandomTacticsBrain)?.IllegalMovesIssued ?? 0;
 
     /// <summary>
     /// DH まわりの守備交代（野手の登板・DH の登板・DH 解除・コンバート継投。元の投手を守備に残す②③を含む）を
@@ -408,7 +411,8 @@ internal static class MonkeyMatch
         catch (Exception e) { failures.Add(Classify("setup", e, illegalKind)); }
 
         GameResult? stepped = null, batch = null;
-        Guarded(failures, "stepwise", illegalKind, () => stepped = RunStepwise(spec, pokeIllegalApi: false, failures, illegalKind, maxPitchWindows));
+        var illegalMoves = 0;   // 最初の1球ずつの実行で乱数采配が出した不正な手の数（配線が切れると0になる）
+        Guarded(failures, "stepwise", illegalKind, () => stepped = RunStepwise(spec, pokeIllegalApi: false, failures, illegalKind, maxPitchWindows, n => illegalMoves = n));
         Guarded(failures, "batch", illegalKind, () =>
         {
             var (away, home, ctx) = Build(spec, capturePitches: false);
@@ -448,7 +452,7 @@ internal static class MonkeyMatch
             failures.AddRange(live);
         }
 
-        return new CaseOutcome(c, Dedupe(failures), spec.Describe(), repro, sw.Elapsed);
+        return new CaseOutcome(c, Dedupe(failures), spec.Describe(), repro, sw.Elapsed, illegalMoves);
     }
 
     private static List<MonkeyFailure> Dedupe(List<MonkeyFailure> failures)

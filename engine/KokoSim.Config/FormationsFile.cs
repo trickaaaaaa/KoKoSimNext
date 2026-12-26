@@ -29,7 +29,9 @@ public static class FormationsLoader
         {
             rules.Add(r.ToModel());
         }
-        return rules.Count > 0 ? new FormationTable(rules) : FormationTable.Default;
+        // 0件を既定で埋めない（鍵の書き間違いで YAML を読めていないのに「既定と一致」で緑になるのを防ぐ。傷病・球場と同じ作法）。
+        if (rules.Count == 0) throw new InvalidDataException("defensive-formations.yaml に formations が1件もありません。");
+        return new FormationTable(rules);
     }
 
     private sealed class FileDto

@@ -75,6 +75,7 @@ public class MetricEnrollmentScopeTests
         };
         var subjects = new[] { MetricSubject.Batter, MetricSubject.Pitcher };
         var checkedValues = 0;
+        var pitchBasedWithDenominator = 0;   // 1球から数える指標（C1・PC1・E1）で、分母のある値どうしを実際に比べた数
         foreach (var player in team.Where((_, i) => i % 3 == 0))
             foreach (var splits in splitSets)
             {
@@ -84,8 +85,10 @@ public class MetricEnrollmentScopeTests
                 {
                     Assert.Equal(all.EvaluateAll(subject, q, team), a[subject]);
                     checkedValues += a[subject].Count;
+                    pitchBasedWithDenominator += a[subject].Count(mv => mv.MetricId is "C1" or "PC1" or "E1" && mv.Denominator > 0);
                 }
             }
         Assert.True(checkedValues > 1000);
+        Assert.True(pitchBasedWithDenominator > 20, $"1球単位の指標で分母のある値を比べられていない（{pitchBasedWithDenominator}件）");
     }
 }
