@@ -35,8 +35,10 @@ public sealed class BuntUnificationTests
     [Fact]
     public void TwoStrikesFromBuntAttempts_CarryOverIntoNormalPipeline()
     {
-        var found = false;
-        for (ulong seed = 1; seed <= 300 && !found; seed++)
+        var strikeout = 0;
+        var foul = 0;
+        var ball = 0;
+        for (ulong seed = 1; seed <= 3000 && !(strikeout > 0 && foul > 0 && ball > 0); seed++)
         {
             var rng = new Xoshiro256Random(seed);
             var session = AtBatSession.Begin(Batter, Pitcher, Ctx(), batterPlayer: BunterPlayer);
@@ -56,9 +58,35 @@ public sealed class BuntUnificationTests
             Assert.Equal(2, session.PitchLog.Count);
             Assert.True(session.PitchLog[0].Kind is PitchKind.SwingingStrike or PitchKind.Foul);
             Assert.True(session.PitchLog[1].Kind is PitchKind.SwingingStrike or PitchKind.Foul);
-            found = true;
+
+            // 肝心の3球目（指示なし）。カウントが 0-0 へ戻らず、2ストライクのまま続くことを見る。
+            var balls = session.Balls;
+            var r3 = session.ThrowNextPitch(rng);
+            var kind = session.PitchLog[^1].Kind;
+            if (r3.EndsPlateAppearance)
+            {
+                // 打席が終わるなら、2ストライクから戻っていれば三振にならない球（見逃し・空振り）はここで確かめる。
+                if (kind is PitchKind.CalledStrike or PitchKind.SwingingStrike)
+                {
+                    Assert.Equal(PlateAppearanceResult.Strikeout, session.Result.Result);
+                    strikeout++;
+                }
+                Assert.Null(session.Result.BuntOutcome);
+            }
+            else
+            {
+                Assert.Equal(2, session.Strikes);
+                if (kind == PitchKind.Foul) foul++;
+                else if (kind == PitchKind.Ball)
+                {
+                    Assert.Equal(balls + 1, session.Balls);
+                    ball++;
+                }
+            }
         }
-        Assert.True(found, "2球連続でバントが決着しないシードが見つからなかった（探索範囲を広げる必要あり）");
+        Assert.True(strikeout > 0, "3球目が三振で終わるシードが見つからなかった");
+        Assert.True(foul > 0, "3球目がファウルで2ストライクのまま続くシードが見つからなかった");
+        Assert.True(ball > 0, "3球目がボールで2ストライクのまま続くシードが見つからなかった");
     }
 
     /// <summary>2ストライクからのバントのファウル・空振りは三振（スリーバント失敗）で打席が終わる（issue #1140）。</summary>

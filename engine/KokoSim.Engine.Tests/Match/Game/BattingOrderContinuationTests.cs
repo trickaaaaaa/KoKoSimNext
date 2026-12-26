@@ -113,21 +113,42 @@ public sealed class BattingOrderContinuationTests
     [Fact]
     public void EveryLoggedPlateAppearance_StartsFromFreshCount()
     {
-        var rng = new Xoshiro256Random(11);
-        var home = TeamOf("H", new AlwaysSqueezeBrain());
-        var away = TeamOf("A");
-        var r = GameEngine.Play(away, home, new GameContext(), rng);
-
-        var checkedAny = false;
-        foreach (var e in r.Log)
+        // 初球の後は 0-0 から1球だけ進んだ形（ボール1つ or ストライク1つ）のはず。1-0/0-1 の持ち越しも見逃さない。
+        // 中断した打席（UnresolvedPlateAppearances）の打者が次に立った打席を特定し、その初球を見る。
+        // スクイズの挟殺・盗塁死の両方で、確かめた件数に下限を付ける（場面が消えたら赤・issue #2686）。
+        var checkedSqueeze = 0;
+        var checkedSteal = 0;
+        for (ulong seed = 1; seed <= 40; seed++)
         {
-            if (e.PitchLog is not { Count: > 0 } pitches) continue;
-            var first = pitches[0];
-            Assert.True(first.BallsAfter <= 1 && first.StrikesAfter <= 1,
-                $"初球のはずがカウントが持ち越されている（BallsAfter={first.BallsAfter}, StrikesAfter={first.StrikesAfter}）");
-            checkedAny = true;
+            checkedSqueeze += CheckFreshCountAfterUnresolved(seed, new AlwaysSqueezeBrain());
+            checkedSteal += CheckFreshCountAfterUnresolved(seed, new AlwaysStealBrain());
         }
-        Assert.True(checkedAny, "検証対象の打席ログが1件も無かった");
+        Assert.True(checkedSqueeze >= 1, "スクイズで中断した打席の次の打席を1件も確かめられなかった");
+        Assert.True(checkedSteal >= 1, "盗塁死で中断した打席の次の打席を1件も確かめられなかった");
+    }
+
+    private static int CheckFreshCountAfterUnresolved(ulong seed, ITacticsBrain brain)
+    {
+        var r = GameEngine.Play(TeamOf("A"), TeamOf("H", brain), new GameContext(), new Xoshiro256Random(seed));
+        var checkedCount = 0;
+        foreach (var u in r.UnresolvedPlateAppearances)
+        {
+            // u.LogIndex は中断時点の Log 件数＝次に載る打席ログの添字。同じ表裏で次に立った打席を探す。
+            for (var i = u.LogIndex; i < r.Log.Count; i++)
+            {
+                var e = r.Log[i];
+                if (e.IsTop != u.IsTop) continue;
+                if (e.BatterOrder == u.BatterOrder && e.BatterName == u.BatterName && e.PitchLog is { Count: > 0 } pitches)
+                {
+                    var first = pitches[0];
+                    Assert.True(first.BallsAfter + first.StrikesAfter <= 1,
+                        $"seed={seed}: 初球のはずがカウントが持ち越されている（BallsAfter={first.BallsAfter}, StrikesAfter={first.StrikesAfter}）");
+                    checkedCount++;
+                }
+                break;
+            }
+        }
+        return checkedCount;
     }
 
     /// <summary>

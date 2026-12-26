@@ -43,7 +43,9 @@ public sealed class GameRecordAndTeamTests
             Assert.Contains(pos, positions);
 
         // 氏名が育成選手から引き継がれる（既定"選手"のままでない）。
-        Assert.Contains(team.BattingOrder, p => p.Name != "選手");
+        // 打順の全員が元の名簿の誰かの名前と一致する（投手だけ写し漏れても赤）。
+        var rosterNames = roster.Select(d => d.Name).ToHashSet();
+        Assert.All(team.BattingOrder, p => Assert.Contains(p.Name, rosterNames));
     }
 
     /// <summary>能力値のみで守備位置適性を持たせた育成選手（Fielding は全員同一水準）。</summary>
