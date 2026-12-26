@@ -59,7 +59,7 @@ public static class SaveGrowthSimulation
                 foreach (var p in roster)
                 {
                     if (!ctx.Calendar.CanTrain(p.Grade, week)) continue;
-                    var alloc = TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, budget);
+                    var alloc = TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, budget, p, null);
                     DevelopmentModel.TrainWeekPlan(p, alloc, training.ReferenceWeekMinutes,
                         ctx.Calendar.StageIndex(p.Grade, week), campMult, ctx.Stages, training, ctx.Skills,
                         ctx.Personalities, ctx.Coaching, ctx.Equipment, roster);
