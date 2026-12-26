@@ -137,8 +137,12 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver, IReplayD
         return result;
     }
 
+    /// <summary>
+    /// 采配を差し、打順の並べ替え（調子）まで自校の相手と同じ入口で仕上げる（issue #2988・設計書11 §5）。
+    /// 並べ替えの乱数は学校ID＋年度＋母種の専用ストリーム＝試合の乱数列は動かない。
+    /// </summary>
     private Team WithBrain(Team team, School school)
-        => _brains is null ? team : team with { Tactics = _brains.BrainFor(school) };
+        => _brains is null ? team : _brains.PrepareTeam(team, school, _yearIndex, _rosters.Deps.SeedMix);
 }
 
 /// <summary>
@@ -148,4 +152,11 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver, IReplayD
 public interface IEnemyBrainFactory
 {
     Match.Tactics.ITacticsBrain? BrainFor(School school);
+
+    /// <summary>
+    /// 学校のチームを試合に出す形へ仕上げる（采配を差し、打順を調子で並べ替える・issue #2988）。
+    /// 自校の相手（Shell の PlayerMatchResolver）と同じ <see cref="EnemyAiFactory.PrepareTeam"/> を通すこと＝
+    /// 同じ学校・同じ年度なら自校の相手としても裏試合でも同じ打順になる（設計書11 §5）。
+    /// </summary>
+    Team PrepareTeam(Team team, School school, int yearIndex, ulong seedMix);
 }
