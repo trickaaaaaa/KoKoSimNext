@@ -137,7 +137,7 @@ internal static class MatchRecordSaves
                 var flags = Int(c, 2);
                 cells.Add(new MatchRecordPa(
                     Int(c, 0), EnumJson.Read<PlateAppearanceResult>(Str(c, 1)),
-                    (flags & SacFlyBit) != 0, (flags & SacBuntBit) != 0, (flags & DoublePlayBit) != 0));
+                    (flags & SacFlyBit) != 0, (flags & SacBuntBit) != 0, (flags & DoublePlayBit) != 0, (flags & IntentionalWalkBit) != 0));
             }
             paRows.Add(new MatchRecordPaRow(Int(a, 0), Str(a, 1) ?? "", cells));
         }
@@ -187,10 +187,11 @@ internal static class MatchRecordSaves
         }
     }
 
-    private const int SacFlyBit = 1, SacBuntBit = 2, DoublePlayBit = 4;
+    private const int SacFlyBit = 1, SacBuntBit = 2, DoublePlayBit = 4, IntentionalWalkBit = 8;
 
     private static int Flags(MatchRecordPa c)
-        => (c.SacFly ? SacFlyBit : 0) | (c.SacBunt ? SacBuntBit : 0) | (c.DoublePlay ? DoublePlayBit : 0);
+        => (c.SacFly ? SacFlyBit : 0) | (c.SacBunt ? SacBuntBit : 0) | (c.DoublePlay ? DoublePlayBit : 0)
+           | (c.IntentionalWalk ? IntentionalWalkBit : 0);
 
     private static JsonArray Row(params JsonValue[] items)
     {

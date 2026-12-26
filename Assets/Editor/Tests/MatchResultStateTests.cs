@@ -171,6 +171,24 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(MatchResultPaKind.Walk, MatchResultState.PaKind(PlateAppearanceResult.HitByPitch));
         }
 
+        // 申告敬遠の札は「敬遠」（本日の打席・打席表）。普通の四球は「四球」・結果は Walk のまま（issue #2969）。
+        [Test]
+        public void IntentionalWalk_ShowsKeien_InScorebookAbbrAndGrid_NormalWalkStaysShikyu()
+        {
+            var ibb = new PlayLogEntry(1, false, "関　太一", PlateAppearanceResult.Walk, 0, BatterOrder: 1, IntentionalWalk: true);
+            var bb = new PlayLogEntry(2, false, "関　太一", PlateAppearanceResult.Walk, 0, BatterOrder: 1);
+            Assert.AreEqual("敬遠", KokoSim.Unity.Match.MatchLiveStatsProvider.ScorebookAbbr(ibb));
+            Assert.AreEqual("四球", KokoSim.Unity.Match.MatchLiveStatsProvider.ScorebookAbbr(bb));
+            Assert.AreEqual("申告敬遠", MatchResultState.PaText(ibb));
+            var cells = BoxScoreGrid.Build(new[] { ibb, bb }, false)[0].Cells;
+            Assert.AreEqual("敬遠", MatchResultState.PaText(cells[0]));
+            Assert.AreEqual("四球", MatchResultState.PaText(cells[1]));
+            Assert.AreEqual(PlateAppearanceResult.Walk, cells[0].Result);
+            // 試合結果画面が読む戦績台帳の札（MatchRecordPa）も同じ（issue #2969）。
+            Assert.AreEqual("敬遠", MatchResultState.PaText(new MatchRecordPa(1, PlateAppearanceResult.Walk, false, false, false, IntentionalWalk: true)));
+            Assert.AreEqual("四球", MatchResultState.PaText(new MatchRecordPa(2, PlateAppearanceResult.Walk, false, false, false)));
+        }
+
         // 守った位置は順番どおりに全部つなげる（issue #1608・新聞式）。
         [Test]
         public void Pos_JoinsEveryFieldedPositionInOrder()

@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Nation;
@@ -138,6 +139,30 @@ public sealed class MatchRecordTests
         Assert.Equal(new[] { FieldPosition.DesignatedHitter, FieldPosition.LeftField }, bat[1].Positions);
         Assert.Equal(new[] { FieldPosition.LeftField, FieldPosition.CenterField, FieldPosition.RightField }, bat[2].Positions);
         Assert.Empty(bat[3].Positions);
+    }
+
+    // 申告敬遠の印（issue #2969）は結果 Walk のままセーブを往復して残る。印の無い四球は印なし。
+    [Fact]
+    public void IntentionalWalkFlag_RoundTripsAndStaysWalk()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        var cells = new List<MatchRecordPa>
+        {
+            new(1, PlateAppearanceResult.Walk, false, false, false, IntentionalWalk: true),
+            new(2, PlateAppearanceResult.Walk, false, false, false),
+        };
+        var side = SideOf(Bat(1, FieldPosition.Shortstop, BoxEntry.Starter)) with
+        {
+            PaRows = new List<MatchRecordPaRow> { new(1, "選手1Starter", cells) },
+        };
+        state.MatchRecords = new MatchRecordBook();
+        state.MatchRecords.Add(Meta() with { Away = side, Home = side });
+
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var back, out var err), err);
+        var got = back.MatchRecords.Records[0].Away!.PaRows[0].Cells;
+        Assert.True(got[0].IntentionalWalk);
+        Assert.False(got[1].IntentionalWalk);
+        Assert.All(got, c => Assert.Equal(PlateAppearanceResult.Walk, c.Result));
     }
 
     // v46 以前のセーブ（最後に守った位置が1つ）: スタメンは今の位置1つ・途中出場は就いた位置があればその1つ。

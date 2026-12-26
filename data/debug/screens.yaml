@@ -3018,6 +3018,15 @@ screens:
       - wait: 5
       - shot: {name: 01-result, h: 1500}
 
+  - id: match-result-ibb-2969
+    name: "試合結果の打席表: 申告敬遠は「敬遠」・普通の四球は「四球」のまま（issue #2969）"
+    steps:
+      - new_game: {seed: 1}
+      - show: MatchResult
+      - call: MatchResultShooter.ShowIbbGameForRecipe()
+      - wait: 5
+      - shot: {name: 01-result, h: 1500}
+
   - id: match-result-pos-wrap-1692-small
     name: "同・本番の参照解像度 1600×900 を 1280×720 の窓で見たときの見え方（ブラウザ版相当）"
     game_scale: true
