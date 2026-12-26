@@ -479,6 +479,7 @@ screens:
       - call: EventService.Clear()
       - show: TournamentPreview
       - wait: 20
+      - shot: 00-opened
       - click: tp-go-preview
       - wait: 20
       - read: tp-meta
@@ -4009,6 +4010,7 @@ screens:
       - call: EventService.Clear()
       - show: TournamentPreview
       - wait: 20
+      - shot: 00-opened
       - click: tp-go-preview
       - wait: 20
       - read: tp-meta
@@ -4023,6 +4025,7 @@ screens:
       - call: EventService.Clear()
       - show: TournamentPreview
       - wait: 20
+      - shot: 00-opened
       - click: tp-go-preview
       - wait: 20
       - read: tp-meta
