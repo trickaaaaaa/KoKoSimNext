@@ -2588,6 +2588,7 @@ captures:
     view: rig
     attempts: 1
     duel_seconds: 7
+    probes: [PitcherFootDiag]
     video: {from: start, to: end, fps: 24}
     overrides: {DuelPitcherArmSlot.Enabled: true}
 

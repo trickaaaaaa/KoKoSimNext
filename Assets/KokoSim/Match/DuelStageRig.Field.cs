@@ -1886,6 +1886,11 @@ namespace KokoSim.Unity.Match
             _catchEvents.Clear();
             _outfieldFumbleAt = float.PositiveInfinity;
             _missDiag = null;
+            // プレーごとの実測（撮影レシピ probes: FieldDiveDiag が読む）。送球前の横歩きで2回組むプレーでも、そのプレーだけの数になるよう頭で戻す（#3027）
+            _kindCatch = _kindDive = _kindDiveMiss = _kindFumble = 0;
+            _diveClearanceMin = float.MaxValue;
+            _diveClearanceMax = float.MinValue;
+            MissGloveGapForCapture = -1f;
             _catchGloveErrMax = _catchWristErrMax = _catchMittErrMax = 0f;
             _catchCount = 0;
             _catchHoldDriftMax = 0f;
@@ -4092,7 +4097,7 @@ namespace KokoSim.Unity.Match
         // 盗塁は打席途中プレーの投球を対決ビューで見せ終えた直後に始まる。BeginFieldPlay を
         // 頭から呼ぶとカメラが即座に守備ビュー（ApplyFieldCamera）へスナップする（SetFieldTime(t0) が
         // 内部時計を直接 t0 へ合わせるため、振りかぶり区間が1コマも描かれない＝issue #512 の症状）。
-        // 対決ビューの固定構図（ApplyCalibration）を保ったまま投げ手（捕手/投手。対決4体と共有の
+        // 対決ビューの固定構図（ApplyCalibration）を保ったまま投げ手（捕手。対決4体と共有の
         // アクター）だけへ送球クリップを直接乗せ、リリース（TRelease）に達したら呼び出し側が
         // 従来どおり BeginFieldPlay(play, TRelease) へ引き渡す（このカット自体は変更しない）。
         // 位置は動かさない（PlaceFielder で XZ を書き換えない）＝対決ビューの立ち位置のまま、
@@ -4111,7 +4116,6 @@ namespace KokoSim.Unity.Match
         // （対決ビュー復帰後も送球モーションが再生され続ける実害）。ここを見て Snapshot をアイドルへ
         // すり替える（BeginFieldPlay で読んだら消費して false に戻す）。
         private bool _duelThrowFiredCatcher;
-        private bool _duelThrowFiredPitcher;
         // 投げ手の**基準**（BasePos/BaseRot）の控え。PlaceFielder は基準を書き換える（守備の役者は置いた所が
         // 基準）が、この送球の投げ手は対決4体と共有の役者で、基準は対決の構え位置・向き。ここを通った
         // 立ちの向き（三塁送球なら約−45°）を基準に焼いたまま BeginFieldPlay が控え、EndFieldPlay が戻すと、
@@ -4120,8 +4124,8 @@ namespace KokoSim.Unity.Match
         private Quaternion _duelThrowBaseRot;
 
         /// <summary>
-        /// この一投の頭出しを準備する。対象は投げ手が捕手/投手の1本だけ（盗塁は
-        /// <c>play.Ball</c> に送球区間を1本しか持たない）。投げ手が捕手/投手でない・クリップが
+        /// この一投の頭出しを準備する。対象は投げ手が捕手の1本だけ（盗塁は
+        /// <c>play.Ball</c> に送球区間を1本しか持たない）。投げ手が捕手でない・クリップが
         /// 見つからない等の対象外なら false を返す＝呼び出し側は従来どおり即座に BeginFieldPlay してよい。
         /// </summary>
         /// <param name="fireAt">クリップを流し始める時刻（TFire）。true のときだけ有効。</param>
@@ -4141,7 +4145,7 @@ namespace KokoSim.Unity.Match
             if (throwSeg == null) return false;
 
             var who = throwSeg.FromRole;
-            if (who != FieldPosition.Catcher && who != FieldPosition.Pitcher) return false;
+            if (who != FieldPosition.Catcher) return false;   // 対象は捕手だけ（盗塁の投げ手）。投手の分岐は戻し先の控えが組めず使えない＝持たない（#3027）
             var a = FielderActor(who.Value);
             if (a == null || a.Go == null) return false;
 
@@ -4172,7 +4176,6 @@ namespace KokoSim.Unity.Match
                 // 捕球ポーズ補正（ミットIK・体寄せ）に投げのクリップを奪わせない（issue #512。
                 // FixCatcherPose は _catchIndex<0 なら何もしない）
                 if (_duelThrowActor == _catcher) { _catchIndex = -1; _duelThrowFiredCatcher = true; }
-                else if (_duelThrowActor == _pitcher) _duelThrowFiredPitcher = true;
                 var clip = LoadClip(e.Anchor.Clip);
                 SetActorClip(_duelThrowActor, clip, (t - e.TStart) * e.Rate, e.Anchor.Release + ThrowFollowSeconds);
                 _duelThrowActor.Speed = e.Rate;
@@ -5374,7 +5377,6 @@ namespace KokoSim.Unity.Match
             yield return WoSprintClipName;
             foreach (var c in WoCheers) yield return c.Clip;
             yield return WoPitcherDefeatedClipName;
-            yield return WoPitcherDefeated2ClipName;
             yield return WoCatcherDefeatedClipName;
         }
 
@@ -6303,6 +6305,17 @@ namespace KokoSim.Unity.Match
         /// <summary>打球プレーを再生中か（守備カメラが効いているか）。</summary>
         public bool FieldPlayActive => _fieldPlay != null;
 
+        /// <summary>検査用: 見えている守備陣（7人）の人数。</summary>
+        internal int FieldCastVisibleCountForCapture
+        {
+            get
+            {
+                int n = 0;
+                foreach (var kv in _fieldCast) if (kv.Value?.Go != null && kv.Value.Go.activeSelf) n++;
+                return n;
+            }
+        }
+
         /// <summary>engine の一塁駆け抜けレッグ（<c>TimelineBuilder.FirstBaseOverrunDistanceM</c>）と同じ、塁の先まで走り抜ける距離[m]。</summary>
         private const float BatterOverrunDistanceM = 3.5f;
 
@@ -6427,14 +6440,13 @@ namespace KokoSim.Unity.Match
             // 送球フォロースルーの途中を「対決ビューへ戻る先」として焼いてしまい、EndFieldPlay で復元した
             // 後もその続きが再生され続ける（守備ビューへ切り替わった後もモーションが止まらない実害）。
             // 対決ビュー据え置きの送球が実際に発火した投げ手だけ、アイドルへすり替えて控える。
-            _pitcherSnap = _duelThrowFiredPitcher ? IdleSnapshot(_pitcher) : Snapshot(_pitcher);
+            _pitcherSnap = Snapshot(_pitcher);
             // 振り逃げ・暴投・捕逸は投球の途中（捕手が逸らしている最中）で守備ビューへ切り替わる＝
             // 逸らしクリップの途中を控えると、戻った後にその続きが再生される。戻り先は待機の姿勢（issue #972）。
             _catcherSnap = _duelThrowFiredCatcher || IsPassedBallClipPlaying()
                 ? IdleSnapshot(_catcher) : Snapshot(_catcher);
             _passedBallCountdown = -1f;
             _passedBallIndex = -1;
-            _duelThrowFiredPitcher = false;
             _duelThrowFiredCatcher = false;
             // ⚠ 投手は対決の「末尾で頭姿勢のまま止まる」（HoldAtEnd）を持ったまま守備に入る＝走りのループが
             //    1周したところで固まり、クリップ内時刻 0.00 のまま位置だけ動いて足が滑る（実測: ピッチャーフライで
@@ -6587,8 +6599,10 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public void EndFieldPlay()
         {
-            // サヨナラの場面（issue #1176）は場面ごと畳む（場面は守備ビューの役者を握っている）
-            if (_woArmed || _woActive) { EndWalkoffScene(); return; }
+            // サヨナラの場面（issue #1176）は場面が流れているときだけ、場面ごと畳む（場面は守備ビューの役者を握っている。
+            // EndWalkoffScene が中で再生も畳む）。予約しただけなら予約を消して、そのまま通常の後始末へ進む（#3027）
+            if (_woActive) { EndWalkoffScene(); return; }
+            if (_woArmed) EndWalkoffScene();
             if (_fieldPlay == null) return;
             _fieldPlay = null;
             _fieldPlan = null;

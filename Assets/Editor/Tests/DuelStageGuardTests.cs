@@ -784,6 +784,55 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>
+        /// サヨナラを予約しただけの状態で EndFieldPlay を1回呼ぶと、予約が消え、守備ビューが畳まれる（#3027 項目4）。
+        /// 呼び出し側が順番を守らなくても、この関数の中で完結する。
+        /// </summary>
+        [Test]
+        public void EndFieldPlay_AfterArmWalkoffOnly_ClosesFieldView()
+        {
+            var rig = Rig;
+            rig.BeginFieldPlay(PitcherFieldsPlay(), 0f);
+            Assume.That(rig.ArmWalkoff(2f, 6, true), Is.True, "前提: サヨナラを予約できた（素体がある）");
+            Assert.That(rig.WalkoffSceneActive, Is.False, "前提: 予約しただけ（場面は流れていない）");
+
+            rig.EndFieldPlay();
+
+            Assert.That(rig.FieldPlayActive, Is.False, "予約だけでも EndFieldPlay 1回で守備ビューの再生が畳まれる");
+            Assert.That(rig.WalkoffSceneArmedOrActive, Is.False, "予約が消える");
+            Assert.That(rig.FieldCastVisibleCountForCapture, Is.EqualTo(0), "守備陣が伏せられ、対決ビューへ戻る");
+        }
+
+        /// <summary>再生の無いサヨナラ（押し出しなど）を畳むと、場面の頭で出した守備7人が伏せられている（#3027 項目7）。</summary>
+        [Test]
+        public void EndWalkoffScene_WithoutPlay_HidesFieldCast()
+        {
+            var rig = Rig;
+            Assume.That(rig.BeginWalkoffWithoutPlay(6, new[] { false, false, true }, true), Is.True, "前提: 場面を始められた");
+            Assert.That(rig.FieldCastVisibleCountForCapture, Is.GreaterThan(0), "前提: 場面の間は守備陣が出ている");
+
+            rig.EndWalkoffScene();
+
+            Assert.That(rig.FieldCastVisibleCountForCapture, Is.EqualTo(0), "場面を畳んだら守備陣は伏せる");
+        }
+
+        /// <summary>
+        /// 守備の芝居の実測（内訳）はプレーごとに数え直す。送球前の横歩きで同じプレーを2回組んでも、その1プレーぶんだけ（#3027 項目3）。
+        /// </summary>
+        [Test]
+        public void FieldDiveDiag_CountsPerPlay_NotAccumulated()
+        {
+            FlightCatchClip(82, 3.75, 9.2, 0);
+            string first = _rig.FieldDiveDiagForCapture();
+            float firstGap = _rig.MissGloveGapForCapture;
+            FlightCatchClip(82, 3.75, 9.2, 0);
+            FlightCatchClip(82, 3.75, 9.2, 0);
+            string second = _rig.FieldDiveDiagForCapture();
+            Assert.That(first.Split('\t')[0], Does.Contain("捕球=1"), "前提: 1プレーめは捕球が1つ");
+            Assert.That(second, Is.EqualTo(first), "内訳・接地の最悪値とも、直前のプレーだけの値（累計にならない）");
+            Assert.That(_rig.MissGloveGapForCapture, Is.EqualTo(firstGap), "届かない距離もプレーごとに戻る");
+        }
+
+        /// <summary>
         /// 守備ビューの開始時刻 t0 で、もう捕球の収録に入っている野手（投手正面の打球）の体の向きが、
         /// 捕球の前後で1コマに上限（540°/s）を超えて変わらないこと（issue #3008）。
         /// 向きを書き込んだのに「走りを始めた」印を立てないと、据え置きが明けたコマで目標へ1コマで跳ぶ。

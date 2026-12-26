@@ -93,8 +93,6 @@
                          俯瞰と3Dの両方にかかるこの層へ出した。中身を書くのは Match2DPlaybackElement のまま。 -->
                     <ui:VisualElement name="judgement-call" class="pitch-call">
                         <ui:VisualElement class="pitch-call__stack">
-                            <ui:Label name="judgement-judge-sh" class="pitch-call__judge pitch-call__judge--shadow" text="" style="display: none;" />
-                            <ui:Label name="judgement-judge" class="pitch-call__judge" text="" style="display: none;" />
                             <!-- 画像テロップ（issue #1179）。ホームランはここを使わず専用の homerun-telop へ
                                  移した（判定11種＝Calls画像の面だけがこの器を使う）。 -->
                             <ui:VisualElement name="judgement-call-image" class="tl-call-img" />

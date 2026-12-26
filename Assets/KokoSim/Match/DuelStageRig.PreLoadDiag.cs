@@ -20,7 +20,6 @@ namespace KokoSim.Unity.Match
         private float _pldFiredAt = float.NaN;         // PreLoad が始まった時刻
         private string _pldSkip;                       // PreLoad を始めなかった理由
         private float _pldFiredSeek;                   // PreLoad の頭出し位置[クリップ秒]
-        private float _pldFiredSpeed;                  // PreLoad の倍率
         private string _pldFail;                       // TryRetimePreLoaded が false を返した理由
         private float _pldRetimeK = float.NaN;         // 合わせ直した倍率÷基準の倍率
         private string _pldFallback;                   // 頭出しへ落ちたときの中身
@@ -61,7 +60,6 @@ namespace KokoSim.Unity.Match
             if (skipReason != null) { _pldSkip = skipReason; return; }
             _pldFiredAt = _pldClock;
             _pldFiredSeek = seek;
-            _pldFiredSpeed = speed;
         }
 
         [Conditional("UNITY_EDITOR")]

@@ -685,11 +685,9 @@ namespace KokoSim.Unity.Match
             // 盤面の外＝俯瞰と3Dの両方にかかる層へ。中身を書くのは Match2DPlaybackElement のまま
             // （表示窓・文言→画像面・色クラスの単一ソース）。
             var judgeHost = _root.Q<VisualElement>("judgement-call");
-            var judgeLabel = _root.Q<Label>("judgement-judge");
-            var judgeShadow = _root.Q<Label>("judgement-judge-sh");
             var judgeDetail = _root.Q<Label>("judgement-detail");
-            if (judgeHost != null && judgeLabel != null && judgeDetail != null)
-                _view.SetJudgementHost(judgeHost, judgeLabel, judgeShadow, judgeDetail);
+            if (judgeHost != null && judgeDetail != null)
+                _view.SetJudgementHost(judgeHost, judgeDetail);
 
             // ホームラン（issue #1179 §3）は judgement-call を使わず専用の全画面層（homerun-telop）。
             var homerunRoot = _root.Q<VisualElement>("homerun-telop");

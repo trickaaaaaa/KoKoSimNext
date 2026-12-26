@@ -71,7 +71,7 @@ namespace KokoSim.UnityEditorTools
                 // ② 対決ビュー据え置きのまま捕手へ送球クリップを直乗せ（issue #512 の経路）
                 if (!rig.TryBeginDuelThrow(play, out float fireAt))
                 {
-                    Debug.LogError("[#607Probe] TryBeginDuelThrow が false（投げ手が捕手/投手でない等）");
+                    Debug.LogError("[#607Probe] TryBeginDuelThrow が false（投げ手が捕手でない等）");
                     return;
                 }
                 for (float t = fireAt; t <= tRelease; t += step) { rig.Tick(step); rig.StepDuelThrow(t); }

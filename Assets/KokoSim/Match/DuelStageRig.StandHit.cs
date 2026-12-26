@@ -39,9 +39,6 @@ namespace KokoSim.Unity.Match
         private Vector3 _hrRestPos;   // _root 基準
         private float _hrHopH;
 
-        /// <summary>直近の本塁打で球が当たった位置（観測用。柵からの奥行き[m]と高さ[m]。当たらなければ null）。</summary>
-        public Vector2? LastStandHit { get; private set; }
-
         /// <summary>
         /// 本塁打なら、球が最初にスタンドへ当たる時刻と点を求める。再生前に一度だけ呼ぶ。
         /// 柵より手前（フェア地域）の点は見ない＝フェンスの当たり判定はここでは持たない。
@@ -51,7 +48,6 @@ namespace KokoSim.Unity.Match
             _hrHit = false;
             _hrFence = false;
             _hrStyle = play?.HomeRun ?? HomeRunStyle.Standard;
-            LastStandHit = null;
             if (!IsHomeRun(play) || play.Ball == null) return;
 
             EndpointBallSegment flight = null;
@@ -91,8 +87,6 @@ namespace KokoSim.Unity.Match
                         var horiz = new Vector3(vel.x, 0f, vel.z);
                         float run = Mathf.Clamp(horiz.magnitude * DuelTuning.StandHopRunPerMps, 0.4f, 3.0f);
                         _hrRestPos = ComputeStandRestPos(_hrHitPos, horiz, run, root.InverseTransformDirection(hit.normal));
-                        float fenceR = FenceR(Mathf.Atan2(_hrHitPos.x, _hrHitPos.z));
-                        LastStandHit = new Vector2(new Vector2(_hrHitPos.x, _hrHitPos.z).magnitude - fenceR, _hrHitPos.y);
                         return;
                     }
                 }

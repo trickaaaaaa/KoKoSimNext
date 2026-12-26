@@ -50,7 +50,6 @@ namespace KokoSim.Unity.Match
         private const int WoBanzaiCount = 2;
 
         private const string WoPitcherDefeatedClipName = "AA_Baseball_Pitcher_Emotion_Defeated_Type01";
-        private const string WoPitcherDefeated2ClipName = "AA_Baseball_Pitcher_Emotion_Defeated_Type02";
         private const string WoCatcherDefeatedClipName = "AA_Baseball_Catcher_Emotion_Defeated";
 
         /// <summary>全力疾走の収録の前進量[m/s]と進行方向のずれ[度]（<see cref="RunnerLadder"/> と同じ実測）。</summary>
@@ -722,7 +721,10 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 場面を畳む（新しい試合・画面を離れる）。役者の溜めを伏せ、守備ビューの再生も畳む。
+        /// 場面を畳む（新しい試合・画面を離れる）。役者の溜めを伏せ、場面が流れていたときは守備ビューの再生も畳む
+        /// （再生の無い場面は、場面の前の対決ビューの状態へ戻す）。
+        /// 予約しただけ（<c>_woArmed</c>）のときは予約と溜めを消すだけで、守備ビューの再生には触らない
+        /// ＝再生まで畳むなら <see cref="EndFieldPlay"/>（予約を消してから再生を畳む）を呼ぶ。
         /// 走っていなければ何もしない。
         /// </summary>
         public void EndWalkoffScene()
@@ -757,7 +759,9 @@ namespace KokoSim.Unity.Match
                     kv.Value.Speed = 1f;
                 }
                 PlaceFieldCastAtDefault();
-                SetFieldCastVisible(_fieldCastVisible);
+                // 再生の無い場面は対決ビューからしか始まらない＝守備陣は場面の頭で出したので伏せて戻す
+                // （控えの _fieldCastVisible は頭の SetFieldCastVisible(true) で true に書き換わっている）
+                SetFieldCastVisible(false);
                 if (_batter?.Go != null) _batter.Go.SetActive(_woBatterWasActive);
                 if (_bat != null) _bat.SetActive(_woBatWasActive);
                 ClearPreviewFrame();

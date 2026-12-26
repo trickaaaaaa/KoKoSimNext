@@ -2007,6 +2007,19 @@ namespace KokoSim.Unity.Match
         private bool _hipRefValid;
         private Vector3 _hipLastShift;   // 最後に当てた腰のずらし（構えへ戻るクロスフェードの間に減衰させる）
 
+        /// <summary>撮影の実測（probes: PitcherFootDiag）。投手の両足首と腰の位置（対決ビューの根ローカル）。横手投げの腰下げで足が据わっているかを前後比較する（#3027）。</summary>
+        internal string PitcherFootDiagForCapture()
+        {
+            if (_pitcher == null || _pitcher.Animator == null || _root == null) return "none";
+            var an = _pitcher.Animator;
+            Vector3 L(Transform t) => t != null ? _root.transform.InverseTransformPoint(t.position) : Vector3.zero;
+            Vector3 lf = L(an.GetBoneTransform(HumanBodyBones.LeftFoot)), rf = L(an.GetBoneTransform(HumanBodyBones.RightFoot)),
+                h = L(an.GetBoneTransform(HumanBodyBones.Hips));
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "lf=({0:F3},{1:F3},{2:F3}) rf=({3:F3},{4:F3},{5:F3}) hips=({6:F3},{7:F3},{8:F3})",
+                lf.x, lf.y, lf.z, rf.x, rf.y, rf.z, h.x, h.y, h.z);
+        }
+
         /// <summary>撮影の実測（probes: BatterBodyDiag）。役者の根・腰・胸・頭の位置（対決ビューの根ローカル）。</summary>
         internal string BatterBodyDiagForCapture()
         {
