@@ -39,7 +39,8 @@ public sealed class ManagerTraitPersistentRosterTests
 
     /// <summary>
     /// 抜擢型: 同じ学校（同じロスター・同じ当季の調子）で、傾向なしの先発から外れていた好調な選手が先発に入る年がある。
-    /// 新しく先発に入る選手は必ず好調（Good 以上）＝不調・普通の控えを抜擢しない。
+    /// 新しく先発に入る選手のうち、好調（Good 以上）な新顔が少なくとも1人いる。
+    /// 連鎖で押し出された代わりに入る控えは好調とは限らないので、新顔全員が好調だとは見ない。
     /// </summary>
     [Fact]
     public void Promoter_PutsInFormBenchPlayerIntoLineup_OnPersistentRosterTeam()

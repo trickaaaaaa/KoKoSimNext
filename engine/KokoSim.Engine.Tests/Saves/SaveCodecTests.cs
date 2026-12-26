@@ -186,7 +186,7 @@ public sealed class SaveCodecTests
         }
     }
 
-    /// <summary>AiPlayer（適性・予算・能力スナップショットの全項目）が一致することを確かめる共通アサート。</summary>
+    /// <summary>AiPlayer のうち、下に並べた項目（適性・予算・能力スナップショットの主な項目）だけを比べる共通アサート。隠し能力・投げ方の癖・球質タイプの割合は並べていない。全体の比較は <c>RosterBlobSavesTests</c>。</summary>
     private static void AssertAiPlayerEqual(KokoSim.Engine.Nation.Roster.AiPlayer a, KokoSim.Engine.Nation.Roster.AiPlayer b)
     {
         Assert.Equal(a.Id, b.Id);

@@ -18,8 +18,8 @@ using Xunit;
 namespace KokoSim.Engine.Tests.Players;
 
 /// <summary>
-/// 隠し能力の定義表と入れ物（親 issue #2043・設計書25 §2.7）。表は第1陣（#2045）から行が入るので、
-/// 仕組みはテスト用の表（<see cref="TestCatalog"/>）で確かめ、本物の表に対しては「行があれば必ず通る」形で見張る。
+/// 隠し能力の定義表と入れ物（親 issue #2043・設計書25 §2.7）。本物の表には第1陣（#2045）以降の行が入っている。
+/// 仕組みはテスト用の表（<see cref="TestCatalog"/>）で確かめ、本物の表に対しては「全行が生成・セーブ・写しを通る」形で見張る。
 /// </summary>
 public sealed class HiddenTraitTests
 {
@@ -128,7 +128,7 @@ public sealed class HiddenTraitTests
     [Fact]
     public void Generators_GiveEveryRowOfTheCatalog()
     {
-        // 本物の表に行が入ると意味を持つ（いまは空＝何も持たない）。行の足し忘れ・写し忘れを見張る。
+        // 本物の表の全行を生成が振っているか。行の足し忘れ・写し忘れを見張る。
         var ids = HiddenTraitCatalog.All.Select(d => d.Id).OrderBy(x => x, StringComparer.Ordinal).ToArray();
         foreach (var dp in ProspectGenerator.Intake(1, Rc, new Xoshiro256Random(11)))
         {

@@ -5,7 +5,8 @@ namespace KokoSim.Engine.Tests.Monkey;
 
 /// <summary>
 /// PR ごとのスモーク（設計書26 §9）。乱数を毎回変えるとフレークになるので PR では<b>固定シード群とコーパスだけ</b>を回す。
-/// 毎晩の乱打（シードは日付）は Balance の <c>monkey</c> が担当する。
+/// 毎日の乱打（シードは日付）は <c>MonkeyNightlyTests</c>（Heavy・CI の専用シャード <c>monkey</c>）が担当し、
+/// Heavy が要る PR では日付シードの乱打も30秒回る。手元で長く回すときは Balance の <c>monkey</c>。
 /// </summary>
 public sealed class MonkeySmokeTests
 {

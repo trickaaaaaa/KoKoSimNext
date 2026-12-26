@@ -273,8 +273,8 @@ internal static class SaveTestFixtures
     }
 
     /// <summary>
-    /// 過年度の指名確定2件（issue #586）。実物の指名（<see cref="DraftEngine.RunNomination"/>）から採り、
-    /// 指名が出ない引きに当たっても台帳が空にならないよう手組みの1件を足しておく。
+    /// 過年度の指名確定2件（issue #586）。手組みの2件（<see cref="DraftEngine.RunNomination"/> は呼ばない）。
+    /// 台帳の往復（年・順位・帯・注目度の保存）を見る素材で、実際の指名が作る値までは見ない。
     /// </summary>
     public static DraftHistory BuildDraftHistory()
     {
