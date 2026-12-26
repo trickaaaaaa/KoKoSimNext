@@ -8,7 +8,7 @@ namespace KokoSim.Unity.Shell
     /// 調子の表情顔（設計書02 §3.3・パワプロ式5段階）。SDFフォントに絵文字が無いため Painter2D で描画する。
     /// 眺めてスキャンするだけで状態が拾える（UI原則⑥）。自校は常に真値、相手校は監督の育成眼に応じた
     /// 誤認あり（<see cref="FormModel.Observe"/>, issue #47）だが、どちらも必ず何らかの表情を描く。
-    /// 色は tokens.uss の --cond-* を映す（RankPalette と同じミラー方針）。盤面/状態色はアクセント本数制限の対象外。
+    /// 色の正はこのクラス（C#）。盤面/状態色はアクセント本数制限の対象外。
     /// 向きは「赤＝絶好調（熱い）… 青＝絶不調（冷えている）」＝ランクチップ（赤系が上・青系が下）と同じ
     /// パワプロ式。以前は信号機式（緑＝良・赤＝悪）で、同じ行のランク色と意味が逆になっていた（2026-08-15）。
     /// </summary>
@@ -31,7 +31,7 @@ namespace KokoSim.Unity.Shell
         private Color _ring = new(0f, 0f, 0f, 0f);  // α=0＝リングなし
 
         // 色の上書き（任意）。USS で `--face-best` 等を与えた画面だけ差し替わる（オーダー画面のスコアブック試作）。
-        // 指定のない画面は上の既定色（tokens.uss --cond-* のミラー）のまま。
+        // 指定のない画面は上の既定色のまま。
         private static readonly CustomStyleProperty<Color>[] FaceProps =
         {
             new("--face-best"), new("--face-good"), new("--face-normal"), new("--face-bad"), new("--face-worst"),
