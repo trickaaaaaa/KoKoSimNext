@@ -20,8 +20,6 @@ namespace KokoSim.Unity.Players
         public int Value;
         public string Grade = "D";
         public float Pct;
-        // 弾道など優劣のないタイプ軸（issue #219）: 非空ならバー＋ランクチップの代わりにこのラベルを表示する
-        public string TypeLabel = "";
         // スタミナ＝目安投球数（issue #356）: 上限がないので 0〜100 バーを出さず「数値＋和文単位」で見せる。
         public bool HideBar;      // true: バーもランクチップも出さない
         public string Unit = "";  // 非空かつ HideBar のとき Value をこの単位付きで表示（例「135球」）

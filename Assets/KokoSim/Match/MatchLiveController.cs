@@ -58,11 +58,6 @@ namespace KokoSim.Unity.Match
             public int HomeSchoolId = int.MinValue;
             public int ManagerTacticalSense = 70;
             /// <summary>
-            /// 勝者が要る文脈か（大会戦＝true）。結果画面で延長上限の引き分けを「引き分け（再試合）」と
-            /// 明示するかに使う（issue #253）。練習試合は引き分けで終わるので false（issue #269）。
-            /// </summary>
-            public bool RematchOnTie = true;
-            /// <summary>
             /// 観客の入り（issue #705・表示専用）。大会と回戦から <see cref="KokoSim.Engine.Nation.Tournaments.CrowdTurnouts"/> で決める。
             /// 試合中に変わらないので配色と同じ静的経路で渡す（観測データには載せない）。
             /// </summary>
@@ -253,8 +248,6 @@ namespace KokoSim.Unity.Match
         private enum DefenseSign { Pitchout }
         private MatchLiveStatsProvider _statsProvider;
         private string _awayDisp = "先攻", _homeDisp = "後攻";
-        // 勝者が要る文脈か（大会戦=true／練習試合=false, issue #269）。結果画面の引き分け表記に渡す。
-        private bool _rematchOnTie = true;
         private readonly List<string> _capHist = new();   // 実況履歴（直近3件・表示先 caption-history は #289 で撤去済み＝画面には出ない）
 
         private MatchProgression _prog;
@@ -958,7 +951,6 @@ namespace KokoSim.Unity.Match
                 _managerIsAway = req.ManagerIsAway;
                 _onComplete = req.OnComplete;
                 managerTacticalSense = req.ManagerTacticalSense;
-                _rematchOnTie = req.RematchOnTie;
                 _homeTeam = null;   // 実試合は進行体が保持（代打候補名の外部参照は使わない）
                 _awayDisp = req.AwayName ?? awayName;
                 _homeDisp = req.HomeName ?? homeName;
@@ -990,7 +982,6 @@ namespace KokoSim.Unity.Match
             }
 #endif
             _onComplete = null;
-            _rematchOnTie = true;
             _crowd = KokoSim.Engine.Nation.Tournaments.CrowdTurnout.Full;   // デモは満員で見せる
             KokoSim.Unity.Audio.MatchBrassBand.Begin(false, _awaySchoolId, _homeSchoolId);
             KokoSim.Unity.Audio.MatchSfx.IsKoshienMatch = false;
@@ -1975,9 +1966,6 @@ namespace KokoSim.Unity.Match
                     ManagerIsAway = _managerIsAway,
                     AwayName = _awayDisp,
                     HomeName = _homeDisp,
-                    // 大会戦の観戦＝勝者が要る文脈。延長上限の引き分けは再試合で決着するため「引き分け（再試合）」と
-                    // 明示（issue #253）。練習試合は引き分けで終わるので false（issue #269）。
-                    RematchOnTie = _rematchOnTie,
                     OnClose = () => cb(final),
                 };
             // 終局はクリック配信中（委任スキップ）にも起きるため、同期 Show は使わず必ず遅延切替にする。

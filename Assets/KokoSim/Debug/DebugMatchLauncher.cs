@@ -79,7 +79,6 @@ namespace KokoSim.Unity.Debugging
                 AwaySchoolId = int.MinValue,
                 HomeSchoolId = int.MinValue,
                 ManagerTacticalSense = 70,
-                RematchOnTie = false,
                 Crowd = req.Crowd,
                 BrassBand = req.BrassBand,
                 // 結果画面の「閉じる」で呼ばれる。保存はしない＝戻るだけ

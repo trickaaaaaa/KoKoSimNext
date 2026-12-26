@@ -495,8 +495,7 @@ namespace KokoSim.Unity.Training
                     Value = string.IsNullOrEmpty(a.ValueText) ? a.Value.ToString() : a.ValueText,
                     Pct = a.Value / 100f,
                     Grade = a.Grade,
-                    TypeLabel = a.TypeLabel,
-                    HideBar = a.HideBar || !string.IsNullOrEmpty(a.TypeLabel),
+                    HideBar = a.HideBar,
                     Unit = a.Unit,
                     Size = AbilityRowSize.Compact,
                 }));
@@ -592,7 +591,7 @@ namespace KokoSim.Unity.Training
             {
                 var menu = s.Menu; // 捕捉
                 var row = new MenuRowView(
-                    s.Icon, s.MenuJp, null, null, s.MainEffectJp.Length > 0 ? "主効果 " + s.MainEffectJp : null,
+                    s.Icon, s.MenuJp, s.MainEffectJp.Length > 0 ? "主効果 " + s.MainEffectJp : null,
                     "tm-bg--" + UiComponents.TrainingMenuColorClass(menu), UiComponents.TrainingMenuColorClass(menu),
                     !s.Pitcher, s.Minutes, full, v.DelegateOn, v.AtBudgetLimit,
                     () => { _state.AdjustMinutes(sel, menu, -1); Render(); },
@@ -605,7 +604,7 @@ namespace KokoSim.Unity.Training
             {
                 var menu = d.Menu; // 捕捉
                 var row = new MenuRowView(
-                    d.Label, d.FullJp, null, null, null,
+                    d.Label, d.FullJp, null,
                     "tm-bg--defpos", "defpos",
                     false, d.Minutes, full, v.DelegateOn, v.AtBudgetLimit,
                     () => { _state.AdjustMinutes(sel, menu, -1); Render(); },
@@ -675,7 +674,7 @@ namespace KokoSim.Unity.Training
             private bool _minusOn, _plusOn;
 
             public MenuRowView(
-                string icon, string name, string aptGrade, string aptValue, string tip,
+                string icon, string name, string tip,
                 string iconClass, string sliderColorClass, bool tall,
                 int minutes, int fullMinutes, bool locked, bool atLimit,
                 System.Action onMinus, System.Action onPlus, System.Action<int> onSet)
@@ -693,20 +692,6 @@ namespace KokoSim.Unity.Training
                 _name = new Label(name);
                 _name.AddToClassList("mrow__name");
                 Add(_name);
-
-                if (aptGrade != null)
-                {
-                    var apt = new VisualElement();
-                    apt.AddToClassList("mrow__apt");
-                    var chip = UiComponents.RankChipLegacy(aptGrade);
-                    chip.AddToClassList("tp-chip20");
-                    apt.Add(chip);
-                    var val = new Label(aptValue);
-                    val.AddToClassList("mrow__apt-v");
-                    val.AddToClassList("f-num");
-                    apt.Add(val);
-                    Add(apt);
-                }
 
                 var barHost = new VisualElement();
                 barHost.AddToClassList("mrow__bar");

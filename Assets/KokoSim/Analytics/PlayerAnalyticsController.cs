@@ -959,10 +959,9 @@ namespace KokoSim.Unity.Analytics
             row.Add(Cell(a.Label, "pa-arow__k", "f-body"));
             var chip = new VisualElement();
             chip.AddToClassList("pa-arow__chip");
-            if (!string.IsNullOrEmpty(a.TypeLabel)) chip.Add(Cell(a.TypeLabel, "pa-arow__type", "f-body"));
-            else if (!a.HideBar) chip.Add(UiComponents.RankChip(a.Grade));
+            if (!a.HideBar) chip.Add(UiComponents.RankChip(a.Grade));
             row.Add(chip);
-            if (a.HideBar || !string.IsNullOrEmpty(a.TypeLabel))
+            if (a.HideBar)
             {
                 var spacer = new VisualElement();
                 spacer.style.flexGrow = 1;

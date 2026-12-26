@@ -175,7 +175,6 @@ namespace KokoSim.Unity.Shell
                 AwaySchoolId = live.ManagerIsAway ? NationService.ManagerSchoolId : opponentId,
                 HomeSchoolId = live.ManagerIsAway ? opponentId : NationService.ManagerSchoolId,
                 ManagerTacticalSense = ManagerService.TacticalSenseForAi,
-                RematchOnTie = false,   // 練習試合は引き分けで終わる（再試合はない）
                 Crowd = CrowdTurnouts.For(null, null),   // 練習試合はまばら（issue #705）
                 OnComplete = result =>
                 {

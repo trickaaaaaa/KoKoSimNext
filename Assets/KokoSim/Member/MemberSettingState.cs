@@ -17,8 +17,6 @@ namespace KokoSim.Unity.Member
     public sealed class SlotView
     {
         public int Number;
-        public string PosKanji = "";     // 1〜9のみ守備位置慣例（10〜20は空）
-        public bool IsStarter;           // 背番号1〜9
         public bool IsPicked;            // 選択中の選手（この枠に居る）
         public int PlayerIndex = -1;     // 共有ロスターの安定index（-1=未割当）
         public string Name = "";
@@ -46,11 +44,9 @@ namespace KokoSim.Unity.Member
         public bool Present;
         public string Name = "";
         public int GradeYear;
-        public string HandLabel = "";    // 投打（例「右投左打」）
         /// <summary>この画面での立場（「背番号4」「ベンチ外」）。プレイヤーが決めた割当だけを出す。</summary>
         public string RoleText = "";
         public PlayerStrength Strength = new PlayerStrength(0, 0, 0, 0);   // カテゴリ別ランク（打撃/走力/守備/投手）
-        public bool IsCaptain;
         public KokoSim.Engine.Players.SkillSet Skills;   // 特殊能力（見えている分だけ表示・issue #738）
         // 持ち球のミニ球種変化チャート用データ（issue #94 案C）。未習得選手はストレート1球のみ。
         public System.Collections.Generic.List<PitchChartDatum> Pitches = new System.Collections.Generic.List<PitchChartDatum>();
@@ -87,8 +83,6 @@ namespace KokoSim.Unity.Member
     {
         private const int Slots = UniformNumberAssigner.BenchSize; // 20
 
-        // 背番号1〜9の守備位置慣例（設計書06 §3.3b）。ダイヤモンド配置のヒント。
-        private static readonly string[] StarterPos = { "投", "捕", "一", "二", "三", "遊", "左", "中", "右" };
         // 背番号1〜9 → 守備ポジション（適性の参照先）。
         private static readonly FieldPosition[] SlotPosition =
         {
@@ -220,8 +214,6 @@ namespace KokoSim.Unity.Member
                 var slot = new SlotView
                 {
                     Number = n,
-                    IsStarter = n <= 9,
-                    PosKanji = n <= 9 ? StarterPos[n - 1] : "",
                     IsPicked = idx >= 0 && idx == _picked,
                     PlayerIndex = idx,
                 };
@@ -306,10 +298,8 @@ namespace KokoSim.Unity.Member
                 Present = true,
                 Name = p.Name,
                 GradeYear = p.Grade,
-                HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),
                 RoleText = p.UniformNumber > 0 ? "背番号" + p.UniformNumber : "ベンチ外",
                 Strength = PlayerStrengthProfile.Compute(p, Coeff),
-                IsCaptain = p.IsCaptain,
                 Skills = p.Skills,
                 // 持ち球（ミニ球種チャート）は詳細画面と同じ生成ロジック（単一ソース, issue #94 案C）。
                 Pitches = PitchData.ToPitchChartData(PlayerDetailState.BuildPitchData(p), topKmh),

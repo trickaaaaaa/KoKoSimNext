@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Nation;      // Tiers（ランクの単一ソース）
 using KokoSim.Engine.Players;
-using KokoSim.Unity.Components;   // 部品辞書（RankChip / TypeChip / SegTabs / AbilityRow / StatTable / PitchChartView）
+using KokoSim.Unity.Components;   // 部品辞書（RankChip / SegTabs / AbilityRow / StatTable / PitchChartView）
 using KokoSim.Unity.Shell;        // PlayerCompareTabs
 using UnityEngine.UIElements;
 

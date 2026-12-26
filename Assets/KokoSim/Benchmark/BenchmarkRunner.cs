@@ -268,7 +268,6 @@ namespace KokoSim.Unity.Benchmark
                 HomeColors = TeamColorProvider.Palette.ColorsFor(9052),
                 AwaySchoolId = int.MinValue,
                 HomeSchoolId = int.MinValue,
-                RematchOnTie = false,
                 Crowd = CrowdTurnout.Full,
                 BrassBand = true,
                 OnComplete = _ => matchEnded = true,
