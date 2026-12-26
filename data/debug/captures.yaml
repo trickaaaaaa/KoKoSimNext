@@ -1912,7 +1912,7 @@ captures:
     manager: home
     force: ThroughInfieldLeft
     duel_seconds: 2.5
-    video: {from: start, to: start+3.0, fps: 10}
+    video: {from: start, to: end, fps: 10}
 
   - id: through-infield-middle-1591
     name: "二遊間を抜ける安打で、二塁手・遊撃手の両方が接触の直後から打球を追って走る（issue #1591）"
@@ -1920,7 +1920,7 @@ captures:
     manager: home
     force: ThroughInfieldMiddle
     duel_seconds: 2.5
-    video: {from: start, to: start+3.0, fps: 10}
+    video: {from: start, to: end, fps: 10}
 
   - id: through-infield-right-1591
     name: "一二塁間を抜ける安打で、一塁手・二塁手の両方が接触の直後から打球を追って走る（issue #1591）"
@@ -1928,7 +1928,7 @@ captures:
     manager: home
     force: ThroughInfieldRight
     duel_seconds: 2.5
-    video: {from: start, to: start+3.0, fps: 10}
+    video: {from: start, to: end, fps: 10}
 
   # ── 送球へのステップ（2026-11-26 監督報告「二塁手が捕ってからぼーっとしてセーフ」）。捕ってから約2.1秒で投げる二塁ゴロ ──
   - id: step-throw-2b
@@ -1997,7 +1997,7 @@ captures:
     colors: {away: 9051, home: 9052}
     helmet: {away: E11D48}
     duel_seconds: 4
-    video: {from: start, to: start+3.0, fps: 2}
+    video: {from: start, to: end, fps: 2}
 
   - id: helmet-color-runner-1620
     name: "二盗の守備ビューで走者のヘルメットも配色のヘルメット色（赤）になる（issue #1620）"
