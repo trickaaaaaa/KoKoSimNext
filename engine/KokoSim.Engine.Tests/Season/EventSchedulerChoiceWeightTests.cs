@@ -47,7 +47,7 @@ public sealed class EventSchedulerChoiceWeightTests
     }
 
     [Fact]
-    public void HigherMultiplier_PicksChoiceEventMoreOften_ButNeverChangesRandomsShare()
+    public void HigherMultiplier_PicksChoiceEventMoreOften()
     {
         var (rLow, cLow) = Run(1.0, 4000);
         var (rHigh, cHigh) = Run(2.0, 4000);
@@ -57,6 +57,33 @@ public sealed class EventSchedulerChoiceWeightTests
         // ×2 の重みなら Choice が選ばれる割合が増える（1/2 → 2/3 付近）。
         Assert.True(ratioHigh > ratioLow + 0.1, $"low={ratioLow} high={ratioHigh}");
         Assert.InRange(ratioHigh, 0.55, 0.78);
+    }
+
+    /// <summary>倍率は Choice だけに掛かる＝重みの違うランダムイベントどうしの比は倍率によらず変わらない。</summary>
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(2.0)]
+    public void Multiplier_NeverChangesRatioAmongRandomEvents(double multiplier)
+    {
+        var events = new List<GameEvent>
+        {
+            new() { Id = "r1", Kind = EventKind.Random, Weight = 1.0, CooldownWeeks = 0 },
+            new() { Id = "r3", Kind = EventKind.Random, Weight = 3.0, CooldownWeeks = 0 },
+            new() { Id = "c", Kind = EventKind.Choice, Weight = 1.0, CooldownWeeks = 0 },
+        };
+        var scheduler = new EventScheduler(events, AlwaysFire) { ChoiceWeightMultiplier = multiplier };
+        var rng = new Xoshiro256Random(7);
+        int r1 = 0, r3 = 0;
+        for (var week = 0; week < 8000; week++)
+        {
+            foreach (var fired in scheduler.Week(week, rng))
+            {
+                if (fired.Event.Id == "r1") r1++;
+                else if (fired.Event.Id == "r3") r3++;
+            }
+        }
+        Assert.True(r1 > 0);
+        Assert.InRange((double)r3 / r1, 2.5, 3.5);
     }
 
     [Fact]

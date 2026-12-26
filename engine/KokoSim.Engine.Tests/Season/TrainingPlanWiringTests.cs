@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Season;
 using Xunit;
@@ -10,7 +12,9 @@ namespace KokoSim.Engine.Tests.Season;
 /// Unity Shell は、ホームの週送り（実適用）も練習計画画面のプレビュー（クローンへのドライラン）も
 /// 「選手ごとの <see cref="DevelopingPlayer.Plan"/>（null=お任せ）を <see cref="TrainingPresets.Resolve"/> で
 /// 実効配分へ解決し <see cref="DevelopmentModel.TrainWeekPlan"/> を1回呼ぶ」という同一経路
-/// （<c>KokoSim.Unity.Shell.TrainingWeek.Apply</c>）へ束ねた。以前は実適用が固定7周期メニューを全部員へ
+/// （<c>KokoSim.Unity.Shell.TrainingWeek.Apply</c>）へ束ねた。
+/// このクラスが見るのは engine 側の <see cref="TrainingPresets.Resolve"/>・<see cref="DevelopmentModel.TrainWeekPlan"/> と
+/// <see cref="DevelopingPlayer.Clone"/> の一致だけ。Unity が渡す倍率（練習ブースト・チーム状態など）の食い違いは対象外。以前は実適用が固定7周期メニューを全部員へ
 /// 一律適用しており、配分・監督指導力・性格・体質スキルが実ゲームで無効だった。
 ///
 /// この配線を守る自動ゲートが Unity 側には無い（CI は Assets を通らない）ため、経路が依存する
@@ -32,14 +36,21 @@ public sealed class TrainingPlanWiringTests
         return p;
     }
 
-    /// <summary>Unity の TrainingWeek.Apply と同じ順序の純エンジン適用（Plan→Resolve→TrainWeekPlan）。
-    /// 監督は中立点（基準指導力20）＝従来と1ビット一致する条件で回す。</summary>
+    private static readonly EquipmentBonus Gear = new() { Batting = 1.2, Defense = 1.1 };
+    private static readonly IReadOnlyList<DevelopingPlayer> Mates = new[] { MakeFielder(), MakeFielder() };
+    private const double Cohesion = 1.1;
+
+    /// <summary>Unity の TrainingWeek.Apply と同じ種類の引数を渡す純エンジン適用（Plan→Resolve→TrainWeekPlan）。
+    /// 就いている位置・練習道具・部員一覧・チーム状態の倍率は1.0／無しでない値にして、複製の写し漏れも拾う。
+    /// 監督は中立点（基準指導力20）。</summary>
     private static void ApplyWeek(DevelopingPlayer p, int budget)
     {
         var plan = p.Plan ?? TrainingPlan.Default;
-        var alloc = TrainingPresets.Resolve(plan, budget);
+        var assigned = FieldPosition.Shortstop;
+        var alloc = TrainingPresets.Resolve(plan, budget, p, assigned);
         DevelopmentModel.TrainWeekPlan(p, alloc, C.ReferenceWeekMinutes, 1, 1.0, Stages, C,
-            new SkillCoefficients(), new PersonalityCoefficients(), CoachingProfile.Uniform(20));
+            new SkillCoefficients(), new PersonalityCoefficients(), CoachingProfile.Uniform(20),
+            Gear, Mates, Cohesion, assigned);
     }
 
     // ① 配分どおりに伸びる: 打撃全振りは打撃系だけ伸び、投手系（球速・制球）は伸びない。

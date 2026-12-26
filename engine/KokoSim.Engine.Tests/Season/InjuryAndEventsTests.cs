@@ -19,7 +19,7 @@ public sealed class InjuryAndEventsTests
     private static DevelopingPlayer Guy(double resistance = 50)
     {
         var p = new DevelopingPlayer { InjuryResistance = resistance };
-        // 投手役は適性からの導出（#377）。既定の適性一律では投手になるので、野手として明示する。
+        // 投手役は能力からの導出（#1792）。野手として明示する。
         PitcherRoleResolver.SeedAptitudeForRole(p, false);
         return p;
     }

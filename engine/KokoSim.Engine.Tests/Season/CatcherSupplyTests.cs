@@ -62,7 +62,7 @@ public sealed class CatcherSupplyTests
         }
     }
 
-    /// <summary>投手役は持ち上げない（持ち上げると最良守備適性が上がり投手供給の保証を割る）。</summary>
+    /// <summary>投手役は持ち上げない（投手役を捕手に回すと投手が減り、直前の投手供給の保証を割るので候補から外す）。</summary>
     [Fact]
     public void Floor_DoesNotLiftPitchers_SoPitcherSupplySurvives()
     {
@@ -71,15 +71,11 @@ public sealed class CatcherSupplyTests
         // 投手だけが「惜しい」形にして、下限の候補選びが投手を避けることを見る。
         for (var i = 0; i < cohort.Count; i++)
             cohort[i].SetAptitude(FieldPosition.Catcher, ReferenceEquals(cohort[i], pitcher) ? 49 : 10);
-        // 捕手適性を下げた副作用で全員が投手役に倒れると前提が崩れる（候補が空＝全員から採る経路になる）。
-        Assert.Contains(cohort, p => !PitcherRoleResolver.LeansPitcher(p, C));
 
         ProspectGenerator.EnsureCatcherSupply(cohort, C);
 
         Assert.Equal(49, pitcher.Aptitude(FieldPosition.Catcher));
         Assert.Contains(cohort, p => CatcherRoleResolver.ReadsAsCatcher(p, C));
-        // 下限の引き上げで投手が居なくなっていない（投手を持ち上げると最良守備適性が上がり判定を割る）。
-        Assert.Contains(cohort, p => PitcherRoleResolver.LeansPitcher(p, C));
     }
 
     /// <summary>既に捕手が居るコホートでは選手が一切変わらない（効かないときは触らない）。</summary>

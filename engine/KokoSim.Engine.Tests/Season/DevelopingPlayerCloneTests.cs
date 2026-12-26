@@ -68,7 +68,7 @@ public sealed class DevelopingPlayerCloneTests
             p.SetAptitudeCap(pos, 95 - (int)pos % 3);
             p.AddAptitudeExp(pos, 2.0 * (int)pos + 1);
         }
-        // 投手役は適性からの導出（#377）。境界に乗らないよう意図を明示して置く。
+        // 投手役は能力からの導出（#1792）。境目に乗らないよう前回の判定を置く。
         PitcherRoleResolver.SeedAptitudeForRole(p, true);
 
         return p;
@@ -161,13 +161,13 @@ public sealed class DevelopingPlayerCloneTests
     }
 
     /// <summary>
-    /// 投手役は選手が覚えている状態でなく守備位置適性からの導出（#377）。複製で適性が写れば
-    /// 役割も一致する＝役割そのものを複製する経路は無くてよい。
+    /// 投手役は能力からの導出（#1792）で、境目では前回の判定（<see cref="DevelopingPlayer.PitcherRoleLastLeansPitcher"/>）が勝つ。
+    /// 複製がその前回の判定を写すので、役割も一致する。
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Clone_PreservesDerivedRole_ThroughAptitudes(bool pitcher)
+    public void Clone_PreservesDerivedRole(bool pitcher)
     {
         var original = new DevelopingPlayer();
         PitcherRoleResolver.SeedAptitudeForRole(original, pitcher);
