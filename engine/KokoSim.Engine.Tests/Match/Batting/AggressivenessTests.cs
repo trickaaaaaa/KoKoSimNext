@@ -125,7 +125,30 @@ public sealed class AggressivenessTests
             MatchGrowthModel.ApplyBattingExperience(sheet, MatchGrowthModel.ScrimmageBattingAppearances(300, 300, c), 1.0, c);
         }
         Assert.True(sheet.HiddenExp.Count > 0 || sheet.Hidden.Get(HiddenTraitCatalog.Aggressiveness) > 50, "シート打撃で exp が入っていない");
-        Assert.True(game.Hidden.Get(HiddenTraitCatalog.Aggressiveness) >= sheet.Hidden.Get(HiddenTraitCatalog.Aggressiveness));
+        Assert.True(game.Hidden.Get(HiddenTraitCatalog.Aggressiveness) > sheet.Hidden.Get(HiddenTraitCatalog.Aggressiveness),
+            "シート打撃が試合と同じだけ伸びている（出場の換算が効いていない）");
+    }
+
+    [Fact]
+    public void ScrimmageBatting_ExperienceRatio_IsThePracticeWeight()
+    {
+        // 能力が上がらない回数（3回）だけ入れ、貯まった経験値の比が出場の換算（0.3）になること。
+        var c = new TrainingCoefficients();
+        var game = Fielder(50);
+        var sheet = Fielder(50);
+        var weight = MatchGrowthModel.ScrimmageBattingAppearances(300, 300, c);
+        Assert.Equal(c.ScrimmageBattingPracticeWeight, weight, 6);
+        for (var i = 0; i < 3; i++)
+        {
+            MatchGrowthModel.ApplyBattingExperience(game, 1.0, 1.0, c);
+            MatchGrowthModel.ApplyBattingExperience(sheet, weight, 1.0, c);
+        }
+        var id = HiddenTraitCatalog.Aggressiveness;
+        Assert.Equal(50, game.Hidden.Get(id));
+        Assert.Equal(50, sheet.Hidden.Get(id));
+        Assert.True(game.HiddenExp.TryGet(id.Id, out var g) && g > 0);
+        Assert.True(sheet.HiddenExp.TryGet(id.Id, out var s));
+        Assert.Equal(c.ScrimmageBattingPracticeWeight, s / g, 6);
     }
 
     [Fact]

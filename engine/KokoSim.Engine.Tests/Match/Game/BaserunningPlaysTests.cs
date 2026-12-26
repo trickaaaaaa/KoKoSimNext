@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Debugging;
 using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Fielding;
@@ -112,6 +113,7 @@ public sealed class BaserunningPlaysTests
         // 犠打成功・内野安打・小フライ・ファウル・空振りが一通り現れる。
         Assert.Contains(BuntResult.SacrificeSuccess, seen);
         Assert.Contains(BuntResult.InfieldHit, seen);
+        Assert.Contains(BuntResult.PopOut, seen);
         Assert.Contains(BuntResult.Foul, seen);
         Assert.Contains(BuntResult.MissedBunt, seen);
     }
@@ -584,28 +586,29 @@ public sealed class BaserunningPlaysTests
         Assert.True(onCount > 0, "対照（0.9）でも振り逃げが0件＝ゲートの検査になっていない");
     }
 
-    // 6,000試合を回す統計テスト＝Heavy（数百試合以上のフルゲームループは fast に置かない。issue #361）。
+    // 20,000試合を回す統計テスト＝Heavy（数百試合以上のフルゲームループは fast に置かない。issue #361）。
     [Fact]
     [Trait("Category", "Heavy")]
     public void DropThirdStrike_Enabled_RaisesRunsForHighStrikeoutTeams()
     {
-        var off = new GameContext();
+        // 無効側は既定（0.39）でなく明示的に 0 を指定する。
+        var off = new GameContext { Baserunning = C with { DropThirdStrikeReachProb = 0.0 } };
         var on = new GameContext { Baserunning = C with { DropThirdStrikeReachProb = 0.9, DropThirdStrikeCatchingSlope = 0.0 } };
         // ⚠ 30シードでは足りない（実測 2026-08-14: off=72 / on=70 で逆転した）。150シードも
         // バックホーム悪送球導入（2026-08-30, RelayThrowErrorBaseProb>0）で乱数列が変わり再度逆転した
         // （off=629 on=626）。500シードも一塁手の捕球ミス導入（issue #810, ReceiveErrorBaseProb>0）で
         // 乱数列が変わり再度逆転した（off=1923 on=1910）。振り逃げ1回の得点価値は小さく、乱数列がずれると
-        // 試合ごとの揺れに埋もれる＝母数をさらに増やして殺す（3000シード。1試合=独立シードなので
+        // 試合ごとの揺れに埋もれる＝母数をさらに増やして殺す（10000シード。1試合=独立シードなので
         // Parallel.For で並列化し壁時間を抑える＝issue #639 と同じ作法）。
-        // 試合数の根拠（issue #2215・2026-12-09 実測。シード0..8999×off/on の共通乱数の対の差）:
-        //   1試合あたりの差の平均 +0.116 点・差の標準偏差 1.88 点 → n試合での標準誤差 = 1.88/√n。
-        //   3σの余裕が要るのは n ≥ (3×1.88/0.116)² ≈ 2400。3000試合で z≈3.4、1000試合では z≈1.9
-        //   （1000試合ずつ9ブロックに割ると z は 0.6〜3.2 に散り、2.0 未満が6ブロック＝乱数列がずれると赤になる）。
-        //   よって 3000 から減らさない（約1000試合に縮める案は実測で退けた）。
+        // 試合数の根拠（issue #2215 を issue #3071 で測り直し・2026-12-26 実測。シード0..5999×off(0.0)/on(0.9) の共通シードの対の差）:
+        //   1試合あたりの差の平均 +0.151 点・差の標準偏差 4.41 点 → n試合での標準誤差 = 4.41/√n。
+        //   無効側を 0（ゲートで抽選そのものを飛ばす）にすると、既定 0.39 と比べたとき（差の SD 1.88）と違い
+        //   乱数の消費がずれて2試合の流れが別物になる＝対にしても差の揺れは小さくならない（SD は独立な2試合の差に近い）。
+        //   3σの余裕が要るのは n ≥ (3×4.41/0.151)² ≈ 7700。10000試合で z≈3.4（3000試合では z≈1.9 で足りない）。
         var totalOff = 0;
         var totalOn = 0;
         var gate = new object();
-        System.Threading.Tasks.Parallel.For(0, 3000, i =>
+        System.Threading.Tasks.Parallel.For(0, 10000, i =>
         {
             var s = (ulong)i;
             var off1 = GameEngine.Play(WeakContactTeam("A"), WeakContactTeam("H"), off, new Xoshiro256Random(s)).TotalRuns;
@@ -775,13 +778,26 @@ public sealed class BaserunningPlaysTests
     }
 
     [Fact]
-    public void WildPitch_Enabled_ProducesEventsAndRaisesRuns()
+    public void WildPitch_Enabled_ProducesEvents()
     {
-        var off = new GameContext();
+        // 有効なら暴投・捕逸が出る（0件の側は WildPitch_Disabled_NeverFires）。得点の比較は Heavy 側。
+        var on = new GameContext { Baserunning = C with { WildPitchProb = 0.15, PassedBallProb = 0.15 } };
+        var wpOn = 0;
+        for (ulong s = 0; s < 40; s++)
+            wpOn += GameEngine.Play(FastTeam("A"), FastTeam("H"), on, new Xoshiro256Random(s)).WildPitchCount;
+        Assert.True(wpOn > 0, "暴投・パスボールを有効化しても一度も発生しなかった");
+    }
+
+    // 1200試合の得点比較＝Heavy（数百試合以上のフルゲームループは fast に置かない。issue #361・#3071）。
+    [Fact]
+    [Trait("Category", "Heavy")]
+    public void WildPitch_Enabled_RaisesRuns()
+    {
+        // 無効側は既定（0.035／0.023）でなく明示的に 0 を指定する。
+        var off = new GameContext { Baserunning = C with { WildPitchProb = 0.0, PassedBallProb = 0.0 } };
         var on = new GameContext { Baserunning = C with { WildPitchProb = 0.15, PassedBallProb = 0.15 } };
         var totalOff = 0;
         var totalOn = 0;
-        var wpOn = 0;
         // ⚠ 30シードでは足りない（実測 2026-08-14: off=255 / on=252 で逆転した）。理由は上の振り逃げと同じ。
         // 150→600（issue #1164, 2026-11-20）: 守備の失策係数（お手玉/フライ落球/送球/受け手の按分再配分）を
         // 変えると、同シードでも打席ごとの乱数消費が変わってこの試合以降の乱数列が丸ごとずれる
@@ -795,9 +811,7 @@ public sealed class BaserunningPlaysTests
             var r = GameEngine.Play(FastTeam("A"), FastTeam("H"), on, new Xoshiro256Random(s));
             System.Threading.Interlocked.Add(ref totalOff, off1);
             System.Threading.Interlocked.Add(ref totalOn, r.TotalRuns);
-            System.Threading.Interlocked.Add(ref wpOn, r.WildPitchCount);
         });
-        Assert.True(wpOn > 0, "暴投・パスボールを有効化しても一度も発生しなかった");
         Assert.True(totalOn > totalOff, $"暴投・パスボール有効化で得点が増えていない: off={totalOff} on={totalOn}");
     }
 
@@ -874,41 +888,51 @@ public sealed class BaserunningPlaysTests
                 WildPitchProb = 0.0, PassedBallProb = 0.0,
             },
         };
-        var dropsWithThird = 0;
-        var dropsWithSecond = 0;
-        var dropsWithFirst = 0;
-        // 120試合では三塁走者ありの振り逃げが0件になる種がある（issue #1685 で試合の流れが変わり0件になった）＝240試合。
-        // issue #2131（満初速の切片 118.5・内野フライ 0.05）で非力な打者の出塁が減り、240試合で0件になった
-        // （720試合で三塁7・二塁46・一塁72件）＝720試合。1試合＝独立シードなので並列に回し、確かめは順番に行う。
-        var games = new GameResult[720];
-        System.Threading.Tasks.Parallel.For(0, games.Length, i =>
-            games[i] = GameEngine.Play(WeakContactTeam("A"), WeakContactTeam("H"), on, new Xoshiro256Random((ulong)i + 1)));
-        foreach (var r in games)
+        // 珍しい場面（三塁走者ありの振り逃げは720試合で7件）は、2ストライクの場面ジャンプ＋振り逃げの強制で直接作る（issue #3071）。
+        // 一塁・二塁・三塁に走者がいる3つの場面を、どれも1件以上確かめる。
+        var forced = new GameContext { Baserunning = ForcedOutcomes.Apply(on.Baserunning, ForcedOutcome.DroppedThirdStrike) };
+        var scenes = new (string Name, int Outs, bool First, bool Second, bool Third)[]
         {
+            ("三塁", 0, false, false, true),
+            ("二塁", 0, false, true, false),
+            ("一塁（2アウト）", 2, true, false, false),
+        };
+        foreach (var (name, outs, first, second, third) in scenes)
+        {
+            var dropped = 0;
+            for (ulong seed = 1; seed <= 100; seed++)
+            {
+                var prog = new MatchProgression(WeakContactTeam("A"), WeakContactTeam("H"), forced, seed,
+                    new ScenarioStart { Inning = 1, IsTop = true, Outs = outs, OnFirst = first, OnSecond = second, OnThird = third, Strikes = 2 });
+                while (prog.AdvancePitch() != AdvancePitchResult.Finished)
+                    if (prog.ConfirmedPlateAppearances >= 1 || prog.CurrentAtBat is { IsTop: false }) break;
+                var log = prog.BuildResult().Log;
+                if (log.Count == 0) continue;
+                var e = log[0];
+                if (e.Result != PlateAppearanceResult.Strikeout || e.OutsThisPa != 0) continue;   // 振り逃げでなければ別シードへ
+                dropped++;
+                if (e.BaseThirdBefore) Assert.Equal(1, e.RunsScored); // 打席ログの得点に数える（走者保存則）
+                Assert.True(e.BaseFirstAfter, $"{name}: 振り逃げの打者が一塁にいない");
+                Assert.Equal(e.BaseSecondBefore, e.BaseThirdAfter);
+                Assert.Equal(e.BaseFirstBefore, e.BaseSecondAfter);
+            }
+            Assert.True(dropped >= 3, $"{name}走者ありの振り逃げが足りない（{dropped} 件・検証になっていない）");
+        }
+
+        // 得点の合計が打席ログの得点と合うこと（少数の試合）。
+        for (ulong seed = 1; seed <= 40; seed++)
+        {
+            var r = GameEngine.Play(WeakContactTeam("A"), WeakContactTeam("H"), on, new Xoshiro256Random(seed));
             var expectedAway = 0;
             var expectedHome = 0;
             foreach (var e in r.Log)
             {
-                var dropped = e.Result == PlateAppearanceResult.Strikeout && e.OutsThisPa == 0;
-                if (dropped && e.BaseThirdBefore) Assert.Equal(1, e.RunsScored); // 打席ログの得点に数える（走者保存則）
-                if (dropped)
-                {
-                    Assert.True(e.BaseFirstAfter, "振り逃げの打者が一塁にいない");
-                    Assert.Equal(e.BaseSecondBefore, e.BaseThirdAfter);
-                    Assert.Equal(e.BaseFirstBefore, e.BaseSecondAfter);
-                    if (e.BaseThirdBefore) dropsWithThird++;
-                    if (e.BaseSecondBefore) dropsWithSecond++;
-                    if (e.BaseFirstBefore) dropsWithFirst++;
-                }
                 if (e.IsTop) expectedAway += e.RunsScored;
                 else expectedHome += e.RunsScored;
             }
             Assert.Equal(expectedAway, r.AwayRuns);
             Assert.Equal(expectedHome, r.HomeRuns);
         }
-        Assert.True(dropsWithThird > 0, "三塁走者ありの振り逃げが一度も起きなかった（検証になっていない）");
-        Assert.True(dropsWithSecond > 0, "二塁走者ありの振り逃げが一度も起きなかった");
-        Assert.True(dropsWithFirst > 0, "2アウト一塁ありの振り逃げが一度も起きなかった");
     }
 
     /// <summary>
