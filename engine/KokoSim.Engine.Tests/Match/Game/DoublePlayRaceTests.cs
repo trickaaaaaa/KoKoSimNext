@@ -840,39 +840,75 @@ public sealed class DoublePlayRaceTests
         Assert.Equal(C.SecondTagMarginScale, p.MarginScale, 12);
     }
 
-    // 一塁手の自己フォース→二塁タッチ代替（issue 3-6-tag-double-play）は、issue #1273 で一段目に
-    // 野手が塁へ走る時間（SelfForceFielderSprintSpeedMps）を正しく入れた結果、現行係数では構造的に
-    // 標準の二塁封殺（3-6-3型）へ勝てなくなった（下の FirstBaseTag_EvenAtBestCaseGeometry_NeverBeatsSecondForce
-    // が最良条件＝捕球点が一塁ベース直上でも勝てないことを固定している）。理由は二段目の固定オーバーヘッドの差:
-    // 代替側（DoublePlaySelfForceRelayTransferSeconds 0.70 + SecondTagSeconds 0.22 − SecondTagSuccessBias 0.12 ＝0.80）
-    // が標準側（OutfieldTransferSeconds 0.60 + SecondForceTagSeconds 0.10 ＝0.70）より0.10s重く、二塁が
-    // フォースでなくタッチ（打者が自己フォースで先にアウトになり、一塁走者のフォースが外れるため）に
-    // なる分だけ遅いぶんを一段目の移動距離0でも埋め切れない。この代替自体の内部ロジック（A-1/A-2・走者保存則）
-    // は将来の係数チューニングで再び選ばれ得るため、下のテスト群はその二段目オーバーヘッドだけを軽くした
-    // 係数で経路を強制的に通し、回帰ガードとして残す（一段目の脚力そのものは本物の係数のまま）。
+    // 一塁手の自己フォース→二塁タッチ代替（issue 3-6-tag-double-play）。issue #1273 で一段目に野手が塁へ走る時間を
+    // 正しく入れてから、二塁の到達見込みだけを比べる旧い選び方では直接二塁へ投げる 3-6-3 が必ず勝ち、試合で一度も
+    // 選ばれなかった（issue #2618）。いまは「取れるアウトの見込み」で比べる＝3-6-3 はピボットの転送が打者に間に合わなければ
+    // 1つしか取れず、3-6 のタッチは打者を確実に取ってから二塁を狙う。現行係数で選ばれることは下の
+    // FirstBaseTag_AtTheBag_FastBatter_SelectedWithCurrentCoefficients が固定する。
+    // 内部ロジック（A-1/A-2・走者保存則）の回帰ガードの一部は、二段目を軽くした係数（タッチが確実に起きる）で回す。
     private static readonly BaserunningCoefficients AltFriendly = C with
     {
         DoublePlaySelfForceRelayTransferSeconds = 0.0, SecondTagSeconds = 0.10, SecondTagSuccessBias = 0.0,
     };
 
     [Fact]
-    public void FirstBaseTag_EvenAtBestCaseGeometry_NeverBeatsSecondForce()
+    public void FirstBaseTag_AtTheBag_FastBatter_SelectedWithCurrentCoefficients()
     {
-        // 一塁ベースのほぼ真上で捕った一塁ゴロ（自己フォースの移動距離がほぼ0＝一段目は最良条件）でも、
-        // 二段目の固定オーバーヘッドの差（上のコメント）で代替は標準の二塁封殺に勝てない（issue #1273）。
+        // 一塁ベースのほぼ真上で捕った一塁ゴロ・打者の脚は並〜速い（4.60秒）。3-6-3 の転送は打者に間に合わない見込みが
+        // 高い＝確実に打者を取ってから二塁でタッチを狙う 3-6 が選ばれる（issue #2618）。現行係数のまま。
         var home = Grounder(x: 19.4, z: 19.4, fieldedAt: 1.3, batterToFirst: 4.60, fielderRole: FieldPosition.FirstBase);
-        var r1Probe = new Player { Speed = 50, Baserunning = 50 };
-        var pR1Safe2nd = PR1Safe(home, r1Probe);
-        var pR1SafeTagValue = PR1SafeTag(home, r1Probe);
-        Assert.True(pR1SafeTagValue > pR1Safe2nd,
-            $"最良条件でも代替は標準の二塁封殺に勝てないはず: tag={pR1SafeTagValue:F4} > second={pR1Safe2nd:F4}");
-
         var rng = new Xoshiro256Random(1060);
+        int tagged = 0, dp = 0;
+        for (var i = 0; i < 400; i++)
+        {
+            var r1 = new Player { Speed = 50, Baserunning = 50 };
+            var (_, extraOuts, batterSafeOnFc, moves) = RunOnce(home, r1, new Player(), rng, currentOuts: 0);
+            Assert.False(batterSafeOnFc, "3-6 では打者は一塁を踏まれてアウトのまま");
+            if (FirstBaseTagOutAt(moves)) tagged++;
+            if (extraOuts == 1) dp++;
+        }
+        Assert.Equal(400, tagged);
+        Assert.InRange(dp, 1, 399); // タッチは確率の勝負＝成功も失敗も出る
+    }
+
+    [Theory]
+    [InlineData(null, -5.0, 30.0)]                         // 標準の二塁封殺（6-4-3 型）
+    [InlineData(FieldPosition.Shortstop, -1.0, 37.0)]      // 二塁の自己フォース（6-6-3 型）
+    [InlineData(FieldPosition.FirstBase, 19.4, 19.4)]      // 3-6 のタッチ併殺
+    public void DoublePlay_RunnerLegArrival_MatchesVerdictClockWithStartDelay(FieldPosition? role, double x, double z)
+    {
+        // 併殺系の move は判定で使った出足の遅れ（DoublePlayR1StartDelaySeconds）を載せる（issue #2618）。
+        // 載せないと絵の一塁走者は判定の時計より早く二塁へ着く（封殺の勝負が絵と判定で別の秒になる）。
+        var home = Grounder(x, z, fieldedAt: 1.0, batterToFirst: 4.60, fielderRole: role);
+        var rng = new Xoshiro256Random(2618);
+        var r1 = new Player { Speed = 50, Baserunning = 50 };
+        var (_, _, _, moves) = RunOnce(home, r1, new Player(), rng, currentOuts: 0);
+        var m = Assert.Single(moves, mv => ReferenceEquals(mv.Runner, r1) && mv.FromBase == 1 && mv.ToBase == 2);
+        Assert.Equal(role == FieldPosition.FirstBase, m.FirstBaseSelfForceTag);
+        Assert.Equal(role == FieldPosition.Shortstop, m.SelfForceDoublePlayLead);
+        Assert.Equal(C.DoublePlayR1StartDelaySeconds, m.ExtraStartDelaySeconds, 12);
+
+        var play = new KokoSim.Engine.Match.Timeline.PlayTimeline { Duration = 10.0, Result = "G", ResolvedAt = 3.0 };
+        var tl = KokoSim.Engine.Match.Timeline.TimelineBuilder.AppendRunnerLegs(
+            play, new[] { m }, Field, C, new KokoSim.Engine.Match.Fielding.FieldingCoefficients());
+        var leg = tl.Runners.Last(l => l.Label != "打");
+        var verdictArrive = KokoSim.Engine.Match.Timeline.TimelineBuilder.ContactAt
+            + HomePlayResolver.RunnerTimeSeconds(r1, 1, 2, Field, C, C.DoublePlayR1StartDelaySeconds);
+        Assert.Equal(verdictArrive, leg.T1, 9);
+    }
+
+    [Fact]
+    public void FirstBaseTag_SlowBatter_PrefersSecondForceRelay()
+    {
+        // 同じ捕球点でも打者が遅ければ（5.70秒）、3-6-3 の転送で打者まで刺せる見込みが高い＝取れるアウトの見込みは
+        // 3-6-3 のほうが上（issue #2618。同点なら従来どおり 3-6-3）。
+        var home = Grounder(x: 19.4, z: 19.4, fieldedAt: 1.3, batterToFirst: 5.70, fielderRole: FieldPosition.FirstBase);
+        var rng = new Xoshiro256Random(1066);
         for (var i = 0; i < 200; i++)
         {
             var r1 = new Player { Speed = 50, Baserunning = 50 };
             var (_, _, _, moves) = RunOnce(home, r1, new Player(), rng, currentOuts: 0);
-            Assert.False(FirstBaseTagOutAt(moves), "最良条件でも代替は選ばれないはず");
+            Assert.False(FirstBaseTagOutAt(moves), "遅い打者なら 3-6-3 のはず");
         }
     }
 
@@ -965,11 +1001,11 @@ public sealed class DoublePlayRaceTests
     }
 
     [Fact]
-    public void FirstBaseTag_SelfForceNotViable_NoRngConsumed()
+    public void FirstBaseTag_SelfForceNotViable_ResolvesAsStandardSecondForce()
     {
-        // 打者が速く一塁の自己フォース自体が間に合わない（分岐A-1）＝この代替は選ばれない（既存の代替＝三塁/本塁の
-        // 自己フォースと同じ流儀）。RNG非消費。二塁のタッチ比較（ゲート）は通る場面で、A-1 だけが止める
-        // （対照: 同じ捕球点で打者が遅ければ代替が選ばれ、RNGを引く）。
+        // 打者が速く一塁の自己フォース自体が間に合わない（分岐A-1）＝この代替は候補から外れ、標準の二塁封殺で解く（issue #2618。
+        // 以前は二塁のタッチ比較だけで代替に決めてから A-1 で諦め、取れるはずの封殺も捨てて追加アウト0になっていた）。
+        // 二塁のタッチは封殺より見込みが高い場面で、A-1 だけが止める（対照: 同じ捕球点で打者が遅ければ代替が選ばれる）。
         var slowBatter = Grounder(x: 19.4, z: 19.4, fieldedAt: 1.3, batterToFirst: 4.60, fielderRole: FieldPosition.FirstBase);
         var home = Grounder(x: 19.4, z: 19.4, fieldedAt: 1.3, batterToFirst: 1.00, fielderRole: FieldPosition.FirstBase);
         var r1Probe = new Player { Speed = 50, Baserunning = 50 };
@@ -978,21 +1014,26 @@ public sealed class DoublePlayRaceTests
         Assert.True(PLeadSafeBatter(home, firstForce, AltFriendly) > AltFriendly.DoublePlayForceMaxRunnerSuccess, "この打者なら自己フォース自体が間に合わないはず");
         Assert.True(PLeadSafeBatter(slowBatter, firstForce, AltFriendly) <= AltFriendly.DoublePlayForceMaxRunnerSuccess, "対照: 遅い打者なら間に合う");
 
-        var ctrlRng = new Xoshiro256Random(1063);
-        RunOnce(slowBatter, new Player { Speed = 50, Baserunning = 50 }, new Player(), ctrlRng, coeff: AltFriendly);
-        Assert.NotEqual(new Xoshiro256Random(1063).NextDouble(), ctrlRng.NextDouble()); // 対照: 代替が選ばれるとRNGを引く
+        var (_, _, _, ctrlMoves) = RunOnce(
+            slowBatter, new Player { Speed = 50, Baserunning = 50 }, new Player(), new Xoshiro256Random(1063), coeff: AltFriendly);
+        Assert.Contains(ctrlMoves, m => m.FirstBaseSelfForceTag); // 対照: 遅い打者なら代替が選ばれる
 
+        // 一塁手の代替が候補に無い（処理野手を渡さない）同じ打球と、結果も乱数の消費も一致する。
+        var standard = Grounder(x: 19.4, z: 19.4, fieldedAt: 1.3, batterToFirst: 1.00, fielderRole: null);
         var rng = new Xoshiro256Random(1063);
+        var standardRng = new Xoshiro256Random(1063);
+        var forced = 0;
         for (var i = 0; i < 50; i++)
         {
-            var r1 = new Player { Speed = 50, Baserunning = 50 };
-            var (_, extraOuts, batterSafeOnFc, moves) = RunOnce(home, r1, new Player(), rng, coeff: AltFriendly);
-            Assert.Equal(0, extraOuts);
-            Assert.False(batterSafeOnFc);
-            Assert.False(FirstBaseTagOutAt(moves));
+            var (_, extraOuts, batterSafeOnFc, moves) = RunOnce(home, new Player { Speed = 50, Baserunning = 50 }, new Player(), rng, coeff: AltFriendly);
+            var (_, stdOuts, stdFc, _) = RunOnce(standard, new Player { Speed = 50, Baserunning = 50 }, new Player(), standardRng, coeff: AltFriendly);
+            Assert.DoesNotContain(moves, m => m.FirstBaseSelfForceTag);
+            Assert.Equal(stdOuts, extraOuts);
+            Assert.Equal(stdFc, batterSafeOnFc);
+            if (extraOuts > 0) forced++;
         }
-        var fresh = new Xoshiro256Random(1063);
-        Assert.Equal(fresh.NextDouble(), rng.NextDouble(), 15); // RNG非消費
+        Assert.True(forced > 0, "二塁の封殺が1度も取れていない＝検査が空振り");
+        Assert.Equal(standardRng.NextDouble(), rng.NextDouble(), 15);
     }
 
     [Fact]

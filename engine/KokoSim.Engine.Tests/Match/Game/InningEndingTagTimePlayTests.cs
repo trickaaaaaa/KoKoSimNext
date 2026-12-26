@@ -20,6 +20,10 @@ public sealed class InningEndingTagTimePlayTests
     private static readonly BaserunningCoefficients C = new();
     private static readonly FieldGeometry Field = new();
 
+    // 3-6 のタッチ併殺が選ばれる打者の脚（issue #2618: 選び方が取れるアウトの見込みを比べるようになり、
+    // 遅い打者では転送で打者まで刺せる 3-6-3 のほうが選ばれる）。
+    private const double BatterToFirstFor36 = 5.2;
+
     // 二段目の固定オーバーヘッドを埋めて一塁手の代替を選ばせる（DoublePlayRaceTests.AltFriendly と同じ作り）。
     private static readonly BaserunningCoefficients AltFriendly = C with
     {
@@ -55,7 +59,7 @@ public sealed class InningEndingTagTimePlayTests
         for (var i = 0; i < 400; i++)
         {
             var r3 = new Player { Speed = 99, Baserunning = 99 };
-            var (runs, extraOuts, tagOut, scored, bases) = Once(r3, rng, AltFriendly with { HomeGrounderStartDelaySeconds = 0.0 }, fieldedAt: 2.1, batterToFirst: 5.7);
+            var (runs, extraOuts, tagOut, scored, bases) = Once(r3, rng, AltFriendly with { HomeGrounderStartDelaySeconds = 0.0 }, fieldedAt: 2.1, batterToFirst: BatterToFirstFor36);
             if (!tagOut) continue;
             tagOuts++;
             Assert.Equal(1, extraOuts); // 1死から打者の一塁アウト＋二塁のタッチ＝3アウト目

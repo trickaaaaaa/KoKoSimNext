@@ -1356,7 +1356,82 @@ public sealed class TimelineTests
         var runnerLeg = tl.Runners.Last(r => r.Label != "打" && !r.OutAtEnd && Near(r.To, second));
         Assert.False(runnerLeg.OutAtEnd);
         var runnerSafeJudgement = tl.Judgements.Single(j => j.Label == runnerLeg.Label && j.Kind == JudgementKind.Safe);
-        Assert.Equal(throwArrive, runnerSafeJudgement.T, 9);
+        // セーフの判定は走者が二塁へ着いた瞬間（issue #2618。以前は球の到達へ書き換えていた）。球は走者より後に着く。
+        Assert.Equal(runnerLeg.T1, runnerSafeJudgement.T, 9);
+        Assert.True(throwArrive >= runnerLeg.T1, $"セーフなのに球が先に着いている: 球 {throwArrive:F3} < 走者 {runnerLeg.T1:F3}");
+    }
+
+    [Fact]
+    public void FirstBaseSelfForceTagThrows_RunnerSafe_BallThatWouldBeatRunner_IsDrawnAfterTheRunner()
+    {
+        // 判定はタッチ失敗（セーフ）なのに物理では球が先に着く場面（際どい勝負で運が動いた）。絵は球を走者の到着の
+        // 後ろへ回す＝「着いていてタッチも済んでいるのにセーフ」に見せない（issue #2618・GuardAgainstVerdict）。
+        var field = new FieldGeometry();
+        var play = FirstBaseSelfForceGrounder();
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        // 足の遅い走者に大きな出足の遅れ＝物理では球が先に着く。
+        var move = new RunnerMove(new Player { Speed = 1 }, 1, 2, Out: false)
+            { FirstBaseSelfForceTag = true, CloseCall = true, ExtraStartDelaySeconds = 4.0 };
+        var withRunner = TimelineBuilder.AppendRunnerLegs(
+            baseTl, new[] { move }, field, new BaserunningCoefficients(), new FieldingCoefficients());
+        var second = new TimelinePoint(field.SecondBase.X, field.SecondBase.Z);
+        var legBefore = withRunner.Runners.Last(r => r.Label != "打" && Near(r.To, second));
+
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(withRunner, play, field, runnerOut: false);
+
+        var throwSeg = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw);
+        var runnerLeg = tl.Runners.Last(r => r.Label != "打" && Near(r.To, second));
+        Assert.Equal(legBefore.T1, runnerLeg.T1, 9); // 走者の時計（判定の秒）は変えない
+        Assert.True(throwSeg.T1 > runnerLeg.T1, $"セーフなのに球が先に着いている: 球 {throwSeg.T1:F3} ≦ 走者 {runnerLeg.T1:F3}");
+        Assert.True(throwSeg.T0 >= tl.Ball.Single(b => b.Kind == BallSegmentKind.Carry).T1 - 1e-9, "一塁を踏む前に投げている");
+        var safe = tl.Judgements.Single(j => j.Label == runnerLeg.Label && j.Kind == JudgementKind.Safe);
+        Assert.Equal(runnerLeg.T1, safe.T, 9);
+    }
+
+    [Fact]
+    public void FirstBaseSelfForceTagThrows_RunnerOut_RunnerNeverArrivesBeforeTheTag()
+    {
+        // 判定はタッチアウトなのに物理では走者が先に着く場面。絵の走者は球（タッチ）より先に二塁へ着かない（issue #2618）。
+        var field = new FieldGeometry();
+        var play = FirstBaseSelfForceGrounder();
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        var move = new RunnerMove(new Player { Speed = 99 }, 1, 2, Out: true) { FirstBaseSelfForceTag = true, CloseCall = true };
+        var withRunner = TimelineBuilder.AppendRunnerLegs(
+            baseTl, new[] { move }, field, new BaserunningCoefficients(), new FieldingCoefficients());
+
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(withRunner, play, field, runnerOut: true);
+
+        var second = new TimelinePoint(field.SecondBase.X, field.SecondBase.Z);
+        var throwSeg = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw);
+        var runnerLeg = tl.Runners.Last(r => r.Label != "打" && r.OutAtEnd && Near(r.To, second));
+        Assert.True(throwSeg.T1 <= runnerLeg.T1 + 1e-9, $"アウトなのに走者が先に着いている: 球 {throwSeg.T1:F3} > 走者 {runnerLeg.T1:F3}");
+        var outCall = tl.Judgements.Single(j => j.Label == runnerLeg.Label && j.Kind == JudgementKind.Out);
+        Assert.Equal(throwSeg.T1, outCall.T, 9);
+    }
+
+    [Fact]
+    public void FirstBaseSelfForceTagThrows_LateFirstBaseman_BatterNeverArrivesBeforeTheForce()
+    {
+        // 一塁手の脚が遅く、物理では打者が先に着く場面でも、判定は打者アウト＝絵の打者は一塁を踏まれるより先に着かない（issue #2618）。
+        var field = new FieldGeometry();
+        var play = FirstBaseSelfForceGrounder();
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        var move = new RunnerMove(new Player(), 1, 2, Out: false) { FirstBaseSelfForceTag = true };
+        var withRunner = TimelineBuilder.AppendRunnerLegs(
+            baseTl, new[] { move }, field, new BaserunningCoefficients(), new FieldingCoefficients());
+        var batterBefore = withRunner.Runners.First(r => r.Label == "打");
+
+        var tl = TimelineBuilder.AppendFirstBaseSelfForceTagThrows(
+            withRunner, play, field, runnerOut: false, selfForceSprintSpeedMps: 0.5);
+
+        var stepped = tl.Ball.Single(b => b.Kind == BallSegmentKind.Carry).T1;
+        var batter = tl.Runners.First(r => r.Label == "打");
+        Assert.True(stepped > batterBefore.T1, "前提: 物理では打者が先に着く");
+        Assert.Equal(stepped, batter.T1, 9);
+        Assert.Equal(batterBefore.T1 - batterBefore.T0, batter.T1 - batter.T0, 9); // 脚は変えない
     }
 
     [Fact]

@@ -11,7 +11,7 @@ namespace KokoSim.Engine.Tests.Debugging;
 
 /// <summary>
 /// 一塁手の「止まって捕る・投げる」（issue #1853）の絵を撮るシナリオ（data/debug/scenarios.yaml の dp-363-lab /
-/// first-grounder-3u-lab）が、最初の打席で宣言どおりの場面になること。強制発動は使わず自然な解決をシードで固定している。
+/// dp-36-tag-lab / first-grounder-3u-lab）が、最初の打席で宣言どおりの場面になること。強制発動は使わず自然な解決をシードで固定している。
 /// 係数変更で結果が動いたら、このテストが赤くなる→シードを選び直す。
 /// </summary>
 public sealed class FirstBasemanScenarioTests
@@ -55,6 +55,24 @@ public sealed class FirstBasemanScenarioTests
         var dx = at.X - field.FirstBase.X;
         var dz = at.Y - field.FirstBase.Z;
         Assert.True(System.Math.Sqrt(dx * dx + dz * dz) < 4.5, $"転送の到達で受け手（{relay.ToRole}）が一塁に居ない");
+    }
+
+    [Fact]
+    public void Dp36Tag_StepsOnFirstThenTagsRunnerAtSecond()
+    {
+        // 3-6 のタッチ併殺（issue #2618）: 一塁手が自分で一塁を踏み、そのあと二塁へ1本だけ投げて一塁走者にタッチする。
+        var tl = FirstAtBat("dp-36-tag-lab");
+        var carry = Assert.Single(tl.Ball, b => b.Kind == BallSegmentKind.Carry && b.ToBase == "first");
+        Assert.Equal(FieldPosition.FirstBase, carry.FromRole);
+        var toSecond = Assert.Single(tl.Ball, b => b.Kind == BallSegmentKind.Throw);
+        Assert.Equal(("second", FieldPosition.FirstBase), (toSecond.ToBase, toSecond.FromRole!.Value));
+        Assert.True(toSecond.T0 >= carry.T1 - 1e-9, "一塁を踏む前に投げている");
+
+        var batter = tl.Runners.First(r => r.Label == "打");   // 次のレッグは一塁を駆け抜けたあとの動き
+        var runner = Assert.Single(tl.Runners, r => r.Label != "打" && r.OutAtEnd);
+        Assert.True(batter.OutAtEnd && batter.T1 >= carry.T1 - 1e-9, "打者が、一塁を踏まれるより先に着いている");
+        Assert.True(runner.T1 >= toSecond.T1 - 1e-9, "走者が、タッチより先に二塁へ着いている");
+        Assert.Equal(2, tl.Judgements.Count(j => j.Kind == JudgementKind.Out));
     }
 
     [Fact]

@@ -3192,14 +3192,42 @@ public static partial class TimelineBuilder
         var selfForceSituation = new HomePlaySituation(field.FirstBase, atFirstSeconds, arm, play.FielderFielding);
         var pathToSecond = HomePlayResolver.ResolveThrowPath(
             selfForceSituation, field.SecondBase, c, transferSecondsOverride: c.DoublePlaySelfForceRelayTransferSeconds);
-        // 下限 firstArrive は、一塁のタッチ秒（FirstForceTagSeconds）を含めた到達より前に投げ始めない表示専用のガード
-        // （AppendSelfForceDoublePlayThrows と同型。この関数は #2618 で消すか直すかが未決）。
-        var throwStart = Math.Max(ContactAt + pathToSecond.ReleaseAtSeconds, firstArrive);
-        var secondArrivePhysical = ContactAt + pathToSecond.ArriveAtSeconds + c.SecondTagSeconds;
+        // 判定モデルの握り替え起点は一段目と同じ捕球時刻（一塁到達＝firstArrive を待たない）なので、表示だけ
+        // 「一塁へ着くまでは投げ始めない」下限で詰める（AppendSelfForceDoublePlayThrows と同型のガード）。
+        var throwStartPhysical = Math.Max(ContactAt + pathToSecond.ReleaseAtSeconds, firstArrive);
+        var flightSeconds = pathToSecond.ArriveAtSeconds - pathToSecond.ReleaseAtSeconds;
+        // 物理の到達（タッチ込み）。投げ始めを一塁へ着くまで待たせたぶんは到達も後ろへずらす（飛ぶ時間は物理のまま）。
+        var secondArrivePhysical = Math.Max(ContactAt + pathToSecond.ArriveAtSeconds, throwStartPhysical + flightSeconds)
+            + c.SecondTagSeconds;
+
+        // 一塁走者の二塁へのレッグ（判定の結末と同じ向きのもの）。到達は判定の時計（出足の遅れ込み・issue #2618）。
+        var runners = timeline.Runners;
+        var r1LegIndex = -1;
+        for (var i = 0; i < runners.Count; i++)
+        {
+            var leg = runners[i];
+            if (leg.Label == "打" || Distance(leg.To, second) >= 0.5 || leg.OutAtEnd != runnerOut) continue;
+            r1LegIndex = i;
+            break;
+        }
+
+        // 送球の到達は判定と矛盾させない（issue #2618）: セーフなら走者の到着より後、アウトなら走者の到着までに
+        // タッチを済ませる（投げ始めより前へは詰めない）。それでも間に合わないアウトは走者の出足を遅らせて揃える。
+        var secondArrive = secondArrivePhysical;
+        double? runnerDelay = null;
+        if (r1LegIndex >= 0)
+        {
+            // 投げ始めは一塁を踏んでから＝物理の到達より前へは詰められない（earliest＝物理）。
+            var runnerArrive = runners[r1LegIndex].T1;
+            secondArrive = GuardAgainstVerdict(secondArrivePhysical, secondArrivePhysical, runnerArrive, runnerOut);
+            if (runnerOut && secondArrive > runnerArrive + 1e-9) runnerDelay = secondArrive - runnerArrive;
+        }
+        // セーフで後ろへ回したぶんは投げ始めへ回す（飛ぶ時間は物理のまま・issue #1748 と同じ）。
+        var throwStart = ThrowStartForArrive(throwStartPhysical, secondArrivePhysical, secondArrive);
 
         ball.Add(new BallSegment
         {
-            Kind = BallSegmentKind.Throw, T0 = throwStart, T1 = secondArrivePhysical,
+            Kind = BallSegmentKind.Throw, T0 = throwStart, T1 = secondArrive,
             From = first, To = second,
             FromRole = play.FielderRole, ToRole = secondRole, ToBase = "second",
         });
@@ -3208,22 +3236,32 @@ public static partial class TimelineBuilder
         var judgements = timeline.Judgements;
         judgements = RetimeBatterOut(judgements, firstArrive);
 
-        // 一塁走者の判定時刻・レッグを、実際に描いた二塁への到達へ差し替える（AppendDoublePlayThrows の
-        // 二塁封殺パッチと同型）。アウトならタッチ、セーフならそのまま到達（いずれも乱数不使用・絵のみ）。
-        var runners = timeline.Runners;
-        judgements = RetimeRunnerJudgement(timeline.Runners, judgements, second, secondArrivePhysical, outAtEnd: runnerOut, outJudgementOnly: false);
-
+        // 一塁走者の判定時刻: アウトはタッチの瞬間（描いた送球の到達）、セーフは走者が二塁へ着いた瞬間（issue #2618。
+        // 以前はセーフも球の到達へ書き換えていた＝走者が着いてからしばらく後に「セーフ」が出ていた）。乱数不使用・絵のみ。
+        if (r1LegIndex >= 0)
+        {
+            var leg = runners[r1LegIndex];
+            if (runnerDelay is { } d)
+            {
+                var updatedRunners = new List<RunnerLeg>(runners);
+                updatedRunners[r1LegIndex] = leg with { T0 = leg.T0 + d, T1 = leg.T1 + d };
+                runners = updatedRunners;
+            }
+            var judgedAt = runnerOut ? secondArrive : runners[r1LegIndex].T1;
+            judgements = RetimeRunnerJudgement(timeline.Runners, judgements, second, judgedAt, outAtEnd: runnerOut, outJudgementOnly: false);
+        }
         // 受け手の二塁カバーは、除いた直接送球（もっと遅く着く）を期限に歩いている＝二段目の到達へ急ぎ度を引き直す。
         var moves = secondRole is { } sr
-            ? RepaceCoverLeg(timeline, timeline.Moves, sr, second, secondArrivePhysical, new FielderAttributes().SprintSpeedMps)
+            ? RepaceCoverLeg(timeline, timeline.Moves, sr, second, secondArrive, new FielderAttributes().SprintSpeedMps)
             : timeline.Moves;
         moves = WithCarryLeg(timeline, moves, play.FielderRole, first, carryStart, firstArrive, ball, sprint);
-        var duration = Math.Max(timeline.Duration, secondArrivePhysical + 1.0);
-        return timeline with
+        var duration = Math.Max(timeline.Duration, Math.Max(secondArrive, runners.Max(r => r.T1)) + 1.0);
+        // 一塁を踏むのが打者の到達より遅い際どいアウトは、打者の出足を遅らせて揃える（ほかの併殺の形と同じ・issue #2574）。
+        return DelayBatterArrival(timeline with
         {
             Ball = ball, Moves = moves, Duration = duration, Runners = runners, Judgements = judgements,
             ResolvedAt = firstArrive,
-        };
+        }, firstArrive);
     }
 
     /// <summary>
