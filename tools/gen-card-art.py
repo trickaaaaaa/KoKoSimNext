@@ -22,7 +22,6 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "tools" / "sign-icons" / "src"
 OUT = ROOT / "tools" / "sign-icons" / "out-trial"   # 確認シート（Git 管理外）
 CARDS = ROOT / "Assets" / "UI" / "Images" / "cards"   # ゲームが読む絵
-SIGNS = ROOT / "Assets" / "UI" / "Images" / "signs"
 FONT = ROOT / "Assets" / "UI" / "Fonts" / "NotoSansJP-Bold.ttf"
 
 # カードの寸法（TacticsCardDeck.cs・components.uss の .tcard）。帯＝攻撃80・守備94、左枠7・右下枠3・上枠2
@@ -201,7 +200,7 @@ def zone(d, x0, y0, x1, y1):
 
 
 def palm(img, right, top, height):
-    m = Image.open(SIGNS / "sign-take.png").convert("RGBA").split()[3]
+    m = Image.open(SRC / "sign-take.png").convert("RGBA").split()[3]
     m = m.crop(m.getbbox())
     m = m.resize((int(m.width * height / m.height), int(height)), Image.LANCZOS)
     big = Image.new("L", (m.width + 24, m.height + 24), 0)
@@ -355,12 +354,12 @@ def row(cards, side):
 
 
 def save_card(art, key):
-    """絵と .meta を書く。取り込み設定は sign-take.png と同じ、GUID は名前から決める（作り直しても変わらない）。"""
+    """絵と .meta を書く。取り込み設定は cards/ の既存の .meta と同じ、GUID は名前から決める（作り直しても変わらない）。"""
     path = CARDS / f"card-{key}.png"
     art.save(path, optimize=True)
     meta = path.with_name(path.name + ".meta")
     if not meta.exists():
-        text = (SIGNS / "sign-take.png.meta").read_text()
+        text = next(CARDS.glob("card-*.png.meta")).read_text()   # 既存の .meta を手本にする
         guid = hashlib.md5(f"kokosim-card-{key}".encode()).hexdigest()
         meta.write_text(re.sub(r"^guid: .*$", f"guid: {guid}", text, count=1, flags=re.M))
 

@@ -50,7 +50,9 @@ reap_dead_lock() {
 }
 
 # 順番が来たら $1 の絞り込みでテストを回し、その終了コードで終わる
-run_tests_alone() { # $1=絞り込み
+run_tests_alone() { # $1=絞り込み  $2以降=dotnet test へそのまま渡す追加の引数（--logger など）
+  local filter="$1"
+  shift
   waited=0
   held=0
   pid=""
@@ -78,7 +80,7 @@ run_tests_alone() { # $1=絞り込み
   ps -o lstart= -p $$ > "$TEST_LOCK/started" 2>/dev/null || true
 
   cd "$ROOT" || exit 1
-  "$DOTNET" test engine/ -c Release --filter "$1" &
+  "$DOTNET" test engine/ -c Release --filter "$filter" ${1+"$@"} &
   pid=$!
   wait "$pid"
 }
