@@ -90,9 +90,17 @@ namespace KokoSim.EditorTests
         public void ScopeForTournament_ResetsOnlyWhenTournamentChanges()
         {
             var chosen = TournamentPreviewState.StatScope.CurrentTournament;
-            Assert.AreEqual(chosen, TournamentPreviewState.ScopeForTournament(chosen, false, TournamentKind.SummerKoshien));
+            var summer = (TournamentKind.SummerKoshien, 1);
+            // 同じ大会（種類も年も同じ）の間は選んだ切替を保つ。
+            Assert.AreEqual(chosen, TournamentPreviewState.ScopeForTournament(chosen, summer, summer));
+            // 種類が替われば既定へ。年だけ替わっても（センバツ→次の年のセンバツ）既定へ。
             Assert.AreEqual(TournamentPreviewState.StatScope.RegionalQualifier,
-                TournamentPreviewState.ScopeForTournament(chosen, true, TournamentKind.SenbatsuKoshien));
+                TournamentPreviewState.ScopeForTournament(chosen, summer, (TournamentKind.SenbatsuKoshien, 1)));
+            Assert.AreEqual(TournamentPreviewState.StatScope.PrefQualifier,
+                TournamentPreviewState.ScopeForTournament(chosen, summer, (TournamentKind.SummerKoshien, 2)));
+            // 最初の描画（まだ何も覚えていない）も既定から。
+            Assert.AreEqual(TournamentPreviewState.StatScope.PrefQualifier,
+                TournamentPreviewState.ScopeForTournament(chosen, null, summer));
         }
 
         [Test]

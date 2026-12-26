@@ -136,8 +136,8 @@ namespace KokoSim.Unity.Tournament
         /// <summary>
         /// 描画時の成績スコープ。大会が替わった（種類か年が違う）ら既定へ戻し、同じ大会の間は選んだ切替を保つ（issue #3013）。
         /// </summary>
-        public static StatScope ScopeForTournament(StatScope current, bool tournamentChanged, TK kind)
-            => tournamentChanged ? DefaultScopeOf(kind) : current;
+        public static StatScope ScopeForTournament(StatScope current, (TK Kind, int Year)? last, (TK Kind, int Year) now)
+            => last != now ? DefaultScopeOf(now.Kind) : current;
 
         /// <summary>大会が開催中でなければ null（呼び出し側は空状態を出す）。</summary>
         public View Build()

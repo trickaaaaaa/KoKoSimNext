@@ -1,5 +1,6 @@
 using System.Linq;
 using KokoSim.Engine.Nation;
+using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Engine.Saves;
 using KokoSim.Unity.Shell;
 using KokoSim.Unity.Tournament;
@@ -32,6 +33,13 @@ namespace KokoSim.EditorTests
             var expected = "秋季" + RegionalEntry.RegionDisplayName(region) + "大会";
             StringAssert.Contains(expected, v.Meta);
             StringAssert.Contains(expected, v.Lead);
+            // 書き出すパンフレットも同じ文（リードは view.Lead をそのまま載せる）。
+            var bracket = NewspaperBracketLayout.Build(
+                NationService.DisplayBracket(GameSession.Current.Display.Runner.BuildBracketView()), TournamentPamphletHtml.Metrics);
+            var html = TournamentPamphletHtml.Render(v, bracket, TournamentPreviewState.BuildPamphletSchools(v, bracket));
+            StringAssert.Contains(expected, html);
+            StringAssert.DoesNotContain("明治神宮", html);
+            StringAssert.DoesNotContain("地区の頂点", html);
             foreach (var text in new[] { v.Meta, v.Lead })
             {
                 StringAssert.DoesNotContain("明治神宮", text);

@@ -667,8 +667,7 @@ namespace KokoSim.Unity.Tournament
             var hasQualifierTab = senbatsu || koshien;
             var display = KokoSim.Unity.Shell.GameSession.Current.Display;
             var tournament = (display.Kind, KokoSim.Unity.Shell.GameSession.Current.Year);
-            _entrantScope = TournamentPreviewState.ScopeForTournament(
-                _entrantScope, _entrantScopeTournament != tournament, display.Kind);
+            _entrantScope = TournamentPreviewState.ScopeForTournament(_entrantScope, _entrantScopeTournament, tournament);
             _entrantScopeTournament = tournament;
             if (!hasQualifierTab)
                 _entrantScope = TournamentPreviewState.DefaultScopeOf(KokoSim.Unity.Shell.GameSession.Current.Display.Kind);

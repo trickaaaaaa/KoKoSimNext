@@ -373,6 +373,14 @@ namespace KokoSim.Unity.Shell
             return winners;
         }
 
+        /// <summary>撮影・画面テスト用：自県の地区で、自校と別の1校の出場校決定戦を開く（順位の抽選を待たずに場面へ入る）。</summary>
+        internal static bool StartPlayoffForCapture()
+        {
+            var region = PrefectureNames.RegionOf(NationService.PrefectureId);
+            var opponent = NationService.Nation.Schools.First(s => s.Id != NationService.ManagerSchoolId);
+            return StartPlayoff(region, 1, opponent);
+        }
+
         /// <summary>自校が出場校決定戦（自校と相手の2校の一発勝負）へ対話で入る。</summary>
         internal static bool StartPlayoff(string region, int yearIndex, School opponent)
         {
