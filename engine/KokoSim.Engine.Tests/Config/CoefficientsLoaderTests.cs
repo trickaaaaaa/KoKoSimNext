@@ -1,7 +1,6 @@
 using System.Linq;
 using KokoSim.Config;
 using KokoSim.Engine.Match.Pitching;
-using KokoSim.Engine.Players;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Config;
