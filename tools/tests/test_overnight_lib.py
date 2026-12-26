@@ -21,6 +21,38 @@ def write(path, text="x\n"):
         f.write(text)
 
 
+class KeepShotsTests(unittest.TestCase):
+    def keep(self, repo, wt):
+        subprocess.run(["bash", "-c", '. "$1"; keep_shots "$2" "$3"', "_", LIB, repo, wt], check=True)
+
+    def test_shots_survive_the_cleanup_and_other_issues_are_kept(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        repo, wt = os.path.join(tmp, "repo"), os.path.join(tmp, "wt")
+        write(os.path.join(repo, "out/overnight/shots/issue-1/a.png"), "前の夜")
+        write(os.path.join(wt, "out/overnight/shots/issue-7/video/f0.png"), "動画")
+        self.keep(repo, wt)
+        with open(os.path.join(repo, "out/overnight/shots/issue-7/video/f0.png")) as f:
+            self.assertEqual(f.read(), "動画")
+        self.assertTrue(os.path.exists(os.path.join(repo, "out/overnight/shots/issue-1/a.png")))
+
+    def test_nothing_to_keep_is_not_an_error(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        self.keep(tmp, os.path.join(tmp, "wt"))
+        self.assertEqual(os.listdir(tmp), [])
+
+    def test_both_cleanups_keep_the_shots_first(self):
+        """worktree を消す所（着手前の掃除・1件の後片付け）は、どちらも消す直前に写す。"""
+        for name in ("overnight-lib.sh", "overnight-agent.sh"):
+            with open(os.path.join(ROOT, "tools", name)) as f:
+                lines = f.read().splitlines()
+            removes = [i for i, line in enumerate(lines) if 'worktree remove --force "$wt"' in line]
+            self.assertTrue(removes, name)
+            for i in removes:
+                self.assertIn("keep_shots", lines[i - 1], f"{name}:{i + 1}")
+
+
 class LockTests(unittest.TestCase):
     def test_two_workers_never_hold_the_lock_together(self):
         """mkdir が排他にならない環境でも、同時に足した数を取りこぼさない（issue #3085）。

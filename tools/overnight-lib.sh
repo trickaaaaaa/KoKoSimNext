@@ -185,6 +185,13 @@ worktree_locked() { # $1=リポジトリ $2=worktree
     | awk -v w="worktree $2" '$0==w {on=1; next} /^worktree /{on=0} on && /^locked/ {found=1} END {exit !found}'
 }
 
+# 作業フォルダに撮った絵・動画（out/overnight/shots。Git 管理外）を、消す前に手元のリポジトリの同じ場所へ写す。
+# PR に保存先として書いてあるのに、片付けで一緒に消えて朝に見られなかった（#2657・#2659）。写せなくても片付けは続ける。
+keep_shots() { # $1=リポジトリ $2=worktree
+  [ -d "$2/out/overnight/shots" ] || return 0
+  mkdir -p "$1/out/overnight/shots" && cp -R "$2/out/overnight/shots/." "$1/out/overnight/shots/" || true
+}
+
 # 着手の前に、前回の中断で手元に残った worktree とブランチを片付ける。作業が残っていれば退避してから消す。
 # 出力と返り値:
 #   0  片付いた。退避したときだけ「退避ブランチ名」を出す
@@ -216,6 +223,7 @@ clear_local_leftovers() { # $1=リポジトリ $2=worktree $3=ブランチ $4=�
   if [ -e "$wt" ]; then
     # 消す直前にもう一度見る（コミットに失敗して、変更が退避に入っていないことがある）
     if has_uncommitted "$wt"; then echo "未コミットの変更を退避できない: ${wt}"; return 1; fi
+    keep_shots "$repo" "$wt" >>"$log" 2>&1
     git -C "$repo" worktree remove --force "$wt" >>"$log" 2>&1 || { echo "worktree を消せない: ${wt}"; return 1; }
   fi
   git -C "$repo" worktree prune >>"$log" 2>&1 || true
