@@ -51,7 +51,17 @@ namespace KokoSim.Unity.Match
 
         private MatchLiveController _ctrl;
 
+        private KokoSim.Unity.Match.CaptureHarnessGuard _guard;
+
+        private void OnDestroy() => _guard?.Restore();
+
         private IEnumerator Start()
+        {
+            _guard = new KokoSim.Unity.Match.CaptureHarnessGuard();
+            return _guard.Wrap(Body());
+        }
+
+        private IEnumerator Body()
         {
             Application.runInBackground = true;
             Time.captureDeltaTime = 1f / 30f;
@@ -260,7 +270,6 @@ namespace KokoSim.Unity.Match
             Debug.Log("[F9] DONE 打球=" + playNo + "本 判定の取りこぼし=" + missing
                 + "件 戻し漏れ=" + restoreBad + "件 gameOver=" + _ctrl.IsGameOver
                 + "\n" + plays + "\n" + restoreLog);
-            Time.captureDeltaTime = 0f;
         }
 
         /// <summary>俯瞰トグルを叩いた絵（＝従来の2Dへ戻るか）。撮り終えたら必ず3Dへ戻す。</summary>

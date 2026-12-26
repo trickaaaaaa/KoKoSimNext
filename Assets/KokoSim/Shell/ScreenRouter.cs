@@ -14,10 +14,6 @@ namespace KokoSim.Unity.Shell
     public sealed class ScreenRouter : MonoBehaviour
     {
         // ナビ項目 name → 画面 GameObject 名。未マップの項目（キャリア・記録…）はクリックしても無反応。
-        // MatchScreen: 試合はカレンダー進行（週送り）から遷移する設計のため、ナビの「試合」タブは撤去済み
-        // （設計書06 §3.4: ハブ＆スポークのスポーク＝遷移先画面）。ここに残すのは休眠画面として
-        // 起動時に確実に SetActive(false) にするためだけ（外すと描画競合でパネルが消える）。nav-match の
-        // UI要素はどの画面にも無いので、配線ループでは no-op になりクリック導線は生じない。
         private static readonly (string Nav, string Go)[] Map =
         {
             ("nav-home", "HomeDashboard"),
@@ -26,7 +22,6 @@ namespace KokoSim.Unity.Shell
             ("nav-team", "TeamSetting"),
             ("nav-training", "TrainingPlan"),
             ("nav-practice", "PracticeMatch"),
-            ("nav-match", "MatchScreen"),
             ("nav-tournament", "TournamentPreview"),
             ("nav-scout", "ScoutScreen"),
             ("nav-management", "ManagementScreen"),
