@@ -167,11 +167,20 @@ def parse_mtl(path):
             if t[0] == "newmtl":
                 cur = t[1]
                 out[cur] = {"Kd": (1.0, 0.0, 1.0), "d": 1.0}
+                has_d = False
             elif t[0] == "Kd" and cur:
                 out[cur]["Kd"] = tuple(float(x) for x in t[1:4])
             elif t[0] == "d" and cur:
                 out[cur]["d"] = float(t[1])
+                has_d = True
+            elif t[0] == "Tr" and cur and not has_d:
+                out[cur]["d"] = 1.0 - float(t[1])   # Tr は透明度（＝1−d）。d があれば d を優先（行の順は問わない）
     return out
+
+
+def faces_without_material(groups):
+    """材質（usemtl）より前に書かれた面を、部位ごとに数える（部位名 -> 枚数）。書き出しで型のエラーになる前に理由を出すため。"""
+    return {g: n for g, n in ((g, sum(1 for m, _ in faces if m is None)) for g, faces in groups.items()) if n}
 
 
 def centroid(pts):
@@ -320,6 +329,11 @@ def main():
 
     V, groups, mtllib = parse_obj(a.src)
     mtl = parse_mtl(os.path.join(os.path.dirname(a.src), mtllib) if mtllib else os.path.splitext(a.src)[0] + ".mtl")
+
+    nomat = {g: n for g, n in faces_without_material(groups).items() if g not in REPLACE_DROP}
+    if nomat:
+        sys.exit("材質（usemtl）の無い面がある。OBJ の面の前に usemtl を書いてください: "
+                 + "、".join(f"{g} {n}枚" for g, n in nomat.items()))
 
     # 1. 本塁を原点へ
     hp = {i for _, f in groups.get("home_plate", []) for i in f}

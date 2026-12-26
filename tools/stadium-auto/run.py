@@ -64,9 +64,16 @@ def build_prompt(pref, v, fence):
     return out
 
 
+STATE = None   # main が決める。chat.js が失敗しても、チャットの URL が分かっていれば残す
+
+
 def chat(*args):
     p = subprocess.run(["node", os.path.join(HERE, "chat.js"), *args], stdout=subprocess.PIPE, text=True)
     if p.returncode:
+        urls = [l for l in p.stdout.splitlines() if re.match(r"https://claude\.ai/chat/", l)]
+        if STATE and urls and args[0] == "new":
+            write(STATE, json.dumps(dict(chat=urls[0])))
+            print("チャット（失敗したが送信済み）:", urls[0], flush=True)
         sys.exit(p.returncode)
     return p.stdout.strip().splitlines()[-1]
 
@@ -102,6 +109,7 @@ def main():
     ap.add_argument("--retries", type=int, default=2, help="検査で落ちたときに手直しを頼む回数")
     ap.add_argument("--minutes", type=int, default=40, help="1回の応答を待つ上限")
     ap.add_argument("--fence-h", type=float, help="モデルのフェンス高（省略時は yaml の値、無ければ 3.0）")
+    ap.add_argument("--sheet-only", action="store_true", help="取り込み済みの球場の確認用の絵（sheet.png）だけを描き直す")
     ap.add_argument("--prompt-only", action="store_true", help="依頼文を書き出すだけ")
     a = ap.parse_args()
     v = venue(a.pref)
@@ -109,6 +117,13 @@ def main():
     out = os.path.join(ROOT, "out", "stadium", "auto", a.pref)
     os.makedirs(out, exist_ok=True)
     state = os.path.join(out, "state.json")
+    global STATE
+    STATE = state
+
+    if a.sheet_only:
+        base = os.path.join(ROOT, "data", "stadiums", a.pref)
+        print("絵:", sheet(base + ".obj", out))
+        return
 
     url = a.chat
     if a.note and not url:

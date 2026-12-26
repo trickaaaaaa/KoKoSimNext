@@ -79,6 +79,7 @@ const cmds = {
     try { await tile.click({ timeout: 60000 }); }
     catch { await p.reload({ waitUntil: 'domcontentloaded' }); await tile.click({ timeout: 90000 }); }   // 開いた直後は重い
     await p.waitForURL(/\/chat\//, { timeout: 60000 });
+    console.log(p.url().split(/[?#]/)[0]);   // 送信の前に出す。応答が始まらず失敗しても、呼び出し側が URL を残せる（最後の行にも出す）
     await sleep(4000);
     await send(p, file);
     console.log(p.url().split(/[?#]/)[0]);

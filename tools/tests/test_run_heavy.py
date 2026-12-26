@@ -55,6 +55,42 @@ class RunHeavyTests(unittest.TestCase):
         self.assertEqual(self.run_heavy(), (75, None))
         self.assertEqual(self.run_tool("run-fast-tests.sh", "1"), (75, None), "日常のテストも同じ順番を待つ")
 
+    def held_lock(self, owner=None, started=None, age=0):
+        os.makedirs(self.lock)
+        for name, body in (("owner", owner), ("started", started)):
+            if body is not None:
+                with open(os.path.join(self.lock, name), "w") as f:
+                    f.write(body)
+        if age:
+            t = os.path.getmtime(self.lock) - age
+            os.utime(self.lock, (t, t))
+
+    def test_a_lock_without_an_owner_is_released_after_the_grace_period(self):
+        self.held_lock(age=60)
+        self.assertEqual(self.run_heavy()[0], 0)
+        self.assertFalse(os.path.exists(self.lock))
+
+    def test_a_fresh_lock_without_an_owner_is_waited_for(self):
+        self.held_lock()   # 作った直後＝番号を書く前かもしれない
+        self.assertEqual(self.run_heavy(), (75, None))
+        self.assertTrue(os.path.exists(self.lock))
+
+    def test_a_reused_pid_with_another_start_time_is_released(self):
+        self.held_lock(owner=str(os.getpid()), started="Thu Jan  1 00:00:00 1970")
+        self.assertEqual(self.run_heavy()[0], 0)
+
+    def test_a_live_owner_with_the_same_start_time_keeps_the_lock(self):
+        started = subprocess.run(["ps", "-o", "lstart=", "-p", str(os.getpid())], capture_output=True, text=True).stdout.rstrip("\n")
+        self.held_lock(owner=str(os.getpid()), started=started)
+        self.assertEqual(self.run_heavy(), (75, None))
+
+    def test_a_dead_owner_is_released(self):
+        p = subprocess.Popen(["true"])
+        p.wait()
+        self.held_lock(owner=str(p.pid))
+        self.assertEqual(self.run_heavy()[0], 0)
+        self.assertFalse(os.path.exists(self.lock))
+
     def test_the_two_halves_make_the_whole_daily_loop(self):
         daily = "Category!=Heavy&Category!=Perf"
         self.assertEqual(self.run_tool("run-fast-tests.sh"), (0, daily))
