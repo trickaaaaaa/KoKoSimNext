@@ -544,10 +544,10 @@ public sealed class AtBatSession
         // 方針より常に優先し、RNGを追加消費しない（単純上書き）。
         var forcedTake = battingOverride == Tactics.PitchBattingOverride.ForceTake
             || (battingOverride is null && ctx.TakeFirstPitch && pitchIndex == 0);
-        // 初球を指定のファウルにする強制（issue #1074 の撮影用）は初球を必ず振る。
+        // 初球の強制発動（issue #1074 の撮影用）は初球を必ず振る。
         // 特殊能力「初球から振る」は外した（issue #2046・隠し能力の積極性が初球の様子見を連続した値で担う）。
-        var forcedFoulNow = pitchIndex == 0 && ctx.ForcedFirstPitch != Debugging.ForcedOutcome.None;
-        var forcedSwing = forcedFoulNow
+        var forcedFirstPitchNow = pitchIndex == 0 && ctx.ForcedFirstPitch != Debugging.ForcedOutcome.None;
+        var forcedSwing = forcedFirstPitchNow
             || battingOverride == Tactics.PitchBattingOverride.ForceSwing;
         // 積極性（隠し能力・issue #2046）: 平均からの実効Lvのずれ。平均の打者は0＝スイング判断は今と同じ。
         var aggressivenessLv = Aggressiveness.EffectLv(batter, batting.AbilityEffect);
@@ -593,8 +593,8 @@ public sealed class AtBatSession
             return Continue();
         }
 
-        // 初球を指定のファウルにする強制（issue #1074 の撮影用）: 接触判定の代わりに、条件に合う打球を当てる
-        if (forcedFoulNow && Debugging.ForcedFoulBall.For(ctx.ForcedFirstPitch, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding) is { } forcedFoul)
+        // 初球の強制発動（issue #1074 の撮影用）: 接触判定の代わりに、条件に合う打球を当てる
+        if (forcedFirstPitchNow && Debugging.ForcedFoulBall.For(ctx.ForcedFirstPitch, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding) is { } forcedFoul)
         {
             if (_strikes < 2) _strikes++;
             RecordPitch(PitchKind.Foul, plan, loc, inZone, swingProb, swung: true, ball: forcedFoul,
@@ -603,7 +603,7 @@ public sealed class AtBatSession
         }
 
         // 初球を「内野を抜けるゴロの安打」／「二塁手のもたつくゴロ」にする強制（issue #1591・送球へのステップの撮影用）: 条件に合う打球をそのまま守備解決へ回す
-        if (forcedFoulNow && (Debugging.ForcedThroughInfieldBall.For(ctx.ForcedFirstPitch, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding)
+        if (forcedFirstPitchNow && (Debugging.ForcedThroughInfieldBall.For(ctx.ForcedFirstPitch, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding)
                 ?? Debugging.ForcedSlowHandleGrounder.For(ctx.ForcedFirstPitch, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding)
                 ?? Debugging.ForcedInfieldLineOutBall.For(ctx.ForcedFirstPitch, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding)) is { } forcedThrough)
         {
