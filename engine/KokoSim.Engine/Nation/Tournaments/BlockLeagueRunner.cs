@@ -401,7 +401,8 @@ public sealed class BlockLeagueRunner : ITournamentRunner
         var managerWon = managerIsAway ? awayWon : !awayWon;
         var mgrRuns = managerIsAway ? r.AwayRuns : r.HomeRuns;
         var oppRuns = managerIsAway ? r.HomeRuns : r.AwayRuns;
-        // 同点のまま規定で決着した試合も勝者に1点上乗せせず記録する（勝敗は awayWon が正）
+        // 順位表は得点の大小で勝敗を決める（:200）ので、同点のまま規定で決着した試合は勝者に1点足して記録する
+        // （勝敗は managerWon が正）。返す PlayerMatchOutcome の得点は足す前の mgrRuns/oppRuns。
         var aIsMgr = c.A.Id == mgr.Id;
         var aScore = aIsMgr ? mgrRuns : oppRuns;
         var bScore = aIsMgr ? oppRuns : mgrRuns;
@@ -430,6 +431,7 @@ public sealed class BlockLeagueRunner : ITournamentRunner
             });
             aScore = g.AwayRuns;
             bScore = g.HomeRuns;
+            // 同点のまま規定で決着した試合は、順位表が得点の大小で勝敗を決めるので勝者に1点足して記録する
             if (aScore == bScore) { if (awayWon) aScore++; else bScore++; }
             mercy = g.MercyEnded;
         }

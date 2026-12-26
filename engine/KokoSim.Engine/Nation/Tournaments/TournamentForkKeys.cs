@@ -57,7 +57,7 @@ public static class TournamentForkKeys
     public const ulong LeagueBackground = 0xB7B7_0000UL;
     public const ulong LeaguePlayer = 0xA7A7_0000UL;
 
-    /// <summary>地区大会の優勝決定戦（プレーオフ）の試合。組ごとに <c>MatchPlayoffMatch + 組の添字</c>（足し算）で分岐する。</summary>
+    /// <summary>地区大会の出場校決定戦（近畿・県大会3位どうし）の試合。組ごとに <c>RegionalPlayoffMatch + 組の添字</c>（足し算）で分岐する。</summary>
     public const ulong RegionalPlayoffMatch = 0x50_4C_59_4DUL; // 'PLYM'
     /// <summary>球場の抽選（設計書13）。裏試合の球場の抽選（BackgroundMatchResolver）が1試合の乱数から分岐する。
     /// 他のキーは大きな値＝13 と重ならない。</summary>
