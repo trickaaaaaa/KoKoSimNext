@@ -74,7 +74,8 @@ public sealed record MonkeyFailure(string Signature, string Detail, FailureSever
 
 /// <summary>1ケースの結果。<see cref="Repro"/> は試合ケースだけが持つ設計書17の再現トークン（k1・試合開始時点）。</summary>
 public sealed record CaseOutcome(
-    MonkeyCase Case, IReadOnlyList<MonkeyFailure> Failures, string Description, string? Repro, TimeSpan Elapsed)
+    MonkeyCase Case, IReadOnlyList<MonkeyFailure> Failures, string Description, string? Repro, TimeSpan Elapsed,
+    int IllegalMoves = 0)
 {
     public bool HasBug => Failures.Any(f => f.Severity == FailureSeverity.Bug);
 }

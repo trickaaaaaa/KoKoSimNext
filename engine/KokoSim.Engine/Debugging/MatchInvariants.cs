@@ -258,7 +258,11 @@ public static class MatchInvariants
 
     /// <summary>
     /// 結果の正規化文字列。同じ試合を別経路（1球ずつ／一括）や別回で解いて「一致するか」を比べるのに使う。
-    /// スコア・全打席・全球・ボックススコアを含む（観測専用のタイムラインは含めない）。
+    /// スコア・全打席（打点・失策の種類つき）・全球・ボックススコア（打者の二塁打〜犠打・投手の自責点〜被本塁打・個人の失策）・
+    /// 継投ログ・盗塁の企図を含む（issue #3068）。
+    /// 含めない: 観測専用のタイムライン、観測の設定（CapturePitches 等）で中身が変わる項目（1球ずつと一括で設定が違う）。
+    /// 交代ログ（<see cref="GameResult.SubstitutionLog"/>）は CapturePitches が真の経路でしか積まれない（GameEngine の ObserveSubstitutions）ので入れない
+    /// （交代の件数 sub は先頭の行に入っている）。
     /// </summary>
     public static string Canonical(GameResult r)
     {
@@ -269,15 +273,21 @@ public static class MatchInvariants
         sb.Append(FormattableString.Invariant($"tac {r.AwayTactics} {r.HomeTactics}\n"));
         foreach (var e in r.Log)
         {
-            sb.Append(FormattableString.Invariant($"L {e.Inning}{(e.IsTop ? 'T' : 'B')} {e.BatterName} {e.Result} r{e.RunsScored} o{e.OutsBefore}+{e.OutsThisPa}\n"));
+            sb.Append(FormattableString.Invariant($"L {e.Inning}{(e.IsTop ? 'T' : 'B')} {e.BatterName} {e.Result} r{e.RunsScored} o{e.OutsBefore}+{e.OutsThisPa} rbi{e.Rbi} e{(e.ErrorKind is { } ek ? ek.ToString() : "-")}\n"));
             if (e.PitchLog is { } pl)
                 foreach (var p in pl)
                     sb.Append(FormattableString.Invariant($"P {p.Kind}{p.BallsAfter}-{p.StrikesAfter} {p.PitchType} v{p.VelocityKmh:F2} x{p.LocationX:F3} y{p.LocationY:F3}\n"));
         }
         foreach (var b in r.AwayBatting.Concat(r.HomeBatting))
-            sb.Append(FormattableString.Invariant($"B {b.Order} {b.Position} {b.Name} {b.PlateAppearances}/{b.AtBats}/{b.Hits}/{b.HomeRuns}/{b.Rbi}/{b.Walks}/{b.StrikeOuts}/{b.Runs}\n"));
+            sb.Append(FormattableString.Invariant($"B {b.Order} {b.Position} {b.Name} {b.PlateAppearances}/{b.AtBats}/{b.Hits}/{b.HomeRuns}/{b.Rbi}/{b.Walks}/{b.StrikeOuts}/{b.Runs} 2B{b.Doubles} 3B{b.Triples} HBP{b.HitByPitches} SB{b.StolenBases} CS{b.CaughtStealing} SF{b.SacrificeFlies} SH{b.SacrificeHits}\n"));
         foreach (var p in r.AwayPitching.Concat(r.HomePitching))
-            sb.Append(FormattableString.Invariant($"T {p.Name} {p.Outs}/{p.BattersFaced}/{p.Hits}/{p.Runs}/{p.StrikeOuts}/{p.Walks}/{p.Pitches}\n"));
+            sb.Append(FormattableString.Invariant($"T {p.Name} {p.Outs}/{p.BattersFaced}/{p.Hits}/{p.Runs}/{p.StrikeOuts}/{p.Walks}/{p.Pitches} ER{p.EarnedRuns} HBP{p.HitBatters} HR{p.HomeRunsAllowed}\n"));
+        foreach (var f in r.AwayFielding.Concat(r.HomeFielding))
+            sb.Append(FormattableString.Invariant($"F {f.SourceId} {f.Position} {f.Name} {f.Errors}\n"));
+        foreach (var c in r.PitchingChangeLog)
+            sb.Append(FormattableString.Invariant($"C {c.Inning}{(c.IsTopHalf ? 'T' : 'B')} {(c.DefenseIsAway ? 'A' : 'H')} {c.Change.Kind} {c.Change.OutPitcherName}->{c.Change.InPitcherName} bf:{c.Change.BackfillPosition}/{c.Change.BackfillName}\n"));
+        foreach (var st in r.StealLog)
+            sb.Append(FormattableString.Invariant($"X {st.Inning}{(st.IsTop ? 'T' : 'B')} {st.LogIndex}.{st.PitchNumber} {st.Target} {st.Success} {st.Pitchout} {st.Runner.Name}\n"));
         return sb.ToString();
     }
 }

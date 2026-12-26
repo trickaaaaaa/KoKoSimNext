@@ -38,7 +38,9 @@ public sealed class CoefficientsDefaultsConsistencyTests
         {
             if (ExcludedMembers.Contains(prop.Name)) continue;
             var loaded = prop.GetValue(bundle);
-            if (loaded is null) continue;
+            // null＝YAML に節が無い（天候 weather は節が無ければ null＝天候なし）。実ゲームは C#既定＝天候ありなので不一致（issue #3068）。
+            // 意図して null を許す係数は ExcludedMembers に理由つきで載せる。
+            if (loaded is null) { mismatches.Add($"{prop.Name}: YAML に節が無い（読み込み結果が null。C#既定とは別の挙動になる）"); continue; }
             if (!IsCoefficientObject(loaded.GetType())) continue; // Version 等のスカラは対象外
             var expected = DefaultFor(loaded.GetType());
             CompareRecursive(prop.Name, expected, loaded, mismatches);

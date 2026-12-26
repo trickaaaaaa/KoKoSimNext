@@ -14,6 +14,7 @@ namespace KokoSim.Engine.Tests.Debugging;
 ///  - <c>trace-diff</c> が、同じトレースの1球だけ値を書き換えたとき、その球を最初の食い違いとして指す
 ///  - 同一条件の2本は「食い違いなし」になる
 /// </summary>
+[Collection(KokoSim.Engine.Tests.Analytics.PerfCollection.Name)]
 public sealed class TraceCliTests
 {
     private static string TempDir()
@@ -271,7 +272,7 @@ public sealed class TraceCliTests
     /// <para><b>置き場所</b>（issue #2031）: 時間の計測は、同じランナーで重いテストと重なるだけでぶれる。
     /// Heavy の rest シャードで 4 日に 4 回、変更と無関係に赤くなり、夜間エージェントが「赤い main」で止まった。
     /// そのため Heavy ではなく <c>Category=Perf</c> に置き、engine-ci（PR・push・毎日の全 Heavy）では回さない。
-    /// 上限 15% はゆるめない。別 workflow <c>perf.yml</c> が毎日1回・このテストだけを単独で回し、赤なら Issue を立てる。</para>
+    /// 上限 15% はゆるめない。別 workflow <c>perf.yml</c> が毎日1回・Perf のテスト（このテストと <c>MetricScaleTimingTests</c> の2本）を単独で回し、赤なら Issue を立てる。2本は同じ <c>[Collection]</c>（<c>PerfCollection</c>）で直列に走る。</para>
     ///
     /// <para>このテストは「観測を足して桁違いに遅くなった」を止める番人で、目標値（+10%未満）の判定は
     /// 単独計測 <c>trace --games 300 --measure</c> で行う。<b>perf.yml が赤くなったらまず手元で単独に回し直す</b>

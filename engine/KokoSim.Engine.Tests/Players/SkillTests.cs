@@ -586,16 +586,6 @@ public sealed class SkillTests
     }
 
     [Fact]
-    public void CoefficientsYaml_LoadsSkillEffects()
-    {
-        var path = TestData.Find("coefficients.yaml");
-        var b = KokoSim.Config.CoefficientsLoader.LoadFromFile(path);
-        Assert.Equal(new SkillCoefficients().EffectivelyWildStuffBonus, b.Skills.EffectivelyWildStuffBonus, 9);
-        Assert.Equal(new SkillCoefficients().CommonSkillProb, b.Skills.CommonSkillProb, 9);
-        Assert.Equal(new SkillCoefficients().MaxSkillsPerPlayer, b.Skills.MaxSkillsPerPlayer);
-    }
-
-    [Fact]
     public void Generation_SkillsAreRare_NotEveryoneHasThem()
     {
         var players = new List<DevelopingPlayer>();

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Debugging;
 using KokoSim.Engine.Match.AtBat;
@@ -268,4 +270,39 @@ public sealed class MatchInvariantsTests
         Assert.Equal(MatchInvariants.Canonical(Healthy(7)), MatchInvariants.Canonical(Healthy(7)));
         Assert.NotEqual(MatchInvariants.Canonical(Healthy(7)), MatchInvariants.Canonical(Healthy(8)));
     }
+
+    /// <summary>成績の付け方だけが違う試合でも文字列が変わる（issue #3068）。スコアと球の列が同じでも見逃さない。</summary>
+    [Fact]
+    public void Canonical_ChangesWhenOnlyStatsDiffer()
+    {
+        var r = Healthy(7);
+        var baseText = MatchInvariants.Canonical(r);
+        var mutations = new Dictionary<string, GameResult>
+        {
+            ["自責点"] = r with { AwayPitching = r.AwayPitching.Select((p, i) => i == 0 ? p with { EarnedRuns = p.EarnedRuns + 1 } : p).ToList() },
+            ["与死球"] = r with { HomePitching = r.HomePitching.Select((p, i) => i == 0 ? p with { HitBatters = p.HitBatters + 1 } : p).ToList() },
+            ["被本塁打"] = r with { AwayPitching = r.AwayPitching.Select((p, i) => i == 0 ? p with { HomeRunsAllowed = p.HomeRunsAllowed + 1 } : p).ToList() },
+            ["盗塁"] = r with { AwayBatting = r.AwayBatting.Select((b, i) => i == 0 ? b with { StolenBases = b.StolenBases + 1 } : b).ToList() },
+            ["盗塁死"] = r with { AwayBatting = r.AwayBatting.Select((b, i) => i == 0 ? b with { CaughtStealing = b.CaughtStealing + 1 } : b).ToList() },
+            ["二塁打"] = r with { HomeBatting = r.HomeBatting.Select((b, i) => i == 0 ? b with { Doubles = b.Doubles + 1 } : b).ToList() },
+            ["死球"] = r with { HomeBatting = r.HomeBatting.Select((b, i) => i == 0 ? b with { HitByPitches = b.HitByPitches + 1 } : b).ToList() },
+            ["犠打"] = r with { HomeBatting = r.HomeBatting.Select((b, i) => i == 0 ? b with { SacrificeHits = b.SacrificeHits + 1 } : b).ToList() },
+            ["個人の失策（選手）"] = r with { AwayFielding = new[] { new FieldingLine(1, FieldPosition.Pitcher, "遊", 1) } },
+            ["個人の失策（別の選手）"] = r with { AwayFielding = new[] { new FieldingLine(2, FieldPosition.Pitcher, "遊", 1) } },
+            ["盗塁の企図"] = r with { StealLog = new[] { new StealAttemptEvent(1, true, 0, 1, StealTarget.Second, true, false, Who, Who, Who) } },
+            ["継投"] = r with { PitchingChangeLog = new[] { new PitchingChangeEvent(5, true, false, default) } },
+        };
+        // 同じ「個人の失策」でも選手が違えば変わる
+        Assert.NotEqual(MatchInvariants.Canonical(mutations["個人の失策（選手）"]), MatchInvariants.Canonical(mutations["個人の失策（別の選手）"]));
+        foreach (var (name, m) in mutations)
+            Assert.True(baseText != MatchInvariants.Canonical(m), $"{name} だけ違う結果で文字列が変わらない");
+        Assert.True(r.Log.Count > 0);
+        var logs = r.Log.ToList();
+        logs[0] = logs[0] with { Rbi = logs[0].Rbi + 1 };
+        Assert.NotEqual(baseText, MatchInvariants.Canonical(r with { Log = logs }));
+        logs[0] = r.Log[0] with { ErrorKind = KokoSim.Engine.Match.Fielding.FieldingErrorKind.Fumble };
+        Assert.NotEqual(baseText, MatchInvariants.Canonical(r with { Log = logs }));
+    }
+
+    private static readonly SubstitutionPlayer Who = new(1, 1, "誰か");
 }

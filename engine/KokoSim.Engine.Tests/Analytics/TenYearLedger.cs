@@ -37,8 +37,9 @@ internal static class TenYearLedger
                 foreach (var id in grades.Keys)
                 {
                     var r = ((id + g + year) % 5) switch { 0 => R.Single, 1 => R.Strikeout, 2 => R.Walk, 3 => R.InPlayOut, _ => R.HomeRun };
-                    var bat = Pa(r, P(PitchKind.InPlay, true)) with { BatterId = id, PitcherId = 50 };
-                    var pit = Pa(r, P(PitchKind.Ball, false), P(PitchKind.InPlay, true)) with { IsTop = false, BatterId = 9, PitcherId = id };
+                    // 打席の選手IDと、中の1球ごとの選手IDを揃える（球から数える指標が部員の分母を持つように・issue #3068）
+                    var bat = WithIds(Pa(r, P(PitchKind.InPlay, true)), id, 50);
+                    var pit = WithIds(Pa(r, P(PitchKind.Ball, false), P(PitchKind.InPlay, true)) with { IsTop = false }, 9, id);
                     pas.Add(id % 3 == 0 ? bat.Left() : bat);
                     if (id % 4 == 0) pas.Add(pit);
                 }
@@ -46,6 +47,12 @@ internal static class TenYearLedger
             }
         return s;
     }
+
+    private static PlateAppearanceEvent WithIds(PlateAppearanceEvent pa, int batterId, int pitcherId) => pa with
+    {
+        BatterId = batterId, PitcherId = pitcherId,
+        Pitches = pa.Pitches.Select(p => p with { BatterId = batterId, PitcherId = pitcherId }).ToArray(),
+    };
 
     public static PlayerKey Key(int id) => new(MatchRecordBook.ManagerKey, id);
 }

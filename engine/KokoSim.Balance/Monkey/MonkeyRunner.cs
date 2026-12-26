@@ -138,7 +138,8 @@ public static class MonkeyRunner
 
     public sealed record CampaignResult(
         ulong Seed, TimeSpan Elapsed, int CasesRun, IReadOnlyDictionary<MonkeyKind, int> ByKind,
-        IReadOnlyList<FailureGroup> Groups, int CorpusRun, IReadOnlyList<string> CorpusProblems, bool StoppedEarly)
+        IReadOnlyList<FailureGroup> Groups, int CorpusRun, IReadOnlyList<string> CorpusProblems, bool StoppedEarly,
+        int IllegalMoves = 0, int IllegalCases = 0)
     {
         public bool HasBug => Groups.Any(g => g.Severity == FailureSeverity.Bug) || CorpusProblems.Count > 0;
     }
@@ -221,7 +222,8 @@ public static class MonkeyRunner
             groups.Add(new FailureGroup(g.Key, first.Failure.Severity, g.Count(), minimal, first.Failure.Detail, repro.Description, repro.Repro));
         }
 
-        return new CampaignResult(o.Seed, sw.Elapsed, outcomes.Count, byKind, groups, corpusRun, problems, stopped);
+        return new CampaignResult(o.Seed, sw.Elapsed, outcomes.Count, byKind, groups, corpusRun, problems, stopped,
+            outcomes.Sum(x => x.IllegalMoves), outcomes.Count(x => x.Case.Kind == MonkeyKind.Illegal));
     }
 
     // ---- レポート ----
@@ -235,6 +237,9 @@ public static class MonkeyRunner
         sb.AppendLine();
         sb.AppendLine($"- ベースシード: {r.Seed} / 実行 {r.CasesRun} ケース / {r.Elapsed.TotalSeconds:F0} 秒 / コーパス {r.CorpusRun} 件");
         sb.AppendLine("- 内訳: " + string.Join(" / ", r.ByKind.OrderBy(k => k.Key).Select(k => $"{k.Key} {k.Value}")));
+        // 不正な手を混ぜるケースがあるのに0件なら、不正手率が采配へ渡っていない合図（配線切れ・issue #3068）
+        if (r.IllegalCases > 0)
+            sb.AppendLine($"- 乱数采配が出した不正な手: {r.IllegalMoves} 件（不正な手を混ぜるケース {r.IllegalCases} 件）" + (r.IllegalMoves == 0 ? " **← 0件は配線切れの疑い**" : ""));
         var bugs = r.Groups.Where(g => g.Severity == FailureSeverity.Bug).ToList();
         var obs = r.Groups.Where(g => g.Severity == FailureSeverity.Observation).ToList();
         sb.AppendLine($"- 不具合 **{bugs.Count}** 種 / 観察（未決の方針に関わるもの）{obs.Count} 種" + (r.StoppedEarly ? " / 時間切れのスレッドが溜まったため途中で打ち切り" : ""));
