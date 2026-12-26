@@ -30,6 +30,9 @@ public sealed class LowTierRegressionTests
     /// <summary>D(50) の完封され率を判定する試合数（issue #2090。400試合だと揺れ ±1.8pt で、当時の上限 0.20 に余裕が無かった。いまの上限は 0.14）。</summary>
     private const int ShutoutGamesVsD50 = 2000;
 
+    /// <summary>E(45) の完封コールド負け率を判定する試合数（issue #2983。800試合だとシードごとの揺れが ±1pt で、上限 0.07 の際を行き来した）。</summary>
+    private const int MercyShutoutGamesVsE45 = 2000;
+
     [Theory]
     [InlineData(42UL)]
     [InlineData(2024UL)]
@@ -100,8 +103,13 @@ public sealed class LowTierRegressionTests
             $"自校のコールド負け率 vs E(45) {e45.AwayMercyLossRate:P1} が帯外");
         Assert.True(targets.MercyLossRateVsD50.Contains(d50.AwayMercyLossRate),
             $"自校のコールド負け率 vs D(50) {d50.AwayMercyLossRate:P1} が帯外");
-        Assert.True(targets.MercyShutoutLossRateVsE45.Contains(e45.AwayMercyShutoutLossRate),
-            $"自校の完封コールド負け率 vs E(45) {e45.AwayMercyShutoutLossRate:P1} が帯外");
+        // 完封コールド負け率だけは E(45) のセルを 2000試合で測り直して判定する（issue #2983・2026-12-26 オーナー決定）。
+        // 800試合×20シードの平均は #2983 の前後とも 4.7% だが、seed42 は 6.9%→7.6% と揺れで上限をまたいだ。
+        // 2000試合の実測（#2983 後）: seed42 6.25%／seed2024 4.40%。セルのシードは強度ごとに独立なので、ほかの判定は変わらない。
+        var e45Wide = TierMatchupSimulation.MeasureManagerLadder(
+            games: MercyShutoutGamesVsE45, seed, coeffPath, new RosterCoefficients(), new[] { 45.0 }, mercy: true)[0];
+        Assert.True(targets.MercyShutoutLossRateVsE45.Contains(e45Wide.AwayMercyShutoutLossRate),
+            $"自校の完封コールド負け率 vs E(45) {e45Wide.AwayMercyShutoutLossRate:P1}（{MercyShutoutGamesVsE45}試合）が帯外");
     }
 
     /// <summary>

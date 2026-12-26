@@ -81,7 +81,7 @@ public static class PitchingFatigue
         if (velDrop <= 0.0 && ctrlDrop <= 0.0) return basep;
 
         var vel = basep.MaxVelocityKmh - velDrop;
-        var ctrl = (int)MathUtil.Clamp(basep.Control - ctrlDrop, 5, 100);
+        var ctrl = (int)MathUtil.Clamp(System.Math.Round(basep.Control - ctrlDrop, System.MidpointRounding.AwayFromZero), 5, 100);
         var (sharpDrop, stuffDrop) = PitchAxisDrops(fatiguePitches, effectiveStaminaPitches, c);
         return basep with
         {
