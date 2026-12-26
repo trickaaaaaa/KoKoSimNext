@@ -31,7 +31,7 @@ public sealed class MatchLiveSnapshotTests
     // 打順1〜9に識別しやすい名前を付ける。home 側は SourceId を焼き込む（自校相当）。away は null（相手校相当）。
     private static Team Team(string name, bool withSourceIds, bool withBench)
     {
-        int? Sid(int i) => withSourceIds ? name.GetHashCode() % 1000 * 10 + i : null;
+        int? Sid(int i) => withSourceIds ? (name == "H" ? 100 : 200) + i : null;
         var order = new List<Player>
         {
             Pos(FieldPosition.Catcher,     name + "1", Sid(1)),

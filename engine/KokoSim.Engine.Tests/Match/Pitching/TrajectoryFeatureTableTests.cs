@@ -153,15 +153,26 @@ public sealed class TrajectoryFeatureTableTests
     [Fact]
     public void LookupFeatures_ManyDensities_DoNotGrowCache()
     {
-        var cacheField = typeof(TrajectoryFeatureTable).GetField(
-            "Cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
-        var cache = (System.Collections.ICollection)cacheField.GetValue(null)!;
+        // 表のキャッシュはプロセス共通で、別クラスのテストも表を足す。全件数ではなく、このテスト専用の抗力係数（＝自分だけの鍵）の
+        // 表だけを数える（TrajectoryTablePrewarmForMatchTests と同じ作法）。
+        var uniq = Aero with { DragCoefficient = 0.3601 };
         const double tilt = 25.0;
-        TrajectoryFeatureTable.LookupFeatures(Aero with { AirDensity = 1.20 }, Mound, tilt, 140.0, 2200.0);
-        var before = cache.Count;
+        int Built()
+        {
+            var n = 0;
+            for (var k = -3; k <= 3; k++)
+                foreach (var t in new[] { 0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0 })
+                    if (TrajectoryFeatureTable.IsBuilt(
+                            uniq with { AirDensity = TrajectoryFeatureTable.DensityAnchor + k * TrajectoryFeatureTable.DensityNodeStep }, Mound, t)) n++;
+            return n;
+        }
+        Assert.Equal(0, Built());
+        TrajectoryFeatureTable.LookupFeatures(uniq with { AirDensity = 1.20 }, Mound, tilt, 140.0, 2200.0);
+        var before = Built();
+        Assert.Equal(4, before);   // 密度の節点2枚 × 回転軸の節点（0°・30°）
         for (var i = 0; i < 40; i++)
-            TrajectoryFeatureTable.LookupFeatures(Aero with { AirDensity = 1.1801 + i * 0.001 }, Mound, tilt, 140.0, 2200.0);
-        Assert.Equal(before, cache.Count);   // 1.175〜1.225 の節点2枚で賄える＝増えない
+            TrajectoryFeatureTable.LookupFeatures(uniq with { AirDensity = 1.1801 + i * 0.001 }, Mound, tilt, 140.0, 2200.0);
+        Assert.Equal(before, Built());   // 1.175〜1.225 の節点2枚で賄える＝増えない
     }
 
     // --- 連続した回転軸（issue #911: キレで回転軸も動く）。節点の表を回転の座標系で補間しても積分器と一致する ---

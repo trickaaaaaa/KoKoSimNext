@@ -110,7 +110,17 @@ public sealed class PlayLogBattedObservationTests
     {
         var sacBunts = TacticsGames.Value.SelectMany(r => r.Log).Where(e => e.IsSacBunt).ToList();
         Assert.True(sacBunts.Count > 0, "40試合（采配あり）で送りバント成功が一度も記録されなかった（配線未達の疑い）");
-        Assert.All(sacBunts, e =>
+        // 失策出塁の犠打（封殺の送球が抜けた・issue #2327/#2360）は別の形＝アウト0・送球した野手あり・Throw。
+        // 乱数列がずれて何件出るかが変わっても、どちらの形でも規則が守られていれば緑。
+        var (errored, plain) = (sacBunts.Where(e => e.Result == PlateAppearanceResult.ReachedOnError).ToList(),
+            sacBunts.Where(e => e.Result != PlateAppearanceResult.ReachedOnError).ToList());
+        Assert.All(errored, e =>
+        {
+            Assert.Equal(0, e.OutsThisPa);
+            Assert.NotNull(e.FieldedBy);
+            Assert.Equal(KokoSim.Engine.Match.Fielding.FieldingErrorKind.Throw, e.ErrorKind);
+        });
+        Assert.All(plain, e =>
         {
             // 前の走者を刺しにいって全員セーフ（野選・issue #2614）の犠打はアウトが無い
             Assert.True(e.OutsThisPa >= 1 || e.Result == PlateAppearanceResult.InPlayOut, "犠打成功なのに打席アウトが記録されていない");

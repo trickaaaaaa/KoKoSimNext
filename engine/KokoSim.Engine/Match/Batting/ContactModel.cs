@@ -322,9 +322,7 @@ public static class ContactModel
         if (heavyBallPct != 0.0) exitMps *= HeavyBallExitFactor(heavyBallPct);
 
         // 品質が低いほど角度が乱れる（ミスショットのゴロ・ポップ）。ミートが良いほど締まる（安打の分業。issue ai-roster-power-top-tier-all-sluggers）。
-        var contactTighten = coeff.LaunchAngleSigmaPerContact > 0.0
-            ? Math.Max(coeff.LaunchAngleSigmaContactFloor, 1.0 - coeff.LaunchAngleSigmaPerContact * (batter.Contact - 50))
-            : 1.0;
+        var contactTighten = LaunchAngleContactTighten(batter.Contact, coeff);
         var angleSigma = coeff.LaunchAngleSigma * (1.0 + (1.0 - quality)) * contactTighten;
         // 球種の縦変化で角度が動く（issue #835）: 縦に落ちる球（フォーク等）ほど角度が下がりゴロが増える。
         var breakAngleShift = PitchDeception.LaunchAngleShiftDeg(features, coeff);
@@ -400,6 +398,12 @@ public static class ContactModel
 
     /// <summary>コンタクト品質の下限（クランプ値）。</summary>
     internal const double QualityMin = 0.05;
+
+    /// <summary>ミートによる打球角度σの倍率（締まり）。ミート50で1.0・上がるほど小さく、下限 LaunchAngleSigmaContactFloor で止まる。乱数は引かない。</summary>
+    internal static double LaunchAngleContactTighten(double contact, BattingCoefficients coeff) =>
+        coeff.LaunchAngleSigmaPerContact > 0.0
+            ? Math.Max(coeff.LaunchAngleSigmaContactFloor, 1.0 - coeff.LaunchAngleSigmaPerContact * (contact - 50))
+            : 1.0;
 
     /// <summary>
     /// 満初速[km/h]＝切片＋パワー×傾き＋上乗せ×max(0, パワー−境目)（折れ線）。パワーは効きを通した物理パワー。

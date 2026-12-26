@@ -253,19 +253,12 @@ public sealed class FieldViewCutTests
 
     // ---- 補助 ----
 
-    private static IEnumerable<(string Result, PlaybackPlay Play)> Plays()
-    {
-        for (ulong seed = 1; seed <= 20; seed++)
-        {
-            var r = GameEngine.Play(BuildTeam("A"), BuildTeam("H"),
-                new GameContext { CaptureTimelines = true }, new Xoshiro256Random(seed));
-            foreach (var e in r.Log)
-            {
-                if (e.Timeline is null) continue;
-                yield return (e.Result.ToString(), PlayTimelineAdapter.ToPlaybackPlay(e.Timeline));
-            }
-        }
-    }
+    // 共有の試合（AllFiftyTimelineGames・シード1〜20）から PlaybackPlay への変換だけをここで1回行う。
+    private static readonly Lazy<List<(string Result, PlaybackPlay Play)>> PlaysCache = new(() =>
+        AllFiftyTimelineGames.Plays(20).Where(e => e.Timeline is not null)
+            .Select(e => (e.Result.ToString(), PlayTimelineAdapter.ToPlaybackPlay(e.Timeline!))).ToList());
+
+    private static IEnumerable<(string Result, PlaybackPlay Play)> Plays() => PlaysCache.Value;
 
     // ---- 返球が先に着いて走者を待つ（issue #1938） ----
 
@@ -372,31 +365,5 @@ public sealed class FieldViewCutTests
             $"t={t:F2} {label} x={x:F2} が枠の外（半幅 {halfW:F2} / cx={vp.Cx:F2}）");
         Assert.True(Math.Abs(y - vp.Cy) <= halfH + 1e-6,
             $"t={t:F2} {label} y={y:F2} が枠の外（半高 {halfH:F2} / cy={vp.Cy:F2}）");
-    }
-
-    private static Player Pos(FieldPosition pos) => new()
-    {
-        Position = pos,
-        Contact = 50, Power = 50, LaunchTendency = 50, Discipline = 50,
-        Speed = 50, ArmStrength = 50, Fielding = 50, Catching = 50,
-    };
-
-    private static Team BuildTeam(string name)
-    {
-        var order = new List<Player>
-        {
-            Pos(FieldPosition.Catcher), Pos(FieldPosition.FirstBase), Pos(FieldPosition.SecondBase),
-            Pos(FieldPosition.ThirdBase), Pos(FieldPosition.Shortstop), Pos(FieldPosition.LeftField),
-            Pos(FieldPosition.CenterField), Pos(FieldPosition.RightField),
-            Pos(FieldPosition.Pitcher) with { Name = name + "P", Pitching = PitcherAttributes.LeagueAverage },
-        };
-        return new Team
-        {
-            Name = name, BattingOrder = order, PitcherSlot = 8,
-            Reserves = new[]
-            {
-                Pos(FieldPosition.Pitcher) with { Name = name + "R", Pitching = PitcherAttributes.LeagueAverage },
-            },
-        };
     }
 }

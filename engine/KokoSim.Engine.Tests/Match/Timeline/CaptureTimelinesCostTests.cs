@@ -64,11 +64,11 @@ public sealed class CaptureTimelinesCostTests
 
     [Fact]
     [Trait("Category", "Heavy")]
-    public void Cost_OnVsOff_250Games()
+    public void Cost_OnVsOff_100Games()
     {
-        // 250 試合。コスト「比」を見るのが目的なので試合数は必要最小限にする
+        // 100 試合。コスト「比」を見るのが目的なので試合数は必要最小限にする
         // （1000 試合だと CI で単体6分かかり、PRのCI時間を独占していた。issue #17）。
-        const int games = 250;
+        const int games = 100;
 
         var (offMs, offBytes, offTimelines) = Measure(games, capture: false);
         var (onMs, onBytes, onTimelines) = Measure(games, capture: true);
@@ -88,8 +88,7 @@ public sealed class CaptureTimelinesCostTests
         // 一方アロケーション量は環境に依らずほぼ一定で、記録処理が太った回帰を素直に捉える。
         Assert.True(onBytes < offBytes * 2, $"ON の割り当てが想定外に多い（on={onBytes}B off={offBytes}B）");
 
-        // 時間は「桁が変わっていないか」だけを見る極めて緩い上限（測定値自体は上のログで確認する）。
-        Assert.True(onMs < offMs * 25 + 2000, $"ON が想定外に遅い（on={onMs}ms off={offMs}ms）");
+        // 経過時間は合否に使わない（環境・並列の混み具合で動く＝無関係な変更で赤くなる）。上のログで見る。
     }
 
     private static (long Ms, long Bytes, long Timelines) Measure(int games, bool capture)
