@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Fielding;
@@ -16,7 +17,7 @@ namespace KokoSim.Engine.Tests.Match.Timeline;
 ///
 /// <para>判定側（<c>BaserunningModel</c>）は3アウト目の凡打で進塁計算を打ち切る＝移動レッグが
 /// 1件も積まれないため、表示側で拾わないと走者が塁に張り付いて見える。止める時刻は
-/// <b>打者が一塁でアウトになる瞬間</b>（監督決定 2026-08-13・案B＝走り切らせない）。</para>
+/// <b>打者が一塁でアウトになる瞬間＝送球が一塁へ着いた時刻（打者の一塁到達より早い）</b>（監督決定 2026-08-13・案B＝走り切らせない）。</para>
 ///
 /// <para>フォースの無い走者（走者二塁だけ・三塁だけ・一三塁の三塁走者）も、2アウトなら打った瞬間に走る
 /// （issue #2245。#625 では静止にしていたが、2アウトの走者は無条件で走る）。0/1アウトは従来どおり静止（回帰）。
@@ -35,6 +36,7 @@ public sealed class TwoOutGrounderForceRunTests
         RangeM = 34.0, BearingDeg = -20.0, FielderRole = FieldPosition.Shortstop,
         FieldedAtSeconds = 1.5, BatterToFirstSeconds = 4.3, IsFly = false,
         FielderThrowSpeedMps = 33.0,
+        ThrowArriveSeconds = 3.6,   // 内野ゴロは必ず送球の到達時刻を持つ（#315）。打者の到達 4.3 より十分早い
     };
 
     private static PlayTimeline GroundOutTimeline() => TimelineBuilder.BuildBattedBall(
@@ -49,12 +51,31 @@ public sealed class TwoOutGrounderForceRunTests
         return Math.Sqrt(Math.Pow(p.X - b.X, 2) + Math.Pow(p.Y - b.Y, 2));
     }
 
-    /// <summary>打者が一塁へ到達する（＝3アウト目が成立する）時刻。走者を止める時刻と同じ源。</summary>
+    /// <summary>打者が一塁でアウトになる（＝3アウト目が成立する）時刻。送球が一塁へ着いた時刻で、走者を止める時刻と同じ源。</summary>
+    private static double OutAtOf(PlayTimeline tl)
+        => tl.Judgements.Single(j => j.Label == "打" && j.Kind == JudgementKind.Out).T;
+
+    /// <summary>打者が一塁へ到達する時刻（アウトが決まる時刻より遅い）。</summary>
     private static double BatterArriveOf(PlayTimeline tl)
     {
         foreach (var r in tl.Runners)
             if (r.Label == "打") return r.T1;
         throw new Xunit.Sdk.XunitException("打者のレッグが無い");
+    }
+
+    /// <summary>
+    /// アウトが決まった時刻で走者が止まる＝その時刻と打者の到達の時刻で位置が同じ。
+    /// 打者の到達で止まる実装だと、アウトの時刻ではまだ走っていて位置がずれるので赤になる。
+    /// </summary>
+    private static void AssertFrozenAtOut(PlayTimeline tl, PlaybackRunner r, string label)
+    {
+        var outAt = OutAtOf(tl);
+        var arrive = BatterArriveOf(tl);
+        Assert.True(outAt < arrive - 0.3, $"前提: アウト({outAt})は打者の到達({arrive})より十分早い");
+        var atOut = PlaybackEvaluator.RunnerAt(r, outAt)!.Value;
+        var atArrive = PlaybackEvaluator.RunnerAt(r, arrive)!.Value;
+        Assert.True(Math.Abs(atOut.X - atArrive.X) < 1e-3 && Math.Abs(atOut.Y - atArrive.Y) < 1e-3,
+            $"{label}: アウトが決まった時刻で止まっていない（打者の到達まで走り続けている）");
     }
 
     private static PlayTimeline Build(bool first, bool second, bool third, int outsBefore,
@@ -79,7 +100,7 @@ public sealed class TwoOutGrounderForceRunTests
         Assert.InRange(DistanceFrom(beforeContact, Field.FirstBase), 0.0, Baserunning.HomeLeadDistanceM + 1e-6);
 
         // 3アウト目（打者が一塁でアウト）の時点で一塁から動き出し、二塁へ寄っている。
-        var outAt = BatterArriveOf(tl);
+        var outAt = OutAtOf(tl);
         var atOut = PlaybackEvaluator.RunnerAt(r, outAt)!.Value;
         Assert.True(DistanceFrom(atOut, Field.FirstBase) > 1.0, "2アウトのゴロで走者がスタートを切っていない");
         Assert.True(DistanceFrom(atOut, Field.SecondBase) < DistanceFrom(beforeContact, Field.SecondBase),
@@ -89,6 +110,7 @@ public sealed class TwoOutGrounderForceRunTests
         var end = PlaybackEvaluator.RunnerAt(r, tl.Duration)!.Value;
         Assert.Equal(atOut.X, end.X, 3);
         Assert.Equal(atOut.Y, end.Y, 3);
+        AssertFrozenAtOut(tl, r, "走一");
     }
 
     /// <summary>
@@ -104,7 +126,7 @@ public sealed class TwoOutGrounderForceRunTests
             $"{label}: 投球開始時に塁に居ない");
         var beforeContact = PlaybackEvaluator.RunnerAt(r, 0.5)!.Value;
 
-        var outAt = BatterArriveOf(tl);
+        var outAt = OutAtOf(tl);
         var atOut = PlaybackEvaluator.RunnerAt(r, outAt)!.Value;
         Assert.True(DistanceFrom(atOut, fromBase) > 1.0, $"{label}: 2アウトのゴロでスタートを切っていない");
         Assert.True(DistanceFrom(atOut, nextBase) < DistanceFrom(beforeContact, nextBase),
@@ -113,6 +135,7 @@ public sealed class TwoOutGrounderForceRunTests
         var end = PlaybackEvaluator.RunnerAt(r, tl.Duration)!.Value;
         Assert.Equal(atOut.X, end.X, 3);
         Assert.Equal(atOut.Y, end.Y, 3);
+        AssertFrozenAtOut(tl, r, label);
     }
 
     /// <summary>フォースの無い二塁走者（走者二塁だけ）も2アウトなら走る（issue #2245）。</summary>
@@ -150,8 +173,9 @@ public sealed class TwoOutGrounderForceRunTests
         var play = PlayTimelineAdapter.ToPlaybackPlay(tl);
         var r = Assert.Single(play.Runners, x => x.Label == "走二");
 
-        var atOut = PlaybackEvaluator.RunnerAt(r, BatterArriveOf(tl))!.Value;
+        var atOut = PlaybackEvaluator.RunnerAt(r, OutAtOf(tl))!.Value;
         Assert.True(DistanceFrom(atOut, Field.SecondBase) > 1.0, "一・二塁で二塁走者が動いていない");
+        AssertFrozenAtOut(tl, r, "走二");
     }
 
     /// <summary>0/1アウトのゴロは従来どおり静止（回帰）。</summary>

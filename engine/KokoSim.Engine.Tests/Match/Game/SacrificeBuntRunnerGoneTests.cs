@@ -93,7 +93,8 @@ public sealed class SacrificeBuntRunnerGoneTests
         public PitchTacticsDirective? CallPitchAction(in PitchTacticsSituation s, IRandomSource rng) => null;
     }
 
-    /// <summary>最初の打席が終わるまで進め、攻撃側（アウェイ）の犠打数と、打数に入らなかった打席の有無を返す。</summary>
+    /// <summary>最初の打席が終わるまで進め、攻撃側（アウェイ）の犠打数を返す。
+    /// 犠打か打数かは <c>RecordBatting</c> が同じ印で分けるので、2アウトで犠打0なら打数に入っている（#2512）。</summary>
     private static int SacrificesInFirstPa(int outs, ulong seed)
     {
         var away = TeamOf("A", new AlwaysBuntBrain());
