@@ -182,6 +182,8 @@ namespace KokoSim.EditorTools
                 {
                     var full = Path.Combine(root, d);
                     if (!Directory.Exists(full)) continue;   // 素材が無い環境（Git 管理外）では何もしない
+                    if (Directory.Exists(full + "~"))
+                        throw new InvalidOperationException(BothExistMessage(d));
                     Directory.Move(full, full + "~");
                     if (File.Exists(full + ".meta")) File.Move(full + ".meta", full + "~.meta");
                     hidden.Add(d);
@@ -196,6 +198,10 @@ namespace KokoSim.EditorTools
             return hidden.ToArray();
         }
 
+        /// <summary>「~付き」と元のフォルダが両方在るときの案内（issue #3006）。どちらを消すかは人が中身を見て決める。</summary>
+        internal static string BothExistMessage(string dir)
+            => $"[PlayerBuilder] {dir} と {dir}~ が両方在ります。中身を確かめて、要らないほう（ふつうは {dir}~）を消してください。";
+
         internal static void RestoreDirs(string[] dirs)
         {
             if (dirs.Length == 0) return;
@@ -203,6 +209,11 @@ namespace KokoSim.EditorTools
             foreach (var d in dirs)
             {
                 var full = Path.Combine(root, d);
+                if (Directory.Exists(full + "~") && Directory.Exists(full))
+                {
+                    Debug.LogError(BothExistMessage(d));
+                    continue;
+                }
                 try
                 {
                     if (Directory.Exists(full + "~") && !Directory.Exists(full)) Directory.Move(full + "~", full);

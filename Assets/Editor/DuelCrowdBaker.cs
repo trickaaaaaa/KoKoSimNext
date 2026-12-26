@@ -42,7 +42,9 @@ namespace KokoSim.UnityEditorTools
         }
 
         /// <summary>焼くときの丸め方。メニュー／<c>DuelStadiumBaker.BakeCrowdStyle</c> が切り替える。</summary>
-        public static CrowdStyle Style = CrowdStyle.ShadeRound;
+        public static CrowdStyle Style = DefaultStyle;
+        /// <summary>既定の丸め方。<c>DuelStadiumBaker.SourceKey</c> が「既定と違う焼き方」を見分けるのに使う。</summary>
+        public const CrowdStyle DefaultStyle = CrowdStyle.ShadeRound;
 
         /// <summary>案Aの法線の傾き[度]。円筒の正面の左右の端が向く角度。</summary>
         private const float ShadeTiltDeg = 42f;
@@ -59,7 +61,8 @@ namespace KokoSim.UnityEditorTools
         /// 人形の絵（<c>Resources/DuelCrowdAtlas</c>・<c>tools/duel-crowd-atlas-render.py</c>）を貼る。
         /// 箱の層と同じ席・同じ層分けで並べ、実行時にどちらを見せるかを切り替える（<c>DuelStageRig.CrowdSprites</c>）。
         /// </summary>
-        public static bool BakeSprites = true;
+        public static bool BakeSprites = DefaultBakeSprites;
+        public const bool DefaultBakeSprites = true;
         public const string SpritePartPrefix = "crowdsprite_";
         // 絵のマス（tools/duel-crowd-atlas-render.py と同じ値）
         private const int SpriteCols = 8, SpriteRows = 8;

@@ -49,7 +49,7 @@ namespace KokoSim.UnityEditorTools
         {
             Directory.CreateDirectory(Dir);
             var log = new StringBuilder();
-            log.AppendLine("play\tmaxZoom\tmarginM\tt\tballX\tballZ\tballH\tframeH_m\taimY\taimPx\tballPx\tballU\tballV\tstationY");
+            log.AppendLine(DuelStageRig.FieldFrameDiagHeader);
             var plans = new StringBuilder();
             plans.AppendLine("play\tstationPlan");
             var fielders = new StringBuilder();

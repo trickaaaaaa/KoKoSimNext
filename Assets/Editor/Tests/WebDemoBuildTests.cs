@@ -80,6 +80,39 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>
+        /// 隠すフォルダが「~付き」と両方在るとき（落ちた後に素材を取り込み直した状態）は、黙って止まらず
+        /// 2つの場所と対処を LogError で出し、何も動かさない。隠す側も IOException でなく同じ案内で止まる（issue #3006）。
+        /// </summary>
+        [Test]
+        public void RestoreAndHideDirs_BothExist_ReportsAndMovesNothing()
+        {
+            const string rel = "Temp/WebDemoBothExistTest";
+            var root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            var full = Path.Combine(root, rel);
+            try
+            {
+                Directory.CreateDirectory(full);
+                Directory.CreateDirectory(full + "~");
+                var msg = KokoSim.EditorTools.PlayerBuilder.BothExistMessage(rel);
+                StringAssert.Contains(rel + "~", msg);
+
+                UnityEngine.TestTools.LogAssert.Expect(LogType.Error, msg);
+                KokoSim.EditorTools.PlayerBuilder.RestoreDirs(new[] { rel });
+                Assert.IsTrue(Directory.Exists(full) && Directory.Exists(full + "~"), "両方在るのに動かした");
+
+                var ex = Assert.Throws<System.InvalidOperationException>(
+                    () => KokoSim.EditorTools.PlayerBuilder.HideDirs(new[] { rel }));
+                Assert.AreEqual(msg, ex.Message);
+                Assert.IsTrue(Directory.Exists(full) && Directory.Exists(full + "~"), "両方在るのに動かした");
+            }
+            finally
+            {
+                if (Directory.Exists(full)) Directory.Delete(full, true);
+                if (Directory.Exists(full + "~")) Directory.Delete(full + "~", true);
+            }
+        }
+
+        /// <summary>
         /// 写真系の画像は、ビルドの間だけ WebGL 向けの最大サイズが下がり、後始末で .meta まで元どおりに戻る。
         /// </summary>
         [Test]

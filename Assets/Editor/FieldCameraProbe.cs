@@ -304,7 +304,7 @@ namespace KokoSim.Unity.EditorTools
         private static string Blind(Result r)
         {
             if (r.Blind == 0) return "  0     ";
-            return (r.Blind.ToString() + "コマ").PadLeft(5) + (r.BlindTo - r.BlindFrom + Step).ToString("F2") + "s";
+            return (r.Blind.ToString() + "コマ").PadLeft(5) + (r.Blind * Step).ToString("F2") + "s";
         }
 
         /// <summary>
