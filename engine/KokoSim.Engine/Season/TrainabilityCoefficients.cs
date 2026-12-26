@@ -20,7 +20,7 @@ namespace KokoSim.Engine.Season;
 public sealed record TrainabilityCoefficients
 {
     // 既定は data/coefficients.yaml training.trainability の校正値と一致（issue #402）。
-    // 未設定の能力（Velocity/Stamina/Power/ArmStrength/Steal/Baserunning/LaunchTendency）は1.0固定。
+    // 未設定の能力（Velocity/Stamina/Power/ArmStrength/Steal/Baserunning）は1.0固定（弾道は LaunchTendency で別に設定）。
     public double Contact { get; init; } = 1.15;
     public double Power { get; init; } = 1.0;
     public double LaunchTendency { get; init; } = 0.5;

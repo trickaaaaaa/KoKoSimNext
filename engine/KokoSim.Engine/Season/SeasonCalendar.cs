@@ -40,7 +40,7 @@ public enum TournamentKind
     AutumnDistrict,
     /// <summary>春季県大会（4月・県単位のトーナメント）。暦の週 <see cref="SeasonCalendar.SpringTournamentStartWeek"/> に開幕する想定（設計書05 春季大会計画 §1）。</summary>
     Spring,
-    /// <summary>春季地区大会（関東大会等10地区）。<see cref="Spring"/> の後始末から即座連鎖し、暦の週を持たない。</summary>
+    /// <summary>春季地区大会（関東大会等10地区）。<see cref="Spring"/> の後始末で出場校を決め、開幕日が入る週に始まる（間隔が無ければすぐ続けて始まる）。暦の週は持たない。</summary>
     SpringRegional,
     /// <summary>
     /// 春季地区予選（地区予選のある県だけ・issue #1819）。春季県大会の開幕週に始まり、地区代表が <see cref="Spring"/>
@@ -103,7 +103,7 @@ public sealed record SeasonCalendar
 
     /// <summary>
     /// センバツ選考発表の週（2月1週目 ＝ 第42週。ドラフトを10月4週目に固定した（<see cref="DraftWeek"/>）のと同じく
-    /// 暦の週に固定する。issue #1732・設計書05 §1.5b）。32校は地区大会・明治神宮大会が終わった時点（即座連鎖の末尾）で既に
+    /// 暦の週に固定する。issue #1732・設計書05 §1.5b）。32校は地区大会・明治神宮大会が終わった時点で既に
     /// 確定済み＝この週は保存済みの結果を読み上げるノベルを1本出すだけで、乱数もロジックも新たに引かない。
     /// </summary>
     public int SenbatsuAnnounceWeek { get; init; } = 42;
@@ -171,8 +171,8 @@ public sealed record SeasonCalendar
     /// 数えているのは開幕でなく発表。渡す側は「選ばれたか」でなく「候補か」で決めること
     /// （当落を表示から読ませない・issue #1863）。</para>
     ///
-    /// <para>地区大会・神宮大会は暦の週を持たず県大会の後始末から直接つながる（開幕待ちが週をまたがない）ので、
-    /// 決まっていれば残り0＝開催中として返す。開幕まで間が空く年の残り週は GameClock 側が数える（issue #1847）。</para>
+    /// <para>地区大会・神宮大会は暦の週を持たず、この関数は開幕待ちを知らない。
+    /// 決まっていれば残り0＝開催中として返す。開幕まで待っている間の残り週は GameClock 側が数える（issue #1847）。</para>
     /// </summary>
     public (TournamentKind Kind, int WeeksLeft) NextTournament(
         int week, IReadOnlyCollection<TournamentKind>? entered, bool springDeclined = false)

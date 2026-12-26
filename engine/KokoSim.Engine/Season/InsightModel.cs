@@ -143,7 +143,7 @@ public sealed record InsightCoefficients
     public double PitcherTalentHintProb { get; init; } = 0.015;
     /// <summary>見立て済みの選手が外部コーチに見出される（覚醒する）週次の確率。</summary>
     public double PitcherTalentDiscoverProb { get; init; } = 0.04;
-    /// <summary>見出された（覚醒した）選手の投手系能力の才能上限に足す値（表示Lv・99で止める）。</summary>
+    /// <summary>見出された（覚醒した）選手の投手系能力の才能上限に足す値（表示Lv・スタミナ以外は99で止める。スタミナは上限なし）。</summary>
     public int PitcherTalentCapBonus { get; init; } = 15;
 }
 

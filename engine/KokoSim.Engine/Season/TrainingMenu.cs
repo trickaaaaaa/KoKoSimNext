@@ -90,8 +90,8 @@ public static class TrainingMenus
             NoPos, GrowthDirection.Up),
         TrainingMenu.GroundBallHitting => new(AbilityKind.LaunchTendency, new[] { AbilityKind.Contact },
             NoPos, GrowthDirection.Down),
-        // 素振り（新設・issue #2067）: 主効果のスイングスピードは #2044 が配線（まだ AbilityKind に無い＝null）。
-        // それまでは副効果のミートだけが少し伸びる（パワーは伸ばさない＝パワーとスイングスピードを混同させない）。
+        // 素振り（新設・issue #2067）: 主効果は隠し能力スイングスピード（HiddenTraitCatalog.SwingSpeed の Growth）で伸びる。
+        // AbilityKind の能力ではないので、この表では null。副効果のミートも少し伸びる（パワーは伸ばさない＝パワーとスイングスピードを混同させない）。
         TrainingMenu.SwingPractice => new(null, new[] { AbilityKind.Contact }, NoPos),
         // シート打撃（新設・issue #2067）: 実戦形式で伸ばす能力（緩急への強さ/変化球対応/積極性）は
         // 隠し能力（HiddenTraitCatalog の Experience）へ実戦経験として入る。主効果・副効果の能力は無い。
