@@ -3422,3 +3422,22 @@ captures:
     manager: home
     view: panel
     window_calls: [FreezeLiveForCapture(true), EnterFastModeForCapture, FastTickForCapture(4), FastOpponentTimeoutForCapture, FastTickForCapture(0), shot, FastTickForCapture(5), shot]
+
+  # ── 中堅への本塁打がバックスクリーン等の壁に当たっても、球が壁を登らない（issue #2924）。StandHitDiag の rise（停止点−当たり点）が 0 以下 ──
+  - id: hr-wall-standard-2924
+    name: "中堅への本塁打が壁に当たって手前へ落ちる（standard・issue #2924）"
+    scenario: hr-wall-center-lab
+    manager: home
+    view: rig
+    probes: [StandHitDiag]
+    shots: [flight_end-0.6, flight_end, end]
+    video: {from: flight_end-1.2, to: end, fps: 10}
+  - id: hr-wall-chiba-2924
+    name: "中堅への本塁打が壁に当たって手前へ落ちる：スコアボードが壁の上にある球場（千葉・issue #2924）"
+    scenario: hr-wall-center-lab
+    manager: home
+    view: rig
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: chiba_final}
+    probes: [StandHitDiag]
+    shots: [flight_end-0.6, flight_end, end]
+    video: {from: flight_end-1.2, to: end, fps: 10}

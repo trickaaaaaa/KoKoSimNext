@@ -668,6 +668,14 @@ scenarios:
     top: true
     outs: 0
     seed: 20289273
+  - id: hr-wall-center-lab
+    name: 守備検証・本塁打が中堅の正面へ飛びバックスクリーンに当たる（1回表無死・issue #2924）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20296672   # 左へ2.9度・127m。係数変更で解が動いたら選び直す（StandHitDiag の当たり点の x が ±10m 以内）
   - id: hr-watch-right-lab
     name: 守備検証・本塁打を見送る（右翼・1回表無死）
     away: { school: "AI:tier=C", score: 0 }
