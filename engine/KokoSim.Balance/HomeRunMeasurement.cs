@@ -62,7 +62,7 @@ public static class HomeRunMeasurement
     private static string TierId(double a, double h) => string.Create(CultureInfo.InvariantCulture, $"tier-{a:F0}-{h:F0}");
 
     /// <summary>全条件を回したときの並び順。シードはこの通し番号で決まる（末尾に足せば既存のシードはずれない）。</summary>
-    private static List<string> SeedOrder(bool hasSave)
+    public static List<string> SeedOrder()
     {
         var order = new List<string> { "band" };
         order.AddRange(VenueStadiums.Select(st => "stadium-" + st.Id));
@@ -75,8 +75,9 @@ public static class HomeRunMeasurement
         for (var x = 0; x < TierLattice.Length; x++)
         for (var y = x; y < TierLattice.Length; y++)
             order.Add(TierId(TierLattice[x], TierLattice[y]));
-        if (hasSave) order.Add("manager-save");
         order.AddRange(new[] { "manager-approx", "real-autumn-finals", "autumn-finals-nation" });
+        // --save の有無によらず常に入れる（途中に入れると後ろの条件のシードが --save のときだけずれる・issue #3035）。
+        order.Add("manager-save");
         return order;
     }
 
@@ -89,7 +90,7 @@ public static class HomeRunMeasurement
         // 既定は C#既定＝実ゲームと同じ。YAML を渡したときも天候は剥がす（気温は条件ごとに明示で足す）。
         var baseCtx = GameSimulation.BuildContext(o.CoefficientsPath) with { Weather = null };
         // 条件ごとのシードは条件の通し番号で決める（--only で絞っても同じ条件は同じシード）。
-        var seedOrder = SeedOrder(o.SavePath is not null);
+        var seedOrder = SeedOrder();
         ulong Next(string id)
         {
             var k = seedOrder.IndexOf(id);

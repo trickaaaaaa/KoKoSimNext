@@ -671,7 +671,8 @@ public static class GrowthShape
         double CappedFielder, double CappedPitcher, double PredictedLinear, double PredictedCurve, Strength Strength);
 
     /// <summary>
-    /// 切り分けの結果。<see cref="Rows"/> は お任せ／長所に集中 × （今の曲線・必要exp一定・才能上限なし）の6行（並びは2行ずつ）。
+    /// 切り分けの結果。<see cref="Rows"/> は 今のままと試し（必要exp一定は <c>FlatExpReferenceLevels</c> の数だけ・才能上限なし・その組み合わせ）ごとに、
+    /// お任せ・長所に集中の2行ずつ（既定で10行）。並びは 今のまま／必要exp一定（Lv50）／必要exp一定（Lv35）／才能上限なし／必要exp一定（Lv35）＋才能上限なし。
     /// <list type="bullet">
     /// <item>① 必要expの増え方の寄与 ≈ 実測の差（お任せ−集中の得失点差）− 必要expを一定にしたときの実測の差</item>
     /// <item>② 効きの頭打ちの寄与 ≈ 折れ線で見込んだ差 − 直線で見込んだ差（今の必要exp）</item>

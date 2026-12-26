@@ -17,6 +17,25 @@ public sealed class BattedBallApexTests
 
     public BattedBallApexTests(ITestOutputHelper output) => _out = output;
 
+    /// <summary>
+    /// 捕られたファウルフライ（結果はアウト）は、フェアの内野フライ集計に混ざらず別の行に数える（issue #3035）。
+    /// 直す前は FoulFlyOuts が無く、内野フライのアウトにファウルフライが混ざっていた。
+    /// </summary>
+    [Fact]
+    public void FlyOutShape_CountsFoulFlyOutsSeparately_NotAsFairBattedBalls()
+    {
+        var p = AtBatSimulation.RunFlyOutShapeProfile(20000, 42UL, TestData.Find("coefficients.yaml"));
+        _out.WriteLine(p.ToMarkdown());
+
+        Assert.True(p.FoulFlyOuts >= 100, $"ファウルフライのアウトが少なすぎる: {p.FoulFlyOuts}");
+        // フェアの内訳（アウトの種類の和）はフェア打球数を超えない。
+        var fairOuts = p.InfieldFlyOuts + p.OutfieldFlyOuts + p.InfieldLinerOuts + p.OutfieldLinerOuts + p.GroundOuts;
+        Assert.True(fairOuts <= p.BattedBalls);
+        // 表に両方の行が出る。
+        Assert.Contains("ファウルフライのアウト", p.ToMarkdown());
+        Assert.Contains("外野ライナーのアウト", p.ToMarkdown());
+    }
+
     /// <summary>診断プローブの機構検証（軽量・非Heavy）。分位点の単調性・件数の整合を固定する。</summary>
     [Fact]
     public void ApexProfile_ReportsMonotoneQuantiles_AndConsistentCounts()

@@ -495,6 +495,6 @@ internal static class MonkeyMatch
         return "unknown";
     }
 
-    /// <summary>試合ケースの時間の使い方の目安（レポート用）。</summary>
+    /// <summary>試合ケースの条件の文章（回数・球場・両校の能力と采配。レポート用）。</summary>
     public static string Describe(MonkeyCase c) => Derive(c).Describe();
 }
