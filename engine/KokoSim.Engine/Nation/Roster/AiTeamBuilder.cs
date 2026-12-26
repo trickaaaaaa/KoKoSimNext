@@ -165,8 +165,9 @@ public static class AiTeamBuilder
             order.Add(Snap(best, PositionNumber(FieldSlots[slot])) with { Position = FieldSlots[slot] });
         }
 
-        // 控え野手＝先発に入らなかった野手を能力の合計（FielderScore）の高い順に取る（守備位置は見ない）。背番号は控え投手が実際に使った番号を除いた
-        // 残りを若い順に詰める（ベンチ入り20人制、StrengthTeamFactory と同じ規則）。採番は控え投手を
+        // 控え野手＝先発に入らなかった野手を能力の合計（FielderScore）の高い順に取る
+        // （守備位置は見ない）。背番号は控え投手が実際に使った番号を除いた残りを若い順に詰める
+        // （ベンチ入り20人制、StrengthTeamFactory と同じ規則）。採番は控え投手を
         // 確定させた後（下の bullpen）＝欠番を作らないため、ここでは人選だけして Snap は後回しにする。
         // マウンド組は控え投手枠へ回すのでここでは除く。
         var benchFielders = fielders.Where(p => !usedIds.Contains(p.Id))

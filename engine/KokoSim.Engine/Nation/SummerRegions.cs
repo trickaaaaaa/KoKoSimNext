@@ -139,7 +139,7 @@ public static class SummerRegions
     }
 
     /// <summary>分割県の学校の Split（0/1）。北海道は支部、東京は DistrictId（0/1）。未設定・範囲外だけ Id 偶奇
-    /// （負Idは偶奇のどちらにも一致しない＝-1を返す）。</summary>
+    /// （負の奇数 Id は偶奇のどちらにも一致しない＝-1を返す。負の偶数は `%` が 0 になり区画0へ入る）。</summary>
     internal static int SplitOf(School school)
     {
         if (school.PrefectureId == HokkaidoId && school.DistrictId is { } d && d >= 0 && d < HokkaidoBranches.Length)
@@ -167,7 +167,7 @@ public static class SummerRegions
     /// その学校が属する夏の区画名（"北北海道" / "神奈川" 等）。甲子園の出場校一覧が
     /// 「どこの代表か」を出すために引く（設計書05 §1.1）。
     ///
-    /// <para>どの区画にも属さない学校（分割県で地区が未設定かつ Id が負のときだけ）は県名へ落とす
+    /// <para>どの区画にも属さない学校（分割県で地区が未設定・範囲外かつ Id が負の奇数のときだけ）は県名へ落とす
     /// ＝呼び出し側で分岐させない。
     /// 乱数を使わない純関数。</para>
     /// </summary>
