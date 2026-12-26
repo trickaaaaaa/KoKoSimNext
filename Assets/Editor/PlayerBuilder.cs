@@ -236,7 +236,8 @@ namespace KokoSim.EditorTools
         /// </summary>
         internal static string[] MissingContent(System.Collections.Generic.IReadOnlyList<string> catalog,
             System.Collections.Generic.IReadOnlyList<string> staleStadiums,
-            string staleBakeVersion = null)
+            string staleBakeVersion = null,
+            System.Collections.Generic.IReadOnlyCollection<string> skipAudioDirs = null)
         {
             var list = new System.Collections.Generic.List<string>();
             if (KokoSim.UnityEditorTools.WebDemoBuild.HasLeftovers())
@@ -248,8 +249,20 @@ namespace KokoSim.EditorTools
             // 選手メッシュの焼きの版が古い（issue #2938）。購入素体が無い環境は上の「素材が欠けています」で既に止まるので二重に出さない
             if (staleBakeVersion != null && catalog.Count == 0)
                 list.Add($"選手メッシュの焼きが古いです（焼いた版 {staleBakeVersion} ＜ 今の版 {KokoSim.EditorTools.DuelVendorRegionBaker.BakeVersion}）。メニュー「KokoSim/Duel/選手の顔と領域を作り直す」を実行してください。");
+            list.AddRange(MissingAudio(skipAudioDirs, AssetDatabase.IsValidFolder));
+            return list.ToArray();
+        }
+
+        /// <summary>
+        /// 無い音の置き場。<paramref name="skipDirs"/> はその版で意図して外す置き場（ブラウザ版の場内放送の声・issue #2941）。
+        /// <paramref name="exists"/> は端末の素材に左右されずテストするための差し込み口。
+        /// </summary>
+        internal static string[] MissingAudio(System.Collections.Generic.IReadOnlyCollection<string> skipDirs, Func<string, bool> exists)
+        {
+            var list = new System.Collections.Generic.List<string>();
             foreach (var (dir, what, _) in RequiredAudioDirs)
-                if (!AssetDatabase.IsValidFolder(dir)) list.Add($"{what}がありません（{dir}）。素材リポジトリを取り込んでください。");
+                if ((skipDirs == null || !skipDirs.Contains(dir)) && !exists(dir))
+                    list.Add($"{what}がありません（{dir}）。素材リポジトリを取り込んでください。");
             return list.ToArray();
         }
 
@@ -276,6 +289,22 @@ namespace KokoSim.EditorTools
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, Target))
                 list.Add("Windows Build Support (Mono) が入っていません。Unity Hub → インストール → この版の「モジュールを加える」で入れてください。");
 
+            list.AddRange(CommonPreflight());
+
+            var backend = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);
+            if (backend != ScriptingImplementation.Mono2x)
+                list.Add($"Standalone のスクリプトバックエンドが {backend} です。Mac から Windows 版を作るには Mono が要ります。");
+
+            return list.ToArray();
+        }
+
+        /// <summary>
+        /// 機種に依らない確認（engine DLL・YAML・有効なシーン）。ブラウザ版（WebDemoBuild）も同じ物を通す（issue #2941）。
+        /// </summary>
+        internal static string[] CommonPreflight()
+        {
+            var list = new System.Collections.Generic.List<string>();
+
             // engine DLL と Resources/KokoSimData の YAML は Git 管理外の生成物（issue #785）。無いと起動直後に落ちる。
             var root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
             if (!File.Exists(Path.Combine(root, "Assets/Plugins/KokoSim/KokoSim.Engine.dll")))
@@ -285,10 +314,6 @@ namespace KokoSim.EditorTools
 
             if (!EditorBuildSettings.scenes.Any(s => s.enabled))
                 list.Add("Build Settings に有効なシーンがありません。");
-
-            var backend = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);
-            if (backend != ScriptingImplementation.Mono2x)
-                list.Add($"Standalone のスクリプトバックエンドが {backend} です。Mac から Windows 版を作るには Mono が要ります。");
 
             return list.ToArray();
         }

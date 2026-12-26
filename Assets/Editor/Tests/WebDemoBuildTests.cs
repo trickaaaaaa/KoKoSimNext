@@ -272,6 +272,30 @@ namespace KokoSim.EditorTests
             Assert.IsFalse(KokoSim.EditorTools.PlayerBuilder.StopsBuild(KokoSim.EditorTools.PlayerBuilder.Flavor.Bench));
         }
 
+        [Test]
+        public void WebMissingContent_SkipsWhatTheWebBuildDropsOnPurpose()
+        {
+            var none = System.Array.Empty<string>();
+            var kept = WebDemoBuild.KeptStadiumModels[1];
+            // 残さない球場の焼き残しは止めない・残す球場は止める
+            var baseline = WebDemoBuild.MissingContent(none, none);
+            Assert.AreEqual(baseline.Length, WebDemoBuild.MissingContent(none, new[] { "akita_not_kept" }).Length);
+            var stopped = WebDemoBuild.MissingContent(none, new[] { kept, "akita_not_kept" });
+            Assert.AreEqual(baseline.Length + 1, stopped.Length);
+            Assert.IsTrue(stopped.Any(m => m.Contains(kept) && !m.Contains("akita_not_kept")));
+            // 3D 素材の欠けは止める
+            Assert.IsTrue(WebDemoBuild.MissingContent(new[] { "装備 A" }, none).Any(m => m.Contains("装備 A")));
+            // 選手メッシュの焼きが古いのも Windows 版と同じく止める（#2938）
+            Assert.AreEqual(baseline.Length + 1, WebDemoBuild.MissingContent(none, none, "1").Length);
+
+            // 音が1つも無い端末でも、意図して外した声だけは言わない。ほかの音は言う（端末の素材に左右されないよう無い前提で聞く）
+            var all = KokoSim.EditorTools.PlayerBuilder.MissingAudio(null, _ => false);
+            var web = KokoSim.EditorTools.PlayerBuilder.MissingAudio(WebDemoBuild.WebExcludedResourceDirs, _ => false);
+            Assert.IsTrue(all.Any(m => m.Contains("VoiceVox")));
+            CollectionAssert.AreEqual(all.Where(m => !m.Contains("VoiceVox")).ToArray(), web);
+            Assert.IsTrue(web.Any(m => m.Contains("Suno")), "曲まで検査から外している");
+        }
+
         /// <summary>
         /// 音を読むコードの Resources 読み先が、ビルド前の欠け検査の表に全部載っている（issue #2940）。
         /// ファイル名を決め打ちせず AudioClip を読む .cs を全部見る＝音を読むクラスを足したときも拾う。
