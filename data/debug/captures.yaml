@@ -773,6 +773,7 @@ captures:
   - id: timeout-offense-1175-left
     name: "攻撃伝令の場面・左打者（issue #1175）"
     scenario: offense-timeout-left-lab
+    overrides: {DuelTuning.BatterForceLeftForCapture: true}   # 左打者は場面まかせにせず、撮影用の切り替えで左打席に固定する（issue #2946）
     manager: away
     view: panel
     duel_seconds: 17.0
@@ -1089,10 +1090,11 @@ captures:
     duel_seconds: 3.0
     video: {from: start, to: end, fps: 24}
     probes: [BatterRootDiag]
-    overrides: {DuelTuning.BuntHitFinishOverrideForCapture: 1.433}
+    overrides: {DuelTuning.BatterForceLeftForCapture: true, DuelTuning.BuntHitFinishOverrideForCapture: 1.433}
   - id: bunt-hit-finish-1141-new-L
     name: "バントを当てた後の打者の止まり方・左打者・新（既定）（issue #1141）"
     scenario: offense-timeout-left-lab
+    overrides: {DuelTuning.BatterForceLeftForCapture: true}   # 左打者は場面まかせにせず、撮影用の切り替えで左打席に固定する（issue #2946）
     manager: away
     force: BuntInPlay
     sign: Bunt
@@ -1105,6 +1107,7 @@ captures:
   - id: bunt-stance-1660-L
     name: "バントの構え・左打者（issue #1660）"
     scenario: offense-timeout-left-lab
+    overrides: {DuelTuning.BatterForceLeftForCapture: true}   # 左打者は場面まかせにせず、撮影用の切り替えで左打席に固定する（issue #2946）
     manager: away
     force: BuntInPlay
     sign: Bunt
@@ -1141,6 +1144,7 @@ captures:
   - id: safety-stance-1658-L
     name: "セーフティバントの構え直し・左打者（issue #1658）"
     scenario: offense-timeout-left-lab
+    overrides: {DuelTuning.BatterForceLeftForCapture: true}   # 左打者は場面まかせにせず、撮影用の切り替えで左打席に固定する（issue #2946）
     manager: away
     force: BuntInPlay
     sign: SafetyBunt
@@ -2418,7 +2422,7 @@ captures:
 
   # ── 打者のトップ・踏み出し（design-18 §4.5-㉗・2026-12-05）。肩の開き 35°・バット仰角 60°・踏み出しと腰を半分まっすぐへ・本塁へ6cm ──
   # -old は撮影用の切り替えで v26 までの絵へ戻したもの。肩・腰の角度は BatterCoilDiag、体の横位置は BatterBodyDiag、芯→打点は BatContactDiag。
-  # 左打者は場面で作れない（offense-timeout-left-lab は右打者が出る）ので、撮影用の切り替えで左打席に立たせる。
+  # 左打者は場面（生成まかせ）では保証できないので、撮影用の切り替え BatterForceLeftForCapture で左打席に立たせる。offense-timeout-left-lab を使う左打者レシピも同じ切り替えで固定している（issue #2946）。
   - id: batter-top-old
     name: "打者のトップ: 右打者・振る・旧（v26 まで）"
     scenario: fresh-start

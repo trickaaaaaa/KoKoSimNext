@@ -395,7 +395,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    batter: 3   # 撮影の既定シード（1）で先攻の3番が左打ち（上谷）
+    batter: 3   # 3番から。左打ちは保証しない（生成まかせ）＝使うレシピは overrides の DuelTuning.BatterForceLeftForCapture で左打席に固定する（issue #2946）
     seed: 20260771
 
   - id: offense-timeout-bottom-lab
