@@ -113,9 +113,21 @@ namespace KokoSim.Unity.Match
                 : new[] { "steal", "bunt" };
 
         // 撮影用の static を Play 終了で元へ戻す（Domain Reload 無効でも次の Play へ引きずらない）
-        private void OnDestroy() => MatchLiveController.CaptureContextOverride = null;
+        private void OnDestroy()
+        {
+            _guard?.Restore();
+            MatchLiveController.CaptureContextOverride = null;
+        }
+
+        private KokoSim.Unity.Match.CaptureHarnessGuard _guard;
 
         private IEnumerator Start()
+        {
+            _guard = new KokoSim.Unity.Match.CaptureHarnessGuard();
+            return _guard.Wrap(Body());
+        }
+
+        private IEnumerator Body()
         {
             Application.runInBackground = true;
             Time.captureDeltaTime = 1f / 30f;

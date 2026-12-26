@@ -112,7 +112,6 @@ namespace KokoSim.Unity.Components
         /// <summary>
         /// ランクチップ（KokoSimTheme.uss の .grade 系＝旧ミラー）。
         /// components.uss を読み込んでいない画面（選手一覧・ホーム・大会）向けの互換口。
-        /// 部品辞書を読んでいない休眠画面（MatchScreen）が残るので、まだ廃止しない。
         /// </summary>
         public static Label RankChipLegacy(string grade, RankChipSize size = RankChipSize.Normal)
         {

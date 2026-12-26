@@ -97,8 +97,14 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 守備適性の9ポジション（投捕一二三遊左中右）の実効守備力の値（<see cref="AptitudeGradesOf"/> と同じ定義・同じ並び）。
-        /// 選手交代の比較（9列の表）でランクと数値を並べるのに使う。自校の名簿に居ない選手は null。
+        /// 守備適性の9ポジション（投捕一二三遊左中右）の実効守備力の値（issue #452）。選手交代の比較（9列の表）で
+        /// ランクと数値を並べるのに使う。名簿（RosterService）へ <see cref="Player.SourceId"/> で join して引く。
+        /// 試合中の <see cref="Player.FieldingByPosition"/> は怪我・スランプの補正込みの値なので使わず、通算成績と同じ seam を通す。
+        /// <para><b>自校の選手だけ</b>（<paramref name="schoolId"/> で判定・issue #923）。名簿は自校のものしか無く、
+        /// 選手IDは校ごとに1から振るので、校IDを見ずに引くと相手校の選手に<b>同じ番号の自校選手</b>の適性が出る。
+        /// 相手校・名簿に居ない選手は <b>null</b>。呼び出し側は「—」を出す。</para>
+        /// <para>値は<b>実効守備力</b>＝ Fielding × 適性補正（issue #371 でメンバー設定・スタメン設定が
+        /// 採った定義と同じ）。生の適性ランクは出さない＝3画面で同じものを見せる。</para>
         /// </summary>
         public IReadOnlyList<int> AptitudeValuesOf(int schoolId, int? sourceId)
         {
@@ -108,28 +114,6 @@ namespace KokoSim.Unity.Match
             var values = new List<int>(AptOrder.Length);
             foreach (var pos in AptOrder) values.Add(EffectiveFielding.Rank(found, pos, FieldingCoeff.Default));
             return values;
-        }
-
-        /// <summary>
-        /// 守備適性の9ポジション（投捕一二三遊左中右）のランク（issue #452）。名簿（RosterService）へ
-        /// <see cref="Player.SourceId"/> で join して引く。試合中の <see cref="Player.FieldingByPosition"/> は
-        /// 怪我・スランプの補正込みの値なので使わず、通算成績と同じ seam を通す。
-        /// <para><b>自校の選手だけ</b>（<paramref name="schoolId"/> で判定・issue #923）。名簿は自校のものしか無く、
-        /// 選手IDは校ごとに1から振るので、校IDを見ずに引くと相手校の選手に<b>同じ番号の自校選手</b>の適性が出る。
-        /// 相手校・名簿に居ない選手は <b>null</b>。呼び出し側は「—」を出す。</para>
-        /// <para>値は<b>実効守備力ランク</b>＝ Fielding × 適性補正（issue #371 でメンバー設定・スタメン設定が
-        /// 採った定義と同じ）。生の適性ランクは出さない＝3画面で同じものを見せる。</para>
-        /// </summary>
-        public IReadOnlyList<string> AptitudeGradesOf(int schoolId, int? sourceId)
-        {
-            if (!_lookup.IsManagerSchool(schoolId)) return null;
-            var found = FindDeveloping(sourceId);
-            if (found == null) return null;
-
-            var grades = new List<string>(AptOrder.Length);
-            foreach (var pos in AptOrder)
-                grades.Add(Tiers.FromStrength(EffectiveFielding.Rank(found, pos, FieldingCoeff.Default)).ToString());
-            return grades;
         }
 
         /// <summary>
@@ -195,14 +179,6 @@ namespace KokoSim.Unity.Match
         /// <summary>守備位置の2文字表記（HUDは横に余裕があるので1文字略記より読みやすい方を使う）。</summary>
         public static string PosJp(FieldPosition pos) => FieldPositionNames.Kanji2(pos);
 
-        /// <summary>
-        /// 登板順の表記（1=先発、2以降は「N番手」）。
-        /// <b>マッチアップHUDはこれを使わない</b>——「N番手」は数字＋和文の混植で、当時は Oswald（.f-num）が
-        /// 欧文専用だったため Label を分ける作法（設計書16 §2）で HUD 側は <see cref="LivePitcherToday.ReliefOrder"/>
-        /// から直接組んでいる（設計書22 で数字も Noto Sans JP になり分けは必須でなくなったが、その組み方を残している）。1ラベルで足りる他の表示用に残してある。
-        /// </summary>
-        public static string ReliefLabel(int reliefOrder) => reliefOrder <= 1 ? "先発" : reliefOrder + "番手";
-
         public static string ThrowsLabel(Handedness h) => HandednessLabels.Throws(h);
         public static string BatsLabel(Handedness h) => HandednessLabels.Bats(h);
 
@@ -251,19 +227,8 @@ namespace KokoSim.Unity.Match
         public static string DirectionAbbr(double bearingDeg) =>
             bearingDeg < -15.0 ? "左" : bearingDeg > 15.0 ? "右" : "中";
 
-        /// <summary>その打席で打者が出塁したか（略記チップの点灯判定）。</summary>
-        public static bool Reached(PlateAppearanceResult r) =>
-            r is PlateAppearanceResult.Single or PlateAppearanceResult.Double
-                or PlateAppearanceResult.Triple or PlateAppearanceResult.HomeRun
-                or PlateAppearanceResult.Walk or PlateAppearanceResult.HitByPitch
-                or PlateAppearanceResult.ReachedOnError;
-
-        /// <summary>打率表記（.342／通算なしは「—」）。</summary>
-        public static string Avg(BattingStatLine? b) => b is null ? "—" : FormatAvg(b.Average);
         /// <summary>打率表記（.342 形式）。1試合ぶんの打率（試合結果画面）もこの書式に揃える。</summary>
         public static string Avg(double average) => FormatAvg(average);
-        /// <summary>防御率表記（2.14／登板なしは「—」）。</summary>
-        public static string Era(PitchingStatLine? p) => p is null ? "—" : p.EraText;
 
         /// <summary>
         /// 対決ビューHUD用のライブ打率（通算＋本日の合算, issue #449）。
@@ -297,14 +262,6 @@ namespace KokoSim.Unity.Match
             return outs > 0 ? (earnedRuns * 27.0 / outs).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "—";
         }
 
-        /// <summary>今日の成績（例 2-1、打点があれば 2-1 ①）。</summary>
-        public static string TodayLine(int atBats, int hits, int rbi)
-        {
-            var s = atBats + "-" + hits;
-            if (rbi > 0) s += " " + CircledRbi(rbi);
-            return s;
-        }
-
         private static string FormatAvg(double avg)
         {
             // .342 形式（先頭0を省く）。
@@ -313,12 +270,5 @@ namespace KokoSim.Unity.Match
         }
 
         // （背番号は Player.UniformNumber をエンジン集計から引くため、UI 側の位置フォールバックは廃止）
-
-        // 打点のマル数字（①〜⑳、超過は (n)）。
-        private static string CircledRbi(int n)
-        {
-            const string circled = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
-            return n >= 1 && n <= circled.Length ? circled[n - 1].ToString() : "(" + n + ")";
-        }
     }
 }

@@ -97,7 +97,7 @@ supersedes: design-19「デーゲーム・フルNB」の面・枠・影・カー
 
 > ※ **MatchResult は G3 の対象から外す**（2026-11-28 オーナー判断・issue #1673）。G3 の時点（2026-11-09）では他の画面と同じく画面ルートに `sbk` を付けていたが、その後 #1198（コミット 9051f09e）で試合結果画面は専用の器へ作り直され、`MatchResult.uxml` は `sbk` も `scorebook.uss` も使っていない。この見た目を正とし、器・色・書体は §10 に書く（試合画面の左右のチーム欄 #1197 も同じ扱い）。
 
-試合中の画面（MatchLive / MatchScreen / MatchDetail の盤面 / 交代パネル）は G0 の書体・調子色だけが効き、面は今のまま。
+試合中の画面（MatchLive / MatchDetail の盤面 / 交代パネル）は G0 の書体・調子色だけが効き、面は今のまま。
 
 ## 6. 正典の改訂（G4で CLAUDE.md・UI-BUILD-METHOD.md へ反映済み 2026-11-10）
 

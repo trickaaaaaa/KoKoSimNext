@@ -54,8 +54,6 @@ namespace KokoSim.Unity.Match
         public int OffenseTimeoutsLeft, DefenseTimeoutsLeft;
         /// <summary>「伝令を送る」を押せるか（残り・解決中・この中断で送信済みをまとめた結果）。</summary>
         public bool TimeoutEnabled;
-        /// <summary>この中断で既に伝令を送ったか。</summary>
-        public bool TimeoutSent;
 
         /// <summary>「申告敬遠」を出すか（自校が守備のときだけ）。</summary>
         public bool IntentionalWalkVisible;
@@ -67,8 +65,6 @@ namespace KokoSim.Unity.Match
 
         /// <summary>いまの攻守の伝令の残り。</summary>
         public int CurrentTimeoutsLeft => ManagerOnOffense ? OffenseTimeoutsLeft : DefenseTimeoutsLeft;
-        /// <summary>もう一方（使えない側）の伝令の残り。</summary>
-        public int OtherTimeoutsLeft => ManagerOnOffense ? DefenseTimeoutsLeft : OffenseTimeoutsLeft;
 
         /// <summary>打者行の詳細「1番 三塁」。0・不明の項目は飛ばす。</summary>
         public static string BatterDetail(int order, FieldPosition position)

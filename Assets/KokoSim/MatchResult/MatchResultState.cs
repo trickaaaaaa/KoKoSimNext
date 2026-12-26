@@ -331,7 +331,7 @@ namespace KokoSim.Unity.MatchResult
             return sb.ToString();
         }
 
-        /// <summary>野手成績の「位」欄（試合画面の成績タブ MatchState が使う）。<see cref="PosOf"/> と同じ並び。</summary>
+        /// <summary>野手成績の「位」欄。<see cref="PosOf"/> と同じ並び。</summary>
         public static string PosText(BattingLine b) => PosTextOf(b.Entry, b.Position, b.Positions);
 
         /// <summary>申告敬遠の打席の札（「本日の打席」・試合結果の打席表。2〜3字が基本の札なので短く。速報は「申告敬遠」のまま・issue #2969）。</summary>
