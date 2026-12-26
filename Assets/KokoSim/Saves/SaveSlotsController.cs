@@ -525,7 +525,7 @@ namespace KokoSim.Unity.Saves
         {
             if (SaveGameIO.LastSavedAt is not { } at)
                 return "この進行はまだ一度も保存していません。";
-            return $"最後の保存: {SeasonClock.CurrentLabel(at.YearIndex, at.Week)}（{at.ElapsedTo(SavePoint.Now())}）";
+            return $"最後の保存: {SeasonClock.CurrentLabel(at.YearIndex, at.Week)}（{at.ElapsedTo(SavePoint.Now(), SaveGameIO.UnsavedProgress)}）";
         }
 
         private void OnTitleConfirm()

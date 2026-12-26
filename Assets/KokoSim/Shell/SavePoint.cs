@@ -47,15 +47,19 @@ namespace KokoSim.Unity.Shell
         /// <summary>
         /// この時点から <paramref name="now"/> までの経過。「12週前」「3日前」、進んでいなければ「保存済み」。
         /// 週が進んでいれば週で、同じ週のまま大会の日だけ進んでいれば日で言う（オーナー決定 2026-12-23）。
+        /// 同じ日・同じ週のまま <paramref name="unsavedProgress"/> なら「保存していない進行があります」（オーナー決定 2026-12-25・issue #2934）。
         /// </summary>
-        public string ElapsedTo(SavePoint now)
+        public string ElapsedTo(SavePoint now, bool unsavedProgress = false)
         {
             var weeks = GameClock.AbsoluteWeekOf(now.YearIndex, now.Week) - GameClock.AbsoluteWeekOf(YearIndex, Week);
             if (weeks > 0) return weeks + "週前";
-            if (now._dayOfYear is not { } today) return "保存済み";
+            if (now._dayOfYear is not { } today) return Same();
             // 保存したのが大会に入る前なら、開幕からの日数
             var days = _dayOfYear is { } saved ? today - saved : now._tournamentDay;
-            return days > 0 ? days + "日前" : "保存済み";
+            return days > 0 ? days + "日前" : Same();
+
+            // 同じ日・同じ週のうちに進めた分（試合・イベントの選択）があれば「保存済み」と言わない（issue #2934）
+            string Same() => unsavedProgress ? "保存していない進行があります" : "保存済み";
         }
     }
 }

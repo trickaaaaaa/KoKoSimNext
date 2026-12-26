@@ -54,6 +54,7 @@ namespace KokoSim.Unity.Shell
                 {
                     picked = contracts[System.Math.Clamp(value, 0, contracts.Count - 1)];
                     ManagerService.Contracts.SetLevel(ScoutPitch.ContractId, picked.Level);
+                    SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
                     if (picked.Level <= 0)
                     {
                         ScoutService.SelectedField = ScoutField.Omakase;

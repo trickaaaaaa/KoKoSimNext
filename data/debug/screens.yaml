@@ -4547,3 +4547,33 @@ screens:
       - wait: 3
       - read: sc-scout
       - shot: 02-higher-tier
+
+  # ── 保存の後に、日も週も進まない進行（道具の購入）をしてからタイトルへ戻る確認を開く（issue #2934） ──
+  - id: title-confirm-unsaved-2934
+    name: "タイトルへ戻る確認：保存直後は「保存済み」、買い物の後は「保存していない進行があります」（issue #2934）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - set: {ManagerService.Manager.Funds: 500}
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - call: DoSave("manual1")
+      - wait_idle: ""
+      - wait: 5
+      - call: OnTitleRequest()
+      - wait: 3
+      - read: ss-title-since
+      - shot: 01-saved
+      - call: OnTitleCancel()
+      - show: ManagementScreen
+      - wait: 5
+      - call: Buy("gear_batting")
+      - wait: 5
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - call: OnTitleRequest()
+      - wait: 3
+      - read: ss-title-since
+      - shot: 02-unsaved

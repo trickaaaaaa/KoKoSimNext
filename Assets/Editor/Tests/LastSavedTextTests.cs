@@ -1,3 +1,5 @@
+using System.Linq;
+using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Unity.Saves;
 using KokoSim.Unity.Shell;
@@ -72,6 +74,97 @@ namespace KokoSim.EditorTests
             EnterSenbatsu();
             GameSession.Current.AdvanceDay();
             StringAssert.EndsWith("（1日前）", SaveSlotsController.LastSavedText());
+        }
+
+        [Test]
+        public void ProgressInTheSameDay_IsNotSaid_AsSaved()
+        {
+            EnterSenbatsu();
+            Save();
+            SaveGameIO.MarkProgress();   // 公式戦の消化（CompleteMatch / PlayMatch）が立てる印
+            StringAssert.EndsWith("（保存していない進行があります）", SaveSlotsController.LastSavedText());
+            Save();
+            StringAssert.EndsWith("（保存済み）", SaveSlotsController.LastSavedText());
+        }
+
+        [Test]
+        public void ProgressInTheSameWeekOutsideTournament_IsNotSaid_AsSaved()
+        {
+            Save();
+            SaveGameIO.MarkProgress();   // 練習試合の消化（CompletePracticeMatch）が立てる印
+            StringAssert.EndsWith("（保存していない進行があります）", SaveSlotsController.LastSavedText());
+            GameClock.Advance(1);
+            StringAssert.EndsWith("（1週前）", SaveSlotsController.LastSavedText());
+        }
+
+        [Test]
+        public void WatchingAnOfficialMatch_MarksProgress_AndIsNotSaid_AsSaved()
+        {
+            EnterSenbatsu();
+            Save();
+            Assert.IsFalse(SaveGameIO.UnsavedProgress);
+            var live = GameSession.Current.BeginMatch();   // ライブ観戦の経路（MatchStartFlow → CompleteMatch）
+            var result = live.Progression.SkipDelegateToAi(live.ManagerIsAway, 50);
+            GameSession.Current.CompleteMatch(result);
+            Assert.IsTrue(SaveGameIO.UnsavedProgress, "CompleteMatch が印を立てる");
+            StringAssert.EndsWith("（保存していない進行があります）", SaveSlotsController.LastSavedText());
+        }
+
+        [Test]
+        public void AutoPlayingAnOfficialMatch_MarksProgress()
+        {
+            EnterSenbatsu();
+            Save();
+            GameSession.Current.PlayMatch();
+            Assert.IsTrue(SaveGameIO.UnsavedProgress);
+        }
+
+        [Test]
+        public void FinishingAPracticeMatch_MarksProgress()
+        {
+            var opponent = NationService.PrefectureSchools.First(x => x.Id != NationService.ManagerSchoolId);
+            Save();
+            GameSession.Current.EnterPracticeMatchFlow(opponent, 10);
+            GameSession.Current.CompletePracticeMatch(new GameResult
+            {
+                AwayName = opponent.Name, HomeName = "自校", AwayRuns = 1, HomeRuns = 2, InningsPlayed = 9, TotalPitches = 0, PitcherChanges = 0,
+                HomeBatting = new BattingLine[0], AwayBatting = new BattingLine[0],
+                HomePitching = new PitchingLine[0], AwayPitching = new PitchingLine[0],
+            });
+            Assert.IsTrue(SaveGameIO.UnsavedProgress);
+            StringAssert.EndsWith("（保存していない進行があります）", SaveSlotsController.LastSavedText());
+        }
+
+        [Test]
+        public void BuyingAndContracts_MarkProgress_ButRefusedOnesDoNot()
+        {
+            var state = new KokoSim.Unity.Management.ManagementState();
+            void Marks(string what, System.Action act)
+            {
+                Save();
+                act();
+                Assert.IsTrue(SaveGameIO.UnsavedProgress, what);
+                StringAssert.EndsWith("（保存していない進行があります）", SaveSlotsController.LastSavedText());
+            }
+            ManagerService.Manager.Funds = 0;
+            Save();
+            state.Buy("gear_batting");
+            Assert.IsFalse(SaveGameIO.UnsavedProgress, "買えなかったら何も変わっていない");
+
+            ManagerService.Manager.Funds = 5000;
+            Marks("購入", () => state.Buy("gear_batting"));
+            Marks("契約", () => state.Sign("coach_batting"));
+            Marks("解約", () => state.Cancel("coach_batting"));
+            Marks("解約の取り消し", () => state.CancelCancel("coach_batting"));
+            Marks("契約の更新の確定", () => ContractRenewalService.Confirm());
+        }
+
+        [Test]
+        public void ResettingForANewGame_ClearsTheMark()
+        {
+            SaveGameIO.MarkProgress();
+            SaveGameIO.ResetForNewGame();
+            Assert.IsFalse(SaveGameIO.UnsavedProgress);
         }
 
         [Test]

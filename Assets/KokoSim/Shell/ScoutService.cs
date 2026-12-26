@@ -112,6 +112,7 @@ namespace KokoSim.Unity.Shell
             // 訪問が成立したら、その時点の手応えを候補へ残す（争奪戦で競合校が動いた後の値）。
             if (outcome == ScoutVisitOutcome.Visited || outcome == ScoutVisitOutcome.VisitedWithRivalMove)
             {
+                SaveGameIO.MarkProgress();   // 日も週も進まない進行（issue #2934）
                 var p = At(index);
                 UpdateResponse(p);
                 AskPromise(p, index);
