@@ -242,6 +242,31 @@ public sealed class MatchScoutViewTests
         new(DhTeam("A", 100), DhTeam("H", 200), new GameContext { CaptureTimelines = true }, 7UL);
 
     [Fact]
+    public void Roster_AtThreeOuts_LightsTheShownHalfsBatter_NotTheEngineNextHalfPitcher()
+    {
+        // issue #3010: 3アウト目の打席が確定するとエンジンは次の半回へ進むが、画面はまだその球を描いている。
+        // 能力ビューアは画面の半回を渡して「いま」を引く（渡さないと攻守が逆の側の投手に付く）。
+        var prog = NewDhProg();
+        var found = false;
+        while (prog.Advance())
+        {
+            var shownIsTop = prog.Current!.IsTop;
+            if (prog.IsTeamOnOffense(teamIsAway: true) == shownIsTop) continue;
+            var shownBatting = shownIsTop;   // 表なら先攻 away が攻撃中
+            var engineRows = MatchScoutView.Roster(prog.SubstitutionOptions(shownBatting));
+            Assert.Equal(ScoutSection.Pitcher, engineRows.Single(r => r.IsNow).Section);
+
+            var rows = MatchScoutView.Roster(prog.SubstitutionOptions(shownBatting, shownIsTop));
+            var now = rows.Single(r => r.IsNow);
+            Assert.Equal(ScoutSection.Lineup, now.Section);
+            Assert.Equal(prog.SubstitutionOptions(shownBatting, shownIsTop).UpcomingBatterSlot + 1, now.Order);
+            found = true;
+            break;
+        }
+        Assert.True(found, "3アウトで終わる打席が1つも無かった");
+    }
+
+    [Fact]
     public void Roster_AgreesWithLiveLineupPositions_InARealDhGame()
     {
         var prog = NewDhProg();

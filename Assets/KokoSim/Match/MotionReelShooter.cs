@@ -213,6 +213,7 @@ namespace KokoSim.Unity.Match
             int pa = 0, guard = 0;
             bool prevWindow = false, prevMid = false;
             int midEpoch = 0, paEpoch = 0;
+            bool prevPaHead = false;
             object prevPa = null;
 
             try
@@ -227,11 +228,15 @@ namespace KokoSim.Unity.Match
                     prevMid = midNow;
                     if (!ReferenceEquals(_ctrl.CurrentPa, prevPa)) { prevPa = _ctrl.CurrentPa; paEpoch++; }
 
+                    // 打席数は「打席の頭の窓」で数える（球ごとの窓で数えると MaxPa が球数になる。MidPaPlayShooter と同じ・issue #3010）
+                    bool paHead = _ctrl.AtPaHeadWindowForCapture;
+                    if (paHead && !prevPaHead) pa++;
+                    prevPaHead = paHead;
+
                     // ── 采配・強制（窓の頭で1回だけ）─────────────────────
                     bool win = _ctrl.AtWindowForCapture;
                     if (win && !prevWindow)
                     {
-                        pa++;
                         // まだ撮れていない稀プレーを**強制で出す**（設計書17 §6.1・ForcedOutcome）。
                         // 確率を上げて起きるまで待つ必要は無く、該当ゲートの抽選を1.0へ寄せて1打席で出す。
                         // 強制した試合は HasForcedOutcomes が立って digest・統計から自動的に外れる。
