@@ -78,6 +78,7 @@ namespace KokoSim.Unity.MatchResult
             }
             var r = prog.FinishRemaining();
             Debug.Log("[MR] ibb requested=" + ibb + " inLog=" + System.Linq.Enumerable.Count(r.Log, e => e.IntentionalWalk));
+            foreach (var e in r.Log) if (e.IntentionalWalk) Debug.Log("[MR] ibbAt " + e.Inning + (e.IsTop ? "表 " : "裏 ") + e.BatterName + " order=" + e.BatterOrder);
             ctrl.RenderForCapture(r, managerIsAway: false, AwayName, HomeName);
         }
 
