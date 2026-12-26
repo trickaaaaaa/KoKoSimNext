@@ -47,6 +47,18 @@
 #   shot: 01-name | {name: 01-name, h: 1400}   いまの画面を撮る（同時に書体監査を summary.json へ）
 
 screens:
+  # ── #3012 Shell 軽バグ7件: 通知欄（約束の知らせ・成長文）が載るホームを撮る ──
+  - id: home-feed-3012
+    name: "ホームの通知欄（#3012・新規ゲーム直後と1週後。前の進行の新聞材料が出ないこと）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - show: HomeScreen
+      - wait: 10
+      - shot: 01-home-new
+      - advance_weeks: 1
+      - show: HomeScreen
+      - wait: 10
+      - shot: 02-home-week1
   # ── 製品版（スレッドのある側）の通し確認・Web 体験版の直しで壊れていないか（#1323） ──
 
   - id: regression-playthrough-1323
