@@ -201,6 +201,35 @@ public sealed class FlyReadModelTests
     }
 
     [Fact]
+    public void DroppedFly_RunnerOnFirstForcedAtSecond_IsFieldersChoiceNotError()
+    {
+        // issue #3064（規則 9.12(d)(4)）: 落球でも拾い直して一塁走者を二塁で封殺できたら、野選として BatterSafeOnFc で伝える
+        // （失策出塁のままにしない）。走者の動き・アウトは単打の場合と同じ。
+        Player batter = Runner();
+        var basesSingle = new BaseState { First = Runner() };
+        var single = BaserunningModel.ApplyDetailed(
+            basesSingle, PlateAppearanceResult.Single, batter, 0, C, new SequenceRandom(0.99, 0.999), collectMoves: true, BlooperToRight());
+        var basesErr = new BaseState { First = Runner() };
+        var (runs, extraOuts, _, batterSafeOnFc, _, moves) = BaserunningModel.ApplyDetailed(
+            basesErr, PlateAppearanceResult.ReachedOnError, batter, 0, C, new SequenceRandom(0.99, 0.999), collectMoves: true, BlooperToRight());
+        Assert.Equal(0, runs);
+        Assert.Equal(1, extraOuts);
+        Assert.True(batterSafeOnFc);
+        Assert.Contains(moves, x => x is { FromBase: 1, ToBase: 2, Out: true, Force: true });
+        Assert.Equal(single.Item2, extraOuts);
+    }
+
+    [Fact]
+    public void DroppedFly_RunnerSafeAtSecond_StaysReachedOnError()
+    {
+        var bases = new BaseState { First = Runner() };
+        var (_, extraOuts, _, batterSafeOnFc, _, _) = BaserunningModel.ApplyDetailed(
+            bases, PlateAppearanceResult.ReachedOnError, Runner(), 0, C, new SequenceRandom(0.0, 0.0), collectMoves: true, BlooperToRight());
+        Assert.False(batterSafeOnFc);
+        Assert.Equal(0, extraOuts);
+    }
+
+    [Fact]
     public void RunnerOnFirstWhoReadsHit_IsNotForcedAtSecond()
     {
         var bases = new BaseState { First = Runner() };

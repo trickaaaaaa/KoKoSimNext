@@ -122,13 +122,25 @@ public sealed class PitcherRoundTripTests
         st.NoteInning(6);
         Assert.True(st.RelieveWith(st.CurrentLineup.First(p => p.Name == "右"), null, allowBenchBackfill: false)); // 先発→右翼
         Assert.True(st.RelieveWith(At(st, FieldPosition.RightField), null, allowBenchBackfill: false));           // 先発が戻る（1度目）
-        Assert.True(st.RelieveWith(At(st, FieldPosition.RightField), null, allowBenchBackfill: false));           // 右が再登板＝先発はまた右翼へ
-        Assert.False(st.RelieveWith(At(st, FieldPosition.RightField), null, allowBenchBackfill: false));          // 先発が戻る（2度目）は不可
-        Assert.Equal("右", st.CurrentPitcher.Name);
-
-        st.NoteInning(7);
-        Assert.True(st.RelieveWith(At(st, FieldPosition.RightField), null, allowBenchBackfill: false));
+        // 同じ回に投手へ戻った選手は、また守備へ回せない（規則5.10(d)・issue #3064）。状態は変わらない
+        Assert.False(st.RelieveWith(At(st, FieldPosition.RightField), null, allowBenchBackfill: false));
         Assert.Equal("先発", st.CurrentPitcher.Name);
+
+        st.NoteInning(7);   // 次の回なら同じ入替ができる
+        Assert.True(st.RelieveWith(At(st, FieldPosition.RightField), null, allowBenchBackfill: false));
+        Assert.Equal("右", st.CurrentPitcher.Name);
+    }
+
+    [Fact]
+    public void PitcherWhoWasMovedToAnotherFieldPosition_CanStillShuffleInTheSameInning()
+    {
+        // 投手→野手→野手は規則上できる（高校野球特別規則）。守備へ回った投手を別の守備位置へ動かす入替は断らない。
+        var st = new TeamState(NoBullpenTeam("T"));
+        st.NoteInning(4);
+        Assert.True(st.RelieveWith(st.CurrentLineup.First(p => p.Name == "右"), null, allowBenchBackfill: false));   // 先発→右翼
+        var slotA = st.CurrentLineup.ToList().FindIndex(p => p.Position == FieldPosition.RightField);
+        var slotB = st.CurrentLineup.ToList().FindIndex(p => p.Position == FieldPosition.LeftField);
+        Assert.True(st.SwapDefensivePositions(slotA, slotB));
     }
 
     [Fact]

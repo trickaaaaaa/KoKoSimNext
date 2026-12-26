@@ -194,7 +194,7 @@ internal static class SubstitutionCommands
         if (!team.MayNominateAsPitcher(candidates[candidateIndex])) return false;   // 週の球数上限（issue #2476）
         team.NoteInning(p.Inning);
         var pick = candidates[candidateIndex];
-        if (!team.CanRelieveWith(pick)) return false;
+        if (!team.CanRelieveWith(pick, backfill: p.Ctx.ReliefBackfill)) return false;
         TakeMoundFirst(p, team, teamIsAway);
         if (!team.RelieveWith(pick, p.Ctx.ReliefBackfill)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
@@ -217,7 +217,7 @@ internal static class SubstitutionCommands
         if (!team.MayNominateAsPitcher(candidates[candidateIndex])) return false;   // 週の球数上限（issue #2476）
         team.NoteInning(p.Inning);
         var pick = candidates[candidateIndex];
-        if (!team.CanRelieveWith(pick, starterToField)) return false;
+        if (!team.CanRelieveWith(pick, starterToField, allowBenchBackfill: false, backfill: p.Ctx.ReliefBackfill)) return false;
         TakeMoundFirst(p, team, teamIsAway);
         if (!team.RelieveWith(pick, p.Ctx.ReliefBackfill, allowBenchBackfill: false, starterToField: starterToField)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。

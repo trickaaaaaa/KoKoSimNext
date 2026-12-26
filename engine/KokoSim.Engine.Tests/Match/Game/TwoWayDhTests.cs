@@ -325,9 +325,15 @@ public sealed class TwoWayDhTests
         Assert.True(s.RelieveWith(s.CurrentLineup[0], allowBenchBackfill: false, starterToField: true));   // ②: 先発は空いた守備へ
         Assert.False(s.UsesDh);
         Assert.True(s.RelieveWith(s.CurrentLineup[3]));                  // 先発が1度マウンドへ戻る
-        Assert.True(s.RelieveWith(s.CurrentLineup[0], allowBenchBackfill: false));   // また守備へ
+        // 同じ回に投手へ戻った選手は、また守備へ回せない（規則5.10(d)・issue #3064）。状態は変わらない。
+        var before = s.CurrentLineup.Select(p => p.Name).ToArray();
+        Assert.False(s.RelieveWith(s.CurrentLineup[0], allowBenchBackfill: false));
+        Assert.Equal(before, s.CurrentLineup.Select(p => p.Name).ToArray());
+        Assert.Equal(starter.Name, s.CurrentPitcher.Name);
+        // 次の回なら同じ入替ができる
+        s.NoteInning(6);
+        Assert.True(s.RelieveWith(s.CurrentLineup[0], allowBenchBackfill: false));
         Assert.Equal(starter.Name, s.CurrentLineup[3].Name);
-        Assert.False(s.RelieveWith(s.CurrentLineup[3]));                 // 同じ回の2度目の復帰は弾く
     }
 
     [Fact]
@@ -339,9 +345,9 @@ public sealed class TwoWayDhTests
         Assert.True(s.PromoteDhToMound(FieldPosition.LeftField));       // ③: 先発は左翼へ
         var slot = s.CurrentLineup.ToList().FindIndex(p => p.Name == starter.Name);
         Assert.True(s.RelieveWith(s.CurrentLineup[slot]));              // 先発が1度マウンドへ戻る
-        Assert.True(s.RelieveWith(s.CurrentLineup.First(p => p.Position == FieldPosition.LeftField), allowBenchBackfill: false));
-        slot = s.CurrentLineup.ToList().FindIndex(p => p.Name == starter.Name);
-        Assert.False(s.RelieveWith(s.CurrentLineup[slot]));             // 同じ回の2度目の復帰は弾く
+        // 同じ回に投手へ戻った選手は、また守備へ回せない（規則5.10(d)・issue #3064）
+        Assert.False(s.RelieveWith(s.CurrentLineup.First(p => p.Position == FieldPosition.LeftField), allowBenchBackfill: false));
+        Assert.Equal(starter.Name, s.CurrentPitcher.Name);
     }
 
     [Fact]
