@@ -3,9 +3,8 @@ using UnityEngine;
 namespace KokoSim.Unity.Shell
 {
     /// <summary>
-    /// ランク色（S〜G）のコード側単一ソース。UIの色は tokens.uss --rank-* が正で、
-    /// これはコードから色が要る箇所（レーダー・バー塗り等）向けのミラー。値は必ず一致させること
-    /// （tokens.uss とこのクラスの2面を同期。チップ自体は画像 Assets/UI/Images/ranks/ 表示）。
+    /// ランク色（S〜G）のコード側単一ソース。色の正はここ（tokens.uss に --rank-* は無い・issue #3030）。
+    /// レーダー・バー塗り等のコードから色が要る箇所が読む（チップ自体は画像 Assets/UI/Images/ranks/ 表示）。
     /// パワプロ風レター画像から抽出した代表色: S=金 / A=ピンク / B=赤 / C=黄 / D=緑 / E=青 / F=銀 / G=灰。
     /// </summary>
     public static class RankPalette

@@ -18,7 +18,7 @@ namespace KokoSim.Unity.Shell
             _ => "普通",
         };
 
-        // tokens.uss --cond-* と同値（赤＝絶好調 … 青＝絶不調のパワプロ式・2026-08-15）。
+        // ConditionFace.cs と同値（赤＝絶好調 … 青＝絶不調のパワプロ式・2026-08-15）。
         public static string ColorHex(Condition condition) => condition switch
         {
             Condition.Excellent => "#E0605A",

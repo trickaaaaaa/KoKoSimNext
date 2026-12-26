@@ -146,29 +146,22 @@ namespace KokoSim.Unity.Components
 
         /// <summary>
         /// プログラム選択（クリックと同じ経路で OnSelect も呼ぶ）。<b>点いているカードをもう一度選ぶと消える</b>
-        /// ＝トグル。「解除するまで続く方針」のカードを、既定カード（任せ/通常）を別に置かずに消せるようにするため。
+        /// ＝トグル。既定カード（任せ/通常）は置かない＝同じカードをもう一度押して消す。
         /// </summary>
         public void Select(string id)
         {
             var def = FindDef(id);
             if (def == null) return;
-            if (def.IsDefault)
-            {
-                _selected.Remove(def.Group);
-            }
-            else if (_selected.TryGetValue(def.Group, out var cur) && cur == def.Id)
+            if (_selected.TryGetValue(def.Group, out var cur) && cur == def.Id)
             {
                 _selected.Remove(def.Group);
                 def.OnClear?.Invoke();
                 RefreshHighlights();
                 return;
             }
-            else
-            {
-                // 同グループの別カードから移るときは、前のカードの解除も通す（方針の後始末）。
-                if (cur != null && FindDef(cur) is { } prev) prev.OnClear?.Invoke();
-                _selected[def.Group] = def.Id;
-            }
+            // 同グループの別カードから移るときは、前のカードの解除も通す（方針の後始末）。
+            if (cur != null && FindDef(cur) is { } prev) prev.OnClear?.Invoke();
+            _selected[def.Group] = def.Id;
             def.OnSelect?.Invoke();
             RefreshHighlights();
         }
@@ -199,7 +192,7 @@ namespace KokoSim.Unity.Components
                 var def = FindDef(pair.Key);
                 var on = (def?.EnabledIf?.Invoke() ?? true) && _accepting;
                 pair.Value.EnableInClassList("tcard--off", !on);
-                // 局面で名前が変わる札（盗塁→三盗→本盗・issue #622）は可否と一緒に文字も引き直す。
+                // 局面で名前が変わる札（盗塁→三盗→重盗・issue #622）は可否と一緒に文字も引き直す。
                 // 可否だけ更新すると「本盗の局面なのに『盗塁』と書かれた札が点く」ことになる。
                 RefreshArt(pair.Value, def);
                 if (def?.LabelOf == null) continue;
@@ -271,7 +264,6 @@ namespace KokoSim.Unity.Components
         {
             var card = new VisualElement { pickingMode = PickingMode.Ignore };   // 判定は _hits が持つ
             card.AddToClassList("tcard");
-            if (def.IsDefault) card.AddToClassList("tcard--default");
             var enabled = (def.EnabledIf?.Invoke() ?? true) && _accepting;
             if (!enabled) card.AddToClassList("tcard--off");
 
@@ -326,7 +318,7 @@ namespace KokoSim.Unity.Components
             foreach (var pair in _byId)
             {
                 var def = FindDef(pair.Key);
-                var on = def != null && !def.IsDefault
+                var on = def != null
                          && _selected.TryGetValue(def.Group, out var sel) && sel == pair.Key;
                 pair.Value.EnableInClassList("tcard--on", on);
             }

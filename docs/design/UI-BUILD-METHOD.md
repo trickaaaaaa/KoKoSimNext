@@ -46,7 +46,7 @@ USSカスタムプロパティ（`--var`）で、以下を**1ファイルに集�
 - **カラー**: スコアボード緑系（`--color-field` #14231B / `--color-panel` #1D3227 /
   `--color-panel-deep` #0E1A13 / `--color-line` #38543F）、チョーク白 `--color-chalk` #EFF4EA、
   副次 `--color-muted` #9DB3A0、アンバー `--color-lamp` #F5C64A、警告 `--color-warn` #E86A4A、
-  ランクS〜Gの7色（`--rank-s` … `--rank-g`、色覚対応・文字併記前提）。
+  ランクS〜Gの色は C# の `RankPalette.cs` が正（色覚対応・文字併記前提。変数は持たない・#3030）。
   **データ画面はこの上に design-22「スコアブック」の読み替えが乗る**（画面ルートの `.sbk` の中だけ。
   紙色 `--sbk-paper` #F2EFE8／白カード `--sbk-card`／淡い線 `--sbk-rule` #D9D4C8・`--sbk-rule-soft` #ECE8DF／
   文字 `--sbk-text` #1D1B18・`--sbk-sub` #6F6A60・`--sbk-info` #4F4A42／選択の墨 `--sbk-ink` #2F2C27。
@@ -58,16 +58,16 @@ USSカスタムプロパティ（`--var`）で、以下を**1ファイルに集�
 - **スペーシング**: 余白の段階（`--sp-1` 4 / `--sp-2` 8 / `--sp-3` 12 / `--sp-4` 16）。モックから実測。
 - **角丸・ボーダー**: `--radius-chip` 6 / `--radius-panel` 10、`--border-line` の色と太さ。
 - **レイアウト寸法（重要）**: テーブル列幅など、**ヘッダーとデータが同じ変数を参照すべき値**を
-  トークン化する（`--col-id` 220 / `--col-grade` 56 / `--col-preset` 120 …）。これが横ずれの構造的対策。
+  トークン化する（例: `--col-grade` 56 …。使われない変数は `tools/find-unused-uss-vars.py` で探す）。これが横ずれの構造的対策。
 
 ### 記法
 
 ```css
 :root {
     --color-field: #14231B;
-    --col-id: 220px;
+    --col-grade: 56px;
 }
-.tp-th--id, .tcell--id { width: var(--col-id); }   /* ヘッダーとデータが同一変数を参照 */
+.tp-th--grade, .tcell--grade { width: var(--col-grade); }   /* ヘッダーとデータが同一変数を参照 */
 ```
 
 > 注: USSの `var()` はUnity 6で使用可。ただしCSS変数の全機能（`calc`との併用等）は揃わない。
@@ -150,9 +150,9 @@ C#から差し込むデータは、UXMLの `name` 属性で明示的に受け渡
 
 > **例外（2026-11-28 オーナー決定・issue #1673）**: 上の「自作カードclassを新設しない」には**2画面だけ例外**がある。試合結果画面（`MatchResult.uxml`・`.mres-card`＋`MatchResult.uss`・色は `tokens.uss` の `--mr-*`／`--ms-*`。#1198）と、試合画面の左右のチーム欄（`.mside-*`＠`components.uss`・色は `--ms-*`。#1197）は専用の器で作られ、`.card`／`sbk` を使わない。この見た目を正とし、**部品辞書には載せない**（他の画面へ広げない）。器・色・書体の中身は design-22 §10。
 
-> **昼NBスキンの継承**（試合中の画面。データ画面は上の `sbk` を足す）：新規画面は ①`tokens.uss`/`components.uss`/`KokoSimTheme.uss` をこの順で `<Style>` する ②トップバーは `<ui:Instance template="TopBar">` 1行 ③器は上表の `.card`／`.row-well`+`.row-panel`／`.plate-header` を組み合わせる ④色・寸法は `var(--...)` のみ（直書き禁止）。この4点を守れば昼NBデザインは自動で継承される。
+> **昼NBスキンの継承**（試合中の画面。データ画面は上の `sbk` を足す）：新規画面は ①`tokens.uss`/`KokoSimTheme.uss`/`components.uss` をこの順で `<Style>` する（共通の `.panel` は components.uss の1か所・#3030） ②トップバーは `<ui:Instance template="TopBar">` 1行 ③器は上表の `.card`／`.row-well`+`.row-panel`／`.plate-header` を組み合わせる ④色・寸法は `var(--...)` のみ（直書き禁止）。この4点を守れば昼NBデザインは自動で継承される。
 
-各部品は**サンプルデータ入りのプレビュー**（UI Builder のPreview、またはStep 3の単体スクショ）を持つ。
+部品の見た目は、撮影レシピ（`data/debug/screens.yaml`）で**実物の画面を撮って**確かめる。手書きの写しの見本は作らない。見本が要る部品は `AnalyticsPartsGallery` のように C# の部品をそのまま呼ぶ形で足す（#3030）。
 
 > 既存の `TrainingPlan.uss` に作ったインラインクラス（`.grade` `.trow` `.ubar` `.seg` `.mslot` `.switch`
 > `.tp-camp` 等）は、事実上この辞書の初稿。作り直しでは**これらを名前付き部品として抽出・整理する**

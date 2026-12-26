@@ -329,6 +329,9 @@ Label {
     top: 0;
     right: 0;
     bottom: 0;
+    /* 格子の色（共通トークンと違う、この画面だけの薄い値。TeamRadar が読む）。 */
+    --radar-grid-inner: #ECE8DF;
+    --radar-grid-outer: #D9D4C8;
 }
 .mp-radar__axis {
     position: absolute;

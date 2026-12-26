@@ -3,7 +3,7 @@
    ───────────────────────────────────────────────────────────────────────
    再利用される見た目の最小単位（アトム）を名前付きUSSクラスとして定義する。
    値はすべて tokens.uss の var(--...) を参照し、色・サイズ・余白を直書きしない。
-   各アトムは Components/<Name>.uxml に同名のプレビュー（サンプルデータ）を持つ。
+   見た目の確認は撮影レシピ（data/debug/screens.yaml）で実物の画面を撮る。手書きの写しの見本は作らない。
    画面側USS（TrainingPlan.uss）はここに無い見た目を自作せず、必要なら辞書へ追加する。
    ═══════════════════════════════════════════════════════════════════════ */
 
@@ -536,6 +536,9 @@
     border-radius: var(--radius-panel);
     border-width: var(--border-w);
     border-color: var(--color-line);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
 }
 .panel__title {
     font-size: var(--fs-label);
@@ -1927,11 +1930,6 @@
 .tcard--on { border-color: var(--sky); }
 .tcard--on .tcard__cap { background-color: var(--sky); border-top-color: var(--sky); }
 .tcard--on .tcard__name { color: var(--sf-card); }
-/* 既定（任せ/通常）＝指示なし。絵の面だけ真っ白にして「白紙のカード」に見せる
-   （USS に破線ボーダーは無いので、地の明度差で「中身が無い」を出す）。 */
-.tcard--default .tcard__art { background-color: var(--sf-card); }
-.tcard--default .tcard__ghost { opacity: 0.07; }
-.tcard--default .tcard__name { color: var(--tx-2); }
 /* いまの局面で選べないカード（走者なしの盗塁など）。拡大もクリックもしない。 */
 .tcard--off .tcard__art { background-color: var(--sf-inset); opacity: 0.4; }
 .tcard--off .tcard__cap { background-color: var(--sf-inset); }
