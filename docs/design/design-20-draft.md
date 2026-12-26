@@ -241,7 +241,7 @@ round = バンド内で注目度に応じて按分（DraftRankBands.RoundOf）
 - **「当時の背番号」は選手本体からは引けない**。3年生は夏の新チーム発足で背番号を返上する
   （`RosterLifecycle.BeginNewTeam` → `UniformNumberAssigner.Clear`・issue #531）のに対し、指名は10月。
   素直に `DevelopingPlayer.UniformNumber` を読むと**必ず 0 になる**。大会別アーカイブを遡る
-  `TournamentArchive.LastUniformNumber(sourceId)`（学年の高い順・同学年は夏→秋→春）を唯一の入口にする。
+  `TournamentArchive.LastUniformNumber(sourceId)`（学年の高い順・同学年は新しい順＝センバツ→秋→夏の甲子園→夏の県。#1254）を唯一の入口にする。
 
 ## 7. スコープと帯不変の確認
 
