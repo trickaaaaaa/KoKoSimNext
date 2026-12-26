@@ -134,7 +134,7 @@ public static class SkillAcquisitionSimulation
                 foreach (var p in team)
                 {
                     if (p.IsRetired || !ctx.Calendar.CanTrain(p.Grade, week)) continue;
-                    var alloc = TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, budget);
+                    var alloc = TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, budget, p, null);
                     DevelopmentModel.TrainWeekPlan(p, alloc, training.ReferenceWeekMinutes,
                         ctx.Calendar.StageIndex(p.Grade, week), campMult, ctx.Stages, training, ctx.Skills,
                         ctx.Personalities, ctx.Coaching, ctx.Equipment, team);
@@ -147,7 +147,7 @@ public static class SkillAcquisitionSimulation
 
                 var growth = GrowthEventModel.Week(active, rng.Fork(0x6707_0000UL ^ wk), ctx.Growth, p =>
                     ctx.Calendar.CanTrain(p.Grade, week)
-                        ? TrainingFields.Trained(TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, budget))
+                        ? TrainingFields.Trained(TrainingPresets.Resolve(p.Plan ?? TrainingPlan.Default, budget, p, null))
                         : Array.Empty<TrainingField>());
                 Count(SkillAcquisitionModel.OnGrowthEvents(growth, rng.Fork(0x5C11_0000UL ^ wk), acq));
 

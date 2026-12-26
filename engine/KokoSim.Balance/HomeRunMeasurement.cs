@@ -465,12 +465,22 @@ public static class HomeRunMeasurement
             .Average(x => f(x.ToFielder(effect)));
     }
 
+    /// <summary>
+    /// セーブの母種（実ゲームの <c>GameSeed.SeedMix</c> と同じ決め方）。母種を混ぜる前の世代のセーブは 0、
+    /// セーブを使わない条件も 0（issue #3063）。
+    /// </summary>
+    internal static ulong SaveSeedMix(KokoSim.Engine.Saves.SaveState s) => s.LegacyFixedSeeds ? 0UL : s.MasterSeed;
+
+    /// <summary>相手校の打順を並べ替える乱数（実ゲームの <c>PlayerMatchResolver.BuildOpponentTeam</c> と同じ導き方）。</summary>
+    internal static IRandomSource OpponentOrderRng(int schoolId, int yearIndex, ulong seedMix)
+        => AiRosterFactory.CohortSeed(schoolId, yearIndex, seedMix).Fork(0x0BDE_0000UL);
+
     private static Team OpponentTeam(NationRosters rosters, School school, int yearIndex, ModernRules rules, int calendarYear,
-        TacticsCoefficients? tactics = null)
+        TacticsCoefficients? tactics = null, ulong seedMix = 0)
     {
         var team = rosters.PeekTeamFor(school, yearIndex, rules, calendarYear);
         var brain = EnemyAiFactory.BrainFor(school, tactics);
-        var orderRng = AiRosterFactory.CohortSeed(school.Id, yearIndex).Fork(0x0BDE_0000UL);
+        var orderRng = OpponentOrderRng(school.Id, yearIndex, seedMix);
         return team.WithBattingOrder(brain.ComposeBattingOrder(team.BattingOrder, orderRng)) with { Tactics = brain };
     }
 
@@ -504,7 +514,8 @@ public static class HomeRunMeasurement
 
     /// <summary>
     /// セーブ（gzip JSON）から自校と相手校を組む。相手校は実ゲームと同じ入口（全国の決定論再生成＋転任の差分＋
-    /// 年次進化の復元→保存された永続ロスター→<see cref="OpponentTeam"/>）。自校は保存された部員から
+    /// 年次進化の復元→保存された永続ロスター→<see cref="OpponentTeam"/>）。ロスターの復元と打順の乱数にはセーブの母種を混ぜる
+    /// （<see cref="SaveSeedMix"/>・旧い固定シードのセーブだけ 0・issue #3063）。自校は保存された部員から
     /// <see cref="RosterTeamBuilder.Build"/>（自動編成）＝保存されたスタメンの復元は省く（近似）。
     /// 相手は進行中の大会の次の対戦相手（自校＝ID −1 の隣の枠）。
     /// </summary>
@@ -521,7 +532,7 @@ public static class HomeRunMeasurement
         var generated = NationGenerator.Generate(Vocab(), new NationCoefficients(), new Xoshiro256Random(NationSeed));
         var nation = (s.NationOverlay ?? new NationOverlay()).Apply(generated);
         if (s.NationSchools is { Count: > 0 }) AiSchoolEvolution.Restore(nation, s.NationSchools);
-        var rosters = NationRosters.FromSaved(new AiRosterDeps(), s.NationRosters);
+        var rosters = NationRosters.FromSaved(new AiRosterDeps { SeedMix = SaveSeedMix(s) }, s.NationRosters);
 
         // 次の対戦相手: 大会の現在ラウンドの並びで自校（−1）と組む枠。
         var current = s.Tournament?.Runner.Current ?? throw new InvalidOperationException("セーブに進行中の大会がありません");
@@ -533,7 +544,7 @@ public static class HomeRunMeasurement
         var calendarYear = SeasonBaseYear + (s.YearIndex - 1);
         var active = RosterLifecycle.Active(s.Roster);
         var managerTeam = RosterTeamBuilder.Build(active, s.SchoolName);
-        var opponentTeam = OpponentTeam(rosters, opponent, s.YearIndex, new ModernRules(), calendarYear);
+        var opponentTeam = OpponentTeam(rosters, opponent, s.YearIndex, new ModernRules(), calendarYear, null, SaveSeedMix(s));
         var managerStrength = TeamStrengthProfile.Compute(active, new TeamStrengthCoefficients()).Overall;
         var managerIsAway = HomeAwayAssignment.ManagerIsAway(-1, opponent.Id, s.YearIndex, s.Week);
         var kind = s.Tournament?.Kind.ToString() ?? "?";
