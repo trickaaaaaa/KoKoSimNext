@@ -1595,6 +1595,36 @@ captures:
     attempts: 1
     window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(LeftField), shot, ApplySubstitutionForCapture, OpenSubstitutionForCapture, shot, CancelSubstitutionForCapture]
 
+  # コンバート継投・DH制の投野交代（issue #2970）。各レシピ＝確定前の表→確定後の表の2枚。
+  - id: substitution-convert-nodh-2970
+    name: "選手交代（守備）：コンバート継投（DHなし）。控え投手が登板・元の投手は左へ。確定前後で一致（issue #2970）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(1), PickSubstitutionStarterStayForCapture(LeftField), shot, ApplySubstitutionForCapture, OpenSubstitutionForCapture, shot, CancelSubstitutionForCapture]
+  - id: substitution-convert-dh-2970
+    name: "選手交代（守備）：コンバート継投（DH制）。確定前後で一致（issue #2970）"
+    scenario: dh-mound-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(1), PickSubstitutionStarterStayForCapture(LeftField), shot, ApplySubstitutionForCapture, OpenSubstitutionForCapture, shot, CancelSubstitutionForCapture]
+  - id: substitution-promote-dh-leave-2970
+    name: "選手交代（守備）：DH制の投野交代・元の投手は退場。確定前後で一致（issue #2970）"
+    scenario: dh-mound-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(Shortstop), shot, ApplySubstitutionForCapture, OpenSubstitutionForCapture, shot, CancelSubstitutionForCapture]
+  - id: substitution-promote-dh-stay-2970
+    name: "選手交代（守備）：DH制の投野交代・元の投手を守備に残す。確定前後で一致（issue #2970）"
+    scenario: dh-mound-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionSlotForCapture(Shortstop), PickSubstitutionStarterStayForCapture(Shortstop), shot, ApplySubstitutionForCapture, OpenSubstitutionForCapture, shot, CancelSubstitutionForCapture]
+
   - id: substitution-redesign-offense
     name: "選手交代（攻撃）：代打の未選択→控えを選んだ姿"
     scenario: steal-sign-lab
