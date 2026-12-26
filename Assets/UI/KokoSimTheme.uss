@@ -1067,6 +1067,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .pd2-overall { align-items: center; padding-left: 24px; border-left-width: 1px; border-left-color: var(--color-line); }
 .pd2-overall__k { font-size: var(--fs-cap); color: var(--color-muted); letter-spacing: 2px; margin-bottom: 8px; }
 .pd2-overall__chip { flex-direction: row; }
+.grade--sm { font-size: 13px; min-width: 22px; width: 22px; height: 22px; padding: 0; margin-right: 0; }
 .grade--lg { font-size: 28px; min-width: 44px; height: 44px; padding: 6px 12px; margin-right: 0; }
 
 /* --- 行/列レイアウト（カードの器は共通 .card。ここは並べ方の容器だけ）---
@@ -1371,7 +1372,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 
 .xt-c-name { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: var(--fs-body); color: var(--color-chalk); }
 .xt-c-pref { width: 90px; flex-shrink: 0; -unity-text-align: middle-left; font-size: var(--fs-label); color: var(--color-muted); }
-.xt-c-rank { width: 46px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center; }
+.xt-c-rank { width: 46px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center; -unity-text-align: middle-center; }
 .xt-c-power { width: 54px; flex-shrink: 0; -unity-text-align: middle-right; padding-right: 8px;
     font-size: var(--fs-label); color: var(--color-chalk); }
 
@@ -1428,7 +1429,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .crn-row__cost .nu-unit { font-size: var(--fs-label); color: var(--color-chalk); }
 .crn-row--changed .crn-row__lv { color: var(--color-chalk); }
 .crn-sep { height: 1px; flex-shrink: 0; background-color: var(--color-line); margin-top: 8px; margin-bottom: 8px; }
-.crn-arrow { width: 36px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-label); color: var(--color-muted); }
+.crn-row .crn-arrow { width: 36px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-label); color: var(--color-muted); }
 .crn-warn .nu-num, .crn-warn .nu-unit { color: var(--color-warn); }
 
 /* ═══════════════════════════════════════════════════════════════════════

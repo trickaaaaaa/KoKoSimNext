@@ -100,16 +100,20 @@ namespace KokoSim.Unity.Components
             p.lineWidth = 2.5f;
             p.Stroke();
 
-            foreach (var pt in rim)
+            // スクールカラー版（accent 指定）は頂点の点を打たない。
+            if (accent == null)
             {
-                p.BeginPath();
-                p.MoveTo(new Vector2(pt.x - 2f, pt.y));
-                p.LineTo(new Vector2(pt.x, pt.y - 2f));
-                p.LineTo(new Vector2(pt.x + 2f, pt.y));
-                p.LineTo(new Vector2(pt.x, pt.y + 2f));
-                p.ClosePath();
-                p.fillColor = line;
-                p.Fill();
+                foreach (var pt in rim)
+                {
+                    p.BeginPath();
+                    p.MoveTo(new Vector2(pt.x - 2f, pt.y));
+                    p.LineTo(new Vector2(pt.x, pt.y - 2f));
+                    p.LineTo(new Vector2(pt.x + 2f, pt.y));
+                    p.LineTo(new Vector2(pt.x, pt.y + 2f));
+                    p.ClosePath();
+                    p.fillColor = line;
+                    p.Fill();
+                }
             }
         }
 
