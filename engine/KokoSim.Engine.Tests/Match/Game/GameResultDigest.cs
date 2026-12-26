@@ -100,21 +100,23 @@ public static class DeterminismCards
     public static GameResult RunShared(string card, ulong seed)
         => SharedRuns.GetOrAdd((card, seed), k => new System.Lazy<GameResult>(() => Run(k.Item1, k.Item2))).Value;
 
-    public static GameResult Run(string card, ulong seed)
+    /// <param name="mod">試合条件（<see cref="GameContext"/>）を加工する口（既定は何もしない）。観測を入れても結果が変わらないことを全カードで確かめるため（issue #3070）。</param>
+    public static GameResult Run(string card, ulong seed, System.Func<GameContext, GameContext>? mod = null)
     {
+        mod ??= c => c;
         var rng = new Xoshiro256Random(seed);
         switch (card)
         {
             case "avg":
-                return GameEngine.Play(Team("A"), Team("H"), new GameContext(), rng);
+                return GameEngine.Play(Team("A"), Team("H"), mod(new GameContext()), rng);
             case "tactics":
                 return GameEngine.Play(
                     Team("A") with { Tactics = new StandardTacticsBrain() },
                     Team("H") with { Tactics = new StandardTacticsBrain() },
-                    new GameContext(), rng);
+                    mod(new GameContext()), rng);
             case "modern":
                 return GameEngine.Play(Team("A"), Team("H"),
-                    new GameContext { TieBreakEnabled = true, TieBreakStartInning = 10, MercyRuleEnabled = true }, rng);
+                    mod(new GameContext { TieBreakEnabled = true, TieBreakStartInning = 10, MercyRuleEnabled = true }), rng);
             case "pitch-tactics":
                 // 設計書15 Phase C-2: 1球采配（IPitchTacticsBrain）専用の決定論回帰アンカー。
                 // ティア/采配能力を高めに設定し、AI三層を通しても1球采配が確実に発動する構成にする。
@@ -122,18 +124,18 @@ public static class DeterminismCards
                 return GameEngine.Play(
                     Team("A") with { Tactics = new AiTacticsBrain(profile) },
                     Team("H") with { Tactics = new AiTacticsBrain(profile) },
-                    new GameContext(), rng);
+                    mod(new GameContext()), rng);
             case "messenger":
-                return RunMessenger(seed, new GameContext());
+                return RunMessenger(seed, mod(new GameContext()));
             case "dh-weather":
                 // issue #1232: 他のカードは天候なし・既定球場・DHなし・球数制限なしで、これらの経路だけを変える
                 // 変更が指紋をすり抜けていた（tools/needs-heavy.sh は「Match/ だけで指紋が不変なら Heavy 不要」と判定する）。
                 // DH・天候（真夏の分布）・左右非対称の球場・低い球数上限・タイブレークを1枚にまとめて見張る。
-                return RunDhWeather(seed, DhWeatherContext);
+                return RunDhWeather(seed, mod(DhWeatherContext));
             case "varied":
                 // issue #2711: 他のカードの選手はほぼ全員が効きの不動点（平均）にいるので、能力の取り違えや
                 // 係数の掛け違いが結果に出ない。能力・特殊能力・校風を全部ばらばらにした1枚で見張る。
-                return RunVaried(seed);
+                return RunVaried(seed, ctx: mod);
             default:
                 throw new System.ArgumentOutOfRangeException(nameof(card), card, "unknown card");
         }
@@ -218,12 +220,14 @@ public static class DeterminismCards
     /// <param name="edit">選手を1人ずつ書き換える口。能力を1つずつ動かして digest が変わることを確かめるため。</param>
     /// <param name="awayStyle">校風。両校で別のものにする。</param>
     /// <param name="homeStyle">校風。</param>
+    /// <param name="ctx">試合条件を加工する口（既定は何もしない）。</param>
     public static GameResult RunVaried(ulong seed, System.Func<Player, int, Player>? edit = null,
-        SchoolStyle awayStyle = SchoolStyle.SmallBall, SchoolStyle homeStyle = SchoolStyle.AceDependent)
+        SchoolStyle awayStyle = SchoolStyle.SmallBall, SchoolStyle homeStyle = SchoolStyle.AceDependent,
+        System.Func<GameContext, GameContext>? ctx = null)
         => GameEngine.Play(
             VariedTeam("A", 0, edit) with { Tactics = new AiTacticsBrain(new AiProfile(TacticalSense: 80, TierRank: 6, awayStyle)) },
             VariedTeam("H", VariedTeamSize, edit) with { Tactics = new AiTacticsBrain(new AiProfile(TacticalSense: 65, TierRank: 5, homeStyle)) },
-            new GameContext(), new Xoshiro256Random(seed));
+            ctx is null ? new GameContext() : ctx(new GameContext()), new Xoshiro256Random(seed));
 
     /// <summary>1校の人数（打順9＋控え4）。</summary>
     public const int VariedTeamSize = 13;

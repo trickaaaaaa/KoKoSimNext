@@ -4,6 +4,7 @@ using KokoSim.Engine.Core;
 using KokoSim.Engine.Debugging;
 using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Tests.Match.Game;
@@ -38,11 +39,77 @@ public sealed class ForcedOutcomeTests
         => System.Enum.GetValues(typeof(ForcedOutcome)).Cast<ForcedOutcome>().Where(f => f != ForcedOutcome.None);
 
     /// <summary>
-    /// 全 ForcedOutcome を、その種別が成立しうる打席まで待って1回発動させ、試合が最後まで壊れずに完走すること。
-    /// 打席結果固定系は「宣言どおりの結果になったか」まで確認する。
+    /// 打席結果を固定する種別。このテスト自身が「宣言どおりの結果になったか」まで見るので、個別テストの表に載せない。
+    /// </summary>
+    private static bool FixesPa(ForcedOutcome f) => ForcedOutcomes.ToPlateAppearance(f) is not null;
+
+    /// <summary>
+    /// 「起きたこと」を見る個別テストがある種別（打席結果を固定する種別は含めない）。<b>新しい種別を足したら、
+    /// 個別テストを書いてここへ載せる</b>＝載せ忘れると <see cref="EveryForcedOutcome_HasATestThatChecksWhatHappens"/> が赤になる（issue #3070）。
+    /// 走者が要る・打球を探す・失策を引くなど、先頭打者の1打席では起きようがない種別は、下の「全種別の完走」では印しか見えない。
+    /// </summary>
+    private static readonly Dictionary<ForcedOutcome, string> CheckedBy = new()
+    {
+        [ForcedOutcome.WildPitch] = "WalkoffTruncationTests・MidPaReliefPitchesTests",
+        [ForcedOutcome.DroppedThirdStrike] = "ScenarioStrictnessTests",
+        [ForcedOutcome.FieldersChoice] = "EarnedRunRuleTests",
+        [ForcedOutcome.DoublePlay] = "RecordKeepingRulesTests",
+        [ForcedOutcome.DoubleSteal] = "ForcedOutcomeTests.DoubleSteal_ThirdRunnerBreaksForHomeEverySeed",
+        [ForcedOutcome.BuntInPlay] = "BuntForceAdvanceTests・SacrificeBuntStatsTests",
+        [ForcedOutcome.SqueezeHomeOut] = "ForcedSqueezeHomeThrowTests",
+        [ForcedOutcome.SqueezeHomeSafe] = "ForcedSqueezeHomeThrowTests",
+        [ForcedOutcome.ChasedFoulFly] = "ForcedFoulTests",
+        [ForcedOutcome.BigFoul] = "ForcedFoulTests",
+        [ForcedOutcome.GroundFoul] = "ForcedFoulTests",
+        [ForcedOutcome.HighFoul] = "ForcedFoulTests",
+        [ForcedOutcome.LinerFoul] = "ForcedFoulTests",
+        [ForcedOutcome.ThroughInfieldLeft] = "ForcedThroughInfieldTests",
+        [ForcedOutcome.ThroughInfieldMiddle] = "ForcedThroughInfieldTests",
+        [ForcedOutcome.ThroughInfieldRight] = "ForcedThroughInfieldTests",
+        [ForcedOutcome.SlowHandleGrounder] = "ForcedThroughInfieldTests",
+        [ForcedOutcome.VerySlowHandleGrounder] = "ForcedThroughInfieldTests",
+        [ForcedOutcome.RecoveredWildThrowGrounder] = "ForcedThroughInfieldTests",
+        [ForcedOutcome.WildThrowFirstGrounder] = "ForcedThroughInfieldTests",
+        [ForcedOutcome.InfieldLineOut] = "ForcedThroughInfieldTests",
+        [ForcedOutcome.StealSuccess] = "DoubleStealFirstSecondTests・StealStartDelayTraceTests",
+        [ForcedOutcome.StealCaught] = "DoubleStealFirstSecondTests・AdvanceUntilInningEndHalfTests",
+        [ForcedOutcome.FieldingError] = "ForcedFieldingErrorTests",
+        [ForcedOutcome.TunnelError] = "ForcedFieldingErrorTests",
+        [ForcedOutcome.InfieldFumbleRecoveredOut] = "ForcedFieldingErrorTests",
+        [ForcedOutcome.FirstBaseReceiveError] = "ForcedFieldingErrorTests",
+        [ForcedOutcome.BuntFirstBaseLine] = "ForcedBuntLineTests",
+        [ForcedOutcome.BuntThirdBaseLine] = "ForcedBuntLineTests",
+        [ForcedOutcome.BuntForceOutAtSecond] = "ForcedBuntLineTests・BuntWildForceTests",
+        [ForcedOutcome.WildThrowHome] = "WildThrowAtBaseScenarioTests",
+        [ForcedOutcome.WildThrowThird] = "WildThrowAtBaseScenarioTests",
+        [ForcedOutcome.WildPivotDoublePlay] = "WildThrowAtBaseScenarioTests",
+        [ForcedOutcome.WildBuntForce] = "BuntForceAdvanceTests",
+        [ForcedOutcome.WildReturnThrow] = "WildThrowAtBaseScenarioTests",
+        [ForcedOutcome.OutfieldFumble] = "ForcedFieldingErrorTests",
+        [ForcedOutcome.LongOutfieldFumble] = "ForcedFieldingErrorTests",
+        [ForcedOutcome.LateRelayToFirst] = "LateRelayScenarioTests",
+        [ForcedOutcome.StealWildPitch] = "ForcedOutcomeTests.StealWildPitch_IsAWildPitchOnTheStealingPitch",
+    };
+
+    /// <summary>全種別が、打席結果を固定する種別（このテストが見る）か、個別テストの表に載っているか。</summary>
+    [Fact]
+    public void EveryForcedOutcome_HasATestThatChecksWhatHappens()
+    {
+        var missing = AllOutcomes().Where(f => !FixesPa(f) && !CheckedBy.ContainsKey(f)).ToList();
+        Assert.True(missing.Count == 0,
+            "起きたことを見る個別テストが無い種別: " + string.Join(", ", missing)
+            + "（個別テストを書いて CheckedBy に載せる）");
+        Assert.All(CheckedBy.Keys, f => Assert.False(FixesPa(f), $"{f}: 打席結果を固定する種別は表に載せない"));   // 打席結果を固定する種別は表に載せない
+        Assert.Empty(CheckedBy.Keys.Except(AllOutcomes()));
+    }
+
+    /// <summary>
+    /// 全 ForcedOutcome について、予約が1回だけ使われ（<see cref="GameResult.HasForcedOutcomes"/>・トレースの Forced）、
+    /// 試合が最後まで完走すること。先頭打者（走者なし）の1打席で試すので、走者や打球の形が要る種別は<b>発動した中身までは見ない</b>
+    /// （起きたことは <see cref="CheckedBy"/> の個別テストが見る）。打席結果を固定する種別は、宣言どおりの結果になったかまで確認する。
     /// </summary>
     [Fact]
-    public void EveryForcedOutcome_FiresOnceAndDownstreamSurvives()
+    public void EveryForcedOutcome_ReservationIsUsedOnceAndTheGameRunsToTheEnd()
     {
         foreach (var f in AllOutcomes())
         {
@@ -69,6 +136,55 @@ public sealed class ForcedOutcomeTests
                 Assert.Equal(0, result.Log[0].Pitches);
             }
         }
+    }
+
+    /// <summary>
+    /// 一・三塁の重盗（<see cref="ForcedOutcome.DoubleSteal"/>）。二盗の送球中に三塁走者が本塁を突く分岐を、毎回通す
+    /// （強制しなければ素の確率で数%＝強制の分岐を消すと数が大きく減る）。
+    /// </summary>
+    [Fact]
+    public void DoubleSteal_ThirdRunnerBreaksForHomeEverySeed()
+    {
+        var thrown = 0;
+        var breaks = 0;
+        for (ulong seed = 1; seed <= 30; seed++)
+        {
+            var prog = new MatchProgression(DeterminismCards.Team("A"), DeterminismCards.Team("H"),
+                RarePlayContext() with { CaptureTimelines = true, CapturePitches = true }, seed,
+                new ScenarioStart { Inning = 1, IsTop = true, Outs = 0, OnFirst = true, OnThird = true });
+            if (prog.AdvancePitch() != AdvancePitchResult.Pitch) continue;
+            prog.SetStealAttempt(offenseIsAway: true, StartType.Normal, StealTarget.Second);
+            prog.ForceNext(ForcedOutcome.DoubleSteal);
+            prog.AdvancePitch();
+            thrown++;
+            breaks += prog.BuildResult().DoubleStealThirdBreakCount;
+        }
+        Assert.True(thrown >= 25, $"{thrown} 球");
+        // 打たれた球などで盗塁が解決しない球もある＝大半で起きること。強制しない素の確率は5%なので、分岐を消すと大きく割れる。
+        Assert.True(breaks >= thrown * 3 / 4, $"本塁を突いた {breaks} / {thrown}");
+    }
+
+    /// <summary>盗塁した球が暴投になる（<see cref="ForcedOutcome.StealWildPitch"/>）。暴投が記録され、走者は二塁へ進んでいる。</summary>
+    [Fact]
+    public void StealWildPitch_IsAWildPitchOnTheStealingPitch()
+    {
+        var thrown = 0;
+        var wild = 0;
+        for (ulong seed = 1; seed <= 30; seed++)
+        {
+            var prog = new MatchProgression(DeterminismCards.Team("A"), DeterminismCards.Team("H"),
+                RarePlayContext() with { CaptureTimelines = true, CapturePitches = true }, seed,
+                new ScenarioStart { Inning = 1, IsTop = true, Outs = 0, OnFirst = true });
+            if (prog.AdvancePitch() != AdvancePitchResult.Pitch) continue;
+            prog.SetStealAttempt(offenseIsAway: true, StartType.Normal, StealTarget.Second);
+            prog.ForceNext(ForcedOutcome.StealWildPitch);
+            prog.AdvancePitch();
+            thrown++;
+            var r = prog.BuildResult();
+            if (r.WildPitchCount > 0 && !prog.LastPitch!.BaseFirst) wild++;
+        }
+        Assert.True(thrown >= 25, $"{thrown} 球");
+        Assert.True(wild >= thrown / 2, $"暴投 {wild} / {thrown}");
     }
 
     /// <summary>強制発動しない限り、結果は従来と1ビットも変わらない（既定パスの不変）。</summary>

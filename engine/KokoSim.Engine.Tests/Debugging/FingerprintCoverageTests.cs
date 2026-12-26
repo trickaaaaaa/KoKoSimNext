@@ -42,6 +42,10 @@ public sealed class FingerprintCoverageTests
         yield return new object[] { "ChanceHitFactor", (Func<Player, Player>)(p => p with { ChanceHitFactor = 1.1 }) };
         yield return new object[] { "Leadership", (Func<Player, Player>)(p => p with { Leadership = 80 }) };
         yield return new object[] { "Receptiveness", (Func<Player, Player>)(p => p with { Receptiveness = 20 }) };
+        yield return new object[] { "Diligence", (Func<Player, Player>)(p => p with { Diligence = 20 }) };
+        yield return new object[] { "Selflessness", (Func<Player, Player>)(p => p with { Selflessness = 20 }) };
+        yield return new object[] { "InjuryResistance", (Func<Player, Player>)(p => p with { InjuryResistance = 20.0 }) };
+        yield return new object[] { "Hidden", (Func<Player, Player>)(p => p.WithHidden(p.Hidden.With(HiddenTraitCatalog.All[0].Id, HiddenTraitCatalog.All[0].Neutral + 3.0))) };
         yield return new object[] { "Injury", (Func<Player, Player>)(p => p with { Injury = InjurySeverity.Minor }) };
         yield return new object[] { "Grade", (Func<Player, Player>)(p => p with { Grade = 2 }) };
         yield return new object[] { "FieldingByPosition", (Func<Player, Player>)(p => p with { FieldingByPosition = new[] { 50, 60, 55 } }) };
@@ -159,6 +163,89 @@ public sealed class FingerprintCoverageTests
 
         Assert.Empty(actual.Except(covered).Except(leftOut));
         Assert.Empty(covered.Except(actual));
+    }
+
+    // ===== 投手能力と球種の中（issue #3070）=====
+
+    /// <summary>指紋に入れた投手能力の項目。値を変えると指紋が変わることまで確かめる。</summary>
+    private static readonly Dictionary<string, Func<PitcherAttributes, PitcherAttributes>> PitcherCovered = new()
+    {
+        ["MaxVelocityKmh"] = a => a with { MaxVelocityKmh = a.MaxVelocityKmh + 5.0 },
+        ["Control"] = a => a with { Control = a.Control + 7 },
+        ["StaminaPitches"] = a => a with { StaminaPitches = a.StaminaPitches + 12.0 },
+        ["PitchRank"] = a => a with { PitchRank = a.PitchRank + 9 },
+        ["Style"] = a => a with { Style = ThrowingStyle.Sidearm },
+        ["Repertoire"] = a => a with { Repertoire = new[] { PitchSlot.FastballOf(61), new PitchSlot { Type = PitchType.Slider, Power = 50, Sharpness = 55 } } },
+        ["SpinTiltQuirkDeg"] = a => a with { SpinTiltQuirkDeg = 4.0 },
+        ["ReleaseHeightOffsetM"] = a => a with { ReleaseHeightOffsetM = 0.05 },
+        ["ReleaseSideOffsetM"] = a => a with { ReleaseSideOffsetM = 0.05 },
+        ["ExtensionOffsetM"] = a => a with { ExtensionOffsetM = 0.1 },
+    };
+
+    // 意図して外す項目と理由。
+    private static readonly HashSet<string> PitcherLeftOut = new()
+    {
+        "NativeMaxVelocityKmh", "NativeControl", "ReactionVelocityOffsetKmh", // 試合中だけ入る値（育成レイヤの投手では常に null/0）
+        "Archetype", "ArchetypeWeight",                                      // 結果に影響しない（型の効果は能力へ焼き込み済み）
+        "Hidden",                                                            // Player.Hidden で入る（投手の写し）
+        "BaseMaxVelocityKmh", "BaseControl", "EffectiveRepertoire",          // 導出（中身の球種は Repertoire 経由で入っている）
+    };
+
+    private static IEnumerable<string> Props(Type t) => typeof(PitcherAttributes) == t || typeof(PitchSlot) == t
+        ? t.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.GetIndexParameters().Length == 0).Select(p => p.Name)
+        : throw new ArgumentException(t.Name);
+
+    [Fact]
+    public void EveryPitcherAttributesProperty_IsInTheFingerprintOrIntentionallyLeftOut()
+    {
+        var actual = Props(typeof(PitcherAttributes)).ToHashSet();
+        Assert.Empty(actual.Except(PitcherCovered.Keys).Except(PitcherLeftOut));
+        Assert.Empty(PitcherCovered.Keys.Except(actual));
+        Assert.Empty(PitcherLeftOut.Except(actual));
+    }
+
+    public static IEnumerable<object[]> PitcherEditNames() => PitcherCovered.Keys.Select(k => new object[] { k });
+
+    [Theory]
+    [MemberData(nameof(PitcherEditNames))]
+    public void Fingerprint_ChangesWhenThePitcherAttributeChanges(string field)
+    {
+        var edit = PitcherCovered[field];
+        Assert.True(Fp() != Fp(p => p with { Pitching = edit(p.Pitching) }), field + " を変えても指紋が変わらない");
+        // 投げ方の癖は「どれかが0でなければ4つまとめて書く」ので、別の癖が立っている選手でも値の変化が指紋に出ること
+        // （癖の欄が無い基準との比較だけだと、欄の有無の差で通ってしまう）。
+        Func<PitcherAttributes, PitcherAttributes> other = field == "SpinTiltQuirkDeg"
+            ? a => a with { ReleaseHeightOffsetM = 0.02 } : a => a with { SpinTiltQuirkDeg = 1.0 };
+        Assert.True(Fp(p => p with { Pitching = other(p.Pitching) }) != Fp(p => p with { Pitching = edit(other(p.Pitching)) }),
+            field + " を変えても指紋が変わらない（別の癖が立っている選手）");
+    }
+
+    private static readonly Dictionary<string, Func<PitchSlot, PitchSlot>> SlotCovered = new()
+    {
+        ["Type"] = s => s with { Type = PitchType.Slider },
+        ["Power"] = s => s with { Power = s.Power + 6 },
+        ["Sharpness"] = s => s with { Sharpness = s.Sharpness + 6 },
+    };
+
+    [Fact]
+    public void EveryPitchSlotProperty_IsInTheFingerprintOrIntentionallyLeftOut()
+    {
+        var leftOut = new HashSet<string> { "Rank" }; // 導出（球種に応じて Power か Sharpness）
+        var actual = Props(typeof(PitchSlot)).ToHashSet();
+        Assert.Empty(actual.Except(SlotCovered.Keys).Except(leftOut));
+        Assert.Empty(SlotCovered.Keys.Except(actual));
+    }
+
+    [Theory]
+    [InlineData("Type")]
+    [InlineData("Power")]
+    [InlineData("Sharpness")]
+    public void Fingerprint_ChangesWhenThePitchSlotChanges(string field)
+    {
+        var edit = SlotCovered[field];
+        var baseSlot = new PitchSlot { Type = PitchType.Curve, Power = 50, Sharpness = 50 };
+        string With(PitchSlot slot) => Fp(p => p with { Pitching = p.Pitching with { Repertoire = new[] { PitchSlot.FastballOf(50), slot } } });
+        Assert.True(With(baseSlot) != With(edit(baseSlot)), field + " を変えても指紋が変わらない");
     }
 
     [Fact]
