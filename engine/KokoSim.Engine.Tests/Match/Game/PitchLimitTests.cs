@@ -239,7 +239,8 @@ public sealed class PitchLimitTests
         for (var seed = 1UL; seed <= 60; seed++)
         foreach (var mercy in new[] { false, true })
         {
-            var ctx = new GameContext { MercyRuleEnabled = mercy, MaxInnings = 12 };
+            // 延長上限の引き分けを通すため、上限10回の試合も混ぜる（9 だと bottom3Out に入る）。
+            var ctx = new GameContext { MercyRuleEnabled = mercy, MaxInnings = seed % 2 == 0 ? 10 : 12 };
             var p = GameEngine.NewProgress(ReserveTeam("A"), ReserveTeam("H"), ctx, new Xoshiro256Random(seed));
             using var e = GameEngine.Steps(p).GetEnumerator();
             var lastPa = false;
@@ -263,7 +264,7 @@ public sealed class PitchLimitTests
             ended++;
         }
         Assert.Equal(120, ended);
-        foreach (var k in new[] { "mercy", "skipBottom", "walkoff", "bottom3Out" })
+        foreach (var k in new[] { "mercy", "skipBottom", "walkoff", "bottom3Out", "maxInnings" })
             Assert.True(kinds.Contains(k), $"終わり方 {k} が60シードに出なかった（通ったのは {string.Join(",", kinds)}）");
     }
 
