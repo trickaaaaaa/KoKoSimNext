@@ -3131,9 +3131,9 @@ public static class GameEngine
             // 既に描いている＝ここでもう1本描くと、同じ瞬間に2本の球が本塁へ向かう（issue #830 で表に出た）
             var selfForceAtHome = runnerMoves.Any(m => m.SelfForceDoublePlayLead && m.ToBase == 4 && m.Out);
             homeThrowAdded |= selfForceAtHome;
-            // 戻し送球が抜けた打席（issue #2327 A3）: 送球は戻った走者の塁へ行った（AppendDoubledOffThrow が描く）＝本塁への
+            // 戻し送球を使った打席（抜けた＝issue #2327 A3・抜けなくても同じ＝issue #2621）: 送球は戻った走者の塁へ行った（AppendDoubledOffThrow が描く）＝本塁への
             // 返球は描かない。抜けた走者自身が還った場合だけでなく、別の走者がタッチアップで還った場合も（issue #2359）。
-            homeThrowAdded |= runnerMoves.Any(m => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null);
+            homeThrowAdded |= runnerMoves.Any(m => m.DoubledOffThrowArriveSeconds is not null && (m.WildThrowBy is not null || (m.FromBase is >= 1 and <= 3 && m.ToBase == m.FromBase)));
             if (res.Play is { FielderThrowSpeedMps: not null } bhPlay && !selfForceAtHome && !homeThrowAdded)
             {
                 var (outAtHome, safeAtHome) = FindHomeArrivals(timeline, runnerMoves);

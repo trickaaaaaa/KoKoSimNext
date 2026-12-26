@@ -103,15 +103,30 @@ public sealed class DoubledOffDepictionTests
     }
 
     [Fact]
-    public void NoThrow_WhenARunnerScoresOnTheSamePlay()
+    public void ReturnThrowToFirst_EvenWhenARunnerScoresOnTheSamePlay()
     {
+        // issue #2621: 戻し送球を使う帰塁の勝負がある打席は、三塁走者が還っても球は帰塁の塁（一塁）へ1本だけ。
         var r1 = new Player { Speed = 40 };
         var r3 = new Player { Speed = 60 };
         var moves = new List<RunnerMove>
         {
             new(r3, 3, 4, Out: false) { TagUpCatchAtSeconds = 2.2 },
-            new(r1, 1, 1, Out: false) { DoubledOffThrowArriveSeconds = 4.1, DoubledOffLeadM = 10.0 },
+            new(r1, 1, 1, Out: false) { DoubledOffThrowArriveSeconds = 4.1, DoubledOffLeadM = 10.0, CloseCall = true },
         };
+        var tl = TimelineBuilder.AppendRunnerLegs(FlyTimeline(), moves, Field, Baserunning, Fielding, flyCaughtAtSeconds: 2.2);
+        var before = tl.Ball.Count;
+        tl = TimelineBuilder.AppendDoubledOffThrow(tl, ShallowFlyOut(), moves, Field, Baserunning);
+        Assert.Equal(before + 1, tl.Ball.Count);
+        var thr = Assert.Single(tl.Ball, b => b.Kind == BallSegmentKind.Throw && b.ToBase == "first");
+        Assert.Equal(First, thr.To);
+    }
+
+    [Fact]
+    public void NoThrow_SacrificeFlyWithoutReturnContest()
+    {
+        // 帰塁の勝負に送球を使わない犠飛の絵は変わらない（戻し送球を積まない）。
+        var r3 = new Player { Speed = 60 };
+        var moves = new List<RunnerMove> { new(r3, 3, 4, Out: false) { TagUpCatchAtSeconds = 2.2 } };
         var tl = TimelineBuilder.AppendRunnerLegs(FlyTimeline(), moves, Field, Baserunning, Fielding, flyCaughtAtSeconds: 2.2);
         var before = tl.Ball.Count;
         tl = TimelineBuilder.AppendDoubledOffThrow(tl, ShallowFlyOut(), moves, Field, Baserunning);

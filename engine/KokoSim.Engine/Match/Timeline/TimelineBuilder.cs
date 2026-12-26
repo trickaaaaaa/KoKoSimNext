@@ -2224,7 +2224,7 @@ public static partial class TimelineBuilder
         {
             foreach (var m in moves)
             {
-                if (m.ToBase >= 4 && !m.Out) return timeline; // 本塁へ還る走者あり＝返球は本塁へ
+                // 戻し送球を使う帰塁の勝負があれば、還る走者がいても球は帰塁の塁へ1本だけ（1球は1か所・issue #2621）。
                 if (m.FromBase is >= 1 and <= 3 && m.ToBase == m.FromBase && m.DoubledOffThrowArriveSeconds is not null) target = m;
             }
         }
