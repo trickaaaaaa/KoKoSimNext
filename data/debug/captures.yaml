@@ -1770,6 +1770,12 @@ captures:
     video: {from: catch-0.5, to: release+0.5, fps: 30}
     probes: [FielderRunDiag, FielderDiag]
 
+  - id: dp-36-tag-2618
+    name: "併殺 3-6（一塁を踏んでから二塁でタッチ・issue #2618）"
+    scenario: dp-36-tag-lab
+    manager: home
+    shots: [catch-0.5, catch, release-0.1, release+0.3, judgement, end]
+
   - id: first-3u-1853
     name: "一塁ゴロ 3U（捕って止まってから一塁へ運ぶ・issue #1853）"
     scenario: first-grounder-3u-lab

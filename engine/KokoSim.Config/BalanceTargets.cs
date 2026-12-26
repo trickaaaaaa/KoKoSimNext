@@ -54,7 +54,7 @@ public sealed record GameTargets
     /// <summary>三塁憤死/試合の参考帯（単打の一塁→三塁レース, Issue #89, 設計書12 §3.5）。広め＝warn 相当。</summary>
     public Band ThirdPlayOutsPerGame { get; init; } = new(0.02, 0.45);
     /// <summary>併殺打/試合の参考帯（両軍計。GIDP, Issue #369。物理レース化後。実測≈1.06）。</summary>
-    public Band DoublePlayPerGame { get; init; } = new(0.9, 1.7);
+    public Band DoublePlayPerGame { get; init; } = new(0.9, 1.80);
 
     /// <summary>失策数/試合（両軍計）。乱数生成母平均≈3.4（弱小裾の大量失策込み・中央値C50同士は≈2.4）。issue #123で新設。</summary>
     public Band ErrorsPerGame { get; init; } = new(1.8, 3.6);

@@ -207,4 +207,46 @@ public sealed class BaserunningOneThrowTests
         }
         Assert.True(tagsNormal > 0, "対照（通常守備）で一塁自己フォース代替が選ばれていない＝この検査が空振り");
     }
+
+    [Fact]
+    public void NormalDepth_R1R3_FirstBaseTagFails_BatterStaysOut_OneThrow()
+    {
+        // 一・三塁・通常守備の一塁ベース直上の一塁ゴロ（issue #2618）。一塁を踏む→二塁のタッチに失敗、のあとに
+        // 本塁へもう1本投げてはいけない（通常守備の本塁の勝負・#1788）。投げるとセーフで打者が野選として一塁に戻っていた。
+        // 送球は二塁の1本で使い切った＝三塁走者は勝負なしで還り、打者はアウトのまま。現行係数のまま。
+        var rng = new Xoshiro256Random(2618);
+        var home = new HomePlayContext(Field,
+            new HomePlaySituation(new Vector3D(19.4, 0, 19.4), 1.3, new Player { ArmStrength = 55 }.ToFielder().ThrowSpeedMps),
+            new TacticsCoefficients(), 0.9, DefenseDepth.Normal, IsFly: false,
+            ThrowArriveSeconds: 2.0, BatterToFirstSeconds: 4.60, FielderRole: FieldPosition.FirstBase);
+        int failed = 0, tagOuts = 0;
+        for (var i = 0; i < 2000; i++)
+        {
+            var batter = new Player();
+            var r1 = new Player { Speed = 50, Baserunning = 50 };
+            var r3 = new Player { Speed = 50, Baserunning = 50 };
+            var bases = new BaseState { First = r1, Third = r3 };
+            var (runs, extraOuts, _, batterSafeOnFc, _, moves) = BaserunningModel.ApplyDetailed(
+                bases, PlateAppearanceResult.InPlayOut, batter, 0, C, rng, collectMoves: true, home);
+            var tag = moves.SingleOrDefault(m => m.FirstBaseSelfForceTag);
+            Assert.NotNull(tag); // この打球では 3-6 が選ばれる（選ばれないと検査が空振り）
+            Assert.False(batterSafeOnFc, "一塁を踏んでアウトにした打者が一塁に戻っている");
+            Assert.NotSame(batter, bases.First);
+            Assert.DoesNotContain(moves, m => ReferenceEquals(m.Runner, batter));
+            // 本塁への送球は無い（三塁走者の move は勝負なし＝逸れも際どさも持たない生還）。
+            var home3 = Assert.Single(moves, m => ReferenceEquals(m.Runner, r3));
+            Assert.False(home3.Out);
+            Assert.Equal(4, home3.ToBase);
+            Assert.Null(home3.ThrowScatter);
+            Assert.Equal(1, runs);
+            if (tag!.Out) { tagOuts++; Assert.Equal(1, extraOuts); }
+            else
+            {
+                failed++;
+                Assert.Equal(0, extraOuts);
+                Assert.Same(r1, bases.Second);
+            }
+        }
+        Assert.True(failed > 0 && tagOuts > 0, $"タッチの成功と失敗が両方出るはず（成功 {tagOuts}・失敗 {failed}）");
+    }
 }
