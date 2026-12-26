@@ -1,5 +1,6 @@
 using System;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Match.Timeline.Playback;
 
 namespace KokoSim.Engine.Match.Game;
 
@@ -57,6 +58,16 @@ public static class LiveWinProbability
         return HomeWinProbability(awayRuns, homeRuns, lastPlay.Inning, lastPlay.IsTop, outs,
             lastPlay.BaseFirstAfter, lastPlay.BaseSecondAfter, lastPlay.BaseThirdAfter, regulationInnings, homePrior, tieBreakStartInning);
     }
+
+    /// <summary>
+    /// 采配窓で止まっているときの場面（<see cref="LiveAtBat"/>＝回・表裏・アウト・塁）から出す。
+    /// 盗塁死・牽制死で打席が確定せず攻撃が終わった直後でも、止まっている窓＝次の半回の頭の値になる（#3009）。
+    /// </summary>
+    public static double HomeWinProbabilityAtWindow(
+        LiveAtBat atBat, int awayRuns, int homeRuns,
+        int regulationInnings = 9, double homePrior = 0.5, int? tieBreakStartInning = null)
+        => HomeWinProbability(awayRuns, homeRuns, atBat.Inning, atBat.IsTop, atBat.Outs,
+            atBat.BaseFirst, atBat.BaseSecond, atBat.BaseThird, regulationInnings, homePrior, tieBreakStartInning);
 
     /// <summary>後攻が勝つ確率（0〜1）。</summary>
     /// <param name="tieBreakStartInning">タイブレークの開始回（無ければ null）。</param>

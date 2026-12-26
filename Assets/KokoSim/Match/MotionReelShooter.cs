@@ -160,12 +160,21 @@ namespace KokoSim.Unity.Match
 
         private void OnDestroy()
         {
+            _guard?.Restore();
             MatchLiveController.CaptureContextOverride = null;
             MatchLiveController.GameSeedOverrideForCapture = null;
             MatchLiveController.ManagerIsAwayOverrideForCapture = null;
         }
 
+        private KokoSim.Unity.Match.CaptureHarnessGuard _guard;
+
         private IEnumerator Start()
+        {
+            _guard = new KokoSim.Unity.Match.CaptureHarnessGuard();
+            return _guard.Wrap(Body());
+        }
+
+        private IEnumerator Body()
         {
             Application.runInBackground = true;
             Time.captureDeltaTime = 1f / Fps;

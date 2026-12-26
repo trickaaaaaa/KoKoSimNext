@@ -1143,6 +1143,9 @@ namespace KokoSim.Unity.Match
 #if UNITY_EDITOR
             // 撮影ハーネス（稀プレーの絵の検証）だけが挿す差し替え口。既定 null＝恒等。
             if (CaptureContextOverride != null) ctx = CaptureContextOverride(ctx);
+            // 球場を指定した撮影は、モデルだけでなく寸法も試合の側から揃える（描画だけ変えると打球の落ち所・外野手の位置とフェンスが合わない。issue #3009）。
+            if (!string.IsNullOrEmpty(StadiumIdOverrideForCapture) && StadiumCatalogProvider.Find(StadiumIdOverrideForCapture) is { } capStadium)
+                ctx = ctx with { Field = capStadium.ToFieldGeometry(), StadiumName = capStadium.Name, StadiumId = capStadium.Id };
 #endif
             var seed = gameSeed;
 #if UNITY_EDITOR
@@ -1975,6 +1978,9 @@ namespace KokoSim.Unity.Match
             if (_caption != null) _caption.text = "選手交代を行った。";
         }
 
+        /// <summary>【撮影ハーネス用】「以降を委任」を押す（issue #3009）。</summary>
+        public void SkipToAiForCapture() => OnSkip();
+
         private void OnSkip()
         {
             if (_gameOver || _prog == null) return;
@@ -1993,10 +1999,20 @@ namespace KokoSim.Unity.Match
             if (_caption != null) _caption.text = "以降を委任して試合終了。";
         }
 
+        // 終局処理の途中か（高速試合モードを解く間だけ true。二重の終局を防ぐ・issue #3009）
+        private bool _endingGame;
+
+        /// <summary>【撮影ハーネス用】終局処理が走った回数（1試合で1回のはず・issue #3009）。</summary>
+        public int EndGameCallsForCapture { get; private set; }
+
+        /// <summary>【撮影ハーネス用】サヨナラのテロップを出す予約があるか（高速・委任で終わったら出さない・issue #1176）。</summary>
+        public bool SayonaraPendingForCapture => _sayonaraPending;
+
         // 終局処理（自然終了・スキップ委任・高速試合モード中の終局 共通）。結果を確定表示し、
         // ライブ観戦なら試合結果画面へ渡す。
         private void EndGame(GameResult result, bool allowWalkoffScene = true)
         {
+            EndGameCallsForCapture++;
             // 高速試合モード中に終局した場合はここで抜ける（_prog.IsFinished なので OpenWindowOrBreak は
             // 何もしない＝安全）。抜けておかないと通常ループが止まったままで「ゲームセット」テロップ等の
             // Update() 側の後処理（_gameSetPending の消化）が一生走らない。
@@ -2006,7 +2022,9 @@ namespace KokoSim.Unity.Match
                 allowWalkoffScene, _fastMode, _sayonaraTelop != null, IsWalkoffAtGameEnd());
             bool walkoffScene = allowWalkoffScene && !_fastMode && BeginWalkoffAtGameEnd();
             if (!walkoffScene) _duelRig?.EndWalkoffScene();   // 予約だけ残っていたら畳む（委任・高速）
+            _endingGame = true;    // SetFastMode の「終局済みなら終局させる」から、もう一度ここへ入らせない（issue #3009）
             SetFastMode(false);
+            _endingGame = false;
             if (!walkoffScene)
             {
                 EndFieldPlay();   // 打球の途中で終局しても守備陣・走者を場に置き去りにしない
@@ -4845,7 +4863,15 @@ namespace KokoSim.Unity.Match
             else
             {
                 ApplyDuelViewState();   // 対決ビュー/俯瞰の表示を _duelOn の状態へ戻す
-                if (_prog != null && !_prog.IsFinished)
+                // 打席の途中で決着する球（暴投・捕逸・本盗等のサヨナラ）の再生中に高速へ入って戻すと、エンジンは終局済みだが
+                // 画面はまだ EndGame を呼んでいない。再生の状態は高速へ入るときに消してあるので、ここで終局させないと
+                // _stage だけ Pitch/Play のまま残って Update が null の _current で落ち続ける（issue #3009）。
+                // 高速のまま・高速中の委任で終わったときは、EndGame の側からここへ来る（_endingGame）＝もう一度は呼ばない。
+                if (_prog != null && _prog.IsFinished && !_gameOver && !_endingGame)
+                {
+                    EndGame(_prog.BuildResult());
+                }
+                else if (_prog != null && !_prog.IsFinished)
                 {
                     _stage = LiveStage.Idle;
                     // 高速中に試合が進んだなら、窓で選んでいた1手は別の場面のもの＝押し込まず消す。
@@ -5094,7 +5120,8 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>走者の小ダイヤを出している（＝守備フォーカス中で対決ビュー）か。</summary>
-        private bool MiniDiamondShown => FieldPlayActive && _duelOn;
+        // サヨナラの場面の間は消す（場面は打球の再生を畳まないので、ドットが3Dの走者と合わない。頭上の名札と同じ扱い。issue #3009）
+        private bool MiniDiamondShown => FieldPlayActive && _duelOn && !(_duelRig?.WalkoffSceneActive ?? false);
 
         /// <summary>
         /// 投球チャート（issue #1541）を対決ビューの右の中ほどへ1つだけ作る（左下は投手にかぶる・2026-11-24 ユーザー決定）。小ダイヤと同じく画面固定の図なので、
@@ -6225,6 +6252,9 @@ namespace KokoSim.Unity.Match
         /// <summary>【撮影ハーネス用】走者の小ダイヤ（issue #595）が今出ているか。</summary>
         public bool MiniDiamondVisibleForCapture =>
             _miniDiaHost != null && _miniDiaHost.resolvedStyle.display == DisplayStyle.Flex;
+
+        /// <summary>【撮影ハーネス用】サヨナラの場面が動いているか（小ダイヤが消えることの確認用・issue #3009）。</summary>
+        public bool WalkoffSceneActiveForCapture => _duelRig != null && _duelRig.WalkoffSceneActive;
 
         /// <summary>【撮影ハーネス用】小ダイヤと3Dの走者の突き合わせ（同じ時刻・同じ補間か）。</summary>
         public string MiniDiamondDiagForCapture =>
