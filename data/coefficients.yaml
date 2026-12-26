@@ -2587,8 +2587,8 @@ facilities:
     name: 室内練習場
     tiers:
       - {}
-      - { cost: 3000, coef_add: 0.05, budget_add: 15 }
-      - { cost: 5000, coef_add: 0.05, budget_add: 15 }
+      - { cost: 3000, coef_add: 0.05, budget_add: 10 }
+      - { cost: 5000, coef_add: 0.05, budget_add: 20 }
       - { cost: 8000, coef_add: 0.05, budget_add: 20 }
   - id: dorm              # 寮: 生活・体調管理で効率↑。能動勧誘枠（旧2名）はスカウトへ一本化（issue #867）。
                           # 寮は「スカウト候補の距離の減点を打ち消す」効果として残る（scout.dorm_distance_relief）。
