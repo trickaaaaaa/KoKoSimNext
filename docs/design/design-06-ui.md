@@ -104,7 +104,7 @@ Play すると最初に出る簡易タイトル。共通ナビ（TopBar）は出
     確定ボタンは警告色（`.dlg-btn--warn`＝破壊的操作にだけ使う・UI原則②）
 - **スロットID**: `manual1` / `manual2` / `manual3`（`SaveSlots.AllSlotIds`）。ファイル名は
   `SaveGameIO.PathForSlot(slotId)` がそのまま使う。**オート枠は廃止**（監督決定 2026-08-09。下の「保存は
-  手動だけ」参照）。旧 `auto.sav` は一覧・活性判定に入るたび `SaveSlots.PurgeLegacyAutoSave()` が消す
+  手動だけ」参照）。旧 `auto.sav` は活性判定（`SaveSlots.AnySaveExists()`）に入るたび `SaveSlots.PurgeLegacyAutoSave()` が消す（消せなければログだけ出して続ける）
 - **保存できない理由**は `SaveGameIO.SaveDisabledReason()` の一箇所から1行（`ss-note`）に出す（UI側で条件を書き写すと
   条件が増えたときに片方だけ直して表示と実挙動が食い違う）
 - **壊れたセーブ・未対応の版**は例外を投げず一覧に出す（`SaveSlots.ReadInfo` が `Corrupt` フラグを立てる）。

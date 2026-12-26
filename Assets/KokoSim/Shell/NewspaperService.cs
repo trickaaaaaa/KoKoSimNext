@@ -26,6 +26,19 @@ namespace KokoSim.Unity.Shell
             if (runner is TournamentRunner r && Covers(kind)) r.OnBackgroundGame = Collect;
         }
 
+        /// <summary>
+        /// 溜めた材料を捨てる（新規ゲーム・ロードから。<see cref="GameSession.ClearTransient"/> 経由）。材料は静的なので、
+        /// 初戦の前に別の進行へ移ると前の進行の他校の試合が通知に出る（issue #3012）。大会中のセーブを読むときは
+        /// その後の <see cref="GameSession.RestoreTournament"/> が <see cref="Attach"/> で口をつなぎ直す。
+        /// </summary>
+        public static void Clear()
+        {
+            lock (Gate) Pending.Clear();
+        }
+
+        /// <summary>テスト用: 材料を足す（背景の消化が <see cref="Collect"/> でやるのと同じ）。</summary>
+        internal static void AddForTest(BackgroundGameReport report) => Collect(report);
+
         private static void Collect(BackgroundGameReport report)
         {
             lock (Gate) Pending.Add(report);

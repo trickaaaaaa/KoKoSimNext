@@ -38,7 +38,7 @@ namespace KokoSim.Unity.Shell
         public static bool FullScreen
         {
             get => PlayerPrefs.GetInt(KeyFullScreen, 1) != 0;
-            set { PlayerPrefs.SetInt(KeyFullScreen, value ? 1 : 0); ApplyDisplay(); }
+            set { PlayerPrefs.SetInt(KeyFullScreen, value ? 1 : 0); PlayerPrefs.Save(); ApplyDisplay(); }
         }
 
         /// <summary>
@@ -70,6 +70,7 @@ namespace KokoSim.Unity.Shell
             {
                 PlayerPrefs.SetInt(KeyWidth, value.x);
                 PlayerPrefs.SetInt(KeyHeight, value.y);
+                PlayerPrefs.Save();
                 ApplyDisplay();
             }
         }
@@ -113,7 +114,12 @@ namespace KokoSim.Unity.Shell
 
         private static int Get(string key) => Mathf.Clamp(PlayerPrefs.GetInt(key, DefaultVolume), 0, 100);
 
-        private static void Set(string key, int v) => PlayerPrefs.SetInt(key, Mathf.Clamp(v, 0, 100));
+        // 書き出しは終了処理に任せない（ブラウザ版はタブを閉じても走る保証が無い・異常終了でも残す。issue #3012）
+        private static void Set(string key, int v)
+        {
+            PlayerPrefs.SetInt(key, Mathf.Clamp(v, 0, 100));
+            PlayerPrefs.Save();
+        }
 
         // ---------- 反映 ----------
 

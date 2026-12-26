@@ -114,15 +114,23 @@ namespace KokoSim.Unity.Shell
         /// <summary>
         /// 旧オート枠のファイルを消す（オートセーブ廃止・2026-08-09）。一覧に出ない枠のファイルが残ると
         /// 「消せないのに容量だけ食う」＋「つづきからが活性なのに一覧が空」になるため、
-        /// 一覧・活性判定のどちらから入っても最初に片付ける。
+        /// 活性判定（<see cref="AnySaveExists"/>）に入るたび片付ける。消せなくてもタイトルは開く＝
+        /// <see cref="Delete"/> と同じ例外を握ってログだけ出す（issue #3012）。
         /// </summary>
         public static void PurgeLegacyAutoSave()
         {
             var path = PathFor(LegacyAutoSlotId);
-            if (File.Exists(path)) { File.Delete(path); WebStorage.Flush(); }
+            try
+            {
+                if (File.Exists(path)) { File.Delete(path); WebStorage.Flush(); }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                UnityEngine.Debug.LogException(e);
+            }
         }
 
-        /// <summary>どれか1枠でも読めるセーブがあるか（タイトル「つづきから」の活性判定）。</summary>
+        /// <summary>どれか1枠にセーブのファイルがあるか（タイトル「つづきから」の活性判定）。壊れた枠でも true（中身は見ていない）。</summary>
         public static bool AnySaveExists()
         {
             PurgeLegacyAutoSave();

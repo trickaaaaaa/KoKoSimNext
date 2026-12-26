@@ -1,5 +1,6 @@
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Tournaments;
+using KokoSim.Engine.Practice;
 using KokoSim.Unity.Home;
 using KokoSim.Unity.Match;
 
@@ -60,7 +61,7 @@ namespace KokoSim.Unity.Shell
         }
 
         private static bool BeginCore(GameSession session, System.Action onFailed)
-            => session.PendingMatchIsPractice ? BeginPractice(session) : BeginTournament(session, onFailed);
+            => session.PendingMatchIsPractice ? BeginPractice(session, onFailed) : BeginTournament(session, onFailed);
 
         private static bool BeginTournament(GameSession session, System.Action onFailed)
         {
@@ -78,8 +79,8 @@ namespace KokoSim.Unity.Shell
                     //    ログに出して握り潰す）。null チェックが無いとここで NRE になり、遷移もせず
                     //    呼び出し元の「準備中」ロックも解けない＝**試合開始ボタンが二度と押せなくなる**
                     //    （実害: スタメンの守備網羅が崩れて BuildFromLineup が ArgumentException を投げ、
-                    //    対戦カード画面から一歩も進めなくなった 2026-08-14）。練習試合側（BeginPractice）は
-                    //    もともと outcome.Live の null を見ているので、大会戦だけが素通しだった。
+                    //    対戦カード画面から一歩も進めなくなった 2026-08-14）。練習試合側（BeginPractice）も
+                    //    準備の例外を try/catch で受けて同じ後始末をする（issue #3012）。
                     if (live == null)
                     {
                         UnityEngine.Debug.LogError("[試合開始] 準備に失敗した（ログの例外を参照）。入力を戻す。");
@@ -126,11 +127,29 @@ namespace KokoSim.Unity.Shell
         /// <summary>
         /// 練習試合をライブ観戦で開始する（issue #269）。<see cref="GameSession.BeginPracticeMatch"/> は
         /// プレフェッチのような重い待ちを持たないため、大会戦と違い同期のままでよい。
+        /// 準備が例外で落ちたら、大会戦と同じく <see cref="GameSession.AwaitingMatchStart"/> を戻して
+        /// <paramref name="onFailed"/> を呼ぶ（押し直せる状態へ。費用と週枠は進行体ができてから確定するので戻さない・issue #3012）。
         /// </summary>
-        private static bool BeginPractice(GameSession session)
+        private static bool BeginPractice(GameSession session, System.Action onFailed)
+            => BeginPractice(session, onFailed, s => s.BeginPracticeMatch());
+
+        /// <summary>テストから準備の中身（例外）を差し替えるための入口。</summary>
+        internal static bool BeginPractice(GameSession session, System.Action onFailed,
+            System.Func<GameSession, PracticeMatchLiveOutcome> begin)
         {
             var opponentName = session.PracticeOpponent?.Name ?? "相手校";
-            var outcome = session.BeginPracticeMatch();
+            PracticeMatchLiveOutcome outcome;
+            try
+            {
+                outcome = begin(session);
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogError("[試合開始] 練習試合の準備に失敗した。入力を戻す。\n" + e);
+                session.AwaitingMatchStart = true;   // 消費した導線を戻す＝押し直せる
+                onFailed?.Invoke();
+                return true;   // 後始末は済ませた（呼び出し元で二重に戻さない）
+            }
             if (outcome == null || !outcome.Started || outcome.Live == null)
             {
                 // 受諾済みのはずなので通常は来ない（週送り等で状況が変わった場合の保険）。導線を閉じてホームへ戻す。

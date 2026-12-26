@@ -193,8 +193,12 @@ public static class GrowthEventModel
             // イップス克服（下降からの回復を先に判定: 取り返す道を残す）。
             if (p.HasYips && MathUtil.Chance(c.YipsOvercomeWeeklyProb, rng))
             {
-                var k = OvercomeYips(p, c);
-                notices.Add(new GrowthNotice(p, GrowthEventType.YipsOvercome, k));
+                var (k, raised) = OvercomeYips(p, c);
+                // 実際に戻った量を載せる（才能上限で止まったぶんは含まない。0なら空＝画面は数字を出さない・issue #3012）
+                notices.Add(new GrowthNotice(p, GrowthEventType.YipsOvercome, k)
+                {
+                    Gains = raised > 0 ? new[] { new AbilityGain(k, raised) } : Array.Empty<AbilityGain>(),
+                });
                 continue;
             }
 
@@ -215,17 +219,17 @@ public static class GrowthEventModel
     }
 
     /// <summary>
-    /// イップスを消し、発症時に下げた能力を下げた量だけ（才能上限まで）戻す。戻した能力を返す。
+    /// イップスを消し、発症時に下げた能力を下げた量だけ（才能上限まで）戻す。戻した能力と、実際に戻った量（上限で止まれば下げた量より小さい）を返す。
     /// 記録の無い旧セーブだけ従来どおり現在の役から選ぶ。克服イベントと転任（<c>TransferRosterConversion</c>）が共有する。
     /// </summary>
-    internal static AbilityKind OvercomeYips(DevelopingPlayer p, GrowthEventCoefficients c)
+    internal static (AbilityKind Kind, int Raised) OvercomeYips(DevelopingPlayer p, GrowthEventCoefficients c)
     {
         p.HasYips = false;
         var k = p.YipsAbility ?? (PitcherRoleResolver.LeansPitcher(p) ? AbilityKind.Control : AbilityKind.ThrowAccuracy);
-        Raise(p, k, p.YipsAbility is null ? c.YipsAbilityDrop : p.YipsDrop);
+        var raised = Raise(p, k, p.YipsAbility is null ? c.YipsAbilityDrop : p.YipsDrop);
         p.YipsAbility = null;
         p.YipsDrop = 0;
-        return k;
+        return (k, raised);
     }
 
     /// <summary>スランプ中の1週で減る週数＝自然回復1＋個別指導。休養の枠は数えない（オーナー決定 2026-12-25・issue #2937）。</summary>
