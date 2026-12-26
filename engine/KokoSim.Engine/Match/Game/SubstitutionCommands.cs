@@ -145,6 +145,7 @@ internal static class SubstitutionCommands
     public static bool PromoteDhToMound(GameProgress p, bool teamIsAway, Field.FieldPosition? starterTo = null)
     {
         var team = p.OffenseOf(teamIsAway);
+        team.NoteInning(p.Inning);   // 同じ回に投手へ戻った選手を守備へ回せない規則（5.10(d)）の判定に回を知らせる
         if (team.UsesDh && !team.MayNominateAsPitcher(team.CurrentLineup[team.DhSlot])) return false;   // 週の球数上限（issue #2476）
         if (!team.PromoteDhToMound(starterTo)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
@@ -194,7 +195,7 @@ internal static class SubstitutionCommands
         if (!team.MayNominateAsPitcher(candidates[candidateIndex])) return false;   // 週の球数上限（issue #2476）
         team.NoteInning(p.Inning);
         var pick = candidates[candidateIndex];
-        if (!team.CanRelieveWith(pick)) return false;
+        if (!team.CanRelieveWith(pick, backfill: p.Ctx.ReliefBackfill)) return false;
         TakeMoundFirst(p, team, teamIsAway);
         if (!team.RelieveWith(pick, p.Ctx.ReliefBackfill)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。
@@ -217,7 +218,7 @@ internal static class SubstitutionCommands
         if (!team.MayNominateAsPitcher(candidates[candidateIndex])) return false;   // 週の球数上限（issue #2476）
         team.NoteInning(p.Inning);
         var pick = candidates[candidateIndex];
-        if (!team.CanRelieveWith(pick, starterToField)) return false;
+        if (!team.CanRelieveWith(pick, starterToField, allowBenchBackfill: false, backfill: p.Ctx.ReliefBackfill)) return false;
         TakeMoundFirst(p, team, teamIsAway);
         if (!team.RelieveWith(pick, p.Ctx.ReliefBackfill, allowBenchBackfill: false, starterToField: starterToField)) return false;
         // 交代ログへ積む（issue #209 表現）。交代した側は守備側＝先攻(away)は裏(!isTop)に守る。

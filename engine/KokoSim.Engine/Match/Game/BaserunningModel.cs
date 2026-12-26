@@ -251,7 +251,7 @@ public static class BaserunningModel
 
             case PlateAppearanceResult.ReachedOnError:
             {
-                var (runs, outs, homeOuts, thirdOuts, _) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: false, mv, home, flyReads, onHit: false);
+                var (runs, outs, homeOuts, thirdOuts, forcedAtSecondOnError) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: false, mv, home, flyReads, onHit: false);
                 // 失策の連鎖（design-14 P1-6）: 悪送球で全走者＋打者が追加1個進む。0 を渡す(ErrorExtraAdvanceProb=0・無効)
                 // では MathUtil.Chance 自体を呼ばずrng消費ゼロ＝Single と乱数消費順・結果とも完全一致。
                 var errorExtraAdvanceOccurred = false;
@@ -261,7 +261,9 @@ public static class BaserunningModel
                     runs += extraRuns;
                     errorExtraAdvanceOccurred = occurred;
                 }
-                return (runs, outs, (homeOuts, thirdOuts), false, errorExtraAdvanceOccurred, Moves(mv));
+                // 落球でも拾い直して一塁走者を二塁で封殺できたら失策は付かず野選（公認野球規則 9.12(d)(4)・issue #3064）。
+                // BatterSafeOnFc で伝え、GameEngine が打席結果を野選の凡打へ読み替える（走者の動き・乱数順は不変）。
+                return (runs, outs, (homeOuts, thirdOuts), forcedAtSecondOnError, errorExtraAdvanceOccurred, Moves(mv));
             }
 
             case PlateAppearanceResult.Double:

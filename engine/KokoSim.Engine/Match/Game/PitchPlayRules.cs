@@ -51,11 +51,14 @@ internal static class PitchPlayRules
     /// 盗塁の取り消し（issue #626・#779・#1206・#2429・#2953）: 投げた球が盗塁の成立しない球だったか。
     /// ファウル（ボールデッド）・打球（打球優先）・死球（ボールデッド）／3アウト目の盗塁死で打席が決着した球／
     /// 2アウトからの三振（三振が3アウト目）／四球の球での一塁走者の盗塁死（安全進塁権）。
+    /// 一塁が空いた単独の三盗死は四球でも残る（issue #3064）。
     /// </summary>
     public static bool StealVoided(in PitchPlayFacts f)
         => f.StealAttempted
            && (f.Kind is PitchKind.Foul or PitchKind.InPlay or PitchKind.HitByPitch
-               || (f.RunnerOutEndsHalf && f.EndsPlateAppearance)
+               // 3アウト目の盗塁死は、打席が三振で終わった球と、一塁が埋まっていて走者に安全進塁権が付く四球で取り消す。
+               // 一塁が空いたままの四球（二塁走者の三盗死など）は進塁権が無い＝盗塁死が立って3アウト（issue #3064・規則 5.05(b)(1)）。
+               || (f.RunnerOutEndsHalf && f.EndsPlateAppearance && (IsStrike(f.Kind) || f.FirstOccupiedAtPitch))
                || (f.OutsAtPitch == 2 && f.EndsPlateAppearance && IsStrike(f.Kind))
                || (!f.StealSuccess && f.FirstOccupiedAtPitch && f.EndsPlateAppearance && f.Kind == PitchKind.Ball));
 

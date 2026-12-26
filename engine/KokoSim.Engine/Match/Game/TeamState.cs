@@ -1734,6 +1734,45 @@ public sealed class TeamState
         _demotions[key] = (_inning, _demotions.TryGetValue(key, out var d) && d.Inning == _inning ? d.Returns : 0);
     }
 
+    /// <summary>
+    /// 投野交代の②（旧投手退場＋ベンチ野手で補充）になるときの、補充に入るベンチ野手。①（両者残留）なら null（状態は変えない）。
+    /// 空き守備を旧投手より明確に上手く守れる控えが居て、かつ旧投手を残す打撃的価値が低いときだけ入る。
+    /// <see cref="PromoteFielderToMound"/> の判定と、同じ回の往復を断る事前の判定（<see cref="RefusesRoundTripDemotion"/>）が共有する。
+    /// </summary>
+    private Player? BenchBackfillFor(Player retiringPitcher, FieldPosition vacated, ReliefBackfillCoefficients backfill, bool allowBenchBackfill)
+    {
+        var benchFielder = allowBenchBackfill ? BestReserveDefender(vacated) : null;
+        if (benchFielder is null) return null;
+        // 旧投手が左投げで空き守備に就けないなら、差の条件を問わず控えで補充する（居なければ①へ落とす・issue #2479）。
+        var retiringCannotFill = retiringPitcher.Throws == Players.Handedness.Left
+            && Field.FieldPositions.IsRightThrowOnly(vacated);
+        // 打撃平均は今の物差しの値（issue #1080）＝表示Lvに Δ を足して比べる。
+        var battingDelta = (retiringPitcher.Contact + retiringPitcher.Power) / 2.0 + _abilityDelta - backfill.LeagueAverageBatting;
+        var requiredMargin = backfill.BaseFieldingMargin + backfill.BattingRetentionWeight * battingDelta;
+        return retiringCannotFill || benchFielder.FieldingAt(vacated) - retiringPitcher.FieldingAt(vacated) >= requiredMargin
+            ? benchFielder : null;
+    }
+
+    /// <summary>
+    /// 同じ回に投手へ戻った選手を、また守備へ回す交代は断る（公認野球規則 5.10(d) 原注・issue #3064）。
+    /// 投手→野手→投手の後は、同じ回に他の守備位置へ就けない。守備へ回った投手を別の守備位置へ動かす入替（投手→野手→野手）は
+    /// 規則どおり通す＝ここは「いまマウンドにいる投手が、この回に一度戻っている」ときだけ見る。
+    /// いまの投手が退場して控えが補充に入る形（②）・DH 制で今の投手が退場する形は守備へ回らないので通す。
+    /// 状態は変えない。
+    /// </summary>
+    private bool RefusesRoundTripDemotion(Player sub, bool starterToField, ReliefBackfillCoefficients backfill, bool allowBenchBackfill)
+    {
+        if (!CurrentPitcherReturnedThisInning()) return false;
+        var fSlot = OnFieldReliefSlot(sub);
+        if (fSlot < 0) return false;   // 控えからの継投＝いまの投手は退場する
+        if (_usesDh) return starterToField;   // DH 制は先発を守備に残す形だけが守備へ回す
+        return BenchBackfillFor(CurrentPitcher, _lineup[fSlot].Position, backfill, allowBenchBackfill) is null;
+    }
+
+    /// <summary>いまマウンドにいる投手が、この回に投手→野手→投手と戻ってきているか。</summary>
+    private bool CurrentPitcherReturnedThisInning()
+        => _inning > 0 && _demotions.TryGetValue(KeyOf(CurrentPitcher), out var d) && d.Inning == _inning && d.Returns >= 1;
+
     /// <summary>この回に投手から守備へ回って、すでにマウンドへ1度戻った選手は、同じ回に再び投手へ戻れない。</summary>
     private bool MayReturnToMound(Player onField)
         => _inning <= 0 || !_demotions.TryGetValue(KeyOf(onField), out var d) || d.Inning != _inning || d.Returns < 1;
@@ -1826,7 +1865,8 @@ public sealed class TeamState
         bool starterToField = false)
     {
         // 受け付けない指名は何も変えずに断る（代打の選手をマウンドへ上げるのも、成立すると分かってから）。
-        if (!CanRelieveWith(sub, starterToField)) return false;
+        backfill ??= new ReliefBackfillCoefficients();
+        if (!CanRelieveWith(sub, starterToField, allowBenchBackfill, backfill)) return false;
         var fSlot = OnFieldReliefSlot(sub);
         if (fSlot < 0) return ChangePitcherTo(sub);
         // 代打で退いた投手が居るまま継投しない（リエントリー禁止・issue #2477）。先に代打の選手をマウンドへ上げる。
@@ -1836,8 +1876,8 @@ public sealed class TeamState
         var onField = _lineup[fSlot];
         var wasPitcher = _stint.ContainsKey(KeyOf(onField));
         var ok = _usesDh
-            ? PromoteFielderToMoundDh(onField, fSlot, backfill ?? new ReliefBackfillCoefficients(), allowBenchBackfill, starterToField)
-            : PromoteFielderToMound(onField, fSlot, backfill ?? new ReliefBackfillCoefficients(), allowBenchBackfill);
+            ? PromoteFielderToMoundDh(onField, fSlot, backfill, allowBenchBackfill, starterToField)
+            : PromoteFielderToMound(onField, fSlot, backfill, allowBenchBackfill);
         if (ok) NoteReturnedToMound(onField, wasPitcher);
         return ok;
     }
@@ -1846,12 +1886,15 @@ public sealed class TeamState
     /// <see cref="RelieveWith"/> がこの指名を受け付けるか（状態は変えない）。代打の選手を先にマウンドへ上げて交代ログへ積む
     /// <see cref="SubstitutionCommands"/> が、断られる継投でマウンドだけ変えてしまわないよう先に引く（issue #2477）。
     /// </summary>
-    public bool CanRelieveWith(Player sub, bool starterToField = false)
+    public bool CanRelieveWith(Player sub, bool starterToField = false, bool allowBenchBackfill = true,
+        ReliefBackfillCoefficients? backfill = null)
     {
         if (IsBarredFromMound(sub)) return false;   // 降りた大谷ルールの先発は DH 解除後も再登板できない（#2956）
         var fSlot = OnFieldReliefSlot(sub);
         if (fSlot < 0) return _reserves.Contains(sub);
         if (!MayReturnToMound(_lineup[fSlot])) return false;   // 同じ回に投手→野手→投手は1度まで（規則5.10）
+        // 同じ回に投手へ戻った選手を、また守備へ回す形は断る（規則5.10(d)・issue #3064）。
+        if (RefusesRoundTripDemotion(sub, starterToField, backfill ?? new ReliefBackfillCoefficients(), allowBenchBackfill)) return false;
         // 大谷ルールの試合で野手を登板させると DH が消え、大谷ルールの選手の扱いが細かくなる＝受け付けない（issue #2330）
         return TwoWayRefusalFor(starterToField ? TwoWayOp.PromoteFielderPitcherStays : TwoWayOp.PromoteFielder) == TwoWayRefusal.None;
     }
@@ -1886,40 +1929,33 @@ public sealed class TeamState
         var mound = Rekey(fielder, fielder.AtPosition(FieldPosition.Pitcher));
 
         // ②判定: 空き守備を旧投手より明確に上手く守れるベンチ野手が居るか（打力で基準を補正）。
-        var benchFielder = allowBenchBackfill ? BestReserveDefender(vacated) : null;
-        // 旧投手が左投げで空き守備に就けないなら、差の条件を問わず控えで補充する（居なければ①へ落とす・issue #2479）。
-        var retiringCannotFill = retiringPitcher.Throws == Players.Handedness.Left
-            && Field.FieldPositions.IsRightThrowOnly(vacated);
+        var benchFielder = BenchBackfillFor(retiringPitcher, vacated, backfill, allowBenchBackfill);
         if (benchFielder is not null)
         {
-            // 打撃平均は今の物差しの値（issue #1080）＝表示Lvに Δ を足して比べる。
-            var battingDelta = (retiringPitcher.Contact + retiringPitcher.Power) / 2.0 + _abilityDelta - backfill.LeagueAverageBatting;
-            var requiredMargin = backfill.BaseFieldingMargin + backfill.BattingRetentionWeight * battingDelta;
-            if (retiringCannotFill || benchFielder.FieldingAt(vacated) - retiringPitcher.FieldingAt(vacated) >= requiredMargin)
-            {
-                // ②: 旧投手は退場（リエントリー禁止）。ベンチ野手が旧投手の打順スロットへ入り、空いた守備位置を守る。
-                _reserves.Remove(benchFielder);
-                Retire(KeyOf(retiringPitcher));
-                _lineup[_pitcherSlot] = Rekey(benchFielder, benchFielder.AtPosition(vacated));
-                NoteEnteredLineup(_lineup[_pitcherSlot], _pitcherSlot, retiringPitcher.Name, pitchedBefore: false);
-                _lineup[fSlot] = mound;
-                CurrentPitcher = mound;
-                _pitcherSlot = fSlot;
-                SaveStintOf(retiringPitcher);
-                LoadStintOf(mound);
-                PitcherChanges++;
-                Substitutions++;   // ベンチ野手の投入は選手交代として計上
-                LastPitchingChange = new PitchingChangeOutcome(
-                    PitchingChangeKind.FielderReliefWithBackfill,
-                    retiringPitcher.Name, retiringPitcher.UniformNumber, retiringPitcher.SourceId,
-                    mound.Name, mound.UniformNumber, mound.SourceId,
-                    vacated, benchFielder.Name, benchFielder.UniformNumber, benchFielder.SourceId);
-                ClearRattled();
-                return true;
-            }
+            // ②: 旧投手は退場（リエントリー禁止）。ベンチ野手が旧投手の打順スロットへ入り、空いた守備位置を守る。
+            _reserves.Remove(benchFielder);
+            Retire(KeyOf(retiringPitcher));
+            _lineup[_pitcherSlot] = Rekey(benchFielder, benchFielder.AtPosition(vacated));
+            NoteEnteredLineup(_lineup[_pitcherSlot], _pitcherSlot, retiringPitcher.Name, pitchedBefore: false);
+            _lineup[fSlot] = mound;
+            CurrentPitcher = mound;
+            _pitcherSlot = fSlot;
+            SaveStintOf(retiringPitcher);
+            LoadStintOf(mound);
+            PitcherChanges++;
+            Substitutions++;   // ベンチ野手の投入は選手交代として計上
+            LastPitchingChange = new PitchingChangeOutcome(
+                PitchingChangeKind.FielderReliefWithBackfill,
+                retiringPitcher.Name, retiringPitcher.UniformNumber, retiringPitcher.SourceId,
+                mound.Name, mound.UniformNumber, mound.SourceId,
+                vacated, benchFielder.Name, benchFielder.UniformNumber, benchFielder.SourceId);
+            ClearRattled();
+            return true;
         }
 
         // ①: 投野交代（旧投手を空き守備へ回す・両者残留）。_retired/_bench に触れない＝リエントリー禁止に抵触しない。
+        // 同じ回に投手へ戻った選手は、また守備へ回せない（規則 5.10(d)・issue #3064）。状態を変える前に断る。
+        if (CurrentPitcherReturnedThisInning()) return false;
         NoteDemotedToField(retiringPitcher);
         _lineup[_pitcherSlot] = Rekey(retiringPitcher, retiringPitcher.AtPosition(vacated));
         _lineup[fSlot] = mound;
@@ -1958,6 +1994,7 @@ public sealed class TeamState
         {
             // 先発投手を空いた守備へ残す形（issue #2330 ②・規則5.11(a)(8)(14)）: 野手が登板し、投手は空いた守備へ回って
             // DH の打順へ入る。元DH は退場し、DH は消える。監督が打順を指名する（2人以上の交代＝規則5.10）。
+            if (CurrentPitcherReturnedThisInning()) return false;   // 同じ回に投手へ戻った選手を守備へ回さない（規則 5.10(d)・issue #3064）
             Retire(KeyOf(dh));
             NoteDemotedToField(retiringPitcher);
             _lineup[_dhSlot] = Rekey(retiringPitcher, retiringPitcher.AtPosition(vacated));
@@ -2216,6 +2253,7 @@ public sealed class TeamState
         if (to is FieldPosition.Pitcher or FieldPosition.DesignatedHitter) return false;
         // 大谷ルールの投手を守備へ回すと DH が消え、本人の打順の扱いが細かくなる＝この試合では受け付けない（issue #2330）
         if (TwoWayRefusalFor(TwoWayOp.ConvertPitcher) != TwoWayRefusal.None) return false;
+        if (CurrentPitcherReturnedThisInning()) return false;   // 同じ回に投手へ戻った選手を守備へ回さない（規則 5.10(d)・issue #3064）
         return SlotFieldingAt(to) >= 0 && _reserves.Contains(reliever);
     }
 
@@ -2315,6 +2353,7 @@ public sealed class TeamState
             // 先発投手を守備に残す形（issue #2330 ③・規則5.11(a)(8)(12)）: DH が登板し、投手は守備位置 to へ回って、そこを守っていた
             // 野手の打順を引き継ぐ。その野手は退場し、DH は消える。
             if (to is FieldPosition.Pitcher or FieldPosition.DesignatedHitter) return false;
+            if (CurrentPitcherReturnedThisInning()) return false;   // 同じ回に投手へ戻った選手を守備へ回さない（規則 5.10(d)・issue #3064）
             var fs = SlotFieldingAt(to);
             if (fs < 0) return false;
             var displaced = _lineup[fs];

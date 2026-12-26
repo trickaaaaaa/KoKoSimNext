@@ -1188,6 +1188,9 @@ public static class GameEngine
             pendingBalls = pendingStrikes = 0; // 途中カウントは場面ジャンプ直後の1打席にだけ効く
 
             List<MidPlateAppearanceChange>? paChanges = null;
+            // 2ストライク以上で代打に替わった打者（issue #3064・規則 9.15(b)）: その打席が三振なら、三振と打数は退いた打者に付く。
+            // 続けて代打を送っても、2ストライクになった時点の打者のまま（??= で最初の1人だけ控える）。
+            Player? strikeoutOwner = null;
             // 最後に投げた球の直前の局面（未決着で終わった打席の記録用・issue #1908）。
             (int Outs, bool First, bool Second, bool Third, int OffenseRuns, int DefenseRuns) beforeLastPitch = default;
 
@@ -1244,6 +1247,10 @@ public static class GameEngine
                         currentPitcher.Throws));
                 }
                 var batterChanged = !offense.IsSamePerson(batter, nextBatter);
+                if (batterChanged && session.Strikes >= 2 && strikeoutOwner is null)
+                {
+                    strikeoutOwner = batter;
+                }
                 if (batterChanged)
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(
                         session.PitchCount + 1, IsPitcher: false, PlayerRef(batter), PlayerRef(nextBatter),
@@ -1807,8 +1814,10 @@ public static class GameEngine
 
                 // ウエストとスクイズが重なった（issue #1473）: 外した球はスクイズの解決で「外された」に確定させる
                 //（SqueezeResolver の Wasted＝ボール1つ＋飛び出した三塁走者の挟殺。設計書09 §1「ウエストで挟殺の大惨事」）。
-                // ピッチアウトの経路（ボールにするだけ）へは流さない。プレイヤーのウエストでしか通らない。
-                if (manualPitchout && battingOverride == PitchBattingOverride.Squeeze && bases.Third is not null)
+                // ピッチアウトの経路（ボールにするだけ）へは流さない。プレイヤーのウエストに加え、守備が盗塁を読んで外した球
+                // （StealReadModel.RollPitchout）でも同じ（issue #3064）＝バントできない球に飛び出した三塁走者は挟殺される。
+                // 2アウトで同じ球の盗塁死が3アウト目になるときは SqueezeRundownAllowed が挟殺を止める（4アウトにならない）。
+                if (pitchoutThisPitch && battingOverride == PitchBattingOverride.Squeeze && bases.Third is not null)
                 {
                     sqWasteOverride = 1.0;
                     pitchoutThisPitch = false;
@@ -2146,7 +2155,9 @@ public static class GameEngine
                 // 盗塁死・エンドランの憤死で3アウト目（issue #779）: 投げた球の観測（盗塁の再生データ込み）を
                 // 載せてから半回を終える。打席は未決着＝この打者が次の回の先頭（カウントは0-0から）。
                 // 旧実装は投球より前に半回を抜けていたため、UI へ1球も届かず、いきなり攻守交代していた。
-                if (runnerOutEndsHalf && outs >= 3) { stealEndedHalf = true; EmitPitchTrace(); break; }
+                // 例外: 一塁が空いたままの四球の球（二塁走者の三盗死・issue #3064）は取り消されず残る＝打席は四球で決着する。
+                // 四球は記録し、半回は3アウトで終わる（次の回は次の打者から）。下の通常経路が打順を進めて四球を確定させる。
+                if (runnerOutEndsHalf && outs >= 3 && !pitchRes.EndsPlateAppearance) { stealEndedHalf = true; EmitPitchTrace(); break; }
 
                 // 3アウト目になった挟殺（issue #1061）: 投げた球の観測（挟殺の再生データ込み）を載せてから半回を終える。
                 // 打席は未決着＝この打者が次の回の先頭（盗塁死で3アウトになる場合と同じ扱い）。
@@ -2419,7 +2430,7 @@ public static class GameEngine
                     errorFielder: buntWild ? defense.PlayerAtPosition(buntErrorRole) : null, errorRole: buntErrorRole,
                     errorKind: buntWild ? Match.Fielding.FieldingErrorKind.Throw : null,
                     rbi: buntWild ? 0 : null,
-                    isSacBunt: isSacBunt, changes: paChanges);
+                    isSacBunt: isSacBunt, changes: paChanges, strikeoutOwner: strikeoutOwner);
                 outs += buntOuts;
                 if (walkoff?.Invoke() == true)
                 {
@@ -2510,7 +2521,7 @@ public static class GameEngine
                     baseFirstBefore: sqPreFirst is not null, baseSecondBefore: sqPreSecond is not null, baseThirdBefore: sqPreThird is not null,
                     baseFirstAfter: bases.First is not null, baseSecondAfter: bases.Second is not null, baseThirdAfter: bases.Third is not null,
                     batterOrder: batterOrder, pitchLog: res.PitchLog, unearnedRuns: sqUnearnedRuns,
-                    isSacBunt: sq.Bunt == BuntResult.SacrificeSuccess && outs < 2, changes: paChanges);
+                    isSacBunt: IsSqueezeSacrifice(sq.Bunt, sqRuns, outs), changes: paChanges, strikeoutOwner: strikeoutOwner);
                 outs += sqOuts;
                 if (walkoff?.Invoke() == true)
                 {
@@ -2632,7 +2643,9 @@ public static class GameEngine
             // 記録は打席の締め（FinishPlateAppearance）でまとめて行う＝打席の記録と分析の記録にも同じ数が載る。
             var throwErrors = runnerMoves.Where(m => m.WildThrowBy is not null)
                 .Select(m => m.WildThrowBy!.Value).ToArray();
-            var outfieldForceOut = res.Result == PlateAppearanceResult.Single && batterSafeOnFc;
+            var outfieldForceOut = res.Result is PlateAppearanceResult.Single or PlateAppearanceResult.ReachedOnError && batterSafeOnFc;
+            // 落球の外野ゴロ封殺（#3064）は失策でなく野選＝失策の記録・失策出塁の打点規則は読み替え後の値で見る。
+            var reachedOnErrorRecord = res.Result == PlateAppearanceResult.ReachedOnError && !outfieldForceOut;
             var paResult = outfieldForceOut ? PlateAppearanceResult.InPlayOut : res.Result;
             var homeOuts = baseOuts.Home; // 本塁クロスプレー憤死（統計参考値）
             var thirdOuts = baseOuts.Third; // 単打の一塁→三塁レース憤死（Issue #89。統計参考値）
@@ -2676,7 +2689,7 @@ public static class GameEngine
                 }
             }
             if (errorExtraAdvanceOccurred) offense.ErrorExtraAdvanceCount++; // 失策連鎖（design-14 P1-6。統計参考値）
-            if (res.Result == PlateAppearanceResult.ReachedOnError)
+            if (reachedOnErrorRecord)
             {
                 // 失策の打席の走者の帰趨（issue #903。統計参考値・判定には使わない）
                 offense.ErrorPlayRunnerOuts += extraOuts;
@@ -2746,7 +2759,7 @@ public static class GameEngine
             var wildScoredRuns = countedScorers.Count(m => !m.Runner.Equals(batter) && withoutErrorBase.ContainsKey(m.Runner));
             rbiRuns -= wildScoredRuns;
             // 失策出塁（規則 9.04）: 2アウト前に限り、三塁走者が本来還れた場面だけ打点。それ以外の得点は打点にしない。
-            if (res.Result == PlateAppearanceResult.ReachedOnError)
+            if (reachedOnErrorRecord)
             {
                 rbiRuns = 0;
                 if (outs < 2)
@@ -2868,7 +2881,7 @@ public static class GameEngine
             // Play.ErrorKind で判定してチーム失策数・個人失策数に加算する。
             Player? errorFielder = null;
             Match.Field.FieldPosition errorRole = default;
-            var thisPaHadError = res.Result == PlateAppearanceResult.ReachedOnError
+            var thisPaHadError = reachedOnErrorRecord
                 || res.Play?.ErrorKind == Match.Fielding.FieldingErrorKind.Fumble;
             if (thisPaHadError && (res.Play?.ErrorFielderRole ?? res.Play?.FielderRole) is { } eRole)
             {
@@ -2897,7 +2910,8 @@ public static class GameEngine
                 pitcherRuns: ownRunsThisPa,
                 play: res.Play, rbi: rbiRuns,
                 intentionalWalk: defTactics.IntentionalWalk || force == Debugging.ForcedOutcome.IntentionalWalk,
-                changes: paChanges, throwErrors: throwErrors, midPaCommitted: p.PaPitchesCommitted);
+                changes: paChanges, throwErrors: throwErrors, midPaCommitted: p.PaPitchesCommitted,
+                strikeoutOwner: strikeoutOwner);
             // 敬遠（design-14 P1-3・設計書15 Phase D-2a）: 統一ステッパ経由でも、四球の内訳として別記録する。
             if (defTactics.IntentionalWalk) offense.IntentionalWalkCount++;
 
@@ -3589,6 +3603,15 @@ public static class GameEngine
         return (pit, bat, mods);
     }
 
+    /// <summary>
+    /// スクイズの打席が犠打になるか（issue #3064・規則 9.08(b)）。2アウト前に限る。成功（<see cref="BuntResult.SacrificeSuccess"/>）に加え、
+    /// 本塁へ投げて間に合わず三塁走者が生還した形（<see cref="BuntResult.FieldersChoice"/>＝打者は一塁で普通にアウトにできた形）も犠打で、
+    /// 打数に入れない（送りバントの封殺失敗と同じ規則）。元の結果が内野安打（<see cref="BuntResult.InfieldHit"/>）の形は安打のまま。
+    /// 本塁へ投げずに別の塁で封殺した形（ForceOutAtSecond 等）は、これまでどおり犠打にしない（FC として打数）。
+    /// </summary>
+    internal static bool IsSqueezeSacrifice(BuntResult bunt, int runs, int outsBefore)
+        => outsBefore < 2 && (bunt == BuntResult.SacrificeSuccess || (bunt == BuntResult.FieldersChoice && runs > 0));
+
     /// <summary>バント処理の送球の行き先（塁番号）。結果から決まる（封殺の塁／それ以外は一塁）。</summary>
     private static int BuntThrowBase(BuntResult bunt, BuntResolver.BuntFielding? fielding = null)
         => bunt.ForceBase() is var b and > 0 ? b
@@ -3633,7 +3656,8 @@ public static class GameEngine
         bool intentionalWalk = false,
         IReadOnlyList<MidPlateAppearanceChange>? changes = null,
         IReadOnlyList<Match.Field.FieldPosition>? throwErrors = null,
-        Match.Fielding.FieldingErrorKind? errorKind = null)
+        Match.Fielding.FieldingErrorKind? errorKind = null,
+        Player? strikeoutOwner = null)
     {
         // 走塁中の悪送球の失策（issue #2327）: 送球者の守備位置ごとに1つ。
         var throwErrorLines = new List<ThrowErrorRecord>();
@@ -3656,7 +3680,10 @@ public static class GameEngine
         {
             defense.RecordFieldingError(errorFielder, errorRole);
         }
-        offense.RecordBatting(batter, result, rbi ?? runs, isSacFly, isSacBunt);
+        // 2ストライクから代打に替わった打席の三振は退いた打者の記録（規則 9.15(b)・issue #3064）。個人成績（打席・打数・三振）だけを
+        // 付け替え、打席の記録（PlayLogEntry の打者・分析の記録）は実際に打席を終えた代打のまま（球を見た打者の記録として残す）。
+        offense.RecordBatting(result == PlateAppearanceResult.Strikeout && strikeoutOwner is not null ? strikeoutOwner : batter,
+            result, rbi ?? runs, isSacFly, isSacBunt);
         offense.RecordMatchup(batter, pitcher);   // 慣れの蓄積（設計書02 §2.3b）
         RecordPhysicalStats(offense, defense, pitcher, batter, pitchLog, play);
         // 打席確定球の球種（issue #180）: インプレーで終わった打席のみ末尾の PitchRecord が決め球。
