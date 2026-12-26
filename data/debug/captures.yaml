@@ -31,6 +31,7 @@
 #                       judgement（最初の判定）/ result / end（再生が閉じる直前＝長さの0.15秒手前）
 #   video       : {from: catch-0.8, to: release+0.9, fps: 30}＝その区間を連番で撮る
 #   duel_seconds: 対決ビューのまま撮る秒数（最初の球から）。duel_from: launch で試合の画面が出た瞬間から（プレイボール等）
+#                 連番だけを撮る経路＝shots は撮られず、video は {from: start, to: end} 以外だと読まれない。併用は FAILED（#2995）
 #   duel_frames : false＝duel_seconds の連番を書かず probes だけ毎コマ採る（長い通しの実測用・issue #2246）
 #   probes      : 毎コマ probes.jsonl に書く実測（DuelStageRig の *ForCapture。ForCapture は省略可）
 #   overrides   : 見比べ用の切り替え（{DuelTuning.Xxx: true} の形。static のフィールド/プロパティ）。終わったら戻す
@@ -456,8 +457,12 @@ captures:
     manager: away
     force: HomeRun
     view: panel
+    # 本塁打は守備ビューの再生が無いので shots（再生の時計）では撮れない＝対決ビューの連番を粗く（2枚/秒）撮り、
+    # video/ の中で本塁打の結果の前後の帯（本塁打・打点）を見比べる（duel_seconds と shots は併用できない・#2995）
+    # duel_from: launch＝試合の画面が出た瞬間から撮る（本塁打の「増える前」の帯も写す）
+    duel_from: launch
     duel_seconds: 40.0
-    shots: [start, result+0.3, end]
+    video: {from: start, to: end, fps: 2}
 
   - id: rattled-1178
     name: "投手が動揺している間、頭上で渦巻きが回り、投げる前に汗が飛ぶ（issue #1178・後攻＝自校の投手）"
@@ -1912,7 +1917,7 @@ captures:
     manager: home
     force: ThroughInfieldLeft
     duel_seconds: 2.5
-    video: {from: start, to: start+3.0, fps: 10}
+    video: {from: start, to: end, fps: 10}
 
   - id: through-infield-middle-1591
     name: "二遊間を抜ける安打で、二塁手・遊撃手の両方が接触の直後から打球を追って走る（issue #1591）"
@@ -1920,7 +1925,7 @@ captures:
     manager: home
     force: ThroughInfieldMiddle
     duel_seconds: 2.5
-    video: {from: start, to: start+3.0, fps: 10}
+    video: {from: start, to: end, fps: 10}
 
   - id: through-infield-right-1591
     name: "一二塁間を抜ける安打で、一塁手・二塁手の両方が接触の直後から打球を追って走る（issue #1591）"
@@ -1928,7 +1933,7 @@ captures:
     manager: home
     force: ThroughInfieldRight
     duel_seconds: 2.5
-    video: {from: start, to: start+3.0, fps: 10}
+    video: {from: start, to: end, fps: 10}
 
   # ── 送球へのステップ（2026-11-26 監督報告「二塁手が捕ってからぼーっとしてセーフ」）。捕ってから約2.1秒で投げる二塁ゴロ ──
   - id: step-throw-2b
@@ -1997,7 +2002,7 @@ captures:
     colors: {away: 9051, home: 9052}
     helmet: {away: E11D48}
     duel_seconds: 4
-    video: {from: start, to: start+3.0, fps: 2}
+    video: {from: start, to: end, fps: 2}
 
   - id: helmet-color-runner-1620
     name: "二盗の守備ビューで走者のヘルメットも配色のヘルメット色（赤）になる（issue #1620）"
