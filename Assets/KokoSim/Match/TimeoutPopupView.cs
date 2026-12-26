@@ -143,6 +143,9 @@ namespace KokoSim.Unity.Match
             }
         }
 
+        /// <summary>対戦欄の選手名。姓と名の間の全角の空白を半角に詰める（詰めないと6字の名前の最後の字が切れる・#3014）。</summary>
+        internal static string NameText(string name) => (name ?? "").Replace('　', ' ');
+
         private static void FillPlayerRow(VisualElement row, string role, TimeoutPopupModel.PlayerLine p)
         {
             if (row == null) return;
@@ -155,7 +158,7 @@ namespace KokoSim.Unity.Match
             if (p.Number.Length > 0) numCell.Add(MakeLabel(p.Number, "sbk-patch", "f-num-bd"));
             row.Add(numCell);
 
-            row.Add(MakeLabel(p.Name, "tmo-mrow__name", "f-display"));
+            row.Add(MakeLabel(NameText(p.Name), "tmo-mrow__name", "f-display"));
             var detail = new VisualElement { pickingMode = PickingMode.Ignore };
             detail.AddToClassList("tmo-mrow__detail");
             if (p.Detail.Length > 0) detail.Add(MakeLabel(p.Detail, "tmo-mrow__detail-t", "tmo-mrow__detail-head", "f-body"));

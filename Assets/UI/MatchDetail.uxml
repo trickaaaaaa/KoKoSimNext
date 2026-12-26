@@ -3,6 +3,7 @@
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
+    <Style src="Telops.uss" />
     <Style src="MatchDetail.uss" />
     <ui:VisualElement class="ui-root md-root">
 

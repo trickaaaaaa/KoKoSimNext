@@ -69,7 +69,7 @@
 .dm-list { flex-grow: 1; min-height: 0; }
 
 /* 区分の見出し（全国／架空／県大会決勝）。線でなく余白と淡色で区切る（UI原則④） */
-.dm-group {
+.dm-root .dm-group {
     height: var(--h-dm-row);
     flex-shrink: 0;
     padding-left: var(--sp-3);
@@ -114,7 +114,7 @@
     margin-right: 0;
 }
 
-.dm-sel-name {
+.dm-root .dm-sel-name {
     font-size: var(--fs-page);
     color: var(--tx-1);
     margin-bottom: var(--sp-2);
@@ -145,7 +145,7 @@
 .dm-seed { width: var(--col-dm-seed); flex-shrink: 0; margin: 0; }
 
 /* 試合を組めない理由だけを警告色で出す（UI原則②: 本当の警告だけ） */
-.dm-error {
+.dm-root .dm-error {
     margin-top: var(--sp-2);
     font-size: var(--fs-label);
     color: var(--color-warn);
