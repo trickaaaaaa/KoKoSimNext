@@ -693,7 +693,7 @@ namespace KokoSim.Unity.Training
                 view.FocusOptions.Add(new FocusOption { Type = d.Type, Jp = d.Name, Grade = d.Kire, Selected = focus == d.Type });
         }
 
-        // 能力の面の表示順。野手は「この配分で伸びる能力」と同じ9個・同じ順（FielderGrowthOrder）。
+        // 能力の面の表示順。野手は「この配分で伸びる能力」と同じ個数・同じ順（FielderGrowthOrder）。
         // 投手は球威を外す（見えない能力＝回転数は分析画面にだけ出る・issue #1976）。
         private static readonly AbilityKind[] PitcherAbilityOrder =
         {
@@ -722,7 +722,7 @@ namespace KokoSim.Unity.Training
             return info;
         }
 
-        // 「この配分で伸びる能力」に並べる能力。野手9→投手4（球威は見えない能力なので並べない・issue #1976）。変化球（球種）は出さない（キレに含まれる）。
+        // 「この配分で伸びる能力」に並べる能力。野手→投手（球威は見えない能力なので並べない・issue #1976）。変化球（球種）は出さない（キレに含まれる）。
         // 弾道・選球眼・盗塁は見えない能力なので並べない（伸びは言葉で知らせる・issue #1914・#2068・#2052）。
         private static readonly AbilityKind[] FielderGrowthOrder =
         {

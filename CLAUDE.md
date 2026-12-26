@@ -66,7 +66,7 @@ engine/KokoSim.Balance/       # ヘッドレスシミュレーションCLI
 data/                         # YAML一式
 Assets/                       # Unity（UI Toolkit の画面・3D対決/守備ビュー）。engine は DLL で取り込む
 tools/                        # 開発スクリプト（同期・検査・夜間エージェント・生成物の前処理）
-docs/design/                  # 設計書01〜23・UI-BUILD-METHOD・OPEN-QUESTIONS
+docs/design/                  # 設計書01〜26・UI-BUILD-METHOD・OPEN-QUESTIONS
 ```
 
 ## コマンド
@@ -76,19 +76,19 @@ dotnet test engine/ -c Release --filter "Category!=Heavy&Category!=Perf"    # �
 dotnet test engine/ -c Release --filter "Category=Heavy"     # 統計回帰（手元では全部回さず PR の CI に任せる。CI は14本に分けて回す・テストを足すと約45分・2026-12-25実測。1クラスだけなら bash tools/run-heavy.sh <クラス名>）
 dotnet test engine/ -c Release --filter "Category=Perf"      # 時間計測の番人（Trace_OverheadDoesNotBlowUp と MetricScaleTimingTests の2本・数分。CI の合否には入れず perf.yml が毎日1回回す。issue #2031）
 dotnet test engine/ -c Release                               # 全テスト実行
-dotnet run --project engine/KokoSim.Balance -- \
+dotnet run --project engine/KokoSim.Balance -c Release -- \
   simulate --at-bats 10000 --seed 42 --report out/report.md   # 打席単位の一括シミュレーション＋統計レポート（--games は --at-bats の別名＝試合数ではない）
-dotnet run --project engine/KokoSim.Balance -- \
+dotnet run --project engine/KokoSim.Balance -c Release -- \
   simulate-games --games 10000 --seed 42 --report out/games.md # フルゲーム単位（試合数）の統計レポート
-dotnet run --project engine/KokoSim.Balance -- \
+dotnet run --project engine/KokoSim.Balance -c Release -- \
   ability-sweep --games 2000 --report out/ability-sweep.md  # 能力を1つずつ20/80に振り結果が動くか（約8分・issue #840）
-dotnet run --project engine/KokoSim.Balance -- \
+dotnet run --project engine/KokoSim.Balance -c Release -- \
   ability-sweep --metrics --games 300 --only contact,discipline --report out/ability-metrics.md  # 能力×指標の表（5段・設計書24の全指標・設計書25 段階2）
-dotnet run --project engine/KokoSim.Balance -- \
+dotnet run --project engine/KokoSim.Balance -c Release -- \
   ability-sweep --pairs --extremes --games 500 --report out/ability-pairs.md  # 組み合わせの四隅（yaml の pairs）と極端な値（表示1/99）の章だけ出す（設計書25 段階5）
-dotnet run --project engine/KokoSim.Balance -- \
+dotnet run --project engine/KokoSim.Balance -c Release -- \
   ability-readability --games 500 --report out/ability-readability.md  # 主指標を何年で読めるか・ほかの能力との混ざり（約8分・設計書25 段階6）
-dotnet run --project engine/KokoSim.Balance -- \
+dotnet run --project engine/KokoSim.Balance -c Release -- \
   monkey --seed 42 --minutes 1 --report out/monkey.md  # 乱打して壊れ方を探す（試合・セーブ・全国・設計書26・issue #2077）。--replay mk1:... で1件を再現
 ```
 

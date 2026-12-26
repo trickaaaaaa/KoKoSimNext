@@ -292,16 +292,16 @@ public interface IDebugTraceSink
 
 ```bash
 # 1試合のフルトレース
-dotnet run --project engine/KokoSim.Balance -- trace --games 1 --seed 42 --out out/trace.jsonl
+dotnet run --project engine/KokoSim.Balance -c Release -- trace --games 1 --seed 42 --out out/trace.jsonl
 
 # シナリオから
-dotnet run --project engine/KokoSim.Balance -- trace --scenario bases-loaded-9th --out out/trace.jsonl
+dotnet run --project engine/KokoSim.Balance -c Release -- trace --scenario bases-loaded-9th --out out/trace.jsonl
 
 # 100試合ぶんを集計向けに（pitchのみ）
-dotnet run --project engine/KokoSim.Balance -- trace --games 100 --seed 42 --only pitch --out out/pitches.jsonl
+dotnet run --project engine/KokoSim.Balance -c Release -- trace --games 100 --seed 42 --only pitch --out out/pitches.jsonl
 
 # 2つのトレースの差分要点（係数変更の影響を見る）
-dotnet run --project engine/KokoSim.Balance -- trace-diff --a out/before.jsonl --b out/after.jsonl --report out/diff.md
+dotnet run --project engine/KokoSim.Balance -c Release -- trace-diff --a out/before.jsonl --b out/after.jsonl --report out/diff.md
 ```
 
 `trace-diff` は「最初に食い違った球（イニング・カウント・フィールド名）」と分布サマリ差（球種比・スイング率・ゾーン率・平均初速）を出す。
@@ -510,14 +510,14 @@ F4 を最後にするのは、**唯一RNG消費順を変える層**で、他の�
 
 ```bash
 # 「9回裏2死満塁で振り逃げが起きたときの表現」を1コマンドで再現
-dotnet run --project engine/KokoSim.Balance -- trace --scenario bases-loaded-9th --force DroppedThirdStrike --out out/t.jsonl
+dotnet run --project engine/KokoSim.Balance -c Release -- trace --scenario bases-loaded-9th --force DroppedThirdStrike --out out/t.jsonl
 
 # 「スイング確率が高いのに見送った球」を100試合から抽出（打者判断モデルの検算）
-dotnet run --project engine/KokoSim.Balance -- trace --games 100 --only pitch --out out/p.jsonl
+dotnet run --project engine/KokoSim.Balance -c Release -- trace --games 100 --only pitch --out out/p.jsonl
 jq -c 'select(.bat.pSw>0.8 and .bat.sw==false)' out/p.jsonl | head
 
 # 係数変更の影響が最初にどの球で出るか
-dotnet run --project engine/KokoSim.Balance -- trace-diff --a out/before.jsonl --b out/after.jsonl --report out/diff.md
+dotnet run --project engine/KokoSim.Balance -c Release -- trace-diff --a out/before.jsonl --b out/after.jsonl --report out/diff.md
 ```
 
 ```csharp

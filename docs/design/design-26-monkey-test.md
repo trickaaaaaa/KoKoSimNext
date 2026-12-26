@@ -15,10 +15,10 @@
 ## 1. 使い方
 
 ```bash
-dotnet run --project engine/KokoSim.Balance -- monkey --seed 42 --minutes 1                 # 乱打（out/monkey-report.md と .json）
-dotnet run --project engine/KokoSim.Balance -- monkey --kinds match,save --max-cases 200   # 種類・件数を絞る
-dotnet run --project engine/KokoSim.Balance -- monkey --corpus engine/KokoSim.Engine.Tests/Monkey/monkey-corpus.txt --minutes 5
-dotnet run --project engine/KokoSim.Balance -- monkey --replay mk1:match:003382157d35532a   # 1件を再現（終了コード 1＝不具合あり）
+dotnet run --project engine/KokoSim.Balance -c Release -- monkey --seed 42 --minutes 1                 # 乱打（out/monkey-report.md と .json）
+dotnet run --project engine/KokoSim.Balance -c Release -- monkey --kinds match,save --max-cases 200   # 種類・件数を絞る
+dotnet run --project engine/KokoSim.Balance -c Release -- monkey --corpus engine/KokoSim.Engine.Tests/Monkey/monkey-corpus.txt --minutes 5
+dotnet run --project engine/KokoSim.Balance -c Release -- monkey --replay mk1:match:003382157d35532a   # 1件を再現（終了コード 1＝不具合あり）
 ```
 
 終了コードは、不具合（Bug）が1種でもあれば 1。観察（§5）は赤にしない。
@@ -110,7 +110,7 @@ dotnet run --project engine/KokoSim.Balance -- monkey --replay mk1:match:0033821
   赤なら既存の `notify-nightly` が Issue を立てる。失敗メッセージにレポート（最小の再現コマンド `monkey --replay mk1:...`）が出る。
 
   **未了（オーナーが ci.yml へ足す想定。夜間エージェントは `.github/workflows/**` をコミットしない決まり）**: Issue の**本文**に再現コマンドを入れる。`notify-nightly` は今「毎日の全 Heavy が main で赤」と run の URL だけを書く。
-  ログの `monkey --replay` を拾って本文に入れるステップを足すか、専用ジョブ（`dotnet run --project engine/KokoSim.Balance -- monkey --seed $(date -u +%Y%m%d) --minutes 8 --corpus engine/KokoSim.Engine.Tests/Monkey/monkey-corpus.txt --report out/monkey.md`、失敗時に `out/monkey.md` から Issue を起票）へ切り出す。
+  ログの `monkey --replay` を拾って本文に入れるステップを足すか、専用ジョブ（`dotnet run --project engine/KokoSim.Balance -c Release -- monkey --seed $(date -u +%Y%m%d) --minutes 8 --corpus engine/KokoSim.Engine.Tests/Monkey/monkey-corpus.txt --report out/monkey.md`、失敗時に `out/monkey.md` から Issue を起票）へ切り出す。
 
 ## 10. 範囲外（後続）
 

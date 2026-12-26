@@ -4,7 +4,7 @@
 # 除外される前提なので、ファイルが無い場合はシナリオ0件で正常起動し、例外を投げない（Q18-2 の (4)）。
 #
 # 使い方:
-#   dotnet run --project engine/KokoSim.Balance -- trace --scenario bases-loaded-9th --out out/t.jsonl
+#   dotnet run --project engine/KokoSim.Balance -c Release -- trace --scenario bases-loaded-9th --out out/t.jsonl
 #   KokoSim.Unity.Debugging.DebugBridge.StartMatch("bases-loaded-9th", "0x9f3a5511")   # MCP / Editorメニュー
 #
 # フィールド:

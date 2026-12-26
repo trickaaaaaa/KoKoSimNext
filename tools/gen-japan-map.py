@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""県選択画面（issue #1410）の日本地図データ data/japan-map.json を作る前処理。
+"""県選択画面（issue #1410）の日本地図データ data/japan-map.yaml を作る前処理。
 
 出力: data/japan-map.yaml（ゲームは DataFiles 経由で読み、解釈は engine の JapanMapParser）。
 入力（無ければ下の URL から --cache に落とす）:

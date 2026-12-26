@@ -60,6 +60,4 @@ notes: [...]                 # 出典・特記（自由記述）
 - structure_only は型のみ確定・数値は仮。ゲームは動くが、要項PDFで確定でき次第 verified へ
 
 ## 型の見本（実データ）
-- 一発トーナメント型 → nara.yaml
-- リーグ戦を含む型 → kanagawa.yaml
-- 敗者復活を含む地区予選型 → hyogo.yaml
+- 型の見本は正典の `data/pref-formats/`（県ごとの yaml）を見る。ここに写しは置かない（二重管理で食い違うため）

@@ -839,7 +839,7 @@ Issue: [#536](https://github.com/trickaaaaaa/KoKoSimNext/issues/536)
 
 ### Q24-0. 実測（Phase 1 完了・2026-08-10）
 
-計測コマンド `dotnet run --project engine/KokoSim.Balance -- simulate-tiers --games 400 --seed 42`
+計測コマンド `dotnet run --project engine/KokoSim.Balance -c Release -- simulate-tiers --games 400 --seed 42`
 （レポート: `out/tier-matchup-536.md`。**係数・帯・生成パラメータは一切変更していない**＝
 既存 `simulate-games` の出力は1ビット一致、fast 1917/1917・Heavy 49/49 緑）。
 
@@ -2164,7 +2164,7 @@ design-14 P1-6「二塁走者が三塁を狙うかの時間勝負」で、既定
     `grade_overcome_diligence_span: 0.10`）
   - **④ 守備・走塁の覚醒には付けない**（オーナー判断 2026-11-23）: 守備・走塁に合うスキルが無いので付けない
     （守備系スキルは #907 で廃止・走塁の巧拙はパラメータ。一度は体質・チーム系を割り当てたが撤回した）
-  - 実測（`dotnet run --project engine/KokoSim.Balance -- skill-acquisition --schools 100`）は PR #1512 に貼った
+  - 実測（`dotnet run --project engine/KokoSim.Balance -c Release -- skill-acquisition --schools 100`）は PR #1512 に貼った
 
 ## 2026-11-23 束7（お金・信頼度・名声）の実装で置いた既定値（#1270 #1467）→ **決着（2026-11-23・オーナー判断・PR #1514）**
 

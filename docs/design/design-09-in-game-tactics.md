@@ -154,7 +154,7 @@
 基準で寄与0＝母集団の平均は動かさず（`contact_quality_edge_ref` 0.73・`contact_quality_per_edge` −0.15）、縁の球は弱く・真ん中は強く打たれる。
 狙いでなく結果の位置で効くので、くさい所でない打席にも効く（制球の高い投手は隅へ散らす＝得をする）。
 
-効果測定（`dotnet run --project engine/KokoSim.Balance -- pitch-around`）: 強打者（ミート60/パワー80）×制球3段で
+効果測定（`dotnet run --project engine/KokoSim.Balance -c Release -- pitch-around`）: 強打者（ミート60/パワー80）×制球3段で
 方針なし／くさい所を比べる。期待: 長打・本塁打は減り、四球は増え、制球の良い投手ほど得をする。
 
 ### 2.3 守備位置の入替（コンバート）

@@ -1,7 +1,7 @@
 # 球場OBJの検分用レンダ（Blenderヘッドレス）
 #
 # 使い方:
-#   blender --background --python out/stadium/preview.py -- <in.obj> <out_prefix> [size]
+#   blender --background --python tools/stadium-preview.py -- <in.obj> <out_prefix> [size]
 #
 # エンジンと同じカメラ位置・同じ「縦に収めたい実寸[m]」で撮る（design-18 §3.5.1 の掟）。
 # 画角[度]で指定すると欄の縦横比が変わった瞬間に構図が変わるので、必ず実寸で持つ。
