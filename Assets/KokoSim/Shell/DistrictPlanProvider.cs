@@ -22,7 +22,7 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public static class DistrictPlanProvider
     {
-        // StreamingAssets 配下の配置（tools/sync-engine-dll.sh が data/ から複製する）。
+        // Resources 配下の配置（tools/sync-engine-dll.sh が data/ から Assets/Resources/KokoSimData/ へ複製し、DataFiles が読む）。
         private const string RelativeDir = "KokoSim/pref-formats";
 
         private static IReadOnlyDictionary<int, int> _cached;

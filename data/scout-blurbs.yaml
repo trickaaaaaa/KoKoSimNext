@@ -2,7 +2,7 @@
 #
 # 候補1人につき、ノイズ入り4軸（打/守/走/投）の最大値から「軸」と「水準」（高/中/低）を選び、
 # 対応する語彙から1文を決定論で引く（engine の ScoutModel.PickBlurb + ScoutBlurbPhrases）。
-# 読むのは engine の純パーサ ScoutBlurbPhrasesParser（Unity は StreamingAssets 経由・テストは data/ を直接）。
+# 読むのは engine の純パーサ ScoutBlurbPhrasesParser（Unity は Resources の YAML（DataFiles）・テストは data/ を直接）。
 #
 # 対応する構文は preview-phrases.yaml と同じ部分集合: 全行コメント(#)・空行は無視／「名前:」が
 # 置き場の始まり（phrases: は見出しなので読み飛ばす）／「- "文"」が候補（前後の " は外す）。

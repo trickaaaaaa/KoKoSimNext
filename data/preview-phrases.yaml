@@ -2,7 +2,7 @@
 #
 # 学校の寸評と注目選手の紹介文を、部品の組み合わせで組む。組み立ての規則は engine の
 # TournamentPreviewBuilder（PreviewWriter）にあり、ここは語彙だけを持つ（不変条件#4 データ駆動）。
-# 読むのは engine の純パーサ PreviewPhrasesParser（Unity は StreamingAssets 経由・テストは data/ を直接）。
+# 読むのは engine の純パーサ PreviewPhrasesParser（Unity は Resources の YAML（DataFiles）・テストは data/ を直接）。
 #
 # ■ 学校の寸評 ＝ 書き出し（school.open.*）＋ 特徴（school.body.*）＋ 締め（school.close.*）
 #   - 書き出し: 格付けと順位帯で選ぶ。fav=◎ / cont=○ / dark=▲ / 無印は順位で upper / middle / lower / bottom

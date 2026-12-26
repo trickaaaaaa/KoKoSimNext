@@ -11,7 +11,9 @@
 #             同じ (イベント, 通算週) なら常に同じ会話＝開き直しても文が変わらない。
 #   lines:    会話の中身。who=役割ID（立ち絵スロット＋既定の話者名）、say=本文、name=話者名の上書き。
 #             who: manager 監督 / player 部員 / team_manager マネージャー / scout スカウト /
-#                  captain 主将 / narration 地の文（立ち絵なし）
+#                  captain 主将 / narration 地の文（立ち絵なし）/
+#                  principal 校長（立ち絵はまだ無くシルエット。転任判定の前の会話で使う）/
+#                  team_manager_outgoing 引退する側のマネージャー（3年の夏の引き継ぎだけで使う。立ち絵は入れ替わる直前の番号）
 #             ※ OB（ob）と地域の人（local）は使わない（issue #1425）。立ち絵を作らず、OB・後援会・町内会・記者の言葉は
 #               マネージャーが監督に伝える形（「監督、OBの方が〜だそうです」）で書く。EventTableTests が残っていないことを固定する
 #
@@ -155,11 +157,6 @@ events:
           - who: narration
             say: "来週の練習メニューが、ホワイトボードにびっしり書き足された。"
 
-  # 合宿（issue #1482）。週の頭にマネージャーが「合宿をしますか？」と聞く＝費用・期間・効果を先に見せて、する／しないを選ぶ。
-  # 「しない」を選ぶと倍率・結束・費用がすべてなくなる（AI校は従来どおり必ず合宿する）。
-  # する→結果の会話は「いつもの合宿の様子」と、結束がもう一段上がる夜の語らい・不和の解消（effects: cohesion）から1つ。
-  # 費用・倍率は coefficients.yaml が正典＝文に数字を直書きしない（{camp_cost}{camp_weeks}{camp_mult}）。
-  # 好転/悪化は無い（improve_prob: 1.0＝結果は improved だけ）。
   # 創部した年（新規ゲームの1年目）の春季大会は見送る＝出場確認の代わりに、マネージャーが見送ったことを伝えるだけ。
   # 辞退そのものは新規ゲームの初期化で決めてある（GameSession の SpringDeclinedYear）。夏はノーシード。
   - id: spring_first_year_skip
@@ -180,6 +177,11 @@ events:
           - who: captain
             say: "夏までに、どこと当たっても戦えるチームにしておきます。"
 
+  # 合宿（issue #1482）。週の頭にマネージャーが「合宿をしますか？」と聞く＝費用・期間・効果を先に見せて、する／しないを選ぶ。
+  # 「しない」を選ぶと倍率・結束・費用がすべてなくなる（AI校は従来どおり必ず合宿する）。
+  # する→結果の会話は「いつもの合宿の様子」と、結束がもう一段上がる夜の語らい・不和の解消（effects: cohesion）から1つ。
+  # 費用・倍率は coefficients.yaml が正典＝文に数字を直書きしない（{camp_cost}{camp_weeks}{camp_mult}）。
+  # 好転/悪化は無い（improve_prob: 1.0＝結果は improved だけ）。
   - id: summer_camp
     kind: Fixed
     scene: camp
@@ -3291,7 +3293,7 @@ events:
   # 会話の最後に監督の対応を3択で出す（choices:）。監督は選ぶだけで、台詞は持たない。
   # 好転か悪化かは「選んだ対応×当事者（{player}）の性格4軸×主将の統率力」の確率で引き
   # （EventChoiceResolver・係数は coefficients.yaml cohesion:）、outcomes: の会話を続けて結束を上下させる
-  # （好転 +3／悪化 −5）。結果行（結束が動いた1文）は yaml に書かない＝提示層が足す。
+  # （振れ幅は対応ごとに違う。coefficients.yaml の cohesion: が正典）。結果行（結束が動いた1文）は yaml に書かない＝提示層が足す。
   # cast: は当事者 {player} と相手 {other} の選び方。条件に合う部員が居ない週は抽選に載らない。
   # 主将は当事者にも相手にもならない（「主将に任せる」の相手が本人になる会話を作らない）。
   - id: skipping_practice

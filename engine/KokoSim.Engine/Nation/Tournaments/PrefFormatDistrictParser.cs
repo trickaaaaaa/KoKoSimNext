@@ -10,7 +10,7 @@ namespace KokoSim.Engine.Nation.Tournaments;
 /// 大会フォーマット全体（<see cref="PrefFormat"/>）を Unity 側で組む必要はない。
 ///
 /// 正典は <c>data/pref-formats/</c> のまま（不変条件#4）。Balance/CLI は Config 層の完全ロードを、
-/// Unity は StreamingAssets へ複製した同じ YAML をこのパーサで読む＝**同じファイルの同じ値**を見る。
+/// Unity は Resources の同じ YAML（DataFiles）をこのパーサで読む＝**同じファイルの同じ値**を見る。
 /// <see cref="DistrictPlan.Build"/> が完全ロードから作る「県Id→地区数」と同じ意味の値を返す。
 ///
 /// 見るのは次の5つだけ:

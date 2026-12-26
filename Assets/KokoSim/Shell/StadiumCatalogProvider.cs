@@ -18,7 +18,7 @@ namespace KokoSim.Unity.Shell
 
         private static IReadOnlyList<Stadium> _cached;
 
-        /// <summary>C# 既定（StreamingAssets が無い環境の最後の砦）。</summary>
+        /// <summary>C# 既定（Resources の YAML が無い環境の最後の砦）。</summary>
         private static readonly Stadium[] Fallback =
             { Stadium.Koshien, Stadium.MunicipalSmall01, Stadium.MunicipalSmall02, Stadium.PrefLarge };
 

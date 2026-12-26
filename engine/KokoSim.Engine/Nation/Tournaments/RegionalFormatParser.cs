@@ -6,7 +6,7 @@ namespace KokoSim.Engine.Nation.Tournaments;
 
 /// <summary>
 /// data/pref-formats/regional-tournaments.yaml を読む純パーサ（IO・YamlDotNet依存なし＝不変条件#3）。
-/// Unity は KokoSim.Config（YamlDotNet）を持たないため、StreamingAssets に置いた同じ YAML をこれで読み、
+/// Unity は KokoSim.Config（YamlDotNet）を持たないため、Resources の同じ YAML（DataFiles）をこれで読み、
 /// Balance/CLI/テストが使う <see cref="KokoSim.Config"/> の完全ロードと**同じ値**（<see cref="RegionalFormatSet"/>）
 /// を返す（<see cref="PrefFormatDistrictParser"/> と同型。正典は data/ のまま＝不変条件#4）。
 ///
