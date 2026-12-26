@@ -945,14 +945,14 @@ public static class ProspectGenerator
         foreach (var n in existingNames) used.Add(GivenPart(n));
         for (var i = Math.Max(0, fixedFrom); i < players.Count; i++) used.Add(GivenPart(players[i].Name));
         var autoCount = Math.Min(Math.Max(0, fixedFrom), players.Count);
-        var seen = new HashSet<string>();
         for (var i = 0; i < autoCount; i++)
         {
             var given = GivenPart(players[i].Name);
-            if (!used.Contains(given) && seen.Add(given)) continue;
+            // 残す子の名前も used に入れる＝あとで引き直す子が同じ下の名前を引かない
+            if (!used.Contains(given)) { used.Add(given); continue; }
             var name = PlayerNameGenerator.Generate(vocab, rng.Fork(0x4E41_0000UL + (ulong)i), used);
             players[i].Name = name;
-            seen.Add(GivenPart(name));
+            used.Add(GivenPart(name));
             if (reports != null && i < reports.Count) reports[i].Name = name;
         }
     }

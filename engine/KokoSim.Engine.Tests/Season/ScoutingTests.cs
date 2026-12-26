@@ -576,6 +576,25 @@ public sealed class ScoutingTests
         Assert.Equal(before[3], players[3].Name);
     }
 
+    [Fact]
+    public void AvoidGivenNameClashes_NoDuplicatesAmongAutoKids_ManySeeds()
+    {
+        var vocab = new PlayerNameVocab();
+        for (var seed = 1; seed <= 200; seed++)
+        {
+            var players = ProspectGenerator.Intake(2, Roster, new Xoshiro256Random((ulong)seed), fixedCount: 8).ToList();
+            // 2人目（自動）をスカウトの子と同じ名前にして引き直させ、残る1人目と被らないことを見る
+            players[1].Name = "甲　" + Given(players[6].Name);
+            var existing = new[] { "乙　" + Given(players[2].Name) };
+
+            ProspectGenerator.AvoidGivenNameClashes(players, null, fixedFrom: 6, existing, new Xoshiro256Random((ulong)seed + 1000), vocab);
+
+            var given = players.Select(p => Given(p.Name)).ToList();
+            Assert.Equal(given.Count, given.Distinct().Count());
+            Assert.DoesNotContain(Given(existing[0]), given);
+        }
+    }
+
     private static ScoutingState Build(int seed, int level, ScoutField field) => ScoutModel.BuildCandidates(
         yearIndex: 2, field: field, level: level, slots: ScoutModel.SlotsForLevel(level, Contracts),
         homePrefectureId: 13, homeTier: Tier.C, talentCenter: Roster.TalentCenterDefault,
