@@ -18,8 +18,11 @@ namespace KokoSim.Engine.Tests.Match.Game;
 /// 0.55→0.65（issue double-play-per-game-band-review, 2026-08-30）: 併殺/試合の参考帯を高校野球の失策率実測
 /// （issue #123）ベースへ再校正した追従で、一塁のみ ≈44%／併殺 ≈37%（ゴロアウト比）／FC ≈10% へ変化（当時の値）。
 /// ※上の内訳は当時の実測で、いまは当てはまらない。#797（二塁封殺だけも選ぶ）と #2431（きわどければ一塁へ投げる）で大きく変わり、
-/// いまは一塁のみ 15%未満／二塁封殺のみ（FC 含む）がゴロアウトの 30〜70%（4シード平均 ≈64%）／併殺 ≈52%（ゴロアウト比）。
-/// 係数を動かすときは、上の当時の値でなく本クラスの検査（<see cref="RunnerOnFirst_InfieldGrounder_DefenseUsuallyGoesForTwo"/>）の範囲を見ること。
+/// いまの検査の範囲は、一塁のみ＝全打席（内野安打・失策を含む Total）の 15%未満／二塁封殺のみ（FC 含む）＝ゴロアウトの 30〜70%／
+/// 併殺＝ゴロアウトの 22〜55%（#2431 直後の実測は 36%→52%）。分母が違う点に注意（一塁のみだけ Total 比）。
+/// 内訳の点推定値はここに書かない（#2431 で併殺が増えた分、二塁封殺のみは #2061 時点の ≈64% より下がっている）。
+/// 係数を動かすときは、上の当時の値でなく本クラスの検査（<see cref="RunnerOnFirst_InfieldGrounder_DefenseUsuallyGoesForTwo"/>）の範囲と、
+/// CI の Heavy の出力（<c>DP/groundouts=…</c>）を見ること。
 /// 300試合×2校（強さ50同士・采配無し）＝Category=Heavy。並列化の作法は <see cref="RunnerConservationTests"/> と同じ。
 /// </summary>
 [Trait("Category", "Heavy")]
