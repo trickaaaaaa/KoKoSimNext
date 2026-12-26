@@ -1685,5 +1685,5 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
    「山田 のミートが ＋5 上がった！」を太字＋色で言い切る。色は通知フィードの Up/Warn と
    同じ意味づけ＝吉報は空の青、凶報（怪我・スランプ・破損）は警告色。太字は実ウェイト
    （.f-body-bd をコード側で付ける）。中央寄せは地の文と同じ「誰の声でもない行」の扱い。 */
-.ev__say--result { color: var(--sky); -unity-text-align: middle-center; }
+.ev__say--result { color: var(--ev-result-good); -unity-text-align: middle-center; }
 .ev__say--result-bad { color: var(--color-warn); }
