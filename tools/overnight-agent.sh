@@ -657,7 +657,10 @@ run_session() { # $1=num $2=wt $3=prompt $4=model $5=fallback $6=log
       --disallowedTools "Bash(gh issue view *)" "Bash(gh pr view *)" ) < /dev/null > "$log" 2>&1 &
   local pid=$! watchdog stallmon timed_out=0
   # kill は本体＋その子(node 等)の両方に送る（取り逃し防止）
-  ( sleep "$ISSUE_TIMEOUT"; stop_session "$pid" ) & watchdog=$!
+  # 時間切れの印はファイルで残す（見張りが止める作業中かどうかを kill -0 で見ると、止め終わる前に判定が走って 0 になる）
+  local timeout_flag="$LOG_DIR/timedout-$num"
+  rm -f "$timeout_flag"
+  ( sleep "$ISSUE_TIMEOUT"; touch "$timeout_flag"; stop_session "$pid" ) & watchdog=$!
 
   # stall 監視: セッションの transcript(JSONL)が STALL_TIMEOUT 無進捗ならハングとみなし kill する。
   # ハードな 90 分タイムアウトより遥かに早く抜けて次の issue へ進める（ハング API 待ちの救済）。
@@ -679,9 +682,9 @@ run_session() { # $1=num $2=wt $3=prompt $4=model $5=fallback $6=log
     done
   ) & stallmon=$!
 
-  if ! wait "$pid"; then
-    kill -0 "$watchdog" 2>/dev/null || timed_out=1
-  fi
+  wait "$pid" 2>/dev/null
+  # 子を先に止めると claude が自分で正常終了することがある＝wait の成否でなく印で決める
+  [ -f "$timeout_flag" ] && timed_out=1
   stop_helper "$watchdog"
   stop_helper "$stallmon"
   stop_group "$pid"    # claude が残した子孫（裏のテスト・node 等）の最終掃除。専用のグループで起動してあるのでグループごと止める

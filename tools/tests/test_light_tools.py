@@ -187,7 +187,7 @@ class StopSessionTests(unittest.TestCase):
             code = r'''. "$1"
 ( in_own_group "$2" ) < /dev/null > /dev/null 2>&1 &
 pid=$!
-( sleep 1; stop_session "$pid" ) & wd=$!
+( sleep 1.7; stop_session "$pid" ) & wd=$!
 wait "$pid"
 stop_helper "$wd"
 stop_group "$pid"
@@ -199,8 +199,24 @@ stop_group "$pid"
             self.assertTrue(pids)
             for p in pids:
                 self.assertFalse(self.alive(p), f"quick={quick} pid {p} が残った")
-            left = subprocess.run(["pgrep", "-f", "sleep 1$"], capture_output=True, text=True).stdout.split()
+            left = subprocess.run(["pgrep", "-f", "sleep 1\\.7$"], capture_output=True, text=True).stdout.split()
             self.assertEqual(left, [])
+
+    def test_run_session_reports_timeout(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        fake = os.path.join(tmp, "claude")
+        open(fake, "w").write("#!/bin/bash\nsleep 300 &\nwait\n")
+        os.chmod(fake, 0o755)
+        agent = os.path.join(TOOLS, "overnight-agent.sh")
+        code = r'''. "$1"
+eval "$(awk '/^run_session\(\) \{/,/^\}/' "$2")"
+CLAUDE_BIN="$3"; ISSUE_TIMEOUT=1; STALL_TIMEOUT=99999; LOG_DIR="$4"; HOME="$4"
+run_session 7 "$4" prompt m fb "$4/log"
+echo "T=$SESSION_TIMED_OUT S=$SESSION_STALLED"
+'''
+        r = subprocess.run(["bash", "-c", code, "_", LIB, agent, fake, tmp], capture_output=True, text=True, timeout=60)
+        self.assertIn("T=1 S=0", r.stdout, r.stderr)
 
     def test_no_backslash_backtick_pair_in_shell_tools(self):
         for f in os.listdir(TOOLS):
