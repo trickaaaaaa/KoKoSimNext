@@ -262,7 +262,13 @@ namespace KokoSim.Unity.MatchPreview
         private static string JoinNonEmpty(params string[] parts)
         {
             var list = new List<string>();
-            foreach (var s in parts) if (!string.IsNullOrEmpty(s)) list.Add(s);
+            foreach (var s in parts)
+            {
+                if (string.IsNullOrEmpty(s)) continue;
+                // 大会名がすでにラウンド名で終わっている（出場校決定戦）ときは重ねない
+                if (list.Count > 0 && list[list.Count - 1].EndsWith(s)) continue;
+                list.Add(s);
+            }
             return string.Join(" ", list);
         }
     }

@@ -35,6 +35,6 @@ public sealed class PreviewWriterStaffTests
         var power = PitcherOf(PitcherArchetype.Power, 57, 57, 57, 57);
         var finesse = PitcherOf(PitcherArchetype.Finesse, 57, 57, 57, 57);
         // 型の上乗せ込みの素の値は大きく離れる（修正前の差）が、地力は同じ。
-        Assert.InRange(PreviewWriter.PitcherStrength(power) - PreviewWriter.PitcherStrength(finesse), -1.5, 1.5);
+        Assert.InRange(PreviewWriter.PitcherStrength(power) - PreviewWriter.PitcherStrength(finesse), -0.5, 0.5);   // 差し引き後の端数（整数への丸め）だけ
     }
 }
