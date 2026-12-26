@@ -35,7 +35,7 @@
 /* サイズ違い：総合ランクなど「1画面で1つだけ大きく出す」用途に限る（強調は希少資源＝UI原則②）。 */
 /* Small は逆向きの用途＝1画面に何十個も並ぶ密な一覧（試合中の能力ビューア・issue #602）。
    画像は background-size: contain なので、枠を縮めればレターもそのまま縮む。 */
-.rank-chip--sm { min-width: 22px; height: 22px; font-size: 13px; padding-left: 0; padding-right: 0; }
+.rank-chip--sm { min-width: 22px; height: 22px; font-size: 14px; padding-left: 0; padding-right: 0; }
 .rank-chip--lg { min-width: 44px; height: 44px; font-size: 28px; padding-left: 12px; padding-right: 12px; }
 .rank-chip--xl { min-width: 60px; height: 60px; font-size: 40px; padding-left: 18px; padding-right: 18px; }
 
@@ -68,11 +68,6 @@
     width: 58px; -unity-text-align: middle-right;
     font-size: var(--fs-cap); color: var(--color-muted); margin-right: var(--sp-1);
 }
-/* 小サイズ版（比較カード埋め込み・幅約156px, issue #326①）: 1段4組の全幅版・練習計画のコンパクト版
-   （--compact＝1字ラベル）どちらより狭い場所に収める必要があるため、専用の縮小率を持つ。 */
-.cat-rank-rows--sm .cat-rank-rows__row { margin-top: 0; margin-bottom: 0; }
-.cat-rank-rows--sm .cat-rank-rows__label { width: 32px; font-size: 12px; margin-right: 2px; }
-.cat-rank-rows--sm .grade { min-width: 20px; height: 22px; font-size: 12px; padding: 1px 3px; margin-right: 2px; }
 /* コンパクト版（Issue #133・練習計画の行メタ枠）：1字ラベル「打走守投」＋小チップで横幅を詰める。 */
 .cat-rank-chips--compact .cat-rank-chips__label { margin-left: 2px; margin-right: 2px; }
 .cat-rank-chips--compact .grade {
@@ -739,10 +734,10 @@
 .apt-strip--tight { margin-top: 0; }
 .apt-strip--tight .apt-strip__row { min-height: 26px; }
 .apt-strip--tight .apt-strip__row--head { min-height: 18px; }
-.apt-strip--tight .apt-strip__pos { font-size: 13px; }
+.apt-strip--tight .apt-strip__pos { font-size: 14px; }
 /* データ行の高さは chip(22px) でなく **ラベル列の行箱** が決めていた（--fs-cap 17px の CJK 行箱が32px）。
    min-height を下げるだけでは縮まないので、詰め版はラベルも小さくする。 */
-.apt-strip--tight .apt-strip__lab { font-size: 13px; }
+.apt-strip--tight .apt-strip__lab { font-size: 14px; }
 .apt-strip__lab {
     width: 76px;
     flex-shrink: 0;
@@ -864,7 +859,7 @@
 }
 
 .mlineup-pitcher__tag {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--color-muted);
     width: 20px;
     flex-shrink: 0;
@@ -1042,9 +1037,9 @@
 .grade-chip--2 { background-color: var(--grade-2); }
 .grade-chip--3 { background-color: var(--grade-3); }
 .grade-chip--none { background-color: var(--color-line-soft); }
-.grade-chip--sm { height: 18px; padding-left: 5px; padding-right: 5px; }
-.grade-chip--sm .grade-chip__n { font-size: 12px; }
-.grade-chip--sm .grade-chip__u { font-size: 10px; margin-left: 1px; }
+.grade-chip--sm { height: 22px; padding-left: 5px; padding-right: 5px; }
+.grade-chip--sm .grade-chip__n { font-size: 14px; }
+.grade-chip--sm .grade-chip__u { font-size: 12px; margin-left: 1px; }
 .grade-chip--md { height: 24px; padding-left: 5px; padding-right: 5px; }
 .grade-chip--md .grade-chip__n { font-size: 16px; }
 .grade-chip--md .grade-chip__u { font-size: 12px; margin-left: 1px; }
@@ -2897,6 +2892,6 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     background-color: var(--sbk-ink);
     border-radius: 6px;
     color: var(--color-on-fill);
-    font-size: 13px;
+    font-size: 14px;
     white-space: normal;
 }

@@ -30,6 +30,7 @@ on:
       - "tools/sync-engine-dll.sh"
       - "tools/check-font-coverage.py"
       - "tools/check-unity-meta.py"
+      - "tools/check-ui-font-size.py"
       - "tools/tests/test_check_font_coverage.py"
       - ".github/workflows/unity-ci.yml"
   pull_request:
@@ -42,6 +43,7 @@ on:
       - "tools/sync-engine-dll.sh"
       - "tools/check-font-coverage.py"
       - "tools/check-unity-meta.py"
+      - "tools/check-ui-font-size.py"
       - "tools/tests/test_check_font_coverage.py"
       - ".github/workflows/unity-ci.yml"
   workflow_dispatch:
@@ -75,6 +77,9 @@ jobs:
       - name: Every asset has its .meta
         if: always()
         run: python3 tools/check-unity-meta.py
+      - name: No text under 14px
+        if: always()
+        run: python3 tools/check-ui-font-size.py
 
   # 使っている字（data/ の YAML・画面のコードの文字列・UXML）が焼いたフォントに全部入っているか（issue #2307）。
   # ブラウザ版は足りない字を OS のフォントで代わりに描けず □ になる。Unity 版の FontCoverageTests は

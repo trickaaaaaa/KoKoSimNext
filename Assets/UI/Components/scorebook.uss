@@ -139,7 +139,7 @@
 }
 
 /* 小見出しラベル（12px・補足色） */
-.sbk-cap { font-size: 12px; color: var(--sbk-sub); }
+.sbk-cap { font-size: 14px; color: var(--sbk-sub); }
 
 /* ── NumberPatch：背番号布（30×24・数字14px） ── */
 .sbk-patch {
@@ -188,11 +188,11 @@
     justify-content: center;
     margin-left: 6px;
 }
-.sbk-captain__ch { font-size: 11px; -unity-text-align: middle-center; }
+.sbk-captain__ch { font-size: 14px; -unity-text-align: middle-center; }
 
-/* ── 怪我タグ（11px） ── */
+/* ── 怪我タグ（14px） ── */
 .sbk .sbk-injury {
-    font-size: 11px;
+    font-size: 14px;
     color: var(--sbk-injury-fg);
     background-color: var(--sbk-injury-bg);
     border-radius: var(--sbk-r-tag);
@@ -200,11 +200,11 @@
     align-self: flex-start;
 }
 .sbk .sbk-injury--row { flex-direction: row; align-items: center; }
-.sbk .sbk-injury--row Label { font-size: 11px; color: var(--sbk-injury-fg); }
+.sbk .sbk-injury--row Label { font-size: 14px; color: var(--sbk-injury-fg); }
 
-/* ── 入部の条件（約束）のタグ（11px。墨の細枠＝選手についている約束／警告色＝いまの並びで破る） ── */
+/* ── 入部の条件（約束）のタグ（14px。墨の細枠＝選手についている約束／警告色＝いまの並びで破る） ── */
 .sbk .sbk-promise {
-    font-size: 11px;
+    font-size: 14px;
     color: var(--sbk-ink);
     border-width: 1px;
     border-color: var(--sbk-ink);
@@ -240,7 +240,7 @@
     height: 26px;
     padding: 0 12px;
     -unity-text-align: middle-center;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--sbk-sub);
     border-radius: var(--sbk-r-chip);
     border-width: var(--sbk-line);
@@ -508,7 +508,7 @@
 }
 /* 寸法もオーダー画面の背番号布（30×24・数字14px）に揃える。小型（--sm）は 24×20・12px */
 .sbk .num-badge { width: 30px; height: 24px; font-size: 14px; }
-.sbk .num-badge--sm { width: 24px; height: 20px; font-size: 12px; }
+.sbk .num-badge--sm { width: 24px; height: 22px; font-size: 14px; }
 .sbk .num-badge--out { color: var(--sbk-lose); border-color: var(--sbk-card-line-hover); }
 
 /* 切替（タブ・絞り込み）→ 2択切替と同じ。土台の上で、選ばれている側だけ白地＋1px枠 */

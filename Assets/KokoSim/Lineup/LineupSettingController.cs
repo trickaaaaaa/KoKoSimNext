@@ -240,7 +240,7 @@ namespace KokoSim.Unity.Lineup
             sub.Add(UiComponents.GradeMeta(v.StartingPitcherGradeYear, v.StartingPitcherHandLabel, "lu-sp-card__info-row", "lu-sp-card__info", UiComponents.GradeChipSize.Md));
             if (!v.StartingPitcherInjury.IsEmpty)
             {
-                var tag = UiComponents.InjuryTag(v.StartingPitcherInjury);
+                var tag = UiComponents.InjuryTag(v.StartingPitcherInjury, row: true);
                 tag.style.marginLeft = 8;
                 sub.Add(tag);
             }
@@ -507,7 +507,7 @@ namespace KokoSim.Unity.Lineup
             if (injury.IsEmpty && promise.IsEmpty) return;
             var line = new VisualElement();
             line.AddToClassList("lu-row__name-cell");
-            if (!injury.IsEmpty) line.Add(UiComponents.InjuryTag(injury));
+            if (!injury.IsEmpty) line.Add(UiComponents.InjuryTag(injury, row: true));
             if (!promise.IsEmpty)
             {
                 var tag = UiComponents.PromiseTag(promise.Label, promise.Breaks);
