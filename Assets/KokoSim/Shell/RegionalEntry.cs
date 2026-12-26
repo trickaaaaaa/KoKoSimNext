@@ -29,7 +29,10 @@ namespace KokoSim.Unity.Shell
     {
         private static readonly NationCoefficients NationCoeff = new NationCoefficients();
         private static readonly SeasonCalendar Cal = new SeasonCalendar();
-        private const int ManagerSchoolId = -1;
+
+        /// <summary>秋の地区大会の乱数の種（県大会の直後に開幕する経路と開幕週まで控える経路が同じ式を通る）。</summary>
+        internal static ulong RegionalSeed(int yearIndex)
+            => GameSeed.Master ^ (ulong)(9500 + yearIndex * 10 + (int)TournamentKind.Regional);
 
         /// <summary>秋季県大会が終わった直後に呼ぶ。<b>秋以外の大会・自校非対話モードなら何もしない</b>。</summary>
         /// <returns>自校が地区大会（または出場校決定戦）に出場した（＝対話モードで入った）か。</returns>
@@ -102,7 +105,7 @@ namespace KokoSim.Unity.Shell
                 if (GameSession.Current.LastAutumnMatches == null)
                 {
                     NationService.TournamentStats.SnapshotRegionalQualifier();
-                    if (myPlacement.Contains(ManagerSchoolId)) GameSession.Current.Stats.SnapshotRegionalQualifier();
+                    if (myPlacement.Contains(NationService.ManagerSchoolId)) GameSession.Current.Stats.SnapshotRegionalQualifier();
                 }
                 return JinguEntry.ContinueFrom(myRegion, myPlacement, yearIndex);
             }
@@ -138,7 +141,7 @@ namespace KokoSim.Unity.Shell
                 return false;
             }
 
-            var seed = GameSeed.Master ^ (ulong)(9500 + yearIndex * 10 + (int)TournamentKind.Regional);
+            var seed = RegionalSeed(yearIndex);
             var title = Title(myRegion, yearIndex);
 
             if (qualifies)
@@ -184,11 +187,11 @@ namespace KokoSim.Unity.Shell
             var field = new List<School>(fieldIds.Count);
             foreach (var id in fieldIds)
             {
-                var s = id == ManagerSchoolId ? ManagerSchool() : NationService.SchoolById(id);
+                var s = id == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(id);
                 if (s != null) field.Add(s);
             }
-            var qualifies = fieldIds.Contains(ManagerSchoolId);
-            var seed = GameSeed.Master ^ (ulong)(9500 + yearIndex * 10 + (int)TournamentKind.Regional);
+            var qualifies = fieldIds.Contains(NationService.ManagerSchoolId);
+            var seed = RegionalSeed(yearIndex);
             var myRegion = PrefectureNames.RegionOf(NationService.PrefectureId);
             return ResolveField(myRegion, field, seed, title, qualifies, yearIndex);
         }
@@ -226,7 +229,7 @@ namespace KokoSim.Unity.Shell
                 return JinguEntry.ContinueFrom(myRegion, placement, yearIndex);
             }
 
-            var manager = ManagerSchool();
+            var manager = NationService.ManagerSchool();
             // 他県の出場校は県大会を集計モデルで解いていて個人成績が無い＝試合中の相手の成績が「—」になる。
             // 勝ち上がった道のりだけを背景で打ち直して通算へ積む（issue #1850）。
             StartOpponentQualifierReplay(field, yearIndex);
@@ -321,7 +324,7 @@ namespace KokoSim.Unity.Shell
                 var schools = new List<School>();
                 foreach (var id in placement.Take(need))
                 {
-                    var school = id == ManagerSchoolId ? ManagerSchool() : NationService.SchoolById(id);
+                    var school = id == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(id);
                     if (school != null) schools.Add(school);
                 }
                 placements.Add((prefRomaji, schools));
@@ -338,8 +341,8 @@ namespace KokoSim.Unity.Shell
             foreach (var (a, b) in RegionalPlayoff.Pair(candidates, new Xoshiro256Random(PlayoffSeed(yearIndex))))
             {
                 if (b == null) continue;
-                if (a.Id == ManagerSchoolId) return b;
-                if (b.Id == ManagerSchoolId) return a;
+                if (a.Id == NationService.ManagerSchoolId) return b;
+                if (b.Id == NationService.ManagerSchoolId) return a;
             }
             return null;
         }
@@ -358,8 +361,8 @@ namespace KokoSim.Unity.Shell
             {
                 var (a, b) = pairs[i];
                 if (b == null) { winners.Add(a); continue; }
-                var managerIsA = a.Id == ManagerSchoolId;
-                if (managerIsA || b.Id == ManagerSchoolId)
+                var managerIsA = a.Id == NationService.ManagerSchoolId;
+                if (managerIsA || b.Id == NationService.ManagerSchoolId)
                 {
                     if (managerPlayoffWon == null)
                         throw new InvalidOperationException("自校が出場校決定戦の候補なのに、決定戦の勝敗が渡されていない。");
@@ -384,7 +387,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>自校が出場校決定戦（自校と相手の2校の一発勝負）へ対話で入る。</summary>
         internal static bool StartPlayoff(string region, int yearIndex, School opponent)
         {
-            var manager = ManagerSchool();
+            var manager = NationService.ManagerSchool();
             var field = new List<School> { manager, opponent };
             var title = Title(region, yearIndex) + " 出場校決定戦";
             var seed = PlayoffSeed(yearIndex) ^ 0x1UL;
@@ -417,26 +420,12 @@ namespace KokoSim.Unity.Shell
         /// <summary>順位付き出場校ID列の中で自校(-1)が何位（0基点）か。居なければ-1。</summary>
         private static int IndexOfManager(IReadOnlyList<int> placement)
         {
-            for (var i = 0; i < placement.Count; i++) if (placement[i] == ManagerSchoolId) return i;
+            for (var i = 0; i < placement.Count; i++) if (placement[i] == NationService.ManagerSchoolId) return i;
             return -1;
         }
 
         internal static IEnumerable<int> PrefecturesInRegion(string region)
             => Enumerable.Range(0, PrefectureNames.JisOrder.Count).Where(p => PrefectureNames.RegionOf(p) == region);
-
-        internal static School ManagerSchool()
-        {
-            var trainable = new List<KokoSim.Engine.Season.DevelopingPlayer>();
-            foreach (var p in RosterService.Active) if (p.Grade <= 3) trainable.Add(p);
-            return new School
-            {
-                Id = ManagerSchoolId,
-                Name = NationService.ManagerSchoolDisplayName,
-                PrefectureId = NationService.PrefectureId,
-                DistrictId = NationService.DistrictId,
-                Strength = trainable.Count == 0 ? 40.0 : TeamOverall.Of(trainable),
-            };
-        }
 
         internal static string Title(string region, int yearIndex)
         {

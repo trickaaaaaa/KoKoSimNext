@@ -27,7 +27,10 @@ namespace KokoSim.Unity.Shell
     {
         private static readonly NationCoefficients NationCoeff = new NationCoefficients();
         private static readonly SeasonCalendar Cal = new SeasonCalendar();
-        private const int ManagerSchoolId = -1;
+
+        /// <summary>春の他県の集計（春季県大会）の乱数の種。辞退した年の自県順位（SpringSeeding）も同じ式。</summary>
+        internal static ulong SpringSummarySeed(int yearIndex)
+            => GameSeed.Master ^ (ulong)(9600 + yearIndex * 10 + (int)TournamentKind.Spring);
 
         /// <summary>春季県大会が終わった直後に呼ぶ。<b>春季県大会以外・自校非対話モードなら何もしない</b>。</summary>
         /// <returns>自校が春季地区大会に出場した（＝対話モードで入った）か。</returns>
@@ -52,7 +55,7 @@ namespace KokoSim.Unity.Shell
             var yearIndex = GameClock.YearIndex;
             var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
             var myPrefRomaji = PrefectureNames.JisOrder[myPrefId];
-            var myRank = SpringRegionalEngine.RankOf(myPlacement, ManagerSchoolId);
+            var myRank = SpringRegionalEngine.RankOf(myPlacement, NationService.ManagerSchoolId);
             var berths = Math.Max(1, fmt.BerthsFor(myPrefRomaji, calendarYear));
             if (myRank < 0 || myRank >= berths) return false;   // 出場枠外＝春はここで終わり
 
@@ -97,7 +100,7 @@ namespace KokoSim.Unity.Shell
             var field = new List<School>(fieldIds.Count);
             foreach (var id in fieldIds)
             {
-                var school = id == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(id);
+                var school = id == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(id);
                 if (school != null) field.Add(school);
             }
             if (field.Count < 2) return false;
@@ -107,7 +110,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>確定済みの出場校で春季地区大会へ入る。即座連鎖・開幕週待ちの両方の経路の共通の末尾。</summary>
         private static bool Start(List<School> field, string title, int yearIndex)
         {
-            var manager = RegionalEntry.ManagerSchool();
+            var manager = NationService.ManagerSchool();
             var seed = TournamentEntry.TournamentSeed(TournamentKind.SpringRegional, yearIndex);
             // 組み合わせは秋と同じ地区の決まりで抽選する（issue #2332・春の yaml の draw:）。出場校は県ごとに順位の順で並んでいる。
             var drawFmt = RegionalFormatProvider.SpringFormatFor(NationService.PrefectureId);
@@ -137,7 +140,7 @@ namespace KokoSim.Unity.Shell
         {
             var myPrefId = NationService.PrefectureId;
             var prefIds = RegionalFormatProvider.SpringPrefectureIds(fmt).ToList();   // 枠の表に載っている県（春の関東は東京を含む）
-            var rng = new Xoshiro256Random(GameSeed.Master ^ (ulong)(9600 + yearIndex * 10 + (int)TournamentKind.Spring));
+            var rng = new Xoshiro256Random(SpringSummarySeed(yearIndex));
             var others = SpringRegionalEngine.RunPrefectures(
                 NationService.Nation, prefIds.Where(id => id != myPrefId), NationCoeff, rng)
                 .ToDictionary(r => r.PrefectureId, r => r.PlacementIds);
@@ -151,7 +154,7 @@ namespace KokoSim.Unity.Shell
                 var schools = new List<School>();
                 foreach (var id in placementIds.Take(take))
                 {
-                    var school = id == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(id);
+                    var school = id == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(id);
                     if (school != null) schools.Add(school);
                 }
                 placements.Add((prefRomaji, schools));

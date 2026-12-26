@@ -211,7 +211,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>今年の講習会のテーマ。母種＋年度の独立ストリームで決まる＝同じ年なら同じ（不変条件#2）。</summary>
         public static CoachingArea SeminarThemeThisYear()
             => ManagerGrowthEvents.SeminarTheme(
-                new Xoshiro256Random(GameSeed.Master ^ (0xA6A9_0000UL ^ (ulong)GameClock.YearIndex)));
+                new Xoshiro256Random(GameSeed.Master ^ (YearStreams.ManagerRoll ^ (ulong)GameClock.YearIndex)));
 
         /// <summary>講習会の費用を払えるか（誘いを出す条件・参加できる条件）。</summary>
         public static bool CanAttendSeminar => ManagerGrowthEvents.CanAttendSeminar(Manager, GrowthCoeff);
@@ -339,7 +339,7 @@ namespace KokoSim.Unity.Shell
             var nationalStageWins = System.Math.Max(0, record.KoshienWins - (_grownKoshienWinsBaseline ?? record.KoshienWins));
 
             // 節目イベント抽選は母種＋年度から導く独立ストリーム（本編の乱数列を乱さない・同母種同結果）。
-            var milestoneRng = new Xoshiro256Random(GameSeed.Master ^ (0xA6A6_0000UL ^ (ulong)endedYearIndex));
+            var milestoneRng = new Xoshiro256Random(GameSeed.Master ^ (YearStreams.ManagerMilestone ^ (ulong)endedYearIndex));
 
             // 全国優勝はその年度の甲子園を自校が制したか（設計書05 §1.1a）。歴代大会結果は
             // 「自校が1試合でも戦った大会」だけを年度つきで残すので、ここが唯一の判定入口
@@ -408,7 +408,7 @@ namespace KokoSim.Unity.Shell
             // 超えているので、1年目の3月に実績ゼロのまま全国の転任候補が開いてしまう。製品版の決まりは触らない。
             if (!DemoGate.Enabled)
             {
-                var transferRng = new Xoshiro256Random(GameSeed.Master ^ (0xA6A7_0000UL ^ (ulong)endedYearIndex));
+                var transferRng = new Xoshiro256Random(GameSeed.Master ^ (YearStreams.ManagerTransferRoll ^ (ulong)endedYearIndex));
                 var transferResult = ManagerTransferModel.Evaluate(
                     Manager, NationService.PrefectureId, NationService.Nation, transferRng, CareerCoeff);
                 ManagerTransferService.Open(transferResult);

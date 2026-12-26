@@ -26,7 +26,6 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public static class AutumnQualifierStatsSim
     {
-        private const int ManagerSchoolId = -1;
         private const int StepSleepMs = 2;
         private const int PausedPollMs = 16;
         private const int CollectEveryMatches = 48;
@@ -64,7 +63,7 @@ namespace KokoSim.Unity.Shell
 
             var pending = QualifierStatsSim.PendingAutumnJobs(
                 fieldIds, AutumnBackgroundSim.PrefectureResults, NationService.SchoolById, stats,
-                NationService.PrefectureId, ManagerSchoolId);
+                NationService.PrefectureId, NationService.ManagerSchoolId);
             if (pending.Count == 0) return;
 
             var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);

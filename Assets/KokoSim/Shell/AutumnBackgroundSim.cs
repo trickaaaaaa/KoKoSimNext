@@ -21,12 +21,12 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public static class AutumnBackgroundSim
     {
-        private const int NormalSleepMs = 2;
-        private const int BoostSleepMs = 2;
+        private const int SleepMs = 2;
         private const int PausedPollMs = 16;
         private static readonly int MaxWorkers = BackgroundWork.Parallelism(Math.Max(1, Math.Min(3, Environment.ProcessorCount - 2)));
 
-        private static volatile int _throttle = (int)NationBackgroundSim.SimThrottle.Normal;
+        // 終わりを待つ側（EnsureCompleted / Hurry）が立てる。NationBackgroundSim.Throttle が Paused でも進める＝立てずに待つと詰む。
+        private static volatile bool _forceRun;
         private static volatile Task _task;
         private static int _done;
         private static int _nextJob;
@@ -44,8 +44,8 @@ namespace KokoSim.Unity.Shell
         private static volatile bool _collectGarbage = true;
 
         public static Task Current => _task;
-        public static void SetThrottle(NationBackgroundSim.SimThrottle t) => _throttle = (int)t;
-        public static NationBackgroundSim.SimThrottle Throttle => (NationBackgroundSim.SimThrottle)_throttle;
+        /// <summary>ライブ観戦の停止指示（Paused）が掛かっていても進める。終わりを待つ側が立てる。</summary>
+        public static void Hurry() => _forceRun = true;
         public static int Done => Volatile.Read(ref _done);
         public static int Total => _total;
 
@@ -110,7 +110,7 @@ namespace KokoSim.Unity.Shell
                 // 1球フルシムへ切り替えたとき自県の裏試合・自校の試合と同じ球場になるよう立てておく。
                 useRegionalStadiumTier: true);
 
-            _throttle = (int)NationBackgroundSim.SimThrottle.Normal;
+            _forceRun = false;
             _collectGarbage = collectGarbage;
             _total = run.Total;
             Volatile.Write(ref _done, 0);
@@ -144,8 +144,7 @@ namespace KokoSim.Unity.Shell
             lock (ResultsGate) Results.Add(result);
             Interlocked.Increment(ref _done);
 
-            BackgroundWork.Sleep((NationBackgroundSim.SimThrottle)_throttle == NationBackgroundSim.SimThrottle.Boost
-                ? BoostSleepMs : NormalSleepMs);
+            BackgroundWork.Sleep(SleepMs);
             return true;
         }
 
@@ -156,7 +155,7 @@ namespace KokoSim.Unity.Shell
             var m = Interlocked.Increment(ref _matchesResolved);
             if (_collectGarbage && m % CollectEveryMatches == 0)
                 GC.Collect();
-            while (BackgroundWork.Threaded && (NationBackgroundSim.SimThrottle)_throttle == NationBackgroundSim.SimThrottle.Paused)
+            while (BackgroundWork.Threaded && !_forceRun && NationBackgroundSim.Throttle == NationBackgroundSim.SimThrottle.Paused)
                 BackgroundWork.Sleep(PausedPollMs);
         }
 
@@ -165,13 +164,13 @@ namespace KokoSim.Unity.Shell
         {
             var t = _task;
             if (t == null) return;
-            _throttle = (int)NationBackgroundSim.SimThrottle.Boost;
+            _forceRun = true;
             try { BackgroundWork.Wait(t); }
             catch (AggregateException e) { UnityEngine.Debug.LogException(e.GetBaseException()); }   // 個々の県の失敗は進行を止めないが、ログは出す（issue #1226）
             _task = null;
             _total = 0;
             Volatile.Write(ref _done, 0);
-            _throttle = (int)NationBackgroundSim.SimThrottle.Normal;
+            _forceRun = false;
         }
     }
 }

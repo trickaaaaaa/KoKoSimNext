@@ -15,16 +15,9 @@ namespace KokoSim.Unity.Shell
         public bool HasA;
         public bool HasB;
         public int Winner;   // -1=A, 0=互角/該当なし, 1=B
-        // ランク併記（issue #326②）: Tiers.FromStrength(value) 一本化。HideBar 行は空のまま。
+        // ランク併記（issue #326②）: Tiers.FromStrength(value) 一本化。
         public string GradeA = "";
         public string GradeB = "";
-        // 物理量表示（issue #94）: 球速行だけ km/h テキスト＋Levelバー幅を持つ。null/負なら Level 生値表示。
-        public string TextA;
-        public string TextB;
-        public int FillA = -1;
-        public int FillB = -1;
-        // 弾道など優劣のないタイプ軸（issue #219）: true ならバーを出さず優劣ハイライトもしない
-        public bool HideBar;
     }
 
     /// <summary>
@@ -74,14 +67,6 @@ namespace KokoSim.Unity.Shell
             list.Add(("精神力", p => p.Mental));
             return list.ToArray();
         }
-
-        /// <summary>
-        /// そのタブの表が「単位つきの物理量」を含むか（issue #246）。値セルを広げないとラベルに重なるため、
-        /// 切替は UiComponents.SetCompareUnitColumn（表ごと＝桁が揃う）。
-        /// <para>唯一の該当だった球速の行を表から外した（issue #560）ため、いまはどちらのタブも false。
-        /// 単位つきの行を足したらここを true に戻す。</para>
-        /// </summary>
-        public static bool HasUnitValues(int tab) => false;
 
         /// <summary>
         /// 持ち球のミニ球種チャートを出すタブか（issue #293）。投手能力タブでのみ表示し、

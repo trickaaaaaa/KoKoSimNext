@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using KokoSim.Engine.Career;
 using KokoSim.Engine.Core;
@@ -344,16 +345,22 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// 自校（School 表現）。強さは共有ロスター由来の総合力（TeamOverall＝6指標の標準化総合）で、
-        /// チーム総合力パネルの表示値と同じ尺度になる。
+        /// チーム総合力パネルの表示値と同じ尺度になる。3年生以下の在籍だけで測り、部員0人なら強さ40。
+        /// 大会の進行・復元・先読みが同じ自校を組むための唯一の口（#3029）。
         /// </summary>
-        public static School ManagerSchool() => new School
+        /// <param name="savedStrength">復元のとき入場時に保存した強さ（無い旧セーブは null＝計算し直す）。</param>
+        public static School ManagerSchool(double? savedStrength = null)
         {
-            Id = ManagerSchoolId,
-            Name = ManagerSchoolDisplayName,
-            PrefectureId = PrefectureId,
-            DistrictId = DistrictId,
-            Strength = TeamOverall.Of(RosterService.Active),
-        };
+            var trainable = RosterService.Active.Where(p => p.Grade <= 3).ToList();
+            return new School
+            {
+                Id = ManagerSchoolId,
+                Name = ManagerSchoolDisplayName,
+                PrefectureId = PrefectureId,
+                DistrictId = DistrictId,
+                Strength = savedStrength ?? (trainable.Count == 0 ? 40.0 : TeamOverall.Of(trainable)),
+            };
+        }
 
         // ===== AI校の永続ロスター（#80）＋全国通算成績（#43）=====
         // 使い捨て生成（StrengthTeamFactory.ForSchool）を廃し、全4000校の選手個人を年をまたいで継続させる。

@@ -25,7 +25,6 @@ namespace KokoSim.Unity.Shell
     public static class SenbatsuEntry
     {
         private static readonly NationCoefficients NationCoeff = new NationCoefficients();
-        private const int ManagerSchoolId = -1;
 
         /// <summary>
         /// 地区大会・明治神宮大会が終わった時点でセンバツ32校を確定し控える。一般選考は既に決まった順位から
@@ -60,7 +59,7 @@ namespace KokoSim.Unity.Shell
                 placements, berths, jinguChampionRegion, lossMargins,
                 centuryCandidates, GameSession.Current.Records, calendarYear, centuryRng);
             var fieldIds = field.Select(s => s.Id).ToList();
-            var managerIsCentury = field.Any(s => s.Id == ManagerSchoolId) && generalOnly.All(s => s.Id != ManagerSchoolId);
+            var managerIsCentury = field.Any(s => s.Id == NationService.ManagerSchoolId) && generalOnly.All(s => s.Id != NationService.ManagerSchoolId);
             GameSession.Current.SetPendingSenbatsuField(fieldIds, jinguChampionRegion, managerIsCentury);
             // 自校が地区大会に出ないまま21世紀枠で選ばれた年は、展望の自校の「地区大会」成績に今年の秋の成績を写す（#3002-9）。
             if (managerIsCentury) GameSession.Current.Stats.FillRegionalQualifierFromAutumnIfEmpty();
@@ -97,7 +96,7 @@ namespace KokoSim.Unity.Shell
             var calendarYear = SeasonClock.CalendarYear(yearIndex, GameClock.Week);
             RecordAppearances(fieldIds, calendarYear);
 
-            var selected = fieldIds.Contains(ManagerSchoolId);
+            var selected = fieldIds.Contains(NationService.ManagerSchoolId);
             var entered = ManagerEnteredRegional();
             var selectedViaCentury = GameSession.Current.PendingSenbatsuManagerIsCentury;   // 消費前に控えを読む
             GameSession.Current.ClearRegionalPlacement();   // 次の年へ持ち越さない（出場判定が前年の値に化けるのを防ぐ）
@@ -144,10 +143,10 @@ namespace KokoSim.Unity.Shell
             var field = new List<School>(fieldIds.Count);
             foreach (var id in fieldIds)
             {
-                var s = id == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(id);
+                var s = id == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(id);
                 if (s != null) field.Add(s);
             }
-            var selected = fieldIds.Contains(ManagerSchoolId);
+            var selected = fieldIds.Contains(NationService.ManagerSchoolId);
             var seed = GameSeed.Master ^ (ulong)(9700 + yearIndex * 10 + (int)TournamentKind.SenbatsuKoshien);
 
             if (!selected)
@@ -172,7 +171,7 @@ namespace KokoSim.Unity.Shell
             var placement = fmt != null && fmt.SinglePrefecture
                 ? GameSession.Current.LastAutumnPlacementIds
                 : GameSession.Current.LastRegionalPlacementIds;
-            return placement != null && placement.Contains(ManagerSchoolId);
+            return placement != null && placement.Contains(NationService.ManagerSchoolId);
         }
 
         /// <summary>セーブから観るだけのセンバツへ復帰する（<see cref="TournamentEntry.RestoreRunner"/> のセンバツ版）。</summary>
@@ -187,9 +186,9 @@ namespace KokoSim.Unity.Shell
                 field.Add(s);
             }
             var runner = TournamentRunner.FromSaved(
-                t.Runner, field, RegionalEntry.ManagerSchool(), NationCoeff, TournamentEntry.Schedule,
-                playerResolver: null, backgroundResolver: BackgroundResolver(GameClock.YearIndex),
-                onBackgroundMatch: FoldBackgroundMatch);
+                t.Runner, field, NationService.ManagerSchool(), NationCoeff, TournamentEntry.Schedule,
+                playerResolver: null, backgroundResolver: TournamentEntry.BackgroundResolverFor(TournamentKind.SenbatsuKoshien, GameClock.YearIndex),
+                onBackgroundMatch: TournamentEntry.FoldBackgroundMatch);
             GameSession.Current.RestoreSpectatedSenbatsu(t, runner, field);
         }
 
@@ -201,7 +200,7 @@ namespace KokoSim.Unity.Shell
             var list = new List<School>(ids.Count);
             foreach (var id in ids)
             {
-                var s = id == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(id);
+                var s = id == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(id);
                 if (s != null) list.Add(s);
             }
             return list;
@@ -221,10 +220,10 @@ namespace KokoSim.Unity.Shell
                 var myRegion = KokoSim.Engine.Nation.PrefectureNames.RegionOf(NationService.PrefectureId);
                 // 線を決める校数は県の全校＋自校（地区予選を勝ち抜く前を含む。他県の EntrantCount と同じ数え方・issue #2546）。
                 var myEntrantCount = KokoSim.Engine.Nation.Tournaments.AutumnFlowEngine.CenturyEntrantCount(
-                    NationService.Nation, NationService.PrefectureId, ManagerSchoolId);
+                    NationService.Nation, NationService.PrefectureId, NationService.ManagerSchoolId);
                 for (var i = 0; i < myPlacement.Count; i++)
                 {
-                    var s = myPlacement[i] == ManagerSchoolId ? RegionalEntry.ManagerSchool() : NationService.SchoolById(myPlacement[i]);
+                    var s = myPlacement[i] == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(myPlacement[i]);
                     if (s != null) list.Add(new CenturyCandidate(s, i + 1, myEntrantCount, myRegion));
                 }
             }
@@ -245,30 +244,14 @@ namespace KokoSim.Unity.Shell
                 GameSession.Current.Records.RecordKoshienAppearance(id, KoshienKind.Spring, calendarYear);
         }
 
-        private static IBackgroundMatchResolver? BackgroundResolver(int yearIndex)
-        {
-            // ブラウザ版は裏カードを集計モデルで決める（TournamentEntry.BackgroundResolverFor と同じ・#1588）。
-            if (!BackgroundWork.RunsFullBackgroundGames) return null;
-            var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
-            var ctx = new GameContext { Field = MatchStadium.For(TournamentKind.SenbatsuKoshien) };
-            return new MemoizingBackgroundResolver(
-                new BackgroundMatchResolver(NationService.Rosters, ctx, yearIndex, stats: null,
-                    modernRules: null, calendarYear: calendarYear, brains: new EnemyAiBrainFactory(),
-                    // センバツ（甲子園）の全試合は再生データを残す（issue #1580）
-                    replays: new MatchReplayCollector(TournamentKind.SenbatsuKoshien, yearIndex)));
-        }
-
-        private static void FoldBackgroundMatch(int awayId, int homeId, GameResult g)
-            => NationService.TournamentStats.FoldMatch(awayId, homeId, g);
-
         private static TournamentRunner BuildPlayerRunner(
             IReadOnlyList<School> field, string title, ulong seed, int yearIndex)
         {
             NationService.TournamentStats.StartTournament(TournamentKind.SenbatsuKoshien, yearIndex);
             return new TournamentRunner(
-                field, RegionalEntry.ManagerSchool(), NationCoeff, new Xoshiro256Random(seed),
-                TournamentEntry.Schedule, title, new PlayerMatchResolver(), BackgroundResolver(yearIndex),
-                isNationalTournament: true, onBackgroundMatch: FoldBackgroundMatch, drawSalt: TournamentEntry.PlayerDrawSalt);
+                field, NationService.ManagerSchool(), NationCoeff, new Xoshiro256Random(seed),
+                TournamentEntry.Schedule, title, new PlayerMatchResolver(), TournamentEntry.BackgroundResolverFor(TournamentKind.SenbatsuKoshien, yearIndex),
+                isNationalTournament: true, onBackgroundMatch: TournamentEntry.FoldBackgroundMatch, drawSalt: TournamentEntry.PlayerDrawSalt);
         }
 
         private static TournamentRunner BuildSpectatedRunner(
@@ -277,7 +260,7 @@ namespace KokoSim.Unity.Shell
             NationService.TournamentStats.StartTournament(TournamentKind.SenbatsuKoshien, yearIndex);
             return TournamentRunner.Spectated(
                 field, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule, title,
-                BackgroundResolver(yearIndex), isNationalTournament: true, onBackgroundMatch: FoldBackgroundMatch);
+                TournamentEntry.BackgroundResolverFor(TournamentKind.SenbatsuKoshien, yearIndex), isNationalTournament: true, onBackgroundMatch: TournamentEntry.FoldBackgroundMatch);
         }
 
         private static void PushBerthDonation()

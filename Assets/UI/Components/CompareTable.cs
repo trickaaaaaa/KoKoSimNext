@@ -80,12 +80,10 @@ namespace KokoSim.Unity.Components
             var own = side == StatBarRow.Side.Own;
             VisualElement cell;
             if (!(own ? r.HasA : r.HasB)) cell = StatBarRow.Empty();
-            else if (r.HideBar) cell = StatBarRow.TextOnly(own ? r.TextA : r.TextB);   // 弾道（タイプ軸, issue #219）
             else
             {
                 var value = own ? r.ValueA : r.ValueB;
-                var fill = own ? r.FillA : r.FillB;
-                cell = new StatBarRow(own ? r.GradeA : r.GradeB, value, fill >= 0 ? fill : value,
+                cell = new StatBarRow(own ? r.GradeA : r.GradeB, value, value,
                     side, StatBarRow.OutcomeFor(side, r.Winner));
             }
             cell.AddToClassList("sbk-cmp-col");

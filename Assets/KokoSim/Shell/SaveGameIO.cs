@@ -247,7 +247,7 @@ namespace KokoSim.Unity.Shell
             if (StartStrengths.Fame(startStrength, startCoeff) is { } fame) ManagerService.Manager.Fame = fame;
             // マネージャー（NPC）が1人付く: 新設校は1年（issue #1430）。独立ストリーム（不変条件#2）。
             TeamManagerLifecycle.AssignForNewSchool(
-                ManagerService.Manager, new Xoshiro256Random(GameSeed.Master ^ 0x1430_0001UL));
+                ManagerService.Manager, new Xoshiro256Random(GameSeed.Master ^ YearStreams.ManagerNewSchool));
         }
 
         /// <summary>既定のセーブ先（persistentDataPath/kokosim/&lt;slot&gt;.sav）。スロットUI接続は F1。</summary>

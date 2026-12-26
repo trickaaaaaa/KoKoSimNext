@@ -23,14 +23,7 @@ namespace KokoSim.Unity.Shell
         /// 年度替わりでその場生成していた頃と<b>同じ乱数源</b>を使う＝確定を前に倒しても新入生は変わらない。</summary>
         // （実体は RosterService 側の単一ソースを使う。ここでは別に持たない。）
 
-        /// <summary>見立て（下見）の抽選に使う独立ストリーム。生成列を乱さないため専用IDを持つ。</summary>
-        private const ulong SurveyStream = 0x5587_0000UL;
-
-        /// <summary>口説き落とした候補の見立ての引き直し用ストリーム（issue #2484）。</summary>
-        private const ulong RecruitSurveyStream = 0x5587_0001UL;
-
-        /// <summary>差し替えのあと自動の子の下の名前を引き直す専用ストリーム（issue #3001）。</summary>
-        private const ulong RecruitNameStream = 0x5587_0002UL;
+        // 見立て・引き直しの乱数列は YearStreams に一覧がある（定数どうしを年度と重ならない桁で分ける・#3029）。
 
         private static readonly ProspectScoutingCoefficients ScoutCoeff = new ProspectScoutingCoefficients();
         private static readonly TeamStrengthCoefficients StrengthCoeff = new TeamStrengthCoefficients();
@@ -67,7 +60,7 @@ namespace KokoSim.Unity.Shell
                 disclosure, ManagerService.Manager.TalentEye, ScoutCoeff);
             var reports = ProspectScouting.Survey(
                 players, surveyDisclosure, StrengthCoeff, ScoutCoeff,
-                new Xoshiro256Random(GameSeed.Master ^ (SurveyStream ^ (ulong)joinYearIndex)));
+                new Xoshiro256Random(GameSeed.Master ^ (YearStreams.ProspectSurvey ^ (ulong)joinYearIndex)));
 
             Current = new IncomingClass
             {
@@ -99,7 +92,7 @@ namespace KokoSim.Unity.Shell
             // 段1の候補は4分野の見立てを持たない＝契約の開示で引き直す（issue #2484）。専用ストリーム。
             var surveyDisclosure = ProspectScouting.EffectiveDisclosure(
                 Current.Disclosure, ManagerService.Manager.TalentEye, ScoutCoeff);
-            var rng = new Xoshiro256Random(GameSeed.Master ^ (RecruitSurveyStream ^ (ulong)Current.YearIndex));
+            var rng = new Xoshiro256Random(GameSeed.Master ^ (YearStreams.RecruitSurvey ^ (ulong)Current.YearIndex));
             for (var i = 0; i < n; i++)
             {
                 var c = won[i];
@@ -113,7 +106,7 @@ namespace KokoSim.Unity.Shell
             ProspectGenerator.AvoidGivenNameClashes(
                 Current.Players, Current.Reports, Current.Players.Count - n,
                 ScoutService.SurvivorNames(),
-                new Xoshiro256Random(GameSeed.Master ^ (RecruitNameStream ^ (ulong)Current.YearIndex)));
+                new Xoshiro256Random(GameSeed.Master ^ (YearStreams.RecruitName ^ (ulong)Current.YearIndex)));
         }
 
         /// <summary>

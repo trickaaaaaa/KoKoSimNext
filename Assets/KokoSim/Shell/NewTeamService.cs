@@ -267,7 +267,7 @@ namespace KokoSim.Unity.Shell
             if (TeamManagerLifecycle.IsRetiring(ManagerService.Manager))
             {
                 TeamManagerLifecycle.Succeed(
-                    ManagerService.Manager, new Xoshiro256Random(GameSeed.Master ^ (0x1430_0003UL ^ (ulong)GameClock.YearIndex)));
+                    ManagerService.Manager, new Xoshiro256Random(GameSeed.Master ^ (YearStreams.ManagerSummerChange ^ (ulong)GameClock.YearIndex)));
                 EventService.PushMilestone(TeamManagerLifecycle.EventId);
             }
             // 誰も引退しない夏（全員1年生の1年目）は顔ぶれが変わらない＝説明・主将指名・スタメンの破棄は要らない

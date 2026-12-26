@@ -25,7 +25,6 @@ namespace KokoSim.Unity.Shell
     public static class KoshienEntry
     {
         private static readonly NationCoefficients NationCoeff = new NationCoefficients();
-        private const int ManagerSchoolId = -1;
 
         /// <summary>
         /// 夏の県大会が終わった直後に呼ぶ。49代表を集めて甲子園を開き、自校が出場するなら
@@ -72,10 +71,10 @@ namespace KokoSim.Unity.Shell
             KoshienQualifierStatsSim.Start(results, yearIndex, GameSeed.Master);
 
             var managerIsIn = false;
-            foreach (var s in reps) if (s.Id == ManagerSchoolId) { managerIsIn = true; break; }
+            foreach (var s in reps) if (s.Id == NationService.ManagerSchoolId) { managerIsIn = true; break; }
 
             var title = Title(yearIndex);
-            var seed = GameSeed.Master ^ (ulong)(9000 + yearIndex * 10 + (int)TournamentKind.SummerKoshien);
+            var seed = TournamentEntry.TournamentSeed(TournamentKind.SummerKoshien, yearIndex);
 
             if (!managerIsIn)
             {
@@ -113,9 +112,9 @@ namespace KokoSim.Unity.Shell
             }
 
             var runner = TournamentRunner.FromSaved(
-                t.Runner, field, ManagerSchool(), NationCoeff, TournamentEntry.Schedule,
-                playerResolver: null, backgroundResolver: BackgroundResolver(GameClock.YearIndex),
-                onBackgroundMatch: FoldBackgroundMatch);
+                t.Runner, field, NationService.ManagerSchool(), NationCoeff, TournamentEntry.Schedule,
+                playerResolver: null, backgroundResolver: TournamentEntry.BackgroundResolverFor(TournamentKind.SummerKoshien, GameClock.YearIndex),
+                onBackgroundMatch: TournamentEntry.FoldBackgroundMatch);
             GameSession.Current.RestoreSpectatedKoshien(t, runner, field);
         }
 
@@ -154,24 +153,9 @@ namespace KokoSim.Unity.Shell
 
             // 自県の代表（自校が優勝していれば自校）。背景シムは自県を除外しているのでここで足す。
             if (GameSession.Current.LastPrefChampionId is int homeId && seen.Add(homeId))
-                reps.Add(homeId == ManagerSchoolId ? ManagerSchool() : NationService.SchoolById(homeId));
+                reps.Add(homeId == NationService.ManagerSchoolId ? NationService.ManagerSchool() : NationService.SchoolById(homeId));
             reps.RemoveAll(s => s == null);
             return reps;
-        }
-
-        /// <summary>自校（共有ロスターの今の強さで組む）。<see cref="TournamentEntry"/> と同じ作法。</summary>
-        private static School ManagerSchool()
-        {
-            var trainable = new List<KokoSim.Engine.Season.DevelopingPlayer>();
-            foreach (var p in RosterService.Active) if (p.Grade <= 3) trainable.Add(p);
-            return new School
-            {
-                Id = ManagerSchoolId,
-                Name = NationService.ManagerSchoolDisplayName,
-                PrefectureId = NationService.PrefectureId,
-                DistrictId = NationService.DistrictId,
-                Strength = trainable.Count == 0 ? 40.0 : TeamOverall.Of(trainable),
-            };
         }
 
         /// <summary>
@@ -193,41 +177,17 @@ namespace KokoSim.Unity.Shell
 
         // ===== 進行体 =====
 
-        private static IBackgroundMatchResolver? BackgroundResolver(int yearIndex)
-        {
-            // ブラウザ版は裏カードを集計モデルで決める（TournamentEntry.BackgroundResolverFor と同じ・#1588）。
-            if (!BackgroundWork.RunsFullBackgroundGames) return null;
-            var calendarYear = SeasonClock.SeasonBaseYear + (yearIndex - 1);
-            // 甲子園の裏カードも1球フルシムで解く（49校＝48試合なので県大会1つぶんより軽い）。
-            // メモ化で包むのは自校が出る年だけでよいが、両方同じ形にして経路を1本に保つ。
-            // 球場は自校戦と同じ甲子園（設計書13 §1）＝同じ大会の中で球場が2種類にならない。
-            var ctx = new GameContext
-            {
-                Field = MatchStadium.For(TournamentKind.SummerKoshien),
-                Weather = WeatherModel.ForTournament(TournamentEntry.Schedule, TournamentKind.SummerKoshien),   // Issue #803/#971
-            };
-            return new MemoizingBackgroundResolver(
-                new BackgroundMatchResolver(NationService.Rosters, ctx, yearIndex, stats: null,
-                    modernRules: null, calendarYear: calendarYear, brains: new EnemyAiBrainFactory(),
-                    // 甲子園の全試合は再生データを残す（issue #1580）
-                    replays: new MatchReplayCollector(TournamentKind.SummerKoshien, yearIndex)));
-        }
-
-        /// <summary>裏カードの成績を全国の今大会スコープへ積む（自校戦は自校ストアが持つ＝帰属先は1つ）。</summary>
-        private static void FoldBackgroundMatch(int awayId, int homeId, GameResult g)
-            => NationService.TournamentStats.FoldMatch(awayId, homeId, g);
-
         private static TournamentRunner BuildPlayerRunner(
             IReadOnlyList<School> reps, string title, ulong seed, int yearIndex)
         {
             // 今大会スコープをリセットしてから積み直す（県予選ぶんは既に県予選スコープへ焼き取り済み）。
             NationService.TournamentStats.StartTournament(TournamentKind.SummerKoshien, yearIndex);
             return new TournamentRunner(
-                reps, ManagerSchool(), NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule,
-                title, new PlayerMatchResolver(), BackgroundResolver(yearIndex),
+                reps, NationService.ManagerSchool(), NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule,
+                title, new PlayerMatchResolver(), TournamentEntry.BackgroundResolverFor(TournamentKind.SummerKoshien, yearIndex),
                 // 甲子園本戦はコールドなし（設計書05 §1.3。地方大会の決勝と同じ扱い）。
                 isNationalTournament: true,
-                onBackgroundMatch: FoldBackgroundMatch, drawSalt: TournamentEntry.PlayerDrawSalt);
+                onBackgroundMatch: TournamentEntry.FoldBackgroundMatch, drawSalt: TournamentEntry.PlayerDrawSalt);
         }
 
         private static TournamentRunner BuildSpectatedRunner(
@@ -236,7 +196,7 @@ namespace KokoSim.Unity.Shell
             NationService.TournamentStats.StartTournament(TournamentKind.SummerKoshien, yearIndex);
             return TournamentRunner.Spectated(
                 reps, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule, title,
-                BackgroundResolver(yearIndex), isNationalTournament: true, onBackgroundMatch: FoldBackgroundMatch);
+                TournamentEntry.BackgroundResolverFor(TournamentKind.SummerKoshien, yearIndex), isNationalTournament: true, onBackgroundMatch: TournamentEntry.FoldBackgroundMatch);
         }
 
         // ===== イベント（設計書05 §1.1a・issue 甲子園） =====

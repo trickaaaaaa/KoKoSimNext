@@ -35,10 +35,10 @@ namespace KokoSim.Unity.Shell
         private const ulong NewSchoolRosterStream = 0x4E53_0000UL;
 
         /// <summary>転任のたびの新規ロスター生成に使う決定論ストリームの識別子（<see cref="GameSeed.Master"/> と混合）。</summary>
-        private const ulong TransferRosterStream = 0x558B_0000UL;
+        private const ulong TransferRosterStream = YearStreams.TransferRoster;
 
         /// <summary>年度替わりの新入生生成に使う決定論ストリームの識別子（<see cref="GameSeed.Master"/> と混合, issue #535）。</summary>
-        private const ulong YearRolloverStream = 0x5535_0000UL;
+        private const ulong YearRolloverStream = YearStreams.YearRollover;
 
         /// <summary>
         /// その年度の新入生生成に使う乱数源（issue #535 / #587）。3月の確定（<see cref="ProspectService"/>）と
