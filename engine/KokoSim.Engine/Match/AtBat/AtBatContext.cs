@@ -13,10 +13,13 @@ namespace KokoSim.Engine.Match.AtBat;
 public sealed record AtBatContext
 {
     /// <summary>
-    /// 初球を指定のファウル／内野を抜ける安打にする強制発動（issue #1074・#1591 の撮影用・デバッグ専用）。既定 None＝素通り。
-    /// ファウル系4種と <c>ThroughInfield*</c> 3種だけが効く。
+    /// 初球に指定の結果を起こす強制発動（issue #1074・#1591・#2327 の撮影用・デバッグ専用）。既定 None＝素通り。
+    /// None 以外なら初球を必ず振る。打球が固定されるのは次の4つが扱う種類:
+    /// <c>ForcedFoulBall</c>（ファウル5種）／<c>ForcedThroughInfieldBall</c>（内野を抜ける安打・外野手のファンブル・本塁と三塁への悪送球）／
+    /// <c>ForcedSlowHandleGrounder</c>（もたつくゴロ・併殺コースのゴロ・拾い直しの悪送球）／<c>ForcedInfieldLineOutBall</c>（内野ライナー）。
+    /// それ以外（<c>WildReturnThrow</c>）は振らせるだけ。
     /// </summary>
-    public Debugging.ForcedOutcome ForcedFoul { get; init; }
+    public Debugging.ForcedOutcome ForcedFirstPitch { get; init; }
     public Aerodynamics Aerodynamics { get; init; } = new();
     public MoundGeometry Mound { get; init; } = new();
     public StrikeZone StrikeZone { get; init; } = new();

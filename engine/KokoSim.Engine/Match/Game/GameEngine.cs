@@ -411,14 +411,14 @@ public static class GameEngine
             // 裏: 後攻(home)攻撃 / 先攻(away)守備。最終回以降はサヨナラ判定。
             //
             // issue #633: コールドも「点差がついた時点で打ち切る」（設計書05 §1.3）。判定が半回の
-            // 境目（上の :249 と下の :268）にしか無かったため、裏の攻撃中に点差が開いてもその半回を
+            // 境目（表の後のコールド判定と裏の後のコールド判定）にしか無かったため、裏の攻撃中に点差が開いてもその半回を
             // 3アウトまで消化していた。サヨナラと同じ器＝打席の決着ごとに評価される述語へ相乗りさせる。
             //
             // 表には入れない: 先攻がコールド差をつけても**その回の裏は行ってから**終わるのが実際の
-            // ルールで、表の中で打ち切ると後攻の攻撃機会を奪う（:249 の「表を終えた時点で後攻が既に
+            // ルールで、表の中で打ち切ると後攻の攻撃機会を奪う（表の後のコールド判定の「表を終えた時点で後攻が既に
             // リードなら裏を省く」はそのまま維持）。
             //
-            // MercyEnded と break はここでは触らない。半回を早く抜けた後に既存の :268 が
+            // MercyEnded と break はここでは触らない。半回を早く抜けた後に既存の裏の後のコールド判定が
             // そのまま拾う（二重に break を足すと表の分岐と食い違う）。
             var allowWalkoff = p.Inning >= ctx.RegulationInnings;
             var stopBottomHalf = allowWalkoff || ctx.MercyRuleEnabled
@@ -729,7 +729,7 @@ public static class GameEngine
         }
 
         // 1球ごとの采配窓（設計書15 §2.2）。各投球の「前」に yield する。LogIndex はこの打席が確定したら
-        // 載る添字（log.Count）。乱数は消費しないので挟んでも結果は不変。Phase A では消費側が読み飛ばす。
+        // 載る添字（log.Count）。乱数は消費しないので挟んでも結果は不変。1球ごとの采配窓として使っている（PA単位でしか進まない消費側は読み飛ばす）。
         GameStep Pitch() => new(GameStepKind.Pitch, inning, isTop, log.Count);
 
         // 半イニングの頭（継投判断・タイブレーク/場面ジャンプの座席・守備固め・入替・1球指示予約の掃除）。
@@ -1161,7 +1161,7 @@ public static class GameEngine
                     catcherFraming: defense.Catcher.Hidden.Get(HiddenTraitCatalog.CatcherFraming),
                     // 分析の記録用（この球を受けた捕手）。判定には使わない。
                     catcherSourceId: defense.Catcher.SourceId);
-                // 初球を指定のファウルにする強制（issue #1074 の撮影用）。それ以外は同一参照＝乱数順・結果は不変
+                // 初球に指定の結果を起こす強制（ファウル・内野を抜ける安打・悪送球など19種・issue #1074 の撮影用）。それ以外は同一参照＝乱数順・結果は不変
                 return force is Debugging.ForcedOutcome.ChasedFoulFly or Debugging.ForcedOutcome.BigFoul
                                or Debugging.ForcedOutcome.GroundFoul or Debugging.ForcedOutcome.HighFoul or Debugging.ForcedOutcome.LinerFoul
                                or Debugging.ForcedOutcome.ThroughInfieldLeft or Debugging.ForcedOutcome.ThroughInfieldMiddle
@@ -1172,7 +1172,7 @@ public static class GameEngine
                                or Debugging.ForcedOutcome.WildPivotDoublePlay or Debugging.ForcedOutcome.WildReturnThrow
                                or Debugging.ForcedOutcome.LateRelayToFirst
                                or Debugging.ForcedOutcome.OutfieldFumble or Debugging.ForcedOutcome.LongOutfieldFumble
-                    ? built with { ForcedFoul = force }
+                    ? built with { ForcedFirstPitch = force }
                     : built;
             }
             var abCtx = BuildAtBatContext();
@@ -3609,7 +3609,7 @@ public static class GameEngine
         offense.RecordBattedBall(batter, ball, hrDistance);
     }
 
-    /// <summary>速報・成績・動揺・伝令窓の更新（結果には影響しない共通後処理）。</summary>
+    /// <summary>速報・成績・動揺・伝令窓・投手との対戦回数（慣れ）の更新（共通後処理）。動揺・伝令の残り・慣れは以降の打席の結果に効くので、省略や順序の変更をしない。</summary>
     private static void FinishPlateAppearance(
         TeamState offense, TeamState defense, Player pitcher, Player batter,
         PlateAppearanceResult result, int runs, int outsThisPa, int pitches,
@@ -3779,7 +3779,7 @@ public static class GameEngine
     /// 継投判断（設計書11 §4, issue #209）。打席境界ごとに呼ぶ。采配Brainがあれば <see cref="ITacticsBrain.CallPitchingChange"/>
     /// に委ね（Standard＝従来の疲労球数トリガーそのまま／AI＝高度トリガー＋三層を被せる）、無指示（Brain=null）なら
     /// 従来の engine 直判定を完全に踏襲する（＝帯不変）。判断RNGは専用Forkストリームで引くため試合結果RNGを進めない
-    /// （不変条件#2・裏試合帯不変）。人選は Phase A では bullpen 先頭のまま。
+    /// （不変条件#2・裏試合帯不変）。采配AIは候補の一覧（<c>ReliefCandidatesForAi</c>）から指名する。
     /// <para>3アウト直後（<paramref name="outs"/>≥3）は判断しない＝攻守交代（issue #1052・2026-11-17 ユーザー確認）。
     /// 回の切れ目の継投は、そのチームが守備に就く半回の頭（<paramref name="halfHead"/>）で判断する。</para>
     /// </summary>
@@ -4026,8 +4026,8 @@ public enum GameStepKind
 
     /// <summary>
     /// 1球ごとの境界（カウント間サイン・伝令の采配窓, 設計書15 §2.2）。通常打席の各投球の「前」に yield される。
-    /// yield は乱数を消費しないので、この境界を挟んでも結果は従来と1ビットも変わらない。Phase A では采配は
-    /// 挟まず（no-op 窓）、PA単位でしか進まない消費側（MatchProgression / GameReplay）はこの境界を読み飛ばす。
+    /// yield は乱数を消費しないので、この境界を挟んでも結果は従来と1ビットも変わらない。1球ごとの采配窓として
+    /// 使っている（カウント間サイン・伝令）。PA単位でしか進まない消費側はこの境界を読み飛ばす。
     /// </summary>
     Pitch,
     // 将来拡張: Timeout（伝令）, ...
@@ -4175,8 +4175,8 @@ public sealed class GameProgress
 
     // ===== 打席境界の局面スナップショット（観測seam。打席が確定するたび更新される） =====
     // 対話進行（MatchProgression）の交代UIが「今この瞬間、誰が塁にいて何アウトか」を知るために使う。
-    // 書き込みは PlayHalfSteps の打席境界のみ・乱数を消費しないので試合結果には一切影響しない。
-    /// <summary>直近に確定した打席時点の塁状況（未進行なら null）。代走の塁差し替えもこの実体に対して行う。</summary>
+    // 書き込みは打席の確定のたびに行い、PlayHalfSteps の半回の頭と、打席が決着せずに半回が終わったときにも行う。乱数を消費しないので試合結果には一切影響しない。
+    /// <summary>直近に更新した時点（半回の頭・打席の確定・打席が決着せず半回が終わったとき）の塁状況（未進行なら null）。代走の塁差し替えもこの実体に対して行う。</summary>
     public BaseState? CurrentBases { get; internal set; }
     /// <summary>直近に確定した打席の直後のアウト数（3ならその半イニングは終了済み＝塁上は無効）。</summary>
     public int CurrentOuts { get; internal set; }

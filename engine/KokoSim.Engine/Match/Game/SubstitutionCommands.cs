@@ -141,7 +141,7 @@ internal static class SubstitutionCommands
     public static bool ReleaseDh(GameProgress p, bool teamIsAway, FieldPosition? at)
         => p.OffenseOf(teamIsAway).ReleaseDh(at);
 
-    /// <summary>DHの選手の登板（規則5.11・不可逆）。DH は消滅し、元DHが自分の打順のまま投げる。今の投手は退場。</summary>
+    /// <summary>DHの選手の登板（規則5.11・不可逆）。DH は消滅し、元DHが自分の打順のまま投げる。今の投手は退場する。<paramref name="starterTo"/> を渡すと、今の投手はその守備位置に残る。</summary>
     public static bool PromoteDhToMound(GameProgress p, bool teamIsAway, Field.FieldPosition? starterTo = null)
     {
         var team = p.OffenseOf(teamIsAway);
