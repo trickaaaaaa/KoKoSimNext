@@ -21,11 +21,29 @@ namespace KokoSim.UnityEditorTools
             (new Vector3(-30f, 7f, 50f), new Vector3(70f, 14f, 80f)),
         };
 
-        public static string Run(string model)
+        /// <summary>ゲームの既定（板人形）で測る。</summary>
+        public static string Run(string model) => Run(model, "sprite");
+
+        /// <summary>
+        /// <paramref name="crowd"/>＝"box"（箱の人形 <c>crowd_*</c>）／"sprite"（板人形 <c>crowdsprite_*</c>・ゲームと同じシェーダと絵）／
+        /// "none"（観客なし＝球場だけの時間）。選ばなかった側の部位は描かない（ゲームはどちらか片方しか見せない・issue #3005）。
+        /// </summary>
+        public static string Run(string model, string crowd)
         {
+            if (crowd != "box" && crowd != "sprite" && crowd != "none") return "crowd は box / sprite / none: " + crowd;
             var asset = Resources.Load<DuelStadiumMesh>(DuelStadiumMesh.ResourceNameFor(model));
             if (asset == null) return "球場メッシュが無い: " + model;
             var shader = Shader.Find("KokoSim/DuelStageProxyLambert");
+            Material spriteMat = null;
+            if (crowd == "sprite")
+            {
+                var spriteShader = Shader.Find("KokoSim/DuelCrowdSprite");
+                var atlas = Resources.Load<Texture2D>("DuelCrowdAtlas");
+                if (spriteShader == null || atlas == null) return "板人形のシェーダか Resources/DuelCrowdAtlas が無い";
+                spriteMat = new Material(spriteShader) { hideFlags = HideFlags.HideAndDontSave, mainTexture = atlas };
+                spriteMat.SetFloat("_LightMix", DuelStageRig.CrowdSpriteLightMix);
+                spriteMat.SetFloat("_Gain", DuelStageRig.CrowdSpriteGain);
+            }
             var root = new GameObject("DuelCrowdBench") { hideFlags = HideFlags.HideAndDontSave };
             var camGo = new GameObject("cam") { hideFlags = HideFlags.HideAndDontSave };
             var rt = new RenderTexture(Width, Height, 24);
@@ -35,9 +53,17 @@ namespace KokoSim.UnityEditorTools
             {
                 foreach (var part in asset.Parts)
                 {
+                    bool isSprite = part.Name.StartsWith(DuelCrowdBaker.SpritePartPrefix);
+                    bool isBox = part.Name.StartsWith(DuelCrowdBaker.PartPrefix);
+                    if ((isSprite && crowd != "sprite") || (isBox && crowd != "box")) continue;
                     var go = new GameObject(part.Name) { hideFlags = HideFlags.HideAndDontSave };
                     go.transform.SetParent(root.transform, false);
                     go.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
+                    if (isSprite)
+                    {
+                        go.AddComponent<MeshRenderer>().sharedMaterial = spriteMat;
+                        continue;
+                    }
                     var mats = new Material[part.Colors.Length];
                     for (var i = 0; i < mats.Length; i++)
                     {
@@ -67,7 +93,7 @@ namespace KokoSim.UnityEditorTools
                         times[rep] = sw.Elapsed.TotalMilliseconds / Frames;
                     }
                     System.Array.Sort(times);
-                    sb.AppendLine($"{model}\tview{v}\t{times[1]:F2} ms/frame（3回の中央値。{times[0]:F2}〜{times[2]:F2}）");
+                    sb.AppendLine($"{model}\t{crowd}\tview{v}\t{times[1]:F2} ms/frame（3回の中央値。{times[0]:F2}〜{times[2]:F2}）");
                 }
             }
             finally

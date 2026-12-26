@@ -11,6 +11,98 @@ namespace KokoSim.EditorTools
     /// </summary>
     public static class DuelFormGui
     {
+        /// <summary>
+        /// <see cref="DrawBattingForm"/> が触る項目の全部（窓の「既定値へ戻す」が戻す対象・issue #3005）。
+        /// つまみを足したらここにも足す（足し忘れは EditMode テスト DuelFormGuiTests が赤にする）。
+        /// カメラ・空・装着位置はこの窓に出ないので載せない。
+        /// </summary>
+        internal static readonly string[] BattingFormFields =
+        {
+            "BatAxisFromGrip",
+            "BatFollowElevDeg",
+            "BatGripBelowM",
+            "BatHandsApartM",
+            "BatLengthM",
+            "BatStanceElevDeg",
+            "BatTrailArcStepDeg",
+            "BatTrailColor",
+            "BatTrailEdgeAlpha",
+            "BatTrailEdgeWidthM",
+            "BatTrailFillAlpha",
+            "BatTrailMinDegPerFrame",
+            "BatTrailSeconds",
+            "BatTrailShow",
+            "BattedShow",
+            "BattedTrailAlpha",
+            "BattedTrailColor",
+            "BattedTrailSeconds",
+            "BattedTrailWidthM",
+            "BatterYawDeg",
+            "GripElbowPoleDeg",
+            "GripElbowPoleDegTop",
+            "GripFingerCurl",
+            "GripFingerCurlTop",
+            "GripForearmRollDeg",
+            "GripForearmRollDegTop",
+            "GripGapM",
+            "GripPullBias",
+            "GripReachGuard",
+            "GripReachGuardSwing",
+            "GripReachGuardSwingTop",
+            "GripReachGuardTop",
+            "GripWristFlexDeg",
+            "GripWristFlexDegTop",
+            "GripWristFlexStrength",
+            "GripWristFlexStrengthTop",
+            "GripWristSideDeg",
+            "GripWristSideDegTop",
+            "GripWristTwistDeg",
+            "GripWristTwistDegTop",
+            "HeadElevDeg",
+            "HeadNeckShare",
+            "HeadStrength",
+            "HeadUntilSec",
+            "HeadYawOffsetDeg",
+            "HipHold",
+            "IdleBatAxisFromGrip",
+            "IdleFromOwnClip",
+            "IdleYawDeg",
+            "KneeDeg",
+            "KneeFromSec",
+            "KneeFullSec",
+            "KneeToSec",
+            "LoadSpeed",
+            "StrideSquare",
+            "SwingLiftM",
+            "SwingPlaneBatOnly",
+            "SwingPlaneTiltDeg",
+            "SwingSpeed",
+            "TopBatMinElevDeg",
+            "TopOpenDeg",
+            "TorsoCloseDeg",
+            "TorsoFromSec",
+            "TorsoFullSec",
+            "TorsoToSec",
+            "ZoneColor",
+            "ZoneFillAlpha",
+            "ZoneLineAlpha",
+            "ZoneLineM",
+            "ZoneShow"
+        };
+
+        /// <summary>打撃フォームのつまみだけを <paramref name="defaults"/> の値へ戻す（カメラ・空・装着位置は触らない）。</summary>
+        public static void ResetBattingForm(ref DuelCalibration cal, DuelCalibration defaults)
+        {
+            object boxed = cal;   // 構造体でもクラスでも書き戻せるよう箱に入れる
+            var type = typeof(DuelCalibration);
+            foreach (var name in BattingFormFields)
+            {
+                var f = type.GetField(name);
+                f.SetValue(boxed, f.GetValue(defaults));
+            }
+            cal = (DuelCalibration)boxed;
+        }
+
         public static void DrawBattingForm(ref DuelCalibration cal)
         {
             EditorGUILayout.LabelField("スイング面（ど真ん中を打つ高さに）", EditorStyles.miniBoldLabel);

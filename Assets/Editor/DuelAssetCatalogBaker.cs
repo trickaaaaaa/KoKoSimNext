@@ -94,6 +94,7 @@ namespace KokoSim.UnityEditorTools
             if (created) AssetDatabase.CreateAsset(cat, AssetPath);
             EditorUtility.SetDirty(cat);
             AssetDatabase.SaveAssets();
+            DuelStageRig.ClearCatalogCache();   // 「無い」も控えているので、焼いた直後から新しい索引を引かせる
 
             var report = Report(cat, missing);
             Directory.CreateDirectory("out/duel-stage");

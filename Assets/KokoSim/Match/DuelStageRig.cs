@@ -7777,6 +7777,13 @@ namespace KokoSim.Unity.Match
         private static DuelAssetCatalog _catalog;
         private static bool _catalogTried;
 
+        /// <summary>索引の控えを捨てる（次に引くとき Resources から読み直す）。索引を焼いた直後・エディタの確認用（issue #3005）。</summary>
+        internal static void ClearCatalogCache()
+        {
+            _catalog = null;
+            _catalogTried = false;
+        }
+
         /// <summary>ビルド同梱の索引（無ければ null）。Resources から1回だけ引く。</summary>
         internal static DuelAssetCatalog Catalog
         {

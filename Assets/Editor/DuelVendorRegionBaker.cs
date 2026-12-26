@@ -22,7 +22,7 @@ namespace KokoSim.EditorTools
     /// </summary>
     public static class DuelVendorRegionBaker
     {
-        private const string Fbx =
+        internal const string Fbx =
             "Assets/DuelSpike/Vendor/SchoolBaseballPlayer0001/School_Baseball_Player_0001.fbx";
         private const string SuitTex =
             "Assets/DuelSpike/Vendor/SchoolBaseballPlayer0001/Texture/I_Players_0001_Suit_Co_0001.jpg";
