@@ -165,6 +165,9 @@ namespace KokoSim.Unity.Debugging
 
                 // 手順の途中で抜けても次のレシピへ持ち越さない（#2634）
                 DebugStartFlow.SpringEnters = false;
+                // 体験版・ブラウザ版の切り替えも、途中で失敗すると最後の手順まで進まず残る（#2995）。1件の最後で必ず戻す
+                DemoGate.ForceInEditor = false;
+                BuildPlatform.ForceBrowserInEditor = false;
                 Ok = !_failed;
                 WriteOutcome(_r.Id, Ok, _errors, SummaryJson(Time.realtimeSinceStartup - t0));
             }

@@ -560,6 +560,15 @@ namespace KokoSim.Unity.Debugging
 
             private void Validate()
             {
+                // duel_seconds の経路は連番だけ撮って終わる＝shots と video の区間は読まれない。黙って無視せず FAILED にする
+                if (_r.DuelSeconds > 0f)
+                {
+                    if (_r.Shots.Count > 0)
+                        _errors.Add("duel_seconds と shots は一緒に書けない（duel_seconds では shots が撮られない。守備ビューの瞬間を撮るなら duel_seconds を外す）");
+                    bool wholeSpan = _r.VideoFrom == "start" && _r.VideoTo == "end";
+                    if (!string.IsNullOrEmpty(_r.VideoFrom) && !wholeSpan)
+                        _errors.Add($"duel_seconds と video の区間（{_r.VideoFrom} 〜 {_r.VideoTo}）は一緒に書けない（from: start, to: end 以外は読まれない）");
+                }
                 if (!string.IsNullOrEmpty(_r.Force) && !ForcedOutcomes.TryParse(_r.Force, out _))
                     _errors.Add("force が ForcedOutcome に無い: " + _r.Force);
                 if (!string.IsNullOrEmpty(_r.Sign) && !Enum.TryParse<PitchBattingOverride>(_r.Sign, true, out _))
