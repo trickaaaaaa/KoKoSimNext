@@ -158,7 +158,7 @@ namespace KokoSim.Unity.Home
 
         /// <summary>「タイトルへ戻る」用の完全リセット（issue #509）。通知フィードはセーブ対象外の一時状態
         /// だが、次に始める新規ゲームへ前セッションの出来事を混ぜないためここで捨てる。次回 <see cref="Current"/>
-        /// アクセスで新品を作り直す（コンストラクタの「新チームが始動した」フィード込み）。</summary>
+        /// アクセスで新品を作り直す（通知欄は空。新規ゲームの確定だけが <see cref="PushNewTeamStartedFeed"/> で積む）。</summary>
         public static void Reset() => _current = null;
 
         /// <summary>週送りの対象＝全画面共有の在籍部員（引退者は含まない）。</summary>
@@ -200,8 +200,14 @@ namespace KokoSim.Unity.Home
         public HomeState(ulong seed = 42)
         {
             _rng = new Xoshiro256Random(seed);
-            _feed.Add(new FeedItem { When = "先週", Text = "新チームが始動した。", Kind = FeedKind.Normal, Tag = "情報" });
         }
+
+        /// <summary>
+        /// 新規ゲームの確定で1回だけ、通知欄へ「新チームが始動した。」を積む（#3007）。コンストラクタでは積まない＝
+        /// セーブの読み込み後に作られる新品へ、起きていない出来事が混ざっていた。
+        /// </summary>
+        public void PushNewTeamStartedFeed()
+            => _feed.Add(new FeedItem { When = "先週", Text = "新チームが始動した。", Kind = FeedKind.Normal, Tag = "情報" });
 
         /// <summary>今週を進める: 全部員を1週練習させ→怪我の週次処理→共有週を進める。
         /// 大会開幕週の大会モード遷移は共通クロック <see cref="GameClock"/> の週入りフックへ集約した
@@ -241,13 +247,13 @@ namespace KokoSim.Unity.Home
         /// 大会中の日送りは共有週が進まないので、週送りとは別の入口になるが、練習が1週回るたびに
         /// 同じだけ回す（issue #1266）。週送りは Form を時計送りの後に引く都合で自前の並びを持つ。
         /// </summary>
-        private void RunTournamentWeekTail()
+        private void RunTournamentWeekTail(bool includeForm = true)
         {
             RunGrowthWeek();
             RunHiddenGrowthWordWeek();
             RunInsightWeek();
             RunPitcherTalentWeek();
-            RunFormWeek();
+            if (includeForm) RunFormWeek();
             KokoSim.Unity.Shell.TrainingBoostService.Tick();
         }
 
@@ -451,9 +457,7 @@ namespace KokoSim.Unity.Home
                     Tag = GrowthEventText.IsGood(n.Type) ? "成長" : "警告",
                     Screen = FeedLinks.Players, PlayerId = n.Player.Id,
                 });
-                KokoSim.Unity.Shell.EventService.Push(
-                    GrowthEventText.EventId(n), n.Player.Name,
-                    GrowthEventText.Effect(n, _growth, HiddenWordsOnEvent(n)), n.Player.Id);
+                PushGrowthEvent(n, _growth);
             }
 
             // 覚醒で有益スキル（issue #1471・設計書10 §3）。専用ストリーム＝成長イベントの乱数列は動かない。
@@ -935,6 +939,20 @@ namespace KokoSim.Unity.Home
             PushFeed(newItems);
         }
 
+        /// <summary>
+        /// 覚醒・大舞台の会話を積む。見えない能力の言葉を含むときは週の件数上限を通さない（#3007）＝上限で落ちると
+        /// 言葉がどこにも出ないのに、言葉にした印だけが今の値へ動いていた（練習試合の「掴んだ」と同じ・#2366）。
+        /// </summary>
+        private static void PushGrowthEvent(GrowthNotice n, GrowthEventCoefficients c)
+        {
+            var words = HiddenWordsOnEvent(n);
+            var effect = GrowthEventText.Effect(n, c, words);
+            if (words.Count > 0)
+                KokoSim.Unity.Shell.EventService.PushUncapped(GrowthEventText.EventId(n), n.Player.Name, effect, n.Player.Id);
+            else
+                KokoSim.Unity.Shell.EventService.Push(GrowthEventText.EventId(n), n.Player.Name, effect, n.Player.Id);
+        }
+
         /// <summary>覚醒・大舞台で見えない能力が上がったぶんの言葉（結果行に並べる）。言葉にした能力は印を今に置き直す（issue #2068）。</summary>
         private static IReadOnlyList<(HiddenGrowthKind Kind, HiddenGrowthSize Size)> HiddenWordsOnEvent(GrowthNotice n)
             => HiddenGrowthWordModel.OnEvent(n.Player, n.Gains, KokoSim.Unity.Shell.HiddenGrowthWordText.AbsoluteWeek, new InsightCoefficients());
@@ -1318,8 +1336,7 @@ namespace KokoSim.Unity.Home
             foreach (var n in GameSession.Current.DrainBigStageNotices())
             {
                 items.Add(new FeedItem { When = "本日", Text = GrowthEventText.Feed(n, c), Kind = FeedKind.Up, Tag = "成長" });
-                KokoSim.Unity.Shell.EventService.Push(
-                    GrowthEventText.EventId(n), n.Player.Name, GrowthEventText.Effect(n, c, HiddenWordsOnEvent(n)), n.Player.Id);
+                PushGrowthEvent(n, c);
             }
             return items;
         }
@@ -1457,8 +1474,11 @@ namespace KokoSim.Unity.Home
                         KokoSim.Unity.Shell.EventService.BeginWeek();   // 1週ごとに数え直す（issue #2505）
                         RunPracticeWeek(1.0);
                         RunInjuryWeek();
-                        RunTournamentWeekTail();
+                        // 調子の波は時計を進めた後に引く（通常の週送りと同じ。前に引くと大会を抜けて日=0に戻った種が
+                        // 開幕週と同じになっていた・#3007）。
+                        RunTournamentWeekTail(includeForm: false);
                         EnterWrapUpWeek(skipSummerCamp);
+                        RunFormWeek();
                     }
                 }
                 RunDraftResultFeed();   // 後始末の週送りで指名が確定した年は通知フィードへ（issue #1731）
