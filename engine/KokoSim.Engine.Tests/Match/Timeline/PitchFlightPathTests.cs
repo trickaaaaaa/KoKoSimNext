@@ -312,10 +312,15 @@ public sealed class PitchFlightPathTests
                           + string.Join(" | ", System.Linq.Enumerable.Select(us, u => $"{BowAt(tr, u) * 100:F1}")) + " |");
         _output?.WriteLine(sb.ToString());
 
+        var fastball = rows[0].Tr;
         var curve = rows[4].Tr;
         foreach (var (name, tr) in rows[1..4])
             foreach (var u in us)
+            {
                 Assert.True(BowAt(tr, u) < BowAt(curve, u), $"{name} u={u}: {BowAt(tr, u):F3} ≥ カーブ {BowAt(curve, u):F3}\n{sb}");
+                // ストレート側: フォークはストレートより落ちる（膨らみが大きい）。
+                Assert.True(BowAt(tr, u) > BowAt(fastball, u), $"{name} u={u}: {BowAt(tr, u):F3} ≤ ストレート {BowAt(fastball, u):F3}\n{sb}");
+            }
     }
 
     /// <summary>

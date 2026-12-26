@@ -482,11 +482,16 @@ public sealed class MatchProgressionSubstitutionTests
         {
             var def = prog.SubstitutionOptions(teamIsAway: false);
             if (def.CanChangePitcher && def.Reserves.Count > 0)
-                applied = prog.ChangePitcher(false, def.Reserves[0]);
+            {
+                // 投手枠でない控え（野手）を登板させる＝名簿の後ろ側の添字（先頭指名では野手の登板を通らない）。
+                var fielder = def.Reserves.First(p => p.Position != FieldPosition.Pitcher);
+                applied = prog.ChangePitcher(false, fielder);
+            }
         }
         Assert.True(applied, "シナリオがベンチからの投手指名を実際に行使していない（テストの前提が崩れている）");
 
         var save = prog.Save();
+        Assert.Contains(save.Decisions, d => d.Kind == GameDecisionKind.ChangePitcher && d.BenchIndex > 0);
         var straight = GameResultDigest.Sha256Of(prog.FinishRemaining());
 
         var json = JsonSerializer.Serialize(save);

@@ -121,8 +121,9 @@ public sealed class SpinEfficiencyTests
                 var r = FirstPitch(e, seed, captureTimeline: true);
                 var t = r.Trajectory!;
                 // 表（補間）と RK4 の差だけ。効率を片方にしか掛けなければ 10% ≒ 数cm ずれる。
-                Assert.Equal(r.VerticalBreakM, t.InducedVerticalBreakM, 2);
-                Assert.Equal(r.HorizontalBreakM, t.InducedHorizontalBreakM, 2);
+                // 小数桁の丸め比較は境目（例 0.325m）を挟むと 0.2mm の差でも落ちるので、差の絶対値で見る（#1016・#3073）。
+                Assert.InRange(Math.Abs(r.VerticalBreakM - t.InducedVerticalBreakM), 0.0, 0.005);
+                Assert.InRange(Math.Abs(r.HorizontalBreakM - t.InducedHorizontalBreakM), 0.0, 0.005);
             }
         }
     }

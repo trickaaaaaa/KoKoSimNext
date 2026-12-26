@@ -118,8 +118,10 @@ public sealed class TacticsDecisionForkIsolationTests
             Assert.True(brain.DefenseCalls > 0, "CallDefenseが一度も呼ばれていない（配線未達の疑い）");
             Assert.True(brain.OffenseCalls > 0, "CallOffenseが一度も呼ばれていない（配線未達の疑い）");
             Assert.True(brain.DefensiveSubCalls > 0, "CallDefensiveSubが一度も呼ばれていない（配線未達の疑い）");
-            Assert.True(brain.PinchRunCalls > 0 || brain.PinchHitCalls > 0,
-                "CallPinchRun/CallPinchHitが一度も呼ばれていない（配線未達の疑い）");
+            Assert.True(brain.DefenseTimeoutCalls > 0, "CallDefenseTimeoutが一度も呼ばれていない（配線未達の疑い）");
+            Assert.True(brain.OffenseTimeoutCalls > 0, "CallOffenseTimeoutが一度も呼ばれていない（配線未達の疑い）");
+            Assert.True(brain.PinchRunCalls > 0, "CallPinchRunが一度も呼ばれていない（配線未達の疑い）");
+            Assert.True(brain.PinchHitCalls > 0, "CallPinchHitが一度も呼ばれていない（配線未達の疑い）");
 
             Assert.Equal(GameResultDigest.Sha256Of(baseline), GameResultDigest.Sha256Of(probe));
         }

@@ -133,7 +133,11 @@ public sealed class AiSubstitutionFrequencyTests
             File.WriteAllText(path, $"# 敵AI交代頻度（1校1試合あたり・{GamesPerTier}試合×両軍）\n\n{table}\n");
             _out.WriteLine($"written: {path}");
         }
-        catch (IOException) { /* 計測成果物の保存失敗はテストの失敗にしない */ }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 計測成果物の保存失敗はテストの失敗にしない（書き込み権限が無い環境でも目安の検査へ進む）。
+            _out.WriteLine($"保存できなかった（{ex.GetType().Name}）: {ex.Message}");
+        }
 
         // === 目安（issue #1046 のユーザー決定 2026-11-16・現実の高校野球並み） ===
         var by = rows.ToDictionary(r => r.Tier, r => r.F);

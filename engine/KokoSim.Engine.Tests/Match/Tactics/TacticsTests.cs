@@ -365,11 +365,31 @@ public sealed class TacticsTests
     // ===== 敬遠（design-14 P1-3） =====
 
     [Fact]
-    public void Brain_IntentionalWalk_Disabled_ByDefault()
+    public void Brain_IntentionalWalk_ZeroProb_NeverWalksNorDrawsRng()
     {
-        var brain = new StandardTacticsBrain(C); // 既定係数（IntentionalWalkProb=0）
+        var brain = new StandardTacticsBrain(C with { IntentionalWalkProb = 0.0 });
         var s = Situation(inning: 9, diff: 0, second: P(), batter: P(power: 95));
-        Assert.False(brain.CallDefense(s, new Xoshiro256Random(1)).IntentionalWalk);
+        for (ulong seed = 1; seed <= 50; seed++)
+        {
+            var rng = new Xoshiro256Random(seed);
+            var before = rng.CaptureState();
+            Assert.False(brain.CallDefense(s, rng).IntentionalWalk);
+            Assert.Equal(before, rng.CaptureState()); // 確率0なら乱数を引かない
+        }
+    }
+
+    [Fact]
+    public void Brain_IntentionalWalk_Default_WalksAtAboutTheDefaultProb()
+    {
+        Assert.True(C.IntentionalWalkProb > 0.0, "既定の敬遠確率が0（既定で敬遠が出ない）");
+        var brain = new StandardTacticsBrain(C);
+        var s = Situation(inning: 9, diff: 0, second: P(), batter: P(power: 95));
+        const int n = 1000;
+        var walks = 0;
+        for (ulong seed = 1; seed <= n; seed++)
+            if (brain.CallDefense(s, new Xoshiro256Random(seed)).IntentionalWalk) walks++;
+        var rate = walks / (double)n;
+        Assert.InRange(rate, C.IntentionalWalkProb - 0.06, C.IntentionalWalkProb + 0.06);
     }
 
     [Fact]
