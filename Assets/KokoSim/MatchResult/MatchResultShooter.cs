@@ -74,9 +74,9 @@ namespace KokoSim.Unity.MatchResult
             for (var guard = 0; guard < 800 && ibb < 3 && prog.Advance(); guard++)
             {
                 var o = prog.SubstitutionOptions(teamIsAway: false);
-                if (!o.IsOffense && guard % 9 == 0) { prog.SetIntentionalWalk(false); ibb++; }
+                if (!o.IsOffense && guard % 3 == 0) { prog.SetIntentionalWalk(false); ibb++; }
             }
-            var r = prog.SkipDelegateToAi(false, 50);
+            var r = prog.FinishRemaining();
             Debug.Log("[MR] ibb requested=" + ibb);
             ctrl.RenderForCapture(r, managerIsAway: false, AwayName, HomeName);
         }
