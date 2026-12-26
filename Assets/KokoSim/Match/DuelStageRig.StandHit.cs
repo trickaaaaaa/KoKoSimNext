@@ -90,8 +90,7 @@ namespace KokoSim.Unity.Match
                         _hrHopH = Mathf.Clamp(vel.magnitude * DuelTuning.StandHopHeightPerMps, 0.3f, 2.2f);
                         var horiz = new Vector3(vel.x, 0f, vel.z);
                         float run = Mathf.Clamp(horiz.magnitude * DuelTuning.StandHopRunPerMps, 0.4f, 3.0f);
-                        var restXZ = _hrHitPos + horiz.normalized * run;
-                        _hrRestPos = SurfaceBelow(restXZ, out var restY) ? new Vector3(restXZ.x, restY, restXZ.z) : _hrHitPos;
+                        _hrRestPos = ComputeStandRestPos(_hrHitPos, horiz, run, root.InverseTransformDirection(hit.normal));
                         float fenceR = FenceR(Mathf.Atan2(_hrHitPos.x, _hrHitPos.z));
                         LastStandHit = new Vector2(new Vector2(_hrHitPos.x, _hrHitPos.z).magnitude - fenceR, _hrHitPos.y);
                         return;
@@ -153,6 +152,14 @@ namespace KokoSim.Unity.Match
             }
         }
 
+        /// <summary>撮影の実測用: 本塁打がスタンドに当たったか・当たり点・停止点（_root 基準）。</summary>
+        public string StandHitDiagForCapture()
+            => _hrHit
+                ? string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "hit ({0:F1},{1:F1},{2:F1}) rest ({3:F1},{4:F1},{5:F1}) rise {6:F2}",
+                    _hrHitPos.x, _hrHitPos.y, _hrHitPos.z, _hrRestPos.x, _hrRestPos.y, _hrRestPos.z, _hrRestPos.y - _hrHitPos.y)
+                : "nohit";
+
         /// <summary>本塁打の球がスタンドに当たった後の位置（_root 基準）。当たる前・当たらない打球は null。</summary>
         private Vector3? StandHitBallPoint(float t)
         {
@@ -185,13 +192,52 @@ namespace KokoSim.Unity.Match
             return any;
         }
 
-        /// <summary>_root 基準の点の真下にあるスタンド面の高さ。</summary>
-        private bool SurfaceBelow(Vector3 local, out float y)
+        /// <summary>
+        /// 当たった後の停止点（_root 基準）。バックスクリーン等の壁に当たったときは手前（フィールド側）へ跳ね返して落とす。
+        /// それ以外（座席）は従来どおり、奥へ進めた先の面に止める（跳ね方は変えない）。ただし奥が壁で、進めた先が壁の頂上に
+        /// なるときは、当たった座席に止める。
+        /// 座席の段にも縦の面（蹴上げ・背もたれ）があるので、面の向きだけでは壁と決めない（issue #2924）。
+        /// </summary>
+        internal Vector3 ComputeStandRestPos(Vector3 hitPos, Vector3 horizVel, float run, Vector3 localNormal)
+        {
+            var dir = horizVel.sqrMagnitude > 1e-8f ? horizVel.normalized : Vector3.forward;
+            var restXZ = hitPos + dir * run;
+            var rest = SurfaceBelow(restXZ, hitPos.y + SeatRayRiseM, out var restY) ? new Vector3(restXZ.x, restY, restXZ.z) : hitPos;
+            if (!HitTallWall(hitPos, localNormal, rest.y - hitPos.y, run))
+                return rest.y - hitPos.y > run + WallTopMarginM ? hitPos : rest;
+            // 当たり点より下の面（手前の座席・台）か、何も無ければ地面へ落ちる
+            var back = hitPos - dir * Mathf.Min(run, 1.0f);
+            return new Vector3(back.x, SurfaceBelow(back, hitPos.y, out var by) ? by : 0f, back.z);
+        }
+
+        /// <summary>
+        /// 当たった所が、球の登れない壁か。縦の面で、しかも (a) 1m上にも同じ面が続いている（座席の段は1つ0.8m前後で、上の段は奥へ下がる）か、
+        /// (b) 従来の停止点が座席の傾きではあり得ない高さ（壁の上のスコアボードの頂上など）になる。
+        /// </summary>
+        internal bool HitTallWall(Vector3 hitPos, Vector3 localNormal, float rise, float run)
+        {
+            if (Mathf.Abs(localNormal.y) >= 0.5f) return false;
+            if (rise > run + WallTopMarginM) return true;
+            var n = new Vector3(localNormal.x, 0f, localNormal.z).normalized;
+            var root = _root.transform;
+            var from = root.TransformPoint(hitPos + n * 0.5f + Vector3.up * WallTopMarginM);
+            return RaycastStands(new Ray(from, root.TransformDirection(-n)), 0.8f, out var h)
+                && Mathf.Abs(root.InverseTransformDirection(h.normal).y) < 0.5f;
+        }
+
+        /// <summary>壁の続きを確かめる高さ＝従来の停止点に許す、傾き（45度）を超えるぶんの余裕[m]。</summary>
+        private const float WallTopMarginM = 1f;
+
+        /// <summary>座席の斜面の停止点を探すレイの始点の高さ（従来値）。</summary>
+        private const float SeatRayRiseM = 30f;
+
+        /// <summary>_root 基準の点の真下にあるスタンド面の高さ（高さ <paramref name="fromY"/> から真下へ撃つ）。</summary>
+        private bool SurfaceBelow(Vector3 local, float fromY, out float y)
         {
             var root = _root.transform;
-            var from = root.TransformPoint(new Vector3(local.x, local.y + 30f, local.z));
+            var from = root.TransformPoint(new Vector3(local.x, fromY, local.z));
             var down = root.TransformDirection(Vector3.down);
-            if (RaycastStands(new Ray(from, down), 60f, out var h))
+            if (RaycastStands(new Ray(from, down), 60f + SeatRayRiseM, out var h))
             {
                 y = root.InverseTransformPoint(h.point).y;
                 return true;
