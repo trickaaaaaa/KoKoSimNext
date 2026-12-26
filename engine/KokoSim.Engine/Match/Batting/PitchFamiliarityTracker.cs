@@ -26,7 +26,8 @@ public sealed class PitchFamiliarityTracker
     {
         if (_levels.Count > 0)
         {
-            // Dictionary は反復中に値だけ書き換えてよい（キーの追加・削除は不可）。
+            // 反復中に値を上書きすると、Unity の実行環境（Mono）では例外になりうる（新しい .NET だけが許す）。
+            // engine は netstandard2.1 なので、キーを写してから書き換える。
             var keys = new PitchType[_levels.Count];
             _levels.Keys.CopyTo(keys, 0);
             foreach (var k in keys) _levels[k] *= decay;

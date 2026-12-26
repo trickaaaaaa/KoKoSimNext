@@ -201,7 +201,7 @@ public sealed record FieldingCoefficients
     /// <para><b>0.49 → 0.12（issue #1685「捕ってから長く球を持つのをやめる」）</b>: 0.49 は内野安打率を合わせる
     /// 校正項として肥大し、守備50で「捕ってから離すまで」が平均約1.3秒・頭打ち2.3秒（守備の低い野手は約2.9秒）に
     /// 達していた（実物の高校生は0.6〜0.9秒。監督報告「二塁手が捕ってからぼーっとしてセーフ」）。0.12 で守備50の
-    /// 保持は 0.80〜1.16秒（頭打ち0.36秒）。減った内野安打は実際の起き方へ物理層で振り替えた:
+    /// 保持は 0.80〜1.16秒（頭打ち0.36秒）。いまは #1789 でさらに 0.08・頭打ち0.24秒（結論の値は <see cref="InfieldHandleJitterMeanSeconds"/> と YAML を見る）。減った内野安打は実際の起き方へ物理層で振り替えた:
     /// ボテボテ（前へ突っ込みながらの送球は弱い <see cref="ChargeThrowSpeedPenalty"/>）・深い位置
     /// （一塁と逆へ流れながらの送球は弱い <see cref="AwayMomentumThrowSpeedPenalty"/>＋長い送球の失速
     /// <see cref="ThrowDistanceDragPerM"/>を一塁送球にも適用）・高いバウンド（<see cref="ChopperWaitFactor"/> 当初 0.55→0.85・いまは 0.55＝#1789）。
@@ -213,7 +213,7 @@ public sealed record FieldingCoefficients
     /// <summary>
     /// もたつきの上限（平均の何倍で頭打ちにするか）。指数分布は裾が無限に伸びるので、
     /// 「捕ってから4秒動かない内野手」が極稀に出る。<b>絵に出る量なので実在しない値は切る</b>。
-    /// 3.0 なら上位 5.0% が頭打ち（issue #1685 で平均 0.12 にしてからは 0.36秒）。
+    /// 3.0 なら上位 5.0% が頭打ち（頭打ちの秒＝平均×この値。いまの平均は <see cref="InfieldHandleJitterMeanSeconds"/>）。
     /// data/coefficients.yaml と同値。
     /// </summary>
     public double InfieldHandleJitterMaxFactor { get; init; } = 3.0;
@@ -317,7 +317,7 @@ public sealed record FieldingCoefficients
     public double FlyErrorRoutineMarginSeconds { get; init; } = 0.35;
 
     // 送球エラー（内野ゴロ→一塁の2段階目, Issue #37 / design-14 P1-6b）。捕球ロール(Catching)の後に
-    // 送球ロール(ThrowAccuracy)を引く。既定の base は 0.1250（issue #1164）＝送球ロールを引く。base=0.0 にすると
+    // 送球ロール(ThrowAccuracy)を引く。base が正（<see cref="ThrowErrorBaseProb"/>）なら送球ロールを引く。base=0.0 にすると
     // 「送球ロールを一切引かない」＝捕球のみ判定と乱数消費順・結果とも完全一致（ErrorExtraAdvanceProb と同じ gating 方式）。
     /// <summary>送球エラーの基準確率（ThrowAccuracy50時）。issue #169で 0.0→0.0266 に正値化＝実ゲームで悪送球が発火。
     /// Ac50 で内野ゴロ失策の約40%が送球由来になる按分（残り≈60%が捕球由来 ErrorBaseProb）。
@@ -327,7 +327,8 @@ public sealed record FieldingCoefficients
     /// issue #1164（2026-11-20）で 0.0280→0.1250：按分が実測で捕球81.4%/悪送球7.9%/受け手10.8%に偏っていた
     /// （お手玉・フライ落球が按分を食っていた）のを、オーナー決定の捕球48/悪送球34/受け手18へ校正
     /// （実測2000試合×seed7/42/99/2024で捕球46.5–49.0%/悪送球32.7–34.2%/受け手16.5–18.9%）。
-    /// 回収レース（<see cref="WildThrowScatterSigmaM"/>）で約半分がアウトに戻る分を見込んで大きく上げた。</summary>
+    /// 回収レース（<see cref="WildThrowScatterSigmaM"/>）で約半分がアウトに戻る分を見込んで大きく上げた。
+    /// その後 #2327 で 0.113、さらに 0.105 へ（いまの値は既定値と YAML を見る）。</summary>
     public double ThrowErrorBaseProb { get; init; } = 0.105;
     /// <summary>送球精度(ThrowAccuracy−50)あたりの送球エラー確率の減少幅。精度が高いほど悪送球が減る。
     /// クランプは捕球エラーと同じ ErrorMinProb/ErrorMaxProb を流用。</summary>
@@ -354,7 +355,7 @@ public sealed record FieldingCoefficients
 
     // 受け手の捕球ミス（内野ゴロ→一塁の3段階目, issue #810 / design-14 P1-6b 追記）。捕球ロール(Catching)→
     // 送球ロール(ThrowAccuracy)を通過した（＝送球自体は正確）後に、受け手の一塁手が正確な送球を落とす／
-    // ショートバウンドを捕れない失策を引く。既定の base は 0.0370（issue #810/#1164）＝ロールを引く。base=0.0 にすると
+    // ショートバウンドを捕れない失策を引く。base が正（<see cref="ReceiveErrorBaseProb"/>）ならロールを引く。base=0.0 にすると
     // 「ロールを一切引かない」＝2段判定と乱数消費順・結果とも完全一致（ThrowErrorBaseProb と同じ gating 方式）。
     /// <summary>受け手の捕球ミスの基準確率（一塁手 Catching50時）。issue #810で正値化＝捕球・送球の両方から
     /// 再配分し errors_per_game を帯内（1.8–3.6）に保った（捕球・送球・受け手の按分は概ね48/34/18）。
@@ -615,7 +616,8 @@ public sealed record FieldingCoefficients
     /// 高く弾むバウンド（チョッパー）で内野手が待たされる時間の係数（Issue #63 やること1）。
     /// 待ち時間 = この係数 × √(2×最大バウンド頂点/g)＝頂点からの自由落下時間。
     /// 大きいほど高バウンドが内野安打になりやすい。0で従来（待ちなし）。
-    /// issue #1685 で 0.55→0.85：内野安打の校正をもたつきから実際の起き方へ移した一つ（高く弾んだ打球は落ちてくるのを待つ）。
+    /// issue #1685 で 0.55→0.85 に上げたが、#1789 で 0.55 に戻した（いまの値は既定値と YAML を見る）。
+    /// 内野安打の校正をもたつきから実際の起き方へ移した一つ（高く弾んだ打球は落ちてくるのを待つ）。
     /// 1.0（頂点から地面まで）は待ちすぎ＝落ちてくる途中のグラブの高さで捕る分を残す。
     /// </summary>
     public double ChopperWaitFactor { get; init; } = 0.55;
@@ -650,7 +652,7 @@ public sealed record FieldingCoefficients
     /// に乗るまでの立ち上がり）。旧式は距離をすべてトップスピードで割っていた（一歩目から全力）。
     /// 距離 d の走行時間 = d≤トップスピード²/(2×この値) なら √(2d/この値)、それ以外は
     /// トップスピード/この値 + (d−トップスピード²/(2×この値))/トップスピード。
-    /// 大きいほど旧式に近い（∞＝無効値）。採用値14の根拠は冒頭のメモ。
+    /// 大きいほど旧式に近い（∞＝無効値）。いまの値は既定値と YAML を見る（経緯は冒頭のメモと下の remarks）。
     /// </summary>
     /// <remarks>issue #2131（2026-12-06・オーナー承認）: 14→7.5。ゴロの安打率 8.5→19.5%（打球の抗力 1.2 倍で消えた長打の代わり）。
     /// issue #2142（2026-12-07・オーナー承認）: 7.5→6.0。ゴロが内野を抜けやすくして、非力なチームの得点を戻す。</remarks>

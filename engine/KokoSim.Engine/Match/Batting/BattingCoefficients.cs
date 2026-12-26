@@ -100,8 +100,8 @@ public sealed record BattingCoefficients
     /// 見逃し三振率の調査）。<see cref="BatterDecision.SwingProbability"/> はカウントを一切見ない構造だったため、
     /// 見逃し三振が三振の6割超を占めていた（実測 issue looking-strikeout-rate）。ゾーン内外どちらにも
     /// 同一値を加点する対称係数（<see cref="ChaseBreakSlope"/> と同じ1変数原則）。Brain依存の外付けパッチ
-    /// （<c>PitchTacticsTwoStrikeForceSwingProb</c>）ではなく判断そのものに組み込み、既定0.0は恒等
-    /// （strikes未指定の既存呼び出しに影響しない）。
+    /// （<c>PitchTacticsTwoStrikeForceSwingProb</c>）ではなく判断そのものに組み込む。0.0なら効かない
+    /// （strikes未指定の呼び出しはこの係数に関わらず影響を受けない）。
     /// </summary>
     public double TwoStrikeSwingBoost { get; init; } = 0.28;
     /// <summary>
@@ -133,7 +133,7 @@ public sealed record BattingCoefficients
     /// カウント非依存の <see cref="ZoneSwingBase"/>/<see cref="ChaseBase"/> がそのまま3-0にも適用され、
     /// 実質的な「待て」がゼロだった（3-0でのスイング率が実測45%＝実野球のおよそ5〜7%を大きく上回る）。
     /// Brain依存の外付けパッチ（<c>PitchTacticsThreeZeroTakeProb</c>）ではなく判断そのものに組み込む。
-    /// 既定1.0は恒等（strikes/balls未指定の既存呼び出しに影響しない）。
+    /// 1.0なら効かない（strikes/balls未指定の呼び出しはこの係数に関わらず影響を受けない）。
     /// </summary>
     public double ThreeZeroSwingFactor { get; init; } = 0.15;
     /// <summary>
@@ -146,7 +146,7 @@ public sealed record BattingCoefficients
     /// <summary>
     /// 初球以外の「まだ追い込まれていないカウント」（0-1, 1-0, 1-1, 2-0, 2-1 など。3ボールは除く）のスイング確率への倍率
     /// （issue #683）。初球だけ見送っても打席の球数は目標まで伸びないため、序盤のカウント全体で少しだけ見ていく。
-    /// 既定1.0は恒等。
+    /// 1.0なら効かない。
     /// </summary>
     public double EarlyCountSwingFactor { get; init; } = 0.82;
     /// <summary>
@@ -357,8 +357,8 @@ public sealed record BattingCoefficients
     public double StuffBaseVelocityKmh { get; init; } = 128.0;
     /// <summary>
     /// 球速1km/hあたりの stuff 寄与（対数オッズ）。球速Level→km/h の傾き 0.47 と掛けて
-    /// <b>球速1レベル ≈ ミート1レベル</b>（<see cref="WhiffContactSlope"/>=0.030）になるよう定める
-    /// （0.064×0.47≈0.030）。旧値0.020では球速1レベルがミート0.31レベル相当しかなかった。
+    /// <b>球速1レベル ≈ ミート2レベル</b>（<see cref="WhiffContactSlope"/> の約2倍・issue #578 で球速の価値を倍に引き上げた）
+    /// になるよう定める。数字の経緯は data/coefficients.yaml のコメントに残す。
     /// ⚠ 0.47 は Lv≦50 の傾き。Lv&gt;50 は <see cref="Players.PitcherAttributes.VelocitySlopeAboveKneeKmhPerLevel"/>=0.36
     /// （issue velocity-kmh-mapping-flatten-top）＝上位では球速Lv1 の空振り価値が 0.36/0.47 に下がる（物理は km/h のまま）。
     /// </summary>
@@ -425,8 +425,8 @@ public sealed record BattingCoefficients
     /// フェンス際・外野の間へ届く長打になる。弱い外野フライ（アウト）はライナーの単打に変わらない＝打率を上げない。
     /// 初速そのものを削る案（初速の膝）は外野の間を抜く二塁打まで単打・凡打に落とし（二塁打率 4.5→3.3%）、
     /// 全打球一律に上側を締める案はフライのアウトがライナーの単打になって打率が上がった（.253→.282）ので採らない。</para>
-    /// <para>校正値 膝 0.83・傾き 6・下限 0.2: 品質の平均（初速係数≈0.84）の少し上から効き、満初速の当たり（≈1.0）で上側×0.2。
-    /// 実測は issue #976 の PR（hr-measure 2000試合×seed42）。0以下＝無効（対称）。</para>
+    /// <para>いまの傾き <see cref="LaunchAngleUpperHardSlope"/> は 0＝この締めは無効（issue #2131）。経緯・校正の数字は
+    /// data/coefficients.yaml のコメントと issue #976 の PR に残す。0以下＝無効（対称）。</para>
     /// </summary>
     public double LaunchAngleUpperHardKnee { get; init; } = 0.83;
     /// <summary>膝を超えた初速係数1あたりの上側の締まり。<see cref="LaunchAngleUpperHardKnee"/> 参照。</summary>

@@ -506,8 +506,8 @@ public sealed record BaserunningCoefficients
     // （HomePlaySituation.ThrowerThrowAccuracyから決まるσ）。既存の悪送球ロール（上の
     // RelayThrowErrorBaseProb/WildThrowAccuracySlope）は確率係数としてそのまま残し、
     // 判定の形だけ ThrowScatterModel.WildThresholdCmForProbability で閾値へ統合する（HomePlayResolver.IsWildThrow）。
-    /// <summary>横の逸れ1cmあたり追加される秒（寄る・足が離れる分）。盗塁送球と同値を既定にする
-    /// （<see cref="StealThrowScatterLateralSecPerCm"/>）。</summary>
+    /// <summary>横の逸れ1cmあたり追加される秒（寄る・足が離れる分）。盗塁送球の半分
+    /// （<see cref="StealThrowScatterLateralSecPerCm"/> の半分・#858 の帯の校正。経緯は YAML の throw_scatter_lateral_sec_per_cm）。</summary>
     public double ThrowScatterLateralSecPerCm { get; init; } = 0.00075;
     /// <summary>浮いた（高い）逸れ1cmあたり追加される秒（ミットを下ろす分）。</summary>
     public double ThrowScatterHighSecPerCm { get; init; } = 0.0005;
@@ -577,7 +577,7 @@ public sealed record BaserunningCoefficients
     /// <summary>1人目のタッチ完了から2人目へタッチを切り替えるまでの秒[s]（同じボール・新しい送球なし）。</summary>
     public double HomeDoubleTagSeconds { get; init; } = 0.25;
     /// <summary>2人目タッチの到達確率バイアス[s]（校正項。margin→確率の幅は本塁レースの <see cref="HomeMarginScale"/> を共有）。
-    /// 既定0.0＝物理のみ。本塁レースの <see cref="HomeSuccessBias"/>（1.57s）は流用しない: あちらは絵の側で送球の到達を
+    /// 既定0.0＝物理のみ。本塁レースの <see cref="HomeSuccessBias"/> は流用しない: あちらは絵の側で送球の到達を
     /// ずらして吸収できる（<c>GuardAgainstVerdict</c>）が、2人目には新しい送球が無く、捕手は1人目のタッチの時刻に
     /// 本塁で球を持って立っている＝バイアスを足すと「捕手が待っているのに1秒以上遅れて還った」絵になる。</summary>
     public double HomeDoubleTagSuccessBias { get; init; } = 0.0;
@@ -772,7 +772,7 @@ public sealed record BaserunningCoefficients
     // （浅いライトフライでも一塁走者が18%で二塁へ走る＝非現実的）。物理レースにすると、浅いフライは送球が
     // 短く到達見込みが低い＝自重、深いフライだけ試みる、が幾何から創発する。
     /// <summary>タッチアップ（二塁→三塁）の到達確率バイアス[s]（校正項）。本塁と別に持つのは、送球距離が
-    /// 塁ごとに大きく違い <see cref="TagUpSuccessBias"/>（本塁用 1.50）を流用すると浅いフライでも
+    /// 塁ごとに大きく違い <see cref="TagUpSuccessBias"/>（本塁用）を流用すると浅いフライでも
     /// 成立してしまうため。帯校正はこの1本で行う（#318 の AdvanceSuccessBias と同役）。
     /// 実測（走者50・肩50・中堅方向・2000試行）: 100m まで0%・105m 86%・115m 93%・120m 95%（走塁死は5〜14%）。
     /// <para>1.30 まで上げると 95m から動き出すが、<b>球場の広さと結び付いて帯を割る</b>——広い球場ほど
@@ -785,7 +785,7 @@ public sealed record BaserunningCoefficients
     /// <summary>タッチアップ（一塁→二塁）の到達確率バイアス[s]（校正項）。二塁への送球は最短＝実物でも
     /// 一塁走者のタッチアップはごく稀。<see cref="TagUpThirdSuccessBias"/> と同役で塁だけ違う。
     /// 実測（走者50・肩50・中堅方向）: 105m まで0%・115m から動く＝<b>最深部のフライでだけ走る</b>。
-    /// 三塁側（0.85）より高くできるのは、一塁走者のタッチアップは元々頻度が低く、球場の広さと結び付いて
+    /// 三塁側（<see cref="TagUpThirdSuccessBias"/>）より高くできるのは、一塁走者のタッチアップは元々頻度が低く、球場の広さと結び付いて
     /// 帯を動かす主因（数の多い二塁→三塁）から分離できるため（この値で Stadium/Archetype とも緑）。</summary>
     public double TagUpSecondSuccessBias { get; init; } = 1.20;
 

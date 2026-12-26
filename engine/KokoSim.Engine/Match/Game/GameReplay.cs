@@ -44,10 +44,9 @@ public sealed record GameSaveState(ulong Seed, int ConfirmedPlateAppearances)
 /// AdvancePitch() で打席途中に一時停止して予約した場合のみ、その時点の球数が入る。
 /// </param>
 /// <param name="BenchIndex">
-/// 交代で「入る」選手の添字。<see cref="GameDecisionKind.PinchHit"/>/<see cref="GameDecisionKind.PinchRun"/>/
-/// <see cref="GameDecisionKind.DefensiveSub"/> は野手控え（TeamState.Reserves）の添字、
-/// <see cref="GameDecisionKind.ChangePitcher"/> は投手交代候補（TeamState.AvailablePitcherCandidates＝
-/// 控え全員, issue #137）の添字。
+/// 交代で「入る」選手の添字。控え（Team.Reserves＝投手も含む控え全員の1本の名簿・issue #381）の添字。
+/// <see cref="GameDecisionKind.PinchHit"/>/<see cref="GameDecisionKind.PinchRun"/>/<see cref="GameDecisionKind.DefensiveSub"/>/
+/// <see cref="GameDecisionKind.ChangePitcher"/> とも同じ名簿を引く（投手交代の候補は TeamState.AvailablePitcherCandidates）。
 /// </param>
 /// <param name="TargetIndex">
 /// 交代で「退く」側の指定。<see cref="GameDecisionKind.PinchRun"/> は塁の添字（0=一塁,1=二塁,2=三塁）、
@@ -57,6 +56,11 @@ public sealed record GameSaveState(ulong Seed, int ConfirmedPlateAppearances)
 /// <param name="At">
 /// <see cref="GameDecisionKind.ReleaseDh"/> でDHの選手が就く守備位置（null＝DHはそのまま退場）。
 /// <see cref="GameDecisionKind.ConvertRelief"/> では元投手が就く守備位置。
+/// <see cref="GameDecisionKind.PromoteDhToMound"/> では今の投手が就く守備位置（null＝今の投手は退場）。
+/// </param>
+/// <param name="On">
+/// スイッチ系の指示を入れる（true）／解く（false）。<see cref="GameDecisionKind.SwapPitcherWithFielder"/> では
+/// 旧投手を守備に残すか（true＝残す）。ほかの種別では未使用。
 /// </param>
 public sealed record GameDecision(
     int AtStep, GameDecisionKind Kind, bool OffenseIsAway, int BenchIndex,
@@ -143,7 +147,7 @@ public enum GameDecisionKind
     IntentionalWalk,
     /// <summary>ウエスト（issue #1473）。OffenseIsAway=**攻撃側**が先攻か（指示は守備側＝その逆に載る）。On=入れる／解く。1球限り。</summary>
     Pitchout,
-    /// <summary>DHの選手の登板（規則5.11・issue #1725）。OffenseIsAway=**守備側**が先攻か。DH は消滅し、旧投手は退場する。</summary>
+    /// <summary>DHの選手の登板（規則5.11・issue #1725）。OffenseIsAway=**守備側**が先攻か。DH は消滅する。旧投手は退場するか、At（守備位置）を渡されたらその守備位置に残る。</summary>
     PromoteDhToMound,
     /// <summary>
     /// スキップ（以降の采配を委任AIへ委ねる・<see cref="Timeline.Playback.MatchProgression.SkipDelegateToAi"/>）。

@@ -72,7 +72,8 @@ public readonly record struct BounceHop(
 /// </summary>
 public sealed class BouncePath
 {
-    /// <summary>重力加速度[m/s²]（バウンド積分用。<see cref="Pitching.Aerodynamics"/> と同値）。</summary>
+    /// <summary>重力加速度[m/s²]（バウンド積分・高いバウンドの待ち時間用の標準重力）。
+    /// <see cref="Pitching.Aerodynamics"/> の Gravity（9.81）とは別の定数で、YAML の gravity には追従しない。</summary>
     public const double GravityMps2 = 9.80665;
 
     /// <summary>弾みの打ち切り上限（無限ループ防止。以降は転がり扱い）。</summary>

@@ -60,7 +60,7 @@ public static class SubstitutionTelop
         return cards;
     }
 
-    /// <summary>実況履歴の1行（例「5回表 代打 田中 一郎（山田 太郎）」）。1件の交代に複数あれば「／」でつなぐ。</summary>
+    /// <summary>実況履歴の1行（例「5回表 代打 田中 一郎 ← 山田 太郎」「7回裏 守備交代 佐藤 次郎（ショート） ← 鈴木 三郎」。括弧は守備位置で代打・代走には付かず、退いた選手は「 ← 」の後）。1件の交代に複数あれば「／」でつなぐ。</summary>
     public static string HistoryLine(SubstitutionEvent e)
     {
         var parts = new List<string>();
