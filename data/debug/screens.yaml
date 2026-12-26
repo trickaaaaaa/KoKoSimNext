@@ -4618,3 +4618,25 @@ screens:
       - read: =ScreenRouter.Instance.CurrentScreen
       - read: =GameSession.Current.Kind
       - shot: 02-live
+
+  - id: light-ui-bugs-3014
+    name: "軽いUIバグのまとめ（#3014）：ホームの6角形の点・トーナメント表のチップ・経営の見出しの揃い"
+    steps:
+      - new_game: {seed: 1, prefecture: 13}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - shot: 01-home
+      - show: ManagementScreen
+      - shot: 02-mgmt-facility
+      - call: SelectTab(1)
+      - shot: 03-mgmt-gear
+      - call: SelectTab(2)
+      - shot: 04-mgmt-supplies
+      - call: SelectTab(3)
+      - shot: 05-mgmt-contracts
+      - advance_weeks: 16
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 10
+      - shot: {name: 06-bracket, h: 2400}
