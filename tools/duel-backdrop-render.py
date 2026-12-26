@@ -15,9 +15,10 @@ import bmesh
 from mathutils import Matrix, Vector
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
-OUT = ARGS[0]
-WIDTH = int(ARGS[1]) if len(ARGS) > 1 else 1920
-SAMPLES = int(ARGS[2]) if len(ARGS) > 2 and not ARGS[2].startswith("--") else 96
+POS = [a for a in ARGS if not a.startswith("--")]   # 「--」で始まらない引数だけを、出力・幅・サンプル数の順に読む
+OUT = POS[0]
+WIDTH = int(POS[1]) if len(POS) > 1 else 1920
+SAMPLES = int(POS[2]) if len(POS) > 2 else 96
 FILL = next((float(a.split("=", 1)[1]) for a in ARGS if a.startswith("--fill=")), 0.93)
 
 D2R = math.pi / 180.0

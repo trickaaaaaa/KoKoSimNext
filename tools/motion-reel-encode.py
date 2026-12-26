@@ -27,12 +27,12 @@ os.makedirs(DST, exist_ok=True)
 CROP = (264, 0, 996, 436)
 
 
-def encode(frames, quality, width):
+def encode(frames, quality, width, duration_ms):
     h = round(width * frames[0].height / frames[0].width / 2) * 2
     imgs = [f.resize((width, h), Image.LANCZOS) for f in frames]
     buf = io.BytesIO()
     imgs[0].save(buf, format="WEBP", save_all=True, append_images=imgs[1:],
-                 duration=round(1000 / FPS_OUT), loop=0, quality=quality,
+                 duration=duration_ms, loop=0, quality=quality,
                  method=4, minimize_size=True)
     return buf.getvalue()
 
@@ -42,18 +42,20 @@ def build(slug):
     names = sorted(n for n in os.listdir(d) if n.endswith(".jpg"))
     step = max(1, FPS_SRC // FPS_OUT)
     picked = names[::step]
+    # 選んだコマの間隔は step/FPS_SRC 秒。FPS_OUT が 24 を割り切れなくても実時間で再生されるよう、表示時間はここから決める
+    duration_ms = round(1000 * step / FPS_SRC)
     frames = [Image.open(os.path.join(d, n)).convert("RGB").crop(CROP) for n in picked]
     best = None
     for width, quality in [(680, 76), (680, 68), (680, 60), (620, 54), (560, 48), (500, 42)]:
-        data = encode(frames, quality, width)
+        data = encode(frames, quality, width, duration_ms)
         best = (data, width, quality)
         if len(data) <= BUDGET:
             break
     data, width, quality = best
     with open(os.path.join(DST, slug + ".webp"), "wb") as f:
         f.write(data)
-    return {"slug": slug, "frames": len(frames), "fps": FPS_OUT,
-            "seconds": round(len(frames) / FPS_OUT, 2), "bytes": len(data),
+    return {"slug": slug, "frames": len(frames), "fps": round(FPS_SRC / step, 2),
+            "seconds": round(len(frames) * step / FPS_SRC, 2), "bytes": len(data),
             "width": width, "quality": quality}
 
 

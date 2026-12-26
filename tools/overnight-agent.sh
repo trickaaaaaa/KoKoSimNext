@@ -184,15 +184,7 @@ if [ -n "${DRY_RUN:-}" ]; then
   if [ -z "$issues" ]; then echo "処理対象の issue がありません。"; exit 0; fi
   echo "並列ワーカー数: $ISSUE_WORKERS"
   echo ""
-  echo "== area:unity（worker 0 に集約・直列） =="
-  echo "$issues" | awk -F'\t' '$3==1 {printf "  #%s  %s\n",$1,$2}'
-  echo ""
-  echo "== engine 系（worker 間に分散） =="
-  # unity があれば worker 1.. に分散、無ければ 0.. に分散
-  has_unity="$(echo "$issues" | awk -F'\t' '$3==1' | head -1)"
-  if [ -n "$has_unity" ] && [ "$ISSUE_WORKERS" -gt 1 ]; then start=1; span=$((ISSUE_WORKERS-1)); else start=0; span=$ISSUE_WORKERS; fi
-  echo "$issues" | awk -F'\t' -v s="$start" -v n="$span" '
-    $3==0 { printf "  [worker %d] #%s  %s\n", s + (c % n), $1, $2; c++ }'
+  assign_issues "$issues" "$ISSUE_WORKERS" | awk -F'\t' '{printf "  [worker %s] #%s  %s\n", $1, $2, $3}'
   exit 0
 fi
 
@@ -553,7 +545,7 @@ ${ucheck}
       gh pr comment "$prnum" --body "自動ガード: Unity（Assets/）のコンパイル検査を実行できませんでした（雛形 csproj 不在）。マージを止めました。
 
 Assets/ を触る変更を無検査で main へ入れないための停止です。検証用 Unity で一度プロジェクトを開くと
-Assembly-CSharp.csproj が生成され、\\`bash tools/check-unity-compile.sh\\` が通るようになります。" >/dev/null 2>&1 || true
+Assembly-CSharp.csproj が生成され、\`bash tools/check-unity-compile.sh\` が通るようになります。" >/dev/null 2>&1 || true
       note "- 🟡 #$num $title — Unity コンパイル検査が実行不能（雛形 csproj 不在）→needs-human"
       return
     fi
@@ -614,16 +606,15 @@ review_pr() { # $1=num $2=pr $3=wt $4=log
   git -C "$wt" log --stat --format='%h %s' 'refs/remotes/origin/main..HEAD' > "$ctx/commits.txt" 2>/dev/null || true
   prompt="$(sed -e "s/__ISSUE__/${num}/g" -e "s/__PR__/${pr}/g" -e "s#__CONTEXT_DIR__#${ctx}#g" "$REVIEW_PROMPT_TEMPLATE")"
 
-  ( cd "$wt" && exec "$CLAUDE_BIN" -p "$prompt" \
+  ( cd "$wt" && in_own_group "$CLAUDE_BIN" -p "$prompt" \
       --model "$REVIEW_MODEL" --fallback-model "$REVIEW_FALLBACK" \
       --restricted --tools "Read,Grep,Glob" --strict-mcp-config --permission-mode dontAsk \
       --add-dir "$ctx" ) < /dev/null > "$out" 2>> "$rlog" &
   local pid=$! watchdog
-  ( sleep "$REVIEW_TIMEOUT"; kill "$pid" 2>/dev/null; pkill -P "$pid" 2>/dev/null ) & watchdog=$!
+  ( sleep "$REVIEW_TIMEOUT"; stop_session "$pid" ) & watchdog=$!
   wait "$pid" 2>/dev/null
-  { kill "$watchdog" && wait "$watchdog"; } 2>/dev/null || true
-  pkill -P "$watchdog" 2>/dev/null || true
-  pkill -P "$pid" 2>/dev/null || true
+  stop_helper "$watchdog"
+  stop_group "$pid"
 
   # 判定は「最後の空でない行」だけを見る（本文中に VERDICT の文字列が出ても拾わない）。
   # 手本どおり ``` で囲んで返すと最後の行が ``` になるので、バッククォートと **・CR を先に消してから
@@ -653,33 +644,6 @@ auto_wip_commit() { # $1=wt $2=log $3=num
   fi
 }
 
-# 前回ランの残り（同名のリモートブランチ・その open PR）を退避ブランチへ移す。REPO ロック内で呼ぶ。
-# 出力: 何も無ければ空。退避したら「<退避ブランチ>|<前回の PR 番号（無ければ空）>|<セッションへの指示文>」。失敗したら FAILED。
-# 退避ブランチへの push が成功してから元を消す順なので、途中で落ちても作業は必ずどちらかに残る。
-set_aside_previous_branch() { # $1=num $2=branch
-  local num="$1" branch="$2" sha prev pr
-  sha="$(git -C "$REPO_DIR" ls-remote origin "refs/heads/$branch" 2>/dev/null | cut -f1)"
-  [ -z "$sha" ] && return 0
-  prev="${branch}-prev"
-  if [ -n "$(git -C "$REPO_DIR" ls-remote origin "refs/heads/$prev" 2>/dev/null)" ]; then
-    prev="${branch}-prev-$(date +%Y%m%d%H%M%S)"
-  fi
-  # 退避の push は検査のフックを通さない（コンパイルの通らない途中の作業ほど、ここで止まって失われる・issue #2708）
-  if ! git -C "$REPO_DIR" push --no-verify -q origin "$sha:refs/heads/$prev" >/dev/null 2>&1; then
-    echo "FAILED"; return 0
-  fi
-  pr="$(owner_pr "$branch" open)"
-  if [ -n "$pr" ]; then
-    gh pr close "$pr" --comment "自動: 夜間エージェントが続きから着手するため閉じる。作業はブランチ \`${prev}\`（${sha}）に残した。" >/dev/null 2>&1 || true
-  fi
-  if ! git -C "$REPO_DIR" push --no-verify -q origin --delete "$branch" >/dev/null 2>&1; then
-    echo "FAILED"; return 0
-  fi
-  local from="前回の作業"
-  [ -n "$pr" ] && from="前回の PR #${pr}（閉じた）の作業"
-  echo "$prev|$pr|${from}がブランチ \`$prev\` にある。まず \`git fetch origin $prev\` して差分と、下に付けた PR・issue のコメント（レビューの指摘・オーナーの判断）を読むこと。使える部分は取り込み（cherry-pick か merge）、指摘と判断を反映して続きから仕上げる。古い前提で不要になった部分は捨ててよい。"
-}
-
 # 作業役の claude を1回動かして、終わるまで待つ（上限の秒数・無進捗の監視・残った子の掃除つき）。
 # 結果は SESSION_TIMED_OUT / SESSION_STALLED に入れる。最初の実装と、差し戻しの後のやり直しで使う。
 SESSION_TIMED_OUT=0; SESSION_STALLED=0
@@ -687,13 +651,13 @@ run_session() { # $1=num $2=wt $3=prompt $4=model $5=fallback $6=log
   local num="$1" wt="$2" prompt="$3" model="$4" fb="$5" log="$6"
   # exec で claude をサブシェルに置き換える＝$pid が「殻」ではなく claude 本体を指すようにする。
   # これをしないと kill "$pid" は殻だけ殺し、claude が孤児(PPID=1)として生き残って API 枠を握り続ける。
-  ( cd "$wt" && exec "$CLAUDE_BIN" -p "$prompt" \
+  ( cd "$wt" && in_own_group "$CLAUDE_BIN" -p "$prompt" \
       --model "$model" --fallback-model "$fb" \
       --dangerously-skip-permissions \
       --disallowedTools "Bash(gh issue view *)" "Bash(gh pr view *)" ) < /dev/null > "$log" 2>&1 &
   local pid=$! watchdog stallmon timed_out=0
   # kill は本体＋その子(node 等)の両方に送る（取り逃し防止）
-  ( sleep "$ISSUE_TIMEOUT"; kill "$pid" 2>/dev/null; pkill -P "$pid" 2>/dev/null ) & watchdog=$!
+  ( sleep "$ISSUE_TIMEOUT"; stop_session "$pid" ) & watchdog=$!
 
   # stall 監視: セッションの transcript(JSONL)が STALL_TIMEOUT 無進捗ならハングとみなし kill する。
   # ハードな 90 分タイムアウトより遥かに早く抜けて次の issue へ進める（ハング API 待ちの救済）。
@@ -709,7 +673,7 @@ run_session() { # $1=num $2=wt $3=prompt $4=model $5=fallback $6=log
       age=$(( $(date +%s) - $(stat -f %m "$jf" 2>/dev/null || echo 0) ))
       if [ "$age" -ge "$STALL_TIMEOUT" ]; then
         touch "$stall_flag"
-        kill "$pid" 2>/dev/null; pkill -P "$pid" 2>/dev/null
+        stop_session "$pid"
         break
       fi
     done
@@ -718,11 +682,9 @@ run_session() { # $1=num $2=wt $3=prompt $4=model $5=fallback $6=log
   if ! wait "$pid"; then
     kill -0 "$watchdog" 2>/dev/null || timed_out=1
   fi
-  { kill "$watchdog" && wait "$watchdog"; } 2>/dev/null || true
-  pkill -P "$watchdog" 2>/dev/null || true
-  { kill "$stallmon" && wait "$stallmon"; } 2>/dev/null || true
-  pkill -P "$stallmon" 2>/dev/null || true
-  pkill -P "$pid" 2>/dev/null || true    # claude 本体が残した子(node 等)の取りこぼしを最終掃除
+  stop_helper "$watchdog"
+  stop_helper "$stallmon"
+  stop_group "$pid"    # claude が残した子孫（裏のテスト・node 等）の最終掃除。専用のグループで起動してあるのでグループごと止める
   SESSION_TIMED_OUT="$timed_out"; SESSION_STALLED=0; [ -f "$stall_flag" ] && SESSION_STALLED=1
   return 0
 }
@@ -1419,15 +1381,11 @@ while :; do
   fi
   [ "$round" -gt 1 ] && { NOTE_TARGET="$SYS_NOTES"; note "- 🔄 再取得で新着 issue を検出（ラウンド ${round}）"; }
 
-  # 割当ファイルを作る: unity→worker0、engine 系→残りワーカーに分散
+  # 割当ファイルを作る（1本なら取得の並びのまま・2本以上は unity→worker0、engine 系→残りへ分散。assign_issues）
   w=0; while [ "$w" -lt "$ISSUE_WORKERS" ]; do : > "$LOG_DIR/assign-$w.txt"; w=$((w+1)); done
-  has_unity="$(echo "$issues" | awk -F'\t' '$3==1' | head -1)"
-  # unity は worker 0 へ
-  echo "$issues" | awk -F'\t' '$3==1' >> "$LOG_DIR/assign-0.txt"
-  # engine 系の分散先
-  if [ -n "$has_unity" ] && [ "$ISSUE_WORKERS" -gt 1 ]; then start=1; span=$((ISSUE_WORKERS-1)); else start=0; span=$ISSUE_WORKERS; fi
-  echo "$issues" | awk -F'\t' -v s="$start" -v n="$span" -v dir="$LOG_DIR" '
-    $3==0 { print $0 >> (dir "/assign-" (s + (c % n)) ".txt"); c++ }'
+  assign_issues "$issues" "$ISSUE_WORKERS" | while IFS="$(printf '\t')" read -r aw rest; do
+    printf '%s\n' "$rest" >> "$LOG_DIR/assign-$aw.txt"
+  done
 
   # 並列起動
   w=0; pids=""

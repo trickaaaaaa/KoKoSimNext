@@ -82,6 +82,51 @@ stop_descendants() { # $1=pid [$2=keep-git]
   return 0
 }
 
+# claude を専用のプロセスグループ（新しいセッション）で起動する。サブシェルの中で exec で呼ぶ＝PID は claude のまま。
+# 終わった後に親をたどれなくなった子孫（裏のテストなど）を、グループごと止めるため（stop_group・issue #3003）
+in_own_group() { exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV or die "exec: $!"' "$@"; }
+
+# グループ（in_own_group で起動した PID）の全員を止める。5秒待っても残っていれば KILL する
+stop_group() { # $1=pid
+  local i
+  kill -TERM -- "-$1" 2>/dev/null || return 0
+  for i in 1 2 3 4 5; do
+    kill -0 -- "-$1" 2>/dev/null || return 0
+    sleep 1
+  done
+  kill -KILL -- "-$1" 2>/dev/null
+  return 0
+}
+
+# 時間切れ・無進捗で claude を止める。先に子孫を集めて止め（孫の bash → dotnet まで）、本体、グループの順
+stop_session() { # $1=pid
+  stop_descendants "$1"
+  kill "$1" 2>/dev/null
+  stop_group "$1"
+}
+
+# 見張り（サブシェルの中の sleep を持つ）を、その子ごと止めて回収する。親だけ止めると sleep が孤児で残る
+stop_helper() { # $1=pid
+  stop_descendants "$1"
+  { kill "$1" && wait "$1"; } 2>/dev/null || true
+}
+
+# 割当: 「ワーカー番号<TAB>行」を出す。入力は fetch_issues の出力（番号\tタイトル\tISUNITY）。
+# ワーカーが1本なら並びをそのまま 0 へ（ship-blocker → bug → その他 → post-1.0 を崩さない）。
+# 2本以上は area:unity を worker 0 に集め、残りを 1.. へ順に分ける（unity が無ければ 0.. へ）
+assign_issues() { # $1=issues $2=ワーカー数
+  local issues="$1" n="$2" has_unity start span
+  if [ "$n" -le 1 ]; then
+    printf '%s\n' "$issues" | awk -F'\t' 'NF {printf "0\t%s\n", $0}'
+    return 0
+  fi
+  has_unity="$(printf '%s\n' "$issues" | awk -F'\t' '$3==1' | head -1)"
+  if [ -n "$has_unity" ]; then start=1; span=$((n-1)); else start=0; span=$n; fi
+  printf '%s\n' "$issues" | awk -F'\t' -v s="$start" -v n="$span" '
+    $3==1 {printf "0\t%s\n", $0}
+    $3==0 && NF {printf "%d\t%s\n", s + (c % n), $0; c++}'
+}
+
 # ── 作業を失わないための確認と退避 ──
 
 # 生成物（Git 管理外）を除く pathspec。GEN_FILES（空白区切り）から作り、EXCLUDES に入れる。
@@ -288,4 +333,34 @@ hold_on_heavy_red() { # $1=num $2=PR番号 $3=run $4=コメントの下書きを
   gh issue comment "$num" --body-file "$body" >/dev/null 2>&1 || return 1
   gh issue edit "$num" --add-label needs-human >/dev/null 2>&1 || true
   return 0
+}
+
+# 前回ランの残り（同名のリモートブランチ・その open PR）を退避ブランチへ移す。REPO ロック内で呼ぶ。
+# 出力: 何も無ければ空。退避したら「<退避ブランチ>|<前回の PR 番号（無ければ空）>|<セッションへの指示文>」。失敗したら FAILED。
+# 退避ブランチへの push が成功してから元を消す順なので、途中で落ちても作業は必ずどちらかに残る。
+set_aside_previous_branch() { # $1=num $2=branch
+  local num="$1" branch="$2" sha prev pr err
+  sha="$(git -C "$REPO_DIR" ls-remote origin "refs/heads/$branch" 2>/dev/null | cut -f1)"
+  [ -z "$sha" ] && return 0
+  prev="${branch}-prev"
+  if [ -n "$(git -C "$REPO_DIR" ls-remote origin "refs/heads/$prev" 2>/dev/null)" ]; then
+    prev="${branch}-prev-$(date +%Y%m%d%H%M%S)"
+  fi
+  # 退避の push は検査のフックを通さない（コンパイルの通らない途中の作業ほど、ここで止まって失われる・issue #2708）
+  # push にはコミットの実体が手元に要る。GitHub の画面だけで進めたブランチは手元に無いので、先に取る（issue #3003）
+  if ! err="$(git -C "$REPO_DIR" fetch -q origin "refs/heads/$branch" 2>&1)" \
+     || ! err="$(git -C "$REPO_DIR" push --no-verify -q origin "$sha:refs/heads/$prev" 2>&1)"; then
+    echo "[set_aside] 退避できない: ${branch} から ${prev} へ: ${err}" >&2
+    echo "FAILED"; return 0
+  fi
+  pr="$(owner_pr "$branch" open)"
+  if [ -n "$pr" ]; then
+    gh pr close "$pr" --comment "自動: 夜間エージェントが続きから着手するため閉じる。作業はブランチ \`${prev}\`（${sha}）に残した。" >/dev/null 2>&1 || true
+  fi
+  if ! git -C "$REPO_DIR" push --no-verify -q origin --delete "$branch" >/dev/null 2>&1; then
+    echo "FAILED"; return 0
+  fi
+  local from="前回の作業"
+  [ -n "$pr" ] && from="前回の PR #${pr}（閉じた）の作業"
+  echo "$prev|$pr|${from}がブランチ \`$prev\` にある。まず \`git fetch origin $prev\` して差分と、下に付けた PR・issue のコメント（レビューの指摘・オーナーの判断）を読むこと。使える部分は取り込み（cherry-pick か merge）、指摘と判断を反映して続きから仕上げる。古い前提で不要になった部分は捨ててよい。"
 }

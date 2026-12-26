@@ -21,6 +21,7 @@ DEFAULT_LIST = os.path.join(ROOT, "..", "KoKoSimNext-assets", "school-names", "r
 
 PREFECTURE = re.compile(r"^(北海道|東京都|京都府|大阪府|[^\s県]{2,3}県)")
 OWNER = re.compile(r"^(県立|都立|道立|府立|市立|区立|町立|村立|組合立|私立)")
+LOCAL_OWNER = re.compile(r"^.{1,6}?(市|区|町|村)立")   # 「京都市立」「四日市市立」（最短一致で「四日市市立」になる）
 TAIL = re.compile(r"(高等学校|高校)$")
 
 
@@ -65,6 +66,7 @@ def candidates(raw):
     out.add(bare)
     out.add(OWNER.sub("", bare))
     out.add(OWNER.sub("", s))
+    out.add(LOCAL_OWNER.sub("", bare))
     return {c for c in out if c}
 
 

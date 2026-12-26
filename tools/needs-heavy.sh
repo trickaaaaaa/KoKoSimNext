@@ -59,11 +59,11 @@ while IFS= read -r f; do
       # Heavy のテスト自体を触ったら回す（消したファイルは中身を見られないので回す）。
       # 未コミットの変更はディスク上の中身を見る
       if in_worktree "$f"; then
-        if [ ! -f "$WT/$f" ] || grep -q '"Category", *"Heavy"' "$WT/$f"; then
+        if [ ! -f "$WT/$f" ] || grep '"Category", *"Heavy"' "$WT/$f" >/dev/null; then
           need "Heavy のテストを変更（${f}）"
         fi
       elif ! git -C "$WT" cat-file -e "$HEADREF:$f" 2>/dev/null \
-         || git -C "$WT" show "$HEADREF:$f" | grep -q '"Category", *"Heavy"'; then
+         || git -C "$WT" show "$HEADREF:$f" | grep '"Category", *"Heavy"' >/dev/null; then
         need "Heavy のテストを変更（${f}）"
       fi ;;
     engine/*)                               need "指紋で測っていない engine を変更（${f}）" ;;
