@@ -10,10 +10,12 @@ on:
       - main
     paths:
       - "tools/**"
+      - "Assets/UI/**.uss"   # 色の直書きの検査（issue #2651）
       - ".github/workflows/tools-ci.yml"
   pull_request:
     paths:
       - "tools/**"
+      - "Assets/UI/**.uss"   # 色の直書きの検査（issue #2651）
       - ".github/workflows/tools-ci.yml"
   workflow_dispatch:
 
@@ -35,6 +37,6 @@ jobs:
         run: for f in tools/*.sh; do bash -n "$f"; done
       - name: Test
         run: |
-          for t in ci_gate overnight_lib overnight_stop owner_issue_text run_editmode_tests verify_editor run_heavy check_unity_meta stadium_tools; do
+          for t in ci_gate overnight_lib overnight_stop owner_issue_text run_editmode_tests verify_editor run_heavy check_unity_meta stadium_tools check_uss_colors; do
             python3 -m unittest discover -s tools/tests -p "test_$t.py" -v
           done
