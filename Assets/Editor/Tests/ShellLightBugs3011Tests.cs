@@ -174,5 +174,54 @@ namespace KokoSim.EditorTests
             Assert.IsTrue(NationService.RenameSchool(NationService.ManagerSchoolId, ""));
             Assert.AreEqual(SchoolNames.Full(original), GameSession.Current.Field[0].Name);
         }
+
+        // ---- 1'. 本拠県を変えて読み直すと、結果が今の県を除いて積み直される ----
+        [Test]
+        public void EnsureResults_RebuildForNewHomePrefecture()
+        {
+            var seedM = typeof(TournamentEntry).GetMethod("AutumnBackgroundSeed", BindingFlags.NonPublic | BindingFlags.Static);
+            var seed = (ulong)seedM.Invoke(null, new object[] { 1 });
+            var first = NationService.PrefectureId;
+            TournamentEntry.EnsureAutumnBackgroundResults(1);
+            Assert.IsTrue(AutumnBackgroundSim.HasResultsFor(seed, first));
+
+            var other = first == 0 ? 1 : 0;
+            NationService.SetSchoolIdentity("検証", other, null);
+            TournamentEntry.EnsureAutumnBackgroundResults(1);
+            Assert.IsTrue(AutumnBackgroundSim.HasResultsFor(seed, other), "今の県を除いて積み直す");
+            Assert.IsFalse(AutumnBackgroundSim.HasResultsFor(seed, first));
+        }
+
+        // ---- 4'. 講習会: 参加で指導力が上がり費用が引かれる／払えなければ会話を足さない ----
+        [Test]
+        public void Seminar_Join_RaisesCoachingAndPaysCost()
+        {
+            ManagerService.Manager.Funds = 60;
+            Enqueue("coaching_seminar");
+            var e = EventService.Pending.First(p => p.Id == "coaching_seminar");
+            var m = ManagerService.Manager;
+            var area = ManagerService.SeminarThemeThisYear();
+            var coachBefore = ManagerGrowthText.CoachingOf(m, area);
+            EventService.Choose(e, EventStance.SeminarJoin);
+            Assert.Greater(ManagerGrowthText.CoachingOf(m, area), coachBefore);
+            Assert.Less(m.Funds, 60);
+        }
+
+        [Test]
+        public void Seminar_Join_WhenUnaffordable_AddsNoJoinedDialogue()
+        {
+            ManagerService.Manager.Funds = 60;
+            Enqueue("coaching_seminar");
+            var e = EventService.Pending.First(p => p.Id == "coaching_seminar");
+            var m = ManagerService.Manager;
+            var area = ManagerService.SeminarThemeThisYear();
+            var coachBefore = ManagerGrowthText.CoachingOf(m, area);
+            m.Funds = 0;
+            var linesBefore = e.Lines.Count;
+            EventService.Choose(e, EventStance.SeminarJoin);
+            Assert.AreEqual(coachBefore, ManagerGrowthText.CoachingOf(m, area));
+            Assert.AreEqual(0, m.Funds);
+            Assert.AreEqual(linesBefore, e.Lines.Count, "参加した前提の会話・結果行を足さない");
+        }
     }
 }

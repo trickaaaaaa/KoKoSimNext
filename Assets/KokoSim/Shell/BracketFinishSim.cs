@@ -21,6 +21,9 @@ namespace KokoSim.Unity.Shell
         private const int StepSleepMs = 2;     // ラウンド間でメインへ時間を譲る（#208 と同じ作法）。
         private const int PausedPollMs = 16;
 
+        /// <summary>解き直し（Drain）を直列にする錠。完了通知（メイン）と畳み込み（裏スレッド）が同じ進行体を同時に進めない（issue #3011）。</summary>
+        internal static readonly object DrainLock = new object();
+
         private static volatile Task _task;
         private static int _done;            // Interlocked。消化済みラウンド数（進捗バーの分子）。
         private static volatile int _total;  // 敗退時点の残りラウンド数（進捗バーの母数）。
@@ -90,7 +93,7 @@ namespace KokoSim.Unity.Shell
                     UnityEngine.Debug.LogException(t.Exception.GetBaseException());   // 継続側の Task だけを持つと例外が EnsureCompleted に届かない（issue #3011）
                 MainThreadDispatcher.Enqueue(() =>
                 {
-                    try { if (pending()) drain(); }
+                    try { lock (DrainLock) { if (pending()) drain(); } }
                     catch (Exception e) { UnityEngine.Debug.LogException(e); }
                     _task = null;
                     _total = 0;
