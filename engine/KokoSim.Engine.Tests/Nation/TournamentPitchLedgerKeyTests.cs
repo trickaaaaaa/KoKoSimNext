@@ -102,11 +102,11 @@ public sealed class TournamentPitchLedgerKeyTests
     public void ManagerSchoolOutings_StillUseThePlayerId()
     {
         // 自校（詳細シム経路）は育成選手IDのまま＝セーブ内で一意で、年をまたいでも安定する。
-        // ここは playerResolver を通さないと自校カードが背景フルシムへ落ちるので、キーの選択規則を直接確かめる。
+        // ここは playerResolver を通さないと自校カードが背景フルシムへ落ちるので、キーの選択規則（PitcherLedgerKey.For）を直接通す。
         var ledger = new TournamentPitchLedger();
-        var own = PitcherLedgerKey.ForPlayer(5);
-        var aiA = PitcherLedgerKey.ForOpponent(901, 1);
-        var aiB = PitcherLedgerKey.ForOpponent(902, 1);
+        var own = PitcherLedgerKey.For(true, 900, 5, 1);
+        var aiA = PitcherLedgerKey.For(false, 901, 5, 1);
+        var aiB = PitcherLedgerKey.For(false, 902, 5, 1);
 
         ledger.Record(own, 100, matchDay: 1);
         ledger.Record(aiA, 110, matchDay: 1);

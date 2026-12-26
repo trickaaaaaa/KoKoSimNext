@@ -85,8 +85,12 @@ public sealed class TeamStrengthArchetypeNeutralityTests
         Assert.Equal(PitcherArchetype.Flamethrower, back.Archetype);
         Assert.Equal(0.7, back.ArchetypeWeight, 1e-9);
 
-        var old = global::KokoSim.Engine.Saves.DevelopingPlayerSaves.ToJson(new DevelopingPlayer());
-        var oldBack = global::KokoSim.Engine.Saves.DevelopingPlayerSaves.FromJson(old);
+        // 古いセーブ＝型と割合の項目が無い（#2535 より前）。型のある選手の JSON から項目を取り除いて読む。
+        var old = System.Text.RegularExpressions.Regex.Replace(json.ToString(), "\"archetype\":(null|\"[A-Za-z]+\"),?", "");
+        old = System.Text.RegularExpressions.Regex.Replace(old, ",?\"archetypeWeight\":[^,}\\]]+", "");
+        Assert.DoesNotContain("\"archetype\"", old);
+        Assert.DoesNotContain("\"archetypeWeight\"", old);
+        var oldBack = global::KokoSim.Engine.Saves.DevelopingPlayerSaves.FromJson((global::KokoSim.Engine.Saves.Json.JsonObject)global::KokoSim.Engine.Saves.Json.JsonParser.Parse(old));
         Assert.Null(oldBack.Archetype);
         Assert.Equal(1.0, oldBack.ArchetypeWeight, 1e-9);
     }
