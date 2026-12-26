@@ -24,7 +24,7 @@ public sealed record MatchRecordPitcher(
 
 /// <summary>打席の札1枚。併殺は <see cref="BoxScoreGridCell.OutsThisPa"/> が2以上のもの。</summary>
 public readonly record struct MatchRecordPa(
-    int PaIndex, PlateAppearanceResult Result, bool SacFly, bool SacBunt, bool DoublePlay);
+    int PaIndex, PlateAppearanceResult Result, bool SacFly, bool SacBunt, bool DoublePlay, bool IntentionalWalk = false);
 
 /// <summary>打席の札の1行（打順枠×打者）。<see cref="MatchRecordBatter"/> と (Order, Name) で対応する。</summary>
 public sealed record MatchRecordPaRow(int Order, string BatterName, IReadOnlyList<MatchRecordPa> Cells);
@@ -112,7 +112,7 @@ public static class MatchRecordFactory
         {
             var cells = new List<MatchRecordPa>(g.Cells.Count);
             foreach (var c in g.Cells)
-                cells.Add(new MatchRecordPa(c.PaIndex, c.Result, c.IsSacFly, c.IsSacBunt, c.OutsThisPa >= 2));
+                cells.Add(new MatchRecordPa(c.PaIndex, c.Result, c.IsSacFly, c.IsSacBunt, c.OutsThisPa >= 2, c.IntentionalWalk));
             paRows.Add(new MatchRecordPaRow(g.Order, g.BatterName, cells));
         }
 

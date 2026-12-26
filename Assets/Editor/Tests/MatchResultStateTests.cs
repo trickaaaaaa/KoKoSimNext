@@ -184,6 +184,9 @@ namespace KokoSim.EditorTests
             Assert.AreEqual("敬遠", MatchResultState.PaText(cells[0]));
             Assert.AreEqual("四球", MatchResultState.PaText(cells[1]));
             Assert.AreEqual(PlateAppearanceResult.Walk, cells[0].Result);
+            // 試合結果画面が読む戦績台帳の札（MatchRecordPa）も同じ（issue #2969）。
+            Assert.AreEqual("敬遠", MatchResultState.PaText(new MatchRecordPa(1, PlateAppearanceResult.Walk, false, false, false, IntentionalWalk: true)));
+            Assert.AreEqual("四球", MatchResultState.PaText(new MatchRecordPa(2, PlateAppearanceResult.Walk, false, false, false)));
         }
 
         // 守った位置は順番どおりに全部つなげる（issue #1608・新聞式）。

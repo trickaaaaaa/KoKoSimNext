@@ -345,7 +345,7 @@ namespace KokoSim.Unity.MatchResult
             => e.IntentionalWalk ? "申告敬遠" : PaText(e.Result, e.IsSacBunt, e.IsSacFly, e.OutsThisPa >= 2);
 
         /// <summary><see cref="PaText(BoxScoreGridCell)"/> の記録版。</summary>
-        public static string PaText(MatchRecordPa c) => PaText(c.Result, c.SacBunt, c.SacFly, c.DoublePlay);
+        public static string PaText(MatchRecordPa c) => c.IntentionalWalk ? IntentionalWalkText : PaText(c.Result, c.SacBunt, c.SacFly, c.DoublePlay);
 
         private static string PaText(PlateAppearanceResult result, bool sacBunt, bool sacFly, bool doublePlay) => result switch
         {
