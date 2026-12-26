@@ -17,11 +17,12 @@ TEST_LOCK="${TEST_LOCK_DIR:-$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir
 #   - 番号のプロセスが居ない
 #   - 番号のプロセスは居るが、ロックを取った時の開始時刻と違う（死んだ後に番号を別のプロセスが使い回している）
 # 開始時刻（started）が無い古い形のロックは、番号が生きていれば生きているものとして扱う。
+# 更新時刻は GNU の stat -c を先に試す（GNU では -f がファイルシステム情報を出し、標準出力に混ざる）
 lock_is_dead() {
   local owner started now mt
   owner="$(cat "$TEST_LOCK/owner" 2>/dev/null)"
   if [ -z "$owner" ]; then
-    mt="$(stat -f %m "$TEST_LOCK" 2>/dev/null || stat -c %Y "$TEST_LOCK" 2>/dev/null)" || return 1
+    mt="$(stat -c %Y "$TEST_LOCK" 2>/dev/null || stat -f %m "$TEST_LOCK" 2>/dev/null)" || return 1
     now="$(date +%s)"
     [ $((now - mt)) -ge "${TEST_LOCK_GRACE:-10}" ]
     return
@@ -42,7 +43,7 @@ reap_dead_lock() {
     rmdir "$TEST_LOCK.reap" 2>/dev/null || true
   else
     local mt
-    mt="$(stat -f %m "$TEST_LOCK.reap" 2>/dev/null || stat -c %Y "$TEST_LOCK.reap" 2>/dev/null)" || return 0
+    mt="$(stat -c %Y "$TEST_LOCK.reap" 2>/dev/null || stat -f %m "$TEST_LOCK.reap" 2>/dev/null)" || return 0
     [ $(( $(date +%s) - mt )) -ge 30 ] && rm -rf "$TEST_LOCK.reap"
   fi
   return 0
