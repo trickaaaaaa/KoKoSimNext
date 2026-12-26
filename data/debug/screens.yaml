@@ -2765,7 +2765,7 @@ screens:
       - show: TeamStrength
       - wait: 5
       - shot: 08-best
-      - set: {GameSession.Current.CohesionDelta: -12}
+      - set: {GameSession.Current.CohesionDelta: -45}
       - show: TeamStrength
       - wait: 5
       - shot: 09-low
