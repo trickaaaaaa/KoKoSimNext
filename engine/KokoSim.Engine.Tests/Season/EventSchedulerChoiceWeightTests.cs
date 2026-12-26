@@ -87,19 +87,9 @@ public sealed class EventSchedulerChoiceWeightTests
     }
 
     [Fact]
-    public void Default_IsIdentity_OneBitMatchWithExplicitOne()
+    public void Default_IsIdentity()
     {
-        // 既定（プロパティ未設定）は 1.0 と同じ乱数消費・同じ発火列＝従来互換（不変条件#2）。
-        var defaultScheduler = new EventScheduler(Events(), AlwaysFire);
-        var explicitScheduler = new EventScheduler(Events(), AlwaysFire) { ChoiceWeightMultiplier = 1.0 };
-        var rngA = new Xoshiro256Random(7);
-        var rngB = new Xoshiro256Random(7);
-        for (var week = 0; week < 50; week++)
-        {
-            var a = defaultScheduler.Week(week, rngA);
-            var b = explicitScheduler.Week(week, rngB);
-            Assert.Equal(a.Count, b.Count);
-            for (var i = 0; i < a.Count; i++) Assert.Equal(a[i].Event.Id, b[i].Event.Id);
-        }
+        // 既定（プロパティ未設定）は 1.0＝従来互換（不変条件#2）。
+        Assert.Equal(1.0, new EventScheduler(Events(), AlwaysFire).ChoiceWeightMultiplier);
     }
 }

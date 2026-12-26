@@ -65,15 +65,15 @@ public sealed class WeeklyConditionRerollTests
     [Fact]
     public void Reroll_IsAnewDrawFromTheSameBeforeValue_NotAccumulating()
     {
-        // 何度読み直しても、元は常に「前週の値」＝波は1回分だけ。ばらつきは1回分の σ（0.28）に収まる。
+        // 何度読み直しても、元は常に「前週の値」＝波は1回分だけ。同じ乱数で1回だけ引いた値と一致する。
         var p = Weekly(9, 0.4);
         for (ulong salt = 1; salt <= 200; salt++)
         {
             WeeklyConditionReroll.Reroll(new[] { p }, new Xoshiro256Random(salt), F);
             Assert.Equal(0.4, p.ConditionBeforeWave);
-            Assert.InRange(p.ConditionValue, -1.0, 1.0);
+            var expected = FormModel.NextWeeklyCondition(0.4, new Xoshiro256Random(salt).Fork((ulong)p.Id), F);
+            Assert.Equal(expected, p.ConditionAfterWave, 12);
         }
-        Assert.InRange(p.ConditionAfterWave, 0.4 * F.WeeklyPersistence - 6 * F.WeeklySigma, 0.4 * F.WeeklyPersistence + 6 * F.WeeklySigma);
     }
 
     [Fact]

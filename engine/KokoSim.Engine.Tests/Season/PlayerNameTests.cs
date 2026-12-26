@@ -165,52 +165,25 @@ public sealed class PlayerNameTests
         Assert.False(given.Contains("大輔"), "'大輔' はissueで明示的に除去対象とされた昭和50年代ブーム名");
     }
 
-    /// <summary>語彙を絞っても、1チーム39人（3学年×IntakeMax13）ぶんの生成で MaxGivenRerolls(24) の
+    /// <summary>語彙を絞っても、1チーム39人（3学年×IntakeMax13）ぶんの生成で MaxGivenRerolls の
     /// 総当りフォールバックが発生しない（issue #530。将来さらに語彙を絞る変更で静かに壊れるのを防ぐ）。
-    /// PickGiven は private のため、公開されている GivenEffectiveWeights（internal・InternalsVisibleTo
-    /// 経由でテストから参照可）を使って同じ重み付きルーレット＋リロール戦略をここで再現する。</summary>
+    /// 本体の PickGiven（internal・InternalsVisibleTo 経由）をそのまま呼ぶ＝上限・引き方を変えれば追従する。</summary>
     [Fact]
     public void GivenNames_SupportsThirtyNinePlayersWithoutRerollFallback()
     {
-        const int maxGivenRerolls = 24; // PlayerNameGenerator.MaxGivenRerolls と同じ値
         var vocab = new PlayerNameVocab();
-        var names = vocab.GivenNames;
-        var weights = vocab.GivenEffectiveWeights;
-        var total = weights.Sum();
-
-        string PickWeighted(IRandomSource rng)
-        {
-            var roll = rng.NextDouble() * total;
-            for (var i = 0; i < names.Count; i++)
-            {
-                roll -= weights[i];
-                if (roll <= 0) return names[i].Value;
-            }
-            return names[^1].Value;
-        }
-
-        var maxRerollsObserved = 0;
         for (var seed = 1UL; seed <= 500UL; seed++)
         {
             var rng = new Xoshiro256Random(seed);
             var used = new HashSet<string>();
             for (var i = 0; i < 39; i++)
             {
-                var given = PickWeighted(rng);
-                var rerolls = 0;
-                while (used.Contains(given))
-                {
-                    Assert.True(rerolls < maxGivenRerolls,
-                        $"seed={seed}, player={i}: リロール上限({maxGivenRerolls})を超えて総当りフォールバックが発生した");
-                    given = PickWeighted(rng);
-                    rerolls++;
-                }
-                maxRerollsObserved = Math.Max(maxRerollsObserved, rerolls);
+                var given = PlayerNameGenerator.PickGiven(vocab, rng, used, out var fellBack);
+                Assert.False(fellBack,
+                    $"seed={seed}, player={i}: リロール上限({PlayerNameGenerator.MaxGivenRerolls})を超えて総当りフォールバックが発生した");
                 used.Add(given);
             }
         }
-        Assert.True(maxRerollsObserved < maxGivenRerolls,
-            $"観測された最大リロール回数 {maxRerollsObserved} が上限 {maxGivenRerolls} に到達（フォールバック発生の危険域）");
     }
 
     /// <summary>
