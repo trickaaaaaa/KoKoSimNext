@@ -25,7 +25,7 @@ public static class HandednessLabels
         _ => "オーバースロー",
     };
 
-    /// <summary>「右投左打・サイドスロー」のような投打＋投法の表記（issue #1974）。画面の投打の表記はこれに揃える。</summary>
+    /// <summary>「右投左打・サイドスロー」のような投打＋投法の表記（issue #1974）。使うのは選手詳細だけ。ほかの画面は投法なしの <c>Combined(throws, bats)</c>（#2248）。</summary>
     public static string Combined(Handedness throws, Handedness bats, ThrowingStyle style)
         => Combined(throws, bats) + "・" + Style(style);
 }
