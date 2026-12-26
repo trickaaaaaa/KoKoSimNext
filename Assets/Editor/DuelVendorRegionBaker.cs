@@ -106,6 +106,7 @@ namespace KokoSim.EditorTools
         /// 袖の張り出し倍率を指定してベイクする（issue #368-② の切り分け用）。
         /// 「袖が目立つ」のが袖メッシュのせいか腕の向きのせいかは、<c>1.0</c>（＝張り出しなし）で
         /// 焼いた絵と並べれば1枚で判る。**確認が済んだら必ず既定へ焼き直すこと**。
+        /// 既定以外で焼いたときは <see cref="BakeVersionFile"/> を書かない（在れば消す）ので、戻し忘れは Play 時の警告で気づける。
         /// </summary>
         public static string BakeAll(float sleeveFlare)
         {
@@ -236,7 +237,12 @@ namespace KokoSim.EditorTools
                 Object.DestroyImmediate(pantsTex);
                 Object.DestroyImmediate(faceTex);
             }
-            File.WriteAllText(BakeVersionFile, BakeVersion.ToString());
+            // 既定以外の倍率で焼いた確認用のメッシュは「最新」と見せない。版ファイルを書かず（在れば消し）、
+            // 次に Play へ入るとき IsBakeStale が「焼きが古い」と警告する。既定で焼き直せば書かれて消える。
+            if (Mathf.Approximately(sleeveFlare, SleeveFlare))
+                File.WriteAllText(BakeVersionFile, BakeVersion.ToString());
+            else if (File.Exists(BakeVersionFile))
+                File.Delete(BakeVersionFile);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             // 資産を作り直すと GUID が変わる。ビルド同梱の索引（F8）が既にあれば焼き直す

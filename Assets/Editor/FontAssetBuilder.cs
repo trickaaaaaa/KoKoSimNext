@@ -70,16 +70,7 @@ namespace KokoSim.EditorTools
             var chars = VerificationCharacterSet();
             log.AppendLine("文字セット " + chars.Length + " 字で生成する");
 
-            for (var i = 0; i < sources.Length; i++)
-            {
-                EditorUtility.DisplayProgressBar("SDF生成", sources[i], (float)i / sources.Length);
-                log.AppendLine(Build(sources[i], chars));
-            }
-            EditorUtility.ClearProgressBar();
-
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            Debug.Log("[FontAssetBuilder]\n" + log);
+            BuildMany("SDF生成", sources, chars, production: false, log);
         }
 
         /// <summary>
@@ -102,16 +93,7 @@ namespace KokoSim.EditorTools
             var log = new StringBuilder();
             log.AppendLine("文字セット " + chars.Length + " 字（data/ の語彙を含む）");
 
-            for (var i = 0; i < sources.Length; i++)
-            {
-                EditorUtility.DisplayProgressBar("SDF生成（本番）", sources[i], (float)i / sources.Length);
-                log.AppendLine(Build(sources[i], chars, production: true));
-            }
-            EditorUtility.ClearProgressBar();
-
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            Debug.Log("[FontAssetBuilder]\n" + log);
+            BuildMany("SDF生成（本番）", sources, chars, production: true, log);
         }
 
         /// <summary>
@@ -131,15 +113,38 @@ namespace KokoSim.EditorTools
             var chars = ProductionCharacterSet();
             var log = new StringBuilder();
             log.AppendLine("文字セット " + chars.Length + " 字（data/ の語彙を含む）");
-            for (var i = 0; i < ScorebookSources.Length; i++)
+            BuildMany("SDF生成（Noto Sans JP）", ScorebookSources, chars, production: true, log);
+        }
+
+        /// <summary>
+        /// 複数の書体を順に焼く共通の枠。1書体が例外で失敗してもその名前をログに残して残りを続け、
+        /// 進捗バーは必ず閉じ、焼けた分は保存する（途中で抜けて Editor が進捗バーのまま固まらない）。
+        /// </summary>
+        private static void BuildMany(string title, string[] sources, string chars, bool production, StringBuilder log)
+        {
+            try
             {
-                EditorUtility.DisplayProgressBar("SDF生成（Noto Sans JP）", ScorebookSources[i], (float)i / ScorebookSources.Length);
-                log.AppendLine(Build(ScorebookSources[i], chars, production: true));
+                for (var i = 0; i < sources.Length; i++)
+                {
+                    EditorUtility.DisplayProgressBar(title, sources[i], (float)i / sources.Length);
+                    try
+                    {
+                        log.AppendLine(Build(sources[i], chars, production));
+                    }
+                    catch (System.Exception e)
+                    {
+                        log.AppendLine("  失敗 " + sources[i] + ": " + e.GetType().Name + " " + e.Message);
+                        Debug.LogError("[FontAssetBuilder] 失敗 " + sources[i] + ": " + e);
+                    }
+                }
             }
-            EditorUtility.ClearProgressBar();
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            Debug.Log("[FontAssetBuilder]\n" + log);
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+                Debug.Log("[FontAssetBuilder]\n" + log);
+            }
         }
 
         /// <summary>ランクの文字（S〜G）だけに使う書体（試合開始前の画面・Dela Gothic One／OFL）。</summary>

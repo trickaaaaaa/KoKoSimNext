@@ -28,8 +28,31 @@ namespace KokoSim.Unity.EditorProbes
     public static class SaveRoundTripProbe
     {
         private const string Dir = "out/save-roundtrip";
-        private const string SlotId = "roundtrip-probe";
-        private const string TournamentSlotId = "roundtrip-probe-tournament";
+        // 保存先は out/save-roundtrip/（Git 管理外）。遊んでいるセーブと同じ persistentDataPath/kokosim/ には置かない
+        // （セーブ画面の一覧に出ない名前のファイルが残り、画面から消せなかった）
+        private const string SaveFile = "roundtrip-probe.sav";
+        private const string TournamentSaveFile = "roundtrip-probe-tournament.sav";
+
+        // 旧版がセーブフォルダへ残したスロット ID（PhaseA の頭で消す）
+        private const string LegacySlotId = "roundtrip-probe";
+        private const string LegacyTournamentSlotId = "roundtrip-probe-tournament";
+
+        private static string SavePath(string file)
+        {
+            Directory.CreateDirectory(Dir);
+            return Path.Combine(Dir, file);
+        }
+
+        /// <summary>旧版が本物のセーブのフォルダへ残した確認用ファイルを消す（無ければ何もしない）。</summary>
+        private static void PurgeLegacyFiles()
+        {
+            foreach (var id in new[] { LegacySlotId, LegacyTournamentSlotId })
+            {
+                var path = SaveSlots.PathFor(id);
+                if (File.Exists(path)) File.Delete(path);
+                if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp");
+            }
+        }
 
         // ===== Phase A: 状態を作って保存し、指紋を残す =====
 
@@ -45,6 +68,7 @@ namespace KokoSim.Unity.EditorProbes
             // ブラケットに1試合も載っていない状態で往復させても検証が薄いので、**確実に勝てる自校**を作る
             // （母種を総当たりする案は1母種あたり県内211校のブートストラップ＋1球フルシムで数十秒かかり、
             // 6母種で MCP 呼び出しがタイムアウトした＝実測 2026-08-10）。
+            PurgeLegacyFiles();
             var setup = Setup(20260809UL, boostRoster: true);
             if (setup != null) return setup;
 
@@ -62,7 +86,7 @@ namespace KokoSim.Unity.EditorProbes
                 return "NG: 強化した自校が初戦で敗退した（強化幅を上げること）";
 
             if (!SaveGameIO.CanSave) return "NG: 大会中に保存できない（CanSave=false: " + SaveGameIO.SaveDisabledReason() + "）";
-            if (!SaveSlots.Save(TournamentSlotId)) return "NG: 保存できなかった";
+            if (!SaveGameIO.Save(SavePath(TournamentSaveFile))) return "NG: 保存できなかった";
 
             var before = Fingerprint();
             Write("before-tournament.txt", before);
@@ -83,7 +107,7 @@ namespace KokoSim.Unity.EditorProbes
             var ___ = ManagerService.Manager.Funds;
 
             string err;
-            if (!SaveSlots.Load(TournamentSlotId, out err)) return "NG: ロード失敗 " + err;
+            if (!SaveGameIO.Load(SavePath(TournamentSaveFile), out err)) return "NG: ロード失敗 " + err;
 
             var after = Fingerprint();
             Write("after-tournament.txt", after);
@@ -95,10 +119,11 @@ namespace KokoSim.Unity.EditorProbes
         public static string PhaseA()
         {
             // 下ごしらえは Setup と共通（春季辞退・8週・既定から動かす）。夏の大会週へ入ると保存できなくなるので、その手前まで。
+            PurgeLegacyFiles();
             var setup = Setup();
             if (setup != null) return setup;
 
-            if (!SaveSlots.Save(SlotId)) return "NG: 保存できなかった（CanSave=false）";
+            if (!SaveGameIO.Save(SavePath(SaveFile))) return "NG: 保存できなかった（CanSave=false）";
 
             var before = Fingerprint();
             Write("before.txt", before);
@@ -172,7 +197,7 @@ namespace KokoSim.Unity.EditorProbes
             var ___ = ManagerService.Manager.Funds;
 
             string err;
-            if (!SaveSlots.Load(SlotId, out err)) return "NG: ロード失敗 " + err;
+            if (!SaveGameIO.Load(SavePath(SaveFile), out err)) return "NG: ロード失敗 " + err;
 
             var after = Fingerprint();
             Write("after.txt", after);
