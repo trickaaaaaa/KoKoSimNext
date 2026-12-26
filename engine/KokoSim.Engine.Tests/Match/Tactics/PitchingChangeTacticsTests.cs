@@ -13,8 +13,13 @@ namespace KokoSim.Engine.Tests.Match.Tactics;
 /// <summary>
 /// 継投の三層采配化（issue #209 Phase A, 設計書11 §4）。継投を <see cref="ITacticsBrain.CallPitchingChange"/> に載せ、
 /// Standard＝従来の疲労球数トリガーそのまま（恒等・RNG不使用）、AI＝高度トリガー（崩れ・僅差終盤・動揺）＋三層を
-/// 被せる。三層AIの効果は本テスト（AI vs AI 相当の直接検証＋GameEngine 結線）で確認し、既定係数（MinTier=99）では
-/// 一切発火しない＝games_10k/tactics 帯・決定論baseline を1ビットも動かさないこと（D1=(A) 帯不変）を保証する。
+/// 被せる。三層AIの効果は本テスト（AI vs AI 相当の直接検証＋GameEngine 結線）で確認する。
+/// 既定係数は #1046 で実戦投入済み＝崩れ（全ティア）・僅差終盤と動揺（E 以上）の継投は既定で有効
+/// （<see cref="Ai_DefaultCoefficients_EnableAdvancedTriggers_ByTier"/>）。
+/// games_10k／games_10k_tactics の帯が動かないのは、既定が無効だからでなく、帯を回す
+/// <see cref="StandardTacticsBrain"/> が高度な継投の条件を持たないから
+/// （<see cref="Standard_HasNoAdvancedTriggers_SoTacticsBandsUnaffected"/>）。
+/// 相手校の采配を使う経路（AI 同士の決定論ベースライン・BrainFor を使う帯）は、この既定で動く。
 /// </summary>
 public sealed class PitchingChangeTacticsTests
 {

@@ -142,17 +142,17 @@ public sealed class StealOnDeadBallTests
     }
 
     /// <summary>
-    /// 絵が載った球は必ず記録された盗塁である（記録を消したのに絵だけ残る、が無い）。
+    /// 絵が載った球の数と記録された盗塁の数は一致する（記録を消したのに絵だけ残る・絵だけ欠ける、が無い）。
     ///
-    /// <para>逆向きの等号は成立しない: 盗塁が3アウト目になった球は<b>実球そのものが投げられない</b>ため、
-    /// その盗塁には載せる <see cref="LivePitch"/> が存在しない（本 issue とは無関係の既存の性質）。</para>
+    /// <para>#779 から、盗塁が3アウト目（盗塁死）になる球も実際に投げ、盗塁の絵を載せた観測を出してから攻守交代する
+    /// （<c>TwoOutCaughtStealingTests</c> が固定）。絵の無い盗塁は無いので等号で締める。</para>
     /// </summary>
     [Theory]
     [InlineData(1UL)]
     [InlineData(7UL)]
     [InlineData(42UL)]
     [InlineData(2026UL)]
-    public void StealPlayCount_NeverExceedsRecordedSteals(ulong seed)
+    public void StealPlayCount_EqualsRecordedSteals(ulong seed)
     {
         var (result, pitches) = PlayStealingEveryPitch(seed, StealTarget.Second);
 
@@ -160,7 +160,7 @@ public sealed class StealOnDeadBallTests
         foreach (var p in pitches) if (p.StealPlay is not null) withPlay++;
         var recorded = result.AwayTactics.StealAttempts + result.HomeTactics.StealAttempts;
 
-        Assert.True(withPlay <= recorded, $"絵 {withPlay} 件 > 記録 {recorded} 件＝記録だけ巻き戻された");
+        Assert.True(withPlay == recorded, $"絵 {withPlay} 件 ≠ 記録 {recorded} 件＝記録と絵のどちらかだけが巻き戻された／欠けた");
         Assert.True(recorded > 0, "盗塁が一度も起きない試合では検証にならない");
     }
 
