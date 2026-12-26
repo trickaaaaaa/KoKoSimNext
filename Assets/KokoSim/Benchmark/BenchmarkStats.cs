@@ -29,6 +29,9 @@ namespace KokoSim.Unity.Benchmark
     /// <summary>ベンチマークの集計と CSV の書式（Unity に触れない純粋関数。EditMode テストで固定する）。</summary>
     public static class BenchmarkStats
     {
+        /// <summary>試合中のコマ全体（match_all）に合算する区間か。対決と守備だけ＝画面を開くロード（match_open）は混ぜない（#3016）。</summary>
+        public static bool IsMatchPlayLabel(string label) => label == "match_duel" || label == "match_field";
+
         /// <summary>フレーム時間（秒）の列から要約を作る。空なら全部 0。</summary>
         public static FrameSummary Summarize(IReadOnlyList<float> frameSeconds)
         {

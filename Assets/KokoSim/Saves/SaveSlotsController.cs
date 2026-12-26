@@ -157,7 +157,8 @@ namespace KokoSim.Unity.Saves
             Group(host, "音量", false);
             VolumeRow(host, "全体", () => GameSettings.VolumeMaster, v => GameSettings.VolumeMaster = v);
             VolumeRow(host, "効果音", () => GameSettings.VolumeSe, v => GameSettings.VolumeSe = v);
-            VolumeRow(host, "場内放送", () => GameSettings.VolumeAnnouncer, v => GameSettings.VolumeAnnouncer = v);
+            if (KokoSim.Unity.Audio.MatchAnnouncer.Available)   // ブラウザ版は場内放送が無い＝効かない行は出さない（#3016）
+                VolumeRow(host, "場内放送", () => GameSettings.VolumeAnnouncer, v => GameSettings.VolumeAnnouncer = v);
         }
 
         private void VolumeRow(VisualElement host, string name, System.Func<int> get, System.Action<int> set)

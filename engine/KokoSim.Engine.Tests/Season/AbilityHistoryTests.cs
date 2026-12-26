@@ -145,4 +145,28 @@ public sealed class AbilityHistoryTests
         Assert.False(json.Has("hist"));
         Assert.Empty(DevelopingPlayerSaves.FromJson(json).History);
     }
+
+    /// <summary>鍛える球種を選んだ投手のキレは、土台でなく表示の値（ShownLevel）で線に残る（#3016）。</summary>
+    [Fact]
+    public void SeriesWithCurrent_UsesShownPitchRank_WhenFocusGainExists()
+    {
+        var p = Player();
+        p.SetLevel(AbilityKind.PitchRank, 40);
+        p.SetCap(AbilityKind.PitchRank, 90);
+        p.LearnedPitches.Add(new LearnedPitch(KokoSim.Engine.Players.PitchType.Slider, 3, 7) { FocusGain = 6 });
+        Assert.True(p.ShownLevel(AbilityKind.PitchRank) > p.Level(AbilityKind.PitchRank));
+
+        var series = AbilityHistory.SeriesWithCurrent(p, 0);
+        Assert.Equal(p.ShownLevel(AbilityKind.PitchRank), series[^1].Level(AbilityKind.PitchRank));
+        AbilityHistory.Record(p, 1);
+        Assert.Equal(p.ShownLevel(AbilityKind.PitchRank), p.History[^1].Level(AbilityKind.PitchRank));
+    }
+
+    [Fact]
+    public void SeriesWithCurrent_WithoutFocus_IsSameAsBase()
+    {
+        var p = Player();
+        p.SetLevel(AbilityKind.PitchRank, 40);
+        Assert.Equal(40, AbilityHistory.SeriesWithCurrent(p, 0)[^1].Level(AbilityKind.PitchRank));
+    }
 }

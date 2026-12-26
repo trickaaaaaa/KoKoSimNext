@@ -11,6 +11,7 @@
 // 【UIセッション状態（エンジン未実装機能の視覚シェル）】委任トグル・週テンプレ保存/呼出・
 //   学年フィルタ/ソート。これらは成長ロジックに未接続（design-03/04で今後実装予定の枠）。
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Match.Field;
@@ -463,7 +464,12 @@ namespace KokoSim.Unity.Training
         public void ToggleDelegate(int index)
         {
             if (index < 0 || index >= _roster.Count) return;
-            if (_roster[index].PlanDelegated) _roster[index].TakeBackPlan();
+            if (_roster[index].PlanDelegated)
+            {
+                _roster[index].TakeBackPlan();
+                // 開いた時点の控えは委任用のバランス型。外して戻った手動の配分を「元に戻す」の戻し先に取り直す（#3016）
+                if (index == _selected) { _revertPlan = _roster[index].Plan; _revertIndex = index; }
+            }
             else _roster[index].DelegatePlan();
         }
 
@@ -819,7 +825,8 @@ namespace KokoSim.Unity.Training
             if (ReferenceEquals(src, _maxGainPlayer) && key == _maxGainKey) return _maxGain;
 
             var max = 0.0;
-            foreach (var m in EditableMenus)
+            // 守備練習（DefenseMenus）も満タンの計算に入れる＝入れないと守備の棒が途中で頭打ちになる（#3016）
+            foreach (var m in EditableMenus.Concat(DefenseMenus))
             {
                 var plan = new TrainingPlan
                 {

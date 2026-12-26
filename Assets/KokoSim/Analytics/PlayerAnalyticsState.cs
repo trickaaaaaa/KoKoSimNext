@@ -410,7 +410,10 @@ namespace KokoSim.Unity.Analytics
                 var h = g.Header;
                 if (h.SchoolId != MatchRecordBook.ManagerKey || h.Kind is not { } kind) continue;
                 if (!h.OwnGrades.ContainsKey(playerId)) continue;
-                if (!seen.Add((h.Year, kind))) continue;
+                if (seen.Contains((h.Year, kind))) continue;
+                // 在籍していただけでは並べない＝打席か投球があった大会だけ（#3016）。在籍で先に絞ってから出場を見る（#2537）。
+                if (!PlayerGameLog.Participated(g, MatchRecordBook.ManagerKey, id => id == playerId)) continue;
+                seen.Add((h.Year, kind));
                 list.Add(new PlayerAnalyticsTournamentOption { Year = h.Year, Kind = kind, Label = TournamentLabel(h.Year, kind) });
             }
             list.Reverse();   // Games は積んだ順＝古い順なので、逆順で新しい順にする。
@@ -426,7 +429,10 @@ namespace KokoSim.Unity.Analytics
             {
                 var h = g.Header;
                 if (h.SchoolId != MatchRecordBook.ManagerKey || h.Kind is not { } kind) continue;
-                if (!seen.Add((h.Year, kind))) continue;
+                if (seen.Contains((h.Year, kind))) continue;
+                // 部員のだれかが出た大会だけ（#3016）。
+                if (!PlayerGameLog.Participated(g, MatchRecordBook.ManagerKey, id => h.OwnGrades.ContainsKey(id))) continue;
+                seen.Add((h.Year, kind));
                 list.Add(new PlayerAnalyticsTournamentOption { Year = h.Year, Kind = kind, Label = TournamentLabel(h.Year, kind) });
             }
             list.Reverse();

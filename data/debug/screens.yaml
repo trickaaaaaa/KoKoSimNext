@@ -3404,6 +3404,30 @@ screens:
 
   # ── 選手分析（設計書24 P5-2・#1959）──
 
+  - id: player-analytics-3016
+    name: "選手分析の［大会別］: 出た大会だけが並び、出ていない選手を挟んでも選んだ大会が残る（#3016）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - boost_roster: 80
+      - advance_to_kind: Summer
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0}
+      - show: PlayerList
+      - wait: 5
+      - click: open-analytics
+      - wait: 8
+      - click: .seg-tab[2]
+      - wait: 5
+      - shot: 01-tournament
+      - click: .pa-rrow[3]
+      - wait: 5
+      - shot: 02-other-player
+      - click: .pa-rrow[0]
+      - wait: 5
+      - shot: 03-back
+
   - id: player-analytics-2001
     name: "選手分析の軽微な直し（#2001）: 打撃（ゾーン打数0・背番号と自己ベストの書体）→投球（球種別の見出しの右端・被OPS）→記録の無い選手→投手へ戻っても［投球］のまま"
     steps:
