@@ -297,6 +297,11 @@ public sealed class PreviewPhrasesTests
         // 甲子園の展望では「全国」で書く（県の大会と同じ選手でも舞台で言い方が変わる）
         var koshien = PreviewWriterProbe.NotableBlurb(ranked[0], field, 1, PreviewStage.SummerKoshien, 3, Phrases);
         Assert.DoesNotContain("県内", koshien);
+        Assert.Contains("全国", koshien);
+        // 地区大会は「地区」で書く
+        var regional = PreviewWriterProbe.NotableBlurb(ranked[0], field, 1, PreviewStage.Regional, 3, Phrases);
+        Assert.Contains("地区", regional);
+        Assert.DoesNotContain("県内", regional);
     }
 
     /// <summary>春の大会（リーグ戦の地区予選も）の3年生の紹介文に「最後の大会」「集大成」は出ない（夏が残っている・issue #2600）。</summary>

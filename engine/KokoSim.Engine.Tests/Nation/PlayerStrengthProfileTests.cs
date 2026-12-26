@@ -56,6 +56,49 @@ public sealed class PlayerStrengthProfileTests
         Assert.Equal(expected, s.Batting, 3);
     }
 
+    private static double BattingGain(AbilityKind kind)
+    {
+        var baseP = new DevelopingPlayer();
+        foreach (var k in AbilityKinds.All) baseP.SetLevel(k, 50);
+        var up = new DevelopingPlayer();
+        foreach (var k in AbilityKinds.All) up.SetLevel(k, 50);
+        up.SetLevel(kind, 70);
+        return PlayerStrengthProfile.Compute(up, C).Batting - PlayerStrengthProfile.Compute(baseP, C).Batting;
+    }
+
+    [Fact]
+    public void Batting_ContactAndPower_EachGainMoreThanLaunchAndDiscipline()
+    {
+        // 加重和の写しでなく大小を見る: 同じ点数を1つだけ上げたとき、ミート・パワーの伸びが弾道・選球眼より大きい。
+        foreach (var heavy in new[] { AbilityKind.Contact, AbilityKind.Power })
+            foreach (var light in new[] { AbilityKind.LaunchTendency, AbilityKind.Discipline })
+                Assert.True(BattingGain(heavy) > BattingGain(light), $"{heavy} の伸びが {light} 以下");
+    }
+
+    private static double PitchingGain(params AbilityKind[] kinds)
+    {
+        DevelopingPlayer Make50()
+        {
+            var q = new DevelopingPlayer();
+            PitcherRoleResolver.SeedAptitudeForRole(q, true);
+            foreach (var k in AbilityKinds.All) q.SetLevel(k, 50);
+            return q;
+        }
+        var up = Make50();
+        foreach (var k in kinds) up.SetLevel(k, 70);
+        return PlayerStrengthProfile.Compute(up, C).Pitching - PlayerStrengthProfile.Compute(Make50(), C).Pitching;
+    }
+
+    [Fact]
+    public void Pitching_VelocityGainsMostSingly_ButOthersTogetherOutweighIt()
+    {
+        var velocity = PitchingGain(AbilityKind.Velocity);
+        foreach (var other in new[] { AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank })
+            Assert.True(velocity > PitchingGain(other), $"球速の伸びが {other} 以下");
+        // 球速単独では決まらない: 他3つを同時に上げた伸びは球速だけより大きい。
+        Assert.True(PitchingGain(AbilityKind.Control, AbilityKind.Stamina, AbilityKind.PitchRank) > velocity);
+    }
+
     [Fact]
     public void Pitching_WeightsVelocityMost()
     {

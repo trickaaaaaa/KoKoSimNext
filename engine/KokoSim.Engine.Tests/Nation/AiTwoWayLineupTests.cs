@@ -200,6 +200,7 @@ public sealed class AiTwoWayLineupTests
         var deps = NoPhenomDeps();
         var rules = new ModernRules();
         var dhFromBullpen = 0;
+        var twoWayDh = 0;
         var dhTeams = 0;
         foreach (var (school, _, roster) in SampleTeams(deps, perStrength: 100))
         {
@@ -207,9 +208,11 @@ public sealed class AiTwoWayLineupTests
             if (!team.UsesDh) continue;
             dhTeams++;
             var dh = team.BattingOrder[team.DhSlot];
-            if (dh.Position == FieldPosition.Pitcher) dhFromBullpen++;
+            // 投手兼DHのエース（大谷ルール #2330）は先発投手本人＝控え投手に数えない。
+            if (ReferenceEquals(dh, team.StartingPitcher)) twoWayDh++;
+            else if (dh.Position == FieldPosition.Pitcher) dhFromBullpen++;
         }
-        _out.WriteLine($"DH採用 {dhTeams} 校中、DHが控え投手: {dhFromBullpen}");
+        _out.WriteLine($"DH採用 {dhTeams} 校中、DHが控え投手: {dhFromBullpen}（投手兼DHのエース: {twoWayDh}）");
         Assert.True(dhTeams > 0);
         Assert.True(dhFromBullpen > 0);
     }

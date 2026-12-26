@@ -13,19 +13,37 @@ namespace KokoSim.Engine.Tests.Nation;
 /// </summary>
 public sealed class PrefectureNamesTests
 {
+    /// <summary>テスト側の正解表（ローマ字 → 日本語）。本体の並びとは別に手で書く。</summary>
+    private static readonly IReadOnlyList<(string Romaji, string Japanese)> Expected = new[]
+    {
+        ("hokkaido", "北海道"), ("aomori", "青森県"), ("iwate", "岩手県"), ("miyagi", "宮城県"),
+        ("akita", "秋田県"), ("yamagata", "山形県"), ("fukushima", "福島県"),
+        ("ibaraki", "茨城県"), ("tochigi", "栃木県"), ("gunma", "群馬県"), ("saitama", "埼玉県"),
+        ("chiba", "千葉県"), ("tokyo", "東京都"), ("kanagawa", "神奈川県"),
+        ("niigata", "新潟県"), ("toyama", "富山県"), ("ishikawa", "石川県"), ("fukui", "福井県"),
+        ("yamanashi", "山梨県"), ("nagano", "長野県"),
+        ("gifu", "岐阜県"), ("shizuoka", "静岡県"), ("aichi", "愛知県"), ("mie", "三重県"),
+        ("shiga", "滋賀県"), ("kyoto", "京都府"), ("osaka", "大阪府"), ("hyogo", "兵庫県"),
+        ("nara", "奈良県"), ("wakayama", "和歌山県"),
+        ("tottori", "鳥取県"), ("shimane", "島根県"), ("okayama", "岡山県"), ("hiroshima", "広島県"),
+        ("yamaguchi", "山口県"),
+        ("tokushima", "徳島県"), ("kagawa", "香川県"), ("ehime", "愛媛県"), ("kochi", "高知県"),
+        ("fukuoka", "福岡県"), ("saga", "佐賀県"), ("nagasaki", "長崎県"), ("kumamoto", "熊本県"),
+        ("oita", "大分県"), ("miyazaki", "宮崎県"), ("kagoshima", "鹿児島県"), ("okinawa", "沖縄県"),
+    };
+
     [Fact]
     public void JapaneseAndRomaji_HaveSameLengthAndOrder()
     {
         Assert.Equal(47, PrefectureNames.JisOrder.Count);
         Assert.Equal(47, PrefectureNames.Japanese.Count);
 
-        // 抜き取りで並びの対応を確かめる（先頭・末尾・都府道・自校の本拠県）。
-        Assert.Equal("北海道", PrefectureNames.JapaneseOf(PrefectureNames.IdOf("hokkaido")));
-        Assert.Equal("東京都", PrefectureNames.JapaneseOf(PrefectureNames.IdOf("tokyo")));
-        Assert.Equal("神奈川県", PrefectureNames.JapaneseOf(PrefectureNames.IdOf("kanagawa")));
-        Assert.Equal("京都府", PrefectureNames.JapaneseOf(PrefectureNames.IdOf("kyoto")));
-        Assert.Equal("大阪府", PrefectureNames.JapaneseOf(PrefectureNames.IdOf("osaka")));
-        Assert.Equal("沖縄県", PrefectureNames.JapaneseOf(PrefectureNames.IdOf("okinawa")));
+        // 47県すべてを突き合わせる（青森と岩手の入れ替わり等を捕まえる）。
+        Assert.Equal(Expected.Count, Expected.Select(e => e.Romaji).Distinct().Count());
+        Assert.Equal(47, Expected.Count);
+        Assert.Equal(PrefectureNames.JisOrder.ToHashSet(), Expected.Select(e => e.Romaji).ToHashSet());
+        foreach (var (romaji, japanese) in Expected)
+            Assert.Equal(japanese, PrefectureNames.JapaneseOf(PrefectureNames.IdOf(romaji)));
     }
 
     [Fact]
