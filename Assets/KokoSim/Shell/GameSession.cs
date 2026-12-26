@@ -215,7 +215,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>
         /// 注目試合（自校の全試合＋自県の上位ティア校＋甲子園）の再生データ（issue #1580）。試合の中身ではなく、
         /// 同じエンジンで解き直すための入力（開始乱数状態・両校の出場メンバーと能力・試合設定・采配の決定列）を残す。
-        /// 自校が関わった試合は全履歴、他校同士は直近2年（OPEN-QUESTIONS Q15 未決3）。閲覧画面は別 issue。
+        /// 残す期間は MatchReplayPolicy による（自校の公式戦＝全履歴・自校の練習試合＝今年度だけ・他校＝直近2年・版違いは捨てる。OPEN-QUESTIONS Q15 未決3）。閲覧画面は別 issue。
         /// </summary>
         public MatchReplayBook MatchReplays { get; private set; } = new MatchReplayBook();
 

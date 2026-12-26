@@ -851,7 +851,8 @@ public static class GameEngine
                 : ctx.Baserunning;
             var forcedPaResult = Debugging.ForcedOutcomes.ToPlateAppearance(force);
             // バントの解決は打席の中（AtBatSession→BuntResolver）で打席文脈の走塁係数を読むので、
-            // BuntInPlay とスクイズの本塁送球（SqueezeHome*）だけは強制した係数を打席文脈へ渡す。それ以外は従来どおり同一参照＝乱数順・結果は不変。
+            // バント系（BuntInPlay・SqueezeHome*・Bunt*Line・BuntForceOutAtSecond・WildBuntForce）は強制した走塁係数を、
+            // 守備の失策系・もたつき系・拾い直し系は強制した守備係数を打席文脈へ渡す。それ以外は従来どおり同一参照＝乱数順・結果は不変。
             // FieldingError は捕球の失策確率だけを寄せた守備係数を打席文脈へ渡す（打球の物理は通す）。
             var paCtx = force switch
             {

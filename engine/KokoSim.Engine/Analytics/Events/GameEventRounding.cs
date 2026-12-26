@@ -9,7 +9,10 @@ namespace KokoSim.Engine.Analytics.Events;
 /// </summary>
 public static class GameEventRounding
 {
-    /// <summary>球の位置と変化量は mm（ゾーンの縁 21.59cm を cm に丸めると、縁の球の内外が入れ替わる）。</summary>
+    /// <summary>
+    /// 球の位置と変化量は mm（ゾーンの縁 21.6cm を cm に丸めると、縁の球の内外が入れ替わる）。
+    /// mm に丸めた球は縁の線上に来ることがある。線上は <c>StrikeZone.Contains</c> が内側に数える。
+    /// </summary>
     internal const double Fine = 1000.0;
     /// <summary>着地点・飛距離は cm。滞空は 0.01 秒。</summary>
     internal const double Cm = 100.0;
