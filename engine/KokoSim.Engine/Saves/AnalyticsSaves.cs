@@ -319,18 +319,20 @@ internal static class AnalyticsSaves
             var start = _i;
             var neg = _i < _s.Length && _s[_i] == '-';
             if (neg) _i++;
-            var v = 0;
+            long v = 0;
             var digits = 0;
             for (; _i < _s.Length && _s[_i] != ','; _i++, digits++)
             {
                 var d = _s[_i] - '0';
                 if (d < 0 || d > 9) throw new FormatException("記録の数値が壊れている");
-                v = checked(v * 10 + d);
+                v = v * 10 + d;
+                if (v > 2147483648L) throw new FormatException("記録の数値が大きすぎる");
             }
             var empty = _i == start;
             if (!empty && digits == 0) throw new FormatException("記録の数値が壊れている");
             _i++;   // 区切りの次へ（末尾なら Length+1）
-            return empty ? (int?)null : neg ? -v : v;
+            if (!neg && v > int.MaxValue) throw new FormatException("記録の数値が大きすぎる");   // 負は int.MinValue まで読める（書けてしまったセーブを救う）
+            return empty ? (int?)null : (int)(neg ? -v : v);
         }
 
         public int Int() => IntN() ?? throw new FormatException("記録の数値が空");

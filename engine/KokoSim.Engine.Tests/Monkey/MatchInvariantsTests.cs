@@ -148,6 +148,25 @@ public sealed class MatchInvariantsTests
         AssertBroken(r with { SubstitutionLog = log }, "reentry");
     }
 
+    /// <summary>DHの選手を登板させ、旧投手が守備に残る形（Backfill が本人）は再出場ではない（#3002-4）。</summary>
+    [Fact]
+    public void DhToMound_OldPitcherStaysInTheField_IsNotReentry()
+    {
+        var change = new PitchingChangeOutcome(PitchingChangeKind.DhToMound, "AP", 1, null, "AR", 2, null, FieldPosition.LeftField, "AP", 1, null);
+        var r = Healthy() with { PitchingChangeLog = new[] { new PitchingChangeEvent(5, false, true, change) } };
+        Assert.DoesNotContain(MatchInvariants.Check(r, Ctx), v => v.Name == "reentry");
+    }
+
+    /// <summary>旧投手が退場する形（Backfill が別人）のあとに戻ったら再出場。</summary>
+    [Fact]
+    public void DhToMound_OldPitcherRetired_ThenBack_IsReentry()
+    {
+        var first = new PitchingChangeOutcome(PitchingChangeKind.DhToMound, "AP", 1, null, "AR", 2, null, FieldPosition.LeftField, "AB", 9, null);
+        var back = new PitchingChangeOutcome(PitchingChangeKind.ReserveRelief, "AR", 2, null, "AP", 1, null, null, null, 0, null);
+        var log = new[] { new PitchingChangeEvent(4, false, true, first), new PitchingChangeEvent(6, false, true, back) };
+        AssertBroken(Healthy() with { PitchingChangeLog = log }, "reentry");
+    }
+
     [Fact]
     public void PitcherReentry_IsDetected()
     {

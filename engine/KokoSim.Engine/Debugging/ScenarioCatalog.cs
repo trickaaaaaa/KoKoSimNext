@@ -283,7 +283,9 @@ public static class ScenarioBuilder
         var order = new List<Player>(t.BattingOrder);
         var dh = order[t.DhSlot];
         order[t.DhSlot] = pitcher;
-        var reserves = new List<Player> { dh };
+        // 投手兼DH（大谷ルール）では DH の枠に居るのが先発投手本人＝控えへは足さない（打順と控えの二重在籍を防ぐ・#3002-5）。
+        var reserves = new List<Player>();
+        if (!dh.Equals(pitcher)) reserves.Add(dh);
         reserves.AddRange(t.Reserves);
         return t with
         {

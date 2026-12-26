@@ -40,7 +40,7 @@ public sealed class PlayerStatStore
     /// <summary>
     /// 直前の地区大会成績（設計書05 §1.5b）。センバツの大会展望が「選手一人一人の地区大会成績」を
     /// 出すための焼き取り。<see cref="SnapshotRegionalQualifier"/> が自校の地区大会終了時に一度だけ写す
-    /// （自校が出場枠外で地区大会に出ていない年は空のまま＝センバツにも選ばれない年なので実害なし）。
+    /// （自校が地区大会に出ていない年は、新しい秋の始まりで空に戻る。21世紀枠で選ばれた年は選考で今年の秋の成績を写す・#3002-9）。
     /// </summary>
     public StatBook RegionalQualifier { get; } = new();
 
@@ -96,7 +96,13 @@ public sealed class PlayerStatStore
     public void StartTournament(TournamentKind kind, int yearIndex)
     {
         CurrentTournament.Clear();
-        if (AutumnStatsScope.ClearsOnStart(kind, AutumnSeasonYear, yearIndex)) AutumnSeason.Clear();
+        if (AutumnStatsScope.ClearsOnStart(kind, AutumnSeasonYear, yearIndex))
+        {
+            AutumnSeason.Clear();
+            // 新しい秋の始まりで、去年の地区大会成績も捨てる（地区大会に出ない年に前の年の分が残らない・#3002-9）。
+            // 秋以外の大会の開幕では捨てない＝センバツの展望（3月）まで焼き取りを持ち越す。
+            if (AutumnStatsScope.IsAutumn(kind)) RegionalQualifier.Clear();
+        }
         AutumnSeasonYear = AutumnStatsScope.ActiveYearAfterStart(kind, yearIndex);
     }
 
@@ -111,6 +117,17 @@ public sealed class PlayerStatStore
     /// 上書き＝去年の地区大会成績は残さない（展望が見せるのは「今年の地区大会」だけ）。
     /// </summary>
     public void SnapshotRegionalQualifier() => RegionalQualifier.ReplaceWith(CurrentTournament);
+
+    /// <summary>
+    /// 地区大会成績が空なら、この秋の成績を写す（自校が地区大会に出ないまま21世紀枠で選ばれた年・#3002-9。
+    /// 他校の21世紀枠が秋の県大会の道のりの成績を出すのと同じ）。空でなければ（地区大会に出た年）何もしない。写したら true。
+    /// </summary>
+    public bool FillRegionalQualifierFromAutumnIfEmpty()
+    {
+        if (RegionalQualifier.Players.Count > 0 || AutumnSeason.Players.Count == 0) return false;
+        RegionalQualifier.ReplaceWith(AutumnSeason);
+        return true;
+    }
 
     /// <summary>
     /// 大会終了時に今大会成績を大会別アーカイブへ確定する（issue #77）。次の StartTournament が

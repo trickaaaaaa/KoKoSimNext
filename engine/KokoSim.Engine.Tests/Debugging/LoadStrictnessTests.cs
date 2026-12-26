@@ -41,6 +41,36 @@ public sealed class LoadStrictnessTests
         Assert.Equal(9, built.Home.BattingOrder.Count);
     }
 
+    /// <summary>投手兼DH（大谷ルール）のチームを dh:false で組むと、先発投手は打順にだけ居る（#3002-5）。</summary>
+    [Fact]
+    public void Scenario_DhFalse_TwoWayTeam_DoesNotPutThePitcherOnTheBench()
+    {
+        var withDh = ScenarioBuilder.Build(Def(d => d with { Dh = true }), new GameContext(), 5UL);
+        var pitcher = withDh.Home.StartingPitcher!;
+        var order = withDh.Home.BattingOrder.ToList();
+        order[withDh.Home.DhSlot] = pitcher;
+        var twoWay = withDh.Home with { BattingOrder = order };
+
+        var built = ScenarioBuilder.Build(
+            Def(d => d with { Home = "player", Dh = false }), new GameContext(), 5UL, playerTeam: twoWay);
+
+        Assert.False(built.Home.UsesDh);
+        Assert.DoesNotContain(pitcher, built.Home.Reserves);
+        Assert.Equal(9, built.Home.BattingOrder.Distinct().Count());
+        Assert.Equal(pitcher, built.Home.BattingOrder[built.Home.PitcherSlot]);
+    }
+
+    /// <summary>投手兼DHでないDH制は今のまま＝外したDHの選手が控えの先頭へ回る。</summary>
+    [Fact]
+    public void Scenario_DhFalse_PlainDhTeam_SendsTheDhToTheBenchFront()
+    {
+        var withDh = ScenarioBuilder.Build(Def(d => d with { Dh = true }), new GameContext(), 5UL);
+        var dh = withDh.Home.BattingOrder[withDh.Home.DhSlot];
+        var built = ScenarioBuilder.Build(
+            Def(d => d with { Home = "player", Dh = false }), new GameContext(), 5UL, playerTeam: withDh.Home);
+        Assert.Equal(dh, built.Home.Reserves[0]);
+    }
+
     [Fact]
     public void Scenario_DhFalse_PlaysAFullGame()
     {

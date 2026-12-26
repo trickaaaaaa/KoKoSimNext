@@ -50,6 +50,44 @@ public sealed class SchoolTransferTests
             Assert.Equal(dp.Aptitude(pos), ai.Aptitude(pos));
     }
 
+    /// <summary>イップスで下げた能力は、一時的な不調として戻してから AI校へ渡す（#3002-3）。控えの無い旧セーブも落ちない。</summary>
+    [Theory]
+    [InlineData(AbilityKind.Control)]
+    [InlineData(AbilityKind.ThrowAccuracy)]
+    public void ToAiPlayer_RestoresAbilityLoweredByYips(AbilityKind k)
+    {
+        var dp = ManagerRoster()[3];
+        dp.SetLevel(k, 40);
+        dp.RaiseCap(k, 60);
+        var before = dp.Level(k);
+        dp.SetLevel(k, before - 5);
+        dp.HasYips = true;
+        dp.YipsAbility = k;
+        dp.YipsDrop = 5;
+
+        var healthy = dp.Clone();
+        healthy.SetLevel(k, before);
+        healthy.HasYips = false;
+        healthy.YipsAbility = null;
+        healthy.YipsDrop = 0;
+
+        var snap = TransferRosterConversion.ToAiPlayer(dp, Year).Snapshot;
+        var expected = TransferRosterConversion.ToAiPlayer(healthy, Year).Snapshot;
+        Assert.Equal(expected.Pitching.Control, snap.Pitching.Control);
+        Assert.Equal(expected.ThrowAccuracy, snap.ThrowAccuracy);
+        Assert.True(dp.HasYips);   // 元の育成選手は触らない
+    }
+
+    [Fact]
+    public void ToAiPlayer_LegacyYipsWithoutRecord_DoesNotThrow()
+    {
+        var dp = ManagerRoster()[3];
+        dp.HasYips = true;
+        dp.YipsAbility = null;
+        dp.YipsDrop = 0;
+        TransferRosterConversion.ToAiPlayer(dp, Year);
+    }
+
     /// <summary>
     /// 往復（自校→AI校→自校）で、AI校が持つ情報（氏名・学年・利き・能力・適性・球種）は保たれる。
     /// 持たない情報（才能上限など）は推定で埋まり、上限は現在値＋2 を下回らない。

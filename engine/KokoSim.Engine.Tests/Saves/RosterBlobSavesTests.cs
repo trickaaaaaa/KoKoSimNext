@@ -210,6 +210,14 @@ public sealed class RosterBlobSavesTests
         Assert.Throws<FormatException>(() => RosterBlobSaves.SchoolFromBytes(players.ToArray(), Array.Empty<int>()));
     }
 
+    /// <summary>文字の長さが int の上限付近でも、足し算が桁あふれせず FormatException になる（#3002-7）。</summary>
+    [Fact]
+    public void HugeStringLength_ThrowsFormatException_NotArgumentOutOfRange()
+    {
+        var bytes = new byte[] { 0x02, 0xFE, 0xFF, 0xFF, 0xFF, 0x0F };   // 表1件・長さが int.MaxValue
+        Assert.Throws<FormatException>(() => new BlobReader(bytes));
+    }
+
     /// <summary>塊が深い入れ子のセーブは、例外で落ちず「読めないセーブ」になる。</summary>
     [Fact]
     public void DeepNestedBlob_FailsTheLoad_WithoutThrowing()

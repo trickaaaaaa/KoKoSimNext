@@ -19,7 +19,13 @@ public static class GameEventRounding
     /// <summary>球速・初速は 0.1km/h、角度は 0.1 度。</summary>
     internal const double Tenth = 10.0;
 
-    internal static int ToInt(double v, double scale) => (int)Math.Round(v * scale, MidpointRounding.AwayFromZero);
+    /// <summary>NaN・無限大・int に収まらない値は 0（JSON の小数と同じ扱い・#1225。セーブを読めなくしない・#3002-6）。</summary>
+    internal static int ToInt(double v, double scale)
+    {
+        var x = Math.Round(v * scale, MidpointRounding.AwayFromZero);
+        if (double.IsNaN(x) || x < int.MinValue + 1.0 || x > int.MaxValue) return 0;
+        return (int)x;
+    }
     internal static double ToDouble(int n, double scale) => n / scale;
 
     private static double R(double v, double scale) => ToDouble(ToInt(v, scale), scale);

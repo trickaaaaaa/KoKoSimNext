@@ -62,7 +62,8 @@ namespace KokoSim.Unity.Shell
         /// <summary>
         /// センバツ選出校の地区大会成績の打ち直しを開始する（32校確定の直後に1回）。
         /// 既に実測がある校（自校・写し済み・打ち直し済み）は対象から自然に除く（ロード復帰の積み残し＝issue #1116 も同じ作り）。
-        /// 去年の地区大会成績は <see cref="RegionalEntry"/> が地区大会の入口で捨てる（ここで捨てると自校が対話で戦った年の写しが消える）。
+        /// 去年の地区大会成績は <see cref="RegionalEntry"/> が地区大会の入口で捨てる。
+        /// 「秋の道のり」の帳簿だけは、地区大会を通らない校のためにここでも年度で切り替える（同じ年度なら消えない・issue #3002）。
         /// </summary>
         /// <param name="myRegionPlacement">自地区の順位付き出場校ID。</param>
         /// <param name="myRegionMatches">自校が出ず同期で解いた自地区の大会の全カード。null＝自校が対話で戦った（または無い）。</param>
@@ -79,6 +80,9 @@ namespace KokoSim.Unity.Shell
             EnsureCompleted();   // 前年ぶんが残っていたら先に畳む（同じ帳簿を2本の走りが触らない）
 
             var stats = NationService.TournamentStats;
+            // 去年の「秋の道のり」帳簿を捨てる（東京・北海道・21世紀枠の校を、去年の積み済みの写しで済ませない・#3002-8）。
+            // 同じ年度なら何もしない＝自校が地区大会に出た年の積み済みは消えない。
+            stats.BeginAutumnQualifier(yearIndex);
             var prefectureResults = new List<AutumnPrefectureResult>(AutumnBackgroundSim.PrefectureResults);
             if (myPrefectureMatches is { Count: > 0 })
                 prefectureResults.Add(new AutumnPrefectureResult(
