@@ -10,7 +10,7 @@ namespace KokoSim.Engine.Analytics.Events;
 public static class GameEventRounding
 {
     /// <summary>
-    /// 球の位置と変化量は mm（ゾーンの縁 21.6cm を cm に丸めると、縁の球の内外が入れ替わる）。
+    /// 球の位置と変化量は mm（ゾーンの縁は 21.6cm。cm に丸めると 1cm 刻みで縁がずれ、縁の球の内外が入れ替わる）。
     /// mm に丸めた球は縁の線上に来ることがある。線上は <c>StrikeZone.Contains</c> が内側に数える。
     /// </summary>
     internal const double Fine = 1000.0;
