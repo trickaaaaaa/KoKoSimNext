@@ -103,6 +103,47 @@ public sealed class FirstBasemanSettleTests
         return new TimelinePoint(pos.X + (cur.To.X - pos.X) * u, pos.Z + (cur.To.Z - pos.Z) * u);
     }
 
+    private static PlayTimeline HomeSafeFc(FieldingPlay play)
+    {
+        var baseTl = Build(play, runnersOn: true);
+        return TimelineBuilder.AppendHomeSafeFieldersChoice(baseTl, play, Field, homeArriveAnchor: 4.8);
+    }
+
+    private static PlayTimeline HomeForceRelay(FieldingPlay play, bool throwToFirst)
+    {
+        var baseTl = Build(play, runnersOn: true);
+        var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
+        var tl = TimelineBuilder.AppendBackHomeThrows(baseTl, play, Field, 4.8, runnerOut: true, forceAtHome: true);
+        return TimelineBuilder.AppendHomeForceRelay(
+            tl, Field, batterArrive, batterOut: true, throwToFirst: throwToFirst, play: play);
+    }
+
+    /// <summary>issue #2622: 一塁手が処理した本塁送球は、リリースまで捕球点で動かない（一塁へ走りながら投げない）。</summary>
+    [Theory]
+    [InlineData("safe")]
+    [InlineData("homeToFirst")]
+    [InlineData("homeOnly")]
+    public void HomeThrow_FirstBasemanStandsStill_UntilRelease(string kind)
+    {
+        var play = Unassisted(x: 14.0, z: 12.0);
+        var tl = kind switch
+        {
+            "safe" => HomeSafeFc(play),
+            "homeToFirst" => HomeForceRelay(play, throwToFirst: true),
+            _ => HomeForceRelay(play, throwToFirst: false),
+        };
+        var fieldedAt = TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value;
+        var toHome = tl.Ball.Where(b => b.Kind == BallSegmentKind.Throw && b.FromRole == FieldPosition.FirstBase)
+            .OrderBy(b => b.T0).First();
+        var atCatch = PositionAt(tl, FieldPosition.FirstBase, fieldedAt);
+        foreach (var f in new[] { 0.25, 0.5, 0.75, 1.0 })
+        {
+            var t = fieldedAt + (toHome.T0 - fieldedAt) * f;
+            var p = PositionAt(tl, FieldPosition.FirstBase, t);
+            Assert.True(Dist(atCatch, p) < 1e-6, $"{kind}: リリース前（t={t:F2}）に一塁手が動いている {Dist(atCatch, p):F2}m");
+        }
+    }
+
     [Fact]
     public void Dp363_FirstBasemanStandsStill_UntilTheBallLeavesHisHand()
     {

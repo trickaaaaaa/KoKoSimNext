@@ -2599,8 +2599,7 @@ public static class BaserunningModel
         if (wild is not null && HomePlayResolver.IsWildThrow(
                 pivotAccuracy, coeff.DoublePlayPivotThrowErrorBaseProb, coeff.WildThrowAccuracySlope, pivotScatter))
         {
-            wild.PivotRole = home.FielderRole is FieldPosition.ThirdBase or FieldPosition.Shortstop
-                ? FieldPosition.SecondBase : FieldPosition.Shortstop;
+            wild.PivotRole = Timeline.DoublePlayPivots.For(home.FielderRole);
             bases.First = batter;
             mv?.Add(new RunnerMove(batter, 0, 1, false) { WildThrowBy = wild.PivotRole, ThrowScatter = pivotScatter });
             return (1, true);

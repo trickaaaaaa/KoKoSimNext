@@ -2585,8 +2585,7 @@ public static class GameEngine
                 // （FormationTable の全ゾーンでこの対応＝遊撃手/三塁手が処理→二塁手がカバー、それ以外
                 // （二塁手/一塁手/投手/捕手）が処理→遊撃手がカバー）。判定層はゾーン表を持たないので、
                 // 処理役から同じ対応を導く（DefensiveFormation.BuildGenericRules と等価）。
-                var dpPivotRole = fp.FielderRole is Field.FieldPosition.ThirdBase or Field.FieldPosition.Shortstop
-                    ? Field.FieldPosition.SecondBase : Field.FieldPosition.Shortstop;
+                var dpPivotRole = Match.Timeline.DoublePlayPivots.For(fp.FielderRole);
                 var dpPivotArm = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowSpeedMps;
                 // 併殺の転送の送球精度（issue #2360）: 逸れと悪送球はピボットに入った野手の精度で引く（以前は50の直書き）。
                 var dpPivotAccuracy = defense.PlayerAtPosition(dpPivotRole)?.ToFielder(ctx.Baserunning.AbilityEffect).ThrowAccuracy;
@@ -3131,9 +3130,9 @@ public static class GameEngine
             // 既に描いている＝ここでもう1本描くと、同じ瞬間に2本の球が本塁へ向かう（issue #830 で表に出た）
             var selfForceAtHome = runnerMoves.Any(m => m.SelfForceDoublePlayLead && m.ToBase == 4 && m.Out);
             homeThrowAdded |= selfForceAtHome;
-            // 戻し送球が抜けた打席（issue #2327 A3）: 送球は戻った走者の塁へ行った（AppendDoubledOffThrow が描く）＝本塁への
+            // 戻し送球を使った打席（抜けた＝issue #2327 A3・抜けなくても同じ＝issue #2621）: 送球は戻った走者の塁へ行った（AppendDoubledOffThrow が描く）＝本塁への
             // 返球は描かない。抜けた走者自身が還った場合だけでなく、別の走者がタッチアップで還った場合も（issue #2359）。
-            homeThrowAdded |= runnerMoves.Any(m => m.WildThrowBy is not null && m.DoubledOffThrowArriveSeconds is not null);
+            homeThrowAdded |= runnerMoves.Any(m => m.DoubledOffThrowArriveSeconds is not null && (m.WildThrowBy is not null || (m.FromBase is >= 1 and <= 3 && m.ToBase == m.FromBase)));
             if (res.Play is { FielderThrowSpeedMps: not null } bhPlay && !selfForceAtHome && !homeThrowAdded)
             {
                 var (outAtHome, safeAtHome) = FindHomeArrivals(timeline, runnerMoves);
@@ -3153,7 +3152,7 @@ public static class GameEngine
                         var relayMove = runnerMoves.First(m => m.HomeForceRelay || m.HomeRelaySkipped);
                         timeline = Match.Timeline.TimelineBuilder.AppendHomeForceRelay(
                             timeline, ctx.Field, batterArrive, batterOut: !batterSafeOnFc, paBaserunning,
-                            runnerArriveAnchor: relayMove.Force ? null : o.T1, throwToFirst: !relayMove.HomeRelaySkipped);
+                            runnerArriveAnchor: relayMove.Force ? null : o.T1, throwToFirst: !relayMove.HomeRelaySkipped, play: bhPlay);
                     }
                 }
                 else if (safeAtHome is { } fcHome && batterSafeOnFc && res.Result == PlateAppearanceResult.InPlayOut

@@ -2130,6 +2130,11 @@ public static class FieldingResolver
         return apex;
     }
 
+    /// <summary>空中捕球の到達秒（<see cref="ReachTime"/>＋投手の出遅れ）。判定（BestAirCatcher）と FoulView が共有する1つの式（issue #2626）。</summary>
+    internal static double AirReachTime(Fielder f, Vector3D target, FieldingCoefficients coeff)
+        => ReachTime(f, target, coeff)
+           + (f.Position == FieldPosition.Pitcher ? coeff.PitcherFieldingReactionPenaltySeconds : 0.0);
+
     /// <summary>
     /// 着地点の空中捕球の捕り手（飛球・ファウルフライ共通）。捕球予算（<see cref="CatchTimeBudget"/>−<paramref name="wallPenaltySeconds"/>）
     /// の内側に届く野手のうち到達が最も早い者。誰も届かなければ余裕（予算−到達）が最大の者（余裕の符号が表示とフライ落球の難度に使われる）。
@@ -2147,8 +2152,7 @@ public static class FieldingResolver
         var found = false;
         foreach (var f in fielders)
         {
-            var reach = ReachTime(f, target, coeff)
-                        + (f.Position == FieldPosition.Pitcher ? coeff.PitcherFieldingReactionPenaltySeconds : 0.0);
+            var reach = AirReachTime(f, target, coeff);
             var budget = CatchTimeBudget(hangTimeSeconds, f, coeff) - wallPenaltySeconds;
             var inBudget = reach <= budget;
             if (inBudget)
