@@ -106,25 +106,28 @@ public sealed class PitcherPlatoonTests
     [Fact]
     public void Resolve_DrawsNoNewRandoms_AndOnlyTheWhiffMoves()
     {
-        // 同じ乱数列で、平均（0）は1ビットも同じ。値があっても乱数の消費は同じ（空振りの閾値だけが動く）。
-        var sawDifferent = false;
+        // 同じ乱数列で値0と値15を解く。値があっても乱数の消費は同じ（空振りの閾値だけが動く）。
+        int sawDifferent = 0, sameKind = 0, sameKindWithBall = 0;
         for (ulong seed = 1; seed <= 300; seed++)
         {
             var r0 = new Xoshiro256Random(seed);
             var r1 = new Xoshiro256Random(seed);
-            var rz = new Xoshiro256Random(seed);
-            var (o0, b0) = ContactModel.Resolve(Batter, Plan(), Feat, true, C, r0);
-            var (oz, bz) = ContactModel.Resolve(Batter, Plan(), Feat, true, C, rz, pitcherPlatoonLv: 0.0);
-            Assert.Equal(o0, oz);
-            Assert.Equal(b0, bz);
-            var (o1, _) = ContactModel.Resolve(Batter, Plan(), Feat, true, C, r1, pitcherPlatoonLv: 15);
+            var (o0, b0) = ContactModel.Resolve(Batter, Plan(), Feat, true, C, r0, pitcherPlatoonLv: 0.0);
+            var (o1, b1) = ContactModel.Resolve(Batter, Plan(), Feat, true, C, r1, pitcherPlatoonLv: 15);
             if (o1 != o0)
             {
-                sawDifferent = true;
+                sawDifferent++;
                 Assert.Equal(ContactOutcome.Whiff, o1);   // 高い投手は空振りが増える向きにだけ変わる
+                continue;
             }
+            sameKind++;
+            Assert.Equal(b0, b1);                          // 打球の質には足さない
+            Assert.Equal(r0.NextDouble(), r1.NextDouble()); // 乱数の消費本数が同じ
+            if (o0 != ContactOutcome.Whiff) sameKindWithBall++;
         }
-        Assert.True(sawDifferent);
+        Assert.True(sawDifferent >= 1, "値15で結果が変わった回が無い");
+        Assert.True(sameKind >= 100, $"結果の種類が同じだった回が少ない（{sameKind}/300）");
+        Assert.True(sameKindWithBall >= 50, $"打球が出た回で比べられていない（{sameKindWithBall}回）");
     }
 
     private static double Logit(double p) => Math.Log(p / (1 - p));

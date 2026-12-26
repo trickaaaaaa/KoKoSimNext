@@ -35,18 +35,35 @@ public sealed class InfieldInFirstAndThirdTests
     }
 
     [Fact]
-    public void NoOuts_InfieldIn_NeverForcesAtSecondFirst()
+    public void NoOuts_InfieldIn_AverageRunner_HoldsAtThirdAndNeverForcesAtSecond()
     {
+        // 送るかどうかは乱数を引かずに決まる＝全員50の三塁走者は毎回自重（本塁の勝負で見送る）。
         var rng = new Xoshiro256Random(2568);
-        int home = 0, held = 0;
         for (var i = 0; i < 400; i++)
         {
             var r = Play(Grounder(DefenseDepth.In, FieldPosition.SecondBase, 8, 28), outs: 0, rng);
             Assert.DoesNotContain(r.Moves, m => m.Out && m.ToBase == 2);
-            var lead = r.Moves.FirstOrDefault(m => m.FromBase == 3);
-            if (lead is null) held++; else home++;
+            Assert.DoesNotContain(r.Moves, m => m.FromBase == 3);
+            Assert.Equal(0, r.Runs);
         }
-        Assert.True(home > 0 || held > 0);
+    }
+
+    [Fact]
+    public void NoOuts_InfieldIn_FastRunner_ChallengesHome_NeverForcesAtSecond()
+    {
+        // 快足の三塁走者は本塁へ突入＝生還も本塁アウトも出る。二塁へは投げない。
+        var rng = new Xoshiro256Random(25683);
+        int scored = 0, gunned = 0;
+        for (var i = 0; i < 400; i++)
+        {
+            var r = Play(Grounder(DefenseDepth.In, FieldPosition.SecondBase, 0, 35), outs: 0, rng, speed: 85);
+            Assert.DoesNotContain(r.Moves, m => m.Out && m.ToBase == 2);
+            var lead = r.Moves.FirstOrDefault(m => m.FromBase == 3);
+            if (lead is null) continue;
+            if (lead.Out) gunned++; else scored++;
+        }
+        Assert.True(scored > 0, "快足の走者が一度も生還しない（本塁の勝負が消えている）");
+        Assert.True(gunned > 0, "快足の走者が一度も本塁で刺されない（本塁の勝負が消えている）");
     }
 
     [Fact]

@@ -87,8 +87,7 @@ public sealed class PlayLogBattedObservationTests
             .Where(e => e.Result == PlateAppearanceResult.HomeRun).ToList();
         Assert.True(homers.Count > 0, "60試合で本塁打が一度も出なかった（テスト前提が崩れている）");
         Assert.All(homers, e => Assert.Null(e.FieldedBy));
-        Assert.True(homers.Any(e => e.BattedBearingDeg is not null),
-            "本塁打で BattedBearingDeg が一度も記録されなかった（配線未達の疑い）");
+        Assert.All(homers, e => Assert.NotNull(e.BattedBearingDeg));
     }
 
     // (c) 犠飛フラグの整合: IsSacFly の打席は必ずフライ捕球アウト（InPlayOut）かつ得点1以上。

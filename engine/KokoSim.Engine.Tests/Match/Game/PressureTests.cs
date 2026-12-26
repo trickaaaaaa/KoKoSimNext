@@ -78,8 +78,19 @@ public sealed class PressureTests
         foreach (var mental in new[] { 1, 20, 49, 50, 51, 80, 99 })
         foreach (var p in new[] { 0, 3, 8 })
         foreach (var mit in new[] { 0.0, 0.3, 1.2 })
-            Assert.Equal(PressureModel.Multiplier(mental, p, C, mit, true, 1.3),
-                PressureModel.Multiplier(mental, p, C, mit, true, 1.3, moraleMitigation: 0.0));
+        {
+            // 士気を足す前の式をテスト側に書き下す（本体と同じ順で掛ける）。
+            var raw = (mental - 50) / 50.0 * C.MultiplierSlope * p;
+            if (raw < 0)
+            {
+                raw *= 1.0 - System.Math.Clamp(mit, 0.0, 1.0);
+                raw *= C.FatigueNegativeAmplify;
+                raw *= 1.3;
+            }
+            var old = 1.0 + raw;
+            Assert.Equal(old, PressureModel.Multiplier(mental, p, C, mit, true, 1.3));
+            Assert.Equal(old, PressureModel.Multiplier(mental, p, C, mit, true, 1.3, moraleMitigation: 0.0));
+        }
     }
 
     [Fact]
