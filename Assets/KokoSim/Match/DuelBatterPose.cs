@@ -19,8 +19,8 @@ namespace KokoSim.Unity.Match
     /// 収録は右打者（踏み込み＝左足・上の手＝右手）。左打者は呼び出し側（<see cref="DuelStageRig"/>）が
     /// ミラー親で鏡像にして見せる。固定の角度で回す補正（胴・膝・肘のポール・前腕のひねり・手首のひねりと横振り）は
     /// ワールド空間の回転なので、鏡像の空間では符号を裏返さないと右打者の鏡写しにならない
-    /// ＝<see cref="Apply"/> の mirrored で裏返す（issue #1660 #2596）。点や手の位置で決まる補正（視線・握りの寄せ・手首の曲げ・指）は
-    /// 幾何で決まるのでそのまま。
+    /// ＝<see cref="Apply"/> の mirrored で裏返す（issue #1660 #2596）。点や手の位置で決まる補正（視線の狙点・握りの寄せ・手首の曲げ・指）は
+    /// 幾何で決まるのでそのまま。ただし視線に足す固定の微調整角（HeadYawOffsetDeg）は固定角なので裏返す（issue #3008）。
     /// </summary>
     public static class DuelBatterPose
     {
@@ -45,7 +45,7 @@ namespace KokoSim.Unity.Match
             // 胴は頭・握りより先。背骨を回すと腕も頭も一緒に運ばれるので、後の2つが
             // 「回した後の体」を基準に当たり直す必要がある（逆順だと視線と握りが胴のぶんずれる）
             FixTorso(anim, cal, clipTime, torsoWeight, mirrored);
-            FixHead(anim, cal, clipTime, aimPoint);
+            FixHead(anim, cal, clipTime, aimPoint, mirrored);
             FixGrip(anim, cal, clipTime, gripWeight, mirrored);
         }
 
@@ -280,7 +280,7 @@ namespace KokoSim.Unity.Match
 
         // ---------------------------------------------------------------- 頭
 
-        private static void FixHead(Animator anim, in DuelCalibration cal, float t, Vector3 aimPoint)
+        private static void FixHead(Animator anim, in DuelCalibration cal, float t, Vector3 aimPoint, bool mirrored)
         {
             float w = cal.HeadStrength * (1f - Ramp(t, cal.HeadUntilSec - 0.20f, cal.HeadUntilSec));
             if (w <= 0f) return;
@@ -292,7 +292,8 @@ namespace KokoSim.Unity.Match
             Vector3 to = aimPoint - head.position;
             to.y = 0f;
             if (to.sqrMagnitude < 1e-6f) return;
-            float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg + cal.HeadYawOffsetDeg;
+            float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg
+                + cal.HeadYawOffsetDeg * (mirrored ? -1f : 1f);   // 固定の微調整角は鏡像の空間で符号を返す（issue #3008）
             Vector3 want = Quaternion.Euler(-cal.HeadElevDeg, yaw, 0f) * Vector3.forward;
             var full = Quaternion.FromToRotation(face, want);
             var target = Quaternion.SlerpUnclamped(Quaternion.identity, full, w);

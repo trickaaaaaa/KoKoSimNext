@@ -2174,10 +2174,16 @@ namespace KokoSim.Unity.Match
         /// <see cref="OnPitchWindup()"/> に、これから投げる球の到達時間[秒]を添える版（issue #2246）。打席の頭の球は
         /// 振りかぶりの前に解決済みなので、足上げをその球の速さで予約できる。0 以下＝不明（投手の見込みを使う）。
         /// </summary>
-        public void OnPitchWindup(float thisPitchFlight)
+        public void OnPitchWindup(float thisPitchFlight) => OnPitchWindup(thisPitchFlight, float.NaN);
+
+        /// <param name="aimX">この球の狙いの横位置[m]。分かっていれば振りかぶりの間に捕手が構えを寄せる（NaN=不明・issue #3008）。</param>
+        public void OnPitchWindup(float thisPitchFlight, float aimX)
         {
             if (!Available || _pitcher == null) return;
+            _keepBuntTransitionOnReset = _batterBunting && _batter != null && _buntIdleToStanceClip != null
+                                         && _batter.Clip == _buntIdleToStanceClip;
             ResetForNewPlateAppearance();
+            _keepBuntTransitionOnReset = false;
             // 采配窓の間はセット姿勢（クリップ0秒）で静止している（ResetForNewPlateAppearance）ので、
             // ここで振りかぶりの切り口へ入って等速再生を始める＝時計 −WindupSeconds と一致する。
             CrossfadeActorTo(_pitcher, DeliveryStartTime, CrossfadeSeconds, blendTurn: true);
@@ -2187,6 +2193,7 @@ namespace KokoSim.Unity.Match
             PitcherAwaitsWindup = false;
             BeginPitcherSweat();   // 動揺中なら投球動作の入りで汗が飛ぶ（issue #1178）
             // 打者の足上げはリリースの前から（issue batter-timing-load-earlier）。この球の速さが分かっていればそれで（issue #2246）
+            AimCatcherAhead(aimX, CatcherAimSlideSeconds);
             SchedulePreLoad(WindupSeconds, thisPitchFlight > 0f ? thisPitchFlight : _preLoadFlight.Estimate(TimingPitcherKey));
         }
 
@@ -2317,9 +2324,22 @@ namespace KokoSim.Unity.Match
         /// 裏返ったとき（代打, issue #802）に使う。後者は前の打者の姿勢と、右/左打席で焼いたバットの向きを
         /// 残したまま鏡映すると、バットが手を離れて前の打席位置に浮いて見えるため。
         /// </summary>
+        /// <summary>テスト用: 投手をセット姿勢へ戻す（場面の後始末と同じ処理・issue #3008）。</summary>
+        internal void ResetPitcherToSetForTest() => ResetPitcherToSet();
+
+        /// <summary>テスト用: 打者の足上げの予約が残っているか（issue #3008）。</summary>
+        internal bool PreLoadArmedForTest => _preLoadCountdown >= 0f;
+
+        private bool _keepBuntTransitionOnReset;   // OnPitchWindup 経由の仕切り直しで、移行中のバント構えを残す
+
         private void ResetBatterToStance()
         {
-            if (_batter != null && _batter.IdleClip != null)
+            // 振りかぶりの頭の仕切り直しで、始めたばかりの構えへの移行（Idle_To_Bunt）を捨てない（issue #3008）
+            bool keepBuntTransition = _keepBuntTransitionOnReset;
+            _keepBuntTransitionOnReset = false;
+            // 頭出しを飛ばす経路でも、前の打席のスイング倍率は持ち越さない（移行クリップは等速で再生する）
+            if (_batter != null && keepBuntTransition) _batter.Speed = 1f;
+            if (_batter != null && _batter.IdleClip != null && !keepBuntTransition)
             {
                 SetActorClip(_batter, _batter.IdleClip, 0f, _batter.IdleEndAt);
                 // スイングの倍率を持ち越さない。**SetActorClip では戻らない**（守備・走塁が毎コマ
@@ -2328,6 +2348,13 @@ namespace KokoSim.Unity.Match
                 // （実測 2026-08-01: 前の打席の 2.6倍が待機ループに残った）。
                 // 振り切って待機へ戻る通常経路は FinishOneShot が戻すのでここは来ない
                 _batter.Speed = 1f;
+                // 頭出しは骨を収録の姿勢で書き直す＝補正（握り・顔）とバット整列を当て直す。
+                // 呼び元（コントローラの Update）は Tick より後なので、直さないと1コマ補正の無い姿勢が映る（issue #3008）
+                if (!_standingPreview)
+                {
+                    FixBatterPose();
+                    AlignBat();
+                }
             }
             _batTrailSwing = false;   // 打席の仕切り直し＝バット軌跡の武装も持ち越さない（issue #444）
             _safetySquareCountdown = -1f;
@@ -2360,6 +2387,9 @@ namespace KokoSim.Unity.Match
             // すこしセットポジションで静止しといて」）。振りかぶりの切り口へは OnPitchWindup が
             // 投球開始の瞬間に改めて入る＝リリースの時計（−WindupSeconds 起点）は変わらない
             _cutCountdown = -1f;
+            // 打者の足上げの予約も捨てる（投手の予約だけ捨てると、場面が明けた後に続きが減って発火し、
+            // 上げかけた足を OnPitchWindup が構えへ戻して2度上げになる）。OnPitchWindup が入れ直す（issue #3008）
+            _preLoadCountdown = -1f;
             HasCutToNextWindup = false;
             PitcherAwaitsWindup = true;
             CrossfadeActorTo(_pitcher, 0f, CrossfadeSeconds);
@@ -2396,6 +2426,7 @@ namespace KokoSim.Unity.Match
             ResetBatterToStance();
             // 前の打席最後の投球の狙い寄り・残差の体寄せ（issue #396 ①②）を引きずらない＝
             // 較正の固定位置へ戻してから待機クリップへ（順序が逆だと RewindActor が古い BasePos へ戻す）
+            _aimSlideT = -1f;   // 前の球の狙いへの寄せを持ち越さない
             SetActorXZ(_catcher, CatcherBaseX, _cal.CatcherZ);
             _catcherResidual = Vector2.zero;
             if (_catcher != null && _catcher.IdleClip != null) SetActorClip(_catcher, _catcher.IdleClip, 0f, _catcher.IdleEndAt);
@@ -3320,8 +3351,45 @@ namespace KokoSim.Unity.Match
             _catcherResidual = pitch.HasValue
                 ? new Vector2(pitch.Value.PlateX - pitch.Value.AimX, pitch.Value.PlateY - pitch.Value.AimY)
                 : Vector2.zero;
-            SetActorXZ(_catcher, CatcherBaseX + aimX, _cal.CatcherZ);
+            // 振りかぶりの間に寄せ始めていれば、その続きに任せる（リリースのフレームで残りを一度に足さない・issue #3008）。
+            // 先に寄せていない球（盗塁・守備ビューの後など）は、リリースから短い時間をかけて寄せる
+            if (_aimSlideT >= 0f && Mathf.Abs(_aimSlideToX - (CatcherBaseX + aimX)) < 1e-4f) return;
+            AimCatcherAhead(aimX, CatcherAimSlideLateSeconds);
         }
+
+        /// <summary>捕手が次の狙いへ寄せる時間[s]（振りかぶりの間に先に寄せるとき）。</summary>
+        public const float CatcherAimSlideSeconds = 0.3f;
+        /// <summary>先に寄せられなかった球で、リリースから狙いへ寄せる時間[s]。</summary>
+        private const float CatcherAimSlideLateSeconds = 0.2f;
+
+        private float _aimSlideT = -1f, _aimSlideDur, _aimSlideFromX, _aimSlideToX;
+
+        /// <summary>
+        /// 次の球の狙い（x）へ、捕手の構えを <paramref name="seconds"/> かけて寄せ始める（issue #3008）。
+        /// 狙いは投球前から捕手が知っている情報＝先に使ってよい。実着弾位置（残差）は使わない。
+        /// 捕球クリップの選び方は較正の固定位置が基準なので変えない。
+        /// </summary>
+        public void AimCatcherAhead(float aimX, float seconds)
+        {
+            if (!Available || _catcher == null || float.IsNaN(aimX)) return;
+            _aimSlideFromX = _catcher.BasePos.x;
+            _aimSlideToX = CatcherBaseX + aimX;
+            _aimSlideDur = Mathf.Max(0.01f, seconds);
+            _aimSlideT = 0f;
+        }
+
+        private void StepCatcherAimSlide(float deltaTime)
+        {
+            if (_aimSlideT < 0f || _catcher == null) return;
+            _aimSlideT += deltaTime;
+            float u = Mathf.Clamp01(_aimSlideT / _aimSlideDur);
+            u = u * u * (3f - 2f * u);   // なめらかに寄って、なめらかに止まる
+            SetActorXZ(_catcher, Mathf.Lerp(_aimSlideFromX, _aimSlideToX, u), _cal.CatcherZ);
+            if (_aimSlideT >= _aimSlideDur) _aimSlideT = -1f;
+        }
+
+        /// <summary>テスト用: 捕手の構えの横の位置（BasePos.x）。</summary>
+        internal float CatcherBaseXForTest => _catcher != null ? _catcher.BasePos.x : 0f;
 
         /// <summary>この球の残差（実着弾−狙い）[m]。x=左右, y=高さ。<see cref="StanceCatcherToAim"/> が控える。</summary>
         private Vector2 _catcherResidual;
@@ -4131,6 +4199,7 @@ namespace KokoSim.Unity.Match
             // ボールはフルレート（design-18 §4.5-②「球筋の読みやすさはゲーム性なので量子化しない」）。
             // キャラのコマ打ちループより前に進める＝同フレームのポーズと球位置が同じ時刻を指す
             UpdateBall(deltaTime);
+            StepCatcherAimSlide(deltaTime);   // 捕手の構えの狙いへの寄せ（フルレート・issue #3008）
 
             // 残差の体寄せの時計（球の時計と別。捕球後の戻りは球がミットの中で消えた後まで続く）。
             // 戻り切ったら止める＝以後 ApplyCatcherResidualShift は書かない（従来の「球死後は素のまま」へ復帰）。

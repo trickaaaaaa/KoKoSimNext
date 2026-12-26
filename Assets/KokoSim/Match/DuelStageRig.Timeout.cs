@@ -513,6 +513,7 @@ namespace KokoSim.Unity.Match
             SetFieldCastVisible(_fieldCastVisible);
 
             Restore(_pitcher, _toPitcherSnap);
+            FixPitcherPoseFixes();   // 頭出しは収録の姿勢＝首・グラブ・握りの補正を当て直す（次のコマまで素の姿勢が映らない・issue #3008）
             Restore(_catcher, _toCatcherSnap);
             SetRootMotion(_pitcher, _toPitcherRootMotion);
             SetRootMotion(_catcher, _toCatcherRootMotion);

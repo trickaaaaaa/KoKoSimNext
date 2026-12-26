@@ -77,8 +77,16 @@ namespace KokoSim.Unity.Match
         /// 野手用（issue #1858）。低い球へは腰（脊柱の根元）から前へかがんで取りにいく。
         /// 胸から曲げる従来の胴アシストだと肩が数cmしか下がらず、ゴロの高さまでグラブが届かない。
         /// </summary>
-        internal static void ReachMittDeepLean(Animator anim, Vector3 target, float weight)
+        /// <returns>IK に渡した手首の目標位置（ミット中心のずれを引いた点。届かなかったときは null）。実測の「手首」の内訳用（issue #3008）。</returns>
+        internal static Vector3? ReachMittDeepLean(Animator anim, Vector3 target, float weight)
             => ReachMitt(anim, target, weight, null, Vector3.zero, true);
+
+        /// <summary>手首（手ボーン）と、IK に渡した手首の目標位置の距離（実測。腕が届いたかだけを見る・issue #3008）。</summary>
+        internal static float WristError(Animator anim, Vector3 wristTarget)
+        {
+            var hand = anim == null ? null : anim.GetBoneTransform(HumanBodyBones.LeftHand);
+            return hand == null ? 0f : Vector3.Distance(hand.position, wristTarget);
+        }
 
         /// <summary>
         /// <paramref name="mitt"/> があれば、手の中心でなく<b>ミットのポケット</b>（ミットの座標で
@@ -90,27 +98,29 @@ namespace KokoSim.Unity.Match
         internal static void ReachMitt(Animator anim, Vector3 target, float weight, Transform mitt, Vector3 pocketLocal)
             => ReachMitt(anim, target, weight, mitt, pocketLocal, false);
 
-        private static void ReachMitt(Animator anim, Vector3 target, float weight, Transform mitt, Vector3 pocketLocal, bool deepLean)
+        private static Vector3? ReachMitt(Animator anim, Vector3 target, float weight, Transform mitt, Vector3 pocketLocal, bool deepLean)
         {
-            if (anim == null || weight <= 0f) return;
+            if (anim == null || weight <= 0f) return null;
             var upper = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             var lower = anim.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             var hand = anim.GetBoneTransform(HumanBodyBones.LeftHand);
-            if (upper == null || lower == null || hand == null) return;
+            if (upper == null || lower == null || hand == null) return null;
 
             float w = Mathf.Clamp01(weight);
             var start = hand.position;
             var wrist = target - (mitt != null ? mitt.TransformPoint(pocketLocal) - hand.position : MittCenterOffset(anim, hand));
+            var wristTarget = wrist;   // 補正の前に決めた手首の目標（実測用）
             LeanTorso(anim, upper, lower, hand, wrist, w, deepLean);
             var goal = Vector3.Lerp(hand.position, wrist, w);
             goal = DuelIk.ClampReach(upper, lower, hand, hand.position, goal, ReachGuard);
             DuelIk.TwoBoneIk(upper, lower, hand, goal, 0f);
-            if (mitt == null) return;
+            if (mitt == null) return wristTarget;
             // 2回目: 腕が動いて変わった手の向きでのポケットのずれで、手首の目標を引き直す（胴はもう倒さない）
             wrist = target - (mitt.TransformPoint(pocketLocal) - hand.position);
             goal = Vector3.Lerp(start, wrist, w);
             goal = DuelIk.ClampReach(upper, lower, hand, start, goal, ReachGuard);
             DuelIk.TwoBoneIk(upper, lower, hand, goal, 0f);
+            return wrist;
         }
 
         /// <summary>
