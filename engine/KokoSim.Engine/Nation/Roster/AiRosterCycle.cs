@@ -342,8 +342,14 @@ public static class AiRosterCycle
                 p.Snapshot = BumpTo(b, gradeFactor(p.Grade) * g, deps.Roster, ignoreBatterArchetype: true);
         }, Overall, target, correction);
 
-        // 型を持つ選手がいなければ（自校由来・旧セーブ）1段目で確定（適用済み）。
-        if (!bases.Any(x => x.Base.BatterArchetype is not null)) return (gPitch, gPitch);
+        // 型を持つ選手がいなければ（自校由来・旧セーブ）1段目の量で確定。ただし1段目は天井が物理99（表示92）の解き専用なので、
+        // そのまま残すと表示93以上の能力が92へ切り下げられる（issue #3000）。同じ量を実際の天井（99+Δ）で当て直す。
+        if (!bases.Any(x => x.Base.BatterArchetype is not null))
+        {
+            foreach (var (p, b) in bases)
+                p.Snapshot = BumpTo(b, gradeFactor(p.Grade) * gPitch, deps.Roster);
+            return (gPitch, gPitch);
+        }
 
         // 2段目: 投手能力は1段目の量に固定し、打者能力だけ型ありの成長でチーム総合が目標に届く量を解き直す。
         var gBat = SolveG(g =>
@@ -510,14 +516,19 @@ public static class AiRosterCycle
     /// 球種表の各球の球威（Power）・キレ（Sharpness）へ同じだけ <paramref name="delta"/> を足し、<paramref name="ceiling"/> で切り詰める
     /// （もともと天井より上の値は下げない）。球種表を持たない（null・空）なら null/空のまま＝<see cref="PitcherAttributes.EffectiveRepertoire"/>
     /// が PitchRank から作る従来どおり。<paramref name="delta"/>≤0 は入力をそのまま返す（issue #2958）。
+    /// <paramref name="breakingOnly"/>=true はストレート（球威が有効軸）を動かさず変化球だけ上げる＝怪物のキレの底上げ用
+    /// （自校の怪物は球威を上げない。issue #3000）。
     /// </summary>
-    internal static IReadOnlyList<PitchSlot>? LiftRepertoire(IReadOnlyList<PitchSlot>? repertoire, int delta, int ceiling)
+    internal static IReadOnlyList<PitchSlot>? LiftRepertoire(IReadOnlyList<PitchSlot>? repertoire, int delta, int ceiling,
+        bool breakingOnly = false)
     {
         if (delta <= 0 || repertoire is not { Count: > 0 } rep) return repertoire;
         int Lift(int v) => Math.Max(v, Math.Min(v + delta, ceiling));
         var copy = new PitchSlot[rep.Count];
         for (var i = 0; i < rep.Count; i++)
-            copy[i] = rep[i] with { Power = Lift(rep[i].Power), Sharpness = Lift(rep[i].Sharpness) };
+            copy[i] = breakingOnly && !PitchSlot.IsBreaking(rep[i].Type)
+                ? rep[i]
+                : rep[i] with { Power = Lift(rep[i].Power), Sharpness = Lift(rep[i].Sharpness) };
         return copy;
     }
 }

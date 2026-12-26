@@ -535,7 +535,7 @@ public static class TournamentPreviewBuilder
         PreviewStage.SummerKoshien => $"{entrantCount}代表が出そろった。ここから先は一度負ければ終わりだ。",
         PreviewStage.SummerPrefecture => "三年生にとって最後の夏が来た。",
         PreviewStage.Regional => "秋季県大会を勝ち抜いた顔ぶれが、地区の頂点をかけて集う。",
-        PreviewStage.Jingu => "各地区の代表が全国屈指の力を競う、大学野球部との定期戦とは別の高校の部。",
+        PreviewStage.Jingu => "各地区の王者が集い、秋の日本一をかけて戦う。",
         PreviewStage.SenbatsuKoshien => $"秋の激闘を経て選ばれた{entrantCount}校が、春の聖地に集った。",
         PreviewStage.DistrictLeague => "新チーム最初の公式戦。地区の各ブロックで総当たりが始まる。",
         PreviewStage.Spring => "冬を越えた各校が、夏へ向けて力を試す春の大会。",

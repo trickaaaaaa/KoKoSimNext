@@ -385,7 +385,8 @@ namespace KokoSim.Unity.Shell
             var runner = new TournamentRunner(
                 field, manager, NationCoeff, new Xoshiro256Random(seed), TournamentEntry.Schedule,
                 title, new PlayerMatchResolver(), TournamentEntry.BackgroundResolverFor(TournamentKind.Regional, yearIndex),
-                onBackgroundMatch: TournamentEntry.FoldBackgroundMatch);
+                onBackgroundMatch: TournamentEntry.FoldBackgroundMatch,
+                qualifierPlayoff: true);   // 決勝ではない一戦（ラウンド名・コールド・重圧・issue #3000）
             GameSession.Current.EnterTournament(TournamentKind.Regional, title, runner, field);
             GameSession.Current.Year = yearIndex;
             return true;

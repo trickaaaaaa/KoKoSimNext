@@ -351,6 +351,41 @@ public sealed class AiRosterTests
     }
 
     /// <summary>
+    /// 打者の型を持たない名簿（転任で残した旧校）の4月の補正は、伸ばす向きだけ＝表示93以上の能力を92へ切り下げない（issue #3000）。
+    /// </summary>
+    [Fact]
+    public void BeginYear_TypelessRoster_NeverLowersAbilities()
+    {
+        var deps = NoPhenomDeps();
+        var weak = MakeSchool(strength: 40);
+        var roster = AiRosterFactory.Bootstrap(weak, 1, deps);
+        AiRosterCycle.RetireGraduates(roster);
+        var n = 0;
+        foreach (var p in roster.Players.Where(p => p.Grade is 1 or 2).Take(3))
+        {
+            p.Snapshot = p.Snapshot with { BatterArchetype = null, Contact = 97, Pitching = p.Snapshot.Pitching with { Control = 95 } };
+            n++;
+        }
+        foreach (var p in roster.Players) p.Snapshot = p.Snapshot with { BatterArchetype = null };
+        Assert.Equal(3, n);
+        var before = roster.Players.ToDictionary(p => p.Id, p => p.Snapshot);
+
+        AiRosterCycle.BeginYear(roster, MakeSchool(strength: 95), 2, deps);
+
+        var checkedCount = 0;
+        foreach (var p in roster.Players.Where(p => before.ContainsKey(p.Id)))
+        {
+            var b = before[p.Id];
+            Assert.True(p.Snapshot.Contact >= b.Contact, $"Contact {b.Contact}→{p.Snapshot.Contact}");
+            Assert.True(p.Snapshot.Pitching.Control >= b.Pitching.Control, $"Control {b.Pitching.Control}→{p.Snapshot.Pitching.Control}");
+            Assert.True(p.Snapshot.Power >= b.Power && p.Snapshot.Speed >= b.Speed && p.Snapshot.Fielding >= b.Fielding);
+            checkedCount++;
+        }
+        Assert.True(checkedCount >= 10, $"checked={checkedCount}");
+        Assert.Contains(roster.Players, p => before.TryGetValue(p.Id, out var b) && p.Snapshot.Contact > b.Contact);   // 補正が実際に当たっている
+    }
+
+    /// <summary>
     /// 旧セーブ（<see cref="AiPlayer.PendingBudget"/>=0のまま）を年度途中（節目）で読み込んでも、
     /// 節目適用は無害な no-op（例外なし・Snapshot不変）になる（issue #843 完了条件）。
     /// </summary>

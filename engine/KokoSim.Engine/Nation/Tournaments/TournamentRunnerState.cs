@@ -32,6 +32,9 @@ public sealed class TournamentRunnerState
     /// <summary>甲子園・センバツか。真ならコールドゲームなし（設計書05 §1.3）。ラウンド名には関係しない。</summary>
     public bool IsNationalTournament { get; set; }
 
+    /// <summary>地区大会の出場校決定戦か（issue #3000）。真なら残り1でも決勝でない（ラウンド名・コールド・重圧）。旧セーブは偽。</summary>
+    public bool QualifierPlayoff { get; set; }
+
     /// <summary>準決勝敗退2校の3位決定戦がある大会か（issue #1219）。</summary>
     public bool ThirdPlaceMatch { get; set; }
 

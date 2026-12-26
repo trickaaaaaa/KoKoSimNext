@@ -255,13 +255,14 @@ internal static class PreviewWriter
         return Fill(Pick1(phrases.Pool(key), seed - 1, Salt(key, yearIndex)), fill);
     }
 
-    /// <summary>投手総合（表示の重み・TeamStrengthCoefficients と同じ配分）。見える投手能力だけで測る。</summary>
-    private static double PitcherStrength(Player p)
-    {
-        var a = p.Pitching;
-        return PitcherAttributes.LevelFromVelocityKmh(a.MaxVelocityKmh) * 0.40 + a.Control * 0.25
-             + PitcherAttributes.LevelFromStaminaPitches(a.StaminaPitches) * 0.15 + a.PitchRank * 0.20;
-    }
+    /// <summary>
+    /// 投手総合＝画面の投手総合と同じ物差し（<see cref="TeamStrengthProfile.PitcherComposite"/>＝球質タイプの上乗せを差し引いた地力・
+    /// 重みは <see cref="TeamStrengthCoefficients"/>）。型の違いだけで「エース頼み」と書かないための入口（issue #3000）。
+    /// </summary>
+    internal static double PitcherStrength(Player p)
+        => TeamStrengthProfile.PitcherComposite(ScoutedTeamProfile.ToDeveloping(p), StrengthCoefficients);
+
+    private static readonly TeamStrengthCoefficients StrengthCoefficients = new();
 
     // ===== 注目選手 =====
 

@@ -501,6 +501,18 @@ public sealed class TournamentPreviewTests
         Assert.Contains("新チーム始動の秋", autumn.Lead);
     }
 
+    /// <summary>神宮大会のリード文に、実在しない「大学野球部との定期戦」の話を書かない（issue #3000）。締めの文は変わらない。</summary>
+    [Fact]
+    public void Jingu_Lead_HasNoMadeUpUniversityFixture()
+    {
+        var p = TournamentPreviewBuilder.Build(
+            "2026年 明治神宮大会", Field(), berths: 1, nextStageName: "", stage: PreviewStage.Jingu);
+
+        Assert.DoesNotContain("大学野球部", p.Lead);
+        Assert.DoesNotContain("定期戦", p.Lead);
+        Assert.Contains("頂点に立つのは一校だけ", p.Lead);
+    }
+
     /// <summary>
     /// 春季地区大会は後に続く大会が無い＝「上位N校が〇〇へ」「〇〇への切符」を書かず、「秋」の書き出しも使わない
     /// （issue #2302。以前は秋の県大会の文言に寄せていて「新チーム始動の秋」「上位1校がへ」が出ていた）。
