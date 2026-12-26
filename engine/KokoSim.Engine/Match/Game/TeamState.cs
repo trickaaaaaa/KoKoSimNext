@@ -247,6 +247,8 @@ public sealed class TeamState
             : FielderAt(pos);
     public int PitchesThrown { get; private set; }
     public int Runs { get; set; }
+    /// <summary>いまの打席が始まった時点の得点。打席中の暴投・捕逸・重盗の生還も「その打席の失点」に数えるための控え（issue #2985）。</summary>
+    public int PaStartRuns { get; set; }
     public int PitcherChanges { get; private set; }
     /// <summary>直近の継投の詳細（issue #209 表現。イニング非依存。ドライバがイニングを付けてログ化する）。観測専用。</summary>
     public PitchingChangeOutcome? LastPitchingChange { get; private set; }
@@ -1188,8 +1190,10 @@ public sealed class TeamState
     /// <summary>
     /// rattledThreshold: 精神力込みの発生閾値（<see cref="Tactics.TacticsCoefficients.RattledThresholdFor"/>）。
     /// outsThisPa/recoveryOuts: 動揺中に無失点でアウトを積んだ数がrecoveryOutsに達すると自然回復（issue #73）。
+    /// runsThisPa: その打席で入った得点（打席の途中の暴投・捕逸・重盗の生還も含む）。失点した打席は立ち直りに数えず、積んだアウトも数え直す（issue #2985）。
     /// </summary>
-    public void NotePitchingResult(PlateAppearanceResult r, int rattledThreshold, int outsThisPa, int recoveryOuts)
+    public void NotePitchingResult(PlateAppearanceResult r, int rattledThreshold, int outsThisPa, int recoveryOuts,
+        int runsThisPa = 0)
     {
         if (r.IsHit() || r is PlateAppearanceResult.Walk or PlateAppearanceResult.HitByPitch
             or PlateAppearanceResult.ReachedOnError)
@@ -1201,7 +1205,11 @@ public sealed class TeamState
         else
         {
             _consecutiveBaserunners = 0;
-            if (PitcherRattled)
+            if (PitcherRattled && runsThisPa > 0)
+            {
+                _outsSinceRattled = 0;
+            }
+            else if (PitcherRattled)
             {
                 _outsSinceRattled += outsThisPa;
                 if (_outsSinceRattled >= recoveryOuts) ClearRattled();
