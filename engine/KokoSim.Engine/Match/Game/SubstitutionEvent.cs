@@ -38,7 +38,14 @@ public sealed record SubstitutionEntry(
 /// 半イニング、<see cref="TeamIsAway"/> は交代したチームが先攻か。観測専用＝乱数を使わず、試合結果・
 /// 決定論digest・統計帯に影響しない（<see cref="GameProgress.Substitutions"/>）。
 /// </summary>
-public sealed record SubstitutionEvent(int Inning, bool IsTopHalf, bool TeamIsAway, IReadOnlyList<SubstitutionEntry> Entries);
+public sealed record SubstitutionEvent(int Inning, bool IsTopHalf, bool TeamIsAway, IReadOnlyList<SubstitutionEntry> Entries)
+{
+    /// <summary>
+    /// この交代の後に最初に完了する打席の <see cref="GameProgress.Log"/> 上の添字（0始まり＝積んだ時点の打席の記録の数）。
+    /// 打席の結果と時系列で並べるときに使う（高速試合の速報・issue #2968。伝令の <see cref="TimeoutEvent.PlateAppearance"/> と同じ意味）。
+    /// </summary>
+    public int PlateAppearance { get; init; }
+}
 
 /// <summary>
 /// 1チームの出場選手の写し（打順9枠＋投手＋DHの有無）。前回の写しと今を比べて交代を割り出す

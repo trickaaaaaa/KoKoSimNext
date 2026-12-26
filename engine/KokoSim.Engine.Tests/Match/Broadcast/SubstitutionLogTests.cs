@@ -232,6 +232,43 @@ public sealed class SubstitutionLogTests
         Assert.True(found, "委任AIの継投が交代ログに一度も載らない");
     }
 
+    /// <summary>交代の打席の添字（issue #2968）で並べると、回の途中の継投も打席の結果と時系列になる。</summary>
+    [Fact]
+    public void PlateAppearance_PlacesTheChangeBetweenTheRightResults()
+    {
+        var midInningReliefs = 0;
+        var pinchHits = 0;
+        for (var g = 0; g < 30; g++)
+        {
+            var rng = new KokoSim.Engine.Core.Xoshiro256Random(9000UL + (ulong)g);
+            Team Ai(string name, int id) => KokoSim.Engine.Nation.StrengthTeamFactory.Create(65, name, rng) with
+            {
+                Tactics = KokoSim.Engine.Nation.EnemyAiFactory.BrainFor(new KokoSim.Engine.Nation.School { Id = id, Name = name, PrefectureId = 13, Strength = 65, TacticalSense = 70 }),
+            };
+            var r = GameEngine.Play(Ai("A", 1), Ai("H", 2), new GameContext { CapturePitches = true }, rng);
+            foreach (var ev in r.SubstitutionLog)
+            {
+                var at = ev.PlateAppearance;
+                Assert.InRange(at, 0, r.Log.Count);
+                int Half(int inning, bool top) => inning * 2 + (top ? 0 : 1);
+                if (at > 0) Assert.True(Half(r.Log[at - 1].Inning, r.Log[at - 1].IsTop) <= Half(ev.Inning, ev.IsTopHalf));
+                if (at < r.Log.Count) Assert.True(Half(r.Log[at].Inning, r.Log[at].IsTop) >= Half(ev.Inning, ev.IsTopHalf));
+                foreach (var e in ev.Entries)
+                {
+                    if (e.Kind == SubstitutionEntryKind.PinchHit)
+                    {
+                        pinchHits++;
+                        Assert.Equal(e.In.Name, r.Log[at].BatterName);   // 代打は本人の打席の直前
+                    }
+                    if (e.Kind == SubstitutionEntryKind.Relief && at > 0
+                        && r.Log[at - 1].Inning == ev.Inning && r.Log[at - 1].IsTop == ev.IsTopHalf) midInningReliefs++;
+                }
+            }
+        }
+        Assert.True(midInningReliefs > 0, "回の途中の継投が1度も無い＝並びを確かめられていない");
+        Assert.True(pinchHits > 0, "代打が1度も無い");
+    }
+
     [Fact]
     public void WithoutPitchCapture_NothingIsLogged()
     {

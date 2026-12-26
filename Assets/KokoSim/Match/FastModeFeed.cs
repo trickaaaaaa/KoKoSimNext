@@ -21,6 +21,9 @@ namespace KokoSim.Unity.Match
         private readonly VisualElement _homeSeg;
         private readonly VisualElement _feed;
         private int _shown;
+        // 交代・伝令の1行（issue #2968）。打席の記録（PlayLog）には載らないので、積んだ時点の PlayLog 件数を添えて時系列に差し込む。
+        private readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<int, string>> _notes =
+            new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<int, string>>();
 
         public FastModeFeed(VisualElement board)
         {
@@ -35,7 +38,27 @@ namespace KokoSim.Unity.Match
         public void Begin(MatchProgression prog)
         {
             _shown = prog?.PlayLog.Count ?? 0;
+            _notes.Clear();
             _feed?.Clear();
+        }
+
+        /// <summary>
+        /// 交代・伝令の1行を速報に足す（高速モード中だけ呼ぶ）。<paramref name="position"/> は「PlayLog の何打席目の結果の前に並べるか」
+        /// （交代・伝令の記録が持つ打席の添字）。負なら、いまの打席の記録の数（末尾）。位置の昇順を保って積む。
+        /// もう出し終えた打席より前の位置（高速に入る前に起きて、後から取り込んだもの）は出さない。
+        /// </summary>
+        public void AddNote(MatchProgression prog, string text, int position = -1)
+        {
+            if (string.IsNullOrEmpty(text) || prog == null) return;
+            AddNoteAt(position < 0 ? prog.PlayLog.Count : position, text);
+        }
+
+        internal void AddNoteAt(int key, string text)
+        {
+            if (key < _shown) return;
+            var at = _notes.Count;
+            while (at > 0 && _notes[at - 1].Key > key) at--;
+            _notes.Insert(at, new System.Collections.Generic.KeyValuePair<int, string>(key, text));
         }
 
         public void Update(MatchProgression prog, string awayName, string homeName, double homePrior)
@@ -61,23 +84,38 @@ namespace KokoSim.Unity.Match
             if (_homePct != null) _homePct.text = homePct + "%　" + homeName;
         }
 
-        private void AppendLines(System.Collections.Generic.IReadOnlyList<PlayLogEntry> log)
+        internal void AppendLines(System.Collections.Generic.IReadOnlyList<PlayLogEntry> log)
         {
-            if (_feed == null) return;
+            if (_feed == null) { _notes.Clear(); return; }
             if (log.Count < _shown) _shown = log.Count;
             for (var i = _shown; i < log.Count; i++)
             {
+                FlushNotes(i);
                 var e = log[i];
                 var text = e.Inning + "回" + (e.IsTop ? "表" : "裏") + "　" + e.BatterName + "　" + MatchResultState.PaText(e)
                     + (e.RunsScored > 0 ? "　" + e.RunsScored + "点" : "");
-                var line = new Label(text) { pickingMode = PickingMode.Ignore };
-                line.AddToClassList("fm-feed__line");
-                line.AddToClassList("f-body");
-                if (e.RunsScored > 0) line.AddToClassList("fm-feed__line--run");
-                _feed.Insert(0, line);
+                AddLine(text, e.RunsScored > 0);
             }
+            FlushNotes(int.MaxValue);
             _shown = log.Count;
             while (_feed.childCount > MaxLines) _feed.RemoveAt(_feed.childCount - 1);
+        }
+
+        // 位置が i 以下の交代・伝令を、打席 i の結果より先に積む。
+        private void FlushNotes(int i)
+        {
+            var n = 0;
+            while (n < _notes.Count && _notes[n].Key <= i) { AddLine(_notes[n].Value, false); n++; }
+            if (n > 0) _notes.RemoveRange(0, n);
+        }
+
+        private void AddLine(string text, bool run)
+        {
+            var line = new Label(text) { pickingMode = PickingMode.Ignore };
+            line.AddToClassList("fm-feed__line");
+            line.AddToClassList("f-body");
+            if (run) line.AddToClassList("fm-feed__line--run");
+            _feed.Insert(0, line);
         }
     }
 }
