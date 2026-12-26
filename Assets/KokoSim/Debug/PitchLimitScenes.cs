@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Engine.Season;
 using KokoSim.Unity.Lineup;
@@ -26,3 +27,4 @@ namespace KokoSim.Unity.Debugging
             => RosterService.Active[new LineupSettingState().BuildView().StartingPitcherIndex];
     }
 }
+#endif

@@ -107,7 +107,7 @@ namespace KokoSim.Unity.Home
             return l == null ? "(null)" : l.text;
         }
 
-        // Button は Clickable 経由なので合成 ClickEvent では発火しない＝決定と同じ NavigationSubmitEvent を送る（EventNovelShooter と同じ作法）。
+        // Button は Clickable 経由なので合成 ClickEvent では発火しない＝決定と同じ NavigationSubmitEvent を送る。
         private static void Submit(VisualElement target)
         {
             using (var e = NavigationSubmitEvent.GetPooled())
