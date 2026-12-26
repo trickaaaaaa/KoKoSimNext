@@ -3328,6 +3328,9 @@ namespace KokoSim.Unity.Match
             if (_gameOver) return;
             if (_caption != null) _caption.text = NextPrompt();
             AdvanceToNextWindow();   // タイム中断中・スクショ時は内部で待つ（起こさない）
+            // 守備の画面を畳んだ同じコマのうちに、予約があれば伝令の場面を始める（issue #2913）。
+            // 次コマの Update まで待つと、対決ビューが1コマ描かれてちらつく。始められなければ従来どおり Update が試す。
+            if (_timeoutScenes.Count > 0 && !_timeoutSceneOn) TryBeginTimeoutScene();
         }
 
         // ── 打席途中プレーの共通部品（盗塁・暴投/捕逸・ファウル守備・挟殺・振り逃げ） ──

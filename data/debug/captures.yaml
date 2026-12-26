@@ -632,6 +632,13 @@ captures:
     view: panel
     timeout: 120
     window_calls: [FreezeLiveForCapture(false), wait_until(PitchGapForCapture), SendTimeoutViaMenuForCapture(0), wait_until(TimeoutSceneOnForCapture), expect(EngineAheadForCapture=False), shot, wait(3), shot, wait_until(TimeoutSceneOffForCapture), shot, wait(0.4), shot, wait_until(PitchInFlightForCapture), shot]
+  # 継投と守備伝令を同じ中断で送る（issue #2913）。交代のテロップと重なっても、伝令の場面が飛ばない
+  - id: timeout-with-sub-2913
+    name: "継投と守備伝令を同じ中断で送る：交代テロップも伝令の場面も出る（issue #2913）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: panel
+    window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(0), ApplySubstitutionForCapture, CloseSubstitutionForCapture, FreezeLiveForCapture(false), SendTimeoutViaMenuForCapture(0), wait(0.6), shot, wait_until(TimeoutSceneOnForCapture), wait(0.6), shot, wait_until(TimeoutSceneOffForCapture), wait(0.6), shot]
   # 相手校の伝令の直後、初球で3アウトになっても、場面は初球の前に流れる（issue #2521）
   - id: timeout-opponent-3rd-out-2521
     name: "2死一塁・相手校の攻撃伝令の直後の初球で盗塁死＝3アウト（issue #2521）"
