@@ -120,6 +120,39 @@ class RunHeavyTests(unittest.TestCase):
         with open(out) as f:
             self.assertEqual(os.path.realpath(f.read().strip()), os.path.realpath(other))
 
+    def run_timing(self, fake_body=None, **env):
+        """test-timing.sh を回す。fake_body があれば偽の dotnet をそれに差し替える。"""
+        if fake_body is not None:
+            with open(os.path.join(self.tmp, "dotnet"), "w") as f:
+                f.write(fake_body)
+        return subprocess.run(["bash", os.path.join(TOOLS, "test-timing.sh")], env=dict(self.env, **env), capture_output=True, text=True, timeout=30)
+
+    def test_timing_waits_for_the_lock(self):
+        os.makedirs(self.lock)
+        with open(os.path.join(self.lock, "owner"), "w") as f:
+            f.write(str(os.getpid()))
+        self.assertEqual(self.run_timing().returncode, 75)
+
+    def test_timing_shows_the_output_when_the_build_fails(self):
+        r = self.run_timing('#!/bin/bash\necho "error CS1002: ; expected"\nexit 1\n')
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("error CS1002", r.stderr)
+        self.assertFalse(os.path.exists(self.lock))
+
+    def test_timing_sums_up_a_red_run_and_passes_the_logger_through(self):
+        fake = (
+            '#!/bin/bash\n'
+            'while [ $# -gt 0 ]; do [ "$1" = --results-directory ] && d="$2"; shift; done\n'
+            'cat > "$d/timing.trx" <<X\n'
+            '<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010"><Results>'
+            '<UnitTestResult testId="1" testName="A.t" duration="00:00:01.5"/></Results>'
+            '<TestDefinitions><UnitTest id="1"><TestMethod className="N.A"/></UnitTest></TestDefinitions></TestRun>\n'
+            'X\nexit 1\n'
+        )
+        r = self.run_timing(fake)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("A", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

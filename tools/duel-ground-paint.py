@@ -14,9 +14,8 @@ X0, X1, Z0, Z1 = -9.0, 9.0, -20.0, 15.5
 W, H = 2048, 4096
 rng = np.random.default_rng(SEED)
 
-GRASS = np.array([88, 157, 74], np.float32) / 255     # いまの3Dの表示色（撮影から実測）
 DIRT = np.array([155, 115, 81], np.float32) / 255
-HOME_CIRCLE, WALL_R = 4.3, 20.0
+WALL_R = 20.0
 BOX_W, BOX_L, BOX_OFF, LINE_W = 1.2, 1.8, 0.9, 0.12
 
 xs = X0 + (np.arange(W) + 0.5) / W * (X1 - X0)
@@ -52,15 +51,10 @@ def blur(a, r_m):
     return np.asarray(im.filter(ImageFilter.GaussianBlur(r_m / PX)), np.float32) / 255
 
 
-# ---- 土と芝の境目（3Dと同じ形。縁を数cmだけ揺らす）
-wob = noise(0.6, octaves=3) * 0.05
-d_circle = HOME_CIRCLE - R + wob                 # >0 で土
-d_fair = (Z - np.abs(X)) / np.sqrt(2.0)          # >0 でフェア（内野は全面土）
-d_dirt = np.maximum(d_circle, d_fair)
-dirt_m = smooth(d_dirt, -0.03, 0.03)
-# 地方球場は本塁の後ろ〜内野の横も土（tools/stadium-gen.py の r_dirt_foul）。この絵の範囲は全部その内側
-d_dirt = np.full((H, W), 9.0, np.float32)
-dirt_m = np.ones((H, W), np.float32)
+# ---- 乱数列の位置を保つ（結果には出ない）
+# 以前ここで土芝の境目の揺らし noise(0.6, octaves=3) を引いていた。消すと後ろの土の模様が変わるので、同じ数だけ引いて捨てる
+noise(0.6, octaves=3)
+# 地方球場は本塁の後ろ〜内野の横も土（tools/stadium-gen.py の r_dirt_foul）。この絵の範囲は全部その内側＝全面が土
 
 # ---- 土
 big = noise(3.0, octaves=3)                      # 乾いた所・湿った所
@@ -105,27 +99,7 @@ for sgn in (-1, 1):
     path = (1 - smooth(dpath, 0.25, 0.8)) * smooth(Z, 1.0, 3.0)
     dirt = dirt + (0.025 * path * (0.6 + 0.4 * mid))[..., None]
 
-# ---- 芝
-gb = noise(4.0, octaves=3)
-gm = noise(0.35, octaves=3)
-gf = rng.normal(0, 1, (H, W)).astype(np.float32)
-gf = np.asarray(Image.fromarray(np.clip(gf * 45 + 128, 0, 255).astype(np.uint8))
-                .filter(ImageFilter.GaussianBlur(0.6)), np.float32) / 128 - 1
-stripe = np.sign(np.sin(Z * np.pi / 1.6 + 0.4))        # 刈り目（幅1.6m・横向きの帯）
-stripe_s = np.asarray(Image.fromarray(((stripe * 0.5 + 0.5) * 255).astype(np.uint8))
-                      .filter(ImageFilter.GaussianBlur(3)), np.float32) / 255 * 2 - 1
-glum = 1.0 + 0.055 * stripe_s + 0.05 * gb + 0.045 * gm + 0.07 * gf
-grass = GRASS[None, None, :] * glum[..., None]
-yel = smooth(gb * 0.7 + gm * 0.5, 0.2, 0.8)            # 所どころ黄ばむ
-grass = grass * (1 - 0.5 * yel[..., None]) + \
-    (GRASS * np.array([1.18, 1.03, 0.80], np.float32))[None, None, :] * glum[..., None] * 0.5 * yel[..., None]
-# 土の縁の芝は土ぼこりをかぶる・縁そのものは影で暗い
-dust = (1 - smooth(-d_dirt, 0.0, 0.45)) * (0.5 + 0.5 * smooth(gm, -0.5, 0.5))
-grass = grass * (1 - 0.30 * dust[..., None]) + DIRT[None, None, :] * 1.05 * 0.30 * dust[..., None]
-lip = (1 - smooth(np.abs(d_dirt + 0.02), 0.0, 0.035))
-grass = grass * (1 - 0.22 * lip[..., None])
-
-rgb = grass * (1 - dirt_m[..., None]) + dirt * dirt_m[..., None]
+rgb = dirt
 
 # ---- 白線のにじみ（線そのものは3Dの面が上に乗る。粉が周りへ散った分だけ描く）
 line = np.zeros((H, W), np.float32)

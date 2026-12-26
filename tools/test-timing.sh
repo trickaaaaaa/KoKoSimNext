@@ -14,10 +14,25 @@ FILTER="${1:-Category!=Heavy&Category!=Perf}"
 DOTNET="${DOTNET:-$(command -v dotnet || echo /usr/local/share/dotnet/dotnet)}"
 
 if [ -z "${TRX:-}" ]; then
+  # ほかの worktree のテストと CPU を取り合うと所要時間が大きく出る＝順番待ちのロックを通す（#2383・#2712）
+  ROOT="$REPO"
+  TEST_LOCK_WAIT="${TEST_LOCK_WAIT:-240}"
+  . "$REPO/tools/test-lock.sh"
   OUT="$(mktemp -d)"
-  "$DOTNET" test "$REPO/engine/" -c Release --filter "$FILTER" \
-    --logger "trx;LogFileName=timing.trx" --results-directory "$OUT" >/dev/null || true
+  LOG="$OUT/dotnet-test.log"
+  # run_tests_alone は exit で終わるのでサブシェルで回す。出力はファイルへ（trx ができなかったときだけ末尾を見せる）
+  rc=0
+  (run_tests_alone "$FILTER" --logger "trx;LogFileName=timing.trx" --results-directory "$OUT") >"$LOG" 2>&1 || rc=$?
   TRX="$OUT/timing.trx"
+  if [ "$rc" = 75 ]; then
+    cat "$LOG" >&2
+    exit 75
+  fi
+  if [ ! -f "$TRX" ]; then
+    echo "[test-timing] テストの結果（trx）ができなかった（dotnet test の終了コード ${rc}）。ビルドの失敗かもしれない。出力の末尾:" >&2
+    tail -n 40 "$LOG" >&2
+    exit "$(( rc == 0 ? 1 : rc ))"
+  fi
 fi
 
 python3 -I - "$TRX" <<'EOF'
