@@ -27,6 +27,28 @@ namespace KokoSim.Unity.Analytics
         public TournamentKind Kind;
     }
 
+    /// <summary>
+    /// 大会別の選択。プレイヤーが選んだ大会（<see cref="Chosen"/>）と、いま1人目に表示している大会を分けて持つ。
+    /// 選んだ大会が無い選手では先頭へ寄せて表示するが、選択は書き換えない＝元の選手へ戻れば選んだ大会のまま（#3016）。
+    /// 選択肢の添字は選手ごとに違うので（年×大会種別）で覚える（#1995）。
+    /// </summary>
+    public sealed class PlayerAnalyticsTournamentChoice
+    {
+        private (int Year, TournamentKind Kind)? _shown;
+
+        /// <summary>プレイヤーが選んだ大会。null＝まだ選んでいない（先頭を出す）。</summary>
+        public (int Year, TournamentKind Kind)? Chosen { get; private set; }
+
+        /// <summary>［比較］の2人目に使う大会＝いま1人目に表示している大会。表示していなければ選んだ大会。</summary>
+        public (int Year, TournamentKind Kind)? ForCompare => _shown ?? Chosen;
+
+        /// <summary>ドロップダウンで選んだとき。</summary>
+        public void Choose(PlayerAnalyticsTournamentOption o) => Chosen = (o.Year, o.Kind);
+
+        /// <summary>描き直しで、実際に表示した大会を控える（null＝大会別でない・選択肢が無い）。</summary>
+        public void Show(PlayerAnalyticsTournamentOption o) => _shown = o == null ? ((int, TournamentKind)?)null : (o.Year, o.Kind);
+    }
+
     /// <summary>部員の一覧の1行（背番号・名前・学年だけ。ポジションと投手／野手の区分は出さない）。</summary>
     public sealed class PlayerAnalyticsRosterRow
     {
@@ -410,7 +432,10 @@ namespace KokoSim.Unity.Analytics
                 var h = g.Header;
                 if (h.SchoolId != MatchRecordBook.ManagerKey || h.Kind is not { } kind) continue;
                 if (!h.OwnGrades.ContainsKey(playerId)) continue;
-                if (!seen.Add((h.Year, kind))) continue;
+                if (seen.Contains((h.Year, kind))) continue;
+                // 在籍していただけでは並べない＝打席か投球があった大会だけ（#3016）。在籍で先に絞ってから出場を見る（#2537）。
+                if (!PlayerGameLog.Participated(g, MatchRecordBook.ManagerKey, id => id == playerId)) continue;
+                seen.Add((h.Year, kind));
                 list.Add(new PlayerAnalyticsTournamentOption { Year = h.Year, Kind = kind, Label = TournamentLabel(h.Year, kind) });
             }
             list.Reverse();   // Games は積んだ順＝古い順なので、逆順で新しい順にする。
@@ -426,7 +451,10 @@ namespace KokoSim.Unity.Analytics
             {
                 var h = g.Header;
                 if (h.SchoolId != MatchRecordBook.ManagerKey || h.Kind is not { } kind) continue;
-                if (!seen.Add((h.Year, kind))) continue;
+                if (seen.Contains((h.Year, kind))) continue;
+                // 部員のだれかが出た大会だけ（#3016）。
+                if (!PlayerGameLog.Participated(g, MatchRecordBook.ManagerKey, id => h.OwnGrades.ContainsKey(id))) continue;
+                seen.Add((h.Year, kind));
                 list.Add(new PlayerAnalyticsTournamentOption { Year = h.Year, Kind = kind, Label = TournamentLabel(h.Year, kind) });
             }
             list.Reverse();

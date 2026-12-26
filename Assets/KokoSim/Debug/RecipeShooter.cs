@@ -129,16 +129,13 @@ namespace KokoSim.Unity.Debugging
                     {
                         _attemptUsed = a + 1;
                         _seedUsed = _r.Seed + (ulong)a;
-                        var e = Attempt(_seedUsed);
+                        // 入れ子（Capture 等）の例外も、ここの MoveNext で受ける（Unity に入れ子を回させると届かない・#3016）
+                        var drive = new SafeCoroutineStack(Attempt(_seedUsed));
                         while (true)
                         {
-                            object cur;
-                            try
-                            {
-                                if (!e.MoveNext()) break;
-                                cur = e.Current;
-                            }
-                            catch (Exception ex) { _errors.Add("撮影中の例外: " + ex.Message); break; }
+                            var more = drive.Next(out var cur, out var err);
+                            if (err != null) { _errors.Add("撮影中の例外: " + err.Message); break; }
+                            if (!more) break;
                             if (cur is bool b) { got = b; break; }
                             yield return cur;
                         }
@@ -790,15 +787,16 @@ namespace KokoSim.Unity.Debugging
                 }
                 var ps = ctrl.GetComponent<UIDocument>().panelSettings;
                 var prevRt = ps.targetTexture; var prevScale = ps.scaleMode; var prevRef = ps.referenceResolution;
-                var rt = new RenderTexture(_r.Width, _r.Height, 24, RenderTextureFormat.ARGB32);
-                rt.Create();
-                ps.scaleMode = PanelScaleMode.ScaleWithScreenSize;
-                if (!_r.GameScale) ps.referenceResolution = new Vector2Int(_r.Width, _r.Height);
-                ps.targetTexture = rt;
-                yield return null;
-                yield return new WaitForEndOfFrame();
+                RenderTexture rt = null;
                 try
                 {
+                    rt = new RenderTexture(_r.Width, _r.Height, 24, RenderTextureFormat.ARGB32);
+                    rt.Create();
+                    ps.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+                    if (!_r.GameScale) ps.referenceResolution = new Vector2Int(_r.Width, _r.Height);
+                    ps.targetTexture = rt;
+                    yield return null;
+                    yield return new WaitForEndOfFrame();
                     // 盤面（左右の打順表・下の采配を除いた中央）。1600×900 で実測した枠を画面の大きさへ比例させる
                     var rect = _r.View == "board"
                         ? new RectInt(_r.Width * 282 / 1600, _r.Height * 230 / 900, _r.Width * 1036 / 1600, _r.Height * 652 / 900)
@@ -808,8 +806,7 @@ namespace KokoSim.Unity.Debugging
                 finally
                 {
                     ps.targetTexture = prevRt; ps.scaleMode = prevScale; ps.referenceResolution = prevRef;
-                    rt.Release();
-                    UnityEngine.Object.Destroy(rt);
+                    if (rt != null) { rt.Release(); UnityEngine.Object.Destroy(rt); }
                 }
             }
 

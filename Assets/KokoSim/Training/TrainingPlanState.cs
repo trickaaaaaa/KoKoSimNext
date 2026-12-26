@@ -463,7 +463,12 @@ namespace KokoSim.Unity.Training
         public void ToggleDelegate(int index)
         {
             if (index < 0 || index >= _roster.Count) return;
-            if (_roster[index].PlanDelegated) _roster[index].TakeBackPlan();
+            if (_roster[index].PlanDelegated)
+            {
+                _roster[index].TakeBackPlan();
+                // 開いた時点の控えは委任用のバランス型。外して戻った手動の配分を「元に戻す」の戻し先に取り直す（#3016）
+                if (index == _selected) { _revertPlan = _roster[index].Plan; _revertIndex = index; }
+            }
             else _roster[index].DelegatePlan();
         }
 

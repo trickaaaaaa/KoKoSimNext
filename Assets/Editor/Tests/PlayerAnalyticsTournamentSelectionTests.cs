@@ -56,5 +56,36 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(0, PlayerAnalyticsState.ResolveTournamentIndex(A, null, strict: true));
             Assert.AreEqual(-1, PlayerAnalyticsState.ResolveTournamentIndex(new List<PlayerAnalyticsTournamentOption>(), (1, TournamentKind.Summer), strict: false));
         }
+
+        /// <summary>画面の描き直し1回ぶん（表示する大会を決めて控える）。</summary>
+        private static PlayerAnalyticsTournamentOption Redraw(PlayerAnalyticsTournamentChoice choice, List<PlayerAnalyticsTournamentOption> options)
+        {
+            var shown = options[PlayerAnalyticsState.ResolveTournamentIndex(options, choice.Chosen, strict: false)];
+            choice.Show(shown);
+            return shown;
+        }
+
+        // #3016: 選んだ大会は、出ていない選手を挟んでも書き換わらない（先頭への寄りは表示だけ）。
+        [Test]
+        public void ChosenTournament_SurvivesViewingAPlayerWhoDidNotPlayIt()
+        {
+            var choice = new PlayerAnalyticsTournamentChoice();
+            choice.Choose(A[3]);   // 2年夏
+            Assert.AreSame(A[3], Redraw(choice, A));
+            Assert.AreSame(B[0], Redraw(choice, B), "Bには無いので表示は先頭へ寄る");
+            Assert.AreSame(A[3], Redraw(choice, A), "Aへ戻れば選んだ2年夏のまま");
+        }
+
+        [Test]
+        public void Compare_UsesTheTournamentShownForTheFirstPlayer()
+        {
+            var choice = new PlayerAnalyticsTournamentChoice();
+            Assert.IsNull(choice.ForCompare);
+            Redraw(choice, A);   // まだ選んでいない＝先頭を表示
+            Assert.AreEqual((3, TournamentKind.Autumn), choice.ForCompare);
+            choice.Choose(A[3]);
+            Redraw(choice, B);
+            Assert.AreEqual((1, TournamentKind.Summer), choice.ForCompare, "1人目に出している1年夏を2人目にも使う");
+        }
     }
 }

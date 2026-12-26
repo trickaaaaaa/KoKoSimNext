@@ -149,16 +149,13 @@ namespace KokoSim.Unity.Debugging
                     try { it = Begin(step); }
                     catch (Exception e) { Fail(step, e); }
                     if (it == null) continue;
-                    // 手順の中の例外も拾う（yield の途中で投げたものは MoveNext から出てくる）
+                    // 手順の中の例外も拾う（入れ子のコルーチンは自分で回す＝Unity に回させると例外がここへ来ない・#3016）
+                    var drive = new SafeCoroutineStack(it);
                     while (true)
                     {
-                        object cur;
-                        try
-                        {
-                            if (!it.MoveNext()) break;
-                            cur = it.Current;
-                        }
-                        catch (Exception e) { Fail(step, e); break; }
+                        var more = drive.Next(out var cur, out var err);
+                        if (err != null) { Fail(step, err); break; }
+                        if (!more) break;
                         yield return cur;
                     }
                 }
@@ -691,7 +688,7 @@ namespace KokoSim.Unity.Debugging
                         for (int i = 0; i < ps.Length && ok; i++) ok = TryConvert(args[i], ps[i].ParameterType, out values[i]);
                         if (!ok) continue;
                         var ret = mi.Invoke(mb, values);
-                        if (ret is IEnumerator co) yield return mb.StartCoroutine(co);
+                        if (ret is IEnumerator co) yield return co;   // Execute の SafeCoroutineStack が回す（#3016）
                         _notes.Add($"call: {mb.GetType().Name}.{name}");
                         yield return null;
                         yield return null;
