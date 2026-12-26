@@ -236,6 +236,8 @@ public sealed class PinchHitPitcherReentryTests
         var p = GameEngine.NewProgress(GameTeam("敵", 200), GameTeam(Own, 100), new GameContext(), new Xoshiro256Random(1UL));
         var own = p.Home;
         int CandidateNo(string name) => own.ReliefRankingCandidates.ToList().FindIndex(c => c.Name == Own + name);
+        // 元の意図（先発Pが同じ回に2度目の復帰をできない）は、守備へ回す3手目が断られるようになったことで
+        // PitcherRoundTripTests／TwoWayDhTests 側の「3手目は断られる」「4手目も断られる」が押さえる。ここは代打のあとの断りを確かめる。
         // 1回表の守り: 先発P→中→先発P と入れ替える（先発Pはこの回マウンドへ戻った＝もう守備へ回せない・規則5.10(d)・issue #3064）。
         Assert.True(SubstitutionCommands.SwapPitcherWithFielder(p, false, CandidateNo("中")));
         Assert.True(SubstitutionCommands.SwapPitcherWithFielder(p, false, CandidateNo("先発P")));

@@ -1250,7 +1250,6 @@ public static class GameEngine
                 if (batterChanged && session.Strikes >= 2 && strikeoutOwner is null)
                 {
                     strikeoutOwner = batter;
-                    offense.NoteBatterSlot(batter);
                 }
                 if (batterChanged)
                     (paChanges ??= new()).Add(new MidPlateAppearanceChange(

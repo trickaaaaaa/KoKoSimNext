@@ -52,6 +52,78 @@ public sealed class LightSpecMismatchBatch3064Tests
         Assert.True(checkedAny >= 1, "2ストライクからの代打の三振が起きない");
     }
 
+    /// <summary>
+    /// 打席途中に <paramref name="pinchHits"/> 人の代打を送り、打席が終わるまで進めて結果を返す。
+    /// 代打は「カウントが <paramref name="minStrikes"/> 以上になった球の直後」に送る。送れなかった・打席が先に終わった場面は null。
+    /// </summary>
+    private static (GameResult R, string Original, PlayLogEntry Pa)? PinchAt(ulong seed, int minStrikes, int pinchHits)
+    {
+        var prog = new MatchProgression(Team("A", bench: 2), Team("H", bench: 0),
+            new GameContext { CapturePitches = true }, seed,
+            new ScenarioStart { Inning = 3, IsTop = true, Strikes = minStrikes, BatterOrder = 4 });
+        if (prog.AdvancePitch() != AdvancePitchResult.Pitch) return null;
+        var guard = 0;
+        while (prog.LastPitch is null && guard++ < 3) prog.AdvancePitch();
+        if (prog.LastPitch is not { EndsPlateAppearance: false } || prog.CurrentAtBat is not { } ab || ab.Strikes < minStrikes) return null;
+        if (minStrikes < 2 && ab.Strikes >= 2) return null;   // 2ストライク未満のうちに送る
+        if (prog.ConfirmedPlateAppearances > 0) return null;
+        var original = ab.BatterName;
+        for (var i = 0; i < pinchHits; i++)
+        {
+            var sub = prog.SubstitutionOptions(teamIsAway: true).Reserves.FirstOrDefault(p => p.Name == "代打");
+            if (sub is null || !prog.PinchHit(teamIsAway: true, sub)) return null;
+        }
+        while (prog.ConfirmedPlateAppearances == 0) prog.AdvancePitch();
+        var r = prog.BuildResult();
+        return (r, original, r.Log[0]);
+    }
+
+    [Fact]
+    public void PinchHitterBeforeTwoStrikes_StrikeoutStaysWithThePinchHitter()
+    {
+        var n = 0;
+        for (ulong seed = 1; seed <= 600; seed++)
+        {
+            if (PinchAt(seed, minStrikes: 0, pinchHits: 1) is not { } x || x.Pa.Result != PlateAppearanceResult.Strikeout) continue;
+            n++;
+            Assert.Equal(1, x.R.AwayBatting.Single(b => b.Name == "代打").StrikeOuts);   // 2ストライク未満で替えた→代打の三振
+            Assert.True(x.R.AwayBatting.SingleOrDefault(b => b.Name == x.Original) is null or { StrikeOuts: 0 });
+        }
+        Assert.True(n >= 3, $"2ストライク未満の代打の三振が起きない: {n}");
+    }
+
+    [Fact]
+    public void PinchHitterAtTwoStrikes_NonStrikeoutResultIsChargedToThePinchHitter()
+    {
+        var n = 0;
+        for (ulong seed = 1; seed <= 600; seed++)
+        {
+            if (PinchAt(seed, minStrikes: 2, pinchHits: 1) is not { } x || x.Pa.Result == PlateAppearanceResult.Strikeout) continue;
+            if (x.Pa.Result is PlateAppearanceResult.Walk) continue;   // 四球は打数に入らないので別
+            n++;
+            var ph = x.R.AwayBatting.Single(b => b.Name == "代打");
+            Assert.Equal(1, ph.PlateAppearances);   // 三振以外は打席を終えた代打に付く
+            Assert.Equal(0, ph.StrikeOuts);
+            Assert.True(x.R.AwayBatting.SingleOrDefault(b => b.Name == x.Original) is null or { StrikeOuts: 0, AtBats: 0 });
+        }
+        Assert.True(n >= 3, $"2ストライクからの代打の三振以外の結果が起きない: {n}");
+    }
+
+    [Fact]
+    public void TwoPinchHittersInARow_StrikeoutGoesToTheBatterAtTwoStrikes()
+    {
+        var n = 0;
+        for (ulong seed = 1; seed <= 800; seed++)
+        {
+            if (PinchAt(seed, minStrikes: 2, pinchHits: 2) is not { } x || x.Pa.Result != PlateAppearanceResult.Strikeout) continue;
+            n++;
+            // 2ストライクになった時点の打者（最初に退いた選手）に付く。途中の代打（1人目）には付かない
+            Assert.Equal(1, x.R.AwayBatting.Single(b => b.Name == x.Original).StrikeOuts);
+            Assert.True(x.R.AwayBatting.Where(b => b.Name == "代打").All(b => b.StrikeOuts == 0));
+        }
+        Assert.True(n >= 2, $"連続代打の三振が起きない: {n}");
+    }
+
     // ---- ③ 読まれたピッチアウトのスクイズ: 三塁走者は挟殺される ----
 
     [Fact]

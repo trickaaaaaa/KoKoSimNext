@@ -514,16 +514,6 @@ public sealed class TeamState
         a.RBI += rbi;
     }
 
-    /// <summary>
-    /// 打席の途中で退く打者の打順の枠を控える（issue #3064）。2ストライクからの代打の三振は退いた打者に付く（規則 9.15(b)）。
-    /// その打者がまだ成績の行を持たなくても、打順どおりの位置に並ぶようにする。
-    /// </summary>
-    public void NoteBatterSlot(Player batter)
-    {
-        var key = KeyOf(batter);
-        if (!_batSlot.ContainsKey(key)) { var slot = IndexOf(batter); if (slot >= 0) _batSlot[key] = slot; }
-    }
-
     /// <summary>走者/打者の生還を記録（得点＝個人の生還数, issue #77）。打席と独立に本塁到達で1加算。</summary>
     public void RecordRun(Player runner)
     {
