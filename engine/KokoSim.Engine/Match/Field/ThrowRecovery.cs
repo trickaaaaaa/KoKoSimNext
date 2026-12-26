@@ -11,7 +11,8 @@ namespace KokoSim.Engine.Match.Field;
 public static class ThrowRecovery
 {
     /// <summary>目標塁ごとのバックアップ野手（実際の野球のバックアップ規則: 一塁→右翼手／二塁→中堅手／
-    /// 三塁→左翼手／本塁→投手）。フェーズ1で実際に呼ばれるのは一塁(1)と本塁(4)のみ（design-12 §3.8）。</summary>
+    /// 三塁→左翼手／本塁→投手）。判定で使うのは一塁(1)と本塁(4)だけ。
+    /// 悪送球の絵では、送球したのが投手自身のとき（バントの封殺など）に二塁（中堅手）・三塁（左翼手）も使う（design-12 §3.8）。</summary>
     public static FieldPosition BackupRole(int targetBase) => targetBase switch
     {
         1 => FieldPosition.RightField,

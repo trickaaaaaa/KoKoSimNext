@@ -28,7 +28,8 @@ public enum PitchingChangeKind
 
     /// <summary>
     /// 指名打者の登板（規則5.11）。DH の選手が自分の打順のままマウンドへ上がり、DH は消滅する。
-    /// 旧投手は退場・守備の補充は無い（Backfill は使わない）。
+    /// 旧投手は退場するか、守備位置を渡されたら守備に残る（投手を守備に残す形）。残ったときは Backfill に旧投手と守備位置が入る
+    /// （<see cref="PitchingChangeKind.TwoWaySwap"/> と同じ意味）。退場のときは守備の補充は無く Backfill は使わない。
     /// </summary>
     DhToMound,
 }
@@ -36,7 +37,8 @@ public enum PitchingChangeKind
 /// <summary>
 /// 1回の継投の詳細（issue #209 表現）。<see cref="TeamState"/> が交代確定時にイニング非依存で保持する。
 /// <see cref="PitchingChangeEvent"/> がこれにイニング・攻守を付けてゲーム全体のログ行にする。
-/// Backfill 系（<see cref="PitchingChangeKind.TwoWaySwap"/>／<see cref="PitchingChangeKind.FielderReliefWithBackfill"/>）は
+/// Backfill 系（<see cref="PitchingChangeKind.TwoWaySwap"/>／<see cref="PitchingChangeKind.FielderReliefWithBackfill"/>／
+/// 旧投手を守備に残した <see cref="PitchingChangeKind.DhToMound"/>）は
 /// 空いた守備位置に入った選手を <see cref="BackfillName"/>／<see cref="BackfillPosition"/> で表す
 /// （①=旧投手本人・②=ベンチ野手）。
 /// </summary>

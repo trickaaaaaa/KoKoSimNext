@@ -1151,7 +1151,7 @@ public static class BaserunningModel
             bases.First = null;
             r1 = null;
         }
-        // 野選（FC, design-14 P1-1）: DP不成立時のみ判定。既定0では分岐自体に入らず rng を一切消費しない
+        // 野選（FC, design-14 P1-1）: DP不成立時のみ判定。係数（野選の確率）を0にすると分岐自体に入らず rng を一切消費しない
         // （MathUtil.Chance は確率0でも rng.NextDouble() を1回消費するため、確率式へ0を渡すだけでは
         //  乱数消費順が既存と不一致になる。ガードで分岐そのものをスキップして完全一致を保つ）。
         else if (r1 is not null && !flyOut && coeff.FieldersChoiceProb > 0.0 && MathUtil.Chance(
