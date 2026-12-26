@@ -17,7 +17,7 @@ namespace KokoSim.Config;
 
 /// <summary>
 /// data/coefficients.yaml をエンジンの設定オブジェクトへ変換した束。
-/// batting/fielding セクションは Phase 1 では既定値（設計書02初期値）を用い、調整確定後に YAML へ展開する。
+/// 全セクションを YAML から読む。書かれていないセクション・鍵は C# 既定（`weather` だけは、無ければ null＝天候なし）。
 /// </summary>
 public sealed record CoefficientsBundle
 {

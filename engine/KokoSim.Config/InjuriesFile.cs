@@ -7,7 +7,8 @@ namespace KokoSim.Config;
 /// <summary>
 /// data/injuries.yaml（傷病カタログ）のローダ（設計書03 §3.5）。IO はこの層に隔離（不変条件#3）。
 /// 発生率そのものは coefficients.yaml の injury: 側。ここは種類の定義（部位・段階分布・回復倍率・場面重み）だけを読む。
-/// 傷病の追加は YAML 編集＋InjuryType enum への1行追加で完結する（不変条件#4）。
+/// ゲームも Balance CLI もこの YAML を読まず `InjuryCatalog.Default` で走る（呼ぶのはテストだけ）。
+/// 傷病を足すときは YAML・InjuryType enum への1行・C# 既定の3つに同じ変更が要る（一致は同期テストが見る・不変条件#4）。
 /// </summary>
 public static class InjuryCatalogLoader
 {
