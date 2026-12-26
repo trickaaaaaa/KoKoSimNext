@@ -80,7 +80,7 @@ namespace KokoSim.Unity.Shell
             => p == null ? 0 : InjuryModel.WeeksToFullRecovery(p, WithFacility(Coeff, TrainingWeek.Effects));
 
         /// <summary>
-        /// 怪我タグの中身（傷病名・段階・あと N 日／週）。健常なら空。スタメン設定と試合中の交代パネルが共有する
+        /// 怪我タグの中身（傷病名・段階・あと N 日／週。一覧の行では傷病名を省く）。健常なら空。スタメン設定と試合中の交代パネルが共有する
         /// （文言と残りの数え方をここ1箇所に置く）。大会中は日、それ以外は週。
         /// </summary>
         public static InjuryChipView Chip(DevelopingPlayer p)
@@ -91,6 +91,7 @@ namespace KokoSim.Unity.Shell
             return new InjuryChipView
             {
                 Head = Type(p.InjuryType) + "・" + Severity(p.Injury) + "／あと ",
+                RowHead = Severity(p.Injury) + "・あと ",
                 Digits = amount.ToString(),
                 Unit = unit,
             };
@@ -124,6 +125,7 @@ namespace KokoSim.Unity.Shell
     {
         public static readonly InjuryChipView None = new InjuryChipView();
         public string Head = "";    // 「捻挫・中度／あと」
+        public string RowHead = ""; // 「中度・あと」＝一覧の行（傷病名まで出すと14pxで収まらない。#2836 オーナー決定）
         public string Digits = "";  // 「3」
         public string Unit = "";    // 「日」（大会中）／「週」
         public bool IsEmpty => Head.Length == 0;

@@ -1594,7 +1594,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 名前の行。自校の故障中の選手なら名前の下に怪我タグ（傷病名・段階・あと N 日／週。スタメン設定と同じ部品）を
+        /// 名前の行。自校の故障中の選手なら名前の下に怪我タグ（段階・あと N 日／週。スタメン設定の行と同じ部品）を
         /// 重ねた2段にする。健常・相手校は名前だけ（段を作らない＝行は従来のまま）。
         /// </summary>
         private static void AddNameWithInjury(VisualElement host, Label name, Player p, string colClass)
@@ -1604,13 +1604,13 @@ namespace KokoSim.Unity.Match
             var col = new VisualElement();
             col.AddToClassList(colClass);
             col.Add(name);
-            col.Add(InjuryTagFor(chip));
+            col.Add(InjuryTagFor(chip, row: true));
             host.Add(col);
         }
 
-        private static VisualElement InjuryTagFor(InjuryChipView chip)
+        private static VisualElement InjuryTagFor(InjuryChipView chip, bool row = false)
         {
-            var tag = UiComponents.InjuryTag(chip);
+            var tag = UiComponents.InjuryTag(chip, row);
             tag.AddToClassList("sx-injury");
             return tag;
         }

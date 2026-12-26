@@ -3292,6 +3292,19 @@ screens:
       - wait: 5
       - shot: 05-training-modal
 
+  - id: grade-chip-sm-2836
+    name: "小さい学年札（grade-chip--sm・高さ22px）を使う画面：選手詳細の見出し／選手分析の一覧と見出し（issue #2836 の差し戻し）"
+    size: {w: 1280, h: 720}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: PlayerList
+      - wait: 5
+      - shot: 01-player-detail
+      - show: PlayerAnalytics
+      - wait: 10
+      - shot: 02-player-analytics
+
   - id: opponent-prefecture-1848
     name: "他県と当たる大会（地区大会・神宮大会）のホーム次戦カードと大会展望の名簿に相手校の県名が出る・県大会では出ない（issue #1848）"
     steps:

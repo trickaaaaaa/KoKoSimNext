@@ -269,7 +269,10 @@
 .sx-scrim .sx-brow__col .sx-brow__name { flex-grow: 0; flex-basis: auto; margin-left: 0; }
 .sx-scrim .sbk-injury.sx-injury { align-self: flex-start; flex-shrink: 0; margin-top: 1px; }
 .sx-scrim .sx-lrow__col .sbk-injury.sx-injury { margin-left: 10px; }
-.sx-scrim .sx-pcard .sbk-injury.sx-injury { margin-top: 4px; }
+/* 控えの行（高さ46px）は名前＋14pxのタグの2段がぎりぎり＝上下の余白を取らない（#2836） */
+.sx-scrim .sx-brow__col .sbk-injury.sx-injury { margin-top: -2px; padding-top: 0; padding-bottom: 0; }
+/* カードは傷病名まで出す＝14pxでいちばん長い「疲労性炎症・中度／あと35日」が入るよう左右の余白を詰める（#2836） */
+.sx-scrim .sx-pcard .sbk-injury.sx-injury { margin-top: 4px; padding-left: 3px; padding-right: 3px; }
 .sx-scrim .sx-empty { font-size: 14px; color: var(--sbk-mute); padding: 8px 4px; }
 
 /* 継投の「元の投手」・DHの「指名打者」の追加の選択（見出し＋選択肢1行） */

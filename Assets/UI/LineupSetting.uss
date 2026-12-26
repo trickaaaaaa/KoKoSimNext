@@ -188,3 +188,6 @@
 /* 差し色の塗りは実行時に直接入るので、ホバーは塗り替えず不透明度で示す。 */
 .lu-root Button.lu-ok:hover { opacity: 0.9; }
 .lu-root Button.lu-ok:disabled { opacity: 0.4; }
+
+/* 名前の下の怪我タグ（14px）。行の下端に付かないよう上下の余白を取らない（#2836） */
+.sbk .lu-row__name-cell .sbk-injury { margin-top: -2px; padding-top: 0; padding-bottom: 0; }

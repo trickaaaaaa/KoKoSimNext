@@ -84,7 +84,7 @@ namespace KokoSim.Unity.Components
             popup.style.position = Position.Absolute;
             popup.style.backgroundColor = (Color)new Color32(0x1d, 0x1b, 0x18, 0xf2);
             popup.style.color = Color.white;
-            popup.style.fontSize = 13;
+            popup.style.fontSize = 14;
             popup.style.maxWidth = 300;
             popup.style.paddingLeft = 10; popup.style.paddingRight = 10;
             popup.style.paddingTop = 6; popup.style.paddingBottom = 6;

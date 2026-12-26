@@ -177,14 +177,11 @@ namespace KokoSim.Unity.Components
         /// カテゴリ別ランクの2段組（上=打撃力・走力／下=守備力・投手力）。1段4組では行幅が足りず
         /// 中途半端に折り返す一覧行用（選手一覧）。ラベルを固定幅・右揃えにして上下段のチップ列を
         /// 縦に揃える（UI原則①「整列で捌く」③「桁を揃える」）。
-        /// <paramref name="small"/>＝比較カード埋め込み用（issue #326①）。カード幅（約156px）に収まるよう
-        /// ラベル幅・チップを一段小さくする（<c>cat-rank-rows--sm</c>, components.uss）。
         /// </summary>
-        public static VisualElement CategoryRankChipsTwoRow(PlayerStrength s, bool small = false)
+        public static VisualElement CategoryRankChipsTwoRow(PlayerStrength s)
         {
             var box = new VisualElement();
             box.AddToClassList("cat-rank-rows");
-            if (small) box.AddToClassList("cat-rank-rows--sm");
             box.Add(CategoryChipRow("打撃力", s.BattingTier, "走力", s.MobilityTier));
             box.Add(CategoryChipRow("守備力", s.DefenseTier, "投手力", s.PitchingTier));
             return box;
@@ -788,15 +785,16 @@ namespace KokoSim.Unity.Components
 
         /// <summary>
         /// 怪我タグ（傷病名・段階・あと N 日／週。設計書03 §3.5）。スタメン設定と試合中の交代パネルが共有する。
+        /// <paramref name="row"/>＝一覧の行（傷病名を省いて「中度・あと 5 週」。#2836 オーナー決定）。
         /// 呼び出し側は <see cref="InjuryChipView.IsEmpty"/> のとき作らない（健常な選手には何も出さない）。
         /// 見た目は .sbk の下の .sbk-injury（交代パネルも .sbk の中）。
         /// </summary>
-        public static VisualElement InjuryTag(InjuryChipView chip)
+        public static VisualElement InjuryTag(InjuryChipView chip, bool row = false)
         {
             var tag = new VisualElement();
             tag.AddToClassList("sbk-injury");
             tag.AddToClassList("sbk-injury--row");
-            tag.Add(new Label(chip.Head));
+            tag.Add(new Label(row ? chip.RowHead : chip.Head));
             tag.Add(NumUnit(chip.Digits, chip.Unit));
             return tag;
         }
