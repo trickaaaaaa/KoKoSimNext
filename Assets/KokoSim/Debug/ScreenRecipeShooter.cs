@@ -197,6 +197,7 @@ namespace KokoSim.Unity.Debugging
                     case "advance_to_kind": return AdvanceToKind(s);
                     case "boost_roster": return BoostRoster(s);
                     case "transfer": return Transfer(s);
+                    case "transfer_offer": return TransferOffer(s);
                     case "show": return Show(s);
                     case "click": return Press(s, submit: false);
                     case "submit": return Press(s, submit: true);
@@ -470,6 +471,29 @@ namespace KokoSim.Unity.Debugging
                 yield return null;
                 SettlePending();
                 _notes.Add($"transfer: {from} → {pick.Name}（校ID {pick.Id}）");
+            }
+
+            /// <summary>
+            /// transfer_offer: ""＝同じ県の他校3つ（強い順）からのオファーを開くだけで確定しない（残留も選べる）。
+            /// 続けて show: HomeDashboard で赴任先の一覧を撮る（#3014 項目4）。
+            /// </summary>
+            private IEnumerator TransferOffer(ScreenStep s)
+            {
+                if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
+                while (BackgroundGameOp.Running || NationBackgroundSim.Running) yield return null;
+                var picks = new List<KokoSim.Engine.Nation.School>();
+                foreach (var sc in NationService.Nation.Schools)
+                    if (sc.PrefectureId == NationService.PrefectureId) picks.Add(sc);
+                picks.Sort((a, b) => b.Strength.CompareTo(a.Strength));
+                if (picks.Count > 3) picks.RemoveRange(3, picks.Count - 3);
+                if (picks.Count == 0) { Fail(s, "オファー先が見つからない"); yield break; }
+                var cands = new List<KokoSim.Engine.Career.TransferCandidate>();
+                foreach (var pick in picks)
+                    cands.Add(new KokoSim.Engine.Career.TransferCandidate(pick.Id, pick.Name, pick.PrefectureId, pick.DistrictId, pick.Strength, pick.Fame));
+                ManagerTransferService.Open(new KokoSim.Engine.Career.TransferResult(
+                    KokoSim.Engine.Career.TransferEventKind.FreeAgentOffer, cands, CanStay: true));
+                yield return null;
+                _notes.Add($"transfer_offer: {picks.Count}校");
             }
 
             /// <summary>自校の部員の全能力を上げて勝ち進ませる（センバツ・甲子園まで行く分岐を見る用）。値: 95 か {level: 95, cap: 99}。</summary>

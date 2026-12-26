@@ -1364,6 +1364,17 @@ captures:
     window_calls: [ClickToPauseForCapture, wait(7), shot, OpenIntentionalWalkConfirm, shot, OnConfirmIntentionalWalk]
     window_after: 6
 
+  # ── タイムの点数欄・名前欄（#3014 項目8・9）。校名10字（自校＝札つき）と相手校10字で開く ──
+  - id: timeout-long-names-3014
+    name: "タイムのポップアップ：自校・相手校とも10字の校名（点数欄）と6字の選手名（対戦欄）（#3014 項目8・9）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    teams: {away: "宮前工業大学付属高校", home: "青雲学院商大付属高校"}
+    window_calls: [OpenPauseMenuForCapture, wait(1), shot]
+    window_after: 2
+
   - id: ibb-timeout-no-1563
     name: "申告敬遠の確認で「いいえ」: メニューへ戻り何も起きない・打席は続く（issue #1563）"
     scenario: steal-sign-lab
