@@ -4666,8 +4666,4 @@ screens:
       - shot: 04-renewal-1
       - click: cr-next
       - wait: 3
-      - click: cr-next
-      - wait: 3
-      - click: cr-next
-      - wait: 3
       - shot: 05-renewal-summary
